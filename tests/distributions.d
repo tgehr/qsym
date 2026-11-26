@@ -2395,7 +2395,33 @@ private Case[] cases(){
 	Case("SolvedBothNestedValue","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[2*x+y≤x+2*y]*x*y*λ[x]*λ[y]","ℝ","1/8"),
 	Case("SolvedBothEqual","∫dx [0≤x]*[x≤1]*[x+a≤x+b]*λ[x]","ℝ","[a≤b]"),
 	Case("SolvedSlope","∫dx [0≤x]*[x≤1]*[a*x≤1]*λ[x]","ℝ"),
-	Case("SolvedSquare","∫dx [0≤x]*[x≤1]*[x^2≤a]*λ[x]","ℝ"),
+	Case("SolvedSquare","∫dx [0≤x]*[x≤1]*[x^2≤a]*λ[x]","ℝ","[0≤a]·([a<1]·sqrt(a)+[1≤a])"),
+	Case("SolvedSquareLine","∫dx [x^2≤a]*λ[x]","ℝ","[0≤a]·(2·sqrt(a))"),
+	Case("SolvedSquareStrict","∫dx [0≤x]*[x≤1]*[x^2<a]*λ[x]","ℝ","[0<a]·([a≤1]·sqrt(a)+[1<a])"),
+	Case("SolvedSquareOffset","∫dx [0≤x]*[x≤1]*[x^2+b≤a]*λ[x]","ℝ","[0≤-b+a]·([-b+a<1]·sqrt(-b+a)+[1≤-b+a])"),
+	Case("SolvedSquareShifted","∫dx [(x-m)^2≤a]*λ[x]","ℝ","[0≤a]·(2·sqrt(a))"),
+	Case("SolvedSquareLinear","∫dx [0≤x]*[x≤1]*[x^2-x≤a]*λ[x]","ℝ","[-1/4≤a]·([a<0]·(2·sqrt(a+1/4))+[0≤a])"),
+	Case("SolvedSquareScaled","∫dx [0≤x]*[x≤1]*[2*x^2≤a]*λ[x]","ℝ","[0≤a]·([a<2]·sqrt(a·(1/2))+[2≤a])"),
+	Case("SolvedSquareGeneral","∫dx [3*x^2-2*x+1≤a]*λ[x]","ℝ","[2/3≤a]·(2·sqrt(a·(1/3)-2/9))"),
+	Case("SolvedSquareSlope","∫dx [(2*x+1)^2≤a]*λ[x]","ℝ","[0≤a]·(2·sqrt(a·(1/4)))"),
+	Case("SolvedSquareRight","∫dx [0≤x]*[x≤1]*[a≤1-x^2]*λ[x]","ℝ","[a≤1]·([0<a]·sqrt(-a+1)+[a≤0])"),
+	Case("SolvedSquareRightStrict","∫dx [0<a-x^2]*λ[x]","ℝ","[0<a]·(2·sqrt(a))"),
+	Case("SolvedSquareMoment","∫dx [x^2≤a]*x^2*λ[x]","ℝ","[0≤a]·(a·(2/3)·sqrt(a))"),
+	Case("SolvedSquareRate","∫dx [x^2≤a]*e^(-x)*λ[x]","ℝ","[0≤a]·(2·sinh(sqrt(a)))"),
+	Case("SolvedSquareBound","∫dx [0≤x]*[x^2≤a]*[x≤b]*λ[x]","ℝ","[0≤a]·([b<sqrt(a)∧0≤b]·b+[sqrt(a)≤b]·sqrt(a))"),
+	Case("SolvedSquareTwo","∫dx [x^2≤a]*[x^2≤b]*λ[x]","ℝ","[0≤a∧0≤b]·([b<a∧-sqrt(b)≤sqrt(a)]·(2·sqrt(b))+[a≤b]·(2·sqrt(a)))"),
+	Case("SolvedSquareDomain","∫dx [x^2≤a]*(1/c)*λ[x]","ℝ","[0≤a]·([-sqrt(a)≤sqrt(a)]·(guard(c≠0∧0≤a,2·c⁻¹·sqrt(a))))"),
+	Case("SolvedSquareDomainWeight","∫dx [x^2≤a]*(1/c)*x^2*λ[x]","ℝ","[0≤a]·([-sqrt(a)≤sqrt(a)]·(guard(c≠0∧0≤a,a·c⁻¹·(2/3)·sqrt(a))))"),
+	Case("SolvedSquareDomainRate","∫dx [x^2≤a]*e^(-x)*(1/c)*λ[x]","ℝ","[0≤a]·([-sqrt(a)≤sqrt(a)]·(guard(c≠0∧0≤a,2·c⁻¹·sinh(sqrt(a)))))"),
+	Case("SolvedSquareDomainBounds","∫dx [0≤x]*[x≤1]*[x^2≤a]*(1/c)*x*λ[x]","ℝ","[0≤a]·([sqrt(a)<1]·([0≤sqrt(a)]·(guard(c≠0∧0≤a,a·c⁻¹·(1/2))))+[1≤sqrt(a)]·(guard(c≠0,c⁻¹·(1/2))))"),
+	Case("SolvedSquareDomainRight","∫dx [0≤x]*[x≤1]*[a≤1-x^2]*sqrt(c)*x*λ[x]","ℝ","[a≤1]·([sqrt(-a+1)<1]·([0≤sqrt(-a+1)]·(guard(0≤c∧a≤1,(-a·(1/2)+1/2)·sqrt(c))))+[1≤sqrt(-a+1)]·(guard(0≤c,1/2·sqrt(c))))"),
+	Case("SolvedSquarePartial","∫dx [x^2≤log(a)]*λ[x]","ℝ","guard(0<a,[1≤a]·(2·sqrt(log(a))))"),
+	Case("SolvedSquareFunction","λ(t:ℝ).∫dx [x^2≤t]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(2·sqrt(t))"),
+	Case("SolvedSquareDisc","∫dx ∫dy [x^2+y^2≤1]*λ[x]*λ[y]","ℝ","∫dx ([-1≤x∧x≤1]·(2·sqrt(-x^2+1)))·λ[x]"),
+	Case("SolvedSquareOutside","∫dx [0≤x]*[x≤1]*[a≤x^2]*λ[x]","ℝ"),
+	Case("SolvedSquareOutsideLeft","∫dx [0≤x]*[x≤1]*[1-x^2≤a]*λ[x]","ℝ"),
+	Case("SolvedSquareOutsideDomain","∫dx [0≤x]*[x≤1]*[a≤x^2]*(1/c)*x*λ[x]","ℝ"),
+	Case("SolvedSquareCubic","∫dx [0≤x]*[x≤1]*[x^3≤a]*λ[x]","ℝ"),
 	Case("QuotientPoleTwo","∫dx [1≤x≤2]*(1/(x+1)+1/x)*λ[x]","ℝ"),
 	Case("QuotientPoleQuadratic","∫dx [1≤x≤2]*(1/(x^2+1))*λ[x]","ℝ","atan(2)-1/4·π"),
 	Case("QuotientScale","∫dx [1≤x≤2]*c/x*λ[x]","ℝ","c·log(2)"),
@@ -6283,9 +6309,11 @@ private void run(string directory){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
-			bool retained=among("SolvedSlope","SolvedSquare");
+			bool square=c.name.indexOf("SolvedSquare")==0,squareRight=among("SolvedSquareRight","SolvedSquareRightStrict","SolvedSquareDomainRight");
+			bool squareDomain=among("SolvedSquareDomainWeight","SolvedSquareDomainRate","SolvedSquareDomainBounds");
+			bool retained=among("SolvedSlope","SolvedSquareOutside","SolvedSquareOutsideLeft","SolvedSquareOutsideDomain","SolvedSquareCubic");
 			bool both=c.name.indexOf("SolvedBoth")==0,cancelled=among("SolvedBothEqual");
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((text.indexOf("∫")>=0)==(retained||among("SolvedSquareDisc")),c.name~": "~text);
 			enforce(has("Linear.axis ")==(!retained&&!cancelled),c.name~" axis");
 			bool rightNegative=among("SolvedNegative","SolvedRightNegative","SolvedConvolution");
 			bool leftNegative=among("SolvedNegativeLeft","SolvedConvolution");
@@ -6295,19 +6323,29 @@ private void run(string directory){
 			enforce(has("solve_both_neg ")==bothLower,c.name~" lower bound from both sides");
 			enforce(has("solve_both true ")==among("SolvedBothStrict","SolvedBothDomain"),c.name~" strict upper bound from both sides");
 			enforce(has("solve_both_neg true ")==among("SolvedBothChain","SolvedBothDomainUpper"),c.name~" strict lower bound from both sides");
-			enforce(has("solve_left ")==(!retained&&!both&&!leftNegative&&!rightNegative&&!among("SolvedRight")),c.name~" upper bound from the left");
+			enforce(has("solve_left ")==(!retained&&!both&&!square&&!leftNegative&&!rightNegative&&!among("SolvedRight")),c.name~" upper bound from the left");
 			enforce(has("solve_left_neg ")==leftNegative,c.name~" lower bound from the left");
 			enforce(has("solve_right ")==among("SolvedRight","SolvedDomain"),c.name~" lower bound from the right");
 			enforce(has("solve_right_neg ")==rightNegative,c.name~" upper bound from the right");
 			enforce(has("solve_left true ")==among("SolvedStrict"),c.name~" strict comparison");
 			enforce(has("solve_right true ")==among("SolvedDomain"),c.name~" negation in the domain");
 			enforce(has("Linear.add ")==among("SolvedFunctionSum","SolvedNestedSum"),c.name~" axis in two summands");
+			enforce(has("solve_square_left ")==(square&&!retained&&!squareRight),c.name~" between the roots, the square on the left");
+			enforce(has("solve_square_right_neg ")==squareRight,c.name~" between the roots, the square on the right");
+			enforce(has("solve_square_left true ")==among("SolvedSquareStrict"),c.name~" strictly between the roots");
+			enforce(has("solve_square_right_neg true ")==among("SolvedSquareRightStrict"),c.name~" strictly between the roots, the square on the right");
+			enforce(has("solve_square_right ")==squareDomain&&has("solve_square_right true ")==squareDomain,c.name~" outside the roots, the negation in the domain");
+			enforce(has("solve_square_left_neg ")==among("SolvedSquareDomainRight")&&has("solve_square_left_neg true ")==among("SolvedSquareDomainRight"),
+				c.name~" outside the roots, the negation in the domain with the square on the left");
+			enforce(has("Parabola.square ")==(square&&!retained),c.name~" square of a term of degree one");
 			if(among("Solved")) enforce(has("Linear.scaled "),c.name~" literal behind the axis");
 			if(among("SolvedNegativeLeft")) enforce(has("Linear.scale "),c.name~" literal in front of the axis");
 			if(among("SolvedOffset")) enforce(has("Linear.add_left "),c.name~" term behind the axis");
 			if(among("SolvedNegative")) enforce(has("Linear.add_right "),c.name~" term in front of the axis");
 			enforce((certificate.indexOf("Distribution.DensityProgram.mass_third_")>=0)==(among("SolvedCompeting","SolvedConvolution","SolvedNested")||
-				both&&!cancelled&&!among("SolvedBothValue","SolvedBothTwo")),c.name~" competing bounds");
+				both&&!cancelled&&!among("SolvedBothValue","SolvedBothTwo")||
+				among("SolvedSquare","SolvedSquareStrict","SolvedSquareOffset","SolvedSquareLinear","SolvedSquareScaled","SolvedSquareRight","SolvedSquareBound",
+					"SolvedSquareTwo","SolvedSquareDomainBounds","SolvedSquareDomainRight")),c.name~" competing bounds");
 		}
 		if(offset){
 			bool retained=c.name=="HalfLineOffsetGrowing"||c.name=="LimitOffsetGrowing",limit=c.name.indexOf("Limit")==0;
