@@ -209,7 +209,9 @@ private struct IntegralSolution{
 	// The summands of a sum of observations between bounds, each with its own.
 	// A summand with several bounds on one side is the two cases of the
 	// order of two of them, each such a summand with one bound less.
-	IntegralSolution[] pieces; bool competing;
+	// Or it has a condition that does not mention the axis in front, and
+	// is the mask by it of such a summand without it.
+	IntegralSolution[] pieces; bool competing,fronted;
 	// The summands of a weight with a factor under its sum: for each the
 	// certificate of its normal form, if that differs. Before that the
 	// weight may be split where its absolute values change sign.
@@ -3142,10 +3144,13 @@ final class Bindings{
 	// rest of the mask.
 	private bool axisFreeGuard(uint mass,out uint guard,out BoundTerm rest,out string shape){
 		auto n=nodes[mass]; uint[] bodies;
-		if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return false;
+		return n.op==BoundOp.distributionMass&&densityBodies(n.a,bodies)&&bodies.length==1&&axisFreeFront(bodies[0],guard,rest,shape);
+	}
+	// The same for a weight by itself, as a summand of a weight is one.
+	private bool axisFreeFront(uint weight,out uint guard,out BoundTerm rest,out string shape){
 		bool isOp(BoundNode q,Op op){return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==op;}
 		bool call(BoundNode q,Builtin f){return isOp(q,Op.builtin)&&arena.view(arena.at(q.data)).value==f;}
-		auto body=nodes[bodies[0]]; uint[] casts;
+		auto body=nodes[weight]; uint[] casts;
 		if(body.op==BoundOp.guard){
 			auto o=nodes[body.a],m=nodes[body.b];
 			if(!isOp(o,Op.or_)||!isOp(m,Op.mask)||!isOp(nodes[m.a],Op.and_)) return false;
@@ -3158,7 +3163,7 @@ final class Bindings{
 		if(call(body,Builtin.castQR)){
 			// A rational number below one cast, an integer below two, a
 			// natural number below all three.
-			casts=[bodies[0]]; auto inside=body.a;
+			casts=[weight]; auto inside=body.a;
 			if(call(nodes[inside],Builtin.castZQ)){ casts~=inside; inside=nodes[inside].a; }
 			if(casts.length==2&&call(nodes[inside],Builtin.castNZ)){ casts~=inside; inside=nodes[inside].a; }
 			body=nodes[inside];
@@ -9663,18 +9668,33 @@ final class Bindings{
 		// A summand of a sum of observations: an observation between bounds
 		// of its own, or a weight with several bounds on one side whose two
 		// cases are such summands, or one with a condition that does not
-		// mention the axis behind its bounds, which is such a summand
-		// without it. Decided without building the result.
+		// mention the axis behind its bounds or in front of them, which is
+		// such a summand without it. Decided without building the result,
+		// but for the summand without a condition in front.
 		bool summandObserved(BoundTerm t,uint id,uint depth){
 			IntegralSolution trial; if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return true;
 			BoundSplit s;
-			return depth<4&&competingBody(id,s)&&!s.excluded&&summandObserved(t,s.kept.id,depth+1)&&(s.free||summandObserved(t,s.changed.id,depth+1));
+			if(depth>=4) return false;
+			if(competingBody(id,s)&&!s.excluded) return summandObserved(t,s.kept.id,depth+1)&&(s.free||summandObserved(t,s.changed.id,depth+1));
+			uint condition; BoundTerm rest; string shape;
+			return axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth);
 		}
 		BoundTerm integrateSummand(BoundTerm t,uint id,out IntegralSolution piece,uint depth){
 			IntegralSolution trial;
 			if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return integrateInterval(t,piece,id);
 			BoundSplit s; IntegralSolution first,second;
-			if(depth>=4||!competingBody(id,s)||s.excluded) return BoundTerm.init;
+			if(depth>=4) return BoundTerm.init;
+			if(!competingBody(id,s)||s.excluded){
+				// A condition in front leaves the observation as a mask: where
+				// it fails the summand is a zero at every point, whatever the
+				// rest is, and where it is missing so is the summand.
+				uint condition; BoundTerm rest; string shape;
+				if(s.excluded||!axisFreeFront(id,condition,rest,shape)) return BoundTerm.init;
+				auto inside=integrateSummand(t,rest.id,first,depth); if(inside==BoundTerm.init) return inside;
+				auto masked=primitive(arena.mask(arena.boolean(true),arena.real_(1)),[dropIndex(at(condition)),inside]);
+				piece.from=[id]; piece.competing=piece.fronted=true; piece.pieces=[first]; piece.output=masked.id;
+				return masked;
+			}
 			auto kept=integrateSummand(t,s.kept.id,first,depth+1); if(kept==BoundTerm.init) return kept;
 			if(s.free){
 				auto guarded=guardedCase(s,kept);
@@ -16560,6 +16580,12 @@ final class Bindings{
 			// that compete, each such a summand.
 			string summand_(IntegralSolution piece){
 				if(!piece.competing)return between(piece,true);
+				if(piece.fronted){
+					// A condition that does not mention the axis, in front.
+					uint condition;BoundTerm rest;string shape;
+					enforce(axisFreeFront(piece.from[0],condition,rest,shape)&&piece.pieces.length==1&&piece.pieces[0].from[0]==rest.id,"missing condition in front of a summand");
+					return "(Distribution.StepSource.front_guard_piece "~cert.outside(condition)~" (w := "~functionAt(piece.from[0])~") (v := "~functionAt(rest.id)~") "~shape~" "~summand_(piece.pieces[0])~")";
+				}
 				BoundSplit b;
 				enforce(competingBody(piece.from[0],b)&&piece.pieces.length==(b.free?1:2)&&piece.pieces[0].from[0]==b.kept.id&&(b.free||piece.pieces[1].from[0]==b.changed.id),
 					"missing bounds on one side of a summand");

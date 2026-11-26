@@ -1811,6 +1811,19 @@ private Case[] cases(){
 	Case("PiecesNested","λ(t:ℝ).∫dx ([x≤0]*exp(x)+[0≤x]*[x≤t]*exp(-x))*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(-exp(-t)+1)+1"),
 	Case("PiecesGrowing","∫dx ([x≤0]*exp(x)+[0≤x]*exp(x))*λ[x]","ℝ"),
 	Case("PiecesWhole","∫dx ([x≤0]*exp(x)+exp(-x^2))*λ[x]","ℝ"),
+	Case("Fronted","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2])*λ[x]","ℝ","[0<d]·2+1"),
+	Case("FrontedBoth","∫dx ([0<d]*[0≤x]*[x≤1]+[d≤0]*[0≤x]*[x≤2])*λ[x]","ℝ","[0<d]+[d≤0]·2"),
+	Case("FrontedWeights","∫dx ([0≤x]*[x≤1]*x+[0<d]*[0≤x]*[x≤2]*x^2)*λ[x]","ℝ","[0<d]·(8/3)+1/2"),
+	Case("FrontedHalfLine","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*e^(-x))*λ[x]","ℝ","[0<d]+1"),
+	Case("FrontedEqual","∫dx ([0<d]*[0≤x]*[x≤1]*x+[d≤0]*[0≤x]*e^(-2*x))*λ[x]","ℝ","1/2"),
+	Case("FrontedCompeting","∫dx ([0≤x]*[x≤1]*[d≤0]+[0<d]*[0≤x]*[x≤1]*[b≤x])*λ[x]","ℝ","[0<d]·([0<b∧b≤1]·(-b+1)+[b≤0])+[d≤0]"),
+	Case("FrontedTwo","∫dx ([0≤x]*[x≤1]+[0<d]*[0<c]*[0≤x]*[x≤2])*λ[x]","ℝ","[0<d∧0<c]·2+1"),
+	Case("FrontedPartial","∫dx ([0≤x]*[x≤1]+[0<log(d)]*[0≤x]*[x≤2])*λ[x]","ℝ","guard(0<d,[1<d]·2+1)"),
+	Case("FrontedRoot","∫dx ([0≤x]*[x≤1]*[a≤0]+[0<a]*[0≤x]*[x≤1]*[sqrt(a)≤x])*λ[x]","ℝ","[0<a∧a≤1]·(-sqrt(a)+1)+[a≤0]"),
+	Case("FrontedThree","∫dx ([d<0]*[0≤x]*[x≤1]+[d=0]*[0≤x]*[x≤2]+[0<d]*[0≤x]*[x≤3])*λ[x]","ℝ","[d<0]+[d=0]·2+[0<d]·3"),
+	Case("FrontedBounds","∫dx ([0<d]*[a≤x]*[x≤b]+[d≤0]*[b≤x]*[x≤c])*λ[x]","ℝ","[0<d∧a≤b]·(-a+b)+[d≤0∧b≤c]·(-b+c)"),
+	Case("FrontedDomain","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2]*e^(-x)/c)*λ[x]","ℝ"),
+	Case("FrontedWhole","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-x^2))*λ[x]","ℝ"),
 	Case("SpreadMoment","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*x^2*λ[x]","ℝ","4"),
 	Case("SpreadMean","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]*x","ℝ","0"),
 	Case("SpreadScaled","∫dx c*([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]","ℝ","2·c"),
@@ -6480,6 +6493,14 @@ private void run(string directory){
 		// every summand is integrable or missing somewhere, so the observation
 		// of the sum is the sum of the observations. A summand that cannot be
 		// observed and a summand on the whole line keep their integral.
+		// A summand with a condition that does not mention the axis in front
+		// of its bounds: the mask by the condition of the summand without it.
+		if(c.name.indexOf("Fronted")==0){
+			bool retained=c.name=="FrontedDomain"||c.name=="FrontedWhole";
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((certificate.indexOf("Distribution.StepSource.front_guard_piece ")>=0)!=retained,c.name~" condition in front of a summand");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)!=retained,c.name~" sum of observations");
+		}
 		if(c.name.indexOf("Pieces")==0){
 			bool retained=c.name=="PiecesGrowing"||c.name=="PiecesWhole";
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0&&certificate.indexOf("Distribution.StepSource.Piece.add")>=0)!=retained,c.name~" certificate");

@@ -828,6 +828,27 @@ theorem beyond_guard_piece (lower s : Bool) (t : Option ℝ) (g : Option Bool)
     Piece w (Value.mask (Value.le t t) (Value.mask g o)) :=
   (beyond_guarded lower s t g r h hv).piece p
 
+/-- And for one in front of them: where it fails the summand is a zero at
+every point, whatever is behind it, and where it is missing so is the
+summand. -/
+theorem front_guard_piece (g : Option Bool) {w v : ℝ → Option ℝ}
+    (h : ∀ x, w x = Value.mask g (v x)) {o : Option ℝ} (p : Piece v o) :
+    Piece w (Value.mask g o) := by
+  rcases g with _ | _ | _
+  · exact Or.inr ⟨⟨0, h 0⟩, rfl⟩
+  · have hz : (fun x => (w x).getD 0) = fun _ => (0 : ℝ) := by
+      funext x
+      rw [h x]
+      rfl
+    refine Or.inl ⟨fun x => ⟨0, h x⟩, ?_, ?_⟩
+    · rw [hz]
+      exact integrable_zero _ _ _
+    · rw [hz]
+      simp [Value.mask]
+  · have hw : w = v := funext h
+    rw [hw]
+    exact p
+
 /-- A function of degree one in the axis: a rational multiple of the axis
 plus a partial value that does not mention it. -/
 structure Linear (f : ℝ → Option ℝ) (p : ℚ) (s : Option ℝ) : Prop where
