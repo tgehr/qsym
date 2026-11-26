@@ -156,6 +156,38 @@ theorem mask_mask {α : Type} [Zero α] (p q : Option Bool) (v : Option α) :
     Value.mask p (Value.mask q v) = Value.mask (Value.and p q) v := by
   rcases p with _ | _ | _ <;> rfl
 
+/-- A guard that is two guards of which at most one holds: the mask of a
+value by it is the sum of the two masks, for every value and every
+definedness pattern. -/
+def Exclusive (c c₁ c₂ : Option Bool) : Prop :=
+  ∀ v : Option ℝ, Value.mask c v = Value.add (Value.mask c₁ v) (Value.mask c₂ v)
+
+/-- A disjunction is evaluated from the left: it is its first operand, or
+the negation of that together with the second. -/
+theorem Exclusive.or (p q : Option Bool) :
+    Exclusive (Value.or p q) p (Value.and (Value.not p) q) := by
+  intro v
+  rcases p with _ | _ | _
+  · rfl
+  · exact (Value.add_zero_left _).symm
+  · exact (Value.add_zero_right _).symm
+
+/-- Behind a conjunct. -/
+theorem Exclusive.and_right (a : Option Bool) {c c₁ c₂ : Option Bool} (h : Exclusive c c₁ c₂) :
+    Exclusive (Value.and a c) (Value.and a c₁) (Value.and a c₂) := by
+  intro v
+  rcases a with _ | _ | _
+  · rfl
+  · exact (Value.add_zero_left _).symm
+  · exact h v
+
+/-- In front of a conjunct. -/
+theorem Exclusive.and_left (b : Option Bool) {c c₁ c₂ : Option Bool} (h : Exclusive c c₁ c₂) :
+    Exclusive (Value.and c b) (Value.and c₁ b) (Value.and c₂ b) := by
+  intro v
+  rw [← mask_mask, ← mask_mask, ← mask_mask]
+  exact h (Value.mask b v)
+
 /-- The domain of a mask of comparisons: the negations of the comparisons of
 its guard, in their order, before the domain `q` of what it masks. -/
 inductive MaskDomain (q : Option Bool) : Option Bool → Option Bool → Prop
