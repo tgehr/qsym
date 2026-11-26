@@ -1108,6 +1108,387 @@ theorem solve_both_neg (σ : Bool) {f g : ℝ → Option ℝ} {p q : ℚ} {s t m
   · rw [← div_eq_mul_inv, div_lt_iff₀ hp']
     constructor <;> intro h <;> nlinarith
 
+/-- A function of degree two in the axis: a rational multiple of its square, a
+partial multiple of the axis and a partial value that does not mention it. -/
+structure Parabola (f : ℝ → Option ℝ) (α : ℚ) (β γ : Option ℝ) : Prop where
+  equation : ∀ x, f x =
+    Value.add (Value.add (some ((α : ℝ) * x ^ 2)) (Value.mul β (some x))) γ
+
+/-- What does not mention the axis. -/
+theorem Parabola.constant (t : Option ℝ) {z : Option ℝ}
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) : Parabola (fun _ => t) 0 z t := by
+  subst hz
+  refine ⟨fun x => ?_⟩
+  cases t <;> simp [Value.add, Value.mul, Numeric.denote]
+
+/-- A function of degree one. -/
+theorem Parabola.linear {g : ℝ → Option ℝ} {q : ℚ} {t k : Option ℝ} (h : Linear g q t) (d : ℚ)
+    (hd : decide (d = q) = true) (hk : k = some (Numeric.denote (s := .real) d)) :
+    Parabola g 0 k t := by
+  obtain rfl := of_decide_eq_true hd
+  subst hk
+  refine ⟨fun x => ?_⟩
+  rw [h.equation]
+  cases t <;> simp [Value.add, Value.mul, Numeric.denote]
+
+/-- The square of a function of degree one. -/
+theorem Parabola.square {g : ℝ → Option ℝ} {p : ℚ} {s k : Option ℝ} (h : Linear g p s) (d : ℚ)
+    (hd : decide (d = 2 * p) = true) (hk : k = some (Numeric.denote (s := .real) d)) :
+    Parabola (fun x => Option.map (fun y : ℝ => y ^ 2) (g x)) (p * p) (Value.mul k s)
+      (Value.mul s s) := by
+  obtain rfl := of_decide_eq_true hd
+  subst hk
+  refine ⟨fun x => ?_⟩
+  rw [h.equation]
+  rcases s with _ | c
+  · rfl
+  · simp only [Value.add, Value.mul, Numeric.denote, Option.map_some', Option.some.injEq]
+    push_cast
+    ring
+
+/-- The sum of two such functions. -/
+theorem Parabola.add {f g : ℝ → Option ℝ} {α α' : ℚ} {β β' γ γ' : Option ℝ}
+    (hf : Parabola f α β γ) (hg : Parabola g α' β' γ') :
+    Parabola (fun x => Value.add (f x) (g x)) (α + α') (Value.add β β') (Value.add γ γ') := by
+  refine ⟨fun x => ?_⟩
+  show Value.add (f x) (g x) = _
+  rw [hf.equation, hg.equation]
+  rcases β with _ | b <;> rcases β' with _ | b' <;> rcases γ with _ | c <;> rcases γ' with _ | c' <;>
+    first
+      | rfl
+      | (simp only [Value.add, Value.mul, Option.some.injEq]; push_cast; ring)
+
+/-- A rational multiple of such a function. -/
+theorem Parabola.scale {f : ℝ → Option ℝ} {α : ℚ} {β γ k : Option ℝ} (c : ℚ)
+    (hk : k = some (Numeric.denote (s := .real) c)) (h : Parabola f α β γ) :
+    Parabola (fun x => Value.mul k (f x)) (c * α) (Value.mul k β) (Value.mul k γ) := by
+  subst hk
+  refine ⟨fun x => ?_⟩
+  show Value.mul _ (f x) = _
+  rw [h.equation]
+  rcases β with _ | b <;> rcases γ with _ | d <;>
+    first
+      | rfl
+      | (simp only [Value.add, Value.mul, Numeric.denote, Option.some.injEq]; push_cast; ring)
+
+/-- The same with the number behind the function. -/
+theorem Parabola.scaled {f : ℝ → Option ℝ} {α : ℚ} {β γ k : Option ℝ} (c : ℚ)
+    (hk : k = some (Numeric.denote (s := .real) c)) (h : Parabola f α β γ) :
+    Parabola (fun x => Value.mul (f x) k) (c * α) (Value.mul k β) (Value.mul k γ) := by
+  subst hk
+  refine ⟨fun x => ?_⟩
+  show Value.mul (f x) _ = _
+  rw [h.equation]
+  rcases β with _ | b <;> rcases γ with _ | d <;>
+    first
+      | rfl
+      | (simp only [Value.add, Value.mul, Numeric.denote, Option.some.injEq]; push_cast; ring)
+
+private theorem and_some (p q : Bool) : Value.and (some p) (some q) = some (p && q) := by
+  cases p <;> rfl
+
+private theorem or_some (p q : Bool) : Value.or (some p) (some q) = some (p || q) := by
+  cases p <;> rfl
+
+private theorem sqrt_apply (D : ℝ) :
+    Functions.sqrtR.apply (some D) = if 0 ≤ D then some (Real.sqrt D) else none := by
+  simp [Function1.apply, Functions.sqrtR]
+
+/-- A square is below a number exactly where the number is not negative
+and the argument is between the two square roots, and strictly so. -/
+private theorem holds_inside (σ : Bool) (h d x : ℝ) :
+    holds σ ((x + h) ^ 2) d ↔
+      holds σ 0 d ∧ holds σ (-h - Real.sqrt d) x ∧ holds σ x (-h + Real.sqrt d) := by
+  cases σ <;> simp only [holds, Bool.false_eq_true, if_false, if_true]
+  · constructor
+    · intro hs
+      have habs := abs_le.1 (Real.abs_le_sqrt hs)
+      exact ⟨le_trans (sq_nonneg _) hs, by linarith [habs.1], by linarith [habs.2]⟩
+    · rintro ⟨hd, hl, hu⟩
+      have habs : |x + h| ≤ Real.sqrt d := abs_le.2 ⟨by linarith, by linarith⟩
+      have := pow_le_pow_left₀ (abs_nonneg _) habs 2
+      rwa [sq_abs, Real.sq_sqrt hd] at this
+  · constructor
+    · intro hs
+      have habs : |x + h| < Real.sqrt d := by
+        rw [Real.lt_sqrt (abs_nonneg _), sq_abs]; exact hs
+      have habs' := abs_lt.1 habs
+      exact ⟨lt_of_le_of_lt (sq_nonneg _) hs, by linarith [habs'.1], by linarith [habs'.2]⟩
+    · rintro ⟨_, hl, hu⟩
+      have habs : |x + h| < Real.sqrt d := abs_lt.2 ⟨by linarith, by linarith⟩
+      rw [Real.lt_sqrt (abs_nonneg _), sq_abs] at habs
+      exact habs
+
+/-- And it is above the number outside them, by negation. -/
+private theorem holds_outside (σ : Bool) (h d x : ℝ) :
+    holds σ d ((x + h) ^ 2) ↔
+      holds σ d 0 ∨ holds σ x (-h - Real.sqrt d) ∨ holds σ (-h + Real.sqrt d) x := by
+  have hi := holds_inside (!σ) h d x
+  cases σ
+  · simp only [holds, Bool.not_false, if_true, Bool.false_eq_true, if_false] at hi ⊢
+    rw [← not_lt, hi, not_and_or, not_and_or, not_lt, not_lt, not_lt]
+  · simp only [holds, Bool.not_true, if_true, Bool.false_eq_true, if_false] at hi ⊢
+    rw [← not_le, hi, not_and_or, not_and_or, not_le, not_le, not_le]
+
+/-- A comparison of a function of degree two with a number, as one of the
+square of the axis moved by `h = β·κ` with the number
+`d = h·h + ν·(γ + (-1)·r)`, where `κ` is the inverse of `2·α` and
+`ν = -2·κ`: the same way round where `α` is positive. -/
+private theorem holds_vertex (σ : Bool) {α κ : ℚ} (hκ : 2 * α * κ = 1) (hpos : 0 < κ)
+    (b c r x : ℝ) :
+    (holds σ ((α : ℝ) * x ^ 2 + b * x + c) r ↔
+        holds σ ((x + b * (κ : ℝ)) ^ 2)
+          (b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r))) ∧
+      (holds σ r ((α : ℝ) * x ^ 2 + b * x + c) ↔
+        holds σ (b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r))
+          ((x + b * (κ : ℝ)) ^ 2)) := by
+  have hk : 2 * (α : ℝ) * (κ : ℝ) = 1 := by exact_mod_cast hκ
+  have hkp : (0 : ℝ) < (κ : ℝ) := by exact_mod_cast hpos
+  have hα : (0 : ℝ) < (α : ℝ) := by nlinarith
+  have key : (α : ℝ) * x ^ 2 + b * x + c - r = (α : ℝ) * ((x + b * (κ : ℝ)) ^ 2 -
+      (b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r))) := by
+    push_cast
+    have e1 : (α : ℝ) * (2 * b * (κ : ℝ)) = b := by linear_combination b * hk
+    have e2 : (α : ℝ) * (2 * (κ : ℝ)) = 1 := by linear_combination hk
+    linear_combination (-x) * e1 + (-(c - r)) * e2
+  cases σ <;> simp only [holds, Bool.false_eq_true, if_false, if_true] <;> constructor <;>
+    constructor <;> intro h <;> nlinarith
+
+/-- The other way round where `α` is negative. -/
+private theorem holds_vertex_neg (σ : Bool) {α κ : ℚ} (hκ : 2 * α * κ = 1) (hneg : κ < 0)
+    (b c r x : ℝ) :
+    (holds σ ((α : ℝ) * x ^ 2 + b * x + c) r ↔
+        holds σ (b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r))
+          ((x + b * (κ : ℝ)) ^ 2)) ∧
+      (holds σ r ((α : ℝ) * x ^ 2 + b * x + c) ↔
+        holds σ ((x + b * (κ : ℝ)) ^ 2)
+          (b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r))) := by
+  have hk : 2 * (α : ℝ) * (κ : ℝ) = 1 := by exact_mod_cast hκ
+  have hkn : (κ : ℝ) < 0 := by exact_mod_cast hneg
+  have hα : (α : ℝ) < 0 := by nlinarith
+  have key : (α : ℝ) * x ^ 2 + b * x + c - r = (α : ℝ) * ((x + b * (κ : ℝ)) ^ 2 -
+      (b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r))) := by
+    push_cast
+    have e1 : (α : ℝ) * (2 * b * (κ : ℝ)) = b := by linear_combination b * hk
+    have e2 : (α : ℝ) * (2 * (κ : ℝ)) = 1 := by linear_combination hk
+    linear_combination (-x) * e1 + (-(c - r)) * e2
+  cases σ <;> simp only [holds, Bool.false_eq_true, if_false, if_true] <;> constructor <;>
+    constructor <;> intro h <;> nlinarith
+
+/-- A comparison with a function of degree two on its left whose leading
+coefficient is positive: a number `d` is not negative and the axis is
+between the roots. With `h = β·κ`, where `κ` is the inverse of `2·α`, that
+number is `d = h·h + ν·(γ + (-1)·r)` with `ν = -2·κ`, and the roots are
+`-h - sqrt(d)` and `-h + sqrt(d)`. The conjunction is evaluated from the
+left, so the roots are asked for only where they exist. -/
+theorem solve_square_left (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {β γ m n k z : Option ℝ}
+    (r : Option ℝ) (κ ν : ℚ) (hf : Parabola f α β γ)
+    (hκ : decide (2 * α * κ = 1 ∧ 0 < κ ∧ ν = -2 * κ) = true)
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hn : n = some (Numeric.denote (s := .real) ν))
+    (hk : k = some (Numeric.denote (s := .real) κ))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (x : ℝ) :
+    compare σ (f x) r =
+      Value.and (compare σ z (Value.add (Value.mul (Value.mul β k) (Value.mul β k)) (Value.mul n
+        (Value.add γ (Value.mul m r))))) (Value.and (compare σ (Value.add (Value.mul m (Value.mul
+        β k)) (Value.mul m (Functions.sqrtR.apply (Value.add (Value.mul (Value.mul β k)
+        (Value.mul β k)) (Value.mul n (Value.add γ (Value.mul m r))))))) (some x)) (compare σ
+        (some x) (Value.add (Value.mul m (Value.mul β k)) (Functions.sqrtR.apply (Value.add
+        (Value.mul (Value.mul β k) (Value.mul β k)) (Value.mul n (Value.add γ (Value.mul m
+        r)))))))) := by
+  obtain ⟨hκ1, hsign, rfl⟩ := of_decide_eq_true hκ
+  subst hm hn hk hz
+  rw [hf.equation]
+  rcases β with _ | b
+  · simp [Value.add, Value.mul, Value.and, compare_missing_left, compare_missing_right]
+  rcases γ with _ | c
+  · simp [Value.add, Value.mul, Value.and, compare_missing_left, compare_missing_right]
+  rcases r with _ | r
+  · simp [Value.add, Value.mul, Value.and, compare_missing_left, compare_missing_right]
+  have key := (holds_vertex σ hκ1 hsign b c r x).1.trans (holds_inside σ _ _ x)
+  simp only [Value.add, Value.mul, Numeric.denote, sqrt_apply, Rat.cast_zero]
+  have e1 : ((-1 : ℚ) : ℝ) * (b * (κ : ℝ)) + ((-1 : ℚ) : ℝ) * Real.sqrt (b * (κ : ℝ) * (b * (κ : ℝ)) +
+      ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) = -(b * (κ : ℝ)) - Real.sqrt (b * (κ : ℝ) *
+      (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) := by push_cast; ring
+  have e2 : ((-1 : ℚ) : ℝ) * (b * (κ : ℝ)) + Real.sqrt (b * (κ : ℝ) * (b * (κ : ℝ)) +
+      ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) = -(b * (κ : ℝ)) + Real.sqrt (b * (κ : ℝ) *
+      (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) := by push_cast; ring
+  rw [← e1, ← e2] at key
+  generalize b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r) = D at key ⊢
+  by_cases h : 0 ≤ D
+  · simp only [if_pos h, compare_real, and_some]
+    congr 1
+    rw [← Bool.decide_and, ← Bool.decide_and]
+    exact decide_eq_decide.2 key
+  · have hno : ¬ holds σ 0 D := by
+      intro h0
+      apply h
+      cases σ
+      · exact h0
+      · exact le_of_lt h0
+    simp only [if_neg h, compare_real, compare_missing_left, compare_missing_right,
+      decide_eq_false hno]
+    show _ = some false
+    congr 1
+    exact decide_eq_false (fun hP => hno (key.1 hP).1)
+
+/-- With the function on the right: `d` is not positive, or the axis is
+outside the roots. The disjunction is evaluated from the left, so here too
+the roots are asked for only where they exist. -/
+theorem solve_square_right (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {β γ m n k z : Option ℝ}
+    (r : Option ℝ) (κ ν : ℚ) (hf : Parabola f α β γ)
+    (hκ : decide (2 * α * κ = 1 ∧ 0 < κ ∧ ν = -2 * κ) = true)
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hn : n = some (Numeric.denote (s := .real) ν))
+    (hk : k = some (Numeric.denote (s := .real) κ))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (x : ℝ) :
+    compare σ r (f x) =
+      Value.or (compare σ (Value.add (Value.mul (Value.mul β k) (Value.mul β k)) (Value.mul n
+        (Value.add γ (Value.mul m r)))) z) (Value.or (compare σ (some x) (Value.add (Value.mul m
+        (Value.mul β k)) (Value.mul m (Functions.sqrtR.apply (Value.add (Value.mul (Value.mul β
+        k) (Value.mul β k)) (Value.mul n (Value.add γ (Value.mul m r)))))))) (compare σ
+        (Value.add (Value.mul m (Value.mul β k)) (Functions.sqrtR.apply (Value.add (Value.mul
+        (Value.mul β k) (Value.mul β k)) (Value.mul n (Value.add γ (Value.mul m r)))))) (some
+        x))) := by
+  obtain ⟨hκ1, hsign, rfl⟩ := of_decide_eq_true hκ
+  subst hm hn hk hz
+  rw [hf.equation]
+  rcases β with _ | b
+  · cases r <;> simp [Value.add, Value.mul, Value.or, compare_missing_left, compare_missing_right]
+  rcases γ with _ | c
+  · cases r <;> simp [Value.add, Value.mul, Value.or, compare_missing_left, compare_missing_right]
+  rcases r with _ | r
+  · simp [Value.add, Value.mul, Value.or, compare_missing_left, compare_missing_right]
+  have key := (holds_vertex σ hκ1 hsign b c r x).2.trans (holds_outside σ _ _ x)
+  simp only [Value.add, Value.mul, Numeric.denote, sqrt_apply, Rat.cast_zero]
+  have e1 : ((-1 : ℚ) : ℝ) * (b * (κ : ℝ)) + ((-1 : ℚ) : ℝ) * Real.sqrt (b * (κ : ℝ) * (b * (κ : ℝ)) +
+      ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) = -(b * (κ : ℝ)) - Real.sqrt (b * (κ : ℝ) *
+      (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) := by push_cast; ring
+  have e2 : ((-1 : ℚ) : ℝ) * (b * (κ : ℝ)) + Real.sqrt (b * (κ : ℝ) * (b * (κ : ℝ)) +
+      ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) = -(b * (κ : ℝ)) + Real.sqrt (b * (κ : ℝ) *
+      (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) := by push_cast; ring
+  rw [← e1, ← e2] at key
+  generalize b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r) = D at key ⊢
+  by_cases h : 0 ≤ D
+  · simp only [if_pos h, compare_real, or_some]
+    congr 1
+    rw [← Bool.decide_or, ← Bool.decide_or]
+    exact decide_eq_decide.2 key
+  · have hyes : holds σ D 0 := by
+      have hlt : D < 0 := not_le.1 h
+      cases σ
+      · exact le_of_lt hlt
+      · exact hlt
+    simp only [if_neg h, compare_real, compare_missing_left, compare_missing_right,
+      decide_eq_true hyes]
+    show _ = some true
+    congr 1
+    exact decide_eq_true (key.2 (Or.inl hyes))
+
+/-- With a negative leading coefficient and the function on the left: outside
+the roots too. -/
+theorem solve_square_left_neg (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {β γ m n k z : Option ℝ}
+    (r : Option ℝ) (κ ν : ℚ) (hf : Parabola f α β γ)
+    (hκ : decide (2 * α * κ = 1 ∧ κ < 0 ∧ ν = -2 * κ) = true)
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hn : n = some (Numeric.denote (s := .real) ν))
+    (hk : k = some (Numeric.denote (s := .real) κ))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (x : ℝ) :
+    compare σ (f x) r =
+      Value.or (compare σ (Value.add (Value.mul (Value.mul β k) (Value.mul β k)) (Value.mul n
+        (Value.add γ (Value.mul m r)))) z) (Value.or (compare σ (some x) (Value.add (Value.mul m
+        (Value.mul β k)) (Value.mul m (Functions.sqrtR.apply (Value.add (Value.mul (Value.mul β
+        k) (Value.mul β k)) (Value.mul n (Value.add γ (Value.mul m r)))))))) (compare σ
+        (Value.add (Value.mul m (Value.mul β k)) (Functions.sqrtR.apply (Value.add (Value.mul
+        (Value.mul β k) (Value.mul β k)) (Value.mul n (Value.add γ (Value.mul m r)))))) (some
+        x))) := by
+  obtain ⟨hκ1, hsign, rfl⟩ := of_decide_eq_true hκ
+  subst hm hn hk hz
+  rw [hf.equation]
+  rcases β with _ | b
+  · simp [Value.add, Value.mul, Value.or, compare_missing_left, compare_missing_right]
+  rcases γ with _ | c
+  · simp [Value.add, Value.mul, Value.or, compare_missing_left, compare_missing_right]
+  rcases r with _ | r
+  · simp [Value.add, Value.mul, Value.or, compare_missing_left, compare_missing_right]
+  have key := (holds_vertex_neg σ hκ1 hsign b c r x).1.trans (holds_outside σ _ _ x)
+  simp only [Value.add, Value.mul, Numeric.denote, sqrt_apply, Rat.cast_zero]
+  have e1 : ((-1 : ℚ) : ℝ) * (b * (κ : ℝ)) + ((-1 : ℚ) : ℝ) * Real.sqrt (b * (κ : ℝ) * (b * (κ : ℝ)) +
+      ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) = -(b * (κ : ℝ)) - Real.sqrt (b * (κ : ℝ) *
+      (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) := by push_cast; ring
+  have e2 : ((-1 : ℚ) : ℝ) * (b * (κ : ℝ)) + Real.sqrt (b * (κ : ℝ) * (b * (κ : ℝ)) +
+      ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) = -(b * (κ : ℝ)) + Real.sqrt (b * (κ : ℝ) *
+      (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) := by push_cast; ring
+  rw [← e1, ← e2] at key
+  generalize b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r) = D at key ⊢
+  by_cases h : 0 ≤ D
+  · simp only [if_pos h, compare_real, or_some]
+    congr 1
+    rw [← Bool.decide_or, ← Bool.decide_or]
+    exact decide_eq_decide.2 key
+  · have hyes : holds σ D 0 := by
+      have hlt : D < 0 := not_le.1 h
+      cases σ
+      · exact le_of_lt hlt
+      · exact hlt
+    simp only [if_neg h, compare_real, compare_missing_left, compare_missing_right,
+      decide_eq_true hyes]
+    show _ = some true
+    congr 1
+    exact decide_eq_true (key.2 (Or.inl hyes))
+
+/-- And with the function on the right: between the roots. -/
+theorem solve_square_right_neg (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {β γ m n k z : Option ℝ}
+    (r : Option ℝ) (κ ν : ℚ) (hf : Parabola f α β γ)
+    (hκ : decide (2 * α * κ = 1 ∧ κ < 0 ∧ ν = -2 * κ) = true)
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hn : n = some (Numeric.denote (s := .real) ν))
+    (hk : k = some (Numeric.denote (s := .real) κ))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (x : ℝ) :
+    compare σ r (f x) =
+      Value.and (compare σ z (Value.add (Value.mul (Value.mul β k) (Value.mul β k)) (Value.mul n
+        (Value.add γ (Value.mul m r))))) (Value.and (compare σ (Value.add (Value.mul m (Value.mul
+        β k)) (Value.mul m (Functions.sqrtR.apply (Value.add (Value.mul (Value.mul β k)
+        (Value.mul β k)) (Value.mul n (Value.add γ (Value.mul m r))))))) (some x)) (compare σ
+        (some x) (Value.add (Value.mul m (Value.mul β k)) (Functions.sqrtR.apply (Value.add
+        (Value.mul (Value.mul β k) (Value.mul β k)) (Value.mul n (Value.add γ (Value.mul m
+        r)))))))) := by
+  obtain ⟨hκ1, hsign, rfl⟩ := of_decide_eq_true hκ
+  subst hm hn hk hz
+  rw [hf.equation]
+  rcases β with _ | b
+  · cases r <;> simp [Value.add, Value.mul, Value.and, compare_missing_left, compare_missing_right]
+  rcases γ with _ | c
+  · cases r <;> simp [Value.add, Value.mul, Value.and, compare_missing_left, compare_missing_right]
+  rcases r with _ | r
+  · simp [Value.add, Value.mul, Value.and, compare_missing_left, compare_missing_right]
+  have key := (holds_vertex_neg σ hκ1 hsign b c r x).2.trans (holds_inside σ _ _ x)
+  simp only [Value.add, Value.mul, Numeric.denote, sqrt_apply, Rat.cast_zero]
+  have e1 : ((-1 : ℚ) : ℝ) * (b * (κ : ℝ)) + ((-1 : ℚ) : ℝ) * Real.sqrt (b * (κ : ℝ) * (b * (κ : ℝ)) +
+      ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) = -(b * (κ : ℝ)) - Real.sqrt (b * (κ : ℝ) *
+      (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) := by push_cast; ring
+  have e2 : ((-1 : ℚ) : ℝ) * (b * (κ : ℝ)) + Real.sqrt (b * (κ : ℝ) * (b * (κ : ℝ)) +
+      ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) = -(b * (κ : ℝ)) + Real.sqrt (b * (κ : ℝ) *
+      (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r)) := by push_cast; ring
+  rw [← e1, ← e2] at key
+  generalize b * (κ : ℝ) * (b * (κ : ℝ)) + ((-2 * κ : ℚ) : ℝ) * (c + ((-1 : ℚ) : ℝ) * r) = D at key ⊢
+  by_cases h : 0 ≤ D
+  · simp only [if_pos h, compare_real, and_some]
+    congr 1
+    rw [← Bool.decide_and, ← Bool.decide_and]
+    exact decide_eq_decide.2 key
+  · have hno : ¬ holds σ 0 D := by
+      intro h0
+      apply h
+      cases σ
+      · exact h0
+      · exact le_of_lt h0
+    simp only [if_neg h, compare_real, compare_missing_left, compare_missing_right,
+      decide_eq_false hno]
+    show _ = some false
+    congr 1
+    exact decide_eq_false (fun hP => hno (key.1 hP).1)
+
 /-- At that one point it is zero. -/
 theorem Linear.zero_at {f : ℝ → Option ℝ} {p : ℚ} {s : Option ℝ} (h : Linear f p s)
     (hp : p ≠ 0) {c : ℝ} (hs : s = some c) : Value.nonzero (f (-c / p)) = some false := by

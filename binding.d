@@ -3223,6 +3223,56 @@ final class Bindings{
 			da?"("~src~"Linear.add_left "~e1~" "~under(q.b)~")":"("~src~"Linear.add_right "~under(q.a)~" "~e2~")";
 		return primitive(arena.at(q.data),[s1,s2]);
 	}
+	// A term of degree two in the axis: a sum of terms that do not mention
+	// the axis, of terms of degree one, and of squares of terms of degree
+	// one, each with rational slopes, and of rational multiples of such
+	// sums: `x^2`, `(x-b)^2`, `x^2-x+b`, `2·x^2`. The rational number that
+	// the square of the axis is multiplied by in it. Decided without
+	// building anything.
+	private bool axisCurvature(uint id,out Rational alpha,uint depth=0){
+		if(depth>16||type(at(id))!=scalarType(Sort.real_)) return false;
+		auto q=nodes[id]; Rational p,c,a1,a2;
+		if(!depends(at(id),0)||axisSlope(id,p)) return true;
+		if(primitiveOp(id,Op.pow)&&arena.view(arena.at(q.data)).value==2&&axisSlope(q.a,p)){ alpha=p*p; return alpha.words<=64; }
+		if(primitiveOp(id,Op.mul)){
+			bool left=literalFactor(q.a,c);
+			if(!left&&!literalFactor(q.b,c)||!axisCurvature(left?q.b:q.a,a1,depth+1)) return false;
+			alpha=c*a1; return alpha.words<=64;
+		}
+		if(!primitiveOp(id,Op.add)||!axisCurvature(q.a,a1,depth+1)||!axisCurvature(q.b,a2,depth+1)) return false;
+		alpha=a1+a2; return alpha.words<=64;
+	}
+	// What such a term has beside the square of the axis: a multiple of
+	// the axis by a term, and a term, the two being free of the axis and
+	// following the structure of the term. With `under`, the evaluation of
+	// a subterm at a point, also the evidence that the term is the three
+	// together.
+	private void axisParabola(uint id,out BoundTerm beta,out BoundTerm gamma,scope string delegate(uint) @safe under,out string evidence){
+		enum src="Distribution.StepSource.";
+		auto inner=context(at(id)),zero=arena.real_(0),q=nodes[id]; Rational p,c; string e1,e2;
+		auto addOp=arena.add(zero,zero,true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
+		if(!depends(at(id),0)){
+			beta=scalar(inner,zero); gamma=at(id);
+			if(under) evidence="("~src~"Parabola.constant "~under(id)~" "~literalProof(Rational(0))~")";
+		}else if(axisSlope(id,p)){
+			gamma=axisOffset(id,under,e1); beta=scalar(inner,arena.real_(p));
+			if(under) evidence="("~src~"Parabola.linear "~e1~" "~SourceCertificates.q(p)~" rfl "~literalProof(p)~")";
+		}else if(primitiveOp(id,Op.pow)){
+			axisSlope(q.a,p); auto beside=axisOffset(q.a,under,e1); auto twice=Rational(2)*p;
+			beta=primitive(mulOp,[scalar(inner,arena.real_(twice)),beside]); gamma=primitive(mulOp,[beside,beside]);
+			if(under) evidence="("~src~"Parabola.square "~e1~" "~SourceCertificates.q(twice)~" rfl "~literalProof(twice)~")";
+		}else if(primitiveOp(id,Op.mul)){
+			BoundTerm b,g; bool left=literalFactor(q.a,c); if(!left) literalFactor(q.b,c);
+			axisParabola(left?q.b:q.a,b,g,under,e1); auto k=at(left?q.a:q.b);
+			beta=primitive(mulOp,[k,b]); gamma=primitive(mulOp,[k,g]);
+			if(under) evidence="("~src~"Parabola."~(left?"scale ":"scaled ")~SourceCertificates.q(c)~
+				" (Numeric.calculate_sound ξ n"~to!string(nodes[k.id].data)~" "~SourceCertificates.q(c)~" rfl) "~e1~")";
+		}else{
+			BoundTerm b1,b2,g1,g2; axisParabola(q.a,b1,g1,under,e1); axisParabola(q.b,b2,g2,under,e2);
+			beta=primitive(addOp,[b1,b2]); gamma=primitive(addOp,[g1,g2]);
+			if(under) evidence="("~src~"Parabola.add "~e1~" "~e2~")";
+		}
+	}
 	// The comparisons of a weight that are not solved for the axis: one side
 	// is of degree one in the axis, a rational multiple of the axis plus
 	// terms that do not mention it, and the other side does not mention it.
@@ -3232,10 +3282,15 @@ final class Bindings{
 	// a term is. Or both sides are of degree one, with different slopes,
 	// `x+a≤2·x+b`: a bound of the axis by the difference of what the two
 	// sides have beside it, times the inverse of the difference of the
-	// slopes. The weight with every such comparison solved, equal to it
-	// at every point; none where there is nothing to solve. With `under`,
-	// the evaluation of a subterm of the source at a point, the proof of
-	// that equation is built with it.
+	// slopes. Or one side is of degree two, `x^2≤a`: it is that a number
+	// `d` is not negative and that the axis is between two roots, which
+	// have the square root of `d`; and `a<x^2` is that `d` is negative or
+	// that the axis is outside the two. The conjunction and the
+	// disjunction are evaluated from the left, so a root is asked for
+	// only where it exists. The weight with every such comparison solved,
+	// equal to it at every point; none where there is nothing to solve.
+	// With `under`, the evaluation of a subterm of the source at a point,
+	// the proof of that equation is built with it.
 	private Spread solveBounds(uint body,scope string delegate(uint) @safe under){
 		auto inner=context(at(body)),real_=scalarType(Sort.real_);
 		enum src="Distribution.StepSource.";
@@ -3270,7 +3325,40 @@ final class Bindings{
 						" (f := fun x : ℝ => "~under(q.a)~") (g := fun x : ℝ => "~under(q.b)~") "~SourceCertificates.q(kappa)~" "~e1~" "~e2~" rfl "~literal(Rational(-1))~" "~literal(kappa)~" x)";
 					return Spread(result.id,proof);
 				}
-				if(da==db||axis(side)||!slope(side,p,0)||p.zero) return Spread(id);
+				if(da==db||axis(side)) return Spread(id);
+				if(!slope(side,p,0)){
+					// One side of degree two. With the inverse `κ` of twice its
+					// leading coefficient, `h = β·κ` and `d = h·h-2·κ·(γ-r)`, it is
+					// that coefficient times the square of the axis moved by `h`
+					// minus `d`, plus the other side `r`. So with a positive
+					// coefficient it is below the other side between
+					// `-h-sqrt(d)` and `-h+sqrt(d)`, and above it where `d` is
+					// negative or the axis is outside those two; with a negative
+					// coefficient the other way round. So a comparison and its
+					// negation, which the domain of a value has, are written with
+					// the same three terms.
+					Rational alpha;
+					if(!axisCurvature(side,alpha)||alpha.zero) return Spread(id);
+					auto kappa=Rational(1)/(Rational(2)*alpha),nu=Rational(-2)*kappa; if(kappa.words>64||nu.words>64) return Spread(id);
+					bool positive=Rational(0)<kappa,between=da==positive;
+					BoundTerm beta,gamma; string evidence; axisParabola(side,beta,gamma,under,evidence);
+					auto zero=arena.real_(0),comparison=arena.at(q.data),yes=arena.boolean(true);
+					auto addOp=arena.add(zero,zero,true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true),join=between?arena.and_(yes,yes):arena.or_(yes,yes);
+					auto minus=scalar(inner,arena.real_(Rational(-1))),n=scalar(inner,arena.real_(nu)),k=scalar(inner,arena.real_(kappa));
+					auto z=scalar(inner,zero),x=variable(inner,0);
+					auto h=primitive(mulOp,[beta,k]),opposite=primitive(mulOp,[minus,h]);
+					auto d=primitive(addOp,[primitive(mulOp,[h,h]),primitive(mulOp,[n,primitive(addOp,[gamma,primitive(mulOp,[minus,at(other)])])])]);
+					auto root=primitive(arena.call(Builtin.sqrtR,[zero]),[d]);
+					auto lower=primitive(addOp,[opposite,primitive(mulOp,[minus,root])]),upper=primitive(addOp,[opposite,root]);
+					auto result=between?primitive(join,[primitive(comparison,[z,d]),primitive(join,[primitive(comparison,[lower,x]),primitive(comparison,[x,upper])])]):
+						primitive(join,[primitive(comparison,[d,z]),primitive(join,[primitive(comparison,[x,lower]),primitive(comparison,[upper,x])])]);
+					string proof;
+					if(under) proof="("~src~"solve_square_"~(da?"left":"right")~(positive?"":"_neg")~(isOp(id,Op.lt)?" true":" false")~
+						" (f := fun x : ℝ => "~under(side)~") "~under(other)~" "~SourceCertificates.q(kappa)~" "~SourceCertificates.q(nu)~" "~evidence~" rfl "~
+						literal(Rational(-1))~" "~literal(nu)~" "~literal(kappa)~" "~literal(Rational(0))~" x)";
+					return Spread(result.id,proof);
+				}
+				if(p.zero) return Spread(id);
 				auto kappa=Rational(1)/p; if(kappa.words>64) return Spread(id);
 				string e; auto terms=offset(side,e),zero=arena.real_(0);
 				auto addOp=arena.add(zero,zero,true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
@@ -9788,14 +9876,31 @@ final class Bindings{
 		// A comparison that is not solved for the axis: one side is of degree
 		// one in the axis with a rational slope, the other does not mention
 		// it. The weight with every such comparison as a bound of the axis is
-		// the same at every point. Used only if it can then be observed.
+		// the same at every point. Used only if it can then be observed, as
+		// it is or as the simplifier then writes it, which is what the steps
+		// after this one see: a comparison of degree two becomes a
+		// conjunction or a disjunction, and the simplifier puts that in line
+		// with the ones around it.
 		BoundTerm solveMass(BoundTerm t,uint depth) @safe {
 			auto n=node(t); uint[] bodies;
 			if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
 			auto solved=solveBounds(bodies[0],null); if(solved.id==uint.max) return BoundTerm.init;
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(at(solved.id)));
-			auto inside=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
-			return observable(inside,depth+1)?inside:BoundTerm.init;
+			BoundTerm mass(BoundTerm w){ return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[w,distribution(ctx,BoundOp.distributionLebesgue)])]); }
+			auto inside=mass(weight);
+			if(observable(inside,depth+1)) return inside;
+			// What the simplifier makes of the solved weight, with two guards
+			// around a value joined to one, as the next steps join them.
+			auto settled=weight,yes=arena.boolean(true);
+			foreach(round;0..8){
+				auto body=nodes[node(settled).a];
+				if(body.op==BoundOp.guard&&nodes[body.b].op==BoundOp.guard){
+					auto both=primitive(arena.and_(yes,yes),[at(body.a),at(nodes[body.b].a)]);
+					settled=inheritHint(settled,lambda(guard(both,at(nodes[body.b].b)))); continue;
+				}
+				auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again;
+			}
+			return settled.id!=weight.id&&observable(mass(settled),depth+1)?inside:BoundTerm.init;
 		}
 		// A weight that excludes a point can be observed where the weight
 		// without the exclusion can, as the simplifier then writes it: the
