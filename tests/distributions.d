@@ -1824,6 +1824,20 @@ private Case[] cases(){
 	Case("FrontedBounds","∫dx ([0<d]*[a≤x]*[x≤b]+[d≤0]*[b≤x]*[x≤c])*λ[x]","ℝ","[0<d∧a≤b]·(-a+b)+[d≤0∧b≤c]·(-b+c)"),
 	Case("FrontedDomain","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2]*e^(-x)/c)*λ[x]","ℝ"),
 	Case("FrontedWhole","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-x^2))*λ[x]","ℝ"),
+	Case("Disjoined","∫dx [0≤x]*[x≤3]*[x≤a∨b≤x]*λ[x]","ℝ","[a<3∧0≤a]·a+[0≤a∧a<3]·([a<b∧b≤3]·(-b+3)+[b≤a]·(-a+3))+[a<0]·([0<b∧b≤3]·(-b+3)+[b≤0]·3)+[3≤a]·3"),
+	Case("DisjoinedStrict","∫dx [0≤x]*[x≤1]*[x<a∨b<x]*λ[x]","ℝ","[0≤a∧a≤1]·([a≤b∧b<1]·(-b+1)+[b<a]·(-a+1))+[a≤1∧0<a]·a+[a<0]·([0≤b∧b<1]·(-b+1)+[b<0])+[1<a]"),
+	Case("DisjoinedRate","∫dx [0≤x]*[x<a∨b<x]*e^(-x)*λ[x]","ℝ","[0<a]·(-exp(-a)+1)+[a<0]·([0≤b]·exp(-b)+[b<0])+[0≤a]·([b<a]·exp(-a)+[a≤b]·exp(-b))"),
+	Case("DisjoinedLine","∫dx [x≤a∨b≤x]*e^(-x^2)*λ[x]","ℝ","1/2·sqrt(π)·erfc(-a)+[a<b]·(1/2·sqrt(π)·erfc(b))+[b≤a]·(1/2·sqrt(π)·erfc(a))"),
+	Case("DisjoinedWeight","∫dx [0≤x]*[x≤1]*[x≤a∨b≤x]*x*λ[x]","ℝ","[a<1∧0≤a]·(1/2·a^2)+[0≤a∧a<1]·([a<b∧b≤1]·(-1/2·b^2+1/2)+[b≤a]·(-1/2·a^2+1/2))+[a<0]·([0<b∧b≤1]·(-1/2·b^2+1/2)+[b≤0]·(1/2))+[1≤a]·(1/2)"),
+	Case("DisjoinedCondition","∫dx [0≤x]*[x≤1]*[a≤0∨b≤x]*λ[x]","ℝ","[0<a]·([0<b∧b≤1]·(-b+1)+[b≤0])+[a≤0]"),
+	Case("DisjoinedNegation","∫dx [0≤x]*[x≤3]*[¬(a≤x∧x≤b)]*λ[x]","ℝ","[0≤a∧a≤3]·([a≤b∧b<3]·(-b+3)+[b<a]·(-a+3))+[a≤3∧0<a]·a+[a<0]·([0≤b∧b<3]·(-b+3)+[b<0]·3)+[3<a]·3"),
+	Case("DisjoinedThree","∫dx [0≤x]*[x≤4]*[x≤a∨(b≤x∧x≤c)]*λ[x]","ℝ","[a<4∧0≤a]·a+[0≤a∧a<4]·([a<b∧b≤4]·([c<4∧b≤c]·(-b+c)+[4≤c]·(-b+4))+[b≤a]·([c<4∧a<c]·(-a+c)+[4≤c]·(-a+4)))+[a<0]·([0<b∧b≤4]·([c<4∧b≤c]·(-b+c)+[4≤c]·(-b+4))+[b≤0]·([c<4∧0≤c]·c+[4≤c]·4))+[4≤a]·4"),
+	Case("DisjoinedFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[x≤t∨2*t≤x]*λ[x]","ℝ→ℝ","λ(t:ℝ). [t<1∧0≤t]·t+[0≤t∧t<1]·([t≠0∧t≤1/2]·(-2·t+1)+[t=0])+[t<0]+[1≤t]"),
+	Case("DisjoinedNested","∫dy ∫dx [0≤y]*[y≤1]*[0≤x]*[x≤1]*[x≤y/2∨y≤x]*λ[x]*λ[y]","ℝ","3/4"),
+	Case("DisjoinedSquares","∫dx [a<x^2]*[x^2≤b]*λ[x]","ℝ","[a<0∧0≤b]·(2·sqrt(b))+[0≤a∧a<b]·([sqrt(b)<-sqrt(a)]·(2·sqrt(b))+[-sqrt(a)≤sqrt(b)]·(-sqrt(a)+sqrt(b)))+[0≤a∧0≤b]·([-sqrt(b)≤sqrt(a)∧a<b]·(-sqrt(a)+sqrt(b))+[sqrt(a)<-sqrt(b)]·(2·sqrt(b)))"),
+	Case("DisjoinedPartial","∫dx [0≤x]*[x≤1]*[x≤log(a)∨b≤x]*λ[x]","ℝ"),
+	Case("DisjoinedDomain","∫dx [0≤x]*[x≤1]*[x≤a∨b≤x]*(x/c)*λ[x]","ℝ"),
+	Case("DisjoinedWhole","∫dx [a≤x^2]*e^(-x^2)*λ[x]","ℝ"),
 	Case("SpreadMoment","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*x^2*λ[x]","ℝ","4"),
 	Case("SpreadMean","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]*x","ℝ","0"),
 	Case("SpreadScaled","∫dx c*([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]","ℝ","2·c"),
@@ -2431,8 +2445,8 @@ private Case[] cases(){
 	Case("SolvedSquarePartial","∫dx [x^2≤log(a)]*λ[x]","ℝ","guard(0<a,[1≤a]·(2·sqrt(log(a))))"),
 	Case("SolvedSquareFunction","λ(t:ℝ).∫dx [x^2≤t]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(2·sqrt(t))"),
 	Case("SolvedSquareDisc","∫dx ∫dy [x^2+y^2≤1]*λ[x]*λ[y]","ℝ","∫dx ([-1≤x∧x≤1]·(2·sqrt(-x^2+1)))·λ[x]"),
-	Case("SolvedSquareOutside","∫dx [0≤x]*[x≤1]*[a≤x^2]*λ[x]","ℝ"),
-	Case("SolvedSquareOutsideLeft","∫dx [0≤x]*[x≤1]*[1-x^2≤a]*λ[x]","ℝ"),
+	Case("SolvedSquareOutside","∫dx [0≤x]*[x≤1]*[a≤x^2]*λ[x]","ℝ","[0<a∧a≤1]·(-sqrt(a)+1)+[a≤0]"),
+	Case("SolvedSquareOutsideLeft","∫dx [0≤x]*[x≤1]*[1-x^2≤a]*λ[x]","ℝ","[a<1∧0≤a]·(-sqrt(-a+1)+1)+[1≤a]"),
 	Case("SolvedSquareOutsideDomain","∫dx [0≤x]*[x≤1]*[a≤x^2]*(1/c)*x*λ[x]","ℝ"),
 	Case("SolvedSquareCubic","∫dx [0≤x]*[x≤1]*[x^3≤a]*λ[x]","ℝ"),
 	Case("QuotientPoleTwo","∫dx [1≤x≤2]*(1/(x+1)+1/x)*λ[x]","ℝ"),
@@ -6324,7 +6338,8 @@ private void run(string directory){
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
 			bool square=c.name.indexOf("SolvedSquare")==0,squareRight=among("SolvedSquareRight","SolvedSquareRightStrict","SolvedSquareDomainRight");
 			bool squareDomain=among("SolvedSquareDomainWeight","SolvedSquareDomainRate","SolvedSquareDomainBounds");
-			bool retained=among("SolvedSlope","SolvedSquareOutside","SolvedSquareOutsideLeft","SolvedSquareOutsideDomain","SolvedSquareCubic");
+			bool retained=among("SolvedSlope","SolvedSquareOutsideDomain","SolvedSquareCubic");
+			bool outside=among("SolvedSquareOutside"),outsideLeft=among("SolvedSquareOutsideLeft");
 			bool both=c.name.indexOf("SolvedBoth")==0,cancelled=among("SolvedBothEqual");
 			enforce((text.indexOf("∫")>=0)==(retained||among("SolvedSquareDisc")),c.name~": "~text);
 			enforce(has("Linear.axis ")==(!retained&&!cancelled),c.name~" axis");
@@ -6343,13 +6358,14 @@ private void run(string directory){
 			enforce(has("solve_left true ")==among("SolvedStrict"),c.name~" strict comparison");
 			enforce(has("solve_right true ")==among("SolvedDomain"),c.name~" negation in the domain");
 			enforce(has("Linear.add ")==among("SolvedFunctionSum","SolvedNestedSum"),c.name~" axis in two summands");
-			enforce(has("solve_square_left ")==(square&&!retained&&!squareRight),c.name~" between the roots, the square on the left");
+			enforce(has("solve_square_left ")==(square&&!retained&&!squareRight&&!outside&&!outsideLeft),c.name~" between the roots, the square on the left");
 			enforce(has("solve_square_right_neg ")==squareRight,c.name~" between the roots, the square on the right");
 			enforce(has("solve_square_left true ")==among("SolvedSquareStrict"),c.name~" strictly between the roots");
 			enforce(has("solve_square_right_neg true ")==among("SolvedSquareRightStrict"),c.name~" strictly between the roots, the square on the right");
-			enforce(has("solve_square_right ")==squareDomain&&has("solve_square_right true ")==squareDomain,c.name~" outside the roots, the negation in the domain");
-			enforce(has("solve_square_left_neg ")==among("SolvedSquareDomainRight")&&has("solve_square_left_neg true ")==among("SolvedSquareDomainRight"),
+			enforce(has("solve_square_right ")==(squareDomain||outside)&&has("solve_square_right true ")==squareDomain,c.name~" outside the roots, the negation in the domain");
+			enforce(has("solve_square_left_neg ")==(among("SolvedSquareDomainRight")||outsideLeft)&&has("solve_square_left_neg true ")==among("SolvedSquareDomainRight"),
 				c.name~" outside the roots, the negation in the domain with the square on the left");
+			enforce(has("Exclusive.or ")==(outside||outsideLeft),c.name~" outside the roots as a weight");
 			enforce(has("Parabola.square ")==(square&&!retained),c.name~" square of a term of degree one");
 			if(among("Solved")) enforce(has("Linear.scaled "),c.name~" literal behind the axis");
 			if(among("SolvedNegativeLeft")) enforce(has("Linear.scale "),c.name~" literal in front of the axis");
@@ -6493,6 +6509,16 @@ private void run(string directory){
 		// every summand is integrable or missing somewhere, so the observation
 		// of the sum is the sum of the observations. A summand that cannot be
 		// observed and a summand on the whole line keep their integral.
+		// A mask by a disjunction that mentions the axis: the sum of two masks
+		// of which at most one holds at a point.
+		if(c.name.indexOf("Disjoined")==0){
+			bool retained=c.name=="DisjoinedPartial"||c.name=="DisjoinedDomain"||c.name=="DisjoinedWhole";
+			bool has(string evidence){ return certificate.indexOf("Distribution.StepSource."~evidence)>=0; }
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Exclusive.or ")!=retained,c.name~" mask by a disjunction");
+			enforce((has("Exclusive.and_right ")&&has("Exclusive.and_left "))==(c.name=="DisjoinedSquares"),c.name~" disjunction below a conjunction");
+			if(c.name=="Disjoined") enforce(has("cast_mask "),c.name~" bracket below its casts");
+		}
 		// A summand with a condition that does not mention the axis in front
 		// of its bounds: the mask by the condition of the summand without it.
 		if(c.name.indexOf("Fronted")==0){

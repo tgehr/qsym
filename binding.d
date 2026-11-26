@@ -221,6 +221,9 @@ private struct IntegralSolution{
 	uint[] points,pointDomains; uint parted=uint.max;
 	// After that the casts of a sum of a lesser sort may go to its summands.
 	uint lifted=uint.max;
+	// Then its masks by a disjunction become sums of two masks, one
+	// disjunction after the other: the weight after each.
+	uint[] disjoined;
 	// Original weight and totality witness for an exceptional coordinate point.
 	uint excludedWeight=uint.max,excludedDomain=uint.max;
 }
@@ -3377,6 +3380,82 @@ final class Bindings{
 				if(under) proof="("~src~"solve_"~(da?"left":"right")~(positive?"":"_neg")~(isOp(id,Op.lt)?" true":" false")~
 					" (f := fun x : ℝ => "~under(side)~") "~under(other)~" "~SourceCertificates.q(kappa)~" "~e~" rfl "~literal(Rational(-1))~" "~literal(kappa)~" x)";
 				return Spread(result.id,proof);
+			}
+			auto a=visit(q.a,depth+1),b=q.b==uint.max?Spread.init:visit(q.b,depth+1);
+			if(a.id==q.a&&(q.b==uint.max||b.id==q.b)) return Spread(id);
+			auto rebuilt=q.op==BoundOp.guard?guard(at(a.id),at(b.id)):primitive(arena.at(q.data),q.b==uint.max?[at(a.id)]:[at(a.id),at(b.id)]);
+			if(!under) return Spread(rebuilt.id);
+			return Spread(rebuilt.id,q.b==uint.max?"(congrArg "~valueOperation(q)~" "~a.proof~")":congr(valueOperation(q),a.proof,b.proof));
+		}
+		auto r=visit(body,0);
+		return r.id==body?Spread.init:r;
+	}
+	// A mask by a disjunction that mentions the axis, `[x≤a∨b≤x]`: the sum
+	// of the mask by the first operand and of the mask by the negation of
+	// that together with the second. A disjunction is evaluated from the
+	// left, so of the two guards at most one holds at a point, and the
+	// two masks add up to the mask at every point, for every definedness
+	// pattern. The disjunction may be below conjunctions in its guard,
+	// `[0≤x∧(x≤a∨b≤x)]`, which both masks then have around their part;
+	// and the mask may be below the casts of a bracket, which go to what
+	// it masks. One disjunction of one mask, the first that is found; none
+	// where the weight has no such mask. With `under`, the evaluation of a
+	// subterm of the source at a point, the proof of the equation is built
+	// with it.
+	private Spread disjoinMask(uint body,scope string delegate(uint) @safe under){
+		enum src="Distribution.StepSource.";
+		bool isOp(uint i,Op op){ auto q=nodes[i]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==op; }
+		bool call(uint i,Builtin f){ return isOp(i,Op.builtin)&&arena.view(arena.at(nodes[i].data)).value==f; }
+		string congr(string f,string a,string b){ return a.length||b.length?"(congrArg₂ "~f~" "~(a.length?a:"rfl")~" "~(b.length?b:"rfl")~")":""; }
+		// The two guards for a guard with such a disjunction, and the
+		// evidence that they are that.
+		bool parts(uint c,out BoundTerm first,out BoundTerm second,out string evidence,uint depth){
+			auto q=nodes[c]; if(depth>64||!depends(at(c),0)) return false;
+			if(isOp(c,Op.or_)){
+				auto yes=arena.boolean(true);
+				first=at(q.a); second=primitive(arena.and_(yes,yes),[primitive(arena.not_(yes),[at(q.a)]),at(q.b)]);
+				if(under) evidence="("~src~"Exclusive.or "~under(q.a)~" "~under(q.b)~")";
+				return true;
+			}
+			if(!isOp(c,Op.and_)) return false;
+			BoundTerm x,y; string e;
+			if(parts(q.b,x,y,e,depth+1)){
+				first=primitive(arena.at(q.data),[at(q.a),x]); second=primitive(arena.at(q.data),[at(q.a),y]);
+				if(under) evidence="("~src~"Exclusive.and_right "~under(q.a)~" "~e~")";
+				return true;
+			}
+			if(parts(q.a,x,y,e,depth+1)){
+				first=primitive(arena.at(q.data),[x,at(q.b)]); second=primitive(arena.at(q.data),[y,at(q.b)]);
+				if(under) evidence="("~src~"Exclusive.and_left "~under(q.b)~" "~e~")";
+				return true;
+			}
+			return false;
+		}
+		bool found;
+		Spread visit(uint id,uint depth){
+			auto q=nodes[id];
+			if(found||depth>64||q.op!=BoundOp.primitive&&q.op!=BoundOp.guard||!depends(at(id),0)) return Spread(id);
+			// A real mask, or the mask of a rational number below one cast,
+			// of an integer below two, of a natural number below all three.
+			uint[] casts; auto m=id;
+			if(call(m,Builtin.castQR)){ casts~=m; m=nodes[m].a; }
+			if(casts.length==1&&call(m,Builtin.castZQ)){ casts~=m; m=nodes[m].a; }
+			if(casts.length==2&&call(m,Builtin.castNZ)){ casts~=m; m=nodes[m].a; }
+			enum sorts=[Sort.real_,Sort.rational,Sort.integer,Sort.natural];
+			if(isOp(m,Op.mask)&&type(at(m))==scalarType(sorts[casts.length])){
+				auto mask=nodes[m]; BoundTerm first,second; string evidence;
+				if(parts(mask.a,first,second,evidence,0)){
+					found=true;
+					auto value=at(mask.b); foreach_reverse(c;casts) value=primitive(arena.at(nodes[c].data),[value]);
+					auto maskOp=arena.mask(arena.boolean(true),arena.real_(1)),addOp=arena.add(arena.real_(0),arena.real_(0),true);
+					auto result=primitive(addOp,[primitive(maskOp,[first,value]),primitive(maskOp,[second,value])]);
+					if(!under) return Spread(result.id);
+					auto masked=under(mask.b); foreach_reverse(c;casts) masked="("~valueOperation(nodes[c])~" "~masked~")";
+					auto proof="("~evidence~" "~masked~")";
+					enum kinds=["","_rational","_integer",""];
+					if(casts.length) proof="(Eq.trans ("~src~"cast_mask"~kinds[casts.length]~" "~under(mask.a)~" "~under(mask.b)~") "~proof~")";
+					return Spread(result.id,proof);
+				}
 			}
 			auto a=visit(q.a,depth+1),b=q.b==uint.max?Spread.init:visit(q.b,depth+1);
 			if(a.id==q.a&&(q.b==uint.max||b.id==q.b)) return Spread(id);
@@ -9768,21 +9847,28 @@ final class Bindings{
 		// pattern. Before that a weight is split where the arguments of its
 		// absolute values change sign, at the points that are numbers and
 		// then at those that are terms: under the mask of a side the absolute
-		// value is its argument or the opposite. Each summand then takes its
-		// normal form by itself, under the guard of its domain; that of the
-		// whole sum would put a common mask back in front. Only where every
-		// summand is then an observation between bounds of its own, or the
-		// cases of bounds of its own that compete, under its domain where
-		// that mentions the axis.
+		// value is its argument or the opposite. And a mask by a disjunction
+		// that mentions the axis becomes the sum of two masks, one
+		// disjunction after the other, sixteen times at most: a guard with
+		// four of them side by side takes fifteen, and is sixteen masks.
+		// Each summand then takes its normal form by itself, under the guard
+		// of its domain; that of the whole sum would put a common mask back
+		// in front, and join two masks to the mask by a disjunction again.
+		// Only where every summand is then an observation between bounds of
+		// its own, or the cases of bounds of its own that compete, under its
+		// domain where that mentions the axis.
 		BoundTerm distributeMass(BoundTerm t,out IntegralSolution solution,bool commit){
 			auto n=node(t);
 			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
 			auto body=solution.from[0],kinks=absoluteKinks(body);
 			ScalarDomain[] existing; auto points=absolutePoints(body,existing);
-			if(!kinks.length&&!points.length&&!spreadsSum(body)&&!castsSum(body)) return BoundTerm.init;
+			if(!kinks.length&&!points.length&&!spreadsSum(body)&&!castsSum(body)&&disjoinMask(body,null).id==uint.max) return BoundTerm.init;
 			auto cut=kinks.length?splitAt(body,kinks,null).id:body;
 			auto parted=points.length?splitPoints(cut,points,null,null,null).id:cut,lifted=liftCasts(parted,null);
-			auto source=lifted.id!=uint.max?lifted.id:parted,spread=spreadProducts(source,32,null);
+			auto source=lifted.id!=uint.max?lifted.id:parted;
+			uint[] disjoined;
+			while(disjoined.length<16){ auto apart=disjoinMask(source,null); if(apart.id==uint.max) break; source=apart.id; disjoined~=source; }
+			auto spread=spreadProducts(source,32,null);
 			if(spread.id==uint.max||spread.id==body) return BoundTerm.init;
 			auto opts=Options(DensityMode.preserve,true),inner=context(at(body));
 			auto index=freshScalarIndex(body),argument=arena.variable(Sort.real_,index);
@@ -9843,7 +9929,7 @@ final class Bindings{
 			solution.to=[target.id]; solution.summands=summands;
 			if(kinks.length){ solution.kinks=kinks; solution.split=cut; }
 			if(points.length){ foreach(point;points) solution.points~=point.id; solution.pointDomains=pointDomains; solution.parted=parted; }
-			solution.lifted=lifted.id;
+			solution.lifted=lifted.id; solution.disjoined=disjoined;
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(target));
 			return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
 		}
@@ -17188,8 +17274,10 @@ final class Bindings{
 			// The masks of a split weight are named by its certificate.
 			if(s.split!=uint.max) stack~=s.split;
 			if(s.parted!=uint.max) stack~=s.parted;
-			// So are the summands below their casts.
+			// So are the summands below their casts, and the masks that a
+			// mask by a disjunction is the sum of.
 			if(s.lifted!=uint.max) stack~=s.lifted;
+			stack~=s.disjoined;
 			// So is the literal of `h` under a curvature that is a term, also
 			// where no row of the moments has a power of it.
 			if(s.gaussian&&s.bell.curved) stack~=s.bell.factor;
@@ -20237,6 +20325,11 @@ final class Bindings{
 					if(s.lifted!=uint.max){
 						auto lift=liftCasts(source,&under);enforce(lift.id==s.lifted&&lift.proof.length,"missing casts of a sum");
 						cut=cut.length?"(Eq.trans "~cut~" "~lift.proof~")":lift.proof;source=s.lifted;
+					}
+					// Then each mask by a disjunction as the sum of two masks.
+					foreach(stage;s.disjoined){
+						auto apart=disjoinMask(source,&under);enforce(apart.id==stage&&apart.proof.length,"missing mask by a disjunction");
+						cut=cut.length?"(Eq.trans "~cut~" "~apart.proof~")":apart.proof;source=stage;
 					}
 					auto spread=spreadProducts(source,32,&under);
 					enforce(spread.id!=uint.max&&(cut.length||spread.proof.length),"missing factor of a sum");
