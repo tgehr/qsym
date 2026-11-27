@@ -66,7 +66,7 @@ import QSym.DistributionRecursion
 import QSym.DistributionAtomicAffine
 import QSym.DistributionTerminalRetry
 import QSym.DistributionAtomicLimit
-import QSym.DistributionAtomicDivergence
+import QSym.DistributionDelayedObservation
 import QSym.DistributionAtomicOrbit
 import QSym.DistributionAtomicTransport
 import QSym.DistributionAtomicInvolution
