@@ -78,6 +78,18 @@ private theorem choice_done {β : Type} (b : Bool) (d k : Option β) : returnCho
 private theorem choice_recur {β : Type} (b : Bool) (d k : Option β) : returnChoice b (some (!b)) d k = k := by
   cases b <;> rfl
 
+private def returnProgram (b : Bool) (test : ι → Option Bool) (done : ι → Option (D α)) (next : ι → Option ι) :
+    Recursion.Program ι (D α) (D α) :=
+  if b then .branch (.constant test) (.constant done) (.call (.constant next))
+  else .branch (.constant test) (.call (.constant next)) (.constant done)
+
+private theorem returnProgram_eval (b : Bool) (test : ι → Option Bool) (done : ι → Option (D α)) (next : ι → Option ι)
+    (k : ι → Option (D α)) (x : ι) :
+    (returnProgram b test done next).eval k x = returnChoice b (test x) (done x) ((next x).bind k) := by
+  cases b <;> cases h : test x with
+  | none => simp [returnProgram, Recursion.Program.eval, h, returnChoice, Binding.conditionalValue]
+  | some c => cases c <;> simp [returnProgram, Recursion.Program.eval, h, returnChoice, Binding.conditionalValue]
+
 /-- A branch that returns keeps its full presentation. A forwarding branch
 that stays in its own domain can silently run forever. -/
 theorem functionValue_forward_return (b : Bool) (test : ι → Option Bool)
@@ -86,14 +98,8 @@ theorem functionValue_forward_return (b : Bool) (test : ι → Option Bool)
     {f : (ι → Option (D α)) → Option (ι → Option (D α))}
     (source : ∀ k, f k = some (fun x => returnChoice b (test x) (done x) ((next x).bind k))) :
     functionValue (some f) = some (fun x => returnChoice b (test x) (done x) zeroValue) := by
-  let ret : Recursion.Program ι (D α) (D α) := .constant done
-  let call : Recursion.Program ι (D α) (D α) := .call (.constant next)
-  let p : Recursion.Program ι (D α) (D α) :=
-    if b then .branch (.constant test) ret call else .branch (.constant test) call ret
-  have row (k : ι → Option (D α)) (x : ι) : p.eval k x = returnChoice b (test x) (done x) ((next x).bind k) := by
-    cases b <;> cases h : test x with
-    | none => simp [p, Recursion.Program.eval, h, returnChoice, Binding.conditionalValue]
-    | some c => cases c <;> simp [p, ret, call, Recursion.Program.eval, h, returnChoice, Binding.conditionalValue]
+  let p := returnProgram b test done next
+  have row := returnProgram_eval b test done next
   rw [functionValue_program p _ (fun k => (source k).trans (congrArg some (funext fun x => (row k x).symm)))]
   apply congrArg some
   funext x
@@ -112,6 +118,38 @@ theorem functionValue_forward_return (b : Bool) (test : ι → Option Bool)
       intro y hy
       obtain ⟨z, go, hz⟩ := closed y hy
       exact ⟨z, hz, fun k => (row k y).trans (by rw [show test y = some (!b) from hy, choice_recur, go]; rfl)⟩
+
+/-- A unit counter reaches its first return at the cut from every input
+below it. Above the cut the program either keeps returning or forwards forever. -/
+theorem functionValue_forward_cut (b pastReturns : Bool) (cut : ℕ) (test : ℕ → Option Bool)
+    (done : ℕ → Option (D α))
+    (before : ∀ x < cut, test x = some (!b)) (hit : test cut = some b)
+    (after : ∀ x > cut, test x = some (if pastReturns then b else !b))
+    {f : (ℕ → Option (D α)) → Option (ℕ → Option (D α))}
+    (source : ∀ k, f k = some (fun x => returnChoice b (test x) (done x) (k (x+1)))) :
+    functionValue (some f) = some (fun x => if x ≤ cut then done cut else if pastReturns then done x else zeroValue) := by
+  let p := returnProgram b test done (fun x => some (x+1))
+  have row := returnProgram_eval b test done (fun x => some (x+1))
+  have stop (x : ℕ) (h : test x = some b) : ForwardTrace p x (done x) :=
+    .stop (fun k => (row k x).trans (by rw [h, choice_done]))
+  have forward (x : ℕ) (h : test x = some (!b)) (k : ℕ → Option (D α)) : p.eval k x = k (x+1) :=
+    (row k x).trans (by rw [h, choice_recur]; rfl)
+  rw [functionValue_program p _ (fun k => (source k).trans (congrArg some (funext fun x => (row k x).symm)))]
+  apply congrArg some
+  funext x
+  by_cases hx : x ≤ cut
+  · rw [if_pos hx]
+    apply ForwardTrace.value
+    exact Nat.decreasingInduction (motive := fun y _ => ForwardTrace p y (done cut))
+      (fun y hy rest => .step (forward y (before y hy)) rest) (stop cut hit) hx
+  · rw [if_neg hx]
+    have above := Nat.lt_of_not_ge hx
+    cases hp : pastReturns with
+    | true => exact (stop x (by simpa [hp] using after x above)).value
+    | false =>
+      apply programValueAt_silent p {y | cut < y} _ above
+      intro y hy
+      exact ⟨y+1, Nat.lt_succ_of_lt hy, forward y (by simpa [hp] using after y hy)⟩
 
 private def forwardingGuard (b : Bool) (p : Binding.Expr Γ (.scalar .bool)) : Binding.Expr Γ (.scalar .bool) :=
   if b then .unary Value.not p else p
@@ -176,5 +214,65 @@ theorem reduce_forward_return {a b : Binding.Ty} (onTrue : Bool)
     | some y => exact ⟨y, rfl, by simpa [s] using yes⟩
   · intro ξ ρ x
     cases onTrue <;> rfl
+
+private theorem holds_forwardingGuard (b : Bool) (p : Binding.Expr Γ (.scalar .bool)) (ξ : Env) (ρ : Binding.Env Γ) :
+    Binding.holdsValue ((forwardingGuard b p).eval ξ ρ) = some true ↔ p.eval ξ ρ = some (!b) := by
+  cases b <;> cases h : p.eval ξ ρ with
+  | none => simp [forwardingGuard, Binding.Expr.eval, h, Binding.holdsValue, Value.not]
+  | some c => cases c <;> simp [forwardingGuard, Binding.Expr.eval, h, Binding.holdsValue, Value.not]
+
+theorem return_cut_before (b : Bool) (test : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool)) (cut : ℕ)
+    (checked : Binding.Reduction (.lam (.conditional (.binary Functions.ltN.apply (.var .here) (.scalar (.nat cut)))
+      (.unary Binding.holdsValue (forwardingGuard b test)) (.scalar (.bool true)))) (.lam (.scalar (.bool true))))
+    (ξ : Env) (ρ : Binding.Env Γ) (x : ℕ) (hx : x < cut) : test.eval ξ (ρ.cons (some x)) = some (!b) := by
+  have h := congrFun (Option.some.inj (Binding.Reduction.sound checked ξ ρ)) x
+  apply (holds_forwardingGuard b _ _ _).mp
+  change Binding.conditionalValue (Functions.ltN.apply (some x) (some cut))
+    (Binding.holdsValue ((forwardingGuard b test).eval ξ (ρ.cons (some x)))) (some true) = some true at h
+  simpa [Functions.ltN, Function2.apply, Binding.conditionalValue, hx] using h
+
+theorem return_cut_hit (b : Bool) (test : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool)) (cut : ℕ)
+    (checked : Binding.Reduction (.unary Binding.holdsValue (forwardingGuard (!b) (.app (.lam test) (.scalar (.nat cut)))))
+      (.scalar (.bool true))) (ξ : Env) (ρ : Binding.Env Γ) : test.eval ξ (ρ.cons (some cut)) = some b := by
+  have h := (holds_forwardingGuard (!b) _ ξ ρ).mp (Binding.Reduction.sound checked ξ ρ)
+  simpa only [Binding.Expr.eval, Expr.eval, Option.some_bind, Bool.not_not] using h
+
+theorem return_cut_after (b : Bool) (test later : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool)) (cut : ℕ)
+    (checked : Binding.Reduction (.lam (.unary Binding.holdsValue (forwardingGuard (!b) later))) (.lam (.scalar (.bool true))))
+    (shift : ∀ ξ (ρ : Binding.Env Γ) (i : ℕ), later.eval ξ (ρ.cons (some i)) =
+      (Functions.addN.apply (some (cut+1)) (some i)).bind (fun y => test.eval ξ (ρ.cons (some y))))
+    (ξ : Env) (ρ : Binding.Env Γ) (x : ℕ) (hx : cut < x) : test.eval ξ (ρ.cons (some x)) = some b := by
+  have h := congrFun (Option.some.inj (Binding.Reduction.sound checked ξ ρ)) (x-(cut+1))
+  have value := (holds_forwardingGuard (!b) later ξ (ρ.cons (some (x-(cut+1))))).mp h
+  simpa [shift, Functions.addN, Function2.apply, Nat.add_sub_of_le (Nat.succ_le_of_lt hx)] using value
+
+theorem return_succ_input (left : Bool) (x : ℕ) :
+    (if left then Functions.addN.apply (some 1) (some x) else Functions.addN.apply (some x) (some 1)) = some (x+1) := by
+  cases left <;> simp [Functions.addN, Function2.apply, Nat.add_comm]
+
+theorem reduce_forward_cut {b : Binding.Ty} (onTrue pastReturns : Bool) (cut : ℕ)
+    (src : Binding.Expr (.arrow (.scalar .natural) (.distribution b) :: Γ) (.arrow (.scalar .natural) (.distribution b)))
+    (test : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool)) (done sample : Binding.Expr (.scalar .natural :: Γ) (.distribution b))
+    (step : Binding.Expr (.scalar .natural :: Γ) (.scalar .natural))
+    (before : ∀ ξ (ρ : Binding.Env Γ) x, x < cut → test.eval ξ (ρ.cons (some x)) = some (!onTrue))
+    (hit : ∀ ξ (ρ : Binding.Env Γ), test.eval ξ (ρ.cons (some cut)) = some onTrue)
+    (after : ∀ ξ (ρ : Binding.Env Γ) x, cut < x → test.eval ξ (ρ.cons (some x)) = some (if pastReturns then onTrue else !onTrue))
+    (input : ∀ ξ (ρ : Binding.Env Γ) (x : ℕ), step.eval ξ (ρ.cons (some x)) = some (x+1))
+    (sampled : ∀ ξ (ρ : Binding.Env Γ) (x : ℕ), sample.eval ξ (ρ.cons (some x)) = done.eval ξ (ρ.cons (some cut)))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      returnChoice onTrue (test.eval ξ (ρ.cons (some x))) (done.eval ξ (ρ.cons (some x))) ((step.eval ξ (ρ.cons (some x))).bind k))) :
+    Binding.Reduction (.unary (a := .arrow (.arrow (.scalar .natural) (.distribution b)) (.arrow (.scalar .natural) (.distribution b)))
+      (b := .arrow (.scalar .natural) (.distribution b)) functionValue (.lam src))
+      (.lam (.conditional (.binary Functions.leN.apply (.var .here) (.scalar (.nat cut)))
+        sample (if pastReturns then done else .constant zeroValue))) := by
+  apply reduceFunction src _ functionValue (fun ξ ρ x => if x ≤ cut then done.eval ξ (ρ.cons (some cut))
+    else if pastReturns then done.eval ξ (ρ.cons (some x)) else zeroValue)
+  · intro ξ ρ
+    apply functionValue_forward_cut onTrue pastReturns cut _ _ (before ξ ρ) (hit ξ ρ) (after ξ ρ)
+    intro k
+    simpa only [input, Option.some_bind] using source ξ ρ k
+  · intro ξ ρ x
+    cases pastReturns <;> by_cases hx : x ≤ cut <;>
+      simp [Binding.Expr.eval, Binding.Env.cons, Expr.eval, Functions.leN, Function2.apply, Binding.conditionalValue, hx, sampled]
 
 end QSym.Distribution.Atomic
