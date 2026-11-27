@@ -47,8 +47,9 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle
 }
+private struct ForwardEdgeProof { uint guard,update; }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
 // Bounds that compete in a guard: whether a third follows a lower and an
 // upper one, and then whether it is on the side of the first; the side of
@@ -309,6 +310,7 @@ struct BindingResult{
 	private LimitSolution[] limits;
 	private CoordinateGrid[] coordinates;
 	private QuadraticChart[] quadratics;
+	private ForwardEdgeProof[][] forwardCycles;
 }
 
 final class Bindings{
@@ -6845,7 +6847,7 @@ final class Bindings{
 	}
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
 		if(telescope_) return normalizeDependent(term,budget);
-		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics;
+		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles;
 		struct Result{ uint output,proof; }
 		Table!(uint,Result) memo;
 		Table!(uint,bool) active;
@@ -7012,8 +7014,8 @@ final class Bindings{
 			}
 			return miss;
 		}
-		// First find a finite return without touching the exported proof. A
-		// repeated state or a test that cannot be decided leaves the call intact.
+		// Explore until a return, a missing test or a repeated state. Only a
+		// complete path contributes guard and transition proofs to the export.
 		Result finiteForward(BoundTerm application,uint depth){
 			auto miss=Result(uint.max,uint.max),a=node(application),kernel=at(a.a),fn=at(nodes[node(kernel).a].a);
 			ReturningCall row; if(!returningCall(fn,row)) return miss;
@@ -7040,9 +7042,9 @@ final class Bindings{
 				foreach(i;[n.a,n.b,n.c]) if(i!=uint.max&&!smallState(i,fuel)) return false;
 				return true;
 			}
-			Table!(uint,bool) seen;
-			while(path.length<32&&!seen.get(state.id,false)){
-				seen.set(state.id,true);
+			Table!(uint,uint) seen;
+			while(path.length<32&&seen.get(state.id,uint.max)==uint.max){
+				seen.set(state.id,cast(uint)path.length);
 				auto guard_=apply(test,state),value=tryForward(guard_);
 				if(value==uint.max) return miss;
 				bool missing=nodes[value].op==BoundOp.bottom;
@@ -7057,24 +7059,39 @@ final class Bindings{
 				path~=Hop(state,guard_,update,value,landing);
 				state=at(landing);
 			}
-			if(!path.length||path[$-1].landing!=uint.max) return miss;
+			if(!path.length) return miss;
+			auto start=path[$-1].landing==uint.max?cast(uint)path.length:seen.get(state.id,uint.max);
+			if(start==uint.max) return miss;
+			ForwardEdgeProof[] cycle;
 			uint proof=uint.max; BoundTerm target;
-			foreach(h;path){
+			foreach(i,h;path){
 				auto guard_=visit(h.guard,depth+1);
 				if(guard_.output!=h.value) return miss;
+				uint update=uint.max;
+				if(h.landing!=uint.max){
+					auto checked=visit(h.update,depth+1);
+					if(checked.output!=h.landing) return miss;
+					update=checked.proof;
+				}
+				if(i>=start){ cycle~=ForwardEdgeProof(guard_.proof,update); continue; }
 				auto from=apply(kernel,h.argument);
 				target=h.landing!=uint.max?apply(kernel,h.update):
 					nodes[h.value].op==BoundOp.bottom?bottom(ctx,type(application)):apply(done,h.argument);
 				uint branch=emit(BindingRule.distributionForwardAt,from.id,target.id,guard_.proof);
 				if(h.landing!=uint.max&&h.landing!=h.update.id){
-					auto update=visit(h.update,depth+1);
-					if(update.output!=h.landing) return miss;
 					auto next=apply(kernel,at(h.landing));
-					auto congruence=emit(BindingRule.congr,target.id,next.id,emit(BindingRule.refl,kernel.id,kernel.id),update.proof);
+					auto congruence=emit(BindingRule.congr,target.id,next.id,emit(BindingRule.refl,kernel.id,kernel.id),update);
 					branch=emit(BindingRule.trans,from.id,next.id,branch,congruence);
 					target=next;
 				}
 				proof=proof==uint.max?branch:emit(BindingRule.trans,application.id,target.id,proof,branch);
+			}
+			if(cycle.length){
+				auto first=apply(kernel,state),index=cast(uint)forwardCycles.length;
+				target=distribution(ctx,BoundOp.distributionZero,[],pool.view(type(application)).fields[0]);
+				forwardCycles~=cycle;
+				auto repeated=emit(BindingRule.distributionForwardCycle,first.id,target.id,uint.max,uint.max,index);
+				proof=proof==uint.max?repeated:emit(BindingRule.trans,application.id,target.id,proof,repeated);
 			}
 			return Result(target.id,proof);
 		}
@@ -13198,7 +13215,7 @@ final class Bindings{
 			return result;
 		}
 		visit=&normalizeChain;
-		auto result=visit(term,0); return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics);
+		auto result=visit(term,0); return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles);
 	}
 
 	/// Scalar refinement may fill a hole exposed by function application or a
@@ -15580,7 +15597,7 @@ final class Bindings{
 				auto fn=at(nodes[nodes[p.from].a].a); ReturningCall row; enforce(forwardingHole(fn,row));
 				stack~=forwardTransition(fn,row.test).id;
 			}
-			if(p.rule==BindingRule.distributionForwardAt){
+			if(p.rule==BindingRule.distributionForwardAt||p.rule==BindingRule.distributionForwardCycle){
 				auto fn=at(nodes[nodes[nodes[p.from].a].a].a); ReturningCall row; enforce(returningCall(fn,row));
 				foreach(id;[row.test,row.done,row.input]) stack~=forwardTransition(fn,id).id;
 			}
@@ -17131,12 +17148,25 @@ final class Bindings{
 				case BindingRule.fixedApp:
 					proof=".ofEq (fun ξ ρ => Binding.Expr.eval_unroll_app "~name(n.a)~" "~name(nodes[nodes[n.a].a].a)~" "~name(n.b)~
 						" ξ ρ (fixed"~to!string(n.a)~dimArg~" γ ξ ρ) (unroll"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
-				case BindingRule.distributionForwardAt:{
-					auto fn=at(nodes[nodes[n.a].a].a),value=nodes[result.proofs[p.left].to]; ReturningCall row; enforce(returningCall(fn,row));
-					auto known=value.op==BoundOp.bottom?"none":arena.at(value.data)==arena.boolean(true)?"(some true)":"(some false)";
-					proof="Distribution.Atomic.reduce_forward_at "~(row.onTrue?"true ":"false ")~known~" "~name(fn.id)~
-						" "~name(forwardTransition(fn,row.test).id)~" "~name(forwardTransition(fn,row.done).id)~" "~name(forwardTransition(fn,row.input).id)~
-						" "~name(n.b)~" (Binding.Reduction.sound "~proofName(p.left)~") (fun _ _ _ => rfl)"; break;
+				case BindingRule.distributionForwardAt,BindingRule.distributionForwardCycle:{
+					auto fn=at(nodes[nodes[n.a].a].a); ReturningCall row; enforce(returningCall(fn,row));
+					auto side=row.onTrue?"true ":"false ",test=name(forwardTransition(fn,row.test).id),step=name(forwardTransition(fn,row.input).id);
+					auto args=name(fn.id)~" "~test~" "~name(forwardTransition(fn,row.done).id)~" "~step~" "~name(n.b);
+					if(p.rule==BindingRule.distributionForwardCycle){
+						string route;
+						foreach(edge;result.forwardCycles[p.extra]){
+							auto check=result.proofs[edge.guard],update=result.proofs[edge.update];
+							auto witness="(Distribution.Atomic.checked_edge "~side~test~" "~step~" "~name(nodes[check.from].b)~" "~name(update.to)~
+								" "~proofName(edge.guard)~" "~proofName(edge.update)~" ξ ρ)";
+							route=route.length?"(Relation.TransGen.tail "~route~" "~witness~")":"(Relation.TransGen.single "~witness~")";
+						}
+						proof="Distribution.Atomic.reduce_forward_cycle "~side~args~" (fun ξ ρ => "~route~") (fun _ _ _ => rfl)";
+					}else{
+						auto value=nodes[result.proofs[p.left].to];
+						auto known=value.op==BoundOp.bottom?"none":arena.at(value.data)==arena.boolean(true)?"(some true)":"(some false)";
+						proof="Distribution.Atomic.reduce_forward_at "~side~known~" "~args~" (Binding.Reduction.sound "~proofName(p.left)~") (fun _ _ _ => rfl)";
+					}
+					break;
 				}
 				case BindingRule.distributionForwardRetract:{
 					auto fn=at(nodes[n.a].a),choice=nodes[nodes[p.to].a]; ReturningCall row;
