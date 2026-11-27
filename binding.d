@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionRateFailure,sumDefinedProduct
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionRateFailure,sumDefinedProduct
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -7722,6 +7722,27 @@ final class Bindings{
 			}
 			return miss;
 		}
+		// Each successful component follows the same partial update. Only
+		// expose the intersection when its domain has a nonrecursive form.
+		Result intersectForward(BoundTerm kernel,BoundTerm fn,BoundTerm step,BoundTerm zero){
+			auto miss=Result(uint.max,uint.max),root=node(step);
+			if(root.op!=BoundOp.guard||!primitiveOp(root.a,Op.and_)) return miss;
+			auto original=nodes[forwardedInput(fn)],conditions=nodes[original.a];
+			auto state=context(step),recState=context(at(original.b)),x=variable(state,0);
+			BoundTerm part(uint condition){
+				auto update=guard(at(condition),at(original.b));
+				return fixed(inheritHint(fn,lambda(apply(variable(recState,1),update))));
+			}
+			auto left=part(conditions.a),right=part(conditions.b);
+			if(node(left).op!=BoundOp.distributionKernel||node(right).op!=BoundOp.distributionKernel) return miss;
+			uint[] lift; foreach(i;0..this.depth(context(kernel))) lift~=i+1;
+			BoundTerm valid(BoundTerm k){return defined(apply(rename(k,state,lift),x));}
+			auto both=primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[valid(left),valid(right)]);
+			auto target=inheritHint(fn,lambda(guard(both,zero))),solved=tryForward(target);
+			if(solved==uint.max||recursiveDistribution(solved)) return miss;
+			auto parts=tuple(context(kernel),[left,right]);
+			return Result(target.id,emit(BindingRule.distributionForwardIntersection,kernel.id,target.id,uint.max,uint.max,parts.id));
+		}
 		Result lastForwardFailure(BoundTerm kernel,BoundTerm fn,BoundTerm step,BoundTerm zero,uint depth){
 			auto source=node(step); uint stride; bool left;
 			if(source.op!=BoundOp.guard||!positiveStride(source.b,stride,left)||arena.at(nodes[stride].data)!=arena.natural_(1))
@@ -11666,6 +11687,7 @@ final class Bindings{
 							if(last.output==uint.max) last=rankedForwardDomain(t,fn,step,depth);
 							if(last.output==uint.max) last=halfLineDomain(t,fn,step,zero);
 							if(last.output==uint.max) last=puncturedForward(t,fn,step,zero,depth);
+							if(last.output==uint.max) last=intersectForward(t,fn,step,zero);
 							if(last.output==uint.max){
 								result=Result(t.id,emit(BindingRule.refl,t.id,t.id));
 								active.set(t.id,false); memo.set(t.id,result); return result;
@@ -16419,6 +16441,10 @@ final class Bindings{
 				if(returningCall(fn,row)) stack~=forwardTransition(fn,row.done).id;
 				stack~=p.extra;
 			}
+			if(p.rule==BindingRule.distributionForwardIntersection){
+				auto fn=at(nodes[nodes[p.from].a].a),root=node(forwardTransition(fn,forwardedInput(fn))),both=nodes[root.a];
+				stack~=[p.extra,both.a,both.b,root.b];
+			}
 			if(p.rule==BindingRule.distributionForwardHalfLine){
 				ForwardHalfLine line; enforce(forwardHalfLine(at(p.extra),line));
 				stack~=[dropIndex(at(line.bound)).id,dropIndex(at(line.delta)).id];
@@ -18360,6 +18386,17 @@ final class Bindings{
 					proof="Distribution.Atomic.reduce_moving_"~(weighted?"emission_mass ":"dirac_mass ")~name(fn)~
 						" "~name(point)~" "~name(step)~weight~" "~name(p.extra)~" "~name(call.b)~row~
 						" "~proofName(p.left)~" "~proofName(p.right)~" (fun _ _ _ => rfl)"~(weighted?" (fun _ _ _ => rfl)":"");
+					break;
+				}
+				case BindingRule.distributionForwardIntersection:{
+					// The source equations compare identical operators. Unfolding
+					// their denotations obscures that match on nested guards.
+					stepPrefix~="attribute [local irreducible] Distribution.Atomic.functionValue Binding.guardValue Value.and Binding.definedValue in\n";
+					auto fn=at(nodes[n.a].a),root=node(forwardTransition(fn,forwardedInput(fn))),both=nodes[root.a],parts=nodes[p.extra];
+					auto left=nodes[nodes[parts.a].a].a,right=nodes[nodes[nodes[parts.b].a].a].a;
+					proof="Distribution.Atomic.reduce_forward_intersection "~name(fn.id)~" "~name(left)~" "~name(right)~
+						" "~name(both.a)~" "~name(both.b)~" "~name(root.b)~" "~name(nodes[p.to].a)~
+						" (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
 					break;
 				}
 				case BindingRule.distributionForwardPuncture:{
