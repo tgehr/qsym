@@ -98,4 +98,51 @@ theorem reduce_affine_domain {a b : Binding.Ty} (swap : Bool)
   intro ξ ρ
   exact defined_affine_gate swap _ _ _ (fun y => admit ξ (ρ.cons (some y))) (arg.eval ξ ρ) (source ξ ρ) (path ξ ρ)
 
+/-- Failure of a reachable rate or state update suffices even when there is
+no certificate for the emissions anywhere on the path. -/
+theorem affine_requires_rate_path (swap : Bool) (s : ι → Option (D α)) (q : ι → Option ℝ)
+    (next : ι → Option ι) (x : ι)
+    (present : (kernelValueAt (fun k y => affineRow swap (s y) (q y) ((next y).bind k)) x).isSome) :
+    ∀ n, (followInput (fun y => Binding.guardValue (Value.le (some ((0 : ℤ) : ℝ)) (q y)) (next y)) n x).isSome := by
+  apply (checked_path next (fun y => ∃ r, q y = some r ∧ 0 ≤ r) _ _ x).mpr
+  · intro n
+    obtain ⟨y, hy, _, hr⟩ := (affine_kernel_defined_iff swap s q next x).mp present n
+    exact ⟨y, hy, hr⟩
+  · intro y
+    cases hr : q y with
+    | none => simp [hr, Value.le, Binding.guardValue]
+    | some r => by_cases good : 0 ≤ r <;> simp [hr, Value.le, Binding.guardValue, good]
+
+theorem reduce_affine_invalid_path {a b : Binding.Ty} (swap : Bool)
+    (src forward : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (seed : Binding.Expr (a :: Γ) (.distribution b)) (rate : Binding.Expr (a :: Γ) (.scalar .real))
+    (step : Binding.Expr (a :: Γ) a) (arg : Binding.Expr Γ a)
+    (failed : Binding.Reduction (.defined (.app (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam forward)) arg)) (.scalar (.bool false)))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun y =>
+      affineRow swap (seed.eval ξ (ρ.cons (some y))) (rate.eval ξ (ρ.cons (some y))) ((step.eval ξ (ρ.cons (some y))).bind k)))
+    (path : ∀ ξ (ρ : Binding.Env Γ) k, forward.eval ξ (ρ.cons (some k)) = some (fun y =>
+      (Binding.guardValue (Value.le (some ((0 : ℤ) : ℝ)) (rate.eval ξ (ρ.cons (some y)))) (step.eval ξ (ρ.cons (some y)))).bind k)) :
+    Binding.Reduction (.app (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam src)) arg) (.constant none) := by
+  apply Binding.Reduction.ofEq
+  intro ξ ρ
+  let s := fun y => seed.eval ξ (ρ.cons (some y))
+  let q := fun y => rate.eval ξ (ρ.cons (some y))
+  let t := fun y => step.eval ξ (ρ.cons (some y))
+  let gate := fun y => Binding.guardValue (Value.le (some ((0 : ℤ) : ℝ)) (q y)) (t y)
+  have h := failed.sound ξ ρ
+  change Binding.definedValue ((functionValue (some fun k => forward.eval ξ (ρ.cons (some k)))).bind (fun k => (arg.eval ξ ρ).bind k)) = some false at h
+  change (functionValue (some fun k => src.eval ξ (ρ.cons (some k)))).bind (fun k => (arg.eval ξ ρ).bind k) = none
+  rw [functionValue_affine_kernel swap s q t (source ξ ρ), Option.some_bind]
+  rw [functionValue_forward gate (path ξ ρ), Option.some_bind] at h
+  cases hx : arg.eval ξ ρ with
+  | none => rfl
+  | some x =>
+    apply Option.not_isSome_iff_eq_none.mp
+    intro present
+    have live := affine_requires_rate_path swap s q t x present
+    simp only [hx, Option.some_bind, if_pos (show ∀ n, (followInput gate n x).isSome from live)] at h
+    cases h
+
 end QSym.Distribution.Atomic
