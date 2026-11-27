@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionEnumeratedKernel,distributionRayDensity,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionEnumeratedKernel,distributionRayDensity,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1829,6 +1829,18 @@ final class Bindings{
 			retry=AffineCall(seed,tail.a,call.b,swap,!depends(at(seed),0)&&!depends(at(tail.a),0)); return true;
 		}
 		return false;
+	}
+	private struct ForwardHalfLine{ uint bound,delta; bool lower,strict,left; }
+	private bool forwardHalfLine(BoundTerm step,out ForwardHalfLine line){
+		auto n=node(step);
+		if(n.op!=BoundOp.guard||type(step)!=scalarType(Sort.real_)||!primitiveOp(n.b,Op.add)) return false;
+		auto cmp=nodes[n.a],add=nodes[n.b],x=variable(context(step),0).id;
+		line.strict=primitiveOp(n.a,Op.lt);
+		if(!line.strict&&!primitiveOp(n.a,Op.le)) return false;
+		line.lower=cmp.b==x; line.left=add.b==x;
+		if((!line.lower&&cmp.a!=x)||(!line.left&&add.a!=x)) return false;
+		line.bound=line.lower?cmp.a:cmp.b; line.delta=line.left?add.a:add.b;
+		return !depends(at(line.bound),0)&&!depends(at(line.delta),0);
 	}
 	// Recognize either addition order in a real or natural state update.
 	private bool translationStride(uint step,out Rational amount,out Term literal,out bool natural,out bool left){
@@ -7612,6 +7624,15 @@ final class Bindings{
 			}
 			return miss;
 		}
+		Result halfLineDomain(BoundTerm kernel,BoundTerm fn,BoundTerm step,BoundTerm zero){
+			ForwardHalfLine line;
+			if(!forwardHalfLine(step,line)) return Result(uint.max,uint.max);
+			auto state=context(step),z=arena.real_(0),origin=scalar(state,z),delta=at(line.delta);
+			auto direction=primitive(arena.le(z,z),line.lower?[origin,delta]:[delta,origin]);
+			auto predicate=primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[at(node(step).a),direction]);
+			auto target=inheritHint(fn,lambda(guard(predicate,zero)));
+			return Result(target.id,emit(BindingRule.distributionForwardHalfLine,kernel.id,target.id,uint.max,uint.max,step.id));
+		}
 		Result lastForwardFailure(BoundTerm kernel,BoundTerm fn,BoundTerm step,BoundTerm zero,uint depth){
 			auto source=node(step); uint stride; bool left;
 			if(source.op!=BoundOp.guard||!positiveStride(source.b,stride,left)||arena.at(nodes[stride].data)!=arena.natural_(1))
@@ -11498,6 +11519,7 @@ final class Bindings{
 							if(last.output==uint.max&&hasHole) last=firstForwardReturn(t,fn,hole,depth);
 							if(last.output==uint.max) last=liveForwardDomain(t,fn,step,zero,depth);
 							if(last.output==uint.max) last=rankedForwardDomain(t,fn,step,depth);
+							if(last.output==uint.max) last=halfLineDomain(t,fn,step,zero);
 							if(last.output==uint.max){
 								result=Result(t.id,emit(BindingRule.refl,t.id,t.id));
 								active.set(t.id,false); memo.set(t.id,result); return result;
@@ -16230,6 +16252,10 @@ final class Bindings{
 				if(returningCall(fn,row)) stack~=forwardTransition(fn,row.done).id;
 				stack~=p.extra;
 			}
+			if(p.rule==BindingRule.distributionForwardHalfLine){
+				ForwardHalfLine line; enforce(forwardHalfLine(at(p.extra),line));
+				stack~=[dropIndex(at(line.bound)).id,dropIndex(at(line.delta)).id];
+			}
 			if(p.rule==BindingRule.distributionForwardRank||p.rule==BindingRule.distributionForwardTotal||p.rule==BindingRule.distributionForwardConstant||
 				p.rule==BindingRule.distributionForwardSub||p.rule==BindingRule.distributionForwardBounded||
 				p.rule==BindingRule.distributionForwardReturn||p.rule==BindingRule.distributionForwardReturnAll||
@@ -18133,6 +18159,13 @@ final class Bindings{
 					proof="Distribution.Atomic.reduce_moving_"~(weighted?"emission_mass ":"dirac_mass ")~name(fn)~
 						" "~name(point)~" "~name(step)~weight~" "~name(p.extra)~" "~name(call.b)~row~
 						" "~proofName(p.left)~" "~proofName(p.right)~" (fun _ _ _ => rfl)"~(weighted?" (fun _ _ _ => rfl)":"");
+					break;
+				}
+				case BindingRule.distributionForwardHalfLine:{
+					ForwardHalfLine line; enforce(forwardHalfLine(at(p.extra),line));
+					proof="Distribution.Atomic.reduce_forward_halfline "~to!string(line.lower)~" "~to!string(line.strict)~" "~to!string(line.left)~
+						" "~name(nodes[n.a].a)~" "~name(dropIndex(at(line.bound)).id)~" "~name(dropIndex(at(line.delta)).id)~
+						" "~name(nodes[p.to].a)~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
 					break;
 				}
 				case BindingRule.distributionForwardRank:{
