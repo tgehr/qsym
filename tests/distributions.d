@@ -1853,7 +1853,7 @@ private Case[] cases(){
 	Case("WholeMixtureMean","∫dx x*(e^(-(x-m)^2/2)/2+e^(-(x-n)^2/2)/2)/sqrt(2*π)*λ[x]","ℝ","m·(1/2)+n·(1/2)"),
 	Case("WholeMixtureWeights","∫dx (p*e^(-(x-m)^2/2)+(1-p)*e^(-(x-n)^2/2))/sqrt(2*π)*λ[x]","ℝ","1"),
 	Case("WholeMixtureTilted","∫dx (e^(c+m*x-x^2)+e^(-(x-n)^2)*(a*x+b))*λ[x]","ℝ","(n·a+b)·sqrt(π)+sqrt(π)·exp(1/4·m^2+c)"),
-	Case("WholeCurvature","∫dx ([0≤x]*[x≤1]+e^(-a*x^2))*λ[x]","ℝ"),
+	Case("WholeCurvature","∫dx ([0≤x]*[x≤1]+e^(-a*x^2))*λ[x]","ℝ","sqrt(a⁻¹·π)+1"),
 	Case("WholeGrowing","∫dx ([0≤x]*[x≤1]+e^(x^2))*λ[x]","ℝ"),
 	Case("WholeRate","∫dx ([0≤x]*[x≤1]+e^(-x))*λ[x]","ℝ"),
 	Case("AloneNormal","∫dx ([0≤x]*[x≤1]+e^(-(x-m)^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ","guard(0<v,(2:ℝ))"),
@@ -1869,9 +1869,20 @@ private Case[] cases(){
 	Case("AloneTail","∫dx ([1≤x]*(1/x^2)+[0≤x]*[x≤1])*λ[x]","ℝ","2"),
 	Case("AloneConstant","∫dx ([1≤x]*[x≤2]*(c+1/x)+[0≤x]*[x≤1])*λ[x]","ℝ","c+log(2)+1"),
 	Case("AloneThree","∫dx ([1≤x]*[x≤2]*(1/x)+[2≤x]*[x≤3]*(1/x^2)+e^(-x^2))*λ[x]","ℝ","sqrt(π)+log(2)+1/6"),
-	Case("AloneScale","∫dx ([0≤x]*[x≤1]+c*e^(-(x-m)^2/(2*v)))*λ[x]","ℝ"),
+	Case("AloneScale","∫dx ([0≤x]*[x≤1]+c*e^(-(x-m)^2/(2*v)))*λ[x]","ℝ","guard(v≠0,(guard(v≠0∧c=0∨0<v,[c≠0]·(c·sqrt(2·v·π))))+1)"),
 	Case("AloneRateTerm","∫dx ([0≤x]*e^(-a*x)+[0≤x]*[x≤1])*λ[x]","ℝ"),
 	Case("AloneBoundTerm","∫dx ([a<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ"),
+	Case("BesideFour","∫dx ([0≤x]*[x≤1]+[1≤x]*[x≤2]*x+[2≤x]*[x≤3]*x^2+e^(-a*x^2))*λ[x]","ℝ","sqrt(a⁻¹·π)+53/6"),
+	Case("BesideMiddle","∫dx ([0≤x]*[x≤1]*x^2+e^(-a*x^2)+[1≤x]*[x≤2]*x+[2≤x]*[x≤3])*λ[x]","ℝ","sqrt(a⁻¹·π)+17/6"),
+	Case("BesideMoment","∫dx (e^(-a*x^2)*x^2+[0≤x]*[x≤1]+e^(-x^2))*λ[x]","ℝ","sqrt(π)+1+a⁻¹·(1/2)·sqrt(a⁻¹·π)"),
+	Case("BesideScaled","∫dx ([0≤x]*[x≤1]+c*e^(-a*x^2)+e^(-(x-m)^2))*λ[x]","ℝ","[c≠0]·(c·sqrt(a⁻¹·π))+sqrt(π)+1"),
+	Case("BesideFronted","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-a*x^2))*λ[x]","ℝ","[0<d]·sqrt(a⁻¹·π)+1"),
+	Case("BesideFactor","∫dx ([0≤x]*[x≤1]+e^(-a*x^2))*x^2*λ[x]","ℝ","1/3+a⁻¹·(1/2)·sqrt(a⁻¹·π)"),
+	Case("BesideQuotient","∫dx ([1≤x]*[x≤2]*(1/x)+e^(-a*x^2))*λ[x]","ℝ","sqrt(a⁻¹·π)+log(2)"),
+	Case("BesideRate","∫dx ([0≤x]*[x≤1]+[1≤x]*e^(-a*x))*λ[x]","ℝ","(guard(0<a,a⁻¹·exp(-a)))+1"),
+	Case("BesideBelow","∫dx ([x≤0]*e^(x)+[1≤x]*e^(-a*x))*λ[x]","ℝ","(guard(0<a,a⁻¹·exp(-a)))+1"),
+	Case("BesideFunction","λ(t:ℝ).∫dx ([0≤x]*[x≤t]+e^(-a*x^2))*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0<a}). [0≤t]·t+sqrt(a⁻¹·π)"),
+	Case("BesideTwo","∫dx ([0≤x]*[x≤1]+e^(-a*x^2)+e^(-b*x^2))*λ[x]","ℝ"),
 	Case("Disjoined","∫dx [0≤x]*[x≤3]*[x≤a∨b≤x]*λ[x]","ℝ","[a<3∧0≤a]·a+[0≤a∧a<3]·([a<b∧b≤3]·(-b+3)+[b≤a]·(-a+3))+[a<0]·([0<b∧b≤3]·(-b+3)+[b≤0]·3)+[3≤a]·3"),
 	Case("DisjoinedStrict","∫dx [0≤x]*[x≤1]*[x<a∨b<x]*λ[x]","ℝ","[0≤a∧a≤1]·([a≤b∧b<1]·(-b+1)+[b<a]·(-a+1))+[a≤1∧0<a]·a+[a<0]·([0≤b∧b<1]·(-b+1)+[b<0])+[1<a]"),
 	Case("DisjoinedRate","∫dx [0≤x]*[x<a∨b<x]*e^(-x)*λ[x]","ℝ","[0<a]·(-exp(-a)+1)+[a<0]·([0≤b]·exp(-b)+[b<0])+[0≤a]·([b<a]·exp(-a)+[a≤b]·exp(-b))"),
@@ -6642,24 +6653,26 @@ private void run(string directory){
 		// normal densities with means that are terms has its mass and its
 		// moments. With a curvature that is a term the observation is
 		// missing where that is not negative, though the weight is defined
-		// there, and it is not such a summand by its form; neither is an
-		// exponential that is not integrable.
+		// there, and it is not such a summand by its form: beside the other
+		// summands it is the rest. An exponential that is not integrable
+		// keeps the integral.
 		if(c.name.indexOf("Whole")==0&&c.name.indexOf("WholeLine")!=0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Whole"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf("Distribution.StepSource."~evidence)>=0; }
-			bool retained=among("Curvature","Growing","Rate");
+			bool retained=among("Growing","Rate"),rest=among("Curvature");
 			bool scaled=among("Scaled","Partial"),moments=among("Coefficients","MixtureTilted");
 			bool terms=among("Centre","Offset","Tilt","CentrePartial","CentreFronted","Function","Mixture","MixtureMean","MixtureWeights","MixtureTilted");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0&&has("Piece.add "))!=retained,c.name~" sum of observations");
-			enforce(has("gaussian_piece ")==!(retained||scaled||moments||terms),c.name~" coefficients that are numbers");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0&&has("Piece.add "))!=(retained||rest),c.name~" sum of observations");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_rest")>=0)==rest,c.name~" rest beside an observation");
+			enforce(has("gaussian_piece ")==!(retained||scaled||moments||terms||rest),c.name~" coefficients that are numbers");
 			enforce(has("gaussian_piece_scaled ")==scaled,c.name~" factor that does not mention the axis");
 			enforce(has("gaussian_symbolic_piece ")==terms,c.name~" coefficients of the exponent that are terms");
 			enforce(has("gaussian_moments_piece ")==moments,c.name~" coefficients of the polynomial that are terms");
-			enforce(has("interval_piece ")==among("Beside","Moment","Scaled","Condition","Factor","Centre","Offset","Tilt","Coefficients","CentrePartial","CentreFronted","Function"),c.name~" summand between bounds");
+			enforce(has("interval_piece ")==among("Beside","Moment","Scaled","Condition","Factor","Centre","Offset","Tilt","Coefficients","CentrePartial","CentreFronted","Function","Curvature"),c.name~" summand between bounds");
 			enforce(has("front_guard_piece ")==among("CentreFronted"),c.name~" condition in front of a summand");
-			enforce(has("Quadratic.fill1 ")==among("Offset"),c.name~" exponent without a linear coefficient");
-			enforce(has("Quadratic.fill0 ")==among("Tilt"),c.name~" exponent without a constant");
+			enforce(has("Quadratic.fill1 ")==among("Offset","Curvature"),c.name~" exponent without a linear coefficient");
+			enforce(has("Quadratic.fill0 ")==among("Tilt","Curvature"),c.name~" exponent without a constant");
 			if(c.name=="WholeCondition") enforce(certificate.indexOf("Distribution.DensityProgram.mass_guard")>=0,c.name~" guard free of the axis");
 			if(c.name=="WholeFactor") enforce(certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0,c.name~" factor of a sum");
 		}
@@ -6680,26 +6693,58 @@ private void run(string directory){
 		// guards leave the sum together where every value is a term for the
 		// scalar simplifier, and stay beside a value of another form. A
 		// summand under a guard that does not mention the axis is such a
-		// summand without it, under the guard. Kept: a Gaussian with a
-		// factor that exists whatever the variance is, a rate that is a
-		// term, a quotient with a bound that is a term.
+		// summand without it, under the guard. Not such summands: a
+		// Gaussian with a factor that exists whatever the variance is, which
+		// is the rest beside the other summand; and a rate that is a term
+		// and a quotient with a bound that is a term, which keep the
+		// integral where the simplifier has the sum under one mask or one
+		// guard.
 		if(c.name.indexOf("Alone")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Alone"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf("Distribution."~evidence)>=0; }
-			bool retained=among("Scale","RateTerm","BoundTerm");
+			bool retained=among("RateTerm","BoundTerm"),rest=among("Scale");
 			bool guarded=among("Normal","Mixture","MixtureMean","MixtureWeights","Fronted","Function");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("DensityProgram.presentation_mass_pieces")!=retained,c.name~" sum of observations");
-			enforce(has("DensityProgram.observed_piece ")==!(retained||guarded),c.name~" value that exists everywhere");
+			enforce(has("DensityProgram.presentation_mass_pieces")!=(retained||rest),c.name~" sum of observations");
+			enforce(has("DensityProgram.presentation_mass_rest")==rest,c.name~" rest beside an observation");
+			enforce(has("DensityProgram.observed_piece ")==!(retained||guarded||rest),c.name~" value that exists everywhere");
 			enforce(has("DensityProgram.observed_piece_guarded ")==guarded,c.name~" value under the guard of its domain");
 			enforce(has("DensityProgram.GuardedSum.sound")==among("Normal","Mixture","MixtureMean"),c.name~" guards that leave the sum together");
 			enforce(has("StepSource.guard_piece ")==among("Function"),c.name~" guard in front of a summand");
 			enforce(has("DensityProgram.domain_guard ")==among("Rate","Quotient","Logarithm","Tail","Constant","Three"),c.name~" value under a guard");
 			enforce(has("DensityProgram.domain_after ")==among("MixtureWeights"),c.name~" value after its factors");
 			enforce(has("DensityProgram.domain_add ")==among("Constant"),c.name~" value that is a sum");
-			enforce(has("DensityProgram.presentation_mass_gaussian_curvature")==(guarded||among("Curvature")),c.name~" curvature that is a term");
+			enforce(has("DensityProgram.presentation_mass_gaussian_curvature")==(guarded||among("Curvature","Scale")),c.name~" curvature that is a term");
 			enforce(has("DensityProgram.mass_strict_guard")==among("Normal","Mixture","MixtureMean","MixtureWeights","Fronted","Scale"),c.name~" strict guard around the weight");
 			if(c.name=="AloneFronted") enforce(has("StepSource.front_guard_piece "),c.name~" condition in front of a summand");
+		}
+		// The rest of a sum. Beside observations that add, the last summand
+		// may be anything: where they exist the sum is integrable exactly
+		// where that summand is, and where one of them is missing the sum is
+		// undefined somewhere. So the weight has their values plus the
+		// observation of the rest, which is then taken by itself in any of
+		// the ways there are: a Gaussian whose curvature is a term, an
+		// exponential beyond a bound whose rate is a term. Only where that
+		// can be observed, and where no other step applies. The rest may
+		// stand anywhere in the sum. Two summands that are not observations
+		// that add keep the integral: their sum may be integrable where
+		// neither of them is.
+		if(c.name.indexOf("Beside")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Beside"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf("Distribution."~evidence)>=0; }
+			bool retained=among("Two");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("DensityProgram.presentation_mass_rest")!=retained,c.name~" rest beside observations");
+			enforce(!has("DensityProgram.presentation_mass_pieces"),c.name~" sum of observations only");
+			enforce(has("StepSource.Apart.left ")==among("Middle","Moment","Scaled","Fronted","Factor","Rate"),c.name~" rest in front");
+			enforce(has("StepSource.Apart.right ")==among("Four","Quotient","Below","Function"),c.name~" rest behind");
+			enforce(has("StepSource.Apart.inLeft ")==among("Four","Moment","Scaled"),c.name~" rest in the first summand");
+			enforce(has("StepSource.Apart.inRight ")==among("Four","Middle"),c.name~" rest in the second summand");
+			enforce(has("StepSource.Piece.add ")==among("Four","Middle","Moment","Scaled"),c.name~" several observations");
+			enforce(has("DensityProgram.presentation_mass_gaussian_curvature")==!(retained||among("Rate","Below")),c.name~" curvature that is a term");
+			enforce(has("DensityProgram.presentation_mass_direct")==among("Quotient","Rate","Below"),c.name~" rate that is a term, or a quotient");
+			if(c.name=="BesideQuotient") enforce(has("DensityProgram.observed_piece "),c.name~" observation by itself");
+			if(c.name=="BesideFronted") enforce(has("DensityProgram.mass_guard"),c.name~" condition in front of the rest");
 		}
 		// A sum of observations between bounds, each with bounds of its own:
 		// every summand is integrable or missing somewhere, so the observation
