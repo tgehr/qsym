@@ -237,6 +237,33 @@ theorem gaussian_partialIntegral_scaled {f : ℝ → Option ℝ} {c : Option ℝ
       he, integral_const_mul]
     rfl
 
+/-- Such an integrand as an observation that adds to others: it is defined
+at every point and integrable. -/
+theorem gaussian_piece {f : ℝ → Option ℝ} {R P Q : List ℚ} (κ c0 c1 c2 γ δ : ℚ)
+    (hf : Limit.EventualExp ⊤ f P Q)
+    (h : gaussianCheck R P Q κ c0 c1 c2 γ δ = true) {k g d pi : Option ℝ}
+    (hk : k = some (Numeric.denote (s := .real) κ)) (hg : g = some (Numeric.denote (s := .real) γ))
+    (hd : d = some (Numeric.denote (s := .real) δ)) (hpi : pi = some Functions.pi) :
+    Piece f (Value.mul k (Value.mul (Functions.expR.apply g) (Functions.sqrtR.apply (Value.mul pi d)))) :=
+  .of_integral (gaussian_partialIntegral (Filter.eventually_top.1 hf) h hk hg hd hpi) fun hn => by
+    rw [(gaussian_value h hk hg hd hpi).2] at hn
+    cases hn
+
+/-- The same under a scale: the observation is missing only where the scale
+is, and then the integrand is missing at every point. -/
+theorem gaussian_piece_scaled {f : ℝ → Option ℝ} {c : Option ℝ} {R P Q : List ℚ}
+    (κ c0 c1 c2 γ δ : ℚ) (hf : Limit.EventualScaled ⊤ f c P Q)
+    (h : gaussianCheck R P Q κ c0 c1 c2 γ δ = true) {k g d pi : Option ℝ}
+    (hk : k = some (Numeric.denote (s := .real) κ)) (hg : g = some (Numeric.denote (s := .real) γ))
+    (hd : d = some (Numeric.denote (s := .real) δ)) (hpi : pi = some Functions.pi) :
+    Piece f (Value.mul c
+      (Value.mul k (Value.mul (Functions.expR.apply g) (Functions.sqrtR.apply (Value.mul pi d))))) :=
+  .of_integral (gaussian_partialIntegral_scaled (Filter.eventually_top.1 hf) h hk hg hd hpi) fun hn => by
+    rw [(gaussian_value h hk hg hd hpi).2] at hn
+    cases c with
+    | none => exact ⟨0, by rw [Filter.eventually_top.1 hf 0]; rfl⟩
+    | some c => cases hn
+
 end QSym.Distribution.StepSource
 
 namespace QSym.Distribution.DensityProgram
