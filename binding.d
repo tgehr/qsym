@@ -314,6 +314,7 @@ struct BindingResult{
 	private QuadraticChart[] quadratics;
 	private ForwardEdgeProof[][] forwardCycles;
 	private InvariantEmission[] invariants;
+	private uint[][] emissionPaths;
 }
 
 final class Bindings{
@@ -6905,7 +6906,7 @@ final class Bindings{
 	}
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
 		if(telescope_) return normalizeDependent(term,budget);
-		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants;
+		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths;
 		struct Result{ uint output,proof; }
 		Table!(uint,Result) memo;
 		Table!(uint,bool) active;
@@ -7197,17 +7198,58 @@ final class Bindings{
 			}
 			return miss;
 		}
-		// A missing zero-initialized row invalidates this call to the strict loop.
+		bool smallState(uint id,ref uint fuel){
+			if(!fuel) return false;
+			--fuel;
+			auto n=nodes[id];
+			if(n.op==BoundOp.scalar){
+				foreach(i;arena.viewPostorder(arena.at(n.data))){
+					if(!fuel) return false;
+					--fuel;
+					auto value=arena.at(i);
+					if(arena.isNumber(value)){
+						auto z=arena.number(value);
+						if(z.re.words+z.im.words>128) return false;
+					}
+				}
+			}
+			foreach(i;[n.a,n.b,n.c]) if(i!=uint.max&&!smallState(i,fuel)) return false;
+			return true;
+		}
+		// Follow concrete states while zero-initialized rows are defined. Export
+		// just the checked transitions and the first row proved missing.
 		Result failedEmission(BoundTerm application,uint depth){
 			auto miss=Result(uint.max,uint.max),a=node(application),fn=at(nodes[nodes[a.a].a].a);
 			AffineCall row; if(!affineCall(fn,row)) return miss;
 			auto ctx=context(application),arrow=pool.view(type(fn)),state=push(ctx,arrow.fields[0]);
 			auto zero=distribution(state,BoundOp.distributionZero,[],pool.view(arrow.fields[1]).fields[0]);
-			auto trial=apply(substituteArgument(fn,lambda(zero)),at(a.b)),no=scalar(ctx,arena.boolean(false));
-			auto failed=checkForward(defined(trial),no,depth);
-			if(failed.output!=no.id) return miss;
-			auto target=bottom(ctx,arrow.fields[1]);
-			return Result(target.id,emit(BindingRule.distributionEmissionFailure,application.id,target.id,failed.proof,uint.max,trial.id));
+			auto first=substituteArgument(fn,lambda(zero)),step=lambda(forwardTransition(fn,row.input));
+			auto yes=scalar(ctx,arena.boolean(true)),no=scalar(ctx,arena.boolean(false)),arg=at(a.b);
+			Table!(uint,bool) seen;
+			struct Hop { BoundTerm update; uint landing; }
+			Hop[] path;
+			while(!seen.get(arg.id,false)){
+				seen.set(arg.id,true);
+				auto trial=defined(apply(first,arg)),value=tryForward(trial);
+				if(value==no.id){
+					auto failed=visit(trial,depth+1); if(failed.output!=no.id) return miss;
+					uint[] edges;
+					foreach(h;path){
+						auto checked=visit(h.update,depth+1); if(checked.output!=h.landing) return miss;
+						edges~=checked.proof;
+					}
+					auto target=bottom(ctx,arrow.fields[1]),index=cast(uint)emissionPaths.length;
+					emissionPaths~=edges;
+					return Result(target.id,emit(BindingRule.distributionEmissionFailure,application.id,target.id,failed.proof,uint.max,index));
+				}
+				if(value!=yes.id||path.length>=32||!literalData(arg)) return miss;
+				if(!path.length&&matchesForward(lambda(defined(at(node(first).a))),lambda(scalar(state,arena.boolean(true))))) return miss;
+				auto update=apply(step,arg),landing=tryForward(update);
+				uint fuel=128;
+				if(landing==uint.max||!smallState(landing,fuel)||!literalData(at(landing))) return miss;
+				path~=Hop(update,landing); arg=at(landing);
+			}
+			return miss;
 		}
 		// Explore until a return, a missing test or a repeated state. Only a
 		// complete path contributes guard and transition proofs to the export.
@@ -7219,24 +7261,6 @@ final class Bindings{
 			auto yes=scalar(ctx,arena.boolean(true)),no=scalar(ctx,arena.boolean(false));
 			struct Hop { BoundTerm argument,guard,update; uint value,landing; }
 			Hop[] path;
-			bool smallState(uint id,ref uint fuel){
-				if(!fuel) return false;
-				--fuel;
-				auto n=nodes[id];
-				if(n.op==BoundOp.scalar){
-					foreach(i;arena.viewPostorder(arena.at(n.data))){
-						if(!fuel) return false;
-						--fuel;
-						auto value=arena.at(i);
-						if(arena.isNumber(value)){
-							auto z=arena.number(value);
-							if(z.re.words+z.im.words>128) return false;
-						}
-					}
-				}
-				foreach(i;[n.a,n.b,n.c]) if(i!=uint.max&&!smallState(i,fuel)) return false;
-				return true;
-			}
 			Table!(uint,uint) seen;
 			while(path.length<32&&seen.get(state.id,uint.max)==uint.max){
 				seen.set(state.id,cast(uint)path.length);
@@ -13451,7 +13475,7 @@ final class Bindings{
 			return result;
 		}
 		visit=&normalizeChain;
-		auto result=visit(term,0); return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants);
+		auto result=visit(term,0); return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants,emissionPaths);
 	}
 
 	/// Scalar refinement may fill a hole exposed by function application or a
@@ -15829,7 +15853,7 @@ final class Bindings{
 			if(p.rule==BindingRule.distributionEmissionFailure){
 				auto call=nodes[p.from],fn=at(nodes[nodes[call.a].a].a); AffineCall row; enforce(affineCall(fn,row));
 				foreach(id;[row.seed,row.rate,row.input]) stack~=forwardTransition(fn,id).id;
-				stack~=p.extra;
+				stack~=nodes[result.proofs[p.left].from].a;
 			}
 			if(p.rule==BindingRule.distributionMovingEmissionMass){
 				auto call=nodes[nodes[p.from].a],fn=at(nodes[nodes[call.a].a].a); AffineCall row; enforce(affineCall(fn,row));
@@ -17540,9 +17564,18 @@ final class Bindings{
 				}
 				case BindingRule.distributionEmissionFailure:{
 					auto fn=at(nodes[nodes[n.a].a].a); AffineCall row; enforce(affineCall(fn,row));
-					proof="Distribution.Atomic.reduce_emission_first_failure "~(row.swapped?"true ":"false ")~name(fn.id);
-					foreach(id;[row.seed,row.rate,row.input]) proof~=" "~name(forwardTransition(fn,id).id);
-					proof~=" "~name(n.b)~" "~name(p.extra)~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ => rfl)"; break;
+					auto side=row.swapped?"true ":"false ",trial=nodes[result.proofs[p.left].from].a;
+					string fields;
+					foreach(id;[row.seed,row.rate,row.input]) fields~=" "~name(forwardTransition(fn,id).id);
+					auto args=side~name(fn.id)~fields~" "~name(n.b),edges=result.emissionPaths[p.extra];
+					if(!edges.length){
+						proof="Distribution.Atomic.reduce_emission_first_failure "~args~" "~name(trial)~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ => rfl)";
+					}else{
+						auto trace="(Distribution.Atomic.emission_failure_leaf "~side~fields~" "~name(nodes[trial].b)~" "~name(trial)~" "~proofName(p.left)~" (fun _ _ => rfl))";
+						foreach_reverse(edge;edges) trace="(Distribution.Atomic.emission_failure_step "~proofName(edge)~" "~trace~")";
+						proof="Distribution.Atomic.reduce_emission_failure_trace "~args~" "~trace~" (fun _ _ _ => rfl)";
+					}
+					break;
 				}
 				case BindingRule.distributionAffineOrder:{
 					auto fn=at(nodes[n.a].a); AffineCall row; enforce(affineCall(fn,row)&&row.swapped);
