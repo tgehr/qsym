@@ -32,6 +32,10 @@ private Case[] cases(){
 		if(mass.length) seed="scaleD("~mass~","~seed~")";
 		return "(μ(d:Distribution(ℕ)).addD("~seed~",scaleD("~ratio~",bindD(d,λ(n:ℕ).δ("~step~")))))";
 	}
+	string walk(string start="0",string step="n+1",string weight="1/2",string rate="1/2"){
+		auto seed=weight.length?"scaleD("~weight~",δ(n))":"δ(n)";
+		return "(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).addD("~seed~",scaleD("~rate~",f("~step~"))))("~start~")";
+	}
 	string flip(string seed="δ(false)",string rate="1/2"){
 		return "(μ(d:Distribution(𝔹)).addD("~seed~",scaleD("~rate~",bindD(d,λ(b:𝔹).δ(¬b)))))";
 	}
@@ -2939,6 +2943,19 @@ private Case[] cases(){
 	Case("RefinedDistributionContinuousHole","(λ(y:ℝ).(λ(d:{r:Distribution(ℝ) | (r[y]//λ[y])=0}).(1:ℝ))(Λx.[x≠0]·λ[x]))(0)","ℝ","1"),
 	Case("RefinedDistributionHigherState","μ(f:Distribution(ℝ)→ℝ).λ(d:Distribution(ℝ)).if massD(d)<2 then 7 else f(if 0<massD(d) then d else undefined(Distribution(ℝ)))","Distribution(ℝ)→ℝ","λ(d:{d:Distribution(ℝ) | (∫dx d[x])<2}). (7:ℝ)"),
 	Case("RefinedDistributionDomain","domain(λ(d:{r:Distribution(ℝ) | (∫dx r[x])<2}).(1:ℝ))","Set(Distribution(ℝ))","{d:Distribution(ℝ) | holds((∫dx d[x])<2)}"),
+	Case("KernelWalkMass","massD("~walk()~")","ℝ","1"),
+	Case("KernelWalkMean","massD(weightD(λ(n:ℕ).(n:ℝ),"~walk()~"))","ℝ","1"),
+	Case("KernelWalkSecond","massD(weightD(λ(n:ℕ).(n:ℝ)^2,"~walk()~"))","ℝ","3"),
+	Case("KernelWalkStride","massD(weightD(λ(n:ℕ).(n:ℝ),"~walk("3","2+n")~"))","ℝ","5"),
+	Case("KernelWalkUnnormalized","massD("~walk("0","n+1","")~")","ℝ","2"),
+	Case("KernelWalkUnbounded","massD("~walk("0","n+1","1","1")~")","ℝ","undefined(ℝ)"),
+	Case("KernelWalkZeroRate","massD(weightD(λ(n:ℕ).1/((n:ℝ)-2),"~walk("0","n+1","1/2","0")~"))","ℝ","undefined(ℝ)"),
+	Case("KernelWalkMissingInput","massD("~walk("undefined(ℕ)")~")","ℝ","undefined(ℝ)"),
+	Case("KernelWalkMissingRate","massD("~walk("0","n+1","1/2","undefined(ℝ)")~")","ℝ","undefined(ℝ)"),
+	Case("KernelWalkMissingEmission","massD("~walk("0","n+1","undefined(ℝ)")~")","ℝ","undefined(ℝ)"),
+	Case("KernelWalkSymbolicRate","λ(q:ℝ).massD("~walk("0","n+1","1/2","q")~")","ℝ→ℝ"),
+	Case("KernelWalkCapturedRate","massD(((λ(q:ℝ)."~walk("0","n+1","1/2","q")~")(1/4)))","ℝ","2/3"),
+	Case("KernelWalkSource",walk("3","2+n"),"Distribution(ℕ)"),
 	Case("KernelFixDummyRetry","(μ(f:Unit→Distribution(ℕ)).λ(u:Unit).addD(scaleD(1/2,δ(7)),scaleD(1/2,f(u))))(())","Distribution(ℕ)","δ(7)"),
 	Case("KernelFixStateRate","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).addD(scaleD(1/4,δ(n)),scaleD(1/2,f(n))))(8))","ℝ","1/2"),
 	Case("KernelFixMissingInput","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(n))(0 sub 1)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
@@ -3784,6 +3801,8 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelWalkMass"||c.name=="KernelWalkMean"||c.name=="KernelWalkZeroRate"||c.name=="KernelWalkSource")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_function_shift ")>=0,c.name~" kernel transport certificate");
 		if(c.name.indexOf("KernelFix")==0) enforce(certificate.indexOf("Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		if(c.name=="FlatFixedDistFunction"||c.name=="RecursiveDistributionState"||c.name=="DiscountFibreCaptured"){
 			enforce((certificate.indexOf("Recursion.program_unfold ")>=0)==(c.name=="RecursiveDistributionState"),c.name);
