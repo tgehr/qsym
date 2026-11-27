@@ -3043,6 +3043,20 @@ private Case[] cases(){
 	Case("KernelRetractPairReturn","(μ(f:(ℕ×𝔹)→Distribution(ℝ)).λ(z:ℕ×𝔹).if get(z,1) then δ((get(z,0):ℝ)) else f((get(z,0),false)))((7,true))","Distribution(ℝ)","δ((7:ℝ))"),
 	Case("KernelRetractPairSilent","massD((μ(f:(ℕ×𝔹)→Distribution(ℝ)).λ(z:ℕ×𝔹).if get(z,1) then δ((get(z,0):ℝ)) else f((get(z,0),false)))((7,false)))","ℝ","0"),
 	Case("KernelRetractDiagonal","(μ(f:(ℕ×ℕ)→Distribution(ℝ)).λ(z:ℕ×ℕ).if get(z,0)=get(z,1) then δ((get(z,0):ℝ)) else f((get(z,1),get(z,1))))((4,9))","Distribution(ℝ)","δ((9:ℝ))"),
+	Case("KernelPathCountdown","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(11) else f(z sub 1))(5)","Distribution(ℝ)","δ((11:ℝ))"),
+	Case("KernelPathStrideReturn","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(3) else f(z sub 2))(10))","ℝ","1"),
+	Case("KernelPathStrideMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(3) else f(z sub 2))(7))","ℝ","undefined(ℝ)"),
+	Case("KernelPathSquareHit","(μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=4 then δ(z) else f(z^2))(-2)","Distribution(ℝ)","δ((4:ℝ))"),
+	Case("KernelPathSquareLater","(μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=16 then δ(z) else f(z^2))(-2)","Distribution(ℝ)","δ((16:ℝ))"),
+	Case("KernelPathInitialMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(11) else f(z sub 1))(undefined(ℕ)))","𝔹","false"),
+	Case("KernelPathTestMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if guard(z≠2,z=0) then δ(3) else f(z sub 1))(4))","𝔹","false"),
+	Case("KernelPathBool","(μ(f:𝔹→Distribution(Distribution(ℝ))).λ(z:𝔹).if z then δ(δ((7:ℝ))) else f(¬z))(false)","Distribution(Distribution(ℝ))","δ(δ((7:ℝ)))"),
+	Case("KernelPathUnknown","λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ((z:ℝ)) else f(h(z))","(ℕ→ℕ)→ℕ→Distribution(ℝ)","λ(h:ℕ→ℕ). μ(f:ℕ→Distribution(ℝ)). λ(z:ℕ). Λ(x:ℝ). if z=0 then δ((z:ℝ))[x] else (f(h(z)))[x]"),
+	Case("KernelPathHigherMissing","defined(((λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ((z:ℝ)) else f(h(z)))(λ(z:ℕ).undefined(ℕ)))(5))","𝔹","false"),
+	Case("KernelPathHigherDone","((λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ((z:ℝ)) else f(h(z)))(λ(z:ℕ).undefined(ℕ)))(0)","Distribution(ℝ)","δ((0:ℝ))"),
+	Case("KernelPathDiffuseHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then (Λx.[x≠0]·λ[x]) else f(n sub 1))(4),0)","ℝ","0"),
+	Case("KernelPathDiffuseRegular","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then (Λx.[x≠0]·λ[x]) else f(n sub 1))(4),3)","ℝ","1"),
+	Case("KernelPathBudget","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(11) else f(z sub 1))(1000000)","Distribution(ℝ)"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4021,6 +4035,11 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0,c.name~" checked idempotence");
 		if(c.name=="KernelRetractSquareControl"||c.name=="KernelRetractNegativeControl")
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")<0,c.name);
+		if(c.name=="KernelPathCountdown"||c.name=="KernelPathStrideMissing"||c.name=="KernelPathSquareLater"||
+				c.name=="KernelPathBool"||c.name=="KernelPathDiffuseHole")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_at ")>=0,c.name~" finite source path");
+		if(c.name=="KernelPathUnknown"||c.name=="KernelPathBudget")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&certificate.indexOf("Distribution.Atomic.reduce_forward_at ")<0&&text.indexOf("μ(")>=0,c.name);
 		if(c.name=="KernelResetReturn"||c.name=="KernelResetCapturedGuard"||c.name=="KernelResetGuardMissing"||
 				c.name=="KernelResetRealHole"||c.name=="KernelResetDistState")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_retract ")>=0,c.name~" idempotent transition");
