@@ -100,6 +100,32 @@ def iterateKernel (body : (ι → Option (D α)) → ι → Option (D α)) : ℕ
 def kernelModelAt (body : (ι → Option (D α)) → ι → Option (D α)) (x : ι) : Option (Model α) :=
   limitModel (fun n => iterateKernel body n x)
 
+/-- Use the same reification for a state of a recursive kernel and a bare distribution. -/
+def kernelValueAt (body : (ι → Option (D α)) → ι → Option (D α)) (x : ι) : Option (D α) :=
+  limitValue (fun n => iterateKernel body n x)
+
+/-- If the body only reads its own state, the local distribution fixed point gives
+its exact value. A missing stage at this state invalidates both chains. Other
+states may be missing at any depth. -/
+theorem kernelValueAt_pointwise (body : (ι → Option (D α)) → ι → Option (D α))
+    (x : ι) (step : D α → Option (D α))
+    (at_x : ∀ k d, k x = some d → body k x = step d) :
+    kernelValueAt body x = fixedValue (some step) := by
+  let missing := ∃ n, iterateKernel body n x = none ∧ iterateBody step n = none
+  by_cases h : missing
+  · obtain ⟨n, hk, hs⟩ := h
+    exact (limitValue_missing (v := fun j => iterateKernel body j x) hk).trans (fixed_missing hs).symm
+  · have same (n : ℕ) : iterateKernel body n x = iterateBody step n := by
+      induction n with
+      | zero => rfl
+      | succ n ih =>
+        cases hd : iterateBody step n with
+        | none => exact (h ⟨n, ih.trans hd, hd⟩).elim
+        | some d =>
+          simpa only [iterateKernel, iterateBody, hd, Option.some_bind] using
+            (at_x (iterateKernel body n) d (ih.trans hd))
+    exact congrArg limitValue (funext same)
+
 /-- The actual finite source approximants recover the least fixed point of a
 continuous model step. The step only has to realize its inputs and outputs at
 the states relevant to the query. -/

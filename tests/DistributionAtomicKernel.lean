@@ -210,6 +210,7 @@ theorem flip_missing_after_zero :
 #qsym_check_axioms kernel_lfp_weight
 #qsym_check_axioms kernel_lfp_visits
 #qsym_check_axioms kernelModelAt_on
+#qsym_check_axioms kernelValueAt_pointwise
 #qsym_check_axioms walk_limit
 #qsym_check_axioms walk_weight
 #qsym_check_axioms walk_visits
