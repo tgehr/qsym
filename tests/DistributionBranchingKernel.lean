@@ -1,5 +1,6 @@
 import QSym.DistributionStoppedKernel
 import QSym.DistributionDelayedObservation
+import QSym.DistributionKernelEquivalence
 import QSym.AxiomCheck
 
 noncomputable section
@@ -109,6 +110,18 @@ theorem partial_argument : KernelRule (α := Unit) {true} {true}
 #qsym_check_axioms semantics
 #qsym_check_axioms kernelValueAt_of_realize
 #qsym_check_axioms programValueAt_of_strict_self
+/-- Inserting a unit scale on a call preserves even an untracked kernel.
+An arbitrary terminal seed may have no finite atomic presentation. -/
+theorem unit_on_recursive_call (s : Option (D α)) (r : Option ℝ) :
+    kernelValueAt (fun k (b : Bool) => if b then s else addValue (k false) (scaleValue r (k true))) false =
+    kernelValueAt (fun k (b : Bool) => if b then s else addValue (scaleValue (some 1) (k false)) (scaleValue r (k true))) false := by
+  apply kernelValueAt_same_models_on _ _ Set.univ _ (Set.mem_univ false)
+  intro k l h b _
+  cases b with
+  | true => exact SameModels.refl _
+  | false => exact ((h false (Set.mem_univ _)).trans (SameModels.unit_scale _)).add ((h true (Set.mem_univ _)).scale r)
+
+#qsym_check_axioms unit_on_recursive_call
 #qsym_check_axioms ordinary_retry_observations
 #qsym_check_axioms density_limitValue_delayed
 #qsym_check_axioms false_mass
