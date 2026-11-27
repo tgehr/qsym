@@ -288,6 +288,29 @@ theorem functionValue_forward_total (next : ι → Option ι) (total : ∀ x, Va
     obtain ⟨y, hy⟩ := total x
     simpa only [followInput, hy, Option.some_bind] using ih y
 
+/-- Prove a reduction of a function binder by giving its result at each
+input. Abstracting the operator here avoids conversion through its definition
+when the exported kernel proof matches the two pieces of syntax. -/
+theorem reduceFunction {a b : Binding.Ty} (src : Binding.Expr (.arrow a b :: Γ) (.arrow a b))
+    (out : Binding.Expr (a :: Γ) b)
+    (fix : Option ((a.denote → Option b.denote) → Option (a.denote → Option b.denote)) →
+        Option (a.denote → Option b.denote))
+    (value : Env → Binding.Env Γ → a.denote → Option b.denote)
+    (solved : ∀ ξ (ρ : Binding.Env Γ), fix (some (fun k => src.eval ξ (ρ.cons (some k)))) = some (value ξ ρ))
+    (output : ∀ ξ (ρ : Binding.Env Γ) x, out.eval ξ (ρ.cons (some x)) = value ξ ρ x) :
+    Binding.Reduction (.unary (a := .arrow (.arrow a b) (.arrow a b)) (b := .arrow a b) fix (.lam src)) (.lam out) :=
+  .ofEq fun ξ ρ => (solved ξ ρ).trans (congrArg some (funext fun x => (output ξ ρ x).symm))
+
+/-- A source reduction of the transition's domain to the constant true
+predicate supplies totality at every state in the current environment. -/
+theorem total_of_forward_check {a : Binding.Ty} (step : Binding.Expr (a :: Γ) a)
+    (check : Binding.Reduction (.lam (.unary (b := .scalar .bool) Binding.definedValue step))
+      (.lam (.scalar (.bool true)))) (ξ : Env) (ρ : Binding.Env Γ) (x : a.denote) :
+    Value.Defined (step.eval ξ (ρ.cons (some x))) := by
+  have eq := Binding.Reduction.sound check ξ ρ
+  have at_x := congrFun (Option.some.inj eq) x
+  exact Option.isSome_iff_exists.mp (Option.some.inj at_x)
+
 theorem functionValue_forward_fails (next : ι → Option ι)
     (fails : ∀ x, ∃ n, followInput next n x = none)
     {f : (ι → Option (D α)) → Option (ι → Option (D α))}
@@ -337,6 +360,45 @@ theorem functionValue_forward_constant (a : Option ι)
   cases a with
   | none => exact functionValue_forward_fails _ (fun _ => ⟨1, rfl⟩) source
   | some y => exact functionValue_forward_total _ (fun _ => ⟨y, rfl⟩) source
+
+section
+private abbrev kernelTy (a b : Binding.Ty) := Binding.Ty.arrow a (.distribution b)
+
+-- These bridges are compiled once. An export checks its transition and the
+-- branch it returns without reducing functionValue during kernel conversion.
+theorem reduce_forward_total {a b : Binding.Ty} (src : Binding.Expr (kernelTy a b :: Γ) (kernelTy a b))
+    (step : Binding.Expr (a :: Γ) a)
+    (check : Binding.Reduction (.lam (.unary (b := .scalar .bool) Binding.definedValue step))
+      (.lam (.scalar (.bool true))))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) =
+      some (fun x => (step.eval ξ (ρ.cons (some x))).bind k)) :
+    Binding.Reduction (.unary (a := .arrow (kernelTy a b) (kernelTy a b)) (b := kernelTy a b) functionValue (.lam src))
+      (.lam (.constant (a := .distribution b) zeroValue)) :=
+  reduceFunction src _ functionValue (fun _ _ _ => zeroValue)
+    (fun ξ ρ => functionValue_forward_total _ (total_of_forward_check step check ξ ρ) (source ξ ρ))
+    (fun _ _ _ => rfl)
+
+theorem reduce_forward_constant {a b : Binding.Ty} (src : Binding.Expr (kernelTy a b :: Γ) (kernelTy a b))
+    (capture : Binding.Expr Γ a) (step : Binding.Expr (a :: Γ) a)
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) =
+      some (fun _ => (capture.eval ξ ρ).bind k))
+    (same : ∀ ξ (ρ : Binding.Env Γ) x, step.eval ξ (ρ.cons (some x)) = capture.eval ξ ρ) :
+    Binding.Reduction (.unary (a := .arrow (kernelTy a b) (kernelTy a b)) (b := kernelTy a b) functionValue (.lam src))
+      (.lam (.seq step (.constant (a := .distribution b) zeroValue))) :=
+  reduceFunction src _ functionValue (fun ξ ρ _ => (capture.eval ξ ρ).bind (fun _ => zeroValue))
+    (fun ξ ρ => functionValue_forward_constant _ (source ξ ρ))
+    (fun ξ ρ x => congrArg (fun v : Option a.denote => v.bind (fun _ => (zeroValue : Option (D b.denote)))) (same ξ ρ x))
+
+theorem reduce_forward_sub {b : Binding.Ty} (src : Binding.Expr (kernelTy (.scalar .natural) b :: Γ) (kernelTy (.scalar .natural) b))
+    (stride : ℕ) (pos : 0 < stride)
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) =
+      some (fun x => (Functions.subN.apply (some x) (some stride)).bind k)) :
+    Binding.Reduction (.unary (a := .arrow (kernelTy (.scalar .natural) b) (kernelTy (.scalar .natural) b))
+      (b := kernelTy (.scalar .natural) b) functionValue (.lam src))
+      (.lam (.constant (a := .distribution b) none)) :=
+  reduceFunction src _ functionValue (fun _ _ _ => none)
+    (fun ξ ρ => functionValue_forward_sub stride pos (source ξ ρ)) (fun _ _ _ => rfl)
+end
 
 theorem localValue_const (d : Option (D α)) : localValue (fun _ => d) = d := by
   cases d with

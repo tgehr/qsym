@@ -2943,6 +2943,20 @@ private Case[] cases(){
 	Case("RefinedDistributionContinuousHole","(λ(y:ℝ).(λ(d:{r:Distribution(ℝ) | (r[y]//λ[y])=0}).(1:ℝ))(Λx.[x≠0]·λ[x]))(0)","ℝ","1"),
 	Case("RefinedDistributionHigherState","μ(f:Distribution(ℝ)→ℝ).λ(d:Distribution(ℝ)).if massD(d)<2 then 7 else f(if 0<massD(d) then d else undefined(Distribution(ℝ)))","Distribution(ℝ)→ℝ","λ(d:{d:Distribution(ℝ) | (∫dx d[x])<2}). (7:ℝ)"),
 	Case("RefinedDistributionDomain","domain(λ(d:{r:Distribution(ℝ) | (∫dx r[x])<2}).(1:ℝ))","Set(Distribution(ℝ))","{d:Distribution(ℝ) | holds((∫dx d[x])<2)}"),
+	Case("KernelForwardAdd","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x+1))(4))","ℝ","0"),
+	Case("KernelForwardPolynomial","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x*x+2*x+1))(7))","ℝ","0"),
+	Case("KernelForwardBranch","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(if x<4 then 2*x else x+2))(3))","ℝ","0"),
+	Case("KernelForwardCosine","massD((μ(f:ℝ→Distribution(ℕ→ℕ)).λ(x:ℝ).f(cos(x)))(1/2))","ℝ","0"),
+	Case("KernelForwardNegate","massD((μ(f:𝔹→Distribution(Distribution(ℕ))).λ(x:𝔹).f(!x))(true))","ℝ","0"),
+	Case("KernelForwardConstant","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(7))(42))","ℝ","0"),
+	Case("KernelForwardMissingConstant","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(false,7)))(0))","ℝ","undefined(ℝ)"),
+	Case("KernelForwardCapture","λ(a:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(a))(0))","ℕ→ℝ","λ(a:ℕ). (0:ℝ)"),
+	Case("KernelForwardPartialCapture","λ(a:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(a sub 1))(4))","ℕ→ℝ","λ(a:{a:ℕ | a≠0}). (0:ℝ)"),
+	Case("KernelForwardSub","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x sub 1))(3))","ℝ","undefined(ℝ)"),
+	Case("KernelForwardSubStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x sub 3))(1000))","ℝ","undefined(ℝ)"),
+	Case("KernelForwardMissingArgument","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x+1))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
+	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
+	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
 	Case("KernelWalkMass","massD("~walk()~")","ℝ","1"),
 	Case("KernelWalkMean","massD(weightD(λ(n:ℕ).(n:ℝ),"~walk()~"))","ℝ","1"),
 	Case("KernelWalkSecond","massD(weightD(λ(n:ℕ).(n:ℝ)^2,"~walk()~"))","ℝ","3"),
@@ -3801,6 +3815,10 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelForwardAdd"||c.name=="KernelForwardBranch"||c.name=="KernelForwardCosine")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_total ")>=0,c.name~" transition domain certificate");
+		if(c.name=="KernelForwardUnknown"||c.name=="KernelForwardHole")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&text.indexOf("μ(")>=0,c.name~" partial transition");
 		if(c.name=="KernelWalkMass"||c.name=="KernelWalkMean"||c.name=="KernelWalkZeroRate"||c.name=="KernelWalkSource")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_function_shift ")>=0,c.name~" kernel transport certificate");
 		if(c.name.indexOf("KernelFix")==0) enforce(certificate.indexOf("Distribution.Atomic.functionValue_local_source ")>=0,c.name);
