@@ -16,6 +16,8 @@ package final class Embeddings{
 	this(Arena a,Derivation d,Budget budget){ this.a=a; this.d=d; this.budget=budget; }
 	static bool conversion(Node n){ return n.op==Op.builtin&&n.value>=Builtin.castNZ&&n.value<=Builtin.castRC; }
 	Term source(Term t){ while(conversion(a.view(t))) t=a.viewChild(t,0); return t; }
+	/// The least sort that has a number.
+	static Sort least(Number v){ return !v.im.zero?Sort.complex:!v.re.integral?Sort.rational:v.re<Rational(0)?Sort.integer:Sort.natural; }
 	/// A homogeneous proof whose endpoint embeds the smallest available scalar
 	/// expression. This runs outside the rewrite loop: expansion of embeddings
 	/// remains useful inside real/complex algebra.
@@ -30,8 +32,7 @@ package final class Embeddings{
 		if(!numeric(n.sort)||n.sort==Sort.natural) return d.refl(t,ctx);
 		if(depth>=128) throw new Limit;
 		if(a.isNumber(t)){
-			auto v=a.number(t);
-			auto s=!v.im.zero?Sort.complex:!v.re.integral?Sort.rational:v.re<Rational(0)?Sort.integer:Sort.natural;
+			auto v=a.number(t),s=least(v);
 			return s==n.sort?d.refl(t,ctx):d.numeric(t,a.castTo(a.number(v,s),n.sort),ctx);
 		}
 		bool candidate=conversion(n)||n.op==Op.add||n.op==Op.mul||n.op==Op.inv||n.op==Op.pow||n.op==Op.mask;
@@ -151,6 +152,25 @@ package final class Embeddings{
 		auto step=d.rule(instantiate(a,selected,args),[],ctx);
 		if(step.before!=p.after) return p;
 		return d.trans(p,d.trans(step,expand(step.after,ctx,depth+1),ctx),ctx);
+	}
+	/// The embedding of a sum of a lesser sort as the sum of the embeddings
+	/// of its summands, through a chain of embeddings: the reverse of what
+	/// `narrow` does for a whole sum, for one that is a summand of a sum that
+	/// does not descend as a whole.
+	Proof spread(Term t,uint ctx,uint depth=0){
+		if(depth>=128) throw new Limit;
+		if(!conversion(a.view(t))) return d.refl(t,ctx);
+		budget.spend();
+		auto p=d.congr(t,[spread(a.viewChild(t,0),ctx,depth+1)],ctx);
+		auto u=a.view(p.after),child=a.viewChild(p.after,0),v=a.view(child);
+		if(v.op!=Op.add&&!(v.op==Op.builtin&&(v.value==Builtin.addN||v.value==Builtin.addZ||v.value==Builtin.addQ))) return p;
+		Law selected;
+		static foreach(pair;["NZ","ZQ","QR","RC"])
+			if(cast(Builtin)u.value==__traits(getMember,Builtin,"cast"~pair)) selected=__traits(getMember,Law,"sum_expand_"~pair~"_add");
+		auto step=d.rule(instantiate(a,selected,[a.viewChild(child,0),a.viewChild(child,1)]),[],ctx);
+		if(step.before!=p.after) return p;
+		auto parts=d.congr(step.after,[spread(a.viewChild(step.after,0),ctx,depth+1),spread(a.viewChild(step.after,1),ctx,depth+1)],ctx);
+		return d.trans(p,d.trans(step,parts,ctx),ctx);
 	}
 	Proof run(Term t,uint ctx){
 		auto n=a.view(t);
