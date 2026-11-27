@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined
 }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
 // Bounds that compete in a guard: whether a third follows a lower and an
@@ -12750,6 +12750,12 @@ final class Bindings{
 						next=bottom(ctx,type(at(result.output))); rule=BindingRule.getScalarUndefined;
 					}
 				}
+				if(next==BoundTerm.init&&(current.op==BoundOp.first||current.op==BoundOp.rest)&&nodes[current.a].op==BoundOp.pair){
+					auto pair=nodes[current.a];
+					bool first=current.op==BoundOp.first;
+					next=sequence(at(first?pair.b:pair.a),at(first?pair.a:pair.b));
+					rule=BindingRule.projectPair;
+				}
 				if(next==BoundTerm.init&&current.op==BoundOp.get&&nodes[current.a].op==BoundOp.vectorCons&&nodes[current.b].op==BoundOp.scalar&&arena.isNumber(arena.at(nodes[current.b].data))){
 					auto index=arena.number(arena.at(nodes[current.b].data)).re,cons=nodes[current.a];
 					if(index.small){
@@ -12914,6 +12920,8 @@ final class Bindings{
 							next=scalar(ctx,arena.boolean(true)); rule=BindingRule.seqTotal;
 						}else if(child.op==BoundOp.conditional){
 							next=holds(conditional(at(child.a),defined(at(child.b)),defined(at(child.c)))); rule=BindingRule.conditionalDefined;
+						}else if(child.op==BoundOp.first||child.op==BoundOp.rest){
+							next=defined(at(child.a)); rule=BindingRule.projectionDefined;
 						}else if(child.op==BoundOp.pair||child.op==BoundOp.vectorCons){
 							next=both(defined(at(child.a)),defined(at(child.b))); rule=BindingRule.tensorDefined;
 						}else if(child.op==BoundOp.unit||child.op==BoundOp.vectorNil){ next=scalar(ctx,arena.boolean(true)); rule=BindingRule.tensorEval; }
@@ -16853,6 +16861,16 @@ final class Bindings{
 				case BindingRule.getBottom:
 					auto left=nodes[n.a].op==BoundOp.bottom;
 					proof=".ofEq (fun ξ ρ => Tensor.get_none_"~(left?"left":"right")~" ("~name(left?n.b:n.a)~".eval ξ ρ))"; break;
+				case BindingRule.projectPair:{
+					auto pair=nodes[n.a];
+					proof=".ofEq (fun ξ ρ => Tensor."~(n.op==BoundOp.first?"first_pair":"rest_pair")~
+						" ("~name(pair.a)~".eval ξ ρ) ("~name(pair.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.projectionDefined:{
+					auto pick=nodes[n.a];
+					proof=".ofEq (fun ξ ρ => Binding.defined_unary_iff (Value.defined_map "~(pick.op==BoundOp.first?"Prod.fst":"Prod.snd")~
+						" ("~name(pick.a)~".eval ξ ρ)))"; break;
+				}
 				case BindingRule.getCons:
 					auto index=arena.number(arena.at(nodes[n.b].data)).re.integer,cons=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => Tensor.get_cons_"~(index?"succ":"zero")~" ("~name(cons.a)~".eval ξ ρ) ("~name(cons.b)~".eval ξ ρ)"~(index?" "~to!string(index-1):"")~")"; break;

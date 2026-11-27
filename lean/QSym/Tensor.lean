@@ -13,6 +13,14 @@ def nilValue {α : Type} : Option (Fin 0 → α) := some Fin.elim0
 def consValue {α : Type} {n : ℕ} (x : Option α) (xs : Option (Fin n → α)) : Option (Fin (n+1) → α) :=
   x.bind (fun a => xs.map (fun as => Fin.cases a as))
 
+theorem first_pair {α β : Type} (x : Option α) (y : Option β) :
+    (pairValue x y).map Prod.fst = y.bind (fun _ => x) := by
+  cases x <;> cases y <;> rfl
+
+theorem rest_pair {α β : Type} (x : Option α) (y : Option β) :
+    (pairValue x y).map Prod.snd = x.bind (fun _ => y) := by
+  cases x <;> cases y <;> rfl
+
 theorem pair_none_right {α β : Type} (x : Option α) : pairValue x (none : Option β) = none := by
   cases x <;> rfl
 

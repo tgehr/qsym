@@ -3038,6 +3038,11 @@ private Case[] cases(){
 	Case("KernelRetractDensity","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then (Λx.[x≠z]·λ[x]) else f(abs(z)))(-2),2)","ℝ","0"),
 	Case("KernelRetractNegativeControl","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(2) else f(z sub 1))(4)","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("KernelRetractSquareControl","μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=4 then δ(z) else f(z^2)","ℝ→Distribution(ℝ)"),
+	Case("KernelRetractPair","μ(f:(ℕ×𝔹)→Distribution(ℝ)).λ(z:ℕ×𝔹).if get(z,1) then δ((get(z,0):ℝ)) else f((get(z,0),true))","ℕ×𝔹→Distribution(ℝ)"),
+	Case("KernelRetractPairLanding","(μ(f:(ℕ×𝔹)→Distribution(ℝ)).λ(z:ℕ×𝔹).if get(z,1) then δ((get(z,0):ℝ)) else f((get(z,0),true)))((7,false))","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("KernelRetractPairReturn","(μ(f:(ℕ×𝔹)→Distribution(ℝ)).λ(z:ℕ×𝔹).if get(z,1) then δ((get(z,0):ℝ)) else f((get(z,0),false)))((7,true))","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("KernelRetractPairSilent","massD((μ(f:(ℕ×𝔹)→Distribution(ℝ)).λ(z:ℕ×𝔹).if get(z,1) then δ((get(z,0):ℝ)) else f((get(z,0),false)))((7,false)))","ℝ","0"),
+	Case("KernelRetractDiagonal","(μ(f:(ℕ×ℕ)→Distribution(ℝ)).λ(z:ℕ×ℕ).if get(z,0)=get(z,1) then δ((get(z,0):ℝ)) else f((get(z,1),get(z,1))))((4,9))","Distribution(ℝ)","δ((9:ℝ))"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4010,6 +4015,8 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelRetractPairLanding"||c.name=="KernelRetractPairSilent")
+			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0&&certificate.indexOf("Tensor.first_pair ")>=0,c.name);
 		if(c.name=="KernelRetractAbsLanding"||c.name=="KernelRetractAbsSilent"||c.name=="KernelRetractClampSigned"||c.name=="KernelRetractDensity")
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0,c.name~" checked idempotence");
 		if(c.name=="KernelRetractSquareControl"||c.name=="KernelRetractNegativeControl")
