@@ -3805,7 +3805,7 @@ private Case[] cases(){
 	Case("ParameterPairSigned","λ(k:ℕ).∑(i:ℕ).((-3)*(k+1)*(k+i+2)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (-3:ℚ)"),
 	Case("ParameterPairFraction","λ(k:ℕ).∑(i:ℕ).((k+1/2)*(i+k+1/2)⁻¹*(i+k+3/2)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). (i+k+1/2)⁻¹·(i+k+3/2)⁻¹·(k+1/2)"),
 	Case("ParameterPairSquare","λ(k:ℕ).∑(i:ℕ).((i+k^2+1)⁻¹*(i+k^2+2)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (k^2+1)⁻¹"),
-	Case("ParameterPairZeroStart","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). (k+i)⁻¹·(k+i+1)⁻¹"),
+	Case("ParameterPairZeroStart","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
 	Case("ParameterPairMissingIndex","λ(k:ℕ).∑(i:ℕ).(guard(i≠7,(k+1)*(k+i+1)⁻¹*(k+i+2)⁻¹):ℚ)","ℕ→ℚ","λ(k:ℕ). undefined(ℚ)"),
 	Case("ParameterPairTwiceOffset","λ(k:ℕ).∑(i:ℕ).((2*k+1)/(i+2*k+1)/(i+2*k+2):ℚ)","ℕ→ℚ","λ(k:ℕ). (1:ℚ)"),
 	Case("ParameterPairOuterScale","λ(c:ℚ).λ(k:ℕ).∑(i:ℕ).(c*(k+i+1)⁻¹*(k+i+2)⁻¹:ℚ)","ℚ→ℕ→ℚ","λ(c:ℚ). λ(k:ℕ). c·(k+1)⁻¹"),
@@ -3825,6 +3825,20 @@ private Case[] cases(){
 	Case("PartialPairScaleAtThree","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(k,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(3)","ℚ","1"),
 	Case("PartialPairAfterZero","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(4)","ℚ","1/4"),
 	Case("PartialPairMismatched","λ(k:ℕ).∑(i:ℕ).mulQ(invQ(addQ(i,k)),invQ(addQ(i,addQ(k,2))))","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). (i+k)⁻¹·(i+k+2)⁻¹"),
+	Case("NatTailOffsetFirst","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
+	Case("NatTailIndexFirst","λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
+	Case("NatTailReal","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℝ)","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (k⁻¹:ℝ)"),
+	Case("NatTailUnitMass","λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (1:ℚ)"),
+	Case("NatTailSigned","λ(k:ℕ).∑(i:ℕ).((-3)*(i+k)⁻¹*(i+k+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). -3·(i+k)⁻¹·(i+k+1)⁻¹"),
+	Case("NatTailSquare","λ(k:ℕ).∑(i:ℕ).((k^2+i)⁻¹*(k^2+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (k^2)⁻¹"),
+	Case("NatTailPositiveShift","λ(k:ℕ).∑(i:ℕ).(((k+1)+i)⁻¹*((k+1)+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (k+1)⁻¹"),
+	Case("NatTailEvenOffset","λ(k:ℕ).∑(i:ℕ).(((2*k)+i)⁻¹*((2*k)+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (2·k)⁻¹"),
+	Case("NatTailTruncated","λ(k:ℕ).∑(i:ℕ).([i<2]*(i+k)⁻¹*(i+k+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (k⁻¹+(k+1+1)⁻¹)·(k+1)⁻¹"),
+	Case("NatTailZeroWeight","λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (0:ℚ)"),
+	Case("NatTailUndefinedAtZero","(λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
+	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4523,6 +4537,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
+		if(c.name=="NatTailOffsetFirst"||c.name=="NatTailReal"){
+			enforce(certificate.indexOf("Summation.unit_mulQ ")>=0,c.name);
+			enforce(certificate.indexOf(c.name=="NatTailOffsetFirst"?"Summation.natural_parameter_pair_Q ":"Summation.natural_parameter_pair ")>=0,c.name);
+		}
 		if(c.name=="PartialPairMass"||c.name=="PartialPairReal")
 			enforce(certificate.indexOf(c.name=="PartialPairMass"?"Summation.partial_parameter_pair_Q ":"Summation.partial_parameter_pair ")>=0,c.name);
 		if(c.name=="StatePositiveExitMass")
