@@ -132,6 +132,10 @@ theorem branch {read run : Set ι} (p : ι → Bool) {guard : ι → Option Bool
   | false => simpa [KernelMap.branch, hb] using j.lift k m hm x ⟨hx, hb⟩
   | true => simpa [KernelMap.branch, hb] using h.lift k m hm x ⟨hx, hb⟩
 
+theorem approximates {states body} {g : KernelMap ι α} (h : KernelRule states states body g) {x : ι} (hx : x ∈ states) :
+    Approximates (fun n => iterateKernel body n x) (fun n => (g^[n] ⊥) x) :=
+  kernel_approximates_on _ _ _ h.lift hx
+
 theorem lfp {states body} {g : KernelMap ι α} (h : KernelRule states states body g) {x : ι} (hx : x ∈ states) :
     kernelModelAt body x = some (g.lfp x) := kernelModelAt_of_step_on _ _ h.continuous _ h.lift hx
 

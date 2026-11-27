@@ -47,6 +47,22 @@ theorem KernelMap.stopped_retry_lfp (step : KernelMap Bool α) (stop : Bool) (se
   rw [closed]
   simp [extend, withTerminal]
 
+/-- The first retry row sees an empty terminal call. Once this round is
+removed, every stage is the ordinary single-state retry stage. -/
+theorem KernelMap.stopped_retry_stages (step : KernelMap Bool α) (stop : Bool) (seed : Model α)
+    (rate weight : ℝ≥0∞) (done : ∀ k, step k stop = seed)
+    (again : ∀ k, step k (!stop) = strictRetryStep (scaleModel weight (k stop)) rate (k (!stop))) (n : ℕ) :
+    (step^[n+1] ⊥) (!stop) = (strictRetryStep (scaleModel weight seed) rate)^[n] ⊥ := by
+  induction n with
+  | zero =>
+    change step ⊥ (!stop) = ⊥
+    rw [again]
+    exact Prod.ext (funext fun y => by change weight * 0 + rate * 0 = 0; simp)
+      (Set.union_self _)
+  | succ n ih =>
+    have terminal : (step^[n+1] ⊥) stop = seed := by rw [Function.iterate_succ_apply', done]
+    rw [Function.iterate_succ_apply' _ (n+1), again, terminal, ih, Function.iterate_succ_apply']
+
 /-- A realized limit is the ordinary kernel value regardless of how many
 finite stages were needed to reach the same outcome weights and visits. -/
 theorem kernelValueAt_of_realize {body : (ι → Option (D α)) → ι → Option (D α)} {x : ι}

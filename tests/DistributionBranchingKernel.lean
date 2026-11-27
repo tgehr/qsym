@@ -1,5 +1,5 @@
 import QSym.DistributionStoppedKernel
-import QSym.DistributionAtomicLimit
+import QSym.DistributionDelayedObservation
 import QSym.AxiomCheck
 
 noncomputable section
@@ -44,6 +44,17 @@ theorem false_mass : (step.lfp false).1 () = 1/2 := by
   norm_num [scaleModel, atomAtStop, atom, ENNReal.ofReal_div_of_pos]
   apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
   norm_num [ENNReal.toReal_mul, ENNReal.toReal_inv]
+
+/-- The extra round of the source is observable neither by signed weights
+nor by a partial continuation. Compare all countable scalar observations. -/
+theorem ordinary_retry_observations {o : Option (D Unit) → Option ℝ} (obs : CountableObservation o) :
+    o (kernelValueAt body false) = o (limitValue fun n => some (approximate (.scale (1/4) (.dirac ())) (1/2) n)) := by
+  have hd : Presents (.dirac ()) (atomAtStop true) := ⟨Represents.dirac (), visited_dirac ()⟩
+  have hw := presents_scale hd (by norm_num : (0 : ℝ) ≤ 1/4)
+  apply obs.delayed (source.approximates (Set.mem_univ false))
+    (hw.approximates_retry (by norm_num : (0 : ℝ) ≤ 1/2)) rfl rfl 1
+  exact KernelMap.stopped_retry_stages step true (atomAtStop true) _ _ (fun _ => rfl)
+    (fun _ => Prod.ext (funext (fun _ => add_comm _ _)) (Set.union_comm _ _))
 
 theorem observed_mass : massValue (kernelSeriesAt body false) = some (1/2) := by
   rw [kernel_mass (semantics false), tsum_eq_single () (fun y hy => (hy (Subsingleton.elim y ())).elim), false_mass]
@@ -98,5 +109,7 @@ theorem partial_argument : KernelRule (α := Unit) {true} {true}
 #qsym_check_axioms semantics
 #qsym_check_axioms kernelValueAt_of_realize
 #qsym_check_axioms programValueAt_of_strict_self
+#qsym_check_axioms ordinary_retry_observations
+#qsym_check_axioms density_limitValue_delayed
 #qsym_check_axioms false_mass
 end BranchingKernelTest

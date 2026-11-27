@@ -468,6 +468,21 @@ theorem localValue_guard (p : Option Bool) (f : Option (D α) → Option (D α))
     | false => exact localValue_const none
     | true => rfl
 
+/-- Stage-by-stage correspondence on reachable inputs. The map need only be
+monotone to track these finite approximants. -/
+theorem kernel_approximates_on (body : (ι → Option (D α)) → ι → Option (D α))
+    (g : Kernel ι α →o Kernel ι α) (states : Set ι)
+    (lift : ∀ (k : ι → Option (D α)) (m : Kernel ι α),
+      (∀ a ∈ states, ∃ d, k a = some d ∧ Presents d (m a)) →
+        ∀ a ∈ states, ∃ e, body k a = some e ∧ Presents e (g m a))
+    {x : ι} (hx : x ∈ states) : Approximates (fun n => iterateKernel body n x) (fun n => (g^[n] ⊥) x) := by
+  have data : ∀ n a, a ∈ states → ∃ d, iterateKernel body n a = some d ∧ Presents d ((g^[n] ⊥) a) := by
+    intro n
+    induction n with
+    | zero => exact fun _ _ => ⟨.zero, rfl, Represents.zero, visited_zero⟩
+    | succ n ih => simpa only [iterateKernel, Function.iterate_succ_apply'] using lift _ _ ih
+  exact ⟨fun _ _ hij => g.monotone.monotone_iterate_of_le_map bot_le hij x, fun n => data n x hx⟩
+
 /-- The actual finite source approximants recover the least fixed point of a
 continuous model step. The step only has to realize its inputs and outputs at
 the states relevant to the query. -/
@@ -477,14 +492,8 @@ theorem kernelModelAt_of_step_on (body : (ι → Option (D α)) → ι → Optio
       (∀ a ∈ states, ∃ d, k a = some d ∧ Presents d (m a)) →
         ∀ a ∈ states, ∃ e, body k a = some e ∧ Presents e (g m a))
     {x : ι} (hx : x ∈ states) : kernelModelAt body x = some (g.lfp x) := by
-  have data : ∀ n a, a ∈ states → ∃ d, iterateKernel body n a = some d ∧ Presents d ((g^[n] ⊥) a) := by
-    intro n
-    induction n with
-    | zero => exact fun _ _ => ⟨.zero, rfl, Represents.zero, visited_zero⟩
-    | succ n ih => simpa only [iterateKernel, Function.iterate_succ_apply'] using lift _ _ ih
-  have tr : Approximates (fun n => iterateKernel body n x) (fun n => (g^[n] ⊥) x) :=
-    ⟨fun i j hij => g.monotone.monotone_iterate_of_le_map bot_le hij x, fun n => data n x hx⟩
-  rw [kernelModelAt, limitModel_eq tr, fixedPoints.lfp_eq_sSup_iterate _ continuous, iSup_apply]
+  rw [kernelModelAt, limitModel_eq (kernel_approximates_on body g states lift hx),
+    fixedPoints.lfp_eq_sSup_iterate _ continuous, iSup_apply]
 
 /-- A single recursive call needs a seed and a transition only on reachable states. -/
 theorem kernelModelAt_on (body : (ι → Option (D α)) → ι → Option (D α))
