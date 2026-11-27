@@ -81,6 +81,24 @@ theorem mass_moving_dirac (point : ι → α) (next : ι → ι) (x : ι) (r : O
         cases h with | add _ tail => cases tail with | scale pos _ => exact ok pos
       exact congrArg massValue failed
 
+/-- Lift a checked observation at a supplied state through strict source
+application. A missing argument is still evaluated before the scalar result. -/
+theorem reduce_mass_at_kernel {a b : Binding.Ty}
+    (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (arg : Binding.Expr Γ a) (out : Binding.Expr Γ (.scalar .real))
+    (resolved : ∀ ξ (ρ : Binding.Env Γ) x, massValue ((functionValue (some (fun k => src.eval ξ (ρ.cons (some k))))).bind (· x)) =
+      out.eval ξ ρ) :
+    Binding.Reduction (.unary (a := .distribution b) (b := .scalar .real) massValue
+      (.app (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b))) (b := .arrow a (.distribution b))
+        functionValue (.lam src)) arg)) (.seq arg out) := by
+  apply Binding.Reduction.ofEq
+  intro ξ ρ
+  change massValue ((functionValue (some (fun k => src.eval ξ (ρ.cons (some k))))).bind (fun k =>
+    (arg.eval ξ ρ).bind k)) = (arg.eval ξ ρ).bind (fun _ => out.eval ξ ρ)
+  cases h : arg.eval ξ ρ with
+  | none => cases functionValue (some (fun k => src.eval ξ (ρ.cons (some k)))) <;> rfl
+  | some x => exact resolved ξ ρ x
+
 theorem reduce_moving_dirac_mass {a b : Binding.Ty}
     (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
     (point : Binding.Expr (a :: Γ) b) (step : Binding.Expr (a :: Γ) a)
@@ -97,18 +115,14 @@ theorem reduce_moving_dirac_mass {a b : Binding.Ty}
         (.binary (a := .scalar .real) (b := .distribution .unit) (c := .distribution .unit) retryValue rate
           (.unary (a := .unit) (b := .distribution .unit) diracValue (.constant (some ())))))) := by
   classical
-  apply Binding.Reduction.ofEq
-  intro ξ ρ
+  apply reduce_mass_at_kernel src arg
+  intro ξ ρ x
   let g := fun x => (total_of_forward_check point points ξ ρ x).choose
   let n := fun x => (total_of_forward_check step steps ξ ρ x).choose
   have body (k : a.denote → Option (D b.denote)) : src.eval ξ (ρ.cons (some k)) =
       some (fun x => addValue (diracValue (some (g x))) (scaleValue (rate.eval ξ ρ) (k (n x)))) := by
     rw [source]; apply congrArg some; funext x
     rw [(total_of_forward_check point points ξ ρ x).choose_spec, (total_of_forward_check step steps ξ ρ x).choose_spec]; rfl
-  change massValue ((functionValue (some (fun k => src.eval ξ (ρ.cons (some k))))).bind (fun k =>
-    (arg.eval ξ ρ).bind k)) = (arg.eval ξ ρ).bind (fun _ => massValue (retryValue (rate.eval ξ ρ) (diracValue (some ()))))
-  cases h : arg.eval ξ ρ with
-  | none => cases functionValue (some (fun k => src.eval ξ (ρ.cons (some k)))) <;> rfl
-  | some x => exact mass_moving_dirac g n x (rate.eval ξ ρ) body
+  exact mass_moving_dirac g n x (rate.eval ξ ρ) body
 
 end QSym.Distribution.Atomic
