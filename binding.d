@@ -50,7 +50,7 @@ private enum BindingRule:ushort{
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
-private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; }
+private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
 private struct ForwardEdgeProof { uint guard,update; }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
 // Bounds that compete in a guard: whether a third follows a lower and an
@@ -6984,7 +6984,11 @@ final class Bindings{
 			if(expected==uint.max||nodes[expected].op!=BoundOp.lambda) return miss;
 			auto seed=forwardTransition(fn,row.seed),rate=forwardTransition(fn,row.rate);
 			InvariantEmission fields=InvariantEmission(step.id,seed.id,rate.id);
-			if(!row.captured&&(!findPreservation(step,seed,fields.seedProof)||!findPreservation(step,rate,fields.rateProof))) return miss;
+			if(!row.captured){
+				bool stable(BoundTerm update){ return findPreservation(update,seed,fields.seedProof)&&findPreservation(update,rate,fields.rateProof); }
+				fields.guarded=node(step).op==BoundOp.guard&&stable(at(node(step).b));
+				if(!fields.guarded&&!stable(step)) return miss;
+			}
 			auto paths=checkForward(silent,at(expected),depth);
 			if(paths.output==uint.max) return miss;
 			target=inheritHint(fn,lambda(sequence(at(nodes[paths.output].a),at(node(target).a))));
@@ -17461,22 +17465,28 @@ final class Bindings{
 					uint step=p.extra,seed,rate; string stable;
 					if(checkedFields){
 						auto fields=result.invariants[p.extra]; step=fields.step; seed=fields.seed; rate=fields.rate;
+						auto checkedStep=fields.guarded?nodes[step].b:step;
 						string checked(uint obs,PreservedField field){
 							auto part=nodes[obs];
 							if(field.children.length){
 								bool binary=field.children.length==2;
 								auto types_="(b := "~leanType(type(at(part.a)))~") "~(binary?"(c := "~leanType(type(at(part.b)))~") ":"")~
 									(binary?"(e := ":"(c := ")~leanType(type(at(obs)))~") ";
-								return "(Distribution.Atomic.preserved_"~(binary?"binary ":"unary ")~types_~name(step)~" "~valueOperation(part)~
+								return "(Distribution.Atomic.preserved_"~(binary?"binary ":"unary ")~types_~name(checkedStep)~" "~valueOperation(part)~
 									" "~name(part.a)~(binary?" "~name(part.b):"")~" "~checked(part.a,field.children[0])~
 									(binary?" "~checked(part.b,field.children[1]):"")~")";
 							}
 							if(field.after==uint.max) return "(fun _ _ _ _ _ => rfl)";
 							auto left=result.proofs[field.after];
-							return "(Distribution.Atomic.preserved_by_checks "~name(step)~" "~name(obs)~" "~name(nodes[left.from].a)~
+							return "(Distribution.Atomic.preserved_by_checks "~name(checkedStep)~" "~name(obs)~" "~name(nodes[left.from].a)~
 								" "~name(left.to)~" "~proofName(field.after)~" "~proofName(field.before)~" (fun _ _ _ => rfl))";
 						}
-						stable=" "~checked(seed,fields.seedProof)~" "~checked(rate,fields.rateProof);
+						string onPath(uint obs,PreservedField field){
+							auto proof=checked(obs,field);
+							if(!fields.guarded||field.after==uint.max&&!field.children.length) return proof;
+							return "(Distribution.Atomic.preserved_guard "~name(nodes[step].a)~" "~name(checkedStep)~" "~name(obs)~" "~proof~")";
+						}
+						stable=" "~onPath(seed,fields.seedProof)~" "~onPath(rate,fields.rateProof);
 					}else{ seed=uniformCapture(fn,retry.seed).id; rate=uniformCapture(fn,retry.rate).id; }
 					auto law=checkedFields?"invariant_paths ":paths?"uniform_paths ":"uniform_affine ";
 					proof="Distribution.Atomic.reduce_"~law~(retry.swapped?"true ":"false ")~source~

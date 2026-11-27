@@ -135,6 +135,11 @@ def PreservedBy {a c : Binding.Ty} (step : Binding.Expr (a :: Γ) a) (obs : Bind
   ∀ ξ (ρ : Binding.Env Γ) (x y : a.denote), step.eval ξ (ρ.cons (some x)) = some y →
     obs.eval ξ (ρ.cons (some y)) = obs.eval ξ (ρ.cons (some x))
 
+theorem preserved_guard {a c : Binding.Ty} (p : Binding.Expr (a :: Γ) (.scalar .bool))
+    (raw : Binding.Expr (a :: Γ) a) (obs : Binding.Expr (a :: Γ) c) (h : PreservedBy raw obs) :
+    PreservedBy (.guard p raw) obs := fun ξ ρ x y next =>
+  h ξ ρ x y (guard_payload (p := p.eval ξ (ρ.cons (some x))) next)
+
 theorem preserved_unary {a b c : Binding.Ty} (step : Binding.Expr (a :: Γ) a)
     (op : Option b.denote → Option c.denote) (arg : Binding.Expr (a :: Γ) b) (h : PreservedBy step arg) :
     PreservedBy step (.unary op arg) := fun ξ ρ x y hx => congrArg op (h ξ ρ x y hx)
