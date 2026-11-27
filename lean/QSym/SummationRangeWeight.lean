@@ -153,5 +153,10 @@ theorem range (f v : ℕ → Option ℝ) (p : ℕ → Option Bool) (n : Option �
     rangeValue (some f) n = rangeValue (some fun i => Value.mask (p i) (v i)) n :=
   congrArg (fun g => rangeValue (some g) n) (funext h)
 
+theorem sum {ι : Type} (f v : ι → Option ℝ) (p : ι → Option Bool)
+    (h : ∀ i, f i = Value.mask (p i) (v i)) :
+    value norm (some f) = value norm (some fun i => Value.mask (p i) (v i)) :=
+  congrArg (fun g => value norm (some g)) (funext h)
+
 end SelectedRow
 end QSym.Summation
