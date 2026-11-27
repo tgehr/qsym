@@ -220,6 +220,124 @@ theorem functionValue_strict (p : Recursion.Program ι (D α) (D α))
   simp only [completed, body, Option.some_bind]
   rfl
 
+/-- The result of following exactly this many calls of a partial state transition. -/
+def followInput (next : ι → Option ι) : ℕ → ι → Option ι
+  | 0, x => some x
+  | n+1, x => (next x).bind (followInput next n)
+
+theorem iterateKernel_forward (next : ι → Option ι) (n : ℕ) (x : ι) :
+    iterateKernel (α := α) (fun k y => (next y).bind k) n x =
+      (followInput next n x).map (fun _ => (.zero : D α)) := by
+  induction n generalizing x with
+  | zero => rfl
+  | succ n ih =>
+    cases h : next x with
+    | none => simp [iterateKernel, followInput, h]
+    | some y => simpa only [iterateKernel, followInput, h, Option.some_bind] using ih y
+
+theorem limitValue_zero : limitValue (fun _ => zeroValue (α := α)) = zeroValue := by
+  have stages (n : ℕ) : iterateBody (fun d : D α => some d) n = zeroValue := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [iterateBody, ih]; rfl
+  exact (congrArg limitValue (funext stages)).symm.trans (fixed_tail Tail.self (fun _ => rfl))
+
+open scoped Classical in
+/-- A loop with no emission produces zero exactly where its next-state
+calculation can run to arbitrary depth. Any finite failing input is observable. -/
+theorem functionValue_forward (next : ι → Option ι)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun x =>
+      if ∀ n, (followInput next n x).isSome then zeroValue else none) := by
+  classical
+  let p : Recursion.Program ι (D α) (D α) := .call (.constant next)
+  have strict (x : ι) : p.eval (fun _ => none) x = none := by
+    change (next x).bind _ = none
+    cases next x <;> rfl
+  rw [functionValue_strict p f source strict]
+  apply congrArg some
+  funext x
+  change limitValue (fun n => iterateKernel (fun k y => (next y).bind k) n x) = _
+  simp only [iterateKernel_forward]
+  split
+  · rename_i h
+    have same (n : ℕ) : (followInput next n x).map (fun _ => (.zero : D α)) = zeroValue := by
+      obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (h n)
+      rw [hy]; rfl
+    exact (congrArg limitValue (funext same)).trans limitValue_zero
+  · rename_i h
+    obtain ⟨n, hn⟩ := not_forall.mp h
+    apply limitValue_missing (n := n)
+    cases e : followInput next n x with
+    | none => rfl
+    | some y => exact (hn (by simp [e])).elim
+
+theorem functionValue_forward_total (next : ι → Option ι) (total : ∀ x, Value.Defined (next x))
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun _ => zeroValue) := by
+  rw [functionValue_forward next source]
+  apply congrArg some
+  funext x
+  apply if_pos
+  intro n
+  induction n generalizing x with
+  | zero => rfl
+  | succ n ih =>
+    obtain ⟨y, hy⟩ := total x
+    simpa only [followInput, hy, Option.some_bind] using ih y
+
+theorem functionValue_forward_fails (next : ι → Option ι)
+    (fails : ∀ x, ∃ n, followInput next n x = none)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun _ => none) := by
+  rw [functionValue_forward next source]
+  apply congrArg some
+  funext x
+  apply if_neg
+  obtain ⟨n, hn⟩ := fails x
+  intro all
+  simpa only [hn, Option.isSome_none, Bool.false_eq_true] using all n
+
+/-- A call that always descends when defined must eventually encounter a
+missing input if there is no returning branch. -/
+theorem functionValue_forward_wellFounded (next : ι → Option ι) {r : ι → ι → Prop}
+    (wf : WellFounded r) (decreases : ∀ x y, next x = some y → r y x)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun _ => none) := by
+  apply functionValue_forward_fails next _ source
+  intro x
+  apply wf.induction x
+  intro a ih
+  cases e : next a with
+  | none => exact ⟨1, by simp [followInput, e]⟩
+  | some b =>
+    obtain ⟨n, hn⟩ := ih b (decreases a b e)
+    exact ⟨n+1, by simpa only [followInput, e, Option.some_bind] using hn⟩
+
+theorem functionValue_forward_sub (stride : ℕ) (pos : 0 < stride)
+    {f : (ℕ → Option (D α)) → Option (ℕ → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (Functions.subN.apply (some x) (some stride)).bind k)) :
+    functionValue (some f) = some (fun _ => none) := by
+  apply functionValue_forward_wellFounded _ Nat.lt_wfRel.wf _ source
+  intro x y h
+  by_cases enough : stride ≤ x
+  · simp [Functions.subN, Function2.apply, enough] at h
+    subst y
+    exact Nat.sub_lt (pos.trans_le enough) pos
+  · simp [Functions.subN, Function2.apply, enough] at h
+
+theorem functionValue_forward_constant (a : Option ι)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun _ => a.bind k)) :
+    functionValue (some f) = some (fun _ => a.bind (fun _ => zeroValue)) := by
+  cases a with
+  | none => exact functionValue_forward_fails _ (fun _ => ⟨1, rfl⟩) source
+  | some y => exact functionValue_forward_total _ (fun _ => ⟨y, rfl⟩) source
+
 theorem localValue_const (d : Option (D α)) : localValue (fun _ => d) = d := by
   cases d with
   | none => exact fixed_missing (n := 1) rfl
