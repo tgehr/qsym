@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison
 }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
 // Bounds that compete in a guard: whether a third follows a lower and an
@@ -1826,8 +1826,7 @@ final class Bindings{
 		bool counter(uint id){return nodes[id].op==BoundOp.variable&&nodes[id].data==0;}
 		cmp.left=counter(test.a); cmp.strict=op==Builtin.ltN;
 		cmp.bound=cmp.left?test.b:test.a;
-		if(!cmp.left&&!counter(test.b)||depends(at(cmp.bound),0)||!positiveStride(row.input,cmp.stride,cmp.strideLeft)) return false;
-		return row.onTrue==cmp.left||arena.at(nodes[cmp.stride].data)==arena.natural_(1);
+		return (cmp.left||counter(test.b))&&!depends(at(cmp.bound),0)&&positiveStride(row.input,cmp.stride,cmp.strideLeft);
 	}
 	private BoundTerm forwardTransition(BoundTerm fn,uint arg){
 		auto outer=Scope(this,contexts[context(fn).index].parent),state=push(outer,pool.view(type(fn)).fields[0]);
@@ -6824,7 +6823,7 @@ final class Bindings{
 			CounterComparison cmp; if(!returnComparison(row,cmp)) return Result(uint.max,uint.max);
 			auto test=forwardTransition(fn,row.test),done=forwardTransition(fn,row.done),cap=forwardTransition(fn,cmp.bound);
 			auto ctx=context(kernel),state=context(test),bound=substituteArgument(cap,scalar(ctx,arena.natural_(0)));
-			BoundTerm replacement;
+			auto rule=BindingRule.distributionForwardComparison; BoundTerm replacement;
 			if(row.onTrue==cmp.left){
 				replacement=distribution(state,BoundOp.distributionZero,[],pool.view(type(done)).fields[0]);
 			}else{
@@ -6834,10 +6833,22 @@ final class Bindings{
 					first=primitive(arena.call(Builtin.addN,[one,one]),[bound,scalar(ctx,one)]);
 				}
 				uint[] lifted; foreach(i;0..this.depth(ctx)) lifted~=i+1;
-				replacement=rename(substituteArgument(done,first),state,lifted);
+				auto stride=arena.at(nodes[cmp.stride].data);
+				if(stride==arena.natural_(1)) replacement=rename(substituteArgument(done,first),state,lifted);
+				else{
+					rule=BindingRule.distributionForwardStrideComparison;
+					auto x=variable(state,0),width=scalar(state,stride);
+					BoundTerm bin(Builtin op,BoundTerm a,BoundTerm b){ return primitive(arena.call(op,[stride,stride]),[a,b]); }
+					auto gap=bin(Builtin.subN,rename(first,state,lifted),x);
+					auto pad=arena.number(Number(arena.number(stride).re-Rational(1)),Sort.natural);
+					auto jumps=bin(Builtin.divN,bin(Builtin.addN,gap,scalar(state,pad)),width);
+					auto landing=bin(Builtin.addN,x,bin(Builtin.mulN,jumps,width));
+					BoundTerm[] env=[landing]; foreach(j;lifted) env~=variable(state,j);
+					replacement=substitute(done,state,env);
+				}
 			}
 			auto target=inheritHint(fn,lambda(conditional(test,row.onTrue?done:replacement,row.onTrue?replacement:done)));
-			return Result(target.id,emit(BindingRule.distributionForwardComparison,kernel.id,target.id,uint.max,uint.max,bound.id));
+			return Result(target.id,emit(rule,kernel.id,target.id,uint.max,uint.max,bound.id));
 		}
 		Result closedForwardReturn(BoundTerm kernel,BoundTerm fn,ReturningCall row,uint depth){
 			auto test=forwardTransition(fn,row.test),step=forwardTransition(fn,row.input),state=context(step),ctx=context(kernel);
@@ -15377,7 +15388,8 @@ final class Bindings{
 			}
 			if(p.rule==BindingRule.distributionForwardTotal||p.rule==BindingRule.distributionForwardConstant||
 				p.rule==BindingRule.distributionForwardSub||p.rule==BindingRule.distributionForwardBounded||
-				p.rule==BindingRule.distributionForwardReturn||p.rule==BindingRule.distributionForwardReturnAll||p.rule==BindingRule.distributionForwardComparison||
+				p.rule==BindingRule.distributionForwardReturn||p.rule==BindingRule.distributionForwardReturnAll||
+				p.rule==BindingRule.distributionForwardComparison||p.rule==BindingRule.distributionForwardStrideComparison||
 				p.rule==BindingRule.distributionForwardLast||p.rule==BindingRule.distributionForwardLastOffset) stack~=p.extra;
 		}
 		foreach(s;result.sums) stack~=s.candidate;
@@ -16906,14 +16918,17 @@ final class Bindings{
 				case BindingRule.fixedApp:
 					proof=".ofEq (fun ξ ρ => Binding.Expr.eval_unroll_app "~name(n.a)~" "~name(nodes[nodes[n.a].a].a)~" "~name(n.b)~
 						" ξ ρ (fixed"~to!string(n.a)~dimArg~" γ ξ ρ) (unroll"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
-				case BindingRule.distributionForwardComparison:{
+				case BindingRule.distributionForwardComparison,BindingRule.distributionForwardStrideComparison:{
 					auto fn=at(nodes[n.a].a),choice=nodes[nodes[p.to].a]; ReturningCall row; CounterComparison cmp;
 					enforce(returningCall(fn,row)&&returnComparison(row,cmp),"missing counter comparison");
 					auto done=row.onTrue?choice.b:choice.c,replacement=row.onTrue?choice.c:choice.b;
 					auto stride=to!string(arena.number(arena.at(nodes[cmp.stride].data)).re.numerator);
 					string bit(bool v){return v?"true ":"false ";}
-					proof="Distribution.Atomic.reduce_forward_comparison "~bit(row.onTrue)~bit(cmp.left)~bit(cmp.strict)~bit(cmp.strideLeft)~stride~
-						" rfl "~name(fn.id)~" "~name(p.extra)~" "~name(choice.a)~" "~name(done)~" "~name(replacement)~
+					bool crossing=p.rule==BindingRule.distributionForwardStrideComparison;
+					proof="Distribution.Atomic.reduce_forward_"~(crossing?"stride_comparison ":"comparison ")~
+						bit(row.onTrue)~bit(cmp.left)~bit(cmp.strict)~bit(cmp.strideLeft)~
+						(crossing?"rfl "~stride~" (of_decide_eq_true rfl) ":stride~" rfl ")~
+						name(fn.id)~" "~name(p.extra)~" "~name(choice.a)~" "~name(done)~" "~name(replacement)~
 						" (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
 				}
 				case BindingRule.distributionForwardCut,BindingRule.distributionForwardCutTail:{
