@@ -280,6 +280,8 @@ theorem forward_cut : forward = some (fun x => if 2 < x then zeroValue else none
 #qsym_check_axioms kernelModelAt_on
 #qsym_check_axioms kernelValueAt_pointwise
 #qsym_check_axioms functionValue_local
+#qsym_check_axioms functionValue_unit
+#qsym_check_axioms functionValue_unit_strict
 #qsym_check_axioms functionValue_local_source
 #qsym_check_axioms complete_stabilizes
 #qsym_check_axioms localValue_const

@@ -1700,6 +1700,24 @@ final class Bindings{
 		rule=BindingRule.distributionShiftParameter;
 		return guard(valid,result);
 	}
+	/// A completed branch returns its original presentation. Reuse the
+	/// Unit-indexed kernel for bare binders with such a branch; continuing
+	/// atomic rows retain their direct fixed-point certificates.
+	BoundTerm distributionBinder(BoundTerm fn){
+		auto n=node(fn);
+		enforce(n.op==BoundOp.lambda,"expected a distribution fixed-point binder");
+		bool[uint] seen;
+		bool returns(uint id){
+			if(auto known=id in seen) return *known;
+			auto t=nodes[id]; bool complete=!depends(at(id),0);
+			if(!complete){
+				if(t.op==BoundOp.conditional) complete=returns(t.b)||returns(t.c);
+				else if(t.op==BoundOp.guard||t.op==BoundOp.sequence) complete=returns(t.b);
+			}
+			return seen[id]=complete;
+		}
+		return returns(n.a)?flatFixed(at(n.a)):distributionFixed(fn);
+	}
 	BoundTerm distributionFixed(BoundTerm fn){
 		auto n=node(fn);
 		bool[uint] visits;
