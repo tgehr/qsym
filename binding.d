@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll
 }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
 // Bounds that compete in a guard: whether a third follows a lower and an
@@ -1805,6 +1805,18 @@ final class Bindings{
 		string unused;
 		return restrictedInput(n.b,unused,null)?uint.max:n.b;
 	}
+	private struct ReturningCall { uint test,done,input; bool onTrue; }
+	private bool returningCall(BoundTerm fn,out ReturningCall row){
+		auto branch=nodes[node(fn).a];
+		if(branch.op!=BoundOp.conditional||depends(at(branch.a),1)) return false;
+		bool onTrue=!depends(at(branch.b),1);
+		auto done=onTrue?branch.b:branch.c,call=nodes[onTrue?branch.c:branch.b];
+		uint stride; bool left;
+		if(depends(at(done),1)||call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=1||
+				!positiveStride(call.b,stride,left)) return false;
+		row=ReturningCall(branch.a,done,call.b,onTrue);
+		return true;
+	}
 	private BoundTerm forwardTransition(BoundTerm fn,uint arg){
 		auto outer=Scope(this,contexts[context(fn).index].parent),state=push(outer,pool.view(type(fn)).fields[0]);
 		BoundTerm[] env=[variable(state,0),bottom(state,type(fn))];
@@ -1960,8 +1972,8 @@ final class Bindings{
 		enforce(continuity(at(n.a))!=Continuity.unsupported,"recursive dependency crosses an operation without a continuity certificate");
 		checkProgram(at(n.a));
 		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
-			NatShift shift;
-			if(naturalKernelShift(body,shift)||forwardedInput(body)!=uint.max)
+			NatShift shift; ReturningCall returning;
+			if(naturalKernelShift(body,shift)||forwardedInput(body)!=uint.max||returningCall(body,returning))
 				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			string witness;
 			if(pointwiseCalls(n.a,witness)||v.fields[0]==pool.primitive(TypeKind.unit)){
@@ -6784,6 +6796,23 @@ final class Bindings{
 			auto checked=visit(test,depth+1);
 			return checked.output==wanted.id?checked:miss;
 		}
+		Result closedForwardReturn(BoundTerm kernel,BoundTerm fn,ReturningCall row,uint depth){
+			auto test=forwardTransition(fn,row.test),step=forwardTransition(fn,row.input),state=context(step),ctx=context(kernel);
+			uint[] lifted; foreach(i;0..this.depth(ctx)) lifted~=i+1;
+			auto later=apply(rename(lambda(test),state,lifted),step);
+			BoundTerm forwards(BoundTerm p){
+				return holds(row.onTrue?primitive(arena.not_(arena.boolean(true)),[p]):p);
+			}
+			auto yes=scalar(state,arena.boolean(true)),truth=lambda(yes);
+			auto closed=checkForward(lambda(forwards(later)),truth,depth);
+			bool all=closed.output==truth.id;
+			if(!all) closed=checkForward(lambda(conditional(forwards(test),forwards(later),yes)),truth,depth);
+			if(closed.output!=truth.id) return Result(uint.max,uint.max);
+			auto done=forwardTransition(fn,row.done),zero=distribution(state,BoundOp.distributionZero,[],pool.view(type(done)).fields[0]);
+			auto target=inheritHint(fn,lambda(conditional(test,row.onTrue?done:zero,row.onTrue?zero:done)));
+			auto rule=all?BindingRule.distributionForwardReturnAll:BindingRule.distributionForwardReturn;
+			return Result(target.id,emit(rule,kernel.id,target.id,closed.proof,uint.max,later.id));
+		}
 		Result lastForwardFailure(BoundTerm kernel,BoundTerm fn,BoundTerm step,BoundTerm zero,uint depth){
 			auto source=node(step); uint stride; bool left;
 			if(source.op!=BoundOp.guard||!positiveStride(source.b,stride,left)||arena.at(nodes[stride].data)!=arena.natural_(1))
@@ -10635,7 +10664,7 @@ final class Bindings{
 				}
 			}
 			if(steps<budget&&n.op==BoundOp.distributionKernel){
-				auto fn=at(nodes[n.a].a); NatShift shift; BoundTerm target; uint proof;
+				auto fn=at(nodes[n.a].a); NatShift shift; ReturningCall returning; BoundTerm target; uint proof;
 				auto forward=forwardedInput(fn);
 				if(forward!=uint.max){
 					auto step=forwardTransition(fn,forward),state=context(step),arrow=pool.view(type(fn));
@@ -10665,6 +10694,13 @@ final class Bindings{
 							target=at(last.output); proof=last.proof;
 						}
 					}
+				}else if(returningCall(fn,returning)){
+					auto closed=closedForwardReturn(t,fn,returning,depth);
+					if(closed.output==uint.max){
+						result=Result(t.id,emit(BindingRule.refl,t.id,t.id));
+						active.set(t.id,false); memo.set(t.id,result); return result;
+					}
+					target=at(closed.output); proof=closed.proof;
 				}else if(naturalKernelShift(fn,shift)){
 					target=shiftedKernel(fn,shift);
 					proof=emit(BindingRule.distributionKernelShift,t.id,target.id);
@@ -15252,6 +15288,7 @@ final class Bindings{
 			if(p.rule==BindingRule.distributionKernelPointwise){ stack~=p.extra; localKernels[p.from]=p.extra; }
 			if(p.rule==BindingRule.distributionForwardTotal||p.rule==BindingRule.distributionForwardConstant||
 				p.rule==BindingRule.distributionForwardSub||p.rule==BindingRule.distributionForwardBounded||
+				p.rule==BindingRule.distributionForwardReturn||p.rule==BindingRule.distributionForwardReturnAll||
 				p.rule==BindingRule.distributionForwardLast||p.rule==BindingRule.distributionForwardLastOffset) stack~=p.extra;
 		}
 		foreach(s;result.sums) stack~=s.candidate;
@@ -16780,6 +16817,16 @@ final class Bindings{
 				case BindingRule.fixedApp:
 					proof=".ofEq (fun ξ ρ => Binding.Expr.eval_unroll_app "~name(n.a)~" "~name(nodes[nodes[n.a].a].a)~" "~name(n.b)~
 						" ξ ρ (fixed"~to!string(n.a)~dimArg~" γ ξ ρ) (unroll"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
+				case BindingRule.distributionForwardReturn,BindingRule.distributionForwardReturnAll:{
+					auto fn=at(nodes[n.a].a),outBranch=nodes[nodes[p.to].a]; ReturningCall row;
+					enforce(returningCall(fn,row),"missing guarded return");
+					auto done=row.onTrue?outBranch.b:outBranch.c,step=nodes[p.extra].b;
+					auto side=row.onTrue?"true ":"false ",closed=proofName(p.left);
+					if(p.rule==BindingRule.distributionForwardReturnAll)
+						closed="(Distribution.Atomic.return_closed_after "~side~name(outBranch.a)~" "~name(p.extra)~" "~closed~")";
+					proof="Distribution.Atomic.reduce_forward_return "~side~name(fn.id)~" "~name(outBranch.a)~
+						" "~name(p.extra)~" "~name(done)~" "~name(step)~" "~closed~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
+				}
 				case BindingRule.distributionForwardBounded:{
 					auto step=at(p.extra),g=node(step); uint stride; bool left; string bound;
 					enforce(positiveStride(g.b,stride,left)&&boundedForward(step,true,bound),"missing bound for a forwarding guard");

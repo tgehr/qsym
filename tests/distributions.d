@@ -2990,6 +2990,26 @@ private Case[] cases(){
 	Case("KernelHoleCapturedBelow","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard((5<x)∨(x≠5∧p(x)),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). λ(x:{x:ℕ | 6≤x}). Λ(x1:ℝ). 0"),
 	Case("KernelHoleCaptured","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x<5 then p(x) else x≠5,x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
 	Case("KernelHoleUnbounded","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1))","ℕ→Distribution(ℝ)","λ(x:ℕ). undefined(Distribution(ℝ))"),
+	Case("KernelReturnSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(7) else f(n+1)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else 0"),
+	Case("KernelReturnHere","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(7) else f(n+1))(0))","ℝ","1"),
+	Case("KernelReturnSilent","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(7) else f(n+1))(1))","ℝ","0"),
+	Case("KernelReturnBillion","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(7) else f(n+1))(1000000000))","ℝ","0"),
+	Case("KernelReturnSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then scaleD(-3,δ((n:ℝ))) else f(n+3))(4))","ℝ","-3"),
+	Case("KernelReturnSignedPast","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then scaleD(-3,δ((n:ℝ))) else f(n+3))(5))","ℝ","0"),
+	Case("KernelReturnStrided","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then scaleD(-3,δ((n:ℝ))) else f(n+3)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤4 then -3·δ((n:ℝ))[x] else 0"),
+	Case("KernelReturnPuncture","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 2≤n then f(2+n) else (Λx.[x≠0]·λ[x]))(0),0)","ℝ","0"),
+	Case("KernelReturnDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 2≤n then f(2+n) else (Λx.[x≠0]·λ[x]))(1),3)","ℝ","1"),
+	Case("KernelReturnQuietDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 2≤n then f(2+n) else (Λx.[x≠0]·λ[x]))(2),0)","ℝ","0"),
+	Case("KernelReturnMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then undefined(Distribution(ℝ)) else f(n+1))(1))","𝔹","false"),
+	Case("KernelReturnPastMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then undefined(Distribution(ℝ)) else f(n+1))(3))","𝔹","true"),
+	Case("KernelReturnMissingTest","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if (if n=0 then undefined(𝔹) else false) then δ(4) else f(n+1))(0))","ℝ","undefined(ℝ)"),
+	Case("KernelReturnPastTest","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if (if n=0 then undefined(𝔹) else false) then δ(4) else f(n+1))(1))","ℝ","0"),
+	Case("KernelReturnCaptured","λ(h:ℕ→Distribution(ℝ)).(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then h(n) else f(n+1))(2)","(ℕ→Distribution(ℝ))→Distribution(ℝ)","λ(h:ℕ→Distribution(ℝ)). h(2)"),
+	Case("KernelReturnNested","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n<2 then δ(Λx.[x≠0]·λ[x]) else f(n+1))(1))","ℝ","1"),
+	Case("KernelReturnType","(μ(f:ℕ→Distribution(Type)).λ(n:ℕ).if n<2 then δ(Distribution(ℝ)) else f(n+1))(0)","Distribution(Type)","δ(Distribution(ℝ))"),
+	Case("KernelReturnUnknown","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if p(n) then δ(3) else f(n+1)","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if p(n) then δ(3)[x] else (f(n+1))[x]"),
+	Case("KernelReturnNotClosed","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ(4) else f(n+1)","ℕ→Distribution(ℝ)"),
+	Case("KernelReturnLater","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ(4) else f(n+1))(2))","ℝ"),
 	Case("KernelBoundedStart","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1)))(0))","ℝ","undefined(ℝ)"),
 	Case("KernelBoundedLeap","massD((μ(f:ℕ→Distribution(ℕ→ℕ)).λ(x:ℕ).f(guard(x≤9,3+x)))(1))","ℝ","undefined(ℝ)"),
 	Case("KernelBoundedPast","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≤9,x+11)))(1000))","ℝ","undefined(ℝ)"),
@@ -3871,6 +3891,9 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelReturnHere"||c.name=="KernelReturnSigned"||c.name=="KernelReturnPuncture"||c.name=="KernelReturnPastTest")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_return ")>=0,c.name~" return domain");
+		if(c.name=="KernelReturnUnknown") enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&text.indexOf("μ(")>=0,c.name);
 		if(c.name=="KernelHoleUnbounded"||c.name=="KernelBoundedHigherCap"||c.name=="KernelBoundedChoice"||c.name=="KernelBoundedOr")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_bounded ")>=0,c.name~" bounded progress");
 		if(c.name=="KernelBoundedUnknownOr"||c.name=="KernelBoundedDepends"||c.name=="KernelBoundedSkipHole")
