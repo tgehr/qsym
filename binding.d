@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine
 }
 private struct ForwardEdgeProof { uint guard,update; }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
@@ -1807,6 +1807,38 @@ final class Bindings{
 		string unused;
 		return restrictedInput(n.b,unused,null)?uint.max:n.b;
 	}
+	// A total state update between identical emission rows only indexes the
+	// approximants. Preserve the update in the source until totality is proved.
+	private struct UniformRetry { uint seed,rate,input; bool swapped; }
+	private bool uniformRetry(BoundTerm fn,out UniformRetry retry){
+		auto root=nodes[node(fn).a];
+		if(root.op!=BoundOp.distributionAdd||pool.view(type(fn)).fields[0]==pool.primitive(TypeKind.unit)) return false;
+		foreach(swap;[false,true]){
+			auto seed=swap?root.b:root.a,tail=nodes[swap?root.a:root.b];
+			if(tail.op!=BoundOp.distributionScale||depends(at(seed),0)||depends(at(seed),1)||
+				depends(at(tail.a),0)||depends(at(tail.a),1)) continue;
+			auto call=nodes[tail.b]; string self;
+			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=1||
+				depends(at(call.b),1)||restrictedInput(call.b,self,null)) continue;
+			retry=UniformRetry(seed,tail.a,call.b,swap); return true;
+		}
+		return false;
+	}
+	private BoundTerm uniformCapture(BoundTerm fn,uint id){
+		auto state=forwardTransition(fn,id),outer=Scope(this,contexts[context(fn).index].parent);
+		return substituteArgument(state,bottom(outer,pool.view(type(fn)).fields[0]));
+	}
+	private BoundTerm uniformKernelResult(BoundTerm fn,UniformRetry retry){
+		auto arrow=pool.view(type(fn)),seed=uniformCapture(fn,retry.seed),rate=uniformCapture(fn,retry.rate);
+		auto state=push(context(seed),arrow.fields[0]),local=push(state,arrow.fields[1]);
+		uint[] indices;
+		foreach(i;0..depth(context(seed))) indices~=i+2;
+		auto emit=rename(seed,local,indices),tail=distribution(local,BoundOp.distributionScale,
+			[rename(rate,local,indices),variable(local,0)]);
+		auto row=distribution(local,BoundOp.distributionAdd,retry.swapped?[tail,emit]:[emit,tail]);
+		RetryParts parts; if(!retrySource(row.id,parts)) return BoundTerm.init;
+		return inheritHint(fn,lambda(distributionFixed(lambda(row))));
+	}
 	private struct ReturningCall { uint test,done,input; bool onTrue; }
 	private BoundTerm composedUpdate(BoundTerm step){
 		auto state=context(step); uint[] lifted;
@@ -2049,8 +2081,8 @@ final class Bindings{
 		enforce(continuity(at(n.a))!=Continuity.unsupported,"recursive dependency crosses an operation without a continuity certificate");
 		checkProgram(at(n.a));
 		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
-			NatShift shift; ReturningCall returning;
-			if(naturalKernelShift(body,shift)||forwardedInput(body)!=uint.max||returningCall(body,returning))
+			NatShift shift; ReturningCall returning; UniformRetry retry;
+			if(naturalKernelShift(body,shift)||forwardedInput(body)!=uint.max||returningCall(body,returning)||uniformRetry(body,retry))
 				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			string witness;
 			if(pointwiseCalls(n.a,witness)||v.fields[0]==pool.primitive(TypeKind.unit)){
@@ -10951,7 +10983,7 @@ final class Bindings{
 				}
 			}
 			if(steps<budget&&n.op==BoundOp.distributionKernel){
-				auto fn=at(nodes[n.a].a); NatShift shift; ReturningCall returning; BoundTerm target; uint proof;
+				auto fn=at(nodes[n.a].a); NatShift shift; ReturningCall returning; UniformRetry retry; BoundTerm target; uint proof;
 				auto forward=forwardedInput(fn);
 				if(forward!=uint.max){
 					auto step=forwardTransition(fn,forward),state=context(step),arrow=pool.view(type(fn));
@@ -11000,6 +11032,15 @@ final class Bindings{
 				}else if(naturalKernelShift(fn,shift)){
 					target=shiftedKernel(fn,shift);
 					proof=emit(BindingRule.distributionKernelShift,t.id,target.id);
+				}else if(uniformRetry(fn,retry)){
+					target=uniformKernelResult(fn,retry);
+					auto step=forwardTransition(fn,retry.input),yes=lambda(scalar(context(step),arena.boolean(true)));
+					auto total=target==BoundTerm.init?Result(uint.max,uint.max):checkForward(lambda(defined(step)),yes,depth);
+					if(total.output!=yes.id){
+						result=Result(t.id,emit(BindingRule.refl,t.id,t.id));
+						active.set(t.id,false); memo.set(t.id,result); return result;
+					}
+					proof=emit(BindingRule.distributionUniformAffine,t.id,target.id,total.proof,uint.max,step.id);
 				}else{
 					auto local=localKernelBody(fn); target=inheritHint(fn,lambda(localKernelResult(local)));
 					proof=emit(BindingRule.distributionKernelPointwise,t.id,target.id,uint.max,uint.max,local.id);
@@ -15597,6 +15638,10 @@ final class Bindings{
 		foreach(p;result.proofs){
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.distributionKernelPointwise){ stack~=p.extra; localKernels[p.from]=p.extra; }
+			if(p.rule==BindingRule.distributionUniformAffine){
+				auto fn=at(nodes[nodes[p.from].a].a); UniformRetry retry; enforce(uniformRetry(fn,retry));
+				stack~=[uniformCapture(fn,retry.seed).id,uniformCapture(fn,retry.rate).id,p.extra];
+			}
 			if(p.rule==BindingRule.distributionForwardCut||p.rule==BindingRule.distributionForwardCutTail||p.rule==BindingRule.distributionForwardPoint){
 				auto fn=at(nodes[nodes[p.from].a].a); ReturningCall row; enforce(returningCall(fn,row));
 				foreach(id;[row.test,row.input,row.done]) stack~=forwardTransition(fn,id).id;
@@ -17300,6 +17345,14 @@ final class Bindings{
 						law="total "~name(fn.id)~" "~name(p.extra)~" "~proofName(p.left)~" (fun _ _ _ => rfl)";
 					}
 					proof="Distribution.Atomic.reduce_forward_"~law; break;
+				}
+				case BindingRule.distributionUniformAffine:{
+					auto fn=at(nodes[n.a].a); UniformRetry retry; enforce(uniformRetry(fn,retry));
+					auto row=nodes[nodes[nodes[p.to].a].a].a;
+					proof="Distribution.Atomic.reduce_uniform_affine "~(retry.swapped?"true ":"false ")~name(fn.id)~" "~
+						name(uniformCapture(fn,retry.seed).id)~" "~name(uniformCapture(fn,retry.rate).id)~" "~name(p.extra)~
+						" "~name(row)~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)";
+					break;
 				}
 				case BindingRule.distributionKernelShift:{
 					auto fn=at(nodes[n.a].a); NatShift shift; enforce(naturalKernelShift(fn,shift));
