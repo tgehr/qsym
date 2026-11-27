@@ -2957,6 +2957,23 @@ private Case[] cases(){
 	Case("KernelForwardMissingArgument","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x+1))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
+	Case("KernelHoleBelow","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(0))","ℝ","undefined(ℝ)"),
+	Case("KernelHoleAt","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(2))","ℝ","undefined(ℝ)"),
+	Case("KernelHoleAbove","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(3))","ℝ","0"),
+	Case("KernelHolePairBelow","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2∧x≠5,x+1)))(3))","ℝ","undefined(ℝ)"),
+	Case("KernelHolePairAbove","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2∧x≠5,x+1)))(6))","ℝ","0"),
+	Case("KernelHoleWindow","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<2∨5<x,x+1))","ℕ→Distribution(ℝ)"),
+	Case("KernelHoleMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x=4 then undefined(𝔹) else true,x+1)))(1))","ℝ","undefined(ℝ)"),
+	Case("KernelHoleMissingAbove","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x=4 then undefined(𝔹) else true,x+1)))(5))","ℝ","0"),
+	Case("KernelHoleAtZero","massD((μ(f:ℕ→Distribution(ℕ→ℕ)).λ(x:ℕ).f(guard(x≠0,1+x)))(1))","ℝ","0"),
+	Case("KernelHoleFirstLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(5≤x,x+1)))(5))","ℝ","0"),
+	Case("KernelHoleBeforeLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(5≤x,x+1)))(4))","ℝ","undefined(ℝ)"),
+	Case("KernelHoleLarge","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠1000000000,x+1)))(0))","ℝ","undefined(ℝ)"),
+	Case("KernelHoleCapturedBelow","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard((5<x)∨(x≠5∧p(x)),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). λ(x:{x:ℕ | 6≤x}). Λ(x1:ℝ). 0"),
+	Case("KernelHoleCaptured","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x<5 then p(x) else x≠5,x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
+	Case("KernelHoleUnbounded","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1))","ℕ→Distribution(ℝ)"),
+	Case("KernelHoleUnknown","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(p(x),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
+	Case("KernelHoleStride","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+2))","ℕ→Distribution(ℝ)"),
 	Case("KernelWalkMass","massD("~walk()~")","ℝ","1"),
 	Case("KernelWalkMean","massD(weightD(λ(n:ℕ).(n:ℝ),"~walk()~"))","ℝ","1"),
 	Case("KernelWalkSecond","massD(weightD(λ(n:ℕ).(n:ℝ)^2,"~walk()~"))","ℝ","3"),
@@ -3817,7 +3834,9 @@ private void run(string directory){
 		}
 		if(c.name=="KernelForwardAdd"||c.name=="KernelForwardBranch"||c.name=="KernelForwardCosine")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_total ")>=0,c.name~" transition domain certificate");
-		if(c.name=="KernelForwardUnknown"||c.name=="KernelForwardHole")
+		if(c.name=="KernelForwardHole"||c.name=="KernelHolePairBelow"||c.name=="KernelHoleMissing"||c.name=="KernelHoleCapturedBelow")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_last_failure ")>=0,c.name~" last failure certificate");
+		if(c.name=="KernelForwardUnknown"||c.name=="KernelHoleUnknown"||c.name=="KernelHoleStride")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&text.indexOf("μ(")>=0,c.name~" partial transition");
 		if(c.name=="KernelWalkMass"||c.name=="KernelWalkMean"||c.name=="KernelWalkZeroRate"||c.name=="KernelWalkSource")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_function_shift ")>=0,c.name~" kernel transport certificate");

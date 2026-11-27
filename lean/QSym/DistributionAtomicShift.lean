@@ -86,6 +86,65 @@ theorem reduce_function_shift (src : Binding.Expr (NatKernel :: Γ) NatKernel)
       (input ξ ρ) (output ξ ρ)
 end
 
+private def aboveCounter (last : ℕ) : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool) :=
+  .binary Functions.ltN.apply (.scalar (.nat last)) (.var .here)
+
+private theorem aboveCounter_eval (last x : ℕ) (ξ : Env) (ρ : Binding.Env Γ) :
+    (aboveCounter last).eval ξ (ρ.cons (some x)) = some (decide (last < x)) := by
+  simp [aboveCounter, Binding.Expr.eval, Binding.Env.cons, Expr.eval, Functions.ltN, Function2.apply]
+
+theorem forward_after_guard (p : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool)) (last : ℕ)
+    (tail : Binding.Reduction (.lam (.conditional (aboveCounter last) (.unary Binding.holdsValue p) (.scalar (.bool true))))
+      (.lam (.scalar (.bool true)))) (ξ : Env) (ρ : Binding.Env Γ) (x : ℕ) (hx : last < x) :
+    p.eval ξ (ρ.cons (some x)) = some true := by
+  have h := congrFun (Option.some.inj (Binding.Reduction.sound tail ξ ρ)) x
+  change Binding.conditionalValue ((aboveCounter last).eval ξ (ρ.cons (some x)))
+    (Binding.holdsValue (p.eval ξ (ρ.cons (some x)))) (some true) = some true at h
+  rw [aboveCounter_eval] at h
+  simpa [hx, Binding.conditionalValue, Binding.holdsValue] using h
+
+theorem forward_after_offset (p q : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool)) (last : ℕ)
+    (tail : Binding.Reduction (.lam (.unary Binding.holdsValue q)) (.lam (.scalar (.bool true))))
+    (shift : ∀ ξ (ρ : Binding.Env Γ) i, q.eval ξ (ρ.cons (some i)) =
+      (Functions.addN.apply (some (last+1)) (some i)).bind fun y => p.eval ξ (ρ.cons (some y)))
+    (ξ : Env) (ρ : Binding.Env Γ) (x : ℕ) (hx : last < x) : p.eval ξ (ρ.cons (some x)) = some true := by
+  have h := congrFun (Option.some.inj (Binding.Reduction.sound tail ξ ρ)) (x-(last+1))
+  change Binding.holdsValue (q.eval ξ (ρ.cons (some (x-(last+1))))) = some true at h
+  simpa [shift, Functions.addN, Function2.apply, Nat.add_sub_of_le (Nat.succ_le_of_lt hx), Binding.holdsValue] using h
+
+/-- A failure at the proposed cut and a proof of success strictly above it
+suffice. The guard may fail or be missing at any number of smaller inputs. -/
+theorem reduce_forward_last_failure {b : Binding.Ty}
+    (src : Binding.Expr (.arrow (.scalar .natural) (.distribution b) :: Γ) (.arrow (.scalar .natural) (.distribution b)))
+    (p : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool)) (left : Bool) (last : ℕ)
+    (blocked : Binding.Reduction (.unary Binding.holdsValue (.app (.lam p) (.scalar (.nat last)))) (.scalar (.bool false)))
+    (after : ∀ ξ (ρ : Binding.Env Γ) x, last < x → p.eval ξ (ρ.cons (some x)) = some true)
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      (Binding.guardValue (p.eval ξ (ρ.cons (some x))) (shiftInput left 1 x)).bind k)) :
+    Binding.Reduction (.unary (a := .arrow (.arrow (.scalar .natural) (.distribution b)) (.arrow (.scalar .natural) (.distribution b)))
+      (b := .arrow (.scalar .natural) (.distribution b)) functionValue (.lam src))
+      (.lam (.binary Binding.guardValue (aboveCounter last) (.constant (a := .distribution b) zeroValue))) := by
+  apply reduceFunction src _ functionValue (fun _ _ x => if last < x then zeroValue else none)
+  · intro ξ ρ
+    let pred := fun x : ℕ => p.eval ξ (ρ.cons (some x))
+    have bad : pred last ≠ some true := by
+      have h := Binding.Reduction.sound blocked ξ ρ
+      change Binding.holdsValue (pred last) = some false at h
+      intro good
+      rw [good] at h
+      contradiction
+    apply functionValue_forward_last_failure (fun x => pred x = some true) last bad (after ξ ρ) _ (source ξ ρ)
+    intro x
+    have advance : shiftInput left 1 x = some (x+1) := by
+      cases left <;> simp [shiftInput, Functions.addN, Function2.apply, Nat.add_comm]
+    change Binding.guardValue (pred x) (shiftInput left 1 x) = _
+    rw [advance]
+    by_cases h : pred x = some true <;> simp [Binding.guardValue, h]
+  · intro ξ ρ x
+    change Binding.guardValue ((aboveCounter last).eval ξ (ρ.cons (some x))) zeroValue = _
+    rw [aboveCounter_eval]
+    by_cases h : last < x <;> simp [Binding.guardValue, h]
+
 def ShiftIndex (a : Option ℕ) (stride : ℕ) (index : ℕ → Option ℕ) : Prop :=
   ∀ i, index i = a.map (fun v => v+i*stride)
 
