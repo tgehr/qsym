@@ -72,6 +72,9 @@ theorem limitValue_eq {v : ℕ → Option (D α)} {s : ℕ → Model α} (h : Ap
     limitValue v = realizeChain (⨆ n, s n) s := by
   rw [limitValue, trackedChain_eq h]; rfl
 
+theorem limitValue_untracked {v : ℕ → Option (D α)} (absent : ¬ ∃ s, Approximates v s) :
+    limitValue v = none := by simp [limitValue, trackedChain, absent]
+
 /-- Reification uses exactly the tracked sequence of weights and visited
 outcomes. Two sources admitting the same chains have identical reifications. -/
 theorem limitValue_congr_chains {v w : ℕ → Option (D α)}
@@ -81,7 +84,7 @@ theorem limitValue_congr_chains {v w : ℕ → Option (D α)}
   · obtain ⟨s, valid⟩ := h
     rw [limitValue_eq valid, limitValue_eq ((agree s).mp valid)]
   · have hw : ¬ ∃ s, Approximates w s := fun ⟨s, valid⟩ => h ⟨s, (agree s).mpr valid⟩
-    simp only [limitValue, trackedChain, dif_neg h, dif_neg hw, Option.none_bind]
+    rw [limitValue_untracked h, limitValue_untracked hw]
 
 theorem limitValue_missing {v : ℕ → Option (D α)} {n : ℕ} (h : v n = none) :
     limitValue v = none := by rw [limitValue, trackedChain_missing h]; rfl

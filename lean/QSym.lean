@@ -71,6 +71,7 @@ import QSym.DistributionAtomicTransport
 import QSym.DistributionAtomicInvolution
 import QSym.DistributionAtomicShift
 import QSym.DistributionSampledPair
+import QSym.DistributionAtomicPointCharge
 import QSym.DistributionAtomicMoment
 import QSym.DistributionAtomicObservation
 import QSym.BindingOpened
