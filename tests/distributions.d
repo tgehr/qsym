@@ -2989,7 +2989,26 @@ private Case[] cases(){
 	Case("KernelHoleLarge","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠1000000000,x+1)))(0))","ℝ","undefined(ℝ)"),
 	Case("KernelHoleCapturedBelow","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard((5<x)∨(x≠5∧p(x)),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). λ(x:{x:ℕ | 6≤x}). Λ(x1:ℝ). 0"),
 	Case("KernelHoleCaptured","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x<5 then p(x) else x≠5,x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
-	Case("KernelHoleUnbounded","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1))","ℕ→Distribution(ℝ)"),
+	Case("KernelHoleUnbounded","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1))","ℕ→Distribution(ℝ)","λ(x:ℕ). undefined(Distribution(ℝ))"),
+	Case("KernelBoundedStart","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1)))(0))","ℝ","undefined(ℝ)"),
+	Case("KernelBoundedLeap","massD((μ(f:ℕ→Distribution(ℕ→ℕ)).λ(x:ℕ).f(guard(x≤9,3+x)))(1))","ℝ","undefined(ℝ)"),
+	Case("KernelBoundedPast","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≤9,x+11)))(1000))","ℝ","undefined(ℝ)"),
+	Case("KernelBoundedBillion","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<1000000000,x+3)))(0))","ℝ","undefined(ℝ)"),
+	Case("KernelBoundedFunc","defined((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<8,x+1))))","𝔹","true"),
+	Case("KernelBoundedCapture","λ(b:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≤b,x+7))","ℕ→ℕ→Distribution(ℝ)","λ(b:ℕ). λ(x:ℕ). undefined(Distribution(ℝ))"),
+	Case("KernelBoundedComputed","λ(b:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<b+3,2+x)))(1))","ℕ→ℝ","λ(b:ℕ). undefined(ℝ)"),
+	Case("KernelBoundedHigherCap","λ(h:ℕ→ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<h(7),x+1)))(0))","(ℕ→ℕ)→ℝ","λ(h:ℕ→ℕ). undefined(ℝ)"),
+	Case("KernelBoundedAndLeft","λ(p:ℕ→𝔹).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<10∧p(x),x+2)))(0))","(ℕ→𝔹)→ℝ","λ(p:ℕ→𝔹). undefined(ℝ)"),
+	Case("KernelBoundedAndRight","λ(p:ℕ→𝔹).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(p(x)∧x≤20,x+3)))(0))","(ℕ→𝔹)→ℝ","λ(p:ℕ→𝔹). undefined(ℝ)"),
+	Case("KernelBoundedOr","λ(b:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<b∨(5<x∧x≤11),x+1)))(0))","ℕ→ℝ","λ(b:ℕ). undefined(ℝ)"),
+	Case("KernelBoundedChoice","λ(p:ℕ→𝔹).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if p(x) then x<9 else x≤25,x+7)))(0))","(ℕ→𝔹)→ℝ","λ(p:ℕ→𝔹). undefined(ℝ)"),
+	Case("KernelBoundedChoiceTest","λ(p:ℕ→𝔹).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x<9 then p(x) else false,x+1)))(1))","(ℕ→𝔹)→ℝ","λ(p:ℕ→𝔹). undefined(ℝ)"),
+	Case("KernelBoundedMissingCap","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<undefined(ℕ),x+1)))(2))","ℝ","undefined(ℝ)"),
+	Case("KernelBoundedMissingBranch","λ(p:ℕ→𝔹).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if p(x) then undefined(𝔹) else x<5,x+1)))(1))","(ℕ→𝔹)→ℝ","λ(p:ℕ→𝔹). undefined(ℝ)"),
+	Case("KernelBoundedUnknownOr","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9∨p(x),x+2))","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). μ(f:ℕ→Distribution(ℝ)). λ(x:ℕ). f(guard(x<9∨p(x),x+2))"),
+	Case("KernelBoundedDepends","λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<h(x),x+3))","(ℕ→ℕ)→ℕ→Distribution(ℝ)","λ(h:ℕ→ℕ). μ(f:ℕ→Distribution(ℝ)). λ(x:ℕ). f(guard(x<h(x),x+3))"),
+	Case("KernelBoundedStalls","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x))","ℕ→Distribution(ℝ)","λ(x:{x:ℕ | x≤8}). Λ(x1:ℝ). 0"),
+	Case("KernelBoundedSkipHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠3,x+2))","ℕ→Distribution(ℝ)","μ(f:ℕ→Distribution(ℝ)). λ(x:ℕ). f(guard(x≠3,x+2))"),
 	Case("KernelHoleUnknown","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(p(x),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
 	Case("KernelHoleStride","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+2))","ℕ→Distribution(ℝ)"),
 	Case("KernelWalkMass","massD("~walk()~")","ℝ","1"),
@@ -3852,6 +3871,10 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelHoleUnbounded"||c.name=="KernelBoundedHigherCap"||c.name=="KernelBoundedChoice"||c.name=="KernelBoundedOr")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_bounded ")>=0,c.name~" bounded progress");
+		if(c.name=="KernelBoundedUnknownOr"||c.name=="KernelBoundedDepends"||c.name=="KernelBoundedSkipHole")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_bounded ")<0,c.name);
 		if(c.name=="KernelForwardAdd"||c.name=="KernelForwardBranch"||c.name=="KernelForwardCosine")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_total ")>=0,c.name~" transition domain certificate");
 		if(c.name=="KernelForwardHole"||c.name=="KernelHolePairBelow"||c.name=="KernelHoleMissing"||c.name=="KernelHoleCapturedBelow")
