@@ -47,6 +47,22 @@ theorem ForwardTrace.value {p : Recursion.Program ι (D α) (D α)} {x v} (h : F
     apply limitValue_missing (n := n)
     simpa only [iterateKernel_eq] using depth (fun _ => zeroValue)
 
+/-- If evaluating a call once at this argument gives the same answer for
+every continuation, it is already a completed return. This includes missing
+arguments and missing terminal results as well as density-carrying values. -/
+theorem functionValue_constant_at (p : Recursion.Program ι (D α) (D α))
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (source : ∀ k, f k = some (fun x => p.eval k x))
+    (input : Option ι) (v : Option (D α))
+    (one : ∀ k, (f k).bind (fun g => input.bind g) = v) :
+    (functionValue (some f)).bind (fun g => input.bind g) = v := by
+  rw [functionValue_program p f source]
+  cases input with
+  | none => simpa only [source, Option.some_bind, Option.none_bind] using one (fun _ => none)
+  | some x =>
+    exact (ForwardTrace.stop (p := p) (x := x) (v := v) (fun k => by
+      simpa only [source, Option.some_bind] using one k)).value
+
 /-- On a closed set of states that only forward, every finite zero approximation
 is empty. Any completed flat return must agree there as well. -/
 theorem programValueAt_silent (p : Recursion.Program ι (D α) (D α)) (live : Set ι)
