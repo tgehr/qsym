@@ -64,7 +64,7 @@ import QSym.Conditionals
 import QSym.Binding
 import QSym.DistributionRecursion
 import QSym.DistributionAtomicAffine
-import QSym.DistributionAtomicKernelRules
+import QSym.DistributionStoppedKernel
 import QSym.DistributionAtomicLimit
 import QSym.DistributionAtomicDivergence
 import QSym.DistributionAtomicOrbit
