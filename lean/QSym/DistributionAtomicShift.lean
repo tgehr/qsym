@@ -1,7 +1,7 @@
 import QSym.DistributionAtomicTransport
 import QSym.DistributionForwardBound
 import QSym.DistributionForwardComparison
-import QSym.DistributionForwardPoint
+import QSym.DistributionForwardEquality
 import QSym.SummationLinearity
 
 /-! Source certificates for an atomic fixed point that shifts each recursively
