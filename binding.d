@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionTerminalRetry,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalRetry,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1964,6 +1964,25 @@ final class Bindings{
 		bool first=a!=stop;
 		row=TerminalRetry(seed,first?u:v,first?v:u,stop,first);
 		return true;
+	}
+	private struct TerminalFields { BoundTerm seed,rate,weight; }
+	private TerminalFields terminalFields(BoundTerm fn,TerminalRetry row){
+		auto outer=Scope(this,contexts[context(fn).index].parent);
+		BoundTerm atState(uint id,bool b){return substituteArgument(forwardTransition(fn,id),scalar(outer,arena.boolean(b)));}
+		return TerminalFields(atState(row.seed,row.stop),atState(row.rate,!row.stop),atState(row.weight,!row.stop));
+	}
+	private bool contractingTerminal(TerminalFields fields){
+		Rational r,q; Term literal;
+		return closedRational(fields.rate,r,literal)&&r>=Rational(0)&&r<Rational(1)&&
+			closedRational(fields.weight,q,literal)&&q>=Rational(0);
+	}
+	private BoundTerm terminalResult(BoundTerm fn,TerminalRetry row,TerminalFields fields){
+		auto ctx=context(fields.seed),state=push(ctx,scalarType(Sort.boolean));
+		auto emission=distribution(ctx,BoundOp.distributionScale,[fields.weight,fields.seed]);
+		auto retry=distribution(ctx,BoundOp.distributionRetry,[fields.rate,emission]);
+		uint[] lift; foreach(i;0..depth(ctx)) lift~=i+1;
+		auto done=rename(fields.seed,state,lift),again=rename(retry,state,lift);
+		return inheritHint(fn,lambda(conditional(variable(state,0),row.stop?done:again,row.stop?again:done)));
 	}
 	private struct ReturningCall { uint test,done,input; bool onTrue; }
 	private BoundTerm composedUpdate(BoundTerm step){ return observeUpdate(step,step); }
@@ -7175,21 +7194,31 @@ final class Bindings{
 			return Result(target.id,proof);
 		}
 		Result solveTerminalRetry(BoundTerm kernel,BoundTerm fn,TerminalRetry row,uint depth){
-			auto miss=Result(uint.max,uint.max),ctx=context(kernel),state=push(ctx,scalarType(Sort.boolean));
-			BoundTerm field(uint id,bool b){return substituteArgument(forwardTransition(fn,id),scalar(ctx,arena.boolean(b)));}
-			auto seed=field(row.seed,row.stop),rate=field(row.rate,!row.stop),weight=field(row.weight,!row.stop);
-			if(!atomicSeed(seed.id)) return miss;
-			Rational r,q; Term literal;
-			if(!closedRational(rate,r,literal)||r<Rational(0)||r>=Rational(1)||
-				!closedRational(weight,q,literal)||q<Rational(0)) return miss;
-			auto hr=visit(rate,depth+1),hq=visit(weight,depth+1);
+			auto miss=Result(uint.max,uint.max),fields=terminalFields(fn,row);
+			if(!atomicSeed(fields.seed.id)||!contractingTerminal(fields)) return miss;
+			auto hr=visit(fields.rate,depth+1),hq=visit(fields.weight,depth+1);
+			Rational r,q;
 			if(!nonnegativeReal(hr.output,r)||r>=Rational(1)||!nonnegativeReal(hq.output,q)) return miss;
-			auto emission=distribution(ctx,BoundOp.distributionScale,[weight,seed]);
-			auto retry=distribution(ctx,BoundOp.distributionRetry,[rate,emission]);
-			uint[] lift; foreach(i;0..contexts[ctx.index].length) lift~=i+1;
-			auto done=rename(seed,state,lift),again=rename(retry,state,lift);
-			auto result=inheritHint(fn,lambda(conditional(variable(state,0),row.stop?done:again,row.stop?again:done)));
-			return Result(result.id,emit(BindingRule.distributionTerminalRetry,kernel.id,result.id,hr.proof,hq.proof,seed.id));
+			auto result=terminalResult(fn,row,fields);
+			return Result(result.id,emit(BindingRule.distributionTerminalRetry,kernel.id,result.id,hr.proof,hq.proof,fields.seed.id));
+		}
+		// An unbounded signed series can retain its presentation. Move only
+		// an observer certified to respect its initial empty round.
+		Result observeTerminal(BoundTerm source){
+			auto miss=Result(uint.max,uint.max),n=node(source);
+			bool mass=n.op==BoundOp.distributionMass;
+			uint[] ops;
+			auto call=nodes[mass?observationInput(n.a,ops):n.a];
+			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return miss;
+			auto fn=at(nodes[nodes[call.a].a].a); TerminalRetry row;
+			if(!terminalRetry(fn,row)) return miss;
+			auto input=nodes[call.b];
+			if(input.op==BoundOp.bottom||input.op==BoundOp.scalar&&arena.at(input.data)==arena.boolean(row.stop)) return miss;
+			auto fields=terminalFields(fn,row);
+			if(!atomicSeed(fields.seed.id)||contractingTerminal(fields)) return miss;
+			auto application=apply(terminalResult(fn,row,fields),at(call.b));
+			auto target=mass?observedMass(application,ops):distribution(context(source),BoundOp.distributionDensityAt,[application,at(n.b)]);
+			return Result(target.id,emit(BindingRule.distributionTerminalObservation,source.id,target.id));
 		}
 		// A total moving atom can change position at every iteration while its
 		// mass stays one. Observe the mass before trying to reify its orbit.
@@ -12105,6 +12134,13 @@ final class Bindings{
 					active.set(t.id,false); memo.set(t.id,result); return result;
 				}
 			}
+			if(steps<budget&&(n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
+				auto observed=observeTerminal(t);
+				if(observed.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),observed.proof);
+					return Result(observed.output,uint.max);
+				}
+			}
 			if(steps<budget&&(n.op==BoundOp.distributionKernel||n.op==BoundOp.apply||n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
 				auto ordered=orderedEmission(t);
 				if(ordered.output!=uint.max){
@@ -12208,6 +12244,16 @@ final class Bindings{
 			}
 			// Read the typed source lambda before reducing its body. The Lean
 			// certificate relates that same lambda to the model's affine step.
+			if(n.op==BoundOp.distributionRetry&&steps<budget&&nodes[n.b].op==BoundOp.distributionScale&&
+				!atomicSeed(n.b)&&atomicSeed(nodes[n.b].b)){
+				auto ctx=context(t),emission=nodes[n.b],weight=at(emission.a),z=arena.real_(0);
+				auto accept=primitive(arena.le(z,z),[scalar(ctx,z),weight]);
+				auto base=distribution(ctx,BoundOp.distributionScale,[primitive(arena.abs(z),[weight]),at(emission.b)]);
+				auto target=guard(accept,distribution(ctx,BoundOp.distributionRetry,[at(n.a),base]));
+				++steps; auto proof=emit(BindingRule.distributionRetryEmissionDomain,t.id,target.id);
+				chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+				return Result(target.id,uint.max);
+			}
 			if(n.op==BoundOp.distributionFixed&&steps<budget&&nodes[n.a].op==BoundOp.lambda){
 				auto fn=at(n.a),branch=nodes[node(fn).a];
 				if((branch.op==BoundOp.conditional||branch.op==BoundOp.guard)&&!depends(at(branch.a),0)){
@@ -16866,6 +16912,12 @@ final class Bindings{
 		uint[uint] localKernels;
 		foreach(p;result.proofs){
 			stack~=p.from; stack~=p.to;
+			if(p.rule==BindingRule.distributionTerminalObservation){
+				auto obs=nodes[p.from]; uint[] ops;
+				auto call=nodes[obs.op==BoundOp.distributionMass?observationInput(obs.a,ops):obs.a];
+				auto fn=at(nodes[nodes[call.a].a].a); TerminalRetry row; enforce(terminalRetry(fn,row));
+				auto fields=terminalFields(fn,row); stack~=[fields.seed.id,fields.rate.id,fields.weight.id];
+			}
 			if(p.rule==BindingRule.distributionTerminalRetry) stack~=p.extra;
 			if(p.rule==BindingRule.distributionKernelPointwise){ stack~=p.extra; localKernels[p.from]=p.extra; }
 			if(p.rule==BindingRule.distributionEmissionFailure||p.rule==BindingRule.distributionRateFailure){
@@ -19110,6 +19162,11 @@ final class Bindings{
 						" "~w~" "~capture(shift.ratio)~" (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)";
 					break;
 				}
+				case BindingRule.distributionRetryEmissionDomain:{
+					auto emission=nodes[n.b];
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic.retry_weighted_emission ("~name(n.a)~".eval ξ ρ) ("~
+						name(emission.a)~".eval ξ ρ) ("~name(emission.b)~".eval ξ ρ))"; break;
+				}
 				case BindingRule.distributionKernelReturnAt:{
 					auto id=to!string(n.a)~dimArg~" γ ξ ρ";
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_constant_at (rec"~id~") _ (body"~id~") ("~
@@ -19117,18 +19174,27 @@ final class Bindings{
 						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) k))";
 					break;
 				}
-				case BindingRule.distributionTerminalRetry:{
-					auto fn=at(nodes[n.a].a); TerminalRetry row; enforce(terminalRetry(fn,row));
+				case BindingRule.distributionTerminalRetry,BindingRule.distributionTerminalObservation:{
+					bool observed=p.rule==BindingRule.distributionTerminalObservation,mass=n.op==BoundOp.distributionMass;
+					uint[] ops; BoundNode call;
+					if(observed) call=nodes[mass?observationInput(n.a,ops):n.a];
+					auto kernel=observed?nodes[call.a]:n,fn=at(nodes[kernel.a].a);
+					TerminalRetry row; enforce(terminalRetry(fn,row)); auto fields=terminalFields(fn,row);
 					string value(uint id){return " ("~name(id)~".eval ξ ρ)";}
 					string rational(uint pr){return SourceCertificates.q(arena.number(arena.at(nodes[result.proofs[pr].to].data)).re);}
 					string checked(uint pr){return " ((Binding.Reduction.sound "~proofName(pr)~" ξ ρ).trans (Numeric.calculate_sound ξ n"~
 						to!string(nodes[result.proofs[pr].to].data)~" "~rational(pr)~" rfl))";}
-					enum yes=" (of_decide_eq_true rfl)";
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_terminal_retry "~(row.stop?"true ":"false ")~
-						(row.first?"true":"false")~value(p.extra)~value(result.proofs[p.left].from)~value(result.proofs[p.right].from)~
-						" "~rational(p.left)~" "~rational(p.right)~yes~yes~yes~checked(p.left)~checked(p.right)~" "~admissible(p.extra)~
+					auto law="functionValue_terminal_retry "; string numeric;
+					if(observed) law=mass?"CountableObservation.terminal_retry "~massObserver(ops,true)~" ":"density_terminal_retry"~value(n.b)~" ";
+					else{
+						enum yes=" (of_decide_eq_true rfl)";
+						numeric=" "~rational(p.left)~" "~rational(p.right)~yes~yes~yes~checked(p.left)~checked(p.right);
+					}
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic."~law~(row.stop?"true ":"false ")~(row.first?"true":"false")~
+						value(fields.seed.id)~value(fields.rate.id)~value(fields.weight.id)~numeric~" "~admissible(fields.seed.id)~
 						" (fun k b => "~name(node(fn).a)~".eval ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~
-						"(Binding.Env.cons (a := "~leanType(type(fn))~") (some k) ρ))) (fun _ => rfl) (fun _ => rfl))";
+						"(Binding.Env.cons (a := "~leanType(type(fn))~") (some k) ρ))) (fun _ => rfl) (fun _ => rfl)"~
+						(observed?value(call.b):"")~")";
 					break;
 				}
 				case BindingRule.distributionKernelPointwise:proof=".ofEq (kernel"~to!string(p.from)~dimArg~" γ)"; break;

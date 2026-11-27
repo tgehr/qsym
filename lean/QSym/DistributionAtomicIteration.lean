@@ -380,11 +380,9 @@ theorem fixed_scaled_source (swap : Bool) (r : Option ℝ) (seed : Option (D α)
 
 /-- A missing or negative emission coefficient fails in the first approximation.
 On its nonnegative domain the absolute value is a certified source coefficient. -/
-theorem fixed_weighted_emission (swap : Bool) (r w : Option ℝ) (seed : Option (D α))
-    {f : D α → Option (D α)} (body : ∀ d, f d = retryBody swap false r (scaleValue w seed) d) :
-    fixedValue (some f) = Binding.guardValue (Value.le (some ((0 : ℚ) : ℝ)) w)
+theorem retry_weighted_emission (r w : Option ℝ) (seed : Option (D α)) :
+    retryValue r (scaleValue w seed) = Binding.guardValue (Value.le (some ((0 : ℚ) : ℝ)) w)
       (retryValue r (scaleValue (Value.abs w) seed)) := by
-  rw [fixed_scaled_source swap r _ body]
   cases w with
   | none => exact retry_missing r
   | some w =>
@@ -396,6 +394,12 @@ theorem fixed_weighted_emission (swap : Bool) (r w : Option ℝ) (seed : Option 
       cases seed with
       | none => simpa [Binding.guardValue, Value.le, h, scaleValue] using (retry_missing (α := α) r)
       | some s => simpa [Binding.guardValue, Value.le, h, scaleValue] using (retry_unrepresented r (absent s))
+
+theorem fixed_weighted_emission (swap : Bool) (r w : Option ℝ) (seed : Option (D α))
+    {f : D α → Option (D α)} (body : ∀ d, f d = retryBody swap false r (scaleValue w seed) d) :
+    fixedValue (some f) = Binding.guardValue (Value.le (some ((0 : ℚ) : ℝ)) w)
+      (retryValue r (scaleValue (Value.abs w) seed)) :=
+  (fixed_scaled_source swap r _ body).trans (retry_weighted_emission r w seed)
 
 theorem defined_retry_parameter (r : Option ℝ) {seed : Option (D α)} (hs : Admissible seed) :
     Binding.definedValue (retryValue r seed) =
