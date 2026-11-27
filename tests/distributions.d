@@ -2990,13 +2990,32 @@ private Case[] cases(){
 	Case("KernelHoleCapturedBelow","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard((5<x)∨(x≠5∧p(x)),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). λ(x:{x:ℕ | 6≤x}). Λ(x1:ℝ). 0"),
 	Case("KernelHoleCaptured","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x<5 then p(x) else x≠5,x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
 	Case("KernelHoleUnbounded","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1))","ℕ→Distribution(ℝ)","λ(x:ℕ). undefined(Distribution(ℝ))"),
+	Case("KernelThresholdExclusive","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+1) else δ(n)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:ℕ). Λ(x:ℕ). if n<k then δ(k)[x] else δ(n)[x]"),
+	Case("KernelThresholdInclusive","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then f(n+1) else δ(n)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:ℕ). Λ(x:ℕ). if n≤k then δ(k+1)[x] else δ(n)[x]"),
+	Case("KernelThresholdLessFlip","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k≤n then δ(n) else f(n+1))(4)(1)))","ℝ","4"),
+	Case("KernelThresholdLessEqFlip","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k<n then δ(n) else f(n+1))(4)(1)))","ℝ","5"),
+	Case("KernelThresholdAtExclusive","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+1) else δ(n))(4)(4)))","ℝ","4"),
+	Case("KernelThresholdAtInclusive","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then f(n+1) else δ(n))(4)(4)))","ℝ","5"),
+	Case("KernelThresholdBeyond","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then f(n+1) else δ(n))(4)(8)))","ℝ","8"),
+	Case("KernelThresholdZero","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+1) else δ(n))(0)(0)))","ℝ","0"),
+	Case("KernelThresholdBefore","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then δ(n) else f(3+n))(4)(2)))","ℝ","2"),
+	Case("KernelThresholdSilent","massD((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then δ(n) else f(3+n))(4)(6))","ℝ","0"),
+	Case("KernelThresholdAfter","massD((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k<n then f(n+3) else δ(n))(4)(6))","ℝ","0"),
+	Case("KernelThresholdMissing","defined((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤undefined(ℕ) then f(n+1) else δ(n))(5))","𝔹","false"),
+	Case("KernelThresholdMissingSilent","defined((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if undefined(ℕ)<n then f(3+n) else δ(n))(10))","𝔹","false"),
+	Case("KernelThresholdHigher","λ(h:ℕ→ℕ).(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<h(7) then f(1+n) else δ(n))(0)","(ℕ→ℕ)→Distribution(ℕ)","λ(h:ℕ→ℕ). Λ(x:ℕ). if 0<h(7) then δ(h(7))[x] else δ(0)[x]"),
+	Case("KernelThresholdComputed","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k+2 then f(n+1) else δ(n))(4)(1)))","ℝ","7"),
+	Case("KernelThresholdDensity","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤k then f(n+1) else (Λx.[x≠(n:ℝ)]·λ[x]))(4)(1),5)","ℝ","0"),
+	Case("KernelThresholdRegular","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤k then f(n+1) else (Λx.[x≠(n:ℝ)]·λ[x]))(4)(1),6)","ℝ","1"),
+	Case("KernelThresholdSkip","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+2) else δ(n)","ℕ→ℕ→Distribution(ℕ)"),
+	Case("KernelThresholdStateDependent","λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<h(n) then f(n+1) else δ(n)","(ℕ→ℕ)→ℕ→Distribution(ℕ)"),
 	Case("KernelHitSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5 then δ(5)[x] else 0"),
 	Case("KernelHitBefore","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1))(2)","Distribution(ℝ)","δ((5:ℝ))"),
 	Case("KernelHitAt","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1))(5))","ℝ","1"),
 	Case("KernelHitAbove","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1))(6))","ℝ","0"),
 	Case("KernelHitBillion","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1000000000 then δ(7) else f(n+1))(0))","ℝ","1"),
 	Case("KernelHitBoundary","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 3≤n∧n≤3 then δ((n:ℝ)) else f(n+1))(1)","Distribution(ℝ)","δ((3:ℝ))"),
-	Case("KernelHitTail","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else δ((n:ℝ))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5 then δ(5)[x] else δ((n:ℝ))[x]"),
+	Case("KernelHitTail","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else δ((n:ℝ))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤4 then δ(5)[x] else δ((n:ℝ))[x]"),
 	Case("KernelHitTailBelow","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else δ((n:ℝ)))(0)","Distribution(ℝ)","δ((5:ℝ))"),
 	Case("KernelHitTailAbove","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else δ((n:ℝ)))(8)","Distribution(ℝ)","δ((8:ℝ))"),
 	Case("KernelHitTailSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else scaleD(-2,δ((n:ℝ))))(0))","ℝ","-2"),
@@ -3909,9 +3928,12 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
-		if(c.name=="KernelHitBefore"||c.name=="KernelHitTailBelow"||c.name=="KernelHitCaptured"||c.name=="KernelHitBillion")
+		if(c.name=="KernelThresholdInclusive"||c.name=="KernelThresholdHigher"||c.name=="KernelHitTailBelow"||
+				c.name=="KernelHitCaptured"||c.name=="KernelReturnSigned"||c.name=="KernelReturnPuncture")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_comparison ")>=0,c.name~" counter comparison");
+		if(c.name=="KernelHitBefore"||c.name=="KernelHitBillion")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cut ")>=0,c.name~" first reachable return");
-		if(c.name=="KernelReturnHere"||c.name=="KernelReturnSigned"||c.name=="KernelReturnPuncture"||c.name=="KernelReturnPastTest")
+		if(c.name=="KernelReturnHere"||c.name=="KernelReturnPastTest")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_return ")>=0,c.name~" return domain");
 		if(c.name=="KernelReturnUnknown") enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&text.indexOf("μ(")>=0,c.name);
 		if(c.name=="KernelHoleUnbounded"||c.name=="KernelBoundedHigherCap"||c.name=="KernelBoundedChoice"||c.name=="KernelBoundedOr")
