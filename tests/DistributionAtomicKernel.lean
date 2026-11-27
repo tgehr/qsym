@@ -187,6 +187,30 @@ theorem flip_missing_after_zero :
   rw [flip_orbit obs 0 le_rfl, orbitSeries, obs.natSum]
   exact QSym.Summation.undefined_term norm _ 1 rfl
 
+-- Moving the recursive call to the other state is equivalent at the level of
+-- distributions, including when a missing observer only sees a zero-weight visit.
+private def flipFunction (r : ℝ) :=
+  functionValue (some (fun k => some (fun b : Bool =>
+    addValue (diracValue (some b)) (scaleValue (some r) (k (!b))))))
+
+theorem flip_function (r : ℝ) : (flipFunction r).bind (· false) = fixedValue (some (flipBody r)) := by
+  let row := fun b : Bool => fun d : D Bool => addValue (diracValue (some b))
+    (scaleValue (some r) (bindValue (some d) (some fun z => diracValue (some (!z)))))
+  have h := (Transport.bind (fun z : Bool => diracValue (some (!z)))).functionValue_fixed
+    (fun b => diracValue (some b)) (some r) Bool.not (fun _ => rfl)
+    (f := fun k => some (fun b => addValue (diracValue (some b)) (scaleValue (some r) (k (!b)))))
+    (fun _ => rfl) (row := row) (fun _ _ => rfl)
+  exact congrArg (fun v : Option (Bool → Option (D Bool)) => v.bind (· false)) h
+
+theorem flip_function_missing_after_zero :
+    massValue (weightValue (some (fun b => if b then none else some 1)) ((flipFunction 0).bind (· false))) = none :=
+  by rw [flip_function]; exact flip_missing_after_zero
+
+#qsym_check_axioms functionValue_strict
+#qsym_check_axioms Transport.kernelValueAt_fixed
+#qsym_check_axioms Transport.functionValue_fixed
+#qsym_check_axioms functionValue_shift
+#qsym_check_axioms flip_function_missing_after_zero
 #qsym_check_axioms probe_realizeChain_limit
 #qsym_check_axioms flip_mass
 #qsym_check_axioms flip_missing_after_zero

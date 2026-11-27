@@ -10,11 +10,35 @@ open scoped ENNReal Classical
 def shiftEmission (weighted : Bool) (p : Option ℝ) (a : Option ℕ) : Option (D ℕ) :=
   if weighted then scaleValue p (diracValue a) else diracValue a
 
-def shiftKernel (left : Bool) (stride i : ℕ) : Option (D ℕ) := diracValue
-  (if left then Functions.addN.apply (some stride) (some i) else Functions.addN.apply (some i) (some stride))
+def shiftInput (left : Bool) (stride i : ℕ) : Option ℕ :=
+  if left then Functions.addN.apply (some stride) (some i) else Functions.addN.apply (some i) (some stride)
+
+def shiftKernel (left : Bool) (stride i : ℕ) : Option (D ℕ) := diracValue (shiftInput left stride i)
 
 def shiftBody (weighted left : Bool) (p r : Option ℝ) (a : Option ℕ) (stride : ℕ) (d : D ℕ) :=
   addValue (shiftEmission weighted p a) (scaleValue r (bindValue (some d) (some (shiftKernel left stride))))
+
+theorem functionValue_shift (weighted left : Bool) (w r : Option ℝ) (stride : ℕ)
+    {f : (ℕ → Option (D ℕ)) → Option (ℕ → Option (D ℕ))}
+    (source : ∀ k, f k = some (fun x => addValue (shiftEmission weighted w (some x))
+      (scaleValue r ((shiftInput left stride x).bind k)))) :
+    functionValue (some f) = some (fun x => fixedValue (some (shiftBody weighted left w r (some x) stride))) := by
+  let b := fun x => shiftEmission weighted w (some x)
+  let next := fun x => x+stride
+  have input (x : ℕ) : shiftInput left stride x = some (next x) := by
+    cases left <;> simp [shiftInput, next, Functions.addN, Function2.apply, Nat.add_comm]
+  have move (x : ℕ) : bindValue (b x) (some (shiftKernel left stride)) = b (next x) := by
+    cases weighted with
+    | false => exact congrArg diracValue (input x)
+    | true =>
+      cases w with
+      | none => rfl
+      | some w =>
+        change scaleValue (some w) (diracValue (shiftInput left stride x)) = _
+        rw [input]; rfl
+  apply (Transport.bind _).functionValue_fixed b r next move _ (fun _ _ => rfl)
+  intro k
+  simpa only [input, Option.some_bind] using source k
 
 def ShiftIndex (a : Option ℕ) (stride : ℕ) (index : ℕ → Option ℕ) : Prop :=
   ∀ i, index i = a.map (fun v => v+i*stride)
@@ -65,7 +89,7 @@ theorem CountableObservation.nat_shift_real {o : Option (D ℕ) → Option ℝ} 
       | false => exact ⟨_, rfl, by simpa [m] using Represents.dirac i, visited_dirac i⟩
       | true => exact ⟨_, rfl, (Represents.dirac i).scale (r := w) hw, by simp [m]⟩
     have kernel (i : ℕ) : shiftKernel left stride i = some (.dirac (next i)) := by
-      cases left <;> simp [shiftKernel, next, Functions.addN, Function2.apply, diracValue, Nat.add_comm]
+      cases left <;> simp [shiftKernel, shiftInput, next, Functions.addN, Function2.apply, diracValue, Nat.add_comm]
     have move (i : ℕ) (_ : i ∈ (Set.univ : Set ℕ)) :
         bindValue (b i) (some (shiftKernel left stride)) = b (next i) := by
       cases weighted with

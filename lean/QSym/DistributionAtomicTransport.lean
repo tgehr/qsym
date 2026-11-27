@@ -89,6 +89,40 @@ theorem Transport.fixed_stages {push : Option (D α) → Option (D α)} (hp : Tr
   | zero => rfl
   | succ n ih => rw [iterateBody, ih, lift, hp.orbit_stages b r next states closed move n hx]; rfl
 
+/-- Transport commutes with the whole source chain, so the reified distribution
+agrees even for observations that distinguish visits with zero weight. -/
+theorem Transport.kernelValueAt_fixed {push : Option (D α) → Option (D α)} (hp : Transport push)
+    (b : ι → Option (D α)) (r : ℝ) (next : ι → ι) (states : Set ι) (closed : Set.MapsTo next states states)
+    (move : ∀ a ∈ states, push (b a) = b (next a)) {x : ι} (hx : x ∈ states)
+    {f : D α → Option (D α)} (body : ∀ d, f d = addValue (b x) (scaleValue (some r) (push (some d)))) :
+    kernelValueAt (orbitBody b (fun _ => r) next) x = fixedValue (some f) :=
+  congrArg limitValue (funext fun n => (hp.fixed_stages b r next states closed move hx body n).symm)
+
+theorem Transport.functionValue_fixed {push : Option (D α) → Option (D α)} (hp : Transport push)
+    (b : ι → Option (D α)) (r : Option ℝ) (next : ι → ι) (move : ∀ x, push (b x) = b (next x))
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => addValue (b x) (scaleValue r (k (next x)))))
+    {row : ι → D α → Option (D α)}
+    (step : ∀ x d, row x d = addValue (b x) (scaleValue r (push (some d)))) :
+    functionValue (some f) = some (fun x => fixedValue (some (row x))) := by
+  let p : Recursion.Program ι (D α) (D α) :=
+    .binary addValue (fun _ => rfl) add_none_right (.constant b)
+      (.unary (scaleValue r) (scale_none_right r) (.call (.constant (fun x => some (next x)))))
+  have noReturn (x : ι) : p.eval (fun _ => none) x = none := by
+    change addValue (b x) (scaleValue r none) = none
+    rw [scale_none_right, add_none_right]
+  rw [functionValue_strict p f source noReturn]
+  apply congrArg some
+  funext x
+  cases r with
+  | none =>
+    have missing (v : Option (D α)) : addValue (b x) (scaleValue none v) = none := add_none_right _
+    exact (limitValue_missing (n := 1) (v := fun n => iterateKernel (fun k y => p.eval k y) n x)
+      (missing _)).trans (fixed_missing (n := 1) ((step x .zero).trans (missing _))).symm
+  | some r =>
+    exact hp.kernelValueAt_fixed b r next Set.univ (fun _ _ => Set.mem_univ _)
+      (fun a _ => move a) (Set.mem_univ x) (step x)
+
 theorem Represents.finite_visits {d : D α} {w : Weights α} (p : Represents d w) : (visited d).Finite := by
   induction p with
   | zero => simp
