@@ -16,6 +16,7 @@ import QSym.DistributionCauchy
 import QSym.DistributionSymbolicPolynomial
 import QSym.DistributionGaussianSymbolic
 import QSym.DistributionCoordinateDomain
+import QSym.DistributionEmbeddedBounds
 import QSym.DistributionMissingOutput
 import QSym.DistributionUniformSlope
 import QSym.DistributionCoordinateGridMass

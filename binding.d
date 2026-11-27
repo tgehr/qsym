@@ -4217,41 +4217,51 @@ final class Bindings{
 			if(auto hit=id in signs) return *hit;
 			signs[id]=Evidence.init;
 			auto n=nodes[id];
+			bool rational=type(at(id))==scalarType(Sort.rational);
 			Evidence e;
 			string law,args;
 			if(n.op==BoundOp.scalar){
 				auto t=arena.at(n.data); Rational q; Term term;
-				if(arena.sort(t)!=Sort.real_) return e;
+				if(arena.sort(t)!=Sort.real_&&!rational) return e;
 				if(arena.isNumber(t)) q=arena.number(t).re;
 				else if(!calculatedConstants||!closedRational(at(id),q,term)) return e;
 				if(q<Rational(0)) return e;
 				e.sign=q.zero?Sign.nonnegative:Sign.positive;
 				if(cert !is null){
 					auto v=cert.q(q),strict=q.zero?"false":"true";
-					law="constant"; args=strict~" "~cert.atPoint(id,Rational(0))~" "~v~" (of_decide_eq_true rfl) "~cert.numericProof(id,Rational(0),v);
+					law=rational?"rationalConstant":"constant"; args=strict~" "~cert.atPoint(id,Rational(0))~" "~v~" (of_decide_eq_true rfl) "~cert.numericProof(id,Rational(0),v);
 				}
 			}else if(n.op==BoundOp.primitive){
 				auto op=arena.view(arena.at(n.data));
-				if(op.op==Op.builtin&&(op.value==Builtin.expR||op.value==Builtin.coshR)){
+				bool call(Builtin f){ return op.op==Op.builtin&&op.value==f; }
+				bool sum=op.op==Op.add||call(Builtin.addQ),product=op.op==Op.mul||call(Builtin.mulQ);
+				if(call(Builtin.castQR)){
+					// The child already certifies its image in ℝ.
+					e=lower(n.a,depth+1);
+				}else if(call(Builtin.castZQ)&&primitiveOp(n.a,Op.builtin)&&arena.view(arena.at(nodes[n.a].data)).value==Builtin.castNZ){
+					e.sign=Sign.nonnegative; law="natural";
+					if(cert !is null) args=cert.functionAt(nodes[n.a].a);
+				}else if(call(Builtin.expR)||call(Builtin.coshR)){
 					e.sign=Sign.positive; law=op.value==Builtin.expR?"exp":"cosh";
 					if(cert !is null) args=cert.functionAt(n.a);
-				}else if(op.op==Op.mask){
+				}else if(!rational&&op.op==Op.mask){
 					auto a=lower(n.b,depth+1);
 					if(a.sign!=Sign.unknown){
 						e.sign=Sign.nonnegative; law="mask";
 						if(cert !is null) args=cert.functionAt(n.a)~" "~a.proof;
 					}
-				}else if(op.op==Op.abs){
+				}else if(!rational&&op.op==Op.abs){
 					e.sign=Sign.nonnegative; law="abs";
 					if(cert !is null) args=cert.functionAt(n.a);
-				}else if(op.op==Op.add||op.op==Op.mul){
+				}else if(sum||product){
 					auto a=lower(n.a,depth+1),b=lower(n.b,depth+1);
 					if(a.sign!=Sign.unknown&&b.sign!=Sign.unknown){
-						bool pos=op.op==Op.add?a.sign==Sign.positive||b.sign==Sign.positive:a.sign==Sign.positive&&b.sign==Sign.positive;
-						e.sign=pos?Sign.positive:Sign.nonnegative;law=op.op==Op.add?"add":"mul";
+						bool pos=sum?a.sign==Sign.positive||b.sign==Sign.positive:a.sign==Sign.positive&&b.sign==Sign.positive;
+						e.sign=pos?Sign.positive:Sign.nonnegative;
+						law=rational?(sum?"rationalAdd":"rationalMul"):(sum?"add":"mul");
 						if(cert !is null) args=a.proof~" "~b.proof;
 					}
-				}else if(op.op==Op.pow){
+				}else if(!rational&&op.op==Op.pow){
 					auto a=lower(n.a,depth+1);
 					if(a.sign!=Sign.unknown){
 						law="pow";e.sign=a.sign;
@@ -4260,21 +4270,24 @@ final class Bindings{
 						law="evenPow";e.sign=Sign.nonnegative;
 						if(cert !is null) args=cert.functionAt(n.a)~" "~to!string(op.value)~" rfl";
 					}
-				}else if(op.op==Op.inv||op.op==Op.builtin&&op.value==Builtin.sqrtR){
+				}else if(op.op==Op.inv||call(Builtin.invQ)||call(Builtin.sqrtR)){
 					auto a=lower(n.a,depth+1);
-					if(a.sign==Sign.positive){
-						e.sign=Sign.positive;law=op.op==Op.inv?"inv":"sqrt";
+					if(a.sign==Sign.positive||a.sign==Sign.nonnegative&&!call(Builtin.sqrtR)){
+						e.sign=Sign.positive;
+						law=call(Builtin.sqrtR)?"sqrt":rational?"rationalInv":a.sign==Sign.positive?"inv":"invNonneg";
 						if(cert !is null) args=a.proof;
 					}
 				}
 			}
-			if(coordinateAxis&&n.op==BoundOp.primitive&&e.sign!=Sign.positive){
+			if(coordinateAxis&&!rational&&n.op==BoundOp.primitive&&e.sign!=Sign.positive){
 				auto polynomial=centered(id,e.sign);
 				if(polynomial.sign!=Sign.unknown) return signs[id]=polynomial;
 			}
-			if(cert !is null&&e.sign!=Sign.unknown){
+			if(cert !is null&&e.sign!=Sign.unknown&&!e.proof.length){
 				auto strict=e.sign==Sign.positive?"true ":"false ";
-				e.proof=cert.save(ns~"Lower "~strict~cert.functionAt(id),"("~ns~"Lower."~law~" "~args~")");
+				auto family=cert.functionAt(id);
+				if(rational) family="("~ns~"Lower.ofRat "~family~")";
+				e.proof=cert.save(ns~"Lower "~strict~family,"("~ns~"Lower."~law~" "~args~")");
 			}
 			return signs[id]=e;
 		}

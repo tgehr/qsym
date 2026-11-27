@@ -3691,6 +3691,24 @@ private Case[] cases(){
 	Case("PrintReciprocalPole","defined((λ(i:ℕ).(((i:ℚ)⁻¹)*5*((i+4+2):ℚ)⁻¹:ℝ))(0))","𝔹","false"),
 	Case("PrintReciprocalZero","(λ(i:ℕ).(((i:ℚ)⁻¹)*0*((i+4+2):ℚ)⁻¹:ℝ))(0)","ℝ","undefined(ℝ)"),
 	Case("PrintReciprocalMasked","λ(i:ℕ).([i=0]·(((i:ℚ)⁻¹)*5*((i+4+2):ℚ)⁻¹):ℝ)","ℕ→ℝ","λ(i:{i:ℕ | i≠0}). [i=0]·(5/6·0⁻¹)"),
+	Case("ExitWeightAtom","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1/20"),
+	Case("ExitWeightStart","massD(weightD(λ(z:ℝ).[z=0],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1/2"),
+	Case("ExitWeightOrigin","massD(weightD(λ(z:ℝ).[z=4],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(4)))","ℝ","1/6"),
+	Case("ExitWeightShifted","massD(weightD(λ(z:ℝ).[z=7],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(3)))","ℝ","1/18"),
+	Case("ExitWeightOffPath","massD(weightD(λ(z:ℝ).[z=3/2],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","0"),
+	Case("ExitWeightSymbolic","λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ→ℝ","λ(x:ℝ). ([x=floorN(x)]·((floorN(x)+1)⁻¹·(floorN(x)+2)⁻¹):ℝ)"),
+	Case("ExitWeightMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0))","ℝ","∑(i:ℕ). ((i+1)⁻¹·(i+2)⁻¹:ℝ)"),
+	Case("ExitWeightMassShift","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(4))","ℝ","∑(i:ℕ). (5·(i+4+1)⁻¹·(i+4+2)⁻¹:ℝ)"),
+	Case("ExitWeightDensityHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0),3)","ℝ","undefined(ℝ)"),
+	Case("ExitWeightDensityZero","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0),3/2)","ℝ","0"),
+	Case("ExitWeightLarge","massD(weightD(λ(z:ℝ).[z=1000000000],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1/1000000003000000002"),
+	Case("ExitWeightPole","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/n:ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","undefined(ℝ)"),
+	Case("ExitWeightPassedPole","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/n:ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(1)))","ℝ","1/6"),
+	Case("ExitWeightMixture","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD((1/(n+2):ℝ),δ((n+1:ℝ)))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","2/15"),
+	Case("ExitWeightAdded","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD(((1/(n+2)+1/(n+2)):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1/10"),
+	Case("ExitWeightProduct","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD(((1/(n+2)*(n+1)):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1/5"),
+	Case("ExitWeightRealSquareInv","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(scaleD((n^2)⁻¹,δ((n:ℝ))),scaleD(1/2,f(n+1))))(1)))","ℝ","1/36"),
+	Case("ExitWeightNegative","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((-1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","∫dz [z=3]·((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). ((-(n+2)⁻¹:ℝ))·δ((n:ℝ))[x]+(scaleD(((n+1)·(n+2)⁻¹:ℝ),f(n+1)))[x])(0))[z]"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4381,6 +4399,9 @@ private void run(string directory){
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
 		import std.string:indexOf;
+		if(c.name=="ExitWeightAtom")
+			enforce(certificate.indexOf("Grid.Lower.natural ")>=0&&certificate.indexOf("Grid.Lower.rationalInv ")>=0&&
+				certificate.indexOf("Distribution.Atomic.reduce_enumerated_quotient ")>=0,c.name);
 		if(c.name=="EmbeddedQuotientRise"||c.name=="EmbeddedQuotientSwapped"||c.name=="EmbeddedQuotientReparsed")
 			enforce(certificate.indexOf("Distribution.Atomic.cast_quotient ")>=0&&
 				certificate.indexOf("Distribution.Atomic.reduce_enumerated_quotient ")>=0,c.name);
