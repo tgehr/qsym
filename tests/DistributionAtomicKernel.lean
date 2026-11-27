@@ -211,6 +211,15 @@ theorem flip_missing_after_zero :
 #qsym_check_axioms kernel_lfp_visits
 #qsym_check_axioms kernelModelAt_on
 #qsym_check_axioms kernelValueAt_pointwise
+#qsym_check_axioms functionValue_local
+#qsym_check_axioms functionValue_local_source
+#qsym_check_axioms complete_stabilizes
+#qsym_check_axioms localValue_const
+#qsym_check_axioms localValue_strict
+#qsym_check_axioms localValue_choice
+#qsym_check_axioms localValue_seq
+#qsym_check_axioms localValue_conditional
+#qsym_check_axioms localValue_guard
 #qsym_check_axioms walk_limit
 #qsym_check_axioms walk_weight
 #qsym_check_axioms walk_visits
