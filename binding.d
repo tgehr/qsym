@@ -717,9 +717,9 @@ final class Bindings{
 		bool swapped,offsetFirst,addendFirst; RealIndexShape shape;
 	}
 	// The equality tests the real image of an index. On natural indices the
-	// square can occur on either side of the cast. Finite ranges also admit
-	// a captured natural offset inside the encoding.
-	private bool realSelection(BoundTerm fn,bool finite,out RealSelection s){
+	// square can occur on either side of the cast, with a captured natural
+	// offset inside the encoding.
+	private bool realSelection(BoundTerm fn,out RealSelection s){
 		auto root=node(fn).a;
 		if(!primitiveOp(root,Op.mask)) return false;
 		auto row=nodes[root],pred=nodes[row.a];
@@ -751,7 +751,7 @@ final class Bindings{
 				s.shape=RealIndexShape.naturalSquare; axis=nodes[axis].a;
 				if(axis==i.id) return true;
 			}
-			if(!finite||!builtin(axis,Builtin.addN)) return false;
+			if(!builtin(axis,Builtin.addN)) return false;
 			auto add=nodes[axis];
 			s.offsetFirst=add.b==i.id;
 			if(!s.offsetFirst&&add.a!=i.id) return false;
@@ -787,7 +787,7 @@ final class Bindings{
 	private BoundTerm selectRealIndex(BoundTerm fn,BoundTerm count,out bool swapped){
 		RealSelection s;
 		bool finite=count!=BoundTerm.init;
-		if(!realSelection(fn,finite,s)) return BoundTerm.init;
+		if(!realSelection(fn,s)) return BoundTerm.init;
 		swapped=s.swapped;
 		auto row=nodes[node(fn).a],query=at(s.query),input=query;
 		auto zero=arena.real_(0),nat=arena.natural_(0);
@@ -815,14 +815,14 @@ final class Bindings{
 	private struct RowFactor{ uint id; bool left; }
 	// Follow strict multiplication down to a single index mask. The path is
 	// recorded from its innermost factor outwards, in multiplication order.
-	private uint selectedFactors(uint root,bool finite,ref RowFactor[] factors){
+	private uint selectedFactors(uint root,ref RowFactor[] factors){
 		Table!(uint,bool) seen;
 		uint find(uint id){
 			if(seen.get(id,false)) return uint.max;
 			seen.set(id,true);
 			if(primitiveOp(id,Op.mask)){
 				RealSelection selection;
-				return realSelection(lambda(at(id)),finite,selection)?id:uint.max;
+				return realSelection(lambda(at(id)),selection)?id:uint.max;
 			}
 			if(!primitiveOp(id,Op.mul)) return uint.max;
 			auto n=nodes[id];
@@ -834,13 +834,13 @@ final class Bindings{
 		}
 		return find(root);
 	}
-	private BoundTerm totalSelectedRow(BoundTerm fn,bool finite,ref ScalarDomain[] checks,out uint witness){
+	private BoundTerm totalSelectedRow(BoundTerm fn,ref ScalarDomain[] checks,out uint witness){
 		auto root=node(fn).a;
 		if(type(at(root))!=scalarType(Sort.real_)||!primitiveOp(root,Op.mul)) return BoundTerm.init;
 		auto index=type(variable(context(at(root)),0));
 		if(index!=scalarType(Sort.natural)&&index!=scalarType(Sort.integer)) return BoundTerm.init;
 		RowFactor[] factors;
-		auto mask=selectedFactors(root,finite,factors);
+		auto mask=selectedFactors(root,factors);
 		if(mask==uint.max) return BoundTerm.init;
 		auto m=nodes[mask],times=arena.at(nodes[root].data);
 		BoundTerm coefficient;
@@ -889,7 +889,7 @@ final class Bindings{
 			d.mask=primitiveOp(other,Op.mask);
 			if(d.mask){
 				RealSelection selector;
-				if(count!=BoundTerm.init&&!realSelection(lambda(at(other)),true,selector)) continue;
+				if(count!=BoundTerm.init&&!realSelection(lambda(at(other)),selector)) continue;
 			}else if(nodes[other].op!=BoundOp.scalar||arena.at(nodes[other].data)!=arena.real_(0)) continue;
 			d.power=coef; d.other=other; d.token=dropIndex(at(nodes[coef].a)).id; d.right=right;
 			return true;
@@ -12043,7 +12043,7 @@ final class Bindings{
 				// Select before scalar normalization changes the source equality
 				// or a short literal range expands its individual visits.
 				uint witness; bool finite=n.op==BoundOp.finiteSum;
-				auto row=totalSelectedRow(at(n.a),finite,scalarDomains,witness);
+				auto row=totalSelectedRow(at(n.a),scalarDomains,witness);
 				if(row!=BoundTerm.init){
 					auto count=finite?at(n.b):BoundTerm.init,masked=finite?finiteSum(row,count):summation(row);
 					bool swapped;
@@ -13109,7 +13109,7 @@ final class Bindings{
 				else{
 					auto row=nodes[nodes[current.a].a];
 					RealSelection inner;
-					if(boundedMask(row)&&realSelection(lambda(at(row.b)),true,inner))
+					if(boundedMask(row)&&realSelection(lambda(at(row.b)),inner))
 						next=boundedRange(at(current.a),rule,extra);
 				}
 			}
@@ -17780,7 +17780,7 @@ final class Bindings{
 					auto root=nodes[n.a].a,mask=nodes[nodes[nodes[p.to].a].a];
 					bool finite=n.op==BoundOp.finiteSum,natural=naturalIndex(n.a);
 					auto indexType=natural?".scalar .natural":".scalar .integer",indexName=natural?"ℕ":"ℤ",field=natural?"natural":"integer";
-					RowFactor[] factors; auto original=nodes[selectedFactors(root,finite,factors)];
+					RowFactor[] factors; auto original=nodes[selectedFactors(root,factors)];
 					string atIndex(uint id){return " ("~name(id)~".eval ξ (Binding.Env.cons (a := "~indexType~") (some i) ρ))";}
 					string column(uint id){return " (fun i : "~indexName~" =>"~atIndex(id)~")";}
 					string law;
@@ -17815,7 +17815,7 @@ final class Bindings{
 				case BindingRule.sumRealIndex:{
 					bool finite=n.op==BoundOp.finiteSum,natural=naturalIndex(n.a);
 					RealSelection s;
-					enforce(realSelection(at(n.a),finite,s),"missing real index equality");
+					enforce(realSelection(at(n.a),s),"missing real index equality");
 					auto sort=elementSort(types[n.type]),index=pool.view(type(at(n.a))).fields[0],ity=natural?"ℕ":"ℤ";
 					auto env="(Binding.Env.cons (a := "~leanType(index)~") (some i) ρ)";
 					string atIndex(uint id){ return name(id)~".eval ξ "~env; }
@@ -17825,13 +17825,12 @@ final class Bindings{
 					auto form=natural?"real_N ":"real_Z ";
 					if(s.shape!=RealIndexShape.linear)
 						form="chart_N Summation.NaturalIndexMap."~(s.shape==RealIndexShape.realSquare?"square ":"squareNat ");
-					string law;
-					if(finite){
-						auto shift=s.offset!=uint.max;
-						law="Summation."~(shift?"range_shifted_":"range_")~form~swap~(shift?" "~to!string(s.offsetFirst):"")~
-							" "~f~" "~value(s.query)~(shift?" "~value(s.offset):"")~" "~value(n.b);
-					}else law="Summation.select_"~form~weight~
-						(sort==Sort.natural?" Summation.nat_weight_zero ":" norm_zero ")~swap~" "~f~" "~value(s.query);
+					bool shift=s.offset!=uint.max;
+					auto selection=finite?"range_":"select_";
+					if(shift&&!finite&&s.shape==RealIndexShape.linear) form="chart_N Summation.NaturalIndexMap.identity ";
+					auto law="Summation."~selection~(shift?"shifted_":"")~form~
+						(finite?"":weight~(sort==Sort.natural?" Summation.nat_weight_zero ":" norm_zero "))~swap~
+						(shift?" "~to!string(s.offsetFirst):"")~" "~f~" "~value(s.query)~(shift?" "~value(s.offset):"")~(finite?" "~value(n.b):"");
 					if(s.addend!=uint.max){
 						auto observe=finite?"Summation.rangeValue (some v) "~value(n.b):"Summation.value "~weight~" (some v)";
 						auto eq="(funext (fun i : "~ity~" => Summation.mask_addend "~to!string(s.addendFirst)~
