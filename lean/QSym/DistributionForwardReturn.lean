@@ -116,6 +116,24 @@ theorem functionValue_forward_return (b : Bool) (test : ι → Option Bool)
 private def forwardingGuard (b : Bool) (p : Binding.Expr Γ (.scalar .bool)) : Binding.Expr Γ (.scalar .bool) :=
   if b then .unary Value.not p else p
 
+/-- If every successor forwards, the same certificate covers every state
+where the current row chooses to forward, even when its test can be missing. -/
+theorem return_closed_after (b : Bool) (test later : Binding.Expr (a :: Γ) (.scalar .bool))
+    (after : Binding.Reduction (.lam (.unary Binding.holdsValue (forwardingGuard b later))) (.lam (.scalar (.bool true)))) :
+    Binding.Reduction (.lam (.conditional (.unary Binding.holdsValue (forwardingGuard b test))
+      (.unary Binding.holdsValue (forwardingGuard b later)) (.scalar (.bool true)))) (.lam (.scalar (.bool true))) := by
+  apply Binding.Reduction.ofEq
+  intro ξ ρ
+  apply congrArg some
+  funext x
+  have h := congrFun (Option.some.inj (Binding.Reduction.sound after ξ ρ)) x
+  change Binding.holdsValue ((forwardingGuard b later).eval ξ (ρ.cons (some x))) = some true at h
+  change Binding.conditionalValue (Binding.holdsValue ((forwardingGuard b test).eval ξ (ρ.cons (some x))))
+    (Binding.holdsValue ((forwardingGuard b later).eval ξ (ρ.cons (some x)))) (some true) = some true
+  rw [h]
+  simp only [Binding.holdsValue, Binding.conditionalValue, Option.some_bind]
+  split <;> rfl
+
 private theorem closed_check (b : Bool) (a z : Option Bool)
     (test : Binding.conditionalValue (Binding.holdsValue (if b then Value.not a else a))
       (Binding.holdsValue (if b then Value.not z else z)) (some true) = some true)
