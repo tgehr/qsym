@@ -3713,7 +3713,7 @@ private Case[] cases(){
 	Case("DecreasingPairRational","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℚ)","ℚ","1"),
 	Case("DecreasingPairShift","∑(i:ℕ).((i+4+1)⁻¹*5*(i+4+2)⁻¹:ℝ)","ℝ","1"),
 	Case("DecreasingPairSigned","∑(i:ℕ).((-3)*(i+2)⁻¹*(i+3)⁻¹:ℚ)","ℚ","-3/2"),
-	Case("DecreasingPairHalf","∑(i:ℕ).(((i:ℝ)+1/2)⁻¹*((i:ℝ)+3/2)⁻¹)","ℝ","∑(i:ℕ). guard(i≠-1/2∧i≠-3/2,((i+1/2)⁻¹·(i+3/2)⁻¹:ℝ))"),
+	Case("DecreasingPairHalf","∑(i:ℕ).(((i:ℝ)+1/2)⁻¹*((i:ℝ)+3/2)⁻¹)","ℝ","2"),
 	Case("DecreasingPairStride","∑(i:ℕ).((2*i+1)⁻¹*(2*i+3)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((2·i+1)⁻¹·(2·i+3)⁻¹:ℝ)"),
 	Case("DecreasingPairProduct","∑(i:ℕ).(((i+1)*(i+2))⁻¹:ℝ)","ℝ","1"),
 	Case("DecreasingPairSquaredDenominator","∑(i:ℕ).((((i:ℝ)^2+3*i+2))⁻¹)","ℝ","∑(i:ℕ). ((3·i+i^2+2)⁻¹:ℝ)"),
@@ -3739,6 +3739,21 @@ private Case[] cases(){
 	Case("StatePositiveStartBeyond","(λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k))))(4)","ℝ","0"),
 	Case("StatePositiveExitAt","(λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k)))(4)","ℝ","1"),
 	Case("StatePositiveRealHistory","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD((n+2)*(n+1)⁻¹,f(n+1))))(0)))","ℝ","4"),
+	Case("PositiveBoundHalf","λ(i:ℕ).nonzeroQ((i:ℚ)+1/2)","ℕ→𝔹","λ(i:ℕ). true"),
+	Case("PositiveBoundCast","λ(i:ℕ).nonzeroR((i:ℝ)+3/2)","ℕ→𝔹","λ(i:ℕ). true"),
+	Case("PositiveBoundRationalTest","λ(i:ℕ).i≠-17/3","ℕ→𝔹","λ(i:ℕ). true"),
+	Case("PositiveBoundPartial","λ(h:ℕ→ℕ).nonzeroQ((h(0):ℚ)+1/2)","(ℕ→ℕ)→𝔹","λ(h:{h:ℕ→ℕ | (0∈domain(h))}). true"),
+	Case("PositiveBoundMissing","(λ(h:ℕ→ℕ).nonzeroQ((h(0):ℚ)+1/2))(λ(n:ℕ).undefined(ℕ))","𝔹","undefined(𝔹)"),
+	Case("PositiveBoundPresent","(λ(h:ℕ→ℕ).nonzeroQ((h(0):ℚ)+1/2))(λ(n:ℕ).0)","𝔹","true"),
+	Case("PositiveBoundEven","λ(x:ℝ).nonzeroR(x^2+1)","ℝ→𝔹","λ(x:ℝ). true"),
+	Case("PositiveBoundReciprocal","λ(x:ℝ).nonzeroR((x^2)⁻¹)","ℝ→𝔹","λ(x:{x:ℝ | x≠0}). true"),
+	Case("PositiveBoundPole","(λ(x:ℝ).nonzeroR((x^2)⁻¹))(0)","𝔹","undefined(𝔹)"),
+	Case("PositiveBoundPossibleZero","λ(i:ℕ).i≠1/2+1/2","ℕ→𝔹","λ(i:ℕ). i≠1"),
+	Case("PositiveBoundZeroAtOne","(λ(i:ℕ).i≠1/2+1/2)(1)","𝔹","false"),
+	Case("PositiveBoundFractionSum","∑(i:ℕ).((i+1/2)⁻¹*(i+3/2)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+1/2)⁻¹·(i+3/2)⁻¹"),
+	Case("PositiveBoundSignedSum","∑(i:ℕ).(-3*(i+2/3)⁻¹*(i+5/3)⁻¹:ℝ)","ℝ","∑(i:ℕ). (-3·(i+2/3)⁻¹·(i+5/3)⁻¹:ℝ)"),
+	Case("PositiveBoundShiftSum","∑(i:ℕ).((i+17/3)⁻¹*(i+20/3)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((i+17/3)⁻¹·(i+20/3)⁻¹:ℝ)"),
+	Case("PositiveBoundMissingRow","∑(i:ℕ).guard(i≠4,((i+1/2)⁻¹*(i+3/2)⁻¹:ℚ))","ℚ","undefined(ℚ)"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4429,6 +4444,8 @@ private void run(string directory){
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
 		import std.string:indexOf;
+		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
+			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="StatePositiveStartQuery"||c.name=="StatePositiveMissingCall")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_enumerated_quotient_with true ")>=0,c.name);
 		if(c.name=="DecreasingPairStandard"||c.name=="DecreasingPairSigned"||c.name=="DecreasingPairExitMass")

@@ -59,4 +59,20 @@ theorem rationalMul {a b f g} (hf : Lower a (ofRat f)) (hg : Lower b (ofRat g)) 
     Lower (a && b) (ofRat (fun x => Functions.mulQ.apply (f x) (g x))) :=
   fun x v h => mul hf hg x v ((SummationElementary.castQR_mul (f x) (g x)).symm.trans h)
 
+/-- A sign certificate discharges a nonzero test on the domain of its operand. -/
+theorem nonzeroAt (v : Option ℝ) (hv : Lower true (fun _ => v)) :
+    Value.nonzero v = v.bind (fun _ => some true) := by
+  cases v with
+  | none => rfl
+  | some y => simp [Value.nonzero, (show 0 < y from hv 0 y rfl).ne']
+
+theorem rationalNonzeroAt (v : Option ℚ) (hv : Lower true (ofRat (fun _ => v))) :
+    Functions.nonzeroQ.apply v = v.bind (fun _ => some true) := by
+  cases v with
+  | none => rfl
+  | some y =>
+    have h : (0 : ℝ) < y := hv 0 _ (by simp [ofRat, Functions.castQR, Function1.apply])
+    have hy : 0 < y := by exact_mod_cast h
+    simp [Functions.nonzeroQ, Function1.apply, hy.ne']
+
 end QSym.Distribution.GraphFibre.Coordinates.Grid.Lower
