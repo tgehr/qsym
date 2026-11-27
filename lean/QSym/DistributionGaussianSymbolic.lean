@@ -879,6 +879,93 @@ theorem gaussian_partialIntegral_moments {f : ℝ → Option ℝ} {S : Option (O
   simp [Value.mul, Value.add, Function1.apply, Functions.expR, Functions.sqrtR, Functions.pi,
     Numeric.denote, hpos]
 
+/-! Such an observation as a summand. It is missing only where a coefficient
+or the scale is, and the integrand is then undefined everywhere: so it adds to
+other observations of the kind. -/
+
+/-- The closed form at coefficients that exist is missing only with its
+scale. -/
+private theorem scaled_closed_none {S : Option (Option ℝ)} {q2 γ δ : ℚ} (hq : q2 < 0)
+    (hδ : δ * q2 = -1) (m a b : ℝ) {g d pi : Option ℝ}
+    (hg : g = some (Numeric.denote (s := .real) γ)) (hd : d = some (Numeric.denote (s := .real) δ))
+    (hpi : pi = some Functions.pi)
+    (hn : scaleBy S (Value.mul (some m) (Value.mul
+      (Functions.expR.apply (Value.add (some a) (Value.mul g (Value.mul (some b) (some b)))))
+      (Functions.sqrtR.apply (Value.mul pi d)))) = none) : S = some none := by
+  have hcR : ((q2 : ℚ) : ℝ) < 0 := by exact_mod_cast hq
+  have hδR : (δ : ℝ) * q2 = -1 := by exact_mod_cast hδ
+  have hδ0 : 0 ≤ (δ : ℝ) := by
+    by_contra hc
+    have := mul_pos_of_neg_of_neg (not_le.1 hc) hcR
+    linarith
+  have hpos : 0 ≤ Real.pi * (δ : ℝ) := mul_nonneg Real.pi_pos.le hδ0
+  rw [hg, hd, hpi] at hn
+  rcases S with _ | _ | s
+  · simp [scaleBy, Value.mul, Value.add, Function1.apply, Functions.expR, Functions.sqrtR,
+      Functions.pi, Numeric.denote, hpos] at hn
+  · rfl
+  · simp [scaleBy, Value.mul, Value.add, Function1.apply, Functions.expR, Functions.sqrtR,
+      Functions.pi, Numeric.denote, hpos] at hn
+
+/-- The observation of a polynomial times the exponential of a quadratic
+whose constant and linear coefficients do not mention the variable, in the
+form that adds. -/
+theorem gaussian_symbolic_piece {f : ℝ → Option ℝ} {S : Option (Option ℝ)}
+    {P : List ℚ} {E : ℝ → Option ℝ} {c0 c1 c2 : Option ℝ} (κ : List ℚ) (q2 γ δ : ℚ)
+    (hf : Bell f S none P (some E)) (hE : Quadratic E (some c0) (some c1) (some c2))
+    (h2 : c2 = some (Numeric.denote (s := .real) q2))
+    (h : symbolicCheck P κ q2 γ δ = true) {k g d pi : Option ℝ}
+    {ms : List (Option ℝ)} (hm : RowTerms none c1 κ 0 [] ms) (hk : Sums ms k)
+    (hg : g = some (Numeric.denote (s := .real) γ)) (hd : d = some (Numeric.denote (s := .real) δ))
+    (hpi : pi = some Functions.pi) :
+    Piece f (scaleBy S (Value.mul k (Value.mul
+      (Functions.expR.apply (Value.add c0 (Value.mul g (Value.mul c1 c1))))
+      (Functions.sqrtR.apply (Value.mul pi d))))) :=
+  .of_integral (gaussian_partialIntegral_symbolic κ q2 γ δ hf hE h2 h hm hk hg hd hpi) fun hn => by
+    have hfn : E 0 = none → ∃ x, f x = none := fun hx => ⟨0, by
+      rw [hf.plain, expPart, hx]
+      rcases S with _ | _ | s <;> simp [scaleBy, Value.mul, Function1.apply]⟩
+    rcases c0 with _ | a
+    · exact hfn (by rw [hE.equation]; simp [coefValue, Value.add])
+    rcases c1 with _ | b
+    · exact hfn (by rw [hE.equation]; simp [coefValue, Value.add, Value.mul])
+    simp only [symbolicCheck, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hkv : k = some (polyEval κ b) := by
+      rw [hk.value, hm.value b rfl (by simp)]
+      simp [listSum, factorReal, Value.add]
+    rw [hkv] at hn
+    exact ⟨0, by rw [hf.plain, scaled_closed_none h.1.1.1 h.2 _ a b hg hd hpi hn]; rfl⟩
+
+/-- The same under a polynomial whose coefficients do not mention the
+variable. -/
+theorem gaussian_moments_piece {f : ℝ → Option ℝ} {S : Option (Option ℝ)}
+    {cs : List (Option (Option ℝ))} {P : List ℚ} {E : ℝ → Option ℝ} {c0 c1 c2 : Option ℝ}
+    (κs : List (List ℚ)) (q2 γ δ : ℚ) (hf : Bell f S (some cs) P (some E))
+    (hE : Quadratic E (some c0) (some c1) (some c2))
+    (h2 : c2 = some (Numeric.denote (s := .real) q2))
+    (h : momentsCheck P κs q2 γ δ = true) {k g d pi : Option ℝ}
+    {ms : List (Option ℝ)} (hm : MomentTerms c1 cs κs ms) (hk : Sums ms k)
+    (hg : g = some (Numeric.denote (s := .real) γ)) (hd : d = some (Numeric.denote (s := .real) δ))
+    (hpi : pi = some Functions.pi) :
+    Piece f (scaleBy S (Value.mul k (Value.mul
+      (Functions.expR.apply (Value.add c0 (Value.mul g (Value.mul c1 c1))))
+      (Functions.sqrtR.apply (Value.mul pi d))))) :=
+  .of_integral (gaussian_partialIntegral_moments κs q2 γ δ hf hE h2 h hm hk hg hd hpi) fun hn => by
+    have hfn : (symEval cs 0 = none ∨ E 0 = none) → ∃ x, f x = none := fun hx => ⟨0, by
+      rw [hf.equation, symPart, expPart]
+      rcases hx with hx | hx <;> rw [hx] <;> rcases S with _ | _ | s <;>
+        simp [scaleBy, Value.mul, Function1.apply]⟩
+    rcases c0 with _ | a
+    · exact hfn (Or.inr (by rw [hE.equation]; simp [coefValue, Value.add]))
+    rcases c1 with _ | b
+    · exact hfn (Or.inr (by rw [hE.equation]; simp [coefValue, Value.add, Value.mul]))
+    by_cases hu : some none ∈ cs
+    · exact hfn (Or.inl ((symEval_none_iff cs 0).2 hu))
+    simp only [momentsCheck, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hkv : k = some (momentValue b cs κs) := by rw [hk.value, hm.value b rfl hu]
+    rw [hkv] at hn
+    exact ⟨0, by rw [hf.equation, scaled_closed_none h.1.1.1 h.2 _ a b hg hd hpi hn]; rfl⟩
+
 /-! A curvature that is a term. The moments are then polynomials in two
 values, the linear coefficient and `h = -1/(2·c₂)`: lists of rows, one for each
 power of `h`, each a polynomial in the linear coefficient. -/

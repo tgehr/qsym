@@ -1810,7 +1810,7 @@ private Case[] cases(){
 	Case("PiecesGuarded","∫dx [c≤d]*([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]","ℝ","[c≤d]·2"),
 	Case("PiecesNested","λ(t:ℝ).∫dx ([x≤0]*exp(x)+[0≤x]*[x≤t]*exp(-x))*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(-exp(-t)+1)+1"),
 	Case("PiecesGrowing","∫dx ([x≤0]*exp(x)+[0≤x]*exp(x))*λ[x]","ℝ"),
-	Case("PiecesWhole","∫dx ([x≤0]*exp(x)+exp(-x^2))*λ[x]","ℝ"),
+	Case("PiecesWhole","∫dx ([x≤0]*exp(x)+exp(-x^2))*λ[x]","ℝ","sqrt(π)+1"),
 	Case("Fronted","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2])*λ[x]","ℝ","[0<d]·2+1"),
 	Case("FrontedBoth","∫dx ([0<d]*[0≤x]*[x≤1]+[d≤0]*[0≤x]*[x≤2])*λ[x]","ℝ","[0<d]+[d≤0]·2"),
 	Case("FrontedWeights","∫dx ([0≤x]*[x≤1]*x+[0<d]*[0≤x]*[x≤2]*x^2)*λ[x]","ℝ","[0<d]·(8/3)+1/2"),
@@ -1824,7 +1824,7 @@ private Case[] cases(){
 	Case("FrontedBeside","∫dx ([0<d]*[0≤x]*[x≤1]+[d≤0]*[0≤x]*[x≤2]+[0≤x]*[x≤1]*a)*λ[x]","ℝ","a+[0<d]+[d≤0]·2"),
 	Case("FrontedBounds","∫dx ([0<d]*[a≤x]*[x≤b]+[d≤0]*[b≤x]*[x≤c])*λ[x]","ℝ","[0<d∧a≤b]·(-a+b)+[d≤0∧b≤c]·(-b+c)"),
 	Case("FrontedDomain","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2]*e^(-x)/c)*λ[x]","ℝ","[0<d]·(guard(c≠0,(-exp(-2)+1)·c⁻¹))+1"),
-	Case("FrontedWhole","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-x^2))*λ[x]","ℝ"),
+	Case("FrontedWhole","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-x^2))*λ[x]","ℝ","[0<d]·sqrt(π)+1"),
 	Case("ApartFactor","∫dx ([0≤x]*[x≤1]*(1/c)+[0<d]*[0≤x]*[x≤2]*(1/c))*λ[x]","ℝ","(guard(c≠0,c⁻¹))+[0<d]·(guard(c≠0,2·c⁻¹))"),
 	Case("ApartOne","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2]*(1/c))*λ[x]","ℝ","[0<d]·(guard(c≠0,2·c⁻¹))+1"),
 	Case("ApartBounds","∫dx ([0≤x]*[x≤1]*[x≤b]*(1/c)+[1≤x]*[x≤2]*(1/c))*λ[x]","ℝ","(guard(c≠0,c⁻¹))+[b<1]·([0≤b]·(guard(c≠0,b·c⁻¹)))+[1≤b]·(guard(c≠0,c⁻¹))"),
@@ -1834,7 +1834,28 @@ private Case[] cases(){
 	Case("ApartThree","∫dx ([0≤x]*[x≤1]*(1/c)+[1≤x]*[x≤2]*sqrt(d)+[2≤x]*[x≤3])*λ[x]","ℝ","(guard(0≤d,sqrt(d)))+(guard(c≠0,c⁻¹))+1"),
 	Case("ApartNegation","∫dx [0≤x]*[x≤1]*[¬(a≤x∧x≤b)]*(1/c)*λ[x]","ℝ","[1<a]·(guard(c≠0,c⁻¹))+[a<0]·([b<0]·(guard(c≠0,c⁻¹))+[0≤b]·([b<1]·(guard(c≠0,(-b+1)·c⁻¹))))+[0≤a]·([a≤1]·([b<a]·([a≤1]·(guard(c≠0,(-a+1)·c⁻¹)))+[a≤b]·([b<1]·(guard(c≠0,(-b+1)·c⁻¹)))))+[a≤1]·([0<a]·(guard(c≠0,a·c⁻¹)))"),
 	Case("ApartSquare","∫dx ([0≤x]*[x≤1]*(1/c)+[0≤x]*[x^2≤a])*λ[x]","ℝ","(guard(c≠0,c⁻¹))+[0≤a]·sqrt(a)"),
-	Case("ApartWhole","∫dx ([0≤x]*[x≤1]*(1/c)+e^(-x^2))*λ[x]","ℝ"),
+	Case("ApartWhole","∫dx ([0≤x]*[x≤1]*(1/c)+e^(-x^2))*λ[x]","ℝ","(guard(c≠0,c⁻¹))+sqrt(π)"),
+	Case("WholeBeside","∫dx ([0≤x]*[x≤1]+e^(-x^2))*λ[x]","ℝ","sqrt(π)+1"),
+	Case("WholeTwo","∫dx (e^(-x^2)+e^(-(x-1)^2/2)*x^2)*λ[x]","ℝ","2·sqrt(2·π)+sqrt(π)"),
+	Case("WholeMoment","∫dx ([0≤x]*[x≤1]+e^(-x^2)*x^2)*λ[x]","ℝ","1/2·sqrt(π)+1"),
+	Case("WholeScaled","∫dx ([0≤x]*[x≤1]*x+c*e^(-x^2/2))*λ[x]","ℝ","c·sqrt(2·π)+1/2"),
+	Case("WholePartial","∫dx ([0≤x]*e^(-x)+e^(-x^2)/c)*λ[x]","ℝ","guard(c≠0,1+c⁻¹·sqrt(π))"),
+	Case("WholeCondition","∫dx (e^(-x^2)+[0≤x]*[x≤b])*[0≤c]*λ[x]","ℝ","[0≤c]·([0≤b]·b+sqrt(π))"),
+	Case("WholeFactor","∫dx ([0≤x]*[x≤1]+e^(-x^2))*x*λ[x]","ℝ","1/2"),
+	Case("WholeCentre","∫dx ([0≤x]*[x≤1]+e^(-(x-m)^2))*λ[x]","ℝ","sqrt(π)+1"),
+	Case("WholeOffset","∫dx ([0≤x]*[x≤1]+e^(c-x^2)*x^2)*λ[x]","ℝ","1/2·sqrt(π)·exp(c)+1"),
+	Case("WholeTilt","∫dx ([0≤x]*[x≤1]+e^(m*x-x^2))*λ[x]","ℝ","sqrt(π)·exp(1/4·m^2)+1"),
+	Case("WholeCoefficients","∫dx ([0≤x]*[x≤1]+(x+m)*e^(-(x-m)^2))*λ[x]","ℝ","2·m·sqrt(π)+1"),
+	Case("WholeCentrePartial","∫dx ([0≤x]*[x≤1]+e^(-(x-1/m)^2)/c)*λ[x]","ℝ","guard(m≠0∧c≠0,1+c⁻¹·sqrt(π))"),
+	Case("WholeCentreFronted","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-(x-m)^2))*λ[x]","ℝ","[0<d]·sqrt(π)+1"),
+	Case("WholeFunction","λ(t:ℝ).∫dx ([0≤x]*[x≤t]+e^(-(x-t)^2))*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·t+sqrt(π)"),
+	Case("WholeMixture","∫dx (e^(-(x-m)^2/2)/2+e^(-(x-n)^2/2)/2)/sqrt(2*π)*λ[x]","ℝ","1"),
+	Case("WholeMixtureMean","∫dx x*(e^(-(x-m)^2/2)/2+e^(-(x-n)^2/2)/2)/sqrt(2*π)*λ[x]","ℝ","m·(1/2)+n·(1/2)"),
+	Case("WholeMixtureWeights","∫dx (p*e^(-(x-m)^2/2)+(1-p)*e^(-(x-n)^2/2))/sqrt(2*π)*λ[x]","ℝ","1"),
+	Case("WholeMixtureTilted","∫dx (e^(c+m*x-x^2)+e^(-(x-n)^2)*(a*x+b))*λ[x]","ℝ","(n·a+b)·sqrt(π)+sqrt(π)·exp(1/4·m^2+c)"),
+	Case("WholeCurvature","∫dx ([0≤x]*[x≤1]+e^(-a*x^2))*λ[x]","ℝ"),
+	Case("WholeGrowing","∫dx ([0≤x]*[x≤1]+e^(x^2))*λ[x]","ℝ"),
+	Case("WholeRate","∫dx ([0≤x]*[x≤1]+e^(-x))*λ[x]","ℝ"),
 	Case("Disjoined","∫dx [0≤x]*[x≤3]*[x≤a∨b≤x]*λ[x]","ℝ","[a<3∧0≤a]·a+[0≤a∧a<3]·([a<b∧b≤3]·(-b+3)+[b≤a]·(-a+3))+[a<0]·([0<b∧b≤3]·(-b+3)+[b≤0]·3)+[3≤a]·3"),
 	Case("DisjoinedStrict","∫dx [0≤x]*[x≤1]*[x<a∨b<x]*λ[x]","ℝ","[0≤a∧a≤1]·([a≤b∧b<1]·(-b+1)+[b<a]·(-a+1))+[a≤1∧0<a]·a+[a<0]·([0≤b∧b<1]·(-b+1)+[b<0])+[1<a]"),
 	Case("DisjoinedRate","∫dx [0≤x]*[x<a∨b<x]*e^(-x)*λ[x]","ℝ","[0<a]·(-exp(-a)+1)+[a<0]·([0≤b]·exp(-b)+[b<0])+[0≤a]·([b<a]·exp(-a)+[a≤b]·exp(-b))"),
@@ -1848,7 +1869,7 @@ private Case[] cases(){
 	Case("DisjoinedSquares","∫dx [a<x^2]*[x^2≤b]*λ[x]","ℝ","[a<0∧0≤b]·(2·sqrt(b))+[0≤a∧a<b]·([sqrt(b)<-sqrt(a)]·(2·sqrt(b))+[-sqrt(a)≤sqrt(b)]·(-sqrt(a)+sqrt(b)))+[0≤a∧0≤b]·([-sqrt(b)≤sqrt(a)∧a<b]·(-sqrt(a)+sqrt(b))+[sqrt(a)<-sqrt(b)]·(2·sqrt(b)))"),
 	Case("DisjoinedPartial","∫dx [0≤x]*[x≤1]*[x≤log(a)∨b≤x]*λ[x]","ℝ","(guard(0<a,[1≤a∧log(a)<1]·([log(a)<b∧b≤1]·(-b+1)+[b≤log(a)]·(-log(a)+1))+[a<1]·([0<b∧b≤1]·(-b+1)+[b≤0])))+(guard(0<a,[log(a)<1∧1≤a]·log(a)+[1≤log(a)]))"),
 	Case("DisjoinedDomain","∫dx [0≤x]*[x≤1]*[x≤a∨b≤x]*(x/c)*λ[x]","ℝ","[a<0]·([0<b]·([b≤1]·(guard(c≠0,(-1/2·b^2+1/2)·c⁻¹)))+[b≤0]·(guard(c≠0,c⁻¹·(1/2))))+[a<1]·([0≤a]·(guard(c≠0,c⁻¹·(1/2)·a^2)))+[0≤a]·([a<1]·([a<b]·([b≤1]·(guard(c≠0,(-1/2·b^2+1/2)·c⁻¹)))+[b≤a]·([a<1]·(guard(c≠0,(-1/2·a^2+1/2)·c⁻¹)))))+[1≤a]·(guard(c≠0,c⁻¹·(1/2)))"),
-	Case("DisjoinedWhole","∫dx [a≤x^2]*e^(-x^2)*λ[x]","ℝ"),
+	Case("DisjoinedWhole","∫dx [a≤x^2]*e^(-x^2)*λ[x]","ℝ","[0<a]·(sqrt(π)·erfc(sqrt(a)))+[a≤0]·sqrt(π)"),
 	Case("SpreadMoment","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*x^2*λ[x]","ℝ","4"),
 	Case("SpreadMean","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]*x","ℝ","0"),
 	Case("SpreadScaled","∫dx c*([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]","ℝ","2·c"),
@@ -6552,27 +6573,24 @@ private void run(string directory){
 			if(c.name=="VertexOffset") enforce(certificate.indexOf("Limit.EventualScaled.exp_curve")>=0,c.name~" offset");
 			if(c.name=="VertexDomain") enforce(certificate.indexOf("HalfLineTerms.guard")>=0,c.name~" domain");
 		}
-		// A sum of observations between bounds, each with bounds of its own:
-		// every summand is integrable or missing somewhere, so the observation
-		// of the sum is the sum of the observations. A summand that cannot be
-		// observed and a summand on the whole line keep their integral.
 		// A mask by a disjunction that mentions the axis: the sum of two masks
-		// of which at most one holds at a point.
+		// of which at most one holds at a point. The part of a mask that
+		// leaves the whole line is a summand on the whole line.
 		if(c.name.indexOf("Disjoined")==0){
-			bool retained=c.name=="DisjoinedWhole";
 			bool has(string evidence){ return certificate.indexOf("Distribution.StepSource."~evidence)>=0; }
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("Exclusive.or ")!=retained,c.name~" mask by a disjunction");
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			enforce(has("Exclusive.or "),c.name~" mask by a disjunction");
 			enforce((has("Exclusive.and_right ")&&has("Exclusive.and_left "))==(c.name=="DisjoinedSquares"),c.name~" disjunction below a conjunction");
 			if(c.name=="Disjoined") enforce(has("cast_mask "),c.name~" bracket below its casts");
+			enforce(has("gaussian_piece ")==(c.name=="DisjoinedWhole"),c.name~" part on the whole line");
 		}
 		// A summand with a condition that does not mention the axis in front
 		// of its bounds: the mask by the condition of the summand without it.
 		if(c.name.indexOf("Fronted")==0){
-			bool retained=c.name=="FrontedWhole";
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce((certificate.indexOf("Distribution.StepSource.front_guard_piece ")>=0)!=retained,c.name~" condition in front of a summand");
-			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)!=retained,c.name~" sum of observations");
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			enforce(certificate.indexOf("Distribution.StepSource.front_guard_piece ")>=0,c.name~" condition in front of a summand");
+			enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0,c.name~" sum of observations");
+			enforce((certificate.indexOf("Distribution.StepSource.gaussian_piece ")>=0)==(c.name=="FrontedWhole"),c.name~" summand on the whole line");
 		}
 		// A sum of observations of which one has a value or a bound that may
 		// be missing. The simplifier takes the weight for one value and
@@ -6585,33 +6603,68 @@ private void run(string directory){
 		// under it and so holds wherever that exists. A mask by a
 		// disjunction and a comparison with a slope that is a term are
 		// summands in this way too. Only where the simplifier then leaves
-		// another weight than there was, and that can be observed. A summand
-		// on the whole line keeps the integral.
+		// another weight than there was, and that can be observed.
 		if(c.name.indexOf("Apart")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Apart"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Whole");
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("Distribution.DensityProgram.mass_pointwise")!=retained,c.name~" summands with domains of their own");
-			enforce(has("Distribution.DensityProgram.presentation_mass_pieces")!=retained,c.name~" sum of observations");
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.mass_pointwise"),c.name~" summands with domains of their own");
+			enforce(has("Distribution.DensityProgram.presentation_mass_pieces"),c.name~" sum of observations");
 			enforce(has("Distribution.StepSource.guard_domain ")==among("Negation","Square"),c.name~" weight without the guard of its domain");
 			enforce(has("Distribution.StepSource.front_guard_piece ")==among("Factor","One","Condition"),c.name~" condition in front of a summand");
 			enforce(has("Distribution.StepSource.beyond_domain_piece ")==among("Logarithm"),c.name~" bound that may be missing");
 			enforce(has("Distribution.StepSource.Exclusive.or ")==among("Negation"),c.name~" mask by a disjunction");
+			enforce(has("Distribution.StepSource.gaussian_piece ")==among("Whole"),c.name~" summand on the whole line");
 		}
+		// A summand on the whole line: a polynomial times the exponential of
+		// a quadratic whose curvature is a negative number. Where its
+		// coefficients and its factors exist it is integrable, and where one
+		// does not the weight is undefined: so it is an observation that adds
+		// like the ones between bounds, beside them or beside others of its
+		// kind. The constant and the linear coefficient of the exponent and
+		// the coefficients of the polynomial may be terms: a mixture of
+		// normal densities with means that are terms has its mass and its
+		// moments. With a curvature that is a term the observation is
+		// missing where that is not negative, though the weight is defined
+		// there, and it is not such a summand; neither is an exponential
+		// that is not integrable.
+		if(c.name.indexOf("Whole")==0&&c.name.indexOf("WholeLine")!=0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Whole"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf("Distribution.StepSource."~evidence)>=0; }
+			bool retained=among("Curvature","Growing","Rate");
+			bool scaled=among("Scaled","Partial"),moments=among("Coefficients","MixtureTilted");
+			bool terms=among("Centre","Offset","Tilt","CentrePartial","CentreFronted","Function","Mixture","MixtureMean","MixtureWeights","MixtureTilted");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0&&has("Piece.add "))!=retained,c.name~" sum of observations");
+			enforce(has("gaussian_piece ")==!(retained||scaled||moments||terms),c.name~" coefficients that are numbers");
+			enforce(has("gaussian_piece_scaled ")==scaled,c.name~" factor that does not mention the axis");
+			enforce(has("gaussian_symbolic_piece ")==terms,c.name~" coefficients of the exponent that are terms");
+			enforce(has("gaussian_moments_piece ")==moments,c.name~" coefficients of the polynomial that are terms");
+			enforce(has("interval_piece ")==among("Beside","Moment","Scaled","Condition","Factor","Centre","Offset","Tilt","Coefficients","CentrePartial","CentreFronted","Function"),c.name~" summand between bounds");
+			enforce(has("front_guard_piece ")==among("CentreFronted"),c.name~" condition in front of a summand");
+			enforce(has("Quadratic.fill1 ")==among("Offset"),c.name~" exponent without a linear coefficient");
+			enforce(has("Quadratic.fill0 ")==among("Tilt"),c.name~" exponent without a constant");
+			if(c.name=="WholeCondition") enforce(certificate.indexOf("Distribution.DensityProgram.mass_guard")>=0,c.name~" guard free of the axis");
+			if(c.name=="WholeFactor") enforce(certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0,c.name~" factor of a sum");
+		}
+		// A sum of observations between bounds, each with bounds of its own:
+		// every summand is integrable or missing somewhere, so the observation
+		// of the sum is the sum of the observations. A summand that cannot be
+		// observed keeps the integral.
 		if(c.name.indexOf("Pieces")==0){
-			bool retained=c.name=="PiecesGrowing"||c.name=="PiecesWhole";
+			bool retained=c.name=="PiecesGrowing";
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0&&certificate.indexOf("Distribution.StepSource.Piece.add")>=0)!=retained,c.name~" certificate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			if(!retained){
 				// The lemma of every kind of summand is exercised.
 				bool interval=c.name=="PiecesInterval"||c.name=="PiecesPolynomial"||c.name=="PiecesThree"||c.name=="PiecesNested";
-				bool above=c.name!="PiecesNested",below=c.name!="PiecesShifted"&&c.name!="PiecesInterval"&&c.name!="PiecesPolynomial";
+				bool above=c.name!="PiecesNested"&&c.name!="PiecesWhole",below=c.name!="PiecesShifted"&&c.name!="PiecesInterval"&&c.name!="PiecesPolynomial";
 				enforce((certificate.indexOf("Distribution.StepSource.interval_piece")>=0)==interval,c.name~" between two bounds");
 				enforce((certificate.indexOf("Distribution.StepSource.halfline_piece")>=0)==above,c.name~" above a bound");
 				enforce((certificate.indexOf("Distribution.StepSource.upper_piece")>=0)==below,c.name~" below a bound");
 			}
 			if(c.name=="PiecesVertex") enforce(certificate.indexOf("Distribution.StepSource.HalfLineTerms.gaussian")>=0,c.name~" vertex");
+			if(c.name=="PiecesWhole") enforce(certificate.indexOf("Distribution.StepSource.gaussian_piece ")>=0,c.name~" summand on the whole line");
 			if(c.name=="PiecesScaled") enforce(certificate.indexOf("Distribution.StepSource.HalfLineTerms.scaled")>=0&&certificate.indexOf("Distribution.StepSource.UpperTerms.scaled")>=0,c.name~" scale");
 			if(c.name=="PiecesGuarded") enforce(certificate.indexOf("Distribution.DensityProgram.mass_guard")>=0,c.name~" guard free of the axis");
 		}

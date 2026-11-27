@@ -9644,10 +9644,12 @@ final class Bindings{
 		// `κ(c₁)·exp(c₀ - c₁²/(4·c₂))·sqrt(π·(-1/c₂))`, times the factors that
 		// do not mention the axis. An absent coefficient is a zero. Every
 		// coefficient is strict in the exponent and in the result.
-		BoundTerm integrateSymbolicGaussian(BoundTerm t,ref IntegralSolution solution){
+		BoundTerm integrateSymbolicGaussian(BoundTerm t,ref IntegralSolution solution,bool summand=false,bool construct=true){
 			BellParts found;
 			if(!gaussianParts(solution.from,found,false)||!found.exponent||!found.c[2].present) return BoundTerm.init;
-			if(!found.c[2].closed) return integrateCurvature(t,solution,found);
+			// With a curvature that is a term the observation is missing where
+			// that is not negative, though the weight is defined: not a summand.
+			if(!found.c[2].closed) return summand?BoundTerm.init:integrateCurvature(t,solution,found);
 			if(!(found.c[2].value<Rational(0))) return BoundTerm.init;
 			GaussianData d; d.symbolic=true; d.c2=found.c[2].value;
 			// The moment of degree j+1 is h·(c₁·μⱼ + j·μⱼ₋₁) for h = -1/(2·c₂).
@@ -9670,6 +9672,7 @@ final class Bindings{
 			if(found.symbolic) d.rows=rows; else d.moments=rows[0];
 			d.vertex=Rational(-1)/(Rational(4)*d.c2); d.width=Rational(-1)/d.c2;
 			foreach(c;[d.vertex,d.width]) if(c.words>128) return BoundTerm.init;
+			if(!construct) return t;
 			BellParts built; gaussianParts(solution.from,built,true);
 			auto ctx=context(t),product=arena.mul(arena.real_(1),arena.real_(1),true),sum=arena.add(arena.real_(0),arena.real_(0),true);
 			BoundTerm coefficient(size_t i,ref uint zero){
@@ -9716,8 +9719,11 @@ final class Bindings{
 		// which vanishes at both ends; the constant multiplies the Gaussian
 		// integral. A missing factor is missing in the result: the theorem is
 		// an equation of partial values.
-		BoundTerm integrateGaussian(BoundTerm t,out IntegralSolution solution){
-			auto n=node(t); if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||!solution.from.length) return BoundTerm.init;
+		BoundTerm integrateGaussian(BoundTerm t,out IntegralSolution solution,uint summand=uint.max,bool construct=true){
+			auto n=node(t); if(n.op!=BoundOp.distributionMass) return BoundTerm.init;
+			// A summand of a weight is observed as a weight by itself.
+			if(summand!=uint.max) solution.from=[summand];
+			else if(!densityBodies(n.a,solution.from)||!solution.from.length) return BoundTerm.init;
 			Rational[] p=[Rational(1)],q; bool scaled,closed=true;
 			foreach(id;solution.from){
 				Rational[] a,r; bool part;
@@ -9726,7 +9732,7 @@ final class Bindings{
 				if(p.length>64) return BoundTerm.init;
 			}
 			while(q.length&&q[$-1].zero) q.length=q.length-1;
-			if(!closed||q.length!=3) return integrateSymbolicGaussian(t,solution);
+			if(!closed||q.length!=3) return integrateSymbolicGaussian(t,solution,summand!=uint.max,construct);
 			if(!(q[2]<Rational(0))) return BoundTerm.init;
 			GaussianData d; d.c0=q[0]; d.c1=q[1]; d.c2=q[2];
 			// R' + Q'·R + κ = P, from the highest coefficient down.
@@ -9736,6 +9742,7 @@ final class Bindings{
 			d.constant=(m?p[0]:Rational(0))-at_(1)-d.c1*at_(0); d.primitive=primitive_;
 			d.vertex=d.c0-d.c1*d.c1/(Rational(4)*d.c2); d.width=Rational(-1)/d.c2;
 			foreach(c;primitive_~[d.constant,d.vertex,d.width]) if(c.words>128) return BoundTerm.init;
+			if(!construct) return t;
 			auto ctx=context(t),product=arena.mul(arena.real_(1),arena.real_(1),true);
 			auto factor=scalar(ctx,arena.real_(d.constant)),exponent=scalar(ctx,arena.real_(d.vertex));
 			auto scale=scalar(ctx,arena.real_(d.width)),circle=scalar(ctx,arena.call(Builtin.pi,[]));
@@ -9758,7 +9765,11 @@ final class Bindings{
 		// every summand is observed by itself, and the results add. An integral
 		// is additive only where both parts exist; such an observation is
 		// integrable or undefined somewhere, so their sum is an equation of
-		// partial values. All summands are decided before any is built.
+		// partial values. The whole line under a polynomial times the
+		// exponential of a quadratic whose curvature is a negative number is
+		// such an observation too: it is integrable where its coefficients
+		// and factors exist, and the weight is undefined where one does not.
+		// All summands are decided before any is built.
 		// The two cases of bounds that compete, under their tests: the first
 		// under the test that the bound that stays implies the one that
 		// leaves, the second under the negation, and both under the test
@@ -9801,13 +9812,15 @@ final class Bindings{
 			return masked(s.lower?test(strict,term(0),term(1)):test(strict,term(1),term(0)),inside);
 		}
 		// A summand of a sum of observations: an observation between bounds
-		// of its own, or a weight with several bounds on one side whose two
-		// cases are such summands, or one with a condition that does not
-		// mention the axis behind its bounds or in front of them, which is
-		// such a summand without it. Decided without building the result,
-		// but for the summand without a condition in front.
+		// of its own, or such a one of the whole line, or a weight with
+		// several bounds on one side whose two cases are such summands, or
+		// one with a condition that does not mention the axis behind its
+		// bounds or in front of them, which is such a summand without it.
+		// Decided without building the result, but for the summand without
+		// a condition in front.
 		bool summandObserved(BoundTerm t,uint id,uint depth){
 			IntegralSolution trial; if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return true;
+			trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init) return true;
 			BoundSplit s;
 			if(depth>=4) return false;
 			if(competingBody(id,s)&&!s.excluded) return summandObserved(t,s.kept.id,depth+1)&&(s.free||summandObserved(t,s.changed.id,depth+1));
@@ -9817,6 +9830,7 @@ final class Bindings{
 		BoundTerm integrateSummand(BoundTerm t,uint id,out IntegralSolution piece,uint depth){
 			IntegralSolution trial;
 			if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return integrateInterval(t,piece,id);
+			trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init) return integrateGaussian(t,piece,id);
 			BoundSplit s; IntegralSolution first,second;
 			if(depth>=4) return BoundTerm.init;
 			if(!competingBody(id,s)||s.excluded){
@@ -15975,17 +15989,19 @@ final class Bindings{
 			}
 			enforce(proof.length,"missing step tail witness");return proof;
 		}
-		if(s.gaussian&&s.bell.symbolic){
-			// The density is a scale times a polynomial times the exponential of
-			// a quadratic, weight by weight; the exponent is a quadratic by its
-			// structure, with the coefficients the rule built. The kernel checks
-			// the polynomial of the moments and evaluates the curvature.
+		// The density is a scale times a polynomial times the exponential of
+		// a quadratic, weight by weight; the exponent is a quadratic by its
+		// structure, with the coefficients the rule built. The kernel checks
+		// the polynomial of the moments and evaluates the curvature. A summand
+		// of a weight is one weight, with its evidence as it is.
+		string symbolicProof(IntegralSolution s,bool summand){
 			auto d=s.bell;enum src="Distribution.StepSource.";
 			string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~q(value)~" rfl)";}
 			string join(string a,string b){return a.length&&b.length?"("~src~"Quadratic.add "~a~" "~b~")":a.length?a:b;}
 			auto program="Distribution.DensityProgram.lebesgue";string exponent;AxisCoefficient[] poly;
 			auto evidence="("~src~"bell_polynomial ("~src~"polynomial_one "~SourceCertificates.everywhere~"))";
-			foreach(id;s.from){
+			if(summand) evidence=cert.bell(s.from[0],exponent,poly);
+			else foreach(id;s.from){
 				string part;AxisCoefficient[] factor,joined;auto w=cert.bell(id,part,factor);
 				program="(Distribution.DensityProgram.weight "~functionAt(id)~" "~program~")";
 				evidence=cert.bellProduct(evidence,poly,w,factor,joined);poly=joined;exponent=join(exponent,part);
@@ -16006,6 +16022,7 @@ final class Bindings{
 			string sums(size_t n){return n==1?src~"Sums.one":"("~src~"Sums.add "~sums(n/2)~" "~sums(n-n/2)~")";}
 			string list(Rational[] row){string r="[";foreach(i,c;row)r~=(i?", ":"")~q(c);return r~"]";}
 			if(d.curved){
+				enforce(!summand,"observation that may be missing as a summand");
 				// The rows meet a table that the statement evaluates: which of
 				// its rows are zero decides the coefficients. A rational that is
 				// not a numeral is elaborated to its end only later, and until
@@ -16063,13 +16080,16 @@ final class Bindings{
 					monomials="("~src~"MomentTerms."~(poly[j].present?"present "~rowProof(row,d.rowLiterals[j]):"absent "~list(row))~" "~monomials~")";
 					table=list(row)~(table.length?", ":"")~table;
 				}
-				return "Distribution.DensityProgram.presentation_mass_gaussian_moments "~program~" ["~table~"] "~q(d.c2)~" "~q(d.vertex)~" "~q(d.width)~" "~evidence~" "~exponent~
+				auto rest=" ["~table~"] "~q(d.c2)~" "~q(d.vertex)~" "~q(d.width)~" "~evidence~" "~exponent~
 					" "~cert.closedProof(at(d.curvature),d.c2)~" rfl "~monomials~" "~sums(count)~" "~literal(d.exponent,d.vertex)~" "~literal(d.scale,d.width)~" rfl";
+				return summand?"("~src~"gaussian_moments_piece"~rest~")":"Distribution.DensityProgram.presentation_mass_gaussian_moments "~program~rest;
 			}
 			auto monomials=rowProof(d.moments,d.literals);
-			return "Distribution.DensityProgram.presentation_mass_gaussian_symbolic "~program~" "~list(d.moments)~" "~q(d.c2)~" "~q(d.vertex)~" "~q(d.width)~" "~evidence~" "~exponent~
+			auto rest=" "~list(d.moments)~" "~q(d.c2)~" "~q(d.vertex)~" "~q(d.width)~" "~evidence~" "~exponent~
 				" "~cert.closedProof(at(d.curvature),d.c2)~" rfl "~monomials~" "~sums(count)~" "~literal(d.exponent,d.vertex)~" "~literal(d.scale,d.width)~" rfl";
+			return summand?"("~src~"gaussian_symbolic_piece"~rest~")":"Distribution.DensityProgram.presentation_mass_gaussian_symbolic "~program~rest;
 		}
+		if(s.gaussian&&s.bell.symbolic) return symbolicProof(s,false);
 		if(s.bounds.coordinate!=uint.max){
 			auto d=s.bounds; string evidence;
 			enforce(directedCoordinate(d.coordinate,d.decreasing,evidence,cert),"missing coordinate orientation");
@@ -16171,10 +16191,21 @@ final class Bindings{
 				proof="Eq.trans (congrArg Distribution.massValue (Distribution.weight_weight_lebesgue "~functionAt(s.from[0])~" "~functionAt(s.from[1])~")) ("~proof~")";
 			return proof;
 		}
-		if(s.gaussian){
-			// The density is a polynomial times the exponential of a quadratic
-			// everywhere, weight by weight; the kernel checks the antiderivative.
+		// A polynomial times the exponential of a quadratic at every point of
+		// the line: the kernel checks the antiderivative. For an observation
+		// the density, weight by weight; for a summand of a weight, which is
+		// one weight, its evidence as it is.
+		string gaussianProof(IntegralSolution s,bool summand){
+			if(s.bell.symbolic) return symbolicProof(s,summand);
 			auto d=s.bell;enum whole="(⊤ : Filter ℝ)";
+			string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~q(value)~" rfl)";}
+			string list="[";foreach(i,c;d.primitive)list~=(i?", ":"")~q(c);list~="]";
+			auto values=" (R := "~list~") "~q(d.constant)~" "~q(d.c0)~" "~q(d.c1)~" "~q(d.c2)~" "~q(d.vertex)~" "~q(d.width)~" ";
+			auto literals=" rfl "~literal(d.factor,d.constant)~" "~literal(d.exponent,d.vertex)~" "~literal(d.scale,d.width)~" rfl";
+			if(summand){
+				bool part;auto w=cert.exponentialTail(s.from[0],whole,false,false,part);
+				return "(Distribution.StepSource.gaussian_piece"~(part?"_scaled":"")~values~w~literals~")";
+			}
 			auto program="Distribution.DensityProgram.lebesgue";bool scaled;
 			auto evidence="(Limit.EventualExp.polynomial (l := ⊤) (Distribution.StepSource.polynomial_one "~SourceCertificates.everywhere~"))";
 			foreach(id;s.from){
@@ -16183,11 +16214,9 @@ final class Bindings{
 				evidence=part||scaled?"(Limit.EventualScaled."~(part&&scaled?"mul":scaled?"times":"after")~" "~evidence~" "~w~")":"(Limit.EventualExp.mul "~evidence~" "~w~")";
 				scaled=scaled||part;
 			}
-			string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~q(value)~" rfl)";}
-			string list="[";foreach(i,c;d.primitive)list~=(i?", ":"")~q(c);list~="]";
-			return "Distribution.DensityProgram.presentation_mass_gaussian"~(scaled?"_scaled ":" ")~program~" (R := "~list~") "~q(d.constant)~" "~q(d.c0)~" "~q(d.c1)~" "~q(d.c2)~" "~
-				q(d.vertex)~" "~q(d.width)~" "~evidence~" rfl "~literal(d.factor,d.constant)~" "~literal(d.exponent,d.vertex)~" "~literal(d.scale,d.width)~" rfl";
+			return "Distribution.DensityProgram.presentation_mass_gaussian"~(scaled?"_scaled ":" ")~program~values~evidence~literals;
 		}
+		if(s.gaussian) return gaussianProof(s,false);
 		// A polynomial over a power of the axis, by its structure: a
 		// polynomial, the inverse of a monomial, and sums and products of
 		// such. The polynomial stays symbolic; Lean computes it where the
@@ -16780,6 +16809,7 @@ final class Bindings{
 			// A summand between bounds of its own, or the two cases of bounds
 			// that compete, each such a summand.
 			string summand_(IntegralSolution piece){
+				if(piece.gaussian)return gaussianProof(piece,true);
 				if(!piece.competing)return between(piece,true);
 				if(piece.fronted){
 					// A condition that does not mention the axis, in front.
