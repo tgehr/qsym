@@ -70,7 +70,7 @@ import QSym.DistributionAtomicOrbit
 import QSym.DistributionAtomicTransport
 import QSym.DistributionAtomicInvolution
 import QSym.DistributionAtomicShift
-import QSym.DistributionPartialOrbit
+import QSym.DistributionKernelPair
 import QSym.DistributionAtomicMoment
 import QSym.DistributionAtomicObservation
 import QSym.BindingOpened
