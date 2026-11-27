@@ -1,4 +1,4 @@
-import QSym.DistributionPartialOrbit
+import QSym.DistributionIndexedOrbit
 
 /-! A checked cycle of two recursive states can be observed by summing its
 even and odd emissions. The transition may be partial everywhere else. -/
@@ -6,43 +6,10 @@ noncomputable section
 namespace QSym.Distribution.Atomic
 variable {ι κ α : Type}
 
-/-- Agreement after a change of state index at every finite round gives
-equality of the entire reified distribution, including visited points. -/
-theorem kernelValueAt_reindex (left : (ι → Option (D α)) → ι → Option (D α))
-    (right : (κ → Option (D α)) → κ → Option (D α)) (index : κ → ι)
-    (same : ∀ k l, (∀ j, k (index j) = l j) → ∀ j, left k (index j) = right l j) (j : κ) :
-    kernelValueAt left (index j) = kernelValueAt right j := by
-  have stages (n : ℕ) : ∀ i, iterateKernel left n (index i) = iterateKernel right n i := by
-    induction n with
-    | zero => exact fun _ => rfl
-    | succ n ih => exact same _ _ ih
-  exact congrArg limitValue (funext fun n => stages n j)
-
 private theorem bool_kernel_series {o : Option (D α) → Option ℝ} (h : CountableObservation o)
     (s : Bool → Option (D α)) (admit : ∀ j, Admissible (s j)) (rate : Bool → ℝ) (nonneg : ∀ j, 0 ≤ rate j) :
-    o (kernelValueAt (orbitBody s rate Bool.not) false) = o (orbitSeries s rate Bool.not false) := by
-  classical
-  by_cases all : ∀ j, (s j).isSome
-  · choose d hd using fun j => Option.isSome_iff_exists.mp (all j)
-    choose m hm using fun j => admit j (d j) (hd j)
-    exact h.kernel_orbit_on s _ _ m Set.univ (Set.mapsTo_univ _ _) (fun j _ => ⟨d j, hd j, hm j⟩)
-      (fun j _ => nonneg j) (Set.mem_univ false)
-  · obtain ⟨j, hj⟩ := not_forall.mp all
-    have absent := Option.not_isSome_iff_eq_none.mp hj
-    have fail : ∃ n, iterateKernel (orbitBody s rate Bool.not) n false = none := by
-      cases j with
-      | false => exact ⟨1, by change addValue (s false) _ = none; rw [absent]; rfl⟩
-      | true =>
-        refine ⟨2, ?_⟩
-        change addValue (s false) (scaleValue (some (rate false)) (addValue (s true) _)) = none
-        rw [absent, add_none_left, scale_none_right, add_none_right]
-    obtain ⟨n, hn⟩ := fail
-    rw [kernelValueAt, limitValue_missing hn, h.finite.missing, orbitSeries, h.natSum]
-    obtain ⟨i, hit⟩ : ∃ i : ℕ, Bool.not^[i] false = j := by cases j <;> first | exact ⟨0, rfl⟩ | exact ⟨1, rfl⟩
-    symm
-    apply Summation.undefined_term norm _ i
-    change o (scaleValue _ (s (Bool.not^[i] false))) = none
-    rw [hit, absent, scale_none_right, h.finite.missing]
+    o (kernelValueAt (orbitBody s rate Bool.not) false) = o (orbitSeries s rate Bool.not false) :=
+  h.kernel_orbit_reachable s rate Bool.not false (fun _ => admit _) (fun _ => nonneg _)
 
 theorem CountableObservation.function_pair_rates {o : Option (D α) → Option ℝ} (h : CountableObservation o)
     (s : ι → Option (D α)) (sourceRate : ι → Option ℝ) (next : ι → Option ι) (x y : ι) (r : Bool → ℝ) (nonneg : ∀ j, 0 ≤ r j)
