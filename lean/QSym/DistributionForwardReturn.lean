@@ -119,6 +119,70 @@ theorem functionValue_forward_return (b : Bool) (test : ι → Option Bool)
       obtain ⟨z, go, hz⟩ := closed y hy
       exact ⟨z, hz, fun k => (row k y).trans (by rw [show test y = some (!b) from hy, choice_recur, go]; rfl)⟩
 
+
+private theorem choice_stops {β : Type} {b : Bool} {p : Option Bool} (terminal : p ≠ some (!b))
+    (d first second : Option β) : returnChoice b p d first = returnChoice b p d second := by
+  cases p with
+  | none => rw [choice_none, choice_none]
+  | some c =>
+    have e : c = b := by cases b <;> cases c <;> first | rfl | contradiction
+    rw [e, choice_done, choice_done]
+
+/-- Once a partial transition reaches its image it is the identity there. The
+first jump can return immediately, fail, or repeat silently at that input. -/
+theorem functionValue_forward_retract (b : Bool) (test : ι → Option Bool) (done : ι → Option (D α))
+    (next : ι → Option ι) (stable : ∀ x y, next x = some y → next y = some y)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => returnChoice b (test x) (done x) ((next x).bind k))) :
+    functionValue (some f) = some (fun x => returnChoice b (test x) (done x)
+      ((next x).bind fun y => returnChoice b (test y) (done y) zeroValue)) := by
+  let p := returnProgram b test done next
+  have row := returnProgram_eval b test done next
+  rw [functionValue_program p _ (fun k => (source k).trans (congrArg some (funext fun x => (row k x).symm)))]
+  apply congrArg some
+  funext x
+  have stop (z : ι) (h : test z ≠ some (!b)) : ForwardTrace p z (returnChoice b (test z) (done z) zeroValue) :=
+    .stop fun k => (row k z).trans (choice_stops h _ _ _)
+  by_cases forwards : test x = some (!b)
+  · rw [forwards, choice_recur]
+    have jump (k) : p.eval k x = (next x).bind k := (row k x).trans (by rw [forwards, choice_recur])
+    cases step : next x with
+    | none => exact (ForwardTrace.stop fun k => (jump k).trans (by rw [step]; rfl)).value
+    | some y =>
+      have at_y (k) : p.eval k x = k y := (jump k).trans (by rw [step]; rfl)
+      change programValueAt p x = returnChoice b (test y) (done y) zeroValue
+      by_cases repeats : test y = some (!b)
+      · rw [repeats, choice_recur]
+        apply programValueAt_silent p {z | z = x ∨ z = y} _ (Or.inl rfl)
+        intro z hz
+        obtain rfl | rfl := hz
+        · exact ⟨y, Or.inr rfl, at_y⟩
+        · exact ⟨_, Or.inr rfl, fun k => (row k _).trans (by rw [repeats, choice_recur, stable _ _ step]; rfl)⟩
+      · exact (ForwardTrace.step at_y (stop y repeats)).value
+  · exact (stop x forwards).value.trans (choice_stops forwards _ _ _)
+
+theorem reduce_forward_retract {a b : Binding.Ty} (onTrue : Bool)
+    (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (test : Binding.Expr (a :: Γ) (.scalar .bool)) (step : Binding.Expr (a :: Γ) a)
+    (done later : Binding.Expr (a :: Γ) (.distribution b))
+    (stable : ∀ ξ (ρ : Binding.Env Γ) x y, step.eval ξ (ρ.cons (some x)) = some y → step.eval ξ (ρ.cons (some y)) = some y)
+    (shifted : ∀ ξ (ρ : Binding.Env Γ) x, later.eval ξ (ρ.cons (some x)) = (step.eval ξ (ρ.cons (some x))).bind
+      (fun y => returnChoice onTrue (test.eval ξ (ρ.cons (some y))) (done.eval ξ (ρ.cons (some y))) zeroValue))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      returnChoice onTrue (test.eval ξ (ρ.cons (some x))) (done.eval ξ (ρ.cons (some x))) ((step.eval ξ (ρ.cons (some x))).bind k))) :
+    Binding.Reduction (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam src))
+      (.lam (if onTrue then .conditional test done later else .conditional test later done)) := by
+  apply reduceFunction src _ functionValue (fun ξ ρ x => returnChoice onTrue (test.eval ξ (ρ.cons (some x)))
+    (done.eval ξ (ρ.cons (some x))) (later.eval ξ (ρ.cons (some x))))
+  · intro ξ ρ
+    rw [functionValue_forward_retract onTrue _ _ _ (stable ξ ρ) (source ξ ρ)]
+    apply congrArg some
+    funext x
+    rw [shifted]
+  · intro ξ ρ x
+    cases onTrue <;> rfl
+
 /-- A unit counter reaches its first return at the cut from every input
 below it. Above the cut the program either keeps returning or forwards forever. -/
 theorem functionValue_forward_cut (b pastReturns : Bool) (cut : ℕ) (test : ℕ → Option Bool)
