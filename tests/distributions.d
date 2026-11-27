@@ -1856,6 +1856,22 @@ private Case[] cases(){
 	Case("WholeCurvature","∫dx ([0≤x]*[x≤1]+e^(-a*x^2))*λ[x]","ℝ"),
 	Case("WholeGrowing","∫dx ([0≤x]*[x≤1]+e^(x^2))*λ[x]","ℝ"),
 	Case("WholeRate","∫dx ([0≤x]*[x≤1]+e^(-x))*λ[x]","ℝ"),
+	Case("AloneNormal","∫dx ([0≤x]*[x≤1]+e^(-(x-m)^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ","guard(0<v,(2:ℝ))"),
+	Case("AloneMixture","∫dx (e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+e^(-(x-n)^2/(2*w))/sqrt(2*π*w))/2*λ[x]","ℝ","guard(0<v∧0<w,(1:ℝ))"),
+	Case("AloneMixtureMean","∫dx x*(e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+e^(-(x-n)^2/(2*w))/sqrt(2*π*w))/2*λ[x]","ℝ","guard(0<v∧0<w,m·(1/2)+n·(1/2))"),
+	Case("AloneMixtureWeights","∫dx (p*e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+(1-p)*e^(-(x-n)^2/(2*w))/sqrt(2*π*w))*λ[x]","ℝ","guard(0<v∧0<w,(guard(0<v,[p≠0]·p))+(guard(0<w,[p≠1]·(-p+1))))"),
+	Case("AloneFronted","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-(x-m)^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ","guard(d≤0∨0<v,[0<d]·(guard(0<v,(1:ℝ)))+1)"),
+	Case("AloneFunction","λ(t:ℝ).∫dx ([0≤x]*[x≤t]+e^(-x^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ→ℝ","λ(t:ℝ). (guard(0<v,(1:ℝ)))+[0≤t]·t"),
+	Case("AloneCurvature","∫dx ([0≤x]*[x≤1]+e^(-(a^2+1)*x^2))*λ[x]","ℝ","sqrt(-(-a^2-1)⁻¹·π)+1"),
+	Case("AloneRate","∫dx ([0≤x]*e^(-x*(a^2+1))+[0≤x]*[x≤1])*λ[x]","ℝ","1-(-a^2-1)⁻¹"),
+	Case("AloneQuotient","∫dx ([1/2<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ","log(2)+1/2"),
+	Case("AloneLogarithm","∫dx ([1≤x]*[x≤2]*log(x)+[0≤x]*[x≤1])*λ[x]","ℝ","2·log(2)"),
+	Case("AloneTail","∫dx ([1≤x]*(1/x^2)+[0≤x]*[x≤1])*λ[x]","ℝ","2"),
+	Case("AloneConstant","∫dx ([1≤x]*[x≤2]*(c+1/x)+[0≤x]*[x≤1])*λ[x]","ℝ","c+log(2)+1"),
+	Case("AloneThree","∫dx ([1≤x]*[x≤2]*(1/x)+[2≤x]*[x≤3]*(1/x^2)+e^(-x^2))*λ[x]","ℝ","sqrt(π)+log(2)+1/6"),
+	Case("AloneScale","∫dx ([0≤x]*[x≤1]+c*e^(-(x-m)^2/(2*v)))*λ[x]","ℝ"),
+	Case("AloneRateTerm","∫dx ([0≤x]*e^(-a*x)+[0≤x]*[x≤1])*λ[x]","ℝ"),
+	Case("AloneBoundTerm","∫dx ([a<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ"),
 	Case("Disjoined","∫dx [0≤x]*[x≤3]*[x≤a∨b≤x]*λ[x]","ℝ","[a<3∧0≤a]·a+[0≤a∧a<3]·([a<b∧b≤3]·(-b+3)+[b≤a]·(-a+3))+[a<0]·([0<b∧b≤3]·(-b+3)+[b≤0]·3)+[3≤a]·3"),
 	Case("DisjoinedStrict","∫dx [0≤x]*[x≤1]*[x<a∨b<x]*λ[x]","ℝ","[0≤a∧a≤1]·([a≤b∧b<1]·(-b+1)+[b<a]·(-a+1))+[a≤1∧0<a]·a+[a<0]·([0≤b∧b<1]·(-b+1)+[b<0])+[1<a]"),
 	Case("DisjoinedRate","∫dx [0≤x]*[x<a∨b<x]*e^(-x)*λ[x]","ℝ","[0<a]·(-exp(-a)+1)+[a<0]·([0≤b]·exp(-b)+[b<0])+[0≤a]·([b<a]·exp(-a)+[a≤b]·exp(-b))"),
@@ -1886,7 +1902,7 @@ private Case[] cases(){
 	Case("SpreadGaussian","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*exp(-x^2)*λ[x]","ℝ","sqrt(π)·exp(1/4)·erfc(1/2)"),
 	Case("SpreadSymbolicBound","∫dx [x≤t]*([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]","ℝ","[0≤t]·(-exp(-t)+1)+[t≤0]·exp(t)+[0<t]"),
 	Case("SpreadPower","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))^2*λ[x]","ℝ"),
-	Case("SpreadAxisDomain","∫dx (([x≤0]*exp(x)+[0≤x]*exp(-x))/a+[1≤x]*exp(-x)*sqrt(b))*λ[x]","ℝ"),
+	Case("SpreadAxisDomain","∫dx (([x≤0]*exp(x)+[0≤x]*exp(-x))/a+[1≤x]*exp(-x)*sqrt(b))*λ[x]","ℝ","guard(a≠0∧0≤b,sqrt(b)·exp(-1)+2·a⁻¹)"),
 	Case("AbsoluteLaplace","∫dx exp(-abs(x))*λ[x]","ℝ","2"),
 	Case("AbsoluteDensity","∫dx exp(-abs(x-1)/2)/4*λ[x]","ℝ","1"),
 	Case("AbsoluteSlope","∫dx exp(-abs(2*x-1))*λ[x]","ℝ","1"),
@@ -6626,8 +6642,8 @@ private void run(string directory){
 		// normal densities with means that are terms has its mass and its
 		// moments. With a curvature that is a term the observation is
 		// missing where that is not negative, though the weight is defined
-		// there, and it is not such a summand; neither is an exponential
-		// that is not integrable.
+		// there, and it is not such a summand by its form; neither is an
+		// exponential that is not integrable.
 		if(c.name.indexOf("Whole")==0&&c.name.indexOf("WholeLine")!=0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Whole"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf("Distribution.StepSource."~evidence)>=0; }
@@ -6646,6 +6662,44 @@ private void run(string directory){
 			enforce(has("Quadratic.fill0 ")==among("Tilt"),c.name~" exponent without a constant");
 			if(c.name=="WholeCondition") enforce(certificate.indexOf("Distribution.DensityProgram.mass_guard")>=0,c.name~" guard free of the axis");
 			if(c.name=="WholeFactor") enforce(certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0,c.name~" factor of a sum");
+		}
+		// A summand that is an observation of another kind: a Gaussian whose
+		// curvature is a term, an exponential beyond a bound whose rate is a
+		// term, a quotient or a logarithm between bounds. Such an observation
+		// may be missing where its weight is defined and not integrable, and
+		// then it does not add. It adds where its value exists wherever the
+		// summand exists at a point: a value that is missing then has a
+		// weight that is undefined there. The domain of the summand and the
+		// domain of the value are computed, and the first has the normal
+		// form of both together. So a normal density with a variance that
+		// is a term is a summand, since it is undefined where the variance
+		// is not positive, and a mixture of such has its mass and its mean;
+		// so is a rate or a curvature that is negative by its form, and a
+		// quotient or a logarithm between bounds that are numbers. A value
+		// that may be missing stands under the guard of its domain: the
+		// guards leave the sum together where every value is a term for the
+		// scalar simplifier, and stay beside a value of another form. A
+		// summand under a guard that does not mention the axis is such a
+		// summand without it, under the guard. Kept: a Gaussian with a
+		// factor that exists whatever the variance is, a rate that is a
+		// term, a quotient with a bound that is a term.
+		if(c.name.indexOf("Alone")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Alone"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf("Distribution."~evidence)>=0; }
+			bool retained=among("Scale","RateTerm","BoundTerm");
+			bool guarded=among("Normal","Mixture","MixtureMean","MixtureWeights","Fronted","Function");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("DensityProgram.presentation_mass_pieces")!=retained,c.name~" sum of observations");
+			enforce(has("DensityProgram.observed_piece ")==!(retained||guarded),c.name~" value that exists everywhere");
+			enforce(has("DensityProgram.observed_piece_guarded ")==guarded,c.name~" value under the guard of its domain");
+			enforce(has("DensityProgram.GuardedSum.sound")==among("Normal","Mixture","MixtureMean"),c.name~" guards that leave the sum together");
+			enforce(has("StepSource.guard_piece ")==among("Function"),c.name~" guard in front of a summand");
+			enforce(has("DensityProgram.domain_guard ")==among("Rate","Quotient","Logarithm","Tail","Constant","Three"),c.name~" value under a guard");
+			enforce(has("DensityProgram.domain_after ")==among("MixtureWeights"),c.name~" value after its factors");
+			enforce(has("DensityProgram.domain_add ")==among("Constant"),c.name~" value that is a sum");
+			enforce(has("DensityProgram.presentation_mass_gaussian_curvature")==(guarded||among("Curvature")),c.name~" curvature that is a term");
+			enforce(has("DensityProgram.mass_strict_guard")==among("Normal","Mixture","MixtureMean","MixtureWeights","Fronted","Scale"),c.name~" strict guard around the weight");
+			if(c.name=="AloneFronted") enforce(has("StepSource.front_guard_piece "),c.name~" condition in front of a summand");
 		}
 		// A sum of observations between bounds, each with bounds of its own:
 		// every summand is integrable or missing somewhere, so the observation
@@ -6672,11 +6726,14 @@ private void run(string directory){
 		// then such an observation: a product and a mask distribute over a sum
 		// for every definedness pattern, and each summand takes its normal
 		// form by itself, the guards of the domains around the sum. A summand
-		// that is then not observed, a power of the sum and a domain that
-		// mentions the axis keep their integral.
+		// that is then not observed and a power of the sum keep their
+		// integral. With a domain that mentions the axis the simplifier
+		// leaves the weight under a guard that does not: that guard leaves
+		// the observation whatever is under it, so a step that is tried
+		// looks under it for what can be observed.
 		if(c.name.indexOf("Spread")==0){
-			bool retained=c.name=="SpreadGrowing"||c.name=="SpreadPower"||c.name=="SpreadAxisDomain";
-			bool mask=c.name.indexOf("SpreadMask")==0||c.name=="SpreadSymbolicBound",guarded=c.name=="SpreadDomain"||c.name=="SpreadRoot";
+			bool retained=c.name=="SpreadGrowing"||c.name=="SpreadPower";
+			bool mask=c.name.indexOf("SpreadMask")==0||c.name=="SpreadSymbolicBound",guarded=c.name=="SpreadDomain"||c.name=="SpreadRoot"||c.name=="SpreadAxisDomain";
 			enforce((certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0)!=retained,c.name~" certificate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			if(!retained){

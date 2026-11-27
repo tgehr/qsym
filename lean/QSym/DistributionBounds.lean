@@ -849,6 +849,18 @@ theorem front_guard_piece (g : Option Bool) {w v : ℝ → Option ℝ}
     rw [hw]
     exact p
 
+/-- And for a guard in front of a summand: where it does not hold the summand
+is undefined at every point, and its observation with it. -/
+theorem guard_piece (g : Option Bool) {w v : ℝ → Option ℝ}
+    (h : ∀ x, w x = Binding.guardValue g (v x)) {o : Option ℝ} (p : Piece v o) :
+    Piece w (Binding.guardValue g o) := by
+  rcases g with _ | _ | _
+  · exact Or.inr ⟨⟨0, h 0⟩, rfl⟩
+  · exact Or.inr ⟨⟨0, h 0⟩, rfl⟩
+  · have hw : w = v := funext h
+    rw [hw]
+    exact p
+
 /-- A function of degree one in the axis: a rational multiple of the axis
 plus a partial value that does not mention it. -/
 structure Linear (f : ℝ → Option ℝ) (p : ℚ) (s : Option ℝ) : Prop where
