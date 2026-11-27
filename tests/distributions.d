@@ -3056,7 +3056,7 @@ private Case[] cases(){
 	Case("KernelPathHigherDone","((λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ((z:ℝ)) else f(h(z)))(λ(z:ℕ).undefined(ℕ)))(0)","Distribution(ℝ)","δ((0:ℝ))"),
 	Case("KernelPathDiffuseHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then (Λx.[x≠0]·λ[x]) else f(n sub 1))(4),0)","ℝ","0"),
 	Case("KernelPathDiffuseRegular","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then (Λx.[x≠0]·λ[x]) else f(n sub 1))(4),3)","ℝ","1"),
-	Case("KernelPathBudget","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(11) else f(z sub 1))(1000000)","Distribution(ℝ)"),
+	Case("KernelPathBudget","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(11) else f(z sub 1))(1000000)","Distribution(ℝ)","δ((11:ℝ))"),
 	Case("KernelCycleTwo","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=5 then δ(z) else f(-z))(3))","ℝ","0"),
 	Case("KernelCycleTwoDensity","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=5 then δ(z) else f(-z))(-4),0)","ℝ","0"),
 	Case("KernelCycleOne","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(-z))(0))","ℝ","0"),
@@ -3071,6 +3071,20 @@ private Case[] cases(){
 	Case("KernelCycleCapturedSilent","massD(((λ(a:ℕ).μ(f:(ℕ×ℕ)→Distribution(ℝ)).λ(z:ℕ×ℕ).if get(z,0)=get(z,1) then δ((get(z,1):ℝ)) else f((get(z,0),a)))(4))((7,2)))","ℝ","0"),
 	Case("KernelCycleCapturedReturn","((λ(a:ℕ).μ(f:(ℕ×ℕ)→Distribution(ℝ)).λ(z:ℕ×ℕ).if get(z,0)=get(z,1) then δ((get(z,1):ℝ)) else f((get(z,0),a)))(7))((7,2))","Distribution(ℝ)","δ((7:ℝ))"),
 	Case("KernelCycleGrowth","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=3 then δ(7) else f(z^2))(2)","Distribution(ℝ)"),
+	Case("KernelDownUnit","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(9) else f(n sub 1)","ℕ→Distribution(ℝ)","λ(n:ℕ). δ((9:ℝ))"),
+	Case("KernelDownBillion","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(9) else f(n sub 1))(1000000000)","Distribution(ℝ)","δ((9:ℝ))"),
+	Case("KernelDownCaptured","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n sub 3)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:{n:ℕ | k≤n∧n sub k≤divN(n sub k,3)·3}). δ(k)"),
+	Case("KernelDownCapturedUnit","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n sub 1)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:{n:ℕ | k≤n}). δ(k)"),
+	Case("KernelDownCapturedHit","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n sub 3))(2)(11)))","ℝ","2"),
+	Case("KernelDownCapturedSkipped","defined((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n sub 3))(2)(12))","𝔹","false"),
+	Case("KernelDownCapturedBelow","defined((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n sub 3))(8)(2))","𝔹","false"),
+	Case("KernelDownInitialReturn","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n sub 3))(8)(8)))","ℝ","8"),
+	Case("KernelDownReverse","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k≠n then f(n sub 4) else δ(n))(1)(17)))","ℝ","1"),
+	Case("KernelDownHigherMissing","defined((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=undefined(ℕ) then δ(n) else f(n sub 3))(6))","𝔹","false"),
+	Case("KernelDownSigned","massD((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then scaleD(-4,δ(n)) else f(n sub 3))(5)(14))","ℝ","-4"),
+	Case("KernelDownDiffuseHole","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if k=n then (Λx.[x≠(n:ℝ)]·λ[x]) else f(n sub 2))(3)(17),3)","ℝ","0"),
+	Case("KernelDownDiffuseRegular","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if k=n then (Λx.[x≠(n:ℝ)]·λ[x]) else f(n sub 2))(3)(17),8)","ℝ","1"),
+	Case("KernelDownHoleGuard","defined((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(guard(n≠2,n sub 3)))(10))","𝔹","false"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4053,10 +4067,12 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cycle ")>=0,c.name~" closed forwarding cycle");
 		if(c.name=="KernelCycleMissing"||c.name=="KernelCycleExit"||c.name=="KernelCycleGrowth")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cycle ")<0,c.name);
-		if(c.name=="KernelPathCountdown"||c.name=="KernelPathStrideMissing"||c.name=="KernelPathSquareLater"||
-				c.name=="KernelPathBool"||c.name=="KernelPathDiffuseHole")
+		if(c.name=="KernelDownBillion"||c.name=="KernelDownCaptured"||c.name=="KernelDownDiffuseHole"||
+				c.name=="KernelPathCountdown"||c.name=="KernelPathStrideMissing"||c.name=="KernelPathBudget"||c.name=="KernelPathDiffuseHole")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_descending_equality ")>=0,c.name~" descending counter");
+		if(c.name=="KernelPathTestMissing"||c.name=="KernelPathSquareLater"||c.name=="KernelPathBool")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_at ")>=0,c.name~" finite source path");
-		if(c.name=="KernelPathUnknown"||c.name=="KernelPathBudget")
+		if(c.name=="KernelPathUnknown")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&certificate.indexOf("Distribution.Atomic.reduce_forward_at ")<0&&text.indexOf("μ(")>=0,c.name);
 		if(c.name=="KernelResetReturn"||c.name=="KernelResetCapturedGuard"||c.name=="KernelResetGuardMissing"||
 				c.name=="KernelResetRealHole"||c.name=="KernelResetDistState")
