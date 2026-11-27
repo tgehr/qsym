@@ -582,6 +582,23 @@ final class Bindings{
 		return guard(apart,payload);
 	}
 
+	private bool additive(BoundNode x){
+		if(x.op!=BoundOp.primitive) return false;
+		auto a=arena.view(arena.at(x.data));
+		return a.op==Op.add||a.op==Op.builtin&&(a.value==Builtin.addN||a.value==Builtin.addZ||a.value==Builtin.addQ);
+	}
+	private BoundTerm missingAlternative(BoundTerm term,out uint evidence){
+		auto n=node(term);
+		if(!additive(n)||!primitiveOp(n.a,Op.mask)||!primitiveOp(n.b,Op.mask)) return BoundTerm.init;
+		auto left=nodes[n.a],right=nodes[n.b];
+		bool swap=nodes[left.b].op==BoundOp.bottom;
+		auto live=swap?right:left,missing=swap?left:right;
+		bool neg=primitiveOp(live.a,Op.not_)&&nodes[live.a].a==missing.a;
+		if(nodes[missing.b].op!=BoundOp.bottom||!(neg||primitiveOp(missing.a,Op.not_)&&nodes[missing.a].a==live.a))
+			return BoundTerm.init;
+		evidence=cast(uint)swap+2*cast(uint)neg;
+		return guard(at(live.a),at(live.b));
+	}
 	private enum GuardFact { exact, weak, ltLeft, ltRight, leLeft, leRight }
 	// In the active branch of an Iverson bracket, its predicate and each
 	// conjunct are true. Search only within operations in the same scope.
@@ -7747,9 +7764,15 @@ final class Bindings{
 		// unused recursive argument only after checking the closed function.
 		Result normalizedForward(BoundTerm kernel,BoundTerm fn,BoundTerm step,uint depth){
 			auto miss=Result(uint.max,uint.max),op=node(step).op;
-			if(op!=BoundOp.guard&&op!=BoundOp.sequence&&op!=BoundOp.conditional&&op!=BoundOp.apply) return miss;
+			uint evidence;
+			auto guarded=missingAlternative(step,evidence);
+			if(guarded==BoundTerm.init&&op!=BoundOp.guard&&op!=BoundOp.sequence&&op!=BoundOp.conditional&&op!=BoundOp.apply) return miss;
 			auto original=lambda(step),checked=miss;
-			if(op==BoundOp.guard&&nodes[node(step).b].op==BoundOp.guard){
+			if(guarded!=BoundTerm.init){
+				auto next=lambda(guarded);
+				auto equality=emit(BindingRule.maskChoiceMissing,step.id,guarded.id,uint.max,uint.max,evidence);
+				checked=Result(next.id,emit(BindingRule.congr,original.id,next.id,equality));
+			}else if(op==BoundOp.guard&&nodes[node(step).b].op==BoundOp.guard){
 				auto first=node(step),second=nodes[first.b];
 				auto both=primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[at(first.a),at(second.a)]);
 				auto joined=guard(both,at(second.b)),next=lambda(joined);
@@ -10058,11 +10081,6 @@ final class Bindings{
 			if(iv.op==BoundOp.primitive&&arena.view(arena.at(iv.data)).op==Op.builtin&&arena.view(arena.at(iv.data)).value==Builtin.castNZ)iv=nodes[iv.a];
 			return iv.op==BoundOp.variable&&iv.data==0;
 		}
-		bool additive(BoundNode x){
-			if(x.op!=BoundOp.primitive) return false;
-			auto a=arena.view(arena.at(x.data));
-			return a.op==Op.add||a.op==Op.builtin&&(a.value==Builtin.addN||a.value==Builtin.addZ||a.value==Builtin.addQ);
-		}
 		bool multiplicative(BoundNode x){
 			if(x.op!=BoundOp.primitive) return false;
 			auto op=arena.view(arena.at(x.data));
@@ -11963,6 +11981,15 @@ final class Bindings{
 					}
 				}
 			}
+			if(steps<budget&&n.op==BoundOp.primitive){
+				uint evidence;
+				auto guarded=missingAlternative(t,evidence);
+				if(guarded!=BoundTerm.init){
+					auto law=emit(BindingRule.maskChoiceMissing,t.id,guarded.id,uint.max,uint.max,evidence);
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),law);
+					return Result(guarded.id,uint.max);
+				}
+			}
 			if(n.op==BoundOp.summation&&steps<budget){
 				auto selected=unboundedPowerProduct(t);
 				if(selected.output!=uint.max){
@@ -13556,15 +13583,9 @@ final class Bindings{
 					rule=BindingRule.distributionGuard; extra=right?1:0;
 				}
 			}
-			if(next==BoundTerm.init&&additive(current)&&primitiveOp(current.a,Op.mask)&&primitiveOp(current.b,Op.mask)){
-				auto left=nodes[current.a],right=nodes[current.b];
-				bool swap=nodes[left.b].op==BoundOp.bottom;
-				auto live=swap?right:left,missing=swap?left:right;
-				bool neg=primitiveOp(live.a,Op.not_)&&nodes[live.a].a==missing.a;
-				if(nodes[missing.b].op==BoundOp.bottom&&(neg||primitiveOp(missing.a,Op.not_)&&nodes[missing.a].a==live.a)){
-					next=guard(at(live.a),at(live.b)); rule=BindingRule.maskChoiceMissing;
-					extra=cast(uint)swap+2*cast(uint)neg;
-				}
+			if(next==BoundTerm.init){
+				next=missingAlternative(at(result.output),extra);
+				if(next!=BoundTerm.init) rule=BindingRule.maskChoiceMissing;
 			}
 			if(next==BoundTerm.init&&(additive(current)||multiplicative(current))&&
 				(nodes[current.a].op==BoundOp.bottom||nodes[current.b].op==BoundOp.bottom)){
