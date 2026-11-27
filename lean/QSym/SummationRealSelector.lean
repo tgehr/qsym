@@ -14,6 +14,10 @@ def realMatch (x y : Option ℝ) : Option Bool :=
 private theorem realMatch_some (x y : ℝ) : realMatch (some x) (some y) = some (decide (x = y)) := by
   by_cases h : x=y <;> simp [realMatch, Value.mul, Value.add, Value.nonzero, Value.not, ← sub_eq_add_neg, sub_eq_zero, h]
 
+theorem eq_of_realMatch {x y : Option ℝ} (h : realMatch x y = some true) : x = y := by
+  cases x <;> cases y <;>
+    simp_all [realMatch, Value.not, Value.nonzero, Value.add, Value.mul, neg_add_eq_sub, sub_eq_zero, ← sub_eq_add_neg]
+
 private theorem realMatch_comm (x y : Option ℝ) : realMatch x y = realMatch y x := by
   cases x <;> cases y <;> first | rfl | simp [realMatch_some, eq_comm]
 

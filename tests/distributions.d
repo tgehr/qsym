@@ -3697,8 +3697,8 @@ private Case[] cases(){
 	Case("ExitWeightShifted","massD(weightD(λ(z:ℝ).[z=7],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(3)))","ℝ","1/18"),
 	Case("ExitWeightOffPath","massD(weightD(λ(z:ℝ).[z=3/2],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","0"),
 	Case("ExitWeightSymbolic","λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ→ℝ","λ(x:ℝ). ([x=floorN(x)]·((floorN(x)+1)⁻¹·(floorN(x)+2)⁻¹):ℝ)"),
-	Case("ExitWeightMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0))","ℝ","∑(i:ℕ). ((i+1)⁻¹·(i+2)⁻¹:ℝ)"),
-	Case("ExitWeightMassShift","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(4))","ℝ","∑(i:ℕ). (5·(i+4+1)⁻¹·(i+4+2)⁻¹:ℝ)"),
+	Case("ExitWeightMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0))","ℝ","1"),
+	Case("ExitWeightMassShift","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(4))","ℝ","1"),
 	Case("ExitWeightDensityHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0),3)","ℝ","undefined(ℝ)"),
 	Case("ExitWeightDensityZero","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0),3/2)","ℝ","0"),
 	Case("ExitWeightLarge","massD(weightD(λ(z:ℝ).[z=1000000000],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1/1000000003000000002"),
@@ -3709,6 +3709,24 @@ private Case[] cases(){
 	Case("ExitWeightProduct","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD(((1/(n+2)*(n+1)):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1/5"),
 	Case("ExitWeightRealSquareInv","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(scaleD((n^2)⁻¹,δ((n:ℝ))),scaleD(1/2,f(n+1))))(1)))","ℝ","1/36"),
 	Case("ExitWeightNegative","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((-1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","∫dz [z=3]·((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). ((-(n+2)⁻¹:ℝ))·δ((n:ℝ))[x]+(scaleD(((n+1)·(n+2)⁻¹:ℝ),f(n+1)))[x])(0))[z]"),
+	Case("DecreasingPairStandard","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℝ)","ℝ","1"),
+	Case("DecreasingPairRational","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℚ)","ℚ","1"),
+	Case("DecreasingPairShift","∑(i:ℕ).((i+4+1)⁻¹*5*(i+4+2)⁻¹:ℝ)","ℝ","1"),
+	Case("DecreasingPairSigned","∑(i:ℕ).((-3)*(i+2)⁻¹*(i+3)⁻¹:ℚ)","ℚ","-3/2"),
+	Case("DecreasingPairHalf","∑(i:ℕ).(((i:ℝ)+1/2)⁻¹*((i:ℝ)+3/2)⁻¹)","ℝ","∑(i:ℕ). guard(i≠-1/2∧i≠-3/2,((i+1/2)⁻¹·(i+3/2)⁻¹:ℝ))"),
+	Case("DecreasingPairStride","∑(i:ℕ).((2*i+1)⁻¹*(2*i+3)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((2·i+1)⁻¹·(2·i+3)⁻¹:ℝ)"),
+	Case("DecreasingPairProduct","∑(i:ℕ).(((i+1)*(i+2))⁻¹:ℝ)","ℝ","1"),
+	Case("DecreasingPairSquaredDenominator","∑(i:ℕ).((((i:ℝ)^2+3*i+2))⁻¹)","ℝ","∑(i:ℕ). ((3·i+i^2+2)⁻¹:ℝ)"),
+	Case("DecreasingPairBillion","∑(i:ℕ).((i+1000000000)⁻¹*(i+1000000001)⁻¹:ℝ)","ℝ","1/1000000000"),
+	Case("DecreasingPairExitMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0))","ℝ","1"),
+	Case("DecreasingPairExitShifted","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(4))","ℝ","1"),
+	Case("DecreasingPairExitScaled","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((2/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0))","ℝ","2"),
+	Case("DecreasingPairDifferentTail","∑(i:ℕ).((i+1)⁻¹*(i+3)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((i+1)⁻¹·(i+3)⁻¹:ℝ)"),
+	Case("DecreasingPairHarmonic","∑(i:ℕ).((i+1)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((i+1)⁻¹:ℝ)"),
+	Case("DecreasingPairLateFault","∑(i:ℕ).guard(i≠4,((i+1)⁻¹*(i+2)⁻¹:ℝ))","ℝ","undefined(ℝ)"),
+	Case("DecreasingPairSameSamples","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℝ)+[i=4]·1","ℝ","2"),
+	Case("DecreasingPairMisleadingPrefix","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹*(if i=2 then 7 else 1):ℝ)","ℝ","3/2"),
+	Case("DecreasingPairLatePole","(λ(a:ℝ).∑(i:ℕ).(a+(i:ℝ))⁻¹*(a+1+(i:ℝ))⁻¹)(-2)","ℝ","undefined(ℝ)"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4399,6 +4417,8 @@ private void run(string directory){
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
 		import std.string:indexOf;
+		if(c.name=="DecreasingPairStandard"||c.name=="DecreasingPairSigned"||c.name=="DecreasingPairExitMass")
+			enforce(certificate.indexOf("Summation.match_reciprocal_pair")>=0,c.name);
 		if(c.name=="ExitWeightAtom")
 			enforce(certificate.indexOf("Grid.Lower.natural ")>=0&&certificate.indexOf("Grid.Lower.rationalInv ")>=0&&
 				certificate.indexOf("Distribution.Atomic.reduce_enumerated_quotient ")>=0,c.name);

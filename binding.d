@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,sumReciprocalPair
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -7055,6 +7055,25 @@ final class Bindings{
 			auto checked=visit(test,depth+1);
 			return checked.output==wanted.id?checked:miss;
 		}
+		// A natural or rational computation can hide a polynomial identity
+		// beneath casts. Widen only the proposed equality, and require the
+		// scalar certificates for its value and its domain at every index.
+		Result checkedScalarPredicate(BoundTerm test,BoundTerm truth,uint depth){
+			auto ordinary=checkForward(test,truth,depth);
+			if(ordinary.output==truth.id) return ordinary;
+			auto body=at(node(test).a); Sort sort;
+			if(!pool.scalarSort(type(variable(context(body),0)),sort)) return ordinary;
+			auto fresh=freshScalarIndex(body.id),input=scalarBody(body,arena.variable(sort,fresh));
+			if(input==Term.init) return ordinary;
+			auto opts=Options(DensityMode.preserve,true); opts.expandScalarEmbeddings=true;
+			auto value=simplify(arena,input,opts);
+			if(value.exhausted||value.output!=arena.boolean(true)) return ordinary;
+			auto domain=simplifyDomain(arena,input,[],opts);
+			if(domain.exhausted||domain.output!=arena.boolean(true)) return ordinary;
+			auto certificate=cast(uint)scalarDomains.length;
+			scalarDomains~=ScalarDomain(input,domain,value,fresh,sort);
+			return Result(truth.id,emit(BindingRule.pointwise,test.id,truth.id,uint.max,uint.max,certificate));
+		}
 		bool findPreservation(BoundTerm step,BoundTerm obs,out PreservedField field){
 			if(!depends(obs,0)) return true;
 			auto n=node(obs);
@@ -7255,25 +7274,6 @@ final class Bindings{
 			uint[] lift; foreach(j;0..this.depth(context(source))) lift~=j+1;
 			BoundTerm along(uint id){ return rename(lambda(forwardTransition(fn,id)),inner,lift); }
 			auto step=forwardTransition(fn,row.input),start=rename(arg,inner,lift);
-			// A natural or rational quotient can hide a polynomial identity
-			// beneath casts. Widen only the proposed equality, and require the
-			// scalar certificates for its value and its domain at every index.
-			Result agreement(BoundTerm test,BoundTerm truth){
-				auto ordinary=checkForward(test,truth,depth);
-				if(ordinary.output==truth.id) return ordinary;
-				auto body=at(node(test).a); Sort sort;
-				if(!pool.scalarSort(type(variable(context(body),0)),sort)) return ordinary;
-				auto fresh=freshScalarIndex(body.id),input=scalarBody(body,arena.variable(sort,fresh));
-				if(input==Term.init) return ordinary;
-				auto opts=Options(DensityMode.preserve,true); opts.expandScalarEmbeddings=true;
-				auto value=simplify(arena,input,opts);
-				if(value.exhausted||value.output!=arena.boolean(true)) return ordinary;
-				auto domain=simplifyDomain(arena,input,[],opts);
-				if(domain.exhausted||domain.output!=arena.boolean(true)) return ordinary;
-				auto certificate=cast(uint)scalarDomains.length;
-				scalarDomains~=ScalarDomain(input,domain,value,fresh,sort);
-				return Result(truth.id,emit(BindingRule.pointwise,test.id,truth.id,uint.max,uint.max,certificate));
-			}
 			foreach(reverse;[false,true]){
 				auto pot=forwardTransition(fn,reverse?numerator:denominator),other=forwardTransition(fn,reverse?denominator:numerator);
 				auto g=along(reverse?numerator:denominator),now=sampleState(pot,index);
@@ -7281,10 +7281,10 @@ final class Bindings{
 				if(!matchesForward(positive,yes)) continue;
 				auto state=variable(context(pot),0),match_=quotientAgreement(pot,other,step,state);
 				auto accepted=lambda(scalar(context(pot),arena.boolean(true)));
-				auto agrees=agreement(match_,accepted);
+				auto agrees=checkedScalarPredicate(match_,accepted,depth);
 				if(agrees.output!=accepted.id){
 					match_=quotientAgreement(pot,other,step,index); accepted=yes;
-					agrees=agreement(match_,accepted);
+					agrees=checkedScalarPredicate(match_,accepted,depth);
 				}
 				if(agrees.output!=accepted.id) continue;
 				auto live=checkForward(positive,yes,depth);
@@ -10255,6 +10255,44 @@ final class Bindings{
 			if(root==exposed.output) return Result(target.id,rule);
 			auto body=emit(BindingRule.congr,fn,lifted.id,exposed.proof),lift=emit(BindingRule.congr,sum.id,unmasked.id,body);
 			return Result(target.id,emit(BindingRule.trans,sum.id,target.id,lift,rule));
+		}
+		// If f(i) = C/((i+A)(i+A+1)), its first two values determine A and C.
+		// Samples only propose the pair. Check the original partial row at
+		// every natural index before applying the absolute-summability theorem.
+		BoundTerm reciprocalPairSum(BoundTerm t,uint depth,out uint proof,out uint offset){
+			auto fn=node(t).a,row=at(nodes[fn].a),sort=elementSort(type(row));
+			if(!naturalIndex(fn)||(sort!=Sort.real_&&sort!=Sort.rational)||!depends(row,0)) return BoundTerm.init;
+			auto variable_=arena.variable(Sort.natural,freshScalarIndex(row.id)),raw=scalarBody(row,variable_);
+			if(raw==Term.init) return BoundTerm.init;
+			bool inverse;
+			foreach(id;arena.viewPostorder(raw)){
+				auto op=arena.view(arena.at(id));
+				if(op.op==Op.inv||op.op==Op.builtin&&op.value==Builtin.invQ){ inverse=true; break; }
+			}
+			if(!inverse) return BoundTerm.init;
+			Rational[2] samples;
+			foreach(i,ref q;samples){
+				auto val=simplify(arena,scalarBody(row,arena.natural_(i)));
+				if(val.exhausted||!arena.isNumber(val.output)) return BoundTerm.init;
+				q=arena.number(val.output).re;
+				if(q.zero||q.words>128) return BoundTerm.init;
+			}
+			if(samples[0]==samples[1]) return BoundTerm.init;
+			auto a=Rational(2)*samples[1]/(samples[0]-samples[1]);
+			if(a<=Rational(0)||a.words>128) return BoundTerm.init;
+			auto value=samples[0]*(a+Rational(1)),c=value*a;
+			if(value.words>128||c.words>128) return BoundTerm.init;
+			auto inner=context(row),z=arena.real_(0),plus=arena.add(z,z,true),mul=arena.mul(z,z,true),inv=arena.inv(z);
+			auto off=arena.real_(a),x=primitive(plus,[realIndex(variable(inner,0)),scalar(inner,off)]);
+			auto succ=primitive(plus,[x,scalar(inner,arena.real_(1))]);
+			auto first=primitive(mul,[scalar(inner,arena.real_(c)),primitive(inv,[x])]);
+			auto expected=primitive(mul,[first,primitive(inv,[succ])]);
+			auto actual=sort==Sort.rational?indexBuiltin(Builtin.castQR,row):row;
+			auto test=lambda(primitive(arena.not_(arena.boolean(false)),[awayFromAtom(expected.id,actual)]));
+			auto yes=lambda(scalar(inner,arena.boolean(true))),check=checkedScalarPredicate(test,yes,depth);
+			if(check.output!=yes.id) return BoundTerm.init;
+			proof=check.proof; offset=off.id;
+			return scalar(context(t),arena.number(Number(value),sort));
 		}
 		BoundTerm solveFinite(BoundTerm t,out uint extra,bool infinite=false,bool abelOnly=false){
 			auto n=node(t),fn=nodes[n.a]; if(fn.op!=BoundOp.lambda||pool.view(type(at(n.a))).fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
@@ -13418,6 +13456,7 @@ final class Bindings{
 					}
 				}
 				if(next==BoundTerm.init){ next=solveFinite(at(result.output),extra,true); rule=BindingRule.rangeSolution; }
+				if(next==BoundTerm.init){ next=reciprocalPairSum(at(result.output),depth,predicateDomain,extra); rule=BindingRule.sumReciprocalPair; }
 			}else if(next==BoundTerm.init&&current.op==BoundOp.finiteSum&&nodes[current.a].op==BoundOp.lambda){
 				// Share a reduced distribution observation across repeated visits.
 				// A zero bound must never force the summand.
@@ -17837,6 +17876,19 @@ final class Bindings{
 					}
 					proof=".ofEq (fun ξ ρ => Summation.SelectedRow."~(finite?"range":"sum")~column(root)~column(mask.b)~column(mask.a)~
 						(finite?" ("~name(n.b)~".eval ξ ρ)":"")~" (fun i => "~law~"))";
+					break;
+				}
+				case BindingRule.sumReciprocalPair:{
+					auto sort=elementSort(types[n.type]),a=arena.at(p.extra),out_=arena.at(nodes[p.to].data);
+					auto offset=arena.number(a).re,answer=arena.number(out_).re,c=arena.real_(offset*answer);
+					alias q=SourceCertificates.q;
+					string raw(Term t){return "(n"~to!string(t.id)~".eval ξ)";}
+					string checked(Term t){return " (Numeric.calculate_sound ξ n"~to!string(t.id)~" "~q(arena.number(t).re)~" rfl)";}
+					stepPrefix~="attribute [local irreducible] Summation.value Value.mul Value.inv Value.add Value.not Value.nonzero Function1.apply in\n";
+					proof=".ofEq (fun ξ ρ => Summation.match_reciprocal_pair"~(sort==Sort.rational?"_Q":"")~
+						" (fun n => "~name(nodes[n.a].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some n) ρ)) "~raw(a)~" "~raw(c)~" "~raw(out_)~
+						" "~q(offset)~" "~q(arena.number(c).re)~" "~q(answer)~" (of_decide_eq_true rfl) (of_decide_eq_true rfl)"~
+						checked(a)~checked(c)~checked(out_)~" (fun n => congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) n))";
 					break;
 				}
 				case BindingRule.sumDefinedProduct,BindingRule.rangeDefinedProduct:{
