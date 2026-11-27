@@ -206,6 +206,40 @@ theorem flip_function_missing_after_zero :
     massValue (weightValue (some (fun b => if b then none else some 1)) ((flipFunction 0).bind (· false))) = none :=
   by rw [flip_function]; exact flip_missing_after_zero
 
+-- The transition fails at 2. Starting above 2 never encounters the hole,
+-- while starting at 0 encounters it after two successful calls.
+private def stopAtTwo (n : ℕ) : Option ℕ := if n = 2 then none else some (n+1)
+private def forward := functionValue (α := ℝ) (some (fun k => some fun n => (stopAtTwo n).bind k))
+
+theorem forward_from_zero : forward.bind (· 0) = none := by
+  classical
+  unfold forward
+  rw [functionValue_forward stopAtTwo (fun _ => rfl)]
+  change (if ∀ n, (followInput stopAtTwo n 0).isSome then _ else _) = _
+  apply if_neg
+  intro h
+  exact Bool.noConfusion (h 3)
+
+theorem forward_above_hole (x : ℕ) (hx : 2 < x) : forward.bind (· x) = zeroValue := by
+  classical
+  unfold forward
+  rw [functionValue_forward stopAtTwo (fun _ => rfl)]
+  change (if ∀ n, (followInput stopAtTwo n x).isSome then _ else _) = _
+  apply if_pos
+  intro n
+  induction n generalizing x with
+  | zero => rfl
+  | succ n ih =>
+    simpa [followInput, stopAtTwo, Nat.ne_of_gt hx] using ih (x+1) (Nat.lt_succ_of_lt hx)
+
+#qsym_check_axioms functionValue_forward
+#qsym_check_axioms functionValue_forward_total
+#qsym_check_axioms functionValue_forward_wellFounded
+#qsym_check_axioms functionValue_forward_sub
+#qsym_check_axioms functionValue_forward_fails
+#qsym_check_axioms functionValue_forward_constant
+#qsym_check_axioms forward_from_zero
+#qsym_check_axioms forward_above_hole
 #qsym_check_axioms functionValue_strict
 #qsym_check_axioms Transport.kernelValueAt_fixed
 #qsym_check_axioms Transport.functionValue_fixed
