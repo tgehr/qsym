@@ -10140,29 +10140,66 @@ final class Bindings{
 			}
 			return witness;
 		}
-		// A nested guard suggests a lattice point. Certify the domain of the
-		// original row at that point before concluding that the sum is missing.
+		// An inactive mask can hide a pole. Use guards and denominator roots
+		// only to propose an index, then certify the domain of the whole row.
 		Result missingNestedRow(BoundTerm term,uint depth){
 			auto sum=node(term),fn=nodes[sum.a],miss=Result(uint.max,uint.max);
-			if(fn.op!=BoundOp.lambda||nodes[fn.a].op==BoundOp.guard) return miss;
+			if(fn.op!=BoundOp.lambda) return miss;
+			auto rowCtx=context(at(fn.a)),index=elementSort(type(variable(rowCtx,0)));
+			if(index!=Sort.natural&&index!=Sort.integer) return miss;
+			bool finite=sum.op==BoundOp.finiteSum;
+			Rational count;
+			if(finite){
+				auto bound=nodes[sum.b];
+				if(bound.op!=BoundOp.scalar||!arena.isNumber(arena.at(bound.data))) return miss;
+				count=arena.number(arena.at(bound.data)).re;
+				if(count.zero) return miss;
+			}
 			auto ctx=context(term),absent=scalar(ctx,arena.boolean(false));
-			bool[uint] seen;
+			bool[uint] seen,tried,factors;
+			Term marker;
+			Result certify(BoundTerm k){
+				if(k.id in tried) return miss;
+				tried[k.id]=true;
+				auto checked=checkForward(defined(apply(at(sum.a),k)),absent,depth);
+				if(checked.proof==uint.max) return miss;
+				auto out_=bottom(ctx,type(term));
+				return Result(out_.id,emit(BindingRule.sumMissingRow,term.id,out_.id,checked.proof,uint.max,k.id));
+			}
+			Result denominator(Term t){
+				if(t==Term.init||t.id in factors) return miss;
+				factors[t.id]=true;
+				Rational slope,offset;
+				if(integralAffine(arena,t,marker,slope,offset)){
+					if(slope.zero&&!offset.zero) return miss;
+					auto root=slope.zero?Rational(0):-offset/slope;
+					if(!root.integral||index==Sort.natural&&root<Rational(0)||finite&&root>=count) return miss;
+					return certify(scalar(ctx,arena.number(Number(root),index)));
+				}
+				auto op=arena.view(t);
+				if(op.op==Op.pow&&op.value||op.op==Op.builtin&&op.value>=Builtin.castNZ&&op.value<=Builtin.castQR)
+					return denominator(arena.viewChild(t,0));
+				if(op.op!=Op.mul&&!(op.op==Op.builtin&&(op.value==Builtin.mulN||op.value==Builtin.mulZ||op.value==Builtin.mulQ))) return miss;
+				auto left=denominator(arena.viewChild(t,0));
+				return left.output==uint.max?denominator(arena.viewChild(t,1)):left;
+			}
 			Result inspect(uint id){
 				if(id==uint.max||id in seen) return miss;
 				seen[id]=true;
 				auto row=nodes[id];
-				if(row.op==BoundOp.guard){
+				if(row.op==BoundOp.guard&&id!=fn.a){
 					auto witness=missingGuardWitness(term,at(id));
-					if(witness==BoundTerm.init) return miss;
-					auto k=at(node(witness).a),checked=checkForward(defined(apply(at(sum.a),k)),absent,depth);
-					if(checked.proof==uint.max) return miss;
-					auto out_=bottom(ctx,type(term));
-					return Result(out_.id,emit(BindingRule.sumMissingRow,term.id,out_.id,checked.proof,uint.max,k.id));
-				}
-				if(row.op==BoundOp.primitive){
-					auto op=arena.view(arena.at(row.data)).op;
-					if(op==Op.and_||op==Op.or_||op==Op.mask) return miss;
-				}else if(row.op!=BoundOp.sequence) return miss;
+					if(witness!=BoundTerm.init){
+						auto failed=certify(at(node(witness).a)); if(failed.output!=uint.max) return failed;
+					}
+				}else if(row.op==BoundOp.primitive){
+					auto op=arena.view(arena.at(row.data));
+					if(op.op==Op.inv||op.op==Op.builtin&&op.value==Builtin.invQ){
+						if(marker==Term.init) marker=arena.variable(index,freshScalarIndex(fn.a));
+						auto failed=denominator(scalarBody(at(row.a),marker));
+						if(failed.output!=uint.max) return failed;
+					}
+				}else if(row.op!=BoundOp.sequence&&row.op!=BoundOp.guard) return miss;
 				auto left=inspect(row.a);
 				return left.output==uint.max?inspect(row.b):left;
 			}
