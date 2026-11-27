@@ -1,4 +1,5 @@
 import QSym.DistributionIntegral
+import QSym.DistributionReachWeights
 import QSym.DistributionSquareIntegral
 import QSym.DistributionGraphBridge
 import QSym.PositiveIntegral
@@ -46,6 +47,23 @@ theorem restricted_square_density (y : ℝ) :
     GraphFibre.marginalOn (Set.Ioo 0 1) GraphFibre.square y =
       some (if 0 < y ∧ y < 1 then GraphFibre.jac y else 0) := by qsym_rule
 
+-- Nonconstant continuation weights (n+2)/(n+1) give mass n+1 at the
+-- nth visit, even though the total mass of the observed path is unbounded.
+theorem increasing_reach (n : ℕ) :
+    Atomic.reachWeight (fun j : ℕ => ((j : ℝ) + 2) / (j + 1)) Nat.succ n 0 = (n : ℝ) + 1 := by
+  let r := fun j : ℕ => ((j : ℝ) + 2) / (j + 1)
+  have law : Atomic.ReachWeights (fun j => some (r j)) (fun j => some ((j : ℝ) + 1)) := by
+    constructor
+    · simp
+    · intro j
+      have h : (j : ℝ) + 1 ≠ 0 := by positivity
+      simp [r, Value.mul, Nat.cast_succ]
+      field_simp
+      ring
+  exact (Option.some.inj (law.unique r (fun _ => rfl) n)).symm
+
+#qsym_check_axioms increasing_reach
+#qsym_check_axioms Atomic.CountableObservation.checked_quotient
 #qsym_check_axioms restricted_square_density
 #qsym_check_axioms GraphFibre.square_marginal_zero
 #qsym_check_axioms GraphFibre.mass_eq_marginal
