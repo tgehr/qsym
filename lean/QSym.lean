@@ -73,6 +73,7 @@ import QSym.DistributionAtomicShift
 import QSym.DistributionSampledPair
 import QSym.DistributionAtomicPointCharge
 import QSym.DistributionEnumeratedKernel
+import QSym.DistributionForwardHalfLine
 import QSym.DistributionForwardRank
 import QSym.DistributionCheckedOrbit
 import QSym.DistributionOrbitDensity
