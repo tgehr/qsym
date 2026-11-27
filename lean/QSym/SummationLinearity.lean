@@ -331,5 +331,45 @@ theorem first_geometric_cast_row (left : Bool) (q : Option ℚ) (one minus : Opt
   cases left <;> cases q <;> simp [Functions.castQR, Functions.castZQ, Functions.castNZ, Functions.powQN,
     Functions.mulQ, Function1.apply, Function2.apply, mul_comm]
 
+private def integerReal (v : Option ℤ) : Option ℝ := Functions.castQR.apply (Functions.castZQ.apply v)
+private def naturalReal (v : Option ℕ) : Option ℝ := integerReal (Functions.castNZ.apply v)
+
+private theorem firstValue_integer (q : Option ℤ) :
+    firstValue (integerReal q) (some 1) (some (-1)) =
+      Binding.guardValue (Value.not (Value.nonzero (integerReal q))) (some ((0 : ℤ) : ℝ)) := by
+  cases q with
+  | none => rfl
+  | some k =>
+    have onlyZero (h : |(k : ℝ)| < 1) : k = 0 := by
+      obtain ⟨hl, hu⟩ := abs_lt.mp h
+      have lower : -1 < k := by exact_mod_cast hl
+      have upper : k < 1 := by exact_mod_cast hu
+      omega
+    by_cases hz : k = 0
+    · subst k
+      norm_num [integerReal, firstValue, Functions.castQR, Functions.castZQ, Function1.apply,
+        Value.nonzero, Value.not, Value.lt, Value.abs, Value.mul, Value.add, Value.inv, Binding.guardValue]
+    · have outside := mt onlyZero hz
+      simp [integerReal, firstValue, Functions.castQR, Functions.castZQ, Function1.apply,
+        Value.nonzero, Value.not, Value.lt, Value.abs, Binding.guardValue, hz, outside]
+
+/-- At an integral ratio the absolute first moment converges precisely at zero. -/
+theorem first_geometric_nat_row (left : Bool) (q : Option ℕ) :
+    value norm (some (fun n : ℕ => naturalReal (if left then Functions.mulN.apply (some n) (Functions.powNN.apply q (some n))
+      else Functions.mulN.apply (Functions.powNN.apply q (some n)) (some n)))) =
+      Binding.guardValue (Value.not (Value.nonzero (naturalReal q))) (some ((0 : ℤ) : ℝ)) := by
+  refine Eq.trans (first_rows _ _ _ rfl rfl _ ?_) (firstValue_integer _)
+  intro n
+  cases left <;> cases q <;> simp [naturalReal, integerReal, Functions.castQR, Functions.castZQ, Functions.castNZ,
+    Functions.powNN, Functions.mulN, Function1.apply, Function2.apply, mul_comm]
+
+theorem first_geometric_int_row (left : Bool) (q : Option ℤ) :
+    value norm (some (fun n : ℕ => integerReal (if left then Functions.mulZ.apply (Functions.castNZ.apply (some n)) (Functions.powZN.apply q (some n))
+      else Functions.mulZ.apply (Functions.powZN.apply q (some n)) (Functions.castNZ.apply (some n))))) =
+      Binding.guardValue (Value.not (Value.nonzero (integerReal q))) (some ((0 : ℤ) : ℝ)) := by
+  refine Eq.trans (first_rows _ _ _ rfl rfl _ ?_) (firstValue_integer _)
+  intro n
+  cases left <;> cases q <;> simp [integerReal, Functions.castQR, Functions.castZQ, Functions.castNZ,
+    Functions.powZN, Functions.mulZ, Function1.apply, Function2.apply, mul_comm]
 
 end QSym.SummationLinearity

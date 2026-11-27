@@ -2251,7 +2251,24 @@ final class Bindings{
 		auto row=nodes[nodes[node(sum).a].a];
 		bool castRow=row.op==BoundOp.primitive&&arena.view(arena.at(row.data)).op==Op.builtin&&
 			arena.view(arena.at(row.data)).value==Builtin.castQR;
-		if(castRow) row=nodes[row.a];
+		if(castRow){
+			row=nodes[row.a];
+			bool builtin(BoundNode node,Builtin op){ return node.op==BoundOp.primitive&&arena.view(arena.at(node.data)).op==Op.builtin&&arena.view(arena.at(node.data)).value==op; }
+			if(builtin(row,Builtin.castZQ)){
+				row=nodes[row.a];
+				bool natural=builtin(row,Builtin.castNZ);
+				if(natural) row=nodes[row.a];
+				if(!builtin(row,natural?Builtin.mulN:Builtin.mulZ)) return BoundTerm.init;
+				auto i=variable(context(at(row.a)),0);
+				if(type(i)!=scalarType(Sort.natural)) return BoundTerm.init;
+				auto index=natural?i:indexBuiltin(Builtin.castNZ,i);
+				bool first=row.a==index.id; if(!first&&row.b!=index.id) return BoundTerm.init;
+				auto power=nodes[first?row.b:row.a];
+				if(!builtin(power,natural?Builtin.powNN:Builtin.powZN)||power.b!=i.id||depends(at(power.a),0)) return BoundTerm.init;
+				form=(first?1:0)|(natural?16:8);
+				return requireZeroObservation(realIndex(dropIndex(at(power.a))));
+			}
+		}
 		if(row.op!=BoundOp.primitive) return BoundTerm.init;
 		auto op=arena.view(arena.at(row.data));
 		if(castRow?(op.op!=Op.builtin||op.value!=Builtin.mulQ):op.op!=Op.mul) return BoundTerm.init;
@@ -17447,11 +17464,21 @@ final class Bindings{
 					break;
 				}
 				case BindingRule.sumFirstGeometric:{
+					bool natural=(p.extra&16)!=0,integer=(p.extra&8)!=0;
+					auto side=p.extra&1?" true (":" false (";
+					if(natural||integer){
+						auto ratio=nodes[nodes[nodes[p.to].a].a].a;
+						auto base=nodes[nodes[ratio].a].a;
+						auto law=natural?"first_geometric_nat_row":"first_geometric_int_row";
+						proof=".ofEq (fun ξ ρ => SummationLinearity."~law~side~
+							name(natural?nodes[base].a:base)~".eval ξ ρ))";
+						break;
+					}
 					auto ratio=nodes[nodes[p.to].b].a;
 					bool castRow=(p.extra&4)!=0,lifted=(p.extra&2)!=0;
 					auto law=castRow?"first_geometric_cast_row":lifted?"first_geometricQR":"first_geometricR";
 					auto one="(n"~to!string(arena.real_(1).id)~".eval ξ)",minus="(n"~to!string(arena.real_(-1).id)~".eval ξ)";
-					proof=".ofEq (fun ξ ρ => SummationLinearity."~law~(p.extra&1?" true (":" false (")~
+					proof=".ofEq (fun ξ ρ => SummationLinearity."~law~side~
 						name(castRow||lifted?nodes[ratio].a:ratio)~".eval ξ ρ) "~one~" "~minus~" AffineRecurrence.oneR Spectral.minusR)"; break;
 				}
 				case BindingRule.sumNormalizedGeometric:{
