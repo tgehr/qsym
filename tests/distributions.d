@@ -1823,8 +1823,18 @@ private Case[] cases(){
 	Case("FrontedThree","∫dx ([d<0]*[0≤x]*[x≤1]+[d=0]*[0≤x]*[x≤2]+[0<d]*[0≤x]*[x≤3])*λ[x]","ℝ","[d<0]+[d=0]·2+[0<d]·3"),
 	Case("FrontedBeside","∫dx ([0<d]*[0≤x]*[x≤1]+[d≤0]*[0≤x]*[x≤2]+[0≤x]*[x≤1]*a)*λ[x]","ℝ","a+[0<d]+[d≤0]·2"),
 	Case("FrontedBounds","∫dx ([0<d]*[a≤x]*[x≤b]+[d≤0]*[b≤x]*[x≤c])*λ[x]","ℝ","[0<d∧a≤b]·(-a+b)+[d≤0∧b≤c]·(-b+c)"),
-	Case("FrontedDomain","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2]*e^(-x)/c)*λ[x]","ℝ"),
+	Case("FrontedDomain","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2]*e^(-x)/c)*λ[x]","ℝ","[0<d]·(guard(c≠0,(-exp(-2)+1)·c⁻¹))+1"),
 	Case("FrontedWhole","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-x^2))*λ[x]","ℝ"),
+	Case("ApartFactor","∫dx ([0≤x]*[x≤1]*(1/c)+[0<d]*[0≤x]*[x≤2]*(1/c))*λ[x]","ℝ","(guard(c≠0,c⁻¹))+[0<d]·(guard(c≠0,2·c⁻¹))"),
+	Case("ApartOne","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2]*(1/c))*λ[x]","ℝ","[0<d]·(guard(c≠0,2·c⁻¹))+1"),
+	Case("ApartBounds","∫dx ([0≤x]*[x≤1]*[x≤b]*(1/c)+[1≤x]*[x≤2]*(1/c))*λ[x]","ℝ","(guard(c≠0,c⁻¹))+[b<1]·([0≤b]·(guard(c≠0,b·c⁻¹)))+[1≤b]·(guard(c≠0,c⁻¹))"),
+	Case("ApartCondition","∫dx ([0<a]*[0≤x]*[x≤1]*[x≤b]*(1/c)+[a≤0]*[0≤x]*[x≤1]*(1/c))*λ[x]","ℝ","[0<a]·([b<1]·([0≤b]·(guard(c≠0,b·c⁻¹)))+[1≤b]·(guard(c≠0,c⁻¹)))+[a≤0]·(guard(c≠0,c⁻¹))"),
+	Case("ApartTwo","∫dx ([0≤x]*[x≤1]*(1/c)+[1≤x]*[x≤2]*(1/d))*λ[x]","ℝ","(guard(c≠0,c⁻¹))+(guard(d≠0,d⁻¹))"),
+	Case("ApartLogarithm","∫dx ([0≤x]*[x≤log(a)]+[1≤x]*[x≤2]*(1/c))*λ[x]","ℝ","(guard(0<a,[1≤a]·log(a)))+(guard(c≠0,c⁻¹))"),
+	Case("ApartThree","∫dx ([0≤x]*[x≤1]*(1/c)+[1≤x]*[x≤2]*sqrt(d)+[2≤x]*[x≤3])*λ[x]","ℝ","(guard(0≤d,sqrt(d)))+(guard(c≠0,c⁻¹))+1"),
+	Case("ApartNegation","∫dx [0≤x]*[x≤1]*[¬(a≤x∧x≤b)]*(1/c)*λ[x]","ℝ","[1<a]·(guard(c≠0,c⁻¹))+[a<0]·([b<0]·(guard(c≠0,c⁻¹))+[0≤b]·([b<1]·(guard(c≠0,(-b+1)·c⁻¹))))+[0≤a]·([a≤1]·([b<a]·([a≤1]·(guard(c≠0,(-a+1)·c⁻¹)))+[a≤b]·([b<1]·(guard(c≠0,(-b+1)·c⁻¹)))))+[a≤1]·([0<a]·(guard(c≠0,a·c⁻¹)))"),
+	Case("ApartSquare","∫dx ([0≤x]*[x≤1]*(1/c)+[0≤x]*[x^2≤a])*λ[x]","ℝ","(guard(c≠0,c⁻¹))+[0≤a]·sqrt(a)"),
+	Case("ApartWhole","∫dx ([0≤x]*[x≤1]*(1/c)+e^(-x^2))*λ[x]","ℝ"),
 	Case("Disjoined","∫dx [0≤x]*[x≤3]*[x≤a∨b≤x]*λ[x]","ℝ","[a<3∧0≤a]·a+[0≤a∧a<3]·([a<b∧b≤3]·(-b+3)+[b≤a]·(-a+3))+[a<0]·([0<b∧b≤3]·(-b+3)+[b≤0]·3)+[3≤a]·3"),
 	Case("DisjoinedStrict","∫dx [0≤x]*[x≤1]*[x<a∨b<x]*λ[x]","ℝ","[0≤a∧a≤1]·([a≤b∧b<1]·(-b+1)+[b<a]·(-a+1))+[a≤1∧0<a]·a+[a<0]·([0≤b∧b<1]·(-b+1)+[b<0])+[1<a]"),
 	Case("DisjoinedRate","∫dx [0≤x]*[x<a∨b<x]*e^(-x)*λ[x]","ℝ","[0<a]·(-exp(-a)+1)+[a<0]·([0≤b]·exp(-b)+[b<0])+[0≤a]·([b<a]·exp(-a)+[a≤b]·exp(-b))"),
@@ -1836,8 +1846,8 @@ private Case[] cases(){
 	Case("DisjoinedFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[x≤t∨2*t≤x]*λ[x]","ℝ→ℝ","λ(t:ℝ). [t<1∧0≤t]·t+[0≤t∧t<1]·([t≠0∧t≤1/2]·(-2·t+1)+[t=0])+[t<0]+[1≤t]"),
 	Case("DisjoinedNested","∫dy ∫dx [0≤y]*[y≤1]*[0≤x]*[x≤1]*[x≤y/2∨y≤x]*λ[x]*λ[y]","ℝ","3/4"),
 	Case("DisjoinedSquares","∫dx [a<x^2]*[x^2≤b]*λ[x]","ℝ","[a<0∧0≤b]·(2·sqrt(b))+[0≤a∧a<b]·([sqrt(b)<-sqrt(a)]·(2·sqrt(b))+[-sqrt(a)≤sqrt(b)]·(-sqrt(a)+sqrt(b)))+[0≤a∧0≤b]·([-sqrt(b)≤sqrt(a)∧a<b]·(-sqrt(a)+sqrt(b))+[sqrt(a)<-sqrt(b)]·(2·sqrt(b)))"),
-	Case("DisjoinedPartial","∫dx [0≤x]*[x≤1]*[x≤log(a)∨b≤x]*λ[x]","ℝ"),
-	Case("DisjoinedDomain","∫dx [0≤x]*[x≤1]*[x≤a∨b≤x]*(x/c)*λ[x]","ℝ"),
+	Case("DisjoinedPartial","∫dx [0≤x]*[x≤1]*[x≤log(a)∨b≤x]*λ[x]","ℝ","(guard(0<a,[1≤a∧log(a)<1]·([log(a)<b∧b≤1]·(-b+1)+[b≤log(a)]·(-log(a)+1))+[a<1]·([0<b∧b≤1]·(-b+1)+[b≤0])))+(guard(0<a,[log(a)<1∧1≤a]·log(a)+[1≤log(a)]))"),
+	Case("DisjoinedDomain","∫dx [0≤x]*[x≤1]*[x≤a∨b≤x]*(x/c)*λ[x]","ℝ","[a<0]·([0<b]·([b≤1]·(guard(c≠0,(-1/2·b^2+1/2)·c⁻¹)))+[b≤0]·(guard(c≠0,c⁻¹·(1/2))))+[a<1]·([0≤a]·(guard(c≠0,c⁻¹·(1/2)·a^2)))+[0≤a]·([a<1]·([a<b]·([b≤1]·(guard(c≠0,(-1/2·b^2+1/2)·c⁻¹)))+[b≤a]·([a<1]·(guard(c≠0,(-1/2·a^2+1/2)·c⁻¹)))))+[1≤a]·(guard(c≠0,c⁻¹·(1/2)))"),
 	Case("DisjoinedWhole","∫dx [a≤x^2]*e^(-x^2)*λ[x]","ℝ"),
 	Case("SpreadMoment","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*x^2*λ[x]","ℝ","4"),
 	Case("SpreadMean","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]*x","ℝ","0"),
@@ -2301,7 +2311,7 @@ private Case[] cases(){
 	Case("TermDomainSum","∫dx ([0≤x]*[x≤log(a)]+[0≤x]*[x≤1]*2)*λ[x]","ℝ","guard(0<a,(guard(0<a,[1≤a]·log(a)))+2)"),
 	Case("TermDomainSumBetween","∫dx [0≤x]*[x≤1]*x*([x≤1/a]+2)*λ[x]","ℝ","guard(a≠0,(guard(a≠0,[a⁻¹<1∧0≤a]·((a^2)⁻¹·(1/2))+[1≤a⁻¹]·(1/2)))+1)"),
 	Case("TermDomainSumValue","∫dx [0≤x]*[x≤1]*([x≤c]+2)*(1/b)*λ[x]","ℝ","guard(b≠0,(guard(b≠0,2·b⁻¹))+(guard(b≠0,[c<1∧0≤c]·(c·b⁻¹)+[1≤c]·b⁻¹)))"),
-	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ"),
+	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(a≠0,[a⁻¹<1∧0≤a]·a⁻¹+[1≤a⁻¹]))+3"),
 	Case("TermDomainTwo","∫dx [0≤x]*[x≤log(a)]*[x≤log(b)]*λ[x]","ℝ"),
 	Case("TermDomainValue","∫dx [0≤x]*[x≤log(a)]*(1/b)*λ[x]","ℝ"),
 	Case("ExcludedEnd","∫dx [0≤x]*[x≤a]*[x≠a]*λ[x]","ℝ","[0<a]·a"),
@@ -2390,7 +2400,7 @@ private Case[] cases(){
 	Case("OpenedSlope","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤1/2]*λ[x]*λ[y]","ℝ","∫dx ([0≤x∧x≤1]·([x≠0]·([1/2<x]·(x⁻¹·(1/2))+[1≤x⁻¹·(1/2)])+[x=0]))·λ[x]"),
 	Case("OpenedKept","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y^2≤1/2]*λ[x]*λ[y]","ℝ","∫dx (∫dy [0≤x∧(x≤1∧(0≤y∧(y≤1∧x·y^2≤1/2)))]·λ[y])·λ[x]"),
 	Case("OpenedDirect","∫dx ∫dy [0≤x]*[x≤1]*[x≤y]*[y≤2*x]*λ[x]*λ[y]","ℝ","1/2"),
-	Case("PieceCasesDomain","∫dx [0≤x]*[x≤1]*([x≤a]*x*(1/c)+[a<x]*x^2)*λ[x]","ℝ"),
+	Case("PieceCasesDomain","∫dx [0≤x]*[x≤1]*([x≤a]*x*(1/c)+[a<x]*x^2)*λ[x]","ℝ","[0≤a∧a<1]·(-1/3·a^3+1/3)+[a<1]·([0≤a]·(guard(c≠0,c⁻¹·(1/2)·a^2)))+[1≤a]·(guard(c≠0,c⁻¹·(1/2)))+[a<0]·(1/3)"),
 	Case("Solved","∫dx [0≤x]*[2*x≤a]*λ[x]","ℝ","[0≤a]·(a·(1/2))"),
 	Case("SolvedStrict","∫dx [0<x]*[2*x<a]*λ[x]","ℝ","[0<a]·(a·(1/2))"),
 	Case("SolvedOffset","∫dx [0≤x]*[x+1≤a]*λ[x]","ℝ","[1≤a]·(a-1)"),
@@ -2440,7 +2450,7 @@ private Case[] cases(){
 	Case("SolvedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[t*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·([t⁻¹<1]·t⁻¹+[1≤t⁻¹])+[t=0]+[t<0]"),
 	Case("SolvedSlopeBoth","∫dx [0≤x]*[x≤1]*[x≤a*x+1]*λ[x]","ℝ"),
 	Case("SolvedSlopeProduct","∫dx [0≤x]*[x≤1]*[a*b*x≤1]*λ[x]","ℝ"),
-	Case("SolvedSlopeDomain","∫dx [0≤x]*[x≤1]*[a*x≤1]*(1/c)*λ[x]","ℝ"),
+	Case("SolvedSlopeDomain","∫dx [0≤x]*[x≤1]*[a*x≤1]*(1/c)*λ[x]","ℝ","(guard(a≠0∨c≠0,[a=0]·c⁻¹))+[0<a]·([a⁻¹<1]·([0≤a⁻¹]·(guard(c≠0∧a≠0,a⁻¹·c⁻¹)))+[1≤a⁻¹]·(guard(c≠0,c⁻¹)))+[a<0]·(guard(c≠0,c⁻¹))"),
 	Case("SolvedSlopeCurved","∫dx [0≤x]*[x≤1]*[a*x^2≤1]*λ[x]","ℝ"),
 	Case("SolvedSquare","∫dx [0≤x]*[x≤1]*[x^2≤a]*λ[x]","ℝ","[0≤a]·([a<1]·sqrt(a)+[1≤a])"),
 	Case("SolvedSquareLine","∫dx [x^2≤a]*λ[x]","ℝ","[0≤a]·(2·sqrt(a))"),
@@ -6117,19 +6127,20 @@ private void run(string directory){
 		// bounds, with such a term in a summand or with a value that is not
 		// total. There the guard leaves first, and the summands under the
 		// bounds are observed one by one, each under the guard of its own
-		// domain. A second such term, one together with the domain of the
-		// value, and a sum of summands with bounds of their own under one
-		// guard keep the integral: their domain is no longer of that shape.
+		// domain. A second such term and one together with the domain of the
+		// value keep the integral: their domain is no longer of that shape.
+		// A sum of summands with bounds of their own is under one guard for
+		// the simplifier; its summands are apart as below.
 		if(c.name.indexOf("TermDomain")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="TermDomain"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Two","Value","SumApart");
+			bool retained=among("Two","Value");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			bool between=c.name.indexOf("TermDomainBetween")==0||among("SumBetween","SumValue");
-			enforce(has("Distribution.StepSource.between_domain_piece ")==among("SumBetween","SumValue"),c.name~" domain of a term of a summand behind two bounds");
+			enforce(has("Distribution.StepSource.between_domain_piece ")==among("SumBetween","SumValue","SumApart"),c.name~" domain of a term of a summand behind two bounds");
 			enforce(has("Distribution.StepSource.beyond_domain_piece ")==among("Sum"),c.name~" domain of a term of a summand behind a bound");
 			enforce(has("Distribution.DensityProgram.mass_between_domain ")==between,c.name~" domain of a term behind a lower and an upper bound");
-			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==(!between&&!retained),c.name~" domain of a term behind a single bound");
+			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==(!between&&!retained&&!among("SumApart")),c.name~" domain of a term behind a single bound");
 		}
 		// An integral inside the body of a function of a real number, as the
 		// inner one of two integrals is, with a weight that mentions the
@@ -6315,20 +6326,21 @@ private void run(string directory){
 		// is missing somewhere. So a mask or a factor of a sum goes under the
 		// sum also where the bounds of a summand then compete with those of
 		// the whole, a sum of a masked and an unmasked summand included, and
-		// a comparison in a summand is solved for the axis first. A domain
-		// around the whole sum keeps its integral.
+		// a comparison in a summand is solved for the axis first. A summand
+		// with a value that may be missing has a domain of its own, as the
+		// summands apart below have.
 		if(c.name.indexOf("PieceCases")==0){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
-			bool retained=among("PieceCasesDomain");
+			bool retained=false;
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)!=retained,c.name~" sum of observations");
 			enforce(has("Piece.add ")!=retained,c.name~" observations that add");
 			enforce(has("same_side_piece true ")==among("PieceCasesHalfLine","PieceCasesSameSide"),c.name~" two lower bounds of a summand");
-			enforce(has("third_second_piece true ")==among("PieceCases","PieceCasesSpread","PieceCasesNested","PieceCasesHat","PieceCasesAbsolute","PieceCasesSolved"),
+			enforce(has("third_second_piece true ")==among("PieceCases","PieceCasesSpread","PieceCasesNested","PieceCasesHat","PieceCasesAbsolute","PieceCasesSolved","PieceCasesDomain"),
 				c.name~" third bound of a summand from above");
-			enforce(has("third_first_piece true ")==among("PieceCases","PieceCasesSolved"),c.name~" third bound of a summand from below");
+			enforce(has("third_first_piece true ")==among("PieceCases","PieceCasesSolved","PieceCasesDomain"),c.name~" third bound of a summand from below");
 			enforce(has("third_second_piece false ")==among("PieceCasesUpperFirst"),c.name~" third bound of a summand from below after an upper one");
 			enforce(has("third_first_piece false ")==among("PieceCasesUpperFirstUpper","PieceCasesHat","PieceCasesAbsolute"),
 				c.name~" third bound of a summand from above after an upper one");
@@ -6355,9 +6367,8 @@ private void run(string directory){
 		// its sign: the bound from one side, from the other side, and none
 		// where the slope is zero, as the sum of three masks that exclude
 		// each other. A slope on both sides of which one is a term, a slope
-		// that is a product of two terms, a weight with a domain around
-		// these masks, a square of the axis times a term and a third power of
-		// the axis keep their integral.
+		// that is a product of two terms, a square of the axis times a term
+		// and a third power of the axis keep their integral.
 		if(c.name.indexOf("Solved")==0){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
@@ -6365,7 +6376,7 @@ private void run(string directory){
 			bool square=c.name.indexOf("SolvedSquare")==0,squareRight=among("SolvedSquareRight","SolvedSquareRightStrict","SolvedSquareDomainRight");
 			bool squareDomain=among("SolvedSquareDomainWeight","SolvedSquareDomainRate","SolvedSquareDomainBounds");
 			bool slope=c.name.indexOf("SolvedSlope")==0;
-			bool retained=among("SolvedSlopeBoth","SolvedSlopeProduct","SolvedSlopeDomain","SolvedSlopeCurved","SolvedSquareOutsideDomain","SolvedSquareCubic");
+			bool retained=among("SolvedSlopeBoth","SolvedSlopeProduct","SolvedSlopeCurved","SolvedSquareOutsideDomain","SolvedSquareCubic");
 			bool outside=among("SolvedSquareOutside"),outsideLeft=among("SolvedSquareOutsideLeft");
 			bool both=c.name.indexOf("SolvedBoth")==0,cancelled=among("SolvedBothEqual");
 			enforce((text.indexOf("∫")>=0)==(retained||among("SolvedSquareDisc")),c.name~": "~text);
@@ -6548,7 +6559,7 @@ private void run(string directory){
 		// A mask by a disjunction that mentions the axis: the sum of two masks
 		// of which at most one holds at a point.
 		if(c.name.indexOf("Disjoined")==0){
-			bool retained=c.name=="DisjoinedPartial"||c.name=="DisjoinedDomain"||c.name=="DisjoinedWhole";
+			bool retained=c.name=="DisjoinedWhole";
 			bool has(string evidence){ return certificate.indexOf("Distribution.StepSource."~evidence)>=0; }
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Exclusive.or ")!=retained,c.name~" mask by a disjunction");
@@ -6558,10 +6569,35 @@ private void run(string directory){
 		// A summand with a condition that does not mention the axis in front
 		// of its bounds: the mask by the condition of the summand without it.
 		if(c.name.indexOf("Fronted")==0){
-			bool retained=c.name=="FrontedDomain"||c.name=="FrontedWhole";
+			bool retained=c.name=="FrontedWhole";
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce((certificate.indexOf("Distribution.StepSource.front_guard_piece ")>=0)!=retained,c.name~" condition in front of a summand");
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)!=retained,c.name~" sum of observations");
+		}
+		// A sum of observations of which one has a value or a bound that may
+		// be missing. The simplifier takes the weight for one value and
+		// leaves it under the guard of the domain of the whole; no step reads
+		// a sum under a guard, and the summands do not have that domain: each
+		// has one of its own. So where every other step has failed, the
+		// summands of the weight as it was before are taken, each in its
+		// normal form under the guard of its own domain; or else the weight
+		// without its guard, where the guard is the domain of the value
+		// under it and so holds wherever that exists. A mask by a
+		// disjunction and a comparison with a slope that is a term are
+		// summands in this way too. Only where the simplifier then leaves
+		// another weight than there was, and that can be observed. A summand
+		// on the whole line keeps the integral.
+		if(c.name.indexOf("Apart")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Apart"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Whole");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.mass_pointwise")!=retained,c.name~" summands with domains of their own");
+			enforce(has("Distribution.DensityProgram.presentation_mass_pieces")!=retained,c.name~" sum of observations");
+			enforce(has("Distribution.StepSource.guard_domain ")==among("Negation","Square"),c.name~" weight without the guard of its domain");
+			enforce(has("Distribution.StepSource.front_guard_piece ")==among("Factor","One","Condition"),c.name~" condition in front of a summand");
+			enforce(has("Distribution.StepSource.beyond_domain_piece ")==among("Logarithm"),c.name~" bound that may be missing");
+			enforce(has("Distribution.StepSource.Exclusive.or ")==among("Negation"),c.name~" mask by a disjunction");
 		}
 		if(c.name.indexOf("Pieces")==0){
 			bool retained=c.name=="PiecesGrowing"||c.name=="PiecesWhole";
