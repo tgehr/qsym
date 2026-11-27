@@ -265,6 +265,21 @@ theorem passes_two (d : Option (D ℝ)) {x : ℕ} (hx : 2 < x) : programValueAt 
   refine ⟨y+1, Nat.lt_succ_of_lt h, fun k => ?_⟩
   simp [hitTwo, QSym.Recursion.Program.eval, ne_of_gt h]
 
+theorem first_return_at_or_above (d : ℕ → Option (D ℝ)) (cut : ℕ) :
+    functionValue (some (fun k => some (fun x => returnChoice false (some (decide (x < cut))) (d x) (k (x+1))))) =
+      some (fun x => if x ≤ cut then d cut else d x) :=
+  functionValue_forward_cut false true cut _ d (fun _ h => by simp [h]) (by simp)
+    (fun _ h => by simp [Nat.not_lt.mpr h.le]) (fun _ => rfl)
+
+theorem first_return_exact (d : ℕ → Option (D ℝ)) (cut : ℕ) :
+    functionValue (some (fun k => some (fun x => returnChoice true (some (decide (x = cut))) (d x) (k (x+1))))) =
+      some (fun x => if x ≤ cut then d cut else zeroValue) :=
+  functionValue_forward_cut true false cut _ d (fun _ h => by simp [ne_of_lt h]) (by simp)
+    (fun _ h => by simp [ne_of_gt h]) (fun _ => rfl)
+
+#qsym_check_axioms first_return_at_or_above
+#qsym_check_axioms first_return_exact
+#qsym_check_axioms reduce_forward_cut
 #qsym_check_axioms returns_at_two
 #qsym_check_axioms passes_two
 #qsym_check_axioms functionValue_forward_return
