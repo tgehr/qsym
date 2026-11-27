@@ -339,7 +339,9 @@ struct Syntax{
 				}
 			}else foreach(u;terms){
 				auto p=termPiece(u);
-				if(p.negative) append(right,render(p,61,true));
+				// Addition on one side of the relation can keep its usual
+				// precedence when the normalized sign moves a whole sum here.
+				if(p.negative) append(right,render(p,60,true));
 				else append(left,render(p,61));
 			}
 			if(!left.length&&right.length){ left=right; right=""; constant=-constant; }
