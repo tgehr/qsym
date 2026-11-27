@@ -1,4 +1,4 @@
-import QSym.DistributionForwardReturn
+import QSym.DistributionForwardStride
 
 /-! Counter thresholds with captured, possibly missing endpoints. -/
 noncomputable section
@@ -102,6 +102,31 @@ theorem reduce_forward_comparison {b : Binding.Ty} (onTrue left strict strideLef
       cases onTrue <;> cases left <;> cases strict <;>
         simp [counterComparison, returnChoice, Binding.conditionalValue, Functions.ltN, Functions.leN, Function2.apply]
     | some n => rfl
+  · intro ξ ρ x
+    cases onTrue <;> rfl
+
+theorem reduce_forward_stride_comparison {b : Binding.Ty} (onTrue left strict strideLeft : Bool)
+    (forwardsBelow : (onTrue == left) = false) (stride : ℕ) (pos : 0 < stride)
+    (src : Binding.Expr (.arrow (.scalar .natural) (.distribution b) :: Γ) (.arrow (.scalar .natural) (.distribution b)))
+    (bound : Binding.Expr Γ (.scalar .natural)) (test : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool))
+    (done replacement : Binding.Expr (.scalar .natural :: Γ) (.distribution b))
+    (cmp : ∀ ξ (ρ : Binding.Env Γ) x, test.eval ξ (ρ.cons (some x)) = counterComparison left strict (bound.eval ξ ρ) x)
+    (replaced : ∀ ξ (ρ : Binding.Env Γ) (x : ℕ), replacement.eval ξ (ρ.cons (some x)) =
+      done.eval ξ (ρ.cons (crossingInput (comparisonCut left strict (bound.eval ξ ρ)) stride x)))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      returnChoice onTrue (test.eval ξ (ρ.cons (some x))) (done.eval ξ (ρ.cons (some x))) ((shiftInput strideLeft stride x).bind k))) :
+    Binding.Reduction (.unary (a := .arrow (.arrow (.scalar .natural) (.distribution b)) (.arrow (.scalar .natural) (.distribution b)))
+      (b := .arrow (.scalar .natural) (.distribution b)) functionValue (.lam src))
+      (.lam (if onTrue then .conditional test done replacement else .conditional test replacement done)) := by
+  apply reduceFunction src _ functionValue (fun ξ ρ x => returnChoice onTrue (test.eval ξ (ρ.cons (some x)))
+    (done.eval ξ (ρ.cons (some x))) (replacement.eval ξ (ρ.cons (some x))))
+  · intro ξ ρ
+    simp only [cmp, comparison_choice, forwardsBelow]
+    apply functionValue_forward_strided_threshold _ stride pos
+    · intro x y h
+      rw [replaced, h]
+    · intro k
+      simpa only [cmp, comparison_choice, forwardsBelow, shiftInput_add, Option.some_bind] using source ξ ρ k
   · intro ξ ρ x
     cases onTrue <;> rfl
 

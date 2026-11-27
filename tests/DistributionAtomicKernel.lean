@@ -292,6 +292,15 @@ theorem inclusive_threshold (d : ℕ → Option (D ℝ)) (cap : ℕ) :
   by_cases h : x ≤ cap <;> simp [returnChoice, counterComparison, comparisonCut, QSym.Functions.addN, QSym.Functions.leN,
     QSym.Function2.apply, QSym.Binding.conditionalValue, h]
 
+theorem overshoots_boundary : crossingCounter 5 2 0 = 6 := by decide
+theorem hits_boundary : crossingCounter 5 2 1 = 5 := by decide
+theorem already_above : crossingCounter 5 3 11 = 11 := crossingCounter_of_ge 3 (by decide) (by decide)
+
+#qsym_check_axioms functionValue_forward_crossing
+#qsym_check_axioms reduce_forward_stride_comparison
+#qsym_check_axioms overshoots_boundary
+#qsym_check_axioms hits_boundary
+#qsym_check_axioms already_above
 #qsym_check_axioms missing_threshold
 #qsym_check_axioms inclusive_threshold
 #qsym_check_axioms reduce_forward_comparison
