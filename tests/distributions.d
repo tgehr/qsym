@@ -3361,7 +3361,7 @@ private Case[] cases(){
 	Case("KernelRayZeroLeg","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(0,f(n+1))))(0),2)","ℝ","0"),
 	Case("KernelRaySignedTest","massD(weightD(λ(z:ℝ).-z,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(1/2,f(n+1))))(0)))","ℝ","-2"),
 	Case("KernelRayCaptured","λ(h:ℝ→ℝ).massD(weightD(h,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(1/2,f(n+1))))(0)))","(ℝ→ℝ)→ℝ","λ(h:ℝ→ℝ). ∑(i:ℕ). h((i:ℝ))·(1/2)^i"),
-	Case("KernelRayFreeStart","λ(x:ℝ).massD(weightD(λ(z:ℝ).z,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(1/2,f(n+1))))(x)))","ℝ→ℝ","λ(x:ℝ). ∑(i:ℕ). (guard(defined(x),(guard(defined(x),(1:ℝ)))·(x+i)))·(1/2)^i"),
+	Case("KernelRayFreeStart","λ(x:ℝ).massD(weightD(λ(z:ℝ).z,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(1/2,f(n+1))))(x)))","ℝ→ℝ","λ(x:ℝ). 2·x+2"),
 	Case("KernelLatticeUp","λ(y:ℝ).densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(2,f(2+n))))(1),y)","ℝ→ℝ","λ(y:{y:ℝ | y·(1/2)≠floorN(y·(1/2)-1/2)+1/2}). (0:ℝ)"),
 	Case("KernelLatticeDown","λ(y:ℝ).densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(1,f(n-2))))(1),y)","ℝ→ℝ","λ(y:{y:ℝ | y·(1/2)+floorN(-y·(1/2)+1/2)≠1/2}). (0:ℝ)"),
 	Case("KernelLatticeNatural","λ(y:ℝ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(2,f(n+3))))(1),y)","ℝ→ℝ","λ(y:{y:ℝ | y·(1/3)≠floorN(y·(1/3)-1/3)+1/3}). (0:ℝ)"),
@@ -3728,11 +3728,11 @@ private Case[] cases(){
 	Case("DecreasingPairMisleadingPrefix","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹*(if i=2 then 7 else 1):ℝ)","ℝ","3/2"),
 	Case("DecreasingPairLatePole","(λ(a:ℝ).∑(i:ℕ).(a+(i:ℝ))⁻¹*(a+1+(i:ℝ))⁻¹)(-2)","ℝ","undefined(ℝ)"),
 	Case("StatePositiveStartAtom","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=3]))))·(guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
-	Case("StatePositiveStartQuery","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:{x:ℝ | defined(k)}). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=x]))))·(guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
-	Case("StatePositiveExitAtom","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:{x:ℝ | defined(k)}). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=x]))·(k+i+2)⁻¹))·(guard(defined(k),(k+1:ℝ)))·(guard(defined(k),(k+i+1:ℝ)))⁻¹"),
-	Case("StatePositiveExitMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(k+i+2)⁻¹))·(guard(defined(k),(k+1:ℝ)))·(guard(defined(k),(k+i+1:ℝ)))⁻¹"),
+	Case("StatePositiveStartQuery","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:ℝ). ([x=k+floorN(x-k)]·((k+1)⁻¹·(k+floorN(x-k)+1)):ℝ)"),
+	Case("StatePositiveExitAtom","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:ℝ). ([x=k+floorN(x-k)]·((k+floorN(x-k)+1)⁻¹·(k+floorN(x-k)+2)⁻¹·(k+1)):ℝ)"),
+	Case("StatePositiveExitMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("StatePositiveStartOrigin","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=(k:ℝ)],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=k]))))·(guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
-	Case("StatePositiveRealStart","λ(s:ℝ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(((n+1)^2+1)*(n^2+1)⁻¹,f(n+1))))(s)))","ℝ→ℝ","λ(s:ℝ). ∑(i:ℕ). (guard(defined(s),(guard(defined(s),(1:ℝ)))·(guard(defined(s),[s+i=3]))))·(guard(defined(s),(s+i)^2+1))·(guard(defined(s),s^2+1))⁻¹"),
+	Case("StatePositiveRealStart","λ(s:ℝ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(((n+1)^2+1)*(n^2+1)⁻¹,f(n+1))))(s)))","ℝ→ℝ","λ(s:{s:ℝ | s+floorN(-s+3)≠3∨(-floorN(-s+3)+3)^2≠-1}). ([s+floorN(-s+3)=3]·(10·((-floorN(-s+3)+3)^2+1)⁻¹):ℝ)"),
 	Case("StatePositiveMissingCall","λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0))))","(ℕ→ℕ)→ℝ","λ(h:{h:ℕ→ℕ | (0∈domain(h))}). ∑(i:ℕ). (guard((0∈domain(h)),(guard((0∈domain(h)),(1:ℝ)))·(guard((0∈domain(h)),[(h(0)+i)=3]))))·(guard((0∈domain(h)),(h(0)+i+1:ℝ)))·(guard((0∈domain(h)),(h(0)+1:ℝ)))⁻¹"),
 	Case("StatePositiveMissingApplied","(λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0)))))(λ(j:ℕ).undefined(ℕ))","ℝ","undefined(ℝ)"),
 	Case("StatePositivePresentApplied","(λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0)))))(λ(j:ℕ).2)","ℝ","4/3"),
@@ -3798,7 +3798,20 @@ private Case[] cases(){
 	Case("LatticePoleMaskedSecond","∑(i:ℕ).([i≠3]*(((i:ℚ)-3)⁻¹+((i:ℚ)-7)⁻¹):ℚ)","ℚ","undefined(ℚ)"),
 	Case("LatticePoleNonIntegral","∑(i:ℕ).((2*(i:ℚ)-1)⁻¹*(i+3)⁻¹:ℚ)","ℚ","∑(i:ℕ). (2·i-1)⁻¹·(i+3)⁻¹"),
 	Case("LatticePoleNegativeOutside","∑(i:ℕ).((i+5)⁻¹*(i+2)⁻¹:ℚ)","ℚ","13/36"),
-	Case("LatticePoleCaptured","λ(k:ℕ).∑(i:ℕ).([i=k]*((i:ℚ)-3)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). [i=k]·(guard(i≠3,(i-3)⁻¹))"),
+	Case("LatticePoleCaptured","λ(k:ℕ).∑(i:ℕ).([i=k]*((i:ℚ)-3)⁻¹:ℚ)","ℕ→ℚ","λ(i:{i:ℕ | i≠3}). (i-3)⁻¹"),
+	Case("ParameterPairUnit","λ(k:ℕ).∑(i:ℕ).((k+1)*(k+i+1)⁻¹*(k+i+2)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (1:ℚ)"),
+	Case("ParameterPairReal","λ(k:ℕ).∑(i:ℕ).((k+i+1)⁻¹*(k+1)*(k+i+2)⁻¹:ℝ)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
+	Case("ParameterPairPlain","λ(k:ℕ).∑(i:ℕ).((k+i+1)⁻¹*(k+i+2)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (k+1)⁻¹"),
+	Case("ParameterPairSigned","λ(k:ℕ).∑(i:ℕ).((-3)*(k+1)*(k+i+2)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (-3:ℚ)"),
+	Case("ParameterPairFraction","λ(k:ℕ).∑(i:ℕ).((k+1/2)*(i+k+1/2)⁻¹*(i+k+3/2)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). (i+k+1/2)⁻¹·(i+k+3/2)⁻¹·(k+1/2)"),
+	Case("ParameterPairSquare","λ(k:ℕ).∑(i:ℕ).((i+k^2+1)⁻¹*(i+k^2+2)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (k^2+1)⁻¹"),
+	Case("ParameterPairZeroStart","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). (k+i)⁻¹·(k+i+1)⁻¹"),
+	Case("ParameterPairMissingIndex","λ(k:ℕ).∑(i:ℕ).(guard(i≠7,(k+1)*(k+i+1)⁻¹*(k+i+2)⁻¹):ℚ)","ℕ→ℚ","λ(k:ℕ). undefined(ℚ)"),
+	Case("ParameterPairTwiceOffset","λ(k:ℕ).∑(i:ℕ).((2*k+1)/(i+2*k+1)/(i+2*k+2):ℚ)","ℕ→ℚ","λ(k:ℕ). (1:ℚ)"),
+	Case("ParameterPairOuterScale","λ(c:ℚ).λ(k:ℕ).∑(i:ℕ).(c*(k+i+1)⁻¹*(k+i+2)⁻¹:ℚ)","ℚ→ℕ→ℚ","λ(c:ℚ). λ(k:ℕ). c·(k+1)⁻¹"),
+	Case("ParameterPairAQuery","(λ(k:ℕ).∑(i:ℕ).((k+i+1)⁻¹*(k+i+2)⁻¹:ℚ))(4)","ℚ","1/5"),
+	Case("ParameterPairAtPole","(λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("ParameterPairAfterPole","(λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ))(4)","ℚ","1/4"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4497,6 +4510,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
+		if(c.name=="StatePositiveExitMass")
+			enforce(certificate.indexOf("Summation.match_parameter_pair ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name);
+		if(c.name=="ParameterPairSigned"||c.name=="ParameterPairOuterScale")
+			enforce(certificate.indexOf("Summation.match_parameter_pair_Q ")>=0,c.name);
 		if(c.name=="StatePositiveStartQuery"||c.name=="StatePositiveMissingCall")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_enumerated_quotient_with true ")>=0,c.name);
 		if(c.name=="DecreasingPairStandard"||c.name=="DecreasingPairSigned"||c.name=="DecreasingPairExitMass")
