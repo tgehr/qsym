@@ -3716,7 +3716,7 @@ private Case[] cases(){
 	Case("DecreasingPairHalf","∑(i:ℕ).(((i:ℝ)+1/2)⁻¹*((i:ℝ)+3/2)⁻¹)","ℝ","2"),
 	Case("DecreasingPairStride","∑(i:ℕ).((2*i+1)⁻¹*(2*i+3)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((2·i+1)⁻¹·(2·i+3)⁻¹:ℝ)"),
 	Case("DecreasingPairProduct","∑(i:ℕ).(((i+1)*(i+2))⁻¹:ℝ)","ℝ","1"),
-	Case("DecreasingPairSquaredDenominator","∑(i:ℕ).((((i:ℝ)^2+3*i+2))⁻¹)","ℝ","∑(i:ℕ). ((3·i+i^2+2)⁻¹:ℝ)"),
+	Case("DecreasingPairSquaredDenominator","∑(i:ℕ).((((i:ℝ)^2+3*i+2))⁻¹)","ℝ","∑(i:ℕ). ((i^2+3·i+2)⁻¹:ℝ)"),
 	Case("DecreasingPairBillion","∑(i:ℕ).((i+1000000000)⁻¹*(i+1000000001)⁻¹:ℝ)","ℝ","1/1000000000"),
 	Case("DecreasingPairExitMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0))","ℝ","1"),
 	Case("DecreasingPairExitShifted","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(4))","ℝ","1"),
@@ -3779,9 +3779,26 @@ private Case[] cases(){
 	Case("GapPairHarmonic","∑(i:ℕ).((i+1)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+1)⁻¹"),
 	Case("GapPairNonintegral","∑(i:ℕ).((i+1)⁻¹*(i+5/2)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+1)⁻¹·(i+5/2)⁻¹"),
 	Case("GapPairCoincident","∑(i:ℕ).((i+1)⁻¹*(i+1)⁻¹:ℚ)","ℚ","∑(i:ℕ). ((i+1)⁻¹)^2"),
-	Case("GapPairSingularity","∑(i:ℕ).((i-3:ℚ)⁻¹*(i+2)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+2)⁻¹·(i-3)⁻¹"),
+	Case("GapPairSingularity","∑(i:ℕ).((i-3:ℚ)⁻¹*(i+2)⁻¹:ℚ)","ℚ","undefined(ℚ)"),
 	Case("GapPairBillion","∑(i:ℕ).((i+1)⁻¹*(i+1000000001)⁻¹:ℚ)","ℚ","∑(i:ℕ). [i<1000000000]·(1/1000000000·(i+1)⁻¹)"),
 	Case("GapPairWide","∑(i:ℕ).((i+1)⁻¹*(i+33)⁻¹:ℚ)","ℚ","586061125622639/4620913692595200"),
+	Case("LatticePoleNatural","∑(i:ℕ).(((i:ℚ)-3)⁻¹*(i+2)⁻¹:ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleReal","∑(i:ℕ).((2*(i:ℝ)-14)⁻¹:ℝ)","ℝ","undefined(ℝ)"),
+	Case("LatticePoleInteger","∑(i:ℤ).((i+5)⁻¹*(i+2)⁻¹:ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleLate","∑(i:ℕ).(((i:ℚ)-1000000000)⁻¹:ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleProduct","∑(i:ℕ).((((i:ℚ)-7)*(i+1))⁻¹:ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleSquare","∑(i:ℕ).((((i:ℚ)-5)^2)⁻¹:ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleFiniteInside","∑(i:ℕ).([i<4]*((i:ℚ)-3)⁻¹:ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleFiniteEndpoint","∑(i:ℕ).([i<3]*((i:ℚ)-3)⁻¹:ℚ)","ℚ","-11/6"),
+	Case("LatticePoleEmpty","∑(i:ℕ).([i<0]*((i:ℚ)-3)⁻¹:ℚ)","ℚ","0"),
+	Case("LatticePoleStrictIndicator","∑(i:ℕ).(mulQ([i<3],((i:ℚ)-3)⁻¹):ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleDiscarded","∑(i:ℕ).([i=2]*((i:ℚ)-3)⁻¹:ℚ)","ℚ","-1"),
+	Case("LatticePoleActive","∑(i:ℕ).([i=3]*((i:ℚ)-3)⁻¹:ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleExcluded","∑(i:ℕ).([i≠3]*((i:ℚ)-3)⁻¹*(i+2)⁻¹:ℚ)","ℚ","-19/150"),
+	Case("LatticePoleMaskedSecond","∑(i:ℕ).([i≠3]*(((i:ℚ)-3)⁻¹+((i:ℚ)-7)⁻¹):ℚ)","ℚ","undefined(ℚ)"),
+	Case("LatticePoleNonIntegral","∑(i:ℕ).((2*(i:ℚ)-1)⁻¹*(i+3)⁻¹:ℚ)","ℚ","∑(i:ℕ). (2·i-1)⁻¹·(i+3)⁻¹"),
+	Case("LatticePoleNegativeOutside","∑(i:ℕ).((i+5)⁻¹*(i+2)⁻¹:ℚ)","ℚ","13/36"),
+	Case("LatticePoleCaptured","λ(k:ℕ).∑(i:ℕ).([i=k]*((i:ℚ)-3)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). [i=k]·(guard(i≠3,(i-3)⁻¹))"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4472,6 +4489,8 @@ private void run(string directory){
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
 		import std.string:indexOf;
+		if(c.name=="LatticePoleLate"||c.name=="LatticePoleStrictIndicator")
+			enforce(certificate.indexOf("Summation.undefined_term ")>=0&&certificate.indexOf("SummationLinearity.missing_at_application ")>=0,c.name);
 		if(c.name=="GapPairNatural"||c.name=="GapPairBillion")
 			enforce(certificate.indexOf(c.name=="GapPairNatural"?"Summation.match_rational_shift ":"Summation.match_rational_shift_Q ")>=0,c.name);
 		if(c.name=="PositiveBoundFractionSum"||c.name=="PositiveBoundSignedSum")
