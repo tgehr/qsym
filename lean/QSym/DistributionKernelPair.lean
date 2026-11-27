@@ -86,4 +86,30 @@ theorem CountableObservation.function_pair_q {o : Option (D α) → Option ℝ} 
       rw [h.orbit_pair _ (by exact_mod_cast h0) (by exact_mod_cast h1) (fun j => Bool.not_not j) false] at series
       simpa only [Rat.cast_mul, Rat.cast_inv, Rat.cast_sub, Rat.cast_one, Rat.cast_pow] using series
 
+/-- The source observer is a term under one distribution binder. Naming it
+and both endpoints keeps conversion away from the definition of functionValue
+while elaborating a front-end certificate. -/
+theorem reduce_observed_pair {a b : Binding.Ty} (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (point : Binding.Expr (a :: Γ) b) (step : Binding.Expr (a :: Γ) a) (arg other : Binding.Expr Γ a)
+    (rate even odd : Binding.Expr Γ (.scalar .real)) (observe : Binding.Expr (.distribution b :: Γ) (.scalar .real))
+    (input output : Binding.Expr Γ (.scalar .real)) (q u v : ℚ) (h0 : 0 ≤ q) (h1 : q < 1)
+    (hu : u = (1-q^2)⁻¹) (hv : v = q*u)
+    (qr : ∀ ξ ρ, rate.eval ξ ρ = some (q : ℝ)) (ur : ∀ ξ ρ, even.eval ξ ρ = some (u : ℝ)) (vr : ∀ ξ ρ, odd.eval ξ ρ = some (v : ℝ))
+    (first : Binding.Reduction (.app (.lam step) arg) other) (back : Binding.Reduction (.app (.lam step) other) arg)
+    (countable : ∀ ξ (ρ : Binding.Env Γ), CountableObservation (fun d => observe.eval ξ (ρ.cons d)))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun y =>
+      affineRow false (diracValue (point.eval ξ (ρ.cons (some y)))) (rate.eval ξ ρ) ((step.eval ξ (ρ.cons (some y))).bind k)))
+    (original : ∀ ξ (ρ : Binding.Env Γ), input.eval ξ ρ = observe.eval ξ (ρ.cons (a := .distribution b)
+      ((functionValue (some (fun k => src.eval ξ (ρ.cons (some k))))).bind (fun k => (arg.eval ξ ρ).bind k))))
+    (result : ∀ ξ (ρ : Binding.Env Γ), output.eval ξ ρ = observe.eval ξ (ρ.cons (a := .distribution b) (addValue
+      (scaleValue (even.eval ξ ρ) ((arg.eval ξ ρ).bind fun y => diracValue (point.eval ξ (ρ.cons (some y)))))
+      (scaleValue (odd.eval ξ ρ) ((other.eval ξ ρ).bind fun y => diracValue (point.eval ξ (ρ.cons (some y)))))))) :
+    Binding.Reduction input output := by
+  apply Binding.Reduction.ofEq
+  intro ξ ρ
+  rw [original, result]
+  exact (countable ξ ρ).function_pair_q (fun y => diracValue (point.eval ξ (ρ.cons (some y))))
+    (fun y => step.eval ξ (ρ.cons (some y))) (arg.eval ξ ρ) (other.eval ξ ρ) q u v h0 h1 hu hv (qr ξ ρ) (ur ξ ρ) (vr ξ ρ)
+    (fun y => admissible_dirac (point.eval ξ (ρ.cons (some y)))) (first.sound ξ ρ) (back.sound ξ ρ) (source ξ ρ)
+
 end QSym.Distribution.Atomic

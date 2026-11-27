@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -7051,6 +7051,37 @@ final class Bindings{
 			auto law=!total?BindingRule.distributionPartialMass:weighted?BindingRule.distributionMovingEmissionMass:BindingRule.distributionMovingMass;
 			return Result(target.id,emit(law,source.id,target.id,points.proof,paths.proof,rate.id));
 		}
+		// Sum an observed two-state orbit after both transitions have reduced
+		// at the supplied arguments. The state update can be arbitrary elsewhere.
+		Result orbitPairMass(BoundTerm source,uint depth){
+			auto miss=Result(uint.max,uint.max);
+			uint[] ops; auto head=nodes[observationInput(node(source).a,ops)];
+			if(head.op!=BoundOp.apply||nodes[head.a].op!=BoundOp.distributionKernel) return miss;
+			auto fn=at(nodes[nodes[head.a].a].a); AffineCall row; Rational q;
+			if(!affineCall(fn,row)||row.swapped||nodes[row.seed].op!=BoundOp.distributionDirac||
+				!nonnegativeReal(row.rate,q)||q>=Rational(1)) return miss;
+			auto arg=at(head.b),step=lambda(forwardTransition(fn,row.input)),update=apply(step,arg),other=tryForward(update);
+			if(other==uint.max||nodes[other].op==BoundOp.bottom) return miss;
+			auto back=apply(step,at(other)),returned=tryForward(back);
+			if(returned==uint.max) return miss;
+			Term numeric;
+			if(returned!=arg.id){
+				auto input=node(arg); Rational value;
+				if(input.op!=BoundOp.scalar||type(arg)!=scalarType(Sort.real_)||!arena.isNumber(arena.at(input.data))||
+					!numericSyntax(returned)||!closedRational(at(returned),value,numeric)||arena.number(arena.at(input.data)).re!=value) return miss;
+			}
+			auto xy=checkForward(update,at(other),depth),yx=checkForward(back,at(returned),depth);
+			if(xy.output==uint.max||yx.output==uint.max) return miss;
+			if(returned!=arg.id){
+				auto same=emit(BindingRule.closedRationalValue,returned,arg.id,uint.max,uint.max,numeric.id);
+				yx.proof=emit(BindingRule.trans,back.id,arg.id,yx.proof,same);
+			}
+			auto ctx=context(source),seed=lambda(forwardTransition(fn,row.seed)),a=Rational(1)/(Rational(1)-q*q);
+			auto first=distribution(ctx,BoundOp.distributionScale,[scalar(ctx,arena.real_(a)),apply(seed,arg)]);
+			auto second=distribution(ctx,BoundOp.distributionScale,[scalar(ctx,arena.real_(q*a)),apply(seed,at(other))]);
+			auto target=observedMass(distribution(ctx,BoundOp.distributionAdd,[first,second]),ops);
+			return Result(target.id,emit(BindingRule.distributionOrbitPair,source.id,target.id,xy.proof,yx.proof));
+		}
 		Result emittingKernel(BoundTerm t,BoundTerm fn,AffineCall row,uint depth){
 			auto miss=Result(uint.max,uint.max),target=uniformKernelResult(fn,row);
 			if(target==BoundTerm.init) return miss;
@@ -11471,6 +11502,13 @@ final class Bindings{
 					}
 				}
 			}
+			if(n.op==BoundOp.distributionMass&&steps<budget){
+				auto pair=orbitPairMass(t,depth);
+				if(pair.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),pair.proof);
+					return Result(pair.output,uint.max);
+				}
+			}
 			bool isGraphFibre=n.op==BoundOp.distributionGraphFibre||(n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.distributionMaskedGraph);
 			if((n.op==BoundOp.distributionGraphMass||n.op==BoundOp.distributionDensityAt||isGraphFibre)&&steps<budget){
 				uint evidence; auto density=quadraticObservation(t,evidence);
@@ -15871,6 +15909,13 @@ final class Bindings{
 				foreach(id;[row.seed,row.rate,row.input]) stack~=forwardTransition(fn,id).id;
 				stack~=nodes[result.proofs[p.left].from].a;
 			}
+			if(p.rule==BindingRule.distributionOrbitPair){
+				uint[] ops; auto call=nodes[observationInput(nodes[p.from].a,ops)],fn=at(nodes[nodes[call.a].a].a);
+				AffineCall row; enforce(affineCall(fn,row));
+				auto local=push(context(at(p.from)),types[call.type]);
+				stack~=[forwardTransition(fn,row.seed).id,forwardTransition(fn,row.input).id,uniformCapture(fn,row.rate).id,
+					observedMass(variable(local,0),ops,true).id];
+			}
 			if(p.rule==BindingRule.distributionPartialMass){
 				auto call=nodes[nodes[p.from].a],fn=at(nodes[nodes[call.a].a].a); AffineCall row; enforce(affineCall(fn,row));
 				auto atom=nodes[row.seed];
@@ -17607,6 +17652,23 @@ final class Bindings{
 					proof="Distribution.Atomic.reduce_affine_order "~name(fn.id)~" "~name(nodes[nodes[p.to].a].a);
 					foreach(id;[row.seed,row.rate,row.input]) proof~=" "~name(forwardTransition(fn,id).id);
 					proof~=" (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
+				}
+				case BindingRule.distributionOrbitPair:{
+					uint[] ops,against; auto call=nodes[observationInput(n.a,ops)],mix=nodes[observationInput(nodes[p.to].a,against)];
+					auto fn=at(nodes[nodes[call.a].a].a); AffineCall row; enforce(affineCall(fn,row));
+					auto seed=forwardTransition(fn,row.seed),step=forwardTransition(fn,row.input);
+					auto even=nodes[mix.a].a,odd=nodes[mix.b].a,other=result.proofs[p.left].to;
+					string q(uint id){return SourceCertificates.q(arena.number(arena.at(nodes[id].data)).re);}
+					string numeral(uint id){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~q(id)~" rfl)";}
+					enum yes=" (of_decide_eq_true rfl)";
+					auto local=push(context(at(p.from)),types[call.type]),view=observedMass(variable(local,0),ops,true);
+					proof="Distribution.Atomic.reduce_observed_pair "~name(fn.id)~" "~name(node(seed).a)~" "~name(step.id)~" "~name(call.b)~
+						" "~name(other)~" "~name(uniformCapture(fn,row.rate).id)~" "~name(even)~" "~name(odd)~" "~name(view.id)~
+						" "~name(p.from)~" "~name(p.to)~" "~q(row.rate)~" "~q(even)~" "~q(odd)~yes~yes~yes~yes~
+						" (fun ξ _ => "~numeral(row.rate)~") (fun ξ _ => "~numeral(even)~") (fun ξ _ => "~numeral(odd)~") "~
+						proofName(p.left)~" "~proofName(p.right)~" (fun ξ ρ => "~massObserver(ops,true)~
+						") (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ => rfl)";
+					break;
 				}
 				case BindingRule.distributionPartialMass:{
 					auto call=nodes[n.a],fn=at(nodes[nodes[call.a].a].a); AffineCall row; enforce(affineCall(fn,row));
