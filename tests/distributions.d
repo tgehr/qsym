@@ -2990,6 +2990,22 @@ private Case[] cases(){
 	Case("KernelHoleCapturedBelow","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard((5<x)∨(x≠5∧p(x)),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). λ(x:{x:ℕ | 6≤x}). Λ(x1:ℝ). 0"),
 	Case("KernelHoleCaptured","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x<5 then p(x) else x≠5,x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
 	Case("KernelHoleUnbounded","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1))","ℕ→Distribution(ℝ)","λ(x:ℕ). undefined(Distribution(ℝ))"),
+	Case("KernelCrossOver","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+2) else δ(n))(5)(0)))","ℝ","6"),
+	Case("KernelCrossHit","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+2) else δ(n))(5)(1)))","ℝ","5"),
+	Case("KernelCrossAt","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+2) else δ(n))(5)(5)))","ℝ","5"),
+	Case("KernelCrossPast","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+2) else δ(n))(5)(8)))","ℝ","8"),
+	Case("KernelCrossInclusive","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then f(2+n) else δ(n))(5)(1)))","ℝ","7"),
+	Case("KernelCrossReversed","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k<n then δ(n) else f(3+n))(5)(1)))","ℝ","7"),
+	Case("KernelCrossReversedEq","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k≤n then δ(n) else f(3+n))(5)(1)))","ℝ","7"),
+	Case("KernelCrossZeroBound","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+2) else δ(n))(0)(0)))","ℝ","0"),
+	Case("KernelCrossLarge","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+13) else δ(n))(1000000000)(3)))","ℝ","1000000004"),
+	Case("KernelCrossSigned","massD((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then f(n+3) else scaleD(-3,δ(n)))(5)(2))","ℝ","-3"),
+	Case("KernelCrossPuncture","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<k then f(n+2) else (Λx.[x≠(n:ℝ)]·λ[x]))(5)(0),6)","ℝ","0"),
+	Case("KernelCrossRegular","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<k then f(n+2) else (Λx.[x≠(n:ℝ)]·λ[x]))(5)(0),5)","ℝ","1"),
+	Case("KernelCrossMissing","defined((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<undefined(ℕ) then f(n+3) else δ(n))(0))","𝔹","false"),
+	Case("KernelCrossHiddenMissing","defined((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then f(n+2) else undefined(Distribution(ℕ)))(5)(2))","𝔹","false"),
+	Case("KernelCrossCapturedLeaf","λ(h:ℕ→Distribution(ℝ)).(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+2) else h(n))(0)","(ℕ→Distribution(ℝ))→Distribution(ℝ)","λ(h:ℕ→Distribution(ℝ)). h(6)"),
+	Case("KernelCrossConstant","λ(k:ℕ).μ(f:ℕ→Distribution(Type)).λ(n:ℕ).if n<k then f(n+7) else δ(Distribution(ℝ))","ℕ→ℕ→Distribution(Type)","λ(k:ℕ). λ(n:{n:ℕ | defined(k)}). δ(Distribution(ℝ))"),
 	Case("KernelThresholdExclusive","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+1) else δ(n)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:ℕ). Λ(x:ℕ). if n<k then δ(k)[x] else δ(n)[x]"),
 	Case("KernelThresholdInclusive","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k then f(n+1) else δ(n)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:ℕ). Λ(x:ℕ). if n≤k then δ(k+1)[x] else δ(n)[x]"),
 	Case("KernelThresholdLessFlip","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k≤n then δ(n) else f(n+1))(4)(1)))","ℝ","4"),
@@ -3007,7 +3023,7 @@ private Case[] cases(){
 	Case("KernelThresholdComputed","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤k+2 then f(n+1) else δ(n))(4)(1)))","ℝ","7"),
 	Case("KernelThresholdDensity","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤k then f(n+1) else (Λx.[x≠(n:ℝ)]·λ[x]))(4)(1),5)","ℝ","0"),
 	Case("KernelThresholdRegular","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤k then f(n+1) else (Λx.[x≠(n:ℝ)]·λ[x]))(4)(1),6)","ℝ","1"),
-	Case("KernelThresholdSkip","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+2) else δ(n)","ℕ→ℕ→Distribution(ℕ)"),
+	Case("KernelThresholdStride","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<k then f(n+2) else δ(n)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:ℕ). Λ(x:ℕ). if n<k then δ(n+divN((k sub n)+1,2)·2)[x] else δ(n)[x]"),
 	Case("KernelThresholdStateDependent","λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<h(n) then f(n+1) else δ(n)","(ℕ→ℕ)→ℕ→Distribution(ℕ)"),
 	Case("KernelHitSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5 then δ(5)[x] else 0"),
 	Case("KernelHitBefore","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1))(2)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -3928,6 +3944,8 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelCrossOver"||c.name=="KernelCrossInclusive"||c.name=="KernelCrossCapturedLeaf"||c.name=="KernelThresholdStride")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_stride_comparison ")>=0,c.name~" first strided return");
 		if(c.name=="KernelThresholdInclusive"||c.name=="KernelThresholdHigher"||c.name=="KernelHitTailBelow"||
 				c.name=="KernelHitCaptured"||c.name=="KernelReturnSigned"||c.name=="KernelReturnPuncture")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_comparison ")>=0,c.name~" counter comparison");
