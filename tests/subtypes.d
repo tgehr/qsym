@@ -89,6 +89,18 @@ Example[] examples(){
 		Example("NestedPartialLog","log(toℝ(q)⁻¹)","-log(q)",Sort.real_),
 		Example("NestedMaskedSum","[p]*sin(toℝ(q)+toℝ(r))","[p]*sin(q+r)",Sort.real_),
 		Example("NestedComplexSum","z+toℂ(toℝ(q)+toℝ(r))","z+toℂ(q+r)",Sort.complex),
+		// A sum with a bracket among its summands descends to a lesser sort
+		// as a whole or not at all, in whatever order and grouping its
+		// summands are written. A sum without one is as it was.
+		Example("SummandsBrackets","toℝ([p]+[q<0])+x","x+toℝ([p])+toℝ([q<0])",Sort.real_),
+		Example("SummandsBracketsFirst","toℝ([p])+toℝ([q<0])+x","x+toℝ([p])+toℝ([q<0])",Sort.real_),
+		Example("SummandsBracketsLast","x+toℝ([p])+toℝ([q<0])","toℝ([q<0])+x+toℝ([p])",Sort.real_),
+		Example("SummandsBracketsNumber","toℝ([p]+[q<0]*2)+x","x+toℝ([p])+toℝ([q<0])*2",Sort.real_),
+		Example("SummandsBracketsNatural","toℝ(n+[p])+x","x+toℝ(n)+toℝ([p])",Sort.real_),
+		Example("SummandsBracketsSorts","toℂ(toℝ(toℚ([p])+q)+x)+z","z+toℂ(x)+toℂ(q)+toℂ([p])",Sort.complex),
+		Example("SummandsBracketsWhole","toℝ([p])+toℝ([q<0])","toℝ([p]+[q<0])",Sort.natural),
+		Example("SummandsBracketsArgument","sin(toℝ([p])+toℝ([q<0])+x)","sin(x+toℝ([p])+toℝ([q<0]))",Sort.real_),
+		Example("SummandsFactor","x*toℝ(n+m)+y","y+x*toℝ(n+m)",Sort.real_),
 		Example("LargeIntegerPower","int(-2)^16000","2^16000",Sort.natural),
 		Example("LargeRationalPower","rat(1,2)^16000","1/(2^16000)",Sort.rational),
 		Example("LargePrintableInteger","2^16000","2^16000",Sort.natural),

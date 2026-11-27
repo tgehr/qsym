@@ -1821,6 +1821,7 @@ private Case[] cases(){
 	Case("FrontedPartial","∫dx ([0≤x]*[x≤1]+[0<log(d)]*[0≤x]*[x≤2])*λ[x]","ℝ","guard(0<d,[1<d]·2+1)"),
 	Case("FrontedRoot","∫dx ([0≤x]*[x≤1]*[a≤0]+[0<a]*[0≤x]*[x≤1]*[sqrt(a)≤x])*λ[x]","ℝ","[0<a∧a≤1]·(-sqrt(a)+1)+[a≤0]"),
 	Case("FrontedThree","∫dx ([d<0]*[0≤x]*[x≤1]+[d=0]*[0≤x]*[x≤2]+[0<d]*[0≤x]*[x≤3])*λ[x]","ℝ","[d<0]+[d=0]·2+[0<d]·3"),
+	Case("FrontedBeside","∫dx ([0<d]*[0≤x]*[x≤1]+[d≤0]*[0≤x]*[x≤2]+[0≤x]*[x≤1]*a)*λ[x]","ℝ","a+[0<d]+[d≤0]·2"),
 	Case("FrontedBounds","∫dx ([0<d]*[a≤x]*[x≤b]+[d≤0]*[b≤x]*[x≤c])*λ[x]","ℝ","[0<d∧a≤b]·(-a+b)+[d≤0∧b≤c]·(-b+c)"),
 	Case("FrontedDomain","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2]*e^(-x)/c)*λ[x]","ℝ"),
 	Case("FrontedWhole","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-x^2))*λ[x]","ℝ"),
