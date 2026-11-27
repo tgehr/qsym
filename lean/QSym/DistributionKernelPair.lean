@@ -112,4 +112,54 @@ theorem reduce_observed_pair {a b : Binding.Ty} (src : Binding.Expr (.arrow a (.
     (fun y => step.eval ξ (ρ.cons (some y))) (arg.eval ξ ρ) (other.eval ξ ρ) q u v h0 h1 hu hv (qr ξ ρ) (ur ξ ρ) (vr ξ ρ)
     (fun y => admissible_dirac (point.eval ξ (ρ.cons (some y)))) (first.sound ξ ρ) (back.sound ξ ρ) (source ξ ρ)
 
+/-- For a noncontracting cycle each phase has to have zero observation.
+The two checks keep missing probes strict even when their atom has zero weight. -/
+theorem CountableObservation.function_pair_noncontracting {o : Option (D α) → Option ℝ} (h : CountableObservation o)
+    (s : ι → Option (D α)) (next : ι → Option ι) (arg other : Option ι) (q : ℚ)
+    (h1 : 1 ≤ q) {r : Option ℝ} (hr : r = some (q : ℝ))
+    (admit : ∀ z, Admissible (s z)) (first : arg.bind next = other) (back : other.bind next = arg)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun z => affineRow false (s z) r ((next z).bind k))) :
+    o ((functionValue (some f)).bind (fun k => arg.bind k)) = Value.add
+      (Binding.guardValue (Value.not (Value.nonzero (o (arg.bind s)))) (some ((0 : ℤ) : ℝ)))
+      (Binding.guardValue (Value.not (Value.nonzero (o (other.bind s)))) (some ((0 : ℤ) : ℝ))) := by
+  subst r
+  cases arg with
+  | none =>
+    subst other
+    cases functionValue (some f) <;> simp only [Option.none_bind, Option.some_bind, h.finite.missing] <;> rfl
+  | some x =>
+    cases other with
+    | none => cases back
+    | some y =>
+      change next x = some y at first
+      change next y = some x at back
+      have pos : 1 ≤ (q : ℝ) := by exact_mod_cast h1
+      have series := h.function_pair_series s next x y (zero_le_one.trans pos) (admit x) (admit y) first back source
+      rw [h.orbit_pair_noncontracting _ pos (fun j => Bool.not_not j) false] at series
+      simpa only [Int.cast_zero] using series
+
+theorem reduce_noncontracting_pair {a b : Binding.Ty} (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (point : Binding.Expr (a :: Γ) b) (step : Binding.Expr (a :: Γ) a) (arg other : Binding.Expr Γ a)
+    (rate : Binding.Expr Γ (.scalar .real)) (observe : Binding.Expr (.distribution b :: Γ) (.scalar .real))
+    (input output : Binding.Expr Γ (.scalar .real)) (q : ℚ) (h1 : 1 ≤ q) (qr : ∀ ξ ρ, rate.eval ξ ρ = some (q : ℝ))
+    (first : Binding.Reduction (.app (.lam step) arg) other) (back : Binding.Reduction (.app (.lam step) other) arg)
+    (countable : ∀ ξ (ρ : Binding.Env Γ), CountableObservation (fun d => observe.eval ξ (ρ.cons d)))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun y =>
+      affineRow false (diracValue (point.eval ξ (ρ.cons (some y)))) (rate.eval ξ ρ) ((step.eval ξ (ρ.cons (some y))).bind k)))
+    (original : ∀ ξ (ρ : Binding.Env Γ), input.eval ξ ρ = observe.eval ξ (ρ.cons (a := .distribution b)
+      ((functionValue (some (fun k => src.eval ξ (ρ.cons (some k))))).bind (fun k => (arg.eval ξ ρ).bind k))))
+    (result : ∀ ξ (ρ : Binding.Env Γ), output.eval ξ ρ =
+      let probe := fun (i : Option a.denote) => observe.eval ξ (ρ.cons (a := .distribution b)
+        (i.bind fun y => diracValue (point.eval ξ (ρ.cons (some y)))))
+      let requireZero := fun value => Binding.guardValue (Value.not (Value.nonzero value)) (some ((0 : ℤ) : ℝ))
+      Value.add (requireZero (probe (arg.eval ξ ρ))) (requireZero (probe (other.eval ξ ρ)))) :
+    Binding.Reduction input output := by
+  apply Binding.Reduction.ofEq
+  intro ξ ρ
+  rw [original, result]
+  exact (countable ξ ρ).function_pair_noncontracting (fun y => diracValue (point.eval ξ (ρ.cons (some y))))
+    (fun y => step.eval ξ (ρ.cons (some y))) (arg.eval ξ ρ) (other.eval ξ ρ) q h1 (qr ξ ρ)
+    (fun y => admissible_dirac (point.eval ξ (ρ.cons (some y)))) (first.sound ξ ρ) (back.sound ξ ρ) (source ξ ρ)
+
 end QSym.Distribution.Atomic
