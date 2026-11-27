@@ -112,6 +112,21 @@ theorem natRay_origin {v : Option ℕ} {x : ℕ} (present : v = some x) :
     Summation.realIndexN v = some (x : ℝ) := by
   simp [present, Summation.realIndexN, Summation.realIndexZ, Functions.castNZ, Functions.castZQ, Functions.castQR, Function1.apply]
 
+private theorem indexed_ray_guard {s : ι → Option (D ℝ)} {next : ι → Option ι}
+    (index : ℕ → ι) (first : Bool) (q d x y : ℝ) (hq : 0 ≤ q)
+    (kind : if first then q=0 ∨ d=0 else q≠0 ∧ d≠0)
+    (emits : ∀ n, s (index n) = diracValue (some (realRay d x n)))
+    (move : ∀ n, next (index n) = some (index (n+1)))
+    {f : (ι → Option (D ℝ)) → Option (ι → Option (D ℝ))}
+    (source : ∀ k, f k = some (fun z => affineRow false (s z) (some q) ((next z).bind k))) :
+    densityAtValue ((functionValue (some f)).bind (· (index 0))) (some y) = Binding.guardValue
+      (if first then awayFromAtom (some x) (some y) else offRealRay (some x) (some y) (some d⁻¹))
+      (some ((0 : ℤ) : ℝ)) := by
+  have obs := density_indexed_diracs (rate := fun _ => some q) index (realRay d x) (fun _ => q)
+    (fun _ => hq) emits (fun _ => rfl) move source y
+  simp only [reachWeight_const] at obs
+  exact obs.trans (ray_guard first q d x y hq kind)
+
 /-- A re-encoded natural index tests the whole positive-weight support. An
 initial zero rate or a stationary output reduces the check to the first atom. -/
 theorem reduce_ray_density {a : Binding.Ty}
@@ -148,10 +163,62 @@ theorem reduce_ray_density {a : Binding.Ty}
       have nonneg : 0 ≤ (q : ℝ) := by exact_mod_cast hq
       have hr : (if first then (q : ℝ)=0 ∨ (d : ℝ)=0 else (q : ℝ)≠0 ∧ (d : ℝ)≠0) := by
         cases first <;> simpa using kind
-      have observed := density_indexed_diracs (s := fun z => diracValue (point.eval ξ (ρ.cons (some z))))
-        (path x) (realRay (d : ℝ) (origin x)) (fun _ => (q : ℝ)) (fun _ => nonneg)
-        (fun n => congrArg diracValue (emits ξ ρ x n)) (fun _ => ratio ξ ρ) (advance ξ ρ x) (source ξ ρ) y
-      simp only [initial, reachWeight_const] at observed
-      exact observed.trans (ray_guard first q d (origin x) y nonneg hr)
+      have observed := indexed_ray_guard (path x) first q d (origin x) y nonneg hr
+        (fun n => congrArg diracValue (emits ξ ρ x n)) (advance ξ ρ x) (by simpa only [ratio] using source ξ ρ)
+      simpa only [initial] using observed
+
+/-- A positive captured rate visits the whole ray with positive charge. A
+zero rate charges its initial atom. Missing and negative rates fail before
+any density can be read, including queries away from the ray. -/
+theorem reduce_ray_density_parameter {a : Binding.Ty}
+    (src : Binding.Expr (.arrow a (.distribution (.scalar .real)) :: Γ) (.arrow a (.distribution (.scalar .real))))
+    (point : Binding.Expr (a :: Γ) (.scalar .real)) (step : Binding.Expr (a :: Γ) a)
+    (rate : Binding.Expr Γ (.scalar .real)) (arg : Binding.Expr Γ a)
+    (start query inverse input out : Binding.Expr Γ (.scalar .real))
+    (path : a.denote → ℕ → a.denote) (origin : a.denote → ℝ) (initial : ∀ x, path x 0 = x)
+    (advance : ∀ ξ (ρ : Binding.Env Γ) x n, step.eval ξ (ρ.cons (some (path x n))) = some (path x (n+1)))
+    (d : ℚ) (stationary : Bool) (axis : stationary = decide (d=0))
+    (reciprocal : ∀ ξ ρ, inverse.eval ξ ρ = some ((d : ℝ)⁻¹))
+    (startAt : ∀ ξ (ρ : Binding.Env Γ) x, arg.eval ξ ρ = some x → start.eval ξ ρ = some (origin x))
+    (emits : ∀ ξ (ρ : Binding.Env Γ) x n, point.eval ξ (ρ.cons (some (path x n))) = some (realRay d (origin x) n))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun y =>
+      affineRow false (diracValue (point.eval ξ (ρ.cons (some y)))) (rate.eval ξ ρ) ((step.eval ξ (ρ.cons (some y))).bind k)))
+    (original : ∀ ξ (ρ : Binding.Env Γ), input.eval ξ ρ = densityAtValue
+      ((functionValue (some (fun k => src.eval ξ (ρ.cons (some k))))).bind (fun k => (arg.eval ξ ρ).bind k)) (query.eval ξ ρ))
+    (render : ∀ ξ (ρ : Binding.Env Γ), out.eval ξ ρ = Binding.guardValue
+      (Value.le (some ((0 : ℤ) : ℝ)) (rate.eval ξ ρ)) (Binding.guardValue
+        (if stationary then awayFromAtom (start.eval ξ ρ) (query.eval ξ ρ) else
+          Binding.conditionalValue (Value.nonzero (rate.eval ξ ρ)) (offRealRay (start.eval ξ ρ) (query.eval ξ ρ) (inverse.eval ξ ρ))
+            (awayFromAtom (start.eval ξ ρ) (query.eval ξ ρ))) (some ((0 : ℤ) : ℝ)))) : Binding.Reduction input (.seq arg out) := by
+  apply Binding.Reduction.ofEq
+  intro ξ ρ
+  rw [original]
+  change _ = (arg.eval ξ ρ).bind (fun _ => out.eval ξ ρ)
+  rcases ax : arg.eval ξ ρ with _ | x
+  · cases functionValue (some (fun k => src.eval ξ (ρ.cons (some k)))) <;> rfl
+  simp only [Option.some_bind, render, startAt ξ ρ x ax, reciprocal]
+  by_cases accept : ∃ v, rate.eval ξ ρ = some v ∧ 0 ≤ v
+  · obtain ⟨q, hq, positive⟩ := accept
+    have gate : Value.le (some ((0 : ℤ) : ℝ)) (some q) = some true := by simp [Value.le, positive]
+    have keep (z : Option ℝ) : Binding.guardValue (some true) z = z := rfl
+    rw [hq, gate, keep]
+    rcases py : query.eval ξ ρ with _ | y
+    · generalize (functionValue _).bind _ = v
+      cases v <;> cases stationary <;> by_cases qz : q=0 <;>
+        simp [qz, densityAtValue, offRealRay, awayFromAtom, Binding.conditionalValue, Value.nonzero, Binding.guardValue, Summation.realIndexN, Summation.realIndexZ, Function1.apply, Value.add, Value.mul]
+    · let first := decide (q=0 ∨ (d : ℝ)=0)
+      have kind : (if first then q=0 ∨ (d : ℝ)=0 else q≠0 ∧ (d : ℝ)≠0) := by simp [first]
+      have observed := indexed_ray_guard (path x) first q d (origin x) y positive kind
+        (fun n => congrArg diracValue (emits ξ ρ x n)) (advance ξ ρ x) (by simpa only [hq] using source ξ ρ)
+      rw [initial] at observed
+      rw [observed]
+      by_cases dz : d=0 <;> by_cases qz : q=0 <;>
+        simp [axis, first, dz, qz, Value.nonzero, Binding.conditionalValue, Binding.guardValue]
+  · simp only [functionValue_affine_kernel false _ (fun _ => rate.eval ξ ρ) _ (source ξ ρ), Option.some_bind]
+    rw [kernel_invalid_rate _ (fun _ => rate.eval ξ ρ) _ x accept]
+    rcases hq : rate.eval ξ ρ with _ | q
+    · rfl
+    · have neg : ¬ 0 ≤ q := fun hn => accept ⟨q, hq, hn⟩
+      simp [Value.le, Binding.guardValue, neg, densityAtValue]
 
 end QSym.Distribution.Atomic

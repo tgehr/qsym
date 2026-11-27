@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionEnumeratedKernel,distributionRayDensity,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionRateFailure,sumDefinedProduct
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionRateFailure,sumDefinedProduct
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -7221,19 +7221,24 @@ final class Bindings{
 			auto fn=at(nodes[nodes[call.a].a].a); AffineCall row;
 			Rational q,d; Term stride; bool natural,left;
 			if(!affineCall(fn,row)||row.swapped||nodes[row.seed].op!=BoundOp.distributionDirac||
-				!nonnegativeReal(row.rate,q)||!translationStride(row.input,d,stride,natural,left)) return miss;
+				depends(at(row.rate),0)||!translationStride(row.input,d,stride,natural,left)) return miss;
+			bool literal=nonnegativeReal(row.rate,q);
 			auto state=variable(context(at(row.seed)),0);
 			if(nodes[row.seed].a!=(natural?realIndex(state):state).id) return miss;
 			auto ctx=context(source),arg=at(call.b),query=at(n.b),start=natural?realIndex(arg):arg,z=arena.real_(0);
 			auto inverse=scalar(ctx,arena.real_(d.zero?Rational(0):d.inverse)),test=awayFromAtom(start.id,query);
-			if(!q.zero&&!d.zero){
+			auto rate=uniformCapture(fn,row.rate);
+			if((!literal||!q.zero)&&!d.zero){
 				auto neg=primitive(arena.mul(z,z,true),[scalar(ctx,arena.real_(-1)),start]);
 				auto offset=primitive(arena.add(z,z,true),[query,neg]);
 				auto index=primitive(arena.mul(z,z,true),[offset,inverse]);
-				test=awayFromAtom(realIndex(indexBuiltin(Builtin.floorN,index)).id,index);
+				auto offRay=awayFromAtom(realIndex(indexBuiltin(Builtin.floorN,index)).id,index);
+				test=literal?offRay:conditional(primitive(arena.nonzero(z),[rate]),offRay,test);
 			}
-			auto target=sequence(arg,guard(test,scalar(ctx,z)));
-			return Result(target.id,emit(BindingRule.distributionRayDensity,source.id,target.id,uint.max,uint.max,inverse.id));
+			auto density=guard(test,scalar(ctx,z));
+			if(!literal) density=guard(primitive(arena.le(z,z),[scalar(ctx,z),rate]),density);
+			auto target=sequence(arg,density);
+			return Result(target.id,emit(literal?BindingRule.distributionRayDensity:BindingRule.distributionRayDensityParameter,source.id,target.id,uint.max,uint.max,inverse.id));
 		}
 		bool recursiveDistribution(uint root){
 			Table!(uint,bool) seen;
@@ -16296,7 +16301,7 @@ final class Bindings{
 				stack~=[forwardTransition(fn,row.seed).id,forwardTransition(fn,row.input).id,uniformCapture(fn,row.rate).id,
 					observedMass(variable(local,0),ops,true).id,p.extra];
 			}
-			if(p.rule==BindingRule.distributionRayDensity){
+			if(p.rule==BindingRule.distributionRayDensity||p.rule==BindingRule.distributionRayDensityParameter){
 				auto n=nodes[p.from],call=nodes[n.a],fn=at(nodes[nodes[call.a].a].a);
 				AffineCall row; enforce(affineCall(fn,row)); Rational d; Term stride; bool natural,left;
 				enforce(translationStride(row.input,d,stride,natural,left));
@@ -18182,10 +18187,11 @@ final class Bindings{
 						") (fun ξ ρ => "~massObserver(ops,true)~") (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl)"~(parameter?" (fun _ _ => rfl)":"");
 					break;
 				}
-				case BindingRule.distributionRayDensity:{
+				case BindingRule.distributionRayDensity,BindingRule.distributionRayDensityParameter:{
 					auto call=nodes[n.a],fn=at(nodes[nodes[call.a].a].a); AffineCall row; enforce(affineCall(fn,row));
 					Rational d,q; Term stride; bool natural,left;
-					enforce(translationStride(row.input,d,stride,natural,left)&&nonnegativeReal(row.rate,q));
+					bool parameter=p.rule==BindingRule.distributionRayDensityParameter;
+					enforce(translationStride(row.input,d,stride,natural,left)&&(parameter||nonnegativeReal(row.rate,q)));
 					enum ns="Distribution.Atomic.",yes=" (of_decide_eq_true rfl)";
 					auto ray=ns~(natural?"natRay":"realRay"),start=natural?realIndex(at(call.b)):at(call.b);
 					auto distance=SourceCertificates.q(d),rate=SourceCertificates.q(q),k=natural?to!string(d.numerator):distance;
@@ -18193,11 +18199,12 @@ final class Bindings{
 					string calculated(uint id,string v){return "(Numeric.calculate_sound ξ n"~to!string(id)~" "~v~" rfl)";}
 					auto initial=natural?"(fun _ _ _ h => "~ns~"natRay_origin h)":"(fun _ _ _ h => h)";
 					auto emits=natural?"(fun _ _ x n => "~ns~"natRay_point_rat "~k~" "~distance~yes~" x n)":"(fun _ _ _ _ => rfl)";
-					proof=ns~"reduce_ray_density "~name(fn.id)~" "~name(forwardTransition(fn,nodes[row.seed].a).id)~" "~name(forwardTransition(fn,row.input).id)~
+					auto mode=parameter?distance~" "~to!string(d.zero)~" rfl":distance~" "~rate~" "~to!string(d.zero||q.zero)~yes~yes~
+						" (fun ξ _ => "~calculated(nodes[row.rate].data,rate)~")";
+					proof=ns~(parameter?"reduce_ray_density_parameter ":"reduce_ray_density ")~name(fn.id)~" "~name(forwardTransition(fn,nodes[row.seed].a).id)~" "~name(forwardTransition(fn,row.input).id)~
 						" "~name(uniformCapture(fn,row.rate).id)~" "~name(call.b)~" "~name(start.id)~" "~name(n.b)~" "~name(p.extra)~" "~name(p.from)~" "~name(nodes[p.to].b)~
 						" ("~ray~" "~k~") "~(natural?"(fun x : ℕ => (x : ℝ))":"id")~" ("~ray~"_start "~k~") (fun ξ _ x n => "~ray~"_step "~
-						to!string(left)~" "~calculated(stride.id,k)~" x n) "~distance~" "~rate~" "~to!string(d.zero||q.zero)~yes~yes~
-						" (fun ξ _ => "~calculated(nodes[row.rate].data,rate)~") (fun ξ _ => "~ns~"ray_reciprocal "~distance~" "~inv~yes~" "~
+						to!string(left)~" "~calculated(stride.id,k)~" x n) "~mode~" (fun ξ _ => "~ns~"ray_reciprocal "~distance~" "~inv~yes~" "~
 						calculated(nodes[p.extra].data,inv)~") "~initial~" "~emits~" (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ => rfl)";
 					break;
 				}
