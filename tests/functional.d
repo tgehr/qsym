@@ -11,6 +11,11 @@ private struct Case{ string name,source,expected,variables; bool domain; }
 private Case[] cases(){
 	return [
 		Case("Curried","(λ(a:ℕ). λ(b:ℕ). a+b)(1)(2)","3"),
+		Case("HoldsMissingTrueArm","λ(p:𝔹).holds(if p then undefined(𝔹) else true)","λ(p:𝔹). ¬p"),
+		Case("HoldsMissingFalseArm","λ(p:𝔹).holds(if p then true else undefined(𝔹))","λ(p:𝔹). p"),
+		Case("HoldsMissingPartialTest","λ(h:ℕ→𝔹).holds(if h(4) then undefined(𝔹) else true)","λ(h:ℕ→𝔹). holds(¬h(4))"),
+		Case("HoldsMissingTest","holds(if undefined(𝔹) then true else undefined(𝔹))","false"),
+		Case("DefinedFalseArm","defined(if false then undefined(𝔹) else false)","true"),
 		Case("Ascii","(lambda(a:Nat).lambda(b:Nat).a+b)(1)(2)","3"),
 		Case("Shadow","(λ(n:ℕ). λ(n:ℕ). n)(1)(2)","2"),
 		Case("Capture","(λ(y:ℝ). λ(x:ℝ). y+x)(x)(2)","x+2"),
