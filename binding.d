@@ -38,7 +38,7 @@ struct BoundNode{
 struct BinderHint{ string name,refinement; }
 private enum BindingRule:ushort{
 	refl,congr,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
-	definedTotal,definedGuardFalse,guardTrue,scalarDomain,scalarHolds,scalarSimplify,
+	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,appScalarUndefined,memberDomain,
 	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
@@ -591,8 +591,8 @@ final class Bindings{
 		uint conditions;
 		bool testsDefined(BoundNode test,uint operand){
 			if(test.op==BoundOp.defined) return test.a==operand;
-			if(test.op!=BoundOp.holds||nodes[operand].op!=BoundOp.apply) return false;
-			auto mem=nodes[test.a],call=nodes[operand];
+			if((test.op!=BoundOp.holds&&test.op!=BoundOp.member)||nodes[operand].op!=BoundOp.apply) return false;
+			auto mem=test.op==BoundOp.holds?nodes[test.a]:test,call=nodes[operand];
 			return mem.op==BoundOp.member&&nodes[mem.a].op==BoundOp.domain&&nodes[mem.a].a==call.a&&mem.b==call.b;
 		}
 		bool implied(uint condition,uint wanted,uint depth){
@@ -13723,6 +13723,10 @@ final class Bindings{
 						next=at(current.b); rule=BindingRule.guardMissing;
 					}else if(current.op==BoundOp.guard&&isTrue(current.a,true)){
 						next=at(current.b); rule=BindingRule.guardTrue;
+					}else if(current.op==BoundOp.guard&&nodes[current.a].op==BoundOp.holds){
+						next=guard(at(nodes[current.a].a),at(current.b)); rule=BindingRule.guardHolds;
+					}else if(current.op==BoundOp.holds&&(nodes[current.a].op==BoundOp.defined||nodes[current.a].op==BoundOp.holds)){
+						next=at(current.a); rule=BindingRule.holdsTotal;
 					}else if(current.op==BoundOp.guard&&nodes[current.b].op==BoundOp.guard){
 						next=guard(both(at(current.a),at(nodes[current.b].a)),at(nodes[current.b].b)); rule=BindingRule.guardAnd;
 					}else if(current.op==BoundOp.holds&&nodes[current.a].op==BoundOp.guard){
@@ -13768,6 +13772,9 @@ final class Bindings{
 							next=both(holds(at(child.a)),defined(at(child.b))); rule=BindingRule.definedGuard;
 						}else if(child.op==BoundOp.member||child.op==BoundOp.subset||child.op==BoundOp.equal){
 							next=both(defined(at(child.a)),defined(at(child.b))); rule=child.op==BoundOp.member?BindingRule.definedMember:child.op==BoundOp.subset?BindingRule.definedSubset:BindingRule.definedEqual;
+						}else if(primitiveOp(current.a,Op.inv)||primitiveOp(current.a,Op.builtin)&&arena.view(arena.at(child.data)).value==Builtin.invQ){
+							auto z=arena.number(Number(0),elementSort(type(at(child.a))));
+							next=holds(primitive(arena.nonzero(z),[at(child.a)])); rule=BindingRule.definedReciprocal;
 						}else if(child.op==BoundOp.primitive&&arena.view(arena.at(child.data)).op==Op.not_){
 							next=defined(at(child.a)); rule=BindingRule.definedNot;
 						}else if(child.op==BoundOp.primitive&&child.a!=uint.max&&domainStrict(child)){
@@ -17873,6 +17880,12 @@ final class Bindings{
 					auto add=sort==Sort.natural?"Functions.addN.apply":sort==Sort.integer?"Functions.addZ.apply":sort==Sort.rational?"Functions.addQ.apply":"Value.add";
 					auto h=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
 					proof=".ofEq (fun ξ ρ => Binding.conditional_numeric "~add~" "~h~" ("~name(n.a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ) ("~name(n.c)~".eval ξ ρ))"; break;
+				case BindingRule.guardHolds:
+					proof=".ofEq (fun ξ ρ => Binding.guard_holds_value ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
+				case BindingRule.holdsTotal:
+					proof=".ofEq (fun ξ ρ => Binding."~(nodes[n.a].op==BoundOp.defined?"holds_defined_value":"holds_idempotent")~" ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
+				case BindingRule.definedReciprocal:
+					proof=".ofEq (fun ξ ρ => Binding.defined_reciprocal"~(primitiveOp(n.a,Op.builtin)?"_rat":"")~" ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
 				case BindingRule.definedScalarPrimitive:{
 					auto f=nodes[n.a],op=arena.view(arena.at(f.data));
 					bool binary=f.b!=uint.max;
@@ -17948,10 +17961,11 @@ final class Bindings{
 							bool left=fact==GuardFact.ltLeft||fact==GuardFact.leLeft;
 							known="(Binding.defined_of_"~(strict?"lt":"le")~"_true "~known~")."~(left?"1":"2");
 							auto test=nodes[nodes[id].a];
-							if(test.op==BoundOp.holds){
-								auto mem=nodes[test.a];
+							if(test.op==BoundOp.holds||test.op==BoundOp.member){
+								auto mem=test.op==BoundOp.holds?nodes[test.a]:test;
 								auto law="(Binding.Reduction.definedApp "~name(nodes[mem.a].a)~" "~name(mem.b)~").sound ξ ρ";
 								known="(Eq.trans (Eq.symm ("~law~")) "~known~")";
+								if(test.op==BoundOp.member) known="(Binding.truth_of_holds "~known~")";
 							}
 							break;
 					}
