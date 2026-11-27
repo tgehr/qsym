@@ -19,22 +19,22 @@ theorem kernelValueAt_reindex (left : (ι → Option (D α)) → ι → Option (
   exact congrArg limitValue (funext fun n => stages n j)
 
 private theorem bool_kernel_series {o : Option (D α) → Option ℝ} (h : CountableObservation o)
-    (s : Bool → Option (D α)) (admit : ∀ j, Admissible (s j)) {q : ℝ} (hq : 0 ≤ q) :
-    o (kernelValueAt (orbitBody s (fun _ => q) Bool.not) false) = o (orbitSeries s (fun _ => q) Bool.not false) := by
+    (s : Bool → Option (D α)) (admit : ∀ j, Admissible (s j)) (rate : Bool → ℝ) (nonneg : ∀ j, 0 ≤ rate j) :
+    o (kernelValueAt (orbitBody s rate Bool.not) false) = o (orbitSeries s rate Bool.not false) := by
   classical
   by_cases all : ∀ j, (s j).isSome
   · choose d hd using fun j => Option.isSome_iff_exists.mp (all j)
     choose m hm using fun j => admit j (d j) (hd j)
     exact h.kernel_orbit_on s _ _ m Set.univ (Set.mapsTo_univ _ _) (fun j _ => ⟨d j, hd j, hm j⟩)
-      (fun _ _ => hq) (Set.mem_univ false)
+      (fun j _ => nonneg j) (Set.mem_univ false)
   · obtain ⟨j, hj⟩ := not_forall.mp all
     have absent := Option.not_isSome_iff_eq_none.mp hj
-    have fail : ∃ n, iterateKernel (orbitBody s (fun _ => q) Bool.not) n false = none := by
+    have fail : ∃ n, iterateKernel (orbitBody s rate Bool.not) n false = none := by
       cases j with
       | false => exact ⟨1, by change addValue (s false) _ = none; rw [absent]; rfl⟩
       | true =>
         refine ⟨2, ?_⟩
-        change addValue (s false) (scaleValue (some q) (addValue (s true) _)) = none
+        change addValue (s false) (scaleValue (some (rate false)) (addValue (s true) _)) = none
         rw [absent, add_none_left, scale_none_right, add_none_right]
     obtain ⟨n, hn⟩ := fail
     rw [kernelValueAt, limitValue_missing hn, h.finite.missing, orbitSeries, h.natSum]
@@ -44,24 +44,33 @@ private theorem bool_kernel_series {o : Option (D α) → Option ℝ} (h : Count
     change o (scaleValue _ (s (Bool.not^[i] false))) = none
     rw [hit, absent, scale_none_right, h.finite.missing]
 
+theorem CountableObservation.function_pair_rates {o : Option (D α) → Option ℝ} (h : CountableObservation o)
+    (s : ι → Option (D α)) (sourceRate : ι → Option ℝ) (next : ι → Option ι) (x y : ι) (r : Bool → ℝ) (nonneg : ∀ j, 0 ≤ r j)
+    (rx : sourceRate x = some (r false)) (ry : sourceRate y = some (r true))
+    (sx : Admissible (s x)) (sy : Admissible (s y)) (xy : next x = some y) (yx : next y = some x)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun z => affineRow false (s z) (sourceRate z) ((next z).bind k))) :
+    o ((functionValue (some f)).bind (· x)) = o (orbitSeries (fun j => s (cond j y x)) r Bool.not false) := by
+  let index := fun j => cond j y x
+  have same : kernelValueAt (fun k z => affineRow false (s z) (sourceRate z) ((next z).bind k)) x =
+      kernelValueAt (orbitBody (fun j => s (index j)) r Bool.not) false := by
+    apply kernelValueAt_reindex _ _ index _ false
+    intro k l agree j
+    cases j with
+    | false => change addValue (s x) (scaleValue (sourceRate x) ((next x).bind k)) = addValue (s x) (scaleValue (some (r false)) (l true))
+               rw [rx, xy, Option.some_bind, ← agree true]; rfl
+    | true => change addValue (s y) (scaleValue (sourceRate y) ((next y).bind k)) = addValue (s y) (scaleValue (some (r true)) (l false))
+              rw [ry, yx, Option.some_bind, ← agree false]; rfl
+  rw [functionValue_affine_kernel false s sourceRate next source, Option.some_bind]
+  exact (congrArg o same).trans (bool_kernel_series h _ (fun j => by cases j <;> assumption) r nonneg)
+
 theorem CountableObservation.function_pair_series {o : Option (D α) → Option ℝ} (h : CountableObservation o)
     (s : ι → Option (D α)) (next : ι → Option ι) (x y : ι) {q : ℝ} (hq : 0 ≤ q)
     (sx : Admissible (s x)) (sy : Admissible (s y)) (xy : next x = some y) (yx : next y = some x)
     {f : (ι → Option (D α)) → Option (ι → Option (D α))}
     (source : ∀ k, f k = some (fun z => affineRow false (s z) (some q) ((next z).bind k))) :
-    o ((functionValue (some f)).bind (· x)) = o (orbitSeries (fun j => s (cond j y x)) (fun _ => q) Bool.not false) := by
-  let index := fun j => cond j y x
-  have same : kernelValueAt (fun k z => affineRow false (s z) (some q) ((next z).bind k)) x =
-      kernelValueAt (orbitBody (fun j => s (index j)) (fun _ => q) Bool.not) false := by
-    apply kernelValueAt_reindex _ _ index _ false
-    intro k l agree j
-    cases j with
-    | false => change addValue (s x) (scaleValue (some q) ((next x).bind k)) = addValue (s x) (scaleValue (some q) (l true))
-               rw [xy, Option.some_bind, ← agree true]; rfl
-    | true => change addValue (s y) (scaleValue (some q) ((next y).bind k)) = addValue (s y) (scaleValue (some q) (l false))
-              rw [yx, Option.some_bind, ← agree false]; rfl
-  rw [functionValue_affine_kernel false s (fun _ => some q) next source, Option.some_bind]
-  exact (congrArg o same).trans (bool_kernel_series h _ (fun j => by cases j <;> assumption) hq)
+    o ((functionValue (some f)).bind (· x)) = o (orbitSeries (fun j => s (cond j y x)) (fun _ => q) Bool.not false) :=
+  h.function_pair_rates s (fun _ => some q) next x y (fun _ => q) (fun _ => hq) rfl rfl sx sy xy yx source
 
 theorem CountableObservation.function_pair_q {o : Option (D α) → Option ℝ} (h : CountableObservation o)
     (s : ι → Option (D α)) (next : ι → Option ι) (arg other : Option ι) (q a b : ℚ)
