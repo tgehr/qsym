@@ -60,4 +60,28 @@ theorem reduce_forward_live {a b : Binding.Ty}
   rw [h, compose, core ξ ρ x y h, Option.some_bind] at ok
   exact Option.isSome_iff_exists.mp (Option.some.inj ok)
 
+/-- A checked transition domain that depends only on captured parameters
+is stable under any number of recursive calls. -/
+theorem reduce_forward_uniform_domain {a b : Binding.Ty}
+    (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (step : Binding.Expr (a :: Γ) a) (test : Binding.Expr (a :: Γ) (.scalar .bool))
+    (check : Binding.Reduction (.lam (.defined step)) (.lam test))
+    (uniform : ∀ ξ (ρ : Binding.Env Γ) (x y : a.denote),
+      test.eval ξ (ρ.cons (some x)) = test.eval ξ (ρ.cons (some y)))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      (step.eval ξ (ρ.cons (some x))).bind k)) :
+    Binding.Reduction (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam src))
+      (.lam (.seq step (.constant (a := .distribution b) zeroValue))) := by
+  apply reduceFunction src _ functionValue
+    (fun ξ ρ x => (step.eval ξ (ρ.cons (some x))).bind (fun _ => zeroValue)) _ (fun _ _ _ => rfl)
+  intro ξ ρ
+  apply functionValue_forward_live _ _ (source ξ ρ)
+  intro x y h
+  have point (z : a.denote) : Binding.definedValue (step.eval ξ (ρ.cons (some z))) =
+      test.eval ξ (ρ.cons (some z)) := congrFun (Option.some.inj (check.sound ξ ρ)) z
+  have hy := (point y).trans ((uniform ξ ρ y x).trans (point x).symm)
+  rw [h] at hy
+  exact Option.isSome_iff_exists.mp (Option.some.inj hy)
+
 end QSym.Distribution.Atomic
