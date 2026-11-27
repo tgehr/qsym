@@ -97,4 +97,38 @@ theorem match_reciprocal_pair_Q (f : ℕ → Option ℚ) (a c : Option ℝ) (out
     value norm (some f) = output :=
   (value_rat_of_cast f V (match_reciprocal_pair _ _ _ _ A C V pos answer ha hc rfl check)).trans out.symm
 
+/-- The narrowed spelling has independently simplified rational offsets. -/
+def rationalPairRow (a b c : ℚ) (n : ℕ) : Option ℚ :=
+  let i := Functions.castZQ.apply (Functions.castNZ.apply (some n))
+  let inverse := fun k => Functions.invQ.apply (Functions.addQ.apply i (some k))
+  Functions.mulQ.apply (Functions.mulQ.apply (some c) (inverse a)) (inverse b)
+
+theorem rationalPairRow_cast (a b c : ℚ) (n : ℕ) (pos : 0 < a) (succ : b = a + 1) :
+    Functions.castQR.apply (rationalPairRow a b c n) =
+      reciprocalPairRow (some (a : ℝ)) (some (c : ℝ)) (some n) := by
+  subst b
+  have p : 0 < (n : ℚ) + a := add_pos_of_nonneg_of_pos (Nat.cast_nonneg _) pos
+  have q : 0 < (n : ℚ) + (a+1) := by linarith
+  have r : 0 < (n : ℝ) + a := by exact_mod_cast p
+  have s : 0 < (n : ℝ) + a + 1 := by linarith
+  simp [rationalPairRow, reciprocalPairRow, realIndexN, realIndexZ, Functions.castNZ,
+    Functions.castZQ, Functions.castQR, Functions.invQ, Functions.addQ, Functions.mulQ,
+    Function1.apply, Function2.apply, Value.add, Value.mul, Value.inv, p.ne', q.ne', r.ne', s.ne', add_assoc]
+  left
+  ring
+
+theorem match_rational_pair (f : ℕ → Option ℝ) (output : Option ℝ) (a b c v : ℚ)
+    (pos : 0 < a) (succ : b = a + 1) (answer : c * a⁻¹ = v) (out : output = some (v : ℝ))
+    (check : ∀ n, realMatch (f n) (Functions.castQR.apply (rationalPairRow a b c n)) = some true) :
+    value norm (some f) = output :=
+  match_reciprocal_pair _ _ _ _ a c v pos answer rfl rfl out
+    (fun n => (rationalPairRow_cast a b c n pos succ) ▸ check n)
+
+theorem match_rational_pair_Q (f : ℕ → Option ℚ) (output : Option ℚ) (a b c v : ℚ)
+    (pos : 0 < a) (succ : b = a + 1) (answer : c * a⁻¹ = v) (out : output = some v)
+    (check : ∀ n, realMatch (Functions.castQR.apply (f n))
+      (Functions.castQR.apply (rationalPairRow a b c n)) = some true) :
+    value norm (some f) = output :=
+  (value_rat_of_cast f v (match_rational_pair _ _ a b c v pos succ answer rfl check)).trans out.symm
+
 end QSym.Summation
