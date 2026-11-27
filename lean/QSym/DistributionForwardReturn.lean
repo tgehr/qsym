@@ -151,6 +151,22 @@ theorem functionValue_forward_equation (b : Bool) (test : ι → Option Bool) (d
         | some y => exact .inr ⟨y, fun k => (row k x).trans (by rw [t, opposite, choice_recur, n]; rfl)⟩
   exact fun x => (shape.unfold x).trans (row _ x)
 
+/-- Every state in a closed set of unconditional calls has the empty distribution. -/
+theorem functionValue_forward_silent (b : Bool) (test : ι → Option Bool) (done : ι → Option (D α))
+    (next : ι → Option ι) (live : Set ι)
+    (closed : ∀ x ∈ live, test x = some (!b) ∧ ∃ y ∈ live, next x = some y)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => returnChoice b (test x) (done x) ((next x).bind k))) :
+    ∃ value, functionValue (some f) = some value ∧ ∀ x ∈ live, value x = zeroValue := by
+  let p := returnProgram b test done next
+  have row := returnProgram_eval b test done next
+  refine ⟨programValueAt p, functionValue_program p _ (fun k => (source k).trans (congrArg some (funext fun x => (row k x).symm))), ?_⟩
+  intro x hx
+  apply programValueAt_silent p live _ hx
+  intro z hz
+  obtain ⟨guard, y, hy, step⟩ := closed z hz
+  exact ⟨y, hy, fun k => (row k z).trans (by rw [guard, choice_recur, step]; rfl)⟩
+
 /-- One checked guard evaluation chooses a return, a recursive call, or a
 missing result. The argument and the transition both retain strict application. -/
 theorem reduce_forward_at {a b : Binding.Ty} (onTrue : Bool) (known : Option Bool)
