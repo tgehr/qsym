@@ -6,6 +6,17 @@ set of states can be solved by a single distribution fixed point. -/
 noncomputable section
 namespace QSym.Distribution.Atomic
 
+/-- Recursive kernels agree at a state if their finite rows agree throughout
+a closed set containing that state. The continuations may differ elsewhere. -/
+theorem kernelValueAt_congr_on (left right : (ι → Option (D α)) → ι → Option (D α)) (live : Set ι)
+    (same : ∀ k l, (∀ y ∈ live, k y = l y) → ∀ x ∈ live, left k x = right l x)
+    {x : ι} (hx : x ∈ live) : kernelValueAt left x = kernelValueAt right x := by
+  have stages (n : ℕ) : ∀ y ∈ live, iterateKernel left n y = iterateKernel right n y := by
+    induction n with
+    | zero => exact fun _ _ => rfl
+    | succ n ih => exact same _ _ ih
+  exact congrArg limitValue (funext fun n => stages n x hx)
+
 theorem kernelValueAt_uniform_on (body : (ι → Option (D α)) → ι → Option (D α))
     (step : D α → Option (D α)) (live : Set ι)
     (same : ∀ k v, (∀ y ∈ live, k y = v) → ∀ x ∈ live, body k x = v.bind step)
