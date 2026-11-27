@@ -3670,6 +3670,19 @@ private Case[] cases(){
 	Case("UnboundedOffsetPartialWeightOff","λ(h:ℕ→ℝ).(λ(x:ℝ).∑(i:ℕ).[(i+3:ℝ)=x]·(h(i)))(1)","(ℕ→ℝ)→ℝ","λ(h:ℕ→ℝ). (0:ℝ)"),
 	Case("UnboundedOffsetMissing","∑(i:ℕ).[(i+undefined(ℕ):ℝ)=2]·((i:ℝ)+1)","ℝ","undefined(ℝ)"),
 	Case("UnboundedOffsetMissingTest","∑(i:ℕ).[(i+3:ℝ)=undefined(ℝ)]·((i:ℝ)+1)","ℝ","undefined(ℝ)"),
+	Case("EmbeddedQuotientRise","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(0)))","ℝ","4"),
+	Case("EmbeddedQuotientFall","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1/4"),
+	Case("EmbeddedQuotientLarge","massD(weightD(λ(z:ℝ).[z=1000000000],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(0)))","ℝ","1000000001"),
+	Case("EmbeddedQuotientOrigin","massD(weightD(λ(z:ℝ).[z=0],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0)))","ℝ","1"),
+	Case("EmbeddedQuotientShift","massD(weightD(λ(z:ℝ).[z=7],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(3)))","ℝ","2"),
+	Case("EmbeddedQuotientExplicit","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(castQR((n+2)/(n+1)),f(n+1))))(0)))","ℝ","4"),
+	Case("EmbeddedQuotientSwapped","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD((((n+1:ℚ)⁻¹)*(n+2:ℚ):ℝ),f(n+1))))(0)))","ℝ","4"),
+	Case("EmbeddedQuotientSymbolic","λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(0)))","ℝ→ℝ","λ(x:ℝ). ([x=floorN(x)]·(floorN(x)+1):ℝ)"),
+	Case("EmbeddedQuotientReparsed","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). δ((n:ℝ))[x]+(scaleD(((n+2)·(n+1)⁻¹:ℝ),f(n+1)))[x])(0)))","ℝ","4"),
+	Case("EmbeddedQuotientPole","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+1)/n:ℝ),f(n+1))))(0)))","ℝ","undefined(ℝ)"),
+	Case("EmbeddedQuotientWrongShift","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+5)/(n+1):ℝ),f(n+1))))(0)))","ℝ","∫dz [z=3]·((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). δ((n:ℝ))[x]+(scaleD(((n+5)·(n+1)⁻¹:ℝ),f(n+1)))[x])(0))[z]"),
+	Case("EmbeddedQuotientVisitEquality","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD((if n<0 then 99 else n+2)*(n+1)⁻¹,f(n+1))))(0)))","ℝ","4"),
+	Case("EmbeddedQuotientVisitGuard","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(guard(0≤n,n+2)*(n+1)⁻¹,f(n+1))))(0)))","ℝ","4"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4360,6 +4373,9 @@ private void run(string directory){
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
 		import std.string:indexOf;
+		if(c.name=="EmbeddedQuotientRise"||c.name=="EmbeddedQuotientSwapped"||c.name=="EmbeddedQuotientReparsed")
+			enforce(certificate.indexOf("Distribution.Atomic.cast_quotient ")>=0&&
+				certificate.indexOf("Distribution.Atomic.reduce_enumerated_quotient ")>=0,c.name);
 		if(c.name.indexOf("PrintedOperand")==0) enforce(s.inspectType(a,text)==c.type,c.name~" printed type");
 		if(c.name=="InfiniteSeriesVarying"||c.name=="SeriesFibreNaturalCounting"||c.name=="SeriesFibreIntegerHit"||
 			c.name=="SeriesFibreIntegerGap"||c.name=="SeriesFibreNaturalHit"||c.name=="SeriesFibreNaturalGap"||c.name=="SeriesFibreMissing")

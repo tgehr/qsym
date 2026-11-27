@@ -1882,14 +1882,23 @@ final class Bindings{
 		auto state=nodes[left?n.b:n.a],stride=left?n.a:n.b;
 		return state.op==BoundOp.variable&&state.data==0&&numericSyntax(stride)&&closedRational(at(stride),amount,literal);
 	}
-	// A source product can put its reciprocal in either operand.
+	// Scalar narrowing can move both operations under the rational-to-real
+	// embedding. In either representation retain the source operand order.
 	private bool quotientFactors(uint rate,out uint numerator,out uint denominator,out bool swapped){
-		if(!primitiveOp(rate,Op.mul)) return false;
-		auto n=nodes[rate];
-		swapped=primitiveOp(n.a,Op.inv);
-		auto reciprocal=swapped?n.a:n.b;
-		if(!primitiveOp(reciprocal,Op.inv)) return false;
-		numerator=swapped?n.b:n.a; denominator=nodes[reciprocal].a;
+		bool call(uint id,Builtin f){ return primitiveOp(id,Op.builtin)&&arena.view(arena.at(nodes[id].data)).value==f; }
+		bool rational=call(rate,Builtin.castQR);
+		auto product=rational?nodes[rate].a:rate;
+		if(rational?!call(product,Builtin.mulQ):!primitiveOp(product,Op.mul)) return false;
+		auto n=nodes[product];
+		bool reciprocal(uint id){ return rational?call(id,Builtin.invQ):primitiveOp(id,Op.inv); }
+		swapped=reciprocal(n.a);
+		auto inv=swapped?n.a:n.b;
+		if(!reciprocal(inv)) return false;
+		numerator=swapped?n.b:n.a; denominator=nodes[inv].a;
+		if(rational){
+			numerator=indexBuiltin(Builtin.castQR,at(numerator)).id;
+			denominator=indexBuiltin(Builtin.castQR,at(denominator)).id;
+		}
 		return true;
 	}
 	// Replace the state binder under an existing index binder, retaining captures.
@@ -7233,6 +7242,25 @@ final class Bindings{
 			uint[] lift; foreach(j;0..this.depth(context(source))) lift~=j+1;
 			BoundTerm along(uint id){ return rename(lambda(forwardTransition(fn,id)),inner,lift); }
 			auto step=forwardTransition(fn,row.input),start=rename(arg,inner,lift);
+			// A natural or rational quotient can hide a polynomial identity
+			// beneath casts. Widen only the proposed equality, and require the
+			// scalar certificates for its value and its domain at every index.
+			Result agreement(BoundTerm test,BoundTerm truth){
+				auto ordinary=checkForward(test,truth,depth);
+				if(ordinary.output==truth.id) return ordinary;
+				auto body=at(node(test).a); Sort sort;
+				if(!pool.scalarSort(type(variable(context(body),0)),sort)) return ordinary;
+				auto fresh=freshScalarIndex(body.id),input=scalarBody(body,arena.variable(sort,fresh));
+				if(input==Term.init) return ordinary;
+				auto opts=Options(DensityMode.preserve,true); opts.expandScalarEmbeddings=true;
+				auto value=simplify(arena,input,opts);
+				if(value.exhausted||value.output!=arena.boolean(true)) return ordinary;
+				auto domain=simplifyDomain(arena,input,[],opts);
+				if(domain.exhausted||domain.output!=arena.boolean(true)) return ordinary;
+				auto certificate=cast(uint)scalarDomains.length;
+				scalarDomains~=ScalarDomain(input,domain,value,fresh,sort);
+				return Result(truth.id,emit(BindingRule.pointwise,test.id,truth.id,uint.max,uint.max,certificate));
+			}
 			foreach(reverse;[false,true]){
 				auto pot=forwardTransition(fn,reverse?numerator:denominator),other=forwardTransition(fn,reverse?denominator:numerator);
 				auto g=along(reverse?numerator:denominator),now=sampleState(pot,index);
@@ -7240,12 +7268,14 @@ final class Bindings{
 				if(!matchesForward(positive,yes)) continue;
 				auto state=variable(context(pot),0),match_=quotientAgreement(pot,other,step,state);
 				auto accepted=lambda(scalar(context(pot),arena.boolean(true)));
-				if(!matchesForward(match_,accepted)){
+				auto agrees=agreement(match_,accepted);
+				if(agrees.output!=accepted.id){
 					match_=quotientAgreement(pot,other,step,index); accepted=yes;
+					agrees=agreement(match_,accepted);
 				}
-				if(!matchesForward(match_,accepted)) continue;
-				auto agrees=checkForward(match_,accepted,depth),live=checkForward(positive,yes,depth);
-				if(agrees.output!=accepted.id||live.output!=yes.id) continue;
+				if(agrees.output!=accepted.id) continue;
+				auto live=checkForward(positive,yes,depth);
+				if(live.output!=yes.id) continue;
 				auto current=apply(g,index),initial=apply(g,start),top=reverse?initial:current,bottom_=reverse?current:initial;
 				auto weight=primitive(arena.mul(z,z,true),[top,primitive(arena.inv(z),[bottom_])]);
 				auto term=primitive(arena.mul(z,z,true),[weight,observed]);
@@ -18401,13 +18431,18 @@ final class Bindings{
 					auto all=quotientAgreement(pot,other,step,variable(context(pot),0));
 					auto matchProof=all.id==result.proofs[p.right].from?" (fun ξ ρ _ y _ => "~check(p.right,"y")~")":
 						" (fun ξ ρ n _ h => "~ns~"quotientMatch.at_state "~name(pot.id)~" "~name(other.id)~" "~name(step.id)~" ξ ρ h ("~check(p.right,"n")~"))";
+					string factor=" (fun _ _ => rfl)";
+					if(!primitiveOp(row.rate,Op.mul)){
+						string rat(uint embedded){return " ("~name(forwardTransition(fn,nodes[embedded].a).id)~".eval ξ ρ)";}
+						factor=" (fun ξ ρ => "~ns~"cast_quotient "~to!string(swapped)~rat(num)~rat(den)~")";
+					}
 					proof=ns~"reduce_enumerated_quotient "~name(fn.id);
 					foreach(id;[row.seed,row.input,row.rate,reverse?num:den,reverse?den:num]) proof~=" "~name(forwardTransition(fn,id).id);
 					foreach(id;[call.b,p.extra,view.id,term,p.from,total]) proof~=" "~name(id);
 					proof~=" "~to!string(reverse)~" "~to!string(swapped)~" ("~ray~" "~k~") ("~ray~"_start "~k~")"~
 						" (fun ξ _ x n => "~ray~"_step "~to!string(left)~" "~distance~" x n) (fun ξ _ _ h n => "~ray~"_index h "~distance~" n)"~
 						" (fun ξ ρ n => "~check(p.left,"n")~")"~matchProof~" (fun ξ ρ => "~admissible(seed.id)~") (fun ξ ρ => "~massObserver(ops,true)~
-						") (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl)";
+						")"~factor~" (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl)";
 					break;
 				}
 				case BindingRule.distributionEnumeratedKernel,BindingRule.distributionEnumeratedParameter:{
