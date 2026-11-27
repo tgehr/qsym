@@ -354,6 +354,12 @@ theorem functionValue_forward_bounded (next : ι → Option ι) (rank : ι → �
   change bound + 1 - rank y < bound + 1 - rank x
   omega
 
+def shiftInput (left : Bool) (stride i : ℕ) : Option ℕ :=
+  if left then Functions.addN.apply (some stride) (some i) else Functions.addN.apply (some i) (some stride)
+
+theorem shiftInput_add (left : Bool) (stride x : ℕ) : shiftInput left stride x = some (x+stride) := by
+  cases left <;> simp [shiftInput, Functions.addN, Function2.apply, Nat.add_comm]
+
 theorem functionValue_forward_sub (stride : ℕ) (pos : 0 < stride)
     {f : (ℕ → Option (D α)) → Option (ℕ → Option (D α))}
     (source : ∀ k, f k = some (fun x => (Functions.subN.apply (some x) (some stride)).bind k)) :

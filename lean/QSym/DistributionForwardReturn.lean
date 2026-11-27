@@ -258,8 +258,8 @@ theorem return_cut_after_guard (b : Bool) (test : Binding.Expr (.scalar .natural
   simpa using ok
 
 theorem return_succ_input (left : Bool) (x : ℕ) :
-    (if left then Functions.addN.apply (some 1) (some x) else Functions.addN.apply (some x) (some 1)) = some (x+1) := by
-  cases left <;> simp [Functions.addN, Function2.apply, Nat.add_comm]
+    (if left then Functions.addN.apply (some 1) (some x) else Functions.addN.apply (some x) (some 1)) = some (x+1) :=
+  shiftInput_add left 1 x
 
 theorem reduce_forward_cut {b : Binding.Ty} (onTrue pastReturns : Bool) (cut : ℕ)
     (src : Binding.Expr (.arrow (.scalar .natural) (.distribution b) :: Γ) (.arrow (.scalar .natural) (.distribution b)))

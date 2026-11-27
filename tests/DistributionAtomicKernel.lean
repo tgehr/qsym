@@ -277,6 +277,24 @@ theorem first_return_exact (d : ℕ → Option (D ℝ)) (cut : ℕ) :
   functionValue_forward_cut true false cut _ d (fun _ h => by simp [ne_of_lt h]) (by simp)
     (fun _ h => by simp [ne_of_gt h]) (fun _ => rfl)
 
+theorem missing_threshold (d : ℕ → Option (D ℝ)) :
+    functionValue (some (fun k => some (fun x => returnChoice false (counterComparison true false none x) (d x) (k (x+1))))) =
+      some (fun _ => (none : Option (D ℝ))) := by
+  rw [functionValue_forward_comparison false true false none 1 rfl d (fun _ => rfl)]
+  rfl
+
+theorem inclusive_threshold (d : ℕ → Option (D ℝ)) (cap : ℕ) :
+    functionValue (some (fun k => some (fun x => returnChoice false (counterComparison true false (some cap) x) (d x) (k (x+1))))) =
+      some (fun x => if x ≤ cap then d (cap+1) else d x) := by
+  rw [functionValue_forward_comparison false true false (some cap) 1 rfl d (fun _ => rfl)]
+  apply congrArg some
+  funext x
+  by_cases h : x ≤ cap <;> simp [returnChoice, counterComparison, comparisonCut, QSym.Functions.addN, QSym.Functions.leN,
+    QSym.Function2.apply, QSym.Binding.conditionalValue, h]
+
+#qsym_check_axioms missing_threshold
+#qsym_check_axioms inclusive_threshold
+#qsym_check_axioms reduce_forward_comparison
 #qsym_check_axioms first_return_at_or_above
 #qsym_check_axioms first_return_exact
 #qsym_check_axioms reduce_forward_cut

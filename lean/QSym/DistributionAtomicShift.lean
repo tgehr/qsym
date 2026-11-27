@@ -1,5 +1,6 @@
 import QSym.DistributionAtomicTransport
 import QSym.DistributionForwardBound
+import QSym.DistributionForwardComparison
 import QSym.SummationLinearity
 
 /-! Source certificates for an atomic fixed point that shifts each recursively
@@ -10,9 +11,6 @@ open scoped ENNReal Classical
 
 def shiftEmission (weighted : Bool) (p : Option ℝ) (a : Option ℕ) : Option (D ℕ) :=
   if weighted then scaleValue p (diracValue a) else diracValue a
-
-def shiftInput (left : Bool) (stride i : ℕ) : Option ℕ :=
-  if left then Functions.addN.apply (some stride) (some i) else Functions.addN.apply (some i) (some stride)
 
 def shiftKernel (left : Bool) (stride i : ℕ) : Option (D ℕ) := diracValue (shiftInput left stride i)
 
@@ -26,8 +24,7 @@ theorem functionValue_shift (weighted left : Bool) (w r : Option ℝ) (stride : 
     functionValue (some f) = some (fun x => fixedValue (some (shiftBody weighted left w r (some x) stride))) := by
   let b := fun x => shiftEmission weighted w (some x)
   let next := fun x => x+stride
-  have input (x : ℕ) : shiftInput left stride x = some (next x) := by
-    cases left <;> simp [shiftInput, next, Functions.addN, Function2.apply, Nat.add_comm]
+  have input (x : ℕ) : shiftInput left stride x = some (next x) := shiftInput_add left stride x
   have move (x : ℕ) : bindValue (b x) (some (shiftKernel left stride)) = b (next x) := by
     cases weighted with
     | false => exact congrArg diracValue (input x)
@@ -136,8 +133,7 @@ theorem reduce_forward_last_failure {b : Binding.Ty}
       contradiction
     apply functionValue_forward_last_failure (fun x => pred x = some true) last bad (after ξ ρ) _ (source ξ ρ)
     intro x
-    have advance : shiftInput left 1 x = some (x+1) := by
-      cases left <;> simp [shiftInput, Functions.addN, Function2.apply, Nat.add_comm]
+    have advance := shiftInput_add left 1 x
     change Binding.guardValue (pred x) (shiftInput left 1 x) = _
     rw [advance]
     by_cases h : pred x = some true <;> simp [Binding.guardValue, h]
