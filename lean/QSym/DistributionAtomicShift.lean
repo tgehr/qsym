@@ -97,6 +97,38 @@ theorem reduce_uniform_affine {a b : Binding.Ty} (swap : Bool)
   funext x
   exact (rows x (Set.mem_univ _)).trans (congrArg (fun g => fixedValue (some g)) (funext fun d => (output ξ ρ x d).symm))
 
+/-- Check the domain via the ordinary reduction of a silent kernel with the
+same state update. Conversion only needs the two source rows and the bare
+fixed-point row. -/
+theorem reduce_uniform_paths {a b : Binding.Ty} (swap : Bool)
+    (src forward : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (seed : Binding.Expr Γ (.distribution b)) (rate : Binding.Expr Γ (.scalar .real))
+    (step : Binding.Expr (a :: Γ) a) (gate : Binding.Expr (a :: Γ) (.distribution b))
+    (row : Binding.Expr (.distribution b :: a :: Γ) (.distribution b))
+    (paths : Binding.Reduction (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam forward)) (.lam gate))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      affineRow swap (seed.eval ξ ρ) (rate.eval ξ ρ) ((step.eval ξ (ρ.cons (some x))).bind k)))
+    (silent : ∀ ξ (ρ : Binding.Env Γ) k, forward.eval ξ (ρ.cons (some k)) = some (fun x =>
+      (step.eval ξ (ρ.cons (some x))).bind k))
+    (output : ∀ ξ (ρ : Binding.Env Γ) (x : a.denote) (d : D b.denote),
+      row.eval ξ (Binding.Env.cons (a := .distribution b) (some d) (Binding.Env.cons (a := a) (some x) ρ)) =
+        retryBody swap false (rate.eval ξ ρ) (seed.eval ξ ρ) d) :
+    Binding.Reduction (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam src))
+      (.lam (.seq gate (.unary (a := .arrow (.distribution b) (.distribution b)) (b := .distribution b) fixedValue (.lam row)))) := by
+  apply reduceFunction src _ functionValue (fun ξ ρ x => (gate.eval ξ (ρ.cons (some x))).bind fun _ =>
+    fixedValue (some (fun d => row.eval ξ (Binding.Env.cons (a := .distribution b) (some d) (Binding.Env.cons (a := a) (some x) ρ))))) _ (fun _ _ _ => rfl)
+  intro ξ ρ
+  have checked : functionValue (some (fun k => forward.eval ξ (ρ.cons (some k)))) =
+      some (fun x => gate.eval ξ (ρ.cons (some x))) := Binding.Reduction.sound paths ξ ρ
+  rw [functionValue_affine_paths swap (seed.eval ξ ρ) (rate.eval ξ ρ) _ (source ξ ρ) (silent ξ ρ), checked]
+  apply congrArg some
+  funext x
+  apply congrArg ((gate.eval ξ (ρ.cons (some x))).bind)
+  funext _
+  exact congrArg (fun h => fixedValue (some h)) (funext fun d => (output ξ ρ x d).symm)
+
 set_option maxHeartbeats 1600000 in
 theorem reduce_function_shift (src : Binding.Expr (NatKernel :: Γ) NatKernel)
     (row : Binding.Expr (NatDist :: .scalar .natural :: Γ) NatDist)
