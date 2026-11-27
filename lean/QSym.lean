@@ -108,6 +108,7 @@ import QSym.Summation
 import QSym.SummationBounds
 import QSym.SummationAlgebra
 import QSym.SummationRangeWeight
+import QSym.SummationDecreasingTail
 import QSym.SummationLinearity
 import QSym.GeometricMomentsNewton
 import QSym.GeometricMomentsExact

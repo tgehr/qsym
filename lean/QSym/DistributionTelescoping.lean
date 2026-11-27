@@ -70,9 +70,6 @@ private theorem positive_of_lt (x : Option ℝ) (h : Value.lt (some 0) x = some 
   | none => cases h
   | some a => exact ⟨a, rfl, by simpa [Value.lt] using h⟩
 
-private theorem eq_of_test (x y : Option ℝ) (h : Summation.realMatch x y = some true) : x = y := by
-  cases x <;> cases y <;> simp_all [Summation.realMatch, Value.not, Value.nonzero, Value.add, Value.mul, neg_add_eq_sub, sub_eq_zero, ← sub_eq_add_neg]
-
 def quotientMatch {a : Binding.Ty} (pot other : Binding.Expr (a :: Γ) (.scalar .real)) (step : Binding.Expr (a :: Γ) a)
     (ξ : QSym.Env) (ρ : Binding.Env Γ) (i : Option a.denote) : Option Bool :=
   Summation.realMatch (other.eval ξ (ρ.cons i)) (pot.eval ξ (ρ.cons (step.eval ξ (ρ.cons i))))
@@ -119,7 +116,7 @@ theorem reduce_enumerated_quotient {a b : Binding.Ty}
   | some x =>
     let g := fun n => pot.eval ξ (ρ.cons (some (path x n)))
     have form (n : ℕ) : rate.eval ξ (ρ.cons (some (path x n))) = pathRatio reverse (g n) (g (n+1)) := by
-      have eq := eq_of_test _ _ (same ξ ρ n _ (enumerate ξ ρ x hx n))
+      have eq := Summation.eq_of_realMatch (same ξ ρ n _ (enumerate ξ ρ x hx n))
       simp only [advance] at eq
       dsimp only [g]
       rw [factor, eq]
