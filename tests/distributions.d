@@ -2387,7 +2387,8 @@ private Case[] cases(){
 	Case("OpenedSimplex","∫dx ∫dy ∫dz [0≤x]*[0≤y]*[0≤z]*[x+y+z≤1]*λ[x]*λ[y]*λ[z]","ℝ","1/6"),
 	Case("OpenedFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*(x+t)^2*λ[x]","ℝ→ℝ","λ(t:ℝ). t^2+t+1/3"),
 	Case("OpenedInner","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*e^(-x*y)*λ[x]*λ[y]","ℝ","∫dx ([0≤x∧x≤1]·([x≠0]·(-x⁻¹·exp(-x)+x⁻¹)+[x=0]))·λ[x]"),
-	Case("OpenedKept","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤1/2]*λ[x]*λ[y]","ℝ","∫dx (∫dy [0≤x∧(x≤1∧(0≤y∧(y≤1∧x·y≤1/2)))]·λ[y])·λ[x]"),
+	Case("OpenedSlope","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤1/2]*λ[x]*λ[y]","ℝ","∫dx ([0≤x∧x≤1]·([x≠0]·([1/2<x]·(x⁻¹·(1/2))+[1≤x⁻¹·(1/2)])+[x=0]))·λ[x]"),
+	Case("OpenedKept","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y^2≤1/2]*λ[x]*λ[y]","ℝ","∫dx (∫dy [0≤x∧(x≤1∧(0≤y∧(y≤1∧x·y^2≤1/2)))]·λ[y])·λ[x]"),
 	Case("OpenedDirect","∫dx ∫dy [0≤x]*[x≤1]*[x≤y]*[y≤2*x]*λ[x]*λ[y]","ℝ","1/2"),
 	Case("PieceCasesDomain","∫dx [0≤x]*[x≤1]*([x≤a]*x*(1/c)+[a<x]*x^2)*λ[x]","ℝ"),
 	Case("Solved","∫dx [0≤x]*[2*x≤a]*λ[x]","ℝ","[0≤a]·(a·(1/2))"),
@@ -2422,7 +2423,25 @@ private Case[] cases(){
 	Case("SolvedBothNested","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[2*x+y≤x+2*y]*λ[x]*λ[y]","ℝ","1/2"),
 	Case("SolvedBothNestedValue","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[2*x+y≤x+2*y]*x*y*λ[x]*λ[y]","ℝ","1/8"),
 	Case("SolvedBothEqual","∫dx [0≤x]*[x≤1]*[x+a≤x+b]*λ[x]","ℝ","[a≤b]"),
-	Case("SolvedSlope","∫dx [0≤x]*[x≤1]*[a*x≤1]*λ[x]","ℝ"),
+	Case("SolvedSlope","∫dx [0≤x]*[x≤1]*[a*x≤1]*λ[x]","ℝ","[0<a]·([a⁻¹<1]·a⁻¹+[1≤a⁻¹])+[a=0]+[a<0]"),
+	Case("SolvedSlopeTerm","∫dx [0≤x]*[x≤1]*[a*x≤c]*λ[x]","ℝ","[0<a]·([c·a⁻¹<1∧0≤c]·(c·a⁻¹)+[1≤c·a⁻¹])+[a<0]·([c<0∧c·a⁻¹≤1]·(1-c·a⁻¹)+[0≤c])+[a=0∧0≤c]"),
+	Case("SolvedSlopeOffset","∫dx [0≤x]*[x≤1]*[a*x+b≤c]*λ[x]","ℝ","[0<a]·([(-b+c)·a⁻¹<1∧0≤-b+c]·((-b+c)·a⁻¹)+[1≤(-b+c)·a⁻¹])+[a<0]·([-b+c<0∧(-b+c)·a⁻¹≤1]·(1-(-b+c)·a⁻¹)+[0≤-b+c])+[a=0∧b≤c]"),
+	Case("SolvedSlopeFactor","∫dx [0≤x]*[x≤1]*[a*(x+b)≤1]*λ[x]","ℝ","[0<a]·([(-a·b+1)·a⁻¹<1∧a·b≤1]·((-a·b+1)·a⁻¹)+[1≤(-a·b+1)·a⁻¹])+[a<0]·([1<a·b∧(-a·b+1)·a⁻¹≤1]·(1-(-a·b+1)·a⁻¹)+[a·b≤1])+[a=0]"),
+	Case("SolvedSlopeRight","∫dx [0≤x]*[x≤1]*[1≤a*x]*λ[x]","ℝ","[0<a∧a⁻¹≤1]·(1-a⁻¹)"),
+	Case("SolvedSlopeStrict","∫dx [0≤x]*[x≤1]*[x*a<1]*λ[x]","ℝ","[0<a]·([a⁻¹≤1]·a⁻¹+[1<a⁻¹])+[a=0]+[a<0]"),
+	Case("SolvedSlopeNegative","∫dx [0≤x]*[x≤1]*[-a*x≤1]*λ[x]","ℝ","[a<0]·([a<-1]·-a⁻¹+[1≤-a⁻¹])+[a=0]+[0<a]"),
+	Case("SolvedSlopeSum","∫dx [0≤x]*[x≤1]*[a*x-x≤1]*λ[x]","ℝ","[1<a]·([(a-1)⁻¹<1]·(a-1)⁻¹+[1≤(a-1)⁻¹])+[a=1]+[a<1]"),
+	Case("SolvedSlopeScaled","∫dx [0≤x]*[x≤1]*[2*a*x≤1]*λ[x]","ℝ","[0<a]·([1/2<a]·(a⁻¹·(1/2))+[1≤a⁻¹·(1/2)])+[a=0]+[a<0]"),
+	Case("SolvedSlopeSquared","∫dx [0≤x]*[x≤1]*[a^2*x≤1]*λ[x]","ℝ","[a≠0]·([(a^2)⁻¹<1]·(a^2)⁻¹+[1≤(a^2)⁻¹])+[a=0]"),
+	Case("SolvedSlopePositive","∫dx [0≤x]*[x≤1]*[e^a*x≤1]*λ[x]","ℝ","[0<a]·exp(-a)+[a≤0]"),
+	Case("SolvedSlopeRate","∫dx [0≤x]*[a*x≤1]*e^(-x)*λ[x]","ℝ","[0<a]·(-exp(-a⁻¹)+1)+[a=0]+[a<0]"),
+	Case("SolvedSlopeMoment","∫dx [0≤x]*[x≤1]*[a*x≤1]*x*λ[x]","ℝ","[0<a]·([a⁻¹<1]·((a^2)⁻¹·(1/2))+[1≤a⁻¹]·(1/2))+[a=0]·(1/2)+[a<0]·(1/2)"),
+	Case("SolvedSlopePartial","∫dx [0≤x]*[x≤1]*[log(a)*x≤1]*λ[x]","ℝ","guard(0<a,(guard(0<a,[1<a]·([log(a)⁻¹<1]·log(a)⁻¹+[1≤log(a)⁻¹])))+(guard(0<a,[a<1]))+(guard(0<a,[a=1])))"),
+	Case("SolvedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[t*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·([t⁻¹<1]·t⁻¹+[1≤t⁻¹])+[t=0]+[t<0]"),
+	Case("SolvedSlopeBoth","∫dx [0≤x]*[x≤1]*[x≤a*x+1]*λ[x]","ℝ"),
+	Case("SolvedSlopeProduct","∫dx [0≤x]*[x≤1]*[a*b*x≤1]*λ[x]","ℝ"),
+	Case("SolvedSlopeDomain","∫dx [0≤x]*[x≤1]*[a*x≤1]*(1/c)*λ[x]","ℝ"),
+	Case("SolvedSlopeCurved","∫dx [0≤x]*[x≤1]*[a*x^2≤1]*λ[x]","ℝ"),
 	Case("SolvedSquare","∫dx [0≤x]*[x≤1]*[x^2≤a]*λ[x]","ℝ","[0≤a]·([a<1]·sqrt(a)+[1≤a])"),
 	Case("SolvedSquareLine","∫dx [x^2≤a]*λ[x]","ℝ","[0≤a]·(2·sqrt(a))"),
 	Case("SolvedSquareStrict","∫dx [0≤x]*[x≤1]*[x^2<a]*λ[x]","ℝ","[0<a]·([a≤1]·sqrt(a)+[1<a])"),
@@ -6124,7 +6143,8 @@ private void run(string directory){
 		// again. Used where fewer observations are kept then: the weight of
 		// an inner integral that is a polynomial in both variables, the two
 		// branches of a comparison of the variables, a Gaussian around the
-		// outer variable. Where the inner integral is kept either way, the
+		// outer variable, a bound of the inner variable with the outer one
+		// as its slope. Where the inner integral is kept either way, the
 		// function stays as it is written, and where the steps reach the
 		// outer variable as it is, nothing is opened.
 		if(c.name.indexOf("Opened")==0){
@@ -6331,15 +6351,21 @@ private void run(string directory){
 		// bound too: an upper one where the larger slope is on the left, a
 		// lower one otherwise, by one term for the comparison and for its
 		// negation; with equal slopes the simplifier has taken the axis out
-		// before. A slope that is a term and a power of the axis keep their
-		// integral.
+		// before. A slope that is a term is the choice of three cases, by
+		// its sign: the bound from one side, from the other side, and none
+		// where the slope is zero, as the sum of three masks that exclude
+		// each other. A slope on both sides of which one is a term, a slope
+		// that is a product of two terms, a weight with a domain around
+		// these masks, a square of the axis times a term and a third power of
+		// the axis keep their integral.
 		if(c.name.indexOf("Solved")==0){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
 			bool square=c.name.indexOf("SolvedSquare")==0,squareRight=among("SolvedSquareRight","SolvedSquareRightStrict","SolvedSquareDomainRight");
 			bool squareDomain=among("SolvedSquareDomainWeight","SolvedSquareDomainRate","SolvedSquareDomainBounds");
-			bool retained=among("SolvedSlope","SolvedSquareOutsideDomain","SolvedSquareCubic");
+			bool slope=c.name.indexOf("SolvedSlope")==0;
+			bool retained=among("SolvedSlopeBoth","SolvedSlopeProduct","SolvedSlopeDomain","SolvedSlopeCurved","SolvedSquareOutsideDomain","SolvedSquareCubic");
 			bool outside=among("SolvedSquareOutside"),outsideLeft=among("SolvedSquareOutsideLeft");
 			bool both=c.name.indexOf("SolvedBoth")==0,cancelled=among("SolvedBothEqual");
 			enforce((text.indexOf("∫")>=0)==(retained||among("SolvedSquareDisc")),c.name~": "~text);
@@ -6352,7 +6378,7 @@ private void run(string directory){
 			enforce(has("solve_both_neg ")==bothLower,c.name~" lower bound from both sides");
 			enforce(has("solve_both true ")==among("SolvedBothStrict","SolvedBothDomain"),c.name~" strict upper bound from both sides");
 			enforce(has("solve_both_neg true ")==among("SolvedBothChain","SolvedBothDomainUpper"),c.name~" strict lower bound from both sides");
-			enforce(has("solve_left ")==(!retained&&!both&&!square&&!leftNegative&&!rightNegative&&!among("SolvedRight")),c.name~" upper bound from the left");
+			enforce(has("solve_left ")==(!retained&&!both&&!square&&!slope&&!leftNegative&&!rightNegative&&!among("SolvedRight")),c.name~" upper bound from the left");
 			enforce(has("solve_left_neg ")==leftNegative,c.name~" lower bound from the left");
 			enforce(has("solve_right ")==among("SolvedRight","SolvedDomain"),c.name~" lower bound from the right");
 			enforce(has("solve_right_neg ")==rightNegative,c.name~" upper bound from the right");
@@ -6367,6 +6393,14 @@ private void run(string directory){
 			enforce(has("solve_square_left_neg ")==(among("SolvedSquareDomainRight")||outsideLeft)&&has("solve_square_left_neg true ")==among("SolvedSquareDomainRight"),
 				c.name~" outside the roots, the negation in the domain with the square on the left");
 			enforce(has("Exclusive.or ")==(outside||outsideLeft),c.name~" outside the roots as a weight");
+			bool slopeRight=among("SolvedSlopeRight","SolvedSlopeNegative");
+			enforce(has("Exclusive.slope_left ")==(slope&&!retained&&!slopeRight),c.name~" slope that is a term, on the left");
+			enforce(has("Exclusive.slope_right ")==slopeRight,c.name~" slope that is a term, on the right");
+			enforce(has("Exclusive.slope_left true ")==among("SolvedSlopeStrict"),c.name~" strict comparison with a slope that is a term");
+			enforce(has("Exclusive.signs ")==(slope&&!retained),c.name~" the two signs of a slope");
+			enforce((has("Parabola.times ")||has("Parabola.timed "))==(slope&&!retained),c.name~" term times a side of degree one");
+			if(among("SolvedSlopeOffset")) enforce(has("Parabola.add ")&&has("Parabola.constant "),c.name~" term beside the axis");
+			if(among("SolvedSlopeFactor")) enforce(has("Parabola.times "),c.name~" term in front of a sum");
 			enforce(has("Parabola.square ")==(square&&!retained),c.name~" square of a term of degree one");
 			if(among("Solved")) enforce(has("Linear.scaled "),c.name~" literal behind the axis");
 			if(among("SolvedNegativeLeft")) enforce(has("Linear.scale "),c.name~" literal in front of the axis");
@@ -6375,7 +6409,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("Distribution.DensityProgram.mass_third_")>=0)==(among("SolvedCompeting","SolvedConvolution","SolvedNested")||
 				both&&!cancelled&&!among("SolvedBothValue","SolvedBothTwo")||
 				among("SolvedSquare","SolvedSquareStrict","SolvedSquareOffset","SolvedSquareLinear","SolvedSquareScaled","SolvedSquareRight","SolvedSquareBound",
-					"SolvedSquareTwo","SolvedSquareDomainBounds","SolvedSquareDomainRight")),c.name~" competing bounds");
+					"SolvedSquareTwo","SolvedSquareDomainBounds","SolvedSquareDomainRight")||
+				among("SolvedSlopeRight","SolvedSlopePositive")),c.name~" competing bounds");
 		}
 		if(offset){
 			bool retained=c.name=="HalfLineOffsetGrowing"||c.name=="LimitOffsetGrowing",limit=c.name.indexOf("Limit")==0;

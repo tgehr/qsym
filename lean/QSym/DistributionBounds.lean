@@ -1510,6 +1510,288 @@ theorem solve_square_right_neg (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {
     congr 1
     exact decide_eq_false (fun hP => hno (key.1 hP).1)
 
+/-- A function of degree one times a term that does not mention the axis. -/
+theorem Parabola.times {g : ℝ → Option ℝ} {α : ℚ} {β γ : Option ℝ} (t : Option ℝ)
+    (hα : decide (α = 0) = true) (h : Parabola g α β γ) :
+    Parabola (fun x => Value.mul t (g x)) 0 (Value.mul t β) (Value.mul t γ) := by
+  obtain rfl := of_decide_eq_true hα
+  refine ⟨fun x => ?_⟩
+  show Value.mul t (g x) = _
+  rw [h.equation]
+  rcases t with _ | t <;> rcases β with _ | b <;> rcases γ with _ | c <;>
+    first
+      | rfl
+      | (simp only [Value.add, Value.mul, Option.some.injEq]; push_cast; ring)
+
+/-- The same with the term behind the function. -/
+theorem Parabola.timed {g : ℝ → Option ℝ} {α : ℚ} {β γ : Option ℝ} (t : Option ℝ)
+    (hα : decide (α = 0) = true) (h : Parabola g α β γ) :
+    Parabola (fun x => Value.mul (g x) t) 0 (Value.mul t β) (Value.mul t γ) := by
+  obtain rfl := of_decide_eq_true hα
+  refine ⟨fun x => ?_⟩
+  show Value.mul (g x) t = _
+  rw [h.equation]
+  rcases t with _ | t <;> rcases β with _ | b <;> rcases γ with _ | c <;>
+    first
+      | rfl
+      | (simp only [Value.add, Value.mul, Option.some.injEq]; push_cast; ring)
+
+/-- A comparison of a function of degree one with a number as a bound of the
+axis, from the side that the sign of the slope gives. -/
+private theorem slope_cases (σ : Bool) (b c r x : ℝ) :
+    (0 < b → (holds σ (b * x + c) r ↔ holds σ x ((r + -1 * c) * b⁻¹))) ∧
+    (b < 0 → (holds σ (b * x + c) r ↔ holds σ ((r + -1 * c) * b⁻¹) x)) ∧
+    (0 < b → (holds σ r (b * x + c) ↔ holds σ ((r + -1 * c) * b⁻¹) x)) ∧
+    (b < 0 → (holds σ r (b * x + c) ↔ holds σ x ((r + -1 * c) * b⁻¹))) := by
+  refine ⟨fun hb => ?_, fun hb => ?_, fun hb => ?_, fun hb => ?_⟩ <;>
+    cases σ <;> simp only [holds, Bool.false_eq_true, if_false, if_true] <;>
+    rw [← div_eq_mul_inv]
+  · rw [le_div_iff₀ hb]; constructor <;> intro h <;> linarith
+  · rw [lt_div_iff₀ hb]; constructor <;> intro h <;> linarith
+  · rw [div_le_iff_of_neg hb]; constructor <;> intro h <;> linarith
+  · rw [div_lt_iff_of_neg hb]; constructor <;> intro h <;> linarith
+  · rw [div_le_iff₀ hb]; constructor <;> intro h <;> linarith
+  · rw [div_lt_iff₀ hb]; constructor <;> intro h <;> linarith
+  · rw [le_div_iff_of_neg hb]; constructor <;> intro h <;> linarith
+  · rw [lt_div_iff_of_neg hb]; constructor <;> intro h <;> linarith
+
+private theorem lt_real (a b : ℝ) : Value.lt (some a) (some b) = some (decide (a < b)) := rfl
+
+private theorem lt_none_right (a : Option ℝ) : Value.lt a none = none := by cases a <;> rfl
+
+private theorem nonzero_real (b : ℝ) : Value.nonzero (some b) = some (decide (b ≠ 0)) := by
+  simp [Value.nonzero]
+
+private theorem inv_real {b : ℝ} (hb : b ≠ 0) : Value.inv (some b) = some b⁻¹ := by
+  simp [Value.inv, hb]
+
+/-- The three cases of a slope: the value of the disjunction. -/
+private theorem slope_value (b : ℝ) (t u v : Option Bool) :
+    Value.or (Value.and (Value.lt (some 0) (some b)) t)
+        (Value.or (Value.and (Value.lt (some b) (some 0)) u)
+          (Value.and (Value.not (Value.nonzero (some b))) v)) =
+      if 0 < b then Value.or t (some false) else if b < 0 then Value.or u (some false)
+        else v := by
+  rw [lt_real, lt_real, nonzero_real]
+  by_cases hp : 0 < b
+  · have hn : ¬ b < 0 := not_lt.2 hp.le
+    have h0 : b ≠ 0 := hp.ne'
+    simp only [hp, hn, h0, decide_true, decide_false, ne_eq, not_false_eq_true, if_true]
+    cases t <;> rfl
+  · by_cases hn : b < 0
+    · have h0 : b ≠ 0 := hn.ne
+      simp only [hp, hn, h0, decide_true, decide_false, ne_eq, not_false_eq_true, if_true, if_false]
+      rcases u with _ | _ | _ <;> rfl
+    · have h0 : b = 0 := le_antisymm (not_lt.1 hp) (not_lt.1 hn)
+      subst h0
+      simp only [lt_self_iff_false, decide_false, ne_eq, not_true_eq_false, if_false]
+      rfl
+
+/-- A comparison with a function of degree one on its left whose slope is a
+term: where the slope is positive it is an upper bound of the axis, where
+the slope is negative a lower bound, and where the slope is zero it is the
+comparison of what the function has beside the axis with the other side.
+The disjunction and its conjunctions are evaluated from the left, so the
+quotient is asked for only where the slope is not zero. -/
+private theorem solve_slope_left (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {β γ m z : Option ℝ}
+    (r : Option ℝ) (hf : Parabola f α β γ) (hα : decide (α = 0) = true)
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (x : ℝ) :
+    compare σ (f x) r =
+      Value.or (Value.and (Value.lt z β)
+          (compare σ (some x) (Value.mul (Value.add r (Value.mul m γ)) (Value.inv β))))
+        (Value.or (Value.and (Value.lt β z)
+            (compare σ (Value.mul (Value.add r (Value.mul m γ)) (Value.inv β)) (some x)))
+          (Value.and (Value.not (Value.nonzero β)) (compare σ γ r))) := by
+  obtain rfl := of_decide_eq_true hα
+  subst hm hz
+  rw [hf.equation]
+  rcases β with _ | b
+  · rw [lt_none_right]
+    cases γ <;> exact compare_missing_left σ r
+  have hzero : (Numeric.denote (s := .real) (0 : ℚ)) = (0 : ℝ) := by simp [Numeric.denote]
+  rw [hzero, slope_value]
+  rcases γ with _ | c
+  · have hl : compare σ (Value.add (Value.add (some (((0 : ℚ) : ℝ) * x ^ 2)) (Value.mul (some b) (some x))) none) r = none :=
+      compare_missing_left σ r
+    rw [hl]
+    have ht : Value.mul (Value.add r (Value.mul (some (Numeric.denote (s := .real) (-1 : ℚ))) none)) (Value.inv (some b)) = none := by
+      cases r <;> rfl
+    rw [ht, compare_missing_right, compare_missing_left, compare_missing_left]
+    split_ifs <;> rfl
+  rcases r with _ | r
+  · rw [compare_missing_right, compare_missing_right]
+    have ht : Value.mul (Value.add (none : Option ℝ) (Value.mul (some (Numeric.denote (s := .real) (-1 : ℚ))) (some c))) (Value.inv (some b)) = none := rfl
+    rw [ht, compare_missing_right, compare_missing_left]
+    split_ifs <;> rfl
+  have hl : Value.add (Value.add (some (((0 : ℚ) : ℝ) * x ^ 2)) (Value.mul (some b) (some x))) (some c) = some (b * x + c) := by
+    simp [Value.add, Value.mul]
+  rw [hl]
+  obtain ⟨h1, h2, -, -⟩ := slope_cases σ b c r x
+  by_cases hp : 0 < b
+  · rw [if_pos hp, inv_real hp.ne']
+    show compare σ (some (b * x + c)) (some r) = Value.or (compare σ (some x) (some ((r + Numeric.denote (s := .real) (-1 : ℚ) * c) * b⁻¹))) (some false)
+    have hm1 : (Numeric.denote (s := .real) (-1 : ℚ)) = (-1 : ℝ) := by simp [Numeric.denote]
+    rw [hm1, compare_real, compare_real, decide_eq_decide.2 (h1 hp)]
+    cases decide (holds σ x ((r + -1 * c) * b⁻¹)) <;> rfl
+  · by_cases hn : b < 0
+    · rw [if_neg hp, if_pos hn, inv_real hn.ne]
+      show compare σ (some (b * x + c)) (some r) = Value.or (compare σ (some ((r + Numeric.denote (s := .real) (-1 : ℚ) * c) * b⁻¹)) (some x)) (some false)
+      have hm1 : (Numeric.denote (s := .real) (-1 : ℚ)) = (-1 : ℝ) := by simp [Numeric.denote]
+      rw [hm1, compare_real, compare_real, decide_eq_decide.2 (h2 hn)]
+      cases decide (holds σ ((r + -1 * c) * b⁻¹) x) <;> rfl
+    · rw [if_neg hp, if_neg hn]
+      have h0 : b = 0 := le_antisymm (not_lt.1 hp) (not_lt.1 hn)
+      subst h0
+      rw [compare_real, compare_real]
+      congr 1
+      apply decide_eq_decide.2
+      rw [zero_mul, _root_.zero_add]
+
+/-- The same with the function on the right: a lower bound where the slope
+is positive, and an upper bound where it is negative. -/
+private theorem solve_slope_right (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {β γ m z : Option ℝ}
+    (r : Option ℝ) (hf : Parabola f α β γ) (hα : decide (α = 0) = true)
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (x : ℝ) :
+    compare σ r (f x) =
+      Value.or (Value.and (Value.lt z β)
+          (compare σ (Value.mul (Value.add r (Value.mul m γ)) (Value.inv β)) (some x)))
+        (Value.or (Value.and (Value.lt β z)
+            (compare σ (some x) (Value.mul (Value.add r (Value.mul m γ)) (Value.inv β))))
+          (Value.and (Value.not (Value.nonzero β)) (compare σ r γ))) := by
+  obtain rfl := of_decide_eq_true hα
+  subst hm hz
+  rw [hf.equation]
+  rcases β with _ | b
+  · rw [lt_none_right]
+    cases γ <;> exact compare_missing_right σ r
+  have hzero : (Numeric.denote (s := .real) (0 : ℚ)) = (0 : ℝ) := by simp [Numeric.denote]
+  rw [hzero, slope_value]
+  rcases γ with _ | c
+  · have hl : compare σ r (Value.add (Value.add (some (((0 : ℚ) : ℝ) * x ^ 2)) (Value.mul (some b) (some x))) none) = none :=
+      compare_missing_right σ r
+    rw [hl]
+    have ht : Value.mul (Value.add r (Value.mul (some (Numeric.denote (s := .real) (-1 : ℚ))) none)) (Value.inv (some b)) = none := by
+      cases r <;> rfl
+    rw [ht, compare_missing_right, compare_missing_left, compare_missing_right]
+    split_ifs <;> rfl
+  rcases r with _ | r
+  · rw [compare_missing_left, compare_missing_left]
+    have ht : Value.mul (Value.add (none : Option ℝ) (Value.mul (some (Numeric.denote (s := .real) (-1 : ℚ))) (some c))) (Value.inv (some b)) = none := rfl
+    rw [ht, compare_missing_right, compare_missing_left]
+    split_ifs <;> rfl
+  have hl : Value.add (Value.add (some (((0 : ℚ) : ℝ) * x ^ 2)) (Value.mul (some b) (some x))) (some c) = some (b * x + c) := by
+    simp [Value.add, Value.mul]
+  rw [hl]
+  obtain ⟨-, -, h3, h4⟩ := slope_cases σ b c r x
+  have hm1 : (Numeric.denote (s := .real) (-1 : ℚ)) = (-1 : ℝ) := by simp [Numeric.denote]
+  by_cases hp : 0 < b
+  · rw [if_pos hp, inv_real hp.ne']
+    show compare σ (some r) (some (b * x + c)) = Value.or (compare σ (some ((r + Numeric.denote (s := .real) (-1 : ℚ) * c) * b⁻¹)) (some x)) (some false)
+    rw [hm1, compare_real, compare_real, decide_eq_decide.2 (h3 hp)]
+    cases decide (holds σ ((r + -1 * c) * b⁻¹) x) <;> rfl
+  · by_cases hn : b < 0
+    · rw [if_neg hp, if_pos hn, inv_real hn.ne]
+      show compare σ (some r) (some (b * x + c)) = Value.or (compare σ (some x) (some ((r + Numeric.denote (s := .real) (-1 : ℚ) * c) * b⁻¹))) (some false)
+      rw [hm1, compare_real, compare_real, decide_eq_decide.2 (h4 hn)]
+      cases decide (holds σ x ((r + -1 * c) * b⁻¹)) <;> rfl
+    · rw [if_neg hp, if_neg hn]
+      have h0 : b = 0 := le_antisymm (not_lt.1 hp) (not_lt.1 hn)
+      subst h0
+      rw [compare_real, compare_real]
+      congr 1
+      apply decide_eq_decide.2
+      rw [zero_mul, _root_.zero_add]
+
+/-- Two guards of which the second fails where the first holds: the mask by
+their disjunction is the sum of their masks. -/
+private theorem exclusive_apart {c₁ c₂ : Option Bool} (h : c₁ = some true → c₂ = some false) :
+    Exclusive (Value.or c₁ c₂) c₁ c₂ := by
+  intro v
+  rcases c₁ with _ | _ | _
+  · rfl
+  · exact (Value.add_zero_left _).symm
+  · rw [h rfl]
+    exact (Value.add_zero_right _).symm
+
+/-- A disjunction of three guards, with the first two together. -/
+private theorem disjunction_assoc (p q r : Option Bool) :
+    Value.or p (Value.or q r) = Value.or (Value.or p q) r := by
+  rcases p with _ | _ | _ <;> rfl
+
+/-- Where the slope is positive or negative, it is not zero. -/
+private theorem slope_flat (β : Option ℝ) (t u v : Option Bool)
+    (h : Value.or (Value.and (Value.lt (some (Numeric.denote (s := .real) (0 : ℚ))) β) t)
+      (Value.and (Value.lt β (some (Numeric.denote (s := .real) (0 : ℚ)))) u) = some true) :
+    Value.and (Value.not (Value.nonzero β)) v = some false := by
+  have hzero : (Numeric.denote (s := .real) (0 : ℚ)) = (0 : ℝ) := by simp [Numeric.denote]
+  rw [hzero] at h
+  rcases β with _ | b
+  · rw [lt_none_right] at h
+    cases h
+  rw [lt_real, lt_real] at h
+  by_cases hb : b = 0
+  · subst hb
+    rw [decide_eq_false (lt_irrefl _)] at h
+    cases h
+  · rw [nonzero_real, decide_eq_true hb]
+    rfl
+
+/-- A comparison with a function of degree one on its left whose slope is a
+term, as the cases of a mask: a bound of the axis where the slope is positive
+or negative, and what the comparison is where the slope is zero. Of the two at
+most one holds. -/
+theorem Exclusive.slope_left (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {β γ m z : Option ℝ}
+    (r : Option ℝ) (hf : Parabola f α β γ) (hα : decide (α = 0) = true)
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (x : ℝ) :
+    Exclusive (compare σ (f x) r)
+      (Value.or (Value.and (Value.lt z β)
+          (compare σ (some x) (Value.mul (Value.add r (Value.mul m γ)) (Value.inv β))))
+        (Value.and (Value.lt β z)
+          (compare σ (Value.mul (Value.add r (Value.mul m γ)) (Value.inv β)) (some x))))
+      (Value.and (Value.not (Value.nonzero β)) (compare σ γ r)) := by
+  rw [solve_slope_left σ r hf hα hm hz x, disjunction_assoc]
+  subst hz
+  exact exclusive_apart (slope_flat β _ _ _)
+
+/-- The same with the function on the right. -/
+theorem Exclusive.slope_right (σ : Bool) {f : ℝ → Option ℝ} {α : ℚ} {β γ m z : Option ℝ}
+    (r : Option ℝ) (hf : Parabola f α β γ) (hα : decide (α = 0) = true)
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (x : ℝ) :
+    Exclusive (compare σ r (f x))
+      (Value.or (Value.and (Value.lt z β)
+          (compare σ (Value.mul (Value.add r (Value.mul m γ)) (Value.inv β)) (some x)))
+        (Value.and (Value.lt β z)
+          (compare σ (some x) (Value.mul (Value.add r (Value.mul m γ)) (Value.inv β)))))
+      (Value.and (Value.not (Value.nonzero β)) (compare σ r γ)) := by
+  rw [solve_slope_right σ r hf hα hm hz x, disjunction_assoc]
+  subst hz
+  exact exclusive_apart (slope_flat β _ _ _)
+
+/-- The two cases of a slope that is not zero: where it is positive it is not
+negative, so of the two at most one holds. -/
+theorem Exclusive.signs (β : Option ℝ) (p q : Option Bool) {z : Option ℝ}
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) :
+    Exclusive (Value.or (Value.and (Value.lt z β) p) (Value.and (Value.lt β z) q))
+      (Value.and (Value.lt z β) p) (Value.and (Value.lt β z) q) := by
+  subst hz
+  apply exclusive_apart
+  intro h
+  have hzero : (Numeric.denote (s := .real) (0 : ℚ)) = (0 : ℝ) := by simp [Numeric.denote]
+  rw [hzero] at h ⊢
+  rcases β with _ | b
+  · rw [lt_none_right] at h
+    cases h
+  rw [lt_real] at h
+  by_cases hb : (0 : ℝ) < b
+  · rw [lt_real, decide_eq_false (not_lt.2 hb.le)]
+    rfl
+  · rw [decide_eq_false hb] at h
+    cases h
+
 /-- At that one point it is zero. -/
 theorem Linear.zero_at {f : ℝ → Option ℝ} {p : ℚ} {s : Option ℝ} (h : Linear f p s)
     (hp : p ≠ 0) {c : ℝ} (hs : s = some c) : Value.nonzero (f (-c / p)) = some false := by
