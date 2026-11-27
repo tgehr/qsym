@@ -89,15 +89,23 @@ theorem missing_guard {R : Type} [AddCommMonoid R] [TopologicalSpace R] [T2Space
     value weight (some (fun j => Binding.guardValue (p j) (f j))) = none :=
   undefined_term weight _ i (by rw [hi]; rfl)
 
-theorem range_missing_guard {R : Type} [AddCommMonoid R] [TopologicalSpace R] [T2Space R]
-    (p : ℕ → Option Bool) (f : ℕ → Option R) (i : ℕ) (hi : p i = some false)
-    (n : ℕ) (lt : i < n) {bound : Option ℕ} (hb : bound = some n) :
-    rangeValue (some (fun j => Binding.guardValue (p j) (f j))) bound = none := by
+theorem missing_at_application {I A : Type} (f : I → Option A) (i : I) {arg : Option I}
+    (index : arg = some i) (h : Binding.definedValue (arg.bind f) = some false) : f i = none := by
+  subst arg
+  cases e : f i <;> simp_all [Binding.definedValue]
+
+theorem range_undefined_term {R : Type} [AddCommMonoid R] (f : ℕ → Option R) (i : ℕ) (hi : f i = none)
+    (n : ℕ) (lt : i < n) {bound : Option ℕ} (hb : bound = some n) : rangeValue (some f) bound = none := by
   subst bound
-  have h : ¬ ∀ j ∈ Finset.range n, (Binding.guardValue (p j) (f j)).isSome = true := by
+  have h : ¬ ∀ j ∈ Finset.range n, (f j).isSome = true := by
     intro h
-    simpa [hi, Binding.guardValue] using h i (Finset.mem_range.mpr lt)
+    simpa [hi] using h i (Finset.mem_range.mpr lt)
   simp only [rangeValue, Option.bind, finite, if_neg h]
+
+theorem range_missing_guard {R : Type} [AddCommMonoid R] (p : ℕ → Option Bool) (f : ℕ → Option R)
+    (i : ℕ) (hi : p i = some false) (n : ℕ) (lt : i < n) {bound : Option ℕ} (hb : bound = some n) :
+    rangeValue (some (fun j => Binding.guardValue (p j) (f j))) bound = none :=
+  range_undefined_term _ i (by rw [hi]; rfl) n lt hb
 
 theorem undefined_bound {R : Type} [AddCommMonoid R]
     (f : Option (ℕ → Option R)) (n : Option ℕ) (h : Domain.Correct n (some false)) :
