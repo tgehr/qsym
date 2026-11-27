@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality
 }
 private struct ForwardEdgeProof { uint guard,update; }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
@@ -1885,12 +1885,13 @@ final class Bindings{
 		eq.reverse=counter(b); eq.bound=eq.reverse?a:b;
 		return (eq.reverse||counter(a))&&!depends(at(eq.bound),0);
 	}
-	private BoundTerm pointReach(BoundTerm cut,Term stride){
+	private BoundTerm pointReach(BoundTerm cut,Term stride,bool descending=false){
 		auto state=context(cut),x=variable(state,0),width=scalar(state,stride);
 		BoundTerm bin(Builtin op,BoundTerm a,BoundTerm b){ return primitive(arena.call(op,[stride,stride]),[a,b]); }
-		auto below=bin(Builtin.leN,x,cut);
+		auto start=descending?cut:x,stop=descending?x:cut;
+		auto below=bin(Builtin.leN,start,stop);
 		if(stride==arena.natural_(1)) return below;
-		auto gap=bin(Builtin.subN,cut,x),covered=bin(Builtin.mulN,bin(Builtin.divN,gap,width),width);
+		auto gap=bin(Builtin.subN,stop,start),covered=bin(Builtin.mulN,bin(Builtin.divN,gap,width),width);
 		return primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[below,bin(Builtin.leN,gap,covered)]);
 	}
 	private BoundTerm forwardTransition(BoundTerm fn,uint arg){
@@ -6938,17 +6939,21 @@ final class Bindings{
 		}
 		Result equalityReturn(BoundTerm kernel,BoundTerm fn,ReturningCall row){
 			CounterEquality eq; uint stride; bool left;
-			if(!positiveStride(row.input,stride,left)||!returnEquality(row,eq)) return Result(uint.max,uint.max);
+			bool descending=decreasingForward(at(row.input));
+			if(descending) stride=nodes[row.input].b;
+			if((!descending&&!positiveStride(row.input,stride,left))||!returnEquality(row,eq)) return Result(uint.max,uint.max);
 			auto cut=forwardTransition(fn,eq.bound),ctx=context(kernel),state=context(cut);
 			auto cap=substituteArgument(cut,scalar(ctx,arena.natural_(0)));
 			bool hole=row.done==uint.max;
 			auto done=hole?bottom(state,pool.view(type(fn)).fields[1]):forwardTransition(fn,row.done);
 			uint[] lifted; foreach(i;0..this.depth(ctx)) lifted~=i+1;
 			auto sample=hole?done:rename(substituteArgument(done,cap),state,lifted);
-			auto zero=distribution(state,BoundOp.distributionZero,[],pool.view(type(done)).fields[0]);
-			auto reach=pointReach(cut,arena.at(nodes[stride].data));
-			auto target=inheritHint(fn,lambda(conditional(reach,sample,zero)));
-			return Result(target.id,emit(BindingRule.distributionForwardEquality,kernel.id,target.id,uint.max,uint.max,cap.id));
+			auto reach=pointReach(cut,arena.at(nodes[stride].data),descending);
+			auto value=descending?guard(reach,sample):conditional(reach,sample,
+				distribution(state,BoundOp.distributionZero,[],pool.view(type(done)).fields[0]));
+			auto target=inheritHint(fn,lambda(value));
+			auto rule=descending?BindingRule.distributionDescendingEquality:BindingRule.distributionForwardEquality;
+			return Result(target.id,emit(rule,kernel.id,target.id,uint.max,uint.max,cap.id));
 		}
 		Result closedForwardReturn(BoundTerm kernel,BoundTerm fn,ReturningCall row,uint depth){
 			auto test=forwardTransition(fn,row.test),step=forwardTransition(fn,row.input),state=context(step),ctx=context(kernel);
@@ -10981,8 +10986,10 @@ final class Bindings{
 					}
 				}else if(returningCall(fn,returning)){
 					uint stride; bool left;
-					auto closed=positiveStride(returning.input,stride,left)?comparisonReturn(t,fn,returning):retractReturn(t,fn,returning,depth);
+					bool ascending=positiveStride(returning.input,stride,left);
+					auto closed=ascending?comparisonReturn(t,fn,returning):Result(uint.max,uint.max);
 					if(closed.output==uint.max) closed=equalityReturn(t,fn,returning);
+					if(!ascending&&closed.output==uint.max) closed=retractReturn(t,fn,returning,depth);
 					if(closed.output==uint.max) closed=closedForwardReturn(t,fn,returning,depth);
 					if(closed.output==uint.max) closed=firstForwardReturn(t,fn,returning,depth);
 					if(closed.output==uint.max){
@@ -15601,7 +15608,7 @@ final class Bindings{
 				auto fn=at(nodes[nodes[nodes[p.from].a].a].a); ReturningCall row; enforce(returningCall(fn,row));
 				foreach(id;[row.test,row.done,row.input]) stack~=forwardTransition(fn,id).id;
 			}
-			if(p.rule==BindingRule.distributionForwardEquality){
+			if(p.rule==BindingRule.distributionForwardEquality||p.rule==BindingRule.distributionDescendingEquality){
 				auto fn=at(nodes[nodes[p.from].a].a); ReturningCall row;
 				if(returningCall(fn,row)) stack~=forwardTransition(fn,row.done).id;
 				stack~=p.extra;
@@ -17182,10 +17189,13 @@ final class Bindings{
 						" "~stable~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
 					break;
 				}
-				case BindingRule.distributionForwardEquality:{
+				case BindingRule.distributionForwardEquality,BindingRule.distributionDescendingEquality:{
 					auto fn=at(nodes[n.a].a),choice=nodes[nodes[p.to].a]; ReturningCall row; CounterEquality eq;
 					bool hole=forwardingHole(fn,row); uint stride; bool left;
-					enforce((hole||returningCall(fn,row))&&returnEquality(row,eq)&&positiveStride(row.input,stride,left));
+					bool down=p.rule==BindingRule.distributionDescendingEquality;
+					enforce((hole||returningCall(fn,row))&&returnEquality(row,eq));
+					if(down){ enforce(decreasingForward(at(row.input))); stride=nodes[row.input].b; }
+					else enforce(positiveStride(row.input,stride,left));
 					auto k=arena.at(nodes[stride].data),cut=name(p.extra);
 					auto done=hole?choice.b:forwardTransition(fn,row.done).id;
 					string bit(bool v){ return v?"true ":"false "; }
@@ -17194,9 +17204,9 @@ final class Bindings{
 						eq.literal?"(Distribution.Atomic.point_difference_literal "~bit(eq.reverse)~bit(eq.product)~
 							to!string(arena.number(arena.at(nodes[eq.bound].data)).re.numerator)~" x)":
 						"(Distribution.Atomic.point_difference "~bit(eq.reverse)~cap~" x)";
-					auto reach=k==arena.natural_(1)?"(fun ξ ρ x => Distribution.Atomic.point_unit_input "~cap~" x)":"(fun _ _ _ => rfl)";
+					auto reach=k==arena.natural_(1)?"(fun ξ ρ x => Distribution.Atomic."~(down?"down":"point")~"_unit_input "~cap~" x)":"(fun _ _ _ => rfl)";
 					auto rowProof=hole?"point_hole_row "~different~" _ k":"point_return_row "~bit(row.onTrue)~different~" _ _";
-					proof="Distribution.Atomic.reduce_forward_equality "~bit(left)~to!string(arena.number(k).re.numerator)~
+					proof="Distribution.Atomic.reduce_"~(down?"descending_equality ":"forward_equality "~bit(left))~to!string(arena.number(k).re.numerator)~
 						" (of_decide_eq_true rfl) "~name(fn.id)~" "~cut~" "~name(choice.a)~" "~name(done)~" "~name(choice.b)~
 						" "~reach~" (fun _ _ _ => rfl) (fun ξ ρ k => congrArg some (funext (fun x => Distribution.Atomic."~rowProof~")))";
 					break;
