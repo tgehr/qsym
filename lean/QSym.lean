@@ -75,6 +75,7 @@ import QSym.DistributionAtomicPointCharge
 import QSym.DistributionEnumeratedKernel
 import QSym.DistributionForwardHalfLine
 import QSym.DistributionForwardPuncture
+import QSym.DistributionForwardIntersection
 import QSym.DistributionForwardRank
 import QSym.DistributionCheckedOrbit
 import QSym.DistributionOrbitDensity
