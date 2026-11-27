@@ -134,6 +134,15 @@ def PreservedBy {a c : Binding.Ty} (step : Binding.Expr (a :: Γ) a) (obs : Bind
   ∀ ξ (ρ : Binding.Env Γ) (x y : a.denote), step.eval ξ (ρ.cons (some x)) = some y →
     obs.eval ξ (ρ.cons (some y)) = obs.eval ξ (ρ.cons (some x))
 
+theorem preserved_unary {a b c : Binding.Ty} (step : Binding.Expr (a :: Γ) a)
+    (op : Option b.denote → Option c.denote) (arg : Binding.Expr (a :: Γ) b) (h : PreservedBy step arg) :
+    PreservedBy step (.unary op arg) := fun ξ ρ x y hx => congrArg op (h ξ ρ x y hx)
+
+theorem preserved_binary {a b c e : Binding.Ty} (step : Binding.Expr (a :: Γ) a)
+    (op : Option b.denote → Option c.denote → Option e.denote)
+    (u : Binding.Expr (a :: Γ) b) (v : Binding.Expr (a :: Γ) c) (hu : PreservedBy step u) (hv : PreservedBy step v) :
+    PreservedBy step (.binary op u v) := fun ξ ρ x y hx => congrArg₂ op (hu ξ ρ x y hx) (hv ξ ρ x y hx)
+
 /-- The two checked observations share a normal form. Sequencing the
 current observation makes the certificate applicable to partial updates. -/
 theorem preserved_by_checks {a c : Binding.Ty} (step : Binding.Expr (a :: Γ) a)
