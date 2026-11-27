@@ -3863,6 +3863,21 @@ private Case[] cases(){
 	Case("TerminalRetryDensityAt","densityAtD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false),7)","ℝ","undefined(ℝ)"),
 	Case("TerminalRetryUnitRate","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(false))","ℝ","∫dx ((μ(f:𝔹→Distribution(ℝ)). λ(s:𝔹). Λ(x:ℝ). if s then δ(7)[x] else (scaleD((1:ℝ),f(false)))[x]+(scaleD((1/4:ℝ),f(true)))[x])(false))[x]"),
 	Case("TerminalRetryUnknownRate","λ(r:ℝ).massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(r,f(false)),scaleD(1/4,f(true))))(false))","ℝ→ℝ","λ(r:ℝ). ∫dx ((μ(f:𝔹→Distribution(ℝ)). λ(s:𝔹). Λ(x:ℝ). if s then δ(7)[x] else (scaleD(r,f(false)))[x]+(scaleD((1/4:ℝ),f(true)))[x])(false))[x]"),
+	Case("KernelBranchReturnUnitRate","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(true))","ℝ","1"),
+	Case("KernelBranchReturnNegative","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then scaleD(-3,δ((6:ℝ))) else addD(scaleD(-2,f(false)),scaleD(1/4,f(true))))(true))","ℝ","-3"),
+	Case("KernelBranchReturnChart","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then Λx.[x≠0]·λ[x] else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(true)","Distribution(ℝ)","Λ(x:ℝ). [x≠0]·λ[x]"),
+	Case("KernelBranchReturnHole","densityAtD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then Λx.[x≠0]·λ[x] else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(true),0)","ℝ","0"),
+	Case("KernelBranchReturnInside","densityAtD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then Λx.[x≠0]·λ[x] else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(true),1)","ℝ","1"),
+	Case("KernelBranchReturnMissingResult","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then undefined(Distribution(ℝ)) else addD(scaleD(2,f(false)),scaleD(1/4,f(true))))(true))","ℝ","undefined(ℝ)"),
+	Case("KernelBranchReturnMissingCall","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(2,f(false)),scaleD(1/4,f(true))))(undefined(𝔹)))","ℝ","undefined(ℝ)"),
+	Case("KernelBranchReturnMissingRate","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(undefined(ℝ),f(false)),scaleD(1/4,f(true))))(true))","ℝ","1"),
+	Case("KernelBranchReturnCapturedRate","λ(r:ℝ).massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(r,f(false)),scaleD(1/4,f(true))))(true))","ℝ→ℝ","λ(r:ℝ). (1:ℝ)"),
+	Case("KernelBranchReturnFalseSide","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then addD(scaleD(1,f(true)),scaleD(1/4,f(false))) else scaleD(-2,δ((4:ℝ))))(false))","ℝ","-2"),
+	Case("KernelBranchReturnFreeSeed","λ(d:Distribution(ℝ)).(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then d else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(true)","Distribution(ℝ)→Distribution(ℝ)","λ(d:Distribution(ℝ)). d"),
+	Case("KernelBranchReturnMissingPoint","λ(v:ℝ).massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ(v⁻¹) else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(true))","ℝ→ℝ","λ(v:{v:ℝ | v≠0}). (1:ℝ)"),
+	Case("KernelBranchReturnType","(μ(f:𝔹→Distribution(Type)).λ(s:𝔹).if s then δ(Distribution(ℝ)) else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(true)","Distribution(Type)","δ(Distribution(ℝ))"),
+	Case("KernelBranchReturnCopiedChart","(μ(f:𝔹→Distribution(Distribution(ℝ))).λ(s:𝔹).if s then δ(Λx.[x≠0]·λ[x]) else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(true)","Distribution(Distribution(ℝ))","δ(Λ(x:ℝ). [x≠0]·λ[x])"),
+	Case("KernelBranchReturnOtherBranch","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(false))","ℝ","∫dx ((μ(f:𝔹→Distribution(ℝ)). λ(s:𝔹). Λ(x:ℝ). if s then δ(7)[x] else (scaleD((1:ℝ),f(false)))[x]+(scaleD((1/4:ℝ),f(true)))[x])(false))[x]"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4561,6 +4576,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
+		if(c.name.indexOf("KernelBranchReturn")==0&&c.name!="KernelBranchReturnOtherBranch")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_constant_at ")>=0,c.name);
 		if(c.name.indexOf("TerminalRetry")==0&&c.name!="TerminalRetryUnitRate"&&c.name!="TerminalRetryUnknownRate")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_retry ")>=0,c.name);
 		if(c.name=="NatTailOffsetFirst"||c.name=="NatTailReal"){
