@@ -337,12 +337,17 @@ struct Syntax{
 					if(!right.length) right=render(p,60);
 					else right~=(p.negative?"-":"+")~render(p,61,true);
 				}
-			}else foreach(u;terms){
-				auto p=termPiece(u);
-				// Addition on one side of the relation can keep its usual
-				// precedence when the normalized sign moves a whole sum here.
-				if(p.negative) append(right,render(p,60,true));
-				else append(left,render(p,61));
+			}else{
+				size_t negatives;
+				foreach(u;terms) if(termPiece(u).negative) ++negatives;
+				foreach(u;terms){
+					auto p=termPiece(u);
+					// A whole sum can stand alone on one side. Keep inner
+					// sums grouped when other terms share that side, so
+					// reparsing preserves their numeric promotions.
+					if(p.negative) append(right,render(p,negatives==1?60:61,true));
+					else append(left,render(p,61));
+				}
 			}
 			if(!left.length&&right.length){ left=right; right=""; constant=-constant; }
 			if(!constant.zero){
