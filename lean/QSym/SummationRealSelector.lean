@@ -176,6 +176,34 @@ theorem range_real_N (swap : Bool) (f : ℕ → Option α) (x : Option ℝ) (n :
 private def shiftedIndex (offFirst : Bool) (off i : Option ℕ) :=
   if offFirst then Functions.addN.apply off i else Functions.addN.apply i off
 
+private def NaturalIndexMap.shift {enc dec} (c : NaturalIndexMap enc dec) (offFirst : Bool) (o : ℕ) :
+    NaturalIndexMap (fun i => enc (shiftedIndex offFirst (some o) i))
+      (fun x => Value.add (dec x) (Value.mul (some ((-1 : ℤ) : ℝ)) (realIndexN (some o)))) where
+  forward i := c.forward (i+o)
+  inverse x := c.inverse x - o
+  forward_eval i := by
+    cases i <;> cases offFirst <;> simp [c.forward_eval, shiftedIndex, Functions.addN, Function2.apply, Nat.add_comm]
+  inverse_eval x := by
+    cases x <;> simp [c.inverse_eval, realIndexN_map, Value.add, Value.mul, sub_eq_add_neg]
+  left i := by rw [c.left, Nat.cast_add, add_sub_cancel_right]
+
+theorem select_shifted_chart_N {enc dec} (c : NaturalIndexMap enc dec) (weight : α → ℝ) (hw : weight 0 = 0)
+    (swap offFirst : Bool) (f : ℕ → Option α) (x : Option ℝ) (off : Option ℕ) :
+    value weight (some (fun i => Value.mask
+      (let z := enc (shiftedIndex offFirst off (some i))
+       if swap then realMatch z x else realMatch x z) (f i))) =
+      (let j := Functions.floorN.apply (Value.add (dec x) (Value.mul (some ((-1 : ℤ) : ℝ)) (realIndexN off)))
+       Value.mask (realMatch x (enc (shiftedIndex offFirst off j))) (j.bind f)) := by
+  cases off with
+  | none =>
+    trans (none : Option α)
+    · apply undefined_term weight _ 0
+      cases swap <;> cases offFirst <;> cases x <;>
+        simp [shiftedIndex, c.forward_eval, realMatch, Functions.addN, Function2.apply, Value.not, Value.nonzero, Value.add, Value.mul, Value.mask]
+    · cases offFirst <;> cases x <;>
+        simp [shiftedIndex, c.forward_eval, c.inverse_eval, realMatch, realIndexN_map, floorNat, Functions.addN, Function2.apply, Value.not, Value.nonzero, Value.add, Value.mul, Value.mask]
+  | some o => exact select_chart_N (c.shift offFirst o) weight hw swap f x
+
 theorem range_shifted_chart_N {enc dec} (c : NaturalIndexMap enc dec) (swap offFirst : Bool) (f : ℕ → Option α) (x : Option ℝ) (off n : Option ℕ) :
     rangeValue (some (fun i => Value.mask
       (let z := enc (shiftedIndex offFirst off (some i))
@@ -195,17 +223,7 @@ theorem range_shifted_chart_N {enc dec} (c : NaturalIndexMap enc dec) (swap offF
         cases swap <;> cases offFirst <;> cases x <;> cases prev <;>
           simp [c.forward_eval, c.inverse_eval, shiftedIndex, floorNat, realIndexN_map, Functions.addN, Functions.nonzeroN, Functions.ltN, Function1.apply,
             Function2.apply, Value.mask, realMatch, Value.add, Value.mul, Value.not, Value.nonzero]
-  · let recover (x : ℝ) := ⌊c.inverse x - (o : ℝ)⌋₊
-    have left : LeftInverse recover (fun i : ℕ => c.forward (i+o)) := by
-      intro i
-      change ⌊c.inverse (c.forward (i+o)) - o⌋₊ = i
-      rw [c.left (i+o), Nat.cast_add, add_sub_cancel_right, Nat.floor_natCast]
-    have shift (i : Option ℕ) : enc (shiftedIndex offFirst (some o) i) = i.map (fun j : ℕ => c.forward (j+o)) := by
-      cases i <;> cases offFirst <;> simp [c.forward_eval, shiftedIndex, Functions.addN, Function2.apply, Nat.add_comm]
-    have inv : Functions.floorN.apply (Value.add (dec x) (Value.mul (some ((-1 : ℤ) : ℝ)) (realIndexN (some o)))) = x.map recover := by
-      cases x <;> simp [c.inverse_eval, floorNat, realIndexN_map, Value.add, Value.mul, recover, sub_eq_add_neg]
-    simpa only [shift, inv, Option.map_some] using
-      range_real_index (fun i : ℕ => c.forward (i+o)) recover left swap f x n
+  · exact range_chart_N (c.shift offFirst _) swap f x n
 
 theorem range_shifted_real_N (swap offFirst : Bool) (f : ℕ → Option α) (x : Option ℝ) (off n : Option ℕ) :
     rangeValue (some (fun i => Value.mask
