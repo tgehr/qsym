@@ -4003,7 +4003,7 @@ private Case[] cases(){
 	Case("VisitFibreEnd","densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","1","5",true)~",5)","ℝ","undefined(ℝ)"),
 	Case("VisitFibreBetween","densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","5")~",3/2)","ℝ","1"),
 	Case("VisitFibreBeyond","densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","5")~",6)","ℝ","1"),
-	Case("VisitFibreQuery","λ(k:ℕ).λ(x:ℝ).densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","k")~",x)","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:{x:ℝ | [k≠0∧(floorN(x-1)<k∧x=(floorN(x-1)+1))]=0}). (guard(defined(k),(0:ℝ)))+1"),
+	Case("VisitFibreQuery","λ(k:ℕ).λ(x:ℝ).densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","k")~",x)","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:{x:ℝ | [k≠0∧(floorN(x-1)<k∧x=floorN(x-1)+1)]=0}). (guard(defined(k),(0:ℝ)))+1"),
 	Case("VisitFibreSigned","densityAtD("~emittedSteps("addD(δ((2:ℝ)),lebesgueD())","scaleD(-1,δ((n:ℝ)))","","5")~",2)","ℝ","1"),
 	Case("VisitFibreBefore","densityAtD("~emittedSteps("addD(δ((2:ℝ)),lebesgueD())","scaleD(-1,δ((n:ℝ)))","","1")~",2)","ℝ","undefined(ℝ)"),
 	Case("VisitFibreRegular","densityAtD("~emittedSteps("lebesgueD()","(Λx. ((n:ℝ)+x)·λ[x])","","4")~",2)","ℝ","19"),
