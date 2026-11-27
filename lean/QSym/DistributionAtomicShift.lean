@@ -129,6 +129,54 @@ theorem reduce_uniform_paths {a b : Binding.Ty} (swap : Bool)
   funext _
   exact congrArg (fun h => fixedValue (some h)) (funext fun d => (output ξ ρ x d).symm)
 
+/-- Equality of a possibly partial observation across every defined step. -/
+def PreservedBy {a c : Binding.Ty} (step : Binding.Expr (a :: Γ) a) (obs : Binding.Expr (a :: Γ) c) : Prop :=
+  ∀ ξ (ρ : Binding.Env Γ) (x y : a.denote), step.eval ξ (ρ.cons (some x)) = some y →
+    obs.eval ξ (ρ.cons (some y)) = obs.eval ξ (ρ.cons (some x))
+
+/-- The two checked observations share a normal form. Sequencing the
+current observation makes the certificate applicable to partial updates. -/
+theorem preserved_by_checks {a c : Binding.Ty} (step : Binding.Expr (a :: Γ) a)
+    (obs after : Binding.Expr (a :: Γ) c) (normal : Binding.Expr Γ (.arrow a c))
+    (left : Binding.Reduction (.lam after) normal) (right : Binding.Reduction (.lam (.seq step obs)) normal)
+    (composed : ∀ ξ (ρ : Binding.Env Γ) (x : a.denote), after.eval ξ (ρ.cons (some x)) =
+      (step.eval ξ (ρ.cons (some x))).bind (fun y => obs.eval ξ (ρ.cons (some y)))) : PreservedBy step obs := by
+  intro ξ ρ x y h
+  have eq := congrFun (Option.some.inj ((left.sound ξ ρ).trans (right.sound ξ ρ).symm)) x
+  change after.eval ξ (ρ.cons (some x)) = (step.eval ξ (ρ.cons (some x))).bind (fun _ => obs.eval ξ (ρ.cons (some x))) at eq
+  simpa only [composed, h, Option.some_bind] using eq
+
+theorem reduce_invariant_paths {a b : Binding.Ty} (swap : Bool)
+    (src forward : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (seed : Binding.Expr (a :: Γ) (.distribution b)) (rate : Binding.Expr (a :: Γ) (.scalar .real))
+    (step : Binding.Expr (a :: Γ) a) (gate : Binding.Expr (a :: Γ) (.distribution b))
+    (row : Binding.Expr (.distribution b :: a :: Γ) (.distribution b))
+    (paths : Binding.Reduction (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam forward)) (.lam gate))
+    (stableSeed : PreservedBy step seed) (stableRate : PreservedBy step rate)
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      affineRow swap (seed.eval ξ (ρ.cons (some x))) (rate.eval ξ (ρ.cons (some x))) ((step.eval ξ (ρ.cons (some x))).bind k)))
+    (silent : ∀ ξ (ρ : Binding.Env Γ) k, forward.eval ξ (ρ.cons (some k)) = some (fun x =>
+      (step.eval ξ (ρ.cons (some x))).bind k))
+    (output : ∀ ξ (ρ : Binding.Env Γ) (x : a.denote) (d : D b.denote),
+      row.eval ξ (Binding.Env.cons (a := .distribution b) (some d) (Binding.Env.cons (a := a) (some x) ρ)) =
+        retryBody swap false (rate.eval ξ (ρ.cons (some x))) (seed.eval ξ (ρ.cons (some x))) d) :
+    Binding.Reduction (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam src))
+      (.lam (.seq gate (.unary (a := .arrow (.distribution b) (.distribution b)) (b := .distribution b) fixedValue (.lam row)))) := by
+  apply reduceFunction src _ functionValue (fun ξ ρ x => (gate.eval ξ (ρ.cons (some x))).bind fun _ =>
+    fixedValue (some (fun d => row.eval ξ (Binding.Env.cons (a := .distribution b) (some d) (Binding.Env.cons (a := a) (some x) ρ))))) _ (fun _ _ _ => rfl)
+  intro ξ ρ
+  have checked : functionValue (some (fun k => forward.eval ξ (ρ.cons (some k)))) =
+      some (fun x => gate.eval ξ (ρ.cons (some x))) := Binding.Reduction.sound paths ξ ρ
+  rw [functionValue_affine_invariant swap (fun x => seed.eval ξ (ρ.cons (some x))) (fun x => rate.eval ξ (ρ.cons (some x))) _
+    (fun x y h => ⟨stableSeed ξ ρ x y h, stableRate ξ ρ x y h⟩) (source ξ ρ) (silent ξ ρ), checked]
+  apply congrArg some
+  funext x
+  apply congrArg ((gate.eval ξ (ρ.cons (some x))).bind)
+  funext _
+  exact congrArg (fun h => fixedValue (some h)) (funext fun d => (output ξ ρ x d).symm)
+
 set_option maxHeartbeats 1600000 in
 theorem reduce_function_shift (src : Binding.Expr (NatKernel :: Γ) NatKernel)
     (row : Binding.Expr (NatDist :: .scalar .natural :: Γ) NatDist)

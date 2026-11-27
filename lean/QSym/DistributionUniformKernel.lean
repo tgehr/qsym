@@ -76,6 +76,34 @@ theorem kernelValueAt_affine_failure (swap : Bool) (seed : ι → Option (D α))
     | some y =>
       rw [Option.some_bind, ih y (by simpa only [followInput, h, Option.some_bind] using failure), affineRow_missing]
 
+/-- Emissions and continuation coefficients may depend on the initial state.
+They only need to be preserved by each defined transition along the orbit. -/
+theorem functionValue_affine_invariant (swap : Bool) (seed : ι → Option (D α)) (rate : ι → Option ℝ) (next : ι → Option ι)
+    (same : ∀ x y, next x = some y → seed y = seed x ∧ rate y = rate x)
+    {f silent : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => affineRow swap (seed x) (rate x) ((next x).bind k)))
+    (path : ∀ k, silent k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun x =>
+      ((functionValue (some silent)).bind (· x)).bind (fun _ => fixedValue (some (retryBody swap false (rate x) (seed x))))) := by
+  classical
+  rw [functionValue_affine_kernel swap seed rate next source, functionValue_forward next path]
+  apply congrArg some
+  funext x
+  by_cases h : ∀ n, (followInput next n x).isSome
+  · simp only [Option.some_bind, if_pos h, zeroValue]
+    let live : Set ι := {y | (∀ n, (followInput next n y).isSome) ∧ seed y = seed x ∧ rate y = rate x}
+    apply kernelValueAt_uniform_on _ _ live _ (show x ∈ live from ⟨h, rfl, rfl⟩)
+    rintro k v agree y ⟨pathY, seedY, rateY⟩
+    obtain ⟨z, hz⟩ := Option.isSome_iff_exists.mp (pathY 1)
+    change (next y).bind some = some z at hz
+    rw [Option.bind_some] at hz
+    obtain ⟨sz, rz⟩ := same y z hz
+    have liveZ : z ∈ live := ⟨fun n => by simpa only [followInput, hz, Option.some_bind] using pathY (n+1), sz.trans seedY, rz.trans rateY⟩
+    rw [seedY, rateY, hz, Option.some_bind, agree z liveZ, affineRow_bind]
+  · obtain ⟨n, hn⟩ := not_forall.mp h
+    simpa only [Option.some_bind, if_neg h, Option.none_bind] using
+      kernelValueAt_affine_failure swap seed rate next n x (Option.not_isSome_iff_eq_none.mp hn)
+
 /-- A silent loop over exactly the same transitions supplies the domain
 of a uniform emission loop. This also works when only some initial states
 admit an infinite path. -/
@@ -84,23 +112,7 @@ theorem functionValue_affine_paths (swap : Bool) (seed : Option (D α)) (rate : 
     (source : ∀ k, f k = some (fun x => affineRow swap seed rate ((next x).bind k)))
     (path : ∀ k, silent k = some (fun x => (next x).bind k)) :
     functionValue (some f) = some (fun x =>
-      ((functionValue (some silent)).bind (· x)).bind (fun _ => fixedValue (some (retryBody swap false rate seed)))) := by
-  classical
-  let live : Set ι := {x | ∀ n, (followInput next n x).isSome}
-  have closed (x : ι) (hx : x ∈ live) : seed = seed ∧ rate = rate ∧ ∃ y ∈ live, next x = some y := by
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hx 1)
-    change (next x).bind some = some y at hy
-    rw [Option.bind_some] at hy
-    exact ⟨rfl, rfl, y, (fun n => by simpa only [followInput, hy, Option.some_bind] using hx (n+1)), hy⟩
-  obtain ⟨v, hv, onLive⟩ := functionValue_affine_on swap (fun _ => seed) (fun _ => rate) next live seed rate closed source
-  rw [hv, functionValue_forward next path]
-  apply congrArg some
-  funext x
-  by_cases h : ∀ n, (followInput next n x).isSome
-  · simpa only [Option.some_bind, if_pos h, zeroValue] using onLive x h
-  · obtain ⟨n, hn⟩ := not_forall.mp h
-    have bad := kernelValueAt_affine_failure swap (fun _ => seed) (fun _ => rate) next n x (Option.not_isSome_iff_eq_none.mp hn)
-    have eq := congrFun (Option.some.inj (hv.symm.trans (functionValue_affine_kernel swap (fun _ => seed) (fun _ => rate) next source))) x
-    simpa only [Option.some_bind, if_neg h, Option.none_bind] using eq.trans bad
+      ((functionValue (some silent)).bind (· x)).bind (fun _ => fixedValue (some (retryBody swap false rate seed)))) :=
+  functionValue_affine_invariant swap (fun _ => seed) (fun _ => rate) next (fun _ _ _ => ⟨rfl, rfl⟩) source path
 
 end QSym.Distribution.Atomic
