@@ -3027,6 +3027,17 @@ private Case[] cases(){
 	Case("KernelResetDistState","(μ(f:Distribution(ℝ)→Distribution(ℝ)).λ(z:Distribution(ℝ)).if 1≤massD(z) then z else f(δ(4)))(zeroD(ℝ))","Distribution(ℝ)","δ((4:ℝ))"),
 	Case("KernelResetNested","(μ(f:𝔹→Distribution(Distribution(ℝ))).λ(z:𝔹).if z then δ(δ((4:ℝ))) else f(true))(false)","Distribution(Distribution(ℝ))","δ(δ((4:ℝ)))"),
 	Case("KernelResetInfiniteCap","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=1 then δ(3) else f(1000000000))(0))","ℝ","0"),
+	Case("KernelRetractAbs","μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(abs(z))","ℝ→Distribution(ℝ)","λ(z:ℝ). Λ(x:ℝ). if 1≤z then δ(z)[x] else if z≤-1∨1≤z then δ(abs(z))[x] else 0"),
+	Case("KernelRetractAbsLanding","(μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(abs(z)))(-2)","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("KernelRetractAbsSilent","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(abs(z)))(1/2))","ℝ","0"),
+	Case("KernelRetractAbsZero","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 0<z then δ(z) else f(abs(z)))(0))","ℝ","0"),
+	Case("KernelRetractAbsOriginal","(μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(abs(z)))(3)","Distribution(ℝ)","δ((3:ℝ))"),
+	Case("KernelRetractClamp","(μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 0≤z then δ(z) else f(if z<0 then 0 else z))(-4)","Distribution(ℝ)","δ((0:ℝ))"),
+	Case("KernelRetractClampSigned","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=0 then scaleD(-2,δ(z)) else f(if z<0 then 0 else z))(-2))","ℝ","-2"),
+	Case("KernelRetractClampSilent","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=0 then scaleD(-2,δ(z)) else f(if z<0 then 0 else z))(2))","ℝ","0"),
+	Case("KernelRetractDensity","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then (Λx.[x≠z]·λ[x]) else f(abs(z)))(-2),2)","ℝ","0"),
+	Case("KernelRetractNegativeControl","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(2) else f(z sub 1))(4)","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("KernelRetractSquareControl","μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=4 then δ(z) else f(z^2)","ℝ→Distribution(ℝ)"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -3999,6 +4010,10 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelRetractAbsLanding"||c.name=="KernelRetractAbsSilent"||c.name=="KernelRetractClampSigned"||c.name=="KernelRetractDensity")
+			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0,c.name~" checked idempotence");
+		if(c.name=="KernelRetractSquareControl"||c.name=="KernelRetractNegativeControl")
+			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")<0,c.name);
 		if(c.name=="KernelResetReturn"||c.name=="KernelResetCapturedGuard"||c.name=="KernelResetGuardMissing"||
 				c.name=="KernelResetRealHole"||c.name=="KernelResetDistState")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_retract ")>=0,c.name~" idempotent transition");
