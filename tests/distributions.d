@@ -3839,6 +3839,30 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("TerminalRetryMass","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false))","ℝ","1/2"),
+	Case("TerminalRetryStopped","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(true)","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("TerminalRetryValue","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
+	Case("TerminalRetryFunction","μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true)))","𝔹→Distribution(ℝ)","λ(s:𝔹). Λ(x:ℝ). if s then δ(7)[x] else 1/2·δ(7)[x]"),
+	Case("TerminalRetryReordered","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/4,f(true)),scaleD(1/2,f(false))))(false))","ℝ","1/2"),
+	Case("TerminalRetryOtherSide","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then addD(scaleD(2/3,f(true)),scaleD(1/2,f(false))) else δ((7:ℝ)))(true))","ℝ","3/2"),
+	Case("TerminalRetrySelfInput","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(s)),scaleD(1/4,f(!s))))(false))","ℝ","1/2"),
+	Case("TerminalRetryNegatedGuard","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if !s then δ((7:ℝ)) else addD(scaleD(1/2,f(true)),scaleD(1/4,f(false))))(true))","ℝ","1/2"),
+	Case("TerminalRetryUnnormalised","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(3,f(true))))(false))","ℝ","6"),
+	Case("TerminalRetryZeroRate","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(0,f(false)),scaleD(1/4,f(true))))(false))","ℝ","1/4"),
+	Case("TerminalRetryZeroExit","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(0,f(true))))(false))","ℝ","0"),
+	Case("TerminalRetryMissingReturn","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then undefined(Distribution(ℝ)) else addD(scaleD(1/2,f(false)),scaleD(0,f(true))))(false))","ℝ","undefined(ℝ)"),
+	Case("TerminalRetryReward","massD(weightD(λ(y:ℝ). -3,(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false)))","ℝ","-3/2"),
+	Case("TerminalRetryMissingProbe","massD(weightD(λ(y:ℝ). (y-7)⁻¹,(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(0,f(true))))(false)))","ℝ","undefined(ℝ)"),
+	Case("TerminalRetrySeedSum","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then addD(δ((7:ℝ)),scaleD(2,δ((8:ℝ)))) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false))","ℝ","3/2"),
+	Case("TerminalRetryStateSeed","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ(if s then (7:ℝ) else undefined(ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false))","ℝ","1/2"),
+	Case("TerminalRetryNested","massD((μ(f:𝔹→Distribution(Distribution(ℕ))).λ(s:𝔹).if s then δ(δ((4:ℕ))) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false))","ℝ","1/2"),
+	Case("TerminalRetryType","massD((μ(f:𝔹→Distribution(Type)).λ(s:𝔹).if s then δ(Distribution(ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false))","ℝ","1/2"),
+	Case("TerminalRetryHigherPoint","massD((μ(f:𝔹→Distribution(ℕ→ℕ)).λ(s:𝔹).if s then δ(λ(n:ℕ).n+1) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false))","ℝ","1/2"),
+	Case("TerminalRetryCaptured","λ(v:ℝ).massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ(v) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false))","ℝ→ℝ","λ(v:ℝ). (1/2:ℝ)"),
+	Case("TerminalRetryDensityAway","densityAtD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false),4)","ℝ","0"),
+	Case("TerminalRetryDensityAt","densityAtD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false),7)","ℝ","undefined(ℝ)"),
+	Case("TerminalRetryUnitRate","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1,f(false)),scaleD(1/4,f(true))))(false))","ℝ","∫dx ((μ(f:𝔹→Distribution(ℝ)). λ(s:𝔹). Λ(x:ℝ). if s then δ(7)[x] else (scaleD((1:ℝ),f(false)))[x]+(scaleD((1/4:ℝ),f(true)))[x])(false))[x]"),
+	Case("TerminalRetryUnknownRate","λ(r:ℝ).massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(r,f(false)),scaleD(1/4,f(true))))(false))","ℝ→ℝ","λ(r:ℝ). ∫dx ((μ(f:𝔹→Distribution(ℝ)). λ(s:𝔹). Λ(x:ℝ). if s then δ(7)[x] else (scaleD(r,f(false)))[x]+(scaleD((1/4:ℝ),f(true)))[x])(false))[x]"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4537,6 +4561,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
+		if(c.name.indexOf("TerminalRetry")==0&&c.name!="TerminalRetryUnitRate"&&c.name!="TerminalRetryUnknownRate")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_retry ")>=0,c.name);
 		if(c.name=="NatTailOffsetFirst"||c.name=="NatTailReal"){
 			enforce(certificate.indexOf("Summation.unit_mulQ ")>=0,c.name);
 			enforce(certificate.indexOf(c.name=="NatTailOffsetFirst"?"Summation.natural_parameter_pair_Q ":"Summation.natural_parameter_pair ")>=0,c.name);
