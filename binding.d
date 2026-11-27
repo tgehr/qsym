@@ -6716,6 +6716,19 @@ final class Bindings{
 			proofs~=BindingStep(rule,from,to,left,right,extra); return cast(uint)proofs.length-1;
 		}
 		Result delegate(BoundTerm,uint) @safe visit;
+		// A failed domain test has no role in the exported proof. Search in
+		// an isolated normalization and replay only a successful reduction.
+		uint forwardSearch=budget;
+		Result checkForward(BoundTerm test,BoundTerm wanted,uint depth){
+			auto miss=Result(uint.max,uint.max),cached=memo.get(test.id,miss);
+			if(cached.output!=uint.max) return cached.output==wanted.id?cached:miss;
+			if(!forwardSearch) return miss;
+			auto trial=this.normalize(test,forwardSearch,domains);
+			forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
+			if(trial.exhausted||trial.output!=wanted) return miss;
+			auto checked=visit(test,depth+1);
+			return checked.output==wanted.id?checked:miss;
+		}
 		Result lastForwardFailure(BoundTerm kernel,BoundTerm fn,BoundTerm step,BoundTerm zero,uint depth){
 			auto source=node(step); uint stride; bool left;
 			if(source.op!=BoundOp.guard||!positiveStride(source.b,stride,left)||arena.at(nodes[stride].data)!=arena.natural_(1))
@@ -6725,20 +6738,20 @@ final class Bindings{
 			auto cuts=forwardCuts(pred); uint[] lifted;
 			foreach(j;0..this.depth(ctx)) lifted~=j+1;
 			foreach(i,k;cuts){
-				if(steps>=budget) break;
+				if(steps>=budget||!forwardSearch) break;
 				if(i&&k==cuts[i-1]) continue;
 				auto literal=arena.number(Number(k),Sort.natural),x=variable(state,0);
-				auto blocked=visit(holds(apply(test,scalar(ctx,literal))),depth+1);
+				auto blocked=checkForward(holds(apply(test,scalar(ctx,literal))),no,depth);
 				if(blocked.output!=no.id) continue;
 				auto above=primitive(arena.call(Builtin.ltN,[literal,literal]),[scalar(state,literal),x]);
-				auto tail=visit(lambda(conditional(above,holds(pred),yes)),depth+1);
+				auto tail=checkForward(lambda(conditional(above,holds(pred),yes)),lambda(yes),depth);
 				auto rule=BindingRule.distributionForwardLast;
 				if(tail.output!=lambda(yes).id){
 					// Express the upper tail as last+1+i when arithmetic bounds
 					// simplify more readily after substitution into the guard.
 					auto base=arena.number(Number(k+Rational(1)),Sort.natural);
 					auto next=primitive(arena.call(Builtin.addN,[base,base]),[scalar(state,base),x]);
-					tail=visit(lambda(holds(apply(rename(test,state,lifted),next))),depth+1);
+					tail=checkForward(lambda(holds(apply(rename(test,state,lifted),next))),lambda(yes),depth);
 					if(tail.output!=lambda(yes).id) continue;
 					rule=BindingRule.distributionForwardLastOffset;
 				}
@@ -10580,8 +10593,8 @@ final class Bindings{
 						target=inheritHint(fn,lambda(bottom(state,arrow.fields[1])));
 						proof=emit(BindingRule.distributionForwardSub,t.id,target.id,uint.max,uint.max,nodes[step.id].b);
 					}else{
-						auto predicate=lambda(defined(step)),test=visit(predicate,depth+1);
 						auto yes=lambda(scalar(state,arena.boolean(true)));
+						auto test=checkForward(lambda(defined(step)),yes,depth);
 						if(test.output==yes.id){
 							target=inheritHint(fn,lambda(zero));
 							proof=emit(BindingRule.distributionForwardTotal,t.id,target.id,test.proof,uint.max,step.id);
