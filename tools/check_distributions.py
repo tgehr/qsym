@@ -2,7 +2,7 @@
 """Kernel-check distribution certificates and their exact source dependencies.
 
 This focused check avoids elaborating unrelated rules in Generated.lean. It
-copies the referenced scalar rules and Replay/Region source verbatim, and never
+copies the referenced scalar rules and their replay modules verbatim, and never
 supplies axioms or substitutes native results for proofs. The normal full
 verification path continues to check the original certificates importing QSym.
 """
@@ -13,28 +13,58 @@ import re
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from export_audit import audit_export
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@cache
+def certificate_dependencies():
+    """Import the public library, expanding only modules that need Generated."""
+    @cache
+    def module_source(name):
+        return (ROOT / "lean" / (name.replace(".", "/") + ".lean")).read_text()
+
+    def imports(name):
+        return re.findall(r"^import ([\w.]+)$", module_source(name), re.M)
+
+    @cache
+    def uses_generated(name):
+        return name == "QSym.Generated" or (name.startswith("QSym.") and
+                                             any(uses_generated(dep) for dep in imports(name)))
+
+    modules, expanded, seen = [], [], set()
+
+    def include(name):
+        if name in seen:
+            return
+        seen.add(name)
+        if not uses_generated(name):
+            modules.append(name)
+            return
+        for dep in imports(name):
+            include(dep)
+        if name != "QSym.Generated":
+            expanded.append(re.sub(r"^import [^\n]*\n", "", module_source(name), flags=re.M))
+
+    for name in imports("QSym"):
+        include(name)
+    return modules, expanded
+
+
 def batch(files):
-    replay = (ROOT / "lean/QSym/Replay.lean").read_text()
-    region = (ROOT / "lean/QSym/Region.lean").read_text()
+    modules, expanded = certificate_dependencies()
     texts = [p.read_text() for p in files]
-    needed = set(re.findall(r"Generated\.(r_\w+)", "\n".join(texts + [replay, region])))
+    needed = set(re.findall(r"Generated\.(r_\w+)", "\n".join(texts + expanded)))
     generated = (ROOT / "lean/QSym/Generated.lean").read_text()
     blocks = {name: text for text, name in re.findall(
         r"^(theorem (r_\w+)\b.*?^#qsym_check_axioms \2\b)", generated, re.M | re.S)}
     missing = needed - blocks.keys()
     if missing:
         raise RuntimeError(f"missing scalar dependencies: {sorted(missing)}")
-    imports = ["Binding", "BindingOpened", "BindingGuard", "DistributionIntegral", "DistributionFibreCertificate", "DistributionGraphBridge", "DistributionMixture", "DistributionPushforwardObservation", "DistributionQuadraticBand", "DistributionSum", "DistributionSumFibre", "DistributionCounting", "DistributionPolynomialGrid", "DistributionInterval", "DistributionGaussian", "DistributionSymbolicPolynomial", "DistributionGaussianSymbolic", "DistributionTrigonometricIntegral", "DistributionCoordinateGridMass", "DistributionCoordinateGridImage", "DistributionRecursion", "DistributionAtomicAffine", "DistributionAtomicObservation", "DistributionAtomicSeries", "DistributionAtomicDivergence", "DistributionAtomicShift", "DistributionSampledPair", "DistributionAtomicPointCharge", "DistributionEnumeratedKernel", "DistributionCheckedOrbit", "DistributionForwardRank", "DistributionForwardHalfLine", "DistributionForwardPuncture", "DistributionForwardIntersection", "DistributionForwardUpdate", "DistributionOrbitDensity", "DistributionAtomicMoment", "GeometricMomentsExact", "DistributionAtomicInvolution", "DistributionWeightedAffine", "LimitExponential", "LimitStep", "LimitContinuous", "LimitQuotient", "DistributionExponentialInterval", "DistributionGaussianInterval", "DistributionRatio", "DistributionLog", "DistributionBounds", "Refinement", "ProofCache", "AxiomCheck", "Numeric", "RawPolynomial", "TensorDomains", "SummationAffine", "SummationLinearity", "SummationRangeWeight", "SummationMasks", "MaskFunctions", "AC", "Bag"]
-    parts = ["\n".join("import QSym." + m for m in imports),
-             "import Mathlib.Data.Multiset.Fold\nnamespace QSym.Generated",
-             "\n\n".join(blocks[n] for n in blocks if n in needed), "end QSym.Generated"]
-    for source in (replay, region):
-        parts.append(re.sub(r"^import [^\n]*\n", "", source, flags=re.M))
+    parts = ["\n".join("import " + module for module in modules), "namespace QSym.Generated",
+             "\n\n".join(blocks[n] for n in blocks if n in needed), "end QSym.Generated", *expanded]
     for i, (file, source) in enumerate(zip(files, texts)):
         audit_export(source, str(file))
         source = source.replace("import QSym\n", "")
@@ -56,6 +86,9 @@ def main():
     files = sorted((ROOT / "build/distributions").glob("*.lean"))
     if not files:
         raise RuntimeError("run build/distribution-tests first")
+    modules, _ = certificate_dependencies()
+    subprocess.run([args.lake, "build", *(name for name in modules if name.startswith("QSym."))],
+                   cwd=ROOT / "lean", check=True)
     source, count = batch(files)
     offsets = [source.index("-- " + file.name + "\n") for file in files] + [len(source)]
     dependencies = ROOT / "build/DistributionDependencies.lean"
