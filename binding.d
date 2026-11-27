@@ -145,6 +145,12 @@ private struct IntervalTerm{
 	// its antiderivative is `y·P₁(y)·log(y) + y·S₁(y)`: `P₁` is the
 	// `primitive` of `bell` and `S₁` its `moments`.
 	bool logTerm;
+	// A polynomial times the square root of the axis minus that pole, or
+	// with `rootInverse` times the inverse of that root, plus a polynomial,
+	// between two bounds. With `y` for the axis minus the pole its
+	// antiderivative is `R(y)·√y + y·S₁(y)`: `R` is the `primitive` of
+	// `bell` and `S₁` its `moments`.
+	bool rootTerm,rootInverse;
 	// The exponential of a quadratic whose curvature is a term that cannot
 	// vanish, beyond a single bound: the literal of the factor of the linear
 	// coefficient over the curvature in the argument.
@@ -164,10 +170,12 @@ private struct CoordinateAffine{ Term coefficient; bool right,scale; }
 // point `axisPoint`: then the guard is that the sum of the axis and the
 // closed term `axisClosed` is not zero. With `axisPositive` the guard is
 // instead that the axis is above the closed term `axisClosed`, whose value
-// is `axisPoint`: the domain of a logarithm.
+// is `axisPoint`: the domain of a logarithm, and of the inverse of a root.
+// With `axisAtLeast` it is that the axis is at least that term: the domain
+// of a root.
 private struct IntervalData{
 	uint guard=uint.max,value=uint.max,unit=uint.max,lower,upper,minusOne,domain=uint.max,axis=uint.max,both=uint.max,axisClosed=uint.max;
-	ubyte joined; Rational axisPoint; bool axisPositive;
+	ubyte joined; Rational axisPoint; bool axisPositive,axisAtLeast;
 	// The cast of a bracket masks the literal `unit` of a rational number
 	// `unitValue` below `unitCasts` casts: a natural number below all three,
 	// an integer below two, a rational below one.
@@ -5158,6 +5166,94 @@ final class Bindings{
 		foreach(c;p~q) if(c.words>128) return false;
 		return true;
 	}
+	// The square root of the innermost variable minus a pole, or a power
+	// of that with an exponent that is a closed half of an odd natural
+	// number: the pole, the closed term of the argument, and the natural
+	// number of whole powers next to the root, whose exponent is
+	// `exponent` where the value is written as one power.
+	private bool rootLeaf(uint id,out Rational pole,out uint closedTerm,out size_t whole,out uint exponent){
+		auto r=nodes[id]; exponent=uint.max; if(r.op!=BoundOp.primitive) return false;
+		auto f=arena.view(arena.at(r.data)); if(f.op!=Op.builtin) return false;
+		if(f.value==Builtin.sqrtR) return logArgument(r.a,pole,closedTerm);
+		Rational e; Term closed;
+		if(f.value!=Builtin.powerR||nodes[r.b].op!=BoundOp.scalar||!closedRational(at(r.b),e,closed)) return false;
+		auto twice=e+e;
+		if(!twice.small||twice<Rational(1)||Rational(64)<twice||twice.integer%2==0) return false;
+		whole=cast(size_t)((twice.integer-1)/2); exponent=r.b;
+		return logArgument(r.a,pole,closedTerm);
+	}
+	// The pole of the first square root in a sum or product, and whether
+	// that root stands under an inverse.
+	private bool axisRootPole(uint id,out Rational pole,out bool inverse,uint depth=0){
+		if(depth>64||!depends(at(id),0)) return false;
+		auto q=nodes[id];
+		if(q.op!=BoundOp.primitive) return false;
+		auto op=arena.view(arena.at(q.data)); uint closedTerm,exponent; size_t whole;
+		if(op.op==Op.builtin) return rootLeaf(id,pole,closedTerm,whole,exponent);
+		if(op.op==Op.inv){ inverse=rootLeaf(q.a,pole,closedTerm,whole,exponent)&&exponent==uint.max; return inverse; }
+		if(op.op!=Op.add&&op.op!=Op.mul) return false;
+		return axisRootPole(q.a,pole,inverse,depth+1)||axisRootPole(q.b,pole,inverse,depth+1);
+	}
+	// A polynomial `p` times the square root of the innermost variable
+	// minus the pole, or with `inverse` times the inverse of that root,
+	// plus a polynomial `q`: sums and products of polynomials and of that
+	// root. The root times itself is the variable minus the pole, where
+	// it is defined; its inverse does not meet itself. Both polynomials
+	// are in the variable minus the pole. `found` says that there is a
+	// root.
+	private bool axisRootValue(uint id,out Rational[] p,out Rational[] q,Rational pole,bool inverse,out bool found,uint depth=0){
+		if(depth>64) return false;
+		bool small(Rational[] x){ if(x.length>64) return false; foreach(c;x) if(c.words>128) return false; return true; }
+		if(axisPolynomial(id,q)){ q=polyTranslate(q,pole); return small(q); }
+		auto n=nodes[id];
+		if(n.op!=BoundOp.primitive) return false;
+		auto op=arena.view(arena.at(n.data));
+		if(op.op==Op.builtin||op.op==Op.inv){
+			// Under the inverse the root is written as a root.
+			Rational at_; uint closedTerm,exponent; size_t whole;
+			if((op.op==Op.inv)!=inverse||!rootLeaf(inverse?n.a:id,at_,closedTerm,whole,exponent)||!(at_==pole)||inverse&&exponent!=uint.max) return false;
+			foreach(k;0..whole) p~=Rational(0);
+			p~=Rational(1); q=[]; found=true; return true;
+		}
+		if(op.op!=Op.add&&op.op!=Op.mul) return false;
+		Rational[] p1,q1,p2,q2; bool f1,f2;
+		if(!axisRootValue(n.a,p1,q1,pole,inverse,f1,depth+1)||!axisRootValue(n.b,p2,q2,pole,inverse,f2,depth+1)) return false;
+		found=f1||f2;
+		if(op.op==Op.add){ p=polySum(p1,p2); q=polySum(q1,q2); }
+		else if(f1&&f2){
+			if(inverse) return false;
+			p=polySum(polyProduct(p1,q2),polyProduct(q1,p2)); q=polySum(polyProduct(q1,q2),Rational(0)~polyProduct(p1,p2));
+		}
+		else if(f1){ p=polyProduct(p1,q2); q=polyProduct(q1,q2); }
+		else{ p=polyProduct(q1,p2); q=polyProduct(q1,q2); }
+		return small(p)&&small(q);
+	}
+	// A product of such a value and of factors that do not mention the
+	// innermost variable, in which the root meets polynomials and those
+	// factors only: the value, and the factors in their order, with
+	// `uint.max` for the product of the last two.
+	private bool axisRootFraction(uint id,out Rational[] p,out Rational[] q,Rational pole,bool inverse,out bool found,ref uint[] scale,uint depth=0){
+		if(depth>64) return false;
+		if(axisRootValue(id,p,q,pole,inverse,found)) return true;
+		if(!depends(at(id),0)){ p=[]; q=[Rational(1)]; found=false; scale~=id; return true; }
+		auto n=nodes[id];
+		if(n.op!=BoundOp.primitive||arena.view(arena.at(n.data)).op!=Op.mul) return false;
+		Rational[] p1,q1,p2,q2; bool f1,f2; auto before=scale.length;
+		if(!axisRootFraction(n.a,p1,q1,pole,inverse,f1,scale,depth+1)) return false;
+		auto middle=scale.length;
+		if(!axisRootFraction(n.b,p2,q2,pole,inverse,f2,scale,depth+1)) return false;
+		if(middle>before&&scale.length>middle) scale~=uint.max;
+		found=f1||f2;
+		if(f1&&f2){
+			if(inverse) return false;
+			p=polySum(polyProduct(p1,q2),polyProduct(q1,p2)); q=polySum(polyProduct(q1,q2),Rational(0)~polyProduct(p1,p2));
+		}
+		else if(f1){ p=polyProduct(p1,q2); q=polyProduct(q1,q2); }
+		else{ p=polyProduct(q1,p2); q=polyProduct(q1,q2); }
+		if(p.length>64||q.length>64) return false;
+		foreach(c;p~q) if(c.words>128) return false;
+		return true;
+	}
 	// A polynomial in the innermost variable times the exponential of a
 	// rational multiple of it. A rate of zero is a polynomial.
 	private bool axisExponential(uint id,out Rational[] p,out Rational rate,uint depth=0){
@@ -8654,12 +8750,14 @@ final class Bindings{
 					if(!variable_(sum.a)||nodes[sum.b].op!=BoundOp.scalar||!closedRational(at(sum.b),c,closed)||c.zero) return false;
 					d.axisPoint=Rational(0)-c; d.axisClosed=sum.b; return true;
 				}
-				// The axis is above a closed term: the domain of a logarithm.
+				// The axis is above a closed term: the domain of a logarithm,
+				// and of the inverse of a root. Or it is at least that term:
+				// the domain of a root.
 				bool positiveAxis(uint id){
-					auto test=nodes[id]; if(!isOp(test,Op.lt)) return false;
+					auto test=nodes[id]; bool strict=isOp(test,Op.lt); if(!strict&&!isOp(test,Op.le)) return false;
 					auto x=nodes[test.b]; Rational c; Term closed;
 					if(x.op!=BoundOp.variable||x.data!=0||nodes[test.a].op!=BoundOp.scalar||!closedRational(at(test.a),c,closed)) return false;
-					d.axisPoint=c; d.axisClosed=test.a; d.axisPositive=true; return true;
+					d.axisPoint=c; d.axisClosed=test.a; d.axisPositive=strict; d.axisAtLeast=!strict; return true;
 				}
 				auto both=nodes[rest];
 				if(nonzeroAxis(rest)||positiveAxis(rest)){ d.axis=rest; return true; }
@@ -8936,7 +9034,7 @@ final class Bindings{
 				if(d.unit!=uint.max||part||solution.from.length!=1) return false;
 				Rational[] p; size_t power; uint[] scale; Rational pole;
 				if(!axisPole(id,pole)) pole=Rational(0);
-				if(d.axis!=uint.max&&(d.axisPositive||!(pole==d.axisPoint))) return false;
+				if(d.axis!=uint.max&&(d.axisPositive||d.axisAtLeast||!(pole==d.axisPoint))) return false;
 				if(!axisFraction(id,p,power,scale,pole)||!power) return false;
 				r.ratioPole=pole;
 				bool left; foreach(k;0..power) if(k<p.length&&!p[k].zero) left=true;
@@ -8986,21 +9084,54 @@ final class Bindings{
 				foreach(c;P~S) if(c.words>128) return false;
 				r.bell.primitive=P; r.bell.moments=S; r.ratioPole=pole; r.logTerm=true; return true;
 			}
+			// Between two bounds, a polynomial times the square root of the
+			// axis minus a rational pole, or times the inverse of that root,
+			// plus a polynomial. The root is defined from the pole on and
+			// its inverse above the pole only, so the value is observed
+			// exactly where the guard of the bounds is there: the lower
+			// bound is not below the pole; under the inverse it is above
+			// it, or it is the pole and strict. Next to the pole the
+			// inverse of the root is integrable. With `y` for the axis
+			// minus the pole the antiderivative is `R(y)·√y + y·S₁(y)`,
+			// where `2·y·R' + R` is `2·y·p`, under the inverse `2·p`, and
+			// `(y·S₁)' = q`. Factors that do not mention the axis may stand
+			// anywhere in a product with the value, as for a logarithm.
+			bool axisRoot(uint id,ref IntervalTerm r){
+				if(d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
+				// A rational multiple of the inverse of the root of a rational
+				// polynomial of degree one, between bounds that are numbers,
+				// has a step of its own, which keeps it.
+				if(summand==uint.max){ RootInterval own; if(rootIntervalData(t.id,own)) return false; }
+				Rational pole; bool inverse; if(!axisRootPole(id,pole,inverse)) return false;
+				if(d.axis!=uint.max&&(!(inverse?d.axisPositive:d.axisAtLeast)||!(pole==d.axisPoint))) return false;
+				Rational[] p,q; bool found; uint[] scale;
+				if(!axisRootFraction(id,p,q,pole,inverse,found,scale)||!found) return false;
+				Rational[] R,S;
+				if(!inverse) R~=Rational(0);
+				foreach(k,c;p) R~=Rational(2)*c/Rational(2*cast(long)k+(inverse?1:3));
+				foreach(k,c;q) S~=c/Rational(cast(long)k+1);
+				while(R.length>1&&R[$-1].zero) R.length=R.length-1;
+				while(S.length>1&&S[$-1].zero) S.length=S.length-1;
+				if(!R.length) R=[Rational(0)];
+				if(!S.length) S=[Rational(0)];
+				foreach(c;R~S) if(c.words>128) return false;
+				r.ratioScale=scale; r.bell.primitive=R; r.bell.moments=S; r.ratioPole=pole; r.rootTerm=true; r.rootInverse=inverse; return true;
+			}
 			IntervalTerm whole;
 			d.direct=d.unit==uint.max&&!admissible(d.value,0)&&(symbolicRate(d.value,whole)||symbolicCurvature(d.value,whole)||axisQuotient(d.value,whole)||
-				axisLog(d.value,whole));
-			// A summand that is a term next to such a quotient or logarithm:
-			// between two bounds the sum is integrable exactly where the other
-			// summand is, and the term adds its multiple by the distance of
-			// the bounds.
+				axisLog(d.value,whole)||axisRoot(d.value,whole));
+			// A summand that is a term next to such a quotient, logarithm or
+			// root: between two bounds the sum is integrable exactly where the
+			// other summand is, and the term adds its multiple by the distance
+			// of the bounds.
 			if(!d.direct&&!d.half&&d.unit==uint.max&&!admissible(d.value,0)&&isOp(nodes[d.value],Op.add)){
 				// A sum has such a term in front.
 				auto sum=nodes[d.value]; IntervalTerm other;
-				if(!depends(at(sum.a),0)&&depends(at(sum.b),0)&&(axisQuotient(sum.b,other)||axisLog(sum.b,other))){
+				if(!depends(at(sum.a),0)&&depends(at(sum.b),0)&&(axisQuotient(sum.b,other)||axisLog(sum.b,other)||axisRoot(sum.b,other))){
 					whole=other; d.direct=true; d.constant=sum.a; d.inner=sum.b;
 				}
 			}
-			if(d.axis!=uint.max&&!(d.direct&&(whole.ratioTerm||whole.logTerm))) return BoundTerm.init;
+			if(d.axis!=uint.max&&!(d.direct&&(whole.ratioTerm||whole.logTerm||whole.rootTerm))) return BoundTerm.init;
 			if(!d.direct&&(d.unit!=uint.max?d.half&&!decays(outerRate):!admissible(d.value,0))) return BoundTerm.init;
 			if(!construct) return t;
 			auto lower=dropIndex(at(bounds.lower)),upper=dropIndex(at(bounds.upper));
@@ -9511,8 +9642,50 @@ final class Bindings{
 				}
 				d.terms~=r; return guard(side,value);
 			}
+			// `guard(0≤a, F(b) - F(a))` with that antiderivative `F`, the
+			// bounds moved by the pole. Under the inverse of the root the
+			// guard is `0<a` where the lower bound is not strict. The
+			// antiderivative is defined at zero as it stands.
+			BoundTerm rootDifference(IntervalTerm r,uint id){
+				auto zero=scalar(ctx,arena.real_(0)),literal=arena.real_(0);
+				r.rateZero=zero.id; r.value=id;
+				BoundTerm balanced(BoundTerm[] xs){ return xs.length==1?xs[0]:primitive(addOp,[balanced(xs[0..$/2]),balanced(xs[$/2..$])]); }
+				BoundTerm row(Rational[] coefficients,BoundTerm o,ref uint[] literals){
+					BoundTerm[] terms;
+					foreach(i,c;coefficients){
+						if(i&&c.zero){ literals~=uint.max; continue; }
+						auto coefficient=scalar(ctx,arena.real_(c)); literals~=coefficient.id;
+						terms~=!i?coefficient:primitive(mulOp,[coefficient,i==1?o:primitive(arena.pow(arena.real_(0),cast(uint)i),[o])]);
+					}
+					return balanced(terms);
+				}
+				BoundTerm moved(BoundTerm x){
+					if(r.ratioPole.zero) return x;
+					auto move=scalar(ctx,arena.real_(Rational(0)-r.ratioPole)); r.ratioMove=move.id;
+					return primitive(addOp,[x,move]);
+				}
+				BoundTerm at_(size_t e,BoundTerm o){
+					auto first=row(r.bell.primitive,o,r.ends[e].primitive);
+					uint[] literals; auto second=row(r.bell.moments,o,literals); r.ends[e].rows=[literals];
+					auto root=primitive(mulOp,[first,primitive(arena.call(Builtin.sqrtR,[literal]),[o])]);
+					return primitive(addOp,[root,primitive(mulOp,[o,second])]);
+				}
+				auto low=moved(lower),high=moved(upper); r.ratioLower=low.id; r.ratioUpper=high.id;
+				auto above=at_(0,high),below=at_(1,low);
+				auto side=primitive(r.rootInverse&&!d.strictLower?arena.lt(literal,literal):arena.le(literal,literal),[zero,low]);
+				auto value=primitive(addOp,[above,primitive(mulOp,[minusOne,below])]);
+				if(r.ratioScale.length){
+					BoundTerm[] stack;
+					foreach(x;r.ratioScale){
+						if(x==uint.max){ auto product=primitive(mulOp,[stack[$-2],stack[$-1]]); stack=stack[0..$-2]~product; }
+						else stack~=dropIndex(at(x));
+					}
+					value=primitive(mulOp,[stack[0],value]);
+				}
+				d.terms~=r; return guard(side,value);
+			}
 			auto subject=d.inner!=uint.max?d.inner:d.value;
-			auto total=d.direct?(whole.logTerm?logDifference(whole,subject):whole.ratioTerm?quotientDifference(whole,subject):whole.rateTerm?rateDifference(whole,d.value):curvatureDifference(whole,d.value)):
+			auto total=d.direct?(whole.rootTerm?rootDifference(whole,subject):whole.logTerm?logDifference(whole,subject):whole.ratioTerm?quotientDifference(whole,subject):whole.rateTerm?rateDifference(whole,d.value):curvatureDifference(whole,d.value)):
 				d.unit!=uint.max?difference(IntervalTerm(uint.max),[d.unitValue],Rational(0)):build(d.value,0);
 			if(total==BoundTerm.init) return BoundTerm.init;
 			if(d.constant!=uint.max) total=primitive(addOp,[total,primitive(mulOp,[dropIndex(at(d.constant)),primitive(addOp,[upper,primitive(mulOp,[minusOne,lower])])])]);
@@ -16560,6 +16733,81 @@ final class Bindings{
 				"("~src~"LogFraction.mul_"~(a.found?"right ":"left ")~a.proof~" "~b.proof~")");
 			return r;
 		}
+		// A polynomial times the square root of the axis minus a pole, or
+		// times the inverse of that root, plus a polynomial, by its
+		// structure: a polynomial, that root or its inverse, and sums and
+		// products of such, in which an inverse meets polynomials only.
+		Logarithm rootValue(uint id,Rational pole,bool inverse){
+			enum src="Distribution.StepSource.";
+			Rational[] coefficients;
+			if(axisPolynomial(id,coefficients)){auto w=polynomialAround(id,pole);return Logarithm(w.proof,"[]",w.poly,false);}
+			auto n=nodes[id];enforce(n.op==BoundOp.primitive,"unsupported root");
+			auto op=arena.view(arena.at(n.data));Logarithm r;r.found=true;
+			if(op.op==Op.builtin||op.op==Op.inv){
+				enforce((op.op==Op.inv)==inverse,"root of another kind");
+				auto leaf=inverse?nodes[n.a]:n;Rational at_;uint closedTerm,exponent;size_t whole;
+				enforce(rootLeaf(inverse?n.a:id,at_,closedTerm,whole,exponent)&&at_==pole&&!(inverse&&exponent!=uint.max),"root of another argument");
+				// A power with half an odd number for its exponent is that
+				// many whole powers times the root.
+				bool power=exponent!=uint.max;
+				r.p=power?"("~src~"polyMonomial 1 "~to!string(whole)~")":"[1]";r.q="[]";
+				auto axis=src~(power?"root_power":inverse?"root_axis_inv":"root_axis");
+				string half;
+				if(power){
+					auto e=Rational(2*cast(long)whole+1)/Rational(2);
+					half=" "~to!string(whole)~" "~cert.q(e)~" rfl (Numeric.calculate_sound ξ n"~to!string(nodes[exponent].data)~" "~cert.q(e)~" rfl)";
+				}
+				// The closed term may stand on either side of the axis.
+				r.proof=pole.zero?(power?"("~axis~half~")":axis):"("~axis~"_shifted"~(nodes[leaf.a].a==closedTerm?"'":"")~half~" "~cert.q(pole)~
+					" (Numeric.calculate_sound ξ n"~to!string(nodes[closedTerm].data)~" "~cert.q(Rational(0)-pole)~" rfl))";
+			}else{
+				enforce(op.op==Op.add||op.op==Op.mul,"unsupported operation on a root");
+				auto a=rootValue(n.a,pole,inverse),b=rootValue(n.b,pole,inverse);bool add=op.op==Op.add;
+				enforce(a.found||b.found,"polynomial that is not one");
+				string poly(string f,string x,string y){return "("~src~"poly"~f~" "~x~" "~y~")";}
+				if(add){
+					r.p=a.found&&b.found?poly("Add",a.p,b.p):a.found?a.p:b.p;r.q=poly("Add",a.q,b.q);
+					r.proof="("~src~"root_add"~(a.found&&b.found?"":a.found?"_right":"_left")~" "~a.proof~" "~b.proof~")";
+				}else if(a.found&&b.found){
+					// The root times itself is the axis.
+					enforce(!inverse,"product of inverse roots");
+					r.p=poly("Add",poly("Mul",a.p,b.q),poly("Mul",a.q,b.p));r.q=poly("Add",poly("Mul",a.q,b.q),"(0 :: "~poly("Mul",a.p,b.p)~")");
+					r.proof="("~src~"root_mul "~a.proof~" "~b.proof~")";
+				}else{
+					r.p=a.found?poly("Mul",a.p,b.q):poly("Mul",a.q,b.p);r.q=poly("Mul",a.q,b.q);
+					r.proof="("~src~"root_mul"~(a.found?"_right":"_left")~" "~a.proof~" "~b.proof~")";
+				}
+			}
+			r.proof=save(src~"RootOn "~(inverse?"true":"false")~" "~functionAround(id,pole)~" "~r.p~" "~r.q,r.proof);
+			return r;
+		}
+		// Such a value in a product with factors that do not mention the
+		// axis: each factor of the product is such a value, a polynomial or
+		// such a factor, and the products follow its structure.
+		LogPart rootFraction(uint id,Rational pole,bool inverse){
+			enum src="Distribution.StepSource.";
+			Rational[] p,q;bool found;auto flag=inverse?"true":"false";
+			if(axisRootValue(id,p,q,pole,inverse,found)){
+				auto w=rootValue(id,pole,inverse);
+				return LogPart("("~src~"RootFraction."~(found?"root ":"polynomial "~flag~" ")~w.proof~")","none",found?w.p:"[]",w.q,found);
+			}
+			if(!depends(at(id),0)){
+				auto c=cert.outside(id);
+				return LogPart("("~src~"RootFraction.scale "~flag~" "~c~")","(some "~c~")","[]","[1]",false);
+			}
+			auto n=nodes[id];enforce(n.op==BoundOp.primitive&&arena.view(arena.at(n.data)).op==Op.mul,"unsupported factor of a root");
+			auto a=rootFraction(n.a,pole,inverse),b=rootFraction(n.b,pole,inverse);LogPart r;
+			string product(string x,string y){return "("~src~"polyMul "~x~" "~y~")";}
+			string sum(string x,string y){return "("~src~"polyAdd "~x~" "~y~")";}
+			r.found=a.found||b.found;r.scale="("~src~"joinScale "~a.scale~" "~b.scale~")";
+			bool both=a.found&&b.found;
+			enforce(!(both&&inverse),"product of inverse roots");
+			if(both){r.p=sum(product(a.p,b.q),product(a.q,b.p));r.q=sum(product(a.q,b.q),"(0 :: "~product(a.p,b.p)~")");}
+			else{r.p=a.found?product(a.p,b.q):product(a.q,b.p);r.q=product(a.q,b.q);}
+			r.proof=save(src~"RootFraction "~flag~" "~functionAround(id,pole)~" "~r.scale~" "~r.p~" "~r.q~" "~(r.found?"true":"false"),
+				"("~src~"RootFraction.mul"~(both?" ":a.found?"_right ":"_left ")~a.proof~" "~b.proof~")");
+			return r;
+		}
 		// An observation between bounds, above or below one; as a summand in
 		// the form that adds, of its weight by itself.
 		string between(IntegralSolution q,bool summand){
@@ -16624,7 +16872,7 @@ final class Bindings{
 				// exponent by its structure, with the coefficients the rule built:
 				// the observation is the integral of its mask, under the strict
 				// guard of its domain where it has one.
-				enforce(!summand&&d.terms.length==1&&(d.terms[0].rateTerm||d.terms[0].curvatureTerm||d.terms[0].ratioTerm||d.terms[0].logTerm)&&q.from.length==1,"bad direct observation");
+				enforce(!summand&&d.terms.length==1&&(d.terms[0].rateTerm||d.terms[0].curvatureTerm||d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].rootTerm)&&q.from.length==1,"bad direct observation");
 				auto r=d.terms[0],g=r.bell;string exponent;AxisCoefficient[] poly;
 				string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
 				// A summand that is a term in front of the value `subject`:
@@ -16637,6 +16885,52 @@ final class Bindings{
 					auto other=d.axis!=uint.max?"(fun x : ℝ => Binding.guardValue "~under(d.axis)~" ("~functionAt(subject)~" x))":functionAt(subject);
 					auto split=d.axis!=uint.max?"(fun _ => "~src~"guard_add_first _ _ _)":"(fun _ => "~src~"value_add_comm _ _)";
 					return "("~src~"between_add_constant "~strictness~" "~other~" "~cert.outside(d.constant)~" "~literal(d.minusOne,Rational(-1))~" "~split~" "~observed~")";
+				}
+				if(r.rootTerm){
+					// The value as a polynomial times the root or its inverse
+					// plus a polynomial, by its structure. The kernel checks
+					// the antiderivative against it; at each bound its two
+					// polynomials are rows. Around a pole that is not zero all
+					// of this is about the value at the axis plus the pole,
+					// between the bounds moved by it.
+					enum src="Distribution.StepSource.";
+					enforce(!d.half,"bad root between bounds");
+					bool scaled=r.ratioScale.length!=0,inverse=r.rootInverse;auto pole=r.ratioPole;string proof;
+					auto subject=d.inner!=uint.max?d.inner:d.value;
+					if(scaled){auto part=rootFraction(subject,pole,inverse);enforce(part.found,"factor without a root");proof=part.proof;}
+					else proof=rootValue(subject,pole,inverse).proof;
+					if(d.axis!=uint.max){
+						enforce((inverse?d.axisPositive:d.axisAtLeast)&&d.axisPoint==pole,"domain of another root");
+						auto away="("~src~(pole.zero?"axis_":"shifted_")~(inverse?"above ":"nonnegative ")~(pole.zero?"":cert.q(pole)~" ")~literal(d.axisClosed,pole)~")";
+						auto test=pole.zero?"fun x : ℝ => "~under(d.axis):
+							"fun y : ℝ => "~name(d.axis)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some (y + (("~cert.q(pole)~" : ℚ) : ℝ))) ρ)";
+						proof="("~src~(scaled?"RootFraction.guard":"root_guard")~" (g := "~test~") "~proof~" "~away~")";
+					}
+					string list(Rational[] row){string t="[";foreach(i,c;row)t~=(i?", ":"")~cert.q(c);return t~"]";}
+					string sums(size_t n){return n==1?src~"Sums.one":"("~src~"Sums.add "~sums(n/2)~" "~sums(n-n/2)~")";}
+					string row(Rational[] coefficients,uint[] literals){
+						enforce(literals.length==coefficients.length&&literals[0]!=uint.max,"bad row of a root");
+						size_t count;string h=src~"RowTerms.done";
+						foreach_reverse(i,c;coefficients){
+							if(literals[i]!=uint.max){++count;h="("~src~"RowTerms.term "~cert.q(c)~" "~literal(literals[i],c)~" "~h~")";}
+							else h="("~src~"RowTerms.zero "~h~")";
+						}
+						return h~" "~sums(count);
+					}
+					string rows;
+					foreach(e;0..2){
+						enforce(r.ends[e].rows.length==1,"bad literals of a root");
+						rows~=" "~row(g.primitive,r.ends[e].primitive)~" "~row(g.moments,r.ends[e].rows[0]);
+					}
+					auto strictness=truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper);
+					auto observed="("~src~"root_between"~(scaled?"_scaled ":" ")~truth(inverse)~" "~strictness~" "~list(g.primitive)~" "~list(g.moments)~" "~proof~" rfl "~
+						literal(r.rateZero,Rational(0))~" "~literal(d.minusOne,Rational(-1))~rows~")";
+					if(!pole.zero)observed="("~src~"shift_between "~strictness~" "~cert.q(pole)~" "~literal(r.ratioMove,Rational(0)-pole)~" "~observed~")";
+					observed=summand_(subject,strictness,observed);
+					// Under the strict guard of a domain that does not mention
+					// the axis that guard stays inside the mask of the bounds.
+					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
 				}
 				if(r.logTerm){
 					// The value as a polynomial times the logarithm plus a

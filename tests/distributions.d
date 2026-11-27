@@ -2138,7 +2138,7 @@ private Case[] cases(){
 	Case("DomainTwoGuards","∫dx [c≤d]*[e<f]*[0≤x]*exp(-x)/a*λ[x]","ℝ","[c≤d]·([e<f]·(guard(a≠0,a⁻¹)))"),
 	Case("DomainNested","λ(t:ℝ).∫dx [0≤x]*[x≤t]*exp(-x)/a*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(guard(a≠0,(-exp(-t)+1)·a⁻¹))"),
 	Case("DomainAxis","∫dx [1≤x≤2]*(1/x)*λ[x]","ℝ","log(2)"),
-	Case("DomainAxisRoot","∫dx [1≤x≤2]*sqrt(x)*λ[x]","ℝ"),
+	Case("DomainAxisRoot","∫dx [1≤x≤2]*sqrt(x)*λ[x]","ℝ","4/3·sqrt(2)-2/3"),
 	Case("Quotient","∫dx [1≤x≤2]*x^(-2)*λ[x]","ℝ","1/2"),
 	Case("QuotientSum","∫dx [1≤x≤2]*(1/x+x)*λ[x]","ℝ","log(2)+3/2"),
 	Case("QuotientProduct","∫dx [1≤x≤2]*(x+1)^2/x^3*λ[x]","ℝ","log(2)+11/8"),
@@ -2224,6 +2224,61 @@ private Case[] cases(){
 	Case("LogarithmAbove","∫dx [1≤x]*log(x)*λ[x]","ℝ"),
 	Case("LogarithmTwo","∫dx [1≤x≤2]*(log(x)-log(x+1))*λ[x]","ℝ"),
 	Case("LogarithmMultiple","∫dx [1≤x≤2]*log(2*x)*λ[x]","ℝ","3·log(2)-1"),
+	Case("AxisRoot","∫dx [0≤x≤1]*sqrt(x)*λ[x]","ℝ","2/3"),
+	Case("AxisRootProduct","∫dx [0≤x≤1]*x*sqrt(x)*λ[x]","ℝ","2/5"),
+	Case("AxisRootPolynomial","∫dx [0≤x≤1]*sqrt(x)*(x^2-1)*λ[x]","ℝ","-8/21"),
+	Case("AxisRootSum","∫dx [0≤x≤4]*(sqrt(x)+x*sqrt(x))*λ[x]","ℝ","272/15"),
+	Case("AxisRootMinus","∫dx [0≤x≤4]*(x*sqrt(x)-x)*λ[x]","ℝ","24/5"),
+	Case("AxisRootMixed","∫dx [0≤x≤1]*(sqrt(x)*x^2+sqrt(x)+1)*λ[x]","ℝ","41/21"),
+	Case("AxisRootSquare","∫dx [0≤x≤1]*(sqrt(x)+1)*(sqrt(x)+2)*λ[x]","ℝ","9/2"),
+	Case("AxisRootPower","∫dx [0≤x≤1]*x^(3/2)*λ[x]","ℝ","2/5"),
+	Case("AxisRootPowerBounds","∫dx [a≤x≤b]*x^(5/2)*λ[x]","ℝ","[a≤b]·(guard(0≤a∧0≤b,-2/7·a^3·sqrt(a)+2/7·b^3·sqrt(b)))"),
+	Case("AxisRootPowerProduct","∫dx [0≤x≤1]*x^(5/2)*x^(1/2)*λ[x]","ℝ","1/4"),
+	Case("AxisRootInverseProduct","∫dx [1≤x≤4]*(x+1)/sqrt(x)*λ[x]","ℝ","20/3"),
+	Case("AxisRootInverseSum","∫dx [0<x≤1]*(1/sqrt(x)+x/sqrt(x)+1)*λ[x]","ℝ","11/3"),
+	Case("AxisRootAcross","∫dx [-1≤x≤1]*sqrt(x)*λ[x]","ℝ","undefined(ℝ)"),
+	Case("AxisRootBounds","∫dx [a≤x≤b]*sqrt(x)*λ[x]","ℝ","[a≤b]·(guard(0≤a∧0≤b,-a·(2/3)·sqrt(a)+b·(2/3)·sqrt(b)))"),
+	Case("AxisRootStrict","∫dx [a<x≤b]*sqrt(x)*λ[x]","ℝ","[a<b]·(guard(0≤a∧0≤b,-a·(2/3)·sqrt(a)+b·(2/3)·sqrt(b)))"),
+	Case("AxisRootInverseBounds","∫dx [a≤x≤b]*(1/sqrt(x))*λ[x]","ℝ","[a≤b]·(guard(0<a∧0≤b,-2·sqrt(a)+2·sqrt(b)))"),
+	Case("AxisRootInverseStrict","∫dx [a<x≤b]*(1/sqrt(x))*λ[x]","ℝ","[a<b]·(guard(0≤a∧0≤b,-2·sqrt(a)+2·sqrt(b)))"),
+	Case("AxisRootInverseDomain","∫dx [a≤x≤b]*(1/sqrt(x)+x)*λ[x]","ℝ","[a≤b]·(guard(0<a∧0≤b,-1/2·a^2+1/2·b^2-2·sqrt(a)+2·sqrt(b)))"),
+	Case("AxisRootDomain","∫dx [a≤x≤b]*(sqrt(x)+x)*λ[x]","ℝ","[a≤b]·(guard(0≤a∧0≤b,-1/2·a^2-a·(2/3)·sqrt(a)+1/2·b^2+b·(2/3)·sqrt(b)))"),
+	Case("AxisRootDomainProduct","∫dx [a≤x≤b]*(x+1)*sqrt(x)*λ[x]","ℝ","[a≤b]·(guard(0≤a∧0≤b,-(2/5·a^2+a·(2/3))·sqrt(a)+(2/5·b^2+b·(2/3))·sqrt(b)))"),
+	Case("AxisRootFunction","λ(t:ℝ).∫dx [0≤x]*[x≤t]*sqrt(x)*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(t·(2/3)·sqrt(t))"),
+	Case("AxisRootPole","∫dx [0≤x≤1]*sqrt(1+x)*λ[x]","ℝ","4/3·sqrt(2)-2/3"),
+	Case("AxisRootPoleBounds","∫dx [a≤x≤b]*sqrt(x+1)*λ[x]","ℝ","[a≤b]·(guard(-1≤a∧-1≤b,-(a·(2/3)+2/3)·sqrt(a+1)+(b·(2/3)+2/3)·sqrt(b+1)))"),
+	Case("AxisRootPoleProduct","∫dx [0≤x≤1]*x*sqrt(x+1)*λ[x]","ℝ","4/15·sqrt(2)+4/15"),
+	Case("AxisRootPoleInverseProduct","∫dx [2<x≤3]*x/sqrt(x-2)*λ[x]","ℝ","14/3"),
+	Case("AxisRootPoleInverseFirst","∫dx [1≤x≤2]*x/sqrt(x+1)*λ[x]","ℝ","2/3·sqrt(2)"),
+	Case("AxisRootPoleInverseBounds","∫dx [a≤x≤b]*(1/sqrt(x-2))*λ[x]","ℝ","[a≤b]·(guard(2<a∧2≤b,-2·sqrt(a-2)+2·sqrt(b-2)))"),
+	Case("AxisRootPolePower","∫dx [0≤x≤1]*(1+x)^(3/2)*λ[x]","ℝ","8/5·sqrt(2)-2/5"),
+	Case("AxisRootPoleFirst","∫dx [1≤x≤2]*sqrt(x+1)*λ[x]","ℝ","-4/3·sqrt(2)+2·sqrt(3)"),
+	Case("AxisRootPolePowerFirst","∫dx [1≤x≤2]*(x+1)^(3/2)*λ[x]","ℝ","-8/5·sqrt(2)+18/5·sqrt(3)"),
+	Case("AxisRootScale","∫dx [0≤x≤1]*c*sqrt(x)*λ[x]","ℝ","c·(2/3)"),
+	Case("AxisRootScaleFactors","∫dx [0≤x≤1]*x*c*sqrt(x)*d*λ[x]","ℝ","c·d·(2/5)"),
+	Case("AxisRootScaleSum","∫dx [0≤x≤1]*c*(sqrt(x)+x)*λ[x]","ℝ","c·(7/6)"),
+	Case("AxisRootScaleSquare","∫dx [a≤x≤b]*(sqrt(x+1)+x)*(2*sqrt(x+1)-1)*d*λ[x]","ℝ","[a≤b]·(guard(-1≤a∧-1≤b,d·(-(a+1)·(a·(1/2)+3/2)+(b+1)·(b·(1/2)+3/2)-(4/5·(a+1)^2-2·a-2)·sqrt(a+1)+(4/5·(b+1)^2-2·b-2)·sqrt(b+1))))"),
+	Case("AxisRootScaleInverse","∫dx [a<x≤b]*c/sqrt(x)*λ[x]","ℝ","[a<b]·(guard(0≤a∧0≤b,c·(-2·sqrt(a)+2·sqrt(b))))"),
+	Case("AxisRootScaleDomain","∫dx [0≤x≤1]*sqrt(x)/c*λ[x]","ℝ","guard(c≠0,c⁻¹·(2/3))"),
+	Case("AxisRootScaleGuarded","∫dx [a≤x≤b]*c*(x+1)*sqrt(x)*λ[x]","ℝ","[a≤b]·(guard(0≤a∧0≤b,c·(-(2/5·a^2+a·(2/3))·sqrt(a)+(2/5·b^2+b·(2/3))·sqrt(b))))"),
+	Case("AxisRootScaleJoined","∫dx [a≤x≤b]*(x+1)*sqrt(x)/sqrt(c)*λ[x]","ℝ","[a≤b]·(guard(0<c∧(0≤a∧0≤b),(-(2/5·a^2+a·(2/3))·sqrt(a)+(2/5·b^2+b·(2/3))·sqrt(b))·sqrt(c)⁻¹))"),
+	Case("AxisRootScaleJoinedFirst","∫dx [a≤x≤b]*(1/sqrt(c))*(sqrt(x)+x)*λ[x]","ℝ","[a≤b]·(guard(0<c∧(0≤a∧0≤b),(-1/2·a^2-a·(2/3)·sqrt(a)+1/2·b^2+b·(2/3)·sqrt(b))·sqrt(c)⁻¹))"),
+	Case("AxisRootScalePole","∫dx [0≤x≤1]*c*sqrt(1+x)*λ[x]","ℝ","c·(4/3·sqrt(2)-2/3)"),
+	Case("AxisRootScalePoleBounds","∫dx [a≤x≤b]*sqrt(x+1)*exp(m)*λ[x]","ℝ","[a≤b]·(guard(-1≤a∧-1≤b,(-(a·(2/3)+2/3)·sqrt(a+1)+(b·(2/3)+2/3)·sqrt(b+1))·exp(m)))"),
+	Case("AxisRootScaleFunction","λ(t:ℝ).∫dx [0≤x]*[x≤t]*c*sqrt(x)*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(c·t·(2/3)·sqrt(t))"),
+	Case("AxisRootScaleConstant","∫dx [0≤x≤1]*(c*sqrt(x)+d)*λ[x]","ℝ","c·(2/3)+d"),
+	Case("AxisRootConstant","∫dx [0≤x≤1]*(c+sqrt(x))*λ[x]","ℝ","c+2/3"),
+	Case("AxisRootPieces","∫dx ([0≤x]*[x≤1]*sqrt(x)+[1≤x]*[x≤2]*x)*λ[x]","ℝ","13/6"),
+	Case("AxisRootBound","∫dx [0≤x]*[x≤1]*[a≤x]*sqrt(x)*λ[x]","ℝ","[0<a]·([a≤1]·(guard(0≤a,-a·(2/3)·sqrt(a)+2/3)))+[a≤0]·(2/3)"),
+	Case("AxisRootAbove","∫dx [1≤x]*sqrt(x)*λ[x]","ℝ"),
+	Case("AxisRootTwo","∫dx [0≤x≤1]*(sqrt(x)+sqrt(x+1))*λ[x]","ℝ"),
+	Case("AxisRootBoth","∫dx [0<x≤1]*(sqrt(x)+1/sqrt(x))*λ[x]","ℝ"),
+	Case("AxisRootInverseSquare","∫dx [1≤x≤2]*(1/sqrt(x))*(1/sqrt(x)+1)*λ[x]","ℝ"),
+	Case("AxisRootReflected","∫dx [0≤x≤1]*sqrt(1-x)*λ[x]","ℝ"),
+	Case("AxisRootMultiple","∫dx [0≤x≤1]*sqrt(2*x)*λ[x]","ℝ"),
+	Case("AxisRootCube","∫dx [0≤x≤1]*x^(1/3)*λ[x]","ℝ"),
+	Case("AxisRootExponential","∫dx [0≤x≤1]*sqrt(x)*e^(-x)*λ[x]","ℝ"),
+	Case("AxisRootQuadratic","∫dx [0≤x≤1]*sqrt(1-x^2)*λ[x]","ℝ"),
 	Case("Summand","∫dx [1≤x≤2]*(log(x)+c)*λ[x]","ℝ","c+2·log(2)-1"),
 	Case("SummandQuotient","∫dx [1≤x≤2]*(1/x+c)*λ[x]","ℝ","c+log(2)"),
 	Case("SummandBounds","∫dx [a≤x≤b]*(log(x)+c)*λ[x]","ℝ","[a≤b]·(c·(-a+b)+(guard(0<a∧0<b,-a·log(a)+b·log(b)+a-b)))"),
@@ -5855,19 +5910,18 @@ private void run(string directory){
 		// domain, so the result is under that guard, inside the test of the
 		// bounds. A comparison that does not mention the axis leaves the
 		// observation with its negation. Below a binder the value itself is
-		// under the guard. A domain that mentions the axis keeps the integral,
-		// unless the value is a quotient by a power of the axis: see below.
-		if(c.name.indexOf("Domain")==0&&c.name!="DomainAxis"){
-			bool retained=c.name=="DomainAxisRoot";
+		// under the guard. A domain that mentions the axis is that of a
+		// quotient by a power of the axis, or of a root of it: see below.
+		if(c.name.indexOf("Domain")==0&&c.name!="DomainAxis"&&c.name!="DomainAxisRoot"){
 			bool half=c.name=="DomainHalfLine"||c.name=="DomainRoot"||c.name=="DomainLogarithm"||c.name=="DomainSum"||c.name=="DomainGuarded"||c.name=="DomainTwoGuards";
 			bool guarded=c.name.indexOf("DomainGuarded")==0||c.name=="DomainTwoGuards",nested=c.name=="DomainNested";
-			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_"~(half?"halfline":"interval"))>=0)!=retained,c.name~" certificate");
-			enforce((certificate.indexOf("Distribution.StepSource."~(half?"HalfLineTerms":"IntervalTerms")~".guard ")>=0)!=retained,c.name~" guard of the result");
-			enforce((certificate.indexOf("Distribution.StepSource.MaskDomain.mask")>=0)!=(retained||nested),c.name~" domain of the mask");
-			enforce((certificate.indexOf("Distribution.StepSource.MaskDomain.cons")>=0)==(!half&&!retained&&!nested),c.name~" comparisons");
+			enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_"~(half?"halfline":"interval"))>=0,c.name~" certificate");
+			enforce(certificate.indexOf("Distribution.StepSource."~(half?"HalfLineTerms":"IntervalTerms")~".guard ")>=0,c.name~" guard of the result");
+			enforce((certificate.indexOf("Distribution.StepSource.MaskDomain.mask")>=0)!=nested,c.name~" domain of the mask");
+			enforce((certificate.indexOf("Distribution.StepSource.MaskDomain.cons")>=0)==(!half&&!nested),c.name~" comparisons");
 			enforce((certificate.indexOf("Distribution.StepSource.mask_domain_split")>=0)==guarded,c.name~" comparison free of the axis");
 			if(guarded) enforce(certificate.indexOf("Distribution.DensityProgram.mass_guard")>=0,c.name~" guard free of the axis");
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
 		}
 		// A polynomial over a power of the axis between two bounds: sums and
 		// products of polynomials and of inverses of monomials, of which a
@@ -6032,6 +6086,84 @@ private void run(string directory){
 			enforce(has("polynomial_translate ")==among("LogarithmPoleProduct"),c.name~" polynomial around the pole");
 			// Zero or a negative point in the guard: nothing is observed.
 			enforce((text=="undefined(ℝ)")==among("LogarithmClosed","LogarithmAcross"),c.name~": "~text);
+		}
+		// A polynomial times the square root of the axis, or times the
+		// inverse of that root, plus a polynomial, between two bounds: sums
+		// and products of polynomials and of the root, which times itself
+		// is the axis, or of the inverse of the root, which meets
+		// polynomials only. A power of the axis with half an odd natural
+		// number for its exponent is whole powers times the root. The root
+		// is defined from zero on and its inverse above zero, so the
+		// difference of the antiderivative `R(x)·√x + x·S₁(x)` stands under
+		// the guard that the lower bound is not negative, under the inverse
+		// that it is positive; with a point in the guard of the bounds
+		// where the value is undefined nothing is observed. Next to zero
+		// the inverse of the root is integrable: a lower bound that is
+		// strict may be zero, and its guard is `0≤a`. The certificate has
+		// the value by its structure, and the kernel differentiates. The
+		// root may be that of the axis minus a rational pole, on either
+		// side of the closed term; a guard of the domain around the mask
+		// leaves the value as it is. Factors that do not mention the axis
+		// may stand anywhere in a product with the value, as for a
+		// logarithm. A single bound, two poles, a root next to its inverse,
+		// the inverse times itself, the root of a multiple or of a
+		// polynomial of the axis, another root and a product with an
+		// exponential keep their integral.
+		if(c.name.indexOf("AxisRoot")==0||c.name=="DomainAxisRoot"){
+			enum src="Distribution.StepSource.";
+			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
+			bool retained=among("AxisRootAbove","AxisRootTwo","AxisRootBoth","AxisRootInverseSquare","AxisRootReflected","AxisRootMultiple","AxisRootCube","AxisRootExponential","AxisRootQuadratic");
+			// A summand that is a term adds its multiple by the distance of the bounds.
+			enforce(has("between_add_constant ")==among("AxisRootScaleConstant","AxisRootConstant"),c.name~" summand that is a term");
+			bool scaled=c.name.indexOf("AxisRootScale")==0;
+			bool pole=c.name.indexOf("AxisRootPole")==0||among("AxisRootScaleSquare","AxisRootScalePole","AxisRootScalePoleBounds");
+			enforce(has("root_between"~(scaled?"_scaled ":" "))!=retained,c.name~" root between bounds");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=retained,c.name~" certificate");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			// The evidence follows the structure of the value.
+			enforce((has("root_axis")||has("root_power"))!=retained,c.name~" root of the axis");
+			enforce(has("root_axis_inv")==(c.name.indexOf("Inverse")>=0&&!retained),c.name~" inverse of the root");
+			enforce(has("root_axis_shifted ")==among("AxisRootPole","AxisRootPoleBounds","AxisRootPoleProduct","AxisRootScaleSquare","AxisRootScalePole","AxisRootScalePoleBounds"),c.name~" axis before the closed term");
+			enforce(has("root_axis_shifted' ")==among("AxisRootPoleFirst"),c.name~" closed term before the axis");
+			enforce(has("root_axis_inv_shifted ")==among("AxisRootPoleInverseProduct","AxisRootPoleInverseBounds"),c.name~" axis before the closed term under the inverse");
+			enforce(has("root_axis_inv_shifted' ")==among("AxisRootPoleInverseFirst"),c.name~" closed term before the axis under the inverse");
+			enforce(has("root_power ")==among("AxisRootPower","AxisRootPowerBounds","AxisRootPowerProduct"),c.name~" power with half an odd exponent");
+			enforce(has("root_power_shifted ")==among("AxisRootPolePower"),c.name~" such a power around a pole");
+			enforce(has("root_power_shifted' ")==among("AxisRootPolePowerFirst"),c.name~" such a power with the closed term first");
+			enforce(has("root_mul ")==among("AxisRootSquare","AxisRootPowerProduct"),c.name~" root times root");
+			enforce(has("root_mul_left ")==among("AxisRootProduct","AxisRootSum","AxisRootMinus","AxisRootInverseSum","AxisRootPoleProduct","AxisRootPoleInverseProduct","AxisRootPoleInverseFirst","AxisRootScaleSquare"),c.name~" polynomial times root");
+			enforce(has("root_mul_right ")==among("AxisRootPolynomial","AxisRootMixed","AxisRootInverseProduct","AxisRootDomainProduct","AxisRootScaleJoined"),c.name~" root times polynomial");
+			enforce(has("root_add ")==among("AxisRootSum","AxisRootMixed","AxisRootInverseSum"),c.name~" sum of roots");
+			enforce(has("root_add_left ")==among("AxisRootMixed","AxisRootSquare","AxisRootInverseSum","AxisRootInverseDomain","AxisRootDomain","AxisRootScaleSum","AxisRootScaleSquare","AxisRootScaleJoinedFirst"),c.name~" polynomial and root");
+			enforce(has("root_add_right ")==among("AxisRootMinus"),c.name~" root and polynomial");
+			// Factors that do not mention the axis.
+			enforce(has("RootFraction.scale ")==scaled,c.name~" factor");
+			enforce(has("RootFraction.root ")==scaled,c.name~" value under a factor");
+			enforce(has("RootFraction.mul_left ")==scaled,c.name~" product with a factor");
+			enforce(has("RootFraction.mul_right ")==among("AxisRootScaleGuarded"),c.name~" product with a factor behind");
+			enforce(has("RootFraction.mul ")==among("AxisRootScaleSquare"),c.name~" product of roots next to a factor");
+			enforce(has("RootFraction.polynomial ")==among("AxisRootScaleFactors","AxisRootScaleGuarded"),c.name~" polynomial next to a factor");
+			// The guard of the domain around the mask, the domain of a
+			// factor, and the pole.
+			bool guardedFactor=among("AxisRootScaleSquare","AxisRootScaleGuarded","AxisRootScaleJoined","AxisRootScaleJoinedFirst","AxisRootScalePoleBounds");
+			bool guarded=among("AxisRootInverseDomain","AxisRootDomain","AxisRootDomainProduct","AxisRootPoleBounds","AxisRootPoleInverseBounds");
+			enforce(has("root_guard ")==guarded,c.name~" guard of the domain");
+			enforce(has("RootFraction.guard ")==guardedFactor,c.name~" guard of the domain under a factor");
+			enforce(has("MaskDomain.mask ")==(guarded||guardedFactor||among("AxisRootScaleDomain")),c.name~" domain around the mask");
+			enforce(has("axis_nonnegative ")==among("AxisRootDomain","AxisRootDomainProduct","AxisRootScaleGuarded","AxisRootScaleJoined","AxisRootScaleJoinedFirst"),c.name~" domain of the root");
+			enforce(has("axis_above ")==among("AxisRootInverseDomain"),c.name~" domain of the inverse of the root");
+			enforce(has("shifted_nonnegative ")==among("AxisRootPoleBounds","AxisRootScaleSquare","AxisRootScalePoleBounds"),c.name~" domain of the root around the pole");
+			enforce(has("shifted_above ")==among("AxisRootPoleInverseBounds"),c.name~" domain of the inverse around the pole");
+			enforce(has("between_guard_integral ")==among("AxisRootScaleDomain","AxisRootScaleJoined","AxisRootScaleJoinedFirst"),c.name~" guard inside the mask of the bounds");
+			enforce(has("guard_and_left ")==among("AxisRootScaleJoined"),c.name~" domain of the axis first");
+			enforce(has("guard_and_right ")==among("AxisRootScaleJoinedFirst"),c.name~" domain of the factor first");
+			enforce(has("shift_between ")==pole,c.name~" pole");
+			enforce(has("polynomial_translate ")==among("AxisRootPoleProduct","AxisRootPoleInverseProduct","AxisRootPoleInverseFirst","AxisRootScaleSquare"),c.name~" polynomial around the pole");
+			// A summand of a sum of pieces is this observation by itself.
+			enforce((certificate.indexOf("Distribution.DensityProgram.observed_piece")>=0)==among("AxisRootPieces"),c.name~" summand by itself");
+			// A point of the guard where the value is undefined: nothing is observed.
+			enforce((text=="undefined(ℝ)")==among("AxisRootAcross"),c.name~": "~text);
 		}
 		// A summand that does not mention the axis, in front of such a
 		// quotient or logarithm between two bounds. The bounds are a bounded
