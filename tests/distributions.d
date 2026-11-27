@@ -2990,6 +2990,25 @@ private Case[] cases(){
 	Case("KernelHoleCapturedBelow","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard((5<x)∨(x≠5∧p(x)),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). λ(x:{x:ℕ | 6≤x}). Λ(x1:ℝ). 0"),
 	Case("KernelHoleCaptured","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x<5 then p(x) else x≠5,x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
 	Case("KernelHoleUnbounded","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1))","ℕ→Distribution(ℝ)","λ(x:ℕ). undefined(Distribution(ℝ))"),
+	Case("KernelEqualSymbolic","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n+2)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:ℕ). Λ(x:ℕ). if n≤k∧k sub n≤divN(k sub n,2)·2 then δ(k)[x] else 0"),
+	Case("KernelEqualUnit","λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k=n then δ(n) else f(n+1)","ℕ→ℕ→Distribution(ℕ)","λ(k:ℕ). λ(n:ℕ). Λ(x:ℕ). if n≤k then δ(k)[x] else 0"),
+	Case("KernelEqualLanded","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n+2))(8)(2)))","ℝ","8"),
+	Case("KernelEqualSkipped","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then δ(n) else f(n+2))(8)(3)))","ℝ","0"),
+	Case("KernelEqualPast","massD((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≠k then f(2+n) else δ(n))(4)(6))","ℝ","0"),
+	Case("KernelEqualSame","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if k≠n then f(3+n) else δ(n))(7)(7)))","ℝ","7"),
+	Case("KernelEqualOffset","massD(weightD(λ(t:ℕ).(t:ℝ),(λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if 2+k=n then δ(n) else f(3+n))(9)(2)))","ℝ","11"),
+	Case("KernelEqualMissing","defined((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=undefined(ℕ) then δ(n) else f(n+3))(1))","𝔹","false"),
+	Case("KernelEqualHigher","λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=h(2) then δ(n) else f(2+n)","(ℕ→ℕ)→ℕ→Distribution(ℕ)","λ(h:ℕ→ℕ). λ(n:ℕ). Λ(x:ℕ). if n≤h(2)∧h(2) sub n≤divN(h(2) sub n,2)·2 then δ(h(2))[x] else 0"),
+	Case("KernelEqualHigherMissing","defined((λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=h(2) then δ(n) else f(2+n))(λ(t:ℕ).undefined(ℕ))(1))","𝔹","false"),
+	Case("KernelEqualCapturedLeaf","λ(d:ℕ→Distribution(ℕ)).λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then d(n) else f(n+2)","(ℕ→Distribution(ℕ))→ℕ→ℕ→Distribution(ℕ)","λ(d:ℕ→Distribution(ℕ)). λ(k:ℕ). λ(n:ℕ). Λ(x:ℕ). if n≤k∧k sub n≤divN(k sub n,2)·2 then (d(k))[x] else 0"),
+	Case("KernelEqualHole","λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(guard(k≠n,3+n))","ℕ→ℕ→Distribution(ℝ)","λ(k:ℕ). λ(n:{n:ℕ | ¬(n≤k∧k sub n≤divN(k sub n,3)·3)}). Λ(x:ℝ). 0"),
+	Case("KernelEqualHoleHit","defined((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(guard(k≠n,3+n)))(8)(2))","𝔹","false"),
+	Case("KernelEqualHoleMiss","massD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(guard(k≠n,3+n)))(8)(1))","ℝ","0"),
+	Case("KernelEqualHoleAbsent","defined((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(guard(n≠undefined(ℕ),n+3)))(1))","𝔹","false"),
+	Case("KernelEqualSigned","massD((λ(k:ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=k then scaleD(-2,δ(n)) else f(2+n))(9)(1))","ℝ","-2"),
+	Case("KernelEqualHoleDensity","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if k=n then (Λx.[x≠(n:ℝ)]·λ[x]) else f(2+n))(8)(2),8)","ℝ","0"),
+	Case("KernelEqualOtherDensity","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if k=n then (Λx.[x≠(n:ℝ)]·λ[x]) else f(2+n))(8)(2),1)","ℝ","1"),
+	Case("KernelEqualDependency","λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=h(n) then δ(n) else f(n+2)","(ℕ→ℕ)→ℕ→Distribution(ℕ)"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -3962,18 +3981,21 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
-		if(c.name=="KernelPointOdd"||c.name=="KernelHitSkips"||c.name=="KernelPointPuncture")
-			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_point ")>=0,c.name~" reachable return");
-		if(c.name=="KernelHoleStride"||c.name=="KernelPointMissingVisited"||c.name=="KernelPointHoleOdd")
-			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_point_hole ")>=0,c.name~" reachable hole");
+		if(c.name=="KernelEqualUnit"||c.name=="KernelEqualHigher"||c.name=="KernelEqualHoleMiss"||
+				c.name=="KernelPointOdd"||c.name=="KernelHitSkips"||c.name=="KernelPointPuncture"||
+				c.name=="KernelHoleStride"||c.name=="KernelPointHoleOdd"||c.name=="KernelHitBefore"||
+				c.name=="KernelHitBillion"||c.name=="KernelReturnHere"||c.name=="KernelForwardHole")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_equality ")>=0,c.name~" counter equality");
+		if(c.name=="KernelPointMissingVisited")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_point_hole ")>=0,c.name~" missing guard at the reachable point");
+		if(c.name=="KernelEqualDependency")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_equality ")<0&&text.indexOf("μ(")>=0,c.name);
 		if(c.name=="KernelCrossOver"||c.name=="KernelCrossInclusive"||c.name=="KernelCrossCapturedLeaf"||c.name=="KernelThresholdStride")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_stride_comparison ")>=0,c.name~" first strided return");
 		if(c.name=="KernelThresholdInclusive"||c.name=="KernelThresholdHigher"||c.name=="KernelHitTailBelow"||
 				c.name=="KernelHitCaptured"||c.name=="KernelReturnSigned"||c.name=="KernelReturnPuncture")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_comparison ")>=0,c.name~" counter comparison");
-		if(c.name=="KernelHitBefore"||c.name=="KernelHitBillion")
-			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cut ")>=0,c.name~" first reachable return");
-		if(c.name=="KernelReturnHere"||c.name=="KernelReturnPastTest")
+		if(c.name=="KernelReturnPastTest")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_return ")>=0,c.name~" return domain");
 		if(c.name=="KernelReturnUnknown") enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&text.indexOf("μ(")>=0,c.name);
 		if(c.name=="KernelHoleUnbounded"||c.name=="KernelBoundedHigherCap"||c.name=="KernelBoundedChoice"||c.name=="KernelBoundedOr")
@@ -3982,7 +4004,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_bounded ")<0,c.name);
 		if(c.name=="KernelForwardAdd"||c.name=="KernelForwardBranch"||c.name=="KernelForwardCosine")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_total ")>=0,c.name~" transition domain certificate");
-		if(c.name=="KernelForwardHole"||c.name=="KernelHolePairBelow"||c.name=="KernelHoleMissing"||c.name=="KernelHoleCapturedBelow")
+		if(c.name=="KernelHolePairBelow"||c.name=="KernelHoleMissing"||c.name=="KernelHoleCapturedBelow")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_last_failure ")>=0,c.name~" last failure certificate");
 		if(c.name=="KernelForwardUnknown"||c.name=="KernelHoleUnknown")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&text.indexOf("μ(")>=0,c.name~" partial transition");
