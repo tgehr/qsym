@@ -79,7 +79,14 @@ theorem quotientMatch.at_state {a : Binding.Ty} (pot other : Binding.Expr (a :: 
     (checked : quotientMatch pot other step ξ ρ i = some true) : quotientMatch pot other step ξ ρ (some y) = some true :=
   h ▸ checked
 
-theorem reduce_enumerated_quotient {a b : Binding.Ty}
+/-- Positivity can be checked on the enumerated execution, or at every
+present source state independently of the expression that supplies the start. -/
+def QuotientPositive {a : Binding.Ty} (byState : Bool)
+    (pot : Binding.Expr (a :: Γ) (.scalar .real)) (index : Binding.Expr (.scalar .natural :: Γ) a) : Prop :=
+  if byState then ∀ ξ (ρ : Binding.Env Γ) y, Value.lt (some ((0 : ℤ) : ℝ)) (pot.eval ξ (ρ.cons (some y))) = some true
+  else ∀ ξ (ρ : Binding.Env Γ) n, Value.lt (some ((0 : ℤ) : ℝ)) (pot.eval ξ (ρ.cons (index.eval ξ (ρ.cons (some n))))) = some true
+
+theorem reduce_enumerated_quotient_with {a b : Binding.Ty} (byState : Bool)
     (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
     (seed : Binding.Expr (a :: Γ) (.distribution b)) (step : Binding.Expr (a :: Γ) a)
     (rate pot other : Binding.Expr (a :: Γ) (.scalar .real))
@@ -89,7 +96,7 @@ theorem reduce_enumerated_quotient {a b : Binding.Ty}
     (reverse swap : Bool) (path : a.denote → ℕ → a.denote) (start : ∀ x, path x 0 = x)
     (advance : ∀ ξ (ρ : Binding.Env Γ) x n, step.eval ξ (ρ.cons (some (path x n))) = some (path x (n+1)))
     (enumerate : ∀ ξ (ρ : Binding.Env Γ) x, arg.eval ξ ρ = some x → ∀ n, index.eval ξ (ρ.cons (some n)) = some (path x n))
-    (pos : ∀ ξ (ρ : Binding.Env Γ) n, Value.lt (some ((0 : ℤ) : ℝ)) (pot.eval ξ (ρ.cons (index.eval ξ (ρ.cons (some n))))) = some true)
+    (pos : QuotientPositive byState pot index)
     (same : ∀ ξ (ρ : Binding.Env Γ) n y, index.eval ξ (ρ.cons (some n)) = some y →
       quotientMatch pot other step ξ ρ (some y) = some true)
     (admit : ∀ ξ (ρ : Binding.Env (a :: Γ)), Admissible (seed.eval ξ ρ))
@@ -124,7 +131,11 @@ theorem reduce_enumerated_quotient {a b : Binding.Ty}
       all_goals apply Value.mul_comm
     have positive (n : ℕ) : ∃ z, g n = some z ∧ 0 < z := by
       apply positive_of_lt
-      simpa only [g, enumerate ξ ρ x hx n, Option.some_bind, Int.cast_zero] using pos ξ ρ n
+      cases byState with
+      | false =>
+        simpa only [g, enumerate ξ ρ x hx n, Int.cast_zero] using pos ξ ρ n
+      | true =>
+        simpa only [g, Int.cast_zero] using pos ξ ρ (path x n)
     have observed := (countable ξ ρ).positive_quotient _ _ _ (path x) reverse g
       (fun _ => admit ξ _) positive form (advance ξ ρ x) (source ξ ρ)
     rw [start] at observed
@@ -133,5 +144,8 @@ theorem reduce_enumerated_quotient {a b : Binding.Ty}
     congr 2
     funext n
     simp only [terms, enumerate ξ ρ x hx n, Option.some_bind, hx, g, start]
+
+abbrev reduce_enumerated_quotient {a b : Binding.Ty} {Γ : List Binding.Ty} :=
+  reduce_enumerated_quotient_with (a := a) (b := b) (Γ := Γ) false
 
 end QSym.Distribution.Atomic

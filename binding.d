@@ -1911,6 +1911,10 @@ final class Bindings{
 		auto expected=sampleState(pot,sampleState(step,input)),actual=sampleState(other,input);
 		return lambda(primitive(arena.not_(arena.boolean(false)),[awayFromAtom(expected.id,actual)]));
 	}
+	private BoundTerm quotientPositive(BoundTerm pot,BoundTerm input){
+		auto z=arena.real_(0);
+		return lambda(primitive(arena.lt(z,z),[scalar(context(input),z),sampleState(pot,input)]));
+	}
 	private BoundTerm uniformCapture(BoundTerm fn,uint id){
 		auto state=forwardTransition(fn,id),outer=Scope(this,contexts[context(fn).index].parent);
 		return substituteArgument(state,bottom(outer,pool.view(type(fn)).fields[0]));
@@ -7276,19 +7280,24 @@ final class Bindings{
 			auto step=forwardTransition(fn,row.input),start=rename(arg,inner,lift);
 			foreach(reverse;[false,true]){
 				auto pot=forwardTransition(fn,reverse?numerator:denominator),other=forwardTransition(fn,reverse?denominator:numerator);
-				auto g=along(reverse?numerator:denominator),now=sampleState(pot,index);
-				auto positive=lambda(primitive(arena.lt(z,z),[scalar(inner,z),now]));
-				if(!matchesForward(positive,yes)) continue;
-				auto state=variable(context(pot),0),match_=quotientAgreement(pot,other,step,state);
-				auto accepted=lambda(scalar(context(pot),arena.boolean(true)));
+				auto g=along(reverse?numerator:denominator),state=variable(context(pot),0);
+				auto allStates=lambda(scalar(context(pot),arena.boolean(true)));
+				auto positive=quotientPositive(pot,index),liveTarget=yes;
+				if(!matchesForward(positive,yes)){
+					// The outer sequence already forces the argument. Its value
+					// need only justify the sign once a state has been supplied.
+					positive=quotientPositive(pot,state); liveTarget=allStates;
+					if(!matchesForward(positive,liveTarget)) continue;
+				}
+				auto match_=quotientAgreement(pot,other,step,state),accepted=allStates;
 				auto agrees=checkedScalarPredicate(match_,accepted,depth);
 				if(agrees.output!=accepted.id){
 					match_=quotientAgreement(pot,other,step,index); accepted=yes;
 					agrees=checkedScalarPredicate(match_,accepted,depth);
 				}
 				if(agrees.output!=accepted.id) continue;
-				auto live=checkForward(positive,yes,depth);
-				if(live.output!=yes.id) continue;
+				auto live=checkForward(positive,liveTarget,depth);
+				if(live.output!=liveTarget.id) continue;
 				auto current=apply(g,index),initial=apply(g,start),top=reverse?initial:current,bottom_=reverse?current:initial;
 				auto weight=primitive(arena.mul(z,z,true),[top,primitive(arena.inv(z),[bottom_])]);
 				auto term=primitive(arena.mul(z,z,true),[weight,observed]);
@@ -18493,7 +18502,8 @@ final class Bindings{
 					string check(uint pr,string input){
 						return ns~"checked_true_at "~name(nodes[result.proofs[pr].from].a)~" "~proofName(pr)~" ξ ρ "~input;
 					}
-					auto all=quotientAgreement(pot,other,step,variable(context(pot),0));
+					auto state=variable(context(pot),0),all=quotientAgreement(pot,other,step,state);
+					bool byState=quotientPositive(pot,state).id==result.proofs[p.left].from;
 					auto matchProof=all.id==result.proofs[p.right].from?" (fun ξ ρ _ y _ => "~check(p.right,"y")~")":
 						" (fun ξ ρ n _ h => "~ns~"quotientMatch.at_state "~name(pot.id)~" "~name(other.id)~" "~name(step.id)~" ξ ρ h ("~check(p.right,"n")~"))";
 					string factor=" (fun _ _ => rfl)";
@@ -18501,7 +18511,7 @@ final class Bindings{
 						string rat(uint embedded){return " ("~name(forwardTransition(fn,nodes[embedded].a).id)~".eval ξ ρ)";}
 						factor=" (fun ξ ρ => "~ns~"cast_quotient "~to!string(swapped)~rat(num)~rat(den)~")";
 					}
-					proof=ns~"reduce_enumerated_quotient "~name(fn.id);
+					proof=ns~(byState?"reduce_enumerated_quotient_with true ":"reduce_enumerated_quotient ")~name(fn.id);
 					foreach(id;[row.seed,row.input,row.rate,reverse?num:den,reverse?den:num]) proof~=" "~name(forwardTransition(fn,id).id);
 					foreach(id;[call.b,p.extra,view.id,term,p.from,total]) proof~=" "~name(id);
 					proof~=" "~to!string(reverse)~" "~to!string(swapped)~" ("~ray~" "~k~") ("~ray~"_start "~k~")"~

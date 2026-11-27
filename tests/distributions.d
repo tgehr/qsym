@@ -3727,6 +3727,18 @@ private Case[] cases(){
 	Case("DecreasingPairSameSamples","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℝ)+[i=4]·1","ℝ","2"),
 	Case("DecreasingPairMisleadingPrefix","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹*(if i=2 then 7 else 1):ℝ)","ℝ","3/2"),
 	Case("DecreasingPairLatePole","(λ(a:ℝ).∑(i:ℕ).(a+(i:ℝ))⁻¹*(a+1+(i:ℝ))⁻¹)(-2)","ℝ","undefined(ℝ)"),
+	Case("StatePositiveStartAtom","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=3]))))·(guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
+	Case("StatePositiveStartQuery","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:{x:ℝ | defined(k)}). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=x]))))·(guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
+	Case("StatePositiveExitAtom","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:{x:ℝ | defined(k)}). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=x]))·(k+i+2)⁻¹))·(guard(defined(k),(k+1:ℝ)))·(guard(defined(k),(k+i+1:ℝ)))⁻¹"),
+	Case("StatePositiveExitMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(k+i+2)⁻¹))·(guard(defined(k),(k+1:ℝ)))·(guard(defined(k),(k+i+1:ℝ)))⁻¹"),
+	Case("StatePositiveStartOrigin","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=(k:ℝ)],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=k]))))·(guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
+	Case("StatePositiveRealStart","λ(s:ℝ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(((n+1)^2+1)*(n^2+1)⁻¹,f(n+1))))(s)))","ℝ→ℝ","λ(s:ℝ). ∑(i:ℕ). (guard(defined(s),(guard(defined(s),(1:ℝ)))·(guard(defined(s),[s+i=3]))))·(guard(defined(s),(s+i)^2+1))·(guard(defined(s),s^2+1))⁻¹"),
+	Case("StatePositiveMissingCall","λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0))))","(ℕ→ℕ)→ℝ","λ(h:{h:ℕ→ℕ | (0∈domain(h))}). ∑(i:ℕ). (guard((0∈domain(h)),(guard((0∈domain(h)),(1:ℝ)))·(guard((0∈domain(h)),[(h(0)+i)=3]))))·(guard((0∈domain(h)),(h(0)+i+1:ℝ)))·(guard((0∈domain(h)),(h(0)+1:ℝ)))⁻¹"),
+	Case("StatePositiveMissingApplied","(λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0)))))(λ(j:ℕ).undefined(ℕ))","ℝ","undefined(ℝ)"),
+	Case("StatePositivePresentApplied","(λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0)))))(λ(j:ℕ).2)","ℝ","4/3"),
+	Case("StatePositiveStartBeyond","(λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k))))(4)","ℝ","0"),
+	Case("StatePositiveExitAt","(λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k)))(4)","ℝ","1"),
+	Case("StatePositiveRealHistory","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD((n+2)*(n+1)⁻¹,f(n+1))))(0)))","ℝ","4"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4417,6 +4429,8 @@ private void run(string directory){
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
 		import std.string:indexOf;
+		if(c.name=="StatePositiveStartQuery"||c.name=="StatePositiveMissingCall")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_enumerated_quotient_with true ")>=0,c.name);
 		if(c.name=="DecreasingPairStandard"||c.name=="DecreasingPairSigned"||c.name=="DecreasingPairExitMass")
 			enforce(certificate.indexOf("Summation.match_reciprocal_pair")>=0,c.name);
 		if(c.name=="ExitWeightAtom")
