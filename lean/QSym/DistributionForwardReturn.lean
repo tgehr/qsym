@@ -90,6 +90,67 @@ private theorem returnProgram_eval (b : Bool) (test : ι → Option Bool) (done 
   | none => simp [returnProgram, Recursion.Program.eval, h, returnChoice, Binding.conditionalValue]
   | some c => cases c <;> simp [returnProgram, Recursion.Program.eval, h, returnChoice, Binding.conditionalValue]
 
+/-- At each input the row either returns independently of its continuation
+(including a missing return) or calls the continuation at one definite input. -/
+def PureForward (p : Recursion.Program ι (D α) (D α)) : Prop :=
+  ∀ x, (∃ v, ∀ k, p.eval k x = v) ∨ ∃ y, ∀ k, p.eval k x = k y
+
+private theorem PureForward.closed {p : Recursion.Program ι (D α) (D α)} (shape : PureForward p) :
+    ∀ x ∈ {z | ¬ ∃ v, ForwardTrace p z v}, ∃ y ∈ {z | ¬ ∃ v, ForwardTrace p z v}, ∀ k, p.eval k x = k y := by
+  intro x quiet
+  rcases shape x with ⟨v, stop⟩ | ⟨y, go⟩
+  · exact (quiet ⟨v, .stop stop⟩).elim
+  · exact ⟨y, fun ⟨v, tail⟩ => quiet ⟨v, .step go tail⟩, go⟩
+
+theorem PureForward.no_trace {p : Recursion.Program ι (D α) (D α)} (shape : PureForward p) (x : ι)
+    (quiet : ¬ ∃ v, ForwardTrace p x v) : programValueAt p x = zeroValue :=
+  programValueAt_silent p _ shape.closed quiet
+
+/-- Forwarding preserves every completed return and missing input, and an
+infinite chain of pure calls stays silent through its first step. -/
+theorem PureForward.jump {p : Recursion.Program ι (D α) (D α)} (shape : PureForward p) {x y : ι}
+    (go : ∀ k, p.eval k x = k y) : programValueAt p x = programValueAt p y := by
+  classical
+  by_cases hx : ∃ v, ForwardTrace p y v
+  · obtain ⟨v, tail⟩ := hx
+    exact (ForwardTrace.step go tail).value.trans tail.value.symm
+  · rw [shape.no_trace y hx]
+    apply programValueAt_silent p {z | z = x ∨ ¬ ∃ v, ForwardTrace p z v} _ (Or.inl rfl)
+    intro z hz
+    rcases hz with rfl | quiet
+    · exact ⟨y, Or.inr hx, go⟩
+    · obtain ⟨w, hw, step⟩ := shape.closed z quiet
+      exact ⟨w, Or.inr hw, step⟩
+
+theorem PureForward.unfold {p : Recursion.Program ι (D α) (D α)} (shape : PureForward p) (x : ι) :
+    programValueAt p x = p.eval (programValueAt p) x := by
+  rcases shape x with ⟨v, stop⟩ | ⟨y, go⟩
+  · exact (ForwardTrace.stop stop).value.trans (stop _).symm
+  · exact (shape.jump go).trans (go _).symm
+
+/-- All conditional forwarding loops obey their source equation, including
+those with an infinite orbit or a missing state-dependent transition. -/
+theorem functionValue_forward_equation (b : Bool) (test : ι → Option Bool) (done : ι → Option (D α))
+    (next : ι → Option ι) {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => returnChoice b (test x) (done x) ((next x).bind k))) :
+    ∃ value, functionValue (some f) = some value ∧ ∀ x,
+      value x = returnChoice b (test x) (done x) ((next x).bind value) := by
+  let p := returnProgram b test done next
+  have row := returnProgram_eval b test done next
+  refine ⟨programValueAt p, functionValue_program p _ (fun k => (source k).trans (congrArg some (funext fun x => (row k x).symm))), ?_⟩
+  have shape : PureForward p := by
+    intro x
+    cases t : test x with
+    | none => exact .inl ⟨none, fun k => (row k x).trans (by rw [t, choice_none])⟩
+    | some c =>
+      by_cases eq : c = b
+      · subst c; exact .inl ⟨done x, fun k => (row k x).trans (by rw [t, choice_done])⟩
+      · have opposite : c = !b := by cases b <;> cases c <;> simp_all
+        cases n : next x with
+        | none => exact .inl ⟨none, fun k => (row k x).trans (by rw [t, opposite, choice_recur, n]; rfl)⟩
+        | some y => exact .inr ⟨y, fun k => (row k x).trans (by rw [t, opposite, choice_recur, n]; rfl)⟩
+  exact fun x => (shape.unfold x).trans (row _ x)
+
 /-- A branch that returns keeps its full presentation. A forwarding branch
 that stays in its own domain can silently run forever. -/
 theorem functionValue_forward_return (b : Bool) (test : ι → Option Bool)
