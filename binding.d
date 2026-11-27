@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,sumReciprocalPair
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,sumReciprocalPair
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -13780,6 +13780,15 @@ final class Bindings{
 			if(domains&&next==BoundTerm.init&&(current.op==BoundOp.first||current.op==BoundOp.rest)&&nodes[current.a].op==BoundOp.guard&&guardReady(nodes[current.a].a)){
 				auto g=nodes[current.a]; next=guard(at(g.a),rebuild(at(result.output),ctx,[at(g.b)])); rule=BindingRule.guardMap;
 			}
+			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&current.b==uint.max&&nodes[current.a].op==BoundOp.primitive){
+				auto op=arena.view(arena.at(current.data));
+				bool realTest=op.op==Op.nonzero&&type(at(current.a))==scalarType(Sort.real_);
+				if(realTest||op.op==Op.builtin&&op.value==Builtin.nonzeroQ){
+					if((new CoordinateBounds(null,true,false)).lower(current.a,0).sign==CoordinateBounds.Sign.positive){
+						next=sequence(at(current.a),scalar(ctx,arena.boolean(true))); rule=BindingRule.positiveNonzero;
+					}
+				}
+			}
 			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&type(at(result.output))==scalarType(Sort.real_)){
 				auto op=arena.view(arena.at(current.data)).op;
 				if(op==Op.mask&&steps<budget){
@@ -18891,6 +18900,15 @@ final class Bindings{
 						return "(congrArg₂ "~valueOperation(q)~" "~left~" "~right~")";
 					}
 					proof=(n.op==BoundOp.lambda?".lamPointwise":".setPointwise")~" (fun ξ ρ x => "~wrap(n.a,0)~")"; break;
+				case BindingRule.positiveNonzero:{
+					auto cert=new SourceCertificates("nz"~to!string(i)~"_",n.a,true);
+					auto bound=(new CoordinateBounds(cert,true,false)).lower(n.a,0);
+					enforce(bound.sign==CoordinateBounds.Sign.positive,"missing positive nonzero bound");
+					stepPrefix~=cert.declarations;
+					auto law=type(at(n.a))==scalarType(Sort.real_)?"nonzeroAt":"rationalNonzeroAt";
+					proof=".ofEq (fun ξ ρ => "~CoordinateBounds.ns~"Lower."~law~" ("~name(n.a)~".eval ξ ρ) "~bound.proof~")";
+					break;
+				}
 				case BindingRule.scalarNeutral:{
 					bool left=n.b==p.to,add=arena.view(arena.at(n.data)).op==Op.add;
 					auto literal=nodes[left?n.a:n.b].data,other="("~name(p.to)~".eval ξ ρ)";
