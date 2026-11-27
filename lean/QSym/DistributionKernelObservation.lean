@@ -1,5 +1,5 @@
 import QSym.DistributionAtomicInvolution
-import QSym.DistributionUniformKernel
+import QSym.DistributionAffineOrder
 
 /-! Scalar observations of recursive functions whose individual emissions can
 vary along the orbit, including when infinitely many distinct atoms are visited. -/
