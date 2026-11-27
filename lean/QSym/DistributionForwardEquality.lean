@@ -17,6 +17,17 @@ theorem point_difference (reverse : Bool) (cut : Option ℕ) (x : ℕ) :
     simp [counterDifferent, Functions.castNZ, Functions.mulZ, Functions.addZ, Functions.nonzeroZ, Function1.apply,
       Function2.apply, ← sub_eq_add_neg, sub_eq_zero, eq_comm]
 
+/-- Closed integer literals may already contain the minus sign or retain their multiplication by −1. -/
+theorem point_difference_literal (reverse product : Bool) (cut x : ℕ) :
+    let a := Functions.castNZ.apply (some x)
+    let c : Option ℤ := some (cut : ℤ)
+    let neg := Functions.mulZ.apply (some (-1))
+    let delta := if reverse then Functions.addZ.apply c (neg a)
+      else Functions.addZ.apply a (if product then neg c else some (-(cut : ℤ)))
+    Functions.nonzeroZ.apply delta = counterDifferent (some cut) x := by
+  cases reverse <;> cases product <;> simp [counterDifferent, Functions.castNZ, Functions.mulZ,
+    Functions.addZ, Functions.nonzeroZ, Function1.apply, Function2.apply, ← sub_eq_add_neg, sub_eq_zero, eq_comm]
+
 theorem point_difference_zero (x : ℕ) :
     Functions.nonzeroZ.apply (Functions.castNZ.apply (some x)) = counterDifferent (some 0) x := by
   simp [counterDifferent, Functions.nonzeroZ, Functions.castNZ, Function1.apply]
