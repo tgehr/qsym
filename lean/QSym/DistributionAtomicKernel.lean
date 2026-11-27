@@ -126,6 +126,107 @@ theorem kernelValueAt_pointwise (body : (ι → Option (D α)) → ι → Option
             (at_x (iterateKernel body n) d (ih.trans hd))
     exact congrArg limitValue (funext same)
 
+/-- Preserve a completed return in its original presentation. Otherwise collect
+the contributions emitted by the zero-initialized approximants at this input. -/
+def functionValue {ι α : Type} (f : Option ((ι → Option (D α)) → Option (ι → Option (D α)))) :
+    Option (ι → Option (D α)) :=
+  f.bind fun body => (Recursion.fixedValue (some body)).map fun complete x =>
+    (complete x).orElse fun _ => kernelValueAt (fun k y => (body k).bind (· y)) x
+
+/-- A state-local body can return its result before requesting another round. -/
+def localValue (f : Option (D α) → Option (D α)) : Option (D α) :=
+  (f none).orElse fun _ => fixedValue (some fun d => f (some d))
+
+/-- Once an ordinary unfolding returns a complete value, all sufficiently deep
+zero-initialized unfoldings return that exact presentation, including its chart. -/
+theorem complete_stabilizes (p : Recursion.Program ι (D α) (D α)) {x : ι} {d : D α}
+    (h : FixedPoint.value p.functional x = some d) :
+    ∃ n, ∀ m ≥ n, iterateKernel (fun k y => p.eval k y) m x = some d := by
+  classical
+  let z : ι → Part (D α) := fun _ => Part.some .zero
+  have stages (m : ℕ) : iterateKernel (fun k y => p.eval k y) m =
+      fun y => ((p.functional^[m] z) y).toOption := by
+    induction m with
+    | zero => funext y; simp [iterateKernel, z]
+    | succ m ih =>
+      funext y
+      rw [iterateKernel, ih, Function.iterate_succ_apply']
+      exact (p.toOption_continuous y _).symm
+  obtain ⟨n, hn⟩ := (FixedPoint.value_eq_some_iff _ _ _).mp h
+  refine ⟨n, fun m hnm => ?_⟩
+  rw [stages]
+  apply Part.toOption_eq_some_iff.mpr
+  have grows : FixedPoint.approx p.functional n ≤ FixedPoint.approx p.functional m :=
+    (fixedPoints.iterateChain p.functional.toOrderHom ⊥ bot_le).monotone hnm
+  have below : FixedPoint.approx p.functional m ≤ p.functional^[m] z :=
+    (p.functional.monotone.iterate m) bot_le
+  exact ((grows.trans below) x) d hn
+
+theorem pointwise_unit (p : Recursion.Program Unit β γ) : p.Pointwise :=
+  fun k g x h => congrArg (fun f => p.eval f x) (funext (fun y => by cases x; cases y; exact h))
+
+theorem functionValue_local (p : Recursion.Program ι (D α) (D α))
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (step : ι → Option (D α) → Option (D α))
+    (body : ∀ k, f k = some (fun x => p.eval k x))
+    (factor : ∀ k x, p.eval k x = step x (k x)) :
+    functionValue (some f) = some (fun x => localValue (step x)) := by
+  have hp : p.Pointwise := fun g k x h => (factor g x).trans ((congrArg (step x) h).trans (factor k x).symm)
+  simp only [functionValue, Option.some_bind, Recursion.fixed_pointwise_first p f body hp, body,
+    Option.map_some]
+  apply congrArg some
+  funext x
+  change (p.eval (fun _ => none) x).orElse _ = (step x none).orElse _
+  rw [factor]
+  apply congrArg (fun d => (step x none).orElse fun _ => d)
+  apply kernelValueAt_pointwise
+  intro k d hk
+  exact (factor k x).trans (congrArg (step x) hk)
+
+theorem functionValue_local_source (p : Recursion.Program ι (D α) (D α))
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (step : ι → Option (D α) → Option (D α))
+    (body : ∀ k, f k = some (fun x => p.eval k x)) (hp : p.Pointwise)
+    (substitute : ∀ d, f (fun _ => d) = some (fun x => step x d)) :
+    functionValue (some f) = some (fun x => localValue (step x)) :=
+  functionValue_local p f step body fun k x =>
+    (hp k (fun _ => k x) x rfl).trans
+      (congrFun (Option.some.inj ((body _).symm.trans (substitute (k x)))) x)
+
+theorem localValue_const (d : Option (D α)) : localValue (fun _ => d) = d := by
+  cases d with
+  | none => exact fixed_missing (n := 1) rfl
+  | some d => rfl
+
+theorem localValue_strict (f : Option (D α) → Option (D α)) (h : f none = none) :
+    localValue f = fixedValue (some fun d => f (some d)) := by rw [localValue, h]; rfl
+
+theorem localValue_choice (f : Option (D α) → Option (D α)) :
+    localValue f = Binding.conditionalValue (Binding.definedValue (f none)) (f none)
+      (fixedValue (some fun d => f (some d))) := by
+  cases h : f none <;> simp only [localValue, h] <;> rfl
+
+theorem localValue_seq (p : Option γ) (f : Option (D α) → Option (D α)) :
+    localValue (fun d => p.bind fun _ => f d) = p.bind (fun _ => localValue f) := by
+  cases p with
+  | none => exact localValue_const none
+  | some _ => rfl
+
+theorem localValue_conditional (p : Option Bool) (f g : Option (D α) → Option (D α)) :
+    localValue (fun d => Binding.conditionalValue p (f d) (g d)) =
+      Binding.conditionalValue p (localValue f) (localValue g) := by
+  cases p with
+  | none => exact localValue_const none
+  | some b => cases b <;> rfl
+
+theorem localValue_guard (p : Option Bool) (f : Option (D α) → Option (D α)) :
+    localValue (fun d => Binding.guardValue p (f d)) = Binding.guardValue p (localValue f) := by
+  cases p with
+  | none => exact localValue_const none
+  | some b => cases b with
+    | false => exact localValue_const none
+    | true => rfl
+
 /-- The actual finite source approximants recover the least fixed point of a
 continuous model step. The step only has to realize its inputs and outputs at
 the states relevant to the query. -/
