@@ -3009,6 +3009,24 @@ private Case[] cases(){
 	Case("KernelEqualHoleDensity","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if k=n then (Λx.[x≠(n:ℝ)]·λ[x]) else f(2+n))(8)(2),8)","ℝ","0"),
 	Case("KernelEqualOtherDensity","densityAtD((λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if k=n then (Λx.[x≠(n:ℝ)]·λ[x]) else f(2+n))(8)(2),1)","ℝ","1"),
 	Case("KernelEqualDependency","λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=h(n) then δ(n) else f(n+2)","(ℕ→ℕ)→ℕ→Distribution(ℕ)"),
+	Case("KernelResetBool","μ(f:𝔹→Distribution(ℝ)).λ(z:𝔹).if z then δ(7) else f(true)","𝔹→Distribution(ℝ)","λ(z:𝔹). δ((7:ℝ))"),
+	Case("KernelResetReturn","(μ(f:𝔹→Distribution(ℝ)).λ(z:𝔹).if z then δ(7) else f(true))(false)","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("KernelResetSilent","massD((μ(f:𝔹→Distribution(ℝ)).λ(z:𝔹).if z then δ(7) else f(false))(false))","ℝ","0"),
+	Case("KernelResetAlready","massD((μ(f:𝔹→Distribution(ℝ)).λ(z:𝔹).if z then δ(7) else f(false))(true))","ℝ","1"),
+	Case("KernelResetMissingTarget","massD((μ(f:𝔹→Distribution(ℝ)).λ(z:𝔹).if z then scaleD(-3,δ(7)) else f(undefined(𝔹)))(false))","ℝ","undefined(ℝ)"),
+	Case("KernelResetUnusedTarget","massD((μ(f:𝔹→Distribution(ℝ)).λ(z:𝔹).if z then scaleD(-3,δ(7)) else f(undefined(𝔹)))(true))","ℝ","-3"),
+	Case("KernelResetCaptured","λ(a:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z≤2 then δ((z:ℝ)) else f(a)","ℕ→ℕ→Distribution(ℝ)","λ(a:ℕ). λ(z:ℕ). Λ(x:ℝ). if z≤2 then δ((z:ℝ))[x] else (guard(defined(a),Λ(x:ℝ). if a≤2 then δ((a:ℝ))[x] else 0))[x]"),
+	Case("KernelResetCapturedHit","((λ(a:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z≤2 then δ((z:ℝ)) else f(a))(1))(6)","Distribution(ℝ)","δ((1:ℝ))"),
+	Case("KernelResetCapturedMiss","massD(((λ(a:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z≤2 then δ((z:ℝ)) else f(a))(4))(6))","ℝ","0"),
+	Case("KernelResetCapturedGuard","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if p(z) then δ((z:ℝ)) else f(2)","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). λ(z:ℕ). Λ(x:ℝ). if p(z) then δ((z:ℝ))[x] else if p(2) then δ(2)[x] else 0"),
+	Case("KernelResetGuardMissing","defined(((λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if p(z) then δ((z:ℝ)) else f(2))(λ(n:ℕ).guard(n≠2,false)))(3))","𝔹","false"),
+	Case("KernelResetReturnMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then undefined(Distribution(ℝ)) else f(0))(2))","𝔹","false"),
+	Case("KernelResetFlipped","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if 2≤z then f(1) else δ((z:ℝ)))(5)","Distribution(ℝ)","δ((1:ℝ))"),
+	Case("KernelResetRealHole","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=0 then (Λx.[x≠z]·λ[x]) else f(0))(3),0)","ℝ","0"),
+	Case("KernelResetRealRegular","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=0 then (Λx.[x≠z]·λ[x]) else f(0))(3),1)","ℝ","1"),
+	Case("KernelResetDistState","(μ(f:Distribution(ℝ)→Distribution(ℝ)).λ(z:Distribution(ℝ)).if 1≤massD(z) then z else f(δ(4)))(zeroD(ℝ))","Distribution(ℝ)","δ((4:ℝ))"),
+	Case("KernelResetNested","(μ(f:𝔹→Distribution(Distribution(ℝ))).λ(z:𝔹).if z then δ(δ((4:ℝ))) else f(true))(false)","Distribution(Distribution(ℝ))","δ(δ((4:ℝ)))"),
+	Case("KernelResetInfiniteCap","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=1 then δ(3) else f(1000000000))(0))","ℝ","0"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -3981,6 +3999,9 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelResetReturn"||c.name=="KernelResetCapturedGuard"||c.name=="KernelResetGuardMissing"||
+				c.name=="KernelResetRealHole"||c.name=="KernelResetDistState")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_retract ")>=0,c.name~" idempotent transition");
 		if(c.name=="KernelEqualUnit"||c.name=="KernelEqualHigher"||c.name=="KernelEqualHoleMiss"||
 				c.name=="KernelPointOdd"||c.name=="KernelHitSkips"||c.name=="KernelPointPuncture"||
 				c.name=="KernelHoleStride"||c.name=="KernelPointHoleOdd"||c.name=="KernelHitBefore"||
