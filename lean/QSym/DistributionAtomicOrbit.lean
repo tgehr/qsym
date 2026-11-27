@@ -8,6 +8,95 @@ namespace QSym.Distribution.Atomic
 open scoped ENNReal Classical
 variable {ι α : Type}
 
+/-- Each successive call tests exactly one more guard on the orbit of the
+total state update. Guards at the same state may be visited repeatedly. -/
+theorem followInput_guarded (step : ι → ι) (enabled : ι → Prop) {next : ι → Option ι}
+    (transition : ∀ x, next x = if enabled x then some (step x) else none) (n : ℕ) (x : ι) :
+    (followInput next n x).isSome ↔ ∀ i < n, enabled (step^[i] x) := by
+  induction n generalizing x with
+  | zero => simp [followInput]
+  | succ n ih =>
+    have split : (∀ i < n+1, enabled (step^[i] x)) ↔ enabled x ∧ ∀ i < n, enabled (step^[i] (step x)) := by
+      constructor
+      · intro all
+        exact ⟨all 0 (Nat.zero_lt_succ _), fun i hi => all (i+1) (Nat.succ_lt_succ hi)⟩
+      · rintro ⟨first, rest⟩ (_ | i) hi
+        · exact first
+        · exact rest i (Nat.lt_of_succ_lt_succ hi)
+    rw [split]
+    by_cases h : enabled x <;> simp [followInput, transition, h, ih]
+
+theorem functionValue_forward_guarded (step : ι → ι) (enabled : ι → Prop) {next : ι → Option ι}
+    (transition : ∀ x, next x = if enabled x then some (step x) else none)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun x => if ∀ n, enabled (step^[n] x) then zeroValue else none) := by
+  rw [functionValue_forward next source]
+  apply congrArg some
+  funext x
+  have all : (∀ n, (followInput next n x).isSome) ↔ ∀ n, enabled (step^[n] x) :=
+    ⟨fun h n => (followInput_guarded step enabled transition (n+1) x).mp (h (n+1)) n (Nat.lt_succ_self n),
+     fun h n => (followInput_guarded step enabled transition n x).mpr (fun i _ => h i)⟩
+  simp only [all]
+
+/-- A unit-stride natural counter visits precisely the inputs at or above
+its starting state. This applies to any guard on the current counter. -/
+theorem functionValue_forward_nat_guard (enabled : ℕ → Prop) {next : ℕ → Option ℕ}
+    (transition : ∀ x, next x = if enabled x then some (x+1) else none)
+    {f : (ℕ → Option (D α)) → Option (ℕ → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun x => if ∀ y ≥ x, enabled y then zeroValue else none) := by
+  rw [functionValue_forward_guarded Nat.succ enabled transition source]
+  apply congrArg some
+  funext x
+  have iter (n : ℕ) : Nat.succ^[n] x = x+n := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [Function.iterate_succ_apply', ih]; rfl
+  have range : (∀ n, enabled (Nat.succ^[n] x)) ↔ ∀ y ≥ x, enabled y := by
+    simp only [iter]
+    exact ⟨fun h y hy => by simpa only [Nat.add_sub_of_le hy] using h (y-x),
+      fun h i => h (x+i) (Nat.le_add_right _ _)⟩
+  simp only [range]
+
+/-- Only the last failing input matters for a unit-stride counter. The
+predicate may be arbitrary at every smaller input. -/
+theorem functionValue_forward_last_failure (enabled : ℕ → Prop) {next : ℕ → Option ℕ} (last : ℕ)
+    (fails : ¬ enabled last) (after : ∀ y > last, enabled y)
+    (transition : ∀ x, next x = if enabled x then some (x+1) else none)
+    {f : (ℕ → Option (D α)) → Option (ℕ → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun x => if last < x then zeroValue else none) := by
+  rw [functionValue_forward_nat_guard enabled transition source]
+  apply congrArg some
+  funext x
+  have safe : (∀ y ≥ x, enabled y) ↔ last < x :=
+    ⟨fun h => lt_of_not_ge (fun le => fails (h last le)), fun h y le => after y (h.trans_le le)⟩
+  by_cases h : last < x <;> simp [safe, h]
+
+theorem functionValue_forward_cofinal_failure (enabled : ℕ → Prop) {next : ℕ → Option ℕ}
+    (fails : ∀ x, ∃ y ≥ x, ¬ enabled y)
+    (transition : ∀ x, next x = if enabled x then some (x+1) else none)
+    {f : (ℕ → Option (D α)) → Option (ℕ → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun _ => none) := by
+  rw [functionValue_forward_nat_guard enabled transition source]
+  apply congrArg some
+  funext x
+  apply if_neg
+  obtain ⟨y, hy, missing⟩ := fails x
+  exact fun h => missing (h y hy)
+
+theorem functionValue_forward_nat_puncture (hole : ℕ) {next : ℕ → Option ℕ}
+    (transition : ∀ x, next x = if x = hole then none else some (x+1))
+    {f : (ℕ → Option (D α)) → Option (ℕ → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun x => if hole < x then zeroValue else none) := by
+  apply functionValue_forward_last_failure (· ≠ hole) hole (fun h => h rfl)
+    (fun _ h => ne_of_gt h) _ source
+  intro x
+  by_cases h : x = hole <;> simp [transition, h]
+
 def orbitBody (b : ι → Option (D α)) (r : ι → ℝ) (next : ι → ι)
     (k : ι → Option (D α)) (x : ι) : Option (D α) :=
   addValue (b x) (scaleValue (some (r x)) (k (next x)))
