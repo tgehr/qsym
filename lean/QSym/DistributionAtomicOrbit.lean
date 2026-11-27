@@ -1,4 +1,5 @@
 import QSym.DistributionAtomicSeries
+import QSym.DistributionForwardReturn
 
 /-! A state-dependent retry emits at the current state, then continues with
 a state-dependent weight. A signed probe of its limit is the ordinary

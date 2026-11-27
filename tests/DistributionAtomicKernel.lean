@@ -250,6 +250,25 @@ theorem bounded_flip (limit : ℕ) :
     exact ⟨Nat.lt_add_of_pos_right (by decide), live.le⟩
   · simp [boundedFlip, live] at h
 
+private def hitTwo (d : Option (D ℝ)) : QSym.Recursion.Program ℕ (D ℝ) (D ℝ) :=
+  .branch (.constant (fun i => some (decide (i = 2)))) (.constant (fun _ => d))
+    (.call (.constant (fun i => some (i+1))))
+
+theorem returns_at_two (d : Option (D ℝ)) : programValueAt (hitTwo d) 0 = d :=
+  (ForwardTrace.step (y := 1) (fun _ => rfl) (ForwardTrace.step (y := 2) (fun _ => rfl)
+    (ForwardTrace.stop (fun _ => rfl)))).value
+
+theorem passes_two (d : Option (D ℝ)) {x : ℕ} (hx : 2 < x) : programValueAt (hitTwo d) x = zeroValue := by
+  apply programValueAt_silent _ {i | 2 < i} _ hx
+  intro y hy
+  have h : 2 < y := hy
+  refine ⟨y+1, Nat.lt_succ_of_lt h, fun k => ?_⟩
+  simp [hitTwo, QSym.Recursion.Program.eval, ne_of_gt h]
+
+#qsym_check_axioms returns_at_two
+#qsym_check_axioms passes_two
+#qsym_check_axioms functionValue_forward_return
+#qsym_check_axioms reduce_forward_return
 #qsym_check_axioms bounded_flip
 #qsym_check_axioms functionValue_forward_bounded
 #qsym_check_axioms reduce_forward_bounded
