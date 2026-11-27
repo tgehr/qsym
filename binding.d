@@ -1806,6 +1806,24 @@ final class Bindings{
 		return restrictedInput(n.b,unused,null)?uint.max:n.b;
 	}
 	private struct ReturningCall { uint test,done,input; bool onTrue; }
+	private BoundTerm composedUpdate(BoundTerm step){
+		auto state=context(step); uint[] lifted;
+		foreach(i;0..depth(state)-1) lifted~=i+1;
+		return apply(rename(lambda(step),state,lifted),step);
+	}
+	private bool[uint] retractChecks;
+	private bool isCheckedRetract(BoundTerm fn,uint input){
+		if(auto known=input in retractChecks) return *known;
+		string law;
+		if(restrictedInput(input,law,null)) return false;
+		auto step=forwardTransition(fn,input);
+		// Only choose the kernel for this class when both source expressions
+		// simplify to the same function. Keep other fixed-point rules available.
+		auto once=normalize(lambda(step),192,true);
+		if(once.exhausted) return retractChecks[input]=false;
+		auto twice=normalize(lambda(composedUpdate(step)),192,true);
+		return retractChecks[input]=!twice.exhausted&&once.output==twice.output;
+	}
 	private bool returningCall(BoundTerm fn,out ReturningCall row){
 		auto branch=nodes[node(fn).a];
 		if(branch.op!=BoundOp.conditional||depends(at(branch.a),1)) return false;
@@ -1814,8 +1832,8 @@ final class Bindings{
 		uint stride; bool left;
 		if(depends(at(done),1)||call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=1||
 				depends(at(call.b),1)) return false;
-		bool reset=!depends(at(call.b),0)&&pool.view(type(fn)).fields[0]!=pool.primitive(TypeKind.unit);
-		if(!reset&&!positiveStride(call.b,stride,left)) return false;
+		if(pool.view(type(fn)).fields[0]==pool.primitive(TypeKind.unit)) return false;
+		if(depends(at(call.b),0)&&!positiveStride(call.b,stride,left)&&!isCheckedRetract(fn,call.b)) return false;
 		row=ReturningCall(branch.a,done,call.b,onTrue);
 		return true;
 	}
@@ -6876,8 +6894,14 @@ final class Bindings{
 		BoundTerm checkSide(BoundTerm test,bool wanted){
 			return holds(wanted?test:primitive(arena.not_(arena.boolean(true)),[test]));
 		}
-		Result resetReturn(BoundTerm kernel,BoundTerm fn,ReturningCall row){
+		Result retractReturn(BoundTerm kernel,BoundTerm fn,ReturningCall row,uint depth){
 			auto step=forwardTransition(fn,row.input),test=forwardTransition(fn,row.test),done=forwardTransition(fn,row.done);
+			uint again=uint.max,once=uint.max;
+			if(depends(step,0)){
+				auto first=visit(lambda(step),depth+1),second=visit(lambda(composedUpdate(step)),depth+1);
+				if(first.output!=second.output) return Result(uint.max,uint.max);
+				again=second.proof; once=first.proof;
+			}
 			auto state=context(step),ctx=context(kernel);
 			auto zero=distribution(state,BoundOp.distributionZero,[],pool.view(type(done)).fields[0]);
 			BoundTerm choose(BoundTerm other){ return conditional(test,row.onTrue?done:other,row.onTrue?other:done); }
@@ -6886,7 +6910,7 @@ final class Bindings{
 			// in that value, even when those expressions ignore their argument.
 			auto later=apply(rename(lambda(choose(zero)),state,lifted),step);
 			auto target=inheritHint(fn,lambda(choose(later)));
-			return Result(target.id,emit(BindingRule.distributionForwardRetract,kernel.id,target.id,uint.max,uint.max,step.id));
+			return Result(target.id,emit(BindingRule.distributionForwardRetract,kernel.id,target.id,again,once,step.id));
 		}
 		Result comparisonReturn(BoundTerm kernel,BoundTerm fn,ReturningCall row){
 			CounterComparison cmp; if(!returnComparison(row,cmp)) return Result(uint.max,uint.max);
@@ -10882,7 +10906,8 @@ final class Bindings{
 						}
 					}
 				}else if(returningCall(fn,returning)){
-					auto closed=depends(at(returning.input),0)?comparisonReturn(t,fn,returning):resetReturn(t,fn,returning);
+					uint stride; bool left;
+					auto closed=positiveStride(returning.input,stride,left)?comparisonReturn(t,fn,returning):retractReturn(t,fn,returning,depth);
 					if(closed.output==uint.max) closed=equalityReturn(t,fn,returning);
 					if(closed.output==uint.max) closed=closedForwardReturn(t,fn,returning,depth);
 					if(closed.output==uint.max) closed=firstForwardReturn(t,fn,returning,depth);
@@ -17022,10 +17047,16 @@ final class Bindings{
 						" ξ ρ (fixed"~to!string(n.a)~dimArg~" γ ξ ρ) (unroll"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
 				case BindingRule.distributionForwardRetract:{
 					auto fn=at(nodes[n.a].a),choice=nodes[nodes[p.to].a]; ReturningCall row;
-					enforce(returningCall(fn,row)&&!depends(at(row.input),0));
+					enforce(returningCall(fn,row));
+					string stable="(fun _ _ _ _ h => h)";
+					if(p.left!=uint.max){
+						auto twice=nodes[result.proofs[p.left].from].a;
+						stable="(Distribution.Atomic.retract_checked "~name(p.extra)~" "~name(twice)~" "~proofName(p.left)~
+							" "~proofName(p.right)~" (fun _ _ _ => rfl))";
+					}
 					proof="Distribution.Atomic.reduce_forward_retract "~(row.onTrue?"true ":"false ")~name(fn.id)~" "~name(choice.a)~
 						" "~name(p.extra)~" "~name(row.onTrue?choice.b:choice.c)~" "~name(row.onTrue?choice.c:choice.b)~
-						" (fun _ _ _ _ h => h) (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
+						" "~stable~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
 					break;
 				}
 				case BindingRule.distributionForwardEquality:{
