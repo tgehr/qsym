@@ -236,6 +236,23 @@ theorem forward_above_hole (x : ℕ) (hx : 2 < x) : forward.bind (· x) = zeroVa
 theorem forward_cut : forward = some (fun x => if 2 < x then zeroValue else none) :=
   functionValue_forward_nat_puncture 2 (next := stopAtTwo) (fun _ => rfl) (fun _ => rfl)
 
+private def boundedFlip (limit : ℕ) (s : ℕ × Bool) : Option (ℕ × Bool) :=
+  if s.1 < limit then some (s.1 + 3, !s.2) else none
+
+theorem bounded_flip (limit : ℕ) :
+    functionValue (some (fun k => some (fun s => (boundedFlip limit s).bind k))) =
+      some (fun _ => (none : Option (D ℝ))) := by
+  apply functionValue_forward_bounded (boundedFlip limit) Prod.fst limit _ (fun _ => rfl)
+  intro x y h
+  by_cases live : x.1 < limit
+  · simp [boundedFlip, live] at h
+    subst y
+    exact ⟨Nat.lt_add_of_pos_right (by decide), live.le⟩
+  · simp [boundedFlip, live] at h
+
+#qsym_check_axioms bounded_flip
+#qsym_check_axioms functionValue_forward_bounded
+#qsym_check_axioms reduce_forward_bounded
 #qsym_check_axioms followInput_guarded
 #qsym_check_axioms functionValue_forward_guarded
 #qsym_check_axioms functionValue_forward_nat_guard

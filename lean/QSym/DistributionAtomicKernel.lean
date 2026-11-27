@@ -341,6 +341,19 @@ theorem functionValue_forward_wellFounded (next : ι → Option ι) {r : ι → 
     obtain ⟨n, hn⟩ := ih b (decreases a b e)
     exact ⟨n+1, by simpa only [followInput, e, Option.some_bind] using hn⟩
 
+/-- If every successful call increases a natural-valued rank and can only
+start at a bounded rank, a forwarding loop eventually requests a missing input. -/
+theorem functionValue_forward_bounded (next : ι → Option ι) (rank : ι → ℕ) (bound : ℕ)
+    (progress : ∀ x y, next x = some y → rank x < rank y ∧ rank x ≤ bound)
+    {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (source : ∀ k, f k = some (fun x => (next x).bind k)) :
+    functionValue (some f) = some (fun _ => none) := by
+  apply functionValue_forward_wellFounded next (measure (fun x => bound + 1 - rank x)).wf _ source
+  intro x y h
+  obtain ⟨advance, live⟩ := progress x y h
+  change bound + 1 - rank y < bound + 1 - rank x
+  omega
+
 theorem functionValue_forward_sub (stride : ℕ) (pos : 0 < stride)
     {f : (ℕ → Option (D α)) → Option (ℕ → Option (D α))}
     (source : ∀ k, f k = some (fun x => (Functions.subN.apply (some x) (some stride)).bind k)) :
