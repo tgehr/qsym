@@ -29,7 +29,7 @@ struct BoundTerm{
 	@property uint id()const{ return index; }
 	bool opEquals(BoundTerm rhs)const{ return owner is rhs.owner&&index==rhs.index; }
 }
-enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry }
+enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel }
 enum TensorOp:ubyte{ add,mul,dot,matvec,matmul,power }
 struct BoundNode{
 	BoundOp op;
@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise
 }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
 // Bounds that compete in a guard: whether a third follows a lower and an
@@ -370,7 +370,9 @@ final class Bindings{
 	BoundNode node(BoundTerm t){ check(t); return nodes[t.id]; }
 	BinderHint binderHint(BoundTerm t){ check(t); auto i=binderHints.get(t.id,uint.max); return i==uint.max?BinderHint.init:hints[i]; }
 	BoundTerm hint(BoundTerm t,string name,string refinement=""){
-		auto op=node(t).op; enforce(op==BoundOp.lambda||op==BoundOp.set||op==BoundOp.fixed||op==BoundOp.distributionRetry,"binder hint requires a binder");
+		auto op=node(t).op;
+		if(op==BoundOp.distributionKernel){ hint(at(node(t).a),name,refinement); return t; }
+		enforce(op==BoundOp.lambda||op==BoundOp.set||op==BoundOp.fixed||op==BoundOp.distributionRetry,"binder hint requires a binder");
 		if(!binderHint(t).name.length){ binderHints.set(t.id,cast(uint)hints.length); hints~=BinderHint(name,refinement); }
 		return t;
 	}
@@ -1157,6 +1159,13 @@ final class Bindings{
 			case BoundOp.distributionLebesgue:enforce(!args.length,"Lebesgue takes no arguments"); output=pool.distribution(realType); break;
 			case BoundOp.distributionDirac:enforce(args.length==1,"Dirac takes one value"); output=pool.distribution(type(args[0])); break;
 			case BoundOp.distributionAdd:enforce(args.length==2,"distribution sum takes two arguments"); distributed(args[0]); enforce(type(args[0])==type(args[1]),"distribution types differ"); output=type(args[0]); break;
+			case BoundOp.distributionKernel:{
+				enforce(args.length==1,"expected a recursive kernel body");
+				auto f=pool.view(type(args[0]));
+				enforce(f.kind==TypeKind.function_&&f.fields[0]==f.fields[1]&&pool.view(f.fields[0]).kind==TypeKind.function_&&
+					pool.view(pool.view(f.fields[0]).fields[1]).kind==TypeKind.distribution,"expected a distribution-valued recursive function");
+				output=f.fields[0]; break;
+			}
 			case BoundOp.distributionFixed:{
 				enforce(args.length==1,"distribution fixed point needs one body");
 				auto f=pool.view(type(args[0]));
@@ -1727,7 +1736,72 @@ final class Bindings{
 		foreach(i;0..depth(ctx)) values~=variable(inner,i+2);
 		return apply(fixed(lambda(substitute(body,inner,values))),tuple(ctx,[],unit));
 	}
-	BoundTerm fixed(BoundTerm body){
+	/// Specialize calls at the current state to one distribution variable.
+	/// A guarded input still has to be evaluated before using that variable.
+	private BoundTerm localKernelBody(BoundTerm fn){
+		auto arrow=pool.view(type(fn)),outer=Scope(this,contexts[context(fn).index].parent);
+		auto state=push(outer,arrow.fields[0]),local=push(state,arrow.fields[1]);
+		auto value=variable(local,0),constant=lambda(variable(push(local,arrow.fields[0]),1));
+		BoundTerm[] env=[variable(local,1),constant];
+		foreach(i;0..depth(outer)) env~=variable(local,i+2);
+		Table!(uint,uint) memo;
+		BoundTerm visit(uint id){
+			auto old=memo.get(id,uint.max); if(old!=uint.max) return at(old);
+			auto term=at(id),n=nodes[id]; BoundTerm result;
+			if(!depends(term,1)) result=substitute(term,local,env);
+			else if(n.op==BoundOp.apply){
+				enforce(nodes[n.a].op==BoundOp.variable&&nodes[n.a].data==1,"expected a recursive kernel call");
+				auto arg=nodes[n.b];
+				result=arg.op==BoundOp.unit||arg.op==BoundOp.variable&&arg.data==0?value:sequence(visit(n.b),value);
+			}else{
+				BoundTerm[] children;
+				foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) children~=visit(child);
+				result=rebuild(term,local,children);
+			}
+			memo.set(id,result.id); return result;
+		}
+		return visit(node(fn).a);
+	}
+	private BoundTerm localKernelResult(BoundTerm term){
+		string unused; return localKernelResult(term,false,unused);
+	}
+	private BoundTerm localKernelResult(BoundTerm term,bool exporting,out string proof){
+		auto local=context(term),state=Scope(this,contexts[local.index].parent),n=node(term);
+		auto absent=bottom(state,type(variable(local,0)));
+		BoundTerm initial(uint id){ return substituteArgument(at(id),absent); }
+		string localEnv(string d){
+			return "(Binding.Env.cons (a := "~leanType(type(variable(local,0)))~") "~d~
+				" (Binding.Env.cons (a := "~leanType(type(variable(state,0)))~") (some x) ρ))";
+		}
+		string step(uint id){ return "(fun d => "~name(id)~".eval ξ "~localEnv("d")~")"; }
+		enum ns="Distribution.Atomic.localValue_";
+		if(!depends(term,0)){
+			if(exporting) proof="("~ns~"const ("~name(term.id)~".eval ξ "~localEnv("none")~"))";
+			return initial(term.id);
+		}
+		if(n.op==BoundOp.conditional||n.op==BoundOp.guard||n.op==BoundOp.sequence){
+			enforce(!depends(at(n.a),0),"a recursive distribution cannot select a branch by inspecting its current approximation");
+			string left,right;
+			auto test=initial(n.a),a=localKernelResult(at(n.b),exporting,left);
+			string pred;
+			if(exporting) pred="("~name(n.a)~".eval ξ "~localEnv("none")~")";
+			if(n.op==BoundOp.conditional){
+				auto b=localKernelResult(at(n.c),exporting,right);
+				if(exporting) proof="(("~ns~"conditional "~pred~" "~step(n.b)~" "~step(n.c)~
+					").trans (Binding.conditional_congr rfl "~left~" "~right~"))";
+				return conditional(test,a,b);
+			}
+			bool guard_=n.op==BoundOp.guard;
+			if(exporting) proof="(("~ns~(guard_?"guard ":"seq ")~pred~" "~step(n.b)~").trans (congrArg "~
+				(guard_?"(Binding.guardValue "~pred~")":"(fun z => "~pred~".bind (fun _ => z))")~" "~left~"))";
+			return guard_?guard(test,a):sequence(test,a);
+		}
+		auto first=initial(term.id),recursive=distributionFixed(lambda(term));
+		if(exporting) proof="("~ns~"choice "~step(term.id)~")";
+		return conditional(defined(first),first,recursive);
+	}
+	BoundTerm fixed(BoundTerm body){ return functionFixed(body,true); }
+	private BoundTerm functionFixed(BoundTerm body,bool selectKernel){
 		auto n=node(body),v=pool.view(type(body));
 		enforce(n.op==BoundOp.lambda&&n.context!=0&&contexts[n.context].type==n.type,"fixed-point body must be a lambda of the declared type");
 		bool dataType(TypeId t){
@@ -1738,12 +1812,19 @@ final class Bindings{
 			foreach(field;shape.fields) if(!dataType(field)) return false;
 			return true;
 		}
-		// A distribution is an ordinary value of the flat result domain.
-		// Its sample type is opaque to the recursion certificate.
 		enforce(dataType(v.fields[0])&&dataType(v.fields[1]),
 			"fixed points require first-order data arguments and results");
 		enforce(continuity(at(n.a))!=Continuity.unsupported,"recursive dependency crosses an operation without a continuity certificate");
-		checkProgram(at(n.a)); return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
+		checkProgram(at(n.a));
+		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
+			string witness;
+			if(pointwiseCalls(n.a,witness)||v.fields[0]==pool.primitive(TypeKind.unit)){
+				auto local=localKernelBody(body);
+				localKernelResult(local); // Check the recursive branches before admitting the source.
+				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
+			}
+		}
+		return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 	}
 	BoundTerm variable(Scope s,uint index){
 		check(s); auto ctx=s.index;
@@ -2214,7 +2295,7 @@ final class Bindings{
 		TypeId mapped(uint id){ return dimensions is null?types[id]:pool.map(types[id],dimensions); }
 		final switch(n.op){
 			case BoundOp.distributionZero:return distribution(target,n.op,[],pool.view(mapped(n.type)).fields[0]);
-			case BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionLebesgue,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:return distribution(target,n.op,args);
+			case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionLebesgue,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:return distribution(target,n.op,args);
 			case BoundOp.unit,BoundOp.vectorNil:return tuple(target,[],mapped(n.type));
 			case BoundOp.vectorCons,BoundOp.pair:return intern(BoundNode(n.op,target.index,typeId(mapped(n.type)),args[0].id,args[1].id));
 			case BoundOp.first,BoundOp.rest:return intern(BoundNode(n.op,target.index,typeId(mapped(n.type)),args[0].id));
@@ -2233,7 +2314,7 @@ final class Bindings{
 			case BoundOp.equal:return equal(args[0],args[1]);
 			case BoundOp.typeValue:return typeValue(target,mapped(n.data));
 			case BoundOp.bottom:return bottom(target,mapped(n.type));
-			case BoundOp.fixed:return inheritHint(t,fixed(args[0]));
+			case BoundOp.fixed:return inheritHint(t,functionFixed(args[0],false));
 			case BoundOp.finiteSum:return finiteSum(args[0],args[1]);
 			case BoundOp.summation:return summation(args[0]);
 			case BoundOp.limit:return limit(args[0],n.data!=0);
@@ -2260,7 +2341,7 @@ final class Bindings{
 			else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 				uint[] lifted=[0]; foreach(index;indices) lifted~=index+1;
 				auto body=rename(at(n.a),push(target,pool.map(types[contexts[nodes[n.a].context].type],&mapped)),lifted);
-				result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):fixed(body));
+				result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
 			}else{
 				BoundTerm[] children;
 				if(n.a!=uint.max) children~=visit(at(n.a));
@@ -2289,7 +2370,7 @@ final class Bindings{
 				BoundTerm[] lifted=[variable(inner,0)]; uint[] indices;
 				foreach(i;0..contexts[target.index].length) indices~=i+1;
 				foreach(value;values) lifted~=rename(value,inner,indices);
-				auto body=substitute(at(n.a),inner,lifted); result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):fixed(body));
+				auto body=substitute(at(n.a),inner,lifted); result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
 			}else{
 				BoundTerm[] children;
 				if(n.a!=uint.max) children~=visit(at(n.a));
@@ -5344,7 +5425,7 @@ final class Bindings{
 				if(mentions(arena.at(n.data))) result=restoreBody(arena.at(n.data),context(t),argument,depth);
 			}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 				auto body=visit(at(n.a),depth+1);
-				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):fixed(body));
+				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
 			}else{
 				BoundTerm[] children; bool changed;
 				foreach(c;[n.a,n.b,n.c]) if(c!=uint.max){ auto child=visit(at(c),depth); changed|=child.id!=c; children~=child; }
@@ -10363,6 +10444,13 @@ final class Bindings{
 					active.set(t.id,false); memo.set(t.id,result); return result;
 				}
 			}
+			if(steps<budget&&n.op==BoundOp.distributionKernel){
+				auto fn=at(nodes[n.a].a),local=localKernelBody(fn);
+				auto target=inheritHint(fn,lambda(localKernelResult(local)));
+				auto proof=emit(BindingRule.distributionKernelPointwise,t.id,target.id,uint.max,uint.max,local.id);
+				++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+				return Result(target.id,uint.max);
+			}
 			if(steps<budget&&(n.op==BoundOp.fixed||n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.fixed)){
 				auto fn=n.op==BoundOp.fixed?t:at(n.a),v=pool.view(type(fn));
 				auto body=nodes[node(fn).a].a; bool unit=v.fields[0]==pool.primitive(TypeKind.unit); string witness;
@@ -12698,6 +12786,7 @@ final class Bindings{
 					"Distribution.GraphFibre.realPushforwardOnValue":"Distribution.pushforwardOnValue";
 			case BoundOp.distributionDirac:return "Distribution.diracValue";
 			case BoundOp.distributionAdd:return "Distribution.addValue";
+			case BoundOp.distributionKernel:return "Distribution.Atomic.functionValue";
 			case BoundOp.distributionFixed:return "Distribution.Atomic.fixedValue";
 			case BoundOp.distributionRetry:return "Distribution.Atomic.retryValue";
 			case BoundOp.distributionScale:return "Distribution.scaleValue";
@@ -12843,7 +12932,7 @@ final class Bindings{
 			switch(n.op){
 				case BoundOp.distributionZero:return "Distribution.zeroValue";
 				case BoundOp.distributionLebesgue:return "Distribution.lebesgueValue";
-				case BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:
+				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:
 					return "("~valueOperation(n)~" "~child(n.a)~(n.b==uint.max?"":" "~child(n.b))~")";
 				case BoundOp.variable:return "(some "~vars[n.data]~")";
 				case BoundOp.scalar:return "(n"~to!string(n.data)~".eval ξ)";
@@ -14910,7 +14999,11 @@ final class Bindings{
 			proofRoots~=e.offset.id;
 		}
 		bool[] used=new bool[nodes.length]; uint[] stack=[result.input.id,result.output.id]~proofRoots;
-		foreach(p;result.proofs){ stack~=p.from; stack~=p.to; }
+		uint[uint] localKernels;
+		foreach(p;result.proofs){
+			stack~=p.from; stack~=p.to;
+			if(p.rule==BindingRule.distributionKernelPointwise){ stack~=p.extra; localKernels[p.from]=p.extra; }
+		}
 		foreach(s;result.sums) stack~=s.candidate;
 		foreach(witness;result.fibres) foreach(f;witness){ stack~=[f.source,f.charge,f.regular]; stack~=f.weights; }
 		foreach(c;result.affineCharts){
@@ -14993,7 +15086,7 @@ final class Bindings{
 				case BoundOp.variable:
 					expr=".here"; foreach(j;0..n.data) expr="(.there "~expr~")";
 					expr=".var "~expr; break;
-				case BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
+				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
 					expr="."~(n.b==uint.max?"unary":"binary")~" "~valueOperation(n)~" "~name(n.a);
 					if(n.b!=uint.max) expr~=" "~name(n.b); break;
 				case BoundOp.lambda:expr=".lam "~name(n.a); break;
@@ -15015,7 +15108,10 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedApp) unrolled[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.fixedUnitFirst||p.rule==BindingRule.fixedPointwiseFirst) firstStep[p.from]=true;
 		}
-		foreach(i,n;nodes) if(used[i]&&n.op==BoundOp.fixed){
+		foreach(i,source;nodes) if(used[i]&&(source.op==BoundOp.fixed||cast(uint)i in localKernels)){
+			auto n=source;
+			bool kernel=n.op==BoundOp.distributionKernel;
+			if(kernel) n.a=nodes[n.a].a;
 			auto v=pool.view(types[n.type]),a="("~leanType(v.fields[0])~" : Binding.Ty).denote",b="("~leanType(v.fields[1])~" : Binding.Ty).denote";
 			auto env="(Binding.Env.cons (a := "~leanType(v.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(types[n.type])~") (some (fun (_ : "~a~") => (none : Option "~b~"))) ρ))";
 			string program(uint id){
@@ -15054,10 +15150,26 @@ final class Bindings{
 			auto id=to!string(i),args=dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(n.context)~")";
 			auto alignment="congrArg some (funext (fun x => "~programProof(nodes[n.a].a)~"))",h="(fun g => "~alignment~")";
 			code~="noncomputable def rec"~id~args~" : Recursion.Program "~a~" "~b~" "~b~" := "~program(nodes[n.a].a)~"\n";
-			if(unrolled[i]||firstStep[i]){
+			if(unrolled[i]||firstStep[i]||kernel){
 				code~="theorem body"~id~args~" (g : "~a~" → Option "~b~") : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
 					" = some (fun x => (rec"~id~dimArg~" γ ξ ρ).eval g x) := "~alignment~"\n";
 				h="(body"~id~dimArg~" γ ξ ρ)";
+			}
+			if(kernel){
+				auto local=localKernels[cast(uint)i];
+				string valueAt(uint q){ return " ("~name(q)~".eval ξ "~env~")"; }
+				string witness;
+				if(v.fields[0]==pool.primitive(TypeKind.unit)) witness="(Distribution.Atomic.pointwise_unit _)";
+				else enforce(pointwiseCalls(nodes[n.a].a,witness,&valueAt),"missing state-local recursion witness");
+				auto step="(fun x d => "~name(local)~".eval ξ (Binding.Env.cons (a := "~leanType(v.fields[1])~") d "~
+					"(Binding.Env.cons (a := "~leanType(v.fields[0])~") (some x) ρ)))";
+				string solution;
+				auto solved=localKernelResult(at(local),true,solution);
+				code~="theorem kernel"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = some (fun x => "~
+					name(solved.id)~".eval ξ (ρ.cons (some x))) := "~
+					"(Distribution.Atomic.functionValue_local_source (rec"~id~dimArg~" γ ξ ρ) _ "~step~" "~h~" "~witness~
+					" (fun _ => rfl)).trans (congrArg some (funext (fun x => "~solution~")))\n";
+				continue;
 			}
 			code~="theorem fixed"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = some (FixedPoint.value (rec"~id~dimArg~" γ ξ ρ).functional) := Recursion.fixed_program (rec"~id~dimArg~" γ ξ ρ) _ "~h~"\n";
 			if(unrolled[i]) code~="theorem unroll"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = (Binding.Expr.app (.lam "~name(n.a)~") "~name(cast(uint)i)~").eval ξ ρ := Recursion.program_unfold (rec"~id~dimArg~" γ ξ ρ) _ "~h~"\n";
@@ -16418,6 +16530,7 @@ final class Bindings{
 				case BindingRule.fixedApp:
 					proof=".ofEq (fun ξ ρ => Binding.Expr.eval_unroll_app "~name(n.a)~" "~name(nodes[nodes[n.a].a].a)~" "~name(n.b)~
 						" ξ ρ (fixed"~to!string(n.a)~dimArg~" γ ξ ρ) (unroll"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
+				case BindingRule.distributionKernelPointwise:proof=".ofEq (kernel"~to!string(p.from)~dimArg~" γ)"; break;
 				case BindingRule.fixedUnitFirst,BindingRule.fixedPointwiseFirst:proof=".ofEq (first"~to!string(p.from)~dimArg~" γ)"; break;
 				case BindingRule.fixedConstant:
 					proof=".ofEq (fun ξ ρ => Recursion.fixed_constant (fun x => "~name(nodes[p.to].a)~".eval ξ (ρ.cons (some x))))"; break;
