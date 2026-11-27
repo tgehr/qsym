@@ -22,7 +22,7 @@ private theorem geometric_phases {next : ι → ι} (inv : Function.Involutive n
     cases t (next x) <;> simp [Value.mul, mul_assoc]
   simp_rw [even, odd]
 
-private theorem weighted_geometric {q : ℝ} (hq : ‖q‖ < 1) (v : Option ℝ) :
+theorem weighted_geometric {q : ℝ} (hq : ‖q‖ < 1) (v : Option ℝ) :
     Summation.value norm (some fun n : ℕ => Value.mul (some (q^n)) v) = Value.mul (some (1-q)⁻¹) v := by
   cases v with
   | none => exact Summation.undefined_term norm _ 0 rfl

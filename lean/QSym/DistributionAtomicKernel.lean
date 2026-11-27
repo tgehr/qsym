@@ -303,7 +303,7 @@ theorem reduceFunction {a b : Binding.Ty} (src : Binding.Expr (.arrow a b :: Γ)
 
 /-- A source reduction of the transition's domain to the constant true
 predicate supplies totality at every state in the current environment. -/
-theorem total_of_forward_check {a : Binding.Ty} (step : Binding.Expr (a :: Γ) a)
+theorem total_of_forward_check {a c : Binding.Ty} (step : Binding.Expr (a :: Γ) c)
     (check : Binding.Reduction (.lam (.unary (b := .scalar .bool) Binding.definedValue step))
       (.lam (.scalar (.bool true)))) (ξ : Env) (ρ : Binding.Env Γ) (x : a.denote) :
     Value.Defined (step.eval ξ (ρ.cons (some x))) := by

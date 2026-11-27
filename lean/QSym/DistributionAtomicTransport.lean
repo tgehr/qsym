@@ -136,6 +136,26 @@ theorem realize_of_infinite_visits {m : Model α} (h : m.2.Infinite) : realize m
   · exact False.elim (h (Set.finite_singleton _))
   · exact e
 
+/-- Observe the reified state of a kernel through its explicit orbit sum.
+The observation agrees for both finite-support and countably supported limits. -/
+theorem CountableObservation.kernel_orbit_on {o : Option (D α) → Option ℝ} (h : CountableObservation o)
+    (b : ι → Option (D α)) (r : ι → ℝ) (next : ι → ι) (m : Kernel ι α) (states : Set ι)
+    (closed : Set.MapsTo next states states) (seed : ∀ a ∈ states, ∃ d, b a = some d ∧ Presents d (m a))
+    (nonneg : ∀ a ∈ states, 0 ≤ r a) {x : ι} (hx : x ∈ states) :
+    o (kernelValueAt (orbitBody b r next) x) = o (orbitSeries b r next x) := by
+  obtain ⟨s, hs, _⟩ := limitModel_eq_some_iff.mp (orbit_limit_on b r next m states closed seed nonneg hx)
+  cases h.finite with
+  | absent absent => rw [absent, absent]
+  | linear p =>
+    rw [kernelValueAt, limitValue_eq hs, h.at_chain p _ hs, probe_realizeChain_limit hs rfl rfl, probe_orbit_increments]
+    rw [orbitSeries, probe_nat_sum, h.natSum]
+    congr 1
+    congr 1
+    funext n
+    obtain ⟨d, hd, pres⟩ := seed (next^[n] x) (closed.iterate n hx)
+    rw [probe_scale, p.scale, hd]
+    exact congrArg (QSym.Value.mul _) (p.atoms pres.1).symm
+
 /-- Moving the recursive value along an orbit gives the explicit countable sum
 under every supported scalar observer, including when states repeat. -/
 theorem CountableObservation.forward_orbit_on {o : Option (D α) → Option ℝ} (h : CountableObservation o)
@@ -145,21 +165,8 @@ theorem CountableObservation.forward_orbit_on {o : Option (D α) → Option ℝ}
     {x : ι} (hx : x ∈ states)
     {f : D α → Option (D α)} (body : ∀ d, f d = addValue (b x) (scaleValue (some r) (push (some d)))) :
     o (fixedValue (some f)) = o (orbitSeries b (fun _ => r) next x) := by
-  have lim := orbit_limit_on b (fun _ => r) next m states closed seed (fun _ _ => hr) hx
-  obtain ⟨s, hs, _⟩ := limitModel_eq_some_iff.mp lim
-  have actual := funext (hp.fixed_stages b r next states closed move hx body)
-  have track : Tracks f s := by rw [Tracks, actual]; exact hs
-  cases h.finite with
-  | absent absent => rw [absent, absent]
-  | linear p =>
-    rw [fixed_chain track, h.at_chain p _ hs, probe_realizeChain_limit hs rfl rfl, probe_orbit_increments]
-    rw [orbitSeries, probe_nat_sum, h.natSum]
-    congr 1
-    congr 1
-    funext n
-    obtain ⟨d, hd, pres⟩ := seed (next^[n] x) (closed.iterate n hx)
-    rw [probe_scale, p.scale, hd]
-    exact congrArg (QSym.Value.mul _) (p.atoms pres.1).symm
+  exact (congrArg (fun v => o (limitValue v)) (funext (hp.fixed_stages b r next states closed move hx body))).trans
+    (h.kernel_orbit_on b (fun _ => r) next m states closed seed (fun _ _ => hr) hx)
 
 /-- Compatibility with certificates that provide an infinite-visit witness. -/
 theorem CountableObservation.forward_orbit {o : Option (D α) → Option ℝ} (h : CountableObservation o)
