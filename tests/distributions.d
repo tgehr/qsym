@@ -3057,6 +3057,20 @@ private Case[] cases(){
 	Case("KernelPathDiffuseHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then (Λx.[x≠0]·λ[x]) else f(n sub 1))(4),0)","ℝ","0"),
 	Case("KernelPathDiffuseRegular","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then (Λx.[x≠0]·λ[x]) else f(n sub 1))(4),3)","ℝ","1"),
 	Case("KernelPathBudget","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(11) else f(z sub 1))(1000000)","Distribution(ℝ)"),
+	Case("KernelCycleTwo","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=5 then δ(z) else f(-z))(3))","ℝ","0"),
+	Case("KernelCycleTwoDensity","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=5 then δ(z) else f(-z))(-4),0)","ℝ","0"),
+	Case("KernelCycleOne","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(-z))(0))","ℝ","0"),
+	Case("KernelCycleAtReturn","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=5 then δ(z) else f(-z))(-5))","ℝ","1"),
+	Case("KernelCycleThree","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=99 then δ(9) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(0))","ℝ","0"),
+	Case("KernelCyclePrefix","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=99 then δ(9) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(7))","ℝ","0"),
+	Case("KernelCycleCanReturn","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=99 then δ(9) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(98))","ℝ","1"),
+	Case("KernelCyclePrefixAtReturn","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=99 then δ(9) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(99))","ℝ","1"),
+	Case("KernelCycleMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if guard(z≠2,z=99) then δ(9) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(0))","ℝ","undefined(ℝ)"),
+	Case("KernelCycleExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=1 then scaleD(-2,δ(4)) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(0))","ℝ","-2"),
+	Case("KernelCycleCaptured","λ(a:ℕ).μ(f:(ℕ×ℕ)→Distribution(ℝ)).λ(z:ℕ×ℕ).if get(z,0)=get(z,1) then δ((get(z,1):ℝ)) else f((get(z,0),a))","ℕ→ℕ^2→Distribution(ℝ)","λ(a:ℕ). μ(f:ℕ^2→Distribution(ℝ)). λ(z:ℕ^2). Λ(x:ℝ). if (get(z,0))=(get(z,1)) then δ(((get(z,1)):ℝ))[x] else (f((get(z,0),a)))[x]"),
+	Case("KernelCycleCapturedSilent","massD(((λ(a:ℕ).μ(f:(ℕ×ℕ)→Distribution(ℝ)).λ(z:ℕ×ℕ).if get(z,0)=get(z,1) then δ((get(z,1):ℝ)) else f((get(z,0),a)))(4))((7,2)))","ℝ","0"),
+	Case("KernelCycleCapturedReturn","((λ(a:ℕ).μ(f:(ℕ×ℕ)→Distribution(ℝ)).λ(z:ℕ×ℕ).if get(z,0)=get(z,1) then δ((get(z,1):ℝ)) else f((get(z,0),a)))(7))((7,2))","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("KernelCycleGrowth","(μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=3 then δ(7) else f(z^2))(2)","Distribution(ℝ)"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4035,6 +4049,10 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0,c.name~" checked idempotence");
 		if(c.name=="KernelRetractSquareControl"||c.name=="KernelRetractNegativeControl")
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")<0,c.name);
+		if(c.name=="KernelCycleTwo"||c.name=="KernelCycleThree"||c.name=="KernelCyclePrefix")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cycle ")>=0,c.name~" closed forwarding cycle");
+		if(c.name=="KernelCycleMissing"||c.name=="KernelCycleExit"||c.name=="KernelCycleGrowth")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cycle ")<0,c.name);
 		if(c.name=="KernelPathCountdown"||c.name=="KernelPathStrideMissing"||c.name=="KernelPathSquareLater"||
 				c.name=="KernelPathBool"||c.name=="KernelPathDiffuseHole")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_at ")>=0,c.name~" finite source path");
