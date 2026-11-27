@@ -246,6 +246,17 @@ theorem return_cut_after (b : Bool) (test later : Binding.Expr (.scalar .natural
   have value := (holds_forwardingGuard (!b) later ξ (ρ.cons (some (x-(cut+1))))).mp h
   simpa [shift, Functions.addN, Function2.apply, Nat.add_sub_of_le (Nat.succ_le_of_lt hx)] using value
 
+theorem return_cut_after_guard (b : Bool) (test : Binding.Expr (.scalar .natural :: Γ) (.scalar .bool)) (cut : ℕ)
+    (checked : Binding.Reduction (.lam (.conditional (.binary Functions.ltN.apply (.scalar (.nat cut)) (.var .here))
+      (.unary Binding.holdsValue (forwardingGuard (!b) test)) (.scalar (.bool true)))) (.lam (.scalar (.bool true))))
+    (ξ : Env) (ρ : Binding.Env Γ) (x : ℕ) (hx : cut < x) : test.eval ξ (ρ.cons (some x)) = some b := by
+  have h := congrFun (Option.some.inj (Binding.Reduction.sound checked ξ ρ)) x
+  change Binding.conditionalValue (Functions.ltN.apply (some cut) (some x))
+    (Binding.holdsValue ((forwardingGuard (!b) test).eval ξ (ρ.cons (some x)))) (some true) = some true at h
+  have ok := (holds_forwardingGuard (!b) test ξ (ρ.cons (some x))).mp
+    (by simpa [Functions.ltN, Function2.apply, Binding.conditionalValue, hx] using h)
+  simpa using ok
+
 theorem return_succ_input (left : Bool) (x : ℕ) :
     (if left then Functions.addN.apply (some 1) (some x) else Functions.addN.apply (some x) (some 1)) = some (x+1) := by
   cases left <;> simp [Functions.addN, Function2.apply, Nat.add_comm]

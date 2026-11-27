@@ -2990,6 +2990,24 @@ private Case[] cases(){
 	Case("KernelHoleCapturedBelow","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard((5<x)∨(x≠5∧p(x)),x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). λ(x:{x:ℕ | 6≤x}). Λ(x1:ℝ). 0"),
 	Case("KernelHoleCaptured","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(if x<5 then p(x) else x≠5,x+1))","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
 	Case("KernelHoleUnbounded","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1))","ℕ→Distribution(ℝ)","λ(x:ℕ). undefined(Distribution(ℝ))"),
+	Case("KernelHitSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5 then δ(5)[x] else 0"),
+	Case("KernelHitBefore","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1))(2)","Distribution(ℝ)","δ((5:ℝ))"),
+	Case("KernelHitAt","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1))(5))","ℝ","1"),
+	Case("KernelHitAbove","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+1))(6))","ℝ","0"),
+	Case("KernelHitBillion","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1000000000 then δ(7) else f(n+1))(0))","ℝ","1"),
+	Case("KernelHitBoundary","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 3≤n∧n≤3 then δ((n:ℝ)) else f(n+1))(1)","Distribution(ℝ)","δ((3:ℝ))"),
+	Case("KernelHitTail","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else δ((n:ℝ))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5 then δ(5)[x] else δ((n:ℝ))[x]"),
+	Case("KernelHitTailBelow","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else δ((n:ℝ)))(0)","Distribution(ℝ)","δ((5:ℝ))"),
+	Case("KernelHitTailAbove","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else δ((n:ℝ)))(8)","Distribution(ℝ)","δ((8:ℝ))"),
+	Case("KernelHitTailSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(n+1) else scaleD(-2,δ((n:ℝ))))(0))","ℝ","-2"),
+	Case("KernelHitPuncture","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then (Λx.[x≠(n:ℝ)]·λ[x]) else f(n+1))(0),5)","ℝ","0"),
+	Case("KernelHitDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then (Λx.[x≠(n:ℝ)]·λ[x]) else f(n+1))(0),6)","ℝ","1"),
+	Case("KernelHitCaptured","λ(h:ℕ→Distribution(ℝ)).(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then f(1+n) else h(n))(1)","(ℕ→Distribution(ℝ))→Distribution(ℝ)","λ(h:ℕ→Distribution(ℝ)). h(5)"),
+	Case("KernelHitMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then undefined(Distribution(ℝ)) else f(n+1))(0))","𝔹","false"),
+	Case("KernelHitPastMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then undefined(Distribution(ℝ)) else f(n+1))(6))","𝔹","true"),
+	Case("KernelHitNested","(μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n=2 then δ(δ((n:ℝ))) else f(n+1))(0)","Distribution(Distribution(ℝ))","δ(δ((2:ℝ)))"),
+	Case("KernelHitUnknownBelow","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if if n<5 then p(n) else n=5 then δ(2) else f(n+1)","(ℕ→𝔹)→ℕ→Distribution(ℝ)"),
+	Case("KernelHitSkips","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ(5) else f(n+2)","ℕ→Distribution(ℝ)"),
 	Case("KernelReturnSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(7) else f(n+1)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else 0"),
 	Case("KernelReturnHere","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(7) else f(n+1))(0))","ℝ","1"),
 	Case("KernelReturnSilent","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(7) else f(n+1))(1))","ℝ","0"),
@@ -3008,8 +3026,8 @@ private Case[] cases(){
 	Case("KernelReturnNested","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n<2 then δ(Λx.[x≠0]·λ[x]) else f(n+1))(1))","ℝ","1"),
 	Case("KernelReturnType","(μ(f:ℕ→Distribution(Type)).λ(n:ℕ).if n<2 then δ(Distribution(ℝ)) else f(n+1))(0)","Distribution(Type)","δ(Distribution(ℝ))"),
 	Case("KernelReturnUnknown","λ(p:ℕ→𝔹).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if p(n) then δ(3) else f(n+1)","(ℕ→𝔹)→ℕ→Distribution(ℝ)","λ(p:ℕ→𝔹). μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if p(n) then δ(3)[x] else (f(n+1))[x]"),
-	Case("KernelReturnNotClosed","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ(4) else f(n+1)","ℕ→Distribution(ℝ)"),
-	Case("KernelReturnLater","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ(4) else f(n+1))(2))","ℝ"),
+	Case("KernelReturnAtFive","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ(4) else f(n+1)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5 then δ(4)[x] else 0"),
+	Case("KernelReturnLater","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ(4) else f(n+1))(2))","ℝ","1"),
 	Case("KernelBoundedStart","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x<9,x+1)))(0))","ℝ","undefined(ℝ)"),
 	Case("KernelBoundedLeap","massD((μ(f:ℕ→Distribution(ℕ→ℕ)).λ(x:ℕ).f(guard(x≤9,3+x)))(1))","ℝ","undefined(ℝ)"),
 	Case("KernelBoundedPast","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≤9,x+11)))(1000))","ℝ","undefined(ℝ)"),
@@ -3891,6 +3909,8 @@ private void run(string directory){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		}
+		if(c.name=="KernelHitBefore"||c.name=="KernelHitTailBelow"||c.name=="KernelHitCaptured"||c.name=="KernelHitBillion")
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cut ")>=0,c.name~" first reachable return");
 		if(c.name=="KernelReturnHere"||c.name=="KernelReturnSigned"||c.name=="KernelReturnPuncture"||c.name=="KernelReturnPastTest")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_return ")>=0,c.name~" return domain");
 		if(c.name=="KernelReturnUnknown") enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&text.indexOf("μ(")>=0,c.name);
