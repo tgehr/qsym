@@ -3750,10 +3750,20 @@ private Case[] cases(){
 	Case("PositiveBoundPole","(λ(x:ℝ).nonzeroR((x^2)⁻¹))(0)","𝔹","undefined(𝔹)"),
 	Case("PositiveBoundPossibleZero","λ(i:ℕ).i≠1/2+1/2","ℕ→𝔹","λ(i:ℕ). i≠1"),
 	Case("PositiveBoundZeroAtOne","(λ(i:ℕ).i≠1/2+1/2)(1)","𝔹","false"),
-	Case("PositiveBoundFractionSum","∑(i:ℕ).((i+1/2)⁻¹*(i+3/2)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+1/2)⁻¹·(i+3/2)⁻¹"),
-	Case("PositiveBoundSignedSum","∑(i:ℕ).(-3*(i+2/3)⁻¹*(i+5/3)⁻¹:ℝ)","ℝ","∑(i:ℕ). (-3·(i+2/3)⁻¹·(i+5/3)⁻¹:ℝ)"),
-	Case("PositiveBoundShiftSum","∑(i:ℕ).((i+17/3)⁻¹*(i+20/3)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((i+17/3)⁻¹·(i+20/3)⁻¹:ℝ)"),
+	Case("PositiveBoundFractionSum","∑(i:ℕ).((i+1/2)⁻¹*(i+3/2)⁻¹:ℚ)","ℚ","2"),
+	Case("PositiveBoundSignedSum","∑(i:ℕ).(-3*(i+2/3)⁻¹*(i+5/3)⁻¹:ℝ)","ℝ","-9/2"),
+	Case("PositiveBoundShiftSum","∑(i:ℕ).((i+17/3)⁻¹*(i+20/3)⁻¹:ℝ)","ℝ","3/17"),
 	Case("PositiveBoundMissingRow","∑(i:ℕ).guard(i≠4,((i+1/2)⁻¹*(i+3/2)⁻¹:ℚ))","ℚ","undefined(ℚ)"),
+	Case("ExactPairSwapped","∑(i:ℕ).((i+3/2)⁻¹*(i+1/2)⁻¹:ℚ)","ℚ","2"),
+	Case("ExactPairSigned","∑(i:ℕ).((i+7/4)⁻¹*(-2)*(i+3/4)⁻¹:ℚ)","ℚ","-8/3"),
+	Case("ExactPairZero","∑(i:ℕ).(0*(i+1/2)⁻¹*(i+3/2)⁻¹:ℚ)","ℚ","0"),
+	Case("ExactPairReal","∑(i:ℕ).(3*(i+8/5)⁻¹*(i+13/5)⁻¹:ℝ)","ℝ","15/8"),
+	Case("ExactPairThird","∑(i:ℕ).((i+4/3)⁻¹*(i+1/3)⁻¹:ℚ)","ℚ","3"),
+	Case("ExactPairProduct","∑(i:ℕ).(((i+1/4)*(i+5/4))⁻¹:ℚ)","ℚ","4"),
+	Case("ExactPairNonAdjacent","∑(i:ℕ).((i+1/2)⁻¹*(i+7/2)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+1/2)⁻¹·(i+7/2)⁻¹"),
+	Case("ExactPairHole","∑(i:ℕ).(guard(i≠7,(i+1/3)⁻¹*(i+4/3)⁻¹):ℚ)","ℚ","undefined(ℚ)"),
+	Case("ExactPairMaskedLate","∑(i:ℕ).([i<10]*(i+1/2)⁻¹*(i+3/2)⁻¹:ℚ)","ℚ","40/21"),
+	Case("ExactPairChangedLate","∑(i:ℕ).((i+1/2)⁻¹*(i+3/2)⁻¹+[i=3]:ℚ)","ℚ","3"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4444,6 +4454,8 @@ private void run(string directory){
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
 		import std.string:indexOf;
+		if(c.name=="PositiveBoundFractionSum"||c.name=="PositiveBoundSignedSum")
+			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="StatePositiveStartQuery"||c.name=="StatePositiveMissingCall")
