@@ -1583,6 +1583,66 @@ theorem presentation_mass_pieces {w f : ℝ → Option ℝ} {out : Option ℝ}
   rw [he]
   exact h.integral
 
+/-- The domain of a value under a guard: where the condition exists and holds,
+and the value under it exists. -/
+theorem domain_guard {α : Type} {p : Option Bool} {x : Option α} {dp dx : Option Bool}
+    (hp : Domain.Correct p dp) (hx : Domain.Correct x dx) :
+    Domain.Correct (Binding.guardValue p x) (Value.and (Value.and dp p) dx) := by
+  rw [hp, hx]
+  rcases p with _ | _ | _ <;> rfl
+
+/-- The domain of a value after another: where both exist. -/
+theorem domain_after {α β : Type} {x : Option α} {y : Option β} {dx dy : Option Bool}
+    (hx : Domain.Correct x dx) (hy : Domain.Correct y dy) :
+    Domain.Correct (x.bind fun _ => y) (Value.and dx dy) := by
+  rw [hx, hy]
+  cases x <;> rfl
+
+/-- The domain of a sum: where both summands exist. -/
+theorem domain_add {α : Type} [Add α] {x y : Option α} {dx dy : Option Bool}
+    (hx : Domain.Correct x dx) (hy : Domain.Correct y dy) :
+    Domain.Correct (Value.add x y) (Value.and dx dy) := by
+  rw [hx, hy]
+  cases x <;> cases y <;> rfl
+
+/-- An observation of any kind is one that adds, where its value exists
+wherever its weight exists at a point: a value that is missing then has a
+weight that is undefined there. The domain `d` of the weight at the point and
+the domain `e` of the value have normal forms; that of `d` is that of `d ∧ e`. -/
+theorem observed_piece {f : ℝ → Option ℝ} {out : Option ℝ}
+    (h : massValue (DensityProgram.weight f .lebesgue).presentation = out) (x₀ : ℝ)
+    {d e X : Option Bool} (hd : Domain.Correct (f x₀) d) (he : Domain.Correct out e)
+    (h1 : Value.Refines d X) (h2 : Value.Refines (Value.and d e) X) : StepSource.Piece f out := by
+  rw [mass_bridge, DensityProgram.mass, Model.densityMassValue_eq] at h
+  have hf : (DensityProgram.weight f .lebesgue).density = f := by
+    funext x
+    simp only [DensityProgram.density, Value.mul_one_left]
+  rw [hf] at h
+  refine StepSource.Piece.of_integral h fun hn => ⟨x₀, ?_⟩
+  cases hx : f x₀ with
+  | none => rfl
+  | some v =>
+    have hdt : d = some true := by rw [hd, hx]; rfl
+    have hef : e = some false := by rw [he, hn]; rfl
+    have hX := h1 true hdt
+    have hY := h2 false (by rw [hdt, hef]; rfl)
+    rw [hX] at hY
+    cases hY
+
+/-- The same with the value under the guard of its domain, which says nothing:
+it holds wherever the value exists. -/
+theorem observed_piece_guarded {f : ℝ → Option ℝ} {out : Option ℝ}
+    (h : massValue (DensityProgram.weight f .lebesgue).presentation = out) (x₀ : ℝ)
+    {d e X G : Option Bool} (hd : Domain.Correct (f x₀) d) (he : Domain.Correct out e)
+    (h1 : Value.Refines d X) (h2 : Value.Refines (Value.and d e) X) (h3 : Value.Refines e G) :
+    StepSource.Piece f (Binding.guardValue G out) := by
+  have hg : Binding.guardValue G out = out := by
+    cases ho : out with
+    | none => unfold Binding.guardValue; split <;> rfl
+    | some v => rw [h3 true (by rw [he, ho]; rfl)]; rfl
+  rw [hg]
+  exact observed_piece h x₀ hd he h1 h2
+
 /-- The mass of a density that is a mask of a value, by the integral of the
 mask. -/
 theorem presentation_mass_direct (p : DensityProgram) {g : ℝ → Option Bool}

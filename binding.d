@@ -211,7 +211,9 @@ private struct IntegralSolution{
 	// order of two of them, each such a summand with one bound less.
 	// Or it has a condition that does not mention the axis in front, and
 	// is the mask by it of such a summand without it.
-	IntegralSolution[] pieces; bool competing,fronted;
+	// Or it is under a guard that does not mention the axis, and is such a
+	// summand without it under the guard.
+	IntegralSolution[] pieces; bool competing,fronted,guarded;
 	// The summands of a weight with a factor under its sum: for each the
 	// certificate of its normal form, if that differs. Before that the
 	// weight may be split where its absolute values change sign.
@@ -220,6 +222,15 @@ private struct IntegralSolution{
 	// domain of the value under it: the certificate of that domain, and of
 	// the normal form of the domain where the guard is that.
 	uint bare=uint.max,bareGuard=uint.max;
+	// A summand that is an observation of a kind that may be missing where
+	// its weight is defined, where its value exists wherever the summand
+	// exists at a point. Its certificates, and where the first of them
+	// stands among those of the result: the domain of the summand, the
+	// normal form of that, the normal form of both domains together;
+	// then, where the value stands under the guard of its domain, the
+	// normal form of that domain; then the domains of the terms of the
+	// value. The guard may leave the sum with those of the other summands.
+	ScalarDomain[] existing; uint existingAt=uint.max; bool existingGuard,existingHoisted;
 	// Then it may be split at the points that are terms: the points, the
 	// certificates that they exist, and the weight so split.
 	uint[] points,pointDomains; uint parted=uint.max;
@@ -2893,6 +2904,24 @@ final class Bindings{
 		if(n.op==BoundOp.scalar) return false;
 		if(n.op==BoundOp.variable) return n.data!=0;
 		return n.op!=BoundOp.primitive||needsBindingScalar(n.a)||(n.b!=uint.max&&needsBindingScalar(n.b));
+	}
+	// The nodes of a value that is not a term for the scalar simplifier as a
+	// whole: a guard, a value after another, and a mask and a sum with such
+	// a node under them.
+	private enum ValueNode:ubyte{ none,guard,after,mask,sum }
+	// A value that is one term for the scalar simplifier.
+	private bool scalarTree(uint id){
+		auto n=nodes[id];
+		if(n.op==BoundOp.scalar||n.op==BoundOp.variable) return true;
+		return n.op==BoundOp.primitive&&scalarTree(n.a)&&(n.b==uint.max||scalarTree(n.b));
+	}
+	private ValueNode valueNode(uint id){
+		auto n=nodes[id];
+		if(n.op==BoundOp.guard) return ValueNode.guard;
+		if(n.op==BoundOp.sequence) return ValueNode.after;
+		if(n.op!=BoundOp.primitive||n.b==uint.max||type(at(id))!=scalarType(Sort.real_)) return ValueNode.none;
+		auto op=arena.view(arena.at(n.data)).op;
+		return op==Op.mask?ValueNode.mask:op==Op.add?ValueNode.sum:ValueNode.none;
 	}
 	private Term scalarBody(BoundTerm term,Term argument,Term[] outer=null){
 		auto n=node(term);
@@ -8592,9 +8621,11 @@ final class Bindings{
 		// rate, with optional factors that do not mention the axis. Bounds and factors may be missing; the theorem is an equation
 		// of partial values. Each antiderivative is evaluated at the two
 		// bounds, and the certificate differentiates it.
-		BoundTerm integrateInterval(BoundTerm t,out IntegralSolution solution,uint summand=uint.max,bool construct=true){
+		BoundTerm integrateInterval(BoundTerm t,out IntegralSolution solution,uint summand=uint.max,bool construct=true,bool alone=false){
 			auto n=node(t); if(n.op!=BoundOp.distributionMass) return BoundTerm.init;
 			// A summand of the only weight is observed as a weight by itself.
+			// With `alone` also in the ways that are for a whole value only.
+			bool part=summand!=uint.max&&!alone;
 			if(summand!=uint.max) solution.from=[summand];
 			else if(!densityBodies(n.a,solution.from)||!solution.from.length) return BoundTerm.init;
 			auto ctx=context(t),inner=context(at(solution.from[0])); IntervalData d;
@@ -8781,10 +8812,12 @@ final class Bindings{
 			// decay: the value of the antiderivative at the bound stands under
 			// the guard of that sign. Only as the whole value, and not as a
 			// summand: where the rate has the other sign the value is defined
-			// and not integrable. With `h` the inverse of the rate the
-			// antiderivative of `P·exp(c₀+c₁·x)` is `(h·P - h²·P' + h³·P'' - …)`
-			// times the exponential: the rows are those polynomials, with the
-			// sign of the end, after a row of zero for the power that is absent.
+			// and not integrable. (A summand may still be this observation by
+			// itself, where its value exists wherever the summand does.) With
+			// `h` the inverse of the rate the antiderivative of
+			// `P·exp(c₀+c₁·x)` is `(h·P - h²·P' + h³·P'' - …)` times the
+			// exponential: the rows are those polynomials, with the sign of
+			// the end, after a row of zero for the power that is absent.
 			static bool rateRows(Rational[] p,bool positive,out Rational[][] rows){
 				rows=[[Rational(0)]]; Rational[] row;
 				foreach(x;p) row~=positive?x:Rational(0)-x;
@@ -8797,7 +8830,7 @@ final class Bindings{
 				return true;
 			}
 			bool symbolicRate(uint id,ref IntervalTerm r){
-				if(!d.half||d.unit!=uint.max||summand!=uint.max||solution.from.length!=1) return false;
+				if(!d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
 				BellParts found;
 				if(!bellParts(id,found,false)||!found.exponent||found.symbolic) return false;
 				auto p=found.p,c=found.c; while(p.length&&p[$-1].zero) p.length=p.length-1;
@@ -8842,7 +8875,7 @@ final class Bindings{
 			// where it is positive: no guard is needed. As for a rate, only as
 			// the whole value.
 			bool symbolicCurvature(uint id,ref IntervalTerm r){
-				if(!d.half||d.unit!=uint.max||summand!=uint.max||solution.from.length!=1) return false;
+				if(!d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
 				BellParts found;
 				if(!bellParts(id,found,false)||!found.exponent||found.symbolic) return false;
 				auto p=found.p,c=found.c; while(p.length&&p[$-1].zero) p.length=p.length-1;
@@ -8897,7 +8930,7 @@ final class Bindings{
 			// quotient. The powers may be those of the axis minus a rational
 			// pole: all of this is then around the pole.
 			bool axisQuotient(uint id,ref IntervalTerm r){
-				if(d.unit!=uint.max||summand!=uint.max||solution.from.length!=1) return false;
+				if(d.unit!=uint.max||part||solution.from.length!=1) return false;
 				Rational[] p; size_t power; uint[] scale; Rational pole;
 				if(!axisPole(id,pole)) pole=Rational(0);
 				if(d.axis!=uint.max&&(d.axisPositive||!(pole==d.axisPoint))) return false;
@@ -8933,7 +8966,7 @@ final class Bindings{
 			// value: there it is integrable whatever they are, so their
 			// product stands in front of the difference.
 			bool axisLog(uint id,ref IntervalTerm r){
-				if(d.half||d.unit!=uint.max||summand!=uint.max||solution.from.length!=1) return false;
+				if(d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
 				Rational pole; if(!axisLogPole(id,pole)) return false;
 				if(d.axis!=uint.max&&(!d.axisPositive||!(pole==d.axisPoint))) return false;
 				Rational[] p,q; bool found; uint[] scale;
@@ -9539,7 +9572,7 @@ final class Bindings{
 		// integral whatever the curvature is: a scale that may vanish, and a
 		// polynomial whose coefficients may all vanish, by their form, have the
 		// closed form under their mask.
-		BoundTerm integrateCurvature(BoundTerm t,ref IntegralSolution solution,BellParts found){
+		BoundTerm integrateCurvature(BoundTerm t,ref IntegralSolution solution,BellParts found,bool construct=true){
 			auto p=found.p; while(p.length&&p[$-1].zero) p.length=p.length-1;
 			auto count=found.symbolic?found.poly.length:1;
 			if(!p.length||count+p.length>18) return BoundTerm.init;
@@ -9568,6 +9601,7 @@ final class Bindings{
 				tables~=rows;
 				auto after=next(j,mu,before); before=mu; mu=after;
 			}
+			if(!construct) return t;
 			BellParts built; gaussianParts(solution.from,built,true);
 			GaussianData d; d.symbolic=true; d.curved=true;
 			d.maskScale=built.scaled&&!nonvanishing(built.scale.id);
@@ -9648,8 +9682,9 @@ final class Bindings{
 			BellParts found;
 			if(!gaussianParts(solution.from,found,false)||!found.exponent||!found.c[2].present) return BoundTerm.init;
 			// With a curvature that is a term the observation is missing where
-			// that is not negative, though the weight is defined: not a summand.
-			if(!found.c[2].closed) return summand?BoundTerm.init:integrateCurvature(t,solution,found);
+			// that is not negative, though the weight is defined: a summand
+			// only as an observation by itself.
+			if(!found.c[2].closed) return summand?BoundTerm.init:integrateCurvature(t,solution,found,construct);
 			if(!(found.c[2].value<Rational(0))) return BoundTerm.init;
 			GaussianData d; d.symbolic=true; d.c2=found.c[2].value;
 			// The moment of degree j+1 is h·(c₁·μⱼ + j·μⱼ₋₁) for h = -1/(2·c₂).
@@ -9719,9 +9754,10 @@ final class Bindings{
 		// which vanishes at both ends; the constant multiplies the Gaussian
 		// integral. A missing factor is missing in the result: the theorem is
 		// an equation of partial values.
-		BoundTerm integrateGaussian(BoundTerm t,out IntegralSolution solution,uint summand=uint.max,bool construct=true){
+		BoundTerm integrateGaussian(BoundTerm t,out IntegralSolution solution,uint summand=uint.max,bool construct=true,bool alone=false){
 			auto n=node(t); if(n.op!=BoundOp.distributionMass) return BoundTerm.init;
-			// A summand of a weight is observed as a weight by itself.
+			// A summand of a weight is observed as a weight by itself. With
+			// `alone` also in the ways that are for a whole value only.
 			if(summand!=uint.max) solution.from=[summand];
 			else if(!densityBodies(n.a,solution.from)||!solution.from.length) return BoundTerm.init;
 			Rational[] p=[Rational(1)],q; bool scaled,closed=true;
@@ -9732,7 +9768,7 @@ final class Bindings{
 				if(p.length>64) return BoundTerm.init;
 			}
 			while(q.length&&q[$-1].zero) q.length=q.length-1;
-			if(!closed||q.length!=3) return integrateSymbolicGaussian(t,solution,summand!=uint.max,construct);
+			if(!closed||q.length!=3) return integrateSymbolicGaussian(t,solution,summand!=uint.max&&!alone,construct);
 			if(!(q[2]<Rational(0))) return BoundTerm.init;
 			GaussianData d; d.c0=q[0]; d.c1=q[1]; d.c2=q[2];
 			// R' + Q'·R + κ = P, from the highest coefficient down.
@@ -9811,26 +9847,105 @@ final class Bindings{
 			bool strict=s.strict[0]||s.strict[1];
 			return masked(s.lower?test(strict,term(0),term(1)):test(strict,term(1),term(0)),inside);
 		}
+		// The domain of a value that an observation has: of a term by the
+		// scalar simplifier; under a guard, where its condition exists and
+		// holds and what is under it exists; after a value, and for a sum,
+		// where both exist; under a mask, where its condition exists and
+		// fails, or holds and what is under it exists. The certificates of
+		// the terms in their order.
+		Term valueDomain(BoundTerm r,Term argument,uint index,Options opts,ref ScalarDomain[] checks){
+			Term leaf(BoundTerm x){
+				auto value=scalarBody(x,argument); if(value==Term.init) return Term.init;
+				auto domain=simplifyDomain(arena,value,[],opts); if(domain.exhausted) return Term.init;
+				checks~=ScalarDomain(value,domain,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar);
+				return domain.output;
+			}
+			if(scalarTree(r.id)) return leaf(r);
+			auto n=node(r); auto kind=valueNode(r.id);
+			if(kind==ValueNode.none) return Term.init;
+			if(kind==ValueNode.guard||kind==ValueNode.mask){
+				auto condition=scalarBody(at(n.a),argument); if(condition==Term.init) return Term.init;
+				auto holds=leaf(at(n.a)); if(holds==Term.init) return holds;
+				auto inside=valueDomain(at(n.b),argument,index,opts,checks); if(inside==Term.init) return inside;
+				return kind==ValueNode.guard?arena.and_(arena.and_(holds,condition),inside):arena.and_(holds,arena.or_(arena.not_(condition),inside));
+			}
+			auto first=valueDomain(at(n.a),argument,index,opts,checks); if(first==Term.init) return first;
+			auto second=valueDomain(at(n.b),argument,index,opts,checks); if(second==Term.init) return second;
+			return arena.and_(first,second);
+		}
+		// A summand that is an observation of a kind that may be missing
+		// where its weight is defined: a rate or a curvature that is a term,
+		// a quotient, a logarithm. Such a one adds like the others where its
+		// value exists wherever the summand exists at a point: a value that
+		// is missing then has a weight that is undefined there, and that is
+		// all a summand is asked for. The domain of the summand and that of
+		// the value are computed, and the first has the normal form of both
+		// together. A value that may be missing stands under the guard of
+		// its domain, as the simplifier leaves such a value: under it the
+		// value is simplified, and by itself in a sum it would stay as it
+		// is. Terms are built to decide all this, so the answer is kept.
+		BoundTerm[ulong] aloneValues; IntegralSolution[ulong] alonePieces;
+		BoundTerm integrateAlone(BoundTerm t,uint id,out IntegralSolution piece){
+			auto key=(cast(ulong)t.id<<32)|id;
+			if(auto known=key in aloneValues){ if(*known!=BoundTerm.init) piece=alonePieces[key]; return *known; }
+			aloneValues[key]=BoundTerm.init;
+			IntegralSolution trial,found; bool interval=integrateInterval(t,trial,id,false,true)!=BoundTerm.init;
+			if(!interval){ trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false,true)==BoundTerm.init) return BoundTerm.init; }
+			auto value=interval?integrateInterval(t,found,id,true,true):integrateGaussian(t,found,id,true,true);
+			if(value==BoundTerm.init) return value;
+			auto opts=Options(DensityMode.preserve,true);
+			auto index=freshScalarIndex(id),other=freshScalarIndex(value.id); if(other>index) index=other;
+			auto argument=arena.variable(Sort.real_,index),weight=scalarBody(at(id),argument);
+			if(weight==Term.init) return BoundTerm.init;
+			ScalarDomain[] leaves;
+			try{
+				auto domain=simplifyDomain(arena,weight,[],opts); if(domain.exhausted) return BoundTerm.init;
+				auto exists=valueDomain(value,argument,index,opts,leaves); if(exists==Term.init) return BoundTerm.init;
+				auto both=arena.and_(domain.output,exists);
+				auto first=simplify(arena,domain.output,opts),second=simplify(arena,both,opts);
+				if(first.exhausted||second.exhausted||first.output!=second.output) return BoundTerm.init;
+				auto total=simplifyDomain(arena,domain.output,[],opts),joint=simplifyDomain(arena,both,[],opts);
+				if(total.exhausted||joint.exhausted) return BoundTerm.init;
+				found.existing=[ScalarDomain(weight,domain,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar),
+					ScalarDomain(domain.output,total,first,index,Sort.real_,[],BoundOp.scalar),
+					ScalarDomain(both,joint,second,index,Sort.real_,[],BoundOp.scalar)];
+				auto written=simplify(arena,exists,opts),whole=simplifyDomain(arena,exists,[],opts);
+				if(written.exhausted||whole.exhausted) return BoundTerm.init;
+				if(written.output!=arena.boolean(true)){
+					found.existing~=ScalarDomain(exists,whole,written,index,Sort.real_,[],BoundOp.scalar); found.existingGuard=true;
+					value=guard(restoreBody(written.output,context(t),argument),value); found.output=value.id;
+				}
+				found.existing~=leaves;
+			}catch(Exception){ return BoundTerm.init; }
+			// Its guard stays with it, as that of a case of bounds does.
+			found.competing=true;
+			aloneValues[key]=value; alonePieces[key]=found; piece=found; return value;
+		}
 		// A summand of a sum of observations: an observation between bounds
-		// of its own, or such a one of the whole line, or a weight with
+		// of its own, or such a one of the whole line, or one of another
+		// kind whose value exists where the summand does, or a weight with
 		// several bounds on one side whose two cases are such summands, or
 		// one with a condition that does not mention the axis behind its
 		// bounds or in front of them, which is such a summand without it.
-		// Decided without building the result, but for the summand without
-		// a condition in front.
+		// Decided without building the result, but for the third kind and
+		// for the summand without a condition in front.
 		bool summandObserved(BoundTerm t,uint id,uint depth){
 			IntegralSolution trial; if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return true;
 			trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init) return true;
+			trial=IntegralSolution.init; if(integrateAlone(t,id,trial)!=BoundTerm.init) return true;
 			BoundSplit s;
 			if(depth>=4) return false;
 			if(competingBody(id,s)&&!s.excluded) return summandObserved(t,s.kept.id,depth+1)&&(s.free||summandObserved(t,s.changed.id,depth+1));
 			uint condition; BoundTerm rest; string shape;
-			return axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth);
+			if(axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth)) return true;
+			auto q=nodes[id];
+			return !s.excluded&&q.op==BoundOp.guard&&!depends(at(q.a),0)&&summandObserved(t,q.b,depth+1);
 		}
 		BoundTerm integrateSummand(BoundTerm t,uint id,out IntegralSolution piece,uint depth){
 			IntegralSolution trial;
 			if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return integrateInterval(t,piece,id);
 			trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init) return integrateGaussian(t,piece,id);
+			trial=IntegralSolution.init; if(integrateAlone(t,id,trial)!=BoundTerm.init) return integrateAlone(t,id,piece);
 			BoundSplit s; IntegralSolution first,second;
 			if(depth>=4) return BoundTerm.init;
 			if(!competingBody(id,s)||s.excluded){
@@ -9838,11 +9953,21 @@ final class Bindings{
 				// it fails the summand is a zero at every point, whatever the
 				// rest is, and where it is missing so is the summand.
 				uint condition; BoundTerm rest; string shape;
-				if(s.excluded||!axisFreeFront(id,condition,rest,shape)) return BoundTerm.init;
-				auto inside=integrateSummand(t,rest.id,first,depth); if(inside==BoundTerm.init) return inside;
-				auto masked=primitive(arena.mask(arena.boolean(true),arena.real_(1)),[dropIndex(at(condition)),inside]);
-				piece.from=[id]; piece.competing=piece.fronted=true; piece.pieces=[first]; piece.output=masked.id;
-				return masked;
+				if(s.excluded) return BoundTerm.init;
+				if(axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth)){
+					auto inside=integrateSummand(t,rest.id,first,depth); if(inside==BoundTerm.init) return inside;
+					auto masked=primitive(arena.mask(arena.boolean(true),arena.real_(1)),[dropIndex(at(condition)),inside]);
+					piece.from=[id]; piece.competing=piece.fronted=true; piece.pieces=[first]; piece.output=masked.id;
+					return masked;
+				}
+				// A guard in front leaves the observation under it: where it
+				// does not hold the summand is undefined at every point.
+				auto q=nodes[id];
+				if(q.op!=BoundOp.guard||depends(at(q.a),0)) return BoundTerm.init;
+				auto inside=integrateSummand(t,q.b,first,depth+1); if(inside==BoundTerm.init) return inside;
+				auto guarded=guard(dropIndex(at(q.a)),inside);
+				piece.from=[id]; piece.competing=piece.guarded=true; piece.pieces=[first]; piece.output=guarded.id;
+				return guarded;
 			}
 			auto kept=integrateSummand(t,s.kept.id,first,depth+1); if(kept==BoundTerm.init) return kept;
 			if(s.free){
@@ -9868,7 +9993,7 @@ final class Bindings{
 				return depth<16&&sum(id)&&admissible(nodes[id].a,depth+1)&&admissible(nodes[id].b,depth+1);
 			}
 			if(!sum(whole)||!admissible(whole,0)||count<2) return BoundTerm.init;
-			IntegralSolution[] pieces; BoundTerm[] guards;
+			IntegralSolution[] pieces; BoundTerm[] guards,values,domains; uint[] leaves;
 			BoundTerm build(uint id){
 				if(observed(id)){
 					IntegralSolution piece; auto value=integrateSummand(t,id,piece,0);
@@ -9877,8 +10002,9 @@ final class Bindings{
 					// domain, which leaves the sum: a sum is missing where a
 					// summand is. Not so inside the cases of bounds that compete:
 					// a case that does not apply hides what it is missing.
-					if(!piece.competing&&piece.bounds.half&&piece.bounds.domain!=uint.max){ guards~=at(node(value).a); value=at(node(value).b); }
-					pieces~=piece; return value;
+					BoundTerm domain;
+					if(!piece.competing&&piece.bounds.half&&piece.bounds.domain!=uint.max){ domain=at(node(value).a); guards~=domain; value=at(node(value).b); }
+					pieces~=piece; leaves~=id; values~=value; domains~=domain; return value;
 				}
 				auto a=build(nodes[id].a); if(a==BoundTerm.init) return a;
 				auto b=build(nodes[id].b); if(b==BoundTerm.init) return b;
@@ -9886,6 +10012,31 @@ final class Bindings{
 			}
 			auto total=build(whole);
 			if(total==BoundTerm.init) return BoundTerm.init;
+			// The guard of the value of an observation by itself leaves the
+			// sum with these, where every value is then a term for the
+			// scalar simplifier: under the guards their sum is one term, and
+			// it is simplified as one. Beside a value of another form the
+			// guard stays where it is: a term that may be missing is not
+			// simplified in a sum, and under its guard it is.
+			bool alone,plain=true;
+			foreach(i,value;values){
+				alone|=pieces[i].existingGuard;
+				plain&=scalarTree(pieces[i].existingGuard?node(value).b:value.id);
+			}
+			if(alone&&plain){
+				size_t next; guards=null;
+				BoundTerm again(uint id){
+					if(next<leaves.length&&leaves[next]==id){
+						auto k=next++; auto value=values[k];
+						if(domains[k]!=BoundTerm.init) guards~=domains[k];
+						if(pieces[k].existingGuard){ pieces[k].existingHoisted=true; guards~=at(node(value).a); value=at(node(value).b); }
+						return value;
+					}
+					auto a=again(nodes[id].a),b=again(nodes[id].b);
+					return primitive(arena.add(arena.real_(0),arena.real_(0),true),[a,b]);
+				}
+				total=again(whole);
+			}
 			foreach_reverse(g;guards) total=guard(g,total);
 			solution.pieces=pieces; solution.interval=true; solution.piecewise=true; solution.output=total.id; solution.lifted=lifted.id;
 			return total;
@@ -10186,6 +10337,12 @@ final class Bindings{
 			if(!found){ trial=IntegralSolution.init; found=integrateCauchy(inside,trial)!=BoundTerm.init; }
 			if(!found){ trial=IntegralSolution.init; found=integrateMissingPoint(inside,trial)!=BoundTerm.init; }
 			if(!found){ trial=IntegralSolution.init; found=integratePieces(inside,trial)!=BoundTerm.init; }
+			if(!found){
+				// A strict guard leaves the observation whatever is under it,
+				// before any other step: what is under it decides.
+				auto strict=unguardMass(inside); if(strict==BoundTerm.init) strict=unguardOrigin(inside);
+				if(strict!=BoundTerm.init) return depth<8&&observable(at(node(strict).b),depth+1);
+			}
 			if(!found){ trial=IntegralSolution.init; found=distributeMass(inside,trial,false)!=BoundTerm.init; }
 			if(found||massGuard(inside,depth)!=BoundTerm.init||splitBounds(inside,depth)!=BoundTerm.init||solveMass(inside,depth)!=BoundTerm.init||pointObserved(inside,depth)||
 				multipliedMass(inside,depth)!=BoundTerm.init) return true;
@@ -13384,7 +13541,16 @@ final class Bindings{
 						}
 					}
 				}
-				if(evaluated!=BoundTerm.init){ next=evaluated; extra=cast(uint)integrals.length; integrals~=solution; rule=solution.ae?BindingRule.distributionIntegralAE:BindingRule.distributionInterval; }
+				if(evaluated!=BoundTerm.init){
+					// The certificates of the summands that are observations by
+					// themselves stand among those of the result from here on.
+					void existing(ref IntegralSolution s){
+						if(s.existing.length){ s.existingAt=cast(uint)scalarDomains.length; scalarDomains~=s.existing; }
+						foreach(ref piece;s.pieces) existing(piece);
+					}
+					existing(solution);
+					next=evaluated; extra=cast(uint)integrals.length; integrals~=solution; rule=solution.ae?BindingRule.distributionIntegralAE:BindingRule.distributionInterval;
+				}
 				else if(next==BoundTerm.init){
 					auto combined=combinedMass(at(result.output));
 					if(combined!=BoundTerm.init){ next=combined; rule=BindingRule.distributionMassCombine; }
@@ -16809,8 +16975,46 @@ final class Bindings{
 			// A summand between bounds of its own, or the two cases of bounds
 			// that compete, each such a summand.
 			string summand_(IntegralSolution piece){
+				if(piece.existing.length){
+					// An observation by itself, with the certificates that its
+					// value exists wherever the summand exists at the origin.
+					enforce(piece.existingAt!=uint.max,"domains of a summand that are not among the certificates");
+					enum program="Distribution.DensityProgram.";
+					auto env="({ ξ with real := fun i => if i = "~to!string(piece.existing[0].variable)~" then (0 : ℝ) else ξ.real i })";
+					string check(size_t k,string claim){return "(QSym.BindingScalar"~to!string(piece.existingAt+k)~"."~claim~" "~env~")";}
+					string refinement(size_t k){
+						auto d=piece.existing[k];
+						return d.value.output==d.input?"(Value.refines_refl (n"~to!string(d.input.id)~".eval "~env~"))":check(k,"ValueCertificate.refinement");
+					}
+					size_t next=piece.existingGuard?4:3;
+					string exists(uint id){
+						if(scalarTree(id))return check(next++,"DomainCertificate.domain_correct");
+						auto n=nodes[id];auto kind=valueNode(id);
+						enforce(kind!=ValueNode.none,"value of a summand without a domain");
+						if(kind==ValueNode.guard||kind==ValueNode.mask){
+							auto holds=check(next++,"DomainCertificate.domain_correct"),inside=exists(n.b);
+							return kind==ValueNode.guard?"("~program~"domain_guard "~holds~" "~inside~")":"(Domain.mask "~holds~" "~inside~")";
+						}
+						auto first=exists(n.a),second=exists(n.b);
+						return "("~program~(kind==ValueNode.after?"domain_after ":"domain_add ")~first~" "~second~")";
+					}
+					// The observation by itself is the piece without what makes it
+					// a summand, and without the guard of its value.
+					auto alone=piece;alone.existing=null;alone.competing=false;
+					if(piece.existingGuard){enforce(nodes[piece.output].op==BoundOp.guard,"missing guard of the value of a summand");alone.output=nodes[piece.output].b;}
+					string unused;auto observation=stepGridProof(alone,cert,unused),value=exists(alone.output);
+					enforce(next==piece.existing.length,"domains in the value of a summand");
+					return "("~program~"observed_piece"~(piece.existingGuard?"_guarded":"")~" ("~observation~") (0 : ℝ) "~check(0,"DomainCertificate.domain_correct")~" "~value~" "~refinement(1)~" "~refinement(2)~
+						(piece.existingGuard?" "~refinement(3):"")~")";
+				}
 				if(piece.gaussian)return gaussianProof(piece,true);
 				if(!piece.competing)return between(piece,true);
+				if(piece.guarded){
+					// A guard that does not mention the axis, in front.
+					auto q=nodes[piece.from[0]];
+					enforce(q.op==BoundOp.guard&&piece.pieces.length==1&&piece.pieces[0].from[0]==q.b,"missing guard in front of a summand");
+					return "(Distribution.StepSource.guard_piece "~cert.outside(q.a)~" (w := "~functionAt(piece.from[0])~") (v := "~functionAt(q.b)~") (fun _ => rfl) "~summand_(piece.pieces[0])~")";
+				}
 				if(piece.fronted){
 					// A condition that does not mention the axis, in front.
 					uint condition;BoundTerm rest;string shape;
@@ -16834,7 +17038,7 @@ final class Bindings{
 			string sum(uint id,out string lift){
 				enum lifted="Distribution.DensityProgram.GuardedSum.";
 				if(next<s.pieces.length&&s.pieces[next].from[0]==id){
-					auto piece=s.pieces[next++],domain=!piece.competing&&piece.bounds.half&&piece.bounds.domain!=uint.max;
+					auto piece=s.pieces[next++],domain=!piece.competing&&piece.bounds.half&&piece.bounds.domain!=uint.max||piece.existingHoisted;
 					guarded|=domain;lift="("~lifted~(domain?"guard _ _)":"bare _)");
 					return summand_(piece);
 				}
