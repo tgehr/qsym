@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -815,14 +815,14 @@ final class Bindings{
 	private struct RowFactor{ uint id; bool left; }
 	// Follow strict multiplication down to a single index mask. The path is
 	// recorded from its innermost factor outwards, in multiplication order.
-	private uint selectedFactors(uint root,ref RowFactor[] factors){
+	private uint selectedFactors(uint root,bool finite,ref RowFactor[] factors){
 		Table!(uint,bool) seen;
 		uint find(uint id){
 			if(seen.get(id,false)) return uint.max;
 			seen.set(id,true);
 			if(primitiveOp(id,Op.mask)){
 				RealSelection selection;
-				return realSelection(lambda(at(id)),true,selection)?id:uint.max;
+				return realSelection(lambda(at(id)),finite,selection)?id:uint.max;
 			}
 			if(!primitiveOp(id,Op.mul)) return uint.max;
 			auto n=nodes[id];
@@ -834,18 +834,20 @@ final class Bindings{
 		}
 		return find(root);
 	}
-	private BoundTerm totalSelectedRow(BoundTerm fn,ref ScalarDomain[] checks,out uint witness){
+	private BoundTerm totalSelectedRow(BoundTerm fn,bool finite,ref ScalarDomain[] checks,out uint witness){
 		auto root=node(fn).a;
 		if(type(at(root))!=scalarType(Sort.real_)||!primitiveOp(root,Op.mul)) return BoundTerm.init;
+		auto index=type(variable(context(at(root)),0));
+		if(index!=scalarType(Sort.natural)&&index!=scalarType(Sort.integer)) return BoundTerm.init;
 		RowFactor[] factors;
-		auto mask=selectedFactors(root,factors);
+		auto mask=selectedFactors(root,finite,factors);
 		if(mask==uint.max) return BoundTerm.init;
 		auto m=nodes[mask],times=arena.at(nodes[root].data);
 		BoundTerm coefficient;
 		ScalarDomain[] evidence;
 		foreach(part;factors){
 			ScalarDomain check;
-			if(!totalRowDomain(part.id,check,true,Sort.natural)) return BoundTerm.init;
+			if(!totalRowDomain(part.id,check,true,elementSort(index))) return BoundTerm.init;
 			evidence~=check;
 			auto coef=at(part.id);
 			coefficient=coefficient==BoundTerm.init?coef:primitive(times,[coef,coefficient]);
@@ -11894,22 +11896,7 @@ final class Bindings{
 					return Result(target.id,uint.max);
 				}
 			}
-			if(n.op==BoundOp.finiteSum&&nodes[n.a].op==BoundOp.lambda&&steps<budget){
-				// Select before scalar normalization changes the source equality
-				// or a short literal range expands its individual visits.
-				uint witness;
-				auto row=totalSelectedRow(at(n.a),scalarDomains,witness);
-				if(row!=BoundTerm.init){
-					auto masked=finiteSum(row,at(n.b));
-					bool swapped;
-					auto selected=selectRealIndex(row,at(n.b),swapped);
-					auto expose=emit(BindingRule.rangeSelectedRow,t.id,masked.id,uint.max,uint.max,witness);
-					auto select=emit(BindingRule.sumRealIndex,masked.id,selected.id,uint.max,uint.max,swapped);
-					++steps; auto proof=emit(BindingRule.trans,t.id,selected.id,expose,select);
-					chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
-					return Result(selected.id,uint.max);
-				}
-			}
+
 			if((n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)&&steps<budget){
 				bool mass=n.op==BoundOp.distributionMass; uint[] ops;
 				auto source=mass?observationInput(n.a,ops):n.a;
@@ -12050,6 +12037,22 @@ final class Bindings{
 				if(selected.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),selected.proof);
 					return Result(selected.output,uint.max);
+				}
+			}
+			if((n.op==BoundOp.finiteSum||n.op==BoundOp.summation)&&nodes[n.a].op==BoundOp.lambda&&steps<budget){
+				// Select before scalar normalization changes the source equality
+				// or a short literal range expands its individual visits.
+				uint witness; bool finite=n.op==BoundOp.finiteSum;
+				auto row=totalSelectedRow(at(n.a),finite,scalarDomains,witness);
+				if(row!=BoundTerm.init){
+					auto count=finite?at(n.b):BoundTerm.init,masked=finite?finiteSum(row,count):summation(row);
+					bool swapped;
+					auto selected=selectRealIndex(row,count,swapped);
+					auto expose=emit(BindingRule.sumSelectedRow,t.id,masked.id,uint.max,uint.max,witness);
+					auto select=emit(BindingRule.sumRealIndex,masked.id,selected.id,uint.max,uint.max,swapped);
+					++steps; auto proof=emit(BindingRule.trans,t.id,selected.id,expose,select);
+					chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+					return Result(selected.id,uint.max);
 				}
 			}
 			if(domains&&n.op==BoundOp.defined&&steps<budget){
@@ -17773,22 +17776,24 @@ final class Bindings{
 					auto ns=index==scalarType(Sort.natural),w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm";
 					auto f="(fun (i : Option "~(ns?"ℕ":"ℤ")~") => "~name(sourceBody.b)~".eval ξ (Binding.Env.cons (a := "~leanType(index)~") i ρ))";
 					proof=".ofEq (fun ξ ρ => Summation.interval_convert"~(ns?"N":"Z")~" "~w~" "~(sort==Sort.natural?"Summation.nat_weight_zero":"norm_zero")~" "~f~" ("~name(bounds.a)~".eval ξ ρ) ("~name(nodes[bounds.b].a)~".eval ξ ρ))"; break;
-				case BindingRule.rangeSelectedRow:{
+				case BindingRule.sumSelectedRow:{
 					auto root=nodes[n.a].a,mask=nodes[nodes[nodes[p.to].a].a];
-					RowFactor[] factors; auto original=nodes[selectedFactors(root,factors)];
-					string atIndex(uint id){return " ("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))";}
-					string column(uint id){return " (fun i : ℕ =>"~atIndex(id)~")";}
+					bool finite=n.op==BoundOp.finiteSum,natural=naturalIndex(n.a);
+					auto indexType=natural?".scalar .natural":".scalar .integer",indexName=natural?"ℕ":"ℤ",field=natural?"natural":"integer";
+					RowFactor[] factors; auto original=nodes[selectedFactors(root,finite,factors)];
+					string atIndex(uint id){return " ("~name(id)~".eval ξ (Binding.Env.cons (a := "~indexType~") (some i) ρ))";}
+					string column(uint id){return " (fun i : "~indexName~" =>"~atIndex(id)~")";}
 					string law;
 					foreach(j,factor;factors){
 						auto index=p.extra+cast(uint)j;
-						auto env="({ ξ with natural := fun k => if k = "~to!string(result.domains[index].variable)~" then i else ξ.natural k })";
+						auto env="({ ξ with "~field~" := fun k => if k = "~to!string(result.domains[index].variable)~" then i else ξ."~field~" k })";
 						auto domain=" (QSym.BindingScalar"~to!string(index)~".DomainCertificate.domain_correct "~env~")";
 						auto args=" "~to!string(factor.left)~atIndex(factor.id)~domain;
 						if(!j) law="(Summation.SelectedRow.first"~args~atIndex(original.a)~atIndex(original.b)~")";
 						else law="(Summation.SelectedRow.factor"~args~" "~law~")";
 					}
-					proof=".ofEq (fun ξ ρ => Summation.SelectedRow.range"~column(root)~column(mask.b)~column(mask.a)~
-						" ("~name(n.b)~".eval ξ ρ) (fun i => "~law~"))";
+					proof=".ofEq (fun ξ ρ => Summation.SelectedRow."~(finite?"range":"sum")~column(root)~column(mask.b)~column(mask.a)~
+						(finite?" ("~name(n.b)~".eval ξ ρ)":"")~" (fun i => "~law~"))";
 					break;
 				}
 				case BindingRule.sumDefinedProduct,BindingRule.rangeDefinedProduct:{
