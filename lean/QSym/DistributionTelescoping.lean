@@ -11,6 +11,19 @@ variable {ι α : Type}
 def pathRatio (reverse : Bool) (a b : Option ℝ) : Option ℝ :=
   if reverse then Value.mul a (Value.inv b) else Value.mul b (Value.inv a)
 
+/-- Normalizing a continuation can move its product and reciprocal into ℚ.
+The embedding preserves every defined ratio and its missing denominator. -/
+theorem cast_quotient (swap : Bool) (a b : Option ℚ) :
+    Functions.castQR.apply (if swap then Functions.mulQ.apply (Functions.invQ.apply b) a
+      else Functions.mulQ.apply a (Functions.invQ.apply b)) =
+      (if swap then Value.mul (Value.inv (Functions.castQR.apply b)) (Functions.castQR.apply a)
+       else Value.mul (Functions.castQR.apply a) (Value.inv (Functions.castQR.apply b))) := by
+  cases a <;> cases b with
+  | none => cases swap <;> simp [Functions.castQR, Functions.invQ, Functions.mulQ, Function1.apply, Function2.apply, Value.mul, Value.inv]
+  | some q =>
+    by_cases h : q = 0 <;> cases swap <;>
+      simp [Functions.castQR, Functions.invQ, Functions.mulQ, Function1.apply, Function2.apply, Value.mul, Value.inv, h]
+
 private def ratio (reverse : Bool) (a b : ℝ) : ℝ := if reverse then a / b else b / a
 
 private theorem ratio_some (reverse : Bool) (a b : ℝ) (ha : 0 < a) (hb : 0 < b) :
