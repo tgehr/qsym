@@ -226,6 +226,7 @@ struct FunctionSyntax{
 			auto neg=b.primitive(a.not_(a.boolean(false)),[predicate]);
 			if(scalarSort(ty,sort)){
 				if(sort==Sort.boolean){
+					if(b.node(yes).op==BoundOp.bottom||b.node(no).op==BoundOp.bottom) return b.conditional(predicate,yes,no);
 					auto conjunction=a.and_(a.boolean(false),a.boolean(false));
 					return b.primitive(a.or_(a.boolean(false),a.boolean(false)),[
 						b.primitive(conjunction,[predicate,yes]),b.primitive(conjunction,[neg,no])]);
