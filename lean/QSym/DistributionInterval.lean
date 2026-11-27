@@ -1365,6 +1365,95 @@ theorem Piece.add {f g : ℝ → Option ℝ} {s t : Option ℝ} (hf : Piece f s)
     rw [hx]
     rfl
 
+/-- Beside an observation that adds, the rest of a weight is observed by
+itself, whatever it is: where the observation exists the sum is integrable
+exactly where the rest is, and where it is missing the sum is undefined
+somewhere. -/
+theorem Piece.add_integral {f : ℝ → Option ℝ} {s : Option ℝ} (hf : Piece f s)
+    (g : ℝ → Option ℝ) :
+    partialIntegral volume (fun x => Value.add (f x) (g x)) =
+      Value.add s (partialIntegral volume g) := by
+  rcases hf with ⟨hfd, hfi, hs⟩ | ⟨⟨x, hx⟩, hs⟩
+  · by_cases hc : (∀ x, Value.Defined (g x)) ∧ Integrable (fun x => (g x).getD 0) volume
+    · have he : (fun x => (Value.add (f x) (g x)).getD 0) =
+          fun x => (f x).getD 0 + (g x).getD 0 := by
+        funext x
+        obtain ⟨a, ha⟩ := hfd x
+        obtain ⟨b, hb⟩ := hc.1 x
+        rw [ha, hb]
+        rfl
+      have hd : ∀ x, Value.Defined (Value.add (f x) (g x)) := fun x => by
+        obtain ⟨a, ha⟩ := hfd x
+        obtain ⟨b, hb⟩ := hc.1 x
+        exact ⟨a + b, by rw [ha, hb]; rfl⟩
+      rw [partialIntegral_valid volume g hc.1 hc.2,
+        partialIntegral_valid volume _ hd (by rw [he]; exact hfi.add hc.2), he,
+        integral_add hfi hc.2, hs]
+      rfl
+    · have hg : partialIntegral volume g = none := if_neg hc
+      have hgd : (∀ x, Value.Defined (Value.add (f x) (g x))) → ∀ x, Value.Defined (g x) :=
+        fun hd x => by
+          obtain ⟨r, hr⟩ := hd x
+          cases hgx : g x with
+          | none =>
+            rw [hgx] at hr
+            cases hfx : f x <;> rw [hfx] at hr <;> cases hr
+          | some b => exact ⟨b, rfl⟩
+      have hn : partialIntegral volume (fun x => Value.add (f x) (g x)) = none := by
+        apply if_neg
+        rintro ⟨hd, hi⟩
+        refine hc ⟨hgd hd, ?_⟩
+        have he : (fun x => (g x).getD 0) =
+            fun x => (Value.add (f x) (g x)).getD 0 - (f x).getD 0 := by
+          funext x
+          obtain ⟨a, ha⟩ := hfd x
+          obtain ⟨b, hb⟩ := hgd hd x
+          rw [ha, hb]
+          show b = a + b - a
+          ring
+        rw [he]
+        exact hi.sub hfi
+      rw [hn, hg, hs]
+      rfl
+  · have hn : partialIntegral volume (fun x => Value.add (f x) (g x)) = none := by
+      apply if_neg
+      rintro ⟨hd, _⟩
+      obtain ⟨r, hr⟩ := hd x
+      have hr' : Value.add (f x) (g x) = some r := hr
+      rw [hx] at hr'
+      cases hr'
+    rw [hn, hs]
+    rfl
+
+/-- A weight as an observation that adds plus a rest: the summand that is the
+rest, wherever it stands in the sum. -/
+structure Apart (w f g : ℝ → Option ℝ) : Prop where
+  equation : ∀ x, w x = Value.add (f x) (g x)
+
+/-- The rest is the second summand. -/
+theorem Apart.right (f g : ℝ → Option ℝ) : Apart (fun x => Value.add (f x) (g x)) f g :=
+  ⟨fun _ => rfl⟩
+
+/-- The rest is the first summand. -/
+theorem Apart.left (f g : ℝ → Option ℝ) : Apart (fun x => Value.add (g x) (f x)) f g :=
+  ⟨fun x => by cases g x <;> cases f x <;> simp [Value.add, add_comm]⟩
+
+/-- The rest is in the first summand. -/
+theorem Apart.inLeft {a f g : ℝ → Option ℝ} (h : Apart a f g) (b : ℝ → Option ℝ) :
+    Apart (fun x => Value.add (a x) (b x)) (fun x => Value.add (f x) (b x)) g :=
+  ⟨fun x => by
+    show Value.add (a x) (b x) = _
+    rw [h.equation]
+    cases f x <;> cases g x <;> cases b x <;> simp [Value.add, add_right_comm]⟩
+
+/-- The rest is in the second summand. -/
+theorem Apart.inRight (a : ℝ → Option ℝ) {b f g : ℝ → Option ℝ} (h : Apart b f g) :
+    Apart (fun x => Value.add (a x) (b x)) (fun x => Value.add (a x) (f x)) g :=
+  ⟨fun x => by
+    show Value.add (a x) (b x) = _
+    rw [h.equation]
+    cases a x <;> cases f x <;> cases g x <;> simp [Value.add, add_assoc]⟩
+
 /-- Between two bounds a missing observation is undefined somewhere. -/
 theorem interval_undefined (swap sl su : Bool) (a b m : Option ℝ) {f v : ℝ → Option ℝ}
     {out : Option ℝ} (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
@@ -1582,6 +1671,24 @@ theorem presentation_mass_pieces {w f : ℝ → Option ℝ} {out : Option ℝ}
     simp only [DensityProgram.density, Value.mul_one_left, hw x]
   rw [he]
   exact h.integral
+
+/-- The mass of a weight that is such an observation plus a rest: the value
+of the observation plus the mass of the rest, for every definedness pattern
+and whether the rest is integrable or not. -/
+theorem presentation_mass_rest {w v f g : ℝ → Option ℝ} {out : Option ℝ}
+    (h : StepSource.Piece f out) (ha : StepSource.Apart v f g) (hw : ∀ x, w x = v x) :
+    massValue (DensityProgram.weight w .lebesgue).presentation =
+      Value.add out (massValue (DensityProgram.weight g .lebesgue).presentation) := by
+  rw [mass_bridge, mass_bridge, DensityProgram.mass, DensityProgram.mass,
+    Model.densityMassValue_eq, Model.densityMassValue_eq]
+  have he : (DensityProgram.weight w .lebesgue).density = fun x => Value.add (f x) (g x) := by
+    funext x
+    simp only [DensityProgram.density, Value.mul_one_left, hw x, ha.equation x]
+  have hg : (DensityProgram.weight g .lebesgue).density = g := by
+    funext x
+    simp only [DensityProgram.density, Value.mul_one_left]
+  rw [he, hg]
+  exact h.add_integral g
 
 /-- The domain of a value under a guard: where the condition exists and holds,
 and the value under it exists. -/

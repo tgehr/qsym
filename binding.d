@@ -231,6 +231,9 @@ private struct IntegralSolution{
 	// normal form of that domain; then the domains of the terms of the
 	// value. The guard may leave the sum with those of the other summands.
 	ScalarDomain[] existing; uint existingAt=uint.max; bool existingGuard,existingHoisted;
+	// The one summand of a sum of observations that is not such a summand:
+	// the rest of the weight, whose observation stays beside their values.
+	uint rest=uint.max;
 	// Then it may be split at the points that are terms: the points, the
 	// certificates that they exist, and the weight so split.
 	uint[] points,pointDomains; uint parted=uint.max;
@@ -10329,6 +10332,49 @@ final class Bindings{
 			}
 			return BoundTerm.init;
 		}
+		// The observations that add leave a weight, whatever its last summand
+		// is: where they exist the sum is integrable exactly where that
+		// summand is, and where one of them is missing the sum is undefined
+		// somewhere. So where every summand but one is such an observation,
+		// the weight has their values plus the observation of the rest, which
+		// is then taken by itself. Used only if that can be observed, and
+		// where no other step applies.
+		BoundTerm integrateRest(BoundTerm t,out IntegralSolution solution,uint depth){
+			auto n=node(t); if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
+			bool sum(uint id){ auto q=nodes[id]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.add&&type(at(id))==scalarType(Sort.real_); }
+			auto whole=solution.from[0]; if(!sum(whole)) return BoundTerm.init;
+			// The summands that are observed, in their order, and the other.
+			uint[] leaves; uint rest=uint.max; bool several;
+			void gather(uint id,uint level){
+				if(summandObserved(t,id,0)){ leaves~=id; return; }
+				if(level<16&&sum(id)){ gather(nodes[id].a,level+1); gather(nodes[id].b,level+1); return; }
+				several|=rest!=uint.max; rest=id;
+			}
+			gather(whole,0);
+			if(several||rest==uint.max||!leaves.length||leaves.length>16) return BoundTerm.init;
+			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(at(rest)));
+			auto apart=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
+			if(!observable(apart,depth+1)) return BoundTerm.init;
+			IntegralSolution[] pieces; size_t next; bool failed;
+			BoundTerm build(uint id){
+				if(next<leaves.length&&leaves[next]==id){
+					++next; IntegralSolution piece; auto value=integrateSummand(t,id,piece,0);
+					if(value==BoundTerm.init) failed=true; else pieces~=piece;
+					return value;
+				}
+				auto q=nodes[id];
+				if(q.a==rest) return build(q.b);
+				if(q.b==rest) return build(q.a);
+				auto a=build(q.a); if(failed) return a;
+				auto b=build(q.b); if(failed) return b;
+				return primitive(arena.add(arena.real_(0),arena.real_(0),true),[a,b]);
+			}
+			auto total=build(whole);
+			if(failed||next!=leaves.length) return BoundTerm.init;
+			auto result=primitive(arena.add(arena.real_(0),arena.real_(0),true),[total,apart]);
+			solution.pieces=pieces; solution.rest=rest; solution.interval=true; solution.piecewise=true; solution.output=result.id;
+			return result;
+		}
 		bool observed(BoundTerm inside,uint depth) @safe {
 			IntegralSolution trial; bool found=integrateSteps(inside,trial)!=BoundTerm.init;
 			if(!found){ trial=IntegralSolution.init; found=integratePolynomials(inside,trial)!=BoundTerm.init; }
@@ -10346,7 +10392,8 @@ final class Bindings{
 			if(!found){ trial=IntegralSolution.init; found=distributeMass(inside,trial,false)!=BoundTerm.init; }
 			if(found||massGuard(inside,depth)!=BoundTerm.init||splitBounds(inside,depth)!=BoundTerm.init||solveMass(inside,depth)!=BoundTerm.init||pointObserved(inside,depth)||
 				multipliedMass(inside,depth)!=BoundTerm.init) return true;
-			trial=IntegralSolution.init; return distributeMass(inside,trial,false,true,uint.max,depth)!=BoundTerm.init;
+			trial=IntegralSolution.init; if(distributeMass(inside,trial,false,true,uint.max,depth)!=BoundTerm.init) return true;
+			trial=IntegralSolution.init; return integrateRest(inside,trial,depth)!=BoundTerm.init;
 		}
 		observable=&observed;
 		bool affineNaturalParts(BoundTerm t,out BoundTerm coefficient,out BoundTerm offset,out BoundTerm index){
@@ -13538,6 +13585,8 @@ final class Bindings{
 							written=late!=BoundTerm.init;
 							if(!written){ apart=IntegralSolution.init; late=distributeMass(at(result.output),apart,true,true); }
 							if(late!=BoundTerm.init){ next=late; rule=BindingRule.distributionMassSpread; extra=cast(uint)integrals.length; integrals~=apart; }
+							// Or the observations that add, beside the rest.
+							else{ solution=IntegralSolution.init; evaluated=integrateRest(at(result.output),solution,0); }
 						}
 					}
 				}
@@ -17054,6 +17103,31 @@ final class Bindings{
 			if(s.lifted!=uint.max){
 				auto casts=liftCasts(whole,&under);enforce(casts.id==s.lifted&&casts.proof.length,"missing casts of a sum of observations");
 				whole=s.lifted;shape="(fun x => "~casts.proof~")";
+			}
+			if(s.rest!=uint.max){
+				// The summands that add, and where the rest stands among them:
+				// at every sum on the way to it, on which side it is.
+				enum src="Distribution.StepSource.";
+				bool leaf(uint id){foreach(piece;s.pieces)if(piece.from[0]==id)return true;return false;}
+				bool holds(uint id){
+					if(id==s.rest)return true;
+					auto n=nodes[id];
+					return !leaf(id)&&n.op==BoundOp.primitive&&arena.view(arena.at(n.data)).op==Op.add&&(holds(n.a)||holds(n.b));
+				}
+				string apart(uint id,out string added){
+					auto n=nodes[id];string unused;
+					enforce(n.op==BoundOp.primitive&&arena.view(arena.at(n.data)).op==Op.add&&!leaf(id),"bad sum of observations beside a rest");
+					if(n.a==s.rest){added=sum(n.b,unused);return "("~src~"Apart.left "~functionAt(n.b)~" "~functionAt(n.a)~")";}
+					if(n.b==s.rest){added=sum(n.a,unused);return "("~src~"Apart.right "~functionAt(n.a)~" "~functionAt(n.b)~")";}
+					if(holds(n.a)){
+						string inner;auto h=apart(n.a,inner),right=sum(n.b,unused);
+						added="("~src~"Piece.add "~inner~" "~right~")";return "("~src~"Apart.inLeft "~h~" "~functionAt(n.b)~")";
+					}
+					auto left=sum(n.a,unused);string inner;auto h=apart(n.b,inner);
+					added="("~src~"Piece.add "~left~" "~inner~")";return "("~src~"Apart.inRight "~functionAt(n.a)~" "~h~")";
+				}
+				string added;auto where=apart(whole,added);enforce(next==s.pieces.length,"missing summand beside a rest");
+				return "Distribution.DensityProgram.presentation_mass_rest (w := "~functionAt(s.from[0])~") "~added~" "~where~" (fun _ => rfl)";
 			}
 			string lift;auto evidence=sum(whole,lift);enforce(next==s.pieces.length,"missing summand");
 			auto mass="Distribution.DensityProgram.presentation_mass_pieces (w := "~functionAt(s.from[0])~") "~evidence~" "~shape;
