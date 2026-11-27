@@ -86,6 +86,48 @@ theorem zero {β : Type} (right : Bool) (token : Option β) (w : ℕ → Option 
           cases right <;> simp [times, hv, Value.mul]
         · simp [finite]
 
+/-- On an unbounded natural sum the domain token is forced even if no
+indicator succeeds. An index or its successor is always a legal exponent. -/
+theorem all_index (r : Option ℝ) (i : ℕ) :
+    (Functions.powRN.apply r (some i)).isSome = r.isSome := power r _ rfl
+
+theorem all_successor (r : Option ℝ) (i : ℕ) :
+    (Functions.powRN.apply r (Functions.addN.apply (some i) (some 1))).isSome = r.isSome :=
+  successor r (some (i+1)) _ rfl i (Nat.lt_succ_self i)
+
+private theorem sum_absent (right : Bool) (w f : ℕ → Option ℝ) (h : (w 0).isSome = false) :
+    value norm (some fun i => times right (w i) (f i)) = none := by
+  apply undefined_term _ _ 0
+  have hw : w 0 = none := Option.not_isSome_iff_eq_none.mp (by simp [h])
+  cases right <;> cases f 0 <;> simp [times, hw, Value.mul]
+
+theorem sum_mask {β : Type} (right : Bool) (token : Option β) (w f : ℕ → Option ℝ)
+    (p : ℕ → Option Bool) (h : ∀ i, (w i).isSome = token.isSome) :
+    value norm (some fun i => times right (w i) (Value.mask (p i) (f i))) =
+      token.bind (fun _ => value norm (some fun i => Value.mask (p i) (times right (w i) (f i)))) := by
+  cases token with
+  | none => exact sum_absent right w _ (h 0)
+  | some t =>
+    apply congrArg (fun rows : ℕ → Option ℝ => value norm (some rows))
+    funext i
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h i)
+    rw [hv]
+    cases right <;> rcases p i with _ | _ | _ <;> cases f i <;> simp [times, Value.mul, Value.mask]
+
+theorem sum_zero {β : Type} (right : Bool) (token : Option β) (w : ℕ → Option ℝ)
+    (h : ∀ i, (w i).isSome = token.isSome) (zero : Option ℝ) (hz : zero = some 0) :
+    value norm (some fun i => times right (w i) zero) = token.bind (fun _ => zero) := by
+  subst zero
+  cases token with
+  | none => exact sum_absent right w _ (h 0)
+  | some t =>
+    trans value norm (some fun _ : ℕ => some (0 : ℝ))
+    · apply congrArg (fun rows : ℕ → Option ℝ => value norm (some rows))
+      funext i
+      obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h i)
+      cases right <;> simp [times, hv, Value.mul]
+    · exact Summation.zero norm norm_zero
+
 end RangeDefined
 
 namespace SelectedRow
