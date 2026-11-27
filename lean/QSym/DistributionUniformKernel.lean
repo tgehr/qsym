@@ -19,7 +19,7 @@ theorem kernelValueAt_uniform_on (body : (ι → Option (D α)) → ι → Optio
 def affineRow (swap : Bool) (seed : Option (D α)) (rate : Option ℝ) (tail : Option (D α)) : Option (D α) :=
   if swap then addValue (scaleValue rate tail) seed else addValue seed (scaleValue rate tail)
 
-private theorem affineRow_missing (swap : Bool) (seed : Option (D α)) (rate : Option ℝ) :
+theorem affineRow_missing (swap : Bool) (seed : Option (D α)) (rate : Option ℝ) :
     affineRow swap seed rate none = none := by
   cases swap <;> simp only [affineRow, scale_none_right, add_none_right] <;> rfl
 
