@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -7197,6 +7197,18 @@ final class Bindings{
 			}
 			return miss;
 		}
+		// A missing zero-initialized row invalidates this call to the strict loop.
+		Result failedEmission(BoundTerm application,uint depth){
+			auto miss=Result(uint.max,uint.max),a=node(application),fn=at(nodes[nodes[a.a].a].a);
+			AffineCall row; if(!affineCall(fn,row)) return miss;
+			auto ctx=context(application),arrow=pool.view(type(fn)),state=push(ctx,arrow.fields[0]);
+			auto zero=distribution(state,BoundOp.distributionZero,[],pool.view(arrow.fields[1]).fields[0]);
+			auto trial=apply(substituteArgument(fn,lambda(zero)),at(a.b)),no=scalar(ctx,arena.boolean(false));
+			auto failed=checkForward(defined(trial),no,depth);
+			if(failed.output!=no.id) return miss;
+			auto target=bottom(ctx,arrow.fields[1]);
+			return Result(target.id,emit(BindingRule.distributionEmissionFailure,application.id,target.id,failed.proof,uint.max,trial.id));
+		}
 		// Explore until a return, a missing test or a repeated state. Only a
 		// complete path contributes guard and transition proofs to the export.
 		Result finiteForward(BoundTerm application,uint depth){
@@ -11712,6 +11724,7 @@ final class Bindings{
 
 			if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.distributionKernel&&steps<budget){
 				auto path=finiteForward(at(result.output),depth);
+				if(path.output==uint.max) path=failedEmission(at(result.output),depth);
 				if(path.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,path.proof);
 					return Result(path.output,uint.max);
@@ -15813,6 +15826,11 @@ final class Bindings{
 		foreach(p;result.proofs){
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.distributionKernelPointwise){ stack~=p.extra; localKernels[p.from]=p.extra; }
+			if(p.rule==BindingRule.distributionEmissionFailure){
+				auto call=nodes[p.from],fn=at(nodes[nodes[call.a].a].a); AffineCall row; enforce(affineCall(fn,row));
+				foreach(id;[row.seed,row.rate,row.input]) stack~=forwardTransition(fn,id).id;
+				stack~=p.extra;
+			}
 			if(p.rule==BindingRule.distributionMovingEmissionMass){
 				auto call=nodes[nodes[p.from].a],fn=at(nodes[nodes[call.a].a].a); AffineCall row; enforce(affineCall(fn,row));
 				stack~=[uniformCapture(fn,nodes[row.seed].a).id,p.extra];
@@ -17519,6 +17537,12 @@ final class Bindings{
 					}else after="(Distribution.Atomic.forward_after_guard "~test~" "~cut~" "~proofName(p.right)~")";
 					proof="Distribution.Atomic.reduce_forward_last_failure "~name(fn.id)~" "~test~(left?" true ":" false ")~
 						cut~" "~proofName(p.left)~" "~after~" (fun _ _ _ => rfl)"; break;
+				}
+				case BindingRule.distributionEmissionFailure:{
+					auto fn=at(nodes[nodes[n.a].a].a); AffineCall row; enforce(affineCall(fn,row));
+					proof="Distribution.Atomic.reduce_emission_first_failure "~(row.swapped?"true ":"false ")~name(fn.id);
+					foreach(id;[row.seed,row.rate,row.input]) proof~=" "~name(forwardTransition(fn,id).id);
+					proof~=" "~name(n.b)~" "~name(p.extra)~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ => rfl)"; break;
 				}
 				case BindingRule.distributionAffineOrder:{
 					auto fn=at(nodes[n.a].a); AffineCall row; enforce(affineCall(fn,row)&&row.swapped);
