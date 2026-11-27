@@ -151,6 +151,49 @@ theorem functionValue_forward_equation (b : Bool) (test : ι → Option Bool) (d
         | some y => exact .inr ⟨y, fun k => (row k x).trans (by rw [t, opposite, choice_recur, n]; rfl)⟩
   exact fun x => (shape.unfold x).trans (row _ x)
 
+/-- One checked guard evaluation chooses a return, a recursive call, or a
+missing result. The argument and the transition both retain strict application. -/
+theorem reduce_forward_at {a b : Binding.Ty} (onTrue : Bool) (known : Option Bool)
+    (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (test : Binding.Expr (a :: Γ) (.scalar .bool)) (done : Binding.Expr (a :: Γ) (.distribution b))
+    (step : Binding.Expr (a :: Γ) a) (arg : Binding.Expr Γ a)
+    (checked : ∀ ξ (ρ : Binding.Env Γ), (arg.eval ξ ρ).bind (fun x => test.eval ξ (ρ.cons (some x))) = known)
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      returnChoice onTrue (test.eval ξ (ρ.cons (some x))) (done.eval ξ (ρ.cons (some x))) ((step.eval ξ (ρ.cons (some x))).bind k))) :
+    let kernel := Binding.Expr.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam src)
+    Binding.Reduction (.app kernel arg) (match known with
+      | none => .constant none
+      | some c => if c == onTrue then .app (.lam done) arg else .app kernel (.app (.lam step) arg)) := by
+  intro kernel
+  apply Binding.Reduction.ofEq
+  intro ξ ρ
+  obtain ⟨value, hk, row⟩ := functionValue_forward_equation onTrue _ _ _ (source ξ ρ)
+  have kv : kernel.eval ξ ρ = some value := hk
+  let get {c : Binding.Ty} (e : Binding.Expr (a :: Γ) c) (x : a.denote) := e.eval ξ (ρ.cons (some x))
+  let i := arg.eval ξ ρ
+  have check : i.bind (get test) = known := checked ξ ρ
+  have head : i.bind value = returnChoice onTrue known (i.bind (get done)) ((i.bind (get step)).bind value) := by
+    rw [← check]
+    cases i with
+    | none => cases onTrue <;> rfl
+    | some x => exact row x
+  cases known with
+  | none =>
+    change (kernel.eval ξ ρ).bind (fun k => i.bind k) = none
+    rw [kv, Option.some_bind, head, choice_none]
+  | some c =>
+    by_cases same : c = onTrue
+    · subst c
+      simp only [beq_self_eq_true, if_true]
+      change (kernel.eval ξ ρ).bind (fun k => i.bind k) = i.bind (get done)
+      rw [kv, Option.some_bind, head, choice_done]
+    · have other : c = !onTrue := by cases c <;> cases onTrue <;> first | rfl | contradiction
+      simp only [beq_iff_eq, same, if_false]
+      change (kernel.eval ξ ρ).bind (fun k => i.bind k) = (kernel.eval ξ ρ).bind (fun k => (i.bind (get step)).bind k)
+      rw [kv, Option.some_bind, head, other, choice_recur]
+      rfl
+
 /-- A branch that returns keeps its full presentation. A forwarding branch
 that stays in its own domain can silently run forever. -/
 theorem functionValue_forward_return (b : Bool) (test : ι → Option Bool)
