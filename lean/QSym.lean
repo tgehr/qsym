@@ -74,6 +74,7 @@ import QSym.DistributionSampledPair
 import QSym.DistributionAtomicPointCharge
 import QSym.DistributionEnumeratedKernel
 import QSym.DistributionReachWeights
+import QSym.DistributionTelescoping
 import QSym.DistributionForwardHalfLine
 import QSym.DistributionForwardPuncture
 import QSym.DistributionForwardIntersection
