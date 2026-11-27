@@ -2568,10 +2568,28 @@ private Case[] cases(){
 	Case("WeightEmptyMissing","massD(weightD(undefined(ℝ→ℝ),zeroD(ℝ)))","ℝ","undefined(ℝ)"),
 	Case("WeightEmptyFunction","weightD(λ(k:ℕ→ℕ).undefined(ℝ),zeroD(ℕ→ℕ))","Distribution(ℕ→ℕ)","Λ(x:ℕ→ℕ). 0"),
 	Case("WeightEmptyLoop","massD(weightD(λ(x:ℝ).undefined(ℝ),μ(d:Distribution(ℝ)).addD(d,d)))","ℝ","0"),
+	Case("BareCompletedLebesgue","μ(d:Distribution(ℝ)).lebesgueD()","Distribution(ℝ)","Λ(x:ℝ). λ[x]"),
+	Case("BareCompletedHole","densityAtD((μ(d:Distribution(ℝ)).Λx. [x≠0]·λ[x]),0)","ℝ","0"),
+	Case("BareCompletedRegular","densityAtD((μ(d:Distribution(ℝ)).Λx. [x≠0]·λ[x]),2)","ℝ","1"),
+	Case("BareCompletedSigned","massD((μ(d:Distribution(ℕ)).scaleD(-2,δ(3))))","ℝ","-2"),
+	Case("BareCompletedNested","massD((μ(d:Distribution(Distribution(ℝ))).δ(Λx.[x≠0]·λ[x])))","ℝ","1"),
+	Case("BareCompletedFunction","massD((μ(d:Distribution(ℕ→ℕ)).δ(λ(n:ℕ).n+1)))","ℝ","1"),
+	Case("BareCompletedType","μ(d:Distribution(Type)).δ(Distribution(ℝ))","Distribution(Type)","δ(Distribution(ℝ))"),
+	Case("BareCompletedSet","μ(d:Distribution(Set(ℝ))).δ({x:ℝ|x≠0})","Distribution(Set(ℝ))","δ({x:ℝ | x≠0})"),
+	Case("BareCompletedSingular","densityAtD((μ(d:Distribution(ℝ)).addD(δ((0:ℝ)),lebesgueD())),0)","ℝ","undefined(ℝ)"),
+	Case("BareCompletedOffAtom","densityAtD((μ(d:Distribution(ℝ)).addD(δ((0:ℝ)),lebesgueD())),1)","ℝ","1"),
+	Case("BareCompletedMissing","defined((μ(d:Distribution(ℕ)).undefined(Distribution(ℕ))))","𝔹","false"),
+	Case("BareCompletedGuard","λ(b:𝔹).defined((μ(d:Distribution(ℝ)).guard(b,lebesgueD())))","𝔹→𝔹","λ(b:𝔹). b"),
+	Case("BareCompletedBranch","λ(b:𝔹).(μ(d:Distribution(ℝ)).if b then (Λx. [x≠0]·λ[x]) else d)","𝔹→Distribution(ℝ)","λ(b:𝔹). Λ(x:ℝ). if b then [x≠0]·λ[x] else 0"),
+	Case("BareCompletedContinuousBranch","densityAtD(((λ(b:𝔹).(μ(d:Distribution(ℝ)).if b then (Λx. [x≠0]·λ[x]) else d))(true)),1)","ℝ","1"),
+	Case("BareCompletedEmptyBranch","massD(((λ(b:𝔹).(μ(d:Distribution(ℝ)).if b then (Λx. [x≠0]·λ[x]) else d))(false)))","ℝ","0"),
+	Case("BareCompletedMixedRetry","λ(b:𝔹).(μ(d:Distribution(ℝ)).if b then scaleD(-3,δ((7:ℝ))) else addD(scaleD(1/2,δ((4:ℝ))),scaleD(1/2,d)))","𝔹→Distribution(ℝ)","λ(b:𝔹). Λ(x:ℝ). if b then -3·δ(7)[x] else δ(4)[x]"),
+	Case("BareCompletedStrictVisit","massD(weightD(λ(n:ℕ).undefined(ℝ),(μ(d:Distribution(ℕ)).scaleD(0,δ(7)))))","ℝ","undefined(ℝ)"),
+	Case("BareCompletedCaptured","λ(g:ℕ→Distribution(ℝ)).(μ(d:Distribution(ℝ)).g(2))","(ℕ→Distribution(ℝ))→Distribution(ℝ)","λ(g:ℕ→Distribution(ℝ)). g(2)"),
 	Case("AffineBodyFair","μ(d:Distribution(ℝ)).scaleD(1/2,addD(δ(3),d))","Distribution(ℝ)","δ((3:ℝ))"),
 	Case("AffineBodyWeight","μ(d:Distribution(ℝ)).Λx. 1/2·(δ(3)[x]+d[x])","Distribution(ℝ)","δ((3:ℝ))"),
 	Case("AffineBodyConstant","μ(d:Distribution(ℝ)).δ(5)","Distribution(ℝ)","δ((5:ℝ))"),
-	Case("AffineBodyConstantPair","μ(d:Distribution(ℝ)).addD(δ(0),δ(1))","Distribution(ℝ)","μ(d:Distribution(ℝ)). Λ(x:ℝ). δ(0)[x]+δ(1)[x]"),
+	Case("AffineBodyConstantPair","μ(d:Distribution(ℝ)).addD(δ(0),δ(1))","Distribution(ℝ)","Λ(x:ℝ). δ(0)[x]+δ(1)[x]"),
 	Case("AffineBodyPartial","μ(d:Distribution(ℝ)).scaleD(1/2,addD(undefined(Distribution(ℝ)),d))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("AffineBodyCapture","λ(x:ℝ).μ(d:Distribution(ℝ)).scaleD(1/2,addD(δ(x),d))","ℝ→Distribution(ℝ)","λ(x:ℝ). δ(x)"),
 	Case("AffineBodyType","μ(d:Distribution(Type)).scaleD(1/2,addD(δ(Distribution(ℝ)),d))","Distribution(Type)","δ(Distribution(ℝ))"),
@@ -3592,7 +3610,9 @@ private void run(string directory){
 				enforce(certificate.indexOf("Atomic.density_constant_dirac_series")>=0,c.name);
 		}
 		if(c.name.indexOf("WeightEmpty")==0&&c.name!="WeightEmptyMissing") enforce(certificate.indexOf("Distribution.weight_zeroValue")>=0,c.name);
-		if(c.name.indexOf("AffineBody")==0) enforce(certificate.indexOf("Distribution.Atomic.fixed_affine")>=0,c.name);
+		if(c.name=="AffineBodyConstant"||c.name=="AffineBodyConstantPair"||c.name=="BareCompletedLebesgue")
+			enforce(certificate.indexOf("Recursion.fixed_unit_first ")>=0,c.name);
+		else if(c.name.indexOf("AffineBody")==0) enforce(certificate.indexOf("Distribution.Atomic.fixed_affine")>=0,c.name);
 		if(c.name.indexOf("RetryVisits")==0){
 			if(c.name=="RetryVisitsEmpty") enforce(certificate.indexOf("Atomic.retry_empty")>=0,c.name);
 			else if(c.name=="RetryVisitsDistinct") enforce(certificate.indexOf("Atomic.retry_zero_point")<0&&text.indexOf("μ")>=0,c.name);
@@ -3849,7 +3869,9 @@ private void run(string directory){
 			enforce((certificate.indexOf("Distribution.Atomic.functionValue_local_source ")>=0)==(c.name=="FlatFixedDistFunction"),c.name);
 		if(c.name.indexOf("ConditionalFix")==0){
 			bool guarded=c.name.indexOf("ConditionalFixGuarded")==0;
-			enforce(certificate.indexOf(guarded?"Distribution.Atomic.fixed_guard_rule ":"Distribution.Atomic.fixed_conditional_rule ")>=0,c.name);
+			bool completed=c.name=="ConditionalFixShift"||c.name=="ConditionalFixFunctionOutcome"||c.name=="ConditionalFixDistributionOutcome";
+			auto lemma=completed?"functionValue_local_source":guarded?"fixed_guard_rule":"fixed_conditional_rule";
+			enforce(certificate.indexOf("Distribution.Atomic."~lemma~" ")>=0,c.name);
 		}
 		if(c.name.indexOf("AtomicRetry")==0) enforce(certificate.indexOf("Distribution.Atomic.fixed_retry")>=0,c.name);
 		if(c.name=="AtomicRetryMass"||c.name=="AtomicRetryDensity")

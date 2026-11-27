@@ -408,6 +408,21 @@ theorem localValue_const (d : Option (D α)) : localValue (fun _ => d) = d := by
 theorem localValue_strict (f : Option (D α) → Option (D α)) (h : f none = none) :
     localValue f = fixedValue (some fun d => f (some d)) := by rw [localValue, h]; rfl
 
+/-- Adding a dummy argument to a bare binder preserves both an exact
+completed return and the zero-based limit on a continuing branch. -/
+theorem functionValue_unit (p : Recursion.Program Unit (D α) (D α))
+    (f : (Unit → Option (D α)) → Option (Unit → Option (D α)))
+    (body : ∀ k, f k = some (fun x => p.eval k x)) :
+    (functionValue (some f)).bind (· ()) = localValue (fun d => p.eval (fun _ => d) ()) := by
+  rw [functionValue_local_source p f (fun x d => p.eval (fun _ => d) x) body (pointwise_unit p) (fun _ => body _)]
+  rfl
+
+theorem functionValue_unit_strict (p : Recursion.Program Unit (D α) (D α))
+    (f : (Unit → Option (D α)) → Option (Unit → Option (D α)))
+    (body : ∀ k, f k = some (fun x => p.eval k x)) (strict : p.eval (fun _ => none) () = none) :
+    (functionValue (some f)).bind (· ()) = fixedValue (some fun d => p.eval (fun _ => some d) ()) :=
+  (functionValue_unit p f body).trans (localValue_strict _ strict)
+
 theorem localValue_choice (f : Option (D α) → Option (D α)) :
     localValue f = Binding.conditionalValue (Binding.definedValue (f none)) (f none)
       (fixedValue (some fun d => f (some d))) := by
