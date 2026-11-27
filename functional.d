@@ -731,7 +731,7 @@ struct FunctionSyntax{
 						return "radiusImageD("~render(b.at(n.a),locals,depth+1,scalarType(Sort.real_))~","~child(n.b)~")";
 					goto case BoundOp.distributionZero;
 				case BoundOp.distributionInverseCover,BoundOp.distributionInversePart:goto case BoundOp.distributionZero;
-				case BoundOp.distributionFixed:{
+				case BoundOp.distributionKernel,BoundOp.distributionFixed:{
 					auto fn=b.at(n.a),name=fresh(locals,b.binderHint(fn).name);
 					return "μ("~name~":"~typeName(b.type(t),locals)~"). "~render(b.at(b.node(fn).a),[name]~locals,depth+1);
 				}

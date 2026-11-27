@@ -2939,26 +2939,37 @@ private Case[] cases(){
 	Case("RefinedDistributionContinuousHole","(λ(y:ℝ).(λ(d:{r:Distribution(ℝ) | (r[y]//λ[y])=0}).(1:ℝ))(Λx.[x≠0]·λ[x]))(0)","ℝ","1"),
 	Case("RefinedDistributionHigherState","μ(f:Distribution(ℝ)→ℝ).λ(d:Distribution(ℝ)).if massD(d)<2 then 7 else f(if 0<massD(d) then d else undefined(Distribution(ℝ)))","Distribution(ℝ)→ℝ","λ(d:{d:Distribution(ℝ) | (∫dx d[x])<2}). (7:ℝ)"),
 	Case("RefinedDistributionDomain","domain(λ(d:{r:Distribution(ℝ) | (∫dx r[x])<2}).(1:ℝ))","Set(Distribution(ℝ))","{d:Distribution(ℝ) | holds((∫dx d[x])<2)}"),
-	Case("RestrictedCallGuardedAtoms","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(guard(n≠5,n))","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n≤2}). δ(n)"),
-	Case("RestrictedCallIndependentTest","λ(h:ℕ→𝔹).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if h(n) then δ(n) else f(guard(h(0),n))","(ℕ→𝔹)→ℕ→Distribution(ℕ)","λ(h:ℕ→𝔹). λ(n:{n:ℕ | h(n)}). δ(n)"),
+	Case("KernelFixDummyRetry","(μ(f:Unit→Distribution(ℕ)).λ(u:Unit).addD(scaleD(1/2,δ(7)),scaleD(1/2,f(u))))(())","Distribution(ℕ)","δ(7)"),
+	Case("KernelFixStateRate","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).addD(scaleD(1/4,δ(n)),scaleD(1/2,f(n))))(8))","ℝ","1/2"),
+	Case("KernelFixMissingInput","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(n))(0 sub 1)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("KernelFixAbsentGuard","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(guard(n≠5,n)))(5))","ℝ","undefined(ℝ)"),
+	Case("KernelFixActiveGuard","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(guard(n≠5,n)))(4))","ℝ","0"),
+	Case("KernelFixContinuousSeed","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then Λx. [x≠0]·λ[x] else f(n))(0),0)","ℝ","0"),
+	Case("KernelFixZeroVisits","massD(weightD(λ(n:ℕ).undefined(ℝ),(μ(f:Unit→Distribution(ℕ)).λ(u:Unit).f(u))(())))","ℝ","0"),
+	Case("KernelFixWeightedVisit","massD(weightD(λ(n:ℕ).undefined(ℝ),(μ(f:Unit→Distribution(ℕ)).λ(u:Unit).addD(scaleD(0,δ(7)),scaleD(1/2,f(u))))(())))","ℝ","undefined(ℝ)"),
+	Case("KernelFixNestedSelf","massD((μ(f:Unit→Distribution(Distribution(ℝ))).λ(u:Unit).f(u))(()))","ℝ","0"),
+	Case("KernelFixFunctionAtom","massD((μ(f:ℕ→Distribution(ℕ→ℕ)).λ(n:ℕ).addD(scaleD(1/2,δ(λ(i:ℕ).i+n)),scaleD(1/2,f(n))))(3))","ℝ","1"),
+	Case("KernelFixMissingRate","defined((μ(f:Unit→Distribution(ℕ)).λ(u:Unit).addD(δ(7),scaleD(undefined(ℝ),f(u))))(()))","𝔹","false"),
+	Case("KernelFixDummyLiteral","(μ(f:Unit→Distribution(ℕ)).λ(u:Unit).addD(scaleD(1/2,δ(7)),scaleD(1/2,f(()))))(())","Distribution(ℕ)","δ(7)"),
+	Case("RestrictedCallGuardedAtoms","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(guard(n≠5,n))","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). if n≤2 then δ(n)[x] else (guard(n≠5,Λ(x:ℕ). 0))[x]"),
+	Case("RestrictedCallIndependentTest","λ(h:ℕ→𝔹).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if h(n) then δ(n) else f(guard(h(0),n))","(ℕ→𝔹)→ℕ→Distribution(ℕ)","λ(h:ℕ→𝔹). λ(n:ℕ). Λ(x:ℕ). if h(n) then δ(n)[x] else (guard(holds(h(0)),Λ(x:ℕ). 0))[x]"),
 	Case("RestrictedCallGuardedLebesgue","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x<0 then lebesgueD() else f(guard(0<x,x)))(-1),0)","ℝ","1"),
 	Case("RestrictedCallSeedMass","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(guard(n≠5,n)))(2))","ℝ","1"),
-	Case("RestrictedCallOutsideMass","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(guard(n≠5,n)))(4))","ℝ","undefined(ℝ)"),
+	Case("RestrictedCallOutsideMass","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(guard(n≠5,n)))(4))","ℝ","0"),
 	Case("RestrictedCallDistBranch","(μ(f:Distribution(ℝ)→ℝ).λ(d:Distribution(ℝ)).if massD(d)<2 then 7 else f(if 0<massD(d) then d else undefined(Distribution(ℝ))))(δ((0:ℝ)))","ℝ","7"),
 	Case("StrictMissingGuardedDist","λ(p:𝔹).guard(p,undefined(Distribution(ℝ)))","𝔹→Distribution(ℝ)","λ(p:𝔹). undefined(Distribution(ℝ))"),
 	Case("StrictMissingGuardedDensity","λ(h:ℕ→𝔹).densityAtD(guard(h(0),undefined(Distribution(ℝ))),0)","(ℕ→𝔹)→ℝ","λ(h:ℕ→𝔹). undefined(ℝ)"),
 	Case("StrictMissingSequencedMass","λ(h:ℕ→ℝ).massD(seq(h(0),undefined(Distribution(ℝ))))","(ℕ→ℝ)→ℝ","λ(h:ℕ→ℝ). undefined(ℝ)"),
 	Case("StrictMissingDiracPair","λ(p:𝔹).massD(δ(((undefined(ℝ),p):ℝ×𝔹)))","𝔹→ℝ","λ(p:𝔹). undefined(ℝ)"),
-	Case("PointwiseFixRestrictedAtoms","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(n)","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n≤2}). δ(n)"),
-	Case("PointwiseFixRestrictedMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k<3 then δ(k) else f(k))(n))","ℕ→ℝ","λ(n:{n:ℕ | n≤2}). (1:ℝ)"),
-	Case("PointwiseFixEmitting","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else addD(δ(n),f(n))","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n≤2}). δ(n)"),
-	Case("PointwiseFixCondition","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if massD(f(n))<1 then δ(n) else δ(0)","ℕ→Distribution(ℕ)","λ(n:ℕ). undefined(Distribution(ℕ))"),
-	Case("PointwiseFixCaptured","λ(h:ℕ→𝔹).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if h(n) then δ(n) else f(n)","(ℕ→𝔹)→ℕ→Distribution(ℕ)","λ(h:ℕ→𝔹). λ(n:{n:ℕ | h(n)}). δ(n)"),
+	Case("PointwiseFixRestrictedAtoms","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(n)","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). if n≤2 then δ(n)[x] else 0"),
+	Case("PointwiseFixRestrictedMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k<3 then δ(k) else f(k))(n))","ℕ→ℝ","λ(n:ℕ). [n≤2]"),
+	Case("PointwiseFixEmitting","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else addD(δ(n),f(n))","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). if n≤2 then δ(n)[x] else (∑(i:ℤ). δ(n)[x])"),
+	Case("PointwiseFixCaptured","λ(h:ℕ→𝔹).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if h(n) then δ(n) else f(n)","(ℕ→𝔹)→ℕ→Distribution(ℕ)","λ(h:ℕ→𝔹). λ(n:ℕ). Λ(x:ℕ). if h(n) then δ(n)[x] else 0"),
 	Case("PointwiseFixDistributionState","(μ(f:Distribution(ℝ)→ℝ).λ(d:Distribution(ℝ)).if massD(d)<2 then 5 else f(d))(δ((3:ℝ)))","ℝ","5"),
 	Case("PointwiseFixDistributionStateOutside","(μ(f:Distribution(ℝ)→ℝ).λ(d:Distribution(ℝ)).if massD(d)<2 then 5 else f(d))(scaleD(2,δ((3:ℝ))))","ℝ","undefined(ℝ)"),
 	Case("PointwiseFixContinuousOutput","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x<0 then lebesgueD() else f(x))(-1),0)","ℝ","1"),
 	Case("PointwiseFixHigherOutcome","massD((μ(f:ℕ→Distribution(ℕ→ℕ)).λ(n:ℕ).if n=0 then δ(λ(j:ℕ).j) else f(n))(0))","ℝ","1"),
-	Case("FlatFixedDistFunction","massD((μ(f:Unit→Distribution(ℝ)).λ(u:Unit).if a<0 then δ((3:ℝ)) else f(u))(()))","ℝ","guard(a<0,(1:ℝ))"),
+	Case("FlatFixedDistFunction","massD((μ(f:Unit→Distribution(ℝ)).λ(u:Unit).if a<0 then δ((3:ℝ)) else f(u))(()))","ℝ","[a<0]"),
 	Case("FlatFixedDistribution","massD(μ(d:Distribution(ℝ)).addD(δ((1:ℝ)),scaleD(1/2,d)))","ℝ","2"),
 	Case("ConditionalFixFamily","(μ(d:Distribution(ℝ)).if 0<a then "~retryHalf~" else "~retryQuarter~")","Distribution(ℝ)","Λ(x:ℝ). if 0<a then 2·δ(1)[x] else 4/3·δ(2)[x]"),
 	Case("ConditionalFixMass","massD((μ(d:Distribution(ℝ)).if 0<a then "~retryHalf~" else "~retryQuarter~"))","ℝ","[0<a]·2+[a≤0]·(4/3)"),
@@ -3466,7 +3477,7 @@ private Case[] cases(){
 	Case("RecursiveDistributionState","(μ(f:Distribution(ℝ)→ℝ).λ(d:Distribution(ℝ)).if massD(d)=1 then 4 else f(δ((0:ℝ))))(scaleD(2,δ((7:ℝ))))","ℝ","4"),
 	Case("RecursiveDistributionOutcome","(μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n=0 then δ(δ((0:ℝ))) else f(n sub 1))(1)","Distribution(Distribution(ℝ))","δ(δ((0:ℝ)))"),
 	Case("RecursiveFunctionOutcome","(μ(f:ℕ→Distribution(ℕ→ℕ)).λ(n:ℕ).if n=0 then δ(λ(k:ℕ).k) else f(n sub 1))(1)","Distribution(ℕ→ℕ)","δ(λ(k:ℕ). k)"),
-	Case("RecursiveDistributionBottom","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(n))(3)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("RecursiveDistributionBottom","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(n))(3)","Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("RecursivePartialArgument","defined((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else f(n sub 1))(0 sub 1))","𝔹","false"),
 	Case("RecursiveAtom","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else massD(δ(f(n sub 1))))(2)","ℝ"),
 	Case("RecursiveConstant","μ(f:ℕ→ℝ).λ(n:ℕ).massD(δ(1))","ℕ→ℝ")
@@ -3769,13 +3780,17 @@ private void run(string directory){
 		if(c.name=="SymbolicRetryDefined"||c.name=="SymbolicRetryPartialRate"||c.name=="SymbolicRetryNegative")
 			enforce(certificate.indexOf("fixed_scaled_parameter ")>=0,c.name);
 		if(c.name.indexOf("RestrictedCall")==0) enforce(certificate.indexOf("Pointwise.restricted ")>=0,c.name);
-		if(c.name.indexOf("PointwiseFix")==0) enforce(certificate.indexOf("Recursion.fixed_pointwise_first ")>=0,c.name);
+		if(c.name.indexOf("PointwiseFix")==0){
+			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
+			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
+		}
+		if(c.name.indexOf("KernelFix")==0) enforce(certificate.indexOf("Distribution.Atomic.functionValue_local_source ")>=0,c.name);
 		if(c.name=="FlatFixedDistFunction"||c.name=="RecursiveDistributionState"||c.name=="DiscountFibreCaptured"){
 			enforce((certificate.indexOf("Recursion.program_unfold ")>=0)==(c.name=="RecursiveDistributionState"),c.name);
 			enforce((certificate.indexOf("theorem body")>=0)==(c.name!="DiscountFibreCaptured"),c.name);
 		}
 		if(c.name=="FlatFixedDistFunction"||c.name=="FlatFixedDistribution")
-			enforce((certificate.indexOf("Recursion.fixed_unit_first")>=0)==(c.name=="FlatFixedDistFunction"),c.name);
+			enforce((certificate.indexOf("Distribution.Atomic.functionValue_local_source ")>=0)==(c.name=="FlatFixedDistFunction"),c.name);
 		if(c.name.indexOf("ConditionalFix")==0){
 			bool guarded=c.name.indexOf("ConditionalFixGuarded")==0;
 			enforce(certificate.indexOf(guarded?"Distribution.Atomic.fixed_guard_rule ":"Distribution.Atomic.fixed_conditional_rule ")>=0,c.name);
@@ -5565,7 +5580,8 @@ private void run(string directory){
 		"Λ(x:ℕ).λ[x]", "Λ(x:ℝ).δ(x)[x]", "Λ(x:ℝ).λ[x]*λ[x]",
 		"λ(d:{q:Distribution(ℝ) | (∫dq q[q])<2}).d", "Λx. ∑(q:ℚ). δ(q)[x]", "Λx. ∑_x δ(x)[x]", "sumD(λ(x:ℝ). δ(x))",
 		"Λ(x:ℝ).δ(2)[y]", "δ(2)=δ(2)", "(δ(2):Distribution(𝔹))",
-			"μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if defined(f(n)) then δ((0:ℝ)) else f(n)",
+			"μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if massD(f(n))<1 then δ(n) else δ(0)",
+		"μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if defined(f(n)) then δ((0:ℝ)) else f(n)",
 		"μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).Λy. massD(f(n))*λ[y]",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).massD(Λ(x:ℝ).f(n)*λ[x])",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).densityAtD(Λ(x:ℝ).f(n)*λ[x],0)"
