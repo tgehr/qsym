@@ -64,19 +64,26 @@ private theorem trackedChain_missing {v : ℕ → Option (D α)} {n : ℕ} (h : 
 theorem limitModel_missing {v : ℕ → Option (D α)} {n : ℕ} (h : v n = none) : limitModel v = none := by
   rw [limitModel, trackedChain_missing h]; rfl
 
-/-- A partial fixed point from the source body's actual finite approximants.
-Retain their order when the set of visits and limiting weights alone do not
-determine how a signed observation of an infinite result converges. -/
+/-- Reify the entire chain. Its order matters for signed observations of infinite results. -/
+def limitValue (v : ℕ → Option (D α)) : Option (D α) :=
+  (trackedChain v).bind fun s => realizeChain (⨆ n, s n) s
+
+theorem limitValue_eq {v : ℕ → Option (D α)} {s : ℕ → Model α} (h : Approximates v s) :
+    limitValue v = realizeChain (⨆ n, s n) s := by
+  rw [limitValue, trackedChain_eq h]; rfl
+
+theorem limitValue_missing {v : ℕ → Option (D α)} {n : ℕ} (h : v n = none) :
+    limitValue v = none := by rw [limitValue, trackedChain_missing h]; rfl
+
+/-- A partial fixed point from the source body's actual finite approximants. -/
 def fixedValue (body : Option (D α → Option (D α))) : Option (D α) :=
-  body.bind fun f => (trackedChain (iterateBody f)).bind fun s => realizeChain (⨆ n, s n) s
+  body.bind fun f => limitValue (iterateBody f)
 
 theorem fixed_chain {f : D α → Option (D α)} {s : ℕ → Model α} (h : Tracks f s) :
-    fixedValue (some f) = realizeChain (⨆ n, s n) s := by
-  simp only [fixedValue, Option.some_bind, trackedChain_eq h]
+    fixedValue (some f) = realizeChain (⨆ n, s n) s := limitValue_eq h
 
 theorem fixed_missing {f : D α → Option (D α)} {n : ℕ} (h : iterateBody f n = none) :
-    fixedValue (some f) = none := by
-  simp only [fixedValue, Option.some_bind, trackedChain_missing h, Option.none_bind]
+    fixedValue (some f) = none := limitValue_missing h
 
 /-- A parameter selects the same body at every approximation. If it is
 missing, the very first application to the zero distribution is missing. -/
@@ -277,7 +284,7 @@ private theorem fixed_unrepresented {f : D α → Option (D α)} {n : ℕ} {d : 
     exact bad _ hm.1
   have noChain : trackedChain (iterateBody f) = none := by
     simpa only [trackedChain, Tracks] using (dif_neg missing : (if h : ∃ s, Tracks f s then some h.choose else none) = none)
-  simp [fixedValue, noChain]
+  simp [fixedValue, limitValue, noChain]
 
 theorem fixed_first_unrepresented {f : D α → Option (D α)}
     (bad : ∀ d k, f .zero = some d → ¬ Represents d k) : fixedValue (some f) = none := by
