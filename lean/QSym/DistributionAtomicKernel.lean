@@ -193,6 +193,33 @@ theorem functionValue_local_source (p : Recursion.Program ι (D α) (D α))
     (hp k (fun _ => k x) x rfl).trans
       (congrFun (Option.some.inj ((body _).symm.trans (substitute (k x)))) x)
 
+/-- A strict recursive program never returns a complete distribution at finite
+depth. Its function value therefore uses the kernel limit at every input. -/
+theorem functionValue_strict (p : Recursion.Program ι (D α) (D α))
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (body : ∀ k, f k = some (fun x => p.eval k x))
+    (missing : ∀ x, p.eval (fun _ => none) x = none) :
+    functionValue (some f) = some (fun x => kernelValueAt (fun k y => p.eval k y) x) := by
+  classical
+  have empty (x : ι) : ((⊥ : ι → Part (D α)) x).toOption = none :=
+    Part.toOption_eq_none_iff.mpr (fun h => h.elim)
+  have first : p.functional ⊥ = ⊥ := by
+    funext x
+    have e := p.toOption_continuous x (⊥ : ι → Part (D α))
+    simp only [empty, missing] at e
+    exact (Part.of_toOption _).symm.trans (congrArg Part.ofOption e)
+  have least : FixedPoint.least p.functional = ⊥ :=
+    le_antisymm (FixedPoint.least_le p.functional first.le) bot_le
+  rw [functionValue, Option.some_bind, Recursion.fixed_program p f body]
+  apply congrArg some
+  funext x
+  have completed : FixedPoint.value p.functional x = none := by
+    unfold FixedPoint.value
+    simpa only [least] using empty x
+  change (FixedPoint.value p.functional x).orElse _ = _
+  simp only [completed, body, Option.some_bind]
+  rfl
+
 theorem localValue_const (d : Option (D α)) : localValue (fun _ => d) = d := by
   cases d with
   | none => exact fixed_missing (n := 1) rfl
