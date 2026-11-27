@@ -183,6 +183,20 @@ theorem reduce_forward_retract {a b : Binding.Ty} (onTrue : Bool)
   · intro ξ ρ x
     cases onTrue <;> rfl
 
+/-- A common normal form for a partial update and its self-composition
+certifies that every reached state stays fixed under the update. -/
+theorem retract_checked (step twice : Binding.Expr (a :: Γ) a) {common : Binding.Expr Γ (.arrow a a)}
+    (again : Binding.Reduction (.lam twice) common) (once : Binding.Reduction (.lam step) common)
+    (compose : ∀ ξ (ρ : Binding.Env Γ) x, twice.eval ξ (ρ.cons (some x)) =
+      (step.eval ξ (ρ.cons (some x))).bind (fun y => step.eval ξ (ρ.cons (some y))))
+    (ξ : Env) (ρ : Binding.Env Γ) (x y) (hit : step.eval ξ (ρ.cons (some x)) = some y) :
+    step.eval ξ (ρ.cons (some y)) = some y := by
+  have same := (Binding.Reduction.sound again ξ ρ).trans (Binding.Reduction.sound once ξ ρ).symm
+  have at_x := congrFun (Option.some.inj same) x
+  change twice.eval ξ (ρ.cons (some x)) = step.eval ξ (ρ.cons (some x)) at at_x
+  rw [compose, hit] at at_x
+  exact at_x
+
 /-- A unit counter reaches its first return at the cut from every input
 below it. Above the cut the program either keeps returning or forwards forever. -/
 theorem functionValue_forward_cut (b pastReturns : Bool) (cut : ℕ) (test : ℕ → Option Bool)
