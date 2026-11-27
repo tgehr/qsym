@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift
 }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
 // Bounds that compete in a guard: whether a third follows a lower and an
@@ -1468,6 +1468,16 @@ final class Bindings{
 		uint start, stride, ratio, mass=uint.max;
 		bool strideLeft,zeroStart,unitStride,parameterized;
 	}
+	/// Recognize either addition order of a positive literal stride and the current input.
+	private bool positiveStride(uint id,out uint stride,out bool left){
+		if(!primitiveOp(id,Op.builtin)||arena.view(arena.at(nodes[id].data)).value!=Builtin.addN) return false;
+		auto add=nodes[id]; left=nodes[add.a].op==BoundOp.scalar;
+		stride=left?add.a:add.b;
+		auto input=nodes[left?add.b:add.a],literal=nodes[stride];
+		if(input.op!=BoundOp.variable||input.data!=0||literal.op!=BoundOp.scalar) return false;
+		auto k=arena.at(literal.data);
+		return arena.sort(k)==Sort.natural&&arena.isNumber(k)&&arena.number(k).re>Rational(0);
+	}
 	private bool naturalShift(uint id,out NatShift shift){
 		auto root=nodes[id]; Rational factor;
 		if(root.op!=BoundOp.distributionAdd) return false;
@@ -1484,19 +1494,51 @@ final class Bindings{
 		if(advance.op!=BoundOp.distributionBind||nodes[advance.a].op!=BoundOp.variable||nodes[advance.a].data!=0||
 			nodes[advance.b].op!=BoundOp.lambda) return false;
 		auto atom=nodes[nodes[advance.b].a];
-		if(atom.op!=BoundOp.distributionDirac||!primitiveOp(atom.a,Op.builtin)) return false;
-		auto add=nodes[atom.a];
-		if(arena.view(arena.at(add.data)).value!=Builtin.addN) return false;
-		shift.strideLeft=nodes[add.a].op==BoundOp.scalar;
-		auto argument=nodes[shift.strideLeft?add.b:add.a];
-		shift.stride=shift.strideLeft?add.a:add.b;
-		auto stride=nodes[shift.stride];
-		if(argument.op!=BoundOp.variable||argument.data!=0||stride.op!=BoundOp.scalar) return false;
-		auto k=arena.at(stride.data);
-		if(arena.sort(k)!=Sort.natural||!arena.isNumber(k)||arena.number(k).re<=Rational(0)) return false;
-		shift.ratio=tail.a; shift.start=emit.a; shift.unitStride=k==arena.natural_(1);
+		if(atom.op!=BoundOp.distributionDirac||!positiveStride(atom.a,shift.stride,shift.strideLeft)) return false;
+		shift.ratio=tail.a; shift.start=emit.a; shift.unitStride=arena.at(nodes[shift.stride].data)==arena.natural_(1);
 		shift.zeroStart=nodes[emit.a].op==BoundOp.scalar&&arena.at(nodes[emit.a].data)==arena.natural_(0);
 		return true;
+	}
+	// A kernel that emits its state and advances it can instead advance the
+	// recursive distribution's atoms. Compare the whole finite unfoldings.
+	private bool naturalKernelShift(BoundTerm fn,out NatShift shift){
+		auto root=nodes[node(fn).a];
+		if(root.op!=BoundOp.distributionAdd) return false;
+		auto seed=nodes[root.a],tail=nodes[root.b];
+		bool captured(uint id){ return !depends(at(id),0)&&!depends(at(id),1); }
+		if(seed.op==BoundOp.distributionScale){
+			if(!captured(seed.a)) return false;
+			shift.mass=seed.a; seed=nodes[seed.b];
+		}
+		if(seed.op!=BoundOp.distributionDirac||nodes[seed.a].op!=BoundOp.variable||nodes[seed.a].data!=0||
+			tail.op!=BoundOp.distributionScale||!captured(tail.a)) return false;
+		auto recur=nodes[tail.b];
+		if(recur.op!=BoundOp.apply||nodes[recur.a].op!=BoundOp.variable||nodes[recur.a].data!=1||
+			!positiveStride(recur.b,shift.stride,shift.strideLeft)) return false;
+		shift.ratio=tail.a;
+		return true;
+	}
+	/// Look through the function position before visiting an applied kernel.
+	/// Other applications can keep the usual observer-first normalization.
+	private bool exposesShift(uint id){
+		auto n=nodes[id];
+		while(n.op==BoundOp.apply||n.op==BoundOp.lambda) n=nodes[n.a];
+		NatShift shift;
+		if(n.op==BoundOp.distributionKernel) return naturalKernelShift(at(nodes[n.a].a),shift);
+		return n.op==BoundOp.distributionFixed&&nodes[n.a].op==BoundOp.lambda&&naturalShift(nodes[n.a].a,shift);
+	}
+	private BoundTerm shiftedKernel(BoundTerm fn,NatShift shift){
+		auto nat=scalarType(Sort.natural),outer=Scope(this,contexts[context(fn).index].parent);
+		auto state=push(outer,nat),local=push(state,pool.distribution(nat)),point=push(local,nat);
+		BoundTerm[] env=[variable(local,1),bottom(local,type(fn))];
+		foreach(i;0..depth(outer)) env~=variable(local,i+2);
+		auto seed=substitute(at(nodes[node(fn).a].a),local,env),rate=substitute(at(shift.ratio),local,env);
+		auto k=arena.at(nodes[shift.stride].data),stride=scalar(point,k),x=variable(point,0);
+		auto next=primitive(arena.call(Builtin.addN,[k,k]),shift.strideLeft?[stride,x]:[x,stride]);
+		auto push_=lambda(distribution(point,BoundOp.distributionDirac,[next]));
+		auto move=distribution(local,BoundOp.distributionBind,[variable(local,0),push_]);
+		auto tail=distribution(local,BoundOp.distributionScale,[rate,move]);
+		return inheritHint(fn,lambda(distributionFixed(lambda(distribution(local,BoundOp.distributionAdd,[seed,tail])))));
 	}
 	private struct MomentPolynomial {
 		Rational[] coefficients;
@@ -1817,6 +1859,9 @@ final class Bindings{
 		enforce(continuity(at(n.a))!=Continuity.unsupported,"recursive dependency crosses an operation without a continuity certificate");
 		checkProgram(at(n.a));
 		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
+			NatShift shift;
+			if(naturalKernelShift(body,shift))
+				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			string witness;
 			if(pointwiseCalls(n.a,witness)||v.fields[0]==pool.primitive(TypeKind.unit)){
 				auto local=localKernelBody(body);
@@ -10445,9 +10490,14 @@ final class Bindings{
 				}
 			}
 			if(steps<budget&&n.op==BoundOp.distributionKernel){
-				auto fn=at(nodes[n.a].a),local=localKernelBody(fn);
-				auto target=inheritHint(fn,lambda(localKernelResult(local)));
-				auto proof=emit(BindingRule.distributionKernelPointwise,t.id,target.id,uint.max,uint.max,local.id);
+				auto fn=at(nodes[n.a].a); NatShift shift; BoundTerm target; uint proof;
+				if(naturalKernelShift(fn,shift)){
+					target=shiftedKernel(fn,shift);
+					proof=emit(BindingRule.distributionKernelShift,t.id,target.id);
+				}else{
+					auto local=localKernelBody(fn); target=inheritHint(fn,lambda(localKernelResult(local)));
+					proof=emit(BindingRule.distributionKernelPointwise,t.id,target.id,uint.max,uint.max,local.id);
+				}
 				++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 				return Result(target.id,uint.max);
 			}
@@ -10586,6 +10636,29 @@ final class Bindings{
 				uint witness=uint.max,fibreWitness=uint.max;
 				if(target==BoundTerm.init){
 					target=countdownObservation(t,scalarDomains,fibres,rule,witness,fibreWitness);
+				}
+				// Expose a kernel application before simplifying its observers. In
+				// particular a partial probe must retain its original pole witness.
+				if(target==BoundTerm.init&&n.op==BoundOp.distributionMass){
+					uint[] ops; auto head=observationInput(n.a,ops);
+					if(nodes[head].op==BoundOp.apply&&exposesShift(head)){
+						auto solved=visit(at(head),depth+1);
+						if(nodes[solved.output].op==BoundOp.distributionFixed){
+							auto ctx=context(t);
+							foreach_reverse(id;ops){
+								auto op=nodes[id]; bool weight=op.op==BoundOp.distributionWeight;
+								auto fn=at(weight?op.a:op.b),d=at(solved.output);
+								auto rebuilt=distribution(ctx,op.op,weight?[fn,d]:[d,fn]);
+								auto unchanged=emit(BindingRule.refl,fn.id,fn.id);
+								solved=Result(rebuilt.id,emit(BindingRule.congr,id,rebuilt.id,
+									weight?unchanged:solved.proof,weight?solved.proof:unchanged));
+							}
+							auto rebuilt=distribution(ctx,n.op,[at(solved.output)]);
+							auto proof=emit(BindingRule.congr,t.id,rebuilt.id,solved.proof);
+							chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+							return Result(rebuilt.id,uint.max);
+						}
+					}
 				}
 				if(target!=BoundTerm.init){
 					++steps;
@@ -16530,6 +16603,17 @@ final class Bindings{
 				case BindingRule.fixedApp:
 					proof=".ofEq (fun ξ ρ => Binding.Expr.eval_unroll_app "~name(n.a)~" "~name(nodes[nodes[n.a].a].a)~" "~name(n.b)~
 						" ξ ρ (fixed"~to!string(n.a)~dimArg~" γ ξ ρ) (unroll"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
+				case BindingRule.distributionKernelShift:{
+					auto fn=at(nodes[n.a].a); NatShift shift; enforce(naturalKernelShift(fn,shift));
+					auto env="(Binding.Env.cons (a := .scalar .natural) (some 0) (Binding.Env.cons (a := "~leanType(type(fn))~") none ρ))";
+					string capture(uint id){ return "(fun ξ ρ => "~name(id)~".eval ξ "~env~")"; }
+					auto w=shift.mass==uint.max?"(fun _ _ => some 1)":capture(shift.mass);
+					auto row=nodes[nodes[nodes[p.to].a].a].a;
+					proof="Distribution.Atomic.reduce_function_shift "~name(fn.id)~" "~name(row)~
+						(shift.mass==uint.max?" false ":" true ")~(shift.strideLeft?"true ":"false ")~to!string(arena.number(arena.at(nodes[shift.stride].data)).re.numerator)~
+						" "~w~" "~capture(shift.ratio)~" (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)";
+					break;
+				}
 				case BindingRule.distributionKernelPointwise:proof=".ofEq (kernel"~to!string(p.from)~dimArg~" γ)"; break;
 				case BindingRule.fixedUnitFirst,BindingRule.fixedPointwiseFirst:proof=".ofEq (first"~to!string(p.from)~dimArg~" γ)"; break;
 				case BindingRule.fixedConstant:

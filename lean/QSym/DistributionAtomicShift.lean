@@ -40,6 +40,52 @@ theorem functionValue_shift (weighted left : Bool) (w r : Option ℝ) (stride : 
   intro k
   simpa only [input, Option.some_bind] using source k
 
+/-- Keep the two fixed-point operators opaque to conversion in an exported
+proof. The certificate identifies only the source application and one row. -/
+theorem functionValue_shift_source (weighted left : Bool) (w r : Option ℝ) (stride : ℕ)
+    (f : (ℕ → Option (D ℕ)) → Option (ℕ → Option (D ℕ))) (row : ℕ → D ℕ → Option (D ℕ))
+    (source : ∀ k, f k = some (fun x => addValue (shiftEmission weighted w (some x))
+      (scaleValue r ((shiftInput left stride x).bind k))))
+    (output : ∀ x d, row x d = shiftBody weighted left w r (some x) stride d) :
+    functionValue (some f) = some (fun x => fixedValue (some (row x))) :=
+  (functionValue_shift weighted left w r stride source).trans
+    (congrArg some (funext fun x => congrArg (fun g => fixedValue (some g)) (funext fun d => (output x d).symm)))
+
+section
+local notation "NatDist" => Binding.Ty.distribution (Binding.Ty.scalar QSym.Ty.natural)
+local notation "NatKernel" => Binding.Ty.arrow (Binding.Ty.scalar QSym.Ty.natural) NatDist
+
+-- Abstract the two semantic operators while aligning binders. This lets the
+-- kernel reduce Expr.eval without unfolding either fixed-point construction.
+private theorem reduce_function_rows {a b : Binding.Ty} (src : Binding.Expr (.arrow a b :: Γ) (.arrow a b))
+    (row : Binding.Expr (b :: a :: Γ) b)
+    (fixFunction : Option ((a.denote → Option b.denote) → Option (a.denote → Option b.denote)) →
+      Option (a.denote → Option b.denote))
+    (fixRow : Option (b.denote → Option b.denote) → Option b.denote)
+    (h : ∀ ξ (ρ : Binding.Env Γ), fixFunction (some fun k => src.eval ξ (ρ.cons (some k))) =
+      some (fun x => fixRow (some fun d => row.eval ξ (Binding.Env.cons (a := b) (some d)
+        (Binding.Env.cons (a := a) (some x) ρ))))) :
+    Binding.Reduction (.unary (a := .arrow (.arrow a b) (.arrow a b)) (b := .arrow a b) fixFunction (.lam src))
+      (.lam (.unary (a := .arrow b b) (b := b) fixRow (.lam row))) := .ofEq h
+
+set_option maxHeartbeats 1600000 in
+theorem reduce_function_shift (src : Binding.Expr (NatKernel :: Γ) NatKernel)
+    (row : Binding.Expr (NatDist :: .scalar .natural :: Γ) NatDist)
+    (weighted left : Bool) (stride : ℕ) (w r : Env → Binding.Env Γ → Option ℝ)
+    (input : ∀ ξ ρ k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      addValue (shiftEmission weighted (w ξ ρ) (some x)) (scaleValue (r ξ ρ) ((shiftInput left stride x).bind k))))
+    (output : ∀ ξ (ρ : Binding.Env Γ) x d,
+      row.eval ξ (Binding.Env.cons (a := NatDist) (some d) (Binding.Env.cons (a := .scalar .natural) (some x) ρ)) =
+        shiftBody weighted left (w ξ ρ) (r ξ ρ) (some x) stride d) :
+    Binding.Reduction (.unary (a := .arrow NatKernel NatKernel) (b := NatKernel) functionValue (.lam src))
+      (.lam (.unary (a := .arrow NatDist NatDist) (b := NatDist) fixedValue (.lam row))) :=
+  reduce_function_rows src row functionValue fixedValue fun ξ ρ =>
+    functionValue_shift_source weighted left (w ξ ρ) (r ξ ρ) stride
+      (fun k => src.eval ξ (ρ.cons (some k)))
+      (fun x d => row.eval ξ (Binding.Env.cons (a := NatDist) (some d) (Binding.Env.cons (a := .scalar .natural) (some x) ρ)))
+      (input ξ ρ) (output ξ ρ)
+end
+
 def ShiftIndex (a : Option ℕ) (stride : ℕ) (index : ℕ → Option ℕ) : Prop :=
   ∀ i, index i = a.map (fun v => v+i*stride)
 
