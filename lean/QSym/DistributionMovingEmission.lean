@@ -1,4 +1,5 @@
 import QSym.DistributionKernelObservation
+import QSym.DistributionEmissionFailure
 
 /-! Total mass for moving atoms with arbitrary captured emission and
 continuation coefficients. -/
