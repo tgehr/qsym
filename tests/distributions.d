@@ -3721,7 +3721,7 @@ private Case[] cases(){
 	Case("DecreasingPairExitMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0))","ℝ","1"),
 	Case("DecreasingPairExitShifted","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(4))","ℝ","1"),
 	Case("DecreasingPairExitScaled","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((2/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(0))","ℝ","2"),
-	Case("DecreasingPairDifferentTail","∑(i:ℕ).((i+1)⁻¹*(i+3)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((i+1)⁻¹·(i+3)⁻¹:ℝ)"),
+	Case("DecreasingPairDifferentTail","∑(i:ℕ).((i+1)⁻¹*(i+3)⁻¹:ℝ)","ℝ","3/4"),
 	Case("DecreasingPairHarmonic","∑(i:ℕ).((i+1)⁻¹:ℝ)","ℝ","∑(i:ℕ). ((i+1)⁻¹:ℝ)"),
 	Case("DecreasingPairLateFault","∑(i:ℕ).guard(i≠4,((i+1)⁻¹*(i+2)⁻¹:ℝ))","ℝ","undefined(ℝ)"),
 	Case("DecreasingPairSameSamples","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℝ)+[i=4]·1","ℝ","2"),
@@ -3760,10 +3760,28 @@ private Case[] cases(){
 	Case("ExactPairReal","∑(i:ℕ).(3*(i+8/5)⁻¹*(i+13/5)⁻¹:ℝ)","ℝ","15/8"),
 	Case("ExactPairThird","∑(i:ℕ).((i+4/3)⁻¹*(i+1/3)⁻¹:ℚ)","ℚ","3"),
 	Case("ExactPairProduct","∑(i:ℕ).(((i+1/4)*(i+5/4))⁻¹:ℚ)","ℚ","4"),
-	Case("ExactPairNonAdjacent","∑(i:ℕ).((i+1/2)⁻¹*(i+7/2)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+1/2)⁻¹·(i+7/2)⁻¹"),
+	Case("ExactPairNonAdjacent","∑(i:ℕ).((i+1/2)⁻¹*(i+7/2)⁻¹:ℚ)","ℚ","46/45"),
 	Case("ExactPairHole","∑(i:ℕ).(guard(i≠7,(i+1/3)⁻¹*(i+4/3)⁻¹):ℚ)","ℚ","undefined(ℚ)"),
 	Case("ExactPairMaskedLate","∑(i:ℕ).([i<10]*(i+1/2)⁻¹*(i+3/2)⁻¹:ℚ)","ℚ","40/21"),
 	Case("ExactPairChangedLate","∑(i:ℕ).((i+1/2)⁻¹*(i+3/2)⁻¹+[i=3]:ℚ)","ℚ","3"),
+	Case("GapPairNatural","∑(i:ℕ).((i+1)⁻¹*(i+3)⁻¹:ℝ)","ℝ","3/4"),
+	Case("GapPairThree","∑(i:ℕ).((i+1)⁻¹*(i+4)⁻¹:ℚ)","ℚ","11/18"),
+	Case("GapPairScaled","∑(i:ℕ).(4*(i+2)⁻¹*(i+5)⁻¹:ℚ)","ℚ","13/9"),
+	Case("GapPairSwapped","∑(i:ℕ).((i+5)⁻¹*(-2)*(i+2)⁻¹:ℝ)","ℝ","-13/18"),
+	Case("GapPairHalf","∑(i:ℕ).((i+1/2)⁻¹*(i+7/2)⁻¹:ℚ)","ℚ","46/45"),
+	Case("GapPairShift","∑(i:ℕ).((i+3/2)⁻¹*(i+7/2)⁻¹:ℝ)","ℝ","8/15"),
+	Case("GapPairProduct","∑(i:ℕ).(((i+1)*(i+5))⁻¹:ℚ)","ℚ","25/48"),
+	Case("GapPairExplicitReal","∑(i:ℕ).(((i:ℝ)+1)⁻¹*((i:ℝ)+4)⁻¹:ℝ)","ℝ","11/18"),
+	Case("GapPairZero","∑(i:ℕ).(0*(i+2)⁻¹*(i+5)⁻¹:ℚ)","ℚ","0"),
+	Case("GapPairHole","∑(i:ℕ).(guard(i≠4,(i+1)⁻¹*(i+4)⁻¹):ℚ)","ℚ","undefined(ℚ)"),
+	Case("GapPairChangedLater","∑(i:ℕ).((i+1)⁻¹*(i+4)⁻¹+[i=7]:ℚ)","ℚ","29/18"),
+	Case("GapPairFakeSamples","∑(i:ℕ).([i<3]*(i+1)⁻¹*(i+3)⁻¹:ℚ)","ℚ","21/40"),
+	Case("GapPairHarmonic","∑(i:ℕ).((i+1)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+1)⁻¹"),
+	Case("GapPairNonintegral","∑(i:ℕ).((i+1)⁻¹*(i+5/2)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+1)⁻¹·(i+5/2)⁻¹"),
+	Case("GapPairCoincident","∑(i:ℕ).((i+1)⁻¹*(i+1)⁻¹:ℚ)","ℚ","∑(i:ℕ). ((i+1)⁻¹)^2"),
+	Case("GapPairSingularity","∑(i:ℕ).((i-3:ℚ)⁻¹*(i+2)⁻¹:ℚ)","ℚ","∑(i:ℕ). (i+2)⁻¹·(i-3)⁻¹"),
+	Case("GapPairBillion","∑(i:ℕ).((i+1)⁻¹*(i+1000000001)⁻¹:ℚ)","ℚ","∑(i:ℕ). [i<1000000000]·(1/1000000000·(i+1)⁻¹)"),
+	Case("GapPairWide","∑(i:ℕ).((i+1)⁻¹*(i+33)⁻¹:ℚ)","ℚ","586061125622639/4620913692595200"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4454,6 +4472,8 @@ private void run(string directory){
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
 		import std.string:indexOf;
+		if(c.name=="GapPairNatural"||c.name=="GapPairBillion")
+			enforce(certificate.indexOf(c.name=="GapPairNatural"?"Summation.match_rational_shift ":"Summation.match_rational_shift_Q ")>=0,c.name);
 		if(c.name=="PositiveBoundFractionSum"||c.name=="PositiveBoundSignedSum")
 			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")

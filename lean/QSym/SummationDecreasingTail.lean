@@ -21,23 +21,26 @@ theorem decreasing_tail (f : ℕ → Option ℝ) (g : ℕ → ℝ) (l c : ℝ)
   simpa only [norm_mul, Real.norm_eq_abs, abs_of_nonneg (nonneg _)] using
     sum.summable.mul_left ‖c‖
 
+theorem reciprocal_tail_step (a : ℝ) (ha : 0 < a) (n : ℕ) :
+    (((n+1 : ℕ) : ℝ) + a)⁻¹ ≤ ((n : ℝ) + a)⁻¹ := by
+  apply inv_anti₀ (add_pos_of_nonneg_of_pos (Nat.cast_nonneg n) ha)
+  exact add_le_add_right (by exact_mod_cast Nat.le_succ n) _
+
+theorem reciprocal_tail_limit (a : ℝ) : Tendsto (fun n : ℕ => ((n : ℝ) + a)⁻¹) atTop (𝓝 0) :=
+  tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add (tendsto_const_nhds (x := a)))
+
 theorem reciprocal_pair (f : ℕ → Option ℝ) (a c : ℝ) (ha : 0 < a)
     (row : ∀ n, f n = some (c * ((n : ℝ) + a)⁻¹ * ((n : ℝ) + a + 1)⁻¹)) :
     value norm (some f) = some (c * a⁻¹) := by
   let g := fun n : ℕ => ((n : ℝ) + a)⁻¹
   have pos (n : ℕ) : 0 < (n : ℝ) + a := add_pos_of_nonneg_of_pos (Nat.cast_nonneg n) ha
-  have decr (n : ℕ) : g (n+1) ≤ g n := by
-    apply inv_anti₀ (pos n)
-    exact add_le_add_right (by exact_mod_cast Nat.le_succ n) _
-  have limit : Tendsto g atTop (𝓝 0) :=
-    tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add (tendsto_const_nhds (x := a)))
   have difference (n : ℕ) : f n = some (c * (g n - g (n+1))) := by
     rw [row]
     congr 1
     dsimp [g]
     rw [Nat.cast_succ, add_right_comm (n : ℝ) 1 a]
     field_simp [(pos n).ne', (show 0 < (n : ℝ) + a + 1 by linarith [pos n]).ne']
-  simpa [g] using decreasing_tail f g 0 c decr limit difference
+  simpa [g] using decreasing_tail f g 0 c (reciprocal_tail_step a ha) (reciprocal_tail_limit a) difference
 
 /-- A rational-valued series has the same value whenever its real image
 converges absolutely to a rational. -/
@@ -103,19 +106,22 @@ def rationalPairRow (a b c : ℚ) (n : ℕ) : Option ℚ :=
   let inverse := fun k => Functions.invQ.apply (Functions.addQ.apply i (some k))
   Functions.mulQ.apply (Functions.mulQ.apply (some c) (inverse a)) (inverse b)
 
+theorem rationalPairRow_some (a b c : ℚ) (n : ℕ) (ha : 0 < a) (hb : 0 < b) :
+    rationalPairRow a b c n = some (c * ((n : ℚ)+a)⁻¹ * ((n : ℚ)+b)⁻¹) := by
+  have p : 0 < (n : ℚ) + a := add_pos_of_nonneg_of_pos (Nat.cast_nonneg _) ha
+  have q : 0 < (n : ℚ) + b := add_pos_of_nonneg_of_pos (Nat.cast_nonneg _) hb
+  simp [rationalPairRow, Functions.castZQ, Functions.castNZ, Functions.invQ,
+    Functions.addQ, Functions.mulQ, Function1.apply, Function2.apply, p.ne', q.ne']
+
 theorem rationalPairRow_cast (a b c : ℚ) (n : ℕ) (pos : 0 < a) (succ : b = a + 1) :
     Functions.castQR.apply (rationalPairRow a b c n) =
       reciprocalPairRow (some (a : ℝ)) (some (c : ℝ)) (some n) := by
   subst b
-  have p : 0 < (n : ℚ) + a := add_pos_of_nonneg_of_pos (Nat.cast_nonneg _) pos
-  have q : 0 < (n : ℚ) + (a+1) := by linarith
-  have r : 0 < (n : ℝ) + a := by exact_mod_cast p
-  have s : 0 < (n : ℝ) + a + 1 := by linarith
-  simp [rationalPairRow, reciprocalPairRow, realIndexN, realIndexZ, Functions.castNZ,
-    Functions.castZQ, Functions.castQR, Functions.invQ, Functions.addQ, Functions.mulQ,
-    Function1.apply, Function2.apply, Value.add, Value.mul, Value.inv, p.ne', q.ne', r.ne', s.ne', add_assoc]
-  left
-  ring
+  have p : 0 < (n : ℝ) + a := add_pos_of_nonneg_of_pos (Nat.cast_nonneg _) (by exact_mod_cast pos)
+  have q : 0 < (n : ℝ) + a + 1 := by linarith
+  rw [rationalPairRow_some a (a+1) c n pos (by linarith)]
+  simp [reciprocalPairRow, realIndexN, realIndexZ, Functions.castNZ, Functions.castZQ, Functions.castQR,
+    Function1.apply, Value.add, Value.mul, Value.inv, p.ne', q.ne', ← _root_.add_assoc]
 
 theorem match_rational_pair (f : ℕ → Option ℝ) (output : Option ℝ) (a b c v : ℚ)
     (pos : 0 < a) (succ : b = a + 1) (answer : c * a⁻¹ = v) (out : output = some (v : ℝ))
