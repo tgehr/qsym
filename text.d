@@ -90,7 +90,7 @@ struct Syntax{
 	/// Prints without scalar injections. Reparse and simplify to recover the
 	/// normal form; the spelling need not retain a redundant original sort.
 	string format(Arena a,Term root){
-		struct Piece{ string text; uint precedence=100; bool negative,iverson; string indicatorConjunct; bool liftedProduct,coefficient,lowerVariable; }
+		struct Piece{ string text; uint precedence=100; bool negative,iverson; string indicatorConjunct; bool liftedProduct,coefficient,lowerVariable,reciprocal; }
 		Piece[] memo=new Piece[a.length];
 		bool[] symbolic=new bool[a.length],exactSyntax=new bool[a.length];
 		string render(Piece p,uint precedence=0,bool magnitude=false){
@@ -194,10 +194,13 @@ struct Syntax{
 			}
 			auto l=memo[n.a],r=memo[n.b];
 			bool coefficient=l.coefficient||r.coefficient,lower=l.lowerVariable||r.lowerVariable;
-			if(l.liftedProduct||r.liftedProduct||coefficient&&lower&&
+			// A narrowed product can reassociate several denominators on reparse.
+			// Use the existing factor order across both sides of that product.
+			bool reciprocal=l.reciprocal||r.reciprocal;
+			if(l.liftedProduct||r.liftedProduct||l.reciprocal&&r.reciprocal||coefficient&&lower&&
 				(exactProduct(a.view(uncast(n.a)))||exactProduct(a.view(uncast(n.b))))){
 				auto canonical=mixedProduct(n);
-				if(canonical.text.length){ canonical.coefficient=coefficient; canonical.lowerVariable=lower; return canonical; }
+				if(canonical.text.length){ canonical.coefficient=coefficient; canonical.lowerVariable=lower; canonical.reciprocal=reciprocal; return canonical; }
 			}
 			bool unit(uint id){ return n.sort!=Sort.natural&&a.isNumber(a.at(id))&&(a.number(a.at(id)).one||(-a.number(a.at(id))).one); }
 			if(unit(n.a)){ r.negative=(-a.number(a.at(n.a))).one!=r.negative; return r; }
@@ -205,7 +208,7 @@ struct Syntax{
 			pair(n.a,n.b,l,r);
 			auto v=a.view(a.at(n.b));
 			auto strict=v.op==Op.mul||v.op==Op.builtin&&(v.value==Builtin.mulN||v.value==Builtin.mulZ||v.value==Builtin.mulQ);
-			return Piece(render(l,70,true)~"·"~render(r,strict?70:71,true),70,l.negative!=r.negative,false,"",false,coefficient,lower);
+			return Piece(render(l,70,true)~"·"~render(r,strict?70:71,true),70,l.negative!=r.negative,false,"",false,coefficient,lower,reciprocal);
 		}
 		Operand[] ordered(Term t,Op op){
 			auto es=a.multisetTerms(a.multiset(t,op));
@@ -439,7 +442,7 @@ struct Syntax{
 					// Keep partial natural subtraction grouped when it occurs in a sum.
 					else if(f==Builtin.subN) p=Piece(arg(n.a,60)~" sub "~arg(n.b,61),59);
 					else if(code=="mulN"||code=="mulZ"||code=="mulQ") p=product(n);
-					else if(f==Builtin.invQ) p=Piece(arg(n.a,91)~"⁻¹",90);
+					else if(f==Builtin.invQ){ p=Piece(arg(n.a,91)~"⁻¹",90); p.reciprocal=true; }
 					else if(code=="nonzeroN"||code=="nonzeroZ"||code=="nonzeroQ") p=zeroComparison(a.at(n.a),"≠");
 					else if(code=="ltN"||code=="ltZ"||code=="ltQ") p=comparison(n.a,n.b,"<");
 					else if(code=="leN"||code=="leZ"||code=="leQ") p=comparison(n.a,n.b,"≤");
