@@ -232,6 +232,16 @@ theorem forward_above_hole (x : ℕ) (hx : 2 < x) : forward.bind (· x) = zeroVa
   | succ n ih =>
     simpa [followInput, stopAtTwo, Nat.ne_of_gt hx] using ih (x+1) (Nat.lt_succ_of_lt hx)
 
+-- Computing the whole domain also covers every starting point in one theorem.
+theorem forward_cut : forward = some (fun x => if 2 < x then zeroValue else none) :=
+  functionValue_forward_nat_puncture 2 (next := stopAtTwo) (fun _ => rfl) (fun _ => rfl)
+
+#qsym_check_axioms followInput_guarded
+#qsym_check_axioms functionValue_forward_guarded
+#qsym_check_axioms functionValue_forward_nat_guard
+#qsym_check_axioms functionValue_forward_last_failure
+#qsym_check_axioms functionValue_forward_cofinal_failure
+#qsym_check_axioms forward_cut
 #qsym_check_axioms functionValue_forward
 #qsym_check_axioms functionValue_forward_total
 #qsym_check_axioms functionValue_forward_wellFounded
