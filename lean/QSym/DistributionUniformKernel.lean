@@ -29,7 +29,7 @@ private theorem affineRow_bind (swap : Bool) (seed : Option (D α)) (rate : Opti
   | none => exact affineRow_missing swap seed rate
   | some _ => rfl
 
-private theorem functionValue_affine_kernel (swap : Bool) (seed : ι → Option (D α)) (rate : ι → Option ℝ)
+theorem functionValue_affine_kernel (swap : Bool) (seed : ι → Option (D α)) (rate : ι → Option ℝ)
     (next : ι → Option ι) {f : (ι → Option (D α)) → Option (ι → Option (D α))}
     (source : ∀ k, f k = some (fun x => affineRow swap (seed x) (rate x) ((next x).bind k))) :
     functionValue (some f) = some (fun x => kernelValueAt (fun k y => affineRow swap (seed y) (rate y) ((next y).bind k)) x) := by

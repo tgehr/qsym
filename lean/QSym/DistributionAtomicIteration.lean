@@ -273,24 +273,23 @@ theorem fixed_add_tail (swap : Bool) {r : Option ℝ} (q : ℚ) (hr : r = some (
 
 /-- A strictly scaled negative term has no presentation in the nonnegative
 atomic model, even when its argument has zero mass. -/
-private theorem fixed_unrepresented {f : D α → Option (D α)} {n : ℕ} {d : D α}
-    (hn : iterateBody f n = some d) (bad : ∀ k, ¬ Represents d k) :
-    fixedValue (some f) = none := by
+theorem limitValue_unrepresented {v : ℕ → Option (D α)} {n : ℕ} {d : D α}
+    (hn : v n = some d) (bad : ∀ k, ¬ Represents d k) : limitValue v = none := by
   classical
-  have missing : ¬ ∃ s, Tracks f s := by
+  have missing : ¬ ∃ s, Approximates v s := by
     rintro ⟨s, hs⟩
     obtain ⟨e, he, hm⟩ := hs.2 n
     cases Option.some.inj (he.symm.trans hn)
     exact bad _ hm.1
-  have noChain : trackedChain (iterateBody f) = none := by
-    simpa only [trackedChain, Tracks] using (dif_neg missing : (if h : ∃ s, Tracks f s then some h.choose else none) = none)
-  simp [fixedValue, limitValue, noChain]
+  have noChain : trackedChain v = none := by
+    simpa only [trackedChain] using (dif_neg missing : (if h : ∃ s, Approximates v s then some h.choose else none) = none)
+  simp [limitValue, noChain]
 
 theorem fixed_first_unrepresented {f : D α → Option (D α)}
     (bad : ∀ d k, f .zero = some d → ¬ Represents d k) : fixedValue (some f) = none := by
   cases first : f .zero with
   | none => exact fixed_missing (n := 1) first
-  | some d => exact fixed_unrepresented (n := 1) first (fun k => bad d k first)
+  | some d => exact limitValue_unrepresented (v := iterateBody f) (n := 1) first (fun k => bad d k first)
 
 /-- Identifying the source coefficient with a parameter leaves its domain
 to the actual iteration, including a missing or negative coefficient. -/
@@ -325,7 +324,7 @@ theorem fixed_scaled_parameter (swap : Bool) (r : Option ℝ) {seed : Option (D 
           change f .zero = _
           rw [body]
           cases swap <;> rfl
-        apply fixed_unrepresented first
+        apply limitValue_unrepresented (v := iterateBody f) first
         intro k h
         cases swap with
         | false => cases h with | add _ right => exact bad _ _ right
@@ -359,7 +358,7 @@ theorem fixed_scaled_source (swap : Bool) (r : Option ℝ) (seed : Option (D α)
           change f .zero = _
           rw [body]
           cases swap <;> rfl
-        apply fixed_unrepresented first
+        apply limitValue_unrepresented (v := iterateBody f) first
         intro k h
         cases swap with
         | false => cases h with | add left _ => exact bad _ left
