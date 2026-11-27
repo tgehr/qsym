@@ -216,6 +216,10 @@ private struct IntegralSolution{
 	// certificate of its normal form, if that differs. Before that the
 	// weight may be split where its absolute values change sign.
 	uint[] summands; Rational[] kinks; uint split=uint.max;
+	// And before that the guard of a weight may leave it, where it is the
+	// domain of the value under it: the certificate of that domain, and of
+	// the normal form of the domain where the guard is that.
+	uint bare=uint.max,bareGuard=uint.max;
 	// Then it may be split at the points that are terms: the points, the
 	// certificates that they exist, and the weight so split.
 	uint[] points,pointDomains; uint parted=uint.max;
@@ -3933,7 +3937,9 @@ final class Bindings{
 					ScalarResult value;
 					try value=simplify(arena,arena.mul(arena.neg(terms),arena.real_(Rational(1)/p)),Options(DensityMode.preserve,false));
 					catch(Exception){ value.exhausted=true; }
-					if(!value.exhausted){
+					// A point that is a number is one of the points above,
+					// however the argument is written.
+					if(!value.exhausted&&!arena.isNumber(value.output)){
 						auto point=restoreBody(arena.castTo(value.output,Sort.real_),inner,argument); bool known;
 						foreach(c;points) known|=c==point;
 						ScalarDomain check;
@@ -9892,6 +9898,14 @@ final class Bindings{
 			auto inside=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
 			return guard(dropIndex(at(condition)),inside);
 		}
+		// An observation that has a closed form, also after steps that leave
+		// an observation inside a larger term: such a step is taken only if
+		// what it leaves can be observed. Defined after those steps, below.
+		bool delegate(BoundTerm,uint) @safe observable;
+		// The weight of an observation as the scalar simplifier rewrites it,
+		// in its usual mode or with products and powers of sums multiplied
+		// out; none where that changes nothing. Defined below.
+		BoundTerm delegate(BoundTerm,bool) @safe rewritten;
 		// A factor or a mask of a sum with a masked summand goes under the sum:
 		// a product and a mask distribute over a sum for every definedness
 		// pattern. Before that a weight is split where the arguments of its
@@ -9907,23 +9921,55 @@ final class Bindings{
 		// Only where every summand is then an observation between bounds of
 		// its own, or the cases of bounds of its own that compete, under its
 		// domain where that mentions the axis.
-		BoundTerm distributeMass(BoundTerm t,out IntegralSolution solution,bool commit){
+		//
+		// A weight with a value or a bound that may be missing in one summand
+		// is one value for the simplifier, under the guard of the domain of
+		// the whole. That is not a sum for the steps here, and the summands
+		// do not have that domain. So the step is tried once more at the
+		// end, `last`, where everything else has failed, and then also for a
+		// sum by itself: for the term as it came, before the simplifier saw
+		// its weight, which it now writes as `seen`; or else for the weight
+		// without its guard, where the guard is the domain of the value
+		// under it. Then only if the simplifier leaves the result as another
+		// weight than there was, and that can be observed.
+		BoundTerm distributeMass(BoundTerm t,out IntegralSolution solution,bool commit,bool last=false,uint seen=uint.max,uint depth=0){
 			auto n=node(t);
-			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
-			auto body=solution.from[0],kinks=absoluteKinks(body);
+			if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
+			bool bare=last&&seen==uint.max;
+			if(bare&&nodes[solution.from[0]].op!=BoundOp.guard) return BoundTerm.init;
+			auto whole=solution.from[0],body=bare?nodes[whole].b:whole,kinks=absoluteKinks(body);
 			ScalarDomain[] existing; auto points=absolutePoints(body,existing);
-			if(!kinks.length&&!points.length&&!spreadsSum(body)&&!castsSum(body)&&disjoinMask(body,null).id==uint.max) return BoundTerm.init;
+			bool sum=last&&primitiveOp(body,Op.add);
+			if(!kinks.length&&!points.length&&!spreadsSum(body)&&!castsSum(body)&&!sum&&disjoinMask(body,null).id==uint.max) return BoundTerm.init;
 			auto cut=kinks.length?splitAt(body,kinks,null).id:body;
 			auto parted=points.length?splitPoints(cut,points,null,null,null).id:cut,lifted=liftCasts(parted,null);
 			auto source=lifted.id!=uint.max?lifted.id:parted;
 			uint[] disjoined;
 			while(disjoined.length<16){ auto apart=disjoinMask(source,null); if(apart.id==uint.max) break; source=apart.id; disjoined~=source; }
 			auto spread=spreadProducts(source,32,null);
-			if(spread.id==uint.max||spread.id==body) return BoundTerm.init;
-			auto opts=Options(DensityMode.preserve,true),inner=context(at(body));
-			auto index=freshScalarIndex(body),argument=arena.variable(Sort.real_,index);
+			if(spread.id==uint.max||spread.id==whole&&!sum) return BoundTerm.init;
+			auto opts=Options(DensityMode.preserve,true),inner=context(at(whole));
+			auto index=freshScalarIndex(whole),argument=arena.variable(Sort.real_,index);
 			auto addOp=arena.add(arena.real_(0),arena.real_(0),true);
 			ScalarDomain[] checks; uint[] summands; BoundTerm[] conditions;
+			// The simplifier leaves a value under the guard of the domain of
+			// what it was. Where that is the domain of the value as well, the
+			// guard says nothing: it holds wherever the value exists. Then
+			// the weight is the value, and each summand is under a domain of
+			// its own.
+			if(bare){
+				auto value=scalarBody(at(body),argument); ScalarResult domain,total,written;
+				if(value==Term.init) return BoundTerm.init;
+				try domain=simplifyDomain(arena,value,[],opts); catch(Exception){ return BoundTerm.init; }
+				if(domain.exhausted) return BoundTerm.init;
+				solution.bare=cast(uint)scalarDomains.length; checks~=ScalarDomain(value,domain,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar);
+				if(restoreBody(domain.output,inner,argument).id!=nodes[whole].a){
+					// The guard is the domain as the simplifier then writes it.
+					try{ written=simplify(arena,domain.output,opts); total=simplifyDomain(arena,domain.output,[],opts); }catch(Exception){ return BoundTerm.init; }
+					if(written.exhausted||total.exhausted||restoreBody(written.output,inner,argument).id!=nodes[whole].a) return BoundTerm.init;
+					solution.bareGuard=cast(uint)(scalarDomains.length+checks.length); checks~=ScalarDomain(domain.output,total,written,index,Sort.real_,[],BoundOp.scalar);
+				}
+			}
 			// The certificates that the points exist come before those of the summands.
 			uint[] pointDomains; foreach(check;existing){ pointDomains~=cast(uint)(scalarDomains.length+checks.length); checks~=check; }
 			bool observed(BoundTerm x){ return summandObserved(t,x.id,0); }
@@ -9957,7 +10003,10 @@ final class Bindings{
 					}catch(Exception){ wide.exhausted=true; }
 					if(!wide.exhausted&&!again.exhausted&&again.output==wide.output){ value=wide; output=arena.castTo(wide.output,arena.sort(source)); }
 				}
-				if(output==source){ summands~=uint.max; return observed(at(id))?at(id):BoundTerm.init; }
+				// A summand that the simplifier leaves as it is stays so; but
+				// where the weight has lost its guard, a summand that may be
+				// missing gets the guard of its own domain like the others.
+				if(output==source&&!(last&&domain.output!=arena.boolean(true))){ summands~=uint.max; return observed(at(id))?at(id):BoundTerm.init; }
 				auto simplified=restoreBody(output,inner,argument);
 				summands~=cast(uint)(scalarDomains.length+checks.length); checks~=ScalarDomain(source,domain,value,index,Sort.real_,[],BoundOp.scalar);
 				// A summand that vanishes, on a piece that its mask excludes, stays
@@ -9975,6 +10024,16 @@ final class Bindings{
 			if(target==BoundTerm.init) return BoundTerm.init;
 			// The guards leave the sum together, in the order of the summands.
 			foreach_reverse(condition;conditions) target=guard(condition,target);
+			// The steps see what the simplifier makes of the result, which
+			// puts a guard around what it takes for one value again: that has
+			// to be another weight than there was, and one that is observed.
+			if(last){
+				auto around=context(t),settled=inheritHint(at(nodes[n.a].a),lambda(target));
+				foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
+				if(settled.id==(bare?nodes[n.a].a:seen)) return BoundTerm.init;
+				if(!observable(distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[settled,distribution(around,BoundOp.distributionLebesgue)])]),depth+1))
+					return BoundTerm.init;
+			}
 			if(commit) scalarDomains~=checks;
 			solution.to=[target.id]; solution.summands=summands;
 			if(kinks.length){ solution.kinks=kinks; solution.split=cut; }
@@ -9983,14 +10042,6 @@ final class Bindings{
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(target));
 			return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
 		}
-		// An observation that has a closed form, also after steps that leave
-		// an observation inside a larger term: such a step is taken only if
-		// what it leaves can be observed. Defined after those steps, below.
-		bool delegate(BoundTerm,uint) @safe observable;
-		// The weight of an observation as the scalar simplifier rewrites it,
-		// in its usual mode or with products and powers of sums multiplied
-		// out; none where that changes nothing. Defined below.
-		BoundTerm delegate(BoundTerm,bool) @safe rewritten;
 		// A guard that does not mention the axis leaves the observation. The
 		// mask is not strict, so this is an equation even where the inner
 		// observation is missing. Used only if the rest can then be observed.
@@ -10122,8 +10173,9 @@ final class Bindings{
 			if(!found){ trial=IntegralSolution.init; found=integrateMissingPoint(inside,trial)!=BoundTerm.init; }
 			if(!found){ trial=IntegralSolution.init; found=integratePieces(inside,trial)!=BoundTerm.init; }
 			if(!found){ trial=IntegralSolution.init; found=distributeMass(inside,trial,false)!=BoundTerm.init; }
-			return found||massGuard(inside,depth)!=BoundTerm.init||splitBounds(inside,depth)!=BoundTerm.init||solveMass(inside,depth)!=BoundTerm.init||pointObserved(inside,depth)||
-				multipliedMass(inside,depth)!=BoundTerm.init;
+			if(found||massGuard(inside,depth)!=BoundTerm.init||splitBounds(inside,depth)!=BoundTerm.init||solveMass(inside,depth)!=BoundTerm.init||pointObserved(inside,depth)||
+				multipliedMass(inside,depth)!=BoundTerm.init) return true;
+			trial=IntegralSolution.init; return distributeMass(inside,trial,false,true,uint.max,depth)!=BoundTerm.init;
 		}
 		observable=&observed;
 		bool affineNaturalParts(BoundTerm t,out BoundTerm coefficient,out BoundTerm offset,out BoundTerm index){
@@ -13053,6 +13105,8 @@ final class Bindings{
 			}
 			auto current=node(at(result.output)); BoundTerm next; BindingRule rule; uint extra=uint.max;
 			uint predicateDomain=uint.max,excludedZero=uint.max;
+			// Whether the step is from the term as it came, before its parts were normalized.
+			bool written;
 			auto ctx=context(at(result.output));
 
 			if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.distributionKernel&&steps<budget){
@@ -13304,6 +13358,15 @@ final class Bindings{
 							auto inner=emit(index==uint.max?BindingRule.pointwiseReordered:BindingRule.pointwise,source.a,weight.id,uint.max,uint.max,index);
 							next=wide; rule=BindingRule.congr;
 							predicateDomain=emit(BindingRule.congr,current.a,nodes[wide.id].a,inner,emit(BindingRule.refl,source.b,source.b));
+						}else if(evaluated==BoundTerm.init&&point==BoundTerm.init){
+							// Last, the summands of the weight as it was before the
+							// simplifier took it for one value; or else the weight
+							// as that value, without the guard of its domain.
+							IntegralSolution apart; BoundTerm late;
+							if(t.id!=result.output&&n.op==BoundOp.distributionMass) late=distributeMass(t,apart,true,true,nodes[current.a].a);
+							written=late!=BoundTerm.init;
+							if(!written){ apart=IntegralSolution.init; late=distributeMass(at(result.output),apart,true,true); }
+							if(late!=BoundTerm.init){ next=late; rule=BindingRule.distributionMassSpread; extra=cast(uint)integrals.length; integrals~=apart; }
 						}
 					}
 				}
@@ -14788,8 +14851,10 @@ final class Bindings{
 
 			if(next!=BoundTerm.init){
 				if(node(next).op==current.op&&(current.op==BoundOp.lambda||current.op==BoundOp.set||current.op==BoundOp.fixed)) inheritHint(at(result.output),next);
-				++steps; auto step=emit(rule,result.output,next.id,predicateDomain,excludedZero,extra);
-				chain~=RewriteFrame(t.id,result.output,result.proof,step);
+				// A step from the term as it came starts there, and not at
+				// what the simplifier made of it.
+				++steps; auto step=emit(rule,written?t.id:result.output,next.id,predicateDomain,excludedZero,extra);
+				chain~=written?RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),step):RewriteFrame(t.id,result.output,result.proof,step);
 				return Result(next.id,uint.max);
 			}
 			if(current.op==BoundOp.distributionInverseCover&&steps<budget){
@@ -20361,8 +20426,18 @@ final class Bindings{
 					string under(uint id){return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";
 		}
 					string fn(uint id){return "(fun x : ℝ => "~under(id)~")";}
-					// The split at the changes of sign, then the factors under the sums.
+					// The guard that is the domain of its value leaves first.
 					auto source=s.from[0];string cut;
+					if(s.bare!=uint.max){
+						auto d=result.domains[s.bare];
+						auto env="({ ξ with real := fun i => if i = "~to!string(d.variable)~" then x else ξ.real i })";
+						string at_(Term t){return "(n"~to!string(t.id)~".eval "~env~")";}
+						auto domain=at_(d.result.output),written=s.bareGuard==uint.max?domain:at_(result.domains[s.bareGuard].value.output);
+						cut="(Distribution.StepSource.guard_domain "~at_(d.input)~" "~domain~" "~written~" (QSym.BindingScalar"~to!string(s.bare)~".DomainCertificate.domain_correct "~env~") "~
+							(s.bareGuard==uint.max?"(Value.refines_refl "~domain~")":"(QSym.BindingScalar"~to!string(s.bareGuard)~".ValueCertificate.refinement "~env~")")~")";
+						source=nodes[source].b;
+					}
+					// The split at the changes of sign, then the factors under the sums.
 					if(s.split!=uint.max){auto pieces=splitAt(source,s.kinks,&under);enforce(pieces.id==s.split,"missing split of a weight");cut=pieces.proof;source=s.split;}
 					// Then the split at the changes of sign that are terms.
 					if(s.parted!=uint.max){
@@ -20382,7 +20457,9 @@ final class Bindings{
 						cut=cut.length?"(Eq.trans "~cut~" "~apart.proof~")":apart.proof;source=stage;
 					}
 					auto spread=spreadProducts(source,32,&under);
-					enforce(spread.id!=uint.max&&(cut.length||spread.proof.length),"missing factor of a sum");
+					// A sum by itself has no factor to put under it: only its
+					// summands change, or their guards leave it.
+					enforce(spread.id!=uint.max,"missing factor of a sum");
 					if(cut.length)spread.proof=spread.proof.length?"(Eq.trans "~cut~" "~spread.proof~")":cut;
 					// Each summand in its normal form, under the guard of its domain;
 					// then the guards around the sum.
@@ -20406,8 +20483,9 @@ final class Bindings{
 							prefix~".ValueCertificate.refinement "~env~"))";
 					}
 					string lift;auto tail=normal(spread.id,lift);enforce(next==s.summands.length,"missing summand");
-					auto equation=tail.length?"(Eq.trans "~spread.proof~" "~tail~")":spread.proof;
-					if(guarded)equation="(Eq.trans "~equation~" (Distribution.DensityProgram.GuardedSum.sound "~lift~"))";
+					auto equation=!tail.length?spread.proof:!spread.proof.length?tail:"(Eq.trans "~spread.proof~" "~tail~")";
+					enforce(equation.length||guarded,"missing factor of a sum");
+					if(guarded)equation=equation.length?"(Eq.trans "~equation~" (Distribution.DensityProgram.GuardedSum.sound "~lift~"))":"(Distribution.DensityProgram.GuardedSum.sound "~lift~")";
 					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_pointwise (w := "~fn(s.from[0])~") (v := "~fn(s.to[0])~") (fun x => "~equation~"); h)"; break;
 				}
 				case BindingRule.distributionMassOrigin:{

@@ -2016,6 +2016,16 @@ theorem Excluded.zero {w : ℝ → Option ℝ} {n : Option Bool} {s z : Option �
   rw [h.integral, zero_observation (fun _ => some 0) (fun _ => rfl), hz]
   simp [Numeric.denote]
 
+/-- A value under the guard of its own domain is the value, however the
+domain is written: the guard holds wherever the value exists. -/
+theorem guard_domain {α : Type} (x : Option α) (d e : Option Bool)
+    (hd : Domain.Correct x d) (h : Value.Refines d e) : Binding.guardValue e x = x := by
+  cases x with
+  | none => unfold Binding.guardValue; split <;> rfl
+  | some v =>
+    have he : e = some true := h true (by rw [hd]; rfl)
+    rw [he]; rfl
+
 end QSym.Distribution.StepSource
 
 namespace QSym.Distribution.DensityProgram
