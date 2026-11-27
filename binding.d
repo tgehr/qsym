@@ -3234,9 +3234,10 @@ final class Bindings{
 	// A term of degree two in the axis: a sum of terms that do not mention
 	// the axis, of terms of degree one, and of squares of terms of degree
 	// one, each with rational slopes, and of rational multiples of such
-	// sums: `x^2`, `(x-b)^2`, `x^2-x+b`, `2·x^2`. The rational number that
-	// the square of the axis is multiplied by in it. Decided without
-	// building anything.
+	// sums: `x^2`, `(x-b)^2`, `x^2-x+b`, `2·x^2`. Or one without a square
+	// of the axis times a term that does not mention the axis, `a·x`,
+	// `a·(x+b)`. The rational number that the square of the axis is
+	// multiplied by in it. Decided without building anything.
 	private bool axisCurvature(uint id,out Rational alpha,uint depth=0){
 		if(depth>16||type(at(id))!=scalarType(Sort.real_)) return false;
 		auto q=nodes[id]; Rational p,c,a1,a2;
@@ -3244,8 +3245,12 @@ final class Bindings{
 		if(primitiveOp(id,Op.pow)&&arena.view(arena.at(q.data)).value==2&&axisSlope(q.a,p)){ alpha=p*p; return alpha.words<=64; }
 		if(primitiveOp(id,Op.mul)){
 			bool left=literalFactor(q.a,c);
-			if(!left&&!literalFactor(q.b,c)||!axisCurvature(left?q.b:q.a,a1,depth+1)) return false;
-			alpha=c*a1; return alpha.words<=64;
+			if(left||literalFactor(q.b,c)){
+				if(!axisCurvature(left?q.b:q.a,a1,depth+1)) return false;
+				alpha=c*a1; return alpha.words<=64;
+			}
+			left=!depends(at(q.a),0);
+			return (left||!depends(at(q.b),0))&&axisCurvature(left?q.b:q.a,a1,depth+1)&&a1.zero;
 		}
 		if(!primitiveOp(id,Op.add)||!axisCurvature(q.a,a1,depth+1)||!axisCurvature(q.b,a2,depth+1)) return false;
 		alpha=a1+a2; return alpha.words<=64;
@@ -3270,11 +3275,13 @@ final class Bindings{
 			beta=primitive(mulOp,[scalar(inner,arena.real_(twice)),beside]); gamma=primitive(mulOp,[beside,beside]);
 			if(under) evidence="("~src~"Parabola.square "~e1~" "~SourceCertificates.q(twice)~" rfl "~literalProof(twice)~")";
 		}else if(primitiveOp(id,Op.mul)){
-			BoundTerm b,g; bool left=literalFactor(q.a,c); if(!left) literalFactor(q.b,c);
+			BoundTerm b,g; bool left=literalFactor(q.a,c),literal=left||literalFactor(q.b,c);
+			if(!literal) left=!depends(at(q.a),0);
 			axisParabola(left?q.b:q.a,b,g,under,e1); auto k=at(left?q.a:q.b);
 			beta=primitive(mulOp,[k,b]); gamma=primitive(mulOp,[k,g]);
-			if(under) evidence="("~src~"Parabola."~(left?"scale ":"scaled ")~SourceCertificates.q(c)~
-				" (Numeric.calculate_sound ξ n"~to!string(nodes[k.id].data)~" "~SourceCertificates.q(c)~" rfl) "~e1~")";
+			if(under) evidence=literal?"("~src~"Parabola."~(left?"scale ":"scaled ")~SourceCertificates.q(c)~
+				" (Numeric.calculate_sound ξ n"~to!string(nodes[k.id].data)~" "~SourceCertificates.q(c)~" rfl) "~e1~")":
+				"("~src~"Parabola."~(left?"times ":"timed ")~under(k.id)~" rfl "~e1~")";
 		}else{
 			BoundTerm b1,b2,g1,g2; axisParabola(q.a,b1,g1,under,e1); axisParabola(q.b,b2,g2,under,e2);
 			beta=primitive(addOp,[b1,b2]); gamma=primitive(addOp,[g1,g2]);
@@ -3398,10 +3405,19 @@ final class Bindings{
 	// pattern. The disjunction may be below conjunctions in its guard,
 	// `[0≤x∧(x≤a∨b≤x)]`, which both masks then have around their part;
 	// and the mask may be below the casts of a bracket, which go to what
-	// it masks. One disjunction of one mask, the first that is found; none
-	// where the weight has no such mask. With `under`, the evaluation of a
-	// subterm of the source at a point, the proof of the equation is built
-	// with it.
+	// it masks.
+	//
+	// A comparison with a side of degree one whose slope is a term,
+	// `a·x≤1`, is such a choice of cases too: a bound of the axis where
+	// the term is not zero, and no bound where it is zero; and the first
+	// is a bound from one side where the term is positive, and from the
+	// other side where it is negative. These cases exclude each other by
+	// the sign of the term, so no negation is written.
+	//
+	// One disjunction or comparison of one mask, the first that is found;
+	// none where the weight has no such mask. With `under`, the evaluation
+	// of a subterm of the source at a point, the proof of the equation is
+	// built with it.
 	private Spread disjoinMask(uint body,scope string delegate(uint) @safe under){
 		enum src="Distribution.StepSource.";
 		bool isOp(uint i,Op op){ auto q=nodes[i]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==op; }
@@ -3411,8 +3427,42 @@ final class Bindings{
 		// evidence that they are that.
 		bool parts(uint c,out BoundTerm first,out BoundTerm second,out string evidence,uint depth){
 			auto q=nodes[c]; if(depth>64||!depends(at(c),0)) return false;
+			auto zero=arena.real_(0);
+			if((isOp(c,Op.le)||isOp(c,Op.lt))&&type(at(q.a))==scalarType(Sort.real_)){
+				// With the slope `β` and what the side has beside the axis, `γ`:
+				// the axis against `(r-γ)·β⁻¹` for the other side `r`, in the
+				// order of the comparison where `β` is positive and in the
+				// other order where it is negative; `γ` against `r` where it
+				// is zero. A conjunction is evaluated from the left, so the
+				// quotient is asked for only where `β` is not zero.
+				bool da=depends(at(q.a),0); auto side=da?q.a:q.b,other=da?q.b:q.a; Rational slope,alpha;
+				if(depends(at(other),0)||axisVariable(side)||axisSlope(side,slope)||!axisCurvature(side,alpha)||!alpha.zero) return false;
+				BoundTerm beta,gamma; string degree; axisParabola(side,beta,gamma,under,degree);
+				auto inner=context(at(c)),order=arena.at(q.data),yes=arena.boolean(true);
+				auto addOp=arena.add(zero,zero,true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true),andOp=arena.and_(yes,yes),less=arena.lt(zero,zero);
+				auto minus=scalar(inner,arena.real_(Rational(-1))),z=scalar(inner,zero),x=variable(inner,0);
+				auto quotient=primitive(mulOp,[primitive(addOp,[at(other),primitive(mulOp,[minus,gamma])]),primitive(arena.inv(arena.real_(1)),[beta])]);
+				auto rising=primitive(andOp,[primitive(less,[z,beta]),primitive(order,da?[x,quotient]:[quotient,x])]);
+				auto falling=primitive(andOp,[primitive(less,[beta,z]),primitive(order,da?[quotient,x]:[x,quotient])]);
+				first=primitive(arena.or_(yes,yes),[rising,falling]);
+				second=primitive(andOp,[primitive(arena.not_(yes),[primitive(arena.nonzero(zero),[beta])]),primitive(order,da?[gamma,at(other)]:[at(other),gamma])]);
+				if(under) evidence="("~src~"Exclusive.slope_"~(da?"left":"right")~(isOp(c,Op.lt)?" true":" false")~" (f := fun x : ℝ => "~under(side)~") "~under(other)~" "~
+					degree~" rfl "~literalProof(Rational(-1))~" "~literalProof(Rational(0))~" x)";
+				return true;
+			}
 			if(isOp(c,Op.or_)){
 				auto yes=arena.boolean(true);
+				// The two cases of a slope that is not zero: they exclude each
+				// other as they are.
+				if(isOp(q.a,Op.and_)&&isOp(q.b,Op.and_)){
+					auto positive=nodes[nodes[q.a].a],negative=nodes[nodes[q.b].a];
+					if(isOp(nodes[q.a].a,Op.lt)&&isOp(nodes[q.b].a,Op.lt)&&positive.b==negative.a&&positive.a==negative.b&&
+						nodes[positive.a].op==BoundOp.scalar&&arena.at(nodes[positive.a].data)==zero){
+						first=at(q.a); second=at(q.b);
+						if(under) evidence="("~src~"Exclusive.signs "~under(positive.b)~" "~under(nodes[q.a].b)~" "~under(nodes[q.b].b)~" "~literalProof(Rational(0))~")";
+						return true;
+					}
+				}
 				first=at(q.a); second=primitive(arena.and_(yes,yes),[primitive(arena.not_(yes),[at(q.a)]),at(q.b)]);
 				if(under) evidence="("~src~"Exclusive.or "~under(q.a)~" "~under(q.b)~")";
 				return true;
