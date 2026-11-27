@@ -72,6 +72,7 @@ import QSym.DistributionAtomicInvolution
 import QSym.DistributionAtomicShift
 import QSym.DistributionSampledPair
 import QSym.DistributionAtomicPointCharge
+import QSym.DistributionEnumeratedKernel
 import QSym.DistributionAtomicMoment
 import QSym.DistributionAtomicObservation
 import QSym.BindingOpened
