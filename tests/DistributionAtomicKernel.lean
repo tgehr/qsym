@@ -296,6 +296,25 @@ theorem overshoots_boundary : crossingCounter 5 2 0 = 6 := by decide
 theorem hits_boundary : crossingCounter 5 2 1 = 5 := by decide
 theorem already_above : crossingCounter 5 3 11 = 11 := crossingCounter_of_ge 3 (by decide) (by decide)
 
+private def pointFive (k : ℕ → Option (D ℕ)) : Option (ℕ → Option (D ℕ)) :=
+  some (fun x => if x = 5 then none else k (x+2))
+
+theorem skips_missing_point : (functionValue (some pointFive)).bind (· 0) = zeroValue := by
+  rw [functionValue_forward_singleton (f := pointFive) 5 2 (by decide) (fun _ => none) (fun _ => rfl)]
+  change QSym.Binding.conditionalValue (pointInput (some 5) 2 0) none zeroValue = _
+  rw [pointInput_eq _ _ _ (by decide)]
+  norm_num [reachesPoint_iff _ _ _ (by decide : 0 < 2), QSym.Binding.conditionalValue]
+
+theorem visits_missing_point : (functionValue (some pointFive)).bind (· 1) = none := by
+  rw [functionValue_forward_singleton (f := pointFive) 5 2 (by decide) (fun _ => none) (fun _ => rfl)]
+  change QSym.Binding.conditionalValue (pointInput (some 5) 2 1) none zeroValue = _
+  rw [pointInput_eq _ _ _ (by decide)]
+  norm_num [reachesPoint_iff _ _ _ (by decide : 0 < 2), QSym.Binding.conditionalValue]
+
+#qsym_check_axioms reduce_forward_point
+#qsym_check_axioms reduce_forward_point_hole
+#qsym_check_axioms skips_missing_point
+#qsym_check_axioms visits_missing_point
 #qsym_check_axioms functionValue_forward_crossing
 #qsym_check_axioms reduce_forward_stride_comparison
 #qsym_check_axioms overshoots_boundary
