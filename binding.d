@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1879,6 +1879,26 @@ final class Bindings{
 		left=nodes[n.b].op==BoundOp.variable&&nodes[n.b].data==0;
 		auto state=nodes[left?n.b:n.a],stride=left?n.a:n.b;
 		return state.op==BoundOp.variable&&state.data==0&&numericSyntax(stride)&&closedRational(at(stride),amount,literal);
+	}
+	// A source product can put its reciprocal in either operand.
+	private bool quotientFactors(uint rate,out uint numerator,out uint denominator,out bool swapped){
+		if(!primitiveOp(rate,Op.mul)) return false;
+		auto n=nodes[rate];
+		swapped=primitiveOp(n.a,Op.inv);
+		auto reciprocal=swapped?n.a:n.b;
+		if(!primitiveOp(reciprocal,Op.inv)) return false;
+		numerator=swapped?n.b:n.a; denominator=nodes[reciprocal].a;
+		return true;
+	}
+	// Replace the state binder under an existing index binder, retaining captures.
+	private BoundTerm sampleState(BoundTerm field,BoundTerm input){
+		auto local=context(input); BoundTerm[] values=[input];
+		foreach(j;1..depth(context(field))) values~=variable(local,j);
+		return substitute(field,local,values);
+	}
+	private BoundTerm quotientAgreement(BoundTerm pot,BoundTerm other,BoundTerm step,BoundTerm input){
+		auto expected=sampleState(pot,sampleState(step,input)),actual=sampleState(other,input);
+		return lambda(primitive(arena.not_(arena.boolean(false)),[awayFromAtom(expected.id,actual)]));
 	}
 	private BoundTerm uniformCapture(BoundTerm fn,uint id){
 		auto state=forwardTransition(fn,id),outer=Scope(this,contexts[context(fn).index].parent);
@@ -7203,16 +7223,49 @@ final class Bindings{
 			if(sampled){ target=sequence(arg,target); law=BindingRule.distributionSampledPair; }
 			return Result(target.id,emit(law,source.id,target.id,xy.proof,yx.proof,index));
 		}
-		// Emit the actual geometric series, retaining each compound emission
-		// in its original round before taking a partial scalar observation.
-		Result enumeratedKernel(BoundTerm source){
+		// Check both the shift of the proposed potential and its positivity
+		// along the indexed path. The unchanged scalar sum checks each emission.
+		Result telescopingKernel(BoundTerm source,BoundTerm fn,AffineCall row,BoundTerm arg,BoundTerm index,
+				BoundTerm observed,uint numerator,uint denominator,uint depth){
+			auto inner=context(index),z=arena.real_(0),yes=lambda(scalar(inner,arena.boolean(true)));
+			uint[] lift; foreach(j;0..this.depth(context(source))) lift~=j+1;
+			BoundTerm along(uint id){ return rename(lambda(forwardTransition(fn,id)),inner,lift); }
+			auto step=forwardTransition(fn,row.input),start=rename(arg,inner,lift);
+			foreach(reverse;[false,true]){
+				auto pot=forwardTransition(fn,reverse?numerator:denominator),other=forwardTransition(fn,reverse?denominator:numerator);
+				auto g=along(reverse?numerator:denominator),now=sampleState(pot,index);
+				auto positive=lambda(primitive(arena.lt(z,z),[scalar(inner,z),now]));
+				if(!matchesForward(positive,yes)) continue;
+				auto state=variable(context(pot),0),match_=quotientAgreement(pot,other,step,state);
+				auto accepted=lambda(scalar(context(pot),arena.boolean(true)));
+				if(!matchesForward(match_,accepted)){
+					match_=quotientAgreement(pot,other,step,index); accepted=yes;
+				}
+				if(!matchesForward(match_,accepted)) continue;
+				auto agrees=checkForward(match_,accepted,depth),live=checkForward(positive,yes,depth);
+				if(agrees.output!=accepted.id||live.output!=yes.id) continue;
+				auto current=apply(g,index),initial=apply(g,start),top=reverse?initial:current,bottom_=reverse?current:initial;
+				auto weight=primitive(arena.mul(z,z,true),[top,primitive(arena.inv(z),[bottom_])]);
+				auto term=primitive(arena.mul(z,z,true),[weight,observed]);
+				auto target=sequence(arg,summation(hint(lambda(term),"i")));
+				auto law=reverse?BindingRule.distributionReverseQuotient:BindingRule.distributionForwardQuotient;
+				return Result(target.id,emit(law,source.id,target.id,live.proof,agrees.proof,index.id));
+			}
+			return Result(uint.max,uint.max);
+		}
+		// Sum the indexed path, retaining each compound emission in its
+		// original round before taking a partial scalar observation.
+		Result enumeratedKernel(BoundTerm source,uint depth){
 			auto miss=Result(uint.max,uint.max);
 			uint[] ops; auto application=at(observationInput(node(source).a,ops)),call=node(application);
 			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel||exposesShift(call.a)) return miss;
 			auto fn=at(nodes[nodes[call.a].a].a); AffineCall row; Rational ratio;
 			Rational distance; Term stride; bool natural,left;
-			if(!affineCall(fn,row)||row.swapped||row.captured||depends(at(row.rate),0)||
+			if(!affineCall(fn,row)||row.swapped||row.captured||
 				!translationStride(row.input,distance,stride,natural,left)||!atomicSeed(row.seed)) return miss;
+			uint numerator,denominator; bool swapped;
+			bool varied=depends(at(row.rate),0);
+			if(varied&&!quotientFactors(row.rate,numerator,denominator,swapped)) return miss;
 			auto emissionBody=forwardTransition(fn,row.seed),domain=lambda(defined(emissionBody));
 			auto everywhere=lambda(scalar(context(emissionBody),arena.boolean(true)));
 			if(!matchesForward(domain,everywhere)){
@@ -7226,9 +7279,11 @@ final class Bindings{
 			auto plus=natural?arena.call(Builtin.addN,[nat,nat]):arena.add(z,z,true);
 			auto index=primitive(plus,[start,primitive(times,[natural?i:realIndex(i),k])]);
 			auto seed=lambda(emissionBody),emission=apply(rename(seed,inner,lift),index);
+			auto observed=observedMass(emission,ops,true);
+			if(varied) return telescopingKernel(source,fn,row,arg,index,observed,numerator,denominator,depth);
 			bool literal=nonnegativeReal(row.rate,ratio);
 			auto rate=uniformCapture(fn,row.rate),q=rename(rate,inner,lift),power=primitive(arena.call(Builtin.powRN,[z,nat]),[q,i]);
-			auto term=primitive(arena.mul(z,z,true),[power,observedMass(emission,ops,true)]);
+			auto term=primitive(arena.mul(z,z,true),[power,observed]);
 			auto total=summation(hint(lambda(term),"i"));
 			if(!literal){
 				total=guard(primitive(arena.le(z,z),[scalar(ctx,z),rate]),total);
@@ -12006,7 +12061,7 @@ final class Bindings{
 			}
 			if(n.op==BoundOp.distributionMass&&steps<budget){
 				auto pair=orbitPairMass(t,depth);
-				if(pair.output==uint.max) pair=enumeratedKernel(t);
+				if(pair.output==uint.max) pair=enumeratedKernel(t,depth);
 				if(pair.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),pair.proof);
 					return Result(pair.output,uint.max);
@@ -16436,6 +16491,13 @@ final class Bindings{
 				stack~=[forwardTransition(fn,row.seed).id,forwardTransition(fn,row.input).id,
 					(p.rule==BindingRule.distributionOrbitPair||p.rule==BindingRule.distributionOrbitPairUnbounded?uniformCapture(fn,row.rate):forwardTransition(fn,row.rate)).id,observedMass(variable(local,0),ops,true).id];
 			}
+			if(p.rule==BindingRule.distributionForwardQuotient||p.rule==BindingRule.distributionReverseQuotient){
+				uint[] ops; auto call=nodes[observationInput(nodes[p.from].a,ops)],fn=at(nodes[nodes[call.a].a].a);
+				AffineCall row; enforce(affineCall(fn,row)); uint top,den; bool swapped; enforce(quotientFactors(row.rate,top,den,swapped));
+				auto local=push(context(at(p.from)),types[call.type]);
+				foreach(id;[row.seed,row.input,row.rate,top,den]) stack~=forwardTransition(fn,id).id;
+				stack~=[observedMass(variable(local,0),ops,true).id,p.extra];
+			}
 			if(p.rule==BindingRule.distributionEnumeratedKernel||p.rule==BindingRule.distributionEnumeratedParameter){
 				uint[] ops; auto call=nodes[observationInput(nodes[p.from].a,ops)],fn=at(nodes[nodes[call.a].a].a);
 				AffineCall row; enforce(affineCall(fn,row));
@@ -18314,6 +18376,34 @@ final class Bindings{
 					proof="Distribution.Atomic.reduce_affine_domain "~to!string(row.swapped)~" "~name(fn.id)~" "~name(forward)~
 						" "~name(seed.id)~" "~name(rate.id)~" "~name(step.id)~" "~name(call.b)~
 						" (fun ξ ρ => "~admissible(seed.id)~") (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
+					break;
+				}
+				case BindingRule.distributionForwardQuotient,BindingRule.distributionReverseQuotient:{
+					stepPrefix~="attribute [local irreducible] Distribution.Atomic.functionValue Summation.value Value.add Value.mul Value.inv Value.lt Value.not Value.nonzero Distribution.addValue Distribution.scaleValue Distribution.diracValue Distribution.weightValue Distribution.massValue Function1.apply Function2.apply in\n";
+					uint[] ops; auto call=nodes[observationInput(n.a,ops)],fn=at(nodes[nodes[call.a].a].a);
+					AffineCall row; enforce(affineCall(fn,row)); uint num,den; bool swapped;
+					enforce(quotientFactors(row.rate,num,den,swapped)); Rational d; Term stride; bool natural,left;
+					enforce(translationStride(row.input,d,stride,natural,left));
+					bool reverse=p.rule==BindingRule.distributionReverseQuotient;
+					auto local=push(context(at(p.from)),types[call.type]),view=observedMass(variable(local,0),ops,true);
+					auto seed=forwardTransition(fn,row.seed),total=nodes[p.to].b,term=nodes[nodes[total].a].a;
+					enum ns="Distribution.Atomic.";
+					auto ray=ns~(natural?"natRay":"realRay"),k=natural?to!string(d.numerator):SourceCertificates.q(d);
+					auto distance="(Numeric.calculate_sound ξ n"~to!string(stride.id)~" "~k~" rfl)";
+					auto pot=forwardTransition(fn,reverse?num:den),other=forwardTransition(fn,reverse?den:num),step=forwardTransition(fn,row.input);
+					string check(uint pr,string input){
+						return ns~"checked_true_at "~name(nodes[result.proofs[pr].from].a)~" "~proofName(pr)~" ξ ρ "~input;
+					}
+					auto all=quotientAgreement(pot,other,step,variable(context(pot),0));
+					auto matchProof=all.id==result.proofs[p.right].from?" (fun ξ ρ _ y _ => "~check(p.right,"y")~")":
+						" (fun ξ ρ n _ h => "~ns~"quotientMatch.at_state "~name(pot.id)~" "~name(other.id)~" "~name(step.id)~" ξ ρ h ("~check(p.right,"n")~"))";
+					proof=ns~"reduce_enumerated_quotient "~name(fn.id);
+					foreach(id;[row.seed,row.input,row.rate,reverse?num:den,reverse?den:num]) proof~=" "~name(forwardTransition(fn,id).id);
+					foreach(id;[call.b,p.extra,view.id,term,p.from,total]) proof~=" "~name(id);
+					proof~=" "~to!string(reverse)~" "~to!string(swapped)~" ("~ray~" "~k~") ("~ray~"_start "~k~")"~
+						" (fun ξ _ x n => "~ray~"_step "~to!string(left)~" "~distance~" x n) (fun ξ _ _ h n => "~ray~"_index h "~distance~" n)"~
+						" (fun ξ ρ n => "~check(p.left,"n")~")"~matchProof~" (fun ξ ρ => "~admissible(seed.id)~") (fun ξ ρ => "~massObserver(ops,true)~
+						") (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl)";
 					break;
 				}
 				case BindingRule.distributionEnumeratedKernel,BindingRule.distributionEnumeratedParameter:{
