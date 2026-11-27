@@ -3812,6 +3812,19 @@ private Case[] cases(){
 	Case("ParameterPairAQuery","(λ(k:ℕ).∑(i:ℕ).((k+i+1)⁻¹*(k+i+2)⁻¹:ℚ))(4)","ℚ","1/5"),
 	Case("ParameterPairAtPole","(λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("ParameterPairAfterPole","(λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ))(4)","ℚ","1/4"),
+	Case("PartialPairOffset","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
+	Case("PartialPairMass","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(k,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (1:ℚ)"),
+	Case("PartialPairReal","λ(k:ℕ).∑(i:ℕ).(mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))):ℝ)","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (k⁻¹:ℝ)"),
+	Case("PartialPairSigned","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(-3,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). -3·k⁻¹"),
+	Case("PartialPairSquare","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k^2))),invQ(addQ(i,addQ(k^2,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (k^2)⁻¹"),
+	Case("PartialPairDivision","λ(k:ℕ).∑(i:ℕ).((i:ℚ)+(k:ℚ))⁻¹*((i:ℚ)+((k:ℚ)+1))⁻¹","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
+	Case("PartialPairZeroNumerator","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(0,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (0:ℚ)"),
+	Case("PartialPairMissingAtZero","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(0)","ℚ","undefined(ℚ)"),
+	Case("PartialPairScaleAtZero","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(k,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(0)","ℚ","undefined(ℚ)"),
+	Case("PartialPairZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(0,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(0)","ℚ","undefined(ℚ)"),
+	Case("PartialPairScaleAtThree","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(k,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(3)","ℚ","1"),
+	Case("PartialPairAfterZero","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(4)","ℚ","1/4"),
+	Case("PartialPairMismatched","λ(k:ℕ).∑(i:ℕ).mulQ(invQ(addQ(i,k)),invQ(addQ(i,addQ(k,2))))","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). (i+k)⁻¹·(i+k+2)⁻¹"),
 	Case("KernelPointSource","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2)","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤5∧5≤n+2·divN(5 sub n,2) then δ(5)[x] else 0"),
 	Case("KernelPointEven","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(0))","ℝ","0"),
 	Case("KernelPointOdd","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((n:ℝ)) else f(n+2))(1)","Distribution(ℝ)","δ((5:ℝ))"),
@@ -4510,6 +4523,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
+		if(c.name=="PartialPairMass"||c.name=="PartialPairReal")
+			enforce(certificate.indexOf(c.name=="PartialPairMass"?"Summation.partial_parameter_pair_Q ":"Summation.partial_parameter_pair ")>=0,c.name);
 		if(c.name=="StatePositiveExitMass")
 			enforce(certificate.indexOf("Summation.match_parameter_pair ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name);
 		if(c.name=="ParameterPairSigned"||c.name=="ParameterPairOuterScale")
