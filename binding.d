@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,rangeSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths
 }
 private struct ForwardEdgeProof { uint guard,update; }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
@@ -1999,6 +1999,28 @@ final class Bindings{
 		}
 		sort!((a,b)=>a>b)(cuts);
 		return cuts;
+	}
+	/// A lambda supplies its argument as a present value of any type.
+	/// This equality only holds under the binder. Leave inner scopes alone.
+	private BoundTerm presentBinderBody(BoundTerm body){
+		auto scopeId=node(body).context; Table!(uint,uint) memo;
+		uint visit(uint id){
+			auto n=nodes[id];
+			if(n.context!=scopeId||n.a==uint.max) return id;
+			auto cached=memo.get(id,uint.max); if(cached!=uint.max) return cached;
+			bool arg=nodes[n.a].op==BoundOp.variable&&nodes[n.a].data==0;
+			uint result=id;
+			if(arg&&n.op==BoundOp.defined) result=scalar(context(body),arena.boolean(true)).id;
+			else if(arg&&n.op==BoundOp.sequence) result=visit(n.b);
+			else if(nodes[n.a].context==scopeId){
+				n.a=visit(n.a);
+				if(n.b!=uint.max) n.b=visit(n.b);
+				if(n.c!=uint.max) n.c=visit(n.c);
+				if(n!=nodes[id]) result=intern(n).id;
+			}
+			memo.set(id,result); return result;
+		}
+		return at(visit(body.id));
 	}
 	/// Specialize calls at the current state to one distribution variable.
 	/// A guarded input still has to be evaluated before using that variable.
@@ -12968,6 +12990,10 @@ final class Bindings{
 						// Open the other scalar sorts for singleton coordinates, including
 						// those under a mass. An opaque distribution alone supplies no chart.
 						auto binder=at(result.output),body=at(current.a); Sort sort;
+						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&!pool.scalarSort(type(variable(context(body),0)),sort)){
+							auto present=presentBinderBody(body);
+							if(present!=body){ next=inheritHint(binder,lambda(present)); rule=BindingRule.lambdaPresent; }
+						}
 						auto kept=next==BoundTerm.init&&current.op==BoundOp.lambda&&pool.scalarSort(type(variable(context(body),0)),sort)&&
 							!opened.get(body.id,false)?keptObservations(body.id,sort==Sort.real_):0;
 						if(kept){
@@ -17185,6 +17211,7 @@ final class Bindings{
 						if(suffix.length){ proof=".maskFalse"~suffix~" "~name(n.b); break; }
 					}
 					goto case BindingRule.fold;
+				case BindingRule.lambdaPresent:proof=".lamPointwise (fun _ _ _ => rfl)"; break;
 				case BindingRule.fold,BindingRule.seqTotal:proof=".ofEq (fun _ _ => rfl)"; break;
 				case BindingRule.domainBottom:proof=".domainBottom"; break;
 				case BindingRule.appBottom:proof=".appBottom "~name(n.a); break;
