@@ -1,4 +1,5 @@
 import QSym.DistributionAtomicTransport
+import QSym.DistributionUniformKernel
 import QSym.DistributionForwardBound
 import QSym.DistributionForwardComparison
 import QSym.DistributionForwardEquality
@@ -68,6 +69,33 @@ private theorem reduce_function_rows {a b : Binding.Ty} (src : Binding.Expr (.ar
         (Binding.Env.cons (a := a) (some x) ρ))))) :
     Binding.Reduction (.unary (a := .arrow (.arrow a b) (.arrow a b)) (b := .arrow a b) fixFunction (.lam src))
       (.lam (.unary (a := .arrow b b) (b := b) fixRow (.lam row))) := .ofEq h
+
+theorem reduce_uniform_affine {a b : Binding.Ty} (swap : Bool)
+    (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (seed : Binding.Expr Γ (.distribution b)) (rate : Binding.Expr Γ (.scalar .real))
+    (step : Binding.Expr (a :: Γ) a) (row : Binding.Expr (.distribution b :: a :: Γ) (.distribution b))
+    (total : Binding.Reduction (.lam (.defined step)) (.lam (.scalar (.bool true))))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k, src.eval ξ (ρ.cons (some k)) = some (fun x =>
+      affineRow swap (seed.eval ξ ρ) (rate.eval ξ ρ) ((step.eval ξ (ρ.cons (some x))).bind k)))
+    (output : ∀ ξ (ρ : Binding.Env Γ) (x : a.denote) (d : D b.denote),
+      row.eval ξ (Binding.Env.cons (a := .distribution b) (some d) (Binding.Env.cons (a := a) (some x) ρ)) =
+        retryBody swap false (rate.eval ξ ρ) (seed.eval ξ ρ) d) :
+    Binding.Reduction (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam src))
+      (.lam (.unary (a := .arrow (.distribution b) (.distribution b)) (b := .distribution b) fixedValue (.lam row))) := by
+  apply reduce_function_rows src row functionValue fixedValue
+  intro ξ ρ
+  have closed (x : a.denote) (_ : x ∈ (Set.univ : Set a.denote)) :
+      (seed.eval ξ ρ = seed.eval ξ ρ) ∧ (rate.eval ξ ρ = rate.eval ξ ρ) ∧
+        ∃ y ∈ (Set.univ : Set a.denote), step.eval ξ (ρ.cons (some x)) = some y := by
+    obtain ⟨y, eq⟩ := total_of_forward_check step total ξ ρ x
+    exact ⟨rfl, rfl, y, Set.mem_univ _, eq⟩
+  obtain ⟨value, hv, rows⟩ := functionValue_affine_on swap (fun _ => seed.eval ξ ρ) (fun _ => rate.eval ξ ρ) _
+    Set.univ _ _ closed (source ξ ρ)
+  rw [hv]
+  apply congrArg some
+  funext x
+  exact (rows x (Set.mem_univ _)).trans (congrArg (fun g => fixedValue (some g)) (funext fun d => (output ξ ρ x d).symm))
 
 set_option maxHeartbeats 1600000 in
 theorem reduce_function_shift (src : Binding.Expr (NatKernel :: Γ) NatKernel)
