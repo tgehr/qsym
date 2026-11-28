@@ -43,6 +43,19 @@ theorem expect (row : RankedRow c a p u) :
   cases hc : c <;> cases hu : u n <;>
     simp_all [Value.not, Value.nonzero, Value.add, Value.mul, ← sub_eq_add_neg, sub_eq_zero]
 
+/-- A captured terminal may itself be missing. Compare its full optional
+value with the row at the proposed continuation. -/
+theorem expectPartial (row : RankedRow c a p u) :
+    RankedRow c a (fun n => Value.and (p n) (Binding.conditionalValue (Binding.definedValue c)
+      (Value.not (Value.nonzero (Value.add (u n) (Value.mul (some ((-1 : ℤ) : ℝ)) c))))
+      (Value.not (Binding.definedValue (u n))))) (fun _ => c) := by
+  intro n k ih h
+  obtain ⟨ok, eq⟩ := both h
+  rw [row n k ih ok]
+  cases hc : c <;> cases hu : u n <;>
+    simp_all [Binding.conditionalValue, Binding.definedValue, Value.not, Value.nonzero,
+      Value.add, Value.mul, ← sub_eq_add_neg, sub_eq_zero]
+
 /-- Only the selected branch has to meet its recurrence obligations. -/
 theorem select (test : ℕ → Option Bool) (yes : RankedRow c a p (fun _ => c)) (no : RankedRow c b q (fun _ => c)) :
     RankedRow c (fun k n => Binding.conditionalValue (test n) (a k n) (b k n))
