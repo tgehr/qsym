@@ -4385,13 +4385,28 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("CriticalGraphShifted","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4-4*x^3+6*x^2-4*x+2),1)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphFractional","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9),9)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphSecondRoot","densityAtD(pushforwardOnD(λ(x:ℝ).1<x,λ(x:ℝ).((x+2)*(x-3))^2+1),1)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphFirstRoot","densityAtD(pushforwardOnD(λ(x:ℝ).x<0,λ(x:ℝ).((x+2)*(x-3))^2+1),1)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphBothExcluded","densityAtD(pushforwardOnD(λ(x:ℝ).5<x,λ(x:ℝ).((x+2)*(x-3))^2+1),1)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ((x1-3)^2·(x1+2)^2+1)[x]·[5<x1])//λ[x])((1:ℝ))"),
+	Case("CriticalGraphRegularCompanion","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^2*(x-1)+7),7)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphCriticalExcluded","densityAtD(pushforwardOnD(λ(x:ℝ).0<x,λ(x:ℝ).x^2*(x-1)+7),7)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ((x1-1)·x1^2+7)[x]·[0<x1])//λ[x])((7:ℝ))"),
+	Case("CriticalGraphMissingAtRoot","densityAtD(pushforwardOnD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x^4+x^2+2),2)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphFractionalTarget","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(2*x+5)^6+2/3),2/3)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphConstantWindow","densityAtD(pushforwardOnD(λ(x:ℝ).2<x∧x<3,λ(x:ℝ).(3:ℝ)),3)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphZeroWeight","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).x^4+x^2+2),2)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1^4+x1^2+2)[x]·[false])//λ[x])((2:ℝ))"),
+	Case("CriticalGraphNonPolynomial","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x)^2),0)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1)^2)[x])//λ[x])((0:ℝ))"),
+	Case("CriticalGraphRepeatedMixed","(λ(y:ℝ).(∫dx λ[x]·δ((3*x-7)^2*(x^3+x+4)+9)[y])//λ[y])(9)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphScaledZero","densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2)),2)","ℝ","undefined(ℝ)"),
+	Case("CriticalGraphIrrational","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(x^2-2)^2),0)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ((x1^2-2)^2)[x])//λ[x])((0:ℝ))"),
 	Case("EmptyGraphQuarticGap","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),1)","ℝ","0"),
 	Case("EmptyGraphShiftedQuartic","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4-4*x^3+6*x^2-4*x+2),0)","ℝ","0"),
 	Case("EmptyGraphBelowMaximum","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).-x^4-x^2),3)","ℝ","0"),
 	Case("EmptyGraphVaryingPredicate","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(p,λ(x:ℝ).x^4+x^2+2),1)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (0:ℝ)"),
 	Case("EmptyGraphMissingPredicate","densityAtD(pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).x^4+x^2+2),1)","ℝ","undefined(ℝ)"),
 	Case("EmptyGraphMissingWeights","densityAtD(pushforwardOnD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x^4+x^2+2),1)","ℝ","0"),
-	Case("EmptyGraphEndpoint","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),2)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1^4+x1^2+2)[x])//λ[x])((2:ℝ))"),
+	Case("EmptyGraphEndpoint","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),2)","ℝ","undefined(ℝ)"),
 	Case("EmptyGraphInside","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),3)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1^4+x1^2+2)[x])//λ[x])((3:ℝ))"),
 	Case("EmptyGraphPartialMap","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).abs(1/x)+3),1)","ℝ","undefined(ℝ)"),
 	Case("EmptyGraphUnknownMap","λ(h:ℝ→ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).abs(h(x))+3),1)","(ℝ→ℝ)→ℝ","λ(h:ℝ→ℝ). (λ(x:ℝ). ((pushforwardOnD(λ(x:ℝ). true,λ(x:ℝ). abs(h(x))+3))[x])//λ[x])((1:ℝ))"),
@@ -5464,6 +5479,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="CriticalGraphFractional"||c.name=="EmptyGraphEndpoint"||c.name=="CriticalGraphCriticalExcluded"||c.name=="CriticalGraphBothExcluded")
+			enforce((certificate.indexOf("ValueAndDerivative.critical ")>=0)==(c.name=="CriticalGraphFractional"||c.name=="EmptyGraphEndpoint"),c.name);
 		if(c.name=="EmptyGraphQuarticGap"||c.name=="EmptyGraphBareIntegral"||c.name=="EmptyGraphEndpoint"||c.name=="EmptyGraphPartialMap")
 			enforce((certificate.indexOf("GraphFibre.densityOutsideDifference ")>=0)==(c.name=="EmptyGraphQuarticGap"||c.name=="EmptyGraphBareIntegral"),c.name);
 		if(c.name=="CountedAffineGuardScale"||c.name=="CountedAffineScaledSine"||c.name=="CountedAffineMaybeZero")
