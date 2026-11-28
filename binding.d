@@ -193,7 +193,7 @@ private struct IntervalData{
 	IntervalTerm[] terms;
 	uint coordinate=uint.max,turning=uint.max,wave=uint.max,lowerLimit=uint.max,upperLimit=uint.max; bool decreasing;
 	CoordinateAffine[] affine;
-	Term turningBase; Rational turningBaseValue; uint endpointBody=uint.max;
+	Term turningBase; Rational turningBaseValue; uint endpointBody=uint.max; bool directLower,directUpper;
 }
 // A Gaussian integral. With `symbolic` the constant and linear coefficients of
 // the exponent are terms: `vertex` is `-1/(4·c₂)`, `moments` is the polynomial
@@ -9198,12 +9198,11 @@ final class Bindings{
 				if(!directedCoordinate(d.coordinate,true,evidence)) return BoundTerm.init;
 				d.decreasing=true;
 			}
-			bool finiteEnds(uint body){
-				if(whole) return limitTerms(body,false,false)!=BoundTerm.init&&limitTerms(body,true,false)!=BoundTerm.init;
-				return !d.half||limitTerms(body,d.below,false)!=BoundTerm.init;
-			}
-			bool finiteInner=finiteEnds(d.coordinate);
-			if(!finiteInner&&d.turning==uint.max) return BoundTerm.init;
+			// At each infinite end use the inner coordinate if its limit exists.
+			// Otherwise seek a finite limit of the variation primitive at that end.
+			d.directLower=(whole||d.half&&d.below)&&limitTerms(d.coordinate,true,false)==BoundTerm.init;
+			d.directUpper=(whole||d.half&&!d.below)&&limitTerms(d.coordinate,false,false)==BoundTerm.init;
+			if((d.directLower||d.directUpper)&&d.turning==uint.max) return BoundTerm.init;
 			BoundTerm a,b;
 			if(!whole){
 				a=dropIndex(at(bounds.lower)); b=dropIndex(at(bounds.upper));
@@ -9248,13 +9247,14 @@ final class Bindings{
 				return height;
 			}
 			// An unbounded inner axis can still have a finite variation primitive.
-			if(!finiteInner){
+			if(d.directLower||d.directUpper){
 				d.endpointBody=primitiveAt(at(d.coordinate)).id;
-				if(!finiteEnds(d.endpointBody)) return BoundTerm.init;
+				if(d.directLower&&limitTerms(d.endpointBody,true,false)==BoundTerm.init||
+					d.directUpper&&limitTerms(d.endpointBody,false,false)==BoundTerm.init) return BoundTerm.init;
 			}
 			BoundTerm edge(bool bottom){
 				if(d.turning==uint.max) return limit(at(row.a),bottom);
-				auto direct=d.endpointBody!=uint.max;
+				auto direct=bottom?d.directLower:d.directUpper;
 				auto v=limitTerms(direct?d.endpointBody:d.coordinate,bottom);
 				if(bottom) d.lowerLimit=v.id; else d.upperLimit=v.id;
 				return direct?v:primitiveAt(v);
@@ -17265,14 +17265,17 @@ final class Bindings{
 				change=" ("~grid~"VariationChange."~(layer.scale?"scale":"translate")~change~" "~
 					to!string(layer.right)~" "~eval(c.id)~" "~value~")";
 			}
+			bool mixedEnds=d.guard==uint.max&&d.directLower!=d.directUpper;
 			string edge(bool bottom){
 				auto e=bottom?d.lowerLimit:d.upperLimit;
-				if(d.endpointBody==uint.max) return " "~eval(e)~" "~exactLimitProof(LimitSolution(d.coordinate,e,bottom),cert);
-				auto proof=exactLimitProof(LimitSolution(d.endpointBody,e,bottom),cert);
+				auto direct=bottom?d.directLower:d.directUpper;
+				auto proof=exactLimitProof(LimitSolution(direct?d.endpointBody:d.coordinate,e,bottom),cert);
+				if(mixedEnds) return " (."~(direct?"direct":"inner")~" "~eval(e)~" "~proof~")";
+				if(!direct) return " "~eval(e)~" "~proof;
 				return " "~eval(e)~" (Limit.Exact.sound (l := Filter."~(bottom?"atBot":"atTop")~") "~proof~")";
 			}
 			auto law=change.length?"VariationChange.":"Directed.";
-			if(d.guard==uint.max) return grid~law~(d.endpointBody==uint.max?"whole":"wholeOfLimits")~" (f := "~functionAt(d.coordinate)~")"~change~" "~to!string(d.decreasing)~
+			if(d.guard==uint.max) return grid~law~(mixedEnds?"wholeEndpoints":d.endpointBody==uint.max?"whole":"wholeOfLimits")~" (f := "~functionAt(d.coordinate)~")"~change~" "~to!string(d.decreasing)~
 				" "~eval(d.minusOne)~" "~cert.closedProof(at(d.minusOne),Rational(-1))~" "~evidence~
 				(change.length?edge(true)~edge(false):"");
 			bool scaled=!d.unitValue.one;

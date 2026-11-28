@@ -198,9 +198,11 @@ end QSym.Distribution.GraphFibre.Coordinates.Grid.Directed
 namespace QSym.Distribution.GraphFibre.Coordinates.Grid.VariationChange
 open Filter Topology StepSource
 
-private theorem endpoint_limit {l : Filter ℝ} [l.NeBot] {h k op prim} {f : Scalar} {g : ℝ → ℝ} {e : Option ℝ}
-    (c : VariationChange h k op prim) (src : ∀ x, f x = some (g x)) (he : Limit.Exact l f e) :
+/-- A finite inner endpoint supplies the corresponding limit of the variation primitive. -/
+theorem endpointLimit {l : Filter ℝ} [l.NeBot] {h k op prim down} {f : Scalar} {e : Option ℝ}
+    (c : VariationChange h k op prim) (v : Directed down f) (he : Limit.Exact l f e) :
     Limit.value l (some fun x => prim (f x)) = prim e := by
+  obtain ⟨g, _, _, src⟩ := v
   cases e with
   | none =>
     obtain ⟨x, hx⟩ := (show ∀ᶠ x in l, f x = none from he).exists
@@ -234,12 +236,11 @@ theorem ray {h k op prim} {f w : Scalar} (c : VariationChange h k op prim)
       (let atBound := b.bind fun x => prim (f x)
        if below != down then Value.add atBound (Value.mul m (prim e))
        else Value.add (prim e) (Value.mul m atBound)) := by
-  obtain ⟨g, sg, mon, src⟩ := v
   haveI : (if below then (atBot : Filter ℝ) else atTop).NeBot := by
     cases below
     · exact (inferInstance : (atTop : Filter ℝ).NeBot)
     · exact (inferInstance : (atBot : Filter ℝ).NeBot)
-  exact c.rayOfLimit down below strict b m hm ⟨g, sg, mon, src⟩ (prim e) (endpoint_limit c src he) hw
+  exact c.rayOfLimit down below strict b m hm v (prim e) (c.endpointLimit v he) hw
 
 /-- A turning coordinate can have finite total length even when its two limits coincide. -/
 theorem wholeOfLimits {h k op prim} {f : Scalar} (c : VariationChange h k op prim) (down : Bool)
@@ -253,14 +254,36 @@ theorem wholeOfLimits {h k op prim} {f : Scalar} (c : VariationChange h k op pri
   obtain ⟨g, sg, _, src⟩ := v
   exact (congrArg massValue (c.length sg src)).trans p
 
+/-- At an infinite end the certificate may identify the inner coordinate or the
+variation primitive itself. Each end carries its own evidence. -/
+inductive Endpoint (l : Filter ℝ) (f : Scalar) (prim : Option ℝ → Option ℝ) where
+  | inner (e : Option ℝ) (limit : Limit.Exact l f e)
+  | direct (e : Option ℝ) (limit : Limit.Exact l (fun x => prim (f x)) e)
+
+def Endpoint.value {l f prim} : Endpoint l f prim → Option ℝ
+  | .inner e _ => prim e
+  | .direct e _ => e
+
+theorem Endpoint.sound {l : Filter ℝ} [l.NeBot] {h k op prim down f} (e : Endpoint l f prim)
+    (c : VariationChange h k op prim) (v : Directed down f) :
+    Limit.value l (some fun x => prim (f x)) = e.value := by
+  cases e with
+  | inner _ he => exact c.endpointLimit v he
+  | direct _ he => exact he.sound
+
+theorem wholeEndpoints {h k op prim} {f : Scalar} (c : VariationChange h k op prim) (down : Bool)
+    (m : Option ℝ) (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (v : Directed down f)
+    (lo : Endpoint atBot f prim) (hi : Endpoint atTop f prim) :
+    massValue (value (Tensor.consValue (some fun x => op (f x)) Tensor.nilValue)) =
+      (if down then Value.add lo.value (Value.mul m hi.value) else Value.add hi.value (Value.mul m lo.value)) :=
+  c.wholeOfLimits down m hm v lo.value (lo.sound c v) hi.value (hi.sound c v)
+
 theorem whole {h k op prim} {f : Scalar} (c : VariationChange h k op prim) (down : Bool)
     (m : Option ℝ) (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (v : Directed down f)
     (lo : Option ℝ) (hl : Limit.Exact atBot f lo) (hi : Option ℝ) (hr : Limit.Exact atTop f hi) :
     massValue (value (Tensor.consValue (some fun x => op (f x)) Tensor.nilValue)) =
       (if down then Value.add (prim lo) (Value.mul m (prim hi))
        else Value.add (prim hi) (Value.mul m (prim lo))) := by
-  obtain ⟨g, sg, mon, src⟩ := v
-  exact c.wholeOfLimits down m hm ⟨g, sg, mon, src⟩ (prim lo) (endpoint_limit c src hl)
-    (prim hi) (endpoint_limit c src hr)
+  exact c.wholeOfLimits down m hm v (prim lo) (c.endpointLimit v hl) (prim hi) (c.endpointLimit v hr)
 
 end QSym.Distribution.GraphFibre.Coordinates.Grid.VariationChange
