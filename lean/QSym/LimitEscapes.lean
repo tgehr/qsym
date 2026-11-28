@@ -36,6 +36,47 @@ theorem exp {l f} (h : Escapes l false f) : Escapes l false (fun x => Functions.
   exact ⟨Real.exp ∘ g, he.mono (fun x hx => by simp [hx, Function.comp_apply, Functions.expR, Function1.apply]),
     Real.tendsto_exp_atTop.comp ht⟩
 
+private theorem rpowExponent {l neg f c} (q : ℚ) (valid : decide (0 < q ∧ q ≠ 1) = true)
+    (hc : c = some (Numeric.denote (s := .real) q)) (h : Escapes l neg f) :
+    ∃ g : ℝ → ℝ, (∀ᶠ x in l, Functions.powerR.apply c (f x) = some (Real.exp (g x))) ∧
+      Tendsto g l (if decide (q < 1) != neg then atBot else atTop) := by
+  obtain ⟨hq, hn⟩ := of_decide_eq_true valid
+  have pos : (0:ℝ) < q := by exact_mod_cast hq
+  obtain ⟨u, he, ht⟩ := h
+  refine ⟨fun x => Real.log (q:ℝ) * u x, he.mono (fun x hx => ?_), ?_⟩
+  · simp [hx, hc, Numeric.denote, Function2.apply, Functions.powerR, pos, Real.rpow_def_of_pos pos]
+  · by_cases small : q < 1
+    · have sign := Real.log_neg pos (show (q:ℝ) < 1 by exact_mod_cast small)
+      cases neg
+      · simpa [small] using ht.const_mul_atTop_of_neg sign
+      · simpa [small] using ht.const_mul_atBot_of_neg sign
+    · have one : (1:ℚ) < q := lt_of_le_of_ne (le_of_not_gt small) hn.symm
+      have sign := Real.log_pos (show 1 < (q:ℝ) by exact_mod_cast one)
+      cases neg
+      · simpa [small] using ht.const_mul_atTop sign
+      · simpa [small] using ht.const_mul_atBot sign
+
+/-- A positive base other than one has a zero limit at its decaying end. -/
+theorem constRpowZero {l neg f c z} (q : ℚ) (valid : decide (0 < q ∧ q ≠ 1) = true)
+    (decay : (decide (q < 1) != neg) = true)
+    (hc : c = some (Numeric.denote (s := .real) q)) (h : Escapes l neg f)
+    (hz : z = some (Numeric.denote (s := .real) (0:ℚ))) :
+    Exact l (fun x => Functions.powerR.apply c (f x)) z := by
+  obtain ⟨g, eq, ht⟩ := rpowExponent q valid hc h
+  rw [if_pos decay] at ht
+  have zero : z = some (0:ℝ) := by simpa [Numeric.denote] using hz
+  rw [zero]
+  exact ⟨Real.exp ∘ g, eq, Real.tendsto_exp_atBot.comp ht⟩
+
+/-- At the other end the value escapes upward and can feed a bounded outer function. -/
+theorem constRpowInf {l neg f c} (q : ℚ) (valid : decide (0 < q ∧ q ≠ 1) = true)
+    (growth : (decide (q < 1) != neg) = false)
+    (hc : c = some (Numeric.denote (s := .real) q)) (h : Escapes l neg f) :
+    Escapes l false (fun x => Functions.powerR.apply c (f x)) := by
+  obtain ⟨g, eq, ht⟩ := rpowExponent q valid hc h
+  simp only [growth, Bool.false_eq_true, if_false] at ht
+  exact ⟨_, eq, Real.tendsto_exp_atTop.comp ht⟩
+
 theorem add {l neg f} (c : Option ℝ) {v : ℝ} (hc : c = some v) (right : Bool) (h : Escapes l neg f) :
     Escapes l neg (fun x => if right then Value.add (f x) c else Value.add c (f x)) := by
   obtain ⟨g, he, ht⟩ := h

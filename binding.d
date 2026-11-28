@@ -5883,8 +5883,25 @@ final class Bindings{
 	private bool gaussianTail(uint body,out BellParts bell,bool build){
 		return bellParts(body,bell,build)&&bell.exponent&&!bell.symbolic&&bell.c[2].present&&bell.c[2].closed&&bell.c[2].value<Rational(0);
 	}
-	// A finite limit of atan, tanh or a reciprocal can use an infinite
-	// intermediate limit. Carry the direction through the source syntax.
+	// The exponent can escape past either end. The sign of log(base)
+	// determines whether a positive power decays or grows there.
+	private bool constantPowerTail(uint body,bool bottom,bool growing,out string proof,SourceCertificates cert=null,uint depth=0){
+		if(depth>64) return false;
+		auto n=nodes[body]; if(n.op!=BoundOp.primitive) return false;
+		auto op=arena.view(arena.at(n.data));
+		if(op.op!=Op.builtin||op.value!=Builtin.powerR) return false;
+		Rational base; Term raw;
+		if(!closedRational(at(n.a),base,raw)||base<=Rational(0)||base.one) return false;
+		bool negative; string exponent;
+		if(!escapingTail(n.b,bottom,negative,exponent,cert,depth+1)||growing==((base<Rational(1))!=negative)) return false;
+		if(cert !is null){
+			auto law=growing?"constRpowInf":"constRpowZero";
+			proof="Limit.Escapes."~law~" (l := Filter."~(bottom?"atBot":"atTop")~") (neg := "~to!string(negative)~") "~cert.q(base)~" rfl rfl "~cert.closedProof(at(n.a),base)~" "~exponent;
+		}
+		return true;
+	}
+	// A finite observation can use an infinite intermediate limit. Carry
+	// the direction through the source syntax.
 	private bool escapingTail(uint body,bool bottom,out bool negative,out string proof,SourceCertificates cert=null,uint depth=0){
 		if(depth>64) return false;
 		Rational[] p;
@@ -5904,6 +5921,11 @@ final class Bindings{
 		auto n=nodes[body];
 		if(n.op!=BoundOp.primitive) return false;
 		auto op=arena.view(arena.at(n.data)); string a,b;
+		if(op.op==Op.builtin&&op.value==Builtin.powerR){
+			if(!constantPowerTail(body,bottom,true,a,cert,depth)) return false;
+			negative=false; if(cert !is null) proof="("~a~")";
+			return true;
+		}
 		if(op.op==Op.builtin&&op.value==Builtin.expR){
 			if(!escapingTail(n.a,bottom,negative,a,cert,depth+1)||negative) return false;
 			if(cert) proof="(Limit.Escapes.exp "~a~")";
@@ -5966,6 +5988,9 @@ final class Bindings{
 		auto n=nodes[body]; if(n.op!=BoundOp.primitive&&n.op!=BoundOp.guard) return BoundTerm.init;
 		auto view=n.op==BoundOp.guard?arena.view(arena.boolean(true)):arena.view(arena.at(n.data)),op=view.op;
 		bool negative; string escape;
+		if(constantPowerTail(body,bottom,false,escape)){
+			return build?scalar(Scope(this,contexts[context(found).index].parent),arena.real_(0)):found;
+		}
 		if(saturatingTail(body,bottom,negative,escape)){
 			if(!build) return found;
 			auto ctx=Scope(this,contexts[context(found).index].parent),z=arena.real_(0);
@@ -16626,6 +16651,7 @@ final class Bindings{
 					cert.closedProof(bell.c[2].term,bell.c[2].value)~" rfl "~literal(zero,"(0 : ℚ)")~")";
 			}
 			bool negative; string escape;
+			if(constantPowerTail(body,s.bottom,false,escape,cert)) return "("~escape~" "~literal(output,"0")~")";
 			if(saturatingTail(body,s.bottom,negative,escape,cert)){
 				auto source=arena.view(arena.at(nodes[body].data));
 				auto arg=" (l := Filter."~end~") "~escape~" ";
