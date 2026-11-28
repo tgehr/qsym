@@ -1,4 +1,5 @@
 import QSym.DistributionModelBridge
+import QSym.DistributionRadius
 
 /-! Local certificates for the two scalar components of a real density query.
 An undefined distribution or query makes the charge check fail. Once that
@@ -75,6 +76,27 @@ theorem weightDirac (f : Option (ℝ → Option ℝ)) (a x : Option ℝ) :
       | some a => cases hw : f a <;> simp [weightValue, weight, diracValue, scaleValue, hw]
   rw [h]
   exact scale _ (dirac a x)
+
+/-- A radius chart retains its pointwise regular term even at a critical
+value. Its signed singleton charge vanishes across both coordinate sheets. -/
+theorem radiusImage (c : Option ℝ) (r : Option (ℝ → Option ℝ)) (x : Option ℝ) :
+    FibreCertificate (GraphFibre.radiusImageValue c r) x
+      ((GraphFibre.radiusImageValue c r).bind fun _ => x.bind fun _ => some ((0 : ℤ) : ℝ))
+      (densityAtValue (GraphFibre.radiusImageValue c r) x) := by
+  rcases c with _ | c
+  · cases x <;> rfl
+  rcases r with _ | r
+  · cases x <;> rfl
+  rcases x with _ | x
+  · rfl
+  let d := GraphFibre.inLebesgueCoordinates
+    (.density (fun _ => Value.mask (some true) (some 1)) (GraphFibre.radiusOutput c r))
+  have hz : (realFibre d x).charge = 0 := by
+    dsimp only [d]
+    unfold GraphFibre.inLebesgueCoordinates
+    split <;> rfl
+  change some ((0 : ℤ) : ℝ) = some (realFibre d x).charge ∧ densityAt d x = (realFibre d x).regular
+  simp [hz, densityAt, RealDensityFibre.density]
 
 end FibreCertificate
 end QSym.Distribution
