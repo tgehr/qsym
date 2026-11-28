@@ -1,5 +1,6 @@
 import QSym.DistributionStoppedKernel
 import QSym.DistributionUniformKernel
+import QSym.DistributionKernelEquivalence
 import QSym.DistributionDelayedObservation
 
 /-! Ordinary function fixed points with two recursive calls from one state.
@@ -8,17 +9,27 @@ noncomputable section
 namespace QSym.Distribution.Atomic
 open scoped ENNReal
 
-private def twoCalls (stop first : Bool) (seed : Option (D α)) (rate weight : Option ℝ) :
+def callWithScale (explicit : Bool) (r : Option ℝ) (d : Option (D α)) :=
+  if explicit then scaleValue r d else d
+
+def branchSum (retryFirst : Bool) (retry exit : Option (D α)) :=
+  if retryFirst then addValue retry exit else addValue exit retry
+
+private def twoCallsProgram (stop first scaleRetry scaleExit : Bool) (seed : Option (D α)) (rate weight : Option ℝ) :
     Recursion.Program Bool (D α) (D α) :=
-  let scaled (r : Option ℝ) (b : Bool) : Recursion.Program Bool (D α) (D α) :=
-    .binary scaleValue (fun _ => rfl) scale_none_right (.constant fun _ => r) (.call (.constant fun _ => some b))
+  let scaled (useScale : Bool) (r : Option ℝ) (b : Bool) : Recursion.Program Bool (D α) (D α) :=
+    let call := Recursion.Program.call (.constant fun _ => some b)
+    if useScale then .binary scaleValue (fun _ => rfl) scale_none_right (.constant fun _ => r) call else call
   let add (a b : Recursion.Program Bool (D α) (D α)) :=
     Recursion.Program.binary addValue (fun _ => rfl) add_none_right a b
-  let r := scaled rate (!stop)
-  let w := scaled weight stop
+  let r := scaled scaleRetry rate (!stop)
+  let w := scaled scaleExit weight stop
   let row := if first then add r w else add w r
   if stop then .branch (.constant some) (.constant fun _ => seed) row
   else .branch (.constant some) row (.constant fun _ => seed)
+
+private abbrev twoCalls (stop first : Bool) (seed : Option (D α)) (rate weight : Option ℝ) :=
+  twoCallsProgram stop first true true seed rate weight
 
 private theorem twoCalls_done (stop first : Bool) (seed : Option (D α)) (rate weight : Option ℝ)
     (k : Bool → Option (D α)) : (twoCalls stop first seed rate weight).eval k stop = seed := by
@@ -239,5 +250,61 @@ theorem density_terminal_retry (x : Option ℝ) (stop first : Bool) (seed : Opti
     densityAtValue (input.bind (fun b => returnChoice stop (some b) seed (retryValue rate (scaleValue weight seed)))) x :=
   apply_twoCalls_observed (fun d => densityAtValue d x) (fun a b az bz shift => density_limitValue_delayed a b az bz 1 shift x)
     stop first seed rate weight adm body done again input
+
+private theorem optionalCalls_done (stop first sr se : Bool) (s : Option (D α)) (r q : Option ℝ)
+    (k : Bool → Option (D α)) : (twoCallsProgram stop first sr se s r q).eval k stop = s := by
+  cases stop <;> rfl
+
+private theorem optionalCalls_again (stop first sr se : Bool) (s : Option (D α)) (r q : Option ℝ)
+    (k : Bool → Option (D α)) : (twoCallsProgram stop first sr se s r q).eval k (!stop) =
+      branchSum first (callWithScale sr r (k (!stop))) (callWithScale se q (k stop)) := by
+  cases stop <;> cases first <;> cases sr <;> cases se <;> rfl
+
+/-- Inserting a unit scale on a bare recursive call preserves the whole function.
+At the terminal row this keeps the exact returned distribution. At the live row
+it preserves every atomic model and visited point of each approximation. -/
+theorem functionValue_explicit_calls (stop first sr se : Bool) (s : Option (D α)) (r q : Option ℝ)
+    (f g : (Bool → Option (D α)) → Bool → Option (D α))
+    (fd : ∀ k, f k stop = s) (gd : ∀ k, g k stop = s)
+    (fa : ∀ k, f k (!stop) = branchSum first (callWithScale sr r (k (!stop))) (callWithScale se q (k stop)))
+    (ga : ∀ k, g k (!stop) = branchSum first (scaleValue (if sr then r else some 1) (k (!stop)))
+      (scaleValue (if se then q else some 1) (k stop))) :
+    functionValue (some (fun k => some (f k))) = functionValue (some (fun k => some (g k))) := by
+  let p := twoCallsProgram stop first sr se s r q
+  let t := twoCallsProgram stop first true true s (if sr then r else some 1) (if se then q else some 1)
+  have other {b : Bool} (h : b ≠ stop) : b = !stop := by cases b <;> cases stop <;> simp_all
+  have fp (k) : some (f k) = some (fun b => p.eval k b) := by
+    apply congrArg some; funext b
+    by_cases h : b = stop
+    · subst b; exact (fd k).trans (optionalCalls_done ..).symm
+    · rw [other h]; exact (fa k).trans (optionalCalls_again ..).symm
+  have gp (k) : some (g k) = some (fun b => t.eval k b) := by
+    apply congrArg some; funext b
+    by_cases h : b = stop
+    · subst b; exact (gd k).trans (optionalCalls_done ..).symm
+    · rw [other h]; exact (ga k).trans (optionalCalls_again stop first true true s _ _ k).symm
+  rw [functionValue_program p _ fp, functionValue_program t _ gp]
+  apply congrArg some; funext b
+  by_cases terminal : b = stop
+  · subst b; exact (ForwardTrace.stop (p := p) (optionalCalls_done stop first sr se s r q)).value.trans
+      (ForwardTrace.stop (p := t) (optionalCalls_done stop first true true s _ _)).value.symm
+  rw [other terminal]
+  have strict (a e : Bool) (u v : Option ℝ) (k : Bool → Option (D α)) (h : k (!stop) = none) :
+      (twoCallsProgram stop first a e s u v).eval k (!stop) = none := by
+    rw [optionalCalls_again, h]; cases a <;> cases first <;> simp [branchSum, callWithScale, scale_none_right, add_none_left, add_none_right]
+  rw [programValueAt_of_strict_self p _ (strict sr se r q), programValueAt_of_strict_self t _ (strict true true _ _)]
+  apply kernelValueAt_same_models_on _ _ Set.univ _ (Set.mem_univ _)
+  intro k l agree x _
+  by_cases h : x = stop
+  · subst x; rw [show p.eval k stop = s from optionalCalls_done .., show t.eval l stop = s from optionalCalls_done ..]; exact SameModels.refl _
+  rw [other h, show p.eval k (!stop) = _ from optionalCalls_again stop first sr se s r q k, show t.eval l (!stop) = _ from optionalCalls_again stop first true true s _ _ l]
+  have call (flag : Bool) (w : Option ℝ) (b : Bool) : SameModels (callWithScale flag w (k b))
+      (scaleValue (if flag then w else some 1) (l b)) := by
+    cases flag with
+    | false => exact (agree b (Set.mem_univ _)).trans (SameModels.unit_scale _)
+    | true => exact (agree b (Set.mem_univ _)).scale w
+  cases first with
+  | true => exact (call sr r (!stop)).add (call se q stop)
+  | false => exact (call se q stop).add (call sr r (!stop))
 
 end QSym.Distribution.Atomic

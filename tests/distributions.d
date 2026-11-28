@@ -3839,6 +3839,23 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("BranchUnitMass","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(false))","ℝ","2"),
+	Case("BranchUnitValue","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(false)","Distribution(ℝ)","Λ(x:ℝ). 2·δ(7)[x]"),
+	Case("BranchUnitStopped","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(true)","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("BranchUnitSwapped","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(f(true),scaleD(1/2,f(false))))(false))","ℝ","2"),
+	Case("BranchUnitOtherSide","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then addD(scaleD(2/3,f(s)),f(!s)) else δ((7:ℝ)))(true))","ℝ","3"),
+	Case("BranchUnitMissing","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then undefined(Distribution(ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(false))","ℝ","undefined(ℝ)"),
+	Case("BranchUnitNegative","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(-1,f(false)),f(true)))(false))","ℝ","undefined(ℝ)"),
+	Case("BranchUnitZero","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(0,f(false)),f(true)))(false))","ℝ","1"),
+	Case("BranchUnitType","massD((μ(f:𝔹→Distribution(Type)).λ(s:𝔹).if s then δ(Distribution(ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(false))","ℝ","2"),
+	Case("BranchUnitNested","massD((μ(f:𝔹→Distribution(Distribution(ℕ))).λ(s:𝔹).if s then δ(δ((3:ℕ))) else addD(scaleD(1/2,f(false)),f(true)))(false))","ℝ","2"),
+	Case("BranchUnitChart","densityAtD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then Λx. [x≠0]·λ[x] else addD(scaleD(1/2,f(false)),f(true)))(true),0)","ℝ","0"),
+	Case("BranchUnitCaptured","λ(r:ℝ).massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(r,f(false)),f(true)))(false))","ℝ→ℝ","λ(r:{r:ℝ | 0≤r∧r<1}). (-r+1)⁻¹"),
+	Case("BranchUnitBothBalanced","massD(weightD(λ(y:ℝ). y,(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(false),f(true)))(false)))","ℝ","0"),
+	Case("BranchUnitBothMass","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(false),f(true)))(false))","ℝ","undefined(ℝ)"),
+	Case("BranchUnitBothDensity","densityAtD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(false),f(true)))(false),0)","ℝ","0"),
+	Case("BranchUnitBothMissingProbe","massD(weightD(λ(y:ℝ). (y-7)⁻¹,(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(f(false),scaleD(0,f(true))))(false)))","ℝ","undefined(ℝ)"),
+	Case("BranchUnitResidual","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(false),f(true)))(false)","Distribution(ℝ)","(μ(f:𝔹→Distribution(ℝ)). λ(s:𝔹). Λ(x:ℝ). if s then δ(-1)[x]+δ(1)[x] else (f(false))[x]+(f(true))[x])(false)"),
 	Case("TerminalRetryMass","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false))","ℝ","1/2"),
 	Case("TerminalRetryStopped","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(true)","Distribution(ℝ)","δ((7:ℝ))"),
 	Case("TerminalRetryValue","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),scaleD(1/4,f(true))))(false)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
@@ -4602,6 +4619,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="ObservedBranchBalanced"||c.name=="ObservedBranchBind"||c.name=="ObservedBranchBothParameters")
 			enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name);
+		if(c.name=="BranchUnitBothBalanced"||c.name=="BranchUnitCaptured"||c.name=="BranchUnitValue")
+			enforce(certificate.indexOf("functionValue_explicit_calls")>=0,c.name~" unit-scale equivalence");
 		if(c.name=="ObservedBranchInfiniteAtom"||c.name=="ObservedBranchZeroAtomDensity")
 			enforce(certificate.indexOf("Distribution.Atomic.density_terminal_retry ")>=0,c.name);
 		if(c.name=="ObservedBranchNegativeExit"||c.name=="ObservedBranchParameterExit")
