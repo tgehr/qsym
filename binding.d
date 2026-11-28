@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2107,17 +2107,18 @@ final class Bindings{
 	}
 	// Project a ranked kernel into an ordinary scalar recurrence. Every call
 	// must either be missing or consult a strictly smaller natural index.
-	private BoundTerm rankedMass(BoundTerm observation,BoundTerm delegate(BoundTerm,out string) @safe leaf,
+	private enum RankedPart { mass,charge,regular }
+	private BoundTerm rankedProjection(BoundTerm observation,RankedPart part,BoundTerm delegate(BoundTerm,FibreStep[],out string) @safe leaf,
 			out string witness,bool exporting=false){
 		auto obs=node(observation);
-		if(obs.op!=BoundOp.distributionMass) return BoundTerm.init;
-		uint[] ops; auto call=nodes[observationInput(obs.a,ops)];
+		bool mass=part==RankedPart.mass;
+		uint[] ops; auto call=nodes[mass?observationInput(obs.a,ops):obs.a];
 		if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return BoundTerm.init;
 		auto fn=at(nodes[nodes[call.a].a].a),outer=context(observation);
 		if(pool.view(type(fn)).fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
 		// Check the source before introducing scalar binders or simplifying a
 		// terminal. Failed rank checks leave later rule searches and their budget intact.
-		bool[uint] known;
+		bool[uint] known; bool branching;
 		bool ranked(uint id){
 			if(!depends(at(id),1)) return true;
 			if(auto hit=id in known) return *hit;
@@ -2126,14 +2127,17 @@ final class Bindings{
 				case BoundOp.apply:
 					ok=nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&decreasingForward(at(q.b)); break;
 				case BoundOp.distributionScale:ok=!depends(at(q.a),1)&&ranked(q.b); break;
-				case BoundOp.distributionAdd:ok=ranked(q.a)&&ranked(q.b); break;
+				case BoundOp.distributionAdd:
+					ok=ranked(q.a)&&ranked(q.b);
+					if(!mass&&ok&&depends(at(q.a),1)&&depends(at(q.b),1)) branching=true;
+					break;
 				case BoundOp.conditional:ok=!depends(at(q.a),1)&&ranked(q.b)&&ranked(q.c); break;
 				default:break;
 			}
 			return known[id]=ok;
 		}
 		auto body=node(fn).a;
-		if(nodes[body].op!=BoundOp.conditional||!ranked(body)) return BoundTerm.init;
+		if(nodes[body].op!=BoundOp.conditional||!ranked(body)||!mass&&!branching) return BoundTerm.init;
 		auto nat=scalarType(Sort.natural),real_=scalarType(Sort.real_),scalarFn=pool.function_(nat,real_);
 		auto inner=push(push(outer,scalarFn),nat),self=variable(inner,1),zero=arena.real_(0);
 		uint[] indices=[0]; foreach(i;0..depth(outer)) indices~=i+2;
@@ -2142,16 +2146,24 @@ final class Bindings{
 			return "(fun x : ℕ => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~leanType(type(fn))~") none ρ)))";
 		}
 		string law(string member){
-			if(!ops.length) return "(Distribution.Atomic.RankedMass."~member~" ";
+			if(mass&&!ops.length) return "(Distribution.Atomic.RankedMass."~member~" ";
 			return "(Distribution.Atomic.RankedObservation."~member~(member=="constant"?" _ ":" observed ");
 		}
 		BoundTerm project(uint id,out string proof){
 			auto q=nodes[id];
 			if(!depends(at(id),1)){
 				auto seed=forwardTransition(fn,id);
-				auto mass=observedMass(seed,ops,true);
+				BoundTerm value; FibreStep[] rows;
+				if(mass) value=observedMass(seed,ops,true);
+				else{
+					auto state=context(seed); uint[] shift; foreach(i;0..depth(outer)) shift~=i+1;
+					auto point=rename(at(obs.b),state,shift);
+					if(extractFibre(seed.id,point,rows)==BoundTerm.init) return BoundTerm.init;
+					auto fibre=rows[$-1];
+					value=part==RankedPart.charge?at(fibre.charge):sequence(at(fibre.charge),at(fibre.regular));
+				}
 				string checked;
-				auto row=leaf(inheritHint(fn,lambda(mass)),checked);
+				auto row=leaf(inheritHint(fn,lambda(value)),rows,checked);
 				if(row==BoundTerm.init||node(row).op!=BoundOp.lambda) return BoundTerm.init;
 				if(exporting) proof=law("constant")~input(id)~" _ "~checked~")";
 				return rename(at(node(row).a),inner,indices);
@@ -7815,6 +7827,15 @@ final class Bindings{
 		// The bodies of functions that were normalized with their variable
 		// as a scalar variable: once each.
 		Table!(uint,bool) opened;
+		// Independent observations can ask for the same checked scalar solution.
+		Table!(ulong,uint) solutionIndices;
+		uint recordSolution(RecurrenceSolution solution){
+			auto key=(cast(ulong)solution.source<<32)|solution.target;
+			auto prior=solutionIndices.get(key,uint.max);
+			if(prior!=uint.max) return prior;
+			auto index=cast(uint)solutions.length; solutions~=solution;
+			solutionIndices.set(key,index); return index;
+		}
 		uint emit(BindingRule rule,uint from,uint to,uint left=uint.max,uint right=uint.max,uint extra=uint.max){
 			enforce(proofs.length<1_000_000,"binding proof limit exceeded");
 			proofs~=BindingStep(rule,from,to,left,right,extra); return cast(uint)proofs.length-1;
@@ -8743,37 +8764,45 @@ final class Bindings{
 		// Prove the terminal observations in their state binder, then solve the
 		// scalar function before applying it. An unsolved branching recurrence
 		// would otherwise unfold at a closed index.
-		Result solveRankedMass(BoundTerm t,uint depth){
-			auto miss=Result(uint.max,uint.max);
-			uint[2][] leaves;
-			BoundTerm testLeaf(BoundTerm query,out string proof){
+		struct RankedScalar {
+			BoundTerm target,masks,maskedFn,canonical,candidate;
+			RecurrenceSolution solution;
+			uint[2][] terminals;
+			FibreStep[][] fibres;
+		}
+		bool prepareRanked(BoundTerm t,RankedPart part,out RankedScalar p){
+			BoundTerm testLeaf(BoundTerm query,FibreStep[] rows,out string proof){
 				auto normal=tryForward(query);
 				if(normal==uint.max) return BoundTerm.init;
-				leaves~=[query.id,normal];
+				p.terminals~=[query.id,normal];
+				if(rows.length) p.fibres~=rows;
 				return at(normal);
 			}
 			string witness;
-			auto target=rankedMass(t,&testLeaf,witness);
-			if(target==BoundTerm.init) return miss;
-			auto fun_=at(node(target).a),fn=at(node(fun_).a),row=at(node(fn).a);
-			auto masks=numericConditional(node(row),Sort.real_),maskedFn=inheritHint(fn,lambda(masks));
-			auto canonical=fixed(maskedFn);
-			RecurrenceSolution solution;
-			auto candidate=solveScalarRecurrence(canonical,solution);
-			if(candidate==BoundTerm.init) return miss;
-			uint[] proofs;
-			foreach(pair;leaves){
+			p.target=rankedProjection(t,part,&testLeaf,witness);
+			if(p.target==BoundTerm.init) return false;
+			auto fn=at(nodes[node(p.target).a].a),row=at(node(fn).a);
+			p.masks=numericConditional(node(row),Sort.real_);
+			p.maskedFn=inheritHint(fn,lambda(p.masks)); p.canonical=fixed(p.maskedFn);
+			p.candidate=solveScalarRecurrence(p.canonical,p.solution);
+			return p.candidate!=BoundTerm.init;
+		}
+		bool checkRankedTerminals(RankedScalar p,uint depth,ref uint[] proofs){
+			foreach(pair;p.terminals){
 				auto checked=checkForward(at(pair[0]),at(pair[1]),depth);
-				if(checked.output==uint.max) return miss;
+				if(checked.output==uint.max) return false;
 				proofs~=checked.proof;
 			}
-			auto branches=emit(BindingRule.conditionalNumeric,row.id,masks.id);
-			auto body=emit(BindingRule.congr,fn.id,maskedFn.id,branches);
-			auto lower=emit(BindingRule.congr,fun_.id,canonical.id,body);
-			auto solved=emit(BindingRule.fixedRecurrence,canonical.id,candidate.id,uint.max,uint.max,cast(uint)solutions.length);
-			solutions~=solution;
+			return true;
+		}
+		Result rankedFunction(RankedScalar p,uint depth){
+			auto fun_=at(node(p.target).a),fn=at(node(fun_).a),row=at(node(fn).a),candidate=p.candidate;
+			auto branches=emit(BindingRule.conditionalNumeric,row.id,p.masks.id);
+			auto body=emit(BindingRule.congr,fn.id,p.maskedFn.id,branches);
+			auto lower=emit(BindingRule.congr,fun_.id,p.canonical.id,body);
+			auto solved=emit(BindingRule.fixedRecurrence,p.canonical.id,candidate.id,uint.max,uint.max,recordSolution(p.solution));
 			auto functionProof=emit(BindingRule.trans,fun_.id,candidate.id,lower,solved);
-			auto arg=at(node(target).b);
+			auto arg=at(node(p.target).b);
 			if(closedFixedArgument(arg)){
 				auto normal=tryForward(candidate);
 				if(normal!=uint.max&&normal!=candidate.id&&nodes[normal].op==BoundOp.lambda&&!depends(at(nodes[normal].a),0)){
@@ -8784,11 +8813,41 @@ final class Bindings{
 					}
 				}
 			}
+			return Result(candidate.id,functionProof);
+		}
+		Result applyRanked(RankedScalar p,Result fn){
+			auto arg=at(node(p.target).b),answer=apply(at(fn.output),arg);
+			auto pr=emit(BindingRule.congr,p.target.id,answer.id,fn.proof,emit(BindingRule.refl,arg.id,arg.id));
+			return Result(answer.id,pr);
+		}
+		Result solveRankedObservation(BoundTerm t,uint depth){
+			auto miss=Result(uint.max,uint.max);
+			bool density=node(t).op==BoundOp.distributionDensityAt;
+			RankedScalar p,q; uint[] proofs;
+			if(!prepareRanked(t,density?RankedPart.charge:RankedPart.mass,p)) return miss;
+			if(density&&!prepareRanked(t,RankedPart.regular,q)) return miss;
+			if(!checkRankedTerminals(p,depth,proofs)||density&&!checkRankedTerminals(q,depth,proofs)) return miss;
+			auto left=rankedFunction(p,depth);
 			auto index=cast(uint)rankedLeafProofs.length; rankedLeafProofs~=proofs;
-			auto project=emit(BindingRule.distributionRankedMass,t.id,target.id,uint.max,uint.max,index);
-			auto answer=apply(candidate,arg);
-			auto applySolution=emit(BindingRule.congr,target.id,answer.id,functionProof,emit(BindingRule.refl,arg.id,arg.id));
-			return Result(answer.id,emit(BindingRule.trans,t.id,answer.id,project,applySolution));
+			if(!density){
+				auto project=emit(BindingRule.distributionRankedMass,t.id,p.target.id,uint.max,uint.max,index);
+				auto answer=applyRanked(p,left);
+				return Result(answer.output,emit(BindingRule.trans,t.id,answer.output,project,answer.proof));
+			}
+			fibres~=p.fibres;
+			auto charge=applyRanked(p,left);
+			auto regular=p.target==q.target?charge:applyRanked(q,rankedFunction(q,depth));
+			BoundTerm extract(BoundTerm c,BoundTerm w){
+				auto nonzero=primitive(arena.nonzero(arena.real_(0)),[c]);
+				return guard(primitive(arena.not_(arena.boolean(false)),[nonzero]),w);
+			}
+			auto raw=extract(p.target,q.target),answer=extract(at(charge.output),at(regular.output));
+			auto split=emit(BindingRule.distributionRankedDensity,t.id,raw.id,uint.max,uint.max,index);
+			auto before=nodes[node(raw).a],after=nodes[node(answer).a];
+			auto nz=emit(BindingRule.congr,before.a,after.a,charge.proof);
+			auto condition=emit(BindingRule.congr,node(raw).a,node(answer).a,nz);
+			auto combine=emit(BindingRule.congr,raw.id,answer.id,condition,regular.proof);
+			return Result(answer.id,emit(BindingRule.trans,t.id,answer.id,split,combine));
 		}
 		// Discover the finite call graph in postorder. A shared state is proved
 		// once. An active ancestor or exhausted search keeps the call residual.
@@ -13752,8 +13811,8 @@ final class Bindings{
 					return Result(finite.output,uint.max);
 				}
 			}
-			if(steps<budget&&n.op==BoundOp.distributionMass){
-				auto projected=solveRankedMass(t,depth);
+			if(steps<budget&&(n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
+				auto projected=solveRankedObservation(t,depth);
 				if(projected.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),projected.proof);
 					return Result(projected.output,uint.max);
@@ -14300,7 +14359,7 @@ final class Bindings{
 				// Reuse their known function solution; keep ranking for other domains.
 				RecurrenceSolution solution; auto solved=solveRecurrence(at(n.a),solution);
 				if(solved!=BoundTerm.init&&solution.cutoff&&solution.band==2){
-					auto extra=cast(uint)solutions.length; solutions~=solution; ++steps;
+					auto extra=recordSolution(solution); ++steps;
 					auto proof=emit(BindingRule.fixedRecurrence,n.a,solved.id,uint.max,uint.max,extra),next=domain(solved);
 					auto congr=emit(BindingRule.congr,t.id,next.id,proof),tail=visit(next,depth+1);
 					result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,congr,tail.proof));
@@ -14331,7 +14390,7 @@ final class Bindings{
 				if(domains&&n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.fixed&&steps<budget&&closedFixedArgument(at(n.b))){
 					RecurrenceSolution solution; auto solved=solveScalarRecurrence(at(n.a),solution);
 					if(solved!=BoundTerm.init){
-						auto extra=cast(uint)solutions.length; solutions~=solution; ++steps;
+						auto extra=recordSolution(solution); ++steps;
 						x=Result(solved.id,emit(BindingRule.fixedRecurrence,n.a,solved.id,uint.max,uint.max,extra));
 					}
 				}
@@ -15816,7 +15875,7 @@ final class Bindings{
 					}
 					if(next==BoundTerm.init){
 						RecurrenceSolution solution; next=solveScalarRecurrence(at(result.output),solution);
-						if(next!=BoundTerm.init){ extra=cast(uint)solutions.length; solutions~=solution; rule=BindingRule.fixedRecurrence; }
+						if(next!=BoundTerm.init){ extra=recordSolution(solution); rule=BindingRule.fixedRecurrence; }
 					}
 				}else if(current.op==BoundOp.guard&&isTrue(current.a,false)){
 					next=bottom(ctx,type(at(current.b))); rule=BindingRule.shortCircuit;
@@ -19103,8 +19162,9 @@ final class Bindings{
 		foreach(p;result.proofs){
 			if(p.rule==BindingRule.distributionKernelReturnAt||p.rule==BindingRule.distributionKernelIterations) returnAt[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.distributionKernelTwoRounds) returnAt[p.from]=true;
-			if(p.rule==BindingRule.distributionRankedMass){
-				uint[] ops; returnAt[nodes[observationInput(nodes[p.from].a,ops)].a]=true;
+			if(p.rule==BindingRule.distributionRankedMass||p.rule==BindingRule.distributionRankedDensity){
+				uint[] ops; auto d=nodes[p.from].a;
+				returnAt[nodes[p.rule==BindingRule.distributionRankedMass?observationInput(d,ops):d].a]=true;
 			}
 			if(p.rule==BindingRule.fixedApp) unrolled[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.fixedUnitFirst||p.rule==BindingRule.fixedPointwiseFirst) firstStep[p.from]=true;
@@ -21173,21 +21233,37 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.retry_weighted_emission ("~name(n.a)~".eval ξ ρ) ("~
 						name(emission.a)~".eval ξ ρ) ("~name(emission.b)~".eval ξ ρ))"; break;
 				}
-				case BindingRule.distributionRankedMass:{
+				case BindingRule.distributionRankedMass,BindingRule.distributionRankedDensity:{
+					bool density=p.rule==BindingRule.distributionRankedDensity;
+					uint[] ops; auto call=nodes[density?n.a:observationInput(n.a,ops)];
 					auto leaves=result.rankedLeafProofs[p.extra]; size_t nextLeaf;
-					BoundTerm checkedLeaf(BoundTerm query,out string proof){
-						auto id=leaves[nextLeaf++],step=result.proofs[id];
-						enforce(step.from==query.id,"missing ranked terminal observation");
-						proof="(Binding.Reduction.sound "~proofName(id)~" ξ ρ)";
-						return at(step.to);
+					string projected(RankedPart part,uint expected){
+						BoundTerm checkedLeaf(BoundTerm query,FibreStep[] rows,out string checked){
+							auto id=leaves[nextLeaf++],step=result.proofs[id];
+							enforce(step.from==query.id,"missing ranked terminal observation");
+							checked="(Binding.Reduction.sound "~proofName(id)~" ξ ρ)";
+							if(rows.length){
+								auto terminal=rows[$-1].source,component=part==RankedPart.charge?"charge":"regular";
+								auto env="(Binding.Env.cons (a := .scalar .natural) (some x) ρ)";
+								checked="((congrArg some (funext (fun x : ℕ =>\n  let ρ : Binding.Env "~ctxName(nodes[terminal].context)~" := "~env~"\n"~
+									fibreEvidence(rows,"query","  ")~"  Distribution.RealDensityFibre.certified_"~component~" h"~to!string(terminal)~"))).trans "~checked~")";
+							}
+							return at(step.to);
+						}
+						string witness; enforce(rankedProjection(at(p.from),part,&checkedLeaf,witness,true).id==expected,"missing ranked observation recurrence");
+						auto local=density?"let observed := Distribution.RealDensityFibre.observation "~(part==RankedPart.charge?"true":"false")~" query; ":
+							ops.length?"let observed := "~massObserver(ops,false)~"; ":"";
+						auto observer=density||ops.length?"_ (Distribution.Atomic.Observation.missing observed)":"Distribution.massValue rfl";
+						auto source=to!string(call.a)~dimArg~" γ ξ ρ",target=to!string(nodes[expected].a)~dimArg~" γ ξ ρ";
+						return local~"Distribution.Atomic.functionValue_ranked_observation (rec"~source~") (rec"~target~") _ (body"~
+							source~") _ (fixed"~target~") id "~observer~" "~witness~" ("~name(call.b)~".eval ξ ρ)";
 					}
-					string witness; enforce(rankedMass(at(p.from),&checkedLeaf,witness,true).id==p.to&&nextLeaf==leaves.length,"missing ranked mass recurrence");
-					uint[] ops; auto call=nodes[observationInput(n.a,ops)];
-					auto local=ops.length?"let observed := "~massObserver(ops,false)~"; ":"";
-					auto observer=ops.length?"_ (Distribution.Atomic.Observation.missing observed)":"Distribution.massValue rfl";
-					auto source=to!string(call.a)~dimArg~" γ ξ ρ",target=to!string(nodes[p.to].a)~dimArg~" γ ξ ρ";
-					proof=".ofEq (fun ξ ρ => "~local~"Distribution.Atomic.functionValue_ranked_observation (rec"~source~") (rec"~target~") _ (body"~
-						source~") _ (fixed"~target~") id "~observer~" "~witness~" ("~name(call.b)~".eval ξ ρ))"; break;
+					if(density){
+						auto target=nodes[p.to],charge=nodes[nodes[target.a].a].a;
+						auto c=projected(RankedPart.charge,charge),w=projected(RankedPart.regular,target.b);
+						proof=".ofEq (fun ξ ρ => let query := "~name(n.b)~".eval ξ ρ; Distribution.RealDensityFibre.extract_components ("~c~") ("~w~"))";
+					}else proof=".ofEq (fun ξ ρ => "~projected(RankedPart.mass,p.to)~")";
+					enforce(nextLeaf==leaves.length,"unconsumed ranked terminal reductions"); break;
 				}
 				case BindingRule.distributionKernelReturnAt:{
 					auto id=to!string(n.a)~dimArg~" γ ξ ρ";

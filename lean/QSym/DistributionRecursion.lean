@@ -584,6 +584,23 @@ private theorem certificate (d : Option (D ℝ)) (x : Option ℝ) :
     FibreCertificate d x (component true x d) (component false x d) := by
   cases d <;> cases x <;> constructor <;> rfl
 
+theorem certified_charge {d : Option (D ℝ)} {x c w : Option ℝ} (h : FibreCertificate d x c w) :
+    component true x d = c := by
+  cases d <;> cases x <;> simp only [FibreCertificate] at h
+  all_goals first | exact h.symm | exact h.1.symm
+
+/-- A certificate only constrains the regular value when the distribution
+and query are present. Its charge records precisely that domain. -/
+theorem certified_regular {d : Option (D ℝ)} {x c w : Option ℝ} (h : FibreCertificate d x c w) :
+    component false x d = c.bind (fun _ => w) := by
+  cases d <;> cases x <;> simp only [FibreCertificate] at h
+  all_goals first | rw [h]; rfl | rw [h.1, h.2]; rfl
+
+theorem extract_components {d : Option (D ℝ)} {x c w : Option ℝ}
+    (hc : component true x d = c) (hw : component false x d = w) :
+    densityAtValue d x = Binding.guardValue (Value.not (Value.nonzero c)) w :=
+  hc ▸ hw ▸ (certificate d x).extract
+
 theorem density_congr {d e : Option (D ℝ)} {x : Option ℝ}
     (h : ∀ c, component c x d = component c x e) : densityAtValue d x = densityAtValue e x := by
   rw [(certificate d x).extract, (certificate e x).extract, h true, h false]
