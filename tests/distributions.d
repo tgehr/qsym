@@ -309,7 +309,7 @@ private Case[] cases(){
 	Case("RootImageDescending","Λx. λ[sqrt(2+[x<0]·1)]","Distribution(ℝ)","Λ(x:ℝ). (-sqrt(2)+sqrt(3))·δ(0)[x]+0·λ[x]"),
 	Case("RootImageFraction","Λx. λ[sqrt(1/4+[0≤x]·1/4)]","Distribution(ℝ)","Λ(x:ℝ). (1/2·sqrt(2)-1/2)·δ(0)[x]+0·λ[x]"),
 	Case("RootImageTwo","Λx. λ[sqrt(2+[x<0]·2+[1<x]·3)]","Distribution(ℝ)","Λ(x:ℝ). (-sqrt(2)+2)·δ(0)[x]+((-sqrt(2)+sqrt(5))·δ(1)[x]+0·λ[x])"),
-	Case("RootImagePartial","Λx. λ[sqrt(1+[0≤x]·1) | u. 1<u<2]","Distribution(ℝ)","Λ(x:ℝ). λ[sqrt([0≤x]+1) | u. 1<u∧u<2]"),
+	Case("RootImagePartial","Λx. λ[sqrt(1+[0≤x]·1) | u. 1<u<2]","Distribution(ℝ)","Λ(x:ℝ). (sqrt(2)-1)·δ(0)[x]+0·λ[x]"),
 	Case("ImageCoordinateIrrational","Λx. λ[sqrt(1+[0≤x]·1)]","Distribution(ℝ)","Λ(x:ℝ). (sqrt(2)-1)·δ(0)[x]+0·λ[x]"),
 	Case("ChangedCoordinateExp","Λx. λ[exp(abs(x))]","Distribution(ℝ)","Λ(y:ℝ). (∫dx λ[x]·δ(x^2)[y]·[x=0])+(([y<0]+[0<y])·exp(abs(y)))·λ[y]"),
 	Case("ChangedCoordinateExpLeft","densityAtD(Λx. λ[exp(abs(x))],-1)","ℝ","e"),
@@ -551,6 +551,19 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("RestrictedImagePositive","(Λx. λ[tanh([0≤x]) | u. 0<u])","Distribution(ℝ)","Λ(x:ℝ). ([0<tanh(1)]·tanh(1))·δ(0)[x]+0·λ[x]"),
+	Case("RestrictedImagePositiveMass","massD((Λx. λ[tanh([0≤x]) | u. 0<u]))","ℝ","[0<tanh(1)]·tanh(1)"),
+	Case("RestrictedImageHalf","massD((Λx. λ[tanh([0≤x]) | u. u<1/2]))","ℝ","[0<tanh(1)]·([tanh(1)<1/2]·tanh(1)+[1/2≤tanh(1)]·(1/2))+[tanh(1)<0]·-tanh(1)"),
+	Case("RestrictedImageOutside","massD((Λx. λ[atan([0≤x]) | u. u<0]))","ℝ","0"),
+	Case("RestrictedImageDown","massD((Λx. λ[erfc([0≤x]) | u. u<1]))","ℝ","[erfc(1)≠0∧erfc(1)<1]·(-erfc(1)+1)+[erfc(1)=0]"),
+	Case("RestrictedImageRoot","(Λx. λ[sqrt(4+[0≤x]·3) | u. (2:ℝ)<u])","Distribution(ℝ)","Λ(x:ℝ). (sqrt(7)-2)·δ(0)[x]+0·λ[x]"),
+	Case("RestrictedImageLog","massD((Λx. λ[log(2+[0≤x]·3) | u. u<1]))","ℝ","[[1≤log(5)∧log(2)<1]·(-log(2)+1)+[log(5)<1]·(-log(2)+log(5))≠1]·([1≤log(5)∧log(2)<1]·(-log(2)+1)+[log(5)<1]·(-log(2)+log(5)))+[[1≤log(5)∧log(2)<1]·(-log(2)+1)+[log(5)<1]·(-log(2)+log(5))=1]"),
+	Case("RestrictedImageHigher","λ(k:ℝ→𝔹).(Λx. λ[exp([0≤x]) | u. k(u)])","(ℝ→𝔹)→Distribution(ℝ)","λ(k:ℝ→𝔹). Λ(x:ℝ). (if (∫dx [1≤x∧x≤e∧k(x)]·λ[x])=1 then δ(0)[x] else (∫dx [1≤x∧x≤e∧k(x)]·λ[x])·δ(0)[x])+([k(exp([0≤x]))]·0)·λ[x]"),
+	Case("RestrictedImagePartial","massD((Λx. λ[exp([0≤x]) | u. (u-1)⁻¹<2]))","ℝ","undefined(ℝ)"),
+	Case("RestrictedImageTrue","massD((Λx. λ[exp([0≤x]) | u. true]))","ℝ","[e≠2]·(e-1)+[e=2]"),
+	Case("RestrictedImageMixed","(Λx. λ[tanh(abs(x)+[1≤x]) | u. u<1])","Distribution(ℝ)","Λ(y:ℝ). (∫dx λ[x]·δ(x^2)[y]·[x=0])+((if tanh(2)=tanh(1)+1 then δ(1)[y] else (-tanh(1)+tanh(2))·δ(1)[y])+((cosh(abs(y)+[1≤y])^2)⁻¹·([y<0]+[0<y∧y<1]+[1<y]))·λ[y])"),
+	Case("RestrictedImageProbe","densityAtD((Λx. λ[tanh([0≤x]) | u. 0<u]),0)","ℝ","guard(tanh(1)≤0,(0:ℝ))"),
+	Case("RestrictedImagePole","(Λx. λ[log(2·[0≤x]) | u. u<2])","Distribution(ℝ)","Λ(x:ℝ). λ[guard(0≤x,log([0≤x]·2)) | u. u<2]"),
 	Case("ImageGapGaussian","(Λx.λ[erf(x+[0≤x]·2)])","Distribution(ℝ)","Λ(x:ℝ). (if erf(2)=1 then δ(0)[x] else (erf(2))·δ(0)[x])+(2·sqrt(π)⁻¹·([x<0]+[0<x])·exp(-(x+[0≤x]·2)^2))·λ[x]"),
 	Case("ImageGapGaussianDecreasing","(Λx.λ[erfc(x+[0≤x]·2)])","Distribution(ℝ)","Λ(x:ℝ). (if erfc(2)=0 then δ(0)[x] else (-erfc(2)+1)·δ(0)[x])+(2·sqrt(π)⁻¹·([x<0]+[0<x])·exp(-(x+[0≤x]·2)^2))·λ[x]"),
 	Case("ImageGapExponential","(Λx.λ[exp([0≤x])])","Distribution(ℝ)","Λ(x:ℝ). (if e=2 then δ(0)[x] else (e-1)·δ(0)[x])+0·λ[x]"),
@@ -5656,6 +5669,10 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="RootImagePartial"||c.name=="RestrictedImageHigher"||c.name=="RestrictedImagePartial"||c.name=="RestrictedImageRoot")
+			enforce(certificate.indexOf("Grid.restrictedSymbolicImageJump ")>=0,c.name);
+		if(c.name=="RestrictedImagePole")
+			enforce(certificate.indexOf("Grid.restrictedSymbolicImageJump ")<0,c.name);
 		if(c.name=="ImageGapGaussian"||c.name=="ImageGapArc"||c.name=="ImageGapTwoJumps")
 			enforce(certificate.indexOf("Grid.symbolicImageJump ")>=0,c.name);
 		if(c.name=="ImageGapBadTrace")
