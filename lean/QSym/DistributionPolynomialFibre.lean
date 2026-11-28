@@ -106,6 +106,9 @@ private theorem strictPolynomial (p : List ℚ) (x : ℝ) : HasStrictDerivAt (po
   exact hasStrictDerivAt_of_hasDerivAt_of_continuousAt
     (Filter.Eventually.of_forall (polyEval_hasDerivAt p)) (polyEval_continuous _).continuousAt
 
+theorem SlopeAt.strict {p : List ℚ} {a m : ℚ} (slope : SlopeAt p a m) :
+    HasStrictDerivAt (polyEval p) (m : ℝ) a := slope ▸ strictPolynomial p a
+
 theorem density {f : ℝ → Option ℝ} {p roots : List ℚ} {y : ℚ} (pred : ℝ → Option Bool)
     (query : Option ℝ) (source : PolynomialOn (fun _ => True) f p) (hq : query = some (y : ℝ))
     (fibre : RootCover univ (polyEval p) y (roots.map fun r : ℚ => (r : ℝ))) {v : Option ℝ}
