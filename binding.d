@@ -20137,13 +20137,14 @@ final class Bindings{
 				}
 				case BindingRule.distributionTerminalUnits:{
 					auto fn=at(nodes[n.a].a),target=at(nodes[nodes[p.to].a].a); TerminalRetry row; enforce(terminalRetry(fn,row));
-					auto fields=terminalFields(fn,row);
+					auto fields=terminalFields(fn,row),unit=row.rate==uint.max?fields.rate:fields.weight;
 					string value(BoundTerm t){return " ("~name(t.id)~".eval ξ ρ)";}
 					string body(BoundTerm t){return " (fun k b => "~name(node(t).a)~".eval ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~
 						"(Binding.Env.cons (a := "~leanType(type(t))~") (some k) ρ)))";}
 					string flag(bool b){return b?" true":" false";}
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_explicit_calls"~flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~
-						value(fields.seed)~value(fields.rate)~value(fields.weight)~body(fn)~body(target)~" (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl))";
+						value(fields.seed)~value(fields.rate)~value(fields.weight)~body(fn)~body(target)~" (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)"~
+						" (unit :="~value(unit)~") (fun _ => rfl) (Numeric.calculate_real_one ξ n"~to!string(node(unit).data)~" rfl))";
 					break;
 				}
 				case BindingRule.distributionTerminalRetry,BindingRule.distributionTerminalObservation:{

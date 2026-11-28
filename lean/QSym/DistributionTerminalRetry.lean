@@ -267,9 +267,10 @@ theorem functionValue_explicit_calls (stop first sr se : Bool) (s : Option (D α
     (f g : (Bool → Option (D α)) → Bool → Option (D α))
     (fd : ∀ k, f k stop = s) (gd : ∀ k, g k stop = s)
     (fa : ∀ k, f k (!stop) = branchSum first (callWithScale sr r (k (!stop))) (callWithScale se q (k stop)))
-    (ga : ∀ k, g k (!stop) = branchSum first (scaleValue (if sr then r else some 1) (k (!stop)))
-      (scaleValue (if se then q else some 1) (k stop))) :
+    {unit : Option ℝ} (ga : ∀ k, g k (!stop) = branchSum first (scaleValue (if sr then r else unit) (k (!stop)))
+      (scaleValue (if se then q else unit) (k stop))) (unit_eq : unit = some 1 := by rfl) :
     functionValue (some (fun k => some (f k))) = functionValue (some (fun k => some (g k))) := by
+  subst unit
   let p := twoCallsProgram stop first sr se s r q
   let t := twoCallsProgram stop first true true s (if sr then r else some 1) (if se then q else some 1)
   have other {b : Bool} (h : b ≠ stop) : b = !stop := by cases b <;> cases stop <;> simp_all
