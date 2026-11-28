@@ -551,6 +551,24 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("AlgebraicTailEven","lim[x→∞] (1/2)^((1+exp(x))^2)","ℝ","0"),
+	Case("AlgebraicTailOddPositive","lim[x→∞] atan((1+exp(x))^3)","ℝ","1/2·π"),
+	Case("AlgebraicTailOddNegative","lim[x→∞] atan((1-exp(x))^3)","ℝ","-1/2·π"),
+	Case("AlgebraicTailEvenNegative","lim[x→∞] tanh((1-exp(x))^4)","ℝ","1"),
+	Case("AlgebraicTailProductPP","lim[x→∞] atan(x*exp(x))","ℝ","1/2·π"),
+	Case("AlgebraicTailProductPN","lim[x→∞] tanh(x*(1-exp(x)))","ℝ","-1"),
+	Case("AlgebraicTailProductNP","lim[x→-∞] tanh(x*exp(-x))","ℝ","-1"),
+	Case("AlgebraicTailProductNN","lim[x→-∞] atan(x*(1-exp(-x)))","ℝ","1/2·π"),
+	Case("AlgebraicTailExpDecay","lim[x→∞] exp(-(2^x))","ℝ","0"),
+	Case("AlgebraicTailExpNegativeProduct","lim[x→∞] exp(x*(1-exp(x)))","ℝ","0"),
+	Case("AlgebraicTailInverse","lim[x→∞] ((1+exp(x))^4)⁻¹","ℝ","0"),
+	Case("AlgebraicTailNested","lim[x→∞] (3/4)^(x*2^x)","ℝ","0"),
+	Case("AlgebraicTailRight","∫dx [0≤x]·λ[(1/2)^((1+exp(x))^2)]","ℝ","1/16"),
+	Case("AlgebraicTailLeft","∫dx [x≤0]·λ[(1/2)^((exp(-x)-1)^2)]","ℝ","1"),
+	Case("AlgebraicTailOscillatory","lim[x→∞] atan(exp(x)*sin(x))","ℝ","lim[x→∞] atan(exp(x)·sin(x))"),
+	Case("AlgebraicTailWrongSign","lim[x→∞] exp((1+exp(x))^2)","ℝ","lim[x→∞] exp((exp(x)+1)^2)"),
+	Case("AlgebraicTailZeroPower","lim[x→∞] atan((1-exp(x))^0)","ℝ","1/4·π"),
+	Case("AlgebraicTailMissing","lim[x→∞] atan(exp(x)*undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("CapturedLimitParameter","λ(k:ℝ).lim[x→∞] if k<2^x then 7+(1/2)^x else exp(x)","ℝ→ℝ","λ(k:ℝ). (7:ℝ)"),
 	Case("CapturedLimitPartial","λ(k:ℝ).lim[x→∞] if k⁻¹≤exp(x) then 2 else 3","ℝ→ℝ","λ(k:{k:ℝ | k≠0}). (2:ℝ)"),
 	Case("CapturedLimitPartialAtZero","(λ(k:ℝ).lim[x→∞] if k⁻¹≤exp(x) then 2 else 3)(0)","ℝ","undefined(ℝ)"),
@@ -5741,6 +5759,12 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="AlgebraicTailEven"||c.name=="AlgebraicTailOddNegative"||c.name=="AlgebraicTailRight")
+			enforce(certificate.indexOf("Limit.Escapes.pow ")>=0,c.name);
+		if(c.name=="AlgebraicTailProductPN"||c.name=="AlgebraicTailProductNP"||c.name=="AlgebraicTailProductNN")
+			enforce(certificate.indexOf("Limit.Escapes.mulBoth ")>=0,c.name);
+		if(c.name=="AlgebraicTailExpNegativeProduct")
+			enforce(certificate.indexOf("Limit.Escapes.expZero ")>=0&&certificate.indexOf("Limit.Escapes.mulBoth ")>=0,c.name);
 		if(c.name=="CapturedLimitPartial"||c.name=="CapturedLimitParameter"||c.name=="CapturedLimitApplication"||c.name=="CapturedLimitReversed")
 			enforce(certificate.indexOf("Limit.Exact.conditionalBound ")>=0&&certificate.indexOf("Limit.Escapes.compareBound ")>=0,c.name);
 		if(c.name=="CapturedLimitAxis"||c.name=="CapturedLimitAxisBelow")
@@ -7716,7 +7740,8 @@ private void run(string directory){
 			// A guard that is eventually false masks whatever it guards, and a
 			// piecewise polynomial factor counts beyond its last cut: where it
 			// is zero there the product vanishes whatever the exponential does.
-			if(c.name.indexOf("LimitHidden")==0||c.name.indexOf("LimitTwoSided")==0||c.name=="LimitConditionalDecay")
+			if(c.name=="LimitConditionalDecay") enforce(certificate.indexOf("Limit.Exact.conditional ")>=0&&certificate.indexOf("Limit.Exact.decay ")>=0,c.name);
+			if(c.name.indexOf("LimitHidden")==0||c.name.indexOf("LimitTwoSided")==0)
 				enforce(certificate.indexOf("Limit.Eventual.mask_never")>=0,c.name);
 			if(c.name=="LimitHiddenGrowthBound") enforce(certificate.indexOf("Limit.never_bound")>=0,c.name);
 			if(c.name.indexOf("LimitAbsolute")==0||c.name=="LimitPiecewiseFactor"||c.name=="LimitPiecewiseZero")
