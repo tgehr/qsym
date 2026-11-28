@@ -35,9 +35,10 @@ private theorem ForwardTrace.finite {p : Recursion.Program ι (D α) (D α)} {x 
     obtain ⟨n, depth⟩ := ih
     exact ⟨n+1, fun k => (congrFun (Function.iterate_succ_apply' _ _ _) _).trans ((jump _).trans (depth k))⟩
 
-theorem ForwardTrace.value {p : Recursion.Program ι (D α) (D α)} {x v} (h : ForwardTrace p x v) :
-    programValueAt p x = v := by
-  obtain ⟨n, depth⟩ := h.finite
+/-- If a finite number of iterations gives the same result at this input
+for every continuation, both completions agree on that result. -/
+theorem programValueAt_stable (p : Recursion.Program ι (D α) (D α)) (x : ι) (v : Option (D α)) (n : ℕ)
+    (depth : ∀ k, (fun g y => p.eval g y)^[n] k x = v) : programValueAt p x = v := by
   have fixed : Function.IsFixedPt (fun k y => p.eval k y) (FixedPoint.value p.functional) := funext p.unfold
   have complete := (congrFun (fixed.iterate n) x).symm.trans (depth _)
   rw [programValueAt, complete]
@@ -46,6 +47,25 @@ theorem ForwardTrace.value {p : Recursion.Program ι (D α) (D α)} {x v} (h : F
   | none =>
     apply limitValue_missing (n := n)
     simpa only [iterateKernel_eq] using depth (fun _ => zeroValue)
+
+theorem ForwardTrace.value {p : Recursion.Program ι (D α) (D α)} {x v} (h : ForwardTrace p x v) :
+    programValueAt p x = v := by
+  obtain ⟨n, depth⟩ := h.finite
+  exact programValueAt_stable p x v n depth
+
+/-- Two source reductions suffice to determine a finite branching kernel
+if the resulting function is independent of the recursive continuation. -/
+theorem functionValue_two_rounds (p : Recursion.Program ι (D α) (D α))
+    (f : (ι → Option (D α)) → Option (ι → Option (D α))) (source : ∀ k, f k = some (fun x => p.eval k x))
+    (v : ι → Option (D α)) (stable : ∀ k, (f k).bind f = some v) : functionValue (some f) = some v := by
+  rw [functionValue_program p f source]
+  apply congrArg some
+  funext x
+  apply programValueAt_stable p x (v x) 2
+  intro k
+  have agree : (fun y => p.eval (fun i => p.eval k i) y) = v := Option.some.inj (by
+    simpa only [source, Option.some_bind] using stable k)
+  exact congrFun agree x
 
 /-- If evaluating a call once at this argument gives the same answer for
 every continuation, it is already a completed return. This includes missing
