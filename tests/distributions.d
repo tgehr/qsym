@@ -4300,10 +4300,23 @@ private Case[] cases(){
 	Case("FiniteMergeScaleRight","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(f(n sub 1),scaleD(1/3,f(n sub 2))))(6))","ℝ","91/27"),
 	Case("FiniteMergeBothSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(-1/3,f(n sub 1)),scaleD(2,f(n sub 2))))(6))","ℝ","1229/243"),
 	Case("FiniteMergeMissingValue","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then guard(n≠0,δ((n:ℝ))) else addD(scaleD(1/3,f(n sub 1)),f(n sub 2)))(6))","ℝ","undefined(ℝ)"),
+	Case("RankedMassSymbolic","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(k))","ℕ→ℝ","λ(k:ℕ). (-3/10·sqrt(5)+1/2)·(-1/4·sqrt(5)+1/4)^k+(3/10·sqrt(5)+1/2)·(1/4·sqrt(5)+1/4)^k"),
+	Case("RankedMassUnitMillion","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000))","ℝ","1"),
+	Case("RankedMassUnitParam","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
+	Case("RankedMassNestedOutcome","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","1"),
+	Case("RankedMassSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000))","ℝ","1"),
+	Case("RankedMassReversed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 1<n then addD(scaleD(1/4,f(n sub 2)),scaleD(1/2,f(n sub 1))) else δ((n:ℝ)))(64))","ℝ","3472236254411/2305843009213693952"),
+	Case("RankedMassCapturedSeed","λ(a:ℝ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then scaleD(a,δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ→ℝ","λ(a:ℝ). a"),
+	Case("RankedMassMissingInput","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
+	Case("RankedMassMissingExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then undefined(Distribution(ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(100))","ℝ",""),
+	Case("RankedMassOpenUnderflow","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(k))","ℕ→ℝ",""),
+	Case("RankedMassStationary","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 0)),scaleD(1/4,f(n sub 2))))(3))","ℝ",""),
+	Case("RankedMassIncreasing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n+1))))(3))","ℝ",""),
+	Case("RankedMassChart","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then Λx. [0≤x≤2]·λ[x] else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","2"),
 	Case("BranchTreeDepth24","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","121393/16777216"),
 	Case("BranchTreeDepth48","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(48))","ℝ","12586269025/281474976710656"),
 	Case("BranchTreeDepth63","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(63))","ℝ","17167680177565/9223372036854775808"),
-	Case("BranchTreeDepth64","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(64))","ℝ",""),
+	Case("BranchTreeDepth64","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(64))","ℝ","3472236254411/2305843009213693952"),
 	Case("BranchTreeMissingAtDepth","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","undefined(ℝ)"),
 	Case("BranchTreeSharedChart","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then Λy. [y≠(n:ℝ)]·λ[y] else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(5),0)","ℝ","5/16"),
 	Case("BranchTreeLargeDistribution","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24)","Distribution(ℝ)",""),
@@ -5267,11 +5280,15 @@ private void run(string directory){
 			if(c.name=="FiniteMergeMissingValue")
 				enforce(certificate.indexOf("Distribution.Atomic.BindingIteratesAt.reduce ")>=0,c.name~" normalized missing state");
 		}
+		if(c.name=="RankedMassSymbolic"||c.name=="RankedMassUnitMillion"||c.name=="RankedMassCapturedSeed"||c.name=="RankedMassChart")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_ranked_observation ")>=0&&
+				certificate.indexOf("Distribution.Atomic.RankedMass.constant ")>=0,c.name);
+		if(c.name=="RankedMassStationary"||c.name=="RankedMassIncreasing")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_ranked_observation ")<0,c.name);
 		if(c.name.indexOf("BranchTree")==0){
 			bool joined=certificate.indexOf("Distribution.Atomic.BindingIteratesAt.join ")>=0;
 			if(c.name=="BranchTreeDepth64"){
-				import std.string:count;
-				enforce(text=="3472236254411/2305843009213693952"||text.count("μ(")==1&&text.length<256,c.name);
+				enforce(certificate.indexOf("Distribution.Atomic.functionValue_ranked_observation ")>=0,c.name);
 			}else if(c.name=="BranchTreeLargeDistribution") enforce(text.length<256,c.name~" compact printed distribution");
 			else enforce(joined,c.name~" finite call graph");
 			if(c.name=="BranchTreeDepth24"||c.name=="BranchTreeDepth63"){

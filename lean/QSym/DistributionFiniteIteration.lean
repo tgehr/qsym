@@ -84,4 +84,99 @@ theorem BindingIteratesAt.join (merge : Binding.Expr Γ t → Binding.Expr Γ t 
 theorem BindingIteratesAt.reduce (h : BindingIteratesAt step ξ ρ input u) (reduction : Binding.Reduction u w) :
     BindingIteratesAt step ξ ρ input w := ⟨h.stable.value_eq (reduction.soundDirect ξ ρ)⟩
 
+
+/-- A source step only queries smaller ranks. Its observed value agrees with a
+second step whenever their continuations agree under the observation there. -/
+structure RankedObservation (rank : ι → ℕ) (observe : Option α → Option β)
+    (source : (ι → Option α) → ι → Option α) (target : (ι → Option β) → ι → Option β) : Prop where
+  smaller : ∀ x u v, (∀ y, rank y < rank x → u y = v y) → source u x = source v x
+  project : ∀ x u v, (∀ y, rank y < rank x → observe (u y) = v y) → observe (source u x) = target v x
+
+/-- Finite rank makes the choice of the initial distribution irrelevant. The
+scalar recurrence can compute observations without building the distribution. -/
+theorem programValueAt_ranked_observation (p : Recursion.Program ι (D α) (D α)) (q : Recursion.Program ι β β)
+    (rank : ι → ℕ) (observe : Option (D α) → Option β)
+    (row : RankedObservation rank observe (fun k x => p.eval k x) (fun k x => q.eval k x)) (x : ι) :
+    observe (programValueAt p x) = FixedPoint.value q.functional x := by
+  let value := FixedPoint.value p.functional
+  have stable (n : ℕ) : ∀ y, rank y < n → ∀ k, (fun g z => p.eval g z)^[n] k y = value y := by
+    induction n with
+    | zero => intro y hy; omega
+    | succ n ih =>
+      intro y hy k
+      rw [Function.iterate_succ_apply']
+      exact (row.smaller y _ value (fun z hz => ih z (by omega) k)).trans (p.unfold y)
+  have project (n : ℕ) : ∀ y, rank y = n → observe (value y) = FixedPoint.value q.functional y := by
+    induction n using Nat.strong_induction_on with
+    | h n ih =>
+      intro y hy
+      exact (congrArg observe (p.unfold y).symm).trans <|
+        (row.project y value _ (fun z hz => ih (rank z) (by omega) z rfl)).trans (q.unfold y)
+  rw [programValueAt_stable p x (value x) (rank x + 1) (stable _ x (by omega))]
+  exact project _ x rfl
+
+/-- An optional input stays strict on both sides of a ranked observation. -/
+theorem functionValue_ranked_observation (p : Recursion.Program ι (D α) (D α)) (q : Recursion.Program ι β β)
+    (f : (ι → Option (D α)) → Option (ι → Option (D α))) (source : ∀ k, f k = some (fun x => p.eval k x))
+    (g : Option (ι → Option β)) (target : g = some (FixedPoint.value q.functional))
+    (rank : ι → ℕ) (observe : Option (D α) → Option β) (strict : observe none = none)
+    (row : RankedObservation rank observe (fun k x => p.eval k x) (fun k x => q.eval k x)) (input : Option ι) :
+    observe ((functionValue (some f)).bind fun k => input.bind k) = g.bind fun k => input.bind k := by
+  rw [functionValue_program p f source, target]
+  cases input with
+  | none => exact strict
+  | some x => exact programValueAt_ranked_observation p q rank observe row x
+
+namespace RankedMass
+variable {ι : Type} {rank : ι → ℕ}
+  {f₁ f₂ : (ι → Option (D α)) → ι → Option (D α)} {g₁ g₂ : (ι → Option ℝ) → ι → Option ℝ}
+
+theorem constant (value : ι → Option (D α)) (out : ι → Option ℝ)
+    (checked : some (fun x => massValue (value x)) = some out) :
+    RankedObservation rank massValue (fun _ x => value x) (fun _ x => out x) :=
+  ⟨fun _ _ _ _ => rfl, fun x _ _ _ => congrFun (Option.some.inj checked) x⟩
+
+theorem call (next : ι → Option ι) (below : ∀ x y, next x = some y → rank y < rank x) :
+    RankedObservation rank (@massValue α) (fun k x => (next x).bind k) (fun k x => (next x).bind k) := by
+  constructor <;> intro x u v agree <;> cases h : next x with
+  | none => rfl
+  | some y => exact agree y (below x y h)
+
+theorem sub (stride : ℕ) (pos : 0 < stride) :
+    RankedObservation id (@massValue α)
+      (fun k x => (Functions.subN.apply (some x) (some stride)).bind k)
+      (fun k x => (Functions.subN.apply (some x) (some stride)).bind k) := by
+  apply call
+  intro x y h
+  by_cases fits : stride ≤ x
+  · simp [Functions.subN, Function2.apply, fits] at h
+    change y < x
+    omega
+  · simp [Functions.subN, Function2.apply, fits] at h
+
+theorem add (a : RankedObservation rank massValue f₁ g₁) (b : RankedObservation rank massValue f₂ g₂) :
+    RankedObservation rank massValue (fun k x => addValue (f₁ k x) (f₂ k x))
+      (fun k x => Value.add (g₁ k x) (g₂ k x)) :=
+  ⟨fun x u v h => congrArg₂ addValue (a.smaller x u v h) (b.smaller x u v h),
+   fun x u v h => (mass_addValue _ _).trans (congrArg₂ Value.add (a.project x u v h) (b.project x u v h))⟩
+
+theorem scale (w : ι → Option ℝ) (a : RankedObservation rank massValue f₁ g₁) :
+    RankedObservation rank massValue (fun k x => scaleValue (w x) (f₁ k x))
+      (fun k x => Value.mul (w x) (g₁ k x)) :=
+  ⟨fun x u v h => congrArg (scaleValue (w x)) (a.smaller x u v h),
+   fun x u v h => (mass_scaleValue _ _).trans (congrArg (Value.mul (w x)) (a.project x u v h))⟩
+
+theorem branch (test : ι → Option Bool) (a : RankedObservation rank massValue f₁ g₁)
+    (b : RankedObservation rank massValue f₂ g₂) :
+    RankedObservation rank massValue (fun k x => Binding.conditionalValue (test x) (f₁ k x) (f₂ k x))
+      (fun k x => Binding.conditionalValue (test x) (g₁ k x) (g₂ k x)) := by
+  refine ⟨fun x u v h => congrArg₂ (Binding.conditionalValue (test x)) (a.smaller x u v h) (b.smaller x u v h), ?_⟩
+  intro x u v h
+  cases test x with
+  | none => rfl
+  | some p => cases p
+              · exact b.project x u v h
+              · exact a.project x u v h
+end RankedMass
+
 end QSym.Distribution.Atomic
