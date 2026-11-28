@@ -4039,6 +4039,15 @@ private Case[] cases(){
 	Case("LiteralBindingReal","(λ(x:ℝ).δ(x*(1/7)))((14:ℝ))","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("LiteralBindingComplex","(λ(x:ℂ).δ(x*(1+ⅈ)))(1-ⅈ)","Distribution(ℂ)","δ((2:ℂ))"),
 	Case("LiteralBindingComparison","(λ(x:ℤ).δ(x≤-1))((-3:ℤ))","Distribution(𝔹)","δ(true)"),
+	Case("MovingRetryCounterFunction","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false))),scaleD(1/4,f((get(n,0),true)))))","(ℕ×ℝ)×𝔹→Distribution(ℝ)","λ(n:(ℕ×ℝ)×𝔹). Λ(x:ℝ). if get(n,1) then δ(get(get(n,0),1))[x] else 1/2·δ(get(get(n,0),1))[x]"),
+	Case("MovingRetryCounter","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false))),scaleD(1/4,f((get(n,0),true)))))(((1000000,(7:ℝ)),false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
+	Case("MovingRetryReversed","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/4,f((get(n,0),true))),scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false)))))(((5,(-2:ℝ)),false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-2)[x]"),
+	Case("MovingRetryMass","massD((μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false))),scaleD(1/4,f((get(n,0),true)))))(((1000000,(7:ℝ)),false)))","ℝ","1/2"),
+	Case("MovingRetryTerminal","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false))),scaleD(1/4,f((get(n,0),true)))))(((3,(-4:ℝ)),true))","Distribution(ℝ)","δ((-4:ℝ))"),
+	Case("MovingRetryChangedValue","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)+1),false))),scaleD(1/4,f((get(n,0),true)))))(((5,(3:ℝ)),false))","Distribution(ℝ)","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)). λ(n:(ℕ×ℝ)×𝔹). Λ(x:ℝ). if get(n,1) then δ(get(get(n,0),1))[x] else (scaleD((1/2:ℝ),f((((((get(get(n,0),0))+1,(get(get(n,0),1))+1):ℕ×ℝ),false):(ℕ×ℝ)×𝔹))))[x]+(scaleD((1/4:ℝ),f(((get(n,0),true):(ℕ×ℝ)×𝔹))))[x])(((((5,(3:ℝ)):ℕ×ℝ),false):(ℕ×ℝ)×𝔹))"),
+	Case("MovingRetryClassLiveOnly","(μ(f:ℝ×𝔹→Distribution(ℝ)).λ(n:ℝ×𝔹).if get(n,1) then δ(get(n,0)) else addD(scaleD(1/2,f((get(n,0),get(n,1)))),scaleD(1/4,f((get(n,0),true)))))(((8:ℝ),false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(8)[x]"),
+	Case("MovingRetryMissing","massD((μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/2,f(guard(get(get(n,0),0)≠2,((get(get(n,0),0)+1,get(get(n,0),1)),false)))),scaleD(1/4,f((get(n,0),true)))))(((2,(3:ℝ)),false)))","ℝ","undefined(ℝ)"),
+	Case("MovingRetryNested","massD((μ(f:(ℕ×ℝ)×𝔹→Distribution(Distribution(ℝ))).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(δ(get(get(n,0),1))) else addD(scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false))),scaleD(1/4,f((get(n,0),true)))))(((4,(5:ℝ)),false)))","ℝ","1/2"),
 	Case("SampleExitFunction","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))","ℝ→Distribution(ℝ)","λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else 1/2·δ(abs(n))[x]"),
 	Case("SampleExitValue","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]"),
 	Case("SampleExitMass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((-3:ℝ)))","ℝ","1/2"),
@@ -4981,6 +4990,10 @@ private void run(string directory){
 			enforce((certificate.indexOf("Numeric.check_eq ξ ")>=0)==(c.name!="LiteralBindingMissingSub"),c.name~" checked literal operation");
 		if(c.name=="BranchTreeDepth24")
 			enforce(certificate.indexOf(".scalarSimplify ")<0&&certificate.indexOf("Numeric.check_eq ξ ")>=0,c.name~" compact finite arithmetic");
+		if(c.name.indexOf("MovingRetry")==0){
+			bool sampled=certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0;
+			enforce(sampled==(c.name!="MovingRetryChangedValue"&&c.name!="MovingRetryMissing"),c.name~" invariant terminal return");
+		}
 		if(c.name.indexOf("SampleExit")==0){
 			bool sampled=certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0;
 			enforce(sampled==(c.name!="SampleExitWrongClass"&&c.name!="SampleExitPartial"&&c.name!="SampleExitPartialMissing"),c.name~" state-dependent terminal sample");
