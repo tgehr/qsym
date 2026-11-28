@@ -17,6 +17,99 @@ theorem CountableFibres.polynomial {f : ℝ → Option ℝ} {p : List ℚ}
     (different : StepSource.polyEvalQ p 0 ≠ StepSource.polyEvalQ p a) : CountableFibres f :=
   fun y => (poly.finite_fibre a different y).countable
 
+namespace CountableFibres
+
+theorem absent : CountableFibres (fun _ : ℝ => (none : Option ℝ)) := by intro y; simp
+
+theorem restricted (p : ℝ → Option Bool) {f : ℝ → Option ℝ} (hf : CountableFibres f) :
+    CountableFibres (fun x => Binding.guardValue (p x) (f x)) := by
+  intro y
+  apply (hf y).mono
+  intro x hx
+  change Binding.guardValue (p x) (f x) = some y at hx
+  cases h : p x with
+  | none => simp [Binding.guardValue,h] at hx
+  | some t => cases t <;> simp_all [Binding.guardValue]
+
+theorem select (p : ℝ → Option Bool) {f g : ℝ → Option ℝ} (hf : CountableFibres f) (hg : CountableFibres g) :
+    CountableFibres (fun x => Binding.conditionalValue (p x) (f x) (g x)) := by
+  intro y
+  apply ((hf y).union (hg y)).mono
+  intro x hx
+  change Binding.conditionalValue (p x) (f x) (g x) = some y at hx
+  cases h : p x with
+  | none => simp [Binding.conditionalValue,h] at hx
+  | some t =>
+    cases t
+    · exact Or.inr (by simpa [Binding.conditionalValue,h] using hx)
+    · exact Or.inl (by simpa [Binding.conditionalValue,h] using hx)
+
+/-- When both Iverson predicates have a value, exactly one side contributes. -/
+def Complementary (p q : Option Bool) : Prop := ∀ a b, p = some a → q = some b → b = !a
+
+namespace Complementary
+
+theorem notRight (p : Option Bool) : Complementary p (Value.not p) := by
+  intro a b ha hb
+  simpa [ha, Value.not] using hb.symm
+
+theorem notLeft (q : Option Bool) : Complementary (Value.not q) q := by
+  intro a b ha hb
+  cases b <;> simp_all [Value.not]
+
+theorem ltLe (a b : Option ℝ) : Complementary (Value.lt a b) (Value.le b a) := by
+  intro p q hp hq
+  rcases a with _ | a
+  · cases hp
+  rcases b with _ | b
+  · cases hp
+  by_cases h : a < b
+  · simp_all [Value.lt, Value.le, not_le_of_gt h]
+  · simp_all [Value.lt, Value.le, le_of_not_gt h]
+
+theorem leLt (a b : Option ℝ) : Complementary (Value.le a b) (Value.lt b a) := by
+  intro p q hp hq
+  rcases a with _ | a
+  · cases hp
+  rcases b with _ | b
+  · cases hp
+  by_cases h : a ≤ b
+  · simp_all [Value.lt, Value.le, not_lt_of_ge h]
+  · simp_all [Value.lt, Value.le, lt_of_not_ge h]
+
+theorem guardLeft (s : Option Bool) {p q} (h : Complementary p q) : Complementary (Binding.guardValue s p) q := by
+  intro a b ha hb
+  by_cases yes : s = some true
+  · exact h _ _ (by simpa [Binding.guardValue, yes] using ha) hb
+  · simp [Binding.guardValue, yes] at ha
+
+theorem guardRight (s : Option Bool) {p q} (h : Complementary p q) : Complementary p (Binding.guardValue s q) := by
+  intro a b ha hb
+  by_cases yes : s = some true
+  · exact h _ _ ha (by simpa [Binding.guardValue, yes] using hb)
+  · simp [Binding.guardValue, yes] at hb
+end Complementary
+
+theorem maskSum (p q : ℝ → Option Bool) (pair : ∀ x, Complementary (p x) (q x))
+    {f g : ℝ → Option ℝ} (hf : CountableFibres f) (hg : CountableFibres g) :
+    CountableFibres (fun x => Value.add (Value.mask (p x) (f x)) (Value.mask (q x) (g x))) := by
+  intro y
+  apply ((hf y).union (hg y)).mono
+  intro x hx
+  change Value.add (Value.mask (p x) (f x)) (Value.mask (q x) (g x)) = some y at hx
+  cases hp : p x with
+  | none => simp [hp, Value.mask, Value.add] at hx
+  | some a =>
+    cases hq : q x with
+    | none => cases a <;> cases h : f x <;> simp [hp, hq, h, Value.mask, Value.add] at hx
+    | some b =>
+      have hb := pair x a b hp hq
+      cases a
+      · exact Or.inr (by simpa [hb, hp, hq, Value.mask, Value.add_zero_left] using hx)
+      · exact Or.inl (by simpa [hb, hp, hq, Value.mask, Value.add_zero_right] using hx)
+
+end CountableFibres
+
 structure CountableOperator (op : Option ℝ → Option ℝ) : Prop where
   missing : op none = none
   fibres : CountableFibres (fun t => op (some t))
