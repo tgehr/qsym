@@ -166,5 +166,100 @@ theorem maskedMassFinite (p : ℝ → Option Bool) (w : ℝ → Option ℝ) {rs 
   rw [weighted_lebesgue_mass_bridge, Model.densityMassValue_eq]
   exact (finiteMass _ _ (fun x hx => by simp [support x hx, Value.mask])).trans result
 
+theorem Covers.enlarge {rs zs : List ℚ} {p : ℝ → Option Bool} (h : Covers rs p)
+    (included : ∀ r ∈ rs, r ∈ zs) : Covers zs p := by
+  intro x outside
+  apply h x
+  rintro hx
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hx
+  exact outside (List.mem_map.mpr ⟨r,included r hr,rfl⟩)
+
+private theorem filterSum (xs : List ℝ) (f : ℝ → ℝ) (y : ℝ) (w : ℝ → Option ℝ)
+    [DecidableEq ℝ] :
+    (xs.filter fun x => decide (f x = y)).foldr (fun x acc => Value.add (w x) acc) (some 0) =
+      xs.foldr (fun x acc => Value.add (if f x = y then w x else some 0) acc) (some 0) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => by_cases h : f x = y <;> simp [h, ih, Value.add_zero_left]
+
+/-- Source support may be finite even when the unmasked graph has infinitely
+many preimages. Only the listed preimages at the observed target contribute. -/
+theorem finiteObservation (p : ℝ → Option Bool) (f : ℝ → ℝ) (xs : List ℝ)
+    (off : ∀ x, x ∉ xs → p x = some false) (sorted : xs.Sorted (· < ·))
+    (meas : Measurable f) (d : ℝ → ℝ) (smooth : ∀ x ∈ xs, p x ≠ some false → HasStrictDerivAt f (d x) x)
+    (y : ℝ) :
+    densityAtValue (realPushforwardOnValue (some p) (some fun x => some (f x))) (some y) =
+      xs.foldr (fun x acc => Value.add
+        (if f x = y then Value.mask (p x) (Value.inv (some |d x|)) else some 0) acc) (some 0) := by
+  classical
+  let w := fun x => Value.mask (p x) (some (1 : ℝ))
+  change densityAt (inLebesgueCoordinates (.density w _)) y = _
+  rw [activeObservation _ _ meas]
+  have cover : RootCover {x | x ∈ xs} f y (xs.filter fun x => decide (f x = y)) :=
+    ⟨sorted.filter _, fun x => by simp⟩
+  have inside : {x | w x ≠ some 0} ⊆ {x | x ∈ xs} := by
+    intro x hx
+    by_contra missing
+    exact hx (by simp [w,off x missing,Value.mask])
+  rw [cover.observe_weightedOn w inside d (fun x hx nz => smooth x (List.mem_filter.mp hx).1
+    (fun excluded => nz (by simp [w,excluded,Value.mask])))]
+  have weight (x : ℝ) : (if w x = some 0 then some 0 else Value.mul (Value.inv (some |d x|)) (w x)) =
+      Value.mask (p x) (Value.inv (some |d x|)) := by
+    cases h : p x with
+    | none => cases Value.inv (some |d x|) <;> simp [w, h, Value.mask, Value.mul]
+    | some b => cases b <;> simp [w, h, Value.mask, Value.mul_one_right]
+  simp only [weight]
+  exact filterSum _ _ _ _
+
+/-- Carry a possibly missing target through a strict sum, testing each image
+before querying its source mask or reciprocal derivative. -/
+def ImageSum (p : List ℚ) (pred : ℝ → Option Bool) (q : Option ℝ) (rs : List ℚ) (out : Option ℝ) : Prop :=
+  (q.bind fun y => (rs.map fun r : ℚ => (r : ℝ)).foldr (fun x acc => Value.add
+    (if polyEval p x = y then Value.mask (pred x) (Value.inv (some |deriv (polyEval p) x|)) else some 0)
+    acc) (some 0)) = out
+
+theorem imageNil (p : List ℚ) (pred : ℝ → Option Bool) (q : Option ℝ) :
+    ImageSum p pred q [] (q.bind fun _ => some ((0 : ℤ) : ℝ)) := by
+  cases q <;> simp [ImageSum]
+
+theorem imageCons {p rs : List ℚ} {pred : ℝ → Option Bool} {q out : Option ℝ} (a v m : ℚ)
+    (u location : Option ℝ) (sample : u = some (a : ℝ)) (value : location = some (v : ℝ))
+    (eval : polyEvalQ p a = v) (slope : RationalLevel.SlopeAt p a m) {j : Option ℝ} (jac : RationalLevel.Jacobian m j)
+    (tail : ImageSum p pred q rs out) :
+    ImageSum p pred q (a::rs) (Value.add
+      (Value.mask (Value.not (Value.nonzero (Value.add q (Value.mul (some ((-1 : ℤ) : ℝ)) location))))
+        (Value.mask (u.bind pred) j)) out) := by
+  subst u location
+  unfold RationalLevel.SlopeAt at slope
+  unfold RationalLevel.Jacobian at jac
+  unfold ImageSum at tail ⊢
+  rw [←tail]
+  have e : polyEval p (a : ℝ) = (v : ℝ) := by rw [←polyEvalQ_cast,eval]
+  cases q with
+  | none => rfl
+  | some y =>
+    simp only [Option.some_bind,List.map_cons,List.foldr_cons, e, slope, jac]
+    by_cases same : y = (v : ℝ)
+    · simp [same,Value.mask,Value.not,Value.nonzero,Value.add,Value.mul]
+    · have ne : y + -(v : ℝ) ≠ 0 := by intro h; apply same; linarith
+      simp [Ne.symm same,ne,Value.mask, Value.not,Value.nonzero,Value.add,Value.mul]
+
+theorem polynomialFinite {pred : ℝ → Option Bool} {f : ℝ → Option ℝ} {p rs : List ℚ}
+    (supported : Covers rs pred) (sorted : rs.Sorted (· < ·)) (source : PolynomialOn (fun _ => True) f p)
+    (q : Option ℝ) {out : Option ℝ} (result : ImageSum p pred q rs out) :
+    densityAtValue (realPushforwardOnValue (some pred) (some f)) q = out := by
+  rw [←result, funext (fun x => source.equation x trivial)]
+  cases q with
+  | none => rfl
+  | some y =>
+    apply finiteObservation
+    · exact supported
+    · exact sorted.map _ (fun _ _ h => Rat.cast_lt.mpr h)
+    · exact (polyEval_continuous p).measurable
+    · intro x _ _
+      rw [(polyEval_hasDerivAt p x).deriv]
+      exact hasStrictDerivAt_of_hasDerivAt_of_continuousAt (Filter.Eventually.of_forall (polyEval_hasDerivAt p))
+        (polyEval_continuous _).continuousAt
+
 end PointSupport
 end QSym.Distribution.GraphFibre

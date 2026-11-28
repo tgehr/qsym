@@ -4445,6 +4445,24 @@ private Case[] cases(){
 	Case("FiniteMaskMassSourceGraph","λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).(x=-2∨x=1)∧p(x),λ(x:ℝ).λ(y:ℝ).1/(x-y)))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | (defined([p(-2)]))∧(defined([p(1)]))}). (0:ℝ)"),
 	Case("FiniteMaskMassSurface","λ(f:ℝ→ℝ).∫dx [x=0∨x=1]·f(x)·λ[x]","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((0:ℝ)∈domain(f)))∧(((1:ℝ)∈domain(f)))}). (0:ℝ)"),
 	Case("FiniteMaskMassDisjunctionOrder","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[(p(x)∧x=0)∨x=1]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). ∫dx [p(x)∧x=0∨x=1]·λ[x]"),
+	Case("FiniteMaskDensityCoincident","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=-1∨x=0∨x=1,λ(x:ℝ).x^3-x+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4]·2"),
+	Case("FiniteMaskDensityAtCoincidence","densityAtD(pushforwardOnD(λ(x:ℝ).x=-1∨x=0∨x=1,λ(x:ℝ).x^3-x+4),4)","ℝ","2"),
+	Case("FiniteMaskDensityOffCoincidence","densityAtD(pushforwardOnD(λ(x:ℝ).x=-1∨x=0∨x=1,λ(x:ℝ).x^3-x+4),5)","ℝ","0"),
+	Case("FiniteMaskDensityTwoImages","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4]·(1/2)+[y=3]"),
+	Case("FiniteMaskDensityIrrationalOthers","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","1/2"),
+	Case("FiniteMaskDensityMissingOtherSource","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x=0∨x=1)∧p(x),λ(x:ℝ).x*(x^2-2)+4),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). [y=4]·([p(0)]·(1/2))+[y=3∧p(1)]"),
+	Case("FiniteMaskDensityConstant","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).(3:ℝ)),y)","ℝ→ℝ","λ(y:ℝ). [y=3]·(undefined(ℝ))+[y=3]·(undefined(ℝ))"),
+	Case("FiniteMaskDensityCriticalAndRegular","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x^2*(x-1)+7),y)","ℝ→ℝ","λ(y:ℝ). [y=7]·(undefined(ℝ))+[y=7]"),
+	Case("FiniteMaskDensityDisableCritical","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x=0∨x=1)∧0<x,λ(x:ℝ).x^2*(x-1)+7),y)","ℝ→ℝ","λ(y:ℝ). [y=7]"),
+	Case("FiniteMaskDensityMany","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x+3)*(x-1)*(x-2)*(x-4)=0,λ(x:ℝ).x^3+2*x+1),y)","ℝ→ℝ","λ(y:ℝ). [y=-32]·(1/29)+[y=4]·(1/5)+[y=13]·(1/14)+[y=73]·(1/50)"),
+	Case("FiniteMaskDensityRepeated","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x^2-1=0)∨x=1,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=5]+[y=3]"),
+	Case("FiniteMaskDensityFractional","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).3*x=1∨2*x=5,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=91/27]·(3/5)+[y=117/8]·(4/67)"),
+	Case("FiniteMaskDensityUnbounded","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨0<x,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ(x·(x^2-2)+4)[y]·[x=0∨0<x])//λ[y]"),
+	Case("FiniteMaskDensityLeftPartial","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).p(x)∧(x=0∨x=1),λ(x:ℝ).x*(x^2-2)+4),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). (∫dx λ[x]·δ(x·(x^2-2)+4)[y]·[p(x)∧(x=0∨x=1)])//λ[y]"),
+	Case("FiniteMaskDensityHoleMap","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).1/x),y)","ℝ→ℝ","λ(y:ℝ). undefined(ℝ)"),
+	Case("FiniteMaskDensityMissingQuery","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4),undefined(ℝ))","ℝ","undefined(ℝ)"),
+	Case("FiniteMaskDensityWholeKernel","(maskedGraphD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4))(4)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). x=0∨x=1,λ(x:ℝ). x·(x^2-2)+4)((4:ℝ)))[x]"),
+	Case("FiniteMaskDensitySurface","λ(y:ℝ).(∫dx λ[x]·δ(x^3-x+4)[y]·[x=-1∨x=0∨x=1])//λ[y]","ℝ→ℝ","λ(y:ℝ). [y=4]·2"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -4492,7 +4510,7 @@ private Case[] cases(){
 	Case("PointSourcePartialLeft","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).p(x)∧x=0,λ(x:ℝ).x*(x^2-2)+4),4)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (λ(x:ℝ). (∫dx1 λ[x1]·δ(x1·(x1^2-2)+4)[x]·[p(x1)∧x1=0])//λ[x])((4:ℝ))"),
 	Case("PointSourceMissingAt","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∧undefined(𝔹),λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","undefined(ℝ)"),
 	Case("PointSourceMissingAway","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∧undefined(𝔹),λ(x:ℝ).x*(x^2-2)+4),5)","ℝ","0"),
-	Case("PointSourceTwoSourcePoints","densityAtD(pushforwardOnD(λ(x:ℝ).x²=1,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1·(x1^2-2)+4)[x]·[x1=-1∨x1=1])//λ[x])((4:ℝ))"),
+	Case("PointSourceTwoSourcePoints","densityAtD(pushforwardOnD(λ(x:ℝ).x²=1,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","0"),
 	Case("PointSourceSurface","(λ(y:ℝ).(∫dx [x=0]·λ[x]·δ(x*(x^2-2)+4)[y])//λ[y])(4)","ℝ","1/2"),
 	Case("PointSourceGraphKeepsRoots","(maskedGraphD(λ(x:ℝ).x=0,λ(x:ℝ).x*(x^2-2)+4))(4)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). x=0,λ(x:ℝ). x·(x^2-2)+4)((4:ℝ)))[x]"),
 	Case("PointSourceGuardOnly","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∧undefined(𝔹),λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4]·(undefined(ℝ))"),
@@ -5666,6 +5684,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("GraphFibre.densityOutputGuard ")>=0)==(c.name=="OutputGuardNegative"||c.name=="OutputGuardFalseAtCritical"||c.name=="OutputGuardSymbolic"),c.name);
 		if(c.name=="FiniteMaskMassTwo"||c.name=="FiniteMaskMassHigher"||c.name=="FiniteMaskMassBranchPartial"||c.name=="FiniteMaskMassNonfinite"||c.name=="FiniteMaskMassDisjunctionOrder")
 			enforce((certificate.indexOf("PointSupport.maskedMassFinite ")>=0)==(c.name=="FiniteMaskMassTwo"||c.name=="FiniteMaskMassHigher"||c.name=="FiniteMaskMassBranchPartial"),c.name);
+		if(c.name=="FiniteMaskDensityCoincident"||c.name=="FiniteMaskDensityIrrationalOthers"||c.name=="FiniteMaskDensityFractional"||c.name=="FiniteMaskDensityUnbounded"||c.name=="FiniteMaskDensityWholeKernel")
+			enforce((certificate.indexOf("PointSupport.polynomialFinite ")>=0)==(c.name=="FiniteMaskDensityCoincident"||c.name=="FiniteMaskDensityIrrationalOthers"||c.name=="FiniteMaskDensityFractional"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")
