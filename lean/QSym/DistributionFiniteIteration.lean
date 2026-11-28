@@ -100,10 +100,36 @@ structure RankedRelation (rank : ι → ℕ) (rel : Option α → Option β → 
   smaller : ∀ x u v, (∀ y, rank y < rank x → u y = v y) → source u x = source v x
   project : ∀ x u v, (∀ y, rank y < rank x → rel (u y) (v y)) → rel (source u x) (target v x)
 
-theorem programValueAt_ranked_relation (p : Recursion.Program ι (D α) (D α)) (q : Recursion.Program ι β β)
-    (rank : ι → ℕ) (rel : Option (D α) → Option β → Prop)
-    (row : RankedRelation rank rel (fun k x => p.eval k x) (fun k x => q.eval k x)) (x : ι) :
-    rel (programValueAt p x) (FixedPoint.value q.functional x) := by
+/-- A checked program queries its continuation only at smaller ranks. -/
+def ReadsBelow (rank : ι → ℕ) (p : Recursion.Program ι β γ) : Prop :=
+  ∀ x u v, (∀ y, rank y < rank x → u y = v y) → p.eval u x = p.eval v x
+
+namespace ReadsBelow
+theorem constant {rank : ι → ℕ} {f : ι → Option γ} : ReadsBelow rank (.constant f : Recursion.Program ι β γ) :=
+  fun _ _ _ _ => rfl
+
+theorem sub (s : ℕ) (positive : 0 < s) :
+    ReadsBelow id (.call (.constant (fun n => Functions.subN.apply (some n) (some s))) : Recursion.Program ℕ β β) := by
+  intro n u v ih
+  by_cases fits : s ≤ n
+  · simpa [Recursion.Program.eval, Functions.subN, Function2.apply, fits] using ih (n-s) (by change n-s < n; omega)
+  · simp [Recursion.Program.eval, Functions.subN, Function2.apply, fits]
+
+theorem binary {a : Recursion.Program ι β γ} {b : Recursion.Program ι β δ} {rank : ι → ℕ} {f hl hr}
+    (x : ReadsBelow rank a) (y : ReadsBelow rank b) : ReadsBelow rank (.binary f hl hr a b : Recursion.Program ι β ε) :=
+  fun n u v h => congrArg₂ f (x n u v h) (y n u v h)
+
+theorem branch {t : Recursion.Program ι β Bool} {a b : Recursion.Program ι β γ} {rank : ι → ℕ}
+    (test : ReadsBelow rank t) (yes : ReadsBelow rank a) (no : ReadsBelow rank b) : ReadsBelow rank (.branch t a b) := by
+  intro n u v h
+  simp only [Recursion.Program.eval, test n u v h, yes n u v h, no n u v h]
+end ReadsBelow
+
+/-- At finite rank all initial continuations agree after sufficiently many
+rounds. The zero-initialized distribution kernel and the ordinary partial
+function fixed point therefore agree at every input. -/
+theorem programValueAt_ranked (p : Recursion.Program ι (D α) (D α)) (rank : ι → ℕ)
+    (smaller : ReadsBelow rank p) (x : ι) : programValueAt p x = FixedPoint.value p.functional x := by
   let value := FixedPoint.value p.functional
   have stable (n : ℕ) : ∀ y, rank y < n → ∀ k, (fun g z => p.eval g z)^[n] k y = value y := by
     induction n with
@@ -111,7 +137,20 @@ theorem programValueAt_ranked_relation (p : Recursion.Program ι (D α) (D α)) 
     | succ n ih =>
       intro y hy k
       rw [Function.iterate_succ_apply']
-      exact (row.smaller y _ value (fun z hz => ih z (by omega) k)).trans (p.unfold y)
+      exact (smaller y _ value (fun z hz => ih z (by omega) k)).trans (p.unfold y)
+  exact programValueAt_stable p x (value x) (rank x + 1) (stable _ x (by omega))
+
+theorem ranked_fixed_kernel (p : Recursion.Program ι (D α) (D α))
+    (f : (ι → Option (D α)) → Option (ι → Option (D α))) (body : ∀ k, f k = some (fun x => p.eval k x))
+    (rank : ι → ℕ) (smaller : ReadsBelow rank p) : Recursion.fixedValue (some f) = functionValue (some f) := by
+  rw [Recursion.fixed_program p f body, functionValue_program p f body]
+  exact congrArg some (funext fun x => (programValueAt_ranked p rank smaller x).symm)
+
+theorem programValueAt_ranked_relation (p : Recursion.Program ι (D α) (D α)) (q : Recursion.Program ι β β)
+    (rank : ι → ℕ) (rel : Option (D α) → Option β → Prop)
+    (row : RankedRelation rank rel (fun k x => p.eval k x) (fun k x => q.eval k x)) (x : ι) :
+    rel (programValueAt p x) (FixedPoint.value q.functional x) := by
+  let value := FixedPoint.value p.functional
   have project (n : ℕ) : ∀ y, rank y = n → rel (value y) (FixedPoint.value q.functional y) := by
     induction n using Nat.strong_induction_on with
     | h n ih =>
@@ -119,7 +158,7 @@ theorem programValueAt_ranked_relation (p : Recursion.Program ι (D α) (D α)) 
       change rel (FixedPoint.value p.functional y) (FixedPoint.value q.functional y)
       rw [← p.unfold y, ← q.unfold y]
       exact row.project y _ _ (fun z hz => ih (rank z) (by omega) z rfl)
-  rw [programValueAt_stable p x (value x) (rank x + 1) (stable _ x (by omega))]
+  rw [programValueAt_ranked p rank row.smaller x]
   exact project _ x rfl
 
 /-- Finite rank makes the choice of the initial distribution irrelevant. The
