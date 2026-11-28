@@ -4305,7 +4305,7 @@ private Case[] cases(){
 	Case("RankedMassUnitParam","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedMassNestedOutcome","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","1"),
 	Case("RankedMassSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000))","ℝ","1"),
-	Case("RankedFactorOpaque","λ(d:Distribution(ℝ)).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65),0)","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). (λ(x:ℝ). ((scaleD((1:ℝ),d))[x])//λ[x])((0:ℝ))"),
+	Case("RankedFactorOpaque","λ(d:Distribution(ℝ)).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65),0)","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). (λ(x:ℝ). (d[x])//λ[x])((0:ℝ))"),
 	Case("RankedFactorDiscountedMass","λ(d:Distribution(ℝ)).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(64))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). (∫dx d[x])·(3472236254411/2305843009213693952)"),
 	Case("RankedFactorHigherMass","λ(d:Distribution(ℝ→ℝ)).massD((μ(f:ℕ→Distribution(ℝ→ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65))","Distribution(ℝ→ℝ)→ℝ","λ(d:Distribution(ℝ→ℝ)). ∫(x:ℝ→ℝ). d[x]"),
 	Case("RankedFactorNestedTest","λ(d:Distribution(Distribution(ℝ))).massD(weightD(λ(z:Distribution(ℝ)).massD(z),(μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65)))","Distribution(Distribution(ℝ))→ℝ","λ(d:Distribution(Distribution(ℝ))). ∫(z:Distribution(ℝ)). (∫dx z[x])·d[z]"),
@@ -4318,6 +4318,20 @@ private Case[] cases(){
 	Case("RankedFactorZeroWeight","λ(z:ℝ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then scaleD(z,δ((0:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65),0)","ℝ→ℝ","λ(z:{z:ℝ | z=0}). (0:ℝ)"),
 	Case("RankedFactorCapturedWeight","λ(w:ℝ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then scaleD(w,lebesgueD()) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65),0)","ℝ→ℝ","λ(w:ℝ). w"),
 	Case("RankedFactorMissingWeight","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then weightD(λ(z:ℝ).1/z,δ((0:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000),2)","ℝ","undefined(ℝ)"),
+	Case("NonzeroDensityUnit","λ(d:Distribution(ℝ)).λ(y:ℝ).densityAtD(scaleD(1,d),y)","Distribution(ℝ)→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(y:ℝ). d[y]//λ[y]"),
+	Case("NonzeroDensityNegative","λ(d:Distribution(ℝ)).λ(y:ℝ).densityAtD(scaleD(-3/2,d),y)","Distribution(ℝ)→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(y:ℝ). -(d[y]//λ[y])·(3/2)"),
+	Case("NonzeroDensityZeroOpaque","λ(d:Distribution(ℝ)).λ(y:ℝ).densityAtD(scaleD(0,d),y)","Distribution(ℝ)→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(y:ℝ). ((scaleD((0:ℝ),d))[y])//λ[y]"),
+	Case("NonzeroDensityPossibleZero","λ(d:Distribution(ℝ)).λ(r:ℝ).λ(y:ℝ).densityAtD(scaleD(r,d),y)","Distribution(ℝ)→ℝ→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(r:ℝ). λ(y:ℝ). ((scaleD(r,d))[y])//λ[y]"),
+	Case("NonzeroDensityExponential","λ(d:Distribution(ℝ)).λ(r:ℝ).λ(y:ℝ).densityAtD(scaleD(exp(r),d),y)","Distribution(ℝ)→ℝ→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(r:ℝ). λ(y:ℝ). (d[y]//λ[y])·exp(r)"),
+	Case("NonzeroDensityReciprocal","λ(d:Distribution(ℝ)).λ(r:ℝ).λ(y:ℝ).densityAtD(scaleD(r⁻¹,d),y)","Distribution(ℝ)→ℝ→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(r:ℝ). λ(y:ℝ). (d[y]//λ[y])·r⁻¹"),
+	Case("NonzeroDensityGuarded","λ(d:Distribution(ℝ)).λ(r:ℝ).λ(y:ℝ).densityAtD(scaleD(guard(0<r,2),d),y)","Distribution(ℝ)→ℝ→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(r:ℝ). λ(y:ℝ). (d[y]//λ[y])·(guard(0<r,(2:ℝ)))"),
+	Case("NonzeroDensityGuardedZero","λ(d:Distribution(ℝ)).λ(r:ℝ).λ(y:ℝ).densityAtD(scaleD(guard(0<r,0),d),y)","Distribution(ℝ)→ℝ→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(r:ℝ). λ(y:ℝ). ((scaleD(guard(0<r,(0:ℝ)),d))[y])//λ[y]"),
+	Case("NonzeroDensityPositivePolynomial","λ(d:Distribution(ℝ)).λ(r:ℝ).λ(y:ℝ).densityAtD(scaleD(r²+1,d),y)","Distribution(ℝ)→ℝ→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(r:ℝ). λ(y:ℝ). (d[y]//λ[y])·(r^2+1)"),
+	Case("NonzeroDensityMissing","λ(d:Distribution(ℝ)).λ(y:ℝ).densityAtD(scaleD(undefined(ℝ),d),y)","Distribution(ℝ)→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(y:ℝ). undefined(ℝ)"),
+	Case("NonzeroDensityAtomZero","densityAtD(scaleD(0,δ((0:ℝ))),0)","ℝ","0"),
+	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
+	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
 	Case("RankedDensityLebesgue","λ(k:ℕ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then lebesgueD() else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k),7)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedDensityPuncture","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then (Λz. [z≠0]·λ[z]) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),0)","ℝ","0"),
 	Case("RankedDensityOffPuncture","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then (Λz. [z≠0]·λ[z]) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),3)","ℝ","1"),
@@ -5295,6 +5309,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("Numeric.check_eq ξ ")>=0)==(c.name!="LiteralBindingMissingSub"),c.name~" checked literal operation");
 		if(c.name=="BranchTreeDepth24")
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
+		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
+			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
 		if(c.name=="RankedDensityCancelledAtom")
 			enforce(certificate.indexOf("Distribution.RealDensityFibre.extract_components ")>=0,c.name);
 		if(c.name=="RankedFactorOpenChart"||c.name=="RankedFactorDiscountedMass")

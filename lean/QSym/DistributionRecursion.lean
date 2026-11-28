@@ -1,6 +1,7 @@
 import QSym.Binding
 import QSym.DistributionAtomicObservation
 import QSym.DistributionFibreCertificate
+import QSym.DistributionNonvanishing
 import QSym.SummationElementary
 
 /-! Scalar observations of recursive distributions. The recursive value is a
@@ -657,6 +658,22 @@ theorem density_scale_nonzero (r : ℝ) (hr : r ≠ 0) (d : Option (D ℝ)) (x :
   · rfl
   change (scale r (realFibre d x)).density = Value.mul (some r) (realFibre d x).density
   by_cases hc : (realFibre d x).charge = 0 <;> simp [scale, density, hc, hr, Value.mul]
+
+theorem density_scale_source (r : Option ℝ) (d : Option (D ℝ)) (x : Option ℝ)
+    (ok : StepSource.Nonvanishing r) :
+    densityAtValue (scaleValue r d) x = Value.mul r (densityAtValue d x) := by
+  cases r with
+  | none => rfl
+  | some a => exact density_scale_nonzero a (ok a rfl) d x
+
+/-- A partial coefficient may be pulled out of a density query if every
+present value is nonzero. The Boolean premise is an ordinary source check. -/
+theorem density_scale_checked (r : Option ℝ) (d : Option (D ℝ)) (x : Option ℝ)
+    (ok : Binding.conditionalValue (Binding.definedValue r) (Value.nonzero r) (some true) = some true) :
+    densityAtValue (scaleValue r d) x = Value.mul r (densityAtValue d x) := by
+  apply density_scale_source
+  rintro a rfl
+  simpa [Binding.conditionalValue,Binding.definedValue,Value.nonzero] using ok
 
 theorem nonzero_scale_countdown (p : Recursion.Program ℕ (D ℝ) (D ℝ)) {fn : Option (ℕ → Option (D ℝ))}
     (hf : fn = some (FixedPoint.value p.functional)) (base : Option (D ℝ)) (r : Option ℝ)

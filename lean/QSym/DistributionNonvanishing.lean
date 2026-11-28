@@ -1,10 +1,29 @@
 import QSym.Numeric
+import QSym.Binding
 
 noncomputable section
 namespace QSym.Distribution.StepSource
 
 /-- A partial value that is not zero where it is defined. -/
 def Nonvanishing (c : Option ℝ) : Prop := ∀ s, c = some s → s ≠ 0
+
+theorem Nonvanishing.of_test {c : Option ℝ}
+    (h : Value.nonzero c = c.bind (fun _ => some true)) : Nonvanishing c := by
+  rintro s rfl
+  simpa [Value.nonzero] using h
+
+theorem Nonvanishing.guard (p : Option Bool) {c : Option ℝ} (h : Nonvanishing c) :
+    Nonvanishing (Binding.guardValue p c) := by
+  rcases p with _ | (_ | _)
+  · intro _ eq; cases eq
+  · intro _ eq; cases eq
+  · exact h
+
+theorem Nonvanishing.seq (p : Option α) {c : Option ℝ} (h : Nonvanishing c) :
+    Nonvanishing (p.bind fun _ => c) := by
+  cases p with
+  | none => intro _ eq; cases eq
+  | some _ => exact h
 
 theorem Nonvanishing.inv (c : Option ℝ) : Nonvanishing (Value.inv c) := by
   intro s hs
