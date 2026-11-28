@@ -1,4 +1,5 @@
 import QSym.DistributionStepGrid
+import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 
 /-! Piecewise polynomial densities on a finite rational grid. The source
@@ -159,6 +160,37 @@ structure PolynomialOn (s : ℝ → Prop) (f : ℝ → Option ℝ) (p : List ℚ
 
 theorem polynomial_variable (s : ℝ → Prop) : PolynomialOn s (fun x => some x) [0, 1] :=
   ⟨fun x _ => by simp [polyEval]⟩
+
+private def hornerPolynomial : List ℚ → Polynomial ℝ
+  | [] => 0
+  | c :: p => Polynomial.C (c : ℝ) + Polynomial.X * hornerPolynomial p
+
+private theorem eval_hornerPolynomial (p : List ℚ) (x : ℝ) :
+    (hornerPolynomial p).eval x = polyEval p x := by
+  induction p with
+  | nil => simp [hornerPolynomial, polyEval]
+  | cons c p ih => simp [hornerPolynomial, polyEval, ih]
+
+/-- Two distinct certified values rule out a constant polynomial. Every
+singleton preimage then has zero Lebesgue measure, including a critical value. -/
+theorem PolynomialOn.null_fibre {f : ℝ → Option ℝ} {p : List ℚ} (poly : PolynomialOn (fun _ => True) f p)
+    (a : ℚ) (different : polyEvalQ p 0 ≠ polyEvalQ p a) (y : ℝ) :
+    volume {x | f x = some y} = 0 := by
+  let g := hornerPolynomial p
+  have nz : g - Polynomial.C y ≠ 0 := by
+    intro eq
+    have constant := sub_eq_zero.mp eq
+    have same (x : ℚ) : (polyEvalQ p x : ℝ) = y := by
+      rw [polyEvalQ_cast, ← eval_hornerPolynomial]
+      change g.eval (x : ℝ) = y
+      rw [constant, Polynomial.eval_C]
+    apply different
+    exact_mod_cast (same 0).trans (same a).symm
+  have bound : {x | f x = some y} ⊆ {x | (g - Polynomial.C y).IsRoot x} := by
+    intro x hx
+    have h := (poly.equation x trivial).symm.trans hx
+    simp [Polynomial.IsRoot, g, eval_hornerPolynomial, Option.some.inj h]
+  exact ((Polynomial.finite_setOf_isRoot nz).subset bound).measure_zero _
 
 theorem polynomial_constant (s : ℝ → Prop) (v : Option ℝ) (q : ℚ) (h : v = some (q : ℝ)) :
     PolynomialOn s (fun _ => v) [q] :=
