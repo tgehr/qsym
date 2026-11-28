@@ -64,6 +64,7 @@ import QSym.Domain
 import QSym.Conditionals
 import QSym.Binding
 import QSym.BindingEval
+import QSym.BindingDistributionMass
 import QSym.DistributionRecursion
 import QSym.DistributionAtomicAffine
 import QSym.DistributionTerminalRetry

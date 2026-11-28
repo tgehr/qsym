@@ -4997,6 +4997,8 @@ private void run(string directory){
 		if(c.name.indexOf("LiteralBinding")==0)
 			enforce((certificate.indexOf("Numeric.check_eq ξ ")>=0)==(c.name!="LiteralBindingMissingSub"),c.name~" checked literal operation");
 		if(c.name=="BranchTreeDepth24")
+			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
+		if(c.name=="BranchTreeDepth24")
 			enforce(certificate.indexOf(".scalarSimplify ")<0&&certificate.indexOf("Numeric.check_eq ξ ")>=0,c.name~" compact finite arithmetic");
 		if(c.name.indexOf("GuardSelect")==0){
 			bool selected=c.name=="GuardSelectSame"||c.name=="GuardSelectOppositeGuard"||c.name=="GuardSelectOppositeTest"||c.name=="GuardSelectPartialTest";
@@ -6075,8 +6077,8 @@ private void run(string directory){
 		if(c.name.indexOf("AtomDensity")==0) enforce(certificate.indexOf("Distribution.model_density_dirac")>=0,c.name);
 		if(c.name=="DensityRecovery") enforce(certificate.indexOf("Distribution.model_density_weight_lebesgueValue")>=0);
 		if(c.name=="DensityOne") enforce(certificate.indexOf("Distribution.model_density_lebesgueValue")>=0);
-		if(c.name=="Integral") enforce(certificate.indexOf("Distribution.model_mass_weight_diracValue")>=0);
-		if(c.name=="RecursiveAtom") enforce(certificate.indexOf("Distribution.model_mass_diracValue")>=0);
+		if(c.name=="Integral") enforce(certificate.indexOf(":= .massWeightDirac ")>=0);
+		if(c.name=="RecursiveAtom") enforce(certificate.indexOf(":= .massDirac ")>=0);
 		if(c.name=="Interval"||c.name=="PuncturedInterval"||c.name=="SignedInterval"||c.name=="MixedIntegral"){
 			enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_grid")>=0);
 			enforce(certificate.indexOf("Distribution.DensityProgram.weight")>=0);
