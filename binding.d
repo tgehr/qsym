@@ -261,7 +261,7 @@ private struct PolynomialGrid{
 	Rational[][] cells;
 }
 private enum CoordinateGridMode { source, continuousChange, jumpChange }
-private enum CoordinateChange { none, exp, sinh, arsinh, log, sqrt, reciprocal, arctan, tanh }
+private enum CoordinateChange { none, exp, sinh, arsinh, log, sqrt, reciprocal, arctan, tanh, erf, erfc }
 private enum JoinKind{ smooth,corner,jump }
 private enum CornerSelection { dynamic, active, inactive }
 private struct CoordinateJoin{
@@ -4759,6 +4759,8 @@ final class Bindings{
 		if(op.op!=Op.builtin) return CoordinateChange.none;
 		switch(cast(Builtin)op.value){
 			case Builtin.expR:return CoordinateChange.exp;
+			case Builtin.erfR:return CoordinateChange.erf;
+			case Builtin.erfcR:return CoordinateChange.erfc;
 			case Builtin.sinhR:return CoordinateChange.sinh;
 			case Builtin.asinhR:return CoordinateChange.arsinh;
 			case Builtin.atanR:return CoordinateChange.arctan;
@@ -4796,9 +4798,19 @@ final class Bindings{
 				auto h=(new CoordinateBounds(cert,calculated)).nonzero(input,0);
 				proof=h.proof; return h.found;
 			case CoordinateChange.exp:case CoordinateChange.sinh:case CoordinateChange.arsinh:case CoordinateChange.arctan:case CoordinateChange.tanh:
+			case CoordinateChange.erf:case CoordinateChange.erfc:
 				if(cert !is null) proof="(Distribution.GraphFibre.Coordinates.Grid.SourceIn.univ "~cert.functionAt(input)~")";
 				return true;
 		}
+	}
+	private BoundTerm erfJacobian(BoundTerm u){
+		auto ctx=context(u),z=arena.real_(0),product=arena.mul(z,z,true);
+		auto two=scalar(ctx,arena.real_(2)),minus=scalar(ctx,arena.real_(-1)),pi=scalar(ctx,arena.call(Builtin.pi,[]));
+		auto root=primitive(arena.call(Builtin.sqrtR,[z]),[pi]);
+		auto scale=primitive(product,[two,primitive(arena.inv(z),[root])]);
+		auto square=primitive(arena.pow(z,2),[u]);
+		auto bell=primitive(arena.call(Builtin.expR,[z]),[primitive(product,[minus,square])]);
+		return primitive(product,[scale,bell]);
 	}
 	// The inner grid supplies |f′|. Multiply it by the outer magnitude.
 	private BoundTerm gridChangeJacobian(CoordinateChange change,BoundTerm f){
@@ -4808,6 +4820,7 @@ final class Bindings{
 		final switch(change){
 			case CoordinateChange.none:assert(0);
 			case CoordinateChange.exp:return call(Builtin.expR,f);
+			case CoordinateChange.erf:case CoordinateChange.erfc:return erfJacobian(f);
 			case CoordinateChange.sinh:return call(Builtin.coshR,f);
 			case CoordinateChange.tanh:den=primitive(arena.pow(zero,2),[call(Builtin.coshR,f)]); break;
 			case CoordinateChange.log:den=f; break;
@@ -4947,6 +4960,8 @@ final class Bindings{
 					reverse=change==CoordinateChange.reciprocal;
 					law=reverse?"inv":to!string(change);
 					if(cert !is null) args=range~" ";
+				}else if(change==CoordinateChange.erf||change==CoordinateChange.erfc){
+					reverse=change==CoordinateChange.erfc; law=to!string(change);
 				}else if(op.op==Op.builtin&&op.value==Builtin.powerR){
 					auto base=at(n.a);
 					if(depends(base,0)||!closedRational(base,b,number)||b<=Rational(0)) return Evidence.init;
@@ -5087,13 +5102,8 @@ final class Bindings{
 						lemma="chain";
 						if(cert !is null) args=increasingChange(change)~" "~args;
 					}else if(op.value==Builtin.erfR||op.value==Builtin.erfcR){
-						auto minus=scalar(inner,arena.real_(-1)),two=scalar(inner,arena.real_(2));
-						auto pi=scalar(inner,arena.call(Builtin.pi,[])),root=primitive(arena.call(Builtin.sqrtR,[zero]),[pi]);
-						auto scale=primitive(product,[two,primitive(arena.inv(zero),[root])]);
-						auto square=primitive(arena.pow(zero,2),[at(n.a)]);
-						auto bell=primitive(arena.call(Builtin.expR,[zero]),[primitive(product,[minus,square])]);
-						outerSlope=primitive(product,[scale,bell]); lemma="erf";
-						if(op.value==Builtin.erfcR){ outerSlope=primitive(product,[minus,outerSlope]); lemma="erfc"; }
+						outerSlope=erfJacobian(at(n.a)); lemma="erf";
+						if(op.value==Builtin.erfcR){ outerSlope=primitive(product,[scalar(inner,arena.real_(-1)),outerSlope]); lemma="erfc"; }
 					}else outerSlope=primitive(arena.call(outer,[zero]),[at(n.a)]);
 					if(op.value==Builtin.cosR) outerSlope=primitive(product,[scalar(inner,arena.real_(-1)),outerSlope]);
 					d=primitive(product,[outerSlope,du]);
