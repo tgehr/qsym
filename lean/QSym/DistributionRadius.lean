@@ -11,6 +11,26 @@ is defined exactly when there is a unique target proposing that coordinate. -/
 def radiusOutput (c : ℝ) (r : ℝ → Option ℝ) (x : ℝ) : Option ℝ :=
   if h : ∃! y, r y = some |x-c| then some h.choose else none
 
+/-- At any one target a radius chart has at most two source coordinates.
+This remains true when the output is partial or the radius is zero. -/
+theorem radiusOutput_null_fibre (c : ℝ) (r : ℝ → Option ℝ) (y : ℝ) :
+    volume {x | radiusOutput c r x = some y} = 0 := by
+  classical
+  have located {x : ℝ} (h : radiusOutput c r x = some y) : r y = some |x-c| := by
+    unfold radiusOutput at h
+    split at h
+    next hy => exact (Option.some.inj h) ▸ hy.choose_spec.1
+    next => contradiction
+  let a := (r y).getD 0
+  have bound : {x | radiusOutput c r x = some y} ⊆ ({c-a,c+a} : Set ℝ) := by
+    intro x hx
+    have ha : a = |x-c| := by simp [a, located hx]
+    by_cases s : x < c
+    · left; rw [abs_of_neg (by linarith)] at ha; linarith
+    · right; rw [abs_of_nonneg (by linarith)] at ha
+      exact Set.mem_singleton_iff.mpr (by linarith)
+  exact (((Set.finite_singleton (c+a)).insert (c-a)).subset bound).measure_zero _
+
 def radiusImageValue (c : Option ℝ) (r : Option (ℝ → Option ℝ)) : Option (D ℝ) := do
   let c ← c
   let r ← r

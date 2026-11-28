@@ -1049,6 +1049,9 @@ final class Bindings{
 					charge=primitive(mul,[coefficient,charge]);
 					regular=primitive(mul,[coefficient,regular]);
 				}
+			}else if(d.op==BoundOp.distributionRadiusImage){
+				charge=sequence(at(id),sequence(query,zero));
+				regular=distribution(ctx,BoundOp.distributionDensityAt,[at(id),query]);
 			}else if(cornerChart(id,offset,swap)){
 				auto location=offset==Term.init?zero:scalar(ctx,offset);
 				charge=sequence(query,zero);
@@ -15201,7 +15204,9 @@ final class Bindings{
 						extra=cast(uint)integrals.length; integrals~=source;
 					}
 				}
-				if(next==BoundTerm.init){
+				// A radius leaf retains its own density as its regular component.
+				// Extract that leaf when combining it with another operation.
+				if(next==BoundTerm.init&&d.op!=BoundOp.distributionRadiusImage){
 					FibreStep[] witness;
 					next=extractFibre(current.a,query,witness);
 					if(next!=BoundTerm.init){
@@ -20041,6 +20046,7 @@ final class Bindings{
 				else if(d.op==BoundOp.bottom||(d.op==BoundOp.distributionDirac&&nodes[d.a].op==BoundOp.bottom)) lemma="missing "~q;
 				else if(d.op==BoundOp.distributionDirac) lemma="dirac "~ev(d.a)~" "~q;
 				else if(d.op==BoundOp.distributionZero) lemma="zero "~q;
+				else if(d.op==BoundOp.distributionRadiusImage) lemma="radiusImage "~ev(d.a)~" "~ev(d.b)~" "~q;
 				else if(d.op==BoundOp.distributionWeight&&nodes[d.b].op==BoundOp.distributionDirac)
 					lemma="weightDirac "~ev(d.a)~" "~ev(nodes[d.b].a)~" "~q;
 				else if(cornerChart(f.source,offset,swap)){

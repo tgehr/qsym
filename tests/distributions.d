@@ -4332,6 +4332,21 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("RetainedRadiusZeroCritical","densityAtD(scaleD(0,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
+	Case("RetainedRadiusZeroPositive","densityAtD(scaleD(0,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","0"),
+	Case("RetainedRadiusZeroNegative","densityAtD(scaleD(0,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),-1)","ℝ","0"),
+	Case("RetainedRadiusZeroCurve","λ(y:ℝ).densityAtD(scaleD(0,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),y)","ℝ→ℝ","λ(y:{y:ℝ | y≠0}). (0:ℝ)"),
+	Case("RetainedRadiusVariableScale","λ(r:ℝ).densityAtD(scaleD(r,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ→ℝ","λ(r:ℝ). r·(1/2)"),
+	Case("RetainedRadiusMixedHit","densityAtD(addD(δ((1:ℝ)),pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),1)","ℝ","undefined(ℝ)"),
+	Case("RetainedRadiusMixedRegular","densityAtD(addD(δ((1:ℝ)),pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","1/2"),
+	Case("RetainedRadiusMixedCritical","densityAtD(addD(δ((1:ℝ)),pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
+	Case("RetainedRadiusCancelledHit","densityAtD(addD(δ((1:ℝ)),addD(pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²),scaleD(-1,δ((1:ℝ))))),1)","ℝ","1"),
+	Case("RetainedRadiusCancelledCritical","densityAtD(addD(δ((1:ℝ)),addD(pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²),scaleD(-1,δ((1:ℝ))))),0)","ℝ","undefined(ℝ)"),
+	Case("RetainedRadiusOppositeChartsAtCritical","densityAtD(addD(pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²),scaleD(-1,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²))),0)","ℝ","undefined(ℝ)"),
+	Case("RetainedRadiusUnknownSheets","λ(r:ℝ→ℝ).densityAtD(addD(δ((1:ℝ)),radiusImageD(0,r)),3)","(ℝ→ℝ)→ℝ","λ(r:ℝ→ℝ). (λ(x:ℝ). ((radiusImageD((0:ℝ),r))[x])//λ[x])((3:ℝ))"),
+	Case("RetainedRadiusMissingRadius","densityAtD(scaleD(0,radiusImageD(0,undefined(ℝ→ℝ))),1)","ℝ","undefined(ℝ)"),
+	Case("RetainedRadiusMissingCenter","densityAtD(scaleD(0,radiusImageD(undefined(ℝ),λ(x:ℝ).sqrt(x))),4)","ℝ","undefined(ℝ)"),
+	Case("RetainedRadiusMissingQuery","densityAtD(addD(δ((1:ℝ)),pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("RankedDensityLebesgue","λ(k:ℕ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then lebesgueD() else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k),7)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedDensityPuncture","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then (Λz. [z≠0]·λ[z]) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),0)","ℝ","0"),
 	Case("RankedDensityOffPuncture","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then (Λz. [z≠0]·λ[z]) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),3)","ℝ","1"),
@@ -5311,6 +5326,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="RetainedRadiusZeroCurve"||c.name=="RetainedRadiusCancelledCritical")
+			enforce(certificate.indexOf("FibreCertificate.radiusImage ")>=0,c.name);
 		if(c.name=="RankedDensityCancelledAtom")
 			enforce(certificate.indexOf("Distribution.RealDensityFibre.extract_components ")>=0,c.name);
 		if(c.name=="RankedFactorOpenChart"||c.name=="RankedFactorDiscountedMass")
