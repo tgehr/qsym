@@ -4039,6 +4039,14 @@ private Case[] cases(){
 	Case("LiteralBindingReal","(λ(x:ℝ).δ(x*(1/7)))((14:ℝ))","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("LiteralBindingComplex","(λ(x:ℂ).δ(x*(1+ⅈ)))(1-ⅈ)","Distribution(ℂ)","δ((2:ℂ))"),
 	Case("LiteralBindingComparison","(λ(x:ℤ).δ(x≤-1))((-3:ℤ))","Distribution(𝔹)","δ(true)"),
+	Case("GuardSelectSame","λ(p:𝔹).guard(p,if p then δ((3:ℝ)) else δ((7:ℝ)))","𝔹→Distribution(ℝ)","λ(p:{p:𝔹 | p}). δ((3:ℝ))"),
+	Case("GuardSelectOppositeGuard","λ(p:𝔹).guard(¬p,if p then δ((3:ℝ)) else δ((7:ℝ)))","𝔹→Distribution(ℝ)","λ(p:{p:𝔹 | ¬p}). δ((7:ℝ))"),
+	Case("GuardSelectOppositeTest","λ(p:𝔹).guard(p,if ¬p then δ((3:ℝ)) else δ((7:ℝ)))","𝔹→Distribution(ℝ)","λ(p:{p:𝔹 | p}). δ((7:ℝ))"),
+	Case("GuardSelectPresent","(λ(p:𝔹).guard(p,if ¬p then δ((3:ℝ)) else δ((7:ℝ))))(true)","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("GuardSelectAbsent","(λ(p:𝔹).guard(p,if p then δ((3:ℝ)) else δ((7:ℝ))))(false)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("GuardSelectPartialTest","λ(x:ℝ).guard(0<(x⁻¹),if 0<(x⁻¹) then δ((3:ℝ)) else δ((7:ℝ)))","ℝ→Distribution(ℝ)","λ(x:{x:ℝ | guard(x≠0,0<x)}). δ((3:ℝ))"),
+	Case("GuardSelectMissingTest","massD((λ(x:ℝ).guard(0<(x⁻¹),if 0<(x⁻¹) then δ((3:ℝ)) else δ((7:ℝ))))((0:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("GuardSelectUnrelated","λ(f:𝔹×𝔹).guard(get(f,0),if get(f,1) then δ((3:ℝ)) else δ((7:ℝ)))","𝔹^2→Distribution(ℝ)","λ(f:{f:𝔹^2 | get(f,0)}). Λ(x:ℝ). if get(f,1) then δ(3)[x] else δ(7)[x]"),
 	Case("MovingRetryCounterFunction","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false))),scaleD(1/4,f((get(n,0),true)))))","(ℕ×ℝ)×𝔹→Distribution(ℝ)","λ(n:(ℕ×ℝ)×𝔹). Λ(x:ℝ). if get(n,1) then δ(get(get(n,0),1))[x] else 1/2·δ(get(get(n,0),1))[x]"),
 	Case("MovingRetryCounter","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false))),scaleD(1/4,f((get(n,0),true)))))(((1000000,(7:ℝ)),false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
 	Case("MovingRetryReversed","(μ(f:(ℕ×ℝ)×𝔹→Distribution(ℝ)).λ(n:(ℕ×ℝ)×𝔹).if get(n,1) then δ(get(get(n,0),1)) else addD(scaleD(1/4,f((get(n,0),true))),scaleD(1/2,f(((get(get(n,0),0)+1,get(get(n,0),1)),false)))))(((5,(-2:ℝ)),false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-2)[x]"),
@@ -4990,6 +4998,10 @@ private void run(string directory){
 			enforce((certificate.indexOf("Numeric.check_eq ξ ")>=0)==(c.name!="LiteralBindingMissingSub"),c.name~" checked literal operation");
 		if(c.name=="BranchTreeDepth24")
 			enforce(certificate.indexOf(".scalarSimplify ")<0&&certificate.indexOf("Numeric.check_eq ξ ")>=0,c.name~" compact finite arithmetic");
+		if(c.name.indexOf("GuardSelect")==0){
+			bool selected=c.name=="GuardSelectSame"||c.name=="GuardSelectOppositeGuard"||c.name=="GuardSelectOppositeTest"||c.name=="GuardSelectPartialTest";
+			enforce((certificate.indexOf("Binding.guard_conditional_selected ")>=0)==selected,c.name~" selected guarded branch");
+		}
 		if(c.name.indexOf("MovingRetry")==0){
 			bool sampled=certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0;
 			enforce(sampled==(c.name!="MovingRetryChangedValue"&&c.name!="MovingRetryMissing"),c.name~" invariant terminal return");

@@ -49,4 +49,14 @@ theorem Reduction.soundDirect {x y : Expr Γ a} (h : Reduction x y) (ξ : QSym.E
     x.evalDirect ξ ρ = y.evalDirect ξ ρ :=
   (x.evalDirect_eq ξ ρ).trans ((h.sound ξ ρ).trans (y.evalDirect_eq ξ ρ).symm)
 
+/-- A guard determines the branch selected by the same Boolean test or
+its negation. Missing tests keep the guarded expression missing. -/
+theorem guard_conditional_selected (negGuard negTest : Bool) (p : Option Bool) (x y : Option α) :
+    guardValue (if negGuard then Value.not p else p)
+      (conditionalValue (if negTest then Value.not p else p) x y) =
+    guardValue (if negGuard then Value.not p else p) (if negGuard == negTest then x else y) := by
+  cases p with
+  | none => cases negGuard <;> cases negTest <;> rfl
+  | some b => cases b <;> cases negGuard <;> cases negTest <;> rfl
+
 end QSym.Binding
