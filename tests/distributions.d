@@ -4385,6 +4385,19 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("GraphObserverEmptyFibre","graphFibreD(λ(x:ℝ).x^4+x^2+2,1)","Distribution(ℝ)","Λ(x:ℝ). 0"),
+	Case("GraphObserverEmptyMarginal","massD(graphFibreD(λ(x:ℝ).x^4+x^2+2,1))","ℝ","0"),
+	Case("GraphObserverCriticalMarginal","massD(graphFibreD(λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9,9))","ℝ","undefined(ℝ)"),
+	Case("GraphObserverEmptyMasked","(maskedGraphD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x^4+x^2+2))(1)","Distribution(ℝ)","Λ(x:ℝ). 0"),
+	Case("GraphObserverAbsentMask","(maskedGraphD(undefined(ℝ→𝔹),λ(x:ℝ).x^4+x^2+2))(1)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("GraphObserverCapturedMask","λ(p:ℝ→𝔹).(maskedGraphD(p,λ(x:ℝ).x^4+x^2+2))(1)","(ℝ→𝔹)→Distribution(ℝ)","λ(p:ℝ→𝔹). Λ(x:ℝ). 0"),
+	Case("GraphObserverActiveCritical","(maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9))(9)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("GraphObserverExcludedCritical","(maskedGraphD(λ(x:ℝ).x<0,λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9))(9)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). x<0,λ(x:ℝ). (x^3+x+4)·(3·x-7)^2+9)((9:ℝ)))[x]"),
+	Case("GraphObserverMissingAtRoot","(maskedGraphD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x^4+x^2+2))(2)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("GraphObserverIntegralMass","massD((maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9))(9))","ℝ","undefined(ℝ)"),
+	Case("GraphObserverMissingPoint","graphFibreD(λ(x:ℝ).x^4+x^2+2,undefined(ℝ))","Distribution(ℝ)","Λ(x:ℝ). (graphFibreD(λ(x:ℝ). x^4+x^2+2,undefined(ℝ)))[x]"),
+	Case("GraphObserverSurfaceCritical","(λ(y:ℝ).λ[x]·δ(x^4+x^2+2)[y]//λ[y])(2)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("GraphObserverSurfaceEmpty","(λ(y:ℝ).λ[x]·δ(x^4+x^2+2)[y]//λ[y])(1)","Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("CriticalGraphShifted","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4-4*x^3+6*x^2-4*x+2),1)","ℝ","undefined(ℝ)"),
 	Case("CriticalGraphFractional","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9),9)","ℝ","undefined(ℝ)"),
 	Case("CriticalGraphSecondRoot","densityAtD(pushforwardOnD(λ(x:ℝ).1<x,λ(x:ℝ).((x+2)*(x-3))^2+1),1)","ℝ","undefined(ℝ)"),
@@ -5479,6 +5492,9 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="GraphObserverSurfaceCritical") enforce(certificate.indexOf("ValueAndDerivative.fibreCritical ")>=0,c.name);
+		if(c.name=="GraphObserverEmptyMasked") enforce(certificate.indexOf("GraphFibre.maskedOutsideDifference ")>=0,c.name);
+		if(c.name=="GraphObserverCriticalMarginal") enforce(certificate.indexOf("ValueAndDerivative.marginalCritical ")>=0,c.name);
 		if(c.name=="CriticalGraphFractional"||c.name=="EmptyGraphEndpoint"||c.name=="CriticalGraphCriticalExcluded"||c.name=="CriticalGraphBothExcluded")
 			enforce((certificate.indexOf("ValueAndDerivative.critical ")>=0)==(c.name=="CriticalGraphFractional"||c.name=="EmptyGraphEndpoint"),c.name);
 		if(c.name=="EmptyGraphQuarticGap"||c.name=="EmptyGraphBareIntegral"||c.name=="EmptyGraphEndpoint"||c.name=="EmptyGraphPartialMap")

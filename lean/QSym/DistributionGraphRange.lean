@@ -1,4 +1,5 @@
 import QSym.DistributionGraph
+import QSym.DistributionMaskedGraph
 import QSym.DistributionBorel
 import QSym.DistributionCoordinateDomain
 
@@ -101,4 +102,102 @@ theorem critical (p : ℝ → Option Bool) {f : ℝ → Option ℝ} (q : Option 
   exact densityCritical p g a v hg hit (selected ▸ active) (by simpa using slope.deriv)
 
 end ValueAndDerivative
+private theorem totalOutput {f : ℝ → Option ℝ} (total : ∀ x, Value.Defined (f x)) :
+    f = fun x => some ((f x).getD 0) :=
+  funext fun x => by obtain ⟨t, h⟩ := total x; simp [h]
+
+private theorem avoidsTarget {f : ℝ → Option ℝ} {q : Option ℝ}
+    (apart : Coordinates.Grid.Nonzero (fun x => Value.add (f x) (Value.mul (some ((-1 : ℤ) : ℝ)) q)))
+    {x y} (hq : q = some y) (hf : f x = some y) : False :=
+  apart x 0 (by simp [hq, hf, Value.add, Value.mul]) rfl
+
+private theorem noOutputRoots {f : ℝ → Option ℝ} (total : ∀ x, Value.Defined (f x)) {y : ℝ}
+    (apart : Coordinates.Grid.Nonzero (fun x => Value.add (f x) (Value.mul (some ((-1 : ℤ) : ℝ)) (some y)))) :
+    ∀ x, (f x).getD 0 ≠ y := by
+  intro x eq
+  exact avoidsTarget apart rfl ((congrFun (totalOutput total) x).trans (congrArg some eq))
+
+private theorem atomsOutsideDifference (f : ℝ → Option ℝ) (q : Option ℝ)
+    (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)
+    (apart : Coordinates.Grid.Nonzero (fun x => Value.add (f x) (Value.mul (some ((-1 : ℤ) : ℝ)) q))) :
+    atomsValue (some f) q = q.map (fun _ => []) := by
+  rcases q with _ | y
+  · rfl
+  calc
+    _ = atomsValue (some fun x => some ((f x).getD 0)) (some y) :=
+      congrArg (fun v => atomsValue (some v) (some y)) (totalOutput total)
+    _ = fibreOn univ _ y := by rw [atomsValue_total _ borel.val, fibreOn_univ]
+    _ = some [] := fibreOn_of_notMem_image (fun ⟨x, _, eq⟩ => noOutputRoots total apart x eq)
+
+theorem fibreOutsideDifference (f : ℝ → Option ℝ) (q : Option ℝ)
+    (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)
+    (apart : Coordinates.Grid.Nonzero (fun x => Value.add (f x) (Value.mul (some ((-1 : ℤ) : ℝ)) q))) :
+    value (some f) q = q.bind fun _ => zeroValue := by
+  rw [value, atomsOutsideDifference f q total borel apart]
+  cases q <;> rfl
+
+theorem marginalOutsideDifference (f : ℝ → Option ℝ) (q : Option ℝ)
+    (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)
+    (apart : Coordinates.Grid.Nonzero (fun x => Value.add (f x) (Value.mul (some ((-1 : ℤ) : ℝ)) q))) :
+    marginal (some f) q = q.bind fun _ => some ((0 : ℤ) : ℝ) := by
+  rw [marginal, atomsOutsideDifference f q total borel apart]
+  cases q <;> simp [observe]
+
+theorem maskedOutsideDifference (p : Option (ℝ → Option Bool)) (f : ℝ → Option ℝ) (q : Option ℝ)
+    (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)
+    (apart : Coordinates.Grid.Nonzero (fun x => Value.add (f x) (Value.mul (some ((-1 : ℤ) : ℝ)) q))) :
+    ((maskedKernel p (some f)).bind fun k => q.bind k) =
+      p.bind fun _ => q.bind fun _ => zeroValue := by
+  rcases p with _ | p
+  · rfl
+  rcases q with _ | y
+  · rfl
+  have roots := maskedAtoms_of_roots p (f := fun x => (f x).getD 0) (y := y) (xs := [])
+    (by simp [List.Sorted]) (fun x => by simp [noOutputRoots total apart x])
+  simp [maskedKernel, total, borel.val, roots, presentation, zeroValue]
+
+private theorem atomsCritical {f : ℝ → Option ℝ} {q : Option ℝ} {a v : ℚ}
+    (witness : ValueAndDerivative a f v 0) (query : q = some (v : ℝ)) :
+    atomsValue (some f) q = none := by
+  obtain ⟨g, hg, source, hit, slope⟩ := witness
+  rw [funext source, query, atomsValue_total _ hg, ← fibreOn_univ]
+  exact fibreOn_of_critical (x := (a:ℝ)) (mem_univ _) hit (by simpa using slope.deriv)
+
+theorem ValueAndDerivative.fibreCritical {f : ℝ → Option ℝ} (q : Option ℝ) {a v : ℚ}
+    (witness : ValueAndDerivative a f v 0) (query : q = some (v : ℝ)) :
+    value (some f) q = none := by rw [value, atomsCritical witness query]; rfl
+
+theorem ValueAndDerivative.marginalCritical {f : ℝ → Option ℝ} (q : Option ℝ) {a v : ℚ}
+    (witness : ValueAndDerivative a f v 0) (query : q = some (v : ℝ)) :
+    marginal (some f) q = none := by rw [marginal, atomsCritical witness query]; rfl
+
+private theorem mapM_absent {f : α → Option β} {xs : List α} {x : α}
+    (mem : x ∈ xs) (absent : f x = none) : xs.mapM f = none := by
+  induction xs with
+  | nil => simp at mem
+  | cons t ts ih =>
+    rcases List.mem_cons.mp mem with rfl | ht
+    · simp [List.mapM_cons, absent]
+    · cases h : f t <;> simp [List.mapM_cons, h, ih ht]
+
+theorem ValueAndDerivative.maskedCritical (p : ℝ → Option Bool) {f : ℝ → Option ℝ} (q : Option ℝ) {a v : ℚ}
+    (witness : ValueAndDerivative a f v 0) (query : q = some (v : ℝ))
+    (flag : Option Bool) (selected : p a = flag) (active : flag ≠ some false) :
+    ((maskedKernel (some p) (some f)).bind fun k => q.bind k) = none := by
+  classical
+  obtain ⟨g, hg, source, hit, slope⟩ := witness
+  rw [funext source, query, maskedKernel_total _ _ hg]
+  have failed : maskedAtom p g a = none := by
+    have crit : deriv g a = 0 := by simpa using slope.deriv
+    cases flag with
+    | none => simp [maskedAtom, selected]
+    | some b => cases b <;> simp_all [maskedAtom, crit]
+  have missing : maskedAtoms p g v = none := by
+    unfold maskedAtoms
+    split
+    · rename_i roots
+      exact mapM_absent ((roots.choose_spec.2 a).mpr hit) failed
+    · rfl
+  simp [missing]
+
 end QSym.Distribution.GraphFibre
