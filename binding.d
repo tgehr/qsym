@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -11888,6 +11888,27 @@ final class Bindings{
 			scalarDomains~=checks;
 			extra=cast(uint)sums.length; sums~=SummationSolution(t.id,output.id,g.id,index,infinite?uint.max:start,infinite?start:start+1,tail,totals,convergence); return output;
 		}
+		// Replace one scalar operand by an optional binding variable. Other
+		// non-scalar leaves would require an additional independent variable.
+		BoundTerm abstractScalarOperand(uint root,uint hole,Scope inner){
+			bool found;
+			Table!(uint,uint) bodies;
+			BoundTerm abstractOperand(uint id){
+				if(id==hole){ found=true; return variable(inner,0); }
+				auto old=bodies.get(id,uint.max); if(old!=uint.max) return at(old);
+				auto v=nodes[id]; BoundTerm body;
+				if(v.op==BoundOp.scalar) body=scalar(inner,arena.at(v.data));
+				else if(v.op==BoundOp.primitive&&v.c==uint.max){
+					auto left=abstractOperand(v.a); if(left==BoundTerm.init) return left;
+					BoundTerm[] args=[left];
+					if(v.b!=uint.max){ auto right=abstractOperand(v.b); if(right==BoundTerm.init) return right; args~=right; }
+					body=primitive(arena.at(v.data),args);
+				}else return BoundTerm.init;
+				bodies.set(id,body.id); return body;
+			}
+			auto body=abstractOperand(root);
+			return found?body:BoundTerm.init;
+		}
 		// Abstract the tested subterm, including an arbitrary partial function
 		// application. Check the two inputs where a nonzero mask is not true.
 		BoundTerm maskedContext(BoundTerm term,out uint extra){
@@ -11898,22 +11919,8 @@ final class Bindings{
 				return BoundTerm.init;
 			Rational slope,offset;
 			if(depth(ctx)&&type(variable(ctx,0))==scalarType(Sort.real_)&&affineBody(hole,slope,offset)) return BoundTerm.init;
-			auto inner=push(ctx,scalarType(Sort.real_)); bool found;
-			Table!(uint,uint) bodies;
-			BoundTerm abstractOperand(uint id){
-				if(id==hole){ found=true; return variable(inner,0); }
-				auto old=bodies.get(id,uint.max); if(old!=uint.max) return at(old);
-				auto v=nodes[id]; BoundTerm body;
-				if(v.op==BoundOp.scalar) body=scalar(inner,arena.at(v.data));
-				else if(v.op==BoundOp.primitive){
-					auto left=abstractOperand(v.a); if(left==BoundTerm.init) return left;
-					BoundTerm[] args=[left];
-					if(v.b!=uint.max){ auto right=abstractOperand(v.b); if(right==BoundTerm.init) return right; args~=right; }
-					body=primitive(arena.at(v.data),args);
-				}else return BoundTerm.init;
-				bodies.set(id,body.id); return body;
-			}
-			auto body=abstractOperand(n.b); if(body==BoundTerm.init||!found) return BoundTerm.init;
+			auto inner=push(ctx,scalarType(Sort.real_)),body=abstractScalarOperand(n.b,hole,inner);
+			if(body==BoundTerm.init) return BoundTerm.init;
 			auto z=arena.real_(0),input=scalarBody(body,z),opts=Options(DensityMode.preserve,true);
 			auto value=simplify(arena,input,opts);
 			if(value.exhausted||!arena.isNumber(value.output)||!arena.number(value.output).zero) return BoundTerm.init;
@@ -11924,6 +11931,42 @@ final class Bindings{
 			auto zero=ScalarDomain(input,domain,value); zero.maskBody=body.id;
 			extra=cast(uint)scalarDomains.length; scalarDomains~=zero; scalarDomains~=ScalarDomain(absent,missing);
 			return at(n.b);
+		}
+		// A predicate over one projected or applied scalar may be constant
+		// whenever its operand exists. Check the original missing case before
+		// instantiating the ordinary scalar proof at this partial operand.
+		BoundTerm constantOperandPredicate(BoundTerm t,uint depth,out uint present,out uint absent,out uint operand){
+			Table!(uint,bool) seen;
+			uint find(uint id){
+				if(seen.contains(id)) return uint.max;
+				seen.set(id,true); auto n=nodes[id];
+				if(n.op==BoundOp.scalar) return uint.max;
+				if(n.op!=BoundOp.primitive) return id;
+				auto a=find(n.a);
+				return a!=uint.max||n.b==uint.max?a:find(n.b);
+			}
+			operand=find(t.id);
+			if(operand==uint.max) return BoundTerm.init;
+			auto leaf=nodes[operand];
+			if(leaf.op!=BoundOp.first&&leaf.op!=BoundOp.rest&&leaf.op!=BoundOp.get&&leaf.op!=BoundOp.apply&&
+				(leaf.op!=BoundOp.variable||leaf.data==0)) return BoundTerm.init;
+			Sort sort;
+			if(!pool.scalarSort(type(at(operand)),sort)) return BoundTerm.init;
+			auto ctx=context(t),inner=push(ctx,type(at(operand))),body=abstractScalarOperand(t.id,operand,inner);
+			if(body==BoundTerm.init) return BoundTerm.init;
+			auto arg=arena.variable(sort,freshScalarIndex(body.id)),source=scalarBody(body,arg);
+			if(source==Term.init) return BoundTerm.init;
+			auto preview=simplify(arena,source,Options(DensityMode.preserve,false));
+			if(preview.exhausted||preview.output!=arena.boolean(true)&&preview.output!=arena.boolean(false)) return BoundTerm.init;
+			auto constant=scalar(ctx,preview.output),from=lambda(body),to=lambda(scalar(inner,preview.output));
+			if(!matchesForward(from,to)) return BoundTerm.init;
+			auto missing=substituteArgument(body,bottom(ctx,type(at(operand)))),normal=tryForward(missing);
+			bool strict=normal==bottom(ctx,type(t)).id;
+			if(!strict&&normal!=constant.id) return BoundTerm.init;
+			auto p=checkForward(from,to,depth),a=checkForward(missing,at(normal),depth);
+			if(p.output==uint.max||a.output==uint.max) return BoundTerm.init;
+			present=p.proof; absent=a.proof;
+			return strict?sequence(at(operand),constant):constant;
 		}
 		// With `expand`, in the mode of the scalar simplifier that multiplies
 		// products and powers of sums out. Without `commit` nothing is
@@ -15322,7 +15365,8 @@ final class Bindings{
 					auto g=nodes[current.b]; next=guard(at(g.a),rebuild(at(result.output),ctx,[at(current.a),at(g.b)])); rule=BindingRule.guardRight;
 				}
 			}
-			if(domains&&next==BoundTerm.init&&(current.op==BoundOp.first||current.op==BoundOp.rest)&&nodes[current.a].op==BoundOp.guard&&guardReady(nodes[current.a].a)){
+			if(domains&&next==BoundTerm.init&&current.a!=uint.max&&nodes[current.a].op==BoundOp.guard&&(
+				((current.op==BoundOp.first||current.op==BoundOp.rest)&&guardReady(nodes[current.a].a))||primitiveOp(result.output,Op.not_))){
 				auto g=nodes[current.a]; next=guard(at(g.a),rebuild(at(result.output),ctx,[at(g.b)])); rule=BindingRule.guardMap;
 			}
 			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&current.b==uint.max&&nodes[current.a].op==BoundOp.primitive){
@@ -15332,6 +15376,13 @@ final class Bindings{
 					if((new CoordinateBounds(null,true,false)).lower(current.a,0).sign==CoordinateBounds.Sign.positive){
 						next=sequence(at(current.a),scalar(ctx,arena.boolean(true))); rule=BindingRule.positiveNonzero;
 					}
+				}
+			}
+			if(domains&&next==BoundTerm.init&&current.op==BoundOp.primitive&&type(at(result.output))==scalarType(Sort.boolean)){
+				uint present,absent,operand;
+				next=constantOperandPredicate(at(result.output),depth,present,absent,operand);
+				if(next!=BoundTerm.init){
+					predicateDomain=present; excludedZero=absent; extra=operand; rule=BindingRule.scalarPredicateOperand;
 				}
 			}
 			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&type(at(result.output))==scalarType(Sort.real_)){
@@ -20903,6 +20954,10 @@ final class Bindings{
 						" ("~name(g.a)~".eval ξ ρ) ("~name(left?g.b:n.a)~".eval ξ ρ) ("~name(left?n.b:g.b)~".eval ξ ρ))"; break;
 				case BindingRule.guardMap:
 					auto g=nodes[n.a];
+					if(n.op==BoundOp.primitive){
+						proof=".ofDirect (fun ξ ρ => Binding.guard_map_strict Value.not rfl ("~name(g.a)~".evalDirect ξ ρ) ("~name(g.b)~".evalDirect ξ ρ))";
+						break;
+					}
 					proof=".ofEq (fun ξ ρ => Tensor.guard_map "~(n.op==BoundOp.first?"Prod.fst":"Prod.snd")~" ("~name(g.a)~".eval ξ ρ) ("~name(g.b)~".eval ξ ρ))"; break;
 				case BindingRule.holdsGuard:proof=".holdsGuard "~name(nodes[n.a].a)~" "~name(nodes[n.a].b); break;
 				case BindingRule.setHolds:proof=".setHolds "~name(n.a); break;
@@ -21016,6 +21071,14 @@ final class Bindings{
 					auto law=type(at(n.a))==scalarType(Sort.real_)?"nonzeroAt":"rationalNonzeroAt";
 					proof=".ofEq (fun ξ ρ => "~CoordinateBounds.ns~"Lower."~law~" ("~name(n.a)~".eval ξ ρ) "~bound.proof~")";
 					break;
+				}
+				case BindingRule.scalarPredicateOperand:{
+					auto present=result.proofs[p.left],body=nodes[present.from].a,literal=nodes[present.to].a;
+					auto b=arena.at(nodes[literal].data)==arena.boolean(true)?"true":"false",ty=leanType(type(at(p.extra)));
+					auto target=nodes[p.to].op==BoundOp.sequence?"(fun u => u.bind (fun _ => some "~b~"))":"(fun _ => some "~b~")";
+					proof=".ofDirect (fun ξ ρ => Binding.fill_operand (fun u => "~name(body)~".evalDirect ξ (ρ.cons (a := "~ty~") u)) "~target~
+						" (Binding.Reduction.soundDirect "~proofName(p.right)~" ξ ρ) (congrFun (Option.some.inj (Binding.Reduction.soundDirect "~
+						proofName(p.left)~" ξ ρ))) ("~name(p.extra)~".evalDirect ξ ρ))"; break;
 				}
 				case BindingRule.scalarAbsAbs:
 					proof=".absAbs "~name(nodes[n.a].a); break;
