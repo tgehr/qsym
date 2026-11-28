@@ -317,7 +317,8 @@ private struct QuadraticChart{
 }
 private struct CoverStep{ uint coefficient; bool centred,nested,lowerSwap,upperSwap,factorSwap; }
 private struct CountedPiece {
-	uint body,sample,selector=uint.max,other=uint.max,left=uint.max,right=uint.max;
+	uint body,sample,selector=uint.max,other=uint.max,left=uint.max,right=uint.max,parameter=uint.max;
+	bool parameterFirst;
 	string op,complement;
 }
 private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPiece[] map; }
@@ -4771,7 +4772,19 @@ final class Bindings{
 				if(piece.left==uint.max) return uint.max;
 			}else if(q.op!=BoundOp.bottom){
 				piece.sample=polynomialSeparatingPoint(id);
-				if(!piece.sample) return uint.max;
+				if(!piece.sample){
+					bool multiply=primitiveOp(id,Op.mul);
+					if(!multiply&&!primitiveOp(id,Op.add)) return uint.max;
+					piece.parameterFirst=!depends(at(q.a),0);
+					if(piece.parameterFirst==!depends(at(q.b),0)) return uint.max;
+					auto param=at(piece.parameterFirst?q.a:q.b);
+					piece.parameter=substituteArgument(param,bottom(context(at(map)),scalarType(Sort.real_))).id;
+					string evidence;
+					if(multiply&&!densityNonvanishing(piece.parameter,null,evidence)) return uint.max;
+					piece.op=multiply?"scale":"translate";
+					piece.left=visit(piece.parameterFirst?q.b:q.a);
+					if(piece.left==uint.max) return uint.max;
+				}
 			}
 			auto index=cast(uint)result.length; result~=piece; indices.set(id,index); return index;
 		}
@@ -19095,8 +19108,22 @@ final class Bindings{
 					lemma="(Distribution.CountableFibres."~select~" "~proofs[piece.left]~" "~proofs[piece.right]~")";
 				}else if(q.op==BoundOp.guard)
 					lemma="(Distribution.CountableFibres.restricted "~c.functionAt(q.a)~" "~proofs[piece.left]~")";
-				else if(piece.op.length)
-					lemma="(Distribution.CountableOperator.comp Distribution.CountableOperator."~piece.op~" "~proofs[piece.left]~")";
+				else if(piece.op.length){
+					auto outer="Distribution.CountableOperator."~piece.op;
+					if(piece.parameter!=uint.max){
+						auto param=piece.parameter;
+						proofRoots~=param;
+						outer="("~outer~(piece.parameterFirst?" true (":" false (")~name(param)~".eval ξ ρ)";
+						if(piece.op=="scale"){
+							auto cert=new SourceCertificates(c.prefix~"factor"~to!string(i)~"_",param,true);
+							string nz; enforce(densityNonvanishing(param,cert,nz),"missing coordinate scale certificate");
+							outer~=" "~nz;
+							stepNumerics~=cert.numericTerms; stepDeclarations~=cert.declarations; proofRoots~=cert.roots;
+						}
+						outer~=")";
+					}
+					lemma="(Distribution.CountableOperator.comp "~outer~" "~proofs[piece.left]~")";
+				}
 				else if(q.op==BoundOp.bottom) lemma="Distribution.CountableFibres.absent";
 				else if(!plain&&q.op==BoundOp.variable&&q.data==0) lemma="Distribution.CountableFibres.variable";
 				else{

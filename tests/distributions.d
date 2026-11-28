@@ -4385,6 +4385,21 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("CountedAffineScaledSine","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).2·sin(x))),2)","ℝ","undefined(ℝ)"),
+	Case("CountedAffineTranslatedCos","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).cos(x)+3)),2)","ℝ","undefined(ℝ)"),
+	Case("CountedAffineReflectedSine","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).1-2·sin(x))),2)","ℝ","undefined(ℝ)"),
+	Case("CountedAffineInputScale","λ(a:ℝ).densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(exp(a)·x))),2)","ℝ→ℝ","λ(a:ℝ). undefined(ℝ)"),
+	Case("CountedAffineCapturedOffset","λ(h:ℝ→ℝ).λ(a:ℝ).densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).h(a)+cos(x))),2)","(ℝ→ℝ)→ℝ→ℝ","λ(h:ℝ→ℝ). λ(a:ℝ). undefined(ℝ)"),
+	Case("CountedAffineCapturedInverse","λ(a:ℝ).densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x)·(1/a))),2)","ℝ→ℝ","λ(a:ℝ). undefined(ℝ)"),
+	Case("CountedAffineMaybeZero","λ(a:ℝ).densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).a·cos(x))),2)","ℝ→ℝ","λ(a:ℝ). (λ(x:ℝ). (δ(2)[x]+(pushforwardOnD(λ(x:ℝ). true,λ(x:ℝ). a·cos(x)))[x])//λ[x])((2:ℝ))"),
+	Case("CountedAffineFlatZero","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).0·cos(x))),2)","ℝ","(λ(x:ℝ). (δ(2)[x]+(∫dx1 λ[x1]·δ((0:ℝ))[x]))//λ[x])((2:ℝ))"),
+	Case("CountedAffineDependentFactor","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(1+x)·sin(x))),2)","ℝ","(λ(x:ℝ). (δ(2)[x]+(∫dx1 λ[x1]·δ((x1+1)·sin(x1))[x]))//λ[x])((2:ℝ))"),
+	Case("CountedAffineGuardScale","λ(a:ℝ).densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).guard(a<1,exp(a))·sin(x))),2)","ℝ→ℝ","λ(a:ℝ). undefined(ℝ)"),
+	Case("CountedAffineTwoBranches","λ(a:ℝ).densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then 3·sin(x)+a else cos(x)-2)),2)","ℝ→ℝ","λ(a:ℝ). undefined(ℝ)"),
+	Case("CountedAffineNestedPartial","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).log(sqrt(x^2-x)))),2)","ℝ","undefined(ℝ)"),
+	Case("CountedAffineBothPartial","λ(a:ℝ).densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).guard(a≠0,(1/a)·abs(sin(x)) + a))),2)","ℝ→ℝ","λ(a:ℝ). undefined(ℝ)"),
+	Case("CountedAffineCancellation","densityAtD(addD(δ((2:ℝ)),addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).3·sin(x)-1),scaleD(-1,δ((2:ℝ))))),2)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(3·sin(x1)-1)[x])//λ[x])((2:ℝ))"),
+	Case("CountedAffineZeroPartial","λ(y:ℝ).densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).log(sqrt(x^2-x)))),y)","ℝ→ℝ","λ(y:ℝ). undefined(ℝ)"),
 	Case("CountedPiecePolynomial","densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then x^2+1 else x-2)),0)","ℝ","undefined(ℝ)"),
 	Case("CountedPiecePeriodic","densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then sin(x) else x^3)),0)","ℝ","undefined(ℝ)"),
 	Case("CountedPieceDiscontinuity","densityAtD(addD(δ((-2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then x^2+1 else x-2)),-2)","ℝ","undefined(ℝ)"),
@@ -5436,6 +5451,9 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="CountedAffineGuardScale"||c.name=="CountedAffineScaledSine"||c.name=="CountedAffineMaybeZero")
+			enforce((certificate.indexOf("CountableOperator.scale ")>=0)==(c.name!="CountedAffineMaybeZero"),c.name);
+		if(c.name=="CountedAffineCapturedOffset") enforce(certificate.indexOf("CountableOperator.translate ")>=0,c.name);
 		if(c.name=="CountedPieceDiscontinuity"||c.name=="CountedPiecePartialTest"||c.name=="CountedPieceIversonZero")
 			enforce((certificate.indexOf("CountableFibres.maskSum ")>=0)==(c.name!="CountedPieceIversonZero"),c.name);
 		if(c.name=="CountableGraphComposed"||c.name=="CountableGraphWavePolynomial"||c.name=="CountableGraphFlatSide"||c.name=="CountableGraphUnknown")
