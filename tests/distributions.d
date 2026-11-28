@@ -4070,6 +4070,7 @@ private Case[] cases(){
 	Case("SampleExitPartialMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("BranchTreeDepth24","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","121393/16777216"),
 	Case("BranchTreeDepth48","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(48))","ℝ","12586269025/281474976710656"),
+	Case("BranchTreeDepth63","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(63))","ℝ","17167680177565/9223372036854775808"),
 	Case("BranchTreeDepth64","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(64))","ℝ",""),
 	Case("BranchTreeMissingAtDepth","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","undefined(ℝ)"),
 	Case("BranchTreeSharedChart","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then Λy. [y≠(n:ℝ)]·λ[y] else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(5),0)","ℝ","5/16"),
@@ -5019,9 +5020,10 @@ private void run(string directory){
 				enforce(text=="3472236254411/2305843009213693952"||text.count("μ(")==1&&text.length<256,c.name);
 			}else if(c.name=="BranchTreeLargeDistribution") enforce(text.length<256,c.name~" compact printed distribution");
 			else enforce(joined,c.name~" finite call graph");
-			if(c.name=="BranchTreeDepth24"){
+			if(c.name=="BranchTreeDepth24"||c.name=="BranchTreeDepth63"){
 				import std.string:count;
-				enforce(certificate.count(" : Distribution.Atomic.IteratesAt step ")==25,c.name~" one certificate per state");
+				auto states=c.name=="BranchTreeDepth24"?25:64;
+				enforce(certificate.count(" : Distribution.Atomic.IteratesAt (finite")==states,c.name~" one checked declaration per state");
 			}
 		}
 		if(c.name=="MovingPairTerminalFunction")
