@@ -4947,6 +4947,11 @@ final class Bindings{
 					reverse=change==CoordinateChange.reciprocal;
 					law=reverse?"inv":to!string(change);
 					if(cert !is null) args=range~" ";
+				}else if(op.op==Op.builtin&&op.value==Builtin.powerR){
+					auto base=at(n.a);
+					if(depends(base,0)||!closedRational(base,b,number)||b<=Rational(0)) return Evidence.init;
+					input=n.b; reverse=b<Rational(1); law="constRpow";
+					if(cert !is null) args=cert.q(b)~" rfl "~cert.closedProof(base,b)~" ";
 				}else if(op.op==Op.mul){
 					bool right=!depends(at(n.b),0);
 					auto coefficient=at(right?n.b:n.a); input=right?n.a:n.b;

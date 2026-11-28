@@ -551,6 +551,18 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("PowerEndpointsIncreasing","∫dx [0≤x≤3]·λ[2^x]","ℝ","7"),
+	Case("PowerEndpointsDecreasing","∫dx [0≤x≤3]·λ[(1/2)^x]","ℝ","7/8"),
+	Case("PowerEndpointsReflected","∫dx [0≤x≤2]·λ[2^(-x)]","ℝ","3/4"),
+	Case("PowerEndpointsDoubleReverse","∫dx [0≤x≤2]·λ[(1/2)^(-x)]","ℝ","3"),
+	Case("PowerEndpointsNested","∫dx [-1≤x≤1]·λ[2^(x^3)]","ℝ","3/2"),
+	Case("PowerEndpointsSymbolic","λ(u:ℝ).∫dx [0≤x≤u]·λ[2^x]","ℝ→ℝ","λ(u:ℝ). [0≤u]·(2^u-1)"),
+	Case("PowerEndpointsShift","∫dx [-1≤x≤1]·λ[2^(2*x+1)]","ℝ","15/2"),
+	Case("PowerEndpointsSingleton","∫dx [1≤x≤1]·λ[2^x]","ℝ","0"),
+	Case("PowerEndpointsEmpty","∫dx [2≤x≤1]·λ[2^x]","ℝ","0"),
+	Case("PowerEndpointsMissing","∫dx [undefined(ℝ)≤x≤1]·λ[2^x]","ℝ","undefined(ℝ)"),
+	Case("PowerEndpointsNonmonotone","∫dx [-1≤x≤1]·λ[2^(x^2)]","ℝ","∫dx ([-1≤x∧x≤1]·(2·abs(x)·2^(x^2)·log(2)))·λ[x]"),
+	Case("PowerEndpointsDomain","∫dx [0≤x≤2]·λ[(-2)^x]","ℝ","∫dx [0≤x∧x≤2]·λ[((-2)^x)]"),
 	Case("RealPowerCoordinateExponential","(Λx.λ[2^x])","Distribution(ℝ)","Λ(x:ℝ). (2^x·log(2))·λ[x]"),
 	Case("RealPowerCoordinateDecreasing","(Λx.λ[(1/2)^x])","Distribution(ℝ)","Λ(x:ℝ). ((1/2)^x·log(2))·λ[x]"),
 	Case("RealPowerCoordinateAtZero","densityAtD((Λx.λ[2^x]),0)","ℝ","log(2)"),
@@ -5596,6 +5608,12 @@ private void run(string directory){
 			}
 			if(c.name=="ConditionalChartMissingYes") enforce(certificate.indexOf("Binding.conditional_none_left ")>=0,c.name);
 			if(c.name=="ConditionalChartMissingYes") enforce(certificate.indexOf("Binding.guard_map_strict ")>=0,c.name);
+		}
+		if(c.name.indexOf("PowerEndpoints")==0){
+			if(c.name=="PowerEndpointsSymbolic"||c.name=="PowerEndpointsDoubleReverse"||c.name=="PowerEndpointsNested")
+				enforce(certificate.indexOf("Grid.Directed.constRpow ")>=0,c.name~" exponent orientation");
+			if(c.name=="PowerEndpointsNonmonotone"||c.name=="PowerEndpointsDomain")
+				enforce(certificate.indexOf("Grid.Directed.constRpow ")<0,c.name~" uncertified exponent or base");
 		}
 		if(c.name.indexOf("RealPowerCoordinate")==0){
 			if(c.name=="RealPowerCoordinateBoth"||c.name=="RealPowerCoordinateStationary")
