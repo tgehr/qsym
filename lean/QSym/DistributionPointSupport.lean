@@ -261,5 +261,100 @@ theorem polynomialFinite {pred : ℝ → Option Bool} {f : ℝ → Option ℝ} {
       exact hasStrictDerivAt_of_hasDerivAt_of_continuousAt (Filter.Eventually.of_forall (polyEval_hasDerivAt p))
         (polyEval_continuous _).continuousAt
 
+/-- A missing coordinate invalidates the mask. A present coordinate bounds every
+true or missing source weight to that single point. -/
+structure ParameterPoint (u : Option ℝ) (p : ℝ → Option Bool) : Prop where
+  absent : u = none → ∀ x, p x = none
+  off : ∀ a, u = some a → ∀ x, x ≠ a → p x = some false
+
+theorem ParameterPoint.andLeft {u : Option ℝ} {p : ℝ → Option Bool} (r : ℝ → Option Bool)
+    (h : ParameterPoint u p) : ParameterPoint u (fun x => Value.and (p x) (r x)) :=
+  ⟨fun hu x => by simp [h.absent hu x,Value.and],fun a hu x hx => by simp [h.off a hu x hx,Value.and]⟩
+
+/-- The independent offset may be the result of an arbitrary partial binding term. -/
+theorem ParameterPoint.affine {axis : ℝ → Option ℝ} (s b k : ℚ) (line : Affine axis s b)
+    (inverse : k*s = -1) (offset scale shift : Option ℝ) (swap : Bool)
+    (gain : scale = some (k : ℝ)) (constant : shift = some (b : ℝ)) :
+    ParameterPoint (Value.mul scale (Value.add shift offset)) (fun x =>
+      Value.not (Value.nonzero (if swap then Value.add offset (axis x) else Value.add (axis x) offset))) := by
+  subst scale shift
+  cases offset with
+  | none =>
+    constructor
+    · intro _ x
+      cases swap <;> simp [line.equation x,Value.add,Value.not,Value.nonzero]
+    · simp [Value.mul,Value.add]
+  | some c =>
+    constructor
+    · simp [Value.mul,Value.add]
+    · intro a h x hx
+      have point : (k : ℝ)*((b : ℝ)+c) = a := Option.some.inj h
+      have coeff : (k : ℝ)*(s : ℝ) = -1 := by exact_mod_cast inverse
+      have nz : (s : ℝ)*x+(b : ℝ)+c ≠ 0 := by
+        intro eq
+        apply hx
+        rw [←point]
+        calc
+          x = -((k : ℝ)*(s : ℝ))*x := by rw [coeff]; ring
+          _ = (k : ℝ)*((b : ℝ)+c) := by linear_combination -(k : ℝ)*eq
+      cases swap <;> simp [line.equation x,Value.add,Value.nonzero,Value.not,nz,add_comm c]
+
+private theorem parameterMassCover (p : ℝ → Option Bool) (w : ℝ → Option ℝ) (u : Option ℝ) (h : ParameterPoint u p) :
+    massValue (weightValue (some fun x => Value.mask (p x) (w x)) lebesgueValue) =
+      (u.bind fun x => Value.mask (p x) (w x)).bind fun _ => some ((0 : ℤ) : ℝ) := by
+  rw [weighted_lebesgue_mass_bridge, Model.densityMassValue_eq]
+  change partialIntegral volume (fun x => Value.mask (p x) (w x)) = _
+  cases u with
+  | none =>
+    apply if_neg
+    intro total
+    obtain ⟨_,hx⟩ := total.1 0
+    simp [h.absent rfl 0,Value.mask] at hx
+  | some a =>
+    rw [finiteMass _ [a] (fun x hx => by simp [h.off a rfl x (by simpa using hx), Value.mask])]
+    simp [zeroOnProbes]
+
+
+/-- On a present parameter, the determining equality can be omitted at the
+selected point. Further conjuncts keep their order and partiality. -/
+structure ParameterSelection (u : Option ℝ) (p r : ℝ → Option Bool) : Prop where
+  cover : ParameterPoint u p
+  selected : ∀ a, u = some a → p a = r a
+
+theorem ParameterSelection.affine {axis : ℝ → Option ℝ} (s b k : ℚ) (line : Affine axis s b)
+    (inverse : k*s = -1) (offset scale shift : Option ℝ) (swap : Bool)
+    (gain : scale = some (k : ℝ)) (constant : shift = some (b : ℝ)) :
+    ParameterSelection (Value.mul scale (Value.add shift offset)) (fun x =>
+      Value.not (Value.nonzero (if swap then Value.add offset (axis x) else Value.add (axis x) offset)))
+      (fun _ => some true) := by
+  refine ⟨ParameterPoint.affine s b k line inverse offset scale shift swap gain constant, ?_⟩
+  subst scale shift
+  intro a ha
+  cases offset with
+  | none => simp [Value.add, Value.mul] at ha
+  | some c =>
+    have point : (k : ℝ)*((b : ℝ)+c) = a := Option.some.inj ha
+    have coeff : (k : ℝ)*(s : ℝ) = -1 := by exact_mod_cast inverse
+    have zero : (s : ℝ)*a+(b : ℝ)+c = 0 := by
+      rw [←point]
+      calc
+        _ = ((k : ℝ)*(s : ℝ))*((b : ℝ)+c)+(b : ℝ)+c := by ring
+        _ = 0 := by rw [coeff]; ring
+    cases swap <;> simp [line.equation a,Value.add,Value.not,Value.nonzero,zero,add_comm c]
+
+theorem ParameterSelection.andLeft {u : Option ℝ} {p r : ℝ → Option Bool} (q : ℝ → Option Bool)
+    (h : ParameterSelection u p r) :
+    ParameterSelection u (fun x => Value.and (p x) (q x)) (fun x => Value.and (r x) (q x)) :=
+  ⟨h.cover.andLeft q,fun a ha => congrArg (fun b => Value.and b (q a)) (h.selected a ha)⟩
+
+theorem parameterMass (p : ℝ → Option Bool) (w : ℝ → Option ℝ) (u : Option ℝ)
+    {r : ℝ → Option Bool} (h : ParameterSelection u p r) :
+    massValue (weightValue (some fun x => Value.mask (p x) (w x)) lebesgueValue) =
+      (u.bind fun x => Value.mask (r x) (w x)).bind fun _ => some ((0 : ℤ) : ℝ) := by
+  rw [parameterMassCover p w u h.cover]
+  cases u with
+  | none => rfl
+  | some a => simp only [Option.some_bind,h.selected a rfl]
+
 end PointSupport
 end QSym.Distribution.GraphFibre
