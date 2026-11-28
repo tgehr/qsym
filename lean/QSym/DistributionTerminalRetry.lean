@@ -617,10 +617,10 @@ private def retryCountdownMap (seed : Model α) (r q : ℝ≥0∞) : KernelMap �
     ((KernelMap.scale (fun _ => q) (KernelMap.call Nat.pred)).add
      (KernelMap.scale (fun _ => r) (KernelMap.call id)))
 
-private theorem countdownRule (first : Bool) (d : D α) (m : Model α) (hd : Presents d m)
-    {r q : ℝ} (r0 : 0 ≤ r) (q0 : 0 ≤ q) (p : Recursion.Program ℕ (D α) (D α))
+private theorem countdownRule (first scaledExit : Bool) (d : D α) (m : Model α) (hd : Presents d m)
+    {r q : ℝ} (r0 : 0 ≤ r) (q0 : 0 ≤ q) (unit : scaledExit = true ∨ q = 1) (p : Recursion.Program ℕ (D α) (D α))
     (done : ∀ k, p.eval k 0 = some d)
-    (step : ∀ k n, p.eval k (n+1) = affineRow first (scaleValue (some q) (k n)) (some r) (k (n+1))) :
+    (step : ∀ k n, p.eval k (n+1) = affineRow first (callWithScale scaledExit (some q) (k n)) (some r) (k (n+1))) :
     KernelRule Set.univ Set.univ (fun k n => p.eval k n) (retryCountdownMap m (ENNReal.ofReal r) (ENNReal.ofReal q)) := by
   refine ⟨KernelMap.branch_continuous _ OmegaCompletePartialOrder.ωScottContinuous.const
     (KernelMap.add_continuous (KernelMap.scale_continuous _ ?_) (KernelMap.scale_continuous _ ?_)), ?_⟩
@@ -633,7 +633,15 @@ private theorem countdownRule (first : Bool) (d : D α) (m : Model α) (hd : Pre
     obtain ⟨e, he, pe⟩ := ha n (Set.mem_univ _)
     obtain ⟨s, hs, ps⟩ := ha (n+1) (Set.mem_univ _)
     rw [step, he, hs]
-    have exit := presents_scale pe q0
+    have packed : ∃ t, callWithScale scaledExit (some q) (some e) = some t ∧
+        Presents t (scaleModel (ENNReal.ofReal q) (a n)) := by
+      cases scaledExit with
+      | true => exact ⟨_,rfl,presents_scale pe q0⟩
+      | false =>
+        have one : q = 1 := unit.resolve_left (by decide)
+        exact ⟨_,rfl,by simpa [one,scaleModel] using pe⟩
+    obtain ⟨t, ht, exit⟩ := packed
+    rw [ht]
     have retry := presents_scale ps r0
     change ∃ _, affineRow first _ _ _ = some _ ∧ Presents _ (strictRetryStep _ _ _)
     cases first with
@@ -646,10 +654,10 @@ private theorem countdownRule (first : Bool) (d : D α) (m : Model α) (hd : Pre
 
 /-- A retry at each positive state amplifies the exit by its local geometric
 factor. At zero the ordinary terminating computation returns its given seed. -/
-private theorem retryCountdown_value (p : Recursion.Program ℕ (D α) (D α)) (first : Bool)
-    (s : Option (D α)) {r q gain : ℝ} (r0 : 0 ≤ r) (r1 : r < 1) (q0 : 0 ≤ q)
+private theorem retryCountdown_value (p : Recursion.Program ℕ (D α) (D α)) (first scaledExit : Bool)
+    (s : Option (D α)) {r q gain : ℝ} (r0 : 0 ≤ r) (r1 : r < 1) (q0 : 0 ≤ q) (unit : scaledExit = true ∨ q = 1)
     (hg : gain = (1-r)⁻¹*q) (adm : Admissible s) (done : ∀ k, p.eval k 0 = s)
-    (step : ∀ k n, p.eval k (n+1) = affineRow first (scaleValue (some q) (k n)) (some r) (k (n+1))) (n : ℕ) :
+    (step : ∀ k n, p.eval k (n+1) = affineRow first (callWithScale scaledExit (some q) (k n)) (some r) (k (n+1))) (n : ℕ) :
     programValueAt p (n+1) = retryValue (some 0) (scaleValue (some (gain^(n+1))) s) := by
   rw [programValueAt_of_strict_self p (n+1) (fun k h => by rw [step,h,affineRow_missing])]
   cases s with
@@ -658,13 +666,14 @@ private theorem retryCountdown_value (p : Recursion.Program ℕ (D α) (D α)) (
       induction x with
       | zero => exact done _
       | succ x ih =>
-        rw [iterateKernel,step,ih,scale_none_right]
+        have absent : callWithScale scaledExit (some q) (none : Option (D α)) = none := by cases scaledExit <;> rfl
+        rw [iterateKernel,step,ih,absent]
         cases first <;> simp [affineRow,add_none_right,add_none_left]
     exact limitValue_missing (missing (n+1))
   | some d =>
     obtain ⟨m, hd⟩ := adm d rfl
     let g := retryCountdownMap m (ENNReal.ofReal r) (ENNReal.ofReal q)
-    have limit := (countdownRule first d m hd r0 q0 p done step).lfp (Set.mem_univ (n+1))
+    have limit := (countdownRule first scaledExit d m hd r0 q0 unit p done step).lfp (Set.mem_univ (n+1))
     have weights := KernelMap.countdown_retry g m (fun _ => ENNReal.ofReal r) (fun _ => ENNReal.ofReal q)
       (fun _ => rfl) (fun _ _ => rfl) (n+1)
     have gain0 : 0 ≤ gain := hg ▸ mul_nonneg (inv_nonneg.mpr (sub_nonneg.mpr r1.le)) q0
@@ -695,6 +704,40 @@ private theorem retryCountdownTest_succ (stop : Bool) (n : ℕ) : retryCountdown
   have nz : (n : ℤ)+1 ≠ 0 := by omega
   cases stop <;> simp [retryCountdownTest,Functions.castNZ,Functions.nonzeroZ,Function1.apply,Value.not,nz]
 
+theorem functionValue_countdown_calls (stop first scaledExit : Bool) (seed : ℕ → Option (D α))
+    (rate weight gain zero : Option ℝ) (r q c : ℚ) (r0 : 0 ≤ r) (r1 : r < 1) (q0 : 0 ≤ q) (unit : scaledExit = true ∨ q = 1)
+    (hc : c = (1-r)⁻¹*q) (hr : rate = some (r : ℝ)) (hq : weight = some (q : ℝ))
+    (hg : gain = some (c : ℝ)) (hz : zero = some 0) (adm : Admissible (seed 0))
+    (body : (ℕ → Option (D α)) → ℕ → Option (D α))
+    (source : ∀ k n, body k n = classifiedCalls stop first true scaledExit (retryCountdownTest stop n) (seed n)
+      rate weight (k n) ((Functions.subN.apply (some n) (some 1)).bind k)) :
+    functionValue (some (fun k => some (body k))) = some (fun n =>
+      let v := retryValue zero (scaleValue (Functions.powRN.apply gain (some n)) (seed 0))
+      if stop then Binding.conditionalValue (retryCountdownTest stop n) (seed n) v
+      else Binding.conditionalValue (retryCountdownTest stop n) v (seed n)) := by
+  subst rate weight gain zero
+  let p := classifiedProgram stop first true scaledExit (retryCountdownTest stop) some
+    (fun n => Functions.subN.apply (some n) (some 1)) seed (some (r : ℝ)) (some (q : ℝ))
+  have rows (k n) := classifiedProgram_eval stop first true scaledExit (retryCountdownTest stop) some
+    (fun n => Functions.subN.apply (some n) (some 1)) seed (some (r : ℝ)) (some (q : ℝ)) k n
+  rw [functionValue_program p _ (fun k => congrArg some (funext fun n => (source k n).trans (rows k n).symm))]
+  congr 1
+  funext n
+  have test0 := retryCountdownTest_zero stop
+  have testS := retryCountdownTest_succ stop
+  have done (k) : p.eval k 0 = seed 0 := by
+    rw [rows,test0]; cases stop <;> rfl
+  have step (k x) : p.eval k (x+1) = affineRow first (callWithScale scaledExit (some (q : ℝ)) (k x)) (some (r : ℝ)) (k (x+1)) := by
+    rw [rows,testS,show Functions.subN.apply (some (x+1)) (some 1) = some x by simp [Function2.apply,Functions.subN]]
+    cases stop <;> cases first <;> rfl
+  cases n with
+  | zero => rw [ForwardTrace.value (ForwardTrace.stop done),test0]; cases stop <;> rfl
+  | succ n =>
+    have uq : scaledExit = true ∨ (q : ℝ) = 1 := unit.imp id (fun h => by exact_mod_cast h)
+    rw [retryCountdown_value p first scaledExit (seed 0) (by exact_mod_cast r0) (by exact_mod_cast r1)
+      (by exact_mod_cast q0) uq (gain := (c : ℝ)) (by exact_mod_cast hc) adm done step,testS]
+    cases stop <;> simp [Binding.conditionalValue,Function2.apply,Functions.powRN]
+
 theorem functionValue_countdown_retry (stop first : Bool) (seed : ℕ → Option (D α))
     (rate weight gain zero : Option ℝ) (r q c : ℚ) (r0 : 0 ≤ r) (r1 : r < 1) (q0 : 0 ≤ q)
     (hc : c = (1-r)⁻¹*q) (hr : rate = some (r : ℝ)) (hq : weight = some (q : ℝ))
@@ -705,28 +748,9 @@ theorem functionValue_countdown_retry (stop first : Bool) (seed : ℕ → Option
     functionValue (some (fun k => some (body k))) = some (fun n =>
       let v := retryValue zero (scaleValue (Functions.powRN.apply gain (some n)) (seed 0))
       if stop then Binding.conditionalValue (retryCountdownTest stop n) (seed n) v
-      else Binding.conditionalValue (retryCountdownTest stop n) v (seed n)) := by
-  subst rate weight gain zero
-  let p := classifiedProgram stop first true true (retryCountdownTest stop) some
-    (fun n => Functions.subN.apply (some n) (some 1)) seed (some (r : ℝ)) (some (q : ℝ))
-  have rows (k n) := classifiedProgram_eval stop first true true (retryCountdownTest stop) some
-    (fun n => Functions.subN.apply (some n) (some 1)) seed (some (r : ℝ)) (some (q : ℝ)) k n
-  rw [functionValue_program p _ (fun k => congrArg some (funext fun n => (source k n).trans (rows k n).symm))]
-  congr 1
-  funext n
-  have test0 := retryCountdownTest_zero stop
-  have testS := retryCountdownTest_succ stop
-  have done (k) : p.eval k 0 = seed 0 := by
-    rw [rows,test0]; cases stop <;> rfl
-  have step (k x) : p.eval k (x+1) = affineRow first (scaleValue (some (q : ℝ)) (k x)) (some (r : ℝ)) (k (x+1)) := by
-    rw [rows,testS,show Functions.subN.apply (some (x+1)) (some 1) = some x by simp [Function2.apply,Functions.subN]]
-    cases stop <;> cases first <;> rfl
-  cases n with
-  | zero => rw [ForwardTrace.value (ForwardTrace.stop done),test0]; cases stop <;> rfl
-  | succ n =>
-    rw [retryCountdown_value p first (seed 0) (by exact_mod_cast r0) (by exact_mod_cast r1)
-      (by exact_mod_cast q0) (gain := (c : ℝ)) (by exact_mod_cast hc) adm done step,testS]
-    cases stop <;> simp [Binding.conditionalValue,Function2.apply,Functions.powRN]
+      else Binding.conditionalValue (retryCountdownTest stop n) v (seed n)) :=
+  functionValue_countdown_calls stop first true seed rate weight gain zero r q c r0 r1 q0 (Or.inl rfl)
+    hc hr hq hg hz adm body source
 
 /-- A scalar observer sees the same exit gain at the terminal state and on
 every retrying row. The identity holds for signed tests and missing inputs. -/

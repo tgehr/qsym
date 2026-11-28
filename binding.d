@@ -2368,7 +2368,7 @@ final class Bindings{
 		if(!self(row.retry)){
 			if(!self(row.last)||!branchingCalls(fn,row,true)||!self(row.retry)) return false;
 		}
-		if(row.rate==uint.max||row.weight==uint.max||!decreasingForward(at(row.last))||
+		if(row.rate==uint.max||!decreasingForward(at(row.last))||
 			arena.at(nodes[nodes[row.last].b].data)!=arena.natural_(1)) return false;
 		CounterEquality eq;
 		return returnEquality(ReturningCall(row.test,row.seed,row.last,row.stop),eq)&&eq.zero;
@@ -8933,7 +8933,7 @@ final class Bindings{
 			if(!countdownRetry(fn,row)) return miss;
 			auto outer=context(kernel),seed=forwardTransition(fn,row.seed),state=context(seed);
 			auto sample=substituteArgument(seed,scalar(outer,arena.natural_(0)));
-			auto rate=uniformCapture(fn,row.rate),weight=uniformCapture(fn,row.weight);
+			auto rate=uniformCapture(fn,row.rate),weight=branchCoefficient(fn,row.weight);
 			if(!atomicSeed(sample.id)||!contractingTerminal(TerminalFields(sample,rate,weight))) return miss;
 			auto hr=visit(rate,depth+1),hq=visit(weight,depth+1);
 			Rational r,q;
@@ -22903,10 +22903,12 @@ final class Bindings{
 					auto input="(Binding.Env.cons (a := .scalar .natural) (some x) ";
 					auto program=" (fun k x => "~name(node(fn).a)~".evalDirect ξ "~input~"(Binding.Env.cons (a := "~leanType(type(fn))~") (some k) ρ)))";
 					enum yes=" (of_decide_eq_true rfl)";
-					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_countdown_retry"~flag(row.stop)~flag(row.first)~
+					bool bare=row.weight==uint.max;
+					auto law=bare?"functionValue_countdown_calls":"functionValue_countdown_retry";
+					proof=".ofDirect (fun ξ ρ => Distribution.Atomic."~law~flag(row.stop)~flag(row.first)~(bare?" false":"")~
 						" (fun x => "~name(seed.id)~".evalDirect ξ "~input~"ρ))"~value(result.proofs[p.left].from)~value(result.proofs[p.right].from)~
 						literal(gain)~literal(zero)~" "~rational(nodes[result.proofs[p.left].to].data)~" "~rational(nodes[result.proofs[p.right].to].data)~
-						" "~rational(gain)~yes~yes~yes~yes~checked(p.left)~checked(p.right)~
+						" "~rational(gain)~yes~yes~yes~(bare?" (Or.inr rfl)":"")~yes~checked(p.left)~checked(p.right)~
 						" (Numeric.calculate_sound ξ n"~to!string(gain)~" "~rational(gain)~" rfl) (Numeric.calculate_real_zero ξ n"~to!string(zero)~" rfl) "~
 						admissible(p.extra,true)~program~" (fun _ _ => rfl))"; break;
 				}
