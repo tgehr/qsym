@@ -4925,6 +4925,8 @@ private void run(string directory){
 			if(c.name=="ClassifiedBalanced"||c.name=="ClassifiedMissingProbe")
 				enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name~" signed retry observer");
 		}
+		if(c.name=="TerminalRetryFunction"||c.name=="BranchUnitBothBalanced"||c.name=="ObservedBranchBind")
+			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.")>=0,c.name~" direct retry proof");
 		if(c.name=="BranchUnitBothBalanced"||c.name=="BranchUnitCaptured"||c.name=="BranchUnitValue")
 			enforce(certificate.indexOf("functionValue_explicit_calls")>=0,c.name~" unit-scale equivalence");
 		if(c.name=="ObservedBranchInfiniteAtom"||c.name=="ObservedBranchZeroAtomDensity")
