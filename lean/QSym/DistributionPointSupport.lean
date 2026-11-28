@@ -118,5 +118,27 @@ theorem polynomial {pred : ℝ → Option Bool} {f : ℝ → Option ℝ} {p : Li
     · have diff : y + -(v : ℝ) ≠ 0 := by intro z; apply same; linarith
       simp [same, diff, Value.not, Value.nonzero, Value.add, Value.mul, Value.mask]
 
+/-- A finite support certificate gives mass zero exactly when every exceptional
+value exists. The integral uses the ordinary finite-probe semantics. -/
+theorem finiteMass (f : ℝ → Option ℝ) (xs : List ℝ) (off : ∀ x, x ∉ xs → f x = some 0) :
+    partialIntegral volume f = zeroOnProbes f xs := by
+  apply NullSupportCertificate.integrate (points := xs)
+  constructor
+  · intro on x
+    by_cases h : x ∈ xs
+    · exact on x h
+    · exact ⟨_, off x h⟩
+  · exact fun _ x away => off x (fun hx => away x hx rfl)
+
+theorem maskedMass {a : ℚ} (p : ℝ → Option Bool) (w : ℝ → Option ℝ) (support : At a p)
+    (u : Option ℝ) (sample : u = some (a : ℝ)) :
+    massValue (weightValue (some fun x => Value.mask (p x) (w x)) lebesgueValue) =
+      (u.bind fun x => Value.mask (p x) (w x)).bind fun _ => some ((0 : ℤ) : ℝ) := by
+  subst u
+  rw [weighted_lebesgue_mass_bridge, Model.densityMassValue_eq]
+  change partialIntegral volume (fun x => Value.mask (p x) (w x)) = _
+  rw [finiteMass _ [(a : ℝ)] (fun x hx => by simp [support x (by simpa using hx), Value.mask])]
+  simp [zeroOnProbes]
+
 end PointSupport
 end QSym.Distribution.GraphFibre

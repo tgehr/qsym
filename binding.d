@@ -46,7 +46,7 @@ private enum BindingRule:ushort{
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionScaleUndefined,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
-	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
+	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
@@ -5063,6 +5063,28 @@ final class Bindings{
 		support.predicate=predicate;
 		return true;
 	}
+	private string sourcePointProof(SourcePoint support,SourceCertificates cert,scope string delegate(uint) @safe total,uint first){
+		enum ns="Distribution.GraphFibre.PointSupport.";
+		auto a=support.equality.roots[0];
+		auto eq=support.predicate,inside=nodes[nodes[eq].a].a;
+		auto single="("~ns~"polynomialEquality "~cert.q(a)~" "~cert.polynomialCoefficients(inside)~" "~cert.rootCover(support.equality)~")";
+		foreach(parent;support.frames){
+			auto n=nodes[parent];
+			if(n.op==BoundOp.guard) single="("~ns~"guardedFalse "~cert.functionAt(n.a)~" "~single~")";
+			else if(n.a==eq) single="("~ns~"andLeft "~cert.functionAt(n.b)~" "~single~")";
+			else single="("~ns~"andRight "~cert.functionAt(n.a)~" "~total(first++)~" "~single~")";
+			eq=parent;
+		}
+		return single;
+	}
+	private bool pointMassGuard(BoundNode mass,out uint weight,out SourcePoint support){
+		if(mass.op!=BoundOp.distributionMass) return false;
+		auto source=nodes[mass.a];
+		if(source.op!=BoundOp.distributionWeight||nodes[source.a].op!=BoundOp.lambda||nodes[source.b].op!=BoundOp.distributionLebesgue) return false;
+		weight=source.a;
+		auto row=nodes[weight].a;
+		return primitiveOp(row,Op.mask)&&sourcePoint(nodes[row].a,support);
+	}
 	private BoundTerm pointDensity(BoundNode observer,uint selector,uint body,SourcePoint support,out string proof,
 			SourceCertificates cert=null,scope string delegate(uint) @safe total=null,uint first=0){
 		enum ns="Distribution.GraphFibre.PointSupport.";
@@ -5077,15 +5099,7 @@ final class Bindings{
 		auto selected=primitive(arena.mask(arena.boolean(false),zero),[apply(at(selector),point),jac]);
 		auto hit=primitive(arena.not_(arena.boolean(false)),[awayFromAtom(location.id,at(observer.b))]);
 		if(cert !is null){
-			auto eq=support.predicate,inside=nodes[nodes[eq].a].a;
-			auto single="("~ns~"polynomialEquality "~cert.q(a)~" "~cert.polynomialCoefficients(inside)~" "~cert.rootCover(support.equality)~")";
-			foreach(parent;support.frames){
-				auto n=nodes[parent];
-				if(n.op==BoundOp.guard) single="("~ns~"guardedFalse "~cert.functionAt(n.a)~" "~single~")";
-				else if(n.a==eq) single="("~ns~"andLeft "~cert.functionAt(n.b)~" "~single~")";
-				else single="("~ns~"andRight "~cert.functionAt(n.a)~" "~total(first++)~" "~single~")";
-				eq=parent;
-			}
+			auto single=sourcePointProof(support,cert,total,first);
 			auto slopes=cert.slopeVector(p,d),slope=cert.slopeAt(d,a,m,slopes);
 			string value(BoundTerm e){return " ("~name(e.id)~".eval ξ ρ)";}
 			proof=ns~"polynomial "~cert.q(a)~" "~cert.q(v)~" "~cert.q(m)~value(point)~value(location)~value(at(observer.b))~
@@ -13451,6 +13465,15 @@ final class Bindings{
 			auto body=at(nodes[id].a);
 			return body==openUnit(variable(context(body),0));
 		}
+		uint pointDomains(SourcePoint support){
+			auto first=cast(uint)scalarDomains.length,test=support.predicate;
+			foreach(parent;support.frames){
+				auto left=nodes[parent].a;
+				if(nodes[parent].op!=BoundOp.guard&&left!=test){ ScalarDomain d; enforce(totalRowDomain(left,d)); scalarDomains~=d; }
+				test=parent;
+			}
+			return first;
+		}
 		Table!(uint,uint) mapDomains;
 		uint totalMapDomain(uint body){
 			auto known=mapDomains.get(body,uint.max);
@@ -16758,6 +16781,12 @@ final class Bindings{
 				uint unused; next=graphSourceMass(at(result.output),unused,false);
 				rule=BindingRule.distributionGraphSourceMass;
 			}
+			uint pointWeight; SourcePoint pointMask;
+			if(next==BoundTerm.init&&pointMassGuard(current,pointWeight,pointMask)){
+				auto sample=scalar(ctx,arena.real_(pointMask.equality.roots[0]));
+				next=sequence(apply(at(pointWeight),sample),scalar(ctx,arena.real_(0)));
+				rule=BindingRule.distributionPointMass; extra=pointDomains(pointMask);
+			}
 			uint observedMap,observedPredicate;
 			if(next==BoundTerm.init&&graphOperands(current,observedMap,observedPredicate)&&nodes[observedMap].op==BoundOp.lambda){
 				auto body=nodes[observedMap].a,point=at(current.b),diff=graphDifference(body,point);
@@ -16786,13 +16815,7 @@ final class Bindings{
 					if(sourcePoint(nodes[observedPredicate].a,support)){
 						string unused; next=pointDensity(current,observedPredicate,body,support,unused);
 						if(next!=BoundTerm.init){
-							rule=BindingRule.distributionPointSupport; extra=cast(uint)scalarDomains.length;
-							auto test=support.predicate;
-							foreach(parent;support.frames){
-								auto left=nodes[parent].a;
-								if(nodes[parent].op!=BoundOp.guard&&left!=test){ ScalarDomain d; enforce(totalRowDomain(left,d)); scalarDomains~=d; }
-								test=parent;
-							}
+							rule=BindingRule.distributionPointSupport; extra=pointDomains(support);
 						}
 					}
 				}
@@ -19686,6 +19709,16 @@ final class Bindings{
 			auto c=new SourceCertificates("pointDensity"~to!string(i)~"_",body); string proof;
 			enforce(pointDensity(n,graph.a,body,support,proof,c,&rowTotalProof,p.extra).id==p.to);
 			pointDensities.set(cast(uint)i,proof); stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
+		}
+		Table!(uint,string) pointMasses;
+		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionPointMass){
+			auto n=nodes[p.from]; uint weight; SourcePoint support; enforce(pointMassGuard(n,weight,support));
+			auto row=nodes[nodes[weight].a],c=new SourceCertificates("pointMass"~to!string(i)~"_",row.a);
+			auto a=support.equality.roots[0],sample=scalar(context(at(p.from)),arena.real_(a));
+			auto single=sourcePointProof(support,c,&rowTotalProof,p.extra);
+			pointMasses.set(cast(uint)i,"Distribution.GraphFibre.PointSupport.maskedMass "~c.functionAt(row.a)~" "~c.functionAt(row.b)~
+				" "~single~" ("~name(sample.id)~".eval ξ ρ) "~c.closedProof(sample,a));
+			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
 		}
 		Table!(uint,string) missingOutputs;
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionMissingOutput){
@@ -23463,6 +23496,8 @@ final class Bindings{
 					auto sum=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre.Coordinates.density_add_weight ("~name(sum.a)~".eval ξ ρ) "~realBody(nodes[sum.b].a)~" ("~name(n.b)~".eval ξ ρ))"; break;
 				}
+				case BindingRule.distributionPointMass:
+					proof=".ofEq (fun ξ ρ => "~pointMasses.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionPointSupport:
 					proof=".ofEq (fun ξ ρ => "~pointDensities.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionPolynomialFibre:
