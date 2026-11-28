@@ -1,5 +1,6 @@
 import QSym.DistributionModelBridge
 import QSym.DistributionRadius
+import QSym.DistributionPolynomialGrid
 
 /-! Local certificates for the two scalar components of a real density query.
 An undefined distribution or query makes the charge check fail. Once that
@@ -77,6 +78,36 @@ theorem weightDirac (f : Option (ℝ → Option ℝ)) (a x : Option ℝ) :
   rw [h]
   exact scale _ (dirac a x)
 
+/-- A graph with null singleton preimages has a regular density query and
+zero signed singleton charge. Record its parameter-space property together
+with the pointwise certificate. -/
+structure NullFibreGraph (f : ℝ → Option ℝ) (d : Option (D ℝ)) : Prop where
+  null_fibre (y : ℝ) : MeasureTheory.volume {z | f z = some y} = 0
+  charge (v : D ℝ) (present : d = some v) (y : ℝ) : (realFibre v y).charge = 0
+
+theorem NullFibreGraph.pushforward (p : Option (ℝ → Option Bool)) (f : ℝ → Option ℝ)
+    (null_fibre : ∀ y, MeasureTheory.volume {z | f z = some y} = 0) :
+    NullFibreGraph f (GraphFibre.realPushforwardOnValue p (some f)) := by
+  refine ⟨null_fibre, ?_⟩
+  intro v hv y
+  rcases p with _ | p
+  · cases hv
+  · cases Option.some.inj hv
+    change (realFibre (GraphFibre.inLebesgueCoordinates (.density (fun z => Value.mask (p z) (some 1)) f)) y).charge = 0
+    unfold GraphFibre.inLebesgueCoordinates
+    split <;> rfl
+
+theorem NullFibreGraph.fibre {f d} (h : NullFibreGraph f d) (x : Option ℝ) :
+    FibreCertificate d x (d.bind fun _ => x.bind fun _ => some ((0 : ℤ) : ℝ)) (densityAtValue d x) := by
+  cases d with
+  | none => cases x <;> rfl
+  | some v =>
+    cases x with
+    | none => rfl
+    | some y =>
+      change some ((0 : ℤ) : ℝ) = some (realFibre v y).charge ∧ densityAt v y = (realFibre v y).regular
+      simp [h.charge v rfl y, densityAt, RealDensityFibre.density]
+
 /-- A radius chart retains its pointwise regular term even at a critical
 value. Its signed singleton charge vanishes across both coordinate sheets. -/
 theorem radiusImage (c : Option ℝ) (r : Option (ℝ → Option ℝ)) (x : Option ℝ) :
@@ -87,16 +118,15 @@ theorem radiusImage (c : Option ℝ) (r : Option (ℝ → Option ℝ)) (x : Opti
   · cases x <;> rfl
   rcases r with _ | r
   · cases x <;> rfl
-  rcases x with _ | x
-  · rfl
-  let d := GraphFibre.inLebesgueCoordinates
-    (.density (fun _ => Value.mask (some true) (some 1)) (GraphFibre.radiusOutput c r))
-  have hz : (realFibre d x).charge = 0 := by
-    dsimp only [d]
-    unfold GraphFibre.inLebesgueCoordinates
-    split <;> rfl
-  change some ((0 : ℤ) : ℝ) = some (realFibre d x).charge ∧ densityAt d x = (realFibre d x).regular
-  simp [hz, densityAt, RealDensityFibre.density]
+  exact (NullFibreGraph.pushforward (some (fun _ => some true)) _ (GraphFibre.radiusOutput_null_fibre c r)).fibre x
+
+theorem polynomialGraph (guard : Option (ℝ → Option Bool)) (f : ℝ → Option ℝ) (p : List ℚ)
+    (poly : StepSource.PolynomialOn (fun _ => True) f p)
+    (a : ℚ) (different : StepSource.polyEvalQ p 0 ≠ StepSource.polyEvalQ p a) (x : Option ℝ) :
+    FibreCertificate (GraphFibre.realPushforwardOnValue guard (some f)) x
+      ((GraphFibre.realPushforwardOnValue guard (some f)).bind fun _ => x.bind fun _ => some ((0 : ℤ) : ℝ))
+      (densityAtValue (GraphFibre.realPushforwardOnValue guard (some f)) x) :=
+  (NullFibreGraph.pushforward guard f (poly.null_fibre a different)).fibre x
 
 end FibreCertificate
 end QSym.Distribution

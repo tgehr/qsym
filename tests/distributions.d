@@ -4332,6 +4332,21 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("NullFibrePolyCubicCritical","densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3)),0)","ℝ","undefined(ℝ)"),
+	Case("NullFibrePolyCubicRegular","densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3)),8)","ℝ","0"),
+	Case("NullFibrePolyCubicQuery","λ(y:ℝ).densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3)),y)","ℝ→ℝ","λ(y:{y:ℝ | cbrt(y)≠0}). (0:ℝ)"),
+	Case("NullFibrePolyCubicSigned","densityAtD(scaleD(-3,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3)),8)","ℝ","-1/4"),
+	Case("NullFibrePolyCubicMixed","densityAtD(addD(δ((8:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3)),8)","ℝ","undefined(ℝ)"),
+	Case("NullFibrePolyCubicCancelled","densityAtD(addD(δ((8:ℝ)),addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3),scaleD(-1,δ((8:ℝ))))),8)","ℝ","1/12"),
+	Case("NullFibrePolySecondProbe","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3-x),δ((3:ℝ))),3)","ℝ","undefined(ℝ)"),
+	Case("NullFibrePolyMultipleProbes","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(x*(x-1)*(x-2)*(x-3))),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("NullFibrePolyUnknownRegular","densityAtD(addD(δ((2:ℝ)),addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x),scaleD(-1,δ((2:ℝ))))),2)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1^4+x1)[x])//λ[x])((2:ℝ))"),
+	Case("NullFibrePolyPartialGuard","densityAtD(addD(pushforwardOnD(λ(x:ℝ).guard(x≠0,x<3),λ(x:ℝ).x^3-x),δ((1:ℝ))),1)","ℝ","undefined(ℝ)"),
+	Case("NullFibrePolyMissingGuard","densityAtD(addD(pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).x^3-x),δ((1:ℝ))),1)","ℝ","undefined(ℝ)"),
+	Case("NullFibrePolyScaledCoefficient","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).3/2*x^5-x),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("NullFibrePolyConstantControl","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(2:ℝ)),δ((0:ℝ))),0)","ℝ","(λ(x:ℝ). ((∫dx1 λ[x1]·δ((2:ℝ))[x])+δ(0)[x])//λ[x])((0:ℝ))"),
+	Case("NullFibrePolyOpaqueMap","λ(f:ℝ→ℝ).densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,f),δ((0:ℝ))),0)","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). (λ(x:ℝ). ((pushforwardOnD(λ(x:ℝ). true,f))[x]+δ(0)[x])//λ[x])((0:ℝ))"),
+	Case("NullFibrePolyHigherDegree","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^16-x),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("RetainedRadiusZeroCritical","densityAtD(scaleD(0,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("RetainedRadiusZeroPositive","densityAtD(scaleD(0,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","0"),
 	Case("RetainedRadiusZeroNegative","densityAtD(scaleD(0,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),-1)","ℝ","0"),
@@ -5326,6 +5341,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="NullFibrePolySecondProbe"||c.name=="NullFibrePolyMultipleProbes"||c.name=="NullFibrePolyConstantControl"||c.name=="NullFibrePolyOpaqueMap")
+			enforce((certificate.indexOf("FibreCertificate.polynomialGraph ")>=0)==(c.name=="NullFibrePolySecondProbe"||c.name=="NullFibrePolyMultipleProbes"),c.name);
 		if(c.name=="RetainedRadiusZeroCurve"||c.name=="RetainedRadiusCancelledCritical")
 			enforce(certificate.indexOf("FibreCertificate.radiusImage ")>=0,c.name);
 		if(c.name=="RankedDensityCancelledAtom")

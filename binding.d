@@ -316,7 +316,7 @@ private struct QuadraticChart{
 	QuadraticBand band;
 }
 private struct CoverStep{ uint coefficient; bool centred,nested,lowerSwap,upperSwap,factorSwap; }
-private struct FibreStep{ uint source,charge,regular; uint[] weights; }
+private struct FibreStep{ uint source,charge,regular; uint[] weights; uint separatingPoint; }
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; }
@@ -1016,7 +1016,7 @@ final class Bindings{
 	}
 	// Compile the signed singleton charge and regular weight together. Keeping
 	// one witness per source node also shares reused summands in the export.
-	private BoundTerm extractFibre(uint source,BoundTerm query,ref FibreStep[] steps){
+	private BoundTerm extractFibre(uint source,BoundTerm query,ref FibreStep[] steps,bool retainRoot=true){
 		auto ctx=context(query),zero=scalar(ctx,arena.real_(0)),one=scalar(ctx,arena.real_(1));
 		auto add=scalarOperator(type(zero),TensorOp.add),mul=scalarOperator(type(zero),TensorOp.mul);
 		auto neg=arena.not_(arena.boolean(false));
@@ -1026,7 +1026,7 @@ final class Bindings{
 			if(index!=uint.max) return index;
 			auto d=nodes[id];
 			BoundTerm charge,regular;
-			uint[] weights; Term offset; bool swap;
+			uint[] weights; Term offset; bool swap; uint sample;
 			if(d.op==BoundOp.distributionAdd){
 				auto left=visit(d.a); if(left==uint.max) return uint.max;
 				auto right=visit(d.b); if(right==uint.max) return uint.max;
@@ -1049,19 +1049,20 @@ final class Bindings{
 					charge=primitive(mul,[coefficient,charge]);
 					regular=primitive(mul,[coefficient,regular]);
 				}
-			}else if(d.op==BoundOp.distributionRadiusImage){
-				charge=sequence(at(id),sequence(query,zero));
-				regular=distribution(ctx,BoundOp.distributionDensityAt,[at(id),query]);
 			}else if(cornerChart(id,offset,swap)){
 				auto location=offset==Term.init?zero:scalar(ctx,offset);
 				charge=sequence(query,zero);
 				regular=guard(awayFromAtom(location.id,query),zero);
+			}else if((id!=source||retainRoot)&&(d.op==BoundOp.distributionRadiusImage||
+					d.op==BoundOp.distributionPushforwardOn&&(sample=polynomialSeparatingPoint(d.b))!=0)){
+				charge=sequence(at(id),sequence(query,zero));
+				regular=distribution(ctx,BoundOp.distributionDensityAt,[at(id),query]);
 			}else if(d.op==BoundOp.distributionZero||densityBodies(id,weights)){
 				charge=sequence(query,zero);
 				regular=d.op==BoundOp.distributionZero?zero:retainedWeight(weights,query);
 			}else return uint.max;
 			index=cast(uint)steps.length;
-			steps~=FibreStep(id,charge.id,regular.id,weights); indices.set(id,index);
+			steps~=FibreStep(id,charge.id,regular.id,weights,sample); indices.set(id,index);
 			return index;
 		}
 		auto root=visit(source); if(root==uint.max) return BoundTerm.init;
@@ -4611,6 +4612,15 @@ final class Bindings{
 		if(p.length>64) return false;
 		foreach(c;p) if(c.words>128) return false;
 		return true;
+	}
+	// A nonconstant polynomial of degree d cannot take its value at zero
+	// at all of 1,...,d. The selected disagreement is checked in Lean.
+	private uint polynomialSeparatingPoint(uint map){
+		auto fn=nodes[map]; Rational[] coefficients;
+		if(fn.op!=BoundOp.lambda||!axisPolynomial(fn.a,coefficients)||coefficients.length<2) return 0;
+		foreach(uint k;1..cast(uint)coefficients.length)
+			if(polynomialAt(coefficients,Rational(k))!=coefficients[0]) return k;
+		return 0;
 	}
 	// One reciprocal of a rational quadratic and, optionally, an axis-free
 	// factor. For separate weights the first one is the inner density.
@@ -15204,11 +15214,11 @@ final class Bindings{
 						extra=cast(uint)integrals.length; integrals~=source;
 					}
 				}
-				// A radius leaf retains its own density as its regular component.
-				// Extract that leaf when combining it with another operation.
-				if(next==BoundTerm.init&&d.op!=BoundOp.distributionRadiusImage){
+				// A finite-fibre chart retains its own density as its regular
+				// component. Extract that leaf inside a larger operation.
+				if(next==BoundTerm.init){
 					FibreStep[] witness;
-					next=extractFibre(current.a,query,witness);
+					next=extractFibre(current.a,query,witness,false);
 					if(next!=BoundTerm.init){
 						rule=BindingRule.distributionDensityFibre;
 						extra=cast(uint)fibres.length; fibres~=witness;
@@ -18834,6 +18844,16 @@ final class Bindings{
 			auto total=s.excludedDomain==uint.max?"":rowTotalProof(s.excludedDomain);
 			stepProofs[i]=stepGridProof(s,c,stepOutputs[i],total);stepNumerics~=c.numericTerms;stepDeclarations~=c.declarations;proofRoots~=c.roots;
 		}
+		Table!(uint,string) polynomialFibres;
+		foreach(witness;result.fibres) foreach(f;witness){
+			if(!f.separatingPoint||polynomialFibres.get(f.source,"").length) continue;
+			auto d=nodes[f.source],body=nodes[d.b].a;
+			auto c=new SourceCertificates("fibrePoly"~to!string(f.source)~"_",body);
+			auto poly=c.piece(body,c.everywhere,"",Rational(0));
+			polynomialFibres.set(f.source,"polynomialGraph ("~name(d.a)~".eval ξ ρ) "~c.functionAt(body)~" "~poly.poly~" "~poly.proof~
+				" "~c.q(Rational(f.separatingPoint))~" (of_decide_eq_true rfl)");
+			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
+		}
 		string[] limitProofs=new string[result.limits.length];
 		foreach(i,s;result.limits){
 			auto c=new SourceCertificates("limit"~to!string(i)~"_",s.body);
@@ -20047,6 +20067,7 @@ final class Bindings{
 				else if(d.op==BoundOp.distributionDirac) lemma="dirac "~ev(d.a)~" "~q;
 				else if(d.op==BoundOp.distributionZero) lemma="zero "~q;
 				else if(d.op==BoundOp.distributionRadiusImage) lemma="radiusImage "~ev(d.a)~" "~ev(d.b)~" "~q;
+				else if(f.separatingPoint) lemma=polynomialFibres.get(f.source,"")~" "~q;
 				else if(d.op==BoundOp.distributionWeight&&nodes[d.b].op==BoundOp.distributionDirac)
 					lemma="weightDirac "~ev(d.a)~" "~ev(nodes[d.b].a)~" "~q;
 				else if(cornerChart(f.source,offset,swap)){
