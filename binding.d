@@ -193,6 +193,7 @@ private struct IntervalData{
 	IntervalTerm[] terms;
 	uint coordinate=uint.max,turning=uint.max,wave=uint.max,lowerLimit=uint.max,upperLimit=uint.max; bool decreasing;
 	CoordinateAffine[] affine;
+	Term turningBase; Rational turningBaseValue;
 }
 // A Gaussian integral. With `symbolic` the constant and linear coefficients of
 // the exponent are terms: `vertex` is `-1/(4·c₂)`, `moments` is the polynomial
@@ -4859,6 +4860,15 @@ final class Bindings{
 		CoordinateAffine[] affine;
 		while(nodes[body].op==BoundOp.primitive){
 			auto n=nodes[body],op=arena.view(arena.at(n.data));
+			if(op.op==Op.builtin&&op.value==Builtin.powerR&&nodes[n.b].op==BoundOp.primitive){
+				auto power=nodes[n.b],exponent=arena.view(arena.at(power.data));
+				if(exponent.op==Op.pow&&exponent.value>=2&&exponent.value%2==0){
+					Rational base; Term number;
+					if(!closedRational(at(n.a),base,number)||base<=Rational(0)) return;
+					d.turning=body; d.coordinate=power.a; d.affine=affine;
+					d.turningBase=number; d.turningBaseValue=base; return;
+				}
+			}
 			if(waveProfile(op).length&&nodes[n.a].op==BoundOp.primitive){
 				auto inner=arena.view(arena.at(nodes[n.a].data));
 				if(inner.op==Op.builtin&&(inner.value==Builtin.sinR||inner.value==Builtin.cosR)) d.wave=n.a;
@@ -9149,9 +9159,15 @@ final class Bindings{
 				}
 				auto scope_=context(v),minus=scalar(scope_,arena.real_(-1)),sum=arena.add(zero,zero,true);
 				if(op.value==Builtin.sinR||op.value==Builtin.cosR) return trigVariation(arena.at(outer.data),v);
-				auto h=primitive(arena.at(outer.data),[v]);
+				BoundTerm h;
+				bool peak=d.turningBase!=Term.init&&d.turningBaseValue<Rational(1);
+				if(d.turningBase!=Term.init){
+					auto power=primitive(arena.at(nodes[outer.b].data),[v]);
+					h=primitive(arena.at(outer.data),[scalar(scope_,d.turningBase),power]);
+				}else h=primitive(arena.at(outer.data),[v]);
 				auto negative=primitive(arena.lt(zero,zero),[v,scalar(scope_,zero)]);
-				return conditional(negative,primitive(sum,[scalar(scope_,arena.real_(1)),primitive(mul,[minus,h])]),primitive(sum,[h,minus]));
+				auto up=primitive(sum,[h,minus]),down=primitive(sum,[scalar(scope_,arena.real_(1)),primitive(mul,[minus,h])]);
+				return conditional(negative,peak?up:down,peak?down:up);
 			}
 			BoundTerm primitiveAt(BoundTerm v){
 				auto height=turningPrimitive(v);
@@ -17130,8 +17146,14 @@ final class Bindings{
 				else if(op.value==Builtin.sinR||op.value==Builtin.cosR) change=" "~grid~"VariationChange."~(op.value==Builtin.sinR?"sine":"cosine");
 				else{
 					auto ctx=context(at(d.minusOne)),z=scalar(ctx,arena.real_(0)),u=scalar(ctx,arena.real_(1));
-					change=" ("~grid~"VariationChange.cosh "~eval(z.id)~" "~eval(u.id)~" "~eval(d.minusOne)~" "~
-						cert.closedProof(z,Rational(0))~" "~cert.closedProof(u,Rational(1))~" "~cert.closedProof(at(d.minusOne),Rational(-1))~")";
+					auto literals=eval(z.id)~" "~eval(u.id)~" "~eval(d.minusOne)~" ";
+					auto values=cert.closedProof(z,Rational(0))~" "~cert.closedProof(u,Rational(1))~" "~cert.closedProof(at(d.minusOne),Rational(-1));
+					if(d.turningBase!=Term.init){
+						auto exponent=arena.view(arena.at(nodes[nodes[d.turning].b].data)).value;
+						auto base=scalar(ctx,d.turningBase);
+						change=" ("~grid~"VariationChange.constRpowEvenPower "~q(d.turningBaseValue)~" rfl "~to!string(exponent)~
+							" (of_decide_eq_true rfl) rfl "~eval(base.id)~" "~literals~cert.closedProof(base,d.turningBaseValue)~" "~values~")";
+					}else change=" ("~grid~"VariationChange.cosh "~literals~values~")";
 				}
 			}
 			foreach_reverse(layer;d.affine){

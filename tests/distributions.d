@@ -551,6 +551,20 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("PowerTurnPeak","∫dx [-1≤x≤1]·λ[(1/2)^(x^2)]","ℝ","1"),
+	Case("PowerTurnFourth","∫dx [-1≤x≤1]·λ[3^(x^4)]","ℝ","4"),
+	Case("PowerTurnPositiveSide","∫dx [1≤x≤2]·λ[2^(x^2)]","ℝ","14"),
+	Case("PowerTurnNegativeSide","∫dx [-2≤x≤-1]·λ[2^(x^2)]","ℝ","14"),
+	Case("PowerTurnAsymmetric","∫dx [-1≤x≤2]·λ[2^(x^2)]","ℝ","16"),
+	Case("PowerTurnShifted","∫dx [0≤x≤1]·λ[2^((1-2*x)^2)]","ℝ","2"),
+	Case("PowerTurnScaled","∫dx [-1≤x≤1]·λ[-3*(1/2)^(x^2)+4]","ℝ","3"),
+	Case("PowerTurnSymbolic","λ(u:ℝ).∫dx [-1≤x≤u]·λ[2^(x^2)]","ℝ→ℝ","λ(u:ℝ). [-1≤u]·([u<0]·(-2^(u^2)+1)+[0≤u]·(2^(u^2)-1)+1)"),
+	Case("PowerTurnHole","∫dx [-1≤x≤1]·λ[(1/2)^((1/x)^2)]","ℝ","∫dx [-1≤x∧x≤1]·λ[(guard(x≠0,(1/2)^((x^2)⁻¹)))]"),
+	Case("PowerTurnZeroBase","∫dx [-1≤x≤1]·λ[0^(x^2)]","ℝ","∫dx [-1≤x∧x≤1]·λ[([x=0])]"),
+	Case("PowerTurnRay","∫dx [0≤x]·λ[2^(tanh(x)^2)]","ℝ","1"),
+	Case("PowerTurnLine","∫dx λ[(1/2)^(tanh(x)^2)]","ℝ","1"),
+	Case("PowerTurnFraction","∫dx [-1≤x≤1]·λ[(3/2)^(x^4)]","ℝ","1"),
+	Case("PowerTurnMissing","λ(b:ℝ).∫dx [0≤x≤b⁻¹]·λ[2^(x^2)]","ℝ→ℝ","λ(b:{b:ℝ | b≠0}). [0≤b]·(2^((b^2)⁻¹)-1)"),
 	Case("RestrictedImagePositive","(Λx. λ[tanh([0≤x]) | u. 0<u])","Distribution(ℝ)","Λ(x:ℝ). ([0<tanh(1)]·tanh(1))·δ(0)[x]+0·λ[x]"),
 	Case("RestrictedImagePositiveMass","massD((Λx. λ[tanh([0≤x]) | u. 0<u]))","ℝ","[0<tanh(1)]·tanh(1)"),
 	Case("RestrictedImageHalf","massD((Λx. λ[tanh([0≤x]) | u. u<1/2]))","ℝ","[0<tanh(1)]·([tanh(1)<1/2]·tanh(1)+[1/2≤tanh(1)]·(1/2))+[tanh(1)<0]·-tanh(1)"),
@@ -600,7 +614,7 @@ private Case[] cases(){
 	Case("PowerEndpointsSingleton","∫dx [1≤x≤1]·λ[2^x]","ℝ","0"),
 	Case("PowerEndpointsEmpty","∫dx [2≤x≤1]·λ[2^x]","ℝ","0"),
 	Case("PowerEndpointsMissing","∫dx [undefined(ℝ)≤x≤1]·λ[2^x]","ℝ","undefined(ℝ)"),
-	Case("PowerEndpointsNonmonotone","∫dx [-1≤x≤1]·λ[2^(x^2)]","ℝ","∫dx ([-1≤x∧x≤1]·(2·abs(x)·2^(x^2)·log(2)))·λ[x]"),
+	Case("PowerEndpointsNonmonotone","∫dx [-1≤x≤1]·λ[2^(x^2)]","ℝ","2"),
 	Case("PowerEndpointsDomain","∫dx [0≤x≤2]·λ[(-2)^x]","ℝ","∫dx [0≤x∧x≤2]·λ[((-2)^x)]"),
 	Case("RealPowerCoordinateExponential","(Λx.λ[2^x])","Distribution(ℝ)","Λ(x:ℝ). (2^x·log(2))·λ[x]"),
 	Case("RealPowerCoordinateDecreasing","(Λx.λ[(1/2)^x])","Distribution(ℝ)","Λ(x:ℝ). ((1/2)^x·log(2))·λ[x]"),
@@ -5669,6 +5683,10 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="PowerEndpointsNonmonotone"||c.name=="PowerTurnSymbolic"||c.name=="PowerTurnRay"||c.name=="PowerTurnFraction")
+			enforce(certificate.indexOf("Grid.VariationChange.constRpowEvenPower ")>=0,c.name);
+		if(c.name=="PowerTurnHole"||c.name=="PowerTurnZeroBase")
+			enforce(certificate.indexOf("Grid.VariationChange.constRpowEvenPower ")<0,c.name);
 		if(c.name=="RootImagePartial"||c.name=="RestrictedImageHigher"||c.name=="RestrictedImagePartial"||c.name=="RestrictedImageRoot")
 			enforce(certificate.indexOf("Grid.restrictedSymbolicImageJump ")>=0,c.name);
 		if(c.name=="RestrictedImagePole")

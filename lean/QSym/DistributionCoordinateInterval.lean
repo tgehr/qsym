@@ -225,6 +225,73 @@ theorem ofTurn {h op prim} (sm : ContDiff ℝ 1 h) (flat : deriv h 0 = 0)
     · simpa only [if_neg hx, abs_of_nonneg (right x (le_of_not_gt hx))] using eq
   exact ⟨sm, s, monotone_of_hasDerivAt_nonneg hd (fun x => abs_nonneg _), fun x => (hd x).deriv, ev, ep⟩
 
+/-- Fold a smooth minimum or maximum into an increasing primitive of its absolute slope. -/
+theorem ofExtremum {h op prim} (peak : Bool) (sm : ContDiff ℝ 1 h) (flat : deriv h 0 = 0)
+    (left : ∀ x < 0, if peak then 0 ≤ deriv h x else deriv h x ≤ 0)
+    (right : ∀ x, 0 ≤ x → if peak then deriv h x ≤ 0 else 0 ≤ deriv h x)
+    (ev : ∀ x, op (some x) = some (h x))
+    (ep : ∀ x, prim (some x) = some (turn (fun t => if peak then -h t else h t) x)) :
+    VariationChange h (turn (fun t => if peak then -h t else h t)) op prim := by
+  cases peak
+  · exact ofTurn sm flat left right ev ep
+  · have nd (x : ℝ) : deriv (fun t => -h t) x = -deriv h x :=
+      ((sm.differentiable le_rfl x).hasDerivAt.neg).deriv
+    have nf : deriv (fun t => -h t) 0 = 0 := by rw [nd, flat, neg_zero]
+    have c := ofTurn (op := fun v => (op v).map Neg.neg) sm.neg nf
+      (fun x hx => (nd x).symm ▸ neg_nonpos.mpr (left x hx))
+      (fun x hx => (nd x).symm ▸ neg_nonneg.mpr (right x hx)) (fun x => by simp [ev]) ep
+    exact ⟨sm, c.smoothPrimitive, c.increasing, fun x => by change deriv (turn fun t => -h t) x = |deriv h x|; rw [c.slope, nd, abs_neg], ev, ep⟩
+
+/-- Travel through an even-power exponent on both sides of its stationary point.
+The decreasing-base case traverses a maximum. Both finite traces are retained. -/
+theorem constRpowEvenPower (q : ℚ) (pos : decide (0 < q) = true)
+    (n : ℕ) (hn : 2 ≤ n) (even : n % 2 = 0) (c zero one minus : Option ℝ)
+    (hc : c = some (Numeric.denote (s := .real) q))
+    (hz : zero = some (Numeric.denote (s := .real) (0 : ℚ)))
+    (ho : one = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : minus = some (Numeric.denote (s := .real) (-1 : ℚ))) :
+    let h := fun x : ℝ => Real.exp (Real.log (q:ℝ) * x^n)
+    VariationChange h (turn (fun x => if decide (q < 1) then -h x else h x))
+      (fun v => Functions.powerR.apply c (v.map (·^n))) (fun v =>
+        let w := Functions.powerR.apply c (v.map (·^n))
+        let up := Value.add w minus
+        let down := Value.add one (Value.mul minus w)
+        Binding.conditionalValue (Value.lt v zero) (if q < 1 then up else down) (if q < 1 then down else up)) := by
+  let h := fun x : ℝ => Real.exp (Real.log (q:ℝ) * x^n)
+  have hq : (0:ℝ) < q := by exact_mod_cast (of_decide_eq_true pos : 0 < q)
+  have h0 : n ≠ 0 := by omega
+  have hn1 : n - 1 ≠ 0 := by omega
+  have odd : Odd (n - 1) := Nat.odd_iff.mpr (by omega)
+  have hd (x : ℝ) : HasDerivAt h (h x * (Real.log (q:ℝ) * ((n:ℝ) * x^(n-1)))) x :=
+    ((hasDerivAt_pow n x).const_mul (Real.log (q:ℝ))).exp
+  have hp (x : ℝ) : 0 ≤ h x := (Real.exp_pos _).le
+  have smooth : ContDiff ℝ 1 h := (contDiff_const.mul (contDiff_id.pow n)).exp
+  have source (x : ℝ) : Functions.powerR.apply c ((some x).map (·^n)) = some (h x) := by
+    simp [hc, Numeric.denote, Function2.apply, Functions.powerR, hq, h, Real.rpow_def_of_pos hq]
+  have flat : deriv h 0 = 0 := by rw [(hd 0).deriv]; simp [hn1]
+  have l x (hx : x < (0:ℝ)) : (n:ℝ) * x^(n-1) ≤ 0 := mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg _) (odd.pow_nonpos hx.le)
+  have r x (hx : (0:ℝ) ≤ x) : 0 ≤ (n:ℝ) * x^(n-1) := mul_nonneg (Nat.cast_nonneg _) (pow_nonneg hx _)
+  have small (hq1 : q < 1) : Real.log (q:ℝ) ≤ 0 := Real.log_nonpos hq.le (by exact_mod_cast hq1.le)
+  have big (hq1 : ¬ q < 1) : 0 ≤ Real.log (q:ℝ) := Real.log_nonneg (by exact_mod_cast (le_of_not_gt hq1))
+  apply ofExtremum (decide (q < 1)) smooth flat
+  · intro x hx
+    rw [(hd x).deriv]
+    by_cases a : q < 1
+    · simpa [a] using mul_nonneg (hp x) (mul_nonneg_of_nonpos_of_nonpos (small a) (l x hx))
+    · simpa [a] using mul_nonpos_of_nonneg_of_nonpos (hp x) (mul_nonpos_of_nonneg_of_nonpos (big a) (l x hx))
+  · intro x hx
+    rw [(hd x).deriv]
+    by_cases a : q < 1
+    · simpa [a] using mul_nonpos_of_nonneg_of_nonpos (hp x) (mul_nonpos_of_nonpos_of_nonneg (small a) (r x hx))
+    · simpa [a] using mul_nonneg (hp x) (mul_nonneg (big a) (r x hx))
+  · exact source
+  · intro x
+    have center : h 0 = 1 := by simp [h, h0]
+    rw [source, hz, ho, hm]
+    by_cases a : q < 1 <;> by_cases b : x < 0 <;>
+      simp [Numeric.denote, Binding.conditionalValue, Value.lt, Value.mul, Value.add, turn, a, b,
+        center, sub_eq_add_neg, add_comm]
+
 /-- A smooth substitution preserves equality of absolute derivatives. The
 chart equality includes the critical points of both composed coordinates. -/
 theorem length {h k op prim} {f : Scalar} {g : ℝ → ℝ} (c : VariationChange h k op prim) (sg : ContDiff ℝ 1 g)
