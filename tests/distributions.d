@@ -4032,6 +4032,20 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
+	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
+	Case("MovingTerminalAbs","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(|n|)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]+1/4·δ(0)[x]"),
+	Case("MovingTerminalNaturalZero","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub n)),scaleD(1/4,f(0))))(9))","ℝ","3/4"),
+	Case("MovingTerminalChosen","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(if n=0 then n else 0)),scaleD(1/4,f(0))))(9))","ℝ","3/4"),
+	Case("MovingTerminalRealZero","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n=0 then δ(n) else addD(scaleD(1/2,f(n-n)),scaleD(1/4,f(0))))((3:ℝ)))","ℝ","3/4"),
+	Case("MovingTerminalSquareHole","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ)),9)","ℝ","1/4"),
+	Case("MovingTerminalHoleAtCapture","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ)),0)","ℝ","1/2"),
+	Case("MovingTerminalRegularDensity","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ)),5)","ℝ","3/4"),
+	Case("MovingTerminalOpposite","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then addD(scaleD(1/4,f(0)),scaleD(1/2,f(-n))) else δ(n))((-3:ℝ)))","ℝ","3/4"),
+	Case("MovingTerminalSignedValue","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(-2,f(n^2)),scaleD(5,f((0:ℝ)))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). -2·δ(9)[x]+5·δ(0)[x]"),
+	Case("MovingTerminalPartialClassifier","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n⁻¹ then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f((1:ℝ)))))((0:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("MovingTerminalType","massD((μ(f:ℝ→Distribution(Type)).λ(n:ℝ).if 0≤n then δ(Distribution(ℝ)) else addD(f(n^2),f((0:ℝ))))((-3:ℝ)))","ℝ","2"),
+	Case("MovingTerminalCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n+1)))[x]+(scaleD((1/4:ℝ),f(0)))[x])(-3))[x]"),
 	Case("MovingClosedNext","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))(6))","ℝ","0"),
 	Case("MovingClosedFunction","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else 0"),
 	Case("MovingClosedDirectReturn","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))(0)","Distribution(ℝ)","δ((0:ℝ))"),
@@ -4891,6 +4905,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name.indexOf("MovingTerminal")==0&&c.name!="MovingTerminalPartialClassifier"){
+			bool finite=certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0;
+			enforce(finite==(c.name!="MovingTerminalCrosses"),c.name~" certified terminal successors");
+		}
 		if(c.name.indexOf("MovingClosed")==0||c.name=="ClassifiedWrongEndpoint"||c.name=="StateReturnBadExit"){
 			bool closed=certificate.indexOf("Distribution.Atomic.functionValue_closed_transitions ")>=0;
 			enforce(closed==(c.name!="MovingClosedCrosses"),c.name~" preservation of the live class");
