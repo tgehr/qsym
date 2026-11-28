@@ -551,6 +551,21 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("TailComparisonUpper","lim[x→∞] if 2^x<3 then 7 else (1/2)^x","ℝ","0"),
+	Case("TailComparisonLower","lim[x→∞] if 3≤2^x then (1/2)^x else 7","ℝ","0"),
+	Case("TailComparisonNegative","lim[x→∞] if -2^x< -10 then 8+(1/2)^x else 4","ℝ","8"),
+	Case("TailComparisonAtBot","lim[x→-∞] if 2<(1/2)^x then 2^x else 4","ℝ","0"),
+	Case("TailComparisonOpen","lim[x→∞] [2^x<3]·exp(x)","ℝ","0"),
+	Case("TailComparisonClosed","lim[x→∞] [3≤2^x]·(7+(1/2)^x)","ℝ","7"),
+	Case("TailComparisonPolynomial","lim[x→∞] if x^4-3*x<2 then 7 else (1/2)^x","ℝ","0"),
+	Case("TailComparisonOpposed","lim[x→∞] if exp(x)-x^2<2 then 1 else 2","ℝ","lim[x→∞] [-x^2+exp(x)<2]+[2≤-x^2+exp(x)]·2"),
+	Case("TailComparisonMissing","λ(k:ℝ).lim[x→∞] [k⁻¹≤exp(x)]","ℝ→ℝ","λ(k:ℝ). lim[x→∞] [k⁻¹≤exp(x)]"),
+	Case("TailComparisonOscillatory","lim[x→∞] [sin(x)≤2^sin(x)]","ℝ","lim[x→∞] [sin(x)≤2^sin(x)]"),
+	Case("TailComparisonShifted","∫dx λ[(1/2)^((1-2*x)^2)]","ℝ","2"),
+	Case("TailComparisonFourth","∫dx λ[(3/4)^((1-2*x)^4)]","ℝ","2"),
+	Case("TailComparisonReversed","∫dx [2≤x]·λ[(1/2)^((3-2*x)^2)]","ℝ","1/2"),
+	Case("TailComparisonLeft","∫dx [x≤2]·λ[(1/2)^((3-2*x)^2)]","ℝ","3/2"),
+	Case("TailComparisonCubicAxis","∫dx λ[(1/2)^((x^3)^2)]","ℝ","2"),
 	Case("PrimitiveEndWhole","∫dx λ[(1/2)^(x^2)]","ℝ","2"),
 	Case("PrimitiveEndLeft","∫dx [x<0]·λ[(1/2)^(x^2)]","ℝ","1"),
 	Case("PrimitiveEndRight","∫dx [0≤x]·λ[(1/2)^(x^2)]","ℝ","1"),
@@ -5711,6 +5726,10 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="TailComparisonUpper"||c.name=="TailComparisonLower"||c.name=="TailComparisonOpen"||c.name=="TailComparisonCubicAxis")
+			enforce(certificate.indexOf("Limit.Escapes.compareAtEnd ")>=0,c.name);
+		if(c.name=="TailComparisonOpposed"||c.name=="TailComparisonMissing"||c.name=="TailComparisonOscillatory")
+			enforce(certificate.indexOf("Limit.Escapes.compareAtEnd ")<0,c.name);
 		if(c.name=="PrimitiveEndWhole"||c.name=="PrimitiveEndScale")
 			enforce(certificate.indexOf("Grid.VariationChange.wholeOfLimits ")>=0,c.name);
 		if(c.name=="PrimitiveEndSymbolic"||c.name=="PrimitiveEndGuardScale")
