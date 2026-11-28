@@ -7795,12 +7795,14 @@ final class Bindings{
 		}
 		// Compare the sampled exit distributions before and after a moving
 		// retry. A terminal or missing input never takes this transition.
+		uint compareOnRetry(BoundTerm test,BoundTerm a,BoundTerm b,bool stop,uint depth){
+			auto inactive=bottom(context(test),type(a));
+			BoundTerm onLive(BoundTerm v){ return conditional(test,stop?inactive:v,stop?v:inactive); }
+			return pointwiseAgreement(onLive(a),onLive(b),depth);
+		}
 		uint preservedSample(BoundTerm test,BoundTerm step,BoundTerm sample,bool stop,uint depth){
 			auto after=observeUpdate(step,sample),proof=pointwiseAgreement(after,sample,depth);
-			if(proof!=uint.max) return proof;
-			auto inactive=bottom(context(test),type(sample));
-			BoundTerm onLive(BoundTerm a){ return conditional(test,stop?inactive:a,stop?a:inactive); }
-			return pointwiseAgreement(onLive(after),onLive(sample),depth);
+			return proof!=uint.max?proof:compareOnRetry(test,after,sample,stop,depth);
 		}
 		Result sampledExit(BoundTerm source,BoundTerm fn,ClassifiedRetry row,uint depth){
 			auto miss=Result(uint.max,uint.max),test=forwardTransition(fn,row.test),state=context(test);
@@ -7821,14 +7823,28 @@ final class Bindings{
 				if(normal==uint.max||nodes[normal].op!=BoundOp.lambda) return miss;
 				auto checked=checkForward(sample,at(normal),depth);
 				if(checked.output==uint.max) return miss;
-				auto stable=step==self?uint.max:preservedSample(test,step,at(nodes[normal].a),row.stop,depth);
+				auto sampled=at(nodes[normal].a),sampleProof=checked.proof,choice=node(sampled);
+				// The Boolean kernel uses this sample only at a live source.
+				// A direct terminal input still obtains the original return.
+				if(choice.op==BoundOp.conditional||choice.op==BoundOp.guard){
+					bool same=choice.a==test.id;
+					bool opposite=primitiveOp(choice.a,Op.not_)&&nodes[choice.a].a==test.id||
+						primitiveOp(test.id,Op.not_)&&node(test).a==choice.a;
+					if(same||opposite){
+						bool side=opposite?row.stop:!row.stop;
+						auto active=side?at(choice.b):choice.op==BoundOp.guard?bottom(state,type(sampled)):at(choice.c);
+						auto selected=compareOnRetry(test,at(node(sample).a),active,row.stop,depth);
+						if(selected!=uint.max){ sampled=active; sampleProof=selected; }
+					}
+				}
+				auto stable=step==self?uint.max:preservedSample(test,step,sampled,row.stop,depth);
 				if(step!=self&&stable==uint.max) return miss;
-				auto fields=ClassifiedFields(test,step,last,at(nodes[normal].a),rename(branchCoefficient(fn,row.rate),state,lift),
+				auto fields=ClassifiedFields(test,step,last,sampled,rename(branchCoefficient(fn,row.rate),state,lift),
 					rename(branchCoefficient(fn,row.weight),state,lift));
 				auto small=classifiedKernel(row,fields),live=apply(small,scalar(state,arena.boolean(!row.stop)));
 				auto result=inheritHint(fn,lambda(conditional(test,row.stop?seed:live,row.stop?live:seed)));
 				auto index=cast(uint)classifiedChecks.length;
-				classifiedChecks~=ClassifiedChecks(small.id,liveClass,checked.proof,reversed);
+				classifiedChecks~=ClassifiedChecks(small.id,liveClass,sampleProof,reversed);
 				return Result(result.id,emit(BindingRule.distributionSampledClass,source.id,result.id,landing,stable,index));
 			}
 			bool reverse=forwardTransition(fn,row.last)==self;
@@ -20708,7 +20724,10 @@ final class Bindings{
 					auto flags=flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max);
 					if(p.rule==BindingRule.distributionSampledClass){
 						auto test=forwardTransition(fn,row.test),last=forwardTransition(fn,row.last),seed=forwardTransition(fn,row.seed);
-						auto sampled=at(nodes[result.proofs[checks.sample].to].a),small=at(nodes[nodes[checks.kernel].a].a);
+						auto sampleProof=result.proofs[checks.sample];
+						auto sampled=at(nodes[sampleProof.to].a),small=at(nodes[nodes[checks.kernel].a].a);
+						if(nodes[nodes[sampleProof.from].a].op==BoundOp.conditional)
+							sampled=at(row.stop?node(sampled).c:node(sampled).b);
 						auto inner="(Binding.Env.cons (a := "~leanType(type(small))~") (some l) "~stateEnv(fn,"ρ")~")";
 						auto g=" (fun x l b => "~name(node(small).a)~".evalDirect ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~inner~"))";
 						string point(uint proof){return "(congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(proof)~" ξ ρ)) x)";}
@@ -20731,7 +20750,7 @@ final class Bindings{
 						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_classified_samples"~flags~state(test)~step~
 							state(last)~state(seed)~state(sampled)~value(branchCoefficient(fn,row.rate))~value(branchCoefficient(fn,row.weight))~
 							body(fn)~g~" (fun _ _ => rfl) (fun _ _ _ => rfl)"~(moving?premise(checks.guard,false):" (fun _ h => h)")~
-							premise(p.left,false)~" (fun x _ => "~point(checks.sample)~")"~(moving?premise(p.right,true):" (fun _ _ => rfl)")~")";
+							premise(p.left,false)~premise(checks.sample,true)~(moving?premise(p.right,true):" (fun _ _ => rfl)")~")";
 						break;
 					}
 					if(finite||row.bothMoving){
