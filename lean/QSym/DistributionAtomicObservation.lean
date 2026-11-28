@@ -18,6 +18,11 @@ inductive Observation (o : Option (D α) → Option ℝ) : Prop where
   | absent (h : ∀ d, o d = none)
   | linear (h : LinearObservation o)
 
+/-- All supported linear observations see the same signed multiple of a
+terminal distribution. The terminal and its observations may be partial. -/
+def ObservedScale (seed d : Option (D α)) (factor : Option ℝ) : Prop :=
+  ∀ {o : Option (D α) → Option ℝ}, Observation o → o d = Value.mul factor (o seed)
+
 theorem Observation.mass : Observation (massValue (α := α)) :=
   .linear ⟨rfl, rfl, mass_addValue, mass_scaleValue⟩
 
