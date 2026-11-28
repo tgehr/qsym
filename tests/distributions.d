@@ -4439,7 +4439,7 @@ private Case[] cases(){
 	Case("FiniteMaskMassHole","massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(1/(x-1)),lebesgueD()))","ℝ","undefined(ℝ)"),
 	Case("FiniteMaskMassDisabled","massD(weightD(λ(x:ℝ).[(x=-2∨x=1)∧x≠1]·(1/(x-1)),lebesgueD()))","ℝ","0"),
 	Case("FiniteMaskMassNonfinite","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨0<x]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([x=0∨0<x]·f(x))·λ[x]"),
-	Case("FiniteMaskMassIrrational","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=3∨x^2=2]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([x=3∨(x=-sqrt(2)∨x=sqrt(2))]·f(x))·λ[x]"),
+	Case("FiniteMaskMassIrrational","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=3∨x^2=2]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((3:ℝ)∈domain(f)))∧(((-sqrt(2)∈domain(f)))∧((sqrt(2)∈domain(f))))}). (0:ℝ)"),
 	Case("FiniteMaskMassOverlap","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x^2-1=0)∨(x=1∨x=3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((-1:ℝ)∈domain(f)))∧((((1:ℝ)∈domain(f)))∧(((3:ℝ)∈domain(f))))}). (0:ℝ)"),
 	Case("FiniteMaskMassHigher","λ(k:ℝ→ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(k(x)(-x)),lebesgueD()))","(ℝ→ℝ→ℝ)→ℝ","λ(k:{k:ℝ→ℝ→ℝ | (((2:ℝ)∈domain(k(-2))))∧(((-1:ℝ)∈domain(k(1))))}). (0:ℝ)"),
 	Case("FiniteMaskMassSourceGraph","λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).(x=-2∨x=1)∧p(x),λ(x:ℝ).λ(y:ℝ).1/(x-y)))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | (defined([p(-2)]))∧(defined([p(1)]))}). (0:ℝ)"),
@@ -4495,7 +4495,23 @@ private Case[] cases(){
 	Case("ParameterMaskMassHole","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x=a]·(1/x),lebesgueD()))","ℝ→ℝ","λ(a:{a:ℝ | a≠0}). (0:ℝ)"),
 	Case("ParameterMaskMassGraph","λ(a:ℝ).λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).x=a∧p(x),λ(x:ℝ).λ(y:ℝ).x+y))","ℝ→(ℝ→𝔹)→ℝ","λ(a:ℝ). λ(p:{p:ℝ→𝔹 | (defined(a))∧(defined([p(a)]))}). (0:ℝ)"),
 	Case("ParameterMaskMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x=a]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((a∈domain(f))))}). (0:ℝ)"),
-	Case("ParameterMaskMassUnion","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x=0∨x=a]·f(x))·λ[x]"),
+	Case("ParameterMaskMassUnion","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (((0:ℝ)∈domain(f)))∧((defined(a))∧(defined([a=0∨(guard(defined(a),true))]·f(a))))}). (0:ℝ)"),
+	Case("ParameterUnionMassZeroOrParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (((0:ℝ)∈domain(f)))∧((defined(a))∧(defined([a=0∨(guard(defined(a),true))]·f(a))))}). (0:ℝ)"),
+	Case("ParameterUnionMassBoth","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨x=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([(guard(defined(a),true))∨a=b]·f(a)))∧((defined(b))∧(defined([b=a∨(guard(defined(b),true))]·f(b))))}). (0:ℝ)"),
+	Case("ParameterUnionMassIrrational","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=2]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((-sqrt(2)∈domain(f)))∧((sqrt(2)∈domain(f)))}). (0:ℝ)"),
+	Case("ParameterUnionMassAlgebraicMixed","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨x^2=2]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([(guard(defined(a),true))∨(a=-sqrt(2)∨a=sqrt(2))]·f(a)))∧((defined([(guard(defined(a),true))]·f(-sqrt(2))))∧(defined([(guard(defined(a),true))]·f(sqrt(2)))))}). (0:ℝ)"),
+	Case("ParameterUnionMassFinitePolynomial","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x+2)*(3*x-1)^2*(x^2+1)=0∨x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (((-2:ℝ)∈domain(f)))∧((((1/3:ℝ)∈domain(f)))∧((defined(a))∧(defined([a=-2∨a=1/3∨(guard(defined(a),true))]·f(a)))))}). (0:ℝ)"),
+	Case("ParameterUnionMassNested","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∧p(x))∨x=0]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([(guard(defined(a),true))∧p(a)∨a=0]·f(a)))∧(defined([(guard(defined(-a=0∧p(0)),true))]·f(0)))}). (0:ℝ)"),
+	Case("ParameterUnionMassTail","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∨x=0)∧p(x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([((guard(defined(a),true))∨a=0)∧p(a)]·f(a)))∧(defined([(guard(defined(a),true))∧p(0)]·f(0)))}). (0:ℝ)"),
+	Case("ParameterUnionMassPartialParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=1/a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (((0:ℝ)∈domain(f)))∧((holds(a≠0))∧(defined([a⁻¹=0∨a⁻¹=a⁻¹]·f(a⁻¹))))}). (0:ℝ)"),
+	Case("ParameterUnionMassPartialCoefficient","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=a]·(1/x),lebesgueD()))","ℝ→ℝ","λ(a:ℝ). undefined(ℝ)"),
+	Case("ParameterUnionMassMissingLeft","massD(weightD(λ(x:ℝ).[x=undefined(ℝ)∨x=0]·(1),lebesgueD()))","ℝ","undefined(ℝ)"),
+	Case("ParameterUnionMassMissingRight","massD(weightD(λ(x:ℝ).[x=0∨x=undefined(ℝ)]·(1),lebesgueD()))","ℝ","∫dx [(guard(x=0,true))]·λ[x]"),
+	Case("ParameterUnionMassSame","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([(guard(defined(a),true))∨(guard(defined(a),true))]·f(a)))∧((defined(a))∧(defined([(guard(defined(a),true))∨(guard(defined(a),true))]·f(a))))}). (0:ℝ)"),
+	Case("ParameterUnionMassUnbounded","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨0<x]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x=a∨0<x]·f(x))·λ[x]"),
+	Case("ParameterUnionMassReverse","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(p(x)∧x=a)∨x=0]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧x=a∨x=0]·f(x))·λ[x]"),
+	Case("ParameterUnionMassGraph","λ(a:ℝ).λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).(x=a∨x=2)∧p(x),λ(x:ℝ).λ(y:ℝ).x+y))","ℝ→(ℝ→𝔹)→ℝ","λ(a:ℝ). λ(p:{p:ℝ→𝔹 | (defined(a))∧(defined([((guard(defined(a),true))∨a=2)∧p(a)]))∧(defined([(guard(defined(a),true))∧p(2)]))}). (0:ℝ)"),
+	Case("ParameterUnionMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x=a∨x=0]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([(guard(defined(a),true))∨a=0]·f(a)))∧(defined([(guard(defined(a),true))]·f(0)))}). (0:ℝ)"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -5723,6 +5739,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("GraphFibre.densityOutputFilter ")>=0)==(c.name=="GraphOutputFilterLeftOpaque"||c.name=="GraphOutputFilterRightTrue"||c.name=="GraphOutputFilterPartialAway"),c.name);
 		if(c.name=="ParameterMaskMassParameter"||c.name=="ParameterMaskMassSourceFunction"||c.name=="ParameterMaskMassAlgebraic"||c.name=="ParameterMaskMassNonlinear"||c.name=="ParameterMaskMassReverse"||c.name=="ParameterMaskMassUnion")
 			enforce((certificate.indexOf("PointSupport.parameterMass ")>=0)==(c.name=="ParameterMaskMassParameter"||c.name=="ParameterMaskMassSourceFunction"||c.name=="ParameterMaskMassAlgebraic"),c.name);
+		if(c.name=="ParameterUnionMassZeroOrParameter"||c.name=="ParameterUnionMassBoth"||c.name=="ParameterUnionMassAlgebraicMixed"||c.name=="ParameterUnionMassUnbounded"||c.name=="ParameterUnionMassReverse")
+			enforce((certificate.indexOf("PointSupport.parameterCoverMass ")>=0)==(c.name=="ParameterUnionMassZeroOrParameter"||c.name=="ParameterUnionMassBoth"||c.name=="ParameterUnionMassAlgebraicMixed"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")

@@ -356,5 +356,84 @@ theorem parameterMass (p : ℝ → Option Bool) (w : ℝ → Option ℝ) (u : Op
   | none => rfl
   | some a => simp only [Option.some_bind,h.selected a rfl]
 
+/-- Outside the listed present coordinates a mask is false, or missing if
+any listed coordinate is missing. This distinction is visible to strict integration. -/
+def ParameterCover (us : List (Option ℝ)) (p : ℝ → Option Bool) : Prop :=
+  ∀ x, some x ∉ us → p x = if none ∈ us then none else some false
+
+theorem ParameterCover.single {u : Option ℝ} {p : ℝ → Option Bool} (h : ParameterPoint u p) :
+    ParameterCover [u] p := by
+  intro x away
+  cases u with
+  | none => simp [h.absent rfl x]
+  | some a => simp [h.off a rfl x (by simpa using away)]
+
+theorem ParameterCover.constants {rs : List ℚ} {p : ℝ → Option Bool} (h : Covers rs p) :
+    ParameterCover (rs.map fun r : ℚ => some (r : ℝ)) p := by
+  intro x away
+  have off : x ∉ rs.map (fun r : ℚ => (r : ℝ)) := by
+    rintro hx
+    obtain ⟨r,hr,rfl⟩ := List.mem_map.mp hx
+    exact away (List.mem_map.mpr ⟨r,hr,rfl⟩)
+  simp [h x off]
+
+theorem ParameterCover.points {rs : List ℚ} {us : List (Option ℝ)} {p : ℝ → Option Bool} (h : Covers rs p)
+    (eq : us = rs.map fun r : ℚ => some (r : ℝ)) : ParameterCover us p :=
+  eq ▸ ParameterCover.constants h
+
+theorem parameterCons {rs : List ℚ} {us : List (Option ℝ)} (r : ℚ) (u : Option ℝ)
+    (point : u = some (r : ℝ)) (tail : us = rs.map fun a : ℚ => some (a : ℝ)) :
+    u :: us = (r :: rs).map fun a : ℚ => some (a : ℝ) := by rw [point, tail]; rfl
+
+theorem ParameterCover.or {us vs : List (Option ℝ)} {p q : ℝ → Option Bool}
+    (l : ParameterCover us p) (r : ParameterCover vs q) :
+    ParameterCover (us++vs) (fun x => Value.or (p x) (q x)) := by
+  intro x away
+  simp only [List.mem_append,not_or] at away
+  change Value.or (p x) (q x) = _
+  rw [l x away.1,r x away.2]
+  by_cases a : none ∈ us <;> by_cases b : none ∈ vs <;> simp [a,b,Value.or]
+
+theorem ParameterCover.andLeft {us : List (Option ℝ)} {p : ℝ → Option Bool} (q : ℝ → Option Bool)
+    (h : ParameterCover us p) : ParameterCover us (fun x => Value.and (p x) (q x)) := by
+  intro x away
+  change Value.and (p x) (q x) = _
+  rw [h x away]
+  by_cases a : none ∈ us <;> simp [a,Value.and]
+
+def parameterProbes (w : ℝ → Option ℝ) : List (Option ℝ) → Option ℝ
+  | [] => some ((0 : ℤ) : ℝ)
+  | u :: us => (u.bind w).bind fun _ => parameterProbes w us
+
+private theorem parameterProbes_eq (w : ℝ → Option ℝ) (us : List (Option ℝ)) :
+    parameterProbes w us = if none ∈ us then none else zeroOnProbes w (us.filterMap id) := by
+  induction us with
+  | nil => simp [parameterProbes,zeroOnProbes]
+  | cons u us ih =>
+    cases u with
+    | none => simp [parameterProbes]
+    | some a =>
+      by_cases missing : none ∈ us <;> cases h : w a <;> simp [parameterProbes, ih, missing, h, zeroOnProbes]
+
+theorem parameterCoverMass (p : ℝ → Option Bool) (w : ℝ → Option ℝ)
+    (us : List (Option ℝ)) (h : ParameterCover us p) :
+    massValue (weightValue (some fun x => Value.mask (p x) (w x)) lebesgueValue) =
+      parameterProbes (fun x => Value.mask (p x) (w x)) us := by
+  rw [weighted_lebesgue_mass_bridge, Model.densityMassValue_eq,parameterProbes_eq]
+  change partialIntegral volume (fun x => Value.mask (p x) (w x)) = _
+  classical
+  have mem (x : ℝ) : x ∈ us.filterMap id ↔ some x ∈ us := by simp
+  by_cases missing : none ∈ us
+  · rw [if_pos missing]
+    obtain ⟨x,hx⟩ := Infinite.exists_not_mem_finset (us.filterMap id).toFinset
+    apply if_neg
+    intro total
+    obtain ⟨v,hv⟩ := total.1 x
+    have off := h x (fun m => hx (List.mem_toFinset.mpr ((mem x).mpr m)))
+    simp [missing] at off
+    simp [off,Value.mask] at hv
+  · rw [if_neg missing]
+    exact finiteMass _ _ (fun x away => by simp [h x (fun m => away ((mem x).mpr m)),missing,Value.mask])
+
 end PointSupport
 end QSym.Distribution.GraphFibre
