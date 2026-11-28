@@ -97,6 +97,25 @@ theorem scale {down f c} (q : ℚ) (right : Bool) (hc : c = some (Numeric.denote
     simp only [if_neg h]
     cases down <;> exact fun _ _ hxy => mul_le_mul_of_nonneg_left (mon hxy) real
 
+/-- A positive constant base reverses the exponent's orientation below one. -/
+theorem constRpow {down f c} (q : ℚ) (pos : decide (0 < q) = true)
+    (hc : c = some (Numeric.denote (s := .real) q)) (v : Directed down f) :
+    Directed (if q < 1 then !down else down) (fun x => Functions.powerR.apply c (f x)) := by
+  obtain ⟨g, smooth, mon, value⟩ := v
+  have hq : (0 : ℝ) < q := by exact_mod_cast (of_decide_eq_true pos : 0 < q)
+  change c = some (q : ℝ) at hc
+  refine ⟨fun x => Real.exp (Real.log q * g x), Real.contDiff_exp.comp (contDiff_const.mul smooth), ?_,
+    fun x => by simp [hc, value, Function2.apply, Functions.powerR, hq, Real.rpow_def_of_pos hq]⟩
+  by_cases small : q < 1
+  · have hu : (q : ℝ) ≤ 1 := by exact_mod_cast small.le
+    have hl := Real.log_nonpos hq.le hu
+    simp only [if_pos small]
+    cases down <;> exact fun _ _ hxy => Real.exp_le_exp.mpr (mul_le_mul_of_nonpos_left (mon hxy) hl)
+  · have hu : (1 : ℝ) ≤ q := by exact_mod_cast (le_of_not_gt small)
+    have hl := Real.log_nonneg hu
+    simp only [if_neg small]
+    cases down <;> exact fun _ _ hxy => Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left (mon hxy) hl)
+
 theorem oddPower {down f} (n : ℕ) (odd : n % 2 = 1) (h : Directed down f) :
     Directed down (fun x => (f x).map (· ^ n)) := by
   obtain ⟨v, sm, mon, src⟩ := h
