@@ -19810,7 +19810,7 @@ final class Bindings{
 					}
 					goto case BindingRule.fold;
 				case BindingRule.lambdaPresent:proof=".lamPointwise (fun _ _ _ => rfl)"; break;
-				case BindingRule.fold,BindingRule.seqTotal:proof=".ofEq (fun _ _ => rfl)"; break;
+				case BindingRule.fold,BindingRule.seqTotal:proof=".ofDirect (fun _ _ => rfl)"; break;
 				case BindingRule.domainBottom:proof=".domainBottom"; break;
 				case BindingRule.appBottom:proof=".appBottom "~name(n.a); break;
 				case BindingRule.seqMissing:proof=".seqMissing "~name(n.a); break;
@@ -20469,9 +20469,9 @@ final class Bindings{
 				case BindingRule.equalBottomLeft:proof=".equalBottomLeft "~name(n.b); break;
 				case BindingRule.equalBottomRight:proof=".equalBottomRight "~name(n.a); break;
 				case BindingRule.definedEqual:proof=".definedEqual "~name(nodes[n.a].a)~" "~name(nodes[n.a].b); break;
-				case BindingRule.typeEqValues:proof=".ofEq (fun _ _ => rfl)"; break;
+				case BindingRule.typeEqValues:proof=".ofDirect (fun _ _ => rfl)"; break;
 				case BindingRule.definedGuardFalse:proof=".definedGuardFalse "~name(nodes[n.a].b); break;
-				case BindingRule.definedTotal:proof=".ofEq (fun _ _ => rfl)"; break;
+				case BindingRule.definedTotal:proof=".ofDirect (fun _ _ => rfl)"; break;
 				case BindingRule.subsetRefl:proof=".subsetRefl "~name(n.a); break;
 				case BindingRule.subsetEmpty:proof=".subsetEmpty "~name(n.b); break;
 				case BindingRule.subsetUniv:proof=".subsetUniv "~name(n.a); break;
