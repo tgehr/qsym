@@ -42,7 +42,7 @@ private enum BindingRule:ushort{
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,appScalarUndefined,memberDomain,
 	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
-	distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
+	distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionScaleUndefined,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
@@ -13462,22 +13462,27 @@ final class Bindings{
 			mapDomains.set(body,id);
 			return id;
 		}
-		BoundTerm weightedGraphMass(BoundTerm t,out uint domain){
+		BoundTerm graphSourceMass(BoundTerm t,out uint domain,bool weighted){
 			domain=uint.max;
-			auto mass=node(t),weight=nodes[mass.a];
-			if(weight.op!=BoundOp.distributionWeight) return BoundTerm.init;
-			auto graph=nodes[weight.b];
-			// The singleton corner already has a zero pairing for every total test.
-			if(graph.op!=BoundOp.distributionPushforwardOn||cornerChart(weight.b)) return BoundTerm.init;
-			auto test=at(weight.a),predicate=at(graph.a),map=at(graph.b);
-			if(node(test).op==BoundOp.lambda){
-				Rational k;
-				if(literalFactor(node(test).a,k)&&!k.zero) return BoundTerm.init;
-			}
-			if(pool.view(type(map)).fields[1]==scalarType(Sort.real_)){
-				if(node(test).op!=BoundOp.lambda) return BoundTerm.init;
-				domain=totalMapDomain(node(test).a);
-				if(domain==uint.max) return BoundTerm.init;
+			auto mass=node(t),source=nodes[mass.a];
+			if(weighted&&source.op!=BoundOp.distributionWeight) return BoundTerm.init;
+			auto graph=weighted?nodes[source.b]:source;
+			if(graph.op!=BoundOp.distributionPushforwardOn) return BoundTerm.init;
+			auto predicate=at(graph.a),map=at(graph.b);
+			BoundTerm test;
+			if(weighted){
+				// The singleton corner already has a zero pairing for every total test.
+				if(cornerChart(source.b)) return BoundTerm.init;
+				test=at(source.a);
+				if(node(test).op==BoundOp.lambda){
+					Rational k;
+					if(literalFactor(node(test).a,k)&&!k.zero) return BoundTerm.init;
+				}
+				if(pool.view(type(map)).fields[1]==scalarType(Sort.real_)){
+					if(node(test).op!=BoundOp.lambda) return BoundTerm.init;
+					domain=totalMapDomain(node(test).a);
+					if(domain==uint.max) return BoundTerm.init;
+				}
 			}
 			auto ctx=context(t),inner=push(ctx,scalarType(Sort.real_)),x=variable(inner,0);
 			uint[] shift; foreach(i;0..contexts[ctx.index].length) shift~=i+1;
@@ -13486,12 +13491,13 @@ final class Bindings{
 			// leaves a returned lambda available for ordinary beta reduction.
 			BoundTerm atAxis(BoundTerm f){return node(f).op==BoundOp.lambda?at(node(f).a):apply(local(f),x);}
 			auto one=arena.real_(1),mask=primitive(arena.mask(arena.boolean(true),one),[atAxis(predicate),scalar(inner,one)]);
-			auto observed=apply(local(test),atAxis(map));
-			auto row=primitive(scalarOperator(type(x),TensorOp.mul),[mask,observed]);
+			auto value=atAxis(map);
+			auto row=weighted?primitive(scalarOperator(type(x),TensorOp.mul),[mask,apply(local(test),value)]):sequence(value,mask);
 			auto fn=hint(lambda(row),node(map).op==BoundOp.lambda?binderHint(map).name:"x");
 			auto d=distribution(ctx,BoundOp.distributionWeight,[fn,distribution(ctx,BoundOp.distributionLebesgue)]);
 			auto out_=distribution(ctx,BoundOp.distributionMass,[d]);
-			foreach(f;[test,map,predicate]) if(node(f).op!=BoundOp.lambda) out_=sequence(f,out_);
+			if(weighted&&node(test).op!=BoundOp.lambda) out_=sequence(test,out_);
+			foreach(f;[map,predicate]) if(node(f).op!=BoundOp.lambda) out_=sequence(f,out_);
 			return out_;
 		}
 		BoundTerm integrateExcludedCoordinate(BoundTerm t,out IntegralSolution solution){
@@ -14578,7 +14584,7 @@ final class Bindings{
 				BindingRule rule; BoundTerm target;
 				if(n.op==BoundOp.distributionMass){
 					uint total;
-					auto graphMass=weightedGraphMass(t,total);
+					auto graphMass=graphSourceMass(t,total,true);
 					if(graphMass!=BoundTerm.init){
 						++steps;
 						auto proof=emit(BindingRule.distributionMassWeightGraph,t.id,graphMass.id,uint.max,uint.max,total);
@@ -16747,6 +16753,10 @@ final class Bindings{
 				if(chartMissingOutput(current.a,body,unused)){
 					next=bottom(ctx,type(t)); rule=BindingRule.distributionMissingOutput; extra=body;
 				}
+			}
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&nodes[current.a].op==BoundOp.distributionPushforwardOn){
+				uint unused; next=graphSourceMass(at(result.output),unused,false);
+				rule=BindingRule.distributionGraphSourceMass;
 			}
 			uint observedMap,observedPredicate;
 			if(next==BoundTerm.init&&graphOperands(current,observedMap,observedPredicate)&&nodes[observedMap].op==BoundOp.lambda){
@@ -23686,6 +23696,11 @@ final class Bindings{
 					proof=".ofEq (fun _ _ => Distribution.GraphFibre."~(p.extra?"square_mul_openUnit_chart":"square_openUnit_chart")~")"; break;
 				case BindingRule.distributionChartMass:
 					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre.openUnit_chart_mass ("~proofName(p.extra)~".sound ξ ρ))"; break;
+				case BindingRule.distributionGraphSourceMass:{
+					auto graph=nodes[n.a]; bool realOutput=pool.view(type(at(graph.b))).fields[1]==scalarType(Sort.real_);
+					auto law=realOutput?"GraphFibre.real_mass_source_values":"mass_source_values";
+					proof=".ofEq (fun ξ ρ => Distribution."~law~" ("~name(graph.a)~".eval ξ ρ) ("~name(graph.b)~".eval ξ ρ))"; break;
+				}
 				case BindingRule.distributionTotalGraphMass:{
 					auto graph=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre.mass_total_graph ("~name(graph.a)~
