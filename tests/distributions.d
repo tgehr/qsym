@@ -4305,6 +4305,24 @@ private Case[] cases(){
 	Case("RankedMassUnitParam","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedMassNestedOutcome","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","1"),
 	Case("RankedMassSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000))","ℝ","1"),
+	Case("RankedKernelPuncture","λ(y:ℝ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then (Λy.[y≠0]·λ[y]) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000000),y)","ℝ→ℝ","λ(y:ℝ). [y≠0]"),
+	Case("RankedKernelHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^2) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000),0)","ℝ","undefined(ℝ)"),
+	Case("RankedKernelRegular","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^2) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000),4)","ℝ","1/2"),
+	Case("RankedKernelAtomHit","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000000),0)","ℝ","undefined(ℝ)"),
+	Case("RankedKernelAtomMiss","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000000),2)","ℝ","0"),
+	Case("RankedKernelOpaque","λ(d:Distribution(ℝ)).λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(k))","Distribution(ℝ)→ℕ→ℝ","λ(d:Distribution(ℝ)). λ(k:ℕ). ∫dx d[x]"),
+	Case("RankedKernelNested","λ(d:Distribution(Distribution(ℝ))).massD(weightD(λ(z:Distribution(ℝ)).massD(z),(μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then d else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000)))","Distribution(Distribution(ℝ))→ℝ","λ(d:Distribution(Distribution(ℝ))). ∫(z:Distribution(ℝ)). (∫dx z[x])·d[z]"),
+	Case("RankedKernelThreeWay","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((0:ℝ)) else addD(scaleD(1/3,f(n sub 1)),addD(scaleD(1/3,f(n sub 2)),scaleD(1/3,f(n sub 3)))))(1000000))","ℝ","1"),
+	Case("RankedKernelNestedTest","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((2:ℝ)) else if n≤3 then f(n sub 1) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000000))","ℝ","1"),
+	Case("RankedKernelRaw","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))","ℕ→Distribution(ℝ)","μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else (scaleD((n:ℝ),f(n sub 1)))[x]+(scaleD((-n+1:ℝ),f(n sub 2)))[x]"),
+	Case("RankedKernelRawAt","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000000)","Distribution(ℝ)","(μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else (scaleD((n:ℝ),f(n sub 1)))[x]+(scaleD((-n+1:ℝ),f(n sub 2)))[x])(1000000)"),
+	Case("RankedKernelAbsentState","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(0 sub 1),2)","ℝ","undefined(ℝ)"),
+	Case("RankedKernelMissingExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then undefined(Distribution(ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(64))","ℝ","undefined(ℝ)"),
+	Case("RankedKernelInvalidStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(0)[x] else (scaleD((n:ℝ),f(n sub 1)))[x]+(scaleD((-n+1:ℝ),f(n sub 2)))[x])(2))[x]"),
+	Case("RankedKernelUnnormalized","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD(2,f(n sub 2))))(65))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else (scaleD((n:ℝ),f(n sub 1)))[x]+(scaleD((2:ℝ),f(n sub 2)))[x])(65))[x]"),
+	Case("RankedKernelStationary","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n)),scaleD((1-(n:ℝ)),f(n sub 1))))(k))","ℕ→ℝ","λ(k:ℕ). ∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else (scaleD((n:ℝ),f(n)))[x]+(scaleD((-n+1:ℝ),f(n sub 1)))[x])(k))[x]"),
+	Case("RankedKernelStateExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(200))","ℝ","1"),
+	Case("RankedKernelHigherOrder","λ(d:Distribution(ℝ→ℝ)).massD((μ(f:ℕ→Distribution(ℝ→ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000))","Distribution(ℝ→ℝ)→ℝ","λ(d:Distribution(ℝ→ℝ)). ∫(x:ℝ→ℝ). d[x]"),
 	Case("RankedUnitFunction","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RankedUnitSymbolic","λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(k)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedUnitBillion","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(1000000000)","ℝ","1"),
@@ -5365,6 +5383,8 @@ private void run(string directory){
 			enforce(certificate.indexOf("FibreCertificate.radiusImage ")>=0,c.name);
 		if(c.name=="RankedDensityCancelledAtom")
 			enforce(certificate.indexOf("Distribution.RealDensityFibre.extract_components ")>=0,c.name);
+		if(c.name=="RankedKernelPuncture"||c.name=="RankedKernelThreeWay"||c.name=="RankedKernelStationary")
+			enforce((certificate.indexOf("Distribution.Atomic.ranked_fixed_kernel ")>=0)==(c.name!="RankedKernelStationary"),c.name);
 		if(c.name=="RankedUnitBillion"||c.name=="RankedUnitStateDependent"||c.name=="RankedUnitMissingEdge"||c.name=="RankedUnitIncomplete")
 			enforce((certificate.indexOf("Recursion.RankedRow.solution ")>=0)==(c.name=="RankedUnitBillion"||c.name=="RankedUnitStateDependent"),c.name);
 		if(c.name=="RankedFactorOpenChart"||c.name=="RankedFactorDiscountedMass")

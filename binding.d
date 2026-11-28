@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedUnit
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedUnit,distributionRankedKernel
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2109,6 +2109,50 @@ final class Bindings{
 		row=ClassifiedRetry(branch.a,seed,first?u:v,first?v:u,first?a:b,first?b:a,stop,first,left&&right,!left&&!right);
 		return true;
 	}
+	// Rank evidence is shared by kernel admission and scalar observations.
+	// Each successful recursive input strictly decreases the natural state.
+	private struct RankedSource { uint terminal=uint.max; bool branching; }
+	private bool rankedSource(BoundTerm fn,bool common,out RankedSource shape){
+		auto arrow=pool.view(type(fn));
+		if(arrow.fields[0]!=scalarType(Sort.natural)||pool.view(arrow.fields[1]).kind!=TypeKind.distribution) return false;
+		bool[uint] known;
+		bool ranked(uint id){
+			if(!depends(at(id),1)){
+				if(!common) return true;
+				if(depends(at(id),0)||shape.terminal!=uint.max&&shape.terminal!=id) return false;
+				shape.terminal=id; return true;
+			}
+			if(auto hit=id in known) return *hit;
+			auto q=nodes[id]; bool ok;
+			switch(q.op){
+				case BoundOp.apply:
+					ok=nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&decreasingForward(at(q.b)); break;
+				case BoundOp.distributionScale:ok=!depends(at(q.a),1)&&ranked(q.b); break;
+				case BoundOp.distributionAdd:
+					ok=ranked(q.a)&&ranked(q.b);
+					if(ok&&depends(at(q.a),1)&&depends(at(q.b),1)) shape.branching=true;
+					break;
+				case BoundOp.conditional:ok=!depends(at(q.a),1)&&ranked(q.b)&&ranked(q.c); break;
+				default:break;
+			}
+			return known[id]=ok;
+		}
+		auto body=node(fn).a;
+		return nodes[body].op==BoundOp.conditional&&ranked(body)&&(!common||shape.terminal!=uint.max);
+	}
+	private bool rankedBranches(BoundTerm fn){
+		RankedSource shape;
+		return rankedSource(fn,false,shape)&&shape.branching;
+	}
+	private string rankedReads(uint id){
+		if(!depends(at(id),1)) return "Distribution.Atomic.ReadsBelow.constant";
+		auto q=nodes[id];
+		if(q.op==BoundOp.apply)
+			return "(Distribution.Atomic.ReadsBelow.sub "~arena.number(arena.at(nodes[nodes[q.b].b].data)).re.toString~" (of_decide_eq_true rfl))";
+		if(q.op==BoundOp.conditional)
+			return "(Distribution.Atomic.ReadsBelow.branch "~rankedReads(q.a)~" "~rankedReads(q.b)~" "~rankedReads(q.c)~")";
+		return "(Distribution.Atomic.ReadsBelow.binary "~rankedReads(q.a)~" "~rankedReads(q.b)~")";
+	}
 	// Project a ranked kernel into an ordinary scalar recurrence. Every call
 	// must either be missing or consult a strictly smaller natural index.
 	private enum RankedPart { mass,charge,regular,factor }
@@ -2119,34 +2163,10 @@ final class Bindings{
 		uint[] ops; auto call=nodes[mass?observationInput(obs.a,ops):obs.a];
 		if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return BoundTerm.init;
 		auto fn=at(nodes[nodes[call.a].a].a),outer=context(observation);
-		if(pool.view(type(fn)).fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
-		// Check the source before introducing scalar binders or simplifying a
-		// terminal. Failed rank checks leave later rule searches and their budget intact.
-		bool[uint] known; bool branching; uint seedId=uint.max;
-		bool ranked(uint id){
-			if(!depends(at(id),1)){
-				if(!factor) return true;
-				if(depends(at(id),0)||seedId!=uint.max&&seedId!=id) return false;
-				seedId=id; return true;
-			}
-			if(auto hit=id in known) return *hit;
-			auto q=nodes[id]; bool ok;
-			switch(q.op){
-				case BoundOp.apply:
-					ok=nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&decreasingForward(at(q.b)); break;
-				case BoundOp.distributionScale:ok=!depends(at(q.a),1)&&ranked(q.b); break;
-				case BoundOp.distributionAdd:
-					ok=ranked(q.a)&&ranked(q.b);
-					if((factor||!mass)&&ok&&depends(at(q.a),1)&&depends(at(q.b),1)) branching=true;
-					break;
-				case BoundOp.conditional:ok=!depends(at(q.a),1)&&ranked(q.b)&&ranked(q.c); break;
-				default:break;
-			}
-			return known[id]=ok;
-		}
+		RankedSource shape;
+		if(!rankedSource(fn,factor,shape)||(factor||!mass)&&!shape.branching) return BoundTerm.init;
 		auto body=node(fn).a;
-		if(nodes[body].op!=BoundOp.conditional||!ranked(body)||(factor||!mass)&&!branching||factor&&seedId==uint.max) return BoundTerm.init;
-		if(factor) common=uniformCapture(fn,seedId);
+		if(factor) common=uniformCapture(fn,shape.terminal);
 		auto nat=scalarType(Sort.natural),real_=scalarType(Sort.real_),scalarFn=pool.function_(nat,real_);
 		auto inner=push(push(outer,scalarFn),nat),self=variable(inner,1),zero=arena.real_(0);
 		uint[] indices=[0]; foreach(i;0..depth(outer)) indices~=i+2;
@@ -8262,16 +8282,21 @@ final class Bindings{
 			uint[] route;
 			for(;;){
 				auto n=node(term);
-				if(n.op==BoundOp.distributionKernel) break;
+				if(n.op==BoundOp.distributionKernel||n.op==BoundOp.fixed) break;
 				if(n.op!=BoundOp.apply&&n.op!=BoundOp.distributionMass&&n.op!=BoundOp.distributionDensityAt&&
 					n.op!=BoundOp.distributionWeight&&n.op!=BoundOp.distributionBind) return miss;
 				route~=term.id; term=at(n.op==BoundOp.distributionWeight?n.b:n.a);
 			}
-			auto outer=at(node(term).a),fn=at(node(outer).a);
+			bool ordinary=node(term).op==BoundOp.fixed;
+			auto outer=at(node(term).a),fn=ordinary?outer:at(node(outer).a);
 			bool observing=node(source).op==BoundOp.distributionMass||node(source).op==BoundOp.distributionDensityAt;
-			ClassifiedRetry classes; bool projected=observing&&branchingCalls(fn,classes);
+			ClassifiedRetry classes; bool projected=!ordinary&&observing&&branchingCalls(fn,classes);
 			BoundTerm target; uint proof;
-			if(projected){
+			if(ordinary){
+				if(!rankedBranches(fn)) return miss;
+				target=inheritHint(term,distribution(context(term),BoundOp.distributionKernel,[lambda(fn)]));
+				proof=emit(BindingRule.distributionRankedKernel,term.id,target.id);
+			}else if(projected){
 				auto reduced=projectClassified(term,fn,classes,depth);
 				if(reduced.output==uint.max) return miss;
 				target=at(reduced.output); proof=reduced.proof;
@@ -13942,7 +13967,7 @@ final class Bindings{
 					return Result(observed.output,uint.max);
 				}
 			}
-			if(steps<budget&&(n.op==BoundOp.distributionKernel||n.op==BoundOp.apply||n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
+			if(steps<budget&&(n.op==BoundOp.distributionKernel||n.op==BoundOp.fixed||n.op==BoundOp.apply||n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
 				auto ordered=canonicalKernel(t,depth);
 				if(ordered.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),ordered.proof);
@@ -14041,6 +14066,10 @@ final class Bindings{
 						active.set(t.id,false); memo.set(t.id,result); return result;
 					}
 					target=at(closed.output); proof=closed.proof;
+				}else if(rankedBranches(fn)){
+					// An observation can project this kernel without unrolling its tree.
+					result=Result(t.id,emit(BindingRule.refl,t.id,t.id));
+					active.set(t.id,false); memo.set(t.id,result); return result;
 				}else{
 					auto local=localKernelBody(fn); target=inheritHint(fn,lambda(localKernelResult(local)));
 					proof=emit(BindingRule.distributionKernelPointwise,t.id,target.id,uint.max,uint.max,local.id);
@@ -19349,7 +19378,7 @@ final class Bindings{
 				returnAt[nodes[obs.op==BoundOp.distributionMass?observationInput(obs.a,ops):obs.a].a]=true;
 			}
 			if(p.rule==BindingRule.fixedApp) unrolled[nodes[p.from].a]=true;
-			if(p.rule==BindingRule.fixedRankedUnit) rankedStep[p.from]=true;
+			if(p.rule==BindingRule.fixedRankedUnit||p.rule==BindingRule.distributionRankedKernel) rankedStep[p.from]=true;
 			if(p.rule==BindingRule.fixedUnitFirst||p.rule==BindingRule.fixedPointwiseFirst) firstStep[p.from]=true;
 		}
 		foreach(i,source;nodes) if(used[i]&&(source.op==BoundOp.fixed||returnAt[i]||cast(uint)i in localKernels)){
@@ -21424,6 +21453,11 @@ final class Bindings{
 					auto emission=nodes[n.b];
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.retry_weighted_emission ("~name(n.a)~".eval ξ ρ) ("~
 						name(emission.a)~".eval ξ ρ) ("~name(emission.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.distributionRankedKernel:{
+					auto id=to!string(p.from)~dimArg~" γ ξ ρ";
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic.ranked_fixed_kernel (rec"~id~") _ (body"~id~") id "~rankedReads(nodes[n.a].a)~")";
+					break;
 				}
 				case BindingRule.distributionRankedScale:{
 					bool density=n.op==BoundOp.distributionDensityAt; uint[] ops;
