@@ -551,6 +551,21 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("CapturedLimitParameter","λ(k:ℝ).lim[x→∞] if k<2^x then 7+(1/2)^x else exp(x)","ℝ→ℝ","λ(k:ℝ). (7:ℝ)"),
+	Case("CapturedLimitPartial","λ(k:ℝ).lim[x→∞] if k⁻¹≤exp(x) then 2 else 3","ℝ→ℝ","λ(k:{k:ℝ | k≠0}). (2:ℝ)"),
+	Case("CapturedLimitPartialAtZero","(λ(k:ℝ).lim[x→∞] if k⁻¹≤exp(x) then 2 else 3)(0)","ℝ","undefined(ℝ)"),
+	Case("CapturedLimitPartialAtTwo","(λ(k:ℝ).lim[x→∞] if k⁻¹≤exp(x) then 2 else 3)(2)","ℝ","2"),
+	Case("CapturedLimitReversed","λ(k:ℝ).lim[x→∞] if -2^x<k⁻¹ then 8+(1/2)^x else 4","ℝ→ℝ","λ(k:{k:ℝ | k≠0}). (8:ℝ)"),
+	Case("CapturedLimitBelow","λ(k:ℝ).lim[x→-∞] if (1/2)^x≤k then exp(-x) else 2^x","ℝ→ℝ","λ(k:ℝ). (0:ℝ)"),
+	Case("CapturedLimitStrict","λ(k:ℝ).lim[x→∞] [k⁻¹<exp(x)]","ℝ→ℝ","λ(k:ℝ). [(guard(k≠0,true))]"),
+	Case("CapturedLimitMasked","λ(k:ℝ).lim[x→∞] [exp(x)<k⁻¹]·exp(x)","ℝ→ℝ","λ(k:ℝ). [(guard(k≠0,false))]·0"),
+	Case("CapturedLimitGuard","λ(k:ℝ).lim[x→∞] guard(k⁻¹≤exp(x),(1/2)^x+4)","ℝ→ℝ","λ(k:{k:ℝ | guard(k≠0,true)}). (4:ℝ)"),
+	Case("CapturedLimitApplication","λ(k:ℝ→ℝ).lim[x→∞] if k(0)≤exp(x) then 2 else 3","(ℝ→ℝ)→ℝ","λ(k:{k:ℝ→ℝ | ((0:ℝ)∈domain(k))}). (2:ℝ)"),
+	Case("CapturedLimitAxis","λ(k:ℝ).lim[x→∞] if x≤k⁻¹ then exp(x) else (1/2)^x","ℝ→ℝ","λ(k:{k:ℝ | k≠0}). (0:ℝ)"),
+	Case("CapturedLimitAxisBelow","λ(k:ℝ).lim[x→-∞] if x<k then 9 else exp(-x)","ℝ→ℝ","λ(k:ℝ). (9:ℝ)"),
+	Case("CapturedLimitUndefined","lim[x→∞] if undefined(ℝ)<exp(x) then 2 else 3","ℝ","undefined(ℝ)"),
+	Case("CapturedLimitMissingLive","λ(k:ℝ).lim[x→∞] if k<2^x then undefined(ℝ) else 3","ℝ→ℝ","λ(k:ℝ). undefined(ℝ)"),
+	Case("CapturedLimitDivergent","λ(k:ℝ).lim[x→∞] [k<exp(x)]·exp(x)","ℝ→ℝ","λ(k:ℝ). lim[x→∞] [k<exp(x)]·exp(x)"),
 	Case("TailComparisonUpper","lim[x→∞] if 2^x<3 then 7 else (1/2)^x","ℝ","0"),
 	Case("TailComparisonLower","lim[x→∞] if 3≤2^x then (1/2)^x else 7","ℝ","0"),
 	Case("TailComparisonNegative","lim[x→∞] if -2^x< -10 then 8+(1/2)^x else 4","ℝ","8"),
@@ -559,7 +574,7 @@ private Case[] cases(){
 	Case("TailComparisonClosed","lim[x→∞] [3≤2^x]·(7+(1/2)^x)","ℝ","7"),
 	Case("TailComparisonPolynomial","lim[x→∞] if x^4-3*x<2 then 7 else (1/2)^x","ℝ","0"),
 	Case("TailComparisonOpposed","lim[x→∞] if exp(x)-x^2<2 then 1 else 2","ℝ","lim[x→∞] [-x^2+exp(x)<2]+[2≤-x^2+exp(x)]·2"),
-	Case("TailComparisonMissing","λ(k:ℝ).lim[x→∞] [k⁻¹≤exp(x)]","ℝ→ℝ","λ(k:ℝ). lim[x→∞] [k⁻¹≤exp(x)]"),
+	Case("TailComparisonMissing","λ(k:ℝ).lim[x→∞] [k⁻¹≤exp(x)]","ℝ→ℝ","λ(k:ℝ). [(guard(k≠0,true))]"),
 	Case("TailComparisonOscillatory","lim[x→∞] [sin(x)≤2^sin(x)]","ℝ","lim[x→∞] [sin(x)≤2^sin(x)]"),
 	Case("TailComparisonShifted","∫dx λ[(1/2)^((1-2*x)^2)]","ℝ","2"),
 	Case("TailComparisonFourth","∫dx λ[(3/4)^((1-2*x)^4)]","ℝ","2"),
@@ -5726,6 +5741,11 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="CapturedLimitPartial"||c.name=="CapturedLimitParameter"||c.name=="CapturedLimitApplication"||c.name=="CapturedLimitReversed")
+			enforce(certificate.indexOf("Limit.Exact.conditionalBound ")>=0&&certificate.indexOf("Limit.Escapes.compareBound ")>=0,c.name);
+		if(c.name=="CapturedLimitAxis"||c.name=="CapturedLimitAxisBelow")
+			enforce(certificate.indexOf("Limit.Exact.conditionalBound ")>=0,c.name);
+		if(c.name=="CapturedLimitDivergent") enforce(certificate.indexOf("Limit.Exact.conditionalBound ")<0,c.name);
 		if(c.name=="TailComparisonUpper"||c.name=="TailComparisonLower"||c.name=="TailComparisonOpen"||c.name=="TailComparisonCubicAxis")
 			enforce(certificate.indexOf("Limit.Escapes.compareAtEnd ")>=0,c.name);
 		if(c.name=="TailComparisonOpposed"||c.name=="TailComparisonMissing"||c.name=="TailComparisonOscillatory")

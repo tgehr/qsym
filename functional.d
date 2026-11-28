@@ -236,7 +236,7 @@ struct FunctionSyntax{
 			}
 			return b.conditional(predicate,yes,no);
 		}
-		BoundTerm build(Pattern p,Scope ctx,string[] locals,TypeId expected=TypeId.init,uint depth=0) @safe{
+		BoundTerm build(Pattern p,Scope ctx,string[] locals,TypeId expected=TypeId.init,uint depth=0,bool limitBody=false) @safe{
 			enforce(depth<128,"function expression nesting limit exceeded");
 			BoundTerm finish(BoundTerm t){ return coerce(t,expected); }
 			TypeId[] localTypes; foreach(i;0..locals.length) localTypes~=b.type(b.variable(ctx,cast(uint)i));
@@ -248,6 +248,13 @@ struct FunctionSyntax{
 				auto yes=build(p.args[1],ctx,locals,expected,depth+1),no=build(p.args[2],ctx,locals,expected,depth+1);
 				auto common=commonType(b.type(yes),b.type(no));
 				enforce(common!=TypeId.init,"conditional branch type mismatch");
+				// Keep a limit's outer branch available for an eventual decision.
+				// The limit promotes both numeric outcomes to its scalar field.
+				Sort sort;
+				if(limitBody&&scalarSort(common,sort)&&sort!=Sort.boolean){
+					auto field=scalarType(sort==Sort.complex?Sort.complex:Sort.real_);
+					return finish(b.conditional(predicate,coerce(yes,field),coerce(no,field)));
+				}
 				return finish(conditional(predicate,coerce(yes,common),coerce(no,common)));
 			}
 			if(p.name=="Distribution"||p.name=="Dist"){
@@ -392,7 +399,7 @@ struct FunctionSyntax{
 			if(p.name=="$lim"){
 				// The variable is real; values are real unless they are complex.
 				auto real_=scalarType(Sort.real_),inner=b.push(ctx,real_);
-				auto body=build(p.args[0],inner,[p.binder]~locals,TypeId.init,depth+1); Sort sort;
+				auto body=build(p.args[0],inner,[p.binder]~locals,TypeId.init,depth+1,true); Sort sort;
 				enforce(scalarSort(b.type(body),sort)&&sort!=Sort.boolean,"a limit requires numeric values");
 				if(sort!=Sort.complex) body=coerce(body,real_);
 				return finish(b.limit(b.hint(b.lambda(body),p.binder),p.number<0));

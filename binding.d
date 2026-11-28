@@ -5782,21 +5782,30 @@ final class Bindings{
 	}
 	// A guard can stabilize beyond its affine cuts, against an independent
 	// bound, or when one side escapes past a certified finite value.
-	private enum Decided:ubyte{ no,cuts,lower,upper,escape }
+	private enum Decided:ubyte{ no,cuts,lower,upper,escape,escapeLower,escapeUpper }
 	private static bool totalDecision(Decided d){ return d==Decided.cuts||d==Decided.escape; }
-	private bool escapeComparison(uint id,bool bottom,out bool truth,out string proof,SourceCertificates cert=null){
+	private static bool leftBound(Decided d){ return d==Decided.lower||d==Decided.escapeLower; }
+	private Decided escapeComparison(uint id,bool bottom,out bool truth,out string proof,SourceCertificates cert=null){
 		auto n=nodes[id],op=arena.view(arena.at(n.data)).op;
 		foreach(onLeft;[true,false]){
-			auto threshold=at(onLeft?n.b:n.a); Rational q; Term raw;
-			if(!closedRational(threshold,q,raw)) continue;
+			auto threshold=at(onLeft?n.b:n.a);
+			if(depends(threshold,0)) continue;
 			bool negative; string e;
 			if(!escapingTail(onLeft?n.a:n.b,bottom,negative,e,cert)) continue;
 			truth=onLeft?negative:!negative;
-			if(cert !is null) proof="(Limit.Escapes.compareAtEnd (l := Filter."~(bottom?"atBot":"atTop")~") (neg := "~to!string(negative)~") "~
-				to!string(op==Op.lt)~" "~to!string(onLeft)~" "~cert.q(q)~" "~cert.closedProof(threshold,q)~" "~e~")";
-			return true;
+			Rational q; Term raw;
+			auto known=closedRational(threshold,q,raw);
+			if(cert !is null){
+				auto args=" (l := Filter."~(bottom?"atBot":"atTop")~") (neg := "~to!string(negative)~") "~to!string(op==Op.lt)~" "~to!string(onLeft)~" ";
+				if(known) proof="(Limit.Escapes.compareAtEnd"~args~cert.q(q)~" "~cert.closedProof(threshold,q)~" "~e~")";
+				else{
+					auto bound=dropIndex(threshold); cert.roots~=bound.id;
+					proof="(Limit.Escapes.compareBound"~args~"("~name(bound.id)~".eval ξ ρ) "~e~")";
+				}
+			}
+			return known?Decided.escape:(onLeft?Decided.escapeUpper:Decided.escapeLower);
 		}
-		return false;
+		return Decided.no;
 	}
 	private Decided decidedGuard(uint id,bool bottom,out bool truth,out Rational cut){
 		auto n=nodes[id];
@@ -5808,7 +5817,7 @@ final class Bindings{
 		if(axis(n.b)&&!depends(at(n.a),0)){ truth=!bottom; return Decided.lower; }
 		if(axis(n.a)&&!depends(at(n.b),0)){ truth=bottom; return Decided.upper; }
 		string proof;
-		return escapeComparison(id,bottom,truth,proof)?Decided.escape:Decided.no;
+		return escapeComparison(id,bottom,truth,proof);
 	}
 	// The eventual value of a term that is eventually constant in its
 	// innermost variable, at +∞ or at -∞, in the context of the binder. A
@@ -5834,7 +5843,7 @@ final class Bindings{
 		if(decided!=Decided.no){
 			if(!build) return found;
 			auto value=literal(arena.boolean(truth));
-			return totalDecision(decided)?value:sequence(dropIndex(at(decided==Decided.lower?n.a:n.b)),value);
+			return totalDecision(decided)?value:sequence(dropIndex(at(leftBound(decided)?n.a:n.b)),value);
 		}
 		if(arena.view(arena.at(n.data)).op==Op.mask&&decidedGuard(n.a,bottom,truth,cut)!=Decided.no&&!truth){
 			if(!build) return found;
@@ -6003,8 +6012,12 @@ final class Bindings{
 		auto n=nodes[body];
 		if(n.op==BoundOp.conditional){
 			bool yes; Rational cut;
-			if(!totalDecision(decidedGuard(n.a,bottom,yes,cut))) return BoundTerm.init;
-			return limitTerms(yes?n.b:n.c,bottom,build,depth+1);
+			auto d=decidedGuard(n.a,bottom,yes,cut);
+			if(d==Decided.no) return BoundTerm.init;
+			auto live=limitTerms(yes?n.b:n.c,bottom,build,depth+1);
+			if(!build||live==BoundTerm.init||totalDecision(d)) return live;
+			auto comparison=nodes[n.a];
+			return sequence(dropIndex(at(leftBound(d)?comparison.a:comparison.b)),live);
 		}
 		if(n.op!=BoundOp.primitive&&n.op!=BoundOp.guard) return BoundTerm.init;
 		auto view=n.op==BoundOp.guard?arena.view(arena.boolean(true)):arena.view(arena.at(n.data)),op=view.op;
@@ -16635,8 +16648,8 @@ final class Bindings{
 				return "(Limit.Eventual.step (Limit.tail_"~side~" "~cert.q(cut)~") "~cert.q(sample)~" rfl "~
 					cert.uniform(id,region,sample)~" "~cert.numericProof(id,sample,value)~" "~literal(output,value)~")";
 			}
-			if(decided==Decided.escape){
-				string proof; enforce(escapeComparison(id,s.bottom,truth,proof,cert),"missing escaping comparison");
+			if(decided==Decided.escape||decided==Decided.escapeLower||decided==Decided.escapeUpper){
+				string proof; enforce(escapeComparison(id,s.bottom,truth,proof,cert)==decided,"missing escaping comparison");
 				return proof;
 			}
 			if(decided!=Decided.no){
@@ -16667,10 +16680,16 @@ final class Bindings{
 			auto choice=nodes[body];
 			if(choice.op==BoundOp.conditional){
 				bool yes; Rational cut;
-				enforce(totalDecision(decidedGuard(choice.a,s.bottom,yes,cut)),"missing eventual branch");
+				auto d=decidedGuard(choice.a,s.bottom,yes,cut); enforce(d!=Decided.no,"missing eventual branch");
 				auto b=eventualTerm(choice.a,s.bottom); cert.roots~=b.id;
-				return "(Limit.Exact.conditional (l := Filter."~end~") "~cert.functionAt(choice.b)~" "~cert.functionAt(choice.c)~" "~
-					to!string(yes)~" "~eventual(choice.a,b.id)~" "~visit(yes?choice.b:choice.c,output)~")";
+				auto law=totalDecision(d)?"conditional":"conditionalBound";
+				string bound;
+				if(!totalDecision(d)){
+					auto result=nodes[output]; enforce(result.op==BoundOp.sequence,"missing partial comparison bound");
+					bound=" ("~name(result.a)~".eval ξ ρ)"; output=result.b;
+				}
+				return "(Limit.Exact."~law~" (l := Filter."~end~") "~cert.functionAt(choice.b)~" "~cert.functionAt(choice.c)~" "~
+					to!string(yes)~bound~" "~eventual(choice.a,b.id)~" "~visit(yes?choice.b:choice.c,output)~")";
 			}
 			Rational[] p,exponent; bool scaled;
 			if(tailExponential(body,s.bottom,p,exponent,scaled)){
