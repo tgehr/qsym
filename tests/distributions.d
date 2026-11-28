@@ -4385,6 +4385,27 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("RationalFibreRegular","graphFibreD(λ(x:ℝ).x*(x-1)*(x+2)+4,4)","Distribution(ℝ)","Λ(x:ℝ). 1/6·δ(-2)[x]+(1/2·δ(0)[x]+1/3·δ(1)[x])"),
+	Case("RationalFibreRegularMass","massD(graphFibreD(λ(x:ℝ).x*(x-1)*(x+2)+4,4))","ℝ","1"),
+	Case("RationalFibreCofactor","graphFibreD(λ(x:ℝ).(x²+1)*(x-1)*(x+2)+5,5)","Distribution(ℝ)","Λ(x:ℝ). 1/15·δ(-2)[x]+1/6·δ(1)[x]"),
+	Case("RationalFibreExcluded","(maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).x²*(x-1)+7))(7)","Distribution(ℝ)","Λ(x:ℝ). 0·δ(0)[x]+1·δ(1)[x]"),
+	Case("RationalFibreExcludedMass","massD((maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).x²*(x-1)+7))(7))","ℝ","1"),
+	Case("RationalFibreStrictAtZero","massD(weightD(λ(x:ℝ).1/x,(maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).x²*(x-1)+7))(7)))","ℝ","undefined(ℝ)"),
+	Case("RationalFibreTotalTest","massD(weightD(λ(x:ℝ).2*x+3,(maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).x²*(x-1)+7))(7)))","ℝ","5"),
+	Case("RationalFibreBothExcluded","(maskedGraphD(λ(x:ℝ).4<x,λ(x:ℝ).((x+2)*(x-3))^2+1))(1)","Distribution(ℝ)","Λ(x:ℝ). 0·δ(-2)[x]+0·δ(3)[x]"),
+	Case("RationalFibreBothExcludedMass","massD((maskedGraphD(λ(x:ℝ).4<x,λ(x:ℝ).((x+2)*(x-3))^2+1))(1))","ℝ","0"),
+	Case("RationalFibreBothExcludedPole","massD(weightD(λ(x:ℝ).1/(x+2),(maskedGraphD(λ(x:ℝ).4<x,λ(x:ℝ).((x+2)*(x-3))^2+1))(1)))","ℝ","undefined(ℝ)"),
+	Case("RationalFibreRegularMask","(maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).x*(x-1)*(x+2)+4))(4)","Distribution(ℝ)","Λ(x:ℝ). 0·δ(-2)[x]+(0·δ(0)[x]+1/3·δ(1)[x])"),
+	Case("RationalFibreHigherOrder","λ(p:ℝ→𝔹).(maskedGraphD(λ(x:ℝ).p(x),λ(x:ℝ).x*(x-1)*(x+2)+4))(4)","(ℝ→𝔹)→Distribution(ℝ)","λ(p:ℝ→𝔹). Λ(x:ℝ). ([p(-2)]·(1/6))·δ(-2)[x]+(([p(0)]·(1/2))·δ(0)[x]+([p(1)]·(1/3))·δ(1)[x])"),
+	Case("RationalFibreCaptured","λ(b:ℝ).(maskedGraphD(λ(x:ℝ).b<x,λ(x:ℝ).x²*(x-1)+7))(7)","ℝ→Distribution(ℝ)","λ(b:ℝ). Λ(x:ℝ). ([b<0]·(undefined(ℝ)))·δ(0)[x]+([b<1])·δ(1)[x]"),
+	Case("RationalFibreFraction","(maskedGraphD(λ(x:ℝ).x<2,λ(x:ℝ).(3*x-7)^2*(x-1)*(x^2+1)+9))(9)","Distribution(ℝ)","Λ(x:ℝ). 1/32·δ(1)[x]+0·δ(7/3)[x]"),
+	Case("RationalFibreTriple","graphFibreD(λ(x:ℝ).x^3-6*x^2+11*x-6,0)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]+(1·δ(2)[x]+1/2·δ(3)[x])"),
+	Case("RationalFibreUncovered","graphFibreD(λ(x:ℝ).x*(x*x-2)+4,4)","Distribution(ℝ)","Λ(x:ℝ). (graphFibreD(λ(x:ℝ). x·(x^2-2)+4,(4:ℝ)))[x]"),
+	Case("RationalFibreSurface","(λ(y:ℝ). λ[x]·δ(x^2*(x-1)+7)[y]·[0<x]//λ[y])(7)","Distribution(ℝ)","Λ(x:ℝ). 0·δ(0)[x]+1·δ(1)[x]"),
+	Case("RationalFibreSurfaceMass","(λ(y:ℝ).∫dx λ[x]·δ(x^2*(x-1)+7)[y]·[0<x]//λ[y])(7)","ℝ","1"),
+	Case("RationalFibreSingle","graphFibreD(λ(x:ℝ).(x^2+1)*(x-2)+1,1)","Distribution(ℝ)","Λ(x:ℝ). 1/5·δ(2)[x]"),
+	Case("RationalFibreSingleMass","massD(graphFibreD(λ(x:ℝ).(x^2+1)*(x-2)+1,1))","ℝ","1/5"),
+	Case("RationalFibreMissing","(maskedGraphD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x*(x-1)*(x+2)+4))(4)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("RationalLevelExcludedAll","densityAtD(pushforwardOnD(λ(x:ℝ).2<x,λ(x:ℝ).x^2*(x-1)+7),7)","ℝ","0"),
 	Case("RationalLevelAllRegular","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(x+2)*x*(x-1)+4),4)","ℝ","1"),
 	Case("RationalLevelRightRegular","densityAtD(pushforwardOnD(λ(x:ℝ).0<x,λ(x:ℝ).(x+2)*x*(x-1)+4),4)","ℝ","1/3"),
@@ -5526,6 +5547,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="RationalFibreExcluded"||c.name=="RationalFibreBothExcludedPole")
+			enforce(certificate.indexOf("RationalLevel.masked ")>=0,c.name);
+		if(c.name=="RationalFibreRegularMass"||c.name=="RationalFibreSingle"||c.name=="RationalFibreUncovered")
+			enforce((certificate.indexOf("RationalLevel.fibre ")>=0)==(c.name!="RationalFibreUncovered"),c.name);
 		if(c.name=="RationalLevelOpaque"||c.name=="RationalLevelUncovered"||c.name=="RationalLevelDegreeSixteen"||
 			c.name=="CriticalGraphCriticalExcluded"||c.name=="CriticalGraphBothExcluded")
 			enforce((certificate.indexOf("RationalLevel.density ")>=0)==(c.name!="RationalLevelUncovered"),c.name);

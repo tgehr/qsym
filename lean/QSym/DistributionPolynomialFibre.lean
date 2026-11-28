@@ -101,16 +101,80 @@ theorem sumCons {p roots : List ℚ} {a m : ℚ} {pred : ℝ → Option Bool}
   unfold Sum at tail ⊢
   simp only [List.map_cons, List.foldr_cons, slope, weight, Option.some_bind, tail]
 
+private theorem strictPolynomial (p : List ℚ) (x : ℝ) : HasStrictDerivAt (polyEval p) (deriv (polyEval p) x) x := by
+  rw [(polyEval_hasDerivAt p x).deriv]
+  exact hasStrictDerivAt_of_hasDerivAt_of_continuousAt
+    (Filter.Eventually.of_forall (polyEval_hasDerivAt p)) (polyEval_continuous _).continuousAt
+
 theorem density {f : ℝ → Option ℝ} {p roots : List ℚ} {y : ℚ} (pred : ℝ → Option Bool)
     (query : Option ℝ) (source : PolynomialOn (fun _ => True) f p) (hq : query = some (y : ℝ))
     (fibre : RootCover univ (polyEval p) y (roots.map fun r : ℚ => (r : ℝ))) {v : Option ℝ}
     (result : Sum p pred roots v) :
     densityAtValue (realPushforwardOnValue (some pred) (some f)) query = v := by
   rw [funext (fun x => source.equation x trivial), hq]
-  refine (fibre.density pred (polyEval_continuous p).measurable (deriv (polyEval p)) (fun x _ _ => ?_)).trans result
-  rw [(polyEval_hasDerivAt p x).deriv]
-  exact hasStrictDerivAt_of_hasDerivAt_of_continuousAt
-    (Filter.Eventually.of_forall (polyEval_hasDerivAt p)) (polyEval_continuous _).continuousAt
+  exact (fibre.density pred (polyEval_continuous p).measurable (deriv (polyEval p))
+    (fun x _ _ => strictPolynomial p x)).trans result
+
+/-- A disintegration visits each preimage, including the zero-weight atoms. -/
+private def atomList (p : List ℚ) (pred : ℝ → Option Bool) (roots : List ℚ) : Option (List (ℝ × ℝ)) :=
+  (roots.map fun r : ℚ => (r : ℝ)).mapM fun x =>
+    (Value.mask (pred x) (Value.inv (some |deriv (polyEval p) x|))).map (x, ·)
+
+def Atoms (p : List ℚ) (pred : ℝ → Option Bool) (roots : List ℚ) (v : Option (D ℝ)) : Prop :=
+  (atomList p pred roots).map presentation = v
+
+private theorem atomList_cons (p : List ℚ) (pred : ℝ → Option Bool) (a : ℚ) (rs : List ℚ) :
+    atomList p pred (a::rs) =
+      (Value.mask (pred a) (Value.inv (some |deriv (polyEval p) a|))).bind fun j =>
+        (atomList p pred rs).map (((a:ℝ),j) :: ·) := by
+  simp only [atomList, List.map_cons, List.mapM_cons, Option.bind_map]
+  cases Value.mask (pred a) (Value.inv (some |deriv (polyEval p) a|)) <;> simp
+  rw [Option.map_eq_bind]
+  rfl
+
+theorem oneAtom {p : List ℚ} (pred : ℝ → Option Bool) {a m : ℚ} (slope : SlopeAt p a m)
+    (u : Option ℝ) (sample : u = some (a : ℝ)) {j : Option ℝ} (weight : Jacobian m j) :
+    Atoms p pred [a] (scaleValue (Value.mask (u.bind pred) j) (diracValue u)) := by
+  subst u
+  unfold SlopeAt at slope
+  unfold Jacobian at weight
+  unfold Atoms
+  rw [atomList_cons, slope, weight]
+  change ((Value.mask (pred a) j).bind fun k => some [((a:ℝ),k)]).map presentation =
+    scaleValue (Value.mask (pred a) j) (some (.dirac (a:ℝ)))
+  cases Value.mask (pred a) j <;> rfl
+
+theorem consAtom {p roots : List ℚ} {pred : ℝ → Option Bool} {a b m : ℚ} (slope : SlopeAt p a m)
+    (u : Option ℝ) (sample : u = some (a : ℝ)) {j : Option ℝ} (weight : Jacobian m j)
+    {v : Option (D ℝ)} (tail : Atoms p pred (b::roots) v) :
+    Atoms p pred (a::b::roots) (addValue (scaleValue (Value.mask (u.bind pred) j) (diracValue u)) v) := by
+  subst u
+  unfold SlopeAt at slope
+  unfold Jacobian at weight
+  unfold Atoms at tail ⊢
+  rw [← tail, atomList_cons p pred a, atomList_cons p pred b, slope, weight]
+  change _ = addValue (scaleValue (Value.mask (pred a) j) (some (.dirac (a:ℝ)))) _
+  cases Value.mask (pred a) j <;> cases Value.mask (pred b) (Value.inv (some |deriv (polyEval p) b|)) <;>
+    cases atomList p pred roots <;> rfl
+
+theorem masked {f : ℝ → Option ℝ} {p roots : List ℚ} {y : ℚ} (pred : ℝ → Option Bool)
+    (query : Option ℝ) (source : PolynomialOn (fun _ => True) f p) (hq : query = some (y : ℝ))
+    (cover : RootCover univ (polyEval p) y (roots.map fun r : ℚ => (r : ℝ))) {v : Option (D ℝ)}
+    (result : Atoms p pred roots v) :
+    ((maskedKernel (some pred) (some f)).bind fun k => query.bind k) = v := by
+  rw [funext (fun x => source.equation x trivial), hq, maskedKernel_total _ _ (polyEval_continuous p).measurable]
+  simp only [Option.some_bind]
+  rw [cover.masked pred (deriv (polyEval p)) (fun x _ _ => strictPolynomial p x)]
+  exact result
+
+theorem fibre {f : ℝ → Option ℝ} {p roots : List ℚ} {y : ℚ} (query : Option ℝ)
+    (source : PolynomialOn (fun _ => True) f p) (hq : query = some (y : ℝ))
+    (cover : RootCover univ (polyEval p) y (roots.map fun r : ℚ => (r : ℝ))) {v : Option (D ℝ)}
+    (result : Atoms p (fun _ => some true) roots v) :
+    value (some f) query = v := by
+  rw [funext (fun x => source.equation x trivial), hq, value_total _ (polyEval_continuous p).measurable]
+  rw [cover.atoms (deriv (polyEval p)) (fun x _ => strictPolynomial p x)]
+  exact result
 
 end RationalLevel
 end QSym.Distribution.GraphFibre
