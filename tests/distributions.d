@@ -4032,6 +4032,22 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("ClassifiedNaturalValue","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(9)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
+	Case("ClassifiedNaturalMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(1000000))","ℝ","1/2"),
+	Case("ClassifiedNaturalTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(0)","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("ClassifiedNaturalFunction","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else 1/2·δ(7)[x]"),
+	Case("ClassifiedNaturalSymbol","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(k))","ℕ→ℝ","λ(k:ℕ). [k=0]+[k≠0]·(1/2)"),
+	Case("ClassifiedOtherSide","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≠0 then addD(f(0),scaleD(3/4,f(n))) else δ((7:ℝ)))(8))","ℝ","4"),
+	Case("ClassifiedPartialMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f((1:ℝ))))((0:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("ClassifiedPartialLive","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f((1:ℝ))))((-4:ℝ)))","ℝ","2"),
+	Case("ClassifiedPartialTerminal","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f((1:ℝ))))((2:ℝ))","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("ClassifiedNested","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n=0 then δ(δ((3:ℝ))) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(9))","ℝ","1/2"),
+	Case("ClassifiedCaptured","λ(v:ℝ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(v) else addD(scaleD(1/4,f(n)),f(0)))(3))","ℝ→ℝ","λ(v:ℝ). (4/3:ℝ)"),
+	Case("ClassifiedTerminalChart","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then Λx. [x≠0]·λ[x] else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(0)","Distribution(ℝ)","Λ(x:ℝ). [x≠0]·λ[x]"),
+	Case("ClassifiedTerminalHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then Λx. [x≠0]·λ[x] else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(0),0)","ℝ","0"),
+	Case("ClassifiedBalanced","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(n),f(0)))(9)))","ℝ","0"),
+	Case("ClassifiedMissingProbe","massD(weightD(λ(y:ℝ).guard(y≠1,(0:ℝ)),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(n),f(0)))(9)))","ℝ","undefined(ℝ)"),
+	Case("ClassifiedWrongEndpoint","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f(1)))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(f(1))[x])(9))[x]"),
 	Case("BranchUnitMass","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(false))","ℝ","2"),
 	Case("BranchUnitValue","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(false)","Distribution(ℝ)","Λ(x:ℝ). 2·δ(7)[x]"),
 	Case("BranchUnitStopped","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(true)","Distribution(ℝ)","δ((7:ℝ))"),
@@ -4812,6 +4828,12 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="ObservedBranchBalanced"||c.name=="ObservedBranchBind"||c.name=="ObservedBranchBothParameters")
 			enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name);
+		if(c.name.indexOf("Classified")==0){
+			bool projected=certificate.indexOf("Distribution.Atomic.functionValue_classified_calls ")>=0;
+			enforce(projected==(c.name!="ClassifiedWrongEndpoint"),c.name~" classifier and recursive destinations");
+			if(c.name=="ClassifiedBalanced"||c.name=="ClassifiedMissingProbe")
+				enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name~" signed retry observer");
+		}
 		if(c.name=="BranchUnitBothBalanced"||c.name=="BranchUnitCaptured"||c.name=="BranchUnitValue")
 			enforce(certificate.indexOf("functionValue_explicit_calls")>=0,c.name~" unit-scale equivalence");
 		if(c.name=="ObservedBranchInfiniteAtom"||c.name=="ObservedBranchZeroAtomDensity")
