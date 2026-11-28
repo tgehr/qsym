@@ -4305,6 +4305,24 @@ private Case[] cases(){
 	Case("RankedMassUnitParam","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedMassNestedOutcome","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","1"),
 	Case("RankedMassSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000))","ℝ","1"),
+	Case("RankedUnitFunction","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RankedUnitSymbolic","λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(k)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
+	Case("RankedUnitBillion","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(1000000000)","ℝ","1"),
+	Case("RankedUnitSigned","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 2*f(n sub 1)-f(n sub 2)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RankedUnitStateDependent","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else ((n:ℝ))*f(n sub 1)+(1-(n:ℝ))*f(n sub 2)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RankedUnitVaryingProducts","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else f(n sub 1)*f(n sub 2)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RankedUnitTriple","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤2 then (1:ℝ) else 1/4*f(n sub 1)+1/4*f(n sub 2)+1/2*f(n sub 3)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RankedUnitBranches","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else if n≤4 then f(n sub 1) else 1/2*f(n sub 2)+1/2*f(n sub 4)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RankedUnitMissingEdge","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(1)","ℝ","undefined(ℝ)"),
+	Case("RankedUnitIncomplete","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/4*f(n sub 2))(2)","ℝ","3/4"),
+	Case("RankedUnitWrongExit","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (2:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(3)","ℝ","2"),
+	Case("RankedUnitDeadUnderflow","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else if n=0 then f(n sub 12) else f(n sub 1)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RankedUnitMissingInput","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(0 sub 1)","ℝ","undefined(ℝ)"),
+	Case("RankedUnitCycleControl","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else f(n))(3)","ℝ","undefined(ℝ)"),
+	Case("RankedUnitOpaqueMass","λ(d:Distribution(ℝ)).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx d[x]"),
+	Case("RankedUnitOpaqueDensity","λ(d:Distribution(ℝ)).λ(y:ℝ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000),y)","Distribution(ℝ)→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(y:ℝ). d[y]//λ[y]"),
+	Case("RankedUnitCaptured","λ(r:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else r*f(n sub 1)+(1-r)*f(n sub 2)","ℝ→ℕ→ℝ","λ(r:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [¬(n≤1)]·(r·f(n sub 1)+f(n sub 2)·(-r+1))+[n≤1]"),
+	Case("RankedUnitSignedKernel","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((2:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000),2)","ℝ","undefined(ℝ)"),
 	Case("RankedFactorOpaque","λ(d:Distribution(ℝ)).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65),0)","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). (λ(x:ℝ). (d[x])//λ[x])((0:ℝ))"),
 	Case("RankedFactorDiscountedMass","λ(d:Distribution(ℝ)).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(64))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). (∫dx d[x])·(3472236254411/2305843009213693952)"),
 	Case("RankedFactorHigherMass","λ(d:Distribution(ℝ→ℝ)).massD((μ(f:ℕ→Distribution(ℝ→ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65))","Distribution(ℝ→ℝ)→ℝ","λ(d:Distribution(ℝ→ℝ)). ∫(x:ℝ→ℝ). d[x]"),
@@ -5347,6 +5365,8 @@ private void run(string directory){
 			enforce(certificate.indexOf("FibreCertificate.radiusImage ")>=0,c.name);
 		if(c.name=="RankedDensityCancelledAtom")
 			enforce(certificate.indexOf("Distribution.RealDensityFibre.extract_components ")>=0,c.name);
+		if(c.name=="RankedUnitBillion"||c.name=="RankedUnitStateDependent"||c.name=="RankedUnitMissingEdge"||c.name=="RankedUnitIncomplete")
+			enforce((certificate.indexOf("Recursion.RankedRow.solution ")>=0)==(c.name=="RankedUnitBillion"||c.name=="RankedUnitStateDependent"),c.name);
 		if(c.name=="RankedFactorOpenChart"||c.name=="RankedFactorDiscountedMass")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_ranked_scaling ")>=0,c.name);
 		if(c.name=="BranchTreeDepth24")
