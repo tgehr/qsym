@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -6051,6 +6051,34 @@ final class Bindings{
 		if(n.op!=BoundOp.primitive||type(at(id))!=scalarType(Sort.real_)) return false;
 		auto v=arena.view(arena.at(n.data));
 		return v.op==Op.inv||v.op==Op.mul&&nonvanishing(n.a)&&nonvanishing(n.b);
+	}
+	// Reuse the integration and positive-bound certificates on a partial
+	// coefficient. A guard can only remove values from its domain.
+	private bool densityNonvanishing(uint id,SourceCertificates cert,out string proof,uint depth=0){
+		if(depth>64) return false;
+		if(nonvanishing(id)){
+			if(cert !is null) proof=nonzeroEvidence(id);
+			return true;
+		}
+		auto n=nodes[id];
+		if(n.op==BoundOp.guard||n.op==BoundOp.sequence){
+			string child; if(!densityNonvanishing(n.b,cert,child,depth+1)) return false;
+			if(cert !is null) proof="(Distribution.StepSource.Nonvanishing."~(n.op==BoundOp.guard?"guard":"seq")~
+				" ("~name(n.a)~".eval ξ ρ) "~child~")";
+			return true;
+		}
+		if(primitiveOp(id,Op.mul)){
+			string a,b;
+			if(densityNonvanishing(n.a,cert,a,depth+1)&&densityNonvanishing(n.b,cert,b,depth+1)){
+				if(cert !is null) proof="(Distribution.StepSource.Nonvanishing.mul "~a~" "~b~")";
+				return true;
+			}
+		}
+		auto bound=(new CoordinateBounds(cert,true,false)).lower(id,0);
+		if(bound.sign!=CoordinateBounds.Sign.positive) return false;
+		if(cert !is null) proof="(Distribution.StepSource.Nonvanishing.of_test ("~CoordinateBounds.ns~"Lower.nonzeroAt ("~
+			name(id)~".eval ξ ρ) "~bound.proof~"))";
+		return true;
 	}
 	// A coefficient that is not zero where it is defined: a closed rational
 	// other than zero, or such a term by its form.
@@ -15181,6 +15209,20 @@ final class Bindings{
 						extra=cast(uint)fibres.length; fibres~=witness;
 					}
 				}
+				if(next==BoundTerm.init&&d.op==BoundOp.distributionScale){
+					auto rate=at(d.a); string witness;
+					bool nonzero=densityNonvanishing(d.a,null,witness);
+					if(!nonzero){
+						auto truth=scalar(ctx,arena.boolean(true)),nz=primitive(arena.nonzero(arena.real_(0)),[rate]);
+						auto check=conditional(defined(rate),nz,truth),ok=checkForward(check,truth,depth);
+						if(ok.output==truth.id){ nonzero=true; predicateDomain=ok.proof; }
+					}
+					if(nonzero){
+						auto density=distribution(ctx,BoundOp.distributionDensityAt,[at(d.b),query]);
+						next=primitive(scalarOperator(type(query),TensorOp.mul),[rate,density]);
+						rule=BindingRule.distributionDensityNonzeroScale;
+					}
+				}
 				if(next==BoundTerm.init&&d.op==BoundOp.distributionAdd&&nodes[d.b].op==BoundOp.distributionWeight){
 					auto weight=nodes[d.b];
 					if(nodes[weight.a].op==BoundOp.lambda&&nodes[weight.b].op==BoundOp.distributionLebesgue){
@@ -17364,6 +17406,21 @@ final class Bindings{
 			" (w := "~fn(body)~")"~(s.only?"":" (v := "~fn(s.kept.id)~")")~
 			" (fun x => "~s.rest~") (fun x => "~s.whole~")"~(s.only?"":" (fun x => "~s.one~")")~" "~total;
 	}
+	private string scalarNonzero(Term t){
+		enum src="Distribution.StepSource.";
+		auto v=arena.view(t);string eval(Term x){return "(n"~to!string(x.id)~".eval ξ)";}
+		if(arena.isNumber(t))return "("~src~"Nonvanishing.literal "~SourceCertificates.q(arena.number(t).re)~" (Numeric.calculate_sound ξ n"~to!string(t.id)~" "~SourceCertificates.q(arena.number(t).re)~" rfl) rfl)";
+		if(v.op==Op.inv)return "("~src~"Nonvanishing.inv "~eval(arena.viewChild(t,0))~")";
+		if(v.op==Op.builtin)return "("~src~"Nonvanishing.pi rfl)";
+		return "("~src~"Nonvanishing.mul "~scalarNonzero(arena.viewChild(t,0))~" "~scalarNonzero(arena.viewChild(t,1))~")";
+	}
+	private string nonzeroEvidence(uint id){
+		enum src="Distribution.StepSource.";
+		auto n=nodes[id];if(n.op==BoundOp.scalar)return scalarNonzero(arena.at(n.data));
+		auto v=arena.view(arena.at(n.data));
+		if(v.op==Op.inv)return "("~src~"Nonvanishing.inv ("~name(n.a)~".eval ξ ρ))";
+		return "("~src~"Nonvanishing.mul "~nonzeroEvidence(n.a)~" "~nonzeroEvidence(n.b)~")";
+	}
 	private string stepGridProof(IntegralSolution s,SourceCertificates cert,ref string outputProof,string tailTotal=""){
 		auto q=&cert.q,app=&cert.app,atPoint=&cert.atPoint,functionAt=&cert.functionAt;
 		auto save=&cert.save,numericProof=&cert.numericProof,affineProof=&cert.affineProof;
@@ -17377,21 +17434,6 @@ final class Bindings{
 		alias Piece=SourceCertificates.Piece;
 		auto uniform=&cert.uniform,piece=&cert.piece,exponential=&cert.exponential;
 		// A scale that cannot vanish, by its form.
-		string scalarNonzero(Term t){
-			enum src="Distribution.StepSource.";
-			auto v=arena.view(t);string eval(Term x){return "(n"~to!string(x.id)~".eval ξ)";}
-			if(arena.isNumber(t))return "("~src~"Nonvanishing.literal "~q(arena.number(t).re)~" (Numeric.calculate_sound ξ n"~to!string(t.id)~" "~q(arena.number(t).re)~" rfl) rfl)";
-			if(v.op==Op.inv)return "("~src~"Nonvanishing.inv "~eval(arena.viewChild(t,0))~")";
-			if(v.op==Op.builtin)return "("~src~"Nonvanishing.pi rfl)";
-			return "("~src~"Nonvanishing.mul "~scalarNonzero(arena.viewChild(t,0))~" "~scalarNonzero(arena.viewChild(t,1))~")";
-		}
-		string nonzero(uint id){
-			enum src="Distribution.StepSource.";
-			auto n=nodes[id];if(n.op==BoundOp.scalar)return scalarNonzero(arena.at(n.data));
-			auto v=arena.view(arena.at(n.data));
-			if(v.op==Op.inv)return "("~src~"Nonvanishing.inv ("~name(n.a)~".eval ξ ρ))";
-			return "("~src~"Nonvanishing.mul "~nonzero(n.a)~" "~nonzero(n.b)~")";
-		}
 		string densityUniform(string region,Rational sample){
 			auto proof=app("uniform_const",region~" (some (1 : ℝ))"),program="Distribution.DensityProgram.lebesgue";
 			foreach(id;s.from){
@@ -17511,10 +17553,10 @@ final class Bindings{
 					if(!d.maskPolynomial){
 						enforce(d.witness<poly.length&&poly[d.witness].present&&nonvanishingCoefficient(poly[d.witness].term),"coefficient may vanish");
 						auto w=poly[d.witness].term;Rational value;Term term;
-						witness="("~src~"SomeNonvanishing.here "~(closedRational(w,value,term)?"("~src~"Nonvanishing.literal "~q(value)~" "~cert.closedProof(w,value)~" rfl)":nonzero(w.id))~")";
+						witness="("~src~"SomeNonvanishing.here "~(closedRational(w,value,term)?"("~src~"Nonvanishing.literal "~q(value)~" "~cert.closedProof(w,value)~" rfl)":nonzeroEvidence(w.id))~")";
 						foreach(i;0..d.witness)witness="("~src~"SomeNonvanishing.later "~witness~")";
 					}
-					auto steady=d.nonzero==uint.max?"trivial":nonzero(d.nonzero);
+					auto steady=d.nonzero==uint.max?"trivial":nonzeroEvidence(d.nonzero);
 					// The factors that may vanish are under the mask; the others
 					// cannot, by their form.
 					auto factors=!d.maskScale&&!d.maskPolynomial?steady~" "~witness:
@@ -17531,7 +17573,7 @@ final class Bindings{
 					table=list(row)~(table.length?", ":"")~table;
 				}
 				return "Distribution.DensityProgram.presentation_mass_gaussian_curvature"~(d.maskScale?"_masked ":" ")~program~" (["~table~"] :) "~evidence~" "~exponent~" rfl "~
-					(d.maskScale?"":(d.nonzero==uint.max?"trivial":nonzero(d.nonzero))~" ")~monomials~" "~sums(count)~" "~literal(d.factor,Rational(-1)/Rational(2))~" "~
+					(d.maskScale?"":(d.nonzero==uint.max?"trivial":nonzeroEvidence(d.nonzero))~" ")~monomials~" "~sums(count)~" "~literal(d.factor,Rational(-1)/Rational(2))~" "~
 					literal(d.exponent,Rational(-1)/Rational(4))~" "~literal(d.scale,Rational(-1))~" rfl";
 			}
 			if(d.rows.length){
@@ -18148,7 +18190,7 @@ final class Bindings{
 				if(g.zero0!=uint.max)exponent="(Distribution.StepSource.Quadratic.fill0 "~literal(g.zero0,Rational(0))~" "~exponent~")";
 				if(g.zero1!=uint.max)exponent="(Distribution.StepSource.Quadratic.fill1 "~literal(g.zero1,Rational(0))~" "~exponent~")";
 				enforce(g.nonzero==uint.max||nonvanishing(g.nonzero),"scale may vanish");
-				auto side=d.below?"below":"above",strictness=truth(d.below?d.strictUpper:d.strictLower),steady=g.maskScale?"":(g.nonzero==uint.max?"trivial":nonzero(g.nonzero))~" ";
+				auto side=d.below?"below":"above",strictness=truth(d.below?d.strictUpper:d.strictLower),steady=g.maskScale?"":(g.nonzero==uint.max?"trivial":nonzeroEvidence(g.nonzero))~" ";
 				string direct;
 				if(r.rateTerm){
 					// The rows of the antiderivative at the bound: the first is
@@ -18181,7 +18223,7 @@ final class Bindings{
 					// half the constant and those of the vertex.
 					enforce(nonvanishing(g.curvature),"curvature may vanish");
 					direct="(Distribution.StepSource.curvature_"~side~(g.maskScale?"_masked ":" ")~strictness~" "~cert.q(g.constant)~" "~cert.q(r.half)~" "~hv~" "~exponent~" rfl "~
-						steady~nonzero(g.curvature)~" "~literal(g.factor,r.half)~" "~literal(g.exponent,Rational(-1)/Rational(4))~" "~literal(g.scale,Rational(-1))~" "~
+						steady~nonzeroEvidence(g.curvature)~" "~literal(g.factor,r.half)~" "~literal(g.exponent,Rational(-1)/Rational(4))~" "~literal(g.scale,Rational(-1))~" "~
 						literal(r.side,Rational(d.below?-1:1)/Rational(2))~" rfl)";
 				}
 				if(d.domain!=uint.max)direct="(Distribution.StepSource.masked_guard_integral ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) (Distribution.StepSource.compare_"~(d.below?"upper":"lower")~"_cases _ _) "~direct~")";
@@ -22861,6 +22903,18 @@ final class Bindings{
 						" ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
 				case BindingRule.distributionSquareGraph:
 					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre."~(p.extra?"square_mul_rule":"square_rule")~" ("~name(n.b)~".eval ξ ρ))"; break;
+				case BindingRule.distributionDensityNonzeroScale:{
+					auto d=nodes[n.a]; string evidence,law;
+					if(p.left==uint.max){
+						auto cert=new SourceCertificates("scaleNz"~to!string(i)~"_",d.a,true);
+						enforce(densityNonvanishing(d.a,cert,evidence),"missing nonvanishing scale certificate");
+						stepPrefix~=cert.declarations; law="density_scale_source";
+					}else{
+						evidence="(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)"; law="density_scale_checked";
+					}
+					proof=".ofEq (fun ξ ρ => Distribution.RealDensityFibre."~law~" ("~name(d.a)~".eval ξ ρ) ("~name(d.b)~
+						".eval ξ ρ) ("~name(n.b)~".eval ξ ρ) "~evidence~")"; break;
+				}
 				case BindingRule.distributionDensitySum,BindingRule.distributionDensityFibre:{
 					string ev(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					string witness(uint id){ return "h"~to!string(id); }
