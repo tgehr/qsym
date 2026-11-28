@@ -213,6 +213,19 @@ private theorem endpoint_limit {l : Filter ℝ} [l.NeBot] {h k op prim} {f : Sca
 
 /-- The variation primitive at a certified finite asymptote also computes the length
 on a ray crossing a critical point of the outer coordinate. -/
+theorem rayOfLimit {h k op prim} {f w : Scalar} (c : VariationChange h k op prim)
+    (down below strict : Bool) (b m : Option ℝ) (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (v : Directed down f) (e : Option ℝ) (he : Limit.value (if below then atBot else atTop) (some fun x => prim (f x)) = e)
+    (hw : ∀ x, w x = Value.mask (if below then compare strict (some x) b else compare strict b (some x)) (some (1 : ℝ))) :
+    massValue (weightValue (some w) (value (Tensor.consValue (some fun x => op (f x)) Tensor.nilValue))) =
+      (let atBound := b.bind fun x => prim (f x)
+       if below != down then Value.add atBound (Value.mul m e)
+       else Value.add e (Value.mul m atBound)) := by
+  have p := Directed.ray down below strict b m hm (c.directed v) hw
+  rw [he] at p
+  obtain ⟨g, sg, _, src⟩ := v
+  exact (congrArg (fun d => massValue (weightValue (some w) d)) (c.length sg src)).trans p
+
 theorem ray {h k op prim} {f w : Scalar} (c : VariationChange h k op prim)
     (down below strict : Bool) (b m : Option ℝ) (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
     (v : Directed down f) (e : Option ℝ) (he : Limit.Exact (if below then atBot else atTop) f e)
@@ -221,27 +234,33 @@ theorem ray {h k op prim} {f w : Scalar} (c : VariationChange h k op prim)
       (let atBound := b.bind fun x => prim (f x)
        if below != down then Value.add atBound (Value.mul m (prim e))
        else Value.add (prim e) (Value.mul m atBound)) := by
-  have directed := c.directed v
-  obtain ⟨g, sg, _, src⟩ := v
+  obtain ⟨g, sg, mon, src⟩ := v
   haveI : (if below then (atBot : Filter ℝ) else atTop).NeBot := by
     cases below
     · exact (inferInstance : (atTop : Filter ℝ).NeBot)
     · exact (inferInstance : (atBot : Filter ℝ).NeBot)
-  have p := Directed.ray down below strict b m hm directed hw
-  rw [endpoint_limit c src he] at p
-  exact (congrArg (fun d => massValue (weightValue (some w) d)) (c.length sg src)).trans p
+  exact c.rayOfLimit down below strict b m hm ⟨g, sg, mon, src⟩ (prim e) (endpoint_limit c src he) hw
 
 /-- A turning coordinate can have finite total length even when its two limits coincide. -/
+theorem wholeOfLimits {h k op prim} {f : Scalar} (c : VariationChange h k op prim) (down : Bool)
+    (m : Option ℝ) (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (v : Directed down f)
+    (lo : Option ℝ) (hl : Limit.value atBot (some fun x => prim (f x)) = lo) (hi : Option ℝ) (hr : Limit.value atTop (some fun x => prim (f x)) = hi) :
+    massValue (value (Tensor.consValue (some fun x => op (f x)) Tensor.nilValue)) =
+      (if down then Value.add lo (Value.mul m hi)
+       else Value.add hi (Value.mul m lo)) := by
+  have p := Directed.whole down m hm (c.directed v)
+  rw [hl, hr] at p
+  obtain ⟨g, sg, _, src⟩ := v
+  exact (congrArg massValue (c.length sg src)).trans p
+
 theorem whole {h k op prim} {f : Scalar} (c : VariationChange h k op prim) (down : Bool)
     (m : Option ℝ) (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (v : Directed down f)
     (lo : Option ℝ) (hl : Limit.Exact atBot f lo) (hi : Option ℝ) (hr : Limit.Exact atTop f hi) :
     massValue (value (Tensor.consValue (some fun x => op (f x)) Tensor.nilValue)) =
       (if down then Value.add (prim lo) (Value.mul m (prim hi))
        else Value.add (prim hi) (Value.mul m (prim lo))) := by
-  have directed := c.directed v
-  obtain ⟨g, sg, _, src⟩ := v
-  have p := Directed.whole down m hm directed
-  rw [endpoint_limit c src hl, endpoint_limit c src hr] at p
-  exact (congrArg massValue (c.length sg src)).trans p
+  obtain ⟨g, sg, mon, src⟩ := v
+  exact c.wholeOfLimits down m hm ⟨g, sg, mon, src⟩ (prim lo) (endpoint_limit c src hl)
+    (prim hi) (endpoint_limit c src hr)
 
 end QSym.Distribution.GraphFibre.Coordinates.Grid.VariationChange

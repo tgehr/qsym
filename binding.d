@@ -193,7 +193,7 @@ private struct IntervalData{
 	IntervalTerm[] terms;
 	uint coordinate=uint.max,turning=uint.max,wave=uint.max,lowerLimit=uint.max,upperLimit=uint.max; bool decreasing;
 	CoordinateAffine[] affine;
-	Term turningBase; Rational turningBaseValue;
+	Term turningBase; Rational turningBaseValue; uint endpointBody=uint.max;
 }
 // A Gaussian integral. With `symbolic` the constant and linear coefficients of
 // the exponent are terms: `vertex` is `-1/(4·c₂)`, `moments` is the polynomial
@@ -5985,7 +5985,13 @@ final class Bindings{
 			if(bell.c[1].present) result=sequence(bell.c[1].term,result);
 			return bell.c[0].present?sequence(bell.c[0].term,result):result;
 		}
-		auto n=nodes[body]; if(n.op!=BoundOp.primitive&&n.op!=BoundOp.guard) return BoundTerm.init;
+		auto n=nodes[body];
+		if(n.op==BoundOp.conditional){
+			bool yes; Rational cut;
+			if(decidedGuard(n.a,bottom,yes,cut)!=Decided.cuts) return BoundTerm.init;
+			return limitTerms(yes?n.b:n.c,bottom,build,depth+1);
+		}
+		if(n.op!=BoundOp.primitive&&n.op!=BoundOp.guard) return BoundTerm.init;
 		auto view=n.op==BoundOp.guard?arena.view(arena.boolean(true)):arena.view(arena.at(n.data)),op=view.op;
 		bool negative; string escape;
 		if(constantPowerTail(body,bottom,false,escape)){
@@ -9156,9 +9162,12 @@ final class Bindings{
 				if(!directedCoordinate(d.coordinate,true,evidence)) return BoundTerm.init;
 				d.decreasing=true;
 			}
-			// Introduce an infinite endpoint only when the source limit rules can close it.
-			if(whole&&(limitTerms(d.coordinate,false,false)==BoundTerm.init||limitTerms(d.coordinate,true,false)==BoundTerm.init)||
-				d.half&&limitTerms(d.coordinate,d.below,false)==BoundTerm.init) return BoundTerm.init;
+			bool finiteEnds(uint body){
+				if(whole) return limitTerms(body,false,false)!=BoundTerm.init&&limitTerms(body,true,false)!=BoundTerm.init;
+				return !d.half||limitTerms(body,d.below,false)!=BoundTerm.init;
+			}
+			bool finiteInner=finiteEnds(d.coordinate);
+			if(!finiteInner&&d.turning==uint.max) return BoundTerm.init;
 			BoundTerm a,b;
 			if(!whole){
 				a=dropIndex(at(bounds.lower)); b=dropIndex(at(bounds.upper));
@@ -9202,11 +9211,17 @@ final class Bindings{
 				}
 				return height;
 			}
+			// An unbounded inner axis can still have a finite variation primitive.
+			if(!finiteInner){
+				d.endpointBody=primitiveAt(at(d.coordinate)).id;
+				if(!finiteEnds(d.endpointBody)) return BoundTerm.init;
+			}
 			BoundTerm edge(bool bottom){
 				if(d.turning==uint.max) return limit(at(row.a),bottom);
-				auto v=limitTerms(d.coordinate,bottom);
+				auto direct=d.endpointBody!=uint.max;
+				auto v=limitTerms(direct?d.endpointBody:d.coordinate,bottom);
 				if(bottom) d.lowerLimit=v.id; else d.upperLimit=v.id;
-				return primitiveAt(v);
+				return direct?v:primitiveAt(v);
 			}
 			d.minusOne=m.id;
 			solution.from=[whole?d.coordinate:nodes[w.a].a];
@@ -16630,6 +16645,14 @@ final class Bindings{
 		string visit(uint body,uint output){
 			if(!depends(at(body),0)) return "(Limit.Exact.const Filter."~end~" ("~name(output)~".eval ξ ρ))";
 			if(eventualTerm(body,s.bottom,false)!=BoundTerm.init) return "(Limit.Exact.of_eventual "~eventual(body,output)~")";
+			auto choice=nodes[body];
+			if(choice.op==BoundOp.conditional){
+				bool yes; Rational cut;
+				enforce(decidedGuard(choice.a,s.bottom,yes,cut)==Decided.cuts,"missing eventual branch");
+				auto b=eventualTerm(choice.a,s.bottom); cert.roots~=b.id;
+				return "(Limit.Exact.conditional (l := Filter."~end~") "~cert.functionAt(choice.b)~" "~cert.functionAt(choice.c)~" "~
+					to!string(yes)~" "~eventual(choice.a,b.id)~" "~visit(yes?choice.b:choice.c,output)~")";
+			}
 			Rational[] p,exponent; bool scaled;
 			if(tailExponential(body,s.bottom,p,exponent,scaled)){
 				bool vanishes; Rational rate; size_t order;
@@ -17155,6 +17178,7 @@ final class Bindings{
 		if(s.gaussian&&s.bell.symbolic) return symbolicProof(s,false);
 		if(s.bounds.coordinate!=uint.max){
 			auto d=s.bounds; string evidence;
+			if(d.endpointBody!=uint.max) cert.roots~=d.endpointBody;
 			enforce(directedCoordinate(d.coordinate,d.decreasing,evidence,cert),"missing coordinate orientation");
 			string eval(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 			enum grid="Distribution.GraphFibre.Coordinates.Grid.";
@@ -17196,10 +17220,12 @@ final class Bindings{
 			}
 			string edge(bool bottom){
 				auto e=bottom?d.lowerLimit:d.upperLimit;
-				return " "~eval(e)~" "~exactLimitProof(LimitSolution(d.coordinate,e,bottom),cert);
+				if(d.endpointBody==uint.max) return " "~eval(e)~" "~exactLimitProof(LimitSolution(d.coordinate,e,bottom),cert);
+				auto proof=exactLimitProof(LimitSolution(d.endpointBody,e,bottom),cert);
+				return " "~eval(e)~" (Limit.Exact.sound (l := Filter."~(bottom?"atBot":"atTop")~") "~proof~")";
 			}
 			auto law=change.length?"VariationChange.":"Directed.";
-			if(d.guard==uint.max) return grid~law~"whole (f := "~functionAt(d.coordinate)~")"~change~" "~to!string(d.decreasing)~
+			if(d.guard==uint.max) return grid~law~(d.endpointBody==uint.max?"whole":"wholeOfLimits")~" (f := "~functionAt(d.coordinate)~")"~change~" "~to!string(d.decreasing)~
 				" "~eval(d.minusOne)~" "~cert.closedProof(at(d.minusOne),Rational(-1))~" "~evidence~
 				(change.length?edge(true)~edge(false):"");
 			bool scaled=!d.unitValue.one;
@@ -17216,7 +17242,7 @@ final class Bindings{
 			auto extension="(fun z : Option ℝ => "~name(d.coordinate)~".eval ξ (Binding.Env.cons (a := .scalar .real) z ρ))";
 			string unitMass;
 			if(d.half){
-				unitMass=grid~law~"ray (f := "~functionAt(d.coordinate)~")"~input~change~" "~to!string(d.decreasing)~
+				unitMass=grid~law~(d.endpointBody==uint.max?"ray":"rayOfLimit")~" (f := "~functionAt(d.coordinate)~")"~input~change~" "~to!string(d.decreasing)~
 					" "~to!string(d.below)~" "~to!string(d.below?d.strictUpper:d.strictLower)~" "~eval(d.lower)~" "~eval(d.minusOne)~
 					" "~cert.closedProof(at(d.minusOne),Rational(-1))~" "~evidence~(change.length?edge(d.below):"")~" "~unitShape;
 			}else unitMass=grid~law~"interval"~input~" "~extension~change~" "~

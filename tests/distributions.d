@@ -551,6 +551,19 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("PrimitiveEndWhole","∫dx λ[(1/2)^(x^2)]","ℝ","2"),
+	Case("PrimitiveEndLeft","∫dx [x<0]·λ[(1/2)^(x^2)]","ℝ","1"),
+	Case("PrimitiveEndRight","∫dx [0≤x]·λ[(1/2)^(x^2)]","ℝ","1"),
+	Case("PrimitiveEndAcross","∫dx [-1≤x]·λ[(1/2)^(x^2)]","ℝ","3/2"),
+	Case("PrimitiveEndSingleSide","∫dx [3≤x]·λ[(1/2)^(x^2)]","ℝ","1/512"),
+	Case("PrimitiveEndScale","∫dx λ[3*(1/2)^(x^4)+4]","ℝ","6"),
+	Case("PrimitiveEndGuardScale","∫dx [x≤1]·2·λ[(1/2)^(x^2)]","ℝ","3"),
+	Case("PrimitiveEndGrowing","∫dx λ[2^(x^2)]","ℝ","∫dx (2·abs(x)·2^(x^2)·log(2))·λ[x]"),
+	Case("PrimitiveEndPole","∫dx λ[(1/2)^((1/x)^2)]","ℝ","∫dx λ[(guard(x≠0,(1/2)^((x^2)⁻¹)))]"),
+	Case("PrimitiveEndSymbolic","λ(b:ℝ).∫dx [b≤x]·λ[(1/2)^(x^2)]","ℝ→ℝ","λ(b:ℝ). [b<0]·(-(1/2)^(b^2)+1)+[0≤b]·((1/2)^(b^2)-1)+1"),
+	Case("PrimitiveEndChooseLive","lim[x→∞] if x<0 then exp(x) else (1/2)^x","ℝ","0"),
+	Case("PrimitiveEndChooseBelow","lim[x→-∞] if x<0 then 2^x else (1/2)^x","ℝ","0"),
+	Case("PrimitiveEndChooseMissing","lim[x→∞] if x<0 then 1 else undefined(ℝ)","ℝ","undefined(ℝ)"),
 	Case("PowerTailDecayAbove","lim[x→∞] (1/2)^x","ℝ","0"),
 	Case("PowerTailDecayBelow","lim[x→-∞] 2^x","ℝ","0"),
 	Case("PowerTailEvenAbove","lim[x→∞] (3/4)^(x^4)","ℝ","0"),
@@ -5698,6 +5711,12 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="PrimitiveEndWhole"||c.name=="PrimitiveEndScale")
+			enforce(certificate.indexOf("Grid.VariationChange.wholeOfLimits ")>=0,c.name);
+		if(c.name=="PrimitiveEndSymbolic"||c.name=="PrimitiveEndGuardScale")
+			enforce(certificate.indexOf("Grid.VariationChange.rayOfLimit ")>=0,c.name);
+		if(c.name=="PrimitiveEndGrowing"||c.name=="PrimitiveEndPole")
+			enforce(certificate.indexOf("Grid.VariationChange.wholeOfLimits ")<0,c.name);
 		if(c.name=="PowerTailDecayBelow"||c.name=="PowerTailSymbolic"||c.name=="PowerTailNested")
 			enforce(certificate.indexOf("Limit.Escapes.constRpowZero ")>=0,c.name);
 		if(c.name=="PowerTailArc"||c.name=="PowerTailNested")
