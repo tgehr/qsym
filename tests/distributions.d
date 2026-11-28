@@ -4032,6 +4032,13 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("LiteralBindingNaturalSub","(λ(x:ℕ).δ(x sub 2))(7)","Distribution(ℕ)","δ(5)"),
+	Case("LiteralBindingMissingSub","massD((λ(x:ℕ).δ(x sub 2))(1))","ℝ","undefined(ℝ)"),
+	Case("LiteralBindingInteger","(λ(x:ℤ).δ(x*(-3)))((-4:ℤ))","Distribution(ℤ)","δ((12:ℤ))"),
+	Case("LiteralBindingRational","(λ(x:ℚ).δ(x+1/5))((1/3:ℚ))","Distribution(ℚ)","δ(8/15)"),
+	Case("LiteralBindingReal","(λ(x:ℝ).δ(x*(1/7)))((14:ℝ))","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("LiteralBindingComplex","(λ(x:ℂ).δ(x*(1+ⅈ)))(1-ⅈ)","Distribution(ℂ)","δ((2:ℂ))"),
+	Case("LiteralBindingComparison","(λ(x:ℤ).δ(x≤-1))((-3:ℤ))","Distribution(𝔹)","δ(true)"),
 	Case("SampleExitFunction","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))","ℝ→Distribution(ℝ)","λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else 1/2·δ(abs(n))[x]"),
 	Case("SampleExitValue","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]"),
 	Case("SampleExitMass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((-3:ℝ)))","ℝ","1/2"),
@@ -4970,6 +4977,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name.indexOf("LiteralBinding")==0)
+			enforce((certificate.indexOf("Numeric.check_eq ξ ")>=0)==(c.name!="LiteralBindingMissingSub"),c.name~" checked literal operation");
+		if(c.name=="BranchTreeDepth24")
+			enforce(certificate.indexOf(".scalarSimplify ")<0&&certificate.indexOf("Numeric.check_eq ξ ")>=0,c.name~" compact finite arithmetic");
 		if(c.name.indexOf("SampleExit")==0){
 			bool sampled=certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0;
 			enforce(sampled==(c.name!="SampleExitWrongClass"&&c.name!="SampleExitPartial"&&c.name!="SampleExitPartialMissing"),c.name~" state-dependent terminal sample");

@@ -438,8 +438,8 @@ def check {s : Ty} (a b : Expr s) : Bool :=
   | some x, some y => decide (x = y)
   | _, _ => false
 
-theorem sound (ρ : Env) {s : Ty} (a b : Expr s) (h : check a b = true) :
-    Value.Refines (Expr.eval ρ a) (Expr.eval ρ b) := by
+theorem check_eq (ρ : Env) {s : Ty} (a b : Expr s) (h : check a b = true) :
+    Expr.eval ρ a = Expr.eval ρ b := by
   cases ha : calculate a with
   | none => simp [check, ha] at h
   | some x => cases hb : calculate b with
@@ -447,6 +447,10 @@ theorem sound (ρ : Env) {s : Ty} (a b : Expr s) (h : check a b = true) :
     | some y =>
       have hxy : x = y := by simpa [check, ha, hb] using h
       subst y
-      exact Value.refines_of_eq ((calculate_sound ρ a x ha).trans (calculate_sound ρ b x hb).symm)
+      exact (calculate_sound ρ a x ha).trans (calculate_sound ρ b x hb).symm
+
+theorem sound (ρ : Env) {s : Ty} (a b : Expr s) (h : check a b = true) :
+    Value.Refines (Expr.eval ρ a) (Expr.eval ρ b) :=
+  Value.refines_of_eq (check_eq ρ a b h)
 
 end QSym.Numeric
