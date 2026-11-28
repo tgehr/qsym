@@ -526,6 +526,36 @@ final class Bindings{
 		}
 		return (n.op==BoundOp.pair||n.op==BoundOp.vectorCons)&&literalData(at(n.a))&&literalData(at(n.b));
 	}
+	// Bound the exact intermediate entries before expanding a concrete power.
+	// Nilpotent and periodic matrices can stay small even at very large indices.
+	private bool boundedMatrixPower(BoundTerm matrix,ulong exponent){
+		auto size=pool.view(type(matrix)).length;
+		if(!size||size>4) return false;
+		Number[] base;
+		for(auto rows=node(matrix);rows.op==BoundOp.vectorCons;rows=nodes[rows.b]){
+			for(auto cells=nodes[rows.a];cells.op==BoundOp.vectorCons;cells=nodes[cells.b]){
+				auto cell=nodes[cells.a]; Number n;
+				if(cell.op!=BoundOp.scalar||!literalNumber(arena.at(cell.data),n)||n.words>128) return false;
+				base~=n;
+			}
+		}
+		if(base.length!=size*size) return false;
+		Number[] product(Number[] a,Number[] b){
+			auto c=new Number[base.length];
+			foreach(i;0..size) foreach(j;0..size) foreach(k;0..size){
+				c[i*size+j]=c[i*size+j]+a[i*size+k]*b[k*size+j];
+				if(c[i*size+j].words>128) return null;
+			}
+			return c;
+		}
+		Number[] power(ulong k){
+			if(k==1) return base;
+			auto half=power(k/2); if(!half.length) return null;
+			auto square=product(half,half);
+			return k%2&&square.length?product(base,square):square;
+		}
+		return power(exponent).length!=0;
+	}
 	private BoundTerm tensorEval(BoundTerm t){
 		auto n=node(t); if(n.a==uint.max||!literalData(at(n.a))) return BoundTerm.init;
 		BoundTerm entry(BoundTerm x,ulong i){ while(i--){ x=at(node(x).b); } return at(node(x).a); }
@@ -564,8 +594,15 @@ final class Bindings{
 		auto row=pool.view(v.fields[0]); if(!row.dimension.constant||row.length>32) return BoundTerm.init;
 		if(op==TensorOp.power){
 			if(nodes[n.b].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[n.b].data))) return BoundTerm.init;
-			auto exponent=arena.number(arena.at(nodes[n.b].data)).re; if(!exponent.small||exponent.integer>16) return BoundTerm.init;
-			if(exponent.integer) return tensor(TensorOp.matmul,x,tensor(TensorOp.power,x,scalar(ctx,arena.natural_(cast(ulong)exponent.integer-1))));
+			auto exponent=arena.number(arena.at(nodes[n.b].data)).re; if(!exponent.small) return BoundTerm.init;
+			auto k=cast(ulong)exponent.integer;
+			bool split=k>1&&boundedMatrixPower(x,k);
+			if(k>16&&!split) return BoundTerm.init;
+			if(split&&k%2==0){
+				auto half=tensor(TensorOp.power,x,scalar(ctx,arena.natural_(k/2)));
+				return tensor(TensorOp.matmul,half,half);
+			}
+			if(k) return tensor(TensorOp.matmul,x,tensor(TensorOp.power,x,scalar(ctx,arena.natural_(k-1))));
 			foreach(i;0..v.length){
 				BoundTerm[] cells; foreach(j;0..v.length) cells~=scalar(ctx,arena.number(Number(i==j?1:0),elementSort(leaf)));
 				elements~=tuple(ctx,cells,v.fields[0]);
@@ -20389,7 +20426,20 @@ final class Bindings{
 				case BindingRule.tensorEval:proof=tensorEvaluationProof(p.from,p.to); break;
 				case BindingRule.tensorPower:
 					auto v=pool.view(types[n.type]),element=typeLeaf(types[n.type]),exponent=arena.number(arena.at(nodes[n.b].data)).re.integer;
-					proof=".ofEq (fun ξ ρ => Tensor.matrixPowerValue_succ "~tensorOperation(element,TensorOp.add)~" "~tensorOperation(element,TensorOp.mul)~" "~tensorLiteral(element,0)~" "~tensorLiteral(element,1)~" "~v.dimension.lean~" ("~name(n.a)~".eval ξ ρ) "~to!string(exponent-1)~")"; break;
+					auto product=nodes[p.to],add=tensorOperation(element,TensorOp.add),mul=tensorOperation(element,TensorOp.mul);
+					auto units=tensorLiteral(element,0)~" "~tensorLiteral(element,1);
+					string law;
+					if(product.a==product.b){
+						auto sort=elementSort(element),suffix=sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C";
+						bool field=sort==Sort.real_||sort==Sort.complex;
+						string value(uint k){
+							if(field) return "(Option.some.inj AffineRecurrence."~(k?"one":"zero")~suffix~")";
+							return sort==Sort.rational?"(div_one ("~to!string(k)~" : ℚ))":"rfl";
+						}
+						auto ops=field?"rfl rfl":"AffineRecurrence.add"~suffix~" AffineRecurrence.mul"~suffix;
+						law="AffineRecurrence.power_double "~add~" "~mul~" "~ops~" "~units~" "~value(0)~" "~value(1);
+					}else law="Tensor.matrixPowerValue_succ "~add~" "~mul~" "~units;
+					proof=".ofEq (fun ξ ρ => "~law~" "~v.dimension.lean~" ("~name(n.a)~".eval ξ ρ) "~to!string(product.a==product.b?exponent/2:exponent-1)~")"; break;
 				case BindingRule.tensorDomain:
 					auto child=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => TensorDomains.Binary.defined "~tensorDomainProof(child)~" ("~name(child.a)~".eval ξ ρ) ("~name(child.b)~".eval ξ ρ))"; break;
