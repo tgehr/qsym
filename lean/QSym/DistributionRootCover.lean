@@ -114,18 +114,19 @@ private theorem observed_filter (xs : List ℝ) (w : ℝ → Option ℝ) (d : �
       simp [List.filter_cons, h, Value.inv, hn, observe] at tail ⊢
       rw [tail]
 
-/-- A complete finite fibre determines a pointwise density, even for a
+/-- A finite cover of a source containing every active point determines a
+pointwise density, even for a
 partial source coefficient. An excluded root contributes zero before the
 inverse derivative is tested. -/
-theorem observe_weighted (cover : RootCover univ f y xs) (w : ℝ → Option ℝ)
-    (slope : ℝ → ℝ) (hd : ∀ x ∈ xs, w x ≠ some 0 → HasStrictDerivAt f (slope x) x) :
+theorem observe_weightedOn (cover : RootCover s f y xs) (w : ℝ → Option ℝ)
+    (within : {x | w x ≠ some 0} ⊆ s) (slope : ℝ → ℝ) (hd : ∀ x ∈ xs, w x ≠ some 0 → HasStrictDerivAt f (slope x) x) :
     (fibreOn {x | w x ≠ some 0} f y).bind (fun atoms => observe atoms w) =
       xs.foldr (fun x acc => Value.add
         (if w x = some 0 then some 0 else Value.mul (Value.inv (some |slope x|)) (w x)) acc) (some 0) := by
   classical
   let active := {x | w x ≠ some 0}
   have sel := cover.restrict active
-  rw [univ_inter] at sel
+  rw [inter_eq_right.mpr within] at sel
   by_cases reg : ∀ x ∈ xs, w x ≠ some 0 → slope x ≠ 0
   · have roots : RegularRootList f (fun x => x ∈ active ∧ f x = y) _ := ⟨sel.sorted, sel.complete,
         fun x hx => by
@@ -143,6 +144,16 @@ theorem observe_weighted (cover : RootCover univ f y xs) (w : ℝ → Option ℝ
     obtain ⟨x, hx, ha, hz⟩ := reg
     rw [fibreOn_of_critical (s := active) ha ((cover.complete x).mp hx).2 ((hd x hx ha).hasDerivAt.deriv.trans hz)]
     exact (fold_missing hx (by simp [ha, hz, Value.inv, Value.mul])).symm
+
+/-- A complete finite fibre determines a pointwise density, even for a
+partial source coefficient. An excluded root contributes zero before the
+inverse derivative is tested. -/
+theorem observe_weighted (cover : RootCover univ f y xs) (w : ℝ → Option ℝ)
+    (slope : ℝ → ℝ) (hd : ∀ x ∈ xs, w x ≠ some 0 → HasStrictDerivAt f (slope x) x) :
+    (fibreOn {x | w x ≠ some 0} f y).bind (fun atoms => observe atoms w) =
+      xs.foldr (fun x acc => Value.add
+        (if w x = some 0 then some 0 else Value.mul (Value.inv (some |slope x|)) (w x)) acc) (some 0) :=
+  cover.observe_weightedOn w (subset_univ _) slope hd
 
 /-- Sum the masked inverse Jacobians of a finite fibre. Predicate values away
 from this target can be partial. -/

@@ -5128,28 +5128,57 @@ final class Bindings{
 		}
 		return result;
 	}
+	private bool densitySupport(uint predicate,out SourceSupport support){
+		if(!sourceSupport(predicate,support,false)) return false;
+		if(support.points.length>1){
+			SourceSupport single;
+			if(sourceSupport(predicate,single,true)) support=single;
+		}
+		return true;
+	}
 	private BoundTerm pointDensity(BoundNode observer,uint selector,uint body,SourceSupport support,out string proof,
 			SourceCertificates cert=null,scope string delegate(uint) @safe total=null,uint first=0){
+		import std.algorithm:sort,uniq;
+		import std.array:array;
 		enum ns="Distribution.GraphFibre.PointSupport.";
-		auto a=support.points[0]; Rational[] p;
+		Rational[] p;
 		if(!axisPolynomial(body,p)||p.length>17) return BoundTerm.init;
 		while(p.length>1&&p[$-1].zero) --p.length;
-		auto d=derivativeCoefficients(p),v=polynomialAt(p,a),m=polynomialAt(d,a);
-		if(v.words>128||m.words>128) return BoundTerm.init;
-		auto ctx=context(at(observer.b)),zero=arena.real_(0);
-		auto point=scalar(ctx,arena.real_(a)),location=scalar(ctx,arena.real_(v));
-		auto jac=m.zero?bottom(ctx,scalarType(Sort.real_)):scalar(ctx,arena.real_(Rational(1)/(m<Rational(0)?-m:m)));
-		auto selected=primitive(arena.mask(arena.boolean(false),zero),[apply(at(selector),point),jac]);
-		auto hit=primitive(arena.not_(arena.boolean(false)),[awayFromAtom(location.id,at(observer.b))]);
+		bool singleton=support.points.length==1;
+		auto points=singleton?support.points:array(uniq(sort(support.points.dup)));
+		auto derivative=derivativeCoefficients(p),query=at(observer.b),ctx=context(query),zero=arena.real_(0);
+		auto output=singleton?BoundTerm.init:sequence(query,scalar(ctx,zero));
+		string cover,slopes,coeffs,tail;
+		string value(BoundTerm e){return " ("~name(e.id)~".eval ξ ρ)";}
 		if(cert !is null){
-			auto single=supportProof(support,cert,total,first,true);
-			auto slopes=cert.slopeVector(p,d),slope=cert.slopeAt(d,a,m,slopes);
-			string value(BoundTerm e){return " ("~name(e.id)~".eval ξ ρ)";}
-			proof=ns~"polynomial "~cert.q(a)~" "~cert.q(v)~" "~cert.q(m)~value(point)~value(location)~value(at(observer.b))~
-				" "~single~" "~cert.polynomialCoefficients(body)~" "~cert.horner(p,a,v)~" "~slope~" "~cert.jacobian(jac,m)~
-				" "~cert.closedProof(point,a)~" "~cert.closedProof(location,v);
+			cover=supportProof(support,cert,total,first,singleton);
+			slopes=cert.slopeVector(p,derivative); coeffs=cert.polynomialCoefficients(body);
+			if(!singleton){
+				if(points!=support.points) cover="("~ns~"Covers.enlarge (zs := "~cert.qs(points)~") "~cover~" (of_decide_eq_true rfl))";
+				tail="("~ns~"imageNil "~cert.qs(p)~" "~cert.functionAt(nodes[selector].a)~value(query)~")";
+			}
 		}
-		return primitive(arena.mask(arena.boolean(false),zero),[hit,selected]);
+		foreach_reverse(i,a;points){
+			auto v=polynomialAt(p,a),m=polynomialAt(derivative,a);
+			if(v.words>128||m.words>128) return BoundTerm.init;
+			auto point=scalar(ctx,arena.real_(a)),location=scalar(ctx,arena.real_(v));
+			auto jac=m.zero?bottom(ctx,scalarType(Sort.real_)):scalar(ctx,arena.real_(Rational(1)/(m<Rational(0)?-m:m)));
+			auto selected=primitive(arena.mask(arena.boolean(false),zero),[apply(at(selector),point),jac]);
+			auto hit=primitive(arena.not_(arena.boolean(false)),[awayFromAtom(location.id,query)]);
+			auto term=primitive(arena.mask(arena.boolean(false),zero),[hit,selected]);
+			output=singleton?term:primitive(arena.add(zero,zero,true),[term,output]);
+			if(cert !is null){
+				auto atPoint=cert.horner(p,a,v),slope=cert.slopeAt(derivative,a,m,slopes),weight=cert.jacobian(jac,m);
+				auto args=cert.q(a)~" "~cert.q(v)~" "~cert.q(m)~value(point)~value(location);
+				auto sampled=cert.closedProof(point,a)~" "~cert.closedProof(location,v);
+				if(singleton) proof=ns~"polynomial "~args~value(query)~" "~cover~" "~coeffs~" "~atPoint~" "~slope~" "~weight~" "~sampled;
+				else tail=cert.save(ns~"ImageSum "~cert.qs(p)~" "~cert.functionAt(nodes[selector].a)~value(query)~" "~cert.qs(points[i..$])~value(output),
+					ns~"imageCons "~args~" "~sampled~" "~atPoint~" "~slope~" "~weight~" "~tail);
+			}
+		}
+		if(cert !is null&&!singleton)
+			proof=ns~"polynomialFinite "~cover~" (of_decide_eq_true rfl) "~coeffs~value(query)~" "~tail;
+		return output;
 	}
 	// Build the scalar observation or the ordered sum of weighted atoms.
 	// A source guard masks the weight, so excluded preimages remain testable.
@@ -16884,7 +16913,7 @@ final class Bindings{
 				}
 				if(next==BoundTerm.init&&current.op==BoundOp.distributionDensityAt&&nodes[observedPredicate].op==BoundOp.lambda){
 					SourceSupport support;
-					if(sourceSupport(nodes[observedPredicate].a,support,true)){
+					if(densitySupport(nodes[observedPredicate].a,support)){
 						string unused; next=pointDensity(current,observedPredicate,body,support,unused);
 						if(next!=BoundTerm.init){
 							rule=BindingRule.distributionPointSupport; extra=pointDomains(support);
@@ -19823,7 +19852,7 @@ final class Bindings{
 		Table!(uint,string) pointDensities;
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionPointSupport){
 			auto n=nodes[p.from],graph=nodes[n.a],body=nodes[graph.b].a; SourceSupport support;
-			enforce(sourceSupport(nodes[graph.a].a,support,true));
+			enforce(densitySupport(nodes[graph.a].a,support));
 			auto c=new SourceCertificates("pointDensity"~to!string(i)~"_",body); string proof;
 			enforce(pointDensity(n,graph.a,body,support,proof,c,&rowTotalProof,p.extra).id==p.to);
 			pointDensities.set(cast(uint)i,proof); stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
