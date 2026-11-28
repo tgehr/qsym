@@ -316,7 +316,8 @@ private struct QuadraticChart{
 	QuadraticBand band;
 }
 private struct CoverStep{ uint coefficient; bool centred,nested,lowerSwap,upperSwap,factorSwap; }
-private struct FibreStep{ uint source,charge,regular; uint[] weights; uint separatingPoint; }
+private struct CountedMap { uint polynomial,sample; string[] operators; }
+private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedMap map; }
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; }
@@ -1026,7 +1027,7 @@ final class Bindings{
 			if(index!=uint.max) return index;
 			auto d=nodes[id];
 			BoundTerm charge,regular;
-			uint[] weights; Term offset; bool swap; uint sample;
+			uint[] weights; Term offset; bool swap; CountedMap map;
 			if(d.op==BoundOp.distributionAdd){
 				auto left=visit(d.a); if(left==uint.max) return uint.max;
 				auto right=visit(d.b); if(right==uint.max) return uint.max;
@@ -1054,7 +1055,7 @@ final class Bindings{
 				charge=sequence(query,zero);
 				regular=guard(awayFromAtom(location.id,query),zero);
 			}else if((id!=source||retainRoot)&&(d.op==BoundOp.distributionRadiusImage||
-					d.op==BoundOp.distributionPushforwardOn&&(sample=polynomialSeparatingPoint(d.b))!=0)){
+					d.op==BoundOp.distributionPushforwardOn&&countedMap(d.b,map))){
 				charge=sequence(at(id),sequence(query,zero));
 				regular=distribution(ctx,BoundOp.distributionDensityAt,[at(id),query]);
 			}else if(d.op==BoundOp.distributionZero||densityBodies(id,weights)){
@@ -1062,7 +1063,7 @@ final class Bindings{
 				regular=d.op==BoundOp.distributionZero?zero:retainedWeight(weights,query);
 			}else return uint.max;
 			index=cast(uint)steps.length;
-			steps~=FibreStep(id,charge.id,regular.id,weights,sample); indices.set(id,index);
+			steps~=FibreStep(id,charge.id,regular.id,weights,map); indices.set(id,index);
 			return index;
 		}
 		auto root=visit(source); if(root==uint.max) return BoundTerm.init;
@@ -4703,12 +4704,37 @@ final class Bindings{
 	}
 	// A nonconstant polynomial of degree d cannot take its value at zero
 	// at all of 1,...,d. The selected disagreement is checked in Lean.
-	private uint polynomialSeparatingPoint(uint map){
-		auto fn=nodes[map]; Rational[] coefficients;
-		if(fn.op!=BoundOp.lambda||!axisPolynomial(fn.a,coefficients)||coefficients.length<2) return 0;
+	private uint polynomialSeparatingPoint(uint body){
+		Rational[] coefficients;
+		if(!axisPolynomial(body,coefficients)||coefficients.length<2) return 0;
 		foreach(uint k;1..cast(uint)coefficients.length)
 			if(polynomialAt(coefficients,Rational(k))!=coefficients[0]) return k;
 		return 0;
+	}
+	// A countable union of countable fibres is countable. Strip only
+	// partial operations with a proved countable-preimage theorem.
+	private string countableOperator(uint id){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive) return "";
+		auto op=arena.view(arena.at(q.data));
+		if(op.op==Op.abs) return "abs";
+		if(op.op==Op.inv) return "reciprocal";
+		if(op.op!=Op.builtin) return "";
+		switch(op.value){
+			case Builtin.expR:return "exp";
+			case Builtin.sinhR:return "sinh";
+			case Builtin.logR:return "log";
+			case Builtin.sqrtR:return "sqrt";
+			case Builtin.sinR:return "sine";
+			case Builtin.cosR:return "cosine";
+			default:return "";
+		}
+	}
+	private bool countedMap(uint map,out CountedMap result){
+		auto fn=nodes[map]; if(fn.op!=BoundOp.lambda) return false;
+		auto body=fn.a;
+		for(string op;(op=countableOperator(body)).length;body=nodes[body].a) result.operators~=op;
+		result.polynomial=body; result.sample=polynomialSeparatingPoint(body);
+		return result.sample!=0;
 	}
 	// One reciprocal of a rational quadratic and, optionally, an axis-free
 	// factor. For separate weights the first one is the inner density.
@@ -18973,14 +18999,27 @@ final class Bindings{
 			auto total=s.excludedDomain==uint.max?"":rowTotalProof(s.excludedDomain);
 			stepProofs[i]=stepGridProof(s,c,stepOutputs[i],total);stepNumerics~=c.numericTerms;stepDeclarations~=c.declarations;proofRoots~=c.roots;
 		}
-		Table!(uint,string) polynomialFibres;
+		Table!(uint,string) countedFibres;
 		foreach(witness;result.fibres) foreach(f;witness){
-			if(!f.separatingPoint||polynomialFibres.get(f.source,"").length) continue;
-			auto d=nodes[f.source],body=nodes[d.b].a;
-			auto c=new SourceCertificates("fibrePoly"~to!string(f.source)~"_",body);
-			auto poly=c.piece(body,c.everywhere,"",Rational(0));
-			polynomialFibres.set(f.source,"polynomialGraph ("~name(d.a)~".eval ξ ρ) "~c.functionAt(body)~" "~poly.poly~" "~poly.proof~
-				" "~c.q(Rational(f.separatingPoint))~" (of_decide_eq_true rfl)");
+			if(!f.map.sample||countedFibres.get(f.source,"").length) continue;
+			auto d=nodes[f.source],body=nodes[d.b].a,base=f.map.polynomial;
+			auto c=new SourceCertificates("fibrePoly"~to!string(f.source)~"_",base);
+			auto source=" ("~name(d.a)~".eval ξ ρ) "~c.functionAt(body)~" ";
+			string lemma;
+			if(f.map.operators.length&&nodes[base].op==BoundOp.variable&&nodes[base].data==0)
+				lemma="Distribution.CountableFibres.variable";
+			else{
+				auto poly=c.piece(base,c.everywhere,"",Rational(0));
+				auto checked=poly.proof~" "~c.q(Rational(f.map.sample))~" (of_decide_eq_true rfl)";
+				if(f.map.operators.length) lemma="(Distribution.CountableFibres.polynomial "~checked~")";
+				else lemma="polynomialGraph"~source~poly.poly~" "~checked;
+			}
+			if(f.map.operators.length){
+				foreach_reverse(op;f.map.operators)
+					lemma="(Distribution.CountableOperator.comp Distribution.CountableOperator."~op~" "~lemma~")";
+				lemma="countableGraph"~source~lemma;
+			}
+			countedFibres.set(f.source,lemma);
 			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
 		}
 		string[] limitProofs=new string[result.limits.length];
@@ -20197,7 +20236,7 @@ final class Bindings{
 				else if(d.op==BoundOp.distributionDirac) lemma="dirac "~ev(d.a)~" "~q;
 				else if(d.op==BoundOp.distributionZero) lemma="zero "~q;
 				else if(d.op==BoundOp.distributionRadiusImage) lemma="radiusImage "~ev(d.a)~" "~ev(d.b)~" "~q;
-				else if(f.separatingPoint) lemma=polynomialFibres.get(f.source,"")~" "~q;
+				else if(f.map.sample) lemma=countedFibres.get(f.source,"")~" "~q;
 				else if(d.op==BoundOp.distributionWeight&&nodes[d.b].op==BoundOp.distributionDirac)
 					lemma="weightDirac "~ev(d.a)~" "~ev(nodes[d.b].a)~" "~q;
 				else if(cornerChart(f.source,offset,swap)){

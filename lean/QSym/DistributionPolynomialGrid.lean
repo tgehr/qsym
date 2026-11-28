@@ -172,10 +172,10 @@ private theorem eval_hornerPolynomial (p : List ℚ) (x : ℝ) :
   | cons c p ih => simp [hornerPolynomial, polyEval, ih]
 
 /-- Two distinct certified values rule out a constant polynomial. Every
-singleton preimage then has zero Lebesgue measure, including a critical value. -/
-theorem PolynomialOn.null_fibre {f : ℝ → Option ℝ} {p : List ℚ} (poly : PolynomialOn (fun _ => True) f p)
+singleton preimage is finite, including the preimage of a critical value. -/
+theorem PolynomialOn.finite_fibre {f : ℝ → Option ℝ} {p : List ℚ} (poly : PolynomialOn (fun _ => True) f p)
     (a : ℚ) (different : polyEvalQ p 0 ≠ polyEvalQ p a) (y : ℝ) :
-    volume {x | f x = some y} = 0 := by
+    {x | f x = some y}.Finite := by
   let g := hornerPolynomial p
   have nz : g - Polynomial.C y ≠ 0 := by
     intro eq
@@ -190,7 +190,12 @@ theorem PolynomialOn.null_fibre {f : ℝ → Option ℝ} {p : List ℚ} (poly : 
     intro x hx
     have h := (poly.equation x trivial).symm.trans hx
     simp [Polynomial.IsRoot, g, eval_hornerPolynomial, Option.some.inj h]
-  exact ((Polynomial.finite_setOf_isRoot nz).subset bound).measure_zero _
+  exact (Polynomial.finite_setOf_isRoot nz).subset bound
+
+theorem PolynomialOn.null_fibre {f : ℝ → Option ℝ} {p : List ℚ} (poly : PolynomialOn (fun _ => True) f p)
+    (a : ℚ) (different : polyEvalQ p 0 ≠ polyEvalQ p a) (y : ℝ) :
+    volume {x | f x = some y} = 0 :=
+  (poly.finite_fibre a different y).measure_zero _
 
 theorem polynomial_constant (s : ℝ → Prop) (v : Option ℝ) (q : ℚ) (h : v = some (q : ℝ)) :
     PolynomialOn s (fun _ => v) [q] :=
