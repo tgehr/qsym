@@ -4305,6 +4305,21 @@ private Case[] cases(){
 	Case("RankedMassUnitParam","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedMassNestedOutcome","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","1"),
 	Case("RankedMassSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000))","ℝ","1"),
+	Case("RankedDensityLebesgue","λ(k:ℕ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then lebesgueD() else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k),7)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
+	Case("RankedDensityPuncture","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then (Λz. [z≠0]·λ[z]) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),0)","ℝ","0"),
+	Case("RankedDensityOffPuncture","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then (Λz. [z≠0]·λ[z]) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),3)","ℝ","1"),
+	Case("RankedDensitySurvivingAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then addD(δ((0:ℝ)),scaleD((n:ℝ),lebesgueD())) else addD(scaleD(1,f(n sub 1)),scaleD(-1,f(n sub 2))))(64),0)","ℝ","undefined(ℝ)"),
+	Case("RankedDensityCancelledAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then addD(δ((0:ℝ)),scaleD((n:ℝ),lebesgueD())) else addD(scaleD(1,f(n sub 1)),scaleD(-1,f(n sub 2))))(65),0)","ℝ","-1"),
+	Case("RankedDensityAwayFromAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then addD(δ((0:ℝ)),scaleD((n:ℝ),lebesgueD())) else addD(scaleD(1,f(n sub 1)),scaleD(-1,f(n sub 2))))(65),3)","ℝ","-1"),
+	Case("RankedDensityBeforeRank","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then addD(δ((0:ℝ)),scaleD((n:ℝ),lebesgueD())) else addD(scaleD(1,f(n sub 1)),scaleD(-1,f(n sub 2))))(2),0)","ℝ","1"),
+	Case("RankedDensityVaryingChart","λ(k:ℕ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then scaleD((n:ℝ),lebesgueD()) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k),1)","ℕ→ℝ","λ(k:ℕ). (-2/3·(-1/2)^k+2/3:ℝ)"),
+	Case("RankedDensityAtStateAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(64),0)","ℝ","undefined(ℝ)"),
+	Case("RankedDensityAwayFromStateAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(64),2)","ℝ","0"),
+	Case("RankedDensityMissingPoint","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then lebesgueD() else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(64),undefined(ℝ))","ℝ","undefined(ℝ)"),
+	Case("RankedDensityMissingState","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then lebesgueD() else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(undefined(ℕ)),1)","ℝ","undefined(ℝ)"),
+	Case("RankedDensityReversed","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 1<n then addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))) else (Λz. [z≠0]·λ[z]))(1000000),1)","ℝ","1"),
+	Case("RankedDensityWeightedAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then weightD(λ(z:ℝ).z,δ((0:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),0)","ℝ","0"),
+	Case("RankedDensityRegularOrigin","λ(k:ℕ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then addD(δ((0:ℝ)),lebesgueD()) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k),2)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedMassReversed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 1<n then addD(scaleD(1/4,f(n sub 2)),scaleD(1/2,f(n sub 1))) else δ((n:ℝ)))(64))","ℝ","3472236254411/2305843009213693952"),
 	Case("RankedMassCapturedSeed","λ(a:ℝ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then scaleD(a,δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ→ℝ","λ(a:ℝ). a"),
 	Case("RankedMassMissingInput","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
@@ -5265,8 +5280,12 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
 		if(c.name.indexOf("LiteralBinding")==0)
 			enforce((certificate.indexOf("Numeric.check_eq ξ ")>=0)==(c.name!="LiteralBindingMissingSub"),c.name~" checked literal operation");
+		if(c.name=="RankedDensityCancelledAtom"||c.name=="RankedDensityPuncture")
+			enforce(certificate.indexOf("Distribution.RealDensityFibre.extract_components ")>=0,c.name);
 		if(c.name=="BranchTreeDepth24")
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
+		if(c.name=="RankedDensityCancelledAtom"||c.name=="RankedDensityPuncture")
+			enforce(certificate.indexOf("Distribution.RealDensityFibre.extract_components ")>=0,c.name);
 		if(c.name=="BranchTreeDepth24")
 			enforce(certificate.indexOf(".scalarSimplify ")<0&&certificate.indexOf("Numeric.check_eq ξ ")>=0,c.name~" compact finite arithmetic");
 		if(c.name.indexOf("LiveSample")==0)
