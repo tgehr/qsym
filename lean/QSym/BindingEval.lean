@@ -59,4 +59,23 @@ theorem guard_conditional_selected (negGuard negTest : Bool) (p : Option Bool) (
   | none => cases negGuard <;> cases negTest <;> rfl
   | some b => cases b <;> cases negGuard <;> cases negTest <;> rfl
 
+theorem Reduction.absAbs (x : Expr Γ (.scalar .real)) :
+    Reduction (.unary (b := .scalar .real) Value.abs (.unary (b := .scalar .real) Value.abs x)) (.unary Value.abs x) := by
+  apply Reduction.ofDirect
+  intro ξ ρ
+  change Value.abs (Value.abs (x.evalDirect ξ ρ)) = Value.abs (x.evalDirect ξ ρ)
+  cases x.evalDirect ξ ρ <;> simp [Value.abs]
+
+theorem Reduction.absNeg (left : Bool) (u x : Expr Γ (.scalar .real))
+    (known : ∀ ξ ρ, u.evalDirect ξ ρ = some (-1)) :
+    Reduction (.unary (b := .scalar .real) Value.abs
+      (if left then .binary (c := .scalar .real) Value.mul u x else .binary Value.mul x u)) (.unary Value.abs x) := by
+  cases left <;> apply Reduction.ofDirect <;> intro ξ ρ
+  · change Value.abs (Value.mul (x.evalDirect ξ ρ) (u.evalDirect ξ ρ)) = Value.abs (x.evalDirect ξ ρ)
+    rw [known ξ ρ]
+    cases x.evalDirect ξ ρ <;> simp [Value.abs, Value.mul]
+  · change Value.abs (Value.mul (u.evalDirect ξ ρ) (x.evalDirect ξ ρ)) = Value.abs (x.evalDirect ξ ρ)
+    rw [known ξ ρ]
+    cases x.evalDirect ξ ρ <;> simp [Value.abs, Value.mul]
+
 end QSym.Binding
