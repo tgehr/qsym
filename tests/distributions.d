@@ -4451,8 +4451,8 @@ private Case[] cases(){
 	Case("FiniteMaskDensityTwoImages","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4]·(1/2)+[y=3]"),
 	Case("FiniteMaskDensityIrrationalOthers","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","1/2"),
 	Case("FiniteMaskDensityMissingOtherSource","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x=0∨x=1)∧p(x),λ(x:ℝ).x*(x^2-2)+4),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). [y=4]·([p(0)]·(1/2))+[y=3∧p(1)]"),
-	Case("FiniteMaskDensityConstant","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).(3:ℝ)),y)","ℝ→ℝ","λ(y:ℝ). [y=3]·(undefined(ℝ))+[y=3]·(undefined(ℝ))"),
-	Case("FiniteMaskDensityCriticalAndRegular","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x^2*(x-1)+7),y)","ℝ→ℝ","λ(y:ℝ). [y=7]·(undefined(ℝ))+[y=7]"),
+	Case("FiniteMaskDensityConstant","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).(3:ℝ)),y)","ℝ→ℝ","λ(y:ℝ). [y=3]·(undefined(ℝ))"),
+	Case("FiniteMaskDensityCriticalAndRegular","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x^2*(x-1)+7),y)","ℝ→ℝ","λ(y:ℝ). [y=7]·(undefined(ℝ))"),
 	Case("FiniteMaskDensityDisableCritical","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x=0∨x=1)∧0<x,λ(x:ℝ).x^2*(x-1)+7),y)","ℝ→ℝ","λ(y:ℝ). [y=7]"),
 	Case("FiniteMaskDensityMany","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x+3)*(x-1)*(x-2)*(x-4)=0,λ(x:ℝ).x^3+2*x+1),y)","ℝ→ℝ","λ(y:ℝ). [y=-32]·(1/29)+[y=4]·(1/5)+[y=13]·(1/14)+[y=73]·(1/50)"),
 	Case("FiniteMaskDensityRepeated","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x^2-1=0)∨x=1,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=5]+[y=3]"),
@@ -4512,6 +4512,21 @@ private Case[] cases(){
 	Case("ParameterUnionMassReverse","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(p(x)∧x=a)∨x=0]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧x=a∨x=0]·f(x))·λ[x]"),
 	Case("ParameterUnionMassGraph","λ(a:ℝ).λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).(x=a∨x=2)∧p(x),λ(x:ℝ).λ(y:ℝ).x+y))","ℝ→(ℝ→𝔹)→ℝ","λ(a:ℝ). λ(p:{p:ℝ→𝔹 | (defined(a))∧(defined([((guard(defined(a),true))∨a=2)∧p(a)]))∧(defined([(guard(defined(a),true))∧p(2)]))}). (0:ℝ)"),
 	Case("ParameterUnionMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x=a∨x=0]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([(guard(defined(a),true))∨a=0]·f(a)))∧(defined([(guard(defined(a),true))]·f(0)))}). (0:ℝ)"),
+	Case("MaskedMissingSumCritical","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x^2*(x-1)+7),y)","ℝ→ℝ","λ(y:ℝ). [y=7]·(undefined(ℝ))"),
+	Case("MaskedMissingSumTwoCritical","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).(3:ℝ)),y)","ℝ→ℝ","λ(y:ℝ). [y=3]·(undefined(ℝ))"),
+	Case("MaskedMissingSumIdentical","λ(x:ℝ).[x=7]·undefined(ℝ)+[x=7]·(1)","ℝ→ℝ","λ(x:ℝ). [x=7]·(undefined(ℝ))"),
+	Case("MaskedMissingSumCommuted","λ(x:ℝ).[x=7]·(2:ℝ)+[x=7]·undefined(ℝ)","ℝ→ℝ","λ(x:ℝ). [x=7]·(undefined(ℝ))"),
+	Case("MaskedMissingSumSameMissing","λ(x:ℝ).[x=7]·undefined(ℝ)+[x=7]·(undefined(ℝ))","ℝ→ℝ","λ(x:ℝ). [x=7]·(undefined(ℝ))"),
+	Case("MaskedMissingSumCast","λ(x:ℝ).[x=7]·undefined(ℝ)+toℝ([x=7]·(2:ℚ))","ℝ→ℝ","λ(x:ℝ). [x=7]·(undefined(ℝ))"),
+	Case("MaskedMissingSumNestedPartial","λ(p:ℝ→𝔹).λ(x:ℝ).[x=1]·undefined(ℝ)+[x=1∧p(x)]·(1:ℝ)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(x:ℝ). [x=1]·(undefined(ℝ))"),
+	Case("MaskedMissingSumReversePartial","λ(p:ℝ→𝔹).λ(x:ℝ).[x=1]·undefined(ℝ)+[p(x)∧x=1]·(1:ℝ)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(x:ℝ). [x=1]·(undefined(ℝ))+[p(x)∧x=1]"),
+	Case("MaskedMissingSumOther","λ(x:ℝ).[x=1]·undefined(ℝ)+[x=2]·(1)","ℝ→ℝ","λ(x:ℝ). [x=1]·(undefined(ℝ))+[x=2]"),
+	Case("MaskedMissingSumNegated","λ(x:ℝ).[x=1]·undefined(ℝ)+[x≠1]·(2)","ℝ→ℝ","λ(x:ℝ). [x=1]·(undefined(ℝ))+[x≠1]·2"),
+	Case("MaskedMissingSumNatural","λ(x:ℝ).[x=7]·undefined(ℕ)+[x=7]·((2:ℕ))","ℝ→ℕ","λ(x:ℝ). [x=7]·(undefined(ℕ))"),
+	Case("MaskedMissingSumComplex","λ(x:ℝ).[x=7]·undefined(ℂ)+[x=7]·((2:ℂ))","ℝ→ℂ","λ(x:ℝ). [x=7]·(undefined(ℂ))"),
+	Case("MaskedMissingSumNotMissing","λ(f:ℝ→ℝ).λ(x:ℝ).[x=7]·f(x)+[x=7]","(ℝ→ℝ)→ℝ→ℝ","λ(f:ℝ→ℝ). λ(x:ℝ). [x=7]·f(x)+[x=7]"),
+	Case("MaskedMissingSumOff","(λ(x:ℝ).[x=7]·undefined(ℝ)+[x=7])((0:ℝ))","ℝ","0"),
+	Case("MaskedMissingSumHit","(λ(x:ℝ).[x=7]·undefined(ℝ)+[x=7])((7:ℝ))","ℝ","undefined(ℝ)"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -5741,6 +5756,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("PointSupport.parameterMass ")>=0)==(c.name=="ParameterMaskMassParameter"||c.name=="ParameterMaskMassSourceFunction"||c.name=="ParameterMaskMassAlgebraic"),c.name);
 		if(c.name=="ParameterUnionMassZeroOrParameter"||c.name=="ParameterUnionMassBoth"||c.name=="ParameterUnionMassAlgebraicMixed"||c.name=="ParameterUnionMassUnbounded"||c.name=="ParameterUnionMassReverse")
 			enforce((certificate.indexOf("PointSupport.parameterCoverMass ")>=0)==(c.name=="ParameterUnionMassZeroOrParameter"||c.name=="ParameterUnionMassBoth"||c.name=="ParameterUnionMassAlgebraicMixed"),c.name);
+		if(c.name=="MaskedMissingSumCritical"||c.name=="MaskedMissingSumIdentical"||c.name=="MaskedMissingSumCast"||c.name=="MaskedMissingSumOther"||c.name=="MaskedMissingSumReversePartial"||c.name=="MaskedMissingSumNotMissing")
+			enforce((certificate.indexOf("Binding.mask_missing_absorb ")>=0)==(c.name=="MaskedMissingSumCritical"||c.name=="MaskedMissingSumIdentical"||c.name=="MaskedMissingSumCast"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")
