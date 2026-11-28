@@ -10259,9 +10259,9 @@ final class Bindings{
 		// Each summand then takes its normal form by itself, under the guard
 		// of its domain; that of the whole sum would put a common mask back
 		// in front, and join two masks to the mask by a disjunction again.
-		// Only where every summand is then an observation between bounds of
-		// its own, or the cases of bounds of its own that compete, under its
-		// domain where that mentions the axis.
+		// Each summand supplies an additive observation, except for at most
+		// one remaining term. In that case check the resulting whole integral
+		// before committing the pointwise rewrite.
 		//
 		// A weight with a value or a bound that may be missing in one summand
 		// is one value for the simplifier, under the guard of the domain of
@@ -10314,6 +10314,12 @@ final class Bindings{
 			// The certificates that the points exist come before those of the summands.
 			uint[] pointDomains; foreach(check;existing){ pointDomains~=cast(uint)(scalarDomains.length+checks.length); checks~=check; }
 			bool observed(BoundTerm x){ return summandObserved(t,x.id,0); }
+			bool hasPiece,hasRest;
+			bool accept(BoundTerm x){
+				if(observed(x)){ hasPiece=true; return true; }
+				if(hasRest) return false;
+				hasRest=true; return true;
+			}
 			BoundTerm normal(uint id){
 				auto q=nodes[id];
 				if(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.add&&type(at(id))==scalarType(Sort.real_)){
@@ -10347,18 +10353,18 @@ final class Bindings{
 				// A summand that the simplifier leaves as it is stays so; but
 				// where the weight has lost its guard, a summand that may be
 				// missing gets the guard of its own domain like the others.
-				if(output==source&&!(last&&domain.output!=arena.boolean(true))){ summands~=uint.max; return observed(at(id))?at(id):BoundTerm.init; }
+				if(output==source&&!(last&&domain.output!=arena.boolean(true))){ summands~=uint.max; return accept(at(id))?at(id):BoundTerm.init; }
 				auto simplified=restoreBody(output,inner,argument);
 				summands~=cast(uint)(scalarDomains.length+checks.length); checks~=ScalarDomain(source,domain,value,index,Sort.real_,[],BoundOp.scalar);
 				// A summand that vanishes, on a piece that its mask excludes, stays
 				// as the zero that it is.
 				bool vanishes=arena.isNumber(value.output)&&arena.number(value.output).re.zero&&arena.number(value.output).im.zero;
-				if(domain.output==arena.boolean(true)) return vanishes||observed(simplified)?simplified:BoundTerm.init;
+				if(domain.output==arena.boolean(true)) return vanishes||accept(simplified)?simplified:BoundTerm.init;
 				// A domain that mentions the axis stays around its summand, which
 				// is observed under it; another leaves the sum.
 				auto condition=restoreBody(domain.output,inner,argument);
-				if(depends(condition,0)){ auto guarded=guard(condition,simplified); return observed(guarded)?guarded:BoundTerm.init; }
-				if(!observed(simplified)) return BoundTerm.init;
+				if(depends(condition,0)){ auto guarded=guard(condition,simplified); return accept(guarded)?guarded:BoundTerm.init; }
+				if(!accept(simplified)) return BoundTerm.init;
 				conditions~=condition; return simplified;
 			}
 			auto target=normal(spread.id);
@@ -10368,12 +10374,15 @@ final class Bindings{
 			// The steps see what the simplifier makes of the result, which
 			// puts a guard around what it takes for one value again: that has
 			// to be another weight than there was, and one that is observed.
-			if(last){
+			if(last||hasRest){
+				if(hasRest&&!hasPiece) return BoundTerm.init;
 				auto around=context(t),settled=inheritHint(at(nodes[n.a].a),lambda(target));
 				foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
 				if(settled.id==(bare?nodes[n.a].a:seen)) return BoundTerm.init;
-				if(!observable(distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[settled,distribution(around,BoundOp.distributionLebesgue)])]),depth+1))
-					return BoundTerm.init;
+				auto mass=distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[settled,distribution(around,BoundOp.distributionLebesgue)])]);
+				// A pointwise spread with one remaining term pays off only if the
+				// resulting weight changes and its entire observation can proceed.
+				if((hasRest&&settled.id==nodes[n.a].a)||!observable(mass,depth+1)) return BoundTerm.init;
 			}
 			if(commit) scalarDomains~=checks;
 			solution.to=[target.id]; solution.summands=summands;
@@ -10562,7 +10571,7 @@ final class Bindings{
 				auto strict=unguardMass(inside); if(strict==BoundTerm.init) strict=unguardOrigin(inside);
 				if(strict!=BoundTerm.init) return depth<8&&observable(at(node(strict).b),depth+1);
 			}
-			if(!found){ trial=IntegralSolution.init; found=distributeMass(inside,trial,false)!=BoundTerm.init; }
+			if(!found){ trial=IntegralSolution.init; found=distributeMass(inside,trial,false,false,uint.max,depth)!=BoundTerm.init; }
 			if(found||massGuard(inside,depth)!=BoundTerm.init||splitBounds(inside,depth)!=BoundTerm.init||solveMass(inside,depth)!=BoundTerm.init||pointObserved(inside,depth)||
 				multipliedMass(inside,depth)!=BoundTerm.init) return true;
 			trial=IntegralSolution.init; if(distributeMass(inside,trial,false,true,uint.max,depth)!=BoundTerm.init) return true;
