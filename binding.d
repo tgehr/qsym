@@ -20675,27 +20675,35 @@ final class Bindings{
 					string value(uint term){return "("~name(term)~".evalDirect ξ ρ)";}
 					string scaled(uint field,string v){return field==uint.max?v:"(Distribution.scaleValue "~value(uniformCapture(fn,field).id)~" "~v~")";}
 					auto a=scaled(row.rate,"a"),b=scaled(row.weight,"b"),returns=result.finiteReturns[p.extra];
+					string scaleTerm(uint field,string v){
+						return field==uint.max?v:"(.binary (c := "~dty~") Distribution.scaleValue "~name(uniformCapture(fn,field).id)~" "~v~")";
+					}
+					auto syntax="("~prefix~"_merge"~dimArg~" γ)";
 					foreach(v;returns) if(v.state.left!=uint.max){
 						stepPrefix~="noncomputable def "~prefix~"_combine"~args~" := fun (a b : Option ("~dty~" : Binding.Ty).denote) => Distribution.addValue "~
 							(row.first?a~" "~b:b~" "~a)~"\n";
+						auto left=scaleTerm(row.rate,"a"),right=scaleTerm(row.weight,"b");
+						auto expr="Binding.Expr "~ctxName(n.context)~" "~dty;
+						stepPrefix~="noncomputable def "~prefix~"_merge"~dimDecl~" (γ : Binding.Globals) (a b : "~expr~") : "~expr~
+							" := .binary (a := "~dty~") (b := "~dty~") Distribution.addValue "~(row.first?left~" "~right:right~" "~left)~"\n";
 						break;
 					}
 					// Give each shared state its own checked declaration. Large
 					// graphs then keep the same per-command budget as small ones.
 					foreach(pos,v;returns){
-						stepPrefix~="theorem "~prefix~"_call"~to!string(pos)~args~" : Distribution.Atomic.IteratesAt "~use("_step")~" "~
-							value(v.state.input)~" (fun _ => "~value(v.value)~") := ";
-						if(v.normalized!=uint.max) stepPrefix~="Distribution.Atomic.IteratesAt.value_eq (";
-						stepPrefix~="Distribution.Atomic.IteratesAt.";
+						stepPrefix~="theorem "~prefix~"_call"~to!string(pos)~args~" : Distribution.Atomic.BindingIteratesAt "~use("_step")~" ξ ρ "~
+							name(v.state.input)~" "~name(v.value)~" := ";
+						if(v.normalized!=uint.max) stepPrefix~="Distribution.Atomic.BindingIteratesAt.reduce (";
+						stepPrefix~="Distribution.Atomic.BindingIteratesAt.";
 						if(v.state.left==uint.max) stepPrefix~="first";
-						else stepPrefix~="join "~use("_combine")~" "~call(v.state.left)~" "~call(v.state.right);
+						else stepPrefix~="join "~syntax~" "~use("_combine")~" (fun _ _ => rfl) "~call(v.state.left)~" "~call(v.state.right);
 						stepPrefix~=" (fun k => congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(v.proof)~" ξ ρ)) k)";
-						if(v.normalized!=uint.max) stepPrefix~=") (Binding.Reduction.soundDirect "~proofName(v.normalized)~" ξ ρ)";
+						if(v.normalized!=uint.max) stepPrefix~=") "~proofName(v.normalized);
 						stepPrefix~="\n";
 					}
 					auto source="(fun k => (Binding.Expr.evalDirect_eq "~name(fn.id)~" ξ "~inner~").trans (body"~id~" k))";
 					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_iterates_at (rec"~id~") "~use("_step")~" "~source~" "~
-						value(n.b)~" "~value(p.to)~" "~call(returns.length-1)~")";
+						value(n.b)~" "~value(p.to)~" "~call(returns.length-1)~".stable)";
 					break;
 				}
 				case BindingRule.distributionKernelTwoRounds:{
