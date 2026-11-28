@@ -4032,6 +4032,16 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("TerminalFilterGuardPresent","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n^2))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","3/4"),
+	Case("TerminalFilterGuardMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n^2))),scaleD(1/4,f(0))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("TerminalFilterSeqPresent","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+2)⁻¹,n^2))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","3/4"),
+	Case("TerminalFilterSeqMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+2)⁻¹,n^2))),scaleD(1/4,f(0))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("TerminalFilterNestedPresent","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+1)⁻¹,guard(n≠-2,n^2)))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","3/4"),
+	Case("TerminalFilterNestedMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+1)⁻¹,guard(n≠-2,n^2)))),scaleD(1/4,f(0))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("TerminalFilterOuterMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+1)⁻¹,guard(n≠-2,n^2)))),scaleD(1/4,f(0))))((-1:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("TerminalFilterHole","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(guard(n<-1,n^2))),scaleD(1/4,f(0))))((-3:ℝ)),9)","ℝ","1/4"),
+	Case("TerminalFilterCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n+1))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(guard(n≠-2,n+1))))[x]+(scaleD((1/4:ℝ),f(0)))[x])(-3))[x]"),
+	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalAbs","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(|n|)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]+1/4·δ(0)[x]"),
@@ -4905,6 +4915,12 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name=="TerminalFilterGuardPresent"||c.name=="TerminalFilterHole"||c.name=="TerminalFilterReflection")
+			enforce(certificate.indexOf("Distribution.Atomic.terminal_class_guard ")>=0,c.name~" partial guarded argument");
+		if(c.name=="TerminalFilterSeqPresent"||c.name=="TerminalFilterNestedPresent")
+			enforce(certificate.indexOf("Distribution.Atomic.terminal_class_seq ")>=0,c.name~" sequenced argument");
+		if(c.name=="TerminalFilterCrosses")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")<0,c.name~" uncertified destination");
 		if(c.name.indexOf("MovingTerminal")==0&&c.name!="MovingTerminalPartialClassifier"){
 			bool finite=certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0;
 			enforce(finite==(c.name!="MovingTerminalCrosses"),c.name~" certified terminal successors");

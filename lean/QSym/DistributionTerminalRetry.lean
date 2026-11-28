@@ -489,6 +489,22 @@ theorem terminal_class_of_landing (stop : Bool) (test : ι → Option Bool) (v :
   | none => contradiction
   | some _ => exact landed
 
+/-- A guard or a preceding partial computation can remove a successor.
+Every successor that remains still reaches the same terminal class. -/
+theorem terminal_class_guard (c : Option Bool) (v : Option ι) (test : ι → Option Bool) (stop : Bool)
+    (h : v.bind test = v.bind (fun _ => some stop)) :
+    (Binding.guardValue c v).bind test = (Binding.guardValue c v).bind (fun _ => some stop) := by
+  cases c with
+  | none => rfl
+  | some b => cases b <;> first | rfl | exact h
+
+theorem terminal_class_seq (c : Option β) (v : Option ι) (test : ι → Option Bool) (stop : Bool)
+    (h : v.bind test = v.bind (fun _ => some stop)) :
+    (c.bind (fun _ => v)).bind test = (c.bind (fun _ => v)).bind (fun _ => some stop) := by
+  cases c with
+  | none => rfl
+  | some _ => exact h
+
 /-- Compare optional successor classes only on inputs that actually recurse. -/
 theorem successor_agreement_on_retry (stop : Bool) (p a b : Option Bool)
     (agree : (if stop then Binding.conditionalValue p (some stop) a else Binding.conditionalValue p a (some stop)) =
