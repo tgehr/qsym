@@ -551,6 +551,18 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("ErrorCoordinateMeasure","(Λx.λ[erf(x)])","Distribution(ℝ)","Λ(x:ℝ). (2·sqrt(π)⁻¹·exp(-x^2))·λ[x]"),
+	Case("ErrorCoordinateComplement","(Λx.λ[erfc(x)])","Distribution(ℝ)","Λ(x:ℝ). (2·sqrt(π)⁻¹·exp(-x^2))·λ[x]"),
+	Case("ErrorCoordinateAtZero","densityAtD((Λx.λ[erf(x)]),0)","ℝ","2·sqrt(π)⁻¹"),
+	Case("ErrorCoordinateComplementZero","densityAtD((Λx.λ[erfc(x)]),0)","ℝ","2·sqrt(π)⁻¹"),
+	Case("ErrorCoordinateAffine","densityAtD((Λx.λ[erf(2*x+1)]),(-1/2:ℝ))","ℝ","4·sqrt(π)⁻¹"),
+	Case("ErrorCoordinateCritical","densityAtD((Λx.λ[erf(x^2)]),0)","ℝ","0"),
+	Case("ErrorCoordinateWave","densityAtD((Λx.λ[erf(sin(x))]),0)","ℝ","2·sqrt(π)⁻¹"),
+	Case("ErrorCoordinateWhole","∫dx λ[erf(x)]","ℝ","2"),
+	Case("ErrorCoordinateHalf","∫dx [0≤x]·λ[erfc(x)]","ℝ","1"),
+	Case("ErrorCoordinateUniform","λ(n:ℕ).(Λx.λ[erfc(x+(n:ℝ)⁻¹)])","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(2·sqrt(π)⁻¹·exp(-(x+n⁻¹)^2)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("ErrorCoordinateMissing","densityAtD((λ(n:ℕ).(Λx.λ[erfc(x+(n:ℝ)⁻¹)]))(0),0)","ℝ","undefined(ℝ)"),
+	Case("ErrorCoordinateSingularity","(Λx.λ[erf(1/x)])","Distribution(ℝ)","Λ(x:ℝ). λ[(erf(x⁻¹))]"),
 	Case("ShiftedCosineCritical","densityAtD((λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)])(2),(-1/2:ℝ))","ℝ","0"),
 	Case("ShiftedCosineUnit","densityAtD((λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)])(1),π/2-1)","ℝ","1"),
 	Case("ShiftedCosineMissing","densityAtD((λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)])(0),0)","ℝ","undefined(ℝ)"),
@@ -5572,6 +5584,13 @@ private void run(string directory){
 			}
 			if(c.name=="ConditionalChartMissingYes") enforce(certificate.indexOf("Binding.conditional_none_left ")>=0,c.name);
 			if(c.name=="ConditionalChartMissingYes") enforce(certificate.indexOf("Binding.guard_map_strict ")>=0,c.name);
+		}
+		if(c.name.indexOf("ErrorCoordinate")==0){
+			if(c.name=="ErrorCoordinateMeasure"||c.name=="ErrorCoordinateWhole")
+				enforce(certificate.indexOf("Grid.Slope.erf ")>=0,c.name~" error function chain rule");
+			if(c.name=="ErrorCoordinateComplement"||c.name=="ErrorCoordinateUniform")
+				enforce(certificate.indexOf("Grid.Slope.erfc ")>=0,c.name~" complementary chain rule");
+			if(c.name=="ErrorCoordinateSingularity") enforce(certificate.indexOf("Grid.Slope.erf ")<0,c.name~" missing input");
 		}
 		if(c.name.indexOf("UniformSlope")==0){
 			bool split=c.name!="UniformSlopeZero"&&c.name!="UniformSlopeFinite"&&c.name!="UniformSlopeAxisHole"&&

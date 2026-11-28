@@ -35,6 +35,7 @@ import QSym.LimitContinuous
 import QSym.LimitQuotient
 import QSym.DistributionExponentialInterval
 import QSym.DistributionGaussianInterval
+import QSym.DistributionErfCoordinate
 import QSym.DistributionRatio
 import QSym.DistributionLog
 import QSym.DistributionRoot

@@ -5025,7 +5025,8 @@ final class Bindings{
 				Builtin outer;
 				if(op.op==Op.builtin){
 					switch(op.value){
-						case Builtin.atanR:case Builtin.asinhR:case Builtin.tanhR: break;
+						case Builtin.atanR:case Builtin.asinhR:case Builtin.tanhR:
+						case Builtin.erfR:case Builtin.erfcR: break;
 						case Builtin.logR: lemma="log"; break;
 						case Builtin.sqrtR: lemma="sqrt"; break;
 						case Builtin.expR: outer=Builtin.expR; lemma="exp"; break;
@@ -5070,6 +5071,14 @@ final class Bindings{
 						outerSlope=gridChangeJacobian(change,at(n.a));
 						lemma="chain";
 						if(cert !is null) args=increasingChange(change)~" "~args;
+					}else if(op.value==Builtin.erfR||op.value==Builtin.erfcR){
+						auto minus=scalar(inner,arena.real_(-1)),two=scalar(inner,arena.real_(2));
+						auto pi=scalar(inner,arena.call(Builtin.pi,[])),root=primitive(arena.call(Builtin.sqrtR,[zero]),[pi]);
+						auto scale=primitive(product,[two,primitive(arena.inv(zero),[root])]);
+						auto square=primitive(arena.pow(zero,2),[at(n.a)]);
+						auto bell=primitive(arena.call(Builtin.expR,[zero]),[primitive(product,[minus,square])]);
+						outerSlope=primitive(product,[scale,bell]); lemma="erf";
+						if(op.value==Builtin.erfcR){ outerSlope=primitive(product,[minus,outerSlope]); lemma="erfc"; }
 					}else outerSlope=primitive(arena.call(outer,[zero]),[at(n.a)]);
 					if(op.value==Builtin.cosR) outerSlope=primitive(product,[scalar(inner,arena.real_(-1)),outerSlope]);
 					d=primitive(product,[outerSlope,du]);
