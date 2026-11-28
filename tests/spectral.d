@@ -34,7 +34,7 @@ private Case[] cases(){ return [
 	Case("ZeroEigenvalue","λ(n:ℕ).(((0:ℝ),1),(0,2))^n@(3,4)",""),
 	Case("ZeroEigenvalueZero","(λ(n:ℕ).(((0:ℝ),1),(0,2))^n@(3,4))(0)","((3:ℝ),(4:ℝ))","",false),
 	Case("ZeroEigenvalueOne","(λ(n:ℕ).(((0:ℝ),1),(0,2))^n@(3,4))(1)","((4:ℝ),(8:ℝ))","",false),
-	Case("LargeExponent","(((2:ℚ),1),(0,3))^17@(1,2)","((258149254:ℚ),(258280326:ℚ))"),
+	Case("LargeExponent","(((2:ℚ),1),(0,3))^17@(1,2)","((258149254:ℚ),(258280326:ℚ))","",false),
 	Case("PartialExponent","λ(n:ℕ).((2,0),(0,3))^(n sub 1)@(4,5)","λ(n:ℕ | n≠0).(4*2^(n sub 1),5*3^(n sub 1))"),
 	Case("PartialExponentInteger","λ(n:ℕ).(((-2:ℤ),0),(0,3))^(n sub 1)@((4:ℤ),5)",""),
 	Case("PartialExponentRational","λ(n:ℕ).((1/2,0),(0,1/3))^(n sub 1)@(4,5)",""),
@@ -66,6 +66,7 @@ private void run(string directory=""){
 		}
 		enforce(s.format(owner.arena,s.run(owner.arena,printed))==printed,c.name~" printed normalization");
 		auto proof=s.exportCertificate(owner.arena,r);
+		if(c.name=="LargeExponent") enforce(proof.indexOf("AffineRecurrence.power_double ")>=0,c.name);
 		if(c.spectral) enforce(proof.indexOf("Spectral.")>=0,c.name~" missing spectral proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}

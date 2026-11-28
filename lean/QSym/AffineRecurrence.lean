@@ -57,6 +57,19 @@ theorem power_some (d : ℕ) (a : Matrix (Fin d) (Fin d) R) (n : ℕ) :
     rfl
   | succ n ih => rw [Tensor.matrixPowerValue_succ, ih, matmul_some, pow_succ']
 
+/-- Exponentiation by squaring for any semiring-backed source operations,
+including an absent matrix. The rewritten child can be shared in the export. -/
+theorem power_double (add mul : Option R → Option R → Option R)
+    (ha : add = Value.add) (hm : mul = Value.mul) (z o : R) (hz : z = 0) (ho : o = 1)
+    (d : ℕ) (a : Option (Matrix (Fin d) (Fin d) R)) (k : ℕ) :
+    Tensor.matrixPowerValue add mul z o d a (some (k+k)) =
+      Tensor.matmulValue add mul z d d d (Tensor.matrixPowerValue add mul z o d a (some k))
+        (Tensor.matrixPowerValue add mul z o d a (some k)) := by
+  subst add mul z o
+  cases a with
+  | none => rfl
+  | some a => rw [power_some, power_some, matmul_some, pow_add]
+
 def result (add mul : Option R → Option R → Option R) (a : R) (e : Expr R) (n : ℕ) : Option R :=
   Tensor.getValue (Tensor.matvecValue add mul 0 2 2
     (Tensor.matrixPowerValue add mul 0 1 2 (some (matrix e)) (some n)) (some ![a,1])) (some 0)
