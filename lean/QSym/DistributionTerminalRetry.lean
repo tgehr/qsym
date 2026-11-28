@@ -445,6 +445,58 @@ theorem functionValue_classified_returns (stop first sr se : Bool) (test : ι �
         have result := programValueAt_related p t rel rows (x := x) (y := !stop) ⟨hx, fun eq => (done eq).elim⟩
         cases stop <;> exact result
 
+/-- On a live input both calls either go missing or reach a terminal return.
+Two unfoldings then give the original weighted sum of those returns, including
+each return's pointwise presentation. -/
+theorem functionValue_terminal_transitions (stop first sr se : Bool) (test : ι → Option Bool)
+    (a b : ι → Option ι) (seed : ι → Option (D α)) (r q : Option ℝ)
+    (f : (ι → Option (D α)) → ι → Option (D α))
+    (source : ∀ k x, f k x = classifiedCalls stop first sr se (test x) (seed x) r q ((a x).bind k) ((b x).bind k))
+    (left : ∀ x, test x = some (!stop) → (a x).bind test = (a x).bind (fun _ => some stop))
+    (right : ∀ x, test x = some (!stop) → (b x).bind test = (b x).bind (fun _ => some stop)) :
+    functionValue (some (fun k => some (f k))) = some (fun x =>
+      classifiedCalls stop first sr se (test x) (seed x) r q ((a x).bind seed) ((b x).bind seed)) := by
+  let p := classifiedProgram stop first sr se test a b seed r q
+  have body (k) : some (f k) = some (fun x => p.eval k x) :=
+    congrArg some (funext fun x => (source k x).trans
+      (classifiedProgram_eval stop first sr se test a b seed r q k x).symm)
+  apply functionValue_two_rounds p _ body
+  intro k
+  apply congrArg some
+  funext x
+  rw [source]
+  cases hx : test x with
+  | none => cases stop <;> rfl
+  | some side =>
+    by_cases done : side = stop
+    · subst side; cases stop <;> rfl
+    · have other : side = !stop := by cases side <;> cases stop <;> simp_all
+      subst side
+      have call (next : Option ι) (h : next.bind test = next.bind (fun _ => some stop)) :
+          next.bind (f k) = next.bind seed := by
+        cases next with
+        | none => rfl
+        | some j =>
+          change test j = some stop at h
+          change f k j = seed j
+          rw [source, h]
+          cases stop <;> rfl
+      rw [call _ (left x hx), call _ (right x hx)]
+
+theorem terminal_class_of_landing (stop : Bool) (test : ι → Option Bool) (v : Option ι)
+    (landed : v.bind test = some stop) : v.bind test = v.bind (fun _ => some stop) := by
+  cases v with
+  | none => contradiction
+  | some _ => exact landed
+
+/-- Compare optional successor classes only on inputs that actually recurse. -/
+theorem successor_agreement_on_retry (stop : Bool) (p a b : Option Bool)
+    (agree : (if stop then Binding.conditionalValue p (some stop) a else Binding.conditionalValue p a (some stop)) =
+      (if stop then Binding.conditionalValue p (some stop) b else Binding.conditionalValue p b (some stop)))
+    (live : p = some (!stop)) : a = b := by
+  subst p
+  cases stop <;> exact agree
+
 /-- Two calls that remain in the live class have the same approximant at
 every round. Collapse that class to one distribution fixed point, retaining
 the partial coefficients, the original addition order and each terminal return. -/
