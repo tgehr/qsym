@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -7080,6 +7080,25 @@ final class Bindings{
 	private bool literalNumber(Term t,out Number value){
 		if(arena.isNumber(t)){ value=arena.number(t); return true; }
 		auto q=arena.view(t); return q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC&&literalNumber(arena.viewChild(t,0),value);
+	}
+	// The reflective checker computes these operations on literal operands
+	// and their scalar embeddings. In particular natural subtraction is partial.
+	private bool literalCalculation(Term source,Term target){
+		auto n=arena.view(source);
+		if(n.arity!=2) return false;
+		bool subtraction=false;
+		if(n.op==Op.builtin){
+			switch(cast(Builtin)n.value){
+				case Builtin.addN,Builtin.mulN,Builtin.ltN,Builtin.leN,
+					Builtin.addZ,Builtin.mulZ,Builtin.ltZ,Builtin.leZ,
+					Builtin.addQ,Builtin.mulQ,Builtin.ltQ,Builtin.leQ:break;
+				case Builtin.subN:subtraction=true; break;
+				default:return false;
+			}
+		}else if(n.op!=Op.add&&n.op!=Op.mul&&n.op!=Op.lt&&n.op!=Op.le) return false;
+		Number a,b,value;
+		return literalNumber(arena.viewChild(source,0),a)&&literalNumber(arena.viewChild(source,1),b)&&
+			(!subtraction||b.re<=a.re)&&(arena.view(target).op==Op.boolLit||literalNumber(target,value));
 	}
 	private BoundTerm spectral(BoundTerm t,out SpectralSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.tensor||n.data!=TensorOp.matvec) return BoundTerm.init;
@@ -15405,7 +15424,9 @@ final class Bindings{
 					}else if(current.op==BoundOp.scalar&&steps<budget&&!arena.isNumber(arena.at(current.data))){
 						auto source=arena.at(current.data),value=simplify(arena,source,Options(DensityMode.preserve,true));
 						auto embedded=arena.castTo(value.output,arena.sort(source));
-						if(embedded!=source){
+						if(embedded!=source&&literalCalculation(source,embedded)){
+							next=scalar(ctx,embedded); rule=BindingRule.scalarCalculation;
+						}else if(embedded!=source){
 							auto d=simplifyDomain(arena,source,[],Options(DensityMode.preserve,true));
 							auto predicate=arena.view(d.output);
 							if(predicate.op==Op.boolLit&&predicate.value){
@@ -20915,6 +20936,8 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Value.mask_nonzero_context "~f~" ("~z~".eval ξ) (Numeric.calculate_real_zero ξ "~z~" rfl) "~zero~
 						" (QSym.BindingScalar"~to!string(p.extra+1)~".DomainCertificate.domain_correct ξ) ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
 				}
+				case BindingRule.scalarCalculation:
+					proof=".ofDirect (fun ξ _ => Numeric.check_eq ξ n"~to!string(n.data)~" n"~to!string(nodes[p.to].data)~" rfl)"; break;
 				case BindingRule.scalarSimplify:
 					auto d=result.domains[p.extra],prefix="QSym.BindingScalar"~to!string(p.extra);
 					proof=".scalarSimplify n"~to!string(d.input.id)~" n"~to!string(d.result.output.id)~" n"~to!string(arena.castTo(d.value.output,arena.sort(d.input)).id)~
