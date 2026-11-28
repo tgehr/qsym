@@ -8425,6 +8425,41 @@ final class Bindings{
 			auto result=terminalResult(fn,row,fields);
 			return Result(result.id,emit(BindingRule.distributionTerminalRetry,kernel.id,result.id,hr.proof,hq.proof,fields.seed.id));
 		}
+		// A missing weight or kernel decides every enclosing observation. Lift
+		// the ordinary strictness proof outward before searching for a recurrence.
+		Result missingObserver(BoundTerm source){
+			auto miss=Result(uint.max,uint.max),obs=node(source),ctx=context(source); uint[] wrappers;
+			uint id=obs.a,failed=uint.max;
+			for(;;){
+				auto q=nodes[id];
+				if(q.op!=BoundOp.distributionScale&&q.op!=BoundOp.distributionWeight&&q.op!=BoundOp.distributionBind) break;
+				if(failed==uint.max){
+					if(missingDistributionOperand(q)) failed=id;
+					else wrappers~=id;
+				}
+				id=q.op==BoundOp.distributionBind?q.a:q.b;
+			}
+			auto call=nodes[id];
+			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel&&nodes[call.a].op!=BoundOp.fixed) return miss;
+			if(obs.op==BoundOp.distributionDensityAt&&nodes[obs.b].op==BoundOp.bottom){
+				auto missing=bottom(ctx,type(source));
+				return Result(missing.id,emit(BindingRule.distributionStrict,source.id,missing.id));
+			}
+			if(failed==uint.max) return miss;
+			auto missing=bottom(ctx,type(at(failed)));
+			uint proof=emit(BindingRule.distributionStrict,failed,missing.id);
+			foreach_reverse(w;wrappers){
+				auto q=nodes[w]; bool left=q.op==BoundOp.distributionBind;
+				auto keep=left?q.b:q.a,unchanged=emit(BindingRule.refl,keep,keep);
+				auto partial=distribution(ctx,q.op,left?[missing,at(keep)]:[at(keep),missing]);
+				auto congr=emit(BindingRule.congr,w,partial.id,left?proof:unchanged,left?unchanged:proof);
+				missing=bottom(ctx,type(at(w)));
+				proof=emit(BindingRule.trans,w,missing.id,congr,emit(BindingRule.distributionStrict,partial.id,missing.id));
+			}
+			bool mass=obs.op==BoundOp.distributionMass;
+			auto observed=distribution(ctx,obs.op,mass?[missing]:[missing,at(obs.b)]);
+			return Result(observed.id,emit(BindingRule.congr,source.id,observed.id,proof,mass?uint.max:emit(BindingRule.refl,obs.b,obs.b)));
+		}
 		// An unbounded signed series can retain its presentation. Move only
 		// an observer certified to respect its initial empty round.
 		Result observeTerminal(BoundTerm source){
@@ -14051,7 +14086,8 @@ final class Bindings{
 				}
 			}
 			if(steps<budget&&(n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
-				auto observed=observeTerminal(t);
+				auto observed=missingObserver(t);
+				if(observed.output==uint.max) observed=observeTerminal(t);
 				if(observed.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),observed.proof);
 					return Result(observed.output,uint.max);
