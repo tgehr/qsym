@@ -612,4 +612,116 @@ theorem functionValue_closed_calls (stop first sr se : Bool) (test : ι → Opti
   functionValue_closed_transitions stop first sr se test (fun _ => a) (fun _ => b) seed r q f source
     (fun _ _ => left) (fun _ _ => right)
 
+private def retryCountdownMap (seed : Model α) (r q : ℝ≥0∞) : KernelMap ℕ α :=
+  KernelMap.branch (fun n => n == 0) (OrderHom.const _ (fun _ => seed))
+    ((KernelMap.scale (fun _ => q) (KernelMap.call Nat.pred)).add
+     (KernelMap.scale (fun _ => r) (KernelMap.call id)))
+
+private theorem countdownRule (first : Bool) (d : D α) (m : Model α) (hd : Presents d m)
+    {r q : ℝ} (r0 : 0 ≤ r) (q0 : 0 ≤ q) (p : Recursion.Program ℕ (D α) (D α))
+    (done : ∀ k, p.eval k 0 = some d)
+    (step : ∀ k n, p.eval k (n+1) = affineRow first (scaleValue (some q) (k n)) (some r) (k (n+1))) :
+    KernelRule Set.univ Set.univ (fun k n => p.eval k n) (retryCountdownMap m (ENNReal.ofReal r) (ENNReal.ofReal q)) := by
+  refine ⟨KernelMap.branch_continuous _ OmegaCompletePartialOrder.ωScottContinuous.const
+    (KernelMap.add_continuous (KernelMap.scale_continuous _ ?_) (KernelMap.scale_continuous _ ?_)), ?_⟩
+  · exact (KernelRule.call Nat.pred (Set.mapsTo_univ _ _ : Set.MapsTo _ Set.univ Set.univ)).continuous
+  · exact (KernelRule.call (id : ℕ → ℕ) (Set.mapsTo_univ _ _ : Set.MapsTo _ Set.univ Set.univ)).continuous
+  intro k a ha x _
+  cases x with
+  | zero => exact ⟨d,done k,hd⟩
+  | succ n =>
+    obtain ⟨e, he, pe⟩ := ha n (Set.mem_univ _)
+    obtain ⟨s, hs, ps⟩ := ha (n+1) (Set.mem_univ _)
+    rw [step, he, hs]
+    have exit := presents_scale pe q0
+    have retry := presents_scale ps r0
+    change ∃ _, affineRow first _ _ _ = some _ ∧ Presents _ (strictRetryStep _ _ _)
+    cases first with
+    | false => exact ⟨_, rfl,presents_sum exit retry⟩
+    | true =>
+      refine ⟨_, rfl, ?_⟩
+      exact (show sumModel (scaleModel (ENNReal.ofReal r) (a (n+1))) (scaleModel (ENNReal.ofReal q) (a n)) =
+        strictRetryStep (scaleModel (ENNReal.ofReal q) (a n)) (ENNReal.ofReal r) (a (n+1)) from
+        Prod.ext (funext fun _ => add_comm _ _) (Set.union_comm _ _)) ▸ presents_sum retry exit
+
+/-- A retry at each positive state amplifies the exit by its local geometric
+factor. At zero the ordinary terminating computation returns its given seed. -/
+private theorem retryCountdown_value (p : Recursion.Program ℕ (D α) (D α)) (first : Bool)
+    (s : Option (D α)) {r q gain : ℝ} (r0 : 0 ≤ r) (r1 : r < 1) (q0 : 0 ≤ q)
+    (hg : gain = (1-r)⁻¹*q) (adm : Admissible s) (done : ∀ k, p.eval k 0 = s)
+    (step : ∀ k n, p.eval k (n+1) = affineRow first (scaleValue (some q) (k n)) (some r) (k (n+1))) (n : ℕ) :
+    programValueAt p (n+1) = retryValue (some 0) (scaleValue (some (gain^(n+1))) s) := by
+  rw [programValueAt_of_strict_self p (n+1) (fun k h => by rw [step,h,affineRow_missing])]
+  cases s with
+  | none =>
+    have missing (x : ℕ) : iterateKernel (fun k y => p.eval k y) (x+1) x = none := by
+      induction x with
+      | zero => exact done _
+      | succ x ih =>
+        rw [iterateKernel,step,ih,scale_none_right]
+        cases first <;> simp [affineRow,add_none_right,add_none_left]
+    exact limitValue_missing (missing (n+1))
+  | some d =>
+    obtain ⟨m, hd⟩ := adm d rfl
+    let g := retryCountdownMap m (ENNReal.ofReal r) (ENNReal.ofReal q)
+    have limit := (countdownRule first d m hd r0 q0 p done step).lfp (Set.mem_univ (n+1))
+    have weights := KernelMap.countdown_retry g m (fun _ => ENNReal.ofReal r) (fun _ => ENNReal.ofReal q)
+      (fun _ => rfl) (fun _ _ => rfl) (n+1)
+    have gain0 : 0 ≤ gain := hg ▸ mul_nonneg (inv_nonneg.mpr (sub_nonneg.mpr r1.le)) q0
+    have cast : ENNReal.ofReal gain = (1-ENNReal.ofReal r)⁻¹*ENNReal.ofReal q := by
+      rw [hg, ENNReal.ofReal_mul (inv_nonneg.mpr (sub_nonneg.mpr r1.le)),ENNReal.ofReal_inv_of_pos (sub_pos.mpr r1),
+        ENNReal.ofReal_sub _ r0,ENNReal.ofReal_one]
+    have scaled := presents_scale hd (pow_nonneg gain0 (n+1))
+    obtain ⟨e, he, _⟩ := realize_presents scaled
+    have reduced : g.lfp (n+1) = scaleModel (ENNReal.ofReal (gain^(n+1))) m := by
+      simpa [ENNReal.ofReal_pow gain0,cast] using weights
+    change kernelValueAt _ _ = retryValue (some 0) (some (.scale _ d))
+    rw [retry_eq_chain scaled (le_refl 0)]
+    have identity (b : Model α) : (strictRetryStep b (ENNReal.ofReal 0)).lfp = b := by
+      rw [strictRetry_lfp]
+      exact Prod.ext (funext fun x => by simp [lfp_retry]) rfl
+    rw [identity,realizeChain_of_some he]
+    exact kernelValueAt_of_realize limit (reduced.symm ▸ he)
+
+/-- The two source presentations of the zero test, including a terminal else arm. -/
+def retryCountdownTest (stop : Bool) (n : ℕ) : Option Bool :=
+  let nonzero := Functions.nonzeroZ.apply (Functions.castNZ.apply (some n))
+  if stop then Value.not nonzero else nonzero
+
+theorem functionValue_countdown_retry (stop first : Bool) (seed : ℕ → Option (D α))
+    (rate weight gain zero : Option ℝ) (r q c : ℚ) (r0 : 0 ≤ r) (r1 : r < 1) (q0 : 0 ≤ q)
+    (hc : c = (1-r)⁻¹*q) (hr : rate = some (r : ℝ)) (hq : weight = some (q : ℝ))
+    (hg : gain = some (c : ℝ)) (hz : zero = some 0) (adm : Admissible (seed 0))
+    (body : (ℕ → Option (D α)) → ℕ → Option (D α))
+    (source : ∀ k n, body k n = classifiedCalls stop first true true (retryCountdownTest stop n) (seed n)
+      rate weight (k n) ((Functions.subN.apply (some n) (some 1)).bind k)) :
+    functionValue (some (fun k => some (body k))) = some (fun n =>
+      let v := retryValue zero (scaleValue (Functions.powRN.apply gain (some n)) (seed 0))
+      if stop then Binding.conditionalValue (retryCountdownTest stop n) (seed n) v
+      else Binding.conditionalValue (retryCountdownTest stop n) v (seed n)) := by
+  subst rate weight gain zero
+  let p := classifiedProgram stop first true true (retryCountdownTest stop) some
+    (fun n => Functions.subN.apply (some n) (some 1)) seed (some (r : ℝ)) (some (q : ℝ))
+  have rows (k n) := classifiedProgram_eval stop first true true (retryCountdownTest stop) some
+    (fun n => Functions.subN.apply (some n) (some 1)) seed (some (r : ℝ)) (some (q : ℝ)) k n
+  rw [functionValue_program p _ (fun k => congrArg some (funext fun n => (source k n).trans (rows k n).symm))]
+  congr 1
+  funext n
+  have test0 : retryCountdownTest stop 0 = some stop := by
+    cases stop <;> simp [retryCountdownTest,Functions.castNZ,Functions.nonzeroZ,Function1.apply,Value.not]
+  have testS (x : ℕ) : retryCountdownTest stop (x+1) = some (!stop) := by
+    have nz : (x : ℤ)+1 ≠ 0 := by omega
+    cases stop <;> simp [retryCountdownTest,Functions.castNZ,Functions.nonzeroZ,Function1.apply,Value.not,nz]
+  have done (k) : p.eval k 0 = seed 0 := by
+    rw [rows,test0]; cases stop <;> rfl
+  have step (k x) : p.eval k (x+1) = affineRow first (scaleValue (some (q : ℝ)) (k x)) (some (r : ℝ)) (k (x+1)) := by
+    rw [rows,testS,show Functions.subN.apply (some (x+1)) (some 1) = some x by simp [Function2.apply,Functions.subN]]
+    cases stop <;> cases first <;> rfl
+  cases n with
+  | zero => rw [ForwardTrace.value (ForwardTrace.stop done),test0]; cases stop <;> rfl
+  | succ n =>
+    rw [retryCountdown_value p first (seed 0) (by exact_mod_cast r0) (by exact_mod_cast r1)
+      (by exact_mod_cast q0) (gain := (c : ℝ)) (by exact_mod_cast hc) adm done step,testS]
+    cases stop <;> simp [Binding.conditionalValue,Function2.apply,Functions.powRN]
+
 end QSym.Distribution.Atomic
