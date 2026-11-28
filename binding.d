@@ -7599,29 +7599,34 @@ final class Bindings{
 			auto fields=classifiedFields(fn,row),outer=context(source),state=context(fields.test);
 			auto test=lambda(fields.test),endpoint=apply(test,fields.last),stop=scalar(outer,arena.boolean(row.stop));
 			auto miss=Result(uint.max,uint.max);
+			Result collapse(uint landing,uint preserved,uint guard){
+				auto local=push(outer,type(fields.seed)),d=variable(local,0);
+				uint[] lift; foreach(i;0..this.depth(outer)) lift~=i+1;
+				BoundTerm call(uint coefficient,BoundTerm weight){
+					if(coefficient==uint.max) return d;
+					return distribution(local,BoundOp.distributionScale,[rename(weight,local,lift),d]);
+				}
+				auto u=call(row.rate,fields.rate),v=call(row.weight,fields.weight);
+				auto sum=distribution(local,BoundOp.distributionAdd,row.first?[u,v]:[v,u]);
+				RetryParts bare;
+				if(!retrySource(sum.id,bare)) return row.capturedRetry?finiteBranching(source,fn,depth):miss;
+				auto fixed=distributionFixed(lambda(sum));
+				auto again=rename(fixed,state,lift),done=forwardTransition(fn,row.seed);
+				auto target=inheritHint(fn,lambda(conditional(fields.test,row.stop?done:again,row.stop?again:done)));
+				return Result(target.id,emit(BindingRule.distributionClosedCalls,source.id,target.id,landing,preserved,guard));
+			}
 			bool reversed=false;
 			if(row.capturedRetry){
 				auto live=scalar(outer,arena.boolean(!row.stop)),first=apply(test,uniformCapture(fn,row.retry));
 				if(matchesForward(endpoint,live)&&matchesForward(first,live)){
 					auto a=checkForward(first,live,depth),b=checkForward(endpoint,live,depth);
 					if(a.output==uint.max||b.output==uint.max) return miss;
-					auto local=push(outer,type(fields.seed)),d=variable(local,0);
-					uint[] lift; foreach(i;0..this.depth(outer)) lift~=i+1;
-					BoundTerm call(uint coefficient,BoundTerm weight){
-						if(coefficient==uint.max) return d;
-						return distribution(local,BoundOp.distributionScale,[rename(weight,local,lift),d]);
-					}
-					auto u=call(row.rate,fields.rate),v=call(row.weight,fields.weight);
-					auto sum=distribution(local,BoundOp.distributionAdd,row.first?[u,v]:[v,u]);
-					RetryParts bare;
-					if(!retrySource(sum.id,bare)) return finiteBranching(source,fn,depth);
-					auto fixed=distributionFixed(lambda(sum));
-					auto again=rename(fixed,state,lift),done=forwardTransition(fn,row.seed);
-					auto target=inheritHint(fn,lambda(conditional(fields.test,row.stop?done:again,row.stop?again:done)));
-					return Result(target.id,emit(BindingRule.distributionClosedCalls,source.id,target.id,a.proof,b.proof));
+					return collapse(b.proof,a.proof,uint.max);
 				}
 			}
-			if(!matchesForward(endpoint,stop)){
+			bool terminal=matchesForward(endpoint,stop);
+			bool closed=!terminal&&!row.capturedRetry&&matchesForward(endpoint,scalar(outer,arena.boolean(!row.stop)));
+			if(!terminal&&!closed){
 				if(!row.capturedRetry) return miss;
 				enforce(classifiedRetry(fn,row,true)); reversed=true;
 				fields=classifiedFields(fn,row);
@@ -7669,8 +7674,9 @@ final class Bindings{
 				preserved=agreement(query,test);
 				if(preserved==uint.max) return miss;
 			}
-			auto check=checkForward(endpoint,stop,depth);
+			auto check=checkForward(endpoint,closed?scalar(outer,arena.boolean(!row.stop)):stop,depth);
 			if(check.output==uint.max) return check;
+			if(closed) return collapse(check.proof,preserved,guarded);
 			uint sampled=uint.max;
 			bool varies=depends(at(row.seed),0);
 			if(varies){
@@ -18059,7 +18065,8 @@ final class Bindings{
 			if(p.rule==BindingRule.distributionClosedCalls){
 				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row; enforce(classifiedRetry(fn,row));
 				auto fields=classifiedFields(fn,row);
-				stack~=[fields.test.id,uniformCapture(fn,row.retry).id,fields.last.id,forwardTransition(fn,row.seed).id,fields.rate.id,fields.weight.id];
+				auto retry=row.capturedRetry?uniformCapture(fn,row.retry):fields.retry;
+				stack~=[fields.test.id,retry.id,fields.last.id,forwardTransition(fn,row.seed).id,fields.rate.id,fields.weight.id];
 			}
 			if(p.rule==BindingRule.distributionClassifiedCalls){
 				auto fn=at(nodes[nodes[p.from].a].a),checks=result.classifiedChecks[p.extra];
@@ -20359,14 +20366,14 @@ final class Bindings{
 					string flag(bool b){return b?" true":" false";}
 					string state(BoundTerm t){return " (fun x => "~name(t.id)~".evalDirect ξ "~stateEnv(fn,"ρ")~")";}
 					auto flags=flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max);
-					if(closed){
+					if(closed&&row.capturedRetry){
 						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_closed_calls"~flags~state(fields.test)~
 							value(uniformCapture(fn,row.retry))~value(fields.last)~state(forwardTransition(fn,row.seed))~
 							value(fields.rate)~value(fields.weight)~body(fn)~" (fun _ _ => rfl) (Binding.Reduction.soundDirect "~
-							proofName(p.left)~" ξ ρ) (Binding.Reduction.soundDirect "~proofName(p.right)~" ξ ρ))";
+							proofName(p.right)~" ξ ρ) (Binding.Reduction.soundDirect "~proofName(p.left)~" ξ ρ))";
 						break;
 					}
-					auto small=at(nodes[nodes[checks.kernel].a].a),step=p.right==uint.max?" some":state(fields.retry);
+					auto step=p.right==uint.max?" some":state(fields.retry);
 					string preserved=" (fun _ h => h)";
 					if(row.capturedRetry) preserved=" (fun _ _ => Binding.Reduction.soundDirect "~proofName(p.right)~" ξ ρ)";
 					else if(p.right!=uint.max){
@@ -20374,19 +20381,27 @@ final class Bindings{
 						auto equality=atState(p.right);
 						bool onBranch=nodes[nodes[result.proofs[p.right].from].a].op==BoundOp.conditional;
 						auto clean=onBranch?"(Distribution.Atomic.class_preserved_on_retry"~flag(row.stop)~" _ _ "~equality~" h)":equality~".trans h";
-						if(checks.guard!=uint.max){
+						auto guard=closed?p.extra:checks.guard;
+						if(guard!=uint.max){
 							auto guarded=node(fields.retry);
 							string field(uint id){return " ("~name(id)~".evalDirect ξ "~stateEnv(fn,"ρ")~")";}
 							clean="(Distribution.Atomic.classify_guard_on_retry"~flag(row.stop)~field(fields.test.id)~field(guarded.a)~
-								field(guarded.b)~state(fields.test)~" "~atState(checks.guard)~" h).trans ("~clean~")";
+								field(guarded.b)~state(fields.test)~" "~atState(guard)~" h).trans ("~clean~")";
 						}
 						preserved=" (fun x h => "~clean~")";
 					}
+					auto landing="Binding.Reduction.soundDirect "~proofName(p.left)~" ξ ρ";
+					if(closed){
+						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_closed_transitions"~flags~state(fields.test)~
+							step~" (fun _ =>"~value(fields.last)~")"~state(forwardTransition(fn,row.seed))~
+							value(fields.rate)~value(fields.weight)~body(fn)~" (fun _ _ => rfl)"~preserved~" (fun _ _ => "~landing~"))";
+						break;
+					}
+					auto small=at(nodes[nodes[checks.kernel].a].a);
 					bool varies=checks.sample!=uint.max;
 					auto law=varies?"functionValue_classified_returns":"functionValue_classified_calls";
 					auto exit=varies?value(fields.last)~state(forwardTransition(fn,row.seed)):" (fun _ =>"~value(fields.last)~")";
 					auto sample=varies?at(result.proofs[checks.sample].to):fields.seed;
-					auto landing="Binding.Reduction.soundDirect "~proofName(p.left)~" ξ ρ";
 					proof=".ofDirect (fun ξ ρ => Distribution.Atomic."~law~flags~
 						state(fields.test)~step~exit~value(sample)~value(fields.rate)~value(fields.weight)~body(fn)~body(small)~
 						" (fun _ _ => rfl) (fun _ _ => rfl)"~preserved~(varies?" ("~landing~") (Binding.Reduction.soundDirect "~proofName(checks.sample)~" ξ ρ)":

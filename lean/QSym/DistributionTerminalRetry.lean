@@ -448,50 +448,59 @@ theorem functionValue_classified_returns (stop first sr se : Bool) (test : ι �
 /-- Two calls that remain in the live class have the same approximant at
 every round. Collapse that class to one distribution fixed point, retaining
 the partial coefficients, the original addition order and each terminal return. -/
+theorem functionValue_closed_transitions (stop first sr se : Bool) (test : ι → Option Bool) (a b : ι → Option ι)
+    (seed : ι → Option (D α)) (r q : Option ℝ) (f : (ι → Option (D α)) → ι → Option (D α))
+    (source : ∀ k x, f k x = classifiedCalls stop first sr se (test x) (seed x) r q ((a x).bind k) ((b x).bind k))
+    (left : ∀ x, test x = some (!stop) → (a x).bind test = some (!stop))
+    (right : ∀ x, test x = some (!stop) → (b x).bind test = some (!stop)) :
+    functionValue (some (fun k => some (f k))) = some (fun x => returnChoice stop (test x) (seed x)
+      (fixedValue (some (fun d => branchSum first (callWithScale sr r (some d)) (callWithScale se q (some d)))))) := by
+  let p := classifiedProgram stop first sr se test a b seed r q
+  let live := {i | test i = some (!stop)}
+  let step (d : D α) := branchSum first (callWithScale sr r (some d)) (callWithScale se q (some d))
+  have body (k) : some (f k) = some (fun x => p.eval k x) :=
+    congrArg some (funext fun x => (source k x).trans
+      (classifiedProgram_eval stop first sr se test a b seed r q k x).symm)
+  have uniform (k) (v : Option (D α)) (same : ∀ i ∈ live, k i = v) (i : ι) (hi : i ∈ live) :
+      p.eval k i = v.bind step := by
+    rw [classifiedProgram_eval, show test i = some (!stop) from hi]
+    have call (next : Option ι) (h : next.bind test = some (!stop)) : next.bind k = v := by
+      cases next with
+      | none => contradiction
+      | some j => exact same j h
+    rw [call _ (left i hi), call _ (right i hi)]
+    cases v with
+    | none =>
+      cases stop <;> cases first <;> cases sr <;> cases se <;>
+        simp [classifiedCalls, Binding.conditionalValue, branchSum, callWithScale, scale_none_right, add_none_left]
+    | some d => cases stop <;> rfl
+  rw [functionValue_program p _ body]
+  apply congrArg some
+  funext x
+  change programValueAt p x = returnChoice stop (test x) (seed x) (fixedValue (some step))
+  cases hx : test x with
+  | none =>
+    have missing (k) : p.eval k x = none := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
+    cases stop <;> exact (ForwardTrace.stop missing).value
+  | some side =>
+    by_cases done : side = stop
+    · subst side
+      have returned (k) : p.eval k x = seed x := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
+      cases stop <;> exact (ForwardTrace.stop returned).value
+    · have other : side = !stop := by cases side <;> cases stop <;> simp_all
+      subst side
+      have empty := programValueAt_of_strict_on p live (fun k h i hi => uniform k none h i hi) hx
+      have result := empty.trans (kernelValueAt_uniform_on _ step live uniform hx)
+      cases stop <;> exact result
+
+/-- A pair of captured destinations is a constant transition on the live class. -/
 theorem functionValue_closed_calls (stop first sr se : Bool) (test : ι → Option Bool) (a b : Option ι)
     (seed : ι → Option (D α)) (r q : Option ℝ) (f : (ι → Option (D α)) → ι → Option (D α))
     (source : ∀ k x, f k x = classifiedCalls stop first sr se (test x) (seed x) r q (a.bind k) (b.bind k))
     (left : a.bind test = some (!stop)) (right : b.bind test = some (!stop)) :
     functionValue (some (fun k => some (f k))) = some (fun x => returnChoice stop (test x) (seed x)
-      (fixedValue (some (fun d => branchSum first (callWithScale sr r (some d)) (callWithScale se q (some d)))))) := by
-  cases a with
-  | none => contradiction
-  | some a =>
-    cases b with
-    | none => contradiction
-    | some b =>
-      let p := classifiedProgram stop first sr se test (fun _ => some a) (fun _ => some b) seed r q
-      let live := {i | test i = some (!stop)}
-      let step (d : D α) := branchSum first (callWithScale sr r (some d)) (callWithScale se q (some d))
-      have body (k) : some (f k) = some (fun x => p.eval k x) :=
-        congrArg some (funext fun x => (source k x).trans
-          (classifiedProgram_eval stop first sr se test (fun _ => some a) (fun _ => some b) seed r q k x).symm)
-      have uniform (k) (v : Option (D α)) (same : ∀ i ∈ live, k i = v) (i : ι) (hi : i ∈ live) :
-          p.eval k i = v.bind step := by
-        rw [classifiedProgram_eval, show test i = some (!stop) from hi]
-        simp only [Option.some_bind, same a left, same b right]
-        cases v with
-        | none =>
-          cases stop <;> cases first <;> cases sr <;> cases se <;>
-            simp [classifiedCalls, Binding.conditionalValue, branchSum, callWithScale, scale_none_right, add_none_left]
-        | some d => cases stop <;> rfl
-      rw [functionValue_program p _ body]
-      apply congrArg some
-      funext x
-      change programValueAt p x = returnChoice stop (test x) (seed x) (fixedValue (some step))
-      cases hx : test x with
-      | none =>
-        have missing (k) : p.eval k x = none := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
-        cases stop <;> exact (ForwardTrace.stop missing).value
-      | some side =>
-        by_cases done : side = stop
-        · subst side
-          have returned (k) : p.eval k x = seed x := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
-          cases stop <;> exact (ForwardTrace.stop returned).value
-        · have other : side = !stop := by cases side <;> cases stop <;> simp_all
-          subst side
-          have empty := programValueAt_of_strict_on p live (fun k h i hi => uniform k none h i hi) hx
-          have result := empty.trans (kernelValueAt_uniform_on _ step live uniform hx)
-          cases stop <;> exact result
+      (fixedValue (some (fun d => branchSum first (callWithScale sr r (some d)) (callWithScale se q (some d)))))) :=
+  functionValue_closed_transitions stop first sr se test (fun _ => a) (fun _ => b) seed r q f source
+    (fun _ _ => left) (fun _ _ => right)
 
 end QSym.Distribution.Atomic

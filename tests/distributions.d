@@ -4032,6 +4032,16 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("MovingClosedNext","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))(6))","ℝ","0"),
+	Case("MovingClosedFunction","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else 0"),
+	Case("MovingClosedDirectReturn","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))(0)","Distribution(ℝ)","δ((0:ℝ))"),
+	Case("MovingClosedReverse","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≠0 then addD(scaleD(3,f(7)),scaleD(2,f(2*n))) else δ((n:ℝ)))(6))","ℝ","0"),
+	Case("MovingClosedGuard","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n+1))),f(7)))(6))","ℝ","0"),
+	Case("MovingClosedMissingProbe","massD(weightD(λ(y:ℝ).undefined(ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))(8)))","ℝ","0"),
+	Case("MovingClosedRealLive","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then Λy. [y≠n]·λ[y] else addD(scaleD(2,f(n)),scaleD(3,f((-3:ℝ)))))((-8:ℝ)))","ℝ","0"),
+	Case("MovingClosedMissingClass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then Λy. [y≠n]·λ[y] else addD(scaleD(2,f(n)),scaleD(3,f((-3:ℝ)))))((0:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("MovingClosedChartHole","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then Λy. [y≠n]·λ[y] else addD(scaleD(2,f(n)),scaleD(3,f((-3:ℝ)))))((2:ℝ)),2)","ℝ","0"),
+	Case("MovingClosedCrosses","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(3,f(7))))(6))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else (scaleD((2:ℝ),f(n sub 1)))[x]+(scaleD((3:ℝ),f(7)))[x])(6))[x]"),
 	Case("ClosedBranchBareMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(f(8),f(9)))(1234))","ℝ","0"),
 	Case("ClosedBranchBareValue","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(f(8),f(9)))(1234)","Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("ClosedBranchTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(f(8),f(9)))(2)","Distribution(ℝ)","δ((2:ℝ))"),
@@ -4096,7 +4106,7 @@ private Case[] cases(){
 	Case("ClassifiedTerminalHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then Λx. [x≠0]·λ[x] else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(0),0)","ℝ","0"),
 	Case("ClassifiedBalanced","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(n),f(0)))(9)))","ℝ","0"),
 	Case("ClassifiedMissingProbe","massD(weightD(λ(y:ℝ).guard(y≠1,(0:ℝ)),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(n),f(0)))(9)))","ℝ","undefined(ℝ)"),
-	Case("ClassifiedWrongEndpoint","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f(1)))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(f(1))[x])(9))[x]"),
+	Case("ClassifiedWrongEndpoint","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f(1)))(9))","ℝ","0"),
 	Case("BranchUnitMass","massD((μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(false))","ℝ","2"),
 	Case("BranchUnitValue","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(false)","Distribution(ℝ)","Λ(x:ℝ). 2·δ(7)[x]"),
 	Case("BranchUnitStopped","(μ(f:𝔹→Distribution(ℝ)).λ(s:𝔹).if s then δ((7:ℝ)) else addD(scaleD(1/2,f(false)),f(true)))(true)","Distribution(ℝ)","δ((7:ℝ))"),
@@ -4879,6 +4889,10 @@ private void run(string directory){
 			enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name);
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name.indexOf("MovingClosed")==0||c.name=="ClassifiedWrongEndpoint"){
+			bool closed=certificate.indexOf("Distribution.Atomic.functionValue_closed_transitions ")>=0;
+			enforce(closed==(c.name!="MovingClosedCrosses"),c.name~" preservation of the live class");
+		}
 		if(c.name.indexOf("ClosedBranch")==0||c.name=="CapturedPairBothLive"){
 			bool finite=c.name=="ClosedBranchMissingRate"||c.name=="ClosedBranchTerminalMissingRate";
 			bool closed=certificate.indexOf("Distribution.Atomic.functionValue_closed_calls ")>=0;
