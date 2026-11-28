@@ -7703,14 +7703,23 @@ final class Bindings{
 			auto stop=scalar(outer,arena.boolean(row.stop)),endpoint=apply(test,fields.last);
 			if(!matchesForward(endpoint,stop)) return miss;
 			uint[] lift; foreach(i;0..this.depth(outer)) lift~=i+1;
-			auto done=scalar(state,arena.boolean(row.stop)),after=apply(rename(test,state,lift),fields.retry);
-			auto expected=sequence(fields.retry,done);
+			auto done=scalar(state,arena.boolean(row.stop)),classifier=rename(test,state,lift);
 			BoundTerm onLive(BoundTerm x){ return conditional(fields.test,row.stop?done:x,row.stop?x:done); }
-			auto actual=lambda(after),wanted=lambda(expected),normal=tryForward(wanted);
-			bool restricted=normal==uint.max||!matchesForward(actual,at(normal));
-			if(restricted){
+			BoundTerm actual,wanted; bool restricted;
+			bool terminalClass(BoundTerm step){
+				auto after=apply(classifier,step),expected=sequence(step,done);
+				actual=lambda(after); wanted=lambda(expected);
+				auto normal=tryForward(wanted);
+				restricted=normal==uint.max||!matchesForward(actual,at(normal));
+				if(!restricted) return true;
 				actual=lambda(onLive(after)); wanted=lambda(onLive(expected)); normal=tryForward(wanted);
-				if(normal==uint.max||!matchesForward(actual,at(normal))) return miss;
+				return normal!=uint.max&&matchesForward(actual,at(normal));
+			}
+			auto step=fields.retry;
+			while(!terminalClass(step)){
+				auto filter=node(step);
+				if(filter.op!=BoundOp.guard&&filter.op!=BoundOp.sequence) return miss;
+				step=at(filter.b);
 			}
 			auto left=visit(actual,depth+1),right=visit(wanted,depth+1);
 			if(left.output!=right.output) return miss;
@@ -20404,8 +20413,19 @@ final class Bindings{
 					auto flags=flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max);
 					if(finite){
 						auto same="(congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(p.right)~" ξ ρ)) x)";
-						auto left=p.extra?" (fun x h => Distribution.Atomic.successor_agreement_on_retry"~flag(row.stop)~" _ _ _ "~same~" h)":" (fun x _ => "~same~")";
 						auto last=value(fields.last),test=state(fields.test);
+						auto base=p.extra?"(Distribution.Atomic.successor_agreement_on_retry"~flag(row.stop)~" _ _ _ "~same~" h)":same;
+						auto lhs=nodes[nodes[result.proofs[p.right].from].a];
+						auto compared=p.extra?nodes[row.stop?lhs.c:lhs.b]:lhs;
+						enforce(compared.op==BoundOp.apply);
+						string field(uint id){return " ("~name(id)~".evalDirect ξ "~stateEnv(fn,"ρ")~")";}
+						string throughFilters(uint id){
+							if(id==compared.b) return base;
+							auto filter=nodes[id]; enforce(filter.op==BoundOp.guard||filter.op==BoundOp.sequence);
+							auto law=filter.op==BoundOp.guard?"terminal_class_guard":"terminal_class_seq";
+							return "(Distribution.Atomic."~law~field(filter.a)~field(filter.b)~test~flag(row.stop)~" "~throughFilters(filter.b)~")";
+						}
+						auto left=(p.extra?" (fun x h => ":" (fun x _ => ")~throughFilters(fields.retry.id)~")";
 						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_terminal_transitions"~flags~test~
 							state(fields.retry)~" (fun _ =>"~last~")"~state(forwardTransition(fn,row.seed))~value(fields.rate)~
 							value(fields.weight)~body(fn)~" (fun _ _ => rfl)"~left~" (fun _ _ => Distribution.Atomic.terminal_class_of_landing"~
