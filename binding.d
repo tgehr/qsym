@@ -46,7 +46,7 @@ private enum BindingRule:ushort{
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionScaleUndefined,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
-	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionCriticalGraph,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
+	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionCriticalGraph,distributionPolynomialDensity,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
@@ -4586,10 +4586,7 @@ final class Bindings{
 		if(test.exhausted||!integralCutPoints(arena,test.output,arg,candidates)) return false;
 		foreach(a;candidates){
 			while(p.length>1&&polynomialAt(p,a).zero){
-				auto quotient=new Rational[](p.length-1);
-				quotient[$-1]=p[$-1];
-				foreach_reverse(i;1..quotient.length) quotient[i-1]=p[i]+a*quotient[i];
-				p=quotient; roots~=a;
+				p=divideLinear(p,a); roots~=a;
 			}
 		}
 		return p.length==1;
@@ -4943,6 +4940,123 @@ final class Bindings{
 			a=b; b=r;
 		}
 		return false;
+	}
+	// Divide out a verified linear factor, with the coefficients in ascending order.
+	private static Rational[] divideLinear(Rational[] p,Rational root){
+		auto quotient=new Rational[](p.length-1);
+		quotient[$-1]=p[$-1];
+		foreach_reverse(i;1..quotient.length) quotient[i-1]=p[i]+root*quotient[i];
+		return quotient;
+	}
+	private struct PolynomialLevel{
+		Rational target,centre;
+		Rational[] polynomial,level,roots,remainder;
+		bool negative;
+	}
+	// A complete list of rational preimages, with multiplicity. The residual
+	// polynomial must have a strict sign on the entire real line.
+	private bool polynomialLevel(uint body,BoundTerm query,out PolynomialLevel level){
+		import std.algorithm:sort;
+		Rational target; Term t; Rational[] p;
+		if(!closedRational(query,target,t)||!axisPolynomial(body,p)) return false;
+		while(p.length&&p[$-1].zero) --p.length;
+		if(p.length<2||p.length>17||target.words>128) return false;
+		level.target=target; level.polynomial=p;
+		p=p.dup; p[0]=p[0]-target; level.level=p.dup;
+		void removeRoot(Rational root){
+			if(root.words>128) return;
+			while(p.length>1&&polynomialAt(p,root).zero){
+				level.roots~=root;
+				p=divideLinear(p,root);
+			}
+		}
+		void elementaryRoots(Rational[] a){
+			if(a.length==2) removeRoot(-a[0]/a[1]);
+			if(a.length!=3) return;
+			auto mid=-a[1]/(Rational(2)*a[2]); Rational radius;
+			if(rationalImage(CoordinateChange.sqrt,mid*mid-a[0]/a[2],radius)){
+				removeRoot(mid-radius); removeRoot(mid+radius);
+			}
+		}
+		bool[uint] seen;
+		void inspect(uint id){
+			if(p.length<=1||id in seen) return;
+			seen[id]=true;
+			auto n=nodes[id];
+			if(n.op!=BoundOp.primitive) return;
+			Rational[] a;
+			if(axisPolynomial(id,a)&&a.length>=2&&a.length<=3&&!a[$-1].zero) elementaryRoots(a);
+			inspect(n.a); if(n.b!=uint.max) inspect(n.b);
+		}
+		removeRoot(Rational(0)); inspect(body); elementaryRoots(p);
+		// Clear denominators for the rational root theorem. Large integers can
+		// still be handled by factors in the input or the exact quadratic case.
+		if(p.length>3){
+			BigInt den=1;
+			foreach(c;p){
+				den*=Rational(den,c.denominator).denominator;
+				if(den.uintLength>128) return false;
+			}
+			long[] divisors(Rational c){
+				auto n=c.numerator*(den/c.denominator);
+				if(n<0) n=-n;
+				if(n>65536||n==0) return null;
+				auto value=n.toLong(); long[] ds;
+				for(long k=1;k*k<=value;++k) if(value%k==0){
+					ds~=k; if(k*k!=value) ds~=value/k;
+				}
+				return ds;
+			}
+			auto numerators=divisors(p[0]),denominators=divisors(p[$-1]);
+			foreach(a;numerators){
+				if(p.length<=3) break;
+				foreach(b;denominators){
+					if(p.length<=3) break;
+					auto r=Rational(a)/Rational(b); removeRoot(r); removeRoot(-r);
+				}
+			}
+			elementaryRoots(p);
+		}
+		if(!level.roots.length||p.length%2==0) return false;
+		level.negative=p[$-1]<Rational(0);
+		level.centre=p.length==1?Rational(0):-p[$-2]/(Rational(cast(long)p.length-1)*p[$-1]);
+		if(level.centre.words>128) return false;
+		auto shifted=polyTranslate(p,level.centre);
+		foreach(i,c;shifted){
+			if(c.words>128) return false;
+			if(level.negative) c=-c;
+			if(i==0?c<=Rational(0):i%2?!c.zero:c<Rational(0)) return false;
+		}
+		sort(level.roots);
+		level.remainder=p;
+		return true;
+	}
+	// Build the same masked sum for the ordinary simplifier and its certificate.
+	private BoundTerm polynomialDensity(PolynomialLevel level,uint selector,out string evaluation,SourceCertificates cert=null){
+		enum ns="Distribution.GraphFibre.RationalLevel.";
+		auto ctx=context(at(selector)),zero=arena.real_(0),sum=scalar(ctx,zero);
+		auto derivative=derivativeCoefficients(level.polynomial);
+		string tail,pred,slopes;
+		if(cert !is null){
+			slopes=cert.slopeVector(level.polynomial,derivative);
+			pred=cert.functionAt(nodes[selector].a);
+			tail="("~ns~"sumNil "~cert.qs(level.polynomial)~" "~pred~")";
+		}
+		foreach_reverse(i,root;level.roots){
+			if(i+1<level.roots.length&&level.roots[i+1]==root) continue;
+			auto slope=polynomialAt(derivative,root),weight=slope.zero?Rational(0):Rational(1)/(slope<Rational(0)?-slope:slope);
+			auto point=scalar(ctx,arena.real_(root)),jac=slope.zero?bottom(ctx,scalarType(Sort.real_)):scalar(ctx,arena.real_(weight));
+			auto mask=primitive(arena.mask(arena.boolean(false),zero),[apply(at(selector),point),jac]);
+			sum=primitive(arena.add(zero,zero,true),[mask,sum]);
+			if(cert !is null){
+				auto j=slope.zero?ns~"singular":"("~ns~"regular "~cert.q(slope)~" "~cert.q(weight)~" ("~name(jac.id)~
+					".eval ξ ρ) (of_decide_eq_true rfl) rfl "~cert.closedProof(jac,weight)~")";
+				tail="("~ns~"sumCons "~cert.slopeAt(derivative,root,slope,slopes)~" ("~name(point.id)~
+					".eval ξ ρ) "~cert.closedProof(point,root)~" "~j~" "~tail~")";
+			}
+		}
+		evaluation=tail;
+		return sum;
 	}
 	private bool graphOperands(BoundNode observer,out uint map,out uint predicate){
 		predicate=uint.max;
@@ -16577,6 +16691,11 @@ final class Bindings{
 					polynomialCritical(body,observedPredicate==uint.max?uint.max:nodes[observedPredicate].a,point,root)){
 					next=bottom(ctx,type(t)); rule=BindingRule.distributionCriticalGraph; extra=arena.real_(root).id;
 				}
+				PolynomialLevel level;
+				if(next==BoundTerm.init&&current.op==BoundOp.distributionDensityAt&&nodes[observedPredicate].op==BoundOp.lambda&&
+					polynomialLevel(body,point,level)){
+					string unused; next=polynomialDensity(level,observedPredicate,unused); rule=BindingRule.distributionPolynomialDensity;
+				}
 			}
 			if(next==BoundTerm.init&&(current.op==BoundOp.distributionMass||current.op==BoundOp.distributionDensityAt)){
 				bool mass=current.op==BoundOp.distributionMass;
@@ -17072,6 +17191,65 @@ final class Bindings{
 			parent=constantFamily?nodes[body].context:contexts[nodes[body].context].parent;
 		}
 		static string q(Rational v){return v.denominator==1?"("~to!string(v.numerator)~" : ℚ)":"(("~to!string(v.numerator)~") / ("~to!string(v.denominator)~") : ℚ)";}
+		static string qs(Rational[] coefficients){
+			string[] literals; foreach(c;coefficients) literals~=q(c);
+			return "["~literals.join(", ")~"]";
+		}
+		// State the normalized coefficients at each node. A downstream conversion
+		// then checks one polynomial operation without expanding its ancestors.
+		string polynomialCoefficients(uint body){
+			enum ns="Distribution.GraphFibre.RationalLevel.";
+			string[uint] seen;
+			string visit(uint id){
+				if(auto cached=id in seen) return *cached;
+				Rational[] coefficients; enforce(axisPolynomial(id,coefficients));
+				while(coefficients.length>1&&coefficients[$-1].zero) --coefficients.length;
+				auto row=qs(coefficients),n=nodes[id]; string law;
+				if(n.op==BoundOp.variable||!depends(at(id),0)){
+					law=pieceRaw(id,everywhere,"",Rational(0)).proof;
+				}else{
+					auto op=arena.view(arena.at(n.data)),a=visit(n.a);
+					law=op.op==Op.pow?app("polynomial_pow",to!string(op.value)~" "~a):
+						app(op.op==Op.add?"polynomial_add":"polynomial_mul",a~" "~visit(n.b));
+					law="("~ns~"coefficients "~row~" "~law~" rfl)";
+				}
+				auto ref_=save("Distribution.StepSource.PolynomialOn "~everywhere~" "~functionAt(id)~" "~row,law);
+				seen[id]=ref_; return ref_;
+			}
+			return visit(body);
+		}
+		string slopeVector(Rational[] coefficients,Rational[] derivative){
+			enum ns="Distribution.GraphFibre.RationalLevel.";
+			auto rows=qs(coefficients)~" "~qs(derivative);
+			return save(ns~"Slopes "~rows,ns~"slopes "~rows~" rfl");
+		}
+		string slopeAt(Rational[] derivative,Rational point,Rational slope,string vector){
+			enum ns="Distribution.GraphFibre.RationalLevel.";
+			Rational t; string tail="(rfl : Distribution.StepSource.polyEvalQ [] "~q(point)~" = 0)";
+			foreach_reverse(i,c;derivative){
+				auto v=c+point*t;
+				auto claim="Distribution.StepSource.polyEvalQ "~qs(derivative[i..$])~" "~q(point)~" = "~q(v);
+				tail=save(claim,ns~"horner "~q(c)~" "~q(point)~" "~q(t)~" "~q(v)~" rfl "~tail);
+				t=v;
+			}
+			enforce(t==slope);
+			return "("~ns~"slopeAt "~q(point)~" "~q(slope)~" "~vector~" "~tail~")";
+		}
+		string rootCover(PolynomialLevel level){
+			enum ns="Distribution.GraphFibre.RationalLevel.";
+			auto p=level.level; Rational[][] factors;
+			foreach(root;level.roots){ factors~=p; p=divideLinear(p,root); }
+			enforce(p==level.remainder,"inconsistent rational factorization");
+			auto tail=save(ns~"Zeros "~qs(p)~" []",ns~"empty "~qs(p)~(level.negative?" true ":" false ")~q(level.centre)~" rfl");
+			Rational[] distinct;
+			foreach_reverse(i,root;level.roots){
+				bool repeated=distinct.length!=0&&distinct[0]==root;
+				if(!repeated) distinct=[root]~distinct;
+				tail=save(ns~"Zeros "~qs(factors[i])~" "~qs(distinct),ns~(repeated?"repeatRoot":"factor")~
+					" (p := "~qs(factors[i])~") "~q(root)~" "~tail~" rfl");
+			}
+			return "("~ns~"cover (p := "~qs(level.polynomial)~") "~q(level.target)~" "~tail~" rfl (of_decide_eq_true rfl))";
+		}
 		string app(string lemma,string args){return "(Distribution.StepSource."~lemma~" "~args~")";}
 		string atPoint(uint id,Rational point){
 			if(constantFamily) return "("~name(id)~".eval ξ ρ)";
@@ -19374,6 +19552,17 @@ final class Bindings{
 				" ("~name(obs.b)~".eval ξ ρ) "~witness~" "~coefficient.closedProof(at(obs.b),b)~active);
 			stepNumerics~=c.numericTerms~coefficient.numericTerms; stepDeclarations~=c.declarations~coefficient.declarations;
 			proofRoots~=c.roots~coefficient.roots;
+		}
+		Table!(uint,string) polynomialDensities;
+		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionPolynomialDensity){
+			auto n=nodes[p.from],g=nodes[n.a],body=nodes[g.b].a;
+			PolynomialLevel level; enforce(polynomialLevel(body,at(n.b),level));
+			auto c=new SourceCertificates("level"~to!string(i)~"_",body),source=c.polynomialCoefficients(body);
+			auto cover=c.rootCover(level); string evaluation;
+			enforce(polynomialDensity(level,g.a,evaluation,c).id==p.to);
+			polynomialDensities.set(cast(uint)i,"Distribution.GraphFibre.RationalLevel.density "~c.functionAt(nodes[g.a].a)~
+				" ("~name(n.b)~".eval ξ ρ) "~source~" "~c.closedProof(at(n.b),level.target)~" "~cover~" "~evaluation);
+			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
 		}
 		Table!(uint,string) missingOutputs;
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionMissingOutput){
@@ -23151,6 +23340,8 @@ final class Bindings{
 					auto sum=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre.Coordinates.density_add_weight ("~name(sum.a)~".eval ξ ρ) "~realBody(nodes[sum.b].a)~" ("~name(n.b)~".eval ξ ρ))"; break;
 				}
+				case BindingRule.distributionPolynomialDensity:
+					proof=".ofEq (fun ξ ρ => "~polynomialDensities.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionCriticalGraph:
 					proof=".ofEq (fun ξ ρ => "~criticalGraphs.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionOutsideGraph:

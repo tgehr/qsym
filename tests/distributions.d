@@ -4385,6 +4385,25 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("RationalLevelExcludedAll","densityAtD(pushforwardOnD(λ(x:ℝ).2<x,λ(x:ℝ).x^2*(x-1)+7),7)","ℝ","0"),
+	Case("RationalLevelAllRegular","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(x+2)*x*(x-1)+4),4)","ℝ","1"),
+	Case("RationalLevelRightRegular","densityAtD(pushforwardOnD(λ(x:ℝ).0<x,λ(x:ℝ).(x+2)*x*(x-1)+4),4)","ℝ","1/3"),
+	Case("RationalLevelMiddleRegular","densityAtD(pushforwardOnD(λ(x:ℝ).x=0,λ(x:ℝ).(x+2)*x*(x-1)+4),4)","ℝ","1/2"),
+	Case("RationalLevelPuncture","λ(a:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).a<x,λ(x:ℝ).x^2*(x-1)+7),7)","ℝ→ℝ","λ(a:ℝ). [a<0]·(undefined(ℝ))+[a<1]"),
+	Case("RationalLevelOpaque","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).p(x),λ(x:ℝ).(x+2)*x*(x-1)+4),4)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). [p(-2)]·(1/6)+[p(0)]·(1/2)+[p(1)]·(1/3)"),
+	Case("RationalLevelUndefinedPredicate","densityAtD(pushforwardOnD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).(x+2)*x*(x-1)+4),4)","ℝ","undefined(ℝ)"),
+	Case("RationalLevelFractional","densityAtD(pushforwardOnD(λ(x:ℝ).x<2,λ(x:ℝ).(3*x-7)^2*(x-1)*(x^2+1)+9),9)","ℝ","1/32"),
+	Case("RationalLevelResidualPositive","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(x^2+1)*(x+2)*(x-1)+5),5)","ℝ","7/30"),
+	Case("RationalLevelResidualNegative","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).-(x^2+1)*(x+2)*(x-1)+5),5)","ℝ","7/30"),
+	Case("RationalLevelCenteredPositive","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).((x-3)^2+2)*(x+2)*(x-1)+5),5)","ℝ","11/162"),
+	Case("RationalLevelUncovered","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(x^2-2)*x+4),4)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1·(x1^2-2)+4)[x])//λ[x])((4:ℝ))"),
+	Case("RationalLevelNegativeSlope","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(x+2)*(x-2)*(x^2+1)+5),5)","ℝ","1/10"),
+	Case("RationalLevelExpanded","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3-6*x^2+11*x-6),0)","ℝ","2"),
+	Case("RationalLevelBoundary","densityAtD(pushforwardOnD(λ(x:ℝ).x≠0,λ(x:ℝ).x^4+x^2+2),2)","ℝ","0"),
+	Case("RationalLevelZeroScale","densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).0<x,λ(x:ℝ).x^2*(x-1)+7)),7)","ℝ","0"),
+	Case("RationalLevelDegreeSixteen","densityAtD(pushforwardOnD(λ(x:ℝ).x<2,λ(x:ℝ).(3*x-7)^15*(x-1)+1),1)","ℝ","1/1073741824"),
+	Case("RationalLevelManyRoots","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(x+4)*(x+3)*(x+2)*(x+1)*x*(x-1)*(x-2)*(x-3)*(x-4)+1),1)","ℝ","2/315"),
+	Case("RationalLevelSurface","(λ(y:ℝ).(∫dx λ[x]·δ(x^2*(x-1)+7)[y]·[0<x])//λ[y])(7)","ℝ","1"),
 	Case("MissingGraphOperandPushLeft","pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("MissingGraphOperandPushRight","pushforwardOnD(λ(x:ℝ).true,undefined(ℝ→ℝ))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("MissingGraphOperandNatural","pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).(2:ℕ))","Distribution(ℕ)","undefined(Distribution(ℕ))"),
@@ -4417,13 +4436,13 @@ private Case[] cases(){
 	Case("CriticalGraphFractional","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9),9)","ℝ","undefined(ℝ)"),
 	Case("CriticalGraphSecondRoot","densityAtD(pushforwardOnD(λ(x:ℝ).1<x,λ(x:ℝ).((x+2)*(x-3))^2+1),1)","ℝ","undefined(ℝ)"),
 	Case("CriticalGraphFirstRoot","densityAtD(pushforwardOnD(λ(x:ℝ).x<0,λ(x:ℝ).((x+2)*(x-3))^2+1),1)","ℝ","undefined(ℝ)"),
-	Case("CriticalGraphBothExcluded","densityAtD(pushforwardOnD(λ(x:ℝ).5<x,λ(x:ℝ).((x+2)*(x-3))^2+1),1)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ((x1-3)^2·(x1+2)^2+1)[x]·[5<x1])//λ[x])((1:ℝ))"),
+	Case("CriticalGraphBothExcluded","densityAtD(pushforwardOnD(λ(x:ℝ).5<x,λ(x:ℝ).((x+2)*(x-3))^2+1),1)","ℝ","0"),
 	Case("CriticalGraphRegularCompanion","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^2*(x-1)+7),7)","ℝ","undefined(ℝ)"),
-	Case("CriticalGraphCriticalExcluded","densityAtD(pushforwardOnD(λ(x:ℝ).0<x,λ(x:ℝ).x^2*(x-1)+7),7)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ((x1-1)·x1^2+7)[x]·[0<x1])//λ[x])((7:ℝ))"),
+	Case("CriticalGraphCriticalExcluded","densityAtD(pushforwardOnD(λ(x:ℝ).0<x,λ(x:ℝ).x^2*(x-1)+7),7)","ℝ","1"),
 	Case("CriticalGraphMissingAtRoot","densityAtD(pushforwardOnD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x^4+x^2+2),2)","ℝ","undefined(ℝ)"),
 	Case("CriticalGraphFractionalTarget","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).(2*x+5)^6+2/3),2/3)","ℝ","undefined(ℝ)"),
 	Case("CriticalGraphConstantWindow","densityAtD(pushforwardOnD(λ(x:ℝ).2<x∧x<3,λ(x:ℝ).(3:ℝ)),3)","ℝ","undefined(ℝ)"),
-	Case("CriticalGraphZeroWeight","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).x^4+x^2+2),2)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1^4+x1^2+2)[x]·[false])//λ[x])((2:ℝ))"),
+	Case("CriticalGraphZeroWeight","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).x^4+x^2+2),2)","ℝ","0"),
 	Case("CriticalGraphNonPolynomial","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x)^2),0)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1)^2)[x])//λ[x])((0:ℝ))"),
 	Case("CriticalGraphRepeatedMixed","(λ(y:ℝ).(∫dx λ[x]·δ((3*x-7)^2*(x^3+x+4)+9)[y])//λ[y])(9)","ℝ","undefined(ℝ)"),
 	Case("CriticalGraphScaledZero","densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2)),2)","ℝ","undefined(ℝ)"),
@@ -5507,6 +5526,9 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="RationalLevelOpaque"||c.name=="RationalLevelUncovered"||c.name=="RationalLevelDegreeSixteen"||
+			c.name=="CriticalGraphCriticalExcluded"||c.name=="CriticalGraphBothExcluded")
+			enforce((certificate.indexOf("RationalLevel.density ")>=0)==(c.name!="RationalLevelUncovered"),c.name);
 		if(c.name=="MissingGraphOperandNaturalRight"||c.name=="MissingGraphOperandMassRight"||c.name=="BranchedFibreMissing")
 			enforce(certificate.indexOf("GraphFibre.absentArgument ")>=0,c.name);
 		if(c.name=="MissingGraphOperandPresentMask") enforce(certificate.indexOf("Binding.defined_binary_constructor ")>=0,c.name);
