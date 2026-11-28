@@ -4877,6 +4877,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="ObservedBranchBalanced"||c.name=="ObservedBranchBind"||c.name=="ObservedBranchBothParameters")
 			enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name);
+		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
+			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
 		if(c.name.indexOf("ClosedBranch")==0||c.name=="CapturedPairBothLive"){
 			bool finite=c.name=="ClosedBranchMissingRate"||c.name=="ClosedBranchTerminalMissingRate";
 			bool closed=certificate.indexOf("Distribution.Atomic.functionValue_closed_calls ")>=0;

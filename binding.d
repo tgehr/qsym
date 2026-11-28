@@ -20347,36 +20347,36 @@ final class Bindings{
 					bool closed=p.rule==BindingRule.distributionClosedCalls;
 					auto fn=at(nodes[n.a].a),checks=closed?ClassifiedChecks.init:result.classifiedChecks[p.extra];
 					ClassifiedRetry row; enforce(classifiedRetry(fn,row,checks.reversed)); auto fields=classifiedFields(fn,row);
-					string value(BoundTerm t){return " ("~name(t.id)~".eval ξ ρ)";}
+					string value(BoundTerm t){return " ("~name(t.id)~".evalDirect ξ ρ)";}
 					string stateEnv(BoundTerm fn,string tail){
 						auto a=leanType(pool.view(type(fn)).fields[0]);
 						return "(Binding.Env.cons (a := "~a~") (some x) "~tail~")";
 					}
 					string body(BoundTerm fn){
 						auto env=stateEnv(fn,"(Binding.Env.cons (a := "~leanType(type(fn))~") (some k) ρ)");
-						return " (fun k x => "~name(node(fn).a)~".eval ξ "~env~")";
+						return " (fun k x => "~name(node(fn).a)~".evalDirect ξ "~env~")";
 					}
 					string flag(bool b){return b?" true":" false";}
-					string state(BoundTerm t){return " (fun x => "~name(t.id)~".eval ξ "~stateEnv(fn,"ρ")~")";}
+					string state(BoundTerm t){return " (fun x => "~name(t.id)~".evalDirect ξ "~stateEnv(fn,"ρ")~")";}
 					auto flags=flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max);
 					if(closed){
-						proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_closed_calls"~flags~state(fields.test)~
+						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_closed_calls"~flags~state(fields.test)~
 							value(uniformCapture(fn,row.retry))~value(fields.last)~state(forwardTransition(fn,row.seed))~
-							value(fields.rate)~value(fields.weight)~body(fn)~" (fun _ _ => rfl) (Binding.Reduction.sound "~
-							proofName(p.left)~" ξ ρ) (Binding.Reduction.sound "~proofName(p.right)~" ξ ρ))";
+							value(fields.rate)~value(fields.weight)~body(fn)~" (fun _ _ => rfl) (Binding.Reduction.soundDirect "~
+							proofName(p.left)~" ξ ρ) (Binding.Reduction.soundDirect "~proofName(p.right)~" ξ ρ))";
 						break;
 					}
 					auto small=at(nodes[nodes[checks.kernel].a].a),step=p.right==uint.max?" some":state(fields.retry);
 					string preserved=" (fun _ h => h)";
-					if(row.capturedRetry) preserved=" (fun _ _ => Binding.Reduction.sound "~proofName(p.right)~" ξ ρ)";
+					if(row.capturedRetry) preserved=" (fun _ _ => Binding.Reduction.soundDirect "~proofName(p.right)~" ξ ρ)";
 					else if(p.right!=uint.max){
-						string atState(uint proof){return "(congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(proof)~" ξ ρ)) x)";}
+						string atState(uint proof){return "(congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(proof)~" ξ ρ)) x)";}
 						auto equality=atState(p.right);
 						bool onBranch=nodes[nodes[result.proofs[p.right].from].a].op==BoundOp.conditional;
 						auto clean=onBranch?"(Distribution.Atomic.class_preserved_on_retry"~flag(row.stop)~" _ _ "~equality~" h)":equality~".trans h";
 						if(checks.guard!=uint.max){
 							auto guarded=node(fields.retry);
-							string field(uint id){return " ("~name(id)~".eval ξ "~stateEnv(fn,"ρ")~")";}
+							string field(uint id){return " ("~name(id)~".evalDirect ξ "~stateEnv(fn,"ρ")~")";}
 							clean="(Distribution.Atomic.classify_guard_on_retry"~flag(row.stop)~field(fields.test.id)~field(guarded.a)~
 								field(guarded.b)~state(fields.test)~" "~atState(checks.guard)~" h).trans ("~clean~")";
 						}
@@ -20386,10 +20386,10 @@ final class Bindings{
 					auto law=varies?"functionValue_classified_returns":"functionValue_classified_calls";
 					auto exit=varies?value(fields.last)~state(forwardTransition(fn,row.seed)):" (fun _ =>"~value(fields.last)~")";
 					auto sample=varies?at(result.proofs[checks.sample].to):fields.seed;
-					auto landing="Binding.Reduction.sound "~proofName(p.left)~" ξ ρ";
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic."~law~flags~
+					auto landing="Binding.Reduction.soundDirect "~proofName(p.left)~" ξ ρ";
+					proof=".ofDirect (fun ξ ρ => Distribution.Atomic."~law~flags~
 						state(fields.test)~step~exit~value(sample)~value(fields.rate)~value(fields.weight)~body(fn)~body(small)~
-						" (fun _ _ => rfl) (fun _ _ => rfl)"~preserved~(varies?" ("~landing~") (Binding.Reduction.sound "~proofName(checks.sample)~" ξ ρ)":
+						" (fun _ _ => rfl) (fun _ _ => rfl)"~preserved~(varies?" ("~landing~") (Binding.Reduction.soundDirect "~proofName(checks.sample)~" ξ ρ)":
 							" (fun _ _ => "~landing~")")~")";
 					break;
 				}
