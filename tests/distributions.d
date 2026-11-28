@@ -4385,6 +4385,21 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("MissingGraphOperandPushLeft","pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("MissingGraphOperandPushRight","pushforwardOnD(λ(x:ℝ).true,undefined(ℝ→ℝ))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("MissingGraphOperandNatural","pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).(2:ℕ))","Distribution(ℕ)","undefined(Distribution(ℕ))"),
+	Case("MissingGraphOperandNaturalRight","λ(p:ℝ→𝔹).pushforwardOnD(p,undefined(ℝ→ℕ))","(ℝ→𝔹)→Distribution(ℕ)","λ(p:ℝ→𝔹). undefined(Distribution(ℕ))"),
+	Case("MissingGraphOperandHigher","pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).λ(y:ℝ).x+y)","Distribution(ℝ→ℝ)","undefined(Distribution(ℝ→ℝ))"),
+	Case("MissingGraphOperandNested","pushforwardOnD(λ(x:ℝ).true,undefined(ℝ→Distribution(ℕ)))","Distribution(Distribution(ℕ))","undefined(Distribution(Distribution(ℕ)))"),
+	Case("MissingGraphOperandMaskLeft","maskedGraphD(undefined(ℝ→𝔹),λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9)","ℝ→Distribution(ℝ)","undefined(ℝ→Distribution(ℝ))"),
+	Case("MissingGraphOperandMaskRight","λ(p:ℝ→𝔹).maskedGraphD(p,undefined(ℝ→ℝ))","(ℝ→𝔹)→ℝ→Distribution(ℝ)","λ(p:ℝ→𝔹). undefined(ℝ→Distribution(ℝ))"),
+	Case("MissingGraphOperandFibreLeft","λ(y:ℝ).graphFibreD(undefined(ℝ→ℝ),y)","ℝ→Distribution(ℝ)","λ(y:ℝ). undefined(Distribution(ℝ))"),
+	Case("MissingGraphOperandFibreRight","λ(h:ℝ→ℝ).graphFibreD(h,undefined(ℝ))","(ℝ→ℝ)→Distribution(ℝ)","λ(h:ℝ→ℝ). undefined(Distribution(ℝ))"),
+	Case("MissingGraphOperandMassLeft","massD(graphFibreD(undefined(ℝ→ℝ),9))","ℝ","undefined(ℝ)"),
+	Case("MissingGraphOperandMassRight","massD(graphFibreD(λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9,undefined(ℝ)))","ℝ","undefined(ℝ)"),
+	Case("MissingGraphOperandDensityUnknown","λ(h:ℝ→ℝ).densityAtD(pushforwardOnD(undefined(ℝ→𝔹),h),0)","(ℝ→ℝ)→ℝ","λ(h:ℝ→ℝ). undefined(ℝ)"),
+	Case("MissingGraphOperandPresentMap","defined(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).undefined(ℝ)))","𝔹","true"),
+	Case("MissingGraphOperandPresentMask","defined(maskedGraphD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9))","𝔹","true"),
 	Case("GraphObserverEmptyFibre","graphFibreD(λ(x:ℝ).x^4+x^2+2,1)","Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("GraphObserverEmptyMarginal","massD(graphFibreD(λ(x:ℝ).x^4+x^2+2,1))","ℝ","0"),
 	Case("GraphObserverCriticalMarginal","massD(graphFibreD(λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9,9))","ℝ","undefined(ℝ)"),
@@ -4395,7 +4410,7 @@ private Case[] cases(){
 	Case("GraphObserverExcludedCritical","(maskedGraphD(λ(x:ℝ).x<0,λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9))(9)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). x<0,λ(x:ℝ). (x^3+x+4)·(3·x-7)^2+9)((9:ℝ)))[x]"),
 	Case("GraphObserverMissingAtRoot","(maskedGraphD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x^4+x^2+2))(2)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("GraphObserverIntegralMass","massD((maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).(3*x-7)^2*(x^3+x+4)+9))(9))","ℝ","undefined(ℝ)"),
-	Case("GraphObserverMissingPoint","graphFibreD(λ(x:ℝ).x^4+x^2+2,undefined(ℝ))","Distribution(ℝ)","Λ(x:ℝ). (graphFibreD(λ(x:ℝ). x^4+x^2+2,undefined(ℝ)))[x]"),
+	Case("GraphObserverMissingPoint","graphFibreD(λ(x:ℝ).x^4+x^2+2,undefined(ℝ))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("GraphObserverSurfaceCritical","(λ(y:ℝ).λ[x]·δ(x^4+x^2+2)[y]//λ[y])(2)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("GraphObserverSurfaceEmpty","(λ(y:ℝ).λ[x]·δ(x^4+x^2+2)[y]//λ[y])(1)","Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("CriticalGraphShifted","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4-4*x^3+6*x^2-4*x+2),1)","ℝ","undefined(ℝ)"),
@@ -5492,6 +5507,9 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="MissingGraphOperandNaturalRight"||c.name=="MissingGraphOperandMassRight"||c.name=="BranchedFibreMissing")
+			enforce(certificate.indexOf("GraphFibre.absentArgument ")>=0,c.name);
+		if(c.name=="MissingGraphOperandPresentMask") enforce(certificate.indexOf("Binding.defined_binary_constructor ")>=0,c.name);
 		if(c.name=="GraphObserverSurfaceCritical") enforce(certificate.indexOf("ValueAndDerivative.fibreCritical ")>=0,c.name);
 		if(c.name=="GraphObserverEmptyMasked") enforce(certificate.indexOf("GraphFibre.maskedOutsideDifference ")>=0,c.name);
 		if(c.name=="GraphObserverCriticalMarginal") enforce(certificate.indexOf("ValueAndDerivative.marginalCritical ")>=0,c.name);
@@ -5868,7 +5886,7 @@ private void run(string directory){
 			if(form=="PartialApplied") enforce(certificate.indexOf("Distribution.weight_none_left ")>=0,c.name);
 		}
 		if(c.name.indexOf("BranchedFibre")==0){
-			bool symbolic=c.name!="BranchedFibreAbsent"&&c.name!="BranchedFibreControl"&&c.name!="BranchedFibreFraction"&&
+			bool symbolic=c.name!="BranchedFibreMissing"&&c.name!="BranchedFibreAbsent"&&c.name!="BranchedFibreControl"&&c.name!="BranchedFibreFraction"&&
 				c.name!="BranchedFibreSumWeight"&&c.name!="BranchedFibreProductWeight";
 			enforce((certificate.indexOf("Quadratic.fibre_symbolic ")>=0)==symbolic,c.name);
 		}

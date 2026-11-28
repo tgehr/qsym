@@ -1884,12 +1884,16 @@ final class Bindings{
 			"a distribution fixed point requires an atomic retry, positive natural shift, or involution on each parameter branch");
 		return distribution(context(fn),BoundOp.distributionFixed,[fn]);
 	}
+	private bool strictGraph(BoundOp op){
+		return op==BoundOp.distributionPushforwardOn||op==BoundOp.distributionMaskedGraph||
+			op==BoundOp.distributionGraphFibre||op==BoundOp.distributionGraphMass;
+	}
 	private bool missingDistributionOperand(BoundNode n){
 		switch(n.op){
 			case BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,
 				BoundOp.distributionBind,BoundOp.distributionDensityAt:
 				return nodes[n.a].op==BoundOp.bottom||nodes[n.b].op==BoundOp.bottom;
-			default:return false;
+			default:return strictGraph(n.op)&&(nodes[n.a].op==BoundOp.bottom||nodes[n.b].op==BoundOp.bottom);
 		}
 	}
 	/// Follow the input of an observed chain of weight and bind operations.
@@ -14143,10 +14147,10 @@ final class Bindings{
 			if(active.get(t.id,false)){ exhausted=true; return Result(t.id,emit(BindingRule.refl,t.id,t.id)); }
 			active.set(t.id,true);
 			auto n=node(t); Result result;
-			// An absent weight or bind kernel determines the result even when the
-			// source distribution is expensive to normalize.
+			// A missing operator operand can decide a graph or observation before
+			// its source map or distribution is normalized.
 			if(steps<budget&&((n.op==BoundOp.distributionWeight||n.op==BoundOp.distributionScale)&&nodes[n.a].op==BoundOp.bottom||
-				n.op==BoundOp.distributionBind&&nodes[n.b].op==BoundOp.bottom)){
+				n.op==BoundOp.distributionBind&&nodes[n.b].op==BoundOp.bottom||strictGraph(n.op)&&missingDistributionOperand(n))){
 				auto missing=bottom(context(t),type(t)); ++steps;
 				auto proof=emit(BindingRule.distributionStrict,t.id,missing.id);
 				chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
@@ -16426,7 +16430,7 @@ final class Bindings{
 							next=defined(at(child.a)); rule=BindingRule.distributionDefinedCover;
 						}else if(child.op==BoundOp.distributionIntegral||child.op==BoundOp.distributionSum){
 							next=defined(at(child.a)); rule=BindingRule.distributionDefinedConstructor;
-						}else if(child.op==BoundOp.distributionPushforwardOn||child.op==BoundOp.distributionRadiusImage||
+						}else if(child.op==BoundOp.distributionPushforwardOn||child.op==BoundOp.distributionMaskedGraph||child.op==BoundOp.distributionRadiusImage||
 							child.op==BoundOp.distributionAdd||child.op==BoundOp.distributionScale){
 							next=both(defined(at(child.a)),defined(at(child.b))); rule=BindingRule.distributionDefinedConstructor;
 						}else if(child.op==BoundOp.distributionWeight||child.op==BoundOp.distributionBind){
@@ -22244,7 +22248,7 @@ final class Bindings{
 				case BindingRule.distributionDefinedConstructor:{
 					auto d=nodes[n.a],op=valueOperation(d);
 					string value(uint id){return " ("~name(id)~".eval ξ ρ)";}
-					if(d.op==BoundOp.distributionPushforwardOn||d.op==BoundOp.distributionRadiusImage||d.op==BoundOp.distributionAdd||d.op==BoundOp.distributionScale){
+					if(d.op==BoundOp.distributionPushforwardOn||d.op==BoundOp.distributionMaskedGraph||d.op==BoundOp.distributionRadiusImage||d.op==BoundOp.distributionAdd||d.op==BoundOp.distributionScale){
 						proof=".ofEq (fun ξ ρ => Binding.defined_binary_constructor "~op~" (fun _ => rfl) (fun _ => rfl) (fun _ _ => rfl)"~value(d.a)~value(d.b)~")";
 					}else{
 						auto argument=d.a;
@@ -22767,6 +22771,12 @@ final class Bindings{
 				}
 				case BindingRule.distributionStrict:{
 					bool left=nodes[n.a].op==BoundOp.bottom;
+					if(strictGraph(n.op)){
+						auto op=valueOperation(n);
+						proof=".ofEq (fun ξ ρ => Distribution.GraphFibre.absentArgument (fun v => "~op~
+							(left?" none v":" v none")~") rfl (fun _ => rfl) ("~name(left?n.b:n.a)~".eval ξ ρ))";
+						break;
+					}
 					string law;
 					switch(n.op){
 						case BoundOp.distributionAdd:law="add_none"; break;

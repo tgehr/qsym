@@ -7,6 +7,13 @@ noncomputable section
 namespace QSym.Distribution.GraphFibre
 open Set MeasureTheory
 
+/-- Discharge a missing graph operand for either possible state of its companion. -/
+theorem absentArgument (f : Option α → Option β) (absent : f none = none)
+    (present : ∀ x, f (some x) = none) (arg : Option α) : f arg = none := by
+  cases arg with
+  | none => exact absent
+  | some x => exact present x
+
 /-- A target outside a total measurable output has an empty regular fibre, even if the
 source predicate is partial. An absent predicate or query still propagates. -/
 theorem densityOutside (p : Option (ℝ → Option Bool)) (f : ℝ → Option ℝ) (q : Option ℝ)
