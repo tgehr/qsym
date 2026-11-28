@@ -1,5 +1,6 @@
 import QSym.DistributionStoppedKernel
 import QSym.DistributionUniformKernel
+import QSym.DistributionProjection
 import QSym.DistributionKernelEquivalence
 import QSym.DistributionDelayedObservation
 
@@ -15,18 +16,33 @@ def callWithScale (explicit : Bool) (r : Option ℝ) (d : Option (D α)) :=
 def branchSum (retryFirst : Bool) (retry exit : Option (D α)) :=
   if retryFirst then addValue retry exit else addValue exit retry
 
-private def twoCallsProgram (stop first scaleRetry scaleExit : Bool) (seed : Option (D α)) (rate weight : Option ℝ) :
-    Recursion.Program Bool (D α) (D α) :=
-  let scaled (useScale : Bool) (r : Option ℝ) (b : Bool) : Recursion.Program Bool (D α) (D α) :=
-    let call := Recursion.Program.call (.constant fun _ => some b)
-    if useScale then .binary scaleValue (fun _ => rfl) scale_none_right (.constant fun _ => r) call else call
-  let add (a b : Recursion.Program Bool (D α) (D α)) :=
-    Recursion.Program.binary addValue (fun _ => rfl) add_none_right a b
-  let r := scaled scaleRetry rate (!stop)
-  let w := scaled scaleExit weight stop
-  let row := if first then add r w else add w r
-  if stop then .branch (.constant some) (.constant fun _ => seed) row
-  else .branch (.constant some) row (.constant fun _ => seed)
+/-- A terminal branch and a pair of optionally scaled recursive calls. The
+conditional keeps a missing classifier separate from either Boolean class. -/
+def classifiedCalls (stop first sr se : Bool) (test : Option Bool) (seed : Option (D α))
+    (r q : Option ℝ) (retry exit : Option (D α)) : Option (D α) :=
+  let live := branchSum first (callWithScale sr r retry) (callWithScale se q exit)
+  if stop then Binding.conditionalValue test seed live else Binding.conditionalValue test live seed
+
+private def classifiedProgram (stop first sr se : Bool) (test : ι → Option Bool) (retry exit : ι → Option ι)
+    (s : Option (D α)) (r q : Option ℝ) : Recursion.Program ι (D α) (D α) :=
+  let recur (scaled : Bool) (w : Option ℝ) (next : ι → Option ι) : Recursion.Program ι (D α) (D α) :=
+    let call := Recursion.Program.call (.constant next)
+    if scaled then .binary scaleValue (fun _ => rfl) scale_none_right (.constant fun _ => w) call else call
+  let add (a b : Recursion.Program ι (D α) (D α)) := Recursion.Program.binary addValue (fun _ => rfl) add_none_right a b
+  let a := recur sr r retry
+  let b := recur se q exit
+  let live := if first then add a b else add b a
+  if stop then .branch (.constant test) (.constant fun _ => s) live
+  else .branch (.constant test) live (.constant fun _ => s)
+
+private theorem classifiedProgram_eval (stop first sr se : Bool) (test : ι → Option Bool)
+    (retry exit : ι → Option ι) (s : Option (D α)) (r q : Option ℝ) (k : ι → Option (D α)) (x : ι) :
+    (classifiedProgram stop first sr se test retry exit s r q).eval k x =
+    classifiedCalls stop first sr se (test x) s r q ((retry x).bind k) ((exit x).bind k) := by
+  cases stop <;> cases first <;> cases sr <;> cases se <;> rfl
+
+private abbrev twoCallsProgram (stop first sr se : Bool) (s : Option (D α)) (r q : Option ℝ) :=
+  classifiedProgram stop first sr se some (fun _ => some (!stop)) (fun _ => some stop) s r q
 
 private abbrev twoCalls (stop first : Bool) (seed : Option (D α)) (rate weight : Option ℝ) :=
   twoCallsProgram stop first true true seed rate weight
@@ -307,5 +323,43 @@ theorem functionValue_explicit_calls (stop first sr se : Bool) (s : Option (D α
   cases first with
   | true => exact (call sr r (!stop)).add (call se q stop)
   | false => exact (call se q stop).add (call sr r (!stop))
+
+/-- Quotient a branching program by a partial Boolean classifier. The two
+successor classes need to be certified only on the live branch. -/
+theorem functionValue_classified_calls (stop first sr se : Bool) (test : ι → Option Bool)
+    (retry exit : ι → Option ι) (s : Option (D α)) (r q : Option ℝ)
+    (f : (ι → Option (D α)) → ι → Option (D α)) (g : (Bool → Option (D α)) → Bool → Option (D α))
+    (source : ∀ k x, f k x = classifiedCalls stop first sr se (test x) s r q ((retry x).bind k) ((exit x).bind k))
+    (target : ∀ l b, g l b = classifiedCalls stop first sr se (some b) s r q (l b) (l stop))
+    (retries : ∀ x, test x = some (!stop) → (retry x).bind test = some (!stop))
+    (exits : ∀ x, test x = some (!stop) → (exit x).bind test = some stop) :
+    functionValue (some (fun k => some (f k))) = some (fun x =>
+      (functionValue (some (fun l => some (g l)))).bind (fun small => (test x).bind small)) := by
+  let p := classifiedProgram stop first sr se test retry exit s r q
+  let t := classifiedProgram stop first sr se some some (fun _ => some stop) s r q
+  have left (k) : some (f k) = some (fun x => p.eval k x) :=
+    congrArg some (funext fun x => (source k x).trans (classifiedProgram_eval ..).symm)
+  have right (l) : some (g l) = some (fun b => t.eval l b) :=
+    congrArg some (funext fun b => (target l b).trans (classifiedProgram_eval stop first sr se some some (fun _ => some stop) s r q l b).symm)
+  have eqn := functionValue_partial_projection test p t _ _ left right
+  apply Eq.trans (eqn ?_ ?_)
+  · rw [functionValue_program t _ right]
+    rfl
+  · intro k l agree x b hx
+    have atInput (u : Option ι) (j : Bool) (h : u.bind test = some j) : u.bind k = l j := by
+      cases u with
+      | none => contradiction
+      | some z => exact agree z j h
+    rw [classifiedProgram_eval, classifiedProgram_eval, hx]
+    by_cases done : b = stop
+    · subst b
+      cases stop <;> rfl
+    · have other : b = !stop := by cases b <;> cases stop <;> simp_all
+      subst b
+      rw [atInput _ _ (retries x hx), atInput _ _ (exits x hx)]
+      rfl
+  · intro k x missing
+    rw [classifiedProgram_eval, missing]
+    cases stop <;> rfl
 
 end QSym.Distribution.Atomic
