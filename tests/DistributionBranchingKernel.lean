@@ -1,3 +1,4 @@
+import QSym.DistributionProjection
 import QSym.DistributionStoppedKernel
 import QSym.DistributionDelayedObservation
 import QSym.DistributionKernelEquivalence
@@ -126,3 +127,34 @@ theorem unit_on_recursive_call (s : Option (D α)) (r : Option ℝ) :
 #qsym_check_axioms density_limitValue_delayed
 #qsym_check_axioms false_mass
 end BranchingKernelTest
+
+namespace ProjectedProgramTest
+open QSym QSym.Distribution QSym.Distribution.Atomic
+
+private def project : ℕ → Option Bool
+  | 0 => none
+  | 1 => some true
+  | _+2 => some false
+
+private def classified {ι α : Type} (decide : ι → Option Bool) (last : ι) (seed : Option (D α)) :
+    Recursion.Program ι (D α) (D α) :=
+  .branch (.constant decide) (.constant (fun _ => seed))
+    (.binary addValue (fun _ => rfl) add_none_right (.call (.constant some)) (.call (.constant (fun _ => some last))))
+
+/-- Zero has a missing guard. One returns an arbitrary seed. All larger
+inputs have two recursive calls, to their own state and to state one. -/
+theorem projected (s : Option (D α)) :
+    let p := classified project 1 s
+    let q := classified some true s
+    functionValue (some (fun k => some (fun x => p.eval k x))) =
+      (functionValue (some (fun l => some (fun b => q.eval l b)))).map (fun small x => (project x).bind small) := by
+  apply functionValue_partial_projection project (classified project 1 s) (classified some true s) _ _ (fun _ => rfl) (fun _ => rfl)
+  · intro k l agree x b h
+    cases b with
+    | true => simp [classified, Recursion.Program.eval, h]
+    | false => simpa [classified, Recursion.Program.eval, h] using congrArg₂ addValue (agree x false h) (agree 1 true rfl)
+  · intro k x h
+    simp [classified, Recursion.Program.eval, h]
+
+#qsym_check_axioms projected
+end ProjectedProgramTest
