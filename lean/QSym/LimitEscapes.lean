@@ -36,22 +36,34 @@ theorem exp {l f} (h : Escapes l false f) : Escapes l false (fun x => Functions.
   exact ⟨Real.exp ∘ g, he.mono (fun x hx => by simp [hx, Function.comp_apply, Functions.expR, Function1.apply]),
     Real.tendsto_exp_atTop.comp ht⟩
 
-/-- A comparison with a finite bound eventually has a definite truth value on an escaping tail. -/
+/-- An escaping expression eventually passes every defined bound. A missing bound
+makes the comparison missing throughout. -/
+theorem compareBound {l neg f} (strict onLeft : Bool) (c : Option ℝ) (hf : Escapes l neg f) :
+    Eventual l (fun x => if onLeft then (if strict then Value.lt (f x) c else Value.le (f x) c)
+      else (if strict then Value.lt c (f x) else Value.le c (f x)))
+      (c.bind fun _ => some (if onLeft then neg else !neg)) := by
+  obtain ⟨g, he, ht⟩ := hf
+  cases c with
+  | none =>
+    filter_upwards [he] with x hx
+    cases onLeft <;> cases strict <;> simp [hx, Value.lt, Value.le]
+  | some a =>
+    cases neg
+    · have gt := ht.eventually (eventually_gt_atTop a)
+      filter_upwards [he, gt] with x eq hx
+      cases onLeft <;> cases strict <;>
+        simp [eq, Value.lt, Value.le, hx, hx.le, not_lt_of_ge hx.le, not_le_of_gt hx]
+    · have lt := ht.eventually (eventually_lt_atBot a)
+      filter_upwards [he, lt] with x eq hx
+      cases onLeft <;> cases strict <;>
+        simp [eq, Value.lt, Value.le, hx, hx.le, not_lt_of_ge hx.le, not_le_of_gt hx]
+
 theorem compareAtEnd {l neg f c} (strict onLeft : Bool) (q : ℚ)
     (hc : c = some (Numeric.denote (s := .real) q)) (hf : Escapes l neg f) :
     Eventual l (fun x => if onLeft then (if strict then Value.lt (f x) c else Value.le (f x) c)
       else (if strict then Value.lt c (f x) else Value.le c (f x))) (some (if onLeft then neg else !neg)) := by
-  obtain ⟨g, he, ht⟩ := hf
-  change c = some (q:ℝ) at hc
-  cases neg
-  · have gt := ht.eventually (eventually_gt_atTop (q:ℝ))
-    filter_upwards [he, gt] with x eq hx
-    cases onLeft <;> cases strict <;>
-      simp [eq, hc, Value.lt, Value.le, hx, hx.le, not_lt_of_ge hx.le, not_le_of_gt hx]
-  · have lt := ht.eventually (eventually_lt_atBot (q:ℝ))
-    filter_upwards [he, lt] with x eq hx
-    cases onLeft <;> cases strict <;>
-      simp [eq, hc, Value.lt, Value.le, hx, hx.le, not_lt_of_ge hx.le, not_le_of_gt hx]
+  subst c
+  exact compareBound strict onLeft _ hf
 
 private theorem rpowExponent {l neg f c} (q : ℚ) (valid : decide (0 < q ∧ q ≠ 1) = true)
     (hc : c = some (Numeric.denote (s := .real) q)) (h : Escapes l neg f) :

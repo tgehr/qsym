@@ -46,6 +46,15 @@ theorem Exact.conditional {α : Type} [TopologicalSpace α] {l : Filter ℝ} {p 
     Exact l (fun x => Binding.conditionalValue (p x) (yes x) (no x)) z :=
   h.congr <| hp.mono fun x hx => by cases b <;> simp [hx, Binding.conditionalValue]
 
+/-- If the decision depends on a partial bound, the selected limit is strict in that bound. -/
+theorem Exact.conditionalBound {α β : Type} [TopologicalSpace α] {l : Filter ℝ} {p : ℝ → Option Bool} {z : Option α}
+    (yes no : ℝ → Option α) (b : Bool) (c : Option β) (hp : Eventual l p (c.bind fun _ => some b))
+    (h : Exact l (if b then yes else no) z) :
+    Exact l (fun x => Binding.conditionalValue (p x) (yes x) (no x)) (c.bind fun _ => z) := by
+  cases c with
+  | none => exact hp.mono fun x hx => by simp [hx, Binding.conditionalValue]
+  | some _ => exact Exact.conditional yes no b hp h
+
 /-- A strict guard that is eventually decided: where it holds the value keeps
 its limit, and otherwise nothing is defined. -/
 theorem Exact.guard {α : Type} [TopologicalSpace α] {l : Filter ℝ} {p : ℝ → Option Bool}
