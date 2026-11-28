@@ -46,7 +46,7 @@ private enum BindingRule:ushort{
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionScaleUndefined,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
-	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
+	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
@@ -5181,9 +5181,20 @@ final class Bindings{
 	}
 	// The independent offset can be a captured partial function application.
 	// A missing offset invalidates every row only when the equality is tested first.
-	private BoundTerm parameterSample(uint pred,Scope ctx,out BoundTerm residual,out string proof,SourceCertificates cert=null){
-		uint[] tails;
+	private uint firstConjunct(uint pred,out uint[] tails){
 		while(primitiveOp(pred,Op.and_)){ tails~=nodes[pred].b; pred=nodes[pred].a; }
+		return pred;
+	}
+	private BoundTerm remainingConjuncts(uint[] tails){
+		BoundTerm residual;
+		foreach_reverse(t;tails){
+			if(residual==BoundTerm.init) residual=at(t);
+			else residual=primitive(arena.and_(arena.boolean(false),arena.boolean(false)),[residual,at(t)]);
+		}
+		return residual;
+	}
+	private BoundTerm parameterSample(uint pred,Scope ctx,out BoundTerm residual,out string proof,SourceCertificates cert=null){
+		uint[] tails; pred=firstConjunct(pred,tails);
 		if(!primitiveOp(pred,Op.not_)||!primitiveOp(nodes[pred].a,Op.nonzero)) return BoundTerm.init;
 		auto diff=nodes[nodes[pred].a].a;
 		if(!primitiveOp(diff,Op.add)) return BoundTerm.init;
@@ -5195,10 +5206,7 @@ final class Bindings{
 		auto k=Rational(-1)/slope,scale=scalar(ctx,arena.real_(k)),shift=scalar(ctx,arena.real_(intercept)),outside=dropIndex(offset);
 		auto z=arena.real_(0),add=primitive(arena.add(z,z,true),[shift,outside]);
 		auto sample=primitive(arena.mul(z,z,true),[scale,add]);
-		foreach_reverse(t;tails){
-			if(residual==BoundTerm.init) residual=at(t);
-			else residual=primitive(arena.and_(arena.boolean(false),arena.boolean(false)),[residual,at(t)]);
-		}
+		residual=remainingConjuncts(tails);
 		if(cert !is null){
 			enum ns="Distribution.GraphFibre.PointSupport.";
 			string value(BoundTerm t){ return " ("~name(t.id)~".eval ξ ρ)"; }
@@ -5291,6 +5299,48 @@ final class Bindings{
 			proof=ns~(cover.selected?"parameterSelectedMass ":"parameterCoverMass ")~cert.functionAt(mask.a)~" "~cert.functionAt(mask.b)~" ["~terms.join(",")~"] "~cover.proof;
 		}
 		return out_;
+	}
+	// Complete the square with a known nonzero leading coefficient. The two
+	// lower coefficients may be arbitrary partial expressions in outer binders.
+	private BoundTerm quadraticMaskMass(BoundNode mass,Scope ctx,out string proof,SourceCertificates cert=null){
+		uint weight; BoundNode mask;
+		if(!lebesgueMassMask(mass,weight,mask)) return BoundTerm.init;
+		uint[] tails; auto pred=firstConjunct(mask.a,tails);
+		if(!primitiveOp(pred,Op.not_)||!primitiveOp(nodes[pred].a,Op.nonzero)) return BoundTerm.init;
+		auto polynomial=nodes[nodes[pred].a].a; AxisCoefficient[3] cs;
+		if(!axisQuadratic(polynomial,cs,false)||!cs[2].present||!cs[2].closed||cs[2].value.zero) return BoundTerm.init;
+		auto a=cs[2].value,k=-Rational(1)/a,l=k/Rational(2);
+		auto l2=l*l;
+		if(k.words>128||l.words>128||l2.words>128) return BoundTerm.init;
+		enforce(axisQuadratic(polynomial,cs,true));
+		auto z=arena.real_(0),zero=scalar(ctx,z),minus=scalar(ctx,arena.real_(-1));
+		auto b=cs[1].present?cs[1].term:zero,c=cs[0].present?cs[0].term:zero;
+		auto scale=scalar(ctx,arena.real_(k)),half=scalar(ctx,arena.real_(l));
+		BoundTerm add(BoundTerm x,BoundTerm y){return primitive(arena.add(z,z,true),[x,y]);}
+		BoundTerm mul(BoundTerm x,BoundTerm y){return primitive(arena.mul(z,z,true),[x,y]);}
+		auto squareScale=scalar(ctx,arena.real_(l2));
+		auto mid=mul(half,b),radius=add(mul(mul(b,b),squareScale),mul(scale,c));
+		auto root=primitive(arena.call(Builtin.sqrtR,[z]),[radius]);
+		auto left=add(mid,mul(minus,root)),right=add(mid,root);
+		auto residual=remainingConjuncts(tails),row=at(mask.b);
+		if(residual!=BoundTerm.init) row=primitive(arena.at(mask.data),[residual,row]);
+		auto probe=lambda(row),p0=defined(apply(probe,left)),p1=defined(apply(probe,right));
+		auto tested=primitive(arena.and_(arena.boolean(false),arena.boolean(false)),[p0,p1]);
+		auto negative=primitive(arena.lt(z,z),[radius,zero]);
+		if(cert !is null){
+			enum ns="Distribution.GraphFibre.PointSupport.";
+			string value(BoundTerm t){return " ("~name(t.id)~".eval ξ ρ)";}
+			auto hz="(Numeric.calculate_real_zero ξ n"~to!string(node(zero).data)~" rfl)";
+			auto hn="(Numeric.calculate_real_neg_one ξ n"~to!string(node(minus).data)~" rfl)";
+			string coefficient(uint i){return cs[i].present?"rfl":"("~ns~"coefficientAbsent"~value(zero)~" "~hz~")";}
+			auto law="("~ns~"QuadraticMask.form "~cert.quadratic(polynomial)~" "~cert.q(a)~" "~cert.q(k)~" "~cert.q(l)~" "~cert.q(l2)~
+				" rfl rfl rfl"~value(b)~value(c)~value(scale)~value(half)~value(squareScale)~" "~coefficient(0)~" "~coefficient(1)~
+				" "~cert.closedProof(cs[2].term,a)~" "~cert.closedProof(scale,k)~" "~cert.closedProof(half,l)~" "~cert.closedProof(squareScale,l2)~")";
+			foreach_reverse(t;tails) law="("~ns~"QuadraticMask.andLeft "~cert.functionAt(t)~" "~law~")";
+			proof=ns~"quadraticMaskMass "~cert.functionAt(mask.a)~" "~cert.functionAt(mask.b)~value(mid)~value(radius)~
+				value(zero)~value(minus)~" "~hz~" "~hn~" (r := "~(residual==BoundTerm.init?"fun _ => some true":cert.functionAt(residual.id))~") "~law;
+		}
+		return guard(primitive(arena.or_(arena.boolean(false),arena.boolean(false)),[negative,tested]),zero);
 	}
 	private BoundTerm finiteMassResult(uint weight,SourceSupport support,Scope ctx,out string samples,SourceCertificates cert=null){
 		enum ns="Distribution.GraphFibre.PointSupport.";
@@ -17096,6 +17146,10 @@ final class Bindings{
 				else{
 					next=parameterCoverMass(current,ctx,unused);
 					if(next!=BoundTerm.init) rule=BindingRule.distributionParameterCoverMass;
+					else{
+						next=quadraticMaskMass(current,ctx,unused);
+						if(next!=BoundTerm.init) rule=BindingRule.distributionQuadraticPointMass;
+					}
 				}
 			}
 			uint observedMap,observedPredicate;
@@ -20128,11 +20182,12 @@ final class Bindings{
 			}
 			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
 		}
-		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionParameterPointMass||p.rule==BindingRule.distributionParameterCoverMass){
+		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionParameterPointMass||p.rule==BindingRule.distributionParameterCoverMass||p.rule==BindingRule.distributionQuadraticPointMass){
 			auto n=nodes[p.from]; uint weight; BoundNode mask; enforce(lebesgueMassMask(n,weight,mask));
 			auto c=new SourceCertificates("parameterPoint"~to!string(i)~"_",mask.a); string proof;
 			auto ctx=context(at(p.from));
-			auto target=p.rule==BindingRule.distributionParameterPointMass?parameterPointMass(n,ctx,proof,c):parameterCoverMass(n,ctx,proof,c);
+			auto target=p.rule==BindingRule.distributionParameterPointMass?parameterPointMass(n,ctx,proof,c):
+				p.rule==BindingRule.distributionParameterCoverMass?parameterCoverMass(n,ctx,proof,c):quadraticMaskMass(n,ctx,proof,c);
 			enforce(target.id==p.to);
 			pointMasses.set(cast(uint)i,proof); proofRoots~=c.roots; stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations;
 		}
@@ -23943,7 +23998,7 @@ final class Bindings{
 					auto sum=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre.Coordinates.density_add_weight ("~name(sum.a)~".eval ξ ρ) "~realBody(nodes[sum.b].a)~" ("~name(n.b)~".eval ξ ρ))"; break;
 				}
-				case BindingRule.distributionPointMass,BindingRule.distributionParameterPointMass,BindingRule.distributionParameterCoverMass:
+				case BindingRule.distributionPointMass,BindingRule.distributionParameterPointMass,BindingRule.distributionParameterCoverMass,BindingRule.distributionQuadraticPointMass:
 					proof=".ofEq (fun ξ ρ => "~pointMasses.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionPointSupport:
 					proof=".ofEq (fun ξ ρ => "~pointDensities.get(cast(uint)i,"")~")"; break;
