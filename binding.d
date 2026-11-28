@@ -4898,14 +4898,14 @@ final class Bindings{
 	// obstructs the regular fibre. The kernel re-evaluates both identities.
 	private bool polynomialCritical(uint body,uint pred,BoundTerm query,out Rational point){
 		Rational target; Term value; Rational[] p;
-		bool missing=nodes[pred].op==BoundOp.bottom;
-		if(!closedRational(query,target,value)||!axisPolynomial(body,p)||!missing&&!gridNumerical(pred)) return false;
+		bool knownActive=pred==uint.max||nodes[pred].op==BoundOp.bottom;
+		if(!closedRational(query,target,value)||!axisPolynomial(body,p)||!knownActive&&!gridNumerical(pred)) return false;
 		while(p.length&&p[$-1].zero) --p.length;
 		auto derivative=derivativeCoefficients(p);
 		bool hit(Rational x){
 			if(x.words>128||polynomialAt(p,x)!=target||!polynomialAt(derivative,x).zero) return false;
 			Term active;
-			if(!missing&&(!gridValue(pred,x,active)||active!=arena.boolean(true))) return false;
+			if(!knownActive&&(!gridValue(pred,x,active)||active!=arena.boolean(true))) return false;
 			point=x; return true;
 		}
 		if(hit(Rational(0))) return true;
@@ -4939,6 +4939,16 @@ final class Bindings{
 			a=b; b=r;
 		}
 		return false;
+	}
+	private bool graphOperands(BoundNode observer,out uint map,out uint predicate){
+		predicate=uint.max;
+		if(observer.op==BoundOp.distributionGraphFibre||observer.op==BoundOp.distributionGraphMass){
+			map=observer.a; return true;
+		}
+		if(observer.op!=BoundOp.distributionDensityAt&&observer.op!=BoundOp.apply) return false;
+		auto source=nodes[observer.a];
+		if(source.op!=(observer.op==BoundOp.apply?BoundOp.distributionMaskedGraph:BoundOp.distributionPushforwardOn)) return false;
+		map=source.b; predicate=source.a; return true;
 	}
 	// Compare the output and the query in the source binder.
 	private BoundTerm graphDifference(uint body,BoundTerm query){
@@ -16545,21 +16555,23 @@ final class Bindings{
 					next=bottom(ctx,type(t)); rule=BindingRule.distributionMissingOutput; extra=body;
 				}
 			}
-			if(next==BoundTerm.init&&current.op==BoundOp.distributionDensityAt&&nodes[current.a].op==BoundOp.distributionPushforwardOn){
-				auto image=nodes[current.a],fn=nodes[image.b];
-				if(fn.op==BoundOp.lambda){
-					auto diff=graphDifference(fn.a,at(current.b));
-					if((new CoordinateBounds(null,true)).nonzero(diff.id,0).found&&borelProof(fn.a).length){
-						auto total=totalMapDomain(fn.a);
-						if(total!=uint.max){
-							next=sequence(at(image.a),sequence(at(current.b),scalar(ctx,arena.real_(0))));
-							rule=BindingRule.distributionOutsideGraph; extra=total;
-						}
+			uint observedMap,observedPredicate;
+			if(next==BoundTerm.init&&graphOperands(current,observedMap,observedPredicate)&&nodes[observedMap].op==BoundOp.lambda){
+				auto body=nodes[observedMap].a,point=at(current.b),diff=graphDifference(body,point);
+				if((new CoordinateBounds(null,true)).nonzero(diff.id,0).found&&borelProof(body).length){
+					auto total=totalMapDomain(body);
+					if(total!=uint.max){
+						auto empty=type(t)==scalarType(Sort.real_)?scalar(ctx,arena.real_(0)):
+							distribution(ctx,BoundOp.distributionZero,[],scalarType(Sort.real_));
+						next=sequence(point,empty);
+						if(observedPredicate!=uint.max) next=sequence(at(observedPredicate),next);
+						rule=BindingRule.distributionOutsideGraph; extra=total;
 					}
-					Rational point;
-					if(next==BoundTerm.init&&nodes[image.a].op==BoundOp.lambda&&polynomialCritical(fn.a,nodes[image.a].a,at(current.b),point)){
-						next=bottom(ctx,type(t)); rule=BindingRule.distributionCriticalGraph; extra=arena.real_(point).id;
-					}
+				}
+				Rational root;
+				if(next==BoundTerm.init&&(observedPredicate==uint.max||nodes[observedPredicate].op==BoundOp.lambda)&&
+					polynomialCritical(body,observedPredicate==uint.max?uint.max:nodes[observedPredicate].a,point,root)){
+					next=bottom(ctx,type(t)); rule=BindingRule.distributionCriticalGraph; extra=arena.real_(root).id;
 				}
 			}
 			if(next==BoundTerm.init&&(current.op==BoundOp.distributionMass||current.op==BoundOp.distributionDensityAt)){
@@ -19326,24 +19338,36 @@ final class Bindings{
 		}
 		Table!(uint,string) emptyGraphs;
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionOutsideGraph){
-			auto n=nodes[p.from],g=nodes[n.a],body=nodes[g.b].a,diff=graphDifference(body,at(n.b));
+			auto n=nodes[p.from]; uint map,pred; enforce(graphOperands(n,map,pred));
+			auto body=nodes[map].a,diff=graphDifference(body,at(n.b));
 			auto c=new SourceCertificates("emptyGraph"~to!string(i)~"_",body);
 			auto apart=(new CoordinateBounds(c,true)).nonzero(diff.id,0),borel=borelProof(body,c);
 			enforce(apart.found&&borel.length,"missing range certificate for graph");
-			emptyGraphs.set(cast(uint)i,"Distribution.GraphFibre.densityOutsideDifference ("~name(g.a)~".eval ξ ρ) "~c.functionAt(body)~
+			auto kind=n.op==BoundOp.distributionDensityAt?"density":n.op==BoundOp.distributionGraphFibre?"fibre":
+				n.op==BoundOp.distributionGraphMass?"marginal":"masked";
+			auto mask=pred==uint.max?"":" ("~name(pred)~".eval ξ ρ)";
+			emptyGraphs.set(cast(uint)i,"Distribution.GraphFibre."~kind~"OutsideDifference"~mask~" "~c.functionAt(body)~
 				" ("~name(n.b)~".eval ξ ρ) "~rowTotalProof(p.extra)~" "~borel~" "~apart.proof);
 			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=diff.id; proofRoots~=c.roots;
 		}
 		Table!(uint,string) criticalGraphs;
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionCriticalGraph){
-			auto obs=nodes[p.from],g=nodes[obs.a],body=nodes[g.b].a,pred=nodes[g.a].a;
+			auto obs=nodes[p.from]; uint map,selector; enforce(graphOperands(obs,map,selector));
+			auto body=nodes[map].a;
 			auto a=arena.number(arena.at(p.extra)).re,c=new SourceCertificates("criticalGraph"~to!string(i)~"_",body);
 			Rational b; Term q; enforce(closedRational(at(obs.b),b,q));
 			auto witness=c.valueAndDerivative(body,a);
-			auto active=nodes[pred].op==BoundOp.bottom?"none rfl":"(some true) "~c.numericProof(pred,a,"true");
+			auto kind=obs.op==BoundOp.distributionDensityAt?"critical":obs.op==BoundOp.distributionGraphFibre?"fibreCritical":
+				obs.op==BoundOp.distributionGraphMass?"marginalCritical":"maskedCritical";
+			string mask,active;
+			if(selector!=uint.max){
+				auto pred=nodes[selector].a;
+				mask=" "~c.functionAt(pred);
+				active=(nodes[pred].op==BoundOp.bottom?" none rfl":" (some true) "~c.numericProof(pred,a,"true"))~" (of_decide_eq_true rfl)";
+			}
 			auto coefficient=new SourceCertificates(c.prefix~"query_",obs.b,true);
-			criticalGraphs.set(cast(uint)i,"Distribution.GraphFibre.ValueAndDerivative.critical "~c.functionAt(pred)~
-				" ("~name(obs.b)~".eval ξ ρ) "~witness~" "~coefficient.closedProof(at(obs.b),b)~" "~active~" (of_decide_eq_true rfl)");
+			criticalGraphs.set(cast(uint)i,"Distribution.GraphFibre.ValueAndDerivative."~kind~mask~
+				" ("~name(obs.b)~".eval ξ ρ) "~witness~" "~coefficient.closedProof(at(obs.b),b)~active);
 			stepNumerics~=c.numericTerms~coefficient.numericTerms; stepDeclarations~=c.declarations~coefficient.declarations;
 			proofRoots~=c.roots~coefficient.roots;
 		}
