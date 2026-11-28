@@ -4421,7 +4421,7 @@ private Case[] cases(){
 	Case("OutputGuardAwayFromHole","densityAtD(pushforwardOnD(λ(x:ℝ).0<1/sin(x),λ(x:ℝ).sin(x)),-1/2)","ℝ","0"),
 	Case("OutputGuardMissingTarget","densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x),λ(x:ℝ).sin(x)),undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("OutputGuardNotThrough","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x<1,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ(sin(x))[y]·[x<1])//λ[y]"),
-	Case("OutputGuardPartlyThrough","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧x<1,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)∧x<1])//λ[y]"),
+	Case("OutputGuardPartlyThrough","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧x<1,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [0<y]·((∫dx λ[x]·δ(sin(x))[y]·[x<1])//λ[y])"),
 	Case("OutputGuardMissingMap","densityAtD(pushforwardOnD(λ(x:ℝ).1/x<1,λ(x:ℝ).1/x),2)","ℝ","undefined(ℝ)"),
 	Case("OutputGuardExcludedSparse","densityAtD(pushforwardOnD(λ(x:ℝ).x=0,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","1/2"),
 	Case("OutputGuardSameTwice","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).sin(x)*sin(x)<1/2,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [-1/2·sqrt(2)<y∧y<1/2·sqrt(2)]·((∫dx λ[x]·δ(sin(x))[y])//λ[y])"),
@@ -4463,6 +4463,23 @@ private Case[] cases(){
 	Case("FiniteMaskDensityMissingQuery","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4),undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("FiniteMaskDensityWholeKernel","(maskedGraphD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4))(4)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). x=0∨x=1,λ(x:ℝ). x·(x^2-2)+4)((4:ℝ)))[x]"),
 	Case("FiniteMaskDensitySurface","λ(y:ℝ).(∫dx λ[x]·δ(x^3-x+4)[y]·[x=-1∨x=0∨x=1])//λ[y]","ℝ→ℝ","λ(y:ℝ). [y=4]·2"),
+	Case("GraphOutputFilterLeftOpaque","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧p(x),λ(x:ℝ).sin(x)),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). [0<y]·((∫dx λ[x]·δ(sin(x))[y]·[p(x)])//λ[y])"),
+	Case("GraphOutputFilterRightOpaque","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).p(x)∧0<sin(x),λ(x:ℝ).sin(x)),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). (∫dx λ[x]·δ(sin(x))[y]·[p(x)∧0<sin(x)])//λ[y]"),
+	Case("GraphOutputFilterLeftFalse","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧p(x),λ(x:ℝ).sin(x)),-1/2)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (0:ℝ)"),
+	Case("GraphOutputFilterLeftTrue","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧p(x),λ(x:ℝ).sin(x)),1/2)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1))[x]·[p(x1)])//λ[x])((1/2:ℝ))"),
+	Case("GraphOutputFilterRightTrue","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).p(x)∧0<sin(x),λ(x:ℝ).sin(x)),1/2)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1))[x]·[p(x1)])//λ[x])((1/2:ℝ))"),
+	Case("GraphOutputFilterRightFalse","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).p(x)∧0<sin(x),λ(x:ℝ).sin(x)),-1/2)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1))[x]·[p(x1)∧0<sin(x1)])//λ[x])((-1/2:ℝ))"),
+	Case("GraphOutputFilterSourceLeft","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x<1∧0<sin(x),λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [0<y]·((∫dx λ[x]·δ(sin(x))[y]·[x<1])//λ[y])"),
+	Case("GraphOutputFilterSourceRight","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧x<1,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [0<y]·((∫dx λ[x]·δ(sin(x))[y]·[x<1])//λ[y])"),
+	Case("GraphOutputFilterSingularFalse","densityAtD(pushforwardOnD(λ(x:ℝ).cos(x)<1∧0<x,λ(x:ℝ).cos(x)),1)","ℝ","0"),
+	Case("GraphOutputFilterNested","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧(sin(x)<1/2∧p(x)),λ(x:ℝ).sin(x)),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). [0<y]·([y<1/2]·((∫dx λ[x]·δ(sin(x))[y]·[p(x)])//λ[y]))"),
+	Case("GraphOutputFilterPartialAway","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).0<1/sin(x)∧p(x),λ(x:ℝ).sin(x)),-1/2)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (0:ℝ)"),
+	Case("GraphOutputFilterPartialAt","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).0<1/sin(x)∧p(x),λ(x:ℝ).sin(x)),0)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1))[x]·[(guard(sin(x1)≠0,0<sin(x1)))∧p(x1)])//λ[x])((0:ℝ))"),
+	Case("GraphOutputFilterDoublyOpaque","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).p(x)∧(x<2∨0<sin(x)),λ(x:ℝ).sin(x)),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). (∫dx λ[x]·δ(sin(x))[y]·[p(x)∧(x<2∨0<sin(x))])//λ[y]"),
+	Case("GraphOutputFilterMissingTarget","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧p(x),λ(x:ℝ).sin(x)),undefined(ℝ))","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). undefined(ℝ)"),
+	Case("GraphOutputFilterOr","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∨p(x),λ(x:ℝ).sin(x)),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). (∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)∨p(x)])//λ[y]"),
+	Case("GraphOutputFilterKernel","(maskedGraphD(λ(x:ℝ).0<sin(x)∧x<1,λ(x:ℝ).sin(x)))(-1/2)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). 0<sin(x)∧x<1,λ(x:ℝ). sin(x))((-1/2:ℝ)))[x]"),
+	Case("GraphOutputFilterSurface","λ(p:ℝ→𝔹).λ(y:ℝ).(∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)∧p(x)])//λ[y]","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). [0<y]·((∫dx λ[x]·δ(sin(x))[y]·[p(x)])//λ[y])"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -5686,6 +5703,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("PointSupport.maskedMassFinite ")>=0)==(c.name=="FiniteMaskMassTwo"||c.name=="FiniteMaskMassHigher"||c.name=="FiniteMaskMassBranchPartial"),c.name);
 		if(c.name=="FiniteMaskDensityCoincident"||c.name=="FiniteMaskDensityIrrationalOthers"||c.name=="FiniteMaskDensityFractional"||c.name=="FiniteMaskDensityUnbounded"||c.name=="FiniteMaskDensityWholeKernel")
 			enforce((certificate.indexOf("PointSupport.polynomialFinite ")>=0)==(c.name=="FiniteMaskDensityCoincident"||c.name=="FiniteMaskDensityIrrationalOthers"||c.name=="FiniteMaskDensityFractional"),c.name);
+		if(c.name=="GraphOutputFilterLeftOpaque"||c.name=="GraphOutputFilterRightOpaque"||c.name=="GraphOutputFilterRightTrue"||c.name=="GraphOutputFilterRightFalse"||c.name=="GraphOutputFilterPartialAway"||c.name=="GraphOutputFilterKernel")
+			enforce((certificate.indexOf("GraphFibre.densityOutputFilter ")>=0)==(c.name=="GraphOutputFilterLeftOpaque"||c.name=="GraphOutputFilterRightTrue"||c.name=="GraphOutputFilterPartialAway"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")
