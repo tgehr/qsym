@@ -1,4 +1,5 @@
 import QSym.DistributionForwardReturn
+import QSym.BindingEval
 
 noncomputable section
 namespace QSym.Distribution.Atomic
@@ -55,5 +56,32 @@ theorem functionValue_iterates_at (p : Recursion.Program ι (D α) (D α))
   cases input with
   | none => exact stable (fun _ => none)
   | some x => exact programValueAt_stable p x v n stable
+
+/-- A finite return indexed by its binding syntax. Shared subdistributions
+can be matched by their expression before evaluating their presentations. -/
+structure BindingIteratesAt {Γ : List Binding.Ty} {s t : Binding.Ty}
+    (step : (s.denote → Option t.denote) → s.denote → Option t.denote)
+    (ξ : QSym.Env) (ρ : Binding.Env Γ) (input : Binding.Expr Γ s) (value : Binding.Expr Γ t) : Prop where
+  stable : IteratesAt step (input.evalDirect ξ ρ) (fun _ => value.evalDirect ξ ρ)
+
+variable {Γ : List Binding.Ty} {s t : Binding.Ty}
+  {step : (s.denote → Option t.denote) → s.denote → Option t.denote}
+  {ξ : QSym.Env} {ρ : Binding.Env Γ} {input a b : Binding.Expr Γ s} {u v w : Binding.Expr Γ t}
+
+theorem BindingIteratesAt.first
+    (row : ∀ k, (input.evalDirect ξ ρ).bind (step k) = v.evalDirect ξ ρ) :
+    BindingIteratesAt step ξ ρ input v := ⟨.first row⟩
+
+theorem BindingIteratesAt.join (merge : Binding.Expr Γ t → Binding.Expr Γ t → Binding.Expr Γ t)
+    (combine : Option t.denote → Option t.denote → Option t.denote)
+    (eval : ∀ x y, (merge x y).evalDirect ξ ρ = combine (x.evalDirect ξ ρ) (y.evalDirect ξ ρ))
+    (left : BindingIteratesAt step ξ ρ a u) (right : BindingIteratesAt step ξ ρ b v)
+    (row : ∀ k, (input.evalDirect ξ ρ).bind (step k) =
+      combine ((a.evalDirect ξ ρ).bind k) ((b.evalDirect ξ ρ).bind k)) :
+    BindingIteratesAt step ξ ρ input (merge u v) :=
+  ⟨(IteratesAt.join combine left.stable right.stable row).value_eq (eval u v).symm⟩
+
+theorem BindingIteratesAt.reduce (h : BindingIteratesAt step ξ ρ input u) (reduction : Binding.Reduction u w) :
+    BindingIteratesAt step ξ ρ input w := ⟨h.stable.value_eq (reduction.soundDirect ξ ρ)⟩
 
 end QSym.Distribution.Atomic

@@ -4077,6 +4077,11 @@ private Case[] cases(){
 	Case("SampleExitWrongClass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n+1)))[x])(-3))[x]"),
 	Case("SampleExitPartial","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(guard(n≠-2,abs(n)))))[x])(-3))[x]"),
 	Case("SampleExitPartialMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("FiniteMergeUnscaled","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(f(n sub 1),f(n sub 2)))(6))","ℝ","13"),
+	Case("FiniteMergeScaleLeft","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/3,f(n sub 1)),f(n sub 2)))(6))","ℝ","607/243"),
+	Case("FiniteMergeScaleRight","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(f(n sub 1),scaleD(1/3,f(n sub 2))))(6))","ℝ","91/27"),
+	Case("FiniteMergeBothSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(-1/3,f(n sub 1)),scaleD(2,f(n sub 2))))(6))","ℝ","1229/243"),
+	Case("FiniteMergeMissingValue","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then guard(n≠0,δ((n:ℝ))) else addD(scaleD(1/3,f(n sub 1)),f(n sub 2)))(6))","ℝ","undefined(ℝ)"),
 	Case("BranchTreeDepth24","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","121393/16777216"),
 	Case("BranchTreeDepth48","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(48))","ℝ","12586269025/281474976710656"),
 	Case("BranchTreeDepth63","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(63))","ℝ","17167680177565/9223372036854775808"),
@@ -5024,8 +5029,13 @@ private void run(string directory){
 			bool sampled=certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0;
 			enforce(sampled==(c.name!="SampleExitWrongClass"&&c.name!="SampleExitPartial"&&c.name!="SampleExitPartialMissing"),c.name~" state-dependent terminal sample");
 		}
+		if(c.name.indexOf("FiniteMerge")==0){
+			enforce(certificate.indexOf("Distribution.Atomic.BindingIteratesAt.join ")>=0,c.name~" syntax of merged states");
+			if(c.name=="FiniteMergeMissingValue")
+				enforce(certificate.indexOf("Distribution.Atomic.BindingIteratesAt.reduce ")>=0,c.name~" normalized missing state");
+		}
 		if(c.name.indexOf("BranchTree")==0){
-			bool joined=certificate.indexOf("Distribution.Atomic.IteratesAt.join ")>=0;
+			bool joined=certificate.indexOf("Distribution.Atomic.BindingIteratesAt.join ")>=0;
 			if(c.name=="BranchTreeDepth64"){
 				import std.string:count;
 				enforce(text=="3472236254411/2305843009213693952"||text.count("μ(")==1&&text.length<256,c.name);
@@ -5034,7 +5044,7 @@ private void run(string directory){
 			if(c.name=="BranchTreeDepth24"||c.name=="BranchTreeDepth63"){
 				import std.string:count;
 				auto states=c.name=="BranchTreeDepth24"?25:64;
-				enforce(certificate.count(" : Distribution.Atomic.IteratesAt (finite")==states,c.name~" one checked declaration per state");
+				enforce(certificate.count(" : Distribution.Atomic.BindingIteratesAt (finite")==states,c.name~" one checked declaration per state");
 			}
 		}
 		if(c.name=="MovingPairTerminalFunction")
