@@ -8,6 +8,22 @@ namespace QSym.Distribution.GraphFibre.Coordinates.Grid
 or missing on the entire axis. A single sample distinguishes the two cases. -/
 def UniformSlope (f d : Scalar) : Prop := Slope f d ∨ ∀ x, f x = none
 
+private def powerSlope (u du v dv : Option ℝ) :=
+  Value.mul (Functions.powerR.apply u v) (Value.add (Value.mul (Value.mul (Value.inv u) du) v)
+    (Value.mul (Functions.logR.apply u) dv))
+
+theorem Slope.rpow {f d g e} (h : Slope f d) (k : Slope g e) (pos : Lower true f) :
+    Slope (fun x => Functions.powerR.apply (f x) (g x)) (fun x => powerSlope (f x) (d x) (g x) (e x)) := by
+  have val (x : ℝ) : Functions.expR.apply (Value.mul (Functions.logR.apply (f x)) (g x)) =
+      Functions.powerR.apply (f x) (g x) := by
+    cases hf : f x with
+    | none => rfl
+    | some a =>
+      have ha : 0 < a := pos x a hf
+      cases hg : g x <;> simp [Functions.powerR, Function2.apply, Functions.expR, Functions.logR,
+        Function1.apply, Value.mul, ha, Real.rpow_def_of_pos ha]
+  simpa only [powerSlope, val] using ((h.log pos).mul k).exp
+
 namespace UniformSlope
 
 theorem parameter (c : Option ℝ) {z : Option ℝ}
@@ -47,6 +63,10 @@ theorem pow {f d} (n : ℕ) (h : UniformSlope f d) :
     UniformSlope (fun x => (f x).map (fun y => y ^ n))
       (fun x => Value.mul (Value.mul (some ((n : ℤ) : ℝ)) ((f x).map (fun y => y ^ (n-1)))) (d x)) :=
   unary (fun v => v.map (· ^ n)) rfl h (Slope.pow n)
+
+theorem rpow {f d g e} (h : UniformSlope f d) (k : UniformSlope g e) (pos : Lower true f) :
+    UniformSlope (fun x => Functions.powerR.apply (f x) (g x)) (fun x => powerSlope (f x) (d x) (g x) (e x)) :=
+  binary Functions.powerR.apply (fun _ => rfl) (fun a => by cases a <;> rfl) h k (fun hh kk => hh.rpow kk pos)
 
 private theorem selection {α : Type} {f d : Scalar} (s : ℝ) (h : UniformSlope f d)
     (chart : Scalar → Option α) (regular : Option α) (law : Slope f d → chart f = regular) :

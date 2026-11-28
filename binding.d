@@ -5026,7 +5026,7 @@ final class Bindings{
 				if(op.op==Op.builtin){
 					switch(op.value){
 						case Builtin.atanR:case Builtin.asinhR:case Builtin.tanhR:
-						case Builtin.erfR:case Builtin.erfcR: break;
+						case Builtin.erfR:case Builtin.erfcR:case Builtin.powerR: break;
 						case Builtin.logR: lemma="log"; break;
 						case Builtin.sqrtR: lemma="sqrt"; break;
 						case Builtin.expR: outer=Builtin.expR; lemma="exp"; break;
@@ -5040,7 +5040,7 @@ final class Bindings{
 				auto du=visit(n.a,depth+1);
 				if(du==BoundTerm.init) return BoundTerm.init;
 				if(cert !is null){
-					if(uniform&&(op.op==Op.inv||op.op==Op.builtin))
+					if(uniform&&(op.op==Op.inv||op.op==Op.builtin&&op.value!=Builtin.powerR))
 						strictOp=op.op==Op.inv?"Value.inv":"Functions."~to!string(cast(Builtin)op.value)~".apply";
 					args=strictOp.length?"hs":proofs.get(n.a,"");
 				}
@@ -5064,6 +5064,16 @@ final class Bindings{
 					auto outerSlope=primitive(arena.inv(zero),[denominator]);
 					if(op.op==Op.inv) outerSlope=primitive(product,[scalar(inner,arena.real_(-1)),outerSlope]);
 					d=primitive(product,[outerSlope,du]);
+				}else if(op.op==Op.builtin&&op.value==Builtin.powerR){
+					auto positive=bounds.lower(n.a,depth+1);
+					if(positive.sign!=CoordinateBounds.Sign.positive) return BoundTerm.init;
+					auto dv=visit(n.b,depth+1);
+					if(dv==BoundTerm.init) return BoundTerm.init;
+					auto u=at(n.a),v=at(n.b),logU=primitive(arena.call(Builtin.logR,[zero]),[u]);
+					auto dlogU=primitive(product,[primitive(arena.inv(zero),[u]),du]);
+					auto innerSlope=primitive(sum,[primitive(product,[dlogU,v]),primitive(product,[logU,dv])]);
+					d=primitive(product,[f,innerSlope]); lemma="rpow";
+					if(cert !is null) args~=" "~proofs.get(n.b,"")~" "~positive.proof;
 				}else if(op.op==Op.builtin){
 					BoundTerm outerSlope;
 					if(op.value==Builtin.atanR||op.value==Builtin.asinhR||op.value==Builtin.tanhR){
