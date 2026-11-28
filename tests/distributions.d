@@ -1870,7 +1870,7 @@ private Case[] cases(){
 	Case("AloneConstant","∫dx ([1≤x]*[x≤2]*(c+1/x)+[0≤x]*[x≤1])*λ[x]","ℝ","c+log(2)+1"),
 	Case("AloneThree","∫dx ([1≤x]*[x≤2]*(1/x)+[2≤x]*[x≤3]*(1/x^2)+e^(-x^2))*λ[x]","ℝ","sqrt(π)+log(2)+1/6"),
 	Case("AloneScale","∫dx ([0≤x]*[x≤1]+c*e^(-(x-m)^2/(2*v)))*λ[x]","ℝ","guard(v≠0,(guard(v≠0∧c=0∨0<v,[c≠0]·(c·sqrt(2·v·π))))+1)"),
-	Case("AloneRateTerm","∫dx ([0≤x]*e^(-a*x)+[0≤x]*[x≤1])*λ[x]","ℝ"),
+	Case("AloneRateTerm","∫dx ([0≤x]*e^(-a*x)+[0≤x]*[x≤1])*λ[x]","ℝ","(guard(0<a,a⁻¹))+1"),
 	Case("AloneBoundTerm","∫dx ([a<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ"),
 	Case("BesideFour","∫dx ([0≤x]*[x≤1]+[1≤x]*[x≤2]*x+[2≤x]*[x≤3]*x^2+e^(-a*x^2))*λ[x]","ℝ","sqrt(a⁻¹·π)+53/6"),
 	Case("BesideMiddle","∫dx ([0≤x]*[x≤1]*x^2+e^(-a*x^2)+[1≤x]*[x≤2]*x+[2≤x]*[x≤3])*λ[x]","ℝ","sqrt(a⁻¹·π)+17/6"),
@@ -1912,7 +1912,7 @@ private Case[] cases(){
 	Case("SpreadGrowing","∫dx ([x≤0]*exp(x)+[0≤x]*exp(x))*x^2*λ[x]","ℝ"),
 	Case("SpreadGaussian","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*exp(-x^2)*λ[x]","ℝ","sqrt(π)·exp(1/4)·erfc(1/2)"),
 	Case("SpreadSymbolicBound","∫dx [x≤t]*([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]","ℝ","[0≤t]·(-exp(-t)+1)+[t≤0]·exp(t)+[0<t]"),
-	Case("SpreadPower","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))^2*λ[x]","ℝ"),
+	Case("SpreadPower","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))^2*λ[x]","ℝ","1"),
 	Case("SpreadAxisDomain","∫dx (([x≤0]*exp(x)+[0≤x]*exp(-x))/a+[1≤x]*exp(-x)*sqrt(b))*λ[x]","ℝ","guard(a≠0∧0≤b,sqrt(b)·exp(-1)+2·a⁻¹)"),
 	Case("AbsoluteLaplace","∫dx exp(-abs(x))*λ[x]","ℝ","2"),
 	Case("AbsoluteDensity","∫dx exp(-abs(x-1)/2)/4*λ[x]","ℝ","1"),
@@ -1934,7 +1934,7 @@ private Case[] cases(){
 	Case("AbsoluteSymbolic","∫dx exp(-abs(x-m))*λ[x]","ℝ","2"),
 	Case("AbsoluteSquare","∫dx exp(-abs(x^2-1))*λ[x]","ℝ"),
 	Case("AbsoluteGrowing","∫dx abs(x)*λ[x]","ℝ"),
-	Case("AbsoluteMany","∫dx exp(-abs(x)-abs(x-1)-abs(x-2)-abs(x-3))*λ[x]","ℝ"),
+	Case("AbsoluteMany","∫dx exp(-abs(x)-abs(x-1)-abs(x-2)-abs(x-3))*λ[x]","ℝ","-1/2·exp(-6)+2·exp(-4)"),
 	Case("AbsoluteTermInterval","∫dx [0≤x]*[x≤1]*abs(x-a)*λ[x]","ℝ","[0≤a∧a≤1]·(-1/2·a^2-a·(-a+1)+1/2)+[0<a]·([1<a]·(a-1/2)+[a≤1]·(1/2·a^2))+[a<0]·(-a+1/2)"),
 	Case("AbsoluteTermSlope","∫dx exp(-abs(2*x-a)/3)*λ[x]","ℝ","3"),
 	Case("AbsoluteTermSum","∫dx exp(-abs(x-a-b))*λ[x]","ℝ","2"),
@@ -2224,6 +2224,13 @@ private Case[] cases(){
 	Case("LogarithmAbove","∫dx [1≤x]*log(x)*λ[x]","ℝ"),
 	Case("LogarithmTwo","∫dx [1≤x≤2]*(log(x)-log(x+1))*λ[x]","ℝ"),
 	Case("LogarithmMultiple","∫dx [1≤x≤2]*log(2*x)*λ[x]","ℝ","3·log(2)-1"),
+	Case("MaskedRestParabola","∫dy [0≤y≤1]·(∫dx [0≤x≤1]·[x^2≤y]·λ[x])·λ[y]","ℝ","2/3"),
+	Case("MaskedRestExp","∫dy [0≤y≤1]·([y<1]·e^y+[1≤y])·λ[y]","ℝ","e-1"),
+	Case("MaskedRestReordered","∫dy [0≤y≤1]·([1≤y]+[y<1]·sqrt(y))·λ[y]","ℝ","2/3"),
+	Case("MaskedRestClosedPole","∫dy [0≤y≤1]·([y<1]·sqrt(y)+[1≤y]·(y-1)⁻¹)·λ[y]","ℝ","undefined(ℝ)"),
+	Case("MaskedRestOpenPole","∫dy [0≤y<1]·([y<1]·sqrt(y)+[1≤y]·(y-1)⁻¹)·λ[y]","ℝ","2/3"),
+	Case("MaskedRestWeightedEndpoint","∫dy [0≤y≤4]·([y<4]·sqrt(y)+[4≤y]·y)·λ[y]","ℝ","16/3"),
+	Case("MaskedRestDensity","densityAtD(Λy. [0≤y≤1]·([y<1]·sqrt(y)+[1≤y]·7)·λ[y],1)","ℝ","7"),
 	Case("AxisRoot","∫dx [0≤x≤1]*sqrt(x)*λ[x]","ℝ","2/3"),
 	Case("AxisRootProduct","∫dx [0≤x≤1]*x*sqrt(x)*λ[x]","ℝ","2/5"),
 	Case("AxisRootPolynomial","∫dx [0≤x≤1]*sqrt(x)*(x^2-1)*λ[x]","ℝ","-8/21"),
@@ -2458,7 +2465,7 @@ private Case[] cases(){
 	Case("TermPointMissingValue","∫dx [0≤x]*[x≤1]*[x≠log(a)]*x*λ[x]","ℝ","guard(0<a,(1/2:ℝ))"),
 	Case("TermPointMissingTwo","∫dx [0≤x]*[x≤1]*[x≠log(a)]*[x≠b]*λ[x]","ℝ","guard(0<a,(1:ℝ))"),
 	Case("TermPointMissingOrder","∫dx [0≤x]*[x≤1]*[x≠b]*[x≠log(a)]*λ[x]","ℝ"),
-	Case("TermPointMissingSum","∫dx ([0≤x]*[x≤1]*[x≠log(a)]+[1≤x]*[x≤2]*3)*λ[x]","ℝ"),
+	Case("TermPointMissingSum","∫dx ([0≤x]*[x≤1]*[x≠log(a)]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(0<a,(1:ℝ)))+3"),
 	Case("TermPointMissingOnly","∫dx [0≤x]*[x≤1]*[x=log(a)]*λ[x]","ℝ","guard(0<a,(0:ℝ))"),
 	Case("TermPointMissingOnlyLine","∫dx [x=log(a)]*e^(-x^2)*λ[x]","ℝ","guard(0<a,(0:ℝ))"),
 	Case("TermPointMissingOnlyHalfLine","∫dx [0≤x]*[x=log(a)]*e^(-x)*λ[x]","ℝ","guard(0<a,(0:ℝ))"),
@@ -2552,7 +2559,7 @@ private Case[] cases(){
 	Case("SolvedSlopePartial","∫dx [0≤x]*[x≤1]*[log(a)*x≤1]*λ[x]","ℝ","guard(0<a,(guard(0<a,[1<a]·([log(a)⁻¹<1]·log(a)⁻¹+[1≤log(a)⁻¹])))+(guard(0<a,[a<1]))+(guard(0<a,[a=1])))"),
 	Case("SolvedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[t*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·([t⁻¹<1]·t⁻¹+[1≤t⁻¹])+[t=0]+[t<0]"),
 	Case("SolvedSlopeBoth","∫dx [0≤x]*[x≤1]*[x≤a*x+1]*λ[x]","ℝ"),
-	Case("SolvedSlopeProduct","∫dx [0≤x]*[x≤1]*[a*b*x≤1]*λ[x]","ℝ"),
+	Case("SolvedSlopeProduct","∫dx [0≤x]*[x≤1]*[a*b*x≤1]*λ[x]","ℝ","[0<a·b]·([a⁻¹·b⁻¹<1∧0≤a⁻¹·b⁻¹]·(a⁻¹·b⁻¹)+[1≤a⁻¹·b⁻¹])+[a·b<0]·([0<a⁻¹·b⁻¹∧a⁻¹·b⁻¹≤1]·(1-a⁻¹·b⁻¹)+[a⁻¹·b⁻¹≤0])+[a=0∨b=0]"),
 	Case("SolvedSlopeDomain","∫dx [0≤x]*[x≤1]*[a*x≤1]*(1/c)*λ[x]","ℝ","(guard(a≠0∨c≠0,[a=0]·c⁻¹))+[0<a]·([a⁻¹<1]·([0≤a⁻¹]·(guard(c≠0∧a≠0,a⁻¹·c⁻¹)))+[1≤a⁻¹]·(guard(c≠0,c⁻¹)))+[a<0]·(guard(c≠0,c⁻¹))"),
 	Case("SolvedSlopeCurved","∫dx [0≤x]*[x≤1]*[a*x^2≤1]*λ[x]","ℝ"),
 	Case("SolvedSquare","∫dx [0≤x]*[x≤1]*[x^2≤a]*λ[x]","ℝ","[0≤a]·([a<1]·sqrt(a)+[1≤a])"),
@@ -6109,6 +6116,9 @@ private void run(string directory){
 		// the inverse times itself, the root of a multiple or of a
 		// polynomial of the axis, another root and a product with an
 		// exponential keep their integral.
+		if(c.name=="MaskedRestParabola"||c.name=="MaskedRestExp"||c.name=="MaskedRestReordered"||
+			c.name=="MaskedRestClosedPole"||c.name=="MaskedRestWeightedEndpoint")
+			enforce(certificate.indexOf("Value.mask_add")>=0,c.name~" pointwise mask of a sum");
 		if(c.name.indexOf("AxisRoot")==0||c.name=="DomainAxisRoot"){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
@@ -6394,13 +6404,13 @@ private void run(string directory){
 		//
 		// Kept are a weight with a value that is not total, where a missing
 		// value could be asked for at the excluded point only; a term that
-		// may be missing behind another exclusion or in a summand; and an
+		// may be missing behind another exclusion; and an
 		// exclusion whose term is not of degree one.
 		if(c.name.indexOf("TermPoint")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="TermPoint"~name) return true; return false; }
 			import std.algorithm.searching:count;
 			size_t steps(string lemma){ return certificate.count("Distribution.DensityProgram."~lemma~" "); }
-			bool retained=among("ExcludedDomain","ExcludedSquare","MissingOrder","MissingSum");
+			bool retained=among("ExcludedDomain","ExcludedSquare","MissingOrder");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			if(among("ExcludedQuotient")) enforce(certificate.indexOf("Distribution.StepSource.IntervalTerms.cauchy ")>=0,c.name);
 			enforce((text.indexOf("≠")>=0)==retained,c.name~": "~text);
@@ -6546,8 +6556,7 @@ private void run(string directory){
 		// before. A slope that is a term is the choice of three cases, by
 		// its sign: the bound from one side, from the other side, and none
 		// where the slope is zero, as the sum of three masks that exclude
-		// each other. A slope on both sides of which one is a term, a slope
-		// that is a product of two terms, a square of the axis times a term
+		// each other. A symbolic slope on both sides, a square of the axis times a term
 		// and a third power of the axis keep their integral.
 		if(c.name.indexOf("Solved")==0){
 			enum src="Distribution.StepSource.";
@@ -6556,7 +6565,7 @@ private void run(string directory){
 			bool square=c.name.indexOf("SolvedSquare")==0,squareRight=among("SolvedSquareRight","SolvedSquareRightStrict","SolvedSquareDomainRight");
 			bool squareDomain=among("SolvedSquareDomainWeight","SolvedSquareDomainRate","SolvedSquareDomainBounds");
 			bool slope=c.name.indexOf("SolvedSlope")==0;
-			bool retained=among("SolvedSlopeBoth","SolvedSlopeProduct","SolvedSlopeCurved","SolvedSquareOutsideDomain","SolvedSquareCubic");
+			bool retained=among("SolvedSlopeBoth","SolvedSlopeCurved","SolvedSquareOutsideDomain","SolvedSquareCubic");
 			bool outside=among("SolvedSquareOutside"),outsideLeft=among("SolvedSquareOutsideLeft");
 			bool both=c.name.indexOf("SolvedBoth")==0,cancelled=among("SolvedBothEqual");
 			enforce((text.indexOf("∫")>=0)==(retained||among("SolvedSquareDisc")),c.name~": "~text);
@@ -6583,7 +6592,7 @@ private void run(string directory){
 			enforce(has("solve_square_right ")==(squareDomain||outside)&&has("solve_square_right true ")==squareDomain,c.name~" outside the roots, the negation in the domain");
 			enforce(has("solve_square_left_neg ")==(among("SolvedSquareDomainRight")||outsideLeft)&&has("solve_square_left_neg true ")==among("SolvedSquareDomainRight"),
 				c.name~" outside the roots, the negation in the domain with the square on the left");
-			enforce(has("Exclusive.or ")==(outside||outsideLeft),c.name~" outside the roots as a weight");
+			enforce(has("Exclusive.or ")==(outside||outsideLeft||among("SolvedSlopeProduct")),c.name~" disjoint alternatives as a weight");
 			bool slopeRight=among("SolvedSlopeRight","SolvedSlopeNegative");
 			enforce(has("Exclusive.slope_left ")==(slope&&!retained&&!slopeRight),c.name~" slope that is a term, on the left");
 			enforce(has("Exclusive.slope_right ")==slopeRight,c.name~" slope that is a term, on the right");
@@ -6826,15 +6835,13 @@ private void run(string directory){
 		// scalar simplifier, and stay beside a value of another form. A
 		// summand under a guard that does not mention the axis is such a
 		// summand without it, under the guard. Not such summands: a
-		// Gaussian with a factor that exists whatever the variance is, which
-		// is the rest beside the other summand; and a rate that is a term
-		// and a quotient with a bound that is a term, which keep the
-		// integral where the simplifier has the sum under one mask or one
-		// guard.
+		// Gaussian with a factor that exists whatever the variance is and an
+		// exponential with a symbolic rate. Each is observed as the rest.
+		// The quotient with a symbolic bound still has a guard over the sum.
 		if(c.name.indexOf("Alone")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Alone"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf("Distribution."~evidence)>=0; }
-			bool retained=among("RateTerm","BoundTerm"),rest=among("Scale");
+			bool retained=among("BoundTerm"),rest=among("Scale","RateTerm");
 			bool guarded=among("Normal","Mixture","MixtureMean","MixtureWeights","Fronted","Function");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("DensityProgram.presentation_mass_pieces")!=(retained||rest),c.name~" sum of observations");
@@ -6902,15 +6909,15 @@ private void run(string directory){
 		// A factor or a mask of such a sum goes under it, where every summand is
 		// then such an observation: a product and a mask distribute over a sum
 		// for every definedness pattern, and each summand takes its normal
-		// form by itself, the guards of the domains around the sum. A summand
-		// that is then not observed and a power of the sum keep their
-		// integral. With a domain that mentions the axis the simplifier
-		// leaves the weight under a guard that does not: that guard leaves
+		// form by itself, the guards of the domains around the sum. A growing
+		// exponential can still prevent elimination. With a domain that mentions
+		// the axis the simplifier leaves the weight under a guard that does not.
+		// That guard leaves
 		// the observation whatever is under it, so a step that is tried
 		// looks under it for what can be observed.
 		if(c.name.indexOf("Spread")==0){
-			bool retained=c.name=="SpreadGrowing"||c.name=="SpreadPower";
-			bool mask=c.name.indexOf("SpreadMask")==0||c.name=="SpreadSymbolicBound",guarded=c.name=="SpreadDomain"||c.name=="SpreadRoot"||c.name=="SpreadAxisDomain";
+			bool retained=c.name=="SpreadGrowing";
+			bool mask=c.name.indexOf("SpreadMask")==0||c.name=="SpreadSymbolicBound"||c.name=="SpreadPower",guarded=c.name=="SpreadDomain"||c.name=="SpreadRoot"||c.name=="SpreadAxisDomain";
 			enforce((certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0)!=retained,c.name~" certificate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			if(!retained){
@@ -6935,16 +6942,16 @@ private void run(string directory){
 		// the argument, also where the slope is not one. Two such points give
 		// four pieces, and with a point that is a number the pieces of the
 		// pieces. A piece whose value is a product of sums is multiplied out.
-		// An argument that is not of degree one with a rational slope, more
-		// than three points that are numbers or two that are terms, a point
+		// A remaining piece may split again at another numeric point.
+		// Nonlinear arguments, more than two symbolic points, a point
 		// that may be missing, an absolute value inside another, a rate that
 		// is a term and a piece that is not observed keep the integral.
 		if(c.name.indexOf("Absolute")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool term=c.name.indexOf("AbsoluteTerm")==0||c.name=="AbsoluteSymbolic";
-			bool retained=among("AbsoluteSquare","AbsoluteGrowing","AbsoluteMany","AbsoluteTermPartial","AbsoluteTermThree","AbsoluteTermInner","AbsoluteTermRateTerm");
+			bool retained=among("AbsoluteSquare","AbsoluteGrowing","AbsoluteTermPartial","AbsoluteTermThree","AbsoluteTermInner","AbsoluteTermRateTerm");
 			bool number=!term||among("AbsoluteTermMixed","AbsoluteTermFunction");
-			bool several=c.name=="AbsoluteTwo"||c.name=="AbsoluteThree"||c.name=="AbsoluteProduct",domain=among("AbsoluteDomain","AbsoluteRoot","AbsoluteTermDomain");
+			bool several=among("AbsoluteTwo","AbsoluteThree","AbsoluteMany","AbsoluteProduct"),domain=among("AbsoluteDomain","AbsoluteRoot","AbsoluteTermDomain");
 			enforce((certificate.indexOf("Value.split ")>=0)==(number&&!retained),c.name~" split at a number");
 			enforce((certificate.indexOf("Value.split_at ")>=0)==(term&&!retained),c.name~" split at a term");
 			enforce((certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0)!=retained,c.name~" certificate");
