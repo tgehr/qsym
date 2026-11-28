@@ -4385,6 +4385,22 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("CountedPiecePolynomial","densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then x^2+1 else x-2)),0)","ℝ","undefined(ℝ)"),
+	Case("CountedPiecePeriodic","densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then sin(x) else x^3)),0)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceDiscontinuity","densityAtD(addD(δ((-2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then x^2+1 else x-2)),-2)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceMasked","densityAtD(addD(δ((1:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).[x<0]·sin(x)+[¬(x<0)]·(x^3))),1)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceReversed","densityAtD(addD(δ((1:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).[¬(x<0)]·sin(x)+[x<0]·(x^3))),1)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceShared","densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then sin(x^3-x) else cos(x^3-x))),0)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceGuarded","densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).guard(x≠0,sin(x^2)))),0)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceNoneArm","densityAtD(addD(δ((-1:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then sin(x) else undefined(ℝ))),-1)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceAllMissing","densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).undefined(ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountedPiecePartialTest","densityAtD(addD(δ((1:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if guard(x≠0,x<1) then x^2 else cos(x))),1)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceNested","densityAtD(addD(δ((1:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then guard(x≠-1,sin(x)) else if x<1 then x^3 else cos(x))),1)","ℝ","undefined(ℝ)"),
+	Case("CountedPieceCancellation","densityAtD(addD(δ((2:ℝ)),addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if x<0 then sin(x) else x^3),scaleD(-1,δ((2:ℝ))))),2)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ([x1<0]·sin(x1)+[0≤x1]·x1^3)[x])//λ[x])((2:ℝ))"),
+	Case("CountedPieceIversonZero","densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).[x<0]·sin(x))),0)","ℝ","(λ(x:ℝ). (δ(0)[x]+(∫dx1 λ[x1]·δ([x1<0]·sin(x1))[x]))//λ[x])((0:ℝ))"),
+	Case("CountedPieceConstantGuard","densityAtD(addD(δ((7:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).guard(x≠0,(7:ℝ)))),7)","ℝ","(λ(x:ℝ). (δ(7)[x]+(pushforwardOnD(λ(x:ℝ). true,λ(x:{x:ℝ | x≠0}). (7:ℝ)))[x])//λ[x])((7:ℝ))"),
+	Case("CountedPieceUnknownPredicate","λ(p:ℝ→𝔹).densityAtD(addD(δ((0:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).if p(x) then x^2 else cos(x))),0)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). undefined(ℝ)"),
+	Case("CountedPiecePartialWave","λ(y:ℝ).densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).guard(x≠0,sin(x^2)))),y)","ℝ→ℝ","λ(y:ℝ). undefined(ℝ)"),
 	Case("CountableGraphSine","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x)),δ((1:ℝ))),1)","ℝ","undefined(ℝ)"),
 	Case("CountableGraphCosine","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).cos(x)),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("CountableGraphWavePolynomial","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x^3-x)),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
@@ -5411,6 +5427,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="CountedPieceDiscontinuity"||c.name=="CountedPiecePartialTest"||c.name=="CountedPieceIversonZero")
+			enforce((certificate.indexOf("CountableFibres.maskSum ")>=0)==(c.name!="CountedPieceIversonZero"),c.name);
 		if(c.name=="CountableGraphComposed"||c.name=="CountableGraphWavePolynomial"||c.name=="CountableGraphFlatSide"||c.name=="CountableGraphUnknown")
 			enforce((certificate.indexOf("FibreCertificate.countableGraph ")>=0)==(c.name=="CountableGraphComposed"||c.name=="CountableGraphWavePolynomial"),c.name);
 		if(c.name=="NullFibrePolySecondProbe"||c.name=="NullFibrePolyMultipleProbes"||c.name=="NullFibrePolyConstantControl"||c.name=="NullFibrePolyOpaqueMap")
