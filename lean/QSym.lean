@@ -98,6 +98,7 @@ import QSym.TensorDomains
 import QSym.MatrixBlocks
 import QSym.AffineRecurrence
 import QSym.IndexedRecurrence
+import QSym.RankedRecurrence
 import QSym.CoupledRecurrence
 import QSym.LinearRecurrence
 import QSym.Spectral
