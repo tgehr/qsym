@@ -36,6 +36,39 @@ theorem exp {l f} (h : Escapes l false f) : Escapes l false (fun x => Functions.
   exact ⟨Real.exp ∘ g, he.mono (fun x hx => by simp [hx, Function.comp_apply, Functions.expR, Function1.apply]),
     Real.tendsto_exp_atTop.comp ht⟩
 
+theorem pow {l neg f} (n : ℕ) (hn : n ≠ 0) (h : Escapes l neg f) :
+    Escapes l (neg && decide (n % 2 = 1)) (fun x => (f x).map (· ^ n)) := by
+  obtain ⟨u, eq, ht⟩ := h
+  refine ⟨fun x => u x ^ n, eq.mono (fun x hx => by simp [hx]), ?_⟩
+  cases neg
+  · exact (tendsto_pow_atTop hn).comp ht
+  · have pos := (tendsto_pow_atTop (α := ℝ) hn).comp (tendsto_neg_atBot_atTop.comp ht)
+    by_cases odd : n % 2 = 1
+    · simpa [odd, Function.comp_def, (Nat.odd_iff.mpr odd).neg_pow] using tendsto_neg_atTop_atBot.comp pos
+    · have even : Even n := Nat.even_iff.mpr (by omega)
+      simpa [odd, Function.comp_def, even.neg_pow] using pos
+
+theorem mulBoth {l left right f g} (hf : Escapes l left f) (hg : Escapes l right g) :
+    Escapes l (left != right) (fun x => Value.mul (f x) (g x)) := by
+  obtain ⟨u, eu, hu⟩ := hf
+  obtain ⟨v, ev, hv⟩ := hg
+  refine ⟨fun x => u x * v x, ?_, ?_⟩
+  · filter_upwards [eu, ev] with x hx hy
+    simp [hx, hy, Value.mul]
+  · cases left <;> cases right
+    · exact hu.atTop_mul_atTop₀ hv
+    · exact hu.atTop_mul_atBot₀ hv
+    · exact hu.atBot_mul_atTop₀ hv
+    · exact hu.atBot_mul_atBot₀ hv
+
+theorem expZero {l f z} (h : Escapes l true f) (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) :
+    Exact l (fun x => Functions.expR.apply (f x)) z := by
+  obtain ⟨u, eq, ht⟩ := h
+  have zero : z = some (0:ℝ) := by simpa [Numeric.denote] using hz
+  rw [zero]
+  exact ⟨Real.exp ∘ u, eq.mono (fun x hx => by simp [hx, Function.comp_apply, Functions.expR, Function1.apply]),
+    Real.tendsto_exp_atBot.comp ht⟩
+
 /-- An escaping expression eventually passes every defined bound. A missing bound
 makes the comparison missing throughout. -/
 theorem compareBound {l neg f} (strict onLeft : Bool) (c : Option ℝ) (hf : Escapes l neg f) :

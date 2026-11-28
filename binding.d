@@ -5945,6 +5945,12 @@ final class Bindings{
 		auto n=nodes[body];
 		if(n.op!=BoundOp.primitive) return false;
 		auto op=arena.view(arena.at(n.data)); string a,b;
+		if(op.op==Op.pow){
+			if(!op.value||!escapingTail(n.a,bottom,negative,a,cert,depth+1)) return false;
+			negative=negative&&op.value%2!=0;
+			if(cert) proof="(Limit.Escapes.pow "~to!string(op.value)~" (of_decide_eq_true rfl) "~a~")";
+			return true;
+		}
 		if(op.op==Op.builtin&&op.value==Builtin.powerR){
 			if(!constantPowerTail(body,bottom,true,a,cert,depth)) return false;
 			negative=false; if(cert !is null) proof="("~a~")";
@@ -5970,16 +5976,18 @@ final class Bindings{
 			return true;
 		}
 		bool other;
-		if(op.op!=Op.add||!escapingTail(n.a,bottom,negative,a,cert,depth+1)||
-			!escapingTail(n.b,bottom,other,b,cert,depth+1)||other!=negative) return false;
-		if(cert) proof="(Limit.Escapes.addBoth "~a~" "~b~")";
+		if(!escapingTail(n.a,bottom,negative,a,cert,depth+1)||!escapingTail(n.b,bottom,other,b,cert,depth+1)) return false;
+		if(op.op==Op.add&&other!=negative) return false;
+		if(op.op==Op.mul) negative=negative!=other;
+		if(cert) proof="(Limit.Escapes."~(op.op==Op.add?"addBoth":"mulBoth")~" "~a~" "~b~")";
 		return true;
 	}
 	private bool saturatingTail(uint body,bool bottom,out bool negative,out string proof,SourceCertificates cert=null){
 		auto n=nodes[body]; if(n.op!=BoundOp.primitive) return false;
 		auto op=arena.view(arena.at(n.data));
-		return (op.op==Op.inv||op.op==Op.builtin&&(op.value==Builtin.atanR||op.value==Builtin.tanhR))&&
-			escapingTail(n.a,bottom,negative,proof,cert);
+		if(op.op!=Op.inv&&(op.op!=Op.builtin||op.value!=Builtin.atanR&&op.value!=Builtin.tanhR&&op.value!=Builtin.expR)) return false;
+		if(!escapingTail(n.a,bottom,negative,proof,cert)) return false;
+		return op.op==Op.inv||op.value!=Builtin.expR||negative;
 	}
 	private BoundTerm limitTerms(uint body,bool bottom,bool build=true,uint depth=0){
 		if(depth>64) return BoundTerm.init;
@@ -6028,7 +6036,7 @@ final class Bindings{
 		if(saturatingTail(body,bottom,negative,escape)){
 			if(!build) return found;
 			auto ctx=Scope(this,contexts[context(found).index].parent),z=arena.real_(0);
-			if(op==Op.inv) return scalar(ctx,z);
+			if(op==Op.inv||view.value==Builtin.expR) return scalar(ctx,z);
 			auto sign=Rational(negative?-1:1);
 			if(view.value==Builtin.tanhR) return scalar(ctx,arena.real_(sign));
 			return primitive(arena.mul(z,z,true),[scalar(ctx,arena.real_(sign/Rational(2))),scalar(ctx,arena.call(Builtin.pi,[]))]);
@@ -16716,7 +16724,8 @@ final class Bindings{
 			if(saturatingTail(body,s.bottom,negative,escape,cert)){
 				auto source=arena.view(arena.at(nodes[body].data));
 				auto arg=" (l := Filter."~end~") "~escape~" ";
-				if(source.op==Op.inv) return "(Limit.Escapes.inv"~arg~literal(output,"0")~")";
+				if(source.op==Op.inv||source.value==Builtin.expR)
+					return "(Limit.Escapes."~(source.op==Op.inv?"inv":"expZero")~arg~literal(output,"0")~")";
 				auto sign=Rational(negative?-1:1);
 				if(source.value==Builtin.tanhR)
 					return "(Limit.Escapes.tanh"~arg~literal(output,cert.q(sign))~")";
