@@ -4032,6 +4032,17 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("MovingPairTerminalFunction","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))","ℝ→Distribution(ℝ)","λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),guard(defined(n),δ(n^2))))[x]+(scaleD((1/4:ℝ),guard(defined(n),δ(abs(n)))))[x]"),
+	Case("MovingPairTerminalGuard","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n^2))),scaleD(1/4,f(seq((n+1)⁻¹,abs(n))))))((-3:ℝ)))","ℝ","3/4"),
+	Case("MovingPairTerminalGuardHole","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n^2))),scaleD(1/4,f(seq((n+1)⁻¹,abs(n))))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("MovingPairTerminalChart","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))((-3:ℝ)),9)","ℝ","1/4"),
+	Case("MovingPairTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then addD(f(-n),scaleD(2,f(n^2))) else δ(n))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). δ(3)[x]+2·δ(9)[x]"),
+	Case("MovingPairTerminalType","massD((μ(f:ℝ→Distribution(Type)).λ(n:ℝ).if 0≤n then δ(Distribution(ℝ)) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))((-3:ℝ)))","ℝ","3/4"),
+	Case("MovingPairClosedFunction","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(2*n))))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else 0"),
+	Case("MovingPairClosedMillion","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(2*n))))(1000000))","ℝ","0"),
+	Case("MovingPairClosedMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(guard(n≠18,n+1))),scaleD(1/4,f(2*n))))(18))","ℝ","undefined(ℝ)"),
+	Case("MovingPairClosedPartial","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(guard(n≠18,n+1))),scaleD(1/4,f(2*n))))(17))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(guard(n≠18,n+1))))[x]+(scaleD((1/4:ℝ),f(2·n)))[x])(17))[x]"),
+	Case("MovingPairClosedTerminalChart","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n-1)),scaleD(1/4,f(2*n))))((7:ℝ)),7)","ℝ","0"),
 	Case("BranchIterationValue","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(3)[x]"),
 	Case("BranchIterationClassCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(n^2))))((-3:ℝ)))","ℝ","9/16"),
 	Case("BranchIterationHoleAtOne","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(n^2))))((-3:ℝ)),1)","ℝ","1/2"),
@@ -4039,7 +4050,7 @@ private Case[] cases(){
 	Case("BranchIterationWeightedSigned","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(-2,f(n+1)),scaleD(5,f(n^2))))((-3:ℝ)))","ℝ","7"),
 	Case("BranchIterationRepeatedEdge","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 1))))(4))","ℝ","81/256"),
 	Case("BranchIterationAbsentLeaf","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n+1))),scaleD(1/4,f(n^2))))((-3:ℝ)))","ℝ","undefined(ℝ)"),
-	Case("BranchIterationClosedLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(2*n))))(18))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(n+1)))[x]+(scaleD((1/4:ℝ),f(2·n)))[x])(18))[x]"),
+	Case("BranchIterationClosedLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(2*n))))(18))","ℝ","0"),
 	Case("BranchIterationCycle","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(n sub 1))))(4))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(n+1)))[x]+(scaleD((1/4:ℝ),f(n sub 1)))[x])(4))[x]"),
 	Case("BranchIterationDiamond","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(5))","ℝ","13/32"),
 	Case("OptionalExitGuard","λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((-3:ℝ)))","𝔹→ℝ","λ(b:𝔹). (guard(b,(1:ℝ)))·(1/4)+1/2"),
@@ -4934,9 +4945,14 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name.indexOf("MovingPairTerminal")==0||c.name=="BranchIterationValue")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0,c.name~" both moving successors return");
+		if(c.name.indexOf("MovingPairClosed")==0||c.name=="BranchIterationClosedLive")
+			enforce((certificate.indexOf("Distribution.Atomic.functionValue_closed_transitions ")>=0)==
+				(c.name!="MovingPairClosedPartial"&&c.name!="MovingPairClosedMissing"),c.name~" both live successors present");
 		if(c.name.indexOf("BranchIteration")==0||c.name=="TerminalFilterCrosses"||c.name=="MovingTerminalCrosses"||
 			c.name=="ClassGuardCrosses"||c.name=="ClassTransitionLosesClass"){
-			bool finite=c.name!="BranchIterationClosedLive"&&c.name!="BranchIterationCycle";
+			bool finite=c.name!="BranchIterationClosedLive"&&c.name!="BranchIterationCycle"&&c.name!="BranchIterationValue";
 			enforce((certificate.indexOf("Distribution.Atomic.functionValue_iterates_at ")>=0)==finite,c.name~" finite iteration proof");
 		}
 		if(c.name=="OptionalExitGuard"||c.name=="OptionalExitSeq"||c.name=="OptionalExitNested"||c.name=="OptionalExitBothCaptured"||c.name=="OptionalExitChart")
