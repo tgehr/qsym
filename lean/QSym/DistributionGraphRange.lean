@@ -283,14 +283,14 @@ theorem definedGuardAt (test : ℝ → Option Bool) (r : ℚ) (q : Option ℝ) (
     (hd : Value.Defined (test r)) (y : ℝ) (hy : q = some y) : Value.Defined (test y) :=
   (Option.some.inj (hq.symm.trans hy)) ▸ hd
 
-/-- A guard that factors through the output can be evaluated at the queried target.
-Definedness of that guard is required only at a present query. -/
-theorem densityOutputGuard (p : ℝ → Option Bool) (f : ℝ → Option ℝ) (test : ℝ → Option Bool)
+/-- A target guard can factor out of a graph density while the residual source
+predicate stays under the integral. Only comparisons on the queried fibre enter. -/
+theorem densityOutputFilter (p r : ℝ → Option Bool) (f : ℝ → Option ℝ) (test : ℝ → Option Bool)
     (q : Option ℝ) (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)
-    (source : ∀ x y, f x = some y → p x = test y)
+    (source : ∀ x y b, q = some y → f x = some y → test y = some b → p x = if b then r x else some false)
     (defined : ∀ y, q = some y → Value.Defined (test y)) :
     densityAtValue (realPushforwardOnValue (some p) (some f)) q =
-      Value.mask (q.bind test) (densityAtValue (realPushforwardOnValue (some fun _ => some true) (some f)) q) := by
+      Value.mask (q.bind test) (densityAtValue (realPushforwardOnValue (some r) (some f)) q) := by
   cases q with
   | none => rfl
   | some y =>
@@ -298,15 +298,59 @@ theorem densityOutputGuard (p : ℝ → Option Bool) (f : ℝ → Option ℝ) (t
     cases b with
     | false =>
       have zero := densityInactive p f (some y) total borel (fun x t ht hf =>
-        by cases ht; exact (source x y hf).trans hb)
+        by cases ht; exact source x y false rfl hf hb)
       simpa [hb, Value.mask] using zero
     | true =>
       let g := fun x => (f x).getD 0
       have rep (x : ℝ) : f x = some (g x) := by
-        obtain ⟨v,h⟩ := total x; simp [g,h]
+        obtain ⟨v,h⟩ := total x
+        simp [g,h]
       rw [funext rep]
       simp only [Option.some_bind, hb, Value.mask]
-      exact densityCongrAt p (fun _ => some true) g borel.val y
-        (fun x h => (source x y ((rep x).trans (congrArg some h))).trans hb)
+      exact densityCongrAt p r g borel.val y
+        (fun x h => source x y true rfl ((rep x).trans (congrArg some h)) hb)
+
+theorem outputFilterLeft {c : ℝ → Option Bool} (r : ℝ → Option Bool) {f : ℝ → Option ℝ}
+    {test : ℝ → Option Bool} (eq : ∀ x y, f x = some y → c x = test y) (q : Option ℝ) :
+    ∀ x y b, q = some y → f x = some y → test y = some b →
+      Value.and (c x) (r x) = if b then r x else some false := by
+  intro x y b _ hit value
+  rw [eq x y hit, value]
+  cases b <;> rfl
+
+theorem outputFilterRight {c r : ℝ → Option Bool} {f : ℝ → Option ℝ}
+    {test : ℝ → Option Bool} (eq : ∀ x y, f x = some y → c x = test y) (q : Option ℝ)
+    (present : ∀ x y, q = some y → f x = some y → test y = some false → Value.Defined (r x)) :
+    ∀ x y b, q = some y → f x = some y → test y = some b →
+      Value.and (r x) (c x) = if b then r x else some false := by
+  intro x y b hq hit value
+  rw [eq x y hit, value]
+  cases b with
+  | true => cases h : r x with
+    | none => rfl
+    | some v => cases v <;> rfl
+  | false =>
+    obtain ⟨v,h⟩ := present x y hq hit value
+    cases v <;> simp [h, Value.and]
+
+theorem outputGuardTrue {test : ℝ → Option Bool} {q : Option ℝ} (r : ℚ) (hq : q = some (r : ℝ))
+    (atTarget : test r = some true) : q.bind test = some true := by simp [hq, atTarget]
+
+theorem outputFilterActive (r : ℝ → Option Bool) (f : ℝ → Option ℝ) (test : ℝ → Option Bool)
+    (q : Option ℝ) (active : q.bind test = some true) :
+    ∀ x y, q = some y → f x = some y → test y = some false → Value.Defined (r x) := by
+  intro x y hq _ no
+  simp [hq, no] at active
+
+/-- A guard that factors through the output can be evaluated at the queried target.
+Definedness of that guard is required only at a present query. -/
+theorem densityOutputGuard (p : ℝ → Option Bool) (f : ℝ → Option ℝ) (test : ℝ → Option Bool)
+    (q : Option ℝ) (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)
+    (source : ∀ x y, f x = some y → p x = test y)
+    (defined : ∀ y, q = some y → Value.Defined (test y)) :
+    densityAtValue (realPushforwardOnValue (some p) (some f)) q =
+      Value.mask (q.bind test) (densityAtValue (realPushforwardOnValue (some fun _ => some true) (some f)) q) :=
+  densityOutputFilter p (fun _ => some true) f test q total borel
+    (fun x y b _ hf hb => by rw [source x y hf,hb]; cases b <;> rfl) defined
 
 end QSym.Distribution.GraphFibre
