@@ -4385,6 +4385,25 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("PointSourceOtherIrrational","densityAtD(pushforwardOnD(λ(x:ℝ).x=0,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","1/2"),
+	Case("PointSourceGuardsAll","densityAtD(pushforwardOnD(λ(x:ℝ).x≠0,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1·(x1^2-2)+4)[x]·[x1≠0])//λ[x])((4:ℝ))"),
+	Case("PointSourceSymbolic","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4]·(1/2)"),
+	Case("PointSourceAway","densityAtD(pushforwardOnD(λ(x:ℝ).x=0,λ(x:ℝ).x*(x^2-2)+4),5)","ℝ","0"),
+	Case("PointSourceAffineGuard","densityAtD(pushforwardOnD(λ(x:ℝ).3*x=6,λ(x:ℝ).(x-2)*((x-2)^2-2)+4),4)","ℝ","1/2"),
+	Case("PointSourcePolynomialGuard","densityAtD(pushforwardOnD(λ(x:ℝ).x^2*(x^2+1)=0,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","1/2"),
+	Case("PointSourceCriticalSymbolic","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=1,λ(x:ℝ).(x-1)^4+2),y)","ℝ→ℝ","λ(y:ℝ). [y=2]·(undefined(ℝ))"),
+	Case("PointSourceConstantSymbolic","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0,λ(x:ℝ).(3:ℝ)),y)","ℝ→ℝ","λ(y:ℝ). [y=3]·(undefined(ℝ))"),
+	Case("PointSourceFractional","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).3*x=7,λ(x:ℝ).(3*x-7)*((3*x-7)^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4]·(1/6)"),
+	Case("PointSourcePartialRight","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∧p(x),λ(x:ℝ).x*(x^2-2)+4),4)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). [p(0)]·(1/2)"),
+	Case("PointSourcePartialLeft","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(λ(x:ℝ).p(x)∧x=0,λ(x:ℝ).x*(x^2-2)+4),4)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (λ(x:ℝ). (∫dx1 λ[x1]·δ(x1·(x1^2-2)+4)[x]·[p(x1)∧x1=0])//λ[x])((4:ℝ))"),
+	Case("PointSourceMissingAt","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∧undefined(𝔹),λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","undefined(ℝ)"),
+	Case("PointSourceMissingAway","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∧undefined(𝔹),λ(x:ℝ).x*(x^2-2)+4),5)","ℝ","0"),
+	Case("PointSourceTwoSourcePoints","densityAtD(pushforwardOnD(λ(x:ℝ).x²=1,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1·(x1^2-2)+4)[x]·[x1=-1∨x1=1])//λ[x])((4:ℝ))"),
+	Case("PointSourceSurface","(λ(y:ℝ).(∫dx [x=0]·λ[x]·δ(x*(x^2-2)+4)[y])//λ[y])(4)","ℝ","1/2"),
+	Case("PointSourceGraphKeepsRoots","(maskedGraphD(λ(x:ℝ).x=0,λ(x:ℝ).x*(x^2-2)+4))(4)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). x=0,λ(x:ℝ). x·(x^2-2)+4)((4:ℝ)))[x]"),
+	Case("PointSourceGuardOnly","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∧undefined(𝔹),λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4]·(undefined(ℝ))"),
+	Case("PointSourceUnknownSecond","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∧sin(x+1)<1/2,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4∧sin(1)<1/2]·(1/2)"),
+	Case("PointSourceNestedFirst","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).cos(x+2)<1/2∧(sin(x+1)<1/2∧x=0),λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=4∧(cos(2)<1/2∧sin(1)<1/2)]·(1/2)"),
 	Case("RationalFibreRegular","graphFibreD(λ(x:ℝ).x*(x-1)*(x+2)+4,4)","Distribution(ℝ)","Λ(x:ℝ). 1/6·δ(-2)[x]+(1/2·δ(0)[x]+1/3·δ(1)[x])"),
 	Case("RationalFibreRegularMass","massD(graphFibreD(λ(x:ℝ).x*(x-1)*(x+2)+4,4))","ℝ","1"),
 	Case("RationalFibreCofactor","graphFibreD(λ(x:ℝ).(x²+1)*(x-1)*(x+2)+5,5)","Distribution(ℝ)","Λ(x:ℝ). 1/15·δ(-2)[x]+1/6·δ(1)[x]"),
@@ -5547,6 +5566,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="PointSourceOtherIrrational"||c.name=="PointSourceSymbolic"||c.name=="PointSourcePartialLeft"||c.name=="PointSourceGraphKeepsRoots")
+			enforce((certificate.indexOf("PointSupport.polynomial ")>=0)==(c.name=="PointSourceOtherIrrational"||c.name=="PointSourceSymbolic"),c.name);
+		if(c.name=="PointSourceNestedFirst") enforce(certificate.indexOf("PointSupport.andRight ")>=0,c.name);
+		if(c.name=="PointSourceGuardOnly") enforce(certificate.indexOf("PointSupport.guardedFalse ")>=0,c.name);
 		if(c.name=="RationalFibreExcluded"||c.name=="RationalFibreBothExcludedPole")
 			enforce(certificate.indexOf("RationalLevel.masked ")>=0,c.name);
 		if(c.name=="RationalFibreRegularMass"||c.name=="RationalFibreSingle"||c.name=="RationalFibreUncovered")
