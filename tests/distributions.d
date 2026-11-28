@@ -4471,6 +4471,15 @@ private Case[] cases(){
 	Case("RankedMassStationary","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 0)),scaleD(1/4,f(n sub 2))))(3))","ℝ",""),
 	Case("RankedMassIncreasing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n+1))))(3))","ℝ",""),
 	Case("RankedMassChart","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then Λx. [0≤x≤2]·λ[x] else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","2"),
+	Case("StrictObserverMissingScale","massD(scaleD(undefined(ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000)))","ℝ","undefined(ℝ)"),
+	Case("StrictObserverNestedMass","massD(weightD(λ(x:ℝ).1,scaleD(4,weightD(undefined(ℝ→ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000)))))","ℝ","undefined(ℝ)"),
+	Case("StrictObserverNestedDensity","densityAtD(scaleD(-2,bindD(weightD(undefined(ℝ→ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000)),λ(z:ℝ).δ(z+1))),0)","ℝ","undefined(ℝ)"),
+	Case("StrictObserverIntoNaturals","massD(weightD(λ(n:ℕ).(n:ℝ),bindD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),undefined(ℝ→Distribution(ℕ)))))","ℝ","undefined(ℝ)"),
+	Case("StrictObserverBackToReal","densityAtD(bindD(bindD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),undefined(ℝ→Distribution(ℕ))),λ(n:ℕ).δ((n:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("StrictObserverNestedDistributions","massD(bindD(bindD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),undefined(ℝ→Distribution(Distribution(ℝ)))),λ(z:Distribution(ℝ)).z))","ℝ","undefined(ℝ)"),
+	Case("StrictObserverMissingQuery","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000),undefined(ℝ))","ℝ","undefined(ℝ)"),
+	Case("StrictObserverMissingPoint","λ(d:Distribution(ℝ)).densityAtD(d,undefined(ℝ))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). undefined(ℝ)"),
+	Case("StrictObserverPresentZero","massD(weightD(λ(x:ℝ).(0:ℝ),δ((1:ℝ))))","ℝ","0"),
 	Case("StrictMixtureFreeWeight","λ(d:Distribution(ℝ)).weightD(undefined(ℝ→ℝ),d)","Distribution(ℝ)→Distribution(ℝ)","λ(d:Distribution(ℝ)). undefined(Distribution(ℝ))"),
 	Case("StrictMixtureFreeScale","λ(d:Distribution(ℝ)).scaleD(undefined(ℝ),d)","Distribution(ℝ)→Distribution(ℝ)","λ(d:Distribution(ℝ)). undefined(Distribution(ℝ))"),
 	Case("StrictMixtureBoundToReal","λ(d:Distribution(ℕ)).bindD(d,undefined(ℕ→Distribution(ℝ)))","Distribution(ℕ)→Distribution(ℝ)","λ(d:Distribution(ℕ)). undefined(Distribution(ℝ))"),
@@ -5488,6 +5497,8 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_ranked_observation ")<0,c.name);
 		if(c.name=="StrictMixtureFreeWeight"||c.name=="RankedTestMissingTest")
 			enforce(certificate.indexOf("Distribution.weight_none_left ")>=0,c.name);
+		if(c.name=="StrictObserverNestedDensity"||c.name=="StrictObserverMissingScale"||c.name=="RankedTestMissingTest")
+			enforce(certificate.indexOf("Recursion.RankedRow.solution ")<0&&certificate.indexOf("Distribution.Atomic.functionValue_ranked_")<0,c.name);
 		if(c.name=="StrictMixtureBoundToReal") enforce(certificate.indexOf("Distribution.GraphFibre.realBind_none_right ")>=0,c.name);
 		if(c.name=="StrictMixtureBoundToNat") enforce(certificate.indexOf("Distribution.bind_none_right ")>=0,c.name);
 		if(c.name=="RankedTestMoment"||c.name=="RankedTestSignedMoment"||c.name=="RankedTestIntegral"||
@@ -6318,9 +6329,14 @@ private void run(string directory){
 			if(total) enforce(certificate.indexOf("Summation.range_step ")<0,c.name);
 			if(c.name=="SelectedRowNested"||c.name=="SelectedRowOpaque") enforce(certificate.indexOf("Summation.SelectedRow.factor ")>=0,c.name);
 		}
+		string expectedFibre(string law){
+			if(c.name.indexOf("MissingQuery")>=0||c.name.indexOf("MissingPoint")>=0)
+				return "Distribution.densityAt_none_right ";
+			return "Distribution.RealDensityFibre."~law~" ";
+		}
 		if(c.name.indexOf("ProductFibre")==0){
 			bool solved=c.name!="ProductFibreOpaque"&&c.name!="ProductFibrePole";
-			enforce((certificate.indexOf("Distribution.RealDensityFibre.product_emitting_countdown ")>=0)==solved,c.name);
+			enforce((certificate.indexOf(expectedFibre("product_emitting_countdown"))>=0)==solved,c.name);
 			enforce((text.indexOf("μ")<0)==solved,c.name);
 		}
 		if(c.name.indexOf("PowerSelect")==0||c.name.indexOf("DiscountProbe")==0||c.name=="DiscountFibreCaptured"){
@@ -6332,38 +6348,38 @@ private void run(string directory){
 		}
 		if(c.name.indexOf("DiscountFibre")==0){
 			bool solved=c.name!="DiscountFibreOpaqueSeed";
-			enforce((certificate.indexOf("Distribution.RealDensityFibre.convolution_countdown ")>=0)==solved,c.name);
+			enforce((certificate.indexOf(expectedFibre("convolution_countdown"))>=0)==solved,c.name);
 			if(solved) enforce(text.indexOf("μ")<0,c.name);
 		}
 		if(c.name.indexOf("VisitFibre")==0){
 			bool indexed=c.name!="VisitFibreOpaqueSeed";
-			enforce((certificate.indexOf("Distribution.RealDensityFibre.indexed_countdown ")>=0)==indexed,c.name);
+			enforce((certificate.indexOf(expectedFibre("indexed_countdown"))>=0)==indexed,c.name);
 			if(indexed) enforce(text.indexOf("μ")<0,c.name);
 		}
 		if(c.name.indexOf("FibreWeights")==0){
 			bool factored=c.name!="FibreWeightsMoving";
-			enforce((certificate.indexOf("Distribution.RealDensityFibre.factored_countdown ")>=0)==factored,c.name);
+			enforce((certificate.indexOf(expectedFibre("factored_countdown"))>=0)==factored,c.name);
 			if(factored) enforce(text.indexOf("μ")<0,c.name);
 		}
 		if(c.name.indexOf("FibreEmission")==0){
 			bool constant=c.name.indexOf("Geometric")>=0||c.name.indexOf("Signed")>=0||c.name.indexOf("Zero")>=0;
 			bool captured=c.name.indexOf("Unknown")>=0||c.name=="FibreEmissionSymbolicScale";
 			auto law=constant?"centered_countdown":captured?"emitting_countdown":"unit_countdown";
-			enforce(certificate.indexOf("Distribution.RealDensityFibre."~law~" ")>=0&&text.indexOf("μ")<0,c.name);
+			enforce(certificate.indexOf(expectedFibre(law))>=0&&text.indexOf("μ")<0,c.name);
 		}
 		if(c.name.indexOf("FibreProduct")==0){
 			bool solved=c.name!="FibreProductCrossesPole";
-			enforce((certificate.indexOf("Distribution.RealDensityFibre.product_countdown ")>=0)==solved,c.name);
+			enforce((certificate.indexOf(expectedFibre("product_countdown"))>=0)==solved,c.name);
 			if(solved) enforce(text.indexOf("μ")<0,c.name);
 		}
 		if(c.name.indexOf("FibreCountdown")==0){
 			auto law=c.name.indexOf("Captured")>=0?"partial_scale_countdown":
 				(c.name=="FibreCountdownPartialRegular"||c.name.indexOf("Zero")>=0)?"scale_countdown":"nonzero_scale_countdown";
-			enforce(certificate.indexOf("Distribution.RealDensityFibre."~law~" ")>=0&&text.indexOf("μ")<0,c.name);
+			enforce(certificate.indexOf(expectedFibre(law))>=0&&text.indexOf("μ")<0,c.name);
 			if(c.name=="FibreCountdownMillion") enforce(certificate.length<65_000,c.name);
 		}
 		if(c.name.indexOf("CountdownTest")==0)
-			enforce(certificate.indexOf("Distribution.observe_scale_countdown ")>=0,c.name~" checked homogeneous observation");
+			enforce(certificate.indexOf(c.name=="CountdownTestMissing"?"Distribution.bind_none_right ":"Distribution.observe_scale_countdown ")>=0,c.name);
 		else if(c.name.length>=9&&c.name[0..9]=="Countdown"){
 			bool fallback=c.name=="CountdownDifferentStride"||c.name=="CountdownPartialRatioZero"||c.name=="CountdownPartialRatioOne";
 			enforce((certificate.indexOf("Distribution.mass_scale_countdown")>=0)!=fallback,c.name~" countdown certificate");
