@@ -4545,7 +4545,7 @@ private Case[] cases(){
 	Case("RetryCountdownDistributionOutcome","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n=0 then δ(δ((3:ℝ))) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(3))","ℝ","1"),
 	Case("RetryCountdownCaptured","λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(a) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(4)))","ℝ→ℝ","λ(a:ℝ). a"),
 	Case("RetryCountdownSymbolic","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("RetryCountdownSymbolicWeighted","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(guard(0≤(1/2)^n,((1/2)^n:ℝ)))+[n=0]"),
+	Case("RetryCountdownSymbolicWeighted","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
 	Case("RetryCountdownUncontracted","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1,f(n)),scaleD(1/2,f(n sub 1))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1:ℝ),f(n)))[x]+(scaleD((1/2:ℝ),f(n sub 1)))[x])(2))[x]"),
 	Case("RetryCountdownNegative","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(-1,f(n sub 1))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+-((f(n sub 1))[x]))(2))[x]"),
 	Case("RetryCountdownWrongStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(3))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/2:ℝ),f(n sub 2)))[x])(3))[x]"),
@@ -4582,6 +4582,21 @@ private Case[] cases(){
 	Case("QuadraticMaskMassStrict","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x^2=1/a]·(1),lebesgueD()))","ℝ→ℝ","λ(a:{a:ℝ | (guard(a≠0,a<0))∨0<a}). (0:ℝ)"),
 	Case("QuadraticMaskMassCoefficientHole","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2+x/a=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | b+a⁻¹·a⁻¹·(1/4)<0∨(holds((holds(a≠0))∧(defined(sqrt(b+a⁻¹·a⁻¹·(1/4))))))∧(holds((-sqrt(b+a⁻¹·a⁻¹·(1/4))-a⁻¹·(1/2)∈domain(f))))∧((holds((holds(a≠0))∧(defined(sqrt(b+a⁻¹·a⁻¹·(1/4))))))∧(holds((sqrt(b+a⁻¹·a⁻¹·(1/4))-a⁻¹·(1/2)∈domain(f)))))}). (0:ℝ)"),
 	Case("QuadraticMaskMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x²=a]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨(defined(sqrt(a)))∧(holds((-sqrt(a)∈domain(f))))∧((defined(sqrt(a)))∧(holds((sqrt(a)∈domain(f)))))}). (0:ℝ)"),
+	Case("RetryCountdownObserverSymbolic","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
+	Case("RetryCountdownObserverSigned","λ(n:ℕ).massD(weightD(λ(x:ℝ).-x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n)))","ℕ→ℝ","λ(n:ℕ). (-7·(1/2)^n:ℝ)"),
+	Case("RetryCountdownObserverAmplification","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). (2^n:ℝ)"),
+	Case("RetryCountdownObserverPartialTest","λ(g:ℝ→ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).g(x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n)))","(ℝ→ℝ)→ℕ→ℝ","λ(g:ℝ→ℝ). λ(n:ℕ). g(7)·(1/2)^n"),
+	Case("RetryCountdownObserverBind","λ(n:ℕ).massD(bindD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n),λ(x:ℝ).scaleD(x,δ(x))))","ℕ→ℝ","λ(n:ℕ). (7·(1/2)^n:ℝ)"),
+	Case("RetryCountdownObserverZeroExit","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(0,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). [n=0]"),
+	Case("RetryCountdownObserverZeroWeightHole","massD(weightD(λ(x:ℝ).1/(x-7),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(0,f(n sub 1))))(4)))","ℝ","undefined(ℝ)"),
+	Case("RetryCountdownObserverZeroStateHole","massD(weightD(λ(x:ℝ).1/(x-7),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(0)))","ℝ","0⁻¹"),
+	Case("RetryCountdownObserverMissingSeed","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(undefined(ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). undefined(ℝ)"),
+	Case("RetryCountdownObserverMissingIndex","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
+	Case("RetryCountdownObserverMissingFunction","λ(n:ℕ).massD(weightD(undefined(ℝ→ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n)))","ℕ→ℝ","λ(n:ℕ). undefined(ℝ)"),
+	Case("RetryCountdownObserverVarying","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(toℝ(n)+3) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n)))","ℕ→ℝ","λ(n:ℕ). (3·(1/2)^n:ℝ)"),
+	Case("RetryCountdownObserverCaptured","λ(a:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(a) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n)))","ℝ→ℕ→ℝ","λ(a:ℝ). λ(n:ℕ). a·(1/2)^n"),
+	Case("RetryCountdownObserverReverse","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/4,f(n sub 1)),scaleD(1/2,f(n))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
+	Case("RetryCountdownObserverUnbounded","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1,f(n)),scaleD(1/4,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). ∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n1:ℕ). Λ(x:ℝ). if n1=0 then δ(7)[x] else (scaleD((1:ℝ),f(n1)))[x]+(scaleD((1/4:ℝ),f(n1 sub 1)))[x])(n))[x]"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -5819,6 +5834,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("PointSupport.parameterSelectedMass ")>=0)==(c.name=="SelectedUnionMassTwo"||c.name=="SelectedUnionMassThree"||c.name=="SelectedUnionMassTail"),c.name);
 		if(c.name=="QuadraticMaskMassSymbolic"||c.name=="QuadraticMaskMassMovingCentre"||c.name=="QuadraticMaskMassPartialInput"||c.name=="QuadraticMaskMassNegativeBranch"||c.name=="QuadraticMaskMassCubic"||c.name=="QuadraticMaskMassLeading"||c.name=="QuadraticMaskMassReverse")
 			enforce((certificate.indexOf("PointSupport.quadraticMaskMass ")>=0)==(c.name=="QuadraticMaskMassSymbolic"||c.name=="QuadraticMaskMassMovingCentre"||c.name=="QuadraticMaskMassPartialInput"),c.name);
+		if(c.name=="RetryCountdownObserverSymbolic"||c.name=="RetryCountdownObserverPartialTest"||c.name=="RetryCountdownObserverBind"||c.name=="RetryCountdownObserverMissingIndex"||c.name=="RetryCountdownObserverMissingFunction"||c.name=="RetryCountdownObserverUnbounded")
+			enforce((certificate.indexOf("Atomic.Observation.countdown_retry ")>=0)==(c.name=="RetryCountdownObserverSymbolic"||c.name=="RetryCountdownObserverPartialTest"||c.name=="RetryCountdownObserverBind"||c.name=="RetryCountdownObserverMissingIndex"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")
