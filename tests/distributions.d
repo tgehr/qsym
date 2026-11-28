@@ -4032,6 +4032,12 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("BranchTreeDepth24","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","121393/16777216"),
+	Case("BranchTreeDepth48","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(48))","ℝ","12586269025/281474976710656"),
+	Case("BranchTreeDepth64","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(64))","ℝ",""),
+	Case("BranchTreeMissingAtDepth","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","undefined(ℝ)"),
+	Case("BranchTreeSharedChart","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then Λy. [y≠(n:ℝ)]·λ[y] else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(5),0)","ℝ","5/16"),
+	Case("BranchTreeLargeDistribution","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24)","Distribution(ℝ)",""),
 	Case("PresentDistributionReal","λ(n:ℝ).guard(defined(n),δ(n))","ℝ→Distribution(ℝ)","λ(n:ℝ). δ(n)"),
 	Case("PresentDistributionNatural","λ(n:ℕ).seq(n,δ((n:ℝ)))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ((n:ℝ))"),
 	Case("PresentDistributionGuardedCharts","λ(n:ℝ).if n<0 then guard(defined(n),Λy. [y≠n]·λ[y]) else δ(n)","ℝ→Distribution(ℝ)","λ(n:ℝ). Λ(x:ℝ). if n<0 then [x≠n]·λ[x] else δ(n)[x]"),
@@ -4952,6 +4958,18 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name.indexOf("BranchTree")==0){
+			bool joined=certificate.indexOf("Distribution.Atomic.IteratesAt.join ")>=0;
+			if(c.name=="BranchTreeDepth64"){
+				import std.string:count;
+				enforce(text=="3472236254411/2305843009213693952"||text.count("μ(")==1&&text.length<256,c.name);
+			}else if(c.name=="BranchTreeLargeDistribution") enforce(text.length<256,c.name~" compact printed distribution");
+			else enforce(joined,c.name~" finite call graph");
+			if(c.name=="BranchTreeDepth24"){
+				import std.string:count;
+				enforce(certificate.count(" : Distribution.Atomic.IteratesAt step ")==25,c.name~" one certificate per state");
+			}
+		}
 		if(c.name=="MovingPairTerminalFunction")
 			enforce(certificate.indexOf(".lamPointwiseDirect ")>=0,c.name~" present scalar argument");
 		if(c.name.indexOf("MovingPairTerminal")==0||c.name=="BranchIterationValue")
