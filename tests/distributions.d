@@ -4385,6 +4385,23 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("CountableGraphSine","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x)),δ((1:ℝ))),1)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphCosine","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).cos(x)),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphWavePolynomial","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x^3-x)),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphComposed","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).cos(sin(x^2+x))),δ((-1:ℝ))),-1)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphExponential","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).exp(x^5-x)),δ((1:ℝ))),1)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphHyperbolic","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sinh(x)),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphLogarithm","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).log(x)),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphSquareRoot","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sqrt(x)),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphAbsolute","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).|x|),δ((1:ℝ))),1)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphReciprocal","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).1/x),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphMissingGuard","densityAtD(addD(pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).sin(x)),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphCancelled","densityAtD(addD(δ((1:ℝ)),addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x)),scaleD(-1,δ((1:ℝ))))),1)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1))[x])//λ[x])((1:ℝ))"),
+	Case("CountableGraphSinExp","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(exp(x))),δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
+	Case("CountableGraphConstant","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin((0:ℝ))),δ((0:ℝ))),0)","ℝ","(λ(x:ℝ). ((∫dx1 λ[x1]·δ((0:ℝ))[x])+δ(0)[x])//λ[x])((0:ℝ))"),
+	Case("CountableGraphUnknown","λ(f:ℝ→ℝ).densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(f(x))),δ((0:ℝ))),0)","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). (λ(x:ℝ). ((pushforwardOnD(λ(x:ℝ). true,λ(x:ℝ). sin(f(x))))[x]+δ(0)[x])//λ[x])((0:ℝ))"),
+	Case("CountableGraphPeriodicZero","λ(y:ℝ).densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).sin(x))),y)","ℝ→ℝ","λ(y:ℝ). 0·((∫dx λ[x]·δ(sin(x))[y])//λ[y])"),
+	Case("CountableGraphFlatSide","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).[0<x]·sin(x)),δ((0:ℝ))),0)","ℝ","(λ(x:ℝ). ((∫dx1 λ[x1]·δ([0<x1]·sin(x1))[x])+δ(0)[x])//λ[x])((0:ℝ))"),
 	Case("NullFibrePolyCubicCritical","densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3)),0)","ℝ","undefined(ℝ)"),
 	Case("NullFibrePolyCubicRegular","densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3)),8)","ℝ","0"),
 	Case("NullFibrePolyCubicQuery","λ(y:ℝ).densityAtD(scaleD(0,pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^3)),y)","ℝ→ℝ","λ(y:{y:ℝ | cbrt(y)≠0}). (0:ℝ)"),
@@ -5394,6 +5411,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="CountableGraphComposed"||c.name=="CountableGraphWavePolynomial"||c.name=="CountableGraphFlatSide"||c.name=="CountableGraphUnknown")
+			enforce((certificate.indexOf("FibreCertificate.countableGraph ")>=0)==(c.name=="CountableGraphComposed"||c.name=="CountableGraphWavePolynomial"),c.name);
 		if(c.name=="NullFibrePolySecondProbe"||c.name=="NullFibrePolyMultipleProbes"||c.name=="NullFibrePolyConstantControl"||c.name=="NullFibrePolyOpaqueMap")
 			enforce((certificate.indexOf("FibreCertificate.polynomialGraph ")>=0)==(c.name=="NullFibrePolySecondProbe"||c.name=="NullFibrePolyMultipleProbes"),c.name);
 		if(c.name=="RetainedRadiusZeroCurve"||c.name=="RetainedRadiusCancelledCritical")

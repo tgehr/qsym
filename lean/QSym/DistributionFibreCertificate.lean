@@ -1,6 +1,6 @@
 import QSym.DistributionModelBridge
 import QSym.DistributionRadius
-import QSym.DistributionPolynomialGrid
+import QSym.DistributionCountableGraph
 
 /-! Local certificates for the two scalar components of a real density query.
 An undefined distribution or query makes the charge check fail. Once that
@@ -119,6 +119,13 @@ theorem radiusImage (c : Option ℝ) (r : Option (ℝ → Option ℝ)) (x : Opti
   rcases r with _ | r
   · cases x <;> rfl
   exact (NullFibreGraph.pushforward (some (fun _ => some true)) _ (GraphFibre.radiusOutput_null_fibre c r)).fibre x
+
+theorem countableGraph (guard : Option (ℝ → Option Bool)) (f : ℝ → Option ℝ)
+    (fibres : CountableFibres f) (x : Option ℝ) :
+    FibreCertificate (GraphFibre.realPushforwardOnValue guard (some f)) x
+      ((GraphFibre.realPushforwardOnValue guard (some f)).bind fun _ => x.bind fun _ => some ((0 : ℤ) : ℝ))
+      (densityAtValue (GraphFibre.realPushforwardOnValue guard (some f)) x) :=
+  (NullFibreGraph.pushforward guard f (fun y => (fibres y).measure_zero _)).fibre x
 
 theorem polynomialGraph (guard : Option (ℝ → Option Bool)) (f : ℝ → Option ℝ) (p : List ℚ)
     (poly : StepSource.PolynomialOn (fun _ => True) f p)
