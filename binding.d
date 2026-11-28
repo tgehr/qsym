@@ -274,7 +274,7 @@ private struct CoordinateJoin{
 	Rational witness;
 	CornerSelection selection;
 	Rational leftImage,rightImage;
-	bool symbolicRoot;
+	bool symbolicImage;
 }
 private struct CoordinateGrid{
 	PolynomialGrid grid;
@@ -12270,10 +12270,18 @@ final class Bindings{
 			}
 			return false;
 		}
-		BoundTerm partialJumpAtom(Scope ctx,Rational a,Rational l,Rational r,BoundTerm mass){
+		BoundTerm imageJumpLength(Scope ctx,Term op,Rational left,Rational right,bool ordered=false){
+			auto zero=arena.real_(0),minus=scalar(ctx,arena.real_(-1));
+			BoundTerm trace(Rational value){ return primitive(op,[scalar(ctx,arena.real_(value))]); }
+			auto negative=primitive(arena.mul(zero,zero,true),[minus,trace(left)]);
+			auto difference=primitive(arena.add(zero,zero,true),[trace(right),negative]);
+			return ordered?difference:primitive(arena.abs(zero),[difference]);
+		}
+		BoundTerm symbolicJumpAtom(Scope ctx,Rational a,BoundTerm mass,bool belowUnit=false,BoundTerm test=BoundTerm.init){
 			auto atom=distribution(ctx,BoundOp.distributionDirac,[scalar(ctx,arena.real_(a))]);
 			auto scaled=distribution(ctx,BoundOp.distributionScale,[mass,atom]);
-			if((l<r?r-l:l-r)<Rational(1)) return scaled;
+			if(belowUnit) return scaled;
+			if(test!=BoundTerm.init) return conditional(test,atom,scaled);
 			auto zero=arena.real_(0);
 			auto gap=primitive(arena.add(zero,zero,true),[mass,scalar(ctx,arena.real_(-1))]);
 			auto unit=primitive(arena.not_(arena.boolean(true)),[primitive(arena.nonzero(zero),[gap])]);
@@ -12318,8 +12326,8 @@ final class Bindings{
 				if(changed&&j.kind==JoinKind.jump){
 					if(!requireJump) return BoundTerm.init;
 					if(!rationalImage(cert.change,l,j.leftImage)||!rationalImage(cert.change,r,j.rightImage)){
-						if(cert.change!=CoordinateChange.sqrt||pred!=BoundTerm.init) return BoundTerm.init;
-						j.symbolicRoot=true;
+						if(pred!=BoundTerm.init) return BoundTerm.init;
+						j.symbolicImage=true;
 					}
 					cert.image=true;
 				}
@@ -12409,8 +12417,18 @@ final class Bindings{
 					event=gridAtom(ctx,a,k);
 				}
 				cert.joins[i].event=event.id;
-				if(join.symbolicRoot){
+				if(join.symbolicImage&&cert.change==CoordinateChange.sqrt){
 					event=sqrtJumpAtom(ctx,a,join.left,join.right);
+				}else if(join.symbolicImage){
+					bool swap=(join.right<join.left)!=(cert.change==CoordinateChange.erfc);
+					auto op=arena.at(node(outerBody).data),lower=swap?join.right:join.left,upper=swap?join.left:join.right;
+					auto height=imageJumpLength(ctx,op,lower,upper,true);
+					// Compare the upper trace to the lower trace plus one directly.
+					// Scalar equality rules can then invert the outer operation before expanding the difference.
+					auto low=arena.viewRebuild(op,[arena.real_(lower)],true),high=arena.viewRebuild(op,[arena.real_(upper)],true);
+					auto offset=arena.add(low,arena.real_(1),true);
+					auto unit=arena.not_(arena.nonzero(arena.add(high,arena.mul(arena.real_(-1),offset,true),true)));
+					event=symbolicJumpAtom(ctx,a,height,false,scalar(ctx,unit));
 				}else if(cert.image&&join.kind==JoinKind.jump&&pred==BoundTerm.init){
 					auto k=join.rightImage-join.leftImage;
 					event=gridAtom(ctx,a,k<Rational(0)?-k:k);
@@ -12418,7 +12436,8 @@ final class Bindings{
 				if(pred!=BoundTerm.init){
 					if(join.missingDomain!=uint.max) event=bottom(ctx,type(event));
 					else if(join.traversal!=uint.max){
-						event=partialJumpAtom(ctx,a,cert.image?join.leftImage:join.left,cert.image?join.rightImage:join.right,at(join.traversal));
+						auto l=cert.image?join.leftImage:join.left,r=cert.image?join.rightImage:join.right;
+						event=symbolicJumpAtom(ctx,a,at(join.traversal),(l<r?r-l:l-r)<Rational(1));
 					}else if(join.kind==JoinKind.jump) event=gridAtom(ctx,a,join.clipped.value);
 					else final switch(join.selection){
 						case CornerSelection.active:break;
@@ -13237,7 +13256,7 @@ final class Bindings{
 			auto row=nodes[restricted?n.b:n.a];
 			if(row.op!=BoundOp.vectorCons||nodes[row.b].op!=BoundOp.vectorNil||nodes[row.a].op!=BoundOp.lambda) return BoundTerm.init;
 			auto id=nodes[row.a].a,change=gridChange(id);
-			if(change!=CoordinateChange.reciprocal&&change!=CoordinateChange.sqrt) return BoundTerm.init;
+			if(change==CoordinateChange.none||restricted&&(change!=CoordinateChange.reciprocal&&change!=CoordinateChange.sqrt)) return BoundTerm.init;
 			auto input=nodes[id].a;
 			if(!hasMask(input)||!gridNumerical(input,true)) return BoundTerm.init;
 			return polynomialCoordinate(at(row.a),index,restricted?at(n.a):BoundTerm.init,CoordinateGridMode.jumpChange);
@@ -13250,13 +13269,10 @@ final class Bindings{
 			auto id=nodes[row.a].a,body=nodes[id],change=gridChange(id);
 			if(!changedJumpGrid(change,body.a,index,true)) return BoundTerm.init;
 			auto c=&coordinates[index]; c.flatMass=true;
-			auto ctx=context(t),zero=arena.real_(0),sum=scalar(ctx,zero),minus=scalar(ctx,arena.real_(-1));
-			auto add=arena.add(zero,zero,true),mul=arena.mul(zero,zero,true),abs=arena.abs(zero);
-			BoundTerm trace(Rational r){return primitive(arena.at(body.data),[scalar(ctx,arena.real_(r))]);}
+			auto ctx=context(t),zero=arena.real_(0),sum=scalar(ctx,zero),add=arena.add(zero,zero,true);
 			foreach_reverse(j;c.joins){
 				if(j.kind==JoinKind.smooth) continue;
-				auto gap=primitive(add,[trace(j.right),primitive(mul,[minus,trace(j.left)])]);
-				sum=primitive(add,[primitive(abs,[gap]),sum]);
+				sum=primitive(add,[imageJumpLength(ctx,arena.at(body.data),j.left,j.right),sum]);
 			}
 			return sum;
 		}
@@ -16735,7 +16751,22 @@ final class Bindings{
 					string image;
 					if(j.kind==JoinKind.corner){
 						image=app("imageCorner",op~" "~q(v)~" "~ends~" "~member(v)~" "~eq);
-					}else if(j.symbolicRoot){
+					}else if(j.symbolicImage&&c.change!=CoordinateChange.sqrt){
+						bool down=c.change==CoordinateChange.erfc,swap=(j.right<j.left)!=down;
+						auto lower=swap?j.right:j.left,upper=swap?j.left:j.right;
+						string mon;
+						switch(c.change){
+							case CoordinateChange.erf: mon=grid~"erf_strictMono.monotone.monotoneOn Set.univ"; break;
+							case CoordinateChange.erfc: mon=grid~"erfc_strictAnti.antitone.antitoneOn Set.univ"; break;
+							case CoordinateChange.log: mon="Real.strictMonoOn_log.monotoneOn"; break;
+							case CoordinateChange.exp: mon="Real.exp_monotone.monotoneOn Set.univ"; break;
+							case CoordinateChange.tanh: mon="Distribution.GraphFibre.Coordinates.VariationChart.ChangeOn.tanh_mono.monotone.monotoneOn Set.univ"; break;
+							default: mon="Real."~to!string(c.change)~"_strictMono.monotone.monotoneOn Set.univ"; break;
+						}
+						auto ordered=app(down?"decreasingTraces":"increasingTraces","("~mon~") "~q(lower)~" "~q(upper)~" "~member(lower)~" "~member(upper)~" rfl");
+						image=app("symbolicImageJump",op~" "~q(j.left)~" "~q(j.right)~" "~ends~" "~member(j.left)~" "~member(j.right)~
+							" (of_decide_eq_true rfl) "~to!string(swap)~" "~ordered~" "~apos~" "~numeric(arena.real_(j.left),j.left)~" "~numeric(arena.real_(j.right),j.right)~" "~numeric(arena.real_(1),Rational(1))~" "~numeric(arena.real_(-1),Rational(-1)));
+					}else if(j.symbolicImage){
 						auto lower=j.left<j.right?j.left:j.right,upper=j.left<j.right?j.right:j.left;
 						image=app("sqrtImageJump",q(j.left)~" "~q(j.right)~" "~ends~" "~member(j.left)~" "~member(j.right)~
 							" (of_decide_eq_true rfl) "~apos~" "~numeric(arena.real_(lower),lower)~" "~numeric(arena.real_(upper),upper)~" "~numeric(arena.real_(-1),Rational(-1)));

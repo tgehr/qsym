@@ -551,6 +551,19 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("ImageGapGaussian","(Λx.λ[erf(x+[0≤x]·2)])","Distribution(ℝ)","Λ(x:ℝ). (if erf(2)=1 then δ(0)[x] else (erf(2))·δ(0)[x])+(2·sqrt(π)⁻¹·([x<0]+[0<x])·exp(-(x+[0≤x]·2)^2))·λ[x]"),
+	Case("ImageGapGaussianDecreasing","(Λx.λ[erfc(x+[0≤x]·2)])","Distribution(ℝ)","Λ(x:ℝ). (if erfc(2)=0 then δ(0)[x] else (-erfc(2)+1)·δ(0)[x])+(2·sqrt(π)⁻¹·([x<0]+[0<x])·exp(-(x+[0≤x]·2)^2))·λ[x]"),
+	Case("ImageGapExponential","(Λx.λ[exp([0≤x])])","Distribution(ℝ)","Λ(x:ℝ). (if e=2 then δ(0)[x] else (e-1)·δ(0)[x])+0·λ[x]"),
+	Case("ImageGapLogarithm","(Λx.λ[log(2+[0≤x]·3)])","Distribution(ℝ)","Λ(x:ℝ). (if e=5/2 then δ(0)[x] else (-log(2)+log(5))·δ(0)[x])+0·λ[x]"),
+	Case("ImageGapBounded","(Λx.λ[tanh(x+[0≤x])])","Distribution(ℝ)","Λ(x:ℝ). (tanh(1))·δ(0)[x]+((cosh(x+[0≤x])^2)⁻¹·([x<0]+[0<x]))·λ[x]"),
+	Case("ImageGapArc","(Λx.λ[atan(x+[0≤x])])","Distribution(ℝ)","Λ(x:ℝ). (1/4·π)·δ(0)[x]+(((x+[0≤x])^2+1)⁻¹·([x<0]+[0<x]))·λ[x]"),
+	Case("ImageGapDown","(Λx.λ[sinh(x+[x<0])])","Distribution(ℝ)","Λ(x:ℝ). (if sinh(1)=1 then δ(0)[x] else (sinh(1))·δ(0)[x])+(([x<0]+[0<x])·cosh(x+[x<0]))·λ[x]"),
+	Case("ImageGapMass","∫dx [-1≤x≤1]·λ[exp([0≤x])]","ℝ","[e≠2]·(e-1)+[e=2]"),
+	Case("ImageGapEndpointOnly","∫dx [x=0]·λ[erf([0≤x]·2)]","ℝ","[erf(2)≠1]·erf(2)+[erf(2)=1]"),
+	Case("ImageGapCut","densityAtD((Λx.λ[erfc(x+[0≤x]·2)]),0)","ℝ","undefined(ℝ)"),
+	Case("ImageGapRegular","densityAtD((Λx.λ[exp([0≤x])]),1)","ℝ","0"),
+	Case("ImageGapTwoJumps","(Λx.λ[exp([0≤x]+[1≤x])])","Distribution(ℝ)","Λ(x:ℝ). (if e=2 then δ(0)[x] else (e-1)·δ(0)[x])+((if exp(2)=e+1 then δ(1)[x] else (-e+exp(2))·δ(1)[x])+0·λ[x])"),
+	Case("ImageGapBadTrace","(Λx.λ[log([0≤x]·2)])","Distribution(ℝ)","Λ(x:ℝ). λ[(guard(0≤x,log([0≤x]·2)))]"),
 	Case("ErrorChartCorner","(Λx.λ[erf(abs(x))])","Distribution(ℝ)","Λ(y:ℝ). (∫dx λ[x]·δ(x^2)[y]·[x=0])+(2·sqrt(π)⁻¹·([y<0]+[0<y])·exp(-y^2))·λ[y]"),
 	Case("ErrorChartCornerAtZero","densityAtD((Λx.λ[erf(abs(x))]),0)","ℝ","undefined(ℝ)"),
 	Case("ErrorChartCornerAway","densityAtD((Λx.λ[erf(abs(x))]),1)","ℝ","2·sqrt(π)⁻¹·exp(-1)"),
@@ -5643,6 +5656,10 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="ImageGapGaussian"||c.name=="ImageGapArc"||c.name=="ImageGapTwoJumps")
+			enforce(certificate.indexOf("Grid.symbolicImageJump ")>=0,c.name);
+		if(c.name=="ImageGapBadTrace")
+			enforce(certificate.indexOf("Grid.symbolicImageJump ")<0,c.name);
 		if(c.name=="ErrorChartCorner"||c.name=="ErrorChartJumpDensity")
 			enforce(certificate.indexOf("Grid.ScalarChange.erf ")>=0,c.name);
 		if(c.name=="ErrorChartComplementMass"||c.name=="ErrorChartJumpAway")

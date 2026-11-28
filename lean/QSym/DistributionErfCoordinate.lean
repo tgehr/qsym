@@ -42,21 +42,23 @@ end Slope
 private theorem erfJac_pos (x : ℝ) : 0 < 2 / √Real.pi * Real.exp (-x^2) :=
   mul_pos (div_pos (by norm_num) (Real.sqrt_pos.2 Real.pi_pos)) (Real.exp_pos _)
 
+theorem erf_strictMono : StrictMono Functions.erfR.value :=
+  strictMono_of_deriv_pos fun x => (StepSource.erf_hasDerivAt x).deriv.symm ▸ erfJac_pos x
+
+theorem erfc_strictAnti : StrictAnti Functions.erfcR.value := strictAnti_of_deriv_neg fun x => by
+  rw [(StepSource.erfc_hasDerivAt x).deriv]; exact neg_neg_of_pos (erfJac_pos x)
+
 /-- The derivative gives a smooth local inverse on the image of either
 error function, including at the actual values and traces of a piecewise chart. -/
 def ScalarChange.erf : ScalarChange Set.univ Functions.erfR.value Functions.erfR.apply erfJacobian := by
-  have increasing : StrictMono Functions.erfR.value :=
-    strictMono_of_deriv_pos fun x => (StepSource.erf_hasDerivAt x).deriv.symm ▸ erfJac_pos x
-  refine ⟨.ofInjOn isOpen_univ increasing.injective.injOn (fun _ _ => erf_contDiff.contDiffAt) ?_,
+  refine ⟨.ofInjOn isOpen_univ erf_strictMono.injective.injOn (fun _ _ => erf_contDiff.contDiffAt) ?_,
     fun x _ => StepSource.erf_apply x, ?_⟩
   · intro x _; rw [(StepSource.erf_hasDerivAt x).deriv]; exact (erfJac_pos x).ne'
   · intro x _; rw [(StepSource.erf_hasDerivAt x).deriv, abs_of_pos (erfJac_pos x)]; exact erfJacobian_some x
 
 def ScalarChange.erfc : ScalarChange Set.univ Functions.erfcR.value Functions.erfcR.apply erfJacobian := by
-  have decreasing : StrictAnti Functions.erfcR.value := strictAnti_of_deriv_neg fun x => by
-    rw [(StepSource.erfc_hasDerivAt x).deriv]; exact neg_neg_of_pos (erfJac_pos x)
   have smooth : ContDiff ℝ 1 Functions.erfcR.value := contDiff_const.sub erf_contDiff
-  refine ⟨.ofInjOn isOpen_univ decreasing.injective.injOn (fun _ _ => smooth.contDiffAt) ?_,
+  refine ⟨.ofInjOn isOpen_univ erfc_strictAnti.injective.injOn (fun _ _ => smooth.contDiffAt) ?_,
     fun x _ => StepSource.erfc_apply x, ?_⟩
   · intro x _; rw [(StepSource.erfc_hasDerivAt x).deriv]; exact neg_ne_zero.mpr (erfJac_pos x).ne'
   · intro x _; rw [(StepSource.erfc_hasDerivAt x).deriv, abs_neg, abs_of_pos (erfJac_pos x)]; exact erfJacobian_some x
