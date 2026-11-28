@@ -71,23 +71,33 @@ theorem kernelValueAt_of_realize {body : (ι → Option (D α)) → ι → Optio
   obtain ⟨s, hs, eq⟩ := limitModel_eq_some_iff.mp limit
   rw [kernelValueAt, limitValue_eq hs, eq, realizeChain_of_some present]
 
-/-- If any recursive call at this state must already have returned at this
-same state, no finite unfolding can produce a completed flat value there. -/
-theorem programValueAt_of_strict_self (p : Recursion.Program ι (D α) (D α)) (x : ι)
-    (strict : ∀ k, k x = none → p.eval k x = none) :
+/-- If a missing continuation throughout a closed set leaves every row
+missing there, the flat computation cannot complete at any of its states. -/
+theorem programValueAt_of_strict_on (p : Recursion.Program ι (D α) (D α)) (live : Set ι)
+    (strict : ∀ k, (∀ y ∈ live, k y = none) → ∀ x ∈ live, p.eval k x = none) {x : ι} (hx : x ∈ live) :
     programValueAt p x = kernelValueAt (fun k y => p.eval k y) x := by
   classical
-  have stages (n : ℕ) : (FixedPoint.approx p.functional n x).toOption = none := by
+  have stages (n : ℕ) : ∀ y ∈ live, (FixedPoint.approx p.functional n y).toOption = none := by
     induction n with
-    | zero => exact Part.toOption_eq_none_iff.mpr (fun h => h.elim)
+    | zero => exact fun _ _ => Part.toOption_eq_none_iff.mpr (fun h => h.elim)
     | succ n ih =>
-      change ((p.functional^[n+1] ⊥) x).toOption = none
-      rw [Function.iterate_succ_apply']
-      exact (p.toOption_continuous x _).trans (strict _ ih)
+      intro y hy
+      rw [FixedPoint.approx, Function.iterate_succ_apply']
+      exact (p.toOption_continuous y _).trans (strict _ ih y hy)
   cases h : FixedPoint.value p.functional x with
   | none => rw [programValueAt, h]; rfl
   | some d =>
     obtain ⟨n, hn⟩ := (FixedPoint.value_eq_some_iff _ _ _).mp h
-    exact (Option.noConfusion ((Part.toOption_eq_some_iff.mpr hn).symm.trans (stages n)))
+    exact Option.noConfusion ((Part.toOption_eq_some_iff.mpr hn).symm.trans (stages n x hx))
+
+/-- If any recursive call at this state must already have returned at this
+same state, no finite unfolding can produce a completed flat value there. -/
+theorem programValueAt_of_strict_self (p : Recursion.Program ι (D α) (D α)) (x : ι)
+    (strict : ∀ k, k x = none → p.eval k x = none) :
+    programValueAt p x = kernelValueAt (fun k y => p.eval k y) x :=
+  programValueAt_of_strict_on p {x} (fun k absent y hy => by
+    have eq : y = x := Set.mem_singleton_iff.mp hy
+    subst y
+    exact strict k (absent x rfl)) rfl
 
 end QSym.Distribution.Atomic
