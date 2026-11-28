@@ -18622,7 +18622,14 @@ final class Bindings{
 		}
 		uint[] scalarNodes;
 		foreach(t;stepNumerics)scalarNodes~=arena.viewPostorder(t);
-		foreach(i,n;nodes) if(used[i]&&n.op==BoundOp.scalar) scalarNodes~=arena.viewPostorder(arena.at(n.data));
+		bool[] usedContexts=new bool[contexts.length];
+		foreach(i,n;nodes) if(used[i]){
+			usedContexts[n.context]=true;
+			if(n.op==BoundOp.scalar) scalarNodes~=arena.viewPostorder(arena.at(n.data));
+		}
+		// A proof term uses its binding context and the contexts it extends.
+		// Trial reductions can have introduced other, unreachable contexts.
+		foreach_reverse(i,ctx;contexts) if(i&&usedContexts[i]) usedContexts[ctx.parent]=true;
 		foreach(d;result.domains){
 			scalarNodes~=arena.viewPostorder(d.input); if(d.result.output!=Term.init)scalarNodes~=arena.viewPostorder(d.result.output);
 			if(d.value.traced) scalarNodes~=arena.viewPostorder(arena.castTo(d.value.output,arena.sort(d.input)));
@@ -18650,7 +18657,7 @@ final class Bindings{
 		if(lowerResult) scalarNodes~=arena.viewPostorder(lowered);
 		bool[] needed=new bool[arena.length]; foreach(id;scalarNodes) needed[id]=true;
 		foreach(i,yes;needed) if(yes) code~=leanSyntaxCode(arena,arena.at(cast(uint)i));
-		foreach(i,ctx;contexts){
+		foreach(i,ctx;contexts) if(usedContexts[i]){
 			code~="abbrev c"~to!string(i)~dimDecl~" : List Binding.Ty := ";
 			code~=i==0?"[]\n":leanType(types[ctx.type])~" :: "~ctxName(ctx.parent)~"\n";
 		}

@@ -5609,6 +5609,14 @@ private void run(string directory){
 			if(c.name=="ConditionalChartMissingYes") enforce(certificate.indexOf("Binding.conditional_none_left ")>=0,c.name);
 			if(c.name=="ConditionalChartMissingYes") enforce(certificate.indexOf("Binding.guard_map_strict ")>=0,c.name);
 		}
+		if(c.name=="SymbolicIntervalTwoBinders"||c.name=="BareCompletedEmptyBranch"){
+			import std.string:splitLines;
+			foreach(line;certificate.splitLines) if(line.indexOf("abbrev c")==0){
+				auto ctx=line[7..$]; ctx=ctx[0..ctx.indexOf(" ")];
+				enforce(certificate.indexOf("Binding.Expr "~ctx~" ")>=0||certificate.indexOf(" :: "~ctx~"\n")>=0,
+					c.name~" unreferenced binding context "~ctx);
+			}
+		}
 		if(c.name.indexOf("PowerEndpoints")==0){
 			if(c.name=="PowerEndpointsSymbolic"||c.name=="PowerEndpointsDoubleReverse"||c.name=="PowerEndpointsNested")
 				enforce(certificate.indexOf("Grid.Directed.constRpow ")>=0,c.name~" exponent orientation");
