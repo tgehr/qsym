@@ -5229,7 +5229,11 @@ final class Bindings{
 		auto root=mask.a;
 		while(primitiveOp(root,Op.and_)) root=nodes[root].a;
 		if(!primitiveOp(root,Op.or_)) return BoundTerm.init;
-		struct Cover{ BoundTerm[] samples; string proof; }
+		struct Cover{
+			BoundTerm[] samples; string proof;
+			bool selected; BoundTerm residual;
+			string coverProof(){return selected?proof~".cover":proof;}
+		}
 		string value(BoundTerm t){return " ("~name(t.id)~".eval ξ ρ)";}
 		bool visit(uint id,out Cover cover,uint depth){
 			if(depth>64) return false;
@@ -5238,37 +5242,53 @@ final class Bindings{
 				Cover l,r;
 				if(!visit(n.a,l,depth+1)||!visit(n.b,r,depth+1)||l.samples.length+r.samples.length>64) return false;
 				cover.samples=l.samples~r.samples;
-				if(cert !is null) cover.proof="("~ns~"ParameterCover.or "~l.proof~" "~r.proof~")";
+				cover.selected=l.selected&&r.selected&&l.residual==BoundTerm.init&&r.residual==BoundTerm.init;
+				if(cert !is null) cover.proof=cover.selected?"("~ns~"ParameterMask.or "~l.proof~" "~r.proof~")":
+					"("~ns~"ParameterCover.or "~l.coverProof~" "~r.coverProof~")";
 			}else if(primitiveOp(id,Op.and_)&&visit(n.a,cover,depth+1)){
-				if(cert !is null) cover.proof="("~ns~"ParameterCover.andLeft "~cert.functionAt(n.b)~" "~cover.proof~")";
+				if(cover.selected) cover.residual=cover.residual==BoundTerm.init?at(n.b):
+					primitive(arena.at(n.data),[cover.residual,at(n.b)]);
+				if(cert !is null) cover.proof="("~ns~(cover.selected?"ParameterMask.andLeft ":"ParameterCover.andLeft ")~
+					cert.functionAt(n.b)~" "~cover.proof~")";
 			}else{
 				string single; BoundTerm residual;
 				auto u=parameterSample(id,ctx,residual,single,cert);
 				if(u!=BoundTerm.init){
-					cover.samples=[u];
-					if(cert !is null) cover.proof="("~ns~"ParameterCover.single "~single~".cover)";
+					cover.samples=[u]; cover.selected=true; cover.residual=residual;
+					if(cert !is null) cover.proof="("~ns~"ParameterMask.single "~single~")";
 					return true;
 				}
 				SourceSupport fixed;
 				if(!sourceSupport(id,fixed,false)||fixed.totalLeft.length) return false;
+				cover.selected=!fixed.children.length;
 				foreach(r;fixed.points) cover.samples~=scalar(ctx,arena.real_(r));
 				if(cert !is null){
-					auto h=supportProof(fixed,cert,null,0,false);
+					string h;
+					if(cover.selected){
+						auto inside=nodes[n.a].a;
+						h=cert.polynomialCoefficients(inside)~" "~cert.rootCover(fixed.equality);
+					}else h=supportProof(fixed,cert,null,0,false);
 					string terms="(rfl : ([] : List (Option ℝ)) = ([] : List ℚ).map (fun r : ℚ => some (r : ℝ)))";
 					foreach_reverse(i,r;fixed.points)
 						terms="("~ns~"parameterCons "~cert.q(r)~value(cover.samples[i])~" "~cert.closedProof(cover.samples[i],r)~" "~terms~")";
-					cover.proof="("~ns~"ParameterCover.points "~h~" "~terms~")";
+					cover.proof="("~ns~(cover.selected?"ParameterMask.polynomial ":"ParameterCover.points ")~h~" "~terms~")";
 				}
 			}
 			return true;
 		}
 		Cover cover;
 		if(!visit(mask.a,cover,0)) return BoundTerm.init;
+		auto probe=at(weight);
+		if(cover.selected){
+			auto row=at(mask.b);
+			if(cover.residual!=BoundTerm.init) row=primitive(arena.at(mask.data),[cover.residual,row]);
+			probe=lambda(row);
+		}
 		auto out_=scalar(ctx,arena.real_(0));
-		foreach_reverse(sample;cover.samples) out_=sequence(apply(at(weight),sample),out_);
+		foreach_reverse(sample;cover.samples) out_=sequence(apply(probe,sample),out_);
 		if(cert !is null){
 			string[] terms; foreach(u;cover.samples) terms~=value(u);
-			proof=ns~"parameterCoverMass "~cert.functionAt(mask.a)~" "~cert.functionAt(mask.b)~" ["~terms.join(",")~"] "~cover.proof;
+			proof=ns~(cover.selected?"parameterSelectedMass ":"parameterCoverMass ")~cert.functionAt(mask.a)~" "~cert.functionAt(mask.b)~" ["~terms.join(",")~"] "~cover.proof;
 		}
 		return out_;
 	}

@@ -435,5 +435,65 @@ theorem parameterCoverMass (p : ℝ → Option Bool) (w : ℝ → Option ℝ)
   · rw [if_neg missing]
     exact finiteMass _ _ (fun x away => by simp [h x (fun m => away ((mem x).mpr m)),missing,Value.mask])
 
+/-- At the listed coordinates the determining predicate may be replaced by
+its residual. A missing coordinate is handled by the strict probe sequence. -/
+structure ParameterMask (us : List (Option ℝ)) (p r : ℝ → Option Bool) : Prop where
+  cover : ParameterCover us p
+  selected : none ∉ us → ∀ x, some x ∈ us → p x = r x
+
+theorem ParameterMask.single {u : Option ℝ} {p r : ℝ → Option Bool} (h : ParameterSelection u p r) :
+    ParameterMask [u] p r := by
+  refine ⟨ParameterCover.single h.cover, ?_⟩
+  intro _ x hx
+  exact h.selected x (by simpa [eq_comm] using hx)
+
+theorem ParameterMask.polynomial {f : ℝ → Option ℝ} {p rs : List ℚ} {us : List (Option ℝ)}
+    (form : PolynomialOn (fun _ => True) f p)
+    (root : RootCover Set.univ (polyEval p) (0 : ℚ) (rs.map fun r : ℚ => (r : ℝ)))
+    (eq : us = rs.map fun a : ℚ => some (a : ℝ)) :
+    ParameterMask us (fun x => Value.not (Value.nonzero (f x))) (fun _ => some true) := by
+  refine ⟨ParameterCover.points (Covers.equality form root) eq, ?_⟩
+  subst us
+  intro _ x hx
+  obtain ⟨a, ha, he⟩ := List.mem_map.mp hx
+  have hr : x ∈ rs.map (fun r : ℚ => (r : ℝ)) := List.mem_map.mpr ⟨a,ha,Option.some.inj he⟩
+  have hz : polyEval p x = 0 := by simpa using ((root.complete x).mp hr).2
+  simp [form.equation x trivial, hz, Value.nonzero, Value.not]
+
+theorem ParameterMask.or {us vs : List (Option ℝ)} {p q : ℝ → Option Bool}
+    (l : ParameterMask us p (fun _ => some true)) (r : ParameterMask vs q (fun _ => some true)) :
+    ParameterMask (us++vs) (fun x => Value.or (p x) (q x)) (fun _ => some true) := by
+  refine ⟨ParameterCover.or l.cover r.cover, ?_⟩
+  intro present x hx
+  simp only [List.mem_append,not_or] at present
+  change Value.or (p x) (q x) = some true
+  by_cases left : some x ∈ us
+  · rw [l.selected present.1 x left]; rfl
+  · rw [l.cover x left,if_neg present.1,r.selected present.2 x ((List.mem_append.mp hx).resolve_left left)]
+    rfl
+
+theorem ParameterMask.andLeft {us : List (Option ℝ)} {p r : ℝ → Option Bool} (q : ℝ → Option Bool)
+    (h : ParameterMask us p r) :
+    ParameterMask us (fun x => Value.and (p x) (q x)) (fun x => Value.and (r x) (q x)) :=
+  ⟨h.cover.andLeft q,fun hu x hx => congrArg (fun b => Value.and b (q x)) (h.selected hu x hx)⟩
+
+private theorem zeroOnProbes_agree {w v : ℝ → Option ℝ} (xs : List ℝ)
+    (on : ∀ x ∈ xs, w x = v x) : zeroOnProbes w xs = zeroOnProbes v xs := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih =>
+    simp only [zeroOnProbes,on a List.mem_cons_self,ih (fun x hx => on x (List.mem_cons_of_mem _ hx))]
+
+theorem parameterSelectedMass (p : ℝ → Option Bool) (w : ℝ → Option ℝ) (us : List (Option ℝ))
+    {r : ℝ → Option Bool} (h : ParameterMask us p r) :
+    massValue (weightValue (some fun x => Value.mask (p x) (w x)) lebesgueValue) =
+      parameterProbes (fun x => Value.mask (r x) (w x)) us := by
+  rw [parameterCoverMass p w us h.cover,parameterProbes_eq,parameterProbes_eq]
+  split
+  · rfl
+  · rename_i present
+    exact zeroOnProbes_agree _ fun x hx =>
+      congrArg (fun b => Value.mask b (w x)) (h.selected present x (by simpa using hx))
+
 end PointSupport
 end QSym.Distribution.GraphFibre
