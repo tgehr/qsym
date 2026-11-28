@@ -40,6 +40,11 @@ theorem Reduction.ofDirect {x y : Expr Γ a}
     (h : ∀ ξ ρ, x.evalDirect ξ ρ = y.evalDirect ξ ρ) : Reduction x y :=
   .ofEq fun ξ ρ => (x.evalDirect_eq ξ ρ).symm.trans ((h ξ ρ).trans (y.evalDirect_eq ξ ρ))
 
+theorem Reduction.lamPointwiseDirect {x y : Expr (a :: Γ) b}
+    (h : ∀ (ξ : QSym.Env) (ρ : Env Γ) v, x.evalDirect ξ (ρ.cons (some v)) = y.evalDirect ξ (ρ.cons (some v))) :
+    Reduction (.lam x) (.lam y) :=
+  .ofDirect fun ξ ρ => congrArg some (funext (h ξ ρ))
+
 theorem Reduction.soundDirect {x y : Expr Γ a} (h : Reduction x y) (ξ : QSym.Env) (ρ : Env Γ) :
     x.evalDirect ξ ρ = y.evalDirect ξ ρ :=
   (x.evalDirect_eq ξ ρ).trans ((h.sound ξ ρ).trans (y.evalDirect_eq ξ ρ).symm)
