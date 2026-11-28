@@ -533,7 +533,7 @@ theorem traversalMass_le {l r k : ℝ} (pred : ℝ → Option Bool)
     simpa only [MeasureTheory.setIntegral_const, smul_eq_mul, mul_one] using le
   · contradiction
 
-private theorem atomConditional (a : ℝ) (w : Option ℝ) :
+theorem atomConditional (a : ℝ) (w : Option ℝ) :
     VariationChart.atom a w = Binding.conditionalValue (Value.not (Value.nonzero (Value.add w (some (-1:ℝ)))))
       (diracValue (some a)) (scaleValue w (diracValue (some a))) := by
   cases w with

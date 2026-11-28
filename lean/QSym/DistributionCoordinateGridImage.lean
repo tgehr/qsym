@@ -24,6 +24,41 @@ theorem imageJump {s h op jac g a} (c : ScalarChange s h op jac) (l r u v : ℚ)
   rw [c.change.atCut ends.1 ends.2 hl hr, if_neg (Rat.cast_injective.ne hne)]
   simp [hu, hv]
 
+/-- Rational traces can be ordered before evaluating the output length. -/
+theorem increasingTraces {s : Set ℝ} {h : ℝ → ℝ} (mon : MonotoneOn h s) (l r : ℚ)
+    (hl : (l:ℝ) ∈ s) (hr : (r:ℝ) ∈ s) (le : decide (l ≤ r) = true) :
+    h (l:ℝ) ≤ h (r:ℝ) := mon hl hr (Rat.cast_le.mpr (of_decide_eq_true le))
+
+theorem decreasingTraces {s : Set ℝ} {h : ℝ → ℝ} (mon : AntitoneOn h s) (l r : ℚ)
+    (hl : (l:ℝ) ∈ s) (hr : (r:ℝ) ∈ s) (le : decide (r ≤ l) = true) :
+    h (l:ℝ) ≤ h (r:ℝ) := mon hr hl (Rat.cast_le.mpr (of_decide_eq_true le))
+
+/-- A smooth injective change gives a jump its image length, even when the
+two image traces have no rational normal form. A unit jump has a bare Dirac. -/
+theorem symbolicImageJump {s h op jac g a} (c : ScalarChange s h op jac) (l r : ℚ)
+    (ends : Tendsto g (𝓝[<] a) (𝓝 (l:ℝ)) ∧ Tendsto g (𝓝[>] a) (𝓝 (r:ℝ)))
+    (hl : (l:ℝ) ∈ s) (hr : (r:ℝ) ∈ s) (hne : l ≠ r) (swap : Bool)
+    (ordered : if swap then h (r:ℝ) ≤ h (l:ℝ) else h (l:ℝ) ≤ h (r:ℝ))
+    {av lv rv unit minus : Option ℝ} (ha : av = some a) (left : lv = some (l:ℝ))
+    (right : rv = some (r:ℝ)) (hu : unit = some ((1:ℚ):ℝ)) (hm : minus = some ((-1:ℚ):ℝ)) :
+    atCut (h ∘ g) a none =
+      let high := if swap then op lv else op rv
+      let low := if swap then op rv else op lv
+      let w := Value.add high (Value.mul minus low)
+      Binding.conditionalValue (Value.not (Value.nonzero (Value.add high (Value.mul minus (Value.add low unit)))))
+        (diracValue av) (scaleValue w (diracValue av)) := by
+  rw [c.change.atCut ends.1 ends.2 hl hr, if_neg (Rat.cast_injective.ne hne)]
+  subst av; subst lv; subst rv; subst unit; subst minus
+  rw [c.value _ hl, c.value _ hr]
+  have atom := atomConditional a (some |h (r:ℝ) - h (l:ℝ)|)
+  cases swap
+  · change h _ ≤ h _ at ordered
+    rw [abs_of_nonneg (sub_nonneg.mpr ordered)] at atom ⊢
+    simpa [Value.add, Value.mul, sub_eq_add_neg, add_assoc, add_comm, add_left_comm] using atom
+  · change h _ ≤ h _ at ordered
+    rw [abs_sub_comm, abs_of_nonneg (sub_nonneg.mpr ordered)] at atom ⊢
+    simpa [Value.add, Value.mul, sub_eq_add_neg, add_assoc, add_comm, add_left_comm] using atom
+
 theorem imageTraces {s h op jac} {g : ℝ → ℝ} {a : ℝ} (c : ScalarChange s h op jac) (l r u v : ℚ)
     (ends : Tendsto g (𝓝[<] a) (𝓝 (l:ℝ)) ∧ Tendsto g (𝓝[>] a) (𝓝 (r:ℝ)))
     (hl : (l:ℝ) ∈ s) (hr : (r:ℝ) ∈ s) (hu : h (l:ℝ) = (u:ℝ)) (hv : h (r:ℝ) = (v:ℝ)) :
