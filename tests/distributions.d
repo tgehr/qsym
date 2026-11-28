@@ -50,6 +50,10 @@ private Case[] cases(){
 		return "(μ(f:ℝ×𝔹→Distribution(ℝ)).λ(n:ℝ×𝔹).if get(n,1) then δ("~seed~
 			") else addD("~(reversed?exit~","~retry:retry~","~exit)~"))";
 	}
+	string naturalRetry(string payload="get(n,1)"){
+		return "(μ(f:ℕ×ℝ→Distribution(ℝ)).λ(n:ℕ×ℝ).if get(n,0)=0 then δ(get(n,1)) else addD("~
+			"scaleD(1/2,f((get(n,0)+1,"~payload~"))),scaleD(1/4,f((0,get(n,1))))))";
+	}
 	auto counter=shift("0");
 	enum endless="(μ(d:Distribution(ℝ)).addD(δ(0),d))";
 	enum twoArms="(μ(d:Distribution(ℝ)).addD(scaleD(1/4,addD(δ(0),d)),scaleD(1/4,addD(d,δ(2)))))";
@@ -4085,6 +4089,19 @@ private Case[] cases(){
 	Case("SampleExitWrongClass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n+1)))[x])(-3))[x]"),
 	Case("SampleExitPartial","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(guard(n≠-2,abs(n)))))[x])(-3))[x]"),
 	Case("SampleExitPartialMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("OperandIdentityNaturalProjection","λ(n:ℕ×ℝ).get(n,0)+1=0","ℕ×ℝ→𝔹","λ(n:ℕ×ℝ). false"),
+	Case("OperandIdentityNaturalCall","λ(f:ℕ→ℕ).f(0)+1=0","(ℕ→ℕ)→𝔹","λ(f:{f:ℕ→ℕ | (0∈domain(f))}). false"),
+	Case("OperandIdentityNaturalStrict","λ(f:ℕ→ℕ).0<f(0)+1","(ℕ→ℕ)→𝔹","λ(f:{f:ℕ→ℕ | (0∈domain(f))}). true"),
+	Case("OperandIdentitySquare","λ(f:ℝ→ℝ).0≤f(0)^2","(ℝ→ℝ)→𝔹","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). true"),
+	Case("OperandIdentityRepeated","λ(f:ℝ→ℝ).f(0)*f(0)=f(0)^2","(ℝ→ℝ)→𝔹","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). true"),
+	Case("OperandIdentityAbs","λ(f:ℝ→ℝ).abs(f(0))<0","(ℝ→ℝ)→𝔹","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). false"),
+	Case("OperandIdentityMixed","λ(f:ℝ→ℝ).f(0)≤f(1)","(ℝ→ℝ)→𝔹","λ(f:ℝ→ℝ). f(0)≤f(1)"),
+	Case("OperandIdentityPartialInverse","λ(f:ℝ→ℝ).0≤(1/f(0))^2","(ℝ→ℝ)→𝔹","λ(f:ℝ→ℝ). 0≤(f(0)⁻¹)^2"),
+	Case("OperandIdentityMissing","(λ(f:ℝ→ℝ).0≤f(0)^2)(λ(x:ℝ).undefined(ℝ))","𝔹","undefined(𝔹)"),
+	Case("OperandIdentityZero","(λ(f:ℝ→ℝ).0≤f(0)^2)(λ(x:ℝ).0)","𝔹","true"),
+	Case("OperandIdentityPresentCounter",naturalRetry()~"((1000000,(7:ℝ)))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
+	Case("OperandIdentityTerminal",naturalRetry()~"((0,(-4:ℝ)))","Distribution(ℝ)","δ((-4:ℝ))"),
+	Case("OperandIdentityChanged",naturalRetry("get(n,1)+1")~"((4,(2:ℝ)))","Distribution(ℝ)","(μ(f:ℕ×ℝ→Distribution(ℝ)). λ(n:ℕ×ℝ). Λ(x:ℝ). if (get(n,0))=0 then δ(get(n,1))[x] else (scaleD((1/2:ℝ),f((((get(n,0))+1,(get(n,1))+1):ℕ×ℝ))))[x]+(scaleD((1/4:ℝ),f(((0,get(n,1)):ℕ×ℝ))))[x])(((4,(2:ℝ)):ℕ×ℝ))"),
 	Case("BindingAbsProjected","λ(n:ℝ×𝔹).abs(-get(n,0))","ℝ×𝔹→ℝ","λ(n:ℝ×𝔹). abs((get(n,0)))"),
 	Case("BindingAbsApplied","λ(f:ℝ→ℝ).abs(-f(0))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). abs(f(0))"),
 	Case("BindingAbsNested","λ(f:ℝ→ℝ).abs(abs(f(0)))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). abs(f(0))"),
@@ -5047,6 +5064,14 @@ private void run(string directory){
 		if(c.name.indexOf("SampleExit")==0){
 			bool sampled=certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0;
 			enforce(sampled==(c.name!="SampleExitWrongClass"&&c.name!="SampleExitPartial"&&c.name!="SampleExitPartialMissing"),c.name~" state-dependent terminal sample");
+		}
+		if(c.name.indexOf("OperandIdentity")==0){
+			if(c.name=="OperandIdentityPresentCounter"){
+				enforce(certificate.indexOf("Binding.fill_operand ")>=0,c.name~" checked classifier");
+				enforce(certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0,c.name~" sampled payload");
+			}
+			if(c.name=="OperandIdentityNaturalCall") enforce(certificate.indexOf("Binding.guard_map_strict Value.not ")>=0,c.name);
+			if(c.name=="OperandIdentityChanged") enforce(certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")<0,c.name);
 		}
 		if(c.name.indexOf("BindingAbs")==0){
 			if(c.name=="BindingAbsApplied"||c.name=="BindingAbsProjected"||c.name=="BindingAbsUnitRight")

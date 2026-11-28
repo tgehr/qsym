@@ -78,4 +78,12 @@ theorem Reduction.absNeg (left : Bool) (u x : Expr Γ (.scalar .real))
     rw [known ξ ρ]
     cases x.evalDirect ξ ρ <;> simp [Value.abs, Value.mul]
 
+/-- Instantiate a checked scalar identity at an arbitrary partial operand.
+The absent case is independent of the identities proved at present inputs. -/
+theorem fill_operand (f g : Option α → Option β) (missing : f none = g none)
+    (present : ∀ x, f (some x) = g (some x)) (v : Option α) : f v = g v := by
+  cases v with
+  | none => exact missing
+  | some x => exact present x
+
 end QSym.Binding
