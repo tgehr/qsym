@@ -21487,9 +21487,9 @@ final class Bindings{
 				case BindingRule.distributionDefinedDirac:
 					proof=".ofEq (fun ξ ρ => congrArg some (Option.isSome_map' (f := Distribution.Presentation.dirac) (x := "~name(nodes[n.a].a)~".eval ξ ρ)))"; break;
 				case BindingRule.distributionMassAdd:
-					proof=".ofEq (fun ξ ρ => Distribution.mass_addValue ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(nodes[n.a].b)~".eval ξ ρ))"; break;
+					proof=".massAdd "~name(nodes[n.a].a)~" "~name(nodes[n.a].b); break;
 				case BindingRule.distributionMassScale:
-					proof=".ofEq (fun ξ ρ => Distribution.mass_scaleValue ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(nodes[n.a].b)~".eval ξ ρ))"; break;
+					proof=".massScale "~name(nodes[n.a].a)~" "~name(nodes[n.a].b); break;
 				case BindingRule.distributionMassIntegral,BindingRule.distributionMassBind:{
 					auto d=nodes[n.a],body=nodes[p.rule==BindingRule.distributionMassIntegral?d.a:d.b].a;
 					auto continuation="(fun x : ℝ => "~name(body)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";
@@ -21511,9 +21511,9 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => (Distribution.DensityProgram.presentation_mass_"~(s.ae?"grid_null_edit":s.closed?"grid_known":"grid")~" "~densityProgram(s.from)~(s.ae?" "~densityProgram(s.to):"")~" (a := "~rationalQ(s.exceptions[0])~") (bs := "~tail~") "~(s.closed?"(v := "~rationalQ(s.value)~") ":"")~stepProofs[p.extra]~")"~(s.ae?"":".trans (Eq.symm "~stepOutputs[p.extra]~")")~")";break;
 				}
 				case BindingRule.distributionMassWeightedDirac:
-					proof=".ofEq (fun ξ ρ => Distribution.model_mass_weight_diracValue ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(nodes[nodes[n.a].b].a)~".eval ξ ρ))"; break;
+					proof=".massWeightDirac "~name(nodes[n.a].a)~" "~name(nodes[nodes[n.a].b].a); break;
 				case BindingRule.distributionMassDirac:
-					proof=".ofEq (fun ξ ρ => Distribution.model_mass_diracValue ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
+					proof=".massDirac "~name(nodes[n.a].a); break;
 				case BindingRule.distributionMassSum:{
 					bool natural=naturalIndex(nodes[n.a].a);
 					proof=".ofEq (fun ξ ρ => Distribution.mass_sum"~(natural?"Nat":"")~"Value (fun i : "~(natural?"ℕ":"ℤ")~" => "~name(nodes[nodes[n.a].a].a)~
