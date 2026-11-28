@@ -4032,6 +4032,15 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("OptionalExitGuard","λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((-3:ℝ)))","𝔹→ℝ","λ(b:𝔹). (guard(b,(1:ℝ)))·(1/4)+1/2"),
+	Case("OptionalExitTerminal","λ(b:𝔹).(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((5:ℝ))","𝔹→Distribution(ℝ)","λ(b:𝔹). δ((5:ℝ))"),
+	Case("OptionalExitEnabled","(λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((-3:ℝ))))(true)","ℝ","3/4"),
+	Case("OptionalExitDisabled","(λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((-3:ℝ))))(false)","ℝ","undefined(ℝ)"),
+	Case("OptionalExitSeq","λ(b:ℝ).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(seq(b⁻¹,(0:ℝ))))))((-3:ℝ)))","ℝ→ℝ","λ(b:ℝ). (guard(b≠0,(1:ℝ)))·(1/4)+1/2"),
+	Case("OptionalExitNested","λ(b:ℝ).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(seq(b⁻¹,guard(b≠2,(0:ℝ)))))))((-3:ℝ)))","ℝ→ℝ","λ(b:ℝ). (guard(b≠0∧b≠2,(1:ℝ)))·(1/4)+1/2"),
+	Case("OptionalExitBothCaptured","λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(b,(7:ℝ)))),scaleD(1/4,f(guard(b,(2:ℝ))))))((-3:ℝ)))","𝔹→ℝ","λ(b:𝔹). (guard(b,(1:ℝ)))·(1/4)+(guard(b,(1:ℝ)))·(1/2)"),
+	Case("OptionalExitChart","λ(b:𝔹).densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/4,f(guard(b,(0:ℝ)))),scaleD(1/2,f(n^2))))((-3:ℝ)),9)","𝔹→ℝ","λ(b:𝔹). (λ(x:ℝ). ((scaleD((1/4:ℝ),guard(b,Λ(y:ℝ). [y≠(guard(b,(0:ℝ)))]·λ[y])))[x]+(scaleD((1/2:ℝ),Λ(y:ℝ). [y≠9]·λ[y]))[x])//λ[x])((9:ℝ))"),
+	Case("OptionalExitWrongClass","λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(-1:ℝ))))))((-3:ℝ)))","𝔹→ℝ","λ(b:𝔹). ∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n^2)))[x]+(scaleD((1/4:ℝ),f(guard(b,(-1:ℝ)))))[x])(-3))[x]"),
 	Case("TerminalFilterGuardPresent","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n^2))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","3/4"),
 	Case("TerminalFilterGuardMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n^2))),scaleD(1/4,f(0))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("TerminalFilterSeqPresent","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+2)⁻¹,n^2))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","3/4"),
@@ -4915,6 +4924,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name=="OptionalExitGuard"||c.name=="OptionalExitSeq"||c.name=="OptionalExitNested"||c.name=="OptionalExitBothCaptured"||c.name=="OptionalExitChart")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0,c.name~" optional captured terminal");
+		if(c.name=="OptionalExitWrongClass")
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")<0,c.name~" live captured destination");
 		if(c.name=="TerminalFilterGuardPresent"||c.name=="TerminalFilterHole"||c.name=="TerminalFilterReflection")
 			enforce(certificate.indexOf("Distribution.Atomic.terminal_class_guard ")>=0,c.name~" partial guarded argument");
 		if(c.name=="TerminalFilterSeqPresent"||c.name=="TerminalFilterNestedPresent")
