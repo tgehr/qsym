@@ -4385,6 +4385,19 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("EmptyGraphQuarticGap","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),1)","ℝ","0"),
+	Case("EmptyGraphShiftedQuartic","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4-4*x^3+6*x^2-4*x+2),0)","ℝ","0"),
+	Case("EmptyGraphBelowMaximum","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).-x^4-x^2),3)","ℝ","0"),
+	Case("EmptyGraphVaryingPredicate","λ(p:ℝ→𝔹).densityAtD(pushforwardOnD(p,λ(x:ℝ).x^4+x^2+2),1)","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). (0:ℝ)"),
+	Case("EmptyGraphMissingPredicate","densityAtD(pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).x^4+x^2+2),1)","ℝ","undefined(ℝ)"),
+	Case("EmptyGraphMissingWeights","densityAtD(pushforwardOnD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x^4+x^2+2),1)","ℝ","0"),
+	Case("EmptyGraphEndpoint","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),2)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1^4+x1^2+2)[x])//λ[x])((2:ℝ))"),
+	Case("EmptyGraphInside","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),3)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1^4+x1^2+2)[x])//λ[x])((3:ℝ))"),
+	Case("EmptyGraphPartialMap","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).abs(1/x)+3),1)","ℝ","undefined(ℝ)"),
+	Case("EmptyGraphUnknownMap","λ(h:ℝ→ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).abs(h(x))+3),1)","(ℝ→ℝ)→ℝ","λ(h:ℝ→ℝ). (λ(x:ℝ). ((pushforwardOnD(λ(x:ℝ). true,λ(x:ℝ). abs(h(x))+3))[x])//λ[x])((1:ℝ))"),
+	Case("EmptyGraphBareIntegral","(λ(y:ℝ).(∫dx λ[x]·δ(x^4+x^2+2)[y])//λ[y])(1)","ℝ","0"),
+	Case("EmptyGraphOverlap","densityAtD(addD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),lebesgueD()),1)","ℝ","1"),
+	Case("EmptyGraphMissingPoint","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^4+x^2+2),undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("CountedAffineScaledSine","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).2·sin(x))),2)","ℝ","undefined(ℝ)"),
 	Case("CountedAffineTranslatedCos","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).cos(x)+3)),2)","ℝ","undefined(ℝ)"),
 	Case("CountedAffineReflectedSine","densityAtD(addD(δ((2:ℝ)),pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).1-2·sin(x))),2)","ℝ","undefined(ℝ)"),
@@ -5451,6 +5464,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="EmptyGraphQuarticGap"||c.name=="EmptyGraphBareIntegral"||c.name=="EmptyGraphEndpoint"||c.name=="EmptyGraphPartialMap")
+			enforce((certificate.indexOf("GraphFibre.densityOutsideDifference ")>=0)==(c.name=="EmptyGraphQuarticGap"||c.name=="EmptyGraphBareIntegral"),c.name);
 		if(c.name=="CountedAffineGuardScale"||c.name=="CountedAffineScaledSine"||c.name=="CountedAffineMaybeZero")
 			enforce((certificate.indexOf("CountableOperator.scale ")>=0)==(c.name!="CountedAffineMaybeZero"),c.name);
 		if(c.name=="CountedAffineCapturedOffset") enforce(certificate.indexOf("CountableOperator.translate ")>=0,c.name);
