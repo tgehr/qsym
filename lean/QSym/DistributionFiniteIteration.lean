@@ -19,6 +19,28 @@ theorem IteratesAt.next {step : (ι → Option β) → ι → Option β} {input 
   obtain ⟨n, h⟩ := prior
   exact ⟨n + 1, fun k => (h (step k)).trans (row k)⟩
 
+theorem IteratesAt.value_eq {step : (ι → Option β) → ι → Option β} {input u v}
+    (h : IteratesAt step input (fun _ => u)) (value : u = v) : IteratesAt step input (fun _ => v) :=
+  value ▸ h
+
+/-- Two successors can stabilize at different depths. Evaluating at their
+combined depth supplies both stable values to the source operation. -/
+theorem IteratesAt.join {step : (ι → Option β) → ι → Option β}
+    {input a b : Option ι} {u v : Option β} (combine : Option β → Option β → Option β)
+    (left : IteratesAt step a (fun _ => u)) (right : IteratesAt step b (fun _ => v))
+    (row : ∀ k, input.bind (step k) = combine (a.bind k) (b.bind k)) :
+    IteratesAt step input (fun _ => combine u v) := by
+  obtain ⟨m, hu⟩ := left
+  obtain ⟨n, hv⟩ := right
+  refine ⟨m + n + 1, fun k => ?_⟩
+  have l : a.bind (step^[m+n] k) = u := by
+    rw [Function.iterate_add_apply]
+    exact hu _
+  have r : b.bind (step^[m+n] k) = v := by
+    rw [Nat.add_comm m n, Function.iterate_add_apply]
+    exact hv _
+  rw [Function.iterate_succ_apply', row, l, r]
+
 /-- Independence from the last continuation determines the actual pointwise
 kernel value, including an undefined result or an undefined input. -/
 theorem functionValue_iterates_at (p : Recursion.Program ι (D α) (D α))
