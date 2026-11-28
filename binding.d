@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -526,37 +526,40 @@ final class Bindings{
 		}
 		return (n.op==BoundOp.pair||n.op==BoundOp.vectorCons)&&literalData(at(n.a))&&literalData(at(n.b));
 	}
-	// Bound the exact intermediate entries before expanding a concrete power.
+	// Keep expansion of literal matrices within the scalar coefficient budget.
+	private bool matrixNumbers(BoundTerm matrix,out Number[] cells){
+		auto m=pool.view(type(matrix)),n=pool.view(m.fields[0]);
+		if(!m.dimension.constant||!n.dimension.constant||!m.length||m.length>4||!n.length||n.length>4) return false;
+		for(auto rows=node(matrix);rows.op==BoundOp.vectorCons;rows=nodes[rows.b]){
+			for(auto row=nodes[rows.a];row.op==BoundOp.vectorCons;row=nodes[row.b]){
+				auto cell=nodes[row.a]; Number value;
+				if(cell.op!=BoundOp.scalar||!literalNumber(arena.at(cell.data),value)||value.words>128) return false;
+				cells~=value;
+			}
+		}
+		return cells.length==m.length*n.length;
+	}
+	private Number[] matrixProduct(Number[] a,Number[] b,size_t m,size_t k,size_t n){
+		auto c=new Number[m*n];
+		foreach(i;0..m) foreach(j;0..n) foreach(l;0..k){
+			c[i*n+j]=c[i*n+j]+a[i*k+l]*b[l*n+j];
+			if(c[i*n+j].words>128) return null;
+		}
+		return c;
+	}
 	// Nilpotent and periodic matrices can stay small even at very large indices.
 	private bool boundedMatrixPower(BoundTerm matrix,ulong exponent){
+		Number[] base; if(!matrixNumbers(matrix,base)) return false;
 		auto size=pool.view(type(matrix)).length;
-		if(!size||size>4) return false;
-		Number[] base;
-		for(auto rows=node(matrix);rows.op==BoundOp.vectorCons;rows=nodes[rows.b]){
-			for(auto cells=nodes[rows.a];cells.op==BoundOp.vectorCons;cells=nodes[cells.b]){
-				auto cell=nodes[cells.a]; Number n;
-				if(cell.op!=BoundOp.scalar||!literalNumber(arena.at(cell.data),n)||n.words>128) return false;
-				base~=n;
-			}
-		}
-		if(base.length!=size*size) return false;
-		Number[] product(Number[] a,Number[] b){
-			auto c=new Number[base.length];
-			foreach(i;0..size) foreach(j;0..size) foreach(k;0..size){
-				c[i*size+j]=c[i*size+j]+a[i*size+k]*b[k*size+j];
-				if(c[i*size+j].words>128) return null;
-			}
-			return c;
-		}
 		Number[] power(ulong k){
 			if(k==1) return base;
 			auto half=power(k/2); if(!half.length) return null;
-			auto square=product(half,half);
-			return k%2&&square.length?product(base,square):square;
+			auto square=matrixProduct(half,half,size,size,size);
+			return k%2&&square.length?matrixProduct(base,square,size,size,size):square;
 		}
 		return power(exponent).length!=0;
 	}
-	private BoundTerm tensorEval(BoundTerm t){
+	private BoundTerm tensorEval(BoundTerm t,out bool exactProduct){
 		auto n=node(t); if(n.a==uint.max||!literalData(at(n.a))) return BoundTerm.init;
 		BoundTerm entry(BoundTerm x,ulong i){ while(i--){ x=at(node(x).b); } return at(node(x).a); }
 		if(n.op==BoundOp.first) return at(nodes[n.a].a);
@@ -612,6 +615,24 @@ final class Bindings{
 		auto w=pool.view(type(y));
 		auto columns=op==TensorOp.matmul?pool.view(w.fields[0]).length:1;
 		if(columns>32) return BoundTerm.init;
+		// Check one small matrix product over its exact scalar type. Real
+		// entries are interpreted by the rational-to-real ring homomorphism.
+		if(op==TensorOp.matmul&&elementSort(leaf)!=Sort.complex){
+			Number[] left,right;
+			if(matrixNumbers(x,left)&&matrixNumbers(y,right)){
+				auto values=matrixProduct(left,right,v.length,row.length,columns);
+				if(values.length){
+					auto rowType=pool.view(type(t)).fields[0],sort=elementSort(leaf);
+					foreach(i;0..v.length){
+						BoundTerm[] cells;
+						foreach(j;0..columns) cells~=scalar(ctx,arena.number(values[i*columns+j],sort));
+						elements~=tuple(ctx,cells,rowType);
+					}
+					exactProduct=true;
+					return tuple(ctx,elements,type(t));
+				}
+			}
+		}
 		foreach(i;0..v.length){
 			BoundTerm[] cells;
 			foreach(j;0..columns){
@@ -15773,7 +15794,12 @@ final class Bindings{
 					else{
 						next=liftSpectrum(at(result.output),extra);
 						if(next!=BoundTerm.init) rule=BindingRule.tensorSpectrumCast;
-						else{ next=tensorEval(at(result.output)); if(next!=BoundTerm.init) rule=current.op==BoundOp.tensor&&current.data==TensorOp.power&&node(next).op==BoundOp.tensor?BindingRule.tensorPower:BindingRule.tensorEval; }
+						else{
+						bool exact;
+						next=tensorEval(at(result.output),exact);
+						if(next!=BoundTerm.init)
+							rule=exact?BindingRule.tensorExactProduct:current.op==BoundOp.tensor&&current.data==TensorOp.power&&node(next).op==BoundOp.tensor?BindingRule.tensorPower:BindingRule.tensorEval;
+					}
 					}
 				}
 				if(next==BoundTerm.init&&current.op==BoundOp.fixed){
@@ -16393,6 +16419,35 @@ final class Bindings{
 		if(v.kind==TypeKind.vector) return "(fun _ => "~leanWitness(v.fields[0])~")";
 		if(v.kind==TypeKind.tuple) return "("~leanWitness(v.fields[0])~", "~leanWitness(pool.tuple(v.fields[1..$]))~")";
 		return v.kind==TypeKind.type_?"Binding.Ty.type":v.kind==TypeKind.function_?"(fun _ => none)":v.kind==TypeKind.set?"∅":v.kind==TypeKind.boolean?"false":"0";
+	}
+	private string exactMatrixProductProof(uint from,uint target){
+		auto product=nodes[from],element=typeLeaf(type(at(from))),sort=elementSort(element);
+		auto field=sort==Sort.natural?"ℕ":sort==Sort.integer?"ℤ":"ℚ";
+		auto hom=sort==Sort.real_?"(Rat.castHom ℝ)":"(RingHom.id "~field~")";
+		struct MatrixLiteral{ string value,checked; }
+		MatrixLiteral literal(uint id,uint depth,string map){
+			auto cell=nodes[id];
+			if(!depth){
+				Number v; enforce(literalNumber(arena.at(cell.data),v),"missing literal matrix entry");
+				auto data=field=="ℚ"?SourceCertificates.q(v.re):"("~to!string(v.re.numerator)~" : "~field~")";
+				return MatrixLiteral(data,"(Numeric.calculate_sound ξ n"~to!string(cell.data)~" "~data~" rfl)");
+			}
+			if(cell.op==BoundOp.vectorNil) return MatrixLiteral("(fun i : Fin 0 => i.elim0)","(AffineRecurrence.mapped_nil "~map~")");
+			auto head=literal(cell.a,depth-1,hom),tail=literal(cell.b,depth,map);
+			return MatrixLiteral("(Fin.cons "~head.value~" "~tail.value~")",
+				"(AffineRecurrence.mapped_cons "~map~" "~head.value~" "~tail.value~" "~head.checked~" "~tail.checked~")");
+		}
+		string m=to!string(pool.view(type(at(product.a))).length),k=to!string(pool.view(type(at(product.b))).length);
+		auto n=to!string(pool.view(pool.view(type(at(target))).fields[0]).length);
+		string row(string arity){ return "(fun v : Fin "~arity~" → "~field~" => fun j => "~hom~" (v j))"; }
+		auto a=literal(product.a,2,row(k)),b=literal(product.b,2,row(n)),c=literal(target,2,row(n));
+		auto suffix=sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q";
+		auto ops=sort==Sort.real_?"rfl rfl":"AffineRecurrence.add"~suffix~" AffineRecurrence.mul"~suffix;
+		auto zero=sort==Sort.real_?"(Option.some.inj AffineRecurrence.zeroR)":sort==Sort.rational?"(div_one (0 : ℚ))":"rfl";
+		string ev(uint id){ return " ("~name(id)~".eval ξ ρ)"; }
+		return ".ofEq (fun ξ ρ => AffineRecurrence.matmul_checked "~hom~" "~tensorOperation(element,TensorOp.add)~" "~tensorOperation(element,TensorOp.mul)~
+			" "~ops~" "~tensorLiteral(element,0)~" "~zero~" "~m~" "~k~" "~n~" "~a.value~" "~b.value~" "~c.value~
+			ev(product.a)~ev(product.b)~ev(target)~" "~a.checked~" "~b.checked~" "~c.checked~" (of_decide_eq_true rfl))";
 	}
 	private string tensorEvaluationProof(uint from,uint target){
 		uint[] leaves; Table!(uint,bool) seen;
@@ -20423,6 +20478,7 @@ final class Bindings{
 					auto units=" "~tensorLiteral(element,0)~" "~tensorLiteral(element,1)~" (Option.some.inj AffineRecurrence.zero"~field~") (Option.some.inj AffineRecurrence.one"~field~")";
 					proof=".ofEq (fun ξ ρ => IntegerSpectra.lift"~tag~" "~to!string(size-1)~units~" "~raw(power.a)~" "~raw(source.b)~" "~raw(power.b)~" "~raw(liftedPower.a)~" "~raw(lifted.b)~" "~mapped(power.a,liftedPower.a,2)~" "~mapped(source.b,lifted.b,1)~")"; break;
 				case BindingRule.tensorSpectral:proof=".ofEq (fun ξ ρ => spectral"~to!string(p.extra)~dimArg~" γ ξ ρ)"; break;
+				case BindingRule.tensorExactProduct:proof=exactMatrixProductProof(p.from,p.to); break;
 				case BindingRule.tensorEval:proof=tensorEvaluationProof(p.from,p.to); break;
 				case BindingRule.tensorPower:
 					auto v=pool.view(types[n.type]),element=typeLeaf(types[n.type]),exponent=arena.number(arena.at(nodes[n.b].data)).re.integer;

@@ -57,6 +57,32 @@ theorem power_some (d : ℕ) (a : Matrix (Fin d) (Fin d) R) (n : ℕ) :
     rfl
   | succ n ih => rw [Tensor.matrixPowerValue_succ, ih, matmul_some, pow_succ']
 
+/-- Entrywise transport of a certified numeric literal through a scalar map. -/
+theorem mapped_nil {A B : Type} (f : A → B) :
+    Tensor.nilValue = some (fun i : Fin 0 => f i.elim0) := by
+  apply congrArg some
+  funext i
+  exact i.elim0
+
+theorem mapped_cons {A B : Type} (f : A → B) (v : A) (w : Fin n → A)
+    {x : Option B} {xs : Option (Fin n → B)}
+    (hx : x = some (f v)) (hxs : xs = some (fun i => f (w i))) :
+    Tensor.consValue x xs = some (fun i : Fin (n+1) => f (Fin.cons (α := fun _ => A) v w i)) := by
+  rw [hx,hxs]
+  apply congrArg some
+  funext i
+  exact Fin.cases rfl (fun _ => rfl) i
+
+theorem matmul_checked {K R : Type} [CommSemiring K] [CommSemiring R] (f : K →+* R)
+    (add mul : Option R → Option R → Option R) (ha : add = Value.add) (hm : mul = Value.mul)
+    (z : R) (hz : z = 0) (m k n : ℕ) (a : Matrix (Fin m) (Fin k) K) (b : Matrix (Fin k) (Fin n) K)
+    (c : Matrix (Fin m) (Fin n) K) (x : Option (Matrix (Fin m) (Fin k) R))
+    (y : Option (Matrix (Fin k) (Fin n) R)) (out : Option (Matrix (Fin m) (Fin n) R))
+    (hx : x = some (a.map f)) (hy : y = some (b.map f)) (hc : out = some (c.map f)) (product : a * b = c) :
+    Tensor.matmulValue add mul z m k n x y = out := by
+  subst add mul z
+  rw [hx,hy,hc,matmul_some,← Matrix.map_mul,product]
+
 /-- Exponentiation by squaring for any semiring-backed source operations,
 including an absent matrix. The rewritten child can be shared in the export. -/
 theorem power_double (add mul : Option R → Option R → Option R)
