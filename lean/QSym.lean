@@ -67,6 +67,7 @@ import QSym.BindingEval
 import QSym.DistributionRecursion
 import QSym.DistributionAtomicAffine
 import QSym.DistributionTerminalRetry
+import QSym.DistributionFiniteIteration
 import QSym.DistributionProjection
 import QSym.DistributionAtomicLimit
 import QSym.DistributionDelayedObservation
