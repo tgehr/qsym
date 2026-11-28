@@ -605,6 +605,13 @@ theorem density_congr {d e : Option (D ℝ)} {x : Option ℝ}
     (h : ∀ c, component c x d = component c x e) : densityAtValue d x = densityAtValue e x := by
   rw [(certificate d x).extract, (certificate e x).extract, h true, h false]
 
+/-- A common signed factor scales both fibre components before the charge
+test. This includes a zero coefficient at a surviving point of the seed. -/
+theorem density_scaled {d seed : Option (D ℝ)} {factor : Option ℝ}
+    (h : Atomic.ObservedScale seed d factor) (x : Option ℝ) :
+    densityAtValue d x = densityAtValue (scaleValue factor seed) x :=
+  density_congr (fun c => (h (observation c x)).trans (component_scale c x factor seed).symm)
+
 private theorem density_cases (p : Option Bool) {d a b : Option (D ℝ)} {x : Option ℝ}
     (h : ∀ c, component c x d = Binding.conditionalValue p (component c x a) (component c x b)) :
     densityAtValue d x = Binding.conditionalValue p (densityAtValue a x) (densityAtValue b x) := by
