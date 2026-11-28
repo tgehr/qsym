@@ -46,7 +46,7 @@ private enum BindingRule:ushort{
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionScaleUndefined,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
-	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
+	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
@@ -1097,6 +1097,21 @@ final class Bindings{
 			}else if(n.op==BoundOp.primitive){
 				auto op=arena.view(arena.at(n.data));
 				switch(op.op){
+					case Op.builtin:
+						string meas;
+						switch(op.value){
+							case Builtin.sinR: meas="sin"; break;
+							case Builtin.cosR: meas="cos"; break;
+							case Builtin.sinhR: meas="sinh"; break;
+							case Builtin.coshR: meas="cosh"; break;
+							case Builtin.expR: meas="exp"; break;
+							case Builtin.atanR: meas="arctan"; break;
+							case Builtin.asinhR: meas="arsinh"; break;
+							default: return "";
+						}
+						lemma="totalApply";
+						if(c) args=" Functions."~builtinInfo(cast(Builtin)op.value).code~" (fun _ => trivial) Real.continuous_"~meas~".measurable";
+						break;
 					case Op.add: lemma="add"; break;
 					case Op.mul: lemma="mul"; break;
 					case Op.abs: lemma="abs"; break;
@@ -16790,7 +16805,16 @@ final class Bindings{
 			uint observedMap,observedPredicate;
 			if(next==BoundTerm.init&&graphOperands(current,observedMap,observedPredicate)&&nodes[observedMap].op==BoundOp.lambda){
 				auto body=nodes[observedMap].a,point=at(current.b),diff=graphDifference(body,point);
-				if((new CoordinateBounds(null,true)).nonzero(diff.id,0).found&&borelProof(body).length){
+				if(current.op==BoundOp.distributionDensityAt&&nodes[observedPredicate].op==BoundOp.lambda){
+					auto pred=nodes[nodes[observedPredicate].a];
+					if(pred.op==BoundOp.scalar&&arena.at(pred.data)==arena.boolean(false)&&borelProof(body).length){
+						auto total=totalMapDomain(body);
+						if(total!=uint.max){
+							next=sequence(point,scalar(ctx,arena.real_(0))); rule=BindingRule.distributionInactiveGraph; extra=total;
+						}
+					}
+				}
+				if(next==BoundTerm.init&&(new CoordinateBounds(null,true)).nonzero(diff.id,0).found&&borelProof(body).length){
 					auto total=totalMapDomain(body);
 					if(total!=uint.max){
 						auto empty=type(t)==scalarType(Sort.real_)?scalar(ctx,arena.real_(0)):
@@ -19650,6 +19674,14 @@ final class Bindings{
 			affineMasks.set(cast(uint)i,c.functionAt(d.affineInput)~" "~c.q(f.slope)~" "~c.q(f.offset)~" "~z~" "~f.proof~
 				" (of_decide_eq_true rfl) (of_decide_eq_true rfl)");
 			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations;
+		}
+		Table!(uint,string) inactiveGraphs;
+		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionInactiveGraph){
+			auto n=nodes[p.from],g=nodes[n.a],body=nodes[g.b].a;
+			auto c=new SourceCertificates("inactive"~to!string(i)~"_",body);
+			inactiveGraphs.set(cast(uint)i,"Distribution.GraphFibre.densityFalse "~c.functionAt(body)~" ("~name(n.b)~
+				".eval ξ ρ) "~rowTotalProof(p.extra)~" "~borelProof(body,c));
+			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
 		}
 		Table!(uint,string) emptyGraphs;
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionOutsideGraph){
@@ -23504,6 +23536,8 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => "~polynomialFibres.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionCriticalGraph:
 					proof=".ofEq (fun ξ ρ => "~criticalGraphs.get(cast(uint)i,"")~")"; break;
+				case BindingRule.distributionInactiveGraph:
+					proof=".ofEq (fun ξ ρ => "~inactiveGraphs.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionOutsideGraph:
 					proof=".ofEq (fun ξ ρ => "~emptyGraphs.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionMissingOutput:
