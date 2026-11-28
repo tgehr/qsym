@@ -4480,6 +4480,22 @@ private Case[] cases(){
 	Case("GraphOutputFilterOr","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∨p(x),λ(x:ℝ).sin(x)),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). (∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)∨p(x)])//λ[y]"),
 	Case("GraphOutputFilterKernel","(maskedGraphD(λ(x:ℝ).0<sin(x)∧x<1,λ(x:ℝ).sin(x)))(-1/2)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). 0<sin(x)∧x<1,λ(x:ℝ). sin(x))((-1/2:ℝ)))[x]"),
 	Case("GraphOutputFilterSurface","λ(p:ℝ→𝔹).λ(y:ℝ).(∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)∧p(x)])//λ[y]","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). [0<y]·((∫dx λ[x]·δ(sin(x))[y]·[p(x)])//λ[y])"),
+	Case("ParameterMaskMassParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((a∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassSwapped","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[a=x]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((a∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassTranslate","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a+1]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((a+1∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassNegative","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((-a∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassAlgebraic","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=sqrt(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (sqrt(2)∈domain(f))}). (0:ℝ)"),
+	Case("ParameterMaskMassComposition","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=sin(a)]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((sin(a)∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassSourceFunction","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=g(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | (holds(((2:ℝ)∈domain(g))))∧(holds((g(2)∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassMissingParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=1/a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (holds(a≠0))∧(holds((a⁻¹∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassSelected","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∧p(x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([p(a)]·f(a)))}). (0:ℝ)"),
+	Case("ParameterMaskMassReverse","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[p(x)∧x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧x=a]·f(x))·λ[x]"),
+	Case("ParameterMaskMassNonlinear","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x^2=a]·f(x))·λ[x]"),
+	Case("ParameterMaskMassIrrationalNegative","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-sqrt(3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (-sqrt(3)∈domain(f))}). (0:ℝ)"),
+	Case("ParameterMaskMassHole","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x=a]·(1/x),lebesgueD()))","ℝ→ℝ","λ(a:{a:ℝ | a≠0}). (0:ℝ)"),
+	Case("ParameterMaskMassGraph","λ(a:ℝ).λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).x=a∧p(x),λ(x:ℝ).λ(y:ℝ).x+y))","ℝ→(ℝ→𝔹)→ℝ","λ(a:ℝ). λ(p:{p:ℝ→𝔹 | (defined(a))∧(defined([p(a)]))}). (0:ℝ)"),
+	Case("ParameterMaskMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x=a]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((a∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassUnion","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x=0∨x=a]·f(x))·λ[x]"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -5705,6 +5721,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("PointSupport.polynomialFinite ")>=0)==(c.name=="FiniteMaskDensityCoincident"||c.name=="FiniteMaskDensityIrrationalOthers"||c.name=="FiniteMaskDensityFractional"),c.name);
 		if(c.name=="GraphOutputFilterLeftOpaque"||c.name=="GraphOutputFilterRightOpaque"||c.name=="GraphOutputFilterRightTrue"||c.name=="GraphOutputFilterRightFalse"||c.name=="GraphOutputFilterPartialAway"||c.name=="GraphOutputFilterKernel")
 			enforce((certificate.indexOf("GraphFibre.densityOutputFilter ")>=0)==(c.name=="GraphOutputFilterLeftOpaque"||c.name=="GraphOutputFilterRightTrue"||c.name=="GraphOutputFilterPartialAway"),c.name);
+		if(c.name=="ParameterMaskMassParameter"||c.name=="ParameterMaskMassSourceFunction"||c.name=="ParameterMaskMassAlgebraic"||c.name=="ParameterMaskMassNonlinear"||c.name=="ParameterMaskMassReverse"||c.name=="ParameterMaskMassUnion")
+			enforce((certificate.indexOf("PointSupport.parameterMass ")>=0)==(c.name=="ParameterMaskMassParameter"||c.name=="ParameterMaskMassSourceFunction"||c.name=="ParameterMaskMassAlgebraic"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")
