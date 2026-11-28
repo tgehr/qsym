@@ -551,6 +551,23 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("MixedAxisBeyond","∫dx λ[(1/2)^((1+exp(x))^2)]","ℝ","1/2"),
+	Case("MixedAxisCrossing","∫dx λ[(1/2)^((exp(x)-1)^2)]","ℝ","3/2"),
+	Case("MixedAxisReversed","∫dx λ[(1/2)^((1-exp(-x))^2)]","ℝ","3/2"),
+	Case("MixedAxisNegativeRange","∫dx λ[(1/2)^((-2-exp(x))^2)]","ℝ","1/16"),
+	Case("MixedAxisFourth","∫dx λ[(3/4)^((exp(x)-1)^4)]","ℝ","5/4"),
+	Case("MixedAxisScale","∫dx λ[-3*(1/2)^((exp(x)-1)^4)+7]","ℝ","9/2"),
+	Case("MixedAxisBaseTwo","∫dx λ[(1/2)^((1+2^x)^2)]","ℝ","1/2"),
+	Case("MixedAxisBaseTwoLeft","∫dx λ[(1/2)^((2^(-x)-2)^2)]","ℝ","31/16"),
+	Case("MixedAxisLowerZero","∫dx λ[(1/2)^((exp(x))^2)]","ℝ","1"),
+	Case("MixedAxisUpperZero","∫dx λ[(1/2)^((-exp(-x))^2)]","ℝ","1"),
+	Case("MixedAxisUnbounded","∫dx λ[2^((exp(x)-1)^2)]","ℝ","∫dx (2·abs(exp(x)-1)·2^((exp(x)-1)^2)·exp(x)·log(2))·λ[x]"),
+	Case("MixedAxisPole","∫dx λ[(1/2)^((1+1/x)^2)]","ℝ","∫dx λ[((1/2)^((1+x⁻¹)^2))]"),
+	Case("MixedAxisHole","∫dx λ[(1/2)^((guard(x≠0,exp(x)))^2)]","ℝ","∫dx λ[((1/2)^((guard(x≠0,exp(x)))^2))]"),
+	Case("MixedAxisPeriodic","∫dx λ[(1/2)^((sin(x))^2)]","ℝ","∫dx (abs(sin(2·x))·(1/2)^(sin(x)^2)·log(2))·λ[x]"),
+	Case("MixedAxisRisingRay","∫dx [0≤x]·λ[(1/2)^((exp(x)-1)^2)]","ℝ","1"),
+	Case("MixedAxisFallingRay","∫dx [x≤0]·λ[(1/2)^((exp(x)-1)^2)]","ℝ","1/2"),
+	Case("MixedAxisFiniteBoth","∫dx λ[(1/2)^((tanh(x))^2)]","ℝ","1"),
 	Case("AlgebraicTailEven","lim[x→∞] (1/2)^((1+exp(x))^2)","ℝ","0"),
 	Case("AlgebraicTailOddPositive","lim[x→∞] atan((1+exp(x))^3)","ℝ","1/2·π"),
 	Case("AlgebraicTailOddNegative","lim[x→∞] atan((1-exp(x))^3)","ℝ","-1/2·π"),
@@ -5759,6 +5776,10 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="MixedAxisCrossing"||c.name=="MixedAxisReversed"||c.name=="MixedAxisScale"||c.name=="MixedAxisBaseTwoLeft")
+			enforce(certificate.indexOf("Grid.VariationChange.wholeEndpoints ")>=0&&certificate.indexOf(" (.inner ")>=0&&certificate.indexOf(" (.direct ")>=0,c.name);
+		if(c.name=="MixedAxisUnbounded"||c.name=="MixedAxisHole"||c.name=="MixedAxisPeriodic")
+			enforce(certificate.indexOf("Grid.VariationChange.wholeEndpoints ")<0,c.name);
 		if(c.name=="AlgebraicTailEven"||c.name=="AlgebraicTailOddNegative"||c.name=="AlgebraicTailRight")
 			enforce(certificate.indexOf("Limit.Escapes.pow ")>=0,c.name);
 		if(c.name=="AlgebraicTailProductPN"||c.name=="AlgebraicTailProductNP"||c.name=="AlgebraicTailProductNN")
@@ -7766,7 +7787,9 @@ private void run(string directory){
 			// The exponential of a polynomial that descends dominates every
 			// polynomial: the exponent stays below a decaying linear rate.
 			bool symbolic=c.name.indexOf("LimitGaussianSymbolic")==0;
-			if((c.name.indexOf("LimitGaussian")==0||c.name.indexOf("LimitExponent")==0)&&!retained&&!symbolic)
+			if(c.name=="LimitGaussian")
+				enforce(certificate.indexOf("Limit.Escapes.expZero ")>=0&&certificate.indexOf("Limit.Escapes.polynomial ")>=0,c.name);
+			else if((c.name.indexOf("LimitGaussian")==0||c.name.indexOf("LimitExponent")==0)&&!retained&&!symbolic)
 				enforce(certificate.indexOf("Limit.EventualExp.exp")>=0&&certificate.indexOf("Limit.decays_at"~(c.name=="LimitGaussianMoment"||
 					c.name=="LimitExponentShiftedBottom"||c.name=="LimitExponentCubic"?"Bot":"Top"))>=0,c.name);
 			// With a constant or linear coefficient that does not mention the
