@@ -4032,6 +4032,15 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("CapturedPairLive","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(7)),scaleD(1/4,f(1))))(99)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]"),
+	Case("CapturedPairReversed","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/4,f(1)),scaleD(1/2,f(7))))(99)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]"),
+	Case("CapturedPairTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/4,f(1)),scaleD(1/2,f(7))))(2)","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("CapturedPairFunction","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/4,f(1)),scaleD(1/2,f(7))))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤2 then δ((n:ℝ))[x] else 1/2·δ(1)[x]"),
+	Case("CapturedPairConstantSeed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((3:ℝ)) else addD(scaleD(1/4,f(1)),scaleD(1/2,f(7))))(100))","ℝ","1/2"),
+	Case("CapturedPairFalseTerminal","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 2<n then addD(f(1),scaleD(1/2,f(5))) else δ((n:ℝ)))(9))","ℝ","2"),
+	Case("CapturedPairBothTerminal","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(0)),scaleD(1/4,f(1))))(9))","ℝ","3/4"),
+	Case("CapturedPairBothLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(8)),scaleD(1/4,f(9))))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤2 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(8)))[x]+(scaleD((1/4:ℝ),f(9)))[x])(9))[x]"),
+	Case("CapturedPairMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(undefined(ℕ))),scaleD(1/4,f(1))))(9))","ℝ","undefined(ℝ)"),
 	Case("StateReturnTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(2)","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("StateReturnSampled","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(5)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]"),
 	Case("StateReturnLiveMoment","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(7)))","ℝ","1/2"),
@@ -4859,6 +4868,12 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="ObservedBranchBalanced"||c.name=="ObservedBranchBind"||c.name=="ObservedBranchBothParameters")
 			enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name);
+		if(c.name.indexOf("CapturedPair")==0){
+			bool finite=c.name=="CapturedPairBothTerminal"||c.name=="CapturedPairMissing";
+			bool project=certificate.indexOf("Distribution.Atomic.functionValue_classified_")>=0;
+			enforce((certificate.indexOf("Distribution.Atomic.functionValue_two_rounds ")>=0)==finite,c.name~" finite return");
+			enforce(project==(!finite&&c.name!="CapturedPairBothLive"),c.name~" captured retry and exit");
+		}
 		if(c.name.indexOf("StateReturn")==0){
 			bool checked=certificate.indexOf("Distribution.Atomic.functionValue_classified_returns ")>=0;
 			enforce(checked==(c.name!="StateReturnBadExit"),c.name~" state-specific terminal return");
