@@ -551,6 +551,18 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("RealPowerCoordinateExponential","(Λx.λ[2^x])","Distribution(ℝ)","Λ(x:ℝ). (2^x·log(2))·λ[x]"),
+	Case("RealPowerCoordinateDecreasing","(Λx.λ[(1/2)^x])","Distribution(ℝ)","Λ(x:ℝ). ((1/2)^x·log(2))·λ[x]"),
+	Case("RealPowerCoordinateAtZero","densityAtD((Λx.λ[2^x]),0)","ℝ","log(2)"),
+	Case("RealPowerCoordinateDecZero","densityAtD((Λx.λ[(1/2)^x]),0)","ℝ","log(2)"),
+	Case("RealPowerCoordinateBoth","densityAtD((Λx.λ[(1+x^2)^x]),1)","ℝ","2·log(2)+2"),
+	Case("RealPowerCoordinateStationary","densityAtD((Λx.λ[(1+x^2)^x]),0)","ℝ","0"),
+	Case("RealPowerCoordinateVaryingPower","densityAtD((Λx.λ[2^(x^2)]),0)","ℝ","0"),
+	Case("RealPowerCoordinatePartial","λ(n:ℕ).(Λx.λ[2^(x+(n:ℝ)⁻¹)])","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs((0·(x+n⁻¹)+log(2))·2^(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("RealPowerCoordinateMissing","densityAtD((λ(n:ℕ).(Λx.λ[2^(x+(n:ℝ)⁻¹)]))(0),1)","ℝ","undefined(ℝ)"),
+	Case("RealPowerCoordinateNonpositive","(Λx.λ[(-2)^x])","Distribution(ℝ)","Λ(x:ℝ). λ[((-2)^x)]"),
+	Case("RealPowerCoordinateTouches","(Λx.λ[(x^2)^x])","Distribution(ℝ)","Λ(x:ℝ). λ[(abs(x)^(2·x))]"),
+	Case("RealPowerCoordinatePole","(Λx.λ[(1/x)^x])","Distribution(ℝ)","Λ(x:ℝ). λ[((x⁻¹)^x)]"),
 	Case("ErrorCoordinateMeasure","(Λx.λ[erf(x)])","Distribution(ℝ)","Λ(x:ℝ). (2·sqrt(π)⁻¹·exp(-x^2))·λ[x]"),
 	Case("ErrorCoordinateComplement","(Λx.λ[erfc(x)])","Distribution(ℝ)","Λ(x:ℝ). (2·sqrt(π)⁻¹·exp(-x^2))·λ[x]"),
 	Case("ErrorCoordinateAtZero","densityAtD((Λx.λ[erf(x)]),0)","ℝ","2·sqrt(π)⁻¹"),
@@ -5584,6 +5596,13 @@ private void run(string directory){
 			}
 			if(c.name=="ConditionalChartMissingYes") enforce(certificate.indexOf("Binding.conditional_none_left ")>=0,c.name);
 			if(c.name=="ConditionalChartMissingYes") enforce(certificate.indexOf("Binding.guard_map_strict ")>=0,c.name);
+		}
+		if(c.name.indexOf("RealPowerCoordinate")==0){
+			if(c.name=="RealPowerCoordinateBoth"||c.name=="RealPowerCoordinateStationary")
+				enforce(certificate.indexOf("Grid.Slope.rpow ")>=0,c.name~" positive-base chain rule");
+			if(c.name=="RealPowerCoordinatePartial") enforce(certificate.indexOf("Grid.UniformSlope.rpow ")>=0,c.name);
+			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
+				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
 		if(c.name.indexOf("ErrorCoordinate")==0){
 			if(c.name=="ErrorCoordinateMeasure"||c.name=="ErrorCoordinateWhole")
