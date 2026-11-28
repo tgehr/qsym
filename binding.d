@@ -1817,6 +1817,14 @@ final class Bindings{
 			"a distribution fixed point requires an atomic retry, positive natural shift, or involution on each parameter branch");
 		return distribution(context(fn),BoundOp.distributionFixed,[fn]);
 	}
+	private bool missingDistributionOperand(BoundNode n){
+		switch(n.op){
+			case BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,
+				BoundOp.distributionBind,BoundOp.distributionDensityAt:
+				return nodes[n.a].op==BoundOp.bottom||nodes[n.b].op==BoundOp.bottom;
+			default:return false;
+		}
+	}
 	/// Follow the input of an observed chain of weight and bind operations.
 	private uint observationInput(uint id,out uint[] operations){
 		for(;;){
@@ -13646,6 +13654,15 @@ final class Bindings{
 			if(active.get(t.id,false)){ exhausted=true; return Result(t.id,emit(BindingRule.refl,t.id,t.id)); }
 			active.set(t.id,true);
 			auto n=node(t); Result result;
+			// An absent weight or bind kernel determines the result even when the
+			// source distribution is expensive to normalize.
+			if(steps<budget&&((n.op==BoundOp.distributionWeight||n.op==BoundOp.distributionScale)&&nodes[n.a].op==BoundOp.bottom||
+				n.op==BoundOp.distributionBind&&nodes[n.b].op==BoundOp.bottom)){
+				auto missing=bottom(context(t),type(t)); ++steps;
+				auto proof=emit(BindingRule.distributionStrict,t.id,missing.id);
+				chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+				return Result(missing.id,uint.max);
+			}
 			if(n.op==BoundOp.lambda&&steps<budget){
 				auto normal=normalizedRootSheet(t);
 				if(normal!=BoundTerm.init){
@@ -14673,13 +14690,8 @@ final class Bindings{
 					}
 				}
 			}
-			// A missing distribution operand makes these constructors missing.
-			if(next==BoundTerm.init&&(current.op==BoundOp.distributionAdd||current.op==BoundOp.distributionScale||current.op==BoundOp.distributionWeight||
-				current.op==BoundOp.distributionBind||current.op==BoundOp.distributionDensityAt)){
-				bool left=nodes[current.a].op==BoundOp.bottom,right=nodes[current.b].op==BoundOp.bottom;
-				bool either=current.op==BoundOp.distributionAdd||current.op==BoundOp.distributionDensityAt;
-				bool source=current.op==BoundOp.distributionBind;
-				if(left&&(either||source)||right&&!source){ next=bottom(ctx,types[current.type]); rule=BindingRule.distributionStrict; }
+			if(next==BoundTerm.init&&missingDistributionOperand(current)){
+				next=bottom(ctx,types[current.type]); rule=BindingRule.distributionStrict;
 			}
 			// A sum of presentations over ℤ. Its mass is the scalar sum of the masses
 			// of its terms; weighting and composition act on the terms. The weight or
@@ -22000,7 +22012,7 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => "~law~" (fun _ => rfl))"; break;
 				}
 				case BindingRule.distributionStrict:{
-					bool left=nodes[n.a].op==BoundOp.bottom&&n.op!=BoundOp.distributionScale&&n.op!=BoundOp.distributionWeight;
+					bool left=nodes[n.a].op==BoundOp.bottom;
 					string law;
 					switch(n.op){
 						case BoundOp.distributionAdd:law="add_none"; break;

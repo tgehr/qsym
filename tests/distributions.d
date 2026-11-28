@@ -4313,6 +4313,15 @@ private Case[] cases(){
 	Case("RankedMassStationary","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 0)),scaleD(1/4,f(n sub 2))))(3))","ℝ",""),
 	Case("RankedMassIncreasing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n+1))))(3))","ℝ",""),
 	Case("RankedMassChart","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then Λx. [0≤x≤2]·λ[x] else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","2"),
+	Case("StrictMixtureFreeWeight","λ(d:Distribution(ℝ)).weightD(undefined(ℝ→ℝ),d)","Distribution(ℝ)→Distribution(ℝ)","λ(d:Distribution(ℝ)). undefined(Distribution(ℝ))"),
+	Case("StrictMixtureFreeScale","λ(d:Distribution(ℝ)).scaleD(undefined(ℝ),d)","Distribution(ℝ)→Distribution(ℝ)","λ(d:Distribution(ℝ)). undefined(Distribution(ℝ))"),
+	Case("StrictMixtureBoundToReal","λ(d:Distribution(ℕ)).bindD(d,undefined(ℕ→Distribution(ℝ)))","Distribution(ℕ)→Distribution(ℝ)","λ(d:Distribution(ℕ)). undefined(Distribution(ℝ))"),
+	Case("StrictMixtureBoundToNat","λ(d:Distribution(ℝ)).bindD(d,undefined(ℝ→Distribution(ℕ)))","Distribution(ℝ)→Distribution(ℕ)","λ(d:Distribution(ℝ)). undefined(Distribution(ℕ))"),
+	Case("StrictMixtureBothMissing","bindD(undefined(Distribution(ℕ)),undefined(ℕ→Distribution(ℝ)))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("StrictMixturePartialBodyZero","massD(weightD(λ(x:ℝ).undefined(ℝ),zeroD(ℝ)))","ℝ","0"),
+	Case("StrictMixturePartialBodyDirac","massD(weightD(λ(x:ℝ).undefined(ℝ),δ((0:ℝ))))","ℝ","undefined(ℝ)"),
+	Case("StrictMixtureDeadKernel","massD(bindD(zeroD(ℝ),λ(x:ℝ).undefined(Distribution(ℕ))))","ℝ","0"),
+	Case("StrictMixtureFreeObserved","λ(d:Distribution(ℝ)).massD(weightD(undefined(ℝ→ℝ),d))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). undefined(ℝ)"),
 	Case("RankedTestMoment","λ(k:ℕ).massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k)))","ℕ→ℝ","λ(k:ℕ). (-2/3·(-1/2)^k+2/3:ℝ)"),
 	Case("RankedTestMoment64","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(64)))","ℝ","6148914691236517205/9223372036854775808"),
 	Case("RankedTestMassThree","massD(weightD(λ(y:ℝ).(3:ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000)))","ℝ","3"),
@@ -4321,7 +4330,7 @@ private Case[] cases(){
 	Case("RankedTestBindNat","λ(k:ℕ).massD(weightD(λ(u:ℕ).(u:ℝ),bindD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k),λ(y:ℝ).δ((2:ℕ)))))","ℕ→ℝ","λ(k:ℕ). (2:ℝ)"),
 	Case("RankedTestTwoWeights","λ(k:ℕ).massD(weightD(λ(y:ℝ).y+1,weightD(λ(y:ℝ).(2:ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))))","ℕ→ℝ","λ(k:ℕ). (-4/3·(-1/2)^k+10/3:ℝ)"),
 	Case("RankedTestCaptured","λ(a:ℝ).massD(weightD(λ(y:ℝ).a,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000)))","ℝ→ℝ","λ(a:ℝ). a"),
-	Case("RankedTestMissingTest","massD(weightD(undefined(ℝ→ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(100)))","ℝ",""),
+	Case("RankedTestMissingTest","massD(weightD(undefined(ℝ→ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(100)))","ℝ","undefined(ℝ)"),
 	Case("RankedTestMissingStart","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(undefined(ℕ))))","ℝ","undefined(ℝ)"),
 	Case("RankedTestMissingWeightValue","massD(weightD(λ(y:ℝ).1/y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(2)))","ℝ","undefined(ℝ)"),
 	Case("RankedTestNested","massD(weightD(λ(d:Distribution(ℝ)).massD(d),(μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(scaleD(3,δ((n:ℝ)))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000)))","ℝ","3"),
@@ -5299,6 +5308,10 @@ private void run(string directory){
 				certificate.indexOf("Distribution.Atomic.RankedMass.constant ")>=0,c.name);
 		if(c.name=="RankedMassStationary"||c.name=="RankedMassIncreasing")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_ranked_observation ")<0,c.name);
+		if(c.name=="StrictMixtureFreeWeight"||c.name=="RankedTestMissingTest")
+			enforce(certificate.indexOf("Distribution.weight_none_left ")>=0,c.name);
+		if(c.name=="StrictMixtureBoundToReal") enforce(certificate.indexOf("Distribution.GraphFibre.realBind_none_right ")>=0,c.name);
+		if(c.name=="StrictMixtureBoundToNat") enforce(certificate.indexOf("Distribution.bind_none_right ")>=0,c.name);
 		if(c.name=="RankedTestMoment"||c.name=="RankedTestSignedMoment"||c.name=="RankedTestIntegral"||
 			c.name=="RankedTestSquareShift"||c.name=="RankedTestBindNat"||c.name=="RankedTestNested")
 			enforce(certificate.indexOf("Distribution.Atomic.RankedObservation.constant ")>=0,c.name);
@@ -5595,8 +5608,9 @@ private void run(string directory){
 			auto form=c.name["WeightPairing".length..$];
 			if(["Polynomial","Three","Pole","Captured","Functions","Measures","Natural","Boolean","KernelSource"].canFind(form))
 				enforce(certificate.indexOf("Distribution.mass_two_weights ")>=0,c.name);
-			if(["BothOpaque","PartialWeights","PartialApplied","Mixed"].canFind(form))
+			if(["BothOpaque","PartialWeights","Mixed"].canFind(form))
 				enforce(certificate.indexOf("Distribution.mass_weight_pair ")>=0,c.name);
+			if(form=="PartialApplied") enforce(certificate.indexOf("Distribution.weight_none_left ")>=0,c.name);
 		}
 		if(c.name.indexOf("BranchedFibre")==0){
 			bool symbolic=c.name!="BranchedFibreAbsent"&&c.name!="BranchedFibreControl"&&c.name!="BranchedFibreFraction"&&

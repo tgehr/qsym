@@ -18,9 +18,15 @@ theorem add_none_left {α : Type} (y : Option (D α)) : addValue none y = none :
 theorem add_none_right {α : Type} (x : Option (D α)) : addValue x none = none := by
   cases x <;> rfl
 
+theorem scale_none_left {α : Type} (d : Option (D α)) :
+    scaleValue none d = none := rfl
+
 theorem scale_none_right {α : Type} (r : Option ℝ) :
     scaleValue r (none : Option (D α)) = none := by
   cases r <;> rfl
+
+theorem weight_none_left {α : Type} (d : Option (D α)) :
+    weightValue (none : Option (α → Option ℝ)) d = none := rfl
 
 theorem weight_none_right {α : Type} (f : Option (α → Option ℝ)) :
     weightValue f none = none := by
@@ -28,6 +34,10 @@ theorem weight_none_right {α : Type} (f : Option (α → Option ℝ)) :
 
 theorem bind_none_left {α β : Type} (k : Option (α → Option (D β))) :
     bindValue none k = none := rfl
+
+theorem bind_none_right {α β : Type} (d : Option (D α)) :
+    bindValue d (none : Option (α → Option (D β))) = none := by
+  cases d <;> rfl
 
 theorem densityAt_none_left (x : Option ℝ) : densityAtValue none x = none := rfl
 
@@ -115,6 +125,10 @@ namespace GraphFibre
 /-! The real bind follows the same constructors, also below a parameter chart. -/
 theorem realBind_none_left {α : Type} (k : Option (α → Option (D ℝ))) :
     realBindValue none k = none := rfl
+
+theorem realBind_none_right {α : Type} (d : Option (D α)) :
+    realBindValue d (none : Option (α → Option (D ℝ))) = none := by
+  cases d <;> rfl
 
 theorem realBind_diracValue {α : Type} (a : Option α) (k : Option (α → Option (D ℝ))) :
     realBindValue (diracValue a) k = k.bind (fun g => a.bind g) := by
