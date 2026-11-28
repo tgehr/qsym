@@ -4032,6 +4032,16 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("BranchIterationValue","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(3)[x]"),
+	Case("BranchIterationClassCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(n^2))))((-3:ℝ)))","ℝ","9/16"),
+	Case("BranchIterationHoleAtOne","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(n^2))))((-3:ℝ)),1)","ℝ","1/2"),
+	Case("BranchIterationHoleAtNine","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(n^2))))((-3:ℝ)),9)","ℝ","5/16"),
+	Case("BranchIterationWeightedSigned","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(-2,f(n+1)),scaleD(5,f(n^2))))((-3:ℝ)))","ℝ","7"),
+	Case("BranchIterationRepeatedEdge","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 1))))(4))","ℝ","81/256"),
+	Case("BranchIterationAbsentLeaf","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n+1))),scaleD(1/4,f(n^2))))((-3:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("BranchIterationClosedLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(2*n))))(18))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(n+1)))[x]+(scaleD((1/4:ℝ),f(2·n)))[x])(18))[x]"),
+	Case("BranchIterationCycle","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(n sub 1))))(4))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(n+1)))[x]+(scaleD((1/4:ℝ),f(n sub 1)))[x])(4))[x]"),
+	Case("BranchIterationDiamond","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(5))","ℝ","13/32"),
 	Case("OptionalExitGuard","λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((-3:ℝ)))","𝔹→ℝ","λ(b:𝔹). (guard(b,(1:ℝ)))·(1/4)+1/2"),
 	Case("OptionalExitTerminal","λ(b:𝔹).(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((5:ℝ))","𝔹→Distribution(ℝ)","λ(b:𝔹). δ((5:ℝ))"),
 	Case("OptionalExitEnabled","(λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((-3:ℝ))))(true)","ℝ","3/4"),
@@ -4049,7 +4059,7 @@ private Case[] cases(){
 	Case("TerminalFilterNestedMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+1)⁻¹,guard(n≠-2,n^2)))),scaleD(1/4,f(0))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("TerminalFilterOuterMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+1)⁻¹,guard(n≠-2,n^2)))),scaleD(1/4,f(0))))((-1:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("TerminalFilterHole","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(guard(n<-1,n^2))),scaleD(1/4,f(0))))((-3:ℝ)),9)","ℝ","1/4"),
-	Case("TerminalFilterCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n+1))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(guard(n≠-2,n+1))))[x]+(scaleD((1/4:ℝ),f(0)))[x])(-3))[x]"),
+	Case("TerminalFilterCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n+1))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -4064,7 +4074,7 @@ private Case[] cases(){
 	Case("MovingTerminalSignedValue","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(-2,f(n^2)),scaleD(5,f((0:ℝ)))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). -2·δ(9)[x]+5·δ(0)[x]"),
 	Case("MovingTerminalPartialClassifier","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n⁻¹ then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f((1:ℝ)))))((0:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("MovingTerminalType","massD((μ(f:ℝ→Distribution(Type)).λ(n:ℝ).if 0≤n then δ(Distribution(ℝ)) else addD(f(n^2),f((0:ℝ))))((-3:ℝ)))","ℝ","2"),
-	Case("MovingTerminalCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n+1)))[x]+(scaleD((1/4:ℝ),f(0)))[x])(-3))[x]"),
+	Case("MovingTerminalCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","9/16"),
 	Case("MovingClosedNext","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))(6))","ℝ","0"),
 	Case("MovingClosedFunction","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n=0 then δ((n:ℝ))[x] else 0"),
 	Case("MovingClosedDirectReturn","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(2,f(n+1)),scaleD(3,f(7))))(0)","Distribution(ℝ)","δ((0:ℝ))"),
@@ -4114,7 +4124,7 @@ private Case[] cases(){
 	Case("ClassGuardReal","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(0≤n,n^2))),scaleD(1/4,f((-1:ℝ)))))((0:ℝ)))","ℝ","1/2"),
 	Case("ClassGuardPartial","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≤0,2*n))),scaleD(1/4,f((1:ℝ)))))((-1:ℝ)))","ℝ","1/2"),
 	Case("ClassGuardMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≤0,2*n))),scaleD(1/4,f((1:ℝ)))))((0:ℝ)))","ℝ","undefined(ℝ)"),
-	Case("ClassGuardCrosses","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n sub 1))),scaleD(1/4,f(0))))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1/2:ℝ),f(guard(n≠0,n sub 1))))[x]+(scaleD((1/4:ℝ),f(0)))[x])(9))[x]"),
+	Case("ClassGuardCrosses","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n sub 1))),scaleD(1/4,f(0))))(9))","ℝ","513/1024"),
 	Case("ClassTransitionNext","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(0))))(10000000))","ℝ","1/2"),
 	Case("ClassTransitionDouble","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(2*n)),scaleD(1/4,f(0))))(4)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
 	Case("ClassTransitionRealShift","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f((-1:ℝ)))))((0:ℝ)))","ℝ","1/2"),
@@ -4122,7 +4132,7 @@ private Case[] cases(){
 	Case("ClassTransitionSigned","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then addD(δ((-1:ℝ)),δ((1:ℝ))) else addD(f(n+1),f(0)))(10)))","ℝ","0"),
 	Case("ClassTransitionPartialClass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(2*n)),f((1:ℝ))))((0:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("ClassTransitionLiveClass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(2*n)),f((1:ℝ))))((-3:ℝ)))","ℝ","2"),
-	Case("ClassTransitionLosesClass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(0))))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1/2:ℝ),f(n sub 1)))[x]+(scaleD((1/4:ℝ),f(0)))[x])(9))[x]"),
+	Case("ClassTransitionLosesClass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(0))))(9))","ℝ","513/1024"),
 	Case("ClassTransitionMissingStep","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠1,n+1))),scaleD(1/4,f(0))))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1/2:ℝ),f(guard(n≠1,n+1))))[x]+(scaleD((1/4:ℝ),f(0)))[x])(9))[x]"),
 	Case("ClassifiedNaturalValue","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(9)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
 	Case("ClassifiedNaturalMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(0))))(1000000))","ℝ","1/2"),
@@ -4924,6 +4934,11 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name.indexOf("BranchIteration")==0||c.name=="TerminalFilterCrosses"||c.name=="MovingTerminalCrosses"||
+			c.name=="ClassGuardCrosses"||c.name=="ClassTransitionLosesClass"){
+			bool finite=c.name!="BranchIterationClosedLive"&&c.name!="BranchIterationCycle";
+			enforce((certificate.indexOf("Distribution.Atomic.functionValue_iterates_at ")>=0)==finite,c.name~" finite iteration proof");
+		}
 		if(c.name=="OptionalExitGuard"||c.name=="OptionalExitSeq"||c.name=="OptionalExitNested"||c.name=="OptionalExitBothCaptured"||c.name=="OptionalExitChart")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0,c.name~" optional captured terminal");
 		if(c.name=="OptionalExitWrongClass")

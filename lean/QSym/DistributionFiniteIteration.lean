@@ -1,0 +1,37 @@
+import QSym.DistributionForwardReturn
+
+noncomputable section
+namespace QSym.Distribution.Atomic
+
+/-- Evaluating finitely many rounds at an optional input leaves the indicated
+expression in the arbitrary continuation supplied to the last round. -/
+def IteratesAt (step : (ι → Option β) → ι → Option β) (input : Option ι)
+    (result : (ι → Option β) → Option β) : Prop :=
+  ∃ n : ℕ, ∀ k, input.bind (step^[n] k) = result k
+
+theorem IteratesAt.first {step : (ι → Option β) → ι → Option β} {input result}
+    (row : ∀ k, input.bind (step k) = result k) : IteratesAt step input result :=
+  ⟨1, row⟩
+
+theorem IteratesAt.next {step : (ι → Option β) → ι → Option β} {input before after}
+    (prior : IteratesAt step input before) (row : ∀ k, before (step k) = after k) :
+    IteratesAt step input after := by
+  obtain ⟨n, h⟩ := prior
+  exact ⟨n + 1, fun k => (h (step k)).trans (row k)⟩
+
+/-- Independence from the last continuation determines the actual pointwise
+kernel value, including an undefined result or an undefined input. -/
+theorem functionValue_iterates_at (p : Recursion.Program ι (D α) (D α))
+    (step : (ι → Option (D α)) → ι → Option (D α))
+    (source : ∀ k, some (step k) = some (fun x => p.eval k x)) (input : Option ι) (v : Option (D α))
+    (finite : IteratesAt step input (fun _ => v)) :
+    (functionValue (some (fun k => some (step k)))).bind (fun g => input.bind g) = v := by
+  rw [functionValue_program p _ source]
+  have agree : step = fun k x => p.eval k x := funext fun k => Option.some.inj (source k)
+  obtain ⟨n, stable⟩ := finite
+  rw [agree] at stable
+  cases input with
+  | none => exact stable (fun _ => none)
+  | some x => exact programValueAt_stable p x v n stable
+
+end QSym.Distribution.Atomic
