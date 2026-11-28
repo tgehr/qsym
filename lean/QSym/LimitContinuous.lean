@@ -40,6 +40,12 @@ theorem Exact.regular {β : Type} [TopologicalSpace β] {l : Filter ℝ} {F : Fu
 
 end Maps
 
+/-- A guard that eventually chooses one branch only needs that branch's limit. -/
+theorem Exact.conditional {α : Type} [TopologicalSpace α] {l : Filter ℝ} {p : ℝ → Option Bool} {z : Option α}
+    (yes no : ℝ → Option α) (b : Bool) (hp : Eventual l p (some b)) (h : Exact l (if b then yes else no) z) :
+    Exact l (fun x => Binding.conditionalValue (p x) (yes x) (no x)) z :=
+  h.congr <| hp.mono fun x hx => by cases b <;> simp [hx, Binding.conditionalValue]
+
 /-- A strict guard that is eventually decided: where it holds the value keeps
 its limit, and otherwise nothing is defined. -/
 theorem Exact.guard {α : Type} [TopologicalSpace α] {l : Filter ℝ} {p : ℝ → Option Bool}
