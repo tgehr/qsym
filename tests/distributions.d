@@ -4032,7 +4032,14 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
-	Case("MovingPairTerminalFunction","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))","ℝ→Distribution(ℝ)","λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),guard(defined(n),δ(n^2))))[x]+(scaleD((1/4:ℝ),guard(defined(n),δ(abs(n)))))[x]"),
+	Case("PresentDistributionReal","λ(n:ℝ).guard(defined(n),δ(n))","ℝ→Distribution(ℝ)","λ(n:ℝ). δ(n)"),
+	Case("PresentDistributionNatural","λ(n:ℕ).seq(n,δ((n:ℝ)))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ((n:ℝ))"),
+	Case("PresentDistributionGuardedCharts","λ(n:ℝ).if n<0 then guard(defined(n),Λy. [y≠n]·λ[y]) else δ(n)","ℝ→Distribution(ℝ)","λ(n:ℝ). Λ(x:ℝ). if n<0 then [x≠n]·λ[x] else δ(n)[x]"),
+	Case("PresentDistributionPartial","λ(n:ℝ).guard(defined(n⁻¹),δ(n))","ℝ→Distribution(ℝ)","λ(n:{n:ℝ | n≠0}). δ(n)"),
+	Case("PresentDistributionPartialAtZero","massD((λ(n:ℝ).guard(defined(n⁻¹),δ(n)))((0:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("PresentDistributionPartialAtOne","massD((λ(n:ℝ).guard(defined(n⁻¹),δ(n)))((1:ℝ)))","ℝ","1"),
+	Case("PresentDistributionOuterParameter","λ(g:ℝ→ℝ).λ(n:ℝ).guard(defined(g(n)),δ(n))","(ℝ→ℝ)→ℝ→Distribution(ℝ)","λ(g:ℝ→ℝ). λ(n:{n:ℝ | (n∈domain(g))}). δ(n)"),
+	Case("MovingPairTerminalFunction","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))","ℝ→Distribution(ℝ)","λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else 1/2·δ(n^2)[x]+1/4·δ(abs(n))[x]"),
 	Case("MovingPairTerminalGuard","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n^2))),scaleD(1/4,f(seq((n+1)⁻¹,abs(n))))))((-3:ℝ)))","ℝ","3/4"),
 	Case("MovingPairTerminalGuardHole","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n^2))),scaleD(1/4,f(seq((n+1)⁻¹,abs(n))))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("MovingPairTerminalChart","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))((-3:ℝ)),9)","ℝ","1/4"),
@@ -4945,6 +4952,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name=="MovingPairTerminalFunction")
+			enforce(certificate.indexOf(".lamPointwiseDirect ")>=0,c.name~" present scalar argument");
 		if(c.name.indexOf("MovingPairTerminal")==0||c.name=="BranchIterationValue")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0,c.name~" both moving successors return");
 		if(c.name.indexOf("MovingPairClosed")==0||c.name=="BranchIterationClosedLive")

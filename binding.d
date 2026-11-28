@@ -15291,7 +15291,8 @@ final class Bindings{
 						// Open the other scalar sorts for singleton coordinates, including
 						// those under a mass. An opaque distribution alone supplies no chart.
 						auto binder=at(result.output),body=at(current.a); Sort sort;
-						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&!pool.scalarSort(type(variable(context(body),0)),sort)){
+						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&
+							(pool.view(type(body)).kind==TypeKind.distribution||!pool.scalarSort(type(variable(context(body),0)),sort))){
 							auto present=presentBinderBody(body);
 							if(present!=body){ next=inheritHint(binder,lambda(present)); rule=BindingRule.lambdaPresent; }
 						}
@@ -19961,7 +19962,7 @@ final class Bindings{
 						if(suffix.length){ proof=".maskFalse"~suffix~" "~name(n.b); break; }
 					}
 					goto case BindingRule.fold;
-				case BindingRule.lambdaPresent:proof=".lamPointwise (fun _ _ _ => rfl)"; break;
+				case BindingRule.lambdaPresent:proof=".lamPointwiseDirect (fun _ _ _ => rfl)"; break;
 				case BindingRule.fold,BindingRule.seqTotal:proof=".ofDirect (fun _ _ => rfl)"; break;
 				case BindingRule.domainBottom:proof=".domainBottom"; break;
 				case BindingRule.appBottom:proof=".appBottom "~name(n.a); break;
