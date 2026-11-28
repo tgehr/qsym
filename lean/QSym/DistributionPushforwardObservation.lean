@@ -47,4 +47,34 @@ theorem GraphFibre.mass_weight_real_push_total (p : Option (ℝ → Option Bool)
   | none => rfl
   | some d => exact coordinates_test d g
 
+open MeasureTheory in
+/-- With the unit test, an output still has to exist at every parameter.
+Its type and the value inside a present output do not enter the integrand. -/
+theorem mass_source_values (p : Option (ℝ → Option Bool)) (f : Option (ℝ → Option α)) :
+    massValue (pushforwardOnValue p f) =
+      p.bind fun _ => f.bind fun _ => massValue (weightValue (some fun x =>
+        (f.bind (fun g => g x)).bind fun _ => Value.mask (p.bind (fun h => h x)) (some ((1:ℤ):ℝ))) lebesgueValue) := by
+  rcases p with _ | p
+  · rfl
+  rcases f with _ | f
+  · rfl
+  simp only [Option.some_bind, Int.cast_one, weighted_lebesgue_mass_bridge, Model.densityMassValue_eq]
+  change partialIntegral volume (fun x => Value.mul (Value.mask (p x) (some 1)) ((f x).bind fun _ => some 1)) = _
+  apply congrArg (partialIntegral volume)
+  funext x
+  cases h : f x with
+  | none => cases Value.mask (p x) (some (1 : ℝ)) <;> rfl
+  | some v => exact Value.mul_one_right _
+
+theorem GraphFibre.real_mass_source_values (p : Option (ℝ → Option Bool)) (f : Option (ℝ → Option ℝ)) :
+    massValue (realPushforwardOnValue p f) =
+      p.bind fun _ => f.bind fun _ => massValue (weightValue (some fun x =>
+        (f.bind (fun g => g x)).bind fun _ => Value.mask (p.bind (fun h => h x)) (some ((1:ℤ):ℝ))) lebesgueValue) := by
+  rw [← mass_source_values]
+  unfold realPushforwardOnValue
+  cases pushforwardOnValue p f with
+  | none => rfl
+  | some d => exact coordinates_test d (fun _ => 1)
+
+
 end QSym.Distribution
