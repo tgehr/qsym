@@ -4323,6 +4323,23 @@ private Case[] cases(){
 	Case("RankedKernelStationary","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n)),scaleD((1-(n:ℝ)),f(n sub 1))))(k))","ℕ→ℝ","λ(k:ℕ). ∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else (scaleD((n:ℝ),f(n)))[x]+(scaleD((-n+1:ℝ),f(n sub 1)))[x])(k))[x]"),
 	Case("RankedKernelStateExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(200))","ℝ","1"),
 	Case("RankedKernelHigherOrder","λ(d:Distribution(ℝ→ℝ)).massD((μ(f:ℕ→Distribution(ℝ→ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000))","Distribution(ℝ→ℝ)→ℝ","λ(d:Distribution(ℝ→ℝ)). ∫(x:ℝ→ℝ). d[x]"),
+	Case("RankedConstantTwo","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (2:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))","ℕ→ℝ","λ(n:ℕ). (2:ℝ)"),
+	Case("RankedConstantRational","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (-3/2:ℝ) else (n:ℝ)*f(n sub 1)+(1-(n:ℝ))*f(n sub 2))","ℕ→ℝ","λ(n:ℕ). (-3/2:ℝ)"),
+	Case("RankedConstantZero","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (0:ℝ) else 5*f(n sub 1)-3*f(n sub 2))","ℕ→ℝ","λ(n:ℕ). (0:ℝ)"),
+	Case("RankedConstantLarge","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (-3/2:ℝ) else (n:ℝ)*f(n sub 1)+(1-(n:ℝ))*f(n sub 2))(1000000)","ℝ","-3/2"),
+	Case("RankedConstantNonlinear","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (2:ℝ) else f(n sub 1)*f(n sub 2)/2)","ℕ→ℝ","λ(n:ℕ). (2:ℝ)"),
+	Case("RankedConstantCapturedCopy","λ(r:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then r else f(n sub 1))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(n:ℕ). r"),
+	Case("RankedConstantCapturedPartial","λ(r:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1/r else f(n sub 2))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(n:ℕ). r⁻¹"),
+	Case("RankedConstantUndefined","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then undefined(ℝ) else (n:ℝ)*f(n sub 1)+(1-(n:ℝ))*f(n sub 2))","ℕ→ℝ","λ(n:ℕ). undefined(ℝ)"),
+	Case("RankedConstantDifferentExit","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then if n=0 then (2:ℝ) else (3:ℝ) else (n:ℝ)*f(n sub 1)+(1-(n:ℝ))*f(n sub 2))(1)","ℝ","3"),
+	Case("RankedConstantHoleArg","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (2:ℝ) else (n:ℝ)*f(n sub 1)+(1-(n:ℝ))*f(n sub 2))(0 sub 1)","ℝ","undefined(ℝ)"),
+	Case("RankedConstantHoleEdge","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (2:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(1)","ℝ","undefined(ℝ)"),
+	Case("RankedConstantMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then scaleD(2,δ((0:ℝ))) else if n=1 then scaleD(2,δ((1:ℝ))) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(999999))","ℝ","2"),
+	Case("RankedConstantMoment","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((2:ℝ)) else if n=1 then scaleD(2,δ((1:ℝ))) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000)))","ℝ","2"),
+	Case("RankedConstantSignedDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then scaleD(-2,lebesgueD()) else if n=1 then weightD(λ(y:ℝ).(-2:ℝ),lebesgueD()) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000),5)","ℝ","-2"),
+	Case("RankedConstantCapturedMass","λ(r:ℝ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then scaleD(r,δ((0:ℝ))) else if n=1 then scaleD(r,δ((1:ℝ))) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000))","ℝ→ℝ","λ(r:ℝ). r"),
+	Case("RankedConstantMissingMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then weightD(λ(y:ℝ).1/y,δ((0:ℝ))) else if n=1 then undefined(Distribution(ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000))","ℝ","undefined(ℝ)"),
+	Case("RankedConstantNonunit","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (7:ℝ) else 1+f(n sub 1))(10)","ℝ","17"),
 	Case("RankedUnitFunction","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2)","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RankedUnitSymbolic","λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(k)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedUnitBillion","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))(1000000000)","ℝ","1"),
@@ -5383,6 +5400,8 @@ private void run(string directory){
 			enforce(certificate.indexOf("FibreCertificate.radiusImage ")>=0,c.name);
 		if(c.name=="RankedDensityCancelledAtom")
 			enforce(certificate.indexOf("Distribution.RealDensityFibre.extract_components ")>=0,c.name);
+		if(c.name=="RankedConstantMoment"||c.name=="RankedConstantRational"||c.name=="RankedConstantUndefined")
+			enforce(certificate.indexOf("Recursion.RankedRow.expectPartial ")>=0,c.name);
 		if(c.name=="RankedKernelPuncture"||c.name=="RankedKernelThreeWay"||c.name=="RankedKernelStationary")
 			enforce((certificate.indexOf("Distribution.Atomic.ranked_fixed_kernel ")>=0)==(c.name!="RankedKernelStationary"),c.name);
 		if(c.name=="RankedUnitBillion"||c.name=="RankedUnitStateDependent"||c.name=="RankedUnitMissingEdge"||c.name=="RankedUnitIncomplete")
