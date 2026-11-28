@@ -245,4 +245,68 @@ theorem ValueAndDerivative.maskedCritical (p : ℝ → Option Bool) {f : ℝ →
     · rfl
   simp [missing]
 
+theorem fibreOn_congrAt {s t : Set ℝ} {f : ℝ → ℝ} {y : ℝ}
+    (same : ∀ x, f x = y → (x ∈ s ↔ x ∈ t)) : fibreOn s f y = fibreOn t f y := by
+  unfold fibreOn
+  congr 1
+  funext x
+  exact propext ⟨fun h => ⟨(same x h.2).mp h.1,h.2⟩, fun h => ⟨(same x h.2).mpr h.1,h.2⟩⟩
+
+private theorem fibreOn_output {s f y atoms} (h : fibreOn s f y = some atoms)
+    {a : ℝ × ℝ} (ha : a ∈ atoms) : f a.1 = y := by
+  have same : fibreOn s f y = fibreOn (s ∩ {x | f x = y}) f y :=
+    fibreOn_congrAt fun x hx => by simp [hx]
+  have hm := fibreOn_mem (same.symm.trans h) ha
+  exact hm.2
+
+/-- At one target only the source weights on that target's preimage enter the
+density. This includes missing weights and critical preimages. -/
+theorem densityCongrAt (p q : ℝ → Option Bool) (f : ℝ → ℝ) (meas : Measurable f) (y : ℝ)
+    (same : ∀ x, f x = y → p x = q x) :
+    densityAtValue (realPushforwardOnValue (some p) (some fun x => some (f x))) (some y) =
+      densityAtValue (realPushforwardOnValue (some q) (some fun x => some (f x))) (some y) := by
+  let w := fun x => Value.mask (p x) (some (1 : ℝ))
+  let t := fun x => Value.mask (q x) (some (1 : ℝ))
+  change densityAt (inLebesgueCoordinates (.density w _)) y = densityAt (inLebesgueCoordinates (.density t _)) y
+  rw [activeObservation w f meas, activeObservation t f meas]
+  have weights (x : ℝ) (hx : f x = y) : w x = t x := by simp [w,t,same x hx]
+  rw [fibreOn_congrAt (s := {x | w x ≠ some 0}) (t := {x | t x ≠ some 0})
+    (fun x hx => by simp [weights x hx])]
+  cases h : fibreOn {x | t x ≠ some 0} f y with
+  | none => rfl
+  | some xs => exact observe_congr fun a ha => weights a.1 (fibreOn_output h ha)
+
+theorem guardedValueDefined {c : Option Bool} {v : Option α} (yes : c = some true) (h : Value.Defined v) :
+    Value.Defined (Binding.guardValue c v) := by simpa [yes, Binding.guardValue] using h
+
+theorem definedGuardAt (test : ℝ → Option Bool) (r : ℚ) (q : Option ℝ) (hq : q = some (r : ℝ))
+    (hd : Value.Defined (test r)) (y : ℝ) (hy : q = some y) : Value.Defined (test y) :=
+  (Option.some.inj (hq.symm.trans hy)) ▸ hd
+
+/-- A guard that factors through the output can be evaluated at the queried target.
+Definedness of that guard is required only at a present query. -/
+theorem densityOutputGuard (p : ℝ → Option Bool) (f : ℝ → Option ℝ) (test : ℝ → Option Bool)
+    (q : Option ℝ) (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)
+    (source : ∀ x y, f x = some y → p x = test y)
+    (defined : ∀ y, q = some y → Value.Defined (test y)) :
+    densityAtValue (realPushforwardOnValue (some p) (some f)) q =
+      Value.mask (q.bind test) (densityAtValue (realPushforwardOnValue (some fun _ => some true) (some f)) q) := by
+  cases q with
+  | none => rfl
+  | some y =>
+    obtain ⟨b,hb⟩ := defined y rfl
+    cases b with
+    | false =>
+      have zero := densityInactive p f (some y) total borel (fun x t ht hf =>
+        by cases ht; exact (source x y hf).trans hb)
+      simpa [hb, Value.mask] using zero
+    | true =>
+      let g := fun x => (f x).getD 0
+      have rep (x : ℝ) : f x = some (g x) := by
+        obtain ⟨v,h⟩ := total x; simp [g,h]
+      rw [funext rep]
+      simp only [Option.some_bind, hb, Value.mask]
+      exact densityCongrAt p (fun _ => some true) g borel.val y
+        (fun x h => (source x y ((rep x).trans (congrArg some h))).trans hb)
+
 end QSym.Distribution.GraphFibre
