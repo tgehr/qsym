@@ -7786,31 +7786,57 @@ final class Bindings{
 			auto result=inheritHint(fn,lambda(conditional(test,row.stop?seed:live,row.stop?live:seed)));
 			return Result(result.id,emit(BindingRule.distributionTerminalTransitions,source.id,result.id,right,left));
 		}
-		// A retry at the same state sees the same sampled exit on every
-		// attempt. Its terminal argument may depend on the state.
+		uint pointwiseAgreement(BoundTerm a,BoundTerm b,uint depth){
+			auto left=lambda(a),right=lambda(b),normal=tryForward(right);
+			if(normal==uint.max||!matchesForward(left,at(normal))) return uint.max;
+			auto l=checkForward(left,at(normal),depth),r=checkForward(right,at(normal),depth);
+			if(l.output==uint.max||r.output==uint.max) return uint.max;
+			return emit(BindingRule.commonReduction,left.id,right.id,l.proof,r.proof);
+		}
+		// Compare the sampled exit distributions before and after a moving
+		// retry. A terminal or missing input never takes this transition.
+		uint preservedSample(BoundTerm test,BoundTerm step,BoundTerm sample,bool stop,uint depth){
+			auto after=observeUpdate(step,sample),proof=pointwiseAgreement(after,sample,depth);
+			if(proof!=uint.max) return proof;
+			auto inactive=bottom(context(test),type(sample));
+			BoundTerm onLive(BoundTerm a){ return conditional(test,stop?inactive:a,stop?a:inactive); }
+			return pointwiseAgreement(onLive(after),onLive(sample),depth);
+		}
 		Result sampledExit(BoundTerm source,BoundTerm fn,ClassifiedRetry row,uint depth){
 			auto miss=Result(uint.max,uint.max),test=forwardTransition(fn,row.test),state=context(test);
 			auto self=variable(state,0);
-			bool reversed=forwardTransition(fn,row.retry)!=self;
-			if(reversed){
-				if(forwardTransition(fn,row.last)!=self) return miss;
-				enforce(branchingCalls(fn,row,true));
+			Result orientation(bool reversed){
+				auto step=forwardTransition(fn,row.retry);
+				auto last=forwardTransition(fn,row.last),landing=successorClass(test,last,row.stop,false,depth,true);
+				if(landing==uint.max) return miss;
+				uint liveClass=uint.max;
+				if(step!=self){
+					liveClass=successorClass(test,step,row.stop,true,depth);
+					if(liveClass==uint.max) liveClass=pointwiseAgreement(observeUpdate(step,test),test,depth);
+					if(liveClass==uint.max) return miss;
+				}
+				uint[] lift; foreach(i;0..this.depth(context(source))) lift~=i+1;
+				auto seed=forwardTransition(fn,row.seed),sample=lambda(apply(rename(lambda(seed),state,lift),last));
+				auto normal=tryForward(sample);
+				if(normal==uint.max||nodes[normal].op!=BoundOp.lambda) return miss;
+				auto checked=checkForward(sample,at(normal),depth);
+				if(checked.output==uint.max) return miss;
+				auto stable=step==self?uint.max:preservedSample(test,step,at(nodes[normal].a),row.stop,depth);
+				if(step!=self&&stable==uint.max) return miss;
+				auto fields=ClassifiedFields(test,step,last,at(nodes[normal].a),rename(branchCoefficient(fn,row.rate),state,lift),
+					rename(branchCoefficient(fn,row.weight),state,lift));
+				auto small=classifiedKernel(row,fields),live=apply(small,scalar(state,arena.boolean(!row.stop)));
+				auto result=inheritHint(fn,lambda(conditional(test,row.stop?seed:live,row.stop?live:seed)));
+				auto index=cast(uint)classifiedChecks.length;
+				classifiedChecks~=ClassifiedChecks(small.id,liveClass,checked.proof,reversed);
+				return Result(result.id,emit(BindingRule.distributionSampledClass,source.id,result.id,landing,stable,index));
 			}
-			auto last=forwardTransition(fn,row.last),landing=successorClass(test,last,row.stop,false,depth,true);
-			if(landing==uint.max) return miss;
-			uint[] lift; foreach(i;0..this.depth(context(source))) lift~=i+1;
-			auto seed=forwardTransition(fn,row.seed),sample=lambda(apply(rename(lambda(seed),state,lift),last));
-			auto normal=tryForward(sample);
-			if(normal==uint.max||nodes[normal].op!=BoundOp.lambda) return miss;
-			auto checked=checkForward(sample,at(normal),depth);
-			if(checked.output==uint.max) return miss;
-			auto fields=ClassifiedFields(test,self,last,at(nodes[normal].a),rename(branchCoefficient(fn,row.rate),state,lift),
-				rename(branchCoefficient(fn,row.weight),state,lift));
-			auto small=classifiedKernel(row,fields),live=apply(small,scalar(state,arena.boolean(!row.stop)));
-			auto result=inheritHint(fn,lambda(conditional(test,row.stop?seed:live,row.stop?live:seed)));
-			auto index=cast(uint)classifiedChecks.length;
-			classifiedChecks~=ClassifiedChecks(small.id,uint.max,checked.proof,reversed);
-			return Result(result.id,emit(BindingRule.distributionSampledClass,source.id,result.id,landing,uint.max,index));
+			bool reverse=forwardTransition(fn,row.last)==self;
+			if(reverse) enforce(branchingCalls(fn,row,true));
+			auto result=orientation(reverse);
+			if(result.output!=uint.max||row.retry==row.last) return result;
+			enforce(branchingCalls(fn,row,!reverse));
+			return orientation(!reverse);
 		}
 		Result projectClassified(BoundTerm source,BoundTerm fn,ClassifiedRetry row,uint depth){
 			if(row.bothMoving){
@@ -18314,7 +18340,7 @@ final class Bindings{
 			if(p.rule==BindingRule.distributionSampledClass){
 				auto fn=at(nodes[nodes[p.from].a].a),checks=result.classifiedChecks[p.extra]; ClassifiedRetry row;
 				enforce(branchingCalls(fn,row,checks.reversed));
-				foreach(field;[row.test,row.last,row.seed]) stack~=forwardTransition(fn,field).id;
+				foreach(field;[row.test,row.retry,row.last,row.seed]) stack~=forwardTransition(fn,field).id;
 				foreach(coefficient;[row.rate,row.weight]) stack~=branchCoefficient(fn,coefficient).id;
 				stack~=checks.kernel;
 			}
@@ -20673,13 +20699,26 @@ final class Bindings{
 						auto inner="(Binding.Env.cons (a := "~leanType(type(small))~") (some l) "~stateEnv(fn,"ρ")~")";
 						auto g=" (fun x l b => "~name(node(small).a)~".evalDirect ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~inner~"))";
 						string point(uint proof){return "(congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(proof)~" ξ ρ)) x)";}
-						auto landing=point(p.left);
-						auto restricted=nodes[nodes[result.proofs[p.left].from].a].op==BoundOp.conditional;
-						if(restricted) landing="(Distribution.Atomic.successor_agreement_on_retry"~flag(row.stop)~" _ _ _ "~landing~" h)";
-						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_classified_samples"~flags~state(test)~" some"~
+						string premise(uint h,bool sample){
+							auto lhs=nodes[nodes[result.proofs[h].from].a];
+							bool restricted=lhs.op==BoundOp.conditional;
+							// The unrestricted left hand side is an application even
+							// when its normalized value is itself a conditional.
+							auto equal=point(h);
+							if(!sample&&h==checks.guard&&nodes[result.proofs[h].to].a==test.id)
+								return " (fun x h => "~equal~".trans h)";
+							if(restricted){
+								auto law=sample?"value_agreement_on_retry":"successor_agreement_on_retry";
+								equal="(Distribution.Atomic."~law~flag(row.stop)~(sample?" _ none _ _ ":" _ _ _ ")~equal~" h)";
+							}
+							return (restricted?" (fun x h => ":" (fun x _ => ")~equal~")";
+						}
+						auto moving=checks.guard!=uint.max;
+						auto step=moving?state(forwardTransition(fn,row.retry)):" some";
+						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_classified_samples"~flags~state(test)~step~
 							state(last)~state(seed)~state(sampled)~value(branchCoefficient(fn,row.rate))~value(branchCoefficient(fn,row.weight))~
-							body(fn)~g~" (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ h => h)"~
-							(restricted?" (fun x h => ":" (fun x _ => ")~landing~") (fun x _ => "~point(checks.sample)~") (fun _ _ => rfl))";
+							body(fn)~g~" (fun _ _ => rfl) (fun _ _ _ => rfl)"~(moving?premise(checks.guard,false):" (fun _ h => h)")~
+							premise(p.left,false)~" (fun x _ => "~point(checks.sample)~")"~(moving?premise(p.right,true):" (fun _ _ => rfl)")~")";
 						break;
 					}
 					if(finite||row.bothMoving){

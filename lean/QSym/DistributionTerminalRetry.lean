@@ -539,13 +539,20 @@ theorem terminal_class_seq (c : Option β) (v : Option ι) (test : ι → Option
   | none => rfl
   | some _ => exact h
 
+/-- Compare two observations only on inputs for which a retry is taken. -/
+theorem value_agreement_on_retry (stop : Bool) (p : Option Bool) (inactive a b : Option β)
+    (agree : (if stop then Binding.conditionalValue p inactive a else Binding.conditionalValue p a inactive) =
+      (if stop then Binding.conditionalValue p inactive b else Binding.conditionalValue p b inactive))
+    (live : p = some (!stop)) : a = b := by
+  subst p
+  cases stop <;> exact agree
+
 /-- Compare optional successor classes only on inputs that actually recurse. -/
 theorem successor_agreement_on_retry (stop : Bool) (p a b : Option Bool)
     (agree : (if stop then Binding.conditionalValue p (some stop) a else Binding.conditionalValue p a (some stop)) =
       (if stop then Binding.conditionalValue p (some stop) b else Binding.conditionalValue p b (some stop)))
-    (live : p = some (!stop)) : a = b := by
-  subst p
-  cases stop <;> exact agree
+    (live : p = some (!stop)) : a = b :=
+  value_agreement_on_retry stop p (some stop) a b agree live
 
 /-- Two calls that remain in the live class have the same approximant at
 every round. Collapse that class to one distribution fixed point, retaining
