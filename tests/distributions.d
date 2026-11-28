@@ -4032,6 +4032,20 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("StateReturnTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(2)","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("StateReturnSampled","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(5)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]"),
+	Case("StateReturnLiveMoment","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(7)))","ℝ","1/2"),
+	Case("StateReturnFunction","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≤2 then δ((n:ℝ))[x] else 1/2·δ(1)[x]"),
+	Case("StateReturnPartialMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then if n=0 then undefined(Distribution(ℝ)) else δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(0))","ℝ","undefined(ℝ)"),
+	Case("StateReturnOtherTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then if n=0 then undefined(Distribution(ℝ)) else δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(2)","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("StateReturnOtherMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then if n=0 then undefined(Distribution(ℝ)) else δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(9))","ℝ","1/2"),
+	Case("StateReturnExitMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then if n=1 then undefined(Distribution(ℝ)) else δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(9))","ℝ","undefined(ℝ)"),
+	Case("StateReturnExitUnused","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then if n=1 then undefined(Distribution(ℝ)) else δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(2)","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("StateReturnChartHole","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n)),f((-1:ℝ))))((-2:ℝ)),(-2:ℝ))","ℝ","0"),
+	Case("StateReturnChartElsewhere","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n)),f((-1:ℝ))))((-2:ℝ)),(-1:ℝ))","ℝ","1"),
+	Case("StateReturnOtherSide","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 2<n then addD(f(2),scaleD(3/4,f(n))) else δ((n:ℝ)))(8)))","ℝ","8"),
+	Case("StateReturnAdvances","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(1))))(100000)))","ℝ","1/2"),
+	Case("StateReturnBadExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),f(3)))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤2 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(n)))[x]+(f(3))[x])(9))[x]"),
 	Case("ClassGuardNext","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n+1))),scaleD(1/4,f(0))))(5))","ℝ","1/2"),
 	Case("ClassGuardDouble","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(0<n,2*n))),scaleD(1/4,f(0))))(12)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
 	Case("ClassGuardSelf","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n))),scaleD(1/4,f(0))))(42))","ℝ","1/2"),
@@ -4845,6 +4859,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="ObservedBranchBalanced"||c.name=="ObservedBranchBind"||c.name=="ObservedBranchBothParameters")
 			enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name);
+		if(c.name.indexOf("StateReturn")==0){
+			bool checked=certificate.indexOf("Distribution.Atomic.functionValue_classified_returns ")>=0;
+			enforce(checked==(c.name!="StateReturnBadExit"),c.name~" state-specific terminal return");
+		}
 		if(c.name.indexOf("ClassGuard")==0){
 			bool certified=certificate.indexOf("Distribution.Atomic.classify_guard_on_retry ")>=0;
 			enforce(certified==(c.name!="ClassGuardCrosses"),c.name~" guard on the live retry");

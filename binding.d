@@ -52,6 +52,7 @@ private enum BindingRule:ushort{
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
 private struct SampledPair { uint left,right,rates; bool bounded; }
+private struct ClassifiedChecks { uint kernel,guard,sample; }
 private struct ForwardEdgeProof { uint guard,update; }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
 // Bounds that compete in a guard: whether a third follows a lower and an
@@ -349,6 +350,7 @@ struct BindingResult{
 	private uint[][] emissionPaths;
 	private uint[2][] phaseRates;
 	private SampledPair[] sampledPairs;
+	private ClassifiedChecks[] classifiedChecks;
 }
 
 final class Bindings{
@@ -2006,9 +2008,9 @@ final class Bindings{
 		bool state(uint id){return nodes[id].op==BoundOp.variable&&nodes[id].data==0;}
 		if(state(branch.a)||(primitiveOp(branch.a,Op.not_)&&state(nodes[branch.a].a))) return false;
 		bool captured(uint id){return !depends(at(id),0)&&!depends(at(id),1);}
-		bool stop=captured(branch.b);
+		bool stop=!depends(at(branch.b),1);
 		auto seed=stop?branch.b:branch.c,sum=nodes[stop?branch.c:branch.b];
-		if(!captured(seed)||sum.op!=BoundOp.distributionAdd) return false;
+		if(depends(at(seed),1)||sum.op!=BoundOp.distributionAdd) return false;
 		bool read(uint id,out uint input,out uint scale){
 			auto term=nodes[id]; scale=uint.max;
 			if(term.op==BoundOp.distributionScale){
@@ -2027,8 +2029,9 @@ final class Bindings{
 	}
 	private struct ClassifiedFields { BoundTerm test,retry,last,seed,rate,weight; }
 	private ClassifiedFields classifiedFields(BoundTerm fn,ClassifiedRetry row){
-		auto seed=uniformCapture(fn,row.seed),unit=scalar(context(seed),arena.real_(1));
-		return ClassifiedFields(forwardTransition(fn,row.test),forwardTransition(fn,row.retry),uniformCapture(fn,row.last),seed,
+		auto last=uniformCapture(fn,row.last),unit=scalar(context(last),arena.real_(1));
+		auto seed=depends(at(row.seed),0)?apply(lambda(forwardTransition(fn,row.seed)),last):uniformCapture(fn,row.seed);
+		return ClassifiedFields(forwardTransition(fn,row.test),forwardTransition(fn,row.retry),last,seed,
 			row.rate==uint.max?unit:uniformCapture(fn,row.rate),row.weight==uint.max?unit:uniformCapture(fn,row.weight));
 	}
 	private BoundTerm classifiedKernel(ClassifiedRetry row,ClassifiedFields fields){
@@ -7491,7 +7494,7 @@ final class Bindings{
 	}
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
 		if(telescope_) return normalizeDependent(term,budget);
-		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs;
+		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; ClassifiedChecks[] classifiedChecks;
 		struct Result{ uint output,proof; }
 		Table!(uint,Result) memo;
 		Table!(uint,bool) active;
@@ -7617,9 +7620,23 @@ final class Bindings{
 			}
 			auto check=checkForward(endpoint,stop,depth);
 			if(check.output==uint.max) return check;
-			auto small=classifiedKernel(row,fields);
-			auto target=inheritHint(fn,lambda(apply(rename(small,state,indices),fields.test)));
-			return Result(target.id,emit(BindingRule.distributionClassifiedCalls,source.id,target.id,check.proof,preserved,guarded));
+			uint sampled=uint.max;
+			bool varies=depends(at(row.seed),0);
+			if(varies){
+				// Sample the exit call using ordinary binding reductions. A
+				// direct terminal input still returns its own distribution.
+				auto evaluated=visit(fields.seed,depth+1);
+				fields.seed=at(evaluated.output); sampled=evaluated.proof;
+			}
+			auto small=classifiedKernel(row,fields),inner=rename(small,state,indices);
+			auto body=apply(inner,varies?scalar(state,arena.boolean(!row.stop)):fields.test);
+			if(varies){
+				auto returned=forwardTransition(fn,row.seed);
+				body=conditional(fields.test,row.stop?returned:body,row.stop?body:returned);
+			}
+			auto target=inheritHint(fn,lambda(body)),index=cast(uint)classifiedChecks.length;
+			classifiedChecks~=ClassifiedChecks(small.id,guarded,sampled);
+			return Result(target.id,emit(BindingRule.distributionClassifiedCalls,source.id,target.id,check.proof,preserved,index));
 		}
 		// Reorder before simplifying the observer. For example, a moment of a
 		// natural shift uses the unreified source application as its certificate.
@@ -15408,7 +15425,7 @@ final class Bindings{
 			return result;
 		}
 		visit=&normalizeChain;
-		auto result=visit(term,0); return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants,emissionPaths,phaseRates,sampledPairs);
+		auto result=visit(term,0); return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants,emissionPaths,phaseRates,sampledPairs,classifiedChecks);
 	}
 
 	/// Scalar refinement may fill a hole exposed by function application or a
@@ -17990,7 +18007,9 @@ final class Bindings{
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.distributionClassifiedCalls){
 				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row; enforce(classifiedRetry(fn,row));
-				auto fields=classifiedFields(fn,row); stack~=[fields.test.id,fields.retry.id,fields.seed.id,fields.last.id,fields.rate.id,fields.weight.id,classifiedKernel(row,fields).id];
+				auto fields=classifiedFields(fn,row),checks=result.classifiedChecks[p.extra];
+				stack~=[fields.test.id,fields.retry.id,fields.seed.id,fields.last.id,fields.rate.id,fields.weight.id,checks.kernel];
+				if(checks.sample!=uint.max) stack~=forwardTransition(fn,row.seed).id;
 			}
 			if(p.rule==BindingRule.distributionTerminalUnits){
 				auto fn=at(nodes[nodes[p.from].a].a); TerminalRetry row; enforce(terminalRetry(fn,row));
@@ -20262,7 +20281,7 @@ final class Bindings{
 				}
 				case BindingRule.distributionClassifiedCalls:{
 					auto fn=at(nodes[n.a].a); ClassifiedRetry row; enforce(classifiedRetry(fn,row));
-					auto fields=classifiedFields(fn,row),kernel=classifiedKernel(row,fields),small=at(nodes[node(kernel).a].a);
+					auto fields=classifiedFields(fn,row),checks=result.classifiedChecks[p.extra],small=at(nodes[nodes[checks.kernel].a].a);
 					string value(BoundTerm t){return " ("~name(t.id)~".eval ξ ρ)";}
 					string stateEnv(BoundTerm fn,string tail){
 						auto a=leanType(pool.view(type(fn)).fields[0]);
@@ -20281,18 +20300,23 @@ final class Bindings{
 						auto equality=atState(p.right);
 						bool onBranch=nodes[nodes[result.proofs[p.right].from].a].op==BoundOp.conditional;
 						auto clean=onBranch?"(Distribution.Atomic.class_preserved_on_retry"~flag(row.stop)~" _ _ "~equality~" h)":equality~".trans h";
-						if(p.extra!=uint.max){
+						if(checks.guard!=uint.max){
 							auto guarded=node(fields.retry);
 							string field(uint id){return " ("~name(id)~".eval ξ "~stateEnv(fn,"ρ")~")";}
 							clean="(Distribution.Atomic.classify_guard_on_retry"~flag(row.stop)~field(fields.test.id)~field(guarded.a)~
-								field(guarded.b)~state(fields.test)~" "~atState(p.extra)~" h).trans ("~clean~")";
+								field(guarded.b)~state(fields.test)~" "~atState(checks.guard)~" h).trans ("~clean~")";
 						}
 						preserved=" (fun x h => "~clean~")";
 					}
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_classified_calls"~flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~
-						state(fields.test)~step~" (fun _ =>"~value(fields.last)~")"~
-						value(fields.seed)~value(fields.rate)~value(fields.weight)~body(fn)~body(small)~
-						" (fun _ _ => rfl) (fun _ _ => rfl)"~preserved~" (fun _ _ => Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))";
+					bool varies=checks.sample!=uint.max;
+					auto law=varies?"functionValue_classified_returns":"functionValue_classified_calls";
+					auto exit=varies?value(fields.last)~state(forwardTransition(fn,row.seed)):" (fun _ =>"~value(fields.last)~")";
+					auto sample=varies?at(result.proofs[checks.sample].to):fields.seed;
+					auto landing="Binding.Reduction.sound "~proofName(p.left)~" ξ ρ";
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic."~law~flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~
+						state(fields.test)~step~exit~value(sample)~value(fields.rate)~value(fields.weight)~body(fn)~body(small)~
+						" (fun _ _ => rfl) (fun _ _ => rfl)"~preserved~(varies?" ("~landing~") (Binding.Reduction.sound "~proofName(checks.sample)~" ξ ρ)":
+							" (fun _ _ => "~landing~")")~")";
 					break;
 				}
 				case BindingRule.distributionTerminalUnits:{

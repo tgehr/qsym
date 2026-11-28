@@ -24,7 +24,7 @@ def classifiedCalls (stop first sr se : Bool) (test : Option Bool) (seed : Optio
   if stop then Binding.conditionalValue test seed live else Binding.conditionalValue test live seed
 
 private def classifiedProgram (stop first sr se : Bool) (test : ι → Option Bool) (retry exit : ι → Option ι)
-    (s : Option (D α)) (r q : Option ℝ) : Recursion.Program ι (D α) (D α) :=
+    (seed : ι → Option (D α)) (r q : Option ℝ) : Recursion.Program ι (D α) (D α) :=
   let recur (scaled : Bool) (w : Option ℝ) (next : ι → Option ι) : Recursion.Program ι (D α) (D α) :=
     let call := Recursion.Program.call (.constant next)
     if scaled then .binary scaleValue (fun _ => rfl) scale_none_right (.constant fun _ => w) call else call
@@ -32,17 +32,17 @@ private def classifiedProgram (stop first sr se : Bool) (test : ι → Option Bo
   let a := recur sr r retry
   let b := recur se q exit
   let live := if first then add a b else add b a
-  if stop then .branch (.constant test) (.constant fun _ => s) live
-  else .branch (.constant test) live (.constant fun _ => s)
+  if stop then .branch (.constant test) (.constant seed) live
+  else .branch (.constant test) live (.constant seed)
 
 private theorem classifiedProgram_eval (stop first sr se : Bool) (test : ι → Option Bool)
-    (retry exit : ι → Option ι) (s : Option (D α)) (r q : Option ℝ) (k : ι → Option (D α)) (x : ι) :
-    (classifiedProgram stop first sr se test retry exit s r q).eval k x =
-    classifiedCalls stop first sr se (test x) s r q ((retry x).bind k) ((exit x).bind k) := by
+    (retry exit : ι → Option ι) (seed : ι → Option (D α)) (r q : Option ℝ) (k : ι → Option (D α)) (x : ι) :
+    (classifiedProgram stop first sr se test retry exit seed r q).eval k x =
+    classifiedCalls stop first sr se (test x) (seed x) r q ((retry x).bind k) ((exit x).bind k) := by
   cases stop <;> cases first <;> cases sr <;> cases se <;> rfl
 
 private abbrev twoCallsProgram (stop first sr se : Bool) (s : Option (D α)) (r q : Option ℝ) :=
-  classifiedProgram stop first sr se some (fun _ => some (!stop)) (fun _ => some stop) s r q
+  classifiedProgram stop first sr se some (fun _ => some (!stop)) (fun _ => some stop) (fun _ => s) r q
 
 private abbrev twoCalls (stop first : Bool) (seed : Option (D α)) (rate weight : Option ℝ) :=
   twoCallsProgram stop first true true seed rate weight
@@ -355,12 +355,12 @@ theorem functionValue_classified_calls (stop first sr se : Bool) (test : ι → 
     (exits : ∀ x, test x = some (!stop) → (exit x).bind test = some stop) :
     functionValue (some (fun k => some (f k))) = some (fun x =>
       (functionValue (some (fun l => some (g l)))).bind (fun small => (test x).bind small)) := by
-  let p := classifiedProgram stop first sr se test retry exit s r q
-  let t := classifiedProgram stop first sr se some some (fun _ => some stop) s r q
+  let p := classifiedProgram stop first sr se test retry exit (fun _ => s) r q
+  let t := classifiedProgram stop first sr se some some (fun _ => some stop) (fun _ => s) r q
   have left (k) : some (f k) = some (fun x => p.eval k x) :=
-    congrArg some (funext fun x => (source k x).trans (classifiedProgram_eval ..).symm)
+    congrArg some (funext fun x => (source k x).trans (classifiedProgram_eval stop first sr se test retry exit (fun _ => s) r q k x).symm)
   have right (l) : some (g l) = some (fun b => t.eval l b) :=
-    congrArg some (funext fun b => (target l b).trans (classifiedProgram_eval stop first sr se some some (fun _ => some stop) s r q l b).symm)
+    congrArg some (funext fun b => (target l b).trans (classifiedProgram_eval stop first sr se some some (fun _ => some stop) (fun _ => s) r q l b).symm)
   have eqn := functionValue_partial_projection test p t _ _ left right
   apply Eq.trans (eqn ?_ ?_)
   · rw [functionValue_program t _ right]
@@ -381,5 +381,68 @@ theorem functionValue_classified_calls (stop first sr se : Bool) (test : ι → 
   · intro k x missing
     rw [classifiedProgram_eval, missing]
     cases stop <;> rfl
+
+/-- When all exit calls use one representative, terminal inputs may each
+return their own distribution. A live run sees only the representative's
+return. A direct terminal call keeps its full original presentation. -/
+theorem functionValue_classified_returns (stop first sr se : Bool) (test : ι → Option Bool)
+    (retry : ι → Option ι) (last : Option ι) (seed : ι → Option (D α)) (sample : Option (D α)) (r q : Option ℝ)
+    (f : (ι → Option (D α)) → ι → Option (D α)) (g : (Bool → Option (D α)) → Bool → Option (D α))
+    (source : ∀ k x, f k x = classifiedCalls stop first sr se (test x) (seed x) r q ((retry x).bind k) (last.bind k))
+    (target : ∀ l b, g l b = classifiedCalls stop first sr se (some b) sample r q (l b) (l stop))
+    (retries : ∀ x, test x = some (!stop) → (retry x).bind test = some (!stop))
+    (exits : last.bind test = some stop) (sampled : last.bind seed = sample) :
+    functionValue (some (fun k => some (f k))) = some (fun x =>
+      let live := (functionValue (some (fun l => some (g l)))).bind (fun small => small (!stop))
+      if stop then Binding.conditionalValue (test x) (seed x) live
+      else Binding.conditionalValue (test x) live (seed x)) := by
+  cases last with
+  | none => contradiction
+  | some z =>
+    change seed z = sample at sampled
+    subst sample
+    let p := classifiedProgram stop first sr se test retry (fun _ => some z) seed r q
+    let t := classifiedProgram stop first sr se some some (fun _ => some stop) (fun _ => seed z) r q
+    have left (k) : some (f k) = some (fun x => p.eval k x) :=
+      congrArg some (funext fun x => (source k x).trans
+        (classifiedProgram_eval stop first sr se test retry (fun _ => some z) seed r q k x).symm)
+    have right (l) : some (g l) = some (fun b => t.eval l b) :=
+      congrArg some (funext fun b => (target l b).trans
+        (classifiedProgram_eval stop first sr se some some (fun _ => some stop) (fun _ => seed z) r q l b).symm)
+    let rel (i : ι) (b : Bool) := test i = some b ∧ (b = stop → i = z)
+    have rows (k l) (agree : ∀ i b, rel i b → k i = l b) (i b) (h : rel i b) : p.eval k i = t.eval l b := by
+      rw [classifiedProgram_eval, classifiedProgram_eval, h.1]
+      by_cases done : b = stop
+      · subst b
+        obtain rfl := h.2 rfl
+        cases stop <;> rfl
+      · have other : b = !stop := by cases b <;> cases stop <;> simp_all
+        subst b
+        have next := retries i h.1
+        have atNext : (retry i).bind k = l (!stop) := by
+          cases step : retry i with
+          | none => simp [step] at next
+          | some j => exact agree j (!stop) ⟨by simpa [step] using next, fun eq => (done eq).elim⟩
+        rw [atNext]
+        simp only [Option.some_bind, agree z stop ⟨exits, fun _ => rfl⟩]
+        cases stop <;> rfl
+    rw [functionValue_program p _ left, functionValue_program t _ right]
+    apply congrArg some
+    funext x
+    change programValueAt p x = if stop then Binding.conditionalValue (test x) (seed x) (programValueAt t (!stop))
+      else Binding.conditionalValue (test x) (programValueAt t (!stop)) (seed x)
+    cases hx : test x with
+    | none =>
+      have missing (k) : p.eval k x = none := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
+      cases stop <;> exact (ForwardTrace.stop missing).value
+    | some b =>
+      by_cases done : b = stop
+      · subst b
+        have returned (k) : p.eval k x = seed x := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
+        cases stop <;> exact (ForwardTrace.stop returned).value
+      · have other : b = !stop := by cases b <;> cases stop <;> simp_all
+        subst b
+        have result := programValueAt_related p t rel rows (x := x) (y := !stop) ⟨hx, fun eq => (done eq).elim⟩
+        cases stop <;> exact result
 
 end QSym.Distribution.Atomic
