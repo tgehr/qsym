@@ -67,6 +67,12 @@ theorem LinearObservation.atoms {o : Option (D α) → Option ℝ} (h : LinearOb
   | add _ _ ih jh => exact (h.add _ _).trans (congrArg₂ Value.add ih jh)
   | @scale r _ _ _ _ ih => exact (h.scale (some r) _).trans (congrArg (Value.mul (some r)) ih)
 
+theorem Observation.add {o : Option (D α) → Option ℝ} (h : Observation o) (x y : Option (D α)) :
+    o (addValue x y) = Value.add (o x) (o y) := by
+  cases h with
+  | absent absent => rw [absent, absent, absent]; rfl
+  | linear p => exact p.add x y
+
 theorem Observation.scale {o : Option (D α) → Option ℝ} (h : Observation o) (r : Option ℝ) (d : Option (D α)) :
     o (scaleValue r d) = Value.mul r (o d) := by
   cases h with

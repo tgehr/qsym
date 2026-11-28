@@ -1,4 +1,5 @@
 import QSym.DistributionForwardReturn
+import QSym.DistributionAtomicObservation
 import QSym.BindingEval
 
 noncomputable section
@@ -127,26 +128,32 @@ theorem functionValue_ranked_observation (p : Recursion.Program ι (D α) (D α)
   | none => exact strict
   | some x => exact programValueAt_ranked_observation p q rank observe row x
 
-namespace RankedMass
-variable {ι : Type} {rank : ι → ℕ}
+namespace RankedObservation
+variable {ι : Type} {rank : ι → ℕ} {observe : Option (D α) → Option ℝ}
   {f₁ f₂ : (ι → Option (D α)) → ι → Option (D α)} {g₁ g₂ : (ι → Option ℝ) → ι → Option ℝ}
 
-theorem constant (value : ι → Option (D α)) (out : ι → Option ℝ)
-    (checked : some (fun x => massValue (value x)) = some out) :
-    RankedObservation rank massValue (fun _ x => value x) (fun _ x => out x) :=
+theorem constant (observe : Option (D α) → Option ℝ) (value : ι → Option (D α)) (out : ι → Option ℝ)
+    (checked : some (fun x => observe (value x)) = some out) :
+    RankedObservation rank observe (fun _ x => value x) (fun _ x => out x) :=
   ⟨fun _ _ _ _ => rfl, fun x _ _ _ => congrFun (Option.some.inj checked) x⟩
 
-theorem call (next : ι → Option ι) (below : ∀ x y, next x = some y → rank y < rank x) :
-    RankedObservation rank (@massValue α) (fun k x => (next x).bind k) (fun k x => (next x).bind k) := by
-  constructor <;> intro x u v agree <;> cases h : next x with
-  | none => rfl
-  | some y => exact agree y (below x y h)
+theorem call (obs : Observation observe) (next : ι → Option ι) (below : ∀ x y, next x = some y → rank y < rank x) :
+    RankedObservation rank observe (fun k x => (next x).bind k) (fun k x => (next x).bind k) := by
+  constructor
+  · intro x u v agree
+    cases h : next x with
+    | none => rfl
+    | some y => exact agree y (below x y h)
+  · intro x u v agree
+    cases h : next x with
+    | none => exact obs.missing
+    | some y => exact agree y (below x y h)
 
-theorem sub (stride : ℕ) (pos : 0 < stride) :
-    RankedObservation id (@massValue α)
+theorem sub (obs : Observation observe) (stride : ℕ) (pos : 0 < stride) :
+    RankedObservation id observe
       (fun k x => (Functions.subN.apply (some x) (some stride)).bind k)
       (fun k x => (Functions.subN.apply (some x) (some stride)).bind k) := by
-  apply call
+  apply call obs
   intro x y h
   by_cases fits : stride ≤ x
   · simp [Functions.subN, Function2.apply, fits] at h
@@ -154,29 +161,65 @@ theorem sub (stride : ℕ) (pos : 0 < stride) :
     omega
   · simp [Functions.subN, Function2.apply, fits] at h
 
-theorem add (a : RankedObservation rank massValue f₁ g₁) (b : RankedObservation rank massValue f₂ g₂) :
-    RankedObservation rank massValue (fun k x => addValue (f₁ k x) (f₂ k x))
+theorem add (obs : Observation observe) (a : RankedObservation rank observe f₁ g₁) (b : RankedObservation rank observe f₂ g₂) :
+    RankedObservation rank observe (fun k x => addValue (f₁ k x) (f₂ k x))
       (fun k x => Value.add (g₁ k x) (g₂ k x)) :=
   ⟨fun x u v h => congrArg₂ addValue (a.smaller x u v h) (b.smaller x u v h),
-   fun x u v h => (mass_addValue _ _).trans (congrArg₂ Value.add (a.project x u v h) (b.project x u v h))⟩
+   fun x u v h => (obs.add _ _).trans (congrArg₂ Value.add (a.project x u v h) (b.project x u v h))⟩
 
-theorem scale (w : ι → Option ℝ) (a : RankedObservation rank massValue f₁ g₁) :
-    RankedObservation rank massValue (fun k x => scaleValue (w x) (f₁ k x))
+theorem scale (obs : Observation observe) (w : ι → Option ℝ) (a : RankedObservation rank observe f₁ g₁) :
+    RankedObservation rank observe (fun k x => scaleValue (w x) (f₁ k x))
       (fun k x => Value.mul (w x) (g₁ k x)) :=
   ⟨fun x u v h => congrArg (scaleValue (w x)) (a.smaller x u v h),
-   fun x u v h => (mass_scaleValue _ _).trans (congrArg (Value.mul (w x)) (a.project x u v h))⟩
+   fun x u v h => (obs.scale _ _).trans (congrArg (Value.mul (w x)) (a.project x u v h))⟩
 
-theorem branch (test : ι → Option Bool) (a : RankedObservation rank massValue f₁ g₁)
-    (b : RankedObservation rank massValue f₂ g₂) :
-    RankedObservation rank massValue (fun k x => Binding.conditionalValue (test x) (f₁ k x) (f₂ k x))
+theorem branch (obs : Observation observe) (test : ι → Option Bool) (a : RankedObservation rank observe f₁ g₁)
+    (b : RankedObservation rank observe f₂ g₂) :
+    RankedObservation rank observe (fun k x => Binding.conditionalValue (test x) (f₁ k x) (f₂ k x))
       (fun k x => Binding.conditionalValue (test x) (g₁ k x) (g₂ k x)) := by
   refine ⟨fun x u v h => congrArg₂ (Binding.conditionalValue (test x)) (a.smaller x u v h) (b.smaller x u v h), ?_⟩
   intro x u v h
   cases test x with
-  | none => rfl
+  | none => exact obs.missing
   | some p => cases p
               · exact b.project x u v h
               · exact a.project x u v h
+end RankedObservation
+
+namespace RankedMass
+variable {ι : Type} {rank : ι → ℕ}
+  {f₁ f₂ : (ι → Option (D α)) → ι → Option (D α)} {g₁ g₂ : (ι → Option ℝ) → ι → Option ℝ}
+
+theorem constant (value : ι → Option (D α)) (out : ι → Option ℝ)
+    (checked : some (fun x => massValue (value x)) = some out) :
+    RankedObservation rank massValue (fun _ x => value x) (fun _ x => out x) :=
+  RankedObservation.constant massValue value out checked
+
+theorem call (next : ι → Option ι) (below : ∀ x y, next x = some y → rank y < rank x) :
+    RankedObservation rank (@massValue α) (fun k x => (next x).bind k) (fun k x => (next x).bind k) :=
+  RankedObservation.call Observation.mass next below
+
+theorem sub (stride : ℕ) (pos : 0 < stride) :
+    RankedObservation id (@massValue α)
+      (fun k x => (Functions.subN.apply (some x) (some stride)).bind k)
+      (fun k x => (Functions.subN.apply (some x) (some stride)).bind k) :=
+  RankedObservation.sub Observation.mass stride pos
+
+theorem add (a : RankedObservation rank massValue f₁ g₁) (b : RankedObservation rank massValue f₂ g₂) :
+    RankedObservation rank massValue (fun k x => addValue (f₁ k x) (f₂ k x))
+      (fun k x => Value.add (g₁ k x) (g₂ k x)) :=
+  RankedObservation.add Observation.mass a b
+
+theorem scale (w : ι → Option ℝ) (a : RankedObservation rank massValue f₁ g₁) :
+    RankedObservation rank massValue (fun k x => scaleValue (w x) (f₁ k x))
+      (fun k x => Value.mul (w x) (g₁ k x)) :=
+  RankedObservation.scale Observation.mass w a
+
+theorem branch (test : ι → Option Bool) (a : RankedObservation rank massValue f₁ g₁)
+    (b : RankedObservation rank massValue f₂ g₂) :
+    RankedObservation rank massValue (fun k x => Binding.conditionalValue (test x) (f₁ k x) (f₂ k x))
+      (fun k x => Binding.conditionalValue (test x) (g₁ k x) (g₂ k x)) :=
+  RankedObservation.branch Observation.mass test a b
 end RankedMass
 
 end QSym.Distribution.Atomic
