@@ -382,6 +382,80 @@ theorem functionValue_classified_calls (stop first sr se : Bool) (test : ι → 
     rw [classifiedProgram_eval, missing]
     cases stop <;> rfl
 
+/-- A live state may have its own terminal successor. If retrying preserves
+the distribution sampled at that successor, the live computation reduces to
+a Boolean retry with that state's sample. Terminal states keep their own return. -/
+theorem functionValue_classified_samples (stop first sr se : Bool) (test : ι → Option Bool)
+    (retry exit : ι → Option ι) (seed sample : ι → Option (D α)) (r q : Option ℝ)
+    (f : (ι → Option (D α)) → ι → Option (D α)) (g : ι → (Bool → Option (D α)) → Bool → Option (D α))
+    (source : ∀ k i, f k i = classifiedCalls stop first sr se (test i) (seed i) r q
+      ((retry i).bind k) ((exit i).bind k))
+    (target : ∀ i l b, g i l b = classifiedCalls stop first sr se (some b) (sample i) r q (l b) (l stop))
+    (retries : ∀ i, test i = some (!stop) → (retry i).bind test = some (!stop))
+    (exits : ∀ i, test i = some (!stop) → (exit i).bind test = some stop)
+    (sampled : ∀ i, test i = some (!stop) → (exit i).bind seed = sample i)
+    (invariant : ∀ i, test i = some (!stop) → (retry i).bind sample = sample i) :
+    functionValue (some (fun k => some (f k))) = some (fun i =>
+      let live := (functionValue (some (fun l => some (g i l)))).bind (fun small => small (!stop))
+      if stop then Binding.conditionalValue (test i) (seed i) live
+      else Binding.conditionalValue (test i) live (seed i)) := by
+  let p := classifiedProgram stop first sr se test retry exit seed r q
+  have body (k) : some (f k) = some (fun i => p.eval k i) :=
+    congrArg some (funext fun i => (source k i).trans
+      (classifiedProgram_eval stop first sr se test retry exit seed r q k i).symm)
+  rw [functionValue_program p _ body]
+  apply congrArg some
+  funext x
+  let t := classifiedProgram stop first sr se some some (fun _ => some stop) (fun _ => sample x) r q
+  have smallBody (l) : some (g x l) = some (fun b => t.eval l b) :=
+    congrArg some (funext fun b => (target x l b).trans
+      (classifiedProgram_eval stop first sr se some some (fun _ => some stop) (fun _ => sample x) r q l b).symm)
+  rw [functionValue_program t _ smallBody]
+  change programValueAt p x = if stop then Binding.conditionalValue (test x) (seed x) (programValueAt t (!stop))
+    else Binding.conditionalValue (test x) (programValueAt t (!stop)) (seed x)
+  cases hx : test x with
+  | none =>
+    have done (k) : p.eval k x = none := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
+    cases stop <;> exact (ForwardTrace.stop done).value
+  | some side =>
+    by_cases terminal : side = stop
+    · subst side
+      have done (k) : p.eval k x = seed x := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
+      cases stop <;> exact (ForwardTrace.stop done).value
+    · have other : side = !stop := by cases side <;> cases stop <;> simp_all
+      subst side
+      have different : (!stop) ≠ stop := by cases stop <;> decide
+      let rel (i : ι) (b : Bool) := test i = some b ∧ (if b = stop then seed i else sample i) = sample x
+      have rows (k l) (agree : ∀ i b, rel i b → k i = l b) (i b) (h : rel i b) : p.eval k i = t.eval l b := by
+        rw [classifiedProgram_eval, classifiedProgram_eval, h.1]
+        by_cases ended : b = stop
+        · subst b
+          have same : seed i = sample x := by simpa only [if_pos rfl] using h.2
+          cases stop <;> exact same
+        · have active : b = !stop := by cases b <;> cases stop <;> simp_all
+          subst b
+          have same : sample i = sample x := by simpa only [if_neg different] using h.2
+          have recClass := retries i h.1
+          have recSample := invariant i h.1
+          have again : (retry i).bind k = l (!stop) := by
+            cases jump : retry i with
+            | none => simp [jump] at recClass
+            | some j =>
+              have saved : sample j = sample i := by simpa [jump] using recSample
+              exact agree j (!stop) ⟨by simpa [jump] using recClass, by simpa only [if_neg different] using saved.trans same⟩
+          have endClass := exits i h.1
+          have endSample := sampled i h.1
+          have last : (exit i).bind k = l stop := by
+            cases jump : exit i with
+            | none => simp [jump] at endClass
+            | some j =>
+              have saved : seed j = sample i := by simpa [jump] using endSample
+              exact agree j stop ⟨by simpa [jump] using endClass, by simpa only [if_pos rfl] using saved.trans same⟩
+          rw [again, last]
+          cases stop <;> rfl
+      have result := programValueAt_related p t rel rows (x := x) (y := !stop) ⟨hx, by simp only [if_neg different]⟩
+      cases stop <;> exact result
+
 /-- When all exit calls use one representative, terminal inputs may each
 return their own distribution. A live run sees only the representative's
 return. A direct terminal call keeps its full original presentation. -/
@@ -396,54 +470,14 @@ theorem functionValue_classified_returns (stop first sr se : Bool) (test : ι �
       let live := (functionValue (some (fun l => some (g l)))).bind (fun small => small (!stop))
       if stop then Binding.conditionalValue (test x) (seed x) live
       else Binding.conditionalValue (test x) live (seed x)) := by
-  cases last with
-  | none => contradiction
-  | some z =>
-    change seed z = sample at sampled
-    subst sample
-    let p := classifiedProgram stop first sr se test retry (fun _ => some z) seed r q
-    let t := classifiedProgram stop first sr se some some (fun _ => some stop) (fun _ => seed z) r q
-    have left (k) : some (f k) = some (fun x => p.eval k x) :=
-      congrArg some (funext fun x => (source k x).trans
-        (classifiedProgram_eval stop first sr se test retry (fun _ => some z) seed r q k x).symm)
-    have right (l) : some (g l) = some (fun b => t.eval l b) :=
-      congrArg some (funext fun b => (target l b).trans
-        (classifiedProgram_eval stop first sr se some some (fun _ => some stop) (fun _ => seed z) r q l b).symm)
-    let rel (i : ι) (b : Bool) := test i = some b ∧ (b = stop → i = z)
-    have rows (k l) (agree : ∀ i b, rel i b → k i = l b) (i b) (h : rel i b) : p.eval k i = t.eval l b := by
-      rw [classifiedProgram_eval, classifiedProgram_eval, h.1]
-      by_cases done : b = stop
-      · subst b
-        obtain rfl := h.2 rfl
-        cases stop <;> rfl
-      · have other : b = !stop := by cases b <;> cases stop <;> simp_all
-        subst b
-        have next := retries i h.1
-        have atNext : (retry i).bind k = l (!stop) := by
-          cases step : retry i with
-          | none => simp [step] at next
-          | some j => exact agree j (!stop) ⟨by simpa [step] using next, fun eq => (done eq).elim⟩
-        rw [atNext]
-        simp only [Option.some_bind, agree z stop ⟨exits, fun _ => rfl⟩]
-        cases stop <;> rfl
-    rw [functionValue_program p _ left, functionValue_program t _ right]
-    apply congrArg some
-    funext x
-    change programValueAt p x = if stop then Binding.conditionalValue (test x) (seed x) (programValueAt t (!stop))
-      else Binding.conditionalValue (test x) (programValueAt t (!stop)) (seed x)
-    cases hx : test x with
-    | none =>
-      have missing (k) : p.eval k x = none := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
-      cases stop <;> exact (ForwardTrace.stop missing).value
-    | some b =>
-      by_cases done : b = stop
-      · subst b
-        have returned (k) : p.eval k x = seed x := by rw [classifiedProgram_eval, hx]; cases stop <;> rfl
-        cases stop <;> exact (ForwardTrace.stop returned).value
-      · have other : b = !stop := by cases b <;> cases stop <;> simp_all
-        subst b
-        have result := programValueAt_related p t rel rows (x := x) (y := !stop) ⟨hx, fun eq => (done eq).elim⟩
-        cases stop <;> exact result
+  apply functionValue_classified_samples stop first sr se test retry (fun _ => last) seed
+    (fun _ => sample) r q f (fun _ => g) source (fun _ => target) retries
+    (fun _ _ => exits) (fun _ _ => sampled)
+  intro i hi
+  have classified := retries i hi
+  cases h : retry i with
+  | none => simp [h] at classified
+  | some _ => rfl
 
 /-- On a live input both calls either go missing or reach a terminal return.
 Two unfoldings then give the original weighted sum of those returns, including

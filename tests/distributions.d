@@ -4032,6 +4032,18 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("SampleExitFunction","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))","ℝ→Distribution(ℝ)","λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else 1/2·δ(abs(n))[x]"),
+	Case("SampleExitValue","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]"),
+	Case("SampleExitMass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((-3:ℝ)))","ℝ","1/2"),
+	Case("SampleExitDirect","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((7:ℝ))","Distribution(ℝ)","δ((7:ℝ))"),
+	Case("SampleExitReverse","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then addD(scaleD(1/4,f(-n)),scaleD(1/2,f(n))) else δ(n))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]"),
+	Case("SampleExitOtherRatio","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(3/4,f(n)),scaleD(1/2,f(n^2))))((-3:ℝ)))","ℝ","2"),
+	Case("SampleExitNatural","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub n))))(9))","ℝ","1/2"),
+	Case("SampleExitNested","massD((μ(f:ℝ→Distribution(Distribution(ℝ))).λ(n:ℝ).if 0≤n then δ(δ(n)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((-3:ℝ)))","ℝ","1/2"),
+	Case("SampleExitChart","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n)),scaleD(1/4,f(abs(n)))))((-3:ℝ)),3)","ℝ","(λ(x:ℝ). (((μ(x:𝔹→Distribution(ℝ)). λ(x1:𝔹). Λ(x2:ℝ). if x1 then [x2≠abs(-3)]·λ[x2] else (scaleD((1/2:ℝ),x(x1)))[x2]+(scaleD((1/4:ℝ),x(true)))[x2])(false))[x])//λ[x])((3:ℝ))"),
+	Case("SampleExitWrongClass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n+1)))[x])(-3))[x]"),
+	Case("SampleExitPartial","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(guard(n≠-2,abs(n)))))[x])(-3))[x]"),
+	Case("SampleExitPartialMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("BranchTreeDepth24","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","121393/16777216"),
 	Case("BranchTreeDepth48","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(48))","ℝ","12586269025/281474976710656"),
 	Case("BranchTreeDepth64","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(64))","ℝ",""),
@@ -4958,6 +4970,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
+		if(c.name.indexOf("SampleExit")==0){
+			bool sampled=certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0;
+			enforce(sampled==(c.name!="SampleExitWrongClass"&&c.name!="SampleExitPartial"&&c.name!="SampleExitPartialMissing"),c.name~" state-dependent terminal sample");
+		}
 		if(c.name.indexOf("BranchTree")==0){
 			bool joined=certificate.indexOf("Distribution.Atomic.IteratesAt.join ")>=0;
 			if(c.name=="BranchTreeDepth64"){

@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2028,7 +2028,7 @@ final class Bindings{
 		if(!read(sum.a,a,u)||!read(sum.b,b,v)) return false;
 		bool left=captured(a),right=captured(b);
 		if(!left&&!right&&state(a)&&state(b)) return false;
-		bool first=left&&right?!reversed:!left;
+		bool first=left==right?!reversed:!left;
 		row=ClassifiedRetry(branch.a,seed,first?u:v,first?v:u,first?a:b,first?b:a,stop,first,left&&right,!left&&!right);
 		return true;
 	}
@@ -7714,7 +7714,7 @@ final class Bindings{
 		}
 		// A finite return only classifies present successors. A closed live
 		// class additionally requires both successors to be present.
-		uint successorClass(BoundTerm test,BoundTerm step,bool stop,bool closed,uint depth){
+		uint successorClass(BoundTerm test,BoundTerm step,bool stop,bool closed,uint depth,bool requirePresent=false){
 			auto state=context(test),outer=Scope(this,contexts[state.index].parent);
 			uint[] lift; foreach(i;0..this.depth(outer)) lift~=i+1;
 			auto classifier=rename(lambda(test),state,lift),done=scalar(state,arena.boolean(stop));
@@ -7722,7 +7722,7 @@ final class Bindings{
 			BoundTerm onLive(BoundTerm x){ return conditional(test,stop?done:x,stop?x:done); }
 			BoundTerm actual,wanted;
 			bool agrees(BoundTerm input){
-				auto after=apply(classifier,input),expected=closed?side:sequence(input,side);
+				auto after=apply(classifier,input),expected=closed||requirePresent?side:sequence(input,side);
 				actual=lambda(after); wanted=lambda(expected);
 				auto normal=tryForward(wanted);
 				if(normal!=uint.max&&matchesForward(actual,at(normal))) return true;
@@ -7731,7 +7731,7 @@ final class Bindings{
 			}
 			while(!agrees(step)){
 				auto filter=node(step);
-				if(closed||filter.op!=BoundOp.guard&&filter.op!=BoundOp.sequence) return uint.max;
+				if(closed||requirePresent||filter.op!=BoundOp.guard&&filter.op!=BoundOp.sequence) return uint.max;
 				step=at(filter.b);
 			}
 			auto before=visit(actual,depth+1),after=visit(wanted,depth+1);
@@ -7767,10 +7767,38 @@ final class Bindings{
 			auto result=inheritHint(fn,lambda(conditional(test,row.stop?seed:live,row.stop?live:seed)));
 			return Result(result.id,emit(BindingRule.distributionTerminalTransitions,source.id,result.id,right,left));
 		}
+		// A retry at the same state sees the same sampled exit on every
+		// attempt. Its terminal argument may depend on the state.
+		Result sampledExit(BoundTerm source,BoundTerm fn,ClassifiedRetry row,uint depth){
+			auto miss=Result(uint.max,uint.max),test=forwardTransition(fn,row.test),state=context(test);
+			auto self=variable(state,0);
+			bool reversed=forwardTransition(fn,row.retry)!=self;
+			if(reversed){
+				if(forwardTransition(fn,row.last)!=self) return miss;
+				enforce(branchingCalls(fn,row,true));
+			}
+			auto last=forwardTransition(fn,row.last),landing=successorClass(test,last,row.stop,false,depth,true);
+			if(landing==uint.max) return miss;
+			uint[] lift; foreach(i;0..this.depth(context(source))) lift~=i+1;
+			auto seed=forwardTransition(fn,row.seed),sample=lambda(apply(rename(lambda(seed),state,lift),last));
+			auto normal=tryForward(sample);
+			if(normal==uint.max||nodes[normal].op!=BoundOp.lambda) return miss;
+			auto checked=checkForward(sample,at(normal),depth);
+			if(checked.output==uint.max) return miss;
+			auto fields=ClassifiedFields(test,self,last,at(nodes[normal].a),rename(branchCoefficient(fn,row.rate),state,lift),
+				rename(branchCoefficient(fn,row.weight),state,lift));
+			auto small=classifiedKernel(row,fields),live=apply(small,scalar(state,arena.boolean(!row.stop)));
+			auto result=inheritHint(fn,lambda(conditional(test,row.stop?seed:live,row.stop?live:seed)));
+			auto index=cast(uint)classifiedChecks.length;
+			classifiedChecks~=ClassifiedChecks(small.id,uint.max,checked.proof,reversed);
+			return Result(result.id,emit(BindingRule.distributionSampledClass,source.id,result.id,landing,uint.max,index));
+		}
 		Result projectClassified(BoundTerm source,BoundTerm fn,ClassifiedRetry row,uint depth){
 			if(row.bothMoving){
 				auto terminal=classTransitions(source,fn,row,depth);
-				return terminal.output!=uint.max?terminal:classTransitions(source,fn,row,depth,true);
+				if(terminal.output!=uint.max) return terminal;
+				auto closed=classTransitions(source,fn,row,depth,true);
+				return closed.output!=uint.max?closed:sampledExit(source,fn,row,depth);
 			}
 			auto projected=reduceClassified(source,fn,row,depth);
 			return projected.output!=uint.max?projected:classTransitions(source,fn,row,depth);
@@ -18262,6 +18290,13 @@ final class Bindings{
 		uint[uint] localKernels;
 		foreach(p;result.proofs){
 			stack~=p.from; stack~=p.to;
+			if(p.rule==BindingRule.distributionSampledClass){
+				auto fn=at(nodes[nodes[p.from].a].a),checks=result.classifiedChecks[p.extra]; ClassifiedRetry row;
+				enforce(branchingCalls(fn,row,checks.reversed));
+				foreach(field;[row.test,row.last,row.seed]) stack~=forwardTransition(fn,field).id;
+				foreach(coefficient;[row.rate,row.weight]) stack~=branchCoefficient(fn,coefficient).id;
+				stack~=checks.kernel;
+			}
 			if(p.rule==BindingRule.distributionKernelIterations){
 				auto fn=at(nodes[nodes[nodes[p.from].a].a].a); ClassifiedRetry row; enforce(branchingCalls(fn,row));
 				foreach(field;[row.rate,row.weight]) if(field!=uint.max) stack~=uniformCapture(fn,field).id;
@@ -20594,7 +20629,7 @@ final class Bindings{
 						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) k))";
 					break;
 				}
-				case BindingRule.distributionClassifiedCalls,BindingRule.distributionClosedCalls,BindingRule.distributionTerminalTransitions:{
+				case BindingRule.distributionClassifiedCalls,BindingRule.distributionClosedCalls,BindingRule.distributionTerminalTransitions,BindingRule.distributionSampledClass:{
 					bool closed=p.rule==BindingRule.distributionClosedCalls,finite=p.rule==BindingRule.distributionTerminalTransitions;
 					auto fn=at(nodes[n.a].a),checks=closed||finite?ClassifiedChecks.init:result.classifiedChecks[p.extra];
 					ClassifiedRetry row; enforce(branchingCalls(fn,row,checks.reversed)); ClassifiedFields fields;
@@ -20611,6 +20646,21 @@ final class Bindings{
 					string flag(bool b){return b?" true":" false";}
 					string state(BoundTerm t){return " (fun x => "~name(t.id)~".evalDirect ξ "~stateEnv(fn,"ρ")~")";}
 					auto flags=flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max);
+					if(p.rule==BindingRule.distributionSampledClass){
+						auto test=forwardTransition(fn,row.test),last=forwardTransition(fn,row.last),seed=forwardTransition(fn,row.seed);
+						auto sampled=at(nodes[result.proofs[checks.sample].to].a),small=at(nodes[nodes[checks.kernel].a].a);
+						auto inner="(Binding.Env.cons (a := "~leanType(type(small))~") (some l) "~stateEnv(fn,"ρ")~")";
+						auto g=" (fun x l b => "~name(node(small).a)~".evalDirect ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~inner~"))";
+						string point(uint proof){return "(congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(proof)~" ξ ρ)) x)";}
+						auto landing=point(p.left);
+						auto restricted=nodes[nodes[result.proofs[p.left].from].a].op==BoundOp.conditional;
+						if(restricted) landing="(Distribution.Atomic.successor_agreement_on_retry"~flag(row.stop)~" _ _ _ "~landing~" h)";
+						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_classified_samples"~flags~state(test)~" some"~
+							state(last)~state(seed)~state(sampled)~value(branchCoefficient(fn,row.rate))~value(branchCoefficient(fn,row.weight))~
+							body(fn)~g~" (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ h => h)"~
+							(restricted?" (fun x h => ":" (fun x _ => ")~landing~") (fun x _ => "~point(checks.sample)~") (fun _ _ => rfl))";
+						break;
+					}
 					if(finite||row.bothMoving){
 						auto last=row.bothMoving?"":value(fields.last),test=state(forwardTransition(fn,row.test));
 						string certified(uint id,uint proof){
