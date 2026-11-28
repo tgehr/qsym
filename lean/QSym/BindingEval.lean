@@ -1,0 +1,47 @@
+import QSym.Binding
+
+namespace QSym.Binding
+
+/-- Evaluate by primitive recursion. During kernel conversion each constructor
+reduces directly to its children's values. -/
+noncomputable def Expr.evalDirect (ξ : QSym.Env) (ρ : Env Γ) (e : Expr Γ a) : Option a.denote :=
+  Expr.rec (motive := fun Γ a _ => Env Γ → Option a.denote)
+    (var := fun v ρ => ρ v)
+    (scalar := fun term _ => term.eval ξ)
+    (constant := fun v _ => v)
+    (unary := fun f _ x ρ => f (x ρ))
+    (binary := fun f _ _ x y ρ => f (x ρ) (y ρ))
+    (conditional := fun _ _ _ p x y ρ => conditionalValue (p ρ) (x ρ) (y ρ))
+    (lam := fun _ b ρ => some (fun x => b (ρ.cons (some x))))
+    (set := fun _ p ρ => some {x | p (ρ.cons (some x)) = some true})
+    (app := fun _ _ f x ρ => (f ρ).bind (fun g => (x ρ).bind g))
+    (seq := fun _ _ x y ρ => (x ρ).bind (fun _ => y ρ))
+    e ρ
+
+theorem Expr.evalDirect_eq (e : Expr Γ a) (ξ : QSym.Env) (ρ : Env Γ) :
+    e.evalDirect ξ ρ = e.eval ξ ρ := by
+  induction e with
+  | var v => rfl
+  | scalar t => rfl
+  | constant v => rfl
+  | unary f x ih => exact congrArg f (ih ρ)
+  | binary f x y ihx ihy => exact congrArg₂ f (ihx ρ) (ihy ρ)
+  | conditional p x y ihp ihx ihy => exact conditional_congr (ihp ρ) (ihx ρ) (ihy ρ)
+  | lam b ih => exact congrArg some (funext fun x => ih (ρ.cons (some x)))
+  | set p ih =>
+    exact congrArg some (Set.ext fun x => (ih (ρ.cons (some x))).congr_left)
+  | app f x ihf ihx =>
+    exact congrArg₂ (fun f x => f.bind (fun g => x.bind g)) (ihf ρ) (ihx ρ)
+  | seq x y ihx ihy =>
+    exact congrArg₂ (fun x y => x.bind (fun _ => y)) (ihx ρ) (ihy ρ)
+
+/-- Check a certificate by direct evaluation and recover the ordinary reduction. -/
+theorem Reduction.ofDirect {x y : Expr Γ a}
+    (h : ∀ ξ ρ, x.evalDirect ξ ρ = y.evalDirect ξ ρ) : Reduction x y :=
+  .ofEq fun ξ ρ => (x.evalDirect_eq ξ ρ).symm.trans ((h ξ ρ).trans (y.evalDirect_eq ξ ρ))
+
+theorem Reduction.soundDirect {x y : Expr Γ a} (h : Reduction x y) (ξ : QSym.Env) (ρ : Env Γ) :
+    x.evalDirect ξ ρ = y.evalDirect ξ ρ :=
+  (x.evalDirect_eq ξ ρ).trans ((h.sound ξ ρ).trans (y.evalDirect_eq ξ ρ).symm)
+
+end QSym.Binding
