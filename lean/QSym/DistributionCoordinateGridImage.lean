@@ -59,6 +59,29 @@ theorem symbolicImageJump {s h op jac g a} (c : ScalarChange s h op jac) (l r : 
     rw [abs_sub_comm, abs_of_nonneg (sub_nonneg.mpr ordered)] at atom ⊢
     simpa [Value.add, Value.mul, sub_eq_add_neg, add_assoc, add_comm, add_left_comm] using atom
 
+/-- Restrict a jump on the full closed interval between its image traces.
+The source predicate may be partial and the trace values may be symbolic. -/
+theorem restrictedSymbolicImageJump {s h op jac g a} (c : ScalarChange s h op jac)
+    (pred : ℝ → Option Bool) (l r : ℚ)
+    (ends : Tendsto g (𝓝[<] a) (𝓝 (l:ℝ)) ∧ Tendsto g (𝓝[>] a) (𝓝 (r:ℝ)))
+    (hl : (l:ℝ) ∈ s) (hr : (r:ℝ) ∈ s) (hne : l ≠ r)
+    {av lv rv unit minus : Option ℝ} (ha : av = some a) (left : lv = some (l:ℝ))
+    (right : rv = some (r:ℝ)) (hu : unit = some ((1:ℚ):ℝ)) (hm : minus = some ((-1:ℚ):ℝ)) :
+    atCut (h ∘ g) a (some pred) =
+      let lo := Functions.minR.apply (op lv) (op rv)
+      let hi := Functions.maxR.apply (op lv) (op rv)
+      let w := massValue (weightValue (some fun x => Value.mask
+        (Value.and (Value.le lo (some x)) (Value.le (some x) hi)) (Value.mask (pred x) unit)) lebesgueValue)
+      Binding.conditionalValue (Value.not (Value.nonzero (Value.add w minus)))
+        (diracValue av) (scaleValue w (diracValue av)) := by
+  subst av; subst lv; subst rv; subst minus
+  dsimp only
+  rw [c.change.atCut ends.1 ends.2 hl hr, if_neg (Rat.cast_injective.ne hne), c.value _ hl, c.value _ hr]
+  simp only [Option.elim_some, Rat.cast_neg, Rat.cast_one]
+  rw [← traversalMass pred (h (l:ℝ)) (h (r:ℝ)) (by simp [Function2.apply, Functions.minR])
+    (by simp [Function2.apply, Functions.maxR]) (by simpa only [Rat.cast_one] using hu)]
+  exact atomConditional _ _
+
 theorem imageTraces {s h op jac} {g : ℝ → ℝ} {a : ℝ} (c : ScalarChange s h op jac) (l r u v : ℚ)
     (ends : Tendsto g (𝓝[<] a) (𝓝 (l:ℝ)) ∧ Tendsto g (𝓝[>] a) (𝓝 (r:ℝ)))
     (hl : (l:ℝ) ∈ s) (hr : (r:ℝ) ∈ s) (hu : h (l:ℝ) = (u:ℝ)) (hv : h (r:ℝ) = (v:ℝ)) :

@@ -12326,7 +12326,6 @@ final class Bindings{
 				if(changed&&j.kind==JoinKind.jump){
 					if(!requireJump) return BoundTerm.init;
 					if(!rationalImage(cert.change,l,j.leftImage)||!rationalImage(cert.change,r,j.rightImage)){
-						if(pred!=BoundTerm.init) return BoundTerm.init;
 						j.symbolicImage=true;
 					}
 					cert.image=true;
@@ -12365,12 +12364,20 @@ final class Bindings{
 					if(j.kind!=JoinKind.jump) continue;
 					auto l=cert.image?j.leftImage:j.left,r=cert.image?j.rightImage:j.right;
 					auto lo=l<r?l:r,hi=l<r?r:l;
+					auto lower=scalar(inner,arena.real_(lo)),upper=scalar(inner,arena.real_(hi));
+					if(j.symbolicImage){
+						auto op=arena.at(node(outerBody).data);
+						auto left=primitive(op,[scalar(inner,arena.real_(j.left))]),right=primitive(op,[scalar(inner,arena.real_(j.right))]);
+						lower=primitive(arena.call(Builtin.minR,[zero,zero]),[left,right]);
+						upper=primitive(arena.call(Builtin.maxR,[zero,zero]),[left,right]);
+					}
 					auto between=primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[
-						primitive(le,[scalar(inner,arena.real_(lo)),x]),primitive(le,[x,scalar(inner,arena.real_(hi))])]);
+						primitive(le,[lower,x]),primitive(le,[x,upper])]);
 					auto selected=primitive(mask,[at(cert.image?cert.outerPredicate:cert.predicate),scalar(inner,arena.real_(1))]);
 					auto w=primitive(mask,[between,selected]);
 					auto d=distribution(ctx,BoundOp.distributionWeight,[lambda(w),distribution(ctx,BoundOp.distributionLebesgue)]);
 					auto mass=distribution(ctx,BoundOp.distributionMass,[d]);
+					if(j.symbolicImage){ j.traversal=mass.id; continue; }
 					j.clipped=new IntegralSolution;
 					if(integratePolynomials(mass,*j.clipped)==BoundTerm.init){
 						j.clipped=null;
@@ -12417,9 +12424,9 @@ final class Bindings{
 					event=gridAtom(ctx,a,k);
 				}
 				cert.joins[i].event=event.id;
-				if(join.symbolicImage&&cert.change==CoordinateChange.sqrt){
+				if(pred==BoundTerm.init&&join.symbolicImage&&cert.change==CoordinateChange.sqrt){
 					event=sqrtJumpAtom(ctx,a,join.left,join.right);
-				}else if(join.symbolicImage){
+				}else if(pred==BoundTerm.init&&join.symbolicImage){
 					bool swap=(join.right<join.left)!=(cert.change==CoordinateChange.erfc);
 					auto op=arena.at(node(outerBody).data),lower=swap?join.right:join.left,upper=swap?join.left:join.right;
 					auto height=imageJumpLength(ctx,op,lower,upper,true);
@@ -12437,7 +12444,7 @@ final class Bindings{
 					if(join.missingDomain!=uint.max) event=bottom(ctx,type(event));
 					else if(join.traversal!=uint.max){
 						auto l=cert.image?join.leftImage:join.left,r=cert.image?join.rightImage:join.right;
-						event=symbolicJumpAtom(ctx,a,at(join.traversal),(l<r?r-l:l-r)<Rational(1));
+						event=symbolicJumpAtom(ctx,a,at(join.traversal),!join.symbolicImage&&(l<r?r-l:l-r)<Rational(1));
 					}else if(join.kind==JoinKind.jump) event=gridAtom(ctx,a,join.clipped.value);
 					else final switch(join.selection){
 						case CornerSelection.active:break;
@@ -13256,7 +13263,7 @@ final class Bindings{
 			auto row=nodes[restricted?n.b:n.a];
 			if(row.op!=BoundOp.vectorCons||nodes[row.b].op!=BoundOp.vectorNil||nodes[row.a].op!=BoundOp.lambda) return BoundTerm.init;
 			auto id=nodes[row.a].a,change=gridChange(id);
-			if(change==CoordinateChange.none||restricted&&(change!=CoordinateChange.reciprocal&&change!=CoordinateChange.sqrt)) return BoundTerm.init;
+			if(change==CoordinateChange.none) return BoundTerm.init;
 			auto input=nodes[id].a;
 			if(!hasMask(input)||!gridNumerical(input,true)) return BoundTerm.init;
 			return polynomialCoordinate(at(row.a),index,restricted?at(n.a):BoundTerm.init,CoordinateGridMode.jumpChange);
@@ -16828,7 +16835,11 @@ final class Bindings{
 						return numeric(arena.real_(lower),lower)~" "~numeric(arena.real_(upper),upper)~" "~numeric(arena.real_(1),Rational(1));
 					}
 					string eventProof;
-					if(j.missingDomain!=uint.max){
+					if(j.symbolicImage){
+						eventProof=app("restrictedSymbolicImageJump",op~" "~cert.functionAt(c.outerPredicate)~" "~q(j.left)~" "~q(j.right)~" "~ends~
+							" "~member(j.left)~" "~member(j.right)~" (of_decide_eq_true rfl) "~apos~" "~numeric(arena.real_(j.left),j.left)~
+							" "~numeric(arena.real_(j.right),j.right)~" "~numeric(arena.real_(1),Rational(1))~" "~numeric(arena.real_(-1),Rational(-1)));
+					}else if(j.missingDomain!=uint.max){
 						auto prefixProof="(QSym.BindingScalar"~to!string(j.missingDomain);
 						auto missing=j.missingGuard?app("guardedMissing",prefixProof~".ValueCertificate.refinement ξ)"):
 							prefixProof~".DomainCertificate.domain_correct ξ)";
