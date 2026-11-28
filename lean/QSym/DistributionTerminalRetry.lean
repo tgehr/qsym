@@ -324,6 +324,15 @@ theorem functionValue_explicit_calls (stop first sr se : Bool) (s : Option (D α
   | true => exact (call sr r (!stop)).add (call se q stop)
   | false => exact (call se q stop).add (call sr r (!stop))
 
+/-- Compare the two predicates on the live branch. A missing input or an
+unused terminal transition places no demand on the successor. -/
+theorem class_preserved_on_retry (stop : Bool) (test after : Option Bool)
+    (check : (if stop then Binding.conditionalValue test (some true) after
+      else Binding.conditionalValue test after (some false)) = test)
+    (live : test = some (!stop)) : after = some (!stop) := by
+  subst test
+  cases stop <;> exact check
+
 /-- Quotient a branching program by a partial Boolean classifier. The two
 successor classes need to be certified only on the live branch. -/
 theorem functionValue_classified_calls (stop first sr se : Bool) (test : ι → Option Bool)

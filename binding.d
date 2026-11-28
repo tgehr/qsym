@@ -1999,7 +1999,7 @@ final class Bindings{
 	}
 	// Partition an input into a terminal class and a retry class. The field
 	// that does not retry must be checked to land in the terminal class.
-	private struct ClassifiedRetry { uint test,seed,rate,weight,last; bool stop,first; }
+	private struct ClassifiedRetry { uint test,seed,rate,weight,retry,last; bool stop,first; }
 	private bool classifiedRetry(BoundTerm fn,out ClassifiedRetry row){
 		auto branch=nodes[node(fn).a];
 		if(branch.op!=BoundOp.conditional||depends(at(branch.a),1)||!depends(at(branch.a),0)) return false;
@@ -2017,18 +2017,18 @@ final class Bindings{
 				term=nodes[term.b];
 			}
 			if(term.op!=BoundOp.apply||nodes[term.a].op!=BoundOp.variable||nodes[term.a].data!=1) return false;
-			input=term.b; return state(input)||captured(input);
+			input=term.b; return !depends(at(input),1);
 		}
 		uint a,b,u,v;
-		if(!read(sum.a,a,u)||!read(sum.b,b,v)||state(a)==state(b)) return false;
-		bool first=state(a);
-		row=ClassifiedRetry(branch.a,seed,first?u:v,first?v:u,first?b:a,stop,first);
+		if(!read(sum.a,a,u)||!read(sum.b,b,v)||captured(a)==captured(b)) return false;
+		bool first=!captured(a);
+		row=ClassifiedRetry(branch.a,seed,first?u:v,first?v:u,first?a:b,first?b:a,stop,first);
 		return true;
 	}
-	private struct ClassifiedFields { BoundTerm test,last,seed,rate,weight; }
+	private struct ClassifiedFields { BoundTerm test,retry,last,seed,rate,weight; }
 	private ClassifiedFields classifiedFields(BoundTerm fn,ClassifiedRetry row){
 		auto seed=uniformCapture(fn,row.seed),unit=scalar(context(seed),arena.real_(1));
-		return ClassifiedFields(forwardTransition(fn,row.test),uniformCapture(fn,row.last),seed,
+		return ClassifiedFields(forwardTransition(fn,row.test),forwardTransition(fn,row.retry),uniformCapture(fn,row.last),seed,
 			row.rate==uint.max?unit:uniformCapture(fn,row.rate),row.weight==uint.max?unit:uniformCapture(fn,row.weight));
 	}
 	private BoundTerm classifiedKernel(ClassifiedRetry row,ClassifiedFields fields){
@@ -7576,14 +7576,32 @@ final class Bindings{
 			return true;
 		}
 		Result projectClassified(BoundTerm source,BoundTerm fn,ClassifiedRetry row,uint depth){
-			auto fields=classifiedFields(fn,row),outer=context(source);
-			auto endpoint=apply(lambda(fields.test),fields.last);
-			auto check=checkForward(endpoint,scalar(outer,arena.boolean(row.stop)),depth);
-			if(check.output==uint.max) return check;
-			auto small=classifiedKernel(row,fields),state=context(fields.test);
+			auto fields=classifiedFields(fn,row),outer=context(source),state=context(fields.test);
+			auto test=lambda(fields.test),endpoint=apply(test,fields.last),stop=scalar(outer,arena.boolean(row.stop));
+			auto miss=Result(uint.max,uint.max);
+			if(!matchesForward(endpoint,stop)) return miss;
 			uint[] indices; foreach(i;0..this.depth(outer)) indices~=i+1;
+			uint preserved=uint.max;
+			if(fields.retry!=variable(state,0)){
+				// The two predicates agree automatically at a missing classifier
+				// and on the terminal branch. Only a live retry needs a check.
+				auto after=apply(rename(test,state,indices),fields.retry),done=scalar(state,arena.boolean(row.stop));
+				auto normal=tryForward(test);
+				if(normal==uint.max) return miss;
+				auto query=lambda(after);
+				if(!matchesForward(query,at(normal))){
+					query=lambda(conditional(fields.test,row.stop?done:after,row.stop?after:done));
+					if(!matchesForward(query,at(normal))) return miss;
+				}
+				auto left=visit(query,depth+1),right=visit(test,depth+1);
+				if(left.output!=right.output) return miss;
+				preserved=emit(BindingRule.commonReduction,query.id,test.id,left.proof,right.proof);
+			}
+			auto check=checkForward(endpoint,stop,depth);
+			if(check.output==uint.max) return check;
+			auto small=classifiedKernel(row,fields);
 			auto target=inheritHint(fn,lambda(apply(rename(small,state,indices),fields.test)));
-			return Result(target.id,emit(BindingRule.distributionClassifiedCalls,source.id,target.id,check.proof,uint.max,small.id));
+			return Result(target.id,emit(BindingRule.distributionClassifiedCalls,source.id,target.id,check.proof,preserved,small.id));
 		}
 		// Reorder before simplifying the observer. For example, a moment of a
 		// natural shift uses the unreified source application as its certificate.
@@ -17954,7 +17972,7 @@ final class Bindings{
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.distributionClassifiedCalls){
 				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row; enforce(classifiedRetry(fn,row));
-				auto fields=classifiedFields(fn,row); stack~=[fields.test.id,fields.seed.id,fields.last.id,fields.rate.id,fields.weight.id,p.extra];
+				auto fields=classifiedFields(fn,row); stack~=[fields.test.id,fields.retry.id,fields.seed.id,fields.last.id,fields.rate.id,fields.weight.id,p.extra];
 			}
 			if(p.rule==BindingRule.distributionTerminalUnits){
 				auto fn=at(nodes[nodes[p.from].a].a); TerminalRetry row; enforce(terminalRetry(fn,row));
@@ -20237,10 +20255,19 @@ final class Bindings{
 						return " (fun k x => "~name(node(fn).a)~".eval ξ "~env~")";
 					}
 					string flag(bool b){return b?" true":" false";}
+					string state(BoundTerm t){return " (fun x => "~name(t.id)~".eval ξ "~stateEnv(fn,"ρ")~")";}
+					auto step=p.right==uint.max?" some":state(fields.retry);
+					string preserved=" (fun _ h => h)";
+					if(p.right!=uint.max){
+						auto equality="(congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(p.right)~" ξ ρ)) x)";
+						bool onBranch=nodes[nodes[result.proofs[p.right].from].a].op==BoundOp.conditional;
+						preserved=onBranch?" (fun x h => Distribution.Atomic.class_preserved_on_retry"~flag(row.stop)~
+							" _ _ "~equality~" h)":" (fun x h => "~equality~".trans h)";
+					}
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_classified_calls"~flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~
-						" (fun x => "~name(fields.test.id)~".eval ξ "~stateEnv(fn,"ρ")~") some (fun _ =>"~value(fields.last)~")"~
+						state(fields.test)~step~" (fun _ =>"~value(fields.last)~")"~
 						value(fields.seed)~value(fields.rate)~value(fields.weight)~body(fn)~body(small)~
-						" (fun _ _ => rfl) (fun _ _ => rfl) (fun _ h => h) (fun _ _ => Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))";
+						" (fun _ _ => rfl) (fun _ _ => rfl)"~preserved~" (fun _ _ => Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))";
 					break;
 				}
 				case BindingRule.distributionTerminalUnits:{
