@@ -45,6 +45,11 @@ private Case[] cases(){
 	string reflect(string seed="δ((2:ℝ))",string rate="1/2"){
 		return "(μ(d:Distribution(ℝ)).addD("~seed~",scaleD("~rate~",bindD(d,λ(x:ℝ).δ(-x)))))";
 	}
+	string signRetry(string seed="abs(get(n,0))",string step="-get(n,0)",bool reversed=false){
+		auto retry="scaleD(1/2,f(("~step~",false)))",exit="scaleD(1/4,f((get(n,0),true)))";
+		return "(μ(f:ℝ×𝔹→Distribution(ℝ)).λ(n:ℝ×𝔹).if get(n,1) then δ("~seed~
+			") else addD("~(reversed?exit~","~retry:retry~","~exit)~"))";
+	}
 	auto counter=shift("0");
 	enum endless="(μ(d:Distribution(ℝ)).addD(δ(0),d))";
 	enum twoArms="(μ(d:Distribution(ℝ)).addD(scaleD(1/4,addD(δ(0),d)),scaleD(1/4,addD(d,δ(2)))))";
@@ -4077,6 +4082,17 @@ private Case[] cases(){
 	Case("SampleExitWrongClass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n+1)))[x])(-3))[x]"),
 	Case("SampleExitPartial","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-3:ℝ)))","ℝ","∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). Λ(x:ℝ). if 0≤n then δ(n)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(guard(n≠-2,abs(n)))))[x])(-3))[x]"),
 	Case("SampleExitPartialMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(guard(n≠-2,abs(n))))))((-2:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("BindingAbsProjected","λ(n:ℝ×𝔹).abs(-get(n,0))","ℝ×𝔹→ℝ","λ(n:ℝ×𝔹). abs((get(n,0)))"),
+	Case("BindingAbsApplied","λ(f:ℝ→ℝ).abs(-f(0))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). abs(f(0))"),
+	Case("BindingAbsNested","λ(f:ℝ→ℝ).abs(abs(f(0)))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). abs(f(0))"),
+	Case("BindingAbsUnitRight","λ(f:ℝ→ℝ).abs(f(0)*(-1:ℝ))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). abs(f(0))"),
+	Case("BindingAbsOtherCoefficient","λ(f:ℝ→ℝ).abs(f(0)*(-2:ℝ))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). abs(-2·f(0))"),
+	Case("BindingAbsPartial","(λ(f:ℝ→ℝ).abs(-f(0)))((λ(x:ℝ).undefined(ℝ)))","ℝ","undefined(ℝ)"),
+	Case("BindingAbsSign",signRetry()~"(((-3:ℝ),false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]"),
+	Case("BindingAbsReversed",signRetry("abs(get(n,0))","-get(n,0)",true)~"(((3:ℝ),false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]"),
+	Case("BindingAbsIdempotent",signRetry("abs(get(n,0))","abs(get(n,0))")~"(((-3:ℝ),false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(3)[x]"),
+	Case("BindingAbsOwn",signRetry()~"(((-4:ℝ),true))","Distribution(ℝ)","δ((4:ℝ))"),
+	Case("BindingAbsMovingSample",signRetry("get(n,0)")~"(((3:ℝ),false))","Distribution(ℝ)","(μ(f:ℝ×𝔹→Distribution(ℝ)). λ(n:ℝ×𝔹). Λ(x:ℝ). if get(n,1) then δ(get(n,0))[x] else (scaleD((1/2:ℝ),f(((-(get(n,0)),false):ℝ×𝔹))))[x]+(scaleD((1/4:ℝ),f(((get(n,0),true):ℝ×𝔹))))[x])((((3:ℝ),false):ℝ×𝔹))"),
 	Case("FiniteMergeUnscaled","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(f(n sub 1),f(n sub 2)))(6))","ℝ","13"),
 	Case("FiniteMergeScaleLeft","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/3,f(n sub 1)),f(n sub 2)))(6))","ℝ","607/243"),
 	Case("FiniteMergeScaleRight","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(f(n sub 1),scaleD(1/3,f(n sub 2))))(6))","ℝ","91/27"),
@@ -5028,6 +5044,13 @@ private void run(string directory){
 		if(c.name.indexOf("SampleExit")==0){
 			bool sampled=certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0;
 			enforce(sampled==(c.name!="SampleExitWrongClass"&&c.name!="SampleExitPartial"&&c.name!="SampleExitPartialMissing"),c.name~" state-dependent terminal sample");
+		}
+		if(c.name.indexOf("BindingAbs")==0){
+			if(c.name=="BindingAbsApplied"||c.name=="BindingAbsProjected"||c.name=="BindingAbsUnitRight")
+				enforce(certificate.indexOf(".absNeg ")>=0,c.name~" checked absolute value of a negation");
+			if(c.name=="BindingAbsNested") enforce(certificate.indexOf(".absAbs ")>=0,c.name~" checked idempotence");
+			if(c.name=="BindingAbsMovingSample")
+				enforce(certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")<0,c.name~" changing terminal value");
 		}
 		if(c.name.indexOf("FiniteMerge")==0){
 			enforce(certificate.indexOf("Distribution.Atomic.BindingIteratesAt.join ")>=0,c.name~" syntax of merged states");

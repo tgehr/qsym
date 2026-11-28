@@ -433,6 +433,9 @@ theorem calculate_real_zero (ρ : Env) (t : Expr .real) (h : calculate t = some 
 theorem calculate_real_one (ρ : Env) (t : Expr .real) (h : calculate t = some 1) :
     t.eval ρ = some 1 := by simpa [denote] using calculate_sound ρ t 1 h
 
+theorem calculate_real_neg_one (ρ : Env) (t : Expr .real) (h : calculate t = some (-1)) :
+    t.eval ρ = some (-1) := by simpa [denote] using calculate_sound ρ t (-1) h
+
 def check {s : Ty} (a b : Expr s) : Bool :=
   match calculate a, calculate b with
   | some x, some y => decide (x = y)
