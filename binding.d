@@ -2045,10 +2045,29 @@ final class Bindings{
 			out string witness,bool exporting=false){
 		auto obs=node(observation);
 		if(obs.op!=BoundOp.distributionMass) return BoundTerm.init;
-		auto call=nodes[obs.a];
+		uint[] ops; auto call=nodes[observationInput(obs.a,ops)];
 		if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return BoundTerm.init;
 		auto fn=at(nodes[nodes[call.a].a].a),outer=context(observation);
 		if(pool.view(type(fn)).fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
+		// Check the source before introducing scalar binders or simplifying a
+		// terminal. Failed rank checks leave later rule searches and their budget intact.
+		bool[uint] known;
+		bool ranked(uint id){
+			if(!depends(at(id),1)) return true;
+			if(auto hit=id in known) return *hit;
+			auto q=nodes[id]; bool ok;
+			switch(q.op){
+				case BoundOp.apply:
+					ok=nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&decreasingForward(at(q.b)); break;
+				case BoundOp.distributionScale:ok=!depends(at(q.a),1)&&ranked(q.b); break;
+				case BoundOp.distributionAdd:ok=ranked(q.a)&&ranked(q.b); break;
+				case BoundOp.conditional:ok=!depends(at(q.a),1)&&ranked(q.b)&&ranked(q.c); break;
+				default:break;
+			}
+			return known[id]=ok;
+		}
+		auto body=node(fn).a;
+		if(nodes[body].op!=BoundOp.conditional||!ranked(body)) return BoundTerm.init;
 		auto nat=scalarType(Sort.natural),real_=scalarType(Sort.real_),scalarFn=pool.function_(nat,real_);
 		auto inner=push(push(outer,scalarFn),nat),self=variable(inner,1),zero=arena.real_(0);
 		uint[] indices=[0]; foreach(i;0..depth(outer)) indices~=i+2;
@@ -2056,37 +2075,38 @@ final class Bindings{
 		string input(uint id){
 			return "(fun x : ℕ => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~leanType(type(fn))~") none ρ)))";
 		}
-		enum laws="Distribution.Atomic.RankedMass.";
+		string law(string member){
+			if(!ops.length) return "(Distribution.Atomic.RankedMass."~member~" ";
+			return "(Distribution.Atomic.RankedObservation."~member~(member=="constant"?" _ ":" observed ");
+		}
 		BoundTerm project(uint id,out string proof){
 			auto q=nodes[id];
 			if(!depends(at(id),1)){
 				auto seed=forwardTransition(fn,id);
-				auto mass=distribution(context(seed),BoundOp.distributionMass,[seed]);
+				auto mass=observedMass(seed,ops,true);
 				string checked;
 				auto row=leaf(inheritHint(fn,lambda(mass)),checked);
 				if(row==BoundTerm.init||node(row).op!=BoundOp.lambda) return BoundTerm.init;
-				if(exporting) proof="("~laws~"constant "~input(id)~" _ "~checked~")";
+				if(exporting) proof=law("constant")~input(id)~" _ "~checked~")";
 				return rename(at(node(row).a),inner,indices);
 			}
 			if(q.op==BoundOp.apply){
-				if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=1||!decreasingForward(at(q.b))) return BoundTerm.init;
-				if(exporting) proof="("~laws~"sub "~arena.number(arena.at(nodes[nodes[q.b].b].data)).re.toString~" (of_decide_eq_true rfl))";
+				if(exporting) proof=law("sub")~arena.number(arena.at(nodes[nodes[q.b].b].data)).re.toString~" (of_decide_eq_true rfl))";
 				return apply(self,lift(q.b));
 			}
 			string left,right;
-			if(q.op==BoundOp.distributionScale&&!depends(at(q.a),1)){
+			if(q.op==BoundOp.distributionScale){
 				auto v=project(q.b,left); if(v==BoundTerm.init) return v;
-				if(exporting) proof="("~laws~"scale "~input(q.a)~" "~left~")";
+				if(exporting) proof=law("scale")~input(q.a)~" "~left~")";
 				return primitive(arena.mul(zero,zero,true),[lift(q.a),v]);
 			}
 			bool add=q.op==BoundOp.distributionAdd;
-			if(!add&&(q.op!=BoundOp.conditional||depends(at(q.a),1))) return BoundTerm.init;
 			auto a=project(add?q.a:q.b,left); if(a==BoundTerm.init) return a;
 			auto b=project(add?q.b:q.c,right); if(b==BoundTerm.init) return b;
-			if(exporting) proof="("~laws~(add?"add ":"branch "~input(q.a)~" ")~left~" "~right~")";
+			if(exporting) proof=(add?law("add"):law("branch")~input(q.a)~" ")~left~" "~right~")";
 			return add?primitive(arena.add(zero,zero,true),[a,b]):conditional(lift(q.a),a,b);
 		}
-		auto scalarRow=project(node(fn).a,witness);
+		auto scalarRow=project(body,witness);
 		if(scalarRow==BoundTerm.init) return scalarRow;
 		return apply(fixed(inheritHint(fn,lambda(scalarRow))),at(call.b));
 	}
@@ -8670,7 +8690,6 @@ final class Bindings{
 			auto target=rankedMass(t,&testLeaf,witness);
 			if(target==BoundTerm.init) return miss;
 			auto fun_=at(node(target).a),fn=at(node(fun_).a),row=at(node(fn).a);
-			if(node(row).op!=BoundOp.conditional) return miss;
 			auto masks=numericConditional(node(row),Sort.real_),maskedFn=inheritHint(fn,lambda(masks));
 			auto canonical=fixed(maskedFn);
 			RecurrenceSolution solution;
@@ -13657,12 +13676,12 @@ final class Bindings{
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),finite.proof);
 					return Result(finite.output,uint.max);
 				}
-				if(n.op==BoundOp.distributionMass){
-					auto projected=solveRankedMass(t,depth);
-					if(projected.output!=uint.max){
-						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),projected.proof);
-						return Result(projected.output,uint.max);
-					}
+			}
+			if(steps<budget&&n.op==BoundOp.distributionMass){
+				auto projected=solveRankedMass(t,depth);
+				if(projected.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),projected.proof);
+					return Result(projected.output,uint.max);
 				}
 			}
 			if(steps<budget&&n.op==BoundOp.distributionKernel){
@@ -18980,7 +18999,9 @@ final class Bindings{
 		foreach(p;result.proofs){
 			if(p.rule==BindingRule.distributionKernelReturnAt||p.rule==BindingRule.distributionKernelIterations) returnAt[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.distributionKernelTwoRounds) returnAt[p.from]=true;
-			if(p.rule==BindingRule.distributionRankedMass) returnAt[nodes[nodes[p.from].a].a]=true;
+			if(p.rule==BindingRule.distributionRankedMass){
+				uint[] ops; returnAt[nodes[observationInput(nodes[p.from].a,ops)].a]=true;
+			}
 			if(p.rule==BindingRule.fixedApp) unrolled[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.fixedUnitFirst||p.rule==BindingRule.fixedPointwiseFirst) firstStep[p.from]=true;
 		}
@@ -21043,9 +21064,12 @@ final class Bindings{
 						return at(step.to);
 					}
 					string witness; enforce(rankedMass(at(p.from),&checkedLeaf,witness,true).id==p.to&&nextLeaf==leaves.length,"missing ranked mass recurrence");
-					auto call=nodes[n.a],source=to!string(call.a)~dimArg~" γ ξ ρ",target=to!string(nodes[p.to].a)~dimArg~" γ ξ ρ";
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_ranked_observation (rec"~source~") (rec"~target~") _ (body"~
-						source~") _ (fixed"~target~") id Distribution.massValue rfl "~witness~" ("~name(call.b)~".eval ξ ρ))"; break;
+					uint[] ops; auto call=nodes[observationInput(n.a,ops)];
+					auto local=ops.length?"let observed := "~massObserver(ops,false)~"; ":"";
+					auto observer=ops.length?"_ (Distribution.Atomic.Observation.missing observed)":"Distribution.massValue rfl";
+					auto source=to!string(call.a)~dimArg~" γ ξ ρ",target=to!string(nodes[p.to].a)~dimArg~" γ ξ ρ";
+					proof=".ofEq (fun ξ ρ => "~local~"Distribution.Atomic.functionValue_ranked_observation (rec"~source~") (rec"~target~") _ (body"~
+						source~") _ (fixed"~target~") id "~observer~" "~witness~" ("~name(call.b)~".eval ξ ρ))"; break;
 				}
 				case BindingRule.distributionKernelReturnAt:{
 					auto id=to!string(n.a)~dimArg~" γ ξ ρ";

@@ -4313,6 +4313,20 @@ private Case[] cases(){
 	Case("RankedMassStationary","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 0)),scaleD(1/4,f(n sub 2))))(3))","ℝ",""),
 	Case("RankedMassIncreasing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n+1))))(3))","ℝ",""),
 	Case("RankedMassChart","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then Λx. [0≤x≤2]·λ[x] else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","2"),
+	Case("RankedTestMoment","λ(k:ℕ).massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k)))","ℕ→ℝ","λ(k:ℕ). (-2/3·(-1/2)^k+2/3:ℝ)"),
+	Case("RankedTestMoment64","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(64)))","ℝ","6148914691236517205/9223372036854775808"),
+	Case("RankedTestMassThree","massD(weightD(λ(y:ℝ).(3:ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000000)))","ℝ","3"),
+	Case("RankedTestSquareShift","λ(k:ℕ).massD(weightD(λ(y:ℝ).y^2,bindD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k),λ(u:ℕ).δ((u:ℝ)+1))))","ℕ→ℝ","λ(k:ℕ). (-2·(-1/2)^k+3:ℝ)"),
+	Case("RankedTestIntegral","λ(k:ℕ). ∫dy y·((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))[y]","ℕ→ℝ","λ(k:ℕ). (-2/3·(-1/2)^k+2/3:ℝ)"),
+	Case("RankedTestBindNat","λ(k:ℕ).massD(weightD(λ(u:ℕ).(u:ℝ),bindD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k),λ(y:ℝ).δ((2:ℕ)))))","ℕ→ℝ","λ(k:ℕ). (2:ℝ)"),
+	Case("RankedTestTwoWeights","λ(k:ℕ).massD(weightD(λ(y:ℝ).y+1,weightD(λ(y:ℝ).(2:ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))))","ℕ→ℝ","λ(k:ℕ). (-4/3·(-1/2)^k+10/3:ℝ)"),
+	Case("RankedTestCaptured","λ(a:ℝ).massD(weightD(λ(y:ℝ).a,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000)))","ℝ→ℝ","λ(a:ℝ). a"),
+	Case("RankedTestMissingTest","massD(weightD(undefined(ℝ→ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(100)))","ℝ",""),
+	Case("RankedTestMissingStart","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(undefined(ℕ))))","ℝ","undefined(ℝ)"),
+	Case("RankedTestMissingWeightValue","massD(weightD(λ(y:ℝ).1/y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(2)))","ℝ","undefined(ℝ)"),
+	Case("RankedTestNested","massD(weightD(λ(d:Distribution(ℝ)).massD(d),(μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(scaleD(3,δ((n:ℝ)))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000)))","ℝ","3"),
+	Case("RankedTestSignedMoment","λ(k:ℕ).massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(k)))","ℕ→ℝ","λ(k:ℕ). (k:ℝ)"),
+	Case("RankedTestGrowing","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n+1))))(3)))","ℝ",""),
 	Case("BranchTreeDepth24","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(24))","ℝ","121393/16777216"),
 	Case("BranchTreeDepth48","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(48))","ℝ","12586269025/281474976710656"),
 	Case("BranchTreeDepth63","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(63))","ℝ","17167680177565/9223372036854775808"),
@@ -5285,6 +5299,12 @@ private void run(string directory){
 				certificate.indexOf("Distribution.Atomic.RankedMass.constant ")>=0,c.name);
 		if(c.name=="RankedMassStationary"||c.name=="RankedMassIncreasing")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_ranked_observation ")<0,c.name);
+		if(c.name=="RankedTestMoment"||c.name=="RankedTestSignedMoment"||c.name=="RankedTestIntegral"||
+			c.name=="RankedTestSquareShift"||c.name=="RankedTestBindNat"||c.name=="RankedTestNested")
+			enforce(certificate.indexOf("Distribution.Atomic.RankedObservation.constant ")>=0,c.name);
+		if(c.name=="RankedTestSquareShift") enforce(certificate.indexOf("Distribution.Atomic.Observation.realBind ")>=0,c.name);
+		if(c.name=="RankedTestBindNat") enforce(certificate.indexOf("Distribution.Atomic.Observation.bind ")>=0,c.name);
+		if(c.name=="RankedTestGrowing") enforce(certificate.indexOf("Distribution.Atomic.RankedObservation.sub ")<0,c.name);
 		if(c.name.indexOf("BranchTree")==0){
 			bool joined=certificate.indexOf("Distribution.Atomic.BindingIteratesAt.join ")>=0;
 			if(c.name=="BranchTreeDepth64"){
