@@ -92,7 +92,7 @@ struct Syntax{
 	string format(Arena a,Term root){
 		struct Piece{ string text; uint precedence=100; bool negative,iverson; string indicatorConjunct; bool liftedProduct,coefficient,lowerVariable,reciprocal; }
 		Piece[] memo=new Piece[a.length];
-		bool[] symbolic=new bool[a.length],exactSyntax=new bool[a.length];
+		bool[] symbolic=new bool[a.length],exactSyntax=new bool[a.length],maskedAddend=new bool[a.length];
 		string render(Piece p,uint precedence=0,bool magnitude=false){
 			if(p.negative&&!magnitude){
 				p.text="-"~(p.precedence<70?"("~p.text~")":p.text);
@@ -222,41 +222,10 @@ struct Syntax{
 			}
 			return es;
 		}
-		// A sum of exact terms can reparse with a single injection around
-		// their sum, or with separate injections on its summands. Addition
-		// and multiplication here are strict in every numeric sort.
-		Piece mixedSum(Operand[] operands){
-			struct Addend{ Piece piece; bool exact; }
-			size_t lower; bool upper;
-			foreach(e;operands){
-				// Preserve the existing order of piecewise alternatives.
-				if(memo[e.term.id].iverson) return Piece.init;
-				if(!exactSyntax[e.term.id]) upper=true;
-				else{
-					auto t=uncast(e.term.id),n=a.view(t);
-					if(!a.isNumber(t)) lower+=exactSum(n)?2:e.count;
-				}
-				if(upper&&lower>=2) break;
-			}
-			if(!upper||lower<2) return Piece.init;
-			Addend[] terms; size_t work;
-			foreach(e;operands){
-				uint[] pending=[e.term.id];
-				while(pending.length){
-					if(++work>4096) return Piece.init;
-					auto id=pending[$-1]; --pending.length;
-					auto t=uncast(id),n=a.view(t);
-					if(exactSum(n)){
-						pending~=[n.a,n.b]; continue;
-					}
-					if(memo[id].iverson) return Piece.init;
-					bool exact=exactSyntax[id];
-					if(e.count>4096-terms.length) return Piece.init;
-					foreach(i;0..e.count) terms~=Addend(memo[id],exact);
-				}
-			}
+		struct PrintedAddend{ Piece piece; uint group; }
+		Piece sortedSum(PrintedAddend[] terms){
 			sort!((x,y){
-				if(x.exact!=y.exact) return !x.exact;
+				if(x.group!=y.group) return x.group<y.group;
 				if(x.piece.negative!=y.piece.negative) return !x.piece.negative;
 				return x.piece.text<y.piece.text;
 			})(terms);
@@ -274,6 +243,57 @@ struct Syntax{
 				enforce(out_.data.length<=1_000_000,"formatted expression exceeds one million bytes");
 			}
 			return Piece(out_.data,60);
+		}
+		// An elided numeric cast can change how exact additions are grouped on
+		// reparse. Give a sum with both masked and unmasked terms one spelling.
+		Piece promotedMaskedSum(uint id){
+			uint[] pending=[id]; PrintedAddend[] terms; bool unmasked;
+			while(pending.length){
+				auto next=pending[$-1]; --pending.length;
+				auto t=uncast(next),v=a.view(t);
+				if(exactSum(v)){ pending~=[v.a,v.b]; }
+				else{
+					auto p=memo[next]; uint group=p.iverson?1:symbolic[next]?0:2;
+					unmasked|=group==0;
+					terms~=PrintedAddend(p,group);
+				}
+				if(pending.length+terms.length>4096) return memo[id];
+			}
+			return unmasked?sortedSum(terms):memo[id];
+		}
+		// A sum of exact terms can reparse with a single injection around
+		// their sum, or with separate injections on its summands. Addition
+		// and multiplication here are strict in every numeric sort.
+		Piece mixedSum(Operand[] operands){
+			size_t lower; bool upper;
+			foreach(e;operands){
+				// Preserve the existing order of piecewise alternatives.
+				if(memo[e.term.id].iverson) return Piece.init;
+				if(!exactSyntax[e.term.id]) upper=true;
+				else{
+					auto t=uncast(e.term.id),n=a.view(t);
+					if(!a.isNumber(t)) lower+=exactSum(n)?2:e.count;
+				}
+				if(upper&&lower>=2) break;
+			}
+			if(!upper||lower<2) return Piece.init;
+			PrintedAddend[] terms; size_t work;
+			foreach(e;operands){
+				uint[] pending=[e.term.id];
+				while(pending.length){
+					if(++work>4096) return Piece.init;
+					auto id=pending[$-1]; --pending.length;
+					auto t=uncast(id),n=a.view(t);
+					if(exactSum(n)){
+						pending~=[n.a,n.b]; continue;
+					}
+					if(memo[id].iverson) return Piece.init;
+					bool exact=exactSyntax[id];
+					if(e.count>4096-terms.length) return Piece.init;
+					foreach(i;0..e.count) terms~=PrintedAddend(memo[id],exact?1:0);
+				}
+			}
+			return sortedSum(terms);
 		}
 		Piece region(Term t,Op op){
 			auto es=ordered(t,op),s=a.sort(t);
@@ -379,6 +399,8 @@ struct Syntax{
 			exactSyntax[id]=n.sort==Sort.natural||n.sort==Sort.integer||n.sort==Sort.rational||
 				a.isNumber(t)&&a.number(t).im.zero||conversion(n)&&exactSyntax[n.a]||
 				(n.op==Op.add||n.op==Op.mul)&&exactSyntax[n.a]&&exactSyntax[n.b];
+			maskedAddend[id]=n.op==Op.mask||conversion(n)&&maskedAddend[n.a]||
+				exactSum(n)&&(maskedAddend[n.a]||maskedAddend[n.b]);
 			symbolic[id]=n.op==Op.variable||n.op==Op.densityAt||
 				n.arity>=1&&symbolic[n.a]||n.arity==2&&symbolic[n.b];
 			final switch(n.op){
@@ -424,7 +446,8 @@ struct Syntax{
 					auto f=cast(Builtin)n.value,info=builtinInfo(f),code=info.code;
 					if(conversion(n)){
 						p=memo[n.a]; auto base=a.view(uncast(n.a));
-						if(exactProduct(base)){
+						if(exactSum(base)&&maskedAddend[n.a]) p=promotedMaskedSum(n.a);
+						else if(exactProduct(base)){
 							// Reparse can promote two scalar operands separately.
 							// Use the same variable order as a real product region.
 							auto l=uncast(base.a),r=uncast(base.b);
