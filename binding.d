@@ -5046,64 +5046,92 @@ final class Bindings{
 		level.remainder=p;
 		return true;
 	}
-	// False off a single rational point. A left conjunct can suppress an
-	// arbitrary right operand; crossing a right conjunct requires a total left.
-	private struct SourcePoint{
-		PolynomialLevel equality;
+	// A certified finite cover of a source mask includes all missing mask values.
+	private struct SourceSupport{
 		uint predicate;
-		uint[] frames;
+		PolynomialLevel equality;
+		Rational[] points;
+		SourceSupport[] children;
+		uint[] totalLeft;
 	}
-	private bool sourcePoint(uint predicate,out SourcePoint support,uint depth=0){
+	private bool sourceSupport(uint predicate,out SourceSupport support,bool singleton,uint depth=0){
 		if(depth>64) return false;
+		support.predicate=predicate;
 		auto n=nodes[predicate];
 		if(n.op==BoundOp.guard&&nodes[n.b].op==BoundOp.scalar&&arena.at(nodes[n.b].data)==arena.boolean(false)){
 			auto absent=primitive(arena.not_(arena.boolean(false)),[at(n.a)]);
-			if(!sourcePoint(absent.id,support,depth+1)) return false;
-			support.frames~=predicate;
+			SourceSupport child;
+			if(!sourceSupport(absent.id,child,singleton,depth+1)) return false;
+			support.children=[child]; support.points=child.points; support.totalLeft=child.totalLeft;
 			return true;
 		}
 		if(primitiveOp(predicate,Op.and_)){
-			if(!sourcePoint(n.a,support,depth+1)){
-				if(!sourcePoint(n.b,support,depth+1)) return false;
-				ScalarDomain left;
-				if(!totalRowDomain(n.a,left,false)) return false;
+			SourceSupport child;
+			if(sourceSupport(n.a,child,singleton,depth+1)){
+				support.totalLeft=child.totalLeft;
+			}else{
+				if(!sourceSupport(n.b,child,singleton,depth+1)) return false;
+				ScalarDomain left; if(!totalRowDomain(n.a,left,false)) return false;
+				support.totalLeft=child.totalLeft~n.a;
 			}
-			support.frames~=predicate;
+			support.children=[child]; support.points=child.points; return true;
+		}
+		if(!singleton&&primitiveOp(predicate,Op.or_)){
+			SourceSupport left,right;
+			if(!sourceSupport(n.a,left,false,depth+1)||!sourceSupport(n.b,right,false,depth+1)||
+				left.points.length+right.points.length>64) return false;
+			support.points=left.points~right.points;
+			support.children=[left,right]; support.totalLeft=left.totalLeft~right.totalLeft;
 			return true;
 		}
 		if(!primitiveOp(predicate,Op.not_)||!primitiveOp(n.a,Op.nonzero)) return false;
 		auto zero=scalar(context(at(predicate)),arena.real_(0));
 		if(!polynomialLevel(nodes[n.a].a,zero,support.equality)) return false;
-		if(support.equality.roots[0]!=support.equality.roots[$-1]) return false;
-		support.predicate=predicate;
-		return true;
+		foreach(root;support.equality.roots)
+			if(!support.points.length||root!=support.points[$-1]) support.points~=root;
+		return !singleton||support.points.length==1;
 	}
-	private string sourcePointProof(SourcePoint support,SourceCertificates cert,scope string delegate(uint) @safe total,uint first){
-		enum ns="Distribution.GraphFibre.PointSupport.";
-		auto a=support.equality.roots[0];
-		auto eq=support.predicate,inside=nodes[nodes[eq].a].a;
-		auto single="("~ns~"polynomialEquality "~cert.q(a)~" "~cert.polynomialCoefficients(inside)~" "~cert.rootCover(support.equality)~")";
-		foreach(parent;support.frames){
-			auto n=nodes[parent];
-			if(n.op==BoundOp.guard) single="("~ns~"guardedFalse "~cert.functionAt(n.a)~" "~single~")";
-			else if(n.a==eq) single="("~ns~"andLeft "~cert.functionAt(n.b)~" "~single~")";
-			else single="("~ns~"andRight "~cert.functionAt(n.a)~" "~total(first++)~" "~single~")";
-			eq=parent;
+	private string supportProof(SourceSupport support,SourceCertificates cert,scope string delegate(uint) @safe total,uint first,bool singleton){
+		enum base="Distribution.GraphFibre.PointSupport.";
+		auto ns=singleton?base:base~"Covers.";
+		string visit(SourceSupport node){
+			auto n=nodes[node.predicate];
+			if(!node.children.length){
+				auto inside=nodes[n.a].a,law=singleton?"polynomialEquality "~cert.q(node.points[0]):"equality (rs := "~cert.qs(node.points)~")";
+				return "("~ns~law~" "~cert.polynomialCoefficients(inside)~" "~cert.rootCover(node.equality)~")";
+			}
+			auto child=visit(node.children[0]);
+			if(node.children.length==2) return "("~ns~"or "~child~" "~visit(node.children[1])~")";
+			if(n.op==BoundOp.guard) return "("~ns~"guardedFalse "~cert.functionAt(n.a)~" "~child~")";
+			if(n.a==node.children[0].predicate) return "("~ns~"andLeft "~cert.functionAt(n.b)~" "~child~")";
+			return "("~ns~"andRight "~cert.functionAt(n.a)~" "~total(first++)~" "~child~")";
 		}
-		return single;
+		return visit(support);
 	}
-	private bool pointMassGuard(BoundNode mass,out uint weight,out SourcePoint support){
+	private bool pointMassGuard(BoundNode mass,out uint weight,out SourceSupport support){
 		if(mass.op!=BoundOp.distributionMass) return false;
 		auto source=nodes[mass.a];
 		if(source.op!=BoundOp.distributionWeight||nodes[source.a].op!=BoundOp.lambda||nodes[source.b].op!=BoundOp.distributionLebesgue) return false;
 		weight=source.a;
 		auto row=nodes[weight].a;
-		return primitiveOp(row,Op.mask)&&sourcePoint(nodes[row].a,support);
+		return primitiveOp(row,Op.mask)&&sourceSupport(nodes[row].a,support,false);
 	}
-	private BoundTerm pointDensity(BoundNode observer,uint selector,uint body,SourcePoint support,out string proof,
+	private BoundTerm finiteMassResult(uint weight,SourceSupport support,Scope ctx,out string samples,SourceCertificates cert=null){
+		enum ns="Distribution.GraphFibre.PointSupport.";
+		auto result=scalar(ctx,arena.real_(0));
+		if(cert !is null) samples="("~ns~"probesNil "~cert.functionAt(nodes[weight].a)~")";
+		foreach_reverse(i,a;support.points){
+			auto sample=scalar(ctx,arena.real_(a));
+			result=sequence(apply(at(weight),sample),result);
+			if(cert !is null) samples=cert.save(ns~"Probes "~cert.functionAt(nodes[weight].a)~" "~cert.qs(support.points[i..$])~
+				" ("~name(result.id)~".eval ξ ρ)",ns~"probesCons "~cert.q(a)~" ("~name(sample.id)~".eval ξ ρ) "~cert.closedProof(sample,a)~" "~samples);
+		}
+		return result;
+	}
+	private BoundTerm pointDensity(BoundNode observer,uint selector,uint body,SourceSupport support,out string proof,
 			SourceCertificates cert=null,scope string delegate(uint) @safe total=null,uint first=0){
 		enum ns="Distribution.GraphFibre.PointSupport.";
-		auto a=support.equality.roots[0]; Rational[] p;
+		auto a=support.points[0]; Rational[] p;
 		if(!axisPolynomial(body,p)||p.length>17) return BoundTerm.init;
 		while(p.length>1&&p[$-1].zero) --p.length;
 		auto d=derivativeCoefficients(p),v=polynomialAt(p,a),m=polynomialAt(d,a);
@@ -5114,7 +5142,7 @@ final class Bindings{
 		auto selected=primitive(arena.mask(arena.boolean(false),zero),[apply(at(selector),point),jac]);
 		auto hit=primitive(arena.not_(arena.boolean(false)),[awayFromAtom(location.id,at(observer.b))]);
 		if(cert !is null){
-			auto single=sourcePointProof(support,cert,total,first);
+			auto single=supportProof(support,cert,total,first,true);
 			auto slopes=cert.slopeVector(p,d),slope=cert.slopeAt(d,a,m,slopes);
 			string value(BoundTerm e){return " ("~name(e.id)~".eval ξ ρ)";}
 			proof=ns~"polynomial "~cert.q(a)~" "~cert.q(v)~" "~cert.q(m)~value(point)~value(location)~value(at(observer.b))~
@@ -13485,13 +13513,9 @@ final class Bindings{
 			auto body=at(nodes[id].a);
 			return body==openUnit(variable(context(body),0));
 		}
-		uint pointDomains(SourcePoint support){
-			auto first=cast(uint)scalarDomains.length,test=support.predicate;
-			foreach(parent;support.frames){
-				auto left=nodes[parent].a;
-				if(nodes[parent].op!=BoundOp.guard&&left!=test){ ScalarDomain d; enforce(totalRowDomain(left,d)); scalarDomains~=d; }
-				test=parent;
-			}
+		uint pointDomains(SourceSupport support){
+			auto first=cast(uint)scalarDomains.length;
+			foreach(left;support.totalLeft){ ScalarDomain d; enforce(totalRowDomain(left,d)); scalarDomains~=d; }
 			return first;
 		}
 		bool outputGuardDomains(BoundTerm gate,BoundTerm query,out ScalarDomain[] checks){
@@ -16821,10 +16845,9 @@ final class Bindings{
 				uint unused; next=graphSourceMass(at(result.output),unused,false);
 				rule=BindingRule.distributionGraphSourceMass;
 			}
-			uint pointWeight; SourcePoint pointMask;
+			uint pointWeight; SourceSupport pointMask;
 			if(next==BoundTerm.init&&pointMassGuard(current,pointWeight,pointMask)){
-				auto sample=scalar(ctx,arena.real_(pointMask.equality.roots[0]));
-				next=sequence(apply(at(pointWeight),sample),scalar(ctx,arena.real_(0)));
+				string unused; next=finiteMassResult(pointWeight,pointMask,ctx,unused);
 				rule=BindingRule.distributionPointMass; extra=pointDomains(pointMask);
 			}
 			uint observedMap,observedPredicate;
@@ -16860,8 +16883,8 @@ final class Bindings{
 					string unused; next=polynomialObservation(level,current,observedPredicate,unused); rule=BindingRule.distributionPolynomialFibre;
 				}
 				if(next==BoundTerm.init&&current.op==BoundOp.distributionDensityAt&&nodes[observedPredicate].op==BoundOp.lambda){
-					SourcePoint support;
-					if(sourcePoint(nodes[observedPredicate].a,support)){
+					SourceSupport support;
+					if(sourceSupport(nodes[observedPredicate].a,support,true)){
 						string unused; next=pointDensity(current,observedPredicate,body,support,unused);
 						if(next!=BoundTerm.init){
 							rule=BindingRule.distributionPointSupport; extra=pointDomains(support);
@@ -19799,20 +19822,28 @@ final class Bindings{
 		}
 		Table!(uint,string) pointDensities;
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionPointSupport){
-			auto n=nodes[p.from],graph=nodes[n.a],body=nodes[graph.b].a; SourcePoint support;
-			enforce(sourcePoint(nodes[graph.a].a,support));
+			auto n=nodes[p.from],graph=nodes[n.a],body=nodes[graph.b].a; SourceSupport support;
+			enforce(sourceSupport(nodes[graph.a].a,support,true));
 			auto c=new SourceCertificates("pointDensity"~to!string(i)~"_",body); string proof;
 			enforce(pointDensity(n,graph.a,body,support,proof,c,&rowTotalProof,p.extra).id==p.to);
 			pointDensities.set(cast(uint)i,proof); stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
 		}
 		Table!(uint,string) pointMasses;
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionPointMass){
-			auto n=nodes[p.from]; uint weight; SourcePoint support; enforce(pointMassGuard(n,weight,support));
+			auto n=nodes[p.from]; uint weight; SourceSupport support; enforce(pointMassGuard(n,weight,support));
 			auto row=nodes[nodes[weight].a],c=new SourceCertificates("pointMass"~to!string(i)~"_",row.a);
-			auto a=support.equality.roots[0],sample=scalar(context(at(p.from)),arena.real_(a));
-			auto single=sourcePointProof(support,c,&rowTotalProof,p.extra);
-			pointMasses.set(cast(uint)i,"Distribution.GraphFibre.PointSupport.maskedMass "~c.functionAt(row.a)~" "~c.functionAt(row.b)~
-				" "~single~" ("~name(sample.id)~".eval ξ ρ) "~c.closedProof(sample,a));
+			bool singleton=support.points.length==1;
+			auto cover=supportProof(support,c,&rowTotalProof,p.extra,singleton);
+			auto args=c.functionAt(row.a)~" "~c.functionAt(row.b)~" "~cover;
+			if(singleton){
+				auto a=support.points[0],sample=scalar(context(at(p.from)),arena.real_(a));
+				pointMasses.set(cast(uint)i,"Distribution.GraphFibre.PointSupport.maskedMass "~args~
+					" ("~name(sample.id)~".eval ξ ρ) "~c.closedProof(sample,a));
+			}else{
+				string probes;
+				enforce(finiteMassResult(weight,support,context(at(p.from)),probes,c).id==p.to);
+				pointMasses.set(cast(uint)i,"Distribution.GraphFibre.PointSupport.maskedMassFinite "~args~" "~probes);
+			}
 			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
 		}
 		Table!(uint,string) missingOutputs;

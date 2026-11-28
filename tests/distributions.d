@@ -4427,6 +4427,24 @@ private Case[] cases(){
 	Case("OutputGuardSameTwice","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).sin(x)*sin(x)<1/2,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [-1/2·sqrt(2)<y∧y<1/2·sqrt(2)]·((∫dx λ[x]·δ(sin(x))[y])//λ[y])"),
 	Case("OutputGuardWholeFibre","(maskedGraphD(λ(x:ℝ).0<sin(x),λ(x:ℝ).sin(x)))(0)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). 0<sin(x),λ(x:ℝ). sin(x))((0:ℝ)))[x]"),
 	Case("OutputGuardSurface","(λ(y:ℝ).(∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)])//λ[y])(-1/2)","ℝ","0"),
+	Case("FiniteMaskMassTwo","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((-2:ℝ)∈domain(f)))∧(((1:ℝ)∈domain(f)))}). (0:ℝ)"),
+	Case("FiniteMaskMassThree","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=2∨x=-3]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((0:ℝ)∈domain(f)))∧((((2:ℝ)∈domain(f)))∧(((-3:ℝ)∈domain(f))))}). (0:ℝ)"),
+	Case("FiniteMaskMassPolynomial","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x+2)*(3*x-1)^2*(x^2+1)=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((-2:ℝ)∈domain(f)))∧(((1/3:ℝ)∈domain(f)))}). (0:ℝ)"),
+	Case("FiniteMaskMassRepeated","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x^2-1)^2=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((-1:ℝ)∈domain(f)))∧(((1:ℝ)∈domain(f)))}). (0:ℝ)"),
+	Case("FiniteMaskMassBranchPartial","λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=-2∧p(x))∨x=1]·(f(x)),lebesgueD()))","(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined([p(-2)]·f(-2)))∧(((1:ℝ)∈domain(f)))}). (0:ℝ)"),
+	Case("FiniteMaskMassBoundedLeft","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[(x=-2∨x=1)∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | (defined([p(-2)]))∧(defined([p(1)]))}). (0:ℝ)"),
+	Case("FiniteMaskMassPartialLeft","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[p(x)∧(x=-2∨x=1)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). ∫dx [p(x)∧(x=-2∨x=1)]·λ[x]"),
+	Case("FiniteMaskMassRightOrder","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[sin(x)<1/2∧(x=-2∨x=1)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (defined([sin(-2)<1/2]·f(-2)))∧(defined([sin(1)<1/2]·f(1)))}). (0:ℝ)"),
+	Case("FiniteMaskMassGap","massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(1/x),lebesgueD()))","ℝ","0"),
+	Case("FiniteMaskMassHole","massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(1/(x-1)),lebesgueD()))","ℝ","undefined(ℝ)"),
+	Case("FiniteMaskMassDisabled","massD(weightD(λ(x:ℝ).[(x=-2∨x=1)∧x≠1]·(1/(x-1)),lebesgueD()))","ℝ","0"),
+	Case("FiniteMaskMassNonfinite","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨0<x]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([x=0∨0<x]·f(x))·λ[x]"),
+	Case("FiniteMaskMassIrrational","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=3∨x^2=2]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([x=3∨(x=-sqrt(2)∨x=sqrt(2))]·f(x))·λ[x]"),
+	Case("FiniteMaskMassOverlap","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x^2-1=0)∨(x=1∨x=3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((-1:ℝ)∈domain(f)))∧((((1:ℝ)∈domain(f)))∧(((3:ℝ)∈domain(f))))}). (0:ℝ)"),
+	Case("FiniteMaskMassHigher","λ(k:ℝ→ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(k(x)(-x)),lebesgueD()))","(ℝ→ℝ→ℝ)→ℝ","λ(k:{k:ℝ→ℝ→ℝ | (((2:ℝ)∈domain(k(-2))))∧(((-1:ℝ)∈domain(k(1))))}). (0:ℝ)"),
+	Case("FiniteMaskMassSourceGraph","λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).(x=-2∨x=1)∧p(x),λ(x:ℝ).λ(y:ℝ).1/(x-y)))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | (defined([p(-2)]))∧(defined([p(1)]))}). (0:ℝ)"),
+	Case("FiniteMaskMassSurface","λ(f:ℝ→ℝ).∫dx [x=0∨x=1]·f(x)·λ[x]","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((0:ℝ)∈domain(f)))∧(((1:ℝ)∈domain(f)))}). (0:ℝ)"),
+	Case("FiniteMaskMassDisjunctionOrder","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[(p(x)∧x=0)∨x=1]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). ∫dx [p(x)∧x=0∨x=1]·λ[x]"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -4438,7 +4456,7 @@ private Case[] cases(){
 	Case("PointMassBare","λ(f:ℝ→ℝ).∫dx [x=1]·f(x)·λ[x]","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((1:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassHigher","λ(k:ℝ→ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=1]·(k(x)(x)),lebesgueD()))","(ℝ→ℝ→ℝ)→ℝ","λ(k:{k:ℝ→ℝ→ℝ | ((1:ℝ)∈domain(k(1)))}). (0:ℝ)"),
 	Case("PointMassPolynomial","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(3*x-7)^2*(x^2+1)=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
-	Case("PointMassTwoPoints","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=1]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([x=0∨x=1]·f(x))·λ[x]"),
+	Case("PointMassTwoPoints","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=1]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((0:ℝ)∈domain(f)))∧(((1:ℝ)∈domain(f)))}). (0:ℝ)"),
 	Case("PointMassUnbounded","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x≠0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([x≠0]·f(x))·λ[x]"),
 	Case("PointMassTrans","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[sin(x+1)<1/2∧x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | defined([sin(1)<1/2]·f(0))}). (0:ℝ)"),
 	Case("PointMassIntegralDist","λ(h:ℝ→Distribution(ℕ)).massD(weightD(λ(x:ℝ).[x=2]·(massD(h(x))),lebesgueD()))","(ℝ→Distribution(ℕ))→ℝ","λ(h:{h:ℝ→Distribution(ℕ) | defined(∫(x:ℕ). (h(2))[x])}). (0:ℝ)"),
@@ -5646,6 +5664,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("GraphFibre.densityFalse ")>=0)==(c.name=="InactiveGraphSine"||c.name=="InactiveGraphConstant"||c.name=="InactiveGraphSymbolic"),c.name);
 		if(c.name=="OutputGuardNegative"||c.name=="OutputGuardFalseAtCritical"||c.name=="OutputGuardSymbolic"||c.name=="OutputGuardHoleGuard"||c.name=="OutputGuardNotThrough"||c.name=="OutputGuardMissingMap")
 			enforce((certificate.indexOf("GraphFibre.densityOutputGuard ")>=0)==(c.name=="OutputGuardNegative"||c.name=="OutputGuardFalseAtCritical"||c.name=="OutputGuardSymbolic"),c.name);
+		if(c.name=="FiniteMaskMassTwo"||c.name=="FiniteMaskMassHigher"||c.name=="FiniteMaskMassBranchPartial"||c.name=="FiniteMaskMassNonfinite"||c.name=="FiniteMaskMassDisjunctionOrder")
+			enforce((certificate.indexOf("PointSupport.maskedMassFinite ")>=0)==(c.name=="FiniteMaskMassTwo"||c.name=="FiniteMaskMassHigher"||c.name=="FiniteMaskMassBranchPartial"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")
