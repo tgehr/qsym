@@ -4073,7 +4073,7 @@ private Case[] cases(){
 	Case("StateReturnChartElsewhere","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n)),f((-1:ℝ))))((-2:ℝ)),(-1:ℝ))","ℝ","1"),
 	Case("StateReturnOtherSide","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 2<n then addD(f(2),scaleD(3/4,f(n))) else δ((n:ℝ)))(8)))","ℝ","8"),
 	Case("StateReturnAdvances","massD(weightD(λ(y:ℝ).y,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(1))))(100000)))","ℝ","1/2"),
-	Case("StateReturnBadExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),f(3)))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤2 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(n)))[x]+(f(3))[x])(9))[x]"),
+	Case("StateReturnBadExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),f(3)))(9))","ℝ","0"),
 	Case("ClassGuardNext","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n+1))),scaleD(1/4,f(0))))(5))","ℝ","1/2"),
 	Case("ClassGuardDouble","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(0<n,2*n))),scaleD(1/4,f(0))))(12)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
 	Case("ClassGuardSelf","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n))),scaleD(1/4,f(0))))(42))","ℝ","1/2"),
@@ -4891,7 +4891,7 @@ private void run(string directory){
 			enforce(certificate.indexOf(".ofDirect (fun _ _ => rfl)")>=0,c.name~" direct definitional equality");
 		if(c.name=="ClassGuardPartial"||c.name=="StateReturnChartHole"||c.name=="ClosedBranchType")
 			enforce(certificate.indexOf(".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_")>=0,c.name~" direct evaluation");
-		if(c.name.indexOf("MovingClosed")==0||c.name=="ClassifiedWrongEndpoint"){
+		if(c.name.indexOf("MovingClosed")==0||c.name=="ClassifiedWrongEndpoint"||c.name=="StateReturnBadExit"){
 			bool closed=certificate.indexOf("Distribution.Atomic.functionValue_closed_transitions ")>=0;
 			enforce(closed==(c.name!="MovingClosedCrosses"),c.name~" preservation of the live class");
 		}
