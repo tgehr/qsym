@@ -1,3 +1,4 @@
+import QSym.DistributionGaussianSymbolic
 import QSym.DistributionPolynomialFibre
 
 noncomputable section
@@ -494,6 +495,121 @@ theorem parameterSelectedMass (p : ℝ → Option Bool) (w : ℝ → Option ℝ)
   · rename_i present
     exact zeroOnProbes_agree _ fun x hx =>
       congrArg (fun b => Value.mask b (w x)) (h.selected present x (by simpa using hx))
+
+/-- A partial quadratic level set. Its squared radius can be negative, zero,
+positive or missing. A source guard may have a different value at each root. -/
+structure QuadraticMask (centre radius : Option ℝ) (p r : ℝ → Option Bool) : Prop where
+  missing : radius = none → ∀ x, p x = none
+  atRadius : ∀ d, radius = some d → ∃ m, centre = some m ∧
+    ∀ x, p x = if (x-m)^2 = d then r x else some false
+
+theorem QuadraticMask.andLeft {u v : Option ℝ} {p r : ℝ → Option Bool} (q : ℝ → Option Bool)
+    (h : QuadraticMask u v p r) :
+    QuadraticMask u v (fun x => Value.and (p x) (q x)) (fun x => Value.and (r x) (q x)) := by
+  refine ⟨fun hv x => by simp [h.missing hv x,Value.and], ?_⟩
+  intro d hd
+  obtain ⟨m,hm,eq⟩ := h.atRadius d hd
+  exact ⟨m,hm,fun x => by rw [eq x]; split <;> rfl⟩
+
+theorem coefficientAbsent (zero : Option ℝ) (hz : zero = some 0) : coefValue none = zero := by
+  simp [coefValue,hz]
+
+theorem QuadraticMask.form {f : ℝ → Option ℝ} {c0 c1 c2 : Option (Option ℝ)}
+    (src : Quadratic f c0 c1 c2) (a k l l2 : ℚ) (inverse : k*a = -1) (half : 2*l = k) (square : l*l = l2)
+    (b c scale midScale squareScale : Option ℝ)
+    (hc : coefValue c0 = c) (hb : coefValue c1 = b) (ha : coefValue c2 = some (a : ℝ))
+    (hk : scale = some (k : ℝ)) (hl : midScale = some (l : ℝ)) (hs : squareScale = some (l2 : ℝ)) :
+    let m := Value.mul midScale b
+    QuadraticMask m (Value.add (Value.mul (Value.mul b b) squareScale) (Value.mul scale c))
+      (fun x => Value.not (Value.nonzero (f x))) (fun _ => some true) := by
+  subst scale midScale squareScale l2
+  have expr (x : ℝ) := (src.equation x).trans (show _ =
+      Value.add c (Value.add (Value.mul b (some x)) (Value.mul (some (a : ℝ)) (some (x^2)))) by rw [hc,hb,ha])
+  cases b with
+  | none =>
+    refine ⟨fun _ x => ?_,by simp [Value.mul, Value.add]⟩
+    cases c <;> simp [expr x,Value.add,Value.mul,Value.not,Value.nonzero]
+  | some b =>
+    cases c with
+    | none =>
+      exact ⟨fun _ x => by simp [expr x,Value.add,Value.nonzero,Value.not],by simp [Value.mul,Value.add]⟩
+    | some c =>
+      have inv : (k : ℝ)*(a : ℝ) = -1 := by exact_mod_cast inverse
+      have bisect : (2:ℝ)*(l : ℝ) = (k : ℝ) := by exact_mod_cast half
+      have mid : -(2:ℝ)*a*l = 1 := by linear_combination -inv - (a : ℝ)*bisect
+      have nz : (a : ℝ) ≠ 0 := by intro eq; simp [eq] at inv
+      refine ⟨by simp [Value.mul,Value.add], ?_⟩
+      intro d hd
+      have radius : b*b*((l*l : ℚ) : ℝ)+k*c = d := Option.some.inj hd
+      refine ⟨(l : ℝ)*b,rfl,?_⟩
+      intro x
+      have identity : (a : ℝ)*((x-l*b)^2-d) = c+(b*x+a*x^2) := by
+        rw [←radius,Rat.cast_mul]
+        calc
+          _ = a*x^2+(-(2:ℝ)*a*l)*(b*x)-(k*a)*c := by ring
+          _ = _ := by rw [mid, inv]; ring
+      have eq : c+(b*x+a*x^2) = 0 ↔ (x-l*b)^2 = d := by rw [←identity,mul_eq_zero]; simp [nz,sub_eq_zero]
+      by_cases hit : (x-l*b)^2 = d
+      · simp [expr x,Value.nonzero,Value.not,Value.mul,Value.add,eq.mpr hit,hit]
+      · have miss : c+(b*x+a*x^2) ≠ 0 := fun he => hit (eq.mp he)
+        simp [expr x,Value.nonzero,Value.not,Value.mul,Value.add,miss,hit]
+
+private theorem quadraticProbeDomain (v left right : Option ℝ) :
+    Binding.conditionalValue (Value.le (some 0) v)
+      (left.bind fun _ => right.bind fun _ => some (0 : ℝ)) (some 0) =
+    Binding.guardValue (Value.or (Value.lt v (some 0))
+      (Value.and (Binding.definedValue left) (Binding.definedValue right))) (some 0) := by
+  cases v with
+  | none => rfl
+  | some d =>
+    by_cases hn : d < 0 <;> cases left <;> cases right <;>
+      simp [Value.le,Value.lt,Binding.conditionalValue,Binding.guardValue,Binding.definedValue,
+        Value.or,Value.and,hn,not_le.mpr,le_of_not_gt]
+
+theorem quadraticMaskMass (p : ℝ → Option Bool) (w : ℝ → Option ℝ) (u v zero minus : Option ℝ)
+    (hz : zero = some 0) (hn : minus = some (-1)) {r : ℝ → Option Bool} (h : QuadraticMask u v p r) :
+    let root := Functions.sqrtR.apply v
+    let row x := Value.mask (r x) (w x)
+    let left := Value.add u (Value.mul minus root)
+    let right := Value.add u root
+    massValue (weightValue (some fun x => Value.mask (p x) (w x)) lebesgueValue) =
+      Binding.guardValue (Value.or (Value.lt v zero)
+        (Value.and (Binding.definedValue (left.bind row)) (Binding.definedValue (right.bind row)))) zero := by
+  subst zero minus
+  dsimp only
+  rw [←quadraticProbeDomain]
+  rw [weighted_lebesgue_mass_bridge,Model.densityMassValue_eq]
+  change partialIntegral volume (fun x => Value.mask (p x) (w x)) = _
+  cases v with
+  | none =>
+    apply if_neg
+    intro total
+    obtain ⟨_,hx⟩ := total.1 0
+    simp [h.missing rfl 0,Value.mask] at hx
+  | some d =>
+    obtain ⟨m,hm,eq⟩ := h.atRadius d rfl
+    subst u
+    by_cases pos : 0 ≤ d
+    · have sq := Real.sq_sqrt pos
+      have roots (x : ℝ) : (x-m)^2 = d ↔ x = m-√d ∨ x = m+√d := by
+        constructor
+        · intro hx
+          have prod : (x-(m-√d))*(x-(m+√d)) = 0 := by nlinarith
+          rcases mul_eq_zero.mp prod with hl | hr
+          · exact Or.inl (sub_eq_zero.mp hl)
+          · exact Or.inr (sub_eq_zero.mp hr)
+        · rintro (rfl|rfl) <;> nlinarith
+      rw [finiteMass _ [m-√d,m+√d] (fun x away => by
+        have off : ¬(x-m)^2 = d := fun hx => away (by simpa using (roots x).mp hx)
+        simp [eq x,off,Value.mask])]
+      have left := (roots _).mpr (Or.inl rfl)
+      have right := (roots _).mpr (Or.inr rfl)
+      simp [zeroOnProbes,Value.le,Value.add,Value.mul,Functions.sqrtR,Function1.apply,
+        Binding.conditionalValue,pos,sub_eq_add_neg,eq _,left,right]
+    · rw [finiteMass _ [] (fun x _ => by
+        have miss : (x-m)^2 ≠ d := fun he => pos (he ▸ sq_nonneg (x-m))
+        simp [eq x,miss,Value.mask])]
+      simp [zeroOnProbes,Value.le,Binding.conditionalValue,pos]
 
 end PointSupport
 end QSym.Distribution.GraphFibre
