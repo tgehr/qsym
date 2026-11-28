@@ -784,4 +784,115 @@ theorem Observation.countdown_retry {o : Option (D α) → Option ℝ} (h : Obse
         exact h.scale _ _
       cases stop <;> simpa [test,Binding.conditionalValue,Functions.powRN,Function2.apply,s] using live
 
+/-- Divide a state by the stride only when every countdown step can reach zero. -/
+def strideQuotient (s : Option ℕ) (x : ℕ) : Option ℕ :=
+  let n := some x
+  let q := Functions.divN.apply n s
+  Binding.guardValue (Functions.leN.apply n (Functions.mulN.apply s q)) q
+
+private theorem strideQuotient_eq (s x : ℕ) (hs : 0 < s) :
+    strideQuotient (some s) x = if s ∣ x then some (x/s) else none := by
+  have iff : x ≤ s*(x/s) ↔ s ∣ x := by
+    constructor
+    · intro h; exact ⟨x/s,le_antisymm h (by simpa [mul_comm] using Nat.div_mul_le_self x s)⟩
+    · intro h; rw [Nat.mul_div_cancel' h]
+  simp [strideQuotient,Functions.divN,Functions.mulN,Functions.leN,Function2.apply,
+    Binding.guardValue,hs.ne']
+  change (if x ≤ s*(x/s) then some (x/s) else none) = _
+  by_cases d : s ∣ x
+  · simp [d,iff.mpr d]
+  · simp [d,mt iff.mp d]
+
+private theorem countdown_miss_stages (s : ℕ) (hs : 0 < s) (p : Recursion.Program ℕ (D α) (D α))
+    (gap : ∀ k x, 0 < x → x < s → p.eval k x = none)
+    (down : ∀ k x, s ≤ x → k (x-s) = none → p.eval k x = none) (x : ℕ) (bad : ¬s ∣ x) :
+    ∃ n, ∀ k, (fun g i => p.eval g i)^[n] k x = none := by
+  induction x using Nat.strong_induction_on with
+  | h x ih =>
+    have pos : 0 < x := Nat.pos_of_ne_zero (fun z => bad (z ▸ dvd_zero _))
+    by_cases step : s ≤ x
+    · have next : ¬ s ∣ x-s := fun h => bad (Nat.sub_add_cancel step ▸ dvd_add h (dvd_refl s))
+      obtain ⟨n,hn⟩ := ih (x-s) (Nat.sub_lt pos hs) next
+      exact ⟨n+1, fun k => by rw [Function.iterate_succ_apply']; exact down _ x step (hn k)⟩
+    · exact ⟨1,fun k => gap k x pos (lt_of_not_ge step)⟩
+
+private theorem strideQuotient_some (s x y : ℕ) (hs : 0 < s) :
+    strideQuotient (some s) x = some y ↔ x = s*y := by
+  rw [strideQuotient_eq _ _ hs]
+  by_cases d : s ∣ x
+  · rw [if_pos d,Option.some.injEq]
+    constructor
+    · intro h; rw [←h,Nat.mul_div_cancel' d]
+    · intro h; simp [h,hs]
+  · rw [if_neg d]
+    exact ⟨fun h => Option.noConfusion h,fun h => False.elim (d ⟨y,h⟩)⟩
+
+private theorem strideRow (stop first sr se : Bool) (seed : ℕ → Option (D α)) (r w : Option ℝ)
+    (k : ℕ → Option (D α)) (n : ℕ) (prev : Option ℕ) :
+    classifiedCalls stop first sr se (retryCountdownTest stop n) (seed n) r w (k n) (prev.bind k) =
+      if n = 0 then seed n else branchSum first (callWithScale sr r (k n)) (callWithScale se w (prev.bind k)) := by
+  cases n with
+  | zero => rw [retryCountdownTest_zero]; cases stop <;> rfl
+  | succ n => rw [retryCountdownTest_succ]; cases stop <;> rfl
+
+private theorem branchMissingExit (first sr se : Bool) (r w : Option ℝ) (v : Option (D α)) :
+    branchSum first (callWithScale sr r v) (callWithScale se w none) = none := by
+  have absent : callWithScale se w (none : Option (D α)) = none := by cases se <;> simp [callWithScale,scale_none_right]
+  rw [absent]; cases first <;> simp [branchSum,add_none_left,add_none_right]
+
+/-- A positive stride decomposes the state space into the multiples that
+reach the terminal state and the other states that eventually underflow.
+Rates, tests and terminal values retain their original partial semantics. -/
+theorem functionValue_stride_calls (stop first sr se : Bool) (seed : ℕ → Option (D α)) (r w : Option ℝ)
+    (stride : Option ℕ) (s : ℕ) (hs : 0 < s) (value : stride = some s)
+    (f g : (ℕ → Option (D α)) → ℕ → Option (D α))
+    (source : ∀ k n, f k n = classifiedCalls stop first sr se (retryCountdownTest stop n) (seed n) r w (k n)
+      ((Functions.subN.apply (some n) stride).bind k))
+    (target : ∀ k n, g k n = classifiedCalls stop first sr se (retryCountdownTest stop n) (seed n) r w (k n)
+      ((Functions.subN.apply (some n) (some 1)).bind k)) :
+    functionValue (some (fun k => some (f k))) = some (fun x =>
+      (functionValue (some (fun k => some (g k)))).bind (fun small => (strideQuotient stride x).bind small)) := by
+  subst stride
+  let program (v : ℕ) := classifiedProgram stop first sr se (retryCountdownTest stop) some
+    (fun x => Functions.subN.apply (some x) (some v)) seed r w
+  have eval (v k x) := classifiedProgram_eval stop first sr se (retryCountdownTest stop) some
+    (fun n => Functions.subN.apply (some n) (some v)) seed r w k x
+  have row (v k x) : (program v).eval k x = if x = 0 then seed x else branchSum first
+      (callWithScale sr r (k x)) (callWithScale se w ((Functions.subN.apply (some x) (some v)).bind k)) :=
+    (eval v k x).trans (strideRow stop first sr se seed r w k x _)
+  have left (k) : some (f k) = some (fun n => (program s).eval k n) :=
+    congrArg some (funext fun n => (source k n).trans (eval s k n).symm)
+  have right (k) : some (g k) = some (fun n => (program 1).eval k n) :=
+    congrArg some (funext fun n => (target k n).trans (eval 1 k n).symm)
+  have reduced := functionValue_eventual_projection (strideQuotient (some s)) (program s) (program 1)
+    (fun k => some (f k)) (fun k => some (g k)) left right
+  rw [reduced]
+  · rw [functionValue_program (program 1) _ right]; rfl
+  · intro k l related x y xy
+    obtain rfl := (strideQuotient_some s x y hs).mp xy
+    rw [row,row]
+    cases y with
+    | zero => simp
+    | succ y =>
+      have same (n : ℕ) := related (s*n) n ((strideQuotient_some s (s*n) n hs).mpr rfl)
+      have positive : 0 < s*(y+1) := Nat.mul_pos hs (Nat.succ_pos _)
+      have leftPred : Functions.subN.apply (some (s*(y+1))) (some s) = some (s*y) := by
+        simp [Function2.apply,Functions.subN,Nat.mul_succ]
+      have rightPred : Functions.subN.apply (some (y+1)) (some 1) = some y := by simp [Function2.apply,Functions.subN]
+      simp [positive.ne',leftPred,rightPred,same]
+  · intro x missing
+    have bad : ¬ s ∣ x := by intro d; simp [strideQuotient_eq _ _ hs,d] at missing
+    apply countdown_miss_stages s hs (program s) _ _ x bad
+    · intro k y hy low
+      rw [row,if_neg hy.ne']
+      have absent : Functions.subN.apply (some y) (some s) = none := by simp [Functions.subN,Function2.apply,not_le.mpr low]
+      rw [absent]
+      exact branchMissingExit ..
+    · intro k y lower absent
+      have pos := lt_of_lt_of_le hs lower
+      rw [row,if_neg pos.ne']
+      have prev : Functions.subN.apply (some y) (some s) = some (y-s) := by simp [Functions.subN,Function2.apply,lower]
+      rw [prev,Option.some_bind,absent]
+      exact branchMissingExit ..
+
 end QSym.Distribution.Atomic

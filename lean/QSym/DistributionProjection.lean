@@ -52,6 +52,26 @@ theorem programValueAt_related (p : Recursion.Program ι (D α) (D α)) (q : Rec
   unfold programValueAt
   rw [p.value_related q rel rows h, kernelValueAt_related _ _ rel rows h]
 
+/-- A partial state projection can take several strict steps to fail. A finite
+failure depth may depend on the input. -/
+theorem functionValue_eventual_projection (project : ι → Option κ) (p : Recursion.Program ι (D α) (D α))
+    (q : Recursion.Program κ (D α) (D α))
+    (f : (ι → Option (D α)) → Option (ι → Option (D α))) (g : (κ → Option (D α)) → Option (κ → Option (D α)))
+    (source : ∀ k, f k = some (fun x => p.eval k x)) (target : ∀ l, g l = some (fun y => q.eval l y))
+    (rows : ∀ k l, (∀ x y, project x = some y → k x = l y) →
+      ∀ x y, project x = some y → p.eval k x = q.eval l y)
+    (missing : ∀ x, project x = none → ∃ n, ∀ k, (fun g i => p.eval g i)^[n] k x = none) :
+    functionValue (some f) = (functionValue (some g)).map (fun small x => (project x).bind small) := by
+  rw [functionValue_program p f source,functionValue_program q g target]
+  apply congrArg some
+  funext x
+  change programValueAt p x = (project x).bind (programValueAt q)
+  cases e : project x with
+  | none =>
+    obtain ⟨n,hn⟩ := missing x e
+    exact programValueAt_stable p x none n hn
+  | some y => exact programValueAt_related p q (fun i j => project i = some j) rows e
+
 /-- Project a large state space onto a smaller one. A failed projection is
 an immediate missing return. The recursive calls in defined classes need
 only stay related. -/
@@ -62,13 +82,8 @@ theorem functionValue_partial_projection (project : ι → Option κ) (p : Recur
     (rows : ∀ k l, (∀ x y, project x = some y → k x = l y) →
       ∀ x y, project x = some y → p.eval k x = q.eval l y)
     (missing : ∀ k x, project x = none → p.eval k x = none) :
-    functionValue (some f) = (functionValue (some g)).map (fun small x => (project x).bind small) := by
-  rw [functionValue_program p f source, functionValue_program q g target]
-  apply congrArg some
-  funext x
-  change programValueAt p x = (project x).bind (programValueAt q)
-  cases e : project x with
-  | none => exact (ForwardTrace.stop (fun k => missing k x e)).value
-  | some y => exact programValueAt_related p q (fun i j => project i = some j) rows e
+    functionValue (some f) = (functionValue (some g)).map (fun small x => (project x).bind small) :=
+  functionValue_eventual_projection project p q f g source target rows
+    (fun x hx => ⟨1,fun k => missing k x hx⟩)
 
 end QSym.Distribution.Atomic
