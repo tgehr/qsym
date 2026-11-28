@@ -7,6 +7,72 @@ noncomputable section
 namespace QSym.Distribution.Atomic
 open scoped ENNReal
 
+/-- Vary one component of a kernel while holding the other components fixed. -/
+def KernelMap.withComponent (k : ι → β) (x : ι) [Preorder β] : β →o (ι → β) := by
+  classical
+  exact ⟨fun v y => if y = x then v else k y, fun _ _ h y => by by_cases e : y = x <;> simp [e,h]⟩
+
+/-- At a simultaneous least fixed point, each component is the least solution of
+its own equation with all other components fixed at their limit. -/
+theorem KernelMap.component_lfp [CompleteLattice β] (f : (ι → β) →o (ι → β)) (x : ι) :
+    let row := (Pi.evalOrderHom x).comp (f.comp (withComponent f.lfp x))
+    f.lfp x = row.lfp := by
+  classical
+  let set := withComponent f.lfp x
+  let row := (Pi.evalOrderHom x).comp (f.comp set)
+  change f.lfp x = row.lfp
+  have same : set (f.lfp x) = f.lfp := by funext y; by_cases e : y = x <;> simp [set,withComponent,e]
+  have upper : row.lfp ≤ f.lfp x := row.lfp_le_fixed (by
+    change f (set (f.lfp x)) x = _
+    rw [same, f.map_lfp])
+  have lower : set row.lfp ≤ f.lfp := (set.monotone upper).trans_eq same
+  have pre : f (set row.lfp) ≤ set row.lfp := by
+    intro y
+    by_cases e : y = x
+    · subst y
+      have atx : f (set row.lfp) x = row.lfp := row.map_lfp
+      rw [atx]
+      exact le_of_eq (by simp [set,withComponent])
+    · have h := f.monotone lower y
+      simpa [e,set,withComponent,f.map_lfp] using h
+  have h := f.lfp_le pre x
+  exact le_antisymm (by simpa [set,withComponent] using h) upper
+
+/-- A retry at a state with a distinct successor reduces to a one-state retry over
+that successor's limit. Neither termination at the successor nor a uniform rank is needed. -/
+theorem KernelMap.component_retry (f : KernelMap ι α) (x z : ι) (different : z ≠ x) (r q : ℝ≥0∞)
+    (step : ∀ k, f k x = strictRetryStep (scaleModel q (k z)) r (k x)) :
+    f.lfp x = (strictRetryStep (scaleModel q (f.lfp z)) r).lfp := by
+  classical
+  rw [component_lfp f x]
+  apply congrArg OrderHom.lfp
+  apply OrderHom.ext
+  funext v
+  change f (withComponent f.lfp x v) x = _
+  rw [step]
+  simp [withComponent,different]
+
+theorem KernelMap.component_retry_gain (f : KernelMap ι α) (x z : ι) (different : z ≠ x) (r q : ℝ≥0∞)
+    (step : ∀ k, f k x = strictRetryStep (scaleModel q (k z)) r (k x)) :
+    f.lfp x = scaleModel ((1-r)⁻¹ * q) (f.lfp z) := by
+  rw [component_retry f x z different r q step,strictRetry_lfp]
+  refine Prod.ext (funext fun a => ?_) rfl
+  exact (lfp_retry _ _ a).trans (mul_assoc _ _ _).symm
+
+/-- Per-state exit gains multiply along a countdown. The visited outcomes remain
+those of the terminal seed, including when one of the exit weights is zero. -/
+theorem KernelMap.countdown_retry (f : KernelMap ℕ α) (seed : Model α) (r q : ℕ → ℝ≥0∞)
+    (done : ∀ k, f k 0 = seed)
+    (step : ∀ n k, f k (n+1) = strictRetryStep (scaleModel (q n) (k n)) (r n) (k (n+1))) (n : ℕ) :
+    f.lfp n = scaleModel (∏ i ∈ Finset.range n, (1-r i)⁻¹ * q i) seed := by
+  induction n with
+  | zero =>
+    have base := (congrFun f.map_lfp 0).symm.trans (done f.lfp)
+    simpa [scaleModel] using base
+  | succ n ih =>
+    rw [component_retry_gain f (n+1) n (Nat.ne_of_lt (Nat.lt_succ_self n)) _ _ (step n),ih,Finset.prod_range_succ]
+    exact Prod.ext (funext (fun a => by simp [scaleModel,mul_comm,mul_left_comm,mul_assoc])) rfl
+
 /-- Restore the terminal row while varying the other row. -/
 def KernelMap.withTerminal (stop : Bool) (seed : Model α) : Model α →o Kernel Bool α where
   toFun k b := if b = stop then seed else k
