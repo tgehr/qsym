@@ -8,23 +8,56 @@ namespace PointSupport
 
 def At (a : ℚ) (p : ℝ → Option Bool) : Prop := ∀ x : ℝ, x ≠ (a : ℝ) → p x = some false
 
-theorem guardedFalse {a : ℚ} (p : ℝ → Option Bool) (h : At a (fun x => Value.not (p x))) :
-    At a (fun x => Binding.guardValue (p x) (some false)) := by
+/-- A finite list covers all source points where the mask can be true or missing. -/
+def Covers (rs : List ℚ) (p : ℝ → Option Bool) : Prop :=
+  ∀ x : ℝ, x ∉ rs.map (fun r : ℚ => (r : ℝ)) → p x = some false
+
+theorem Covers.equality {f : ℝ → Option ℝ} {p rs : List ℚ}
+    (form : PolynomialOn (fun _ => True) f p)
+    (roots : RootCover univ (polyEval p) (0 : ℚ) (rs.map fun r : ℚ => (r : ℝ))) :
+    Covers rs (fun x => Value.not (Value.nonzero (f x))) := by
+  intro x hx
+  have nz : polyEval p x ≠ 0 := fun h => hx ((roots.complete x).mpr ⟨mem_univ x, by simpa using h⟩)
+  simp [form.equation x trivial, Value.not, Value.nonzero, nz]
+
+theorem Covers.or {ls rs : List ℚ} {p q : ℝ → Option Bool}
+    (l : Covers ls p) (r : Covers rs q) : Covers (ls ++ rs) (fun x => Value.or (p x) (q x)) := by
+  intro x hx
+  simp only [List.map_append, List.mem_append, not_or] at hx
+  simp [l x hx.1, r x hx.2, Value.or]
+
+theorem Covers.andLeft {rs : List ℚ} {p : ℝ → Option Bool} (q : ℝ → Option Bool)
+    (h : Covers rs p) : Covers rs (fun x => Value.and (p x) (q x)) :=
+  fun x hx => by simp [h x hx, Value.and]
+
+theorem Covers.andRight {rs : List ℚ} (p : ℝ → Option Bool) {q : ℝ → Option Bool}
+    (defined : ∀ x, Value.Defined (p x)) (h : Covers rs q) : Covers rs (fun x => Value.and (p x) (q x)) := by
+  intro x hx
+  obtain ⟨v, hv⟩ := defined x
+  cases v <;> simp [hv, h x hx, Value.and]
+
+theorem Covers.guardedFalse {rs : List ℚ} (p : ℝ → Option Bool) (h : Covers rs (fun x => Value.not (p x))) :
+    Covers rs (fun x => Binding.guardValue (p x) (some false)) := by
   intro x hx
   have absent := h x hx
   cases hv : p x with
   | none => simp [hv, Value.not] at absent
   | some v => cases v <;> simp_all [Value.not, Binding.guardValue]
 
+private theorem covers_singleton {a : ℚ} {p : ℝ → Option Bool} : Covers [a] p ↔ At a p := by
+  simp [Covers, At]
+
+theorem guardedFalse {a : ℚ} (p : ℝ → Option Bool) (h : At a (fun x => Value.not (p x))) :
+    At a (fun x => Binding.guardValue (p x) (some false)) :=
+  covers_singleton.mp (Covers.guardedFalse p (covers_singleton.mpr h))
+
 theorem andLeft {a : ℚ} {p : ℝ → Option Bool} (q : ℝ → Option Bool) (h : At a p) :
     At a (fun x => Value.and (p x) (q x)) :=
-  fun x hx => by simp [h x hx, Value.and]
+  covers_singleton.mp (Covers.andLeft q (covers_singleton.mpr h))
 
 theorem andRight {a : ℚ} (p : ℝ → Option Bool) {q : ℝ → Option Bool}
-    (defined : ∀ x, Value.Defined (p x)) (h : At a q) : At a (fun x => Value.and (p x) (q x)) := by
-  intro x hx
-  obtain ⟨v, hv⟩ := defined x
-  cases v <;> simp [hv, h x hx, Value.and]
+    (defined : ∀ x, Value.Defined (p x)) (h : At a q) : At a (fun x => Value.and (p x) (q x)) :=
+  covers_singleton.mp (Covers.andRight p defined (covers_singleton.mpr h))
 
 /-- All other preimages are inactive. Only the derivative at the guarded point is used. -/
 theorem observation (p : ℝ → Option Bool) (f : ℝ → ℝ) (a : ℚ) (supported : At a p)
@@ -67,13 +100,8 @@ theorem observation (p : ℝ → Option Bool) (f : ℝ → ℝ) (a : ℚ) (suppo
 theorem polynomialEquality {f : ℝ → Option ℝ} {p : List ℚ} (a : ℚ)
     (form : PolynomialOn (fun _ => True) f p)
     (root : RootCover univ (polyEval p) (0 : ℚ) ([(a : ℝ)])) :
-    At a (fun x => Value.not (Value.nonzero (f x))) := by
-  intro x hx
-  have nz : polyEval p x ≠ 0 := by
-    intro h
-    apply hx
-    simpa using (root.complete x).mpr ⟨mem_univ x, by simpa using h⟩
-  simp [form.equation x trivial, Value.not, Value.nonzero, nz]
+    At a (fun x => Value.not (Value.nonzero (f x))) :=
+  covers_singleton.mp (Covers.equality form root)
 
 theorem polynomial {pred : ℝ → Option Bool} {f : ℝ → Option ℝ} {p : List ℚ}
     (a v m : ℚ) (u location query : Option ℝ) {j : Option ℝ}
@@ -118,6 +146,25 @@ theorem maskedMass {a : ℚ} (p : ℝ → Option Bool) (w : ℝ → Option ℝ) 
   change partialIntegral volume (fun x => Value.mask (p x) (w x)) = _
   rw [finiteMass _ [(a : ℝ)] (fun x hx => by simp [support x (by simpa using hx), Value.mask])]
   simp [zeroOnProbes]
+
+/-- Sequence the partial coefficient at the certified points before returning zero. -/
+def Probes (w : ℝ → Option ℝ) (rs : List ℚ) (out : Option ℝ) : Prop :=
+  zeroOnProbes w (rs.map fun r : ℚ => (r : ℝ)) = out
+
+theorem probesNil (w : ℝ → Option ℝ) : Probes w [] (some ((0 : ℤ) : ℝ)) := by simp [Probes, zeroOnProbes]
+
+theorem probesCons {w : ℝ → Option ℝ} {rs : List ℚ} {out : Option ℝ} (a : ℚ) (u : Option ℝ)
+    (hu : u = some (a : ℝ)) (tail : Probes w rs out) :
+    Probes w (a::rs) ((u.bind w).bind fun _ => out) := by
+  subst u
+  unfold Probes at tail ⊢
+  simp only [List.map_cons, zeroOnProbes, Option.some_bind, tail]
+
+theorem maskedMassFinite (p : ℝ → Option Bool) (w : ℝ → Option ℝ) {rs : List ℚ} (support : Covers rs p)
+    {out : Option ℝ} (result : Probes (fun x => Value.mask (p x) (w x)) rs out) :
+    massValue (weightValue (some fun x => Value.mask (p x) (w x)) lebesgueValue) = out := by
+  rw [weighted_lebesgue_mass_bridge, Model.densityMassValue_eq]
+  exact (finiteMass _ _ (fun x hx => by simp [support x hx, Value.mask])).trans result
 
 end PointSupport
 end QSym.Distribution.GraphFibre
