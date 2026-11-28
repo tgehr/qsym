@@ -1,4 +1,5 @@
 import QSym.DistributionPolynomialGrid
+import QSym.DistributionNonvanishing
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Complex
 
 noncomputable section
@@ -128,6 +129,31 @@ theorem comp {op : Option ℝ → Option ℝ} {f : ℝ → Option ℝ} (outer : 
   cases e : f x with
   | none => simp [e, outer.missing] at hx
   | some t => exact mem_iUnion₂.mpr ⟨t, by simpa [e] using hx, e⟩
+
+theorem translate (left : Bool) (c : Option ℝ) :
+    CountableOperator (fun z => if left then Value.add c z else Value.add z c) := by
+  refine ⟨by cases left <;> cases c <;> rfl, fun y => ?_⟩
+  apply Subsingleton.countable
+  intro x hx z hz
+  cases c with
+  | none => cases left <;> cases hx
+  | some t =>
+    cases left
+    · exact add_right_cancel (Option.some.inj (hx.trans hz.symm))
+    · exact add_left_cancel (Option.some.inj (hx.trans hz.symm))
+
+theorem scale (left : Bool) (c : Option ℝ) (nz : StepSource.Nonvanishing c) :
+    CountableOperator (fun z => if left then Value.mul c z else Value.mul z c) := by
+  refine ⟨by cases left <;> cases c <;> rfl, fun y => ?_⟩
+  apply Subsingleton.countable
+  intro x hx z hz
+  cases c with
+  | none => cases left <;> cases hx
+  | some t =>
+    have ht := nz t rfl
+    cases left
+    · exact mul_right_cancel₀ ht (Option.some.inj (hx.trans hz.symm))
+    · exact mul_left_cancel₀ ht (Option.some.inj (hx.trans hz.symm))
 
 private theorem admitted (g : Function1 ℝ ℝ) {x y : ℝ} (h : g.apply (some x) = some y) :
     g.domain x ∧ g.value x = y := by
