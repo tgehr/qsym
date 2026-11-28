@@ -7581,27 +7581,45 @@ final class Bindings{
 			auto miss=Result(uint.max,uint.max);
 			if(!matchesForward(endpoint,stop)) return miss;
 			uint[] indices; foreach(i;0..this.depth(outer)) indices~=i+1;
-			uint preserved=uint.max;
+			uint preserved=uint.max,guarded=uint.max;
 			if(fields.retry!=variable(state,0)){
-				// The two predicates agree automatically at a missing classifier
-				// and on the terminal branch. Only a live retry needs a check.
-				auto after=apply(rename(test,state,indices),fields.retry),done=scalar(state,arena.boolean(row.stop));
-				auto normal=tryForward(test);
+				auto normal=tryForward(test),done=scalar(state,arena.boolean(row.stop));
 				if(normal==uint.max) return miss;
-				auto query=lambda(after);
-				if(!matchesForward(query,at(normal))){
+				auto classify=rename(test,state,indices);
+				BoundTerm classCheck(BoundTerm step){
+					auto after=apply(classify,step),query=lambda(after);
+					if(matchesForward(query,at(normal))) return query;
 					query=lambda(conditional(fields.test,row.stop?done:after,row.stop?after:done));
-					if(!matchesForward(query,at(normal))) return miss;
+					return matchesForward(query,at(normal))?query:BoundTerm.init;
 				}
-				auto left=visit(query,depth+1),right=visit(test,depth+1);
-				if(left.output!=right.output) return miss;
-				preserved=emit(BindingRule.commonReduction,query.id,test.id,left.proof,right.proof);
+				uint agreement(BoundTerm query,BoundTerm expected){
+					auto left=visit(query,depth+1),right=visit(expected,depth+1);
+					if(left.output!=right.output) return uint.max;
+					return emit(BindingRule.commonReduction,query.id,expected.id,left.proof,right.proof);
+				}
+				auto query=classCheck(fields.retry);
+				if(query==BoundTerm.init){
+					auto step=node(fields.retry);
+					if(step.op!=BoundOp.guard) return miss;
+					// The guard may fail at a terminal state or where the classifier
+					// is missing. Check it exactly where the transition is used.
+					auto yes=scalar(state,arena.boolean(true)),condition=at(step.a);
+					auto active=lambda(conditional(fields.test,row.stop?yes:condition,row.stop?condition:yes));
+					auto present=lambda(sequence(fields.test,yes)),expected=tryForward(present);
+					if(expected==uint.max||!matchesForward(active,at(expected))) return miss;
+					query=classCheck(at(step.b));
+					if(query==BoundTerm.init) return miss;
+					guarded=agreement(active,present);
+					if(guarded==uint.max) return miss;
+				}
+				preserved=agreement(query,test);
+				if(preserved==uint.max) return miss;
 			}
 			auto check=checkForward(endpoint,stop,depth);
 			if(check.output==uint.max) return check;
 			auto small=classifiedKernel(row,fields);
 			auto target=inheritHint(fn,lambda(apply(rename(small,state,indices),fields.test)));
-			return Result(target.id,emit(BindingRule.distributionClassifiedCalls,source.id,target.id,check.proof,preserved,small.id));
+			return Result(target.id,emit(BindingRule.distributionClassifiedCalls,source.id,target.id,check.proof,preserved,guarded));
 		}
 		// Reorder before simplifying the observer. For example, a moment of a
 		// natural shift uses the unreified source application as its certificate.
@@ -17972,7 +17990,7 @@ final class Bindings{
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.distributionClassifiedCalls){
 				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row; enforce(classifiedRetry(fn,row));
-				auto fields=classifiedFields(fn,row); stack~=[fields.test.id,fields.retry.id,fields.seed.id,fields.last.id,fields.rate.id,fields.weight.id,p.extra];
+				auto fields=classifiedFields(fn,row); stack~=[fields.test.id,fields.retry.id,fields.seed.id,fields.last.id,fields.rate.id,fields.weight.id,classifiedKernel(row,fields).id];
 			}
 			if(p.rule==BindingRule.distributionTerminalUnits){
 				auto fn=at(nodes[nodes[p.from].a].a); TerminalRetry row; enforce(terminalRetry(fn,row));
@@ -20243,8 +20261,8 @@ final class Bindings{
 					break;
 				}
 				case BindingRule.distributionClassifiedCalls:{
-					auto fn=at(nodes[n.a].a),small=at(nodes[nodes[p.extra].a].a); ClassifiedRetry row; enforce(classifiedRetry(fn,row));
-					auto fields=classifiedFields(fn,row);
+					auto fn=at(nodes[n.a].a); ClassifiedRetry row; enforce(classifiedRetry(fn,row));
+					auto fields=classifiedFields(fn,row),kernel=classifiedKernel(row,fields),small=at(nodes[node(kernel).a].a);
 					string value(BoundTerm t){return " ("~name(t.id)~".eval ξ ρ)";}
 					string stateEnv(BoundTerm fn,string tail){
 						auto a=leanType(pool.view(type(fn)).fields[0]);
@@ -20259,10 +20277,17 @@ final class Bindings{
 					auto step=p.right==uint.max?" some":state(fields.retry);
 					string preserved=" (fun _ h => h)";
 					if(p.right!=uint.max){
-						auto equality="(congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(p.right)~" ξ ρ)) x)";
+						string atState(uint proof){return "(congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(proof)~" ξ ρ)) x)";}
+						auto equality=atState(p.right);
 						bool onBranch=nodes[nodes[result.proofs[p.right].from].a].op==BoundOp.conditional;
-						preserved=onBranch?" (fun x h => Distribution.Atomic.class_preserved_on_retry"~flag(row.stop)~
-							" _ _ "~equality~" h)":" (fun x h => "~equality~".trans h)";
+						auto clean=onBranch?"(Distribution.Atomic.class_preserved_on_retry"~flag(row.stop)~" _ _ "~equality~" h)":equality~".trans h";
+						if(p.extra!=uint.max){
+							auto guarded=node(fields.retry);
+							string field(uint id){return " ("~name(id)~".eval ξ "~stateEnv(fn,"ρ")~")";}
+							clean="(Distribution.Atomic.classify_guard_on_retry"~flag(row.stop)~field(fields.test.id)~field(guarded.a)~
+								field(guarded.b)~state(fields.test)~" "~atState(p.extra)~" h).trans ("~clean~")";
+						}
+						preserved=" (fun x h => "~clean~")";
 					}
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_classified_calls"~flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~
 						state(fields.test)~step~" (fun _ =>"~value(fields.last)~")"~
