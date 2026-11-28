@@ -28,4 +28,46 @@ theorem defined_reciprocal_rat (x : Option ℚ) :
   · rfl
   · by_cases hx : x = 0 <;> simp [definedValue, holdsValue, Functions.invQ, Functions.nonzeroQ, Function1.apply, hx]
 
+def FalseWhen (p q : Option Bool) : Prop := p = some false → q = some false
+
+theorem FalseWhen.self (p : Option Bool) : FalseWhen p p := fun h => h
+
+theorem FalseWhen.andLeft {p q : Option Bool} (r : Option Bool) (h : FalseWhen p q) :
+    FalseWhen p (Value.and q r) := fun hp => by simp [h hp,Value.and]
+
+def ZeroWhenFalse {α : Type} [Zero α] (p : Option Bool) (u : Option α) : Prop := p = some false → u = some 0
+
+theorem ZeroWhenFalse.mask {α : Type} [Zero α] {p q : Option Bool} (v : Option α) (h : FalseWhen p q) :
+    ZeroWhenFalse p (Value.mask q v) := fun hp => by simp [h hp,Value.mask]
+
+private theorem ZeroWhenFalse.map {α β : Type} [Zero α] [Zero β] {p : Option Bool} {u : Option α}
+    (f : Option α → Option β) (zero : f (some 0) = some 0) (h : ZeroWhenFalse p u) :
+    ZeroWhenFalse p (f u) := fun hp => (congrArg f (h hp)).trans zero
+
+theorem ZeroWhenFalse.castNZ {p : Option Bool} {u : Option ℕ} (h : ZeroWhenFalse p u) :
+    ZeroWhenFalse p (Functions.castNZ.apply u) := h.map _ (by simp [Function1.apply,Functions.castNZ])
+theorem ZeroWhenFalse.castZQ {p : Option Bool} {u : Option ℤ} (h : ZeroWhenFalse p u) :
+    ZeroWhenFalse p (Functions.castZQ.apply u) := h.map _ (by simp [Function1.apply,Functions.castZQ])
+theorem ZeroWhenFalse.castQR {p : Option Bool} {u : Option ℚ} (h : ZeroWhenFalse p u) :
+    ZeroWhenFalse p (Functions.castQR.apply u) := h.map _ (by simp [Function1.apply,Functions.castQR])
+theorem ZeroWhenFalse.castRC {p : Option Bool} {u : Option ℝ} (h : ZeroWhenFalse p u) :
+    ZeroWhenFalse p (Functions.castRC.apply u) := h.map _ (by simp [Function1.apply,Functions.castRC])
+
+theorem ZeroWhenFalse.add {α : Type} [AddZeroClass α] {p : Option Bool} {u v : Option α}
+    (l : ZeroWhenFalse p u) (r : ZeroWhenFalse p v) : ZeroWhenFalse p (Value.add u v) :=
+  fun hp => by simp [l hp,r hp,Value.add]
+
+/-- A masked missing term absorbs a summand that is zero wherever the mask is false. -/
+theorem mask_missing_absorb {α : Type} [AddZeroClass α] (add : Option α → Option α → Option α)
+    (op : add = Value.add) (p : Option Bool) (v : Option α) (missingFirst : Bool) (off : ZeroWhenFalse p v) :
+    let missing := Value.mask p (none : Option α)
+    (if missingFirst then add missing v else add v missing) = missing := by
+  subst add
+  cases p with
+  | none => cases missingFirst <;> cases v <;> rfl
+  | some b =>
+    cases b with
+    | false => rw [off rfl]; cases missingFirst <;> simp [Value.mask,Value.add]
+    | true => cases missingFirst <;> cases v <;> rfl
+
 end QSym.Binding
