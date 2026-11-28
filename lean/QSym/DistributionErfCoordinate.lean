@@ -1,9 +1,9 @@
-import QSym.DistributionCoordinateGrid
+import QSym.DistributionCoordinateInterval
 import QSym.DistributionGaussianInterval
 
 /-! Signed chain rules for the Gaussian error function and its complement. -/
 noncomputable section
-namespace QSym.Distribution.GraphFibre.Coordinates.Grid.Slope
+namespace QSym.Distribution.GraphFibre.Coordinates.Grid
 
 private def erfJacobian (v : Option ℝ) : Option ℝ :=
   Value.mul (Value.mul (some ((2 : ℤ) : ℝ)) (Value.inv (Functions.sqrtR.apply (some Functions.pi))))
@@ -23,6 +23,8 @@ private theorem erf_contDiff : ContDiff ℝ 1 Functions.erfR.value := by
   rw [dr]
   fun_prop
 
+namespace Slope
+
 theorem erf {f d} (h : Slope f d) :
     Slope (fun x => Functions.erfR.apply (f x)) (fun x => Value.mul (erfJacobian (f x)) (d x)) :=
   chain h _ _ _ _ erf_contDiff StepSource.erf_hasDerivAt StepSource.erf_apply erfJacobian_some
@@ -35,4 +37,36 @@ theorem erfc {f d} (h : Slope f d) :
   intro x
   simp [erfJacobian_some, Value.mul]
 
-end QSym.Distribution.GraphFibre.Coordinates.Grid.Slope
+end Slope
+
+private theorem erfJac_pos (x : ℝ) : 0 < 2 / √Real.pi * Real.exp (-x^2) :=
+  mul_pos (div_pos (by norm_num) (Real.sqrt_pos.2 Real.pi_pos)) (Real.exp_pos _)
+
+/-- The derivative gives a smooth local inverse on the image of either
+error function, including at the actual values and traces of a piecewise chart. -/
+def ScalarChange.erf : ScalarChange Set.univ Functions.erfR.value Functions.erfR.apply erfJacobian := by
+  have increasing : StrictMono Functions.erfR.value :=
+    strictMono_of_deriv_pos fun x => (StepSource.erf_hasDerivAt x).deriv.symm ▸ erfJac_pos x
+  refine ⟨.ofInjOn isOpen_univ increasing.injective.injOn (fun _ _ => erf_contDiff.contDiffAt) ?_,
+    fun x _ => StepSource.erf_apply x, ?_⟩
+  · intro x _; rw [(StepSource.erf_hasDerivAt x).deriv]; exact (erfJac_pos x).ne'
+  · intro x _; rw [(StepSource.erf_hasDerivAt x).deriv, abs_of_pos (erfJac_pos x)]; exact erfJacobian_some x
+
+def ScalarChange.erfc : ScalarChange Set.univ Functions.erfcR.value Functions.erfcR.apply erfJacobian := by
+  have decreasing : StrictAnti Functions.erfcR.value := strictAnti_of_deriv_neg fun x => by
+    rw [(StepSource.erfc_hasDerivAt x).deriv]; exact neg_neg_of_pos (erfJac_pos x)
+  have smooth : ContDiff ℝ 1 Functions.erfcR.value := contDiff_const.sub erf_contDiff
+  refine ⟨.ofInjOn isOpen_univ decreasing.injective.injOn (fun _ _ => smooth.contDiffAt) ?_,
+    fun x _ => StepSource.erfc_apply x, ?_⟩
+  · intro x _; rw [(StepSource.erfc_hasDerivAt x).deriv]; exact neg_ne_zero.mpr (erfJac_pos x).ne'
+  · intro x _; rw [(StepSource.erfc_hasDerivAt x).deriv, abs_neg, abs_of_pos (erfJac_pos x)]; exact erfJacobian_some x
+
+theorem Directed.erf {down f} (v : Directed down f) :
+    Directed down (fun x => Functions.erfR.apply (f x)) :=
+  Directed.changeOn ScalarChange.erf false (fun x _ => (StepSource.erf_hasDerivAt x).deriv.symm ▸ (erfJac_pos x).le) (.univ _) v
+
+theorem Directed.erfc {down f} (v : Directed down f) :
+    Directed (!down) (fun x => Functions.erfcR.apply (f x)) :=
+  Directed.changeOn ScalarChange.erfc true (fun x _ => (StepSource.erfc_hasDerivAt x).deriv.symm ▸ neg_nonpos.mpr (erfJac_pos x).le) (.univ _) v
+
+end QSym.Distribution.GraphFibre.Coordinates.Grid

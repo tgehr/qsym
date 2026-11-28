@@ -551,6 +551,19 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("ErrorChartCorner","(Λx.λ[erf(abs(x))])","Distribution(ℝ)","Λ(y:ℝ). (∫dx λ[x]·δ(x^2)[y]·[x=0])+(2·sqrt(π)⁻¹·([y<0]+[0<y])·exp(-y^2))·λ[y]"),
+	Case("ErrorChartCornerAtZero","densityAtD((Λx.λ[erf(abs(x))]),0)","ℝ","undefined(ℝ)"),
+	Case("ErrorChartCornerAway","densityAtD((Λx.λ[erf(abs(x))]),1)","ℝ","2·sqrt(π)⁻¹·exp(-1)"),
+	Case("ErrorChartComplementCorner","densityAtD((Λx.λ[erfc(abs(x-1))]),1)","ℝ","undefined(ℝ)"),
+	Case("ErrorChartPureJumpMass","∫dx λ[erf([0≤x]·2)]","ℝ","abs(erf(2))"),
+	Case("ErrorChartComplementMass","∫dx λ[erfc([x<0]·2)]","ℝ","abs(-erfc(2)+1)"),
+	Case("ErrorChartJumpDensity","densityAtD((Λx.λ[erf(x+[0≤x]·2)]),0)","ℝ","undefined(ℝ)"),
+	Case("ErrorChartJumpAway","densityAtD((Λx.λ[erfc(x+[0≤x]·2)]),(-1:ℝ))","ℝ","2·sqrt(π)⁻¹·exp(-1)"),
+	Case("ErrorChartSmoothForward","∫dx [0≤x≤1]·λ[erf(sinh(x))]","ℝ","erf(sinh(1))"),
+	Case("ErrorChartSmoothReverse","∫dx [0≤x≤1]·λ[erfc(sinh(x))]","ℝ","-erfc(sinh(1))+1"),
+	Case("ErrorChartBothReverse","∫dx [0≤x≤1]·λ[erfc(-sinh(x))]","ℝ","erfc(-sinh(1))-1"),
+	Case("ErrorChartSymbolic","λ(u:ℝ).∫dx [0≤x≤u]·λ[erf(sinh(x))]","ℝ→ℝ","λ(u:ℝ). [0≤u]·erf(sinh(u))"),
+	Case("ErrorChartStrict","densityAtD((Λx.λ[erfc(1/x)]),0)","ℝ","(λ(x:ℝ). (λ[(erfc(x⁻¹))])//λ[x])((0:ℝ))"),
 	Case("PowerEndpointsIncreasing","∫dx [0≤x≤3]·λ[2^x]","ℝ","7"),
 	Case("PowerEndpointsDecreasing","∫dx [0≤x≤3]·λ[(1/2)^x]","ℝ","7/8"),
 	Case("PowerEndpointsReflected","∫dx [0≤x≤2]·λ[2^(-x)]","ℝ","3/4"),
@@ -5630,6 +5643,12 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="ErrorChartCorner"||c.name=="ErrorChartJumpDensity")
+			enforce(certificate.indexOf("Grid.ScalarChange.erf ")>=0,c.name);
+		if(c.name=="ErrorChartComplementMass"||c.name=="ErrorChartJumpAway")
+			enforce(certificate.indexOf("Grid.ScalarChange.erfc ")>=0,c.name);
+		if(c.name=="ErrorChartSymbolic"||c.name=="ErrorChartBothReverse")
+			enforce(certificate.indexOf("Grid.Directed.erf")>=0,c.name);
 		if(c.name.indexOf("ErrorCoordinate")==0){
 			if(c.name=="ErrorCoordinateMeasure"||c.name=="ErrorCoordinateWhole")
 				enforce(certificate.indexOf("Grid.Slope.erf ")>=0,c.name~" error function chain rule");
