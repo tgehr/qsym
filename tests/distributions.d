@@ -4032,6 +4032,14 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("ClassGuardNext","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n+1))),scaleD(1/4,f(0))))(5))","ℝ","1/2"),
+	Case("ClassGuardDouble","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(0<n,2*n))),scaleD(1/4,f(0))))(12)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
+	Case("ClassGuardSelf","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n))),scaleD(1/4,f(0))))(42))","ℝ","1/2"),
+	Case("ClassGuardFalseTerminal","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 0<n then addD(scaleD(1/4,f(0)),scaleD(1/2,f(guard(0<n,n+1)))) else δ((7:ℝ)))(8))","ℝ","1/2"),
+	Case("ClassGuardReal","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(0≤n,n^2))),scaleD(1/4,f((-1:ℝ)))))((0:ℝ)))","ℝ","1/2"),
+	Case("ClassGuardPartial","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≤0,2*n))),scaleD(1/4,f((1:ℝ)))))((-1:ℝ)))","ℝ","1/2"),
+	Case("ClassGuardMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0<n⁻¹ then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≤0,2*n))),scaleD(1/4,f((1:ℝ)))))((0:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("ClassGuardCrosses","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(guard(n≠0,n sub 1))),scaleD(1/4,f(0))))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1/2:ℝ),f(guard(n≠0,n sub 1))))[x]+(scaleD((1/4:ℝ),f(0)))[x])(9))[x]"),
 	Case("ClassTransitionNext","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(0))))(10000000))","ℝ","1/2"),
 	Case("ClassTransitionDouble","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(2*n)),scaleD(1/4,f(0))))(4)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
 	Case("ClassTransitionRealShift","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n<0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f((-1:ℝ)))))((0:ℝ)))","ℝ","1/2"),
@@ -4837,6 +4845,10 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="ObservedBranchBalanced"||c.name=="ObservedBranchBind"||c.name=="ObservedBranchBothParameters")
 			enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name);
+		if(c.name.indexOf("ClassGuard")==0){
+			bool certified=certificate.indexOf("Distribution.Atomic.classify_guard_on_retry ")>=0;
+			enforce(certified==(c.name!="ClassGuardCrosses"),c.name~" guard on the live retry");
+		}
 		if(c.name.indexOf("ClassTransition")==0){
 			bool rejected=c.name=="ClassTransitionLosesClass"||c.name=="ClassTransitionMissingStep";
 			enforce((certificate.indexOf("Distribution.Atomic.functionValue_classified_calls ")>=0)!=rejected,c.name~" retry class");

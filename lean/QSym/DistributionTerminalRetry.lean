@@ -333,6 +333,17 @@ theorem class_preserved_on_retry (stop : Bool) (test after : Option Bool)
   subst test
   cases stop <;> exact check
 
+/-- A partial successor has the same class as its unguarded value if the
+guard is true on the live branch. The certificate remains partial wherever
+the classifier itself is missing. -/
+theorem classify_guard_on_retry (stop : Bool) (p c : Option Bool) (v : Option ι) (test : ι → Option Bool)
+    (admitted : (if stop then Binding.conditionalValue p (some true) c
+      else Binding.conditionalValue p c (some true)) = p.bind (fun _ => some true))
+    (live : p = some (!stop)) : (Binding.guardValue c v).bind test = v.bind test := by
+  have present : c = some true := by subst p; cases stop <;> exact admitted
+  rw [present]
+  rfl
+
 /-- Quotient a branching program by a partial Boolean classifier. The two
 successor classes need to be certified only on the live branch. -/
 theorem functionValue_classified_calls (stop first sr se : Bool) (test : ι → Option Bool)
