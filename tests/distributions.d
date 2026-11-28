@@ -4407,6 +4407,26 @@ private Case[] cases(){
 	Case("InactiveGraphCosh","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).cosh(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
 	Case("InactiveGraphAtan","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).atan(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
 	Case("InactiveGraphAsinh","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).asinh(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("OutputGuardNegative","densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x),λ(x:ℝ).sin(x)),-1/2)","ℝ","0"),
+	Case("OutputGuardZero","densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x),λ(x:ℝ).sin(x)),0)","ℝ","0"),
+	Case("OutputGuardPositive","densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x),λ(x:ℝ).sin(x)),1/2)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1))[x])//λ[x])((1/2:ℝ))"),
+	Case("OutputGuardSymbolic","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x),λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [0<y]·((∫dx λ[x]·δ(sin(x))[y])//λ[y])"),
+	Case("OutputGuardClosed","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).-1/2≤sin(x)∧sin(x)≤1/2,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [-1/2≤y∧y≤1/2]·((∫dx λ[x]·δ(sin(x))[y])//λ[y])"),
+	Case("OutputGuardBoolean","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).cos(x)<0∨1/2<cos(x),λ(x:ℝ).cos(x)),y)","ℝ→ℝ","λ(y:ℝ). [y<0∨1/2<y]·((∫dx λ[x]·δ(cos(x))[y])//λ[y])"),
+	Case("OutputGuardFalseAtCritical","densityAtD(pushforwardOnD(λ(x:ℝ).cos(x)<1,λ(x:ℝ).cos(x)),1)","ℝ","0"),
+	Case("OutputGuardNested","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).cos(sin(x))<1/2,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [cos(y)<1/2]·((∫dx λ[x]·δ(sin(x))[y])//λ[y])"),
+	Case("OutputGuardUnsigned","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).abs(x)<1,λ(x:ℝ).abs(x)),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ(abs(x))[y]·[-1<x∧x<1])//λ[y]"),
+	Case("OutputGuardPolynomial","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).sin(x^3+x)<1/2,λ(x:ℝ).x^3+x),y)","ℝ→ℝ","λ(y:ℝ). [sin(y)<1/2]·((∫dx λ[x]·δ(x^3+x)[y])//λ[y])"),
+	Case("OutputGuardHoleGuard","densityAtD(pushforwardOnD(λ(x:ℝ).0<1/sin(x),λ(x:ℝ).sin(x)),0)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(sin(x1))[x]·[guard(sin(x1)≠0,0<sin(x1))])//λ[x])((0:ℝ))"),
+	Case("OutputGuardAwayFromHole","densityAtD(pushforwardOnD(λ(x:ℝ).0<1/sin(x),λ(x:ℝ).sin(x)),-1/2)","ℝ","0"),
+	Case("OutputGuardMissingTarget","densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x),λ(x:ℝ).sin(x)),undefined(ℝ))","ℝ","undefined(ℝ)"),
+	Case("OutputGuardNotThrough","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x<1,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ(sin(x))[y]·[x<1])//λ[y]"),
+	Case("OutputGuardPartlyThrough","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).0<sin(x)∧x<1,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)∧x<1])//λ[y]"),
+	Case("OutputGuardMissingMap","densityAtD(pushforwardOnD(λ(x:ℝ).1/x<1,λ(x:ℝ).1/x),2)","ℝ","undefined(ℝ)"),
+	Case("OutputGuardExcludedSparse","densityAtD(pushforwardOnD(λ(x:ℝ).x=0,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","1/2"),
+	Case("OutputGuardSameTwice","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).sin(x)*sin(x)<1/2,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). [-1/2·sqrt(2)<y∧y<1/2·sqrt(2)]·((∫dx λ[x]·δ(sin(x))[y])//λ[y])"),
+	Case("OutputGuardWholeFibre","(maskedGraphD(λ(x:ℝ).0<sin(x),λ(x:ℝ).sin(x)))(0)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). 0<sin(x),λ(x:ℝ). sin(x))((0:ℝ)))[x]"),
+	Case("OutputGuardSurface","(λ(y:ℝ).(∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)])//λ[y])(-1/2)","ℝ","0"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -5624,6 +5644,8 @@ private void run(string directory){
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
 		if(c.name=="InactiveGraphSine"||c.name=="InactiveGraphConstant"||c.name=="InactiveGraphSymbolic"||c.name=="InactiveGraphPartialMap"||c.name=="InactiveGraphUnknownMap"||c.name=="InactiveGraphDisintegrated")
 			enforce((certificate.indexOf("GraphFibre.densityFalse ")>=0)==(c.name=="InactiveGraphSine"||c.name=="InactiveGraphConstant"||c.name=="InactiveGraphSymbolic"),c.name);
+		if(c.name=="OutputGuardNegative"||c.name=="OutputGuardFalseAtCritical"||c.name=="OutputGuardSymbolic"||c.name=="OutputGuardHoleGuard"||c.name=="OutputGuardNotThrough"||c.name=="OutputGuardMissingMap")
+			enforce((certificate.indexOf("GraphFibre.densityOutputGuard ")>=0)==(c.name=="OutputGuardNegative"||c.name=="OutputGuardFalseAtCritical"||c.name=="OutputGuardSymbolic"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")
