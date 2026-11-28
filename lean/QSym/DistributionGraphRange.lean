@@ -14,6 +14,57 @@ theorem absentArgument (f : Option α → Option β) (absent : f none = none)
   | none => exact absent
   | some x => exact present x
 
+private theorem observeIdentity (w : ℝ → Option ℝ) (y : ℝ) :
+    (fibreOn {x | w x ≠ some 0} id y).bind (fun atoms => observe atoms w) = w y := by
+  by_cases h : w y = some 0
+  · have miss : y ∉ id '' {x | w x ≠ some 0} := by simpa using h
+    rw [fibreOn_of_notMem_image miss, h]; rfl
+  · have inj : InjOn id {x | w x ≠ some 0} := fun _ _ _ _ eq => eq
+    rw [show fibreOn {x | w x ≠ some 0} id y = _ from
+      fibreOn_of_injOn inj h (hasStrictDerivAt_id y) one_ne_zero]
+    simp [observe, Value.add_zero_right, Value.mul_one_left]
+
+/-- Pointwise density uses the active inverse fibre even for the identity coordinate. -/
+theorem activeObservation (w : ℝ → Option ℝ) (f : ℝ → ℝ) (meas : Measurable f) (y : ℝ) :
+    densityAt (inLebesgueCoordinates (.density w (fun x => some (f x)))) y =
+      (fibreOn {x | w x ≠ some 0} f y).bind (fun atoms => observe atoms w) := by
+  rw [coordinates_density]
+  by_cases identity : (fun x => some (f x)) = some
+  · have eq : f = id := funext fun t => Option.some.inj (congrFun identity t)
+    rw [identity, densityAt_density, eq, observeIdentity]
+  simp only [densityAt, realFibre, identity, if_false, RealDensityFibre.density, chartDensity,
+    Option.getD_some, Value.Defined, Option.some.injEq, exists_eq', implies_true, meas, and_self, if_true]
+
+/-- A pointwise density is zero if every preimage at the requested target is
+excluded by its source weight. No regularity at the excluded points is needed. -/
+theorem densityInactive (p : ℝ → Option Bool) (f : ℝ → Option ℝ) (q : Option ℝ)
+    (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)
+    (inactive : ∀ x y, q = some y → f x = some y → p x = some false) :
+    densityAtValue (realPushforwardOnValue (some p) (some f)) q =
+      q.bind fun _ => some ((0 : ℤ) : ℝ) := by
+  cases q with
+  | none => rfl
+  | some y =>
+    let g := fun x => (f x).getD 0
+    have rep (x : ℝ) : f x = some (g x) := by
+      obtain ⟨v,h⟩ := total x
+      simp [g,h]
+    let w := fun x => Value.mask (p x) (some (1 : ℝ))
+    rw [funext rep]
+    change densityAt (inLebesgueCoordinates (.density w (fun x => some (g x)))) y = _
+    rw [activeObservation _ _ borel.val]
+    have miss : y ∉ g '' {x | w x ≠ some 0} := by
+      rintro ⟨x,hx,eq⟩
+      have h := inactive x y rfl ((rep x).trans (congrArg some eq))
+      exact hx (by simp [w, h, Value.mask])
+    rw [fibreOn_of_notMem_image miss]
+    simp [observe]
+
+theorem densityFalse (f : ℝ → Option ℝ) (q : Option ℝ) (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f) :
+    densityAtValue (realPushforwardOnValue (some fun _ => some false) (some f)) q =
+      q.bind fun _ => some ((0 : ℤ) : ℝ) :=
+  densityInactive _ f q total borel (fun _ _ _ _ => rfl)
+
 /-- A target outside a total measurable output has an empty regular fibre, even if the
 source predicate is partial. An absent predicate or query still propagates. -/
 theorem densityOutside (p : Option (ℝ → Option Bool)) (f : ℝ → Option ℝ) (q : Option ℝ)
@@ -21,22 +72,9 @@ theorem densityOutside (p : Option (ℝ → Option Bool)) (f : ℝ → Option �
     (outside : ∀ x y, q = some y → f x ≠ some y) :
     densityAtValue (realPushforwardOnValue p (some f)) q =
       p.bind fun _ => q.bind fun _ => some ((0 : ℤ) : ℝ) := by
-  classical
-  rcases p with _ | p
-  · rfl
-  rcases q with _ | y
-  · rfl
-  simp only [Option.some_bind, Int.cast_zero]
-  let w := fun x => Value.mask (p x) (some (1 : ℝ))
-  change densityAt (inLebesgueCoordinates (.density w f)) y = some 0
-  rw [congrFun (coordinates_density _) y]
-  have different : f ≠ some := fun eq => outside y y rfl (congrFun eq y)
-  have empty : y ∉ (fun x => (f x).getD 0) '' {x | w x ≠ some 0} := by
-    rintro ⟨x, _, hy⟩
-    obtain ⟨t, ht⟩ := total x
-    exact outside x y rfl (ht.trans (congrArg some (by simpa [ht] using hy)))
-  simp [densityAt, realFibre, different, RealDensityFibre.density, chartDensity,
-    total, borel.val, fibreOn_of_notMem_image empty, observe]
+  cases p with
+  | none => rfl
+  | some p => exact densityInactive p f q total borel (fun x y hq hf => (outside x y hq hf).elim)
 
 theorem densityOutsideDifference (p : Option (ℝ → Option Bool)) (f : ℝ → Option ℝ) (q : Option ℝ)
     (total : ∀ x, Value.Defined (f x)) (borel : BorelReal f)

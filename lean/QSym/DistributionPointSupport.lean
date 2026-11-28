@@ -4,27 +4,6 @@ noncomputable section
 namespace QSym.Distribution.GraphFibre
 open Set MeasureTheory StepSource
 
-private theorem observeIdentity (w : ℝ → Option ℝ) (y : ℝ) :
-    (fibreOn {x | w x ≠ some 0} id y).bind (fun atoms => observe atoms w) = w y := by
-  by_cases h : w y = some 0
-  · have miss : y ∉ id '' {x | w x ≠ some 0} := by simpa using h
-    rw [fibreOn_of_notMem_image miss, h]; rfl
-  · have inj : InjOn id {x | w x ≠ some 0} := fun _ _ _ _ eq => eq
-    rw [show fibreOn {x | w x ≠ some 0} id y = _ from
-      fibreOn_of_injOn inj h (hasStrictDerivAt_id y) one_ne_zero]
-    simp [observe, Value.add_zero_right, Value.mul_one_left]
-
-/-- Pointwise density uses the active inverse fibre even for the identity coordinate. -/
-theorem activeObservation (w : ℝ → Option ℝ) (f : ℝ → ℝ) (meas : Measurable f) (y : ℝ) :
-    densityAt (inLebesgueCoordinates (.density w (fun x => some (f x)))) y =
-      (fibreOn {x | w x ≠ some 0} f y).bind (fun atoms => observe atoms w) := by
-  rw [coordinates_density]
-  by_cases identity : (fun x => some (f x)) = some
-  · have eq : f = id := funext fun t => Option.some.inj (congrFun identity t)
-    rw [identity, densityAt_density, eq, observeIdentity]
-  simp only [densityAt, realFibre, identity, if_false, RealDensityFibre.density, chartDensity,
-    Option.getD_some, Value.Defined, Option.some.injEq, exists_eq', implies_true, meas, and_self, if_true]
-
 namespace PointSupport
 
 def At (a : ℚ) (p : ℝ → Option Bool) : Prop := ∀ x : ℝ, x ≠ (a : ℝ) → p x = some false

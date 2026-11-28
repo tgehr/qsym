@@ -1,4 +1,4 @@
-import QSym.Value
+import QSym.Functions
 
 noncomputable section
 namespace QSym.Distribution
@@ -54,6 +54,12 @@ theorem map (k : ℝ → ℝ) (hk : Measurable k) (hf : BorelReal f) :
       funext x; cases h : f x <;> simp [h, Value.Defined, Set.indicator]
     rw [eq]
     exact (hk.comp hf.val).indicator hf.domain
+
+theorem totalApply (g : Function1 ℝ ℝ) (total : ∀ x, g.domain x) (meas : Measurable g.value)
+    (hf : BorelReal f) : BorelReal (fun x => g.apply (f x)) := by
+  convert hf.map g.value meas using 1
+  funext x
+  cases h : f x <;> simp [Function1.apply, h, total]
 
 theorem pow (n : ℕ) (hf : BorelReal f) : BorelReal (fun x => (f x).map (· ^ n)) :=
   hf.map _ (by fun_prop)

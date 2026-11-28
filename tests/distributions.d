@@ -4385,6 +4385,28 @@ private Case[] cases(){
 	Case("NonzeroDensityAtomKept","densityAtD(scaleD(-2,δ((0:ℝ))),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartCritical","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),0)","ℝ","undefined(ℝ)"),
 	Case("NonzeroDensityChartRegular","densityAtD(scaleD(-2,pushforwardOnD(λ(z:ℝ).true,λ(z:ℝ).z²)),4)","ℝ","-1"),
+	Case("InactiveGraphSine","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).sin(x)),0)","ℝ","0"),
+	Case("InactiveGraphConstant","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).(3:ℝ)),3)","ℝ","0"),
+	Case("InactiveGraphCubic","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","0"),
+	Case("InactiveGraphInfinitePreimage","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).cos(x)),1)","ℝ","0"),
+	Case("InactiveGraphUnsmooth","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).abs(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("InactiveGraphStep","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).[0<x]·(1:ℝ)),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ([0<x])[y]·[false])//λ[y]"),
+	Case("InactiveGraphSymbolic","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).sin(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("InactiveGraphPartialMap","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).1/x),0)","ℝ","undefined(ℝ)"),
+	Case("InactiveGraphMissing","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).undefined(ℝ)),1)","ℝ","undefined(ℝ)"),
+	Case("InactiveGraphMissingQuery","densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).sin(x)),undefined(ℝ))","ℝ","undefined(ℝ)"),
+	Case("InactiveGraphContradiction","densityAtD(pushforwardOnD(λ(x:ℝ).x<1∧2<x,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","0"),
+	Case("InactiveGraphUnknownMap","λ(f:ℝ→ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,f),0)","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). (λ(x:ℝ). ((pushforwardOnD(λ(x:ℝ). false,f))[x])//λ[x])((0:ℝ))"),
+	Case("InactiveGraphActive","densityAtD(pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1·(x1^2-2)+4)[x])//λ[x])((4:ℝ))"),
+	Case("InactiveGraphGuardHole","densityAtD(pushforwardOnD(λ(x:ℝ).undefined(𝔹),λ(x:ℝ).x*(x^2-2)+4),4)","ℝ","(λ(x:ℝ). (∫dx1 λ[x1]·δ(x1·(x1^2-2)+4)[x]·[undefined(𝔹)])//λ[x])((4:ℝ))"),
+	Case("InactiveGraphDisintegrated","(maskedGraphD(λ(x:ℝ).false,λ(x:ℝ).(3:ℝ)))(3)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). false,λ(x:ℝ). (3:ℝ))((3:ℝ)))[x]"),
+	Case("InactiveGraphHalf","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).cos(x)+abs(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("InactiveGraphShiftedSource","(λ(y:ℝ).(∫dx [false]·λ[x]·δ(sin(x))[y])//λ[y])(0)","ℝ","0"),
+	Case("InactiveGraphExp","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).exp(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("InactiveGraphSinh","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).sinh(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("InactiveGraphCosh","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).cosh(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("InactiveGraphAtan","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).atan(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("InactiveGraphAsinh","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).false,λ(x:ℝ).asinh(x)),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -5600,6 +5622,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="NonzeroDensityGuarded"||c.name=="NonzeroDensityExponential"||c.name=="NonzeroDensityReciprocal")
 			enforce(certificate.indexOf("RealDensityFibre.density_scale_source ")>=0,c.name);
+		if(c.name=="InactiveGraphSine"||c.name=="InactiveGraphConstant"||c.name=="InactiveGraphSymbolic"||c.name=="InactiveGraphPartialMap"||c.name=="InactiveGraphUnknownMap"||c.name=="InactiveGraphDisintegrated")
+			enforce((certificate.indexOf("GraphFibre.densityFalse ")>=0)==(c.name=="InactiveGraphSine"||c.name=="InactiveGraphConstant"||c.name=="InactiveGraphSymbolic"),c.name);
 		if(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"||c.name=="PointMassRightOnly"||c.name=="PointMassTwoPoints")
 			enforce((certificate.indexOf("PointSupport.maskedMass ")>=0)==(c.name=="PointMassOpaque"||c.name=="PointMassIntegralDist"),c.name);
 		if(c.name=="GraphSourceMassFunction"||c.name=="GraphSourceMassBoth"||c.name=="GraphSourceMassMeasure")
