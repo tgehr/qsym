@@ -4039,6 +4039,15 @@ private Case[] cases(){
 	Case("LiteralBindingReal","(λ(x:ℝ).δ(x*(1/7)))((14:ℝ))","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("LiteralBindingComplex","(λ(x:ℂ).δ(x*(1+ⅈ)))(1-ⅈ)","Distribution(ℂ)","δ((2:ℂ))"),
 	Case("LiteralBindingComparison","(λ(x:ℤ).δ(x≤-1))((-3:ℤ))","Distribution(𝔹)","δ(true)"),
+	Case("LiveSampleValue","(μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)) else addD(scaleD(1/2,f((¬get(n,0),false))),scaleD(1/4,f((get(n,1),true)))))((true,false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(2)[x]"),
+	Case("LiveSampleReversed","(μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)) else addD(scaleD(1/4,f((get(n,1),true))),scaleD(1/2,f((¬get(n,0),false)))))((false,false))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(2)[x]"),
+	Case("LiveSampleOpposite","(μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then addD(scaleD(1/2,f((¬get(n,0),true))),scaleD(1/4,f((get(n,1),false)))) else if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)))((true,true))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]"),
+	Case("LiveSampleMass","massD((μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)) else addD(scaleD(1/2,f((¬get(n,0),false))),scaleD(1/4,f((get(n,1),true)))))((true,false)))","ℝ","1/2"),
+	Case("LiveSampleMoment","massD(weightD(λ(r:ℝ).r,(μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)) else addD(scaleD(1/2,f((¬get(n,0),false))),scaleD(1/4,f((get(n,1),true)))))((true,false))))","ℝ","1"),
+	Case("LiveSampleOppositeMoment","massD(weightD(λ(r:ℝ).r,(μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then addD(scaleD(1/2,f((¬get(n,0),true))),scaleD(1/4,f((get(n,1),false)))) else if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)))((true,true))))","ℝ","1/2"),
+	Case("LiveSampleOwnTrue","(μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)) else addD(scaleD(1/2,f((¬get(n,0),false))),scaleD(1/4,f((get(n,1),true)))))((true,true))","Distribution(ℝ)","δ((1:ℝ))"),
+	Case("LiveSampleOwnFalse","(μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)) else addD(scaleD(1/2,f((¬get(n,0),false))),scaleD(1/4,f((get(n,1),true)))))((false,true))","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("LiveSampleOppositeOwn","(μ(f:𝔹×𝔹→Distribution(ℝ)).λ(n:𝔹×𝔹).if get(n,1) then addD(scaleD(1/2,f((¬get(n,0),true))),scaleD(1/4,f((get(n,1),false)))) else if get(n,0) then δ((1:ℝ)) else δ((2:ℝ)))((false,false))","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("GuardSelectSame","λ(p:𝔹).guard(p,if p then δ((3:ℝ)) else δ((7:ℝ)))","𝔹→Distribution(ℝ)","λ(p:{p:𝔹 | p}). δ((3:ℝ))"),
 	Case("GuardSelectOppositeGuard","λ(p:𝔹).guard(¬p,if p then δ((3:ℝ)) else δ((7:ℝ)))","𝔹→Distribution(ℝ)","λ(p:{p:𝔹 | ¬p}). δ((7:ℝ))"),
 	Case("GuardSelectOppositeTest","λ(p:𝔹).guard(p,if ¬p then δ((3:ℝ)) else δ((7:ℝ)))","𝔹→Distribution(ℝ)","λ(p:{p:𝔹 | p}). δ((7:ℝ))"),
@@ -5001,6 +5010,8 @@ private void run(string directory){
 			enforce(certificate.indexOf(":= .massAdd ")>=0&&certificate.indexOf(":= .massScale ")>=0,c.name~" structural mass certificates");
 		if(c.name=="BranchTreeDepth24")
 			enforce(certificate.indexOf(".scalarSimplify ")<0&&certificate.indexOf("Numeric.check_eq ξ ")>=0,c.name~" compact finite arithmetic");
+		if(c.name.indexOf("LiveSample")==0)
+			enforce(certificate.indexOf("Distribution.Atomic.value_agreement_on_retry ")>=0,c.name~" return selected on the live class");
 		if(c.name.indexOf("GuardSelect")==0){
 			bool selected=c.name=="GuardSelectSame"||c.name=="GuardSelectOppositeGuard"||c.name=="GuardSelectOppositeTest"||c.name=="GuardSelectPartialTest";
 			enforce((certificate.indexOf("Binding.guard_conditional_selected ")>=0)==selected,c.name~" selected guarded branch");
