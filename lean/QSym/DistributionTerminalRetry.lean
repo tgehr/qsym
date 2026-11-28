@@ -688,6 +688,13 @@ def retryCountdownTest (stop : Bool) (n : ℕ) : Option Bool :=
   let nonzero := Functions.nonzeroZ.apply (Functions.castNZ.apply (some n))
   if stop then Value.not nonzero else nonzero
 
+private theorem retryCountdownTest_zero (stop : Bool) : retryCountdownTest stop 0 = some stop := by
+  cases stop <;> simp [retryCountdownTest,Functions.castNZ,Functions.nonzeroZ,Function1.apply,Value.not]
+
+private theorem retryCountdownTest_succ (stop : Bool) (n : ℕ) : retryCountdownTest stop (n+1) = some (!stop) := by
+  have nz : (n : ℤ)+1 ≠ 0 := by omega
+  cases stop <;> simp [retryCountdownTest,Functions.castNZ,Functions.nonzeroZ,Function1.apply,Value.not,nz]
+
 theorem functionValue_countdown_retry (stop first : Bool) (seed : ℕ → Option (D α))
     (rate weight gain zero : Option ℝ) (r q c : ℚ) (r0 : 0 ≤ r) (r1 : r < 1) (q0 : 0 ≤ q)
     (hc : c = (1-r)⁻¹*q) (hr : rate = some (r : ℝ)) (hq : weight = some (q : ℝ))
@@ -707,11 +714,8 @@ theorem functionValue_countdown_retry (stop first : Bool) (seed : ℕ → Option
   rw [functionValue_program p _ (fun k => congrArg some (funext fun n => (source k n).trans (rows k n).symm))]
   congr 1
   funext n
-  have test0 : retryCountdownTest stop 0 = some stop := by
-    cases stop <;> simp [retryCountdownTest,Functions.castNZ,Functions.nonzeroZ,Function1.apply,Value.not]
-  have testS (x : ℕ) : retryCountdownTest stop (x+1) = some (!stop) := by
-    have nz : (x : ℤ)+1 ≠ 0 := by omega
-    cases stop <;> simp [retryCountdownTest,Functions.castNZ,Functions.nonzeroZ,Function1.apply,Value.not,nz]
+  have test0 := retryCountdownTest_zero stop
+  have testS := retryCountdownTest_succ stop
   have done (k) : p.eval k 0 = seed 0 := by
     rw [rows,test0]; cases stop <;> rfl
   have step (k x) : p.eval k (x+1) = affineRow first (scaleValue (some (q : ℝ)) (k x)) (some (r : ℝ)) (k (x+1)) := by
@@ -723,5 +727,37 @@ theorem functionValue_countdown_retry (stop first : Bool) (seed : ℕ → Option
     rw [retryCountdown_value p first (seed 0) (by exact_mod_cast r0) (by exact_mod_cast r1)
       (by exact_mod_cast q0) (gain := (c : ℝ)) (by exact_mod_cast hc) adm done step,testS]
     cases stop <;> simp [Binding.conditionalValue,Function2.apply,Functions.powRN]
+
+/-- A scalar observer sees the same exit gain at the terminal state and on
+every retrying row. The identity holds for signed tests and missing inputs. -/
+theorem Observation.countdown_retry {o : Option (D α) → Option ℝ} (h : Observation o)
+    (stop : Bool) (seed : ℕ → Option (D α)) (gain zero : Option ℝ) (c : ℚ)
+    (c0 : 0 ≤ c) (hg : gain = some (c : ℝ)) (hz : zero = some 0) (adm : Admissible (seed 0))
+    {f : Option (ℕ → Option (D α))} (closed : f = some (fun n =>
+      let v := retryValue zero (scaleValue (Functions.powRN.apply gain (some n)) (seed 0))
+      if stop then Binding.conditionalValue (retryCountdownTest stop n) (seed n) v
+      else Binding.conditionalValue (retryCountdownTest stop n) v (seed n))) (x : Option ℕ) :
+    o (f.bind (fun k => x.bind k)) = Value.mul (Functions.powRN.apply gain x) (o (seed 0)) := by
+  subst f gain zero
+  cases x with
+  | none => simp [h.missing,Function2.apply,Value.mul]
+  | some n =>
+    cases n with
+    | zero =>
+      have test := retryCountdownTest_zero stop
+      cases stop <;> cases hs : o (seed 0) <;>
+        simp [test,hs,Binding.conditionalValue,Functions.powRN,Function2.apply,Value.mul]
+    | succ n =>
+      have test := retryCountdownTest_succ stop n
+      let s := scaleValue (some ((c : ℝ)^(n+1))) (seed 0)
+      have nonneg : 0 ≤ (c : ℝ)^(n+1) := pow_nonneg (by exact_mod_cast c0) _
+      have ok : Admissible s := admissible_scale_lower false (fun v hv => Option.some.inj hv ▸ nonneg) adm
+      have evaluated := h.retry_real (r := 0) (le_refl _) zero_lt_one ok
+      have live : o (retryValue (some 0) s) = Value.mul (some ((c : ℝ)^(n+1))) (o (seed 0)) := by
+        rw [evaluated,h.scale,show (1-(0:ℝ))⁻¹ = 1 by norm_num]
+        have unit (v : Option ℝ) : Value.mul (some 1) v = v := by cases v <;> simp [Value.mul]
+        rw [unit]
+        exact h.scale _ _
+      cases stop <;> simpa [test,Binding.conditionalValue,Functions.powRN,Function2.apply,s] using live
 
 end QSym.Distribution.Atomic
