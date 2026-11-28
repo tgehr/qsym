@@ -551,6 +551,21 @@ private Case[] cases(){
 	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("PowerTailDecayAbove","lim[x→∞] (1/2)^x","ℝ","0"),
+	Case("PowerTailDecayBelow","lim[x→-∞] 2^x","ℝ","0"),
+	Case("PowerTailEvenAbove","lim[x→∞] (3/4)^(x^4)","ℝ","0"),
+	Case("PowerTailReciprocal","lim[x→∞] (2^x)⁻¹","ℝ","0"),
+	Case("PowerTailArc","lim[x→-∞] atan((1/2)^x)","ℝ","1/2·π"),
+	Case("PowerTailTanh","lim[x→∞] tanh(2^(x^2))","ℝ","1"),
+	Case("PowerTailNested","lim[x→∞] (1/2)^(2^x)","ℝ","0"),
+	Case("PowerTailNegated","lim[x→∞] (3/2)^(-exp(x))","ℝ","0"),
+	Case("PowerTailRightRay","∫dx [0≤x]·λ[(1/2)^x]","ℝ","1"),
+	Case("PowerTailLeftRay","∫dx [x≤2]·λ[2^x]","ℝ","4"),
+	Case("PowerTailOffsetRay","∫dx [0≤x]·λ[(1/2)^(3*x+2)]","ℝ","1/4"),
+	Case("PowerTailSymbolic","λ(u:ℝ).∫dx [u≤x]·λ[(1/2)^x]","ℝ→ℝ","λ(u:ℝ). (1/2)^u"),
+	Case("PowerTailGrowing","lim[x→∞] 2^x","ℝ","lim[x→∞] 2^x"),
+	Case("PowerTailOscillatory","lim[x→∞] (1/2)^sin(x)","ℝ","lim[x→∞] (1/2)^sin(x)"),
+	Case("PowerTailNonpositive","lim[x→∞] (-2)^x","ℝ","lim[x→∞] (-2)^x"),
 	Case("PowerTurnPeak","∫dx [-1≤x≤1]·λ[(1/2)^(x^2)]","ℝ","1"),
 	Case("PowerTurnFourth","∫dx [-1≤x≤1]·λ[3^(x^4)]","ℝ","4"),
 	Case("PowerTurnPositiveSide","∫dx [1≤x≤2]·λ[2^(x^2)]","ℝ","14"),
@@ -5683,6 +5698,12 @@ private void run(string directory){
 			if(c.name=="RealPowerCoordinateNonpositive"||c.name=="RealPowerCoordinateTouches"||c.name=="RealPowerCoordinatePole")
 				enforce(certificate.indexOf("Grid.Slope.rpow ")<0,c.name~" uncertified base");
 		}
+		if(c.name=="PowerTailDecayBelow"||c.name=="PowerTailSymbolic"||c.name=="PowerTailNested")
+			enforce(certificate.indexOf("Limit.Escapes.constRpowZero ")>=0,c.name);
+		if(c.name=="PowerTailArc"||c.name=="PowerTailNested")
+			enforce(certificate.indexOf("Limit.Escapes.constRpowInf ")>=0,c.name);
+		if(c.name=="PowerTailOscillatory"||c.name=="PowerTailNonpositive")
+			enforce(certificate.indexOf("Limit.Escapes.constRpow")<0,c.name);
 		if(c.name=="PowerEndpointsNonmonotone"||c.name=="PowerTurnSymbolic"||c.name=="PowerTurnRay"||c.name=="PowerTurnFraction")
 			enforce(certificate.indexOf("Grid.VariationChange.constRpowEvenPower ")>=0,c.name);
 		if(c.name=="PowerTurnHole"||c.name=="PowerTurnZeroBase")
