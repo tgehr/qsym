@@ -15539,13 +15539,14 @@ final class Bindings{
 		}
 		return visit(term);
 	}
-	private string massObserver(uint[] operations,bool countable){
+	private string massObserver(uint[] operations,bool countable,bool direct=false){
 		auto prefix="Distribution.Atomic."~(countable?"CountableObservation.":"Observation.");
+		auto evaluator=direct?".evalDirect":".eval";
 		string observer=prefix~"mass";
 		foreach(id;operations){
 			auto op=nodes[id]; bool weight=op.op==BoundOp.distributionWeight;
 			auto theorem=weight?"weight":types[op.type]==pool.distribution(scalarType(Sort.real_))?"realBind":"bind";
-			observer="("~prefix~theorem~" "~observer~" ("~name(weight?op.a:op.b)~".eval ξ ρ))";
+			observer="("~prefix~theorem~" "~observer~" ("~name(weight?op.a:op.b)~evaluator~" ξ ρ))";
 		}
 		return observer;
 	}
@@ -19102,10 +19103,10 @@ final class Bindings{
 			string sumZeroProof(){ auto sort=elementSort(types[n.type]); return sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":sort==Sort.real_?"AffineRecurrence.zeroR":sort==Sort.complex?"AffineRecurrence.zeroC":"rfl"; }
 			string sumRawZero(){ return "(n"~to!string(arena.number(Number(0),elementSort(types[n.type])).id)~".eval ξ)"; }
 			string[uint] scaleProofs;
-			string admissible(uint id){
+			string admissible(uint id,bool direct=false){
 				enum ns="Distribution.Atomic.";
 				alias q=SourceCertificates.q;
-				string ev(uint v){return " ("~name(v)~".eval ξ ρ)";}
+				string ev(uint v){return " ("~name(v)~(direct?".evalDirect":".eval")~" ξ ρ)";}
 				string number(uint v){return "(Numeric.calculate_sound ξ n"~to!string(nodes[v].data)~" "~q(arena.number(arena.at(nodes[v].data)).re)~" rfl)";}
 				enum yes=" (of_decide_eq_true rfl)";
 				auto v=nodes[id];
@@ -19113,18 +19114,18 @@ final class Bindings{
 					case BoundOp.bottom:return ns~"admissible_none";
 					case BoundOp.distributionZero:return ns~"admissible_zero";
 					case BoundOp.distributionDirac:return " ("~ns~"admissible_dirac"~ev(v.a)~")";
-					case BoundOp.distributionAdd:return " ("~ns~"admissible_add "~admissible(v.a)~" "~admissible(v.b)~")";
+					case BoundOp.distributionAdd:return " ("~ns~"admissible_add "~admissible(v.a,direct)~" "~admissible(v.b,direct)~")";
 					case BoundOp.distributionScale:{
 						Rational coefficient;
 						if(nonnegativeReal(v.a,coefficient))
-							return " ("~ns~"admissible_scale "~q(coefficient)~yes~" "~number(v.a)~" "~admissible(v.b)~")";
+							return " ("~ns~"admissible_scale "~q(coefficient)~yes~" "~number(v.a)~" "~admissible(v.b,direct)~")";
 						if(auto old=id in scaleProofs) return *old;
 						auto cert=new SourceCertificates("seed"~to!string(i)~"_"~to!string(id)~"_",v.a,true);
 						auto sign=(new CoordinateBounds(cert,true,false)).lower(v.a,0);
 						enforce(sign.sign!=CoordinateBounds.Sign.unknown,"missing sign certificate for atomic emission");
 						stepPrefix~=cert.declarations;
 						auto strict=sign.sign==CoordinateBounds.Sign.positive?"true":"false";
-						return scaleProofs[id]=" ("~ns~"admissible_scale_lower "~strict~" ("~sign.proof~" 0) "~admissible(v.b)~")";
+						return scaleProofs[id]=" ("~ns~"admissible_scale_lower "~strict~" ("~sign.proof~" 0) "~admissible(v.b,direct)~")";
 					}
 					default:throw new Exception("missing atomic seed certificate");
 				}
@@ -20411,11 +20412,11 @@ final class Bindings{
 				case BindingRule.distributionTerminalUnits:{
 					auto fn=at(nodes[n.a].a),target=at(nodes[nodes[p.to].a].a); TerminalRetry row; enforce(terminalRetry(fn,row));
 					auto fields=terminalFields(fn,row),unit=row.rate==uint.max?fields.rate:fields.weight;
-					string value(BoundTerm t){return " ("~name(t.id)~".eval ξ ρ)";}
-					string body(BoundTerm t){return " (fun k b => "~name(node(t).a)~".eval ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~
+					string value(BoundTerm t){return " ("~name(t.id)~".evalDirect ξ ρ)";}
+					string body(BoundTerm t){return " (fun k b => "~name(node(t).a)~".evalDirect ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~
 						"(Binding.Env.cons (a := "~leanType(type(t))~") (some k) ρ)))";}
 					string flag(bool b){return b?" true":" false";}
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_explicit_calls"~flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~
+					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_explicit_calls"~flag(row.stop)~flag(row.first)~flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~
 						value(fields.seed)~value(fields.rate)~value(fields.weight)~body(fn)~body(target)~" (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)"~
 						" (unit :="~value(unit)~") (fun _ => rfl) (Numeric.calculate_real_one ξ n"~to!string(node(unit).data)~" rfl))";
 					break;
@@ -20426,19 +20427,19 @@ final class Bindings{
 					if(observed) call=nodes[mass?observationInput(n.a,ops):n.a];
 					auto kernel=observed?nodes[call.a]:n,fn=at(nodes[kernel.a].a);
 					TerminalRetry row; enforce(terminalRetry(fn,row)); auto fields=terminalFields(fn,row);
-					string value(uint id){return " ("~name(id)~".eval ξ ρ)";}
+					string value(uint id){return " ("~name(id)~".evalDirect ξ ρ)";}
 					string rational(uint pr){return SourceCertificates.q(arena.number(arena.at(nodes[result.proofs[pr].to].data)).re);}
-					string checked(uint pr){return " ((Binding.Reduction.sound "~proofName(pr)~" ξ ρ).trans (Numeric.calculate_sound ξ n"~
+					string checked(uint pr){return " ((Binding.Reduction.soundDirect "~proofName(pr)~" ξ ρ).trans (Numeric.calculate_sound ξ n"~
 						to!string(nodes[result.proofs[pr].to].data)~" "~rational(pr)~" rfl))";}
 					auto law="functionValue_terminal_retry "; string numeric;
-					if(observed) law=mass?"CountableObservation.terminal_retry "~massObserver(ops,true)~" ":"density_terminal_retry"~value(n.b)~" ";
+					if(observed) law=mass?"CountableObservation.terminal_retry "~massObserver(ops,true,true)~" ":"density_terminal_retry"~value(n.b)~" ";
 					else{
 						enum yes=" (of_decide_eq_true rfl)";
 						numeric=" "~rational(p.left)~" "~rational(p.right)~yes~yes~yes~checked(p.left)~checked(p.right);
 					}
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic."~law~(row.stop?"true ":"false ")~(row.first?"true":"false")~
-						value(fields.seed.id)~value(fields.rate.id)~value(fields.weight.id)~numeric~" "~admissible(fields.seed.id)~
-						" (fun k b => "~name(node(fn).a)~".eval ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~
+					proof=".ofDirect (fun ξ ρ => Distribution.Atomic."~law~(row.stop?"true ":"false ")~(row.first?"true":"false")~
+						value(fields.seed.id)~value(fields.rate.id)~value(fields.weight.id)~numeric~" "~admissible(fields.seed.id,true)~
+						" (fun k b => "~name(node(fn).a)~".evalDirect ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~
 						"(Binding.Env.cons (a := "~leanType(type(fn))~") (some k) ρ))) (fun _ => rfl) (fun _ => rfl)"~
 						(observed?value(call.b):"")~")";
 					break;
