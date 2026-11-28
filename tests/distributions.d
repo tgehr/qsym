@@ -4032,6 +4032,15 @@ private Case[] cases(){
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailValueAtSix","(λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ))(6)","ℚ","1/6"),
 	Case("NatTailZeroWeightAtZero","(λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
+	Case("ClosedBranchBareMass","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(f(8),f(9)))(1234))","ℝ","0"),
+	Case("ClosedBranchBareValue","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(f(8),f(9)))(1234)","Distribution(ℝ)","Λ(x:ℝ). 0"),
+	Case("ClosedBranchTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(f(8),f(9)))(2)","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("ClosedBranchUnbounded","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(2,f(8)),scaleD(7,f(9))))(1234))","ℝ","0"),
+	Case("ClosedBranchMissingProbe","massD(weightD(λ(y:ℝ).undefined(ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(f(8),f(9)))(1234)))","ℝ","0"),
+	Case("ClosedBranchNegative","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(-1,f(8)),f(9)))(1234))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤2 then δ((n:ℝ))[x] else -((f(8))[x])+(f(9))[x])(1234))[x]"),
+	Case("ClosedBranchMissingRate","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(undefined(ℝ),f(8)),f(9)))(1234))","ℝ","undefined(ℝ)"),
+	Case("ClosedBranchTerminalMissingRate","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(undefined(ℝ),f(8)),f(9)))(2)","Distribution(ℝ)","δ((2:ℝ))"),
+	Case("ClosedBranchType","massD((μ(f:ℕ→Distribution(Type)).λ(n:ℕ).if n≤2 then δ(Distribution(ℝ)) else addD(f(8),f(9)))(1234))","ℝ","0"),
 	Case("CapturedPairLive","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(7)),scaleD(1/4,f(1))))(99)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]"),
 	Case("CapturedPairReversed","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/4,f(1)),scaleD(1/2,f(7))))(99)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]"),
 	Case("CapturedPairTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/4,f(1)),scaleD(1/2,f(7))))(2)","Distribution(ℝ)","δ((2:ℝ))"),
@@ -4039,7 +4048,7 @@ private Case[] cases(){
 	Case("CapturedPairConstantSeed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((3:ℝ)) else addD(scaleD(1/4,f(1)),scaleD(1/2,f(7))))(100))","ℝ","1/2"),
 	Case("CapturedPairFalseTerminal","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 2<n then addD(f(1),scaleD(1/2,f(5))) else δ((n:ℝ)))(9))","ℝ","2"),
 	Case("CapturedPairBothTerminal","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(0)),scaleD(1/4,f(1))))(9))","ℝ","3/4"),
-	Case("CapturedPairBothLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(8)),scaleD(1/4,f(9))))(9))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤2 then δ((n:ℝ))[x] else (scaleD((1/2:ℝ),f(8)))[x]+(scaleD((1/4:ℝ),f(9)))[x])(9))[x]"),
+	Case("CapturedPairBothLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(8)),scaleD(1/4,f(9))))(9))","ℝ","0"),
 	Case("CapturedPairMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(undefined(ℕ))),scaleD(1/4,f(1))))(9))","ℝ","undefined(ℝ)"),
 	Case("StateReturnTerminal","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(2)","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("StateReturnSampled","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(1))))(5)","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(1)[x]"),
@@ -4868,6 +4877,12 @@ private void run(string directory){
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="ObservedBranchBalanced"||c.name=="ObservedBranchBind"||c.name=="ObservedBranchBothParameters")
 			enforce(certificate.indexOf("CountableObservation.terminal_retry ")>=0,c.name);
+		if(c.name.indexOf("ClosedBranch")==0||c.name=="CapturedPairBothLive"){
+			bool finite=c.name=="ClosedBranchMissingRate"||c.name=="ClosedBranchTerminalMissingRate";
+			bool closed=certificate.indexOf("Distribution.Atomic.functionValue_closed_calls ")>=0;
+			enforce(closed==(!finite&&c.name!="ClosedBranchNegative"),c.name~" closed retry class");
+			if(finite) enforce(certificate.indexOf("Distribution.Atomic.functionValue_two_rounds ")>=0,c.name~" strict missing coefficient");
+		}
 		if(c.name.indexOf("CapturedPair")==0){
 			bool finite=c.name=="CapturedPairBothTerminal"||c.name=="CapturedPairMissing";
 			bool project=certificate.indexOf("Distribution.Atomic.functionValue_classified_")>=0;
