@@ -121,7 +121,16 @@ Example[] examples(){
 		Example("MaskPower","([p]*x)^3","[p]*x^3"),
 		Example("MaskPowerFactors","([p]*x)*([p]*x)","[p]*x^2"),
 		Example("MaskPowerScope","[q]*(([p]*x)*([p]*x))","[q∧p]*x^2"),
-		Example("MaskPowerComplement","([y≤t]*x)^2+[t<y]*x^2","x^2")
+		Example("MaskPowerComplement","([y≤t]*x)^2+[t<y]*x^2","x^2"),
+		// A disjunction with a comparison of a number with a sum of
+		// brackets. Under the disjunction as a fact, and under the condition
+		// of one bracket, that bracket is `[true]`; a context for such a
+		// guard asks nothing of the disjunction again.
+		Example("DisjunctBracketSum","[y<0∨1<[1<x]+[x<0]]","[y<0∨2≤[1<x]+[x<0]]"),
+		Example("DisjunctBracketSumAtLeast","[y<0∨1≤[1<x]+[x<0]]","[y<0∨(1<x∨x<0)]"),
+		Example("DisjunctBracketSumBelow","[y<0∨[1<x]+[x<0]<1]","[y<0∨x≤1∧0≤x]"),
+		Example("DisjunctBracketSumApart","[y<0∨1<[1<x]+[t<0]]","[y<0∨2≤[1<x]+[t<0]]"),
+		Example("DisjunctBracketSumThree","[y<0∨1<[1<x]+[x<0]+[x=0]]","[y<0∨2≤[1<x]+[x<0]+[x=0]]")
 	];
 }
 private Term deepSum(Arena a,uint count=512){
