@@ -22,6 +22,14 @@ private Case[] cases(){
 		Case("Factorial","(mu(f:Nat→Nat).lambda(n:Nat).if n=0 then 1 else n*f(n sub 1))(4)","24"),
 		Case("DeadDivergence","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n+1))(0)","1"),
 		Case("MaskedDivergence","(μ(f:ℕ→ℕ).λ(n:ℕ).[n≠0]*f(n+1))(0)","0"),
+		Case("Divergence","(μ(f:ℕ→ℕ).λ(n:ℕ).f(n+1))(0)","undefined(ℕ)"),
+		Case("DivergenceSum","(μ(f:ℕ→ℕ).λ(n:ℕ).f(n+1)+1)(0)","undefined(ℕ)"),
+		Case("DivergenceReal","(μ(f:ℕ→ℝ).λ(n:ℕ).exp(f(n+1)))(0)","undefined(ℝ)"),
+		Case("DivergenceTest","(μ(f:ℕ→ℕ).λ(n:ℕ).if f(n+1)=0 then 1 else 2)(0)","undefined(ℕ)"),
+		Case("DivergenceBoth","(μ(f:ℤ→ℤ).λ(n:ℤ).f(n-1)+f(n+1))(0)","undefined(ℤ)"),
+		Case("DivergenceFunction","μ(f:ℕ→ℕ).λ(n:ℕ).2*f(n+1)","λ(n:ℕ). undefined(ℕ)"),
+		Case("DivergenceDistribution","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(f(n+1),λ(x:ℝ).δ(x+1)))(0)","undefined(Distribution(ℝ))"),
+		Case("FlatConstant","μ(f:ℕ).0","0"),
 		Case("ConstantMask","(μ(f:ℕ→ℕ).λ(n:ℕ).[false]*f(n))(3)","0"),
 		Case("NestedCall","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(f(n sub 1)))(2)","0"),
 		Case("Sequence","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else seq(f(n sub 1),1))(2)","1"),
@@ -57,18 +65,18 @@ private void run(string directory=""){
 			enforce(n.output==r.reduction.output,c.name~" not a normal form");
 		}
 		auto again=s.run(a,output); enforce(s.format(a,again)==output,c.name~" round trip: "~output~" -> "~s.format(a,again));
-		if(directory.length) write(buildPath(directory,c.name~".lean"),s.exportCertificate(a,r));
+		auto code=s.exportCertificate(a,r);
+		import std.string:indexOf;
+		if(c.name.indexOf("Divergence")==0) enforce(code.indexOf("Recursion.fixed_nowhere")>=0,c.name);
+		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 	}
 }
 unittest{
 	run(); auto owner=Session.open(),a=owner.arena; FunctionSyntax s;
-	foreach(source;["μ(f:ℕ).0","μ(f:ℕ→ℕ).0","μ(f:ℕ→ℕ).λ(n:ℕ).if defined(f(n)) then 0 else 1",
+	foreach(source;["μ(f:ℕ→ℕ).0","μ(f:ℕ→ℕ).λ(n:ℕ).if defined(f(n)) then 0 else 1",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n∈domain(f) then 0 else 1","μ(f:(ℕ→ℕ)→ℕ).λ(g:ℕ→ℕ).0",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).(λ(x:ℕ).x)(f(n))"])
 		assertThrown(s.run(a,source));
-	auto source="(μ(f:ℕ→ℕ).λ(n:ℕ).f(n+1))(0)",r=s.run(a,source);
-	enforce(r.exhausted,"divergent recursion must stay unresolved");
-	enforce(!r.scalarOnly&&!r.lowered,"divergent recursion invented a value");
 }
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/recursion"; mkdirRecurse(directory); run(directory);
