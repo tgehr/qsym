@@ -128,4 +128,54 @@ theorem app_outside (p : Recursion.Program α β β) (d : Predicate α) (f : Opt
     rw [hx] at hc
     cases hc
 
+/-- One more application of the recursive body stays below the least fixed
+point: the body is monotone, and the least fixed point is its own image. -/
+theorem below_step (p : Recursion.Program α β β) (g : α → Option β)
+    (below : ∀ x v, g x = some v → FixedPoint.value p.functional x = some v) :
+    ∀ x v, p.eval g x = some v → FixedPoint.value p.functional x = some v := by
+  classical
+  intro x v hv
+  have hG : (fun y => Part.ofOption (g y)) ≤ FixedPoint.least p.functional := by
+    intro y w hw
+    have hy : g y = some w := Part.mem_ofOption.mp hw
+    have e := below y w hy
+    unfold FixedPoint.value at e
+    exact Part.toOption_eq_some_iff.mp e
+  have step : p.functional (fun y => Part.ofOption (g y)) ≤ FixedPoint.least p.functional :=
+    (p.functional.monotone hG).trans (FixedPoint.unfold p.functional).le
+  have e : (p.functional (fun y => Part.ofOption (g y)) x).toOption = p.eval g x := by
+    have c := p.toOption_continuous x (fun y => Part.ofOption (g y))
+    simp only [Recursion.toOption_ofOption] at c
+    simpa only [Recursion.Program.functional, OmegaCompletePartialOrder.ContinuousHom.flip_apply] using c
+  rw [hv] at e
+  have hl : v ∈ FixedPoint.least p.functional x := step x v (Part.toOption_eq_some_iff.mp e)
+  unfold FixedPoint.value
+  exact Part.toOption_eq_some_iff.mpr hl
+
+/-- A function below the least fixed point whose domain one more round of
+the domain predicate cannot extend is the least fixed point itself. -/
+theorem fixed_below_closed (p : Recursion.Program α β β) (f : (α → Option β) → Option (α → Option β))
+    (h : ∀ g, f g = some (fun x => p.eval g x)) (d : Predicate α)
+    (hd : ∀ g x, Value.Defined (p.eval g x) ↔ d.eval {y | Value.Defined (g y)} x)
+    (g : α → Option β) (below : ∀ x v, g x = some v → FixedPoint.value p.functional x = some v)
+    (closed : ∀ x, d.eval {y | Value.Defined (g y)} x → Value.Defined (g x)) :
+    Recursion.fixedValue (some f) = some g := by
+  have inside : {x | Value.Defined (FixedPoint.value p.functional x)} ⊆ {y | Value.Defined (g y)} := by
+    rw [least_domain p d hd]
+    exact d.hom.lfp_le closed
+  rw [Recursion.fixed_program p f h]
+  apply congrArg some
+  funext x
+  cases hv : FixedPoint.value p.functional x with
+  | none =>
+    cases hg : g x with
+    | none => rfl
+    | some w =>
+      rw [below x w hg] at hv
+      cases hv
+  | some v =>
+    obtain ⟨w, hw⟩ := inside (show Value.Defined (FixedPoint.value p.functional x) from ⟨v, hv⟩)
+    rw [below x w hw] at hv
+    rw [hw, hv]
+
 end QSym.SetFixed
