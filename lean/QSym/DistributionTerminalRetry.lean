@@ -895,4 +895,237 @@ theorem functionValue_stride_calls (stop first sr se : Bool) (seed : ℕ → Opt
       rw [prev,Option.some_bind,absent]
       exact branchMissingExit ..
 
+
+/-- A literal threshold test on a natural state. Every state at or below the
+threshold selects the terminal branch. -/
+def thresholdValue (stop : Bool) (b x : ℕ) : Bool := if x ≤ b then stop else !stop
+
+theorem threshold_le (b : ℕ) (c : Option ℕ) (hc : c = some b) (x : ℕ) :
+    Functions.leN.apply (some x) c = some (thresholdValue true b x) := by
+  subst hc
+  by_cases h : x ≤ b <;> simp [Function2.apply, Functions.leN, thresholdValue, h]
+
+theorem threshold_lt (b : ℕ) (c : Option ℕ) (hc : c = some (b+1)) (x : ℕ) :
+    Functions.ltN.apply (some x) c = some (thresholdValue true b x) := by
+  subst hc
+  by_cases h : x ≤ b <;> simp [Function2.apply, Functions.ltN, thresholdValue, h, Nat.lt_succ_iff]
+
+theorem threshold_gt (b : ℕ) (c : Option ℕ) (hc : c = some b) (x : ℕ) :
+    Functions.ltN.apply c (some x) = some (thresholdValue false b x) := by
+  subst hc
+  by_cases h : x ≤ b
+  · simp [Function2.apply, Functions.ltN, thresholdValue, h]
+  · simp [Function2.apply, Functions.ltN, thresholdValue, h, Nat.lt_of_not_le h]
+
+theorem threshold_ge (b : ℕ) (c : Option ℕ) (hc : c = some (b+1)) (x : ℕ) :
+    Functions.leN.apply c (some x) = some (thresholdValue false b x) := by
+  subst hc
+  by_cases h : x ≤ b
+  · simp [Function2.apply, Functions.leN, thresholdValue, h, Nat.lt_succ_of_le h]
+  · simp [Function2.apply, Functions.leN, thresholdValue, h, Nat.succ_le_of_lt (Nat.lt_of_not_le h)]
+
+/-- Literal thresholds. States at or below the threshold return their own seed
+without consulting the recursion. Every larger state counts down through the
+states above the threshold, so subtracting the threshold leaves an ordinary
+zero-based countdown that reads its terminal seed at the threshold. The rates,
+the seed and every missing input keep their partial semantics. -/
+theorem functionValue_threshold_calls (stop first sr se : Bool) (b : ℕ) (offset : Option ℕ) (hb : offset = some b)
+    (test : ℕ → Option Bool) (threshold : ∀ x, test x = some (thresholdValue stop b x))
+    (seed : Option ℕ → Option (D α)) (r w : Option ℝ) (f g : (ℕ → Option (D α)) → ℕ → Option (D α))
+    (source : ∀ k x, f k x = classifiedCalls stop first sr se (test x) (seed (some x)) r w (k x)
+      ((Functions.subN.apply (some x) (some 1)).bind k))
+    (target : ∀ k y, g k y = classifiedCalls stop first sr se (retryCountdownTest stop y)
+      (seed (Functions.addN.apply (some y) offset)) r w (k y) ((Functions.subN.apply (some y) (some 1)).bind k)) :
+    functionValue (some (fun k => some (f k))) = some (fun x => returnChoice stop (test x) (seed (some x))
+      ((functionValue (some (fun k => some (g k)))).bind (fun small => (Functions.subN.apply (some x) offset).bind small))) := by
+  subst offset
+  let p := classifiedProgram stop first sr se test some (fun x => Functions.subN.apply (some x) (some 1))
+    (fun x => seed (some x)) r w
+  let q := classifiedProgram stop first sr se (retryCountdownTest stop) some
+    (fun y => Functions.subN.apply (some y) (some 1)) (fun y => seed (Functions.addN.apply (some y) (some b))) r w
+  have pe (k x) := classifiedProgram_eval stop first sr se test some (fun x => Functions.subN.apply (some x) (some 1))
+    (fun x => seed (some x)) r w k x
+  have qe (k y) := classifiedProgram_eval stop first sr se (retryCountdownTest stop) some
+    (fun y => Functions.subN.apply (some y) (some 1)) (fun y => seed (Functions.addN.apply (some y) (some b))) r w k y
+  have left (k) : some (f k) = some (fun x => p.eval k x) :=
+    congrArg some (funext fun x => (source k x).trans (pe k x).symm)
+  have right (k) : some (g k) = some (fun y => q.eval k y) :=
+    congrArg some (funext fun y => (target k y).trans (qe k y).symm)
+  rw [functionValue_program p _ left, functionValue_program q _ right]
+  apply congrArg some
+  funext x
+  have shift (y : ℕ) : Functions.addN.apply (some y) (some b) = some (y+b) := by
+    simp [Function2.apply, Functions.addN]
+  have rows : ∀ k l, (∀ x y, x = y+b → k x = l y) → ∀ x y, x = y+b → p.eval k x = q.eval l y := by
+    intro k l related x y hxy
+    subst hxy
+    rw [pe, qe, threshold, shift]
+    cases y with
+    | zero =>
+      have low : thresholdValue stop b (0+b) = stop := by simp [thresholdValue]
+      rw [low, retryCountdownTest_zero, Nat.zero_add]
+      cases stop <;> rfl
+    | succ y =>
+      have high : thresholdValue stop b (y+1+b) = !stop := by
+        simp only [thresholdValue]; rw [if_neg (by omega)]
+      have pred : (Functions.subN.apply (some (y+1+b)) (some 1)).bind k =
+          (Functions.subN.apply (some (y+1)) (some 1)).bind l := by
+        have a : Functions.subN.apply (some (y+1+b)) (some 1) = some (y+b) := by
+          simp [Function2.apply, Functions.subN]; try omega
+        have c : Functions.subN.apply (some (y+1)) (some 1) = some y := by
+          simp [Function2.apply, Functions.subN]
+        rw [a, c, Option.some_bind, Option.some_bind]
+        exact related _ _ rfl
+      rw [high, retryCountdownTest_succ, Option.some_bind, Option.some_bind, related (y+1+b) (y+1) rfl, pred]
+  by_cases low : x ≤ b
+  · have done : ∀ k, p.eval k x = seed (some x) := by
+      intro k
+      rw [pe, threshold]
+      simp only [thresholdValue, if_pos low]
+      cases stop <;> rfl
+    rw [(ForwardTrace.stop done).value, threshold]
+    simp only [thresholdValue, if_pos low]
+    cases stop <;> rfl
+  · have split : x = (x-b)+b := by omega
+    have related := programValueAt_related p q (fun x y => x = y+b) rows split
+    have drop : Functions.subN.apply (some x) (some b) = some (x-b) := by
+      simp [Function2.apply, Functions.subN]; try omega
+    rw [related, threshold, drop]
+    simp only [thresholdValue, if_neg low, Option.some_bind]
+    cases stop <;> rfl
+
+
+/-- A literal equality test on a natural state. Only the state at the
+threshold takes the terminal branch. -/
+def offsetValue (stop : Bool) (b x : ℕ) : Bool := if x = b then stop else !stop
+
+private theorem nonzero_offset (b x : ℕ) (z : Option ℤ) (hz : z = some ((x : ℤ) - b)) :
+    Functions.nonzeroZ.apply z = some (!decide (x = b)) := by
+  subst hz
+  by_cases h : x = b
+  · subst h; simp [Function1.apply, Functions.nonzeroZ]
+  · have ne : (x : ℤ) - b ≠ 0 := by omega
+    simp [Function1.apply, Functions.nonzeroZ, ne, h]
+
+private theorem offset_choice (stop : Bool) (b x : ℕ) (z : Option ℤ) (hz : z = some ((x : ℤ) - b)) :
+    (if stop then Value.not (Functions.nonzeroZ.apply z) else Functions.nonzeroZ.apply z) =
+      some (offsetValue stop b x) := by
+  rw [nonzero_offset b x z hz]
+  by_cases h : x = b <;> cases stop <;> simp [offsetValue, h, Value.not]
+
+/-- The counter minus a literal, as in `n = b`. -/
+theorem offset_sub (stop : Bool) (b : ℕ) (c : Option ℤ) (hc : c = some (-(b : ℤ))) (x : ℕ) :
+    (if stop then Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply (some x)) c))
+      else Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply (some x)) c)) =
+      some (offsetValue stop b x) :=
+  offset_choice stop b x _ (by subst hc; simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ]; omega)
+
+/-- A literal minus the counter, as in `b = n`. -/
+theorem offset_rsub (stop : Bool) (b : ℕ) (c m : Option ℤ) (hc : c = some (b : ℤ)) (hm : m = some (-1)) (x : ℕ) :
+    (if stop then Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply c (Functions.mulZ.apply m (Functions.castNZ.apply (some x)))))
+      else Functions.nonzeroZ.apply (Functions.addZ.apply c (Functions.mulZ.apply m (Functions.castNZ.apply (some x))))) =
+      some (offsetValue stop b x) := by
+  have flip : Functions.addZ.apply c (Functions.mulZ.apply m (Functions.castNZ.apply (some x))) = some ((b : ℤ) - x) := by
+    subst hc hm; simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ, Functions.mulZ]; omega
+  have same : Functions.nonzeroZ.apply (some ((b : ℤ) - x)) = Functions.nonzeroZ.apply (some ((x : ℤ) - b)) := by
+    simp [Function1.apply, Functions.nonzeroZ, sub_eq_zero, eq_comm]
+  rw [flip, same]
+  exact offset_choice stop b x _ rfl
+
+private theorem offset_miss_stages (b : ℕ) (p : Recursion.Program ℕ (D α) (D α))
+    (bottom : ∀ k, p.eval k 0 = none ∨ b = 0)
+    (down : ∀ k x, x+1 < b → k x = none → p.eval k (x+1) = none) (x : ℕ) (low : x < b) :
+    ∃ n, ∀ k, (fun g i => p.eval g i)^[n] k x = none := by
+  induction x with
+  | zero => exact ⟨1, fun k => (bottom k).resolve_right (by omega)⟩
+  | succ x ih =>
+    obtain ⟨n, hn⟩ := ih (by omega)
+    exact ⟨n+1, fun k => by rw [Function.iterate_succ_apply']; exact down _ x low (hn k)⟩
+
+/-- Literal equality tests. The threshold state returns its seed and every
+larger state counts down to it, while every smaller state underflows after
+finitely many steps without reaching a return. -/
+theorem functionValue_offset_calls (stop first sr se : Bool) (b : ℕ) (offset : Option ℕ) (hb : offset = some b)
+    (test : ℕ → Option Bool) (exact : ∀ x, test x = some (offsetValue stop b x))
+    (seed : Option ℕ → Option (D α)) (r w : Option ℝ) (f g : (ℕ → Option (D α)) → ℕ → Option (D α))
+    (source : ∀ k x, f k x = classifiedCalls stop first sr se (test x) (seed (some x)) r w (k x)
+      ((Functions.subN.apply (some x) (some 1)).bind k))
+    (target : ∀ k y, g k y = classifiedCalls stop first sr se (retryCountdownTest stop y)
+      (seed (Functions.addN.apply (some y) offset)) r w (k y) ((Functions.subN.apply (some y) (some 1)).bind k)) :
+    functionValue (some (fun k => some (f k))) = some (fun x =>
+      (functionValue (some (fun k => some (g k)))).bind (fun small => (Functions.subN.apply (some x) offset).bind small)) := by
+  subst offset
+  let p := classifiedProgram stop first sr se test some (fun x => Functions.subN.apply (some x) (some 1))
+    (fun x => seed (some x)) r w
+  let q := classifiedProgram stop first sr se (retryCountdownTest stop) some
+    (fun y => Functions.subN.apply (some y) (some 1)) (fun y => seed (Functions.addN.apply (some y) (some b))) r w
+  have pe (k x) := classifiedProgram_eval stop first sr se test some (fun x => Functions.subN.apply (some x) (some 1))
+    (fun x => seed (some x)) r w k x
+  have qe (k y) := classifiedProgram_eval stop first sr se (retryCountdownTest stop) some
+    (fun y => Functions.subN.apply (some y) (some 1)) (fun y => seed (Functions.addN.apply (some y) (some b))) r w k y
+  have left (k) : some (f k) = some (fun x => p.eval k x) :=
+    congrArg some (funext fun x => (source k x).trans (pe k x).symm)
+  have right (k) : some (g k) = some (fun y => q.eval k y) :=
+    congrArg some (funext fun y => (target k y).trans (qe k y).symm)
+  have project (x y : ℕ) : Functions.subN.apply (some x) (some b) = some y ↔ x = y+b := by
+    simp only [Function2.apply, Functions.subN, Option.some_bind]
+    constructor
+    · intro h; split_ifs at h with hle
+      · simp at h; omega
+    · intro h; subst h; simp
+  have shift (y : ℕ) : Functions.addN.apply (some y) (some b) = some (y+b) := by
+    simp [Function2.apply, Functions.addN]
+  have reduced := functionValue_eventual_projection (fun x => Functions.subN.apply (some x) (some b)) p q
+    (fun k => some (f k)) (fun k => some (g k)) left right
+  rw [reduced]
+  · rw [functionValue_program q _ right]; rfl
+  · intro k l related x y xy
+    obtain rfl := (project x y).mp xy
+    rw [pe, qe, exact, shift]
+    cases y with
+    | zero =>
+      have hit : offsetValue stop b (0+b) = stop := by simp [offsetValue]
+      rw [hit, retryCountdownTest_zero, Nat.zero_add]
+      cases stop <;> rfl
+    | succ y =>
+      have miss : offsetValue stop b (y+1+b) = !stop := by
+        simp only [offsetValue]; rw [if_neg (by omega)]
+      have pred : (Functions.subN.apply (some (y+1+b)) (some 1)).bind k =
+          (Functions.subN.apply (some (y+1)) (some 1)).bind l := by
+        have a : Functions.subN.apply (some (y+1+b)) (some 1) = some (y+b) := by
+          simp [Function2.apply, Functions.subN]; try omega
+        have c : Functions.subN.apply (some (y+1)) (some 1) = some y := by
+          simp [Function2.apply, Functions.subN]
+        rw [a, c, Option.some_bind, Option.some_bind]
+        exact related _ _ ((project _ _).mpr rfl)
+      rw [miss, retryCountdownTest_succ, Option.some_bind, Option.some_bind,
+        related (y+1+b) (y+1) ((project _ _).mpr rfl), pred]
+  · intro x missing
+    have low : x < b := by
+      by_contra h
+      have hit : Functions.subN.apply (some x) (some b) = some (x-b) := (project x (x-b)).mpr (by omega)
+      have gone : Functions.subN.apply (some x) (some b) = none := missing
+      rw [hit] at gone; exact Option.noConfusion gone
+    have exitMissing (v : Option (D α)) :
+        branchSum first (callWithScale sr r v) (callWithScale se w none) = none := by
+      have absent : callWithScale se w (none : Option (D α)) = none := by
+        cases se <;> simp [callWithScale, scale_none_right]
+      rw [absent]; cases first <;> simp [branchSum, add_none_left, add_none_right]
+    apply offset_miss_stages b p _ _ x low
+    · intro k
+      by_cases hb : b = 0
+      · exact Or.inr hb
+      · left
+        rw [pe, exact]
+        have off : offsetValue stop b 0 = !stop := by simp only [offsetValue]; rw [if_neg (by omega)]
+        have under : Functions.subN.apply (some 0) (some 1) = none := by simp [Function2.apply, Functions.subN]
+        rw [off, under, Option.none_bind]
+        cases stop <;> exact exitMissing _
+    · intro k y hy absent
+      rw [pe, exact]
+      have off : offsetValue stop b (y+1) = !stop := by simp only [offsetValue]; rw [if_neg (by omega)]
+      have prev : Functions.subN.apply (some (y+1)) (some 1) = some y := by simp [Function2.apply, Functions.subN]
+      rw [off, prev, Option.some_bind, Option.some_bind, absent]
+      cases stop <;> exact exitMissing _
+
 end QSym.Distribution.Atomic
