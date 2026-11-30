@@ -1128,4 +1128,97 @@ theorem functionValue_offset_calls (stop first sr se : Bool) (b : ℕ) (offset :
       rw [off, prev, Option.some_bind, Option.some_bind, absent]
       cases stop <;> exact exitMissing _
 
+
+/-- A literal ceiling on a natural state that counts upward. Every state at or
+above the ceiling selects the terminal branch. -/
+def ascentValue (stop : Bool) (c x : ℕ) : Bool := if c ≤ x then stop else !stop
+
+theorem ascent_ge (c : ℕ) (v : Option ℕ) (hv : v = some c) (x : ℕ) :
+    Functions.leN.apply v (some x) = some (ascentValue true c x) := by
+  subst hv
+  by_cases h : c ≤ x <;> simp [Function2.apply, Functions.leN, ascentValue, h]
+
+theorem ascent_gt (b : ℕ) (v : Option ℕ) (hv : v = some b) (x : ℕ) :
+    Functions.ltN.apply v (some x) = some (ascentValue true (b+1) x) := by
+  subst hv
+  by_cases h : b+1 ≤ x
+  · simp [Function2.apply, Functions.ltN, ascentValue, h, Nat.lt_of_succ_le h]
+  · simp [Function2.apply, Functions.ltN, ascentValue, h, Nat.le_of_lt_succ (Nat.lt_of_not_le h)]
+
+theorem ascent_lt (c : ℕ) (v : Option ℕ) (hv : v = some c) (x : ℕ) :
+    Functions.ltN.apply (some x) v = some (ascentValue false c x) := by
+  subst hv
+  by_cases h : c ≤ x
+  · simp [Function2.apply, Functions.ltN, ascentValue, h]
+  · simp [Function2.apply, Functions.ltN, ascentValue, h, Nat.lt_of_not_le h]
+
+theorem ascent_le (b : ℕ) (v : Option ℕ) (hv : v = some b) (x : ℕ) :
+    Functions.leN.apply (some x) v = some (ascentValue false (b+1) x) := by
+  subst hv
+  by_cases h : b+1 ≤ x
+  · simp [Function2.apply, Functions.leN, ascentValue, h, Nat.not_le_of_lt (Nat.lt_of_succ_le h)]
+  · simp [Function2.apply, Functions.leN, ascentValue, h, Nat.le_of_lt_succ (Nat.lt_of_not_le h)]
+
+/-- Literal ceilings. States at or above the ceiling return their own seed. A
+smaller state retries in place or climbs by one, so measuring the remaining
+distance to the ceiling turns the climb into a zero-based countdown whose
+terminal seed is read at the ceiling. -/
+theorem functionValue_ascent_calls (stop first sr se : Bool) (c : ℕ) (ceiling : Option ℕ) (hc : ceiling = some c)
+    (test : ℕ → Option Bool) (threshold : ∀ x, test x = some (ascentValue stop c x))
+    (seed : Option ℕ → Option (D α)) (r w : Option ℝ) (f g : (ℕ → Option (D α)) → ℕ → Option (D α))
+    (source : ∀ k x, f k x = classifiedCalls stop first sr se (test x) (seed (some x)) r w (k x)
+      ((Functions.addN.apply (some x) (some 1)).bind k))
+    (target : ∀ k y, g k y = classifiedCalls stop first sr se (retryCountdownTest stop y)
+      (seed (Functions.subN.apply ceiling (some y))) r w (k y) ((Functions.subN.apply (some y) (some 1)).bind k)) :
+    functionValue (some (fun k => some (f k))) = some (fun x => returnChoice stop (test x) (seed (some x))
+      ((functionValue (some (fun k => some (g k)))).bind (fun small => (Functions.subN.apply ceiling (some x)).bind small))) := by
+  subst ceiling
+  let p := classifiedProgram stop first sr se test some (fun x => Functions.addN.apply (some x) (some 1))
+    (fun x => seed (some x)) r w
+  let q := classifiedProgram stop first sr se (retryCountdownTest stop) some
+    (fun y => Functions.subN.apply (some y) (some 1)) (fun y => seed (Functions.subN.apply (some c) (some y))) r w
+  have pe (k x) := classifiedProgram_eval stop first sr se test some (fun x => Functions.addN.apply (some x) (some 1))
+    (fun x => seed (some x)) r w k x
+  have qe (k y) := classifiedProgram_eval stop first sr se (retryCountdownTest stop) some
+    (fun y => Functions.subN.apply (some y) (some 1)) (fun y => seed (Functions.subN.apply (some c) (some y))) r w k y
+  have left (k) : some (f k) = some (fun x => p.eval k x) :=
+    congrArg some (funext fun x => (source k x).trans (pe k x).symm)
+  have right (k) : some (g k) = some (fun y => q.eval k y) :=
+    congrArg some (funext fun y => (target k y).trans (qe k y).symm)
+  rw [functionValue_program p _ left, functionValue_program q _ right]
+  apply congrArg some
+  funext x
+  have rows : ∀ k l, (∀ x y, x+y = c → k x = l y) → ∀ x y, x+y = c → p.eval k x = q.eval l y := by
+    intro k l related x y hxy
+    rw [pe, qe, threshold]
+    cases y with
+    | zero =>
+      have top : ascentValue stop c x = stop := by simp only [ascentValue]; rw [if_pos (by omega)]
+      have at_top : Functions.subN.apply (some c) (some 0) = some x := by
+        simp [Function2.apply, Functions.subN]; omega
+      rw [top, retryCountdownTest_zero, at_top]
+      cases stop <;> rfl
+    | succ y =>
+      have low : ascentValue stop c x = !stop := by simp only [ascentValue]; rw [if_neg (by omega)]
+      have up : Functions.addN.apply (some x) (some 1) = some (x+1) := by simp [Function2.apply, Functions.addN]
+      have down : Functions.subN.apply (some (y+1)) (some 1) = some y := by simp [Function2.apply, Functions.subN]
+      rw [low, retryCountdownTest_succ, up, down, Option.some_bind, Option.some_bind, Option.some_bind, Option.some_bind,
+        related x (y+1) hxy, related (x+1) y (by omega)]
+      cases stop <;> rfl
+  by_cases high : c ≤ x
+  · have done : ∀ k, p.eval k x = seed (some x) := by
+      intro k
+      rw [pe, threshold]
+      simp only [ascentValue, if_pos high]
+      cases stop <;> rfl
+    rw [(ForwardTrace.stop done).value, threshold]
+    simp only [ascentValue, if_pos high]
+    cases stop <;> rfl
+  · have related := programValueAt_related p q (fun x y => x+y = c) rows (show x+(c-x) = c by omega)
+    have distance : Functions.subN.apply (some c) (some x) = some (c-x) := by
+      simp [Function2.apply, Functions.subN]; omega
+    rw [related, threshold, distance]
+    simp only [ascentValue, if_neg high, Option.some_bind]
+    cases stop <;> rfl
+
 end QSym.Distribution.Atomic

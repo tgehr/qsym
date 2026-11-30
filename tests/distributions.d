@@ -4897,6 +4897,23 @@ private Case[] cases(){
 	Case("OffsetCountdownStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(5))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=1 then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/2:ℝ),f(n sub 2)))[x])(5))[x]"),
 	Case("OffsetCountdownDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(4),7)","ℝ","undefined(ℝ)"),
 	Case("OffsetCountdownCaptured","λ(c:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=c then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(4))","ℕ→ℝ","λ(c:ℕ). ∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=c then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n sub 1)))[x])(4))[x]"),
+	Case("AscentCountdownGe","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(2))","ℝ","1/8"),
+	Case("AscentCountdownGt","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 4<n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(2))","ℝ","1/8"),
+	Case("AscentCountdownLt","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<5 then addD(scaleD(1/4,f(n+1)),scaleD(1/2,f(n))) else δ((7:ℝ)))(2))","ℝ","1/8"),
+	Case("AscentCountdownLe","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤4 then addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))) else δ((7:ℝ)))(2))","ℝ","1/8"),
+	Case("AscentCountdownAbove","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(9))","ℝ","1"),
+	Case("AscentCountdownFair","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(0))","ℝ","1"),
+	Case("AscentCountdownMean","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(1)))","ℝ","5"),
+	Case("AscentCountdownMeanAbove","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(8)))","ℝ","8"),
+	Case("AscentCountdownBare","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 3≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f(n+1)))(0))","ℝ","8"),
+	Case("AscentCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(m))","ℕ→ℝ","λ(m:ℕ). [m≤4]·(guard(m≤5,[5≤m]+[m≤4]))+[5≤m]"),
+	Case("AscentCountdownCaptured","λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 3≤n then δ(a) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(0)))","ℝ→ℝ","λ(a:ℝ). a"),
+	Case("AscentCountdownDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(2),7)","ℝ","undefined(ℝ)"),
+	Case("AscentCountdownStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+2))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if 5≤n then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n+2)))[x])(2))[x]"),
+	Case("AscentCountdownExact","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=5 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=5 then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n+1)))[x])(2))[x]"),
+	Case("AscentCountdownWrongSide","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤5 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(7))","ℝ","0"),
+	Case("AscentCountdownMissingInput","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
+	Case("AscentCountdownUncontracted","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1,f(n)),scaleD(1/4,f(n+1))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n sub 1)))[x])(3))[x]"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -6145,6 +6162,10 @@ private void run(string directory){
 		if(c.name.indexOf("ThresholdCountdown")==0)
 			enforce((certificate.indexOf("Atomic.functionValue_threshold_calls ")>=0)==(c.name!="ThresholdCountdownLiveBelow"&&
 				c.name!="ThresholdCountdownParameter"&&c.name!="ThresholdCountdownStride"),c.name);
+		// A climbing retry is reflected at its ceiling.
+		if(c.name.indexOf("AscentCountdown")==0)
+			enforce((certificate.indexOf("Atomic.functionValue_ascent_calls ")>=0)==(c.name!="AscentCountdownStride"&&c.name!="AscentCountdownExact"&&
+				c.name!="AscentCountdownWrongSide"),c.name);
 		// An exact literal test also shifts, and every smaller state underflows.
 		if(c.name.indexOf("OffsetCountdown")==0)
 			enforce((certificate.indexOf("Atomic.functionValue_offset_calls ")>=0)==(c.name!="OffsetCountdownStride"&&c.name!="OffsetCountdownCaptured"),c.name);
