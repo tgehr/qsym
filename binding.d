@@ -3674,6 +3674,51 @@ final class Bindings{
 		if(!depends(at(q.b),0)&&inverse(q.a)){ factor=q.b; shape="right"; return true; }
 		return false;
 	}
+	// The exponential or logarithm that a side is of degree one in: the
+	// function itself where it mentions the axis, or such a side with a
+	// rational factor or with a summand that does not mention the axis. A
+	// power of a positive number with the axis in its exponent is an
+	// exponential too.
+	private uint functionValue(uint id,uint depth=0){
+		if(depth>16||type(at(id))!=scalarType(Sort.real_)||!depends(at(id),0)) return uint.max;
+		bool call(Builtin f){ return primitiveOp(id,Op.builtin)&&arena.view(arena.at(nodes[id].data)).value==f; }
+		auto q=nodes[id]; Rational c;
+		if(call(Builtin.expR)||call(Builtin.logR)) return id;
+		if(call(Builtin.powerR)) return literalFactor(q.a,c)&&Rational(0)<c?id:uint.max;
+		if(primitiveOp(id,Op.mul)) return literalFactor(q.a,c)?functionValue(q.b,depth+1):literalFactor(q.b,c)?functionValue(q.a,depth+1):uint.max;
+		if(!primitiveOp(id,Op.add)||depends(at(q.a),0)==depends(at(q.b),0)) return uint.max;
+		return functionValue(depends(at(q.a),0)?q.a:q.b,depth+1);
+	}
+	// Such a side as a function of the value `v` of that function: the
+	// factor, what it has beside the value, and with `under` the evidence
+	// that it is of degree one in the value and the side written with `v`.
+	private BoundTerm valueOffset(uint id,uint value,scope string delegate(uint) @safe under,out Rational p,out string evidence,out string written){
+		enum src="Distribution.StepSource.";
+		if(id==value){
+			p=Rational(1);
+			if(under){ evidence="("~src~"ValueLinear.value "~literalProof(Rational(0))~")"; written="v"; }
+			return scalar(context(at(id)),arena.real_(0));
+		}
+		auto q=nodes[id]; Rational c,inside; string e,w;
+		if(primitiveOp(id,Op.mul)){
+			bool left=literalFactor(q.a,c); if(!left) literalFactor(q.b,c);
+			auto s=valueOffset(left?q.b:q.a,value,under,inside,e,w);
+			p=c*inside;
+			if(under){
+				evidence="("~src~"ValueLinear."~(left?"scale ":"scaled ")~SourceCertificates.q(c)~
+					" (Numeric.calculate_sound ξ n"~to!string(nodes[left?q.a:q.b].data)~" "~SourceCertificates.q(c)~" rfl) "~e~")";
+				written="("~valueOperation(q)~" "~(left?under(q.a)~" "~w:w~" "~under(q.b))~")";
+			}
+			return primitive(arena.at(q.data),left?[at(q.a),s]:[s,at(q.b)]);
+		}
+		bool da=depends(at(q.a),0);
+		auto s=valueOffset(da?q.a:q.b,value,under,p,e,w);
+		if(under){
+			evidence=da?"("~src~"ValueLinear.add_left "~e~" "~under(q.b)~")":"("~src~"ValueLinear.add_right "~under(q.a)~" "~e~")";
+			written="("~valueOperation(q)~" "~(da?w~" "~under(q.b):under(q.a)~" "~w)~")";
+		}
+		return primitive(arena.at(q.data),da?[s,at(q.b)]:[at(q.a),s]);
+	}
 	// A rational literal as a factor.
 	private bool literalFactor(uint id,out Rational c){
 		auto q=nodes[id]; if(q.op!=BoundOp.scalar||!arena.isNumber(arena.at(q.data))) return false;
@@ -3802,6 +3847,7 @@ final class Bindings{
 		alias literal=literalProof; alias axis=axisVariable; alias isOp=primitiveOp;
 		bool slope(uint id,out Rational p,uint depth){ return axisSlope(id,p,depth); }
 		BoundTerm offset(uint id,out string evidence){ return axisOffset(id,under,evidence); }
+		bool call(uint i,Builtin f){ return isOp(i,Op.builtin)&&arena.view(arena.at(nodes[i].data)).value==f; }
 		string congr(string f,string a,string b){ return a.length||b.length?"(congrArg₂ "~f~" "~(a.length?a:"rfl")~" "~(b.length?b:"rfl")~")":""; }
 		Spread visit(uint id,uint depth){
 			auto q=nodes[id];
@@ -3852,6 +3898,67 @@ final class Bindings{
 					string proof;
 					if(under) proof="("~src~"solve_quotient_"~(da?"left":"right")~(isOp(id,Op.lt)?" true ":" false ")~under(other)~" (w := "~under(denominator)~") ("~
 						src~"Quotient."~shape~(factor==uint.max?" "~literal(Rational(1)):" "~under(factor))~") "~literal(Rational(0))~")";
+					return Spread(result.id,proof);
+				}
+				// An exponential or a logarithm of a term `w` that mentions the
+				// axis. The exponential is positive and increasing: it is below
+				// the other side `r` where `r` is positive and `w` is below the
+				// logarithm of `r`; and `r` is below it where `r` is not
+				// positive or its logarithm is below `w`. A logarithm is below
+				// `r` where `w` is below the exponential of `r`. In front is the
+				// sign of an exponential, `0<exp(w)` or `0<exp(log(w))`: that
+				// holds wherever it exists and is missing where the function of
+				// the comparison is, so each is an equation for every
+				// definedness pattern. Such a sign itself stays as it is.
+				//
+				// With a rational factor and with summands that do not mention
+				// the axis, the side is of degree one in the value of the
+				// function: the comparison is first that of the value with
+				// what is left of the other side, as for the axis, and then
+				// solved as above.
+				auto value=functionValue(side);
+				if(value!=uint.max&&value!=side){
+					Rational multiple; string degree,written; auto terms=valueOffset(side,value,under,multiple,degree,written);
+					if(multiple.zero) return Spread(id);
+					auto kappa=Rational(1)/multiple; if(kappa.words>64) return Spread(id);
+					auto zero=arena.real_(0),addOp=arena.add(zero,zero,true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
+					auto minus=scalar(inner,arena.real_(Rational(-1))),k=scalar(inner,arena.real_(kappa));
+					auto left=primitive(mulOp,[primitive(addOp,[at(other),primitive(mulOp,[minus,terms])]),k]);
+					// The value is on the side of the function where the factor
+					// is positive, and on the other side otherwise.
+					bool positive=Rational(0)<kappa,first=da==positive;
+					auto alone=primitive(arena.at(q.data),first?[at(value),left]:[left,at(value)]),solved=visit(alone.id,depth+1);
+					if(!under) return Spread(solved.id);
+					auto proof="("~src~"solve_value_"~(da?"left":"right")~(positive?"":"_neg")~(isOp(id,Op.lt)?" true":" false")~
+						" (F := fun v : Option ℝ => "~written~") "~under(other)~" "~SourceCertificates.q(kappa)~" "~degree~" rfl "~literal(Rational(-1))~" "~literal(kappa)~" "~under(value)~")";
+					return Spread(solved.id,solved.id==alone.id?proof:"(Eq.trans "~proof~" "~solved.proof~")");
+				}
+				if(value==side){
+					bool power=call(side,Builtin.powerR),exponential=power||call(side,Builtin.expR);
+					if(exponential&&literalFactor(other,number)&&number.zero) return Spread(id);
+					auto zero=arena.real_(0),comparison=arena.at(q.data),yes=arena.boolean(true),r=at(other);
+					auto andOp=arena.and_(yes,yes),orOp=arena.or_(yes,yes),less=arena.lt(zero,zero),atMost=arena.le(zero,zero);
+					auto expOp=arena.call(Builtin.expR,[zero]),logOp=arena.call(Builtin.logR,[zero]);
+					auto z=scalar(inner,zero);
+					// A power of a positive number `b` is the exponential of the
+					// exponent times the logarithm of `b`.
+					auto w=power?primitive(arena.mul(arena.real_(1),arena.real_(1),true),[at(nodes[side].b),primitive(logOp,[at(nodes[side].a)])]):at(nodes[side].a);
+					BoundTerm result;
+					if(exponential){
+						auto sign=primitive(less,[z,at(side)]),bound=primitive(logOp,[r]);
+						result=primitive(andOp,[sign,da?primitive(andOp,[primitive(less,[z,r]),primitive(comparison,[w,bound])]):
+							primitive(orOp,[primitive(atMost,[r,z]),primitive(comparison,[bound,w])])]);
+					}else{
+						auto sign=primitive(less,[z,primitive(expOp,[at(side)])]),bound=primitive(expOp,[r]);
+						result=primitive(andOp,[sign,primitive(comparison,da?[w,bound]:[bound,w])]);
+					}
+					string proof;
+					if(under){
+						Rational base; if(power) literalFactor(nodes[side].a,base);
+						proof="("~src~"solve_"~(power?"power":exponential?"exp":"log")~(da?"_left":"_right")~(isOp(id,Op.lt)?" true ":" false ")~
+							(power?SourceCertificates.q(base)~" "~under(nodes[side].b):under(nodes[side].a))~" "~under(other)~
+							(power?" (Numeric.calculate_sound ξ n"~to!string(nodes[nodes[side].a].data)~" "~SourceCertificates.q(base)~" rfl) rfl ":" ")~literal(Rational(0))~")";
+					}
 					return Spread(result.id,proof);
 				}
 				if(!slope(side,p,0)){

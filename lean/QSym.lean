@@ -41,6 +41,7 @@ import QSym.DistributionLog
 import QSym.DistributionRoot
 import QSym.DistributionBounds
 import QSym.DistributionInverseBound
+import QSym.DistributionExponentialBound
 import QSym.DistributionFibreCertificate
 import QSym.DistributionPointSupport
 import QSym.DistributionPartialModel
