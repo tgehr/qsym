@@ -1468,7 +1468,7 @@ private Case[] cases(){
 	Case("BranchedFibreSourceHole","λ(y:ℝ).(maskedGraphD(λ(x:ℝ).0<1/x,λ(x:ℝ).x^2+1))(y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if 1<y then ([(guard(defined(sqrt(y-1)),0<(-sqrt(y-1))⁻¹))]·(2·sqrt(y-1))⁻¹)·δ(-sqrt(y-1))[x]+([(guard(defined(sqrt(y-1)),0<sqrt(y-1)⁻¹))]·(2·sqrt(y-1))⁻¹)·δ(sqrt(y-1))[x] else (guard(y<1,Λ(x:ℝ). 0))[x]"),
 	Case("BranchedFibrePartial","λ(p:ℝ→𝔹).λ(y:ℝ).(maskedGraphD(p,λ(x:ℝ).x^2+1))(y)","(ℝ→𝔹)→ℝ→Distribution(ℝ)","λ(p:ℝ→𝔹). λ(y:{y:ℝ | defined(p)}). Λ(x:ℝ). if 1<y then ([p(-sqrt(y-1))]·(2·sqrt(y-1))⁻¹)·δ(-sqrt(y-1))[x]+([p(sqrt(y-1))]·(2·sqrt(y-1))⁻¹)·δ(sqrt(y-1))[x] else if y<1 then 0 else (guard(¬p(0),Λ(x:ℝ). 0·δ(0)[x]))[x]"),
 	Case("BranchedFibreAbsent","λ(p:ℝ→𝔹).(maskedGraphD(p,λ(x:ℝ).x^2+1))(undefined(ℝ))","(ℝ→𝔹)→Distribution(ℝ)","λ(p:ℝ→𝔹). undefined(Distribution(ℝ))"),
-	Case("BranchedFibreBadTarget","λ(y:ℝ).graphFibreD(λ(x:ℝ).x^2+1,1/y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if guard(y≠0,0<y∧y<1) then (2·sqrt(-1+y⁻¹))⁻¹·δ(-sqrt(-1+y⁻¹))[x]+(2·sqrt(-1+y⁻¹))⁻¹·δ(sqrt(-1+y⁻¹))[x] else (guard(guard(y≠0,y⁻¹<1),Λ(x:ℝ). 0))[x]"),
+	Case("BranchedFibreBadTarget","λ(y:ℝ).graphFibreD(λ(x:ℝ).x^2+1,1/y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if guard(y≠0,0<y∧y<1) then (2·sqrt(-1+y⁻¹))⁻¹·δ(-sqrt(-1+y⁻¹))[x]+(2·sqrt(-1+y⁻¹))⁻¹·δ(sqrt(-1+y⁻¹))[x] else (guard(guard(y≠0,y<0∨1<y),Λ(x:ℝ). 0))[x]"),
 	Case("BranchedFibreMissing","graphFibreD(λ(x:ℝ).x^2+1,undefined(ℝ))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("BranchedFibreTest","massD(weightD(λ(x:ℝ).x^2,(maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).x^2+1))(3)))","ℝ","1/2·sqrt(2)"),
 	Case("BranchedFibreSum","massD(weightD(λ(x:ℝ).1,graphFibreD(λ(x:ℝ).x^2+1,3)))","ℝ","1/2·sqrt(2)"),
@@ -2490,6 +2490,13 @@ private Case[] cases(){
 	Case("InverseBoundQuotient","∫dx [0<x]*[x≤1]*[y/x≤2]*λ[x]","ℝ","[0<y∧y≤2]·(-y·(1/2)+1)+[y≤0]"),
 	Case("InverseBoundPoint","∫dx [2≤1/x]*x*λ[x]","ℝ","undefined(ℝ)"),
 	Case("InverseBoundTerm","∫dx [0<x]*[x≤1]*[c≤1/x]*λ[x]","ℝ"),
+	Case("InverseBoundApart","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x≤2]*λ[x]","ℝ","3/2"),
+	Case("InverseBoundApartStrict","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x<2]*x^2*λ[x]","ℝ","5/8"),
+	Case("InverseBoundApartNegative","∫dx [-1≤x]*[x≤1]*[x≠0]*[-2<1/x]*λ[x]","ℝ","3/2"),
+	Case("InverseBoundApartScaled","∫dx [-1≤x]*[x≤1]*[x≠0]*[2/x≤3]*λ[x]","ℝ","4/3"),
+	Case("InverseBoundApartBelow","∫dx [-2≤x]*[x<0]*[-1≤1/x]*λ[x]","ℝ","1"),
+	Case("InverseBoundAcross","∫dx [-1≤x]*[x≤1]*[1/x≤2]*λ[x]","ℝ","undefined(ℝ)"),
+	Case("InverseBoundApartTerm","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x≤a]*λ[x]","ℝ"),
 	Case("Summand","∫dx [1≤x≤2]*(log(x)+c)*λ[x]","ℝ","c+2·log(2)-1"),
 	Case("SummandQuotient","∫dx [1≤x≤2]*(1/x+c)*λ[x]","ℝ","c+log(2)"),
 	Case("SummandBounds","∫dx [a≤x≤b]*(log(x)+c)*λ[x]","ℝ","[a≤b]·(c·(-a+b)+(guard(0<a∧0<b,-a·log(a)+b·log(b)+a-b)))"),
@@ -2619,13 +2626,13 @@ private Case[] cases(){
 	Case("TermDomainLower","∫dx [x≤0]*[log(a)≤x]*λ[x]","ℝ","guard(0<a,[a≤1]·-log(a))"),
 	Case("TermDomainExponential","∫dx [0≤x]*[x≤log(a)]*e^(-x)*λ[x]","ℝ","guard(0<a,[1≤a]·(1-a⁻¹))"),
 	Case("TermDomainCondition","∫dx [0≤x]*[x≤1/a]*[0<a]*λ[x]","ℝ","guard(a≠0,[0<a]·a⁻¹)"),
-	Case("TermDomainBetween","∫dx [0≤x]*[x≤1]*[x≤1/a]*x*λ[x]","ℝ","guard(a≠0,[a⁻¹<1∧0≤a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2))"),
+	Case("TermDomainBetween","∫dx [0≤x]*[x≤1]*[x≤1/a]*x*λ[x]","ℝ","guard(a≠0,[1<a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2))"),
 	Case("TermDomainBetweenLower","∫dx [0≤x]*[x≤1]*[log(a)≤x]*λ[x]","ℝ","guard(0<a,[1<a∧log(a)≤1]·(-log(a)+1)+[a≤1])"),
 	Case("TermDomainBetweenStrict","∫dx [0<x]*[x<1]*[x<1/a]*λ[x]","ℝ","guard(a≠0,[1<a]·a⁻¹+[0<a∧a≤1])"),
 	Case("TermDomainSum","∫dx ([0≤x]*[x≤log(a)]+[0≤x]*[x≤1]*2)*λ[x]","ℝ","guard(0<a,(guard(0<a,[1≤a]·log(a)))+2)"),
-	Case("TermDomainSumBetween","∫dx [0≤x]*[x≤1]*x*([x≤1/a]+2)*λ[x]","ℝ","guard(a≠0,(guard(a≠0,[a⁻¹<1∧0≤a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2)))+1)"),
+	Case("TermDomainSumBetween","∫dx [0≤x]*[x≤1]*x*([x≤1/a]+2)*λ[x]","ℝ","guard(a≠0,(guard(a≠0,[1<a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2)))+1)"),
 	Case("TermDomainSumValue","∫dx [0≤x]*[x≤1]*([x≤c]+2)*(1/b)*λ[x]","ℝ","guard(b≠0,(guard(b≠0,2·b⁻¹))+(guard(b≠0,[c<1∧0≤c]·(c·b⁻¹)+[1≤c]·b⁻¹)))"),
-	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(a≠0,[a⁻¹<1∧0≤a]·a⁻¹+[0<a∧a≤1]))+3"),
+	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(a≠0,[1<a]·a⁻¹+[0<a∧a≤1]))+3"),
 	Case("TermDomainTwo","∫dx [0≤x]*[x≤log(a)]*[x≤log(b)]*λ[x]","ℝ"),
 	Case("TermDomainValue","∫dx [0≤x]*[x≤log(a)]*(1/b)*λ[x]","ℝ"),
 	Case("ExcludedEnd","∫dx [0≤x]*[x≤a]*[x≠a]*λ[x]","ℝ","[0<a]·a"),
@@ -7521,12 +7528,23 @@ private void run(string directory){
 		// the weight, as at zero without a mask, the observation is missing,
 		// whatever the rule makes of the comparison there. A term below the
 		// inverse is not solved, and the integral stays.
+		//
+		// On the other side, a positive number above the inverse and a
+		// negative one below it, the comparison holds for one sign of the
+		// axis altogether and is a bound for the other: a disjunction. Under
+		// a mask with one sign that is the bound or nothing. Around a pole
+		// that the mask excludes it is two pieces; with the pole inside the
+		// bounds the observation is missing. A term on that side stays.
 		if(c.name.indexOf("InverseBound")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool rule(string name){ return certificate.indexOf("Generated.r_real_"~name~" ")>=0; }
-			bool retained=among("InverseBoundTerm");
+			bool retained=among("InverseBoundTerm","InverseBoundApartTerm");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce((text=="undefined(ℝ)")==among("InverseBoundPoint"),c.name~": "~text);
+			enforce((text=="undefined(ℝ)")==among("InverseBoundPoint","InverseBoundAcross"),c.name~": "~text);
+			enforce(rule("inverse_le_positive_bound")==among("InverseBoundApart","InverseBoundApartScaled","InverseBoundAcross"),c.name~" positive number above the inverse");
+			enforce(rule("inverse_lt_positive_bound")==among("InverseBoundApartStrict"),c.name~" positive number strictly above the inverse");
+			enforce(rule("lt_inverse_negative_bound")==among("InverseBoundApartNegative"),c.name~" negative number strictly below the inverse");
+			enforce(rule("le_inverse_negative_bound")==among("InverseBoundApartBelow"),c.name~" negative number below the inverse");
 			enforce(rule("le_inverse_positive_bound")==among("InverseBound","InverseBoundCompeting","InverseBoundPoint"),c.name~" positive number below the inverse");
 			enforce(rule("lt_inverse_positive_bound")==among("InverseBoundStrict"),c.name~" positive number strictly below the inverse");
 			enforce(rule("inverse_le_negative_bound")==among("InverseBoundNegative"),c.name~" negative number above the inverse");

@@ -421,6 +421,10 @@ rewrite real_negative_quotient_lt_bound(x:ℝ,y:ℝ,z:ℝ):z·x⁻¹<y⇒x<z/y w
 rewrite real_negative_quotient_le_bound(x:ℝ,y:ℝ,z:ℝ):z·x⁻¹≤y⇒x≤z/y when x<0,0<y,literal(y);
 rewrite real_negative_lt_quotient_bound(x:ℝ,y:ℝ,z:ℝ):y<z·x⁻¹⇒z/y<x when x<0,0<y,literal(y);
 rewrite real_negative_le_quotient_bound(x:ℝ,y:ℝ,z:ℝ):y≤z·x⁻¹⇒z/y≤x when x<0,0<y,literal(y);
+rewrite real_inverse_lt_positive_bound(x:ℝ,y:ℝ):x⁻¹<y⇒x<0∨1/y<x when 0<y,literal(y);
+rewrite real_inverse_le_positive_bound(x:ℝ,y:ℝ):x⁻¹≤y⇒x<0∨1/y≤x when 0<y,literal(y);
+rewrite real_lt_inverse_negative_bound(x:ℝ,y:ℝ):y<x⁻¹⇒0<x∨x<1/y when y<0,literal(y);
+rewrite real_le_inverse_negative_bound(x:ℝ,y:ℝ):y≤x⁻¹⇒0<x∨x≤1/y when y<0,literal(y);
 rewrite real_lt_inverse_scale_pos(x:ℝ,y:ℝ,z:ℝ):y<z·x⁻¹⇒y/z<x⁻¹ when 0<z,z≠1,y≠0,literal(y),literal(z);
 rewrite real_le_inverse_scale_pos(x:ℝ,y:ℝ,z:ℝ):y≤z·x⁻¹⇒y/z≤x⁻¹ when 0<z,z≠1,y≠0,literal(y),literal(z);
 rewrite real_lt_inverse_scale_neg(x:ℝ,y:ℝ,z:ℝ):y<z·x⁻¹⇒x⁻¹<y/z when z<0,y≠0,literal(y),literal(z);
