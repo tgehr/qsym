@@ -1468,7 +1468,7 @@ private Case[] cases(){
 	Case("BranchedFibreSourceHole","λ(y:ℝ).(maskedGraphD(λ(x:ℝ).0<1/x,λ(x:ℝ).x^2+1))(y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if 1<y then ([(guard(defined(sqrt(y-1)),0<(-sqrt(y-1))⁻¹))]·(2·sqrt(y-1))⁻¹)·δ(-sqrt(y-1))[x]+([(guard(defined(sqrt(y-1)),0<sqrt(y-1)⁻¹))]·(2·sqrt(y-1))⁻¹)·δ(sqrt(y-1))[x] else (guard(y<1,Λ(x:ℝ). 0))[x]"),
 	Case("BranchedFibrePartial","λ(p:ℝ→𝔹).λ(y:ℝ).(maskedGraphD(p,λ(x:ℝ).x^2+1))(y)","(ℝ→𝔹)→ℝ→Distribution(ℝ)","λ(p:ℝ→𝔹). λ(y:{y:ℝ | defined(p)}). Λ(x:ℝ). if 1<y then ([p(-sqrt(y-1))]·(2·sqrt(y-1))⁻¹)·δ(-sqrt(y-1))[x]+([p(sqrt(y-1))]·(2·sqrt(y-1))⁻¹)·δ(sqrt(y-1))[x] else if y<1 then 0 else (guard(¬p(0),Λ(x:ℝ). 0·δ(0)[x]))[x]"),
 	Case("BranchedFibreAbsent","λ(p:ℝ→𝔹).(maskedGraphD(p,λ(x:ℝ).x^2+1))(undefined(ℝ))","(ℝ→𝔹)→Distribution(ℝ)","λ(p:ℝ→𝔹). undefined(Distribution(ℝ))"),
-	Case("BranchedFibreBadTarget","λ(y:ℝ).graphFibreD(λ(x:ℝ).x^2+1,1/y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if guard(y≠0,1<y⁻¹) then (2·sqrt(-1+y⁻¹))⁻¹·δ(-sqrt(-1+y⁻¹))[x]+(2·sqrt(-1+y⁻¹))⁻¹·δ(sqrt(-1+y⁻¹))[x] else (guard(guard(y≠0,y⁻¹<1),Λ(x:ℝ). 0))[x]"),
+	Case("BranchedFibreBadTarget","λ(y:ℝ).graphFibreD(λ(x:ℝ).x^2+1,1/y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if guard(y≠0,0<y∧y<1) then (2·sqrt(-1+y⁻¹))⁻¹·δ(-sqrt(-1+y⁻¹))[x]+(2·sqrt(-1+y⁻¹))⁻¹·δ(sqrt(-1+y⁻¹))[x] else (guard(guard(y≠0,y⁻¹<1),Λ(x:ℝ). 0))[x]"),
 	Case("BranchedFibreMissing","graphFibreD(λ(x:ℝ).x^2+1,undefined(ℝ))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("BranchedFibreTest","massD(weightD(λ(x:ℝ).x^2,(maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).x^2+1))(3)))","ℝ","1/2·sqrt(2)"),
 	Case("BranchedFibreSum","massD(weightD(λ(x:ℝ).1,graphFibreD(λ(x:ℝ).x^2+1,3)))","ℝ","1/2·sqrt(2)"),
@@ -2480,6 +2480,16 @@ private Case[] cases(){
 	Case("AxisRootCube","∫dx [0≤x≤1]*x^(1/3)*λ[x]","ℝ"),
 	Case("AxisRootExponential","∫dx [0≤x≤1]*sqrt(x)*e^(-x)*λ[x]","ℝ"),
 	Case("AxisRootQuadratic","∫dx [0≤x≤1]*sqrt(1-x^2)*λ[x]","ℝ"),
+	Case("InverseBound","∫dx [0<x]*[x≤1]*[2≤1/x]*λ[x]","ℝ","1/2"),
+	Case("InverseBoundStrict","∫dx [0<x]*[x≤1]*[2<1/x]*x*λ[x]","ℝ","1/8"),
+	Case("InverseBoundBelow","∫dx [0<x]*[x≤1]*[1/x≤3]*λ[x]","ℝ","2/3"),
+	Case("InverseBoundNegative","∫dx [-1≤x]*[x<0]*[1/x≤-2]*λ[x]","ℝ","1/2"),
+	Case("InverseBoundScaled","∫dx [0<x]*[x≤1]*[3≤2/x]*λ[x]","ℝ","2/3"),
+	Case("InverseBoundScaledNegative","∫dx [-1≤x]*[x<0]*[3<-2/x]*λ[x]","ℝ","2/3"),
+	Case("InverseBoundCompeting","∫dx [0<x]*[x≤a]*[2≤1/x]*λ[x]","ℝ","[0<a]·([a≤1/2]·a+[1/2<a]·(1/2))"),
+	Case("InverseBoundQuotient","∫dx [0<x]*[x≤1]*[y/x≤2]*λ[x]","ℝ","[0<y∧y≤2]·(-y·(1/2)+1)+[y≤0]"),
+	Case("InverseBoundPoint","∫dx [2≤1/x]*x*λ[x]","ℝ","undefined(ℝ)"),
+	Case("InverseBoundTerm","∫dx [0<x]*[x≤1]*[c≤1/x]*λ[x]","ℝ"),
 	Case("Summand","∫dx [1≤x≤2]*(log(x)+c)*λ[x]","ℝ","c+2·log(2)-1"),
 	Case("SummandQuotient","∫dx [1≤x≤2]*(1/x+c)*λ[x]","ℝ","c+log(2)"),
 	Case("SummandBounds","∫dx [a≤x≤b]*(log(x)+c)*λ[x]","ℝ","[a≤b]·(c·(-a+b)+(guard(0<a∧0<b,-a·log(a)+b·log(b)+a-b)))"),
@@ -2609,13 +2619,13 @@ private Case[] cases(){
 	Case("TermDomainLower","∫dx [x≤0]*[log(a)≤x]*λ[x]","ℝ","guard(0<a,[a≤1]·-log(a))"),
 	Case("TermDomainExponential","∫dx [0≤x]*[x≤log(a)]*e^(-x)*λ[x]","ℝ","guard(0<a,[1≤a]·(1-a⁻¹))"),
 	Case("TermDomainCondition","∫dx [0≤x]*[x≤1/a]*[0<a]*λ[x]","ℝ","guard(a≠0,[0<a]·a⁻¹)"),
-	Case("TermDomainBetween","∫dx [0≤x]*[x≤1]*[x≤1/a]*x*λ[x]","ℝ","guard(a≠0,[a⁻¹<1∧0≤a]·((a^2)⁻¹·(1/2))+[1≤a⁻¹]·(1/2))"),
+	Case("TermDomainBetween","∫dx [0≤x]*[x≤1]*[x≤1/a]*x*λ[x]","ℝ","guard(a≠0,[a⁻¹<1∧0≤a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2))"),
 	Case("TermDomainBetweenLower","∫dx [0≤x]*[x≤1]*[log(a)≤x]*λ[x]","ℝ","guard(0<a,[1<a∧log(a)≤1]·(-log(a)+1)+[a≤1])"),
-	Case("TermDomainBetweenStrict","∫dx [0<x]*[x<1]*[x<1/a]*λ[x]","ℝ","guard(a≠0,[a⁻¹<1∧0<a]·a⁻¹+[1≤a⁻¹])"),
+	Case("TermDomainBetweenStrict","∫dx [0<x]*[x<1]*[x<1/a]*λ[x]","ℝ","guard(a≠0,[1<a]·a⁻¹+[0<a∧a≤1])"),
 	Case("TermDomainSum","∫dx ([0≤x]*[x≤log(a)]+[0≤x]*[x≤1]*2)*λ[x]","ℝ","guard(0<a,(guard(0<a,[1≤a]·log(a)))+2)"),
-	Case("TermDomainSumBetween","∫dx [0≤x]*[x≤1]*x*([x≤1/a]+2)*λ[x]","ℝ","guard(a≠0,(guard(a≠0,[a⁻¹<1∧0≤a]·((a^2)⁻¹·(1/2))+[1≤a⁻¹]·(1/2)))+1)"),
+	Case("TermDomainSumBetween","∫dx [0≤x]*[x≤1]*x*([x≤1/a]+2)*λ[x]","ℝ","guard(a≠0,(guard(a≠0,[a⁻¹<1∧0≤a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2)))+1)"),
 	Case("TermDomainSumValue","∫dx [0≤x]*[x≤1]*([x≤c]+2)*(1/b)*λ[x]","ℝ","guard(b≠0,(guard(b≠0,2·b⁻¹))+(guard(b≠0,[c<1∧0≤c]·(c·b⁻¹)+[1≤c]·b⁻¹)))"),
-	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(a≠0,[a⁻¹<1∧0≤a]·a⁻¹+[1≤a⁻¹]))+3"),
+	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(a≠0,[a⁻¹<1∧0≤a]·a⁻¹+[0<a∧a≤1]))+3"),
 	Case("TermDomainTwo","∫dx [0≤x]*[x≤log(a)]*[x≤log(b)]*λ[x]","ℝ"),
 	Case("TermDomainValue","∫dx [0≤x]*[x≤log(a)]*(1/b)*λ[x]","ℝ"),
 	Case("ExcludedEnd","∫dx [0≤x]*[x≤a]*[x≠a]*λ[x]","ℝ","[0<a]·a"),
@@ -2701,7 +2711,11 @@ private Case[] cases(){
 	Case("OpenedSimplex","∫dx ∫dy ∫dz [0≤x]*[0≤y]*[0≤z]*[x+y+z≤1]*λ[x]*λ[y]*λ[z]","ℝ","1/6"),
 	Case("OpenedFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*(x+t)^2*λ[x]","ℝ→ℝ","λ(t:ℝ). t^2+t+1/3"),
 	Case("OpenedInner","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*e^(-x*y)*λ[x]*λ[y]","ℝ","∫dx ([0≤x∧x≤1]·([x≠0]·(-x⁻¹·exp(-x)+x⁻¹)+[x=0]))·λ[x]"),
-	Case("OpenedSlope","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤1/2]*λ[x]*λ[y]","ℝ","∫dx ([0≤x∧x≤1]·([x≠0]·([1/2<x]·(x⁻¹·(1/2))+[1≤x⁻¹·(1/2)])+[x=0]))·λ[x]"),
+	Case("OpenedSlope","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤1/2]*λ[x]*λ[y]","ℝ","1/2·log(2)+1/2"),
+	Case("OpenedSlopeAway","∫dx ∫dy [1≤x]*[x≤2]*[1≤y]*[y≤2]*[x*y≤2]*λ[x]*λ[y]","ℝ","2·log(2)-1"),
+	Case("OpenedSlopeMoment","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤1/3]*x*λ[x]*λ[y]","ℝ","5/18"),
+	Case("OpenedSlopeTerm","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤t]*λ[x]*λ[y]","ℝ","[t<1∧0≤t]·t+[t<1]·([0≤t]·(guard(0<t∨t=0,[t≠0]·(-t·log(abs(t))))))+[1≤t]"),
+	Case("OpenedSlopeRatio","∫dx ∫dy [0≤x]*[x≤1]*[0<y]*[y≤1]*[x/y≤1/2]*λ[x]*λ[y]","ℝ","1/4"),
 	Case("OpenedKept","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y^2≤1/2]*λ[x]*λ[y]","ℝ","∫dx (∫dy [0≤x∧(x≤1∧(0≤y∧(y≤1∧x·y^2≤1/2)))]·λ[y])·λ[x]"),
 	Case("OpenedDirect","∫dx ∫dy [0≤x]*[x≤1]*[x≤y]*[y≤2*x]*λ[x]*λ[y]","ℝ","1/2"),
 	Case("PieceCasesDomain","∫dx [0≤x]*[x≤1]*([x≤a]*x*(1/c)+[a<x]*x^2)*λ[x]","ℝ","[0≤a∧a<1]·(-1/3·a^3+1/3)+[a<1]·([0≤a]·(guard(c≠0,c⁻¹·(1/2)·a^2)))+[1≤a]·(guard(c≠0,c⁻¹·(1/2)))+[a<0]·(1/3)"),
@@ -2737,21 +2751,21 @@ private Case[] cases(){
 	Case("SolvedBothNested","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[2*x+y≤x+2*y]*λ[x]*λ[y]","ℝ","1/2"),
 	Case("SolvedBothNestedValue","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[2*x+y≤x+2*y]*x*y*λ[x]*λ[y]","ℝ","1/8"),
 	Case("SolvedBothEqual","∫dx [0≤x]*[x≤1]*[x+a≤x+b]*λ[x]","ℝ","[a≤b]"),
-	Case("SolvedSlope","∫dx [0≤x]*[x≤1]*[a*x≤1]*λ[x]","ℝ","[0<a]·([a⁻¹<1]·a⁻¹+[1≤a⁻¹])+[a=0]+[a<0]"),
-	Case("SolvedSlopeTerm","∫dx [0≤x]*[x≤1]*[a*x≤c]*λ[x]","ℝ","[0<a]·([c·a⁻¹<1∧0≤c]·(c·a⁻¹)+[1≤c·a⁻¹])+[a<0]·([c<0∧c·a⁻¹≤1]·(1-c·a⁻¹)+[0≤c])+[a=0∧0≤c]"),
-	Case("SolvedSlopeOffset","∫dx [0≤x]*[x≤1]*[a*x+b≤c]*λ[x]","ℝ","[0<a]·([(-b+c)·a⁻¹<1∧0≤-b+c]·((-b+c)·a⁻¹)+[1≤(-b+c)·a⁻¹])+[a<0]·([-b+c<0∧(-b+c)·a⁻¹≤1]·(1-(-b+c)·a⁻¹)+[0≤-b+c])+[a=0∧b≤c]"),
-	Case("SolvedSlopeFactor","∫dx [0≤x]*[x≤1]*[a*(x+b)≤1]*λ[x]","ℝ","[0<a]·([(-a·b+1)·a⁻¹<1∧a·b≤1]·((-a·b+1)·a⁻¹)+[1≤(-a·b+1)·a⁻¹])+[a<0]·([1<a·b∧(-a·b+1)·a⁻¹≤1]·(1-(-a·b+1)·a⁻¹)+[a·b≤1])+[a=0]"),
-	Case("SolvedSlopeRight","∫dx [0≤x]*[x≤1]*[1≤a*x]*λ[x]","ℝ","[0<a∧a⁻¹≤1]·(1-a⁻¹)"),
-	Case("SolvedSlopeStrict","∫dx [0≤x]*[x≤1]*[x*a<1]*λ[x]","ℝ","[0<a]·([a⁻¹≤1]·a⁻¹+[1<a⁻¹])+[a=0]+[a<0]"),
-	Case("SolvedSlopeNegative","∫dx [0≤x]*[x≤1]*[-a*x≤1]*λ[x]","ℝ","[a<0]·([a<-1]·-a⁻¹+[1≤-a⁻¹])+[a=0]+[0<a]"),
-	Case("SolvedSlopeSum","∫dx [0≤x]*[x≤1]*[a*x-x≤1]*λ[x]","ℝ","[1<a]·([(a-1)⁻¹<1]·(a-1)⁻¹+[1≤(a-1)⁻¹])+[a=1]+[a<1]"),
-	Case("SolvedSlopeScaled","∫dx [0≤x]*[x≤1]*[2*a*x≤1]*λ[x]","ℝ","[0<a]·([1/2<a]·(a⁻¹·(1/2))+[1≤a⁻¹·(1/2)])+[a=0]+[a<0]"),
-	Case("SolvedSlopeSquared","∫dx [0≤x]*[x≤1]*[a^2*x≤1]*λ[x]","ℝ","[a≠0]·([(a^2)⁻¹<1]·(a^2)⁻¹+[1≤(a^2)⁻¹])+[a=0]"),
+	Case("SolvedSlope","∫dx [0≤x]*[x≤1]*[a*x≤1]*λ[x]","ℝ","[0<a]·([1<a]·a⁻¹+[a≤1])+[a=0]+[a<0]"),
+	Case("SolvedSlopeTerm","∫dx [0≤x]*[x≤1]*[a*x≤c]*λ[x]","ℝ","[0<a]·([c<a∧0≤c]·(c·a⁻¹)+[a≤c])+[a<0]·([c<0∧a≤c]·(1-c·a⁻¹)+[0≤c])+[a=0∧0≤c]"),
+	Case("SolvedSlopeOffset","∫dx [0≤x]*[x≤1]*[a*x+b≤c]*λ[x]","ℝ","[0<a]·([-b+c<a∧0≤-b+c]·((-b+c)·a⁻¹)+[a≤-b+c])+[a<0]·([-b+c<0∧a≤-b+c]·(1-(-b+c)·a⁻¹)+[0≤-b+c])+[a=0∧b≤c]"),
+	Case("SolvedSlopeFactor","∫dx [0≤x]*[x≤1]*[a*(x+b)≤1]*λ[x]","ℝ","[0<a]·([-a·b+1<a∧a·b≤1]·((-a·b+1)·a⁻¹)+[a≤-a·b+1])+[a<0]·([1<a·b∧a≤-a·b+1]·(1-(-a·b+1)·a⁻¹)+[a·b≤1])+[a=0]"),
+	Case("SolvedSlopeRight","∫dx [0≤x]*[x≤1]*[1≤a*x]*λ[x]","ℝ","[1≤a]·(1-a⁻¹)"),
+	Case("SolvedSlopeStrict","∫dx [0≤x]*[x≤1]*[x*a<1]*λ[x]","ℝ","[0<a]·([1≤a]·a⁻¹+[a<1])+[a=0]+[a<0]"),
+	Case("SolvedSlopeNegative","∫dx [0≤x]*[x≤1]*[-a*x≤1]*λ[x]","ℝ","[a<0]·([a<-1]·-a⁻¹+[-1≤a])+[a=0]+[0<a]"),
+	Case("SolvedSlopeSum","∫dx [0≤x]*[x≤1]*[a*x-x≤1]*λ[x]","ℝ","[1<a]·([2<a]·(a-1)⁻¹+[a≤2])+[a=1]+[a<1]"),
+	Case("SolvedSlopeScaled","∫dx [0≤x]*[x≤1]*[2*a*x≤1]*λ[x]","ℝ","[0<a]·([1/2<a]·(a⁻¹·(1/2))+[a≤1/2])+[a=0]+[a<0]"),
+	Case("SolvedSlopeSquared","∫dx [0≤x]*[x≤1]*[a^2*x≤1]*λ[x]","ℝ","[a≠0]·([a<-1∨1<a]·(a^2)⁻¹+[-1≤a∧a≤1])+[a=0]"),
 	Case("SolvedSlopePositive","∫dx [0≤x]*[x≤1]*[e^a*x≤1]*λ[x]","ℝ","[0<a]·exp(-a)+[a≤0]"),
 	Case("SolvedSlopeRate","∫dx [0≤x]*[a*x≤1]*e^(-x)*λ[x]","ℝ","[0<a]·(-exp(-a⁻¹)+1)+[a=0]+[a<0]"),
-	Case("SolvedSlopeMoment","∫dx [0≤x]*[x≤1]*[a*x≤1]*x*λ[x]","ℝ","[0<a]·([a⁻¹<1]·((a^2)⁻¹·(1/2))+[1≤a⁻¹]·(1/2))+[a=0]·(1/2)+[a<0]·(1/2)"),
-	Case("SolvedSlopePartial","∫dx [0≤x]*[x≤1]*[log(a)*x≤1]*λ[x]","ℝ","guard(0<a,(guard(0<a,[1<a]·([log(a)⁻¹<1]·log(a)⁻¹+[1≤log(a)⁻¹])))+(guard(0<a,[a<1]))+(guard(0<a,[a=1])))"),
-	Case("SolvedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[t*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·([t⁻¹<1]·t⁻¹+[1≤t⁻¹])+[t=0]+[t<0]"),
+	Case("SolvedSlopeMoment","∫dx [0≤x]*[x≤1]*[a*x≤1]*x*λ[x]","ℝ","[0<a]·([1<a]·((a^2)⁻¹·(1/2))+[a≤1]·(1/2))+[a=0]·(1/2)+[a<0]·(1/2)"),
+	Case("SolvedSlopePartial","∫dx [0≤x]*[x≤1]*[log(a)*x≤1]*λ[x]","ℝ","guard(0<a,(guard(0<a,[1<a]·([1<log(a)]·log(a)⁻¹+[log(a)≤1])))+(guard(0<a,[a<1]))+(guard(0<a,[a=1])))"),
+	Case("SolvedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[t*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·([1<t]·t⁻¹+[t≤1])+[t=0]+[t<0]"),
 	Case("SolvedSlopeBoth","∫dx [0≤x]*[x≤1]*[x≤a*x+1]*λ[x]","ℝ"),
 	Case("SolvedSlopeProduct","∫dx [0≤x]*[x≤1]*[a*b*x≤1]*λ[x]","ℝ","[0<a·b]·([a⁻¹·b⁻¹<1∧0≤a⁻¹·b⁻¹]·(a⁻¹·b⁻¹)+[1≤a⁻¹·b⁻¹])+[a·b<0]·([0<a⁻¹·b⁻¹∧a⁻¹·b⁻¹≤1]·(1-a⁻¹·b⁻¹)+[a⁻¹·b⁻¹≤0])+[a=0∨b=0]"),
 	Case("SolvedSlopeDomain","∫dx [0≤x]*[x≤1]*[a*x≤1]*(1/c)*λ[x]","ℝ","(guard(a≠0∨c≠0,[a=0]·c⁻¹))+[0<a]·([a⁻¹<1]·([0≤a⁻¹]·(guard(c≠0∧a≠0,a⁻¹·c⁻¹)))+[1≤a⁻¹]·(guard(c≠0,c⁻¹)))+[a<0]·(guard(c≠0,c⁻¹))"),
@@ -7496,6 +7510,29 @@ private void run(string directory){
 			enforce((certificate.indexOf("Distribution.DensityProgram.observed_piece")>=0)==among("AxisRootPieces"),c.name~" summand by itself");
 			// A point of the guard where the value is undefined: nothing is observed.
 			enforce((text=="undefined(ℝ)")==among("AxisRootAcross"),c.name~": "~text);
+		}
+		// A comparison of a number with the inverse of the axis is a bound of
+		// the axis: the scalar simplifier solves it where the signs leave one
+		// comparison of the axis. A positive number below the inverse, and a
+		// negative one above it, say which sign the axis has; on the other
+		// side, and with a term or a number in front of the inverse, the sign
+		// is that of the mask around the comparison. The rules are those of
+		// `InverseBounds.lean`. Where the comparison is missing at a point of
+		// the weight, as at zero without a mask, the observation is missing,
+		// whatever the rule makes of the comparison there. A term below the
+		// inverse is not solved, and the integral stays.
+		if(c.name.indexOf("InverseBound")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
+			bool rule(string name){ return certificate.indexOf("Generated.r_real_"~name~" ")>=0; }
+			bool retained=among("InverseBoundTerm");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((text=="undefined(ℝ)")==among("InverseBoundPoint"),c.name~": "~text);
+			enforce(rule("le_inverse_positive_bound")==among("InverseBound","InverseBoundCompeting","InverseBoundPoint"),c.name~" positive number below the inverse");
+			enforce(rule("lt_inverse_positive_bound")==among("InverseBoundStrict"),c.name~" positive number strictly below the inverse");
+			enforce(rule("inverse_le_negative_bound")==among("InverseBoundNegative"),c.name~" negative number above the inverse");
+			enforce(rule("quotient_le_bound")==among("InverseBoundBelow","InverseBoundQuotient"),c.name~" inverse of a positive axis below a number");
+			enforce(rule("le_quotient_bound")==among("InverseBoundScaled"),c.name~" number below a multiple of the inverse");
+			enforce(rule("negative_lt_quotient_bound")==among("InverseBoundScaledNegative"),c.name~" number below a multiple of the inverse of a negative axis");
 		}
 		// A summand that does not mention the axis, in front of such a
 		// quotient or logarithm between two bounds. The bounds are a bounded

@@ -173,6 +173,15 @@ private struct Value{ bool defined; Number number; bool boolean; }
 	assert(simplify(a,product,Options(DensityMode.preserve,false,100_000,256,10000)).exhausted);
 	assert(!domain(a,a.div(x,x)).everywhere&&domain(a,simplify(a,a.div(x,x)).output).everywhere);
 	assert(equivalent(a,a.div(x,x),a.real_(1))==Equivalence.agreeOnCommonDomain);
+	// A number compared with the inverse of a number is decided, also in a
+	// term that is built and has the inverse as it stands: the rules that
+	// read such a comparison for the term under the inverse wait until
+	// that inverse is a number.
+	foreach(decided;[[a.le(a.real_(1),a.inv(a.real_(1))),a.boolean(true)],[a.lt(a.real_(2),a.inv(a.real_(3))),a.boolean(false)],
+			[a.lt(a.inv(a.real_(-3)),a.real_(-2)),a.boolean(false)],[a.le(a.inv(a.real_(-2)),a.real_(Rational(BigInt(-1),BigInt(4)))),a.boolean(true)]]){
+		auto result=simplify(a,decided[0]);
+		assert(!result.exhausted&&result.output==decided[1],dump(a,decided[0])~"result:\n"~dump(a,result.output));
+	}
 }
 
 @safe unittest{
