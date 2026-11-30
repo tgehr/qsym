@@ -1418,6 +1418,8 @@ rewrite natural_closed_interval(x:ℕ,a:ℕ):(a≤x∧x≤a)⇒x=a;
 rewrite natural_closed_interval_right(x:ℕ,a:ℕ):(x≤a∧a≤x)⇒x=a;
 rewrite integer_closed_interval(x:ℤ,a:ℤ):(a≤x∧x≤a)⇒x=a;
 rewrite integer_closed_interval_right(x:ℤ,a:ℤ):(x≤a∧a≤x)⇒x=a;
+rewrite integer_empty_interval(x:ℤ,a:ℤ,b:ℤ):a≤x∧x≤b⇒false when b<a,defined(a),defined(b);
+rewrite integer_empty_interval_right(x:ℤ,a:ℤ,b:ℤ):x≤b∧a≤x⇒false when b<a,defined(a),defined(b);
 lemma natural_literal_lt_right(x:ℕ,a:ℕ,b:ℕ):x<a⇒x≤b when a=b+1,defined(b);
 lemma natural_literal_lt_left(x:ℕ,a:ℕ,b:ℕ):a<x⇒b≤x when b=a+1,defined(b);
 lemma integer_literal_lt_right(x:ℤ,a:ℤ,b:ℤ):x<a⇒x≤b when a=b+1,defined(b);

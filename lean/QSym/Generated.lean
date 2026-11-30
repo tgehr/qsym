@@ -10118,6 +10118,26 @@ theorem r_integer_closed_interval_right (v_x : Option (Ty.denote .integer)) (v_a
 
 #qsym_check_axioms r_integer_closed_interval_right
 
+theorem r_integer_empty_interval (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_b v_a) (some true))
+    (hp1 : Value.Defined v_a)
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Value.and (Functions.leZ.apply v_a v_x) (Functions.leZ.apply v_x v_b)) (some false) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_empty_interval
+
+theorem r_integer_empty_interval_right (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_b v_a) (some true))
+    (hp1 : Value.Defined v_a)
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Value.and (Functions.leZ.apply v_x v_b) (Functions.leZ.apply v_a v_x)) (some false) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_empty_interval_right
+
 theorem r_natural_literal_lt_right (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_a) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_b (some ((1) : ℕ)))))))) (some true))
     (hp1 : Value.Defined v_b) :
