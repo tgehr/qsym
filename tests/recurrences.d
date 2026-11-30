@@ -46,7 +46,8 @@ private Case[] cases(){
 		Case("ShiftedMul","μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 then 3 else f(n sub 1)*2","λ(n:{n:ℕ | 2≤n}). 3·2^(n sub 2)"),
 		Case("ShiftedAtFive","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(5)","11"),
 		Case("ShiftedSuccessor","λ(k:ℕ).(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(k+1)","λ(k:ℕ). 2·k+3"),
-		Case("ShiftedParameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=3 then a else f(n sub 1)+d","λ(n:{n:ℕ | 3≤n}). get(((((1,d),(0,1))^(n sub 3))@(a,1)),0)"),
+		Case("ShiftedSum","μ(f:ℕ→ℚ).λ(n:ℕ).if n=1 then 1 else f(n sub 1)+n","λ(n:{n:ℕ | n≠0}). (1/2·(n-1)+3/2)·(n-1)+1"),
+		Case("ShiftedParameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=3 then a else f(n sub 1)+d","λ(n:{n:ℕ | 3≤n}). a+(n sub 3)·d"),
 		Case("ShiftedBelowBase","defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(0))","false"),
 		Case("ShiftedDomain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)","{n:ℕ | n≠0}"),
 		// A parameter bound by an enclosing function is a constant of the
