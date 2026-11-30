@@ -10550,6 +10550,20 @@ theorem r_natural_nonzero_literal_offsets_commuted (v_x : Option (Ty.denote .nat
 
 #qsym_check_axioms r_natural_nonzero_literal_offsets_commuted
 
+theorem r_natural_le_literal_offset (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.addN.apply v_x v_a) v_b) (Functions.leZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.addZ.apply (Functions.castNZ.apply v_a) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_b)))) (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_le_literal_offset
+
+theorem r_natural_literal_le_offset (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply v_b (Functions.addN.apply v_x v_a)) (Functions.leZ.apply (some ((0) : ℤ)) (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.addZ.apply (Functions.castNZ.apply v_a) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_b))))) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_literal_le_offset
+
 theorem r_natural_direct_nonzero_product (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
     Value.Refines (Functions.nonzeroN.apply (Functions.mulN.apply v_x v_y)) (Value.and (Functions.nonzeroN.apply v_x) (Functions.nonzeroN.apply v_y)) := qsym_cached% by
   cases v_x <;> cases v_y

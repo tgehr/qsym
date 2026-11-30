@@ -1492,6 +1492,8 @@ rewrite integer_nonzero_literal_offsets(x:ℤ,a:ℤ,b:ℤ):(x+a)+b≠0⇒x+(a+b)
 rewrite integer_nonzero_literal_offsets_commuted(x:ℤ,a:ℤ,b:ℤ):(a+x)+b≠0⇒x+(a+b)≠0 when literal(a),literal(b);
 rewrite natural_nonzero_literal_offsets(x:ℕ,a:ℕ,b:ℤ):castNZ(x+a)+b≠0⇒castNZ(x)+(castNZ(a)+b)≠0 when literal(a),literal(b);
 rewrite natural_nonzero_literal_offsets_commuted(x:ℕ,a:ℕ,b:ℤ):castNZ(a+x)+b≠0⇒castNZ(x)+(castNZ(a)+b)≠0 when literal(a),literal(b);
+rewrite natural_le_literal_offset(x:ℕ,a:ℕ,b:ℕ):x+a≤b⇒castNZ(x)+(castNZ(a)-castNZ(b))≤0 when literal(a),literal(b);
+rewrite natural_literal_le_offset(x:ℕ,a:ℕ,b:ℕ):b≤x+a⇒0≤castNZ(x)+(castNZ(a)-castNZ(b)) when literal(a),literal(b);
 rewrite natural_direct_nonzero_product(x:ℕ,y:ℕ):nonzeroN(x*y)⇒nonzeroN(x)∧nonzeroN(y);
 rewrite natural_direct_nonzero_power(x:ℕ,n:NatParam):nonzeroN(x^(n+1))⇒nonzeroN(x);
 rewrite natural_direct_nonzero_sum(x:ℕ,y:ℕ):nonzeroN(x+y)⇒nonzeroN(x)∨nonzeroN(y);

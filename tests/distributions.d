@@ -4893,7 +4893,7 @@ private Case[] cases(){
 	Case("OffsetCountdownElse","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≠2 then addD(scaleD(1/4,f(n sub 1)),scaleD(1/2,f(n))) else δ((7:ℝ)))(5))","ℝ","1/8"),
 	Case("OffsetCountdownMean","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=2 then δ((n:ℝ)+1) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(9)))","ℝ","3"),
 	Case("OffsetCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=2 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(m))","ℕ→ℝ","λ(m:{m:ℕ | 2≤m}). [m≤2]+[3≤m]"),
-	Case("OffsetCountdownAbove","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=2 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(m+2))","ℕ→ℝ","λ(m:ℕ). [3≤m+2]·(guard(0≤(1/2)^m,((1/2)^m:ℝ)))+[m+2≤2]"),
+	Case("OffsetCountdownAbove","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=2 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(m+2))","ℕ→ℝ","λ(m:ℕ). [m≠0]·(guard(0≤(1/2)^m,((1/2)^m:ℝ)))+[m=0]"),
 	Case("OffsetCountdownStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(5))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=1 then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/2:ℝ),f(n sub 2)))[x])(5))[x]"),
 	Case("OffsetCountdownDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(4),7)","ℝ","undefined(ℝ)"),
 	Case("OffsetCountdownCaptured","λ(c:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=c then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(4))","ℕ→ℝ","λ(c:ℕ). ∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=c then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n sub 1)))[x])(4))[x]"),
