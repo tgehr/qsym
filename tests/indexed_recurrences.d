@@ -17,6 +17,7 @@ private Case[] cases(){return [
  Case("Integer","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then -3 else -2*f(n sub 1)+n-1"),
  Case("Rational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 3 else 2*f(n sub 1)+(3:ℚ)*n+1"),
  Case("Real","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n"),
+ Case("RealQuarter","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)/4+n"),
  Case("Complex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else ⅈ*f(n sub 1)+n"),
  Case("Parameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then a else c*f(n sub 1)+b*n+d","a:ℕ,b:ℕ,c:ℕ,d:ℕ"),
  Case("PartialSeed","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 sub 1 else 2*f(n sub 1)+n","",false,true),

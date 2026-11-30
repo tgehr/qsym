@@ -32,6 +32,8 @@ private Case[] cases(){ return [
 	Case("CompoundParameters","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then a+1 else if n=1 then b*2 else (c+1)*(f(n sub 1)+f(n sub 2))+d*2","","a:ℤ,b:ℤ,c:ℤ,d:ℤ"),
 	Case("Rational","(μ(f:ℕ→ℚ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+f(n sub 2))(4)","(12:ℚ)"),
 	Case("Real","(μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+f(n sub 2))(4)","(12:ℝ)"),
+	Case("RealQuotients","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)/2+f(n sub 2)/3",""),
+	Case("RealQuotientsFour","(μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)/2+f(n sub 2)/3)(4)","11/24"),
 	Case("Complex","(μ(f:ℕ→ℂ).λ(n:ℕ).if n<2 then 1 else ⅈ*f(n sub 1)+f(n sub 2)+1)(3)","(1+2*ⅈ:ℂ)"),
 	Case("InactiveBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else if n<2 then 1/n else f(n sub 1)+f(n sub 2)",""),
 	Case("FirstOrderPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else 2*f(n sub 1)+1",""),

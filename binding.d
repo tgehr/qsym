@@ -7972,6 +7972,11 @@ final class Bindings{
 	}
 	private bool recurrenceConstant(Term t){
 		auto q=arena.view(t); if(arena.isNumber(t)||q.op==Op.variable) return true;
+		// The inverse of a nonzero real literal, as from a division by it.
+		if(q.op==Op.inv){
+			auto c=arena.viewChild(t,0);
+			return q.sort==Sort.real_&&arena.isNumber(c)&&!arena.number(c).zero;
+		}
 		if(q.op!=Op.add&&q.op!=Op.mul&&q.op!=Op.pow&&q.op!=Op.abs&&q.op!=Op.conj&&!(q.op==Op.builtin&&builtinInfo(cast(Builtin)q.value).total)) return false;
 		foreach(i;0..q.arity) if(!recurrenceConstant(arena.viewChild(t,i))) return false; return true;
 	}
@@ -22019,6 +22024,10 @@ final class Bindings{
 								else{ auto y=total(arena.viewChild(t,1)); v.value="("~f~".value "~x.value~" "~y.value~")"; v.proof="Eq.trans (congrArg₂ "~op~" "~x.proof~" "~y.proof~") (AffineRecurrence.apply2_some "~f~" "~x.value~" "~y.value~" True.intro)"; }
 							}else if(q.op==Op.add||q.op==Op.mul){
 								auto y=total(arena.viewChild(t,1)); v.value="("~x.value~(q.op==Op.add?" + ":" * ")~y.value~")"; v.proof="congrArg₂ "~op~" "~x.proof~" "~y.proof;
+							}else if(q.op==Op.inv){
+								auto r=arena.number(arena.viewChild(t,0)).re;
+								auto nonzero="(show "~x.value~" ≠ 0 from Rat.cast_ne_zero.mpr (of_decide_eq_true rfl : ("~SourceCertificates.q(r)~") ≠ 0))";
+								v.value="("~x.value~")⁻¹"; v.proof="Eq.trans (congrArg "~op~" "~x.proof~") (AffineRecurrence.inv_some "~x.value~" "~nonzero~")";
 							}else{ v.value=q.op==Op.pow?"("~x.value~" ^ "~to!string(q.value)~")":q.op==Op.abs?"|"~x.value~"|":"(star "~x.value~")"; v.proof="congrArg "~op~" "~x.proof; }
 						}
 						code~="theorem "~tag~" (ξ : Env) : "~source~" = some "~v.value~" := "~v.proof~"\n";
