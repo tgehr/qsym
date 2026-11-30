@@ -60,17 +60,17 @@ unittest{
 	run();
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n+1)+2",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
-		"μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else f(n sub 1)+2",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+f(n sub 2)"]){
+		"μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else f(n sub 1)+2"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence was replaced");
 	}
-	{
-		// A call at the same input is solved pointwise: only the base case is defined.
-		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n)+2");
-		enforce(!r.exhausted&&s.format(owner.arena,r)=="λ(n:{n:ℕ | n=0}). 3","pointwise recurrence");
+	// A call at the same input, a call that leaves the base cases behind, and
+	// a call through an undefined subtraction never complete beyond the base.
+	foreach(source;["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n)+2","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n+1)+2",
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+f(n sub 2)"]){
+		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
+		enforce(!r.exhausted&&s.format(owner.arena,r)=="λ(n:{n:ℕ | n=0}). 3","base-only recurrence: "~source);
 	}
 	foreach(seed;[0,1,3]) foreach(delta;[0,1,2,5]) foreach(n;0..8) foreach(op;["+","*"]){
 		auto owner=Session.open(); FunctionSyntax s;

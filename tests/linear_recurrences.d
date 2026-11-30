@@ -52,21 +52,29 @@ private void run(string directory=""){
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	foreach(source;[
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+f(n sub 2)",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+0*f(n sub 3)",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=2 then 1 else f(n sub 1)+f(n sub 2)",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)*f(n sub 2)",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else n*f(n sub 1)+f(n sub 2)",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n)+f(n sub 1)",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n+1)+f(n sub 1)",
-		"μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1/n else f(n sub 1)+f(n sub 2)",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+1/x",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).if n<2∧1/x>0 then n else f(n sub 1)+f(n sub 2)"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence replaced: "~source);
 	}
+	// An undefined lag or seed, a call at the same input and a call that
+	// climbs away confine these to their base cases, without the solver.
+	foreach(source;[
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+f(n sub 2)",
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+0*f(n sub 3)",
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=2 then 1 else f(n sub 1)+f(n sub 2)",
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n)+f(n sub 1)",
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n+1)+f(n sub 1)",
+		"μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1/n else f(n sub 1)+f(n sub 2)"]){
+		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
+		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")<0,"base-only recurrence retained: "~source);
+		auto proof=s.exportCertificate(owner.arena,r);
+		enforce(proof.indexOf("SetFixed.fixed_first_closed")>=0&&proof.indexOf("LinearRecurrence.solve_matrix")<0,"base-only recurrence proof: "~source);
+	}
 }
 unittest{ run(); }
 int main(string[] args){
-	auto dir=args.length>1?args[1]:"build/linear-recurrences"; mkdirRecurse(dir); run(dir); writeln(cases().length," linear recurrence certificates; 10 unsupported cases retained"); return 0;
+	auto dir=args.length>1?args[1]:"build/linear-recurrences"; mkdirRecurse(dir); run(dir); writeln(cases().length," linear recurrence certificates; 4 unsupported cases retained, 6 confined to their base cases"); return 0;
 }
