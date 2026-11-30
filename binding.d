@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,distributionMassDomain,distributionMassMoved
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,distributionMassDomain,distributionMassMoved
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -365,7 +365,7 @@ private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
 private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; }
 private struct DivideExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; }
 private struct DomainLeaf{ uint node; Term value; Result domain; }
-private struct DomainRank{ uint source,variable; Result result,lower,upper; DomainLeaf[] leaves; Result[] iterations; Sort sort; Term slope,bound,step; bool closedFirst; }
+private struct DomainRank{ uint source,variable; Result result,lower,upper; DomainLeaf[] leaves; Result[] iterations; Sort sort; Term slope,bound,step,escape,closed,argument; Result total; bool closedFirst; }
 private struct SpectralFact{ Term input; Result domain,value; }
 private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan; Term[] roots,components; }
 struct BindingResult{
@@ -8925,7 +8925,7 @@ final class Bindings{
 		}
 	}
 
-	private bool rankDomain(BoundTerm fixed_,out DomainRank rank,uint rounds=32,bool iterateOnly=false){
+	private bool rankDomain(BoundTerm fixed_,out DomainRank rank,uint rounds=32,bool iterateOnly=false,Term escapeAt=Term.init){
 		auto n=node(fixed_),ty=pool.view(type(fixed_));
 		bool scalar;
 		foreach(s;[Sort.natural,Sort.integer,Sort.rational,Sort.real_,Sort.complex,Sort.boolean]) if(ty.fields[0]==scalarType(s)){ rank.sort=s; scalar=true; break; }
@@ -8980,6 +8980,23 @@ final class Bindings{
 		}
 		auto options=Options(DensityMode.preserve,true); options.maxRewrites=4096; options.maxAlgebraWork=65536;
 
+		// Propose the half-line from a call away from its base cases. If one
+		// more round of the domain predicate cannot leave the other side, the
+		// domain lies there, and from the call the recursion only unfolds.
+		if(escapeAt!=Term.init){
+			if(rank.sort!=Sort.natural&&rank.sort!=Sort.integer&&rank.sort!=Sort.rational&&rank.sort!=Sort.real_) return false;
+			foreach(below;[true,false]){
+				candidate=below?arena.lt(argument,escapeAt):arena.lt(escapeAt,argument);
+				auto condition=visit(nodes[n.a].a); if(condition==Term.init) return false;
+				auto leaves=simplify(arena,arena.and_(condition,arena.not_(candidate)),[],options);
+				if(leaves.exhausted||leaves.output!=arena.boolean(false)) continue;
+				auto total=simplifyDomain(arena,candidate,[],options);
+				if(total.exhausted||total.output!=arena.boolean(true)) continue;
+				rank.escape=candidate; rank.closed=substitute(candidate,escapeAt); rank.upper=leaves; rank.total=total;
+				return true;
+			}
+			return false;
+		}
 		if(!iterateOnly&&rank.sort==Sort.natural){
 			auto condition=visit(nodes[n.a].a); if(condition==Term.init) return false;
 			rank.result=simplify(arena,condition,[],options);
@@ -9111,6 +9128,14 @@ final class Bindings{
 				callDomains.set(fn.id,known);
 			}
 			return known!=uint.max&&tryForward(holds(member(at(known),argument)))==falsity.id;
+		}
+		// Calls of each recursion met before unfolding. One that terminates
+		// within a few unfoldings pays nothing for the divergence searches,
+		// and a longer one pays for a half-line at doubling intervals.
+		Table!(uint,uint) unfoldedCalls;
+		uint countCall(uint fn){
+			auto count=unfoldedCalls.get(fn,0)+1; unfoldedCalls.set(fn,count);
+			return count;
 		}
 		Result checkForward(BoundTerm test,BoundTerm wanted,uint depth){
 			auto miss=Result(uint.max,uint.max);
@@ -17625,13 +17650,24 @@ final class Bindings{
 				}
 				// A call outside the domain of its recursion would unfold until the
 				// budget runs out. Replay the definedness test that excludes it.
-				if(next==BoundTerm.init&&steps<budget){
+				auto calls=next==BoundTerm.init?countCall(current.a):0;
+				if(next==BoundTerm.init&&steps<budget&&calls>=8){
 					auto falsity=scalar(ctx,arena.boolean(false));
 					if(outsideDomain(at(current.a),at(current.b),falsity)){
 						auto checked=visit(defined(at(result.output)),depth+1);
 						if(checked.output==falsity.id){
 							next=bottom(ctx,type(at(result.output))); rule=BindingRule.fixedOutsideDomain; predicateDomain=checked.proof;
 						}
+					}
+				}
+				// A literal stands for the argument in the half-line, so that the
+				// certificate can evaluate the candidate at the call exactly.
+				if(next==BoundTerm.init&&steps<budget&&nodes[current.b].op==BoundOp.scalar&&calls>=8&&(calls&(calls-1))==0){
+					DomainRank rank; auto argument=arena.at(nodes[current.b].data);
+					auto value=simplify(arena,argument,[],Options(DensityMode.preserve,true)).output;
+					if(arena.isNumber(value)&&rankDomain(at(current.a),rank,0,false,arena.number(arena.number(value),arena.sort(argument)))){
+						rank.argument=argument; extra=cast(uint)ranks.length; ranks~=rank;
+						next=bottom(ctx,type(at(result.output))); rule=BindingRule.fixedEscape;
 					}
 				}
 				if(next==BoundTerm.init){
@@ -21008,7 +21044,12 @@ final class Bindings{
 		}
 		foreach(i,r;result.ranks){
 			auto prefix="QSym.BindingRank"~to!string(i);
-			if(!r.iterations.length) code~=replace(replace(scalarExport(arena,r.result),leanExportHeader,""),"QSym.Certificate",prefix~".Certificate");
+			if(r.escape!=Term.init){
+				code~=replace(replace(scalarExport(arena,r.upper),leanExportHeader,""),"QSym.Certificate",prefix~".Upper");
+				auto part=replace(exportDomainLean(arena,r.escape,r.total,ScalarClaims.refinement),leanExportHeader,"");
+				part=replace(part,"QSym.Certificate",prefix~".Candidate.Certificate");
+				code~=replace(part,"QSym.DomainCertificate",prefix~".Candidate.DomainCertificate");
+			}else if(!r.iterations.length) code~=replace(replace(scalarExport(arena,r.result),leanExportHeader,""),"QSym.Certificate",prefix~".Certificate");
 			if(r.lower.output!=Term.init){
 				code~=replace(replace(scalarExport(arena,r.lower),leanExportHeader,""),"QSym.Certificate",prefix~".Lower");
 				code~=replace(replace(scalarExport(arena,r.upper),leanExportHeader,""),"QSym.Certificate",prefix~".Upper");
@@ -21648,6 +21689,7 @@ final class Bindings{
 			}
 		}
 		foreach(r;result.ranks) foreach(step;r.iterations) scalarNodes~=arena.viewPostorder(step.output);
+		foreach(r;result.ranks) if(r.escape!=Term.init) foreach(t;[r.escape,r.closed,r.argument]) scalarNodes~=arena.viewPostorder(t);
 		foreach(r;result.ranks) if(r.lower.output!=Term.init) scalarNodes~=arena.viewPostorder(r.result.output);
 		foreach(r;result.ranks) if(r.step!=Term.init) foreach(t;[r.slope,r.bound,r.step]) scalarNodes~=arena.viewPostorder(t);
 		foreach(s;result.solutions) if(s.cfinite) foreach(m;s.cfModels){
@@ -21846,7 +21888,14 @@ final class Bindings{
 				auto body=nodes[n.a].a,tag=to!string(ri),d="(drec"~tag~dimArg~" γ ξ ρ)",p="(rec"~id~dimArg~" γ ξ ρ)";
 				code~="noncomputable def drec"~tag~args~" : SetFixed.Predicate "~a~" := "~dp(body)~"\n";
 				code~="theorem erase"~tag~args~" (g : "~a~" → Option "~b~") (x : "~a~") : Value.Defined ("~p~".eval g x) ↔ "~d~".eval {y | Value.Defined (g y)} x :=\n  ((Iff.of_eq (congrArg Value.Defined "~programProof(body)~")).symm).trans "~erase(body)~"\n";
-				if(r.iterations.length){
+				if(r.escape!=Term.init){
+					auto full=dimArg~" γ ξ ρ",function_="(candidate"~tag~full~")",set_="{x | "~function_~" x = some true}";
+					code~="noncomputable def candidate"~tag~args~" (x : "~a~") : Option Bool := n"~to!string(r.escape.id)~".eval "~eta~"\n";
+					previous=r.escape; previousFunction=function_;
+					previousTotal="(fun x => ("~prefix~".Candidate.DomainCertificate.domain_correct "~eta~").iff.mpr rfl)";
+					code~="theorem upper"~tag~args~" (x : "~a~") : "~d~".eval "~set_~" x → "~function_~" x = some true :=\n  fun h => Classical.byContradiction (fun n => SetFixed.rank_false (SetFixed.excludes_test "~
+						rankProof(body)~" (And.intro Iff.rfl ("~previousTotal~" x))) ("~prefix~".Upper.refinement "~eta~") ⟨h, n⟩)\n";
+				}else if(r.iterations.length){
 					auto full=dimArg~" γ ξ ρ";
 					previous=arena.boolean(false); previousTotal="(fun _ => ⟨false, rfl⟩)"; previousFunction="(fun (_ : "~a~") => some false)";
 					string subset="(SetFixed.Predicate.start_least "~d~")",lastTest,lastSet;
@@ -23795,6 +23844,14 @@ final class Bindings{
 						name(emission.a)~".eval ξ ρ) ("~name(emission.b)~".eval ξ ρ))"; break;
 				}
 				case BindingRule.fixedOutsideDomain:proof=".undefined "~proofName(p.left); break;
+				case BindingRule.fixedEscape:{
+					auto r=result.ranks[p.extra],id=to!string(r.source)~dimArg~" γ ξ ρ",tag=to!string(p.extra)~dimArg~" γ ξ ρ";
+					auto q=arena.number(arena.viewChild(r.closed,0)).re;
+					auto value=r.sort==Sort.natural||r.sort==Sort.integer?"("~to!string(q.numerator)~" : "~(r.sort==Sort.natural?"ℕ":"ℤ")~")":SourceCertificates.q(q);
+					proof=".ofEq (fun ξ ρ => SetFixed.app_outside (rec"~id~") (drec"~tag~") _ (fixed"~id~") (erase"~tag~") (candidate"~tag~") (upper"~tag~") _ _ "~
+						"(Numeric.calculate_sound ξ n"~to!string(r.argument.id)~" "~value~" rfl) (Numeric.calculate_sound ξ n"~to!string(r.closed.id)~" false rfl))";
+					break;
+				}
 				case BindingRule.fixedNowhere:{
 					auto id=to!string(p.from)~dimArg~" γ ξ ρ";
 					proof=".ofEq (fun ξ ρ => Recursion.fixed_nowhere (rec"~id~") _ (body"~id~") (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))";

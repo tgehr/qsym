@@ -95,4 +95,37 @@ theorem fixed_first_closed (p : Recursion.Program α β β) (f : (α → Option 
     rw [grow x w hw] at hv
     rw [hw, hv]
 
+theorem excludes_test {p q : Option Bool} {a b : Prop} (hp : Test p a) (hq : Test q b) :
+    Test (Value.and p (Value.not q)) (a ∧ ¬b) := by
+  obtain ⟨u, rfl⟩ := hp.2
+  obtain ⟨v, rfl⟩ := hq.2
+  cases u <;> cases v <;> simp_all [Test, Value.and, Value.not, Value.Defined]
+
+theorem rank_false {b : Option Bool} {p : Prop} (h : Test b p) (hr : Value.Refines b (some false)) : ¬p := by
+  intro hp
+  have e := hr.eq_of_defined h.2
+  have t := h.1.mpr hp
+  rw [e] at t
+  cases t
+
+/-- A candidate set that one more round of the domain predicate cannot leave
+contains the domain of the recursion. A call whose argument the candidate
+rejects is undefined: from there the recursion can only unfold forever. -/
+theorem app_outside (p : Recursion.Program α β β) (d : Predicate α) (f : Option (α → Option β))
+    (hf : f = some (FixedPoint.value p.functional))
+    (hd : ∀ g x, Value.Defined (p.eval g x) ↔ d.eval {y | Value.Defined (g y)} x)
+    (c : α → Option Bool) (hu : ∀ x, d.eval {y | c y = some true} x → c x = some true)
+    (a : Option α) (x : α) (ha : a = some x) (hc : c x = some false) :
+    f.bind (fun g => a.bind g) = none := by
+  subst hf ha
+  have hl : d.least ⊆ {y | c y = some true} := d.hom.lfp_le hu
+  rw [← least_domain p d hd] at hl
+  change FixedPoint.value p.functional x = none
+  cases hv : FixedPoint.value p.functional x with
+  | none => rfl
+  | some v =>
+    have hx : c x = some true := hl (show Value.Defined (FixedPoint.value p.functional x) from ⟨v, hv⟩)
+    rw [hx] at hc
+    cases hc
+
 end QSym.SetFixed
