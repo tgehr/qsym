@@ -21,7 +21,14 @@ private Case[] cases(){ return [
 	Case("SelfLoop","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 2 else if n≤10 then f(n) else f(n+1)","{n:ℕ|n=0}"),
 	Case("MissingBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+f(n sub 3)","{n:ℕ|n≤1}",false),
 	Case("UndefinedBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 sub 1 else if n≤10 then f(n sub 1) else f(n+1)","{n:ℕ|false}",false),
-	Case("Upward","μ(f:ℕ→ℕ).λ(n:ℕ).if n=5 then 2 else f(n+1)","{n:ℕ|n≤5}",false)
+	Case("Upward","μ(f:ℕ→ℕ).λ(n:ℕ).if n=5 then 2 else f(n+1)","{n:ℕ|n≤5}",false),
+	// A base case away from zero: the calls below it fail, one more input
+	// each round, until the half-line from the base is closed.
+	Case("ShiftedBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 then 1 else 2*f(n sub 1)+1","{n:ℕ|2≤n}"),
+	Case("DistantBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n=12 then 1 else f(n sub 1)+n","{n:ℕ|12≤n}"),
+	Case("NearestBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n=3 then 1 else if n=7 then 2 else f(n sub 1)+1","{n:ℕ|3≤n}"),
+	Case("OneBasedPair","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 1 else if n=2 then 1 else f(n sub 1)+f(n sub 2)","{n:ℕ|n≠0}"),
+	Case("ShiftedPair","μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 ∨ n=3 then 1 else f(n sub 1)+f(n sub 2)","{n:ℕ|2≤n}")
 ]; }
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/ranked-domains"; mkdirRecurse(directory);
