@@ -48,7 +48,14 @@ private Case[] cases(){
 		Case("ShiftedSuccessor","λ(k:ℕ).(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(k+1)","λ(k:ℕ). 2·k+3"),
 		Case("ShiftedParameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=3 then a else f(n sub 1)+d","λ(n:{n:ℕ | 3≤n}). get(((((1,d),(0,1))^(n sub 3))@(a,1)),0)"),
 		Case("ShiftedBelowBase","defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(0))","false"),
-		Case("ShiftedDomain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)","{n:ℕ | n≠0}")
+		Case("ShiftedDomain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)","{n:ℕ | n≠0}"),
+		// A parameter bound by an enclosing function is a constant of the
+		// recurrence: the function is solved with it opened as a variable.
+		Case("BoundBase","λ(u:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then u else 2*f(n sub 1)","λ(u:ℕ). λ(n:ℕ). u·2^n"),
+		Case("BoundRatio","λ(q:ℝ).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(k)","λ(q:ℝ). λ(k:ℕ). q^k"),
+		Case("BoundAtFive","λ(q:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(5)","λ(q:ℝ). q^5"),
+		Case("BoundAffine","λ(q:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else q*f(n sub 1)+1","λ(q:ℝ). λ(n:ℕ). get(((((q,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+		Case("BoundSeeds","λ(u:ℕ).λ(w:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then (if n=0 then u else w) else f(n sub 1)+f(n sub 2)","λ(u:ℕ). λ(w:ℕ). λ(n:ℕ). get(((((0,1,0),(1,1,0),(0,0,1))^n)@(u,w,1)),0)")
 	];
 }
 private void run(string directory=""){
@@ -60,6 +67,7 @@ private void run(string directory=""){
 		if(!r.scalarOnly) enforce(r.bindings.normalize(r.reduction.output,4096,true).output==r.reduction.output,c.name~" not normalized");
 		auto proof=s.exportCertificate(a,r);
 		if(c.name.indexOf("Shifted")==0&&c.name!="ShiftedBelowBase"&&c.name!="ShiftedDomain") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
+		if(c.name.indexOf("Bound")==0&&c.name!="BoundAtFive") enforce(proof.indexOf(".lamOpened")>=0,c.name~" missing opened parameter");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,cases()[0].source);

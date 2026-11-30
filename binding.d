@@ -7935,6 +7935,19 @@ final class Bindings{
 		}
 		return visit(rename(term,inner,shift),0);
 	}
+	// Count the scalar recursions whose body depends on this binder: opened as
+	// a parameter, the binder becomes a constant of their recurrence.
+	private size_t keptRecursions(uint id,uint index=0,uint depth=0){
+		auto q=nodes[id]; if(depth>64||!depends(at(id),index)) return 0;
+		if(q.op==BoundOp.fixed){
+			auto v=pool.view(type(at(id))); Sort sort;
+			if(pool.scalarSort(v.fields[0],sort)&&pool.scalarSort(v.fields[1],sort)) return 1;
+		}
+		auto below=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed?index+1:index;
+		size_t count;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=keptRecursions(c,below,depth+1);
+		return count;
+	}
 	// Count retained sums and distribution observations that depend on this
 	// binder, including each occurrence of a shared term.
 	private size_t keptObservations(uint id,bool includeMass,bool includeSums=true,uint index=0,uint depth=0){
@@ -18084,7 +18097,7 @@ final class Bindings{
 							if(present!=body){ next=inheritHint(binder,lambda(present)); rule=BindingRule.lambdaPresent; }
 						}
 						auto kept=next==BoundTerm.init&&current.op==BoundOp.lambda&&pool.scalarSort(type(variable(context(body),0)),sort)&&
-							!opened.get(body.id,false)?keptObservations(body.id,sort==Sort.real_):0;
+							!opened.get(body.id,false)?keptObservations(body.id,sort==Sort.real_)+keptRecursions(body.id):0;
 						if(kept){
 							opened.set(body.id,true);
 							auto index=freshScalarIndex(body.id); auto argument=arena.variable(sort,index);
@@ -18093,7 +18106,7 @@ final class Bindings{
 							BoundTerm improved(uint id){
 								if(id==source.id) return BoundTerm.init;
 								auto closed=closeOver(at(id),context(body),argument);
-								return keptObservations(closed.id,sort==Sort.real_)<kept?closed:BoundTerm.init;
+								return keptObservations(closed.id,sort==Sort.real_)+keptRecursions(closed.id)<kept?closed:BoundTerm.init;
 							}
 							// A residual sum can use the whole search budget without eliminating
 							// any index. Only replay a successful trial in the binding proof.
