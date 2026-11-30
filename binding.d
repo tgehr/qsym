@@ -396,6 +396,20 @@ struct BindingResult{
 	private uint[][] rankedLeafProofs;
 }
 
+// Normalization recurses through nested unfoldings and observations. Run the
+// outermost normalization on its own large stack, so that a deep but finite
+// recursion exhausts its budget instead of the thread's stack.
+private bool onLargeStack;
+private T withLargeStack(T)(scope T delegate() @safe body_) @trusted{
+	import core.thread:Fiber;
+	if(onLargeStack) return body_();
+	T result;
+	onLargeStack=true; scope(exit) onLargeStack=false;
+	auto fiber=new Fiber((){ result=body_(); },256*1024*1024);
+	scope(exit) destroy(fiber);
+	fiber.call();
+	return result;
+}
 final class Bindings{
 	private Arena arena;
 	private TypePool pool;
@@ -9039,6 +9053,7 @@ final class Bindings{
 		auto output=visit(term); BindingResult r; r.input=term; r.output=output; r.exhausted=exhausted; return r;
 	}
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
+		if(!onLargeStack) return withLargeStack(()=>normalize(term,budget,domains));
 		if(telescope_) return normalizeDependent(term,budget);
 		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs;
 		struct Result{ uint output,proof; }
