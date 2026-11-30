@@ -108,7 +108,14 @@ package final class Engine{
 		revisions.length=d.contexts.length;
 		// Recursive visits during seeding must share the same assumptions.
 		branches.set(k,ctx);
-		seed(ctx); resolve(ctx); return ctx;
+		seed(ctx);
+		// A guard that is a truth value assumes nothing. What the facts of
+		// the enclosing contexts give has been asked where they were
+		// assumed; and where this context is entered for a premise of that
+		// question, asking it here again enters the same guard below this
+		// one, and so on without end.
+		if(a.view(guard).op!=Op.boolLit) resolve(ctx);
+		return ctx;
 	}
 	private void seed(uint ctx){
 		auto guard=d.contexts[ctx].guard,value=d.contexts[ctx].value;
