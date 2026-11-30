@@ -3657,6 +3657,23 @@ final class Bindings{
 	// The proof that a literal is the rational number it is written as.
 	private string literalProof(Rational q){ return "(Numeric.calculate_sound ξ n"~to!string(arena.real_(q).id)~" "~SourceCertificates.q(q)~" rfl)"; }
 	private bool axisVariable(uint id){ auto v=nodes[id]; return v.op==BoundOp.variable&&v.data==0; }
+	// A quotient by a term of degree one in the axis: a term that does not
+	// mention the axis in front of the inverse of such a term or behind it,
+	// or that inverse alone.
+	private bool inverseQuotient(uint id,out uint factor,out uint denominator,out string shape){
+		bool inverse(uint i){
+			Rational slope;
+			if(!primitiveOp(i,Op.inv)||!axisSlope(nodes[i].a,slope)||slope.zero) return false;
+			denominator=nodes[i].a; return true;
+		}
+		factor=uint.max;
+		if(inverse(id)){ shape="bare"; return true; }
+		if(!primitiveOp(id,Op.mul)) return false;
+		auto q=nodes[id];
+		if(!depends(at(q.a),0)&&inverse(q.b)){ factor=q.a; shape="left"; return true; }
+		if(!depends(at(q.b),0)&&inverse(q.a)){ factor=q.b; shape="right"; return true; }
+		return false;
+	}
 	// A rational literal as a factor.
 	private bool literalFactor(uint id,out Rational c){
 		auto q=nodes[id]; if(q.op!=BoundOp.scalar||!arena.isNumber(arena.at(q.data))) return false;
@@ -3814,6 +3831,29 @@ final class Bindings{
 					return Spread(result.id,proof);
 				}
 				if(da==db||axis(side)) return Spread(id);
+				// A quotient by a term `w` of degree one in the axis, `ζ·w⁻¹` or
+				// the inverse alone: where `w` is positive the comparison is
+				// that of `ζ` with the product of the other side and `w`, and
+				// where it is negative that comparison turned round. The cases
+				// are told apart by the sign of the inverse, and all is
+				// evaluated from the left: both are missing where `w` is zero,
+				// as the comparison is. Each case then has the axis with the
+				// other side for its slope. The sign of the inverse itself,
+				// `0<w⁻¹`, stays as it is.
+				uint factor,denominator; string shape; Rational number;
+				if(inverseQuotient(side,factor,denominator,shape)){
+					if(factor==uint.max&&literalFactor(other,number)&&number.zero) return Spread(id);
+					auto zero=arena.real_(0),comparison=arena.at(q.data),yes=arena.boolean(true);
+					auto mulOp=arena.mul(arena.real_(1),arena.real_(1),true),andOp=arena.and_(yes,yes),orOp=arena.or_(yes,yes),less=arena.lt(zero,zero);
+					auto z=scalar(inner,zero),inverse=primitive(arena.inv(arena.real_(1)),[at(denominator)]);
+					auto zeta=factor==uint.max?scalar(inner,arena.real_(1)):at(factor),product=primitive(mulOp,[at(other),at(denominator)]);
+					auto result=primitive(orOp,[primitive(andOp,[primitive(less,[z,inverse]),primitive(comparison,da?[zeta,product]:[product,zeta])]),
+						primitive(andOp,[primitive(less,[inverse,z]),primitive(comparison,da?[product,zeta]:[zeta,product])])]);
+					string proof;
+					if(under) proof="("~src~"solve_quotient_"~(da?"left":"right")~(isOp(id,Op.lt)?" true ":" false ")~under(other)~" (w := "~under(denominator)~") ("~
+						src~"Quotient."~shape~(factor==uint.max?" "~literal(Rational(1)):" "~under(factor))~") "~literal(Rational(0))~")";
+					return Spread(result.id,proof);
+				}
 				if(!slope(side,p,0)){
 					// One side of degree two. With the inverse `κ` of twice its
 					// leading coefficient, `h = β·κ` and `d = h·h-2·κ·(γ-r)`, it is
