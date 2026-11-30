@@ -2513,6 +2513,45 @@ private Case[] cases(){
 	Case("InverseBoundApartBelow","∫dx [-2≤x]*[x<0]*[-1≤1/x]*λ[x]","ℝ","1"),
 	Case("InverseBoundAcross","∫dx [-1≤x]*[x≤1]*[1/x≤2]*λ[x]","ℝ","undefined(ℝ)"),
 	Case("InverseBoundApartTerm","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x≤a]*λ[x]","ℝ","[a<0]·([a<-1]·-a⁻¹+[-1≤a])+[1≤a]·(1-a⁻¹)+[a=0]+[0<a]"),
+	Case("ExpBound","∫dx [0≤x]*[x≤1]*[e^x≤2]*λ[x]","ℝ","[log(2)<1]·log(2)+[1≤log(2)]"),
+	Case("ExpBoundTerm","∫dx [0≤x]*[x≤1]*[e^x≤a]*λ[x]","ℝ","[0<a]·([log(a)<1∧1≤a]·log(a)+[1≤log(a)])"),
+	Case("ExpBoundStrict","∫dx [0≤x]*[x≤1]*[e^x<a]*λ[x]","ℝ","[0<a]·([log(a)≤1∧1<a]·log(a)+[1<log(a)])"),
+	Case("ExpBoundBelow","∫dx [0≤x]*[x≤1]*[a≤e^x]*λ[x]","ℝ","[0<a]·([1<a∧log(a)≤1]·(-log(a)+1)+[a≤1])+[a≤0]"),
+	Case("ExpBoundBelowStrict","∫dx [0≤x]*[x≤1]*[a<e^x]*λ[x]","ℝ","[0<a]·([1≤a∧log(a)<1]·(-log(a)+1)+[a<1])+[a≤0]"),
+	Case("ExpBoundNegative","∫dx [0≤x]*[x≤1]*[e^x≤-1]*λ[x]","ℝ","0"),
+	Case("ExpBoundRate","∫dx [0≤x]*[e^x≤a]*e^(-x)*λ[x]","ℝ","[1≤a]·(1-a⁻¹)"),
+	Case("ExpBoundFunction","λ(a:ℝ).∫dx [0≤x]*[x≤1]*[e^x≤a]*λ[x]","ℝ→ℝ","λ(a:ℝ). [0<a]·([log(a)<1∧1≤a]·log(a)+[1≤log(a)])"),
+	Case("ExpBoundAffine","∫dx [0≤x]*[x≤1]*[e^(2*x+1)≤a]*λ[x]","ℝ","[0<a]·([log(a)<3∧1≤log(a)]·(1/2·log(a)-1/2)+[3≤log(a)])"),
+	Case("ExpBoundDecay","∫dx [0≤x]*[x≤1]*[e^(-x)≤a]*λ[x]","ℝ","[0<a]·([a<1∧-1≤log(a)]·(log(a)+1)+[1≤a])"),
+	Case("ExpBoundSquare","∫dx [0≤x]*[x≤1]*[e^(x^2)≤a]*λ[x]","ℝ","[1≤a]·([log(a)<1]·sqrt(log(a))+[1≤log(a)])"),
+	Case("ExpBoundInverse","∫dx [0<x]*[x≤1]*[e^(1/x)≤a]*λ[x]","ℝ","[0<a∧(1<a∧1≤log(a))]·(1-log(a)⁻¹)"),
+	Case("ExpBoundOffset","∫dx [0≤x]*[x≤1]*[e^x+b≤a]*λ[x]","ℝ","[0<-b+a]·([log(-b+a)<1∧1≤-b+a]·log(-b+a)+[1≤log(-b+a)])"),
+	Case("ExpBoundScaled","∫dx [0≤x]*[x≤1]*[a<2*e^x+b]*λ[x]","ℝ","[0<a·(1/2)-b·(1/2)]·([1≤a·(1/2)-b·(1/2)∧log(a·(1/2)-b·(1/2))<1]·(-log(a·(1/2)-b·(1/2))+1)+[a·(1/2)-b·(1/2)<1])+[a·(1/2)-b·(1/2)≤0]"),
+	Case("ExpBoundBoth","∫dx [0≤x]*[e^x≤a]*[b≤e^x]*e^(-x)*λ[x]","ℝ","[1≤a∧0<b]·([1<b∧b≤a]·(b⁻¹-a⁻¹)+[b≤1]·(1-a⁻¹))+[1≤a∧b≤0]·(1-a⁻¹)"),
+	Case("ExpBoundPower","∫dx [0≤x]*[x≤1]*[2^x≤a]*λ[x]","ℝ","[0<a]·([a<2∧1≤a]·(log(2)⁻¹·log(a))+[2≤a])"),
+	Case("ExpBoundPowerBelow","∫dx [0≤x]*[x≤1]*[a<2^x]*λ[x]","ℝ","[0<a]·([1≤a∧a<2]·(1-log(2)⁻¹·log(a))+[a<1])+[a≤0]"),
+	Case("ExpBoundPowerHalf","∫dx [0≤x]*[x≤1]*[(1/2)^x≤a]*λ[x]","ℝ","[0<a]·([a<1∧-1≤log(2)⁻¹·log(a)]·(1+log(2)⁻¹·log(a))+[1≤a])"),
+	Case("ExpBoundPowerAffine","∫dx [0≤x]*[x≤1]*[3^(2*x+1)≤a]*λ[x]","ℝ","[0<a]·([-1/2·log(3)+1/2·log(a)<log(3)∧0≤-log(3)+log(a)]·((-log(3)+log(a))·log(3)⁻¹·(1/2))+[log(3)≤-1/2·log(3)+1/2·log(a)])"),
+	Case("ExpBoundPowerOffset","∫dx [0≤x]*[x≤1]*[2^x+b≤a]*λ[x]","ℝ","[0<-b+a]·([-b+a<2∧1≤-b+a]·(log(2)⁻¹·log(-b+a))+[2≤-b+a])"),
+	Case("ExpBoundPowerNumber","∫dx [0≤x]*[x≤1]*[2^x≤3]*λ[x]","ℝ","1"),
+	Case("ExpBoundPowerBase","∫dx [0≤x]*[x≤1]*[a^x≤b]*λ[x]","ℝ"),
+	Case("ExpBoundFactor","∫dx [0≤x]*[x≤1]*[c*e^x≤a]*λ[x]","ℝ"),
+	Case("ExpBoundAxis","∫dx [0≤x]*[x≤1]*[e^x≤a*x]*λ[x]","ℝ"),
+	Case("LogBound","∫dx [0<x]*[x≤1]*[log(x)≤-1]*λ[x]","ℝ","exp(-1)"),
+	Case("LogBoundTerm","∫dx [0<x]*[x≤1]*[log(x)≤a]*λ[x]","ℝ","[a<0]·exp(a)+[0≤a]"),
+	Case("LogBoundBelow","∫dx [0<x]*[x≤1]*[a<log(x)]*λ[x]","ℝ","[a<0]·(-exp(a)+1)"),
+	Case("LogBoundNegated","∫dx [0<x]*[x≤1]*[-log(x)≤a]*λ[x]","ℝ","[0≤a]·(-exp(-a)+1)"),
+	Case("LogBoundNegatedBelow","∫dx [0<x]*[x≤1]*[a≤-log(x)]*λ[x]","ℝ","[0<a]·exp(-a)+[a≤0]"),
+	Case("LogBoundMoment","∫dx [0<x]*[x≤1]*[-log(x)≤a]*x*λ[x]","ℝ","[0≤a]·(-1/2·exp(-2·a)+1/2)"),
+	Case("LogBoundBoth","∫dx [0<x]*[x≤1]*[a≤-log(x)]*[-log(x)≤b]*λ[x]","ℝ","[0<a∧a≤b]·(exp(-a)-exp(-b))+[a≤0∧0≤b]·(-exp(-b)+1)"),
+	Case("LogBoundScaled","∫dx [0<x]*[x≤1]*[2*log(x)≤a]*λ[x]","ℝ","[a<0]·exp(a·(1/2))+[0≤a]"),
+	Case("LogBoundProduct","∫dx [0<x]*[x≤1]*[log(2*x)≤a]*λ[x]","ℝ","[exp(a)<2]·(1/2·exp(a))+[2≤exp(a)]"),
+	Case("LogBoundOffset","∫dx [0<x]*[x≤1]*[a<b-3*log(x)]*λ[x]","ℝ","[-a·(1/3)+b·(1/3)≤0]·exp(-a·(1/3)+b·(1/3))+[0<-a·(1/3)+b·(1/3)]"),
+	Case("LogBoundSum","∫dy ∫dx [0<x]*[x≤1]*[0≤y]*[y≤1]*[log(x)+y≤a]*λ[x]*λ[y]","ℝ","[a<1∧0≤a]·a+[0≤a∧a<1]·((-exp(-1)+exp(-a))·exp(a))+[a<0]·((-exp(-1)+1)·exp(a))+[1≤a]"),
+	Case("LogBoundSquare","∫dx [-1≤x]*[x≤1]*[x≠0]*[log(x^2)≤a]*λ[x]","ℝ","[a<0∧-1≤exp(a·(1/2))]·(2·exp(a·(1/2)))+[0≤a]·2"),
+	Case("LogBoundDomain","∫dx [x≤1]*[log(x)≤a]*λ[x]","ℝ","undefined(ℝ)"),
+	Case("LogBoundFactor","∫dx [0<x]*[x≤1]*[-log(x)/k≤t]*λ[x]","ℝ"),
+	Case("LogBoundSquared","∫dx [0<x]*[x≤1]*[log(x)^2≤a]*λ[x]","ℝ"),
 	Case("Summand","∫dx [1≤x≤2]*(log(x)+c)*λ[x]","ℝ","c+2·log(2)-1"),
 	Case("SummandQuotient","∫dx [1≤x≤2]*(1/x+c)*λ[x]","ℝ","c+log(2)"),
 	Case("SummandBounds","∫dx [a≤x≤b]*(log(x)+c)*λ[x]","ℝ","[a≤b]·(c·(-a+b)+(guard(0<a∧0<b,-a·log(a)+b·log(b)+a-b)))"),
@@ -7606,6 +7645,61 @@ private void run(string directory){
 			enforce(has("Exclusive.or ")==apart,c.name~" both signs of the denominator");
 			enforce(has("Exclusive.signs ")==(solved&&!number),c.name~" the signs of the term");
 			enforce((has("solve_left ")&&has("solve_right "))==number,c.name~" bounds by a multiple of the term in front");
+		}
+		// A comparison of an exponential or a logarithm that mentions the
+		// axis with a side that does not is solved for what the function is
+		// of, with the comparisons of degree one and two: `solve_exp_left`,
+		// `solve_exp_right`, `solve_log_left` and `solve_log_right` of
+		// `DistributionExponentialBound.lean`. An exponential is below a
+		// side that is positive where its argument is below the logarithm of
+		// that side, and a logarithm is below a side where its argument is
+		// below the exponential of that side. A power of a positive number
+		// is the exponential of its exponent times the logarithm of the
+		// number, `solve_power_left` and `solve_power_right`, and the
+		// simplifier knows the sign of that logarithm. What is left is a
+		// comparison of the argument, which is solved for the axis in its
+		// turn: of degree one, of degree two, a quotient. The function may
+		// have a rational factor and summands that do not mention the axis;
+		// then the comparison is first one of the value of the function
+		// alone, `solve_value_left` and the like, a negative factor turning
+		// it round. A logarithm that is missing on a part of the weight
+		// leaves the observation missing. A factor that is a term, the
+		// square of a logarithm, a power with a term for its base and the
+		// axis on the other side as well keep their integral.
+		if(c.name.indexOf("ExpBound")==0||c.name.indexOf("LogBound")==0){
+			enum src="Distribution.StepSource.";
+			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
+			bool exponential=c.name.indexOf("ExpBound")==0;
+			bool retained=among("ExpBoundFactor","ExpBoundAxis","ExpBoundPowerBase","LogBoundFactor","LogBoundSquared");
+			bool missing=among("LogBoundDomain");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((text=="undefined(ℝ)")==missing,c.name~": "~text);
+			bool solved=!retained&&!missing;
+			bool power=c.name.indexOf("ExpBoundPower")==0;
+			bool right=among("ExpBoundBelow","ExpBoundBelowStrict","ExpBoundScaled","ExpBoundPowerBelow","LogBoundBelow","LogBoundNegated","LogBoundMoment");
+			bool both=among("ExpBoundBoth","LogBoundBoth");
+			enforce(has("solve_exp_left ")==(exponential&&!power&&solved&&(!right||both)),c.name~" exponential below a side");
+			enforce(has("solve_exp_right ")==(exponential&&!power&&(right||both)),c.name~" side below an exponential");
+			enforce(has("solve_power_left ")==(power&&solved&&!right),c.name~" power of a number below a side");
+			enforce(has("solve_power_right ")==(power&&right),c.name~" side below a power of a number");
+			enforce(has("Exclusive.signs ")==(power&&solved||among("ExpBoundInverse")),c.name~" the signs of a slope that is a term");
+			enforce(has("solve_log_left ")==(!exponential&&solved&&(!right||both)),c.name~" logarithm below a side");
+			enforce(has("solve_log_right ")==(!exponential&&(right||both)),c.name~" side below a logarithm");
+			enforce((has("solve_exp_left true ")||has("solve_exp_right true ")||has("solve_log_left true ")||has("solve_log_right true "))==
+				among("ExpBoundStrict","ExpBoundBelowStrict","ExpBoundScaled","LogBoundBelow","LogBoundOffset"),c.name~" strict comparison");
+			enforce(has("solve_power_right true ")==among("ExpBoundPowerBelow"),c.name~" strict comparison with a power of a number");
+			// The value of the function alone, behind a factor or a summand.
+			bool negated=among("LogBoundNegated","LogBoundNegatedBelow","LogBoundMoment","LogBoundOffset")||among("LogBoundBoth");
+			bool alone=among("ExpBoundOffset","ExpBoundScaled","ExpBoundPowerOffset","LogBoundScaled","LogBoundProduct","LogBoundSum","LogBoundSquare");
+			enforce((has("solve_value_left ")||has("solve_value_right "))==alone,c.name~" value with a positive factor");
+			enforce((has("solve_value_left_neg ")||has("solve_value_right_neg "))==negated,c.name~" value with a negative factor");
+			enforce(has("ValueLinear.value ")==(alone||negated),c.name~" value of the function");
+			enforce(has("ValueLinear.scale ")==(negated||among("ExpBoundScaled","LogBoundScaled","LogBoundSquare")),c.name~" rational factor");
+			enforce(has("ValueLinear.add_right ")==among("ExpBoundOffset","ExpBoundScaled","ExpBoundPowerOffset","LogBoundProduct","LogBoundOffset","LogBoundSum"),c.name~" summand beside the function");
+			// What is left is solved for the axis in its turn.
+			enforce(has("solve_square_left ")==among("ExpBoundSquare"),c.name~" square under the exponential");
+			enforce(has("solve_quotient_left ")==among("ExpBoundInverse"),c.name~" inverse under the exponential");
 		}
 		// A summand that does not mention the axis, in front of such a
 		// quotient or logarithm between two bounds. The bounds are a bounded
