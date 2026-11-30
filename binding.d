@@ -2395,38 +2395,51 @@ final class Bindings{
 	}
 	// Both transitions start in the same natural state. Identify the self
 	// call and the single predecessor, keeping their order in the source sum.
-	private bool countdownCalls(BoundTerm fn,ref ClassifiedRetry row){
+	private bool selfRetry(BoundTerm fn,ref ClassifiedRetry row){
 		if(!row.bothMoving||pool.view(type(fn)).fields[0]!=scalarType(Sort.natural)) return false;
 		bool self(uint id){return nodes[id].op==BoundOp.variable&&nodes[id].data==0;}
 		if(!self(row.retry)){
 			if(!self(row.last)||!branchingCalls(fn,row,true)||!self(row.retry)) return false;
 		}
-		return decreasingForward(at(row.last));
+		return true;
+	}
+	private bool countdownCalls(BoundTerm fn,ref ClassifiedRetry row){
+		return selfRetry(fn,row)&&decreasingForward(at(row.last));
+	}
+	private bool unitAscent(uint id){
+		auto n=nodes[id];
+		return primitiveOp(id,Op.builtin)&&arena.view(arena.at(n.data)).value==Builtin.addN&&nodes[n.a].op==BoundOp.variable&&
+			nodes[n.a].data==0&&nodes[n.b].op==BoundOp.scalar&&arena.at(nodes[n.b].data)==arena.natural_(1);
 	}
 	private bool countdownShape(BoundTerm fn,ref ClassifiedRetry row){
 		if(!countdownCalls(fn,row)) return false;
 		CounterEquality eq;
 		return returnEquality(ReturningCall(row.test,row.seed,row.last,row.stop),eq)&&eq.zero;
 	}
-	// A literal comparison of the natural state with the predecessor call at
-	// unit distance. Every state at or below the threshold takes the terminal
-	// branch, whichever side of the comparison holds the counter.
-	private struct CounterThreshold { uint literal; Rational value; bool left,strict; }
+	// A literal comparison of the natural state with a successor call at unit
+	// distance. A predecessor call returns at every state at or below the
+	// threshold, a successor call at every state at or above the ceiling,
+	// whichever side of the comparison holds the counter.
+	private struct CounterThreshold { uint literal; Rational value; bool left,strict,ascending; }
 	private bool countdownThreshold(BoundTerm fn,ref ClassifiedRetry row,out CounterThreshold cut){
-		if(!countdownCalls(fn,row)||arena.at(nodes[nodes[row.last].b].data)!=arena.natural_(1)||!primitiveOp(row.test,Op.builtin)) return false;
+		if(!selfRetry(fn,row)||!primitiveOp(row.test,Op.builtin)) return false;
+		cut.ascending=unitAscent(row.last);
+		if(!cut.ascending&&(!decreasingForward(at(row.last))||arena.at(nodes[nodes[row.last].b].data)!=arena.natural_(1))) return false;
 		auto test=nodes[row.test],op=arena.view(arena.at(test.data)).value;
 		if(op!=Builtin.ltN&&op!=Builtin.leN) return false;
 		bool counter(uint id){return nodes[id].op==BoundOp.variable&&nodes[id].data==0;}
 		cut.left=counter(test.a); cut.strict=op==Builtin.ltN;
 		cut.literal=cut.left?test.b:test.a;
-		if(!cut.left&&!counter(test.b)||cut.left!=row.stop||nodes[cut.literal].op!=BoundOp.scalar) return false;
+		if(!cut.left&&!counter(test.b)||(cut.left!=row.stop)!=cut.ascending||nodes[cut.literal].op!=BoundOp.scalar) return false;
 		auto bound=arena.at(nodes[cut.literal].data);
 		if(!arena.isNumber(bound)) return false;
 		auto v=arena.number(bound).re;
-		// n<b and b≤n leave the threshold one below the literal.
-		bool below=cut.left==cut.strict;
-		if(v.denominator!=1||v<Rational(below?1:0)||v.words>128) return false;
-		cut.value=below?v-Rational(1):v;
+		if(v.denominator!=1||v<Rational(0)||v.words>128) return false;
+		// n<b and b≤n leave the threshold one below the literal. A ceiling
+		// is one above the literal of b<n and n≤b.
+		bool offByOne=(cut.left==cut.strict)!=cut.ascending;
+		if(offByOne&&!cut.ascending&&v.zero) return false;
+		cut.value=!offByOne?v:cut.ascending?v+Rational(1):v-Rational(1);
 		return true;
 	}
 	// An exact comparison of the natural state with a literal. The literals
@@ -2448,12 +2461,21 @@ final class Bindings{
 		return cut.value.denominator==1&&cut.value.words<=128;
 	}
 	// The live rows are unchanged. The shifted state zero returns the seed
-	// read at the threshold through the explicit offset.
-	private BoundTerm thresholdKernel(BoundTerm fn,ClassifiedRetry row,Term offset){
-		auto branch=nodes[node(fn).a],ctx=context(at(row.seed)),n=variable(ctx,0);
-		BoundTerm[] env=[primitive(arena.call(Builtin.addN,[offset,offset]),[n,scalar(ctx,offset)])];
+	// read at the threshold through the explicit offset. A climbing call
+	// instead measures its remaining distance to the ceiling.
+	private BoundTerm thresholdKernel(BoundTerm fn,ClassifiedRetry row,Term offset,bool ascending=false){
+		auto branch=nodes[node(fn).a],ctx=context(at(row.seed)),n=variable(ctx,0),literal=scalar(ctx,offset);
+		BoundTerm op(Builtin code,BoundTerm a,BoundTerm b){return primitive(arena.call(code,[offset,offset]),[a,b]);}
+		BoundTerm[] env=[ascending?op(Builtin.subN,literal,n):op(Builtin.addN,n,literal)];
 		foreach(i;1..depth(ctx)) env~=variable(ctx,i);
 		auto seed=substitute(at(row.seed),ctx,env),live=at(row.stop?branch.c:branch.b);
+		if(ascending){
+			auto old=node(live),exit=nodes[row.first?old.b:old.a];
+			auto tail=exit.op==BoundOp.distributionScale?nodes[exit.b]:exit;
+			auto call=apply(at(tail.a),op(Builtin.subN,n,scalar(ctx,arena.natural_(1))));
+			if(exit.op==BoundOp.distributionScale) call=distribution(ctx,BoundOp.distributionScale,[at(exit.a),call]);
+			live=distribution(ctx,BoundOp.distributionAdd,row.first?[at(old.a),call]:[call,at(old.b)]);
+		}
 		auto nonzero=primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[n])]);
 		auto test=row.stop?primitive(arena.not_(arena.boolean(false)),[nonzero]):nonzero;
 		return fixed(inheritHint(fn,lambda(conditional(test,row.stop?seed:live,row.stop?live:seed))));
@@ -9281,12 +9303,13 @@ final class Bindings{
 			auto miss=Result(uint.max,uint.max); CounterThreshold cut; CounterOffset exact;
 			bool below=countdownThreshold(fn,row,cut);
 			if(!below&&!countdownOffset(fn,row,exact)) return miss;
-			auto offset=arena.number(Number(below?cut.value:exact.value),Sort.natural),small=thresholdKernel(fn,row,offset);
+			bool up=below&&cut.ascending;
+			auto offset=arena.number(Number(below?cut.value:exact.value),Sort.natural),small=thresholdKernel(fn,row,offset,up);
 			if(node(small).op!=BoundOp.distributionKernel||node(kernel).op!=BoundOp.distributionKernel) return miss;
 			inheritHint(at(node(kernel).a),small);
-			auto outer=context(kernel),state=push(outer,scalarType(Sort.natural)),n=variable(state,0);
+			auto outer=context(kernel),state=push(outer,scalarType(Sort.natural)),n=variable(state,0),literal=scalar(state,offset);
 			uint[] lift; foreach(i;0..this.depth(outer)) lift~=i+1;
-			auto rest=apply(rename(small,state,lift),primitive(arena.call(Builtin.subN,[offset,offset]),[n,scalar(state,offset)]));
+			auto rest=apply(rename(small,state,lift),primitive(arena.call(Builtin.subN,[offset,offset]),up?[literal,n]:[n,literal]));
 			if(!below){
 				auto target=inheritHint(fn,lambda(rest));
 				return Result(target.id,emit(BindingRule.distributionOffsetShift,kernel.id,target.id,uint.max,uint.max,small.id));
@@ -23859,15 +23882,17 @@ final class Bindings{
 					auto input="(Binding.Env.cons (a := .scalar .natural) (some x) ";
 					string body(BoundTerm t){return " (fun k x => "~name(node(t).a)~".evalDirect ξ "~input~
 						"(Binding.Env.cons (a := "~leanType(type(t))~") (some k) ρ)))";}
-					string characterization;
+					string characterization,family=below?cut.ascending?"ascent":"threshold":"offset";
 					if(below){
 						auto lemma=cut.left?(cut.strict?"lt":"le"):(cut.strict?"gt":"ge");
-						characterization=" (Distribution.Atomic.threshold_"~lemma~" "~bound~literal(cut.literal)~" rfl)";
+						// The strict lower and the inclusive upper ceiling are stated one below their literal.
+						auto stated=cut.ascending&&cut.left!=cut.strict?(cut.value-Rational(1)).toString:bound;
+						characterization=" (Distribution.Atomic."~family~"_"~lemma~" "~stated~literal(cut.literal)~" rfl)";
 					}else if(exact.reverse){
 						characterization=" (Distribution.Atomic.offset_rsub"~flag(row.stop)~" "~bound~literal(exact.literal)~literal(exact.coefficient)~
 							calculated(exact.literal,bound)~calculated(exact.coefficient,"-1")~")";
 					}else characterization=" (Distribution.Atomic.offset_sub"~flag(row.stop)~" "~bound~literal(exact.literal)~calculated(exact.literal,"-"~bound)~")";
-					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_"~(below?"threshold":"offset")~"_calls"~flag(row.stop)~flag(row.first)~
+					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_"~family~"_calls"~flag(row.stop)~flag(row.first)~
 						flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~" "~bound~" (n"~to!string(offset.id)~".eval ξ) rfl"~
 						" (fun x => "~name(test.id)~".evalDirect ξ "~input~"ρ))"~characterization~
 						" (fun v => "~name(seed.id)~".evalDirect ξ (Binding.Env.cons (a := .scalar .natural) v ρ))"~
