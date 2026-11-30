@@ -8,7 +8,7 @@ import std.string:indexOf;
 import std.conv:to;
 @safe:
 private enum example="μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n";
-private struct Case {string name,source,vars; bool solved=true;}
+private struct Case {string name,source,vars; bool solved=true,closed=false;}
 private Case[] cases(){return [
  Case("User",example),
  Case("Scaled","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else 3*f(n sub 1)+2*n+4"),
@@ -19,7 +19,7 @@ private Case[] cases(){return [
  Case("Real","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n"),
  Case("Complex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else ⅈ*f(n sub 1)+n"),
  Case("Parameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then a else c*f(n sub 1)+b*n+d","a:ℕ,b:ℕ,c:ℕ,d:ℕ"),
- Case("PartialSeed","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 sub 1 else 2*f(n sub 1)+n","",false),
+ Case("PartialSeed","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 sub 1 else 2*f(n sub 1)+n","",false,true),
  Case("WrongLag","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 2)+n","",false),
  Case("NonlinearState","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*f(n sub 1)+n","",false),
  Case("VariableCoefficient","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+n","",false),
@@ -33,11 +33,12 @@ int main(string[] args){
   auto owner=Session.open();FunctionSyntax s;if(c.vars.length)s.declare(c.vars);
   auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
   writeln(c.name,": ",text);
-  enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==c.solved,c.name~" eligibility");
+  enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==(c.solved||c.closed),c.name~" eligibility");
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   if(c.name=="User")enforce(text==s.format(owner.arena,s.run(owner.arena,"λ(n:ℕ).floorN(2*2^n-n-2)")),"user closed form");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.solved)enforce((proof.indexOf("IndexedRecurrence.solve_matrix")>=0||proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0),c.name~" solver proof");
+  if(c.closed)enforce(proof.indexOf("SetFixed.fixed_first_closed")>=0,c.name~" base-only proof");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
  }
  ulong expected;

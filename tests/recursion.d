@@ -36,6 +36,13 @@ private Case[] cases(){
 		Case("EscapeThreshold","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n+1))(7)","undefined(ℕ)"),
 		Case("EscapeInteger","(μ(f:ℤ→ℤ).λ(n:ℤ).if n≤0 then 1 else f(n+1))(2)","undefined(ℤ)"),
 		Case("InsideThreshold","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n+1))(2)","2"),
+		Case("ClosedFirst","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else f(n+1)","λ(n:{n:ℕ | n≤2}). n^2"),
+		Case("ClosedFirstCall","λ(k:ℕ).(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n+1))(k)","λ(k:{k:ℕ | k=0}). 1"),
+		Case("ClosedFirstInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤0 then 1 else f(n+1)","λ(n:{n:ℤ | n≤0}). (1:ℤ)"),
+		Case("ClosedFirstPartial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+f(n sub 2)","λ(n:{n:ℕ | n=0}). 3"),
+		Case("OutsideSettled","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(5)","undefined(ℕ)"),
+		Case("OutsideStride","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else if n<4 then f(n sub 2)+1 else f(n+1))(6)","undefined(ℕ)"),
+		Case("InsideSettled","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(1)","2"),
 		Case("ConstantMask","(μ(f:ℕ→ℕ).λ(n:ℕ).[false]*f(n))(3)","0"),
 		Case("NestedCall","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(f(n sub 1)))(2)","0"),
 		Case("Sequence","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else seq(f(n sub 1),1))(2)","1"),
@@ -74,7 +81,8 @@ private void run(string directory=""){
 		auto code=s.exportCertificate(a,r);
 		import std.string:indexOf;
 		if(c.name.indexOf("Divergence")==0) enforce(code.indexOf("Recursion.fixed_nowhere")>=0,c.name);
-		if(c.name.indexOf("Escape")==0) enforce(code.indexOf(" := .undefined (p")>=0,c.name);
+		if(c.name.indexOf("Escape")==0||c.name.indexOf("ClosedFirst")==0) enforce(code.indexOf("SetFixed.fixed_first_closed")>=0,c.name);
+		if(c.name.indexOf("Outside")==0) enforce(code.indexOf(" := .undefined (p")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 	}
 }

@@ -1,4 +1,4 @@
-import QSym.Binding
+import QSym.SetFixed
 
 /-! Recursions that can never complete a value. -/
 namespace QSym.Recursion
@@ -45,3 +45,54 @@ theorem Reduction.undefined {x : Expr Γ a} (h : Reduction (.defined x) (.scalar
   | some v => simp [Expr.eval, QSym.Expr.eval, definedValue, hx] at e)
 
 end QSym.Binding
+
+namespace QSym.SetFixed
+
+/-- If one more round of the domain predicate cannot leave the domain of the
+first approximation, that is the domain of the recursion. The least fixed
+point extends the first approximation, so the two agree: a call outside the
+base cases never completes a value. -/
+theorem fixed_first_closed (p : Recursion.Program α β β) (f : (α → Option β) → Option (α → Option β))
+    (h : ∀ g, f g = some (fun x => p.eval g x)) (d : Predicate α)
+    (hd : ∀ g x, Value.Defined (p.eval g x) ↔ d.eval {y | Value.Defined (g y)} x)
+    (c : α → Option Bool)
+    (first : ∀ x, c x = some true ↔ d.eval {y | (some false : Option Bool) = some true} x)
+    (closed : ∀ x, d.eval {y | c y = some true} x → c x = some true) :
+    Recursion.fixedValue (some f) = f (fun _ => none) := by
+  classical
+  have empty : {y : α | Value.Defined ((fun _ : α => (none : Option β)) y)} =
+      {y | (some false : Option Bool) = some true} :=
+    Set.ext (fun y => by simp [Value.Defined])
+  have defined (x : α) : Value.Defined (p.eval (fun _ => none) x) ↔ c x = some true := by
+    rw [hd, empty]
+    exact (first x).symm
+  have hb : (⊥ : Part β).toOption = none := @Part.none_toOption β (Classical.propDecidable _)
+  have grow (x : α) (v : β) (hv : p.eval (fun _ => none) x = some v) :
+      FixedPoint.value p.functional x = some v := by
+    apply (FixedPoint.value_eq_some_iff p.functional x v).mpr
+    refine ⟨1, ?_⟩
+    have e : (p.functional ⊥ x).toOption = p.eval (fun _ => none) x := by
+      simpa only [Recursion.Program.functional, OmegaCompletePartialOrder.ContinuousHom.flip_apply,
+        Pi.bot_apply, hb] using
+        p.toOption_continuous x ⊥
+    rw [hv] at e
+    exact Part.toOption_eq_some_iff.mp e
+  have inside : {x | Value.Defined (FixedPoint.value p.functional x)} ⊆ {y | c y = some true} := by
+    rw [least_domain p d hd]
+    exact d.hom.lfp_le closed
+  rw [Recursion.fixed_program p f h, h]
+  apply congrArg some
+  funext x
+  cases hv : FixedPoint.value p.functional x with
+  | none =>
+    cases hf : p.eval (fun _ => none) x with
+    | none => rfl
+    | some w =>
+      rw [grow x w hf] at hv
+      cases hv
+  | some v =>
+    obtain ⟨w, hw⟩ := (defined x).mpr (inside ⟨v, hv⟩)
+    rw [grow x w hw] at hv
+    rw [hw, hv]
+
+end QSym.SetFixed

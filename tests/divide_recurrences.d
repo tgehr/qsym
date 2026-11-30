@@ -7,7 +7,7 @@ import std.stdio:writeln;
 import std.string:indexOf;
 import std.conv:to;
 @safe:
-private struct Case{string name,source,vars;uint radix=2,coefficient=2;int toll=1;uint seed=0;bool seedIndex=true,solved=true,numeric=true;}
+private struct Case{string name,source,vars;uint radix=2,coefficient=2;int toll=1;uint seed=0;bool seedIndex=true,solved=true,numeric=true,closed=false;}
 private string recurrence(string step,string base="n",uint radix=2,bool inclusive=false){return "μ(f:ℕ→ℕ).λ(n:ℕ).if n"~(inclusive?"≤"~to!string(radix-1):"<"~to!string(radix))~" then "~base~" else "~step;}
 private Case[] cases(){return [
  Case("LinearToll",recurrence("2*f(divN(n,2))+n")),
@@ -26,8 +26,8 @@ private Case[] cases(){return [
  Case("Nonshrinking",recurrence("f(divN(n,1))+n"),"",2,2,1,0,true,false,false),
  Case("Nonlinear",recurrence("f(divN(n,2))*f(divN(n,2))+n"),"",2,2,1,0,true,false,false),
  Case("ChangingCoefficient",recurrence("n*f(divN(n,2))+n"),"",2,2,1,0,true,false,false),
- Case("PartialSeed",recurrence("2*f(divN(n,2))+n","0 sub 1"),"",2,2,1,0,true,false,false),
- Case("PartialToll",recurrence("2*f(divN(n,2))+divN(n,0)"),"",2,2,1,0,true,false,false)
+ Case("PartialSeed",recurrence("2*f(divN(n,2))+n","0 sub 1"),"",2,2,1,0,true,false,false,true),
+ Case("PartialToll",recurrence("2*f(divN(n,2))+divN(n,0)"),"",2,2,1,0,true,false,false,true)
 ];}
 private ulong cost(int kind,uint n){switch(kind){case 0:return 1;case 1:return n;case 2:return cast(ulong)n*n;case 3:return 0;case 4:return n/3;case 5:uint r;while(n>=2){n/=2;++r;}return r;default:assert(0);}}
 int main(string[] args){
@@ -35,9 +35,10 @@ int main(string[] args){
  foreach(c;cases()){
   auto owner=Session.open();FunctionSyntax s;if(c.vars.length)s.declare(c.vars);
   auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
-  writeln(c.name,": ",text);enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==c.solved,c.name~" eligibility");
+  writeln(c.name,": ",text);enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==(c.solved||c.closed),c.name~" eligibility");
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip: "~s.format(owner.arena,again));
   auto proof=s.exportCertificate(owner.arena,r);if(c.solved)enforce(proof.indexOf("DivideConquer.solve_sum")>=0,c.name~" solver proof");
+  if(c.closed)enforce(proof.indexOf("SetFixed.fixed_first_closed")>=0,c.name~" base-only proof");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
   if(!c.numeric)continue;
   ulong[1026] expected;
