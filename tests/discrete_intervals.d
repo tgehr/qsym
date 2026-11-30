@@ -57,6 +57,18 @@ private Case[] cases(){ return [
 	Case("IntegerUpperPartial","i≤toℤ(0 sub 1)∨i≤5","false",[],true),
 	Case("IntegerLowerPartial","toℤ(0 sub 1)≤i∨5≤i","false",[],true),
 	Case("NaturalLowerPartial","(0 sub 1)≤n∨5≤n","false",[],true),
+	Case("RationalUpperUnion","u≤-1/2∨u≤0","u≤0"),
+	Case("RationalUpperUnionReverse","u≤0∨u≤-1/2","u≤0"),
+	Case("RationalLowerUnion","-1/2≤u∨0≤u","-1/2≤u"),
+	Case("RationalLowerUnionReverse","0≤u∨-1/2≤u","-1/2≤u"),
+	Case("RationalUpperMeet","u≤-1/2∧u≤0","u≤-1/2"),
+	Case("RationalUpperMeetReverse","u≤0∧u≤-1/2","u≤-1/2"),
+	Case("RationalLowerMeet","-1/2≤u∧0≤u","0≤u"),
+	Case("RationalLowerMeetReverse","0≤u∧-1/2≤u","0≤u"),
+	Case("RationalUpperUnionSymbolic","u≤v∨u≤w","u≤w",["v≤w"]),
+	Case("RationalLowerMeetSymbolic","v≤u∧w≤u","w≤u",["v≤w"]),
+	Case("RationalUnordered","u≤v∨u≤w","u≤v∨u≤w"),
+	Case("RationalEscape","u≤0∨(¬(u≤0)∧u+1/2≤0)","u≤0"),
 	Case("IntegerGap","i≤-3∨(-1≤i∧i≤5)","i≤-3∨(-1≤i∧i≤5)"),
 	Case("IntegerGapPoint","(-2:ℤ)≤-3∨(-1≤(-2:ℤ)∧(-2:ℤ)≤5)","false"),
 	Case("IntegerSymbolic","i≤j∨(l≤i∧i≤m)","i≤m",["l≤j+1","j≤m"]),
@@ -67,7 +79,7 @@ private Case[] cases(){ return [
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/discrete-intervals";mkdirRecurse(directory);
 	foreach(c;cases()){
-		auto owner=Session.open();auto a=owner.arena;Syntax s;s.declare("n:ℕ,k:ℕ,a:ℕ,b:ℕ,c:ℕ,i:ℤ,j:ℤ,l:ℤ,m:ℤ,p:𝔹,q:𝔹,r:𝔹,x:ℝ");
+		auto owner=Session.open();auto a=owner.arena;Syntax s;s.declare("n:ℕ,k:ℕ,a:ℕ,b:ℕ,c:ℕ,i:ℤ,j:ℤ,l:ℤ,m:ℤ,p:𝔹,q:𝔹,r:𝔹,x:ℝ,u:ℚ,v:ℚ,w:ℚ");
 		Term[] facts;foreach(f;c.facts) facts~=s.parse(a,f);
 		auto input=s.parse(a,c.source),options=Options(DensityMode.preserve,true);
 		if(c.domain) input=definedness(a,input);

@@ -40,6 +40,8 @@ private Case[] cases(){
 		Case("ClosedFirstCall","λ(k:ℕ).(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n+1))(k)","λ(k:{k:ℕ | k=0}). 1"),
 		Case("ClosedFirstInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤0 then 1 else f(n+1)","λ(n:{n:ℤ | n≤0}). (1:ℤ)"),
 		Case("ClosedFirstPartial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+f(n sub 2)","λ(n:{n:ℕ | n=0}). 3"),
+		Case("ClosedFirstRational","μ(f:ℚ→ℚ).λ(x:ℚ).if x≤0 then 1 else f(x+1/2)","λ(x:{x:ℚ | x≤0}). (1:ℚ)"),
+		Case("ClosedFirstRationalCall","(μ(f:ℚ→ℚ).λ(x:ℚ).if x≤0 then 1 else f(x+1/2))(2)","undefined(ℚ)"),
 		Case("OutsideSettled","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(5)","undefined(ℕ)"),
 		Case("OutsideStride","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else if n<4 then f(n sub 2)+1 else f(n+1))(6)","undefined(ℕ)"),
 		Case("InsideSettled","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(1)","2"),
