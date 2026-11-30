@@ -157,6 +157,9 @@ theorem solve (p : Recursion.Program ℕ R R) (add mul : Option R → Option R �
 theorem apply2_some {A B C : Type} (f : Function2 A B C) (a : A) (b : B) (h : f.domain a b) :
     f.apply (some a) (some b) = some (f.value a b) := by simp [Function2.apply, h]
 
+/-- A nonzero real constant has its inverse as a recurrence coefficient. -/
+theorem inv_some (x : ℝ) (h : x ≠ 0) : Value.inv (some x) = some x⁻¹ := by simp [Value.inv, h]
+
 theorem zeroR : some (((0 : ℤ) : ℝ)) = some (0 : ℝ) := by simp
 theorem oneR : some (((1 : ℤ) : ℝ)) = some (1 : ℝ) := by simp
 
