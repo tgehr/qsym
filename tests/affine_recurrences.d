@@ -35,7 +35,12 @@ private Case[] cases(){ return [
 	Case("ZeroScale","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else 0*f(n sub 1)+4)(4)","4"),
 	Case("Domain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else 2*f(n sub 1)+1)","{n:ℕ|true}"),
 	Case("UndefinedInput","defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else 2*f(n sub 1)+1)(0 sub 1))","false"),
-	Case("InactiveInput","[false]*(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else 2*f(n sub 1)+1)(0 sub 1)","0")
+	Case("InactiveInput","[false]*(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else 2*f(n sub 1)+1)(0 sub 1)","0"),
+	// Base cases away from zero: solved after the shift down to zero.
+	Case("ShiftedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 then 1 else 2*f(n sub 1)+1","λ(n:{n:ℕ | 2≤n}). floorN(2·2^(n sub 2)-1)"),
+	Case("ShiftedNaturalSix","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 then 1 else 2*f(n sub 1)+1)(6)","31"),
+	Case("ShiftedInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=3 then -1 else 3*f(n sub 1)-2","λ(n:{n:ℕ | 3≤n}). -2·3^(n sub 3)+1"),
+	Case("ShiftedRealHalving","μ(f:ℕ→ℝ).λ(n:ℕ).if n=1 then 1 else f(n sub 1)/2","λ(n:{n:ℕ | n≠0}). ((1/2)^(n sub 1):ℝ)")
 ]; }
 private void run(string directory=""){
 	foreach(c;cases()){
@@ -46,7 +51,11 @@ private void run(string directory=""){
 		else enforce(text.indexOf("μ(")<0&&text.indexOf("^n")>=0,c.name~": "~text);
 		enforce(s.format(owner.arena,s.run(owner.arena,text))==text,c.name~" round trip");
 		auto proof=s.exportCertificate(owner.arena,r);
-		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput") enforce(proof.indexOf("AffineRecurrence.solve")>=0,c.name~" missing solver proof");
+		// A shifted recursion keeps its base test at the offset, which the
+		// linear solver reads as an order-one recurrence.
+		bool shifted=c.name.indexOf("Shifted")==0;
+		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput") enforce(proof.indexOf("AffineRecurrence.solve")>=0||shifted&&proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
+		if(shifted) enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 }

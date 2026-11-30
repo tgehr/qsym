@@ -106,6 +106,7 @@ import QSym.AffineRecurrence
 import QSym.IndexedRecurrence
 import QSym.RankedRecurrence
 import QSym.RecursionNowhere
+import QSym.RecursionShift
 import QSym.CoupledRecurrence
 import QSym.LinearRecurrence
 import QSym.Spectral

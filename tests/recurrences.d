@@ -39,7 +39,16 @@ private Case[] cases(){
 		Case("UndefinedInput","defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2)(0 sub 1))","false"),
 		Case("GuardedInput","(λ(k:{k:ℕ|k<4}).(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2)(k))","λ(k:{k:ℕ | k≤3}). 2·k+3"),
 		Case("InactiveGuard","[false]*(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*2)(0 sub 1)","0"),
-		Case("NestedUnrelated","λ(k:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2","λ(k:ℕ). λ(n:ℕ). 2·n+3")
+		Case("NestedUnrelated","λ(k:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2","λ(k:ℕ). λ(n:ℕ). 2·n+3"),
+		// A base case at c≥1 leaves the inputs below it undefined: the recursion
+		// is its shift down to zero, read back through `n sub c`.
+		Case("ShiftedAdd","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2","λ(n:{n:ℕ | n≠0}). 2·(n sub 1)+3"),
+		Case("ShiftedMul","μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 then 3 else f(n sub 1)*2","λ(n:{n:ℕ | 2≤n}). 3·2^(n sub 2)"),
+		Case("ShiftedAtFive","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(5)","11"),
+		Case("ShiftedSuccessor","λ(k:ℕ).(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(k+1)","λ(k:ℕ). 2·k+3"),
+		Case("ShiftedParameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=3 then a else f(n sub 1)+d","λ(n:{n:ℕ | 3≤n}). get(((((1,d),(0,1))^(n sub 3))@(a,1)),0)"),
+		Case("ShiftedBelowBase","defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(0))","false"),
+		Case("ShiftedDomain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)","{n:ℕ | n≠0}")
 	];
 }
 private void run(string directory=""){
@@ -49,7 +58,9 @@ private void run(string directory=""){
 		enforce(output==c.expected,c.name~": "~output);
 		auto again=s.run(a,output); enforce(s.format(a,again)==output,c.name~" round trip");
 		if(!r.scalarOnly) enforce(r.bindings.normalize(r.reduction.output,4096,true).output==r.reduction.output,c.name~" not normalized");
-		if(directory.length) write(buildPath(directory,c.name~".lean"),s.exportCertificate(a,r));
+		auto proof=s.exportCertificate(a,r);
+		if(c.name.indexOf("Shifted")==0&&c.name!="ShiftedBelowBase"&&c.name!="ShiftedDomain") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
+		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,cases()[0].source);
 	auto limited=r.bindings.normalize(r.reduction.input,0,true),code=r.bindings.exportLean(limited);
@@ -59,7 +70,6 @@ private void run(string directory=""){
 unittest{
 	run();
 	foreach(source;[
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
 		"μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else f(n sub 1)+2"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
