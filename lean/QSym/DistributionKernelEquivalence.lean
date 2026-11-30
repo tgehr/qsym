@@ -81,6 +81,30 @@ theorem SameModels.unit_scale (v : Option (D α)) : SameModels v (scaleValue (so
   · intro h; exact ⟨1, m, rfl, zero_le_one, h, unit m⟩
   · rintro ⟨r, a, eq, _, ha, rfl⟩; cases Option.some.inj eq; rwa [unit]
 
+/-- A common scale distributes over a sum of two approximants. A missing or
+negative factor leaves no model on either side. -/
+theorem SameModels.scale_add (q : Option ℝ) (u v : Option (D α)) :
+    SameModels (scaleValue q (addValue u v)) (addValue (scaleValue q u) (scaleValue q v)) := by
+  intro m
+  rw [value_scale_models, value_add_models]
+  constructor
+  · rintro ⟨r, s, rfl, hr, hs, rfl⟩
+    rw [value_add_models] at hs
+    obtain ⟨a, b, ha, hb, rfl⟩ := hs
+    refine ⟨scaleModel (ENNReal.ofReal r) a, scaleModel (ENNReal.ofReal r) b, ?_, ?_, ?_⟩
+    · rw [value_scale_models]; exact ⟨r, a, rfl, hr, ha, rfl⟩
+    · rw [value_scale_models]; exact ⟨r, b, rfl, hr, hb, rfl⟩
+    · exact Prod.ext (funext fun _ => (mul_add _ _ _).symm) rfl
+  · rintro ⟨a', b', ha', hb', rfl⟩
+    rw [value_scale_models] at ha' hb'
+    obtain ⟨r, a, hq, hr, ha, rfl⟩ := ha'
+    obtain ⟨r', b, hq', _, hb, rfl⟩ := hb'
+    subst hq
+    cases Option.some.inj hq'
+    refine ⟨r, sumModel a b, rfl, hr, ?_, ?_⟩
+    · rw [value_add_models]; exact ⟨a, b, ha, hb, rfl⟩
+    · exact Prod.ext (funext fun _ => mul_add _ _ _) rfl
+
 /-- Only the reachable states must present the same models at corresponding
 rounds. A missing or unrepresentable stage on either side is preserved. -/
 theorem kernelValueAt_same_models_on (left right : (ι → Option (D α)) → ι → Option (D α)) (live : Set ι)

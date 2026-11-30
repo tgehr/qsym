@@ -4914,6 +4914,37 @@ private Case[] cases(){
 	Case("AscentCountdownWrongSide","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤5 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(7))","ℝ","0"),
 	Case("AscentCountdownMissingInput","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
 	Case("AscentCountdownUncontracted","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1,f(n)),scaleD(1/4,f(n+1))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n sub 1)))[x])(3))[x]"),
+	Case("SharedScaleCountdown","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1/2,addD(f(n),f(n sub 1))))(3))","ℝ","1"),
+	Case("SharedScaleCountdownReversed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1/3,addD(f(n sub 1),f(n))))(3))","ℝ","1/8"),
+	Case("SharedScaleCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1/2,addD(f(n),f(n sub 1))))(m))","ℕ→ℝ","λ(m:ℕ). (1:ℝ)"),
+	Case("SharedScaleCountdownSigned","massD(weightD(λ(x:ℝ).-x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1/2,addD(f(n),f(n sub 1))))(5)))","ℝ","-7"),
+	Case("SharedScaleCountdownElse","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≠0 then scaleD(1/3,addD(f(n),f(n sub 1))) else δ((7:ℝ)))(2))","ℝ","1/4"),
+	Case("SharedScaleCountdownDensAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1/2,addD(f(n),f(n sub 1))))(3),7)","ℝ","undefined(ℝ)"),
+	Case("SharedScaleCountdownDensAway","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1/2,addD(f(n),f(n sub 1))))(3),6)","ℝ","0"),
+	Case("SharedScaleCountdownMissingInput","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1/2,addD(f(n),f(n sub 1))))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
+	Case("SharedScaleCountdownUncontracted","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1,addD(f(n),f(n sub 1))))(3))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((1:ℝ),f(n)))[x]+(scaleD((1:ℝ),f(n sub 1)))[x])(3))[x]"),
+	Case("SharedScaleCountdownNegative","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(-1/2,addD(f(n),f(n sub 1))))(3))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD((-1/2:ℝ),f(n)))[x]+(scaleD((-1/2:ℝ),f(n sub 1)))[x])(3))[x]"),
+	Case("SharedScaleCountdownParameter","λ(p:ℝ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(p,addD(f(n),f(n sub 1))))(3))","ℝ→ℝ","λ(p:ℝ). ∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(7)[x] else (scaleD(p,f(n)))[x]+(scaleD(p,f(n sub 1)))[x])(3))[x]"),
+	Case("SharedScaleThreshold","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤2 then δ((n:ℝ)) else scaleD(1/2,addD(f(n),f(n sub 1))))(9)))","ℝ","2"),
+	Case("SharedScaleAscent","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else scaleD(1/2,addD(f(n),f(n+1))))(2))","ℝ","1"),
+	Case("SharedScaleBoolState","massD((μ(f:𝔹→Distribution(ℝ)).λ(b:𝔹).if b then δ((7:ℝ)) else scaleD(1/2,addD(f(b),f(true))))(false))","ℝ","1"),
+	Case("SharedScaleBoolLiteral","massD((μ(f:𝔹→Distribution(ℝ)).λ(b:𝔹).if b then δ((7:ℝ)) else scaleD(1/2,addD(f(false),f(true))))(false))","ℝ","1"),
+	Case("SharedScaleBoolLiteralLive","massD((μ(f:𝔹→Distribution(ℝ)).λ(b:𝔹).if b then scaleD(1/3,addD(f(false),f(true))) else δ((7:ℝ)))(true))","ℝ","1/2"),
+	Case("SharedScaleBoolMean","massD(weightD(λ(x:ℝ).x,(μ(f:𝔹→Distribution(ℝ)).λ(b:𝔹).if b then addD(δ((1:ℝ)),δ((3:ℝ))) else scaleD(1/4,addD(f(true),f(false))))(false)))","ℝ","4/3"),
+	Case("SharedScaleBoolNoRetry","massD((μ(f:𝔹→Distribution(ℝ)).λ(b:𝔹).if b then δ((7:ℝ)) else scaleD(1/2,addD(f(true),f(true))))(false))","ℝ","1"),
+	Case("SharedScaleBoolTerminal","massD((μ(f:𝔹→Distribution(ℝ)).λ(b:𝔹).if b then δ((7:ℝ)) else scaleD(1/2,addD(f(false),f(true))))(true))","ℝ","1"),
+	Case("SharedScaleScaledCall","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else scaleD(1/2,addD(scaleD(1/2,f(n)),f(n sub 1))))(0))","ℝ","1"),
+	Case("SharedAffineGeometric","massD(weightD(λ(x:ℕ).toℝ(x),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).scaleD(1/2,addD(δ(n),f(n+1))))(0)))","ℝ","1"),
+	Case("SharedAffineGeometricMass","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).scaleD(1/2,addD(δ(n),f(n+1))))(0))","ℝ","1"),
+	Case("SharedAffineGeometricSwapped","massD(weightD(λ(x:ℕ).toℝ(x),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).scaleD(1/3,addD(f(n+1),δ(n))))(2)))","ℝ","5/4"),
+	Case("SharedAffineGeometricPoint","massD(weightD(λ(x:ℕ).[x=3],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).scaleD(1/2,addD(δ(n),f(n+1))))(0)))","ℝ","1/16"),
+	Case("SharedAffineRetry","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).scaleD(1/2,addD(δ((7:ℝ)),f(n))))(4))","ℝ","1"),
+	Case("SharedAffineDensity","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).scaleD(1/2,addD(δ(x),f(x+1))))((0:ℝ)),3)","ℝ","undefined(ℝ)"),
+	Case("SharedAffineDensityAway","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).scaleD(1/2,addD(δ(x),f(x+1))))((0:ℝ)),5/2)","ℝ","0"),
+	Case("SharedAffineSymbolicMass","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).scaleD(1/2,addD(δ(n),f(n+1))))(m))","ℕ→ℝ","λ(m:ℕ). (1:ℝ)"),
+	Case("SharedAffineCaptured","λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).scaleD(1/2,addD(δ(a),f(n+1))))(0)))","ℝ→ℝ","λ(a:ℝ). a"),
+	Case("SharedAffineNegative","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).scaleD(-1/2,addD(δ(n),f(n+1))))(0))","ℝ","undefined(ℝ)"),
+	Case("SharedAffineGuarded","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).scaleD(1/2,addD(δ(n),f(guard(n≠0,n+1)))))(0))","ℝ","undefined(ℝ)"),
 	Case("PointMassOpaque","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((0:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassOffZero","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[3*x=7]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((7/3:ℝ)∈domain(f))}). (0:ℝ)"),
 	Case("PointMassPartialGuard","λ(p:ℝ→𝔹).massD(weightD(λ(x:ℝ).[x=0∧p(x)]·(1),lebesgueD()))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -6162,6 +6193,12 @@ private void run(string directory){
 		if(c.name.indexOf("ThresholdCountdown")==0)
 			enforce((certificate.indexOf("Atomic.functionValue_threshold_calls ")>=0)==(c.name!="ThresholdCountdownLiveBelow"&&
 				c.name!="ThresholdCountdownParameter"&&c.name!="ThresholdCountdownStride"),c.name);
+		// A scale shared by a retry and another bare call is distributed first.
+		if(c.name.indexOf("SharedScale")==0)
+			enforce((certificate.indexOf("Atomic.functionValue_shared_scale ")>=0)==(c.name!="SharedScaleBoolNoRetry"&&c.name!="SharedScaleScaledCall"),c.name);
+		// So is a scale shared by an emission and the call of an affine row.
+		if(c.name.indexOf("SharedAffine")==0)
+			enforce((certificate.indexOf("Atomic.functionValue_shared_affine ")>=0)==(c.name!="SharedAffineRetry"),c.name);
 		// A climbing retry is reflected at its ceiling.
 		if(c.name.indexOf("AscentCountdown")==0)
 			enforce((certificate.indexOf("Atomic.functionValue_ascent_calls ")>=0)==(c.name!="AscentCountdownStride"&&c.name!="AscentCountdownExact"&&

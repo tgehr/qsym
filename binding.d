@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,distributionMassDomain,distributionMassMoved
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,distributionMassDomain,distributionMassMoved
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2492,6 +2492,58 @@ final class Bindings{
 		auto body=conditional(at(branch.a),row.stop?at(row.seed):sum,row.stop?sum:at(row.seed));
 		return fixed(inheritHint(fn,lambda(body)));
 	}
+	// One scale shared by a bare call that retries the current state and one
+	// other bare call. Distributed over both calls it is an ordinary two-call row.
+	// A Boolean state tested directly may name its single live value instead.
+	private struct SharedScale { uint test,seed,scale,retry,exit; bool seedFirst,first,literal; }
+	private bool sharedScaleCalls(BoundTerm fn,out SharedScale row){
+		auto branch=nodes[node(fn).a];
+		if(branch.op!=BoundOp.conditional||depends(at(branch.a),1)) return false;
+		row.seedFirst=!depends(at(branch.b),1);
+		auto seed=row.seedFirst?branch.b:branch.c,live=nodes[row.seedFirst?branch.c:branch.b];
+		if(depends(at(seed),1)||live.op!=BoundOp.distributionScale||depends(at(live.a),1)||nodes[live.b].op!=BoundOp.distributionAdd) return false;
+		auto sum=nodes[live.b];
+		bool call(uint id){auto q=nodes[id]; return q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&!depends(at(q.b),1);}
+		bool state(uint id){auto q=nodes[id]; return q.op==BoundOp.variable&&q.data==0;}
+		bool liveValue(uint id){
+			auto q=nodes[id];
+			return pool.view(type(fn)).fields[0]==scalarType(Sort.boolean)&&state(branch.a)&&q.op==BoundOp.scalar&&arena.at(q.data)==arena.boolean(!row.seedFirst);
+		}
+		bool self(uint id){return state(nodes[id].b)||liveValue(nodes[id].b);}
+		if(!call(sum.a)||!call(sum.b)) return false;
+		row.first=self(sum.a);
+		if(!row.first&&!self(sum.b)) return false;
+		row.literal=!state(nodes[row.first?sum.a:sum.b].b);
+		row.test=branch.a; row.seed=seed; row.scale=live.a;
+		row.retry=nodes[row.first?sum.a:sum.b].b; row.exit=nodes[row.first?sum.b:sum.a].b;
+		return true;
+	}
+	// A scale shared by an emission and a bare call of an affine row.
+	private bool sharedAffine(BoundTerm fn,out SharedScale row){
+		auto root=nodes[node(fn).a];
+		if(root.op!=BoundOp.distributionScale||depends(at(root.a),1)||nodes[root.b].op!=BoundOp.distributionAdd||
+			pool.view(type(fn)).fields[0]==pool.primitive(TypeKind.unit)) return false;
+		auto sum=nodes[root.b];
+		foreach(swap;[false,true]){
+			auto seed=swap?sum.b:sum.a,call=nodes[swap?sum.a:sum.b]; string self;
+			if(depends(at(seed),1)||call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=1||
+				depends(at(call.b),1)||restrictedInput(call.b,self,null)) continue;
+			row=SharedScale(uint.max,seed,root.a,call.b,uint.max,false,swap,false);
+			return true;
+		}
+		return false;
+	}
+	private BoundTerm distributedAffine(BoundTerm fn,SharedScale row){
+		auto root=nodes[node(fn).a],sum=nodes[root.b],ctx=context(at(root.b));
+		BoundTerm scaled(uint id){return distribution(ctx,BoundOp.distributionScale,[at(root.a),at(id)]);}
+		return fixed(inheritHint(fn,lambda(distribution(ctx,BoundOp.distributionAdd,[scaled(sum.a),scaled(sum.b)]))));
+	}
+	private BoundTerm distributedKernel(BoundTerm fn,SharedScale row){
+		auto branch=nodes[node(fn).a],live=nodes[row.seedFirst?branch.c:branch.b],sum=nodes[live.b],ctx=context(at(live.b));
+		BoundTerm scaled(uint id){return distribution(ctx,BoundOp.distributionScale,[at(live.a),at(id)]);}
+		auto spread=distribution(ctx,BoundOp.distributionAdd,[scaled(sum.a),scaled(sum.b)]);
+		return fixed(inheritHint(fn,lambda(conditional(at(branch.a),row.seedFirst?at(row.seed):spread,row.seedFirst?spread:at(row.seed)))));
+	}
 	private bool classifiedRetry(BoundTerm fn,out ClassifiedRetry row,bool reversed=false){
 		return branchingCalls(fn,row,reversed)&&!row.bothMoving;
 	}
@@ -2832,6 +2884,11 @@ final class Bindings{
 		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
 			NatShift shift; ReturningCall returning; AffineCall retry; TerminalRetry branch; ClassifiedRetry classes;
 			if(terminalRetry(body,branch)||branchingCalls(body,classes)||naturalKernelShift(body,shift)||forwardedInput(body)!=uint.max||returningCall(body,returning)||affineCall(body,retry))
+				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
+			// Admit a shared scale exactly when its distributed row is a kernel.
+			SharedScale common;
+			if(sharedScaleCalls(body,common)&&node(distributedKernel(body,common)).op==BoundOp.distributionKernel||
+				sharedAffine(body,common)&&node(distributedAffine(body,common)).op==BoundOp.distributionKernel)
 				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			string witness;
 			if(pointwiseCalls(n.a,witness)||v.fields[0]==pool.primitive(TypeKind.unit)){
@@ -9370,8 +9427,14 @@ final class Bindings{
 			auto outer=at(node(term).a),fn=ordinary?outer:at(node(outer).a);
 			bool observing=node(source).op==BoundOp.distributionMass||node(source).op==BoundOp.distributionDensityAt;
 			ClassifiedRetry classes; bool projected=!ordinary&&observing&&branchingCalls(fn,classes);
-			BoundTerm target; uint proof;
-			if(ordinary){
+			BoundTerm target; uint proof; SharedScale common; bool emitting=false;
+			// Distribute a shared scale first, so every observer sees an ordinary row.
+			if(!ordinary&&(sharedScaleCalls(fn,common)||(emitting=sharedAffine(fn,common))==true)){
+				target=inheritHint(outer,emitting?distributedAffine(fn,common):distributedKernel(fn,common));
+				enforce(node(target).op==BoundOp.distributionKernel,"a shared scale is admitted only with its distributed kernel");
+				proof=emit(emitting?BindingRule.distributionSharedAffine:BindingRule.distributionSharedScale,term.id,target.id);
+				projected=false;
+			}else if(ordinary){
 				if(!rankedBranches(fn)) return miss;
 				target=inheritHint(term,distribution(context(term),BoundOp.distributionKernel,[lambda(fn)]));
 				proof=emit(BindingRule.distributionRankedKernel,term.id,target.id);
@@ -21314,6 +21377,14 @@ final class Bindings{
 				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row; enforce(branchingCalls(fn,row)&&countdownShape(fn,row));
 				stack~=[p.extra,forwardTransition(fn,row.seed).id,branchCoefficient(fn,row.rate).id,branchCoefficient(fn,row.weight).id];
 			}
+			if(p.rule==BindingRule.distributionSharedScale){
+				auto fn=at(nodes[nodes[p.from].a].a); SharedScale row; enforce(sharedScaleCalls(fn,row));
+				foreach(field;[row.test,row.seed,row.scale,row.retry,row.exit]) stack~=forwardTransition(fn,field).id;
+			}
+			if(p.rule==BindingRule.distributionSharedAffine){
+				auto fn=at(nodes[nodes[p.from].a].a); SharedScale row; enforce(sharedAffine(fn,row));
+				foreach(field;[row.seed,row.scale,row.retry]) stack~=forwardTransition(fn,field).id;
+			}
 			if(p.rule==BindingRule.distributionThresholdShift||p.rule==BindingRule.distributionOffsetShift){
 				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row; CounterThreshold cut; CounterOffset exact;
 				enforce(branchingCalls(fn,row)&&(p.rule==BindingRule.distributionThresholdShift?countdownThreshold(fn,row,cut):countdownOffset(fn,row,exact)));
@@ -23868,6 +23939,29 @@ final class Bindings{
 						flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~" (fun x => "~name(seed.id)~".evalDirect ξ "~input~"ρ))"~
 						value(branchCoefficient(fn,row.rate))~value(branchCoefficient(fn,row.weight))~" (n"~to!string(literal.id)~".eval ξ) "~
 						arena.number(literal).re.toString~" (of_decide_eq_true rfl) rfl"~body(fn)~body(small)~" (fun _ _ => rfl) (fun _ _ => rfl))"; break;
+				}
+				case BindingRule.distributionSharedScale:{
+					auto fn=at(nodes[n.a].a),spread=at(nodes[nodes[p.to].a].a); SharedScale row; enforce(sharedScaleCalls(fn,row));
+					string flag(bool b){return b?" true":" false";}
+					auto input="(Binding.Env.cons (a := "~leanType(pool.view(type(fn)).fields[0])~") (some x) ";
+					string field(uint id){return " (fun x => "~name(forwardTransition(fn,id).id)~".evalDirect ξ "~input~"ρ))";}
+					string body(BoundTerm t){return " (fun k x => "~name(node(t).a)~".evalDirect ξ "~input~
+						"(Binding.Env.cons (a := "~leanType(type(t))~") (some k) ρ)))";}
+					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_shared_scale"~flag(row.seedFirst)~flag(row.first)~
+						field(row.test)~field(row.retry)~field(row.exit)~(row.literal?" (fun _ h => congrArg some (Option.some.inj h).symm)":" (fun _ _ => rfl)")~
+						field(row.seed)~field(row.scale)~
+						body(fn)~body(spread)~" (fun _ _ => rfl) (fun _ _ => rfl))";
+					break;
+				}
+				case BindingRule.distributionSharedAffine:{
+					auto fn=at(nodes[n.a].a),spread=at(nodes[nodes[p.to].a].a); SharedScale row; enforce(sharedAffine(fn,row));
+					auto input="(Binding.Env.cons (a := "~leanType(pool.view(type(fn)).fields[0])~") (some x) ";
+					string field(uint id){return " (fun x => "~name(forwardTransition(fn,id).id)~".evalDirect ξ "~input~"ρ))";}
+					string body(BoundTerm t){return " (fun k x => "~name(node(t).a)~".evalDirect ξ "~input~
+						"(Binding.Env.cons (a := "~leanType(type(t))~") (some k) ρ)))";}
+					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_shared_affine "~(row.first?"true":"false")~
+						field(row.seed)~field(row.scale)~field(row.retry)~body(fn)~body(spread)~" (fun _ _ => rfl) (fun _ _ => rfl))";
+					break;
 				}
 				case BindingRule.distributionThresholdShift,BindingRule.distributionOffsetShift:{
 					auto fn=at(nodes[n.a].a),small=at(nodes[nodes[p.extra].a].a); ClassifiedRetry row; CounterThreshold cut; CounterOffset exact;
