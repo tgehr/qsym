@@ -27,7 +27,7 @@ private Case[] cases(){return [
  Case("QuadraticForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n*n"),
  Case("PartialForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(n sub 1)","",false),
  // A base case away from zero: the index of the shifted recursion is m+1.
- Case("ShiftedIndex","μ(f:ℕ→ℚ).λ(n:ℕ).if n=1 then 1 else f(n sub 1)+n")
+ Case("ShiftedIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 1 else 2*f(n sub 1)+n")
 ];}
 int main(string[] args){
  auto dir=args.length>1?args[1]:"build/indexed-recurrences";mkdirRecurse(dir);
@@ -44,10 +44,12 @@ int main(string[] args){
   if(c.closed)enforce(proof.indexOf("SetFixed.fixed_first_closed")>=0,c.name~" base-only proof");
   if(c.name=="ShiftedIndex"){
    enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
-   // The triangular numbers from one.
+   // The user sequence from one, where both take the value 1.
+   ulong value;
    foreach(n;1..9){
-    auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")");
-    enforce(!value.exhausted&&s.format(owner.arena,value)==s.format(owner.arena,s.run(owner.arena,"("~to!string(n*(n+1)/2)~":ℚ)")),"shifted index value "~to!string(n));++evaluations;
+    value=2*value+n;
+    auto at=s.run(owner.arena,"("~text~")("~to!string(n)~")");
+    enforce(!at.exhausted&&s.format(owner.arena,at)==to!string(value),"shifted index value "~to!string(n));++evaluations;
    }
   }
   write(buildPath(dir,c.name~".lean"),proof);++certificates;

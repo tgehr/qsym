@@ -2592,6 +2592,20 @@ final class Bindings{
 		auto r=arena.number(x).re; if(!r.small||r.integer<1) return false;
 		k=cast(ulong)r.integer; return true;
 	}
+	// The integer difference `toℤ(n)+(-1)·d` of a test `n = d`, with literal d.
+	private bool equalityOffset(uint id,out long d){
+		auto q=nodes[id];
+		if(!primitiveOp(id,Op.builtin)||arena.view(arena.at(q.data)).value!=Builtin.addZ) return false;
+		if(!primitiveOp(q.a,Op.builtin)||arena.view(arena.at(nodes[q.a].data)).value!=Builtin.castNZ) return false;
+		auto x=nodes[nodes[q.a].a];
+		if(x.op!=BoundOp.variable||x.data!=0||nodes[q.b].op!=BoundOp.scalar) return false;
+		auto t=arena.at(nodes[q.b].data),v=arena.view(t);
+		if(v.op!=Op.builtin||v.value!=Builtin.mulZ) return false;
+		auto u=arena.viewChild(t,0),w=arena.viewChild(t,1);
+		if(!arena.isNumber(u)||!arena.isNumber(w)||arena.number(u).re!=Rational(-1)) return false;
+		auto r=arena.number(w).re; if(!r.small||r.integer<0) return false;
+		d=r.integer; return true;
+	}
 	// The recursion `μ f. λ n. B` as `λ n. (μ g. λ m. B')(n sub c)`, where B'
 	// is B at n = m+c with its calls f(n sub k) read as g(m sub k).
 	private BoundTerm shiftedRecursion(BoundTerm fn,ulong offset){
@@ -2602,9 +2616,16 @@ final class Bindings{
 		Table!(uint,uint) memo; bool failed;
 		BoundTerm visit(uint id){
 			auto old=memo.get(id,uint.max); if(old!=uint.max) return at(old);
-			auto q=nodes[id]; BoundTerm result;
+			auto q=nodes[id]; BoundTerm result; long d;
 			if(q.op==BoundOp.variable) result=q.data==0?at_:variable(target,q.data+1);
 			else if(q.op==BoundOp.scalar) result=scalar(target,arena.at(q.data));
+			else if(equalityOffset(id,d)&&d>=offset){
+				// A test `n = d` reads `m = d-c`, the base test `m = 0` in the form
+				// the solvers expect.
+				auto cast_=primitive(arena.at(nodes[q.a].data),[variable(target,0)]);
+				auto rest=arena.call(Builtin.mulZ,[arena.number(Number(-1),Sort.integer),arena.number(Number(d-cast(long)offset),Sort.integer)]);
+				result=d==offset?cast_:primitive(arena.at(q.data),[cast_,scalar(target,rest)]);
+			}
 			else if(q.op==BoundOp.apply){
 				auto arg=nodes[q.b];
 				result=apply(variable(target,1),primitive(arena.at(arg.data),[variable(target,0),scalar(target,arena.at(nodes[arg.b].data))]));
@@ -24494,6 +24515,9 @@ final class Bindings{
 						auto x=nodes[s],y=nodes[t];
 						if(x.op==BoundOp.variable) return x.data==0?"(Recursion.addN_some m "~c~")":"rfl";
 						if(!depends(at(s),0)) return "rfl";
+						long d;
+						if(equalityOffset(s,d)&&d>=r.offset)
+							return d==r.offset?"(Recursion.shift_test_zero m "~c~" "~to!string(d)~" rfl)":"(Recursion.shift_test m "~c~" "~to!string(d)~" "~to!string(d-cast(long)r.offset)~" rfl)";
 						if(x.op==BoundOp.apply){ ulong k; enforce(countdownArgument(x.b,k),"shifted call"); return "(Recursion.shift_sub_call m "~c~" "~to!string(k)~" g)"; }
 						if(x.op==BoundOp.conditional) return "(Binding.conditional_congr "~shiftProof(x.a,y.a)~" "~shiftProof(x.b,y.b)~" "~shiftProof(x.c,y.c)~")";
 						auto op=x.op==BoundOp.sequence?"(fun (u : Option ("~leanType(types[nodes[x.a].type])~" : Binding.Ty).denote) (w : Option ("~

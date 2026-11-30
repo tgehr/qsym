@@ -35,6 +35,21 @@ theorem shift_sub_call (m c k : ℕ) (g : ℕ → Option β) :
       simp [h, h', hc, subN_some]
     · simp [h, h']
 
+/-- The test `n = c` at `n = m + c` is the test `m = 0`. -/
+theorem shift_test_zero (m c : ℕ) (d : ℤ) (hd : d = c) :
+    Functions.castNZ.apply (some m) =
+      Functions.addZ.apply (Functions.castNZ.apply (some (m + c))) (Functions.mulZ.apply (some (-1)) (some d)) := by
+  subst hd
+  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ, Functions.mulZ]
+
+/-- The test `n = d` at `n = m + c`, for `d ≥ c`, is the test `m = d - c`. -/
+theorem shift_test (m c : ℕ) (d e : ℤ) (h : d = e + c) :
+    Functions.addZ.apply (Functions.castNZ.apply (some m)) (Functions.mulZ.apply (some (-1)) (some e)) =
+      Functions.addZ.apply (Functions.castNZ.apply (some (m + c))) (Functions.mulZ.apply (some (-1)) (some d)) := by
+  subst h
+  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ, Functions.mulZ]
+  ring
+
 private theorem functional_apply (p : Program ℕ β β) (h : ℕ → Part β) (x : ℕ) :
     p.functional h x = Part.ofOption (p.eval (fun y => (h y).toOption) x) := by
   change p.continuous x h = _
