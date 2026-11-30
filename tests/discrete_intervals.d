@@ -78,6 +78,14 @@ private Case[] cases(){ return [
 	Case("IntegerGapPoint","(-2:ℤ)≤-3∨(-1≤(-2:ℤ)∧(-2:ℤ)≤5)","false"),
 	Case("IntegerSymbolic","i≤j∨(l≤i∧i≤m)","i≤m",["l≤j+1","j≤m"]),
 	Case("IntegerSymbolicReverse","(l≤i∧i≤m)∨i≤j","i≤m",["l≤j+1","j≤m"]),
+	Case("PointAbsorbLower","n=7∨5≤n","5≤n"),
+	Case("PointAbsorbLowerReverse","5≤n∨n=7","5≤n"),
+	Case("PointAbsorbEndpoint","n=5∨5≤n","5≤n"),
+	Case("PointPrependLower","n=4∨5≤n","4≤n"),
+	Case("PointPrependLowerReverse","5≤n∨n=4","4≤n"),
+	Case("PointPrependOne","n=1∨2≤n","n≠0"),
+	Case("PointPrependInterval","n=3∨(4≤n∧n≤9)","3≤n∧n≤9"),
+	Case("PointBelowGap","n=2∨5≤n","n=2∨5≤n"),
 	Case("PartialGuardFalse","((false∧log(-1)<0)∧p)","false"),
 	Case("PartialGuardTrue","((true∨log(-1)<0)∨p)","true")
 ]; }

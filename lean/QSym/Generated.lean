@@ -10999,7 +10999,7 @@ theorem r_natural_point_prepend_interval (v_x : Option (Ty.denote .natural)) (v_
     (hp3 : Value.Defined v_a)
     (hp4 : Value.Defined v_b)
     (hp5 : Value.Defined v_c) :
-    Value.Refines (Value.or (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c))) (Value.and (Functions.leN.apply v_a v_x) (Functions.leN.apply v_x v_b))) (Value.and (Functions.leN.apply (Functions.subN.apply v_a (some ((1) : ℕ))) v_x) (Functions.leN.apply v_x v_b)) := qsym_cached% by
+    Value.Refines (Value.or (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c))) (Value.and (Functions.leN.apply v_a v_x) (Functions.leN.apply v_x v_b))) (Value.and (Functions.leZ.apply (some ((0) : ℤ)) (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c)) (Functions.leN.apply v_x v_b)) := qsym_cached% by
   cases v_x <;> cases v_a <;> cases v_b <;> cases v_c
   all_goals qsym_rule
 
@@ -11010,11 +11010,42 @@ theorem r_natural_point_prepend_lower (v_x : Option (Ty.denote .natural)) (v_a :
     (hp1 : Value.Refines (Functions.leN.apply (some ((1) : ℕ)) v_a) (some true))
     (hp2 : Value.Defined v_a)
     (hp3 : Value.Defined v_c) :
-    Value.Refines (Value.or (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c))) (Functions.leN.apply v_a v_x)) (Functions.leN.apply (Functions.subN.apply v_a (some ((1) : ℕ))) v_x) := qsym_cached% by
+    Value.Refines (Value.or (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c))) (Functions.leN.apply v_a v_x)) (Functions.leZ.apply (some ((0) : ℤ)) (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c)) := qsym_cached% by
   cases v_x <;> cases v_a <;> cases v_c
   all_goals qsym_rule
 
 #qsym_check_axioms r_natural_point_prepend_lower
+
+theorem r_natural_lower_prepend_point (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_a) v_c) (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((1) : ℤ)))))) (some true))
+    (hp1 : Value.Refines (Functions.leN.apply (some ((1) : ℕ)) v_a) (some true))
+    (hp2 : Value.Defined v_a)
+    (hp3 : Value.Defined v_c) :
+    Value.Refines (Value.or (Functions.leN.apply v_a v_x) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c)))) (Functions.leZ.apply (some ((0) : ℤ)) (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c)) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_c
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_lower_prepend_point
+
+theorem r_natural_point_absorb_lower (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_a) v_c) (some ((0) : ℤ))) (some true))
+    (hp1 : Value.Defined v_a)
+    (hp2 : Value.Defined v_c) :
+    Value.Refines (Value.or (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c))) (Functions.leN.apply v_a v_x)) (Functions.leN.apply v_a v_x) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_c
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_point_absorb_lower
+
+theorem r_natural_lower_absorb_point (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_a) v_c) (some ((0) : ℤ))) (some true))
+    (hp1 : Value.Defined v_a)
+    (hp2 : Value.Defined v_c) :
+    Value.Refines (Value.or (Functions.leN.apply v_a v_x) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c)))) (Functions.leN.apply v_a v_x) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_c
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_lower_absorb_point
 
 theorem r_natural_join_zero (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural))
     (hp0 : Value.Defined v_a) :

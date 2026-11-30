@@ -365,7 +365,13 @@ private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
 private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; }
 private struct DivideExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; }
 private struct DomainLeaf{ uint node; Term value; Result domain; }
-private struct DomainRank{ uint source,variable; Result result,lower,upper; DomainLeaf[] leaves; Result[] iterations; Sort sort; Term slope,bound,step,escape,closed,argument; Result total; bool closedFirst; uint[] applications,approximations,approximationProofs; }
+private struct DomainRank{
+	uint source,variable; Result result,lower,upper; DomainLeaf[] leaves; Result[] iterations; Sort sort; Term slope,bound,step,escape,closed,argument; Result total; bool closedFirst; uint[] applications,approximations,approximationProofs;
+	// Each round of the ranked domain predicate at the previous candidate,
+	// narrowing the first one down to the candidate the checks accept.
+	Result[] refinements;
+	Term candidate(){ return refinements.length?refinements[$-1].output:result.output; }
+}
 private struct SpectralFact{ Term input; Result domain,value; }
 private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan; Term[] roots,components; }
 struct BindingResult{
@@ -9024,14 +9030,51 @@ final class Bindings{
 			auto out_=arena.view(rank.result.output);
 			if(!rank.result.exhausted&&out_.op==Op.boolLit&&out_.value) return true;
 			if(!rank.result.exhausted){
-				candidate=rank.result.output; restricted=true;
-				auto lower=simplify(arena,arena.or_(arena.not_(candidate),visit(nodes[n.a].a)),[],options);
-				restricted=false;
-				if(!lower.exhausted&&lower.output==arena.boolean(true)){
+				// A base case away from zero leaves the first candidate true below
+				// it, at inputs whose calls fail further down: each round of the
+				// ranked predicate at the previous candidate removes the next one.
+				candidate=rank.result.output;
+				bool accepted(){
+					restricted=true;
+					auto lower=simplify(arena,arena.or_(arena.not_(candidate),visit(nodes[n.a].a)),[],options);
+					restricted=false;
+					if(lower.exhausted||lower.output!=arena.boolean(true)) return false;
 					auto upper=simplify(arena,arena.or_(arena.not_(visit(nodes[n.a].a)),candidate),[],options);
-					if(!upper.exhausted&&upper.output==arena.boolean(true)){ rank.lower=lower; rank.upper=upper; return true; }
+					if(upper.exhausted||upper.output!=arena.boolean(true)) return false;
+					rank.lower=lower; rank.upper=upper; return true;
 				}
-				candidate=Term.init;
+				if(accepted()) return true;
+				// A base case at zero leaves zero in every candidate: there is no
+				// half-line from a later start to narrow down to.
+				auto zero=simplify(arena,substitute(candidate,arena.natural_(0)),[],options);
+				if(zero.exhausted||zero.output!=arena.boolean(false)) candidate=Term.init;
+				// The start of a half-line is a base case: one round past the
+				// largest literal of the body, the candidates no longer settle.
+				ulong largest;
+				Table!(uint,bool) seen;
+				void literals(uint id){
+					if(seen.get(id,false)) return; seen.set(id,true);
+					auto q=nodes[id];
+					if(q.op==BoundOp.scalar) foreach(x;arena.viewPostorder(arena.at(q.data))){
+						if(!arena.isNumber(arena.at(x))) continue;
+						auto r=arena.number(arena.at(x)).re;
+						if(r.small&&r.integer>0&&r.integer<=16&&cast(ulong)r.integer>largest) largest=cast(ulong)r.integer;
+					}
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) literals(c);
+				}
+				if(candidate!=Term.init) literals(nodes[n.a].a);
+				auto size=candidate==Term.init?0:arena.viewPostorder(candidate).length;
+				foreach(round;0..(candidate==Term.init?0:largest+1)){
+					restricted=true; auto narrower=simplify(arena,visit(nodes[n.a].a),[],options); restricted=false;
+					// A candidate that keeps growing does not settle on a domain.
+					if(narrower.exhausted||arena.viewPostorder(narrower.output).length>2*size+8) break;
+					if(narrower.output==candidate){
+						if(round&&accepted()) return true;
+						break;
+					}
+					rank.refinements~=narrower; candidate=narrower.output;
+				}
+				candidate=Term.init; rank.refinements=null;
 			}
 		}
 		if(!iterateOnly&&rank.sort==Sort.real_){
@@ -16304,7 +16347,7 @@ final class Bindings{
 				DomainRank rank;
 				if(rankDomain(at(n.a),rank)){
 					auto extra=cast(uint)ranks.length; ranks~=rank;
-					auto predicate=rank.iterations.length?rank.iterations[$-1].output:rank.lower.output!=Term.init?rank.result.output:arena.boolean(true);
+					auto predicate=rank.iterations.length?rank.iterations[$-1].output:rank.lower.output!=Term.init?rank.candidate:arena.boolean(true);
 					auto next=inheritHint(at(nodes[n.a].a),set(restoreBody(predicate,push(context(t),scalarType(rank.sort)),arena.variable(rank.sort,rank.variable))));
 					++steps; auto proof=emit(BindingRule.domainFixedTotal,t.id,next.id,uint.max,uint.max,extra),tail=visit(next,depth+1);
 					result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,proof,tail.proof));
@@ -17983,7 +18026,7 @@ final class Bindings{
 						DomainRank rank;
 						if(rankDomain(at(current.a),rank)){
 							extra=cast(uint)ranks.length; ranks~=rank;
-							auto predicate=rank.iterations.length?rank.iterations[$-1].output:rank.lower.output!=Term.init?rank.result.output:arena.boolean(true);
+							auto predicate=rank.iterations.length?rank.iterations[$-1].output:rank.lower.output!=Term.init?rank.candidate:arena.boolean(true);
 							next=inheritHint(at(nodes[current.a].a),set(restoreBody(predicate,push(ctx,scalarType(rank.sort)),arena.variable(rank.sort,rank.variable)))); rule=BindingRule.domainFixedTotal;
 						}
 					}else if(current.op==BoundOp.domain&&nodes[current.a].op==BoundOp.lambda){
@@ -21093,6 +21136,7 @@ final class Bindings{
 				code~=replace(replace(scalarExport(arena,r.upper),leanExportHeader,""),"QSym.Certificate",prefix~".Upper");
 			}
 			foreach(j,step;r.iterations) code~=replace(replace(scalarExport(arena,step),leanExportHeader,""),"QSym.Certificate",prefix~".Step"~to!string(j));
+			foreach(j,step;r.refinements) code~=replace(replace(scalarExport(arena,step),leanExportHeader,""),"QSym.Certificate",prefix~".Refine"~to!string(j));
 			foreach(j,d;r.leaves){
 				auto p=prefix~".Leaf"~to!string(j),part=replace(exportDomainLean(arena,d.value,d.domain,ScalarClaims.refinement),leanExportHeader,"");
 				part=replace(part,"QSym.Certificate",p~".Certificate");
@@ -21729,6 +21773,7 @@ final class Bindings{
 		foreach(r;result.ranks) foreach(step;r.iterations) scalarNodes~=arena.viewPostorder(step.output);
 		foreach(r;result.ranks) if(r.escape!=Term.init) foreach(t;[r.escape,r.closed,r.argument]) scalarNodes~=arena.viewPostorder(t);
 		foreach(r;result.ranks) if(r.lower.output!=Term.init) scalarNodes~=arena.viewPostorder(r.result.output);
+		foreach(r;result.ranks) foreach(step;r.refinements) scalarNodes~=arena.viewPostorder(step.output);
 		foreach(r;result.ranks) if(r.step!=Term.init) foreach(t;[r.slope,r.bound,r.step]) scalarNodes~=arena.viewPostorder(t);
 		foreach(s;result.solutions) if(s.cfinite) foreach(m;s.cfModels){
 			if(m.value!=Term.init) scalarNodes~=arena.viewPostorder(m.value);
@@ -21975,10 +22020,22 @@ final class Bindings{
 							p~" _ "~h~" "~d~" (erase"~tag~full~") ("~last~full~") (fun x => (iter"~tag~"_0_test"~full~" x).1) (fun x hx => ("~last~"_test"~full~" x).1.mpr hx)\n";
 					}
 				}else if(r.lower.output!=Term.init){
-					auto full=dimArg~" γ ξ ρ",function_="(candidate"~tag~full~")",test="(candidate"~tag~"_test"~full~")",set_="{x | "~function_~" x = some true}";
+					auto full=dimArg~" γ ξ ρ",function_="(candidate"~tag~full~")",test="(candidate"~tag~"_test"~full~")";
 					code~="noncomputable def candidate"~tag~args~" (x : ℕ) : Option Bool := n"~to!string(r.result.output.id)~".eval "~eta~"\n";
 					code~="theorem candidate"~tag~"_test"~args~" (x : ℕ) : SetFixed.Test ("~function_~" x) ("~d~".eval {y | y < x} x) :=\n  SetFixed.Test.refine "~rankProof(body)~" ("~prefix~".Certificate.refinement "~eta~")\n";
-					previous=r.result.output; previousTotal="(fun x => ("~test~" x).2)"; previousFunction=function_; restricted=true;
+					previous=r.result.output; previousTotal="(fun x => ("~test~" x).2)"; previousFunction=function_;
+					// Each narrower candidate is the ranked predicate at the previous one.
+					foreach(j,step;r.refinements){
+						auto name="candidate"~tag~"_"~to!string(j+1);
+						function_="("~name~full~")"; test="("~name~"_test"~full~")";
+						code~="noncomputable def "~name~args~" (x : ℕ) : Option Bool := n"~to!string(step.output.id)~".eval "~eta~"\n";
+						restricted=true;
+						code~="theorem "~name~"_test"~args~" (x : ℕ) : SetFixed.Test ("~function_~" x) ("~d~".eval {y | y < x ∧ "~previousFunction~" y = some true} x) :=\n  SetFixed.Test.refine "~
+							rankProof(body)~" ("~prefix~".Refine"~to!string(j)~".refinement "~eta~")\n";
+						restricted=false;
+						previous=step.output; previousTotal="(fun x => ("~test~" x).2)"; previousFunction=function_;
+					}
+					auto set_="{x | "~function_~" x = some true}"; restricted=true;
 					auto self="(And.intro Iff.rfl ("~test~" x).2)";
 					code~="theorem lower"~tag~args~" (x : ℕ) : "~function_~" x = some true → "~d~".eval {y | y < x ∧ "~function_~" y = some true} x :=\n  SetFixed.rank_true (SetFixed.implies_test "~self~" "~rankProof(body)~") ("~prefix~".Lower.refinement "~eta~")\n";
 					restricted=false;

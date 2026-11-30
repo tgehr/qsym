@@ -1543,8 +1543,11 @@ rewrite rational_lower_union_left(x:ℚ,a:ℚ,b:ℚ):a≤x∨b≤x⇒a≤x when 
 rewrite rational_lower_union_right(x:ℚ,a:ℚ,b:ℚ):a≤x∨b≤x⇒b≤x when b≤a,defined(a),defined(b);
 rewrite natural_interval_absorb_point(x:ℕ,a:ℕ,b:ℕ,c:ℤ):(a≤x∧x≤b)∨toℤ(x)+c=0⇒a≤x∧x≤b when toℤ(a)+c≤0,0≤toℤ(b)+c,defined(a),defined(b),defined(c);
 rewrite natural_point_absorb_interval(x:ℕ,a:ℕ,b:ℕ,c:ℤ):toℤ(x)+c=0∨(a≤x∧x≤b)⇒a≤x∧x≤b when toℤ(a)+c≤0,0≤toℤ(b)+c,defined(a),defined(b),defined(c);
-rewrite natural_point_prepend_interval(x:ℕ,a:ℕ,b:ℕ,c:ℤ):toℤ(x)+c=0∨(a≤x∧x≤b)⇒(a sub 1≤x)∧x≤b when toℤ(a)+c=1,1≤a,a≤b+1,defined(a),defined(b),defined(c);
-rewrite natural_point_prepend_lower(x:ℕ,a:ℕ,c:ℤ):toℤ(x)+c=0∨a≤x⇒a sub 1≤x when toℤ(a)+c=1,1≤a,defined(a),defined(c);
+rewrite natural_point_prepend_interval(x:ℕ,a:ℕ,b:ℕ,c:ℤ):toℤ(x)+c=0∨(a≤x∧x≤b)⇒0≤toℤ(x)+c∧x≤b when toℤ(a)+c=1,1≤a,a≤b+1,defined(a),defined(b),defined(c);
+rewrite natural_point_prepend_lower(x:ℕ,a:ℕ,c:ℤ):toℤ(x)+c=0∨a≤x⇒0≤toℤ(x)+c when toℤ(a)+c=1,1≤a,defined(a),defined(c);
+rewrite natural_lower_prepend_point(x:ℕ,a:ℕ,c:ℤ):a≤x∨toℤ(x)+c=0⇒0≤toℤ(x)+c when toℤ(a)+c=1,1≤a,defined(a),defined(c);
+rewrite natural_point_absorb_lower(x:ℕ,a:ℕ,c:ℤ):toℤ(x)+c=0∨a≤x⇒a≤x when toℤ(a)+c≤0,defined(a),defined(c);
+rewrite natural_lower_absorb_point(x:ℕ,a:ℕ,c:ℤ):a≤x∨toℤ(x)+c=0⇒a≤x when toℤ(a)+c≤0,defined(a),defined(c);
 rewrite natural_join_zero(x:ℕ,a:ℕ):¬nonzeroN(x)∨(nonzeroN(x)∧x≤a)⇒x≤a when defined(a);
 rewrite natural_join_zero_upper(x:ℕ,a:ℕ):¬nonzeroN(x)∨x≤a⇒x≤a when defined(a);
 rewrite natural_join_upper_zero(x:ℕ,a:ℕ):x≤a∨¬nonzeroN(x)⇒x≤a when defined(a);
