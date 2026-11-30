@@ -2489,14 +2489,30 @@ private Case[] cases(){
 	Case("InverseBoundCompeting","∫dx [0<x]*[x≤a]*[2≤1/x]*λ[x]","ℝ","[0<a]·([a≤1/2]·a+[1/2<a]·(1/2))"),
 	Case("InverseBoundQuotient","∫dx [0<x]*[x≤1]*[y/x≤2]*λ[x]","ℝ","[0<y∧y≤2]·(-y·(1/2)+1)+[y≤0]"),
 	Case("InverseBoundPoint","∫dx [2≤1/x]*x*λ[x]","ℝ","undefined(ℝ)"),
-	Case("InverseBoundTerm","∫dx [0<x]*[x≤1]*[c≤1/x]*λ[x]","ℝ"),
+	Case("InverseBoundTerm","∫dx [0<x]*[x≤1]*[c≤1/x]*λ[x]","ℝ","[0<c]·([1<c]·c⁻¹+[c≤1])+[c=0]+[c<0]"),
+	Case("InverseBoundTermStrict","∫dx [0<x]*[x≤1]*[1/x<c]*λ[x]","ℝ","[1<c]·(1-c⁻¹)"),
+	Case("InverseBoundTermNegative","∫dx [-1≤x]*[x<0]*[1/x≤a]*λ[x]","ℝ","[a<0]·([a<-1]·-a⁻¹+[-1≤a])+[a=0]+[0<a]"),
+	Case("InverseBoundTermMoment","∫dx [0<x]*[x≤1]*[c≤1/x]*x*λ[x]","ℝ","[0<c]·([1<c]·((c^2)⁻¹·(1/2))+[c≤1]·(1/2))+[c=0]·(1/2)+[c<0]·(1/2)"),
+	Case("InverseBoundTermRate","∫dx [0<x]*[c<1/x]*e^(-x)*λ[x]","ℝ","[0<c]·(-exp(-c⁻¹)+1)+[c=0]+[c<0]"),
+	Case("InverseBoundTermFunction","λ(c:ℝ).∫dx [0<x]*[x≤1]*[c≤1/x]*λ[x]","ℝ→ℝ","λ(c:ℝ). [0<c]·([1<c]·c⁻¹+[c≤1])+[c=0]+[c<0]"),
+	Case("InverseBoundTermQuotient","∫dy [0<y]*[y≤1]*[x/y≤t]*λ[y]","ℝ","[0<t]·([0<x∧x≤t]·(-x·t⁻¹+1)+[x≤0])+[t<0]·([t<x∧x<0]·(x·t⁻¹)+[x≤t])+[t=0∧x≤0]"),
+	Case("InverseBoundTermRatio","∫dx ∫dy [0≤x]*[x≤1]*[0<y]*[y≤1]*[x/y≤t]*λ[x]*λ[y]","ℝ","[t≠0]·([t<1∧0<t]·(t·(1/2))+[1≤t]·(1-t⁻¹·(1/2)))"),
+	Case("InverseBoundTermBehind","∫dx [0<x]*[x≤1]*[1/(s*x)≤c]*λ[x]","ℝ","guard(s≠0,(guard(0≤c∨s≠0,[c<0]·([s<0∧s<c⁻¹]·(s⁻¹·c⁻¹)+[1≤s⁻¹·c⁻¹])))+(guard(c≠0∨s≠0,[c=0∧s≤0]))+(guard(c≤0∨s≠0,[0<c]·([0<s∧c⁻¹≤s]·(1-s⁻¹·c⁻¹)+[s≤0]))))"),
+	Case("InverseBoundTermPartial","∫dx [0<x]*[x≤1]*[c≤log(t)/x]*λ[x]","ℝ","guard(0<t,(guard(0≤c∨0<t,[c<0]·([t<1∧c≤log(t)]·(1-c⁻¹·log(t))+[1≤t])))+(guard(c≠0∨0<t,[c=0∧1≤t]))+(guard(c≤0∨0<t,[0<c]·([log(t)<c∧1<t]·(c⁻¹·log(t))+[c≤log(t)]))))"),
+	Case("InverseBoundTermShifted","∫dx [0<x]*[x≤1]*[a≤1/(x+1)]*λ[x]","ℝ","[0<a]·([1/2<a∧a<1]·((-a+1)·a⁻¹)+[a≤1/2])+[a=0]+[a<0]"),
+	Case("InverseBoundTermScaled","∫dx [0≤x]*[x≤1]*[c/(2*x+1)≤a]*λ[x]","ℝ","[0<a]·([0<c-a∧c·(1/2)-a·(1/2)≤a]·(1-(c-a)·a⁻¹·(1/2))+[c-a≤0])+[a<0]·([a<c·(1/2)-a·(1/2)∧c-a≤0]·((c-a)·a⁻¹·(1/2))+[c·(1/2)-a·(1/2)≤a])+[a=0∧c≤0]"),
+	Case("InverseBoundTermBoth","∫dx [0<x]*[x≤1]*[c≤1/x]*[1/x≤d]*λ[x]","ℝ","[c=0∧1≤d]·(1-d⁻¹)+[c<0∧1≤d]·(1-d⁻¹)+[0<c]·([1<c∧c≤d]·(-d⁻¹+c⁻¹)+[c≤1∧1≤d]·(1-d⁻¹))"),
+	Case("InverseBoundTermNumber","∫dx [-1≤x]*[x≤1]*[x≠0]*[c/x≤2]*λ[x]","ℝ","[0<c∧c≤2]·(-c·(1/2)+1)+[c<0∧-2≤c]·(c·(1/2)+1)+[0≤c]+[c≤0]"),
+	Case("InverseBoundTermAcross","∫dx [-1≤x]*[x≤1]*[1/x≤a]*λ[x]","ℝ","undefined(ℝ)"),
+	Case("InverseBoundTermSquare","∫dx [0<x]*[x≤1]*[c≤1/x^2]*λ[x]","ℝ"),
+	Case("InverseBoundTermOffset","∫dx [0<x]*[x≤1]*[1/x+b≤a]*λ[x]","ℝ"),
 	Case("InverseBoundApart","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x≤2]*λ[x]","ℝ","3/2"),
 	Case("InverseBoundApartStrict","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x<2]*x^2*λ[x]","ℝ","5/8"),
 	Case("InverseBoundApartNegative","∫dx [-1≤x]*[x≤1]*[x≠0]*[-2<1/x]*λ[x]","ℝ","3/2"),
 	Case("InverseBoundApartScaled","∫dx [-1≤x]*[x≤1]*[x≠0]*[2/x≤3]*λ[x]","ℝ","4/3"),
 	Case("InverseBoundApartBelow","∫dx [-2≤x]*[x<0]*[-1≤1/x]*λ[x]","ℝ","1"),
 	Case("InverseBoundAcross","∫dx [-1≤x]*[x≤1]*[1/x≤2]*λ[x]","ℝ","undefined(ℝ)"),
-	Case("InverseBoundApartTerm","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x≤a]*λ[x]","ℝ"),
+	Case("InverseBoundApartTerm","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x≤a]*λ[x]","ℝ","[a<0]·([a<-1]·-a⁻¹+[-1≤a])+[1≤a]·(1-a⁻¹)+[a=0]+[0<a]"),
 	Case("Summand","∫dx [1≤x≤2]*(log(x)+c)*λ[x]","ℝ","c+2·log(2)-1"),
 	Case("SummandQuotient","∫dx [1≤x≤2]*(1/x+c)*λ[x]","ℝ","c+log(2)"),
 	Case("SummandBounds","∫dx [a≤x≤b]*(log(x)+c)*λ[x]","ℝ","[a≤b]·(c·(-a+b)+(guard(0<a∧0<b,-a·log(a)+b·log(b)+a-b)))"),
@@ -7526,31 +7542,70 @@ private void run(string directory){
 		// is that of the mask around the comparison. The rules are those of
 		// `InverseBounds.lean`. Where the comparison is missing at a point of
 		// the weight, as at zero without a mask, the observation is missing,
-		// whatever the rule makes of the comparison there. A term below the
-		// inverse is not solved, and the integral stays.
+		// whatever the rule makes of the comparison there.
 		//
 		// On the other side, a positive number above the inverse and a
 		// negative one below it, the comparison holds for one sign of the
 		// axis altogether and is a bound for the other: a disjunction. Under
 		// a mask with one sign that is the bound or nothing. Around a pole
 		// that the mask excludes it is two pieces; with the pole inside the
-		// bounds the observation is missing. A term on that side stays.
+		// bounds the observation is missing.
+		//
+		// A term on the other side of a quotient gives the rules no sign to
+		// go by. Such a comparison is solved as one of degree two is: it is
+		// the disjunction of two cases by the sign of the inverse, each the
+		// comparison of the products with the denominator,
+		// `solve_quotient_left` and `solve_quotient_right` of
+		// `DistributionInverseBound.lean`. All is missing where the
+		// denominator is zero, as the comparison is. The simplifier drops
+		// the case that a mask with one sign excludes, and the slope step
+		// solves what remains for the axis, by the sign of the term. Around
+		// a pole that the mask excludes both cases remain, and with the
+		// pole inside the bounds the observation is missing. The quotient
+		// is taken as it is written: a term in front of the inverse or
+		// behind it, or the inverse alone; and the denominator is the axis
+		// or a term of degree one in it with a rational slope. With a
+		// number on the other side and a term in front, the cases are
+		// bounds by a multiple of that term. A square under the inverse and
+		// a summand beside the quotient keep their integral.
 		if(c.name.indexOf("InverseBound")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool rule(string name){ return certificate.indexOf("Generated.r_real_"~name~" ")>=0; }
-			bool retained=among("InverseBoundTerm","InverseBoundApartTerm");
+			bool term=c.name.indexOf("InverseBoundTerm")==0||among("InverseBoundApartTerm");
+			bool retained=among("InverseBoundTermSquare","InverseBoundTermOffset");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce((text=="undefined(ℝ)")==among("InverseBoundPoint","InverseBoundAcross"),c.name~": "~text);
-			enforce(rule("inverse_le_positive_bound")==among("InverseBoundApart","InverseBoundApartScaled","InverseBoundAcross"),c.name~" positive number above the inverse");
-			enforce(rule("inverse_lt_positive_bound")==among("InverseBoundApartStrict"),c.name~" positive number strictly above the inverse");
-			enforce(rule("lt_inverse_negative_bound")==among("InverseBoundApartNegative"),c.name~" negative number strictly below the inverse");
-			enforce(rule("le_inverse_negative_bound")==among("InverseBoundApartBelow"),c.name~" negative number below the inverse");
-			enforce(rule("le_inverse_positive_bound")==among("InverseBound","InverseBoundCompeting","InverseBoundPoint"),c.name~" positive number below the inverse");
-			enforce(rule("lt_inverse_positive_bound")==among("InverseBoundStrict"),c.name~" positive number strictly below the inverse");
-			enforce(rule("inverse_le_negative_bound")==among("InverseBoundNegative"),c.name~" negative number above the inverse");
-			enforce(rule("quotient_le_bound")==among("InverseBoundBelow","InverseBoundQuotient"),c.name~" inverse of a positive axis below a number");
-			enforce(rule("le_quotient_bound")==among("InverseBoundScaled"),c.name~" number below a multiple of the inverse");
-			enforce(rule("negative_lt_quotient_bound")==among("InverseBoundScaledNegative"),c.name~" number below a multiple of the inverse of a negative axis");
+			enforce((text=="undefined(ℝ)")==among("InverseBoundPoint","InverseBoundAcross","InverseBoundTermAcross"),c.name~": "~text);
+			// With a term, the rules see the comparisons of the result, which
+			// have the term where the cases above have the axis.
+			if(!term){
+				enforce(rule("inverse_le_positive_bound")==among("InverseBoundApart","InverseBoundApartScaled","InverseBoundAcross"),c.name~" positive number above the inverse");
+				enforce(rule("inverse_lt_positive_bound")==among("InverseBoundApartStrict"),c.name~" positive number strictly above the inverse");
+				enforce(rule("lt_inverse_negative_bound")==among("InverseBoundApartNegative"),c.name~" negative number strictly below the inverse");
+				enforce(rule("le_inverse_negative_bound")==among("InverseBoundApartBelow"),c.name~" negative number below the inverse");
+				enforce(rule("le_inverse_positive_bound")==among("InverseBound","InverseBoundCompeting","InverseBoundPoint"),c.name~" positive number below the inverse");
+				enforce(rule("lt_inverse_positive_bound")==among("InverseBoundStrict"),c.name~" positive number strictly below the inverse");
+				enforce(rule("inverse_le_negative_bound")==among("InverseBoundNegative"),c.name~" negative number above the inverse");
+				enforce(rule("quotient_le_bound")==among("InverseBoundBelow","InverseBoundQuotient"),c.name~" inverse of a positive axis below a number");
+				enforce(rule("le_quotient_bound")==among("InverseBoundScaled"),c.name~" number below a multiple of the inverse");
+				enforce(rule("negative_lt_quotient_bound")==among("InverseBoundScaledNegative"),c.name~" number below a multiple of the inverse of a negative axis");
+			}
+			enum src="Distribution.StepSource.";
+			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
+			bool solved=term&&!retained&&!among("InverseBoundTermAcross"),both=among("InverseBoundTermBoth");
+			bool onRight=among("InverseBoundTerm","InverseBoundTermMoment","InverseBoundTermRate","InverseBoundTermFunction","InverseBoundTermPartial","InverseBoundTermShifted")||both;
+			bool alone=among("InverseBoundTerm","InverseBoundTermStrict","InverseBoundTermNegative","InverseBoundTermMoment","InverseBoundTermRate","InverseBoundTermFunction",
+				"InverseBoundTermShifted","InverseBoundApartTerm")||both;
+			bool behind=among("InverseBoundTermBehind"),number=among("InverseBoundTermNumber"),apart=among("InverseBoundApartTerm")||number;
+			enforce(has("solve_quotient_left ")==(solved&&(!onRight||both)),c.name~" quotient on the left of a term");
+			enforce(has("solve_quotient_right ")==onRight,c.name~" quotient on the right of a term");
+			enforce(has("solve_quotient_left true ")==among("InverseBoundTermStrict"),c.name~" quotient strictly below a term");
+			enforce(has("solve_quotient_right true ")==among("InverseBoundTermRate"),c.name~" term strictly below a quotient");
+			enforce(has("Quotient.bare ")==alone,c.name~" inverse alone");
+			enforce(has("Quotient.right ")==behind,c.name~" term behind the inverse");
+			enforce(has("Quotient.left ")==(solved&&!alone&&!behind),c.name~" term in front of the inverse");
+			enforce(has("Exclusive.or ")==apart,c.name~" both signs of the denominator");
+			enforce(has("Exclusive.signs ")==(solved&&!number),c.name~" the signs of the term");
+			enforce((has("solve_left ")&&has("solve_right "))==number,c.name~" bounds by a multiple of the term in front");
 		}
 		// A summand that does not mention the axis, in front of such a
 		// quotient or logarithm between two bounds. The bounds are a bounded
