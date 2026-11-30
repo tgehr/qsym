@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,distributionMassDomain,distributionMassMoved
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,distributionMassDomain,distributionMassMoved
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2395,15 +2395,68 @@ final class Bindings{
 	}
 	// Both transitions start in the same natural state. Identify the self
 	// call and the single predecessor, keeping their order in the source sum.
-	private bool countdownShape(BoundTerm fn,ref ClassifiedRetry row){
+	private bool countdownCalls(BoundTerm fn,ref ClassifiedRetry row){
 		if(!row.bothMoving||pool.view(type(fn)).fields[0]!=scalarType(Sort.natural)) return false;
 		bool self(uint id){return nodes[id].op==BoundOp.variable&&nodes[id].data==0;}
 		if(!self(row.retry)){
 			if(!self(row.last)||!branchingCalls(fn,row,true)||!self(row.retry)) return false;
 		}
-		if(!decreasingForward(at(row.last))) return false;
+		return decreasingForward(at(row.last));
+	}
+	private bool countdownShape(BoundTerm fn,ref ClassifiedRetry row){
+		if(!countdownCalls(fn,row)) return false;
 		CounterEquality eq;
 		return returnEquality(ReturningCall(row.test,row.seed,row.last,row.stop),eq)&&eq.zero;
+	}
+	// A literal comparison of the natural state with the predecessor call at
+	// unit distance. Every state at or below the threshold takes the terminal
+	// branch, whichever side of the comparison holds the counter.
+	private struct CounterThreshold { uint literal; Rational value; bool left,strict; }
+	private bool countdownThreshold(BoundTerm fn,ref ClassifiedRetry row,out CounterThreshold cut){
+		if(!countdownCalls(fn,row)||arena.at(nodes[nodes[row.last].b].data)!=arena.natural_(1)||!primitiveOp(row.test,Op.builtin)) return false;
+		auto test=nodes[row.test],op=arena.view(arena.at(test.data)).value;
+		if(op!=Builtin.ltN&&op!=Builtin.leN) return false;
+		bool counter(uint id){return nodes[id].op==BoundOp.variable&&nodes[id].data==0;}
+		cut.left=counter(test.a); cut.strict=op==Builtin.ltN;
+		cut.literal=cut.left?test.b:test.a;
+		if(!cut.left&&!counter(test.b)||cut.left!=row.stop||nodes[cut.literal].op!=BoundOp.scalar) return false;
+		auto bound=arena.at(nodes[cut.literal].data);
+		if(!arena.isNumber(bound)) return false;
+		auto v=arena.number(bound).re;
+		// n<b and b≤n leave the threshold one below the literal.
+		bool below=cut.left==cut.strict;
+		if(v.denominator!=1||v<Rational(below?1:0)||v.words>128) return false;
+		cut.value=below?v-Rational(1):v;
+		return true;
+	}
+	// An exact comparison of the natural state with a literal. The literals
+	// of the source test are kept for the certificate: the counter minus the
+	// threshold, or the threshold plus the negated counter.
+	private struct CounterOffset { uint literal,coefficient=uint.max; Rational value; bool reverse; }
+	private bool countdownOffset(BoundTerm fn,ref ClassifiedRetry row,out CounterOffset cut){
+		if(!countdownCalls(fn,row)||arena.at(nodes[nodes[row.last].b].data)!=arena.natural_(1)) return false;
+		CounterEquality eq;
+		if(!returnEquality(ReturningCall(row.test,row.seed,row.last,row.stop),eq)||eq.zero||!eq.literal) return false;
+		auto pred=row.stop?nodes[row.test].a:row.test,sum=nodes[nodes[pred].a];
+		cut.reverse=eq.reverse; cut.literal=cut.reverse?sum.a:sum.b;
+		if(cut.reverse){
+			if(!primitiveOp(sum.b,Op.builtin)||nodes[nodes[sum.b].a].op!=BoundOp.scalar) return false;
+			cut.coefficient=nodes[sum.b].a;
+		}
+		if(nodes[cut.literal].op!=BoundOp.scalar) return false;
+		cut.value=arena.number(arena.at(nodes[eq.bound].data)).re;
+		return cut.value.denominator==1&&cut.value.words<=128;
+	}
+	// The live rows are unchanged. The shifted state zero returns the seed
+	// read at the threshold through the explicit offset.
+	private BoundTerm thresholdKernel(BoundTerm fn,ClassifiedRetry row,Term offset){
+		auto branch=nodes[node(fn).a],ctx=context(at(row.seed)),n=variable(ctx,0);
+		BoundTerm[] env=[primitive(arena.call(Builtin.addN,[offset,offset]),[n,scalar(ctx,offset)])];
+		foreach(i;1..depth(ctx)) env~=variable(ctx,i);
+		auto seed=substitute(at(row.seed),ctx,env),live=at(row.stop?branch.c:branch.b);
+		auto nonzero=primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[n])]);
+		auto test=row.stop?primitive(arena.not_(arena.boolean(false)),[nonzero]):nonzero;
+		return fixed(inheritHint(fn,lambda(conditional(test,row.stop?seed:live,row.stop?live:seed))));
 	}
 	private bool countdownRetry(BoundTerm fn,ref ClassifiedRetry row){
 		return countdownShape(fn,row)&&row.rate!=uint.max&&arena.at(nodes[nodes[row.last].b].data)==arena.natural_(1);
@@ -9221,6 +9274,27 @@ final class Bindings{
 			auto target=inheritHint(fn,lambda(apply(rename(small,state,lift),index)));
 			return Result(target.id,emit(BindingRule.distributionStrideRetry,kernel.id,target.id,uint.max,uint.max,small.id));
 		}
+		// Every state at or below a literal threshold returns its own seed.
+		// The others count down to the threshold, i.e. to zero after a shift.
+		// With an exact test the smaller states underflow instead.
+		Result shiftThreshold(BoundTerm kernel,BoundTerm fn,ClassifiedRetry row){
+			auto miss=Result(uint.max,uint.max); CounterThreshold cut; CounterOffset exact;
+			bool below=countdownThreshold(fn,row,cut);
+			if(!below&&!countdownOffset(fn,row,exact)) return miss;
+			auto offset=arena.number(Number(below?cut.value:exact.value),Sort.natural),small=thresholdKernel(fn,row,offset);
+			if(node(small).op!=BoundOp.distributionKernel||node(kernel).op!=BoundOp.distributionKernel) return miss;
+			inheritHint(at(node(kernel).a),small);
+			auto outer=context(kernel),state=push(outer,scalarType(Sort.natural)),n=variable(state,0);
+			uint[] lift; foreach(i;0..this.depth(outer)) lift~=i+1;
+			auto rest=apply(rename(small,state,lift),primitive(arena.call(Builtin.subN,[offset,offset]),[n,scalar(state,offset)]));
+			if(!below){
+				auto target=inheritHint(fn,lambda(rest));
+				return Result(target.id,emit(BindingRule.distributionOffsetShift,kernel.id,target.id,uint.max,uint.max,small.id));
+			}
+			auto test=forwardTransition(fn,row.test),seed=forwardTransition(fn,row.seed);
+			auto target=inheritHint(fn,lambda(conditional(test,row.stop?seed:rest,row.stop?rest:seed)));
+			return Result(target.id,emit(BindingRule.distributionThresholdShift,kernel.id,target.id,uint.max,uint.max,small.id));
+		}
 		Result solveCountdownRetry(BoundTerm kernel,BoundTerm fn,ClassifiedRetry row,uint depth){
 			auto miss=Result(uint.max,uint.max);
 			if(!countdownRetry(fn,row)) return miss;
@@ -9243,6 +9317,8 @@ final class Bindings{
 		}
 		Result projectClassified(BoundTerm source,BoundTerm fn,ClassifiedRetry row,uint depth){
 			if(row.bothMoving){
+				auto threshold=shiftThreshold(source,fn,row);
+				if(threshold.output!=uint.max) return threshold;
 				auto stride=projectStrideRetry(source,fn,row);
 				if(stride.output!=uint.max) return stride;
 				auto countdown=solveCountdownRetry(source,fn,row,depth);
@@ -21215,6 +21291,11 @@ final class Bindings{
 				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row; enforce(branchingCalls(fn,row)&&countdownShape(fn,row));
 				stack~=[p.extra,forwardTransition(fn,row.seed).id,branchCoefficient(fn,row.rate).id,branchCoefficient(fn,row.weight).id];
 			}
+			if(p.rule==BindingRule.distributionThresholdShift||p.rule==BindingRule.distributionOffsetShift){
+				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row; CounterThreshold cut; CounterOffset exact;
+				enforce(branchingCalls(fn,row)&&(p.rule==BindingRule.distributionThresholdShift?countdownThreshold(fn,row,cut):countdownOffset(fn,row,exact)));
+				stack~=[p.extra,forwardTransition(fn,row.test).id,forwardTransition(fn,row.seed).id,branchCoefficient(fn,row.rate).id,branchCoefficient(fn,row.weight).id];
+			}
 			if(p.rule==BindingRule.distributionCountdownRetry){
 				auto fn=at(nodes[nodes[p.from].a].a); ClassifiedRetry row;
 				enforce(branchingCalls(fn,row)&&countdownRetry(fn,row));
@@ -23764,6 +23845,34 @@ final class Bindings{
 						flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~" (fun x => "~name(seed.id)~".evalDirect ξ "~input~"ρ))"~
 						value(branchCoefficient(fn,row.rate))~value(branchCoefficient(fn,row.weight))~" (n"~to!string(literal.id)~".eval ξ) "~
 						arena.number(literal).re.toString~" (of_decide_eq_true rfl) rfl"~body(fn)~body(small)~" (fun _ _ => rfl) (fun _ _ => rfl))"; break;
+				}
+				case BindingRule.distributionThresholdShift,BindingRule.distributionOffsetShift:{
+					auto fn=at(nodes[n.a].a),small=at(nodes[nodes[p.extra].a].a); ClassifiedRetry row; CounterThreshold cut; CounterOffset exact;
+					bool below=p.rule==BindingRule.distributionThresholdShift;
+					enforce(branchingCalls(fn,row)&&(below?countdownThreshold(fn,row,cut):countdownOffset(fn,row,exact)));
+					auto bound=(below?cut.value:exact.value).toString,offset=arena.number(below?Number(cut.value):Number(exact.value),Sort.natural);
+					auto test=forwardTransition(fn,row.test),seed=forwardTransition(fn,row.seed);
+					string flag(bool b){return b?" true":" false";}
+					string value(BoundTerm t){return " ("~name(t.id)~".evalDirect ξ ρ)";}
+					string literal(uint id){return " (n"~to!string(nodes[id].data)~".eval ξ)";}
+					string calculated(uint id,string v){return " (Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" ("~v~") rfl)";}
+					auto input="(Binding.Env.cons (a := .scalar .natural) (some x) ";
+					string body(BoundTerm t){return " (fun k x => "~name(node(t).a)~".evalDirect ξ "~input~
+						"(Binding.Env.cons (a := "~leanType(type(t))~") (some k) ρ)))";}
+					string characterization;
+					if(below){
+						auto lemma=cut.left?(cut.strict?"lt":"le"):(cut.strict?"gt":"ge");
+						characterization=" (Distribution.Atomic.threshold_"~lemma~" "~bound~literal(cut.literal)~" rfl)";
+					}else if(exact.reverse){
+						characterization=" (Distribution.Atomic.offset_rsub"~flag(row.stop)~" "~bound~literal(exact.literal)~literal(exact.coefficient)~
+							calculated(exact.literal,bound)~calculated(exact.coefficient,"-1")~")";
+					}else characterization=" (Distribution.Atomic.offset_sub"~flag(row.stop)~" "~bound~literal(exact.literal)~calculated(exact.literal,"-"~bound)~")";
+					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_"~(below?"threshold":"offset")~"_calls"~flag(row.stop)~flag(row.first)~
+						flag(row.rate!=uint.max)~flag(row.weight!=uint.max)~" "~bound~" (n"~to!string(offset.id)~".eval ξ) rfl"~
+						" (fun x => "~name(test.id)~".evalDirect ξ "~input~"ρ))"~characterization~
+						" (fun v => "~name(seed.id)~".evalDirect ξ (Binding.Env.cons (a := .scalar .natural) v ρ))"~
+						value(branchCoefficient(fn,row.rate))~value(branchCoefficient(fn,row.weight))~body(fn)~body(small)~" (fun _ _ => rfl) (fun _ _ => rfl))";
+					break;
 				}
 				case BindingRule.distributionCountdownObservation:{
 					uint[] ops;
