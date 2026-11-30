@@ -52,12 +52,16 @@ unittest{
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*f(n sub 1)+2",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 2)+1",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else 2*f(n)+1",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else 2*f(n+1)+1",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+1",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence replaced: "~source);
+	}
+	{
+		// A call at the same input is solved pointwise: only the base case is defined.
+		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else 2*f(n)+1");
+		enforce(!r.exhausted&&s.format(owner.arena,r)=="λ(n:{n:ℕ | n=0}). 1","pointwise recurrence");
 	}
 	foreach(seed;[0,1,3]) foreach(multiplier;[0,1,2,3]) foreach(offset;[1,2,4]){
 		ulong value=seed;
