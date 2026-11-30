@@ -30,6 +30,12 @@ private Case[] cases(){
 		Case("DivergenceFunction","μ(f:ℕ→ℕ).λ(n:ℕ).2*f(n+1)","λ(n:ℕ). undefined(ℕ)"),
 		Case("DivergenceDistribution","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(f(n+1),λ(x:ℝ).δ(x+1)))(0)","undefined(Distribution(ℝ))"),
 		Case("FlatConstant","μ(f:ℕ).0","0"),
+		Case("EscapeAbove","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n+1))(5)","undefined(ℕ)"),
+		Case("EscapeSum","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n+1)+1)(5)","undefined(ℕ)"),
+		Case("EscapeStride","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n+2))(1)","undefined(ℕ)"),
+		Case("EscapeThreshold","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n+1))(7)","undefined(ℕ)"),
+		Case("EscapeInteger","(μ(f:ℤ→ℤ).λ(n:ℤ).if n≤0 then 1 else f(n+1))(2)","undefined(ℤ)"),
+		Case("InsideThreshold","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n+1))(2)","2"),
 		Case("ConstantMask","(μ(f:ℕ→ℕ).λ(n:ℕ).[false]*f(n))(3)","0"),
 		Case("NestedCall","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(f(n sub 1)))(2)","0"),
 		Case("Sequence","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else seq(f(n sub 1),1))(2)","1"),
@@ -68,6 +74,7 @@ private void run(string directory=""){
 		auto code=s.exportCertificate(a,r);
 		import std.string:indexOf;
 		if(c.name.indexOf("Divergence")==0) enforce(code.indexOf("Recursion.fixed_nowhere")>=0,c.name);
+		if(c.name.indexOf("Escape")==0) enforce(code.indexOf(" := .undefined (p")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 	}
 }

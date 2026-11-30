@@ -1,4 +1,4 @@
-import QSym.Recursion
+import QSym.Binding
 
 /-! Recursions that can never complete a value. -/
 namespace QSym.Recursion
@@ -30,3 +30,18 @@ theorem fixed_nowhere (p : Program α β β) (f : (α → Option β) → Option 
   simpa only [least] using empty x
 
 end QSym.Recursion
+
+namespace QSym.Binding
+
+/-- A term whose definedness reduces to `false` is undefined. With the
+definedness of a recursive call reduced through the inferred domain of its
+recursion, this replaces a call that would only unfold forever. -/
+theorem Reduction.undefined {x : Expr Γ a} (h : Reduction (.defined x) (.scalar (.bool false))) :
+    Reduction x (.constant none) := .ofEq (by
+  intro ξ ρ
+  have e := h.sound ξ ρ
+  cases hx : x.eval ξ ρ with
+  | none => rfl
+  | some v => simp [Expr.eval, QSym.Expr.eval, definedValue, hx] at e)
+
+end QSym.Binding
