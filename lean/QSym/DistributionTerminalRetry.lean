@@ -1221,4 +1221,125 @@ theorem functionValue_ascent_calls (stop first sr se : Bool) (c : ℕ) (ceiling 
     simp only [ascentValue, if_neg high, Option.some_bind]
     cases stop <;> rfl
 
+
+private def sharedProgram (seedFirst first distributed : Bool) (test : ι → Option Bool) (retry exit : ι → Option ι)
+    (seed : ι → Option (D α)) (c : ι → Option ℝ) : Recursion.Program ι (D α) (D α) :=
+  let call (next : ι → Option ι) : Recursion.Program ι (D α) (D α) := .call (.constant next)
+  let scale (a : Recursion.Program ι (D α) (D α)) : Recursion.Program ι (D α) (D α) :=
+    .binary scaleValue (fun _ => rfl) scale_none_right (.constant c) a
+  let add (a b : Recursion.Program ι (D α) (D α)) : Recursion.Program ι (D α) (D α) :=
+    .binary addValue (fun _ => rfl) add_none_right a b
+  let sum (a b : Recursion.Program ι (D α) (D α)) := if first then add a b else add b a
+  let live := if distributed then sum (scale (call retry)) (scale (call exit)) else scale (sum (call retry) (call exit))
+  if seedFirst then .branch (.constant test) (.constant seed) live else .branch (.constant test) live (.constant seed)
+
+private theorem sharedProgram_eval (seedFirst first distributed : Bool) (test : ι → Option Bool) (retry exit : ι → Option ι)
+    (seed : ι → Option (D α)) (c : ι → Option ℝ) (k : ι → Option (D α)) (x : ι) :
+    (sharedProgram seedFirst first distributed test retry exit seed c).eval k x =
+      returnChoice seedFirst (test x) (seed x) (if distributed
+        then branchSum first (scaleValue (c x) ((retry x).bind k)) (scaleValue (c x) ((exit x).bind k))
+        else scaleValue (c x) (branchSum first ((retry x).bind k) ((exit x).bind k))) := by
+  cases seedFirst <;> cases first <;> cases distributed <;> rfl
+
+/-- A common scale on two bare recursive calls of a live row. Distributing it
+presents the same atomic model at every approximation. As one of the calls
+retries the current state, no live state completes, so the whole function,
+including its terminal and missing rows, is unchanged. -/
+theorem functionValue_shared_scale (seedFirst first : Bool) (test : ι → Option Bool) (retry exit : ι → Option ι)
+    (self : ∀ x, test x = some (!seedFirst) → retry x = some x)
+    (seed : ι → Option (D α)) (c : ι → Option ℝ) (f g : (ι → Option (D α)) → ι → Option (D α))
+    (source : ∀ k x, f k x = returnChoice seedFirst (test x) (seed x)
+      (scaleValue (c x) (branchSum first ((retry x).bind k) ((exit x).bind k))))
+    (target : ∀ k x, g k x = returnChoice seedFirst (test x) (seed x)
+      (branchSum first (scaleValue (c x) ((retry x).bind k)) (scaleValue (c x) ((exit x).bind k)))) :
+    functionValue (some (fun k => some (f k))) = functionValue (some (fun k => some (g k))) := by
+  let p := sharedProgram seedFirst first false test retry exit seed c
+  let t := sharedProgram seedFirst first true test retry exit seed c
+  have pe (k x) := sharedProgram_eval seedFirst first false test retry exit seed c k x
+  have te (k x) := sharedProgram_eval seedFirst first true test retry exit seed c k x
+  have left (k) : some (f k) = some (fun x => p.eval k x) :=
+    congrArg some (funext fun x => (source k x).trans (pe k x).symm)
+  have right (k) : some (g k) = some (fun x => t.eval k x) :=
+    congrArg some (funext fun x => (target k x).trans (te k x).symm)
+  rw [functionValue_program p _ left, functionValue_program t _ right]
+  apply congrArg some
+  funext x
+  have done (v : Option (D α)) (h : ∀ k, p.eval k x = v) (h' : ∀ k, t.eval k x = v) :
+      programValueAt p x = programValueAt t x :=
+    (ForwardTrace.stop h).value.trans (ForwardTrace.stop h').value.symm
+  cases hx : test x with
+  | none =>
+    apply done none
+    · intro k; rw [pe, hx]; cases seedFirst <;> rfl
+    · intro k; rw [te, hx]; cases seedFirst <;> rfl
+  | some b =>
+    by_cases terminal : b = seedFirst
+    · subst b
+      apply done (seed x)
+      · intro k; rw [pe, hx]; cases seedFirst <;> rfl
+      · intro k; rw [te, hx]; cases seedFirst <;> rfl
+    · have live : b = !seedFirst := by cases b <;> cases seedFirst <;> simp_all
+      subst b
+      have here := self x hx
+      have strict (distributed : Bool) (k : ι → Option (D α)) (h : k x = none) :
+          (sharedProgram seedFirst first distributed test retry exit seed c).eval k x = none := by
+        rw [sharedProgram_eval, hx, here, Option.some_bind, h]
+        cases seedFirst <;> cases first <;> cases distributed <;>
+          simp [returnChoice, Binding.conditionalValue, branchSum, scale_none_right, add_none_left, add_none_right]
+      rw [programValueAt_of_strict_self p x (strict false), programValueAt_of_strict_self t x (strict true)]
+      apply kernelValueAt_same_models_on _ _ Set.univ _ (Set.mem_univ x)
+      intro k l agree y _
+      rw [pe, te]
+      have call (next : ι → Option ι) : SameModels ((next y).bind k) ((next y).bind l) := by
+        cases next y with
+        | none => exact SameModels.refl _
+        | some z => exact agree z (Set.mem_univ z)
+      have shared : SameModels (scaleValue (c y) (branchSum first ((retry y).bind k) ((exit y).bind k)))
+          (branchSum first (scaleValue (c y) ((retry y).bind l)) (scaleValue (c y) ((exit y).bind l))) := by
+        cases first
+        · exact (((call exit).add (call retry)).scale (c y)).trans (SameModels.scale_add _ _ _)
+        · exact (((call retry).add (call exit)).scale (c y)).trans (SameModels.scale_add _ _ _)
+      cases ht : test y with
+      | none => cases seedFirst <;> exact SameModels.refl _
+      | some e =>
+        cases seedFirst <;> cases e
+        all_goals first
+          | exact SameModels.refl _
+          | exact shared
+
+
+/-- A common scale on an emission and a bare recursive call of an affine row.
+Every row is strict in its call, so both functions are their kernel limits,
+and distributing the scale presents the same atomic model at every
+approximation. -/
+theorem functionValue_shared_affine (swap : Bool) (seed : ι → Option (D α)) (c : ι → Option ℝ) (next : ι → Option ι)
+    (f g : (ι → Option (D α)) → ι → Option (D α))
+    (source : ∀ k x, f k x = scaleValue (c x)
+      (if swap then addValue ((next x).bind k) (seed x) else addValue (seed x) ((next x).bind k)))
+    (target : ∀ k x, g k x = affineRow swap (scaleValue (c x) (seed x)) (c x) ((next x).bind k)) :
+    functionValue (some (fun k => some (f k))) = functionValue (some (fun k => some (g k))) := by
+  let call : Recursion.Program ι (D α) (D α) := .call (.constant next)
+  let add (a b : Recursion.Program ι (D α) (D α)) : Recursion.Program ι (D α) (D α) :=
+    .binary addValue (fun _ => rfl) add_none_right a b
+  let p : Recursion.Program ι (D α) (D α) := .binary scaleValue (fun _ => rfl) scale_none_right (.constant c)
+    (if swap then add call (.constant seed) else add (.constant seed) call)
+  have row (k x) : p.eval k x = scaleValue (c x)
+      (if swap then addValue ((next x).bind k) (seed x) else addValue (seed x) ((next x).bind k)) := by
+    cases swap <;> rfl
+  have missing (x) : p.eval (fun _ => none) x = none := by
+    rw [row]; cases next x <;> cases swap <;> simp [add_none_left, add_none_right, scale_none_right]
+  rw [functionValue_strict p _ (fun k => congrArg some (funext fun x => (source k x).trans (row k x).symm)) missing,
+    functionValue_affine_kernel swap (fun x => scaleValue (c x) (seed x)) c next (fun k => congrArg some (funext (target k)))]
+  apply congrArg some; funext x
+  apply kernelValueAt_same_models_on _ _ Set.univ _ (Set.mem_univ x)
+  intro k l agree y _
+  have tail : SameModels ((next y).bind k) ((next y).bind l) := by
+    cases next y with
+    | none => exact SameModels.refl _
+    | some z => exact agree z (Set.mem_univ _)
+  rw [row]
+  cases swap
+  · exact (((SameModels.refl (seed y)).add tail).scale (c y)).trans (SameModels.scale_add _ _ _)
+  · exact ((tail.add (SameModels.refl (seed y))).scale (c y)).trans (SameModels.scale_add _ _ _)
+
 end QSym.Distribution.Atomic
