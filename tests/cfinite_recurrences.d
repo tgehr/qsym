@@ -41,7 +41,8 @@ private Case[] cases(){ return [
  Case("SymbolicPrefix","a*n^2","ℕ","a:ℕ,b:ℕ",-1,2,0,true,"n≤1","n","2*b",2,1),
  Case("RealPrefix","n*n","ℝ","",0,2,0,true,"n≤1","n","",2,1),
  Case("NestedSeeds","n^2","ℕ","",0,2,4,true,"n<3","if n=1 then 5 else if n=0 then 4 else 6","",3,1),
- Case("MissingZeroSeed","n*n","ℕ","",-1,2,0,false,"n=1","n"),
+ // The only seed sits at one: the recursion is solved shifted down to zero.
+ Case("MissingZeroSeed","n*n","ℕ","",-1,2,0,true,"n=1","n"),
  Case("LaterSeed","n*n","ℕ","",-1,2,0,false,"n=0 ∨ n=20","n"),
  Case("PrefixBudget","n*n","ℕ","",-1,2,0,false,"n≤16","n"),
  Case("StateBudget","n^5","ℕ","",-1,2,0,false)

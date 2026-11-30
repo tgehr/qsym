@@ -39,7 +39,13 @@ private Case[] cases(){ return [
 	Case("FirstOrderPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else 2*f(n sub 1)+1",""),
 	Case("Domain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2))","{n:ℕ|true}"),
 	Case("UndefinedInput","defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2))(0 sub 1))","false"),
-	Case("InactiveInput","[false]*(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2))(0 sub 1)","0")
+	Case("InactiveInput","[false]*(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2))(0 sub 1)","0"),
+	// Base cases away from zero: solved after the shift down to zero.
+	Case("OneBased","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 1 else if n=2 then 1 else f(n sub 1)+f(n sub 2)",
+		"λ(n:{n:ℕ | n≠0}). floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^(n sub 1)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^(n sub 1))"),
+	Case("OneBasedTen","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 1 else if n=2 then 1 else f(n sub 1)+f(n sub 2))(10)","55"),
+	Case("ShiftedPair","μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 ∨ n=3 then 1 else f(n sub 1)+f(n sub 2)",
+		"λ(n:{n:ℕ | 2≤n}). floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^(n sub 2)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^(n sub 2))")
 ]; }
 private void run(string directory=""){
 	foreach(c;cases()){
@@ -51,6 +57,7 @@ private void run(string directory=""){
 		enforce(s.format(owner.arena,s.run(owner.arena,text))==text,c.name~" round trip");
 		auto proof=s.exportCertificate(owner.arena,r);
 		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput") enforce(proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
+		if(c.name.indexOf("OneBased")==0||c.name=="ShiftedPair") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	foreach(source;[
