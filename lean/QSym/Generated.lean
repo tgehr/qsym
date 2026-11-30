@@ -3240,6 +3240,34 @@ theorem r_real_negative_le_quotient_bound (v_x : Option (Ty.denote .real)) (v_y 
 
 #qsym_check_axioms r_real_negative_le_quotient_bound
 
+theorem r_real_inverse_lt_positive_bound (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_y) (some true)) :
+    Value.Refines (Value.lt (Value.inv v_x) v_y) (Value.or (Value.lt v_x (some (((0) : Int) : ℝ))) (Value.lt (Value.mul (some (((1) : Int) : ℝ)) (Value.inv v_y)) v_x)) := qsym_cached% by
+  exact Value.refines_real_inverse_lt_positive_bound v_x v_y hp0
+
+#qsym_check_axioms r_real_inverse_lt_positive_bound
+
+theorem r_real_inverse_le_positive_bound (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_y) (some true)) :
+    Value.Refines (Value.le (Value.inv v_x) v_y) (Value.or (Value.lt v_x (some (((0) : Int) : ℝ))) (Value.le (Value.mul (some (((1) : Int) : ℝ)) (Value.inv v_y)) v_x)) := qsym_cached% by
+  exact Value.refines_real_inverse_le_positive_bound v_x v_y hp0
+
+#qsym_check_axioms r_real_inverse_le_positive_bound
+
+theorem r_real_lt_inverse_negative_bound (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt v_y (some (((0) : Int) : ℝ))) (some true)) :
+    Value.Refines (Value.lt v_y (Value.inv v_x)) (Value.or (Value.lt (some (((0) : Int) : ℝ)) v_x) (Value.lt v_x (Value.mul (some (((1) : Int) : ℝ)) (Value.inv v_y)))) := qsym_cached% by
+  exact Value.refines_real_lt_inverse_negative_bound v_x v_y hp0
+
+#qsym_check_axioms r_real_lt_inverse_negative_bound
+
+theorem r_real_le_inverse_negative_bound (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt v_y (some (((0) : Int) : ℝ))) (some true)) :
+    Value.Refines (Value.le v_y (Value.inv v_x)) (Value.or (Value.lt (some (((0) : Int) : ℝ)) v_x) (Value.le v_x (Value.mul (some (((1) : Int) : ℝ)) (Value.inv v_y)))) := qsym_cached% by
+  exact Value.refines_real_le_inverse_negative_bound v_x v_y hp0
+
+#qsym_check_axioms r_real_le_inverse_negative_bound
+
 theorem r_real_lt_inverse_scale_pos (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_z) (some true))
     (hp1 : Value.Refines (Value.nonzero (Value.add v_z (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) (some true))
