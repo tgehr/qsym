@@ -86,6 +86,11 @@ private Case[] cases(){ return [
 	Case("PointPrependOne","n=1∨2≤n","n≠0"),
 	Case("PointPrependInterval","n=3∨(4≤n∧n≤9)","3≤n∧n≤9"),
 	Case("PointBelowGap","n=2∨5≤n","n=2∨5≤n"),
+	Case("OffsetUpper","n+2≤3","n≤1"),
+	Case("OffsetLower","3≤n+2","n≠0"),
+	Case("OffsetEmpty","n+5≤3","false"),
+	Case("OffsetCover","2≤n+7","true"),
+	Case("OffsetPoints","n+2=2∨n+2=3","n≤1"),
 	Case("PartialGuardFalse","((false∧log(-1)<0)∧p)","false"),
 	Case("PartialGuardTrue","((true∨log(-1)<0)∨p)","true")
 ]; }
