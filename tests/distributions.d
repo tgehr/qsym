@@ -4585,7 +4585,7 @@ private Case[] cases(){
 	Case("RankedUnitCycleControl","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else f(n))(3)","ℝ","undefined(ℝ)"),
 	Case("RankedUnitOpaqueMass","λ(d:Distribution(ℝ)).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx d[x]"),
 	Case("RankedUnitOpaqueDensity","λ(d:Distribution(ℝ)).λ(y:ℝ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000),y)","Distribution(ℝ)→ℝ→ℝ","λ(d:Distribution(ℝ)). λ(y:ℝ). d[y]//λ[y]"),
-	Case("RankedUnitCaptured","λ(r:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else r*f(n sub 1)+(1-r)*f(n sub 2)","ℝ→ℕ→ℝ","λ(r:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [¬(n≤1)]·(r·f(n sub 1)+f(n sub 2)·(-r+1))+[n≤1]"),
+	Case("RankedUnitCaptured","λ(r:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (1:ℝ) else r*f(n sub 1)+(1-r)*f(n sub 2)","ℝ→ℕ→ℝ","λ(r:ℝ). λ(n:ℕ). (1:ℝ)"),
 	Case("RankedUnitSignedKernel","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((2:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000),2)","ℝ","undefined(ℝ)"),
 	Case("RankedFactorOpaque","λ(d:Distribution(ℝ)).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(65),0)","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). (λ(x:ℝ). (d[x])//λ[x])((0:ℝ))"),
 	Case("RankedFactorDiscountedMass","λ(d:Distribution(ℝ)).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(64))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). (∫dx d[x])·(3472236254411/2305843009213693952)"),
