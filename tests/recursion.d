@@ -42,9 +42,12 @@ private Case[] cases(){
 		Case("ClosedFirstPartial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+f(n sub 2)","λ(n:{n:ℕ | n=0}). 3"),
 		Case("ClosedFirstRational","μ(f:ℚ→ℚ).λ(x:ℚ).if x≤0 then 1 else f(x+1/2)","λ(x:{x:ℚ | x≤0}). (1:ℚ)"),
 		Case("ClosedFirstRationalCall","(μ(f:ℚ→ℚ).λ(x:ℚ).if x≤0 then 1 else f(x+1/2))(2)","undefined(ℚ)"),
-		Case("OutsideSettled","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(5)","undefined(ℕ)"),
-		Case("OutsideStride","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else if n<4 then f(n sub 2)+1 else f(n+1))(6)","undefined(ℕ)"),
-		Case("InsideSettled","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(1)","2"),
+		Case("SettledOutside","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(5)","undefined(ℕ)"),
+		Case("SettledStride","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else if n<4 then f(n sub 2)+1 else f(n+1))(6)","undefined(ℕ)"),
+		Case("SettledInside","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(1)","2"),
+		Case("OutsideRanked","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n<10 then f(n sub 1)*f(n sub 1)+1 else f(n+1))(15)","undefined(ℕ)"),
+		Case("SettledFunction","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 5 else if n=1 then f(0)*2 else f(n+1)","λ(n:ℕ). [n=0]·5+[n≠0]·(guard(n=1,10))"),
+		Case("SettledCall","λ(k:ℕ).(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else if n=1 then f(0)+1 else f(n+1))(k)","λ(k:ℕ). [k=0]+[k≠0]·(guard(k=1,2))"),
 		Case("HalfLineInteger","(μ(f:ℤ→ℤ).λ(n:ℤ).if n=0 then 1 else 2*f(n-1))(-5)","undefined(ℤ)"),
 		Case("HalfLineReal","(μ(f:ℝ→ℝ).λ(x:ℝ).if x=0 then 1 else f(x-1))(-3)","undefined(ℝ)"),
 		Case("HalfLineSkipped","(μ(f:ℤ→ℤ).λ(n:ℤ).if n=10 then n else f(n+3))(-7)","undefined(ℤ)"),
@@ -89,6 +92,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Divergence")==0) enforce(code.indexOf("Recursion.fixed_nowhere")>=0,c.name);
 		if(c.name.indexOf("Escape")==0||c.name.indexOf("ClosedFirst")==0) enforce(code.indexOf("SetFixed.fixed_first_closed")>=0,c.name);
 		if(c.name.indexOf("Outside")==0) enforce(code.indexOf(" := .undefined (p")>=0,c.name);
+		if(c.name.indexOf("Settled")==0) enforce(code.indexOf("SetFixed.fixed_below_closed")>=0,c.name);
 		if(c.name.indexOf("HalfLine")==0) enforce((code.indexOf("SetFixed.app_outside")>=0)==(c.name!="HalfLineInside"),c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 	}
