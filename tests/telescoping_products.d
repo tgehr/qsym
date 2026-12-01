@@ -11,7 +11,7 @@ import std.numeric:gcd;
 // First-order products f(n)=R(n)·f(n-1) from f(0), for a rational function R
 // whose roots above and below pair off at integer distances: each pair
 // telescopes, leaving a power times a rational function of n.
-private struct Case{ string name,source,sort; long[] above,below; long seed; long[2] ratio=[1,1]; bool closed=true; }
+private struct Case{ string name,source,sort; long[] above,below; long seed; long[2] ratio=[1,1]; bool closed=true; string parameter; }
 private Case[] cases(){ return [
  // R(n)=n/(n+1): the product 1/(n+1).
  Case("Reciprocal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (n/(n+1))*f(n sub 1)","ℝ",[0,1],[1,1],1),
@@ -31,6 +31,8 @@ private Case[] cases(){ return [
  // Other tests of the start, and the recursive branch first.
  Case("StrictStart","μ(f:ℕ→ℝ).λ(n:ℕ).if n<1 then 5 else ((n+1)/(n+3))*f(n sub 1)","ℝ",[1,1],[3,1],5),
  Case("PositiveFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n>0 then ((n+1)/n)*f(n sub 1) else 3","ℝ",[1,1],[0,1],3),
+ // A captured factor joins the power, here evaluated at p=1/2.
+ Case("CapturedRatio","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else p*(n/(n+1))*f(n sub 1)","ℝ",[0,1],[1,1],1,[1,2],true,"1/2"),
  // Unsupported: unpaired roots (a factorial, Wallis' product), and a
  // product that vanishes beyond its start, whose candidate has poles.
  Case("Factorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)","ℝ",[0,1],[1],1,[1,1],false),
@@ -66,7 +68,8 @@ int main(string[] args){
   enforce(!untraced.exhausted&&plain.format(plainOwner.arena,untraced)==text,c.name~" trace disagreement");
   write(buildPath(directory,c.name~".lean"),proof); ++certificates;
   if(c.closed) foreach(uint n;0..9){
-   auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));
+   auto applied=c.parameter.length?"("~text~")("~c.parameter~")":text;
+   auto value=s.run(owner.arena,"("~applied~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));
    auto q=oracle(c,n);
    auto want=s.run(owner.arena,"("~to!string(q[0])~"/"~to!string(q[1])~":"~c.sort~")");
    enforce(!value.exhausted&&s.format(owner.arena,value)==s.format(owner.arena,want),c.name~" value "~to!string(n)~": "~s.format(owner.arena,value));
