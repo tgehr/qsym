@@ -27,7 +27,12 @@ private Case[] cases(){return [
  Case("QuadraticForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n*n"),
  Case("PartialForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(n sub 1)","",false),
  // A base case away from zero: the index of the shifted recursion is m+1.
- Case("ShiftedIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 1 else 2*f(n sub 1)+n")
+ Case("ShiftedIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 1 else 2*f(n sub 1)+n"),
+ // A cast of the index reads as the cast of m plus the shift.
+ Case("ShiftedRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=1 then 1 else 2*f(n sub 1)+n"),
+ Case("ShiftedInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=2 then 1 else 2*f(n sub 1)-n"),
+ Case("ShiftedReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=1 then 1 else f(n sub 1)/2+n"),
+ Case("ShiftedComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=1 then 1 else ⅈ*f(n sub 1)+n")
 ];}
 int main(string[] args){
  auto dir=args.length>1?args[1]:"build/indexed-recurrences";mkdirRecurse(dir);
@@ -42,14 +47,15 @@ int main(string[] args){
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.solved)enforce((proof.indexOf("IndexedRecurrence.solve_matrix")>=0||proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0),c.name~" solver proof");
   if(c.closed)enforce(proof.indexOf("SetFixed.fixed_first_closed")>=0,c.name~" base-only proof");
-  if(c.name=="ShiftedIndex"){
-   enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
+  if(c.name.indexOf("Shifted")==0)enforce(proof.indexOf("Recursion.fixed_shift")>=0&&proof.indexOf("IndexedRecurrence.solve_matrix")>=0,c.name~" shifted proof");
+  if(c.name=="ShiftedIndex"||c.name=="ShiftedRational"){
    // The user sequence from one, where both take the value 1.
    ulong value;
    foreach(n;1..9){
     value=2*value+n;
     auto at=s.run(owner.arena,"("~text~")("~to!string(n)~")");
-    enforce(!at.exhausted&&s.format(owner.arena,at)==to!string(value),"shifted index value "~to!string(n));++evaluations;
+    auto wanted=c.name=="ShiftedIndex"?to!string(value):s.format(owner.arena,s.run(owner.arena,"("~to!string(value)~":ℚ)"));
+    enforce(!at.exhausted&&s.format(owner.arena,at)==wanted,c.name~" value "~to!string(n));++evaluations;
    }
   }
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
