@@ -2475,7 +2475,6 @@ private Case[] cases(){
 	Case("AxisRootTwo","∫dx [0≤x≤1]*(sqrt(x)+sqrt(x+1))*λ[x]","ℝ","4/3·sqrt(2)"),
 	Case("AxisRootBoth","∫dx [0<x≤1]*(sqrt(x)+1/sqrt(x))*λ[x]","ℝ","8/3"),
 	Case("AxisRootInverseSquare","∫dx [1≤x≤2]*(1/sqrt(x))*(1/sqrt(x)+1)*λ[x]","ℝ","2·sqrt(2)+log(2)-2"),
-	Case("AxisRootReflected","∫dx [0≤x≤1]*sqrt(1-x)*λ[x]","ℝ"),
 	Case("AxisRootMultiple","∫dx [0≤x≤1]*sqrt(2*x)*λ[x]","ℝ"),
 	Case("AxisRootCube","∫dx [0≤x≤1]*x^(1/3)*λ[x]","ℝ"),
 	Case("AxisRootExponential","∫dx [0≤x≤1]*sqrt(x)*e^(-x)*λ[x]","ℝ"),
@@ -2705,7 +2704,7 @@ private Case[] cases(){
 	Case("OwnDomainInverses","∫dx [1/b≤x]*[x≤1/a]*λ[x]","ℝ","[b⁻¹≤a⁻¹]·(a⁻¹-b⁻¹)"),
 	Case("OwnDomainApplied","(λ(x:ℝ). [0≤log(x)]*(1/b))(a)","ℝ","guard(0<a∧a<1∨0<a∧b≠0,[1≤a]·b⁻¹)"),
 	Case("OwnDomainExcluded","∫dx [x≤2]*[a^2-x≤-1]*[x≠1]*sqrt(x-1)*λ[x]","ℝ"),
-	Case("OwnDomainPole","∫dx [1≤x]*[x≤2]*log(a-x)*λ[x]","ℝ"),
+	Case("OwnDomainPole","∫dx [1≤x]*[x≤2]*log(a-x^2)*λ[x]","ℝ"),
 	Case("OwnDomainRate","∫dx [x≤1]*[a≤x]*e^(-x)*(1/x)*λ[x]","ℝ"),
 	Case("EverySum","∫dx [1≤x]*[x≤2]*(log(x)+1/(x+1))*λ[x]","ℝ","log(2)+log(3)-1"),
 	Case("EverySumScales","∫dx [1≤x]*[x≤2]*(a*log(x)+b*x)*λ[x]","ℝ","a·(2·log(2)-1)+b·(3/2)"),
@@ -2766,6 +2765,35 @@ private Case[] cases(){
 	Case("LogPowerOtherPole","∫dx [1≤x≤2]*log(x)^2/(x+1)*λ[x]","ℝ"),
 	Case("LogPowerAbove","∫dx [1≤x]*log(x)/x^2*λ[x]","ℝ"),
 	Case("LogPowerSeventeenth","∫dx [1≤x≤2]*log(x)^17*λ[x]","ℝ"),
+	Case("MovedAxis","∫dx [1≤x]*[x≤2]*log(a-x)*λ[x]","ℝ","guard(2<a,-(a-2)·log(a-2)+(a-1)·log(a-1)-1)"),
+	Case("MovedAxisOrigin","∫dx [-1≤x]*[x<0]*log(-x)*λ[x]","ℝ","-1"),
+	Case("MovedAxisFactor","∫dx [1≤x]*[x≤2]*c*log(a-x)*λ[x]","ℝ","guard(2<a,c·(-(a-2)·log(a-2)+(a-1)·log(a-1)-1))"),
+	Case("MovedAxisTerms","∫dx [1≤x≤2]*log(a+b-x)*λ[x]","ℝ","guard(2<a+b,-(a+b-2)·log(a+b-2)+(a+b-1)·log(a+b-1)-1)"),
+	Case("MovedAxisCompeting","∫dx [0≤x]*[x≤1]*[a-1≤x]*[x<a]*log(a-x)*λ[x]","ℝ","[1<a∧a≤2]·(-(a-1)·log(a-1)+a-2)+[a≤1∧0<a]·(a·log(a)-a)"),
+	Case("MovedAxisLogSquare","∫dx [0≤x≤1]*log(2-x)^2*λ[x]","ℝ","2·(log(2)-2)·log(2)+2"),
+	Case("MovedAxisQuotient","∫dx [0≤x≤1]*log(a-x)/(a-x)*λ[x]","ℝ","guard(1<a,1/2·log(a)^2-1/2·log(a-1)^2)"),
+	Case("MovedAxisRoot","∫dx [0≤x≤1]*sqrt(1-x)*λ[x]","ℝ","2/3"),
+	Case("MovedAxisRootProduct","∫dx [0≤x≤1]*x*sqrt(1-x)*λ[x]","ℝ","4/15"),
+	Case("MovedAxisInverseRoot","∫dx [0≤x≤1]*1/(a-x)^(1/2)*λ[x]","ℝ","guard(1<a,2·sqrt(a)-2·sqrt(a-1))"),
+	Case("MovedAxisInverse","∫dx [1≤x≤2]*1/(a-x)*λ[x]","ℝ","guard(2<a∨a<1,-log(abs(a-2))+log(abs(a-1)))"),
+	Case("MovedAxisShift","∫dx [1≤x≤2]*log(x+a)*λ[x]","ℝ","guard(-1<a,-(a+1)·log(a+1)+(a+2)·log(a+2)-1)"),
+	Case("MovedAxisShiftBelow","∫dx [1≤x≤2]*log(x-a)*λ[x]","ℝ","guard(a<1,-(-a+1)·log(-a+1)+(-a+2)·log(-a+2)-1)"),
+	Case("MovedAxisShiftLogSquare","∫dx [0≤x≤1]*log(x-a)^2*λ[x]","ℝ","guard(a<0,a·((log(-a)-2)·log(-a)+2)+(-a+1)·((log(-a+1)-2)·log(-a+1)+2))"),
+	Case("MovedAxisShiftRoot","∫dx [1≤x≤2]*sqrt(x+a)*λ[x]","ℝ","guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+(a·(2/3)+4/3)·sqrt(a+2))"),
+	Case("MovedAxisShiftInverse","∫dx [1≤x≤2]*1/(x+a)*λ[x]","ℝ","guard(-1<a∨a<-2,-log(abs(a+1))+log(abs(a+2)))"),
+	Case("MovedAxisShiftSquare","∫dx [1≤x≤2]*1/(x+a)^2*λ[x]","ℝ","guard(-1<a∨a<-2,-(a+2)⁻¹+(a+1)⁻¹)"),
+	Case("MovedAxisSum","∫dx [0≤x≤1]*(log(a-x)+x)*λ[x]","ℝ","(guard(1<a,a·log(a)-(a-1)·log(a-1)-1))+1/2"),
+	Case("MovedAxisSumNumber","∫dx [0≤x≤1]*(log(3-x)+log(x+1))*λ[x]","ℝ","3·log(3)-2"),
+	Case("MovedAxisNested","∫dy [0≤y≤1]*(∫dx [0≤x≤1]*log(2+y-x)*λ[x])*λ[y]","ℝ","-4·log(2)+9/2·log(3)-3/2"),
+	Case("MovedAxisUniform","∫dx [a-1≤x]*[x≤1]*[x≤a]*[x≠a]*[0≤x]*log(a-x)*λ[x]","ℝ","[a≤2]·([1<a]·(-(a-1)·log(a-1)+a-2)+[a≤1]·([a<1∧0<a]·(a·log(a)-a)+[1≤a]·-1))"),
+	Case("MovedAxisUniformProduct","∫dx [x≤1]*[a-2≤x]*[x≠a-1]*[x≤a-1]*[0≤x]*(2*a-2-2*x)*log(a-1-x)*λ[x]","ℝ","[a≤3]·([2<a]·(-(a-2)^2·log(a-2)-(a-2)·(-a·(1/2)+1)-1/2)+[a≤2]·([a<2∧1<a]·((a-1)^2·log(a-1)+(a-1)·(-a·(1/2)+1/2))+[2≤a]·(-1/2)))"),
+	Case("MovedAxisUniformTerms","∫dx [a-k-1≤x]*[x≤1]*[x≤a-k]*[x≠a-k]*[0≤x]*[x≠0]*log(a-k-x)*λ[x]","ℝ","[a-k≤2]·([a-k≤1∧0<a-k]·((a-k)·log(a-k)-a+k)+[1<a-k]·(-(a-k-1)·log(a-k-1)+a-k-2))"),
+	Case("MovedAxisSlope","∫dx [0≤x≤1]*log(a-2*x)*λ[x]","ℝ"),
+	Case("MovedAxisPartial","∫dx [0≤x≤1]*log(1/c-x)*λ[x]","ℝ"),
+	Case("MovedAxisTwo","∫dx [0≤x≤1]*(log(3-x)+log(a-x))*λ[x]","ℝ"),
+	Case("MovedAxisProduct","∫dx [0≤x≤1]*log(a-x)*log(x)*λ[x]","ℝ"),
+	Case("MovedAxisTimes","∫dx [0≤x≤1]*x*log(a-x)*λ[x]","ℝ"),
+	Case("MovedAxisExponential","∫dx [0≤x≤1]*exp(-x)*log(a-x)*λ[x]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -7611,7 +7639,7 @@ private void run(string directory){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
-			bool retained=among("AxisRootAbove","AxisRootReflected","AxisRootMultiple","AxisRootCube","AxisRootExponential","AxisRootQuadratic");
+			bool retained=among("AxisRootAbove","AxisRootMultiple","AxisRootCube","AxisRootExponential","AxisRootQuadratic");
 			// A summand that is a term adds its multiple by the distance of the bounds.
 			enforce(has("between_add_constant ")==among("AxisRootScaleConstant","AxisRootConstant"),c.name~" summand that is a term");
 			bool scaled=c.name.indexOf("AxisRootScale")==0;
@@ -8091,6 +8119,50 @@ private void run(string directory){
 			// Summands of two kinds are observed one by one, as above.
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)==among("Multiple","Terms"),c.name~" sum of observations");
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_rest")>=0)==among("OverDifference"),c.name~" rest beside an observation");
+		}
+		// The axis moved to a pole that is a term. A logarithm, a root and
+		// an inverse are observed around the axis or around a rational
+		// number, and `log(a-x)`, `sqrt(1-x)`, `1/(x+a)` are none of these
+		// as they stand. `x ↦ a-x` and `x ↦ x+a` map the Lebesgue measure
+		// to itself, so the mass of a weight is that of the weight with
+		// `a-y`, or with `y-a`, for its axis, for every definedness
+		// pattern of the weight; and there the logarithm is that of the
+		// axis. The term `a` does not mention the axis and is defined
+		// everywhere; several such summands make one term. The step is
+		// tried last, where no other applies, and it is taken only if the
+		// simplifier then writes a weight without such a value that can
+		// be observed: the weight moved back would be the first again.
+		// The certificate names the weight and the term, and the checker
+		// computes the new weight from them by substitution, as for an
+		// application. A sum is spread first where its other summands
+		// are observed, so that only the summand around the term is
+		// moved; under a second integral the term may be the outer axis.
+		// Bounds that compete are cases before or after the step. A
+		// slope other than one or minus one, a term that may be missing,
+		// two such terms in a sum, and a product with a logarithm of the
+		// axis, with the axis between bounds or with an exponential keep
+		// their integral.
+		if(c.name.indexOf("MovedAxis")==0){
+			enum src="Distribution.StepSource.";
+			bool among(string[] names...){ foreach(name;names) if(c.name=="MovedAxis"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Slope","Partial","Two","Product","Times","Exponential");
+			bool shifted=c.name.indexOf("MovedAxisShift")==0;
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has(".massReflected ")==(!retained&&!shifted),c.name~" axis reflected at the term");
+			enforce(has(".massShifted ")==shifted,c.name~" axis moved by the term");
+			enforce(has("DomainCertificate.domain_correct (fun _ => rfl)")!=retained,c.name~" term that is defined");
+			// What is then observed is a value of the axis itself.
+			enforce(has(src~"log_between")==among("","Origin","Factor","Terms","Competing","Shift","ShiftBelow","Sum","SumNumber","Nested","Uniform","UniformProduct","UniformTerms"),c.name~" logarithm");
+			enforce(has(src~"logpow_between")==among("LogSquare","ShiftLogSquare"),c.name~" power of the logarithm");
+			enforce(has(src~"logratio_between")==among("Quotient"),c.name~" logarithm over the axis");
+			enforce(has(src~"root_between")==among("Root","RootProduct","InverseRoot","ShiftRoot"),c.name~" root");
+			enforce(has(src~"ratio_between")==among("Inverse","ShiftInverse","ShiftSquare"),c.name~" quotient");
+			// A pole that is a number is one where a summand or the outer
+			// integral has it.
+			enforce(has(src~"shift_between ")==among("SumNumber","Nested"),c.name~" pole that is a number");
+			// The other summands stay where they are.
+			enforce(has("Distribution.DensityProgram.presentation_mass_rest")==among("Sum","SumNumber"),c.name~" rest beside an observation");
 		}
 		// A power of the axis is a polynomial as a product of lower powers
 		// is, up to the sixty-four coefficients that a polynomial may have:

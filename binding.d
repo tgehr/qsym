@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,distributionMassDomain
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,distributionMassDomain,distributionMassMoved
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -12404,6 +12404,12 @@ final class Bindings{
 		// an observation inside a larger term: such a step is taken only if
 		// what it leaves can be observed. Defined after those steps, below.
 		bool delegate(BoundTerm,uint) @safe observable;
+		// The mass at the axis moved to a pole that is a term, defined behind
+		// the observation that it asks for.
+		bool delegate(BoundTerm,uint) @safe movable;
+		// A comparison is not solved for the axis only because the weight
+		// can then be moved: it is moved as it stands.
+		bool unmoved;
 		// The weight of an observation as the scalar simplifier rewrites it,
 		// in its usual mode or with products and powers of sums multiplied
 		// out; none where that changes nothing. Defined below.
@@ -12621,6 +12627,7 @@ final class Bindings{
 			auto n=node(t); uint[] bodies;
 			if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
 			auto solved=solveBounds(bodies[0],null); if(solved.id==uint.max) return BoundTerm.init;
+			auto standing=unmoved; unmoved=true; scope(exit) unmoved=standing;
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(at(solved.id)));
 			BoundTerm mass(BoundTerm w){ return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[w,distribution(ctx,BoundOp.distributionLebesgue)])]); }
 			auto inside=mass(weight);
@@ -12800,9 +12807,109 @@ final class Bindings{
 			// the weight with its mask under every sum.
 			ScalarDomain[] checks; auto bare=unguardDomain(inside,checks);
 			if(bare!=BoundTerm.init&&depth<8&&observed(bare,depth+1)) return true;
-			trial=IntegralSolution.init; return distributeMass(inside,trial,false,false,uint.max,depth,true)!=BoundTerm.init;
+			trial=IntegralSolution.init; if(distributeMass(inside,trial,false,false,uint.max,depth,true)!=BoundTerm.init) return true;
+			// Or the weight at the axis moved to a pole that is a term can be.
+			return depth<8&&!unmoved&&movable !is null&&movable(inside,depth);
 		}
 		observable=&observed;
+		// The argument of a value around a pole that is a term: the sum of
+		// the innermost variable, or of minus that variable, and of terms
+		// that do not mention it, in any order. `rest` has those terms, and
+		// `reflected` says that the variable stands under the minus. The
+		// variable plus a number is not such an argument: the values around
+		// a number are observed as they stand.
+		bool movedArgument(uint id,ref uint[] rest,out bool reflected){
+			bool axis; uint[] stack=[id];
+			while(stack.length){
+				auto i=stack[$-1]; stack.length=stack.length-1; auto q=nodes[i];
+				if(!depends(at(i),0)){ rest~=i; continue; }
+				if(axis||rest.length>8) return false;
+				if(q.op==BoundOp.variable){ axis=true; continue; }
+				if(q.op!=BoundOp.primitive) return false;
+				auto op=arena.view(arena.at(q.data));
+				if(op.op==Op.add){ stack~=q.b; stack~=q.a; continue; }
+				if(op.op!=Op.mul) return false;
+				auto x=nodes[q.a].op==BoundOp.variable?q.a:q.b,c=x==q.a?q.b:q.a; Rational factor;
+				if(nodes[x].op!=BoundOp.variable||nodes[x].data!=0||!closedValue(c,factor)||!(factor==Rational(-1))) return false;
+				axis=reflected=true;
+			}
+			if(!axis) return false;
+			if(reflected) return true;
+			foreach(r;rest){ Rational number; if(!closedValue(r,number)) return true; }
+			return false;
+		}
+		// The logarithm, the root or the inverse of such an argument, or the
+		// inverse of a power of it, somewhere in a weight: decided without
+		// building anything.
+		bool movedLeaf(uint id,out uint argument,uint depth=0){
+			if(depth>64||!depends(at(id),0)) return false;
+			auto q=nodes[id];
+			if(q.op==BoundOp.guard) return movedLeaf(q.a,argument,depth+1)||movedLeaf(q.b,argument,depth+1);
+			if(q.op!=BoundOp.primitive) return false;
+			auto op=arena.view(arena.at(q.data));
+			if(op.op==Op.builtin&&(op.value==Builtin.logR||op.value==Builtin.sqrtR)||op.op==Op.inv){
+				auto inside=q.a;
+				if(op.op==Op.inv&&nodes[inside].op==BoundOp.primitive&&arena.view(arena.at(nodes[inside].data)).op==Op.pow) inside=nodes[inside].a;
+				uint[] rest; bool reflected; if(movedArgument(inside,rest,reflected)){ argument=inside; return true; }
+			}
+			if(q.a!=uint.max&&movedLeaf(q.a,argument,depth+1)) return true;
+			return q.b!=uint.max&&movedLeaf(q.b,argument,depth+1);
+		}
+		// A weight with the logarithm, the root or the inverse of `a - x`
+		// or of `x + a` for a term `a` that does not mention the axis and is
+		// defined: at the axis reflected at `a`, or moved by it, that is
+		// the logarithm, the root or the inverse of the axis. `x ↦ a - x`
+		// and `x ↦ x + a` map the Lebesgue measure to itself, so the mass
+		// is that of the weight at `a - y`, or at `y - a`, for every
+		// definedness pattern of the weight. Taken last, where no step
+		// applies, and only if the simplifier then writes a weight that
+		// has no such value any more and that can be observed: the weight
+		// moved back would be the first again. `turned` has the term and
+		// the literal minus one as scalars of the new weight, and the
+		// certificate that the term is defined; with `fronted` the axis is
+		// reflected.
+		static struct Moved{ BoundTerm mass; IntegralSolution turned; }
+		Moved[] moves; Table!(uint,uint) movedAt,movedObserved;
+		BoundTerm moveMass(BoundTerm t,out IntegralSolution turned,uint level=0){
+			auto n=node(t); uint[] bodies;
+			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
+			auto whole=bodies[0]; uint argument,other; uint[] rest; bool reflected;
+			if(!movedLeaf(whole,argument)||!movedArgument(argument,rest,reflected)) return BoundTerm.init;
+			// Asked again for each sum that the mass is a summand of.
+			auto known=movedAt.get(t.id,uint.max);
+			if(known!=uint.max){ turned=moves[known].turned; return moves[known].mass; }
+			movedAt.set(t.id,cast(uint)moves.length); moves~=Moved.init;
+			auto inner=context(at(whole)),around=context(t),opts=Options(DensityMode.preserve,true);
+			auto addOp=arena.add(arena.real_(0),arena.real_(0),true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
+			auto sum=rest.length?at(rest[0]):scalar(inner,arena.real_(0));
+			if(rest.length) foreach(r;rest[1..$]) sum=primitive(addOp,[sum,at(r)]);
+			// One scalar term: a term of an outer binder is not one.
+			auto value=scalarBody(dropIndex(sum),Term.init);
+			if(value==Term.init) return BoundTerm.init;
+			ScalarResult domain;
+			try domain=simplifyDomain(arena,value,[],opts); catch(Exception){ return BoundTerm.init; }
+			if(domain.exhausted||domain.output!=arena.boolean(true)) return BoundTerm.init;
+			auto a=scalar(inner,value),minus=scalar(inner,arena.real_(Rational(-1))),y=variable(inner,0);
+			BoundTerm[] values=[reflected?primitive(addOp,[a,primitive(mulOp,[minus,y])]):primitive(addOp,[y,primitive(mulOp,[minus,a])])];
+			foreach(i;1..depth(inner)) values~=variable(inner,i);
+			auto weight=inheritHint(at(nodes[n.a].a),lambda(substitute(at(whole),inner,values))),settled=weight;
+			foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
+			if(nodes[settled.id].op!=BoundOp.lambda||movedLeaf(nodes[settled.id].a,other)) return BoundTerm.init;
+			BoundTerm mass(BoundTerm w){ return distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[w,distribution(around,BoundOp.distributionLebesgue)])]); }
+			// The weight under the guard of its domain and the one without
+			// are moved one after the other, and the simplifier puts the
+			// guard around both: once is enough, and then the two are one.
+			for(auto body=nodes[nodes[settled.id].a];body.op==BoundOp.guard&&nodes[body.b].op==BoundOp.guard&&nodes[body.b].a==body.a;body=nodes[nodes[settled.id].a])
+				settled=inheritHint(settled,lambda(at(body.b)));
+			auto inside=mass(settled); auto can=movedObserved.get(inside.id,uint.max);
+			if(can==uint.max){ can=observable(inside,level+1); movedObserved.set(inside.id,can); }
+			if(!can) return BoundTerm.init;
+			turned.from=[a.id]; turned.to=[minus.id]; turned.fronted=reflected;
+			turned.existing=[ScalarDomain(value,domain,ScalarResult.init,freshScalarIndex(a.id),Sort.real_,[],BoundOp.scalar)];
+			moves[movedAt.get(t.id,uint.max)]=Moved(mass(weight),turned);
+			return mass(weight);
+		}
+		movable=(BoundTerm t,uint level)@trusted{ IntegralSolution turned; return moveMass(t,turned,level)!=BoundTerm.init; };
 		bool affineNaturalParts(BoundTerm t,out BoundTerm coefficient,out BoundTerm offset,out BoundTerm index){
 			bool call(BoundNode q,Builtin f){return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.builtin&&arena.view(arena.at(q.data)).value==f;}
 			auto n=node(t);if(!call(n,Builtin.addN)||depends(at(n.b),0))return false;
@@ -16198,6 +16305,15 @@ final class Bindings{
 						proof=emit(BindingRule.distributionMassDomain,result.output,to,step.checks.length==2?certificate+1:uint.max,uint.max,certificate);
 					}
 					++steps; result=Result(to,emit(BindingRule.trans,t.id,to,result.proof,proof)); current=node(at(to));
+				}
+			}
+			// Where no step applies, at the axis moved to a pole that is a
+			// term.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				IntegralSolution turned; auto moved=moveMass(at(result.output),turned);
+				if(moved!=BoundTerm.init){
+					turned.existingAt=cast(uint)scalarDomains.length; scalarDomains~=turned.existing;
+					next=moved; rule=BindingRule.distributionMassMoved; extra=cast(uint)integrals.length; integrals~=turned;
 				}
 			}
 			if(current.op==BoundOp.distributionMass&&nodes[current.a].op==BoundOp.distributionDirac){
@@ -24547,6 +24663,15 @@ final class Bindings{
 					enforce(equation.length||guarded,"missing factor of a sum");
 					if(guarded)equation=equation.length?"(Eq.trans "~equation~" (Distribution.DensityProgram.GuardedSum.sound "~lift~"))":"(Distribution.DensityProgram.GuardedSum.sound "~lift~")";
 					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_pointwise (w := "~fn(s.from[0])~") (v := "~fn(s.to[0])~") (fun x => "~equation~"); h)"; break;
+				}
+				case BindingRule.distributionMassMoved:{
+					// The weight with `s + c * x`, or with `x + c * s`, for
+					// its axis is computed from the weight by the checker.
+					auto s=result.integrals[p.extra];
+					enforce(s.from.length==1&&s.to.length==1&&s.existingAt!=uint.max,"missing term of a moved axis");
+					auto term="n"~to!string(nodes[s.from[0]].data),minus="n"~to!string(nodes[s.to[0]].data);
+					proof="."~(s.fronted?"massReflected":"massShifted")~" "~name(nodes[nodes[n.a].a].a)~" "~term~" "~minus~
+						" QSym.BindingScalar"~to!string(s.existingAt)~".DomainCertificate.domain_correct (fun _ => rfl) (fun ξ => Numeric.calculate_sound ξ "~minus~" (-1 : ℚ) rfl)"; break;
 				}
 				case BindingRule.distributionMassDomain:{
 					// The guard is the domain of the weight under it, or the
