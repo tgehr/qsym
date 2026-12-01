@@ -8644,12 +8644,26 @@ final class Bindings{
 			foreach(i;0..power){ num=times(num,a); den=times(den,b); if(num.length>17||den.length>17) return false; }
 			return true;
 		}
+		// Factors free of n, such as captured values, join the ratio of the
+		// power; the others form a rational function of n.
+		bool mentions(Term u){ foreach(id;arena.viewPostorder(u)) if(arena.at(id)==argument) return true; return false; }
+		Term symbolic;
 		Number[] num=[Number(1)],den=[Number(1)];
+		bool factor(Term u,uint depth=0){
+			if(depth>32) return false;
+			auto q=arena.view(u);
+			if(!arena.isNumber(u)&&!mentions(u)){ auto c=arena.castTo(u,sort); symbolic=symbolic==Term.init?c:arena.mul(symbolic,c,true); return true; }
+			if(q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC) return factor(arena.viewChild(u,0),depth+1);
+			if(q.op==Op.mul||q.op==Op.builtin&&(q.value==Builtin.mulN||q.value==Builtin.mulZ||q.value==Builtin.mulQ)){
+				foreach(i;0..q.arity) if(!factor(arena.viewChild(u,i),depth+1)) return false;
+				return true;
+			}
+			Number[] a,b; if(!rational(u,a,b)) return false;
+			num=times(num,a); den=times(den,b); return num.length<=17&&den.length<=17;
+		}
 		foreach(f;factors){
-			auto u=scalarBody(at(f),argument); Number[] a,b;
-			if(u==Term.init||!rational(u,a,b)) return BoundTerm.init;
-			num=times(num,a); den=times(den,b);
-			if(num.length>17||den.length>17) return BoundTerm.init;
+			auto u=scalarBody(at(f),argument);
+			if(u==Term.init||!factor(u)) return BoundTerm.init;
 		}
 		if(num.length==1&&num[0].zero) return BoundTerm.init;
 		auto ratio=num[$-1]/den[$-1];
@@ -8713,7 +8727,9 @@ final class Bindings{
 		}
 		auto form=arena.castTo(start,sort);
 		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,expanded,true);
-		if(!ratio.one) form=arena.mul(form,arena.call(sort==Sort.rational?Builtin.powQN:sort==Sort.real_?Builtin.powRN:Builtin.powCN,[arena.number(ratio,sort),argument]),true);
+		auto power=sort==Sort.rational?Builtin.powQN:sort==Sort.real_?Builtin.powRN:Builtin.powCN;
+		if(!ratio.one) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
+		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
 		sortRange!"a>b"(lower);
 		foreach(r;lower) form=arena.mul(form,arena.inv(linear(r)),true);
 		Term at_(Term u,Term v){
