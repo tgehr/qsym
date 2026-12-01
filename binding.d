@@ -12812,29 +12812,29 @@ final class Bindings{
 			return depth<8&&!unmoved&&movable !is null&&movable(inside,depth);
 		}
 		observable=&observed;
-		// The argument of a value around a pole that is a term: the sum of
-		// the innermost variable, or of minus that variable, and of terms
-		// that do not mention it, in any order. `rest` has those terms, and
-		// `reflected` says that the variable stands under the minus. The
-		// variable plus a number is not such an argument: the values around
-		// a number are observed as they stand.
-		bool movedArgument(uint id,ref uint[] rest,out bool reflected){
+		// The argument of a value around a pole that is a term, or of one
+		// with a slope: the sum of a rational multiple of the innermost
+		// variable, `slope` times it, and of terms that do not mention it,
+		// in any order. `rest` has those terms. The variable itself plus a
+		// number is not such an argument: the values around a number are
+		// observed as they stand.
+		bool movedArgument(uint id,ref uint[] rest,out Rational slope){
 			bool axis; uint[] stack=[id];
 			while(stack.length){
 				auto i=stack[$-1]; stack.length=stack.length-1; auto q=nodes[i];
 				if(!depends(at(i),0)){ rest~=i; continue; }
 				if(axis||rest.length>8) return false;
-				if(q.op==BoundOp.variable){ axis=true; continue; }
+				if(q.op==BoundOp.variable){ axis=true; slope=Rational(1); continue; }
 				if(q.op!=BoundOp.primitive) return false;
 				auto op=arena.view(arena.at(q.data));
 				if(op.op==Op.add){ stack~=q.b; stack~=q.a; continue; }
 				if(op.op!=Op.mul) return false;
 				auto x=nodes[q.a].op==BoundOp.variable?q.a:q.b,c=x==q.a?q.b:q.a; Rational factor;
-				if(nodes[x].op!=BoundOp.variable||nodes[x].data!=0||!closedValue(c,factor)||!(factor==Rational(-1))) return false;
-				axis=reflected=true;
+				if(nodes[x].op!=BoundOp.variable||nodes[x].data!=0||!closedValue(c,factor)||factor.zero||factor.words>8) return false;
+				axis=true; slope=factor;
 			}
 			if(!axis) return false;
-			if(reflected) return true;
+			if(!(slope==Rational(1))) return true;
 			foreach(r;rest){ Rational number; if(!closedValue(r,number)) return true; }
 			return false;
 		}
@@ -12850,7 +12850,7 @@ final class Bindings{
 			if(op.op==Op.builtin&&(op.value==Builtin.logR||op.value==Builtin.sqrtR)||op.op==Op.inv){
 				auto inside=q.a;
 				if(op.op==Op.inv&&nodes[inside].op==BoundOp.primitive&&arena.view(arena.at(nodes[inside].data)).op==Op.pow) inside=nodes[inside].a;
-				uint[] rest; bool reflected; if(movedArgument(inside,rest,reflected)){ argument=inside; return true; }
+				uint[] rest; Rational slope; if(movedArgument(inside,rest,slope)){ argument=inside; return true; }
 			}
 			if(q.a!=uint.max&&movedLeaf(q.a,argument,depth+1)) return true;
 			return q.b!=uint.max&&movedLeaf(q.b,argument,depth+1);
@@ -12861,20 +12861,24 @@ final class Bindings{
 		// the logarithm, the root or the inverse of the axis. `x ↦ a - x`
 		// and `x ↦ x + a` map the Lebesgue measure to itself, so the mass
 		// is that of the weight at `a - y`, or at `y - a`, for every
-		// definedness pattern of the weight. Taken last, where no step
-		// applies, and only if the simplifier then writes a weight that
-		// has no such value any more and that can be observed: the weight
-		// moved back would be the first again. `turned` has the term and
-		// the literal minus one as scalars of the new weight, and the
-		// certificate that the term is defined; with `fronted` the axis is
-		// reflected.
+		// definedness pattern of the weight. With another slope,
+		// `c·x + a`, the axis is `k·(y - a)` for `k = 1/c`, and the mass
+		// is that of `|k|` times the weight there. Taken last, where no
+		// step applies, and only if the simplifier then writes a weight
+		// that has no such value any more and that can be observed: the
+		// weight moved back would be the first again. `turned` has the
+		// term and the literal minus one as scalars of the new weight,
+		// and the certificate that the term is defined; with `fronted`
+		// the axis is reflected, and for another slope `to` has `k` and
+		// its absolute value behind the minus one.
 		static struct Moved{ BoundTerm mass; IntegralSolution turned; }
 		Moved[] moves; Table!(uint,uint) movedAt,movedObserved;
 		BoundTerm moveMass(BoundTerm t,out IntegralSolution turned,uint level=0){
 			auto n=node(t); uint[] bodies;
 			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
-			auto whole=bodies[0]; uint argument,other; uint[] rest; bool reflected;
-			if(!movedLeaf(whole,argument)||!movedArgument(argument,rest,reflected)) return BoundTerm.init;
+			auto whole=bodies[0]; uint argument,other; uint[] rest; Rational slope;
+			if(!movedLeaf(whole,argument)||!movedArgument(argument,rest,slope)) return BoundTerm.init;
+			bool reflected=slope==Rational(-1),scaled=!reflected&&!(slope==Rational(1));
 			// Asked again for each sum that the mass is a summand of.
 			auto known=movedAt.get(t.id,uint.max);
 			if(known!=uint.max){ turned=moves[known].turned; return moves[known].mass; }
@@ -12891,8 +12895,17 @@ final class Bindings{
 			if(domain.exhausted||domain.output!=arena.boolean(true)) return BoundTerm.init;
 			auto a=scalar(inner,value),minus=scalar(inner,arena.real_(Rational(-1))),y=variable(inner,0);
 			BoundTerm[] values=[reflected?primitive(addOp,[a,primitive(mulOp,[minus,y])]):primitive(addOp,[y,primitive(mulOp,[minus,a])])];
+			BoundTerm factor,front;
+			if(scaled){
+				auto k=slope.inverse; factor=scalar(inner,arena.real_(k)); front=scalar(inner,arena.real_(k<Rational(0)?-k:k));
+				values[0]=primitive(mulOp,[factor,values[0]]);
+			}
 			foreach(i;1..depth(inner)) values~=variable(inner,i);
-			auto weight=inheritHint(at(nodes[n.a].a),lambda(substitute(at(whole),inner,values))),settled=weight;
+			auto image=substitute(at(whole),inner,values);
+			// The factor stands at the value: under the guard of the domain
+			// where the weight has one, as the simplifier reads a weight.
+			if(scaled) image=nodes[image.id].op==BoundOp.guard?guard(at(nodes[image.id].a),primitive(mulOp,[front,at(nodes[image.id].b)])):primitive(mulOp,[front,image]);
+			auto weight=inheritHint(at(nodes[n.a].a),lambda(image)),settled=weight;
 			foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
 			if(nodes[settled.id].op!=BoundOp.lambda||movedLeaf(nodes[settled.id].a,other)) return BoundTerm.init;
 			BoundTerm mass(BoundTerm w){ return distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[w,distribution(around,BoundOp.distributionLebesgue)])]); }
@@ -12904,7 +12917,7 @@ final class Bindings{
 			auto inside=mass(settled); auto can=movedObserved.get(inside.id,uint.max);
 			if(can==uint.max){ can=observable(inside,level+1); movedObserved.set(inside.id,can); }
 			if(!can) return BoundTerm.init;
-			turned.from=[a.id]; turned.to=[minus.id]; turned.fronted=reflected;
+			turned.from=[a.id]; turned.to=scaled?[minus.id,factor.id,front.id]:[minus.id]; turned.fronted=reflected;
 			turned.existing=[ScalarDomain(value,domain,ScalarResult.init,freshScalarIndex(a.id),Sort.real_,[],BoundOp.scalar)];
 			moves[movedAt.get(t.id,uint.max)]=Moved(mass(weight),turned);
 			return mass(weight);
@@ -24668,10 +24681,21 @@ final class Bindings{
 					// The weight with `s + c * x`, or with `x + c * s`, for
 					// its axis is computed from the weight by the checker.
 					auto s=result.integrals[p.extra];
-					enforce(s.from.length==1&&s.to.length==1&&s.existingAt!=uint.max,"missing term of a moved axis");
-					auto term="n"~to!string(nodes[s.from[0]].data),minus="n"~to!string(nodes[s.to[0]].data);
-					proof="."~(s.fronted?"massReflected":"massShifted")~" "~name(nodes[nodes[n.a].a].a)~" "~term~" "~minus~
-						" QSym.BindingScalar"~to!string(s.existingAt)~".DomainCertificate.domain_correct (fun _ => rfl) (fun ξ => Numeric.calculate_sound ξ "~minus~" (-1 : ℚ) rfl)"; break;
+					enforce(s.from.length==1&&(s.to.length==1||s.to.length==3)&&s.existingAt!=uint.max,"missing term of a moved axis");
+					string scalarName(uint id){ return "n"~to!string(nodes[id].data); }
+					string literal(uint id){ return SourceCertificates.q(arena.number(arena.at(nodes[id].data)).re); }
+					string known(uint id,string q){ return " (fun ξ => Numeric.calculate_sound ξ "~scalarName(id)~" "~q~" rfl)"; }
+					auto whole=nodes[nodes[n.a].a].a; auto term=scalarName(s.from[0]),minus=scalarName(s.to[0]),body=name(whole);
+					auto defined=" QSym.BindingScalar"~to!string(s.existingAt)~".DomainCertificate.domain_correct (fun _ => rfl)"~known(s.to[0],"(-1 : ℚ)");
+					// With a slope the factor and its absolute value are
+					// compared as numbers, and the weight is named by its
+					// guard and what is under it where it has one.
+					if(s.to.length==3){
+						bool guarded=nodes[whole].op==BoundOp.guard;
+						proof=(guarded?".massScaledGuarded "~name(nodes[whole].a)~" "~name(nodes[whole].b):".massScaled "~body)~" "~term~" "~minus~" "~scalarName(s.to[1])~" "~scalarName(s.to[2])~" "~
+							literal(s.to[1])~" "~literal(s.to[2])~" (of_decide_eq_true rfl) (of_decide_eq_true rfl)"~defined~known(s.to[1],literal(s.to[1]))~known(s.to[2],literal(s.to[2]));
+					}else proof="."~(s.fronted?"massReflected":"massShifted")~" "~body~" "~term~" "~minus~defined;
+					break;
 				}
 				case BindingRule.distributionMassDomain:{
 					// The guard is the domain of the weight under it, or the
