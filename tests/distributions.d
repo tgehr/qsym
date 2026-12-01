@@ -2400,8 +2400,8 @@ private Case[] cases(){
 	Case("LogarithmPoleBounds","∫dx [a≤x≤b]*log(x+1)*λ[x]","ℝ","[a≤b]·(guard(-1<a∧-1<b,-(a+1)·log(a+1)+(b+1)·log(b+1)+a-b))"),
 	Case("LogarithmPoleProduct","∫dx [0≤x≤1]*x*log(x+1)*λ[x]","ℝ","1/4"),
 	Case("LogarithmPoleStrict","∫dx [2<x≤3]*log(x-2)*λ[x]","ℝ","-1"),
-	Case("LogarithmSquare","∫dx [1≤x≤2]*log(x)^2*λ[x]","ℝ"),
-	Case("LogarithmQuotient","∫dx [1≤x≤2]*log(x)/x*λ[x]","ℝ"),
+	Case("LogarithmSquare","∫dx [1≤x≤2]*log(x)^2*λ[x]","ℝ","2·(log(2)-2)·log(2)+2"),
+	Case("LogarithmQuotient","∫dx [1≤x≤2]*log(x)/x*λ[x]","ℝ","1/2·log(2)^2"),
 	Case("LogarithmScale","∫dx [1≤x≤2]*c*log(x)*λ[x]","ℝ","c·(2·log(2)-1)"),
 	Case("LogarithmScaleFactors","∫dx [1≤x≤2]*x*c*log(x)*d*λ[x]","ℝ","c·d·(2·log(2)-3/4)"),
 	Case("LogarithmScaleSum","∫dx [1≤x≤2]*c*(log(x)+x)*λ[x]","ℝ","c·(2·log(2)+1/2)"),
@@ -2707,7 +2707,7 @@ private Case[] cases(){
 	Case("OwnDomainExcluded","∫dx [x≤2]*[a^2-x≤-1]*[x≠1]*sqrt(x-1)*λ[x]","ℝ"),
 	Case("OwnDomainPole","∫dx [1≤x]*[x≤2]*log(a-x)*λ[x]","ℝ"),
 	Case("OwnDomainRate","∫dx [x≤1]*[a≤x]*e^(-x)*(1/x)*λ[x]","ℝ"),
-	Case("EverySum","∫dx [1≤x]*[x≤2]*(log(x)+1/x)*λ[x]","ℝ","3·log(2)-1"),
+	Case("EverySum","∫dx [1≤x]*[x≤2]*(log(x)+1/(x+1))*λ[x]","ℝ","log(2)+log(3)-1"),
 	Case("EverySumScales","∫dx [1≤x]*[x≤2]*(a*log(x)+b*x)*λ[x]","ℝ","a·(2·log(2)-1)+b·(3/2)"),
 	Case("EverySumRoot","∫dx [1≤x]*[x≤2]*(sqrt(x)+log(x))*λ[x]","ℝ","4/3·sqrt(2)+2·log(2)-5/3"),
 	Case("EverySumExponential","∫dx [1≤x]*[x≤2]*(e^x+log(x))*λ[x]","ℝ","-e+exp(2)+2·log(2)-1"),
@@ -2716,15 +2716,56 @@ private Case[] cases(){
 	Case("EverySumThree","∫dx [1≤x]*[x≤2]*(-1-1/x+a/x)*λ[x]","ℝ","a·log(2)-log(2)-1"),
 	Case("EverySumSine","∫dx [1≤x]*[x≤2]*(sin(x)+1/x)*λ[x]","ℝ","cos(1)-cos(2)+log(2)"),
 	Case("EverySumProduct","∫dx [1≤x]*[x≤2]*(a-x)*log(x)*λ[x]","ℝ","a·(2·log(2)-1)-2·log(2)+3/4"),
-	Case("EverySumFactor","∫dx [1≤x]*[x≤2]*(x+1)*(log(x)+1/x)*λ[x]","ℝ","5·log(2)-3/4"),
+	Case("EverySumFactor","∫dx [1≤x]*[x≤2]*(x+1)*(log(x)+1/(x+2))*λ[x]","ℝ","2·log(2)+log(3)-3/4"),
 	Case("EverySumStrict","∫dx [0<x]*[x≤1]*(log(x)+1/sqrt(x))*λ[x]","ℝ","1"),
-	Case("EverySumBound","∫dx [1≤x]*[x≤a]*(log(x)+1/x)*λ[x]","ℝ","[1≤a]·(a·log(a)-a+log(a)+1)"),
+	Case("EverySumBound","∫dx [1≤x]*[x≤a]*(log(x)+1/(x+1))*λ[x]","ℝ","[1≤a]·(a·log(a)-a-log(2)+log(a+1)+1)"),
 	Case("EverySumHalfLine","∫dx [1≤x]*(1/x^2+e^(-x))*λ[x]","ℝ","exp(-1)+1"),
 	Case("EverySumRest","∫dx [c≤x]*[x≤2]*(a/x+x)*λ[x]","ℝ","[c≤2]·(guard(0<c,a·(log(2)-log(abs(c)))))+[c≤2]·(-1/2·c^2+2)"),
 	Case("EverySumFunction","λ(c:ℝ).∫dx [1≤x]*[x≤2]*(c/x+x)*λ[x]","ℝ→ℝ","λ(c:ℝ). c·log(2)+3/2"),
 	Case("EverySumInner","∫dy ∫dx [0≤y]*[y≤1]*[1≤x]*[x≤2]*(y/x+x)*λ[x]*λ[y]","ℝ","1/2·log(2)+3/2"),
 	Case("EverySumRests","∫dx [c≤x]*[x≤2]*(a/x-1/x-1)*λ[x]","ℝ"),
-	Case("EverySumSquare","∫dx [1≤x]*[x≤2]*(log(x)+1/x)^2*λ[x]","ℝ"),
+	Case("EverySumOther","∫dx [1≤x]*[x≤2]*(log(x)*log(x+1)+1/x)*λ[x]","ℝ"),
+	Case("LogPower","∫dx [1≤x≤2]*log(x)^3*λ[x]","ℝ","2·((log(2)-3)·log(2)+6)·log(2)-6"),
+	Case("LogPowerZero","∫dx [0<x≤1]*log(x)^2*λ[x]","ℝ","2"),
+	Case("LogPowerCube","∫dx [0<x≤1]*log(x)^3*λ[x]","ℝ","-6"),
+	Case("LogPowerClosed","∫dx [0≤x≤1]*log(x)^2*λ[x]","ℝ","undefined(ℝ)"),
+	Case("LogPowerAcross","∫dx [-1≤x≤1]*log(x)^2*λ[x]","ℝ","undefined(ℝ)"),
+	Case("LogPowerPolynomial","∫dx [1≤x≤2]*x*log(x)^2*λ[x]","ℝ","2·(log(2)-1)·log(2)+3/4"),
+	Case("LogPowerProduct","∫dx [1≤x≤2]*log(x)*(log(x)+x)*λ[x]","ℝ","2·(log(2)-1)·log(2)+5/4"),
+	Case("LogPowerNinth","∫dx [1≤x≤2]*log(x)^9*λ[x]","ℝ","2·((((((((log(2)-9)·log(2)+72)·log(2)-504)·log(2)+3024)·log(2)-15120)·log(2)+60480)·log(2)-181440)·log(2)+362880)·log(2)-362880"),
+	Case("LogPowerBounds","∫dx [a≤x≤b]*log(x)^2*λ[x]","ℝ","[a≤b]·(guard(0<a∧0<b,-a·((log(a)-2)·log(a)+2)+b·((log(b)-2)·log(b)+2)))"),
+	Case("LogPowerStrict","∫dx [a<x≤b]*log(x)^2*λ[x]","ℝ","[a<b]·(guard(0≤a∧0<b,b·((log(b)-2)·log(b)+2)+[a≠0]·(-a·((log(a)-2)·log(a)+2))))"),
+	Case("LogPowerScale","∫dx [1≤x≤2]*c*log(x)^2*λ[x]","ℝ","c·(2·(log(2)-2)·log(2)+2)"),
+	Case("LogPowerScaleStrict","∫dx [a<x≤b]*c*log(x)^2*λ[x]","ℝ","[a<b]·(guard(0≤a∧0<b,c·(b·((log(b)-2)·log(b)+2)+[a≠0]·(-a·((log(a)-2)·log(a)+2)))))"),
+	Case("LogPowerConstant","∫dx [1≤x≤2]*(log(x)^2+c)*λ[x]","ℝ","2·(log(2)-2)·log(2)+c+2"),
+	Case("LogPowerPole","∫dx [1≤x≤2]*log(x+1)^2*λ[x]","ℝ","-2·(log(2)-2)·log(2)+3·(log(3)-2)·log(3)+2"),
+	Case("LogPowerPoleBounds","∫dx [a≤x≤b]*log(x+1)^2*λ[x]","ℝ","[a≤b]·(guard(-1<a∧-1<b,-(a+1)·((log(a+1)-2)·log(a+1)+2)+(b+1)·((log(b+1)-2)·log(b+1)+2)))"),
+	Case("LogPowerMultiple","∫dx [1≤x≤2]*log(2*x)^2*λ[x]","ℝ","7·log(2)^2-6·log(2)+2"),
+	Case("LogPowerFunction","λ(t:ℝ).∫dx [1≤x]*[x≤t]*log(x)^2*λ[x]","ℝ→ℝ","λ(t:ℝ). [1≤t]·(t·((log(t)-2)·log(t)+2)-2)"),
+	Case("LogPowerTerms","∫dx [0<x]*[x≤1/8]*(1/2*log(x)^2+3*log(2)*log(x)+5/2*log(2)^2)*λ[x]","ℝ","-1/4·log(2)^2+1/8"),
+	Case("LogPowerOver","∫dx [1≤x≤2]*log(x)^2/x*λ[x]","ℝ","1/3·log(2)^3"),
+	Case("LogPowerOverSquare","∫dx [1≤x≤2]*log(x)/x^2*λ[x]","ℝ","-1/2·log(2)+1/2"),
+	Case("LogPowerOverSum","∫dx [1≤x]*[x≤2]*(log(x)+1/x)*λ[x]","ℝ","3·log(2)-1"),
+	Case("LogPowerOverSumBound","∫dx [1≤x]*[x≤a]*(log(x)+1/x)*λ[x]","ℝ","[1≤a]·((a+1)·log(a)-a+1)"),
+	Case("LogPowerOverSumSquare","∫dx [1≤x]*[x≤2]*(log(x)+1/x)^2*λ[x]","ℝ","3·log(2)^2-4·log(2)+5/2"),
+	Case("LogPowerOverMixed","∫dx [1≤x≤2]*(x+1)*log(x)^2/x^2*λ[x]","ℝ","((2/3·log(2)-1)·log(2)-2)·(1/2)·log(2)+1"),
+	Case("LogPowerOverBounds","∫dx [a≤x≤b]*log(x)/x*λ[x]","ℝ","[a≤b]·(guard(0<a∧0<b,-1/2·log(a)^2+1/2·log(b)^2))"),
+	Case("LogPowerOverStrict","∫dx [a<x≤b]*log(x)/x*λ[x]","ℝ","[a<b]·(guard(0<a∧0<b,-1/2·log(a)^2+1/2·log(b)^2))"),
+	Case("LogPowerOverZero","∫dx [0<x≤1]*log(x)/x*λ[x]","ℝ","undefined(ℝ)"),
+	Case("LogPowerOverClosed","∫dx [0≤x≤1]*log(x)/x*λ[x]","ℝ","undefined(ℝ)"),
+	Case("LogPowerOverCompeting","∫dx [r≤x]*[x≤1]*[0<x]*log(x)^2/x*λ[x]","ℝ","[r≤1]·([0<r∧r≤1]·(-1/3·log(r)^3)+[r≤0]·(undefined(ℝ)))"),
+	Case("LogPowerOverScale","∫dx [1≤x≤2]*c*log(x)/x*λ[x]","ℝ","c·(1/2)·log(2)^2"),
+	Case("LogPowerOverScaleClosed","∫dx [1<x≤2]*c*log(x)/x*λ[x]","ℝ","c·(1/2)·log(2)^2"),
+	Case("LogPowerOverScaleBounds","∫dx [a≤x≤b]*c*log(x)/x*λ[x]","ℝ","[a≤b]·(guard(0<a∧0<b,c·(-1/2·log(a)^2+1/2·log(b)^2)))"),
+	Case("LogPowerOverPole","∫dx [2≤x≤3]*log(x-1)^2/(x-1)*λ[x]","ℝ","1/3·log(2)^3"),
+	Case("LogPowerOverScalePole","∫dx [3<x≤4]*c*log(x-2)/(x-2)^2*λ[x]","ℝ","c·(-1/2·log(2)+1/2)"),
+	Case("LogPowerOverDifference","∫dx [1/2≤x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","guard(0<w,-1/2·log(2)^2+(guard(0<w,-log(2)·log(w))))"),
+	Case("LogPowerOverScaleStrict","∫dx [a<x≤b]*c*log(x)/x*λ[x]","ℝ"),
+	Case("LogPowerOverTerms","∫dx [w≤x]*[x≤1]*(log(x)-c)/x*λ[x]","ℝ"),
+	Case("LogPowerTwoPoles","∫dx [1≤x≤2]*log(x)*log(x+1)*λ[x]","ℝ"),
+	Case("LogPowerOtherPole","∫dx [1≤x≤2]*log(x)^2/(x+1)*λ[x]","ℝ"),
+	Case("LogPowerAbove","∫dx [1≤x]*log(x)/x^2*λ[x]","ℝ"),
+	Case("LogPowerSeventeenth","∫dx [1≤x≤2]*log(x)^17*λ[x]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -7492,19 +7533,19 @@ private void run(string directory){
 		// positive axis it is integrable whatever they are, so their
 		// product stands in front of the difference, under the same guard,
 		// and a domain of such a factor is a guard inside the mask of the
-		// bounds. A power of the logarithm, a quotient with it and a single
-		// bound keep their integral. Two poles are two summands, observed
-		// one by one as below.
+		// bounds. A single bound keeps its integral. A power of the
+		// logarithm and a quotient with it are values of another kind, see
+		// below. Two poles are two summands, observed one by one as below.
 		if(c.name.indexOf("Logarithm")==0){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
-			bool retained=among("LogarithmSquare","LogarithmQuotient","LogarithmAbove");
+			bool retained=among("LogarithmAbove"),power=among("LogarithmSquare","LogarithmQuotient");
 			// A summand that is a term: see below.
 			enforce(has("between_add_constant ")==among("LogarithmMultiple","LogarithmScaleConstant"),c.name~" summand that is a term");
 			bool scaled=c.name.indexOf("LogarithmScale")==0&&!retained;
 			bool pole=c.name.indexOf("LogarithmPole")==0||among("LogarithmScalePole","LogarithmScalePoleBounds","LogarithmTwo");
-			enforce(has("log_between"~(scaled?"_scaled ":" "))!=retained,c.name~" logarithm between bounds");
+			enforce(has("log_between"~(scaled?"_scaled ":" "))!=(retained||power),c.name~" logarithm between bounds");
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=retained,c.name~" certificate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// The evidence follows the structure of the value.
@@ -7958,8 +7999,8 @@ private void run(string directory){
 			enforce((text.indexOf("guard(")==0)==(among("Terms","TermsMoment")||applied),c.name~" domain of the value");
 			if(applied){ import std.string:count; enforce(certificate.count(".scalarSimplify ")==2&&has(".guardTrue "),c.name~" domain as the simplifier writes it"); }
 		}
-		// A sum of values of two kinds under one mask: `log(x)+x⁻¹`. The
-		// steps observe a value of one kind, a polynomial, a polynomial
+		// A sum of values of two kinds under one mask: `log(x)+(x+1)⁻¹`.
+		// The steps observe a value of one kind, a polynomial, a polynomial
 		// times an exponential, a quotient, a logarithm, a root; and a sum
 		// with a masked summand goes summand by summand. A sum under one
 		// mask stayed where its summands are of several kinds: a quotient
@@ -7975,12 +8016,12 @@ private void run(string directory){
 		// with a sum is multiplied out first, as it is for a sum of one
 		// kind. Two summands that do not add keep the integral, two
 		// quotients between bounds that are terms; and so does a summand
-		// that is not observed, the square of a logarithm.
+		// that is not observed, a product of two logarithms.
 		if(c.name.indexOf("EverySum")==0){
 			enum src="Distribution.StepSource.",program="Distribution.DensityProgram.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="EverySum"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Rests","Square"),rest=among("Rest");
+			bool retained=among("Rests","Other"),rest=among("Rest");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Value.mask_add ")!=retained,c.name~" mask under the sum");
 			enforce(has(program~"mass_pointwise ")!=retained,c.name~" the same weight at every point");
@@ -7992,10 +8033,64 @@ private void run(string directory){
 			enforce(has(src~"ratio_between")==among("","Quotients","Poles","Three","Sine","Factor","Bound","Rest","Function","Inner"),c.name~" quotient between bounds");
 			enforce(has(src~"ratio_above")==among("HalfLine"),c.name~" quotient above a bound");
 			enforce(has(src~"root_between")==among("Root","Strict"),c.name~" root between bounds");
-			enforce(has(src~"shift_between ")==among("Poles"),c.name~" pole");
-			enforce(has("interval_piece")==among("Scales","Exponential","Three","Sine","Factor","Rest","Function","Inner"),c.name~" term between bounds");
+			enforce(has(src~"shift_between ")==among("","Poles","Factor","Bound"),c.name~" pole");
+			enforce(has("interval_piece")==among("Scales","Exponential","Three","Sine","Rest","Function","Inner"),c.name~" term between bounds");
 			enforce(has("halfline_piece")==among("HalfLine"),c.name~" term beyond a bound");
 			enforce(has(".lamOpened ")==among("Function","Inner"),c.name~" variable of a function as a parameter");
+		}
+		// A polynomial in the logarithm of the axis whose coefficients are
+		// polynomials in the axis, over a power of the axis, between two
+		// bounds: sums, products and natural powers of the values above
+		// and of quotients by a power of the axis. The certificate has the
+		// value by its structure, then in lowest terms, which the kernel
+		// compares; and the kernel differentiates the antiderivative.
+		// Over no power the value is integrable next to zero and observed
+		// as a logarithm is: its antiderivative `x·Σ T_k(x)·log(x)^k`
+		// stands under the guard that the lower bound is positive, or not
+		// negative where it is strict, and factors that do not mention the
+		// axis stand in front. Over a power the antiderivative is
+		// `Σ S_k(x)·log(x)^k / x^M`, unbounded next to zero, and the value
+		// is not integrable there: the guard is that the lower bound is
+		// positive, and between zero and a number nothing is observed.
+		// Under factors that is so where the lower bound is not strict or
+		// a number above zero, as a factor of zero would be integrable
+		// next to zero; between a strict bound that is a term and another
+		// the integral stays. The logarithm may be that of the axis minus
+		// a rational pole. Logarithms around two poles, another pole
+		// below the value, a single bound and a seventeenth power keep
+		// their integral, and so does the sum of two summands over the
+		// axis of which one is under a factor: only one of them can be
+		// the rest.
+		if(c.name.indexOf("LogPower")==0||c.name=="LogarithmSquare"||c.name=="LogarithmQuotient"){
+			enum src="Distribution.StepSource.";
+			bool among(string[] names...){ foreach(name;names) if(c.name=="LogPower"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
+			bool retained=among("OverScaleStrict","OverTerms","TwoPoles","OtherPole","Above","Seventeenth");
+			bool over=c.name.indexOf("LogPowerOver")==0&&!retained||c.name=="LogarithmQuotient";
+			bool scaled=!retained&&c.name.indexOf("Scale")>=0;
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((text=="undefined(ℝ)")==among("Closed","Across","OverZero","OverClosed"),c.name~": "~text);
+			enforce(has("logpow_between"~(scaled?"_scaled ":" "))==(!retained&&!over),c.name~" antiderivative that continues at zero");
+			enforce(has("logratio_between"~(scaled?"_scaled ":" "))==over,c.name~" antiderivative over a power");
+			enforce(has("LogPower.congr ")!=retained,c.name~" lowest terms");
+			enforce(has("LogRows.cons ")!=retained,c.name~" rows of the antiderivative");
+			// The evidence follows the structure of the value.
+			enforce(has("LogPower.log ")!=retained,c.name~" logarithm");
+			enforce(has("LogPower.pow ")==(c.name=="LogarithmSquare"||among("","Zero","Cube","Closed","Across","Polynomial","Ninth","Bounds","Strict","Scale","ScaleStrict",
+				"Constant","Pole","PoleBounds","Multiple","Function","Terms","Over","OverSumSquare","OverMixed","OverCompeting","OverPole")),c.name~" power");
+			enforce(has("LogPower.add ")==among("OverSum","OverSumBound","OverSumSquare"),c.name~" sum");
+			enforce(has("LogPower.ratio ")==over,c.name~" quotient by a power of the axis");
+			enforce(has("LogPower.polynomial ")==among("Polynomial","Terms","OverMixed"),c.name~" polynomial");
+			enforce(has("LogPower.scale ")==scaled,c.name~" factor");
+			// The guard of the domain around the mask, the pole, a summand
+			// that is a term, and a strict lower bound under a factor.
+			enforce(has("LogPower.guard ")==among("PoleBounds"),c.name~" guard of the domain");
+			enforce(has("shift_between ")==among("Pole","PoleBounds","OverPole","OverScalePole"),c.name~" pole");
+			enforce(has("between_add_constant ")==among("Constant"),c.name~" summand that is a term");
+			enforce(has("above_closed ")==among("OverScaleClosed","OverScalePole"),c.name~" lower bound that is a number");
+			// Summands of two kinds are observed one by one, as above.
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)==among("Multiple","Terms"),c.name~" sum of observations");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_rest")>=0)==among("OverDifference"),c.name~" rest beside an observation");
 		}
 		// A power of the axis is a polynomial as a product of lower powers
 		// is, up to the sixty-four coefficients that a polynomial may have:
