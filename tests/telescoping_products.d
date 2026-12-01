@@ -28,6 +28,10 @@ private Case[] cases(){ return [
  Case("OddNumbers","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((2*n+1)/(2*n-1))*f(n sub 1)","ℝ",[1,2],[-1,2],1),
  // The call on the left of a quadratic ratio of two pairs.
  Case("TwoPairs","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else f(n sub 1)*((n*n)/((n+1)*(n+2)))","ℝ",[0,0,1],[2,3,1],2),
+ // Roots off the integers, and a denominator that factors: each factor
+ // of a denominator is tested separately.
+ Case("HalfIntegerRoots","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else ((2*n+1)/(2*n+3))*f(n sub 1)","ℚ",[1,2],[3,2],1),
+ Case("FactoredDenominator","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(n+1)^2/(n*(n+2))","ℝ",[1,2,1],[0,2,1],1),
  // Other tests of the start, and the recursive branch first.
  Case("StrictStart","μ(f:ℕ→ℝ).λ(n:ℕ).if n<1 then 5 else ((n+1)/(n+3))*f(n sub 1)","ℝ",[1,1],[3,1],5),
  Case("PositiveFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n>0 then ((n+1)/n)*f(n sub 1) else 3","ℝ",[1,1],[0,1],3),
