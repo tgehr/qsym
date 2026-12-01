@@ -1,0 +1,85 @@
+module ascending_recurrences_tests;
+import qsym;
+import std.exception:enforce;
+import std.conv:to;
+import std.file:write,mkdirRecurse;
+import std.path:buildPath;
+import std.stdio:writeln;
+import std.string:indexOf;
+import std.numeric:gcd;
+@safe:
+// Recursions on ℕ that climb to a literal ceiling c: at or above c they
+// return a terminal value, below it they read the successor. The distance
+// c - n counts down to zero, so below the ceiling the value is the solved
+// countdown read at the distance.
+private struct Fraction{ long num,den=1; }
+private Fraction reduce(Fraction x){
+	auto g=gcd(x.num<0?-x.num:x.num,x.den<0?-x.den:x.den); if(g){ x.num/=g; x.den/=g; }
+	if(x.den<0){ x.num=-x.num; x.den=-x.den; }
+	return x;
+}
+private Fraction add(Fraction x,Fraction y){ return reduce(Fraction(x.num*y.den+y.num*x.den,x.den*y.den)); }
+private Fraction mul(Fraction x,Fraction y){ return reduce(Fraction(x.num*y.num,x.den*y.den)); }
+private struct Case{
+	string name,source,sort; ulong ceiling;
+	Fraction delegate(ulong) @safe terminal;
+	Fraction delegate(ulong,Fraction) @safe step;
+	bool closed=true; string parameter; bool reflected=true;
+}
+private Case[] cases(){
+	Fraction constant(long v){ return Fraction(v); }
+	return [
+	// f(n)=10-n below the ceiling.
+	Case("Counter","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 0 else f(n+1)+1","ℕ",10,(n)=>constant(0),(n,v)=>add(v,constant(1))),
+	// A power of two.
+	Case("Doubling","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else 2*f(n+1)","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,constant(2))),
+	// The other comparisons with the literal, and the climbing row first.
+	Case("StrictCeiling","μ(f:ℕ→ℕ).λ(n:ℕ).if n>9 then 3 else f(n+1)+2","ℕ",10,(n)=>constant(3),(n,v)=>add(v,constant(2))),
+	Case("ClimbFirst","μ(f:ℕ→ℤ).λ(n:ℕ).if n<10 then f(n+1)-1 else 0","ℤ",10,(n)=>constant(0),(n,v)=>add(v,constant(-1))),
+	Case("InclusiveBelow","μ(f:ℕ→ℚ).λ(n:ℕ).if n≤4 then f(n+1)/2 else 1","ℚ",5,(n)=>constant(1),(n,v)=>mul(v,Fraction(1,2))),
+	// An affine climb, and a terminal row that reads the state.
+	Case("Affine","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥6 then 1 else 3*f(n+1)+1","ℝ",6,(n)=>constant(1),(n,v)=>add(mul(v,constant(3)),constant(1))),
+	Case("TerminalState","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then n else f(n+1)+1","ℕ",10,(n)=>constant(cast(long)n),(n,v)=>add(v,constant(1))),
+	// A captured rate, here evaluated at p=1/2.
+	Case("CapturedRate","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≥8 then 1 else p*f(n+1)","ℝ",8,(n)=>constant(1),(n,v)=>mul(v,Fraction(1,2)),true,"1/2"),
+	// Two reads of the successor, and a low ceiling, where the climb is
+	// unrolled instead.
+	Case("LowCeiling","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥2 then 5 else 2*f(n+1)","ℝ",2,(n)=>constant(5),(n,v)=>mul(v,constant(2)),true,"",false),
+	Case("TwoReads","μ(f:ℕ→ℂ).λ(n:ℕ).if n≥4 then 1 else f(n+1)+f(n+1)","ℂ",4,(n)=>constant(1),(n,v)=>add(v,v)),
+	// Unsupported: a countdown whose rows read the distance, and a climb by two.
+	Case("StateRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)*(n+1)/(n+2)","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,Fraction(cast(long)n+1,cast(long)n+2)),false),
+	Case("ClimbByTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 0 else f(n+2)+1","ℕ",10,(n)=>constant(0),(n,v)=>add(v,constant(1)),false),
+]; }
+private Fraction oracle(Case c,ulong n){
+	if(n>=c.ceiling) return c.terminal(n);
+	return c.step(n,oracle(c,n+1));
+}
+int main(string[] args){
+	auto directory=args.length>1?args[1]:"build/ascending-recurrences"; mkdirRecurse(directory);
+	uint certificates,evaluations;
+	foreach(c;cases()){
+		auto owner=Session.open(); FunctionSyntax s;
+		auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
+		writeln(c.name,": ",text);
+		enforce(!r.exhausted,c.name~" exhausted");
+		enforce((text.indexOf("μ(")<0)==c.closed,c.name~" closed form");
+		auto proof=s.exportCertificate(owner.arena,r);
+		enforce((proof.indexOf("Ascent.solve")>=0)==(c.closed&&c.reflected),c.name~" ascent proof");
+		auto again=s.run(owner.arena,text);
+		enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
+		auto plainOwner=Session.open(); FunctionSyntax plain;
+		auto untraced=plain.run(plainOwner.arena,c.source,[],Options(DensityMode.preserve,false));
+		enforce(!untraced.exhausted&&plain.format(plainOwner.arena,untraced)==text,c.name~" trace disagreement");
+		write(buildPath(directory,c.name~".lean"),proof); ++certificates;
+		if(c.closed) foreach(ulong n;0..c.ceiling+4){
+			auto applied=c.parameter.length?"("~text~")("~c.parameter~")":text;
+			auto value=s.run(owner.arena,"("~applied~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));
+			auto q=oracle(c,n);
+			auto want=s.run(owner.arena,"("~to!string(q.num)~(q.den==1?"":"/"~to!string(q.den))~":"~c.sort~")");
+			enforce(!value.exhausted&&s.format(owner.arena,value)==s.format(owner.arena,want),c.name~" value "~to!string(n)~": "~s.format(owner.arena,value));
+			++evaluations;
+		}
+	}
+	writeln("ascending recurrences: ",certificates," certificates, ",evaluations," evaluations");
+	return 0;
+}

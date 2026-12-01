@@ -4906,7 +4906,7 @@ private Case[] cases(){
 	Case("AscentCountdownMean","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(1)))","ℝ","5"),
 	Case("AscentCountdownMeanAbove","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(8)))","ℝ","8"),
 	Case("AscentCountdownBare","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 3≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f(n+1)))(0))","ℝ","8"),
-	Case("AscentCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(m))","ℕ→ℝ","λ(m:ℕ). [m≤4]·(guard(m≤5,[5≤m]+[m≤4]))+[5≤m]"),
+	Case("AscentCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(m))","ℕ→ℝ","λ(m:ℕ). [5≤m]+[m≤4]"),
 	Case("AscentCountdownCaptured","λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 3≤n then δ(a) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(0)))","ℝ→ℝ","λ(a:ℝ). a"),
 	Case("AscentCountdownDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(2),7)","ℝ","undefined(ℝ)"),
 	Case("AscentCountdownStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+2))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if 5≤n then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n+2)))[x])(2))[x]"),
