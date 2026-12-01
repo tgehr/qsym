@@ -26,6 +26,8 @@ private Case[] cases(){ return [
 	Case("RealHalving","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/2",""),
 	Case("RealHalvingOffset","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/2+1",""),
 	Case("RealHalvingThree","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/2)(3)","1/8"),
+	Case("RationalThird","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (f(n sub 1)+1)/3",""),
+	Case("RationalThirdThree","(μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (f(n sub 1)+1)/3)(3)","14/27"),
 	Case("Complex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else ⅈ*f(n sub 1)+1",""),
 	Case("ComplexThree","(μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else ⅈ*f(n sub 1)+1)(3)","(0:ℂ)"),
 	Case("Repeated","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+f(n sub 1)",""),
