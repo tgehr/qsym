@@ -52,6 +52,14 @@ private Case[] cases(){
 		Case("ShiftedDomain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)","{n:ℕ | n≠0}"),
 		// A parameter bound by an enclosing function is a constant of the
 		// recurrence: the function is solved with it opened as a variable.
+		// A guard that the countdowns preserve leaves the recursion below it
+		// as it is: the recursion is solved without the guard, under the guard.
+		Case("RefinedBound","μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else f(n sub 1)+2","λ(n:{n:ℕ | n≤4}). 2·n+3"),
+		Case("RefinedInclusive","μ(f:ℕ→ℕ).λ(n:ℕ|n≤7).if n=0 then 3 else f(n sub 1)*2","λ(n:{n:ℕ | n≤7}). 3·2^n"),
+		Case("RefinedAtThree","(μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else f(n sub 1)+2)(3)","9"),
+		Case("RefinedOutside","defined((μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else f(n sub 1)+2)(7))","false"),
+		Case("RefinedParameter","λ(k:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ|n<k).if n=0 then 3 else f(n sub 1)+2","λ(k:ℕ). λ(n:{n:ℕ | n<k}). 2·n+3"),
+		Case("RefinedPair","μ(f:ℕ→ℕ).λ(n:ℕ|n<10).if n<2 then n else f(n sub 1)+f(n sub 2)","λ(n:{n:ℕ | n≤9}). floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5))"),
 		Case("BoundBase","λ(u:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then u else 2*f(n sub 1)","λ(u:ℕ). λ(n:ℕ). u·2^n"),
 		Case("BoundRatio","λ(q:ℝ).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(k)","λ(q:ℝ). λ(k:ℕ). q^k"),
 		Case("BoundAtFive","λ(q:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(5)","λ(q:ℝ). q^5"),
@@ -68,6 +76,7 @@ private void run(string directory=""){
 		if(!r.scalarOnly) enforce(r.bindings.normalize(r.reduction.output,4096,true).output==r.reduction.output,c.name~" not normalized");
 		auto proof=s.exportCertificate(a,r);
 		if(c.name.indexOf("Shifted")==0&&c.name!="ShiftedBelowBase"&&c.name!="ShiftedDomain") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
+		if(c.name.indexOf("Refined")==0&&c.name!="RefinedOutside") enforce(proof.indexOf("Recursion.fixed_guard")>=0,c.name~" missing guard proof");
 		if(c.name.indexOf("Bound")==0&&c.name!="BoundAtFive") enforce(proof.indexOf(".lamOpened")>=0,c.name~" missing opened parameter");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
@@ -80,7 +89,7 @@ unittest{
 	run();
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
-		"μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else f(n sub 1)+2"]){
+		"μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else n*f(n sub 1)"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence was replaced");
 	}
