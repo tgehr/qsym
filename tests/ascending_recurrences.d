@@ -46,6 +46,12 @@ private Case[] cases(){
 	// unrolled instead.
 	Case("LowCeiling","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥2 then 5 else 2*f(n+1)","ℝ",2,(n)=>constant(5),(n,v)=>mul(v,constant(2)),true,"",false),
 	Case("TwoReads","μ(f:ℕ→ℂ).λ(n:ℕ).if n≥4 then 1 else f(n+1)+f(n+1)","ℂ",4,(n)=>constant(1),(n,v)=>add(v,v)),
+	// A ceiling that is a captured bound, here evaluated at N=7, the bounds
+	// one below the ceiling, and a ceiling that is a term.
+	Case("CapturedCeiling","λ(N:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n≥N then 0 else f(n+1)+1","ℕ",7,(n)=>constant(0),(n,v)=>add(v,constant(1)),true,"7"),
+	Case("CapturedStrict","λ(N:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n>N then 1 else 3*f(n+1)","ℕ",8,(n)=>constant(1),(n,v)=>mul(v,constant(3)),true,"7"),
+	Case("CapturedBelow","λ(N:ℕ).μ(f:ℕ→ℤ).λ(n:ℕ).if n≤N then f(n+1)+2 else 5","ℤ",8,(n)=>constant(5),(n,v)=>add(v,constant(2)),true,"7"),
+	Case("CapturedTerm","λ(N:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2*N then f(n+1)+3 else 4","ℕ",14,(n)=>constant(4),(n,v)=>add(v,constant(3)),true,"7"),
 	// Unsupported: a countdown whose rows read the distance, and a climb by two.
 	Case("StateRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)*(n+1)/(n+2)","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,Fraction(cast(long)n+1,cast(long)n+2)),false),
 	Case("ClimbByTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 0 else f(n+2)+1","ℕ",10,(n)=>constant(0),(n,v)=>add(v,constant(1)),false),
