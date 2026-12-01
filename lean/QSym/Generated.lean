@@ -1299,6 +1299,78 @@ theorem r_real_interval_cover (v_x : Option (Ty.denote .real)) (v_a : Option (Ty
 
 #qsym_check_axioms r_real_interval_cover
 
+theorem r_real_interval_join (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_l (Value.mul (some (((-1) : Int) : ℝ)) v_r)))))) (some true)) :
+    Value.Refines (Value.or (Value.lt v_l v_r) (Value.not (Value.nonzero v_d))) (Value.le v_l v_r) := qsym_cached% by
+  cases v_l <;> cases v_r <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_interval_join
+
+theorem r_real_interval_join_opposite (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_r (Value.mul (some (((-1) : Int) : ℝ)) v_l)))))) (some true)) :
+    Value.Refines (Value.or (Value.lt v_l v_r) (Value.not (Value.nonzero v_d))) (Value.le v_l v_r) := qsym_cached% by
+  cases v_l <;> cases v_r <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_interval_join_opposite
+
+theorem r_real_interval_join_more (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) (v_p : Option (Ty.denote .bool))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_l (Value.mul (some (((-1) : Int) : ℝ)) v_r)))))) (some true)) :
+    Value.Refines (Value.or (Value.lt v_l v_r) (Value.or (Value.not (Value.nonzero v_d)) v_p)) (Value.or (Value.le v_l v_r) v_p) := qsym_cached% by
+  cases v_l <;> cases v_r <;> cases v_d <;> cases v_p
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_interval_join_more
+
+theorem r_real_interval_join_opposite_more (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) (v_p : Option (Ty.denote .bool))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_r (Value.mul (some (((-1) : Int) : ℝ)) v_l)))))) (some true)) :
+    Value.Refines (Value.or (Value.lt v_l v_r) (Value.or (Value.not (Value.nonzero v_d)) v_p)) (Value.or (Value.le v_l v_r) v_p) := qsym_cached% by
+  cases v_l <;> cases v_r <;> cases v_d <;> cases v_p
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_interval_join_opposite_more
+
+theorem r_real_interval_point_join (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_l (Value.mul (some (((-1) : Int) : ℝ)) v_r)))))) (some true))
+    (hp1 : Value.Defined v_l)
+    (hp2 : Value.Defined v_r) :
+    Value.Refines (Value.or (Value.not (Value.nonzero v_d)) (Value.lt v_l v_r)) (Value.le v_l v_r) := qsym_cached% by
+  cases v_l <;> cases v_r <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_interval_point_join
+
+theorem r_real_interval_point_join_opposite (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_r (Value.mul (some (((-1) : Int) : ℝ)) v_l)))))) (some true))
+    (hp1 : Value.Defined v_l)
+    (hp2 : Value.Defined v_r) :
+    Value.Refines (Value.or (Value.not (Value.nonzero v_d)) (Value.lt v_l v_r)) (Value.le v_l v_r) := qsym_cached% by
+  cases v_l <;> cases v_r <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_interval_point_join_opposite
+
+theorem r_real_interval_point_join_more (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) (v_p : Option (Ty.denote .bool))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_l (Value.mul (some (((-1) : Int) : ℝ)) v_r)))))) (some true))
+    (hp1 : Value.Defined v_l)
+    (hp2 : Value.Defined v_r) :
+    Value.Refines (Value.or (Value.not (Value.nonzero v_d)) (Value.or (Value.lt v_l v_r) v_p)) (Value.or (Value.le v_l v_r) v_p) := qsym_cached% by
+  cases v_l <;> cases v_r <;> cases v_d <;> cases v_p
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_interval_point_join_more
+
+theorem r_real_interval_point_join_opposite_more (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) (v_p : Option (Ty.denote .bool))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_r (Value.mul (some (((-1) : Int) : ℝ)) v_l)))))) (some true))
+    (hp1 : Value.Defined v_l)
+    (hp2 : Value.Defined v_r) :
+    Value.Refines (Value.or (Value.not (Value.nonzero v_d)) (Value.or (Value.lt v_l v_r) v_p)) (Value.or (Value.le v_l v_r) v_p) := qsym_cached% by
+  cases v_l <;> cases v_r <;> cases v_d <;> cases v_p
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_interval_point_join_opposite_more
+
 theorem r_real_upper_union (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .real)) (v_b : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.le v_a v_b) (some true))
     (hp1 : Value.Defined v_b) :
