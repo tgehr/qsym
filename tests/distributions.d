@@ -2059,10 +2059,9 @@ private Case[] cases(){
 	Case("AloneCurvature","∫dx ([0≤x]*[x≤1]+e^(-(a^2+1)*x^2))*λ[x]","ℝ","sqrt(-(-a^2-1)⁻¹·π)+1"),
 	Case("AloneRate","∫dx ([0≤x]*e^(-x*(a^2+1))+[0≤x]*[x≤1])*λ[x]","ℝ","1-(-a^2-1)⁻¹"),
 	Case("AloneQuotient","∫dx ([1/2<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ","log(2)+1/2"),
-	Case("AloneLogarithm","∫dx ([1≤x]*[x≤2]*log(x)+[0≤x]*[x≤1])*λ[x]","ℝ","2·log(2)"),
 	Case("AloneTail","∫dx ([1≤x]*(1/x^2)+[0≤x]*[x≤1])*λ[x]","ℝ","2"),
-	Case("AloneConstant","∫dx ([1≤x]*[x≤2]*(c+1/x)+[0≤x]*[x≤1])*λ[x]","ℝ","c+log(2)+1"),
-	Case("AloneThree","∫dx ([1≤x]*[x≤2]*(1/x)+[2≤x]*[x≤3]*(1/x^2)+e^(-x^2))*λ[x]","ℝ","sqrt(π)+log(2)+1/6"),
+	Case("AloneConstant","∫dx ([1<x]*[x≤2]*(c+1/x)+[0≤x]*[x≤1])*λ[x]","ℝ","c+log(2)+1"),
+	Case("AloneThree","∫dx ([1<x]*[x≤2]*(1/x)+[2<x]*[x≤3]*(1/x^2)+e^(-x^2))*λ[x]","ℝ","sqrt(π)+log(2)+1/6"),
 	Case("AloneScale","∫dx ([0≤x]*[x≤1]+c*e^(-(x-m)^2/(2*v)))*λ[x]","ℝ","guard(v≠0,(guard(v≠0∧c=0∨0<v,[c≠0]·(c·sqrt(2·v·π))))+1)"),
 	Case("AloneRateTerm","∫dx ([0≤x]*e^(-a*x)+[0≤x]*[x≤1])*λ[x]","ℝ","(guard(0<a,a⁻¹))+1"),
 	Case("AloneBoundTerm","∫dx ([a<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ","[a<1]·(guard(0<a,-log(abs(a))))+1/2"),
@@ -2072,7 +2071,7 @@ private Case[] cases(){
 	Case("BesideScaled","∫dx ([0≤x]*[x≤1]+c*e^(-a*x^2)+e^(-(x-m)^2))*λ[x]","ℝ","[c≠0]·(c·sqrt(a⁻¹·π))+sqrt(π)+1"),
 	Case("BesideFronted","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-a*x^2))*λ[x]","ℝ","[0<d]·sqrt(a⁻¹·π)+1"),
 	Case("BesideFactor","∫dx ([0≤x]*[x≤1]+e^(-a*x^2))*x^2*λ[x]","ℝ","1/3+a⁻¹·(1/2)·sqrt(a⁻¹·π)"),
-	Case("BesideQuotient","∫dx ([1≤x]*[x≤2]*(1/x)+e^(-a*x^2))*λ[x]","ℝ","sqrt(a⁻¹·π)+log(2)"),
+	Case("BesideQuotient","∫dx ([1<x]*[x≤2]*(1/x)+e^(-a*x^2))*λ[x]","ℝ","sqrt(a⁻¹·π)+log(2)"),
 	Case("BesideRate","∫dx ([0≤x]*[x≤1]+[1≤x]*e^(-a*x))*λ[x]","ℝ","(guard(0<a,a⁻¹·exp(-a)))+1"),
 	Case("BesideBelow","∫dx ([x≤0]*e^(x)+[1≤x]*e^(-a*x))*λ[x]","ℝ","(guard(0<a,a⁻¹·exp(-a)))+1"),
 	Case("BesideFunction","λ(t:ℝ).∫dx ([0≤x]*[x≤t]+e^(-a*x^2))*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0<a}). [0≤t]·t+sqrt(a⁻¹·π)"),
@@ -2721,8 +2720,34 @@ private Case[] cases(){
 	Case("EverySumRest","∫dx [c≤x]*[x≤2]*(a/x+x)*λ[x]","ℝ","[c≤2]·(guard(0<c,a·(log(2)-log(abs(c)))))+[c≤2]·(-1/2·c^2+2)"),
 	Case("EverySumFunction","λ(c:ℝ).∫dx [1≤x]*[x≤2]*(c/x+x)*λ[x]","ℝ→ℝ","λ(c:ℝ). c·log(2)+3/2"),
 	Case("EverySumInner","∫dy ∫dx [0≤y]*[y≤1]*[1≤x]*[x≤2]*(y/x+x)*λ[x]*λ[y]","ℝ","1/2·log(2)+3/2"),
-	Case("EverySumRests","∫dx [c≤x]*[x≤2]*(a/x-1/x-1)*λ[x]","ℝ"),
+	Case("EverySumRests","∫dx [c≤x]*[x≤2]*(a/x-1/x-1)*λ[x]","ℝ","[c≤2]·(guard(0<c,-log(2)+log(abs(c))))+[c≤2]·(guard(0<c,a·(log(2)-log(abs(c)))))+[c≤2]·(c-2)"),
 	Case("EverySumOther","∫dx [1≤x]*[x≤2]*(log(x)*log(x+1)+1/x)*λ[x]","ℝ"),
+	Case("TameLogarithm","∫dx ([1≤x]*[x≤2]*log(x)+[0≤x]*[x≤1])*λ[x]","ℝ","2·log(2)"),
+	Case("TameConstant","∫dx ([1≤x]*[x≤2]*(c+1/x)+[0≤x]*[x≤1])*λ[x]","ℝ","c+log(2)+1"),
+	Case("TameThree","∫dx ([1≤x]*[x≤2]*(1/x)+[2≤x]*[x≤3]*(1/x^2)+e^(-x^2))*λ[x]","ℝ","sqrt(π)+log(2)+1/6"),
+	Case("TameRest","∫dx ([1≤x]*[x≤2]*(1/x)+e^(-a*x^2))*λ[x]","ℝ","sqrt(a⁻¹·π)+log(2)"),
+	Case("TameBounds","∫dx [a≤x]*[x≤b]*(c*log(x)-x*log(x))*λ[x]","ℝ","[a≤b]·(guard(0<a∧0<b,1/2·a^2·log(a)-1/2·b^2·log(b)-1/4·a^2+1/4·b^2))+[a≤b]·(guard(0<a∧0<b,c·(-a·log(a)+b·log(b)+a-b)))"),
+	Case("TameKinds","∫dx [1≤x]*[x≤2]*(x^2+a*log(x)+b/x+c*sqrt(x))*λ[x]","ℝ","a·(2·log(2)-1)+b·log(2)+c·(4/3·sqrt(2)-2/3)+7/3"),
+	Case("TameStrict","∫dx [0<x]*[x≤1]*(log(x)+c*log(x)^2)*λ[x]","ℝ","2·c-1"),
+	Case("TameStrictBounds","∫dx [a<x]*[x<b]*(c*sqrt(x)+log(x))*λ[x]","ℝ","[a<b]·(guard(0≤a∧0<b,b·log(b)+a-b+[a≠0]·(-a·log(a))))+[a<b]·(guard(0≤a∧0≤b,c·(-a·(2/3)·sqrt(a)+b·(2/3)·sqrt(b))))"),
+	Case("TamePowers","∫dx [1≤x]*[x≤2]*(log(x)^2+sqrt(x))*λ[x]","ℝ","2·(log(2)-2)·log(2)+4/3·sqrt(2)+4/3"),
+	Case("TameOver","∫dx [1≤x]*[x≤2]*(log(x)^2/x+a*log(x)/x^2)*λ[x]","ℝ","1/3·log(2)^3+a·(-1/2·log(2)+1/2)"),
+	Case("TameNegative","∫dx [-2≤x]*[x≤-1]*(a/x+b/x^2)*λ[x]","ℝ","-a·log(2)+b·(1/2)"),
+	Case("TameAcross","∫dx [-1≤x]*[x≤1]*(a/x+x)*λ[x]","ℝ","undefined(ℝ)"),
+	Case("TameRoots","∫dx [0<x]*[x≤1]*(a*sqrt(x)+b/sqrt(x))*λ[x]","ℝ","a·(2/3)+2·b"),
+	Case("TamePole","∫dx [1<x]*[x≤2]*(a/sqrt(x-1)+sqrt(x-1))*λ[x]","ℝ","2·a+2/3"),
+	Case("TamePoles","∫dx [1≤x≤2]*(log(x)+log(x+1)+1/(x+2))*λ[x]","ℝ","2·log(2)+2·log(3)-2"),
+	Case("TamePolePowers","∫dx [2≤x]*[x≤3]*(a*log(x-1)+b*log(x-1)^2)*λ[x]","ℝ","a·(2·log(2)-1)+b·(2·(log(2)-2)·log(2)+2)"),
+	Case("TameCompeting","∫dx [a≤x]*[b≤x]*[x≤2]*(log(x)+c/x)*λ[x]","ℝ","[a<b]·([b≤2]·(guard(0<b,-b·log(b)+b+2·log(2)-2))+[b≤2]·(guard(0<b,c·(log(2)-log(abs(b))))))+[b≤a]·([a≤2]·(guard(0<a,-a·log(a)+a+2·log(2)-2))+[a≤2]·(guard(0<a,c·(log(2)-log(abs(a))))))"),
+	Case("TameFunction","λ(t:ℝ).∫dx [1≤x]*[x≤t]*(log(x)+c/x)*λ[x]","ℝ→ℝ","λ(t:ℝ). [1≤t]·(c·log(t)+t·log(t)-t+1)"),
+	Case("TameInner","∫dy [0≤y≤1]*(∫dx [1≤x≤2]*(y*log(x)+1/x)*λ[x])*λ[y]","ℝ","2·log(2)-1/2"),
+	Case("TameMoved","∫dx [0≤x≤1]*(x*log(a-x)+sqrt(x))*λ[x]","ℝ","(guard(1<a,-1/2·a^2·log(a)-(a-1)·(-a·(1/2)+1/2)·log(a-1)+1/4·a^2-(a-1)·(a·(1/4)-1/4)))+(guard(1<a,a·(a·log(a)-(a-1)·log(a-1)-1)))+2/3"),
+	Case("TameDomain","∫dx [a≤x]*[x≤1]*(c/x+log(x)/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1/2·log(a)^2))+[a≤1]·(guard(0<a,-c·log(abs(a))))"),
+	Case("TameDomainRoot","∫dx [a≤x]*[x≤1]*(c*sqrt(x)+log(x)/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1/2·log(a)^2))+[a≤1]·(guard(0≤a,c·(-a·(2/3)·sqrt(a)+2/3)))"),
+	Case("TameDifference","∫dx [w≤x]*[x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","[w≤1]·(guard(0<w,[w≤1]·(guard(0<w,[w≤1]·(guard(0<w,-1/2·log(w)^2))+[w≤1]·(guard(0<w,log(w)·log(abs(w))))))))"),
+	Case("TameOverStrict","∫dx [0<x]*[x≤1]*(log(x)/x-log(w)/x)*λ[x]","ℝ"),
+	Case("TameQuotientStrict","∫dx [0<x]*[x≤1]*(a/x+b/x^2)*λ[x]","ℝ"),
+	Case("TameQuotientTerm","∫dx [a<x]*[x≤2]*(1/x+c/x^2)*λ[x]","ℝ"),
 	Case("LogPower","∫dx [1≤x≤2]*log(x)^3*λ[x]","ℝ","2·((log(2)-3)·log(2)+6)·log(2)-6"),
 	Case("LogPowerZero","∫dx [0<x≤1]*log(x)^2*λ[x]","ℝ","2"),
 	Case("LogPowerCube","∫dx [0<x≤1]*log(x)^3*λ[x]","ℝ","-6"),
@@ -2759,7 +2784,7 @@ private Case[] cases(){
 	Case("LogPowerOverScalePole","∫dx [3<x≤4]*c*log(x-2)/(x-2)^2*λ[x]","ℝ","c·(-1/2·log(2)+1/2)"),
 	Case("LogPowerOverDifference","∫dx [1/2≤x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","guard(0<w,-1/2·log(2)^2+(guard(0<w,-log(2)·log(w))))"),
 	Case("LogPowerOverScaleStrict","∫dx [a<x≤b]*c*log(x)/x*λ[x]","ℝ"),
-	Case("LogPowerOverTerms","∫dx [w≤x]*[x≤1]*(log(x)-c)/x*λ[x]","ℝ"),
+	Case("LogPowerOverTerms","∫dx [w≤x]*[x≤1]*(log(x)-c)/x*λ[x]","ℝ","[w≤1]·(guard(0<w,-1/2·log(w)^2))+[w≤1]·(guard(0<w,c·log(abs(w))))"),
 	Case("LogPowerTwoPoles","∫dx [1≤x≤2]*log(x)*log(x+1)*λ[x]","ℝ"),
 	Case("LogPowerOtherPole","∫dx [1≤x≤2]*log(x)^2/(x+1)*λ[x]","ℝ"),
 	Case("LogPowerAbove","∫dx [1≤x]*log(x)/x^2*λ[x]","ℝ"),
@@ -2805,7 +2830,7 @@ private Case[] cases(){
 	Case("MovedAxisPartial","∫dx [0≤x≤1]*log(1/c-x)*λ[x]","ℝ"),
 	Case("MovedAxisTwo","∫dx [0≤x≤1]*(log(3-x)+log(a-x))*λ[x]","ℝ"),
 	Case("MovedAxisProduct","∫dx [0≤x≤1]*log(a-x)*log(x)*λ[x]","ℝ"),
-	Case("MovedAxisTimes","∫dx [0≤x≤1]*x*log(a-x)*λ[x]","ℝ"),
+	Case("MovedAxisTimes","∫dx [0≤x≤1]*x*log(a-x)*λ[x]","ℝ","(guard(1<a,-1/2·a^2·log(a)-(a-1)·(-a·(1/2)+1/2)·log(a-1)+1/4·a^2-(a-1)·(a·(1/4)-1/4)))+(guard(1<a,a·(a·log(a)-(a-1)·log(a-1)-1)))"),
 	Case("MovedAxisExponential","∫dx [0≤x≤1]*exp(-x)*log(a-x)*λ[x]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
@@ -7512,7 +7537,10 @@ private void run(string directory){
 			enforce(has("ratio_between"~kind)==(!retained&&!above&&!below),c.name~" quotient between bounds");
 			enforce(has("ratio_above"~kind)==(!retained&&above),c.name~" quotient above a bound");
 			enforce(has("ratio_below"~kind)==(!retained&&below),c.name~" quotient below a bound");
-			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=retained,c.name~" certificate");
+			// Two quotients between bounds that are not strict add, each by its structure.
+			bool added=among("QuotientPoleTwo","QuotientScaleSum");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=(retained||added),c.name~" certificate");
+			enforce(has("between_piece ")==added,c.name~" summands that add");
 			enforce(has("ratio_inv ")!=retained,c.name~" inverse of a monomial");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// The evidence follows the structure of the value.
@@ -7587,7 +7615,10 @@ private void run(string directory){
 			bool scaled=c.name.indexOf("LogarithmScale")==0&&!retained;
 			bool pole=c.name.indexOf("LogarithmPole")==0||among("LogarithmScalePole","LogarithmScalePoleBounds","LogarithmTwo");
 			enforce(has("log_between"~(scaled?"_scaled ":" "))!=(retained||power),c.name~" logarithm between bounds");
-			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=retained,c.name~" certificate");
+			// Two logarithms around two poles add, each by its structure.
+			bool added=among("LogarithmTwo");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=(retained||added),c.name~" certificate");
+			enforce(has("between_piece ")==added,c.name~" summands that add");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// The evidence follows the structure of the value.
 			enforce(has("log_axis")!=retained,c.name~" logarithm of the axis");
@@ -7658,7 +7689,10 @@ private void run(string directory){
 			bool scaled=c.name.indexOf("AxisRootScale")==0;
 			bool pole=c.name.indexOf("AxisRootPole")==0||among("AxisRootScaleSquare","AxisRootScalePole","AxisRootScalePoleBounds","AxisRootTwo");
 			enforce(has("root_between"~(scaled?"_scaled ":" "))!=retained,c.name~" root between bounds");
-			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=retained,c.name~" certificate");
+			// The sums add, each summand by its structure.
+			bool added=among("AxisRootPieces","AxisRootTwo","AxisRootBoth","AxisRootInverseSquare");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=(retained||added),c.name~" certificate");
+			enforce(has("between_piece ")==added,c.name~" summands that add");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// The evidence follows the structure of the value.
 			enforce((has("root_axis")||has("root_power"))!=retained,c.name~" root of the axis");
@@ -7700,7 +7734,7 @@ private void run(string directory){
 			enforce(has("shift_between ")==pole,c.name~" pole");
 			enforce(has("polynomial_translate ")==among("AxisRootPoleProduct","AxisRootPoleInverseProduct","AxisRootPoleInverseFirst","AxisRootScaleSquare"),c.name~" polynomial around the pole");
 			// A summand of a sum of pieces is this observation by itself.
-			enforce((certificate.indexOf("Distribution.DensityProgram.observed_piece")>=0)==among("AxisRootPieces","AxisRootTwo","AxisRootBoth","AxisRootInverseSquare"),c.name~" summand by itself");
+			enforce(certificate.indexOf("Distribution.DensityProgram.observed_piece")<0,c.name~" summand without its value at a point");
 			// A point of the guard where the value is undefined: nothing is observed.
 			enforce((text=="undefined(ℝ)")==among("AxisRootAcross"),c.name~": "~text);
 		}
@@ -8049,33 +8083,35 @@ private void run(string directory){
 		// inverse. Where no step applies the mask goes under such a sum as
 		// well, `[g]·(a+b)` is `[g]·a+[g]·b` at every point, and each
 		// summand is observed by itself as a summand of a sum of
-		// observations is, one of them as the rest where it is of a kind
-		// that does not add. The simplifier puts a mask that the summands
+		// observations is: each adds by its structure, see `Tame` below.
+		// The simplifier puts a mask that the summands
 		// share back in front, so the steps are taken at the sum as it
 		// stands, as they are at a weight without the guard that is its
 		// domain; and after that one, where a bound is a term. A product
 		// with a sum is multiplied out first, as it is for a sum of one
-		// kind. Two summands that do not add keep the integral, two
-		// quotients between bounds that are terms; and so does a summand
-		// that is not observed, a product of two logarithms.
+		// kind. A summand that the simplifier has rewritten stands under
+		// the guard of its own domain, and is what is under it: so two
+		// quotients between bounds that are terms add. A summand that is
+		// not observed keeps the integral, a product of two logarithms.
 		if(c.name.indexOf("EverySum")==0){
 			enum src="Distribution.StepSource.",program="Distribution.DensityProgram.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="EverySum"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Rests","Other"),rest=among("Rest");
+			bool retained=among("Other"),rest=false,own=among("Rest","Rests");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Value.mask_add ")!=retained,c.name~" mask under the sum");
 			enforce(has(program~"mass_pointwise ")!=retained,c.name~" the same weight at every point");
 			enforce(has(program~"presentation_mass_pieces")==(!retained&&!rest),c.name~" sum of observations");
 			enforce(has(program~"presentation_mass_rest")==rest,c.name~" rest beside an observation");
-			enforce(has(src~"guard_domain ")==rest,c.name~" guard that is the domain of the weight");
+			enforce(has(src~"guard_domain ")==own,c.name~" guard that is the domain of a summand");
+			enforce(has(src~"Piece.of_domain ")==own,c.name~" summand under the guard of its domain");
 			// Each summand by its kind.
 			enforce(has(src~"log_between")==among("","Scales","Root","Exponential","Product","Factor","Strict","Bound"),c.name~" logarithm between bounds");
-			enforce(has(src~"ratio_between")==among("","Quotients","Poles","Three","Sine","Factor","Bound","Rest","Function","Inner"),c.name~" quotient between bounds");
+			enforce(has(src~"ratio_between")==among("","Quotients","Poles","Three","Sine","Factor","Bound","Rest","Rests","Function","Inner"),c.name~" quotient between bounds");
 			enforce(has(src~"ratio_above")==among("HalfLine"),c.name~" quotient above a bound");
 			enforce(has(src~"root_between")==among("Root","Strict"),c.name~" root between bounds");
 			enforce(has(src~"shift_between ")==among("","Poles","Factor","Bound"),c.name~" pole");
-			enforce(has("interval_piece")==among("Scales","Exponential","Three","Sine","Rest","Function","Inner"),c.name~" term between bounds");
+			enforce(has("interval_piece")==among("Scales","Exponential","Three","Sine","Rest","Rests","Function","Inner"),c.name~" term between bounds");
 			enforce(has("halfline_piece")==among("HalfLine"),c.name~" term beyond a bound");
 			enforce(has(".lamOpened ")==among("Function","Inner"),c.name~" variable of a function as a parameter");
 		}
@@ -8099,14 +8135,13 @@ private void run(string directory){
 		// the integral stays. The logarithm may be that of the axis minus
 		// a rational pole. Logarithms around two poles, another pole
 		// below the value, a single bound and a seventeenth power keep
-		// their integral, and so does the sum of two summands over the
-		// axis of which one is under a factor: only one of them can be
-		// the rest.
+		// their integral. Two summands over the axis of which one is
+		// under a factor add between bounds that are not strict.
 		if(c.name.indexOf("LogPower")==0||c.name=="LogarithmSquare"||c.name=="LogarithmQuotient"){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="LogPower"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
-			bool retained=among("OverScaleStrict","OverTerms","TwoPoles","OtherPole","Above","Seventeenth");
+			bool retained=among("OverScaleStrict","TwoPoles","OtherPole","Above","Seventeenth");
 			bool over=c.name.indexOf("LogPowerOver")==0&&!retained||c.name=="LogarithmQuotient";
 			bool scaled=!retained&&c.name.indexOf("Scale")>=0;
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
@@ -8130,8 +8165,8 @@ private void run(string directory){
 			enforce(has("between_add_constant ")==among("Constant"),c.name~" summand that is a term");
 			enforce(has("above_closed ")==among("OverScaleClosed","OverScalePole"),c.name~" lower bound that is a number");
 			// Summands of two kinds are observed one by one, as above.
-			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)==among("Multiple","Terms"),c.name~" sum of observations");
-			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_rest")>=0)==among("OverDifference"),c.name~" rest beside an observation");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)==among("Multiple","Terms","OverDifference","OverTerms"),c.name~" sum of observations");
+			enforce(has("between_piece ")==among("Multiple","Terms","OverDifference","OverTerms"),c.name~" summands that add");
 		}
 		// The axis moved to a pole that is a term. A logarithm, a root and
 		// an inverse are observed around the axis or around a rational
@@ -8163,7 +8198,7 @@ private void run(string directory){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="MovedAxis"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("SlopeTwo","SlopeTerm","Partial","Two","Product","Times","Exponential");
+			bool retained=among("SlopeTwo","SlopeTerm","Partial","Two","Product","Exponential");
 			bool shifted=c.name.indexOf("MovedAxisShift")==0,scaled=c.name.indexOf("MovedAxisSlope")==0&&!retained;
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has(".massReflected ")==(!retained&&!shifted&&!scaled),c.name~" axis reflected at the term");
@@ -8176,7 +8211,7 @@ private void run(string directory){
 			enforce(has("(of_decide_eq_true rfl) (of_decide_eq_true rfl) QSym.BindingScalar")==scaled,c.name~" slope and its absolute value");
 			enforce(has("DomainCertificate.domain_correct (fun _ => rfl)")!=retained,c.name~" term that is defined");
 			// What is then observed is a value of the axis itself.
-			enforce(has(src~"log_between")==among("","Origin","Factor","Terms","Competing","Shift","ShiftBelow","Sum","SumNumber","Nested","Uniform","UniformProduct","UniformTerms",
+			enforce(has(src~"log_between")==among("","Origin","Factor","Terms","Competing","Shift","ShiftBelow","Sum","SumNumber","Nested","Uniform","UniformProduct","UniformTerms","Times",
 				"Slope","SlopeNumber","SlopeShift","SlopeHalf","SlopeBounds","SlopeFactor","SlopeSum","SlopeProduct","SlopeNested"),c.name~" logarithm");
 			enforce(has(src~"logpow_between")==among("LogSquare","ShiftLogSquare","SlopeLogSquare"),c.name~" power of the logarithm");
 			enforce(has(src~"logratio_between")==among("Quotient"),c.name~" logarithm over the axis");
@@ -8187,6 +8222,61 @@ private void run(string directory){
 			enforce(has(src~"shift_between ")==among("SumNumber","Nested","SlopeNested"),c.name~" pole that is a number");
 			// The other summands stay where they are.
 			enforce(has("Distribution.DensityProgram.presentation_mass_rest")==among("Sum","SumNumber","SlopeSum"),c.name~" rest beside an observation");
+			// The summands of the weight at the moved axis add, each by its
+			// structure: the axis times the logarithm, `(a-y)·log(y)`.
+			enforce(has(src~"between_piece ")==among("Times","SumNumber","Nested","SlopeNested"),c.name~" summands that add");
+		}
+		// Summands that add by their structure. An observation that may be
+		// missing where its weight is defined adds where it is missing only
+		// where the weight is undefined at a point. That is so for a value
+		// that is integrable between any two points between which it is
+		// defined everywhere: a logarithm, a power of one, a root and the
+		// inverse of a root between any two bounds, strict or not, since
+		// they are integrable next to their pole; and a quotient by a power
+		// of the axis between bounds that are not strict, or a power of the
+		// logarithm over one above a bound that is not strict, since there
+		// the pole is a point of the guard or away from it. Such a summand
+		// needs no value at a point, and its bounds may be terms. So a sum
+		// of them is observed summand by summand, beside a polynomial, an
+		// exponential or one rest: under one mask or each under its own,
+		// between bounds that compete, in a function, in an integral, at
+		// the axis moved to a pole. Around a rational pole, beside a term
+		// and under a guard that does not mention the axis the value is
+		// such a one as well. A summand under the guard of its own domain,
+		// as the simplifier leaves one that it has rewritten, is what is
+		// under the guard, however the guard is written: `x<a∨x≠0` around
+		// `[a≤x∧x≤1]·c·x⁻¹`, where the negation of the upper bound has left
+		// it. A pole between the bounds leaves nothing. What stays: two
+		// summands over the axis above a strict bound, where the summands
+		// are not integrable next to the pole and their sum may be.
+		if(c.name.indexOf("Tame")==0){
+			enum src="Distribution.StepSource.",program="Distribution.DensityProgram.";
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Tame"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("OverStrict","QuotientStrict","QuotientTerm"),missing=among("Across");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((text=="undefined(ℝ)")==missing,c.name~": "~text);
+			enforce(has(src~"between_piece ")==!(retained||missing),c.name~" summand that adds by its structure");
+			enforce(!has(program~"observed_piece ")&&!has(program~"presentation_mass_direct"),c.name~" summand without its value at a point");
+			enforce(has(program~"presentation_mass_pieces")==!(retained||missing||among("Rest")),c.name~" sum of observations");
+			enforce(has(program~"presentation_mass_rest")==among("Rest","Moved"),c.name~" rest beside an observation");
+			// Each summand by its kind, with a factor and without.
+			enforce(has(src~"LogOn.tame ")==among("Logarithm","Bounds","Strict","StrictBounds","Poles","Competing","Function","Moved"),c.name~" logarithm");
+			enforce(has(src~"LogFraction.tame ")==among("Bounds","Kinds","PolePowers","Inner","Moved"),c.name~" logarithm under a factor");
+			enforce(has(src~"LogPower.tame ")==among("Powers"),c.name~" power of the logarithm");
+			enforce(has(src~"LogPower.tame_scaled ")==among("Strict","PolePowers"),c.name~" power of the logarithm under a factor");
+			enforce(has(src~"LogPower.tame_over ")==among("Over","Domain","DomainRoot","Difference"),c.name~" logarithm over the axis");
+			enforce(has(src~"LogPower.tame_over_scaled ")==among("Over"),c.name~" logarithm over the axis under a factor");
+			enforce(has(src~"RatioOn.tame ")==among("Constant","Three","Rest","Poles","Inner"),c.name~" quotient");
+			enforce(has(src~"Fraction.tame ")==among("Kinds","Negative","Competing","Function","Domain","Difference"),c.name~" quotient under a factor");
+			enforce(has(src~"RootOn.tame ")==among("Powers","Pole","Moved"),c.name~" root");
+			enforce(has(src~"RootFraction.tame ")==among("Kinds","StrictBounds","Roots","Pole","DomainRoot"),c.name~" root under a factor");
+			// Around a pole, beside a term, under a guard, and under the
+			// guard of its own domain.
+			enforce(has(src~"Tame.shift ")==among("Pole","Poles","PolePowers"),c.name~" pole");
+			enforce(has(src~"Tame.add_constant ")==among("Constant"),c.name~" summand that is a term");
+			enforce(has(src~"Tame.guard ")==among("Difference"),c.name~" guard that does not mention the axis");
+			enforce(has(src~"Piece.of_domain ")==among("Competing","Domain","DomainRoot","Difference"),c.name~" summand under the guard of its domain");
 		}
 		// A power of the axis is a polynomial as a product of lower powers
 		// is, up to the sixty-four coefficients that a polynomial may have:
@@ -8694,7 +8784,7 @@ private void run(string directory){
 		}
 		// A summand that is an observation of another kind: a Gaussian whose
 		// curvature is a term, an exponential beyond a bound whose rate is a
-		// term, a quotient or a logarithm between bounds. Such an observation
+		// term, a quotient next to a strict bound. Such an observation
 		// may be missing where its weight is defined and not integrable, and
 		// then it does not add. It adds where its value exists wherever the
 		// summand exists at a point: a value that is missing then has a
@@ -8704,7 +8794,9 @@ private void run(string directory){
 		// is a term is a summand, since it is undefined where the variance
 		// is not positive, and a mixture of such has its mass and its mean;
 		// so is a rate or a curvature that is negative by its form, and a
-		// quotient or a logarithm between bounds that are numbers. A value
+		// quotient between bounds that are numbers of which one is strict;
+		// between bounds that are not strict a quotient adds by its
+		// structure, see `Tame` below. A value
 		// that may be missing stands under the guard of its domain: the
 		// guards leave the sum together where every value is a term for the
 		// scalar simplifier, and stay beside a value of another form. A
@@ -8726,7 +8818,7 @@ private void run(string directory){
 			enforce(has("DensityProgram.observed_piece_guarded ")==guarded,c.name~" value under the guard of its domain");
 			enforce(has("DensityProgram.GuardedSum.sound")==among("Normal","Mixture","MixtureMean"),c.name~" guards that leave the sum together");
 			enforce(has("StepSource.guard_piece ")==among("Function"),c.name~" guard in front of a summand");
-			enforce(has("DensityProgram.domain_guard ")==among("Rate","Quotient","Logarithm","Tail","Constant","Three"),c.name~" value under a guard");
+			enforce(has("DensityProgram.domain_guard ")==among("Rate","Quotient","Tail","Constant","Three"),c.name~" value under a guard");
 			enforce(has("DensityProgram.domain_after ")==among("MixtureWeights"),c.name~" value after its factors");
 			enforce(has("DensityProgram.domain_add ")==among("Constant"),c.name~" value that is a sum");
 			enforce(has("DensityProgram.presentation_mass_gaussian_curvature")==(guarded||among("Curvature","Scale")),c.name~" curvature that is a term");
