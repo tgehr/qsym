@@ -86,6 +86,9 @@ private Case[] cases(){
 		Case("BoundRatio","λ(q:ℝ).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(k)","λ(q:ℝ). λ(k:ℕ). q^k"),
 		Case("BoundAtFive","λ(q:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(5)","λ(q:ℝ). q^5"),
 		Case("BoundAffine","λ(q:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else q*f(n sub 1)+1","λ(q:ℝ). λ(n:ℕ). get(((((q,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+		// The components of a vector parameter are opened the same way.
+		Case("BoundComponents","λ(p:ℕ^2).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then get(p,1) else get(p,0)*f(n sub 1)","λ(p:ℕ^2). λ(n:ℕ). (get(p,1))·(get(p,0))^n"),
+		Case("BoundComponentRatio","λ(p:ℝ^2).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else get(p,0)*f(n sub 1))(k)","λ(p:ℝ^2). λ(k:ℕ). (get(p,0))^k"),
 		Case("BoundSeeds","λ(u:ℕ).λ(w:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then (if n=0 then u else w) else f(n sub 1)+f(n sub 2)","λ(u:ℕ). λ(w:ℕ). λ(n:ℕ). get(((((0,1,0),(1,1,0),(0,0,1))^n)@(u,w,1)),0)")
 	];
 }
