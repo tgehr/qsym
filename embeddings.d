@@ -156,17 +156,27 @@ package final class Embeddings{
 	/// The embedding of a sum of a lesser sort as the sum of the embeddings
 	/// of its summands, through a chain of embeddings: the reverse of what
 	/// `narrow` does for a whole sum, for one that is a summand of a sum that
-	/// does not descend as a whole.
+	/// does not descend as a whole. A multiple of such a sum by a number is
+	/// the product of the embeddings, so that the number goes to the
+	/// summands where the sum is: `x-(n+m)` is `x-n-m`, as `x-(y+z)` is.
 	Proof spread(Term t,uint ctx,uint depth=0){
 		if(depth>=128) throw new Limit;
 		if(!conversion(a.view(t))) return d.refl(t,ctx);
 		budget.spend();
 		auto p=d.congr(t,[spread(a.viewChild(t,0),ctx,depth+1)],ctx);
 		auto u=a.view(p.after),child=a.viewChild(p.after,0),v=a.view(child);
-		if(v.op!=Op.add&&!(v.op==Op.builtin&&(v.value==Builtin.addN||v.value==Builtin.addZ||v.value==Builtin.addQ))) return p;
+		bool sum(Node w){ return w.op==Op.add||w.op==Op.builtin&&(w.value==Builtin.addN||w.value==Builtin.addZ||w.value==Builtin.addQ); }
+		bool product=v.op==Op.mul||v.op==Op.builtin&&(v.value==Builtin.mulN||v.value==Builtin.mulZ||v.value==Builtin.mulQ);
+		if(product){
+			// One factor a number, the other a sum, each below embeddings or not.
+			auto x=a.viewChild(child,0),y=a.viewChild(child,1);
+			bool number(Term w){ return a.isNumber(source(w)); }
+			if(number(x)==number(y)||!sum(a.view(source(number(x)?y:x)))) return p;
+		}else if(!sum(v)) return p;
 		Law selected;
 		static foreach(pair;["NZ","ZQ","QR","RC"])
-			if(cast(Builtin)u.value==__traits(getMember,Builtin,"cast"~pair)) selected=__traits(getMember,Law,"sum_expand_"~pair~"_add");
+			if(cast(Builtin)u.value==__traits(getMember,Builtin,"cast"~pair))
+				selected=product?__traits(getMember,Law,"sum_expand_"~pair~"_mul"):__traits(getMember,Law,"sum_expand_"~pair~"_add");
 		auto step=d.rule(instantiate(a,selected,[a.viewChild(child,0),a.viewChild(child,1)]),[],ctx);
 		if(step.before!=p.after) return p;
 		auto parts=d.congr(step.after,[spread(a.viewChild(step.after,0),ctx,depth+1),spread(a.viewChild(step.after,1),ctx,depth+1)],ctx);
