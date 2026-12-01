@@ -357,8 +357,8 @@ private struct CountedPiece {
 private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPiece[] map; }
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
-private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; }
+private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -8238,6 +8238,7 @@ final class Bindings{
 		if(answer==BoundTerm.init) answer=solveIndexedRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveCFiniteRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveDivideRecurrence(fn,solution);
+		if(answer==BoundTerm.init) answer=solveProductRecurrence(fn,solution);
 		return answer;
 	}
 	private BoundTerm solveRecurrence(BoundTerm t,out RecurrenceSolution solution){
@@ -8557,6 +8558,216 @@ final class Bindings{
 		}else output=inheritHint(at(n.a),lambda(bin(Builtin.addN,initial,finiteSum(lambda(summand),l))));
 		solution=RecurrenceSolution(t.id,output.id,base,tail);solution.divide=true;solution.mixed=mixed;solution.radix=radix;solution.inclusive=inclusive;solution.left=reverse;
 		solution.variable=variableIndex;solution.facts=facts;solution.divideExpressions=expressions;solution.cfRoot=root;solution.seedFunction=seedFn.id;solution.tollFunction=tollFn.id;return output;
+	}
+	// A first-order product f(n)=R(n)·f(n-1) from f(0), for a rational
+	// function R whose numerator and denominator have rational roots that
+	// pair off at integer distances. Each pair telescopes to finitely many
+	// linear factors, so f is a power times a rational function of n.
+	// Propose that closed form and certify its start and its successor
+	// equation as scalar identities.
+	private BoundTerm solveProductRecurrence(BoundTerm t,out RecurrenceSolution solution){
+		import std.algorithm:sortRange=sort;
+		auto n=node(t),ty=pool.view(type(t));
+		if(ty.fields[0]!=scalarType(Sort.natural)||nodes[n.a].op!=BoundOp.lambda) return BoundTerm.init;
+		Sort sort; bool field;
+		foreach(s;[Sort.rational,Sort.real_,Sort.complex]) if(ty.fields[1]==scalarType(s)){ sort=s; field=true; }
+		if(!field) return BoundTerm.init;
+		uint test,yes,no; bool reverse;
+		if(!recurrenceBranches(nodes[n.a].a,test,yes,no,reverse)||depends(at(test),1)||depends(at(yes),1)==depends(at(no),1)) return BoundTerm.init;
+		bool recursiveYes=depends(at(yes),1); auto base=recursiveYes?no:yes,tail=recursiveYes?yes:no;
+		bool variableAt(uint id,uint k){ auto q=nodes[id]; return q.op==BoundOp.variable&&q.data==k; }
+		bool previous(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.apply||!variableAt(q.a,1)) return false;
+			auto arg=nodes[q.b]; if(arg.op!=BoundOp.primitive||arg.b==uint.max) return false;
+			auto f=arena.view(arena.at(arg.data)),amount=nodes[arg.b];
+			return f.op==Op.builtin&&f.value==Builtin.subN&&variableAt(arg.a,0)&&amount.op==BoundOp.scalar&&
+				arena.isNumber(arena.at(amount.data))&&arena.number(arena.at(amount.data)).one;
+		}
+		auto times_=arena.view(scalarOperator(ty.fields[1],TensorOp.mul));
+		bool product(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
+			auto k=arena.view(arena.at(q.data)); return k.op==times_.op&&k.value==times_.value;
+		}
+		// The call is a leaf of a product whose other factors do not read
+		// the recursion.
+		uint call=uint.max; uint[] factors;
+		for(auto id=tail;;){
+			if(previous(id)){ call=id; break; }
+			if(!product(id)||factors.length>=8) return BoundTerm.init;
+			auto q=nodes[id]; bool left=depends(at(q.a),1);
+			if(left==depends(at(q.b),1)) return BoundTerm.init;
+			factors~=left?q.b:q.a; id=left?q.a:q.b;
+		}
+		if(!factors.length) return BoundTerm.init;
+		auto index=freshScalarIndex(t.id),argument=arena.variable(Sort.natural,index);
+		// Coefficient lists, lowest degree first.
+		Number[] trim(Number[] p){ while(p.length>1&&p[$-1].zero) p=p[0..$-1]; return p; }
+		Number[] plus(Number[] p,Number[] q){
+			auto r=new Number[p.length>q.length?p.length:q.length];
+			foreach(i,ref x;r) x=(i<p.length?p[i]:Number(0))+(i<q.length?q[i]:Number(0));
+			return trim(r);
+		}
+		Number[] times(Number[] p,Number[] q){
+			auto r=new Number[p.length+q.length-1]; foreach(ref x;r) x=Number(0);
+			foreach(i,x;p) foreach(j,y;q) r[i+j]=r[i+j]+x*y;
+			return trim(r);
+		}
+		bool rational(Term u,out Number[] num,out Number[] den,uint depth=0){
+			if(depth>32) return false;
+			num=[Number(1)]; den=[Number(1)];
+			if(u==argument){ num=[Number(0),Number(1)]; return true; }
+			if(arena.isNumber(u)){ num=[arena.number(u)]; return true; }
+			auto q=arena.view(u); Number[] a,b;
+			if(q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC) return rational(arena.viewChild(u,0),num,den,depth+1);
+			bool sum=q.op==Op.add||q.op==Op.builtin&&(q.value==Builtin.addN||q.value==Builtin.addZ||q.value==Builtin.addQ);
+			if(sum||q.op==Op.mul||q.op==Op.builtin&&(q.value==Builtin.mulN||q.value==Builtin.mulZ||q.value==Builtin.mulQ)){
+				if(sum) num=[Number(0)];
+				foreach(i;0..q.arity){
+					if(!rational(arena.viewChild(u,i),a,b,depth+1)) return false;
+					num=sum?plus(times(num,b),times(a,den)):times(num,a); den=times(den,b);
+					if(num.length>17||den.length>17) return false;
+				}
+				return true;
+			}
+			if(q.op==Op.inv||q.op==Op.builtin&&q.value==Builtin.invQ){
+				if(!rational(arena.viewChild(u,0),a,b,depth+1)||a.length==1&&a[0].zero) return false;
+				num=b; den=a; return true;
+			}
+			ulong power;
+			if(q.op==Op.pow) power=q.value;
+			else if(q.op==Op.builtin&&q.value>=Builtin.powNN&&q.value<=Builtin.powCN){
+				auto e=arena.viewChild(u,1); if(!arena.isNumber(e)) return false;
+				auto r=arena.number(e).re; if(!r.small||r.integer<0) return false; power=cast(ulong)r.integer;
+			}else return false;
+			if(power>16||!rational(arena.viewChild(u,0),a,b,depth+1)) return false;
+			num=[Number(1)]; den=[Number(1)];
+			foreach(i;0..power){ num=times(num,a); den=times(den,b); if(num.length>17||den.length>17) return false; }
+			return true;
+		}
+		Number[] num=[Number(1)],den=[Number(1)];
+		foreach(f;factors){
+			auto u=scalarBody(at(f),argument); Number[] a,b;
+			if(u==Term.init||!rational(u,a,b)) return BoundTerm.init;
+			num=times(num,a); den=times(den,b);
+			if(num.length>17||den.length>17) return BoundTerm.init;
+		}
+		if(num.length==1&&num[0].zero) return BoundTerm.init;
+		auto ratio=num[$-1]/den[$-1];
+		Rational[] roots(Number[] p,out bool complete){
+			auto lead=p[$-1]; p=p.dup; foreach(ref x;p) x=x/lead;
+			Rational[] r;
+			for(Number root;p.length>1&&chainRationalRoot(p,root);){ r~=root.re; p=chainDeflate(p,root); }
+			complete=p.length==1; return r;
+		}
+		bool split,splitBelow; auto tops=roots(num,split),bottoms=roots(den,splitBelow);
+		if(!split||!splitBelow) return BoundTerm.init;
+		// Pair the roots a above with the roots b below in the same class
+		// modulo the integers; in sorted order the pairs leave the fewest
+		// factors. Up to its value at zero, a pair with a-b=d>0 telescopes
+		// to 1/((n-a+1)⋯(n-a+d)) and one with d<0 to (n-a)⋯(n-a+d+1).
+		Rational[] upper,lower; auto taken=new bool[bottoms.length],seen=new bool[tops.length];
+		foreach(i,a;tops) if(!seen[i]){
+			Rational[] xs,ys;
+			foreach(k,c;tops) if(!seen[k]&&(c-a).integral){ xs~=c; seen[k]=true; }
+			foreach(k,c;bottoms) if(!taken[k]&&(c-a).integral){ ys~=c; taken[k]=true; }
+			if(xs.length!=ys.length) return BoundTerm.init;
+			sortRange(xs); sortRange(ys);
+			foreach(k;0..xs.length){
+				auto gap=xs[k]-ys[k]; if(!gap.small||gap.integer>16||gap.integer< -16) return BoundTerm.init;
+				foreach(s;1..gap.integer+1) lower~=xs[k]-Rational(s);
+				foreach(s;0..-gap.integer) upper~=xs[k]+Rational(s);
+			}
+		}
+		foreach(k;taken) if(!k) return BoundTerm.init;
+		if(upper.length+lower.length>16) return BoundTerm.init;
+		// A pole of the closed form at a natural index, or a zero at the
+		// start, leaves it without the value of the product there.
+		foreach(r;lower) if(r.integral&&r>=Rational(0)) return BoundTerm.init;
+		foreach(r;upper) if(r.zero) return BoundTerm.init;
+		auto scale=Number(1); foreach(r;lower) scale=scale*Number(-r); foreach(r;upper) scale=scale/Number(-r);
+		auto options=Options(DensityMode.preserve,true);
+		RecurrenceFact[] facts;
+		bool decide(uint id,uint point,Term value,out Term output,bool record=true){
+			auto input=scalarBody(at(id),value); if(input==Term.init) return false;
+			auto d=simplifyDomain(arena,input,[],options); if(d.exhausted||d.output!=arena.boolean(true)) return false;
+			auto v=simplify(arena,input,options); if(v.exhausted) return false;
+			output=v.output; if(record) facts~=RecurrenceFact(id,point,input,d,v); return true;
+		}
+		auto zero=arena.natural_(0),succ=arena.call(Builtin.addN,[argument,arena.natural_(1)]);
+		Term first,later,start;
+		if(!decide(test,0,zero,first)||first!=arena.boolean(!recursiveYes)) return BoundTerm.init;
+		if(!decide(test,uint.max,succ,later)||later!=arena.boolean(recursiveYes)) return BoundTerm.init;
+		if(!decide(base,0,zero,start,false)) return BoundTerm.init;
+		// Each factor of the denominator separately: its root is off the
+		// naturals, so its test holds at every index.
+		auto x=arena.castTo(argument,sort);
+		Term linear(Rational root){ return root.zero?x:arena.add(x,arena.number(Number(-root),sort),true); }
+		// The polynomial part expanded, scaled to its value at zero.
+		auto polynomial=[scale];
+		foreach(r;upper) polynomial=times(polynomial,[Number(-r),Number(1)]);
+		Term expanded;
+		foreach_reverse(k,c;polynomial) if(!c.zero){
+			auto monomial=k==0?arena.number(c,sort):k==1?x:arena.pow(x,cast(uint)k);
+			if(k&&!c.one) monomial=arena.mul(arena.number(c,sort),monomial,true);
+			expanded=expanded==Term.init?monomial:arena.add(expanded,monomial,true);
+		}
+		auto form=arena.castTo(start,sort);
+		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,expanded,true);
+		if(!ratio.one) form=arena.mul(form,arena.call(sort==Sort.rational?Builtin.powQN:sort==Sort.real_?Builtin.powRN:Builtin.powCN,[arena.number(ratio,sort),argument]),true);
+		sortRange!"a>b"(lower);
+		foreach(r;lower) form=arena.mul(form,arena.inv(linear(r)),true);
+		Term at_(Term u,Term v){
+			if(u==argument) return v;
+			auto q=arena.view(u); if(!q.arity) return u;
+			Term[] args; foreach(i;0..q.arity) args~=at_(arena.viewChild(u,i),v);
+			return arena.viewRebuild(u,args,true);
+		}
+		// The tail at n+1, reading the candidate at n in place of the call.
+		Term step(uint id){
+			if(id==call) return form;
+			auto q=nodes[id]; Term[] args;
+			foreach(c;[q.a,q.b]) args~=depends(at(c),1)?step(c):scalarBody(at(c),succ);
+			return arena.viewRebuild(arena.at(q.data),args,true);
+		}
+		auto minus=arena.number(Number(-1),sort),opts=options;
+		opts.expandPowers=true; opts.expandScalarEmbeddings=true; opts.maxRewrites=2048; opts.maxAlgebraWork=32768;
+		// The start is a closed identity, checked in ℝ for ℚ.
+		auto initial=scalarBody(at(base),zero);
+		if(initial==Term.init) return BoundTerm.init;
+		auto closed=arena.add(at_(form,zero),arena.mul(minus,initial,true),true);
+		if(sort==Sort.rational) closed=arena.castTo(closed,Sort.real_);
+		auto startDomain=simplifyDomain(arena,closed,[],opts),startValue=simplify(arena,closed,opts);
+		if(startDomain.exhausted||startValue.exhausted||startDomain.output!=arena.boolean(true)||
+			!arena.isNumber(startValue.output)||!arena.number(startValue.output).zero) return BoundTerm.init;
+		facts~=RecurrenceFact(uint.max,0,closed,startDomain,startValue);
+		// The successor equation is an identity of rational functions where
+		// every denominator is nonzero: mask it by the test of each distinct
+		// denominator, which holds at every index.
+		auto difference=arena.add(step(tail),arena.mul(minus,at_(form,succ),true),true);
+		Term condition; Number[][] denominators;
+		foreach(id;arena.viewPostorder(difference)){
+			auto u=arena.at(id),q=arena.view(u);
+			if(q.op!=Op.inv&&!(q.op==Op.builtin&&q.value==Builtin.invQ)) continue;
+			Number[] a,b; if(!rational(arena.viewChild(u,0),a,b)||b.length!=1) return BoundTerm.init;
+			auto lead=a[$-1]; foreach(ref c;a) c=c/lead;
+			bool known; foreach(p;denominators) known|=p==a;
+			if(known) continue;
+			if(denominators.length>=6) return BoundTerm.init;
+			denominators~=a; auto test_=arena.nonzero(arena.viewChild(u,0));
+			condition=condition==Term.init?test_:arena.and_(condition,test_);
+		}
+		auto checked=difference;
+		if(condition!=Term.init){
+			auto d=simplifyDomain(arena,condition,[],opts),v=simplify(arena,condition,opts);
+			if(d.exhausted||v.exhausted||d.output!=arena.boolean(true)||v.output!=arena.boolean(true)) return BoundTerm.init;
+			facts~=RecurrenceFact(uint.max,uint.max-1,condition,d,v); checked=arena.mask(condition,difference);
+		}
+		Term[] cases; if(!rationalIdentityZero(arena,checked,cases)) return BoundTerm.init;
+		facts~=RecurrenceFact(uint.max,uint.max,checked,Result.init,Result.init,true,cases);
+		auto inner=push(context(t),ty.fields[0]);
+		auto output=inheritHint(at(n.a),lambda(restoreBody(form,inner,argument)));
+		solution=RecurrenceSolution(t.id,output.id,base,tail); solution.product=true; solution.variable=index; solution.facts=facts;
+		solution.productCall=call; solution.productForm=form; return output;
 	}
 
 	// Compile total C-finite forcing compositionally. The state cap bounds
@@ -22111,6 +22322,10 @@ final class Bindings{
 			}
 		}
 		foreach(i,s;result.solutions) foreach(j,f;s.facts){
+			if(f.rational){
+				code~=replace(replace(exportRationalZeroLean(arena,f.input,f.conditions),leanExportHeader,""),"QSym.RationalCertificate","QSym.Linear"~to!string(i)~"_"~to!string(j));
+				continue;
+			}
 			auto prefix="QSym.Linear"~to!string(i)~"_"~to!string(j),part=replace(exportDomainLean(arena,f.input,f.domain,ScalarClaims.refinement),leanExportHeader,"");
 			part=replace(part,"QSym.Certificate",prefix~".Certificate");
 			code~=replace(part,"QSym.DomainCertificate",prefix~".DomainCertificate");
@@ -22747,7 +22962,7 @@ final class Bindings{
 			if(m.value!=Term.init) scalarNodes~=arena.viewPostorder(m.value);
 			foreach(t;m.matrix~m.initial~m.output) scalarNodes~=arena.viewPostorder(t);
 		}
-		foreach(s;result.solutions) foreach(f;s.facts){ scalarNodes~=arena.viewPostorder(f.input); scalarNodes~=arena.viewPostorder(arena.castTo(f.value.output,arena.sort(f.input))); }
+		foreach(s;result.solutions) foreach(f;s.facts){ scalarNodes~=arena.viewPostorder(f.input); if(!f.rational) scalarNodes~=arena.viewPostorder(arena.castTo(f.value.output,arena.sort(f.input))); }
 		foreach(s;result.spectra){
 			foreach(fs;[s.parameters,s.checks]) foreach(f;fs){
 				scalarNodes~=arena.viewPostorder(f.input);
@@ -23031,6 +23246,82 @@ final class Bindings{
 					auto forcing="(fun (x : Option ℕ) => "~name(s.delta)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x "~emptyEnv~"))";
 					auto hp="(fun g x => ("~programProof(nodes[n.a].a)~").symm)";
 					code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (Summation.solve_prefix "~add~" "~ha~" (rec"~id~dimArg~" γ ξ ρ) "~(s.left?"true":"false")~" "~base~" "~forcing~" "~hp~"))\n";
+					continue;
+				}
+				if(s.product){
+					auto leaf=pool.view(type(at(s.source))).fields[1],sort=elementSort(leaf),body=nodes[n.a].a,form=nodes[s.target].a;
+					auto add=tensorOperation(leaf,TensorOp.add),mul=tensorOperation(leaf,TensorOp.mul);
+					auto ha=sort==Sort.rational?"AffineRecurrence.addQ":"rfl",hm=sort==Sort.rational?"AffineRecurrence.mulQ":"rfl";
+					auto minus="(n"~to!string(arena.number(Number(-1),sort).id)~".eval ξ)";
+					auto hn=sort==Sort.rational?"(congrArg some (div_one (-1 : ℚ)))":sort==Sort.real_?"Spectral.minusR":"Spectral.minusC";
+					auto eta="({ ξ with natural := fun i => if i = "~to!string(s.variable)~" then x else ξ.natural i })";
+					string at_(string x){ return "(Binding.Env.cons (a := .scalar .natural) (some "~x~") ρ)"; }
+					// Binding values as scalar terms: at the start (0), at the
+					// current index (1), and at its successor (uint.max).
+					string specialized(uint q,uint index){
+						auto z=nodes[q]; if(z.op==BoundOp.scalar) return "rfl";
+						if(z.op==BoundOp.variable) return index==uint.max?"(AffineRecurrence.apply2_some Functions.addN x 1 True.intro).symm":"rfl";
+						auto a=specialized(z.a,index),op=valueOperation(z);
+						return z.b==uint.max?"(congrArg "~op~" "~a~")":"(congrArg₂ "~op~" "~a~" "~specialized(z.b,index)~")";
+					}
+					string certified(size_t j,string e){
+						auto p="QSym.Linear"~to!string(si)~"_"~to!string(j);
+						return "(LinearRecurrence.known ("~p~".DomainCertificate.domain_correct "~e~") ("~p~".ValueCertificate.refinement "~e~"))";
+					}
+					string fact(uint q,uint index){
+						foreach(j,f;s.facts) if(f.node==q&&f.index==index){
+							auto e=index==uint.max?eta:"ξ",rho=replace(env,"(some x)","(some ("~(index==uint.max?"x+1":"0")~"))");
+							return "(Eq.trans (show "~name(q)~".eval ξ "~rho~" = n"~to!string(f.input.id)~".eval "~e~" from "~specialized(q,index)~") "~certified(j,e)~")";
+						}
+						assert(0,"missing product fact");
+					}
+					// The difference of the two sides of a checked identity: at the
+					// start in ℝ, and at the successor under the test of its
+					// denominators.
+					Term difference(uint index){
+						foreach(f;s.facts) if(f.node==uint.max&&f.index==index){
+							auto q=arena.view(f.input);
+							return q.op==Op.mask||q.op==Op.builtin&&q.value==Builtin.castQR?arena.viewChild(f.input,q.op==Op.mask?1:0):f.input;
+						}
+						assert(0,"missing product check");
+					}
+					string check(uint index){
+						foreach(j,f;s.facts) if(f.node==uint.max&&f.index==index){
+							string proof;
+							if(f.rational){
+								proof="(QSym.Linear"~to!string(si)~"_"~to!string(j)~".zero "~eta~")";
+								foreach(k,g;s.facts) if(g.node==uint.max&&g.index==uint.max-1) proof="(ProductRecurrence.unmask _ _ "~certified(k,eta)~" "~proof~")";
+							}else{
+								proof="(Eq.trans "~certified(j,"ξ")~" AffineRecurrence.zero"~(sort==Sort.complex?"C":"R")~")";
+								if(sort==Sort.rational) proof="(Summation.rational_zero_of_real _ "~proof~")";
+							}
+							return "(Spectral.checked_eq "~add~" "~mul~" "~ha~" "~hm~" "~minus~" _ _ "~hn~" "~proof~")";
+						}
+						assert(0,"missing product check");
+					}
+					uint test,yes,no; bool reverse; enforce(recurrenceBranches(body,test,yes,no,reverse),"missing product branch");
+					string select(uint index){
+						bool selected; foreach(f;s.facts) if(f.node==test&&f.index==index) selected=f.value.output==arena.boolean(true);
+						return "(LinearRecurrence."~(reverse?"select_rev":"select")~" "~add~" "~ha~" "~(selected?"true":"false")~" _ _ "~fact(test,index)~")";
+					}
+					string tail(uint q) @safe{
+						if(q==s.productCall){
+							auto current="(show "~name(form)~".eval ξ "~at_("x")~" = n"~to!string(s.productForm.id)~".eval "~eta~" from "~specialized(form,1)~")";
+							return "(Eq.trans (ProductRecurrence.previous g x) (Eq.trans hg "~current~"))";
+						}
+						auto z=nodes[q];
+						auto left=depends(at(z.a),1)?tail(z.a):specialized(z.a,uint.max),right=depends(at(z.b),1)?tail(z.b):specialized(z.b,uint.max);
+						return "(congrArg₂ "~valueOperation(z)~" "~left~" "~right~")";
+					}
+					auto start=difference(0),next=difference(uint.max);
+					auto initial=arena.viewChild(arena.viewChild(start,1),1),successor=arena.viewChild(arena.viewChild(next,1),1);
+					auto from="(show "~name(s.base)~".eval ξ "~replace(env,"(some x)","(some (0))")~" = n"~to!string(initial.id)~".eval ξ from "~specialized(s.base,0)~")";
+					auto zero="(show "~name(form)~".eval ξ "~at_("0")~" = n"~to!string(arena.viewChild(start,0).id)~".eval ξ from "~specialized(form,0)~")";
+					auto after="(show "~name(form)~".eval ξ "~at_("(x+1)")~" = n"~to!string(successor.id)~".eval "~eta~" from "~specialized(form,uint.max)~")";
+					auto h0="(fun g => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(0)~" (Eq.trans "~from~" (Eq.trans "~check(0)~".symm "~zero~".symm))))";
+					auto hs="(fun g x hg => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(uint.max)~" (Eq.trans "~tail(s.delta)~" (Eq.trans "~check(uint.max)~" "~after~".symm))))";
+					auto k="(fun (x : ℕ) => "~name(form)~".eval ξ "~at_("x")~")";
+					code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (ProductRecurrence.solve_tail (rec"~id~dimArg~" γ ξ ρ) "~k~" "~h0~" "~hs~"))\n";
 					continue;
 				}
 				if(s.affine||s.order||s.width||s.indexed||s.cfinite||s.divide){
