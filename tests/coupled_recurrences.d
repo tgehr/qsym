@@ -60,13 +60,16 @@ int main(string[] args){
   }
  }
  // Exercise the Jordan formula independently of recurrence recognition,
- // including nonunit, negative, zero and complex eigenvalues.
+ // including nonunit, negative, zero and complex eigenvalues, and matrices
+ // that are not triangular, with a double root beside a simple one.
  foreach(k, source;[
   "λ(n:ℕ).((3,2,1),(0,2,4),(0,0,2))^n@(1,2,3)",
   "λ(n:ℕ).(((2:ℤ),-1,3),(0,-1,2),(0,0,-1))^n@(-2,1,3)",
   "λ(n:ℕ).(((1/3:ℚ),2,1),(0,1/2,1),(0,0,1/2))^n@(1,2,3)",
   "λ(n:ℕ).(((0:ℝ),1,2),(0,1,3),(0,0,1))^n@(1,2,3)",
-  "λ(n:ℕ).((2*ⅈ,1,2),(0,ⅈ,3),(0,0,ⅈ))^n@(1,2,3)"
+  "λ(n:ℕ).((2*ⅈ,1,2),(0,ⅈ,3),(0,0,ⅈ))^n@(1,2,3)",
+  "λ(n:ℕ).(((0:ℝ),1,0),(1,0,1),(0,0,1))^n@(0,1,1)",
+  "λ(n:ℕ).(((0:ℚ),1,0),(0,1,1),(0,0,1))^n@(0,1,2)"
  ]){
   auto owner=Session.open();FunctionSyntax s;auto r=s.run(owner.arena,source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
   enforce(!r.exhausted&&text.indexOf("@")<0,"Jordan formula "~to!string(k)~": "~text);

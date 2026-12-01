@@ -376,7 +376,7 @@ private struct DomainRank{
 	ulong offset; uint shifted=uint.max;
 }
 private struct SpectralFact{ Term input; Result domain,value; }
-private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan; Term[] roots,components; Number pivot; }
+private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan,chain; Term[] roots,components; Number pivot,twin; }
 struct BindingResult{
 	BoundTerm input,output;
 	bool exhausted;
@@ -9076,10 +9076,18 @@ final class Bindings{
 						if(!solution.jordan){
 							// A rational root ρ of the characteristic polynomial, zero where
 							// the matrix is singular, leaves the quadratic λ²-(t-ρ)λ+p-ρ(t-ρ)
-							// of the other two roots. All three must be distinct.
+							// of the other two roots.
 							if(!determinant.zero&&!rationalCubicRoot(trace,pairs,determinant,solution.pivot)) return BoundTerm.init;
 							auto rest=trace-solution.pivot,product=pairs-solution.pivot*rest,rho=solution.pivot;
-							if((rest*rest-Number(4)*product).zero||(rho*rho-rest*rho+product).zero) return BoundTerm.init;
+							auto twice=(rho*rho-rest*rho+product).zero;
+							if((rest*rest-Number(4)*product).zero||twice){
+								// A double root σ≠0 beside a simple one: the seed splits into
+								// an eigenvector and a chain of length two, as for a triangular
+								// matrix.
+								auto sigma=twice?rho:rest/Number(2),other=twice?rest-rho:rho;
+								if(sigma==other||sigma.zero) return BoundTerm.init;
+								solution.jordan=solution.chain=true; solution.pivot=other; solution.twin=sigma;
+							}
 						}
 						// Literal inputs bound coefficient normalization; every candidate is certified below.
 						foreach(v;solution.vector){ Number number; if(!literalNumber(v,number)) return BoundTerm.init; }
@@ -9130,10 +9138,21 @@ final class Bindings{
 			// For [a b c; 0 r d; 0 0 r], split the seed into an a-eigenvector
 			// and a length-two r-chain. Check all identities before using them.
 			Number[] a,v; foreach(term;solution.matrix){ Number x; literalNumber(term,x); a~=x; } foreach(term;solution.vector){ Number x; literalNumber(term,x); v~=x; }
-			auto alpha=a[1]/(a[0]-a[4]),beta=(a[2]+alpha*a[5])/(a[0]-a[4]);
-			auto u=v[0]+alpha*v[1]+beta*v[2],d=a[5]*v[2];
-			foreach(x;[a[0],a[4],a[4]]) solution.roots~=arena.number(x,sort);
-			foreach(x;[u,Number(0),Number(0),v[0]-u,v[1],v[2],-alpha*d,d,Number(0)]) solution.components~=arena.number(x,sort);
+			if(solution.chain){
+				// Otherwise the part along the simple root ρ is (M-σ)²x/(ρ-σ)² and
+				// the rest is the chain, with (M-σ) of it as its second link.
+				auto rho=solution.pivot,sigma=solution.twin;
+				Number[] shifted(Number[] x){ Number[] y; foreach(i;0..3){ auto c=Number(0); foreach(j;0..3) c=c+(i==j?a[i*3+j]-sigma:a[i*3+j])*x[j]; y~=c; } return y; }
+				auto image=shifted(shifted(v)),scale=(rho-sigma)*(rho-sigma); Number[] eigen,chain;
+				foreach(i;0..3){ eigen~=image[i]/scale; chain~=v[i]-eigen[i]; }
+				foreach(x;[rho,sigma,sigma]) solution.roots~=arena.number(x,sort);
+				foreach(x;eigen~chain~shifted(chain)) solution.components~=arena.number(x,sort);
+			}else{
+				auto alpha=a[1]/(a[0]-a[4]),beta=(a[2]+alpha*a[5])/(a[0]-a[4]);
+				auto u=v[0]+alpha*v[1]+beta*v[2],d=a[5]*v[2];
+				foreach(x;[a[0],a[4],a[4]]) solution.roots~=arena.number(x,sort);
+				foreach(x;[u,Number(0),Number(0),v[0]-u,v[1],v[2],-alpha*d,d,Number(0)]) solution.components~=arena.number(x,sort);
+			}
 			solution.minus=neg;
 			foreach(x;solution.roots~solution.components~[neg]) if(!parameter(x)) return BoundTerm.init;
 			foreach(i;0..3) if(!check(difference(arena.add(solution.components[i],solution.components[3+i],true),solution.vector[i]),true)) return BoundTerm.init;
