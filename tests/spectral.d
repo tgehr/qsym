@@ -31,6 +31,9 @@ private Case[] cases(){ return [
 	Case("ComplexSeeds","λ(n:ℕ).(((0:ℂ),-1),(1,0))^n@(x,y)","","x:ℂ,y:ℂ"),
 	Case("RealSeeds","λ(n:ℕ).(((0:ℝ),1),(1,1))^n@(x+1,y*2)","","x:ℝ,y:ℝ"),
 	Case("Block","λ(n:ℕ).(((0:ℝ),1,0),(1,1,0),(0,0,3))^n@(0,1,2)",""),
+	// A rational root of the characteristic polynomial splits off the
+	// quadratic of the other two roots.
+	Case("RationalRoot","λ(n:ℕ).(((0:ℝ),1,1),(1,1,0),(0,0,1))^n@(0,1,1)",""),
 	Case("ZeroEigenvalue","λ(n:ℕ).(((0:ℝ),1),(0,2))^n@(3,4)",""),
 	Case("ZeroEigenvalueZero","(λ(n:ℕ).(((0:ℝ),1),(0,2))^n@(3,4))(0)","((3:ℝ),(4:ℝ))","",false),
 	Case("ZeroEigenvalueOne","(λ(n:ℕ).(((0:ℝ),1),(0,2))^n@(3,4))(1)","((4:ℝ),(8:ℝ))","",false),
@@ -100,7 +103,7 @@ private void run(string directory=""){
 		"λ(n:ℕ).(((0:ℚ),1),(1,1))^n@(0,1)",
 		"λ(n:ℕ).(((1/0:ℝ),0),(0,1))^n@(1,1)",
 		"λ(n:ℕ).(((1:ℝ),0),(0,1))^n@(1,1/0)",
-		"λ(n:ℕ).(((0:ℝ),1,1),(1,1,0),(0,0,1))^n@(0,1,1)"]){
+		"λ(n:ℕ).(((0:ℝ),1,0),(0,0,1),(1,1,1))^n@(0,1,2)"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.exportCertificate(owner.arena,r).indexOf("theorem spectral")<0,"unsupported spectrum replaced: "~source);
 	}
