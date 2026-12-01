@@ -358,7 +358,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -9112,6 +9112,87 @@ final class Bindings{
 			return true;
 		}
 		return successor(a.climb);
+	}
+	// A recursion with Boolean values read through the indicators of its
+	// values, a recursion with values in ℝ. Negation becomes 1-x, a
+	// conjunction or a disjunction with a test that does not read the
+	// recursion becomes a mask, and a choice by such a test the sum of two
+	// masks. Other rows that read the recursion are not translated.
+	private enum IndicatorRow{ call, not, and, or, choiceLeft, choiceRight }
+	private bool indicatorRow(uint id,out IndicatorRow row){
+		auto q=nodes[id];
+		if(q.op==BoundOp.apply){
+			row=IndicatorRow.call;
+			return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&!depends(at(q.b),1);
+		}
+		if(q.op!=BoundOp.primitive) return false;
+		auto op=arena.view(arena.at(q.data)).op;
+		if(op==Op.not_){ row=IndicatorRow.not; return true; }
+		if(op==Op.and_&&!depends(at(q.a),1)){ row=IndicatorRow.and; return true; }
+		if(op!=Op.or_) return false;
+		if(primitiveOp(q.a,Op.and_)&&primitiveOp(q.b,Op.and_)){
+			auto x=nodes[q.a],y=nodes[q.b];
+			if(primitiveOp(y.a,Op.not_)&&nodes[y.a].a==x.a&&!depends(at(x.a),1)){
+				bool left=depends(at(x.b),1),right=depends(at(y.b),1);
+				// Both rows reading the recursion give coefficients that change
+				// with the state, which no solver of the indicator takes.
+				if(left!=right){ row=right?IndicatorRow.choiceLeft:IndicatorRow.choiceRight; return true; }
+			}
+		}
+		if(!depends(at(q.a),1)){ row=IndicatorRow.or; return true; }
+		return false;
+	}
+	private BoundTerm indicatorRecursion(BoundTerm t,out RecurrenceSolution solution){
+		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
+		auto fn=at(n.a),fv=pool.view(type(fn)); Sort state;
+		if(fv.fields[1]!=scalarType(Sort.boolean)||!pool.scalarSort(fv.fields[0],state)) return BoundTerm.init;
+		auto body=at(node(fn).a),reals=scalarType(Sort.real_);
+		auto inner=push(push(context(t),pool.function_(fv.fields[0],reals)),fv.fields[0]);
+		BoundTerm[] values=[variable(inner,0),lambda(bottom(push(inner,fv.fields[0]),scalarType(Sort.boolean)))];
+		foreach(i;2..contexts[inner.index].length) values~=variable(inner,cast(uint)i);
+		// The leaves do not read the recursion: they move to the context of
+		// the indicator, where the recursive function has values in ℝ.
+		BoundTerm move(uint id){ return substitute(at(id),inner,values); }
+		auto one=scalar(inner,arena.real_(1)),minus=scalar(inner,arena.real_(-1));
+		auto add=scalarOperator(reals,TensorOp.add),mul=scalarOperator(reals,TensorOp.mul);
+		auto mask=arena.mask(arena.boolean(true),arena.real_(0)),negation=arena.not_(arena.boolean(true));
+		BoundTerm masked(BoundTerm p,BoundTerm v){ return primitive(mask,[p,v]); }
+		BoundTerm sum(BoundTerm a,BoundTerm b){ return primitive(add,[a,b]); }
+		bool translated(uint id){
+			IndicatorRow row; if(!indicatorRow(id,row)) return false;
+			auto q=nodes[id];
+			final switch(row){
+				case IndicatorRow.call: return true;
+				case IndicatorRow.not: return translated(q.a);
+				case IndicatorRow.and,IndicatorRow.or: return translated(q.b);
+				case IndicatorRow.choiceLeft: return translated(nodes[q.b].b);
+				case IndicatorRow.choiceRight: return translated(nodes[q.a].b);
+			}
+		}
+		if(!translated(body.id)) return BoundTerm.init;
+		BoundTerm ind(uint id) @safe{
+			IndicatorRow row; enforce(indicatorRow(id,row),"missing indicator row");
+			auto q=nodes[id];
+			final switch(row){
+				case IndicatorRow.call: return apply(variable(inner,1),move(q.b));
+				case IndicatorRow.not: return sum(one,primitive(mul,[minus,ind(q.a)]));
+				case IndicatorRow.and: return masked(move(q.a),ind(q.b));
+				case IndicatorRow.or: return sum(masked(move(q.a),one),masked(primitive(negation,[move(q.a)]),ind(q.b)));
+				case IndicatorRow.choiceLeft,IndicatorRow.choiceRight:{
+					auto x=nodes[q.a],y=nodes[q.b];
+					BoundTerm value(uint v){ return depends(at(v),1)?ind(v):masked(move(v),one); }
+					return sum(masked(move(x.a),value(x.b)),masked(move(y.a),value(y.b)));
+				}
+			}
+		}
+		auto indicator=ind(body.id);
+		BoundTerm countdown;
+		try countdown=fixed(inheritHint(fn,lambda(indicator)));
+		catch(Exception) return BoundTerm.init;
+		auto read=apply(variable(inner,1),variable(inner,0));
+		auto equal=primitive(negation,[primitive(arena.nonzero(arena.real_(0)),[sum(read,minus)])]);
+		auto output=apply(lambda(inheritHint(fn,lambda(equal))),countdown);
+		solution=RecurrenceSolution(t.id,output.id,body.id,indicator.id); solution.indicator=true; return output;
 	}
 	private bool reaches(uint id,uint target){
 		Table!(uint,bool) seen;
@@ -19546,11 +19627,14 @@ final class Bindings{
 					if(next==BoundTerm.init){
 						RecurrenceSolution solution; next=solveScalarRecurrence(at(result.output),solution);
 						if(next==BoundTerm.init){
-							// Reflect a climb only where its countdown is solved.
-							next=reflectAscent(at(result.output),solution);
-							if(next!=BoundTerm.init){
+							// Reflect a climb, or read Boolean values through their
+							// indicators, only where the new recursion is solved.
+							foreach(reflect;[&reflectAscent,&indicatorRecursion]){
+								next=reflect(at(result.output),solution);
+								if(next==BoundTerm.init) continue;
 								auto solved=tryForward(at(node(next).b));
-								if(solved==uint.max||nodes[solved].op!=BoundOp.lambda||containsFixed(solved)) next=BoundTerm.init;
+								if(solved!=uint.max&&nodes[solved].op==BoundOp.lambda&&!containsFixed(solved)) break;
+								next=BoundTerm.init;
 							}
 						}
 						if(next!=BoundTerm.init){ extra=recordSolution(solution); rule=BindingRule.fixedRecurrence; }
@@ -23697,7 +23781,54 @@ final class Bindings{
 				}
 			}
 			// A climb is solved where its countdown, a later node, is defined.
-			foreach(si,s;result.solutions) if(s.ascent?nodes[s.target].b==i:s.source==i){
+			foreach(si,s;result.solutions) if(s.ascent||s.indicator?nodes[s.target].b==i:s.source==i){
+				if(s.indicator){
+					auto pid=to!string(s.source),full=dimArg~" γ ξ ρ",gty=leanType(types[n.type]);
+					auto boolean=nodes[s.source],state=leanType(pool.view(type(at(boolean.a))).fields[0]);
+					auto body=nodes[boolean.a].a,row=nodes[nodes[nodes[s.target].a].a].a;
+					string moved(uint q){ return "(Indicator.moved "~name(q)~" ξ _ _ _)"; }
+					string same(uint q){ return "(Indicator.moved "~name(q)~" ξ _ _ _).symm"; }
+					// The leaves of either program as functions of the state, which
+					// a test that does not read the recursion is given as.
+					auto fty=leanType(type(at(s.source)));
+					string leaf(uint q,bool indicator){
+						return "(fun x => "~name(q)~".eval ξ (Binding.Env.cons (a := "~state~") (some x) (Binding.Env.cons (a := "~(indicator?gty:fty)~
+							") (some (fun (_ : ("~state~" : Binding.Ty).denote) => (none : Option "~(indicator?"ℝ":"Bool")~"))) ρ)))";
+					}
+					// Rows of the Boolean program and of its indicator, from the
+					// translation of each row.
+					string rows(uint p,uint q){
+						IndicatorRow kind; enforce(indicatorRow(p,kind),"missing indicator row");
+						auto z=nodes[p],w=nodes[q];
+						final switch(kind){
+							case IndicatorRow.call: return "(Indicator.call rfl "~same(z.b)~")";
+							case IndicatorRow.not: return "(Indicator.not "~rows(z.a,nodes[w.b].b)~" AffineRecurrence.oneR Spectral.minusR)";
+							case IndicatorRow.and: return "(Indicator.and "~same(z.a)~" "~rows(z.b,w.b)~")";
+							case IndicatorRow.or:
+								return "(Indicator.or (congrArg₂ Value.mask "~moved(z.a)~" AffineRecurrence.oneR) (congrArg Value.not "~moved(z.a)~") "~rows(z.b,nodes[w.b].b)~")";
+							case IndicatorRow.choiceLeft:{
+								auto x=nodes[z.a],y=nodes[z.b],u=nodes[w.a],v=nodes[w.b];
+								return "(Indicator.choice_left (pa := "~leaf(x.a,false)~") (a := "~leaf(x.b,false)~") (npa := "~leaf(y.a,false)~") (ap := "~leaf(z.a,false)~
+									")\n      (pa' := "~leaf(u.a,true)~") (a' := "~leaf(nodes[u.b].a,true)~") (npa' := "~leaf(v.a,true)~") (ma := "~leaf(w.a,true)~
+									")\n      "~same(x.a)~" "~same(x.b)~" rfl rfl rfl rfl AffineRecurrence.oneR "~rows(y.b,v.b)~")";
+							}
+							case IndicatorRow.choiceRight:{
+								auto x=nodes[z.a],y=nodes[z.b],u=nodes[w.a],v=nodes[w.b];
+								return "(Indicator.choice_right (pa := "~leaf(x.a,false)~") (b := "~leaf(y.b,false)~") (npa := "~leaf(y.a,false)~") (bn := "~leaf(z.b,false)~
+									")\n      (pa' := "~leaf(u.a,true)~") (b' := "~leaf(nodes[v.b].a,true)~") (npa' := "~leaf(v.a,true)~") (mb := "~leaf(w.b,true)~
+									")\n      "~same(x.a)~" "~same(y.b)~" rfl rfl rfl rfl AffineRecurrence.oneR "~rows(x.b,u.b)~")";
+							}
+						}
+					}
+					string target(string g){
+						return "(fun (x : ("~state~" : Binding.Ty).denote) => "~name(row)~".eval ξ (Binding.Env.cons (a := "~state~") (some x) (Binding.Env.cons (a := "~gty~") (some "~g~") ρ)))";
+					}
+					code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~args~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n"~
+						"  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (Indicator.solve (rec"~pid~full~") (rec"~to!string(i)~full~")\n    (fun k x => "~
+						rows(body,nodes[nodes[i].a].a)~")\n    _ Spectral.minusR "~target("(FixedPoint.value (rec"~to!string(i)~full~").functional)")~" (fun x => rfl)))\n"~
+						"    (congrArg (fun o => o.bind (fun G => some "~target("G")~")) (fixed"~to!string(i)~full~")).symm)\n";
+					continue;
+				}
 				if(s.ascent){
 					Ascent A; enforce(ascentShape(at(nodes[s.source].a),A),"missing ascent");
 					auto leaf=pool.view(type(at(s.source))).fields[1],sort=elementSort(leaf),op=tensorOperation(leaf,TensorOp.add);
