@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,distributionMassDomain,distributionMassMoved
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,distributionMassDomain,distributionMassMoved
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -8080,6 +8080,92 @@ final class Bindings{
 			auto n=node(t); auto result=t;
 			if(n.op==BoundOp.scalar){
 				if(mentions(arena.at(n.data))) result=restoreBody(arena.at(n.data),context(t),argument,depth);
+			}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
+				auto body=visit(at(n.a),depth+1);
+				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+			}else{
+				BoundTerm[] children; bool changed;
+				foreach(c;[n.a,n.b,n.c]) if(c!=uint.max){ auto child=visit(at(c),depth); changed|=child.id!=c; children~=child; }
+				if(changed) result=rebuild(t,context(t),children);
+			}
+			memo[key]=result.id; return result;
+		}
+		return visit(rename(term,inner,shift),0);
+	}
+	// A binder of a short vector of scalars that its body reads through literal
+	// components only: each component can be opened as a scalar variable.
+	private bool componentBinder(BoundTerm body,out Sort sort,out uint width){
+		auto ty=pool.view(type(variable(context(body),0)));
+		if(ty.kind!=TypeKind.vector||!ty.dimension.constant||ty.length==0||ty.length>4||!pool.scalarSort(ty.fields[0],sort)) return false;
+		width=cast(uint)ty.length; auto limit=width;
+		bool visit(uint id,uint index){
+			if(!depends(at(id),index)) return true;
+			auto q=nodes[id];
+			if(q.op==BoundOp.variable) return false;
+			if(q.op==BoundOp.get&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==index&&nodes[q.b].op==BoundOp.scalar){
+				auto i=arena.at(nodes[q.b].data); if(!arena.isNumber(i)) return false;
+				auto r=arena.number(i).re; return r.small&&r.integer>=0&&r.integer<limit;
+			}
+			auto below=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed?index+1:index;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!visit(c,below)) return false;
+			return true;
+		}
+		return visit(body.id,0);
+	}
+	// Read the components of the tuple of the scalar variables arguments where
+	// the body takes them: the tuple stands for the opened parameter.
+	private BoundTerm projectComponents(BoundTerm term,Term[] arguments){
+		bool opened(uint cons){
+			foreach(_;0..arguments.length){
+				auto q=nodes[cons]; if(q.op!=BoundOp.vectorCons) return false;
+				auto cell=nodes[q.a]; bool known;
+				if(cell.op==BoundOp.scalar) foreach(a;arguments) known|=arena.at(cell.data)==a;
+				if(!known) return false;
+				cons=q.b;
+			}
+			return nodes[cons].op==BoundOp.vectorNil;
+		}
+		uint[uint] memo;
+		BoundTerm visit(BoundTerm t){
+			if(auto known=t.id in memo) return at(*known);
+			auto n=node(t); auto result=t;
+			if(n.op==BoundOp.get&&opened(n.a)&&nodes[n.b].op==BoundOp.scalar&&arena.isNumber(arena.at(nodes[n.b].data))){
+				auto j=arena.number(arena.at(nodes[n.b].data)).re; auto cell=nodes[n.a];
+				if(j.small&&j.integer>=0&&j.integer<arguments.length){
+					foreach(_;0..j.integer) cell=nodes[cell.b];
+					result=at(cell.a);
+				}
+			}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
+				auto body=visit(at(n.a));
+				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+			}else{
+				BoundTerm[] children; bool changed;
+				foreach(c;[n.a,n.b,n.c]) if(c!=uint.max){ auto child=visit(at(c)); changed|=child.id!=c; children~=child; }
+				if(changed) result=rebuild(t,context(t),children);
+			}
+			memo[t.id]=result.id; return result;
+		}
+		return visit(term);
+	}
+	// The body with the components opened as the scalar variables arguments,
+	// closed again over the binder: each variable reads its component.
+	private BoundTerm closeOverComponents(BoundTerm term,Scope inner,Term[] arguments){
+		uint[] shift; foreach(i;0..contexts[context(term).index].length) shift~=i+1;
+		bool mentions(Term t){ foreach(id;arena.viewPostorder(t)) foreach(a;arguments) if(arena.at(id)==a) return true; return false; }
+		BoundTerm restore(Term t,Scope ctx,uint index){
+			foreach(j,a;arguments) if(t==a) return get(variable(ctx,index),scalar(ctx,arena.natural_(j)));
+			auto n=arena.view(t); if(!n.arity) return scalar(ctx,t);
+			BoundTerm[] args; bool plain=true;
+			foreach(i;0..n.arity){ auto child=restore(arena.viewChild(t,i),ctx,index); args~=child; plain&=node(child).op==BoundOp.scalar; }
+			return plain?scalar(ctx,t):primitive(t,args);
+		}
+		uint[ulong] memo;
+		BoundTerm visit(BoundTerm t,uint depth){
+			auto key=(cast(ulong)depth<<32)|t.id;
+			if(auto known=key in memo) return at(*known);
+			auto n=node(t); auto result=t;
+			if(n.op==BoundOp.scalar){
+				if(mentions(arena.at(n.data))) result=restore(arena.at(n.data),context(t),depth);
 			}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 				auto body=visit(at(n.a),depth+1);
 				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
@@ -18405,6 +18491,32 @@ final class Bindings{
 								}
 							}
 						}
+						// The components of a vector parameter that a recursion keeps,
+						// read through literal indices, are scalar variables in the same
+						// way: the parameter is the tuple of them.
+						uint width;
+						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&!opened.get(body.id,false)&&componentBinder(body,sort,width)){
+							auto recursions=keptRecursions(body.id);
+							if(recursions){
+								opened.set(body.id,true);
+								auto index=freshScalarIndex(body.id); Term[] arguments; BoundTerm[] cells;
+								foreach(j;0..width){ arguments~=arena.variable(sort,index+j); cells~=scalar(ctx,arguments[$-1]); }
+								BoundTerm[] values=[tuple(ctx,cells,type(variable(context(body),0)))]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,i);
+								auto source=projectComponents(substitute(body,ctx,values),arguments);
+								BoundTerm improved(uint id){
+									if(id==source.id) return BoundTerm.init;
+									auto closed=closeOverComponents(at(id),context(body),arguments);
+									return keptRecursions(closed.id)<recursions?closed:BoundTerm.init;
+								}
+								auto trial=this.normalize(source,budget-steps,domains);
+								if(!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init){
+									auto inside=visit(source,depth+1),closed=improved(inside.output);
+									if(closed!=BoundTerm.init){
+										next=inheritHint(binder,lambda(closed)); rule=BindingRule.lambdaOpenedTuple; predicateDomain=inside.proof; extra=index;
+									}
+								}
+							}
+						}
 					}else if(current.op==BoundOp.scalar&&steps<budget&&!arena.isNumber(arena.at(current.data))){
 						auto source=arena.at(current.data),value=simplify(arena,source,Options(DensityMode.preserve,true));
 						auto embedded=arena.castTo(value.output,arena.sort(source));
@@ -25917,6 +26029,18 @@ final class Bindings{
 					import qsym.text:scalarSymbol;
 					auto field=leanSort(sort),carrier=sort==Sort.boolean?"Bool":scalarSymbol(sort);
 					auto env="(fun (ξ : Env) (x : "~carrier~") => ({ ξ with "~field~" := fun i => if i = "~to!string(p.extra)~" then x else ξ."~field~" i } : Env))";
+					proof=".lamOpened "~env~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
+				}
+				case BindingRule.lambdaOpenedTuple:{
+					// The two bodies are the terms of the reduction inside with the
+					// scalar variables set to the components of the argument.
+					auto ty=pool.view(type(variable(context(at(n.a)),0))); Sort sort;
+					enforce(ty.kind==TypeKind.vector&&pool.scalarSort(ty.fields[0],sort),"opened components have no scalar environment field");
+					import qsym.text:scalarSymbol;
+					auto field=leanSort(sort),carrier=sort==Sort.boolean?"Bool":scalarSymbol(sort);
+					string value="ξ."~field~" i";
+					foreach_reverse(j;0..ty.length) value="if i = "~to!string(p.extra+j)~" then x "~to!string(j)~" else "~value;
+					auto env="(fun (ξ : Env) (x : Fin "~to!string(ty.length)~" → "~carrier~") => ({ ξ with "~field~" := fun i => "~value~" } : Env))";
 					proof=".lamOpened "~env~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
 				}
 				case BindingRule.distributionMassPoint:{
