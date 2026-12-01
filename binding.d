@@ -8596,36 +8596,50 @@ final class Bindings{
 			auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
 			auto k=arena.view(arena.at(q.data)); return k.op==plus_.op&&k.value==plus_.value;
 		}
-		// The call is a leaf of products and sums whose other operands do not
-		// read the recursion: the tail is R(n)·f(n-1)+S(n), with R the product
-		// of the factors and S the sum of each addend times the factors above
-		// it.
-		uint call=uint.max; uint[] factors; uint[][] addends;
-		for(auto id=tail;;){
-			if(previous(id)){ call=id; break; }
-			bool adds=sum(id);
-			if(!adds&&!product(id)||factors.length+addends.length>=8) return BoundTerm.init;
-			auto q=nodes[id]; bool left=depends(at(q.a),1);
-			if(left==depends(at(q.b),1)) return BoundTerm.init;
-			if(adds) addends~=[left?q.b:q.a]~factors; else factors~=left?q.b:q.a;
-			id=left?q.a:q.b;
+		// The tail is linear in the call f(n-1), the sums and products of the
+		// call and of operands that do not read the recursion: R(n)·f(n-1)+S(n)
+		// with R and S read at the index.
+		auto index=freshScalarIndex(t.id),argument=arena.variable(Sort.natural,index);
+		uint call=uint.max,size;
+		Term together(Term a,Term b){ return a==Term.init?b:b==Term.init?a:arena.add(a,b,true); }
+		bool affine(uint id,out Term ratio_,out Term forcing_){
+			if(++size>64) return false;
+			if(previous(id)){
+				if(call!=uint.max&&call!=id) return false;
+				call=id; ratio_=arena.number(Number(1),sort); return true;
+			}
+			if(!depends(at(id),1)){
+				auto u=scalarBody(at(id),argument); if(u==Term.init) return false;
+				forcing_=arena.castTo(u,sort); return true;
+			}
+			auto q=nodes[id];
+			if(sum(id)){
+				Term ra,fa,rb,fb; if(!affine(q.a,ra,fa)||!affine(q.b,rb,fb)) return false;
+				ratio_=together(ra,rb); forcing_=together(fa,fb); return true;
+			}
+			if(!product(id)) return false;
+			bool left=depends(at(q.a),1); if(left==depends(at(q.b),1)) return false;
+			Term r,f; if(!affine(left?q.a:q.b,r,f)) return false;
+			auto u=scalarBody(at(left?q.b:q.a),argument); if(u==Term.init) return false;
+			auto c=arena.castTo(u,sort);
+			Term scale_(Term v){ return v==Term.init?v:left?arena.mul(v,c,true):arena.mul(c,v,true); }
+			ratio_=scale_(r); forcing_=scale_(f); return true;
 		}
-		if(!factors.length&&!addends.length) return BoundTerm.init;
+		Term coefficient,forcingTerm;
+		if(!affine(tail,coefficient,forcingTerm)||coefficient==Term.init) return BoundTerm.init;
+		bool unit=arena.isNumber(coefficient)&&arena.number(coefficient).one;
+		if(unit&&forcingTerm==Term.init) return BoundTerm.init;
 		// Ahead of the prefix solver, only a sum of a rational function whose
 		// partial fractions telescope, which that solver leaves open.
 		if(rationalSum){
-			if(factors.length||!addends.length) return BoundTerm.init;
-			bool reciprocal(uint id){
-				if(!depends(at(id),0)) return false;
-				auto q=nodes[id];
-				if(q.op==BoundOp.primitive){ auto k=arena.view(arena.at(q.data)); if(k.op==Op.inv||k.op==Op.builtin&&k.value==Builtin.invQ) return true; }
-				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&reciprocal(c)) return true;
-				return false;
+			if(!unit) return BoundTerm.init;
+			bool reciprocal; foreach(id;arena.viewPostorder(forcingTerm)){
+				auto q=arena.view(arena.at(id));
+				if(q.op!=Op.inv&&!(q.op==Op.builtin&&q.value==Builtin.invQ)) continue;
+				foreach(v;arena.viewPostorder(arena.viewChild(arena.at(id),0))) reciprocal|=arena.at(v)==argument;
 			}
-			bool any; foreach(a;addends) foreach(f;a) any|=reciprocal(f);
-			if(!any) return BoundTerm.init;
+			if(!reciprocal) return BoundTerm.init;
 		}
-		auto index=freshScalarIndex(t.id),argument=arena.variable(Sort.natural,index);
 		// Coefficient lists, lowest degree first.
 		Number[] trim(Number[] p){ while(p.length>1&&p[$-1].zero) p=p[0..$-1]; return p; }
 		Number[] plus(Number[] p,Number[] q){
@@ -8687,10 +8701,7 @@ final class Bindings{
 			Number[] a,b; if(!rational(u,a,b)) return false;
 			num=times(num,a); den=times(den,b); return num.length<=17&&den.length<=17;
 		}
-		foreach(f;factors){
-			auto u=scalarBody(at(f),argument);
-			if(u==Term.init||!factor(u)) return BoundTerm.init;
-		}
+		if(!factor(coefficient)) return BoundTerm.init;
 		if(num.length==1&&num[0].zero) return BoundTerm.init;
 		auto ratio=num[$-1]/den[$-1];
 		// The rational roots of a polynomial, and the monic rest without one.
@@ -8860,21 +8871,15 @@ final class Bindings{
 			if(sum_==Term.init) return Term.init;
 			return origin.zero?sum_:arena.add(sum_,arena.number(-origin,sort),true);
 		}
-		if(addends.length){
+		if(forcingTerm!=Term.init){
 			// With a forcing S, the product P with P(0)=1 scales the start and
 			// the sum of S(k)/P(k) for k=1…n: propose that sum where the
-			// summation search closes it, a polynomial times powers.
-			if(symbolic!=Term.init||upper.length||above.length) return BoundTerm.init;
-			Term forcing;
-			foreach(a;addends){
-				Term addend;
-				foreach(f;a){
-					auto u=scalarBody(at(f),succ); if(u==Term.init) return BoundTerm.init;
-					u=arena.castTo(u,sort); addend=addend==Term.init?u:arena.mul(addend,u,true);
-				}
-				forcing=forcing==Term.init?addend:arena.add(forcing,addend,true);
-			}
-			auto quotient=arena.mul(forcing,arena.number(scale.inverse,sort),true);
+			// summation search closes it, a polynomial times powers, or where
+			// it is a rational function whose partial fractions telescope.
+			if(symbolic!=Term.init) return BoundTerm.init;
+			auto quotient=at_(forcingTerm,succ);
+			if(polynomial.length==1) quotient=arena.mul(quotient,arena.number(scale.inverse,sort),true);
+			else quotient=arena.mul(quotient,arena.inv(at_(expanded,succ)),true);
 			if(!ratio.one) quotient=arena.mul(quotient,arena.call(power,[arena.number(ratio.inverse,sort),succ]),true);
 			foreach(r;lower) quotient=arena.mul(quotient,at_(linear(r),succ),true);
 			foreach(p;below) quotient=arena.mul(quotient,at_(expand(p),succ),true);
@@ -8922,7 +8927,7 @@ final class Bindings{
 			form=arena.add(form,partial,true);
 		}
 		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,expanded,true);
-		if(!ratio.one&&!addends.length) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
+		if(!ratio.one&&forcingTerm==Term.init) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
 		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
 		sortRange!"a>b"(lower);
 		foreach(r;lower) form=arena.mul(form,arena.inv(linear(r)),true);
