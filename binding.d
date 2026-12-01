@@ -155,8 +155,9 @@ private struct IntervalTerm{
 	// order with `uint.max` for the product of the last two; with
 	// `ratioPlain` their product stands in front without its mask, where no
 	// bound is strict or, with `ratioClosed`, the bounds are closed on one
-	// side of zero.
-	bool ratioTerm,ratioPlain,ratioClosed; uint ratioShift; uint[] ratioScale;
+	// side of zero. `ratioOver` is the power of the axis under the
+	// polynomial as it is read, before the quotient is in lowest terms.
+	bool ratioTerm,ratioPlain,ratioClosed; uint ratioShift; uint[] ratioScale; size_t ratioOver;
 	// The quotient may be one around a `ratioPole` that is not zero: then
 	// the bounds are moved by the literal `ratioMove` of its negation, and
 	// `ratioLower` and `ratioUpper` are the moved bounds.
@@ -279,6 +280,13 @@ private struct IntegralSolution{
 	// The one summand of a sum of observations that is not such a summand:
 	// the rest of the weight, whose observation stays beside their values.
 	uint rest=uint.max;
+	// Or that summand is a polynomial in the logarithm over a power of the
+	// axis between two bounds, `over`, observed by itself, and some of the
+	// others are quotients by a power of the axis between the same bounds
+	// that it outgrows next to zero, `under`, observed by themselves as
+	// well; each of these may stand under the guard of its own domain,
+	// with the certificates `ownChecks`.
+	IntegralSolution[] over; bool under;
 	// Then it may be split at the points that are terms: the points, the
 	// certificates that they exist, and the weight so split.
 	uint[] points,pointDomains; uint parted=uint.max;
@@ -12911,7 +12919,7 @@ final class Bindings{
 				C=C.length?C[common..$]:[Rational(0)];
 				foreach(c;A~C) if(c.words>128) return false;
 				r.bell.primitive=A; r.bell.moments=C; r.bell.constant=at_(power-1);
-				r.ratioShift=cast(uint)shift; r.ratioTerm=true; return true;
+				r.ratioShift=cast(uint)shift; r.ratioOver=power; r.ratioTerm=true; return true;
 			}
 			// Between two bounds, a polynomial times the logarithm of the axis
 			// minus a rational pole, plus a polynomial. The logarithm is
@@ -13048,7 +13056,9 @@ final class Bindings{
 			}
 			if(d.axis!=uint.max&&!(d.direct&&(whole.ratioTerm||whole.logTerm||whole.logPowerTerm||whole.rootTerm))) return BoundTerm.init;
 			if(!d.direct&&(d.unit!=uint.max?d.half&&!decays(outerRate):!admissible(d.value,0))) return BoundTerm.init;
-			if(!construct) return t;
+			// Where nothing is built the solution says what was read: the
+			// bounds, and the term of an observation by the integral of its mask.
+			if(!construct){ solution.bounds=d; if(d.direct) solution.bounds.terms=[whole]; return t; }
 			auto lower=dropIndex(at(bounds.lower)),upper=dropIndex(at(bounds.upper));
 			auto addOp=arena.add(arena.real_(0),arena.real_(0),true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
 			auto minusOne=scalar(ctx,arena.real_(Rational(-1)));
@@ -14234,6 +14244,34 @@ final class Bindings{
 			solution.pieces=pieces; solution.interval=true; solution.piecewise=true; solution.output=total.id; solution.lifted=lifted.id;
 			return total;
 		}
+		// A summand that does not add, between two strict bounds next to
+		// zero, where it is defined and not integrable: a polynomial in the
+		// logarithm over a power of the axis, 1, or a quotient by a power of
+		// the axis, 2; around zero, without a guard and beside no term, and
+		// the first without a factor. It may stand under the guard of its
+		// own domain: `bare` is the summand without it. Nothing is built.
+		ubyte outgrowing(BoundTerm t,uint id,out IntervalTerm shape,out uint mask,out uint bare,out ScalarDomain[] checks){
+			bare=id; auto q=nodes[id];
+			if(q.op==BoundOp.guard&&depends(at(q.a),0)){ if(!ownDomain(id,checks)) return 0; bare=q.b; }
+			IntegralSolution trial;
+			if(integrateInterval(t,trial,bare,false,true)==BoundTerm.init) return 0;
+			auto d=trial.bounds;
+			if(!d.direct||d.half||d.unit!=uint.max||d.domain!=uint.max||d.axis!=uint.max||d.constant!=uint.max||d.terms.length!=1) return 0;
+			shape=d.terms[0]; mask=d.guard;
+			if(!shape.ratioPole.zero) return 0;
+			if(shape.logPowerTerm) return shape.logOver&&!shape.ratioScale.length?1:0;
+			return shape.ratioTerm?2:0;
+		}
+		// Next to zero a polynomial in the logarithm over a power of the axis
+		// outgrows a polynomial over the power `power`: that power is not
+		// greater and a power of the logarithm has a coefficient that does
+		// not vanish at zero, or it is less and some coefficient does not
+		// vanish there.
+		static bool outgrows(ref IntervalTerm value,size_t power){
+			bool any,logarithm;
+			foreach(k,row;value.logValue) if(row.length&&!row[0].zero){ any=true; logarithm|=k>0; }
+			return power<=value.logOver&&logarithm||power<value.logOver&&any;
+		}
 		// A strict guard that does not mention the axis leaves the observation:
 		// where it does not hold the density is undefined everywhere, and so
 		// is the observation. This needs nothing of the inner observation.
@@ -14351,6 +14389,11 @@ final class Bindings{
 			bool hasPiece,hasRest;
 			bool accept(BoundTerm x){
 				if(observed(x)){ hasPiece=true; return true; }
+				// Under every sum also the summands of a sum with a value that
+				// outgrows quotients next to zero; that sum is then observed
+				// as it stands, or the weight is left.
+				IntervalTerm shape; uint mask,bare; ScalarDomain[] own;
+				if(every&&outgrowing(t,x.id,shape,mask,bare,own)) return true;
 				if(hasRest) return false;
 				hasRest=true; return true;
 			}
@@ -14599,6 +14642,81 @@ final class Bindings{
 			solution.pieces=pieces; solution.rest=rest; solution.interval=true; solution.piecewise=true; solution.output=result.id;
 			return result;
 		}
+		// A sum of observations does not add where a summand is defined and
+		// not integrable: the sum of two such summands may be integrable.
+		// It does where one summand outgrows the others that do not add:
+		// next to zero they are below every multiple of it, so the sum is
+		// integrable exactly where that summand is, and where it is the
+		// others are as well. So the weight is observed as the sum of what
+		// its summands are observed as, each by itself, for every
+		// definedness pattern: one polynomial in the logarithm over a power
+		// of the axis between two bounds, quotients by a power of the axis
+		// between the same bounds that it outgrows, and observations that
+		// add.
+		BoundTerm integrateDominated(BoundTerm t,out IntegralSolution solution){
+			auto n=node(t); if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
+			bool sum(uint id){ auto q=nodes[id]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.add&&type(at(id))==scalarType(Sort.real_); }
+			auto whole=solution.from[0]; if(!sum(whole)) return BoundTerm.init;
+			static struct Leaf{ uint id,bare,mask; ubyte kind; IntervalTerm shape; ScalarDomain[] checks; }
+			Leaf[] leaves; size_t value=size_t.max; bool failed,quotient;
+			void gather(uint id,uint level){
+				if(failed) return;
+				Leaf leaf; leaf.id=id;
+				if(summandObserved(t,id,0)){ leaves~=leaf; return; }
+				leaf.kind=outgrowing(t,id,leaf.shape,leaf.mask,leaf.bare,leaf.checks);
+				if(leaf.kind){
+					if(leaf.kind==1){ failed=value!=size_t.max; value=leaves.length; }
+					leaves~=leaf; return;
+				}
+				if(level<16&&sum(id)){ gather(nodes[id].a,level+1); gather(nodes[id].b,level+1); return; }
+				failed=true;
+			}
+			gather(whole,0);
+			if(failed||value==size_t.max||leaves.length>16) return BoundTerm.init;
+			foreach(leaf;leaves) if(leaf.kind==2){
+				if(leaf.mask!=leaves[value].mask||!outgrows(leaves[value].shape,leaf.shape.ratioOver)) return BoundTerm.init;
+				quotient=true;
+			}
+			// Without such a quotient the value is the rest beside summands that add.
+			if(!quotient) return BoundTerm.init;
+			IntegralSolution[] pieces; IntegralSolution over; size_t next; auto rest=leaves[value].id;
+			auto addOp=arena.add(arena.real_(0),arena.real_(0),true);
+			// By itself; the guard of its own domain says nothing.
+			BoundTerm alone(Leaf leaf,out IntegralSolution piece){
+				auto observed=integrateInterval(t,piece,leaf.bare,true,true);
+				if(observed==BoundTerm.init) return observed;
+				piece.under=true;
+				if(leaf.bare!=leaf.id){
+					IntegralSolution outer;
+					outer.from=[leaf.id]; outer.under=outer.own=true; outer.ownChecks=leaf.checks; outer.pieces=[piece]; outer.output=observed.id;
+					piece=outer;
+				}
+				return observed;
+			}
+			BoundTerm build(uint id){
+				if(next==value) ++next;
+				if(next<leaves.length&&leaves[next].id==id){
+					auto leaf=leaves[next++]; IntegralSolution piece;
+					auto added=leaf.kind?alone(leaf,piece):integrateSummand(t,id,piece,0);
+					if(added==BoundTerm.init) failed=true; else pieces~=piece;
+					return added;
+				}
+				auto q=nodes[id];
+				if(q.a==rest) return build(q.b);
+				if(q.b==rest) return build(q.a);
+				auto a=build(q.a); if(failed) return a;
+				auto b=build(q.b); if(failed) return b;
+				return primitive(addOp,[a,b]);
+			}
+			auto total=build(whole);
+			if(next==value) ++next;
+			if(failed||next!=leaves.length) return BoundTerm.init;
+			auto top=alone(leaves[value],over);
+			if(top==BoundTerm.init) return top;
+			auto result=primitive(addOp,[total,top]);
+			solution.pieces=pieces; solution.over=[over]; solution.rest=rest; solution.interval=true; solution.piecewise=true; solution.output=result.id;
+			return result;
+		}
 		// A guard that is the domain of the weight under it, as the simplifier
 		// writes that domain, says nothing: the guarded weight is missing
 		// where the weight is, and is the weight elsewhere. The simplifier
@@ -14648,6 +14766,7 @@ final class Bindings{
 			if(!found){ trial=IntegralSolution.init; found=integrateCauchy(inside,trial)!=BoundTerm.init; }
 			if(!found){ trial=IntegralSolution.init; found=integrateMissingPoint(inside,trial)!=BoundTerm.init; }
 			if(!found){ trial=IntegralSolution.init; found=integratePieces(inside,trial)!=BoundTerm.init; }
+			if(!found){ trial=IntegralSolution.init; found=integrateDominated(inside,trial)!=BoundTerm.init; }
 			if(!found){
 				// A strict guard leaves the observation whatever is under it,
 				// before any other step: what is under it decides.
@@ -18311,6 +18430,7 @@ final class Bindings{
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateGaussian(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateCauchy(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integratePieces(at(result.output),solution); }
+				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateDominated(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateMissingPoint(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){
 					auto strict=unguardMass(at(result.output)); auto origin=strict==BoundTerm.init?unguardOrigin(at(result.output)):BoundTerm.init;
@@ -18363,6 +18483,7 @@ final class Bindings{
 						if(s.existing.length){ s.existingAt=cast(uint)scalarDomains.length; scalarDomains~=s.existing; }
 						if(s.ownChecks.length){ s.ownAt=cast(uint)scalarDomains.length; scalarDomains~=s.ownChecks; }
 						foreach(ref piece;s.pieces) existing(piece);
+						foreach(ref piece;s.over) existing(piece);
 					}
 					existing(solution);
 					next=evaluated; extra=cast(uint)integrals.length; integrals~=solution; rule=solution.ae?BindingRule.distributionIntegralAE:BindingRule.distributionInterval;
@@ -21919,7 +22040,15 @@ final class Bindings{
 		}
 		// An observation between bounds, above or below one; as a summand in
 		// the form that adds, of its weight by itself.
-		string between(IntegralSolution q,bool summand){
+		// What an observation by itself is made of, for a sum with a value
+		// that outgrows quotients: that the summand is the mask of its
+		// value, what the value is by its structure, the observation, the
+		// strictness of the bounds, and the power of the axis under it; for
+		// the value also the rows of its antiderivative.
+		// With `asked` nothing is returned and `parts` has them.
+		static struct Parts{string masked,shape,observed,strictness,rows;size_t over;}
+		Parts parts;
+		string between(IntegralSolution q,bool summand,bool asked=false){
 			auto d=q.bounds;enum everywhere=SourceCertificates.everywhere;
 			string ev(uint id){return "("~name(id)~".eval ξ ρ)";}
 			string truth(bool b){return b?"true":"false";}
@@ -22167,6 +22296,7 @@ final class Bindings{
 					// Under the strict guard of a domain that does not mention
 					// the axis that guard stays inside the mask of the bounds.
 					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					if(asked){parts=Parts(masked,proof,observed,strictness,lists(r.logRows),r.logOver);return null;}
 					if(summand){
 						// Over a power the lower bound is not strict.
 						enforce(!r.logOver||!d.strictLower,"summand over a power above a strict bound");
@@ -22251,6 +22381,11 @@ final class Bindings{
 					// Between two bounds that guard stays inside their mask.
 					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper)~
 						" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					if(asked){
+						parts=Parts(masked,scaled?evidence.proof:"("~src~"Fraction.ratio "~evidence.proof~")",observed,
+							truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper),null,evidence.power);
+						return null;
+					}
 					if(summand){
 						// Between bounds that are not strict.
 						enforce(!d.strictLower&&!d.strictUpper,"quotient as a summand between strict bounds");
@@ -22611,6 +22746,65 @@ final class Bindings{
 			if(s.lifted!=uint.max){
 				auto casts=liftCasts(whole,&under);enforce(casts.id==s.lifted&&casts.proof.length,"missing casts of a sum of observations");
 				whole=s.lifted;shape="(fun x => "~casts.proof~")";
+			}
+			if(s.over.length){
+				// The value that outgrows the quotients, by itself; the other
+				// summands, each small against it or one that adds; and where
+				// the value stands among them.
+				enum src="Distribution.StepSource.";
+				// Under the guard of its own domain a summand is the same at
+				// every point as without it.
+				string same(IntegralSolution piece){
+					auto q=nodes[piece.from[0]];
+					enforce(q.op==BoundOp.guard&&piece.pieces.length==1&&piece.pieces[0].from[0]==q.b&&piece.ownAt!=uint.max&&piece.ownChecks.length,
+						"missing guard that is the domain of a summand");
+					auto check=piece.ownChecks[0];bool written=piece.ownChecks.length==2;
+					auto env="({ ξ with real := fun i => if i = "~to!string(check.variable)~" then x else ξ.real i })";
+					string at_(Term t){return "(n"~to!string(t.id)~".eval "~env~")";}
+					auto domain=at_(check.result.output),as=written?at_(piece.ownChecks[1].value.output):domain;
+					return "("~src~"guard_domain "~at_(check.input)~" "~domain~" "~as~" (QSym.BindingScalar"~to!string(piece.ownAt)~".DomainCertificate.domain_correct "~env~") "~
+						(written?"(QSym.BindingScalar"~to!string(piece.ownAt+1)~".ValueCertificate.refinement "~env~")":"(Value.refines_refl "~domain~")")~")";
+				}
+				auto top=s.over[0];
+				parts=Parts.init;between(top.own?top.pieces[0]:top,true,true);auto f=parts;
+				enforce(f.rows.length&&f.over,"missing value that outgrows the quotients");
+				if(top.own)f.masked="("~src~"Masked.mk (fun x => ("~same(top)~").trans (("~f.masked~").equation x)))";
+				string below(IntegralSolution piece){
+					if(!piece.under)return "("~src~"Under.of_piece _ "~summand_(piece)~")";
+					if(piece.own)
+						return "("~src~"Under.of_domain (g := "~functionAt(piece.from[0])~") (v := "~functionAt(nodes[piece.from[0]].b)~") "~below(piece.pieces[0])~" (fun x => "~same(piece)~"))";
+					parts=Parts.init;between(piece,true,true);auto g=parts;
+					enforce(g.strictness==f.strictness&&!g.rows.length,"quotient between other bounds than the value");
+					return "("~src~"LogPower.under_masked "~f.strictness~" (M := "~to!string(f.over-1)~") (Ss := "~f.rows~") "~f.masked~" "~g.masked~" "~f.shape~" rfl "~
+						g.shape~" rfl "~g.observed~")";
+				}
+				bool holds(uint id){
+					if(id==s.rest)return true;
+					foreach(piece;s.pieces)if(piece.from[0]==id)return false;
+					auto n=nodes[id];
+					return n.op==BoundOp.primitive&&arena.view(arena.at(n.data)).op==Op.add&&(holds(n.a)||holds(n.b));
+				}
+				string beside(uint id){
+					if(next<s.pieces.length&&s.pieces[next].from[0]==id)return below(s.pieces[next++]);
+					auto n=nodes[id];enforce(n.op==BoundOp.primitive&&arena.view(arena.at(n.data)).op==Op.add,"bad sum beside a value that outgrows it");
+					auto left=beside(n.a),right=beside(n.b);
+					return "("~src~"Under.add "~left~" "~right~")";
+				}
+				string apart(uint id,out string added){
+					auto n=nodes[id];
+					enforce(n.op==BoundOp.primitive&&arena.view(arena.at(n.data)).op==Op.add&&holds(id)&&id!=s.rest,"bad sum with a value that outgrows the rest");
+					if(n.a==s.rest){added=beside(n.b);return "("~src~"Apart.left "~functionAt(n.b)~" "~functionAt(n.a)~")";}
+					if(n.b==s.rest){added=beside(n.a);return "("~src~"Apart.right "~functionAt(n.a)~" "~functionAt(n.b)~")";}
+					if(holds(n.a)){
+						string inner;auto h=apart(n.a,inner),right=beside(n.b);
+						added="("~src~"Under.add "~inner~" "~right~")";return "("~src~"Apart.inLeft "~h~" "~functionAt(n.b)~")";
+					}
+					auto left=beside(n.a);string inner;auto h=apart(n.b,inner);
+					added="("~src~"Under.add "~left~" "~inner~")";return "("~src~"Apart.inRight "~functionAt(n.a)~" "~h~")";
+				}
+				string added;auto where=apart(whole,added);enforce(next==s.pieces.length,"missing summand beside a value that outgrows the rest");
+				return "Distribution.DensityProgram.presentation_mass_dominated "~f.strictness~" (w := "~functionAt(s.from[0])~") "~f.masked~" "~f.shape~" "~f.observed~" "~
+					added~" "~where~" (fun _ => rfl)";
 			}
 			if(s.rest!=uint.max){
 				// The summands that add, and where the rest stands among them:
