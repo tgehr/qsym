@@ -36,6 +36,8 @@ private Case[] cases(){ return [
 	Case("Real","(μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+f(n sub 2))(4)","(12:ℝ)"),
 	Case("RealQuotients","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)/2+f(n sub 2)/3",""),
 	Case("RealQuotientsFour","(μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)/2+f(n sub 2)/3)(4)","11/24"),
+	Case("RationalAverage","μ(f:ℕ→ℚ).λ(n:ℕ).if n<2 then n else (f(n sub 1)+f(n sub 2))/2","λ(n:ℕ). -2/3·(-1/2)^n+2/3"),
+	Case("RationalAverageFive","(μ(f:ℕ→ℚ).λ(n:ℕ).if n<2 then n else (f(n sub 1)+f(n sub 2))/2)(5)","11/16"),
 	Case("Complex","(μ(f:ℕ→ℂ).λ(n:ℕ).if n<2 then 1 else ⅈ*f(n sub 1)+f(n sub 2)+1)(3)","(1+2*ⅈ:ℂ)"),
 	Case("InactiveBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else if n<2 then 1/n else f(n sub 1)+f(n sub 2)",""),
 	Case("FirstOrderPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else 2*f(n sub 1)+1","λ(n:ℕ). [2≤n]·floorN(5·2^(n sub 2)-1)+[n≤1]·n^2"),

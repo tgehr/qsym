@@ -8326,10 +8326,11 @@ final class Bindings{
 	}
 	private bool recurrenceConstant(Term t){
 		auto q=arena.view(t); if(arena.isNumber(t)||q.op==Op.variable) return true;
-		// The inverse of a nonzero real literal, as from a division by it.
-		if(q.op==Op.inv){
+		// The inverse of a nonzero real or rational literal, as from a division
+		// by it.
+		if(q.op==Op.inv||q.op==Op.builtin&&q.value==Builtin.invQ){
 			auto c=arena.viewChild(t,0);
-			return q.sort==Sort.real_&&arena.isNumber(c)&&!arena.number(c).zero;
+			return (q.op==Op.inv?q.sort==Sort.real_:true)&&arena.isNumber(c)&&!arena.number(c).zero;
 		}
 		if(q.op!=Op.add&&q.op!=Op.mul&&q.op!=Op.pow&&q.op!=Op.abs&&q.op!=Op.conj&&!(q.op==Op.builtin&&builtinInfo(cast(Builtin)q.value).total)) return false;
 		foreach(i;0..q.arity) if(!recurrenceConstant(arena.viewChild(t,i))) return false; return true;
