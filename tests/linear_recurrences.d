@@ -36,7 +36,7 @@ private Case[] cases(){ return [
 	Case("RealQuotientsFour","(μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)/2+f(n sub 2)/3)(4)","11/24"),
 	Case("Complex","(μ(f:ℕ→ℂ).λ(n:ℕ).if n<2 then 1 else ⅈ*f(n sub 1)+f(n sub 2)+1)(3)","(1+2*ⅈ:ℂ)"),
 	Case("InactiveBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else if n<2 then 1/n else f(n sub 1)+f(n sub 2)",""),
-	Case("FirstOrderPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else 2*f(n sub 1)+1",""),
+	Case("FirstOrderPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else 2*f(n sub 1)+1","λ(n:ℕ). [2≤n]·floorN(5·2^(n sub 2)-1)+[n≤1]·n^2"),
 	Case("Domain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2))","{n:ℕ|true}"),
 	Case("UndefinedInput","defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2))(0 sub 1))","false"),
 	Case("InactiveInput","[false]*(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2))(0 sub 1)","0"),
@@ -58,6 +58,7 @@ private void run(string directory=""){
 		auto proof=s.exportCertificate(owner.arena,r);
 		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput") enforce(proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
 		if(c.name.indexOf("OneBased")==0||c.name=="ShiftedPair") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
+		if(c.name=="FirstOrderPrefix") enforce(proof.indexOf("Recursion.fixed_peel")>=0,c.name~" missing peel proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	foreach(source;[
