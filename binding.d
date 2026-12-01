@@ -88,6 +88,24 @@ private Rational[] polyTranslate(Rational[] q,Rational s) @safe {
 	foreach_reverse(c;q) r=polySum(polyProduct(r,[s,Rational(1)]),[c]);
 	return r;
 }
+// Polynomials in a second variable whose coefficients are such lists,
+// lowest power of that variable first.
+private Rational[][] logSum(Rational[][] a,Rational[][] b) @safe {
+	auto r=new Rational[][](a.length>b.length?a.length:b.length);
+	foreach(i,ref v;r) v=polySum(i<a.length?a[i]:null,i<b.length?b[i]:null);
+	return r;
+}
+private Rational[][] logScale(Rational[] c,Rational[][] a) @safe {
+	auto r=new Rational[][](a.length);
+	foreach(i,ref v;r) v=polyProduct(c,a[i]);
+	return r;
+}
+private Rational[][] logProduct(Rational[][] a,Rational[][] b) @safe {
+	if(!a.length||!b.length) return [];
+	auto r=new Rational[][](a.length+b.length-1);
+	foreach(i,x;a) foreach(j,y;b) r[i+j]=polySum(r[i+j],polyProduct(x,y));
+	return r;
+}
 // One summand below an interval guard: a polynomial in the axis with an
 // optional factor that does not mention the axis, and its antiderivative.
 // With `curved` the summand is a polynomial times the exponential of a
@@ -148,6 +166,15 @@ private struct IntervalTerm{
 	// its antiderivative is `y·P₁(y)·log(y) + y·S₁(y)`: `P₁` is the
 	// `primitive` of `bell` and `S₁` its `moments`.
 	bool logTerm;
+	// A polynomial in the logarithm of the axis minus that pole whose
+	// coefficients are polynomials in the axis minus the pole, over the
+	// power `logOver` of it, between two bounds: `logValue` has the
+	// coefficients, lowest power of the logarithm first. With `y` for the
+	// axis minus the pole its antiderivative is `y·Σ T_k(y)·log(y)^k` where
+	// that power is zero and `Σ S_k(y)·log(y)^k / y^M` otherwise, `M` the
+	// `ratioShift`: `logRows` are the `T_k` or the `S_k`, and the `rows`
+	// of `ends` have their literals.
+	bool logPowerTerm; Rational[][] logValue,logRows; size_t logOver;
 	// A polynomial times the square root of the axis minus that pole, or
 	// with `rootInverse` times the inverse of that root, plus a polynomial,
 	// between two bounds. With `y` for the axis minus the pole its
@@ -6380,6 +6407,77 @@ final class Bindings{
 		foreach(c;p~q) if(c.words>128) return false;
 		return true;
 	}
+	// The pole of the first logarithm in a sum, a product or a power.
+	private bool axisLogPowerPole(uint id,out Rational pole,uint depth=0){
+		if(depth>64||!depends(at(id),0)) return false;
+		auto q=nodes[id];
+		if(q.op!=BoundOp.primitive) return false;
+		auto op=arena.view(arena.at(q.data));
+		if(op.op==Op.builtin){ uint closedTerm; return op.value==Builtin.logR&&logArgument(q.a,pole,closedTerm); }
+		if(op.op==Op.pow) return axisLogPowerPole(q.a,pole,depth+1);
+		if(op.op!=Op.add&&op.op!=Op.mul) return false;
+		return axisLogPowerPole(q.a,pole,depth+1)||axisLogPowerPole(q.b,pole,depth+1);
+	}
+	// A polynomial in the logarithm of the innermost variable minus the
+	// pole whose coefficients are polynomials in that variable minus the
+	// pole, over the power `power` of it: `ps` has the coefficients, lowest
+	// power of the logarithm first. Sums, products and natural powers of a
+	// polynomial times that logarithm plus a polynomial, and of quotients
+	// of polynomials by a power of the variable minus the pole. `found`
+	// says that there is a logarithm: the value is then undefined at the
+	// pole and below it.
+	private bool axisLogPower(uint id,out Rational[][] ps,out size_t power,Rational pole,out bool found,uint depth=0){
+		if(depth>32) return false;
+		static bool small(Rational[][] x){
+			if(x.length>17) return false;
+			foreach(p;x){ if(p.length>64) return false; foreach(c;p) if(c.words>128) return false; }
+			return true;
+		}
+		Rational[] p,q;
+		if(axisLogarithm(id,p,q,pole,found)){ ps=found?[q,p]:[q]; return true; }
+		found=false;
+		if(axisRatio(id,p,power,pole)){ ps=[p]; return true; }
+		power=0;
+		auto n=nodes[id];
+		if(n.op!=BoundOp.primitive) return false;
+		auto op=arena.view(arena.at(n.data));
+		if(op.op!=Op.add&&op.op!=Op.mul&&op.op!=Op.pow) return false;
+		Rational[][] a,b; size_t k,m; bool f,g;
+		if(!axisLogPower(n.a,a,k,pole,f,depth+1)) return false;
+		if(op.op==Op.pow){
+			if(!f||!op.value||op.value>16) return false;
+			ps=[[Rational(1)]];
+			foreach(i;0..op.value){ ps=logProduct(a,ps); if(!small(ps)) return false; }
+			power=k*op.value;
+		}else{
+			if(!axisLogPower(n.b,b,m,pole,g,depth+1)||!(f||g)) return false;
+			static Rational[] monomial(size_t e){ Rational[] r; foreach(i;0..e) r~=Rational(0); return r~Rational(1); }
+			ps=op.op==Op.mul?logProduct(a,b):logSum(logScale(monomial(m),a),logScale(monomial(k),b));
+			power=k+m;
+		}
+		found=true;
+		return power<=32&&small(ps);
+	}
+	// A product of such a value and of factors that do not mention the
+	// innermost variable: the value, and the factors in their order, with
+	// `uint.max` for the product of the last two.
+	private bool axisLogPowerFraction(uint id,out Rational[][] ps,out size_t power,Rational pole,out bool found,ref uint[] scale,uint depth=0){
+		if(depth>32) return false;
+		if(axisLogPower(id,ps,power,pole,found)) return true;
+		found=false; power=0; ps=null;
+		if(!depends(at(id),0)){ ps=[[Rational(1)]]; scale~=id; return true; }
+		auto n=nodes[id];
+		if(n.op!=BoundOp.primitive||arena.view(arena.at(n.data)).op!=Op.mul) return false;
+		Rational[][] a,b; size_t k,m; bool f,g; auto before=scale.length;
+		if(!axisLogPowerFraction(n.a,a,k,pole,f,scale,depth+1)) return false;
+		auto middle=scale.length;
+		if(!axisLogPowerFraction(n.b,b,m,pole,g,scale,depth+1)) return false;
+		if(middle>before&&scale.length>middle) scale~=uint.max;
+		found=f||g; power=k+m; ps=logProduct(a,b);
+		if(power>32||ps.length>17) return false;
+		foreach(row;ps){ if(row.length>64) return false; foreach(c;row) if(c.words>128) return false; }
+		return true;
+	}
 	// The square root of the innermost variable minus a pole, or a power
 	// of that with an exponent that is a closed half of an odd natural
 	// number: the pole, the closed term of the argument, and the natural
@@ -11039,6 +11137,60 @@ final class Bindings{
 				foreach(c;P~S) if(c.words>128) return false;
 				r.bell.primitive=P; r.bell.moments=S; r.ratioPole=pole; r.logTerm=true; return true;
 			}
+			// Between two bounds, a polynomial in the logarithm of the axis
+			// minus a rational pole whose coefficients are polynomials in
+			// the axis minus the pole, over a power of that: products and
+			// powers of the values above and of quotients by such a power.
+			// With `y` for the axis minus the pole, and in lowest terms:
+			// over no power the value is integrable next to the pole, and
+			// its antiderivative `y·Σ T_k(y)·log(y)^k` continues there with
+			// zero, where `(y·T_k)' + (k+1)·T_{k+1}` is the coefficient of
+			// `log(y)^k`; so the value is observed as a logarithm is, and
+			// factors that do not mention the axis stand in front. Over the
+			// power `M+1` the antiderivative is `Σ S_k(y)·log(y)^k / y^M`
+			// with `y·S_k' - M·S_k + (k+1)·S_{k+1}` that coefficient; it is
+			// unbounded next to the pole, where the value is not
+			// integrable, so the value is observed exactly where the lower
+			// bound is above the pole. Under factors that do not mention
+			// the axis that is so where the lower bound is not strict, or
+			// a number above the pole: a factor of zero would be
+			// integrable next to the pole.
+			bool axisLogPow(uint id,ref IntervalTerm r){
+				if(d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
+				Rational pole; if(!axisLogPowerPole(id,pole)) return false;
+				if(d.axis!=uint.max&&(!d.axisPositive||!(pole==d.axisPoint))) return false;
+				Rational[][] ps; size_t power; bool found; uint[] scale;
+				if(!axisLogPowerFraction(id,ps,power,pole,found,scale)||!found) return false;
+				// In lowest terms: without the powers of the axis that all
+				// coefficients have in common with the power below them.
+				auto common=power;
+				foreach(row;ps) foreach(i,c;row) if(!c.zero){ if(i<common) common=i; break; }
+				foreach(ref row;ps){
+					row=row.length>common?row[common..$].dup:[];
+					while(row.length&&row[$-1].zero) row.length=row.length-1;
+				}
+				power-=common;
+				while(ps.length&&!ps[$-1].length) ps.length=ps.length-1;
+				if(!ps.length) return false;
+				if(power&&scale.length&&d.strictLower){ Rational bound; if(!closedValue(bounds.lower,bound)||!(pole<bound)) return false; }
+				size_t width=power; foreach(row;ps) if(row.length>width) width=row.length;
+				Rational at_(size_t k,size_t e){ return k<ps.length&&e<ps[k].length?ps[k][e]:Rational(0); }
+				// One more power of the logarithm where the inverse of the
+				// axis is integrated.
+				auto rows=new Rational[][](ps.length+(power?1:0));
+				foreach(ref row;rows){ row=new Rational[](width); foreach(ref c;row) c=Rational(0); }
+				foreach(e;0..width){
+					if(power&&e+1==power){ foreach(k;0..ps.length) rows[k+1][e]=at_(k,e)/Rational(cast(long)k+1); continue; }
+					auto divisor=Rational(cast(long)e+1)-Rational(cast(long)power);
+					foreach_reverse(k;0..rows.length)
+						rows[k][e]=(at_(k,e)-(k+1<rows.length?Rational(cast(long)k+1)*rows[k+1][e]:Rational(0)))/divisor;
+				}
+				foreach(ref row;rows){ while(row.length>1&&row[$-1].zero) row.length=row.length-1; if(!row.length) row=[Rational(0)]; }
+				while(rows.length>1&&rows[$-1].length==1&&rows[$-1][0].zero) rows.length=rows.length-1;
+				foreach(row;rows) foreach(c;row) if(c.words>128) return false;
+				r.ratioScale=scale; r.logValue=ps; r.logRows=rows; r.logOver=power; r.ratioShift=power?cast(uint)(power-1):0;
+				r.ratioPole=pole; r.logPowerTerm=true; return true;
+			}
 			// Between two bounds, a polynomial times the square root of the
 			// axis minus a rational pole, or times the inverse of that root,
 			// plus a polynomial. The root is defined from the pole on and
@@ -11074,7 +11226,7 @@ final class Bindings{
 			}
 			IntervalTerm whole;
 			d.direct=d.unit==uint.max&&!admissible(d.value,0)&&(symbolicRate(d.value,whole)||symbolicCurvature(d.value,whole)||axisQuotient(d.value,whole)||
-				axisLog(d.value,whole)||axisRoot(d.value,whole));
+				axisLog(d.value,whole)||axisLogPow(d.value,whole)||axisRoot(d.value,whole));
 			// A summand that is a term next to such a quotient, logarithm or
 			// root: between two bounds the sum is integrable exactly where the
 			// other summand is, and the term adds its multiple by the distance
@@ -11082,11 +11234,11 @@ final class Bindings{
 			if(!d.direct&&!d.half&&d.unit==uint.max&&!admissible(d.value,0)&&isOp(nodes[d.value],Op.add)){
 				// A sum has such a term in front.
 				auto sum=nodes[d.value]; IntervalTerm other;
-				if(!depends(at(sum.a),0)&&depends(at(sum.b),0)&&(axisQuotient(sum.b,other)||axisLog(sum.b,other)||axisRoot(sum.b,other))){
+				if(!depends(at(sum.a),0)&&depends(at(sum.b),0)&&(axisQuotient(sum.b,other)||axisLog(sum.b,other)||axisLogPow(sum.b,other)||axisRoot(sum.b,other))){
 					whole=other; d.direct=true; d.constant=sum.a; d.inner=sum.b;
 				}
 			}
-			if(d.axis!=uint.max&&!(d.direct&&(whole.ratioTerm||whole.logTerm||whole.rootTerm))) return BoundTerm.init;
+			if(d.axis!=uint.max&&!(d.direct&&(whole.ratioTerm||whole.logTerm||whole.logPowerTerm||whole.rootTerm))) return BoundTerm.init;
 			if(!d.direct&&(d.unit!=uint.max?d.half&&!decays(outerRate):!admissible(d.value,0))) return BoundTerm.init;
 			if(!construct) return t;
 			auto lower=dropIndex(at(bounds.lower)),upper=dropIndex(at(bounds.upper));
@@ -11597,6 +11749,60 @@ final class Bindings{
 				}
 				d.terms~=r; return guard(side,value);
 			}
+			// `guard(0<a, F(b) - F(a))` with that antiderivative `F`, the
+			// bounds moved by the pole: at a bound `o` the rows of `F` are
+			// in Horner form in `log(o)`. Over no power of the axis the
+			// guard is `0≤a` where the lower bound is strict, and `F(a)` is
+			// under the mask `[a≠0]`: there the antiderivative continues
+			// with zero.
+			BoundTerm logPowerDifference(IntervalTerm r,uint id){
+				auto zero=scalar(ctx,arena.real_(0)),literal=arena.real_(0),truth=arena.boolean(true);
+				r.rateZero=zero.id; r.value=id;
+				bool whole_=!r.logOver;
+				BoundTerm balanced(BoundTerm[] xs){ return xs.length==1?xs[0]:primitive(addOp,[balanced(xs[0..$/2]),balanced(xs[$/2..$])]); }
+				BoundTerm power(BoundTerm x,size_t i){ return i==1?x:primitive(arena.pow(arena.real_(0),cast(uint)i),[x]); }
+				BoundTerm row(Rational[] coefficients,BoundTerm o,ref uint[] literals){
+					BoundTerm[] terms;
+					foreach(i,c;coefficients){
+						if(i&&c.zero){ literals~=uint.max; continue; }
+						auto coefficient=scalar(ctx,arena.real_(c)); literals~=coefficient.id;
+						terms~=!i?coefficient:primitive(mulOp,[coefficient,power(o,i)]);
+					}
+					return balanced(terms);
+				}
+				BoundTerm moved(BoundTerm x){
+					if(r.ratioPole.zero) return x;
+					auto move=scalar(ctx,arena.real_(Rational(0)-r.ratioPole)); r.ratioMove=move.id;
+					return primitive(addOp,[x,move]);
+				}
+				BoundTerm at_(size_t e,BoundTerm o,bool masked){
+					auto logarithm=primitive(arena.call(Builtin.logR,[literal]),[o]);
+					BoundTerm[] rows; r.ends[e].rows=null;
+					foreach(coefficients;r.logRows){ uint[] literals; rows~=row(coefficients,o,literals); r.ends[e].rows~=literals; }
+					auto sum=rows[$-1];
+					foreach_reverse(k;0..rows.length-1) sum=primitive(addOp,[rows[k],primitive(mulOp,[logarithm,sum])]);
+					if(!whole_) return r.ratioShift?primitive(mulOp,[sum,primitive(arena.inv(arena.real_(1)),[power(o,r.ratioShift)])]):sum;
+					auto value=primitive(mulOp,[o,sum]);
+					return masked?primitive(arena.mask(truth,arena.real_(1)),[primitive(arena.nonzero(arena.real_(1)),[o]),value]):value;
+				}
+				auto low=moved(lower),high=moved(upper); r.ratioLower=low.id; r.ratioUpper=high.id;
+				// Under a factor, over a power, a strict lower bound is a
+				// number above the pole.
+				r.ratioClosed=!whole_&&r.ratioScale.length&&d.strictLower;
+				bool closed=whole_&&d.strictLower;
+				auto above=at_(0,high,false),below=at_(1,low,closed);
+				auto side=primitive(closed?arena.le(literal,literal):arena.lt(literal,literal),[zero,low]);
+				auto value=primitive(addOp,[above,primitive(mulOp,[minusOne,below])]);
+				if(r.ratioScale.length){
+					BoundTerm[] stack;
+					foreach(x;r.ratioScale){
+						if(x==uint.max){ auto product=primitive(mulOp,[stack[$-2],stack[$-1]]); stack=stack[0..$-2]~product; }
+						else stack~=dropIndex(at(x));
+					}
+					value=primitive(mulOp,[stack[0],value]);
+				}
+				d.terms~=r; return guard(side,value);
+			}
 			// `guard(0≤a, F(b) - F(a))` with that antiderivative `F`, the
 			// bounds moved by the pole. Under the inverse of the root the
 			// guard is `0<a` where the lower bound is not strict. The
@@ -11640,7 +11846,7 @@ final class Bindings{
 				d.terms~=r; return guard(side,value);
 			}
 			auto subject=d.inner!=uint.max?d.inner:d.value;
-			auto total=d.direct?(whole.rootTerm?rootDifference(whole,subject):whole.logTerm?logDifference(whole,subject):whole.ratioTerm?quotientDifference(whole,subject):whole.rateTerm?rateDifference(whole,d.value):curvatureDifference(whole,d.value)):
+			auto total=d.direct?(whole.rootTerm?rootDifference(whole,subject):whole.logTerm?logDifference(whole,subject):whole.logPowerTerm?logPowerDifference(whole,subject):whole.ratioTerm?quotientDifference(whole,subject):whole.rateTerm?rateDifference(whole,d.value):curvatureDifference(whole,d.value)):
 				d.unit!=uint.max?difference(IntervalTerm(uint.max),[d.unitValue],Rational(0)):build(d.value,0);
 			if(total==BoundTerm.init) return BoundTerm.init;
 			if(d.constant!=uint.max) total=primitive(addOp,[total,primitive(mulOp,[dropIndex(at(d.constant)),primitive(addOp,[upper,primitive(mulOp,[minusOne,lower])])])]);
@@ -19290,6 +19496,60 @@ final class Bindings{
 				"("~src~"LogFraction.mul_"~(a.found?"right ":"left ")~a.proof~" "~b.proof~")");
 			return r;
 		}
+		// A polynomial in the logarithm of the axis minus a pole whose
+		// coefficients are polynomials in the axis minus the pole, over a
+		// power of that, by its structure: a polynomial times the logarithm
+		// plus a polynomial, a quotient by a power, and sums, products and
+		// powers of such. The coefficients stay symbolic.
+		struct LogPow{string proof,scale,ps;size_t power;bool found;}
+		LogPow logPowerValue(uint id,Rational pole){
+			enum src="Distribution.StepSource.";
+			Rational[] p,q;bool found;size_t power;LogPow r;
+			if(axisLogarithm(id,p,q,pole,found)){
+				auto w=logarithm(id,pole);
+				r=found?LogPow("("~src~"LogPower.log "~w.proof~")","none","["~w.q~", "~w.p~"]",0,true):
+					LogPow("("~src~"LogPower.polynomial "~w.proof~")","none","["~w.q~"]",0,false);
+			}else if(axisRatio(id,p,power,pole)){
+				auto w=quotient(id,pole);
+				r=LogPow("("~src~"LogPower.ratio "~w.proof~")","none","["~w.poly~"]",w.power,false);
+			}else{
+				auto n=nodes[id];enforce(n.op==BoundOp.primitive,"unsupported power of a logarithm");
+				auto op=arena.view(arena.at(n.data));
+				enforce(op.op==Op.add||op.op==Op.mul||op.op==Op.pow,"unsupported operation on a power of a logarithm");
+				auto a=logPowerValue(n.a,pole);r.scale="none";
+				if(op.op==Op.pow){
+					r.ps="("~src~"lpPow "~a.ps~" "~to!string(op.value)~")";r.power=a.power*op.value;r.found=a.found;
+					r.proof="("~src~"LogPower.pow "~to!string(op.value)~" "~a.proof~")";
+				}else{
+					auto b=logPowerValue(n.b,pole);
+					string monomial(size_t k){return "("~src~"polyMonomial 1 "~to!string(k)~")";}
+					r.power=a.power+b.power;r.found=a.found||b.found;
+					if(op.op==Op.mul)r.ps="("~src~"lpMul "~a.ps~" "~b.ps~")";
+					else r.ps="("~src~"lpAdd ("~src~"lpScale "~monomial(b.power)~" "~a.ps~") ("~src~"lpScale "~monomial(a.power)~" "~b.ps~"))";
+					r.proof="("~src~"LogPower."~(op.op==Op.mul?"mul ":"add ")~a.proof~" "~b.proof~")";
+				}
+			}
+			r.proof=save(src~"LogPower "~functionAround(id,pole)~" none "~r.ps~" "~to!string(r.power)~" "~(r.found?"true":"false"),r.proof);
+			return r;
+		}
+		// Such a value in a product with factors that do not mention the
+		// axis, which follows its structure.
+		LogPow logPowerFraction(uint id,Rational pole){
+			enum src="Distribution.StepSource.";
+			Rational[][] ps;size_t power;bool found;
+			if(axisLogPower(id,ps,power,pole,found))return logPowerValue(id,pole);
+			if(!depends(at(id),0)){
+				auto c=cert.outside(id);
+				return LogPow("("~src~"LogPower.scale "~c~")","(some "~c~")","[[1]]",0,false);
+			}
+			auto n=nodes[id];enforce(n.op==BoundOp.primitive&&arena.view(arena.at(n.data)).op==Op.mul,"unsupported factor of a power of a logarithm");
+			auto a=logPowerFraction(n.a,pole),b=logPowerFraction(n.b,pole);LogPow r;
+			r.scale="("~src~"joinScale "~a.scale~" "~b.scale~")";r.ps="("~src~"lpMul "~a.ps~" "~b.ps~")";
+			r.power=a.power+b.power;r.found=a.found||b.found;
+			r.proof=save(src~"LogPower "~functionAround(id,pole)~" "~r.scale~" "~r.ps~" "~to!string(r.power)~" "~(r.found?"true":"false"),
+				"("~src~"LogPower.mul "~a.proof~" "~b.proof~")");
+			return r;
+		}
 		// A polynomial times the square root of the axis minus a pole, or
 		// times the inverse of that root, plus a polynomial, by its
 		// structure: a polynomial, that root or its inverse, and sums and
@@ -19429,7 +19689,7 @@ final class Bindings{
 				// exponent by its structure, with the coefficients the rule built:
 				// the observation is the integral of its mask, under the strict
 				// guard of its domain where it has one.
-				enforce(!summand&&d.terms.length==1&&(d.terms[0].rateTerm||d.terms[0].curvatureTerm||d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].rootTerm)&&q.from.length==1,"bad direct observation");
+				enforce(!summand&&d.terms.length==1&&(d.terms[0].rateTerm||d.terms[0].curvatureTerm||d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].logPowerTerm||d.terms[0].rootTerm)&&q.from.length==1,"bad direct observation");
 				auto r=d.terms[0],g=r.bell;string exponent;AxisCoefficient[] poly;
 				string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
 				// A summand that is a term in front of the value `subject`:
@@ -19530,6 +19790,66 @@ final class Bindings{
 					auto strictness=truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper);
 					auto observed="("~src~"log_between"~(scaled?"_scaled ":" ")~strictness~" "~list(g.primitive)~" "~list(g.moments)~" "~proof~" rfl "~
 						literal(r.rateZero,Rational(0))~" "~literal(d.minusOne,Rational(-1))~rows~")";
+					if(!pole.zero)observed="("~src~"shift_between "~strictness~" "~cert.q(pole)~" "~literal(r.ratioMove,Rational(0)-pole)~" "~observed~")";
+					observed=summand_(subject,strictness,observed);
+					// Under the strict guard of a domain that does not mention
+					// the axis that guard stays inside the mask of the bounds.
+					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
+				}
+				if(r.logPowerTerm){
+					// The value as a polynomial in the logarithm over a power
+					// of the axis, by its structure, and then in lowest
+					// terms, which the kernel compares. It checks the
+					// antiderivative against that; at each bound the
+					// coefficients of the antiderivative are rows. Around a
+					// pole that is not zero all of this is about the value
+					// at the axis plus the pole, between the bounds moved
+					// by it.
+					enum src="Distribution.StepSource.";
+					enforce(!d.half,"bad power of a logarithm between bounds");
+					bool scaled=r.ratioScale.length!=0;auto pole=r.ratioPole;
+					auto subject=d.inner!=uint.max?d.inner:d.value;
+					auto part=logPowerFraction(subject,pole);enforce(part.found&&(part.scale!="none")==scaled,"factor without a logarithm");
+					auto proof=part.proof;
+					if(d.axis!=uint.max){
+						enforce(d.axisPositive&&d.axisPoint==pole,"domain of another logarithm");
+						auto away="("~src~(pole.zero?"axis_positive ":"shifted_positive "~cert.q(pole)~" ")~literal(d.axisClosed,pole)~")";
+						auto test=pole.zero?"fun x : ℝ => "~under(d.axis):
+							"fun y : ℝ => "~name(d.axis)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some (y + (("~cert.q(pole)~" : ℚ) : ℝ))) ρ)";
+						proof="("~src~"LogPower.guard (g := "~test~") "~proof~" "~away~")";
+					}
+					string list(Rational[] row){string t="[";foreach(i,c;row)t~=(i?", ":"")~cert.q(c);return t~"]";}
+					string lists(Rational[][] rows){string t="[";foreach(i,row;rows)t~=(i?", ":"")~list(row);return t~"]";}
+					proof="("~src~"LogPower.congr "~lists(r.logValue)~" "~to!string(r.logOver)~" "~proof~" rfl)";
+					string sums(size_t n){return n==1?src~"Sums.one":"("~src~"Sums.add "~sums(n/2)~" "~sums(n-n/2)~")";}
+					string row(Rational[] coefficients,uint[] literals){
+						enforce(literals.length==coefficients.length&&literals[0]!=uint.max,"bad row of a power of a logarithm");
+						size_t count;string h=src~"RowTerms.done";
+						foreach_reverse(i,c;coefficients){
+							if(literals[i]!=uint.max){++count;h="("~src~"RowTerms.term "~cert.q(c)~" "~literal(literals[i],c)~" "~h~")";}
+							else h="("~src~"RowTerms.zero "~h~")";
+						}
+						return h~" "~sums(count);
+					}
+					string rows;
+					foreach(e;0..2){
+						enforce(r.ends[e].rows.length==r.logRows.length,"bad literals of a power of a logarithm");
+						string h=src~"LogRows.nil";
+						foreach_reverse(k,coefficients;r.logRows)h="("~src~"LogRows.cons "~row(coefficients,r.ends[e].rows[k])~" "~h~")";
+						rows~=" "~h;
+					}
+					auto strictness=truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper);
+					// Under a factor, over a power: the lower bound is not
+					// strict, or a number above the pole.
+					string known;
+					if(scaled&&r.logOver){
+						Rational point;Term closed;
+						enforce(!r.ratioClosed||closedRational(at(r.ratioLower),point,closed),"bound is not closed");
+						known=!r.ratioClosed?" (Or.inl rfl)":" (Or.inr ("~src~"above_closed "~cert.closedProof(at(r.ratioLower),point)~" "~literal(r.rateZero,Rational(0))~" rfl))";
+					}
+					auto observed="("~src~(r.logOver?"logratio_between"~(scaled?"_scaled ":" ")~strictness~" "~to!string(r.ratioShift):"logpow_between"~(scaled?"_scaled ":" ")~strictness)~" "~
+						lists(r.logRows)~" "~proof~" rfl "~literal(r.rateZero,Rational(0))~" "~literal(d.minusOne,Rational(-1))~rows~known~")";
 					if(!pole.zero)observed="("~src~"shift_between "~strictness~" "~cert.q(pole)~" "~literal(r.ratioMove,Rational(0)-pole)~" "~observed~")";
 					observed=summand_(subject,strictness,observed);
 					// Under the strict guard of a domain that does not mention

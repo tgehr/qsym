@@ -38,6 +38,7 @@ import QSym.DistributionGaussianInterval
 import QSym.DistributionErfCoordinate
 import QSym.DistributionRatio
 import QSym.DistributionLog
+import QSym.DistributionLogPower
 import QSym.DistributionRoot
 import QSym.DistributionBounds
 import QSym.DistributionInverseBound
