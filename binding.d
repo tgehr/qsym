@@ -9228,13 +9228,22 @@ final class Bindings{
 			rank.slope=rank.bound=rank.step=Term.init;
 		}
 		candidate=arena.boolean(false);
-		auto initial=arena.length;
+		auto initial=arena.length; size_t[] sizes;
 		foreach(iteration;0..rounds){
 			auto condition=visit(nodes[n.a].a); if(condition==Term.init) return false;
 			auto step=simplify(arena,condition,[],options);
 			if(step.exhausted||arena.length-initial>16384||arena.viewPostorder(step.output).length>256) return false;
 			rank.iterations~=step;
 			if(step.output==candidate) return true;
+			// A candidate that grows by the same amount in every round adds
+			// another point each time, as for calls at `n sub 2` from a base
+			// case at zero: it does not settle, and each round costs more.
+			sizes~=arena.viewPostorder(step.output).length;
+			if(sizes.length>=8){
+				auto growth=sizes[$-5..$],steady=true;
+				foreach(j;1..growth.length) steady&=growth[j]>growth[j-1]&&growth[j]-growth[j-1]==growth[1]-growth[0];
+				if(steady) return false;
+			}
 			candidate=step.output;
 		}
 		return false;

@@ -28,7 +28,11 @@ private Case[] cases(){ return [
 	Case("DistantBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n=12 then 1 else f(n sub 1)+n","{n:ℕ|12≤n}"),
 	Case("NearestBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n=3 then 1 else if n=7 then 2 else f(n sub 1)+1","{n:ℕ|3≤n}"),
 	Case("OneBasedPair","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 1 else if n=2 then 1 else f(n sub 1)+f(n sub 2)","{n:ℕ|n≠0}"),
-	Case("ShiftedPair","μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 ∨ n=3 then 1 else f(n sub 1)+f(n sub 2)","{n:ℕ|2≤n}")
+	Case("ShiftedPair","μ(f:ℕ→ℕ).λ(n:ℕ).if n=2 ∨ n=3 then 1 else f(n sub 1)+f(n sub 2)","{n:ℕ|2≤n}"),
+	// Calls at `n sub 2` from a base case at zero reach the even inputs, one
+	// more in each round: the search stops once the rounds grow steadily.
+	Case("Stride","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2)",false),
+	Case("BoundedStride","μ(f:ℕ→ℕ).λ(n:ℕ|n<9).if n=0 then 3 else f(n sub 2)+2","{n:ℕ|n=0∨n=2∨n=4∨n=6∨n=8}",false)
 ]; }
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/ranked-domains"; mkdirRecurse(directory);
@@ -47,6 +51,7 @@ int main(string[] args){
 		}
 		enforce(s.format(owner.arena,s.run(owner.arena,text))==text,c.name~" round trip");
 		enforce(s.format(owner.arena,s.run(owner.arena,c.source,[],Options(DensityMode.preserve,false),true))==text,c.name~" tracing changed result");
+		if(c.name=="Stride") enforce(count<3000,c.name~" work budget: "~to!string(count));
 		write(buildPath(directory,c.name~".lean"),code);
 		writeln(c.name,": ",text,"; ",watch.peek.total!"msecs"," ms; ",count," nodes");
 	}
