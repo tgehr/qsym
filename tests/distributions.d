@@ -2065,7 +2065,7 @@ private Case[] cases(){
 	Case("AloneThree","∫dx ([1≤x]*[x≤2]*(1/x)+[2≤x]*[x≤3]*(1/x^2)+e^(-x^2))*λ[x]","ℝ","sqrt(π)+log(2)+1/6"),
 	Case("AloneScale","∫dx ([0≤x]*[x≤1]+c*e^(-(x-m)^2/(2*v)))*λ[x]","ℝ","guard(v≠0,(guard(v≠0∧c=0∨0<v,[c≠0]·(c·sqrt(2·v·π))))+1)"),
 	Case("AloneRateTerm","∫dx ([0≤x]*e^(-a*x)+[0≤x]*[x≤1])*λ[x]","ℝ","(guard(0<a,a⁻¹))+1"),
-	Case("AloneBoundTerm","∫dx ([a<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ"),
+	Case("AloneBoundTerm","∫dx ([a<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ","[a<1]·(guard(0<a,-log(abs(a))))+1/2"),
 	Case("BesideFour","∫dx ([0≤x]*[x≤1]+[1≤x]*[x≤2]*x+[2≤x]*[x≤3]*x^2+e^(-a*x^2))*λ[x]","ℝ","sqrt(a⁻¹·π)+53/6"),
 	Case("BesideMiddle","∫dx ([0≤x]*[x≤1]*x^2+e^(-a*x^2)+[1≤x]*[x≤2]*x+[2≤x]*[x≤3])*λ[x]","ℝ","sqrt(a⁻¹·π)+17/6"),
 	Case("BesideMoment","∫dx (e^(-a*x^2)*x^2+[0≤x]*[x≤1]+e^(-x^2))*λ[x]","ℝ","sqrt(π)+1+a⁻¹·(1/2)·sqrt(a⁻¹·π)"),
@@ -2594,7 +2594,7 @@ private Case[] cases(){
 	Case("CompetingNested","∫dy [0≤y]*[y≤2]*λ[y]*∫dx [0≤x]*[x≤1]*[x≤y]*λ[x]","ℝ","3/2"),
 	Case("CompetingNestedValue","∫dy [0≤y]*[y≤1]*(∫dx [0≤x]*[x≤1]*[x≤y]*x*λ[x])*λ[y]","ℝ","1/6"),
 	Case("CompetingCurvature","∫dx [0≤x]*[x≤1]*[x≤a]*exp(-c*x^2)*λ[x]","ℝ"),
-	Case("CompetingPole","∫dx [0≤x]*[x≤1]*[x≤a]*(1/x)*λ[x]","ℝ"),
+	Case("CompetingPole","∫dx [0≤x]*[x≤1]*[x≤a]*(1/x)*λ[x]","ℝ","[a<1]·([0≤a]·(undefined(ℝ)))+[1≤a]·(undefined(ℝ))"),
 	Case("CompetingUnbounded","∫dx [0≤x]*[a≤x]*λ[x]","ℝ"),
 	Case("BracketNatural","∫dx [0≤x]*[x≤a]*2*λ[x]","ℝ","[0≤a]·(2·a)"),
 	Case("BracketInteger","∫dx [0≤x]*[x≤a]*(-3)*λ[x]","ℝ","[0≤a]·(-3·a)"),
@@ -2688,8 +2688,25 @@ private Case[] cases(){
 	Case("TermDomainSumBetween","∫dx [0≤x]*[x≤1]*x*([x≤1/a]+2)*λ[x]","ℝ","guard(a≠0,(guard(a≠0,[1<a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2)))+1)"),
 	Case("TermDomainSumValue","∫dx [0≤x]*[x≤1]*([x≤c]+2)*(1/b)*λ[x]","ℝ","guard(b≠0,(guard(b≠0,2·b⁻¹))+(guard(b≠0,[c<1∧0≤c]·(c·b⁻¹)+[1≤c]·b⁻¹)))"),
 	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(a≠0,[1<a]·a⁻¹+[0<a∧a≤1]))+3"),
-	Case("TermDomainTwo","∫dx [0≤x]*[x≤log(a)]*[x≤log(b)]*λ[x]","ℝ"),
-	Case("TermDomainValue","∫dx [0≤x]*[x≤log(a)]*(1/b)*λ[x]","ℝ"),
+	Case("TermDomainTwo","∫dx [0≤x]*[x≤log(a)]*[x≤log(b)]*λ[x]","ℝ","guard(0<a∧a<1∨0<a∧0<b,[1≤a]·([b<a∧1≤b]·log(b)+[a≤b]·log(a)))"),
+	Case("TermDomainValue","∫dx [0≤x]*[x≤log(a)]*(1/b)*λ[x]","ℝ","guard(0<a∧a<1∨0<a∧b≠0,[1≤a]·(b⁻¹·log(a)))"),
+	Case("OwnDomain","∫dx [x≤1]*[a≤x]*(1/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-log(abs(a))))"),
+	Case("OwnDomainSquare","∫dx [x≤1]*[a≤x]*(1/x^2)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1+a⁻¹))"),
+	Case("OwnDomainLogarithm","∫dx [x≤2]*[a<x]*log(x)*λ[x]","ℝ","[a<2]·(guard(0≤a,a+[a≠0]·(-a·log(a))+2·log(2)-2))"),
+	Case("OwnDomainMoment","∫dx [x≤1]*[a≤x]*x*log(x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1/2·a^2·log(a)+1/4·a^2-1/4))"),
+	Case("OwnDomainRoot","∫dx [x≤2]*[a≤x]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
+	Case("OwnDomainInverseRoot","∫dx [a≤x]*[x≤1]*(1/sqrt(x))*λ[x]","ℝ","[a≤1]·(guard(0<a,-2·sqrt(a)+2))"),
+	Case("OwnDomainConstant","∫dx [x≤1]*[c≤x]*((a-1)/x-1)*λ[x]","ℝ","[c≤1]·(c+(guard(0<c,-(a-1)·log(abs(c))))-1)"),
+	Case("OwnDomainThree","∫dx [a≤x]*[x≤b]*[x≤1]*(1/x)*λ[x]","ℝ","[a≤b]·([1<b]·([a≤1]·(guard(0<a,-log(abs(a)))))+[b≤1]·([a≤b]·(guard(0<a∧b≠0∨b<0∧a≠0,-log(abs(a))+log(abs(b))))))"),
+	Case("OwnDomainTerm","∫dx [0≤x]*[a≤x]*[x≤sqrt(b)]*λ[x]","ℝ","[0<a∧a≤sqrt(b)]·(-a+sqrt(b))+[a≤0]·sqrt(b)"),
+	Case("OwnDomainTermFour","∫dx [x≤1]*[a≤x]*[0≤x]*[x≤sqrt(b)]*λ[x]","ℝ","[a≤1]·([a<0]·([b<1]·sqrt(b)+[1≤b])+[0≤a]·([b<1∧a≤sqrt(b)]·(-a+sqrt(b))+[1≤b]·(-a+1)))"),
+	Case("OwnDomainTerms","∫dx [log(b)≤x]*[x≤log(a)]*λ[x]","ℝ","guard(0<b∧0<a,[b≤a]·(-log(b)+log(a)))"),
+	Case("OwnDomainTermsMoment","∫dx [sqrt(b)≤x]*[x≤sqrt(a)]*x*λ[x]","ℝ","guard(0≤b∧0≤a,[b≤a]·(-b·(1/2)+a·(1/2)))"),
+	Case("OwnDomainInverses","∫dx [1/b≤x]*[x≤1/a]*λ[x]","ℝ","[b⁻¹≤a⁻¹]·(a⁻¹-b⁻¹)"),
+	Case("OwnDomainApplied","(λ(x:ℝ). [0≤log(x)]*(1/b))(a)","ℝ","guard(0<a∧a<1∨0<a∧b≠0,[1≤a]·b⁻¹)"),
+	Case("OwnDomainExcluded","∫dx [x≤2]*[a^2-x≤-1]*[x≠1]*sqrt(x-1)*λ[x]","ℝ"),
+	Case("OwnDomainPole","∫dx [1≤x]*[x≤2]*log(a-x)*λ[x]","ℝ"),
+	Case("OwnDomainRate","∫dx [x≤1]*[a≤x]*e^(-x)*(1/x)*λ[x]","ℝ"),
 	Case("ExcludedEnd","∫dx [0≤x]*[x≤a]*[x≠a]*λ[x]","ℝ","[0<a]·a"),
 	Case("ExcludedEndSwapped","∫dx [0≤x]*[x≤a]*[a≠x]*λ[x]","ℝ","[0<a]·a"),
 	Case("ExcludedEndStrict","∫dx [0≤x]*[x<a]*[x≠a]*λ[x]","ℝ","[0<a]·a"),
@@ -2857,7 +2874,7 @@ private Case[] cases(){
 	Case("SolvedSquareDisc","∫dx ∫dy [x^2+y^2≤1]*λ[x]*λ[y]","ℝ","∫dx ([-1≤x∧x≤1]·(2·sqrt(-x^2+1)))·λ[x]"),
 	Case("SolvedSquareOutside","∫dx [0≤x]*[x≤1]*[a≤x^2]*λ[x]","ℝ","[0<a∧a≤1]·(-sqrt(a)+1)+[a≤0]"),
 	Case("SolvedSquareOutsideLeft","∫dx [0≤x]*[x≤1]*[1-x^2≤a]*λ[x]","ℝ","[a<1∧0≤a]·(-sqrt(-a+1)+1)+[1≤a]"),
-	Case("SolvedSquareOutsideDomain","∫dx [0≤x]*[x≤1]*[a≤x^2]*(1/c)*x*λ[x]","ℝ"),
+	Case("SolvedSquareOutsideDomain","∫dx [0≤x]*[x≤1]*[a≤x^2]*(1/c)*x*λ[x]","ℝ","[0<a]·([0<sqrt(a)]·([sqrt(a)≤1]·(guard(c≠0∧0≤a,(-a·(1/2)+1/2)·c⁻¹)))+[sqrt(a)≤0]·(guard(c≠0,c⁻¹·(1/2))))+[a≤0]·(guard(c≠0,c⁻¹·(1/2)))"),
 	Case("SolvedSquareCubic","∫dx [0≤x]*[x≤1]*[x^3≤a]*λ[x]","ℝ"),
 	Case("QuotientPoleTwo","∫dx [1≤x≤2]*(1/(x+1)+1/x)*λ[x]","ℝ"),
 	Case("QuotientPoleQuadratic","∫dx [1≤x≤2]*(1/(x^2+1))*λ[x]","ℝ","atan(2)-1/4·π"),
@@ -7743,13 +7760,13 @@ private void run(string directory){
 		// conjunction however it is nested, masks of masks below a binder,
 		// the cast of a bracket, or a mask under the guard of its domain.
 		// A case that has no closed form keeps the whole integral: a
-		// curvature that is a term, a pole between the bounds, a half-line of
-		// infinite length.
+		// curvature that is a term, a half-line of infinite length. A pole
+		// between the bounds leaves no value where they reach it.
 		if(c.name.indexOf("Competing")==0){
 			enum program="Distribution.DensityProgram.",src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("CompetingCurvature","CompetingPole","CompetingUnbounded");
+			bool retained=among("CompetingCurvature","CompetingUnbounded");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			bool sameLower=among("CompetingHalfLine","CompetingSameSideLower","CompetingDomainHalfLine","CompetingRateHalfLine","CompetingFunctionHalfLine");
 			bool sameUpper=among("CompetingBelow","CompetingSameSide","CompetingSameSideUnit","CompetingDomainSameSide");
@@ -7844,19 +7861,67 @@ private void run(string directory){
 		// total. There the guard leaves first, and the summands under the
 		// bounds are observed one by one, each under the guard of its own
 		// domain. A second such term and one together with the domain of the
-		// value keep the integral: their domain is no longer of that shape.
+		// value have a domain that is no longer of that shape: there the
+		// weight is observed without its guard, as below, and the domain of
+		// the value stays around what the simplifier makes of it.
 		// A sum of summands with bounds of their own is under one guard for
 		// the simplifier; its summands are apart as below.
 		if(c.name.indexOf("TermDomain")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="TermDomain"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Two","Value");
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			bool own=among("Two","Value");
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			enforce(has("Distribution.StepSource.guard_domain ")==own,c.name~" guard that is the domain of the weight");
+			if(own) enforce(text.indexOf("guard(0<a∧a<1∨")==0&&has(".guardTrue "),c.name~" domain of the value as the simplifier writes it");
 			bool between=c.name.indexOf("TermDomainBetween")==0||among("SumBetween","SumValue");
 			enforce(has("Distribution.StepSource.between_domain_piece ")==among("SumBetween","SumValue","SumApart"),c.name~" domain of a term of a summand behind two bounds");
 			enforce(has("Distribution.StepSource.beyond_domain_piece ")==among("Sum"),c.name~" domain of a term of a summand behind a bound");
 			enforce(has("Distribution.DensityProgram.mass_between_domain ")==between,c.name~" domain of a term behind a lower and an upper bound");
-			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==(!between&&!retained&&!among("SumApart")),c.name~" domain of a term behind a single bound");
+			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==(!between&&!own&&!among("SumApart")),c.name~" domain of a term behind a single bound");
+		}
+		// A guard that is the domain of the weight under it, as the simplifier
+		// writes that domain. Such a guard says nothing: the guarded weight
+		// is missing where the weight is, and is the weight elsewhere. The
+		// simplifier leaves a value that may be missing under the guard of
+		// its domain, and the steps read that guard by its shape: the
+		// negations of the bounds in their order, then one condition. A
+		// guard that is written otherwise is read by none of them. A
+		// negation that implies the rest has left it: around `[a≤x∧x≤1]·x⁻¹`
+		// it is `x<a∨x≠0`, since `1<x` implies `x≠0`; so around a logarithm,
+		// a root and the inverse of one, and with a third bound. And the
+		// domain of a term of a bound stands behind as many bounds as are in
+		// front of that one, or there are two such terms. There the
+		// observation of the weight without the guard is taken, where that
+		// can be observed and no other step applies, by the certificate that
+		// the guard is the domain, or the normal form of it. The steps are
+		// taken at that weight as it stands, since the simplifier would put
+		// the guard back; what they leave is normalized as ever, with its
+		// guards, and takes the step again where it needs it. The value has
+		// no guard around what may be missing in it: a bound that is `log(b)`
+		// is there as it is. Where the simplifier then fills that in, the
+		// domain of the value stays around it, as for the value of an
+		// application; and it is written as the simplifier writes it, which
+		// is how it is read again. A guard that is not the domain of what is
+		// under it stays, as the one that still has the point of an
+		// exclusion that has left the mask; and so does one around a weight
+		// that is not observed without it.
+		if(c.name.indexOf("OwnDomain")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="OwnDomain"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Excluded","Pole","Rate"),applied=among("Applied");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!applied),c.name~" guard that is the domain of the weight");
+			bool written=among("Terms","TermsMoment","Inverses");
+			enforce(has(") (Value.refines_refl (n")==(!retained&&!applied&&!written),c.name~" guard that is the domain as it stands");
+			enforce(has("Distribution.DensityProgram.mass_pointwise ")==(!retained&&!applied),c.name~" the same weight at every point");
+			enforce(has("Distribution.StepSource.ratio_between")==among("","Square","Constant","Three"),c.name~" quotient between bounds");
+			enforce(has("Distribution.StepSource.log_between ")==among("Logarithm","Moment"),c.name~" logarithm between bounds");
+			enforce(has("Distribution.StepSource.root_between ")==among("Root","InverseRoot"),c.name~" root between bounds");
+			enforce(has("Distribution.DensityProgram.mass_same_side ")==among("Term"),c.name~" two bounds on one side in front of the term");
+			enforce(has("Distribution.DensityProgram.mass_third_")==among("Three","TermFour"),c.name~" third bound");
+			// The domain of the value, around what the simplifier makes of it.
+			enforce((text.indexOf("guard(")==0)==(among("Terms","TermsMoment")||applied),c.name~" domain of the value");
+			if(applied){ import std.string:count; enforce(certificate.count(".scalarSimplify ")==2&&has(".guardTrue "),c.name~" domain as the simplifier writes it"); }
 		}
 		// An integral inside the body of a function of a real number, as the
 		// inner one of two integrals is, with a weight that mentions the
@@ -8091,8 +8156,8 @@ private void run(string directory){
 			bool square=c.name.indexOf("SolvedSquare")==0,squareRight=among("SolvedSquareRight","SolvedSquareRightStrict","SolvedSquareDomainRight");
 			bool squareDomain=among("SolvedSquareDomainWeight","SolvedSquareDomainRate","SolvedSquareDomainBounds");
 			bool slope=c.name.indexOf("SolvedSlope")==0;
-			bool retained=among("SolvedSlopeBoth","SolvedSlopeCurved","SolvedSquareOutsideDomain","SolvedSquareCubic");
-			bool outside=among("SolvedSquareOutside"),outsideLeft=among("SolvedSquareOutsideLeft");
+			bool retained=among("SolvedSlopeBoth","SolvedSlopeCurved","SolvedSquareCubic");
+			bool outside=among("SolvedSquareOutside","SolvedSquareOutsideDomain"),outsideLeft=among("SolvedSquareOutsideLeft");
 			bool both=c.name.indexOf("SolvedBoth")==0,cancelled=among("SolvedBothEqual");
 			enforce((text.indexOf("∫")>=0)==(retained||among("SolvedSquareDisc")),c.name~": "~text);
 			enforce(has("Linear.axis ")==(!retained&&!cancelled),c.name~" axis");
@@ -8363,11 +8428,12 @@ private void run(string directory){
 		// summand without it, under the guard. Not such summands: a
 		// Gaussian with a factor that exists whatever the variance is and an
 		// exponential with a symbolic rate. Each is observed as the rest.
-		// The quotient with a symbolic bound still has a guard over the sum.
+		// The quotient with a symbolic bound is observed as the rest too:
+		// the guard over the sum is the domain of the sum, and leaves.
 		if(c.name.indexOf("Alone")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Alone"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf("Distribution."~evidence)>=0; }
-			bool retained=among("BoundTerm"),rest=among("Scale","RateTerm");
+			bool retained=false,rest=among("Scale","RateTerm","BoundTerm");
 			bool guarded=among("Normal","Mixture","MixtureMean","MixtureWeights","Fronted","Function");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("DensityProgram.presentation_mass_pieces")!=(retained||rest),c.name~" sum of observations");
