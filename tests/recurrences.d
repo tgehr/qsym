@@ -65,7 +65,7 @@ private Case[] cases(){
 		Case("ZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else 2*f(n sub 1)+(n+1)","λ(n:ℕ). floorN(4·2^n-n-3)"),
 		Case("ZeroBaseReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then exp(n)+n else f(n sub 1)/2+n","λ(n:ℕ). (3·(1/2)^n-2+2·n:ℝ)"),
 		Case("ZeroBaseShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then n+2 else f(n sub 1)+n","λ(n:{n:ℕ | n≠0}). floorN((n-1)·(1/2·(n-1)+3/2))+3"),
-		Case("DelayedZeroBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+n","λ(n:ℕ). floorN(1/2·(n+n^2))"),
+		Case("DelayedZeroBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+n","λ(n:ℕ). floorN(1/2·(n^2+n))"),
 		Case("DelayedZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+n","λ(n:ℕ). floorN(-n+2·2^n-2)"),
 		// A forcing that changes with the index sums piece by piece.
 		Case("PiecewiseForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n<3 then 1 else 2)","λ(n:ℕ). floorN(min(n,2))+2·floorN(n-2)"),

@@ -10,6 +10,8 @@ import qsym.predicates:Predicates;
 import std.algorithm:sort;
 import qsym.generated.rules;
 import qsym.table:Table;
+import qsym.number:Rational;
+import qsym.builtins:Builtin;
 @safe:
 
 package final class Engine{
@@ -71,6 +73,158 @@ package final class Engine{
 		auto previous=field.expandPowers; field.expandPowers=true;
 		scope(exit) field.expandPowers=previous;
 		return go(t,ctx,true);
+	}
+	// The value of a term at a point, where rational arithmetic gives it:
+	// rational numbers for the variables, and what the operations of a
+	// polynomial, an inverse, a comparison and a truth function make of
+	// them, each evaluated from the left as in the model. Not known where
+	// the term is missing at the point or has another operation.
+	private struct Sample{ bool known; Rational number; bool truth; }
+	private Sample sample(Term t,scope Rational delegate(uint,Sort) @safe point,ref Sample[uint] seen){
+		if(auto known=t.id in seen) return *known;
+		budget.spend();
+		Sample r; auto n=a.view(t);
+		Sample child(uint i){ return sample(a.viewChild(t,i),point,seen); }
+		Sample number(Rational q){ return q.words>64?Sample.init:Sample(true,q); }
+		Sample truth(bool b){ return Sample(true,Rational.init,b); }
+		if(a.isNumber(t)){ auto v=a.number(t); if(v.im.zero) r=number(v.re); }
+		else switch(n.op){
+			case Op.boolLit:r=truth(n.value!=0); break;
+			case Op.variable:
+				if(n.sort==Sort.real_||n.sort==Sort.rational||n.sort==Sort.integer||n.sort==Sort.natural) r=number(point(cast(uint)n.value,n.sort));
+				break;
+			case Op.add,Op.mul:
+				auto x=child(0); if(!x.known) break;
+				auto y=child(1); if(!y.known) break;
+				r=number(n.op==Op.add?x.number+y.number:x.number*y.number); break;
+			case Op.inv:
+				auto x=child(0); if(x.known&&!x.number.zero) r=number(x.number.inverse);
+				break;
+			case Op.pow:
+				auto x=child(0); if(!x.known||n.value<0||n.value>64) break;
+				auto power=Rational(1),base=x.number; bool whole=true;
+				for(auto k=n.value;k;k>>=1){
+					if(k&1) power=power*base;
+					if(power.words>64||base.words>64){ whole=false; break; }
+					if(k>1) base=base*base;
+				}
+				if(whole) r=number(power);
+				break;
+			case Op.abs:
+				auto x=child(0); if(x.known) r=number(x.number<Rational(0)?-x.number:x.number);
+				break;
+			case Op.conj:r=child(0); break;
+			case Op.nonzero:
+				auto x=child(0); if(x.known) r=truth(!x.number.zero);
+				break;
+			case Op.not_:
+				auto x=child(0); if(x.known) r=truth(!x.truth);
+				break;
+			case Op.and_,Op.or_:
+				auto x=child(0); if(!x.known) break;
+				r=x.truth==(n.op==Op.or_)?x:child(1); break;
+			case Op.lt,Op.le:
+				auto x=child(0); if(!x.known) break;
+				auto y=child(1); if(!y.known) break;
+				r=truth(n.op==Op.lt?x.number<y.number:x.number<=y.number); break;
+			case Op.mask:
+				auto c=child(0); if(!c.known) break;
+				r=c.truth?child(1):number(Rational(0)); break;
+			case Op.builtin:
+				auto f=cast(Builtin)n.value;
+				if(f==Builtin.castNZ||f==Builtin.castZQ||f==Builtin.castQR) r=child(0);
+				break;
+			default:break;
+		}
+		seen[t.id]=r; return r;
+	}
+	// Whether rational arithmetic gives the value of a term at every point
+	// where it has one: the term has no other operation than those above.
+	private Table!(uint,ubyte) arithmeticTerms,arithmeticContexts;
+	private bool arithmetic(Term t){
+		if(auto known=arithmeticTerms.get(t.id,0)) return known==1;
+		budget.spend();
+		auto n=a.view(t); bool r;
+		bool child(uint i){ return arithmetic(a.viewChild(t,i)); }
+		if(a.isNumber(t)) r=a.number(t).im.zero;
+		else switch(n.op){
+			case Op.boolLit:r=true; break;
+			case Op.variable:r=n.sort==Sort.real_||n.sort==Sort.rational||n.sort==Sort.integer||n.sort==Sort.natural; break;
+			case Op.add,Op.mul,Op.and_,Op.or_,Op.lt,Op.le,Op.mask:r=child(0)&&child(1); break;
+			case Op.inv,Op.abs,Op.conj,Op.nonzero,Op.not_:r=child(0); break;
+			case Op.pow:r=n.value>=0&&n.value<=64&&child(0); break;
+			case Op.builtin:
+				auto f=cast(Builtin)n.value;
+				r=(f==Builtin.castNZ||f==Builtin.castZQ||f==Builtin.castQR)&&child(0); break;
+			default:break;
+		}
+		arithmeticTerms.set(t.id,r?1:2); return r;
+	}
+	// The same of every fact of a context.
+	private bool arithmetic(uint ctx){
+		if(!ctx) return true;
+		if(auto known=arithmeticContexts.get(ctx,0)) return known==1;
+		auto r=arithmetic(d.contexts[ctx].guard)&&arithmetic(d.contexts[ctx].parent);
+		arithmeticContexts.set(ctx,r?1:2); return r;
+	}
+	// A goal has no proof from the facts of a context if there is a point
+	// where the facts hold and the goal is false: a counterexample. Then
+	// none is searched for. The points tried are few: the numbers of the
+	// facts and of the goal, the numbers between them and beside them.
+	// None is tried where a fact or the goal has another operation than
+	// those of rational arithmetic: what such a fact is at a point is not
+	// known.
+	private bool falseSomewhere(Term goal,uint ctx){
+		struct Variable{ uint index; Sort sort; }
+		Variable[] variables; Rational[] numbers; Table!(uint,bool) visited;
+		void collect(Term t){
+			foreach(id;a.viewPostorder(t)){
+				if(visited.get(id,false)) continue;
+				visited.set(id,true); budget.spend();
+				auto x=a.at(id),n=a.view(x);
+				if(n.op==Op.variable){ variables~=Variable(cast(uint)n.value,n.sort); continue; }
+				if(a.isNumber(x)){ auto v=a.number(x); if(v.im.zero&&v.re.words<=8) numbers~=v.re; }
+			}
+		}
+		if(a.sort(goal)!=Sort.boolean||!arithmetic(goal)||!arithmetic(ctx)) return false;
+		collect(goal);
+		for(auto c=ctx;c;c=d.contexts[c].parent) collect(d.contexts[c].guard);
+		if(!variables.length||variables.length>8) return false;
+		numbers~=[Rational(0),Rational(1)];
+		sort!((x,y)=>x<y)(numbers);
+		Rational[] candidates=[numbers[0]-Rational(1)];
+		foreach(i,q;numbers){
+			if(i&&numbers[i-1]==q) continue;
+			if(i) candidates~=(numbers[i-1]+q)/Rational(2);
+			candidates~=q;
+		}
+		candidates~=numbers[$-1]+Rational(1);
+		if(candidates.length>64) return false;
+		Rational[] values=new Rational[variables.length];
+		Rational point(uint index,Sort sort){
+			foreach(i,v;variables) if(v.index==index&&v.sort==sort) return values[i];
+			return Rational(0);
+		}
+		foreach(attempt;0..24){
+			foreach(i,v;variables){
+				auto q=candidates[(attempt*(2*i+1)+i*i+attempt/candidates.length)%candidates.length];
+				// A whole number for a variable that has only those.
+				if(v.sort==Sort.integer||v.sort==Sort.natural){
+					if(!q.integral) q=Rational(q.numerator/q.denominator,q.denominator/q.denominator);
+					if(v.sort==Sort.natural&&q<Rational(0)) q=-q;
+				}
+				values[i]=q;
+			}
+			Sample[uint] seen; bool holds=true;
+			for(auto c=ctx;c&&holds;c=d.contexts[c].parent){
+				auto f=sample(d.contexts[c].guard,&point,seen);
+				holds=f.known&&f.truth==d.contexts[c].value;
+			}
+			if(!holds) continue;
+			auto v=sample(goal,&point,seen);
+			if(v.known&&!v.truth) return true;
+		}
+		return false;
 	}
 	private Proof expandedEquality(Term t,uint ctx){
 		auto test=a.viewChild(t,0),q=expanded(a.viewChild(test,0),ctx);
@@ -257,6 +411,7 @@ package final class Engine{
 			result=numeric; remember(truths,k,result); return true;
 		}
 		if(proving.get(k,false)) return false;
+		if(falseSomewhere(t,ctx)){ failedProofs.set(failureKey,true); return false; }
 		proving.set(k,true); ++premiseDepth;
 		scope(exit){ proving.set(k,false); --premiseDepth; }
 		auto before=passed;
