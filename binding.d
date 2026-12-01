@@ -253,6 +253,10 @@ private struct IntegralSolution{
 	// Or it is under a guard that does not mention the axis, and is such a
 	// summand without it under the guard.
 	IntegralSolution[] pieces; bool competing,fronted,guarded;
+	// Or it is under a guard that mentions the axis and is the domain of
+	// what is under it, and is that at every point: the certificates that
+	// the guard is that domain, or its normal form.
+	bool own; ScalarDomain[] ownChecks; uint ownAt=uint.max;
 	// The summands of a weight with a factor under its sum: for each the
 	// certificate of its normal form, if that differs. Before that the
 	// weight may be split where its absolute values change sign. With
@@ -11084,7 +11088,10 @@ final class Bindings{
 			// quotient. The powers may be those of the axis minus a rational
 			// pole: all of this is then around the pole.
 			bool axisQuotient(uint id,ref IntervalTerm r){
-				if(d.unit!=uint.max||part||solution.from.length!=1) return false;
+				// As a summand between two bounds that are not strict: there
+				// the pole is a point of the guard or away from it, and the
+				// observation is missing only where the summand is undefined.
+				if(d.unit!=uint.max||part&&(d.half||d.strictLower||d.strictUpper)||solution.from.length!=1) return false;
 				Rational[] p; size_t power; uint[] scale; Rational pole;
 				if(!axisPole(id,pole)) pole=Rational(0);
 				if(d.axis!=uint.max&&(d.axisPositive||d.axisAtLeast||!(pole==d.axisPoint))) return false;
@@ -11120,7 +11127,7 @@ final class Bindings{
 			// value: there it is integrable whatever they are, so their
 			// product stands in front of the difference.
 			bool axisLog(uint id,ref IntervalTerm r){
-				if(d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
+				if(d.half||d.unit!=uint.max||solution.from.length!=1) return false;
 				Rational pole; if(!axisLogPole(id,pole)) return false;
 				if(d.axis!=uint.max&&(!d.axisPositive||!(pole==d.axisPoint))) return false;
 				Rational[] p,q; bool found; uint[] scale;
@@ -11156,7 +11163,7 @@ final class Bindings{
 			// a number above the pole: a factor of zero would be
 			// integrable next to the pole.
 			bool axisLogPow(uint id,ref IntervalTerm r){
-				if(d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
+				if(d.half||d.unit!=uint.max||solution.from.length!=1) return false;
 				Rational pole; if(!axisLogPowerPole(id,pole)) return false;
 				if(d.axis!=uint.max&&(!d.axisPositive||!(pole==d.axisPoint))) return false;
 				Rational[][] ps; size_t power; bool found; uint[] scale;
@@ -11173,6 +11180,10 @@ final class Bindings{
 				while(ps.length&&!ps[$-1].length) ps.length=ps.length-1;
 				if(!ps.length) return false;
 				if(power&&scale.length&&d.strictLower){ Rational bound; if(!closedValue(bounds.lower,bound)||!(pole<bound)) return false; }
+				// Over a power a summand is one above a bound that is not
+				// strict: next to the pole the value is defined and not
+				// integrable.
+				if(part&&power&&d.strictLower) return false;
 				size_t width=power; foreach(row;ps) if(row.length>width) width=row.length;
 				Rational at_(size_t k,size_t e){ return k<ps.length&&e<ps[k].length?ps[k][e]:Rational(0); }
 				// One more power of the logarithm where the inverse of the
@@ -11204,7 +11215,7 @@ final class Bindings{
 			// `(y·S₁)' = q`. Factors that do not mention the axis may stand
 			// anywhere in a product with the value, as for a logarithm.
 			bool axisRoot(uint id,ref IntervalTerm r){
-				if(d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
+				if(d.half||d.unit!=uint.max||solution.from.length!=1) return false;
 				// A rational multiple of the inverse of the root of a rational
 				// polynomial of degree one, between bounds that are numbers,
 				// has a step of its own, which keeps it.
@@ -12212,15 +12223,19 @@ final class Bindings{
 		}
 		// A summand that is an observation of a kind that may be missing
 		// where its weight is defined: a rate or a curvature that is a term,
-		// a quotient, a logarithm. Such a one adds like the others where its
-		// value exists wherever the summand exists at a point: a value that
-		// is missing then has a weight that is undefined there, and that is
-		// all a summand is asked for. The domain of the summand and that of
-		// the value are computed, and the first has the normal form of both
-		// together. A value that may be missing stands under the guard of
-		// its domain, as the simplifier leaves such a value: under it the
-		// value is simplified, and by itself in a sum it would stay as it
-		// is. Terms are built to decide all this, so the answer is kept.
+		// a quotient next to a strict bound. Such a one adds like the others
+		// where its value exists wherever the summand exists at a point: a
+		// value that is missing then has a weight that is undefined there,
+		// and that is all a summand is asked for. The domain of the summand
+		// and that of the value are computed, and the first has the normal
+		// form of both together. A value that may be missing stands under
+		// the guard of its domain, as the simplifier leaves such a value:
+		// under it the value is simplified, and by itself in a sum it would
+		// stay as it is. Terms are built to decide all this, so the answer
+		// is kept. A logarithm, a root, and a quotient between bounds that
+		// are not strict do not come here: by their structure they are
+		// missing only where the weight is undefined at a point, and are
+		// summands as they stand.
 		BoundTerm[ulong] aloneValues; IntegralSolution[ulong] alonePieces;
 		BoundTerm integrateAlone(BoundTerm t,uint id,out IntegralSolution piece){
 			auto key=(cast(ulong)t.id<<32)|id;
@@ -12258,12 +12273,43 @@ final class Bindings{
 			found.competing=true;
 			aloneValues[key]=value; alonePieces[key]=found; piece=found; return value;
 		}
+		// A summand under a guard that mentions the axis, where the guard is
+		// the domain of what is under it as the simplifier writes that
+		// domain, or the normal form of it: the guard says nothing, as around
+		// a whole weight, and the summand is what is under it at every
+		// point. The simplifier leaves a summand that may be missing under
+		// such a guard; the observations read it where it has the negations
+		// of the bounds in their order, and it has not where one of them
+		// implies the rest, `x<a∨x≠0` around `[a≤x∧x≤1]·x⁻¹`.
+		static struct OwnDomain{ bool holds; ScalarDomain[] checks; }
+		OwnDomain[] ownDomains; Table!(uint,uint) ownDomainAt;
+		bool ownDomain(uint id,out ScalarDomain[] checks){
+			auto known=ownDomainAt.get(id,uint.max);
+			if(known!=uint.max){ checks=ownDomains[known].checks; return ownDomains[known].holds; }
+			ownDomainAt.set(id,cast(uint)ownDomains.length); ownDomains~=OwnDomain.init;
+			auto top=nodes[id]; if(top.op!=BoundOp.guard||!depends(at(top.a),0)) return false;
+			auto opts=Options(DensityMode.preserve,true),inner=context(at(id));
+			auto index=freshScalarIndex(id),argument=arena.variable(Sort.real_,index);
+			auto value=scalarBody(at(top.b),argument); if(value==Term.init) return false;
+			ScalarResult domain,total,written; ScalarDomain[] found;
+			try domain=simplifyDomain(arena,value,[],opts); catch(Exception){ return false; }
+			if(domain.exhausted) return false;
+			found=[ScalarDomain(value,domain,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar)];
+			if(restoreBody(domain.output,inner,argument).id!=top.a){
+				try{ written=simplify(arena,domain.output,opts); total=simplifyDomain(arena,domain.output,[],opts); }catch(Exception){ return false; }
+				if(written.exhausted||total.exhausted||restoreBody(written.output,inner,argument).id!=top.a) return false;
+				found~=ScalarDomain(domain.output,total,written,index,Sort.real_,[],BoundOp.scalar);
+			}
+			ownDomains[ownDomainAt.get(id,uint.max)]=OwnDomain(true,found); checks=found; return true;
+		}
 		// A summand of a sum of observations: an observation between bounds
 		// of its own, or such a one of the whole line, or one of another
 		// kind whose value exists where the summand does, or a weight with
 		// several bounds on one side whose two cases are such summands, or
 		// one with a condition that does not mention the axis behind its
-		// bounds or in front of them, which is such a summand without it.
+		// bounds or in front of them, which is such a summand without it,
+		// or one under the guard of its own domain, which is such a summand
+		// without it as well.
 		// Decided without building the result, but for the third kind and
 		// for the summand without a condition in front.
 		bool summandObserved(BoundTerm t,uint id,uint depth){
@@ -12276,7 +12322,11 @@ final class Bindings{
 			uint condition; BoundTerm rest; string shape;
 			if(axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth)) return true;
 			auto q=nodes[id];
-			return !s.excluded&&q.op==BoundOp.guard&&!depends(at(q.a),0)&&summandObserved(t,q.b,depth+1);
+			if(s.excluded||q.op!=BoundOp.guard) return false;
+			if(!depends(at(q.a),0)) return summandObserved(t,q.b,depth+1);
+			// Under the guard of its own domain: such a summand without it.
+			ScalarDomain[] checks;
+			return summandObserved(t,q.b,depth+1)&&ownDomain(id,checks);
 		}
 		BoundTerm integrateSummand(BoundTerm t,uint id,out IntegralSolution piece,uint depth){
 			IntegralSolution trial;
@@ -12300,7 +12350,16 @@ final class Bindings{
 				// A guard in front leaves the observation under it: where it
 				// does not hold the summand is undefined at every point.
 				auto q=nodes[id];
-				if(q.op!=BoundOp.guard||depends(at(q.a),0)) return BoundTerm.init;
+				if(q.op!=BoundOp.guard) return BoundTerm.init;
+				if(depends(at(q.a),0)){
+					// The guard of its own domain says nothing: the value is
+					// that of the summand under it.
+					ScalarDomain[] checks;
+					if(!summandObserved(t,q.b,depth+1)||!ownDomain(id,checks)) return BoundTerm.init;
+					auto same=integrateSummand(t,q.b,first,depth+1); if(same==BoundTerm.init) return same;
+					piece.from=[id]; piece.competing=piece.own=true; piece.ownChecks=checks; piece.pieces=[first]; piece.output=same.id;
+					return same;
+				}
 				auto inside=integrateSummand(t,q.b,first,depth+1); if(inside==BoundTerm.init) return inside;
 				auto guarded=guard(dropIndex(at(q.a)),inside);
 				piece.from=[id]; piece.competing=piece.guarded=true; piece.pieces=[first]; piece.output=guarded.id;
@@ -16283,6 +16342,7 @@ final class Bindings{
 					// themselves stand among those of the result from here on.
 					void existing(ref IntegralSolution s){
 						if(s.existing.length){ s.existingAt=cast(uint)scalarDomains.length; scalarDomains~=s.existing; }
+						if(s.ownChecks.length){ s.ownAt=cast(uint)scalarDomains.length; scalarDomains~=s.ownChecks; }
 						foreach(ref piece;s.pieces) existing(piece);
 					}
 					existing(solution);
@@ -19818,7 +19878,8 @@ final class Bindings{
 				// exponent by its structure, with the coefficients the rule built:
 				// the observation is the integral of its mask, under the strict
 				// guard of its domain where it has one.
-				enforce(!summand&&d.terms.length==1&&(d.terms[0].rateTerm||d.terms[0].curvatureTerm||d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].logPowerTerm||d.terms[0].rootTerm)&&q.from.length==1,"bad direct observation");
+				enforce(d.terms.length==1&&(d.terms[0].rateTerm||d.terms[0].curvatureTerm||d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].logPowerTerm||d.terms[0].rootTerm)&&q.from.length==1,"bad direct observation");
+				enforce(!summand||!d.half&&(d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].logPowerTerm||d.terms[0].rootTerm),"direct observation that does not add");
 				auto r=d.terms[0],g=r.bell;string exponent;AxisCoefficient[] poly;
 				string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
 				// A summand that is a term in front of the value `subject`:
@@ -19831,6 +19892,23 @@ final class Bindings{
 					auto other=d.axis!=uint.max?"(fun x : ℝ => Binding.guardValue "~under(d.axis)~" ("~functionAt(subject)~" x))":functionAt(subject);
 					auto split=d.axis!=uint.max?"(fun _ => "~src~"guard_add_first _ _ _)":"(fun _ => "~src~"value_add_comm _ _)";
 					return "("~src~"between_add_constant "~strictness~" "~other~" "~cert.outside(d.constant)~" "~literal(d.minusOne,Rational(-1))~" "~split~" "~observed~")";
+				}
+				// As a summand of a sum of observations: the observation with
+				// the evidence that it is missing only where the summand is
+				// undefined at a point. The value is integrable between any
+				// two points between which it is defined, `tame` by its
+				// structure; and so it is around a pole, beside a term and
+				// under a guard that does not mention the axis.
+				string piece_(uint subject,Rational pole,string strictness,string observed,string tame){
+					enum src="Distribution.StepSource.";
+					if(!pole.zero)tame="("~src~"Tame.shift "~cert.q(pole)~" "~tame~")";
+					if(d.constant!=uint.max){
+						auto other=d.axis!=uint.max?"(fun x : ℝ => Binding.guardValue "~under(d.axis)~" ("~functionAt(subject)~" x))":functionAt(subject);
+						auto split=d.axis!=uint.max?"(fun _ => "~src~"guard_add_first _ _ _)":"(fun _ => "~src~"value_add_comm _ _)";
+						tame="("~src~"Tame.add_constant "~other~" "~cert.outside(d.constant)~" "~split~" "~tame~")";
+					}
+					if(d.domain!=uint.max)tame="("~src~"Tame.guard ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~tame~")";
+					return "("~src~"between_piece "~strictness~" "~masked~" "~observed~" "~tame~")";
 				}
 				if(r.rootTerm){
 					// The value as a polynomial times the root or its inverse
@@ -19876,6 +19954,7 @@ final class Bindings{
 					// Under the strict guard of a domain that does not mention
 					// the axis that guard stays inside the mask of the bounds.
 					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					if(summand)return piece_(subject,pole,strictness,observed,"("~src~(scaled?"RootFraction.tame ":"RootOn.tame ")~proof~" "~truth(d.strictLower)~" "~truth(d.strictUpper)~")");
 					return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
 				}
 				if(r.logTerm){
@@ -19924,6 +20003,7 @@ final class Bindings{
 					// Under the strict guard of a domain that does not mention
 					// the axis that guard stays inside the mask of the bounds.
 					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					if(summand)return piece_(subject,pole,strictness,observed,"("~src~(scaled?"LogFraction.tame ":"LogOn.tame ")~proof~" "~truth(d.strictLower)~" "~truth(d.strictUpper)~")");
 					return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
 				}
 				if(r.logPowerTerm){
@@ -19984,6 +20064,12 @@ final class Bindings{
 					// Under the strict guard of a domain that does not mention
 					// the axis that guard stays inside the mask of the bounds.
 					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					if(summand){
+						// Over a power the lower bound is not strict.
+						enforce(!r.logOver||!d.strictLower,"summand over a power above a strict bound");
+						return piece_(subject,pole,strictness,observed,"("~src~"LogPower.tame"~(r.logOver?"_over":"")~(scaled?"_scaled ":" ")~proof~" "~
+							(r.logOver?"":truth(d.strictLower)~" ")~truth(d.strictUpper)~")");
+					}
 					return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
 				}
 				if(r.ratioTerm){
@@ -20062,6 +20148,11 @@ final class Bindings{
 					// Between two bounds that guard stays inside their mask.
 					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper)~
 						" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					if(summand){
+						// Between bounds that are not strict.
+						enforce(!d.strictLower&&!d.strictUpper,"quotient as a summand between strict bounds");
+						return piece_(subject,pole,truth(d.swap)~" false false",observed,"("~src~(scaled?"Fraction.tame ":"RatioOn.tame ")~evidence.proof~")");
+					}
 					return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
 				}
 				auto hv=cert.bell(d.value,exponent,poly);
@@ -20358,6 +20449,20 @@ final class Bindings{
 				}
 				if(piece.gaussian)return gaussianProof(piece,true);
 				if(!piece.competing)return between(piece,true);
+				if(piece.own){
+					// Under a guard that is the domain of what is under it, or
+					// the normal form of that domain: the same at every point.
+					auto q=nodes[piece.from[0]];
+					enforce(q.op==BoundOp.guard&&piece.pieces.length==1&&piece.pieces[0].from[0]==q.b&&piece.ownAt!=uint.max&&piece.ownChecks.length,
+						"missing guard that is the domain of a summand");
+					auto check=piece.ownChecks[0];bool written=piece.ownChecks.length==2;
+					auto env="({ ξ with real := fun i => if i = "~to!string(check.variable)~" then x else ξ.real i })";
+					string at_(Term t){return "(n"~to!string(t.id)~".eval "~env~")";}
+					auto domain=at_(check.result.output),as=written?at_(piece.ownChecks[1].value.output):domain;
+					auto same="(Distribution.StepSource.guard_domain "~at_(check.input)~" "~domain~" "~as~" (QSym.BindingScalar"~to!string(piece.ownAt)~".DomainCertificate.domain_correct "~env~") "~
+						(written?"(QSym.BindingScalar"~to!string(piece.ownAt+1)~".ValueCertificate.refinement "~env~")":"(Value.refines_refl "~domain~")")~")";
+					return "(Distribution.StepSource.Piece.of_domain (f := "~functionAt(piece.from[0])~") (v := "~functionAt(q.b)~") "~summand_(piece.pieces[0])~" (fun x => "~same~"))";
+				}
 				if(piece.guarded){
 					// A guard that does not mention the axis, in front.
 					auto q=nodes[piece.from[0]];
