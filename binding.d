@@ -11567,6 +11567,9 @@ final class Bindings{
 				}
 				auto lower=primitive(le,[zero,rank]),upper=primitive(le,[primitive(plus,[after,scalar(state,width)]),rank]);
 				auto condition=primitive(both,[lower,upper]),query=lambda(conditional(defined(step),condition,yes));
+				// A small state that the step keeps but where the rank misses
+				// its bound or its decrease refutes the rank at once.
+				if(refutedAtSmallStates(query)) continue;
 				auto check=checkForward(query,truth,depth);
 				if(check.output==truth.id){
 					auto target=inheritHint(fn,lambda(bottom(state,pool.view(type(fn)).fields[1])));
