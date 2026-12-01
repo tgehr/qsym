@@ -56,9 +56,10 @@ private void run(string directory=""){
 		else enforce(text.indexOf("μ(")<0&&text.indexOf("^n")>=0,c.name~": "~text);
 		enforce(s.format(owner.arena,s.run(owner.arena,text))==text,c.name~" round trip");
 		auto proof=s.exportCertificate(owner.arena,r);
-		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput") enforce(proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
+		// The peeled prefix has a constant base value read at zero: it is affine.
+		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput"&&c.name!="FirstOrderPrefix") enforce(proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
 		if(c.name.indexOf("OneBased")==0||c.name=="ShiftedPair") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
-		if(c.name=="FirstOrderPrefix") enforce(proof.indexOf("Recursion.fixed_peel")>=0,c.name~" missing peel proof");
+		if(c.name=="FirstOrderPrefix") enforce(proof.indexOf("Recursion.fixed_peel")>=0&&proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing peel proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	foreach(source;[
