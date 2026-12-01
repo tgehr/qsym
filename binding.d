@@ -9162,9 +9162,15 @@ final class Bindings{
 				// ranked predicate at the previous candidate removes the next one.
 				candidate=rank.result.output;
 				bool accepted(){
-					restricted=true;
-					auto lower=simplify(arena,arena.or_(arena.not_(candidate),visit(nodes[n.a].a)),[],options);
-					restricted=false;
+					restricted=true; auto claim=arena.or_(arena.not_(candidate),visit(nodes[n.a].a)); restricted=false;
+					// Refute the claim at small inputs before simplifying it whole:
+					// a candidate that admits an input whose calls it excludes
+					// usually does so near its base cases.
+					foreach(i;0..17){
+						auto ground=simplify(arena,substitute(claim,arena.natural_(i)),[],options);
+						if(!ground.exhausted&&ground.output==arena.boolean(false)) return false;
+					}
+					auto lower=simplify(arena,claim,[],options);
 					if(lower.exhausted||lower.output!=arena.boolean(true)) return false;
 					auto upper=simplify(arena,arena.or_(arena.not_(visit(nodes[n.a].a)),candidate),[],options);
 					if(upper.exhausted||upper.output!=arena.boolean(true)) return false;
