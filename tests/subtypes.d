@@ -91,7 +91,7 @@ Example[] examples(){
 		Example("NestedComplexSum","z+toℂ(toℝ(q)+toℝ(r))","z+toℂ(q+r)",Sort.complex),
 		// A sum with a bracket among its summands descends to a lesser sort
 		// as a whole or not at all, in whatever order and grouping its
-		// summands are written. A sum without one is as it was.
+		// summands are written.
 		Example("SummandsBrackets","toℝ([p]+[q<0])+x","x+toℝ([p])+toℝ([q<0])",Sort.real_),
 		Example("SummandsBracketsFirst","toℝ([p])+toℝ([q<0])+x","x+toℝ([p])+toℝ([q<0])",Sort.real_),
 		Example("SummandsBracketsLast","x+toℝ([p])+toℝ([q<0])","toℝ([q<0])+x+toℝ([p])",Sort.real_),
@@ -101,6 +101,22 @@ Example[] examples(){
 		Example("SummandsBracketsWhole","toℝ([p])+toℝ([q<0])","toℝ([p]+[q<0])",Sort.natural),
 		Example("SummandsBracketsArgument","sin(toℝ([p])+toℝ([q<0])+x)","sin(x+toℝ([p])+toℝ([q<0]))",Sort.real_),
 		Example("SummandsFactor","x*toℝ(n+m)+y","y+x*toℝ(n+m)",Sort.real_),
+		// A sum without a bracket descends as a whole or not at all as
+		// well: its summands of a lesser sort are not together below one
+		// embedding, in whatever order and grouping they are written, and
+		// a multiple of a sum by a number is the sum of the multiples. A
+		// sum that is a factor stays one.
+		Example("SummandsGroup","x+toℝ(n+m)","x+toℝ(n)+toℝ(m)",Sort.real_),
+		Example("SummandsGroupFirst","toℝ(n+m)+x","x+toℝ(m)+toℝ(n)",Sort.real_),
+		Example("SummandsGroupBetween","toℝ(n)+x+toℝ(m)+y","y+toℝ(n+m)+x",Sort.real_),
+		Example("SummandsGroupNumber","x+toℝ(q+1/2)","x+toℝ(q)+1/2",Sort.real_),
+		Example("SummandsGroupSorts","n+q+x+z","z+toℂ(x)+toℂ(toℝ(q))+toℂ(toℝ(toℚ(toℤ(n))))",Sort.complex),
+		Example("SummandsGroupArgument","sin(toℝ(n)+toℝ(m)+x)","sin(x+toℝ(n+m))",Sort.real_),
+		Example("SummandsGroupWhole","toℝ(n)+toℝ(m)","toℝ(n+m)",Sort.natural),
+		Example("SummandsMultiple","x-toℝ(n+m)","x-toℝ(n)-toℝ(m)",Sort.real_),
+		Example("SummandsMultipleNumber","x+toℝ(2*(n+m))","x+2*toℝ(n)+2*toℝ(m)",Sort.real_),
+		Example("SummandsMultipleRational","x+toℝ(1/2*(q+r))","x+toℝ(q)/2+toℝ(r)/2",Sort.real_),
+		Example("SummandsProduct","x+toℝ(n*(m+1))","toℝ(n*(m+1))+x",Sort.real_),
 		Example("LargeIntegerPower","int(-2)^16000","2^16000",Sort.natural),
 		Example("LargeRationalPower","rat(1,2)^16000","1/(2^16000)",Sort.rational),
 		Example("LargePrintableInteger","2^16000","2^16000",Sort.natural),
