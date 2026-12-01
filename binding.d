@@ -358,11 +358,11 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
-private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; }
+private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; uint lag; }
 private struct DivideExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; }
 private struct DomainLeaf{ uint node; Term value; Result domain; }
 private struct DomainRank{
@@ -8668,14 +8668,20 @@ final class Bindings{
 
 			if(result!=uint.max) memo.set(id,result); return result;
 		}
-		bool recursive;
+		bool recursive; uint lags=1;
+		// A literal lag of at most sixteen steps.
+		bool lagged(uint id,out uint lag){
+			if(!constant(id)||!arena.isNumber(arena.at(nodes[id].data))) return false;
+			auto k=arena.number(arena.at(nodes[id].data)); if(!k.im.zero||!k.re.small||k.re.integer<1||k.re.integer>16) return false;
+			lag=cast(uint)k.re.integer; return true;
+		}
 		uint collect(uint id,uint depth=0){
 			if(depth>64||expressions.length>=256) return uint.max;
-			auto q=nodes[id]; CFiniteExpression e; e.source=id;
+			auto q=nodes[id]; CFiniteExpression e; e.source=id; uint lag;
 			auto f=forcing(id);
 			if(f!=uint.max){ e.kind=CFiniteExprKind.force; e.a=f; e.offset=f; e.coefficient=zero(sort); }
-			else if(q.op==BoundOp.apply&&variableAt(q.a,1)&&call(q.b,Builtin.subN)&&variableAt(nodes[q.b].a,0)&&constant(nodes[q.b].b)&&arena.isNumber(arena.at(nodes[nodes[q.b].b].data))&&arena.number(arena.at(nodes[nodes[q.b].b].data)).one){
-				e.kind=CFiniteExprKind.previous; e.coefficient=one(sort); e.offset=atom(CFiniteKind.zero,sort); recursive=true;
+			else if(q.op==BoundOp.apply&&variableAt(q.a,1)&&call(q.b,Builtin.subN)&&variableAt(nodes[q.b].a,0)&&lagged(nodes[q.b].b,lag)){
+				e.kind=CFiniteExprKind.previous; e.lag=lag; e.coefficient=one(sort); e.offset=atom(CFiniteKind.zero,sort); recursive=true; if(lag>lags) lags=lag;
 			}else if(arithmetic(id,false)){
 				e.kind=CFiniteExprKind.add; e.a=collect(q.a,depth+1); e.b=collect(q.b,depth+1); if(e.a==uint.max||e.b==uint.max) return uint.max;
 				e.coefficient=arena.add(expressions[e.a].coefficient,expressions[e.b].coefficient,true); e.offset=combine(CFiniteKind.add,expressions[e.a].offset,expressions[e.b].offset);
@@ -8690,7 +8696,8 @@ final class Bindings{
 		auto root=collect(tail); if(root==uint.max||!recursive) return BoundTerm.init;
 		// Certify both the entire initial segment and an unconditional tail.
 		// Testing only a few numeric indices would miss holes or later branches.
-		uint order=1,variableIndex;
+		// Every lag needs a seed.
+		uint order=lags,variableIndex;
 		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){ enforce(q.value<uint.max-1,"scalar variable limit exceeded"); if(q.value>=variableIndex) variableIndex=cast(uint)q.value+1; } }
 		auto argument=arena.variable(Sort.natural,variableIndex);
 		RecurrenceFact[] facts; Term[] seeds;
@@ -8722,6 +8729,20 @@ final class Bindings{
 		for(;order<=16;++order) if(prefix()) break;
 		if(order>16) return BoundTerm.init;
 		auto expr=expressions[root],m=models[expr.offset],size=m.size+order;
+		// The coefficient of each of the last order values, as f(n-k) sits in
+		// slot order-k.
+		Term[] slots(uint k){
+			auto e=expressions[k]; Term[] r;
+			final switch(e.kind){
+				case CFiniteExprKind.force:foreach(j;0..order) r~=zero(sort); break;
+				case CFiniteExprKind.previous:foreach(j;0..order) r~=j+e.lag==order?one(sort):zero(sort); break;
+				case CFiniteExprKind.add:auto x=slots(e.a),y=slots(e.b); foreach(j;0..order) r~=arena.add(x[j],y[j],true); break;
+				case CFiniteExprKind.left:auto x=slots(e.a); foreach(j;0..order) r~=arena.mul(e.value,x[j],true); break;
+				case CFiniteExprKind.right:auto x=slots(e.a); foreach(j;0..order) r~=arena.mul(x[j],e.value,true); break;
+			}
+			return r;
+		}
+		auto coefficients=lags>1?slots(root):null;
 		// Align the forcing state with the last seed, then prepend the earlier
 		// seeds as shift-register slots. The first coordinate is f(n) for all n.
 		auto auxiliary=m.initial;
@@ -8738,7 +8759,8 @@ final class Bindings{
 				auto c=zero(sort);
 				if(i+1<order) c=j==i+1?one(sort):zero(sort);
 				else if(i+1==order){
-					if(j==i)c=expr.coefficient;
+					if(lags>1&&j<order) c=coefficients[j];
+					else if(j==i)c=expr.coefficient;
 					else if(j>=order) foreach_reverse(k;0..m.size) c=arena.add(arena.mul(m.output[k],m.matrix[k*m.size+j-order],true),c,true);
 				}else if(j>=order) c=m.matrix[(i-order)*m.size+j-order];
 				cells~=scalar(inner,c);
@@ -8747,7 +8769,7 @@ final class Bindings{
 		}
 		auto matrix=tuple(inner,rows,mat),seed=tuple(inner,initial,vec);
 		auto output=inheritHint(at(n.a),lambda(get(tensor(TensorOp.matvec,tensor(TensorOp.power,matrix,variable(inner,0)),seed),scalar(inner,arena.natural_(0)))));
-		solution=RecurrenceSolution(t.id,output.id,0,tail); solution.cfinite=true; solution.cfModels=models; solution.cfExpressions=expressions; solution.cfRoot=root; solution.cfSize=size;
+		solution=RecurrenceSolution(t.id,output.id,0,tail); solution.cfinite=true; solution.cfModels=models; solution.cfExpressions=expressions; solution.cfRoot=root; solution.cfSize=size; solution.lagged=lags>1;
 		solution.order=order; solution.variable=variableIndex; solution.seeds=seeds; solution.facts=facts; return output;
 	}
 
@@ -22948,7 +22970,7 @@ final class Bindings{
 						string cfExpression(uint k){
 							auto e=s.cfExpressions[k]; final switch(e.kind){
 								case CFiniteExprKind.force:return "(.force "~model(e.a)~")";
-								case CFiniteExprKind.previous:return ".previous";
+								case CFiniteExprKind.previous:return s.lagged?"(.previous ⟨"~to!string(s.order-e.lag)~", of_decide_eq_true rfl⟩)":".previous";
 								case CFiniteExprKind.add:return "(.add "~cfExpression(e.a)~" "~cfExpression(e.b)~")";
 								case CFiniteExprKind.left:return "(.left "~total(e.value).value~" "~cfExpression(e.a)~")";
 								case CFiniteExprKind.right:return "(.right "~cfExpression(e.a)~" "~total(e.value).value~")";
@@ -22957,7 +22979,7 @@ final class Bindings{
 						string cfProof(uint k){
 							auto e=s.cfExpressions[k],z=nodes[e.source]; final switch(e.kind){
 								case CFiniteExprKind.force:return forceProof(e.a);
-								case CFiniteExprKind.previous:return "(congrArg (fun z : Option ℕ => z.bind g) (LinearRecurrence.lag x "~to!string(s.order)~" 1 (of_decide_eq_true rfl)))";
+								case CFiniteExprKind.previous:return "(congrArg (fun z : Option ℕ => z.bind g) (LinearRecurrence.lag x "~to!string(s.order)~" "~to!string(e.lag)~" (of_decide_eq_true rfl)))";
 								case CFiniteExprKind.add:return "(congrArg₂ "~valueOperation(z)~" "~cfProof(e.a)~" "~cfProof(e.b)~")";
 								case CFiniteExprKind.left:return "(congrArg₂ "~valueOperation(z)~" "~total(e.value).proof~" "~cfProof(e.a)~")";
 								case CFiniteExprKind.right:return "(congrArg₂ "~valueOperation(z)~" "~cfProof(e.a)~" "~total(e.value).proof~")";
@@ -22996,13 +23018,18 @@ final class Bindings{
 							auto r="(fun i : Fin 0 => i.elim0)"; foreach_reverse(v;values) r="(Fin.cons "~v~" "~r~")"; return r;
 						}
 						auto cexpr=cfExpression(s.cfRoot),ctag="cfExpr"~id;
-						code~="noncomputable def "~ctag~" (ξ : Env) : CFiniteRecurrence.Expr (Ty.denote ."~leanSort(sort)~") := "~cexpr~"\n";
+						// Several lags read the last order values from a shift register in
+						// front of the forcing state.
+						auto ctype=s.lagged?"CFiniteRecurrence.Lagged.Expr (Ty.denote ."~leanSort(sort)~") "~to!string(s.order):"CFiniteRecurrence.Expr (Ty.denote ."~leanSort(sort)~")";
+						code~="noncomputable def "~ctag~" (ξ : Env) : "~ctype~" := "~cexpr~"\n";
 						cexpr="("~ctag~" ξ)";
 						string[] seeds,baseProofs;
 						foreach(j,seed;s.seeds){ seeds~=total(seed).value; baseProofs~="(Eq.trans ("~programProof(body)~").symm "~select(body,cast(uint)j)~")"; }
 						auto cseq="cfSequence"~id;
-						code~="noncomputable def "~cseq~" (ξ : Env) := CFiniteRecurrence.Prefix.sequence (k := "~to!string(s.order-1)~") "~cexpr~" "~vector(seeds)~"\n";
+						if(!s.lagged) code~="noncomputable def "~cseq~" (ξ : Env) := CFiniteRecurrence.Prefix.sequence (k := "~to!string(s.order-1)~") "~cexpr~" "~vector(seeds)~"\n";
 						auto sequence="("~cseq~" ξ)",hb="(fun g => "~cases(baseProofs)~")";
+						auto smatrix=s.lagged?"(CFiniteRecurrence.Lagged.matrix (k := "~to!string(s.order-1)~") "~cexpr~")":sequence~".matrix";
+						auto sinitial=s.lagged?"(CFiniteRecurrence.Lagged.initial (k := "~to!string(s.order-1)~") "~cexpr~" "~vector(seeds)~")":sequence~".initial";
 						string[] eqs; foreach(j;0..s.cfSize)eqs~="rfl";
 						auto heq="(funext "~vectorCases(eqs)~")"; string[] rows; foreach(j;0..s.cfSize)rows~=heq;
 						hmat="(Eq.trans "~hmat~" (congrArg some (funext "~vectorCases(rows)~")))";
@@ -23014,16 +23041,19 @@ final class Bindings{
 						foreach(j;0..s.cfSize){
 							auto item=nodes[row].a,tag="cfRow"~id~"_"~to!string(j);
 							auto proof="(Eq.trans "~constants(item)~" (congrArg some "~heq~"))";
-							code~="set_option maxHeartbeats 2000000 in\ntheorem "~tag~" (ξ : Env) : "~raw(item)~" = some ("~sequence~".matrix ⟨"~to!string(j)~", of_decide_eq_true rfl⟩) := "~proof~"\n";
+							code~="set_option maxHeartbeats 2000000 in\ntheorem "~tag~" (ξ : Env) : "~raw(item)~" = some ("~smatrix~" ⟨"~to!string(j)~", of_decide_eq_true rfl⟩) := "~proof~"\n";
 							rowProofs~="("~tag~" ξ)"; row=nodes[row].b;
 						}
 						auto matrixProof="(Eq.refl Tensor.nilValue)";
 						foreach_reverse(proof;rowProofs) matrixProof="(congrArg₂ Tensor.consValue "~proof~" "~matrixProof~")";
 						hmat="(Eq.trans "~matrixProof~" (congrArg some "~heq~"))";
-						code~="set_option maxHeartbeats 2000000 in\ntheorem cfMatrix"~id~" (ξ : Env) : "~raw(matrix)~" = some "~sequence~".matrix := "~hmat~"\n";
-						code~="set_option maxHeartbeats 2000000 in\ntheorem cfSeed"~id~" (ξ : Env) : "~raw(product.b)~" = some "~sequence~".initial := "~hv~"\n";
-						code~="set_option maxHeartbeats 2000000 in\ntheorem cfStep"~id~args~" : ∀ g x, (rec"~id~dimArg~" γ ξ ρ).eval g (x+"~to!string(s.order)~") = CFiniteRecurrence.Expr.eval "~add~" "~mul~" (g (x+"~to!string(s.order-1)~")) (x+"~to!string(s.order)~") "~cexpr~" := "~hp~"\n";
-						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (CFiniteRecurrence.Prefix.solve_matrix (k := "~to!string(s.order-1)~") (rec"~id~dimArg~" γ ξ ρ) "~add~" "~mul~" "~ha~" "~hm~" "~cexpr~" "~vector(seeds)~" "~hb~" (cfStep"~id~dimArg~" γ ξ ρ) "~tensorLiteral(leaf,0)~" "~tensorLiteral(leaf,1)~" "~hz~" "~ho~" "~raw(matrix)~" "~raw(product.b)~" (cfMatrix"~id~" ξ) (cfSeed"~id~" ξ)))\n";
+						code~="set_option maxHeartbeats 2000000 in\ntheorem cfMatrix"~id~" (ξ : Env) : "~raw(matrix)~" = some "~smatrix~" := "~hmat~"\n";
+						code~="set_option maxHeartbeats 2000000 in\ntheorem cfSeed"~id~" (ξ : Env) : "~raw(product.b)~" = some "~sinitial~" := "~hv~"\n";
+						auto stepRhs=s.lagged?"CFiniteRecurrence.Lagged.Expr.eval "~add~" "~mul~" (fun i => g (x+i.val)) (x+"~to!string(s.order)~") "~cexpr:
+							"CFiniteRecurrence.Expr.eval "~add~" "~mul~" (g (x+"~to!string(s.order-1)~")) (x+"~to!string(s.order)~") "~cexpr;
+						code~="set_option maxHeartbeats 2000000 in\ntheorem cfStep"~id~args~" : ∀ g x, (rec"~id~dimArg~" γ ξ ρ).eval g (x+"~to!string(s.order)~") = "~stepRhs~" := "~hp~"\n";
+						auto solver=s.lagged?"CFiniteRecurrence.Lagged.solve_matrix":"CFiniteRecurrence.Prefix.solve_matrix";
+						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some ("~solver~" (k := "~to!string(s.order-1)~") (rec"~id~dimArg~" γ ξ ρ) "~add~" "~mul~" "~ha~" "~hm~" "~cexpr~" "~vector(seeds)~" "~hb~" (cfStep"~id~dimArg~" γ ξ ρ) "~tensorLiteral(leaf,0)~" "~tensorLiteral(leaf,1)~" "~hz~" "~ho~" "~raw(matrix)~" "~raw(product.b)~" (cfMatrix"~id~" ξ) (cfSeed"~id~" ξ)))\n";
 						continue;
 					}
 					if(s.indexed){

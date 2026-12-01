@@ -154,6 +154,7 @@ import QSym.SqrtBranches
 import QSym.SqrtProducts
 
 import QSym.CFiniteRecurrence
+import QSym.CFiniteLagged
 
 import QSym.DivideConquer
 
