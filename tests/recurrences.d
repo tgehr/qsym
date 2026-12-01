@@ -50,14 +50,19 @@ private Case[] cases(){
 		Case("ShiftedParameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=3 then a else f(n sub 1)+d","λ(n:{n:ℕ | 3≤n}). a+(n sub 3)·d"),
 		Case("ShiftedBelowBase","defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)(0))","false"),
 		Case("ShiftedDomain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 3 else f(n sub 1)+2)","{n:ℕ | n≠0}"),
-		// A parameter bound by an enclosing function is a constant of the
-		// recurrence: the function is solved with it opened as a variable.
 		// A base case written `if n>0 then … else …` is read under `n = 0`.
 		Case("PositiveSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n>0 then f(n sub 1)+n else 0","λ(n:ℕ). floorN(n·(1/2·n+1/2))"),
 		Case("PositiveSquares","μ(f:ℕ→ℕ).λ(n:ℕ).if n≠0 then f(n sub 1)+n*n else 0","λ(n:ℕ). floorN(n·(n·(1/3·n+1/2)+1/6))"),
 		Case("PositiveFromOne","μ(f:ℕ→ℕ).λ(n:ℕ).if 1≤n then f(n sub 1)+n else 1","λ(n:ℕ). floorN(n·(1/2·n+1/2))+1"),
 		Case("PositivePeeled","μ(f:ℕ→ℕ).λ(n:ℕ).if n>1 then f(n sub 1)+n else 1","λ(n:ℕ). [n≠0]·(floorN((n-1)·(1/2·(n-1)+3/2))+1)+[n=0]"),
 		Case("PositiveHarmonic","μ(f:ℕ→ℚ).λ(n:ℕ).if n>0 then f(n sub 1)+1/(n+1) else 0","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
+		// A base value that reads the argument reads it at zero under `n = 0`.
+		Case("ZeroBaseSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else f(n sub 1)+(n+1)","λ(n:ℕ). floorN(n·(1/2·n+3/2))+1"),
+		Case("ZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else 2*f(n sub 1)+(n+1)","λ(n:ℕ). floorN(4·2^n-n-3)"),
+		Case("ZeroBaseReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then exp(n)+n else f(n sub 1)/2+n","λ(n:ℕ). (3·(1/2)^n-2+2·n:ℝ)"),
+		Case("ZeroBaseShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then n+2 else f(n sub 1)+n","λ(n:{n:ℕ | n≠0}). floorN((n-1)·(1/2·(n-1)+3/2))+3"),
+		Case("ZeroBasePeeled","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+n","λ(n:ℕ). [n≠0]·(floorN((n-1)·(1/2·(n-1)+3/2))+1)"),
+		Case("ZeroBasePeeledDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+n","λ(n:ℕ). [n≠0]·floorN(4·2^(n sub 1)-(n-1)-3)"),
 		// A prefix sum from zero is the sum alone.
 		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
 		// Base cases `n<c` that cover more inputs than the countdowns reach
@@ -82,6 +87,8 @@ private Case[] cases(){
 		Case("RefinedOutside","defined((μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else f(n sub 1)+2)(7))","false"),
 		Case("RefinedParameter","λ(k:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ|n<k).if n=0 then 3 else f(n sub 1)+2","λ(k:ℕ). λ(n:{n:ℕ | n<k}). 2·n+3"),
 		Case("RefinedPair","μ(f:ℕ→ℕ).λ(n:ℕ|n<10).if n<2 then n else f(n sub 1)+f(n sub 2)","λ(n:{n:ℕ | n≤9}). floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5))"),
+		// A parameter bound by an enclosing function is a constant of the
+		// recurrence: the function is solved with it opened as a variable.
 		Case("BoundBase","λ(u:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then u else 2*f(n sub 1)","λ(u:ℕ). λ(n:ℕ). u·2^n"),
 		Case("BoundRatio","λ(q:ℝ).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(k)","λ(q:ℝ). λ(k:ℕ). q^k"),
 		Case("BoundAtFive","λ(q:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(5)","λ(q:ℝ). q^5"),
@@ -101,7 +108,8 @@ private void run(string directory=""){
 		if(!r.scalarOnly) enforce(r.bindings.normalize(r.reduction.output,4096,true).output==r.reduction.output,c.name~" not normalized");
 		auto proof=s.exportCertificate(a,r);
 		if(c.name.indexOf("Shifted")==0&&c.name!="ShiftedBelowBase"&&c.name!="ShiftedDomain") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
-		if(c.name.indexOf("Peeled")==0||c.name=="PositivePeeled") enforce(proof.indexOf("Recursion.fixed_peel")>=0,c.name~" missing peel proof");
+		if(c.name.indexOf("Peeled")==0||c.name=="PositivePeeled"||c.name.indexOf("ZeroBasePeeled")==0) enforce(proof.indexOf("Recursion.fixed_peel")>=0,c.name~" missing peel proof");
+		if(c.name.indexOf("ZeroBase")==0) enforce(proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing base value proof");
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
 		if(c.name.indexOf("Refined")==0&&c.name!="RefinedOutside") enforce(proof.indexOf("Recursion.fixed_guard")>=0,c.name~" missing guard proof");
 		if(c.name.indexOf("Bound")==0&&c.name!="BoundAtFive") enforce(proof.indexOf(".lamOpened")>=0,c.name~" missing opened parameter");
@@ -129,7 +137,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0)&&c.name!="PeeledAtFive") foreach(n;0..9){
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0)&&c.name!="PeeledAtFive") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
