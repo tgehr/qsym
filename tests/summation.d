@@ -86,6 +86,8 @@ private Case[] cases(){ return [
  Case("ExcludedPole","∑(i:ℕ). [i<5]·[i≠2]·1/(i-2)","0"),
  Case("IntersectedBounds","∑(i:ℕ). [i<n]·[i<m]·i","[n≠0]·floorN(floorN(min(n,m))*(1/2*floorN(min(n,m))-1/2))","SummationAlgebra.range_mask_lt"),
  Case("ShiftedRange","∑(i:ℕ). [i<n]·[3≤i]·i","[n≠0]·floorN(floorN(n-3)*(1/2*floorN(n-3)+5/2))","SummationAlgebra.range_mask_ge"),
+ Case("InclusiveBound","∑(i:ℕ). [i<n]·[i≤2]·i","[n≠0]·floorN(floorN(min(n,3))*(1/2*floorN(min(n,3))-1/2))","SummationAlgebra.range_mask_le"),
+ Case("StrictLowerBound","∑(i:ℕ). [i<n]·[2<i]·i","[n≠0]·floorN(floorN(n-3)*(1/2*floorN(n-3)+5/2))","SummationAlgebra.range_mask_gt"),
  Case("AffineExponent","∑(i:ℕ). (1/2)^(2*i+3)","1/6","Summation.tail_solution"),
  Case("ShiftedTail","∑(i:ℕ). [3≤i]·(1/2)^i","1/4","Summation.tailN_value"),
  Case("LowerIntegerReindex","∑(i:ℤ). [0≤i]·(1/2)^i","2","SummationTails.lowerZ"),
