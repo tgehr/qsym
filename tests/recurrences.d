@@ -57,6 +57,9 @@ private Case[] cases(){
 		Case("PositiveSquares","μ(f:ℕ→ℕ).λ(n:ℕ).if n≠0 then f(n sub 1)+n*n else 0","λ(n:ℕ). floorN(n·(n·(1/3·n+1/2)+1/6))"),
 		Case("PositiveFromOne","μ(f:ℕ→ℕ).λ(n:ℕ).if 1≤n then f(n sub 1)+n else 1","λ(n:ℕ). floorN(n·(1/2·n+1/2))+1"),
 		Case("PositivePeeled","μ(f:ℕ→ℕ).λ(n:ℕ).if n>1 then f(n sub 1)+n else 1","λ(n:ℕ). [n≠0]·(floorN((n-1)·(1/2·(n-1)+3/2))+1)+[n=0]"),
+		Case("PositiveHarmonic","μ(f:ℕ→ℚ).λ(n:ℕ).if n>0 then f(n sub 1)+1/(n+1) else 0","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
+		// A prefix sum from zero is the sum alone.
+		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
 		// Base cases `n<c` that cover more inputs than the countdowns reach
 		// back, k steps, leave the recursion from c-k on as its shift.
 		Case("PeeledDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 1)+n","λ(n:ℕ). [n≠0]·floorN(4·2^(n sub 1)-(n-1)-3)+[n=0]"),

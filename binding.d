@@ -18274,6 +18274,23 @@ final class Bindings{
 					}
 				}
 			}
+			// The exact sorts add and multiply by builtins: drop a literal zero
+			// summand or unit factor next to a term the scalar simplifier
+			// cannot take, as a sum left by a solved recurrence.
+			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&current.b!=uint.max&&arena.view(arena.at(current.data)).op==Op.builtin){
+				auto value=arena.view(arena.at(current.data)).value;
+				bool exactAdd=value==Builtin.addN||value==Builtin.addZ||value==Builtin.addQ;
+				bool exactMul=value==Builtin.mulN||value==Builtin.mulZ||value==Builtin.mulQ;
+				if(exactAdd||exactMul) foreach(left;[true,false]){
+					auto lit=nodes[left?current.a:current.b],other=left?current.b:current.a;
+					Number v;
+					// A guard or sequence keeps the operation, whose casts it absorbs.
+					auto kind=nodes[other].op;
+					if(lit.op==BoundOp.scalar&&literalNumber(arena.at(lit.data),v)&&(exactAdd?v.zero:v.one)&&needsBindingScalar(other)&&kind!=BoundOp.guard&&kind!=BoundOp.sequence){
+						next=at(other); rule=BindingRule.scalarNeutral; break;
+					}
+				}
+			}
 			if(domains&&next==BoundTerm.init&&(current.op==BoundOp.primitive||current.op==BoundOp.guard)&&current.a!=uint.max&&nodes[current.a].op==BoundOp.bottom){ next=bottom(ctx,type(at(result.output))); rule=BindingRule.shortCircuit; }
 			if(domains&&next==BoundTerm.init){
 				if(current.op==BoundOp.get&&nodes[current.b].op==BoundOp.scalar&&!totalScalar(at(current.b))){
@@ -25045,6 +25062,15 @@ final class Bindings{
 						" (fun ξ _ => Numeric.calculate_real_neg_one ξ n"~to!string(nodes[unit].data)~" rfl)"; break;
 				}
 				case BindingRule.scalarNeutral:{
+					auto kind=arena.view(arena.at(n.data));
+					if(kind.op==Op.builtin){
+						// Rewrite the builtin to the partial operation, then drop the literal.
+						bool left=n.b==p.to,add=kind.value==Builtin.addN||kind.value==Builtin.addZ||kind.value==Builtin.addQ;
+						auto symbol=builtinInfo(cast(Builtin)kind.value).code,literal="("~name(left?n.a:n.b)~".eval ξ ρ)",other="("~name(p.to)~".eval ξ ρ)";
+						auto lemma="AffineRecurrence."~(add?"add":"mul")~(symbol[$-1..$]);
+						auto applied=left?"(fun f => f "~literal~" "~other~")":"(fun f => f "~other~" "~literal~")";
+						proof=".ofEq (fun ξ ρ => (congrArg "~applied~" "~lemma~").trans (Value."~(add?"add_zero":"mul_one")~(left?"_left ":"_right ")~other~"))"; break;
+					}
 					bool left=n.b==p.to,add=arena.view(arena.at(n.data)).op==Op.add;
 					auto literal=nodes[left?n.a:n.b].data,other="("~name(p.to)~".eval ξ ρ)";
 					auto op=add?"add":"mul",v=add?"zero":"one";
