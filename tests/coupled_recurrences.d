@@ -83,6 +83,24 @@ int main(string[] args){
    enforce(!original.exhausted&&!solved.exhausted&&s.format(owner.arena,original)==s.format(owner.arena,solved),"Jordan evaluation "~to!string(k)~"/"~to!string(n));evaluations+=2;
   }
  }
+ // A triple root starts a chain of length three at the seed.
+ foreach(k, source;[
+  "λ(n:ℕ).(((1:ℝ),1,0),(0,1,1),(0,0,1))^n@(1,2,3)",
+  "λ(n:ℕ).(((2:ℚ),1,0),(0,2,1),(0,0,2))^n@(1,1,1)",
+  "λ(n:ℕ).(((3:ℝ),-3,1),(1,0,0),(0,1,0))^n@(1,2,3)",
+  "λ(n:ℕ).(((0:ℤ),1,0),(-1,2,1),(0,0,1))^n@(0,1,1)"
+ ]){
+  auto owner=Session.open();FunctionSyntax s;auto r=s.run(owner.arena,source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
+  enforce(!r.exhausted&&text.indexOf("@")<0,"triple root "~to!string(k)~": "~text);
+  auto proof=s.exportCertificate(owner.arena,r);enforce(proof.indexOf("TripleSpectra.three_value")>=0,"triple proof");
+  enforce(proof.lastIndexOf("attribute [local semireducible] Value.add Value.mul")>proof.lastIndexOf("attribute [local irreducible] Value.add Value.mul"),"triple reducibility");
+  write(buildPath(directory,"Triple"~to!string(k)~".lean"),proof);++certificates;
+  foreach(n;0..7){
+   auto argument="("~to!string(n)~")";
+   auto original=s.run(owner.arena,"("~source~")"~argument),solved=s.run(owner.arena,"("~text~")"~argument);
+   enforce(!original.exhausted&&!solved.exhausted&&s.format(owner.arena,original)==s.format(owner.arena,solved),"triple evaluation "~to!string(k)~"/"~to!string(n));evaluations+=2;
+  }
+ }
  auto owner=Session.open();FunctionSyntax s;
  auto partial=s.run(owner.arena,"defined(("~system~")(0 sub 1))",[],Options(DensityMode.preserve,true));enforce(s.format(owner.arena,partial)=="false","partial index");
  write(buildPath(directory,"PartialIndex.lean"),s.exportCertificate(owner.arena,partial));++certificates;

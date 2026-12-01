@@ -376,7 +376,7 @@ private struct DomainRank{
 	ulong offset; uint shifted=uint.max;
 }
 private struct SpectralFact{ Term input; Result domain,value; }
-private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan,chain; Term[] roots,components; Number pivot,twin; }
+private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan,chain,triple; Term[] roots,components; Number pivot,twin; }
 struct BindingResult{
 	BoundTerm input,output;
 	bool exhausted;
@@ -9086,13 +9086,16 @@ final class Bindings{
 								// an eigenvector and a chain of length two, as for a triangular
 								// matrix.
 								auto sigma=twice?rho:rest/Number(2),other=twice?rest-rho:rho;
-								if(sigma==other||sigma.zero) return BoundTerm.init;
-								solution.jordan=solution.chain=true; solution.pivot=other; solution.twin=sigma;
+								if(sigma.zero) return BoundTerm.init;
+								// A triple root starts a chain of length three at the seed.
+								if(sigma==other) solution.triple=true;
+								else{ solution.jordan=solution.chain=true; solution.pivot=other; }
+								solution.twin=sigma;
 							}
 						}
 						// Literal inputs bound coefficient normalization; every candidate is certified below.
 						foreach(v;solution.vector){ Number number; if(!literalNumber(v,number)) return BoundTerm.init; }
-						solution.zeroRoot=!solution.jordan;
+						solution.zeroRoot=!solution.jordan&&!solution.triple;
 					}
 				}
 			}
@@ -9165,6 +9168,26 @@ final class Bindings{
 			if(!check(arena.inv(solution.roots[1]),false)) return BoundTerm.init;
 		}
 
+		if(solution.triple){
+			// For a triple root σ, the seed starts a chain of σ: (M-σ) of it is the
+			// second link and half of (M-σ)² of it the third.
+			Number[] a,v; foreach(term;solution.matrix){ Number x; literalNumber(term,x); a~=x; } foreach(term;solution.vector){ Number x; literalNumber(term,x); v~=x; }
+			auto sigma=solution.twin;
+			Number[] shifted(Number[] x){ Number[] y; foreach(i;0..3){ auto c=Number(0); foreach(j;0..3) c=c+(i==j?a[i*3+j]-sigma:a[i*3+j])*x[j]; y~=c; } return y; }
+			auto second=shifted(v); Number[] third; foreach(x;shifted(second)) third~=x/Number(2);
+			solution.roots=[arena.number(sigma,sort)];
+			foreach(x;v~second~third) solution.components~=arena.number(x,sort);
+			solution.minus=neg;
+			foreach(x;solution.roots~solution.components~[neg]) if(!parameter(x)) return BoundTerm.init;
+			foreach(i;0..3) if(!check(difference(solution.components[i],solution.vector[i]),true)) return BoundTerm.init;
+			foreach(j;0..3) foreach(i;0..3){
+				auto rhs=arena.mul(solution.roots[0],solution.components[j*3+i],true);
+				if(j==0) rhs=arena.add(rhs,solution.components[3+i],true);
+				if(j==1) rhs=arena.add(rhs,arena.add(solution.components[6+i],solution.components[6+i],true),true);
+				if(!check(difference(step(solution.components[j*3..j*3+3],i),rhs),true)) return BoundTerm.init;
+			}
+			if(!check(arena.inv(solution.roots[0]),false)) return BoundTerm.init;
+		}
 		if(solution.zeroRoot){
 			Number[] a; foreach(v;solution.matrix){ Number number; literalNumber(v,number); a~=number; }
 			auto rho=solution.pivot,trace=a[0]+a[4]+a[8]-rho,pairs=a[0]*a[4]+a[0]*a[8]+a[4]*a[8]-a[1]*a[3]-a[2]*a[6]-a[5]*a[7]-rho*trace;
@@ -9206,7 +9229,7 @@ final class Bindings{
 				Term[] column; foreach(k;0..3) column~=solution.matrix[k*3+j];
 				if(!check(step(stepVector(column),i),true)) return BoundTerm.init;
 			}
-		}else if(!solution.diagonal&&!solution.jordan){
+		}else if(!solution.diagonal&&!solution.jordan&&!solution.triple){
 			auto a=solution.matrix[0],b=solution.matrix[1],c=solution.matrix[size],d=solution.matrix[size+1];
 			Number av,bv,cv,dv; literalNumber(a,av); literalNumber(b,bv); literalNumber(c,cv); literalNumber(d,dv);
 			auto trace=arena.number(av+dv,sort);
@@ -9261,6 +9284,11 @@ final class Bindings{
 				auto cast_=arena.castTo(argument,sort),r=solution.roots;
 				value=arena.add(arena.mul(arena.call(power,[r[0],argument]),solution.components[i],true),
 					arena.mul(arena.call(power,[r[1],argument]),arena.add(solution.components[3+i],arena.mul(cast_,arena.mul(arena.inv(r[1]),solution.components[6+i],true),true),true),true),true);
+			}else if(solution.triple){
+				auto cast_=arena.castTo(argument,sort),r=solution.roots[0],c=solution.components;
+				auto linear=arena.mul(cast_,arena.mul(arena.inv(r),c[3+i],true),true);
+				auto quadratic=arena.mul(arena.add(arena.mul(cast_,cast_,true),arena.mul(solution.minus,cast_,true),true),arena.mul(arena.inv(r),arena.mul(arena.inv(r),c[6+i],true),true),true);
+				value=arena.mul(arena.call(power,[r,argument]),arena.add(arena.add(c[i],linear,true),quadratic,true),true);
 			}else if(solution.zeroRoot){
 				Term part(uint j){ return arena.mul(arena.call(power,[solution.roots[j],argument]),solution.components[j*3+i],true); }
 				value=arena.add(arena.add(part(0),part(1),true),part(2),true);
@@ -23066,7 +23094,7 @@ final class Bindings{
 			string val(Term t){ Number v; return !s.cubeZero&&literalNumber(t,v)&&(v.zero||v.one)?"("~(v.zero?"0":"1")~" : "~"("~leanType(element)~" : Binding.Ty).denote"~")":"("~raw(t)~".getD 0)"; }
 			string[uint] totalProofs;
 			string total(Term t){
-				if(s.zeroRoot) if(auto old=t.id in totalProofs) return *old;
+				if(s.zeroRoot||s.triple) if(auto old=t.id in totalProofs) return *old;
 				foreach(j,f;s.parameters) if(f.input==t){
 					auto id="spectral"~tag~"_"~to!string(j),v=val(t),h="Spectral.some_of_domain 0 "~raw(t)~" (QSym.Spectral"~tag~"_0_"~to!string(j)~".DomainCertificate.domain_correct ξ)";
 					Number number;
@@ -23075,7 +23103,7 @@ final class Bindings{
 						h="Eq.trans (LinearRecurrence.known (QSym.Spectral"~tag~"_0_"~to!string(j)~".DomainCertificate.domain_correct ξ) (Numeric.sound ξ n"~to!string(t.id)~" n"~to!string(literal.id)~" (of_decide_eq_true rfl))) "~last;
 						if(sort==Sort.rational) h=arena.isNumber(t)?last:"Numeric.calculate_sound ξ n"~to!string(t.id)~" ("~(number.zero?"0":"1")~" : ℚ) rfl";
 					}
-					if(s.zeroRoot){
+					if(s.zeroRoot||s.triple){
 						auto name="spectralTotal"~tag~"_"~to!string(j),reference="("~name~" ξ)";
 						code~="theorem "~name~" (ξ : Env) : "~raw(t)~" = some "~v~" := "~h~"\n";
 						totalProofs[t.id]=reference; return reference;
@@ -23113,6 +23141,56 @@ final class Bindings{
 				proof~=" "~hmat~" "~hv;
 				foreach(q;s.blocks) proof~=" "~constants(q);
 				proof~=" "~exponent;
+			}else if(s.triple){
+				// The seed starts a chain of length three of the triple root.
+				code~="attribute [local irreducible] Value.add Value.mul\n";
+				string[] av,ar,at_,vv,vr,vt,cv,cr,ct;
+				foreach(i;0..3){
+					string[] vals,raws,totals,cvals,craws,ctotals;
+					foreach(j;0..3){
+						auto a=s.matrix[i*3+j],c=s.components[i*3+j];
+						vals~=val(a); raws~=raw(a); totals~=total(a);
+						cvals~=val(c); craws~=raw(c); ctotals~=total(c);
+					}
+					av~=vector(vals); ar~=vector(raws); at_~=cases(totals);
+					cv~=vector(cvals); cr~=vector(craws); ct~=cases(ctotals);
+					vv~=val(s.vector[i]); vr~=raw(s.vector[i]); vt~=total(s.vector[i]);
+				}
+				auto root=s.roots[0],rr=raw(root);
+				auto scalar="("~leanType(element)~" : Binding.Ty).denote";
+				auto rawMatrix="("~vector(ar)~" : Fin 3 → Fin 3 → Option ("~scalar~"))";
+				auto hn=sort==Sort.real_||sort==Sort.complex?"Spectral.minus"~suffix:"(congrArg some (div_one (-1 : ℚ)))";
+				string checked(uint k){
+					auto f=s.checks[k],prefix="QSym.Spectral"~tag~"_1_"~to!string(k),out_=arena.castTo(f.value.output,sort),zero=arena.number(Number(0),sort);
+					auto hz=sort==Sort.real_||sort==Sort.complex?"AffineRecurrence.zero"~suffix:"(congrArg some (div_one (0 : ℚ)))";
+					return "Spectral.checked_eq "~add~" "~mul~" "~ha~" "~hm~" "~raw(s.minus)~" _ _ "~hn~" (Eq.trans (LinearRecurrence.known ("~prefix~".DomainCertificate.domain_correct ξ) (Value.Refines.trans ("~prefix~".ValueCertificate.refinement ξ) (Numeric.sound ξ n"~to!string(out_.id)~" n"~to!string(zero.id)~" (of_decide_eq_true rfl)))) "~hz~")";
+				}
+				string[] seeds,links;
+				foreach(i;0..3){
+					auto id="spectralRoot"~tag~"_"~to!string(i);
+					code~="theorem "~id~" (ξ : Env) : "~raw(s.components[i])~" = "~vr[i]~" := "~checked(i)~"\n";
+					seeds~="("~id~" ξ)";
+				}
+				foreach(j;0..3){
+					string[] row;
+					foreach(i;0..3){
+						auto k=3+j*3+i,id="spectralRoot"~tag~"_"~to!string(k);
+						auto rhs=mul~" "~rr~" "~raw(s.components[j*3+i]);
+						if(j==0) rhs=add~" ("~rhs~") "~raw(s.components[3+i]);
+						if(j==1) rhs=add~" ("~rhs~") ("~add~" "~raw(s.components[6+i])~" "~raw(s.components[6+i])~")";
+						code~="theorem "~id~" (ξ : Env) : CubeZeroSpectra.step "~add~" "~mul~" "~rawMatrix~" "~cr[j]~" "~to!string(i)~" = "~rhs~" := "~checked(k)~"\n";
+						row~="("~id~" ξ)";
+					}
+					links~=cases(row);
+				}
+				code~="theorem spectralMatrix"~tag~spectralArgs~" : "~mat~" = some "~vector(av)~" := "~hmat~"\n";
+				code~="theorem spectralVector"~tag~spectralArgs~" : "~vec~" = some "~vector(vv)~" := "~hv~"\n";
+				auto cast_="(fun n => Functions.castZQ.apply (Functions.castNZ.apply n))";
+				if(sort==Sort.real_) cast_="(fun n => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply n)))";
+				if(sort==Sort.complex) cast_="(fun n => Functions.castRC.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply n))))";
+				auto inv=sort==Sort.rational?"Functions.invQ.apply":"Value.inv",hi=sort==Sort.rational?"Spectral.invQ":"rfl";
+				auto ops=add~" "~mul~" "~inv~" "~pow~" "~cast_~" "~ha~" "~hm~" "~hi~" "~hp~" RepeatedSpectra.cast"~suffix;
+				proof="TripleSpectra.three_value "~ops~units~" "~vector(av)~" "~vector(vv)~" "~val(root)~" "~vector(cv)~" "~vector(ar)~" "~vector(vr)~" "~rr~" "~raw(s.minus)~" "~vector(cr)~" "~cases(at_)~" "~cases(vt)~" "~total(root)~" "~hn~" "~cases(ct)~" "~cases(seeds)~" "~cases(links)~" (QSym.Spectral"~tag~"_1_12.DomainCertificate.domain_correct ξ) "~mat~" "~vec~" (spectralMatrix"~tag~dimArg~" γ ξ ρ) (spectralVector"~tag~dimArg~" γ ξ ρ) "~exponent;
 			}else if(s.zeroRoot||s.jordan){
 				code~="attribute [local irreducible] Value.add Value.mul\n";
 				string[] av,ar,at_,vv,vr,vt,rv,rr,rt,cv,cr,ct;
@@ -23240,7 +23318,7 @@ final class Bindings{
 				}
 			}
 			code~="theorem spectral"~tag~spectralArgs~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := "~proof~"\n";
-			if(s.cubeZero||s.zeroRoot||s.jordan) code~="attribute [local semireducible] Value.add Value.mul\n";
+			if(s.cubeZero||s.zeroRoot||s.jordan||s.triple) code~="attribute [local semireducible] Value.add Value.mul\n";
 		}
 		foreach(j,s;result.sums){
 			auto n=nodes[s.source],sort=elementSort(types[n.type]),suffix=sort==Sort.rational?"Q":sort==Sort.real_?"R":"C";
