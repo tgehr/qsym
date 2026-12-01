@@ -11169,8 +11169,14 @@ final class Bindings{
 			uint[] lift; foreach(i;0..this.depth(context(kernel))) lift~=i+1;
 			BoundTerm valid(BoundTerm k){return defined(apply(rename(k,state,lift),x));}
 			auto both=primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[valid(left),valid(right)]);
-			auto target=inheritHint(fn,lambda(guard(both,zero))),solved=tryForward(target);
-			if(solved==uint.max||recursiveDistribution(solved)) return miss;
+			auto target=inheritHint(fn,lambda(guard(both,zero)));
+			// Where the domains of both parts close by themselves, so does the
+			// domain of the whole: try the parts before the conjunction.
+			bool closes(BoundTerm k){ auto r=tryForward(lambda(valid(k))); return r!=uint.max&&!recursiveDistribution(r); }
+			if(!closes(left)||!closes(right)){
+				auto solved=tryForward(target);
+				if(solved==uint.max||recursiveDistribution(solved)) return miss;
+			}
 			auto parts=tuple(context(kernel),[left,right]);
 			return Result(target.id,emit(BindingRule.distributionForwardIntersection,kernel.id,target.id,uint.max,uint.max,parts.id));
 		}
