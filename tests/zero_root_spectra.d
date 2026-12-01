@@ -34,7 +34,8 @@ private Case[] cases(){
   Case("UndefinedSeed","defined(((0,1,0),(0,0,1),(0,1,1))^0@(0 sub 1,1,2))","false","",true,false),
   Case("UndefinedMatrix","defined(((0,1,0 sub 1),(0,0,1),(0,1,1))^0@(0,1,2))","false","",true,false),
   Case("NonzeroDeterminant","λ(n:ℕ).((0,1,0),(0,0,1),(1,1,1))^n@(0,1,2)","","",false,false),
-  Case("RepeatedRoot","λ(n:ℕ).((0,1,0),(0,1,1),(0,0,1))^n@(0,1,2)","","",false,false),
+  // The double root 1 has a chain of length two: the Jordan form.
+  Case("RepeatedRoot","λ(n:ℕ).((0,1,0),(0,1,1),(0,0,1))^n@(0,1,2)","","",true,false),
   Case("SymbolicSeed","λ(n:ℕ).((0,1,0),(0,0,1),(0,1,1))^n@(x,1,2)","","x:ℕ",false,false),
   Case("PartialExponent","λ(n:ℕ).((0,1,0),(0,0,1),(0,1,1))^(n sub 1)@(0,1,2)","","",false,false)
  ];
