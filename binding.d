@@ -8932,6 +8932,27 @@ final class Bindings{
 		sortRange!"a>b"(lower);
 		foreach(r;lower) form=arena.mul(form,arena.inv(linear(r)),true);
 		foreach(p;below) form=arena.mul(form,arena.inv(expand(p)),true);
+		// A rational candidate with a forcing in lowest terms: its numerator
+		// expanded over the linear factors left of its denominator.
+		Number[] top,bottom_;
+		if(forcingTerm!=Term.init&&ratio.one&&symbolic==Term.init&&!below.length&&rational(form,top,bottom_)){
+			Number[] rest; auto poles=roots(bottom_,rest);
+			auto leading=bottom_[$-1]; top=top.dup; foreach(ref c;top) c=c/leading;
+			Rational[] kept;
+			foreach(p;poles){
+				auto v=Number(0); foreach_reverse(c;top) v=v*Number(p)+c;
+				if(top.length>1&&v.zero) top=chainDeflate(top,Number(p)); else kept~=p;
+			}
+			if(rest.length==1&&!(top.length==1&&top[0].zero)){
+				sortRange!"a>b"(kept);
+				form=expand(top);
+				for(size_t i=0;i<kept.length;){
+					size_t j=i; while(j<kept.length&&kept[j]==kept[i]) ++j;
+					auto f=linear(kept[i]); if(j-i>1) f=arena.pow(f,cast(uint)(j-i));
+					form=arena.mul(form,arena.inv(f),true); i=j;
+				}
+			}
+		}
 		// The tail at n+1, reading the candidate at n in place of the call.
 		Term step(uint id){
 			if(id==call) return form;
