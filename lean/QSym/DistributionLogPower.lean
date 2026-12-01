@@ -828,7 +828,7 @@ integrable there. -/
 
 /-- Towards minus infinity a polynomial that is not zero stays away from
 zero, and one that is not constant is unbounded. -/
-private theorem abs_atTop_of_lower (c0 : ℝ) {f : ℝ → ℝ} {c : ℝ} (hc : 0 < c)
+theorem abs_atTop_of_lower (c0 : ℝ) {f : ℝ → ℝ} {c : ℝ} (hc : 0 < c)
     (hev : ∀ᶠ L in (atBot : Filter ℝ), c ≤ |f L|) :
     Tendsto (fun L : ℝ => |c0 + L * f L|) atBot atTop := by
   have h1 : Tendsto (fun L : ℝ => |L| * c + -|c0|) atBot atTop :=
@@ -846,7 +846,7 @@ private theorem abs_atTop_of_lower (c0 : ℝ) {f : ℝ → ℝ} {c : ℝ} (hc : 
     exact mul_le_mul_of_nonneg_left hL (abs_nonneg L)
   linarith
 
-private theorem poly_abs_lower : ∀ q : List ℚ, polyZero q = false →
+theorem poly_abs_lower : ∀ q : List ℚ, polyZero q = false →
     ∃ c : ℝ, 0 < c ∧ ∀ᶠ L in (atBot : Filter ℝ), c ≤ |polyEval q L|
   | [], h => by simp [polyZero] at h
   | c0 :: r, h => by

@@ -2745,9 +2745,19 @@ private Case[] cases(){
 	Case("TameDomain","∫dx [a≤x]*[x≤1]*(c/x+log(x)/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1/2·log(a)^2))+[a≤1]·(guard(0<a,-c·log(abs(a))))"),
 	Case("TameDomainRoot","∫dx [a≤x]*[x≤1]*(c*sqrt(x)+log(x)/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1/2·log(a)^2))+[a≤1]·(guard(0≤a,c·(-a·(2/3)·sqrt(a)+2/3)))"),
 	Case("TameDifference","∫dx [w≤x]*[x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","[w≤1]·(guard(0<w,[w≤1]·(guard(0<w,[w≤1]·(guard(0<w,-1/2·log(w)^2))+[w≤1]·(guard(0<w,log(w)·log(abs(w))))))))"),
-	Case("TameOverStrict","∫dx [0<x]*[x≤1]*(log(x)/x-log(w)/x)*λ[x]","ℝ"),
 	Case("TameQuotientStrict","∫dx [0<x]*[x≤1]*(a/x+b/x^2)*λ[x]","ℝ"),
 	Case("TameQuotientTerm","∫dx [a<x]*[x≤2]*(1/x+c/x^2)*λ[x]","ℝ"),
+	Case("OutgrownQuotient","∫dx [0<x]*[x≤1]*(log(x)/x-log(w)/x)*λ[x]","ℝ","undefined(ℝ)"),
+	Case("OutgrownFactor","∫dx [0<x]*[x≤1]*(log(x)-a)/x*λ[x]","ℝ","undefined(ℝ)"),
+	Case("OutgrownNumber","∫dx [0<x]*[x≤1]*(log(x)+1-a)/x*λ[x]","ℝ","undefined(ℝ)"),
+	Case("OutgrownSquare","∫dx [0<x]*[x<1]*(log(x)^2+a)/x*λ[x]","ℝ","undefined(ℝ)"),
+	Case("OutgrownSamePower","∫dx [0<x]*[x≤1]*(log(x)/x^2+a/x+b/x^2)*λ[x]","ℝ","undefined(ℝ)"),
+	Case("OutgrownSeveral","∫dx [0<x]*[x<1]*(log(x)^2/x^2-a/x+3/x^2+x+c*sqrt(x))*λ[x]","ℝ","undefined(ℝ)"),
+	Case("OutgrownFunction","λ(a:ℝ).∫dx [0<x]*[x≤1]*(log(x)-a)/x*λ[x]","ℝ→ℝ","λ(a:ℝ). undefined(ℝ)"),
+	Case("OutgrownBounds","∫dx [b<x]*[x≤1]*(log(x)-a)/x*λ[x]","ℝ","[b<1]·(guard(0<b,-1/2·log(b)^2))+[b<1]·(guard(0<b∨a=0∧0≤b,[a≠0]·(a·log(abs(b)))))"),
+	Case("OutgrownCompeting","∫dx [w≤x]*[0<x]*[x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","[0<w∧w≤1]·(1/2·log(w)^2)+[w≤0]·(undefined(ℝ))"),
+	Case("OutgrownNot","∫dx [0<x]*[x≤1]*(log(x)/x+a/x^2)*λ[x]","ℝ"),
+	Case("OutgrownNotOne","∫dx [0<x]*[x≤1]*((x+1)*log(x)/x^2+a/x^2)*λ[x]","ℝ"),
 	Case("LogPower","∫dx [1≤x≤2]*log(x)^3*λ[x]","ℝ","2·((log(2)-3)·log(2)+6)·log(2)-6"),
 	Case("LogPowerZero","∫dx [0<x≤1]*log(x)^2*λ[x]","ℝ","2"),
 	Case("LogPowerCube","∫dx [0<x≤1]*log(x)^3*λ[x]","ℝ","-6"),
@@ -8346,13 +8356,14 @@ private void run(string directory){
 		// under the guard, however the guard is written: `x<a∨x≠0` around
 		// `[a≤x∧x≤1]·c·x⁻¹`, where the negation of the upper bound has left
 		// it. A pole between the bounds leaves nothing. What stays: two
-		// summands over the axis above a strict bound, where the summands
-		// are not integrable next to the pole and their sum may be.
+		// quotients by the axis above a strict bound, where the summands
+		// are not integrable next to the pole and their sum may be; with
+		// a logarithm over the axis beside them see `Outgrown` below.
 		if(c.name.indexOf("Tame")==0){
 			enum src="Distribution.StepSource.",program="Distribution.DensityProgram.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Tame"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("OverStrict","QuotientStrict","QuotientTerm"),missing=among("Across");
+			bool retained=among("QuotientStrict","QuotientTerm"),missing=among("Across");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce((text=="undefined(ℝ)")==missing,c.name~": "~text);
 			enforce(has(src~"between_piece ")==!(retained||missing),c.name~" summand that adds by its structure");
@@ -8376,6 +8387,35 @@ private void run(string directory){
 			enforce(has(src~"Tame.add_constant ")==among("Constant"),c.name~" summand that is a term");
 			enforce(has(src~"Tame.guard ")==among("Difference"),c.name~" guard that does not mention the axis");
 			enforce(has(src~"Piece.of_domain ")==among("Competing","Domain","DomainRoot","Difference"),c.name~" summand under the guard of its domain");
+		}
+		// Between strict bounds next to zero a quotient by a power of the
+		// axis is defined and not integrable, and a sum of such summands
+		// may be integrable: they do not add. They do where one summand
+		// outgrows the others there, a polynomial in the logarithm over a
+		// power of the axis next to quotients by a power that is not
+		// greater: then the sum is integrable exactly where that summand
+		// is, and is observed as the sum of what the summands are observed
+		// as by themselves. Next to zero that is missing, whatever the
+		// factors of the quotients are; between bounds that are terms it is
+		// the value above zero, and the summands may then stand under the
+		// guards of their own domains; and it is a case of bounds that
+		// compete. The summands that add stay beside them. What stays: a
+		// quotient of a greater power, which the logarithm does not
+		// outgrow, and a value that the spreading of its products makes
+		// two of.
+		if(c.name.indexOf("Outgrown")==0){
+			enum src="Distribution.StepSource.",program="Distribution.DensityProgram.";
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Outgrown"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Not","NotOne");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has(program~"presentation_mass_dominated ")==!retained,c.name~" sum with a value that outgrows the rest");
+			enforce(has(src~"LogPower.under_masked ")==!retained,c.name~" quotient beside the value");
+			enforce(has(src~"Under.add ")==among("Number","SamePower","Several"),c.name~" several summands beside the value");
+			enforce(has(src~"Under.of_piece ")==among("Several"),c.name~" summand that adds beside the value");
+			enforce(has(src~"Under.of_domain ")==among("Quotient","Bounds","Competing"),c.name~" quotient under the guard of its domain");
+			enforce(has(src~"Masked.mk (fun x => ((")==among("Bounds"),c.name~" value under the guard of its domain");
+			enforce(!has(src~"between_piece ")||among("Several","Competing"),c.name~" summand that adds by its structure");
 		}
 		// A power of the axis is a polynomial as a product of lower powers
 		// is, up to the sixty-four coefficients that a polynomial may have:
