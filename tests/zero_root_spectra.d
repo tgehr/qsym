@@ -14,6 +14,10 @@ private Case[] cases(){
   r~=Case("Delayed"~to!string(i),"μ(f:ℕ→"~t~").λ(n:ℕ).if n≤2 then n else f(n sub 1)+f(n sub 2)","","",i!=3,i!=3);
   r~=Case("Matrix"~to!string(i),"λ(n:ℕ).(((0:"~t~"),1,0),(0,0,1),(0,1,1))^n@(0,1,2)","","",i!=3,i!=3);
  }
+ // A nonzero rational root splits off the quadratic of the other two roots:
+ // the constant 1 of a forced recurrence, here beside the Fibonacci roots.
+ foreach(i,t;["ℕ","ℤ","ℝ","ℂ"])
+  r~=Case("RationalPivot"~to!string(i),"λ(n:ℕ).(((0:"~t~"),1,0),(1,1,1),(0,0,1))^n@(1,1,1)","","",i!=3,i!=3);
  foreach(i,t;["ℕ","ℤ","ℚ","ℝ","ℂ"])
   r~=Case("RationalRoots"~to!string(i),"λ(n:ℕ).(((0:"~t~"),1,1),(0,1,0),(0,0,2))^n@(3,4,5)");
  foreach(i,t;["ℤ","ℚ","ℝ","ℂ"])
@@ -25,6 +29,7 @@ private Case[] cases(){
   Case("FreeExponent","((0,1,0),(0,0,1),(0,1,1))^n@(0,1,2)","","n:ℕ"),
   Case("DirectSum","λ(n:ℕ).((0,1,0,0),(0,0,1,0),(0,1,1,0),(0,0,0,2))^n@(0,1,2,3)"),
   Case("Fibonacci","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)","","",true,false),
+  Case("ForcedFibonacci","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+f(n sub 2)+1"),
   Case("UndefinedExponent","defined((λ(n:ℕ).((0,1,0),(0,0,1),(0,1,1))^n@(0,1,2))(0 sub 1))","false","",true,false),
   Case("UndefinedSeed","defined(((0,1,0),(0,0,1),(0,1,1))^0@(0 sub 1,1,2))","false","",true,false),
   Case("UndefinedMatrix","defined(((0,1,0 sub 1),(0,0,1),(0,1,1))^0@(0,1,2))","false","",true,false),
@@ -74,6 +79,14 @@ int main(string[] args){
   foreach(i,expected;[base,1,2,3,5,8,13,21,34,55,89]){
    auto x=s.run(owner.arena,"("~result~")("~to!string(i)~")");
    enforce(!x.exhausted&&s.format(owner.arena,x)==to!string(expected),"delayed evaluation "~to!string(i)~": "~s.format(owner.arena,x)); ++evaluations;
+  }
+ }
+ {
+  auto owner=Session.open(); FunctionSyntax s;
+  auto result=s.format(owner.arena,s.run(owner.arena,"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+f(n sub 2)+1"));
+  foreach(i,expected;[1,1,3,5,9,15,25,41,67,109,177]){
+   auto x=s.run(owner.arena,"("~result~")("~to!string(i)~")");
+   enforce(!x.exhausted&&s.format(owner.arena,x)==to!string(expected),"forced evaluation "~to!string(i)~": "~s.format(owner.arena,x)); ++evaluations;
   }
  }
  writeln(cases().length," zero-root cases; ",evaluations," exact evaluations; ",failures," failures"); enforce(!failures,"zero-root failures"); return 0;

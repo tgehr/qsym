@@ -376,7 +376,7 @@ private struct DomainRank{
 	ulong offset; uint shifted=uint.max;
 }
 private struct SpectralFact{ Term input; Result domain,value; }
-private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan; Term[] roots,components; }
+private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan; Term[] roots,components; Number pivot; }
 struct BindingResult{
 	BoundTerm input,output;
 	bool exhausted;
@@ -8986,6 +8986,29 @@ final class Bindings{
 		return literalNumber(arena.viewChild(source,0),a)&&literalNumber(arena.viewChild(source,1),b)&&
 			(!subtraction||b.re<=a.re)&&(arena.view(target).op==Op.boolLit||literalNumber(target,value));
 	}
+	// A nonzero rational root of λ³-tλ²+pλ-d, d≠0, by the rational root
+	// theorem over small integer coefficients.
+	private static bool rationalCubicRoot(Number t,Number p,Number d,out Number root){
+		import std.numeric:gcd; import std.algorithm:sort;
+		enum limit=1_000_000;
+		if(!t.im.zero||!p.im.zero||!d.im.zero||d.zero) return false;
+		long scale=1;
+		foreach(c;[t.re,p.re,d.re]){
+			auto num=c.numerator(),den=c.denominator();
+			if(num< -limit||num>limit||den>limit) return false;
+			auto x=den.toLong(); scale=scale/gcd(scale,x)*x; if(scale>limit) return false;
+		}
+		// The roots of the integer polynomial L·(λ³-tλ²+pλ-d) are ±u/w with
+		// u dividing L·d and w dividing L.
+		auto constant=(d.re*Rational(scale)).integer; if(constant<0) constant=-constant;
+		long[] divisors(long x){ long[] r; for(long i=1;i*i<=x;++i) if(x%i==0){ r~=i; if(i*i!=x) r~=x/i; } sort(r); return r; }
+		auto us=divisors(constant),ws=divisors(scale);
+		foreach(u;us) foreach(w;ws) foreach(sign;[1,-1]){
+			auto x=Number(Rational(BigInt(sign*u),BigInt(w)));
+			if((((x-t)*x+p)*x-d).zero){ root=x; return true; }
+		}
+		return false;
+	}
 	private BoundTerm spectral(BoundTerm t,out SpectralSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.tensor||n.data!=TensorOp.matvec) return BoundTerm.init;
 		auto p=nodes[n.a]; if(p.op!=BoundOp.tensor||p.data!=TensorOp.power) return BoundTerm.init;
@@ -9050,7 +9073,14 @@ final class Bindings{
 						auto determinant=a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]);
 						auto trace=a[0]+a[4]+a[8],pairs=a[0]*a[4]+a[0]*a[8]+a[4]*a[8]-a[1]*a[3]-a[2]*a[6]-a[5]*a[7];
 						solution.jordan=a[3].zero&&a[6].zero&&a[7].zero&&a[4]==a[8]&&!a[4].zero&&a[0]!=a[4];
-						if(!solution.jordan&&(!determinant.zero||pairs.zero||(trace*trace-Number(4)*pairs).zero)) return BoundTerm.init;
+						if(!solution.jordan){
+							// A rational root ρ of the characteristic polynomial, zero where
+							// the matrix is singular, leaves the quadratic λ²-(t-ρ)λ+p-ρ(t-ρ)
+							// of the other two roots. All three must be distinct.
+							if(!determinant.zero&&!rationalCubicRoot(trace,pairs,determinant,solution.pivot)) return BoundTerm.init;
+							auto rest=trace-solution.pivot,product=pairs-solution.pivot*rest,rho=solution.pivot;
+							if((rest*rest-Number(4)*product).zero||(rho*rho-rest*rho+product).zero) return BoundTerm.init;
+						}
 						// Literal inputs bound coefficient normalization; every candidate is certified below.
 						foreach(v;solution.vector){ Number number; if(!literalNumber(v,number)) return BoundTerm.init; }
 						solution.zeroRoot=!solution.jordan;
@@ -9117,7 +9147,7 @@ final class Bindings{
 
 		if(solution.zeroRoot){
 			Number[] a; foreach(v;solution.matrix){ Number number; literalNumber(v,number); a~=number; }
-			auto trace=a[0]+a[4]+a[8],pairs=a[0]*a[4]+a[0]*a[8]+a[4]*a[8]-a[1]*a[3]-a[2]*a[6]-a[5]*a[7];
+			auto rho=solution.pivot,trace=a[0]+a[4]+a[8]-rho,pairs=a[0]*a[4]+a[0]*a[8]+a[4]*a[8]-a[1]*a[3]-a[2]*a[6]-a[5]*a[7]-rho*trace;
 			auto rs=sort==Sort.complex?Sort.complex:Sort.real_;
 			auto root=simplify(arena,arena.call(sort==Sort.complex?Builtin.sqrtC:Builtin.sqrtR,[arena.number(trace*trace-Number(4)*pairs,rs)]),options);
 			if(root.exhausted||(sort==Sort.rational||sort==Sort.complex)&&!arena.isNumber(root.output)) return BoundTerm.init;
@@ -9130,11 +9160,18 @@ final class Bindings{
 			Term compact(Term x){ auto r=simplify(arena,x,options); return r.exhausted?Term.init:arena.castTo(r.output,sort); }
 			auto r=compact(arena.mul(arena.add(arena.number(trace,sort),delta),half)),s=compact(arena.mul(difference(arena.number(trace,sort),delta),half));
 			if(r==Term.init||s==Term.init) return BoundTerm.init;
-			solution.roots=[zero,r,s]; solution.minus=neg;
+			auto pivot=arena.number(rho,sort);
+			solution.roots=[rho.zero?zero:pivot,r,s]; solution.minus=neg;
 			auto first=stepVector(solution.vector),second=stepVector(first); Term[][3] parts;
+			// The part of the seed along each root u is (M-v)(M-w)x/((u-v)(u-w))
+			// for the other two roots v and w.
+			Term along(Term u,Term v,Term w,uint i){
+				auto image=arena.add(difference(second[i],arena.mul(arena.add(v,w,true),first[i],true)),arena.mul(arena.mul(v,w,true),solution.vector[i],true),true);
+				return compact(arena.mul(image,arena.inv(arena.mul(difference(u,v),difference(u,w),true)),true));
+			}
 			foreach(i;0..3){
-				auto cr=compact(arena.mul(difference(second[i],arena.mul(s,first[i],true)),arena.inv(arena.mul(r,difference(r,s),true)),true));
-				auto cs=compact(arena.mul(difference(arena.mul(r,first[i],true),second[i]),arena.inv(arena.mul(s,difference(r,s),true)),true));
+				auto cr=rho.zero?compact(arena.mul(difference(second[i],arena.mul(s,first[i],true)),arena.inv(arena.mul(r,difference(r,s),true)),true)):along(r,s,pivot,i);
+				auto cs=rho.zero?compact(arena.mul(difference(arena.mul(r,first[i],true),second[i]),arena.inv(arena.mul(s,difference(r,s),true)),true)):along(s,r,pivot,i);
 				if(cr==Term.init||cs==Term.init) return BoundTerm.init;
 				auto c0=compact(difference(difference(solution.vector[i],cr),cs)); if(c0==Term.init) return BoundTerm.init;
 				parts[0]~=c0; parts[1]~=cr; parts[2]~=cs;
