@@ -86,6 +86,28 @@ theorem le_weaken_left (x a b : Option ℕ) (i j : ℕ) (ha : a = some i) (hb : 
   | none => simp [Function2.apply] at h
   | some x => simp [Function2.apply, Functions.leN] at h ⊢; omega
 
+/-- Comparisons of naturals that hold imply a bound b ≤ a. -/
+theorem bound_le (a b : Option ℕ) (h : Functions.leN.apply b a = some true) : Functions.leN.apply b a = some true := h
+
+theorem bound_lt (a b : Option ℕ) (h : Functions.ltN.apply b a = some true) : Functions.leN.apply b a = some true := by
+  cases a <;> cases b <;> simp_all [Function2.apply, Functions.ltN, Functions.leN]; omega
+
+theorem bound_not_le (a b : Option ℕ) (h : Value.not (Functions.leN.apply a b) = some true) : Functions.leN.apply b a = some true := by
+  cases a <;> cases b <;> simp_all [Function2.apply, Functions.leN, Value.not]; omega
+
+theorem bound_not_lt (a b : Option ℕ) (h : Value.not (Functions.ltN.apply a b) = some true) : Functions.leN.apply b a = some true := by
+  cases a <;> cases b <;> simp_all [Function2.apply, Functions.ltN, Functions.leN, Value.not]
+
+/-- A bound b ≤ a makes a - b and a + 1 - b defined. -/
+theorem sub_defined {a b : Option ℕ} (h : Functions.leN.apply b a = some true) :
+    Binding.definedValue (Functions.subN.apply a b) = some true := by
+  cases a <;> cases b <;> simp_all [Function2.apply, Functions.leN, Functions.subN, Binding.definedValue]
+
+theorem succ_sub_defined (a b one : Option ℕ) (h1 : one = some 1) (h : Binding.definedValue (Functions.subN.apply a b) = some true) :
+    Binding.definedValue (Functions.subN.apply (Functions.addN.apply a one) b) = some true := by
+  subst h1
+  cases a <;> cases b <;> simp_all [Function2.apply, Functions.addN, Functions.subN, Binding.definedValue]; omega
+
 /-- The state of a leaf replaced by the distance to the ceiling. -/
 def reflectState {Γ : List Binding.Ty} (s : Binding.Expr (.scalar .natural :: Γ) (.scalar .natural)) :
     Binding.Substitution (.scalar .natural :: Γ) (.scalar .natural :: Γ)
@@ -173,6 +195,37 @@ theorem solve [Zero α] (op : Option α → Option α → Option α)
     · exact (zl _).symm.trans rfl
     · exact (zr _).symm.trans rfl
 
+/-- A ceiling read from a term: a bound s, missing or a natural, and the
+ceiling s + off. A missing bound leaves the tests and the climb missing. -/
+theorem solve_ceiling [Zero α] (op : Option α → Option α → Option α)
+    (zl : ∀ v, op (some 0) v = v) (zr : ∀ v, op v (some 0) = v) (rev : Bool)
+    (p q : Recursion.Program ℕ α α) (sv : Option ℕ) (off : ℕ) (cw : Option ℕ)
+    (hcw : ∀ s, sv = some s → cw = some (s + off))
+    (tcond cond : ℕ → Option Bool) (B : ℕ → Option α) (T : Recursion.Program ℕ α α)
+    (hp : ∀ g x, p.eval g x = if rev then op ((cond x).bind (fun b => if b then T.eval g x else some 0)) (Value.mask (tcond x) (B x))
+      else op (Value.mask (tcond x) (B x)) ((cond x).bind (fun b => if b then T.eval g x else some 0)))
+    (htc : ∀ s, sv = some s → ∀ x, tcond x = some (ascentValue true (s + off) x))
+    (hc : ∀ s, sv = some s → ∀ x, cond x = some (ascentValue false (s + off) x))
+    (htn : sv = none → ∀ x, tcond x = none) (hcn : sv = none → ∀ x, cond x = none)
+    (hT : ∀ s, sv = some s → ∀ g h x, x < s + off → g (x+1) = h (x+1) → T.eval g x = T.eval h x)
+    (rows : ∀ s, sv = some s → ∀ L a b, a + b = s + off →
+      p.eval (fun y => (Functions.subN.apply (some (s + off)) (some y)).bind L) a = q.eval L b)
+    (k : ℕ → Option α)
+    (hk : ∀ x, k x = if rev then op (Value.mask (cond x) ((Functions.subN.apply cw (some x)).bind (FixedPoint.value q.functional)))
+      (Value.mask (tcond x) (B x)) else op (Value.mask (tcond x) (B x))
+        (Value.mask (cond x) ((Functions.subN.apply cw (some x)).bind (FixedPoint.value q.functional)))) :
+    FixedPoint.value p.functional = k := by
+  cases hs : sv with
+  | none =>
+    funext x
+    rw [← p.unfold x, hp, hk, htn hs x, hcn hs x]
+    cases rev <;> rfl
+  | some s =>
+    apply solve op zl zr rev p q (s + off) tcond cond B T hp (htc s hs) (hc s hs) (hT s hs) (rows s hs) k
+    intro x
+    rw [hk, hcw s hs]
+
+#qsym_check_axioms solve_ceiling
 #qsym_check_axioms threshold
 #qsym_check_axioms not_ascent
 #qsym_check_axioms call
@@ -186,5 +239,10 @@ theorem solve [Zero α] (op : Option α → Option α → Option α)
 #qsym_check_axioms irrelevant
 #qsym_check_axioms le_weaken_right
 #qsym_check_axioms le_weaken_left
+#qsym_check_axioms bound_lt
+#qsym_check_axioms bound_not_le
+#qsym_check_axioms bound_not_lt
+#qsym_check_axioms sub_defined
+#qsym_check_axioms succ_sub_defined
 
 end QSym.Ascent
