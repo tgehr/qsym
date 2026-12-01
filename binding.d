@@ -8678,14 +8678,33 @@ final class Bindings{
 		}
 		if(num.length==1&&num[0].zero) return BoundTerm.init;
 		auto ratio=num[$-1]/den[$-1];
-		Rational[] roots(Number[] p,out bool complete){
+		// The rational roots of a polynomial, and the monic rest without one.
+		Rational[] roots(Number[] p,out Number[] rest){
 			auto lead=p[$-1]; p=p.dup; foreach(ref x;p) x=x/lead;
 			Rational[] r;
 			for(Number root;p.length>1&&chainRationalRoot(p,root);){ r~=root.re; p=chainDeflate(p,root); }
-			complete=p.length==1; return r;
+			rest=p; return r;
 		}
-		bool split,splitBelow; auto tops=roots(num,split),bottoms=roots(den,splitBelow);
-		if(!split||!splitBelow) return BoundTerm.init;
+		// The polynomial p(x+d), by Horner's rule.
+		Number[] shifted(Number[] p,long d){
+			Number[] r=[Number(0)];
+			foreach_reverse(c;p) r=plus(times(r,[Number(d),Number(1)]),[c]);
+			return r;
+		}
+		Number evaluate(Number[] p,long t){ auto v=Number(0); foreach_reverse(c;p) v=v*Number(t)+c; return v; }
+		Number[] restAbove,restBelow; auto tops=roots(num,restAbove),bottoms=roots(den,restBelow);
+		// The rests pair off where one is the other shifted by an integer d:
+		// B(n+d)/B(n) telescopes to B(n+1)⋯B(n+d) for d>0 and to the
+		// reciprocal of B(n+d+1)⋯B(n) for d<0, up to their values at zero.
+		// A rest without rational roots keeps away from zero at the integers.
+		long offset;
+		if(restAbove.length>1||restBelow.length>1){
+			auto k=restAbove.length-1; if(restBelow.length-1!=k||k>8) return BoundTerm.init;
+			foreach(c;restAbove~restBelow) if(!c.im.zero) return BoundTerm.init;
+			auto d=(restAbove[k-1].re-restBelow[k-1].re)/Rational(cast(long)k);
+			if(!d.small||d.integer>8||d.integer< -8||shifted(restBelow,d.integer)!=restAbove) return BoundTerm.init;
+			offset=d.integer;
+		}
 		// Pair the roots a above with the roots b below in the same class
 		// modulo the integers; in sorted order the pairs leave the fewest
 		// factors. Up to its value at zero, a pair with a-b=d>0 telescopes
@@ -8710,6 +8729,10 @@ final class Bindings{
 		foreach(r;lower) if(r.integral&&r>=Rational(0)) return BoundTerm.init;
 		foreach(r;upper) if(r.zero) return BoundTerm.init;
 		auto scale=Number(1); foreach(r;lower) scale=scale*Number(-r); foreach(r;upper) scale=scale/Number(-r);
+		Number[][] above,below;
+		foreach(j;1..offset+1){ above~=shifted(restBelow,j); scale=scale/evaluate(restBelow,j); }
+		foreach(j;0..-offset){ below~=shifted(restBelow,-j); scale=scale*evaluate(restBelow,-j); }
+		if(upper.length+lower.length+(above.length+below.length)*(restBelow.length-1)>16) return BoundTerm.init;
 		auto options=Options(DensityMode.preserve,true);
 		RecurrenceFact[] facts;
 		bool decide(uint id,uint point,Term value,out Term output,bool record=true){
@@ -8730,12 +8753,17 @@ final class Bindings{
 		// The polynomial part expanded, scaled to its value at zero.
 		auto polynomial=[scale];
 		foreach(r;upper) polynomial=times(polynomial,[Number(-r),Number(1)]);
-		Term expanded;
-		foreach_reverse(k,c;polynomial) if(!c.zero){
-			auto monomial=k==0?arena.number(c,sort):k==1?x:arena.pow(x,cast(uint)k);
-			if(k&&!c.one) monomial=arena.mul(arena.number(c,sort),monomial,true);
-			expanded=expanded==Term.init?monomial:arena.add(expanded,monomial,true);
+		foreach(p;above) polynomial=times(polynomial,p);
+		Term expand(Number[] p){
+			Term e;
+			foreach_reverse(k,c;p) if(!c.zero){
+				auto monomial=k==0?arena.number(c,sort):k==1?x:arena.pow(x,cast(uint)k);
+				if(k&&!c.one) monomial=arena.mul(arena.number(c,sort),monomial,true);
+				e=e==Term.init?monomial:arena.add(e,monomial,true);
+			}
+			return e;
 		}
+		auto expanded=expand(polynomial);
 		auto form=arena.castTo(start,sort);
 		auto power=sort==Sort.rational?Builtin.powQN:sort==Sort.real_?Builtin.powRN:Builtin.powCN;
 		Term at_(Term u,Term v){
@@ -8748,7 +8776,7 @@ final class Bindings{
 			// With a forcing S, the product P with P(0)=1 scales the start and
 			// the sum of S(k)/P(k) for k=1…n: propose that sum where the
 			// summation search closes it, a polynomial times powers.
-			if(symbolic!=Term.init||upper.length) return BoundTerm.init;
+			if(symbolic!=Term.init||upper.length||above.length) return BoundTerm.init;
 			Term forcing;
 			foreach(a;addends){
 				Term addend;
@@ -8761,6 +8789,7 @@ final class Bindings{
 			auto quotient=arena.mul(forcing,arena.number(scale.inverse,sort),true);
 			if(!ratio.one) quotient=arena.mul(quotient,arena.call(power,[arena.number(ratio.inverse,sort),succ]),true);
 			foreach(r;lower) quotient=arena.mul(quotient,at_(linear(r),succ),true);
+			foreach(p;below) quotient=arena.mul(quotient,at_(expand(p),succ),true);
 			auto partial=sumAntidifference(arena,quotient,argument);
 			if(partial==Term.init) partial=sumAbelAntidifference(arena,quotient,argument);
 			if(partial==Term.init) return BoundTerm.init;
@@ -8808,6 +8837,7 @@ final class Bindings{
 		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
 		sortRange!"a>b"(lower);
 		foreach(r;lower) form=arena.mul(form,arena.inv(linear(r)),true);
+		foreach(p;below) form=arena.mul(form,arena.inv(expand(p)),true);
 		// The tail at n+1, reading the candidate at n in place of the call.
 		Term step(uint id){
 			if(id==call) return form;

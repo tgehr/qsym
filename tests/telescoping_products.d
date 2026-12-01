@@ -32,6 +32,10 @@ private Case[] cases(){ return [
  // of a denominator is tested separately.
  Case("HalfIntegerRoots","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else ((2*n+1)/(2*n+3))*f(n sub 1)","ℚ",[1,2],[3,2],1),
  Case("FactoredDenominator","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(n+1)^2/(n*(n+2))","ℝ",[1,2,1],[0,2,1],1),
+ // Factors without rational roots pair off when one is a shift of the
+ // other: ((n+1)²+1)/(n²+1) telescopes to ((n+1)²+1)/2.
+ Case("ShiftedQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)^2+1)/(n^2+1)*f(n sub 1)","ℝ",[2,2,1],[1,0,1],1),
+ Case("ShiftedQuadraticBelow","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 3 else n*((n-1)^2+n)/((n+1)*(n^2+n+1))*f(n sub 1)","ℚ",[0,1,-1,1],[1,2,2,1],3),
  // Other tests of the start, and the recursive branch first.
  Case("StrictStart","μ(f:ℕ→ℝ).λ(n:ℕ).if n<1 then 5 else ((n+1)/(n+3))*f(n sub 1)","ℝ",[1,1],[3,1],5),
  Case("PositiveFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n>0 then ((n+1)/n)*f(n sub 1) else 3","ℝ",[1,1],[0,1],3),
