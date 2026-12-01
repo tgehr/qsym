@@ -1080,6 +1080,14 @@ theorem r_bool_or_swap (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote
 
 #qsym_check_axioms r_bool_or_swap
 
+theorem r_bool_or_rotate (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_r : Option (Ty.denote .bool))
+    (hp0 : Value.Defined v_q) :
+    Value.Refines (Value.or v_p (Value.or v_q v_r)) (Value.or v_q (Value.or v_p v_r)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_r
+  all_goals qsym_rule
+
+#qsym_check_axioms r_bool_or_rotate
+
 theorem r_real_le_strict (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) v_y))) (some true)) :
     Value.Refines (Value.le v_x v_y) (Value.lt v_x v_y) := qsym_cached% by
