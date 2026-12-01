@@ -2242,18 +2242,18 @@ private Case[] cases(){
 	Case("CdfVanishing","∫dx [0≤x]*exp(-a*x^2)*λ[x]","ℝ"),
 	Case("CdfPolynomial","∫dx [0≤x]*x^2*exp(-x^2/v)*λ[x]","ℝ"),
 	Case("RateAbove","∫dx [0≤x]*exp(-r*x)*λ[x]","ℝ","guard(0<r,r⁻¹)"),
-	Case("RateDensity","∫dx [0≤x]*r*exp(-r*x)*λ[x]","ℝ","guard(r=0∨0<r,[r≠0])"),
+	Case("RateDensity","∫dx [0≤x]*r*exp(-r*x)*λ[x]","ℝ","guard(0≤r,[r≠0])"),
 	Case("RateBound","∫dx [a≤x]*exp(-r*x)*λ[x]","ℝ","guard(0<r,r⁻¹·exp(-a·r))"),
 	Case("RateBelow","∫dx [x≤b]*exp(r*x+c)*λ[x]","ℝ","guard(0<r,r⁻¹·exp(b·r+c))"),
 	Case("RateScale","∫dx [0≤x]*exp(-x/s)/s*λ[x]","ℝ","guard(0<s,(1:ℝ))"),
 	Case("RateCircle","∫dx [x≤0]*2*exp(r*x)/π*λ[x]","ℝ","guard(0<r,2·r⁻¹·π⁻¹)"),
-	Case("RateSurvival","λ(t:ℝ).∫dx [t<x]*r*exp(-r*x)*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | r=0∨0<r}). [r≠0]·exp(-r·t)"),
+	Case("RateSurvival","λ(t:ℝ).∫dx [t<x]*r*exp(-r*x)*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0≤r}). [r≠0]·exp(-r·t)"),
 	Case("RateBelowMasked","∫dx [x<b]*c*exp(r*x)*λ[x]","ℝ","guard(c=0∨0<r,[c≠0]·(c·r⁻¹·exp(b·r)))"),
 	Case("RateSquare","∫dx [0≤x]*exp(-r^2*x)*λ[x]","ℝ","guard(r≠0,(r^2)⁻¹)"),
 	Case("RateGuarded","∫dx [c≤d]*[0≤x]*exp(-r*x)*λ[x]","ℝ","[c≤d]·(guard(0<r,r⁻¹))"),
 	Case("RatePolynomial","∫dx [0≤x]*x*exp(-r*x)*λ[x]","ℝ","guard(0<r,(r^2)⁻¹)"),
-	Case("RateMean","∫dx [0≤x]*x*r*exp(-r*x)*λ[x]","ℝ","guard(r=0∨0<r,[r≠0]·r⁻¹)"),
-	Case("RateSecond","∫dx [0≤x]*x^2*r*exp(-r*x)*λ[x]","ℝ","guard(r=0∨0<r,[r≠0]·(2·(r^2)⁻¹))"),
+	Case("RateMean","∫dx [0≤x]*x*r*exp(-r*x)*λ[x]","ℝ","guard(0≤r,[r≠0]·r⁻¹)"),
+	Case("RateSecond","∫dx [0≤x]*x^2*r*exp(-r*x)*λ[x]","ℝ","guard(0≤r,[r≠0]·(2·(r^2)⁻¹))"),
 	Case("RateShifted","∫dx [a≤x]*x^2*exp(-r*x)*λ[x]","ℝ","guard(0<r,(r⁻¹·a^2+2·a·(r^2)⁻¹+2·(r^3)⁻¹)·exp(-a·r))"),
 	Case("RateClosed","∫dx [1/2<x]*(2*x-1)^2*exp(-r*x)*λ[x]","ℝ","guard(0<r,8·(r^3)⁻¹·exp(-r·(1/2)))"),
 	Case("RateFraction","∫dx [0≤x]*(x/2-1/3)*exp(-r*x)*λ[x]","ℝ","guard(0<r,-r⁻¹·(1/3)+(r^2)⁻¹·(1/2))"),
@@ -2263,7 +2263,7 @@ private Case[] cases(){
 	Case("RateBelowPolynomial","∫dx [x≤b]*(x+1)*exp(r*x)*λ[x]","ℝ","guard(0<r,(b·r⁻¹+r⁻¹-(r^2)⁻¹)·exp(b·r))"),
 	Case("RateBelowZero","∫dx [x<0]*x*exp(r*x)*λ[x]","ℝ","guard(0<r,-(r^2)⁻¹)"),
 	Case("RateBelowMean","∫dx [x≤b]*x*c*exp(r*x)*λ[x]","ℝ","guard(c=0∨0<r,[c≠0]·(c·(b·r⁻¹-(r^2)⁻¹)·exp(b·r)))"),
-	Case("RateMeanFunction","λ(t:ℝ).∫dx [t≤x]*x*r*exp(-r*x)*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | r=0∨0<r}). [r≠0]·(r·(t·r⁻¹+(r^2)⁻¹)·exp(-r·t))"),
+	Case("RateMeanFunction","λ(t:ℝ).∫dx [t≤x]*x*r*exp(-r*x)*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0≤r}). [r≠0]·(r·(t·r⁻¹+(r^2)⁻¹)·exp(-r·t))"),
 	Case("RatePolynomialGuarded","∫dx [c≤d]*[1≤x]*x*exp(-r*x)*λ[x]","ℝ","[c≤d]·(guard(0<r,(r⁻¹+(r^2)⁻¹)·exp(-r)))"),
 	Case("RateDegree","∫dx [0≤x]*x^17*exp(-r*x)*λ[x]","ℝ"),
 	Case("RateTerms","∫dx [0≤x]*(x+m)*exp(-r*x)*λ[x]","ℝ"),
@@ -2555,7 +2555,7 @@ private Case[] cases(){
 	Case("SummandQuotientBounds","∫dx [a≤x≤b]*(1/x+c)*λ[x]","ℝ","[a≤b]·(c·(-a+b)+(guard(0<a∧b≠0∨b<0∧a≠0,-log(abs(a))+log(abs(b)))))"),
 	Case("SummandScale","∫dx [a≤x≤b]*(c/x+d)*λ[x]","ℝ","[a≤b]·(d·(-a+b)+(guard(0<a∧b≠0∨b<0∧a≠0,c·(-log(abs(a))+log(abs(b))))))"),
 	Case("SummandPole","∫dx [1≤x≤2]*(1/(x+1)+c)*λ[x]","ℝ","c-log(2)+log(3)"),
-	Case("SummandPoleStrict","∫dx [a<x≤b]*(log(x+1)+c)*λ[x]","ℝ","[a<b]·(c·(-a+b)+(guard(-1<b∧a=-1∨-1<b∧-1<a,(b+1)·log(b+1)+a-b+[a≠-1]·(-(a+1)·log(a+1)))))"),
+	Case("SummandPoleStrict","∫dx [a<x≤b]*(log(x+1)+c)*λ[x]","ℝ","[a<b]·(c·(-a+b)+(guard(-1≤a∧-1<b,(b+1)·log(b+1)+a-b+[a≠-1]·(-(a+1)·log(a+1)))))"),
 	Case("SummandDomain","∫dx [1≤x≤2]*(log(x)+sqrt(c))*λ[x]","ℝ","guard(0≤c,sqrt(c)+2·log(2)-1)"),
 	Case("SummandFunction","λ(t:ℝ).∫dx [1≤x]*[x≤t]*(log(x)+c)*λ[x]","ℝ→ℝ","λ(t:ℝ). [1≤t]·(c·(t-1)+t·log(t)-t+1)"),
 	Case("SummandAbove","∫dx [1≤x]*(1/x^2+c)*λ[x]","ℝ"),
@@ -2701,7 +2701,9 @@ private Case[] cases(){
 	Case("OwnDomainTermsMoment","∫dx [sqrt(b)≤x]*[x≤sqrt(a)]*x*λ[x]","ℝ","guard(0≤b∧0≤a,[b≤a]·(-b·(1/2)+a·(1/2)))"),
 	Case("OwnDomainInverses","∫dx [1/b≤x]*[x≤1/a]*λ[x]","ℝ","[b⁻¹≤a⁻¹]·(a⁻¹-b⁻¹)"),
 	Case("OwnDomainApplied","(λ(x:ℝ). [0≤log(x)]*(1/b))(a)","ℝ","guard(0<a∧a<1∨0<a∧b≠0,[1≤a]·b⁻¹)"),
-	Case("OwnDomainExcluded","∫dx [x≤2]*[a^2-x≤-1]*[x≠1]*sqrt(x-1)*λ[x]","ℝ"),
+	Case("OwnDomainExcluded","∫dx [x≤2]*[a^2-x≤-1]*[x≠1]*sqrt(x-1)*λ[x]","ℝ","[-1≤a∧a≤1]·(-2/3·a^2·abs(a)+2/3)"),
+	Case("OwnDomainExcludedRoot","∫dx [x≤2]*[a≤x]*[x≠1]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
+	Case("OwnDomainExcludedInverse","∫dx [x≤2]*[a≤x]*[x≠1]*(1/sqrt(x-1))*λ[x]","ℝ"),
 	Case("OwnDomainPole","∫dx [1≤x]*[x≤2]*log(a-x^2)*λ[x]","ℝ"),
 	Case("OwnDomainRate","∫dx [x≤1]*[a≤x]*e^(-x)*(1/x)*λ[x]","ℝ"),
 	Case("EverySum","∫dx [1≤x]*[x≤2]*(log(x)+1/(x+1))*λ[x]","ℝ","log(2)+log(3)-1"),
@@ -2939,7 +2941,7 @@ private Case[] cases(){
 	Case("OpenedSlope","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤1/2]*λ[x]*λ[y]","ℝ","1/2·log(2)+1/2"),
 	Case("OpenedSlopeAway","∫dx ∫dy [1≤x]*[x≤2]*[1≤y]*[y≤2]*[x*y≤2]*λ[x]*λ[y]","ℝ","2·log(2)-1"),
 	Case("OpenedSlopeMoment","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤1/3]*x*λ[x]*λ[y]","ℝ","5/18"),
-	Case("OpenedSlopeTerm","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤t]*λ[x]*λ[y]","ℝ","[t<1∧0≤t]·t+[t<1]·([0≤t]·(guard(0<t∨t=0,[t≠0]·(-t·log(abs(t))))))+[1≤t]"),
+	Case("OpenedSlopeTerm","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y≤t]*λ[x]*λ[y]","ℝ","[t<1∧0<t]·(-t·log(t))+[t<1∧0≤t]·t+[1≤t]"),
 	Case("OpenedSlopeRatio","∫dx ∫dy [0≤x]*[x≤1]*[0<y]*[y≤1]*[x/y≤1/2]*λ[x]*λ[y]","ℝ","1/4"),
 	Case("OpenedKept","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y^2≤1/2]*λ[x]*λ[y]","ℝ","∫dx (∫dy [0≤x∧(x≤1∧(0≤y∧(y≤1∧x·y^2≤1/2)))]·λ[y])·λ[x]"),
 	Case("OpenedDirect","∫dx ∫dy [0≤x]*[x≤1]*[x≤y]*[y≤2*x]*λ[x]*λ[y]","ℝ","1/2"),
@@ -4677,7 +4679,7 @@ private Case[] cases(){
 	Case("FiniteMaskMassGap","massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(1/x),lebesgueD()))","ℝ","0"),
 	Case("FiniteMaskMassHole","massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(1/(x-1)),lebesgueD()))","ℝ","undefined(ℝ)"),
 	Case("FiniteMaskMassDisabled","massD(weightD(λ(x:ℝ).[(x=-2∨x=1)∧x≠1]·(1/(x-1)),lebesgueD()))","ℝ","0"),
-	Case("FiniteMaskMassNonfinite","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨0<x]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([x=0∨0<x]·f(x))·λ[x]"),
+	Case("FiniteMaskMassNonfinite","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨1<x]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([x=0∨1<x]·f(x))·λ[x]"),
 	Case("FiniteMaskMassIrrational","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=3∨x^2=2]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((3:ℝ)∈domain(f)))∧(((-sqrt(2)∈domain(f)))∧((sqrt(2)∈domain(f))))}). (0:ℝ)"),
 	Case("FiniteMaskMassOverlap","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x^2-1=0)∨(x=1∨x=3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (((-1:ℝ)∈domain(f)))∧((((1:ℝ)∈domain(f)))∧(((3:ℝ)∈domain(f))))}). (0:ℝ)"),
 	Case("FiniteMaskMassHigher","λ(k:ℝ→ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-2∨x=1]·(k(x)(-x)),lebesgueD()))","(ℝ→ℝ→ℝ)→ℝ","λ(k:{k:ℝ→ℝ→ℝ | (((2:ℝ)∈domain(k(-2))))∧(((-1:ℝ)∈domain(k(1))))}). (0:ℝ)"),
@@ -4696,7 +4698,7 @@ private Case[] cases(){
 	Case("FiniteMaskDensityMany","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x+3)*(x-1)*(x-2)*(x-4)=0,λ(x:ℝ).x^3+2*x+1),y)","ℝ→ℝ","λ(y:ℝ). [y=-32]·(1/29)+[y=4]·(1/5)+[y=13]·(1/14)+[y=73]·(1/50)"),
 	Case("FiniteMaskDensityRepeated","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).(x^2-1=0)∨x=1,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=5]+[y=3]"),
 	Case("FiniteMaskDensityFractional","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).3*x=1∨2*x=5,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). [y=91/27]·(3/5)+[y=117/8]·(4/67)"),
-	Case("FiniteMaskDensityUnbounded","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨0<x,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ(x·(x^2-2)+4)[y]·[x=0∨0<x])//λ[y]"),
+	Case("FiniteMaskDensityUnbounded","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨1<x,λ(x:ℝ).x*(x^2-2)+4),y)","ℝ→ℝ","λ(y:ℝ). (∫dx λ[x]·δ(x·(x^2-2)+4)[y]·[x=0∨1<x])//λ[y]"),
 	Case("FiniteMaskDensityLeftPartial","λ(p:ℝ→𝔹).λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).p(x)∧(x=0∨x=1),λ(x:ℝ).x*(x^2-2)+4),y)","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). (∫dx λ[x]·δ(x·(x^2-2)+4)[y]·[p(x)∧(x=0∨x=1)])//λ[y]"),
 	Case("FiniteMaskDensityHoleMap","λ(y:ℝ).densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).1/x),y)","ℝ→ℝ","λ(y:ℝ). undefined(ℝ)"),
 	Case("FiniteMaskDensityMissingQuery","densityAtD(pushforwardOnD(λ(x:ℝ).x=0∨x=1,λ(x:ℝ).x*(x^2-2)+4),undefined(ℝ))","ℝ","undefined(ℝ)"),
@@ -8161,22 +8163,29 @@ private void run(string directory){
 		// is there as it is. Where the simplifier then fills that in, the
 		// domain of the value stays around it, as for the value of an
 		// application; and it is written as the simplifier writes it, which
-		// is how it is read again. A guard that is not the domain of what is
-		// under it stays, as the one that still has the point of an
-		// exclusion that has left the mask; and so does one around a weight
-		// that is not observed without it.
+		// is how it is read again. An exclusion of the point where a root is
+		// zero leaves the mask, and its point is in the guard next to the
+		// open side, `x=1∨1<x`: that is `1≤x`, the domain of the root, and
+		// is read as that; where a bound implies it, as `a^2+1≤x` does, the
+		// guard is true and goes without the step. A guard that is not the
+		// domain of what is under it stays, as the one around the inverse of
+		// a root that has the point which the mask excludes; and so does one
+		// around a weight that is not observed without it.
 		if(c.name.indexOf("OwnDomain")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="OwnDomain"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Excluded","Pole","Rate"),applied=among("Applied");
+			bool retained=among("ExcludedInverse","Pole","Rate"),applied=among("Applied"),implied=among("Excluded");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!applied),c.name~" guard that is the domain of the weight");
+			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!applied&&!implied),c.name~" guard that is the domain of the weight");
 			bool written=among("Terms","TermsMoment","Inverses");
-			enforce(has(") (Value.refines_refl (n")==(!retained&&!applied&&!written),c.name~" guard that is the domain as it stands");
+			enforce(has(") (Value.refines_refl (n")==(!retained&&!applied&&!written&&!implied),c.name~" guard that is the domain as it stands");
+			// The point of the exclusion beside the open side, and the one
+			// where the antiderivative of the logarithm is filled in.
+			enforce(has("interval_point_join")==among("Excluded","ExcludedRoot","ExcludedInverse","Logarithm"),c.name~" point beside the open side");
 			enforce(has("Distribution.DensityProgram.mass_pointwise ")==(!retained&&!applied),c.name~" the same weight at every point");
 			enforce(has("Distribution.StepSource.ratio_between")==among("","Square","Constant","Three"),c.name~" quotient between bounds");
 			enforce(has("Distribution.StepSource.log_between ")==among("Logarithm","Moment"),c.name~" logarithm between bounds");
-			enforce(has("Distribution.StepSource.root_between ")==among("Root","InverseRoot"),c.name~" root between bounds");
+			enforce(has("Distribution.StepSource.root_between ")==among("Root","InverseRoot","Excluded","ExcludedRoot"),c.name~" root between bounds");
 			enforce(has("Distribution.DensityProgram.mass_same_side ")==among("Term"),c.name~" two bounds on one side in front of the term");
 			enforce(has("Distribution.DensityProgram.mass_third_")==among("Three","TermFour"),c.name~" third bound");
 			// The domain of the value, around what the simplifier makes of it.
