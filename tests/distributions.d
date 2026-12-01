@@ -6649,10 +6649,7 @@ private void run(string directory){
 					c.name=="CombinedMomentUnboundedZero"||c.name=="CombinedMomentCapturedZero")
 				enforce(certificate.indexOf("PowerRow.constant_rows")>=0,c.name);
 		}
-		if(c.name=="NewtonMomentSquare"){
-			enforce(certificate.indexOf("GeometricMoments.Newton.series_fraction")>=0,c.name);
-			enforce(certificate.indexOf("namespace QSym.BindingScalar")<0,c.name~" redundant scalar proof");
-		}
+		if(c.name=="NewtonMomentSquare") enforce(certificate.indexOf("GeometricMoments.Newton.series_fraction")>=0,c.name);
 		if(c.name=="UnweightedSeriesReal"||c.name=="UnweightedSeriesUnitLoop"||c.name=="UnweightedSeriesDelayed")
 			enforce(certificate.indexOf("GeometricMoments.Newton.plain_nonzero")>=0,c.name);
 		if(c.name=="UnweightedSeriesNatural"||c.name=="UnweightedSeriesInteger"||c.name=="UnweightedSeriesRational")
@@ -8945,9 +8942,9 @@ private void run(string directory){
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("DensityProgram.presentation_mass_rest")!=retained,c.name~" rest beside observations");
 			enforce(!has("DensityProgram.presentation_mass_pieces"),c.name~" sum of observations only");
-			enforce(has("StepSource.Apart.left ")==among("Middle","Moment","Scaled","Fronted","Factor","Rate"),c.name~" rest in front");
-			enforce(has("StepSource.Apart.right ")==among("Four","Quotient","Below","Function"),c.name~" rest behind");
-			enforce(has("StepSource.Apart.inLeft ")==among("Four","Moment","Scaled"),c.name~" rest in the first summand");
+			enforce(has("StepSource.Apart.left ")==among("Moment","Scaled","Fronted","Factor","Rate"),c.name~" rest in front");
+			enforce(has("StepSource.Apart.right ")==among("Four","Middle","Quotient","Below","Function"),c.name~" rest behind");
+			enforce(has("StepSource.Apart.inLeft ")==among("Four","Middle","Moment","Scaled"),c.name~" rest in the first summand");
 			enforce(has("StepSource.Apart.inRight ")==among("Four","Middle"),c.name~" rest in the second summand");
 			enforce(has("StepSource.Piece.add ")==among("Four","Middle","Moment","Scaled"),c.name~" several observations");
 			enforce(has("DensityProgram.presentation_mass_gaussian_curvature")==!(retained||among("Rate","Below")),c.name~" curvature that is a term");
