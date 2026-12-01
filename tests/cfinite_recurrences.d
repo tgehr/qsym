@@ -47,7 +47,37 @@ private Case[] cases(){ return [
  Case("PrefixBudget","n*n","ℕ","",-1,2,0,false,"n≤16","n"),
  Case("StateBudget","n^5","ℕ","",-1,2,0,false)
 ]; }
+// Recursions on several earlier values: a shift register of the last ones
+// sits in front of the forcing state.
+private struct LagCase{ string name,source,sort; int oracle=-1; bool solved=true,closed; }
+private LagCase[] lagCases(){ return [
+ LagCase("LagIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+f(n sub 2)+n","ℕ",0),
+ LagCase("LagGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^n","ℝ",1,true,true),
+ LagCase("LagWeightedGeometric","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+2*f(n sub 2)+3^n","ℕ",2,true,true),
+ LagCase("SkippedLag","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","ℝ",3),
+ LagCase("ThirdLag","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then 1 else f(n sub 3)+(-1)^n","ℤ",4),
+ // A third seed beyond the two lags.
+ LagCase("LagPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n sub 1)+f(n sub 2)+n","ℕ",5),
+ LagCase("LagVariableCoefficient","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else n*f(n sub 2)+n","ℕ",-1,false),
+]; }
 private long power(long a,uint n){long r=1;foreach(i;0..n)r*=a;return r;}
+private long lagged(int which,uint n){
+ long[] f;
+ foreach(uint i;0..n+1){
+  long v,k=i;
+  switch(which){
+   case 0:v=i<2?1:f[i-1]+f[i-2]+k; break;
+   case 1:v=i<2?k:f[i-1]+f[i-2]+power(2,i); break;
+   case 2:v=i<2?k:f[i-1]+2*f[i-2]+power(3,i); break;
+   case 3:v=i<2?1:2*f[i-2]+k; break;
+   case 4:v=i<3?1:f[i-3]+power(-1,i); break;
+   case 5:v=i<3?k:f[i-1]+f[i-2]+k; break;
+   default:assert(0);
+  }
+  f~=v;
+ }
+ return f[n];
+}
 private long force(int which,uint n){
  long a=0,b=1;foreach(i;0..n){auto c=a+b;a=b;b=c;}
  switch(which){
@@ -89,6 +119,22 @@ int main(string[] args){
     }
     expected=n+1<c.seedCount?c.seed+(n+1)*c.seedStep:c.coefficient*expected+force(c.oracle,n+1);
    }
+  }
+ }
+ foreach(c;lagCases()){
+  auto owner=Session.open();FunctionSyntax s;
+  auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
+  writeln(c.name,": ",text);
+  enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==c.solved,c.name~" eligibility");
+  if(c.solved) enforce((text.indexOf("get(")<0)==c.closed,c.name~" closed form");
+  auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
+  auto proof=s.exportCertificate(owner.arena,r);
+  if(c.solved) enforce(proof.indexOf("CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
+  write(buildPath(dir,c.name~".lean"),proof);++certificates;
+  if(c.oracle>=0) foreach(uint n;0..8){
+   auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));
+   auto want=s.run(owner.arena,"("~to!string(lagged(c.oracle,n))~":"~c.sort~")");
+   enforce(!value.exhausted&&s.format(owner.arena,value)==s.format(owner.arena,want),c.name~" value "~to!string(n)~": "~s.format(owner.arena,value));++evaluations;
   }
  }
  auto owner=Session.open();FunctionSyntax s;
