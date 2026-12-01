@@ -11265,6 +11265,11 @@ final class Bindings{
 		bool refutedAtSmallStates(BoundTerm claim){
 			Sort sort; auto outer=context(claim);
 			if(!pool.scalarSort(pool.view(type(claim)).fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_) return false;
+			// A claim about captured values holds or fails with them: at a
+			// state it is a formula in them, which the scalar rules seldom
+			// refute and spend long on.
+			if(freshScalarIndex(claim.id)) return false;
+			foreach(k;0..this.depth(outer)) if(depends(claim,k)) return false;
 			foreach(k;0..17){
 				auto state=scalar(outer,arena.number(Number(sort==Sort.natural?k:k-8),sort));
 				auto value=this.normalize(apply(claim,state),64,domains);
