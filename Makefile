@@ -147,6 +147,7 @@ $(eval $(call test_binary,cube-zero-spectra-tests,cube_zero_spectra,))
 $(eval $(call test_binary,zero-root-spectra-tests,zero_root_spectra,))
 $(eval $(call test_binary,chain-spectra-tests,chain_spectra,))
 $(eval $(call test_binary,telescoping-product-tests,telescoping_products,))
+$(eval $(call test_binary,ascending-recurrence-tests,ascending_recurrences,))
 $(eval $(call test_binary,cutoff-tests,cutoff,-unittest))
 $(eval $(call test_binary,tensor-tests,tensors,-unittest))
 $(eval $(call test_binary,dependent-tests,dependent,-unittest))
@@ -250,6 +251,7 @@ test: build-tests build/qsym
 	./build/zero-root-spectra-tests build/zero-root-spectra
 	./build/chain-spectra-tests build/chain-spectra
 	./build/telescoping-product-tests build/telescoping-products
+	./build/ascending-recurrence-tests build/ascending-recurrences
 	./build/cutoff-tests --DRT-testmode=run-main build/cutoff
 	./build/tensor-tests --DRT-testmode=run-main build/tensors
 	./build/dependent-tests --DRT-testmode=run-main build/dependent

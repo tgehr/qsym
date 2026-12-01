@@ -157,6 +157,7 @@ import QSym.SqrtProducts
 import QSym.CFiniteRecurrence
 import QSym.CFiniteLagged
 import QSym.ProductRecurrence
+import QSym.Ascent
 
 import QSym.DivideConquer
 

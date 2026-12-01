@@ -1,0 +1,190 @@
+import QSym.DistributionTerminalRetry
+import QSym.DistributionProjection
+import QSym.Binding
+import QSym.AxiomCheck
+
+/-! Recursions on ℕ that climb to a literal ceiling. At or above the ceiling
+the body returns without calls; below it, the body reads the value at the
+successor only. Measuring the distance to the ceiling turns the climb into a
+countdown to zero: below the ceiling the value is the countdown read at the
+distance. The countdown has the leaves of the climb with the state replaced
+by the distance, a test of zero, and calls at the predecessor. -/
+namespace QSym.Ascent
+open QSym.Distribution.Atomic (ascentValue)
+
+variable {α : Type}
+
+/-- A literal ceiling and a test of zero agree on related states. -/
+theorem threshold (stop : Bool) {c a b : ℕ} (h : a + b = c) :
+    ascentValue stop c a = ascentValue (!stop) 1 b := by
+  cases stop <;> simp only [ascentValue, Bool.not_true, Bool.not_false] <;> split_ifs <;> first | rfl | omega
+
+theorem not_ascent (stop : Bool) (c x : ℕ) : Value.not (some (ascentValue stop c x)) = some (ascentValue (!stop) c x) := by
+  cases stop <;> by_cases h : c ≤ x <;> simp [Value.not, ascentValue, h]
+
+theorem distance {c a b : ℕ} (h : a + b = c) : Functions.subN.apply (some c) (some b) = some a := by
+  simp [Function2.apply, Functions.subN]; omega
+
+theorem next (x : ℕ) (one : Option ℕ) (h1 : one = some 1) : Functions.addN.apply (some x) one = some (x+1) := by
+  subst h1; simp [Function2.apply, Functions.addN]
+
+theorem pred (b : ℕ) (one : Option ℕ) (h1 : one = some 1) :
+    Functions.subN.apply (some b) one = Functions.subN.apply (some b) (some 1) := by
+  subst h1; rfl
+
+/-! Rows of two programs evaluated at two states, compared node by node. -/
+
+theorem constant_congr {γ : Type} {g g' : ℕ → Option α} {x y : ℕ} {u v : ℕ → Option γ} (h : u x = v y) :
+    (Recursion.Program.constant (α := ℕ) (β := α) u).eval g x = (Recursion.Program.constant v).eval g' y := h
+
+theorem unary_congr {γ δ : Type} {g g' : ℕ → Option α} {x y : ℕ} {f : Option γ → Option δ} {hn : f none = none}
+    {A A' : Recursion.Program ℕ α γ} (h : A.eval g x = A'.eval g' y) :
+    (Recursion.Program.unary f hn A).eval g x = (Recursion.Program.unary f hn A').eval g' y := congrArg f h
+
+theorem binary_congr {γ δ ε : Type} {g g' : ℕ → Option α} {x y : ℕ} {f : Option γ → Option δ → Option ε}
+    {hl : ∀ b, f none b = none} {hr : ∀ a, f a none = none}
+    {A A' : Recursion.Program ℕ α γ} {B B' : Recursion.Program ℕ α δ} (ha : A.eval g x = A'.eval g' y) (hb : B.eval g x = B'.eval g' y) :
+    (Recursion.Program.binary f hl hr A B).eval g x = (Recursion.Program.binary f hl hr A' B').eval g' y := congrArg₂ f ha hb
+
+theorem branch_congr {γ : Type} {g g' : ℕ → Option α} {x y : ℕ} {p p' : Recursion.Program ℕ α Bool}
+    {A A' B B' : Recursion.Program ℕ α γ} (hp : p.eval g x = p'.eval g' y) (ha : A.eval g x = A'.eval g' y) (hb : B.eval g x = B'.eval g' y) :
+    (Recursion.Program.branch p A B).eval g x = (Recursion.Program.branch p' A' B').eval g' y := by
+  simp only [Recursion.Program.eval, hp, ha, hb]
+
+/-- Below the ceiling the climb reads the successor. -/
+theorem step_call {g k : ℕ → Option α} {x : ℕ} {u : ℕ → Option ℕ} (hu : u x = some (x+1)) (e : g (x+1) = k (x+1)) :
+    (Recursion.Program.call (α := ℕ) (β := α) (.constant u)).eval g x = (Recursion.Program.call (.constant u)).eval k x := by
+  simp only [Recursion.Program.eval, hu, Option.some_bind, e]
+
+/-- The successor call of the climb and the predecessor call of the countdown
+read related states, including at the top, where both are missing. -/
+theorem call {L : ℕ → Option α} {c a b : ℕ} (h : a + b = c) {u v : ℕ → Option ℕ}
+    (hu : u a = some (a+1)) (hv : v b = Functions.subN.apply (some b) (some 1)) :
+    (Recursion.Program.call (α := ℕ) (β := α) (.constant u)).eval (fun y => (Functions.subN.apply (some c) (some y)).bind L) a =
+      (Recursion.Program.call (.constant v)).eval L b := by
+  simp only [Recursion.Program.eval, hu, hv, Option.some_bind]
+  cases b with
+  | zero =>
+    have hc : Functions.subN.apply (some c) (some (a+1)) = none := by simp [Function2.apply, Functions.subN]; omega
+    have hz : Functions.subN.apply (some 0) (some 1) = none := by simp [Function2.apply, Functions.subN]
+    rw [hc, hz]
+  | succ b =>
+    rw [distance (show b + (a+1) = c by omega), distance (show b + 1 = b + 1 from rfl)]
+
+/-- A bound of a natural by a literal implies a weaker bound. -/
+theorem le_weaken_right (x a b : Option ℕ) (i j : ℕ) (ha : a = some i) (hb : b = some j) (hij : i ≤ j)
+    (h : Functions.leN.apply x a = some true) : Functions.leN.apply x b = some true := by
+  subst ha hb
+  cases x with
+  | none => simp [Function2.apply] at h
+  | some x => simp [Function2.apply, Functions.leN] at h ⊢; omega
+
+theorem le_weaken_left (x a b : Option ℕ) (i j : ℕ) (ha : a = some i) (hb : b = some j) (hij : j ≤ i)
+    (h : Functions.leN.apply a x = some true) : Functions.leN.apply b x = some true := by
+  subst ha hb
+  cases x with
+  | none => simp [Function2.apply] at h
+  | some x => simp [Function2.apply, Functions.leN] at h ⊢; omega
+
+/-- The state of a leaf replaced by the distance to the ceiling. -/
+def reflectState {Γ : List Binding.Ty} (s : Binding.Expr (.scalar .natural :: Γ) (.scalar .natural)) :
+    Binding.Substitution (.scalar .natural :: Γ) (.scalar .natural :: Γ)
+  | _, .here => s
+  | _, .there v => .var (.there v)
+
+theorem leaf {Γ : List Binding.Ty} {τ : Binding.Ty} (e : Binding.Expr (.scalar .natural :: Γ) τ)
+    (s : Binding.Expr (.scalar .natural :: Γ) (.scalar .natural))
+    (ξ : QSym.Env) (R : Binding.Env Γ) (a b : ℕ) (hs : s.eval ξ (Binding.Env.cons (some b) R) = some a) :
+    e.eval ξ (Binding.Env.cons (some a) R) = (e.subst (reflectState s)).eval ξ (Binding.Env.cons (some b) R) := by
+  rw [Binding.Expr.eval_subst]
+  congr 1
+  funext τ v
+  cases v with
+  | here => exact hs.symm
+  | there v => rfl
+
+theorem zero_left [AddZeroClass α] (op : Option α → Option α → Option α)
+    (ha : ∀ a b, op a b = a.bind (fun a => b.map (fun b => a+b))) (v : Option α) : op (some 0) v = v := by
+  rw [ha]; cases v <;> simp
+
+theorem zero_right [AddZeroClass α] (op : Option α → Option α → Option α)
+    (ha : ∀ a b, op a b = a.bind (fun a => b.map (fun b => a+b))) (v : Option α) : op v (some 0) = v := by
+  rw [ha]; cases v <;> simp
+
+/-- The recursive function as a variable that a term does not read. -/
+def dropCall {Γ : List Binding.Ty} {a f : Binding.Ty} : Binding.Substitution (a :: f :: Γ) (a :: f :: Γ)
+  | _, .here => .var .here
+  | _, .there .here => .constant none
+  | _, .there (.there v) => .var (.there (.there v))
+
+theorem irrelevant {Γ : List Binding.Ty} {a f τ : Binding.Ty} (e : Binding.Expr (a :: f :: Γ) τ)
+    (he : e.subst dropCall = e) (ξ : QSym.Env) (x : Option a.denote) (g g' : Option f.denote) (R : Binding.Env Γ) :
+    e.eval ξ (Binding.Env.cons x (Binding.Env.cons g R)) = e.eval ξ (Binding.Env.cons x (Binding.Env.cons g' R)) := by
+  rw [← he, Binding.Expr.eval_subst, Binding.Expr.eval_subst]
+  congr 1
+  funext τ v
+  cases v with
+  | here => rfl
+  | there v => cases v with
+    | here => rfl
+    | there v => rfl
+
+/-- A climb to the ceiling c whose terminal mask and climbing mask are the
+two rows of a sum. Its value is the countdown read at the distance below the
+ceiling and the terminal row at or above it. -/
+theorem solve [Zero α] (op : Option α → Option α → Option α)
+    (zl : ∀ v, op (some 0) v = v) (zr : ∀ v, op v (some 0) = v) (rev : Bool)
+    (p q : Recursion.Program ℕ α α) (c : ℕ)
+    (tcond cond : ℕ → Option Bool) (B : ℕ → Option α) (T : Recursion.Program ℕ α α)
+    (hp : ∀ g x, p.eval g x = if rev then op ((cond x).bind (fun b => if b then T.eval g x else some 0)) (Value.mask (tcond x) (B x))
+      else op (Value.mask (tcond x) (B x)) ((cond x).bind (fun b => if b then T.eval g x else some 0)))
+    (htc : ∀ x, tcond x = some (ascentValue true c x)) (hc : ∀ x, cond x = some (ascentValue false c x))
+    (hT : ∀ g h x, x < c → g (x+1) = h (x+1) → T.eval g x = T.eval h x)
+    (rows : ∀ L a b, a + b = c → p.eval (fun y => (Functions.subN.apply (some c) (some y)).bind L) a = q.eval L b)
+    (k : ℕ → Option α)
+    (hk : ∀ x, k x = if rev then op (Value.mask (cond x) ((Functions.subN.apply (some c) (some x)).bind (FixedPoint.value q.functional)))
+      (Value.mask (tcond x) (B x)) else op (Value.mask (tcond x) (B x))
+        (Value.mask (cond x) ((Functions.subN.apply (some c) (some x)).bind (FixedPoint.value q.functional)))) :
+    FixedPoint.value p.functional = k := by
+  have local_ : ∀ g h x, (x < c → g (x+1) = h (x+1)) → p.eval g x = p.eval h x := by
+    intro g h x e
+    rw [hp, hp, hc]
+    by_cases hx : c ≤ x
+    · simp only [ascentValue, if_pos hx, Option.some_bind, Bool.false_eq_true, ite_false]
+    · simp only [ascentValue, if_neg hx, Option.some_bind, ite_true]
+      rw [hT g h x (by omega) (e (by omega))]
+  have related : ∀ k l, (∀ a b, a + b = c → k a = l b) → ∀ a b, a + b = c → p.eval k a = q.eval l b := by
+    intro k l hkl a b hab
+    rw [← rows l a b hab]
+    apply local_
+    intro ha
+    show k (a+1) = (Functions.subN.apply (some c) (some (a+1))).bind l
+    rw [distance (show (b-1) + (a+1) = c by omega), Option.some_bind]
+    exact hkl (a+1) (b-1) (by omega)
+  funext x
+  by_cases hx : c ≤ x
+  · rw [← p.unfold x, hp, hk, hc, htc]
+    simp only [ascentValue, if_pos hx, Option.some_bind, Bool.false_eq_true, ite_false]
+    cases rev <;> rfl
+  · have value := Recursion.Program.value_related p q (fun a b => a + b = c) related (show x + (c-x) = c by omega)
+    rw [hk, hc, htc, distance (show (c-x) + x = c by omega), Option.some_bind, ← value]
+    simp only [ascentValue, if_neg hx]
+    cases rev
+    · exact (zl _).symm.trans rfl
+    · exact (zr _).symm.trans rfl
+
+#qsym_check_axioms threshold
+#qsym_check_axioms not_ascent
+#qsym_check_axioms call
+#qsym_check_axioms step_call
+#qsym_check_axioms branch_congr
+#qsym_check_axioms pred
+#qsym_check_axioms leaf
+#qsym_check_axioms solve
+#qsym_check_axioms zero_left
+#qsym_check_axioms zero_right
+#qsym_check_axioms irrelevant
+#qsym_check_axioms le_weaken_right
+#qsym_check_axioms le_weaken_left
+
+end QSym.Ascent
