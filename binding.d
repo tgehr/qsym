@@ -11487,20 +11487,78 @@ final class Bindings{
 			return Result(target.id,proof);
 		}
 		// Whether a claim λ x. P(x) about a numeric state is false at one of
-		// the states -8…8, or 0…16 for a natural one. Each instance is
-		// normalized in isolation, on a small budget of its own.
+		// the states -8…8, or 0…16 for a natural one, or at one of fewer
+		// states for one of a few values of a captured number. Each instance
+		// is normalized in isolation, on a small budget of its own.
 		bool refutedAtSmallStates(BoundTerm claim){
+			bool numericSort(TypeId t,out Sort sort){ return pool.scalarSort(t,sort)&&(sort==Sort.natural||sort==Sort.integer||sort==Sort.rational||sort==Sort.real_); }
 			Sort sort; auto outer=context(claim);
-			if(!pool.scalarSort(pool.view(type(claim)).fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_) return false;
-			// A claim about captured values holds or fails with them: at a
-			// state it is a formula in them, which the scalar rules seldom
-			// refute and spend long on.
-			if(freshScalarIndex(claim.id)) return false;
-			foreach(k;0..this.depth(outer)) if(depends(claim,k)) return false;
-			foreach(k;0..17){
-				auto state=scalar(outer,arena.number(Number(sort==Sort.natural?k:k-8),sort));
-				auto value=this.normalize(apply(claim,state),64,domains);
-				if(!value.exhausted&&node(value.output).op==BoundOp.scalar&&arena.at(node(value.output).data)==arena.boolean(false)) return true;
+			if(!numericSort(pool.view(type(claim)).fields[0],sort)) return false;
+			// A claim about a captured value, or a parameter opened as a scalar
+			// variable, holds or fails with it: at a state it is a formula in the
+			// value, which the scalar rules seldom refute and spend long on.
+			// Refute it at small values instead, each instance closed; other
+			// captures keep the claim.
+			uint captured=uint.max; Sort capturedSort; Term opened;
+			foreach(k;0..this.depth(outer)) if(depends(claim,k)){
+				if(captured!=uint.max||!numericSort(type(variable(outer,k)),capturedSort)) return false;
+				captured=k;
+			}
+			// An opened parameter is a scalar variable of the claim.
+			uint[] pending=[claim.id]; Table!(uint,bool) seen;
+			while(pending.length){
+				auto id=pending[$-1]; --pending.length;
+				if(seen.get(id,false)) continue; seen.set(id,true);
+				auto n=nodes[id];
+				if(n.op==BoundOp.scalar) foreach(scalarId;arena.viewPostorder(arena.at(n.data))){
+					auto v=arena.at(scalarId);
+					if(arena.view(v).op!=Op.variable||v==opened) continue;
+					if(opened!=Term.init||captured!=uint.max||!numericSort(scalarType(arena.sort(v)),capturedSort)) return false;
+					opened=v;
+				}
+				foreach(c;[n.a,n.b,n.c]) if(c!=uint.max) pending~=c;
+			}
+			// The claim with an opened parameter replaced by a literal.
+			BoundTerm literal(BoundTerm t,Term value){
+				Table!(uint,uint) memo;
+				BoundTerm visit(BoundTerm u){
+					auto old=memo.get(u.id,uint.max); if(old!=uint.max) return at(old);
+					auto n=node(u); auto result=u;
+					if(n.op==BoundOp.scalar){
+						Term replaced(Term x){
+							if(x==opened) return value;
+							auto q=arena.view(x); if(!q.arity) return x;
+							Term[] args; foreach(i;0..q.arity) args~=replaced(arena.viewChild(x,i));
+							return arena.viewRebuild(x,args,true);
+						}
+						auto x=replaced(arena.at(n.data)); if(x!=arena.at(n.data)) result=scalar(context(u),x);
+					}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
+						auto body=visit(at(n.a));
+						if(body.id!=n.a) result=inheritHint(u,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+					}else{
+						BoundTerm[] children; bool changed;
+						foreach(c;[n.a,n.b,n.c]) if(c!=uint.max){ auto child=visit(at(c)); changed|=child.id!=c; children~=child; }
+						if(changed) result=rebuild(u,context(u),children);
+					}
+					memo.set(u.id,result.id); return result;
+				}
+				return visit(t);
+			}
+			bool fixedValue=captured!=uint.max||opened!=Term.init;
+			long[] values=!fixedValue?[0]:capturedSort==Sort.natural?[0,1,2,3,4]:[-1,1,0,2,-2];
+			auto states=!fixedValue?17:9;
+			foreach(c;values){
+				auto instance=claim;
+				if(captured!=uint.max){
+					BoundTerm[] map; foreach(k;0..this.depth(outer)) map~=k==captured?scalar(outer,arena.number(Number(c),capturedSort)):variable(outer,k);
+					instance=substitute(claim,outer,map);
+				}
+				if(opened!=Term.init) instance=literal(claim,arena.number(Number(c),capturedSort));
+				foreach(k;0..states){
+					auto state=scalar(outer,arena.number(Number(sort==Sort.natural?k:k-states/2),sort));
+					auto value=this.normalize(apply(instance,state),64,domains);
+					if(!value.exhausted&&node(value.output).op==BoundOp.scalar&&arena.at(node(value.output).data)==arena.boolean(false)) return true;
+				}
 			}
 			return false;
 		}
