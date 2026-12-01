@@ -22807,7 +22807,7 @@ final class Bindings{
 				}
 			}
 			code~="theorem spectral"~tag~spectralArgs~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := "~proof~"\n";
-			if(s.cubeZero||s.zeroRoot) code~="attribute [local semireducible] Value.add Value.mul\n";
+			if(s.cubeZero||s.zeroRoot||s.jordan) code~="attribute [local semireducible] Value.add Value.mul\n";
 		}
 		foreach(j,s;result.sums){
 			auto n=nodes[s.source],sort=elementSort(types[n.type]),suffix=sort==Sort.rational?"Q":sort==Sort.real_?"R":"C";

@@ -4,7 +4,7 @@ import std.exception:enforce;
 import std.file:write,mkdirRecurse;
 import std.path:buildPath;
 import std.stdio:writeln;
-import std.string:indexOf;
+import std.string:indexOf,lastIndexOf;
 import std.conv:to;
 @safe:
 private enum system="μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0,0) else (2*get(f(n sub 1),0)+get(f(n sub 1),1)+1,get(f(n sub 1),1)+1)";
@@ -71,6 +71,8 @@ int main(string[] args){
   auto owner=Session.open();FunctionSyntax s;auto r=s.run(owner.arena,source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
   enforce(!r.exhausted&&text.indexOf("@")<0,"Jordan formula "~to!string(k)~": "~text);
   auto proof=s.exportCertificate(owner.arena,r);enforce(proof.indexOf("JordanSpectra.three_value")>=0,"Jordan proof");
+  // The proofs after the spectrum unfold the scalar operations again.
+  enforce(proof.lastIndexOf("attribute [local semireducible] Value.add Value.mul")>proof.lastIndexOf("attribute [local irreducible] Value.add Value.mul"),"Jordan reducibility");
   write(buildPath(directory,"Jordan"~to!string(k)~".lean"),proof);++certificates;
   foreach(n;0..7){
    auto argument="("~to!string(n)~")";
