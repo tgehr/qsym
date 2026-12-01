@@ -8233,6 +8233,7 @@ final class Bindings{
 		auto answer=solveRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveAffineRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveLinearRecurrence(fn,solution);
+		if(answer==BoundTerm.init) answer=solveProductRecurrence(fn,solution,true);
 		if(answer==BoundTerm.init) answer=solvePrefixRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveCoupledRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveIndexedRecurrence(fn,solution);
@@ -8567,7 +8568,7 @@ final class Bindings{
 	// S(k)/P(k) for k=1…n, where the summation search closes that sum.
 	// Propose that closed form and certify its start and its successor
 	// equation as scalar identities.
-	private BoundTerm solveProductRecurrence(BoundTerm t,out RecurrenceSolution solution){
+	private BoundTerm solveProductRecurrence(BoundTerm t,out RecurrenceSolution solution,bool rationalSum=false){
 		import std.algorithm:sortRange=sort;
 		auto n=node(t),ty=pool.view(type(t));
 		if(ty.fields[0]!=scalarType(Sort.natural)||nodes[n.a].op!=BoundOp.lambda) return BoundTerm.init;
@@ -8610,6 +8611,20 @@ final class Bindings{
 			id=left?q.a:q.b;
 		}
 		if(!factors.length&&!addends.length) return BoundTerm.init;
+		// Ahead of the prefix solver, only a sum of a rational function whose
+		// partial fractions telescope, which that solver leaves open.
+		if(rationalSum){
+			if(factors.length||!addends.length) return BoundTerm.init;
+			bool reciprocal(uint id){
+				if(!depends(at(id),0)) return false;
+				auto q=nodes[id];
+				if(q.op==BoundOp.primitive){ auto k=arena.view(arena.at(q.data)); if(k.op==Op.inv||k.op==Op.builtin&&k.value==Builtin.invQ) return true; }
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&reciprocal(c)) return true;
+				return false;
+			}
+			bool any; foreach(a;addends) foreach(f;a) any|=reciprocal(f);
+			if(!any) return BoundTerm.init;
+		}
 		auto index=freshScalarIndex(t.id),argument=arena.variable(Sort.natural,index);
 		// Coefficient lists, lowest degree first.
 		Number[] trim(Number[] p){ while(p.length>1&&p[$-1].zero) p=p[0..$-1]; return p; }
@@ -8772,6 +8787,79 @@ final class Bindings{
 			Term[] args; foreach(i;0..q.arity) args~=at_(arena.viewChild(u,i),v);
 			return arena.viewRebuild(u,args,true);
 		}
+		// The partial sums of a rational function q of n, from 0, where its
+		// partial fractions telescope: a polynomial part and, for the poles
+		// in each class modulo the integers and each order j, coefficients
+		// c_i at ρ_1<ρ_2<… that sum to zero. Then the sum of c_i/(k-ρ_i)^j is
+		// the difference of -Σ c_i·Σ_{l=1…ρ_i-ρ_1} 1/(k-ρ_1-l)^j, whose poles
+		// lie between those of q. The partial sums are undefined past a pole
+		// at a natural index.
+		Term rationalAntidifference(Term q){
+			Number[] above_,below_; if(!rational(q,above_,below_)||below_.length==1) return Term.init;
+			// The polynomial part, and the remainder over the denominator.
+			Number[] whole=[Number(0)],remainder=above_.dup;
+			while(remainder.length>=below_.length&&!(remainder.length==1&&remainder[0].zero)){
+				auto c=remainder[$-1]/below_[$-1],k=remainder.length-below_.length;
+				auto term=new Number[k+1]; foreach(ref z;term) z=Number(0); term[k]=c;
+				whole=plus(whole,term); remainder=plus(remainder,times(term,times([Number(-1)],below_)));
+			}
+			Number[] rest; auto poles=roots(below_,rest); if(rest.length>1) return Term.init;
+			auto leading=below_[$-1];
+			// Distinct poles with their orders, and the coefficient of each
+			// 1/(n-ρ)^j from the series of remainder/cofactor at ρ.
+			Rational[] distinct; uint[] orders;
+			foreach(p;poles){ bool found; foreach(i,d;distinct) if(d==p){ ++orders[i]; found=true; } if(!found){ distinct~=p; orders~=1; } }
+			if(distinct.length>8) return Term.init;
+			Number[] shiftedBy(Number[] p,Number d){ Number[] r=[Number(0)]; foreach_reverse(c;p) r=plus(times(r,[d,Number(1)]),[c]); return r; }
+			Number[][] coefficients;
+			foreach(i,rho;distinct){
+				auto m=orders[i];
+				Number[] cofactor=[leading]; foreach(k,other;distinct) if(k!=i) foreach(_;0..orders[k]) cofactor=times(cofactor,[Number(-other),Number(1)]);
+				auto top=shiftedBy(remainder,Number(rho)),bottom_=shiftedBy(cofactor,Number(rho));
+				if(bottom_[0].zero) return Term.init;
+				auto series=new Number[m];
+				foreach(k;0..m){
+					auto v=k<top.length?top[k]:Number(0);
+					foreach(j;1..k+1) if(j<bottom_.length) v=v-bottom_[j]*series[k-j];
+					series[k]=v/bottom_[0];
+				}
+				Number[] c; foreach(j;1..m+1) c~=series[m-j];
+				coefficients~=c;
+			}
+			bool natural(Rational r){ return r.integral&&r>=Rational(0); }
+			Term sum_; auto origin=Number(0);
+			void accumulate(Term u){ sum_=sum_==Term.init?u:arena.add(sum_,u,true); }
+			auto used=new bool[distinct.length];
+			foreach(i,rho;distinct) if(!used[i]){
+				size_t[] members; foreach(k,other;distinct) if(!used[k]&&(other-rho).integral){ members~=k; used[k]=true; }
+				size_t first_=members[0]; foreach(k;members) if(distinct[k]<distinct[first_]) first_=k;
+				auto lowest=distinct[first_]; uint order; foreach(k;members) if(orders[k]>order) order=orders[k];
+				Rational reach; foreach(k;members) if(distinct[k]-lowest>reach) reach=distinct[k]-lowest;
+				if(!reach.small||reach.integer>16) return Term.init;
+				foreach(l;0..reach.integer+1) if(natural(lowest+Rational(l))) return Term.init;
+				foreach(j;1..order+1){
+					auto total=Number(0); foreach(k;members) if(j<=orders[k]) total=total+coefficients[k][j-1];
+					if(!total.zero) return Term.init;
+					foreach(k;members) if(k!=first_&&j<=orders[k]){
+						auto c=coefficients[k][j-1]; if(c.zero) continue;
+						foreach(l;1..(distinct[k]-lowest).integer+1){
+							auto p=lowest+Rational(l),factor_=p.zero?x:arena.add(x,arena.number(Number(-p),sort),true);
+							auto inverse=arena.inv(factor_); if(j>1) inverse=arena.pow(inverse,cast(uint)j);
+							accumulate(arena.mul(arena.number(-c,sort),inverse,true));
+							auto power_=Number(-p); foreach(_;1..j) power_=power_*Number(-p);
+							origin=origin-c/power_;
+						}
+					}
+				}
+			}
+			if(!(whole.length==1&&whole[0].zero)){
+				auto polynomialPart=sumAntidifference(arena,expand(whole),argument);
+				if(polynomialPart==Term.init) return Term.init;
+				accumulate(arena.castTo(polynomialPart,sort));
+			}
+			if(sum_==Term.init) return Term.init;
+			return origin.zero?sum_:arena.add(sum_,arena.number(-origin,sort),true);
+		}
 		if(addends.length){
 			// With a forcing S, the product P with P(0)=1 scales the start and
 			// the sum of S(k)/P(k) for k=1…n: propose that sum where the
@@ -8790,8 +8878,9 @@ final class Bindings{
 			if(!ratio.one) quotient=arena.mul(quotient,arena.call(power,[arena.number(ratio.inverse,sort),succ]),true);
 			foreach(r;lower) quotient=arena.mul(quotient,at_(linear(r),succ),true);
 			foreach(p;below) quotient=arena.mul(quotient,at_(expand(p),succ),true);
-			auto partial=sumAntidifference(arena,quotient,argument);
-			if(partial==Term.init) partial=sumAbelAntidifference(arena,quotient,argument);
+			auto partial=rationalSum?Term.init:sumAntidifference(arena,quotient,argument);
+			if(partial==Term.init&&!rationalSum) partial=sumAbelAntidifference(arena,quotient,argument);
+			if(partial==Term.init) partial=rationalAntidifference(quotient);
 			if(partial==Term.init) return BoundTerm.init;
 			partial=arena.castTo(partial,sort);
 			if(!ratio.one){

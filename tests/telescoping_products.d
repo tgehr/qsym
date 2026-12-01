@@ -46,6 +46,12 @@ private Case[] cases(){ return [
  Case("RunningAverage","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (n/(n+1))*f(n sub 1)+1","ℝ",[0,1],[1,1],0,[1,1],true,"",[1],[1]),
  Case("AverageQuotient","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 2 else (n*f(n sub 1)+1)/(n+1)","ℚ",[0,1],[1,1],2,[1,1],true,"",[1],[1,1]),
  Case("HalvedRunning","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1/2)*(n/(n+1))*f(n sub 1)+n","ℝ",[0,1],[1,1],1,[1,2],true,"",[0,1],[1]),
+ // Sums of rational functions whose partial fractions telescope, which
+ // the prefix solver leaves open.
+ Case("TelescopingSum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n*(n+1))","ℝ",[1],[1],0,[1,1],true,"",[1],[0,1,1]),
+ Case("SquareTelescoping","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+(2*n+1)/(n^2*(n+1)^2)","ℚ",[1],[1],1,[1,1],true,"",[1,2],[0,0,1,2,1]),
+ Case("OddTelescoping","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/((2*n-1)*(2*n+1))","ℝ",[1],[1],0,[1,1],true,"",[1],[-1,0,4]),
+ Case("PolynomialAndFractions","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n+1/(n*(n+2))","ℝ",[1],[1],0,[1,1],true,"",[1,0,2,1],[0,2,1]),
  // Unsupported: a forcing whose quotient by the product is harmonic.
  Case("HarmonicForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)/n)*f(n sub 1)+1","ℝ",[1,1],[0,1],1,[1,1],false,"",[1],[1]),
  // Unsupported: unpaired roots (a factorial, Wallis' product), and a
