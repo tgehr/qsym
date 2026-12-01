@@ -50,6 +50,32 @@ theorem shift_test (m c : ℕ) (d e : ℤ) (h : d = e + c) :
   simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ, Functions.mulZ]
   ring
 
+/-- The cast of the index at `n = m + c` is the cast of `m` plus `c`. -/
+theorem shift_castZ (m c : ℕ) (d : ℤ) (hd : d = c) :
+    Functions.addZ.apply (Functions.castNZ.apply (some m)) (some d) =
+      Functions.castNZ.apply (some (m + c)) := by
+  subst hd
+  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ]
+
+theorem shift_castQ (m c : ℕ) (d : ℚ) (hd : d = c) :
+    Functions.addQ.apply (Functions.castZQ.apply (Functions.castNZ.apply (some m))) (some d) =
+      Functions.castZQ.apply (Functions.castNZ.apply (some (m + c))) := by
+  subst hd
+  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.castZQ, Functions.addQ]
+
+theorem shift_castR (m c : ℕ) (d : ℤ) (hd : d = c) :
+    Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some m)))) (some (d : ℝ)) =
+      Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some (m + c)))) := by
+  subst hd
+  simp [Value.add, Function1.apply, Functions.castNZ, Functions.castZQ, Functions.castQR]
+
+theorem shift_castC (m c : ℕ) (d : ℤ) (hd : d = c) :
+    Value.add (Functions.castRC.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some m)))))
+        (some ((d : ℂ) + ((0 : ℤ) : ℂ) * Complex.I)) =
+      Functions.castRC.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some (m + c))))) := by
+  subst hd
+  simp [Value.add, Function1.apply, Functions.castNZ, Functions.castZQ, Functions.castQR, Functions.castRC]
+
 private theorem functional_apply (p : Program ℕ β β) (h : ℕ → Part β) (x : ℕ) :
     p.functional h x = Part.ofOption (p.eval (fun y => (h y).toOption) x) := by
   change p.continuous x h = _

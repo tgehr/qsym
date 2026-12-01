@@ -2619,7 +2619,13 @@ final class Bindings{
 			auto q=nodes[id]; BoundTerm result; long d;
 			if(q.op==BoundOp.variable) result=q.data==0?at_:variable(target,q.data+1);
 			else if(q.op==BoundOp.scalar) result=scalar(target,arena.at(q.data));
-			else if(equalityOffset(id,d)&&d>=offset){
+			else if(q.op==BoundOp.primitive&&recurrenceIndex(id)){
+				// The cast of the index reads as the cast of m plus c, the form
+				// in which the solvers take the index of the forcing.
+				BoundTerm chain(uint x){ return nodes[x].op==BoundOp.variable?variable(target,0):primitive(arena.at(nodes[x].data),[chain(nodes[x].a)]); }
+				auto sort=elementSort(type(at(id)));
+				result=primitive(scalarOperator(type(at(id)),TensorOp.add),[chain(id),scalar(target,arena.number(Number(cast(long)offset),sort))]);
+			}else if(equalityOffset(id,d)&&d>=offset){
 				// A test `n = d` reads `m = d-c`, the base test `m = 0` in the form
 				// the solvers expect.
 				auto cast_=primitive(arena.at(nodes[q.a].data),[variable(target,0)]);
@@ -24515,6 +24521,10 @@ final class Bindings{
 						auto x=nodes[s],y=nodes[t];
 						if(x.op==BoundOp.variable) return x.data==0?"(Recursion.addN_some m "~c~")":"rfl";
 						if(!depends(at(s),0)) return "rfl";
+						if(x.op==BoundOp.primitive&&recurrenceIndex(s)){
+							auto sort=elementSort(types[x.type]);
+							return "(Recursion.shift_cast"~(sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C")~" m "~c~" "~c~" rfl)";
+						}
 						long d;
 						if(equalityOffset(s,d)&&d>=r.offset)
 							return d==r.offset?"(Recursion.shift_test_zero m "~c~" "~to!string(d)~" rfl)":"(Recursion.shift_test m "~c~" "~to!string(d)~" "~to!string(d-cast(long)r.offset)~" rfl)";
