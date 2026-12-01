@@ -51,13 +51,13 @@ private Case[] cases(){ return [
 // sits in front of the forcing state.
 private struct LagCase{ string name,source,sort; int oracle=-1; bool solved=true,closed; }
 private LagCase[] lagCases(){ return [
- LagCase("LagIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+f(n sub 2)+n","ℕ",0),
+ LagCase("LagIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+f(n sub 2)+n","ℕ",0,true,true),
  LagCase("LagGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^n","ℝ",1,true,true),
  LagCase("LagWeightedGeometric","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+2*f(n sub 2)+3^n","ℕ",2,true,true),
- LagCase("SkippedLag","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","ℝ",3),
+ LagCase("SkippedLag","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","ℝ",3,true,true),
  LagCase("ThirdLag","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then 1 else f(n sub 3)+(-1)^n","ℤ",4),
  // A third seed beyond the two lags.
- LagCase("LagPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n sub 1)+f(n sub 2)+n","ℕ",5),
+ LagCase("LagPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n sub 1)+f(n sub 2)+n","ℕ",5,true,true),
  LagCase("LagVariableCoefficient","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else n*f(n sub 2)+n","ℕ",-1,false),
 ]; }
 private long power(long a,uint n){long r=1;foreach(i;0..n)r*=a;return r;}
