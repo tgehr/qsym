@@ -11004,6 +11004,19 @@ final class Bindings{
 			}
 			return Result(target.id,proof);
 		}
+		// Whether a claim λ x. P(x) about a numeric state is false at one of
+		// the states -8…8, or 0…16 for a natural one. Each instance is
+		// normalized in isolation, on a small budget of its own.
+		bool refutedAtSmallStates(BoundTerm claim){
+			Sort sort; auto outer=context(claim);
+			if(!pool.scalarSort(pool.view(type(claim)).fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_) return false;
+			foreach(k;0..17){
+				auto state=scalar(outer,arena.number(Number(sort==Sort.natural?k:k-8),sort));
+				auto value=this.normalize(apply(claim,state),64,domains);
+				if(!value.exhausted&&node(value.output).op==BoundOp.scalar&&arena.at(node(value.output).data)==arena.boolean(false)) return true;
+			}
+			return false;
+		}
 		Result liveForwardDomain(BoundTerm kernel,BoundTerm fn,BoundTerm step,BoundTerm zero,uint depth){
 			auto state=context(step),yes=scalar(state,arena.boolean(true)),n=node(step);
 			// The ordinary scalar rules can discover that the transition's
@@ -11022,6 +11035,9 @@ final class Bindings{
 			// the outer guard inside each occurrence of the new argument.
 			auto raw=n.op==BoundOp.guard?at(n.b):step,again=observeUpdate(raw,step);
 			auto closed=lambda(conditional(defined(step),defined(again),yes)),truth=lambda(yes);
+			// A small state that the step keeps but whose successor it fails
+			// refutes the claim at once: test it symbolically only otherwise.
+			if(refutedAtSmallStates(closed)) return Result(uint.max,uint.max);
 			auto check=checkForward(closed,truth,depth);
 			if(check.output!=truth.id) return Result(uint.max,uint.max);
 			auto target=inheritHint(fn,lambda(sequence(step,zero)));
