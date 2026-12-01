@@ -4927,7 +4927,9 @@ final class Bindings{
 	// A polynomial in the innermost variable. Smooth slope proofs can also replay
 	// closed coefficient calculations (for example, a parsed negative product).
 	private bool axisPolynomial(uint id,out Rational[] p,uint depth=0,bool calculated=false){
-		if(depth>64) return false;
+		// The Horner form of an antiderivative of the longest polynomial is
+		// twice as deep as that is long.
+		if(depth>136) return false;
 		auto q=nodes[id];
 		if(q.op==BoundOp.scalar){
 			auto leaf=arena.at(q.data);
@@ -4944,7 +4946,10 @@ final class Bindings{
 		auto op=arena.view(arena.at(q.data)); Rational[] a,b;
 		if(op.op!=Op.add&&op.op!=Op.mul&&op.op!=Op.pow||!axisPolynomial(q.a,a,depth+1,calculated)) return false;
 		if(op.op==Op.pow){
-			if(op.value>16) return false;
+			// A power may be as long as a product: of a base that mentions
+			// the axis the loop stops at sixty-four coefficients, and this
+			// bound is for a base that does not.
+			if(op.value>64) return false;
 			p=[Rational(1)]; foreach(i;0..op.value){ p=polyProduct(p,a); if(p.length>64) return false; }
 		}else{
 			if(!axisPolynomial(q.b,b,depth+1,calculated)) return false;
@@ -20210,7 +20215,10 @@ final class Bindings{
 				if(f.value.traced) code~=replace(replace(scalarExport(arena,f.value,ScalarClaims.refinement),leanExportHeader,""),"QSym.Certificate",prefix~".ValueCertificate");
 			}
 		}
-		code~="namespace QSym.BindingCertificate\nattribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n";
+		// The steps compare polynomials by evaluating them, as the scalar
+		// certificates do, and one of degree fifteen is deeper than the
+		// elaborator goes by default.
+		code~="namespace QSym.BindingCertificate\nset_option maxRecDepth 8192\nattribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n";
 		foreach(s;result.solutions) if(s.cfinite){ code~="attribute [local semireducible] Nat.div Nat.modCore\n"; break; }
 		string rowTotalProof(uint id){
 			auto index=to!string(result.domains[id].variable);

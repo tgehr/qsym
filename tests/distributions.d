@@ -2725,6 +2725,17 @@ private Case[] cases(){
 	Case("EverySumInner","∫dy ∫dx [0≤y]*[y≤1]*[1≤x]*[x≤2]*(y/x+x)*λ[x]*λ[y]","ℝ","1/2·log(2)+3/2"),
 	Case("EverySumRests","∫dx [c≤x]*[x≤2]*(a/x-1/x-1)*λ[x]","ℝ"),
 	Case("EverySumSquare","∫dx [1≤x]*[x≤2]*(log(x)+1/x)^2*λ[x]","ℝ"),
+	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
+	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
+	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
+	Case("HighPower","∫dx [0≤x≤1]*x^17*λ[x]","ℝ","1/18"),
+	Case("HighPowerLong","∫dx [0≤x≤1]*x^63*λ[x]","ℝ","1/64"),
+	Case("HighPowerSum","∫dx [0≤x≤1]*(x^11-7*x^12+21*x^13-35*x^14+35*x^15-21*x^16+7*x^17-x^18)*λ[x]","ℝ","1/604656"),
+	Case("HighPowerProduct","∫dx [0≤x≤1]*x^20*(1-x)^30*λ[x]","ℝ","1/2403589824441960"),
+	Case("HighPowerBounds","∫dx [a≤x]*[x≤b]*x^20*λ[x]","ℝ","[a≤b]·(-1/21·a^21+1/21·b^21)"),
+	Case("HighPowerRate","∫dx [0≤x]*x^17*exp(-x)*λ[x]","ℝ","355687428096000"),
+	Case("HighPowerGaussian","∫dx x^18*exp(-x^2)*λ[x]","ℝ","34459425/512·sqrt(π)"),
+	Case("HighPowerLonger","∫dx [0≤x≤1]*x^64*λ[x]","ℝ"),
 	Case("ExcludedEnd","∫dx [0≤x]*[x≤a]*[x≠a]*λ[x]","ℝ","[0<a]·a"),
 	Case("ExcludedEndSwapped","∫dx [0≤x]*[x≤a]*[a≠x]*λ[x]","ℝ","[0<a]·a"),
 	Case("ExcludedEndStrict","∫dx [0≤x]*[x<a]*[x≠a]*λ[x]","ℝ","[0<a]·a"),
@@ -7985,6 +7996,25 @@ private void run(string directory){
 			enforce(has("interval_piece")==among("Scales","Exponential","Three","Sine","Factor","Rest","Function","Inner"),c.name~" term between bounds");
 			enforce(has("halfline_piece")==among("HalfLine"),c.name~" term beyond a bound");
 			enforce(has(".lamOpened ")==among("Function","Inner"),c.name~" variable of a function as a parameter");
+		}
+		// A power of the axis is a polynomial as a product of lower powers
+		// is, up to the sixty-four coefficients that a polynomial may have:
+		// the weight of a beta law of a high order, a high moment. The
+		// steps whose tables grow with the degree keep their own bound,
+		// as the cases above that are named for the degree show. The
+		// steps compare the polynomial with the derivative of another by
+		// evaluating both, which for the first three cases was deeper than
+		// the elaborator goes by default: the certificate asks for more.
+		if(c.name.indexOf("HighPower")==0){
+			bool retained=c.name=="HighPowerLonger";
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((certificate.indexOf("StepSource.polynomial_pow")>=0)!=retained,c.name~" power of a polynomial");
+			enforce(certificate.indexOf("namespace QSym.BindingCertificate\nset_option maxRecDepth 8192\n")>=0,c.name~" depth of the evaluation");
+			if(c.name=="HighPowerCells") enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_polynomial")>=0,c.name~" polynomial certificate");
+			if(c.name=="HighPower"||c.name=="HighPowerLong"||c.name=="HighPowerSum"||c.name=="HighPowerProduct"||c.name=="HighPowerBounds")
+				enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_interval")>=0,c.name~" interval certificate");
+			if(c.name=="HighPowerRate"||c.name=="HighPowerFactorial") enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_halfline")>=0,c.name~" half-line certificate");
+			if(c.name=="HighPowerGaussian") enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_gaussian")>=0,c.name~" Gaussian certificate");
 		}
 		// An integral inside the body of a function of a real number, as the
 		// inner one of two integrals is, with a weight that mentions the
