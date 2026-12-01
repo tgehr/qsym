@@ -8559,10 +8559,12 @@ final class Bindings{
 		solution=RecurrenceSolution(t.id,output.id,base,tail);solution.divide=true;solution.mixed=mixed;solution.radix=radix;solution.inclusive=inclusive;solution.left=reverse;
 		solution.variable=variableIndex;solution.facts=facts;solution.divideExpressions=expressions;solution.cfRoot=root;solution.seedFunction=seedFn.id;solution.tollFunction=tollFn.id;return output;
 	}
-	// A first-order product f(n)=R(n)·f(n-1) from f(0), for a rational
-	// function R whose numerator and denominator have rational roots that
-	// pair off at integer distances. Each pair telescopes to finitely many
-	// linear factors, so f is a power times a rational function of n.
+	// A first-order recursion f(n)=R(n)·f(n-1)+S(n) from f(0), for a
+	// rational function R whose numerator and denominator have rational roots
+	// that pair off at integer distances. Each pair telescopes to finitely
+	// many linear factors, so the product P of the ratios is a power times a
+	// rational function of n, and f is P times f(0) plus the sum of
+	// S(k)/P(k) for k=1…n, where the summation search closes that sum.
 	// Propose that closed form and certify its start and its successor
 	// equation as scalar identities.
 	private BoundTerm solveProductRecurrence(BoundTerm t,out RecurrenceSolution solution){
@@ -8588,17 +8590,26 @@ final class Bindings{
 			auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
 			auto k=arena.view(arena.at(q.data)); return k.op==times_.op&&k.value==times_.value;
 		}
-		// The call is a leaf of a product whose other factors do not read
-		// the recursion.
-		uint call=uint.max; uint[] factors;
+		auto plus_=arena.view(scalarOperator(ty.fields[1],TensorOp.add));
+		bool sum(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
+			auto k=arena.view(arena.at(q.data)); return k.op==plus_.op&&k.value==plus_.value;
+		}
+		// The call is a leaf of products and sums whose other operands do not
+		// read the recursion: the tail is R(n)·f(n-1)+S(n), with R the product
+		// of the factors and S the sum of each addend times the factors above
+		// it.
+		uint call=uint.max; uint[] factors; uint[][] addends;
 		for(auto id=tail;;){
 			if(previous(id)){ call=id; break; }
-			if(!product(id)||factors.length>=8) return BoundTerm.init;
+			bool adds=sum(id);
+			if(!adds&&!product(id)||factors.length+addends.length>=8) return BoundTerm.init;
 			auto q=nodes[id]; bool left=depends(at(q.a),1);
 			if(left==depends(at(q.b),1)) return BoundTerm.init;
-			factors~=left?q.b:q.a; id=left?q.a:q.b;
+			if(adds) addends~=[left?q.b:q.a]~factors; else factors~=left?q.b:q.a;
+			id=left?q.a:q.b;
 		}
-		if(!factors.length) return BoundTerm.init;
+		if(!factors.length&&!addends.length) return BoundTerm.init;
 		auto index=freshScalarIndex(t.id),argument=arena.variable(Sort.natural,index);
 		// Coefficient lists, lowest degree first.
 		Number[] trim(Number[] p){ while(p.length>1&&p[$-1].zero) p=p[0..$-1]; return p; }
@@ -8726,18 +8737,77 @@ final class Bindings{
 			expanded=expanded==Term.init?monomial:arena.add(expanded,monomial,true);
 		}
 		auto form=arena.castTo(start,sort);
-		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,expanded,true);
 		auto power=sort==Sort.rational?Builtin.powQN:sort==Sort.real_?Builtin.powRN:Builtin.powCN;
-		if(!ratio.one) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
-		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
-		sortRange!"a>b"(lower);
-		foreach(r;lower) form=arena.mul(form,arena.inv(linear(r)),true);
 		Term at_(Term u,Term v){
 			if(u==argument) return v;
 			auto q=arena.view(u); if(!q.arity) return u;
 			Term[] args; foreach(i;0..q.arity) args~=at_(arena.viewChild(u,i),v);
 			return arena.viewRebuild(u,args,true);
 		}
+		if(addends.length){
+			// With a forcing S, the product P with P(0)=1 scales the start and
+			// the sum of S(k)/P(k) for k=1…n: propose that sum where the
+			// summation search closes it, a polynomial times powers.
+			if(symbolic!=Term.init||upper.length) return BoundTerm.init;
+			Term forcing;
+			foreach(a;addends){
+				Term addend;
+				foreach(f;a){
+					auto u=scalarBody(at(f),succ); if(u==Term.init) return BoundTerm.init;
+					u=arena.castTo(u,sort); addend=addend==Term.init?u:arena.mul(addend,u,true);
+				}
+				forcing=forcing==Term.init?addend:arena.add(forcing,addend,true);
+			}
+			auto quotient=arena.mul(forcing,arena.number(scale.inverse,sort),true);
+			if(!ratio.one) quotient=arena.mul(quotient,arena.call(power,[arena.number(ratio.inverse,sort),succ]),true);
+			foreach(r;lower) quotient=arena.mul(quotient,at_(linear(r),succ),true);
+			auto partial=sumAntidifference(arena,quotient,argument);
+			if(partial==Term.init) partial=sumAbelAntidifference(arena,quotient,argument);
+			if(partial==Term.init) return BoundTerm.init;
+			partial=arena.castTo(partial,sort);
+			if(!ratio.one){
+				// The power cⁿ of the product joins a power rⁿ of each summand of
+				// the partial sum as (c·r)ⁿ, or multiplies a summand without one:
+				// the identity checker reads distinct powers as independent.
+				auto geometric=arena.call(power,[arena.number(ratio,sort),argument]);
+				bool embedding(Term v){ auto q=arena.view(v); return q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC; }
+				Term scaled(Term u,uint depth=0){
+					if(depth>64) return Term.init;
+					auto v=u; while(embedding(v)) v=arena.viewChild(v,0);
+					auto q=arena.view(v);
+					if(q.op==Op.add||q.op==Op.builtin&&(q.value==Builtin.addN||q.value==Builtin.addZ||q.value==Builtin.addQ)){
+						auto a=scaled(arena.castTo(arena.viewChild(v,0),sort),depth+1),b=scaled(arena.castTo(arena.viewChild(v,1),sort),depth+1);
+						return a==Term.init||b==Term.init?Term.init:arena.add(a,b,true);
+					}
+					bool found;
+					// A power rⁿ, also of a lesser sort under its embeddings, in a
+					// product read in the sort of the recursion.
+					Term fold(Term w,uint level){
+						if(found||level>64) return w;
+						auto x=w; while(embedding(x)) x=arena.viewChild(x,0);
+						auto p=arena.view(x);
+						if(p.op==Op.builtin&&p.value>=Builtin.powNN&&p.value<=Builtin.powCN&&arena.viewChild(x,1)==argument&&arena.isNumber(arena.viewChild(x,0))){
+							found=true; return arena.call(power,[arena.number(arena.number(arena.viewChild(x,0))*ratio,sort),argument]);
+						}
+						if(p.op==Op.mul||p.op==Op.builtin&&(p.value==Builtin.mulN||p.value==Builtin.mulZ||p.value==Builtin.mulQ)){
+							auto a=fold(arena.castTo(arena.viewChild(x,0),sort),level+1),b=fold(arena.castTo(arena.viewChild(x,1),sort),level+1);
+							return found?arena.mul(a,b,true):w;
+						}
+						return w;
+					}
+					auto folded=fold(u,0);
+					return found?folded:arena.mul(u,geometric,true);
+				}
+				partial=scaled(partial); if(partial==Term.init) return BoundTerm.init;
+				form=arena.mul(form,geometric,true);
+			}
+			form=arena.add(form,partial,true);
+		}
+		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,expanded,true);
+		if(!ratio.one&&!addends.length) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
+		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
+		sortRange!"a>b"(lower);
+		foreach(r;lower) form=arena.mul(form,arena.inv(linear(r)),true);
 		// The tail at n+1, reading the candidate at n in place of the call.
 		Term step(uint id){
 			if(id==call) return form;

@@ -11,7 +11,7 @@ import std.numeric:gcd;
 // First-order products f(n)=R(n)·f(n-1) from f(0), for a rational function R
 // whose roots above and below pair off at integer distances: each pair
 // telescopes, leaving a power times a rational function of n.
-private struct Case{ string name,source,sort; long[] above,below; long seed; long[2] ratio=[1,1]; bool closed=true; string parameter; }
+private struct Case{ string name,source,sort; long[] above,below; long seed; long[2] ratio=[1,1]; bool closed=true; string parameter; long[] forcingAbove,forcingBelow; }
 private Case[] cases(){ return [
  // R(n)=n/(n+1): the product 1/(n+1).
  Case("Reciprocal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (n/(n+1))*f(n sub 1)","ℝ",[0,1],[1,1],1),
@@ -37,6 +37,13 @@ private Case[] cases(){ return [
  Case("PositiveFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n>0 then ((n+1)/n)*f(n sub 1) else 3","ℝ",[1,1],[0,1],3),
  // A captured factor joins the power, here evaluated at p=1/2.
  Case("CapturedRatio","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else p*(n/(n+1))*f(n sub 1)","ℝ",[0,1],[1,1],1,[1,2],true,"1/2"),
+ // A forcing S(n) adds the sum of S(k)/P(k) to the start, for the product
+ // P of the ratios: here a polynomial times powers.
+ Case("RunningAverage","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (n/(n+1))*f(n sub 1)+1","ℝ",[0,1],[1,1],0,[1,1],true,"",[1],[1]),
+ Case("AverageQuotient","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 2 else (n*f(n sub 1)+1)/(n+1)","ℚ",[0,1],[1,1],2,[1,1],true,"",[1],[1,1]),
+ Case("HalvedRunning","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1/2)*(n/(n+1))*f(n sub 1)+n","ℝ",[0,1],[1,1],1,[1,2],true,"",[0,1],[1]),
+ // Unsupported: a forcing whose quotient by the product is harmonic.
+ Case("HarmonicForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)/n)*f(n sub 1)+1","ℝ",[1,1],[0,1],1,[1,1],false,"",[1],[1]),
  // Unsupported: unpaired roots (a factorial, Wallis' product), and a
  // product that vanishes beyond its start, whose candidate has poles.
  Case("Factorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)","ℝ",[0,1],[1],1,[1,1],false),
@@ -47,10 +54,13 @@ private long at(long[] p,long n){ long r=0; foreach_reverse(c;p) r=r*n+c; return
 // The product as an exact fraction.
 private long[2] oracle(Case c,uint n){
  long num=c.seed,den=1;
+ void reduce(){ auto g=gcd(num<0?-num:num,den<0?-den:den); if(g){ num/=g; den/=g; } if(den<0){ num=-num; den=-den; } }
  foreach(uint k;1..n+1){
-  num*=at(c.above,k)*c.ratio[0]; den*=at(c.below,k)*c.ratio[1];
-  auto g=gcd(num<0?-num:num,den<0?-den:den); if(g){ num/=g; den/=g; }
-  if(den<0){ num=-num; den=-den; }
+  num*=at(c.above,k)*c.ratio[0]; den*=at(c.below,k)*c.ratio[1]; reduce();
+  if(c.forcingAbove.length){
+   auto a=at(c.forcingAbove,k),b=at(c.forcingBelow,k);
+   num=num*b+a*den; den*=b; reduce();
+  }
  }
  return [num,den];
 }
