@@ -144,6 +144,7 @@ rewrite integer_reverse_interval_upper_join(x:ℤ,a:ℤ,b:ℤ,c:ℤ):(x≤c∧b�
 rewrite bool_or_cover(p:𝔹,q:𝔹,r:𝔹):p∨(q∧r)⇒p∨r when p∨q;
 lemma bool_and_swap(p:𝔹,q:𝔹):p∧q⇒q∧p when defined(q);
 lemma bool_or_swap(p:𝔹,q:𝔹):p∨q⇒q∨p when defined(q);
+lemma bool_or_rotate(p:𝔹,q:𝔹,r:𝔹):p∨(q∨r)⇒q∨(p∨r) when defined(q);
 lemma real_le_strict(x:ℝ,y:ℝ):x≤y⇒x<y when x≠y;
 lemma real_distinct_reverse(x:ℝ,z:ℝ):z≠0⇒true when x≠0,z=-x,defined(x);
 lemma real_le_from_le(x:ℝ,y:ℝ,u:ℝ,v:ℝ,c:ℝ):u≤v⇒true when x≤y,v-u=c·(y-x),0<c,defined(x),defined(y),defined(c);

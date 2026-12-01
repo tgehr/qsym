@@ -589,6 +589,47 @@ package final class Engine{
 		}
 		return false;
 	}
+	// A strict comparison and the equation of its two sides are joined by
+	// the rules where they are neighbours in a disjunction: `l<r∨l=r` is
+	// `l≤r`. Where other disjuncts stand between the two, the first of them
+	// moves past those to its partner: `p∨(q∨r)` is `q∨(p∨r)` where `q` is
+	// defined, and what follows `q` is read under its negation, as ever. So
+	// the two join at the place of the second. Nothing moves where no
+	// partner follows, or where a disjunct between them may be missing.
+	private bool joinAcross(Term t,uint ctx,out Proof result){
+		auto n=a.view(t);
+		if(n.op!=Op.or_||a.view(a.at(n.b)).op!=Op.or_) return false;
+		bool point(Term x){
+			auto v=a.view(x);
+			if(v.op!=Op.not_) return false;
+			v=a.view(a.at(v.a));
+			return v.op==Op.nonzero&&a.sort(a.at(v.a))==Sort.real_;
+		}
+		bool strict(Term x){ auto v=a.view(x); return v.op==Op.lt&&a.sort(a.at(v.a))==Sort.real_; }
+		auto first=a.at(n.a),between=a.viewChild(a.at(n.b),0),tail=a.viewChild(a.at(n.b),1);
+		bool equation=point(first);
+		if(!equation&&!strict(first)) return false;
+		bool partner;
+		for(auto s=tail;!partner;){
+			budget.spend(); auto v=a.view(s);
+			auto x=v.op==Op.or_?a.at(v.a):s;
+			partner=equation?strict(x):point(x);
+			if(v.op!=Op.or_) break;
+			s=a.at(v.b);
+		}
+		if(!partner) return false;
+		Proof rotated;
+		if(!instanceProof(instantiate(a,Law.bool_or_rotate,[first,between,tail]),ctx,rotated)) return false;
+		auto inner=a.viewChild(rotated.after,1);
+		auto c=enter(ctx,between,false);
+		static immutable Law[8] joins=[Law.real_interval_join,Law.real_interval_join_opposite,Law.real_interval_join_more,
+			Law.real_interval_join_opposite_more,Law.real_interval_point_join,Law.real_interval_point_join_opposite,
+			Law.real_interval_point_join_more,Law.real_interval_point_join_opposite_more];
+		Proof joined; bool found;
+		foreach(law;joins) if(attempt(law,inner,c,joined)&&joined.after!=inner){ found=true; break; }
+		if(!found&&!joinAcross(inner,c,joined)) return false;
+		result=d.trans(rotated,d.scoped(rotated.after,joined,ctx),ctx); return true;
+	}
 	private bool strictBound(Term t,uint ctx,out Proof result){
 		auto n=a.view(t);
 		if(n.op!=Op.le||!ctx) return false;
@@ -914,6 +955,10 @@ package final class Engine{
 					p=d.trans(p,q,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx);
 					memoize(k,p); return p;
 				}
+			}
+			Proof across;
+			if(!probe&&joinAcross(current,ctx,across)){
+				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
 			Instance proposal; Proof proposed;
 			if(cancelProductComparison(current,ctx,proposed)){

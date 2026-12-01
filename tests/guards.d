@@ -47,6 +47,17 @@ Example[] examples(){
 		Example("UnionPointDisjoint","x<0∨x≤0∨y>0","x≤0∨y>0"),
 		Example("UnionPointOther","x<1∨y=0","x<1∨y=0"),
 		Example("UnionPointElsewhere","x<1∨x=2","x<1∨x=2"),
+		Example("PointUnionAcross","x=1∨(y>0∨1<x)","y>0∨1≤x"),
+		Example("UnionPointAcross","x<1∨(y>0∨x=1)","y>0∨x≤1"),
+		Example("PointUnionAcrossTwo","x=1∨(y>0∨(t>0∨1<x))","y>0∨(t>0∨1≤x)"),
+		Example("UnionPointAcrossTwo","x<1∨(y>0∨(t>0∨x=1))","y>0∨(t>0∨x≤1)"),
+		Example("PointUnionAcrossMore","x=1∨(y>0∨(1<x∨t>0))","y>0∨(1≤x∨t>0)"),
+		Example("UnionPointAcrossMore","x<1∨(y>0∨(x=1∨t>0))","y>0∨(x≤1∨t>0)"),
+		Example("PointUnionAcrossBounds","x=y∨(x=t∨(x<y∨(x=1∨(x<t∨1<x))))","x≤y∨(x≤t∨1≤x)"),
+		Example("PointUnionAcrossDefined","x=1∨(1/y<0∨1<x)","y<0∨1≤x"),
+		Example("PointUnionAcrossMissing","x=1∨(1/y<t∨1<x)","x=1∨(1/y<t∨1<x)"),
+		Example("UnionPointAcrossMissing","x<1∨(log(y)<t∨x=1)","x<1∨(log(y)<t∨x=1)"),
+		Example("PointUnionAcrossOther","x=1∨(y>0∨2<x)","x=1∨(y>0∨2<x)"),
 		Example("PartialContradiction","[x<0]*[log(x)=0]*[1<x]","0"),
 		Example("PartialChain","[x<0]*[log(x)=0]*[y>0]","[x<0∧log(x)=0∧y>0]")
 	];

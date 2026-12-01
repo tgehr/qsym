@@ -2703,6 +2703,9 @@ private Case[] cases(){
 	Case("OwnDomainApplied","(λ(x:ℝ). [0≤log(x)]*(1/b))(a)","ℝ","guard(0<a∧a<1∨0<a∧b≠0,[1≤a]·b⁻¹)"),
 	Case("OwnDomainExcluded","∫dx [x≤2]*[a^2-x≤-1]*[x≠1]*sqrt(x-1)*λ[x]","ℝ","[-1≤a∧a≤1]·(-2/3·a^2·abs(a)+2/3)"),
 	Case("OwnDomainExcludedRoot","∫dx [x≤2]*[a≤x]*[x≠1]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
+	Case("OwnDomainExcludedFirst","∫dx [x≠1]*[a≤x]*[x≤2]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
+	Case("OwnDomainExcludedTwo","∫dx [x≠b]*[x≠a]*[x≤2]*[a≤x]*[x≠1]*[b≤x]*sqrt(x-1)*λ[x]","ℝ","[a<2]·([a<b]·([b<2]·(guard(1≤b,-(b·(2/3)-2/3)·sqrt(b-1)+2/3)))+[b≤a]·([a<2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))))"),
+	Case("OwnDomainExcludedBounds","∫dx [-1+-a^2+x≠0]·[-2+x≤0]·[-b+x≠0]·[-x+1+a^2≤0]·[-x+1≠0]·[-x+b≤0]·sqrt(-1+x)·λ[x]","ℝ","[-1<a∧a<1]·([b≤a^2+1∧(-1<a∧a<1)]·(-2/3·a^2·abs(a)+2/3)+[a^2+1<b]·([b<2]·(guard(1≤b,-(b·(2/3)-2/3)·sqrt(b-1)+2/3))))"),
 	Case("OwnDomainExcludedInverse","∫dx [x≤2]*[a≤x]*[x≠1]*(1/sqrt(x-1))*λ[x]","ℝ"),
 	Case("OwnDomainPole","∫dx [1≤x]*[x≤2]*log(a-x^2)*λ[x]","ℝ"),
 	Case("OwnDomainRate","∫dx [x≤1]*[a≤x]*e^(-x)*(1/x)*λ[x]","ℝ"),
@@ -8167,27 +8170,32 @@ private void run(string directory){
 		// zero leaves the mask, and its point is in the guard next to the
 		// open side, `x=1∨1<x`: that is `1≤x`, the domain of the root, and
 		// is read as that; where a bound implies it, as `a^2+1≤x` does, the
-		// guard is true and goes without the step. A guard that is not the
-		// domain of what is under it stays, as the one around the inverse of
-		// a root that has the point which the mask excludes; and so does one
-		// around a weight that is not observed without it.
+		// guard is true and goes without the step. The point need not stand
+		// next to its side: with the exclusion in front of a bound the guard
+		// is `x=1∨(x<a∨1<x)`, and the point joins across what is between,
+		// also where two bounds have their points, as sym writes two strict
+		// bounds. A guard that is not the domain of what is under it stays,
+		// as the one around the inverse of a root that has the point which
+		// the mask excludes; and so does one around a weight that is not
+		// observed without it.
 		if(c.name.indexOf("OwnDomain")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="OwnDomain"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("ExcludedInverse","Pole","Rate"),applied=among("Applied"),implied=among("Excluded");
+			bool retained=among("ExcludedInverse","Pole","Rate"),applied=among("Applied"),implied=among("Excluded","ExcludedBounds");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!applied&&!implied),c.name~" guard that is the domain of the weight");
 			bool written=among("Terms","TermsMoment","Inverses");
 			enforce(has(") (Value.refines_refl (n")==(!retained&&!applied&&!written&&!implied),c.name~" guard that is the domain as it stands");
 			// The point of the exclusion beside the open side, and the one
 			// where the antiderivative of the logarithm is filled in.
-			enforce(has("interval_point_join")==among("Excluded","ExcludedRoot","ExcludedInverse","Logarithm"),c.name~" point beside the open side");
+			enforce(has("interval_point_join")==among("Excluded","ExcludedRoot","ExcludedFirst","ExcludedTwo","ExcludedBounds","ExcludedInverse","Logarithm"),c.name~" point beside the open side");
+			enforce(has("r_bool_or_rotate")==among("ExcludedFirst","ExcludedTwo","ExcludedBounds"),c.name~" point across what is between");
 			enforce(has("Distribution.DensityProgram.mass_pointwise ")==(!retained&&!applied),c.name~" the same weight at every point");
 			enforce(has("Distribution.StepSource.ratio_between")==among("","Square","Constant","Three"),c.name~" quotient between bounds");
 			enforce(has("Distribution.StepSource.log_between ")==among("Logarithm","Moment"),c.name~" logarithm between bounds");
-			enforce(has("Distribution.StepSource.root_between ")==among("Root","InverseRoot","Excluded","ExcludedRoot"),c.name~" root between bounds");
+			enforce(has("Distribution.StepSource.root_between ")==among("Root","InverseRoot","Excluded","ExcludedRoot","ExcludedFirst","ExcludedTwo","ExcludedBounds"),c.name~" root between bounds");
 			enforce(has("Distribution.DensityProgram.mass_same_side ")==among("Term"),c.name~" two bounds on one side in front of the term");
-			enforce(has("Distribution.DensityProgram.mass_third_")==among("Three","TermFour"),c.name~" third bound");
+			enforce(has("Distribution.DensityProgram.mass_third_")==among("Three","TermFour","ExcludedTwo","ExcludedBounds"),c.name~" third bound");
 			// The domain of the value, around what the simplifier makes of it.
 			enforce((text.indexOf("guard(")==0)==(among("Terms","TermsMoment")||applied),c.name~" domain of the value");
 			if(applied){ import std.string:count; enforce(certificate.count(".scalarSimplify ")==2&&has(".guardTrue "),c.name~" domain as the simplifier writes it"); }
