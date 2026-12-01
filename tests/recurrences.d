@@ -63,6 +63,9 @@ private Case[] cases(){
 		Case("ZeroBaseShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then n+2 else f(n sub 1)+n","λ(n:{n:ℕ | n≠0}). floorN((n-1)·(1/2·(n-1)+3/2))+3"),
 		Case("ZeroBasePeeled","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+n","λ(n:ℕ). [n≠0]·(floorN((n-1)·(1/2·(n-1)+3/2))+1)"),
 		Case("ZeroBasePeeledDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+n","λ(n:ℕ). [n≠0]·floorN(4·2^(n sub 1)-(n-1)-3)"),
+		// A forcing that changes with the index sums piece by piece.
+		Case("PiecewiseForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n<3 then 1 else 2)","λ(n:ℕ). floorN(min(n,2))+2·floorN(n-2)"),
+		Case("PiecewiseInclusive","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n≤2 then 3 else 1)","λ(n:ℕ). 3·floorN(min(n,2))+floorN(n-2)"),
 		// A prefix sum from zero is the sum alone.
 		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
 		// Base cases `n<c` that cover more inputs than the countdowns reach
@@ -137,7 +140,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0)&&c.name!="PeeledAtFive") foreach(n;0..9){
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0)&&c.name!="PeeledAtFive") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));

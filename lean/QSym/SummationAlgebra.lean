@@ -126,6 +126,31 @@ theorem range_mask_ge (f : Option ℕ → Option α) (n k : Option ℕ) :
         simp [nonzeroN_succ,Function2.apply,Functions.addN,Value.mask]
 
 
+/-- A mask `i ≤ k` is the mask `i < k+1`. -/
+theorem range_mask_le (f : ℕ → Option α) (n k : Option ℕ) :
+    rangeValue (some (fun i => Value.mask (Functions.leN.apply (some i) k) (f i))) n =
+    Value.mask (nonzeroN n) (rangeValue (some f) (minCount n (Functions.addN.apply k (some 1)))) := by
+  have h : (fun i => Value.mask (Functions.leN.apply (some i) k) (f i)) =
+      (fun i => Value.mask (Functions.ltN.apply (some i) (Functions.addN.apply k (some 1))) (f i)) := by
+    funext i
+    cases k with
+    | none => rfl
+    | some k => simp [Function2.apply, Functions.leN, Functions.ltN, Functions.addN, Nat.lt_succ_iff]
+  rw [h]; exact range_mask_lt f n _
+
+/-- A mask `k < i` is the mask `k+1 ≤ i`. -/
+theorem range_mask_gt (f : Option ℕ → Option α) (n k : Option ℕ) :
+    rangeValue (some (fun i => Value.mask (Functions.ltN.apply k (some i)) (f (some i)))) n =
+    Value.mask (nonzeroN n) (rangeValue (some (fun j => f (Functions.addN.apply (some j)
+      (Functions.addN.apply k (some 1))))) (tailCount n (Functions.addN.apply k (some 1)))) := by
+  have h : (fun i => Value.mask (Functions.ltN.apply k (some i)) (f (some i))) =
+      (fun i => Value.mask (Functions.leN.apply (Functions.addN.apply k (some 1)) (some i)) (f (some i))) := by
+    funext i
+    cases k with
+    | none => rfl
+    | some k => simp [Function2.apply, Functions.leN, Functions.ltN, Functions.addN, Nat.succ_le_iff]
+  rw [h]; exact range_mask_ge f n _
+
 def offsetBound (c : Option ℤ) := Functions.floorN.apply
   (SummationBounds.realZ (Functions.mulZ.apply (some (-1)) c))
 def offsetNext (c : Option ℤ) := Functions.floorN.apply
