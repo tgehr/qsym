@@ -288,4 +288,41 @@ theorem peel_base_gt_swap [AddZeroClass β] (add : Option β → Option β → O
   have h : ¬ d < x := by omega
   cases b <;> simp [h, Function2.apply, Functions.ltN, Value.mask, Value.not, Value.add]
 
+/-- A branch on a positivity test `t = ¬z` reads as a branch on the zero
+test `z`, with the two masks exchanged. -/
+theorem zero_test_canon [AddZeroClass β] (add : Option β → Option β → Option β) (ha : add = Value.add)
+    (t z : Option Bool) (h : t = Value.not z) (s b : Option β) :
+    add (Value.mask t s) (Value.mask (Value.not t) b) = add (Value.mask z b) (Value.mask (Value.not z) s) := by
+  subst ha; subst h
+  rcases z with _ | _ | _ <;> cases s <;> cases b <;> simp [Value.mask, Value.not, Value.add]
+
+theorem zero_test_canon_swap [AddZeroClass β] (add : Option β → Option β → Option β) (ha : add = Value.add)
+    (t z : Option Bool) (h : t = Value.not z) (s b : Option β) :
+    add (Value.mask (Value.not t) b) (Value.mask t s) = add (Value.mask z b) (Value.mask (Value.not z) s) := by
+  subst ha; subst h
+  rcases z with _ | _ | _ <;> cases s <;> cases b <;> simp [Value.mask, Value.not, Value.add]
+
+theorem positive_lt (v : Option ℕ) :
+    Functions.ltN.apply (some 0) v =
+      Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v))) := by
+  rcases v with _ | n
+  · rfl
+  · by_cases h : n = 0 <;> simp [h, Value.not, Function1.apply, Function2.apply, Functions.ltN,
+      Functions.nonzeroZ, Functions.castNZ, Nat.pos_iff_ne_zero]
+
+theorem positive_le (v : Option ℕ) :
+    Functions.leN.apply (some 1) v =
+      Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v))) := by
+  rcases v with _ | n
+  · rfl
+  · by_cases h : n = 0 <;> simp [h, Value.not, Function1.apply, Function2.apply, Functions.leN,
+      Functions.nonzeroZ, Functions.castNZ, Nat.one_le_iff_ne_zero]
+
+theorem positive_nonzero (v : Option ℕ) :
+    Functions.nonzeroZ.apply (Functions.castNZ.apply v) =
+      Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v))) := by
+  rcases v with _ | n
+  · rfl
+  · by_cases h : n = 0 <;> simp [h, Value.not, Function1.apply, Functions.nonzeroZ, Functions.castNZ]
+
 end QSym.Recursion
