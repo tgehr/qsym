@@ -8758,19 +8758,39 @@ final class Bindings{
 		facts~=RecurrenceFact(uint.max,0,closed,startDomain,startValue);
 		// The successor equation is an identity of rational functions where
 		// every denominator is nonzero: mask it by the test of each distinct
-		// denominator, which holds at every index.
+		// factor that the identity checker inverts, a polynomial in n with
+		// integer coefficients in ℝ, which holds at every index.
 		auto difference=arena.add(step(tail),arena.mul(minus,at_(form,succ),true),true);
-		Term condition; Number[][] denominators;
+		Term condition; Number[][] denominators; auto index_=arena.castTo(argument,Sort.real_);
+		bool denominator(Term u){
+			auto q=arena.view(u);
+			if(q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC||q.op==Op.pow||
+				q.op==Op.builtin&&q.value>=Builtin.powNN&&q.value<=Builtin.powCN) return denominator(arena.viewChild(u,0));
+			if(q.op==Op.mul||q.op==Op.builtin&&(q.value==Builtin.mulN||q.value==Builtin.mulZ||q.value==Builtin.mulQ)){
+				foreach(i;0..q.arity) if(!denominator(arena.viewChild(u,i))) return false;
+				return true;
+			}
+			Number[] a,b; if(!rational(u,a,b)||b.length!=1) return false;
+			if(a.length==1) return !a[0].zero;
+			auto lead=a[$-1]; foreach(ref c;a){ c=c/lead; if(!c.im.zero) return false; }
+			bool known; foreach(p;denominators) known|=p==a;
+			if(known) return true;
+			if(denominators.length>=6) return false;
+			denominators~=a;
+			auto scale=Rational(1); foreach(c;a) scale=scale*Rational(c.re.denominator,BigInt(1));
+			Term polynomial;
+			foreach(k,c;a) if(!c.zero){
+				auto monomial=arena.real_(c.re*scale);
+				if(k) monomial=arena.mul(monomial,k==1?index_:arena.pow(index_,cast(uint)k),true);
+				polynomial=polynomial==Term.init?monomial:arena.add(polynomial,monomial,true);
+			}
+			auto test_=arena.nonzero(polynomial);
+			condition=condition==Term.init?test_:arena.and_(condition,test_);
+			return true;
+		}
 		foreach(id;arena.viewPostorder(difference)){
 			auto u=arena.at(id),q=arena.view(u);
-			if(q.op!=Op.inv&&!(q.op==Op.builtin&&q.value==Builtin.invQ)) continue;
-			Number[] a,b; if(!rational(arena.viewChild(u,0),a,b)||b.length!=1) return BoundTerm.init;
-			auto lead=a[$-1]; foreach(ref c;a) c=c/lead;
-			bool known; foreach(p;denominators) known|=p==a;
-			if(known) continue;
-			if(denominators.length>=6) return BoundTerm.init;
-			denominators~=a; auto test_=arena.nonzero(arena.viewChild(u,0));
-			condition=condition==Term.init?test_:arena.and_(condition,test_);
+			if((q.op==Op.inv||q.op==Op.builtin&&q.value==Builtin.invQ)&&!denominator(arena.viewChild(u,0))) return BoundTerm.init;
 		}
 		auto checked=difference;
 		if(condition!=Term.init){
