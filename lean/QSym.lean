@@ -118,6 +118,7 @@ import QSym.NilpotentSpectra
 import QSym.CubeZeroSpectra
 import QSym.JordanSpectra
 import QSym.TripleSpectra
+import QSym.ChainSpectra
 import QSym.ZeroRootSpectra
 import QSym.IntegerSpectra
 import QSym.Dependent
