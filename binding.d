@@ -9784,8 +9784,16 @@ final class Bindings{
 		auto output=apply(lambda(inheritHint(fn,lambda(apply(variable(inner,1),variable(inner,0))))),recursion);
 		solution=RecurrenceSolution(t.id,output.id,body,rows); solution.factored=true; solution.factorMap=map; return output;
 	}
-	// A product of the call and a choice of two nonzero literal factors by a
-	// test that reads the index and not the recursion.
+	// A nonzero literal factor, or in ℚ or ℝ the inverse of one, which a power
+	// of the literal at the indicator of a test and its inverse select.
+	private bool literalFactor(uint id,out Term radix,out bool inverse){
+		auto q=nodes[id]; if(q.op!=BoundOp.scalar) return false;
+		auto t=arena.at(q.data),v=arena.view(t);
+		if(v.op==Op.inv&&v.sort==Sort.real_||v.op==Op.builtin&&v.value==Builtin.invQ){ inverse=true; t=arena.viewChild(t,0); }
+		radix=t; return arena.isNumber(t)&&!arena.number(t).zero;
+	}
+	// A product of the call and a choice of two nonzero literal factors, or
+	// inverses of them, by a test that reads the index and not the recursion.
 	private bool powerChoice(uint id,out uint call,out uint choice){
 		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return false;
 		auto k=arena.view(arena.at(q.data));
@@ -9794,7 +9802,8 @@ final class Bindings{
 		bool literals(uint r){
 			uint test,yes,no; bool reverse;
 			if(!recurrenceBranches(r,test,yes,no,reverse)||depends(at(test),1)||!depends(at(test),0)) return false;
-			foreach(x;[yes,no]) if(nodes[x].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[x].data))||arena.number(arena.at(nodes[x].data)).zero) return false;
+			Term radix; bool inverse;
+			foreach(x;[yes,no]) if(!literalFactor(x,radix,inverse)) return false;
 			return true;
 		}
 		if(isCall(q.a)&&literals(q.b)){ call=q.a; choice=q.b; return true; }
@@ -9832,7 +9841,11 @@ final class Bindings{
 					auto r=nodes[choice],first=nodes[r.a],second=nodes[r.b],ctx=context(at(mid));
 					auto unit=scalar(ctx,arena.natural_(1)),indicator=arena.mask(arena.boolean(false),arena.natural_(0));
 					auto raise=arena.call(power,[arena.number(Number(0),sort),arena.natural_(0)]);
-					BoundTerm powerOf(BoundNode m){ return primitive(raise,[at(m.b),primitive(indicator,[at(m.a),unit])]); }
+					BoundTerm powerOf(BoundNode m){
+						Term radix; bool inverse; literalFactor(m.b,radix,inverse);
+						auto power=primitive(raise,[inverse?scalar(ctx,radix):at(m.b),primitive(indicator,[at(m.a),unit])]);
+						return inverse?primitive(arena.at(nodes[m.b].data),[power]):power;
+					}
 					auto times=arena.at(nodes[mid].data);
 					result=primitive(times,[primitive(times,[at(call),powerOf(first)]),powerOf(second)]).id;
 				}
@@ -25140,7 +25153,18 @@ final class Bindings{
 							// on the left.
 							uint test,yes,no; bool reverse; enforce(recurrenceBranches(choice,test,yes,no,reverse),"missing power choice");
 							auto raise=sort==Sort.natural?"Functions.powNN":sort==Sort.integer?"Functions.powZN":sort==Sort.rational?"Functions.powQN":sort==Sort.real_?"Functions.powRN":"Functions.powCN";
-							auto powers="(StepFactor.powers"~(reverse?"_rev":"")~" "~hadd~" "~hmul~" "~raise~" (fun x n => AffineRecurrence.apply2_some "~raise~" x n True.intro) rfl)";
+							auto hF="(fun x n => AffineRecurrence.apply2_some "~raise~" x n True.intro)";
+							auto powers="(StepFactor.powers"~(reverse?"_rev":"")~" "~hadd~" "~hmul~" "~raise~" "~hF~" rfl)";
+							// The inverse of a literal as the inverse of its power.
+							Term ry,rn; bool iy,in_; literalFactor(yes,ry,iy); literalFactor(no,rn,in_);
+							string selects(Term radix,bool inverse){
+								if(!inverse) return "(StepFactor.Selects.power "~raise~" "~hF~" _)";
+								auto a="((n"~to!string(radix.id)~".eval ξ).getD 0)";
+								auto nonzero=sort==Sort.rational?"(show "~a~" ≠ (0 : ℚ) from of_decide_eq_true rfl)":
+									"(show "~a~" ≠ 0 from Rat.cast_ne_zero.mpr (of_decide_eq_true rfl : ("~SourceCertificates.q(arena.number(radix).re)~") ≠ 0))";
+								return "(StepFactor.Selects.inverse"~(sort==Sort.rational?"Q":"")~" (a := "~a~") "~nonzero~")";
+							}
+							if(iy||in_) powers="(StepFactor.choice"~(reverse?"_rev":"")~" "~hadd~" "~hmul~" rfl "~(reverse?selects(rn,in_)~" "~selects(ry,iy):selects(ry,iy)~" "~selects(rn,in_))~")";
 							if(nodes[mid].a!=call) powers="(Eq.trans (StepFactor.mswap "~hmul~" _ _) "~powers~")";
 							return proof=="rfl"?powers:"(Eq.trans "~proof~" "~powers~")";
 						}
