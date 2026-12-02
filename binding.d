@@ -379,7 +379,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -9888,7 +9888,16 @@ final class Bindings{
 			return variableAt(arg.a,0)&&amount.op==BoundOp.scalar&&arena.isNumber(arena.at(amount.data))&&arena.number(arena.at(amount.data)).one;
 		}
 		bool reverse=recursive(step.b); auto forcing=reverse?step.a:step.b;
-		if(!(reverse||recursive(step.a))||depends(at(forcing),1)) return BoundTerm.init;
+		// A step that adds two terms to the call, (f(n-1)+a)+b or (a+f(n-1))+b
+		// as a sum is read from the left, is f(n-1)+(a+b): the sum is
+		// associative and commutative on values that may be missing.
+		ubyte regroup; uint right=uint.max;
+		if(!reverse&&!recursive(step.a)&&add(step.a)&&!depends(at(step.b),1)){
+			auto inner=nodes[step.a];
+			if(recursive(inner.a)){ regroup=1; forcing=inner.b; right=step.b; }
+			else if(recursive(inner.b)){ regroup=2; forcing=inner.a; right=step.b; }
+		}
+		if(!(reverse||recursive(step.a)||regroup)||depends(at(forcing),1)) return BoundTerm.init;
 		auto outer=context(t),inner=push(outer,scalarType(Sort.natural)),summandScope=push(inner,scalarType(Sort.natural));
 		BoundTerm[] baseValues=[scalar(inner,arena.natural_(0)),bottom(inner,type(t))];
 		foreach(i;0..depth(outer)) baseValues~=variable(inner,i+1);
@@ -9896,10 +9905,13 @@ final class Bindings{
 		auto successor=primitive(arena.add(arena.natural_(0),arena.natural_(0),true),[variable(summandScope,0),scalar(summandScope,arena.natural_(1))]);
 		BoundTerm[] values=[successor,bottom(summandScope,type(t))];
 		foreach(i;0..depth(outer)) values~=variable(summandScope,i+2);
-		auto summand=lambda(substitute(at(forcing),summandScope,values));
+		auto term=substitute(at(forcing),summandScope,values);
+		if(regroup) term=primitive(scalarOperator(ty.fields[1],TensorOp.add),[term,substitute(at(right),summandScope,values)]);
+		auto summand=lambda(term);
 		auto prefix=finiteSum(summand,variable(inner,0));
 		auto output=inheritHint(at(n.a),lambda(primitive(scalarOperator(ty.fields[1],TensorOp.add),[base,prefix])));
-		solution=RecurrenceSolution(t.id,output.id,yes.b,forcing); solution.prefix=true; solution.left=reverse; return output;
+		solution=RecurrenceSolution(t.id,output.id,yes.b,forcing); solution.prefix=true; solution.left=reverse;
+		solution.regroup=regroup; solution.regroupRight=right; return output;
 	}
 	private BoundTerm solveLinearRecurrence(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t),ty=pool.view(type(t)); if(ty.fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
@@ -24546,6 +24558,16 @@ final class Bindings{
 					auto base="("~name(s.base)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some 0) "~emptyEnv~"))";
 					auto forcing="(fun (x : Option ℕ) => "~name(s.delta)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x "~emptyEnv~"))";
 					auto hp="(fun g x => ("~programProof(nodes[n.a].a)~").symm)";
+					if(s.regroup){
+						// The step as the call and the sum of the two terms after it.
+						string read(uint q){ return "("~name(q)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x "~emptyEnv~"))"; }
+						auto body=nodes[nodes[n.a].a],mask=nodes[body.b],step=nodes[mask.b];
+						forcing="(fun (x : Option ℕ) => "~valueOperation(step)~" "~read(s.delta)~" "~read(s.regroupRight)~")";
+						auto assoc="(Summation.add_assoc "~add~" "~ha~" _ _ _).symm";
+						if(s.regroup==2) assoc="(Eq.trans (congrArg₂ "~valueOperation(step)~" (Summation.add_comm "~add~" "~ha~" _ _) rfl) "~assoc~")";
+						else assoc="("~assoc~")";
+						hp="(fun g x => Eq.trans ("~programProof(nodes[n.a].a)~").symm (congrArg₂ "~valueOperation(body)~" rfl (congrArg₂ "~valueOperation(mask)~" rfl "~assoc~")))";
+					}
 					code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (Summation.solve_prefix "~add~" "~ha~" (rec"~id~dimArg~" γ ξ ρ) "~(s.left?"true":"false")~" "~base~" "~forcing~" "~hp~"))\n";
 					continue;
 				}
