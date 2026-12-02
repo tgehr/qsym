@@ -131,7 +131,7 @@ private Case[] cases(){
 		// at n-c.
 		Case("CountdownCount","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+1","λ(n:ℤ). ([1≤n]·floorN(n):ℝ)"),
 		Case("CountdownDouble","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤0 then 1 else 2*f(n-1)","λ(n:ℤ). ([n≤0]+[1≤n]·2^floorN(n):ℤ)"),
-		Case("CountdownStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n<1 then 0 else f(n-1)+n","λ(n:ℤ). ([1≤n]·(1/2·(floorN(n)^2+floorN(n))):ℝ)"),
+		Case("CountdownStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n<1 then 0 else f(n-1)+n","λ(n:ℤ). ([1≤n]·(floorN(n)·(1/2·floorN(n)+1/2)):ℝ)"),
 		Case("CountdownAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then f(n-1)*2 else 1","λ(n:ℤ). [1≤n]·2^floorN(n)+[n≤0]"),
 		Case("CountdownNegative","μ(f:ℤ→ℤ).λ(n:ℤ).if n≥-2 then f(n-1)+n else n","λ(n:ℤ). [-2≤n]·(floor(1/2·floorN(n+3)^2-5/2·floorN(n+3))-3)+[n≤-3]·n"),
 		Case("CountdownBase","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤3 then n^2 else 2*f(n-1)+1","λ(n:ℤ). ([n≤3]·n^2+[4≤n]·(10·2^floorN(n-3)-1):ℝ)"),
@@ -141,6 +141,8 @@ private Case[] cases(){
 		Case("CountdownPartialBase","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1/(n-1) else f(n-1)*2","λ(n:ℤ). ([n≤0]·(n-1)⁻¹+[1≤n]·-2^floorN(n):ℝ)"),
 		Case("CountdownParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then c else f(n-1)*c","λ(c:ℝ). λ(n:ℤ). [n≤0]·c+[1≤n]·(c·c^floorN(n))"),
 		Case("CountdownAtFive","(μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+1)(5)","5"),
+		Case("CountdownFactored","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else (if n=3 then f(n-1) else f(n-1)+1)","λ(n:ℤ). ([1≤n]·(floorN(min(floorN(n),2))+floorN(floorN(n)-3)):ℝ)"),
+		Case("CountdownSum","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+(∑(k:ℕ). [k<3]·(k+n))","λ(n:ℤ). ([1≤n]·(floorN(n)·(3/2·floorN(n)+9/2)):ℝ)"),
 		// A recursion on ℤ that climbs by one to a ceiling c is its base row from
 		// c up, and below c the recursion on ℕ with the same rows read at c-n.
 		Case("ClimbCount","μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+1)+1","λ(n:ℤ). ([5≤n]+[n≤4]·(floorN(-n+5)+1):ℝ)"),
@@ -149,6 +151,7 @@ private Case[] cases(){
 		Case("ClimbBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if n<3 then f(n+1)+n else 0","λ(n:ℤ). ([n≤2]·(-1/2·floorN(-n+3)^2+5/2·floorN(-n+3)):ℝ)"),
 		Case("ClimbWeak","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-2 then f(n+1)/2 else 1","λ(n:ℤ). ([n≤-2]·(1/2)^floorN(-n-1)+[-1≤n]:ℚ)"),
 		Case("ClimbParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if 0≤n then c else c*f(n+1)","λ(c:ℝ). λ(n:ℤ). [n≤-1]·(c·c^floorN(-n))+[0≤n]·c"),
+		Case("ClimbFactored","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥5 then 0 else (if n=2 then f(n+1) else f(n+1)+1)","λ(n:ℤ). ([n≤4]·(floorN(min(floorN(-n+5),2))+floorN(floorN(-n+5)-3)):ℝ)"),
 		// A step whose branches add the same call is the call plus the choice
 		// of the other summands.
 		Case("FactoredForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤5 then f(n sub 1)+1 else f(n sub 1)+2)","λ(n:ℕ). (floorN(min(n,5))+2·floorN(n-5):ℝ)"),

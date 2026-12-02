@@ -197,6 +197,42 @@ theorem gt_high_not (hk : k = some c) (m : ℕ) :
     Value.not (Functions.ltZ.apply k (some (c + ((m + 1 : ℕ) : ℤ)))) = some false := by
   rw [gt_high hk m]; rfl
 
+/-! The same tests read at c+j are tests of j=0, as the solvers on ℕ take
+them: `¬(j≠0)` for the base row and its negation for the step row. -/
+
+theorem le_base (hk : k = some c) (j : ℕ) :
+    Functions.leZ.apply (some (c + (j : ℤ))) k = Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some j))) := by
+  subst hk; simp [Function1.apply, Function2.apply, Functions.leZ, Functions.nonzeroZ, Functions.castNZ, Value.not]
+theorem le_step (hk : k = some c) (j : ℕ) :
+    Value.not (Functions.leZ.apply (some (c + (j : ℤ))) k) =
+      Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some j)))) := by
+  rw [le_base hk j]
+theorem lt_base (hk : k = some (c + 1)) (j : ℕ) :
+    Functions.ltZ.apply (some (c + (j : ℤ))) k = Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some j))) := by
+  subst hk; simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.nonzeroZ, Functions.castNZ, Value.not]
+theorem lt_step (hk : k = some (c + 1)) (j : ℕ) :
+    Value.not (Functions.ltZ.apply (some (c + (j : ℤ))) k) =
+      Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some j)))) := by
+  rw [lt_base hk j]
+theorem ge_step (hk : k = some (c + 1)) (j : ℕ) :
+    Functions.leZ.apply k (some (c + (j : ℤ))) = Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some j)))) := by
+  subst hk
+  cases j with
+  | zero => simp [Function1.apply, Function2.apply, Functions.leZ, Functions.nonzeroZ, Functions.castNZ, Value.not]
+  | succ j => simp [Function1.apply, Function2.apply, Functions.leZ, Functions.nonzeroZ, Functions.castNZ, Value.not]; omega
+theorem ge_base (hk : k = some (c + 1)) (j : ℕ) :
+    Value.not (Functions.leZ.apply k (some (c + (j : ℤ)))) = Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some j))) := by
+  rw [ge_step hk j]; cases j <;> simp [Function1.apply, Functions.nonzeroZ, Functions.castNZ, Value.not]
+theorem gt_step (hk : k = some c) (j : ℕ) :
+    Functions.ltZ.apply k (some (c + (j : ℤ))) = Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some j)))) := by
+  subst hk
+  cases j with
+  | zero => simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.nonzeroZ, Functions.castNZ, Value.not]
+  | succ j => simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.nonzeroZ, Functions.castNZ, Value.not]; omega
+theorem gt_base (hk : k = some c) (j : ℕ) :
+    Value.not (Functions.ltZ.apply k (some (c + (j : ℤ)))) = Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some j))) := by
+  rw [gt_step hk j]; cases j <;> simp [Function1.apply, Functions.nonzeroZ, Functions.castNZ, Value.not]
+
 end
 
 /-! The value as read: the base row with the step row off up to the
@@ -275,6 +311,14 @@ theorem addQ_zero_rev (y : Option ℚ) : Functions.addQ.apply y (some 0) = y := 
 #qsym_check_axioms gt_low
 #qsym_check_axioms gt_high
 #qsym_check_axioms gt_high_not
+#qsym_check_axioms le_base
+#qsym_check_axioms le_step
+#qsym_check_axioms lt_base
+#qsym_check_axioms lt_step
+#qsym_check_axioms ge_base
+#qsym_check_axioms ge_step
+#qsym_check_axioms gt_base
+#qsym_check_axioms gt_step
 #qsym_check_axioms mask_off
 #qsym_check_axioms low
 #qsym_check_axioms low_rev
