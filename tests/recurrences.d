@@ -97,6 +97,9 @@ private Case[] cases(){
 		Case("RootFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else sqrt(2)*n*f(n sub 1)","λ(n:ℕ). sqrt(2)^n·tgamma(n+1)"),
 		Case("LogFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(3)*n","λ(n:ℕ). (log(3)⁻¹)^n·tgamma(n+1)"),
 		Case("LogFactorialRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else log(3/2)*n*f(n sub 1)","λ(n:ℕ). (-log(2)+log(3))^n·tgamma(n+1)"),
+		// A forcing whose sum no rule closes stays a sum, also where the sum
+		// exposes its summand through the complex exponential in vain.
+		Case("PrefixCosineSquare","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+cos(n)^2","λ(n:ℕ). ∑(x:ℕ). [x<n]·(cos(x+1)^2)"),
 		// A step that multiplies by an exponential adds up its arguments: the
 		// exponential takes sums to products.
 		Case("ExponentialProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(n)","λ(n:ℕ). exp(n·(1/2·n+1/2))"),
