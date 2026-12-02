@@ -2,6 +2,7 @@
 // accepted identity is independently replayed against the original Expr in Lean.
 module qsym.rational_identity;
 import qsym.ir;
+import qsym.number:Rational;
 import qsym.polynomial:Arithmetic,Polynomial,Powers;
 import qsym.budget:Limit;
 @safe:
@@ -127,9 +128,11 @@ package class Checker {
  }
  // Treat a strictly total scalar function as an opaque field element.
  // Its internal identities are not assumed; partial arguments are rejected.
+ // The Gamma function at a natural number plus a positive offset is
+ // defined there, and an opaque element as well.
  bool total(Term t,uint depth=0){
   ring.budget.spend();if(depth>128)throw new Limit;
-  auto n=a.view(t);if(a.isNumber(t)||n.op==Op.variable)return true;
+  auto n=a.view(t);if(a.isNumber(t)||n.op==Op.variable||gammaShiftAtom(a,t))return true;
   if(n.op!=Op.add&&n.op!=Op.mul&&n.op!=Op.pow&&n.op!=Op.conj&&n.op!=Op.abs&&
      !(n.op==Op.builtin&&builtinInfo(cast(Builtin)n.value).total))return false;
   foreach(i;0..n.arity)if(!total(a.viewChild(t,i),depth+1))return false;
@@ -177,6 +180,24 @@ package class Checker {
  }
 }
 
+// The Gamma function at a positive rational literal, or at the cast of a
+// natural variable plus one, in either order: defined at every value of the
+// variable, and nowhere zero.
+package bool gammaShiftAtom(Arena a,Term t){
+ auto n=a.view(t);if(n.op!=Op.builtin||n.value!=Builtin.gammaR)return false;
+ auto x=a.viewChild(t,0);if(a.isNumber(x)){auto v=a.number(x);return v.im.zero&&v.re>Rational(0);}
+ if(a.view(x).op!=Op.add)return false;
+ bool castNatural(Term u){
+  foreach(f;[Builtin.castQR,Builtin.castZQ,Builtin.castNZ]){
+   auto q=a.view(u);if(q.op!=Op.builtin||q.value!=f)return false;
+   u=a.viewChild(u,0);
+  }
+  auto v=a.view(u);return v.op==Op.variable&&v.sort==Sort.natural;
+ }
+ bool positive(Term u){ if(!a.isNumber(u))return false;auto v=a.number(u);return v.im.zero&&v.re>Rational(0); }
+ auto l=a.viewChild(x,0),r=a.viewChild(x,1);
+ return castNatural(l)&&positive(r)||positive(l)&&castNatural(r);
+}
 bool rationalIdentityZero(Arena a,Term input,out Term[] conditions){
  try{auto checker=new Checker(a);if(!checker.check(input))return false;conditions=checker.conditions;return true;}
  catch(Limit e){return false;}
