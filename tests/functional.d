@@ -38,6 +38,11 @@ private Case[] cases(){
 		Case("NestedCancel","λ(a:ℝ). λ(b:ℝ). a·b-b·a","λ(a:ℝ). λ(b:ℝ). (0:ℝ)"),
 		Case("NestedCollect","λ(a:ℝ). λ(b:ℝ). 2·a-a+b","λ(a:ℝ). λ(b:ℝ). a+b"),
 		Case("NestedComplement","λ(a:ℝ). λ(b:ℝ). [a<b]+[¬(a<b)]","λ(a:ℝ). λ(b:ℝ). (1:ℝ)"),
+		// Sums up to a bound whose summands are sums that stay together: their
+		// parts are not taken apart, so the summand is not gathered again.
+		Case("RangeSumReciprocalConstant","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))"),
+		Case("RangeSumReciprocalLinear","λ(n:ℕ). ∑(x:ℕ). [x<n]·(x+1+(x+1)⁻¹)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(x+1+(x+1)⁻¹)"),
+		Case("RangeSumReciprocalDifference","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹-(x+2)⁻¹:ℝ))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹-(x+2)⁻¹:ℝ))"),
 		Case("NestedRangeSum","λ(c:ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(c·x)","λ(c:ℝ). λ(n:ℕ). (c·(1/2)·n-c·(1/2))·n"),
 		Case("NestedDeep","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). a·c-c·a+b","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). b"),
 		Case("LimitAscii","lim[x->inf] exp(-x)","0"),
