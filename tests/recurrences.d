@@ -179,6 +179,11 @@ private Case[] cases(){
 		Case("FactoredPowersInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then -1*f(n sub 1) else 2*f(n sub 1))","λ(n:ℕ). (-1)^floorN(min(n,2))·2^floorN(n-2)"),
 		Case("FactoredPowersRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then (1/2)*f(n sub 1) else 3*f(n sub 1))","λ(n:ℕ). (1/2)^floorN(min(n,4))·3^floorN(n-4)"),
 		Case("FactoredPowersComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then ⅈ*f(n sub 1) else f(n sub 1))","λ(n:ℕ). ⅈ^floorN(min(n,2))"),
+		Case("FactoredPowersInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else 3*f(n sub 1))","λ(n:ℕ). ((1/2)^floorN(min(n,4))·3^floorN(n-4):ℝ)"),
+		Case("FactoredPowersInverseBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else f(n sub 1)/3)","λ(n:ℕ). ((1/2)^floorN(min(n,4))·(1/3)^floorN(n-4):ℝ)"),
+		Case("FactoredPowersInverseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else 3*f(n sub 1))","λ(n:ℕ). (1/2)^floorN(min(n,4))·3^floorN(n-4)"),
+		Case("FactoredPowersInverseSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 8 else (if n=2 then f(n sub 1) else f(n sub 1)/2)","λ(n:ℕ). (8·(1/2:ℚ)^([n≠0]·(floorN(n-2)+1)):ℝ)"),
+		Case("FactoredPowersInverseFraction","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if 2<n then f(n sub 1)/(3/2) else 2*f(n sub 1))","λ(n:ℕ). ((2/3)^floorN(n-2)·2^floorN(min(n,2)):ℝ)"),
 		// A step that multiplies a rest by an exponential is the recursion with
 		// the rest alone as its step times the exponential of the prefix sums,
 		// in whichever grouping the three factors come.
@@ -301,7 +306,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("Climb")==0) enforce(proof.indexOf("IntegerClimb.solve")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Factored")==0) enforce(proof.indexOf("StepFactor.same")>=0,c.name~" missing factored proof");
 		if(c.name.indexOf("FactoredProduct")==0) enforce(proof.indexOf("StepFactor.mfactor")>=0,c.name~" missing factored product proof");
-		if(c.name.indexOf("FactoredPowers")==0) enforce(proof.indexOf("StepFactor.powers")>=0,c.name~" missing powers proof");
+		if(c.name.indexOf("FactoredPowers")==0) enforce(proof.indexOf("StepFactor.powers")>=0||proof.indexOf("StepFactor.choice")>=0,c.name~" missing powers proof");
+		if(c.name.indexOf("FactoredPowersInverse")==0) enforce(proof.indexOf("StepFactor.Selects.inverse")>=0,c.name~" missing inverse power proof");
 		if(c.name.indexOf("Split")==0) enforce(proof.indexOf("Summation.solve_exp_split")>=0,c.name~" missing split proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}

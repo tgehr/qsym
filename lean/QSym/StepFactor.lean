@@ -4,8 +4,8 @@ import QSym.Indicator
 branches add the same call, the call comes out of the choice: the choice of
 the remaining summands is added to it. Where both multiply it, the choice of
 the remaining factors multiplies it, with one for the call alone. The call
-times a choice of two literal factors is the call times their powers at the
-indicators of the tests. The recursion with the rewritten row has the same
+times a choice of two literal factors, or of their inverses, is the call
+times their powers at the indicators of the tests, or the inverses of those. The recursion with the rewritten row has the same
 rows, and so the same values. -/
 namespace QSym.StepFactor
 open QSym
@@ -167,7 +167,54 @@ theorem powers_rev (hadd : add = Value.add) (hmul : mul = Value.mul) (F : Functi
   | none => cases X <;> simp [Value.mul, Value.add, Value.mask, Value.not, pow_none]
   | some c => cases c <;> cases X <;> simp [Value.mul, Value.add, Value.mask, Value.not, hF]
 
+/-- A factor selected by the indicator of a test: undefined where the
+indicator is, one where it is zero, and a defined value where it is one. -/
+structure Selects (G : Option ℕ → Option α) (A : Option α) : Prop where
+  undefined : G none = none
+  off : G (some 0) = some 1
+  on : G (some 1) = A
+  defined : ∃ a, A = some a
+
+/-- A literal as its power at the indicator. -/
+theorem Selects.power (F : Function2 α ℕ α) (hF : ∀ x n, F.apply (some x) (some n) = some (x ^ n)) (a : α) :
+    Selects (F.apply (some a)) (some a) :=
+  ⟨rfl, by rw [hF, pow_zero], by rw [hF, pow_one], ⟨a, rfl⟩⟩
+
+/-- The call times a choice of two selected factors. -/
+theorem choice (hadd : add = Value.add) (hmul : mul = Value.mul) {s : Option Bool} {X A B : Option α}
+    {G H : Option ℕ → Option α} {one : Option ℕ} (hone : one = some 1) (hA : Selects G A) (hB : Selects H B) :
+    mul X (add (Value.mask s A) (Value.mask (Value.not s) B)) =
+      mul (mul X (G (Value.mask s one))) (H (Value.mask (Value.not s) one)) := by
+  subst hadd hmul hone
+  obtain ⟨hG0, hG1, hGA, ⟨a, rfl⟩⟩ := hA
+  obtain ⟨hH0, hH1, hHB, ⟨b, rfl⟩⟩ := hB
+  cases s with
+  | none => cases X <;> simp [Value.mask, Value.not, hG0, hH0, Value.mul, Value.add]
+  | some c => cases c <;> cases X <;> simp [Value.mask, Value.not, hG1, hGA, hH1, hHB, Value.mul, Value.add]
+
+theorem choice_rev (hadd : add = Value.add) (hmul : mul = Value.mul) {s : Option Bool} {X A B : Option α}
+    {G H : Option ℕ → Option α} {one : Option ℕ} (hone : one = some 1) (hB : Selects H B) (hA : Selects G A) :
+    mul X (add (Value.mask (Value.not s) B) (Value.mask s A)) =
+      mul (mul X (H (Value.mask (Value.not s) one))) (G (Value.mask s one)) := by
+  subst hadd hmul hone
+  obtain ⟨hG0, hG1, hGA, ⟨a, rfl⟩⟩ := hA
+  obtain ⟨hH0, hH1, hHB, ⟨b, rfl⟩⟩ := hB
+  cases s with
+  | none => cases X <;> simp [Value.mask, Value.not, hG0, hH0, Value.mul, Value.add]
+  | some c => cases c <;> cases X <;> simp [Value.mask, Value.not, hG1, hGA, hH1, hHB, Value.mul, Value.add]
+
 end
+
+/-- The inverse of a nonzero literal, as the inverse of its power. -/
+theorem Selects.inverse {a : ℝ} (ha : a ≠ 0) :
+    Selects (fun m => Value.inv (Functions.powRN.apply (some a) m)) (Value.inv (some a)) :=
+  ⟨rfl, by simp [Function2.apply, Functions.powRN, Value.inv],
+    by simp [Function2.apply, Functions.powRN], ⟨a⁻¹, by simp [Value.inv, ha]⟩⟩
+
+theorem Selects.inverseQ {a : ℚ} (ha : a ≠ 0) :
+    Selects (fun m => Functions.invQ.apply (Functions.powQN.apply (some a) m)) (Functions.invQ.apply (some a)) :=
+  ⟨rfl, by simp [Function1.apply, Function2.apply, Functions.powQN, Functions.invQ],
+    by simp [Function2.apply, Functions.powQN], ⟨a⁻¹, by simp [Function1.apply, Functions.invQ, ha]⟩⟩
 
 #qsym_check_axioms same
 #qsym_check_axioms swap
@@ -187,5 +234,10 @@ end
 #qsym_check_axioms pow_none
 #qsym_check_axioms powers
 #qsym_check_axioms powers_rev
+#qsym_check_axioms Selects.power
+#qsym_check_axioms choice
+#qsym_check_axioms choice_rev
+#qsym_check_axioms Selects.inverse
+#qsym_check_axioms Selects.inverseQ
 
 end QSym.StepFactor
