@@ -111,6 +111,10 @@ private Case[] cases(){
 		Case("LinearRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(x+2):ℝ)))·(n+1)⁻¹"),
 		Case("LinearExponential","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)+exp(n)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1+2)⁻¹·(1/2·(x+1)+1/2)⁻¹·exp(x+1)))+2)·(1/2)·(n+1)·(n+2)·tgamma(n+1)"),
 		Case("LinearComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else ⅈ*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((x+1)⁻¹·(-ⅈ)^(x+1)))·ⅈ^n"),
+		// A parameter that the forcing reads is opened as a scalar: the sum
+		// that the solved recursion leaves reads it in turn.
+		Case("LinearParameterForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n*f(n sub 1)+c","λ(c:ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(c·tgamma(x+2)⁻¹))·tgamma(n+1)"),
+		Case("LinearParameterStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then c else n*f(n sub 1)+c","λ(c:ℝ). λ(n:ℕ). (c+(∑(x:ℕ). [x<n]·(c·tgamma(x+2)⁻¹)))·tgamma(n+1)"),
 		// A forcing that may be missing leaves the value missing from the
 		// first step on, as the sum does.
 		Case("LinearPartialForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(n:ℕ). ((guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1))))+1)·2^n"),

@@ -20339,7 +20339,7 @@ final class Bindings{
 						}
 						auto openable=next==BoundTerm.init&&current.op==BoundOp.lambda&&pool.scalarSort(type(variable(context(body),0)),sort)&&
 							!opened.get(body.id,false);
-						auto kept=openable?keptObservations(body.id,sort==Sort.real_)+keptRecursions(body.id):0;
+						auto recursive=openable?keptRecursions(body.id):0,kept=openable?keptObservations(body.id,sort==Sort.real_)+recursive:0;
 						// A nested function of a scalar opens its own variable only, so
 						// its body keeps the arithmetic that reads this one as it is
 						// written: `a·b-a·b` under `λ(b:ℝ)` in `λ(a:ℝ)`. Opened here,
@@ -20362,7 +20362,10 @@ final class Bindings{
 									if(opened.get(closed.id,false)||sameNestedBody(closed.id,body.id,sort)) return BoundTerm.init;
 									opened.set(closed.id,true); left=closed.id; return closed;
 								}
-								return keptObservations(closed.id,sort==Sort.real_)+keptRecursions(closed.id)<kept?closed:BoundTerm.init;
+								// A recursion solved with the parameter is progress, also where
+								// the sum that it leaves reads the parameter.
+								auto still=keptRecursions(closed.id);
+								return still<recursive||keptObservations(closed.id,sort==Sort.real_)+still<kept?closed:BoundTerm.init;
 							}
 							// A residual sum can use the whole search budget without eliminating
 							// any index. Only replay a successful trial in the binding proof.
