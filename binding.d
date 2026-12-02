@@ -6376,6 +6376,21 @@ final class Bindings{
 		if(arena.view(arena.at(n.data)).op==Op.mask) return true;
 		return n.a!=uint.max&&hasMask(n.a)||n.b!=uint.max&&hasMask(n.b);
 	}
+	// An exponential or a phase, whose sums are taken apart.
+	private bool elementarySummand(uint id){
+		auto q=nodes[id];
+		bool leaf(Term t){foreach(i;arena.viewPostorder(t)){auto v=arena.view(arena.at(i));if(v.op==Op.builtin&&(v.value==Builtin.expR||v.value==Builtin.expC||v.value==Builtin.cisR||v.value==Builtin.expiC||v.value==Builtin.e))return true;}return false;}
+		if((q.op==BoundOp.scalar||q.op==BoundOp.primitive)&&leaf(arena.at(q.data)))return true;
+		return q.a!=uint.max&&elementarySummand(q.a)||q.b!=uint.max&&elementarySummand(q.b);
+	}
+	// The summand of a sum up to a bound that is a sum taken apart, the sum of
+	// the sums of its two parts: where it has masks or exponentials, or where
+	// it needs the binding layer and a part does not read the index.
+	private bool rangeSplit(uint id){
+		if(!additive(nodes[id])) return false;
+		auto s=nodes[id];
+		return hasMask(id)||elementarySummand(id)||needsBindingScalar(id)&&(!depends(at(s.a),0)||!depends(at(s.b),0));
+	}
 	private CoordinateChange gridChange(uint id){
 		auto n=nodes[id];
 		if(n.op!=BoundOp.primitive) return CoordinateChange.none;
@@ -19704,8 +19719,10 @@ final class Bindings{
 					}
 				}
 				if(steps<budget){
+					// An exposed sum that is not taken apart would be gathered again
+					// by the normalization of the summand.
 					auto exposed=exposeSumMasks(at(nodes[current.a].a)),b=nodes[exposed.output];
-					if(exposed.output!=nodes[current.a].a&&(rangeMask(b)||additive(b))){
+					if(exposed.output!=nodes[current.a].a&&(rangeMask(b)||rangeSplit(exposed.output))){
 						auto fn=inheritHint(at(current.a),lambda(at(exposed.output))),out_=finiteSum(fn,at(current.b));
 						auto fp=emit(BindingRule.congr,current.a,fn.id,exposed.proof);
 						auto sp=emit(BindingRule.congr,result.output,out_.id,fp,emit(BindingRule.refl,current.b,current.b));++steps;
@@ -19752,9 +19769,7 @@ final class Bindings{
 					auto empty=primitive(arena.not_(arena.boolean(false)),[nz]);
 					auto allowed=primitive(arena.or_(arena.boolean(false),arena.boolean(false)),[empty,condition]);
 					next=guard(allowed,finiteSum(fn,at(current.b)));rule=BindingRule.rangeGuard;extra=condition.id;
-				}else if(summand.op==BoundOp.primitive&&(bop.op==Op.add||bop.op==Op.builtin&&(bop.value==Builtin.addN||bop.value==Builtin.addZ||bop.value==Builtin.addQ))&&
-					(hasMask(nodes[current.a].a)||elementary(nodes[current.a].a)||
-					 needsBindingScalar(nodes[current.a].a)&&(!depends(at(summand.a),0)||!depends(at(summand.b),0)))){
+				}else if(summand.op==BoundOp.primitive&&rangeSplit(nodes[current.a].a)){
 					auto f=inheritHint(at(current.a),lambda(at(summand.a))),g=inheritHint(at(current.a),lambda(at(summand.b)));
 					next=primitive(arena.at(summand.data),[finiteSum(f,at(current.b)),finiteSum(g,at(current.b))]);rule=BindingRule.rangeAdd;
 				}else if(summand.op==BoundOp.primitive&&bop.op==Op.mask){
