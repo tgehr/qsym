@@ -182,6 +182,27 @@ package final class Embeddings{
 		auto parts=d.congr(step.after,[spread(a.viewChild(step.after,0),ctx,depth+1),spread(a.viewChild(step.after,1),ctx,depth+1)],ctx);
 		return d.trans(p,d.trans(step,parts,ctx),ctx);
 	}
+	/// The embedding of a product of a lesser sort as the product of the
+	/// embeddings of its factors, through a chain of embeddings: the reverse
+	/// of what `narrow` does for a whole product, for one that is a factor
+	/// of a product that does not descend as a whole. A real product in ℂ
+	/// stays one, where its radicals combine.
+	Proof spreadProduct(Term t,uint ctx,uint depth=0){
+		if(depth>=128) throw new Limit;
+		auto u=a.view(t);
+		if(!conversion(u)||u.value==Builtin.castRC) return d.refl(t,ctx);
+		budget.spend();
+		auto p=d.congr(t,[spreadProduct(a.viewChild(t,0),ctx,depth+1)],ctx);
+		auto w=a.view(p.after),child=a.viewChild(p.after,0),v=a.view(child);
+		if(!(v.op==Op.mul||v.op==Op.builtin&&(v.value==Builtin.mulN||v.value==Builtin.mulZ||v.value==Builtin.mulQ))||v.arity!=2) return p;
+		Law selected;
+		static foreach(pair;["NZ","ZQ","QR"])
+			if(cast(Builtin)w.value==__traits(getMember,Builtin,"cast"~pair)) selected=__traits(getMember,Law,"sum_expand_"~pair~"_mul");
+		auto step=d.rule(instantiate(a,selected,[a.viewChild(child,0),a.viewChild(child,1)]),[],ctx);
+		if(step.before!=p.after) return p;
+		auto parts=d.congr(step.after,[spreadProduct(a.viewChild(step.after,0),ctx,depth+1),spreadProduct(a.viewChild(step.after,1),ctx,depth+1)],ctx);
+		return d.trans(p,d.trans(step,parts,ctx),ctx);
+	}
 	Proof run(Term t,uint ctx){
 		auto n=a.view(t);
 		bool integrality=n.op==Op.builtin&&n.value==Builtin.isIntR;
