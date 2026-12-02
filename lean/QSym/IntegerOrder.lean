@@ -165,6 +165,148 @@ theorem offset (s : ℤ) (m K : ℕ) {k : Option ℤ} (hk : k = some (-s)) :
     Functions.floorN, Option.some_bind, if_pos trivial, h]
   rw [Int.cast_natCast, Rat.cast_natCast, Nat.floor_natCast]
 
+/-! Climbs up to a ceiling c by steps of up to K: from s = c+K-1 down, the
+recursion on ℕ read at s-m. -/
+
+theorem shift_climb (p : Recursion.Program ℤ β β) (q : Recursion.Program ℕ β β) (s : ℤ) (K : ℕ)
+    (h0 : ∀ (g : ℤ → Option β) (g' : ℕ → Option β) (j : ℕ), j < K → p.eval g (s - (j : ℤ)) = q.eval g' j)
+    (hs : ∀ (g : ℤ → Option β) (g' : ℕ → Option β) (m : ℕ), (∀ j, j < m + K → g (s - (j : ℤ)) = g' j) →
+      p.eval g (s - ((m + K : ℕ) : ℤ)) = q.eval g' (m + K)) (m : ℕ) :
+    FixedPoint.value p.functional (s - (m : ℤ)) = FixedPoint.value q.functional m := by
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    rw [← p.unfold, ← q.unfold]
+    by_cases h : m < K
+    · exact h0 _ _ m h
+    · obtain ⟨m', rfl⟩ : ∃ m', m = m' + K := ⟨m - K, by omega⟩
+      exact hs _ _ m' (fun j hj => ih j hj)
+
+theorem solve_climb (p : Recursion.Program ℤ β β) (q : Recursion.Program ℕ β β) (s : ℤ) (K : ℕ) (k : ℤ → Option β)
+    (h0 : ∀ (g : ℤ → Option β) (g' : ℕ → Option β) (j : ℕ), j < K → p.eval g (s - (j : ℤ)) = q.eval g' j)
+    (hs : ∀ (g : ℤ → Option β) (g' : ℕ → Option β) (m : ℕ), (∀ j, j < m + K → g (s - (j : ℤ)) = g' j) →
+      p.eval g (s - ((m + K : ℕ) : ℤ)) = q.eval g' (m + K))
+    (low : ∀ (g : ℤ → Option β) (x : ℤ), s - (K : ℤ) < x → p.eval g x = k x)
+    (high : ∀ m : ℕ, k (s - ((m + K : ℕ) : ℤ)) = FixedPoint.value q.functional (m + K)) :
+    FixedPoint.value p.functional = k := by
+  funext x
+  by_cases h : s - (K : ℤ) < x
+  · rw [← p.unfold x]; exact low _ x h
+  · obtain ⟨m, rfl⟩ : ∃ m : ℕ, x = s - ((m + K : ℕ) : ℤ) := ⟨(s - K - x).toNat, by omega⟩
+    rw [shift_climb p q s K h0 hs (m + K), high]
+
+/-- A call at n+d from s-(m+K), d ≤ K: the recursion on ℕ at m+K-d. -/
+theorem previous_climb (s : ℤ) (m K d : ℕ) (hd : d ≤ K) {u : Option ℤ} (hu : u = some (d : ℤ)) :
+    Functions.addZ.apply (some (s - ((m + K : ℕ) : ℤ))) u = some (s - ((m + K - d : ℕ) : ℤ)) := by
+  subst hu
+  simp only [Function2.apply, Functions.addZ, Option.some_bind, if_pos trivial]
+  congr 1; omega
+
+theorem previous_climb_rev (s : ℤ) (m K d : ℕ) (hd : d ≤ K) {u : Option ℤ} (hu : u = some (d : ℤ)) :
+    Functions.addZ.apply u (some (s - ((m + K : ℕ) : ℤ))) = some (s - ((m + K - d : ℕ) : ℤ)) := by
+  subst hu
+  simp only [Function2.apply, Functions.addZ, Option.some_bind, if_pos trivial]
+  congr 1; omega
+
+/-- The index s-n of the recursion on ℕ, below the ceiling. -/
+theorem offset_climb (s : ℤ) (m K : ℕ) {k k' : Option ℤ} (hk : k = some s) (hn : k' = some (-1)) :
+    Functions.floorN.apply (Functions.castQR.apply (Functions.castZQ.apply
+      (Functions.addZ.apply k (Functions.mulZ.apply k' (some (s - ((m + K : ℕ) : ℤ))))))) = some (m + K) := by
+  subst hk hn
+  have h : s + -1 * (s - ((m + K : ℕ) : ℤ)) = ((m + K : ℕ) : ℤ) := by omega
+  simp only [Function1.apply, Function2.apply, Functions.addZ, Functions.mulZ, Functions.castZQ,
+    Functions.castQR, Functions.floorN, Option.some_bind, if_pos trivial, h]
+  rw [Int.cast_natCast, Rat.cast_natCast, Nat.floor_natCast]
+
+/-- The ceiling c = s-K+1: from it up the base row, below it the step row. -/
+theorem climb_low {s c x : ℤ} {K : ℕ} (hc : c + (K : ℤ) = s + 1) (hx : s - (K : ℤ) < x) : c ≤ x := by omega
+theorem climb_base {s c : ℤ} {K j : ℕ} (hc : c + (K : ℤ) = s + 1) (hj : j < K) : c ≤ s - (j : ℤ) := by omega
+theorem climb_high {s c : ℤ} {K : ℕ} (hc : c + (K : ℤ) = s + 1) (m : ℕ) : s - ((m + K : ℕ) : ℤ) < c := by omega
+
+/-! The tests of the ceiling read at s-j against the test j<K, for every j,
+and below the ceiling. -/
+
+section
+variable {k : Option ℤ} {kK : Option ℕ} {s c x : ℤ} {K : ℕ}
+
+theorem ge_climb_base (hk : k = some c) (hK : kK = some K) (hc : c + (K : ℤ) = s + 1) (j : ℕ) :
+    Functions.leZ.apply k (some (s - (j : ℤ))) = Functions.ltN.apply (some j) kK := by
+  subst hk hK; simp [Function2.apply, Functions.leZ, Functions.ltN]; omega
+theorem ge_climb_step (hk : k = some c) (hK : kK = some K) (hc : c + (K : ℤ) = s + 1) (j : ℕ) :
+    Value.not (Functions.leZ.apply k (some (s - (j : ℤ)))) = Value.not (Functions.ltN.apply (some j) kK) := by
+  rw [ge_climb_base hk hK hc j]
+theorem gt_climb_base (hk : k = some (c - 1)) (hK : kK = some K) (hc : c + (K : ℤ) = s + 1) (j : ℕ) :
+    Functions.ltZ.apply k (some (s - (j : ℤ))) = Functions.ltN.apply (some j) kK := by
+  subst hk hK; simp [Function2.apply, Functions.ltZ, Functions.ltN]; omega
+theorem gt_climb_step (hk : k = some (c - 1)) (hK : kK = some K) (hc : c + (K : ℤ) = s + 1) (j : ℕ) :
+    Value.not (Functions.ltZ.apply k (some (s - (j : ℤ)))) = Value.not (Functions.ltN.apply (some j) kK) := by
+  rw [gt_climb_base hk hK hc j]
+theorem le_climb_base (hk : k = some (c - 1)) (hK : kK = some K) (hc : c + (K : ℤ) = s + 1) (j : ℕ) :
+    Value.not (Functions.leZ.apply (some (s - (j : ℤ))) k) = Functions.ltN.apply (some j) kK := by
+  subst hk hK; simp [Function2.apply, Functions.leZ, Functions.ltN, Value.not]
+  by_cases h : j < K
+  · simp [h]; omega
+  · simp [h]; omega
+theorem le_climb_step (hk : k = some (c - 1)) (hK : kK = some K) (hc : c + (K : ℤ) = s + 1) (j : ℕ) :
+    Functions.leZ.apply (some (s - (j : ℤ))) k = Value.not (Functions.ltN.apply (some j) kK) := by
+  rw [← le_climb_base hk hK hc j]
+  subst hk; simp [Function2.apply, Functions.leZ, Value.not]
+theorem lt_climb_base (hk : k = some c) (hK : kK = some K) (hc : c + (K : ℤ) = s + 1) (j : ℕ) :
+    Value.not (Functions.ltZ.apply (some (s - (j : ℤ))) k) = Functions.ltN.apply (some j) kK := by
+  subst hk hK; simp [Function2.apply, Functions.ltZ, Functions.ltN, Value.not]
+  by_cases h : j < K
+  · have : ¬ (s - (j : ℤ) < c) := by omega
+    simp [h, this]
+  · have : s - (j : ℤ) < c := by omega
+    simp [h, this]
+theorem lt_climb_step (hk : k = some c) (hK : kK = some K) (hc : c + (K : ℤ) = s + 1) (j : ℕ) :
+    Functions.ltZ.apply (some (s - (j : ℤ))) k = Value.not (Functions.ltN.apply (some j) kK) := by
+  rw [← lt_climb_base hk hK hc j]
+  subst hk; simp [Function2.apply, Functions.ltZ, Value.not]
+
+/-- Below the ceiling, the test of the base row fails and that of the step
+row holds. -/
+theorem ge_climb_high (hk : k = some c) (hx : x < c) : Functions.leZ.apply k (some x) = some false := by
+  subst hk; simp [Function2.apply, Functions.leZ]; omega
+theorem ge_climb_high_not (hk : k = some c) (hx : x < c) : Value.not (Functions.leZ.apply k (some x)) = some true := by
+  rw [ge_climb_high hk hx]; rfl
+theorem gt_climb_high (hk : k = some (c - 1)) (hx : x < c) : Functions.ltZ.apply k (some x) = some false := by
+  subst hk; simp [Function2.apply, Functions.ltZ]; omega
+theorem gt_climb_high_not (hk : k = some (c - 1)) (hx : x < c) : Value.not (Functions.ltZ.apply k (some x)) = some true := by
+  rw [gt_climb_high hk hx]; rfl
+theorem le_climb_high (hk : k = some (c - 1)) (hx : x < c) : Functions.leZ.apply (some x) k = some true := by
+  subst hk; simp [Function2.apply, Functions.leZ]; omega
+theorem le_climb_high_not (hk : k = some (c - 1)) (hx : x < c) : Value.not (Functions.leZ.apply (some x) k) = some false := by
+  rw [le_climb_high hk hx]; rfl
+theorem lt_climb_high (hk : k = some c) (hx : x < c) : Functions.ltZ.apply (some x) k = some true := by
+  subst hk; simp [Function2.apply, Functions.ltZ, hx]
+theorem lt_climb_high_not (hk : k = some c) (hx : x < c) : Value.not (Functions.ltZ.apply (some x) k) = some false := by
+  rw [lt_climb_high hk hx]; rfl
+end
+
+#qsym_check_axioms shift_climb
+#qsym_check_axioms solve_climb
+#qsym_check_axioms previous_climb
+#qsym_check_axioms previous_climb_rev
+#qsym_check_axioms offset_climb
+#qsym_check_axioms climb_low
+#qsym_check_axioms climb_base
+#qsym_check_axioms climb_high
+#qsym_check_axioms ge_climb_base
+#qsym_check_axioms ge_climb_step
+#qsym_check_axioms gt_climb_base
+#qsym_check_axioms gt_climb_step
+#qsym_check_axioms le_climb_base
+#qsym_check_axioms le_climb_step
+#qsym_check_axioms lt_climb_base
+#qsym_check_axioms lt_climb_step
+#qsym_check_axioms ge_climb_high
+#qsym_check_axioms ge_climb_high_not
+#qsym_check_axioms gt_climb_high
+#qsym_check_axioms gt_climb_high_not
+#qsym_check_axioms le_climb_high
+#qsym_check_axioms le_climb_high_not
+#qsym_check_axioms lt_climb_high
+#qsym_check_axioms lt_climb_high_not
 #qsym_check_axioms shift
 #qsym_check_axioms solve
 #qsym_check_axioms previous

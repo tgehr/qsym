@@ -151,6 +151,12 @@ private Case[] cases(){
 		Case("LaggedThird","μ(f:ℤ→ℝ).λ(n:ℤ).if n<3 then n^2 else f(n-1)+2*f(n-3)","λ(n:ℤ). [3≤n]·(get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((2:ℝ),(0:ℝ),(1:ℝ)))^(floorN(n)))@((0:ℝ),(1:ℝ),(4:ℝ))),0))+[n≤2]·n^2"),
 		Case("LaggedAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then 2*f(n-2) else 1","λ(n:ℤ). [1≤n]·((-1/4·sqrt(2)+1/2)·(-sqrt(2))^floorN(n+1)+(1/4·sqrt(2)+1/2)·sqrt(2)^floorN(n+1))+[n≤0]"),
 		Case("LaggedRational","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-1 then 1 else f(n-2)/2+f(n-1)","λ(n:ℤ). [n≤-1]+[0≤n]·(get((((((0:ℚ),(1:ℚ),(0:ℚ)),(1/2,(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(1:ℚ)))^(floorN(n+2)))@((1:ℚ),(1:ℚ),(1:ℚ))),0))"),
+		// Up by up to K steps to a ceiling c, from s = c+K-1 down.
+		Case("LaggedClimbStride","μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+2)+1","λ(n:ℤ). ([5≤n]+[n≤4]·(1/4·(-1)^floorN(-n+6)+1/2·floorN(-n+6)+3/4):ℝ)"),
+		Case("LaggedClimbFibonacci","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥3 then 1 else f(n+1)+f(n+2)","λ(n:ℤ). [n≤2]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(-n+4)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(-n+4))+[3≤n]"),
+		Case("LaggedClimbLess","μ(f:ℤ→ℝ).λ(n:ℤ).if n<0 then f(n+2)*2 else n","λ(n:ℤ). [n≤-1]·(1/2·(-sqrt(2))^floorN(-n+1)+1/2·sqrt(2)^floorN(-n+1))+[0≤n]·n"),
+		Case("LaggedClimbAbove","μ(f:ℤ→ℚ).λ(n:ℤ).if 2<n then 1 else f(n+1)/2+f(n+3)","λ(n:ℤ). [3≤n]+[n≤2]·(get((((((0:ℚ),(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(1:ℚ)),((1:ℚ),(0:ℚ),1/2))^(floorN(-n+5)))@((1:ℚ),(1:ℚ),(1:ℚ))),0))"),
+		Case("LaggedClimbInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤-1 then f(n+1)+f(n+2) else n+1","λ(n:ℤ). [n≤-1]·floor((-1/2·sqrt(5)+1/2)^floorN(-n+1)+(1/2·sqrt(5)+1/2)^floorN(-n+1))+[0≤n]·(n+1)"),
 		// A recursion on ℤ that climbs by one to a ceiling c is its base row from
 		// c up, and below c the recursion on ℕ with the same rows read at c-n.
 		Case("ClimbCount","μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+1)+1","λ(n:ℤ). ([5≤n]+[n≤4]·(floorN(-n+5)+1):ℝ)"),
@@ -327,12 +333,11 @@ private void run(string directory=""){
 }
 unittest{
 	run();
-	// On ℤ, a recursion on ℕ that stays open and a climb by two keep their
-	// fixed points.
+	// A recursion on ℕ that steps by two from a single base value, and one on
+	// ℤ whose recursion on ℕ stays open, keep their fixed points.
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
-		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-1)^2+1",
-		"μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+2)+1"]){
+		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-1)^2+1"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence was replaced");
 	}
