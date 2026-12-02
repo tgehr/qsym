@@ -115,6 +115,11 @@ private Case[] cases(){
 		// Parameters in the arithmetic around the call and at the start.
 		Case("BoundDrift","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+2*p-p","λ(p:ℝ). λ(n:ℕ). p·n"),
 		Case("BoundStart","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then p else f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·n+p"),
+		// The previous value raised to a power, read once or as a product.
+		Case("Squaring","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)^2","λ(n:ℕ). (3^(2^n):ℝ)"),
+		Case("SquaringProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*f(n sub 1)","λ(n:ℕ). (3^(2^n):ℝ)"),
+		Case("SquaringRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1/2 else f(n sub 1)^2","λ(n:ℕ). (1/2)^(2^n)"),
+		Case("BoundCubing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then c else f(n sub 1)^3","λ(c:ℝ). λ(n:ℕ). c^(3^n)"),
 		Case("BoundLateStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then c else f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [n≤1]·c+[2≤n]·(c+n-2)"),
 		Case("BoundTwoParameters","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else f(n sub 1)+b","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). b·n+a"),
 		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),
@@ -135,6 +140,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
 		if(c.name.indexOf("Refined")==0&&c.name!="RefinedOutside") enforce(proof.indexOf("Recursion.fixed_guard")>=0,c.name~" missing guard proof");
 		if(c.name.indexOf("Bound")==0&&c.name!="BoundAtFive") enforce(proof.indexOf(".lamOpened")>=0,c.name~" missing opened parameter");
+		if(c.name.indexOf("Squaring")==0||c.name=="BoundCubing") enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing power proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,cases()[0].source);
