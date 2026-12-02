@@ -143,6 +143,14 @@ private Case[] cases(){
 		Case("CountdownAtFive","(μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+1)(5)","5"),
 		Case("CountdownFactored","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else (if n=3 then f(n-1) else f(n-1)+1)","λ(n:ℤ). ([1≤n]·(floorN(min(floorN(n),2))+floorN(floorN(n)-3)):ℝ)"),
 		Case("CountdownSum","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+(∑(k:ℕ). [k<3]·(k+n))","λ(n:ℤ). ([1≤n]·(floorN(n)·(3/2·floorN(n)+9/2)):ℝ)"),
+		// Down by up to K steps, from s = c-K+1 the recursion on ℕ whose first K
+		// values are base rows.
+		Case("LaggedStride","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-2)+1","λ(n:ℤ). ([n≤0]+[1≤n]·(1/4·(-1)^floorN(n+1)+1/2·floorN(n+1)+3/4):ℝ)"),
+		Case("LaggedFibonacci","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤1 then 1 else f(n-1)+f(n-2)","λ(n:ℤ). [2≤n]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n))+[n≤1]"),
+		Case("LaggedFibonacciInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤1 then n else f(n-1)+f(n-2)","λ(n:ℤ). [n≤1]·n+[2≤n]·floor(-1/5·(-1/2·sqrt(5)+1/2)^floorN(n)·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^floorN(n)·sqrt(5))"),
+		Case("LaggedThird","μ(f:ℤ→ℝ).λ(n:ℤ).if n<3 then n^2 else f(n-1)+2*f(n-3)","λ(n:ℤ). [3≤n]·(get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((2:ℝ),(0:ℝ),(1:ℝ)))^(floorN(n)))@((0:ℝ),(1:ℝ),(4:ℝ))),0))+[n≤2]·n^2"),
+		Case("LaggedAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then 2*f(n-2) else 1","λ(n:ℤ). [1≤n]·((-1/4·sqrt(2)+1/2)·(-sqrt(2))^floorN(n+1)+(1/4·sqrt(2)+1/2)·sqrt(2)^floorN(n+1))+[n≤0]"),
+		Case("LaggedRational","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-1 then 1 else f(n-2)/2+f(n-1)","λ(n:ℤ). [n≤-1]+[0≤n]·(get((((((0:ℚ),(1:ℚ),(0:ℚ)),(1/2,(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(1:ℚ)))^(floorN(n+2)))@((1:ℚ),(1:ℚ),(1:ℚ))),0))"),
 		// A recursion on ℤ that climbs by one to a ceiling c is its base row from
 		// c up, and below c the recursion on ℕ with the same rows read at c-n.
 		Case("ClimbCount","μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+1)+1","λ(n:ℤ). ([5≤n]+[n≤4]·(floorN(-n+5)+1):ℝ)"),
@@ -304,6 +312,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Squaring")==0||c.name=="BoundCubing") enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing power proof");
 		if(c.name.indexOf("Countdown")==0&&c.name!="CountdownAtFive") enforce(proof.indexOf("IntegerCountdown.solve")>=0,c.name~" missing countdown proof");
 		if(c.name.indexOf("Climb")==0) enforce(proof.indexOf("IntegerClimb.solve")>=0,c.name~" missing climb proof");
+		if(c.name.indexOf("Lagged")==0) enforce(proof.indexOf("IntegerOrder.solve")>=0,c.name~" missing lagged countdown proof");
 		if(c.name.indexOf("Factored")==0) enforce(proof.indexOf("StepFactor.same")>=0,c.name~" missing factored proof");
 		if(c.name.indexOf("FactoredProduct")==0) enforce(proof.indexOf("StepFactor.mfactor")>=0,c.name~" missing factored product proof");
 		if(c.name.indexOf("FactoredPowers")==0) enforce(proof.indexOf("StepFactor.powers")>=0||proof.indexOf("StepFactor.choice")>=0,c.name~" missing powers proof");
@@ -318,12 +327,11 @@ private void run(string directory=""){
 }
 unittest{
 	run();
-	// On ℤ, a recursion on ℕ that stays open and steps by two keep their
+	// On ℤ, a recursion on ℕ that stays open and a climb by two keep their
 	// fixed points.
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
 		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-1)^2+1",
-		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-2)+1",
 		"μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+2)+1"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence was replaced");
@@ -359,7 +367,7 @@ unittest{
 		enforce(direct==closed,c.name~" at "~b~", "~to!string(n)~": "~direct~" vs "~closed);
 	}
 	// On ℤ, below the threshold and above it.
-	foreach(c;cases()) if((c.name.indexOf("Countdown")==0||c.name.indexOf("Climb")==0)&&c.name!="CountdownParameter"&&c.name!="CountdownAtFive"&&c.name!="ClimbParameter") foreach(n;-4..12){
+	foreach(c;cases()) if((c.name.indexOf("Countdown")==0||c.name.indexOf("Climb")==0||c.name.indexOf("Lagged")==0)&&c.name!="CountdownParameter"&&c.name!="CountdownAtFive"&&c.name!="ClimbParameter") foreach(n;-4..12){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));

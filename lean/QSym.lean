@@ -167,6 +167,7 @@ import QSym.Indicator
 import QSym.NaturalLift
 import QSym.IntegerCountdown
 import QSym.IntegerClimb
+import QSym.IntegerOrder
 import QSym.StepFactor
 import QSym.ExponentialSplit
 
