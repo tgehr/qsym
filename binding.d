@@ -9602,7 +9602,20 @@ final class Bindings{
 	// only, through operations, masks and conditionals. A climb by one to a
 	// ceiling c is the same down from c: from c up it selects the base row,
 	// and below c a row that reads the recursion at the successor only.
-	private struct Countdown{ uint test,literal,baseMask,stepMask,base,step; bool stepFirst,strict,stateLeft,climb; long limit; }
+	private struct Countdown{ uint test,literal,baseMask,stepMask,base,step; bool stepFirst,strict,stateLeft,climb; long limit; uint order=1; }
+	// The lag k≥1 of a call at n-k, as the parser writes it.
+	private bool countdownLag(uint id,out ulong k){
+		auto q=nodes[id]; if(q.op!=BoundOp.scalar) return false;
+		auto t=arena.at(q.data);
+		bool negative(Term x,bool negated){
+			if(!arena.isNumber(x)) return false; auto v=arena.number(x); if(!v.im.zero||!v.re.integral||!v.re.small) return false;
+			auto r=negated?-v.re.integer:v.re.integer; if(r<1||r>8) return false; k=cast(ulong)r; return true;
+		}
+		if(arena.isNumber(t)) return negative(t,true);
+		auto v=arena.view(t); if(v.op!=Op.builtin||v.value!=Builtin.mulZ) return false;
+		auto x=arena.viewChild(t,0);
+		return arena.isNumber(x)&&arena.number(x).im.zero&&(arena.number(x).re+Rational(1)).zero&&negative(arena.viewChild(t,1),false);
+	}
 	private bool countdownMinusOne(uint id){
 		auto q=nodes[id]; if(q.op!=BoundOp.scalar) return false;
 		auto t=arena.at(q.data);
@@ -9639,7 +9652,12 @@ final class Bindings{
 			auto r=nodes[id]; if(r.op!=BoundOp.scalar||!arena.isNumber(arena.at(r.data))) return false;
 			auto w=arena.number(arena.at(r.data)); return w.im.zero&&w.re.one;
 		}
-		bool amount(uint id){ return climb?one(id):countdownMinusOne(id); }
+		// A climb steps by one, a countdown by up to eight.
+		bool amount(uint id){
+			if(climb) return one(id);
+			ulong k; if(!countdownLag(id,k)) return false;
+			if(k>d.order) d.order=cast(uint)k; return true;
+		}
 		bool previous(uint id){
 			auto a=nodes[id]; if(a.op!=BoundOp.primitive||a.b==uint.max) return false;
 			auto o=arena.view(arena.at(a.data)); if(o.op!=Op.builtin||o.value!=Builtin.addZ) return false;
@@ -9669,24 +9687,32 @@ final class Bindings{
 		Term integer(long v){ return arena.number(Number(v),Sort.integer); }
 		auto zero=integer(0),one=arena.natural_(1),add=arena.call(Builtin.addZ,[zero,zero]),times=climb?arena.call(Builtin.mulZ,[zero,zero]):Term.init;
 		auto inner=push(push(context(t),calls),naturals);
-		auto limit=scalar(inner,integer(d.limit)),cast_=primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[variable(inner,0)]);
+		// A countdown by up to K steps starts K-1 below the threshold, where its
+		// first K values are base rows.
+		auto start=d.limit-cast(long)d.order+1;
+		auto limit=scalar(inner,integer(start)),cast_=primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[variable(inner,0)]);
 		auto index=primitive(add,[limit,climb?primitive(times,[scalar(inner,integer(-1)),cast_]):cast_]);
 		BoundTerm[] values=[index,lambda(bottom(push(inner,integers),value))];
 		foreach(i;2..contexts[inner.index].length) values~=variable(inner,cast(uint)i);
-		auto down=primitive(arena.call(Builtin.subN,[one,one]),[variable(inner,0),scalar(inner,one)]);
+		auto previous=primitive(arena.call(Builtin.subN,[one,one]),[variable(inner,0),scalar(inner,one)]);
+		BoundTerm down(ulong k){ return k==1?previous:primitive(arena.call(Builtin.subN,[one,one]),[variable(inner,0),scalar(inner,arena.natural_(k))]); }
 		BoundTerm row(uint id){
 			if(!depends(at(id),1)) return substitute(at(id),inner,values);
-			auto q=nodes[id];
-			if(q.op==BoundOp.apply) return apply(variable(inner,1),down);
+			auto q=nodes[id]; ulong k=1;
+			if(q.op==BoundOp.apply){
+				auto arg=nodes[q.b]; if(!climb) countdownLag(nodes[arg.a].op==BoundOp.variable?arg.b:arg.a,k);
+				return apply(variable(inner,1),down(k));
+			}
 			if(q.op==BoundOp.conditional) return conditional(row(q.a),row(q.b),row(q.c));
 			BoundTerm[] children=[row(q.a)]; if(q.b!=uint.max) children~=row(q.b);
 			return primitive(arena.at(q.data),children);
 		}
 		// Read at c±m, the tests of the threshold are tests of m=0, as the
 		// solvers on ℕ take them: ¬(m≠0) for the base row and its negation for
-		// the step row.
+		// the step row. Of order K, they are tests of m<K.
 		auto bm=nodes[d.baseMask],sm=nodes[d.stepMask],negation=arena.at(nodes[primitiveOp(bm.a,Op.not_)?bm.a:sm.a].data);
-		auto zeroTest=primitive(negation,[primitive(arena.call(Builtin.nonzeroZ,[zero]),[cast_])]);
+		auto zeroTest=d.order>1?primitive(arena.call(Builtin.ltN,[one,one]),[variable(inner,0),scalar(inner,arena.natural_(d.order))]):
+			primitive(negation,[primitive(arena.call(Builtin.nonzeroZ,[zero]),[cast_])]);
 		auto baseRow=primitive(arena.at(bm.data),[zeroTest,substitute(at(bm.b),inner,values)]);
 		auto stepRow=primitive(arena.at(sm.data),[primitive(negation,[zeroTest]),row(sm.b)]);
 		auto rows=primitive(arena.at(nodes[body].data),d.stepFirst?[stepRow,baseRow]:[baseRow,stepRow]);
@@ -9700,7 +9726,7 @@ final class Bindings{
 		foreach(i;2..contexts[target.index].length) same~=variable(target,cast(uint)i);
 		BoundTerm keep(uint id){ return substitute(at(id),target,same); }
 		auto shifted=climb?primitive(add,[scalar(target,integer(d.limit)),primitive(times,[scalar(target,integer(-1)),variable(target,0)])]):
-			primitive(add,[variable(target,0),scalar(target,integer(-d.limit))]);
+			primitive(add,[variable(target,0),scalar(target,integer(-start))]);
 		auto rational=primitive(arena.call(Builtin.castZQ,[zero]),[shifted]);
 		auto offset=primitive(arena.call(Builtin.floorN,[arena.real_(0)]),[primitive(arena.call(Builtin.castQR,[arena.number(Number(0),Sort.rational)]),[rational])]);
 		auto step=nodes[d.stepMask],read=primitive(arena.at(step.data),[keep(step.a),apply(variable(target,1),offset)]),kept=keep(d.baseMask);
@@ -25239,6 +25265,49 @@ final class Bindings{
 						}
 					}
 					auto S=nodes[d.stepMask].a,moved="(Indicator.moved "~name(S)~" ξ _ _ _)",kept="(Indicator.moved "~name(d.baseMask)~" ξ _ _ _)",rev=d.stepFirst?"_rev":"";
+					if(d.order>1){
+						// Of order K, from s = c-K+1: the first K values of the
+						// recursion on ℕ are base rows read at s+j, j<K, with the step
+						// row off, and above them its step row reads the K values
+						// before, as the recursion on ℤ does at s+m+K.
+						auto K=to!string(d.order),sv="("~to!string(d.limit-cast(long)d.order+1)~" : ℤ)";
+						auto qb=nodes[nodes[nodes[i].a].a],qbase=nodes[d.stepFirst?qb.b:qb.a];
+						auto klit="(n"~to!string(nodes[nodes[qbase.a].b].data)~".eval ξ)",named="(k := "~literal~") (s := "~sv~") (c := "~c~") (K := "~K~")";
+						string testK(bool base,string j){ return "(IntegerOrder."~kind~(base?"_base":"_step")~" "~named~" (kK := "~klit~") rfl rfl rfl ("~j~" : ℕ))"; }
+						string offK(string hx){ return "(IntegerOrder."~kind~"_low "~named~" rfl rfl "~hx~")"; }
+						string onK(bool base){ return "(IntegerOrder."~kind~"_high"~(d.stateLeft!=base?"_not":"")~" "~named~" rfl rfl (IntegerOrder.high_le "~sv~" m "~K~"))"; }
+						string leafK(uint q,string j){ return "(IntegerCountdown.leaf "~name(q)~" "~idx~" ξ (some ("~j~" : ℕ)) _ ρ (IntegerCountdown.index "~sv~" "~j~" rfl))"; }
+						string rowsK(uint p,bool start){
+							auto z=nodes[p],j=start?"j":"(m + "~K~")";
+							if(p==d.baseMask) return "(IntegerCountdown.constant (congrArg₂ Value.mask "~testK(true,j)~" "~leafK(z.b,j)~"))";
+							if(p==d.stepMask) return start?
+								"(IntegerCountdown.branch_off (IntegerCountdown.constant "~testK(false,j)~") "~offK("(IntegerOrder.base_lt "~sv~" j "~K~" hj)")~" rfl)":
+								"(IntegerCountdown.branch (IntegerCountdown.constant "~testK(false,j)~") "~rowsK(z.b,start)~" rfl)";
+							if(!depends(at(p),1)) return "(IntegerCountdown.constant "~leafK(p,j)~")";
+							if(z.op==BoundOp.apply){
+								auto arg=nodes[z.b]; bool left=nodes[arg.a].op==BoundOp.variable; ulong lag; auto amount=left?arg.b:arg.a;
+								enforce(countdownLag(amount,lag),"missing lag");
+								auto dd=to!string(lag),le="(of_decide_eq_true rfl : "~dd~" ≤ "~K~")",value=arena.isNumber(arena.at(nodes[amount].data))?"rfl":"(IntegerOrder.minus "~dd~")";
+								return "(IntegerCountdown.call (IntegerOrder.previous"~(left?"":"_rev")~" "~sv~" m "~K~" "~dd~" "~le~" "~value~") (IntegerOrder.pred m "~K~" "~dd~" "~le~" rfl) "~
+									"(hg _ (IntegerOrder.below m "~K~" "~dd~" (of_decide_eq_true rfl) "~le~")))";
+							}
+							if(z.op==BoundOp.conditional) return "(IntegerCountdown.branch "~rowsK(z.a,start)~" "~rowsK(z.b,start)~" "~rowsK(z.c,start)~")";
+							auto op=arena.view(arena.at(z.data)).op;
+							if(op==Op.mask||op==Op.and_) return "(IntegerCountdown.branch "~rowsK(z.a,start)~" "~rowsK(z.b,start)~" rfl)";
+							if(op==Op.or_) return "(IntegerCountdown.branch "~rowsK(z.a,start)~" rfl "~rowsK(z.b,start)~")";
+							return z.b==uint.max?"(IntegerCountdown.unary "~rowsK(z.a,start)~")":"(IntegerCountdown.binary "~rowsK(z.a,start)~" "~rowsK(z.b,start)~")";
+						}
+						auto lowK="(fun g x hx => Eq.trans ("~programProof(body)~").symm (IntegerCountdown.low"~rev~" "~add~" "~kept~".symm "~offK("hx")~" (Eq.trans "~moved~" "~offK("hx")~")))";
+						auto highK="(fun m => IntegerCountdown.high"~rev~" "~add~" "~zero(!d.stepFirst)~" "~kept~" "~onK(true)~" (Eq.trans "~moved~" "~onK(false)~") (IntegerOrder.offset "~sv~" m "~K~" rfl))";
+						string targetK(string g){
+							return "(fun (x : ("~state~" : Binding.Ty).denote) => "~name(row)~".eval ξ (Binding.Env.cons (a := "~state~") (some x) (Binding.Env.cons (a := "~gty~") (some "~g~") ρ)))";
+						}
+						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~args~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n"~
+							"  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (IntegerOrder.solve (rec"~pid~full~") (rec"~to!string(i)~full~") "~sv~" "~K~"\n    "~
+							targetK("(FixedPoint.value (rec"~to!string(i)~full~").functional)")~"\n    (fun g g' j hj => "~rowsK(body,true)~")\n    (fun g g' m hg => "~rowsK(body,false)~")\n    "~
+							lowK~"\n    "~highK~"))\n    (congrArg (fun o => o.bind (fun G => some "~targetK("G")~")) (fixed"~to!string(i)~full~")).symm)\n";
+						continue;
+					}
 					auto low="(fun g x hx => Eq.trans ("~programProof(body)~").symm (IntegerCountdown.low"~rev~" "~add~" "~kept~".symm "~off("x","hx")~" (Eq.trans "~moved~" "~off("x","hx")~")))";
 					auto high="(fun m => IntegerCountdown.high"~rev~" "~add~" "~zero(!d.stepFirst)~" "~kept~" "~on(true)~" (Eq.trans "~moved~" "~on(false)~") ("~ns~".offset "~c~" m rfl"~minus~"))";
 					string target(string g){
