@@ -8528,7 +8528,13 @@ final class Bindings{
 		return output;
 	}
 	private bool recurrenceConstant(Term t){
-		auto q=arena.view(t); if(arena.isNumber(t)||q.op==Op.variable) return true;
+		auto q=arena.view(t); if(arena.isNumber(t)||q.op==Op.variable||q.op==Op.boolLit) return true;
+		// A choice by tests of parameters, as from a Boolean parameter: its
+		// masks and the connectives of its tests.
+		if(q.op==Op.mask||q.op==Op.not_||q.op==Op.and_||q.op==Op.or_){
+			foreach(i;0..q.arity) if(!recurrenceConstant(arena.viewChild(t,i))) return false;
+			return true;
+		}
 		// The inverse of a nonzero real or rational literal, as from a division
 		// by it.
 		if(q.op==Op.inv||q.op==Op.builtin&&q.value==Builtin.invQ){
@@ -24628,6 +24634,13 @@ final class Bindings{
 								else{ auto y=total(arena.viewChild(t,1)); v.value="("~f~".value "~x.value~" "~y.value~")"; v.proof="Eq.trans (congrArg₂ "~op~" "~x.proof~" "~y.proof~") (AffineRecurrence.apply2_some "~f~" "~x.value~" "~y.value~" True.intro)"; }
 							}else if(q.op==Op.add||q.op==Op.mul){
 								auto y=total(arena.viewChild(t,1)); v.value="("~x.value~(q.op==Op.add?" + ":" * ")~y.value~")"; v.proof="congrArg₂ "~op~" "~x.proof~" "~y.proof;
+							}else if(q.op==Op.mask||q.op==Op.and_||q.op==Op.or_){
+								auto y=total(arena.viewChild(t,1));
+								auto law=q.op==Op.mask?"mask_some":q.op==Op.and_?"and_some":"or_some";
+								v.value=q.op==Op.mask?"(cond "~x.value~" "~y.value~" 0)":"("~x.value~(q.op==Op.and_?" && ":" || ")~y.value~")";
+								v.proof="Eq.trans (congrArg₂ "~op~" "~x.proof~" "~y.proof~") (Distribution."~law~" "~x.value~" "~y.value~")";
+							}else if(q.op==Op.not_){
+								v.value="(!"~x.value~")"; v.proof="congrArg "~op~" "~x.proof;
 							}else if(q.op==Op.inv){
 								auto r=arena.number(arena.viewChild(t,0)).re;
 								auto nonzero="(show "~x.value~" ≠ 0 from Rat.cast_ne_zero.mpr (of_decide_eq_true rfl : ("~SourceCertificates.q(r)~") ≠ 0))";

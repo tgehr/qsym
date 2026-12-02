@@ -126,6 +126,11 @@ private Case[] cases(){
 		Case("BoundGeometricForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+c^n","λ(c:ℝ). λ(n:ℕ). [c≠1]·(c·(c-1)⁻¹·c^n-c·(c-1)⁻¹)+[c=1]·n+1"),
 		Case("BoundLateStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then c else f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [n≤1]·c+[2≤n]·(c+n-2)"),
 		Case("BoundTwoParameters","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else f(n sub 1)+b","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). b·n+a"),
+		// Constants that choose by Boolean parameters.
+		Case("BoundChoiceStart","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if b then 1 else 2) else 2*f(n sub 1)","λ(b:𝔹). λ(n:ℕ). ([b]+[¬b]·2)·2^n"),
+		Case("BoundChoiceRatio","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then 2 else 3)*f(n sub 1)","λ(b:𝔹). λ(n:ℕ). (([b]·2+[¬b]·3:ℕ)^n:ℝ)"),
+		Case("ChoiceNatural","λ(b:𝔹).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then (if b then 1 else 2) else f(n sub 1)+3","λ(b:𝔹). λ(n:ℕ). [b]+[¬b]·2+3·n"),
+		Case("BoundChoiceConjunction","λ(b:𝔹).λ(c:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if b∧c then 1 else 0) else f(n sub 1)+1","λ(b:𝔹). λ(c:𝔹). λ(n:ℕ). (n+[b∧c]:ℝ)"),
 		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),
 		Case("AppliedTerm","λ(u:ℝ).(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(2*u)","λ(u:ℝ). λ(n:ℕ). get(((((2·u+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)")
 	];
