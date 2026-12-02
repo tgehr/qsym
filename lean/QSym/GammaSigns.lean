@@ -6,7 +6,9 @@ defined it is not zero, and one step of its functional equation takes it down
 by one, at the cast of a natural number plus an offset above one or at any
 value above one. The statements are those of the fact `real_gamma_nonzero`,
 the rule `real_gamma_shift` and the lemma `real_gamma_step`, as the rule
-compiler writes them.
+compiler writes them. At a positive literal, or at the cast of a natural
+number plus one, it is defined, which identities of fractions take as an
+opaque atom.
 -/
 
 namespace QSym.Value
@@ -75,6 +77,39 @@ theorem refines_gamma_shift (v_n : Option (Ty.denote .natural)) (v_q : Option (T
         rw [hw]; ring
       rw [e, Real.Gamma_add_one (ne_of_gt h1)]
       rw [← e]
+
+private theorem gamma_defined_shift (n : ℕ) (q : ℝ) (hq : 0 < q) :
+    Defined (Functions.gammaR.apply (some ((n : ℝ) + q))) := by
+  have hn : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+  exact ⟨_, gamma_some (by linarith)⟩
+
+/-- The Gamma function at a positive literal, or at the cast of a natural
+number plus a positive literal either way round, is defined: an opaque atom of
+identities of fractions. The sign of the literal, an integer or a fraction, is
+a decidable fact, so certificates state it without tactics. -/
+theorem gamma_defined_int (z : ℤ) (hz : 0 < z) : Defined (Functions.gammaR.apply (some (z : ℝ))) :=
+  ⟨_, gamma_some (Int.cast_pos.mpr hz)⟩
+
+theorem gamma_defined_rat (q : ℚ) (hq : 0 < q) : Defined (Functions.gammaR.apply (some (q : ℝ))) :=
+  ⟨_, gamma_some (Rat.cast_pos.mpr hq)⟩
+
+theorem gamma_defined_cast_add_int (n : ℕ) (z : ℤ) (hz : 0 < z) :
+    Defined (Functions.gammaR.apply (add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some n)))) (some (z : ℝ)))) := by
+  rw [cast_some]; exact gamma_defined_shift n _ (Int.cast_pos.mpr hz)
+
+theorem gamma_defined_cast_add_rat (n : ℕ) (q : ℚ) (hq : 0 < q) :
+    Defined (Functions.gammaR.apply (add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some n)))) (some (q : ℝ)))) := by
+  rw [cast_some]; exact gamma_defined_shift n _ (Rat.cast_pos.mpr hq)
+
+theorem gamma_defined_add_cast_int (n : ℕ) (z : ℤ) (hz : 0 < z) :
+    Defined (Functions.gammaR.apply (add (some (z : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some n)))))) := by
+  rw [cast_some, show add (some (z : ℝ)) (some (n : ℝ)) = some ((n : ℝ) + z) from by simp [add, add_comm]]
+  exact gamma_defined_shift n _ (Int.cast_pos.mpr hz)
+
+theorem gamma_defined_add_cast_rat (n : ℕ) (q : ℚ) (hq : 0 < q) :
+    Defined (Functions.gammaR.apply (add (some (q : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some n)))))) := by
+  rw [cast_some, show add (some (q : ℝ)) (some (n : ℝ)) = some ((n : ℝ) + q) from by simp [add, add_comm]]
+  exact gamma_defined_shift n _ (Rat.cast_pos.mpr hq)
 
 /-- One step of the functional equation of Gamma at a value above one:
 `Γ(x) = y·Γ(y)` where `x = y+1` and `y > 0` is defined. The statement is that of the

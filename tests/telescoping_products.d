@@ -7,6 +7,7 @@ import std.path:buildPath;
 import std.stdio:writeln;
 import std.string:indexOf;
 import std.numeric:gcd;
+import std.algorithm:canFind;
 @safe:
 // First-order products f(n)=R(n)·f(n-1) from f(0), for a rational function R
 // whose roots above and below pair off at integer distances: each pair
@@ -59,10 +60,21 @@ private Case[] cases(){ return [
  Case("TelescopingOverProduct","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(f(n sub 1)+1)/n","ℚ",[1,1],[0,1],0,[1,1],true,"",[1],[0,1]),
  // Unsupported: a forcing whose quotient by the product is harmonic.
  Case("HarmonicForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)/n)*f(n sub 1)+1","ℝ",[1,1],[0,1],1,[1,1],false,"",[1],[1]),
- // Unsupported: unpaired roots (a factorial, Wallis' product), and a
- // product that vanishes beyond its start, whose candidate has poles.
- Case("Factorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)","ℝ",[0,1],[1],1,[1,1],false),
- Case("Wallis","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((2*n-1)/(2*n))*f(n sub 1)","ℝ",[-1,2],[0,2],1,[1,1],false),
+ // Roots that do not pair are ratios of Gamma functions in ℝ: the
+ // product of k-r for k=1…n is Γ(n+1-r)/Γ(1-r) for each root r below one.
+ // A factorial, Wallis' product as it is written either way, a shifted
+ // factorial, the Catalan numbers, a quotient of two such products, and
+ // the weights of a Poisson law, here at a rate of two.
+ Case("Factorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)","ℝ",[0,1],[1],1),
+ Case("Wallis","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((2*n-1)/(2*n))*f(n sub 1)","ℝ",[-1,2],[0,2],1),
+ Case("WallisDifference","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1-1/(2*n))*f(n sub 1)","ℝ",[-1,2],[0,2],1),
+ Case("ShiftedFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)","ℝ",[2,1],[1],2),
+ Case("Catalan","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(4*n-2)/(n+1)","ℝ",[-2,4],[1,1],1),
+ Case("GammaQuotient","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (n+1/2)*f(n sub 1)/(n+3)","ℝ",[1,2],[6,2],1),
+ Case("PoissonWeights","λ(l:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*l/n","ℝ",[1],[0,1],1,[2,1],true,"2"),
+ // Unsupported: Gamma functions in other sorts, and a product that
+ // vanishes beyond its start, whose candidate has poles.
+ Case("FactorialRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)","ℚ",[0,1],[1],1,[1,1],false),
  Case("Vanishing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n-2)/(n+1))*f(n sub 1)","ℝ",[-2,1],[1,1],1,[1,1],false),
 ]; }
 private long at(long[] p,long n){ long r=0; foreach_reverse(c;p) r=r*n+c; return r; }
@@ -90,6 +102,11 @@ int main(string[] args){
   enforce((text.indexOf("μ(")<0)==c.closed,c.name~" closed form");
   auto proof=s.exportCertificate(owner.arena,r);
   enforce((proof.indexOf("ProductRecurrence.solve_tail")>=0)==c.closed,c.name~" product proof");
+  // A ratio of Gamma functions reaches the successor one step along each.
+  bool gamma=["Factorial","Wallis","WallisDifference","ShiftedFactorial","Catalan","GammaQuotient","PoissonWeights"].canFind(c.name);
+  enforce((proof.indexOf("Generated.r_real_gamma_shift")>=0)==gamma,c.name~" Gamma step");
+  // Certificates take no tactics: the signs of literals are decided.
+  enforce(proof.indexOf("(by ")<0&&proof.indexOf(":= by")<0&&proof.indexOf("sorry")<0,c.name~" tactic-free proof");
   auto again=s.run(owner.arena,text);
   enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto plainOwner=Session.open(); FunctionSyntax plain;

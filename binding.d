@@ -3,7 +3,7 @@ import qsym.ir;
 import qsym.algebra_proof:totalScalarParameter,scalarDefinedStep;
 import qsym.integration:IntegralBounds,integralBounds,integralCutPoints,integralAffine,removeIntegralNullGuards;
 import qsym.summation:sumAntidifference,sumAbelAntidifference,SumPrimitive;
-import qsym.rational_identity:rationalIdentityZero;
+import qsym.rational_identity:rationalIdentityZero,gammaShiftAtom;
 import qsym.polynomial:polynomialAntidifference,polynomialZero,rationalAffineSquare,rationalQuadraticInverse;
 import qsym.types:TypeId,TypeKind,TypePool,Dimension;
 import qsym.number:Number,BigInt;
@@ -8822,12 +8822,20 @@ final class Bindings{
 		// modulo the integers; in sorted order the pairs leave the fewest
 		// factors. Up to its value at zero, a pair with a-b=d>0 telescopes
 		// to 1/((n-a+1)⋯(n-a+d)) and one with d<0 to (n-a)⋯(n-a+d+1).
-		Rational[] upper,lower; auto taken=new bool[bottoms.length],seen=new bool[tops.length];
+		// A class whose roots do not pair, above or below, is a ratio of
+		// Gamma functions instead: the product of k-r for k=1…n is
+		// Γ(n+1-r)/Γ(1-r). In ℝ, without a forcing, and where every such
+		// root is below one, so that Γ stays positive at each index.
+		Rational[] upper,lower,gammaAbove,gammaBelow; auto taken=new bool[bottoms.length],seen=new bool[tops.length];
+		bool gamma=sort==Sort.real_&&forcingTerm==Term.init;
 		foreach(i,a;tops) if(!seen[i]){
 			Rational[] xs,ys;
 			foreach(k,c;tops) if(!seen[k]&&(c-a).integral){ xs~=c; seen[k]=true; }
 			foreach(k,c;bottoms) if(!taken[k]&&(c-a).integral){ ys~=c; taken[k]=true; }
-			if(xs.length!=ys.length) return BoundTerm.init;
+			if(xs.length!=ys.length){
+				if(!gamma) return BoundTerm.init;
+				gammaAbove~=xs; gammaBelow~=ys; continue;
+			}
 			sortRange(xs); sortRange(ys);
 			foreach(k;0..xs.length){
 				auto gap=xs[k]-ys[k]; if(!gap.small||gap.integer>16||gap.integer< -16) return BoundTerm.init;
@@ -8835,17 +8843,33 @@ final class Bindings{
 				foreach(s;0..-gap.integer) upper~=xs[k]+Rational(s);
 			}
 		}
-		foreach(k;taken) if(!k) return BoundTerm.init;
-		if(upper.length+lower.length>16) return BoundTerm.init;
+		foreach(k,paired;taken) if(!paired){ if(!gamma) return BoundTerm.init; gammaBelow~=bottoms[k]; }
+		foreach(r;gammaAbove~gammaBelow) if(r>=Rational(1)||r<Rational(-14)) return BoundTerm.init;
+		if(upper.length+lower.length>16||gammaAbove.length+gammaBelow.length>8) return BoundTerm.init;
+		// Γ(n+s)/Γ(s) for s=f+m, 0<f≤1, is (n+f)⋯(n+f+m-1)/(f⋯(f+m-1)) times
+		// Γ(n+f)/Γ(f): the linear factors stay factors, and the Gamma
+		// function at the successor is one step along from that at n.
+		Rational[] gammaUpper;
+		void split(ref Rational[] roots,ref Rational[] factors){
+			foreach(ref r;roots){
+				auto f=Rational(1)-r; uint m;
+				while(f>Rational(1)){ f=f-Rational(1); ++m; }
+				foreach(j;0..m) factors~=Rational(0)-f-Rational(j);
+				r=Rational(1)-f;
+			}
+		}
+		auto linearFactors=upper.length+lower.length;
+		split(gammaAbove,gammaUpper); split(gammaBelow,lower);
+		if(gammaUpper.length+lower.length+upper.length-linearFactors>16) return BoundTerm.init;
 		// A pole of the closed form at a natural index, or a zero at the
 		// start, leaves it without the value of the product there.
 		foreach(r;lower) if(r.integral&&r>=Rational(0)) return BoundTerm.init;
 		foreach(r;upper) if(r.zero) return BoundTerm.init;
-		auto scale=Number(1); foreach(r;lower) scale=scale*Number(-r); foreach(r;upper) scale=scale/Number(-r);
+		auto scale=Number(1); foreach(r;lower) scale=scale*Number(-r); foreach(r;upper~gammaUpper) scale=scale/Number(-r);
 		Number[][] above,below;
 		foreach(j;1..offset+1){ above~=shifted(restBelow,j); scale=scale/evaluate(restBelow,j); }
 		foreach(j;0..-offset){ below~=shifted(restBelow,-j); scale=scale*evaluate(restBelow,-j); }
-		if(upper.length+lower.length+(above.length+below.length)*(restBelow.length-1)>16) return BoundTerm.init;
+		if(linearFactors+(above.length+below.length)*(restBelow.length-1)>16) return BoundTerm.init;
 		auto options=Options(DensityMode.preserve,true);
 		RecurrenceFact[] facts;
 		bool decide(uint id,uint point,Term value,out Term output,bool record=true){
@@ -9017,8 +9041,27 @@ final class Bindings{
 		if(!ratio.one&&forcingTerm==Term.init) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
 		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
 		sortRange!"a>b"(lower);
+		foreach(r;gammaUpper) form=arena.mul(form,linear(r),true);
 		foreach(r;lower) form=arena.mul(form,arena.inv(linear(r)),true);
 		foreach(p;below) form=arena.mul(form,arena.inv(expand(p)),true);
+		// The Gamma factors, and the same at the successor one step along
+		// the functional equation, Γ(n+2-r) as (n+1-r)·Γ(n+1-r): the rest of
+		// the candidate stays as it is read there.
+		Term gammaOf(Term v){ return arena.call(Builtin.gammaR,[v]); }
+		auto formBase=form; Term gammaPart,gammaNext;
+		void gammaFactor(Term factor,Term next){
+			gammaPart=gammaPart==Term.init?factor:arena.mul(gammaPart,factor,true);
+			gammaNext=gammaNext==Term.init?next:arena.mul(gammaNext,next,true);
+		}
+		foreach(r;gammaAbove){
+			auto q=arena.real_(Rational(1)-r),point=arena.add(x,q,true),g=gammaOf(point),c=arena.inv(gammaOf(q));
+			gammaFactor(arena.mul(g,c,true),arena.mul(arena.mul(point,g,true),c,true));
+		}
+		foreach(r;gammaBelow){
+			auto q=arena.real_(Rational(1)-r),point=arena.add(x,q,true),g=gammaOf(point),c=gammaOf(q);
+			gammaFactor(arena.mul(c,arena.inv(g),true),arena.mul(c,arena.mul(arena.inv(point),arena.inv(g),true),true));
+		}
+		if(gammaPart!=Term.init) form=arena.mul(form,gammaPart,true);
 		// A rational candidate with a forcing in lowest terms: its numerator
 		// expanded over the linear factors left of its denominator.
 		Number[] top,bottom_;
@@ -9063,13 +9106,35 @@ final class Bindings{
 		// factor that the identity checker inverts, a polynomial in n with
 		// integer coefficients in ℝ, which holds at every index.
 		auto difference=arena.add(step(tail),arena.mul(minus,at_(form,succ),true),true);
-		Term condition; Number[][] denominators; auto index_=arena.castTo(argument,Sort.real_);
+		// The Gamma functions and their tests need a wider budget.
+		auto wide=opts; if(gammaPart!=Term.init){ wide.maxRewrites=16384; wide.maxAlgebraWork=262144; }
+		if(gammaPart!=Term.init){
+			// With Gamma factors the candidate at the successor is first the
+			// same with each Gamma one step along, factored: the simplifier
+			// reads Γ(n+2-r) as (n+1-r)·Γ(n+1-r), and Γ as nowhere zero. Then
+			// the step equals that as an identity of fractions in n and in the
+			// Gamma functions there, which are defined at every index.
+			auto along=arena.mul(at_(formBase,succ),gammaNext,true),shift=arena.add(at_(form,succ),arena.mul(minus,along,true),true);
+			bool vanishes(ScalarResult v){ return !v.exhausted&&arena.isNumber(v.output)&&arena.number(v.output).zero; }
+			auto factored=wide; factored.expandPowers=false;
+			auto d=simplifyDomain(arena,shift,[],wide),v=simplify(arena,shift,factored);
+			if(!vanishes(v)) v=simplify(arena,shift,wide);
+			if(d.exhausted||d.output!=arena.boolean(true)||!vanishes(v)) return BoundTerm.init;
+			facts~=RecurrenceFact(uint.max,uint.max-2,shift,d,v);
+			difference=arena.add(step(tail),arena.mul(minus,along,true),true);
+		}
+		Term condition; Number[][] denominators; Term[] gammaTests; auto index_=arena.castTo(argument,Sort.real_);
 		bool denominator(Term u){
 			auto q=arena.view(u);
 			if(q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC||q.op==Op.pow||
 				q.op==Op.builtin&&q.value>=Builtin.powNN&&q.value<=Builtin.powCN) return denominator(arena.viewChild(u,0));
 			if(q.op==Op.mul||q.op==Op.builtin&&(q.value==Builtin.mulN||q.value==Builtin.mulZ||q.value==Builtin.mulQ)){
 				foreach(i;0..q.arity) if(!denominator(arena.viewChild(u,i))) return false;
+				return true;
+			}
+			if(gammaShiftAtom(arena,u)){
+				auto test_=arena.nonzero(u); bool known; foreach(c;gammaTests) known|=c==u;
+				if(!known){ gammaTests~=u; condition=condition==Term.init?test_:arena.and_(condition,test_); }
 				return true;
 			}
 			Number[] a,b; if(!rational(u,a,b)||b.length!=1) return false;
@@ -9096,12 +9161,25 @@ final class Bindings{
 		}
 		auto checked=difference;
 		if(condition!=Term.init){
-			auto d=simplifyDomain(arena,condition,[],opts),v=simplify(arena,condition,opts);
+			auto d=simplifyDomain(arena,condition,[],wide),v=simplify(arena,condition,wide);
 			if(d.exhausted||v.exhausted||d.output!=arena.boolean(true)||v.output!=arena.boolean(true)) return BoundTerm.init;
 			facts~=RecurrenceFact(uint.max,uint.max-1,condition,d,v); checked=arena.mask(condition,difference);
 		}
-		Term[] cases; if(!rationalIdentityZero(arena,checked,cases)) return BoundTerm.init;
-		facts~=RecurrenceFact(uint.max,uint.max,checked,Result.init,Result.init,true,cases);
+		Term[] cases;
+		if(rationalIdentityZero(arena,checked,cases)) facts~=RecurrenceFact(uint.max,uint.max,checked,Result.init,Result.init,true,cases);
+		else{
+			// With Gamma factors, as a scalar identity where the fractions are
+			// not read, expanded or factored: the step and the candidate one
+			// step along have the same Gamma functions.
+			if(gammaPart==Term.init) return BoundTerm.init;
+			if(condition!=Term.init) facts=facts[0..$-1];
+			bool vanishes(ScalarResult v){ return !v.exhausted&&arena.isNumber(v.output)&&arena.number(v.output).zero; }
+			auto factored=wide; factored.expandPowers=false;
+			auto d=simplifyDomain(arena,difference,[],wide),v=simplify(arena,difference,wide);
+			if(!vanishes(v)) v=simplify(arena,difference,factored);
+			if(d.exhausted||d.output!=arena.boolean(true)||!vanishes(v)) return BoundTerm.init;
+			facts~=RecurrenceFact(uint.max,uint.max,difference,d,v);
+		}
 		auto inner=push(context(t),ty.fields[0]);
 		auto output=inheritHint(at(n.a),lambda(restoreBody(form,inner,argument)));
 		solution=RecurrenceSolution(t.id,output.id,base,tail); solution.product=true; solution.variable=index; solution.facts=facts;
@@ -24279,7 +24357,8 @@ final class Bindings{
 								proof="(QSym.Linear"~to!string(si)~"_"~to!string(j)~".zero "~eta~")";
 								foreach(k,g;s.facts) if(g.node==uint.max&&g.index==uint.max-1) proof="(ProductRecurrence.unmask _ _ "~certified(k,eta)~" "~proof~")";
 							}else{
-								proof="(Eq.trans "~certified(j,"ξ")~" AffineRecurrence.zero"~(sort==Sort.complex?"C":"R")~")";
+								// At the successor a scalar check reads the index.
+								proof="(Eq.trans "~certified(j,index==uint.max?eta:"ξ")~" AffineRecurrence.zero"~(sort==Sort.complex?"C":"R")~")";
 								if(sort==Sort.rational) proof="(Summation.rational_zero_of_real _ "~proof~")";
 							}
 							return "(Spectral.checked_eq "~add~" "~mul~" "~ha~" "~hm~" "~minus~" _ _ "~hn~" "~proof~")";
@@ -24305,6 +24384,13 @@ final class Bindings{
 					auto from="(show "~name(s.base)~".eval ξ "~replace(env,"(some x)","(some (0))")~" = n"~to!string(initial.id)~".eval ξ from "~specialized(s.base,0)~")";
 					auto zero="(show "~name(form)~".eval ξ "~at_("0")~" = n"~to!string(arena.viewChild(start,0).id)~".eval ξ from "~specialized(form,0)~")";
 					auto after="(show "~name(form)~".eval ξ "~at_("(x+1)")~" = n"~to!string(successor.id)~".eval "~eta~" from "~specialized(form,uint.max)~")";
+					// With Gamma factors the candidate read at the successor is
+					// first the same with each Gamma one step along.
+					foreach(j,f;s.facts) if(f.node==uint.max&&f.index==uint.max-2){
+						auto read=arena.viewChild(f.input,0);
+						auto shift="(Spectral.checked_eq "~add~" "~mul~" "~ha~" "~hm~" "~minus~" _ _ "~hn~" (Eq.trans "~certified(j,eta)~" AffineRecurrence.zeroR))";
+						after="(Eq.trans (show "~name(form)~".eval ξ "~at_("(x+1)")~" = n"~to!string(read.id)~".eval "~eta~" from "~specialized(form,uint.max)~") "~shift~")";
+					}
 					auto h0="(fun g => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(0)~" (Eq.trans "~from~" (Eq.trans "~check(0)~".symm "~zero~".symm))))";
 					auto hs="(fun g x hg => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(uint.max)~" (Eq.trans "~tail(s.delta)~" (Eq.trans "~check(uint.max)~" "~after~".symm))))";
 					auto k="(fun (x : ℕ) => "~name(form)~".eval ξ "~at_("x")~")";

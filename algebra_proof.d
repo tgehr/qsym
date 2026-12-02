@@ -5,6 +5,7 @@ import qsym.budget:Budget;
 import qsym.domain:isGuardedInverse;
 import qsym.polynomial:Arithmetic,Polynomial,Powers;
 import qsym.proof:leanExportHeader,leanSyntaxCode;
+import qsym.rational_identity:gammaShiftAtom;
 import qsym.spec:leanSort;
 import std.algorithm:sort;
 import std.conv:to;
@@ -38,7 +39,17 @@ package string scalarDefinedStep(Arena a,Term t,string env,scope string delegate
 	auto n=a.view(t);string h;
 	string ev(uint id){return "(n"~to!string(id)~".eval "~env~")";}
 	if(a.isNumber(t)||n.op==Op.variable||n.op==Op.boolLit)h="⟨_, rfl⟩";
-	else if(n.op==Op.builtin){
+	else if(gammaShiftAtom(a,t)){
+		// the sign of the literal is decided, as certificates take no tactics
+		auto x=a.viewChild(t,0);Term literal=x;string shape="",natural="";
+		if(!a.isNumber(x)){
+			bool first=a.isNumber(a.viewChild(x,0));
+			literal=a.viewChild(x,first?0:1);shape=first?"add_cast_":"cast_add_";natural=" _";
+		}
+		auto q=a.number(literal).re;bool whole=a.view(literal).op==Op.realLit;
+		string value=whole?"("~to!string(a.view(literal).value)~")":"(("~to!string(q.numerator)~") / ("~to!string(q.denominator)~") : ℚ)";
+		h="(Value.gamma_defined_"~shape~(whole?"int":"rat")~natural~" "~value~" (of_decide_eq_true rfl))";
+	}else if(n.op==Op.builtin){
 		auto info=builtinInfo(cast(Builtin)n.value);enforce(info.total,"partial opaque scalar atom");
 		if(!n.arity)h="⟨_, rfl⟩";
 		else {
