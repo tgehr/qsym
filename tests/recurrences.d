@@ -74,6 +74,14 @@ private Case[] cases(){
 		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
 		// In ℂ, the literal zero at the start is dropped beside the sum too.
 		Case("PrefixComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+ⅈ/n","λ(n:ℕ). ∑(x:ℕ). [x<n]·(ⅈ·(x+1)⁻¹)"),
+		// Two terms added after the call are summed together: the sum is
+		// associative, and commutative where a term stands before the call.
+		Case("PrefixRegrouped","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+log(n+1)-log(n)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(-log(x+1)+log(x+1+1))"),
+		Case("PrefixRegroupedLeft","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1/n+f(n sub 1)+1","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))"),
+		Case("PrefixRegroupedComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+ⅈ","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+ⅈ)"),
+		Case("PrefixRegroupedRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+(x+1+1)⁻¹)"),
+		Case("PrefixRegroupedPolynomial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n+n*n","λ(n:ℕ). floorN(n·(n·(1/3·n+1)+2/3))"),
+		Case("PrefixRegroupedInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n-2*n*n","λ(n:ℕ). floor(n·(n·(-2/3·n-1/2)+1/6))"),
 		// Base cases `n<c` that cover more inputs than the countdowns reach
 		// back, k steps, leave the recursion from c-k on as its shift.
 		Case("DelayedDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 1)+n","λ(n:ℕ). floorN(2·2^n-n+[n=0]-2)"),
