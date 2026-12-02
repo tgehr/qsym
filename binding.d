@@ -379,7 +379,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored; uint countdownIndex=uint.max; uint[] factorMap; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -9768,6 +9768,110 @@ final class Bindings{
 		catch(Exception) return BoundTerm.init;
 		auto output=apply(lambda(inheritHint(fn,lambda(apply(variable(inner,1),variable(inner,0))))),recursion);
 		solution=RecurrenceSolution(t.id,output.id,body,rows); solution.factored=true; solution.factorMap=map; return output;
+	}
+	// A step that multiplies a rest by an exponential of a forcing that does
+	// not read the recursion, where the rest is a factor that does not read it
+	// times the call at the previous index: the recursion is the recursion
+	// with the rest alone as its step, times the exponential of the prefix
+	// sums of the forcing, as the exponential takes sums to products.
+	private BoundTerm exponentialSplit(BoundTerm t,out RecurrenceSolution solution){
+		auto n=node(t),ty=pool.view(type(t)); if(n.op!=BoundOp.fixed||ty.fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
+		Builtin exponential,power; Sort sort; bool numeric,exponentialSort;
+		foreach(s;[Sort.natural,Sort.integer,Sort.rational,Sort.real_,Sort.complex]) if(ty.fields[1]==scalarType(s)){ sort=s; numeric=true; }
+		if(!numeric) return BoundTerm.init;
+		final switch(sort){
+			case Sort.natural:power=Builtin.powNN; break;
+			case Sort.integer:power=Builtin.powZN; break;
+			case Sort.rational:power=Builtin.powQN; break;
+			case Sort.real_:power=Builtin.powRN; exponential=Builtin.expR; exponentialSort=true; break;
+			case Sort.complex:power=Builtin.powCN; exponential=Builtin.expC; exponentialSort=true; break;
+			case Sort.boolean,Sort.density,Sort.measure:assert(0);
+		}
+		bool call(uint id,Builtin f){ auto q=nodes[id]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.builtin&&arena.view(arena.at(q.data)).value==f; }
+		bool op(uint id,Op f){ auto q=nodes[id]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==f; }
+		bool variableAt(uint id,uint index){ auto q=nodes[id]; return q.op==BoundOp.variable&&q.data==index; }
+		bool add(uint id){ return sort==Sort.natural?call(id,Builtin.addN):sort==Sort.integer?call(id,Builtin.addZ):sort==Sort.rational?call(id,Builtin.addQ):op(id,Op.add); }
+		bool mul(uint id){ return sort==Sort.natural?call(id,Builtin.mulN):sort==Sort.integer?call(id,Builtin.mulZ):sort==Sort.rational?call(id,Builtin.mulQ):op(id,Op.mul); }
+		auto lam=nodes[n.a]; if(lam.op!=BoundOp.lambda||!add(lam.a)) return BoundTerm.init;
+		auto sum=nodes[lam.a]; if(!op(sum.a,Op.mask)||!op(sum.b,Op.mask)) return BoundTerm.init;
+		auto yes=nodes[sum.a],no=nodes[sum.b],p=nodes[yes.a];
+		if(!op(yes.a,Op.not_)||!op(no.a,Op.not_)||nodes[no.a].a!=yes.a||!call(p.a,Builtin.nonzeroZ)||!call(nodes[p.a].a,Builtin.castNZ)||!variableAt(nodes[nodes[p.a].a].a,0)||depends(at(yes.b),0)||depends(at(yes.b),1)||!mul(no.b)) return BoundTerm.init;
+		auto step=nodes[no.b];
+		bool recursive(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.apply||!variableAt(q.a,1)||!call(q.b,Builtin.subN)) return false;
+			auto arg=nodes[q.b],amount=nodes[arg.b];
+			return variableAt(arg.a,0)&&amount.op==BoundOp.scalar&&arena.isNumber(arena.at(amount.data))&&arena.number(arena.at(amount.data)).one;
+		}
+		bool literalPower(uint id,bool nonzero){
+			if(!call(id,power)) return false;
+			auto b=nodes[nodes[id].a]; if(b.op!=BoundOp.scalar||!arena.isNumber(arena.at(b.data))) return false;
+			return !nonzero||!arena.number(arena.at(b.data)).zero;
+		}
+		// The exponential factor and its forcing.
+		bool exponentialFactor(uint factor,out uint forcing,out uint radix,out bool inverted){
+			auto f=nodes[factor]; radix=uint.max;
+			if(exponentialSort&&call(factor,exponential)) forcing=f.a;
+			else if(literalPower(factor,false)){ radix=f.a; forcing=f.b; }
+			else if((sort==Sort.real_&&op(factor,Op.inv)||sort==Sort.rational&&call(factor,Builtin.invQ))&&literalPower(f.a,true)){
+				auto q=nodes[f.a]; radix=q.a; forcing=q.b; inverted=true;
+			}else return false;
+			return !depends(at(forcing),1);
+		}
+		// The step: the rest A·C times the exponential X, or the three factors
+		// grouped otherwise, which the certificate regroups.
+		uint factor=uint.max,forcing,radix,scale,rest=uint.max; bool inverted,reverse,callFirst; string assoc;
+		foreach(left;[false,true]) if(factor==uint.max){
+			auto x=left?step.a:step.b,o=left?step.b:step.a; uint fo,ra; bool inv;
+			if(!mul(o)||!exponentialFactor(x,fo,ra,inv)) continue;
+			auto r=nodes[o]; bool first=recursive(r.a);
+			if(!first&&!recursive(r.b)||depends(at(first?r.b:r.a),1)) continue;
+			factor=x; forcing=fo; radix=ra; inverted=inv; rest=o; scale=first?r.b:r.a; callFirst=first; reverse=left;
+		}
+		foreach(callLeft;[false,true]) if(factor==uint.max){
+			auto c=callLeft?step.a:step.b,o=callLeft?step.b:step.a;
+			if(!recursive(c)||!mul(o)) continue;
+			auto r=nodes[o];
+			foreach(xLeft;[false,true]) if(factor==uint.max){
+				auto x=xLeft?r.a:r.b,a=xLeft?r.b:r.a; uint fo,ra; bool inv;
+				if(depends(at(a),1)||!exponentialFactor(x,fo,ra,inv)) continue;
+				factor=x; forcing=fo; radix=ra; inverted=inv; scale=a;
+				assoc=callLeft?(xLeft?"assoc_c_xa":"assoc_c_ax"):(xLeft?"assoc_xa_c":"assoc_ax_c");
+				rest=primitive(arena.at(step.data),[at(a),at(c)]).id;
+			}
+		}
+		foreach(scaleLeft;[false,true]) if(factor==uint.max){
+			auto a=scaleLeft?step.a:step.b,o=scaleLeft?step.b:step.a;
+			if(depends(at(a),1)||!mul(o)) continue;
+			auto r=nodes[o];
+			foreach(xLeft;[false,true]) if(factor==uint.max){
+				auto x=xLeft?r.a:r.b,c=xLeft?r.b:r.a; uint fo,ra; bool inv;
+				if(!recursive(c)||!exponentialFactor(x,fo,ra,inv)) continue;
+				factor=x; forcing=fo; radix=ra; inverted=inv; scale=a;
+				assoc=scaleLeft?(xLeft?"assoc_a_xc":"assoc_a_cx"):(xLeft?"assoc_xc_a":"assoc_cx_a");
+				rest=primitive(arena.at(step.data),[at(a),at(c)]).id;
+			}
+		}
+		if(factor==uint.max) return BoundTerm.init;
+		auto f=nodes[factor];
+		// The recursion with the rest alone as its step.
+		BoundTerm recursion;
+		try recursion=fixed(inheritHint(at(n.a),lambda(primitive(arena.at(sum.data),[at(sum.a),primitive(arena.at(no.data),[at(no.a),at(rest)])]))));
+		catch(Exception) return BoundTerm.init;
+		// Its value times the exponential of the prefix sums.
+		auto outer=context(t),target=push(push(outer,type(t)),scalarType(Sort.natural)),summandScope=push(target,scalarType(Sort.natural));
+		auto successor=primitive(arena.add(arena.natural_(0),arena.natural_(0),true),[variable(summandScope,0),scalar(summandScope,arena.natural_(1))]);
+		BoundTerm[] values=[successor,bottom(summandScope,type(t))];
+		foreach(i;0..depth(outer)) values~=variable(summandScope,i+3);
+		auto prefix=finiteSum(lambda(substitute(at(forcing),summandScope,values)),variable(target,0));
+		BoundTerm moved(uint id){ return scalar(target,arena.at(nodes[id].data)); }
+		auto growth=radix==uint.max?primitive(arena.at(f.data),[prefix]):
+			inverted?primitive(arena.at(f.data),[primitive(arena.at(nodes[f.a].data),[moved(radix),prefix])]):
+			primitive(arena.at(f.data),[moved(radix),prefix]);
+		auto read=apply(variable(target,1),variable(target,0));
+		auto output=apply(lambda(inheritHint(at(n.a),lambda(primitive(scalarOperator(ty.fields[1],TensorOp.mul),[read,growth])))),recursion);
+		solution=RecurrenceSolution(t.id,output.id,yes.b,forcing); solution.split=true; solution.left=reverse;
+		solution.exponentBase=radix; solution.inverted=inverted; solution.splitRest=rest; solution.splitScale=scale; solution.splitCallFirst=callFirst; solution.splitAssoc=assoc;
+		return output;
 	}
 	private BoundTerm naturalLift(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
@@ -20541,7 +20645,7 @@ final class Bindings{
 						if(next==BoundTerm.init){
 							// Reflect a climb, or read Boolean values through their
 							// indicators, only where the new recursion is solved.
-							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep]){
+							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit]){
 								next=reflect(at(result.output),solution);
 								if(next==BoundTerm.init) continue;
 								auto solved=tryForward(at(node(next).b));
@@ -24802,7 +24906,7 @@ final class Bindings{
 				}
 			}
 			// A climb is solved where its countdown, a later node, is defined.
-			foreach(si,s;result.solutions) if(s.ascent||s.indicator||s.lifted||s.countdown||s.factored?nodes[s.target].b==i:s.source==i){
+			foreach(si,s;result.solutions) if(s.ascent||s.indicator||s.lifted||s.countdown||s.factored||s.split?nodes[s.target].b==i:s.source==i){
 				if(s.indicator){
 					auto pid=to!string(s.source),full=dimArg~" γ ξ ρ",gty=leanType(types[n.type]);
 					auto boolean=nodes[s.source],state=leanType(pool.view(type(at(boolean.a))).fields[0]);
@@ -24875,6 +24979,57 @@ final class Bindings{
 					code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~args~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n"~
 						"  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (NaturalLift.solve"~suffix~" (rec"~pid~full~") (rec"~to!string(i)~full~")\n    (fun k x => "~
 						rows(body)~")\n    "~target("(FixedPoint.value (rec"~to!string(i)~full~").functional)")~" (fun x => rfl)))\n"~
+						"    (congrArg (fun o => o.bind (fun G => some "~target("G")~")) (fixed"~to!string(i)~full~")).symm)\n";
+					continue;
+				}
+				if(s.split){
+					// The step is the rest times the exponential, and the rest the
+					// scale times the call: the exponential comes out of each step.
+					auto pid=to!string(s.source),full=dimArg~" γ ξ ρ",gty=leanType(types[n.type]);
+					auto leaf=pool.view(type(at(s.source))).fields[1],sort=elementSort(leaf),fty=leanType(type(at(s.source)));
+					auto add=tensorOperation(leaf,TensorOp.add),mul=tensorOperation(leaf,TensorOp.mul);
+					auto ha=sort==Sort.natural?"Summation.addN":sort==Sort.integer?"Summation.addZ":sort==Sort.rational?"Summation.addQ":"Summation.add";
+					auto hm=sort==Sort.natural?"Summation.mulN":sort==Sort.integer?"Summation.mulZ":sort==Sort.rational?"Summation.mulQ":"Summation.mul";
+					string exp,e,map,zero,law,sum=add,hs=ha;
+					if(s.exponentBase==uint.max){
+						auto field=sort==Sort.complex?"Complex":"Real";
+						exp=sort==Sort.complex?"Functions.expC.apply":"Functions.expR.apply"; e=field~".exp"; map=sort==Sort.complex?"Summation.expC_map":"Summation.expR_map";
+						zero=field~".exp_zero"; law=field~".exp_add";
+					}else{
+						auto code_=sort==Sort.natural?"NN":sort==Sort.integer?"ZN":sort==Sort.rational?"QN":sort==Sort.complex?"CN":"RN";
+						auto radix="((n"~to!string(nodes[s.exponentBase].data)~".eval ξ).getD 0)";
+						exp="(Functions.pow"~code_~".apply (some "~radix~"))"; e="(fun m => "~radix~" ^ m)"; map="(Summation.pow"~code_~"_map "~radix~")";
+						zero="(pow_zero "~radix~")"; law="(pow_add "~radix~")"; sum="Functions.addN.apply"; hs="Summation.addN";
+						if(s.inverted){
+							// The literal base is not zero, as decided in its own ring.
+							auto literal=arena.at(nodes[s.exponentBase].data),r=arena.number(literal).re; bool whole=arena.view(literal).op==Op.realLit;
+							auto ring=sort==Sort.rational?"":whole?"Int.cast_ne_zero.mpr ":"Rat.cast_ne_zero.mpr ";
+							auto value=whole?"("~to!string(arena.view(literal).value)~" : ℤ)":"(("~to!string(r.numerator)~") / ("~to!string(r.denominator)~") : ℚ)";
+							auto nonzero="(show "~radix~" ≠ 0 from "~ring~"(of_decide_eq_true rfl : "~value~" ≠ 0))";
+							exp="(fun x => "~(sort==Sort.rational?"Functions.invQ.apply":"Value.inv")~" (Functions.pow"~code_~".apply (some "~radix~") x))";
+							e="(fun m => ("~radix~" ^ m)⁻¹)"; map="(Summation.pow"~code_~"_inv_map "~radix~" "~nonzero~")";
+							zero="(Summation.inv_pow_zero "~radix~")"; law="(Summation.inv_pow_add "~radix~")";
+						}
+					}
+					auto emptyEnv="(Binding.Env.cons (a := "~fty~") none ρ)";
+					auto base="("~name(s.base)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some 0) "~emptyEnv~"))";
+					auto forcing="(fun (x : Option ℕ) => "~name(s.delta)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x "~emptyEnv~"))";
+					auto rest="(fun (g : ℕ → Option ("~leanType(leaf)~" : Binding.Ty).denote) (x : ℕ) => "~name(s.splitRest)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~fty~") (some g) ρ)))";
+					auto scale="(fun (x : ℕ) => "~name(s.splitScale)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some (x+1)) "~emptyEnv~"))";
+					auto previous="(ProductRecurrence.previous g x)";
+					auto hR=s.splitCallFirst?"(fun g x => Eq.trans (congrArg₂ "~mul~" "~previous~" rfl) (Summation.mul_swap "~mul~" "~hm~" _ _))":"(fun g x => congrArg₂ "~mul~" rfl "~previous~")";
+					auto body=nodes[nodes[s.source].a].a,rows=nodes[nodes[cast(uint)i].a].a,step=nodes[nodes[body].b].b;
+					auto hp="(fun g x => ("~programProof(body)~").symm)",hq="(fun g x => ("~programProof(rows)~").symm)";
+					auto stepRow="(fun (g : ℕ → Option ("~leanType(leaf)~" : Binding.Ty).denote) (x : ℕ) => "~name(step)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~fty~") (some g) ρ)))";
+					// The step as written is the rest times the exponential, up to
+					// the grouping of its three factors.
+					auto hS=s.splitAssoc.length?"(fun g x => Summation."~s.splitAssoc~" "~mul~" "~hm~" _ _ _)":"(fun g x => rfl)";
+					string target(string g){
+						return "(fun (x : ℕ) => "~name(nodes[nodes[nodes[s.target].a].a].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~gty~") (some "~g~") ρ)))";
+					}
+					code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~args~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n"~
+						"  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (Summation.solve_exp_split "~add~" "~ha~" "~sum~" "~hs~" "~mul~" "~hm~" "~exp~" "~e~" "~map~" "~zero~" "~law~
+						"\n    (rec"~pid~full~") (rec"~to!string(i)~full~") "~(s.left?"true":"false")~" "~base~"\n    "~stepRow~"\n    "~rest~"\n    "~scale~" "~hR~"\n    "~forcing~" "~hS~" "~hp~" "~hq~"))\n"~
 						"    (congrArg (fun o => o.bind (fun G => some "~target("G")~")) (fixed"~to!string(i)~full~")).symm)\n";
 					continue;
 				}
