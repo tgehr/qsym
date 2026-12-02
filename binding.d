@@ -9825,18 +9825,22 @@ final class Bindings{
 		radix=t; return arena.isNumber(t)&&!arena.number(t).zero;
 	}
 	// A product of the call and a choice of two nonzero literal factors, or
-	// inverses of them, by a test that reads the index and not the recursion.
+	// inverses of them, or choices of such factors in turn, by a test that
+	// reads the index and not the recursion.
 	private bool powerChoice(uint id,out uint call,out uint choice){
 		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return false;
 		auto k=arena.view(arena.at(q.data));
 		if(k.op!=Op.mul&&!(k.op==Op.builtin&&(k.value==Builtin.mulN||k.value==Builtin.mulZ||k.value==Builtin.mulQ))) return false;
 		bool isCall(uint r){ auto z=nodes[r]; return z.op==BoundOp.apply&&nodes[z.a].op==BoundOp.variable&&nodes[z.a].data==1&&!depends(at(z.b),1); }
+		bool chosen(uint r,uint depth){
+			Term radix; bool inverse; if(literalFactor(r,radix,inverse)) return true;
+			uint test,yes,no; bool reverse;
+			return depth<4&&recurrenceBranches(r,test,yes,no,reverse)&&!depends(at(test),1)&&chosen(yes,depth+1)&&chosen(no,depth+1);
+		}
 		bool literals(uint r){
 			uint test,yes,no; bool reverse;
 			if(!recurrenceBranches(r,test,yes,no,reverse)||depends(at(test),1)||!depends(at(test),0)) return false;
-			Term radix; bool inverse;
-			foreach(x;[yes,no]) if(!literalFactor(x,radix,inverse)) return false;
-			return true;
+			return chosen(yes,1)&&chosen(no,1);
 		}
 		if(isCall(q.a)&&literals(q.b)){ call=q.a; choice=q.b; return true; }
 		if(isCall(q.b)&&literals(q.a)){ call=q.b; choice=q.a; return true; }
@@ -9844,8 +9848,10 @@ final class Bindings{
 	}
 	// The call times a choice of two literal factors is the call times the
 	// powers of the factors at the indicators of the tests, which the
-	// exponentials of prefix sums take. The recursion with these rows has the
-	// same rows, and is read as it stands.
+	// exponentials of prefix sums take; a choice of choices, the call times
+	// the product of the powers at the conjunctions of the tests along the
+	// way. The recursion with these rows has the same rows, and is read as it
+	// stands.
 	private BoundTerm choicePowers(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
 		auto fn=at(n.a),f=node(fn),ty=pool.view(type(fn)); Sort sort;
@@ -9879,7 +9885,23 @@ final class Bindings{
 						return inverse?primitive(arena.at(nodes[m.b].data),[power]):power;
 					}
 					auto times=arena.at(nodes[mid].data);
-					result=primitive(times,[primitive(times,[at(call),powerOf(first)]),powerOf(second)]).id;
+					Term radix; bool inverse;
+					if(literalFactor(first.b,radix,inverse)&&literalFactor(second.b,radix,inverse))
+						result=primitive(times,[primitive(times,[at(call),powerOf(first)]),powerOf(second)]).id;
+					else{
+						// The factors of a value, each at the indicator of the test that
+						// chooses it.
+						BoundTerm chosen(uint value,BoundTerm test){
+							Term r; bool i;
+							if(literalFactor(value,r,i)){
+								auto power=primitive(raise,[i?scalar(ctx,r):at(value),primitive(indicator,[test,unit])]);
+								return i?primitive(arena.at(nodes[value].data),[power]):power;
+							}
+							auto c=nodes[value],a=nodes[c.a],b=nodes[c.b],both=arena.and_(arena.boolean(true),arena.boolean(true));
+							return primitive(times,[chosen(a.b,primitive(both,[test,at(a.a)])),chosen(b.b,primitive(both,[test,at(b.a)]))]);
+						}
+						result=primitive(times,[at(call),primitive(times,[chosen(first.b,at(first.a)),chosen(second.b,at(second.a))])]).id;
+					}
 				}
 			}
 			if(result!=id) map~=[id,mid,result];
@@ -25197,6 +25219,19 @@ final class Bindings{
 								return "(StepFactor.Selects.inverse"~(sort==Sort.rational?"Q":"")~" (a := "~a~") "~nonzero~")";
 							}
 							if(iy||in_) powers="(StepFactor.choice"~(reverse?"_rev":"")~" "~hadd~" "~hmul~" rfl "~(reverse?selects(rn,in_)~" "~selects(ry,iy):selects(ry,iy)~" "~selects(rn,in_))~")";
+							// A choice of choices: the product of the factors, each chosen by
+							// its test.
+							string chooses(uint value){
+								Term radix; bool inverse;
+								if(literalFactor(value,radix,inverse))
+									return inverse?"(StepFactor.Chooses.inverse"~(sort==Sort.rational?"Q":"")~" rfl)":"(StepFactor.Chooses.power "~raise~" "~hF~" rfl _)";
+								uint t,u,v; bool rv; enforce(recurrenceBranches(value,t,u,v,rv),"missing choice of factors");
+								auto c=nodes[value];
+								return "(StepFactor.Chooses.choice"~(rv?"_rev":"")~" "~hadd~" "~hmul~" "~chooses(nodes[c.a].b)~" "~chooses(nodes[c.b].b)~")";
+							}
+							Term r1,r2; bool i1,i2;
+							if(!literalFactor(yes,r1,i1)||!literalFactor(no,r2,i2))
+								powers="(StepFactor.Chooses.top"~(reverse?"_rev":"")~" "~hadd~" "~hmul~" "~chooses(nodes[nodes[choice].a].b)~" "~chooses(nodes[nodes[choice].b].b)~")";
 							if(nodes[mid].a!=call) powers="(Eq.trans (StepFactor.mswap "~hmul~" _ _) "~powers~")";
 							return proof=="rfl"?powers:"(Eq.trans "~proof~" "~powers~")";
 						}
