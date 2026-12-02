@@ -261,6 +261,12 @@ private Case[] cases(){
 		Case("BoundChoiceRatio","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then 2 else 3)*f(n sub 1)","λ(b:𝔹). λ(n:ℕ). (([b]·2+[¬b]·3:ℕ)^n:ℝ)"),
 		Case("ChoiceNatural","λ(b:𝔹).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then (if b then 1 else 2) else f(n sub 1)+3","λ(b:𝔹). λ(n:ℕ). [b]+[¬b]·2+3·n"),
 		Case("BoundChoiceConjunction","λ(b:𝔹).λ(c:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if b∧c then 1 else 0) else f(n sub 1)+1","λ(b:𝔹). λ(c:𝔹). λ(n:ℕ). (n+[b∧c]:ℝ)"),
+		// Constants that choose by order tests of real parameters.
+		Case("BoundOrderRatio","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if c>0 then 2 else 3)*f(n sub 1)","λ(c:ℝ). λ(n:ℕ). (([0<c]·2+[c≤0]·3:ℕ)^n:ℝ)"),
+		Case("BoundOrderChoice","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if c>0 then 2*f(n sub 1) else 3*f(n sub 1))","λ(c:ℝ). λ(n:ℕ). (([0<c]·2+[c≤0]·3:ℕ)^n:ℝ)"),
+		Case("BoundOrderStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if c≤1 then 1 else 2) else 2*f(n sub 1)","λ(c:ℝ). λ(n:ℕ). ([c≤1]+[1<c]·2)·2^n"),
+		Case("BoundOrderAffine","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if c>0 then 2 else 3)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). get((((([0<c]·2+[c≤0]·3,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ))),0)"),
+		Case("BoundOrderLinear","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+(if c>0 then 2 else 1)*f(n sub 2)","λ(c:ℝ). λ(n:ℕ). get((((((0:ℝ),(1:ℝ),(0:ℝ)),([0<c]·2+[c≤0],(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ),(1:ℝ))),0)"),
 		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),
 		Case("AppliedTerm","λ(u:ℝ).(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(2*u)","λ(u:ℝ). λ(n:ℕ). get(((((2·u+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)")
 	];
@@ -319,6 +325,13 @@ unittest{
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
 		enforce(direct==closed,c.name~" at "~to!string(n)~": "~direct~" vs "~closed);
+	}
+	// On both sides of the tests of the parameter.
+	foreach(c;cases()) if(c.name.indexOf("BoundOrder")==0) foreach(x;["-1","0","1/2","1","2"]) foreach(n;0..8){
+		auto owner=Session.open(); FunctionSyntax s;
+		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~x~")("~to!string(n)~")"));
+		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~x~")("~to!string(n)~")"));
+		enforce(direct==closed,c.name~" at "~x~", "~to!string(n)~": "~direct~" vs "~closed);
 	}
 	// At both values of the parameter.
 	foreach(c;cases()) if(c.name.indexOf("FactoredProduct")==0) foreach(b;["true","false"]) foreach(n;0..9){
