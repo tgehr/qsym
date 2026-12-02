@@ -103,7 +103,17 @@ private Case[] cases(){
 		// The components of a vector parameter are opened the same way.
 		Case("BoundComponents","λ(p:ℕ^2).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then get(p,1) else get(p,0)*f(n sub 1)","λ(p:ℕ^2). λ(n:ℕ). (get(p,1))·(get(p,0))^n"),
 		Case("BoundComponentRatio","λ(p:ℝ^2).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else get(p,0)*f(n sub 1))(k)","λ(p:ℝ^2). λ(k:ℕ). (get(p,0))^k"),
-		Case("BoundSeeds","λ(u:ℕ).λ(w:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then (if n=0 then u else w) else f(n sub 1)+f(n sub 2)","λ(u:ℕ). λ(w:ℕ). λ(n:ℕ). get(((((0,1,0),(1,1,0),(0,0,1))^n)@(u,w,1)),0)")
+		Case("BoundSeeds","λ(u:ℕ).λ(w:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then (if n=0 then u else w) else f(n sub 1)+f(n sub 2)","λ(u:ℕ). λ(w:ℕ). λ(n:ℕ). get(((((0,1,0),(1,1,0),(0,0,1))^n)@(u,w,1)),0)"),
+		// Opened, a parameter that a coefficient computes with leaves a
+		// primitive over scalars in the body, and so does an argument put in
+		// for it: each is the scalar that it computes.
+		Case("BoundCompound","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). get(((((c+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+		Case("BoundComplement","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else c+(1-c)*f(n sub 1)","λ(c:ℝ). λ(n:ℕ). get(((((-c+1,c),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+		Case("BoundScaled","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (2*c)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). get(((((2·c,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+		Case("BoundForcing","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1-p)*f(n sub 1)+p*2^n","λ(p:ℝ). λ(n:ℕ). get(((((-p+1,(2:ℝ)),((0:ℝ),(2:ℝ)))^n)@((1:ℝ),p)),0)"),
+		Case("BoundIndexed","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*f(n sub 1)+(1-p)*n","λ(p:ℝ). λ(n:ℕ). get(((((p,-p+1,-p+1),((0:ℝ),(1:ℝ),(1:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)))^n)@((0:ℝ),(0:ℝ),(1:ℝ))),0)"),
+		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),
+		Case("AppliedTerm","λ(u:ℝ).(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(2*u)","λ(u:ℝ). λ(n:ℕ). get(((((2·u+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)")
 	];
 }
 private void run(string directory=""){
