@@ -112,6 +112,11 @@ private Case[] cases(){
 		Case("BoundScaled","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (2*c)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). get(((((2·c,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
 		Case("BoundForcing","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1-p)*f(n sub 1)+p*2^n","λ(p:ℝ). λ(n:ℕ). get(((((-p+1,(2:ℝ)),((0:ℝ),(2:ℝ)))^n)@((1:ℝ),p)),0)"),
 		Case("BoundIndexed","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*f(n sub 1)+(1-p)*n","λ(p:ℝ). λ(n:ℕ). get(((((p,-p+1,-p+1),((0:ℝ),(1:ℝ),(1:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)))^n)@((0:ℝ),(0:ℝ),(1:ℝ))),0)"),
+		// Parameters in the arithmetic around the call and at the start.
+		Case("BoundDrift","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+2*p-p","λ(p:ℝ). λ(n:ℕ). p·n"),
+		Case("BoundStart","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then p else f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·n+p"),
+		Case("BoundLateStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then c else f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [n≤1]·c+[2≤n]·(c+n-2)"),
+		Case("BoundTwoParameters","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else f(n sub 1)+b","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). b·n+a"),
 		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),
 		Case("AppliedTerm","λ(u:ℝ).(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(2*u)","λ(u:ℝ). λ(n:ℕ). get(((((2·u+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)")
 	];

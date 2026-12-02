@@ -8279,6 +8279,118 @@ final class Bindings{
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=keptRecursions(c,below,depth+1);
 		return count;
 	}
+	// Two scalar terms that are the same up to the order and the grouping of
+	// the operands of their sums and products.
+	private bool sameScalar(Term x,Term y,uint depth=0){
+		if(x==y) return true;
+		auto p=arena.view(x),q=arena.view(y);
+		if(depth>64||p.op!=q.op||arena.sort(x)!=arena.sort(y)) return false;
+		if(arena.isNumber(x)) return arena.isNumber(y)&&arena.number(x)==arena.number(y);
+		if(p.op==Op.add||p.op==Op.mul){
+			Term[] operands(Term t){
+				Term[] r; auto v=arena.view(t);
+				foreach(i;0..v.arity){
+					auto c=arena.viewChild(t,i);
+					if(arena.view(c).op==v.op&&arena.sort(c)==arena.sort(t)) r~=operands(c); else r~=c;
+				}
+				return r;
+			}
+			auto xs=operands(x),ys=operands(y);
+			if(xs.length!=ys.length||xs.length>64) return false;
+			auto used=new bool[ys.length];
+			foreach(u;xs){
+				bool found;
+				foreach(j,w;ys) if(!used[j]&&sameScalar(u,w,depth+1)){ used[j]=found=true; break; }
+				if(!found) return false;
+			}
+			return true;
+		}
+		if(p.arity!=q.arity||p.value!=q.value) return false;
+		foreach(i;0..p.arity) if(!sameScalar(arena.viewChild(x,i),arena.viewChild(y,i),depth+1)) return false;
+		return true;
+	}
+	// The variables of a binder and of the functions of scalars nested in its
+	// body as scalar variables from `first` on, outermost first: the arithmetic
+	// over them and over scalars is a scalar term.
+	private struct NestedScalars{
+		Bindings b; Sort sort; uint first; Term[] variables;
+		Term convert(uint x,uint index,uint depth=0){
+			auto r=b.nodes[x];
+			if(r.op==BoundOp.scalar) return b.arena.at(r.data);
+			if(r.op==BoundOp.variable){
+				if(r.data==index) return b.arena.variable(sort,first);
+				return r.data<variables.length?variables[$-1-r.data]:Term.init;
+			}
+			if(r.op!=BoundOp.primitive||depth>64) return Term.init;
+			auto a=convert(r.a,index,depth+1); if(a==Term.init) return Term.init;
+			Term[] args=[a];
+			if(r.b!=uint.max){ auto c=convert(r.b,index,depth+1); if(c==Term.init) return Term.init; args~=c; }
+			return b.arena.viewRebuild(b.arena.at(r.data),args,true);
+		}
+		void enter(uint body){
+			Sort inner; Term v;
+			if(b.pool.scalarSort(b.type(b.variable(b.context(b.at(body)),0)),inner)) v=b.arena.variable(inner,first+1+cast(uint)variables.length);
+			variables~=v;
+		}
+		void leave(){ variables=variables[0..$-1]; }
+	}
+	// Count the arithmetic below nested functions of scalars that reads this
+	// binder and otherwise scalars and the variables of those functions only,
+	// at the outermost such terms, where it reads the variable of a nested
+	// function too or where it is not in normal form: with this binder opened
+	// as a scalar parameter, each is part of a scalar term of the pointwise
+	// normalization there. Through the bodies of the functions, their guards
+	// and their choices only, not into sums, applications or distributions.
+	private size_t nestedScalarReads(uint id,Sort sort){
+		auto scalars=NestedScalars(this,sort,freshScalarIndex(id)); uint budget=16;
+		size_t visit(uint x,uint index,uint depth){
+			if(depth>64||!depends(at(x),index)) return 0;
+			auto q=nodes[x];
+			if(q.op==BoundOp.lambda){ scalars.enter(q.a); auto r=visit(q.a,index+1,depth+1); scalars.leave(); return r; }
+			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional) return 0;
+			if(scalars.variables.length&&q.op==BoundOp.primitive){
+				auto t=scalars.convert(x,index);
+				if(t!=Term.init){
+					foreach(u;arena.viewPostorder(t)) foreach(v;scalars.variables) if(v!=Term.init&&arena.at(u)==v) return 1;
+					if(!budget) return 0; --budget;
+					auto value=simplify(arena,t,Options(DensityMode.preserve,true));
+					return !value.exhausted&&!sameScalar(arena.castTo(value.output,arena.sort(t)),t);
+				}
+			}
+			size_t count;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=visit(c,index,depth+1);
+			return count;
+		}
+		return visit(id,0,0);
+	}
+	// Two bodies of this binder that are the same up to the order and the
+	// grouping of the sums and products of their arithmetic.
+	private bool sameNestedBody(uint x,uint y,Sort sort){
+		auto first=freshScalarIndex(x),other=freshScalarIndex(y);
+		auto scalars=NestedScalars(this,sort,first>other?first:other);
+		bool visit(uint a,uint c,uint index,uint depth){
+			if(a==c) return true;
+			auto p=nodes[a],q=nodes[c];
+			if(depth>256||p.type!=q.type) return false;
+			if((p.op==BoundOp.primitive||p.op==BoundOp.scalar)&&(q.op==BoundOp.primitive||q.op==BoundOp.scalar)){
+				auto s=scalars.convert(a,index),t=scalars.convert(c,index);
+				if(s!=Term.init&&t!=Term.init) return sameScalar(s,t);
+			}
+			if(p.op!=q.op||p.data!=q.data) return false;
+			bool binder=p.op==BoundOp.lambda||p.op==BoundOp.set||p.op==BoundOp.fixed;
+			if(binder){
+				if(p.op==BoundOp.lambda) scalars.enter(p.a); else scalars.variables~=Term.init;
+				auto r=visit(p.a,q.a,index+1,depth+1); scalars.leave(); return r;
+			}
+			foreach(k,u;[p.a,p.b,p.c]){
+				auto w=[q.a,q.b,q.c][k];
+				if((u==uint.max)!=(w==uint.max)) return false;
+				if(u!=uint.max&&!visit(u,w,index,depth+1)) return false;
+			}
+			return true;
+		}
+		return visit(x,y,0,0);
+	}
 	// Count retained sums and distribution observations that depend on this
 	// binder, including each occurrence of a shared term.
 	private size_t keptObservations(uint id,bool includeMass,bool includeSums=true,uint index=0,uint depth=0){
@@ -19988,16 +20100,31 @@ final class Bindings{
 							auto present=presentBinderBody(body);
 							if(present!=body){ next=inheritHint(binder,lambda(present)); rule=BindingRule.lambdaPresent; }
 						}
-						auto kept=next==BoundTerm.init&&current.op==BoundOp.lambda&&pool.scalarSort(type(variable(context(body),0)),sort)&&
-							!opened.get(body.id,false)?keptObservations(body.id,sort==Sort.real_)+keptRecursions(body.id):0;
-						if(kept){
+						auto openable=next==BoundTerm.init&&current.op==BoundOp.lambda&&pool.scalarSort(type(variable(context(body),0)),sort)&&
+							!opened.get(body.id,false);
+						auto kept=openable?keptObservations(body.id,sort==Sort.real_)+keptRecursions(body.id):0;
+						// A nested function of a scalar opens its own variable only, so
+						// its body keeps the arithmetic that reads this one as it is
+						// written: `a·b-a·b` under `λ(b:ℝ)` in `λ(a:ℝ)`. Opened here,
+						// this variable is a scalar parameter there. The opening is kept
+						// where it changes more than the order of sums and products.
+						auto reads=openable&&!kept?nestedScalarReads(body.id,sort):0;
+						if(kept||reads){
 							opened.set(body.id,true);
 							auto index=freshScalarIndex(body.id); auto argument=arena.variable(sort,index);
 							BoundTerm[] values=[scalar(ctx,argument)]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,i);
 							auto source=substitute(body,ctx,values);
+							// A body that an opening left, which another rule may write
+							// back, is not left again: the two would alternate.
+							uint left=uint.max;
 							BoundTerm improved(uint id){
 								if(id==source.id) return BoundTerm.init;
 								auto closed=closeOver(at(id),context(body),argument);
+								if(!kept){
+									if(closed.id==left) return closed;
+									if(opened.get(closed.id,false)||sameNestedBody(closed.id,body.id,sort)) return BoundTerm.init;
+									opened.set(closed.id,true); left=closed.id; return closed;
+								}
 								return keptObservations(closed.id,sort==Sort.real_)+keptRecursions(closed.id)<kept?closed:BoundTerm.init;
 							}
 							// A residual sum can use the whole search budget without eliminating
