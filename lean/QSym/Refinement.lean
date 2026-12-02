@@ -14,6 +14,7 @@ import QSym.LogBaseSigns
 import QSym.DecreasingThresholds
 import QSym.IntegerEquations
 import QSym.IntervalJoins
+import QSym.GammaSigns
 import QSym.PowerSigns
 import QSym.DiscreteDomains
 import QSym.ScalarOrder
@@ -413,6 +414,7 @@ macro "qsym_scalar" : tactic => `(tactic| (
   | solve | qsym_branch
   | solve | (apply Value.refines_integer_literal_affine_nonzero; assumption)
   | solve | (apply Value.refines_natural_literal_affine_nonzero; assumption)
+  | exact Value.refines_gamma_nonzero _
   | solve | (apply Value.refines_interval_join <;> assumption)
   | solve | (apply Value.refines_interval_join_opposite <;> assumption)
   | solve | (apply Value.refines_interval_join_more <;> assumption)

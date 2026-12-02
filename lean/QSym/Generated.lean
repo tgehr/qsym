@@ -4809,6 +4809,13 @@ theorem r_real_gamma_one :
 
 #qsym_check_axioms r_real_gamma_one
 
+theorem r_real_gamma_nonzero (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Value.nonzero (Functions.gammaR.apply v_x)) (some true) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_gamma_nonzero
+
 theorem r_complex_gamma_one :
     Value.Refines (Functions.gammaC.apply (some ((((1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I))) (some ((((1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I)) := qsym_cached% by
   all_goals qsym_rule
