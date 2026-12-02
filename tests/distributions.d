@@ -869,6 +869,20 @@ private Case[] cases(){
 	Case("TrigIntegralNonlinear","∫dx [0≤x≤1]·abs(cos(x²))·λ[x]","ℝ"),
 	Case("TrigIntegralHalfLine","∫dx [0≤x]·abs(sin(x))·λ[x]","ℝ"),
 	Case("TrigIntegralUnknownFrequency","λ(t:ℝ).∫dx [0≤x≤1]·abs(cos(t*x))·λ[x]","ℝ→ℝ"),
+	Case("ErrorIntegral","∫dx [0≤x≤1]·erf(x)·λ[x]","ℝ","erf(1)+sqrt(π)⁻¹·exp(-1)-sqrt(π)⁻¹"),
+	Case("ErrorIntegralComplement","∫dx [0≤x≤1]·erfc(x)·λ[x]","ℝ","erfc(1)-sqrt(π)⁻¹·exp(-1)+sqrt(π)⁻¹"),
+	Case("ErrorIntegralAffine","∫dx [a≤x≤b]·erfc(2·x+1)·λ[x]","ℝ","[a≤b]·(-(2·a+1)·(1/2)·erfc(2·a+1)+(2·b+1)·(1/2)·erfc(2·b+1)+sqrt(π)⁻¹·(1/2)·exp(-(2·a+1)^2)-sqrt(π)⁻¹·(1/2)·exp(-(2·b+1)^2))"),
+	Case("ErrorIntegralNegativeSlope","∫dx [0≤x≤2]·erf(1-x/2)·λ[x]","ℝ","2·erf(1)+2·sqrt(π)⁻¹·exp(-1)-2·sqrt(π)⁻¹"),
+	Case("ErrorIntegralRoot","∫dx [0≤x≤1]·erfc(-x/sqrt(2))·λ[x]","ℝ","sqrt(π)⁻¹·sqrt(2)·exp(-1/2)+erfc(-1/2·sqrt(2))-sqrt(π)⁻¹·sqrt(2)"),
+	Case("ErrorIntegralFrequency","∫dx [a≤x≤b]·c·erfc(k·x+m)·λ[x]","ℝ","[a≤b]·(c·([k≠0]·(-((a·k+m)·erfc(a·k+m)-sqrt(π)⁻¹·exp(-(a·k+m)^2))·k⁻¹+((b·k+m)·erfc(b·k+m)-sqrt(π)⁻¹·exp(-(b·k+m)^2))·k⁻¹)+[k=0]·((-a+b)·erfc(m))))"),
+	Case("ErrorIntegralSum","∫dx [0≤x≤1]·(erf(x)+x^2)·λ[x]","ℝ","erf(1)+1/3+sqrt(π)⁻¹·exp(-1)-sqrt(π)⁻¹"),
+	Case("ErrorIntegralGaussian","∫dx [x<19/10]·[7/4≤x]·((x+1)·exp(-1/2·(x-1)^2)+1/2·sqrt(π)·erfc(-x·(1/2)·sqrt(2)+1/2·sqrt(2)))·λ[x]","ℝ","1/2·sqrt(2)·exp(-81/200)-1/2·sqrt(2)·exp(-9/32)-sqrt(2·π)·erf(3/8·sqrt(2))+sqrt(2·π)·erf(9/20·sqrt(2))+9/20·sqrt(π)·erfc(-9/20·sqrt(2))-3/8·sqrt(π)·erfc(-3/8·sqrt(2))-exp(-81/200)+exp(-9/32)"),
+	Case("ErrorIntegralThree","∫dx [x≤1]·[x≤t]·[0≤x]·(1/2·sqrt(π)·erfc(-x·(1/2)·sqrt(2)))·λ[x]","ℝ","[t<1∧0≤t]·((-(-t·(1/2)·sqrt(2)·erfc(-t·(1/2)·sqrt(2))-sqrt(π)⁻¹·exp(-1/2·t^2))·sqrt(2)-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π))+[1≤t]·((sqrt(π)⁻¹·sqrt(2)·exp(-1/2)+erfc(-1/2·sqrt(2))-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π))"),
+	Case("ErrorIntegralStrict","∫dx [x≠7/4]·[x≤7/4]·[1≤x]·(1/2·sqrt(π)·erfc(-(x/sqrt(2)-1/sqrt(2))))·λ[x]","ℝ","(sqrt(π)⁻¹·sqrt(2)·exp(-9/32)+3/4·erfc(-3/8·sqrt(2))-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π)"),
+	Case("ErrorIntegralMoment","∫dx [0≤x≤1]·x·erfc(x)·λ[x]","ℝ"),
+	Case("ErrorIntegralHalfLine","∫dx [0≤x]·erfc(x)·λ[x]","ℝ"),
+	Case("ErrorIntegralNonlinear","∫dx [0≤x≤1]·erf(x^2)·λ[x]","ℝ"),
+	Case("ErrorIntegralAbsolute","∫dx [0≤x≤1]·abs(erf(x-1/2))·λ[x]","ℝ"),
 	Case("RepeatedIversonAdjacent","λ(p:𝔹).λ(h:ℕ→ℝ).[p]·([p]·h(0))","𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(h:ℕ→ℝ). [p]·h(0)"),
 	Case("RepeatedIversonBetween","λ(p:𝔹).λ(q:𝔹).λ(h:ℕ→ℝ).[p]·([q]·([p]·h(0)))","𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(h:ℕ→ℝ). [p]·([q]·h(0))"),
 	Case("RepeatedIversonThreeGuards","λ(p:𝔹).λ(q:𝔹).λ(r:𝔹).λ(h:ℕ→ℝ).[p]·([q]·([r]·([p]·h(0))))","𝔹→𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(r:𝔹). λ(h:ℕ→ℝ). [p]·([q]·([r]·h(0)))"),
@@ -6942,6 +6956,29 @@ private void run(string directory){
 			enforce((certificate.indexOf("StepSource.HasPrimitive.parameters ")>=0)==parameters,c.name);
 			enforce((certificate.indexOf("StepSource.HasPrimitive.interval ")>=0)==(!residual&&!parameters&&c.name!="TrigIntegralBounds"),c.name);
 			enforce((text.indexOf("∫")>=0)==residual,c.name);
+		}
+		// The error function and its complement at an affine phase, between
+		// two bounds: `u·erf(u)+exp(-u²)/√π` is an antiderivative of the one,
+		// `u·erfc(u)-exp(-u²)/√π` of the other, and they are primitives as
+		// those of the sine and the cosine are. A phase with numbers for its
+		// coefficients is divided by its slope; one whose coefficients are
+		// terms, as `x/√2` and `k·x+m` are, has the case of a slope that is
+		// zero, which the simplifier decides where it can. A product with a
+		// polynomial, a single bound, a phase that is not affine and an
+		// absolute value are left.
+		if(c.name.indexOf("ErrorIntegral")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="ErrorIntegral"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool residual=among("Moment","HalfLine","Nonlinear","Absolute");
+			bool parameters=among("Root","Frequency","Gaussian","Three","Strict");
+			bool complement=among("Complement","Affine","Root","Frequency","Gaussian","Three","Strict");
+			enforce(has("StepSource.HasPrimitive.parameters ")==parameters,c.name~" coefficients that are terms");
+			enforce(has("StepSource.HasPrimitive.interval ")==(!residual&&!parameters),c.name~" coefficients that are numbers");
+			enforce(has("HasPrimitive.erf ")==(!residual&&!complement),c.name~" error function");
+			enforce(has("HasPrimitive.erfc ")==complement,c.name~" complement");
+			enforce((text.indexOf("∫")>=0)==residual,c.name~": "~text);
+			if(among("Sum")) enforce(has("StepSource.IntervalTerms.add "),c.name~" beside a polynomial");
+			if(among("Gaussian")) enforce(has("StepSource.IntervalTerms.add ")&&has("StepSource.IntervalTerms.erf "),c.name~" beside a Gaussian");
 		}
 		if(c.name.indexOf("TrigParameter")==0){
 			bool residual=c.name=="TrigParameterQuadratic"||c.name=="TrigParameterRay";
