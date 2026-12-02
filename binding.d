@@ -129,6 +129,10 @@ private struct IntervalTerm{
 	uint value,primitive=uint.max; bool scaled,curved,vertex; Rational rate; uint order;
 	CauchyData cauchy;
 	uint trigPhase=uint.max,trigZero=uint.max; bool trigSine,trigAbsolute,trigParameters; Rational inverseSlope;
+	// In the same way the error function of an affine phase, 1, and its
+	// complement, 2: the antiderivative of `erf` is `u·erf(u)+exp(-u²)/√π`,
+	// that of `erfc` is `u·erfc(u)-exp(-u²)/√π`.
+	ubyte error;
 	GaussianData bell; Rational point,half,rest; uint restLiteral=uint.max;
 	// With the error function: the offset of its argument, and the literals
 	// of the negated curvature, of that offset and of minus one. With
@@ -12853,7 +12857,8 @@ final class Bindings{
 				if(r.trigAbsolute) v=nodes[v.a];
 				if(!isOp(v,Op.builtin)) return false;
 				auto op=arena.view(arena.at(v.data)).value;
-				if(op!=Builtin.sinR&&op!=Builtin.cosR) return false;
+				bool error=!r.trigAbsolute&&(op==Builtin.erfR||op==Builtin.erfcR);
+				if(op!=Builtin.sinR&&op!=Builtin.cosR&&!error) return false;
 				Rational slope,offset;
 				if(affineBody(v.a,slope,offset)) r.inverseSlope=slope.inverse;
 				else{
@@ -12861,7 +12866,7 @@ final class Bindings{
 					if(!axisQuadratic(v.a,c,false)||!c[1].present||c[2].present) return false;
 					r.trigParameters=true;
 				}
-				r.trigPhase=v.a; r.trigSine=op==Builtin.sinR;
+				r.trigPhase=v.a; r.trigSine=op==Builtin.sinR; r.error=!error?0:op==Builtin.erfR?1:2;
 				return true;
 			}
 			bool intervalCauchy(uint id,ref IntervalTerm r){
@@ -13326,9 +13331,18 @@ final class Bindings{
 					slope=c[1].term; inverse=primitive(arena.inv(z),[slope]);
 				}else inverse=scalar(ctx,arena.real_(r.inverseSlope));
 				auto trig=arena.call(r.trigSine?Builtin.cosR:Builtin.sinR,[z]);
+				// Made only where it is used: a term that is not would move the others.
+				auto error=r.error?arena.call(r.error==1?Builtin.erfR:Builtin.erfcR,[z]):Term.init;
+				// `u·erf(u)+exp(-u²)/√π`, and with the complement `u·erfc(u)-exp(-u²)/√π`.
+				BoundTerm errorPrimitive(BoundTerm phase){
+					auto bell=primitive(mulOp,[primitive(arena.call(Builtin.expR,[z]),[primitive(mulOp,[minusOne,primitive(mulOp,[phase,phase])])]),
+						primitive(arena.inv(z),[primitive(arena.call(Builtin.sqrtR,[z]),[scalar(ctx,arena.call(Builtin.pi,[]))])])]);
+					if(r.error==2) bell=primitive(mulOp,[minusOne,bell]);
+					return primitive(addOp,[primitive(mulOp,[phase,primitive(error,[phase])]),bell]);
+				}
 				BoundTerm atBound(BoundTerm bound){
 					auto phase=substituteArgument(at(r.trigPhase),bound);
-					auto height=r.trigAbsolute?trigVariation(trig,phase):primitive(trig,[phase]);
+					auto height=r.error?errorPrimitive(phase):r.trigAbsolute?trigVariation(trig,phase):primitive(trig,[phase]);
 					if(r.trigSine&&!r.trigAbsolute) height=primitive(mulOp,[minusOne,height]);
 					return primitive(mulOp,[inverse,height]);
 				}
@@ -13336,7 +13350,7 @@ final class Bindings{
 				d.terms~=r;
 				if(!r.trigParameters) return diff;
 				// At zero frequency the original integrand has its value at the offset.
-				auto height=primitive(arena.call(r.trigSine?Builtin.sinR:Builtin.cosR,[z]),[offset]);
+				auto height=primitive(r.error?error:arena.call(r.trigSine?Builtin.sinR:Builtin.cosR,[z]),[offset]);
 				if(r.trigAbsolute) height=primitive(arena.abs(z),[height]);
 				auto width=primitive(addOp,[upper,primitive(mulOp,[minusOne,lower])]);
 				return conditional(primitive(arena.nonzero(z),[slope]),diff,primitive(mulOp,[height,width]));
@@ -22455,7 +22469,7 @@ final class Bindings{
 				++next;
 				if(r.trigPhase!=uint.max){
 					auto extension="(fun z : Option ℝ => "~name(r.trigPhase)~".eval ξ (Binding.Env.cons (a := .scalar .real) z ρ))";
-					auto primitive=r.trigAbsolute?(r.trigSine?"absSine":"absCosine"):(r.trigSine?"sine":"cosine");
+					auto primitive=r.error?(r.error==1?"erf":"erfc"):r.trigAbsolute?(r.trigSine?"absSine":"absCosine"):(r.trigSine?"sine":"cosine");
 					enum ns="Distribution.StepSource.HasPrimitive.";
 					if(r.trigParameters){
 						auto phase=cert.quadratic(r.trigPhase);
