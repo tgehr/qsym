@@ -72,6 +72,8 @@ private Case[] cases(){
 		Case("PiecewiseInclusive","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n≤2 then 3 else 1)","λ(n:ℕ). 3·floorN(min(n,2))+floorN(n-2)"),
 		// A prefix sum from zero is the sum alone.
 		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
+		// In ℂ, the literal zero at the start is dropped beside the sum too.
+		Case("PrefixComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+ⅈ/n","λ(n:ℕ). ∑(x:ℕ). [x<n]·(ⅈ·(x+1)⁻¹)"),
 		// Base cases `n<c` that cover more inputs than the countdowns reach
 		// back, k steps, leave the recursion from c-k on as its shift.
 		Case("DelayedDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 1)+n","λ(n:ℕ). floorN(2·2^n-n+[n=0]-2)"),
