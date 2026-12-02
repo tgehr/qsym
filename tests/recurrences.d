@@ -97,6 +97,22 @@ private Case[] cases(){
 		Case("RootFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else sqrt(2)*n*f(n sub 1)","λ(n:ℕ). sqrt(2)^n·tgamma(n+1)"),
 		Case("LogFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(3)*n","λ(n:ℕ). (log(3)⁻¹)^n·tgamma(n+1)"),
 		Case("LogFactorialRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else log(3/2)*n*f(n sub 1)","λ(n:ℕ). (-log(2)+log(3))^n·tgamma(n+1)"),
+		// A step that multiplies by an exponential adds up its arguments: the
+		// exponential takes sums to products.
+		Case("ExponentialProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(n)","λ(n:ℕ). exp(n·(1/2·n+1/2))"),
+		Case("ExponentialProductLeft","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else exp(1/n)*f(n sub 1)","λ(n:ℕ). 2·exp((∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))))"),
+		Case("ExponentialProductHalf","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(-n/2)","λ(n:ℕ). exp(n·(-1/4·n-1/4))"),
+		Case("ExponentialProductParameter","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then c else f(n sub 1)*exp(n*c)","λ(c:ℝ). λ(n:ℕ). c·exp((c·(1/2)·n+c·(1/2))·n)"),
+		Case("ExponentialProductComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*cexp(ⅈ*n)","λ(n:ℕ). cis(n·(1/2·n+1/2))"),
+		// So does one that multiplies by a power of a literal, at natural
+		// exponents.
+		Case("PowerProduct","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*2^n","λ(n:ℕ). 2^floorN(n·(1/2·n+1/2))"),
+		Case("PowerProductGraphs","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*2^(n sub 1)","λ(n:ℕ). 2^floorN(n·(1/2·n-1/2))"),
+		Case("PowerProductReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2^n*f(n sub 1)","λ(n:ℕ). (2^floorN(n·(1/2·n+1/2)):ℝ)"),
+		Case("PowerProductRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*(1/2)^n","λ(n:ℕ). 3·(1/2)^floorN(n·(1/2·n+1/2))"),
+		Case("PowerProductInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(-2)^n","λ(n:ℕ). (-2)^floorN(n·(1/2·n+1/2))"),
+		Case("PowerProductComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*ⅈ^n","λ(n:ℕ). ⅈ^floorN(n·(1/2·n+1/2))"),
+		Case("PowerProductEven","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*3^(2*n)","λ(n:ℕ). (3^(n·(n+1)):ℝ)"),
 		// Base cases `n<c` that cover more inputs than the countdowns reach
 		// back, k steps, leave the recursion from c-k on as its shift.
 		Case("DelayedDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 1)+n","λ(n:ℕ). floorN(2·2^n-n+[n=0]-2)"),
