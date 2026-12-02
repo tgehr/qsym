@@ -153,6 +153,7 @@ import QSym.SummationAffine
 import QSym.SummationPowers
 import QSym.SummationPrefix
 import QSym.SummationExponential
+import QSym.SummationLinear
 import QSym.SummationMasks
 import QSym.SummationTails
 import QSym.SqrtBranches
