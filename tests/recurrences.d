@@ -100,6 +100,20 @@ private Case[] cases(){
 		// A forcing whose sum no rule closes stays a sum, also where the sum
 		// exposes its summand through the complex exponential in vain.
 		Case("PrefixCosineSquare","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+cos(n)^2","λ(n:ℕ). ∑(x:ℕ). [x<n]·(cos(x+1)^2)"),
+		// A step that scales the previous value by a product that is known and
+		// nowhere zero, and adds a forcing whose sum stays open: the recursion
+		// of the value over the product adds the forcing over the product.
+		Case("LinearFactorialSum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n*f(n sub 1)+1","λ(n:ℕ). (∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹))·tgamma(n+1)"),
+		Case("LinearDerangements","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+(-1)^n","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(-1)^(x+1)))+1)·tgamma(n+1)"),
+		Case("LinearCallFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*n+1/n","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)⁻¹))+1)·tgamma(n+1)"),
+		Case("LinearForcingFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 1/n+n*f(n sub 1)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)⁻¹))+1)·tgamma(n+1)"),
+		Case("LinearGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(1/2)^(x+1):ℝ)))·2^n"),
+		Case("LinearRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(x+2):ℝ)))·(n+1)⁻¹"),
+		Case("LinearExponential","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)+exp(n)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1+2)⁻¹·(1/2·(x+1)+1/2)⁻¹·exp(x+1)))+2)·(1/2)·(n+1)·(n+2)·tgamma(n+1)"),
+		Case("LinearComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else ⅈ*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((x+1)⁻¹·(-ⅈ)^(x+1)))·ⅈ^n"),
+		// A forcing that may be missing leaves the value missing from the
+		// first step on, as the sum does.
+		Case("LinearPartialForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(n:ℕ). ((guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1))))+1)·2^n"),
 		// A step that multiplies by an exponential adds up its arguments: the
 		// exponential takes sums to products.
 		Case("ExponentialProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(n)","λ(n:ℕ). exp(n·(1/2·n+1/2))"),

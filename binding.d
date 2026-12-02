@@ -379,7 +379,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; bool exponential; uint exponentBase=uint.max; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; bool exponential; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -8964,10 +8964,26 @@ final class Bindings{
 		// to 1/((n-a+1)⋯(n-a+d)) and one with d<0 to (n-a)⋯(n-a+d+1).
 		// A class whose roots do not pair, above or below, is a ratio of
 		// Gamma functions instead: the product of k-r for k=1…n is
-		// Γ(n+1-r)/Γ(1-r). In ℝ, without a forcing, and where every such
-		// root is below one, so that Γ stays positive at each index.
+		// Γ(n+1-r)/Γ(1-r). In ℝ, without a forcing or with one whose sum
+		// stays open, and where every such root is below one, so that Γ
+		// stays positive at each index.
 		Rational[] upper,lower,gammaAbove,gammaBelow; auto taken=new bool[bottoms.length],seen=new bool[tops.length];
-		bool gamma=sort==Sort.real_&&forcingTerm==Term.init;
+		// A tail R·f(n-1)+S, the factors and the summands in either order:
+		// where the sum of S/P stays open, f/P adds S/P at each step.
+		uint direct=uint.max,directScale=uint.max,directForcing=uint.max; bool scaleFirst,forcingFirst;
+		if(forcingTerm!=Term.init&&(sort==Sort.real_||sort==Sort.complex)&&sum(tail)){
+			auto q=nodes[tail];
+			foreach(first;[false,true]){
+				auto m=first?q.b:q.a,rest=first?q.a:q.b;
+				if(!product(m)||depends(at(rest),1)) continue;
+				auto r=nodes[m];
+				if(previous(r.b)&&!depends(at(r.a),1)){ directScale=r.a; scaleFirst=true; }
+				else if(previous(r.a)&&!depends(at(r.b),1)){ directScale=r.b; scaleFirst=false; }
+				else continue;
+				direct=m; directForcing=rest; forcingFirst=first; break;
+			}
+		}
+		bool gamma=sort==Sort.real_&&(forcingTerm==Term.init||direct!=uint.max);
 		foreach(i,a;tops) if(!seen[i]){
 			Rational[] xs,ys;
 			foreach(k,c;tops) if(!seen[k]&&(c-a).integral){ xs~=c; seen[k]=true; }
@@ -9122,12 +9138,13 @@ final class Bindings{
 			if(sum_==Term.init) return Term.init;
 			return origin.zero?sum_:arena.add(sum_,arena.number(-origin,sort),true);
 		}
-		if(forcingTerm!=Term.init){
-			// With a forcing S, the product P with P(0)=1 scales the start and
-			// the sum of S(k)/P(k) for k=1…n: propose that sum where the
-			// summation search closes it, a polynomial times powers, or where
-			// it is a rational function whose partial fractions telescope.
-			if(symbolic!=Term.init) return BoundTerm.init;
+		bool opaque;
+		// With a forcing S, the product P with P(0)=1 scales the start and
+		// the sum of S(k)/P(k) for k=1…n: propose that sum where the
+		// summation search closes it, a polynomial times powers, or where
+		// it is a rational function whose partial fractions telescope.
+		bool closes(){
+			if(symbolic!=Term.init||gammaAbove.length+gammaBelow.length) return false;
 			auto quotient=at_(forcingTerm,succ);
 			if(polynomial.length==1) quotient=arena.mul(quotient,arena.number(scale.inverse,sort),true);
 			else quotient=arena.mul(quotient,arena.inv(at_(expanded,succ)),true);
@@ -9137,7 +9154,7 @@ final class Bindings{
 			auto partial=rationalSum?Term.init:sumAntidifference(arena,quotient,argument);
 			if(partial==Term.init&&!rationalSum) partial=sumAbelAntidifference(arena,quotient,argument);
 			if(partial==Term.init) partial=rationalAntidifference(quotient);
-			if(partial==Term.init) return BoundTerm.init;
+			if(partial==Term.init) return false;
 			partial=arena.castTo(partial,sort);
 			if(!ratio.one){
 				// The power cⁿ of the product joins a power rⁿ of each summand of
@@ -9172,13 +9189,19 @@ final class Bindings{
 					auto folded=fold(u,0);
 					return found?folded:arena.mul(u,geometric,true);
 				}
-				partial=scaled(partial); if(partial==Term.init) return BoundTerm.init;
+				partial=scaled(partial); if(partial==Term.init) return false;
 				form=arena.mul(form,geometric,true);
 			}
-			form=arena.add(form,partial,true);
+			form=arena.add(form,partial,true); return true;
+		}
+		// Otherwise the candidate is P times the start plus that sum, left
+		// open: P alone is checked, as a product without a forcing.
+		if(forcingTerm!=Term.init&&!closes()){
+			if(direct==uint.max||rationalSum) return BoundTerm.init;
+			opaque=true; form=arena.number(Number(1),sort);
 		}
 		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,expanded,true);
-		if(!ratio.one&&forcingTerm==Term.init) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
+		if(!ratio.one&&(forcingTerm==Term.init||opaque)) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
 		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
 		sortRange!"a>b"(lower);
 		foreach(r;gammaUpper) form=arena.mul(form,linear(r),true);
@@ -9205,7 +9228,7 @@ final class Bindings{
 		// A rational candidate with a forcing in lowest terms: its numerator
 		// expanded over the linear factors left of its denominator.
 		Number[] top,bottom_;
-		if(forcingTerm!=Term.init&&ratio.one&&symbolic==Term.init&&!below.length&&rational(form,top,bottom_)){
+		if(forcingTerm!=Term.init&&!opaque&&ratio.one&&symbolic==Term.init&&!below.length&&rational(form,top,bottom_)){
 			Number[] rest; auto poles=roots(bottom_,rest);
 			auto leading=bottom_[$-1]; top=top.dup; foreach(ref c;top) c=c/leading;
 			Rational[] kept;
@@ -9232,8 +9255,8 @@ final class Bindings{
 		}
 		auto minus=arena.number(Number(-1),sort),opts=options;
 		opts.expandPowers=true; opts.expandScalarEmbeddings=true; opts.maxRewrites=2048; opts.maxAlgebraWork=32768;
-		// The start is a closed identity, checked in ℝ for ℚ.
-		auto initial=scalarBody(at(base),zero);
+		// The start is a closed identity, checked in ℝ for ℚ: P(0)=1 for P.
+		auto initial=opaque?arena.number(Number(1),sort):scalarBody(at(base),zero);
 		if(initial==Term.init) return BoundTerm.init;
 		auto closed=arena.add(at_(form,zero),arena.mul(minus,initial,true),true);
 		if(sort==Sort.rational) closed=arena.castTo(closed,Sort.real_);
@@ -9245,7 +9268,8 @@ final class Bindings{
 		// every denominator is nonzero: mask it by the test of each distinct
 		// factor that the identity checker inverts, a polynomial in n with
 		// integer coefficients in ℝ, which holds at every index.
-		auto difference=arena.add(step(tail),arena.mul(minus,at_(form,succ),true),true);
+		auto stepped=opaque?direct:tail;
+		auto difference=arena.add(step(stepped),arena.mul(minus,at_(form,succ),true),true);
 		// The Gamma functions and their tests need a wider budget.
 		auto wide=opts; if(gammaPart!=Term.init){ wide.maxRewrites=16384; wide.maxAlgebraWork=262144; }
 		if(gammaPart!=Term.init){
@@ -9261,7 +9285,7 @@ final class Bindings{
 			if(!vanishes(v)) v=simplify(arena,shift,wide);
 			if(d.exhausted||d.output!=arena.boolean(true)||!vanishes(v)) return BoundTerm.init;
 			facts~=RecurrenceFact(uint.max,uint.max-2,shift,d,v);
-			difference=arena.add(step(tail),arena.mul(minus,along,true),true);
+			difference=arena.add(step(stepped),arena.mul(minus,along,true),true);
 		}
 		Term condition; Number[][] denominators; Term[] gammaTests; auto index_=arena.castTo(argument,Sort.real_);
 		bool denominator(Term u){
@@ -9321,6 +9345,29 @@ final class Bindings{
 			facts~=RecurrenceFact(uint.max,uint.max,difference,d,v);
 		}
 		auto inner=push(context(t),ty.fields[0]);
+		if(opaque){
+			// P is nowhere zero after the start, as the sum divides by it.
+			auto test_=arena.nonzero(at_(form,succ));
+			auto d=simplifyDomain(arena,test_,[],wide),v=simplify(arena,test_,wide);
+			if(d.exhausted||v.exhausted||d.output!=arena.boolean(true)||v.output!=arena.boolean(true)) return BoundTerm.init;
+			facts~=RecurrenceFact(uint.max,uint.max-3,test_,d,v);
+			// P·(f(0)+Σ_{k<n} S(k+1)/P(k+1)), with the start and the summand
+			// read as the prefix sums read theirs.
+			auto outer=context(t),summandScope=push(inner,scalarType(Sort.natural));
+			BoundTerm[] baseValues=[scalar(inner,arena.natural_(0)),bottom(inner,type(t))];
+			foreach(i;0..depth(outer)) baseValues~=variable(inner,i+1);
+			auto start_=substitute(at(base),inner,baseValues),scaled=restoreBody(form,inner,argument);
+			auto successor=primitive(arena.add(arena.natural_(0),arena.natural_(0),true),[variable(summandScope,0),scalar(summandScope,arena.natural_(1))]);
+			BoundTerm[] values=[successor,bottom(summandScope,type(t))],ahead=[successor];
+			foreach(i;0..depth(outer)){ values~=variable(summandScope,i+2); ahead~=variable(summandScope,i+2); }
+			auto z=arena.number(Number(0),sort),one=arena.number(Number(1),sort);
+			auto quotient=primitive(arena.mul(z,z,true),[substitute(at(directForcing),summandScope,values),primitive(arena.inv(one),[substitute(scaled,summandScope,ahead)])]);
+			auto prefix=finiteSum(lambda(quotient),variable(inner,0));
+			auto output=inheritHint(at(n.a),lambda(primitive(arena.mul(z,z,true),[scaled,primitive(arena.add(z,z,true),[start_,prefix])])));
+			solution=RecurrenceSolution(t.id,output.id,base,tail); solution.product=true; solution.variable=index; solution.facts=facts;
+			solution.productCall=call; solution.productForm=form; solution.linear=true; solution.linearScale=directScale; solution.linearForcing=directForcing;
+			solution.scaleFirst=scaleFirst; solution.forcingFirst=forcingFirst; return output;
+		}
 		auto output=inheritHint(at(n.a),lambda(restoreBody(form,inner,argument)));
 		solution=RecurrenceSolution(t.id,output.id,base,tail); solution.product=true; solution.variable=index; solution.facts=facts;
 		solution.productCall=call; solution.productForm=form; return output;
@@ -24725,6 +24772,44 @@ final class Bindings{
 						if(z.b==uint.max) return "(congrArg "~valueOperation(z)~" "~left~")";
 						auto right=depends(at(z.b),1)?tail(z.b):specialized(z.b,uint.max);
 						return "(congrArg₂ "~valueOperation(z)~" "~left~" "~right~")";
+					}
+					if(s.linear){
+						// f = P·(f(0) + Σ S/P): the start and the step of the program,
+						// read with the call at n, and P as a product without a forcing,
+						// nowhere zero after the start.
+						auto scaled=nodes[nodes[s.target].a].a,unit=sort==Sort.complex?"AffineRecurrence.oneC":"AffineRecurrence.oneR";
+						auto emptyEnv="(Binding.Env.cons (a := "~leanType(type(at(s.source)))~") none ρ)";
+						string read(uint q,string inner){ return "(fun (x : Option ℕ) => "~name(q)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x "~inner~"))"; }
+						string reading(uint q,string inner,string point){ return name(q)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some "~point~") "~inner~")"; }
+						auto c="("~name(s.base)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some 0) "~emptyEnv~"))";
+						auto A=read(s.linearScale,emptyEnv),B=read(s.linearForcing,emptyEnv),P=read(scaled,"ρ");
+						auto h0="(fun g => Eq.trans ("~programProof(body)~").symm "~select(0)~")";
+						auto previous_="(ProductRecurrence.previous g x)";
+						auto product_=s.scaleFirst?"(congrArg₂ Value.mul rfl "~previous_~")":"(Eq.trans (congrArg₂ Value.mul "~previous_~" rfl) (Summation.mul_swap Value.mul Summation.mul _ _))";
+						auto sum_=s.forcingFirst?"(Eq.trans (congrArg₂ Value.add rfl "~product_~") (Summation.add_comm Value.add Summation.add _ _))":"(congrArg₂ Value.add "~product_~" rfl)";
+						auto hs="(fun g x => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(uint.max)~" "~sum_~"))";
+						auto origin=arena.viewChild(difference(0),0);
+						auto hP0="(Eq.trans (show "~reading(scaled,"ρ","0")~" = n"~to!string(origin.id)~".eval ξ from "~specialized(scaled,0)~") (Eq.trans "~check(0)~" "~unit~"))";
+						// P at the successor: the candidate read there, with each Gamma one
+						// step along, and the step that scales P at n.
+						auto next=difference(uint.max),later=arena.viewChild(next,0),successor_=arena.viewChild(arena.viewChild(next,1),1);
+						auto stepped=arena.view(later);
+						auto rate=stepped.a==s.productForm.id?arena.viewChild(later,1):arena.viewChild(later,0);
+						auto scale_="(show "~reading(s.linearScale,emptyEnv,"(x+1)")~" = n"~to!string(rate.id)~".eval "~eta~" from "~specialized(s.linearScale,uint.max)~")";
+						auto current="(show "~reading(scaled,"ρ","x")~" = n"~to!string(s.productForm.id)~".eval "~eta~" from "~specialized(scaled,1)~")";
+						auto read_=s.scaleFirst?"(congrArg₂ Value.mul "~scale_~" "~current~")":"(Eq.trans (Summation.mul_swap Value.mul Summation.mul _ _) (congrArg₂ Value.mul "~current~" "~scale_~"))";
+						auto ahead="(show "~reading(scaled,"ρ","(x+1)")~" = n"~to!string(successor_.id)~".eval "~eta~" from "~specialized(scaled,uint.max)~")";
+						foreach(j,f;s.facts) if(f.node==uint.max&&f.index==uint.max-2){
+							auto moved=arena.viewChild(f.input,0);
+							auto shift="(Spectral.checked_eq "~add~" "~mul~" "~ha~" "~hm~" "~minus~" _ _ "~hn~" (Eq.trans "~certified(j,eta)~" AffineRecurrence.zeroR))";
+							ahead="(Eq.trans (show "~reading(scaled,"ρ","(x+1)")~" = n"~to!string(moved.id)~".eval "~eta~" from "~specialized(scaled,uint.max)~") "~shift~")";
+						}
+						auto hP="(fun x => Eq.trans "~ahead~" (Eq.trans "~check(uint.max)~".symm "~read_~".symm))";
+						string nonzero;
+						foreach(j,f;s.facts) if(f.node==uint.max&&f.index==uint.max-3)
+							nonzero="(fun x => Eq.trans (congrArg Value.nonzero (show "~reading(scaled,"ρ","(x+1)")~" = n"~to!string(arena.viewChild(f.input,0).id)~".eval "~eta~" from "~specialized(scaled,uint.max)~")) "~certified(j,eta)~")";
+						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (Summation.solve_linear (rec"~id~dimArg~" γ ξ ρ) "~c~" "~A~" "~B~" "~P~"\n    "~h0~"\n    "~hs~"\n    "~hP0~"\n    "~hP~"\n    "~nonzero~"))\n";
+						continue;
 					}
 					auto start=difference(0),next=difference(uint.max);
 					auto initial=arena.viewChild(arena.viewChild(start,1),1),successor=arena.viewChild(arena.viewChild(next,1),1);
