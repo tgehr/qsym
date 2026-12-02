@@ -3,7 +3,7 @@ import qsym.ir;
 import qsym.algebra_proof:totalScalarParameter,scalarDefinedStep;
 import qsym.integration:IntegralBounds,integralBounds,integralCutPoints,integralAffine,removeIntegralNullGuards;
 import qsym.summation:sumAntidifference,sumAbelAntidifference,SumPrimitive;
-import qsym.rational_identity:rationalIdentityZero,gammaShiftAtom;
+import qsym.rational_identity:rationalIdentityZero,gammaShiftAtom,literalRootAtom,nonzeroRootAtom;
 import qsym.polynomial:polynomialAntidifference,polynomialZero,rationalAffineSquare,rationalQuadraticInverse;
 import qsym.types:TypeId,TypeKind,TypePool,Dimension;
 import qsym.number:Number,BigInt;
@@ -8550,10 +8550,14 @@ final class Bindings{
 			foreach(i;0..q.arity) if(!recurrenceConstant(arena.viewChild(t,i))) return false;
 			return true;
 		}
+		// The square root of a nonnegative literal and the logarithm of a
+		// positive one, defined.
+		if(literalRootAtom(arena,t)) return true;
 		// The inverse of a nonzero real or rational literal, as from a division
 		// by it.
 		if(q.op==Op.inv||q.op==Op.builtin&&q.value==Builtin.invQ){
 			auto c=arena.viewChild(t,0);
+			if(q.op==Op.inv&&q.sort==Sort.real_&&nonzeroRootAtom(arena,c)) return true;
 			return (q.op==Op.inv?q.sort==Sort.real_:true)&&arena.isNumber(c)&&!arena.number(c).zero;
 		}
 		if(q.op!=Op.add&&q.op!=Op.mul&&q.op!=Op.pow&&q.op!=Op.abs&&q.op!=Op.conj&&!(q.op==Op.builtin&&builtinInfo(cast(Builtin)q.value).total)) return false;
@@ -9267,7 +9271,7 @@ final class Bindings{
 				foreach(i;0..q.arity) if(!denominator(arena.viewChild(u,i))) return false;
 				return true;
 			}
-			if(gammaShiftAtom(arena,u)){
+			if(gammaShiftAtom(arena,u)||nonzeroRootAtom(arena,u)){
 				auto test_=arena.nonzero(u); bool known; foreach(c;gammaTests) known|=c==u;
 				if(!known){ gammaTests~=u; condition=condition==Term.init?test_:arena.and_(condition,test_); }
 				return true;
@@ -24672,7 +24676,16 @@ final class Bindings{
 							auto x=total(arena.viewChild(t,0)); auto op=leanValueOperation(arena,t);
 							if(q.op==Op.builtin){
 								auto f="Functions."~builtinInfo(cast(Builtin)q.value).code;
-								if(q.arity==1){ auto domain=q.value==Builtin.invQ?"(show "~x.value~" ≠ (0 : ℚ) from of_decide_eq_true rfl)":"True.intro"; v.value="("~f~".value "~x.value~")"; v.proof="Eq.trans (congrArg "~op~" "~x.proof~") (Tensor.apply_some "~f~" "~x.value~" "~domain~")"; }
+								if(q.arity==1){
+									auto domain=q.value==Builtin.invQ?"(show "~x.value~" ≠ (0 : ℚ) from of_decide_eq_true rfl)":"True.intro";
+									if(literalRootAtom(arena,t)){
+										// The sign of the literal, decided in its own ring.
+										auto c=arena.viewChild(t,0),r=arena.number(c).re; bool whole=arena.view(c).op==Op.realLit,root=q.value==Builtin.sqrtR;
+										auto ring=whole?"ℤ":"ℚ",literal=whole?"("~to!string(arena.view(c).value)~" : ℤ)":"(("~to!string(r.numerator)~") / ("~to!string(r.denominator)~") : ℚ)";
+										domain="(show "~(root?"0 ≤ ":"0 < ")~x.value~" from "~(whole?"Int":"Rat")~".cast_"~(root?"nonneg":"pos")~".mpr (of_decide_eq_true rfl : (0 : "~ring~") "~(root?"≤":"<")~" "~literal~"))";
+									}
+									v.value="("~f~".value "~x.value~")"; v.proof="Eq.trans (congrArg "~op~" "~x.proof~") (Tensor.apply_some "~f~" "~x.value~" "~domain~")";
+								}
 								else{ auto y=total(arena.viewChild(t,1)); v.value="("~f~".value "~x.value~" "~y.value~")"; v.proof="Eq.trans (congrArg₂ "~op~" "~x.proof~" "~y.proof~") (AffineRecurrence.apply2_some "~f~" "~x.value~" "~y.value~" True.intro)"; }
 							}else if(q.op==Op.add||q.op==Op.mul){
 								auto y=total(arena.viewChild(t,1)); v.value="("~x.value~(q.op==Op.add?" + ":" * ")~y.value~")"; v.proof="congrArg₂ "~op~" "~x.proof~" "~y.proof;
@@ -24684,8 +24697,14 @@ final class Bindings{
 							}else if(q.op==Op.not_){
 								v.value="(!"~x.value~")"; v.proof="congrArg "~op~" "~x.proof;
 							}else if(q.op==Op.inv){
-								auto r=arena.number(arena.viewChild(t,0)).re;
-								auto nonzero="(show "~x.value~" ≠ 0 from Rat.cast_ne_zero.mpr (of_decide_eq_true rfl : ("~SourceCertificates.q(r)~") ≠ 0))";
+								auto c=arena.viewChild(t,0); string nonzero;
+								if(nonzeroRootAtom(arena,c)){
+									// The root or logarithm of a literal whose sign, and
+									// difference from one, are decided in its own ring.
+									auto l=arena.viewChild(c,0),r=arena.number(l).re; bool whole=arena.view(l).op==Op.realLit,root=arena.view(c).value==Builtin.sqrtR;
+									auto literal=whole?"("~to!string(arena.view(l).value)~" : ℤ)":"(("~to!string(r.numerator)~") / ("~to!string(r.denominator)~") : ℚ)";
+									nonzero="(show "~x.value~" ≠ 0 from Value."~(root?"sqrt":"log")~"_ne_zero_"~(whole?"int":"rat")~" "~literal~" (of_decide_eq_true rfl)"~(root?"":" (of_decide_eq_true rfl)")~")";
+								}else nonzero="(show "~x.value~" ≠ 0 from Rat.cast_ne_zero.mpr (of_decide_eq_true rfl : ("~SourceCertificates.q(arena.number(c).re)~") ≠ 0))";
 								v.value="("~x.value~")⁻¹"; v.proof="Eq.trans (congrArg "~op~" "~x.proof~") (AffineRecurrence.inv_some "~x.value~" "~nonzero~")";
 							}else{ v.value=q.op==Op.pow?"("~x.value~" ^ "~to!string(q.value)~")":q.op==Op.abs?"|"~x.value~"|":"(star "~x.value~")"; v.proof="congrArg "~op~" "~x.proof; }
 						}

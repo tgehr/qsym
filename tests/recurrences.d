@@ -82,6 +82,21 @@ private Case[] cases(){
 		Case("PrefixRegroupedRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+(x+1+1)⁻¹)"),
 		Case("PrefixRegroupedPolynomial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n+n*n","λ(n:ℕ). floorN(n·(n·(1/3·n+1)+2/3))"),
 		Case("PrefixRegroupedInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n-2*n*n","λ(n:ℕ). floor(n·(n·(-2/3·n-1/2)+1/6))"),
+		// The square root of a nonnegative literal and the logarithm of a
+		// positive one are constants of a recurrence, and so is the inverse of
+		// one that is not zero.
+		Case("RootRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else sqrt(2)*f(n sub 1)","λ(n:ℕ). sqrt(2)^n"),
+		Case("RootRatioScaled","λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else sqrt(2)*f(n sub 1))(k)","λ(k:ℕ). 3·sqrt(2)^k"),
+		Case("RootRatioInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/sqrt(2)","λ(n:ℕ). (1/2·sqrt(2))^n"),
+		Case("RootAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/sqrt(2)+1","λ(n:ℕ). get(((((1/2·sqrt(2),(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ))),0)"),
+		Case("LogRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else log(2)*f(n sub 1)","λ(n:ℕ). log(2)^n"),
+		Case("LogRatioInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(2)","λ(n:ℕ). (log(2)⁻¹)^n"),
+		Case("LogRatioRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(3/2)","λ(n:ℕ). ((-log(2)+log(3))⁻¹)^n"),
+		// In a product with a factor in n, they are opaque in the identities
+		// of fractions that check its step.
+		Case("RootFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else sqrt(2)*n*f(n sub 1)","λ(n:ℕ). sqrt(2)^n·tgamma(n+1)"),
+		Case("LogFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(3)*n","λ(n:ℕ). (log(3)⁻¹)^n·tgamma(n+1)"),
+		Case("LogFactorialRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else log(3/2)*n*f(n sub 1)","λ(n:ℕ). (-log(2)+log(3))^n·tgamma(n+1)"),
 		// Base cases `n<c` that cover more inputs than the countdowns reach
 		// back, k steps, leave the recursion from c-k on as its shift.
 		Case("DelayedDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 1)+n","λ(n:ℕ). floorN(2·2^n-n+[n=0]-2)"),

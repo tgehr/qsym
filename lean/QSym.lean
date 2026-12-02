@@ -66,6 +66,7 @@ import QSym.Replay
 import QSym.Sum
 import QSym.Bag
 import QSym.Numeric
+import QSym.LiteralAtoms
 import QSym.AlgebraCertificate
 import QSym.RationalCertificate
 import QSym.Region
