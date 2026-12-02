@@ -879,10 +879,20 @@ private Case[] cases(){
 	Case("ErrorIntegralGaussian","∫dx [x<19/10]·[7/4≤x]·((x+1)·exp(-1/2·(x-1)^2)+1/2·sqrt(π)·erfc(-x·(1/2)·sqrt(2)+1/2·sqrt(2)))·λ[x]","ℝ","1/2·sqrt(2)·exp(-81/200)-1/2·sqrt(2)·exp(-9/32)-sqrt(2·π)·erf(3/8·sqrt(2))+sqrt(2·π)·erf(9/20·sqrt(2))+9/20·sqrt(π)·erfc(-9/20·sqrt(2))-3/8·sqrt(π)·erfc(-3/8·sqrt(2))-exp(-81/200)+exp(-9/32)"),
 	Case("ErrorIntegralThree","∫dx [x≤1]·[x≤t]·[0≤x]·(1/2·sqrt(π)·erfc(-x·(1/2)·sqrt(2)))·λ[x]","ℝ","[t<1∧0≤t]·((-(-t·(1/2)·sqrt(2)·erfc(-t·(1/2)·sqrt(2))-sqrt(π)⁻¹·exp(-1/2·t^2))·sqrt(2)-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π))+[1≤t]·((sqrt(π)⁻¹·sqrt(2)·exp(-1/2)+erfc(-1/2·sqrt(2))-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π))"),
 	Case("ErrorIntegralStrict","∫dx [x≠7/4]·[x≤7/4]·[1≤x]·(1/2·sqrt(π)·erfc(-(x/sqrt(2)-1/sqrt(2))))·λ[x]","ℝ","(sqrt(π)⁻¹·sqrt(2)·exp(-9/32)+3/4·erfc(-3/8·sqrt(2))-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π)"),
-	Case("ErrorIntegralMoment","∫dx [0≤x≤1]·x·erfc(x)·λ[x]","ℝ"),
+	Case("ErrorIntegralMoment","∫dx [0≤x≤1]·x·erfc(x)·λ[x]","ℝ","1/4·erfc(1)+1/4-sqrt(π)⁻¹·(1/2)·exp(-1)"),
 	Case("ErrorIntegralHalfLine","∫dx [0≤x]·erfc(x)·λ[x]","ℝ"),
 	Case("ErrorIntegralNonlinear","∫dx [0≤x≤1]·erf(x^2)·λ[x]","ℝ"),
 	Case("ErrorIntegralAbsolute","∫dx [0≤x≤1]·abs(erf(x-1/2))·λ[x]","ℝ"),
+	Case("ErrorIntegralMomentFunction","∫dx [0≤x≤1]·x·erf(x)·λ[x]","ℝ","1/4·erf(1)+sqrt(π)⁻¹·(1/2)·exp(-1)"),
+	Case("ErrorIntegralMomentAffine","∫dx [0≤x≤1]·(2·x+1)·erfc(3·x-1)·λ[x]","ℝ","1/2·erfc(-1)+3/2·erfc(2)-sqrt(π)⁻¹·(7/9)·exp(-4)+sqrt(π)⁻¹·(4/9)·exp(-1)"),
+	Case("ErrorIntegralMomentRoot","∫dx [x<3/4]·[0≤x]·(x·(1/2)·sqrt(π)·erfc(-x·(1/2)·sqrt(2)))·λ[x]","ℝ","-(7/128·sqrt(2·π)·erfc(-3/8·sqrt(2))-1/8·sqrt(2·π)+sqrt(π)⁻¹·(3/32)·sqrt(4·π)·exp(-9/32)-3/8·exp(-9/32))·sqrt(2)"),
+	Case("ErrorIntegralMomentFrequency","∫dx [0≤x≤1]·x·erfc(k·x)·λ[x]","ℝ","[k≠0]·((k·erfc(k)-sqrt(π)⁻¹·exp(-k^2)-((1/2·k^2+1/4)·erfc(k)-k·sqrt(π)⁻¹·(1/2)·exp(-k^2)-1/4)·k⁻¹)·k⁻¹)+[k=0]·(1/2)"),
+	Case("ErrorIntegralMomentInside","∫dx [0≤x≤1]·x·(c·erfc(x))·λ[x]","ℝ","c·(erfc(1)-sqrt(π)⁻¹·exp(-1))-c·(3/4·erfc(1)-1/4-sqrt(π)⁻¹·(1/2)·exp(-1))"),
+	Case("ErrorIntegralMomentBehind","∫dx [x<7/4]·[1≤x]·(((1/2·sqrt(π)·erfc(-(-1/sqrt(2)+x·(1/sqrt(2)))))·1/6·(1/sqrt(π)))·(-1+x))·λ[x]","ℝ","-(7/64·sqrt(2)·erfc(-3/8·sqrt(2))-1/4·sqrt(2)-sqrt(π)⁻¹·(3/8)·exp(-9/32))·(1/12)·sqrt(2)"),
+	Case("ErrorIntegralMomentSum","∫dx [0≤x≤1]·(x·erf(x)+x^2+exp(-x^2))·λ[x]","ℝ","1/2·sqrt(π)·erf(1)+1/4·erf(1)+1/3+sqrt(π)⁻¹·(1/2)·exp(-1)"),
+	Case("ErrorIntegralMomentGaussian","∫dx [x≤7/4]·[1≤x]·[x≠7/4]·(((-1/3·(1/2^(3/2))·(1/sqrt(π))+1/3·x·(1/2^(3/2))·(1/sqrt(π)))·(1/e^((-1+x)^2·1/2))+(1/2·sqrt(π)·erfc(-(-1/sqrt(2)+x·(1/sqrt(2)))))·1/6·(1/sqrt(π)))·(-1+x))·λ[x]","ℝ","sqrt(π)⁻¹·(1/32)·sqrt(2)·exp(-9/32)-7/384·erfc(-3/8·sqrt(2))+1/24+(2^(3/2))⁻¹·sqrt(π)⁻¹·(1/6)·sqrt(2·π)·erf(3/8·sqrt(2))-(2^(3/2))⁻¹·sqrt(π)⁻¹·(1/4)·exp(-9/32)"),
+	Case("ErrorIntegralMomentMeasures","∫dx [x≤3/4]·[x≠3/4]·[0≤x]·((1/2·sqrt(π)·erfc(-x/sqrt(2))·(1/2)·λ[x]+λ[x]·x·(1/2^(3/2))·exp(-1/2·x^2))·x)","ℝ","-(7/64·sqrt(2·π)·erfc(-3/8·sqrt(2))-1/4·sqrt(2·π)+sqrt(π)⁻¹·(3/16)·sqrt(4·π)·exp(-9/32)-3/4·exp(-9/32))·(1/4)·sqrt(2)+(1/2·sqrt(2·π)·erf(3/8·sqrt(2))-3/4·exp(-9/32))·(2^(3/2))⁻¹"),
+	Case("ErrorIntegralSquare","∫dx [0≤x≤1]·x^2·erfc(x)·λ[x]","ℝ"),
 	Case("RepeatedIversonAdjacent","λ(p:𝔹).λ(h:ℕ→ℝ).[p]·([p]·h(0))","𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(h:ℕ→ℝ). [p]·h(0)"),
 	Case("RepeatedIversonBetween","λ(p:𝔹).λ(q:𝔹).λ(h:ℕ→ℝ).[p]·([q]·([p]·h(0)))","𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(h:ℕ→ℝ). [p]·([q]·h(0))"),
 	Case("RepeatedIversonThreeGuards","λ(p:𝔹).λ(q:𝔹).λ(r:𝔹).λ(h:ℕ→ℝ).[p]·([q]·([r]·([p]·h(0))))","𝔹→𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(r:𝔹). λ(h:ℕ→ℝ). [p]·([q]·([r]·h(0)))"),
@@ -6963,17 +6973,28 @@ private void run(string directory){
 		// those of the sine and the cosine are. A phase with numbers for its
 		// coefficients is divided by its slope; one whose coefficients are
 		// terms, as `x/√2` and `k·x+m` are, has the case of a slope that is
-		// zero, which the simplifier decides where it can. A product with a
-		// polynomial, a single bound, a phase that is not affine and an
-		// absolute value are left.
+		// zero, which the simplifier decides where it can. Behind a factor of
+		// degree one in the axis they are integrated by parts, with the
+		// antiderivatives of their antiderivatives; the coefficients of the
+		// factor and of the phase are terms there, and factors that do not
+		// mention the axis may stand around the function, `(x-1)·(erfc(φ)·c)`,
+		// as the simplifier leaves them. A factor of a higher degree, a
+		// single bound, a phase that is not affine and an absolute value are
+		// left.
 		if(c.name.indexOf("ErrorIntegral")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="ErrorIntegral"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool residual=among("Moment","HalfLine","Nonlinear","Absolute");
-			bool parameters=among("Root","Frequency","Gaussian","Three","Strict");
-			bool complement=among("Complement","Affine","Root","Frequency","Gaussian","Three","Strict");
+			bool residual=among("Square","HalfLine","Nonlinear","Absolute");
+			// Multiplied out, `(x-1)·erfc(φ)` has the function by itself as well.
+			bool parameters=among("Root","Frequency","Gaussian","Three","Strict","MomentGaussian");
+			bool moment=c.name.indexOf("ErrorIntegralMoment")==0;
+			bool complement=among("Complement","Affine","Root","Frequency","Gaussian","Three","Strict")||moment&&!among("MomentFunction","MomentSum");
 			enforce(has("StepSource.HasPrimitive.parameters ")==parameters,c.name~" coefficients that are terms");
-			enforce(has("StepSource.HasPrimitive.interval ")==(!residual&&!parameters),c.name~" coefficients that are numbers");
+			enforce(has("StepSource.HasPrimitive.interval ")==(!residual&&!parameters&&!moment),c.name~" coefficients that are numbers");
+			enforce(has("StepSource.HasPrimitive.linear ")==moment,c.name~" by parts");
+			enforce(has("HasPrimitive.erfSecond ")==(moment&&!complement)&&has("HasPrimitive.erfcSecond ")==(moment&&complement),c.name~" second antiderivative");
+			enforce(has("IntervalTerms.insideRight ")==among("MomentBehind","MomentGaussian"),c.name~" factor behind the function");
+			enforce(has("IntervalTerms.insideLeft ")==among("MomentMeasures"),c.name~" factor in front of the function");
 			enforce(has("HasPrimitive.erf ")==(!residual&&!complement),c.name~" error function");
 			enforce(has("HasPrimitive.erfc ")==complement,c.name~" complement");
 			enforce((text.indexOf("∫")>=0)==residual,c.name~": "~text);

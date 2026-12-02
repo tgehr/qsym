@@ -133,6 +133,15 @@ private struct IntervalTerm{
 	// complement, 2: the antiderivative of `erf` is `u·erf(u)+exp(-u²)/√π`,
 	// that of `erfc` is `u·erfc(u)-exp(-u²)/√π`.
 	ubyte error;
+	// With `moment` such a function stands behind a factor of degree one in
+	// the axis whose coefficients are terms, the node `moment`: by parts, with
+	// the antiderivative of the antiderivative, `(u²/2+1/4)·erf(u)+u/2·exp(-u²)/√π`
+	// and `(u²/2+1/4)·erfc(u)-u/2·exp(-u²)/√π`. `momentZero` is the literal of
+	// a constant that the factor does not have. Factors that do not mention
+	// the axis may stand around the function behind it, `F·(w(φ)·c)`: they
+	// are `momentScales` from the outside in, each on the right with
+	// `momentRights`.
+	uint moment=uint.max,momentZero=uint.max; uint[] momentScales; bool[] momentRights;
 	GaussianData bell; Rational point,half,rest; uint restLiteral=uint.max;
 	// With the error function: the offset of its argument, and the literals
 	// of the negated curvature, of that offset and of minus one. With
@@ -12869,6 +12878,27 @@ final class Bindings{
 				r.trigPhase=v.a; r.trigSine=op==Builtin.sinR; r.error=!error?0:op==Builtin.erfR?1:2;
 				return true;
 			}
+			// A factor of degree one in front of the error function or its
+			// complement at an affine phase. The coefficients of both are
+			// read as terms.
+			bool intervalMoment(uint id,ref IntervalTerm r){
+				if(d.half||d.unit!=uint.max||solution.from.length!=1) return false;
+				auto v=nodes[id];
+				if(!isOp(v,Op.mul)) return false;
+				IntervalTerm inside; auto behind=v.b; uint[] scales; bool[] rights;
+				foreach(k;0..8){
+					uint within; auto scale=intervalFactor(nodes[behind],within);
+					if(scale==uint.max) break;
+					scales~=scale; rights~=scale==nodes[behind].b; behind=within;
+				}
+				if(!intervalTrig(behind,inside)||!inside.error) return false;
+				AxisCoefficient[3] c;
+				if(!axisQuadratic(inside.trigPhase,c,false)||!c[1].present||c[2].present) return false;
+				if(!axisQuadratic(v.a,c,false)||!c[1].present||c[2].present) return false;
+				r.trigPhase=inside.trigPhase; r.error=inside.error; r.trigParameters=true; r.moment=v.a;
+				r.momentScales=scales; r.momentRights=rights;
+				return true;
+			}
 			bool intervalCauchy(uint id,ref IntervalTerm r){
 				return d.unit==uint.max&&solution.from.length==1&&cauchyWeight(id,uint.max,r.cauchy);
 			}
@@ -12878,7 +12908,7 @@ final class Bindings{
 				Rational[] p,exponent,R,E; Rational rate; bool scaled; size_t order; IntervalTerm r;
 				if(scaledExponential(id,p,rate,scaled)) return !d.half||decays(rate+outerRate);
 				if(tailExponential(id,false,p,exponent,scaled,false,0,true)) return curve(p,exponent,R,E,rate,order)||vertex(p,exponent,r)||erf(p,exponent,r);
-				if(intervalTrig(id,r)||symbolicErf(id,r)||symbolicRateBetween(id,r)||intervalCauchy(id,r)) return true;
+				if(intervalTrig(id,r)||intervalMoment(id,r)||symbolicErf(id,r)||symbolicRateBetween(id,r)||intervalCauchy(id,r)) return true;
 				auto q=nodes[id];
 				if(depth>16||solution.from.length!=1) return false;
 				uint inside;
@@ -13355,9 +13385,53 @@ final class Bindings{
 				auto width=primitive(addOp,[upper,primitive(mulOp,[minusOne,lower])]);
 				return conditional(primitive(arena.nonzero(z),[slope]),diff,primitive(mulOp,[height,width]));
 			}
+			// `F·w(φ)` with `F = c₀+c₁·x` and `φ = C+A·x`: where the slope `A` is
+			// not zero `(F·P₁(φ) between the bounds)/A - c₁·(P₂(φ) between the
+			// bounds)/A²`, and `w(C)` times the integral of `F` where it is.
+			BoundTerm momentDifference(IntervalTerm r){
+				auto z=arena.real_(0);
+				AxisCoefficient[3] c,f; axisQuadratic(r.trigPhase,c,true); axisQuadratic(r.moment,f,true);
+				auto offset=c[0].present?c[0].term:scalar(ctx,z);
+				if(!c[0].present) r.trigZero=offset.id;
+				auto constant=f[0].present?f[0].term:scalar(ctx,z);
+				if(!f[0].present) r.momentZero=constant.id;
+				auto slope=c[1].term,linear=f[1].term,inverse=primitive(arena.inv(z),[slope]);
+				auto error=arena.call(r.error==1?Builtin.erfR:Builtin.erfcR,[z]);
+				BoundTerm half(){ return primitive(arena.inv(z),[scalar(ctx,arena.real_(Rational(2)))]); }
+				BoundTerm bell(BoundTerm phase){
+					return primitive(mulOp,[primitive(arena.call(Builtin.expR,[z]),[primitive(mulOp,[minusOne,primitive(mulOp,[phase,phase])])]),
+						primitive(arena.inv(z),[primitive(arena.call(Builtin.sqrtR,[z]),[scalar(ctx,arena.call(Builtin.pi,[]))])])]);
+				}
+				BoundTerm first(BoundTerm phase){
+					auto tail=bell(phase); if(r.error==2) tail=primitive(mulOp,[minusOne,tail]);
+					return primitive(addOp,[primitive(mulOp,[phase,primitive(error,[phase])]),tail]);
+				}
+				BoundTerm second(BoundTerm phase){
+					auto square=primitive(addOp,[primitive(mulOp,[primitive(mulOp,[phase,phase]),half()]),
+						primitive(arena.inv(z),[scalar(ctx,arena.real_(Rational(4)))])]);
+					auto tail=primitive(mulOp,[primitive(mulOp,[phase,half()]),bell(phase)]);
+					if(r.error==2) tail=primitive(mulOp,[minusOne,tail]);
+					return primitive(addOp,[primitive(mulOp,[square,primitive(error,[phase])]),tail]);
+				}
+				BoundTerm between(BoundTerm delegate(BoundTerm) @safe value){
+					return primitive(addOp,[value(upper),primitive(mulOp,[minusOne,value(lower)])]);
+				}
+				auto boundary=between((BoundTerm bound)=>primitive(mulOp,[substituteArgument(at(r.moment),bound),first(substituteArgument(at(r.trigPhase),bound))]));
+				auto seconds=between((BoundTerm bound)=>second(substituteArgument(at(r.trigPhase),bound)));
+				auto diff=primitive(mulOp,[inverse,primitive(addOp,[boundary,
+					primitive(mulOp,[minusOne,primitive(mulOp,[linear,primitive(mulOp,[inverse,seconds])])])])]);
+				auto width=between((BoundTerm bound)=>bound),squares=between((BoundTerm bound)=>primitive(mulOp,[bound,bound]));
+				auto flat=primitive(mulOp,[primitive(error,[offset]),primitive(addOp,[primitive(mulOp,[constant,width]),
+					primitive(mulOp,[primitive(mulOp,[linear,half()]),squares])])]);
+				d.terms~=r;
+				auto result=conditional(primitive(arena.nonzero(z),[slope]),diff,flat);
+				foreach_reverse(scale;r.momentScales) result=primitive(mulOp,[dropIndex(at(scale)),result]);
+				return result;
+			}
 			BoundTerm build(uint id,uint depth){
 				IntervalTerm r; Rational[] p,exponent; Rational rate; r.value=id;
 				if(intervalTrig(id,r)) return trigDifference(r);
+				if(intervalMoment(id,r)) return momentDifference(r);
 				if(intervalCauchy(id,r)) return cauchyDifference(r);
 				if(scaledExponential(id,p,rate,r.scaled)) return difference(r,p,rate);
 				if(tailExponential(id,false,p,exponent,r.scaled,false,0,true)){
@@ -22467,6 +22541,21 @@ final class Bindings{
 					return "("~termsName~".add "~left~" "~right~")";
 				}
 				++next;
+				if(r.moment!=uint.max){
+					string extension(uint id){ return "(fun z : Option ℝ => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) z ρ))"; }
+					enum ns="Distribution.StepSource.HasPrimitive.",fill="(Distribution.StepSource.Quadratic.fill0 ";
+					auto phase=cert.quadratic(r.trigPhase),factor=cert.quadratic(r.moment);
+					if(r.trigZero!=uint.max) phase=fill~cert.closedProof(at(r.trigZero),Rational(0))~" "~phase~")";
+					if(r.momentZero!=uint.max) factor=fill~cert.closedProof(at(r.momentZero),Rational(0))~" "~factor~")";
+					auto primitive=r.error==1?"erf":"erfc";
+					auto proof="("~ns~"linear "~ns~primitive~" "~ns~primitive~"Second rfl rfl rfl "~extension(r.trigPhase)~" "~extension(r.moment)~" "~phase~" "~factor~")";
+					// The factors around the function, from the inside out.
+					uint[] behind=[nodes[id].b];
+					foreach(k,scale;r.momentScales) behind~=r.momentRights[k]?nodes[behind[$-1]].a:nodes[behind[$-1]].b;
+					foreach_reverse(k,scale;r.momentScales)
+						proof="("~termsName~(r.momentRights[k]?".insideRight":".insideLeft")~" (f := "~cert.functionAt(r.moment)~") (v := "~cert.functionAt(behind[k+1])~") "~cert.outside(scale)~" "~proof~")";
+					return proof;
+				}
 				if(r.trigPhase!=uint.max){
 					auto extension="(fun z : Option ℝ => "~name(r.trigPhase)~".eval ξ (Binding.Env.cons (a := .scalar .real) z ρ))";
 					auto primitive=r.error?(r.error==1?"erf":"erfc"):r.trigAbsolute?(r.trigSine?"absSine":"absCosine"):(r.trigSine?"sine":"cosine");
