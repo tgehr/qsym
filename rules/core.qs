@@ -631,6 +631,7 @@ rule complex_atanh_zero():catanh(0)⇒complex(0,0);
 rule real_erf_zero():erf(0)⇒0;
 rule real_erfc_zero():erfc(0)⇒1;
 rule real_gamma_one():tgamma(1)⇒1;
+fact real_gamma_nonzero(x:ℝ):tgamma(x)≠0;
 rule complex_gamma_one():cgamma(1)⇒complex(1,0);
 rule real_lgamma_one():lgamma(1)⇒0;
 lemma real_gamma_next(x:ℝ,n:NatParam):tgamma(x)⇒(real(n)+1)*tgamma(real(n)+1) when x=(real(n)+2);

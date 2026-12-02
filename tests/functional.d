@@ -203,7 +203,12 @@ private Case[] cases(){
 		Case("DefinedFunctionVariable","defined(f)","true","f:ℕ→ℕ"),
 		Case("DefinedDomain","defined(domain(f))","true","f:ℕ→ℕ"),
 		Case("ComplexDomainZero","0∈domain(λ(z:ℂ).log(z))","false"),
-		Case("ComplexDomainOne","1∈domain(λ(z:ℂ).log(z))","true")
+		Case("ComplexDomainOne","1∈domain(λ(z:ℂ).log(z))","true"),
+		// The Gamma function has no zeros: a quotient by it needs no more
+		// than its own domain.
+		Case("GammaQuotient","λ(n:ℕ).tgamma(n+1)*tgamma(n+1)⁻¹","λ(n:ℕ). (1:ℝ)"),
+		Case("GammaQuotientReal","λ(x:ℝ).tgamma(x)/tgamma(x)","λ(x:{x:ℝ | 0<x∨x≠floor(x)}). (1:ℝ)"),
+		Case("LogGammaDomain","domain(λ(x:ℝ).lgamma(x))","{x:ℝ | 0<x∨x≠floor(x)}")
 	];
 }
 private string[] run(string directory=""){
