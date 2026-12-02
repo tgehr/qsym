@@ -8439,6 +8439,7 @@ final class Bindings{
 		if(answer==BoundTerm.init) answer=solveCFiniteRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveDivideRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveProductRecurrence(fn,solution);
+		if(answer==BoundTerm.init) answer=solvePowerRecurrence(fn,solution);
 		return answer;
 	}
 	private BoundTerm solveRecurrence(BoundTerm t,out RecurrenceSolution solution){
@@ -9292,6 +9293,87 @@ final class Bindings{
 			if(d.exhausted||d.output!=arena.boolean(true)||!vanishes(v)) return BoundTerm.init;
 			facts~=RecurrenceFact(uint.max,uint.max,difference,d,v);
 		}
+		auto inner=push(context(t),ty.fields[0]);
+		auto output=inheritHint(at(n.a),lambda(restoreBody(form,inner,argument)));
+		solution=RecurrenceSolution(t.id,output.id,base,tail); solution.product=true; solution.variable=index; solution.facts=facts;
+		solution.productCall=call; solution.productForm=form; return output;
+	}
+
+	// A recursion on ℕ whose step raises the value at n-1 to a fixed power:
+	// f(n)=f(n-1)^k from f(0)=b is b^(k^n), where the step reads the call k
+	// times through products and literal powers. The start and the step are
+	// scalar identities, and the candidate is exported as a product's is.
+	private BoundTerm solvePowerRecurrence(BoundTerm t,out RecurrenceSolution solution){
+		auto n=node(t),ty=pool.view(type(t));
+		if(ty.fields[0]!=scalarType(Sort.natural)||nodes[n.a].op!=BoundOp.lambda) return BoundTerm.init;
+		Sort sort; bool field;
+		foreach(s;[Sort.rational,Sort.real_,Sort.complex]) if(ty.fields[1]==scalarType(s)){ sort=s; field=true; }
+		if(!field) return BoundTerm.init;
+		uint test,yes,no; bool reverse;
+		if(!recurrenceBranches(nodes[n.a].a,test,yes,no,reverse)||depends(at(test),1)||depends(at(yes),1)==depends(at(no),1)) return BoundTerm.init;
+		bool recursiveYes=depends(at(yes),1); auto base=recursiveYes?no:yes,tail=recursiveYes?yes:no;
+		bool variableAt(uint id,uint k){ auto q=nodes[id]; return q.op==BoundOp.variable&&q.data==k; }
+		bool previous(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.apply||!variableAt(q.a,1)) return false;
+			auto arg=nodes[q.b]; if(arg.op!=BoundOp.primitive||arg.b==uint.max) return false;
+			auto f=arena.view(arena.at(arg.data)),amount=nodes[arg.b];
+			return f.op==Op.builtin&&f.value==Builtin.subN&&variableAt(arg.a,0)&&amount.op==BoundOp.scalar&&
+				arena.isNumber(arena.at(amount.data))&&arena.number(arena.at(amount.data)).one;
+		}
+		auto times_=arena.view(scalarOperator(ty.fields[1],TensorOp.mul));
+		uint call=uint.max;
+		ulong reads(uint id,uint depth){
+			if(depth>32) return 0;
+			if(previous(id)){ if(call!=uint.max&&call!=id) return 0; call=id; return 1; }
+			auto q=nodes[id]; if(q.op!=BoundOp.primitive) return 0;
+			auto k=arena.view(arena.at(q.data));
+			if(k.op==Op.pow&&q.b==uint.max){ auto r=reads(q.a,depth+1); return r&&k.value<=64&&r*k.value<=64?r*k.value:0; }
+			if(q.b==uint.max||k.op!=times_.op||k.value!=times_.value) return 0;
+			auto x=reads(q.a,depth+1),y=reads(q.b,depth+1); return x&&y&&x+y<=64?x+y:0;
+		}
+		auto power=reads(tail,0); if(power<2) return BoundTerm.init;
+		auto options=Options(DensityMode.preserve,true);
+		RecurrenceFact[] facts;
+		auto index=freshScalarIndex(t.id),argument=arena.variable(Sort.natural,index);
+		bool decide(uint id,uint point,Term value,out Term output,bool record=true){
+			auto input=scalarBody(at(id),value); if(input==Term.init) return false;
+			auto d=simplifyDomain(arena,input,[],options); if(d.exhausted||d.output!=arena.boolean(true)) return false;
+			auto v=simplify(arena,input,options); if(v.exhausted) return false;
+			output=v.output; if(record) facts~=RecurrenceFact(id,point,input,d,v); return true;
+		}
+		auto zero=arena.natural_(0),succ=arena.call(Builtin.addN,[argument,arena.natural_(1)]);
+		Term first,later,start;
+		if(!decide(test,0,zero,first)||first!=arena.boolean(!recursiveYes)) return BoundTerm.init;
+		if(!decide(test,uint.max,succ,later)||later!=arena.boolean(recursiveYes)) return BoundTerm.init;
+		if(!decide(base,0,zero,start,false)) return BoundTerm.init;
+		auto raised=sort==Sort.rational?Builtin.powQN:sort==Sort.real_?Builtin.powRN:Builtin.powCN;
+		auto form=arena.call(raised,[arena.castTo(start,sort),arena.call(Builtin.powNN,[arena.natural_(power),argument])]);
+		Term at_(Term u,Term v){
+			if(u==argument) return v;
+			auto q=arena.view(u); if(!q.arity) return u;
+			Term[] args; foreach(i;0..q.arity) args~=at_(arena.viewChild(u,i),v);
+			return arena.viewRebuild(u,args,true);
+		}
+		Term step(uint id){
+			if(id==call) return form;
+			auto q=nodes[id]; Term[] args;
+			foreach(c;[q.a,q.b]) if(c!=uint.max) args~=step(c);
+			return arena.viewRebuild(arena.at(q.data),args,true);
+		}
+		// Both identities in ℝ for ℚ, as the export reads them; the powers of
+		// the powers are compared with the embeddings expanded.
+		auto minus=arena.number(Number(-1),sort),opts=options;
+		opts.expandPowers=true; opts.expandScalarEmbeddings=true; opts.maxRewrites=2048; opts.maxAlgebraWork=32768;
+		bool vanishes(ScalarResult v){ return !v.exhausted&&arena.isNumber(v.output)&&arena.number(v.output).zero; }
+		bool identity(Term difference,uint point){
+			if(sort==Sort.rational) difference=arena.castTo(difference,Sort.real_);
+			auto d=simplifyDomain(arena,difference,[],opts),v=simplify(arena,difference,opts);
+			if(d.exhausted||d.output!=arena.boolean(true)||!vanishes(v)) return false;
+			facts~=RecurrenceFact(uint.max,point,difference,d,v); return true;
+		}
+		auto initial=scalarBody(at(base),zero); if(initial==Term.init) return BoundTerm.init;
+		if(!identity(arena.add(at_(form,zero),arena.mul(minus,initial,true),true),0)) return BoundTerm.init;
+		if(!identity(arena.add(step(tail),arena.mul(minus,at_(form,succ),true),true),uint.max)) return BoundTerm.init;
 		auto inner=push(context(t),ty.fields[0]);
 		auto output=inheritHint(at(n.a),lambda(restoreBody(form,inner,argument)));
 		solution=RecurrenceSolution(t.id,output.id,base,tail); solution.product=true; solution.variable=index; solution.facts=facts;
@@ -24503,7 +24585,9 @@ final class Bindings{
 							return "(Eq.trans (ProductRecurrence.previous g x) (Eq.trans hg "~current~"))";
 						}
 						auto z=nodes[q];
-						auto left=depends(at(z.a),1)?tail(z.a):specialized(z.a,uint.max),right=depends(at(z.b),1)?tail(z.b):specialized(z.b,uint.max);
+						auto left=depends(at(z.a),1)?tail(z.a):specialized(z.a,uint.max);
+						if(z.b==uint.max) return "(congrArg "~valueOperation(z)~" "~left~")";
+						auto right=depends(at(z.b),1)?tail(z.b):specialized(z.b,uint.max);
 						return "(congrArg₂ "~valueOperation(z)~" "~left~" "~right~")";
 					}
 					auto start=difference(0),next=difference(uint.max);
