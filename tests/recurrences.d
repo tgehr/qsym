@@ -149,6 +149,14 @@ private Case[] cases(){
 		Case("ClimbBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if n<3 then f(n+1)+n else 0","λ(n:ℤ). ([n≤2]·(-1/2·floorN(-n+3)^2+5/2·floorN(-n+3)):ℝ)"),
 		Case("ClimbWeak","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-2 then f(n+1)/2 else 1","λ(n:ℤ). ([n≤-2]·(1/2)^floorN(-n-1)+[-1≤n]:ℚ)"),
 		Case("ClimbParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if 0≤n then c else c*f(n+1)","λ(c:ℝ). λ(n:ℤ). [n≤-1]·(c·c^floorN(-n))+[0≤n]·c"),
+		// A step whose branches add the same call is the call plus the choice
+		// of the other summands.
+		Case("FactoredForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤5 then f(n sub 1)+1 else f(n sub 1)+2)","λ(n:ℕ). (floorN(min(n,5))+2·floorN(n-5):ℝ)"),
+		Case("FactoredSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n=5 then f(n sub 1) else f(n sub 1)+1)","λ(n:ℕ). (floorN(min(n,4))+floorN(n-5):ℝ)"),
+		Case("FactoredRight","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤3 then 1+f(n sub 1) else f(n sub 1)+n)","λ(n:ℕ). (floorN(min(n,3))+floorN(n-3)·(1/2·floorN(n-3)+7/2):ℝ)"),
+		Case("FactoredInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else (if n≤3 then f(n sub 1)+2 else f(n sub 1)-1)","λ(n:ℕ). 2·floorN(min(n,3))-floorN(n-3)"),
+		Case("FactoredNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then f(n sub 1)+1 else (if n≤4 then f(n sub 1)+2 else f(n sub 1)+3))","λ(n:ℕ). (floorN(min(n,2))+[floorN(n-2)≠0]·(2·floorN(min(floorN(n-2),2))+3·floorN(floorN(n-2)-2)):ℝ)"),
+		Case("FactoredLast","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)+n else f(n sub 1))","λ(n:ℕ). (floorN(min(n,4))·(1/2·floorN(min(n,4))+1/2)+1:ℝ)"),
 		// A step that multiplies by an exponential adds up its arguments: the
 		// exponential takes sums to products.
 		Case("ExponentialProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(n)","λ(n:ℕ). exp(n·(1/2·n+1/2))"),
@@ -249,6 +257,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Squaring")==0||c.name=="BoundCubing") enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing power proof");
 		if(c.name.indexOf("Countdown")==0&&c.name!="CountdownAtFive") enforce(proof.indexOf("IntegerCountdown.solve")>=0,c.name~" missing countdown proof");
 		if(c.name.indexOf("Climb")==0) enforce(proof.indexOf("IntegerClimb.solve")>=0,c.name~" missing climb proof");
+		if(c.name.indexOf("Factored")==0) enforce(proof.indexOf("StepFactor.same")>=0,c.name~" missing factored proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,cases()[0].source);
@@ -278,7 +287,7 @@ unittest{
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
 	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
-		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
+		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0)&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
