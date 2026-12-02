@@ -141,6 +141,14 @@ private Case[] cases(){
 		Case("CountdownPartialBase","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1/(n-1) else f(n-1)*2","λ(n:ℤ). ([n≤0]·(n-1)⁻¹+[1≤n]·-2^floorN(n):ℝ)"),
 		Case("CountdownParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then c else f(n-1)*c","λ(c:ℝ). λ(n:ℤ). [n≤0]·c+[1≤n]·(c·c^floorN(n))"),
 		Case("CountdownAtFive","(μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+1)(5)","5"),
+		// A recursion on ℤ that climbs by one to a ceiling c is its base row from
+		// c up, and below c the recursion on ℕ with the same rows read at c-n.
+		Case("ClimbCount","μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+1)+1","λ(n:ℤ). ([5≤n]+[n≤4]·(floorN(-n+5)+1):ℝ)"),
+		Case("ClimbDouble","μ(f:ℤ→ℤ).λ(n:ℤ).if n≥10 then 0 else 2*f(n+1)+1","λ(n:ℤ). ([n≤9]·(2^floorN(-n+10)-1):ℤ)"),
+		Case("ClimbStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then n else f(n+1)*2","λ(n:ℤ). ([1≤n]·n+[n≤0]·2^floorN(-n+1):ℝ)"),
+		Case("ClimbBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if n<3 then f(n+1)+n else 0","λ(n:ℤ). ([n≤2]·(-1/2·floorN(-n+3)^2+5/2·floorN(-n+3)):ℝ)"),
+		Case("ClimbWeak","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-2 then f(n+1)/2 else 1","λ(n:ℤ). ([n≤-2]·(1/2)^floorN(-n-1)+[-1≤n]:ℚ)"),
+		Case("ClimbParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if 0≤n then c else c*f(n+1)","λ(c:ℝ). λ(n:ℤ). [n≤-1]·(c·c^floorN(-n))+[0≤n]·c"),
 		// A step that multiplies by an exponential adds up its arguments: the
 		// exponential takes sums to products.
 		Case("ExponentialProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(n)","λ(n:ℕ). exp(n·(1/2·n+1/2))"),
@@ -240,6 +248,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Bound")==0&&c.name!="BoundAtFive") enforce(proof.indexOf(".lamOpened")>=0,c.name~" missing opened parameter");
 		if(c.name.indexOf("Squaring")==0||c.name=="BoundCubing") enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing power proof");
 		if(c.name.indexOf("Countdown")==0&&c.name!="CountdownAtFive") enforce(proof.indexOf("IntegerCountdown.solve")>=0,c.name~" missing countdown proof");
+		if(c.name.indexOf("Climb")==0) enforce(proof.indexOf("IntegerClimb.solve")>=0,c.name~" missing climb proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,cases()[0].source);
@@ -249,13 +258,13 @@ private void run(string directory=""){
 }
 unittest{
 	run();
-	// On ℤ, a recursion on ℕ that stays open, a step by two and a climb keep
-	// their fixed points.
+	// On ℤ, a recursion on ℕ that stays open and steps by two keep their
+	// fixed points.
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
 		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-1)^2+1",
 		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-2)+1",
-		"μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+1)+1"]){
+		"μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+2)+1"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence was replaced");
 	}
@@ -276,7 +285,7 @@ unittest{
 		enforce(direct==closed,c.name~" at "~to!string(n)~": "~direct~" vs "~closed);
 	}
 	// On ℤ, below the threshold and above it.
-	foreach(c;cases()) if(c.name.indexOf("Countdown")==0&&c.name!="CountdownParameter"&&c.name!="CountdownAtFive") foreach(n;-4..7){
+	foreach(c;cases()) if((c.name.indexOf("Countdown")==0||c.name.indexOf("Climb")==0)&&c.name!="CountdownParameter"&&c.name!="CountdownAtFive"&&c.name!="ClimbParameter") foreach(n;-4..12){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
