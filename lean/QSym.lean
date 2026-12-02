@@ -165,6 +165,7 @@ import QSym.ProductRecurrence
 import QSym.Ascent
 import QSym.Indicator
 import QSym.NaturalLift
+import QSym.IntegerCountdown
 
 import QSym.DivideConquer
 

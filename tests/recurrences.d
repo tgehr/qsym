@@ -126,6 +126,21 @@ private Case[] cases(){
 		Case("LiftedDerangements","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+(-1)^n","λ(n:ℕ). floor(((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(-1)^(x+1)))+1)·tgamma(n+1))"),
 		Case("LiftedNegative","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then -1 else n*f(n sub 1)","λ(n:ℕ). -ceil(tgamma(n+1))"),
 		Case("LiftedParameter","λ(c:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then c else n*f(n sub 1)","λ(c:ℕ). λ(n:ℕ). floorN(c·tgamma(n+1))"),
+		// A recursion on ℤ that counts down by one to a threshold c is its base
+		// row up to c, and above c the recursion on ℕ with the same rows read
+		// at n-c.
+		Case("CountdownCount","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+1","λ(n:ℤ). ([1≤n]·floorN(n):ℝ)"),
+		Case("CountdownDouble","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤0 then 1 else 2*f(n-1)","λ(n:ℤ). ([n≤0]+[1≤n]·2^floorN(n):ℤ)"),
+		Case("CountdownStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n<1 then 0 else f(n-1)+n","λ(n:ℤ). ([1≤n]·(1/2·(floorN(n)^2+floorN(n))):ℝ)"),
+		Case("CountdownAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then f(n-1)*2 else 1","λ(n:ℤ). [1≤n]·2^floorN(n)+[n≤0]"),
+		Case("CountdownNegative","μ(f:ℤ→ℤ).λ(n:ℤ).if n≥-2 then f(n-1)+n else n","λ(n:ℤ). [-2≤n]·(floor(1/2·floorN(n+3)^2-5/2·floorN(n+3))-3)+[n≤-3]·n"),
+		Case("CountdownBase","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤3 then n^2 else 2*f(n-1)+1","λ(n:ℤ). ([n≤3]·n^2+[4≤n]·(10·2^floorN(n-3)-1):ℝ)"),
+		Case("CountdownRational","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤0 then 1 else f(n-1)/2","λ(n:ℤ). ([n≤0]+[1≤n]·(1/2)^floorN(n):ℚ)"),
+		Case("CountdownNatural","μ(f:ℤ→ℕ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+2","λ(n:ℤ). [1≤n]·(2·floorN(n))"),
+		Case("CountdownComplex","μ(f:ℤ→ℂ).λ(n:ℤ).if n≤0 then 1 else f(n-1)*(1+i)","λ(n:ℤ). ([1≤n]·(i+1)^floorN(n)+[n≤0]:ℂ)"),
+		Case("CountdownPartialBase","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1/(n-1) else f(n-1)*2","λ(n:ℤ). ([n≤0]·(n-1)⁻¹+[1≤n]·-2^floorN(n):ℝ)"),
+		Case("CountdownParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then c else f(n-1)*c","λ(c:ℝ). λ(n:ℤ). [n≤0]·c+[1≤n]·(c·c^floorN(n))"),
+		Case("CountdownAtFive","(μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+1)(5)","5"),
 		// A step that multiplies by an exponential adds up its arguments: the
 		// exponential takes sums to products.
 		Case("ExponentialProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(n)","λ(n:ℕ). exp(n·(1/2·n+1/2))"),
@@ -224,6 +239,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Refined")==0&&c.name!="RefinedOutside") enforce(proof.indexOf("Recursion.fixed_guard")>=0,c.name~" missing guard proof");
 		if(c.name.indexOf("Bound")==0&&c.name!="BoundAtFive") enforce(proof.indexOf(".lamOpened")>=0,c.name~" missing opened parameter");
 		if(c.name.indexOf("Squaring")==0||c.name=="BoundCubing") enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing power proof");
+		if(c.name.indexOf("Countdown")==0&&c.name!="CountdownAtFive") enforce(proof.indexOf("IntegerCountdown.solve")>=0,c.name~" missing countdown proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,cases()[0].source);
@@ -233,8 +249,13 @@ private void run(string directory=""){
 }
 unittest{
 	run();
+	// On ℤ, a recursion on ℕ that stays open, a step by two and a climb keep
+	// their fixed points.
 	foreach(source;[
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2"]){
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
+		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-1)^2+1",
+		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-2)+1",
+		"μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+1)+1"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence was replaced");
 	}
@@ -249,6 +270,13 @@ unittest{
 	// first inputs.
 	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
 		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
+		auto owner=Session.open(); FunctionSyntax s;
+		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
+		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
+		enforce(direct==closed,c.name~" at "~to!string(n)~": "~direct~" vs "~closed);
+	}
+	// On ℤ, below the threshold and above it.
+	foreach(c;cases()) if(c.name.indexOf("Countdown")==0&&c.name!="CountdownParameter"&&c.name!="CountdownAtFive") foreach(n;-4..7){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
