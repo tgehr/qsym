@@ -9707,23 +9707,36 @@ final class Bindings{
 		solution=RecurrenceSolution(t.id,output.id,d.base,d.step); solution.countdown=true; solution.climb=climb; solution.countdownIndex=index.id; return output;
 	}
 	// A choice by a test that does not read the recursion, both of whose
-	// branches add the same call: the call alone or as a summand.
-	private struct StepFactor{ uint test,first,second,call,firstRest=uint.max,secondRest=uint.max; bool reverse,firstLeft,secondLeft; }
+	// branches add the same call, or both of whose branches multiply it: the
+	// call alone, or as a summand, or as a factor.
+	private struct StepFactor{ uint test,first,second,call,firstRest=uint.max,secondRest=uint.max; bool reverse,firstLeft,secondLeft,product; }
 	private bool factorShape(uint id,out StepFactor s){
 		uint test,yes,no; bool reverse;
-		if(!recurrenceBranches(id,test,yes,no,reverse)||depends(at(test),1)) return false;
-		bool sum(uint q){
+		// A test of parameters alone is a scalar, and so is its negation.
+		bool scalarBranches(){
+			auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return false;
+			auto kind=arena.view(arena.at(q.data)),add=arena.view(scalarOperator(types[q.type],TensorOp.add));
+			if(kind.op!=add.op||kind.value!=add.value||!primitiveOp(q.a,Op.mask)||!primitiveOp(q.b,Op.mask)) return false;
+			auto x=nodes[q.a],y=nodes[q.b]; if(nodes[x.a].op!=BoundOp.scalar||nodes[y.a].op!=BoundOp.scalar) return false;
+			auto u=arena.at(nodes[x.a].data),v=arena.at(nodes[y.a].data);
+			if(arena.view(v).op==Op.not_&&arena.viewChild(v,0)==u){ test=x.a; yes=x.b; no=y.b; return true; }
+			if(arena.view(u).op==Op.not_&&arena.viewChild(u,0)==v){ test=y.a; yes=y.b; no=x.b; reverse=true; return true; }
+			return false;
+		}
+		if(!recurrenceBranches(id,test,yes,no,reverse)&&!scalarBranches()||depends(at(test),1)) return false;
+		bool binary(uint q,bool product){
 			auto r=nodes[q]; if(r.op!=BoundOp.primitive||r.b==uint.max) return false;
 			auto k=arena.view(arena.at(r.data));
+			if(product) return k.op==Op.mul||k.op==Op.builtin&&(k.value==Builtin.mulN||k.value==Builtin.mulZ||k.value==Builtin.mulQ);
 			return k.op==Op.add||k.op==Op.builtin&&(k.value==Builtin.addN||k.value==Builtin.addZ||k.value==Builtin.addQ);
 		}
 		bool call(uint q){ auto r=nodes[q]; return r.op==BoundOp.apply&&nodes[r.a].op==BoundOp.variable&&nodes[r.a].data==1&&!depends(at(r.b),1); }
-		uint[] calls(uint q){
-			if(call(q)) return [q]; if(!sum(q)) return [];
+		uint[] calls(uint q,bool product){
+			if(call(q)) return [q]; if(!binary(q,product)) return [];
 			uint[] r; foreach(c;[nodes[q].a,nodes[q].b]) if(call(c)) r~=c; return r;
 		}
-		foreach(x;calls(yes)) foreach(y;calls(no)) if(x==y&&(yes!=x||no!=x)){
-			s.test=test; s.first=yes; s.second=no; s.call=x; s.reverse=reverse;
+		foreach(product;[false,true]) foreach(x;calls(yes,product)) foreach(y;calls(no,product)) if(x==y&&(yes!=x||no!=x)){
+			s.test=test; s.first=yes; s.second=no; s.call=x; s.reverse=reverse; s.product=product;
 			if(yes!=x){ s.firstLeft=nodes[yes].a==x; s.firstRest=s.firstLeft?nodes[yes].b:nodes[yes].a; }
 			if(no!=x){ s.secondLeft=nodes[no].a==x; s.secondRest=s.secondLeft?nodes[no].b:nodes[no].a; }
 			return true;
@@ -9731,8 +9744,9 @@ final class Bindings{
 		return false;
 	}
 	// The call comes out of the choice, and the choice of the remaining
-	// summands is added to it, from the innermost choice out. The recursion
-	// with these rows has the same rows, and is read as it stands.
+	// summands is added to it, from the innermost choice out, or the choice of
+	// the remaining factors, one for the call alone, multiplies it. The
+	// recursion with these rows has the same rows, and is read as it stands.
 	private BoundTerm factoredStep(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
 		auto fn=at(n.a),f=node(fn); if(f.op!=BoundOp.lambda||!numericScalar(pool.view(type(fn)).fields[1])) return BoundTerm.init;
@@ -9748,11 +9762,14 @@ final class Bindings{
 				StepFactor sf; result=mid;
 				if(q.op==BoundOp.primitive&&factorShape(mid,sf)){
 					auto top=nodes[mid],yesMask=nodes[sf.reverse?top.b:top.a],noMask=nodes[sf.reverse?top.a:top.b];
-					BoundTerm a,b;
-					if(sf.firstRest!=uint.max) a=primitive(arena.at(yesMask.data),[at(sf.test),at(sf.firstRest)]);
-					if(sf.secondRest!=uint.max) b=primitive(arena.at(noMask.data),[at(noMask.a),at(sf.secondRest)]);
+					BoundTerm a,b,unit;
+					if(sf.product&&(sf.firstRest==uint.max||sf.secondRest==uint.max))
+						unit=scalar(context(at(mid)),arena.number(Number(1),elementSort(pool.view(type(fn)).fields[1])));
+					if(sf.firstRest!=uint.max||sf.product) a=primitive(arena.at(yesMask.data),[at(sf.test),sf.firstRest!=uint.max?at(sf.firstRest):unit]);
+					if(sf.secondRest!=uint.max||sf.product) b=primitive(arena.at(noMask.data),[at(noMask.a),sf.secondRest!=uint.max?at(sf.secondRest):unit]);
 					auto rest=a==BoundTerm.init?b:b==BoundTerm.init?a:primitive(arena.at(top.data),sf.reverse?[b,a]:[a,b]);
-					result=primitive(arena.at(top.data),[at(sf.call),rest]).id;
+					auto outer=sf.product?nodes[sf.firstRest!=uint.max?sf.first:sf.second].data:top.data;
+					result=primitive(arena.at(outer),[at(sf.call),rest]).id;
 				}
 			}
 			if(result!=id) map~=[id,mid,result];
@@ -25037,6 +25054,8 @@ final class Bindings{
 					auto fn=nodes[s.source].a,state=leanType(pool.view(type(at(fn))).fields[0]);
 					auto read=nodes[nodes[nodes[s.target].a].a].a,sort=elementSort(pool.view(type(at(fn))).fields[1]);
 					auto hadd=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
+					auto hmul=sort==Sort.natural?"AffineRecurrence.mulN":sort==Sort.integer?"AffineRecurrence.mulZ":sort==Sort.rational?"AffineRecurrence.mulQ":"rfl";
+					auto hone=sort==Sort.real_?"AffineRecurrence.oneR":sort==Sort.complex?"AffineRecurrence.oneC":"rfl";
 					Table!(uint,uint) mids,results;
 					for(size_t k=0;k+2<s.factorMap.length;k+=3){ mids.set(s.factorMap[k],s.factorMap[k+1]); results.set(s.factorMap[k],s.factorMap[k+2]); }
 					// The same operation on related operands.
@@ -25051,12 +25070,14 @@ final class Bindings{
 						auto proof=mid==p?"rfl":congruence(p,parts);
 						if(results.get(p,uint.max)==mid) return proof;
 						StepFactor sf; enforce(factorShape(mid,sf),"missing factored choice");
-						// A branch that adds the call on the right swaps its summands.
-						string shape(bool left){ return left?"rfl":"(StepFactor.swap "~hadd~" _ _)"; }
-						auto lemma=sf.firstRest==uint.max?"factor_first":sf.secondRest==uint.max?"factor_second":"factor";
+						// A branch that adds or multiplies the call on the right swaps
+						// its operands. The call alone is multiplied by one.
+						string shape(bool left){ return left?"rfl":sf.product?"(StepFactor.mswap "~hmul~" _ _)":"(StepFactor.swap "~hadd~" _ _)"; }
+						auto lemma=(sf.product?"m":"")~(sf.firstRest==uint.max?"factor_first":sf.secondRest==uint.max?"factor_second":"factor");
 						string args=sf.firstRest!=uint.max&&sf.secondRest!=uint.max?shape(sf.firstLeft)~" "~shape(sf.secondLeft):
 							sf.firstRest==uint.max?shape(sf.secondLeft):shape(sf.firstLeft);
-						auto factor="(StepFactor."~lemma~(sf.reverse?"_rev":"")~" "~hadd~" "~args~")";
+						auto ops=sf.product?hadd~" "~hmul~(sf.firstRest==uint.max||sf.secondRest==uint.max?" "~hone:""):hadd;
+						auto factor="(StepFactor."~lemma~(sf.reverse?"_rev":"")~" "~ops~" "~args~")";
 						return proof=="rfl"?factor:"(Eq.trans "~proof~" "~factor~")";
 					}
 					string target(string g){

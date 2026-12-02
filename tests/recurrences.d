@@ -160,6 +160,14 @@ private Case[] cases(){
 		Case("FactoredInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else (if n≤3 then f(n sub 1)+2 else f(n sub 1)-1)","λ(n:ℕ). 2·floorN(min(n,3))-floorN(n-3)"),
 		Case("FactoredNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then f(n sub 1)+1 else (if n≤4 then f(n sub 1)+2 else f(n sub 1)+3))","λ(n:ℕ). (floorN(min(n,2))+[floorN(n-2)≠0]·(2·floorN(min(floorN(n-2),2))+3·floorN(floorN(n-2)-2)):ℝ)"),
 		Case("FactoredLast","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)+n else f(n sub 1))","λ(n:ℕ). (floorN(min(n,4))·(1/2·floorN(min(n,4))+1/2)+1:ℝ)"),
+		// Both branches multiply the call by a factor, or one is the call alone:
+		// the call times the choice of the factors.
+		Case("FactoredProduct","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then 2*f(n sub 1) else 3*f(n sub 1))","λ(b:𝔹). λ(n:ℕ). (([b]·2+[¬b]·3:ℕ)^n:ℝ)"),
+		Case("FactoredProductBare","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then f(n sub 1) else f(n sub 1)*3)","λ(b:𝔹). λ(n:ℕ). (([b]+[¬b]·3:ℕ)^n:ℝ)"),
+		Case("FactoredProductNatural","λ(b:𝔹).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if b then 2*f(n sub 1) else f(n sub 1)*3)","λ(b:𝔹). λ(n:ℕ). ([b]·2+[¬b]·3:ℕ)^n"),
+		Case("FactoredProductInteger","λ(b:𝔹).μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else (if b then f(n sub 1) else -2*f(n sub 1))","λ(b:𝔹). λ(n:ℕ). ([b]+[¬b]·-2:ℤ)^n"),
+		Case("FactoredProductRational","λ(b:𝔹).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if b then f(n sub 1)/2 else f(n sub 1))","λ(b:𝔹). λ(n:ℕ). ([b]·(1/2)+[¬b]:ℚ)^n"),
+		Case("FactoredProductComplex","λ(b:𝔹).μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else (if b then ⅈ*f(n sub 1) else f(n sub 1))","λ(b:𝔹). λ(n:ℕ). ([b]·ⅈ+[¬b])^n"),
 		// A step that multiplies a rest by an exponential is the recursion with
 		// the rest alone as its step times the exponential of the prefix sums,
 		// in whichever grouping the three factors come.
@@ -275,6 +283,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Countdown")==0&&c.name!="CountdownAtFive") enforce(proof.indexOf("IntegerCountdown.solve")>=0,c.name~" missing countdown proof");
 		if(c.name.indexOf("Climb")==0) enforce(proof.indexOf("IntegerClimb.solve")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Factored")==0) enforce(proof.indexOf("StepFactor.same")>=0,c.name~" missing factored proof");
+		if(c.name.indexOf("FactoredProduct")==0) enforce(proof.indexOf("StepFactor.mfactor")>=0,c.name~" missing factored product proof");
 		if(c.name.indexOf("Split")==0) enforce(proof.indexOf("Summation.solve_exp_split")>=0,c.name~" missing split proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
@@ -305,11 +314,18 @@ unittest{
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
 	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
-		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
+		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0&&c.name.indexOf("FactoredProduct")<0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
 		enforce(direct==closed,c.name~" at "~to!string(n)~": "~direct~" vs "~closed);
+	}
+	// At both values of the parameter.
+	foreach(c;cases()) if(c.name.indexOf("FactoredProduct")==0) foreach(b;["true","false"]) foreach(n;0..9){
+		auto owner=Session.open(); FunctionSyntax s;
+		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~b~")("~to!string(n)~")"));
+		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~b~")("~to!string(n)~")"));
+		enforce(direct==closed,c.name~" at "~b~", "~to!string(n)~": "~direct~" vs "~closed);
 	}
 	// On ℤ, below the threshold and above it.
 	foreach(c;cases()) if((c.name.indexOf("Countdown")==0||c.name.indexOf("Climb")==0)&&c.name!="CountdownParameter"&&c.name!="CountdownAtFive"&&c.name!="ClimbParameter") foreach(n;-4..12){
