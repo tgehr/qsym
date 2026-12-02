@@ -71,6 +71,9 @@ private Case[] cases(){ return [
  Case("ShiftedFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)","ℝ",[2,1],[1],2),
  Case("Catalan","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(4*n-2)/(n+1)","ℝ",[-2,4],[1,1],1),
  Case("GammaQuotient","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (n+1/2)*f(n sub 1)/(n+3)","ℝ",[1,2],[6,2],1),
+ // Longer shifts, whose linear factors are printed apart and read back so.
+ Case("ShiftedFactorialThree","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else f(n sub 1)*(n+3)","ℝ",[3,1],[1],2),
+ Case("ShiftedFactorialFive","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (n+5)*f(n sub 1)","ℝ",[5,1],[1],1),
  Case("PoissonWeights","λ(l:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*l/n","ℝ",[1],[0,1],1,[2,1],true,"2"),
  // Unsupported: Gamma functions in other sorts, and a product that
  // vanishes beyond its start, whose candidate has poles.
@@ -103,7 +106,7 @@ int main(string[] args){
   auto proof=s.exportCertificate(owner.arena,r);
   enforce((proof.indexOf("ProductRecurrence.solve_tail")>=0)==c.closed,c.name~" product proof");
   // A ratio of Gamma functions reaches the successor one step along each.
-  bool gamma=["Factorial","Wallis","WallisDifference","ShiftedFactorial","Catalan","GammaQuotient","PoissonWeights"].canFind(c.name);
+  bool gamma=["Factorial","Wallis","WallisDifference","ShiftedFactorial","ShiftedFactorialThree","ShiftedFactorialFive","Catalan","GammaQuotient","PoissonWeights"].canFind(c.name);
   enforce((proof.indexOf("Generated.r_real_gamma_shift")>=0)==gamma,c.name~" Gamma step");
   // Certificates take no tactics: the signs of literals are decided.
   enforce(proof.indexOf("(by ")<0&&proof.indexOf(":= by")<0&&proof.indexOf("sorry")<0,c.name~" tactic-free proof");
