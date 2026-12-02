@@ -5,7 +5,7 @@ import QSym.AxiomCheck
 A recursion on ℕ whose step multiplies the previous value by a map that takes
 sums to products, at a forcing term: `f(0) = a` and `f(n) = f(n-1) · e(h(n))`,
 or with the factors the other way round. The exponential is such a map, and
-so is a power of a fixed base at a natural exponent. The recursion is
+so is a power of a fixed base at a natural exponent, or the inverse of one. The recursion is
 `a · e(∑_{k<n} h(k+1))`, with the sum read as the prefix sums read theirs: a
 summand that is missing makes the sum missing, and so the value.
 -/
@@ -105,6 +105,21 @@ theorem powZN_map (b : ℤ) (x : Option ℕ) : Functions.powZN.apply (some b) x 
 theorem powQN_map (b : ℚ) (x : Option ℕ) : Functions.powQN.apply (some b) x = x.map (fun m => b ^ m) := by
   cases x <;> simp [Function2.apply, Functions.powQN]
 
+/-! The inverse of a power of a nonzero base takes sums to products too. -/
+
+theorem powRN_inv_map (b : ℝ) (hb : b ≠ 0) (x : Option ℕ) :
+    Value.inv (Functions.powRN.apply (some b) x) = x.map (fun m => (b ^ m)⁻¹) := by
+  cases x <;> simp [Function2.apply, Functions.powRN, Value.inv, hb]
+
+theorem powQN_inv_map (b : ℚ) (hb : b ≠ 0) (x : Option ℕ) :
+    Functions.invQ.apply (Functions.powQN.apply (some b) x) = x.map (fun m => (b ^ m)⁻¹) := by
+  cases x <;> simp [Function1.apply, Function2.apply, Functions.powQN, Functions.invQ, hb]
+
+theorem inv_pow_zero {K : Type} [DivisionRing K] (b : K) : (b ^ 0)⁻¹ = 1 := by simp
+
+theorem inv_pow_add {K : Type} [Field K] (b : K) (m n : ℕ) : (b ^ (m + n))⁻¹ = (b ^ m)⁻¹ * (b ^ n)⁻¹ := by
+  rw [pow_add, mul_inv]
+
 #qsym_check_axioms solve_exp_prefix
 #qsym_check_axioms expR_map
 #qsym_check_axioms expC_map
@@ -113,5 +128,7 @@ theorem powQN_map (b : ℚ) (x : Option ℕ) : Functions.powQN.apply (some b) x 
 #qsym_check_axioms powNN_map
 #qsym_check_axioms powZN_map
 #qsym_check_axioms powQN_map
+#qsym_check_axioms powRN_inv_map
+#qsym_check_axioms powQN_inv_map
 
 end QSym.Summation

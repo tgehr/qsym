@@ -134,6 +134,10 @@ private Case[] cases(){
 		Case("PowerProductInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(-2)^n","λ(n:ℕ). (-2)^floorN(n·(1/2·n+1/2))"),
 		Case("PowerProductComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*ⅈ^n","λ(n:ℕ). ⅈ^floorN(n·(1/2·n+1/2))"),
 		Case("PowerProductEven","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*3^(2*n)","λ(n:ℕ). (3^(n·(n+1)):ℝ)"),
+		// And by the inverse of such a power of a nonzero literal.
+		Case("PowerProductInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/2^n","λ(n:ℕ). ((1/2)^floorN(n·(1/2·n+1/2)):ℝ)"),
+		Case("PowerProductInverseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/2^n","λ(n:ℕ). (1/2)^floorN(n·(1/2·n+1/2))"),
+		Case("PowerProductInverseFraction","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)/(3/2)^(n sub 1)","λ(n:ℕ). (3·(2/3)^floorN(n·(1/2·n-1/2)):ℝ)"),
 		// Base cases `n<c` that cover more inputs than the countdowns reach
 		// back, k steps, leave the recursion from c-k on as its shift.
 		Case("DelayedDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 1)+n","λ(n:ℕ). floorN(2·2^n-n+[n=0]-2)"),
