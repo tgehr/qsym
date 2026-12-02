@@ -75,6 +75,11 @@ private Case[] cases(){
 		Case("ZeroBaseSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else f(n sub 1)+(n+1)","λ(n:ℕ). floorN(n·(1/2·n+3/2))+1"),
 		Case("ZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else 2*f(n sub 1)+(n+1)","λ(n:ℕ). floorN(4·2^n-n-3)"),
 		Case("ZeroBaseReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then exp(n)+n else f(n sub 1)/2+n","λ(n:ℕ). (3·(1/2)^n-2+2·n:ℝ)"),
+		// So is a base value that is not a scalar, as a call of another
+		// recursion.
+		Case("FoldedBaseBeta","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (λ(x:ℝ).x+1)(2) else 2*f(n sub 1)","λ(n:ℕ). (3·2^n:ℝ)"),
+		Case("FoldedBaseRecursion","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (μ(g:ℕ→ℝ).λ(k:ℕ).if k=0 then 1 else 3*g(k sub 1))(4) else 2*f(n sub 1)","λ(n:ℕ). (81·2^n:ℝ)"),
+		Case("FoldedBaseParameter","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (μ(g:ℕ→ℝ).λ(k:ℕ).if k=0 then 1 else 3*g(k sub 1))(a) else 2*f(n sub 1)","λ(n:ℕ). (3^a·2^n:ℝ)"),
 		Case("ZeroBaseShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then n+2 else f(n sub 1)+n","λ(n:{n:ℕ | n≠0}). floorN((n-1)·(1/2·(n-1)+3/2))+3"),
 		Case("DelayedZeroBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+n","λ(n:ℕ). floorN(1/2·(n^2+n))"),
 		Case("DelayedZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+n","λ(n:ℕ). floorN(-n+2·2^n-2)"),
@@ -156,6 +161,7 @@ private Case[] cases(){
 		Case("CountdownParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then c else f(n-1)*c","λ(c:ℝ). λ(n:ℤ). [n≤0]·c+[1≤n]·(c·c^floorN(n))"),
 		Case("CountdownAtFive","(μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+1)(5)","5"),
 		Case("CountdownFactored","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else (if n=3 then f(n-1) else f(n-1)+1)","λ(n:ℤ). ([1≤n]·(floorN(min(floorN(n),2))+floorN(floorN(n)-3)):ℝ)"),
+		Case("CountdownFoldedBase","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then (λ(x:ℝ).x+1)(2) else 2*f(n-1)","λ(n:ℤ). [n≤0]·3+[1≤n]·(3·2^floorN(n))"),
 		Case("CountdownSum","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+(∑(k:ℕ). [k<3]·(k+n))","λ(n:ℤ). ([1≤n]·(floorN(n)·(3/2·floorN(n)+9/2)):ℝ)"),
 		// A threshold tested step first leaves the recursion on ℕ with its rows
 		// step first: they come base first, as the solvers take them.
@@ -382,7 +388,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
 		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0&&c.name.indexOf("FactoredProduct")<0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
