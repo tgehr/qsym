@@ -132,7 +132,7 @@ package class Checker {
  // defined there, and an opaque element as well.
  bool total(Term t,uint depth=0){
   ring.budget.spend();if(depth>128)throw new Limit;
-  auto n=a.view(t);if(a.isNumber(t)||n.op==Op.variable||gammaShiftAtom(a,t))return true;
+  auto n=a.view(t);if(a.isNumber(t)||n.op==Op.variable||definedAtom(a,t))return true;
   if(n.op!=Op.add&&n.op!=Op.mul&&n.op!=Op.pow&&n.op!=Op.conj&&n.op!=Op.abs&&
      !(n.op==Op.builtin&&builtinInfo(cast(Builtin)n.value).total))return false;
   foreach(i;0..n.arity)if(!total(a.viewChild(t,i),depth+1))return false;
@@ -197,6 +197,20 @@ package bool gammaShiftAtom(Arena a,Term t){
  bool positive(Term u){ if(!a.isNumber(u))return false;auto v=a.number(u);return v.im.zero&&v.re>Rational(0); }
  auto l=a.viewChild(x,0),r=a.viewChild(x,1);
  return castNatural(l)&&positive(r)||positive(l)&&castNatural(r);
+}
+// The square root of a nonnegative literal and the logarithm of a positive
+// one: defined, and opaque.
+package bool literalRootAtom(Arena a,Term t){
+ auto n=a.view(t);if(n.op!=Op.builtin||n.value!=Builtin.sqrtR&&n.value!=Builtin.logR)return false;
+ auto x=a.viewChild(t,0);if(!a.isNumber(x))return false;auto v=a.number(x);
+ return v.im.zero&&(n.value==Builtin.sqrtR?v.re>=Rational(0):v.re>Rational(0));
+}
+package bool definedAtom(Arena a,Term t){ return gammaShiftAtom(a,t)||literalRootAtom(a,t); }
+// Such an atom that is not zero: a square root of a positive literal, or the
+// logarithm of one other than one.
+package bool nonzeroRootAtom(Arena a,Term t){
+ if(!literalRootAtom(a,t))return false;auto v=a.number(a.viewChild(t,0)).re;
+ return v>Rational(0)&&(a.view(t).value==Builtin.sqrtR||v!=Rational(1));
 }
 bool rationalIdentityZero(Arena a,Term input,out Term[] conditions){
  try{auto checker=new Checker(a);if(!checker.check(input))return false;conditions=checker.conditions;return true;}
