@@ -2718,12 +2718,28 @@ final class Bindings{
 		if(f==Builtin.leN&&r==Rational(0)) return "Recursion.zero_le";
 		return null;
 	}
+	// Rows `[¬t]·S+[t]·B` of a recursion on ℕ that come step first, under the
+	// base test t that the solvers take: `n = 0`, or `n<K` of order K.
+	private bool stepFirstBase(uint body){
+		uint test,yes,no; bool reverse;
+		if(!recurrenceBranches(body,test,yes,no,reverse)||!reverse||depends(at(test),1)||depends(at(yes),1)||!depends(at(no),1)) return false;
+		if(zeroBaseTest(test)) return true;
+		auto q=nodes[test]; if(!primitiveOp(test,Op.builtin)||arena.view(arena.at(q.data)).value!=Builtin.ltN) return false;
+		return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==0&&nodes[q.b].op==BoundOp.scalar&&arena.isNumber(arena.at(nodes[q.b].data));
+	}
 	// The body `[0<n]·S+[¬(0<n)]·B` of a recursion as `[n=0]·B+[¬(n=0)]·S`,
-	// and so `[n<1]·B+[¬(n<1)]·S`.
-	private BoundTerm canonicalZeroTest(uint body){
+	// and so `[n<1]·B+[¬(n<1)]·S`. Rows that come step first under the base
+	// test itself, as a countdown on ℤ that tests its threshold step first
+	// leaves them, come base first, as the solvers take them: flipped.
+	private BoundTerm canonicalZeroTest(uint body,out bool flip){
 		uint test,yes,no; bool reverse;
 		if(!recurrenceBranches(body,test,yes,no,reverse)) return BoundTerm.init;
-		bool positive=positiveTest(test)!is null; if(!positive&&zeroLikeTest(test) is null) return BoundTerm.init;
+		bool positive=positiveTest(test)!is null;
+		if(!positive&&zeroLikeTest(test) is null){
+			if(!stepFirstBase(body)) return BoundTerm.init;
+			auto q=nodes[body]; flip=true;
+			return primitive(arena.at(q.data),[at(q.b),at(q.a)]);
+		}
 		auto step=positive?yes:no,base=positive?no:yes;
 		if(!depends(at(step),1)||depends(at(base),1)) return BoundTerm.init;
 		auto q=nodes[body],ctx=context(at(body)),mask=arena.at(nodes[q.a].data),not_=arena.not_(arena.boolean(false));
@@ -18520,15 +18536,16 @@ final class Bindings{
 				// A base case written `if n>0 then S else B`, or `if n<1 then B
 				// else S`, reads as one under the base test `n = 0` that the
 				// solvers take. Rewrite it only where the recursion is then solved.
+				// Rows that come step first under that test come base first.
 				if(!unit&&v.fields[0]==scalarType(Sort.natural)){
 					auto known=zeroTests.get(fn.id,uint.max-1);
 					if(known==uint.max-1){
 						known=uint.max;
-						auto canonical=canonicalZeroTest(node(at(node(fn).a)).a);
+						bool flip; auto canonical=canonicalZeroTest(node(at(node(fn).a)).a,flip);
 						if(canonical!=BoundTerm.init){
 							auto rewritten=inheritHint(fn,functionFixed(inheritHint(at(node(fn).a),lambda(canonical)),false));
-							auto trial=tryForward(rewritten);
-							if(trial!=uint.max&&!containsFixed(trial)) known=rewritten.id;
+							auto trial=flip?uint.max:tryForward(rewritten);
+							if(flip||trial!=uint.max&&!containsFixed(trial)) known=rewritten.id;
 						}
 						zeroTests.set(fn.id,known);
 					}
@@ -28241,9 +28258,11 @@ final class Bindings{
 					enforce(recurrenceBranches(p.from,test,yes,no,reverse),"canonical zero test");
 					auto sort=elementSort(types[nodes[p.from].type]);
 					auto add=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
-					auto positive=positiveTest(test);
+					auto positive=positiveTest(test),zeroLike=zeroLikeTest(test);
+					// Rows flipped under the base test itself.
 					proof=positive !is null?".ofEq (fun ξ ρ => Recursion.zero_test_canon"~(reverse?"_swap":"")~" _ "~add~" _ _ ("~positive~" _) _ _)":
-						".ofEq (fun ξ ρ => Recursion.zero_test_base"~(reverse?"_swap":"")~" _ "~add~" _ _ ("~zeroLikeTest(test)~" _) _ _)";
+						zeroLike is null?".ofEq (fun ξ ρ => Recursion.zero_test_base_swap _ "~add~" _ _ rfl _ _)":
+						".ofEq (fun ξ ρ => Recursion.zero_test_base"~(reverse?"_swap":"")~" _ "~add~" _ _ ("~zeroLike~" _) _ _)";
 					break;
 				}
 				case BindingRule.fixedGuard:{
