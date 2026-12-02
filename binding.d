@@ -2706,14 +2706,29 @@ final class Bindings{
 		if(f==Builtin.leN&&r==Rational(1)) return "Recursion.positive_le";
 		return null;
 	}
-	// The body `[0<n]·S+[¬(0<n)]·B` of a recursion as `[n=0]·B+[¬(n=0)]·S`.
+	// A test `n<1` or `n≤0` on the argument: the base test `n = 0` itself, in
+	// another form. Returns the lemma.
+	private string zeroLikeTest(uint id){
+		auto q=nodes[id]; if(!primitiveOp(id,Op.builtin)) return null;
+		auto f=arena.view(arena.at(q.data)).value;
+		if((f!=Builtin.ltN&&f!=Builtin.leN)||nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=0||nodes[q.b].op!=BoundOp.scalar) return null;
+		auto x=arena.at(nodes[q.b].data); if(!arena.isNumber(x)) return null;
+		auto r=arena.number(x).re;
+		if(f==Builtin.ltN&&r==Rational(1)) return "Recursion.zero_lt";
+		if(f==Builtin.leN&&r==Rational(0)) return "Recursion.zero_le";
+		return null;
+	}
+	// The body `[0<n]·S+[¬(0<n)]·B` of a recursion as `[n=0]·B+[¬(n=0)]·S`,
+	// and so `[n<1]·B+[¬(n<1)]·S`.
 	private BoundTerm canonicalZeroTest(uint body){
 		uint test,yes,no; bool reverse;
-		if(!recurrenceBranches(body,test,yes,no,reverse)||positiveTest(test) is null) return BoundTerm.init;
-		if(!depends(at(yes),1)||depends(at(no),1)) return BoundTerm.init;
+		if(!recurrenceBranches(body,test,yes,no,reverse)) return BoundTerm.init;
+		bool positive=positiveTest(test)!is null; if(!positive&&zeroLikeTest(test) is null) return BoundTerm.init;
+		auto step=positive?yes:no,base=positive?no:yes;
+		if(!depends(at(step),1)||depends(at(base),1)) return BoundTerm.init;
 		auto q=nodes[body],ctx=context(at(body)),mask=arena.at(nodes[q.a].data),not_=arena.not_(arena.boolean(false));
 		auto zero=primitive(not_,[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[variable(ctx,0)])])]);
-		return primitive(arena.at(q.data),[primitive(mask,[zero,at(no)]),primitive(mask,[primitive(not_,[zero]),at(yes)])]);
+		return primitive(arena.at(q.data),[primitive(mask,[zero,at(base)]),primitive(mask,[primitive(not_,[zero]),at(step)])]);
 	}
 	// The base test `¬(toℤ(n)≠0)` on the argument, in the form the solvers take.
 	private bool zeroBaseTest(uint id){
@@ -18502,9 +18517,9 @@ final class Bindings{
 						return Result(next.id,uint.max);
 					}
 				}
-				// A base case written `if n>0 then S else B` reads as one under the
-				// base test `n = 0` that the solvers take. Rewrite it only where
-				// the recursion is then solved.
+				// A base case written `if n>0 then S else B`, or `if n<1 then B
+				// else S`, reads as one under the base test `n = 0` that the
+				// solvers take. Rewrite it only where the recursion is then solved.
 				if(!unit&&v.fields[0]==scalarType(Sort.natural)){
 					auto known=zeroTests.get(fn.id,uint.max-1);
 					if(known==uint.max-1){
@@ -28226,7 +28241,9 @@ final class Bindings{
 					enforce(recurrenceBranches(p.from,test,yes,no,reverse),"canonical zero test");
 					auto sort=elementSort(types[nodes[p.from].type]);
 					auto add=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
-					proof=".ofEq (fun ξ ρ => Recursion.zero_test_canon"~(reverse?"_swap":"")~" _ "~add~" _ _ ("~positiveTest(test)~" _) _ _)";
+					auto positive=positiveTest(test);
+					proof=positive !is null?".ofEq (fun ξ ρ => Recursion.zero_test_canon"~(reverse?"_swap":"")~" _ "~add~" _ _ ("~positive~" _) _ _)":
+						".ofEq (fun ξ ρ => Recursion.zero_test_base"~(reverse?"_swap":"")~" _ "~add~" _ _ ("~zeroLikeTest(test)~" _) _ _)";
 					break;
 				}
 				case BindingRule.fixedGuard:{
