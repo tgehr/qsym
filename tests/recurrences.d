@@ -120,6 +120,10 @@ private Case[] cases(){
 		Case("SquaringProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*f(n sub 1)","λ(n:ℕ). (3^(2^n):ℝ)"),
 		Case("SquaringRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1/2 else f(n sub 1)^2","λ(n:ℕ). (1/2)^(2^n)"),
 		Case("BoundCubing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then c else f(n sub 1)^3","λ(c:ℝ). λ(n:ℕ). c^(3^n)"),
+		// A forcing that reads the parameter: the partial sums are sums over
+		// a range whose summands read it.
+		Case("BoundLinearForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n*c","λ(c:ℝ). λ(n:ℕ). (c·(1/2)·n+c·(1/2))·n"),
+		Case("BoundGeometricForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+c^n","λ(c:ℝ). λ(n:ℕ). [c≠1]·(c·(c-1)⁻¹·c^n-c·(c-1)⁻¹)+[c=1]·n+1"),
 		Case("BoundLateStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then c else f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [n≤1]·c+[2≤n]·(c+n-2)"),
 		Case("BoundTwoParameters","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else f(n sub 1)+b","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). b·n+a"),
 		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),
