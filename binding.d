@@ -8391,12 +8391,13 @@ final class Bindings{
 		}
 		return visit(x,y,0,0);
 	}
-	// Count retained sums and distribution observations that depend on this
-	// binder, including each occurrence of a shared term.
+	// Count retained sums, over the naturals or up to a bound, and distribution
+	// observations that depend on this binder, including each occurrence of a
+	// shared term.
 	private size_t keptObservations(uint id,bool includeMass,bool includeSums=true,uint index=0,uint depth=0){
 		auto q=nodes[id]; if(depth>64||!depends(at(id),index)) return 0;
 		auto below=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed?index+1:index;
-		size_t count=includeSums&&q.op==BoundOp.summation||includeMass&&q.op==BoundOp.distributionMass;
+		size_t count=includeSums&&(q.op==BoundOp.summation||q.op==BoundOp.finiteSum)||includeMass&&q.op==BoundOp.distributionMass;
 		if(q.op==BoundOp.distributionInverseCover||q.op==BoundOp.distributionInversePart){
 			auto row=nodes[q.op==BoundOp.distributionInversePart?q.b:q.a];
 			if(row.op==BoundOp.vectorCons&&nodes[row.b].op==BoundOp.vectorNil&&nodes[row.a].op==BoundOp.lambda) ++count;

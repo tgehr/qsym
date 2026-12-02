@@ -38,6 +38,7 @@ private Case[] cases(){
 		Case("NestedCancel","λ(a:ℝ). λ(b:ℝ). a·b-b·a","λ(a:ℝ). λ(b:ℝ). (0:ℝ)"),
 		Case("NestedCollect","λ(a:ℝ). λ(b:ℝ). 2·a-a+b","λ(a:ℝ). λ(b:ℝ). a+b"),
 		Case("NestedComplement","λ(a:ℝ). λ(b:ℝ). [a<b]+[¬(a<b)]","λ(a:ℝ). λ(b:ℝ). (1:ℝ)"),
+		Case("NestedRangeSum","λ(c:ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(c·x)","λ(c:ℝ). λ(n:ℕ). (c·(1/2)·n-c·(1/2))·n"),
 		Case("NestedDeep","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). a·c-c·a+b","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). b"),
 		Case("LimitAscii","lim[x->inf] exp(-x)","0"),
 		Case("LimitBinderName","λ(a:ℝ). lim[t→-∞] a·t","λ(a:ℝ). lim[t→-∞] a·t"),
