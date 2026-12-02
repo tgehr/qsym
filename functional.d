@@ -852,6 +852,9 @@ struct FunctionSyntax{
 				default:assert(0);
 			}
 			auto printer=scalar; printer.variables=printer.variables.dup; Table!(uint,uint) memo;
+			// A binder may take the name of a declared scalar that the result
+			// does not read: the overload check reads the binder there.
+			foreach(ref declared;printer.variables) if(!free.get(declared.name,false)) foreach(local;locals) if(declared.name==local){ declared.name="#"~declared.name; break; }
 			// Use identifiers of the known operand types while checking scalar
 			// overloads. An application or binder is printed in its own scope.
 			Table!(string,string) spelling; uint serial;

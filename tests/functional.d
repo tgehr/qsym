@@ -227,7 +227,12 @@ private Case[] cases(){
 		Case("GammaStepLiteral","tgamma(5/2)","3/4·tgamma(1/2)"),
 		Case("GammaStepQuotient","tgamma(9/2)/tgamma(1/2)","105/16"),
 		Case("GammaStepShifted","λ(n:ℕ).tgamma((n:ℝ)+3/2)/tgamma((n:ℝ)+1/2)","λ(n:ℕ). (n+1/2:ℝ)"),
-		Case("GammaStepWhole","λ(n:ℕ).tgamma((n:ℝ)+2)/tgamma((n:ℝ)+1)","λ(n:ℕ). (n+1:ℝ)")
+		Case("GammaStepWhole","λ(n:ℕ).tgamma((n:ℝ)+2)/tgamma((n:ℝ)+1)","λ(n:ℕ). (n+1:ℝ)"),
+		// A binder may reuse the name of a declared scalar that the result
+		// does not read. Its sort decides the casts that the output shows.
+		Case("ShadowedReal","λ(x:ℕ). ((x+2)⁻¹:ℝ)","λ(x:ℕ). ((x+2)⁻¹:ℝ)","x:ℝ"),
+		Case("ShadowedRational","λ(x:ℕ). (x+2)⁻¹","λ(x:ℕ). (x+2)⁻¹","x:ℝ"),
+		Case("ShadowedSummation","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))","x:ℝ")
 	];
 }
 private string[] run(string directory=""){
