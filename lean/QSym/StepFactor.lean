@@ -5,7 +5,9 @@ branches add the same call, the call comes out of the choice: the choice of
 the remaining summands is added to it. Where both multiply it, the choice of
 the remaining factors multiplies it, with one for the call alone. The call
 times a choice of two literal factors, or of their inverses, is the call
-times their powers at the indicators of the tests, or the inverses of those. The recursion with the rewritten row has the same
+times their powers at the indicators of the tests, or the inverses of those,
+and the call times a choice of such choices the call times the product of
+the factors, each chosen by the conjunction of the tests along the way. The recursion with the rewritten row has the same
 rows, and so the same values. -/
 namespace QSym.StepFactor
 open QSym
@@ -205,6 +207,92 @@ theorem choice_rev (hadd : add = Value.add) (hmul : mul = Value.mul) {s : Option
 
 end
 
+section
+variable {α : Type} [CommSemiring α] {add mul : Option α → Option α → Option α}
+
+/-- A factor chosen by a test: undefined where the test is, one where it
+fails, and the value where it holds. -/
+structure Chooses (U : Option Bool → Option α) (A : Option α) : Prop where
+  undefined : U none = none
+  off : U (some false) = some 1
+  on : U (some true) = A
+
+/-- A literal, by its power at the indicator of the test. -/
+theorem Chooses.power (F : Function2 α ℕ α) (hF : ∀ x n, F.apply (some x) (some n) = some (x ^ n))
+    {one : Option ℕ} (hone : one = some 1) (a : α) :
+    Chooses (fun t => F.apply (some a) (Value.mask t one)) (some a) := by
+  subst hone
+  exact ⟨rfl, by simp only [Value.mask, hF, pow_zero], by simp only [Value.mask, hF, pow_one]⟩
+
+/-- A choice of two factors: their product, each chosen by the conjunction of
+the test with its own. -/
+theorem Chooses.choice (hadd : add = Value.add) (hmul : mul = Value.mul) {U V : Option Bool → Option α}
+    {A B : Option α} {q : Option Bool} (hA : Chooses U A) (hB : Chooses V B) :
+    Chooses (fun t => mul (U (Value.and t q)) (V (Value.and t (Value.not q))))
+      (add (Value.mask q A) (Value.mask (Value.not q) B)) := by
+  subst hadd hmul
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [Value.and]; rw [hA.undefined]; rfl
+  · simp only [Value.and]; rw [hA.off, hB.off]; simp [Value.mul]
+  · cases q with
+    | none => simp only [Value.and, Value.not, Option.map]; rw [hA.undefined]; rfl
+    | some b =>
+      cases b
+      · simp only [Value.and, Value.not, Option.map, Bool.not_false]; rw [hA.off, hB.on]
+        cases B <;> simp [Value.mul, Value.add, Value.mask]
+      · simp only [Value.and, Value.not, Option.map, Bool.not_true]; rw [hA.on, hB.off]
+        cases A <;> simp [Value.mul, Value.add, Value.mask]
+
+theorem Chooses.choice_rev (hadd : add = Value.add) (hmul : mul = Value.mul) {U V : Option Bool → Option α}
+    {A B : Option α} {q : Option Bool} (hB : Chooses V B) (hA : Chooses U A) :
+    Chooses (fun t => mul (V (Value.and t (Value.not q))) (U (Value.and t q)))
+      (add (Value.mask (Value.not q) B) (Value.mask q A)) := by
+  subst hadd hmul
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [Value.and]; rw [hB.undefined]; rfl
+  · simp only [Value.and]; rw [hA.off, hB.off]; simp [Value.mul]
+  · cases q with
+    | none => simp only [Value.and, Value.not, Option.map]; rw [hB.undefined]; rfl
+    | some b =>
+      cases b
+      · simp only [Value.and, Value.not, Option.map, Bool.not_false]; rw [hA.off, hB.on]
+        cases B <;> simp [Value.mul, Value.add, Value.mask]
+      · simp only [Value.and, Value.not, Option.map, Bool.not_true]; rw [hA.on, hB.off]
+        cases A <;> simp [Value.mul, Value.add, Value.mask]
+
+/-- The call times a choice of factors: the call times the product of the
+factors, each chosen by its test. -/
+theorem Chooses.top (hadd : add = Value.add) (hmul : mul = Value.mul) {U V : Option Bool → Option α}
+    {A B : Option α} {s : Option Bool} {X : Option α} (hA : Chooses U A) (hB : Chooses V B) :
+    mul X (add (Value.mask s A) (Value.mask (Value.not s) B)) = mul X (mul (U s) (V (Value.not s))) := by
+  have h := (Chooses.choice (q := s) hadd hmul hA hB).on
+  simp only [Value.and] at h
+  rw [h]
+
+theorem Chooses.top_rev (hadd : add = Value.add) (hmul : mul = Value.mul) {U V : Option Bool → Option α}
+    {A B : Option α} {s : Option Bool} {X : Option α} (hB : Chooses V B) (hA : Chooses U A) :
+    mul X (add (Value.mask (Value.not s) B) (Value.mask s A)) = mul X (mul (V (Value.not s)) (U s)) := by
+  have h := (Chooses.choice_rev (q := s) hadd hmul hB hA).on
+  simp only [Value.and] at h
+  rw [h]
+end
+
+/-- The inverse of a literal, by the inverse of its power. -/
+theorem Chooses.inverse {one : Option ℕ} (hone : one = some 1) {a : ℝ} :
+    Chooses (fun t => Value.inv (Functions.powRN.apply (some a) (Value.mask t one))) (Value.inv (some a)) := by
+  subst hone
+  refine ⟨rfl, ?_, ?_⟩
+  · simp [Value.mask, Function2.apply, Functions.powRN, Value.inv]
+  · simp [Value.mask, Function2.apply, Functions.powRN]
+
+theorem Chooses.inverseQ {one : Option ℕ} (hone : one = some 1) {a : ℚ} :
+    Chooses (fun t => Functions.invQ.apply (Functions.powQN.apply (some a) (Value.mask t one)))
+      (Functions.invQ.apply (some a)) := by
+  subst hone
+  refine ⟨rfl, ?_, ?_⟩
+  · simp [Value.mask, Function1.apply, Function2.apply, Functions.powQN, Functions.invQ]
+  · simp [Value.mask, Function2.apply, Functions.powQN]
+
 /-- The inverse of a nonzero literal, as the inverse of its power. -/
 theorem Selects.inverse {a : ℝ} (ha : a ≠ 0) :
     Selects (fun m => Value.inv (Functions.powRN.apply (some a) m)) (Value.inv (some a)) :=
@@ -239,5 +327,12 @@ theorem Selects.inverseQ {a : ℚ} (ha : a ≠ 0) :
 #qsym_check_axioms choice_rev
 #qsym_check_axioms Selects.inverse
 #qsym_check_axioms Selects.inverseQ
+#qsym_check_axioms Chooses.power
+#qsym_check_axioms Chooses.choice
+#qsym_check_axioms Chooses.choice_rev
+#qsym_check_axioms Chooses.top
+#qsym_check_axioms Chooses.top_rev
+#qsym_check_axioms Chooses.inverse
+#qsym_check_axioms Chooses.inverseQ
 
 end QSym.StepFactor
