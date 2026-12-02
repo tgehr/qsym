@@ -325,4 +325,30 @@ theorem positive_nonzero (v : Option ℕ) :
   · rfl
   · by_cases h : n = 0 <;> simp [h, Value.not, Function1.apply, Functions.nonzeroZ, Functions.castNZ]
 
+/-- A base test `n<1` or `n≤0` is the base test `n=0`, the masks in place. -/
+theorem zero_test_base [AddZeroClass β] (add : Option β → Option β → Option β) (ha : add = Value.add)
+    (t z : Option Bool) (h : t = z) (s b : Option β) :
+    add (Value.mask t b) (Value.mask (Value.not t) s) = add (Value.mask z b) (Value.mask (Value.not z) s) := by
+  subst ha; subst h; rfl
+
+theorem zero_test_base_swap [AddZeroClass β] (add : Option β → Option β → Option β) (ha : add = Value.add)
+    (t z : Option Bool) (h : t = z) (s b : Option β) :
+    add (Value.mask (Value.not t) s) (Value.mask t b) = add (Value.mask z b) (Value.mask (Value.not z) s) := by
+  subst ha; subst h
+  rcases t with _ | _ | _ <;> cases s <;> cases b <;> simp [Value.mask, Value.not, Value.add]
+
+theorem zero_lt (v : Option ℕ) :
+    Functions.ltN.apply v (some 1) = Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v)) := by
+  rcases v with _ | n
+  · rfl
+  · by_cases h : n = 0 <;> simp [h, Value.not, Function1.apply, Function2.apply, Functions.ltN,
+      Functions.nonzeroZ, Functions.castNZ, Nat.lt_one_iff]
+
+theorem zero_le (v : Option ℕ) :
+    Functions.leN.apply v (some 0) = Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v)) := by
+  rcases v with _ | n
+  · rfl
+  · by_cases h : n = 0 <;> simp [h, Value.not, Function1.apply, Function2.apply, Functions.leN,
+      Functions.nonzeroZ, Functions.castNZ]
+
 end QSym.Recursion

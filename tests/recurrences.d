@@ -54,6 +54,14 @@ private Case[] cases(){
 		Case("PositiveSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n>0 then f(n sub 1)+n else 0","λ(n:ℕ). floorN(n·(1/2·n+1/2))"),
 		Case("PositiveSquares","μ(f:ℕ→ℕ).λ(n:ℕ).if n≠0 then f(n sub 1)+n*n else 0","λ(n:ℕ). floorN(n·(n·(1/3·n+1/2)+1/6))"),
 		Case("PositiveFromOne","μ(f:ℕ→ℕ).λ(n:ℕ).if 1≤n then f(n sub 1)+n else 1","λ(n:ℕ). floorN(n·(1/2·n+1/2))+1"),
+		Case("PositiveSwapped","μ(f:ℕ→ℕ).λ(n:ℕ).[¬(n>0)]·0+[n>0]·(f(n sub 1)+n)","λ(n:ℕ). floorN(n·(1/2·n+1/2))"),
+		// So is one written `if n<1 then … else …` or `if n≤0 then … else …`.
+		Case("BelowOneSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n<1 then 0 else f(n sub 1)+n","λ(n:ℕ). floorN(n·(1/2·n+1/2))"),
+		Case("BelowOneAtMostZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤0 then 1 else f(n sub 1)+n","λ(n:ℕ). floorN(n·(1/2·n+1/2))+1"),
+		Case("BelowOneReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤0 then 1 else f(n sub 1)/2+n","λ(n:ℕ). (3·(1/2)^n+2·n-2:ℝ)"),
+		Case("BelowOneDouble","μ(f:ℕ→ℚ).λ(n:ℕ).if n<1 then 3 else 2*f(n sub 1)+1","λ(n:ℕ). (4·2^n-1:ℚ)"),
+		Case("BelowOneFactored","μ(f:ℕ→ℝ).λ(n:ℕ).if n<1 then 1 else (if n≤5 then 3*f(n sub 1) else 2*f(n sub 1))","λ(n:ℕ). (3^floorN(min(n,5))·2^floorN(n-5):ℝ)"),
+		Case("BelowOneSwapped","μ(f:ℕ→ℕ).λ(n:ℕ).[¬(n<1)]·(f(n sub 1)+n)+[n<1]·0","λ(n:ℕ). floorN(n·(1/2·n+1/2))"),
 		// Two seeds before a first-order step are a simple root 0 of the
 		// matrix power: it closes with a correction at n=0, where the seeds do
 		// not follow the step. Read back, the scalar rules factor the half out
@@ -320,6 +328,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("Peeled")==0||c.name.indexOf("ZeroBasePeeled")==0) enforce(proof.indexOf("Recursion.fixed_peel")>=0,c.name~" missing peel proof");
 		if(c.name.indexOf("ZeroBase")==0) enforce(proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing base value proof");
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
+		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
+		if(c.name.indexOf("Swapped")>=0) enforce(proof.indexOf("_swap _")>=0,c.name~" missing swapped zero test");
 		if(c.name.indexOf("Refined")==0&&c.name!="RefinedOutside") enforce(proof.indexOf("Recursion.fixed_guard")>=0,c.name~" missing guard proof");
 		if(c.name.indexOf("Bound")==0&&c.name!="BoundAtFive") enforce(proof.indexOf(".lamOpened")>=0,c.name~" missing opened parameter");
 		if(c.name.indexOf("Squaring")==0||c.name=="BoundCubing") enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing power proof");
@@ -358,7 +368,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
 		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0&&c.name.indexOf("FactoredProduct")<0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
