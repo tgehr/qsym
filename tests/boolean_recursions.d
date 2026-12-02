@@ -23,11 +23,13 @@ private Case[] cases(){ return [
 	Case("Climb","μ(f:ℕ→𝔹).λ(n:ℕ).if n≥10 then true else f(n+1)",(n)=>true),
 	// The climbing row first.
 	Case("ClimbFirst","μ(f:ℕ→𝔹).λ(n:ℕ).if n<10 then f(n+1) else true",(n)=>true),
-	// Unsupported: a disjunction whose test follows the call, a choice whose
-	// both rows read the recursion, and a Boolean parameter in the base.
+	// A Boolean parameter in the base, read at either value.
+	Case("Parameter","λ(b:𝔹).μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then b else ¬f(n sub 1)",(n)=>n%2==0,true,"true"),
+	Case("ParameterFalse","λ(b:𝔹).μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then b else ¬f(n sub 1)",(n)=>n%2==1,true,"false"),
+	// Unsupported: a disjunction whose test follows the call, and a choice
+	// whose both rows read the recursion.
 	Case("CallFirst","μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then false else f(n sub 1)∨n=5",(n)=>n>=5,false),
 	Case("Alternation","μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then true else if n≤3 then ¬f(n sub 1) else f(n sub 1)",(n)=>n<=3?n%2==0:false,false),
-	Case("Parameter","λ(b:𝔹).μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then b else ¬f(n sub 1)",(n)=>n%2==0,false),
 ]; }
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/boolean-recursions"; mkdirRecurse(directory);
@@ -47,7 +49,8 @@ int main(string[] args){
 		enforce(!untraced.exhausted&&plain.format(plainOwner.arena,untraced)==text,c.name~" trace disagreement");
 		write(buildPath(directory,c.name~".lean"),proof); ++certificates;
 		if(c.closed) foreach(ulong n;0..13){
-			auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));
+			auto applied="("~text~")"~(c.parameter.length?"("~c.parameter~")":"");
+			auto value=s.run(owner.arena,applied~"("~to!string(n)~")",[],Options(DensityMode.preserve,true));
 			enforce(!value.exhausted&&s.format(owner.arena,value)==(c.oracle(n)?"true":"false"),c.name~" value "~to!string(n)~": "~s.format(owner.arena,value));
 			++evaluations;
 		}
