@@ -4816,6 +4816,15 @@ theorem r_real_gamma_nonzero (v_x : Option (Ty.denote .real)) :
 
 #qsym_check_axioms r_real_gamma_nonzero
 
+theorem r_real_gamma_shift (v_n : Option (Ty.denote .natural)) (v_q : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt (some (((1) : Int) : ℝ)) v_q) (some true))
+    (hp1 : Value.Refines (Value.le v_q (some (((16) : Int) : ℝ))) (some true)) :
+    Value.Refines (Functions.gammaR.apply (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_q)) (Value.mul (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_q) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ)))) (Functions.gammaR.apply (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_q) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ)))))) := qsym_cached% by
+  cases v_n <;> cases v_q
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_gamma_shift
+
 theorem r_complex_gamma_one :
     Value.Refines (Functions.gammaC.apply (some ((((1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I))) (some ((((1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I)) := qsym_cached% by
   all_goals qsym_rule
@@ -4835,6 +4844,16 @@ theorem r_real_gamma_next (v_x : Option (Ty.denote .real)) (v_n : Nat)
   all_goals qsym_rule
 
 #qsym_check_axioms r_real_gamma_next
+
+theorem r_real_gamma_step (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_y (some (((1) : Int) : ℝ))))))) (some true))
+    (hp1 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_y) (some true))
+    (hp2 : Value.Defined v_y) :
+    Value.Refines (Functions.gammaR.apply v_x) (Value.mul v_y (Functions.gammaR.apply v_y)) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_gamma_step
 
 theorem r_complex_gamma_next (v_x : Option (Ty.denote .complex)) (v_n : Nat)
     (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some ((((-1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I)) (Value.add (some (((v_n : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I)) (some ((((2) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I))))))) (some true)) :
