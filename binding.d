@@ -2746,6 +2746,14 @@ final class Bindings{
 		auto zero=primitive(not_,[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[variable(ctx,0)])])]);
 		return primitive(arena.at(q.data),[primitive(mask,[zero,at(base)]),primitive(mask,[primitive(not_,[zero]),at(step)])]);
 	}
+	// Its negation `toℤ(n)≠0`.
+	private bool nonzeroIndexTest(uint id){ return positiveTest(id)=="Recursion.positive_nonzero"; }
+	// The same tests on ℕ, `¬(n≠0)` and `n≠0`.
+	private bool nonzeroIndexN(uint id){
+		auto q=nodes[id]; if(!primitiveOp(id,Op.builtin)||arena.view(arena.at(q.data)).value!=Builtin.nonzeroN) return false;
+		return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==0;
+	}
+	private bool zeroIndexN(uint id){ return primitiveOp(id,Op.not_)&&nonzeroIndexN(nodes[id].a); }
 	// The base test `¬(toℤ(n)≠0)` on the argument, in the form the solvers take.
 	private bool zeroBaseTest(uint id){
 		bool builtin(uint x,Builtin f){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==f; }
@@ -16421,6 +16429,8 @@ final class Bindings{
 		// which the range rules read off.
 		bool rangeMask(BoundNode x){
 			if(x.op!=BoundOp.primitive||arena.view(arena.at(x.data)).op!=Op.mask) return false;
+			// A test of zero, or of nonzero, bounds the index too.
+			if(zeroBaseTest(x.a)||nonzeroIndexTest(x.a)||zeroIndexN(x.a)||nonzeroIndexN(x.a)) return true;
 			auto p=nodes[x.a]; if(p.op!=BoundOp.primitive) return false;
 			auto op=arena.view(arena.at(p.data));
 			if(op.op!=Op.builtin||op.value!=Builtin.ltN&&op.value!=Builtin.leN) return false;
@@ -20440,6 +20450,13 @@ final class Bindings{
 					// strict lower bound move the endpoint to k+1.
 					bool upper=(strict||weak)&&index(pred.a)&&!depends(at(pred.b),0),lower=(strict||weak)&&!upper&&index(pred.b)&&!depends(at(pred.a),0);
 					auto k=upper?pred.b:pred.a;
+					// The test `x=0` bounds the index above, as `x≤0`, and `x≠0`
+					// below, as `1≤x`.
+					auto zeroTest=zeroBaseTest(summand.a)||zeroIndexN(summand.a),nonzeroTest=nonzeroIndexTest(summand.a)||nonzeroIndexN(summand.a);
+					if(!upper&&!lower&&(zeroTest||nonzeroTest)){
+						upper=zeroTest; lower=!upper; weak=true;
+						k=scalar(context(at(summand.a)),arena.natural_(upper?0:1)).id;
+					}
 					if(upper||lower){
 						auto endpoint=dropIndex(at(k));extra=endpoint.id;
 						BoundTerm unary(Builtin f,BoundTerm x){return primitive(arena.call(f,[arena.number(Number(0),builtinInfo(f).args[0])]),[x]);}
@@ -26742,8 +26759,11 @@ final class Bindings{
 				case BindingRule.rangeMaskLt,BindingRule.rangeMaskGe,BindingRule.rangeMaskLe,BindingRule.rangeMaskGt:
 					auto body=nodes[nodes[n.a].a],ge=p.rule==BindingRule.rangeMaskGe||p.rule==BindingRule.rangeMaskGt;
 					auto lemma=p.rule==BindingRule.rangeMaskLt?"lt":p.rule==BindingRule.rangeMaskGe?"ge":p.rule==BindingRule.rangeMaskLe?"le":"gt";
+					// A test of zero, or of nonzero, at the literal bound.
+					auto zero=zeroBaseTest(body.a)||zeroIndexN(body.a),nonzero=nonzeroIndexTest(body.a)||nonzeroIndexN(body.a);
+					if(zero||nonzero) lemma=(zero?"zero":"nonzero")~(zeroIndexN(body.a)||nonzeroIndexN(body.a)?"N":"");
 					auto f="(fun (i : "~(ge?"Option ℕ":"ℕ")~") => "~name(body.b)~".eval ξ (Binding.Env.cons (a := .scalar .natural) "~(ge?"i":"(some i)")~" ρ))";
-					proof=".ofEq (fun ξ ρ => SummationAlgebra.range_mask_"~lemma~" "~f~" ("~name(n.b)~".eval ξ ρ) ("~name(p.extra)~".eval ξ ρ))";break;
+					proof=".ofEq (fun ξ ρ => SummationAlgebra.range_mask_"~lemma~" "~f~" ("~name(n.b)~".eval ξ ρ) ("~name(p.extra)~".eval ξ ρ)"~(zero||nonzero?" rfl":"")~")";break;
 				case BindingRule.sumMaskEqOffset,BindingRule.sumMaskNeOffset:
 					auto equal=p.rule==BindingRule.sumMaskEqOffset,sort=elementSort(types[n.type]);
 					auto iv=variable(context(at(n.a)),0),add=tensorOperation(types[n.type],TensorOp.add),ha=sort==Sort.natural?"Summation.addN":sort==Sort.integer?"Summation.addZ":sort==Sort.rational?"Summation.addQ":"Summation.add";

@@ -138,6 +138,51 @@ theorem range_mask_le (f : ℕ → Option α) (n k : Option ℕ) :
     | some k => simp [Function2.apply, Functions.leN, Functions.ltN, Functions.addN, Nat.lt_succ_iff]
   rw [h]; exact range_mask_lt f n _
 
+/-- A mask `i = 0`, the test `¬(i ≠ 0)`, is the mask `i ≤ 0`. -/
+theorem range_mask_zero (f : ℕ → Option α) (n k : Option ℕ) (hk : k = some 0) :
+    rangeValue (some (fun i => Value.mask (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some i)))) (f i))) n =
+    Value.mask (nonzeroN n) (rangeValue (some f) (minCount n (Functions.addN.apply k (some 1)))) := by
+  subst hk
+  have h : (fun i => Value.mask (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some i)))) (f i)) =
+      (fun i => Value.mask (Functions.leN.apply (some i) (some 0)) (f i)) := by
+    funext i
+    by_cases h : i = 0 <;> simp [h, Value.not, Function1.apply, Function2.apply, Functions.leN, Functions.nonzeroZ, Functions.castNZ]
+  rw [h]; exact range_mask_le f n _
+
+/-- A mask `i ≠ 0` is the mask `1 ≤ i`. -/
+theorem range_mask_nonzero (f : Option ℕ → Option α) (n k : Option ℕ) (hk : k = some 1) :
+    rangeValue (some (fun i => Value.mask (Functions.nonzeroZ.apply (Functions.castNZ.apply (some i))) (f (some i)))) n =
+    Value.mask (nonzeroN n) (rangeValue (some (fun j => f (Functions.addN.apply (some j) k))) (tailCount n k)) := by
+  subst hk
+  have h : (fun i => Value.mask (Functions.nonzeroZ.apply (Functions.castNZ.apply (some i))) (f (some i))) =
+      (fun i => Value.mask (Functions.leN.apply (some 1) (some i)) (f (some i))) := by
+    funext i
+    by_cases h : i = 0 <;> simp [h, Function1.apply, Function2.apply, Functions.leN, Functions.nonzeroZ, Functions.castNZ,
+      Nat.one_le_iff_ne_zero]
+  rw [h]; exact range_mask_ge f n _
+
+/-- The same tests on ℕ: `¬(i ≠ 0)` is the mask `i ≤ 0`, `i ≠ 0` the mask `1 ≤ i`. -/
+theorem range_mask_zeroN (f : ℕ → Option α) (n k : Option ℕ) (hk : k = some 0) :
+    rangeValue (some (fun i => Value.mask (Value.not (Functions.nonzeroN.apply (some i))) (f i))) n =
+    Value.mask (nonzeroN n) (rangeValue (some f) (minCount n (Functions.addN.apply k (some 1)))) := by
+  subst hk
+  have h : (fun i => Value.mask (Value.not (Functions.nonzeroN.apply (some i))) (f i)) =
+      (fun i => Value.mask (Functions.leN.apply (some i) (some 0)) (f i)) := by
+    funext i
+    by_cases h : i = 0 <;> simp [h, Value.not, Function1.apply, Function2.apply, Functions.leN, Functions.nonzeroN]
+  rw [h]; exact range_mask_le f n _
+
+theorem range_mask_nonzeroN (f : Option ℕ → Option α) (n k : Option ℕ) (hk : k = some 1) :
+    rangeValue (some (fun i => Value.mask (Functions.nonzeroN.apply (some i)) (f (some i)))) n =
+    Value.mask (nonzeroN n) (rangeValue (some (fun j => f (Functions.addN.apply (some j) k))) (tailCount n k)) := by
+  subst hk
+  have h : (fun i => Value.mask (Functions.nonzeroN.apply (some i)) (f (some i))) =
+      (fun i => Value.mask (Functions.leN.apply (some 1) (some i)) (f (some i))) := by
+    funext i
+    by_cases h : i = 0 <;> simp [h, Function1.apply, Function2.apply, Functions.leN, Functions.nonzeroN,
+      Nat.one_le_iff_ne_zero]
+  rw [h]; exact range_mask_ge f n _
+
 /-- A mask `k < i` is the mask `k+1 ≤ i`. -/
 theorem range_mask_gt (f : Option ℕ → Option α) (n k : Option ℕ) :
     rangeValue (some (fun i => Value.mask (Functions.ltN.apply k (some i)) (f (some i)))) n =
