@@ -322,6 +322,14 @@ package final class Elementary{
 			}
 			result=instantiate(a,f==Builtin.log2R?Law.real_log2_exact:Law.real_log10_exact,[a.at(n.a),a.real_(exponent)]); return true;
 		}
+		// At a rational above one that is not whole, one step down at a time
+		// to an offset below one: Γ(5/2) is 3/2·Γ(3/2), and that 3/4·Γ(1/2).
+		if(f==Builtin.gammaR&&a.isNumber(a.at(n.a))){
+			auto q=a.number(a.at(n.a));
+			if(q.im.zero&&!q.re.integral&&q.re>Rational(1)&&q.re<=Rational(cast(long)budget.maxTerms)){
+				result=instantiate(a,Law.real_gamma_step,[a.at(n.a),a.real_(q.re-Rational(1))]); return true;
+			}
+		}
 		if((f==Builtin.gammaR||f==Builtin.gammaC)&&a.isNumber(a.at(n.a))){
 			auto q=a.number(a.at(n.a));
 			if(!q.im.zero||!q.re.integral||q.re<Rational(2)||q.re>Rational(cast(long)budget.maxTerms)) return false;

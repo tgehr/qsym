@@ -415,6 +415,8 @@ macro "qsym_scalar" : tactic => `(tactic| (
   | solve | (apply Value.refines_integer_literal_affine_nonzero; assumption)
   | solve | (apply Value.refines_natural_literal_affine_nonzero; assumption)
   | exact Value.refines_gamma_nonzero _
+  | solve | (apply Value.refines_gamma_shift <;> assumption)
+  | solve | (apply Value.refines_gamma_step <;> assumption)
   | solve | (apply Value.refines_interval_join <;> assumption)
   | solve | (apply Value.refines_interval_join_opposite <;> assumption)
   | solve | (apply Value.refines_interval_join_more <;> assumption)

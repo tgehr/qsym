@@ -208,7 +208,13 @@ private Case[] cases(){
 		// than its own domain.
 		Case("GammaQuotient","λ(n:ℕ).tgamma(n+1)*tgamma(n+1)⁻¹","λ(n:ℕ). (1:ℝ)"),
 		Case("GammaQuotientReal","λ(x:ℝ).tgamma(x)/tgamma(x)","λ(x:{x:ℝ | 0<x∨x≠floor(x)}). (1:ℝ)"),
-		Case("LogGammaDomain","domain(λ(x:ℝ).lgamma(x))","{x:ℝ | 0<x∨x≠floor(x)}")
+		Case("LogGammaDomain","domain(λ(x:ℝ).lgamma(x))","{x:ℝ | 0<x∨x≠floor(x)}"),
+		// It steps down along its functional equation to an offset below
+		// one, at a rational number and at a natural number plus one.
+		Case("GammaStepLiteral","tgamma(5/2)","3/4·tgamma(1/2)"),
+		Case("GammaStepQuotient","tgamma(9/2)/tgamma(1/2)","105/16"),
+		Case("GammaStepShifted","λ(n:ℕ).tgamma((n:ℝ)+3/2)/tgamma((n:ℝ)+1/2)","λ(n:ℕ). (n+1/2:ℝ)"),
+		Case("GammaStepWhole","λ(n:ℕ).tgamma((n:ℝ)+2)/tgamma((n:ℝ)+1)","λ(n:ℕ). (n+1:ℝ)")
 	];
 }
 private string[] run(string directory=""){
