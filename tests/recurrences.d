@@ -118,6 +118,14 @@ private Case[] cases(){
 		// A forcing that may be missing leaves the value missing from the
 		// first step on, as the sum does.
 		Case("LinearPartialForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(n:ℕ). ((guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1))))+1)·2^n"),
+		// A recursion in ℕ or ℤ of sums, products and masks is the floor of
+		// the same recursion in ℝ, which the cast of its values follows.
+		Case("LiftedFactorial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)","λ(n:ℕ). floorN(tgamma(n+1))"),
+		Case("LiftedFactorialRefined","μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else n*f(n sub 1)","λ(n:{n:ℕ | n≤4}). floorN(3·tgamma(n+1))"),
+		Case("LiftedFactorialSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+1","λ(n:ℕ). floorN(((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹))+1)·tgamma(n+1))"),
+		Case("LiftedDerangements","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+(-1)^n","λ(n:ℕ). floor(((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(-1)^(x+1)))+1)·tgamma(n+1))"),
+		Case("LiftedNegative","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then -1 else n*f(n sub 1)","λ(n:ℕ). -ceil(tgamma(n+1))"),
+		Case("LiftedParameter","λ(c:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then c else n*f(n sub 1)","λ(c:ℕ). λ(n:ℕ). floorN(c·tgamma(n+1))"),
 		// A step that multiplies by an exponential adds up its arguments: the
 		// exponential takes sums to products.
 		Case("ExponentialProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(n)","λ(n:ℕ). exp(n·(1/2·n+1/2))"),
@@ -226,8 +234,7 @@ private void run(string directory=""){
 unittest{
 	run();
 	foreach(source;[
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
-		"μ(f:ℕ→ℕ).λ(n:ℕ|n<5).if n=0 then 3 else n*f(n sub 1)"]){
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence was replaced");
 	}
@@ -240,7 +247,8 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0)&&c.name!="PeeledAtFive") foreach(n;0..9){
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
+		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));

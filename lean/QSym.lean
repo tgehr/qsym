@@ -164,6 +164,7 @@ import QSym.CFiniteLagged
 import QSym.ProductRecurrence
 import QSym.Ascent
 import QSym.Indicator
+import QSym.NaturalLift
 
 import QSym.DivideConquer
 

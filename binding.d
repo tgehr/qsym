@@ -379,7 +379,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -9584,6 +9584,69 @@ final class Bindings{
 		auto equal=primitive(negation,[primitive(arena.nonzero(arena.real_(0)),[sum(read,minus)])]);
 		auto output=apply(lambda(inheritHint(fn,lambda(equal))),countdown);
 		solution=RecurrenceSolution(t.id,output.id,body.id,indicator.id); solution.indicator=true; return output;
+	}
+	// A recursion with values in ℕ or ℤ whose rows are sums, products and
+	// masks of rows, calls, and leaves that do not read it: its casts to ℝ
+	// follow the same rows in ℝ, as sums and products commute with the cast.
+	// It is the floor of that recursion, where the solvers in ℝ close it.
+	// Only where a product scales the call by a factor that reads the index,
+	// which the solvers in ℕ and ℤ do not take: the others stay with them.
+	private bool liftedMask(uint id){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||arena.view(arena.at(q.data)).op!=Op.mask||depends(at(q.a),1)) return false;
+		auto v=nodes[q.b]; return depends(at(id),1)||!(v.op==BoundOp.primitive&&v.b!=uint.max&&arena.view(arena.at(v.data)).op==Op.mask);
+	}
+	private BoundTerm naturalLift(BoundTerm t,out RecurrenceSolution solution){
+		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
+		auto fn=at(n.a),fv=pool.view(type(fn)); Sort state,sort;
+		if(!pool.scalarSort(fv.fields[0],state)||!pool.scalarSort(fv.fields[1],sort)||sort!=Sort.natural&&sort!=Sort.integer) return BoundTerm.init;
+		auto body=at(node(fn).a),reals=scalarType(Sort.real_);
+		auto plus=sort==Sort.natural?Builtin.addN:Builtin.addZ,times=sort==Sort.natural?Builtin.mulN:Builtin.mulZ;
+		bool liftable(uint id){
+			auto q=nodes[id];
+			if(!depends(at(id),1)) return type(at(id))==fv.fields[1];
+			if(q.op==BoundOp.apply) return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&!depends(at(q.b),1);
+			if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
+			auto k=arena.view(arena.at(q.data));
+			if(k.op==Op.mask) return !depends(at(q.a),1)&&liftable(q.b);
+			return k.op==Op.builtin&&(k.value==plus||k.value==times)&&liftable(q.a)&&liftable(q.b);
+		}
+		bool scaled(uint id){
+			auto q=nodes[id]; if(!depends(at(id),1)||q.op!=BoundOp.primitive) return false;
+			auto k=arena.view(arena.at(q.data));
+			if(k.op==Op.builtin&&k.value==times) foreach(c;[q.a,q.b]) if(!depends(at(c),1)&&depends(at(c),0)) return true;
+			return scaled(q.a)||q.b!=uint.max&&scaled(q.b);
+		}
+		if(!liftable(body.id)||!scaled(body.id)) return BoundTerm.init;
+		auto inner=push(push(context(t),pool.function_(fv.fields[0],reals)),fv.fields[0]);
+		BoundTerm[] values=[variable(inner,0),lambda(bottom(push(inner,fv.fields[0]),fv.fields[1]))];
+		foreach(i;2..contexts[inner.index].length) values~=variable(inner,cast(uint)i);
+		// The leaves do not read the recursion: they move to the context of
+		// its cast, where the recursive function has values in ℝ.
+		BoundTerm move(uint id){ return substitute(at(id),inner,values); }
+		auto z=arena.real_(0);
+		BoundTerm embed(BoundTerm v){
+			foreach(c;sort==Sort.natural?[Builtin.castNZ,Builtin.castZQ,Builtin.castQR]:[Builtin.castZQ,Builtin.castQR])
+				v=primitive(arena.call(c,[arena.number(Number(0),builtinInfo(c).args[0])]),[v]);
+			return v;
+		}
+		// A mask keeps its place, so that the cases of the recursion in ℝ are
+		// those in ℕ or ℤ; other leaves are cast as they stand.
+		BoundTerm lift(uint id){
+			auto q=nodes[id];
+			if(liftedMask(id)) return primitive(arena.mask(arena.boolean(true),z),[move(q.a),lift(q.b)]);
+			if(!depends(at(id),1)) return embed(move(id));
+			if(q.op==BoundOp.apply) return apply(variable(inner,1),move(q.b));
+			auto k=arena.view(arena.at(q.data));
+			return primitive(k.value==plus?arena.add(z,z,true):arena.mul(z,z,true),[lift(q.a),lift(q.b)]);
+		}
+		auto row=lift(body.id);
+		BoundTerm cast_;
+		try cast_=fixed(inheritHint(fn,lambda(row)));
+		catch(Exception) return BoundTerm.init;
+		auto read=apply(variable(inner,1),variable(inner,0));
+		auto floored=primitive(arena.call(sort==Sort.natural?Builtin.floorN:Builtin.floorR,[z]),[read]);
+		auto output=apply(lambda(inheritHint(fn,lambda(floored))),cast_);
+		solution=RecurrenceSolution(t.id,output.id,body.id,row.id); solution.lifted=true; return output;
 	}
 	private bool reaches(uint id,uint target){
 		Table!(uint,bool) seen;
@@ -20304,7 +20367,7 @@ final class Bindings{
 						if(next==BoundTerm.init){
 							// Reflect a climb, or read Boolean values through their
 							// indicators, only where the new recursion is solved.
-							foreach(reflect;[&reflectAscent,&indicatorRecursion]){
+							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift]){
 								next=reflect(at(result.output),solution);
 								if(next==BoundTerm.init) continue;
 								auto solved=tryForward(at(node(next).b));
@@ -24562,7 +24625,7 @@ final class Bindings{
 				}
 			}
 			// A climb is solved where its countdown, a later node, is defined.
-			foreach(si,s;result.solutions) if(s.ascent||s.indicator?nodes[s.target].b==i:s.source==i){
+			foreach(si,s;result.solutions) if(s.ascent||s.indicator||s.lifted?nodes[s.target].b==i:s.source==i){
 				if(s.indicator){
 					auto pid=to!string(s.source),full=dimArg~" γ ξ ρ",gty=leanType(types[n.type]);
 					auto boolean=nodes[s.source],state=leanType(pool.view(type(at(boolean.a))).fields[0]);
@@ -24607,6 +24670,34 @@ final class Bindings{
 					code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~args~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n"~
 						"  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (Indicator.solve (rec"~pid~full~") (rec"~to!string(i)~full~")\n    (fun k x => "~
 						rows(body,nodes[nodes[i].a].a)~")\n    _ Spectral.minusR "~target("(FixedPoint.value (rec"~to!string(i)~full~").functional)")~" (fun x => rfl)))\n"~
+						"    (congrArg (fun o => o.bind (fun G => some "~target("G")~")) (fixed"~to!string(i)~full~")).symm)\n";
+					continue;
+				}
+				if(s.lifted){
+					// The casts of the values follow the recursion in ℝ row by row:
+					// leaves moved to its context and cast, calls at the moved
+					// argument, masks by moved tests, and sums and products.
+					auto pid=to!string(s.source),full=dimArg~" γ ξ ρ",gty=leanType(types[n.type]);
+					auto lifted=nodes[s.source],state=leanType(pool.view(type(at(lifted.a))).fields[0]);
+					auto body=nodes[lifted.a].a,row=nodes[nodes[nodes[s.target].a].a].a;
+					bool natural=pool.view(type(at(lifted.a))).fields[1]==scalarType(Sort.natural);
+					auto suffix=natural?"":"Z",cast_=natural?"(fun v => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v)))":"(fun v => Functions.castQR.apply (Functions.castZQ.apply v))";
+					string moved(uint q){ return "(Indicator.moved "~name(q)~" ξ _ _ _)"; }
+					string rows(uint p){
+						auto z=nodes[p];
+						if(liftedMask(p)&&!depends(at(p),1)) return "(NaturalLift.leaf_mask"~suffix~" rfl rfl "~moved(z.a)~".symm (congrArg "~cast_~" "~moved(z.b)~"))";
+						if(!depends(at(p),1)) return "(NaturalLift.leaf"~suffix~" (congrArg "~cast_~" "~moved(p)~"))";
+						if(z.op==BoundOp.apply) return "(NaturalLift.call"~suffix~" rfl "~moved(z.b)~".symm)";
+						auto k=arena.view(arena.at(z.data));
+						if(k.op==Op.mask) return "(NaturalLift.branch"~suffix~" (NaturalLift.test"~suffix~" "~moved(z.a)~".symm) "~rows(z.b)~" NaturalLift.zero"~suffix~")";
+						return "(NaturalLift."~(k.value==Builtin.addN||k.value==Builtin.addZ?"add":"mul")~suffix~" "~rows(z.a)~" "~rows(z.b)~")";
+					}
+					string target(string g){
+						return "(fun (x : ("~state~" : Binding.Ty).denote) => "~name(row)~".eval ξ (Binding.Env.cons (a := "~state~") (some x) (Binding.Env.cons (a := "~gty~") (some "~g~") ρ)))";
+					}
+					code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~args~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n"~
+						"  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (NaturalLift.solve"~suffix~" (rec"~pid~full~") (rec"~to!string(i)~full~")\n    (fun k x => "~
+						rows(body)~")\n    "~target("(FixedPoint.value (rec"~to!string(i)~full~").functional)")~" (fun x => rfl)))\n"~
 						"    (congrArg (fun o => o.bind (fun G => some "~target("G")~")) (fixed"~to!string(i)~full~")).symm)\n";
 					continue;
 				}

@@ -41,12 +41,15 @@ int main(string[] args){
   auto owner=Session.open();FunctionSyntax s;if(c.vars.length)s.declare(c.vars);
   auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
   writeln(c.name,": ",text);
-  enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==(c.solved||c.closed),c.name~" eligibility");
+  // Beyond this solver, the cast of the recursion to ℝ closes these.
+  bool lifted=c.name=="VariableCoefficient";
+  enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==(c.solved||c.closed||lifted),c.name~" eligibility");
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   if(c.name=="User")enforce(text==s.format(owner.arena,s.run(owner.arena,"λ(n:ℕ).floorN(2*2^n-n-2)")),"user closed form");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.solved)enforce((proof.indexOf("IndexedRecurrence.solve_matrix")>=0||proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0),c.name~" solver proof");
   if(c.closed)enforce(proof.indexOf("SetFixed.fixed_first_closed")>=0,c.name~" base-only proof");
+  if(lifted)enforce(proof.indexOf("NaturalLift.solve")>=0,c.name~" lifted proof");
   if(c.name.indexOf("Shifted")==0)enforce(proof.indexOf("Recursion.fixed_shift")>=0&&proof.indexOf("IndexedRecurrence.solve_matrix")>=0,c.name~" shifted proof");
   if(c.name=="ShiftedIndex"||c.name=="ShiftedRational"){
    // The user sequence from one, where both take the value 1.
