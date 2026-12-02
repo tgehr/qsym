@@ -20076,6 +20076,11 @@ final class Bindings{
 						}
 					}
 				}
+			}
+			// A literal zero summand or unit factor next to a term the scalar
+			// simplifier cannot take, in ℝ and in ℂ.
+			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&(type(at(result.output))==scalarType(Sort.real_)||type(at(result.output))==scalarType(Sort.complex))){
+				auto op=arena.view(arena.at(current.data)).op;
 				if(op==Op.add||op==Op.mul) foreach(left;[true,false]){
 					auto lit=nodes[left?current.a:current.b],other=left?current.b:current.a;
 					Number v;
@@ -27422,9 +27427,9 @@ final class Bindings{
 					}
 					bool left=n.b==p.to,add=arena.view(arena.at(n.data)).op==Op.add;
 					auto literal=nodes[left?n.a:n.b].data,other="("~name(p.to)~".eval ξ ρ)";
-					auto op=add?"add":"mul",v=add?"zero":"one";
+					auto op=add?"add":"mul",v=add?"zero":"one",field=arena.sort(arena.at(literal))==Sort.complex?"complex":"real";
 					auto f="(fun z => Value."~op~" "~(left?"z "~other:other~" z")~")";
-					proof=".ofEq (fun ξ ρ => Eq.trans (congrArg "~f~" (Numeric.calculate_real_"~v~" ξ n"~
+					proof=".ofEq (fun ξ ρ => Eq.trans (congrArg "~f~" (Numeric.calculate_"~field~"_"~v~" ξ n"~
 						to!string(literal)~" rfl)) (Value."~op~"_"~v~(left?"_left ":"_right ")~other~"))"; break;
 				}
 				case BindingRule.scalarMaskContext:{
