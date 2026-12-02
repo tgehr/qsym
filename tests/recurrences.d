@@ -157,6 +157,20 @@ private Case[] cases(){
 		Case("FactoredInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else (if n≤3 then f(n sub 1)+2 else f(n sub 1)-1)","λ(n:ℕ). 2·floorN(min(n,3))-floorN(n-3)"),
 		Case("FactoredNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then f(n sub 1)+1 else (if n≤4 then f(n sub 1)+2 else f(n sub 1)+3))","λ(n:ℕ). (floorN(min(n,2))+[floorN(n-2)≠0]·(2·floorN(min(floorN(n-2),2))+3·floorN(floorN(n-2)-2)):ℝ)"),
 		Case("FactoredLast","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)+n else f(n sub 1))","λ(n:ℕ). (floorN(min(n,4))·(1/2·floorN(min(n,4))+1/2)+1:ℝ)"),
+		// A step that multiplies a rest by an exponential is the recursion with
+		// the rest alone as its step times the exponential of the prefix sums,
+		// in whichever grouping the three factors come.
+		Case("SplitIndex","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*2^n*f(n sub 1)","λ(n:ℕ). 2^floorN(n·(1/2·n+1/2))·tgamma(n+1)"),
+		Case("SplitConstant","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 3*2^n*f(n sub 1)","λ(n:ℕ). (3^n·2^floorN(n·(1/2·n+1/2)):ℝ)"),
+		Case("SplitExp","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*exp(n)*f(n sub 1)","λ(n:ℕ). exp(n·(1/2·n+1/2))·tgamma(n+1)"),
+		Case("SplitInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+1)*f(n sub 1)/2^n","λ(n:ℕ). 2·(n+1)·(1/2)^floorN(n·(1/2·n+1/2))·tgamma(n+1)"),
+		Case("SplitRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else 3*2^n*f(n sub 1)","λ(n:ℕ). (3^n·2^floorN(n·(1/2·n+1/2)):ℚ)"),
+		Case("SplitInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else 3*2^n*f(n sub 1)","λ(n:ℕ). (3^n·2^floorN(n·(1/2·n+1/2)):ℤ)"),
+		Case("SplitCallFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*n*2^n","λ(n:ℕ). 2^floorN(n·(1/2·n+1/2))·tgamma(n+1)"),
+		Case("SplitGrouped","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2^n*(n*f(n sub 1))","λ(n:ℕ). 2^floorN(n·(1/2·n+1/2))·tgamma(n+1)"),
+		Case("SplitRight","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(n*2^n)","λ(n:ℕ). 2^floorN(n·(1/2·n+1/2))·tgamma(n+1)"),
+		Case("SplitScaleRight","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (2^n*f(n sub 1))*n","λ(n:ℕ). 2^floorN(n·(1/2·n+1/2))·tgamma(n+1)"),
+		Case("SplitParameter","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else c*2^n*f(n sub 1)","λ(c:ℝ). λ(n:ℕ). 2^floorN(n·(1/2·n+1/2))·c^n"),
 		// A step that multiplies by an exponential adds up its arguments: the
 		// exponential takes sums to products.
 		Case("ExponentialProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*exp(n)","λ(n:ℕ). exp(n·(1/2·n+1/2))"),
@@ -258,6 +272,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Countdown")==0&&c.name!="CountdownAtFive") enforce(proof.indexOf("IntegerCountdown.solve")>=0,c.name~" missing countdown proof");
 		if(c.name.indexOf("Climb")==0) enforce(proof.indexOf("IntegerClimb.solve")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Factored")==0) enforce(proof.indexOf("StepFactor.same")>=0,c.name~" missing factored proof");
+		if(c.name.indexOf("Split")==0) enforce(proof.indexOf("Summation.solve_exp_split")>=0,c.name~" missing split proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,cases()[0].source);
@@ -287,7 +302,7 @@ unittest{
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
 	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
-		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0)&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
+		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
