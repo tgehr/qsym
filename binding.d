@@ -2764,10 +2764,20 @@ final class Bindings{
 	}
 	// The base value B(n) of a recursion body `[n=0]·B(n)+[¬(n=0)]·S` that
 	// reads the argument, read at zero: B with the literal zero for n.
+	// A base value that does not read the argument but applies a function or
+	// binds a variable, as a call of another recursion, is itself, to be
+	// normalized: zero is then uint.max.
 	private BoundTerm zeroBaseValue(uint body,out uint zero){
 		uint test,yes,no; bool reverse;
 		if(!recurrenceBranches(body,test,yes,no,reverse)||!zeroBaseTest(test)) return BoundTerm.init;
-		if(!depends(at(yes),0)||depends(at(yes),1)||!depends(at(no),1)) return BoundTerm.init;
+		if(depends(at(yes),1)||!depends(at(no),1)) return BoundTerm.init;
+		bool binders(uint id){
+			auto q=nodes[id]; if(q.op==BoundOp.apply||q.op==BoundOp.lambda||q.op==BoundOp.fixed) return true;
+			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.conditional) return false;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&binders(c)) return true;
+			return false;
+		}
+		if(!depends(at(yes),0)){ zero=uint.max; return binders(yes)?at(yes):BoundTerm.init; }
 		auto ctx=context(at(body)),at0=scalar(ctx,arena.natural_(0));
 		BoundTerm[] values=[at0]; foreach(i;1..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
 		zero=at0.id; return substitute(at(yes),ctx,values);
@@ -18575,15 +18585,16 @@ final class Bindings{
 				// A base value that reads the argument under the base test `n = 0`
 				// reads it at zero there, the constant the solvers take. The body
 				// of a recursion is not normalized before the solvers: normalize
-				// the value read at zero here. Rewrite it only where the recursion
-				// is then solved.
+				// the value read at zero here, and so a base value that is not a
+				// scalar, as a call of another recursion. Rewrite it only where the
+				// recursion is then solved.
 				if(!unit&&v.fields[0]==scalarType(Sort.natural)){
 					auto known=zeroBases.get(fn.id,uint.max-1);
 					if(known==uint.max-1){
 						known=uint.max; uint zero;
 						auto value=zeroBaseValue(node(at(node(fn).a)).a,zero);
 						auto folded=value!=BoundTerm.init?tryForward(value):uint.max;
-						if(folded!=uint.max){
+						if(folded!=uint.max&&folded!=value.id){
 							auto rewritten=inheritHint(fn,functionFixed(inheritHint(at(node(fn).a),lambda(replacedBase(node(at(node(fn).a)).a,at(folded)))),false));
 							auto trial=tryForward(rewritten);
 							if(trial!=uint.max&&!containsFixed(trial)) known=rewritten.id;
@@ -18596,10 +18607,10 @@ final class Bindings{
 						auto read=replacedBase(node(lam).a,value),readSum=nodes[read.id],body2=replacedBase(node(lam).a,at(folded.output)),sum2=nodes[body2.id];
 						uint side(uint x,uint y,uint z){
 							if(x==z) return emit(BindingRule.refl,x,x);
-							auto step=emit(BindingRule.zeroBase,x,y,uint.max,uint.max,zero);
+							auto step=x==y?uint.max:emit(BindingRule.zeroBase,x,y,uint.max,uint.max,zero);
 							if(y==z) return step;
 							auto fold=emit(BindingRule.congr,y,z,emit(BindingRule.refl,nodes[y].a,nodes[y].a),folded.proof);
-							return emit(BindingRule.trans,x,z,step,fold);
+							return step==uint.max?fold:emit(BindingRule.trans,x,z,step,fold);
 						}
 						auto step=emit(BindingRule.congr,node(lam).a,body2.id,side(sum.a,readSum.a,sum2.a),side(sum.b,readSum.b,sum2.b));
 						auto lam2=inheritHint(lam,lambda(body2)),next=inheritHint(fn,functionFixed(lam2,false));
