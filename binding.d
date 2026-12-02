@@ -8292,6 +8292,30 @@ final class Bindings{
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=keptObservations(c,includeMass,includeSums,below,depth+1);
 		return count;
 	}
+	// The body of a recursion is not normalized before the solvers read it,
+	// so where a parameter is opened as a scalar or an argument is put in for
+	// it, its closed parts stand as primitives over scalars: `c+1` around the
+	// call. Each such primitive is the scalar that it computes, as the
+	// normalizer folds it elsewhere.
+	private BoundTerm foldScalarPrimitives(BoundTerm t){
+		Table!(uint,uint) memo;
+		BoundTerm go(uint id,uint depth){
+			auto old=memo.get(id,uint.max); if(old!=uint.max) return at(old);
+			auto q=nodes[id]; auto result=at(id);
+			if(depth<256&&q.op!=BoundOp.scalar&&q.op!=BoundOp.variable&&(q.a!=uint.max||q.b!=uint.max||q.c!=uint.max)){
+				BoundTerm[] children; bool changed;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto x=go(c,depth+1); changed|=x.id!=c; children~=x; }
+				if(changed) result=rebuild(result,context(result),children);
+				auto r=node(result);
+				if(r.op==BoundOp.primitive&&nodes[r.a].op==BoundOp.scalar&&(r.b==uint.max||nodes[r.b].op==BoundOp.scalar)){
+					Term[] args=[arena.at(nodes[r.a].data)]; if(r.b!=uint.max) args~=arena.at(nodes[r.b].data);
+					result=scalar(context(result),arena.viewRebuild(arena.at(r.data),args,true));
+				}
+			}
+			memo.set(id,result.id); return result;
+		}
+		return go(t.id,0);
+	}
 	private BoundTerm solveScalarRecurrence(BoundTerm fn,out RecurrenceSolution solution){
 		auto answer=solveRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveAffineRecurrence(fn,solution);
@@ -19832,6 +19856,10 @@ final class Bindings{
 						if(b.op==BoundOp.apply&&nodes[b.a].op==BoundOp.variable&&nodes[b.a].data==1&&nodes[b.b].op==BoundOp.variable&&nodes[b.b].data==0){
 							next=inheritHint(body,lambda(bottom(inner,v.fields[1]))); rule=BindingRule.fixedIdentity;
 						}
+					}
+					if(next==BoundTerm.init){
+						auto folded=foldScalarPrimitives(at(result.output));
+						if(folded!=at(result.output)){ next=inheritHint(at(result.output),folded); rule=BindingRule.fold; }
 					}
 					if(next==BoundTerm.init){
 						RecurrenceSolution solution; next=solveScalarRecurrence(at(result.output),solution);
