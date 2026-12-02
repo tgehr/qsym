@@ -80,6 +80,9 @@ private Case[] cases(){
 		Case("DelayedZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+n","λ(n:ℕ). floorN(-n+2·2^n-2)"),
 		// A forcing that changes with the index sums piece by piece.
 		Case("PiecewiseForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n<3 then 1 else 2)","λ(n:ℕ). floorN(min(n,2))+2·floorN(n-2)"),
+		// Tests of zero and of nonzero bound the index of the sum too.
+		Case("PiecewiseZeroForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else f(n sub 1)+(if n=1 then 3 else 4)","λ(n:ℕ). ([n≠0]·(4·floorN(n-1)+3)+2:ℝ)"),
+		Case("PiecewiseZeroBelow","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤0 then 2 else f(n sub 1)+(if n≤1 then 3 else 4)","λ(n:ℕ). ([n≠0]·(4·floorN(n-1)+3)+2:ℝ)"),
 		Case("PiecewiseInclusive","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n≤2 then 3 else 1)","λ(n:ℕ). 3·floorN(min(n,2))+floorN(n-2)"),
 		// A prefix sum from zero is the sum alone.
 		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
@@ -221,7 +224,7 @@ private Case[] cases(){
 		Case("FactoredPowersNestedFactor","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(if n≤2 then 2 else if n≤4 then 3 else 5)","λ(n:ℕ). ((3:ℕ)^([floorN(n-2)≠0]·floorN(min(floorN(n-2),2)))·5^floorN(n-4)·2^floorN(min(n,2)):ℝ)"),
 		Case("FactoredPowersNestedInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then (if n≤2 then 2 else 3) else 5)*f(n sub 1)","λ(n:ℕ). (2^floorN(min(n,2))·(3:ℕ)^([floorN(min(n,4))≠0]·floorN(floorN(min(n,4))-2))·5^floorN(n-4):ℝ)"),
 		Case("FactoredPowersNestedInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else if n≤4 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). ((3:ℕ)^([floorN(n-2)≠0]·floorN(min(floorN(n-2),2)))·(1/2)^floorN(min(n,2)):ℝ)"),
-		Case("FactoredPowersNestedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else if n≤3 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). 3^floorN((∑(x:ℕ). [x<n]·([x≠0∧x≤2])))·2^floorN((∑(x:ℕ). [x<n]·([x=0])))"),
+		Case("FactoredPowersNestedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else if n≤3 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). (3:ℕ)^([floorN(n-1)≠0]·floorN(min(floorN(n-1),2)))·powNN(2,[n≠0])"),
 		// A step that multiplies a rest by an exponential is the recursion with
 		// the rest alone as its step times the exponential of the prefix sums,
 		// in whichever grouping the three factors come.
@@ -338,6 +341,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("ZeroBase")==0) enforce(proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing base value proof");
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
+		if(c.name.indexOf("PiecewiseZero")==0) enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");
 		if(c.name.indexOf("Swapped")>=0) enforce(proof.indexOf("_swap _")>=0,c.name~" missing swapped zero test");
 		if(c.name.indexOf("Flipped")>=0) enforce(proof.indexOf("Recursion.zero_test_base_swap _ ")>=0&&proof.indexOf(" _ _ rfl _ _)")>=0,c.name~" missing flipped rows");
 		if(c.name.indexOf("Refined")==0&&c.name!="RefinedOutside") enforce(proof.indexOf("Recursion.fixed_guard")>=0,c.name~" missing guard proof");
