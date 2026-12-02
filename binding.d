@@ -9681,17 +9681,14 @@ final class Bindings{
 			BoundTerm[] children=[row(q.a)]; if(q.b!=uint.max) children~=row(q.b);
 			return primitive(arena.at(q.data),children);
 		}
-		BoundTerm rows;
-		if(climb){
-			// Read at c-m, the tests of a ceiling are tests of m=0, as the
-			// solvers on ℕ take them: ¬(m≠0) for the base row and its negation
-			// for the step row.
-			auto bm=nodes[d.baseMask],sm=nodes[d.stepMask],negation=arena.at(nodes[primitiveOp(bm.a,Op.not_)?bm.a:sm.a].data);
-			auto zeroTest=primitive(negation,[primitive(arena.call(Builtin.nonzeroZ,[zero]),[cast_])]);
-			auto kept=primitive(arena.at(bm.data),[zeroTest,substitute(at(bm.b),inner,values)]);
-			auto stepped=primitive(arena.at(sm.data),[primitive(negation,[zeroTest]),row(sm.b)]);
-			rows=primitive(arena.at(nodes[body].data),d.stepFirst?[stepped,kept]:[kept,stepped]);
-		}else rows=row(body);
+		// Read at c±m, the tests of the threshold are tests of m=0, as the
+		// solvers on ℕ take them: ¬(m≠0) for the base row and its negation for
+		// the step row.
+		auto bm=nodes[d.baseMask],sm=nodes[d.stepMask],negation=arena.at(nodes[primitiveOp(bm.a,Op.not_)?bm.a:sm.a].data);
+		auto zeroTest=primitive(negation,[primitive(arena.call(Builtin.nonzeroZ,[zero]),[cast_])]);
+		auto baseRow=primitive(arena.at(bm.data),[zeroTest,substitute(at(bm.b),inner,values)]);
+		auto stepRow=primitive(arena.at(sm.data),[primitive(negation,[zeroTest]),row(sm.b)]);
+		auto rows=primitive(arena.at(nodes[body].data),d.stepFirst?[stepRow,baseRow]:[baseRow,stepRow]);
 		BoundTerm recursion;
 		try recursion=fixed(inheritHint(fn,lambda(rows)));
 		catch(Exception) return BoundTerm.init;
@@ -25090,13 +25087,13 @@ final class Bindings{
 					// Above c, or below a ceiling, the test of the base row fails and
 					// that of the step row holds.
 					string on(bool base){ return "("~ns~"."~kind~"_high"~((d.stateLeft!=base)!=s.climb?"_not":"")~" (k := "~literal~") (c := "~c~") rfl m)"; }
-					// Below a ceiling the tests of the recursion on ℕ are tests of j=0.
-					string zeroTest(bool base,string j){ return "(IntegerClimb."~kind~(base?"_base":"_step")~" (k := "~literal~") (c := "~c~") rfl ("~j~" : ℕ))"; }
+					// The tests of the recursion on ℕ are tests of j=0.
+					string zeroTest(bool base,string j){ return "("~ns~"."~kind~(base?"_base":"_step")~" (k := "~literal~") (c := "~c~") rfl ("~j~" : ℕ))"; }
 					string rows(uint p,bool start){
 						auto z=nodes[p],j=start?"0":"(m + 1)";
-						if(s.climb&&p==d.baseMask)
-							return "(IntegerCountdown.constant (congrArg₂ Value.mask "~zeroTest(true,j)~" (IntegerCountdown.leaf "~name(z.b)~" "~idx~" ξ (some ("~j~" : ℕ)) _ ρ (IntegerClimb.index "~c~" "~j~" rfl rfl))))";
-						if(s.climb&&p==d.stepMask) return start?
+						if(p==d.baseMask)
+							return "(IntegerCountdown.constant (congrArg₂ Value.mask "~zeroTest(true,j)~" (IntegerCountdown.leaf "~name(z.b)~" "~idx~" ξ (some ("~j~" : ℕ)) _ ρ ("~ns~".index "~c~" "~j~" rfl"~minus~"))))";
+						if(p==d.stepMask) return start?
 							"(IntegerCountdown.branch_off (IntegerCountdown.constant "~zeroTest(false,j)~") "~off("("~c~sign~"((0 : ℕ) : ℤ))","("~ns~".base_le "~c~")")~" rfl)":
 							"(IntegerCountdown.branch (IntegerCountdown.constant "~zeroTest(false,j)~") "~rows(z.b,start)~" rfl)";
 						if(!depends(at(p),1)) return leaf(p,j);
@@ -25107,7 +25104,6 @@ final class Bindings{
 						}
 						if(z.op==BoundOp.conditional) return "(IntegerCountdown.branch "~rows(z.a,start)~" "~rows(z.b,start)~" "~rows(z.c,start)~")";
 						auto op=arena.view(arena.at(z.data)).op;
-						if(start&&p==d.stepMask) return "(IntegerCountdown.branch_off "~rows(z.a,start)~" "~off("("~c~sign~"((0 : ℕ) : ℤ))","("~ns~".base_le "~c~")")~" rfl)";
 						if(op==Op.mask||op==Op.and_) return "(IntegerCountdown.branch "~rows(z.a,start)~" "~rows(z.b,start)~" rfl)";
 						if(op==Op.or_) return "(IntegerCountdown.branch "~rows(z.a,start)~" rfl "~rows(z.b,start)~")";
 						return z.b==uint.max?"(IntegerCountdown.unary "~rows(z.a,start)~")":"(IntegerCountdown.binary "~rows(z.a,start)~" "~rows(z.b,start)~")";
