@@ -8546,8 +8546,9 @@ final class Bindings{
 	private bool recurrenceConstant(Term t){
 		auto q=arena.view(t); if(arena.isNumber(t)||q.op==Op.variable||q.op==Op.boolLit) return true;
 		// A choice by tests of parameters, as from a Boolean parameter: its
-		// masks and the connectives of its tests.
-		if(q.op==Op.mask||q.op==Op.not_||q.op==Op.and_||q.op==Op.or_){
+		// masks and the connectives of its tests, and the order tests of real
+		// parameters, which are defined.
+		if(q.op==Op.mask||q.op==Op.not_||q.op==Op.and_||q.op==Op.or_||q.op==Op.lt||q.op==Op.le){
 			foreach(i;0..q.arity) if(!recurrenceConstant(arena.viewChild(t,i))) return false;
 			return true;
 		}
@@ -25429,6 +25430,10 @@ final class Bindings{
 								v.proof="Eq.trans (congrArg₂ "~op~" "~x.proof~" "~y.proof~") (Distribution."~law~" "~x.value~" "~y.value~")";
 							}else if(q.op==Op.not_){
 								v.value="(!"~x.value~")"; v.proof="congrArg "~op~" "~x.proof;
+							}else if(q.op==Op.lt||q.op==Op.le){
+								// The order test of two defined reals, as it evaluates.
+								auto y=total(arena.viewChild(t,1));
+								v.value="(("~op~" (some "~x.value~") (some "~y.value~")).getD false)"; v.proof="congrArg₂ "~op~" "~x.proof~" "~y.proof;
 							}else if(q.op==Op.inv){
 								auto c=arena.viewChild(t,0); string nonzero;
 								if(nonzeroRootAtom(arena,c)){
