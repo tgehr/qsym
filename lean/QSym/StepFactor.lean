@@ -3,8 +3,10 @@ import QSym.Indicator
 /-! A step that reads the recursion in both branches of a choice. Where both
 branches add the same call, the call comes out of the choice: the choice of
 the remaining summands is added to it. Where both multiply it, the choice of
-the remaining factors multiplies it, with one for the call alone. The
-recursion with the factored row has the same rows, and so the same values. -/
+the remaining factors multiplies it, with one for the call alone. The call
+times a choice of two literal factors is the call times their powers at the
+indicators of the tests. The recursion with the rewritten row has the same
+rows, and so the same values. -/
 namespace QSym.StepFactor
 open QSym
 
@@ -138,6 +140,33 @@ theorem mfactor_second_rev (hadd : add = Value.add) (hmul : mul = Value.mul) {s 
   | none => cases X <;> rfl
   | some b => cases b <;> cases X <;> cases A <;> simp [Value.add, Value.mul, Value.mask, Value.not]
 
+omit [CommSemiring α] in
+theorem pow_none (F : Function2 α ℕ α) (x : Option α) : F.apply x none = none := by
+  cases x <;> rfl
+
+/-- The call times a choice of two literal factors is the call times the
+power of the first at the indicator of its test, times the power of the
+second at the indicator of the negation. -/
+theorem powers (hadd : add = Value.add) (hmul : mul = Value.mul) (F : Function2 α ℕ α)
+    (hF : ∀ x n, F.apply (some x) (some n) = some (x ^ n)) {s : Option Bool} {X : Option α} {one : Option ℕ}
+    (hone : one = some 1) {a b : α} :
+    mul X (add (Value.mask s (some a)) (Value.mask (Value.not s) (some b))) =
+      mul (mul X (F.apply (some a) (Value.mask s one))) (F.apply (some b) (Value.mask (Value.not s) one)) := by
+  subst hadd hmul hone
+  cases s with
+  | none => cases X <;> simp [Value.mul, Value.add, Value.mask, Value.not, pow_none]
+  | some c => cases c <;> cases X <;> simp [Value.mul, Value.add, Value.mask, Value.not, hF]
+
+theorem powers_rev (hadd : add = Value.add) (hmul : mul = Value.mul) (F : Function2 α ℕ α)
+    (hF : ∀ x n, F.apply (some x) (some n) = some (x ^ n)) {s : Option Bool} {X : Option α} {one : Option ℕ}
+    (hone : one = some 1) {a b : α} :
+    mul X (add (Value.mask (Value.not s) (some b)) (Value.mask s (some a))) =
+      mul (mul X (F.apply (some b) (Value.mask (Value.not s) one))) (F.apply (some a) (Value.mask s one)) := by
+  subst hadd hmul hone
+  cases s with
+  | none => cases X <;> simp [Value.mul, Value.add, Value.mask, Value.not, pow_none]
+  | some c => cases c <;> cases X <;> simp [Value.mul, Value.add, Value.mask, Value.not, hF]
+
 end
 
 #qsym_check_axioms same
@@ -155,5 +184,8 @@ end
 #qsym_check_axioms mfactor_first_rev
 #qsym_check_axioms mfactor_second
 #qsym_check_axioms mfactor_second_rev
+#qsym_check_axioms pow_none
+#qsym_check_axioms powers
+#qsym_check_axioms powers_rev
 
 end QSym.StepFactor

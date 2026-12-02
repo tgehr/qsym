@@ -9784,6 +9784,70 @@ final class Bindings{
 		auto output=apply(lambda(inheritHint(fn,lambda(apply(variable(inner,1),variable(inner,0))))),recursion);
 		solution=RecurrenceSolution(t.id,output.id,body,rows); solution.factored=true; solution.factorMap=map; return output;
 	}
+	// A product of the call and a choice of two nonzero literal factors by a
+	// test that reads the index and not the recursion.
+	private bool powerChoice(uint id,out uint call,out uint choice){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return false;
+		auto k=arena.view(arena.at(q.data));
+		if(k.op!=Op.mul&&!(k.op==Op.builtin&&(k.value==Builtin.mulN||k.value==Builtin.mulZ||k.value==Builtin.mulQ))) return false;
+		bool isCall(uint r){ auto z=nodes[r]; return z.op==BoundOp.apply&&nodes[z.a].op==BoundOp.variable&&nodes[z.a].data==1&&!depends(at(z.b),1); }
+		bool literals(uint r){
+			uint test,yes,no; bool reverse;
+			if(!recurrenceBranches(r,test,yes,no,reverse)||depends(at(test),1)||!depends(at(test),0)) return false;
+			foreach(x;[yes,no]) if(nodes[x].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[x].data))||arena.number(arena.at(nodes[x].data)).zero) return false;
+			return true;
+		}
+		if(isCall(q.a)&&literals(q.b)){ call=q.a; choice=q.b; return true; }
+		if(isCall(q.b)&&literals(q.a)){ call=q.b; choice=q.a; return true; }
+		return false;
+	}
+	// The call times a choice of two literal factors is the call times the
+	// powers of the factors at the indicators of the tests, which the
+	// exponentials of prefix sums take. The recursion with these rows has the
+	// same rows, and is read as it stands.
+	private BoundTerm choicePowers(BoundTerm t,out RecurrenceSolution solution){
+		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
+		auto fn=at(n.a),f=node(fn),ty=pool.view(type(fn)); Sort sort;
+		if(f.op!=BoundOp.lambda||ty.fields[0]!=scalarType(Sort.natural)||!pool.scalarSort(ty.fields[1],sort)||!numericScalar(ty.fields[1])) return BoundTerm.init;
+		Builtin power;
+		final switch(sort){
+			case Sort.natural:power=Builtin.powNN; break;
+			case Sort.integer:power=Builtin.powZN; break;
+			case Sort.rational:power=Builtin.powQN; break;
+			case Sort.real_:power=Builtin.powRN; break;
+			case Sort.complex:power=Builtin.powCN; break;
+			case Sort.boolean,Sort.density,Sort.measure:return BoundTerm.init;
+		}
+		auto body=f.a,inner=context(at(body)); uint[] map; Table!(uint,uint) memo;
+		uint rewrite(uint id){
+			if(!depends(at(id),1)) return id;
+			auto old=memo.get(id,uint.max); if(old!=uint.max) return old;
+			auto q=nodes[id]; uint mid=id,result=id,call,choice;
+			if(q.op==BoundOp.primitive||q.op==BoundOp.conditional){
+				BoundTerm[] children; bool changed;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=rewrite(c); changed|=r!=c; children~=at(r); }
+				if(changed) mid=(q.op==BoundOp.conditional?conditional(children[0],children[1],children[2]):primitive(arena.at(q.data),children)).id;
+				result=mid;
+				if(q.op==BoundOp.primitive&&powerChoice(mid,call,choice)){
+					auto r=nodes[choice],first=nodes[r.a],second=nodes[r.b],ctx=context(at(mid));
+					auto unit=scalar(ctx,arena.natural_(1)),indicator=arena.mask(arena.boolean(false),arena.natural_(0));
+					auto raise=arena.call(power,[arena.number(Number(0),sort),arena.natural_(0)]);
+					BoundTerm powerOf(BoundNode m){ return primitive(raise,[at(m.b),primitive(indicator,[at(m.a),unit])]); }
+					auto times=arena.at(nodes[mid].data);
+					result=primitive(times,[primitive(times,[at(call),powerOf(first)]),powerOf(second)]).id;
+				}
+			}
+			if(result!=id) map~=[id,mid,result];
+			memo.set(id,result); return result;
+		}
+		auto rows=rewrite(body);
+		if(rows==body) return BoundTerm.init;
+		BoundTerm recursion;
+		try recursion=fixed(inheritHint(fn,lambda(at(rows))));
+		catch(Exception) return BoundTerm.init;
+		auto output=apply(lambda(inheritHint(fn,lambda(apply(variable(inner,1),variable(inner,0))))),recursion);
+		solution=RecurrenceSolution(t.id,output.id,body,rows); solution.factored=true; solution.factorMap=map; return output;
+	}
 	// A step that multiplies a rest by an exponential of a forcing that does
 	// not read the recursion, where the rest is a factor that does not read it
 	// times the call at the previous index: the recursion is the recursion
@@ -20660,7 +20724,7 @@ final class Bindings{
 						if(next==BoundTerm.init){
 							// Reflect a climb, or read Boolean values through their
 							// indicators, only where the new recursion is solved.
-							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit]){
+							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit,&choicePowers]){
 								next=reflect(at(result.output),solution);
 								if(next==BoundTerm.init) continue;
 								auto solved=tryForward(at(node(next).b));
@@ -25070,6 +25134,16 @@ final class Bindings{
 						auto z=nodes[p]; string[] parts; foreach(c;[z.a,z.b,z.c]) if(c!=uint.max) parts~=rel(c);
 						auto proof=mid==p?"rfl":congruence(p,parts);
 						if(results.get(p,uint.max)==mid) return proof;
+						uint call,choice;
+						if(powerChoice(mid,call,choice)){
+							// The choice of literal factors as their powers, with the call
+							// on the left.
+							uint test,yes,no; bool reverse; enforce(recurrenceBranches(choice,test,yes,no,reverse),"missing power choice");
+							auto raise=sort==Sort.natural?"Functions.powNN":sort==Sort.integer?"Functions.powZN":sort==Sort.rational?"Functions.powQN":sort==Sort.real_?"Functions.powRN":"Functions.powCN";
+							auto powers="(StepFactor.powers"~(reverse?"_rev":"")~" "~hadd~" "~hmul~" "~raise~" (fun x n => AffineRecurrence.apply2_some "~raise~" x n True.intro) rfl)";
+							if(nodes[mid].a!=call) powers="(Eq.trans (StepFactor.mswap "~hmul~" _ _) "~powers~")";
+							return proof=="rfl"?powers:"(Eq.trans "~proof~" "~powers~")";
+						}
 						StepFactor sf; enforce(factorShape(mid,sf),"missing factored choice");
 						// A branch that adds or multiplies the call on the right swaps
 						// its operands. The call alone is multiplied by one.
