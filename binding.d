@@ -19811,9 +19811,18 @@ final class Bindings{
 						auto fp=emit(BindingRule.congr,current.a,fn.id,rounded.proof);
 						auto bp=emit(BindingRule.refl,current.b,current.b);
 						auto sp=emit(BindingRule.congr,result.output,out_.id,fp,bp);++steps;
-						auto tail=visit(out_,depth+1),rest=emit(BindingRule.trans,result.output,tail.output,sp,tail.proof);
-						result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
-						active.set(t.id,false);memo.set(t.id,result);return result;
+						// A summand that no rule of the sum takes in its exposed form
+						// is normalized back to the summand as it was, which is still
+						// being visited: then the sum stays as it is, and the cycle is
+						// no sign of a budget that ran out.
+						auto before=exhausted;
+						auto tail=visit(out_,depth+1);
+						if(tail.output==result.output) exhausted=before;
+						else{
+							auto rest=emit(BindingRule.trans,result.output,tail.output,sp,tail.proof);
+							result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
+							active.set(t.id,false);memo.set(t.id,result);return result;
+						}
 					}
 				}
 				auto bound=nodes[current.b],sort=elementSort(types[current.type]);
