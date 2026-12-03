@@ -225,6 +225,57 @@ theorem solve_ceiling [Zero α] (op : Option α → Option α → Option α)
     intro x
     rw [hk, hcw s hs]
 
+/-! A test of the state against a literal k up to the ceiling, read on the
+distance: below k is above the ceiling less k, and above k below it. -/
+
+section
+variable {sv kv Lv : Option ℕ} {s S off a b k L : ℕ}
+
+theorem lt_distance (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL : Lv = some L)
+    (h : a + b = s + off) (hkL : L + k = S + off) :
+    Functions.ltN.apply (some a) kv = Functions.ltN.apply Lv (some b) := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hk; subst hL; simp [Function2.apply, Functions.ltN]; omega
+theorem le_distance (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL : Lv = some L)
+    (h : a + b = s + off) (hkL : L + k = S + off) :
+    Functions.leN.apply (some a) kv = Functions.leN.apply Lv (some b) := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hk; subst hL; simp [Function2.apply, Functions.leN]; omega
+theorem ge_distance (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL : Lv = some L)
+    (h : a + b = s + off) (hkL : L + k = S + off) :
+    Functions.leN.apply kv (some a) = Functions.leN.apply (some b) Lv := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hk; subst hL; simp [Function2.apply, Functions.leN]; omega
+theorem gt_distance (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL : Lv = some L)
+    (h : a + b = s + off) (hkL : L + k = S + off) :
+    Functions.ltN.apply kv (some a) = Functions.ltN.apply (some b) Lv := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hk; subst hL; simp [Function2.apply, Functions.ltN]; omega
+
+/-! Beyond the ceiling the test holds or fails at every state up to it. -/
+
+theorem lt_beyond (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL : Lv = some 0)
+    (h : a + b = s + off) (hkL : S + off < k) :
+    Functions.ltN.apply (some a) kv = Functions.leN.apply Lv (some b) := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hk; subst hL; simp [Function2.apply, Functions.ltN, Functions.leN]; omega
+theorem le_beyond (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL : Lv = some 0)
+    (h : a + b = s + off) (hkL : S + off < k) :
+    Functions.leN.apply (some a) kv = Functions.leN.apply Lv (some b) := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hk; subst hL; simp [Function2.apply, Functions.leN]; omega
+theorem ge_beyond (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL : Lv = some 0)
+    (h : a + b = s + off) (hkL : S + off < k) :
+    Functions.leN.apply kv (some a) = Functions.ltN.apply (some b) Lv := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hk; subst hL; simp [Function2.apply, Functions.ltN, Functions.leN]; omega
+theorem gt_beyond (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL : Lv = some 0)
+    (h : a + b = s + off) (hkL : S + off < k) :
+    Functions.ltN.apply kv (some a) = Functions.ltN.apply (some b) Lv := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hk; subst hL; simp [Function2.apply, Functions.ltN]; omega
+end
+
 #qsym_check_axioms solve_ceiling
 #qsym_check_axioms threshold
 #qsym_check_axioms not_ascent
@@ -244,5 +295,13 @@ theorem solve_ceiling [Zero α] (op : Option α → Option α → Option α)
 #qsym_check_axioms bound_not_lt
 #qsym_check_axioms sub_defined
 #qsym_check_axioms succ_sub_defined
+#qsym_check_axioms lt_distance
+#qsym_check_axioms le_distance
+#qsym_check_axioms ge_distance
+#qsym_check_axioms gt_distance
+#qsym_check_axioms lt_beyond
+#qsym_check_axioms le_beyond
+#qsym_check_axioms ge_beyond
+#qsym_check_axioms gt_beyond
 
 end QSym.Ascent

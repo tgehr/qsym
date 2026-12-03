@@ -10376,8 +10376,29 @@ final class Bindings{
 		}
 		return visit(id);
 	}
+	// A test of the state of a climb against a literal k up to its literal
+	// ceiling c, n<k, n≤k, k≤n or k<n: on the distance m = c-n it is L<m,
+	// L≤m, m≤L or m<L, with L = c-k. Beyond the ceiling, k > c, the first two
+	// hold and the others fail at every state up to it: 0≤m and m<0.
+	private bool ascentThreshold(uint id,ulong ceiling,out string kind,out ulong last,out bool beyond){
+		if(!primitiveOp(id,Op.builtin)) return false;
+		auto q=nodes[id],f=arena.view(arena.at(q.data)).value; if(f!=Builtin.leN&&f!=Builtin.ltN||q.b==uint.max) return false;
+		bool state(uint x){ return nodes[x].op==BoundOp.variable&&nodes[x].data==0; }
+		ulong k; bool left=state(q.a);
+		if(left?!naturalLiteral(q.b,k):!(state(q.b)&&naturalLiteral(q.a,k))) return false;
+		kind=left?(f==Builtin.ltN?"lt":"le"):(f==Builtin.ltN?"gt":"ge"); beyond=k>ceiling; last=beyond?0:ceiling-k; return true;
+	}
+	// Whether such a test stands in a term, outside binders.
+	private bool ascentThresholds(uint id,ulong ceiling){
+		string kind; ulong last; bool beyond; if(ascentThreshold(id,ceiling,kind,last,beyond)) return true;
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional) return false;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&ascentThresholds(c,ceiling)) return true;
+		return false;
+	}
 	// The countdown of a climb, applied in a function that reads it at the
 	// distance below the ceiling and keeps the terminal row of the climb.
+	// Tests of the state against literals up to a literal ceiling are tests
+	// of the distance, which the solvers of countdowns read.
 	private BoundTerm reflectAscent(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
 		auto fn=at(n.a); Ascent a; if(!ascentShape(fn,a)) return BoundTerm.init;
@@ -10389,13 +10410,19 @@ final class Bindings{
 			primitive(arena.call(Builtin.leN,[one,one]),[scalar(inner,one),variable(inner,0)]);
 		auto down=apply(variable(inner,1),primitive(arena.call(Builtin.subN,[one,one]),[variable(inner,0),scalar(inner,one)]));
 		BoundTerm[] values=[distance]; foreach(i;1..contexts[inner.index].length) values~=variable(inner,cast(uint)i);
+		ulong top=ulong.max,ceilingValue; if(naturalLiteral(a.bound,ceilingValue)) top=ceilingValue+a.offset;
 		Table!(uint,uint) memo;
 		BoundTerm reflect(uint id){
 			if(id==a.test) return zero;
 			auto old=memo.get(id,uint.max); if(old!=uint.max) return at(old);
-			BoundTerm result; auto q=nodes[id];
+			BoundTerm result; auto q=nodes[id]; string kind; ulong last; bool beyond;
 			if(q.op==BoundOp.apply&&depends(at(id),1)) result=down;
-			else if(!depends(at(id),1)&&!reaches(id,a.test)) result=depends(at(id),0)?substitute(at(id),inner,values):at(id);
+			else if(top!=ulong.max&&ascentThreshold(id,top,kind,last,beyond)){
+				auto bound=scalar(inner,arena.natural_(last)),m=variable(inner,0),below=kind=="lt"||kind=="le";
+				auto f=arena.call(beyond?(below?Builtin.leN:Builtin.ltN):kind=="lt"||kind=="gt"?Builtin.ltN:Builtin.leN,[one,one]);
+				result=primitive(f,below?[bound,m]:[m,bound]);
+			}
+			else if(!depends(at(id),1)&&!reaches(id,a.test)&&(top==ulong.max||!ascentThresholds(id,top))) result=depends(at(id),0)?substitute(at(id),inner,values):at(id);
 			else{
 				BoundTerm[] children; foreach(x;[q.a,q.b,q.c]) if(x!=uint.max) children~=reflect(x);
 				result=rebuild(at(id),inner,children);
@@ -25880,11 +25907,19 @@ final class Bindings{
 					auto zero=A.stop?"(Distribution.Atomic.ascent_lt 1 _ rfl b)":"(Distribution.Atomic.ascent_ge 1 _ rfl b)";
 					auto test="(Eq.trans "~ascent("a")~" (Eq.trans (congrArg some (Ascent.threshold "~stop~" h)) "~zero~".symm))";
 					auto reach="(Eq.trans (congrArg (fun v => Functions.subN.apply v (some b)) "~hcw~") (Ascent.distance h))";
+					ulong top=ulong.max,ceilingValue; if(naturalLiteral(A.bound,ceilingValue)) top=ceilingValue+A.offset;
 					// Related values of a leaf of the climb and of the countdown.
 					string leafPair(uint p,uint q){
 						auto z=nodes[p],w=nodes[q];
 						if(p==A.test) return test;
-						if(!reaches(p,A.test)) return "(Ascent.leaf "~name(p)~" "~name(distance)~" ξ "~rest~" a b "~reach~")";
+						string kind; ulong last; bool beyond;
+						if(top!=ulong.max&&ascentThreshold(p,top,kind,last,beyond)){
+							// The literal k of the test, and L = c-k of the test of the
+							// distance.
+							auto k=kind=="lt"||kind=="le"?z.b:z.a,L=kind=="lt"||kind=="le"?w.a:w.b;
+							return "(Ascent."~kind~(beyond?"_beyond":"_distance")~" (sv := "~sv~") (kv := (n"~to!string(nodes[k].data)~".eval ξ)) (Lv := (n"~to!string(nodes[L].data)~".eval ξ)) hs rfl rfl rfl h (of_decide_eq_true rfl))";
+						}
+						if(!reaches(p,A.test)&&(top==ulong.max||!ascentThresholds(p,top))) return "(Ascent.leaf "~name(p)~" "~name(distance)~" ξ "~rest~" a b "~reach~")";
 						if(z.op==BoundOp.primitive||z.op==BoundOp.guard)
 							return z.b==uint.max?"(congrArg "~valueOperation(z)~" "~leafPair(z.a,w.a)~")":
 								"(congrArg₂ "~valueOperation(z)~" "~leafPair(z.a,w.a)~" "~leafPair(z.b,w.b)~")";
