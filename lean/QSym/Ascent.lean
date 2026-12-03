@@ -98,6 +98,33 @@ theorem bound_not_le (a b : Option ℕ) (h : Value.not (Functions.leN.apply a b)
 theorem bound_not_lt (a b : Option ℕ) (h : Value.not (Functions.ltN.apply a b) = some true) : Functions.leN.apply b a = some true := by
   cases a <;> cases b <;> simp_all [Function2.apply, Functions.ltN, Functions.leN, Value.not]
 
+/-- A guard by a conjunction whose one conjunct holds is the guard by the other. -/
+theorem guard_and_left {α : Type} {p : Option Bool} (q : Option Bool) (v : Option α) (h : p = some true) :
+    Binding.guardValue (Value.and p q) v = Binding.guardValue q v := by
+  subst h; rfl
+
+theorem guard_and_right {α : Type} {q : Option Bool} (p : Option Bool) (v : Option α) (h : q = some true) :
+    Binding.guardValue (Value.and p q) v = Binding.guardValue p v := by
+  subst h; cases p with
+  | none => rfl
+  | some b => cases b <;> rfl
+
+/-- A conjunction or disjunction of a predicate with itself is the predicate. -/
+theorem and_self (p : Option Bool) : Value.and p p = p := by
+  cases p with
+  | none => rfl
+  | some b => cases b <;> rfl
+
+theorem or_self (p : Option Bool) : Value.or p p = p := by
+  cases p with
+  | none => rfl
+  | some b => cases b <;> rfl
+
+/-- A bound b ≤ a makes a and b defined. -/
+theorem bound_defined {a b : Option ℕ} (h : Functions.leN.apply b a = some true) :
+    Binding.definedValue a = some true ∧ Binding.definedValue b = some true := by
+  cases a <;> cases b <;> simp_all [Function2.apply, Functions.leN, Binding.definedValue]
+
 /-- A bound b ≤ a makes a - b and a + 1 - b defined. -/
 theorem sub_defined {a b : Option ℕ} (h : Functions.leN.apply b a = some true) :
     Binding.definedValue (Functions.subN.apply a b) = some true := by
@@ -334,5 +361,10 @@ theorem cast_literal {kv : Option ℕ} {Kv : Option ℤ} {k : ℕ} (hk : kv = so
 #qsym_check_axioms cast_add
 #qsym_check_axioms cast_mul
 #qsym_check_axioms cast_literal
+#qsym_check_axioms guard_and_left
+#qsym_check_axioms guard_and_right
+#qsym_check_axioms and_self
+#qsym_check_axioms or_self
+#qsym_check_axioms bound_defined
 
 end QSym.Ascent

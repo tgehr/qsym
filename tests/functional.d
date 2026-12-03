@@ -165,6 +165,11 @@ private Case[] cases(){
 		Case("ActiveGuardDifferent","λ(p:𝔹).λ(q:𝔹).λ(z:ℝ).[p]·([guard(q,false)]·z)","λ(p:𝔹). λ(q:𝔹). λ(z:ℝ). [p]·([(guard(q,false))]·z)"),
 		Case("ActiveGuardDisjunction","λ(p:𝔹).λ(q:𝔹).λ(z:ℝ).[p∨q]·guard(p,z)","λ(p:𝔹). λ(q:𝔹). λ(z:ℝ). [p∨q]·(guard(p,z))"),
 		Case("ActiveGuardMaskedMissing","λ(h:ℕ→𝔹).λ(z:ℝ).[h(0)]·([guard(h(0),h(1))]·guard(h(1),z))","λ(h:ℕ→𝔹). λ(z:ℝ). [h(0)]·([h(1)]·z)"),
+		// A comparison of naturals that holds makes either side defined, and a
+		// guard by a conjunction loses the conjuncts that the mask implies.
+		Case("ActiveGuardNaturalBound","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n),get(p,1)+(n sub get(p,0)))","λ(n:ℕ). λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·((get(p,1))+(n sub (get(p,0))))"),
+		Case("ActiveGuardConjunct","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n)∧defined(n sub get(p,0)),get(p,1))","λ(n:ℕ). λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·(get(p,1))"),
+		Case("ActiveGuardConjunctKept","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n)∧get(p,1)>0,get(p,1))","λ(n:ℕ). λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·(guard(0<(get(p,1)),get(p,1)))"),
 		Case("ActiveGuardFalseUndefined","(λ(p:𝔹). [p]·guard(p,undefined(ℝ)))(false)","0"),
 		Case("ActiveGuardTrueUndefined","(λ(p:𝔹). [p]·guard(p,undefined(ℝ)))(true)","undefined(ℝ)"),
 		Case("ActiveGuardMissingPredicate","(λ(p:𝔹). [p]·guard(p,(3:ℝ)))(undefined(𝔹))","undefined(ℝ)"),
@@ -187,6 +192,9 @@ private Case[] cases(){
 		Case("GuardPairRest","λ(n:ℕ).get((true,guard(n≠0,1)),1)","λ(n:{n:ℕ | n≠0}). 1"),
 		Case("GuardVectorProjection","λ(n:ℕ).get((1,guard(n≠0,2)),0)","λ(n:{n:ℕ | n≠0}). 1"),
 		Case("GuardProjectionIndex","λ(n:ℕ).get((1,2),guard(n≠0,0))","λ(n:{n:ℕ | n≠0}). 1"),
+		Case("GuardProjectionConstructor","λ(n:ℕ).λ(a:ℝ).get(guard(defined(n),(a,)),0)","λ(n:ℕ). λ(a:{a:ℝ | defined(n)}). a"),
+		Case("GuardSelfConjunction","λ(n:ℕ).λ(p:ℕ×ℝ).guard(defined(n)∧defined(n),get(p,1))","λ(n:ℕ). λ(p:{p:ℕ×ℝ | defined(n)}). get(p,1)"),
+		Case("GuardSelfDisjunction","λ(n:ℕ).λ(p:ℕ×ℝ).[defined(n)∨defined(n)]·get(p,1)","λ(n:ℕ). λ(p:ℕ×ℝ). [(defined(n))]·(get(p,1))"),
 		Case("GuardVectorBoundary","defined((λ(n:ℕ).(guard(n≠0,1),2))(0))","false"),
 		Case("GuardPairBoundary","defined((λ(n:ℕ).(true,guard(n≠0,2)))(0))","false"),
 		Case("GuardMaskedTuple","λ(n:ℕ).([false]*guard(n≠0,1),2)","λ(n:ℕ). (0,2)"),
@@ -260,6 +268,10 @@ private string[] run(string directory=""){
 			enforce(code.indexOf("Binding.mask_closed_open")>=0,c.name);
 		if(c.name=="OrderedMaskWeak"||c.name=="OrderedMaskConjunction"||c.name=="OrderedMaskSums")
 			enforce(code.indexOf("Binding.le_of_lt_true ")>=0,c.name);
+		if(c.name=="ActiveGuardNaturalBound"||c.name=="ActiveGuardConjunct") enforce(code.indexOf("Ascent.bound_defined")>=0,c.name);
+		if(c.name=="ActiveGuardConjunct"||c.name=="ActiveGuardConjunctKept") enforce(code.indexOf("Ascent.guard_and_left")>=0,c.name);
+		if(c.name=="GuardSelfConjunction") enforce(code.indexOf("Ascent.and_self")>=0,c.name);
+		if(c.name=="GuardSelfDisjunction") enforce(code.indexOf("Ascent.or_self")>=0,c.name);
 		if(c.name=="OrderedMaskLtLeft"||c.name=="OrderedMaskLtRight"||c.name=="OrderedMaskLeLeft"||
 				c.name=="OrderedMaskLeRight"||c.name=="OrderedMaskSums")
 			enforce(code.indexOf("Binding.defined_of_")>=0,c.name);
