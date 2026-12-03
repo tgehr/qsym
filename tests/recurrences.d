@@ -159,6 +159,26 @@ private Case[] cases(){
 		Case("AccumulatorConstantBase","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then 5 else f((get(p,0) sub 1,get(p,1)))","λ(p:ℕ×ℝ). (5:ℝ)"),
 		Case("AccumulatorStepTest","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≠0 then f((get(p,0) sub 1,get(p,1)+1)) else get(p,1)","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))"),
 		Case("AccumulatorAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1)))((3,1))","15"),
+		// A tail recursion that climbs its counter up to a bound is the base
+		// row from the bound on, and below it the base row at the bound and the
+		// accumulator that the recursion on one index reaches from the state
+		// in as many steps as the counter is short of the bound. The update
+		// may read the counter.
+		Case("AscendingLiteral","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥5 then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). [¬(5≤(get(p,0)))]·((get(p,1))+(5 sub (get(p,0)))·(1/2·(5 sub (get(p,0)))-1/2)+(get(p,0))·(5 sub (get(p,0))))+[5≤(get(p,0))]·(get(p,1))"),
+		Case("AscendingSum","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((0,0))","λ(m:ℕ). (m·(1/2·m-1/2):ℝ)"),
+		Case("AscendingSquares","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0)*get(p,0))))((0,0))","λ(m:ℕ). (m·(m·(1/3·m-1/2)+1/6):ℝ)"),
+		Case("AscendingBelow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)<m then f((get(p,0)+1,get(p,1)*2)) else get(p,1))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·2^m"),
+		Case("AscendingNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((0,0))","λ(m:ℕ). floorN(m·(1/2·m-1/2))"),
+		Case("AscendingNaturalBelow","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)<m then f((get(p,0)+1,2*get(p,1)+1)) else get(p,1))((0,0))","λ(m:ℕ). floorN(2^m-1)"),
+		Case("AscendingInteger","λ(m:ℕ).(μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)-get(p,0))))((0,0))","λ(m:ℕ). floor(m·(-1/2·m+1/2))"),
+		Case("AscendingRational","λ(m:ℕ).(μ(f:ℕ×ℚ→ℚ).λ(p:ℕ×ℚ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)/2)))((0,1))","λ(m:ℕ). ([m=0]+[m≠0]·(1/2)^m:ℚ)"),
+		Case("AscendingComplex","λ(m:ℕ).(μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,ⅈ*get(p,1))))((0,1))","λ(m:ℕ). [m≠0]·ⅈ^m+[m=0]"),
+		Case("AscendingBaseRow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1)+get(p,0) else f((get(p,0)+1,get(p,1)+1)))((0,0))","λ(m:ℕ). (2·m:ℝ)"),
+		Case("AscendingStart","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((2,0))","λ(m:ℕ). ([3≤m]·(2·(m sub 2)+(m-2)·(1/2·(m-2)-1/2)):ℝ)"),
+		Case("AscendingOffset","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m+1 then get(p,1) else f((get(p,0)+1,get(p,1)+1)))((0,0))","λ(m:ℕ). (m+1:ℝ)"),
+		Case("AscendingFree","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)*3))","λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·((get(p,1))·3^(n sub (get(p,0))))+[n≤(get(p,0))]·(get(p,1))"),
+		Case("AscendingParameter","λ(m:ℕ).λ(c:ℝ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,c*get(p,1))))((0,1))","λ(m:ℕ). λ(c:ℝ). [m≠0]·([m≤1]·c+[2≤m]·(c·c^(m sub 1)))+[m=0]"),
+		Case("AscendingAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥4 then get(p,1) else f((get(p,0)+1,get(p,1)*2+get(p,0))))((0,1))","27"),
 		// A parameter that the forcing reads is opened as a scalar: the sum
 		// that the solved recursion leaves reads it in turn.
 		Case("LinearParameterForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n*f(n sub 1)+c","λ(c:ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(c·tgamma(x+2)⁻¹))·tgamma(n+1)"),
@@ -443,6 +463,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
 		if(c.name.indexOf("Accumulator")==0) enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
+		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
