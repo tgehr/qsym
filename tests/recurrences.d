@@ -146,6 +146,19 @@ private Case[] cases(){
 		Case("RationalLinearParameter","λ(c:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then c else 2*f(n sub 1)+c/n","λ(c:ℚ). λ(n:ℕ). 2^n·(c+(∑(x:ℕ). [x<n]·(c·(x+1)⁻¹·(1/2)^(x+1))))"),
 		Case("RationalLinearPartial","λ(x:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(x:ℚ). λ(n:ℕ). 2^n·(1+(guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1)))))"),
 		Case("RationalLinearAtThree","(μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n)(3)","16/3"),
+		// A tail recursion on a counter and an accumulator is the base row at
+		// the accumulator that the recursion on one index reaches from the
+		// start in as many steps as the counter.
+		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
+		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
+		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
+		Case("AccumulatorRational","μ(f:ℕ×ℚ→ℚ).λ(p:ℕ×ℚ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)/3))","λ(p:ℕ×ℚ). (1/3)^(get(p,0))·(get(p,1))"),
+		Case("AccumulatorComplex","μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,ⅈ*get(p,1)))","λ(p:ℕ×ℂ). (get(p,1))·ⅈ^(get(p,0))"),
+		Case("AccumulatorParameter","λ(c:ℝ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,c*get(p,1)))","λ(c:ℝ). λ(p:ℕ×ℝ). (get(p,1))·c^(get(p,0))"),
+		Case("AccumulatorBaseRow","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1)+get(p,0) else f((get(p,0) sub 1,3*get(p,1)))","λ(p:ℕ×ℝ). (get(p,1))·3^(get(p,0))"),
+		Case("AccumulatorConstantBase","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then 5 else f((get(p,0) sub 1,get(p,1)))","λ(p:ℕ×ℝ). (5:ℝ)"),
+		Case("AccumulatorStepTest","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≠0 then f((get(p,0) sub 1,get(p,1)+1)) else get(p,1)","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))"),
+		Case("AccumulatorAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1)))((3,1))","15"),
 		// A parameter that the forcing reads is opened as a scalar: the sum
 		// that the solved recursion leaves reads it in turn.
 		Case("LinearParameterForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n*f(n sub 1)+c","λ(c:ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(c·tgamma(x+2)⁻¹))·tgamma(n+1)"),
@@ -429,6 +442,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
+		if(c.name.indexOf("Accumulator")==0) enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
