@@ -70,7 +70,7 @@ private Case[] cases(){
 		// not follow the step. Read back, the scalar rules factor the half out
 		// of the printed sum.
 		Case("DelayedPositive","μ(f:ℕ→ℕ).λ(n:ℕ).if n>1 then f(n sub 1)+n else 1","λ(n:ℕ). floorN(1/2·n+1/2·n^2+[n=0])",false),
-		Case("PositiveHarmonic","μ(f:ℕ→ℚ).λ(n:ℕ).if n>0 then f(n sub 1)+1/(n+1) else 0","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
+		Case("PositiveHarmonic","μ(f:ℕ→ℚ).λ(n:ℕ).if n>0 then f(n sub 1)+1/(n+1) else 0","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+2)⁻¹)"),
 		// A base value that reads the argument reads it at zero under `n = 0`.
 		Case("ZeroBaseSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else f(n sub 1)+(n+1)","λ(n:ℕ). floorN(n·(1/2·n+3/2))+1"),
 		Case("ZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else 2*f(n sub 1)+(n+1)","λ(n:ℕ). floorN(4·2^n-n-3)"),
@@ -90,15 +90,15 @@ private Case[] cases(){
 		Case("PiecewiseZeroBelow","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤0 then 2 else f(n sub 1)+(if n≤1 then 3 else 4)","λ(n:ℕ). ([n≠0]·(4·floorN(n-1)+3)+2:ℝ)"),
 		Case("PiecewiseInclusive","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n≤2 then 3 else 1)","λ(n:ℕ). 3·floorN(min(n,2))+floorN(n-2)"),
 		// A prefix sum from zero is the sum alone.
-		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1+1)⁻¹)"),
+		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+2)⁻¹)"),
 		// In ℂ, the literal zero at the start is dropped beside the sum too.
 		Case("PrefixComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+ⅈ/n","λ(n:ℕ). ∑(x:ℕ). [x<n]·(ⅈ·(x+1)⁻¹)"),
 		// Two terms added after the call are summed together: the sum is
 		// associative, and commutative where a term stands before the call.
-		Case("PrefixRegrouped","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+log(n+1)-log(n)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(-log(x+1)+log(x+1+1))"),
+		Case("PrefixRegrouped","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+log(n+1)-log(n)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(-log(x+1)+log(x+2))"),
 		Case("PrefixRegroupedLeft","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1/n+f(n sub 1)+1","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))"),
 		Case("PrefixRegroupedComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+ⅈ","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+ⅈ)"),
-		Case("PrefixRegroupedRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+(x+1+1)⁻¹)"),
+		Case("PrefixRegroupedRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+(x+2)⁻¹)"),
 		Case("PrefixRegroupedPolynomial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n+n*n","λ(n:ℕ). floorN(n·(n·(1/3·n+1)+2/3))"),
 		Case("PrefixRegroupedInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n-2*n*n","λ(n:ℕ). floor(n·(n·(-2/3·n-1/2)+1/6))"),
 		// More summands around the call, bracketed otherwise, as a+(f(n-1)+b)
@@ -135,7 +135,7 @@ private Case[] cases(){
 		Case("LinearForcingFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 1/n+n*f(n sub 1)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)⁻¹))+1)·tgamma(n+1)"),
 		Case("LinearGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(1/2)^(x+1):ℝ)))·2^n"),
 		Case("LinearRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(x+2):ℝ)))·(n+1)⁻¹"),
-		Case("LinearExponential","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)+exp(n)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1+2)⁻¹·(1/2·(x+1)+1/2)⁻¹·exp(x+1)))+2)·(1/2)·(n+1)·(n+2)·tgamma(n+1)"),
+		Case("LinearExponential","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)+exp(n)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+3)⁻¹·(1/2·(x+1)+1/2)⁻¹·exp(x+1)))+2)·(1/2)·(n+1)·(n+2)·tgamma(n+1)"),
 		Case("LinearComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else ⅈ*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((x+1)⁻¹·(-ⅈ)^(x+1)))·ⅈ^n"),
 		// A parameter that the forcing reads is opened as a scalar: the sum
 		// that the solved recursion leaves reads it in turn.
