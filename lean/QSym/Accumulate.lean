@@ -62,6 +62,89 @@ theorem strict_bind (f : Option S → Option S) (h : f none = none) (o : Option 
   | none => exact h
   | some s => rfl
 
+/-- A climb of the counter up to a bound `N`: below it the step calls the
+recursion at the counter one up and the next accumulator, which may read the
+counter, and from `N` on the base row is taken. Steps from `i` once more are
+a step at `i` and then steps from `i+1`. -/
+theorem shift_steps (W : ℕ → S → Option S) (T : ℕ → S → ℕ → Option S)
+    (hT0 : ∀ i s, T i s 0 = some s) (hTs : ∀ i s j, T i s (j+1) = (T i s j).bind (W (i+j))) (j : ℕ) :
+    ∀ i s, T i s (j+1) = (W i s).bind (fun w => T (i+1) w j) := by
+  induction j with
+  | zero => intro i s; rw [hTs, hT0]; simp [hT0]
+  | succ j ih =>
+    intro i s
+    rw [hTs, ih, Option.bind_assoc]
+    congr 1
+    funext w
+    rw [hTs, show i + (j+1) = i + 1 + j by omega]
+
+theorem ascend_at (p : Recursion.Program α R R) (mk : ℕ → S → α) (cnt : α → ℕ) (hcnt : ∀ n s, cnt (mk n s) = n)
+    (N : ℕ) (B : α → Option R) (W : ℕ → S → Option S) (T : ℕ → S → ℕ → Option S)
+    (hb : ∀ g x, N ≤ cnt x → p.eval g x = B x)
+    (hs : ∀ g i s, i < N → p.eval g (mk i s) = (W i s).bind (fun w => g (mk (i+1) w)))
+    (hT0 : ∀ i s, T i s 0 = some s) (hTs : ∀ i s j, T i s (j+1) = (T i s j).bind (W (i+j))) (k : ℕ) :
+    ∀ i s, i + k = N → FixedPoint.value p.functional (mk i s) = (T i s k).bind (fun w => B (mk N w)) := by
+  induction k with
+  | zero =>
+    intro i s h
+    rw [Recursion.value_unfold, hb _ _ (by rw [hcnt]; omega), hT0]
+    simp only [Option.some_bind]
+    rw [show i = N by omega]
+  | succ k ih =>
+    intro i s h
+    rw [Recursion.value_unfold, hs _ i s (by omega), shift_steps W T hT0 hTs k i s, Option.bind_assoc]
+    congr 1
+    funext w
+    exact ih (i+1) w (by omega)
+
+/-- The value of a climb: the base row from `N` on, and below it the base
+row at counter `N` and the accumulator that `N - i` steps reach. -/
+theorem ascend (p : Recursion.Program α R R) (mk : ℕ → S → α) (cnt : α → ℕ) (acc : α → S)
+    (hmk : ∀ x, mk (cnt x) (acc x) = x) (hcnt : ∀ n s, cnt (mk n s) = n)
+    (N : ℕ) (B : α → Option R) (W : ℕ → S → Option S) (T : ℕ → S → ℕ → Option S)
+    (hb : ∀ g x, N ≤ cnt x → p.eval g x = B x)
+    (hs : ∀ g i s, i < N → p.eval g (mk i s) = (W i s).bind (fun w => g (mk (i+1) w)))
+    (hT0 : ∀ i s, T i s 0 = some s) (hTs : ∀ i s j, T i s (j+1) = (T i s j).bind (W (i+j))) :
+    FixedPoint.value p.functional = fun x =>
+      if N ≤ cnt x then B x else (T (cnt x) (acc x) (N - cnt x)).bind (fun w => B (mk N w)) := by
+  funext x
+  by_cases h : N ≤ cnt x
+  · rw [if_pos h, Recursion.value_unfold, hb _ x h]
+  · rw [if_neg h]
+    calc FixedPoint.value p.functional x = FixedPoint.value p.functional (mk (cnt x) (acc x)) := by rw [hmk x]
+      _ = _ := ascend_at p mk cnt hcnt N B W T hb hs hT0 hTs (N - cnt x) (cnt x) (acc x) (by omega)
+
+/-- The value of a climb whose bound may be undefined: undefined where it is,
+and otherwise the value that `ascend` gives. -/
+theorem climb (p : Recursion.Program α R R) (mk : ℕ → S → α) (cnt : α → ℕ) (acc : α → S)
+    (hmk : ∀ x, mk (cnt x) (acc x) = x) (hcnt : ∀ n s, cnt (mk n s) = n)
+    (oN : Option ℕ) (B : α → Option R) (W : ℕ → S → Option S) (T : ℕ → S → ℕ → Option S)
+    (hn : oN = none → ∀ g x, p.eval g x = none)
+    (hb : ∀ N, oN = some N → ∀ g x, N ≤ cnt x → p.eval g x = B x)
+    (hs : ∀ N, oN = some N → ∀ g i s, i < N → p.eval g (mk i s) = (W i s).bind (fun w => g (mk (i+1) w)))
+    (hT0 : ∀ i s, T i s 0 = some s) (hTs : ∀ i s j, T i s (j+1) = (T i s j).bind (W (i+j))) :
+    FixedPoint.value p.functional = fun x =>
+      oN.bind (fun N => if N ≤ cnt x then B x else (T (cnt x) (acc x) (N - cnt x)).bind (fun w => B (mk N w))) := by
+  cases oN with
+  | none =>
+    funext x
+    rw [Recursion.value_unfold, hn rfl]
+    rfl
+  | some N =>
+    rw [ascend p mk cnt acc hmk hcnt N B W T (hb N rfl) (hs N rfl) hT0 hTs]
+    rfl
+
+/-- Where the test of a recursion is undefined, so is its row. -/
+theorem select_none {R : Type} [Add R] [Zero R] (add : Option R → Option R → Option R) (ha : add=Value.add)
+    {p : Option Bool} (x y : Option R) (hp : p=none) :
+    add (Value.mask p x) (Value.mask (Value.not p) y) = none := by
+  subst add; subst p; rfl
+
+theorem select_rev_none {R : Type} [Add R] [Zero R] (add : Option R → Option R → Option R) (ha : add=Value.add)
+    {p : Option Bool} (x y : Option R) (hp : p=none) :
+    add (Value.mask (Value.not p) y) (Value.mask p x) = none := by
+  subst add; subst p; rfl
+
 end Semantics
 
 section States
@@ -108,7 +191,78 @@ theorem read_vector {R : Type} (B : (Fin 2 → ℕ) → Option R) (t : Option �
     (Tensor.consValue (some 0) (Tensor.consValue t Tensor.nilValue)).bind B = t.bind (fun w => B (vectorState 0 w)) := by
   cases t <;> rfl
 
+theorem pair_counter (n : ℕ) (s : S) : (pairState n s).1 = n := rfl
+theorem vector_counter (n s : ℕ) : vectorState n s ⟨0, Nat.zero_lt_two⟩ = n := rfl
+
+/-- The call of the step of a climb at the counter one up. -/
+theorem up_pair {R : Type} (g : ℕ × (Fin 1 → S) → Option R) (i : ℕ) (w : Option S) :
+    (Tensor.pairValue (Functions.addN.apply (some i) (some 1)) (Tensor.consValue w Tensor.nilValue)).bind g =
+      w.bind (fun w' => g (pairState (i+1) w')) := by
+  cases w <;> simp [Tensor.pairValue, Tensor.consValue, Tensor.nilValue, Function2.apply, Functions.addN, pairState]
+
+theorem up_vector {R : Type} (g : (Fin 2 → ℕ) → Option R) (i : ℕ) (w : Option ℕ) :
+    (Tensor.consValue (Functions.addN.apply (some i) (some 1)) (Tensor.consValue w Tensor.nilValue)).bind g =
+      w.bind (fun w' => g (vectorState (i+1) w')) := by
+  cases w with
+  | none => simp [Tensor.consValue]
+  | some w => simp [Tensor.consValue, Tensor.nilValue, Function2.apply, Functions.addN]; rfl
+
+/-- The value of a climb read through the test of its bound: undefined where
+the bound is, the base row from the bound on, and below it the base row at the
+state with counter `N` and the accumulator that the recursion on one index
+reaches in `N - i` steps. -/
+theorem climb_pair {R : Type} (oN : Option ℕ) (i : ℕ) (a : Option R) (B : ℕ × (Fin 1 → S) → Option R) (t : ℕ → Option S) :
+    Binding.conditionalValue (Functions.leN.apply oN (some i)) a
+      ((Tensor.pairValue oN (Tensor.consValue ((Functions.subN.apply oN (some i)).bind t) Tensor.nilValue)).bind B) =
+      oN.bind (fun N => if N ≤ i then a else (t (N - i)).bind (fun w => B (pairState N w))) := by
+  cases oN with
+  | none => rfl
+  | some N =>
+    by_cases h : N ≤ i
+    · simp [Binding.conditionalValue, Function2.apply, Functions.leN, h]
+    · have hs : i ≤ N := by omega
+      simp only [Binding.conditionalValue, Function2.apply, Functions.leN, Functions.subN, h, hs, Option.some_bind,
+        decide_false, if_true, if_false, Bool.false_eq_true]
+      cases t (N - i) <;> rfl
+
+theorem climb_vector {R : Type} (oN : Option ℕ) (i : ℕ) (a : Option R) (B : (Fin 2 → ℕ) → Option R) (t : ℕ → Option ℕ) :
+    Binding.conditionalValue (Functions.leN.apply oN (some i)) a
+      ((Tensor.consValue oN (Tensor.consValue ((Functions.subN.apply oN (some i)).bind t) Tensor.nilValue)).bind B) =
+      oN.bind (fun N => if N ≤ i then a else (t (N - i)).bind (fun w => B (vectorState N w))) := by
+  cases oN with
+  | none => rfl
+  | some N =>
+    by_cases h : N ≤ i
+    · simp [Binding.conditionalValue, Function2.apply, Functions.leN, h]
+    · have hs : i ≤ N := by omega
+      simp only [Binding.conditionalValue, Function2.apply, Functions.leN, Functions.subN, h, hs, Option.some_bind,
+        decide_false, if_true, if_false, Bool.false_eq_true]
+      cases t (N - i) <;> rfl
+
 end States
+
+/-- The tests of the bound of a climb, where it is defined and where not. -/
+theorem le_bound {oN : Option ℕ} {N i : ℕ} (hN : oN = some N) (h : N ≤ i) : Functions.leN.apply oN (some i) = some true := by
+  subst hN; simp [Function2.apply, Functions.leN, h]
+
+theorem le_below {oN : Option ℕ} {N i : ℕ} (hN : oN = some N) (h : i < N) : Functions.leN.apply oN (some i) = some false := by
+  subst hN; simp [Function2.apply, Functions.leN]; omega
+
+theorem lt_bound {oN : Option ℕ} {N i : ℕ} (hN : oN = some N) (h : N ≤ i) : Functions.ltN.apply (some i) oN = some false := by
+  subst hN; simp [Function2.apply, Functions.ltN]; omega
+
+theorem lt_below {oN : Option ℕ} {N i : ℕ} (hN : oN = some N) (h : i < N) : Functions.ltN.apply (some i) oN = some true := by
+  subst hN; simp [Function2.apply, Functions.ltN, h]
+
+theorem le_none {oN : Option ℕ} (o : Option ℕ) (h : oN = none) : Functions.leN.apply oN o = none := by
+  subst h; rfl
+
+theorem lt_none {oN : Option ℕ} (o : Option ℕ) (h : oN = none) : Functions.ltN.apply o oN = none := by
+  subst h; cases o <;> rfl
+
+/-- The counter `i + (j+1) - 1` at the step `j+1` of the recursion on one index. -/
+theorem counter_step (i j : ℕ) : Functions.addN.apply (some i) (Functions.subN.apply (some (j+1)) (some 1)) = some (i+j) := by
+  simp [Function2.apply, Functions.addN, Functions.subN]
 
 /-- The value at the predecessor of a successor. -/
 theorem sub_one {S : Type} (g : ℕ → Option S) (m : ℕ) : (Functions.subN.apply (some (m+1)) (some 1)).bind g = g m := by
@@ -167,6 +321,31 @@ theorem head_moved {s τ : Binding.Ty} (u : Binding.Expr (s :: Γ) τ) (e : Bind
   | here => rfl
   | there v => rfl
 
+/-- The update of the accumulator of a climb, which reads the counter too:
+both are expressions of the context it is moved to. -/
+def head2Subst {s t : Binding.Ty} (e : Binding.Expr Δ s) (c : Binding.Expr Δ t)
+    (w : {a : Binding.Ty} → Binding.Var Γ a → Binding.Var Δ a) : Binding.Substitution (s :: t :: Γ) Δ
+  | _, .here => e
+  | _, .there .here => c
+  | _, .there (.there v) => .var (w v)
+
+theorem head2_moved {s t τ : Binding.Ty} (u : Binding.Expr (s :: t :: Γ) τ) (e : Binding.Expr Δ s) (c : Binding.Expr Δ t)
+    (w : {a : Binding.Ty} → Binding.Var Γ a → Binding.Var Δ a) (ξ : QSym.Env) (ρ : Binding.Env Δ) :
+    (u.subst (head2Subst e c w)).eval ξ ρ =
+      u.eval ξ (Binding.Env.cons (e.eval ξ ρ) (Binding.Env.cons (c.eval ξ ρ) (fun v => ρ (w v)))) := by
+  rw [Binding.Expr.eval_subst]
+  congr 1
+  funext τ v
+  cases v with
+  | here => rfl
+  | there v => cases v with
+    | here => rfl
+    | there v => rfl
+
+/-- Past the index, the recursive function, the start and the counter of
+the recursion on one index of a climb. -/
+def skip4 {b c d e a : Binding.Ty} (v : Binding.Var Γ a) : Binding.Var (b :: c :: d :: e :: Γ) a := .there (.there (.there (.there v)))
+
 /-- Past the state and the recursive function of a recursion. -/
 def skip2 {b c a : Binding.Ty} (v : Binding.Var Γ a) : Binding.Var (b :: c :: Γ) a := .there (.there v)
 
@@ -177,6 +356,24 @@ def skip3 {b c d a : Binding.Ty} (v : Binding.Var Γ a) : Binding.Var (b :: c ::
 end Moves
 
 #qsym_check_axioms solve
+#qsym_check_axioms ascend
+#qsym_check_axioms climb
+#qsym_check_axioms select_none
+#qsym_check_axioms select_rev_none
+#qsym_check_axioms le_none
+#qsym_check_axioms lt_none
+#qsym_check_axioms pair_counter
+#qsym_check_axioms vector_counter
+#qsym_check_axioms up_pair
+#qsym_check_axioms up_vector
+#qsym_check_axioms climb_pair
+#qsym_check_axioms climb_vector
+#qsym_check_axioms le_bound
+#qsym_check_axioms le_below
+#qsym_check_axioms lt_bound
+#qsym_check_axioms lt_below
+#qsym_check_axioms counter_step
+#qsym_check_axioms head2_moved
 #qsym_check_axioms strict_bind
 #qsym_check_axioms pair_state
 #qsym_check_axioms vector_state
