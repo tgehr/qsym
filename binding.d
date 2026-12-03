@@ -9844,10 +9844,50 @@ final class Bindings{
 		}
 		return false;
 	}
+	// The summands of a sum of the value type, left to right, and the pairs of
+	// summands that are siblings in it.
+	private void sumLeaves(uint id,Node add,ref uint[] leaves,ref uint[2][] siblings){
+		auto z=nodes[id];
+		if(z.op==BoundOp.primitive&&z.b!=uint.max){
+			auto v=arena.view(arena.at(z.data));
+			if(v.op==add.op&&v.value==add.value){
+				sumLeaves(z.a,add,leaves,siblings); sumLeaves(z.b,add,leaves,siblings);
+				siblings~=[z.a,z.b]; return;
+			}
+		}
+		leaves~=id;
+	}
+	// A choice `[t]·A+[¬t]·B` that reads the recursion and whose summands a sum
+	// splits, the way `(if t then A else B)+C` is read: the sum as the choice
+	// plus the other summands, `([t]·A+[¬t]·B)+(C₁+(C₂+…))`, and the positions
+	// of the two summands of the choice among the summands.
+	private uint regroupChoice(uint id,out size_t first,out size_t second){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return uint.max;
+		auto add=arena.view(scalarOperator(types[q.type],TensorOp.add)),k=arena.view(arena.at(q.data));
+		if(k.op!=add.op||k.value!=add.value) return uint.max;
+		uint[] leaves; uint[2][] siblings; sumLeaves(id,add,leaves,siblings);
+		if(leaves.length<3) return uint.max;
+		bool pair(uint x,uint y){
+			if(!primitiveOp(x,Op.mask)||!primitiveOp(y,Op.mask)) return false;
+			auto u=nodes[x].a,v=nodes[y].a;
+			if(!(primitiveOp(v,Op.not_)&&nodes[v].a==u||primitiveOp(u,Op.not_)&&nodes[u].a==v)) return false;
+			if(!depends(at(nodes[x].b),1)&&!depends(at(nodes[y].b),1)) return false;
+			foreach(sib;siblings) if(sib[0]==x&&sib[1]==y) return false;
+			return true;
+		}
+		foreach(i;0..leaves.length) foreach(j;i+1..leaves.length) if(pair(leaves[i],leaves[j])){
+			first=i; second=j;
+			BoundTerm rest;
+			foreach_reverse(x;0..leaves.length) if(x!=i&&x!=j) rest=rest==BoundTerm.init?at(leaves[x]):primitive(arena.at(q.data),[at(leaves[x]),rest]);
+			return primitive(arena.at(q.data),[primitive(arena.at(q.data),[at(leaves[i]),at(leaves[j])]),rest]).id;
+		}
+		return uint.max;
+	}
 	// The call comes out of the choice, and the choice of the remaining
 	// summands is added to it, from the innermost choice out, or the choice of
-	// the remaining factors, one for the call alone, multiplies it. The
-	// recursion with these rows has the same rows, and is read as it stands.
+	// the remaining factors, one for the call alone, multiplies it. A choice
+	// that a sum splits is regrouped first. The recursion with these rows has
+	// the same rows, and is read as it stands.
 	private BoundTerm factoredStep(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
 		auto fn=at(n.a),f=node(fn); if(f.op!=BoundOp.lambda||!numericScalar(pool.view(type(fn)).fields[1])) return BoundTerm.init;
@@ -9871,6 +9911,9 @@ final class Bindings{
 					auto rest=a==BoundTerm.init?b:b==BoundTerm.init?a:primitive(arena.at(top.data),sf.reverse?[b,a]:[a,b]);
 					auto outer=sf.product?nodes[sf.firstRest!=uint.max?sf.first:sf.second].data:top.data;
 					result=primitive(arena.at(outer),[at(sf.call),rest]).id;
+				}else if(q.op==BoundOp.primitive){
+					size_t first,second; auto grouped=regroupChoice(mid,first,second);
+					if(grouped!=uint.max) result=grouped;
 				}
 			}
 			if(result!=id) map~=[id,mid,result];
@@ -25376,6 +25419,39 @@ final class Bindings{
 						auto z=nodes[p]; string[] parts; foreach(c;[z.a,z.b,z.c]) if(c!=uint.max) parts~=rel(c);
 						auto proof=mid==p?"rfl":congruence(p,parts);
 						if(results.get(p,uint.max)==mid) return proof;
+						// A choice that the sum split, regrouped: the sum nested to the
+						// right, the two summands of the choice moved to the front, and
+						// grouped.
+						size_t first,second; auto regrouped=regroupChoice(mid,first,second);
+						if(regrouped!=uint.max&&regrouped==results.get(p,uint.max)){
+							auto op=valueOperation(nodes[mid]),addNode=arena.view(arena.at(nodes[mid].data));
+							string chain(string a,string b){ return a=="rfl"?b:b=="rfl"?a:"(Eq.trans "~a~" "~b~")"; }
+							string right(string q){ return q=="rfl"?q:"(congrArg₂ "~op~" rfl "~q~")"; }
+							bool isSum(uint x){
+								auto z=nodes[x]; if(z.op!=BoundOp.primitive||z.b==uint.max) return false;
+								auto v=arena.view(arena.at(z.data)); return v.op==addNode.op&&v.value==addNode.value;
+							}
+							// A tree of summands, nested to the right.
+							struct Tree{ uint leaf=uint.max; Tree* l,r; }
+							Tree* tree(uint x){ return isSum(x)?new Tree(uint.max,tree(nodes[x].a),tree(nodes[x].b)):new Tree(x); }
+							string nest(Tree* t){
+								if(t.leaf!=uint.max) return "rfl";
+								if(t.l.leaf!=uint.max) return right(nest(t.r));
+								return chain("(StepFactor.assoc "~hadd~" _ _ _)",nest(new Tree(uint.max,t.l.l,new Tree(uint.max,t.l.r,t.r))));
+							}
+							uint[] leaves; uint[2][] siblings; sumLeaves(mid,addNode,leaves,siblings);
+							auto steps=nest(tree(mid));
+							// Swap the summands at k-1 and k of the list nested to the right.
+							string swapAt(size_t k){
+								auto lemma=k+1==leaves.length?"(StepFactor.swap "~hadd~" _ _)":"(StepFactor.left_comm "~hadd~" _ _ _)";
+								foreach(_;0..k-1) lemma=right(lemma);
+								return lemma;
+							}
+							foreach_reverse(k;1..first+1) steps=chain(steps,swapAt(k));
+							foreach_reverse(k;2..second+1) steps=chain(steps,swapAt(k));
+							steps=chain(steps,"(Eq.symm (StepFactor.assoc "~hadd~" _ _ _))");
+							return proof=="rfl"?steps:"(Eq.trans "~proof~" "~steps~")";
+						}
 						uint call,choice;
 						if(powerChoice(mid,call,choice)){
 							// The choice of literal factors as their powers, with the call

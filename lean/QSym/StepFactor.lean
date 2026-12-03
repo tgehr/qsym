@@ -28,6 +28,13 @@ variable {α : Type} [AddCommMonoid α] {add : Option α → Option α → Optio
 theorem swap (hadd : add = Value.add) (X A : Option α) : add A X = add X A := by
   subst hadd; cases X <;> cases A <;> simp [Value.add, add_comm]
 
+/-- A choice that a sum splits around another summand, regrouped. -/
+theorem assoc (hadd : add = Value.add) (X A B : Option α) : add (add X A) B = add X (add A B) := by
+  subst hadd; cases X <;> cases A <;> cases B <;> simp [Value.add, add_assoc]
+
+theorem left_comm (hadd : add = Value.add) (X A B : Option α) : add A (add B X) = add B (add A X) := by
+  subst hadd; cases X <;> cases A <;> cases B <;> simp [Value.add, add_left_comm]
+
 /-- Both branches add the call. -/
 theorem factor (hadd : add = Value.add) {s : Option Bool} {X U V A B : Option α}
     (hU : U = add X A) (hV : V = add X B) :
@@ -306,6 +313,8 @@ theorem Selects.inverseQ {a : ℚ} (ha : a ≠ 0) :
 
 #qsym_check_axioms same
 #qsym_check_axioms swap
+#qsym_check_axioms assoc
+#qsym_check_axioms left_comm
 #qsym_check_axioms factor
 #qsym_check_axioms factor_rev
 #qsym_check_axioms factor_first
