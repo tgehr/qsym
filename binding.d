@@ -476,7 +476,7 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -11130,8 +11130,12 @@ final class Bindings{
 	// U(i+j-1, T_i(j-1)) on one index: `(λ B. λ G. λ p. if N≤c then B(p) else
 	// B((N, G(c)(a)(N sub c))))(λ q. base)(λ i. λ u. μ h. λ j. [j=0]·u+[¬(j=0)]·U')`,
 	// where U' reads h(j sub 1) for the accumulator and i+(j sub 1) for the
-	// counter.
-	private BoundTerm climbAccumulator(BoundTerm t,out RecurrenceSolution solution){
+	// counter. From the first update, the recursion H_i(0) = U(i, a), H_i(j) =
+	// U(i+j, H_i(j-1)) reads the counter as i+j, which the solvers take where
+	// they do not take i+(j sub 1), as in the factors of a product: the base
+	// row at (N, G(c)(a)((N sub c) sub 1)) below the bound.
+	private BoundTerm climbAccumulator(BoundTerm t,out RecurrenceSolution solution){ return climbWith(t,solution,false); }
+	private BoundTerm climbWith(BoundTerm t,out RecurrenceSolution solution,bool fromFirst){
 		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
 		auto fn=at(n.a); Climb a; if(!climbShape(fn,a)) return BoundTerm.init;
 		auto outer=context(t),ty=pool.view(type(fn)),stateType=ty.fields[0],sv=scalarType(a.sort),natural=scalarType(Sort.natural);
@@ -11142,7 +11146,7 @@ final class Bindings{
 		auto kScope=push(outer,natural),rScope=push(kScope,sv);
 		auto iScope=push(outer,natural),uScope=push(iScope,sv),hScope=push(uScope,pool.function_(natural,sv)),jScope=push(hScope,natural);
 		auto j=variable(jScope,0),one=arena.natural_(1),before=primitive(arena.call(Builtin.subN,[one,one]),[j,scalar(jScope,one)]);
-		auto previous=apply(variable(jScope,1),before),index=primitive(arena.call(Builtin.addN,[one,one]),[variable(jScope,3),before]);
+		auto previous=apply(variable(jScope,1),before),index=primitive(arena.call(Builtin.addN,[one,one]),[variable(jScope,3),fromFirst?j:before]);
 		BoundTerm move(uint x,Scope target,BoundTerm accumulator,BoundTerm counter,uint shift,ref Table!(uint,uint) memo){
 			auto old=memo.get(x,uint.max); if(old!=uint.max) return at(old);
 			auto q=nodes[x]; BoundTerm result;
@@ -11156,15 +11160,16 @@ final class Bindings{
 			}
 			memo.set(x,result.id); return result;
 		}
-		BoundTerm step0,step;
+		BoundTerm step0,step,first=variable(jScope,2);
 		try{
-			Table!(uint,uint) memo0,memo1;
+			Table!(uint,uint) memo0,memo1,memo2;
 			step0=move(a.update,rScope,variable(rScope,0),variable(rScope,1),2,memo0);
 			step=move(a.update,jScope,previous,index,4,memo1);
+			if(fromFirst) first=move(a.update,jScope,variable(jScope,2),variable(jScope,3),4,memo2);
 		}catch(Exception) return BoundTerm.init;
 		auto zeroTest=primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[j])])]);
 		auto masked=arena.mask(arena.boolean(false),arena.number(Number(0),a.sort));
-		auto body=primitive(scalarOperator(sv,TensorOp.add),[primitive(masked,[zeroTest,variable(jScope,2)]),
+		auto body=primitive(scalarOperator(sv,TensorOp.add),[primitive(masked,[zeroTest,first]),
 			primitive(masked,[primitive(arena.not_(arena.boolean(false)),[zeroTest]),step])]);
 		BoundTerm counted;
 		try counted=lambda(lambda(fixed(lambda(body))));
@@ -11180,6 +11185,7 @@ final class Bindings{
 		auto limit=limitIn(pScope,3),limit0=limitIn(outer,0);
 		auto test=primitive(arena.call(Builtin.leN,[arena.natural_(0),arena.natural_(0)]),[limit,counter]);
 		auto remaining=primitive(arena.call(Builtin.subN,[one,one]),[limit,counter]);
+		if(fromFirst) remaining=primitive(arena.call(Builtin.subN,[one,one]),[remaining,scalar(pScope,one)]);
 		auto reached=apply(apply(apply(variable(pScope,1),counter),read),remaining);
 		auto final_=tuple(pScope,[limit,reached],stateType);
 		auto value=conditional(test,apply(variable(pScope,2),p),apply(variable(pScope,2),final_));
@@ -11187,6 +11193,7 @@ final class Bindings{
 		solution=RecurrenceSolution(t.id,output.id,a.base,a.step); solution.accumulator=true; solution.accClimb=true;
 		solution.accRead=a.read; solution.accCounter=a.counter; solution.accUpdate=a.update; solution.accStep=step0.id; solution.accBase=base0.id;
 		solution.accCall=previous.id; solution.accIndex=index.id; solution.accBound=limit0.id;
+		if(fromFirst){ solution.accFromFirst=true; solution.accStartRead=variable(jScope,2).id; solution.accStartCounter=variable(jScope,3).id; }
 		return output;
 	}
 	// The coefficients of an update U in the context [r, k, …] of its
@@ -13279,6 +13286,36 @@ final class Bindings{
 			return trial.output.id;
 		}
 		bool matchesForward(BoundTerm test,BoundTerm wanted){ return tryForward(test)==wanted.id; }
+		// A climb at a state whose counter is a literal k and whose accumulator
+		// is a scalar: the recursion on one index from k, which reads the
+		// counter as k+j, is solved where the one from any counter is not, as
+		// for the factors k+j+1 of a product. Solve the climb, and read the
+		// application as the base row at the bound and the value from k.
+		bool appliedClimb(BoundNode current,ref BoundTerm next,ref uint fixedProof,ref uint argumentProof){
+			auto state=nodes[current.b]; ulong k; Climb shape;
+			if(state.op!=BoundOp.pair&&state.op!=BoundOp.vectorCons||!naturalLiteral(state.a,k)) return false;
+			auto tail=nodes[state.b]; if(tail.op!=BoundOp.vectorCons||nodes[tail.a].op!=BoundOp.scalar) return false;
+			if(!climbShape(at(nodes[current.a].a),shape)) return false;
+			foreach(fromFirst;[false,true]){
+				RecurrenceSolution solution; auto solved=climbWith(at(current.a),solution,fromFirst);
+				if(solved==BoundTerm.init) continue;
+				auto ctx=context(solved),counted=at(nodes[solved.id].b),start=apply(apply(counted,at(state.a)),at(tail.a));
+				auto from=tryForward(start);
+				if(from==uint.max||nodes[from].op!=BoundOp.lambda||containsFixed(from)) continue;
+				auto solve=emit(BindingRule.fixedRecurrence,current.a,solved.id,uint.max,uint.max,recordSolution(solution));
+				auto mid=apply(solved,at(current.b));
+				auto at_=emit(BindingRule.congr,apply(at(current.a),at(current.b)).id,mid.id,solve,emit(BindingRule.refl,current.b,current.b));
+				auto rows=at(nodes[nodes[solved.id].a].b),limit=at(solution.accBound),one=scalar(ctx,arena.natural_(1));
+				auto sub=arena.call(Builtin.subN,[arena.natural_(1),arena.natural_(1)]);
+				auto steps_=primitive(sub,[limit,at(state.a)]);
+				if(fromFirst) steps_=primitive(sub,[steps_,one]);
+				auto reached=tuple(ctx,[limit,apply(start,steps_)],types[nodes[current.b].type]);
+				auto test=primitive(arena.call(Builtin.leN,[arena.natural_(0),arena.natural_(0)]),[limit,at(state.a)]);
+				next=conditional(test,apply(rows,at(current.b)),apply(rows,reached));
+				fixedProof=at_; argumentProof=emit(BindingRule.fold,mid.id,next.id); return true;
+			}
+			return false;
+		}
 		// A tail recursion on a counter and several accumulators at a state
 		// whose accumulators are literals: the linear recursion on vectors
 		// from them is solved, where the one from any start is not. Solve the
@@ -23566,7 +23603,7 @@ final class Bindings{
 			}else if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.lambda){
 				if(steps<budget){ next=beta(at(nodes[current.a].a),at(current.b)); rule=BindingRule.beta; }
 				else exhausted=true;
-			}else if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&steps<budget&&appliedAccumulators(current,next,predicateDomain,excludedZero)){
+			}else if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&steps<budget&&(appliedAccumulators(current,next,predicateDomain,excludedZero)||appliedClimb(current,next,predicateDomain,excludedZero))){
 				rule=BindingRule.trans;
 			}else if(domains&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&closedFixedArgument(at(current.b))){
 				if(nodes[current.b].op==BoundOp.scalar){
@@ -28406,6 +28443,7 @@ final class Bindings{
 		// recursion on one index, also where the update reads neither.
 		foreach(s;result.solutions) if(s.accumulator){
 			stack~=s.accStep; if(s.accClimb) stack~=[s.accBound,s.accCall,s.accIndex];
+			if(s.accFromFirst) stack~=[s.accStartRead,s.accStartCounter];
 			if(s.accAffine) stack~=[s.accAlpha,s.accBeta,s.accRead,s.accCounter];
 		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.sumConstantMomentRows||p.rule==BindingRule.sumMissingGuard||p.rule==BindingRule.sumMissingRow||p.rule==BindingRule.distributionForwardPuncture||p.rule==BindingRule.sumInterval||p.rule==BindingRule.sumBounds||p.rule==BindingRule.sumBoundedAdd||p.rule==BindingRule.distributionCoverAffine) stack~=p.extra;
@@ -28833,7 +28871,8 @@ final class Bindings{
 						auto undefined_=lt?"(Accumulate.lt_none _ h)":"(Accumulate.le_none _ h)";
 						string at2(string u,string k){ return "(Binding.Env.cons (a := "~svType~") (some "~u~") (Binding.Env.cons (a := "~natType~") (some "~k~") ρ))"; }
 						auto W="(fun i s => "~name(s.accStep)~".eval ξ "~at2("s","i")~")";
-						auto T="(fun i s => FixedPoint.value (rec"~iid~dimArg~" γ ξ "~at2("s","i")~").functional)";
+						auto H="(fun i s => FixedPoint.value (rec"~iid~dimArg~" γ ξ "~at2("s","i")~").functional)";
+						auto T=s.accFromFirst?"(fun i s => Accumulate.shiftStart s ("~H~" i s))":H;
 						auto oN="("~name(s.accBound)~".eval ξ ρ)";
 						string row(string g,string x){ return "(congrFun (Option.some.inj (body"~pid~full~" "~g~")) "~x~").symm"; }
 						auto hn="(fun h g x => "~row("g","x")~".trans ("~cnone~" _ _ "~undefined_~"))";
@@ -28849,8 +28888,17 @@ final class Bindings{
 						auto step0=name(s.accStep);
 						string update(string o,string k){ return step0~".eval ξ (Binding.Env.cons (a := "~svType~") "~o~" (Binding.Env.cons (a := "~natType~") "~k~" ρ))"; }
 						auto hTs="(fun i s j => (Recursion.value_unfold _ (j+1)).trans ("~inner("(j+1)")~".trans\n      (Eq.trans ("~isel~" false _ _ (Accumulate.step_test j)) (Eq.trans (Accumulate.head2_moved "~step0~" "~name(s.accCall)~" "~name(s.accIndex)~" Accumulate.skip4 ξ _)\n      (Eq.trans (congrArg₂ (fun o k => "~update("o","k")~") (Accumulate.sub_one _ j) (Accumulate.counter_step i j))\n      (Accumulate.strict_bind (fun o => "~update("o","(some (i+j))")~") rfl _))))))";
-						auto climbLemma=pair?"Accumulate.climb_pair":"Accumulate.climb_vector";
-						auto final_="(Eq.trans (congrArg some (funext (fun x => ("~climbLemma~" "~oN~" _ _ "~rows~" _).symm)))\n    (congrArg (fun (G : "~gType~") => some (fun (x : "~stateLean~".denote) => "~name(xbody)~".eval ξ (Binding.Env.cons (a := "~leanType(stateType)~") (some x)"~
+						auto climbLemma=pair?"Accumulate.climb_pair":"Accumulate.climb_vector",climbArgs=" _";
+						if(s.accFromFirst){
+							// The recursion on one index from the first update, which is its
+							// base, and from there on the update at the counter i+j.
+							auto hH0="(fun i s => (Recursion.value_unfold _ 0).trans ("~inner("0")~".trans (Eq.trans ("~isel~" true _ _ Accumulate.zero_test)\n      (Accumulate.head2_moved "~step0~" "~name(s.accStartRead)~" "~name(s.accStartCounter)~" Accumulate.skip4 ξ _))))";
+							auto hHs="(fun i s j => (Recursion.value_unfold _ (j+1)).trans ("~inner("(j+1)")~".trans\n      (Eq.trans ("~isel~" false _ _ (Accumulate.step_test j)) (Eq.trans (Accumulate.head2_moved "~step0~" "~name(s.accCall)~" "~name(s.accIndex)~" Accumulate.skip4 ξ _)\n      (Eq.trans (congrArg₂ (fun o k => "~update("o","k")~") (Accumulate.sub_one _ j) (Accumulate.add_some i (j+1)))\n      (Accumulate.strict_bind (fun o => "~update("o","(some (i+(j+1)))")~") rfl _))))))";
+							hT0="(fun i s => rfl)";
+							hTs="(Accumulate.shifted_steps "~W~" "~H~"\n      "~hH0~"\n      "~hHs~")";
+							climbLemma=pair?"Accumulate.climb_pair_from":"Accumulate.climb_vector_from"; climbArgs=" _ _";
+						}
+						auto final_="(Eq.trans (congrArg some (funext (fun x => ("~climbLemma~" "~oN~" _ _ "~rows~climbArgs~").symm)))\n    (congrArg (fun (G : "~gType~") => some (fun (x : "~stateLean~".denote) => "~name(xbody)~".eval ξ (Binding.Env.cons (a := "~leanType(stateType)~") (some x)"~
 							" (Binding.Env.cons (a := "~leanType(type(at(counted)))~") (some G) (Binding.Env.cons (a := "~leanType(type(at(nodes[nodes[s.target].a].b)))~") (some "~rows~") ρ)))))\n      (funext (fun i => congrArg some (funext (fun u => fixed"~iid~dimArg~" γ ξ "~at2("u","i")~"))))).symm)";
 						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~srcArgs~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (Accumulate.climb (rec"~pid~full~") "~mk~" "~cnt~" "~acc~" "~hmk~" "~
 							(pair?"Accumulate.pair_counter":"Accumulate.vector_counter")~" "~oN~" "~rows~" "~W~" "~T~

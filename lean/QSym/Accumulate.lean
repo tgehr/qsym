@@ -459,6 +459,53 @@ theorem cond_select {α : Type} {p : Option Bool} (b : Bool) (x y : Option α) (
     Binding.conditionalValue p x y = if b then x else y := by
   subst hp; cases b <;> rfl
 
+/-- The steps of a climb counted from its first update: the start, and then
+the values of the recursion on one index whose base is the first update. -/
+def shiftStart {S : Type} (s : S) (h : ℕ → Option S) : ℕ → Option S
+  | 0 => some s
+  | j+1 => h j
+
+theorem shifted_steps {S : Type} (W : ℕ → S → Option S) (H : ℕ → S → ℕ → Option S)
+    (hH0 : ∀ i s, H i s 0 = W i s) (hHs : ∀ i s j, H i s (j+1) = (H i s j).bind (W (i+(j+1)))) :
+    ∀ i s j, shiftStart s (H i s) (j+1) = (shiftStart s (H i s) j).bind (W (i+j)) := by
+  intro i s j
+  cases j with
+  | zero => simp [shiftStart, hH0]
+  | succ j => simp only [shiftStart]; rw [hHs]
+
+theorem add_some (i k : ℕ) : Functions.addN.apply (some i) (some k) = some (i+k) := by
+  simp [Function2.apply, Functions.addN]
+
+theorem climb_pair_from {S R : Type} (oN : Option ℕ) (i : ℕ) (a : Option R) (B : ℕ × (Fin 1 → S) → Option R) (s : S) (h : ℕ → Option S) :
+    Binding.conditionalValue (Functions.leN.apply oN (some i)) a
+      ((Tensor.pairValue oN (Tensor.consValue ((Functions.subN.apply (Functions.subN.apply oN (some i)) (some 1)).bind h) Tensor.nilValue)).bind B) =
+      oN.bind (fun N => if N ≤ i then a else (shiftStart s h (N - i)).bind (fun w => B (pairState N w))) := by
+  cases oN with
+  | none => rfl
+  | some N =>
+    by_cases hle : N ≤ i
+    · simp [Binding.conditionalValue, Function2.apply, Functions.leN, hle]
+    · obtain ⟨d, hd⟩ : ∃ d, N - i = d + 1 := ⟨N - i - 1, by omega⟩
+      have hs : i ≤ N := by omega
+      simp only [Binding.conditionalValue, Function2.apply, Functions.leN, Functions.subN, hle, hs, Option.some_bind,
+        decide_false, if_true, if_false, Bool.false_eq_true, hd, shiftStart, Nat.add_sub_cancel, Nat.le_add_left]
+      cases h d <;> rfl
+
+theorem climb_vector_from {R : Type} (oN : Option ℕ) (i : ℕ) (a : Option R) (B : (Fin 2 → ℕ) → Option R) (s : ℕ) (h : ℕ → Option ℕ) :
+    Binding.conditionalValue (Functions.leN.apply oN (some i)) a
+      ((Tensor.consValue oN (Tensor.consValue ((Functions.subN.apply (Functions.subN.apply oN (some i)) (some 1)).bind h) Tensor.nilValue)).bind B) =
+      oN.bind (fun N => if N ≤ i then a else (shiftStart s h (N - i)).bind (fun w => B (vectorState N w))) := by
+  cases oN with
+  | none => rfl
+  | some N =>
+    by_cases hle : N ≤ i
+    · simp [Binding.conditionalValue, Function2.apply, Functions.leN, hle]
+    · obtain ⟨d, hd⟩ : ∃ d, N - i = d + 1 := ⟨N - i - 1, by omega⟩
+      have hs : i ≤ N := by omega
+      simp only [Binding.conditionalValue, Function2.apply, Functions.leN, Functions.subN, hle, hs, Option.some_bind,
+        decide_false, if_true, if_false, Bool.false_eq_true, hd, shiftStart, Nat.add_sub_cancel, Nat.le_add_left]
+      cases h d <;> rfl
+
 /-- An application of a function and an argument that are defined. -/
 theorem app_some {Γ : List Binding.Ty} {a b : Binding.Ty} (f : Binding.Expr Γ (.arrow a b)) (x : Binding.Expr Γ a)
     (ξ : QSym.Env) (ρ : Binding.Env Γ) {fv : a.denote → Option b.denote} {xv : a.denote}
@@ -499,6 +546,10 @@ theorem zeroQ : some ((0) / (1) : ℚ) = some (0 : ℚ) := by simp
 #qsym_check_axioms call_prod
 #qsym_check_axioms read_prod
 #qsym_check_axioms cond_select
+#qsym_check_axioms shifted_steps
+#qsym_check_axioms add_some
+#qsym_check_axioms climb_pair_from
+#qsym_check_axioms climb_vector_from
 #qsym_check_axioms ascend
 #qsym_check_axioms climb
 #qsym_check_axioms select_none
