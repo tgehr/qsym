@@ -276,6 +276,33 @@ theorem gt_beyond (hs : sv = some s) (hS : sv = some S) (hk : kv = some k) (hL :
   subst e; subst hk; subst hL; simp [Function2.apply, Functions.ltN]; omega
 end
 
+/-! The cast to ℤ of a polynomial of the state up to the ceiling, read on the
+distance: the same polynomial of c - b on ℤ, as casts move into sums and
+products. -/
+
+section
+variable {sv : Option ℕ} {cv mv : Option ℤ} {s S off a b : ℕ} {C : ℤ}
+
+theorem cast_distance (hs : sv = some s) (hS : sv = some S) (hc : cv = some C) (hm : mv = some (-1))
+    (h : a + b = s + off) (hC : C = ((S + off : ℕ) : ℤ)) :
+    Functions.castNZ.apply (some a) = Functions.addZ.apply cv (Functions.mulZ.apply mv (Functions.castNZ.apply (some b))) := by
+  have e : s = S := Option.some.inj (hs.symm.trans hS)
+  subst e; subst hc; subst hm; subst hC
+  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ, Functions.mulZ]; omega
+end
+
+theorem cast_add (x y : Option ℕ) :
+    Functions.castNZ.apply (Functions.addN.apply x y) = Functions.addZ.apply (Functions.castNZ.apply x) (Functions.castNZ.apply y) := by
+  cases x <;> cases y <;> simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addN, Functions.addZ]
+
+theorem cast_mul (x y : Option ℕ) :
+    Functions.castNZ.apply (Functions.mulN.apply x y) = Functions.mulZ.apply (Functions.castNZ.apply x) (Functions.castNZ.apply y) := by
+  cases x <;> cases y <;> simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.mulN, Functions.mulZ]
+
+theorem cast_literal {kv : Option ℕ} {Kv : Option ℤ} {k : ℕ} (hk : kv = some k) (hK : Kv = some (k : ℤ)) :
+    Functions.castNZ.apply kv = Kv := by
+  subst hk; subst hK; simp [Function1.apply, Functions.castNZ]
+
 #qsym_check_axioms solve_ceiling
 #qsym_check_axioms threshold
 #qsym_check_axioms not_ascent
@@ -303,5 +330,9 @@ end
 #qsym_check_axioms le_beyond
 #qsym_check_axioms ge_beyond
 #qsym_check_axioms gt_beyond
+#qsym_check_axioms cast_distance
+#qsym_check_axioms cast_add
+#qsym_check_axioms cast_mul
+#qsym_check_axioms cast_literal
 
 end QSym.Ascent
