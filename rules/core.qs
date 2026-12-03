@@ -888,6 +888,7 @@ rewrite natural_collect(a:ℕ,b:ℕ,x:ℕ):a*x+b*x⇒(a+b)*x when literal(a),lit
 rewrite natural_collect_left(a:ℕ,x:ℕ):x+a*x⇒(1+a)*x when literal(a);
 rewrite natural_collect_right(a:ℕ,x:ℕ):a*x+x⇒(a+1)*x when literal(a);
 rewrite natural_mul_literals(a:ℕ,b:ℕ,x:ℕ):a*(b*x)⇒(a*b)*x when literal(a),literal(b);
+rewrite natural_add_literals(x:ℕ,a:ℕ,b:ℕ):(x+a)+b⇒x+(a+b) when literal(a),literal(b);
 rewrite natural_commuted_double(x:ℕ,y:ℕ):x*y+y*x⇒2*(x*y);
 rewrite natural_factor_left(x:ℕ,y:ℕ,z:ℕ):x*y+x*z⇒x*(y+z);
 rewrite natural_factor_right(x:ℕ,y:ℕ,z:ℕ):x*z+y*z⇒(x+y)*z;
@@ -909,6 +910,7 @@ rewrite integer_collect(a:ℤ,b:ℤ,x:ℤ):a*x+b*x⇒(a+b)*x when literal(a),lit
 rewrite integer_collect_left(a:ℤ,x:ℤ):x+a*x⇒(1+a)*x when literal(a);
 rewrite integer_collect_right(a:ℤ,x:ℤ):a*x+x⇒(a+1)*x when literal(a);
 rewrite integer_mul_literals(a:ℤ,b:ℤ,x:ℤ):a*(b*x)⇒(a*b)*x when literal(a),literal(b);
+rewrite integer_add_literals(x:ℤ,a:ℤ,b:ℤ):(x+a)+b⇒x+(a+b) when literal(a),literal(b);
 rewrite integer_commuted_double(x:ℤ,y:ℤ):x*y+y*x⇒2*(x*y);
 rewrite integer_factor_left(x:ℤ,y:ℤ,z:ℤ):x*y+x*z⇒x*(y+z);
 rewrite integer_factor_right(x:ℤ,y:ℤ,z:ℤ):x*z+y*z⇒(x+y)*z;
@@ -930,6 +932,7 @@ rewrite rational_collect(a:ℚ,b:ℚ,x:ℚ):a*x+b*x⇒(a+b)*x when literal(a),li
 rewrite rational_collect_left(a:ℚ,x:ℚ):x+a*x⇒(1+a)*x when literal(a);
 rewrite rational_collect_right(a:ℚ,x:ℚ):a*x+x⇒(a+1)*x when literal(a);
 rewrite rational_mul_literals(a:ℚ,b:ℚ,x:ℚ):a*(b*x)⇒(a*b)*x when literal(a),literal(b);
+rewrite rational_add_literals(x:ℚ,a:ℚ,b:ℚ):(x+a)+b⇒x+(a+b) when literal(a),literal(b);
 rewrite rational_commuted_double(x:ℚ,y:ℚ):x*y+y*x⇒2*(x*y);
 rewrite rational_factor_left(x:ℚ,y:ℚ,z:ℚ):x*y+x*z⇒x*(y+z);
 rewrite rational_factor_right(x:ℚ,y:ℚ,z:ℚ):x*z+y*z⇒(x+y)*z;

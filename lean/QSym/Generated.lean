@@ -6594,6 +6594,13 @@ theorem r_natural_mul_literals (v_a : Option (Ty.denote .natural)) (v_b : Option
 
 #qsym_check_axioms r_natural_mul_literals
 
+theorem r_natural_add_literals (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.addN.apply v_x v_a) v_b) (Functions.addN.apply v_x (Functions.addN.apply v_a v_b)) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_add_literals
+
 theorem r_natural_commuted_double (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
     Value.Refines (Functions.addN.apply (Functions.mulN.apply v_x v_y) (Functions.mulN.apply v_y v_x)) (Functions.mulN.apply (some ((2) : ℕ)) (Functions.mulN.apply v_x v_y)) := qsym_cached% by
   cases v_x <;> cases v_y
@@ -6741,6 +6748,13 @@ theorem r_integer_mul_literals (v_a : Option (Ty.denote .integer)) (v_b : Option
 
 #qsym_check_axioms r_integer_mul_literals
 
+theorem r_integer_add_literals (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.addZ.apply (Functions.addZ.apply v_x v_a) v_b) (Functions.addZ.apply v_x (Functions.addZ.apply v_a v_b)) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_add_literals
+
 theorem r_integer_commuted_double (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer)) :
     Value.Refines (Functions.addZ.apply (Functions.mulZ.apply v_x v_y) (Functions.mulZ.apply v_y v_x)) (Functions.mulZ.apply (some ((2) : ℤ)) (Functions.mulZ.apply v_x v_y)) := qsym_cached% by
   cases v_x <;> cases v_y
@@ -6887,6 +6901,13 @@ theorem r_rational_mul_literals (v_a : Option (Ty.denote .rational)) (v_b : Opti
   all_goals qsym_rule
 
 #qsym_check_axioms r_rational_mul_literals
+
+theorem r_rational_add_literals (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational)) (v_b : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.addQ.apply (Functions.addQ.apply v_x v_a) v_b) (Functions.addQ.apply v_x (Functions.addQ.apply v_a v_b)) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_add_literals
 
 theorem r_rational_commuted_double (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) :
     Value.Refines (Functions.addQ.apply (Functions.mulQ.apply v_x v_y) (Functions.mulQ.apply v_y v_x)) (Functions.mulQ.apply (some (((2) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) := qsym_cached% by
