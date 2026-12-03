@@ -159,6 +159,15 @@ private Case[] cases(){
 		Case("AccumulatorConstantBase","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then 5 else f((get(p,0) sub 1,get(p,1)))","λ(p:ℕ×ℝ). (5:ℝ)"),
 		Case("AccumulatorStepTest","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≠0 then f((get(p,0) sub 1,get(p,1)+1)) else get(p,1)","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))"),
 		Case("AccumulatorAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1)))((3,1))","15"),
+		// A tail recursion on a counter and several accumulators at literal
+		// accumulators is the base row at the values that the linear recursion
+		// on vectors reaches from them, which the application reads.
+		Case("AccumulatorsFibonacci","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((m,0,1))","λ(m:ℕ). -1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5)"),
+		Case("AccumulatorsInteger","λ(m:ℕ).(μ(f:ℕ×ℤ×ℤ→ℤ).λ(p:ℕ×ℤ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((m,0,1))","λ(m:ℕ). floor(-1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5))"),
+		Case("AccumulatorsSumCount","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,2),get(p,2)+1)))((m,0,0))","λ(m:ℕ). (1/2·m^2-1/2·m:ℝ)"),
+		Case("AccumulatorsThree","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,2),get(p,3),get(p,1)+get(p,2)+get(p,3))))((m,0,0,1))","λ(m:ℕ). get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((1:ℝ),(1:ℝ),(1:ℝ)))^m)@((0:ℝ),(0:ℝ),(1:ℝ))),0)"),
+		Case("AccumulatorsStepTest","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)≠0 then f((get(p,0) sub 1,get(p,2),2*get(p,1)+get(p,2))) else get(p,2))((m,1,1))","λ(m:ℕ). (4/3·2^m-1/3·(-1)^m:ℝ)"),
+		Case("AccumulatorsAtPoint","(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((10,0,1))","55"),
 		// A tail recursion that climbs its counter up to a bound is the base
 		// row from the bound on, and below it the base row at the bound and the
 		// accumulator that the recursion on one index reaches from the state
@@ -485,6 +494,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
 		if(c.name.indexOf("Accumulator")==0) enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
+		if(c.name.indexOf("Accumulators")==0) enforce(proof.indexOf("Accumulate.call_prod")>=0,c.name~" missing applied accumulators");
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Descending")==0&&c.name!="DescendingAtPoint") enforce(proof.indexOf("Accumulate.countdown")>=0,c.name~" missing countdown proof");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");

@@ -476,7 +476,7 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -9237,6 +9237,12 @@ final class Bindings{
 			Climb climb; if(climbShape(at(q.a),climb)) return 1;
 			if(accumulatorShape(at(q.a),accumulator,true)) return 1;
 		}
+		// A recursion on a counter and several accumulators applied at a state
+		// that reads the binder: opened, its counter is a parameter of the
+		// recursion on vectors from the accumulators.
+		if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.fixed&&depends(at(q.b),index)){
+			Accumulators accumulators; if(accumulatorsShape(at(nodes[q.a].a),accumulators)) return 1;
+		}
 		auto below=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed?index+1:index;
 		size_t count;
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=keptRecursions(c,below,depth+1);
@@ -11291,6 +11297,111 @@ final class Bindings{
 		solution.accAlpha=alpha.id; solution.accBeta=beta.id; solution.accProduct=product.id; solution.accSum=summed.id;
 		return output;
 	}
+	// A tail recursion on a counter and several accumulators, with state
+	// ℕ×S^k read through its counter c = get(p,0) and its accumulators
+	// a = rest(p): under the base test c = 0 a base row that reads the state,
+	// and otherwise the call at (c sub 1, U) for a vector U that reads the
+	// state through a only and is strict in it.
+	private struct Accumulators{ uint test,base,step,counter,read,update; bool reverse,flipped; }
+	private bool accumulatorsShape(BoundTerm fn,out Accumulators a){
+		auto f=node(fn); if(f.op!=BoundOp.lambda) return false;
+		auto ty=pool.view(type(fn)),state=pool.view(ty.fields[0]);
+		if(state.kind!=TypeKind.tuple||state.fields.length<3||state.fields[0]!=scalarType(Sort.natural)) return false;
+		foreach(x;state.fields[2..$]) if(x!=state.fields[1]) return false;
+		if(!numericScalar(state.fields[1])||!numericScalar(ty.fields[1])) return false;
+		auto restType=pool.tuple(state.fields[1..$]),rv=pool.view(restType);
+		if(rv.kind!=TypeKind.vector||!rv.dimension.constant||rv.length!=state.fields.length-1) return false;
+		uint test,yes,no;
+		if(!recurrenceBranches(f.a,test,yes,no,a.reverse)||depends(at(test),1)) return false;
+		a.flipped=!primitiveOp(test,Op.not_);
+		auto base=a.flipped?no:yes,step=a.flipped?yes:no;
+		if(depends(at(base),1)) return false;
+		auto inner=context(at(f.a)),p=variable(inner,0);
+		auto counter=get(p,scalar(inner,arena.natural_(0)));
+		auto read=intern(BoundNode(BoundOp.rest,inner.index,typeId(restType),p.id));
+		bool builtin(uint x,Builtin g){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==g; }
+		auto z=a.flipped?test:nodes[test].a; if(!builtin(z,Builtin.nonzeroZ)) return false;
+		auto c=nodes[z].a; if(!builtin(c,Builtin.castNZ)||nodes[c].a!=counter.id) return false;
+		auto call=nodes[step]; if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=1) return false;
+		auto arg=nodes[call.b]; if(arg.op!=BoundOp.pair) return false;
+		auto down=nodes[arg.a]; ulong one;
+		if(!builtin(arg.a,Builtin.subN)||down.a!=counter.id||!naturalLiteral(down.b,one)||one!=1) return false;
+		// The update reads the state through the accumulators only.
+		bool plain(uint x){
+			if(x==read.id) return true;
+			auto q=nodes[x];
+			if(q.op==BoundOp.variable) return q.data>=2;
+			if(q.op==BoundOp.scalar||q.op==BoundOp.vectorNil) return true;
+			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.conditional&&q.op!=BoundOp.guard&&q.op!=BoundOp.sequence&&
+				q.op!=BoundOp.get&&q.op!=BoundOp.vectorCons) return false;
+			foreach(y;[q.a,q.b,q.c]) if(y!=uint.max&&!plain(y)) return false;
+			return true;
+		}
+		bool strict(uint x){
+			if(x==read.id) return true;
+			auto q=nodes[x];
+			if(q.op==BoundOp.get||q.op==BoundOp.vectorCons) return strict(q.a)||q.op==BoundOp.vectorCons&&strict(q.b);
+			if(q.op==BoundOp.conditional) return strict(q.a);
+			if(q.op==BoundOp.guard||q.op==BoundOp.sequence) return strict(q.a)||strict(q.b);
+			if(q.op!=BoundOp.primitive) return false;
+			auto k=arena.view(arena.at(q.data)).op;
+			if(k==Op.mask||k==Op.and_||k==Op.or_) return strict(q.a);
+			return strict(q.a)||q.b!=uint.max&&strict(q.b);
+		}
+		if(!plain(arg.b)||!strict(arg.b)) return false;
+		a.test=test; a.base=base; a.step=step; a.counter=counter.id; a.read=read.id; a.update=arg.b;
+		return true;
+	}
+	// The recursion is the base row at the state (0, T(c)) for the recursion
+	// T(0) = a, T(m) = U(T(m-1)) on vectors, as for one accumulator, with a
+	// choice for the base test of the recursion on one index: `(λ B. λ G.
+	// λ p. B((0, G(a)(c))))(λ q. base)(λ u. μ h. λ m. if m=0 then u else U')`.
+	// Its values are linear recursions on vectors, which are solved from
+	// literal accumulators: see the application of such a recursion.
+	private BoundTerm vectorAccumulator(BoundTerm t,out RecurrenceSolution solution){
+		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
+		auto fn=at(n.a); Accumulators a; if(!accumulatorsShape(fn,a)) return BoundTerm.init;
+		auto outer=context(t),ty=pool.view(type(fn)),stateType=ty.fields[0],vector=types[nodes[a.read].type],natural=scalarType(Sort.natural);
+		auto qScope=push(outer,stateType);
+		BoundTerm[] baseValues=[variable(qScope,0),bottom(qScope,type(fn))];
+		foreach(i;0..contexts[outer.index].length) baseValues~=variable(qScope,i+1);
+		auto base0=substitute(at(a.base),qScope,baseValues),rows=lambda(base0);
+		auto uScope=push(outer,vector),hScope=push(uScope,pool.function_(natural,vector)),mScope=push(hScope,natural),rScope=push(outer,vector);
+		auto m=variable(mScope,0),one=arena.natural_(1);
+		auto previous=apply(variable(mScope,1),primitive(arena.call(Builtin.subN,[one,one]),[m,scalar(mScope,one)]));
+		BoundTerm move(uint x,Scope target,BoundTerm accumulator,uint shift,ref Table!(uint,uint) memo){
+			auto old=memo.get(x,uint.max); if(old!=uint.max) return at(old);
+			auto q=nodes[x]; BoundTerm result;
+			if(x==a.read) result=accumulator;
+			else if(q.op==BoundOp.variable){ enforce(q.data>=2,"accumulator update reads the state"); result=variable(target,q.data-2+shift); }
+			else if(q.op==BoundOp.scalar) result=scalar(target,arena.at(q.data));
+			else if(q.op==BoundOp.vectorNil) result=intern(BoundNode(BoundOp.vectorNil,target.index,q.type));
+			else{
+				BoundTerm[] children; foreach(y;[q.a,q.b,q.c]) if(y!=uint.max) children~=move(y,target,accumulator,shift,memo);
+				result=rebuild(at(x),target,children);
+			}
+			memo.set(x,result.id); return result;
+		}
+		BoundTerm step0,step;
+		try{
+			Table!(uint,uint) memo0,memo1;
+			step0=move(a.update,rScope,variable(rScope,0),1,memo0);
+			step=move(a.update,mScope,previous,3,memo1);
+		}catch(Exception) return BoundTerm.init;
+		auto zeroTest=primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[m])])]);
+		BoundTerm counted;
+		try counted=lambda(fixed(lambda(conditional(zeroTest,variable(mScope,2),step))));
+		catch(Exception) return BoundTerm.init;
+		auto bScope=push(outer,type(rows)),gScope=push(bScope,type(counted)),pScope=push(gScope,stateType);
+		auto p=variable(pScope,0),counter=get(p,scalar(pScope,arena.natural_(0)));
+		auto read=intern(BoundNode(BoundOp.rest,pScope.index,typeId(vector),p.id));
+		auto reached=apply(apply(variable(pScope,1),read),counter);
+		auto final_=intern(BoundNode(BoundOp.pair,pScope.index,typeId(stateType),scalar(pScope,arena.natural_(0)).id,reached.id));
+		auto output=apply(apply(lambda(lambda(inheritHint(fn,lambda(apply(variable(pScope,2),final_))))),rows),counted);
+		solution=RecurrenceSolution(t.id,output.id,a.base,a.step); solution.accumulator=true; solution.accVector=true;
+		solution.accRead=a.read; solution.accCounter=a.counter; solution.accUpdate=a.update; solution.accStep=step0.id; solution.accBase=base0.id; solution.accCall=previous.id;
+		return output;
+	}
 	// The recursion on one index of an accumulator or a climb.
 	private uint accumulatorFixed(RecurrenceSolution s){
 		auto counted=nodes[s.target].b;
@@ -13168,6 +13279,37 @@ final class Bindings{
 			return trial.output.id;
 		}
 		bool matchesForward(BoundTerm test,BoundTerm wanted){ return tryForward(test)==wanted.id; }
+		// A tail recursion on a counter and several accumulators at a state
+		// whose accumulators are literals: the linear recursion on vectors
+		// from them is solved, where the one from any start is not. Solve the
+		// recursion first, so that the application reads its values.
+		bool appliedAccumulators(BoundNode current,ref BoundTerm next,ref uint fixedProof,ref uint argumentProof){
+			// A counter that reads a binder waits for the binder to be opened,
+			// so that the accumulators that the state projects stay literals.
+			if(nodes[current.b].op!=BoundOp.pair||nodes[nodes[current.b].a].op!=BoundOp.scalar) return false;
+			bool literal(uint x){
+				for(;nodes[x].op==BoundOp.vectorCons;x=nodes[x].b) if(nodes[nodes[x].a].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[nodes[x].a].data))) return false;
+				return nodes[x].op==BoundOp.vectorNil;
+			}
+			auto start=nodes[current.b].b; Accumulators shape; RecurrenceSolution solution;
+			if(!literal(start)||!accumulatorsShape(at(nodes[current.a].a),shape)) return false;
+			auto solved=vectorAccumulator(at(current.a),solution);
+			if(solved==BoundTerm.init) return false;
+			auto from=tryForward(apply(at(node(solved).b),at(start)));
+			if(from==uint.max||nodes[from].op!=BoundOp.lambda||containsFixed(from)) return false;
+			// The recursion at the state, and that read at the base row at
+			// counter zero and the value from the literal accumulators, which
+			// the application reduces to without projections of the state.
+			auto solve=emit(BindingRule.fixedRecurrence,current.a,solved.id,uint.max,uint.max,recordSolution(solution));
+			auto mid=apply(solved,at(current.b)),ctx=context(mid);
+			auto at_=emit(BindingRule.congr,cast(uint)apply(at(current.a),at(current.b)).id,mid.id,solve,emit(BindingRule.refl,current.b,current.b));
+			auto rows=at(nodes[nodes[solved.id].a].b),counted=at(nodes[solved.id].b);
+			auto reached=apply(apply(counted,at(start)),at(nodes[current.b].a));
+			auto state=intern(BoundNode(BoundOp.pair,ctx.index,nodes[current.b].type,scalar(ctx,arena.natural_(0)).id,reached.id));
+			next=apply(rows,state);
+			fixedProof=at_; argumentProof=emit(BindingRule.fold,mid.id,next.id); return true;
+		}
+
 		// An application of a function of a scalar to the state, in the body of
 		// a recursion: under operations, choices, guards and the function of
 		// the state, outside other binders.
@@ -23424,6 +23566,8 @@ final class Bindings{
 			}else if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.lambda){
 				if(steps<budget){ next=beta(at(nodes[current.a].a),at(current.b)); rule=BindingRule.beta; }
 				else exhausted=true;
+			}else if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&steps<budget&&appliedAccumulators(current,next,predicateDomain,excludedZero)){
+				rule=BindingRule.trans;
 			}else if(domains&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&closedFixedArgument(at(current.b))){
 				if(nodes[current.b].op==BoundOp.scalar){
 					auto source=arena.at(nodes[current.b].data),d=simplifyDomain(arena,source,[],Options(DensityMode.preserve,true)); exhausted|=d.exhausted;
@@ -28585,7 +28729,7 @@ final class Bindings{
 					auto srcArgs=dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(nodes[s.source].context)~")";
 					auto fnTy=pool.view(type(at(s.source))),stateType=fnTy.fields[0],resultSort=elementSort(fnTy.fields[1]);
 					bool pair=pool.view(stateType).kind==TypeKind.tuple;
-					auto counted=nodes[s.target].b,innerSort=elementSort(type(at(s.accStep))),svType=leanType(type(at(s.accStep)));
+					auto counted=nodes[s.target].b,innerSort=elementSort(typeLeaf(type(at(s.accStep)))),svType=leanType(type(at(s.accStep)));
 					string addOf(Sort q){ return q==Sort.natural?"Functions.addN.apply":q==Sort.integer?"Functions.addZ.apply":q==Sort.rational?"Functions.addQ.apply":"Value.add"; }
 					string haOf(Sort q){ return q==Sort.natural?"AffineRecurrence.addN":q==Sort.integer?"AffineRecurrence.addZ":q==Sort.rational?"AffineRecurrence.addQ":"rfl"; }
 					auto stateLean="("~leanType(stateType)~" : Binding.Ty)";
@@ -28596,6 +28740,31 @@ final class Bindings{
 					auto rows="(fun (q : "~stateLean~".denote) => "~name(s.accBase)~".eval ξ (Binding.Env.cons (a := "~leanType(stateType)~") (some q) ρ))";
 					auto gType="("~leanType(type(at(counted)))~" : Binding.Ty).denote";
 					auto xbody=nodes[nodes[nodes[nodes[nodes[s.target].a].a].a].a].a;
+					if(s.accVector){
+						// The value at a state is the base row at counter zero and the
+						// accumulators that the recursion on one index reaches from
+						// the start in as many steps as the counter.
+						auto vectorType=leanType(type(at(s.accStep)));
+						uint vtest,vyes,vno; bool vreverse; enforce(recurrenceBranches(nodes[nodes[s.source].a].a,vtest,vyes,vno,vreverse),"accumulator branches");
+						bool vflipped=!primitiveOp(vtest,Op.not_);
+						auto vsel="LinearRecurrence."~(vreverse?"select_rev":"select")~" "~addOf(resultSort)~" "~haOf(resultSort);
+						auto vzero=vflipped?"false _ _ Accumulate.nonzero_zero":"true _ _ Accumulate.zero_test",vabove=vflipped?"true _ _ (Accumulate.nonzero_step n)":"false _ _ (Accumulate.step_test n)";
+						auto vcnt="(fun (x : "~stateLean~".denote) => x.1)",vacc="(fun (x : "~stateLean~".denote) => x.2)";
+						auto B="(fun s => "~rows~" (0, s))";
+						auto W="(fun s => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~vectorType~") (some s) ρ))";
+						string begin(string v){ return "(Binding.Env.cons (a := "~vectorType~") (some "~v~") ρ)"; }
+						auto T="(fun s => FixedPoint.value (rec"~iid~dimArg~" γ ξ "~begin("s")~").functional)";
+						auto h0="(fun g s => (congrFun (Option.some.inj (body"~pid~full~" g)) (0, s)).symm.trans (Eq.trans ("~vsel~" "~vzero~")\n      (Accumulate.base_moved "~name(s.accBase)~" ξ _ _ ρ)))";
+						auto argument="(fun w => (Tensor.pairValue (Functions.subN.apply (some (n+1)) (some 1)) w).bind g)";
+						auto hs="(fun g n s => (congrFun (Option.some.inj (body"~pid~full~" g)) (n+1, s)).symm.trans (Eq.trans ("~vsel~" "~vabove~")\n      (Eq.trans (congrArg "~argument~" (Accumulate.head_moved "~name(s.accStep)~" "~name(s.accRead)~" Accumulate.skip2 ξ _)) (Accumulate.call_prod g n _))))";
+						auto hT0="(fun s => (Recursion.value_unfold _ 0).trans ((congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~begin("s")~" _)) 0).symm.trans (Accumulate.cond_select true _ _ Accumulate.zero_test)))";
+						auto hTs="(fun s m => (Recursion.value_unfold _ (m+1)).trans ((congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~begin("s")~" _)) (m+1)).symm.trans\n      (Eq.trans (Accumulate.cond_select false _ _ (Accumulate.step_test m)) (Eq.trans (Accumulate.head_moved "~name(s.accStep)~" "~name(s.accCall)~" Accumulate.skip3 ξ _)\n      (Eq.trans (congrArg (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~vectorType~") o ρ)) (Accumulate.sub_one _ m))\n      (Accumulate.strict_bind (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~vectorType~") o ρ)) rfl _))))))";
+						auto final_="(Eq.trans (congrArg some (funext (fun x => (Accumulate.read_prod "~rows~" _).symm)))\n    (congrArg (fun (G : "~gType~") => some (fun (x : "~stateLean~".denote) => "~name(xbody)~".eval ξ (Binding.Env.cons (a := "~leanType(stateType)~") (some x)"~
+							" (Binding.Env.cons (a := "~leanType(type(at(counted)))~") (some G) (Binding.Env.cons (a := "~leanType(type(at(nodes[nodes[s.target].a].b)))~") (some "~rows~") ρ)))))\n      (funext (fun u => fixed"~iid~dimArg~" γ ξ "~begin("u")~"))).symm)";
+						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~srcArgs~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (Accumulate.solve (rec"~pid~full~") Prod.mk "~vcnt~" "~vacc~" (fun _ => rfl) "~B~" "~W~" "~T~
+							"\n    "~h0~"\n    "~hs~"\n    "~hT0~"\n    "~hTs~"))\n    "~final_~")\n";
+						continue;
+					}
 					if(s.accAffine){
 						// The value at (c,a) is the base row at counter zero and the
 						// accumulator A(c)·a+D(c), for the product A and the sum D.

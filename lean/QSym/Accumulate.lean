@@ -445,6 +445,20 @@ theorem affine_mask (add mul : Option S → Option S → Option S) (ha : add = V
 
 end Affine
 
+/-- A state of a counter and several accumulators, as a pair. -/
+theorem call_prod {S R : Type} (g : ℕ × S → Option R) (n : ℕ) (w : Option S) :
+    (Tensor.pairValue (Functions.subN.apply (some (n+1)) (some 1)) w).bind g = w.bind (fun w' => g (n, w')) := by
+  cases w <;> simp [Tensor.pairValue, Function2.apply, Functions.subN]
+
+theorem read_prod {S R : Type} (B : ℕ × S → Option R) (t : Option S) :
+    (Tensor.pairValue (some 0) t).bind B = t.bind (fun w => B (0, w)) := by
+  cases t <;> rfl
+
+/-- A choice by a test with a known value. -/
+theorem cond_select {α : Type} {p : Option Bool} (b : Bool) (x y : Option α) (hp : p = some b) :
+    Binding.conditionalValue p x y = if b then x else y := by
+  subst hp; cases b <;> rfl
+
 /-- An application of a function and an argument that are defined. -/
 theorem app_some {Γ : List Binding.Ty} {a b : Binding.Ty} (f : Binding.Expr Γ (.arrow a b)) (x : Binding.Expr Γ a)
     (ξ : QSym.Env) (ρ : Binding.Env Γ) {fv : a.denote → Option b.denote} {xv : a.denote}
@@ -482,6 +496,9 @@ theorem zeroQ : some ((0) / (1) : ℚ) = some (0 : ℚ) := by simp
 #qsym_check_axioms app_some
 #qsym_check_axioms base2_moved
 #qsym_check_axioms zeroQ
+#qsym_check_axioms call_prod
+#qsym_check_axioms read_prod
+#qsym_check_axioms cond_select
 #qsym_check_axioms ascend
 #qsym_check_axioms climb
 #qsym_check_axioms select_none
