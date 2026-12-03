@@ -170,6 +170,7 @@ import QSym.IntegerClimb
 import QSym.IntegerOrder
 import QSym.StepFactor
 import QSym.ExponentialSplit
+import QSym.Phase
 
 import QSym.DivideConquer
 

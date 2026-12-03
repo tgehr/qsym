@@ -231,6 +231,20 @@ private Case[] cases(){
 		Case("FactoredPowersNestedInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then (if n≤2 then 2 else 3) else 5)*f(n sub 1)","λ(n:ℕ). (2^floorN(min(n,2))·(3:ℕ)^([floorN(min(n,4))≠0]·floorN(floorN(min(n,4))-2))·5^floorN(n-4):ℝ)"),
 		Case("FactoredPowersNestedInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else if n≤4 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). ((3:ℕ)^([floorN(n-2)≠0]·floorN(min(floorN(n-2),2)))·(1/2)^floorN(min(n,2)):ℝ)"),
 		Case("FactoredPowersNestedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else if n≤3 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). (3:ℕ)^([floorN(n-1)≠0]·floorN(min(floorN(n-1),2)))·powNN(2,[n≠0])"),
+		// A step that chooses its row by a threshold of the index: up to it the
+		// recursion with the low row, above it the recursion with the high row
+		// from the value at the threshold.
+		Case("PhaseAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤5 then 2*f(n sub 1)+1 else 3*f(n sub 1))","λ(n:ℕ). [5≤n]·(63·3^(n sub 5))+[n≤4]·(2·2^n-1)"),
+		Case("PhaseMixed","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤5 then f(n sub 1)+1 else 2*f(n sub 1))","λ(n:ℕ). ([5≤n]·(6·2^(n sub 5))+[n≤4]·(n+1):ℝ)"),
+		Case("PhaseIndex","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤4 then f(n sub 1)+n else 2*f(n sub 1))","λ(n:ℕ). ([4≤n]·(10·2^(n sub 4))+[n≤3]·(n·(1/2·n+1/2)):ℝ)"),
+		Case("PhaseStrict","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n<5 then f(n sub 1)+2 else f(n sub 1)/2)","λ(n:ℕ). ([4≤n]·(9·(1/2)^(n sub 4))+[n≤3]·(2·n+1):ℝ)"),
+		Case("PhaseLower","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if 3<n then 2*f(n sub 1) else f(n sub 1)+2)","λ(n:ℕ). [3≤n]·(7·2^(n sub 3))+[n≤2]·(2·n+1)"),
+		Case("PhaseLowerWeak","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (if 5≤n then f(n sub 1)-1 else 2*f(n sub 1))","λ(n:ℕ). ([4≤n]·(-(n-4)+32)+[n≤3]·(2·2^n):ℝ)"),
+		Case("PhaseInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤3 then 2*f(n sub 1) else 3*f(n sub 1)+n)+1","λ(n:ℕ). ([3≤n]·(71/4·3^(n sub 3)-1/2·(n-3)-11/4)+[n≤2]·(2·2^n-1):ℝ)"),
+		Case("PhaseNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤3 then 2*f(n sub 1)+1 else (if n≤6 then 3*f(n sub 1) else f(n sub 1)+5))","λ(n:ℕ). ([3≤n]·([6≤n]·(5·(n sub 6)+405)+[n≤5]·(15·3^(n sub 3)))+[n≤2]·(2·2^n-1):ℝ)"),
+		Case("PhaseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else f(n sub 1)+1/3)","λ(n:ℕ). [2≤n]·(1/3·(n-2)+1/4)+[n≤1]·(1/2)^n"),
+		Case("PhaseInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then -1 else (if n≤2 then 2*f(n sub 1) else f(n sub 1)-3)","λ(n:ℕ). [2≤n]·(-3·(n-2)-4)+[n≤1]·-2^n"),
+		Case("PhaseParameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then a else (if n≤3 then f(n sub 1)+d else 2*f(n sub 1))","λ(n:ℕ). [3≤n]·(2^(n sub 3)·(a+3·d))+[n≤2]·(a+n·d)"),
 		// A step that multiplies a rest by an exponential is the recursion with
 		// the rest alone as its step times the exponential of the prefix sums,
 		// in whichever grouping the three factors come.
@@ -351,6 +365,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("ZeroBase")==0) enforce(proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing base value proof");
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
+		if(c.name.indexOf("Phase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PiecewiseZero")==0) enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");
 		if(c.name.indexOf("Swapped")>=0) enforce(proof.indexOf("_swap _")>=0,c.name~" missing swapped zero test");
 		if(c.name.indexOf("Flipped")>=0) enforce(proof.indexOf("Recursion.zero_test_base_swap _ ")>=0&&proof.indexOf(" _ _ rfl _ _)")>=0,c.name~" missing flipped rows");
@@ -392,7 +407,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
 		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0&&c.name.indexOf("FactoredProduct")<0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
