@@ -379,7 +379,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
 private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split,phase; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -2774,16 +2774,18 @@ final class Bindings{
 		uint test,yes,no; bool reverse;
 		if(!recurrenceBranches(body,test,yes,no,reverse)||!zeroBaseTest(test)) return BoundTerm.init;
 		if(depends(at(yes),1)||!depends(at(no),1)) return BoundTerm.init;
-		bool binders(uint id){
-			auto q=nodes[id]; if(q.op==BoundOp.apply||q.op==BoundOp.lambda||q.op==BoundOp.fixed) return true;
-			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.conditional) return false;
-			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&binders(c)) return true;
-			return false;
-		}
-		if(!depends(at(yes),0)){ zero=uint.max; return binders(yes)?at(yes):BoundTerm.init; }
+		if(!depends(at(yes),0)){ zero=uint.max; return callsOrBinds(yes)?at(yes):BoundTerm.init; }
 		auto ctx=context(at(body)),at0=scalar(ctx,arena.natural_(0));
 		BoundTerm[] values=[at0]; foreach(i;1..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
 		zero=at0.id; return substitute(at(yes),ctx,values);
+	}
+	// A value that applies a function or binds a variable, as a call of
+	// another recursion: not a value the solvers take as it stands.
+	private bool callsOrBinds(uint id){
+		auto q=nodes[id]; if(q.op==BoundOp.apply||q.op==BoundOp.lambda||q.op==BoundOp.fixed) return true;
+		if(q.op!=BoundOp.primitive&&q.op!=BoundOp.conditional) return false;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&callsOrBinds(c)) return true;
+		return false;
 	}
 	// The body with another base value.
 	private BoundTerm replacedBase(uint body,BoundTerm value){
@@ -9882,6 +9884,83 @@ final class Bindings{
 		auto output=apply(lambda(inheritHint(fn,lambda(apply(variable(inner,1),variable(inner,0))))),recursion);
 		solution=RecurrenceSolution(t.id,output.id,body,rows); solution.factored=true; solution.factorMap=map; return output;
 	}
+	// A recursion on ℕ whose step, under the base test `n = 0`, reads it at
+	// the predecessor only and chooses between two rows that read it by a
+	// threshold test of the index with a literal bound: up to the last index
+	// L ≥ 1 of the low phase the low row, above it the high row.
+	private struct Phase{ uint choice,test,low,high,literal,step; ulong limit; bool lowFirst,lower,strict,reverse,stepFirst; }
+	private bool phaseShape(BoundTerm fn,out Phase ph){
+		auto f=node(fn),ty=pool.view(type(fn));
+		if(f.op!=BoundOp.lambda||ty.fields[0]!=scalarType(Sort.natural)||!numericScalar(ty.fields[1])) return false;
+		uint zero,base,step; bool flipped;
+		if(!recurrenceBranches(f.a,zero,base,step,flipped)||!zeroBaseTest(zero)||depends(at(base),1)) return false;
+		ph.step=step; ph.stepFirst=flipped;
+		bool previous(uint id){
+			if(!depends(at(id),1)) return true;
+			auto q=nodes[id]; ulong k;
+			if(q.op==BoundOp.apply) return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&countdownArgument(q.b,k)&&k==1;
+			if(q.op==BoundOp.conditional) return previous(q.a)&&previous(q.b)&&previous(q.c);
+			return q.op==BoundOp.primitive&&previous(q.a)&&(q.b==uint.max||previous(q.b));
+		}
+		if(!previous(step)) return false;
+		bool find(uint id){
+			auto q=nodes[id]; if(!depends(at(id),1)||q.op!=BoundOp.primitive&&q.op!=BoundOp.conditional) return false;
+			uint test,yes,no; bool reverse,strict,lower,upper; ulong bound;
+			if(q.op==BoundOp.primitive&&recurrenceBranches(id,test,yes,no,reverse)&&!depends(at(test),1)&&depends(at(yes),1)&&depends(at(no),1)){
+				upper=boundTest(test,strict,bound)&&bound>=(strict?2:1);
+				lower=!upper&&lowerTest(test,strict,bound)&&bound>=(strict?1:2);
+			}
+			if(upper||lower){
+				ph.choice=id; ph.test=test; ph.lower=lower; ph.strict=strict; ph.reverse=reverse;
+				ph.low=lower?no:yes; ph.high=lower?yes:no; ph.lowFirst=lower==reverse;
+				ph.literal=lower?nodes[test].a:nodes[test].b;
+				ph.limit=lower?(strict?bound:bound-1):(strict?bound-1:bound);
+				return true;
+			}
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&find(c)) return true;
+			return false;
+		}
+		return find(step);
+	}
+	// The recursion q with the low row has the values up to L, and the
+	// recursion r that reads them there, and above L the step with the high
+	// row, is the recursion: `(λ Q. μ f. λ n. [n≤L]·Q(n)+[¬(n≤L)]·S)(q)`. The
+	// leaves of r read one binder further in, under the values of q.
+	private BoundTerm phaseSplit(BoundTerm t,out RecurrenceSolution solution){
+		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
+		auto fn=at(n.a); Phase ph; if(!phaseShape(fn,ph)) return BoundTerm.init;
+		auto body=node(fn).a,inner=context(at(body)),value=pool.view(type(fn)).fields[1];
+		uint replace(uint id,uint by,ref Table!(uint,uint) memo){
+			if(id==ph.choice) return by;
+			if(!depends(at(id),1)) return id;
+			auto old=memo.get(id,uint.max); if(old!=uint.max) return old;
+			auto q=nodes[id]; uint result=id;
+			if(q.op==BoundOp.primitive||q.op==BoundOp.conditional){
+				BoundTerm[] children; bool changed;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=replace(c,by,memo); changed|=r!=c; children~=at(r); }
+				if(changed) result=(q.op==BoundOp.conditional?conditional(children[0],children[1],children[2]):primitive(arena.at(q.data),children)).id;
+			}
+			memo.set(id,result); return result;
+		}
+		Table!(uint,uint) lowMemo,highMemo;
+		auto lowRows=replace(body,ph.low,lowMemo),highStep=replace(ph.step,ph.high,highMemo);
+		BoundTerm below;
+		try below=fixed(inheritHint(fn,lambda(at(lowRows))));
+		catch(Exception) return BoundTerm.init;
+		auto outer=context(t),values=push(outer,type(fn)),region=push(push(values,type(fn)),scalarType(Sort.natural));
+		BoundTerm[] moved=[variable(region,0),variable(region,1)];
+		foreach(i;2..contexts[inner.index].length) moved~=variable(region,cast(uint)i+1);
+		auto high=substitute(at(highStep),region,moved);
+		auto test=primitive(arena.call(Builtin.leN,[arena.natural_(0),arena.natural_(0)]),[variable(region,0),scalar(region,arena.natural_(ph.limit))]);
+		auto masked=arena.mask(arena.boolean(false),arena.number(Number(0),elementSort(value)));
+		auto rows=primitive(scalarOperator(value,TensorOp.add),[primitive(masked,[test,apply(variable(region,2),variable(region,0))]),
+			primitive(masked,[primitive(arena.not_(arena.boolean(false)),[test]),high])]);
+		BoundTerm above;
+		try above=fixed(inheritHint(fn,lambda(rows)));
+		catch(Exception) return BoundTerm.init;
+		auto output=apply(lambda(above),below);
+		solution=RecurrenceSolution(t.id,output.id,body,lowRows); solution.phase=true; return output;
+	}
 	// A nonzero literal factor, or in ℚ or ℝ the inverse of one, which a power
 	// of the literal at the indicator of a test and its inverse select.
 	private bool literalFactor(uint id,out Term radix,out bool inverse){
@@ -11571,16 +11650,21 @@ final class Bindings{
 		// an isolated normalization and replay only a successful reduction.
 		uint forwardSearch=budget;
 		Table!(uint,uint) forwardTrials;
+		// The trials of recursions as they are, not peeled.
+		Table!(uint,uint) unpeeledTrials;
 		uint tryForward(BoundTerm query){
-			auto cached=memo.get(query.id,Result(uint.max,uint.max));
+			// A recursion that is asked whether the solvers take it as it is, not
+			// peeled, is tried apart: a trial that peeled it does not tell.
+			bool asItIs=peelSuppressed(query.id);
+			auto cached=asItIs?Result(uint.max,uint.max):memo.get(query.id,Result(uint.max,uint.max));
 			if(cached.output!=uint.max) return cached.output;
-			auto known=forwardTrials.get(query.id,uint.max);
+			auto known=(asItIs?unpeeledTrials:forwardTrials).get(query.id,uint.max);
 			if(known!=uint.max) return known;
 			if(!forwardSearch) return uint.max;
 			auto trial=this.normalize(query,forwardSearch,domains);
 			forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
 			if(trial.exhausted) return uint.max;
-			forwardTrials.set(query.id,trial.output.id);
+			(asItIs?unpeeledTrials:forwardTrials).set(query.id,trial.output.id);
 			return trial.output.id;
 		}
 		bool matchesForward(BoundTerm test,BoundTerm wanted){ return tryForward(test)==wanted.id; }
@@ -18677,9 +18761,15 @@ final class Bindings{
 						if(peelOffset(fn,offset)){
 							auto peeled=peeledRecursion(fn,offset);
 							if(peeled!=BoundTerm.init){
-								unpeeled~=fn.id;
-								auto direct=tryForward(fn);
-								unpeeled=unpeeled[0..$-1];
+								// Base values that call other functions are not ones the
+								// solvers take as they stand: peel without asking.
+								PeelShape shape; enforce(peelShape(node(at(node(fn).a)).a,shape),"peeled branches");
+								auto direct=uint.max;
+								if(!callsOrBinds(shape.base)){
+									unpeeled~=fn.id;
+									direct=tryForward(fn);
+									unpeeled=unpeeled[0..$-1];
+								}
 								if(direct==uint.max||containsFixed(direct)||containsPower(direct)){
 									auto trial=tryForward(peeled);
 									if(trial!=uint.max&&!containsFixed(trial)&&!containsPower(trial)) known=peeled.id;
@@ -20868,11 +20958,19 @@ final class Bindings{
 						if(next==BoundTerm.init){
 							// Reflect a climb, or read Boolean values through their
 							// indicators, only where the new recursion is solved.
-							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit,&choicePowers]){
+							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit,&choicePowers,&phaseSplit]){
 								next=reflect(at(result.output),solution);
 								if(next==BoundTerm.init) continue;
 								auto solved=tryForward(at(node(next).b));
-								if(solved!=uint.max&&nodes[solved].op==BoundOp.lambda&&!containsFixed(solved)) break;
+								if(solved!=uint.max&&nodes[solved].op==BoundOp.lambda&&!containsFixed(solved)){
+									if(!solution.phase) break;
+									// Above the threshold of a phase, the recursion that reads the
+									// values below it is solved too.
+									auto scope_=context(at(result.output)); BoundTerm[] lowValues=[at(solved)];
+									foreach(k;0..contexts[scope_.index].length) lowValues~=variable(scope_,cast(uint)k);
+									auto above=tryForward(substitute(at(nodes[node(next).a].a),scope_,lowValues));
+									if(above!=uint.max&&nodes[above].op==BoundOp.lambda&&!containsFixed(above)) break;
+								}
 								next=BoundTerm.init;
 							}
 						}
@@ -25129,7 +25227,7 @@ final class Bindings{
 				}
 			}
 			// A climb is solved where its countdown, a later node, is defined.
-			foreach(si,s;result.solutions) if(s.ascent||s.indicator||s.lifted||s.countdown||s.factored||s.split?nodes[s.target].b==i:s.source==i){
+			foreach(si,s;result.solutions) if(s.phase?nodes[nodes[s.target].a].a==i:s.ascent||s.indicator||s.lifted||s.countdown||s.factored||s.split?nodes[s.target].b==i:s.source==i){
 				if(s.indicator){
 					auto pid=to!string(s.source),full=dimArg~" γ ξ ρ",gty=leanType(types[n.type]);
 					auto boolean=nodes[s.source],state=leanType(pool.view(type(at(boolean.a))).fields[0]);
@@ -25331,6 +25429,57 @@ final class Bindings{
 						"  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (StepFactor.same (rec"~pid~full~") (rec"~to!string(i)~full~")\n    "~rows~"\n    "~
 						target("(FixedPoint.value (rec"~to!string(i)~full~").functional)")~" (fun x => rfl)))\n"~
 						"    (congrArg (fun o => o.bind (fun G => some "~target("G")~")) (fixed"~to!string(i)~full~")).symm)\n";
+					continue;
+				}
+				if(s.phase){
+					// Up to L the rows of the recursion are those of the recursion q
+					// with the low row, where the values below agree, and r reads the
+					// values of q. Above L the base test of the recursion fails, and
+					// its step and the step of r agree, with the high row, the leaves
+					// of r read one binder further in, under the values of q. The
+					// recursion r is the later node: the theorem is stated here, in
+					// the context of the recursion.
+					auto pid=to!string(s.source),qid=nodes[s.target].b,above=nodes[nodes[s.target].a].a,full=dimArg~" γ ξ ρ";
+					auto fn=nodes[s.source].a,body=nodes[fn].a,sort=elementSort(pool.view(type(at(fn))).fields[1]),gty=leanType(type(at(fn)));
+					auto sargs=dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(nodes[s.source].context)~")";
+					Phase ph; enforce(phaseShape(at(fn),ph),"missing phase");
+					auto hadd=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
+					auto L=to!string(ph.limit),rowsNode=nodes[nodes[nodes[above].a].a];
+					auto limit="(n"~to!string(nodes[nodes[nodes[rowsNode.a].a].b].data)~".eval ξ)",literal="(n"~to!string(nodes[ph.literal].data)~".eval ξ)";
+					string test(bool high){
+						auto kind=ph.lower?(ph.strict?"gt":"ge"):(ph.strict?"lt":"le");
+						return "(Phase."~kind~(high?"_high":"_low")~" (k := "~literal~") (L := "~L~") rfl hx)";
+					}
+					// The choice takes the low row up to L and the high row above.
+					string select(bool high){
+						auto t=test(high),nt="(congrArg Value.not "~t~")";
+						return "(Phase."~(ph.lowFirst!=high?"first":"second")~" "~hadd~" "~(ph.reverse?nt~" "~t:t~" "~nt)~")";
+					}
+					string rows(uint p,bool high){
+						if(p==ph.choice) return "(Eq.trans "~select(high)~" "~rows(high?ph.high:ph.low,high)~")";
+						auto z=nodes[p];
+						if(!depends(at(p),1)) return high?"(IntegerCountdown.constant (Phase.weakened "~name(p)~" ξ (some x) _ _ ρ))":"(IntegerCountdown.constant rfl)";
+						if(z.op==BoundOp.apply) return "(Phase.call hg (k := 0) rfl rfl rfl)";
+						if(z.op==BoundOp.conditional) return "(IntegerCountdown.branch "~rows(z.a,high)~" "~rows(z.b,high)~" "~rows(z.c,high)~")";
+						auto op=arena.view(arena.at(z.data)).op;
+						if(op==Op.mask||op==Op.and_) return "(IntegerCountdown.branch "~rows(z.a,high)~" "~rows(z.b,high)~" rfl)";
+						if(op==Op.or_) return "(IntegerCountdown.branch "~rows(z.a,high)~" rfl "~rows(z.b,high)~")";
+						return z.b==uint.max?"(IntegerCountdown.unary "~rows(z.a,high)~")":"(IntegerCountdown.binary "~rows(z.a,high)~" "~rows(z.b,high)~")";
+					}
+					// Above L the base test of the recursion fails: its step.
+					auto zeroOff="(Phase.zero_off hx)";
+					auto top="(Phase.step_on"~(ph.stepFirst?"_rev":"")~" "~hadd~" (Phase.mask_off "~zeroOff~" _) (congrArg Value.not "~zeroOff~"))";
+					// The rows of r: the values of q up to L, and the step above.
+					auto le="(Phase.le_low (k := "~limit~") (L := "~L~") rfl hx)",leHigh="(Phase.le_high (k := "~limit~") (L := "~L~") rfl hx)";
+					auto base="(Eq.trans (Phase.base_on "~hadd~" (congrArg Value.not "~le~")) (Phase.mask_on "~le~" _))";
+					auto wrap="(Phase.step_on "~hadd~" (Phase.mask_off "~leHigh~" _) (congrArg Value.not "~leHigh~"))";
+					auto lower="(FixedPoint.value (rec"~to!string(qid)~full~").functional)",belowEnv="(Binding.Env.cons (a := "~gty~") (some "~lower~") ρ)";
+					code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~sargs~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n"~
+						"  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (Phase.solve (rec"~pid~full~") (rec"~to!string(qid)~full~") (rec"~to!string(above)~dimArg~" γ ξ "~belowEnv~") "~L~"\n    "~
+						"(fun g g' x hx hg => "~rows(body,false)~")\n    (fun g x hx => "~base~")\n    "~
+						"(fun g g' x hx hg => Eq.symm (Eq.trans "~wrap~" (Eq.symm (Eq.trans "~top~" "~rows(ph.step,true)~"))))))\n    "~
+						"(Eq.trans (fixed"~to!string(above)~dimArg~" γ ξ "~belowEnv~").symm\n    "~
+						"(congrArg (fun o => o.bind (fun G => "~name(above)~".eval ξ (Binding.Env.cons (a := "~gty~") (some G) ρ))) (fixed"~to!string(qid)~full~")).symm))\n";
 					continue;
 				}
 				if(s.countdown){

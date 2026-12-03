@@ -43,10 +43,16 @@ unittest{
 	}
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else if n≤10 then f(n sub 2) else f(n+1)",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else if n≤10 then f(n sub 1) else f(n sub 1)",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else if n≤10 then f(n sub 1) else f(n)"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported cutoff replaced");
+	}
+	// The same countdown on both sides of the bound is no cutoff: the phases of
+	// the step solve the recursion everywhere.
+	{
+		auto owner=Session.open(); FunctionSyntax s;
+		auto r=s.run(owner.arena,"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else if n≤10 then f(n sub 1) else f(n sub 1)");
+		enforce(s.format(owner.arena,r)=="λ(n:ℕ). 0","countdown on both sides of the bound");
 	}
 }
 int main(string[] args){
