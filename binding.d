@@ -9971,17 +9971,23 @@ final class Bindings{
 	// threshold test of the index with a literal bound, or of the index on ℤ
 	// of a countdown: up to the last index L ≥ 1 of the low phase the low row,
 	// above it the high row.
-	private struct Phase{ uint choice,test,low,high,literal,step,start,minus; ulong limit; bool lowFirst,lower,strict,reverse,stepFirst,integer,climb; }
+	private struct Phase{ uint choice,test,low,high,literal,step,start,minus,baseTest; ulong limit,order=1; bool lowFirst,lower,strict,reverse,stepFirst,integer,climb,baseStrict; }
 	private bool phaseShape(BoundTerm fn,out Phase ph){
 		auto f=node(fn),ty=pool.view(type(fn));
 		if(f.op!=BoundOp.lambda||ty.fields[0]!=scalarType(Sort.natural)||!numericScalar(ty.fields[1])) return false;
 		uint zero,base,step; bool flipped;
-		if(!recurrenceBranches(f.a,zero,base,step,flipped)||!zeroBaseTest(zero)||depends(at(base),1)) return false;
+		if(!recurrenceBranches(f.a,zero,base,step,flipped)||depends(at(base),1)) return false;
+		// Of order K under the base test n<K or n≤K-1, whose step reads the
+		// recursion at n-k for k ≤ K.
+		if(!zeroBaseTest(zero)){
+			ulong bound; if(!boundTest(zero,ph.baseStrict,bound)||(ph.baseStrict?bound<2:bound<1)||bound>16) return false;
+			ph.baseTest=zero; ph.order=ph.baseStrict?bound:bound+1;
+		}else ph.baseTest=uint.max;
 		ph.step=step; ph.stepFirst=flipped;
 		bool previous(uint id){
 			if(!depends(at(id),1)) return true;
 			auto q=nodes[id]; ulong k;
-			if(q.op==BoundOp.apply) return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&countdownArgument(q.b,k)&&k==1;
+			if(q.op==BoundOp.apply) return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1&&countdownArgument(q.b,k)&&k>=1&&k<=ph.order;
 			if(q.op==BoundOp.conditional) return previous(q.a)&&previous(q.b)&&previous(q.c);
 			return q.op==BoundOp.primitive&&previous(q.a)&&(q.b==uint.max||previous(q.b));
 		}
@@ -10004,7 +10010,8 @@ final class Bindings{
 			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&find(c)) return true;
 			return false;
 		}
-		return find(step);
+		// The high phase starts after the base rows.
+		return find(step)&&ph.limit+1>=ph.order;
 	}
 	// The recursion q with the low row has the values up to L, and the
 	// recursion r that reads them there, and above L the step with the high
@@ -11893,6 +11900,48 @@ final class Bindings{
 			return trial.output.id;
 		}
 		bool matchesForward(BoundTerm test,BoundTerm wanted){ return tryForward(test)==wanted.id; }
+		// An application of a function of a scalar to the state, in the body of
+		// a recursion: under operations, choices, guards and the function of
+		// the state, outside other binders.
+		bool scalarRedex(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.apply||nodes[q.a].op!=BoundOp.lambda||nodes[q.b].op!=BoundOp.variable||nodes[q.b].data!=0) return false;
+			auto fv=pool.view(type(at(q.a))); Sort input,output;
+			return pool.scalarSort(fv.fields[0],input)&&pool.scalarSort(fv.fields[1],output);
+		}
+		// Whether the function of the state (role 1) or a node of its body
+		// (role 2) holds such an application.
+		bool bodyRedex(uint id,uint role=1,uint depth_=0){
+			if(depth_>=256) return false;
+			auto q=nodes[id];
+			if(role==1) return q.op==BoundOp.lambda&&bodyRedex(q.a,2,depth_+1);
+			if(scalarRedex(id)) return true;
+			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.conditional&&q.op!=BoundOp.guard) return false;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&bodyRedex(c,2,depth_+1)) return true;
+			return false;
+		}
+		// The recursion (role 0), the function of the state (role 1) or a
+		// node of its body (role 2) with those applications reduced, and the
+		// proof of the reduction.
+		BoundTerm reduceBodyRedexes(uint id,out uint proof,uint role=0){
+			auto q=nodes[id];
+			if(role==2&&scalarRedex(id)){ auto out_=beta(at(nodes[q.a].a),at(q.b)); proof=emit(BindingRule.beta,id,out_.id); return out_; }
+			bool through=role==0?q.op==BoundOp.fixed&&bodyRedex(q.a):role==1?bodyRedex(id):bodyRedex(id,2);
+			if(!through){ proof=emit(BindingRule.refl,id,id); return at(id); }
+			if(role==1){
+				// The function of the state reads its argument, which is there:
+				// the sequences that the applications to it leave are dropped.
+				uint part; auto body=reduceBodyRedexes(q.a,part,2);
+				auto lam=rebuild(at(id),context(at(id)),[body]),congr=emit(BindingRule.congr,id,lam.id,part);
+				auto present=presentBinderBody(body);
+				if(present==body){ proof=congr; return lam; }
+				auto clean=inheritHint(lam,lambda(present));
+				proof=emit(BindingRule.trans,id,clean.id,congr,emit(BindingRule.lambdaPresent,lam.id,clean.id)); return clean;
+			}
+			BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; size_t k;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint part; children~=reduceBodyRedexes(c,part,role==0?1:2); parts[k++]=part; }
+			auto out_=rebuild(at(id),context(at(id)),children);
+			proof=emit(BindingRule.congr,id,out_.id,parts[0],parts[1],parts[2]); return out_;
+		}
 		// The domain of each recursion as one inferred set, or uint.max where
 		// inference fails: infer it once, in isolation, for all of its calls.
 		// Only a domain that settles within a few rounds is worth the search.
@@ -21185,6 +21234,16 @@ final class Bindings{
 							next=inheritHint(body,lambda(bottom(inner,v.fields[1]))); rule=BindingRule.fixedIdentity;
 						}
 					}
+					// A body that applies functions of a scalar put in for parameters,
+					// as the values of a solved recursion that another one reads:
+					// those applications reduced, with the congruences down to them,
+					// as the solvers read the body as it stands.
+					if(next==BoundTerm.init&&steps<budget&&bodyRedex(current.a)){
+						uint proof; auto reduced=reduceBodyRedexes(result.output,proof); ++steps;
+						auto tail=visit(reduced,depth+1),rest=emit(BindingRule.trans,result.output,tail.output,proof,tail.proof);
+						result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
+						active.set(t.id,false);memo.set(t.id,result);return result;
+					}
 					if(next==BoundTerm.init){
 						auto folded=foldScalarPrimitives(at(result.output));
 						if(folded!=at(result.output)){ next=inheritHint(at(result.output),folded); rule=BindingRule.fold; }
@@ -25788,7 +25847,7 @@ final class Bindings{
 						if(p==ph.choice) return "(Eq.trans "~select(high)~" "~rows(high?ph.high:ph.low,high)~")";
 						auto z=nodes[p];
 						if(!depends(at(p),1)) return high?"(IntegerCountdown.constant (Phase.weakened "~name(p)~" ξ (some x) _ _ ρ))":"(IntegerCountdown.constant rfl)";
-						if(z.op==BoundOp.apply) return "(Phase.call hg (k := 0) rfl rfl rfl)";
+						ulong reach; if(z.op==BoundOp.apply&&countdownArgument(z.b,reach)) return "(Phase.call hg (k := "~to!string(reach-1)~") rfl rfl rfl)";
 						if(z.op==BoundOp.conditional) return "(IntegerCountdown.branch "~rows(z.a,high)~" "~rows(z.b,high)~" "~rows(z.c,high)~")";
 						auto op=arena.view(arena.at(z.data)).op;
 						if(op==Op.mask||op==Op.and_) return "(IntegerCountdown.branch "~rows(z.a,high)~" "~rows(z.b,high)~" rfl)";
@@ -25796,7 +25855,7 @@ final class Bindings{
 						return z.b==uint.max?"(IntegerCountdown.unary "~rows(z.a,high)~")":"(IntegerCountdown.binary "~rows(z.a,high)~" "~rows(z.b,high)~")";
 					}
 					// Above L the base test of the recursion fails: its step.
-					auto zeroOff="(Phase.zero_off hx)";
+					auto zeroOff=ph.baseTest==uint.max?"(Phase.zero_off hx)":"(Phase."~(ph.baseStrict?"lt":"le")~"_off (k := (n"~to!string(nodes[nodes[ph.baseTest].b].data)~".eval ξ)) (L := "~L~") rfl (of_decide_eq_true rfl) hx)";
 					auto top="(Phase.step_on"~(ph.stepFirst?"_rev":"")~" "~hadd~" (Phase.mask_off "~zeroOff~" _) (congrArg Value.not "~zeroOff~"))";
 					// The rows of r: the values of q up to L, and the step above.
 					auto le="(Phase.le_low (k := "~limit~") (L := "~L~") rfl hx)",leHigh="(Phase.le_high (k := "~limit~") (L := "~L~") rfl hx)";

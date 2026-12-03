@@ -187,6 +187,7 @@ private Case[] cases(){
 		Case("LaggedFibonacciInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤1 then n else f(n-1)+f(n-2)","λ(n:ℤ). [n≤1]·n+[2≤n]·floor(-1/5·(-1/2·sqrt(5)+1/2)^floorN(n)·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^floorN(n)·sqrt(5))"),
 		Case("LaggedThird","μ(f:ℤ→ℝ).λ(n:ℤ).if n<3 then n^2 else f(n-1)+2*f(n-3)","λ(n:ℤ). [3≤n]·(get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((2:ℝ),(0:ℝ),(1:ℝ)))^(floorN(n)))@((0:ℝ),(1:ℝ),(4:ℝ))),0))+[n≤2]·n^2"),
 		Case("LaggedFlippedFibonacci","μ(f:ℤ→ℤ).λ(n:ℤ).if 0<n then f(n-1)+f(n-2) else 1","λ(n:ℤ). [1≤n]·floor((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n+1)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n+1))+[n≤0]"),
+		Case("LaggedPhase","μ(f:ℤ→ℝ).λ(n:ℤ).if n<2 then 1 else (if n≤5 then f(n-1)+f(n-2) else 2*f(n-1))","λ(n:ℤ). [2≤n]·([floorN(n)≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n))+[5≤floorN(n)]·(8·2^(floorN(n) sub 5)))+[n≤1]"),
 		Case("LaggedAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then 2*f(n-2) else 1","λ(n:ℤ). [1≤n]·((-1/4·sqrt(2)+1/2)·(-sqrt(2))^floorN(n+1)+(1/4·sqrt(2)+1/2)·sqrt(2)^floorN(n+1))+[n≤0]"),
 		Case("LaggedRational","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-1 then 1 else f(n-2)/2+f(n-1)","λ(n:ℤ). [n≤-1]+[0≤n]·(get((((((0:ℚ),(1:ℚ),(0:ℚ)),(1/2,(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(1:ℚ)))^(floorN(n+2)))@((1:ℚ),(1:ℚ),(1:ℚ))),0))"),
 		// Up by up to K steps to a ceiling c, from s = c+K-1 down.
@@ -285,6 +286,18 @@ private Case[] cases(){
 		Case("PhaseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else f(n sub 1)+1/3)","λ(n:ℕ). [2≤n]·(1/3·(n-2)+1/4)+[n≤1]·(1/2)^n"),
 		Case("PhaseInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then -1 else (if n≤2 then 2*f(n sub 1) else f(n sub 1)-3)","λ(n:ℕ). [2≤n]·(-3·(n-2)-4)+[n≤1]·-2^n"),
 		Case("PhaseParameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then a else (if n≤3 then f(n sub 1)+d else 2*f(n sub 1))","λ(n:ℕ). [3≤n]·(2^(n sub 3)·(a+3·d))+[n≤2]·(a+n·d)"),
+		// Of order K under the base test n<K, the phases read the K values
+		// before: above the threshold the recursion that reads the values below
+		// it reads the last K of them.
+		Case("PhaseOrderTwo","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else (if n≤5 then f(n sub 1)+f(n sub 2) else 2*f(n sub 1))","λ(n:ℕ). [n≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n)+[5≤n]·(8·2^(n sub 5))"),
+		Case("PhaseOrderTwoAtMost","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1 else (if n≤5 then f(n sub 1)+f(n sub 2) else 2*f(n sub 1))","λ(n:ℕ). [n≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n)+[5≤n]·(8·2^(n sub 5))"),
+		Case("PhaseOrderTwoAbove","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else (if n<6 then 2*f(n sub 1) else f(n sub 1)+f(n sub 2))","λ(n:ℕ). [4≤n]·((-12/5·sqrt(5)+4)·(-1/2·sqrt(5)+1/2)^(n sub 4)+(12/5·sqrt(5)+4)·(1/2·sqrt(5)+1/2)^(n sub 4))+[n≤3]·(1/2·2^n+[n=0]·(-1/2))"),
+		Case("PhaseOrderTwoBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else (if n≤5 then f(n sub 1)+f(n sub 2) else 2*f(n sub 1)+f(n sub 2))","λ(n:ℕ). [n≤3]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n)+[4≤n]·((-3/4·sqrt(2)+5/2)·(-sqrt(2)+1)^(n sub 4)+(3/4·sqrt(2)+5/2)·(sqrt(2)+1)^(n sub 4))"),
+		Case("PhaseOrderTwoDecided","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else (if n≤1 then f(n sub 1) else 3*f(n sub 2))","λ(n:ℕ). (-1/6·sqrt(3)+1/2)·(-sqrt(3))^n+(1/6·sqrt(3)+1/2)·sqrt(3)^n"),
+		// A recursion that reads the values of a solved function put in for a
+		// parameter, applied in its body, reads them as they are.
+		Case("SolvedValues","(λ(Q:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then Q(n) else f(n sub 1)+f(n sub 2))(λ(n:ℕ).1/2*2^n)","λ(n:ℕ). (-3/20·sqrt(5)+1/4)·(-1/2·sqrt(5)+1/2)^n+(3/20·sqrt(5)+1/4)·(1/2·sqrt(5)+1/2)^n"),
+		Case("SolvedValuesWide","(λ(Q:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≤5 then Q(n) else f(n sub 1)+f(n sub 2))(λ(n:ℕ).1/2*2^n)","λ(n:ℕ). [4≤n]·((-12/5·sqrt(5)+4)·(-1/2·sqrt(5)+1/2)^(n sub 4)+(12/5·sqrt(5)+4)·(1/2·sqrt(5)+1/2)^(n sub 4))+[n≤3]·(1/2·2^n)"),
 		// A step that multiplies a rest by an exponential is the recursion with
 		// the rest alone as its step times the exponential of the prefix sums,
 		// in whichever grouping the three factors come.
@@ -405,7 +418,9 @@ private void run(string directory=""){
 		if(c.name.indexOf("ZeroBase")==0) enforce(proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing base value proof");
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
-		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
+		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
+		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
+		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
 		if(c.name.indexOf("CountdownDecided")==0||c.name.indexOf("ClimbDecided")==0) enforce(proof.indexOf("Phase.step_rows")>=0&&proof.indexOf("_above (sv := ")>=0,c.name~" missing decided threshold");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
@@ -451,7 +466,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("Decided")==0||c.name.indexOf("PrefixAround")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("Decided")==0||c.name.indexOf("PrefixAround")==0||c.name.indexOf("SolvedValues")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
 		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0&&c.name.indexOf("FactoredProduct")<0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
