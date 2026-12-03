@@ -231,6 +231,10 @@ private Case[] cases(){
 		Case("FactoredPowersNestedInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then (if n≤2 then 2 else 3) else 5)*f(n sub 1)","λ(n:ℕ). (2^floorN(min(n,2))·(3:ℕ)^([floorN(min(n,4))≠0]·floorN(floorN(min(n,4))-2))·5^floorN(n-4):ℝ)"),
 		Case("FactoredPowersNestedInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else if n≤4 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). ((3:ℕ)^([floorN(n-2)≠0]·floorN(min(floorN(n-2),2)))·(1/2)^floorN(min(n,2)):ℝ)"),
 		Case("FactoredPowersNestedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else if n≤3 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). (3:ℕ)^([floorN(n-1)≠0]·floorN(min(floorN(n-1),2)))·powNN(2,[n≠0])"),
+		// A choice that the sum splits around another summand is regrouped.
+		Case("FactoredSplitChoice","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+1","λ(n:ℕ). [n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0]"),
+		Case("FactoredSplitSum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤2 then f(n sub 1)+n else f(n sub 1)+n*n)+1","λ(n:ℕ). (floorN(min(n,2))·(1/2·floorN(min(n,2))+1/2)+floorN(n-2)·(floorN(n-2)·(1/3·floorN(n-2)+5/2)+37/6)+(n+3):ℝ)"),
+		Case("FactoredSplitBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+n+1","λ(n:ℕ). ([n≠0]·(23/4·3^(n sub 1)-1/2·(n-1)-7/4)+[n=0]:ℝ)"),
 		// A step that chooses its row by a threshold of the index: up to it the
 		// recursion with the low row, above it the recursion with the high row
 		// from the value at the threshold.
@@ -366,6 +370,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
+		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
 		if(c.name.indexOf("PiecewiseZero")==0) enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");
 		if(c.name.indexOf("Swapped")>=0) enforce(proof.indexOf("_swap _")>=0,c.name~" missing swapped zero test");
 		if(c.name.indexOf("Flipped")>=0) enforce(proof.indexOf("Recursion.zero_test_base_swap _ ")>=0&&proof.indexOf(" _ _ rfl _ _)")>=0,c.name~" missing flipped rows");
