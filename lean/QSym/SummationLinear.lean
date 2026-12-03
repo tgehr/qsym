@@ -60,6 +60,21 @@ theorem solve_linear (p : Recursion.Program ℕ α α) (c : Option α) (A B P : 
 
 end Linear
 
+/-- The same in ℚ, where the candidate reads the sums, products and inverses
+of the rationals, which are those of the values. -/
+theorem solve_linearQ (p : Recursion.Program ℕ ℚ ℚ) (c : Option ℚ) (A B P : Option ℕ → Option ℚ)
+    (h0 : ∀ g, p.eval g 0 = c)
+    (hs : ∀ g n, p.eval g (n+1) = Value.add (Value.mul (A (some (n+1))) (g n)) (B (some (n+1))))
+    (hP0 : P (some 0) = some 1)
+    (hP : ∀ n, P (some (n+1)) = Value.mul (A (some (n+1))) (P (some n)))
+    (hnz : ∀ n, Value.nonzero (P (some (n+1))) = some true) :
+    FixedPoint.value p.functional = fun n => Functions.mulQ.apply (P (some n)) (Functions.addQ.apply c
+      (rangeValue (some (fun i => Functions.mulQ.apply (B (Functions.addN.apply (some i) (some 1)))
+        (Functions.invQ.apply (P (Functions.addN.apply (some i) (some 1)))))) (some n))) := by
+  rw [AffineRecurrence.mulQ, AffineRecurrence.addQ, Spectral.invQ]
+  exact solve_linear p c A B P h0 hs hP0 hP hnz
+
 #qsym_check_axioms solve_linear
+#qsym_check_axioms solve_linearQ
 
 end QSym.Summation

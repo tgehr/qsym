@@ -137,6 +137,15 @@ private Case[] cases(){
 		Case("LinearRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(x+2):ℝ)))·(n+1)⁻¹"),
 		Case("LinearExponential","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)+exp(n)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+3)⁻¹·(1/2·(x+1)+1/2)⁻¹·exp(x+1)))+2)·(1/2)·(n+1)·(n+2)·tgamma(n+1)"),
 		Case("LinearComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else ⅈ*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((x+1)⁻¹·(-ⅈ)^(x+1)))·ⅈ^n"),
+		// In ℚ as well, where the product is a rational function times a
+		// power, without Gamma factors.
+		Case("RationalLinearGeometric","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n","λ(n:ℕ). 2^n·(∑(x:ℕ). [x<n]·((x+1)⁻¹·(1/2)^(x+1)))"),
+		Case("RationalLinearFraction","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (n+1)⁻¹·(∑(x:ℕ). [x<n]·((x+1)⁻¹·(x+2)))"),
+		Case("RationalLinearCallFirst","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1/2)+1/(n*n)","λ(n:ℕ). (1/2)^n·(1+(∑(x:ℕ). [x<n]·(((x+1)^2)⁻¹·2^(x+1))))"),
+		Case("RationalLinearForcingFirst","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 3 else n/(n+5)+(2/3)*f(n sub 1)","λ(n:ℕ). (2/3)^n·(3+(∑(x:ℕ). [x<n]·((x+1)·(x+6)⁻¹·(3/2)^(x+1))))"),
+		Case("RationalLinearParameter","λ(c:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then c else 2*f(n sub 1)+c/n","λ(c:ℚ). λ(n:ℕ). 2^n·(c+(∑(x:ℕ). [x<n]·(c·(x+1)⁻¹·(1/2)^(x+1))))"),
+		Case("RationalLinearPartial","λ(x:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(x:ℚ). λ(n:ℕ). 2^n·(1+(guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1)))))"),
+		Case("RationalLinearAtThree","(μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n)(3)","16/3"),
 		// A parameter that the forcing reads is opened as a scalar: the sum
 		// that the solved recursion leaves reads it in turn.
 		Case("LinearParameterForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n*f(n sub 1)+c","λ(c:ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(c·tgamma(x+2)⁻¹))·tgamma(n+1)"),
@@ -420,6 +429,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
+		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
 		if(c.name.indexOf("CountdownDecided")==0||c.name.indexOf("ClimbDecided")==0) enforce(proof.indexOf("Phase.step_rows")>=0&&proof.indexOf("_above (sv := ")>=0,c.name~" missing decided threshold");

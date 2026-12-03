@@ -9040,7 +9040,7 @@ final class Bindings{
 		// A tail R·f(n-1)+S, the factors and the summands in either order:
 		// where the sum of S/P stays open, f/P adds S/P at each step.
 		uint direct=uint.max,directScale=uint.max,directForcing=uint.max; bool scaleFirst,forcingFirst;
-		if(forcingTerm!=Term.init&&(sort==Sort.real_||sort==Sort.complex)&&sum(tail)){
+		if(forcingTerm!=Term.init&&sum(tail)){
 			auto q=nodes[tail];
 			foreach(first;[false,true]){
 				auto m=first?q.b:q.a,rest=first?q.a:q.b;
@@ -26246,7 +26246,7 @@ final class Bindings{
 						// f = P·(f(0) + Σ S/P): the start and the step of the program,
 						// read with the call at n, and P as a product without a forcing,
 						// nowhere zero after the start.
-						auto scaled=nodes[nodes[s.target].a].a,unit=sort==Sort.complex?"AffineRecurrence.oneC":"AffineRecurrence.oneR";
+						auto scaled=nodes[nodes[s.target].a].a,unit=sort==Sort.complex?"AffineRecurrence.oneC":sort==Sort.rational?"AffineRecurrence.oneQ":"AffineRecurrence.oneR";
 						auto emptyEnv="(Binding.Env.cons (a := "~leanType(type(at(s.source)))~") none ρ)";
 						string read(uint q,string inner){ return "(fun (x : Option ℕ) => "~name(q)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x "~inner~"))"; }
 						string reading(uint q,string inner,string point){ return name(q)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some "~point~") "~inner~")"; }
@@ -26254,8 +26254,12 @@ final class Bindings{
 						auto A=read(s.linearScale,emptyEnv),B=read(s.linearForcing,emptyEnv),P=read(scaled,"ρ");
 						auto h0="(fun g => Eq.trans ("~programProof(body)~").symm "~select(0)~")";
 						auto previous_="(ProductRecurrence.previous g x)";
-						auto product_=s.scaleFirst?"(congrArg₂ Value.mul rfl "~previous_~")":"(Eq.trans (congrArg₂ Value.mul "~previous_~" rfl) (Summation.mul_swap Value.mul Summation.mul _ _))";
-						auto sum_=s.forcingFirst?"(Eq.trans (congrArg₂ Value.add rfl "~product_~") (Summation.add_comm Value.add Summation.add _ _))":"(congrArg₂ Value.add "~product_~" rfl)";
+						// In ℚ the program reads the sums and products of the rationals,
+						// which are those of the values.
+						auto hmv=sort==Sort.rational?"Summation.mulQ":"Summation.mul",hav=sort==Sort.rational?"Summation.addQ":"Summation.add";
+						auto product_=s.scaleFirst?"(congrArg₂ "~mul~" rfl "~previous_~")":"(Eq.trans (congrArg₂ "~mul~" "~previous_~" rfl) (Summation.mul_swap "~mul~" "~hmv~" _ _))";
+						auto sum_=s.forcingFirst?"(Eq.trans (congrArg₂ "~add~" rfl "~product_~") (Summation.add_comm "~add~" "~hav~" _ _))":"(congrArg₂ "~add~" "~product_~" rfl)";
+						if(sort==Sort.rational) sum_="(Eq.trans "~sum_~" (AffineRecurrence.linearQ _ _ _))";
 						auto hs="(fun g x => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(uint.max)~" "~sum_~"))";
 						auto origin=arena.viewChild(difference(0),0);
 						auto hP0="(Eq.trans (show "~reading(scaled,"ρ","0")~" = n"~to!string(origin.id)~".eval ξ from "~specialized(scaled,0)~") (Eq.trans "~check(0)~" "~unit~"))";
@@ -26266,18 +26270,20 @@ final class Bindings{
 						auto rate=stepped.a==s.productForm.id?arena.viewChild(later,1):arena.viewChild(later,0);
 						auto scale_="(show "~reading(s.linearScale,emptyEnv,"(x+1)")~" = n"~to!string(rate.id)~".eval "~eta~" from "~specialized(s.linearScale,uint.max)~")";
 						auto current="(show "~reading(scaled,"ρ","x")~" = n"~to!string(s.productForm.id)~".eval "~eta~" from "~specialized(scaled,1)~")";
-						auto read_=s.scaleFirst?"(congrArg₂ Value.mul "~scale_~" "~current~")":"(Eq.trans (Summation.mul_swap Value.mul Summation.mul _ _) (congrArg₂ Value.mul "~current~" "~scale_~"))";
+						auto read_=s.scaleFirst?"(congrArg₂ "~mul~" "~scale_~" "~current~")":"(Eq.trans (Summation.mul_swap "~mul~" "~hmv~" _ _) (congrArg₂ "~mul~" "~current~" "~scale_~"))";
+						auto back=sort==Sort.rational?"(Eq.trans "~read_~".symm (congrFun (congrFun AffineRecurrence.mulQ _) _))":read_~".symm";
 						auto ahead="(show "~reading(scaled,"ρ","(x+1)")~" = n"~to!string(successor_.id)~".eval "~eta~" from "~specialized(scaled,uint.max)~")";
 						foreach(j,f;s.facts) if(f.node==uint.max&&f.index==uint.max-2){
 							auto moved=arena.viewChild(f.input,0);
 							auto shift="(Spectral.checked_eq "~add~" "~mul~" "~ha~" "~hm~" "~minus~" _ _ "~hn~" (Eq.trans "~certified(j,eta)~" AffineRecurrence.zeroR))";
 							ahead="(Eq.trans (show "~reading(scaled,"ρ","(x+1)")~" = n"~to!string(moved.id)~".eval "~eta~" from "~specialized(scaled,uint.max)~") "~shift~")";
 						}
-						auto hP="(fun x => Eq.trans "~ahead~" (Eq.trans "~check(uint.max)~".symm "~read_~".symm))";
+						auto hP="(fun x => Eq.trans "~ahead~" (Eq.trans "~check(uint.max)~".symm "~back~"))";
 						string nonzero;
 						foreach(j,f;s.facts) if(f.node==uint.max&&f.index==uint.max-3)
-							nonzero="(fun x => Eq.trans (congrArg Value.nonzero (show "~reading(scaled,"ρ","(x+1)")~" = n"~to!string(arena.viewChild(f.input,0).id)~".eval "~eta~" from "~specialized(scaled,uint.max)~")) "~certified(j,eta)~")";
-						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (Summation.solve_linear (rec"~id~dimArg~" γ ξ ρ) "~c~" "~A~" "~B~" "~P~"\n    "~h0~"\n    "~hs~"\n    "~hP0~"\n    "~hP~"\n    "~nonzero~"))\n";
+							nonzero="(fun x => Eq.trans (congrArg Value.nonzero (show "~reading(scaled,"ρ","(x+1)")~" = n"~to!string(arena.viewChild(f.input,0).id)~".eval "~eta~" from "~specialized(scaled,uint.max)~")) "~
+								(sort==Sort.rational?"(Eq.trans (congrFun Summation.nonzeroQ _).symm "~certified(j,eta)~")":certified(j,eta))~")";
+						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (Summation.solve_linear"~(sort==Sort.rational?"Q":"")~" (rec"~id~dimArg~" γ ξ ρ) "~c~" "~A~" "~B~" "~P~"\n    "~h0~"\n    "~hs~"\n    "~hP0~"\n    "~hP~"\n    "~nonzero~"))\n";
 						continue;
 					}
 					auto start=difference(0),next=difference(uint.max);
