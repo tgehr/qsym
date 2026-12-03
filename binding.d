@@ -9927,11 +9927,37 @@ final class Bindings{
 		auto output=apply(lambda(inheritHint(fn,lambda(apply(variable(inner,1),variable(inner,0))))),recursion);
 		solution=RecurrenceSolution(t.id,output.id,body,rows); solution.factored=true; solution.factorMap=map; return output;
 	}
+	// A threshold `I≤k`, `I<k`, `k≤I` or `k<I`, with literal k, of the index
+	// I = s+toℤ(m) on ℤ of a countdown read on ℕ: whether it bounds from
+	// below, and the last m ≥ 1 where it takes the low row.
+	private bool integerThreshold(uint id,out bool strict,out bool lower,out ulong last,out uint start,out uint literal){
+		if(!primitiveOp(id,Op.builtin)) return false;
+		auto q=nodes[id],f=arena.view(arena.at(q.data)).value; if(f!=Builtin.leZ&&f!=Builtin.ltZ) return false;
+		bool builtin(uint x,Builtin g){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==g; }
+		bool integer(uint x,out long v){
+			if(nodes[x].op!=BoundOp.scalar) return false;
+			auto t=arena.at(nodes[x].data); if(!arena.isNumber(t)) return false;
+			auto r=arena.number(t).re; if(!r.small||r.integer<-1000000||r.integer>1000000) return false;
+			v=cast(long)r.integer; return true;
+		}
+		bool index(uint x,out long sv){
+			if(!builtin(x,Builtin.addZ)) return false;
+			auto z=nodes[x]; if(!integer(z.a,sv)||!builtin(z.b,Builtin.castNZ)) return false;
+			auto c=nodes[nodes[z.b].a]; return c.op==BoundOp.variable&&c.data==0;
+		}
+		long sv,kv,l; strict=f==Builtin.ltZ;
+		if(index(q.a,sv)&&integer(q.b,kv)){ lower=false; l=strict?kv-sv-1:kv-sv; start=nodes[q.a].a; literal=q.b; }
+		else if(index(q.b,sv)&&integer(q.a,kv)){ lower=true; l=strict?kv-sv:kv-sv-1; start=nodes[q.b].a; literal=q.a; }
+		else return false;
+		if(l<1) return false;
+		last=cast(ulong)l; return true;
+	}
 	// A recursion on ℕ whose step, under the base test `n = 0`, reads it at
 	// the predecessor only and chooses between two rows that read it by a
-	// threshold test of the index with a literal bound: up to the last index
-	// L ≥ 1 of the low phase the low row, above it the high row.
-	private struct Phase{ uint choice,test,low,high,literal,step; ulong limit; bool lowFirst,lower,strict,reverse,stepFirst; }
+	// threshold test of the index with a literal bound, or of the index on ℤ
+	// of a countdown: up to the last index L ≥ 1 of the low phase the low row,
+	// above it the high row.
+	private struct Phase{ uint choice,test,low,high,literal,step,start; ulong limit; bool lowFirst,lower,strict,reverse,stepFirst,integer; }
 	private bool phaseShape(BoundTerm fn,out Phase ph){
 		auto f=node(fn),ty=pool.view(type(fn));
 		if(f.op!=BoundOp.lambda||ty.fields[0]!=scalarType(Sort.natural)||!numericScalar(ty.fields[1])) return false;
@@ -9948,16 +9974,17 @@ final class Bindings{
 		if(!previous(step)) return false;
 		bool find(uint id){
 			auto q=nodes[id]; if(!depends(at(id),1)||q.op!=BoundOp.primitive&&q.op!=BoundOp.conditional) return false;
-			uint test,yes,no; bool reverse,strict,lower,upper; ulong bound;
+			uint test,yes,no; bool reverse,strict,lower,upper,integer; ulong bound,last; uint start,literal;
 			if(q.op==BoundOp.primitive&&recurrenceBranches(id,test,yes,no,reverse)&&!depends(at(test),1)&&depends(at(yes),1)&&depends(at(no),1)){
 				upper=boundTest(test,strict,bound)&&bound>=(strict?2:1);
 				lower=!upper&&lowerTest(test,strict,bound)&&bound>=(strict?1:2);
+				if(upper||lower){ last=lower?(strict?bound:bound-1):(strict?bound-1:bound); literal=lower?nodes[test].a:nodes[test].b; }
+				else if(integerThreshold(test,strict,lower,last,start,literal)){ integer=true; upper=!lower; }
 			}
 			if(upper||lower){
 				ph.choice=id; ph.test=test; ph.lower=lower; ph.strict=strict; ph.reverse=reverse;
 				ph.low=lower?no:yes; ph.high=lower?yes:no; ph.lowFirst=lower==reverse;
-				ph.literal=lower?nodes[test].a:nodes[test].b;
-				ph.limit=lower?(strict?bound:bound-1):(strict?bound-1:bound);
+				ph.literal=literal; ph.limit=last; ph.integer=integer; ph.start=start;
 				return true;
 			}
 			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&find(c)) return true;
@@ -25523,6 +25550,10 @@ final class Bindings{
 					auto L=to!string(ph.limit),rowsNode=nodes[nodes[nodes[above].a].a];
 					auto limit="(n"~to!string(nodes[nodes[nodes[rowsNode.a].a].b].data)~".eval ξ)",literal="(n"~to!string(nodes[ph.literal].data)~".eval ξ)";
 					string test(bool high){
+						if(ph.integer){
+							auto kind=(ph.strict?"ltZ_":"leZ_")~(ph.lower?"lower_":"")~(high?"high":"low");
+							return "(Phase."~kind~" (sv := (n"~to!string(nodes[ph.start].data)~".eval ξ)) (kv := "~literal~") (L := "~L~") rfl rfl (of_decide_eq_true rfl) hx)";
+						}
 						auto kind=ph.lower?(ph.strict?"gt":"ge"):(ph.strict?"lt":"le");
 						return "(Phase."~kind~(high?"_high":"_low")~" (k := "~literal~") (L := "~L~") rfl hx)";
 					}
