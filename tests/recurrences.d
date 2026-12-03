@@ -209,6 +209,17 @@ private Case[] cases(){
 		Case("ClimbPhaseStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥10 then 1 else (if 5<n then 2*f(n+1)+1 else 3*f(n+1))","λ(n:ℤ). [10≤n]+[n≤9]·([4≤floorN(-n+10)]·(31·3^(floorN(-n+10) sub 4))+[floorN(-n+10)≤3]·(2·2^floorN(-n+10)-1))"),
 		Case("ClimbPhaseBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n<5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([5≤floorN(-n+10)]·((floorN(-n+10)-5)·(-1/2·(floorN(-n+10)-5)+9/2)+32)+[floorN(-n+10)≤4]·2^floorN(-n+10)):ℝ)"),
 		Case("ClimbPhaseAtMost","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n≤5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([4≤floorN(-n+10)]·((floorN(-n+10)-4)·(-1/2·(floorN(-n+10)-4)+11/2)+16)+[floorN(-n+10)≤3]·2^floorN(-n+10)):ℝ)"),
+		// A threshold of the index that every index of the step passes or fails
+		// takes its row there, in countdowns and in climbs: the low phase is
+		// empty.
+		Case("CountdownDecidedBelow","μ(f:ℤ→ℤ).λ(n:ℤ).if n<2 then -1 else (if n<2 then f(n-1)+n else 4*f(n-1))","λ(n:ℤ). ([n≤1]·-1+[2≤n]·-4^floorN(n-1):ℤ)"),
+		Case("CountdownDecidedAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else (if 1≤n then f(n-1)+3 else 2*f(n-1))","λ(n:ℤ). ([n≤0]+[1≤n]·(3·floorN(n)+1):ℝ)"),
+		Case("CountdownDecidedStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else (if -5<n then f(n-1)+n else 2*f(n-1))","λ(n:ℤ). ([n≤0]+[1≤n]·(floorN(n)·(1/2·floorN(n)+1/2)+1):ℝ)"),
+		Case("CountdownDecidedAtMost","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-3 then 1/2 else (if n≤-3 then f(n-1)+1 else f(n-1)*2)","λ(n:ℤ). ([n≤-3]·(1/2)+[-2≤n]·(1/2·2^floorN(n+3)):ℚ)"),
+		Case("ClimbDecidedBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥10 then 1 else (if n<12 then f(n+1)+3 else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·(3·floorN(-n+10)+1):ℝ)"),
+		Case("ClimbDecidedAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥10 then 1 else (if 15≤n then f(n+1)+3 else 2*f(n+1))","λ(n:ℤ). [10≤n]+[n≤9]·2^floorN(-n+10)"),
+		Case("ClimbDecidedStrict","μ(f:ℤ→ℤ).λ(n:ℤ).if n≥2 then 1 else (if 1<n then f(n+1)+0 else 1*f(n+1)+1)","λ(n:ℤ). ([2≤n]+[n≤1]·(floorN(-n+2)+1):ℤ)"),
+		Case("ClimbDecidedAtMost","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥10 then 1 else (if n≤11 then 3*f(n+1) else f(n+1)+1)","λ(n:ℤ). [10≤n]+[n≤9]·3^floorN(-n+10)"),
 		// A step whose branches add the same call is the call plus the choice
 		// of the other summands.
 		Case("FactoredForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤5 then f(n sub 1)+1 else f(n sub 1)+2)","λ(n:ℕ). (floorN(min(n,5))+2·floorN(n-5):ℝ)"),
@@ -396,6 +407,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
+		if(c.name.indexOf("CountdownDecided")==0||c.name.indexOf("ClimbDecided")==0) enforce(proof.indexOf("Phase.step_rows")>=0&&proof.indexOf("_above (sv := ")>=0,c.name~" missing decided threshold");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
 		if(c.name.indexOf("PrefixAround")==0) enforce(proof.indexOf("Summation.solve_prefix")>=0&&proof.indexOf("StepFactor.left_comm")>=0,c.name~" missing regrouped summands");
 		if(c.name.indexOf("PiecewiseZero")==0) enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");

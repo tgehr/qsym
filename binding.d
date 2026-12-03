@@ -9932,6 +9932,14 @@ final class Bindings{
 	// climb: whether it bounds m from below, and the last m ≥ 1 where it
 	// takes the low row.
 	private bool integerThreshold(uint id,out bool strict,out bool lower,out ulong last,out uint start,out uint literal,out bool climb,out uint minus){
+		// Nothing is set where it fails.
+		bool s_,lo,cl; long l; uint st,li,mi;
+		if(!integerTest(id,s_,lo,l,st,li,cl,mi)||l<1) return false;
+		strict=s_; lower=lo; last=cast(ulong)l; start=st; literal=li; climb=cl; minus=mi; return true;
+	}
+	// The same test, with the last m where it takes the low row, at most zero
+	// where no m ≥ 1 does.
+	private bool integerTest(uint id,out bool strict,out bool lower,out long l,out uint start,out uint literal,out bool climb,out uint minus){
 		if(!primitiveOp(id,Op.builtin)) return false;
 		auto q=nodes[id],f=arena.view(arena.at(q.data)).value; if(f!=Builtin.leZ&&f!=Builtin.ltZ) return false;
 		bool builtin(uint x,Builtin g){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==g; }
@@ -9952,12 +9960,11 @@ final class Bindings{
 			if(!builtin(c,Builtin.castNZ)) return false;
 			auto v=nodes[nodes[c].a]; return v.op==BoundOp.variable&&v.data==0;
 		}
-		long sv,kv,l; strict=f==Builtin.ltZ;
+		long sv,kv; strict=f==Builtin.ltZ;
 		if(index(q.a,sv)&&integer(q.b,kv)){ lower=climb; l=climb?(strict?sv-kv:sv-kv-1):(strict?kv-sv-1:kv-sv); start=nodes[q.a].a; literal=q.b; }
 		else if(index(q.b,sv)&&integer(q.a,kv)){ lower=!climb; l=climb?(strict?sv-kv-1:sv-kv):(strict?kv-sv:kv-sv-1); start=nodes[q.b].a; literal=q.a; }
 		else return false;
-		if(l<1) return false;
-		last=cast(ulong)l; return true;
+		return true;
 	}
 	// A recursion on ℕ whose step, under the base test `n = 0`, reads it at
 	// the predecessor only and chooses between two rows that read it by a
@@ -10042,7 +10049,7 @@ final class Bindings{
 	// whose test the step decides: a threshold of the index that every n ≥ 1
 	// passes or fails, as `1≤n` or `n<1`, or a test of zero. The row it
 	// takes, and the lemma that decides the test.
-	private struct SettledChoice{ uint choice,test,taken,step,literal=uint.max; bool value,reverse,stepFirst; string kind; }
+	private struct SettledChoice{ uint choice,test,taken,step,literal=uint.max,start=uint.max,minus=uint.max; bool value,reverse,stepFirst,integer,climb; string kind; }
 	private bool decidedShape(BoundTerm fn,out SettledChoice d){
 		auto f=node(fn),ty=pool.view(type(fn));
 		if(f.op!=BoundOp.lambda||ty.fields[0]!=scalarType(Sort.natural)||!numericScalar(ty.fields[1])) return false;
@@ -10058,6 +10065,17 @@ final class Bindings{
 				else if(lowerTest(test,strict,bound)&&(strict?bound==0:bound<=1)){ value=true; kind=strict?"gt_high":bound==1?"ge_high":"ge_zero"; literal=nodes[test].a; }
 				else if(zeroBaseTest(test)) kind="zero_off";
 				else if(nonzeroIndexTest(test)){ value=true; kind="nonzero_on"; }
+				else{
+					// A threshold of the index on ℤ of a countdown or a climb read on
+					// ℕ, whose low phase is empty: from m = 1 on it has the value of
+					// the high phase, true where it bounds m from below.
+					bool lower,climb; long last; uint start,minus;
+					if(integerTest(test,strict,lower,last,start,literal,climb,minus)&&last<1){
+						auto right=climb?!lower:lower; value=lower;
+						kind=(strict?"ltZ_":"leZ_")~(climb?"climb_"~(right?"right_":""):right?"lower_":"")~"above";
+						d.integer=true; d.climb=climb; d.start=start; d.minus=minus;
+					}else literal=uint.max;
+				}
 				if(kind.length){ d.choice=id; d.test=test; d.value=value; d.taken=value?yes:no; d.reverse=reverse; d.kind=kind; d.literal=literal; return true; }
 			}
 			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&find(c)) return true;
@@ -25631,6 +25649,10 @@ final class Bindings{
 						return false;
 					}
 					string decide(){
+						if(d.integer){
+							auto mv=d.climb?" (mv := (n"~to!string(nodes[d.minus].data)~".eval ξ))":"";
+							return "(Phase."~d.kind~" (sv := (n"~to!string(nodes[d.start].data)~".eval ξ))"~mv~" (kv := (n"~to!string(nodes[d.literal].data)~".eval ξ)) rfl"~(d.climb?" rfl":"")~" rfl (of_decide_eq_true rfl) hx)";
+						}
 						auto k=d.literal==uint.max?"":"(k := (n"~to!string(nodes[d.literal].data)~".eval ξ)) ";
 						if(d.kind=="lt_zero"||d.kind=="ge_zero") return "(Phase."~d.kind~" "~k~"rfl)";
 						if(d.kind=="zero_off"||d.kind=="nonzero_on") return "(Phase."~d.kind~" (L := 0) hx)";
