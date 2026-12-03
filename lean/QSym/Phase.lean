@@ -154,6 +154,16 @@ theorem lt_zero {k : Option ℕ} {x : ℕ} (hk : k = some 0) : Functions.ltN.app
 theorem ge_zero {k : Option ℕ} {x : ℕ} (hk : k = some 0) : Functions.leN.apply k (some x) = some true := by
   subst hk; simp [Function2.apply, Functions.leN]
 
+/-- Above L ≥ K-1 the base test n < K of a recursion of order K fails, and so
+does n ≤ J for J ≤ L. -/
+theorem lt_off {k : Option ℕ} {K L x : ℕ} (hk : k = some K) (hK : K ≤ L + 1) (hx : L < x) :
+    Functions.ltN.apply (some x) k = some false := by
+  subst hk; simp [Function2.apply, Functions.ltN]; omega
+
+theorem le_off {k : Option ℕ} {J L x : ℕ} (hk : k = some J) (hJ : J ≤ L) (hx : L < x) :
+    Functions.leN.apply (some x) k = some false := by
+  subst hk; simp [Function2.apply, Functions.leN]; omega
+
 theorem nonzero_on {L x : ℕ} (hx : L < x) : Functions.nonzeroZ.apply (Functions.castNZ.apply (some x)) = some true := by
   have h : x ≠ 0 := by omega
   simp [Function1.apply, Functions.nonzeroZ, Functions.castNZ, h]
@@ -311,6 +321,8 @@ theorem weakened {Γ : List Binding.Ty} {s b c τ : Binding.Ty} (e : Binding.Exp
 #qsym_check_axioms lt_zero
 #qsym_check_axioms ge_zero
 #qsym_check_axioms nonzero_on
+#qsym_check_axioms lt_off
+#qsym_check_axioms le_off
 #qsym_check_axioms leZ_low
 #qsym_check_axioms leZ_high
 #qsym_check_axioms ltZ_low
