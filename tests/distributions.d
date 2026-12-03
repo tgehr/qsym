@@ -2029,6 +2029,10 @@ private Case[] cases(){
 	Case("PiecesNested","λ(t:ℝ).∫dx ([x≤0]*exp(x)+[0≤x]*[x≤t]*exp(-x))*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(-exp(-t)+1)+1"),
 	Case("PiecesGrowing","∫dx ([x≤0]*exp(x)+[0≤x]*exp(x))*λ[x]","ℝ"),
 	Case("PiecesWhole","∫dx ([x≤0]*exp(x)+exp(-x^2))*λ[x]","ℝ","sqrt(π)+1"),
+	Case("ManyPiecesLine","∫dx (exp(-(x-0)^2)+exp(-(x-1)^2)+exp(-(x-2)^2)+exp(-(x-3)^2)+exp(-(x-4)^2)+exp(-(x-5)^2)+exp(-(x-6)^2)+exp(-(x-7)^2)+exp(-(x-8)^2)+exp(-(x-9)^2)+exp(-(x-10)^2)+exp(-(x-11)^2)+exp(-(x-12)^2)+exp(-(x-13)^2)+exp(-(x-14)^2)+exp(-(x-15)^2)+exp(-(x-16)^2))·λ[x]","ℝ","17·sqrt(π)"),
+	Case("ManyPiecesBetween","∫dx [0≤x≤1]·(exp(1·x)+exp(2·x)+exp(3·x)+exp(4·x)+exp(5·x)+exp(6·x)+exp(7·x)+exp(8·x)+exp(9·x)+exp(10·x)+exp(11·x)+exp(12·x)+exp(13·x)+exp(14·x)+exp(15·x)+exp(16·x)+exp(17·x)+exp(18·x)+exp(19·x)+exp(20·x))·λ[x]","ℝ","e+1/2·exp(2)+1/3·exp(3)+1/4·exp(4)+1/5·exp(5)+1/6·exp(6)+1/7·exp(7)+1/8·exp(8)+1/9·exp(9)+1/10·exp(10)+1/11·exp(11)+1/12·exp(12)+1/13·exp(13)+1/14·exp(14)+1/15·exp(15)+1/16·exp(16)+1/17·exp(17)+1/18·exp(18)+1/19·exp(19)+1/20·exp(20)-55835135/15519504"),
+	Case("ManyPiecesAbove","∫dx [0≤x]·(exp(-0·x-x)+exp(-1·x-x)+exp(-2·x-x)+exp(-3·x-x)+exp(-4·x-x)+exp(-5·x-x)+exp(-6·x-x)+exp(-7·x-x)+exp(-8·x-x)+exp(-9·x-x)+exp(-10·x-x)+exp(-11·x-x)+exp(-12·x-x)+exp(-13·x-x)+exp(-14·x-x)+exp(-15·x-x)+exp(-16·x-x)+exp(-17·x-x)+exp(-18·x-x)+exp(-19·x-x))·λ[x]","ℝ","55835135/15519504"),
+	Case("ManyPiecesMixture","∫dx (1/153·exp(-1/2·x^2+0·x-0/2)+2/153·exp(-1/2·x^2+1·x-1/2)+3/153·exp(-1/2·x^2+2·x-4/2)+4/153·exp(-1/2·x^2+3·x-9/2)+5/153·exp(-1/2·x^2+4·x-16/2)+6/153·exp(-1/2·x^2+5·x-25/2)+7/153·exp(-1/2·x^2+6·x-36/2)+8/153·exp(-1/2·x^2+7·x-49/2)+9/153·exp(-1/2·x^2+8·x-64/2)+10/153·exp(-1/2·x^2+9·x-81/2)+11/153·exp(-1/2·x^2+10·x-100/2)+12/153·exp(-1/2·x^2+11·x-121/2)+13/153·exp(-1/2·x^2+12·x-144/2)+14/153·exp(-1/2·x^2+13·x-169/2)+15/153·exp(-1/2·x^2+14·x-196/2)+16/153·exp(-1/2·x^2+15·x-225/2)+17/153·exp(-1/2·x^2+16·x-256/2))·λ[x]","ℝ","sqrt(2·π)"),
 	Case("Fronted","∫dx ([0≤x]*[x≤1]+[0<d]*[0≤x]*[x≤2])*λ[x]","ℝ","[0<d]·2+1"),
 	Case("FrontedBoth","∫dx ([0<d]*[0≤x]*[x≤1]+[d≤0]*[0≤x]*[x≤2])*λ[x]","ℝ","[0<d]+[d≤0]·2"),
 	Case("FrontedWeights","∫dx ([0≤x]*[x≤1]*x+[0<d]*[0≤x]*[x≤2]*x^2)*λ[x]","ℝ","[0<d]·(8/3)+1/2"),
@@ -2239,7 +2243,6 @@ private Case[] cases(){
 	Case("GaussianSymbolicPrefactorTilted","∫dx (c*x^2+d)*exp(-x^2+b*x)*λ[x]","ℝ","(c·(1/4)·b^2+c·(1/2)+d)·sqrt(π)·exp(1/4·b^2)"),
 	Case("GaussianSymbolicPrefactorScaled","∫dx (x-m)^2*exp(-(x-n)^2)*a*λ[x]","ℝ","a·(m^2-2·m·n+n^2+1/2)·sqrt(π)"),
 	Case("GaussianSymbolicPrefactorProduct","∫dx (x*(x-a)+b)*exp(-x^2)*λ[x]","ℝ","(b+1/2)·sqrt(π)"),
-	Case("GaussianSymbolicPrefactorDegree","∫dx (x-m)^17*exp(-x^2)*λ[x]","ℝ"),
 	Case("StrictGuardGaussian","∫dx exp(-(x-1/a)^2)*λ[x]*x","ℝ","guard(a≠0,a⁻¹·sqrt(π))"),
 	Case("StrictGuardTwo","∫dx x*λ[x]*exp(-(x-1/a)^2)*exp(-x^2+1/b)","ℝ","guard(b≠0∧a≠0,a⁻¹·(1/2)·sqrt(1/2·π)·exp(b⁻¹-(a^2)⁻¹·(1/2)))"),
 	Case("StrictGuardSquare","∫dx (x*exp(-x^2+1/b))^2*λ[x]","ℝ","guard(b≠0,1/4·sqrt(1/2·π)·exp(2·b⁻¹))"),
@@ -8872,12 +8875,10 @@ private void run(string directory){
 		// moments of the polynomial are a polynomial in the linear coefficient,
 		// a sum of its monomials. So may the coefficients of a polynomial in
 		// front: the integral is linear in them, and each meets the moments of
-		// its power. Other exponents and a polynomial of too high a degree keep
-		// their integral.
+		// its power. Other exponents keep their integral.
 		if(c.name.indexOf("Gaussian")==0){
 			bool symbolic=c.name.indexOf("GaussianSymbolic")==0,prefactor=c.name.indexOf("GaussianSymbolicPrefactor")==0;
-			bool retained=c.name=="GaussianGrowing"||c.name=="GaussianQuartic"||
-				c.name=="GaussianSymbolicLinear"||c.name=="GaussianSymbolicPrefactorDegree";
+			bool retained=c.name=="GaussianGrowing"||c.name=="GaussianQuartic"||c.name=="GaussianSymbolicLinear";
 			auto scaled=c.name=="GaussianNormal"||c.name=="GaussianVariance"||c.name=="GaussianMean"||c.name=="GaussianCentral"||c.name=="GaussianScaled"||c.name=="GaussianPartialScale"||
 				c.name=="GaussianSymbolicNested";
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_gaussian")>=0)!=retained,c.name~" Gaussian certificate");
@@ -9066,6 +9067,15 @@ private void run(string directory){
 			enforce(has("DensityProgram.presentation_mass_direct")==among("Quotient","Rate","Below"),c.name~" rate that is a term, or a quotient");
 			if(c.name=="BesideQuotient") enforce(has("DensityProgram.observed_piece "),c.name~" observation by itself");
 			if(c.name=="BesideFronted") enforce(has("DensityProgram.mass_guard"),c.name~" condition in front of the rest");
+		}
+		// Such a sum has as many summands as it has: seventeen Gaussians on
+		// the line, twenty exponentials between two bounds and above one, and
+		// a mixture of seventeen.
+		if(c.name.indexOf("ManyPieces")==0){
+			import std.string:count;
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0,c.name~" sum of observations");
+			enforce(certificate.count("Distribution.StepSource.Piece.add ")>=16,c.name~" more than sixteen summands");
 		}
 		// A sum of observations between bounds, each with bounds of its own:
 		// every summand is integrable or missing somewhere, so the observation

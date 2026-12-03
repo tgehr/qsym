@@ -15909,11 +15909,11 @@ final class Bindings{
 			// below its casts: that is the sum of the casts of the summands.
 			auto lifted=liftCasts(solution.from[0],null); auto whole=lifted.id!=uint.max?lifted.id:solution.from[0];
 			size_t count;
-			bool admissible(uint id,uint depth){
-				if(observed(id)){ ++count; return count<=16; }
-				return depth<16&&sum(id)&&admissible(nodes[id].a,depth+1)&&admissible(nodes[id].b,depth+1);
+			bool admissible(uint id){
+				if(observed(id)){ ++count; return true; }
+				return sum(id)&&admissible(nodes[id].a)&&admissible(nodes[id].b);
 			}
-			if(!sum(whole)||!admissible(whole,0)||count<2) return BoundTerm.init;
+			if(!sum(whole)||!admissible(whole)||count<2) return BoundTerm.init;
 			IntegralSolution[] pieces; BoundTerm[] guards,values,domains; uint[] leaves;
 			BoundTerm build(uint id){
 				if(observed(id)){
