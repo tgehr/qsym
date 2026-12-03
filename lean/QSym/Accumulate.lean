@@ -355,7 +355,133 @@ def skip3 {b c d a : Binding.Ty} (v : Binding.Var Γ a) : Binding.Var (b :: c ::
 
 end Moves
 
+section Affine
+variable {α S R : Type} [CommSemiring S]
+
+/-- A countdown whose update is affine in the accumulator, with coefficients
+that read the counter: `f(0, s) = B(s)` and `f(n+1, s) = f(n, a(n+1)·s+b(n+1))`.
+Its value at `(n, s)` is the base row at `A(n)·s+D(n)`, for the product
+`A(n) = A(n-1)·a(n)` from `A(0) = 1` and the sum `D(n) = D(n-1)+A(n-1)·b(n)`
+from `D(0) = 0`, which recursions on one index count up to. -/
+theorem countdown_at (p : Recursion.Program α R R) (mk : ℕ → S → α) (add mul : Option S → Option S → Option S)
+    (ha : add = Value.add) (hm : mul = Value.mul) (B : S → Option R) (W : ℕ → S → Option S)
+    (a b A D : ℕ → Option S)
+    (h0 : ∀ g s, p.eval g (mk 0 s) = B s)
+    (hs : ∀ g n s, p.eval g (mk (n+1) s) = (W (n+1) s).bind (fun w => g (mk n w)))
+    (hW : ∀ k s, W k s = add (mul (a k) (some s)) (b k))
+    (hA0 : A 0 = some 1) (hAs : ∀ n, A (n+1) = mul (A n) (a (n+1)))
+    (hD0 : D 0 = some 0) (hDs : ∀ n, D (n+1) = add (D n) (mul (A n) (b (n+1)))) (n : ℕ) :
+    ∀ s, FixedPoint.value p.functional (mk n s) = (add (mul (A n) (some s)) (D n)).bind B := by
+  subst ha hm
+  induction n with
+  | zero =>
+    intro s
+    rw [Recursion.value_unfold, h0, hA0, hD0]
+    simp [Value.add, Value.mul]
+  | succ n ih =>
+    intro s
+    rw [Recursion.value_unfold, hs, hW, hAs, hDs]
+    have h : (fun w => FixedPoint.value p.functional (mk n w)) = fun w => (Value.add (Value.mul (A n) (some w)) (D n)).bind B :=
+      funext ih
+    rw [h]
+    cases a (n+1) <;> cases b (n+1) <;> cases A n <;> cases D n <;> simp [Value.add, Value.mul]
+    congr 1
+    ring
+
+theorem countdown (p : Recursion.Program α R R) (mk : ℕ → S → α) (cnt : α → ℕ) (acc : α → S)
+    (hmk : ∀ x, mk (cnt x) (acc x) = x) (add mul : Option S → Option S → Option S)
+    (ha : add = Value.add) (hm : mul = Value.mul) (B : S → Option R) (W : ℕ → S → Option S)
+    (a b A D : ℕ → Option S)
+    (h0 : ∀ g s, p.eval g (mk 0 s) = B s)
+    (hs : ∀ g n s, p.eval g (mk (n+1) s) = (W (n+1) s).bind (fun w => g (mk n w)))
+    (hW : ∀ k s, W k s = add (mul (a k) (some s)) (b k))
+    (hA0 : A 0 = some 1) (hAs : ∀ n, A (n+1) = mul (A n) (a (n+1)))
+    (hD0 : D 0 = some 0) (hDs : ∀ n, D (n+1) = add (D n) (mul (A n) (b (n+1)))) :
+    FixedPoint.value p.functional = fun x => (add (mul (A (cnt x)) (some (acc x))) (D (cnt x))).bind B := by
+  funext x
+  calc FixedPoint.value p.functional x = FixedPoint.value p.functional (mk (cnt x) (acc x)) := by rw [hmk x]
+    _ = _ := countdown_at p mk add mul ha hm B W a b A D h0 hs hW hA0 hAs hD0 hDs (cnt x) (acc x)
+
+/-- The affine form of an update in its accumulator `s`, term by term. -/
+theorem affine_read (add mul : Option S → Option S → Option S) (ha : add = Value.add) (hm : mul = Value.mul)
+    (one zero : Option S) (h1 : one = some 1) (h0 : zero = some 0) (s : S) :
+    some s = add (mul one (some s)) zero := by
+  subst ha hm h1 h0; simp [Value.add, Value.mul]
+
+theorem affine_const (add mul : Option S → Option S → Option S) (ha : add = Value.add) (hm : mul = Value.mul)
+    (zero : Option S) (h0 : zero = some 0) (s : S) (e : Option S) :
+    e = add (mul zero (some s)) e := by
+  subst ha hm h0; cases e <;> simp [Value.add, Value.mul]
+
+theorem affine_add (add mul : Option S → Option S → Option S) (ha : add = Value.add) (hm : mul = Value.mul)
+    {s : S} {u v a b c d : Option S}
+    (hu : u = add (mul a (some s)) b) (hv : v = add (mul c (some s)) d) :
+    add u v = add (mul (add a c) (some s)) (add b d) := by
+  subst ha hm hu hv
+  cases a <;> cases b <;> cases c <;> cases d <;> simp [Value.add, Value.mul]
+  ring
+
+theorem affine_mul_left (add mul : Option S → Option S → Option S) (ha : add = Value.add) (hm : mul = Value.mul)
+    {s : S} {u a b : Option S} (e : Option S) (hu : u = add (mul a (some s)) b) :
+    mul e u = add (mul (mul e a) (some s)) (mul e b) := by
+  subst ha hm hu
+  cases e <;> cases a <;> cases b <;> simp [Value.add, Value.mul]
+  ring
+
+theorem affine_mul_right (add mul : Option S → Option S → Option S) (ha : add = Value.add) (hm : mul = Value.mul)
+    {s : S} {u a b : Option S} (e : Option S) (hu : u = add (mul a (some s)) b) :
+    mul u e = add (mul (mul a e) (some s)) (mul b e) := by
+  subst ha hm hu
+  cases e <;> cases a <;> cases b <;> simp [Value.add, Value.mul]
+  ring
+
+theorem affine_mask (add mul : Option S → Option S → Option S) (ha : add = Value.add) (hm : mul = Value.mul)
+    {s : S} {u a b : Option S} (q : Option Bool) (hu : u = add (mul a (some s)) b) :
+    Value.mask q u = add (mul (Value.mask q a) (some s)) (Value.mask q b) := by
+  subst ha hm hu
+  cases q with
+  | none => simp [Value.mask, Value.add]
+  | some q => cases q <;> cases a <;> cases b <;> simp [Value.mask, Value.add, Value.mul]
+
+end Affine
+
+/-- An application of a function and an argument that are defined. -/
+theorem app_some {Γ : List Binding.Ty} {a b : Binding.Ty} (f : Binding.Expr Γ (.arrow a b)) (x : Binding.Expr Γ a)
+    (ξ : QSym.Env) (ρ : Binding.Env Γ) {fv : a.denote → Option b.denote} {xv : a.denote}
+    (hf : f.eval ξ ρ = some fv) (hx : x.eval ξ ρ = some xv) : (Binding.Expr.app f x).eval ξ ρ = fv xv := by
+  simp [Binding.Expr.eval, hf, hx]
+
+/-- A coefficient of the update, which reads the counter and not the
+accumulator, in the context of the sum, past its function and the product. -/
+def base2Subst {Γ : List Binding.Ty} {s g h : Binding.Ty} : Binding.Substitution (s :: Γ) (s :: g :: h :: Γ)
+  | _, .here => .var .here
+  | _, .there v => .var (.there (.there (.there v)))
+
+theorem base2_moved {Γ : List Binding.Ty} {s g h τ : Binding.Ty} (e : Binding.Expr (s :: Γ) τ) (ξ : QSym.Env)
+    (x : Option s.denote) (gv : Option g.denote) (hv : Option h.denote) (ρ : Binding.Env Γ) :
+    (e.subst base2Subst).eval ξ (Binding.Env.cons x (Binding.Env.cons gv (Binding.Env.cons hv ρ))) =
+      e.eval ξ (Binding.Env.cons x ρ) := by
+  rw [Binding.Expr.eval_subst]
+  congr 1
+  funext τ v
+  cases v with
+  | here => rfl
+  | there v => rfl
+
+/-- The rational zero. -/
+theorem zeroQ : some ((0) / (1) : ℚ) = some (0 : ℚ) := by simp
+
 #qsym_check_axioms solve
+#qsym_check_axioms countdown
+#qsym_check_axioms affine_read
+#qsym_check_axioms affine_const
+#qsym_check_axioms affine_add
+#qsym_check_axioms affine_mul_left
+#qsym_check_axioms affine_mul_right
+#qsym_check_axioms affine_mask
+#qsym_check_axioms app_some
+#qsym_check_axioms base2_moved
+#qsym_check_axioms zeroQ
 #qsym_check_axioms ascend
 #qsym_check_axioms climb
 #qsym_check_axioms select_none

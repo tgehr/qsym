@@ -180,6 +180,27 @@ private Case[] cases(){
 		Case("AscendingFree","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)*3))","λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·((get(p,1))·3^(n sub (get(p,0))))+[n≤(get(p,0))]·(get(p,1))"),
 		Case("AscendingParameter","λ(m:ℕ).λ(c:ℝ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,c*get(p,1))))((0,1))","λ(m:ℕ). λ(c:ℝ). [m≠0]·([m≤1]·c+[2≤m]·(c·c^(m sub 1)))+[m=0]"),
 		Case("AscendingAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥4 then get(p,1) else f((get(p,0)+1,get(p,1)*2+get(p,0))))((0,1))","27"),
+		// A countdown whose update reads the counter and is affine in the
+		// accumulator, U = α(c)·a+β(c), is the base row at counter zero and the
+		// accumulator A(c)·a+D(c), for the product A(n) = A(n-1)·α(n) and the
+		// sum D(n) = D(n-1)+A(n-1)·β(n), recursions on one index.
+		Case("DescendingFactorial","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))·tgamma((get(p,0))+1)"),
+		Case("DescendingSum","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))·(1/2·(get(p,0))+1/2)"),
+		Case("DescendingSquares","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,0)*get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))·((get(p,0))·(1/3·(get(p,0))+1/2)+1/6)"),
+		Case("DescendingPowers","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2^get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))+2·2^(get(p,0))-2"),
+		Case("DescendingShifted","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*(get(p,0)+1)))","λ(p:ℕ×ℝ). (get(p,1))·((get(p,0))+1)·tgamma((get(p,0))+1)"),
+		Case("DescendingAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+((get(p,0))-1)·2^(get(p,0))+1"),
+		Case("DescendingNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","λ(p:ℕ^2). floorN(tgamma((get(p,0))+1))·(get(p,1))"),
+		Case("DescendingInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-get(p,0)))","λ(p:ℕ×ℤ). (get(p,1))+floor((get(p,0))·(-1/2·(get(p,0))-1/2))"),
+		Case("DescendingRational","μ(f:ℕ×ℚ→ℚ).λ(p:ℕ×ℚ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,0)))","λ(p:ℕ×ℚ). (get(p,1))+(1/2·(get(p,0))+1/2)·(get(p,0))"),
+		Case("DescendingComplex","μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,ⅈ*get(p,1)+get(p,0)))","λ(p:ℕ×ℂ). (get(p,1))·ⅈ^(get(p,0))+(-(1/2+1/2·ⅈ)·(get(p,0))-1/2·ⅈ)·ⅈ^(get(p,0))+1/2·ⅈ"),
+		Case("DescendingStepTest","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≠0 then f((get(p,0) sub 1,get(p,1)+get(p,0))) else get(p,1)","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))·(1/2·(get(p,0))+1/2)"),
+		Case("DescendingBaseRow","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then 2*get(p,1)+1 else f((get(p,0) sub 1,get(p,1)*get(p,0)))","λ(p:ℕ×ℝ). 2·(get(p,1))·tgamma((get(p,0))+1)+1"),
+		Case("DescendingParameter","λ(x:ℝ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,x*get(p,1)+get(p,0)))","λ(x:ℝ). λ(p:ℕ×ℝ). (get(p,1))·x^(get(p,0))+[x≠1]·(((-x·(x-1)⁻¹+1)·(x-1)⁻¹+(x-1)⁻¹·(get(p,0)))·x^(get(p,0))-(-x·(x-1)⁻¹+1)·(x-1)⁻¹)+[x=1]·((get(p,0))·(1/2·(get(p,0))+1/2))"),
+		Case("DescendingMaskForce","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+(if get(p,0)>2 then 1 else 0)))","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+4·2^floorN((get(p,0))-2)-4"),
+		Case("DescendingHarmonic","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","λ(p:{p:ℕ×ℝ | defined(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))}). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
+		Case("DescendingApplied","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((n,1))","λ(n:ℕ). tgamma(n+1)"),
+		Case("DescendingAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((5,1))","120"),
 		// A parameter that the forcing reads is opened as a scalar: the sum
 		// that the solved recursion leaves reads it in turn.
 		Case("LinearParameterForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n*f(n sub 1)+c","λ(c:ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(c·tgamma(x+2)⁻¹))·tgamma(n+1)"),
@@ -465,6 +486,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
 		if(c.name.indexOf("Accumulator")==0) enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
+		if(c.name.indexOf("Descending")==0&&c.name!="DescendingAtPoint") enforce(proof.indexOf("Accumulate.countdown")>=0,c.name~" missing countdown proof");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
