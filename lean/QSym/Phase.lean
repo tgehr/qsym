@@ -228,6 +228,43 @@ theorem ltZ_climb_right_high (hs : sv = some s) (hm : mv = some (-1)) (hk : kv =
   simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
 end
 
+/-! Thresholds of the index on ℤ that every index of the step passes or
+fails: the low phase is empty, and from x = 1 on the test has its value
+above it. -/
+
+section
+variable {sv mv kv : Option ℤ} {s k : ℤ} {x : ℕ}
+
+theorem leZ_above (hs : sv = some s) (hk : kv = some k) (hL : k - s < 1) (hx : 0 < x) :
+    Functions.leZ.apply (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) kv = some false := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.castNZ]; omega
+theorem ltZ_above (hs : sv = some s) (hk : kv = some k) (hL : k - s - 1 < 1) (hx : 0 < x) :
+    Functions.ltZ.apply (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) kv = some false := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.castNZ]; omega
+theorem leZ_lower_above (hs : sv = some s) (hk : kv = some k) (hL : k - s - 1 < 1) (hx : 0 < x) :
+    Functions.leZ.apply kv (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) = some true := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.castNZ]; omega
+theorem ltZ_lower_above (hs : sv = some s) (hk : kv = some k) (hL : k - s < 1) (hx : 0 < x) :
+    Functions.ltZ.apply kv (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) = some true := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.castNZ]; omega
+theorem leZ_climb_above (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k - 1 < 1) (hx : 0 < x) :
+    Functions.leZ.apply (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) kv = some true := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem ltZ_climb_above (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k < 1) (hx : 0 < x) :
+    Functions.ltZ.apply (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) kv = some true := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem leZ_climb_right_above (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k < 1) (hx : 0 < x) :
+    Functions.leZ.apply kv (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) = some false := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem ltZ_climb_right_above (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k - 1 < 1) (hx : 0 < x) :
+    Functions.ltZ.apply kv (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) = some false := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+end
+
 /-! The rows of r read the leaves of the recursion one binder further in,
 under the values of q. -/
 
@@ -290,5 +327,13 @@ theorem weakened {Γ : List Binding.Ty} {s b c τ : Binding.Ty} (e : Binding.Exp
 #qsym_check_axioms leZ_climb_right_high
 #qsym_check_axioms ltZ_climb_right_low
 #qsym_check_axioms ltZ_climb_right_high
+#qsym_check_axioms leZ_above
+#qsym_check_axioms ltZ_above
+#qsym_check_axioms leZ_lower_above
+#qsym_check_axioms ltZ_lower_above
+#qsym_check_axioms leZ_climb_above
+#qsym_check_axioms ltZ_climb_above
+#qsym_check_axioms leZ_climb_right_above
+#qsym_check_axioms ltZ_climb_right_above
 
 end QSym.Phase
