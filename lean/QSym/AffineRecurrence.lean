@@ -184,4 +184,11 @@ theorem mulZ : Functions.mulZ.apply = @Value.mul ℤ _ := by funext x y; cases x
 theorem addQ : Functions.addQ.apply = @Value.add ℚ _ := by funext x y; cases x <;> cases y <;> simp [Function2.apply, Functions.addQ, Value.add]
 theorem mulQ : Functions.mulQ.apply = @Value.mul ℚ _ := by funext x y; cases x <;> cases y <;> simp [Function2.apply, Functions.mulQ, Value.mul]
 
+theorem oneQ : some ((1) / (1) : ℚ) = some (1 : ℚ) := by simp
+
+/-- A linear step in ℚ, through the sums and products of the rationals. -/
+theorem linearQ (a b c : Option ℚ) :
+    Functions.addQ.apply (Functions.mulQ.apply a b) c = Value.add (Value.mul a b) c := by
+  rw [addQ, mulQ]
+
 end QSym.AffineRecurrence

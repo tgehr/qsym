@@ -33,7 +33,8 @@ private Case[] cases(){ return [
  Case("ZeroRootTransient","get(((0,1),(0,0))^n@(0,1),0)","ℕ","",11),
  Case("SquarePower","n^2","ℕ","",0),
  Case("SymbolicReal","a*n*n+b^n","ℝ","a:ℝ,b:ℝ"),
- Case("Reciprocal","1/(n+1)","ℚ","",-1,2,0,false),
+ // A forcing that no C-finite model reads: the linear solver leaves its sum.
+ Case("Reciprocal","1/(n+1)","ℚ","",-1,2,0,true),
  Case("TwoSeeds","3*n*n","ℕ","",8,4,0,true,"n≤1","n","",2,1),
  Case("ThreeSeeds","n*n","ℤ","",0,-2,4,true,"n<3","n+4","",3,1),
  Case("GeometricPrefix","3^n","ℕ","",2,2,5,true,"n<3","5","",3),
@@ -107,7 +108,8 @@ int main(string[] args){
   enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==c.solved,c.name~" eligibility");
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
-  if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
+  else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
   if(c.oracle>=0){
    long expected=c.seed;
