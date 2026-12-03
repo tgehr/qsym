@@ -129,6 +129,35 @@ theorem gt_high (hk : k = some L) (hx : L < x) : Functions.ltN.apply k (some x) 
   subst hk; simp [Function2.apply, Functions.ltN, hx]
 end
 
+/-! A choice in the step that its test decides above zero: the step is off at
+zero, so the row that the choice takes above zero is the row there. -/
+
+theorem step_rows {γ : Type} {P : Recursion.Program ℕ β Bool} {A A' B : Recursion.Program ℕ β γ}
+    {g : ℕ → Option β} {x : ℕ} (h : P.eval g x = some true → A.eval g x = A'.eval g x) :
+    (Recursion.Program.branch P A B).eval g x = (Recursion.Program.branch P A' B).eval g x := by
+  simp only [Recursion.Program.eval]
+  cases hp : P.eval g x with
+  | none => rfl
+  | some b => cases b with
+    | false => rfl
+    | true => simp [h hp]
+
+theorem pos_of_step {x : ℕ}
+    (h : Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some x)))) = some true) : 0 < x := by
+  rcases Nat.eq_zero_or_pos x with hx | hx
+  · subst hx; simp [Value.not, Function1.apply, Functions.nonzeroZ, Functions.castNZ] at h
+  · exact hx
+
+theorem lt_zero {k : Option ℕ} {x : ℕ} (hk : k = some 0) : Functions.ltN.apply (some x) k = some false := by
+  subst hk; simp [Function2.apply, Functions.ltN]
+
+theorem ge_zero {k : Option ℕ} {x : ℕ} (hk : k = some 0) : Functions.leN.apply k (some x) = some true := by
+  subst hk; simp [Function2.apply, Functions.leN]
+
+theorem nonzero_on {L x : ℕ} (hx : L < x) : Functions.nonzeroZ.apply (Functions.castNZ.apply (some x)) = some true := by
+  have h : x ≠ 0 := by omega
+  simp [Function1.apply, Functions.nonzeroZ, Functions.castNZ, h]
+
 /-! Thresholds of the index `s + x` on ℤ of a countdown read on ℕ. -/
 
 section
@@ -240,6 +269,11 @@ theorem weakened {Γ : List Binding.Ty} {s b c τ : Binding.Ty} (e : Binding.Exp
 #qsym_check_axioms gt_low
 #qsym_check_axioms gt_high
 #qsym_check_axioms weakened
+#qsym_check_axioms step_rows
+#qsym_check_axioms pos_of_step
+#qsym_check_axioms lt_zero
+#qsym_check_axioms ge_zero
+#qsym_check_axioms nonzero_on
 #qsym_check_axioms leZ_low
 #qsym_check_axioms leZ_high
 #qsym_check_axioms ltZ_low
