@@ -21,11 +21,18 @@ private Case[] cases(){ return [
 	Case("NaturalDirectSum","λ(n:ℕ).((0,1,0,0),(1,1,0,0),(0,0,1,1),(0,0,0,1))^n@(0,1,0,1)","","",true),
 	Case("FreeExponent","((0,1),(1,1))^n@(0,1)","","n:ℕ",true),
 	Case("ZeroEigenvalue","λ(n:ℕ).((0,1),(0,2))^n@(3,4)","","",true),
+	// A real matrix with complex roots is the real part of its lift to ℂ.
+	Case("RealRotation","λ(n:ℕ).(((0:ℝ),-1),(1,0))^n@(1,0)","","",true),
+	Case("RealBlock","λ(n:ℕ).(((0:ℝ),1,0),(-1,1,0),(0,0,1))^n@(0,1,1)","","",true),
+	Case("RealRecurrence","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)-f(n sub 2)","","",true),
+	Case("RealDamped","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1 else 2*f(n sub 1)-2*f(n sub 2)","","",true),
 	Case("NaturalZero","((0,1),(1,1))^0@(0,1)","(0,1)"),
 	Case("NaturalOne","((0,1),(1,1))^1@(0,1)","(1,1)"),
 	Case("NaturalTen","((0,1),(1,1))^10@(0,1)","(55,89)"),
 	Case("IntegerRotationFive","(((0:ℤ),-1),(1,0))^5@(1,0)","((0:ℤ),(1:ℤ))"),
 	Case("NaturalRecurrenceTen","(μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2))(10)","55"),
+	Case("RealRotationFive","(((0:ℝ),-1),(1,0))^5@(1,0)","((0:ℝ),(1:ℝ))"),
+	Case("RealRecurrenceSeven","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)-f(n sub 2))(7)","1"),
 	Case("UndefinedExponent","defined((λ(n:ℕ).((0,1),(1,1))^n@(0,1))(0 sub 1))","false"),
 	Case("NaturalFloorZero","floorN(0)","0"),
 	Case("NaturalFloorPositive","floorN(7/2)","3"),
@@ -60,9 +67,10 @@ int main(string[] args){
 		"λ(n:ℕ).((0,1),(1,1))^(n sub 1)@(0,1)",
 		"λ(n:ℕ).((0,1),(1,1))^n@(a,b)",
 		"λ(n:ℕ).(((0:ℤ),-1),(1,0))^n@(i,j)",
-		"λ(n:ℕ).((0,1,0),(0,0,1),(1,1,1))^n@(0,1,2)"]){
-		auto owner=Session.open(); FunctionSyntax s; s.declare("a:ℕ,b:ℕ,i:ℤ,j:ℤ"); auto r=s.run(owner.arena,source,[],Options(DensityMode.preserve,true));
+		"λ(n:ℕ).((0,1,0),(0,0,1),(1,1,1))^n@(0,1,2)",
+		"λ(n:ℕ).((x,-1),(1,0))^n@(1,(0:ℝ))"]){
+		auto owner=Session.open(); FunctionSyntax s; s.declare("a:ℕ,b:ℕ,i:ℤ,j:ℤ,x:ℝ"); auto r=s.run(owner.arena,source,[],Options(DensityMode.preserve,true));
 		enforce(!r.exhausted&&s.exportCertificate(owner.arena,r).indexOf("IntegerSpectra.lift")<0,"unsupported spectrum replaced: "~source);
 	}
-	writeln(cases().length," integer spectral certificates; 6 unsupported cases retained"); return 0;
+	writeln(cases().length," integer spectral certificates; 7 unsupported cases retained"); return 0;
 }
