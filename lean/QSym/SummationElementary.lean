@@ -468,6 +468,30 @@ theorem range_guard {A : Type} [AddCommMonoid A] [TopologicalSpace A] [T2Space A
           Value.or, Value.not, Function1.apply, Functions.nonzeroN,
           SummationAlgebra.finite_none_succ]
 
+/-- A guard x ≤ j on the index of a sum up to c - n, with c ≤ j + 1, holds on
+the range. -/
+theorem range_guard_distance {A : Type} [AddCommMonoid A] [TopologicalSpace A] [T2Space A]
+    (f : ℕ → Option A) (cv n jv : Option ℕ) (c j : ℕ) (hc : cv = some c) (hj : jv = some j) (hcj : c ≤ j + 1) :
+    Summation.rangeValue (some (fun i => Binding.guardValue (Functions.leN.apply (some i) jv) (f i)))
+        (Functions.subN.apply cv n) =
+      Summation.rangeValue (some f) (Functions.subN.apply cv n) := by
+  subst hc hj
+  cases n with
+  | none => rfl
+  | some n =>
+    by_cases hn : n ≤ c
+    · have hs : Functions.subN.apply (some c) (some n) = some (c - n) := by
+        simp [Function2.apply, Functions.subN, hn]
+      rw [hs]
+      simp only [Summation.rangeValue, Option.bind_some]
+      apply Summation.finite_congr
+      intro i hi
+      have hi' : i ≤ j := by simp [Finset.mem_range] at hi; omega
+      simp [Binding.guardValue, Function2.apply, Functions.leN, hi']
+    · have hs : Functions.subN.apply (some c) (some n) = none := by
+        simp [Function2.apply, Functions.subN, hn]
+      rw [hs]; rfl
+
 theorem range_re (f : ℕ → Option ℂ) (n : Option ℕ) :
     Summation.rangeValue (some (fun i => Functions.reC.apply (f i))) n =
       Functions.reC.apply (Summation.rangeValue (some f) n) := by
