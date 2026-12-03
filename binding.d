@@ -2645,12 +2645,15 @@ final class Bindings{
 			case BoundOp.variable:return q.data!=1;
 			case BoundOp.scalar:return true;
 			case BoundOp.apply:{
-				if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=1) return false;
+				// Another function that reads neither the index nor the recursive
+				// function, as another recursion, at an argument that shifts.
+				if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=1) return !depends(at(q.a),0)&&!depends(at(q.a),1)&&shiftableBody(q.b);
 				ulong k; return countdownArgument(q.b,k);
 			}
 			case BoundOp.primitive,BoundOp.conditional,BoundOp.guard,BoundOp.sequence:
 				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!shiftableBody(c)) return false;
 				return true;
+			case BoundOp.lambda,BoundOp.fixed:return !depends(at(id),0)&&!depends(at(id),1);
 			default:return false;
 		}
 	}
@@ -2840,12 +2843,23 @@ final class Bindings{
 		auto natural=ty.fields[0],start=arena.natural_(offset);
 		auto inner=push(outer,natural),fnScope=push(inner,type(fn)),target=push(fnScope,natural);
 		auto at_=primitive(arena.call(Builtin.addN,[start,start]),[variable(target,0),scalar(target,start)]);
+		// Terms that read neither the index nor the recursive function move
+		// as they are; the values of the variables are made on first use.
+		BoundTerm[] movedValues;
+		BoundTerm move(uint id){
+			if(!movedValues.length){ movedValues=[at_,variable(target,1)]; foreach(i;2..contexts[context(body).index].length) movedValues~=variable(target,cast(uint)i+1); }
+			return substitute(at(id),target,movedValues);
+		}
 		Table!(uint,uint) memo; bool failed;
 		BoundTerm visit(uint id){
 			auto old=memo.get(id,uint.max); if(old!=uint.max) return at(old);
 			auto q=nodes[id]; BoundTerm result; long d; bool strict; ulong bound;
+			// A term with binders that reads neither the index nor the recursive
+			// function, as another recursion, moves as it is.
+			bool binders=q.op==BoundOp.apply||q.op==BoundOp.lambda||q.op==BoundOp.fixed;
 			if(q.op==BoundOp.variable) result=q.data==0?at_:variable(target,q.data+1);
 			else if(q.op==BoundOp.scalar) result=scalar(target,arena.at(q.data));
+			else if(binders&&!depends(at(id),0)&&!depends(at(id),1)) result=move(id);
 			else if(q.op==BoundOp.primitive&&recurrenceIndex(id)){
 				// The cast of the index reads as the cast of m plus c, the form
 				// in which the solvers take the index of the forcing.
@@ -2868,9 +2882,12 @@ final class Bindings{
 				auto rest=arena.call(Builtin.mulZ,[arena.number(Number(-1),Sort.integer),arena.number(Number(d-cast(long)offset),Sort.integer)]);
 				result=d==offset?cast_:primitive(arena.at(q.data),[cast_,scalar(target,rest)]);
 			}
-			else if(q.op==BoundOp.apply){
+			else if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1){
 				auto arg=nodes[q.b];
 				result=apply(variable(target,1),primitive(arena.at(arg.data),[variable(target,0),scalar(target,arena.at(nodes[arg.b].data))]));
+			}else if(q.op==BoundOp.apply&&!depends(at(q.a),0)&&!depends(at(q.a),1)){
+				// Another function, at the shifted argument.
+				result=apply(move(q.a),visit(q.b));
 			}else{
 				BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) children~=visit(c);
 				result=rebuild(at(id),target,children);
@@ -26464,6 +26481,10 @@ final class Bindings{
 				long d;
 				if(equalityOffset(s,d)&&d>=offset)
 					return d==offset?"(Recursion.shift_test_zero m "~c~" "~to!string(d)~" rfl)":"(Recursion.shift_test m "~c~" "~to!string(d)~" "~to!string(d-cast(long)offset)~" rfl)";
+				if(x.op==BoundOp.apply&&!depends(at(x.a),0)&&!depends(at(x.a),1)){
+					auto fty=leanType(types[nodes[x.a].type]),aty=leanType(types[nodes[x.b].type]);
+					return "(congrArg₂ (fun (u : Option ("~fty~" : Binding.Ty).denote) (w : Option ("~aty~" : Binding.Ty).denote) => u.bind (fun h => w.bind h)) rfl "~shiftProof(x.b,y.b)~")";
+				}
 				if(x.op==BoundOp.apply){ ulong k; enforce(countdownArgument(x.b,k),"shifted call"); return "(Recursion.shift_sub_call m "~c~" "~to!string(k)~" g)"; }
 				if(x.op==BoundOp.conditional) return "(Binding.conditional_congr "~shiftProof(x.a,y.a)~" "~shiftProof(x.b,y.b)~" "~shiftProof(x.c,y.c)~")";
 				auto op=x.op==BoundOp.sequence?"(fun (u : Option ("~leanType(types[nodes[x.a].type])~" : Binding.Ty).denote) (w : Option ("~
