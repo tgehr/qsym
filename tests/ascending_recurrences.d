@@ -68,6 +68,12 @@ private Case[] cases(){
 	Case("BeyondAbove","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else (if 12≤n then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,constant(2))),
 	Case("BeyondStrict","μ(f:ℕ→ℝ).λ(n:ℕ).if n>9 then 1 else (if 12<n then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,constant(2))),
 	Case("PiecewiseClimb","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)+(if n<3 then 1 else 2)","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(n<3?1:2))),
+	// A forcing that reads the state sums up to the distance, where the guard
+	// of the subtraction that the summand reads holds.
+	Case("DistanceForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else 2*f(n+1)+n","ℝ",10,(n)=>constant(1),(n,v)=>add(mul(v,constant(2)),constant(cast(long)n))),
+	Case("DistanceSum","μ(f:ℕ→ℝ).λ(n:ℕ).if 10≤n then 1 else 3+(f(n+1)+n)","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(3+cast(long)n))),
+	Case("DistanceRational","μ(f:ℕ→ℚ).λ(n:ℕ).if 7≤n then 0 else f(n+1)+n","ℚ",7,(n)=>constant(0),(n,v)=>add(v,constant(cast(long)n))),
+	Case("DistancePower","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)+2^n","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(1L<<n))),
 ]; }
 private Fraction oracle(Case c,ulong n){
 	if(n>=c.ceiling) return c.terminal(n);
@@ -86,6 +92,7 @@ int main(string[] args){
 		enforce((proof.indexOf("Ascent.solve")>=0)==(c.closed&&c.reflected),c.name~" ascent proof");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("Beyond")==0||c.name.indexOf("Piecewise")==0)
 			enforce(proof.indexOf("_distance (sv := ")>=0||proof.indexOf("_beyond (sv := ")>=0,c.name~" missing test of the distance");
+		if(c.name.indexOf("Distance")==0) enforce(proof.indexOf("SummationElementary.range_guard_distance")>=0,c.name~" missing guard on the distance");
 		auto again=s.run(owner.arena,text);
 		enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
 		auto plainOwner=Session.open(); FunctionSyntax plain;
