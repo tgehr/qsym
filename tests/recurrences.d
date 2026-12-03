@@ -278,6 +278,10 @@ private Case[] cases(){
 		Case("DelayedPair","μ(f:ℕ→ℕ).λ(n:ℕ).if n<4 then n else f(n sub 1)+f(n sub 2)","λ(n:ℕ). floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n+[n=0]·-1)"),
 		Case("PeeledReversed","μ(f:ℕ→ℕ).λ(n:ℕ).if 3≤n then f(n sub 1)+2 else 1","λ(n:ℕ). [2≤n]·(2·(n sub 2)+1)+[n≤1]"),
 		Case("PeeledAbove","μ(f:ℕ→ℝ).λ(n:ℕ).if n>2 then f(n sub 1)/3 else n","λ(n:ℕ). ([2≤n]·(2·(1/3)^(n sub 2))+[n≤1]·n:ℝ)"),
+		// Base values that call other functions, at the shifted argument.
+		Case("PeeledCallBeta","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then (λ(x:ℝ).x)(5) else f(n sub 1)+1","λ(n:ℕ). ([n≠0]·((n sub 1)+5)+[n=0]·5:ℝ)"),
+		Case("PeeledCallRecursion","μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then (μ(g:ℕ→ℝ).λ(k:ℕ).if k=0 then 1 else 3*g(k sub 1))(n) else 2*f(n sub 1)","λ(n:ℕ). [2≤n]·(9·2^(n sub 2))+[n≤1]·3^n"),
+		Case("PeeledCallArgument","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤2 then (λ(x:ℕ).x*x)(n) else f(n sub 1)+n","λ(n:ℕ). ([2≤n]·((n-2)·(1/2·(n-2)+5/2)+4)+[n≤1]·n^2:ℝ)"),
 		Case("PeeledAtFive","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then 1 else f(n sub 1)+2)(5)","7"),
 		// A guard that the countdowns preserve leaves the recursion below it
 		// as it is: the recursion is solved without the guard, under the guard.
