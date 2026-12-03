@@ -160,6 +160,45 @@ theorem ltZ_lower_high (hs : sv = some s) (hk : kv = some k) (hL : k - s = L) (h
   subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.castNZ]; omega
 end
 
+/-! Thresholds of the index `s - x` on ℤ of a climb read on ℕ. -/
+
+section
+variable {sv mv kv : Option ℤ} {s k : ℤ} {L x : ℕ}
+
+theorem leZ_climb_low (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k - 1 = L) (hx : x ≤ L) :
+    Functions.leZ.apply (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) kv = some false := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem leZ_climb_high (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k - 1 = L) (hx : L < x) :
+    Functions.leZ.apply (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) kv = some true := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem ltZ_climb_low (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k = L) (hx : x ≤ L) :
+    Functions.ltZ.apply (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) kv = some false := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem ltZ_climb_high (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k = L) (hx : L < x) :
+    Functions.ltZ.apply (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) kv = some true := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem leZ_climb_right_low (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k = L) (hx : x ≤ L) :
+    Functions.leZ.apply kv (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) = some true := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem leZ_climb_right_high (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k = L) (hx : L < x) :
+    Functions.leZ.apply kv (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) = some false := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem ltZ_climb_right_low (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k - 1 = L) (hx : x ≤ L) :
+    Functions.ltZ.apply kv (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) = some true := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+theorem ltZ_climb_right_high (hs : sv = some s) (hm : mv = some (-1)) (hk : kv = some k) (hL : s - k - 1 = L) (hx : L < x) :
+    Functions.ltZ.apply kv (Functions.addZ.apply sv (Functions.mulZ.apply mv (Functions.castNZ.apply (some x)))) = some false := by
+  subst hs; subst hm; subst hk
+  simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.mulZ, Functions.castNZ]; omega
+end
+
 /-! The rows of r read the leaves of the recursion one binder further in,
 under the values of q. -/
 
@@ -209,5 +248,13 @@ theorem weakened {Γ : List Binding.Ty} {s b c τ : Binding.Ty} (e : Binding.Exp
 #qsym_check_axioms leZ_lower_high
 #qsym_check_axioms ltZ_lower_low
 #qsym_check_axioms ltZ_lower_high
+#qsym_check_axioms leZ_climb_low
+#qsym_check_axioms leZ_climb_high
+#qsym_check_axioms ltZ_climb_low
+#qsym_check_axioms ltZ_climb_high
+#qsym_check_axioms leZ_climb_right_low
+#qsym_check_axioms leZ_climb_right_high
+#qsym_check_axioms ltZ_climb_right_low
+#qsym_check_axioms ltZ_climb_right_high
 
 end QSym.Phase
