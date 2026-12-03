@@ -120,6 +120,32 @@ theorem or_self (p : Option Bool) : Value.or p p = p := by
   | none => rfl
   | some b => cases b <;> rfl
 
+/-- A guard by the definedness of a value that the guarded value is
+undefined without is redundant, also as a conjunct. -/
+theorem guard_none {α : Type} (p : Option Bool) : Binding.guardValue p (none : Option α) = none := by
+  unfold Binding.guardValue; split <;> rfl
+
+theorem guard_defined {α β : Type} (x : Option α) (e : Option β) (h : x = none → e = none) :
+    Binding.guardValue (Binding.definedValue x) e = e := by
+  cases x with
+  | none => rw [h rfl]; rfl
+  | some v => rfl
+
+theorem guard_and_defined_left {α β : Type} (x : Option α) (q : Option Bool) (e : Option β) (h : x = none → e = none) :
+    Binding.guardValue (Value.and (Binding.definedValue x) q) e = Binding.guardValue q e := by
+  cases x with
+  | none => rw [h rfl, guard_none, guard_none]
+  | some v => rfl
+
+theorem guard_and_defined_right {α β : Type} (x : Option α) (q : Option Bool) (e : Option β) (h : x = none → e = none) :
+    Binding.guardValue (Value.and q (Binding.definedValue x)) e = Binding.guardValue q e := by
+  cases x with
+  | none => rw [h rfl, guard_none, guard_none]
+  | some v =>
+    cases q with
+    | none => rfl
+    | some b => cases b <;> rfl
+
 /-- A bound b ≤ a makes a and b defined. -/
 theorem bound_defined {a b : Option ℕ} (h : Functions.leN.apply b a = some true) :
     Binding.definedValue a = some true ∧ Binding.definedValue b = some true := by
@@ -366,5 +392,9 @@ theorem cast_literal {kv : Option ℕ} {Kv : Option ℤ} {k : ℕ} (hk : kv = so
 #qsym_check_axioms and_self
 #qsym_check_axioms or_self
 #qsym_check_axioms bound_defined
+#qsym_check_axioms guard_none
+#qsym_check_axioms guard_defined
+#qsym_check_axioms guard_and_defined_left
+#qsym_check_axioms guard_and_defined_right
 
 end QSym.Ascent

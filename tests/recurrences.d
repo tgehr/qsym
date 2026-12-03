@@ -198,7 +198,7 @@ private Case[] cases(){
 		Case("DescendingBaseRow","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then 2*get(p,1)+1 else f((get(p,0) sub 1,get(p,1)*get(p,0)))","λ(p:ℕ×ℝ). 2·(get(p,1))·tgamma((get(p,0))+1)+1"),
 		Case("DescendingParameter","λ(x:ℝ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,x*get(p,1)+get(p,0)))","λ(x:ℝ). λ(p:ℕ×ℝ). (get(p,1))·x^(get(p,0))+[x≠1]·(((-x·(x-1)⁻¹+1)·(x-1)⁻¹+(x-1)⁻¹·(get(p,0)))·x^(get(p,0))-(-x·(x-1)⁻¹+1)·(x-1)⁻¹)+[x=1]·((get(p,0))·(1/2·(get(p,0))+1/2))"),
 		Case("DescendingMaskForce","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+(if get(p,0)>2 then 1 else 0)))","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+4·2^floorN((get(p,0))-2)-4"),
-		Case("DescendingHarmonic","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","λ(p:{p:ℕ×ℝ | defined(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))}). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
+		Case("DescendingHarmonic","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
 		Case("DescendingApplied","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((n,1))","λ(n:ℕ). tgamma(n+1)"),
 		Case("DescendingAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((5,1))","120"),
 		// A parameter that the forcing reads is opened as a scalar: the sum
