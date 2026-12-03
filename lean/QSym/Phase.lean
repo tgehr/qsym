@@ -129,6 +129,37 @@ theorem gt_high (hk : k = some L) (hx : L < x) : Functions.ltN.apply k (some x) 
   subst hk; simp [Function2.apply, Functions.ltN, hx]
 end
 
+/-! Thresholds of the index `s + x` on ℤ of a countdown read on ℕ. -/
+
+section
+variable {sv kv : Option ℤ} {s k : ℤ} {L x : ℕ}
+
+theorem leZ_low (hs : sv = some s) (hk : kv = some k) (hL : k - s = L) (hx : x ≤ L) :
+    Functions.leZ.apply (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) kv = some true := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.castNZ]; omega
+theorem leZ_high (hs : sv = some s) (hk : kv = some k) (hL : k - s = L) (hx : L < x) :
+    Functions.leZ.apply (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) kv = some false := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.castNZ]; omega
+theorem ltZ_low (hs : sv = some s) (hk : kv = some k) (hL : k - s - 1 = L) (hx : x ≤ L) :
+    Functions.ltZ.apply (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) kv = some true := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.castNZ]; omega
+theorem ltZ_high (hs : sv = some s) (hk : kv = some k) (hL : k - s - 1 = L) (hx : L < x) :
+    Functions.ltZ.apply (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) kv = some false := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.castNZ]; omega
+theorem leZ_lower_low (hs : sv = some s) (hk : kv = some k) (hL : k - s - 1 = L) (hx : x ≤ L) :
+    Functions.leZ.apply kv (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) = some false := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.castNZ]; omega
+theorem leZ_lower_high (hs : sv = some s) (hk : kv = some k) (hL : k - s - 1 = L) (hx : L < x) :
+    Functions.leZ.apply kv (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) = some true := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.leZ, Functions.addZ, Functions.castNZ]; omega
+theorem ltZ_lower_low (hs : sv = some s) (hk : kv = some k) (hL : k - s = L) (hx : x ≤ L) :
+    Functions.ltZ.apply kv (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) = some false := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.castNZ]; omega
+theorem ltZ_lower_high (hs : sv = some s) (hk : kv = some k) (hL : k - s = L) (hx : L < x) :
+    Functions.ltZ.apply kv (Functions.addZ.apply sv (Functions.castNZ.apply (some x))) = some true := by
+  subst hs; subst hk; simp [Function1.apply, Function2.apply, Functions.ltZ, Functions.addZ, Functions.castNZ]; omega
+end
+
 /-! The rows of r read the leaves of the recursion one binder further in,
 under the values of q. -/
 
@@ -170,5 +201,13 @@ theorem weakened {Γ : List Binding.Ty} {s b c τ : Binding.Ty} (e : Binding.Exp
 #qsym_check_axioms gt_low
 #qsym_check_axioms gt_high
 #qsym_check_axioms weakened
+#qsym_check_axioms leZ_low
+#qsym_check_axioms leZ_high
+#qsym_check_axioms ltZ_low
+#qsym_check_axioms ltZ_high
+#qsym_check_axioms leZ_lower_low
+#qsym_check_axioms leZ_lower_high
+#qsym_check_axioms ltZ_lower_low
+#qsym_check_axioms ltZ_lower_high
 
 end QSym.Phase

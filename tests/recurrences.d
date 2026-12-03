@@ -161,6 +161,12 @@ private Case[] cases(){
 		Case("CountdownParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then c else f(n-1)*c","λ(c:ℝ). λ(n:ℤ). [n≤0]·c+[1≤n]·(c·c^floorN(n))"),
 		Case("CountdownAtFive","(μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+1)(5)","5"),
 		Case("CountdownFactored","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else (if n=3 then f(n-1) else f(n-1)+1)","λ(n:ℤ). ([1≤n]·(floorN(min(floorN(n),2))+floorN(floorN(n)-3)):ℝ)"),
+		// A step that chooses its row by a threshold of the index on ℤ: the
+		// phases of the recursion on ℕ.
+		Case("CountdownPhaseAffine","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else (if n≤5 then 2*f(n-1)+1 else 3*f(n-1))","λ(n:ℤ). [n≤0]+[1≤n]·([5≤floorN(n)]·(63·3^(floorN(n) sub 5))+[floorN(n)≤4]·(2·2^floorN(n)-1))"),
+		Case("CountdownPhaseStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤-2 then 1 else (if n<3 then f(n-1)+1 else 2*f(n-1))","λ(n:ℤ). ([n≤-2]+[-1≤n]·([4≤floorN(n+2)]·(5·2^(floorN(n+2) sub 4))+[floorN(n+2)≤3]·(floorN(n+2)+1)):ℝ)"),
+		Case("CountdownPhaseLower","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else (if 3≤n then 2*f(n-1) else f(n-1)+n)","λ(n:ℤ). ([n≤0]+[1≤n]·([2≤floorN(n)]·(4·2^(floorN(n) sub 2))+[floorN(n)≤1]·(floorN(n)·(1/2·floorN(n)+1/2)+1)):ℝ)"),
+		Case("CountdownPhaseLowerStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else (if 3<n then 2*f(n-1) else f(n-1)+n)","λ(n:ℤ). ([n≤0]+[1≤n]·([3≤floorN(n)]·(7·2^(floorN(n) sub 3))+[floorN(n)≤2]·(floorN(n)·(1/2·floorN(n)+1/2)+1)):ℝ)"),
 		Case("CountdownFoldedBase","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then (λ(x:ℝ).x+1)(2) else 2*f(n-1)","λ(n:ℤ). [n≤0]·3+[1≤n]·(3·2^floorN(n))"),
 		Case("CountdownSum","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 0 else f(n-1)+(∑(k:ℕ). [k<3]·(k+n))","λ(n:ℤ). ([1≤n]·(floorN(n)·(3/2·floorN(n)+9/2)):ℝ)"),
 		// A threshold tested step first leaves the recursion on ℕ with its rows
@@ -369,7 +375,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("ZeroBase")==0) enforce(proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing base value proof");
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
-		if(c.name.indexOf("Phase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
+		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
 		if(c.name.indexOf("PiecewiseZero")==0) enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");
 		if(c.name.indexOf("Swapped")>=0) enforce(proof.indexOf("_swap _")>=0,c.name~" missing swapped zero test");
@@ -434,7 +440,7 @@ unittest{
 		enforce(direct==closed,c.name~" at "~b~", "~to!string(n)~": "~direct~" vs "~closed);
 	}
 	// On ℤ, below the threshold and above it.
-	foreach(c;cases()) if((c.name.indexOf("Countdown")==0||c.name.indexOf("Climb")==0||c.name.indexOf("Lagged")==0)&&c.name!="CountdownParameter"&&c.name!="CountdownAtFive"&&c.name!="ClimbParameter") foreach(n;-4..12){
+	foreach(c;cases()) if((c.name.indexOf("Countdown")==0||c.name.indexOf("Climb")==0||c.name.indexOf("Lagged")==0)&&c.name!="CountdownParameter"&&c.name!="CountdownAtFive"&&c.name!="ClimbParameter"&&(c.name.indexOf("CountdownPhase")<0||c.name=="CountdownPhaseStrict")) foreach(n;-4..12){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
 		auto closed=s.format(owner.arena,s.run(owner.arena,"("~c.expected~")("~to!string(n)~")"));
