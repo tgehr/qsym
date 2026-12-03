@@ -55,6 +55,19 @@ private Case[] cases(){
 	// Unsupported: a countdown whose rows read the distance, and a climb by two.
 	Case("StateRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)*(n+1)/(n+2)","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,Fraction(cast(long)n+1,cast(long)n+2)),false),
 	Case("ClimbByTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 0 else f(n+2)+1","ℕ",10,(n)=>constant(0),(n,v)=>add(v,constant(1)),false),
+	// Tests of the state against literals are tests of the distance: phases
+	// of the countdown, its choices decided beyond the ceiling, and its
+	// forcing piece by piece.
+	Case("PhaseBelow","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else (if n<5 then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>n<5?add(v,constant(1)):mul(v,constant(2))),
+	Case("PhaseAtMost","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else (if n≤4 then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>n<=4?add(v,constant(1)):mul(v,constant(2))),
+	Case("PhaseAbove","μ(f:ℕ→ℚ).λ(n:ℕ).if n≥10 then 1 else (if 4≤n then f(n+1)+1 else f(n+1)/2)","ℚ",10,(n)=>constant(1),(n,v)=>4<=n?add(v,constant(1)):mul(v,Fraction(1,2))),
+	Case("PhaseStrict","μ(f:ℕ→ℤ).λ(n:ℕ).if n≥10 then 1 else (if 4<n then f(n+1)+1 else 3*f(n+1))","ℤ",10,(n)=>constant(1),(n,v)=>4<n?add(v,constant(1)):mul(v,constant(3))),
+	Case("PhaseAtCeiling","μ(f:ℕ→ℝ).λ(n:ℕ).if 7≤n then 2 else (if n<7 then 2*f(n+1) else f(n+1))","ℝ",7,(n)=>constant(2),(n,v)=>mul(v,constant(2))),
+	Case("BeyondBelow","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else (if n<12 then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(1))),
+	Case("BeyondAtMost","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 1 else (if n≤12 then 2*f(n+1) else f(n+1)+1)","ℕ",10,(n)=>constant(1),(n,v)=>mul(v,constant(2))),
+	Case("BeyondAbove","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else (if 12≤n then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,constant(2))),
+	Case("BeyondStrict","μ(f:ℕ→ℝ).λ(n:ℕ).if n>9 then 1 else (if 12<n then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,constant(2))),
+	Case("PiecewiseClimb","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)+(if n<3 then 1 else 2)","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(n<3?1:2))),
 ]; }
 private Fraction oracle(Case c,ulong n){
 	if(n>=c.ceiling) return c.terminal(n);
@@ -71,6 +84,8 @@ int main(string[] args){
 		enforce((text.indexOf("μ(")<0)==c.closed,c.name~" closed form");
 		auto proof=s.exportCertificate(owner.arena,r);
 		enforce((proof.indexOf("Ascent.solve")>=0)==(c.closed&&c.reflected),c.name~" ascent proof");
+		if(c.name.indexOf("Phase")==0||c.name.indexOf("Beyond")==0||c.name.indexOf("Piecewise")==0)
+			enforce(proof.indexOf("_distance (sv := ")>=0||proof.indexOf("_beyond (sv := ")>=0,c.name~" missing test of the distance");
 		auto again=s.run(owner.arena,text);
 		enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
 		auto plainOwner=Session.open(); FunctionSyntax plain;
