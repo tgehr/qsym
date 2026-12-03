@@ -10340,7 +10340,11 @@ final class Bindings{
 			if(k.op==Op.builtin&&k.value==times) foreach(c;[q.a,q.b]) if(!depends(at(c),1)&&depends(at(c),0)) return true;
 			return scaled(q.a)||q.b!=uint.max&&scaled(q.b);
 		}
-		if(!liftable(body.id)||!scaled(body.id)) return BoundTerm.init;
+		// A climb whose climbing row reads its state in sums and products of
+		// naturals is lifted too: in ℝ the state is read through its cast, a
+		// polynomial of the distance to the ceiling.
+		Ascent climb_;
+		if(!liftable(body.id)||!scaled(body.id)&&!(sort==Sort.natural&&ascentShape(fn,climb_)&&climbReadsState(climb_.climb))) return BoundTerm.init;
 		auto inner=push(push(context(t),pool.function_(fv.fields[0],reals)),fv.fields[0]);
 		BoundTerm[] values=[variable(inner,0),lambda(bottom(push(inner,fv.fields[0]),fv.fields[1]))];
 		foreach(i;2..contexts[inner.index].length) values~=variable(inner,cast(uint)i);
@@ -10419,6 +10423,19 @@ final class Bindings{
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&ascentThresholds(c,ceiling)) return true;
 		return false;
 	}
+	// Whether the climbing row of a climb with values in ℕ reads the state in
+	// sums and products of naturals, outside casts.
+	private bool climbReadsState(uint id){
+		bool state(uint x){
+			auto q=nodes[x]; if(q.op==BoundOp.variable) return q.data==0;
+			if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
+			auto k=arena.view(arena.at(q.data)); if(k.op!=Op.builtin||k.value!=Builtin.addN&&k.value!=Builtin.mulN) return false;
+			return state(q.a)||state(q.b);
+		}
+		auto q=nodes[id]; if(!depends(at(id),1)) return state(id);
+		if(q.op!=BoundOp.primitive) return false;
+		return climbReadsState(q.a)||q.b!=uint.max&&climbReadsState(q.b);
+	}
 	// The countdown of a climb, applied in a function that reads it at the
 	// distance below the ceiling and keeps the terminal row of the climb.
 	// Tests of the state against literals up to a literal ceiling are tests
@@ -10426,6 +10443,9 @@ final class Bindings{
 	private BoundTerm reflectAscent(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.fixed) return BoundTerm.init;
 		auto fn=at(n.a); Ascent a; if(!ascentShape(fn,a)) return BoundTerm.init;
+		// With values in ℕ, a climb that reads its state is lifted to ℝ first,
+		// where the state is read through its cast.
+		Sort valueSort; if(pool.scalarSort(pool.view(type(fn)).fields[1],valueSort)&&valueSort==Sort.natural&&climbReadsState(a.climb)) return BoundTerm.init;
 		auto body=at(node(fn).a),inner=context(body);
 		auto one=arena.natural_(1),ceiling=at(a.bound);
 		if(a.offset) ceiling=primitive(arena.call(Builtin.addN,[one,one]),[ceiling,scalar(inner,one)]);

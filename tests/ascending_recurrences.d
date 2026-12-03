@@ -79,6 +79,11 @@ private Case[] cases(){
 	// A forcing that reads the state otherwise sums up to the distance, where
 	// the guard of the subtraction that the summand reads holds.
 	Case("DistancePower","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)+2^n","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(1L<<n))),
+	// With values in ℕ, a climb that reads its state in sums and products is
+	// lifted to ℝ, where the cast of the state is read on the distance.
+	Case("LiftedForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤8 then 3*f(n+1)+n else 3","ℕ",9,(n)=>constant(3),(n,v)=>add(mul(v,constant(3)),constant(cast(long)n))),
+	Case("LiftedSquare","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 1 else f(n+1)+n*n","ℕ",10,(n)=>constant(1),(n,v)=>add(v,constant(cast(long)(n*n)))),
+	Case("LiftedUnit","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then 1*f(n+1)+n else 0","ℕ",3,(n)=>constant(0),(n,v)=>add(v,constant(cast(long)n))),
 ]; }
 private Fraction oracle(Case c,ulong n){
 	if(n>=c.ceiling) return c.terminal(n);
@@ -99,6 +104,7 @@ int main(string[] args){
 			enforce(proof.indexOf("_distance (sv := ")>=0||proof.indexOf("_beyond (sv := ")>=0,c.name~" missing test of the distance");
 		if(c.name.indexOf("Distance")==0) enforce(proof.indexOf("SummationElementary.range_guard_distance")>=0,c.name~" missing guard on the distance");
 		if(c.name.indexOf("Cast")==0) enforce(proof.indexOf("Ascent.cast_distance (sv := ")>=0,c.name~" missing cast of the distance");
+		if(c.name.indexOf("Lifted")==0) enforce(proof.indexOf("Ascent.cast_distance (sv := ")>=0&&proof.indexOf("NaturalLift.")>=0,c.name~" missing lifted climb");
 		auto again=s.run(owner.arena,text);
 		enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
 		auto plainOwner=Session.open(); FunctionSyntax plain;
