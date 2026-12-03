@@ -68,11 +68,16 @@ private Case[] cases(){
 	Case("BeyondAbove","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else (if 12≤n then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,constant(2))),
 	Case("BeyondStrict","μ(f:ℕ→ℝ).λ(n:ℕ).if n>9 then 1 else (if 12<n then f(n+1)+1 else 2*f(n+1))","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,constant(2))),
 	Case("PiecewiseClimb","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)+(if n<3 then 1 else 2)","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(n<3?1:2))),
-	// A forcing that reads the state sums up to the distance, where the guard
-	// of the subtraction that the summand reads holds.
-	Case("DistanceForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else 2*f(n+1)+n","ℝ",10,(n)=>constant(1),(n,v)=>add(mul(v,constant(2)),constant(cast(long)n))),
-	Case("DistanceSum","μ(f:ℕ→ℝ).λ(n:ℕ).if 10≤n then 1 else 3+(f(n+1)+n)","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(3+cast(long)n))),
-	Case("DistanceRational","μ(f:ℕ→ℚ).λ(n:ℕ).if 7≤n then 0 else f(n+1)+n","ℚ",7,(n)=>constant(0),(n,v)=>add(v,constant(cast(long)n))),
+	// A forcing that reads the state through its cast to ℤ is the same
+	// polynomial of the distance on ℤ, a polynomial of the countdown.
+	Case("CastForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else 2*f(n+1)+n","ℝ",10,(n)=>constant(1),(n,v)=>add(mul(v,constant(2)),constant(cast(long)n))),
+	Case("CastSum","μ(f:ℕ→ℝ).λ(n:ℕ).if 10≤n then 1 else 3+(f(n+1)+n)","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(3+cast(long)n))),
+	Case("CastRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n≥3 then 2 else 3*f(n+1)+n","ℚ",3,(n)=>constant(2),(n,v)=>add(mul(v,constant(3)),constant(cast(long)n))),
+	Case("CastInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤8 then 3*f(n+1)+n else 1","ℤ",9,(n)=>constant(1),(n,v)=>add(mul(v,constant(3)),constant(cast(long)n))),
+	Case("CastPrefix","μ(f:ℕ→ℚ).λ(n:ℕ).if 7≤n then 0 else f(n+1)+n","ℚ",7,(n)=>constant(0),(n,v)=>add(v,constant(cast(long)n))),
+	Case("CastSquare","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥5 then 2 else 3*f(n+1)+n*n","ℝ",5,(n)=>constant(2),(n,v)=>add(mul(v,constant(3)),constant(cast(long)(n*n)))),
+	// A forcing that reads the state otherwise sums up to the distance, where
+	// the guard of the subtraction that the summand reads holds.
 	Case("DistancePower","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)+2^n","ℝ",10,(n)=>constant(1),(n,v)=>add(v,constant(1L<<n))),
 ]; }
 private Fraction oracle(Case c,ulong n){
@@ -93,6 +98,7 @@ int main(string[] args){
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("Beyond")==0||c.name.indexOf("Piecewise")==0)
 			enforce(proof.indexOf("_distance (sv := ")>=0||proof.indexOf("_beyond (sv := ")>=0,c.name~" missing test of the distance");
 		if(c.name.indexOf("Distance")==0) enforce(proof.indexOf("SummationElementary.range_guard_distance")>=0,c.name~" missing guard on the distance");
+		if(c.name.indexOf("Cast")==0) enforce(proof.indexOf("Ascent.cast_distance (sv := ")>=0,c.name~" missing cast of the distance");
 		auto again=s.run(owner.arena,text);
 		enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
 		auto plainOwner=Session.open(); FunctionSyntax plain;

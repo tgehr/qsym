@@ -10388,9 +10388,26 @@ final class Bindings{
 		if(left?!naturalLiteral(q.b,k):!(state(q.b)&&naturalLiteral(q.a,k))) return false;
 		kind=left?(f==Builtin.ltN?"lt":"le"):(f==Builtin.ltN?"gt":"ge"); beyond=k>ceiling; last=beyond?0:ceiling-k; return true;
 	}
-	// Whether such a test stands in a term, outside binders.
+	// A polynomial of the state of a climb: the state, literals, sums and
+	// products.
+	private bool ascentPolynomial(uint id){
+		auto q=nodes[id]; ulong k;
+		if(q.op==BoundOp.variable) return q.data==0;
+		if(naturalLiteral(id,k)) return true;
+		if(!primitiveOp(id,Op.builtin)||q.b==uint.max) return false;
+		auto f=arena.view(arena.at(q.data)).value;
+		return (f==Builtin.addN||f==Builtin.mulN)&&ascentPolynomial(q.a)&&ascentPolynomial(q.b);
+	}
+	// Its cast toℤ(P), which on the distance m is the same polynomial of
+	// c+(-1)·toℤ(m) on ℤ, a polynomial of m for the solvers of countdowns.
+	private bool ascentCast(uint id){
+		if(!primitiveOp(id,Op.builtin)) return false;
+		auto q=nodes[id]; if(arena.view(arena.at(q.data)).value!=Builtin.castNZ) return false;
+		return depends(at(q.a),0)&&ascentPolynomial(q.a);
+	}
+	// Whether such a test or cast stands in a term, outside binders.
 	private bool ascentThresholds(uint id,ulong ceiling){
-		string kind; ulong last; bool beyond; if(ascentThreshold(id,ceiling,kind,last,beyond)) return true;
+		string kind; ulong last; bool beyond; if(ascentThreshold(id,ceiling,kind,last,beyond)||ascentCast(id)) return true;
 		auto q=nodes[id]; if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional) return false;
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&ascentThresholds(c,ceiling)) return true;
 		return false;
@@ -10412,6 +10429,17 @@ final class Bindings{
 		BoundTerm[] values=[distance]; foreach(i;1..contexts[inner.index].length) values~=variable(inner,cast(uint)i);
 		ulong top=ulong.max,ceilingValue; if(naturalLiteral(a.bound,ceilingValue)) top=ceilingValue+a.offset;
 		Table!(uint,uint) memo;
+		BoundTerm lifted(uint id){
+			auto q=nodes[id]; ulong k; auto zz=arena.number(Number(0),Sort.integer);
+			if(q.op==BoundOp.variable){
+				auto distanceZ=primitive(arena.call(Builtin.castNZ,[one]),[variable(inner,0)]);
+				auto negative=primitive(arena.call(Builtin.mulZ,[zz,zz]),[scalar(inner,arena.number(Number(-1),Sort.integer)),distanceZ]);
+				return primitive(arena.call(Builtin.addZ,[zz,zz]),[scalar(inner,arena.number(Number(cast(long)top),Sort.integer)),negative]);
+			}
+			if(naturalLiteral(id,k)) return scalar(inner,arena.number(Number(cast(long)k),Sort.integer));
+			auto f=arena.view(arena.at(q.data)).value;
+			return primitive(arena.call(f==Builtin.addN?Builtin.addZ:Builtin.mulZ,[zz,zz]),[lifted(q.a),lifted(q.b)]);
+		}
 		BoundTerm reflect(uint id){
 			if(id==a.test) return zero;
 			auto old=memo.get(id,uint.max); if(old!=uint.max) return at(old);
@@ -10422,6 +10450,7 @@ final class Bindings{
 				auto f=arena.call(beyond?(below?Builtin.leN:Builtin.ltN):kind=="lt"||kind=="gt"?Builtin.ltN:Builtin.leN,[one,one]);
 				result=primitive(f,below?[bound,m]:[m,bound]);
 			}
+			else if(top!=ulong.max&&ascentCast(id)) result=lifted(q.a);
 			else if(!depends(at(id),1)&&!reaches(id,a.test)&&(top==ulong.max||!ascentThresholds(id,top))) result=depends(at(id),0)?substitute(at(id),inner,values):at(id);
 			else{
 				BoundTerm[] children; foreach(x;[q.a,q.b,q.c]) if(x!=uint.max) children~=reflect(x);
@@ -25920,9 +25949,20 @@ final class Bindings{
 					auto reach="(Eq.trans (congrArg (fun v => Functions.subN.apply v (some b)) "~hcw~") (Ascent.distance h))";
 					ulong top=ulong.max,ceilingValue; if(naturalLiteral(A.bound,ceilingValue)) top=ceilingValue+A.offset;
 					// Related values of a leaf of the climb and of the countdown.
+					// The cast of a polynomial of the state and the polynomial of the
+					// distance on ℤ: the cast moves into sums and products.
+					string castPair(uint p,uint q){
+						auto z=nodes[p],w=nodes[q]; ulong k;
+						if(z.op==BoundOp.variable)
+							return "(Ascent.cast_distance (sv := "~sv~") (cv := (n"~to!string(nodes[w.a].data)~".eval ξ)) (mv := (n"~to!string(nodes[nodes[w.b].a].data)~".eval ξ)) hs rfl rfl rfl h (of_decide_eq_true rfl))";
+						if(naturalLiteral(p,k)) return "(Ascent.cast_literal (kv := (n"~to!string(z.data)~".eval ξ)) (Kv := (n"~to!string(w.data)~".eval ξ)) rfl rfl)";
+						bool sum=arena.view(arena.at(z.data)).value==Builtin.addN;
+						return "(Eq.trans (Ascent.cast_"~(sum?"add":"mul")~" _ _) (congrArg₂ Functions."~(sum?"addZ":"mulZ")~".apply "~castPair(z.a,w.a)~" "~castPair(z.b,w.b)~"))";
+					}
 					string leafPair(uint p,uint q){
 						auto z=nodes[p],w=nodes[q];
 						if(p==A.test) return test;
+						if(top!=ulong.max&&ascentCast(p)) return castPair(z.a,q);
 						string kind; ulong last; bool beyond;
 						if(top!=ulong.max&&ascentThreshold(p,top,kind,last,beyond)){
 							// The literal k of the test, and L = c-k of the test of the
