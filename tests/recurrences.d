@@ -101,6 +101,13 @@ private Case[] cases(){
 		Case("PrefixRegroupedRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+(x+1+1)⁻¹)"),
 		Case("PrefixRegroupedPolynomial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n+n*n","λ(n:ℕ). floorN(n·(n·(1/3·n+1)+2/3))"),
 		Case("PrefixRegroupedInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n-2*n*n","λ(n:ℕ). floor(n·(n·(-2/3·n-1/2)+1/6))"),
+		// More summands around the call, bracketed otherwise, as a+(f(n-1)+b)
+		// is read, are summed in order after it.
+		Case("PrefixAround","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (n+(f(n sub 1)+1/2))+n*n","λ(n:ℕ). ((1/3·n+1)·n+7/6)·n+1"),
+		Case("PrefixAroundNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else ((1+n)+(f(n sub 1)+3))+(n*n+2)","λ(n:ℕ). (n·(n·(1/3·n+1)+20/3)+2:ℝ)"),
+		Case("PrefixAroundLast","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else ⅈ+(1/n+f(n sub 1))","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+ⅈ)"),
+		Case("PrefixAroundInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else (n+(n*n+f(n sub 1)))-1","λ(n:ℕ). floor(n·(n·(1/3·n+1)-1/3))"),
+		Case("PrefixAroundChoice","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤4 then f(n sub 1)+n else f(n sub 1)+n*n)+3","λ(n:ℕ). (3·n+3+floorN(min(n,4))·(1/2·floorN(min(n,4))+1/2)+floorN(n-4)·(floorN(n-4)·(1/3·floorN(n-4)+9/2)+121/6):ℝ)"),
 		// The square root of a nonnegative literal and the logarithm of a
 		// positive one are constants of a recurrence, and so is the inverse of
 		// one that is not zero.
@@ -390,6 +397,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
+		if(c.name.indexOf("PrefixAround")==0) enforce(proof.indexOf("Summation.solve_prefix")>=0&&proof.indexOf("StepFactor.left_comm")>=0,c.name~" missing regrouped summands");
 		if(c.name.indexOf("PiecewiseZero")==0) enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");
 		if(c.name.indexOf("Swapped")>=0) enforce(proof.indexOf("_swap _")>=0,c.name~" missing swapped zero test");
 		if(c.name.indexOf("Flipped")>=0) enforce(proof.indexOf("Recursion.zero_test_base_swap _ ")>=0&&proof.indexOf(" _ _ rfl _ _)")>=0,c.name~" missing flipped rows");
@@ -431,7 +439,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("Decided")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("Decided")==0||c.name.indexOf("PrefixAround")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
 		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0&&c.name.indexOf("FactoredProduct")<0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
