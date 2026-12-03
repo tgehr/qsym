@@ -98,8 +98,10 @@ private void run(string directory=""){
 			enforce(!value.exhausted&&s.format(owner.arena,value)==s.format(owner.arena,s.run(owner.arena,expected)),b.name~" boundary "~to!string(i+1));
 		}
 	}
+	// Spectra that are not split: a rational matrix with irrational roots,
+	// undefined entries, and a cubic without a rational root. A real rotation
+	// is split by its lift to ℂ.
 	foreach(source;[
-		"λ(n:ℕ).(((0:ℝ),-1),(1,0))^n@(1,0)",
 		"λ(n:ℕ).(((0:ℚ),1),(1,1))^n@(0,1)",
 		"λ(n:ℕ).(((1/0:ℝ),0),(0,1))^n@(1,1)",
 		"λ(n:ℕ).(((1:ℝ),0),(0,1))^n@(1,1/0)",
@@ -110,5 +112,5 @@ private void run(string directory=""){
 }
 unittest{ run(); }
 int main(string[] args){
-	auto dir=args.length>1?args[1]:"build/spectral"; mkdirRecurse(dir); run(dir); writeln(cases().length," spectral certificates; 32 boundary checks; 5 unsupported cases retained"); return 0;
+	auto dir=args.length>1?args[1]:"build/spectral"; mkdirRecurse(dir); run(dir); writeln(cases().length," spectral certificates; 32 boundary checks; 4 unsupported cases retained"); return 0;
 }

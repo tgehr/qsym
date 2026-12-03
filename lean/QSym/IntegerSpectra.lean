@@ -97,6 +97,10 @@ theorem castZC (x : Option ℤ) :
       x.map (Int.castRingHom ℂ) := by
   cases x <;> simp [Function1.apply, Functions.castZQ, Functions.castQR, Functions.castRC]
 
+theorem castRC (x : Option ℝ) :
+    Functions.castRC.apply x=x.map Complex.ofRealHom := by
+  cases x <;> simp [Function1.apply, Functions.castRC]
+
 theorem liftNR (d : ℕ) (zero one : ℝ) (hz : zero=0) (ho : one=1)
     (a : Option (Matrix (Fin (d+1)) (Fin (d+1)) ℕ)) (v : Option (Fin (d+1) → ℕ)) (n : Option ℕ)
     (b : Option (Matrix (Fin (d+1)) (Fin (d+1)) ℝ)) (w : Option (Fin (d+1) → ℝ))
@@ -138,5 +142,17 @@ theorem liftZC (d : ℕ) (zero one : ℂ) (hz : zero=0) (ho : one=1)
   rw [AffineRecurrence.addZ, AffineRecurrence.mulZ]
   exact lift_value (Int.castRingHom ℂ) (fun x => Functions.floorR.apply (Functions.reC.apply x)) rfl
     (by intro x; simp [Function1.apply, Functions.floorR, Functions.reC]) d zero one hz ho a v n b w hb hw
+
+/-- A real matrix power through its lift to ℂ: the real part of the lifted
+power, as the cast of a real is. -/
+theorem liftRC (d : ℕ) (zero₀ one₀ : ℝ) (hz₀ : zero₀=0) (ho₀ : one₀=1) (zero one : ℂ) (hz : zero=0) (ho : one=1)
+    (a : Option (Matrix (Fin (d+1)) (Fin (d+1)) ℝ)) (v : Option (Fin (d+1) → ℝ)) (n : Option ℕ)
+    (b : Option (Matrix (Fin (d+1)) (Fin (d+1)) ℂ)) (w : Option (Fin (d+1) → ℂ))
+    (hb : b=a.map (fun a i j => (a i j : ℂ))) (hw : w=v.map (fun v i => (v i : ℂ))) :
+    run Value.add Value.mul zero₀ one₀ (d+1) a v n =
+      restore Functions.reC.apply (d+1) (run Value.add Value.mul zero one (d+1) b w n) := by
+  subst zero₀; subst one₀
+  exact lift_value Complex.ofRealHom Functions.reC.apply rfl
+    (by intro x; simp [Function1.apply, Functions.reC]) d zero one hz ho a v n b w hb hw
 
 end QSym.IntegerSpectra

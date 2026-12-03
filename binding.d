@@ -11608,7 +11608,7 @@ final class Bindings{
 		auto n=node(t); if(n.op!=BoundOp.tensor||n.data!=TensorOp.matvec) return BoundTerm.init;
 		auto p=nodes[n.a]; if(p.op!=BoundOp.tensor||p.data!=TensorOp.power||!definitionallyTotal(at(p.b))) return BoundTerm.init;
 		auto mt=pool.view(type(at(p.a))),row=pool.view(mt.fields[0]),sort=elementSort(row.fields[0]);
-		if(sort!=Sort.natural&&sort!=Sort.integer||!mt.dimension.constant||!row.dimension.constant||mt.length<2||mt.length>8||mt.length!=row.length) return BoundTerm.init;
+		if(sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.real_||!mt.dimension.constant||!row.dimension.constant||mt.length<2||mt.length>8||mt.length!=row.length) return BoundTerm.init;
 		auto ctx=context(t),size=cast(uint)mt.length;
 		Term[] coefficients;
 		bool entries(uint id,uint depth){
@@ -11629,6 +11629,9 @@ final class Bindings{
 		// Larger matrices split along real roots only.
 		if(size>3) delta=Number(0);
 		auto target=delta.re<Rational(0)?Sort.complex:Sort.real_,leaf=scalarType(target),vec=pool.vector(leaf,size),mat=pool.vector(vec,size);
+		// A real matrix is lifted only to ℂ, where its complex roots split it:
+		// the value is the real part of the lifted one.
+		if(sort==Sort.real_&&target!=Sort.complex) return BoundTerm.init;
 		BoundTerm lift(uint id,uint depth){
 			auto v=nodes[id];
 			if(!depth){ if(v.op!=BoundOp.scalar) return BoundTerm.init; Number value; if(!literalNumber(arena.at(v.data),value)) return BoundTerm.init; return scalar(ctx,arena.castTo(arena.at(v.data),target)); }
@@ -11644,7 +11647,7 @@ final class Bindings{
 		foreach(i;0..size){
 			auto value=get(source,scalar(ctx,arena.natural_(i)));
 			if(target==Sort.complex) value=primitive(arena.call(Builtin.reC,[arena.complex(0)]),[value]);
-			output~=primitive(arena.call(sort==Sort.natural?Builtin.floorN:Builtin.floorR,[arena.real_(0)]),[value]);
+			output~=sort==Sort.real_?value:primitive(arena.call(sort==Sort.natural?Builtin.floorN:Builtin.floorR,[arena.real_(0)]),[value]);
 		}
 		promoted=source.id; return tuple(ctx,output,type(t));
 	}
@@ -27729,7 +27732,8 @@ final class Bindings{
 				case BindingRule.tensorSpectrumCast:
 					auto source=nodes[p.from],power=nodes[source.a],lifted=nodes[p.extra],liftedPower=nodes[lifted.a];
 					auto from=elementSort(typeLeaf(type(at(p.from)))),targetSort=elementSort(typeLeaf(type(at(p.extra)))),size=pool.view(type(at(p.from))).length;
-					auto tag=(from==Sort.natural?"N":"Z")~(targetSort==Sort.real_?"R":"C"),hom="("~(from==Sort.natural?"Nat":"Int")~".castRingHom "~(targetSort==Sort.real_?"ℝ":"ℂ")~")";
+					auto tag=(from==Sort.natural?"N":from==Sort.integer?"Z":"R")~(targetSort==Sort.real_?"R":"C");
+					auto hom=from==Sort.real_?"Complex.ofRealHom":"("~(from==Sort.natural?"Nat":"Int")~".castRingHom "~(targetSort==Sort.real_?"ℝ":"ℂ")~")";
 					string raw(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					string mapped(uint original,uint converted,uint depth){
 						if(!depth) return "(IntegerSpectra.cast"~tag~" "~raw(original)~")";
@@ -27739,6 +27743,11 @@ final class Bindings{
 					}
 					auto element=scalarType(targetSort),field=targetSort==Sort.real_?"R":"C";
 					auto units=" "~tensorLiteral(element,0)~" "~tensorLiteral(element,1)~" (Option.some.inj AffineRecurrence.zero"~field~") (Option.some.inj AffineRecurrence.one"~field~")";
+					// A real source reads its own literal units.
+					if(from==Sort.real_){
+						auto realLeaf=scalarType(Sort.real_);
+						units=" "~tensorLiteral(realLeaf,0)~" "~tensorLiteral(realLeaf,1)~" (Option.some.inj AffineRecurrence.zeroR) (Option.some.inj AffineRecurrence.oneR)"~units;
+					}
 					proof=".ofEq (fun ξ ρ => IntegerSpectra.lift"~tag~" "~to!string(size-1)~units~" "~raw(power.a)~" "~raw(source.b)~" "~raw(power.b)~" "~raw(liftedPower.a)~" "~raw(lifted.b)~" "~mapped(power.a,liftedPower.a,2)~" "~mapped(source.b,lifted.b,1)~")"; break;
 				case BindingRule.tensorSpectral:proof=".ofEq (fun ξ ρ => spectral"~to!string(p.extra)~dimArg~" γ ξ ρ)"; break;
 				case BindingRule.tensorExactProduct:proof=exactMatrixProductProof(p.from,p.to); break;
