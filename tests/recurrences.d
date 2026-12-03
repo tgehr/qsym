@@ -245,6 +245,14 @@ private Case[] cases(){
 		Case("FactoredSplitChoice","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+1","λ(n:ℕ). [n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0]"),
 		Case("FactoredSplitSum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤2 then f(n sub 1)+n else f(n sub 1)+n*n)+1","λ(n:ℕ). (floorN(min(n,2))·(1/2·floorN(min(n,2))+1/2)+floorN(n-2)·(floorN(n-2)·(1/3·floorN(n-2)+5/2)+37/6)+(n+3):ℝ)"),
 		Case("FactoredSplitBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+n+1","λ(n:ℕ). ([n≠0]·(23/4·3^(n sub 1)-1/2·(n-1)-7/4)+[n=0]:ℝ)"),
+		// A choice in the step that its test decides above zero takes its row.
+		Case("DecidedFromOne","μ(f:ℕ→ℝ).λ(n:ℕ).if n<1 then 1 else (if 1≤n then f(n sub 1)/4 else f(n sub 1)+n)","λ(n:ℕ). ((1/4)^n:ℝ)"),
+		Case("DecidedPositive","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 3 else 2*(if 0<n then f(n sub 1)+0 else 2*f(n sub 1))","λ(n:ℕ). (3·2^n:ℤ)"),
+		Case("DecidedNegative","μ(f:ℕ→ℚ).λ(n:ℕ).if n≠0 then (if n<0 then f(n sub 1)+n else f(n sub 1)*3) else 1","λ(n:ℕ). (3^n:ℚ)"),
+		Case("DecidedNonnegative","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if 0≤n then f(n sub 1)/2 else f(n sub 1)+n)","λ(n:ℕ). ((1/2)^n:ℝ)"),
+		Case("DecidedAtMostZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤0 then 4*f(n sub 1)+2 else 4*f(n sub 1))","λ(n:ℕ). (4^n:ℚ)"),
+		Case("DecidedZero","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n=0 then f(n sub 1)+3 else 2*f(n sub 1))","λ(n:ℕ). (2^n:ℝ)"),
+		Case("DecidedNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n<1 then f(n sub 1)+4 else (if n<2 then 3*f(n sub 1) else f(n sub 1)))","λ(n:ℕ). (powNN(3,[n≠0]):ℝ)"),
 		// A step that chooses its row by a threshold of the index: up to it the
 		// recursion with the low row, above it the recursion with the high row
 		// from the value at the threshold.
@@ -380,6 +388,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Positive")==0) enforce(proof.indexOf("Recursion.zero_test_canon")>=0,c.name~" missing zero test");
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
+		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
 		if(c.name.indexOf("PiecewiseZero")==0) enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");
 		if(c.name.indexOf("Swapped")>=0) enforce(proof.indexOf("_swap _")>=0,c.name~" missing swapped zero test");
@@ -422,7 +431,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("Decided")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
 		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0&&c.name.indexOf("FactoredProduct")<0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
