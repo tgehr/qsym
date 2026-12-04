@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -13048,6 +13048,52 @@ final class Bindings{
 		}
 		return "(StrictPolynomial.agree (k := .real) ["~known.join(", ")~"] "~valuation~" ⟨"~(facts~"trivial").join(", ")~"⟩ "~term(first)~" "~term(second)~" rfl)";
 	}
+	// The proof that a weight, a strict polynomial in its point, is c times the
+	// weight that is the point itself plus d, at the point v of env.
+	private string affineWeightIdentity(uint body,Sort points,Rational c,Rational d,string env){
+		import std.algorithm:sort;
+		StrictPolynomial x; enforce(strictPolynomial(body,x)&&x.atoms.length==1,"missing affine weight");
+		auto kind=points==Sort.natural?0:points==Sort.integer?1:3;
+		// The point, the literals of the weight, then c and d.
+		size_t[uint] indexAt; string[][4] values; string[] known,facts;
+		values[kind]~="(some v)"; indexAt[x.atoms[0]]=0;
+		size_t kindOf(uint id){ Sort s; enforce(pool.scalarSort(types[nodes[id].type],s),"missing sort"); return s==Sort.natural?0:s==Sort.integer?1:s==Sort.rational?2:3; }
+		void fact(size_t k,size_t i,Rational q,string lit){
+			auto n=to!string(q.numerator),den=q.denominator,index=to!string(i);
+			known~="("~to!string(4*i+k)~", ("~n~", "~to!string(den-1)~"))";
+			auto h=lit.length?"(Numeric.calculate_sound ξ "~lit~" "~(k==0?"("~n~" : ℕ)":k==1?"("~n~" : ℤ)":q.integral?"("~n~" : ℚ)":SourceCertificates.q(q))~" rfl)":"rfl";
+			if(k==0) facts~="(StrictPolynomial.fact_natural _ "~index~" "~n~" "~h~")";
+			else if(k==1) facts~="(StrictPolynomial.fact_integer _ "~index~" ("~n~") "~h~")";
+			else if(q.integral) facts~="(StrictPolynomial.fact_"~(k==2?"rational":"real")~"_integer _ "~index~" ("~n~") "~h~")";
+			else facts~="(StrictPolynomial.fact_"~(k==2?"rational":"real")~" _ "~index~" "~SourceCertificates.q(q)~" ("~n~") "~to!string(den)~" (of_decide_eq_true rfl) rfl "~h~")";
+		}
+		auto literals=x.literals.dup; sort(literals);
+		foreach(l;literals){
+			Number v; enforce(literalNumber(arena.at(nodes[l].data),v),"missing literal");
+			auto k=kindOf(l); indexAt[l]=values[k].length; values[k]~="("~name(l)~".eval ξ "~env~")";
+			fact(k,indexAt[l],v.re,"n"~to!string(nodes[l].data));
+		}
+		string realValue(Rational q){ return "(some ((("~SourceCertificates.q(q)~")) : ℝ))"; }
+		auto ic=values[3].length; values[3]~=realValue(c); fact(3,ic,c,"");
+		auto id=values[3].length; values[3]~=realValue(d); fact(3,id,d,"");
+		string list(string[] xs){ return xs.length?"(fun i => ["~xs.join(", ")~"].getD i none)":"(fun _ => none)"; }
+		auto valuation="(⟨"~list(values[0])~", "~list(values[1])~", "~list(values[2])~", "~list(values[3])~", (fun _ => none)⟩ : StrictPolynomial.Valuation)";
+		string term(uint t){
+			auto q=nodes[t];
+			if(auto i=t in indexAt) return "(.atom "~to!string(*i)~")";
+			final switch(strictStep(t)){
+				case StrictStep.guard:enforce(false,"a guarded weight"); assert(0);
+				case StrictStep.sum:return "(.add "~term(q.a)~" "~term(q.b)~")";
+				case StrictStep.product:return "(.mul "~term(q.a)~" "~term(q.b)~")";
+				case StrictStep.power:return "(.pow "~term(q.a)~" "~to!string(arena.view(arena.at(q.data)).value)~")";
+				case StrictStep.embedding:return "(."~builtinInfo(cast(Builtin)arena.view(arena.at(q.data)).value).code~" "~term(q.a)~")";
+				case StrictStep.literal,StrictStep.none:enforce(false,"missing atom of a strict polynomial"); assert(0);
+			}
+		}
+		auto point=points==Sort.natural?"(.castQR (.castZQ (.castNZ (.atom 0))))":points==Sort.integer?"(.castQR (.castZQ (.atom 0)))":"(.atom 0)";
+		auto affine="(.add (.mul (.atom "~to!string(ic)~") "~point~") (.atom "~to!string(id)~"))";
+		return "(StrictPolynomial.agree (k := .real) ["~known.join(", ")~"] "~valuation~" ⟨"~(facts~"trivial").join(", ")~"⟩ "~term(body)~" "~affine~" rfl)";
+	}
 	// The value with each strict polynomial whose atoms are left as they are
 	// written as the sum of its monomials, under the guards of its conditions.
 	private BoundTerm expandedPolynomials(BoundTerm t){
@@ -22480,6 +22526,39 @@ final class Bindings{
 		// their kernels have masses that do not depend on their points and
 		// moments that are affine in them, at two point masses with any masses
 		// and moments.
+		// The moment of a randomized recursion at a weight affine in its points,
+		// c·x+d: c times its moment at the points and d times its mass, as its
+		// results are finite combinations of point masses.
+		Result fixedAffineAt(BoundTerm t){
+			auto miss=Result(uint.max,uint.max);
+			try{
+				auto n=node(t); if(n.op!=BoundOp.distributionMass) return miss;
+				auto weighted=nodes[n.a]; if(weighted.op!=BoundOp.distributionWeight||nodes[weighted.a].op!=BoundOp.lambda) return miss;
+				auto call=nodes[weighted.b]; if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.fixed) return miss;
+				auto recursion=at(call.a),fn=at(node(recursion).a),fv=pool.view(type(fn));
+				if(fv.kind!=TypeKind.function_) return miss;
+				auto dv=pool.view(fv.fields[1]); Sort sort;
+				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.real_) return miss;
+				if(!drawShaped(node(fn).a,1)) return miss;
+				auto element=dv.fields[0],ctx=context(t);
+				BoundTerm weightIn(Scope c){ auto cw=push(c,element),v=variable(cw,0); return lambda(sort==Sort.real_?v:realIndex(v)); }
+				auto identity=weightIn(ctx);
+				if(weighted.a==identity.id) return miss;
+				StrictPolynomial p; auto body=nodes[weighted.a].a;
+				if(!strictPolynomial(body,p)||p.conditions.length||p.atoms.length!=1) return miss;
+				auto atom=p.atoms[0]; if(nodes[atom].op!=BoundOp.variable||nodes[atom].data!=0) return miss;
+				Rational c,d;
+				foreach(k,v;p.terms){ if(k=="") d=v; else if(k==to!string(atom)) c=v; else return miss; }
+				if(c.zero) return miss;
+				auto z=arena.real_(0),callTerm=at(weighted.b);
+				BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
+				BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(z,z,true),[x,y]); }
+				auto moment=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[identity,callTerm])]);
+				auto mass=distribution(ctx,BoundOp.distributionMass,[callTerm]);
+				auto target=add(mul(scalar(ctx,arena.real_(c)),moment),mul(scalar(ctx,arena.real_(d)),mass));
+				return Result(target.id,emit(BindingRule.fixedDrawAffine,t.id,target.id));
+			}catch(Exception) return miss;
+		}
 		Result fixedMomentAt(BoundTerm t,uint depth){
 			auto miss=Result(uint.max,uint.max);
 			try{
@@ -22807,6 +22886,7 @@ final class Bindings{
 				if(observed.output==uint.max&&n.op==BoundOp.distributionMass) observed=observeCountdownRetry(t,depth);
 				if(observed.output==uint.max&&n.op==BoundOp.distributionMass&&!standardMasses) observed=fixedMassAt(t,depth);
 				if(observed.output==uint.max&&n.op==BoundOp.distributionMass&&!standardMasses) observed=fixedMomentAt(t,depth);
+				if(observed.output==uint.max&&n.op==BoundOp.distributionMass&&!standardMasses) observed=fixedAffineAt(t);
 				if(observed.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),observed.proof);
 					return Result(observed.output,uint.max);
@@ -30244,6 +30324,7 @@ final class Bindings{
 			// The masses of a recursion whose kernels call it read it as a draw.
 			if(p.rule==BindingRule.fixedDrawMass) drawStep[nodes[nodes[p.from].a].a]=true;
 			if(p.rule==BindingRule.fixedDrawMoment) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
+			if(p.rule==BindingRule.fixedDrawAffine) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
 			if(p.rule==BindingRule.distributionKernelReturnAt||p.rule==BindingRule.distributionKernelIterations) returnAt[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.distributionKernelTwoRounds) returnAt[p.from]=true;
 			if(p.rule==BindingRule.distributionRankedMass||p.rule==BindingRule.distributionRankedDensity||p.rule==BindingRule.distributionRankedScale){
@@ -34396,6 +34477,26 @@ final class Bindings{
 						uniform(nodes[nodes[recursion].a].a,[],[])~" (fun m x => "~
 						name(body)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(massType)~") (some m) ρ))) "~
 						rows~" ("~name(callNode.b)~".eval ξ ρ))";
+					break;
+				}
+				case BindingRule.fixedDrawAffine:{
+					// The moment at the affine weight, as the affine combination of the
+					// moment at the points and of the mass.
+					auto weighted=nodes[n.a],callNode=nodes[weighted.b],recursion=callNode.a,fv=pool.view(types[nodes[recursion].type]);
+					auto element=pool.view(fv.fields[1]).fields[0]; Sort sort; enforce(pool.scalarSort(element,sort),"missing point of a draw");
+					auto rec=to!string(recursion)~dimArg~" γ ξ ρ";
+					auto target=nodes[p.to],left=nodes[target.a],right=nodes[target.b],momentNode=nodes[left.b];
+					auto identityBody=nodes[nodes[momentNode.a].a].a;
+					Number c,d; enforce(literalNumber(arena.at(nodes[left.a].data),c)&&literalNumber(arena.at(nodes[right.a].data),d),"missing affine weight");
+					auto env="(Binding.Env.cons (a := "~leanType(element)~") (some v) ρ)";
+					auto W="(fun v => "~name(nodes[weighted.a].a)~".eval ξ "~env~")",w="(fun v => "~name(identityBody)~".eval ξ "~env~")";
+					auto hw=sort==Sort.natural?"Recursion.weight_natural":sort==Sort.integer?"Recursion.weight_integer":"(fun x => ⟨x, rfl⟩)";
+					string realLiteral(Rational q){ return "((("~SourceCertificates.q(q)~")) : ℝ)"; }
+					string calc(uint id,Rational q){ return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~SourceCertificates.q(q)~" rfl)"; }
+					auto hW="(fun v => "~affineWeightIdentity(nodes[weighted.a].a,sort,c.re,d.re,env)~")";
+					auto bridge="(congrArg₂ Value.add (congrArg₂ Value.mul "~calc(left.a,c.re)~".symm rfl) (congrArg₂ Value.mul "~calc(right.a,d.re)~".symm rfl))";
+					proof=".ofEq (fun ξ ρ => (Recursion.fixed_draw_affine (draw"~rec~") _ (drawBody"~rec~") ("~name(callNode.b)~".eval ξ ρ) "~W~" "~w~" "~hw~" "~
+						realLiteral(c.re)~" "~realLiteral(d.re)~" "~hW~").trans "~bridge~")";
 					break;
 				}
 				case BindingRule.fixedDrawMoment:{

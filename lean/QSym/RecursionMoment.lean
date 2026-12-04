@@ -507,6 +507,79 @@ theorem fixed_draw_moment (p : Draw α β β) (F : (α → Option (D β)) → Op
       have h : momentValue w (H y) = some v := hupper N y v (hN N le_rfl)
       rw [hm] at h; exact Option.noConfusion h
 
+/-- The values of a draw's recursion are finite combinations of point masses
+where they are defined. -/
+theorem fixed_draw_atoms (p : Draw α β β) (F : (α → Option (D β)) → Option (α → Option (D β)))
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x)) (a : Option α) :
+    AtomsValue ((fixedValue (some F)).bind (fun H => a.bind H)) := by
+  classical
+  have hatoms : ∀ n y, AtomsValue (iterate F n y) := fun n => (draw_iterates p F hF n).1
+  intro e he
+  cases a with
+  | none => exact Option.noConfusion he
+  | some y =>
+    change settle (fun n => iterate F n y) = some e at he
+    by_cases ex : ∃ v, ∃ N, ∀ n, N ≤ n → iterate F n y = some v
+    · obtain ⟨v, N, hN⟩ := ex
+      have hv : v = e := Option.some.inj ((settle_eq_some N hN).symm.trans he)
+      subst hv
+      exact hatoms N y v (hN N le_rfl)
+    · rw [settle_eq_none ex] at he
+      exact Option.noConfusion he
+
+/-- A weight affine in another: its moment is the affine combination of the
+moment of the other and of the mass, on a finite combination of point masses. -/
+theorem moment_affine (w : β → Option ℝ) (hw : ∀ x, ∃ r, w x = some r) (c d : ℝ)
+    {e : Option (D β)} (he : AtomsValue e) :
+    momentValue (fun x => Value.add (Value.mul (some c) (w x)) (some d)) e =
+      Value.add (Value.mul (some c) (momentValue w e)) (Value.mul (some d) (massValue e)) := by
+  cases e with
+  | none => rfl
+  | some e =>
+    have ha : Atoms e := he e rfl
+    induction ha with
+    | dirac x =>
+      obtain ⟨r, hr⟩ := hw x
+      rw [show some (Presentation.dirac x) = diracValue (some x) from rfl, moment_dirac, moment_dirac, hr]
+      simp [Value.add, Value.mul, mass_diracValue]
+    | @add p q hp hq ia ib =>
+      obtain ⟨mp, hmp⟩ := atoms_moment w hw hp
+      obtain ⟨mq, hmq⟩ := atoms_moment w hw hq
+      obtain ⟨Mp, hMp⟩ := atoms_mass hp
+      obtain ⟨Mq, hMq⟩ := atoms_mass hq
+      have hp' := ia (fun e he => by cases he; exact hp)
+      have hq' := ib (fun e he => by cases he; exact hq)
+      rw [hmp, hMp] at hp'
+      rw [hmq, hMq] at hq'
+      show momentValue _ (addValue (some p) (some q)) = Value.add (Value.mul (some c) (momentValue w (addValue (some p) (some q))))
+        (Value.mul (some d) (massValue (addValue (some p) (some q))))
+      rw [moment_add, moment_add, hp', hq', hmp, hmq]
+      rw [mass_addValue, hMp, hMq]
+      simp only [Value.add, Value.mul, Option.some.injEq]; ring
+    | @scale r q hq ih =>
+      obtain ⟨mq, hmq⟩ := atoms_moment w hw hq
+      obtain ⟨Mq, hMq⟩ := atoms_mass hq
+      have hq' := ih (fun e he => by cases he; exact hq)
+      rw [hmq, hMq] at hq'
+      show momentValue _ (scaleValue (some r) (some q)) = Value.add (Value.mul (some c) (momentValue w (scaleValue (some r) (some q))))
+        (Value.mul (some d) (massValue (scaleValue (some r) (some q))))
+      rw [moment_scale, moment_scale, hq', hmq]
+      rw [mass_scaleValue, hMq]
+      simp only [Value.add, Value.mul, Option.some.injEq]; ring
+/-- The moment of a draw's recursion at a weight affine in another: the
+affine combination of its moment at the other and of its mass. -/
+theorem fixed_draw_affine (p : Draw α β β) (F : (α → Option (D β)) → Option (α → Option (D β)))
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x)) (a : Option α)
+    (W w : β → Option ℝ) (hw : ∀ x, ∃ r, w x = some r) (c d : ℝ)
+    (hW : ∀ x, W x = Value.add (Value.mul (some c) (w x)) (some d)) :
+    momentValue W ((fixedValue (some F)).bind (fun H => a.bind H)) =
+      Value.add (Value.mul (some c) (momentValue w ((fixedValue (some F)).bind (fun H => a.bind H))))
+        (Value.mul (some d) (massValue ((fixedValue (some F)).bind (fun H => a.bind H)))) := by
+  have h : W = fun x => Value.add (Value.mul (some c) (w x)) (some d) := funext hW
+  subst h
+  exact moment_affine w hw c d (fixed_draw_atoms p F hF a)
+
+
 /-- The real weights of natural and integer points, through their casts. -/
 theorem weight_natural (x : ℕ) :
     ∃ r, Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some x))) = some r := by
