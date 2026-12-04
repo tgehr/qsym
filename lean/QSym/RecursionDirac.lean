@@ -129,4 +129,40 @@ theorem conditional_dirac (p : Option Bool) (y z : Option β) :
   | none => rfl
   | some b => cases b <;> rfl
 
+/-- A branch can drop a guard on the value of its first arm where its test
+entails the guard at each input. -/
+theorem conditional_guard_implication {α β : Type} (p q : α → Option Bool) (v w : α → Option β)
+    (h : some (fun x => Value.or (Value.not (p x)) (q x)) = some (fun _ : α => some true)) :
+    some (fun x => Binding.conditionalValue (p x) (Binding.guardValue (q x) (v x)) (w x)) =
+      some (fun x => Binding.conditionalValue (p x) (v x) (w x)) := by
+  apply congrArg some
+  funext x
+  have hx := congrFun (Option.some.inj h) x
+  cases hp : p x with
+  | none => rfl
+  | some b =>
+    cases b with
+    | false => rfl
+    | true =>
+      rw [hp] at hx
+      exact congrArg (fun u => Binding.conditionalValue (some true) u (w x)) (Binding.guard_of_true (v x) hx)
+
+/-- The same for the second arm, where the failure of the test entails the
+guard. -/
+theorem conditional_guard_implication_else {α β : Type} (p q : α → Option Bool) (v w : α → Option β)
+    (h : some (fun x => Value.or (p x) (q x)) = some (fun _ : α => some true)) :
+    some (fun x => Binding.conditionalValue (p x) (v x) (Binding.guardValue (q x) (w x))) =
+      some (fun x => Binding.conditionalValue (p x) (v x) (w x)) := by
+  apply congrArg some
+  funext x
+  have hx := congrFun (Option.some.inj h) x
+  cases hp : p x with
+  | none => rfl
+  | some b =>
+    cases b with
+    | true => rfl
+    | false =>
+      rw [hp] at hx
+      exact congrArg (fun u => Binding.conditionalValue (some false) (v x) u) (Binding.guard_of_true (w x) hx)
+
 end QSym.Recursion
