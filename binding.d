@@ -3738,7 +3738,8 @@ final class Bindings{
 			else{
 				uint child(uint c) @safe{ return c==uint.max?c:visit(c,nodes[c].context==n.context?depth:depth+1); }
 				auto rebuilt=n; rebuilt.a=child(n.a); rebuilt.b=child(n.b); rebuilt.c=child(n.c);
-				if(rebuilt!=n) result=intern(rebuilt).id;
+				// A function inside keeps the name of its variable.
+				if(rebuilt!=n) result=inheritHint(at(id),intern(rebuilt)).id;
 			}
 			memo.set(key,result); return result;
 		}
@@ -22433,10 +22434,21 @@ final class Bindings{
 							auto test=lambda(distribution(context(at(kernel.a)),BoundOp.distributionMass,[at(kernel.a)]));
 							auto constant=tryForward(test); Number c;
 							enforce(constant!=uint.max&&nodes[constant].op==BoundOp.lambda,"an unsolved kernel mass");
-							auto value=nodes[nodes[constant].a];
-							enforce(value.op==BoundOp.scalar&&literalNumber(arena.at(value.data),c)&&!c.re.zero,"a kernel mass that is not a nonzero literal");
-							auto weight=massOf(q.a,fr);
-							return c.re.one?weight:primitive(arena.mul(z,z,true),[weight,scalar(fr.ctx,arena.at(value.data))]);
+							auto value=nodes[nodes[constant].a],weight=massOf(q.a,fr);
+							if(value.op==BoundOp.scalar&&literalNumber(arena.at(value.data),c)&&!c.re.zero)
+								return c.re.one?weight:primitive(arena.mul(z,z,true),[weight,scalar(fr.ctx,arena.at(value.data))]);
+							// Else the mass of the kernel where the rows read it, as one
+							// whose point masses are at values that read the argument of
+							// the recursion has through their definedness: it must not
+							// depend on its point.
+							auto point_=pool.view(type(at(q.b))).fields[0],ca=push(fr.ctx,point_);
+							uint[] shift; foreach(i;0..contexts[fr.ctx.index].length) shift~=cast(uint)i+1;
+							auto masses=tryForward(lambda(distribution(ca,BoundOp.distributionMass,[apply(rename(moved(q.b,fr),ca,shift),variable(ca,0))])));
+							enforce(masses!=uint.max&&nodes[masses].op==BoundOp.lambda&&!depends(at(nodes[masses].a),0)&&distributionFree(nodes[masses].a),
+								"a kernel mass that depends on its point");
+							BoundTerm[] lower=[bottom(fr.ctx,point_)];
+							foreach(i;0..contexts[fr.ctx.index].length) lower~=variable(fr.ctx,cast(uint)i);
+							return primitive(arena.mul(z,z,true),[weight,substitute(at(nodes[masses].a),fr.ctx,lower)]);
 						}
 						default: enforce(false,"a row whose mass is not read"); assert(0);
 					}
@@ -22464,7 +22476,28 @@ final class Bindings{
 					auto tail=emit(BindingRule.trans,first.output,rest.output,step,rest.proof);
 					return Result(rest.output,emit(BindingRule.trans,test.id,rest.output,first.proof,tail));
 				}
-				BoundTerm written,start,left,right; uint e,g,l,r; uint[] pointTrials;
+				// The leading functions of a normal form.
+				uint chain(uint id){ uint k; for(;nodes[id].op==BoundOp.lambda;id=nodes[id].a) ++k; return k; }
+				uint presentTrial(uint current){
+					foreach(round;0..4){
+						if(current==uint.max) return current;
+						auto present=presentPoints(at(current),chain(current));
+						if(present.id==current) return current;
+						current=tryForward(present);
+					}
+					return uint.max;
+				}
+				Result presentReplay(uint from,Result current){
+					foreach(round;0..4){
+						auto present=presentPoints(at(current.output),chain(current.output));
+						if(present.id==current.output) return current;
+						auto step=emit(BindingRule.lambdaPresent,current.output,present.id),rest=visit(present,depth+1);
+						auto tail=emit(BindingRule.trans,current.output,rest.output,step,rest.proof);
+						current=Result(rest.output,emit(BindingRule.trans,from,rest.output,current.proof,tail));
+					}
+					return Result(uint.max,uint.max);
+				}
+				BoundTerm written,start,left,right; uint e,g,l,r; uint[] pointTrials; bool presentSides;
 				{
 					++massRows; scope(exit) --massRows;
 					written=lambda(lambda(massOf(body.id,top)));
@@ -22481,7 +22514,14 @@ final class Bindings{
 						auto first=pointTrial(k,false),second=pointTrial(k,true);
 						if(first==uint.max||first!=second) return miss;
 						pointTrials~=first;
-					}else{ l=tryForward(left); r=tryForward(right); }
+					}else{
+						l=tryForward(left); r=tryForward(right);
+						// Where they disagree, with the variables of the chain present
+						// inside the functions of the bodies too, as the masses of a
+						// kernel whose point masses are at values that read the argument
+						// of the recursion read its definedness.
+						if(l!=uint.max&&r!=uint.max&&!sameRows(l,r)){ presentSides=true; l=presentTrial(l); r=presentTrial(r); }
+					}
 				}
 				if(e==uint.max||g==uint.max||!sameRows(e,g)) return miss;
 				if(!draws&&(l==uint.max||r==uint.max||!sameRows(l,r))) return miss;
@@ -22509,6 +22549,7 @@ final class Bindings{
 						reading~=[k,first.proof,second.proof];
 					}else{
 						pl=visit(left,depth+1); pr=visit(right,depth+1);
+						if(presentSides){ pl=presentReplay(left.id,pl); pr=presentReplay(right.id,pr); }
 						if(pl.output!=l||pr.output!=r) return miss;
 						reading~=[pl.proof,pr.proof];
 					}

@@ -4299,6 +4299,16 @@ private Case[] cases(){
 	Case("RandomMomentShiftedWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)+3,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n+3:ℝ)"),
 	Case("RandomMomentIntegerWeight","λ(n:ℕ).massD(weightD(λ(x:ℤ).3*(x:ℝ)-1,(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(1/3,δ(v+1)),scaleD(2/3,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-n-1:ℝ)"),
 	Case("AffineWeightAt","massD(weightD(λ(x:ℕ).((2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(6)))","ℝ","7"),
+	// Kernels whose point masses are at values that read the argument of
+	// the recursion, as a toll that grows with it: their masses read the
+	// argument through its definedness only.
+	Case("RandomMomentArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n+n^2):ℝ)"),
+	Case("RandomMomentArgumentStep","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,bindD(f(n sub 1),λ(v:ℕ).δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n+n^2):ℝ)"),
+	Case("RandomMomentArgumentSquare","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v+n)),scaleD(1/2,δ(v+n*n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n^2+1/6·n^3+1/3·n:ℝ)"),
+	Case("RandomMomentIntegerArgument","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(1/3,δ(v+n)),scaleD(2/3,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/6·n^2-1/2·n:ℝ)"),
+	Case("RandomMomentArgumentWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·(n+n^2)+1:ℝ)"),
+	Case("RandomMassArgumentShift","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("ArgumentMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(7)))","ℝ","14"),
 	// The same recursion with deterministic outcomes reads its values.
 	Case("DiracMomentFibonacci","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else Λ(r:ℕ).∫(r₁:ℕ).∫(r₂:ℕ).f(n sub 1)[r₁]·f(n sub 2)[r₂]·δ(r₁+r₂)[r])(k)))","ℕ→ℝ","λ(k:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^k·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^k·sqrt(5)):ℝ)"),
 	// At a literal argument the recursion unfolds; deterministic recursions
@@ -8014,6 +8024,7 @@ private void run(string directory){
 		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
 		if(c.name.indexOf("Weight")>=0&&(c.name.indexOf("RandomMoment")==0||c.name=="AffineWeightAt"))
 			enforce(certificate.indexOf("Recursion.fixed_draw_affine ")>=0,c.name~" affine weight");
+		if(c.name=="RandomMassArgumentShift") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels that read the argument");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");
 		if(c.name=="VariableScaleByIndex")
 			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
