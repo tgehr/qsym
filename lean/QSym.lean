@@ -42,6 +42,7 @@ import QSym.DistributionGaussianGrowth
 import QSym.DistributionGaussianSign
 import QSym.DistributionErrorGaussian
 import QSym.DistributionErrorParts
+import QSym.DistributionHalves
 import QSym.DistributionRecedingGuard
 import QSym.DistributionCountableLevels
 import QSym.DistributionDomainFront

@@ -1015,7 +1015,7 @@ private Case[] cases(){
 	Case("CoordinateIntervalPartial","λ(h:ℝ→ℝ).λ(t:ℝ).∫dx [0<x≤h(t)]·λ[sinh(exp(x))]","(ℝ→ℝ)→ℝ→ℝ","λ(h:ℝ→ℝ). λ(t:ℝ). [0<h(t)]·(-sinh(1)+sinh(exp(h(t))))"),
 	Case("CoordinateIntervalMissing","defined(∫dx [undefined(ℝ)<x<1]·λ[sinh(exp(x))])","𝔹","false"),
 	Case("CoordinateIntervalTurning","∫dx [-1≤x≤1]·λ[exp(sin(x))]","ℝ"),
-	Case("CoordinateIntervalOpposite","∫dx [-2≤x≤2]·λ[exp(x)+exp(-x)]","ℝ"),
+	Case("CoordinateIntervalOpposite","∫dx [-2≤x≤2]·λ[exp(x)+exp(-x)]","ℝ","2·exp(-2)+2·exp(2)-4"),
 	Case("CoordinateIntervalJump","∫dx [-1≤x≤1]·λ[[0≤x]·1]","ℝ","1"),
 	Case("CauchyRayLower","∫dx [1≤x]·(1+x²)⁻¹·λ[x]","ℝ","1/4·π"),
 	Case("CauchyRayUpper","∫dx [x<1]·(1+x²)⁻¹·λ[x]","ℝ","3/4·π"),
@@ -2280,6 +2280,33 @@ private Case[] cases(){
 	Case("BetweenCurvatureNumberPolynomial","∫dx [0≤x≤1]·x·exp(2·x^2+a·x)·λ[x]","ℝ","-a·(erfi((a·(1/4)+1)·sqrt(2))-erfi(a·(1/4)·sqrt(2)))·(1/16)·sqrt(2·π)·exp(-1/8·a^2)+1/4·exp(a+2)-1/4"),
 	Case("BetweenCurvatureDegree","∫dx [0≤x≤1]·x^17·exp(a·x^2)·λ[x]","ℝ"),
 	Case("BetweenCurvatureQuartic","∫dx [0≤x≤1]·exp(-a·x^4)·λ[x]","ℝ"),
+	Case("Hyperbolic","∫dx [0≤x≤1]·cosh(x)·λ[x]","ℝ","-1/2·exp(-1)+1/2·e"),
+	Case("HyperbolicSum","∫dx [0≤x≤1]·(exp(x)+exp(-x))·λ[x]","ℝ","2·sinh(1)"),
+	Case("HyperbolicSine","∫dx [0≤x≤1]·x·sinh(2·x)·λ[x]","ℝ","3/8·exp(-2)+1/8·exp(2)"),
+	Case("HyperbolicScale","∫dx [0≤x≤1]·a·cosh(x)·λ[x]","ℝ","a·(-1/2·exp(-1)+1/2·e)"),
+	Case("HyperbolicInverseScale","∫dx [0≤x≤1]·cosh(x)/a·λ[x]","ℝ","guard(a≠0,(-1/2·exp(-1)+1/2·e)·a⁻¹)"),
+	Case("HyperbolicScaled","∫dx [0≤x≤1]·c·x^2·cosh(3·x-1)·λ[x]","ℝ","c·((-17/54·exp(-3)+1/27)·e+(5/54·exp(3)-1/27)·exp(-1))"),
+	Case("HyperbolicFactor","∫dx [0≤x≤1]·(cosh(x)+x)·exp(-x)·λ[x]","ℝ","-1/4·exp(-2)-2·exp(-1)+7/4"),
+	Case("HyperbolicRate","∫dx [a≤x≤b]·sinh(k·x+m)·λ[x]","ℝ","[a≤b]·([k≠0]·(-k⁻¹·(1/2)·exp(a·k+m)+k⁻¹·(1/2)·exp(b·k+m)-k⁻¹·(1/2)·exp(-a·k-m)+k⁻¹·(1/2)·exp(-b·k-m))+[k=0]·((-a·(1/2)+b·(1/2))·exp(m)+(a·(1/2)-b·(1/2))·exp(-m)))"),
+	Case("HyperbolicQuotient","∫dx [0≤x≤1]·cosh(x/a)·λ[x]","ℝ","-a·(1/2)·exp(-a⁻¹)+a·(1/2)·exp(a⁻¹)"),
+	Case("HyperbolicRoot","∫dx [0≤x≤1]·cosh(sqrt(a)·x)·λ[x]","ℝ","guard(0≤a,[a≠0]·(-sqrt(a)⁻¹·(1/2)·exp(-sqrt(a))+sqrt(a)⁻¹·(1/2)·exp(sqrt(a)))+[a=0])"),
+	Case("HyperbolicParameter","∫dx [0≤x≤1]·exp(a·x)·cosh(x)·λ[x]","ℝ","[a≠1]·((a-1)⁻¹·(1/2)·exp(a-1)-(a-1)⁻¹·(1/2))+[a≠-1]·((a+1)⁻¹·(1/2)·exp(a+1)-(a+1)⁻¹·(1/2))+[a=1]·(1/2)+[a=-1]·(1/2)"),
+	Case("HyperbolicGaussian","∫dx [0≤x≤1]·exp(-x^2)·cosh(x)·λ[x]","ℝ","-1/4·sqrt(π)·exp(1/4)·erf(-1/2)+1/4·sqrt(π)·exp(1/4)·erf(3/2)"),
+	Case("HyperbolicSquare","∫dx [0≤x≤1]·cosh(x^2)·λ[x]","ℝ","1/4·sqrt(π)·erf(1)+1/4·sqrt(π)·erfi(1)"),
+	Case("HyperbolicProduct","∫dx [0≤x≤1]·cosh(x)·sinh(2·x)·λ[x]","ℝ","1/12·exp(-3)+1/4·exp(-1)+1/4·e+1/12·exp(3)-2/3"),
+	Case("HyperbolicThree","∫dx [0≤x≤1]·cosh(x)·cosh(2·x)·cosh(3·x)·λ[x]","ℝ","-1/48·exp(-6)-1/32·exp(-4)-1/16·exp(-2)+1/16·exp(2)+1/32·exp(4)+1/48·exp(6)+1/4"),
+	Case("HyperbolicAbove","∫dx [0≤x]·exp(-2·x)·cosh(x)·λ[x]","ℝ","2/3"),
+	Case("HyperbolicAboveScaled","∫dx [0≤x]·a·exp(-2·x)·cosh(x)·λ[x]","ℝ","a·(2/3)"),
+	Case("HyperbolicAboveGaussian","∫dx [0≤x]·exp(-x^2)·cosh(x)·λ[x]","ℝ","1/4·sqrt(π)·exp(1/4)·erfc(-1/2)+1/4·sqrt(π)·exp(1/4)·erfc(1/2)"),
+	Case("HyperbolicBelow","∫dx [x≤0]·exp(3·x)·sinh(x)·λ[x]","ℝ","-1/8"),
+	Case("HyperbolicBelowGaussian","∫dx [x≤0]·exp(-x^2)·sinh(x)·λ[x]","ℝ","-1/4·sqrt(π)·exp(1/4)·erfc(-1/2)+1/4·sqrt(π)·exp(1/4)·erfc(1/2)"),
+	Case("HyperbolicFour","∫dx [0≤x≤1]·cosh(x)·cosh(2·x)·cosh(3·x)·cosh(4·x)·λ[x]","ℝ"),
+	Case("HyperbolicPower","∫dx [0≤x≤1]·cosh(x)^2·λ[x]","ℝ"),
+	Case("HyperbolicInverse","∫dx [0≤x≤1]·cosh(x)⁻¹·λ[x]","ℝ"),
+	Case("HyperbolicCosine","∫dx [0≤x≤1]·cosh(x)·cos(x)·λ[x]","ℝ"),
+	Case("HyperbolicDiverging","∫dx [0≤x]·exp(-x)·cosh(x)·λ[x]","ℝ"),
+	Case("HyperbolicSineDiverging","∫dx [0≤x]·exp(-x)·sinh(x)·λ[x]","ℝ"),
+	Case("HyperbolicWhole","∫dx exp(-x^2)·cosh(x)·λ[x]","ℝ"),
 	Case("Curvature","∫dx exp(a*x^2)*λ[x]","ℝ","sqrt(-a⁻¹·π)"),
 	Case("CurvatureVariance","∫dx exp(-(x-m)^2/(2*v))*λ[x]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("CurvatureNormal","∫dx exp(-(x-m)^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ","guard(0<v,(1:ℝ))"),
@@ -7292,6 +7319,33 @@ private void run(string directory){
 			if(among("Pieces")) enforce(has("StepSource.Piece.add "),c.name~" beside another observation");
 			if(among("Normal","Mean","Inverse","Deviation")) enforce(has("StepSource.IntervalTerms.guard "),c.name~" domain");
 		}
+		if(c.name.indexOf("Hyperbolic")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Hyperbolic"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			// Left as they are: four factors, a power, a quotient, beside a
+			// cosine, a half that does not decay, and the whole line.
+			bool retained=among("Four","Power","Inverse","Cosine","Diverging","SineDiverging","Whole");
+			bool above=among("Above","AboveScaled","AboveGaussian"),below=among("Below","BelowGaussian");
+			bool sine=among("Sine","Rate","Below","BelowGaussian");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("StepSource.IntervalTerms.halves ")==(!retained&&!above&&!below),c.name~" between two bounds");
+			enforce(has("StepSource.HalfLineTerms.halves ")==above,c.name~" above a bound");
+			enforce(has("StepSource.UpperTerms.halves ")==below,c.name~" below a bound");
+			enforce(has("StepSource.Halves.sinh ")==(sine||among("Product")),c.name~" sine");
+			enforce(has("StepSource.Halves.cosh ")==(!retained&&!sine),c.name~" cosine");
+			// The other factors of the product, on either side.
+			bool alone=among("","Sum","Scale","InverseScale","Rate","Quotient","Root","Square");
+			enforce((has("StepSource.Halves.left ")||has("StepSource.Halves.right "))==(!retained&&!alone),c.name~" factors beside it");
+			// A factor that does not mention the axis leaves before the split.
+			enforce(has("StepSource.IntervalTerms.factor ")==among("Sum","Scale","InverseScale","Scaled"),c.name~" factor in front");
+			// What the halves are: exponentials with a polynomial, a rate
+			// that is a term, and a quadratic of either sign.
+			if(among("Rate","Quotient","Root","Parameter")) enforce(has("StepSource.IntervalTerms.rate "),c.name~" rate that is a term");
+			if(among("Gaussian","Square")) enforce(has("StepSource.IntervalTerms.erf "),c.name~" quadratic");
+			if(among("Square")) enforce(has("StepSource.IntervalTerms.erfi "),c.name~" growing quadratic");
+			if(among("Factor")) enforce(has("StepSource.IntervalTerms.add "),c.name~" beside a polynomial");
+			if(among("InverseScale","Root")) enforce(has("StepSource.IntervalTerms.guard "),c.name~" domain");
+		}
 		if(c.name.indexOf("TrigParameter")==0){
 			bool residual=c.name=="TrigParameterQuadratic"||c.name=="TrigParameterRay";
 			bool constantCase=c.name=="TrigParameterZero"||c.name=="TrigParameterUndefined"||c.name=="TrigParameterUndefinedShift"||
@@ -7324,6 +7378,8 @@ private void run(string directory){
 		if(c.name.indexOf("CoordinateInterval")==0||c.name=="CauchyWindowAtan"||c.name=="CauchyWindowAtanScaled"){
 			bool directed=c.name!="CoordinateIntervalTurning"&&c.name!="CoordinateIntervalOpposite"&&c.name!="CoordinateIntervalJump";
 			enforce((certificate.indexOf("Grid.Directed.interval ")>=0)==directed,c.name);
+			// On each side of the turn the hyperbolic sine of the variation is its two halves.
+			if(c.name=="CoordinateIntervalOpposite") enforce(certificate.indexOf("StepSource.IntervalTerms.halves ")>=0,c.name~" halves");
 		}else if(c.name.indexOf("CauchyRay")==0){
 			bool integrated=c.name!="CauchyRayMissing"&&c.name!="CauchyRayPole";
 			auto law=c.name=="CauchyRayUpperZero"||c.name=="CauchyRayScaledAtan"?"Grid.Directed.ray ":"Distribution.StepSource.cauchyRay ";

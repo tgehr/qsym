@@ -251,6 +251,15 @@ private struct IntervalTerm{
 	// the tables of the rest, as beyond a single bound, and `ends` the
 	// literals of the tables at the upper and at the lower bound.
 	bool signTerm; uint signFlat=uint.max;
+	// A product with the hyperbolic cosine or sine of a term among its
+	// factors: the sum of the two products with a half of an exponential
+	// in the place of that factor, `halvesFirst` and `halvesSecond`, whose
+	// terms follow this one in that order. `halvesPath` are the products
+	// from the value down to the factor `halvesFactor`, each with whether
+	// the factor is on its left, and `halvesLiterals` those of a half, of
+	// minus one and, for a sine, of minus a half.
+	bool halvesTerm; uint halvesFirst=uint.max,halvesSecond=uint.max,halvesFactor=uint.max;
+	uint[] halvesPath,halvesLiterals; bool[] halvesLefts;
 }
 // One affine operation around a turning coordinate. The axis-independent
 // coefficient has the same scalar syntax at every endpoint.
@@ -7687,6 +7696,47 @@ final class Bindings{
 		auto scale=errorScale(id);
 		return scale==BoundTerm.init?value:primitive(mulOp,[scale,value]);
 	}
+	// A product in which a factor is the hyperbolic cosine or sine of a term
+	// that mentions the axis: `cosh(u)` is `1/2·exp(u) + 1/2·exp(-u)` and
+	// `sinh(u)` is `1/2·exp(u) + (-1/2)·exp(-u)` wherever `u` is defined,
+	// so the product is the sum of the two products with a half in the
+	// place of the factor, whatever the other factors are. The first such
+	// factor in the order of the product is taken; one in a half that is
+	// left is taken when the half is read.
+	private bool halvesTerm(uint id,ref IntervalTerm r){
+		if(type(at(id))!=scalarType(Sort.real_)) return false;
+		uint factor=uint.max; uint[] path; bool[] lefts;
+		bool find(uint i,uint depth){
+			if(depth>32||!depends(at(i),0)) return false;
+			auto n=nodes[i]; if(n.op!=BoundOp.primitive) return false;
+			auto op=arena.view(arena.at(n.data));
+			if(op.op==Op.builtin&&(op.value==Builtin.sinhR||op.value==Builtin.coshR)){ factor=i; return true; }
+			if(op.op!=Op.mul) return false;
+			path~=i; lefts~=true;
+			if(find(n.a,depth+1)) return true;
+			lefts[$-1]=false;
+			if(find(n.b,depth+1)) return true;
+			path.length=path.length-1; lefts.length=lefts.length-1;
+			return false;
+		}
+		if(!find(id,0)) return false;
+		auto inner=context(at(id)),n=nodes[factor];
+		bool sine=arena.view(arena.at(n.data)).value==Builtin.sinhR;
+		auto mulOp=arena.mul(arena.real_(1),arena.real_(1),true),expOp=arena.call(Builtin.expR,[arena.real_(0)]);
+		auto half=scalar(inner,arena.real_(Rational(1)/Rational(2))),minus=scalar(inner,arena.real_(Rational(-1)));
+		auto other=sine?scalar(inner,arena.real_(Rational(-1)/Rational(2))):half;
+		BoundTerm around(BoundTerm by){
+			foreach_reverse(k,product;path){
+				auto q=nodes[product];
+				by=primitive(arena.at(q.data),lefts[k]?[by,at(q.b)]:[at(q.a),by]);
+			}
+			return by;
+		}
+		r.halvesFirst=around(primitive(mulOp,[half,primitive(expOp,[at(n.a)])])).id;
+		r.halvesSecond=around(primitive(mulOp,[other,primitive(expOp,[primitive(mulOp,[minus,at(n.a)])])])).id;
+		r.halvesFactor=factor; r.halvesPath=path; r.halvesLefts=lefts; r.halvesLiterals=[half.id,minus.id]~(sine?[other.id]:[]);
+		r.halvesTerm=true; return true;
+	}
 	// A polynomial times the exponential of a quadratic, with factors that
 	// do not mention the axis, where the curvature of the quadratic is
 	// zero: the same product with the exponential of the constant and
@@ -15059,10 +15109,18 @@ final class Bindings{
 				auto flat=signFlatValue(id); if(flat==BoundTerm.init) return false;
 				r.bell.constant=p[0]; r.signFlat=flat.id; r.signTerm=true; return true;
 			}
+			// A hyperbolic cosine or sine among the factors of a product: a
+			// term where both halves are.
+			bool halves(uint id,ref IntervalTerm r){
+				return d.unit==uint.max&&solution.from.length==1&&halvesTerm(id,r);
+			}
+			// The splits of such factors in one decision.
+			uint halvings;
 			// Decide before building anything: a refused integral leaves no
 			// terms behind. Beyond a single bound every term must decay.
 			bool admissible(uint id,uint depth){
 				Rational[] p,exponent,R,E; Rational rate; bool scaled; size_t order; IntervalTerm r;
+				if(!depth) halvings=0;
 				if(scaledExponential(id,p,rate,scaled)) return !d.half||decays(rate+outerRate);
 				if(tailExponential(id,false,p,exponent,scaled,false,0,true)) return curve(p,exponent,R,E,rate,order)||vertex(p,exponent,r)||erf(p,exponent,r);
 				if(intervalTrig(id,r)||intervalMoment(id,r)||symbolicErf(id,r)||symbolicRateBetween(id,r)||intervalCauchy(id,r)||errorGaussian(id,r)) return true;
@@ -15072,6 +15130,9 @@ final class Bindings{
 				if(symbolicCurvatureBetween(id,r)) return admissible(r.signFlat,depth+1);
 				uint inside;
 				if(!d.half&&intervalFactor(q,inside)!=uint.max) return admissible(inside,depth+1);
+				// Every such factor doubles the terms: seven splits are the
+				// three factors of a product whose terms still fit.
+				if(halves(id,r)) return ++halvings<=7&&admissible(r.halvesFirst,depth+1)&&admissible(r.halvesSecond,depth+1);
 				return isOp(q,Op.add)&&admissible(q.a,depth+1)&&admissible(q.b,depth+1);
 			}
 			// Between two bounds, a polynomial over a power of the axis of which
@@ -15730,6 +15791,15 @@ final class Bindings{
 						auto out_=build(inside,depth+1); if(out_==BoundTerm.init) return out_;
 						return primitive(mulOp,[dropIndex(at(c)),out_]);
 					}
+				}
+				if(halves(id,r)){
+					// The term stands before those of its two halves. A
+					// factor that does not mention the axis has left before.
+					auto own=d.terms.length; d.terms~=r;
+					auto first=build(r.halvesFirst,depth+1);
+					auto second=first==BoundTerm.init?first:build(r.halvesSecond,depth+1);
+					if(second==BoundTerm.init){ d.terms.length=own; return second; }
+					return primitive(addOp,[first,second]);
 				}
 				if(!isOp(q,Op.add)) return BoundTerm.init;
 				auto a=build(q.a,depth+1); if(a==BoundTerm.init) return a;
@@ -25246,6 +25316,23 @@ final class Bindings{
 					enforce(!r.errorChecks.length||q.errorAt!=uint.max,"certificates of a term that are not among those of the result");
 					auto own=cert.errorParts(r,id,r.errorChecks.length?q.errorAt+r.errorAt:uint.max);
 					return "("~termsName~".errorParts "~own~" "~terms(r.partsInner)~")";
+				}
+				if(r.halvesTerm){
+					// A hyperbolic factor: the sum of two halves by the structure
+					// of the product down to the factor, and the terms of the
+					// halves, which follow this one.
+					enum src="Distribution.StepSource.";
+					string literal(uint id,Rational value){cert.roots~=id;return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
+					auto l=r.halvesLiterals;bool sine=l.length==3;
+					auto shape="("~src~"Halves."~(sine?"sinh ":"cosh ")~literal(l[0],Rational(1)/Rational(2))~" "~(sine?literal(l[2],Rational(-1)/Rational(2))~" ":"")~
+						literal(l[1],Rational(-1))~" "~cert.functionAt(nodes[r.halvesFactor].a)~")";
+					foreach_reverse(k,product;r.halvesPath){
+						auto left=r.halvesLefts[k];
+						shape="("~src~"Halves."~(left?"left ":"right ")~cert.functionAt(left?nodes[product].b:nodes[product].a)~" "~shape~")";
+					}
+					cert.roots~=[r.halvesFirst,r.halvesSecond];
+					auto first=terms(r.halvesFirst),second=terms(r.halvesSecond);
+					return "("~termsName~".halves "~shape~" "~first~" "~second~")";
 				}
 				if(r.signTerm){
 					// A curvature that is a term between two bounds: the value
