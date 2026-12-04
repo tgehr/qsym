@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -998,6 +998,29 @@ final class Bindings{
 			default: return false;
 		}
 	}
+	// A path of operands that a value is strict in down to a node, not
+	// through guards, which their own rules read.
+	private bool strictValuePath(uint e,uint x,ref bool[] path,uint depth=0){
+		if(e==x) return true;
+		if(depth>=24) return false;
+		auto q=nodes[e];
+		bool via(uint child,bool right){
+			if(child==uint.max) return false;
+			path~=right; if(strictValuePath(child,x,path,depth+1)) return true;
+			--path.length; return false;
+		}
+		switch(q.op){
+			case BoundOp.primitive:{
+				if(q.c!=uint.max) return false;
+				auto k=arena.view(arena.at(q.data)).op;
+				return via(q.a,false)||q.b!=uint.max&&k!=Op.mask&&k!=Op.and_&&k!=Op.or_&&via(q.b,true);
+			}
+			case BoundOp.apply,BoundOp.sequence,BoundOp.pair,BoundOp.vectorCons,BoundOp.get:
+				return via(q.a,false)||via(q.b,true);
+			case BoundOp.first,BoundOp.rest,BoundOp.conditional: return via(q.a,false);
+			default: return false;
+		}
+	}
 	// A sum of complementary masks, [c]·x+[¬c]·y in either order, as a branch
 	// is elaborated, whose two values are strict in a node: undefined where
 	// the node is, whichever mask is active.
@@ -1082,6 +1105,83 @@ final class Bindings{
 		bool right; bool[] path; if(!strictOperand(id,right,path)) return false;
 		auto q=nodes[id],g=nodes[right?q.b:q.a];
 		next=primitive(arena.at(q.data),right?[at(q.a),at(g.b)]:[at(g.b),at(q.b)]);
+		return true;
+	}
+	// The node whose definedness a guard tests: f(y) for a test that y is in
+	// the domain of f.
+	private uint guardedNode(uint test){
+		auto c=nodes[test];
+		if(c.op==BoundOp.member&&nodes[c.a].op==BoundOp.domain){
+			auto f=nodes[c.a].a,y=c.b;
+			if(pool.view(types[nodes[f].type]).kind!=TypeKind.function_) return uint.max;
+			return apply(at(f),at(y)).id;
+		}
+		return uint.max;
+	}
+	// A sum or a product one of whose operands holds, along operands that it
+	// reads, a guard of any value by a test that an argument is in the domain
+	// of a function, as the first of a pair with the value of a call is read,
+	// where the other operand is strict in the call: where the call is
+	// undefined so is the operation, and elsewhere the guard holds. right
+	// tells the side of the guard, guardPath the operands down to it, and
+	// strict the operands of the other side down to the call.
+	private bool absorbedGuard(uint id,out bool right,out bool[] guardPath,out bool[] strict,out uint guarded){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||q.c!=uint.max) return false;
+		// Sums and products; masks and connectives keep their own readings.
+		auto kind=arena.view(arena.at(q.data));
+		if(kind.op!=Op.add&&kind.op!=Op.mul&&!(kind.op==Op.builtin&&(kind.value==Builtin.addN||kind.value==Builtin.addZ||kind.value==Builtin.addQ||
+			kind.value==Builtin.mulN||kind.value==Builtin.mulZ||kind.value==Builtin.mulQ))) return false;
+		foreach(r;[false,true]){
+			auto other=r?q.a:q.b;
+			// The guards along operands that a value reads, nearest first.
+			bool search(uint e,uint depth) @safe{
+				if(depth>=24) return false;
+				auto n=nodes[e];
+				if(n.op==BoundOp.guard){
+					auto x=guardedNode(n.a);
+					// Not where the definedness of a variable or of arithmetic reads
+					// as a domain.
+					if(x!=uint.max&&settledNode(x)){
+						strict=null;
+						if(strictValuePath(other,x,strict)){ guarded=e; return true; }
+					}
+				}
+				bool via(uint child,bool side) @safe{
+					if(child==uint.max) return false;
+					guardPath~=side; if(search(child,depth+1)) return true;
+					--guardPath.length; return false;
+				}
+				switch(n.op){
+					case BoundOp.primitive:{
+						if(n.c!=uint.max) return false;
+						auto kind=arena.view(arena.at(n.data)).op;
+						return via(n.a,false)||n.b!=uint.max&&kind!=Op.mask&&kind!=Op.and_&&kind!=Op.or_&&via(n.b,true);
+					}
+					case BoundOp.apply,BoundOp.sequence,BoundOp.pair,BoundOp.vectorCons,BoundOp.get,BoundOp.guard:
+						return via(n.a,false)||via(n.b,true);
+					case BoundOp.first,BoundOp.rest,BoundOp.conditional: return via(n.a,false);
+					default: return false;
+				}
+			}
+			guardPath=null;
+			if(search(r?q.b:q.a,0)){ right=r; return true; }
+		}
+		return false;
+	}
+	// A node with the node at the end of a path of operands replaced.
+	private uint replacedAlong(uint e,const(bool)[] path,size_t k,uint replacement){
+		if(k==path.length) return replacement;
+		auto rebuilt=nodes[e];
+		if(path[k]) rebuilt.b=replacedAlong(rebuilt.b,path,k+1,replacement);
+		else rebuilt.a=replacedAlong(rebuilt.a,path,k+1,replacement);
+		return intern(rebuilt).id;
+	}
+	private bool absorbedGuardAt(uint id,out BoundTerm next){
+		bool right; bool[] guardPath,strict; uint guarded;
+		if(!absorbedGuard(id,right,guardPath,strict,guarded)) return false;
+		auto q=nodes[id],side=right?q.b:q.a,cleared=replacedAlong(side,guardPath,0,nodes[guarded].b);
+		auto rebuilt=q; if(right) rebuilt.b=cleared; else rebuilt.a=cleared;
+		next=at(intern(rebuilt).id);
 		return true;
 	}
 	// The guard without its test, or without the conjunct, that its value
@@ -25022,6 +25122,8 @@ final class Bindings{
 						rule=BindingRule.guardStrict;
 					}else if(current.op==BoundOp.primitive&&current.b!=uint.max&&strictOperandAt(cast(uint)result.output,next)){
 						rule=BindingRule.guardOperand;
+					}else if(current.op==BoundOp.primitive&&current.b!=uint.max&&absorbedGuardAt(cast(uint)result.output,next)){
+						rule=BindingRule.guardAbsorbed;
 					}else if(current.op==BoundOp.guard&&nodes[current.b].op==BoundOp.guard){
 						next=guard(both(at(current.a),at(nodes[current.b].a)),at(nodes[current.b].b)); rule=BindingRule.guardAnd;
 					}else if(current.op==BoundOp.holds&&nodes[current.a].op==BoundOp.guard){
@@ -31589,6 +31691,25 @@ final class Bindings{
 			auto none_=q.op==BoundOp.guard?"(Ascent.guard_none "~v(q.a)~")":binaryNone(op,v(q.a),true);
 			return "(Eq.trans (congrArg (fun "~o~" => "~op~" "~v(q.a)~" o) "~inner~") "~none_~")";
 		}
+		// A proof that a value is the one with the node at the end of a path of
+		// operands replaced: from leaf, that the node has the value of its
+		// replacement.
+		string congruentAlong(uint e,const(bool)[] path,size_t k,string leaf){
+			string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+			if(k==path.length) return leaf;
+			auto q=nodes[e]; bool right=path[k]; auto inner=congruentAlong(right?q.b:q.a,path,k+1,leaf);
+			auto o="(o : Option ("~leanType(types[nodes[right?q.b:q.a].type])~" : Binding.Ty).denote)";
+			if(q.op==BoundOp.apply) return right?
+				"(congrArg (fun "~o~" => "~v(q.a)~".bind (fun g => o.bind g)) "~inner~")":
+				"(congrArg (fun "~o~" => o.bind (fun g => "~v(q.b)~".bind g)) "~inner~")";
+			if(q.op==BoundOp.sequence) return right?
+				"(congrArg (fun "~o~" => "~v(q.a)~".bind (fun _ => o)) "~inner~")":
+				"(congrArg (fun "~o~" => o.bind (fun _ => "~v(q.b)~")) "~inner~")";
+			auto op=valueOperation(q);
+			if(q.op==BoundOp.conditional) return "(congrArg (fun "~o~" => "~op~" o "~v(q.b)~" "~v(q.c)~") "~inner~")";
+			if(q.b==uint.max) return "(congrArg (fun "~o~" => "~op~" o) "~inner~")";
+			return right?"(congrArg (fun "~o~" => "~op~" "~v(q.a)~" o) "~inner~")":"(congrArg (fun "~o~" => "~op~" o "~v(q.b)~") "~inner~")";
+		}
 		// The program of a recursion shifted down by c, at m, is the original
 		// at m+c with every call read through the subtraction of c: relate the
 		// two bodies node by node, under the input x of the shifted function.
@@ -33683,6 +33804,21 @@ final class Bindings{
 					auto q=nodes[p.from],g=nodes[right?q.b:q.a],op=valueOperation(q);
 					auto strict="(fun hx => "~undefinedAlong(right?q.a:q.b,path,0)~")",hf="(fun c => "~binaryNone(op,"c",!right)~")";
 					proof=".ofEq (fun ξ ρ => Ascent.guard_operand_"~(right?"right ":"left ")~op~" "~hf~" "~v(nodes[g.a].a)~" "~v(right?q.a:g.b)~" "~v(right?g.b:q.b)~" "~strict~")";
+					break;
+				}
+				case BindingRule.guardAbsorbed:{
+					bool right; bool[] guardPath,strictOperands; uint guarded;
+					enforce(absorbedGuard(p.from,right,guardPath,strictOperands,guarded),"missing absorbed guard");
+					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					auto q=nodes[p.from],r=nodes[p.to],op=valueOperation(q),g=nodes[guarded],test=nodes[g.a];
+					auto x=guardedNode(g.a);
+					// Where the call is defined the guard holds.
+					auto leaf="(Ascent.guard_member_some "~v(nodes[test.a].a)~" "~v(test.b)~" hv "~v(g.b)~")";
+					auto cleared="(fun _ hv => "~congruentAlong(right?q.b:q.a,guardPath,0,leaf)~")";
+					auto strict="(fun hx => "~undefinedAlong(right?q.a:q.b,strictOperands,0)~")",hf="(fun c => "~binaryNone(op,"c",!right)~")";
+					proof=right?
+						".ofEq (fun ξ ρ => Ascent.absorb_right "~op~" "~hf~" "~v(x)~" "~v(q.a)~" "~v(q.b)~" "~v(r.b)~" "~strict~" "~cleared~")":
+						".ofEq (fun ξ ρ => Ascent.absorb_left "~op~" "~hf~" "~v(x)~" "~v(q.a)~" "~v(r.a)~" "~v(q.b)~" "~strict~" "~cleared~")";
 					break;
 				}
 				case BindingRule.guardStrict:{

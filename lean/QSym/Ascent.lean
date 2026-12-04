@@ -148,6 +148,37 @@ theorem guard_operand_right {α β γ δ : Type} (f : Option α → Option β �
   | none => rw [h rfl, hf, hf]
   | some v => rfl
 
+/-- An operand that is the same where a value is defined, of an operation that
+is undefined without the other operand, which is undefined without that
+value: either operand reads alike. -/
+theorem absorb_left {α β γ δ : Type} (f : Option α → Option β → Option γ) (hf : ∀ c, f c none = none)
+    (x : Option δ) (a a' : Option α) (b : Option β) (h : x = none → b = none)
+    (ha : ∀ v, x = some v → a = a') : f a b = f a' b := by
+  cases hx : x with
+  | none => rw [h hx, hf, hf]
+  | some v => rw [ha v hx]
+
+theorem absorb_right {α β γ δ : Type} (f : Option α → Option β → Option γ) (hf : ∀ c, f none c = none)
+    (x : Option δ) (a : Option α) (b b' : Option β) (h : x = none → a = none)
+    (hb : ∀ v, x = some v → b = b') : f a b = f a b' := by
+  cases hx : x with
+  | none => rw [h hx, hf, hf]
+  | some v => rw [hb v hx]
+
+/-- A guard by the membership of an argument in the domain of a function
+that is defined there holds. -/
+theorem guard_member_some {α β γ : Type} (f : Option (α → Option β)) (y : Option α) {v : β}
+    (hv : f.bind (fun g => y.bind g) = some v) (e : Option γ) :
+    Binding.guardValue (Binding.memberValue (Binding.inputDomain f) y) e = e := by
+  cases f with
+  | none => exact Option.noConfusion hv
+  | some g =>
+    cases y with
+    | none => exact Option.noConfusion hv
+    | some u =>
+      have hu : g u = some v := hv
+      simp [Binding.guardValue, Binding.memberValue, Binding.inputDomain, hu]
+
 theorem guard_and_defined_left {α β : Type} (x : Option α) (q : Option Bool) (e : Option β) (h : x = none → e = none) :
     Binding.guardValue (Value.and (Binding.definedValue x) q) e = Binding.guardValue q e := by
   cases x with
@@ -413,6 +444,9 @@ theorem cast_literal {kv : Option ℕ} {Kv : Option ℤ} {k : ℕ} (hk : kv = so
 #qsym_check_axioms guard_defined
 #qsym_check_axioms guard_operand_left
 #qsym_check_axioms guard_operand_right
+#qsym_check_axioms absorb_left
+#qsym_check_axioms absorb_right
+#qsym_check_axioms guard_member_some
 #qsym_check_axioms guard_and_defined_left
 #qsym_check_axioms guard_and_defined_right
 

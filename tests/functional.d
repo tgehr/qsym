@@ -200,6 +200,19 @@ private Case[] cases(){
 		// So is one on a constant beside a value that is undefined without the
 		// guarded value, as the start of a loop on an outer state.
 		Case("GuardOperandNatural","λ(p:ℕ×ℕ). guard(defined(p),3)+get(p,0)","λ(p:ℕ^2). 3+(get(p,0))"),
+		// Also one deeper in an operand, on any value, and by a test that an
+		// argument is in the domain of a function, as the first of a pair with
+		// a value of a call is: beside the call, the call is defined.
+		Case("GuardAbsorbedProduct","λ(g:ℕ→ℝ).λ(n:ℕ).g(n sub 1)*get(((2:ℝ),g(n sub 1)),0)","λ(g:ℕ→ℝ). λ(n:ℕ). 2·g(n sub 1)"),
+		Case("GuardAbsorbedSum","λ(g:ℕ→ℝ).λ(n:ℕ).g(n sub 1)*g(n sub 2)+get(((2:ℝ),g(n sub 1)),0)","λ(g:ℕ→ℝ). λ(n:ℕ). g(n sub 1)·g(n sub 2)+2"),
+		Case("GuardAbsorbedCrossed","λ(g:ℕ→ℝ).λ(n:ℕ).get(((1:ℝ),g(n sub 2)),0)*g(n sub 1)+1/2*g(n sub 2)*get(((1:ℝ),g(n sub 1)),0)",
+			"λ(g:ℕ→ℝ). λ(n:ℕ). g(n sub 1)+g(n sub 2)·(1/2)"),
+		Case("GuardAbsorbedNested","λ(g:ℕ→ℝ).λ(n:ℕ).g(n sub 1)*(3+get(((2:ℝ),g(n sub 1)),0))","λ(g:ℕ→ℝ). λ(n:ℕ). 5·g(n sub 1)"),
+		Case("GuardAbsorbedNatural","λ(f:ℕ→ℕ).λ(n:ℕ).f(n)+get((5,f(n)),0)","λ(f:ℕ→ℕ). λ(n:ℕ). f(n)+5"),
+		// Not beside another call, nor beside a branch that need not read it.
+		Case("GuardAbsorbedOtherCall","λ(g:ℕ→ℝ).λ(n:ℕ).get(((2:ℝ),g(n sub 1)),0)*g(n sub 2)","λ(g:ℕ→ℝ). λ(n:ℕ). (guard((n sub 1∈domain(g)),(2:ℝ)))·g(n sub 2)"),
+		Case("GuardAbsorbedBranch","λ(g:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else g(n sub 1))+get(((2:ℝ),g(n sub 1)),0)",
+			"λ(g:ℕ→ℝ). λ(n:ℕ). (guard((n sub 1∈domain(g)),(2:ℝ)))+[n≠0]·g(n sub 1)+[n=0]"),
 		Case("GuardStrictSum","λ(p:ℕ×ℝ).(λ(q:ℕ×ℝ).get(q,1))((0,get(p,1)+(∑(x:ℕ).[x<get(p,0)]·((x+1)⁻¹:ℝ))))","λ(p:ℕ×ℝ). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
 		Case("GuardVectorBoundary","defined((λ(n:ℕ).(guard(n≠0,1),2))(0))","false"),
 		Case("GuardPairBoundary","defined((λ(n:ℕ).(true,guard(n≠0,2)))(0))","false"),
@@ -279,6 +292,8 @@ private string[] run(string directory=""){
 		if(c.name=="GuardSelfConjunction") enforce(code.indexOf("Ascent.and_self")>=0,c.name);
 		if(c.name=="GuardSelfDisjunction") enforce(code.indexOf("Ascent.or_self")>=0,c.name);
 		if(c.name=="GuardOperandNatural") enforce(code.indexOf("Ascent.guard_operand_left")>=0,c.name);
+		if(c.name.indexOf("GuardAbsorbed")==0)
+			enforce((code.indexOf("Ascent.absorb_")>=0)==(c.name!="GuardAbsorbedOtherCall"&&c.name!="GuardAbsorbedBranch"),c.name);
 		if(c.name=="GuardStrictSum") enforce(code.indexOf("Ascent.guard_and_defined_")>=0||code.indexOf("Ascent.guard_defined")>=0,c.name);
 		if(c.name=="OrderedMaskLtLeft"||c.name=="OrderedMaskLtRight"||c.name=="OrderedMaskLeLeft"||
 				c.name=="OrderedMaskLeRight"||c.name=="OrderedMaskSums")
