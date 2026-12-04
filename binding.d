@@ -3669,7 +3669,16 @@ final class Bindings{
 			string witness;
 			if(pointwiseCalls(n.a,witness)||v.fields[0]==pool.primitive(TypeKind.unit)){
 				auto local=localKernelBody(body);
-				localKernelResult(local); // Check the recursive branches before admitting the source.
+				// Check the recursive branches before admitting the source. A
+				// recursion whose results are point masses wherever its calls are,
+				// whose branches no kernel reads, is the recursion that it is
+				// written as: normalization reads it as the point masses at a
+				// recursion on values.
+				try localKernelResult(local);
+				catch(Exception e){
+					if(!diracShaped(n.a,1)) throw e;
+					return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
+				}
 				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			}
 		}
