@@ -192,6 +192,15 @@ private Case[] cases(){
 		Case("AscendingFactorialNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·floorN(m·tgamma(m))"),
 		Case("NestedAscending","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)+(μ(g:ℕ×ℝ→ℝ).λ(q:ℕ×ℝ).if get(q,0)≥get(p,0) then get(q,1) else g((get(q,0)+1,get(q,1)+1)))((0,0)))))((0,0))","λ(n:ℕ). (n·(1/2·n-1/2):ℝ)"),
 		Case("NestedDescending","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+(μ(g:ℕ×ℝ→ℝ).λ(q:ℕ×ℝ).if get(q,0)=0 then get(q,1) else g((get(q,0) sub 1,get(q,1)+1)))((get(p,0),0)))))((n,0))","λ(n:ℕ). (n·(1/2·n+1/2):ℝ)"),
+		Case("ThresholdFactorial","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((m,1))","λ(m:ℕ). [2≤m]·(m·tgamma(m))+[m≤1]"),
+		Case("ThresholdBelowTwo","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)<2 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((m,1))","λ(m:ℕ). [2≤m]·(m·tgamma(m))+[m≤1]"),
+		Case("ThresholdAboveOne","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)>1 then f((get(p,0) sub 1,get(p,1)*get(p,0))) else get(p,1))((m,1))","λ(m:ℕ). [2≤m]·(m·tgamma(m))+[m≤1]"),
+		Case("ThresholdFromTwo","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if 2≤get(p,0) then f((get(p,0) sub 1,get(p,1)*get(p,0))) else get(p,1))((m,1))","λ(m:ℕ). [2≤m]·(m·tgamma(m))+[m≤1]"),
+		Case("ThresholdSum","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). [¬((get(p,0))≤1)]·((get(p,1))+((get(p,0)) sub 1)·(1/2·((get(p,0)) sub 1)+3/2))+[(get(p,0))≤1]·(get(p,1))"),
+		Case("ThresholdBaseRow","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤2 then get(p,1)+get(p,0) else f((get(p,0) sub 1,2*get(p,1)))","λ(p:ℕ×ℝ). [¬((get(p,0))≤2)]·((get(p,1))·2^((get(p,0)) sub 2)+2)+[(get(p,0))≤2]·((get(p,1))+(get(p,0)))"),
+		Case("ThresholdNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((m,1))","λ(m:ℕ). [m≤1]+[2≤m]·floorN(m·tgamma(m))"),
+		Case("ThresholdInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)≤3 then get(p,1) else f((get(p,0) sub 1,get(p,1)-get(p,0)))","λ(p:ℕ×ℤ). [(get(p,0))≤3]·(get(p,1))+[¬((get(p,0))≤3)]·((get(p,1))+floor(((get(p,0)) sub 3)·(-1/2·((get(p,0)) sub 3)-7/2)))"),
+		Case("ThresholdAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((5,1))","120"),
 		Case("AscendingAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥4 then get(p,1) else f((get(p,0)+1,get(p,1)*2+get(p,0))))((0,1))","27"),
 		// A countdown whose update reads the counter and is affine in the
 		// accumulator, U = α(c)·a+β(c), is the base row at counter zero and the
@@ -505,6 +514,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Accumulator")==0) enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
 		if(c.name.indexOf("Accumulators")==0) enforce(proof.indexOf("Accumulate.call_prod")>=0,c.name~" missing applied accumulators");
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
+		if(c.name.indexOf("Threshold")==0) enforce(proof.indexOf("Accumulate.threshold ")>=0,c.name~" missing threshold proof");
 		if(c.name.indexOf("Descending")==0&&c.name!="DescendingAtPoint") enforce(proof.indexOf("Accumulate.countdown")>=0,c.name~" missing countdown proof");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");

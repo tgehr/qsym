@@ -145,6 +145,43 @@ theorem select_rev_none {R : Type} [Add R] [Zero R] (add : Option R → Option R
     add (Value.mask (Value.not p) y) (Value.mask p x) = none := by
   subst add; subst p; rfl
 
+/-- A countdown to a threshold `K`: up to `K` the base row is taken, above it
+the step calls the recursion at the counter one down. From `K` on it is the
+countdown to zero `q` on the counter less `K`, whose base row is the row at
+`K` and whose step reads the counter `K` higher. -/
+theorem threshold_at (p q : Recursion.Program α R R) (mk : ℕ → S → α) (K : ℕ) (B : S → Option R)
+    (W : ℕ → S → Option S)
+    (hb : ∀ g s, p.eval g (mk K s) = B s) (q0 : ∀ g s, q.eval g (mk 0 s) = B s)
+    (hs : ∀ g n s, p.eval g (mk (n+K+1) s) = (W (n+K+1) s).bind (fun w => g (mk (n+K) w)))
+    (qs : ∀ g n s, q.eval g (mk (n+1) s) = (W (n+1+K) s).bind (fun w => g (mk n w))) (n : ℕ) :
+    ∀ s, FixedPoint.value p.functional (mk (n+K) s) = FixedPoint.value q.functional (mk n s) := by
+  induction n with
+  | zero =>
+    intro s
+    rw [Nat.zero_add, Recursion.value_unfold, hb, Recursion.value_unfold, q0]
+  | succ n ih =>
+    intro s
+    rw [show n+1+K = n+K+1 by omega, Recursion.value_unfold, hs, Recursion.value_unfold, qs,
+      show n+1+K = n+K+1 by omega]
+    congr 1; funext w; exact ih w
+
+theorem threshold (p q : Recursion.Program α R R) (mk : ℕ → S → α) (cnt : α → ℕ) (acc : α → S)
+    (hmk : ∀ x, mk (cnt x) (acc x) = x) (hcnt : ∀ n s, cnt (mk n s) = n) (K : ℕ) (C : α → Option R)
+    (W : ℕ → S → Option S)
+    (hc : ∀ g x, cnt x ≤ K → p.eval g x = C x) (q0 : ∀ g s, q.eval g (mk 0 s) = C (mk K s))
+    (hs : ∀ g n s, p.eval g (mk (n+K+1) s) = (W (n+K+1) s).bind (fun w => g (mk (n+K) w)))
+    (qs : ∀ g n s, q.eval g (mk (n+1) s) = (W (n+1+K) s).bind (fun w => g (mk n w))) :
+    FixedPoint.value p.functional = fun x =>
+      if cnt x ≤ K then C x else FixedPoint.value q.functional (mk (cnt x - K) (acc x)) := by
+  funext x
+  by_cases h : cnt x ≤ K
+  · rw [if_pos h, Recursion.value_unfold, hc _ x h]
+  · rw [if_neg h]
+    have hb : ∀ g s, p.eval g (mk K s) = C (mk K s) := fun g s => hc g (mk K s) (by rw [hcnt])
+    calc FixedPoint.value p.functional x = FixedPoint.value p.functional (mk (cnt x) (acc x)) := by rw [hmk x]
+      _ = FixedPoint.value p.functional (mk ((cnt x - K) + K) (acc x)) := by rw [Nat.sub_add_cancel (by omega)]
+      _ = _ := threshold_at p q mk K (fun s => C (mk K s)) W hb q0 hs qs (cnt x - K) (acc x)
+
 end Semantics
 
 section States
@@ -239,7 +276,71 @@ theorem climb_vector {R : Type} (oN : Option ℕ) (i : ℕ) (a : Option R) (B : 
         decide_false, if_true, if_false, Bool.false_eq_true]
       cases t (N - i) <;> rfl
 
+/-- The value of a countdown to a threshold `K` read through the test of the
+threshold: the base row up to `K`, and above it the countdown to zero at the
+counter less `K`. -/
+theorem threshold_pair {R : Type} (K i : ℕ) (s : S) (a : Option R) (G : ℕ × (Fin 1 → S) → Option R) :
+    Binding.conditionalValue (Functions.leN.apply (some i) (some K)) a
+      ((Tensor.pairValue (Functions.subN.apply (some i) (some K)) (Tensor.consValue (some s) Tensor.nilValue)).bind G) =
+      if i ≤ K then a else G (pairState (i - K) s) := by
+  by_cases h : i ≤ K
+  · simp [Binding.conditionalValue, Function2.apply, Functions.leN, h]
+  · have hs : K ≤ i := by omega
+    simp only [Binding.conditionalValue, Function2.apply, Functions.leN, Functions.subN, h, hs, Option.some_bind,
+      decide_false, if_true, if_false, Bool.false_eq_true]
+    rfl
+
+theorem threshold_vector {R : Type} (K i s : ℕ) (a : Option R) (G : (Fin 2 → ℕ) → Option R) :
+    Binding.conditionalValue (Functions.leN.apply (some i) (some K)) a
+      ((Tensor.consValue (Functions.subN.apply (some i) (some K)) (Tensor.consValue (some s) Tensor.nilValue)).bind G) =
+      if i ≤ K then a else G (vectorState (i - K) s) := by
+  by_cases h : i ≤ K
+  · simp [Binding.conditionalValue, Function2.apply, Functions.leN, h]
+  · have hs : K ≤ i := by omega
+    simp only [Binding.conditionalValue, Function2.apply, Functions.leN, Functions.subN, h, hs, Option.some_bind,
+      decide_false, if_true, if_false, Bool.false_eq_true]
+    rfl
+
+/-- The state of a countdown to zero at its start, read at the threshold. -/
+theorem threshold_state_pair (K : ℕ) (s : S) :
+    Tensor.pairValue (Functions.addN.apply (some 0) (some K)) (some (pairState 0 s).2) = some (pairState K s) := by
+  simp [Function2.apply, Functions.addN, Tensor.pairValue, pairState]
+
+theorem threshold_state_vector (K s : ℕ) :
+    Tensor.consValue (Functions.addN.apply (some 0) (some K)) (Tensor.consValue (some s) Tensor.nilValue) =
+      some (vectorState K s) := by
+  simp only [Function2.apply, Functions.addN, Nat.zero_add, Tensor.consValue, Tensor.nilValue, Option.some_bind, Option.map_some',
+    if_true]
+  rfl
+
 end States
+
+/-- The tests of a threshold `K` of a countdown, up to it and above it: `c≤K`,
+`c<K+1`, `K<c` and `K+1≤c`. -/
+theorem le_up_to {i K : ℕ} (h : i ≤ K) : Functions.leN.apply (some i) (some K) = some true := by
+  simp [Function2.apply, Functions.leN, h]
+
+theorem le_above (n K : ℕ) : Functions.leN.apply (some (n+K+1)) (some K) = some false := by
+  simp [Function2.apply, Functions.leN]; omega
+
+theorem lt_up_to {i K : ℕ} (h : i ≤ K) : Functions.ltN.apply (some i) (some (K+1)) = some true := by
+  simp [Function2.apply, Functions.ltN]; omega
+
+theorem lt_above (n K : ℕ) : Functions.ltN.apply (some (n+K+1)) (some (K+1)) = some false := by
+  simp [Function2.apply, Functions.ltN]
+
+theorem gt_up_to {i K : ℕ} (h : i ≤ K) : Functions.ltN.apply (some K) (some i) = some false := by
+  simp [Function2.apply, Functions.ltN]; omega
+
+theorem gt_above (n K : ℕ) : Functions.ltN.apply (some K) (some (n+K+1)) = some true := by
+  simp [Function2.apply, Functions.ltN]; omega
+
+theorem ge_up_to {i K : ℕ} (h : i ≤ K) : Functions.leN.apply (some (K+1)) (some i) = some false := by
+  simp [Function2.apply, Functions.leN]; omega
+
+theorem ge_above (n K : ℕ) : Functions.leN.apply (some (K+1)) (some (n+K+1)) = some true := by
+  simp [Function2.apply, Functions.leN]
+
 
 /-- The tests of the bound of a climb, where it is defined and where not. -/
 theorem le_bound {oN : Option ℕ} {N i : ℕ} (hN : oN = some N) (h : N ≤ i) : Functions.leN.apply oN (some i) = some true := by
@@ -546,6 +647,19 @@ theorem zeroQ : some ((0) / (1) : ℚ) = some (0 : ℚ) := by simp
 #qsym_check_axioms call_prod
 #qsym_check_axioms read_prod
 #qsym_check_axioms cond_select
+#qsym_check_axioms threshold
+#qsym_check_axioms threshold_pair
+#qsym_check_axioms threshold_vector
+#qsym_check_axioms threshold_state_pair
+#qsym_check_axioms threshold_state_vector
+#qsym_check_axioms le_up_to
+#qsym_check_axioms le_above
+#qsym_check_axioms lt_up_to
+#qsym_check_axioms lt_above
+#qsym_check_axioms gt_up_to
+#qsym_check_axioms gt_above
+#qsym_check_axioms ge_up_to
+#qsym_check_axioms ge_above
 #qsym_check_axioms shifted_steps
 #qsym_check_axioms add_some
 #qsym_check_axioms climb_pair_from
