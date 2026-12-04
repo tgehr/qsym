@@ -4247,6 +4247,18 @@ private Case[] cases(){
 	Case("RandomRecursionMassScaled","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else scaleD(1/2,bindD(f(n sub 1),λ(v:ℕ).δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
 	Case("RandomRecursionMassParameter","λ(p:ℝ).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v)),scaleD(1-p,δ(v+1)))))(n))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (1:ℝ)"),
 	Case("RandomRecursionMassAt","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/3,δ(v)),scaleD(1/3,δ(v+1)))))(4))","ℝ","16/81"),
+	// Draws: recursions whose kernels call them again, as two independent
+	// results of calls combined, or a random choice of a call.
+	Case("RandomDrawTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomDrawTwoCallsDensity","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℕ)). λ(n:ℕ). if n≤1 then δ(n) else Λ(r:ℕ). ∫(r₁:ℕ).∫(r₂:ℕ). f(n sub 1)[r₁]·f(n sub 2)[r₂]·(1/2·δ(r₁+r₂)[r]+1/2·δ(r₁)[r]))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
+	Case("RandomDrawChoice","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(addD(scaleD(1/3,δ(0)),scaleD(1/3,δ(1))),λ(a:ℕ).f(n sub 1)))(n))","ℕ→ℝ","λ(n:ℕ). ((2/3)^n:ℝ)"),
+	Case("RandomDrawBranchCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).if c=0 then f(n sub 1) else f(n sub 2)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomDrawIndependentPair","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomUnfoldTwoCallsAt","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(5))","ℝ","1"),
+	Case("RandomUnfoldTwoCallsValue","(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)","Distribution(ℕ)","Λ(x:ℕ). (scaleD((1/2:ℝ),Λ(x:ℕ). 1/2·δ(2)[x]+1/2·δ(1)[x]))[x]+(scaleD((1/2:ℝ),Λ(x:ℕ). 1/2·δ(2)[x]+1/2·δ(1)[x]))[x]"),
+	Case("RandomUnfoldTwoCallsWeight","massD(weightD(λ(x:ℕ).[x=2],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)))","ℝ","1/2"),
+	// A recursion on masses that the solvers do not read is kept.
+	Case("RandomUnsolvedDraw","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).scaleD(1/2,δ(a+b)))))(n))","ℕ→ℝ","λ(n:ℕ). ∫(x:ℕ). ((μ(f:ℕ→Distribution(ℕ)). λ(n1:ℕ). Λ(x:ℕ). if n1≤1 then δ(n1)[x] else (∫(a:ℕ). ((∫(b:ℕ). (1/2·δ(a+b)[x])·((f(n1 sub 2))[b])))·((f(n1 sub 1))[a])))(n))[x]"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
 	Case("KernelHoleBelow","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(0))","ℝ","undefined(ℝ)"),
@@ -5207,7 +5219,9 @@ private Case[] cases(){
 	Case("RankedKernelMissingExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then undefined(Distribution(ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(64))","ℝ","undefined(ℝ)"),
 	Case("RankedKernelInvalidStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(0)[x] else (scaleD((n:ℝ),f(n sub 1)))[x]+(scaleD((-n+1:ℝ),f(n sub 2)))[x])(2))[x]"),
 	Case("RankedKernelUnnormalized","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD(2,f(n sub 2))))(65))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else (scaleD((n:ℝ),f(n sub 1)))[x]+(scaleD((2:ℝ),f(n sub 2)))[x])(65))[x]"),
-	Case("RankedKernelStationary","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n)),scaleD((1-(n:ℝ)),f(n sub 1))))(k))","ℕ→ℝ","λ(k:ℕ). ∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else (scaleD((n:ℝ),f(n)))[x]+(scaleD((-n+1:ℝ),f(n sub 1)))[x])(k))[x]"),
+	// Where the recursion reads its call at its own argument, its masses there
+	// are missing, as those of the recursion on masses are.
+	Case("RankedKernelStationary","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n)),scaleD((1-(n:ℝ)),f(n sub 1))))(k))","ℕ→ℝ","λ(k:{k:ℕ | k≤1}). (1:ℝ)"),
 	Case("RankedKernelStateExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(200))","ℝ","1"),
 	Case("RankedKernelHigherOrder","λ(d:Distribution(ℝ→ℝ)).massD((μ(f:ℕ→Distribution(ℝ→ℝ)).λ(n:ℕ).if n≤1 then d else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000))","Distribution(ℝ→ℝ)→ℝ","λ(d:Distribution(ℝ→ℝ)). ∫(x:ℝ→ℝ). d[x]"),
 	Case("RankedConstantTwo","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (2:ℝ) else 1/2*f(n sub 1)+1/2*f(n sub 2))","ℕ→ℝ","λ(n:ℕ). (2:ℝ)"),
@@ -7949,6 +7963,8 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.observe_discounted_countdown ")>=0&&text.indexOf("μ")<0,c.name);
 		if(c.name.indexOf("CapturedScale")==0||c.name=="CountdownPartialRatioZero"||c.name=="CountdownPartialRatioOne")
 			enforce(certificate.indexOf("Distribution.observe_partial_scale_countdown ")>=0,c.name~" captured recursive scale");
+		if(c.name.indexOf("RandomDraw")==0) enforce(certificate.indexOf("Recursion.fixed_draw_mass ")>=0,c.name~" draw");
+		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
 		if(c.name=="VariableScaleByIndex")
 			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
 		if(c.name.indexOf("AffineTurn")==0){
@@ -10863,8 +10879,7 @@ private void run(string directory){
 		"μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if defined(f(n)) then δ((0:ℝ)) else f(n)",
 		"μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).Λy. massD(f(n))*λ[y]",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).massD(Λ(x:ℝ).f(n)*λ[x])",
-		"μ(f:ℕ→ℝ).λ(n:ℕ).densityAtD(Λ(x:ℝ).f(n)*λ[x],0)",
-		"μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(b:ℕ).f(n sub 1))"
+		"μ(f:ℕ→ℝ).λ(n:ℕ).densityAtD(Λ(x:ℝ).f(n)*λ[x],0)"
 	]) assertThrown(s.run(a,source),source);
 	s.declare("n:ℕ");
 	assertThrown(s.run(a,"Λ(n:ℕ).δ(λ(n:ℝ^n).0)[n]"),"output-axis dependency in a shadowing binder annotation");

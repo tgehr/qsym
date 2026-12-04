@@ -124,6 +124,7 @@ import QSym.RankedRecurrence
 import QSym.RecursionNowhere
 import QSym.RecursionDirac
 import QSym.RecursionObserve
+import QSym.RecursionDraw
 import QSym.RecursionShift
 import QSym.RecursionGuard
 import QSym.RecursionPeel
