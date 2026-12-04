@@ -371,6 +371,10 @@ private struct IntegralSolution{
 	uint[] points,pointDomains; uint parted=uint.max;
 	// After that the casts of a sum of a lesser sort may go to its summands.
 	uint lifted=uint.max;
+	// A summand of a sum of observations with a hyperbolic factor that is
+	// the sum of its two halves, each a summand in its turn: these splits
+	// in the order of the walk through the sum.
+	IntervalTerm[] halved;
 	// Then its masks by a disjunction become sums of two masks, one
 	// disjunction after the other: the weight after each.
 	uint[] disjoined;
@@ -16707,12 +16711,28 @@ final class Bindings{
 			// below its casts: that is the sum of the casts of the summands.
 			auto lifted=liftCasts(solution.from[0],null); auto whole=lifted.id!=uint.max?lifted.id:solution.from[0];
 			size_t count;
+			// A summand that is no observation as it stands and has a
+			// hyperbolic factor is the sum of its two halves, as a term
+			// between bounds is, and each half is a summand in its turn. So
+			// is the whole weight: the whole line under such a factor beside
+			// a Gaussian. At most seven splits, as there.
+			IntervalTerm[uint] halved; uint halvings;
+			bool halves(uint id){
+				if(auto known=id in halved) return known.halvesTerm;
+				IntervalTerm r; r.value=id; halvesTerm(id,r); halved[id]=r; return r.halvesTerm;
+			}
 			bool admissible(uint id){
 				if(observed(id)){ ++count; return true; }
-				return sum(id)&&admissible(nodes[id].a)&&admissible(nodes[id].b);
+				if(sum(id)) return admissible(nodes[id].a)&&admissible(nodes[id].b);
+				return halves(id)&&++halvings<=7&&admissible(halved[id].halvesFirst)&&admissible(halved[id].halvesSecond);
 			}
-			if(!sum(whole)||!admissible(whole)||count<2) return BoundTerm.init;
+			if(!sum(whole)&&!halves(whole)||!admissible(whole)||count<2) return BoundTerm.init;
 			IntegralSolution[] pieces; BoundTerm[] guards,values,domains; uint[] leaves;
+			// The two parts of a summand that is none as it stands.
+			void parts(uint id,out uint first,out uint second){
+				if(sum(id)){ first=nodes[id].a; second=nodes[id].b; return; }
+				auto r=halved[id]; first=r.halvesFirst; second=r.halvesSecond;
+			}
 			BoundTerm build(uint id){
 				if(observed(id)){
 					IntegralSolution piece; auto value=integrateSummand(t,id,piece,0);
@@ -16725,8 +16745,10 @@ final class Bindings{
 					if(!piece.competing&&piece.bounds.half&&piece.bounds.domain!=uint.max){ domain=at(node(value).a); guards~=domain; value=at(node(value).b); }
 					pieces~=piece; leaves~=id; values~=value; domains~=domain; return value;
 				}
-				auto a=build(nodes[id].a); if(a==BoundTerm.init) return a;
-				auto b=build(nodes[id].b); if(b==BoundTerm.init) return b;
+				uint first,second; parts(id,first,second);
+				if(!sum(id)) solution.halved~=halved[id];
+				auto a=build(first); if(a==BoundTerm.init) return a;
+				auto b=build(second); if(b==BoundTerm.init) return b;
 				return primitive(arena.add(arena.real_(0),arena.real_(0),true),[a,b]);
 			}
 			auto total=build(whole);
@@ -16751,7 +16773,8 @@ final class Bindings{
 						if(pieces[k].existingGuard){ pieces[k].existingHoisted=true; guards~=at(node(value).a); value=at(node(value).b); }
 						return value;
 					}
-					auto a=again(nodes[id].a),b=again(nodes[id].b);
+					uint first,second; parts(id,first,second);
+					auto a=again(first),b=again(second);
 					return primitive(arena.add(arena.real_(0),arena.real_(0),true),[a,b]);
 				}
 				total=again(whole);
@@ -24839,6 +24862,21 @@ final class Bindings{
 		// With `asked` nothing is returned and `parts` has them.
 		static struct Parts{string masked,shape,observed,strictness,rows;size_t over;}
 		Parts parts;
+		// A product with a hyperbolic factor is the sum of its two halves,
+		// by the structure of the product down to the factor.
+		string halvesShape(IntervalTerm r){
+			enum src="Distribution.StepSource.";
+			string literal(uint id,Rational value){cert.roots~=id;return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
+			auto l=r.halvesLiterals;bool sine=l.length==3;
+			auto shape="("~src~"Halves."~(sine?"sinh ":"cosh ")~literal(l[0],Rational(1)/Rational(2))~" "~(sine?literal(l[2],Rational(-1)/Rational(2))~" ":"")~
+				literal(l[1],Rational(-1))~" "~cert.functionAt(nodes[r.halvesFactor].a)~")";
+			foreach_reverse(k,product;r.halvesPath){
+				auto left=r.halvesLefts[k];
+				shape="("~src~"Halves."~(left?"left ":"right ")~cert.functionAt(left?nodes[product].b:nodes[product].a)~" "~shape~")";
+			}
+			cert.roots~=[r.halvesFirst,r.halvesSecond];
+			return shape;
+		}
 		string between(IntegralSolution q,bool summand,bool asked=false){
 			auto d=q.bounds;enum everywhere=SourceCertificates.everywhere;
 			string ev(uint id){return "("~name(id)~".eval ξ ρ)";}
@@ -25318,20 +25356,9 @@ final class Bindings{
 					return "("~termsName~".errorParts "~own~" "~terms(r.partsInner)~")";
 				}
 				if(r.halvesTerm){
-					// A hyperbolic factor: the sum of two halves by the structure
-					// of the product down to the factor, and the terms of the
-					// halves, which follow this one.
-					enum src="Distribution.StepSource.";
-					string literal(uint id,Rational value){cert.roots~=id;return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
-					auto l=r.halvesLiterals;bool sine=l.length==3;
-					auto shape="("~src~"Halves."~(sine?"sinh ":"cosh ")~literal(l[0],Rational(1)/Rational(2))~" "~(sine?literal(l[2],Rational(-1)/Rational(2))~" ":"")~
-						literal(l[1],Rational(-1))~" "~cert.functionAt(nodes[r.halvesFactor].a)~")";
-					foreach_reverse(k,product;r.halvesPath){
-						auto left=r.halvesLefts[k];
-						shape="("~src~"Halves."~(left?"left ":"right ")~cert.functionAt(left?nodes[product].b:nodes[product].a)~" "~shape~")";
-					}
-					cert.roots~=[r.halvesFirst,r.halvesSecond];
-					auto first=terms(r.halvesFirst),second=terms(r.halvesSecond);
+					// A hyperbolic factor: the sum of its two halves, whose
+					// terms follow this one.
+					auto shape=halvesShape(r),first=terms(r.halvesFirst),second=terms(r.halvesSecond);
 					return "("~termsName~".halves "~shape~" "~first~" "~second~")";
 				}
 				if(r.signTerm){
@@ -25704,13 +25731,21 @@ final class Bindings{
 					") (fun x => "~b.rest~") (fun x => "~b.whole~") (fun x => "~b.one~") (fun x => "~b.other~") "~summand_(piece.pieces[0])~" "~summand_(piece.pieces[1])~")";
 			}
 			// The summands in the order of the rule, with the sum around them.
-			size_t next;bool guarded;
+			size_t next,split;bool guarded;
 			string sum(uint id,out string lift){
 				enum lifted="Distribution.DensityProgram.GuardedSum.";
 				if(next<s.pieces.length&&s.pieces[next].from[0]==id){
 					auto piece=s.pieces[next++],domain=!piece.competing&&piece.bounds.half&&piece.bounds.domain!=uint.max||piece.existingHoisted;
 					guarded|=domain;lift="("~lifted~(domain?"guard _ _)":"bare _)");
 					return summand_(piece);
+				}
+				if(split<s.halved.length&&s.halved[split].value==id){
+					// A hyperbolic factor: the sum of the observations of the
+					// two halves, by the structure of the product.
+					auto r=s.halved[split++];auto shape=halvesShape(r);
+					string la,lb;auto left=sum(r.halvesFirst,la),right=sum(r.halvesSecond,lb);
+					lift="("~lifted~"add "~la~" "~lb~")";
+					return "(Distribution.StepSource.Piece.halves "~shape~" "~left~" "~right~")";
 				}
 				auto n=nodes[id];enforce(n.op==BoundOp.primitive&&arena.view(arena.at(n.data)).op==Op.add,"bad sum of observations");
 				string la,lb;auto left=sum(n.a,la),right=sum(n.b,lb);
@@ -25809,7 +25844,7 @@ final class Bindings{
 				string added;auto where=apart(whole,added);enforce(next==s.pieces.length,"missing summand beside a rest");
 				return "Distribution.DensityProgram.presentation_mass_rest (w := "~functionAt(s.from[0])~") "~added~" "~where~" (fun _ => rfl)";
 			}
-			string lift;auto evidence=sum(whole,lift);enforce(next==s.pieces.length,"missing summand");
+			string lift;auto evidence=sum(whole,lift);enforce(next==s.pieces.length&&split==s.halved.length,"missing summand");
 			auto mass="Distribution.DensityProgram.presentation_mass_pieces (w := "~functionAt(s.from[0])~") "~evidence~" "~shape;
 			// The guards of the domains of the summands leave the sum together.
 			return guarded?"Eq.trans ("~mass~") (Distribution.DensityProgram.GuardedSum.sound "~lift~")":mass;

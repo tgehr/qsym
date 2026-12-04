@@ -95,4 +95,12 @@ theorem UpperTerms.halves {b : Option ℝ} {v v₁ v₂ : ℝ → Option ℝ} {s
   rw [hv]
   exact .add h₁ h₂
 
+/-- An observation that adds, as the whole line under a Gaussian is one:
+the sum of the observations of the halves. -/
+theorem Piece.halves {f f₁ f₂ : ℝ → Option ℝ} {s t : Option ℝ} (h : Halves f f₁ f₂)
+    (h₁ : Piece f₁ s) (h₂ : Piece f₂ t) : Piece f (Value.add s t) := by
+  have hf : f = fun x => Value.add (f₁ x) (f₂ x) := funext h.equation
+  rw [hf]
+  exact Piece.add h₁ h₂
+
 end QSym.Distribution.StepSource

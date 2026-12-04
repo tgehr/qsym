@@ -2306,7 +2306,22 @@ private Case[] cases(){
 	Case("HyperbolicCosine","∫dx [0≤x≤1]·cosh(x)·cos(x)·λ[x]","ℝ"),
 	Case("HyperbolicDiverging","∫dx [0≤x]·exp(-x)·cosh(x)·λ[x]","ℝ"),
 	Case("HyperbolicSineDiverging","∫dx [0≤x]·exp(-x)·sinh(x)·λ[x]","ℝ"),
-	Case("HyperbolicWhole","∫dx exp(-x^2)·cosh(x)·λ[x]","ℝ"),
+	Case("HyperbolicWhole","∫dx exp(-x^2)·cosh(x)·λ[x]","ℝ","sqrt(π)·exp(1/4)"),
+	Case("HyperbolicWholeSine","∫dx x·exp(-x^2)·sinh(x)·λ[x]","ℝ","1/2·sqrt(π)·exp(1/4)"),
+	Case("HyperbolicWholeSum","∫dx exp(-x^2/2)·(exp(x)+exp(-x))·λ[x]","ℝ","2·sqrt(2·π)·exp(1/2)"),
+	Case("HyperbolicWholeScaled","∫dx c·exp(-x^2)·sinh(x+1)·λ[x]","ℝ","-c·(1/2)·sqrt(π)·exp(-3/4)+c·(1/2)·sqrt(π)·exp(5/4)"),
+	Case("HyperbolicWholeRate","∫dx exp(-x^2)·cosh(b·x)·λ[x]","ℝ","sqrt(π)·exp(1/4·b^2)"),
+	Case("HyperbolicWholeBeside","∫dx (exp(-x^2)·cosh(x)+exp(-x^2))·λ[x]","ℝ","sqrt(π)·exp(1/4)+sqrt(π)"),
+	Case("HyperbolicWholeProduct","∫dx exp(-x^2)·cosh(x)·sinh(2·x)·x·λ[x]","ℝ","1/4·sqrt(π)·exp(1/4)+3/4·sqrt(π)·exp(9/4)"),
+	Case("HyperbolicWholeThree","∫dx exp(-x^2)·cosh(x)·cosh(2·x)·cosh(3·x)·λ[x]","ℝ","1/4·sqrt(π)·e+1/4·sqrt(π)·exp(4)+1/4·sqrt(π)·exp(9)+1/4·sqrt(π)"),
+	Case("HyperbolicWholeNormal","∫dx exp(-(x-m)^2/(2·s^2))/(s·sqrt(2·π))·cosh(t·x)·λ[x]","ℝ","guard(s≠0,s⁻¹·(1/2)·abs(s)·exp(1/2·s^2·(t+m·(s^2)⁻¹)^2-(s^2)⁻¹·(1/2)·m^2)+s⁻¹·(1/2)·abs(s)·exp(1/2·s^2·(-t+m·(s^2)⁻¹)^2-(s^2)⁻¹·(1/2)·m^2))"),
+	Case("HyperbolicWholeVariance","∫dx exp(-x^2/(2·v))/sqrt(2·π·v)·cosh(x)·λ[x]","ℝ","guard(0<v,exp(v·(1/2)))"),
+	Case("HyperbolicWholeAbsolute","∫dx exp(-abs(x))·cosh(x/2)·λ[x]","ℝ","8/3"),
+	Case("HyperbolicWholeCurvature","∫dx exp(-a·x^2)·cosh(b·x)·λ[x]","ℝ"),
+	Case("HyperbolicWholePower","∫dx exp(-x^2)·cosh(x)^2·λ[x]","ℝ"),
+	Case("HyperbolicWholeBare","∫dx cosh(x)·λ[x]","ℝ"),
+	Case("HyperbolicWholeFour","∫dx exp(-x^2)·cosh(x)·cosh(2·x)·cosh(3·x)·cosh(4·x)·λ[x]","ℝ"),
+	Case("HyperbolicWholeQuartic","∫dx exp(-x^4)·cosh(x)·λ[x]","ℝ"),
 	Case("Curvature","∫dx exp(a*x^2)*λ[x]","ℝ","sqrt(-a⁻¹·π)"),
 	Case("CurvatureVariance","∫dx exp(-(x-m)^2/(2*v))*λ[x]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("CurvatureNormal","∫dx exp(-(x-m)^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ","guard(0<v,(1:ℝ))"),
@@ -7323,15 +7338,26 @@ private void run(string directory){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Hyperbolic"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			// Left as they are: four factors, a power, a quotient, beside a
-			// cosine, a half that does not decay, and the whole line.
-			bool retained=among("Four","Power","Inverse","Cosine","Diverging","SineDiverging","Whole");
-			bool above=among("Above","AboveScaled","AboveGaussian"),below=among("Below","BelowGaussian");
-			bool sine=among("Sine","Rate","Below","BelowGaussian");
+			// cosine, and a half that does not decay. On the whole line also
+			// beside nothing that decays or a quartic, and beside a Gaussian
+			// whose curvature is a term: where that is not negative the
+			// halves have no value, and that says nothing of their sum.
+			bool retained=among("Four","Power","Inverse","Cosine","Diverging","SineDiverging","WholeCurvature","WholePower","WholeBare","WholeFour","WholeQuartic");
+			// The two sides of an absolute value are half-lines.
+			bool sides=among("WholeAbsolute");
+			bool above=among("Above","AboveScaled","AboveGaussian")||sides,below=among("Below","BelowGaussian")||sides;
+			bool whole=c.name.indexOf("HyperbolicWhole")==0&&!sides&&!retained;
+			bool sine=among("Sine","Rate","Below","BelowGaussian","WholeSine","WholeScaled");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("StepSource.IntervalTerms.halves ")==(!retained&&!above&&!below),c.name~" between two bounds");
+			enforce(has("StepSource.IntervalTerms.halves ")==(!retained&&!above&&!below&&!whole),c.name~" between two bounds");
 			enforce(has("StepSource.HalfLineTerms.halves ")==above,c.name~" above a bound");
 			enforce(has("StepSource.UpperTerms.halves ")==below,c.name~" below a bound");
-			enforce(has("StepSource.Halves.sinh ")==(sine||among("Product")),c.name~" sine");
+			// The whole line: the halves are observations that add.
+			enforce(has("StepSource.Piece.halves ")==whole,c.name~" whole line");
+			if(whole) enforce(has("DensityProgram.presentation_mass_pieces "),c.name~" sum of observations");
+			if(among("WholeNormal","WholeVariance")) enforce(has("DensityProgram.observed_piece_guarded "),c.name~" halves that are missing only with the weight");
+			if(among("WholeBeside")) enforce(has("StepSource.Piece.add "),c.name~" beside another observation");
+			enforce(has("StepSource.Halves.sinh ")==(sine||among("Product","WholeProduct")),c.name~" sine");
 			enforce(has("StepSource.Halves.cosh ")==(!retained&&!sine),c.name~" cosine");
 			// The other factors of the product, on either side.
 			bool alone=among("","Sum","Scale","InverseScale","Rate","Quotient","Root","Square");
