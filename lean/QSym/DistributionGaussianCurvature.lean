@@ -221,6 +221,66 @@ theorem poly_exp_quadratic_not_integrableOn_Iic {P : List ℚ} (hP : polyZero P 
   · rw [Real.volume_Iic] at hfin
     exact lt_irrefl _ hfin
 
+/-- Without a curvature and without a linear coefficient the exponential is a
+constant, and a polynomial that is not zero is not integrable above a bound:
+far enough it stays away from zero. -/
+theorem poly_exp_constant_not_integrableOn_Ioi {P : List ℚ} (hP : polyZero P = false)
+    (α l : ℝ) {k : ℝ} (hk : k ≠ 0) :
+    ¬ IntegrableOn (fun x : ℝ => k * (polyEval P x * Real.exp (α + 0 * x + 0 * x ^ 2)))
+      (Ioi l) volume := by
+  intro hi
+  obtain ⟨δ, hδ, hev⟩ := eval_eventually_away (QSym.Limit.toPoly_ne_zero hP)
+  obtain ⟨M, hM⟩ := Filter.eventually_atTop.1 hev
+  have hs : IntegrableOn (fun _ : ℝ => |k| * (δ * Real.exp α)) (Ioi (max M l)) volume := by
+    refine Integrable.mono' (hi.mono_set (Ioi_subset_Ioi (le_max_right _ _))).norm
+      aestronglyMeasurable_const ?_
+    refine (ae_restrict_iff' measurableSet_Ioi).2 (Filter.Eventually.of_forall fun x hx => ?_)
+    have hx' : max M l < x := hx
+    have hp := hM x (le_trans (le_max_left _ _) hx'.le)
+    rw [QSym.Limit.eval_toPoly] at hp
+    rw [Real.norm_of_nonneg (mul_nonneg (abs_nonneg k) (mul_nonneg hδ.le (Real.exp_pos _).le)),
+      norm_mul, norm_mul, Real.norm_eq_abs, Real.norm_eq_abs,
+      Real.norm_of_nonneg (Real.exp_pos _).le]
+    exact mul_le_mul_of_nonneg_left (mul_le_mul hp (Real.exp_le_exp.2 (by simp))
+      (Real.exp_pos _).le (abs_nonneg _)) (abs_nonneg k)
+  rw [integrableOn_const] at hs
+  rcases hs with h0 | hfin
+  · exact (mul_pos (abs_pos.2 hk) (mul_pos hδ (Real.exp_pos _))).ne' h0
+  · rw [Real.volume_Ioi] at hfin
+    exact lt_irrefl _ hfin
+
+/-- Nor below one. -/
+theorem poly_exp_constant_not_integrableOn_Iic {P : List ℚ} (hP : polyZero P = false)
+    (α u : ℝ) {k : ℝ} (hk : k ≠ 0) :
+    ¬ IntegrableOn (fun x : ℝ => k * (polyEval P x * Real.exp (α + 0 * x + 0 * x ^ 2)))
+      (Iic u) volume := by
+  intro hi
+  have hq : (QSym.Limit.toPoly P).comp (-Polynomial.X) ≠ 0 := fun h0 =>
+    QSym.Limit.toPoly_ne_zero hP (by
+      have h1 := congrArg (fun r : Polynomial ℝ => r.comp (-Polynomial.X)) h0
+      simpa [Polynomial.comp_assoc] using h1)
+  obtain ⟨δ, hδ, hev⟩ := eval_eventually_away hq
+  obtain ⟨M, hM⟩ := Filter.eventually_atTop.1 hev
+  have hs : IntegrableOn (fun _ : ℝ => |k| * (δ * Real.exp α)) (Iic (min (-M) u)) volume := by
+    refine Integrable.mono' (hi.mono_set (Iic_subset_Iic.2 (min_le_right _ _))).norm
+      aestronglyMeasurable_const ?_
+    refine (ae_restrict_iff' measurableSet_Iic).2 (Filter.Eventually.of_forall fun x hx => ?_)
+    have hx' : x ≤ min (-M) u := hx
+    have hxM : M ≤ -x := by linarith [le_trans hx' (min_le_left _ _)]
+    have hp := hM (-x) hxM
+    rw [Polynomial.eval_comp, Polynomial.eval_neg, Polynomial.eval_X, neg_neg,
+      QSym.Limit.eval_toPoly] at hp
+    rw [Real.norm_of_nonneg (mul_nonneg (abs_nonneg k) (mul_nonneg hδ.le (Real.exp_pos _).le)),
+      norm_mul, norm_mul, Real.norm_eq_abs, Real.norm_eq_abs,
+      Real.norm_of_nonneg (Real.exp_pos _).le]
+    exact mul_le_mul_of_nonneg_left (mul_le_mul hp (Real.exp_le_exp.2 (by simp))
+      (Real.exp_pos _).le (abs_nonneg _)) (abs_nonneg k)
+  rw [integrableOn_const] at hs
+  rcases hs with h0 | hfin
+  · exact (mul_pos (abs_pos.2 hk) (mul_pos hδ (Real.exp_pos _))).ne' h0
+  · rw [Real.volume_Iic] at hfin
+    exact lt_irrefl _ hfin
+
 /-- The powers of `h` in front of the tables of the rest, from the first on. -/
 def restCoefs (h : Option ℝ) : List (List (List ℚ)) → ℕ → List (Option (Option ℝ))
   | [], _ => []
@@ -458,7 +518,8 @@ theorem curvature_above_polynomial (strict : Bool) {a : Option ℝ} {v : ℝ →
     (hP : curvaturePolynomialCheck P K Rs = true)
     (hcen : central = true → c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     (hS : scaleNonvanishing S)
-    (hN : Nonvanishing c2) {k g m h u pi ka kk : Option ℝ} {msa msk : List (Option ℝ)}
+    (hN : Nonvanishing c2 ∨ c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
+    {k g m h u pi ka kk : Option ℝ} {msa msk : List (Option ℝ)}
     (hma : MomentTerms a (momentCoefs c1
       (restCoefs (Value.mul u (Value.inv c2)) (centralRest central Rs) 0) (centralRest central Rs))
       (centralRest central Rs).flatten msa) (hka : Sums msa ka)
@@ -487,14 +548,12 @@ theorem curvature_above_polynomial (strict : Bool) {a : Option ℝ} {v : ℝ →
   obtain ⟨α, rfl⟩ := Option.ne_none_iff_exists'.1 h0
   obtain ⟨β, rfl⟩ := Option.ne_none_iff_exists'.1 h1
   obtain ⟨c, rfl⟩ := Option.ne_none_iff_exists'.1 h2
-  have hne : c ≠ 0 := hN c rfl
   have hg' := hval α β c hS' rfl rfl rfl
   have hσ : scaleReal S ≠ 0 := by
     rcases S with _ | _ | s
     · simp [scaleReal]
     · exact absurd rfl hS'
     · exact hS s rfl
-  obtain ⟨hlit, hpos⟩ := curvatureConstant_values α β hne hk hg hm hpi
   rcases a with _ | l
   · rw [show partialIntegral volume (fun x => Value.mask (compare strict none (some x)) (v x)) =
         none from if_neg fun hd => by
@@ -504,6 +563,32 @@ theorem curvature_above_polynomial (strict : Bool) {a : Option ℝ} {v : ℝ →
     exact hnone.symm
   have hcmp : ∀ x : ℝ, l < x → compare strict (some l) (some x) = some true := fun x hx => by
     cases strict <;> simp [compare, Value.lt, Value.le, hx, hx.le]
+  by_cases hne : c = 0
+  · -- No curvature: then there is no linear coefficient, and a polynomial that
+    -- is not zero is not integrable beyond a bound. The closed form has the
+    -- inverse of the curvature.
+    subst hne
+    have hβ : β = 0 := by
+      rcases hN with hN | hN
+      · exact absurd rfl (hN 0 rfl)
+      · simpa [Numeric.denote] using Option.some.inj hN
+    subst hβ
+    have hn : partialIntegral volume
+        (fun x => Value.mask (compare strict (some l) (some x)) (v x)) = none := by
+      apply if_neg
+      rintro ⟨_, hint⟩
+      have hon : IntegrableOn
+          (fun x : ℝ => scaleReal S * (polyEval P x * Real.exp (α + 0 * x + 0 * x ^ 2)))
+          (Ioi l) volume := by
+        refine (hint.integrableOn (s := Ioi l)).congr_fun (fun x hx => ?_) measurableSet_Ioi
+        show (Value.mask (compare strict (some l) (some x)) (v x)).getD 0 = _
+        rw [hcmp x hx, hg']
+        rfl
+      exact poly_exp_constant_not_integrableOn_Ioi hPz α l hσ hon
+    rw [hn, curvatureAbove_constant h ka kk (some l)
+      (curvatureConstant_vanishing (some α) (some 0) k g m pi)]
+    exact hnone.symm
+  obtain ⟨hlit, hpos⟩ := curvatureConstant_values α β hne hk hg hm hpi
   rcases lt_or_gt_of_ne hne with hc | hc
   · obtain ⟨hK, hRt⟩ := hlit hc
     have hη : -1 / (2 * c) * (2 * c) = -1 := by field_simp
@@ -587,7 +672,8 @@ theorem curvature_below_polynomial (strict : Bool) {b : Option ℝ} {v : ℝ →
     (hP : curvaturePolynomialCheck P K Rs = true)
     (hcen : central = true → c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     (hS : scaleNonvanishing S)
-    (hN : Nonvanishing c2) {k g m h u pi kb kk : Option ℝ} {msb msk : List (Option ℝ)}
+    (hN : Nonvanishing c2 ∨ c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
+    {k g m h u pi kb kk : Option ℝ} {msb msk : List (Option ℝ)}
     (hmb : MomentTerms b (momentCoefs c1
       (restCoefs (Value.mul u (Value.inv c2)) (centralRest central Rs) 0) (centralRest central Rs))
       (centralRest central Rs).flatten msb) (hkb : Sums msb kb)
@@ -616,14 +702,12 @@ theorem curvature_below_polynomial (strict : Bool) {b : Option ℝ} {v : ℝ →
   obtain ⟨α, rfl⟩ := Option.ne_none_iff_exists'.1 h0
   obtain ⟨β, rfl⟩ := Option.ne_none_iff_exists'.1 h1
   obtain ⟨c, rfl⟩ := Option.ne_none_iff_exists'.1 h2
-  have hne : c ≠ 0 := hN c rfl
   have hg' := hval α β c hS' rfl rfl rfl
   have hσ : scaleReal S ≠ 0 := by
     rcases S with _ | _ | s
     · simp [scaleReal]
     · exact absurd rfl hS'
     · exact hS s rfl
-  obtain ⟨hlit, hpos⟩ := curvatureConstant_values α β hne hk hg hm hpi
   rcases b with _ | t
   · rw [show partialIntegral volume (fun x => Value.mask (compare strict (some x) none) (v x)) =
         none from if_neg fun hd => by
@@ -633,6 +717,33 @@ theorem curvature_below_polynomial (strict : Bool) {b : Option ℝ} {v : ℝ →
     exact hnone.symm
   have hcmp : ∀ x : ℝ, x < t → compare strict (some x) (some t) = some true := fun x hx => by
     cases strict <;> simp [compare, Value.lt, Value.le, hx, hx.le]
+  by_cases hne : c = 0
+  · -- No curvature: then there is no linear coefficient, and a polynomial that
+    -- is not zero is not integrable beyond a bound. The closed form has the
+    -- inverse of the curvature.
+    subst hne
+    have hβ : β = 0 := by
+      rcases hN with hN | hN
+      · exact absurd rfl (hN 0 rfl)
+      · simpa [Numeric.denote] using Option.some.inj hN
+    subst hβ
+    have hn : partialIntegral volume
+        (fun x => Value.mask (compare strict (some x) (some t)) (v x)) = none := by
+      apply if_neg
+      rintro ⟨_, hint⟩
+      have hon : IntegrableOn
+          (fun x : ℝ => scaleReal S * (polyEval P x * Real.exp (α + 0 * x + 0 * x ^ 2)))
+          (Iio t) volume := by
+        refine (hint.integrableOn (s := Iio t)).congr_fun (fun x hx => ?_) measurableSet_Iio
+        show (Value.mask (compare strict (some x) (some t)) (v x)).getD 0 = _
+        rw [hcmp x hx, hg']
+        rfl
+      exact poly_exp_constant_not_integrableOn_Iic hPz α t hσ
+        (integrableOn_Iic_iff_integrableOn_Iio.2 hon)
+    rw [hn, curvatureBelow_constant h kb kk (some t)
+      (curvatureConstant_vanishing (some α) (some 0) k g m pi)]
+    exact hnone.symm
+  obtain ⟨hlit, hpos⟩ := curvatureConstant_values α β hne hk hg hm hpi
   rcases lt_or_gt_of_ne hne with hc | hc
   · obtain ⟨hK, hRt⟩ := hlit hc
     have hη : -1 / (2 * c) * (2 * c) = -1 := by field_simp
@@ -717,7 +828,7 @@ theorem curvature_above_polynomial_masked (strict : Bool) {a : Option ℝ} {v : 
     (hv : Bell v (some s) none P (some E)) (hE : Quadratic E (some c0) (some c1) (some c2))
     (hP : curvaturePolynomialCheck P K Rs = true)
     (hcen : central = true → c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
-    (hN : Nonvanishing c2)
+    (hN : Nonvanishing c2 ∨ c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     {k g m h u pi ka kk : Option ℝ} {msa msk : List (Option ℝ)}
     (hma : MomentTerms a (momentCoefs c1
       (restCoefs (Value.mul u (Value.inv c2)) (centralRest central Rs) 0) (centralRest central Rs))
@@ -770,7 +881,7 @@ theorem curvature_below_polynomial_masked (strict : Bool) {b : Option ℝ} {v : 
     (hv : Bell v (some s) none P (some E)) (hE : Quadratic E (some c0) (some c1) (some c2))
     (hP : curvaturePolynomialCheck P K Rs = true)
     (hcen : central = true → c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
-    (hN : Nonvanishing c2)
+    (hN : Nonvanishing c2 ∨ c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     {k g m h u pi kb kk : Option ℝ} {msb msk : List (Option ℝ)}
     (hmb : MomentTerms b (momentCoefs c1
       (restCoefs (Value.mul u (Value.inv c2)) (centralRest central Rs) 0) (centralRest central Rs))
@@ -816,5 +927,17 @@ theorem curvature_below_polynomial_masked (strict : Bool) {b : Option ℝ} {v : 
   · rw [curvature_below_polynomial strict central K Rs hv hE hP hcen
       (fun r hr => by cases hr; exact hs) hN hmb hkb hmk hkk hk hg hm hh hu hpi]
     simp [Value.nonzero, hs, Value.mask, scaleBy]
+
+/-- The closed forms under a polynomial exist only where their constant
+does. -/
+theorem curvatureAbove_defined {c0 c1 c2 k g m h pi ka kk a : Option ℝ}
+    (hd : Value.Defined (curvatureAbove c0 c1 c2 k g m h pi ka kk a)) :
+    Value.Defined (curvatureConstant c0 c1 c2 k g m pi) :=
+  ((Value.defined_mul _ _).1 ((Value.defined_mul _ _).1 ((Value.defined_add _ _).1 hd).2).2).1
+
+theorem curvatureBelow_defined {c0 c1 c2 k g m h pi kb kk b : Option ℝ}
+    (hd : Value.Defined (curvatureBelow c0 c1 c2 k g m h pi kb kk b)) :
+    Value.Defined (curvatureConstant c0 c1 c2 k g m pi) :=
+  ((Value.defined_mul _ _).1 ((Value.defined_mul _ _).1 ((Value.defined_add _ _).1 hd).2).2).1
 
 end QSym.Distribution.StepSource

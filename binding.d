@@ -14671,8 +14671,10 @@ final class Bindings{
 			// axis. Where that term cannot vanish, by its form, the integrand is
 			// integrable exactly where the curvature is negative, and the closed
 			// form with the complement of the error function is missing exactly
-			// where it is positive: no guard is needed. As for a rate, only as
-			// the whole value.
+			// where it is positive: no guard is needed. Nor is one where the
+			// term may vanish and the quadratic has no linear coefficient: the
+			// closed form is missing there too. As for a rate, only as the
+			// whole value.
 			bool symbolicCurvature(uint id,ref IntervalTerm r){
 				if(!d.half||d.unit!=uint.max||part||solution.from.length!=1) return false;
 				BellParts found;
@@ -15342,7 +15344,11 @@ final class Bindings{
 			BoundTerm curvatureDifference(IntervalTerm r,uint id){
 				BellParts built; bellParts(id,built,true);
 				auto curvature=built.c[2].term,bound=d.below?upper:lower;
-				if(!nonvanishing(curvature.id)) return BoundTerm.init;
+				// A curvature that may vanish, only without a linear coefficient:
+				// then the integrand is a polynomial times a constant where it
+				// does, which is not integrable beyond a bound, and the closed
+				// form has the inverse of the curvature.
+				if(!nonvanishing(curvature.id)&&built.c[1].present) return BoundTerm.init;
 				BoundTerm coefficient(size_t i,ref uint zero){
 					if(built.c[i].present) return built.c[i].term;
 					auto filled=scalar(ctx,arena.real_(0)); zero=filled.id; return filled;
@@ -15409,6 +15415,14 @@ final class Bindings{
 				}
 				r.bell.maskScale=built.scaled&&!nonvanishing(built.scale.id);
 				if(built.scaled){ if(!r.bell.maskScale) r.bell.nonzero=built.scale.id; value=primitive(mulOp,[built.scale,value]); }
+				// The closed form exists only where the curvature is negative.
+				// With a curvature that may vanish the weight exists whatever
+				// its sign is, and the simplifier keeps the domain of a value
+				// only as a guard that is written: `0·sqrt(a)` is `0` for it.
+				// So the guard is written, with the zero that stands for the
+				// linear coefficient; behind the mask of a scale that may
+				// vanish, where the observation is zero whatever the sign is.
+				if(!nonvanishing(curvature.id)) value=guard(primitive(arena.lt(literal,literal),[curvature,linear]),value);
 				if(r.bell.maskScale){
 					value=primitive(arena.mask(truth,arena.real_(1)),[primitive(arena.nonzero(arena.real_(1)),[built.scale]),value]);
 					foreach_reverse(x;[built.scale,bound,constant,linear,curvature]) value=sequence(x,value);
@@ -24542,6 +24556,10 @@ final class Bindings{
 				if(g.zero1!=uint.max)exponent="(Distribution.StepSource.Quadratic.fill1 "~literal(g.zero1,Rational(0))~" "~exponent~")";
 				enforce(g.nonzero==uint.max||nonvanishing(g.nonzero),"scale may vanish");
 				auto side=d.below?"below":"above",strictness=truth(d.below?d.strictUpper:d.strictLower),steady=g.maskScale?"":(g.nonzero==uint.max?"trivial":nonzeroEvidence(g.nonzero))~" ";
+				// A curvature cannot vanish, by its form, or the quadratic has no
+				// linear coefficient: its place holds a literal zero.
+				string steadyCurvature;
+				if(r.curvatureTerm) steadyCurvature=nonvanishing(g.curvature)?"(Or.inl "~nonzeroEvidence(g.curvature)~")":"(Or.inr "~literal(g.zero1,Rational(0))~")";
 				string direct;
 				if(r.rateTerm){
 					// The rows of the antiderivative at the bound: the first is
@@ -24580,7 +24598,7 @@ final class Bindings{
 					// The statement evaluates the tables, which are elaborated
 					// to their end first.
 					enum src="Distribution.StepSource.";
-					enforce(nonvanishing(g.curvature),"curvature may vanish");
+					enforce(nonvanishing(g.curvature)||g.zero1!=uint.max,"curvature may vanish");
 					enforce(g.rows.length==g.rowLiterals.length&&g.tables.length==g.tableLiterals.length,"bad tables of a curvature");
 					auto central=g.zero1!=uint.max;
 					auto vanish=r.boundZero?cert.closedProof(at(d.below?d.upper:d.lower),Rational(0)):"";
@@ -24618,16 +24636,26 @@ final class Bindings{
 					enforce(count&&moments,"empty tables of a curvature");
 					direct="("~src~"curvature_"~side~"_polynomial"~(g.maskScale?"_masked ":" ")~strictness~" "~truth(central)~" (["~table~"] :) (["~tables~"] :) "~hv~" "~exponent~" rfl "~
 						(central?"(fun _ => "~literal(g.zero1,Rational(0))~")":"(fun h => Bool.noConfusion h)")~" "~
-						steady~nonzeroEvidence(g.curvature)~" "~monomials~" "~sums(count)~" "~constants~" "~sums(moments)~" "~
+						steady~steadyCurvature~" "~monomials~" "~sums(count)~" "~constants~" "~sums(moments)~" "~
 						literal(g.factor,r.half)~" "~literal(g.exponent,Rational(-1)/Rational(4))~" "~literal(g.scale,Rational(-1))~" "~
 						literal(r.side,Rational(d.below?-1:1)/Rational(2))~" "~literal(r.curvatureHalf,Rational(-1)/Rational(2))~" rfl)";
 				}else{
-					// The curvature cannot vanish, by its form; the literals are
-					// half the constant and those of the vertex.
-					enforce(nonvanishing(g.curvature),"curvature may vanish");
+					// The curvature cannot vanish, by its form, or the quadratic
+					// has no linear coefficient; the literals are half the
+					// constant and those of the vertex.
+					enforce(nonvanishing(g.curvature)||g.zero1!=uint.max,"curvature may vanish");
 					direct="(Distribution.StepSource.curvature_"~side~(g.maskScale?"_masked ":" ")~strictness~" "~cert.q(g.constant)~" "~cert.q(r.half)~" "~hv~" "~exponent~" rfl "~
-						steady~nonzeroEvidence(g.curvature)~" "~literal(g.factor,r.half)~" "~literal(g.exponent,Rational(-1)/Rational(4))~" "~literal(g.scale,Rational(-1))~" "~
+						steady~steadyCurvature~" "~literal(g.factor,r.half)~" "~literal(g.exponent,Rational(-1)/Rational(4))~" "~literal(g.scale,Rational(-1))~" "~
 						literal(r.side,Rational(d.below?-1:1)/Rational(2))~" rfl)";
+				}
+				// A curvature that may vanish: the closed form is under the guard
+				// that the curvature is negative, where alone it exists.
+				if(r.curvatureTerm&&!nonvanishing(g.curvature)){
+					enum src="Distribution.StepSource.";
+					auto inside=g.maskScale?"("~src~"defined_scaled hX)":"("~src~"defined_scaleBy _ hX)";
+					auto constant=g.tables.length?"("~src~"curvature"~(d.below?"Below":"Above")~"_defined "~inside~")":"("~src~"defined_factor "~inside~")";
+					direct="("~src~"curvature_guarded"~(g.maskScale?"_masked ":" ")~direct~" (fun hX => "~src~"curvatureConstant_negative "~
+						literal(g.scale,Rational(-1))~" rfl "~literal(g.zero1,Rational(0))~" "~constant~"))";
 				}
 				if(d.domain!=uint.max)direct="(Distribution.StepSource.masked_guard_integral ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) (Distribution.StepSource.compare_"~(d.below?"upper":"lower")~"_cases _ _) "~direct~")";
 				return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~direct;

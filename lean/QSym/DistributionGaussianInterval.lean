@@ -2420,6 +2420,31 @@ theorem exp_quadratic_not_integrableOn_Iic (α β : ℝ) {c : ℝ} (hc : 0 < c) 
   · rw [Real.volume_Iic] at hfin
     exact lt_irrefl _ hfin
 
+/-- Without a curvature and without a linear coefficient the exponential is a
+constant other than zero, which is not integrable above a bound either. -/
+theorem exp_constant_not_integrableOn_Ioi (α l : ℝ) {k : ℝ} (hk : k ≠ 0) :
+    ¬ IntegrableOn (fun x : ℝ => k * Real.exp (α + 0 * x + 0 * x ^ 2)) (Ioi l) volume := by
+  intro hi
+  have hs : IntegrableOn (fun _ : ℝ => k * Real.exp α) (Ioi l) volume :=
+    hi.congr_fun (fun x _ => by simp) measurableSet_Ioi
+  rw [integrableOn_const] at hs
+  rcases hs with h0 | hfin
+  · exact (mul_ne_zero hk (Real.exp_pos _).ne') h0
+  · rw [Real.volume_Ioi] at hfin
+    exact lt_irrefl _ hfin
+
+/-- Nor below one. -/
+theorem exp_constant_not_integrableOn_Iic (α u : ℝ) {k : ℝ} (hk : k ≠ 0) :
+    ¬ IntegrableOn (fun x : ℝ => k * Real.exp (α + 0 * x + 0 * x ^ 2)) (Iic u) volume := by
+  intro hi
+  have hs : IntegrableOn (fun _ : ℝ => k * Real.exp α) (Iic u) volume :=
+    hi.congr_fun (fun x _ => by simp) measurableSet_Iic
+  rw [integrableOn_const] at hs
+  rcases hs with h0 | hfin
+  · exact (mul_ne_zero hk (Real.exp_pos _).ne') h0
+  · rw [Real.volume_Iic] at hfin
+    exact lt_irrefl _ hfin
+
 /-- The polynomial in front is a constant other than zero, of which `half` is
 half. -/
 def curvatureHalfCheck (P : List ℚ) (κ half : ℚ) : Bool :=
@@ -2442,6 +2467,18 @@ private theorem curvatureConstant_missing {c0 c1 c2 : Option ℝ} (k g m pi : Op
     · rfl
     · cases c0 <;> cases Value.mul g (Value.inv c2) <;> rfl
     · cases c0 <;> cases g <;> rfl
+  rw [curvatureConstant, hexp]
+  cases k <;> rfl
+
+/-- Nor is it defined where the curvature vanishes: it has the inverse of the
+curvature. -/
+theorem curvatureConstant_vanishing (c0 c1 k g m pi : Option ℝ) :
+    curvatureConstant c0 c1 (some 0) k g m pi = none := by
+  have hinv : Value.inv (some (0 : ℝ)) = none := by simp [Value.inv]
+  have hexp : Functions.expR.apply
+      (Value.add c0 (Value.mul (Value.mul g (Value.inv (some 0))) (Value.mul c1 c1))) = none := by
+    rw [hinv]
+    cases c0 <;> cases g <;> rfl
   rw [curvatureConstant, hexp]
   cases k <;> rfl
 
@@ -2518,7 +2555,8 @@ private theorem curvature_literals (α β : ℝ) {c : ℝ} (hne : c ≠ 0) {half
 theorem curvature_above (strict : Bool) {a : Option ℝ} {v : ℝ → Option ℝ} {S : Option (Option ℝ)}
     {P : List ℚ} {E : ℝ → Option ℝ} {c0 c1 c2 : Option ℝ} (κ half : ℚ)
     (hv : Bell v S none P (some E)) (hE : Quadratic E (some c0) (some c1) (some c2))
-    (hP : curvatureHalfCheck P κ half = true) (hS : scaleNonvanishing S) (hN : Nonvanishing c2)
+    (hP : curvatureHalfCheck P κ half = true) (hS : scaleNonvanishing S)
+    (hN : Nonvanishing c2 ∨ c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     {k g m h pi : Option ℝ} (hk : k = some (Numeric.denote (s := .real) half))
     (hg : g = some (Numeric.denote (s := .real) (-1 / 4 : ℚ)))
     (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
@@ -2541,14 +2579,12 @@ theorem curvature_above (strict : Bool) {a : Option ℝ} {v : ℝ → Option ℝ
   obtain ⟨α, rfl⟩ := Option.ne_none_iff_exists'.1 h0
   obtain ⟨β, rfl⟩ := Option.ne_none_iff_exists'.1 h1
   obtain ⟨c, rfl⟩ := Option.ne_none_iff_exists'.1 h2
-  have hne : c ≠ 0 := hN c rfl
   have hg' := hval α β c hS' rfl rfl rfl
   have hσ : scaleReal S ≠ 0 := by
     rcases S with _ | _ | s
     · simp [scaleReal]
     · exact absurd rfl hS'
     · exact hS s rfl
-  obtain ⟨hlit, hpos⟩ := curvature_literals α β hne hk hg hm hpi
   have hH : h = some ((1 / 2 : ℝ)) := by rw [hh]; simp [Numeric.denote]
   rcases a with _ | l
   · rw [show partialIntegral volume (fun x => Value.mask (compare strict none (some x)) (v x)) =
@@ -2562,6 +2598,30 @@ theorem curvature_above (strict : Bool) {a : Option ℝ} {v : ℝ → Option ℝ
     cases curvatureConstant (some α) (some β) (some c) k g m pi <;> exact hnone.symm
   have hcmp : ∀ x : ℝ, l < x → compare strict (some l) (some x) = some true := fun x hx => by
     cases strict <;> simp [compare, Value.lt, Value.le, hx, hx.le]
+  by_cases hne : c = 0
+  · -- No curvature: then there is no linear coefficient, and a constant is not
+    -- integrable beyond a bound. The closed form has the inverse of the curvature.
+    subst hne
+    have hβ : β = 0 := by
+      rcases hN with hN | hN
+      · exact absurd rfl (hN 0 rfl)
+      · simpa [Numeric.denote] using Option.some.inj hN
+    subst hβ
+    have hn : partialIntegral volume
+        (fun x => Value.mask (compare strict (some l) (some x)) (v x)) = none := by
+      apply if_neg
+      rintro ⟨_, hint⟩
+      have hon : IntegrableOn (fun x : ℝ => scaleReal S * κ * Real.exp (α + 0 * x + 0 * x ^ 2))
+          (Ioi l) volume := by
+        refine (hint.integrableOn (s := Ioi l)).congr_fun (fun x hx => ?_) measurableSet_Ioi
+        show (Value.mask (compare strict (some l) (some x)) (v x)).getD 0 = _
+        rw [hcmp x hx, hg']
+        show scaleReal S * (κ * Real.exp (α + 0 * x + 0 * x ^ 2)) = _
+        ring
+      exact exp_constant_not_integrableOn_Ioi α l (mul_ne_zero hσ hκ) hon
+    rw [hn, curvatureConstant_vanishing]
+    exact hnone.symm
+  obtain ⟨hlit, hpos⟩ := curvature_literals α β hne hk hg hm hpi
   rcases lt_or_gt_of_ne hne with hc | hc
   · obtain ⟨hK, hR⟩ := hlit hc
     have hI : ∀ l' : ℝ, IntegrableOn
@@ -2604,7 +2664,8 @@ theorem curvature_above (strict : Bool) {a : Option ℝ} {v : ℝ → Option ℝ
 theorem curvature_below (strict : Bool) {b : Option ℝ} {v : ℝ → Option ℝ} {S : Option (Option ℝ)}
     {P : List ℚ} {E : ℝ → Option ℝ} {c0 c1 c2 : Option ℝ} (κ half : ℚ)
     (hv : Bell v S none P (some E)) (hE : Quadratic E (some c0) (some c1) (some c2))
-    (hP : curvatureHalfCheck P κ half = true) (hS : scaleNonvanishing S) (hN : Nonvanishing c2)
+    (hP : curvatureHalfCheck P κ half = true) (hS : scaleNonvanishing S)
+    (hN : Nonvanishing c2 ∨ c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     {k g m h pi : Option ℝ} (hk : k = some (Numeric.denote (s := .real) half))
     (hg : g = some (Numeric.denote (s := .real) (-1 / 4 : ℚ)))
     (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
@@ -2627,14 +2688,12 @@ theorem curvature_below (strict : Bool) {b : Option ℝ} {v : ℝ → Option ℝ
   obtain ⟨α, rfl⟩ := Option.ne_none_iff_exists'.1 h0
   obtain ⟨β, rfl⟩ := Option.ne_none_iff_exists'.1 h1
   obtain ⟨c, rfl⟩ := Option.ne_none_iff_exists'.1 h2
-  have hne : c ≠ 0 := hN c rfl
   have hg' := hval α β c hS' rfl rfl rfl
   have hσ : scaleReal S ≠ 0 := by
     rcases S with _ | _ | s
     · simp [scaleReal]
     · exact absurd rfl hS'
     · exact hS s rfl
-  obtain ⟨hlit, hpos⟩ := curvature_literals α β hne hk hg hm hpi
   have hH : h = some ((-1 / 2 : ℝ)) := by rw [hh]; simp [Numeric.denote]
   have hM : m = some (-1 : ℝ) := by rw [hm]; simp [Numeric.denote]
   rcases b with _ | u
@@ -2652,6 +2711,31 @@ theorem curvature_below (strict : Bool) {b : Option ℝ} {v : ℝ → Option ℝ
     cases curvatureConstant (some α) (some β) (some c) k g m pi <;> exact hnone.symm
   have hcmp : ∀ x : ℝ, x < u → compare strict (some x) (some u) = some true := fun x hx => by
     cases strict <;> simp [compare, Value.lt, Value.le, hx, hx.le]
+  by_cases hne : c = 0
+  · -- No curvature: then there is no linear coefficient, and a constant is not
+    -- integrable beyond a bound. The closed form has the inverse of the curvature.
+    subst hne
+    have hβ : β = 0 := by
+      rcases hN with hN | hN
+      · exact absurd rfl (hN 0 rfl)
+      · simpa [Numeric.denote] using Option.some.inj hN
+    subst hβ
+    have hn : partialIntegral volume
+        (fun x => Value.mask (compare strict (some x) (some u)) (v x)) = none := by
+      apply if_neg
+      rintro ⟨_, hint⟩
+      have hon : IntegrableOn (fun x : ℝ => scaleReal S * κ * Real.exp (α + 0 * x + 0 * x ^ 2))
+          (Iio u) volume := by
+        refine (hint.integrableOn (s := Iio u)).congr_fun (fun x hx => ?_) measurableSet_Iio
+        show (Value.mask (compare strict (some x) (some u)) (v x)).getD 0 = _
+        rw [hcmp x hx, hg']
+        show scaleReal S * (κ * Real.exp (α + 0 * x + 0 * x ^ 2)) = _
+        ring
+      exact exp_constant_not_integrableOn_Iic α u (mul_ne_zero hσ hκ)
+        (integrableOn_Iic_iff_integrableOn_Iio.2 hon)
+    rw [hn, curvatureConstant_vanishing]
+    exact hnone.symm
+  obtain ⟨hlit, hpos⟩ := curvature_literals α β hne hk hg hm hpi
   rcases lt_or_gt_of_ne hne with hc | hc
   · obtain ⟨hK, hR⟩ := hlit hc
     have hI : ∀ u' : ℝ, IntegrableOn
@@ -2697,7 +2781,8 @@ mask, after the scale, the bound and the coefficients of the exponent. -/
 theorem curvature_above_masked (strict : Bool) {a : Option ℝ} {v : ℝ → Option ℝ} {s : Option ℝ}
     {P : List ℚ} {E : ℝ → Option ℝ} {c0 c1 c2 : Option ℝ} (κ half : ℚ)
     (hv : Bell v (some s) none P (some E)) (hE : Quadratic E (some c0) (some c1) (some c2))
-    (hP : curvatureHalfCheck P κ half = true) (hN : Nonvanishing c2)
+    (hP : curvatureHalfCheck P κ half = true)
+    (hN : Nonvanishing c2 ∨ c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     {k g m h pi : Option ℝ} (hk : k = some (Numeric.denote (s := .real) half))
     (hg : g = some (Numeric.denote (s := .real) (-1 / 4 : ℚ)))
     (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
@@ -2742,7 +2827,8 @@ theorem curvature_above_masked (strict : Bool) {a : Option ℝ} {v : ℝ → Opt
 theorem curvature_below_masked (strict : Bool) {b : Option ℝ} {v : ℝ → Option ℝ} {s : Option ℝ}
     {P : List ℚ} {E : ℝ → Option ℝ} {c0 c1 c2 : Option ℝ} (κ half : ℚ)
     (hv : Bell v (some s) none P (some E)) (hE : Quadratic E (some c0) (some c1) (some c2))
-    (hP : curvatureHalfCheck P κ half = true) (hN : Nonvanishing c2)
+    (hP : curvatureHalfCheck P κ half = true)
+    (hN : Nonvanishing c2 ∨ c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     {k g m h pi : Option ℝ} (hk : k = some (Numeric.denote (s := .real) half))
     (hg : g = some (Numeric.denote (s := .real) (-1 / 4 : ℚ)))
     (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
@@ -2783,5 +2869,76 @@ theorem curvature_below_masked (strict : Bool) {b : Option ℝ} {v : ℝ → Opt
   · rw [curvature_below strict κ half hv hE hP (fun t ht => by cases ht; exact hs) hN hk hg hm hh
       hpi]
     simp [Value.nonzero, hs, Value.mask, scaleBy]
+
+/-- The constant in front of the complement of the error function is defined
+only where the curvature is negative: it has the root of `-π/c₂`. -/
+theorem curvatureConstant_negative {c0 c1 c2 k g m pi z : Option ℝ}
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (hpi : pi = some Functions.pi)
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ)))
+    (hd : Value.Defined (curvatureConstant c0 c1 c2 k g m pi)) : Value.lt c2 z = some true := by
+  have absurd_none : ∀ {x : Option ℝ}, x = none → Value.Defined x → False := fun hx hd' => by
+    obtain ⟨v, hv⟩ := hd'
+    rw [hx] at hv
+    cases hv
+  rcases c2 with _ | c
+  · exact (absurd_none (curvatureConstant_missing k g m pi (Or.inr (Or.inr rfl))) hd).elim
+  by_cases hc0 : c = 0
+  · subst hc0
+    exact (absurd_none (curvatureConstant_vanishing c0 c1 k g m pi) hd).elim
+  rcases lt_or_gt_of_ne hc0 with hc | hc
+  · rw [hz]
+    simp [Value.lt, Numeric.denote, hc]
+  · have hneg : ¬ Real.pi * c⁻¹ ≤ 0 := not_le.2 (mul_pos Real.pi_pos (inv_pos.2 hc))
+    have hroot : Functions.sqrtR.apply (Value.mul pi (Value.mul m (Value.inv (some c)))) = none := by
+      rw [hm, hpi]
+      simp [Value.inv, hc0, Value.mul, Function1.apply, Functions.sqrtR, Functions.pi,
+        Numeric.denote, hneg]
+    have hnone : curvatureConstant c0 c1 (some c) k g m pi = none := by
+      rw [curvatureConstant, hroot]
+      cases k <;> cases Functions.expR.apply
+        (Value.add c0 (Value.mul (Value.mul g (Value.inv (some c))) (Value.mul c1 c1))) <;> rfl
+    exact (absurd_none hnone hd).elim
+
+/-- A value that exists only where a condition holds is itself under the
+guard of that condition. -/
+theorem guard_of_defined {α : Type} {p : Option Bool} {x : Option α}
+    (h : Value.Defined x → p = some true) : Binding.guardValue p x = x := by
+  rcases x with _ | v
+  · unfold Binding.guardValue
+    split <;> rfl
+  · rw [h ⟨v, rfl⟩]
+    rfl
+
+/-- A scale, or a factor behind, takes nothing from where a product exists. -/
+theorem defined_scaleBy (S : Option (Option ℝ)) {x : Option ℝ}
+    (h : Value.Defined (scaleBy S x)) : Value.Defined x := by
+  rcases S with _ | s
+  · exact h
+  · exact ((Value.defined_mul s x).1 h).2
+
+theorem defined_scaled {s x : Option ℝ} (h : Value.Defined (Value.mul s x)) : Value.Defined x :=
+  ((Value.defined_mul s x).1 h).2
+
+theorem defined_factor {x y : Option ℝ} (h : Value.Defined (Value.mul x y)) : Value.Defined x :=
+  ((Value.defined_mul x y).1 h).1
+
+/-- A closed form beyond a bound that exists only where the curvature is
+negative, under the guard of that. With a curvature that may vanish the
+weight exists whatever its sign is, and the simplifier keeps the domain of a
+result only as a guard that is written. -/
+theorem curvature_guarded {I X c2 z : Option ℝ} (h : I = X)
+    (hd : Value.Defined X → Value.lt c2 z = some true) :
+    I = Binding.guardValue (Value.lt c2 z) X := by
+  rw [guard_of_defined hd]
+  exact h
+
+/-- Under the mask of a scale that may vanish the guard is behind the mask:
+where the scale is zero the observation is zero whatever the curvature is. -/
+theorem curvature_guarded_masked {I X c2 z : Option ℝ} {n : Option Bool}
+    {ts : List (Option ℝ)} (h : I = after ts (Value.mask n X))
+    (hd : Value.Defined X → Value.lt c2 z = some true) :
+    I = after ts (Value.mask n (Binding.guardValue (Value.lt c2 z) X)) := by
+  rw [guard_of_defined hd]
+  exact h
 
 end QSym.Distribution.StepSource
