@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -4752,6 +4752,32 @@ final class Bindings{
 		if(primitiveOp(id,Op.mul)&&(sum(q.a)||sum(q.b))||primitiveOp(id,Op.pow)&&sum(q.a)) return true;
 		return multipliable(q.a,depth+1)||q.b!=uint.max&&multipliable(q.b,depth+1);
 	}
+	// A value on the axis that takes each number on a countable set of
+	// points at most: the sine, the cosine or the exponential of a term of
+	// degree one in the axis, or one of them plus a term that does not
+	// mention the axis; `sin(x)`, `cos(2·x+a)-1/2`. With `under`, the
+	// evaluation of a subterm at a point, and `fixed`, that of a subterm
+	// that does not mention the axis, the evidence of that.
+	private bool countableLevels(uint id,scope string delegate(uint) @safe under,scope string delegate(uint) @safe fixed,out string evidence,uint depth=0){
+		if(depth>8||type(at(id))!=scalarType(Sort.real_)) return false;
+		enum src="Distribution.StepSource.CountableLevels.";
+		auto f=nodes[id];
+		if(primitiveOp(id,Op.add)){
+			bool left=depends(at(f.a),0); string inner;
+			if(left==depends(at(f.b),0)||!countableLevels(left?f.a:f.b,under,fixed,inner,depth+1)) return false;
+			if(under) evidence=left?"("~src~"add_right "~inner~" "~fixed(f.b)~")":"("~src~"add_left "~fixed(f.a)~" "~inner~")";
+			return true;
+		}
+		if(!primitiveOp(id,Op.builtin)) return false;
+		auto function_=arena.view(arena.at(f.data)).value;
+		auto name_=function_==Builtin.sinR?"sin":function_==Builtin.cosR?"cos":function_==Builtin.expR?"exp":null; Rational p;
+		if(!name_.length||!axisSlope(f.a,p)||p.zero) return false;
+		if(under){
+			string linear; axisOffset(f.a,fixed,linear);
+			evidence="("~src~name_~" (f := (fun x : ℝ => "~under(f.a)~")) (p := "~SourceCertificates.q(p)~") "~linear~" rfl)";
+		}
+		return true;
+	}
 	// A point of the axis that a weight excludes: `x≠a`, which is the term
 	// `x-a` being not zero, and in general a term of degree one in the axis
 	// with a slope that is not zero. Such a term vanishes at one point, so
@@ -4764,15 +4790,19 @@ final class Bindings{
 	// agree at a point where the exclusion holds, from `he`, that it does;
 	// and with `fixed`, the evaluation of a subterm that does not mention
 	// the axis, the evidence that the term is of degree one.
+	//
+	// With `levels` the term is instead a value that is zero on a countable
+	// set of points at most, as above: `sin(x)≠0`, and its negation
+	// `sin(x)=0`. Then `linear` is the evidence of that.
 	private struct PointExclusion{ uint term=uint.max; BoundTerm to,offset; Rational slope; string linear,agree; }
-	private bool pointExclusion(uint body,out PointExclusion e,scope string delegate(uint) @safe under,scope string delegate(uint) @safe fixed){
+	private bool pointExclusion(uint body,out PointExclusion e,scope string delegate(uint) @safe under,scope string delegate(uint) @safe fixed,bool levels=false){
 		uint found=uint.max; Table!(uint,bool) seen;
 		void find(uint id,uint depth){
 			if(found!=uint.max||depth>64||seen.get(id,false)) return;
 			seen.set(id,true);
 			auto q=nodes[id]; if(q.op!=BoundOp.primitive||!depends(at(id),0)) return;
-			Rational p;
-			if(primitiveOp(id,Op.nonzero)&&axisSlope(q.a,p)&&!p.zero){ found=id; e.slope=p; return; }
+			Rational p; string none;
+			if(primitiveOp(id,Op.nonzero)&&(levels?countableLevels(q.a,null,null,none):axisSlope(q.a,p)&&!p.zero)){ found=id; e.slope=p; return; }
 			find(q.a,depth+1); if(q.b!=uint.max) find(q.b,depth+1);
 		}
 		find(body,0); if(found==uint.max) return false;
@@ -4794,7 +4824,8 @@ final class Bindings{
 		}
 		auto r=visit(body,0); if(r.id==body) return false;
 		e.term=nodes[found].a; e.to=at(r.id); e.agree=r.proof;
-		e.offset=axisOffset(e.term,fixed,e.linear);
+		if(levels) countableLevels(e.term,under,fixed,e.linear);
+		else e.offset=axisOffset(e.term,fixed,e.linear);
 		return true;
 	}
 	// The guard of the domain of a term of a bound. A guard is evaluated
@@ -18376,6 +18407,19 @@ final class Bindings{
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(e.to));
 			return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
 		}
+		// So does a value that is zero on a countable set of points at most
+		// and that the weight asks to be other than zero, `sin(x)≠0`, or to
+		// be zero, `sin(x)=0`: the weight, the weight with that taken to hold
+		// and the value all exist at every point, by the same three checks.
+		BoundTerm excludeLevels(BoundTerm t,out uint[3] domains) @safe {
+			auto n=node(t); uint[] bodies; PointExclusion e;
+			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1||!pointExclusion(bodies[0],e,null,null,true)) return BoundTerm.init;
+			auto rows=[bodies[0],e.to.id,e.term];
+			foreach(row;rows){ ScalarDomain check; if(!mapDomains.contains(row)&&!totalRowDomain(row,check,false)) return BoundTerm.init; }
+			foreach(i,row;rows){ domains[i]=totalMapDomain(row); if(domains[i]==uint.max) return BoundTerm.init; }
+			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(e.to));
+			return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
+		}
 		bool affineMap(uint id,out Rational a,out Rational b){
 			return nodes[id].op==BoundOp.lambda&&type(at(id))==pool.function_(scalarType(Sort.real_),scalarType(Sort.real_))&&
 				affineBody(nodes[id].a,a,b);
@@ -20421,6 +20465,13 @@ final class Bindings{
 					turned.existingAt=cast(uint)scalarDomains.length; scalarDomains~=turned.existing;
 					next=moved; rule=BindingRule.distributionMassMoved; extra=cast(uint)integrals.length; integrals~=turned;
 				}
+			}
+			// Without a value that is zero on a countable set of points at
+			// most, where the weight asks it to be other than zero or to be
+			// zero and both weights exist at every point.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				uint[3] domains; auto levels=excludeLevels(at(result.output),domains);
+				if(levels!=BoundTerm.init){ next=levels; rule=BindingRule.distributionMassLevels; predicateDomain=domains[0]; excludedZero=domains[1]; extra=domains[2]; }
 			}
 			// Last, out of a guard that fails towards one end, where what is
 			// under it can be observed. A guard that is the domain of what is
@@ -25513,6 +25564,9 @@ final class Bindings{
 			PointExclusion e; enforce(pointExclusion(nodes[nodes[nodes[p.from].a].a].a,e,null,null),"missing excluded point");
 			proofRoots~=e.offset.id;
 		}
+		// The evidence that a value has countable levels names the zero
+		// beside the axis in its argument, also where no term does.
+		foreach(p;result.proofs) if(p.rule==BindingRule.distributionMassLevels){ stepNumerics~=arena.real_(Rational(0)); break; }
 		uint[] stack=[result.input.id,result.output.id]~proofRoots;
 		uint[uint] localKernels;
 		foreach(p;result.proofs){
@@ -30544,6 +30598,16 @@ final class Bindings{
 					auto body=nodes[nodes[n.a].a].a;uint condition;BoundTerm rest;
 					enforce(originGuard(body,condition,rest),"missing guard that can fail at the origin only");
 					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_guard_origin ("~name(dropIndex(at(condition)).id)~".eval ξ ρ) (w := "~fn(body)~") (m := "~fn(rest.id)~") (fun _ => rfl); h)"; break;
+				}
+				case BindingRule.distributionMassLevels:{
+					string under(uint id){return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";
+		}
+					string fixed(uint id){return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some (0 : ℝ)) ρ))";}
+					string fn(uint id){return "(fun x : ℝ => "~under(id)~")";}
+					auto body=nodes[nodes[n.a].a].a; PointExclusion e;
+					enforce(pointExclusion(body,e,&under,&fixed,true)&&e.to.id==nodes[nodes[nodes[p.to].a].a].a,"missing value that is zero on a countable set");
+					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_null_levels (w := "~fn(body)~") (v := "~fn(e.to.id)~") (g := "~fn(e.term)~
+						") "~e.linear~" "~rowTotalProof(p.extra)~" "~rowTotalProof(p.left)~" "~rowTotalProof(p.right)~" (fun x he => "~e.agree~"); h)"; break;
 				}
 				case BindingRule.distributionMassReceding:{
 					string fn(uint id){return "(fun x : ℝ => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";

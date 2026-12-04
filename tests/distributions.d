@@ -2744,6 +2744,23 @@ private Case[] cases(){
 	Case("EndGuardFactor","∫dx [x≤1]*[1+sqrt(p)<x]*λ[x]/c","ℝ"),
 	Case("EndGuardTerm","∫dx [x≤log(a)]*[log(a)+1+sqrt(p)<x]*λ[x]","ℝ"),
 	Case("EndGuardPoint","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]*exp(x)","ℝ"),
+	Case("LevelsSine","∫dx [0≤x]*[x≤7]*[sin(x)=0]*λ[x]","ℝ","0"),
+	Case("LevelsLine","∫dx [sin(x)=0]*λ[x]","ℝ","0"),
+	Case("LevelsCosine","∫dx [0≤x]*[x≤7]*[cos(x)=0]*x*λ[x]","ℝ","0"),
+	Case("LevelsMuller","∫dx [x-2*π≤0]*[0<cos(x)]*[0≤x]*[sin(x)=0]*((cos(x)^2)^(-1)*exp(-(cos(x)^2)^(-1)*(1/2)*r^2))*λ[x]","ℝ","0"),
+	Case("LevelsAffine","∫dx [sin(2*x+a)=0]*[0≤x]*exp(-x)*λ[x]","ℝ","0"),
+	Case("LevelsHalf","∫dx [0≤x]*[x≤7]*[sin(x)=1/2]*λ[x]","ℝ","0"),
+	Case("LevelsTerm","∫dx [0≤x]*[x≤7]*[cos(x/2-b)=a]*exp(x)*λ[x]","ℝ","0"),
+	Case("LevelsExponential","∫dx [0≤x]*[x≤7]*[exp(x)=2]*λ[x]","ℝ","0"),
+	Case("LevelsExcluded","∫dx [0≤x]*[x≤7]*[sin(x)≠0]*λ[x]","ℝ","7"),
+	Case("LevelsExcludedMoment","∫dx [0≤x]*[x≤7]*[cos(x)≠0]*x*λ[x]","ℝ","49/2"),
+	Case("LevelsExcludedTwo","∫dx [0≤x]*[x≤7]*[sin(x)≠0]*[cos(x)≠1/2]*λ[x]","ℝ","7"),
+	Case("LevelsSummand","∫dx ([0≤x]*[x≤7]*[sin(x)=0]+[0≤x]*[x≤1])*λ[x]","ℝ","1"),
+	Case("LevelsMissing","∫dx [0≤x]*[x≤7]*[sin(x)=0]*(1/x)*λ[x]","ℝ","undefined(ℝ)"),
+	Case("LevelsPole","∫dx [0≤x]*[x≤7]*[sin(x)≠0]*(1/sin(x))*λ[x]","ℝ"),
+	Case("LevelsSum","∫dx [0≤x]*[x≤7]*[sin(x)+cos(x)=0]*λ[x]","ℝ"),
+	Case("LevelsSquare","∫dx [0≤x]*[x≤7]*[sin(x^2)=0]*λ[x]","ℝ"),
+	Case("LevelsDomain","∫dx [0≤x]*[x≤1]*[sin(x)≠a]*(1/c)*λ[x]","ℝ"),
 	Case("OwnDomain","∫dx [x≤1]*[a≤x]*(1/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-log(abs(a))))"),
 	Case("OwnDomainSquare","∫dx [x≤1]*[a≤x]*(1/x^2)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1+a⁻¹))"),
 	Case("OwnDomainLogarithm","∫dx [x≤2]*[a<x]*log(x)*λ[x]","ℝ","[a<2]·(guard(0≤a,a+[a≠0]·(-a·log(a))+2·log(2)-2))"),
@@ -8272,6 +8289,37 @@ private void run(string directory){
 			// After the domain of the term has left from behind its bound,
 			// the comparison is solved for the axis and contradicts the bound.
 			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==among("Solved"),c.name~" after the domain of the term");
+		}
+		// A value that is zero on a countable set of points at most: the
+		// sine, the cosine or the exponential of a term of degree one in the
+		// axis takes each number on such a set, also beside a term that does
+		// not mention the axis. Where the value is not zero the weight is the
+		// weight with that taken to hold, whatever the condition is part of:
+		// the mask `sin(x)≠0`, which leaves, its negation `sin(x)=0`, which
+		// leaves a zero, a summand. That is at every point but countably
+		// many, so the two weights have the same observation where both and
+		// the value exist at every point, three checks by the scalar
+		// simplifier as for an excluded point. So psi's `box-muller` has a
+		// zero where it asks for the observation under `sin(x)=0` of a value
+		// that the other bounds define. Without the checks the weight keeps
+		// the condition: around a value that is missing where the condition
+		// fails to protect it, and under the guard of a domain. At a point
+		// where the mask holds and its value is missing the observation is
+		// missing, as it was. A sum of two such values and the sine of a
+		// square are not read.
+		if(c.name.indexOf("Levels")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Levels"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			import std.string:count;
+			bool retained=among("Pole","Sum","Square","Domain"),missing=among("Missing");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(certificate.count("Distribution.DensityProgram.mass_null_levels ")==(retained||missing?0:among("ExcludedTwo")?2:1),c.name~" value that is zero on a countable set");
+			bool cosine=among("Cosine","Term","ExcludedMoment"),exponential=among("Exponential");
+			enforce(has("CountableLevels.sin ")==(!retained&&!missing&&!cosine&&!exponential),c.name~" sine");
+			enforce(has("CountableLevels.cos ")==(cosine||among("ExcludedTwo")),c.name~" cosine");
+			enforce(has("CountableLevels.exp ")==exponential,c.name~" exponential");
+			// A level other than zero is a term beside the value.
+			enforce(has("CountableLevels.add_left ")==among("Half","Term","Exponential","ExcludedTwo"),c.name~" level");
 		}
 		// A guard that is the domain of the weight under it, as the simplifier
 		// writes that domain. Such a guard says nothing: the guarded weight
