@@ -99,6 +99,24 @@ theorem seq_dirac_strict {γ : Type} (x : Option γ) (y : Option β) (h : x = no
   | none => rw [h rfl]; rfl
   | some _ => rfl
 
+/-- A sum of complementary masks, as a branch is elaborated, is undefined where
+both of its values are. -/
+theorem masks_none {γ : Type} [AddZeroClass γ] (add : Option γ → Option γ → Option γ) (ha : add = Value.add)
+    (p : Option Bool) (x y : Option γ) (hx : x = none) (hy : y = none) :
+    add (Value.mask p x) (Value.mask (Value.not p) y) = none := by
+  subst ha hx hy
+  cases p with
+  | none => rfl
+  | some b => cases b <;> rfl
+
+theorem masks_none_swap {γ : Type} [AddZeroClass γ] (add : Option γ → Option γ → Option γ) (ha : add = Value.add)
+    (p : Option Bool) (x y : Option γ) (hx : x = none) (hy : y = none) :
+    add (Value.mask (Value.not p) y) (Value.mask p x) = none := by
+  subst ha hx hy
+  cases p with
+  | none => rfl
+  | some b => cases b <;> rfl
+
 theorem guard_dirac (p : Option Bool) (y : Option β) :
     Binding.guardValue p (diracValue y) = diracValue (Binding.guardValue p y) := by
   cases p with

@@ -4231,6 +4231,7 @@ private Case[] cases(){
 	Case("DiracRecursionClimb","λ(m:ℕ).(μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)≥m then δ(get(p,1)) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","ℕ→Distribution(ℕ)","λ(m:ℕ). δ([m=0]+[m≠0]·floorN(m·tgamma(m)))"),
 	Case("DiracRecursionCountdown","λ(m:ℕ).(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(7) else f(n sub 1))(m)","ℕ→Distribution(ℕ)","λ(m:ℕ). δ(7)"),
 	Case("DiracRecursionDivergent","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).if x=0 then δ((1:ℝ)) else f(x+1))(n))","ℕ→ℝ","λ(n:ℕ). [n=0]"),
+	Case("DiracRecursionChoice","λ(b:𝔹).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).δ(if b then 2*v else 3*v))","𝔹→ℕ→Distribution(ℝ)","λ(b:𝔹). λ(n:ℕ). δ((([b]·2+[¬b]·3:ℕ)^n:ℝ))"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
 	Case("KernelHoleBelow","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(0))","ℝ","undefined(ℝ)"),
