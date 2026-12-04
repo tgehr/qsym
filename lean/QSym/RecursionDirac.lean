@@ -165,4 +165,11 @@ theorem conditional_guard_implication_else {α β : Type} (p q : α → Option B
       rw [hp] at hx
       exact congrArg (fun u => Binding.conditionalValue (some false) (v x) u) (Binding.guard_of_true (w x) hx)
 
+/-- The point masses at the values of a function, at an argument, are the
+point mass at its value there. -/
+theorem masses_call (R : Option (α → Option β)) (a : Option α) :
+    (R.bind (fun H => some fun x => diracValue (H x))).bind (fun g => a.bind g) =
+      diracValue (R.bind (fun g => a.bind g)) := by
+  cases R <;> cases a <;> rfl
+
 end QSym.Recursion
