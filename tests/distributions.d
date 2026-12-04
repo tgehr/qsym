@@ -2732,6 +2732,18 @@ private Case[] cases(){
 	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(a≠0,[1<a]·a⁻¹+[0<a∧a≤1]))+3"),
 	Case("TermDomainTwo","∫dx [0≤x]*[x≤log(a)]*[x≤log(b)]*λ[x]","ℝ","guard(0<a∧a<1∨0<a∧0<b,[1≤a]·([b<a∧1≤b]·log(b)+[a≤b]·log(a)))"),
 	Case("TermDomainValue","∫dx [0≤x]*[x≤log(a)]*(1/b)*λ[x]","ℝ","guard(0<a∧a<1∨0<a∧b≠0,[1≤a]·(b⁻¹·log(a)))"),
+	Case("EndGuard","∫dx [x≤1]*[1+sqrt(p)<x]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
+	Case("EndGuardUpper","∫dx [1≤x]*[x<1-sqrt(p)]*exp(-x)*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
+	Case("EndGuardTwo","∫dx [x-1-r≤0]*[x≤1]*[-128*x+128+sqrt(p)≠0]*[-128*x+128+sqrt(p)≤0]*[1-r-x≤0]*[x≠0]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
+	Case("EndGuardSolved","∫dx [x≤1]*[-x+1+sqrt(p)<0]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
+	Case("EndGuardSummand","∫dx ([x≤1]*[1+sqrt(p)<x]+[0≤x]*[x≤1])*λ[x]","ℝ","guard(0≤p,(1:ℝ))"),
+	Case("EndGuardBetween","∫dx [a≤x]*[x≤b]*[b+1+sqrt(p)<x]*λ[x]","ℝ","guard(b<a∨0≤p,(0:ℝ))"),
+	Case("EndGuardBetweenStrict","∫dx [a<x]*[x<b]*[b+1+sqrt(p)<x]*λ[x]","ℝ","guard(b≤a∨0≤p,(0:ℝ))"),
+	Case("EndGuardBetweenUpper","∫dx [x≤b]*[a≤x]*[x+1+sqrt(p)<a]*exp(x)*λ[x]","ℝ","guard(b<a∨0≤p,(0:ℝ))"),
+	Case("EndGuardBetweenClosed","∫dx [0≤x]*[x≤1]*[2+sqrt(p)<x]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
+	Case("EndGuardFactor","∫dx [x≤1]*[1+sqrt(p)<x]*λ[x]/c","ℝ"),
+	Case("EndGuardTerm","∫dx [x≤log(a)]*[log(a)+1+sqrt(p)<x]*λ[x]","ℝ"),
+	Case("EndGuardPoint","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]*exp(x)","ℝ"),
 	Case("OwnDomain","∫dx [x≤1]*[a≤x]*(1/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-log(abs(a))))"),
 	Case("OwnDomainSquare","∫dx [x≤1]*[a≤x]*(1/x^2)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1+a⁻¹))"),
 	Case("OwnDomainLogarithm","∫dx [x≤2]*[a<x]*log(x)*λ[x]","ℝ","[a<2]·(guard(0≤a,a+[a≠0]·(-a·log(a))+2·log(2)-2))"),
@@ -8222,6 +8234,44 @@ private void run(string directory){
 			enforce(has("Distribution.StepSource.beyond_domain_piece ")==among("Sum"),c.name~" domain of a term of a summand behind a bound");
 			enforce(has("Distribution.DensityProgram.mass_between_domain ")==between,c.name~" domain of a term behind a lower and an upper bound");
 			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==(!between&&!own&&!among("SumApart")),c.name~" domain of a term behind a single bound");
+		}
+		// A guard that fails towards one end of the line unless its last
+		// condition holds. Bounds that contradict each other leave a zero, and
+		// where one of them has a term that may be missing the simplifier
+		// keeps the domain around it: `1<x∨0≤p` around the zero that
+		// `[x≤1]·[1+sqrt(p)<x]` is. No mask is left under that guard for the
+		// steps that read the bounds in front of such a term. But a bound
+		// fails far enough to one side, and so do two on one side, as sym
+		// writes the square of `averageDistanceUnitSquare`: there the guard is
+		// its last condition, which does not mention the axis. So it holds at
+		// every point exactly where that condition does, and the observation
+		// is the one of what is under it, under the guard of that condition,
+		// whatever is under it. A lower and an upper bound fail together
+		// between their terms: there the condition is also that no point is
+		// between them, the order of the two terms, strict where both bounds
+		// are. The step is the last one, taken where no other applies and
+		// what is under the guard is observed: a guard that is the domain of
+		// what is under it has left before, as above. The guard is read at
+		// the top of the weight, and with bounds whose terms are there as they
+		// are: one under a factor, one whose terms have a domain of their own,
+		// and one with an excluded point among its bounds keep their integral.
+		if(c.name.indexOf("EndGuard")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="EndGuard"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Factor","Term","Point"),between=c.name.indexOf("EndGuardBetween")==0;
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.mass_guard_recedes ")==(!retained&&!between),c.name~" guard that fails towards one end");
+			enforce(has("Distribution.DensityProgram.mass_guard_covers ")==between,c.name~" guard that fails between two bounds");
+			// Upper bounds in front fail towards the lower end as the
+			// negations that the guard has, lower bounds towards the upper.
+			if(!retained&&!between) enforce(has("mass_guard_recedes (lower := false)")==among("Upper"),c.name~" its end");
+			enforce(has("Distribution.StepSource.Recedes.cons ")==among("Two"),c.name~" two bounds on one side");
+			// The order of the terms is strict where both bounds of the guard
+			// are, which are the negations of bounds that are not.
+			if(between) enforce(has("mass_guard_covers "~(among("BetweenUpper")?"true":"false")~(among("BetweenStrict")?" false false":" true true")),c.name~" order of the terms");
+			// After the domain of the term has left from behind its bound,
+			// the comparison is solved for the axis and contradicts the bound.
+			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==among("Solved"),c.name~" after the domain of the term");
 		}
 		// A guard that is the domain of the weight under it, as the simplifier
 		// writes that domain. Such a guard says nothing: the guarded weight

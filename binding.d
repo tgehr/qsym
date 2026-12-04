@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -5048,6 +5048,35 @@ final class Bindings{
 		auto x=nodes[nodes[o.a].a];
 		if(x.op!=BoundOp.variable||x.data!=0||depends(at(o.b),0)) return false;
 		condition=o.b; rest=at(q.b); return true;
+	}
+	// A guard of a weight that fails towards one end of the line unless its
+	// last condition holds: bounds of the axis on one side, one or another,
+	// or at last a condition that does not mention the axis. The simplifier
+	// writes the domain of a weight so where a term that may be missing
+	// stands behind bounds on the other side, the negations of those bounds
+	// or the domain of the term: `r+1<x∨(1<x∨0≤p)`. Far enough towards that
+	// end every bound fails, and the guard is its last condition there. Or,
+	// with `covers`, a bound and one on the other side in front of that
+	// condition, `x<0∨(1<x∨0≤p)`: they fail together between their terms,
+	// unless no point is between them.
+	private static struct RecedingGuard{ bool lower,covers; bool[] strict; uint[] terms; uint condition; BoundTerm rest; }
+	private bool recedingGuard(uint body,out RecedingGuard g){
+		bool isOp(BoundNode q,Op op){ return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==op; }
+		bool axis(uint i){ auto v=nodes[i]; return v.op==BoundOp.variable&&v.data==0; }
+		auto q=nodes[body]; if(q.op!=BoundOp.guard) return false;
+		auto d=q.a; bool[] sides;
+		while(isOp(nodes[d],Op.or_)&&g.terms.length<16){
+			auto c=nodes[nodes[d].a]; if(!isOp(c,Op.le)&&!isOp(c,Op.lt)) break;
+			bool lower; uint term;
+			if(axis(c.b)&&!depends(at(c.a),0)){ lower=true; term=c.a; }
+			else if(axis(c.a)&&!depends(at(c.b),0)) term=c.b;
+			else break;
+			sides~=lower; g.strict~=isOp(c,Op.lt); g.terms~=term; d=nodes[d].b;
+		}
+		if(!g.terms.length||depends(at(d),0)) return false;
+		foreach(side;sides[1..$]) if(side!=sides[0]) g.covers=true;
+		if(g.covers&&sides.length!=2) return false;
+		g.lower=sides[0]; g.condition=d; g.rest=at(q.b); return true;
 	}
 	// The first strict guard that does not mention the innermost variable, at
 	// the top of a term or of a factor of it: its condition, and the term
@@ -16123,6 +16152,31 @@ final class Bindings{
 			auto inside=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
 			return guard(dropIndex(at(condition)),inside);
 		}
+		// A guard that fails towards one end of the line unless its last
+		// condition holds leaves the observation as the guard by that
+		// condition, after the terms of its bounds: where the condition holds
+		// and those terms exist the guard holds at every point, and otherwise
+		// it fails or is missing far enough towards that end, and the
+		// observation is missing. This needs nothing of the inner observation
+		// `inside`, which need not be the mask of those bounds. A bound and
+		// one on the other side fail together between their terms: there the
+		// condition is that no point is between them, the order of the terms,
+		// or the last one.
+		BoundTerm unguardReceding(BoundTerm t,out BoundTerm inside){
+			auto n=node(t); uint[] bodies; RecedingGuard g;
+			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1||!recedingGuard(bodies[0],g)) return BoundTerm.init;
+			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(g.rest));
+			inside=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
+			auto condition=dropIndex(at(g.condition));
+			if(g.covers){
+				auto zero=arena.real_(0),truth=arena.boolean(true),first=dropIndex(at(g.terms[0])),second=dropIndex(at(g.terms[1]));
+				auto order=primitive(g.strict[0]&&g.strict[1]?arena.lt(zero,zero):arena.le(zero,zero),g.lower?[first,second]:[second,first]);
+				condition=primitive(arena.or_(truth,truth),[order,condition]);
+			}
+			auto result=guard(condition,inside);
+			foreach_reverse(term;g.terms) result=sequence(dropIndex(at(term)),result);
+			return result;
+		}
 		// An observation that has a closed form, also after steps that leave
 		// an observation inside a larger term: such a step is taken only if
 		// what it leaves can be observed. Defined after those steps, below.
@@ -20367,6 +20421,13 @@ final class Bindings{
 					turned.existingAt=cast(uint)scalarDomains.length; scalarDomains~=turned.existing;
 					next=moved; rule=BindingRule.distributionMassMoved; extra=cast(uint)integrals.length; integrals~=turned;
 				}
+			}
+			// Last, out of a guard that fails towards one end, where what is
+			// under it can be observed. A guard that is the domain of what is
+			// under it has left before, with that weight observed as it is.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				BoundTerm under; auto receding=unguardReceding(at(result.output),under);
+				if(receding!=BoundTerm.init&&observable(under,0)){ next=receding; rule=BindingRule.distributionMassReceding; }
 			}
 			if(current.op==BoundOp.distributionMass&&nodes[current.a].op==BoundOp.distributionDirac){
 				next=sequence(at(nodes[current.a].a),scalar(ctx,arena.real_(1))); rule=BindingRule.distributionMassDirac;
@@ -30483,6 +30544,23 @@ final class Bindings{
 					auto body=nodes[nodes[n.a].a].a;uint condition;BoundTerm rest;
 					enforce(originGuard(body,condition,rest),"missing guard that can fail at the origin only");
 					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_guard_origin ("~name(dropIndex(at(condition)).id)~".eval ξ ρ) (w := "~fn(body)~") (m := "~fn(rest.id)~") (fun _ => rfl); h)"; break;
+				}
+				case BindingRule.distributionMassReceding:{
+					string fn(uint id){return "(fun x : ℝ => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";
+		}
+					string outside(uint id){return "("~name(dropIndex(at(id)).id)~".eval ξ ρ)";}
+					auto body=nodes[nodes[n.a].a].a;RecedingGuard g;
+					enforce(recedingGuard(body,g),"missing guard that fails towards one end");
+					string flag(bool b){return b?"true":"false";}
+					if(g.covers){
+						proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_guard_covers "~flag(g.lower)~" "~flag(g.strict[0])~" "~flag(g.strict[1])~" "~
+							outside(g.terms[0])~" "~outside(g.terms[1])~" "~outside(g.condition)~" (w := "~fn(body)~") (m := "~fn(g.rest.id)~") (fun _ => rfl); h)"; break;
+					}
+					enum src="Distribution.StepSource.Recedes.";
+					auto chain="("~src~"last "~flag(g.strict[$-1])~" "~outside(g.terms[$-1])~")";
+					foreach_reverse(k;0..g.terms.length-1) chain="("~src~"cons "~flag(g.strict[k])~" "~outside(g.terms[k])~" "~chain~")";
+					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_guard_recedes (lower := "~flag(g.lower)~") (d := "~outside(g.condition)~") "~chain~
+						" (w := "~fn(body)~") (m := "~fn(g.rest.id)~") (fun _ => rfl); h)"; break;
 				}
 				case BindingRule.lambdaOpened:{
 					// The two bodies are the terms of the reduction inside with
