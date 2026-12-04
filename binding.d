@@ -1005,7 +1005,12 @@ final class Bindings{
 		}
 		return false;
 	}
-	private bool settledNode(uint x){ return nodes[x].op!=BoundOp.primitive&&nodes[x].op!=BoundOp.variable&&!containsFixed(x); }
+	private bool settledNode(uint x){
+		// A variable of a scalar is opened where it is read, and is defined
+		// there; one of a tuple or a vector, as the state of a loop, is not.
+		Sort sort; auto q=nodes[x];
+		return q.op!=BoundOp.primitive&&!(q.op==BoundOp.variable&&pool.scalarSort(types[q.type],sort))&&!containsFixed(x);
+	}
 	// An operation one of whose operands is a constant under a guard by the
 	// definedness of a node that the other operand is strict in, where the
 	// operation is strict in that other operand: undefined where the node is,
@@ -2973,6 +2978,21 @@ final class Bindings{
 		if(zeroBaseTest(test)) return true;
 		auto q=nodes[test]; if(!primitiveOp(test,Op.builtin)||arena.view(arena.at(q.data)).value!=Builtin.ltN) return false;
 		return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==0&&nodes[q.b].op==BoundOp.scalar&&arena.isNumber(arena.at(nodes[q.b].data));
+	}
+	// A recursion that the rows of another one run without calling it, as an
+	// inner loop: an application of a recursion in the scope of the rows that
+	// does not read the outer recursion, the first one found.
+	private uint innerRecursion(uint body){
+		auto home=nodes[body].context; Table!(uint,bool) seen;
+		uint find(uint x){
+			if(seen.get(x,false)) return uint.max; seen.set(x,true);
+			auto q=nodes[x]; if(q.context!=home) return uint.max;
+			if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.fixed&&!depends(at(x),1)) return x;
+			if(q.op==BoundOp.lambda||q.op==BoundOp.fixed||q.op==BoundOp.set) return uint.max;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=find(c); if(r!=uint.max) return r; }
+			return uint.max;
+		}
+		return find(body);
 	}
 	// The body `[0<n]·S+[¬(0<n)]·B` of a recursion as `[n=0]·B+[¬(n=0)]·S`,
 	// and so `[n<1]·B+[¬(n<1)]·S`. Rows that come step first under the base
@@ -13343,6 +13363,31 @@ final class Bindings{
 			return trial.output.id;
 		}
 		bool matchesForward(BoundTerm test,BoundTerm wanted){ return tryForward(test)==wanted.id; }
+		// The term with a node of its own scope replaced, and with a proof of
+		// the node ≡ the replacement, that proof lifted by congruence to the
+		// term: a proof of the term ≡ the result.
+		BoundTerm replacedWithin(uint root,uint target,BoundTerm replacement,uint proof,out uint lifted){
+			auto home=nodes[root].context; Table!(uint,uint) memo,proofMemo;
+			uint walk(uint x,out uint p){
+				p=uint.max;
+				if(x==target){ p=proof; return replacement.id; }
+				auto old=memo.get(x,uint.max); if(old!=uint.max){ p=proofMemo.get(x,uint.max); return old; }
+				auto q=nodes[x]; uint result=x;
+				if(q.context==home&&q.op!=BoundOp.lambda&&q.op!=BoundOp.fixed&&q.op!=BoundOp.set){
+					BoundTerm[] children; uint[] parts; bool changed;
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint cp; auto r=walk(c,cp); changed|=r!=c; children~=at(r); parts~=cp==uint.max?uint.max:cp; }
+					if(changed){
+						result=rebuild(at(x),context(at(x)),children).id;
+						if(proof!=uint.max){
+							uint part(size_t i){ return i>=parts.length?uint.max:parts[i]!=uint.max?parts[i]:emit(BindingRule.refl,children[i].id,children[i].id); }
+							p=emit(BindingRule.congr,x,result,part(0),part(1),part(2));
+						}
+					}
+				}
+				memo.set(x,result); proofMemo.set(x,p); return result;
+			}
+			uint p; auto r=walk(root,p); lifted=p; return at(r);
+		}
 		// A climb at a state whose counter is a literal k and whose accumulator
 		// is a scalar: the recursion on one index from k, which reads the
 		// counter as k+j, is solved where the one from any counter is not, as
@@ -13463,6 +13508,9 @@ final class Bindings{
 		// The recursions whose base test is read as `n = 0` where they are
 		// then solved, or uint.max.
 		Table!(uint,uint) zeroTests;
+		// The recursions whose rows run another recursion, with that one
+		// solved where both then are, or uint.max.
+		Table!(uint,uint) innerSolved;
 		// The same for tail recursions on a counter that are solved at their
 		// argument, by the application, or uint.max.
 		Table!(uint,uint) zeroApplied;
@@ -21498,6 +21546,38 @@ final class Bindings{
 					auto checked=checkForward(substituteArgument(at(node(fn).a),nowhere),nowhere,depth);
 					if(checked.output!=uint.max){
 						auto next=nowhere,proof=emit(BindingRule.fixedNowhere,fn.id,next.id,checked.proof);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
+				// Rows that run another recursion that does not call this one, as
+				// a loop whose step runs an inner loop, read that recursion solved.
+				// Solve it first only where this one is then solved.
+				if(!unit){
+					auto known=innerSolved.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						known=uint.max;
+						auto lam=at(node(fn).a),inner=innerRecursion(node(lam).a);
+						auto folded=inner!=uint.max?tryForward(at(inner)):uint.max;
+						if(folded!=uint.max&&folded!=inner&&!containsFixed(folded)){
+							uint none_; auto body2=replacedWithin(node(lam).a,inner,at(folded),uint.max,none_);
+							auto rewritten=inheritHint(fn,functionFixed(inheritHint(lam,lambda(body2)),false));
+							auto trial=tryForward(rewritten);
+							if(trial!=uint.max&&!containsFixed(trial)) known=rewritten.id;
+						}
+						innerSolved.set(fn.id,known);
+					}
+					auto lam=at(node(fn).a),inner=known!=uint.max?innerRecursion(node(lam).a):uint.max;
+					auto folded=inner!=uint.max?visit(at(inner),depth+1):Result(uint.max,uint.max);
+					if(folded.output!=uint.max&&folded.output!=inner){
+						uint lifted; auto body2=replacedWithin(node(lam).a,inner,at(folded.output),folded.proof,lifted);
+						auto lam2=inheritHint(lam,lambda(body2)),next=inheritHint(fn,functionFixed(lam2,false));
+						auto inside=emit(BindingRule.congr,lam.id,lam2.id,lifted);
+						auto proof=emit(BindingRule.congr,fn.id,next.id,inside);
 						if(n.op==BoundOp.apply){
 							next=apply(next,at(n.b));
 							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));

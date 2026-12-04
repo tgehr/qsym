@@ -190,6 +190,8 @@ private Case[] cases(){
 		Case("AscendingParameter","λ(m:ℕ).λ(c:ℝ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,c*get(p,1))))((0,1))","λ(m:ℕ). λ(c:ℝ). [m≠0]·([m≤1]·c+[2≤m]·(c·c^(m sub 1)))+[m=0]"),
 		Case("AscendingFactorial","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m≠0]·(m·tgamma(m))+[m=0]"),
 		Case("AscendingFactorialNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·floorN(m·tgamma(m))"),
+		Case("NestedAscending","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)+(μ(g:ℕ×ℝ→ℝ).λ(q:ℕ×ℝ).if get(q,0)≥get(p,0) then get(q,1) else g((get(q,0)+1,get(q,1)+1)))((0,0)))))((0,0))","λ(n:ℕ). (n·(1/2·n-1/2):ℝ)"),
+		Case("NestedDescending","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+(μ(g:ℕ×ℝ→ℝ).λ(q:ℕ×ℝ).if get(q,0)=0 then get(q,1) else g((get(q,0) sub 1,get(q,1)+1)))((get(p,0),0)))))((n,0))","λ(n:ℕ). (n·(1/2·n+1/2):ℝ)"),
 		Case("AscendingAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥4 then get(p,1) else f((get(p,0)+1,get(p,1)*2+get(p,0))))((0,1))","27"),
 		// A countdown whose update reads the counter and is affine in the
 		// accumulator, U = α(c)·a+β(c), is the base row at counter zero and the
