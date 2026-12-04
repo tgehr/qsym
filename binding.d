@@ -17575,8 +17575,10 @@ final class Bindings{
 		// variable, `slope` times it, and of terms that do not mention it,
 		// in any order. `rest` has those terms. The variable itself plus a
 		// number is not such an argument: the values around a number are
-		// observed as they stand.
-		bool movedArgument(uint id,ref uint[] rest,out Rational slope){
+		// observed as they stand. With `numbers` it is one: a power with a
+		// real exponent is observed around a number only where it stands
+		// without the axis beside it and above bounds that are numbers.
+		bool movedArgument(uint id,ref uint[] rest,out Rational slope,bool numbers=false){
 			bool axis; uint[] stack=[id];
 			while(stack.length){
 				auto i=stack[$-1]; stack.length=stack.length-1; auto q=nodes[i];
@@ -17593,16 +17595,18 @@ final class Bindings{
 			}
 			if(!axis) return false;
 			if(!(slope==Rational(1))) return true;
+			if(numbers) return rest.length!=0;
 			foreach(r;rest){ Rational number; if(!closedValue(r,number)) return true; }
 			return false;
 		}
-		// The logarithm, the root or the inverse of such an argument, or the
-		// inverse of a power of it, somewhere in a weight: decided without
-		// building anything.
-		bool movedLeaf(uint id,out uint argument,uint depth=0){
+		// The logarithm, the root or the inverse of such an argument, the
+		// inverse of a power of it, or a power of it with a real exponent,
+		// somewhere in a weight: decided without building anything.
+		// `numbers` says that the argument may be the axis plus a number.
+		bool movedLeaf(uint id,out uint argument,out bool numbers,uint depth=0){
 			if(depth>64||!depends(at(id),0)) return false;
 			auto q=nodes[id];
-			if(q.op==BoundOp.guard) return movedLeaf(q.a,argument,depth+1)||movedLeaf(q.b,argument,depth+1);
+			if(q.op==BoundOp.guard) return movedLeaf(q.a,argument,numbers,depth+1)||movedLeaf(q.b,argument,numbers,depth+1);
 			if(q.op!=BoundOp.primitive) return false;
 			auto op=arena.view(arena.at(q.data));
 			if(op.op==Op.builtin&&(op.value==Builtin.logR||op.value==Builtin.sqrtR)||op.op==Op.inv){
@@ -17610,13 +17614,17 @@ final class Bindings{
 				if(op.op==Op.inv&&nodes[inside].op==BoundOp.primitive&&arena.view(arena.at(nodes[inside].data)).op==Op.pow) inside=nodes[inside].a;
 				uint[] rest; Rational slope; if(movedArgument(inside,rest,slope)){ argument=inside; return true; }
 			}
-			if(q.a!=uint.max&&movedLeaf(q.a,argument,depth+1)) return true;
-			return q.b!=uint.max&&movedLeaf(q.b,argument,depth+1);
+			// A power with an exponent that does not mention the axis.
+			if(op.op==Op.builtin&&op.value==Builtin.powerR&&!depends(at(q.b),0)){
+				uint[] rest; Rational slope; if(movedArgument(q.a,rest,slope,true)){ argument=q.a; numbers=true; return true; }
+			}
+			if(q.a!=uint.max&&movedLeaf(q.a,argument,numbers,depth+1)) return true;
+			return q.b!=uint.max&&movedLeaf(q.b,argument,numbers,depth+1);
 		}
-		// A weight with the logarithm, the root or the inverse of `a - x`
-		// or of `x + a` for a term `a` that does not mention the axis and is
-		// defined: at the axis reflected at `a`, or moved by it, that is
-		// the logarithm, the root or the inverse of the axis. `x ↦ a - x`
+		// A weight with the logarithm, the root, the inverse or a real
+		// power of `a - x` or of `x + a` for a term `a` that does not
+		// mention the axis and is defined: at the axis reflected at `a`, or
+		// moved by it, that is such a value of the axis. `x ↦ a - x`
 		// and `x ↦ x + a` map the Lebesgue measure to itself, so the mass
 		// is that of the weight at `a - y`, or at `y - a`, for every
 		// definedness pattern of the weight. With another slope,
@@ -17634,8 +17642,8 @@ final class Bindings{
 		BoundTerm moveMass(BoundTerm t,out IntegralSolution turned,uint level=0){
 			auto n=node(t); uint[] bodies;
 			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
-			auto whole=bodies[0]; uint argument,other; uint[] rest; Rational slope;
-			if(!movedLeaf(whole,argument)||!movedArgument(argument,rest,slope)) return BoundTerm.init;
+			auto whole=bodies[0]; uint argument,other; uint[] rest; Rational slope; bool numbers,others;
+			if(!movedLeaf(whole,argument,numbers)||!movedArgument(argument,rest,slope,numbers)) return BoundTerm.init;
 			bool reflected=slope==Rational(-1),scaled=!reflected&&!(slope==Rational(1));
 			// Asked again for each sum that the mass is a summand of.
 			auto known=movedAt.get(t.id,uint.max);
@@ -17665,7 +17673,7 @@ final class Bindings{
 			if(scaled) image=nodes[image.id].op==BoundOp.guard?guard(at(nodes[image.id].a),primitive(mulOp,[front,at(nodes[image.id].b)])):primitive(mulOp,[front,image]);
 			auto weight=inheritHint(at(nodes[n.a].a),lambda(image)),settled=weight;
 			foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
-			if(nodes[settled.id].op!=BoundOp.lambda||movedLeaf(nodes[settled.id].a,other)) return BoundTerm.init;
+			if(nodes[settled.id].op!=BoundOp.lambda||movedLeaf(nodes[settled.id].a,other,others)) return BoundTerm.init;
 			BoundTerm mass(BoundTerm w){ return distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[w,distribution(around,BoundOp.distributionLebesgue)])]); }
 			// The weight under the guard of its domain and the one without
 			// are moved one after the other, and the simplifier puts the

@@ -2753,7 +2753,7 @@ private Case[] cases(){
 	Case("AxisPowerAboveTerm","∫dx [l≤x]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerAboveCompeting","∫dx [1≤x]·[l≤x]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerAboveZero","∫dx [0<x]·x^a·λ[x]","ℝ"),
-	Case("AxisPowerAboveShift","∫dx [1≤x]·(x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerAboveShift","∫dx [1≤x]·(x+1)^a·λ[x]","ℝ","guard(a<-1,-(a+1)⁻¹·2^(a+1))"),
 	Case("AxisPowerAboveTwo","∫dx [1≤x]·(x^a+x^b)·λ[x]","ℝ"),
 	Case("AxisPowerAbovePieces","∫dx ([1≤x]·x^a+[2≤x]·x^b)·λ[x]","ℝ"),
 	Case("AxisPowerBelow","∫dx [x≤2]·x^a·λ[x]","ℝ"),
@@ -2771,12 +2771,40 @@ private Case[] cases(){
 	Case("AxisPowerShiftFunction","λ(a:ℝ).∫dx [0≤x≤1]·(x+1)^a·λ[x]","ℝ→ℝ","λ(a:ℝ). [a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
 	Case("AxisPowerShiftSum","∫dx [0≤x≤1]·((x+1)^a+x)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)+1/2"),
 	Case("AxisPowerShiftTwo","∫dx [0≤x≤1]·((x+1)^a+(x+2)^b)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[b≠-1]·((-2^(b+1)+3^(b+1))·(b+1)⁻¹)+[a=-1]·log(2)+[b=-1]·(-log(2)+log(3))"),
-	Case("AxisPowerShiftPolynomial","∫dx [0≤x≤1]·x·(x+1)^a·λ[x]","ℝ"),
-	Case("AxisPowerShiftPole","∫dx [2<x≤3]·(x-2)^a·λ[x]","ℝ"),
+	Case("AxisPowerShiftPolynomial","∫dx [0≤x≤1]·x·(x+1)^a·λ[x]","ℝ","[a≠-1]·(-(2^(a+1)-1)·(a+1)⁻¹)+[a≠-2]·((2^(a+2)-1)·(a+2)⁻¹)+[a=-1]·-log(2)+[a=-2]·log(2)"),
+	Case("AxisPowerShiftPole","∫dx [2<x≤3]·(x-2)^a·λ[x]","ℝ","guard(-1<a,(a+1)⁻¹)"),
 	Case("AxisPowerShiftAcross","∫dx [0≤x≤3]·(x-2)^a·λ[x]","ℝ"),
-	Case("AxisPowerShiftScaled","∫dx [0≤x≤1]·(2·x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerShiftScaled","∫dx [0≤x≤1]·(2·x+1)^a·λ[x]","ℝ","[a≠-1]·((3^(a+1)-1)·(a+1)⁻¹·(1/2))+[a=-1]·(1/2·log(3))"),
 	Case("AxisPowerShiftTerm","∫dx [0≤x≤1]·(x+b)^a·λ[x]","ℝ"),
 	Case("AxisPowerShiftMixed","∫dx [1≤x≤2]·x^a·(x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerMoved","∫dx [0≤x≤1]·(1-x)^a·λ[x]","ℝ","guard(0≤a,(a+1)⁻¹)"),
+	Case("AxisPowerMovedStrict","∫dx [0≤x<1]·(1-x)^a·λ[x]","ℝ","guard(-1<a,(a+1)⁻¹)"),
+	Case("AxisPowerMovedAxis","∫dx [0≤x≤1]·x·(1-x)^a·λ[x]","ℝ","guard(0≤a,(guard(0≤a,(a+1)⁻¹))+(guard(0≤a,-(a+2)⁻¹)))"),
+	Case("AxisPowerMovedSquare","∫dx [0≤x≤1]·x^2·(1-x)^a·λ[x]","ℝ","guard(0≤a,(guard(0≤a,(a+1)⁻¹))+(guard(0≤a,(a+3)⁻¹))+(guard(0≤a,-2·(a+2)⁻¹)))"),
+	Case("AxisPowerMovedScale","∫dx [0≤x≤1]·c·(1-x)^a·λ[x]","ℝ","guard(0≤a,c·(a+1)⁻¹)"),
+	Case("AxisPowerMovedRoot","∫dx [0≤x≤1]·(1-x)^a·sqrt(1-x)·λ[x]","ℝ","guard(0≤a,(a+3/2)⁻¹)"),
+	Case("AxisPowerMovedFunction","λ(a:ℝ).∫dx [0≤x≤1]·(1-x)^a·λ[x]","ℝ→ℝ","λ(a:{a:ℝ | 0≤a}). (a+1)⁻¹"),
+	Case("AxisPowerMovedNegative","∫dx [-2≤x≤-1]·(-x)^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerMovedSlope","∫dx [0≤x≤1]·(2·x+1)^(1/3)·λ[x]","ℝ","3/8·3^(4/3)-3/8"),
+	Case("AxisPowerMovedSlopeHalf","∫dx [0≤x≤1]·(1-x/2)^a·λ[x]","ℝ","[a≠-1]·(2·(-(1/2)^(a+1)+1)·(a+1)⁻¹)+[a=-1]·(2·log(2))"),
+	Case("AxisPowerMovedSlopeDown","∫dx [0≤x≤1]·(3-2·x)^a·λ[x]","ℝ","[a≠-1]·((3^(a+1)-1)·(a+1)⁻¹·(1/2))+[a=-1]·(1/2·log(3))"),
+	Case("AxisPowerMovedSlopeInverse","∫dx [0≤x≤1]·1/(2·x+1)^a·λ[x]","ℝ","[a≠1]·((3^(-a+1)-1)·(-a+1)⁻¹·(1/2))+[a=1]·(1/2·log(3))"),
+	Case("AxisPowerMovedTerm","∫dx [1-b≤x≤2-b]·(x+b)^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerMovedPolynomial","∫dx [0≤x≤1]·x^2·(x+1)^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a≠-2]·(-2·(2^(a+2)-1)·(a+2)⁻¹)+[a≠-3]·((2^(a+3)-1)·(a+3)⁻¹)+[a=-1]·log(2)+[a=-2]·(-2·log(2))+[a=-3]·log(2)"),
+	Case("AxisPowerMovedBeside","∫dx [0≤x≤1]·(x+2)·(x+1)^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a≠-2]·((2^(a+2)-1)·(a+2)⁻¹)+[a=-1]·log(2)+[a=-2]·log(2)"),
+	Case("AxisPowerMovedBound","∫dx [0≤x≤u]·x·(x+1)^a·λ[x]","ℝ","[0≤u]·([a≠-1]·(-((u+1)^(a+1)-1)·(a+1)⁻¹)+[a≠-2]·(((u+1)^(a+2)-1)·(a+2)⁻¹)+[a=-1]·-log(u+1)+[a=-2]·log(u+1))"),
+	Case("AxisPowerMovedCube","∫dx [0≤x≤1]·x/(x+1)^(1/3)·λ[x]","ℝ","-3/2·2^(2/3)+3/5·2^(5/3)+9/10"),
+	Case("AxisPowerMovedPole","∫dx [-1≤x≤0]·(x+1)^a·λ[x]","ℝ","guard(0≤a,(a+1)⁻¹)"),
+	Case("AxisPowerMovedTwo","∫dx [0≤x≤1]·((x+1)^a+(1-x)^b)·λ[x]","ℝ","(guard(0≤b,(b+1)⁻¹))+[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerMovedAbove","∫dx [1≤x]·(x+1)^(-3/2)·λ[x]","ℝ","sqrt(2)"),
+	Case("AxisPowerMovedAboveSlope","∫dx [0≤x]·(2·x+1)^(-3/2)·λ[x]","ℝ","1"),
+	Case("AxisPowerMovedAboveAxis","∫dx [0≤x]·x·(x+1)^(-7/2)·λ[x]","ℝ","4/15"),
+	Case("AxisPowerMovedBelow","∫dx [x≤0]·(1-x)^a·λ[x]","ℝ","guard(a<-1,-(a+1)⁻¹)"),
+	Case("AxisPowerMovedBelowNegative","∫dx [x≤-1]·(-x)^a·λ[x]","ℝ","guard(a<-1,-(a+1)⁻¹)"),
+	Case("AxisPowerMovedBeta","∫dx [0≤x≤1]·x^b·(1-x)^a·λ[x]","ℝ"),
+	Case("AxisPowerMovedExponential","∫dx [0≤x≤1]·(1-x)^a·exp(-x)·λ[x]","ℝ"),
+	Case("AxisPowerMovedSymbolicSlope","∫dx [0≤x≤1]·(c·x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerMovedLogarithm","∫dx [0≤x≤1]·(x+1)^a·log(x+1)·λ[x]","ℝ"),
 	Case("AxisPowerLogarithm","∫dx [1≤x≤2]·x^a·log(x)·λ[x]","ℝ"),
 	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ"),
 	Case("AxisPowerSelf","∫dx [1≤x≤2]·x^x·λ[x]","ℝ"),
@@ -8348,27 +8376,60 @@ private void run(string directory){
 		if(c.name=="MaskedRestParabola"||c.name=="MaskedRestExp"||c.name=="MaskedRestReordered"||
 			c.name=="MaskedRestClosedPole"||c.name=="MaskedRestWeightedEndpoint")
 			enforce(certificate.indexOf("Value.mask_add")>=0,c.name~" pointwise mask of a sum");
-		if(c.name.indexOf("AxisPower")==0){
+		// A power of a multiple of the axis plus a term: at the axis moved to
+		// the pole, reflected there for the slope minus one and scaled for
+		// another slope, it is a power of the axis itself. The step is the
+		// one that moves a logarithm or a root, and it is taken where the
+		// weight at the new axis has its value by the steps checked below.
+		bool movedPower=c.name.indexOf("AxisPowerMoved")==0||c.name=="AxisPowerShiftPolynomial"||c.name=="AxisPowerShiftPole"||
+			c.name=="AxisPowerShiftScaled"||c.name=="AxisPowerAboveShift";
+		if(movedPower){
+			enum src="Distribution.StepSource.";
+			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisPower"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
+			bool step(string rule){ return certificate.indexOf("."~rule~" ")>=0; }
+			// Left as they are: powers around two poles, a factor beside the
+			// power that is no power, and a slope that is a term.
+			bool retained=among("MovedBeta","MovedExponential","MovedSymbolicSlope","MovedLogarithm");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			bool reflected=among("Moved","MovedStrict","MovedAxis","MovedSquare","MovedScale","MovedRoot","MovedFunction","MovedNegative","MovedTwo","MovedBelow","MovedBelowNegative");
+			bool scaled=among("ShiftScaled","MovedSlope","MovedSlopeHalf","MovedSlopeDown","MovedSlopeInverse","MovedAboveSlope");
+			enforce(step("massReflected")==reflected,c.name~" axis reflected");
+			enforce(step("massScaled")==scaled,c.name~" axis scaled");
+			enforce(step("massShifted")==(!retained&&!reflected&&!scaled),c.name~" axis moved");
+			// The weight at the new axis: between bounds above zero, from
+			// zero on, or above a single bound; a product with the axis as the
+			// sum of its summands.
+			enforce(has("power_between ")==among("ShiftScaled","MovedNegative","MovedSlope","MovedSlopeHalf","MovedSlopeDown","MovedSlopeInverse","MovedTerm"),c.name~" between bounds");
+			enforce(has("power_piece ")==among("ShiftPolynomial","MovedPolynomial","MovedBeside","MovedBound","MovedCube","MovedTwo"),c.name~" summands between bounds");
+			enforce(has("power_from_zero ")==among("Moved","MovedScale","MovedRoot","MovedFunction","MovedPole","MovedTwo"),c.name~" from zero on");
+			enforce(has("power_zero_piece ")==among("MovedAxis","MovedSquare"),c.name~" summands from zero on");
+			enforce(has("power_above_zero ")==among("ShiftPole","MovedStrict"),c.name~" above zero");
+			enforce(has("power_above_steady ")==among("AboveShift","MovedAbove","MovedAboveSlope","MovedAboveAxis","MovedBelow","MovedBelowNegative"),c.name~" above a bound");
+			// A summand around a number that stands alone is observed as it
+			// stands.
+			enforce(has("shift_piece ")==among("MovedBeside","MovedTwo"),c.name~" summand as it stands");
+		}
+		if(c.name.indexOf("AxisPower")==0&&!movedPower){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisPower"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
 			// Left as they are: a lower bound that is negative or a term, also
 			// where another bound says that it is positive; a single
 			// bound; a factor that is no power of the axis; a power of a
-			// number, and of the axis to the axis. Around a pole: the axis
-			// itself in front, a lower bound at the pole or below it, a
-			// multiple of the axis or a term beside it under the power, and
-			// powers around two poles.
+			// number, and of the axis to the axis. Around a pole: bounds on
+			// both sides of it, a term beside the axis under the power above
+			// bounds that are numbers, and powers around two poles.
 			// From zero on: a factor that may be zero beside a strict bound, an
 			// inverse or two powers with exponents that are terms at a bound
 			// that is not strict, and a factor that may be missing.
 			// Above a single bound: a factor that may be zero, a bound that is
-			// a term or zero, a pole, two summands that both may diverge, and
-			// the axis below a bound.
+			// a term or zero, two summands that both may diverge, and the
+			// axis below a bound.
 			bool retained=among("Negative","Lower","Competing","Exponential","Logarithm","Base","Self",
-				"ShiftPolynomial","ShiftPole","ShiftAcross","ShiftScaled","ShiftTerm","ShiftMixed",
+				"ShiftAcross","ShiftTerm","ShiftMixed",
 				"ZeroStrictScale","ZeroInverse","ZeroProduct","ZeroDomain",
-				"AboveScale","AboveScaleRight","AbovePareto","AboveTerm","AboveCompeting","AboveZero","AboveShift","AboveTwo","AbovePieces","Below");
+				"AboveScale","AboveScaleRight","AbovePareto","AboveTerm","AboveCompeting","AboveZero","AboveTwo","AbovePieces","Below");
 			// The summands of a sum add, each by its structure.
 			bool added=among("Sum","Difference","Pieces","BesideRoot","Wide","ShiftSum","ShiftTwo");
 			// From a lower bound that is zero on: under the guard that the
