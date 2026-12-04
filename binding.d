@@ -15042,13 +15042,16 @@ final class Bindings{
 			// the axis. There it is integrable whatever the curvature is: with
 			// the error function where the curvature is negative, with `erfi`
 			// where it is positive, and where it is zero the exponent is
-			// linear, a value of its own. A term where that value is one.
+			// linear, a value of its own. A term where that value is one. A
+			// curvature that is a positive number is taken as well: beside a
+			// linear coefficient that is a term no other reader has it, and
+			// the simplifier decides the masks of a number.
 			bool symbolicCurvatureBetween(uint id,ref IntervalTerm r){
 				if(d.half||d.unit!=uint.max||solution.from.length!=1) return false;
 				BellParts found;
 				if(!bellParts(id,found,false)||!found.exponent||found.symbolic) return false;
 				auto p=found.p,c=found.c; while(p.length&&p[$-1].zero) p.length=p.length-1;
-				if(!p.length||p.length>17||!c[2].present||c[2].closed) return false;
+				if(!p.length||p.length>17||!c[2].present||c[2].closed&&!(Rational(0)<c[2].value)) return false;
 				if(p.length>1){
 					if(!curvatureTables(p,r.bell.rows,r.bell.tables)) return false;
 					r.half=Rational(1)/Rational(2);

@@ -2275,6 +2275,9 @@ private Case[] cases(){
 	Case("BetweenCurvatureRoot","∫dx [0≤x≤1]·exp(-sqrt(2)·x^2)·λ[x]","ℝ","1/4·sqrt(2·sqrt(2)·π)·erf(sqrt(sqrt(2)))"),
 	Case("BetweenCurvatureProduct","∫dx [0≤x≤1]·exp(a·b·x^2+x/b)·λ[x]","ℝ","[a=0∨b=0]·(b·exp(b⁻¹)-b)+[0<a·b]·((erfi((1+a⁻¹·(b^2)⁻¹·(1/2))·sqrt(a·b))-erfi(a⁻¹·(b^2)⁻¹·(1/2)·sqrt(a·b)))·(1/2)·sqrt(a⁻¹·b⁻¹·π)·exp(-a⁻¹·(b^3)⁻¹·(1/4)))+[a·b<0]·((erf((1+a⁻¹·(b^2)⁻¹·(1/2))·sqrt(-a·b))-erf(a⁻¹·(b^2)⁻¹·(1/2)·sqrt(-a·b)))·(1/2)·sqrt(-a⁻¹·b⁻¹·π)·exp(-a⁻¹·(b^3)⁻¹·(1/4)))"),
 	Case("BetweenCurvatureDeviation","∫dx [a≤x≤b]·x·exp(-(x-m)^2/(2·s^2))/(s·sqrt(2·π))·λ[x]","ℝ","[a≤b]·(guard(s≠0,(m·(-erf((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))+erf((b-m)·(1/2)·sqrt(2·(s^2)⁻¹)))·(1/2)·abs(s)·sqrt(2·π)+s^2·exp(-(s^2)⁻¹·(1/2)·a^2+a·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2)-s^2·exp(-(s^2)⁻¹·(1/2)·b^2+b·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))·s⁻¹·sqrt(2·π)⁻¹))"),
+	Case("BetweenCurvatureNumber","∫dx [0≤x≤1]·exp(x^2+a·x)·λ[x]","ℝ","(erfi(a·(1/2)+1)-erfi(a·(1/2)))·(1/2)·sqrt(π)·exp(-1/4·a^2)"),
+	Case("BetweenCurvatureNumberScaled","∫dx [l≤x≤u]·c·exp(x^2/2+a·x+b)·λ[x]","ℝ","[l≤u]·(c·(-erfi((l+a)·(1/2)·sqrt(2))+erfi((u+a)·(1/2)·sqrt(2)))·(1/2)·sqrt(2·π)·exp(-1/2·a^2+b))"),
+	Case("BetweenCurvatureNumberPolynomial","∫dx [0≤x≤1]·x·exp(2·x^2+a·x)·λ[x]","ℝ","-a·(erfi((a·(1/4)+1)·sqrt(2))-erfi(a·(1/4)·sqrt(2)))·(1/16)·sqrt(2·π)·exp(-1/8·a^2)+1/4·exp(a+2)-1/4"),
 	Case("BetweenCurvatureDegree","∫dx [0≤x≤1]·x^17·exp(a·x^2)·λ[x]","ℝ"),
 	Case("BetweenCurvatureQuartic","∫dx [0≤x≤1]·exp(-a·x^4)·λ[x]","ℝ"),
 	Case("Curvature","∫dx exp(a*x^2)*λ[x]","ℝ","sqrt(-a⁻¹·π)"),
@@ -7265,24 +7268,26 @@ private void run(string directory){
 		// the mask of a curvature that is not zero. The simplifier decides
 		// the masks where the form of the curvature does: `-a²` has no
 		// `erfi`, `a²+1` nothing else, and a curvature that is a root or has
-		// one is a term like these. A polynomial of too high a degree and
-		// another exponent keep their integral.
+		// one is a term like these. So is a positive number beside a linear
+		// coefficient that is a term, which no other reader has: `x²+a·x`.
+		// A polynomial of too high a degree and another exponent keep their
+		// integral.
 		if(c.name.indexOf("BetweenCurvature")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="BetweenCurvature"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			bool retained=among("Degree","Quartic");
-			bool polynomial=among("Odd","Polynomial","Shifted","Cubic","Mean","Quintic","Coefficients","Deviation");
-			bool rate=among("Linear","Cubic","Normal","Mean","Product","Deviation");
+			bool polynomial=among("Odd","Polynomial","Shifted","Cubic","Mean","Quintic","Coefficients","Deviation","NumberPolynomial");
+			bool rate=among("Linear","Cubic","Normal","Mean","Product","Deviation","Number","NumberScaled","NumberPolynomial");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("StepSource.IntervalTerms.curvature ")==(!retained&&!polynomial||among("Coefficients")),c.name~" constant in front");
 			enforce(has("StepSource.IntervalTerms.curvaturePolynomial ")==polynomial,c.name~" polynomial in front");
 			// Without a linear coefficient only the first row of each table stands.
-			enforce(has("(fun h => Bool.noConfusion h)")==among("Shifted","Cubic","Mean","Deviation"),c.name~" linear coefficient");
+			enforce(has("(fun h => Bool.noConfusion h)")==among("Shifted","Cubic","Mean","Deviation","NumberPolynomial"),c.name~" linear coefficient");
 			enforce(has("StepSource.IntervalTerms.rate ")==rate,c.name~" without a curvature, a rate that is a term");
 			enforce((has("StepSource.IntervalTerms.pure ")||has("StepSource.IntervalTerms.scaled "))==(!retained&&!rate),c.name~" without a curvature, a polynomial");
 			// An odd polynomial without a linear coefficient has neither function.
 			enforce((text.indexOf("erfi(")>=0)==(!retained&&!among("Odd","Quintic","Square","Root","Deviation")),c.name~": "~text);
-			enforce((text.indexOf("erf(")>=0)==(!retained&&!among("Odd","Quintic","Growing")),c.name~": "~text);
+			enforce((text.indexOf("erf(")>=0)==(!retained&&!among("Odd","Quintic","Growing","Number","NumberScaled","NumberPolynomial")),c.name~": "~text);
 			if(among("Sum")) enforce(has("StepSource.IntervalTerms.add "),c.name~" beside a polynomial");
 			if(among("Pieces")) enforce(has("StepSource.Piece.add "),c.name~" beside another observation");
 			if(among("Normal","Mean","Inverse","Deviation")) enforce(has("StepSource.IntervalTerms.guard "),c.name~" domain");
