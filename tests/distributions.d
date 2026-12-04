@@ -892,7 +892,6 @@ private Case[] cases(){
 	Case("ErrorIntegralMomentSum","∫dx [0≤x≤1]·(x·erf(x)+x^2+exp(-x^2))·λ[x]","ℝ","1/2·sqrt(π)·erf(1)+1/4·erf(1)+1/3+sqrt(π)⁻¹·(1/2)·exp(-1)"),
 	Case("ErrorIntegralMomentGaussian","∫dx [x≤7/4]·[1≤x]·[x≠7/4]·(((-1/3·(1/2^(3/2))·(1/sqrt(π))+1/3·x·(1/2^(3/2))·(1/sqrt(π)))·(1/e^((-1+x)^2·1/2))+(1/2·sqrt(π)·erfc(-(-1/sqrt(2)+x·(1/sqrt(2)))))·1/6·(1/sqrt(π)))·(-1+x))·λ[x]","ℝ","sqrt(π)⁻¹·(1/32)·sqrt(2)·exp(-9/32)-7/384·erfc(-3/8·sqrt(2))+1/24+(2^(3/2))⁻¹·sqrt(π)⁻¹·(1/6)·sqrt(2·π)·erf(3/8·sqrt(2))-(2^(3/2))⁻¹·sqrt(π)⁻¹·(1/4)·exp(-9/32)"),
 	Case("ErrorIntegralMomentMeasures","∫dx [x≤3/4]·[x≠3/4]·[0≤x]·((1/2·sqrt(π)·erfc(-x/sqrt(2))·(1/2)·λ[x]+λ[x]·x·(1/2^(3/2))·exp(-1/2·x^2))·x)","ℝ","-(7/64·sqrt(2·π)·erfc(-3/8·sqrt(2))-1/4·sqrt(2·π)-3/8·exp(-9/32))·(1/4)·sqrt(2)+(1/2·sqrt(2·π)·erf(3/8·sqrt(2))-3/4·exp(-9/32))·(2^(3/2))⁻¹"),
-	Case("ErrorIntegralSquare","∫dx [0≤x≤1]·x^2·erfc(x)·λ[x]","ℝ"),
 	Case("ErrorGaussianInterval","∫dx [0≤x≤1]*erf(x)*exp(-x^2)*λ[x]","ℝ","1/4·erf(1)^2·sqrt(π)"),
 	Case("ErrorGaussianComplement","∫dx [0<x]*[x<1]*erfc(x)*exp(-x^2)*λ[x]","ℝ","-1/4·erfc(1)^2·sqrt(π)+1/4·sqrt(π)"),
 	Case("ErrorGaussianAbove","∫dx [0≤x]*erf(x)*exp(-x^2)*λ[x]","ℝ","1/4·sqrt(π)"),
@@ -918,6 +917,30 @@ private Case[] cases(){
 	Case("ErrorGaussianSymbolicSlope","∫dx [0≤x≤1]*erf(a*x)*exp(-a^2*x^2)*λ[x]","ℝ"),
 	Case("ErrorGaussianMoment","∫dx [0≤x≤1]*x*erf(x)*exp(-x^2)*λ[x]","ℝ"),
 	Case("ErrorGaussianBoth","∫dx erf(x)*erfc(x)*exp(-x^2)*λ[x]","ℝ"),
+	Case("ErrorParts","∫dx [0≤x≤1]·x^2·erf(x)·λ[x]","ℝ","1/3·erf(1)+sqrt(π)⁻¹·(2/3)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
+	Case("ErrorPartsComplement","∫dx [0≤x≤1]·x^2·erfc(x)·λ[x]","ℝ","1/3·erfc(1)-sqrt(π)⁻¹·(2/3)·exp(-1)+sqrt(π)⁻¹·(1/3)"),
+	Case("ErrorPartsBounds","∫dx [a≤x≤b]·x^2·erf(x)·λ[x]","ℝ","[a≤b]·(-1/3·a^3·erf(a)+1/3·b^3·erf(b)-2·(-(-1/6·a^2-1/6)·exp(-a^2)+(-1/6·b^2-1/6)·exp(-b^2))·sqrt(π)⁻¹)"),
+	Case("ErrorPartsAffine","∫dx [0≤x≤1]·x^3·erfc(2·x+1)·λ[x]","ℝ","-19/256·erf(1)+19/256·erf(3)+1/4·erfc(3)-sqrt(π)⁻¹·(11/128)·exp(-9)-sqrt(π)⁻¹·(7/128)·exp(-1)"),
+	Case("ErrorPartsRoot","∫dx [0≤x≤1]·x^2·erfc(-x/sqrt(2))·λ[x]","ℝ","sqrt(π)⁻¹·sqrt(2)·exp(-1/2)+1/3·erfc(-1/2·sqrt(2))-sqrt(π)⁻¹·(2/3)·sqrt(2)"),
+	Case("ErrorPartsOffset","∫dx [0≤x≤1]·x^2·erf(x+a)·λ[x]","ℝ","1/3·erf(a+1)-2·((-1/3·a^3-a·(1/2))·(-1/2·sqrt(π)·erf(a)+1/2·sqrt(π)·erf(a+1))-(-1/6·a^2-1/6)·exp(-a^2)+(-1/6·a^2+a·(1/6)-1/3)·exp(-a^2-2·a-1))·sqrt(π)⁻¹"),
+	Case("ErrorPartsScaled","∫dx [0≤x≤1]·c·x^2·erf((x-m)/sqrt(2))·λ[x]","ℝ","c·(-((1/3·m^3+m)·(-1/2·sqrt(2·π)·erf(-m·(1/2)·sqrt(2))+1/2·sqrt(2·π)·erf((-m+1)·(1/2)·sqrt(2)))-(-1/3·m^2-2/3)·exp(-1/2·m^2)+(-1/3·m^2-m·(1/3)-1)·exp(-1/2·m^2+m-1/2))·sqrt(π)⁻¹·sqrt(2)+1/3·erf((-m+1)·(1/2)·sqrt(2)))"),
+	Case("ErrorPartsPolynomial","∫dx [0≤x≤1]·(x^2+x)·erf(x)·λ[x]","ℝ","7/12·erf(1)+sqrt(π)⁻¹·(7/6)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
+	Case("ErrorPartsOrder","∫dx [0≤x≤1]·x·erf(x)·x·λ[x]","ℝ","1/3·erf(1)+sqrt(π)⁻¹·(2/3)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
+	Case("ErrorPartsQuartic","∫dx [-1≤x≤2]·x^4·erfc(3·x)·λ[x]","ℝ","1/5·erfc(-3)+32/5·erfc(6)+6·(-137/729·exp(-36)+101/7290·exp(-9))·sqrt(π)⁻¹"),
+	Case("ErrorPartsCoefficients","∫dx [0≤x≤1]·x·(a·x+b)·erfc(-x/sqrt(2))·λ[x]","ℝ","a·(sqrt(π)⁻¹·sqrt(2)·exp(-1/2)+1/3·erfc(-1/2·sqrt(2))-sqrt(π)⁻¹·(2/3)·sqrt(2))-(b·(sqrt(π)⁻¹·(1/4)·sqrt(2)·exp(-1/2)+1/2·erfc(-1/2·sqrt(2))-1/4)·sqrt(2)+b·(-1/2·sqrt(2)·erfc(-1/2·sqrt(2))-sqrt(π)⁻¹·exp(-1/2)))·sqrt(2)"),
+	Case("ErrorPartsSum","∫dx [0≤x≤1]·(x^2·erf(x)+exp(-x^2)+x)·λ[x]","ℝ","1/2·sqrt(π)·erf(1)+1/3·erf(1)+1/2+sqrt(π)⁻¹·(2/3)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
+	Case("ErrorPartsExpectation","∫dx [x<3/4]·[0≤x]·((1/2+1/6·x)·d·(1/2·sqrt(π)·erfc(-x/sqrt(2)))·x)·λ[x]","ℝ","d·(sqrt(π)⁻¹·(95/576)·sqrt(2)·exp(-9/32)-1/8·erf(3/8·sqrt(2))+21/256·erfc(-3/8·sqrt(2))-sqrt(π)⁻¹·(1/18)·sqrt(2))·sqrt(π)"),
+	Case("ErrorPartsSurds","∫dx [0≤x≤1]·x^2·erf(sqrt(2)·x+sqrt(3))·λ[x]","ℝ","-2·(1/24·sqrt(6)·exp(-2·sqrt(6)-5)-3/16·sqrt(3·π)·erf(sqrt(2)+sqrt(3))+3/16·sqrt(3·π)·erf(sqrt(3))+1/6·exp(-3)-1/4·exp(-2·sqrt(6)-5))·sqrt(π)⁻¹·sqrt(2)+1/3·erf(sqrt(2)+sqrt(3))"),
+	Case("ErrorPartsDegree","∫dx [0≤x≤1]·x^16·erf(x)·λ[x]","ℝ","1/17·erf(1)+sqrt(π)⁻¹·(109601/17)·exp(-1)-sqrt(π)⁻¹·(40320/17)"),
+	Case("ErrorPartsPieces","∫dx ([0≤x≤1]·x^2·erf(x)+[2≤x≤3]·x)·λ[x]","ℝ","1/3·erf(1)+5/2+sqrt(π)⁻¹·(2/3)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
+	Case("ErrorPartsFunction","λ(t:ℝ).∫dx [0≤x≤t]·x^2·erf(x)·λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(1/3·t^3·erf(t)-2·((-1/6·t^2-1/6)·exp(-t^2)+1/6)·sqrt(π)⁻¹)"),
+	Case("ErrorPartsNested","∫dy [0≤y≤1]·(∫dx [0≤x≤1]·x^2·erf(x+y)·λ[x])·λ[y]","ℝ","-17/24·erf(1)+47/48·erf(2)+sqrt(π)⁻¹·(5/12)·exp(-4)-sqrt(π)⁻¹·(5/12)·exp(-1)"),
+	Case("ErrorPartsSymbolicSlope","∫dx [0≤x≤1]·x^2·erf(a·x)·λ[x]","ℝ"),
+	Case("ErrorPartsHalfLine","∫dx [0≤x]·x^2·erfc(x)·λ[x]","ℝ"),
+	Case("ErrorPartsPower","∫dx [0≤x≤1]·x^2·erf(x)^2·λ[x]","ℝ"),
+	Case("ErrorPartsBoth","∫dx [0≤x≤1]·x^2·erf(x)·erfc(x)·λ[x]","ℝ"),
+	Case("ErrorPartsGaussian","∫dx [0≤x≤1]·x^2·erf(x)·exp(-x^2)·λ[x]","ℝ"),
+	Case("ErrorPartsLong","∫dx [0≤x≤1]·x^17·erf(x)·λ[x]","ℝ"),
 	Case("RepeatedIversonAdjacent","λ(p:𝔹).λ(h:ℕ→ℝ).[p]·([p]·h(0))","𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(h:ℕ→ℝ). [p]·h(0)"),
 	Case("RepeatedIversonBetween","λ(p:𝔹).λ(q:𝔹).λ(h:ℕ→ℝ).[p]·([q]·([p]·h(0)))","𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(h:ℕ→ℝ). [p]·([q]·h(0))"),
 	Case("RepeatedIversonThreeGuards","λ(p:𝔹).λ(q:𝔹).λ(r:𝔹).λ(h:ℕ→ℝ).[p]·([q]·([r]·([p]·h(0))))","𝔹→𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(r:𝔹). λ(h:ℕ→ℝ). [p]·([q]·([r]·h(0)))"),
@@ -7089,13 +7112,12 @@ private void run(string directory){
 		// antiderivatives of their antiderivatives; the coefficients of the
 		// factor and of the phase are terms there, and factors that do not
 		// mention the axis may stand around the function, `(x-1)·(erfc(φ)·c)`,
-		// as the simplifier leaves them. A factor of a higher degree, a
-		// single bound, a phase that is not affine and an absolute value are
-		// left.
+		// as the simplifier leaves them. A single bound, a phase that is not
+		// affine and an absolute value are left.
 		if(c.name.indexOf("ErrorIntegral")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="ErrorIntegral"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool residual=among("Square","HalfLine","Nonlinear","Absolute");
+			bool residual=among("HalfLine","Nonlinear","Absolute");
 			// Multiplied out, `(x-1)·erfc(φ)` has the function by itself as well.
 			bool parameters=among("Root","Frequency","Gaussian","Three","Strict","MomentGaussian");
 			bool moment=c.name.indexOf("ErrorIntegralMoment")==0;
@@ -7152,6 +7174,47 @@ private void run(string directory){
 			if(among("Compare")) enforce(has("StepSource.Piece.add "),c.name~" beside a Gaussian");
 			if(among("Domain")) enforce(has("IntervalTerms.guard"),c.name~" domain");
 			if(among("Guarded")) enforce(has("Distribution.DensityProgram.mass_guard"),c.name~" guard free of the axis");
+		}
+		// A polynomial in front of the error function or its complement at an
+		// affine phase, between two bounds, by parts. With `Q` an
+		// antiderivative of the polynomial `P` and `u` the phase, `Q·erf(u)`
+		// has the derivative `P·erf(u) + 2/√π·u'·Q·exp(-u²)`: the integral is
+		// the difference of `Q·erf(u)` less `2/√π·u'` times the integral of
+		// `Q·exp(-u²)`, a polynomial in front of a Gaussian, which is a term
+		// with its own evidence. The exponent of that is written out as a
+		// quadratic with the number that the simplifier makes of the square
+		// of the slope, so the slope may be a root, as in `x/√2`, and the
+		// constant of the phase may be a term. The polynomial has numbers
+		// for its coefficients, in one or several factors, on either side of
+		// the function; factors that do not mention the axis are the scale,
+		// and a sum in front arrives as a sum of such terms. The constant of
+		// the phase may be the variable of an outer integral: then the
+		// result has that variable in front of the function again, and the
+		// outer integral is of the same kind. A slope whose square is not a
+		// number, a single bound, a power of the function, both functions,
+		// the Gaussian of the function beside it and a polynomial of a
+		// degree above sixteen keep their integral.
+		if(c.name.indexOf("ErrorParts")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="ErrorParts"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("SymbolicSlope","HalfLine","Power","Both","Gaussian","Long");
+			bool complement=among("Complement","Affine","Root","Quartic","Coefficients","Expectation");
+			bool central=!among("Affine","Offset","Scaled","Surds","Nested");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("StepSource.IntervalTerms.errorParts "~(complement?"true ":"false ")~(central?"true ":"false "))!=retained,c.name~" certificate");
+			enforce(has("StepSource.IntervalTerms.errorParts ")!=retained,c.name~" by parts");
+			enforce(has("StepSource.SlopeSquare.of_refines ")!=retained,c.name~" slope");
+			enforce(has("StepSource.ErrPoly.mul ")!=retained&&has("StepSource.ErrPoly.error ")!=retained&&has("StepSource.ErrPoly.polynomial ")!=retained,c.name~" product");
+			enforce(has("StepSource.ErrPoly.factor ")==among("Scaled","Coefficients","Expectation","Nested"),c.name~" factor free of the axis");
+			// The Gaussian that is left: with numbers for its coefficients, where
+			// the phase has them or no constant, and with terms otherwise. The
+			// outer integral of the nested one has both.
+			enforce(has("StepSource.IntervalTerms.symbolicErfPolynomial ")==among("Offset","Scaled","Surds","Nested"),c.name~" Gaussian with a term");
+			enforce((has("StepSource.IntervalTerms.curve ")||has("StepSource.IntervalTerms.erf "))==(!retained&&!among("Offset","Scaled","Surds")),c.name~" Gaussian with numbers");
+			if(among("Nested")) enforce(has("StepSource.IntervalTerms.errorParts false true "),c.name~" outer integral");
+			if(among("Pieces")) enforce(has("StepSource.Piece.add "),c.name~" beside another observation");
+			if(among("Coefficients")) enforce(has("StepSource.IntervalTerms.add ")&&has("StepSource.HasPrimitive.linear "),c.name~" beside a factor of degree one");
+			if(among("Sum")) enforce(has("StepSource.IntervalTerms.add ")&&has("StepSource.IntervalTerms.pure "),c.name~" beside a polynomial");
 		}
 		if(c.name.indexOf("TrigParameter")==0){
 			bool residual=c.name=="TrigParameterQuadratic"||c.name=="TrigParameterRay";
