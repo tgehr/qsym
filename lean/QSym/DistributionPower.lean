@@ -907,4 +907,204 @@ theorem power_above_zero (swap su : Bool) {a b : Option ℝ} {v : ℝ → Option
     · rw [interval_observation_empty swap true su 0 u hf hT, decide_eq_false hT]
       rfl
 
+/-! Beyond one bound.
+
+Above a lower bound that is a positive number the power is defined out to
+infinity, and it is integrable there exactly where the sum of the exponents
+is below minus one: the antiderivative `x^(E+1)/(E+1)` then vanishes out
+there. At minus one and above it the power is defined and has no value. So
+the guard is that of the sum, and the observation is one by itself. A factor
+that does not mention the axis comes out where it cannot be zero by its
+form, as under an exponential. Where it may be zero the weight is zero
+whatever the exponent is; that is left. -/
+
+/-- A power under a factor that is not zero is integrable where the power is. -/
+private theorem scaled_integrableOn_iff {k : ℝ} (hk : k ≠ 0) (r : ℝ) (s : Set ℝ) :
+    IntegrableOn (fun x : ℝ => k * x ^ r) s volume ↔ IntegrableOn (fun x : ℝ => x ^ r) s volume := by
+  refine ⟨fun h => ?_, fun h => h.const_mul k⟩
+  have h' : IntegrableOn (fun x : ℝ => k⁻¹ * (k * x ^ r)) s volume := h.const_mul k⁻¹
+  have he : (fun x : ℝ => k⁻¹ * (k * x ^ r)) = fun x => x ^ r := by
+    funext x
+    rw [← mul_assoc, inv_mul_cancel₀ hk, one_mul]
+  rw [he] at h'
+  exact h'
+
+/-- Above a lower bound that is a positive number, under a factor that is
+absent or cannot vanish: under the guard that the sum of the exponents is
+below minus one, the factor times `-a^(E+1)/(E+1)`. -/
+theorem power_above_steady (strict : Bool) {a : Option ℝ} {v : ℝ → Option ℝ}
+    {S : Option (Option ℝ)} {E s o m : Option ℝ}
+    (l₀ : ℚ) (hl₀ : decide (0 < l₀) = true)
+    (ha : a = some (Numeric.denote (s := .real) l₀)) (hv : PowerOn v S E)
+    (hS : scaleNonvanishing S)
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (hs : s = Value.add E o) :
+    partialIntegral volume (fun x => Value.mask (compare strict a (some x)) (v x)) =
+      Binding.guardValue (Value.lt E m)
+        (scaleBy S (Value.mul m (Value.mul (Functions.powerR.apply a s) (Value.inv s)))) := by
+  have hl : (0 : ℝ) < (l₀ : ℝ) := by exact_mod_cast of_decide_eq_true hl₀
+  have hA : a = some (l₀ : ℝ) := by rw [ha]; simp [Numeric.denote]
+  have hO : o = some (1 : ℝ) := by rw [ho]; simp [Numeric.denote]
+  have hM : m = some (-1 : ℝ) := by rw [hm]; simp [Numeric.denote]
+  subst hA hO hM hs
+  generalize (l₀ : ℝ) = l at hl
+  have hpos : ∀ x : ℝ, (if strict = true then l < x else l ≤ x) → 0 < x := fun x hx => by
+    cases strict
+    · have h : l ≤ x := hx
+      linarith
+    · have h : l < x := hx
+      linarith
+  -- Where the value is missing at a point beyond the bound, so is the weight.
+  have hin : (if strict = true then l < l + 1 else l ≤ l + 1) := by
+    cases strict <;> simp
+  have absent : v (l + 1) = none → partialIntegral volume
+      (fun x => Value.mask (compare strict (some l) (some x)) (v x)) = none := fun h => by
+    apply if_neg
+    intro hd
+    obtain ⟨r, hr⟩ := hd.1 (l + 1)
+    have hr' : Value.mask (compare strict (some l) (some (l + 1))) (v (l + 1)) = some r := hr
+    rw [h] at hr'
+    cases strict <;> simp [compare, Value.lt, Value.le, Value.mask] at hr'
+  cases E with
+  | none =>
+    rw [absent (by rw [hv.equation _ (hpos _ hin)]; rcases S with _ | _ | c <;> rfl)]
+    rfl
+  | some r =>
+    have hbl : Functions.powerR.apply (some l) (some (r + 1)) = some (l ^ (r + 1)) := by
+      simp only [Function2.apply, Functions.powerR, Option.some_bind]
+      exact if_pos (Or.inl hl)
+    rcases S with _ | _ | k
+    · -- No factor.
+      have hg : ∀ x : ℝ, (if strict = true then l < x else l ≤ x) → v x = some (x ^ r) :=
+        fun x hx => by
+          rw [hv.equation x (hpos x hx)]
+          rfl
+      by_cases hr : r < -1
+      · have hint : IntegrableOn (fun x : ℝ => x ^ r) (Ioi l) volume :=
+          integrableOn_Ioi_rpow_of_lt hr hl
+        have hr1 : r + 1 ≠ 0 := by linarith
+        rw [(above_observation_value strict l hg).1 hint, integral_Ioi_rpow_of_lt hr hl]
+        show _ = Binding.guardValue (Value.lt (some r) (some (-1 : ℝ)))
+          (Value.mul (some (-1 : ℝ)) (Value.mul (Functions.powerR.apply (some l) (some (r + 1)))
+            (Value.inv (some (r + 1)))))
+        rw [hbl]
+        simp [Binding.guardValue, Value.lt, hr, Value.mul, Value.inv, hr1, div_eq_mul_inv]
+      · have hnot : ¬ IntegrableOn (fun x : ℝ => x ^ r) (Ioi l) volume := fun h =>
+          hr ((integrableOn_Ioi_rpow_iff hl).1 h)
+        rw [(above_observation_value strict l hg).2 hnot]
+        simp [Binding.guardValue, Value.lt, hr]
+    · -- A factor that is missing.
+      rw [absent (by rw [hv.equation _ (hpos _ hin)]; rfl)]
+      by_cases hr : r < -1 <;> simp [Binding.guardValue, Value.lt, hr, scaleBy, Value.mul]
+    · -- A factor that is not zero.
+      have hk : k ≠ 0 := (show Nonvanishing (some k) from hS) k rfl
+      have hg : ∀ x : ℝ, (if strict = true then l < x else l ≤ x) → v x = some (k * x ^ r) :=
+        fun x hx => by
+          rw [hv.equation x (hpos x hx)]
+          rfl
+      by_cases hr : r < -1
+      · have hint : IntegrableOn (fun x : ℝ => k * x ^ r) (Ioi l) volume :=
+          (integrableOn_Ioi_rpow_of_lt hr hl).const_mul k
+        have hr1 : r + 1 ≠ 0 := by linarith
+        rw [(above_observation_value strict l hg).1 hint, integral_const_mul,
+          integral_Ioi_rpow_of_lt hr hl]
+        show _ = Binding.guardValue (Value.lt (some r) (some (-1 : ℝ)))
+          (Value.mul (some k) (Value.mul (some (-1 : ℝ))
+            (Value.mul (Functions.powerR.apply (some l) (some (r + 1))) (Value.inv (some (r + 1))))))
+        rw [hbl]
+        simp [Binding.guardValue, Value.lt, hr, Value.mul, Value.inv, hr1, div_eq_mul_inv]
+      · have hnot : ¬ IntegrableOn (fun x : ℝ => k * x ^ r) (Ioi l) volume := fun h =>
+          hr ((integrableOn_Ioi_rpow_iff hl).1 ((scaled_integrableOn_iff hk r _).1 h))
+        rw [(above_observation_value strict l hg).2 hnot]
+        simp [Binding.guardValue, Value.lt, hr]
+
+/-- From a lower bound that is zero and strict, under a factor that is absent
+or cannot vanish: under the guard that the sum of the exponents is above
+minus one, the factor times `b^(E+1)/(E+1)`. -/
+theorem power_above_zero_steady (swap su : Bool) {a b : Option ℝ} {v : ℝ → Option ℝ}
+    {S : Option (Option ℝ)} {E s o m : Option ℝ}
+    (ha : a = some (Numeric.denote (s := .real) (0 : ℚ))) (hv : PowerOn v S E)
+    (hS : scaleNonvanishing S)
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (hs : s = Value.add E o) :
+    partialIntegral volume (fun x => Value.mask (intervalGuard swap true su a b x) (v x)) =
+      Value.mask (compare (true || su) a b) (Binding.guardValue (Value.lt m E)
+        (scaleBy S (Value.mul (Functions.powerR.apply b s) (Value.inv s)))) := by
+  rcases S with _ | c
+  · exact power_above_zero swap su ha hv ho hm hs
+  have hA : a = some (0 : ℝ) := by rw [ha]; simp [Numeric.denote]
+  have hO : o = some (1 : ℝ) := by rw [ho]; simp [Numeric.denote]
+  have hM : m = some (-1 : ℝ) := by rw [hm]; simp [Numeric.denote]
+  subst hA hO hM hs
+  have missing : ∀ (f : ℝ → Option ℝ) (y : ℝ), f y = none → partialIntegral volume f = none := by
+    intro f y hy
+    apply if_neg
+    intro hd
+    obtain ⟨r, hr⟩ := hd.1 y
+    rw [hy] at hr
+    cases hr
+  cases b with
+  | none =>
+    have hn : compare (true || su) (some (0 : ℝ)) none = none := by cases su <;> rfl
+    rw [hn]
+    refine missing _ 1 ?_
+    cases swap <;> cases su <;>
+      simp [intervalGuard, compare, Value.and, Value.lt, Value.le, Value.mask]
+  | some u =>
+    have hf : Masked (fun x => Value.mask (intervalGuard swap true su (some 0) (some u) x) (v x))
+        (intervalGuard swap true su (some 0) (some u)) v := ⟨fun _ => rfl⟩
+    rw [compare_power]
+    by_cases hT : (if (true || su) = true then (0 : ℝ) < u else 0 ≤ u)
+    · have hu : 0 < u := by simpa using hT
+      rw [decide_eq_true hT]
+      show _ = Binding.guardValue _ _
+      have hmid : (if true = true then (0 : ℝ) < (0 + u) / 2 else 0 ≤ (0 + u) / 2) ∧
+          (if su = true then (0 + u) / 2 < u else (0 + u) / 2 ≤ u) := by
+        have h1 : (0 : ℝ) < (0 + u) / 2 := by linarith
+        have h2 : (0 + u) / 2 < u := by linarith
+        cases su
+        · exact ⟨h1, h2.le⟩
+        · exact ⟨h1, h2⟩
+      have hpos : ∀ x : ℝ, ((if true = true then (0 : ℝ) < x else 0 ≤ x) ∧
+          (if su = true then x < u else x ≤ u)) → 0 < x := fun x hx => by simpa using hx.1
+      cases E with
+      | none =>
+        have hnone : v ((0 + u) / 2) = none := by
+          rw [hv.equation _ (hpos _ hmid)]
+          cases c <;> rfl
+        rw [interval_observation_missing swap true su 0 u hf hmid hnone]
+        rfl
+      | some r =>
+        rcases c with _ | k
+        · have hnone : v ((0 + u) / 2) = none := by
+            rw [hv.equation _ (hpos _ hmid)]
+            rfl
+          rw [interval_observation_missing swap true su 0 u hf hmid hnone]
+          by_cases hr : -1 < r <;> simp [Binding.guardValue, Value.lt, hr, scaleBy, Value.mul]
+        · have hk : k ≠ 0 := (show Nonvanishing (some k) from hS) k rfl
+          have hg : ∀ x : ℝ, ((if true = true then (0 : ℝ) < x else 0 ≤ x) ∧
+              (if su = true then x < u else x ≤ u)) → v x = some (k * x ^ r) := fun x hx => by
+            rw [hv.equation x (hpos x hx)]
+            rfl
+          by_cases hr : -1 < r
+          · obtain ⟨hint, hval⟩ := power_integral_zero (r := r) hu.le hr
+            have hr1 : (0 : ℝ) < r + 1 := by linarith
+            have hbu : Functions.powerR.apply (some u) (some (r + 1)) = some (u ^ (r + 1)) := by
+              simp only [Function2.apply, Functions.powerR, Option.some_bind]
+              exact if_pos (Or.inl hu)
+            rw [(interval_observation_value swap true su 0 u hf hg).1 (hint.const_mul k),
+              integral_const_mul, hval]
+            show _ = Binding.guardValue (Value.lt (some (-1 : ℝ)) (some r))
+              (Value.mul (some k) (Value.mul (Functions.powerR.apply (some u) (some (r + 1)))
+                (Value.inv (some (r + 1)))))
+            rw [hbu]
+            simp [Binding.guardValue, Value.lt, hr, Value.mul, Value.inv, hr1.ne']
+          · have hnot : ¬ IntegrableOn (fun x : ℝ => k * x ^ r) (Ioo 0 u) volume := fun h =>
+              hr ((intervalIntegral.integrableOn_Ioo_rpow_iff hu).1
+                ((scaled_integrableOn_iff hk r _).1 h))
+            rw [(interval_observation_value swap true su 0 u hf hg).2 hnot]
+            simp [Binding.guardValue, Value.lt, hr]
+    · rw [interval_observation_empty swap true su 0 u hf hT, decide_eq_false hT]
+      rfl
+
 end QSym.Distribution.StepSource

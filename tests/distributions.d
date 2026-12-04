@@ -2654,7 +2654,7 @@ private Case[] cases(){
 	Case("AxisRootConstant","∫dx [0≤x≤1]*(c+sqrt(x))*λ[x]","ℝ","c+2/3"),
 	Case("AxisRootPieces","∫dx ([0≤x]*[x≤1]*sqrt(x)+[1≤x]*[x≤2]*x)*λ[x]","ℝ","13/6"),
 	Case("AxisRootBound","∫dx [0≤x]*[x≤1]*[a≤x]*sqrt(x)*λ[x]","ℝ","[0<a]·([a≤1]·(guard(0≤a,-a·(2/3)·sqrt(a)+2/3)))+[a≤0]·(2/3)"),
-	Case("AxisRootAbove","∫dx [1≤x]*sqrt(x)*λ[x]","ℝ"),
+	Case("AxisRootAbove","∫dx [1≤x]*sqrt(x)*λ[x]","ℝ","undefined(ℝ)"),
 	Case("AxisRootTwo","∫dx [0≤x≤1]*(sqrt(x)+sqrt(x+1))*λ[x]","ℝ","4/3·sqrt(2)"),
 	Case("AxisRootBoth","∫dx [0<x≤1]*(sqrt(x)+1/sqrt(x))*λ[x]","ℝ","8/3"),
 	Case("AxisRootInverseSquare","∫dx [1≤x≤2]*(1/sqrt(x))*(1/sqrt(x)+1)*λ[x]","ℝ","2·sqrt(2)+log(2)-2"),
@@ -2716,6 +2716,8 @@ private Case[] cases(){
 	Case("AxisPowerZeroStrictSum","∫dx [0<x≤1]·(x^a+x)·λ[x]","ℝ","(guard(-1<a,(a+1)⁻¹))+1/2"),
 	Case("AxisPowerZeroStrictDiverging","∫dx [0<x≤1]·x^(-3/2)·λ[x]","ℝ","undefined(ℝ)"),
 	Case("AxisPowerZeroNegativeCube","∫dx [0≤x≤1]·x^(-1/3)·λ[x]","ℝ","undefined(ℝ)"),
+	Case("AxisPowerZeroStrictNumber","∫dx [0<x≤1]·3·x^a·λ[x]","ℝ","guard(-1<a,3·(a+1)⁻¹)"),
+	Case("AxisPowerZeroStrictInverseScale","∫dx [0<x≤1]·x^a/c·λ[x]","ℝ","guard(c≠0∧-1<a,c⁻¹·(a+1)⁻¹)"),
 	Case("AxisPowerZeroStrictScale","∫dx [0<x≤1]·c·x^a·λ[x]","ℝ"),
 	Case("AxisPowerZeroInverse","∫dx [0≤x≤1]·1/x^a·λ[x]","ℝ"),
 	Case("AxisPowerZeroProduct","∫dx [0≤x≤1]·x^a·x^b·λ[x]","ℝ"),
@@ -2723,7 +2725,38 @@ private Case[] cases(){
 	Case("AxisPowerNegative","∫dx [-1≤x≤1]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerLower","∫dx [l≤x≤2]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerCompeting","∫dx [1≤x]·[l≤x≤u]·x^a·λ[x]","ℝ"),
-	Case("AxisPowerAbove","∫dx [1≤x]·x^(-a)·λ[x]","ℝ"),
+	Case("AxisPowerAbove","∫dx [1≤x]·x^(-a)·λ[x]","ℝ","guard(1<a,-(-a+1)⁻¹)"),
+	Case("AxisPowerAboveCube","∫dx [1≤x]·x^(-3/2)·λ[x]","ℝ","2"),
+	Case("AxisPowerAbovePower","∫dx [2≤x]·x^a·λ[x]","ℝ","guard(a<-1,-(a+1)⁻¹·2^(a+1))"),
+	Case("AxisPowerAboveHalf","∫dx [1/2≤x]·x^a·λ[x]","ℝ","guard(a<-1,-(a+1)⁻¹·(1/2)^(a+1))"),
+	Case("AxisPowerAboveStrict","∫dx [1<x]·x^a·λ[x]","ℝ","guard(a<-1,-(a+1)⁻¹)"),
+	Case("AxisPowerAboveTwoBounds","∫dx [1≤x]·[2≤x]·x^a·λ[x]","ℝ","guard(a<-1,-(a+1)⁻¹·2^(a+1))"),
+	Case("AxisPowerAboveQuotient","∫dx [1≤x]·x^a/x^2·λ[x]","ℝ","guard(a<1,-(a-1)⁻¹)"),
+	Case("AxisPowerAboveNatural","∫dx [1≤x]·x^2·x^a·λ[x]","ℝ","guard(a<-3,-(a+3)⁻¹)"),
+	Case("AxisPowerAboveRoot","∫dx [1≤x]·x^a·sqrt(x)·λ[x]","ℝ","guard(a<-3/2,-(a+3/2)⁻¹)"),
+	Case("AxisPowerAboveProduct","∫dx [1≤x]·x^a·x^b·λ[x]","ℝ","guard(a+b<-1,-(a+b+1)⁻¹)"),
+	Case("AxisPowerAboveCircle","∫dx [1≤x]·x^(-π)·λ[x]","ℝ","-(-π+1)⁻¹"),
+	Case("AxisPowerAboveInverse","∫dx [1≤x]·1/(x·sqrt(x))·λ[x]","ℝ","2"),
+	Case("AxisPowerAboveMixed","∫dx [1≤x]·x^(-5/2)·(1+x)·λ[x]","ℝ","8/3"),
+	Case("AxisPowerAboveDiverging","∫dx [1≤x]·x^(-1/2)·λ[x]","ℝ","undefined(ℝ)"),
+	Case("AxisPowerAboveFunction","λ(a:ℝ).∫dx [1≤x]·x^a·λ[x]","ℝ→ℝ","λ(a:{a:ℝ | a<-1}). -(a+1)⁻¹"),
+	Case("AxisPowerAboveSum","∫dx [1≤x]·(x^a+x^(-2))·λ[x]","ℝ","(guard(a<-1,-(a+1)⁻¹))+1"),
+	Case("AxisPowerAboveBeside","∫dx [1≤x]·(x^a+exp(-x))·λ[x]","ℝ","(guard(a<-1,-(a+1)⁻¹))+exp(-1)"),
+	Case("AxisPowerAboveNumber","∫dx [1≤x]·3·x^(-3/2)·λ[x]","ℝ","6"),
+	Case("AxisPowerAboveNegated","∫dx [1≤x]·(-x^a)·λ[x]","ℝ","guard(a<-1,(a+1)⁻¹)"),
+	Case("AxisPowerAbovePi","∫dx [1≤x]·x^(-3/2)/π·λ[x]","ℝ","2·π⁻¹"),
+	Case("AxisPowerAboveNormal","∫dx [1≤x]·2·x^a/sqrt(2·π)·λ[x]","ℝ","guard(a<-1,-2·(a+1)⁻¹·sqrt(2·π)⁻¹)"),
+	Case("AxisPowerAboveOverTerm","∫dx [1≤x]·x^a/c·λ[x]","ℝ","guard(c≠0∧a<-1,-c⁻¹·(a+1)⁻¹)"),
+	Case("AxisPowerAboveScale","∫dx [1≤x]·c·x^a·λ[x]","ℝ"),
+	Case("AxisPowerAboveScaleRight","λ(f:ℝ→ℝ).λ(t:ℝ).∫dx [1≤x]·x^a·f(t)·λ[x]","(ℝ→ℝ)→ℝ→ℝ"),
+	Case("AxisPowerAbovePareto","∫dx [1≤x]·a·x^(-a-1)·λ[x]","ℝ"),
+	Case("AxisPowerAboveTerm","∫dx [l≤x]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerAboveCompeting","∫dx [1≤x]·[l≤x]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerAboveZero","∫dx [0<x]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerAboveShift","∫dx [1≤x]·(x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerAboveTwo","∫dx [1≤x]·(x^a+x^b)·λ[x]","ℝ"),
+	Case("AxisPowerAbovePieces","∫dx ([1≤x]·x^a+[2≤x]·x^b)·λ[x]","ℝ"),
+	Case("AxisPowerBelow","∫dx [x≤2]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerExponential","∫dx [1≤x≤2]·x^a·exp(-x)·λ[x]","ℝ"),
 	Case("AxisPowerShift","∫dx [1≤x≤2]·(x+1)^a·λ[x]","ℝ","[a≠-1]·((-2^(a+1)+3^(a+1))·(a+1)⁻¹)+[a=-1]·(-log(2)+log(3))"),
 	Case("AxisPowerShiftFirst","∫dx [0≤x≤1]·(1+x)^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
@@ -8326,12 +8359,16 @@ private void run(string directory){
 			// itself in front, a lower bound at the pole or below it, a
 			// multiple of the axis or a term beside it under the power, and
 			// powers around two poles.
-			// From zero on: a factor beside a strict bound, an inverse or two
-			// powers with exponents that are terms at a bound that is not
-			// strict, and a factor that may be missing.
-			bool retained=among("Negative","Lower","Competing","Above","Exponential","Logarithm","Base","Self",
+			// From zero on: a factor that may be zero beside a strict bound, an
+			// inverse or two powers with exponents that are terms at a bound
+			// that is not strict, and a factor that may be missing.
+			// Above a single bound: a factor that may be zero, a bound that is
+			// a term or zero, a pole, two summands that both may diverge, and
+			// the axis below a bound.
+			bool retained=among("Negative","Lower","Competing","Exponential","Logarithm","Base","Self",
 				"ShiftPolynomial","ShiftPole","ShiftAcross","ShiftScaled","ShiftTerm","ShiftMixed",
-				"ZeroStrictScale","ZeroInverse","ZeroProduct","ZeroDomain");
+				"ZeroStrictScale","ZeroInverse","ZeroProduct","ZeroDomain",
+				"AboveScale","AboveScaleRight","AbovePareto","AboveTerm","AboveCompeting","AboveZero","AboveShift","AboveTwo","AbovePieces","Below");
 			// The summands of a sum add, each by its structure.
 			bool added=among("Sum","Difference","Pieces","BesideRoot","Wide","ShiftSum","ShiftTwo");
 			// From a lower bound that is zero on: under the guard that the
@@ -8340,13 +8377,34 @@ private void run(string directory){
 			// that the sum of the exponents is above minus one where it is.
 			bool zero=c.name.indexOf("AxisPowerZero")==0&&!retained;
 			bool zeroAdded=among("ZeroSum","ZeroDifference","ZeroTwo");
-			bool zeroStrict=among("ZeroStrict","ZeroStrictBeta","ZeroStrictCube","ZeroStrictBound","ZeroStrictRoot","ZeroStrictQuotient","ZeroStrictInverse","ZeroStrictSum","ZeroStrictDiverging");
+			bool zeroStrict=among("ZeroStrict","ZeroStrictBeta","ZeroStrictCube","ZeroStrictBound","ZeroStrictRoot","ZeroStrictQuotient","ZeroStrictInverse","ZeroStrictSum","ZeroStrictDiverging",
+				"ZeroStrictNumber","ZeroStrictInverseScale");
+			// A factor beside the strict bound that cannot be zero by its
+			// form: a number, or the inverse of a term.
+			bool zeroSteady=among("ZeroStrictNumber","ZeroStrictInverseScale");
 			// A negative number for the exponent at a bound that is not
 			// strict: the weight is undefined at zero.
 			bool zeroMissing=among("ZeroNegativeCube");
 			enforce(has("power_from_zero ")==(zero&&!zeroAdded&&!zeroStrict&&!zeroMissing),c.name~" from zero on");
 			enforce(has("power_zero_piece ")==zeroAdded,c.name~" summands from zero on");
-			enforce(has("power_above_zero ")==zeroStrict,c.name~" above zero");
+			enforce(has("power_above_zero ")==(zeroStrict&&!zeroSteady),c.name~" above zero");
+			enforce(has("power_above_zero_steady ")==zeroSteady,c.name~" above zero beside a factor");
+			// Above a single bound that is a positive number: under the guard
+			// that the sum of the exponents is below minus one. A factor
+			// beside it cannot be zero by its form.
+			bool above=c.name.indexOf("AxisPowerAbove")==0&&!retained;
+			bool steady=among("AboveNumber","AboveNegated","AbovePi","AboveNormal","AboveOverTerm");
+			enforce(has("power_above_steady ")==above,c.name~" above a bound");
+			enforce(has("Nonvanishing.")==(steady||zeroSteady),c.name~" factor that cannot be zero");
+			enforce(has("Nonvanishing.literal ")==among("AboveNumber","AboveNegated","AboveNormal","ZeroStrictNumber"),c.name~" number for the factor");
+			enforce(has("Nonvanishing.inv ")==among("AbovePi","AboveNormal","AboveOverTerm","ZeroStrictInverseScale"),c.name~" inverse for the factor");
+			enforce(has("Nonvanishing.mul ")==among("AboveNormal"),c.name~" product for the factor");
+			if(among("AboveOverTerm")) enforce(has("masked_guard_integral "),c.name~" domain of a factor above a bound");
+			if(among("ZeroStrictInverseScale")) enforce(has("between_guard_integral "),c.name~" domain of a factor above zero");
+			// Numbers for the exponents: the two observations add. A summand
+			// that has its value whatever the exponent is comes off.
+			if(above) enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)==among("AboveMixed"),c.name~" observations that add");
+			if(above) enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_rest")>=0)==among("AboveSum","AboveBeside"),c.name~" summand that comes off");
 			enforce(has("PowerZero.power ")==(zero&&!zeroStrict&&!zeroMissing),c.name~" power that decides at zero");
 			enforce(has("PowerZero.mul_left ")==among("ZeroAxis","ZeroNatural","ZeroRoot","ZeroDifference"),c.name~" factor before the power");
 			enforce(has("PowerZero.mul_right ")==among("ZeroScaleNatural","ZeroCubeNatural","ZeroTotal"),c.name~" factor behind the power");
@@ -8368,22 +8426,28 @@ private void run(string directory){
 			enforce(has("PowerOn.natural_shifted ")==among("ShiftNatural"),c.name~" natural power around a pole");
 			enforce(has("PowerOn.root_shifted ")==among("ShiftRoot"),c.name~" root around a pole");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("power_between ")==(!retained&&!added&&!zero),c.name~" power between bounds");
+			enforce(has("power_between ")==(!retained&&!added&&!zero&&!above),c.name~" power between bounds");
 			enforce(has("power_piece ")==added,c.name~" summands that add");
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)==(!retained&&!added&&!zeroAdded&&!zeroMissing),c.name~" certificate");
 			// The evidence follows the structure of the product.
-			enforce(has("PowerOn.power ")==(!retained&&!around&&(!zero||zeroStrict)),c.name~" power of the axis");
-			enforce(has("PowerOn.natural ")==among("Natural"),c.name~" natural power");
-			enforce(has("PowerOn.axis ")==among("Quotient","Mixed","Difference","Wide","ZeroStrictQuotient"),c.name~" axis");
-			enforce(has("PowerOn.root ")==among("Root","Mixed"),c.name~" root");
-			enforce(has("PowerOn.inv ")==among("Inverse","Quotient","Mixed","Under","ShiftInverse","ZeroStrictCube","ZeroStrictQuotient","ZeroStrictInverse","ZeroStrictDiverging"),c.name~" inverse");
-			enforce(has("PowerOn.mul ")==among("Natural","Quotient","Root","Mixed","Difference","Wide","ShiftRoot","ShiftAxis","ShiftNatural","ZeroStrictQuotient"),c.name~" product of powers");
-			enforce(has("PowerOn.scaleLeft ")==among("Scale","Domain","Natural","Difference","ShiftBound","ShiftInverse"),c.name~" factor on the left");
+			enforce(has("PowerOn.power ")==(!retained&&!around&&(!zero||zeroStrict)&&!among("AboveDiverging","AboveInverse")),c.name~" power of the axis");
+			enforce(has("PowerOn.natural ")==among("Natural","AboveQuotient","AboveNatural"),c.name~" natural power");
+			enforce(has("PowerOn.axis ")==among("Quotient","Mixed","Difference","Wide","ZeroStrictQuotient","AboveInverse","AboveMixed"),c.name~" axis");
+			enforce(has("PowerOn.root ")==among("Root","Mixed","AboveRoot","AboveInverse","AboveDiverging"),c.name~" root");
+			enforce(has("PowerOn.inv ")==among("Inverse","Quotient","Mixed","Under","ShiftInverse","ZeroStrictCube","ZeroStrictQuotient","ZeroStrictInverse","ZeroStrictDiverging",
+				"AboveCube","AboveQuotient","AboveCircle","AboveInverse","AboveMixed","AboveDiverging","AboveNumber","AbovePi"),c.name~" inverse");
+			enforce(has("PowerOn.mul ")==among("Natural","Quotient","Root","Mixed","Difference","Wide","ShiftRoot","ShiftAxis","ShiftNatural","ZeroStrictQuotient",
+				"AboveQuotient","AboveNatural","AboveRoot","AboveInverse","AboveMixed"),c.name~" product of powers");
+			enforce(has("PowerOn.scaleLeft ")==among("Scale","Domain","Natural","Difference","ShiftBound","ShiftInverse",
+				"AboveNumber","AboveNegated","AbovePi","AboveNormal","AboveOverTerm","ZeroStrictNumber","ZeroStrictInverseScale"),c.name~" factor on the left");
 			enforce(has("PowerOn.scaleRight ")==among("ScaleRight"),c.name~" factor on the right");
 			if(among("Domain")) enforce(has("between_guard_integral "),c.name~" domain of a factor");
 			if(among("BesideRoot")) enforce(has("root_between "),c.name~" beside a root");
 			// A number for the exponent decides the two cases.
-			if(!retained&&!zero) enforce((text.indexOf("log(")>=0)==!among("Cube","CubeBound","Inverse","Circle","ShiftCube"),c.name~": "~text);
+			if(!retained&&!zero&&!above) enforce((text.indexOf("log(")>=0)==!among("Cube","CubeBound","Inverse","Circle","ShiftCube"),c.name~": "~text);
+			// Above a bound there is no logarithm either: its exponent
+			// diverges. A number for the exponent decides the guard.
+			if(above) enforce(text.indexOf("log(")<0&&(text.indexOf("guard(")>=0)==!among("AboveCube","AboveCircle","AboveInverse","AboveMixed","AboveDiverging","AboveFunction","AboveNumber","AbovePi"),c.name~": "~text);
 			// From zero on there is no logarithm: its exponent is excluded.
 			if(zero) enforce(text.indexOf("log(")<0&&(text.indexOf("guard(")>=0)==!among("ZeroCube","ZeroCircle","ZeroCubeNatural","ZeroFunction","ZeroStrictCube","ZeroStrictDiverging","ZeroNegativeCube"),c.name~": "~text);
 		}
@@ -8391,22 +8455,25 @@ private void run(string directory){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
-			bool retained=among("AxisRootAbove","AxisRootExponential","AxisRootQuadratic");
+			bool retained=among("AxisRootExponential","AxisRootQuadratic");
 			// A third for the exponent is no root: the power from zero on.
 			bool power=among("AxisRootCube");
 			enforce(has("power_from_zero ")==power,c.name~" power from zero on");
+			// The root above a single bound is a power that diverges.
+			bool above=among("AxisRootAbove");
+			enforce(has("power_above_steady ")==above,c.name~" power above a bound");
 			// A summand that is a term adds its multiple by the distance of the bounds.
 			enforce(has("between_add_constant ")==among("AxisRootScaleConstant","AxisRootConstant"),c.name~" summand that is a term");
 			bool scaled=c.name.indexOf("AxisRootScale")==0;
 			bool pole=c.name.indexOf("AxisRootPole")==0||among("AxisRootScaleSquare","AxisRootScalePole","AxisRootScalePoleBounds","AxisRootTwo");
-			enforce(has("root_between"~(scaled?"_scaled ":" "))!=(retained||power),c.name~" root between bounds");
+			enforce(has("root_between"~(scaled?"_scaled ":" "))!=(retained||power||above),c.name~" root between bounds");
 			// The sums add, each summand by its structure.
 			bool added=among("AxisRootPieces","AxisRootTwo","AxisRootBoth","AxisRootInverseSquare");
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=(retained||added),c.name~" certificate");
 			enforce(has("between_piece ")==added,c.name~" summands that add");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// The evidence follows the structure of the value.
-			enforce((has("root_axis")||has("root_power"))!=(retained||power),c.name~" root of the axis");
+			enforce((has("root_axis")||has("root_power"))!=(retained||power||above),c.name~" root of the axis");
 			enforce(has("root_axis_inv")==((c.name.indexOf("Inverse")>=0||among("AxisRootBoth"))&&!retained),c.name~" inverse of the root");
 			enforce(has("root_axis_shifted ")==among("AxisRootPole","AxisRootPoleBounds","AxisRootPoleProduct","AxisRootScaleSquare","AxisRootScalePole","AxisRootScalePoleBounds","AxisRootTwo"),c.name~" axis before the closed term");
 			enforce(has("root_axis_shifted' ")==among("AxisRootPoleFirst"),c.name~" closed term before the axis");
@@ -8447,7 +8514,7 @@ private void run(string directory){
 			// A summand of a sum of pieces is this observation by itself.
 			enforce(certificate.indexOf("Distribution.DensityProgram.observed_piece")<0,c.name~" summand without its value at a point");
 			// A point of the guard where the value is undefined: nothing is observed.
-			enforce((text=="undefined(ℝ)")==among("AxisRootAcross"),c.name~": "~text);
+			enforce((text=="undefined(ℝ)")==among("AxisRootAcross","AxisRootAbove"),c.name~": "~text);
 		}
 		// A comparison of a number with the inverse of the axis is a bound of
 		// the axis: the scalar simplifier solves it where the signs leave one
