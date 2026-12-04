@@ -9996,8 +9996,15 @@ final class Bindings{
 	// nonlinear feedback and changing recursive coefficients remain unsupported.
 	private BoundTerm solveDivideRecurrence(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t),ty=pool.view(type(t));
-		if(ty.fields[0]!=scalarType(Sort.natural)||ty.fields[1]!=scalarType(Sort.natural)||nodes[n.a].op!=BoundOp.lambda) return BoundTerm.init;
+		if(ty.fields[0]!=scalarType(Sort.natural)||nodes[n.a].op!=BoundOp.lambda) return BoundTerm.init;
+		// Values in a commutative semiring of numbers.
+		Sort sort; bool numeric;
+		foreach(s;[Sort.natural,Sort.integer,Sort.rational,Sort.real_]) if(ty.fields[1]==scalarType(s)){ sort=s; numeric=true; }
+		if(!numeric) return BoundTerm.init;
 		bool call(uint id,Builtin f){ auto q=nodes[id]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.builtin&&arena.view(arena.at(q.data)).value==f; }
+		bool op(uint id,Op f){ auto q=nodes[id]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==f; }
+		bool arithmetic(uint id,bool mul){ return sort==Sort.natural?call(id,mul?Builtin.mulN:Builtin.addN):sort==Sort.integer?call(id,mul?Builtin.mulZ:Builtin.addZ):sort==Sort.rational?call(id,mul?Builtin.mulQ:Builtin.addQ):op(id,mul?Op.mul:Op.add); }
+		Term number(long k){ return arena.number(Number(k),sort); }
 		bool variableAt(uint id,uint k){ auto q=nodes[id]; return q.op==BoundOp.variable&&q.data==k; }
 		bool literal(uint id,out uint value){
 			auto q=nodes[id]; if(q.op!=BoundOp.scalar||!arena.isNumber(arena.at(q.data)))return false;
@@ -10009,13 +10016,30 @@ final class Bindings{
 		bool inclusive=call(test,Builtin.leN);
 		if(!(inclusive||call(test,Builtin.ltN))||!variableAt(predicate.a,0)||!literal(predicate.b,threshold))return BoundTerm.init;
 		auto radix=threshold+(inclusive?1:0);if(radix<2)return BoundTerm.init;
+		// Values other than natural ones are read only where the step has the
+		// shape of one, before anything is built for them.
+		bool shaped(uint id,uint level=0){
+			if(level>64) return false;
+			auto q=nodes[id];
+			if(!depends(at(id),1)) return true;
+			if(q.op==BoundOp.apply&&variableAt(q.a,1)&&call(q.b,Builtin.divN)){
+				uint divisor; return literal(nodes[q.b].b,divisor)&&divisor==radix&&variableAt(nodes[q.b].a,0);
+			}
+			if(arithmetic(id,false)) return shaped(q.a,level+1)&&shaped(q.b,level+1);
+			if(arithmetic(id,true)){ bool left=nodes[q.a].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[q.a].data)); auto c=left?q.a:q.b;
+				return nodes[c].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[c].data))&&shaped(left?q.b:q.a,level+1); }
+			return false;
+		}
+		if(sort!=Sort.natural&&!shaped(tail)) return BoundTerm.init;
 		uint variableIndex;
 		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){enforce(q.value<uint.max-1,"scalar variable limit exceeded");if(q.value>=variableIndex)variableIndex=cast(uint)q.value+1;} }
 		auto argument=arena.variable(Sort.natural,variableIndex);
 		RecurrenceFact[] facts; Table!(uint,bool) checked;
+		// A value under a guard that the argument is defined: it is there.
+		uint peeled(uint id){ while(nodes[id].op==BoundOp.guard&&nodes[nodes[id].a].op==BoundOp.defined&&variableAt(nodes[nodes[id].a].a,0)) id=nodes[id].b; return id; }
 		bool totalLeaf(uint id){
 			if(checked.get(id,false))return true;
-			auto input=scalarBody(at(id),argument);if(input==Term.init)return false;
+			auto input=scalarBody(at(peeled(id)),argument);if(input==Term.init)return false;
 			auto options=Options(DensityMode.preserve,true),d=simplifyDomain(arena,input,[],options);
 			if(d.exhausted||d.output!=arena.boolean(true))return false;
 			auto v=simplify(arena,input,options);if(v.exhausted)return false;
@@ -10029,7 +10053,7 @@ final class Bindings{
 			auto q=nodes[id];DivideExpression e;e.source=id;
 			if(!depends(at(id),1)){
 				if(!totalLeaf(id))return uint.max;
-				e.kind=CFiniteExprKind.force;e.coefficient=arena.natural_(0);e.offset=id;
+				e.kind=CFiniteExprKind.force;e.coefficient=number(0);e.offset=id;
 			}else if(q.op==BoundOp.apply&&variableAt(q.a,1)&&call(q.b,Builtin.divN)){
 				uint divisor;if(!literal(nodes[q.b].b,divisor)||divisor!=radix)return uint.max;
 				auto arg=nodes[q.b].a;bool upper;
@@ -10037,12 +10061,12 @@ final class Bindings{
 				else if(radix==2&&call(arg,Builtin.addN)&&variableAt(nodes[arg].a,0)){
 					uint shift;if(!literal(nodes[arg].b,shift)||shift!=1)return uint.max;upper=true;++upperCalls;
 				}else return uint.max;
-				e.kind=CFiniteExprKind.previous;e.b=upper?1:0;e.coefficient=arena.natural_(1);e.offset=scalar(context(at(id)),arena.natural_(0)).id;recursive=true;
-			}else if(call(id,Builtin.addN)){
+				e.kind=CFiniteExprKind.previous;e.b=upper?1:0;e.coefficient=number(1);e.offset=scalar(context(at(id)),number(0)).id;recursive=true;
+			}else if(arithmetic(id,false)){
 				e.kind=CFiniteExprKind.add;e.a=collect(q.a,level+1);e.b=collect(q.b,level+1);if(e.a==uint.max||e.b==uint.max)return uint.max;
 				e.coefficient=arena.add(expressions[e.a].coefficient,expressions[e.b].coefficient,true);
 				e.offset=primitive(arena.at(q.data),[at(expressions[e.a].offset),at(expressions[e.b].offset)]).id;
-			}else if(call(id,Builtin.mulN)){
+			}else if(arithmetic(id,true)){
 				weighted=true;bool left=constant(q.a);auto c=left?q.a:q.b;if(!constant(c))return uint.max;
 				e.kind=left?CFiniteExprKind.left:CFiniteExprKind.right;e.a=collect(left?q.b:q.a,level+1);if(e.a==uint.max)return uint.max;
 				e.value=arena.at(nodes[c].data);auto child=expressions[e.a];
@@ -10053,20 +10077,29 @@ final class Bindings{
 		}
 		auto root=collect(tail);if(root==uint.max||!recursive)return BoundTerm.init;
 		bool mixed=upperCalls!=0;
-		if(mixed&&(lowerCalls!=1||upperCalls!=1||weighted))return BoundTerm.init;
+		if(mixed&&(lowerCalls!=1||upperCalls!=1||weighted||sort!=Sort.natural))return BoundTerm.init;
 		auto outer=context(t),inner=push(outer,scalarType(Sort.natural)),sumScope=push(inner,scalarType(Sort.natural));
 		BoundTerm functionAt(uint id){
 			BoundTerm[] values=[variable(inner,0),bottom(inner,type(t))];foreach(i;0..depth(outer))values~=variable(inner,i+1);
 			return lambda(substitute(at(id),inner,values));
 		}
-		auto seedFn=functionAt(base),tollFn=functionAt(expressions[root].offset);
+		auto seedFn=functionAt(peeled(base)),tollFn=functionAt(expressions[root].offset);
 		BoundTerm lifted(BoundTerm f,Scope ctx,uint amount){BoundTerm[] values;foreach(i;0..depth(outer))values~=variable(ctx,i+amount);return substitute(f,ctx,values);}
 		BoundTerm bin(Builtin f,BoundTerm x,BoundTerm y){return primitive(arena.call(f,[arena.natural_(0),arena.natural_(0)]),[x,y]);}
+		// The operations of the values: builtins of naturals, integers and
+		// rationals, the primitive ones of reals.
+		BoundTerm builtin2(Builtin f,BoundTerm x,BoundTerm y){ return sort==Sort.natural?bin(f,x,y):primitive(arena.call(f,[number(0),number(0)]),[x,y]); }
+		BoundTerm plus(BoundTerm x,BoundTerm y){ return sort==Sort.real_?primitive(arena.add(arena.real_(0),arena.real_(0),true),[x,y]):builtin2(sort==Sort.natural?Builtin.addN:sort==Sort.integer?Builtin.addZ:Builtin.addQ,x,y); }
+		BoundTerm times(BoundTerm x,BoundTerm y){ return sort==Sort.real_?primitive(arena.mul(arena.real_(0),arena.real_(0),true),[x,y]):builtin2(sort==Sort.natural?Builtin.mulN:sort==Sort.integer?Builtin.mulZ:Builtin.mulQ,x,y); }
+		BoundTerm power(BoundTerm x,BoundTerm k){
+			auto f=sort==Sort.natural?Builtin.powNN:sort==Sort.integer?Builtin.powZN:sort==Sort.rational?Builtin.powQN:Builtin.powRN;
+			return sort==Sort.natural?bin(f,x,k):primitive(arena.call(f,[number(0),arena.natural_(0)]),[x,k]);
+		}
 		auto l=bin(Builtin.logN,scalar(inner,arena.natural_(radix)),variable(inner,0));
 		auto terminal=bin(Builtin.divN,variable(inner,0),bin(Builtin.powNN,scalar(inner,arena.natural_(radix)),l));
-		auto initial=bin(Builtin.mulN,bin(Builtin.powNN,scalar(inner,expressions[root].coefficient),l),apply(lifted(seedFn,inner,1),terminal));
+		auto initial=times(power(scalar(inner,expressions[root].coefficient),l),apply(lifted(seedFn,inner,1),terminal));
 		auto reduced=bin(Builtin.divN,variable(sumScope,1),bin(Builtin.powNN,scalar(sumScope,arena.natural_(radix)),variable(sumScope,0)));
-		auto summand=bin(Builtin.mulN,bin(Builtin.powNN,scalar(sumScope,expressions[root].coefficient),variable(sumScope,0)),apply(lifted(tollFn,sumScope,2),reduced));
+		auto summand=times(power(scalar(sumScope,expressions[root].coefficient),variable(sumScope,0)),apply(lifted(tollFn,sumScope,2),reduced));
 		BoundTerm output;
 		if(mixed){
 			auto d=bin(Builtin.powNN,scalar(sumScope,arena.natural_(2)),variable(sumScope,0));
@@ -10086,7 +10119,7 @@ final class Bindings{
 			auto yes=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[atZero,zero]);
 			auto no=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[primitive(arena.not_(arena.boolean(true)),[atZero]),body]);
 			output=inheritHint(at(n.a),lambda(bin(Builtin.addN,yes,no)));
-		}else output=inheritHint(at(n.a),lambda(bin(Builtin.addN,initial,finiteSum(lambda(summand),l))));
+		}else output=inheritHint(at(n.a),lambda(plus(initial,finiteSum(lambda(summand),l))));
 		solution=RecurrenceSolution(t.id,output.id,base,tail);solution.divide=true;solution.mixed=mixed;solution.radix=radix;solution.inclusive=inclusive;solution.left=reverse;
 		solution.variable=variableIndex;solution.facts=facts;solution.divideExpressions=expressions;solution.cfRoot=root;solution.seedFunction=seedFn.id;solution.tollFunction=tollFn.id;return output;
 	}
@@ -31286,12 +31319,14 @@ final class Bindings{
 					if(s.divide){
 						auto eta="({ ξ with natural := fun i => if i = "~to!string(s.variable)~" then x else ξ.natural i })";
 						string specialized(uint q){auto z=nodes[q];if(z.op==BoundOp.scalar||z.op==BoundOp.variable)return "rfl";
+							// A guard that the argument is defined holds there.
+							if(z.op==BoundOp.guard&&nodes[z.a].op==BoundOp.defined&&nodes[nodes[z.a].a].op==BoundOp.variable&&nodes[nodes[z.a].a].data==0) return specialized(z.b);
 							auto op=valueOperation(z);return z.b==uint.max?"(congrArg "~op~" "~specialized(z.a)~")":"(congrArg₂ "~op~" "~specialized(z.a)~" "~specialized(z.b)~")";}
 						string forceValue(uint q){foreach(f;s.facts)if(f.node==q)return "((n"~to!string(f.input.id)~".eval "~eta~").getD 0)";assert(0,"missing divide leaf");}
 						string forceProof(uint q){foreach(j,f;s.facts)if(f.node==q){
 							auto domain="(QSym.Linear"~to!string(si)~"_"~to!string(j)~".DomainCertificate.domain_correct "~eta~")";
 							auto bridge="(show "~name(q)~".eval ξ "~env~" = n"~to!string(f.input.id)~".eval "~eta~" from "~specialized(q)~")";
-							return "(Eq.trans "~bridge~" (DivideConquer.some_of_domain "~domain~"))";
+							return "(Eq.trans "~bridge~" (DivideConquer.some_of_domain"~(elementSort(leaf)==Sort.natural?"":"_zero")~" "~domain~"))";
 						}assert(0,"missing divide proof");}
 						string divideExpression(uint k){auto e=s.divideExpressions[k];final switch(e.kind){
 							case CFiniteExprKind.force:return "(.constant "~forceValue(e.source)~")";
@@ -31300,16 +31335,21 @@ final class Bindings{
 							case CFiniteExprKind.left:return "(.left "~total(e.value).value~" "~divideExpression(e.a)~")";
 							case CFiniteExprKind.right:return "(.right "~divideExpression(e.a)~" "~total(e.value).value~")";
 						}}
+						// The operations of the values, of a ring of numbers.
+						auto valueSort=elementSort(leaf),natural=valueSort==Sort.natural;
+						auto ring=valueSort==Sort.natural?"ℕ":valueSort==Sort.integer?"ℤ":valueSort==Sort.rational?"ℚ":"ℝ";
+						auto letter=valueSort==Sort.natural?"N":valueSort==Sort.integer?"Z":valueSort==Sort.rational?"Q":"R";
+						auto addOp=valueSort==Sort.real_?"Value.add":"Functions.add"~letter~".apply",mulOp=valueSort==Sort.real_?"Value.mul":"Functions.mul"~letter~".apply";
 						string expressionProof(uint k){auto e=s.divideExpressions[k];final switch(e.kind){
 							case CFiniteExprKind.force:return forceProof(e.source);
 							case CFiniteExprKind.previous:return "rfl";
-							case CFiniteExprKind.add:return "(congrArg₂ Functions.addN.apply "~expressionProof(e.a)~" "~expressionProof(e.b)~")";
-							case CFiniteExprKind.left:return "(congrArg₂ Functions.mulN.apply "~total(e.value).proof~" "~expressionProof(e.a)~")";
-							case CFiniteExprKind.right:return "(congrArg₂ Functions.mulN.apply "~expressionProof(e.a)~" "~total(e.value).proof~")";
+							case CFiniteExprKind.add:return "(congrArg₂ "~addOp~" "~expressionProof(e.a)~" "~expressionProof(e.b)~")";
+							case CFiniteExprKind.left:return "(congrArg₂ "~mulOp~" "~total(e.value).proof~" "~expressionProof(e.a)~")";
+							case CFiniteExprKind.right:return "(congrArg₂ "~mulOp~" "~expressionProof(e.a)~" "~total(e.value).proof~")";
 						}}
 						auto e="divideExpr"~id,seed="divideSeed"~id;
-						code~="noncomputable def "~e~args~" (x : ℕ) : "~(s.mixed?"MixedDivide.Expr":"AffineRecurrence.Expr ℕ")~" := "~divideExpression(s.cfRoot)~"\n";
-						code~="noncomputable def "~seed~args~" (x : ℕ) : ℕ := "~forceValue(s.base)~"\n";
+						code~="noncomputable def "~e~args~" (x : ℕ) : "~(s.mixed?"MixedDivide.Expr":"AffineRecurrence.Expr "~ring)~" := "~divideExpression(s.cfRoot)~"\n";
+						code~="noncomputable def "~seed~args~" (x : ℕ) : "~ring~" := "~forceValue(s.base)~"\n";
 						e="("~e~dimArg~" γ ξ ρ)";seed="("~seed~dimArg~" γ ξ ρ)";
 						string bridge(uint q){if(q==s.base)return forceProof(q);if(q==s.delta)return expressionProof(s.cfRoot);
 							auto z=nodes[q];if(z.op==BoundOp.primitive&&z.b!=uint.max)return "(congrArg₂ "~valueOperation(z)~" "~bridge(z.a)~" "~bridge(z.b)~")";return "rfl";}
@@ -31317,9 +31357,26 @@ final class Bindings{
 						auto hp="(fun g x => Eq.trans ("~programProof(body)~").symm "~bridge(body)~")";
 						auto sfn="(fun x : Option ℕ => "~name(nodes[s.seedFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
 						auto tfn="(fun x : Option ℕ => "~name(nodes[s.tollFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
-						auto hs="(fun x => "~forceProof(s.base)~")",ht="(fun x => Eq.trans "~expressionProof(s.cfRoot)~" ("~(s.mixed?"MixedDivide":"DivideConquer")~".offset_eq ("~e~" x)))";
+						auto ha=valueSort==Sort.real_?"rfl":"AffineRecurrence.add"~letter,hm=valueSort==Sort.real_?"rfl":"AffineRecurrence.mul"~letter;
+						// The toll reads each call as the zero of the values.
+						string zeroAt(){
+							foreach(x;s.divideExpressions) if(x.kind==CFiniteExprKind.previous){
+								auto z=arena.at(nodes[x.offset].data);
+								return "(n"~to!string(z.id)~".eval ξ) "~total(z).proof;
+							}
+							assert(0,"missing call of a divide recursion");
+						}
+						auto offset=s.mixed?"MixedDivide.offset_eq":natural?"DivideConquer.offset_eq":"DivideConquer.offsetRing_at "~addOp~" "~mulOp~" "~ha~" "~hm~" "~zeroAt();
+						auto hs="(fun x => "~forceProof(s.base)~")",ht="(fun x => Eq.trans "~expressionProof(s.cfRoot)~" ("~offset~" ("~e~" x)))";
 						if(s.mixed){
 							code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (MixedDivide.solve_sum (rec"~id~dimArg~" γ ξ ρ) "~(s.inclusive?"true":"false")~" "~(s.left?"true":"false")~" "~seed~" "~e~" (fun _ => rfl) (fun _ => rfl) "~hp~" "~sfn~" "~tfn~" "~hs~" "~ht~"))\n";
+							continue;
+						}
+						if(!natural){
+							// The coefficient as written is the one of the expression.
+							auto hc="(fun _ => rfl)";
+							auto pow="Functions.pow"~letter~"N.apply",hpow="DivideConquer.pow"~letter~"N_some";
+							code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (DivideConquer.solve_sumRing (rec"~id~dimArg~" γ ξ ρ) "~addOp~" "~mulOp~" "~ha~" "~hm~" "~pow~" "~hpow~" "~radix~" "~co.value~" (of_decide_eq_true rfl) "~(s.inclusive?"true":"false")~" "~(s.left?"true":"false")~" "~seed~" "~e~" "~hc~" "~hp~" (n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id)~".eval ξ) "~co.proof~" "~sfn~" "~tfn~" "~hs~" "~ht~"))\n";
 							continue;
 						}
 						code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (DivideConquer.solve_sum (rec"~id~dimArg~" γ ξ ρ) "~radix~" "~co.value~" (of_decide_eq_true rfl) "~(s.inclusive?"true":"false")~" "~(s.left?"true":"false")~" "~seed~" "~e~" (fun _ => rfl) "~hp~" (n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id)~".eval ξ) "~co.proof~" "~sfn~" "~tfn~" "~hs~" "~ht~"))\n";

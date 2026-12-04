@@ -49,6 +49,26 @@ int main(string[] args){
    enforce(!value.exhausted&&s.format(owner.arena,value)==to!string(expected[n]),c.name~" at "~to!string(n)~": "~s.format(owner.arena,value));++evaluations;
   }
  }
+ // Values in the integers, the rationals and the reals: the same closed form
+ // in their ring, read back at an argument as the recursion is.
+ struct Ring{string name,source,want;}
+ foreach(c;[
+  Ring("RealLogarithm","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1 else f(divN(n,2))+1","λ(n:ℕ). (logN(2,n)+1:ℝ)"),
+  Ring("RealHalfToll","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (n:ℝ) else f(divN(n,2))+1/2","λ(n:ℕ). (divN(n,2^logN(2,n))+1/2·logN(2,n):ℝ)"),
+  Ring("RealLinearToll","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else 2*f(divN(n,2))+n","λ(n:ℕ). ∑(x:ℕ). [x<logN(2,n)]·((guard(defined(divN(n,2^x)),(divN(n,2^x):ℝ)))·2^x)"),
+  Ring("IntegerAffine","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤1 then (1:ℤ) else 3*f(divN(n,2))-1","λ(n:ℕ). 3^logN(2,n)+floor(-1/2·3^logN(2,n)+1/2)"),
+  Ring("RationalTernary","μ(f:ℕ→ℚ).λ(n:ℕ).if n<3 then (1:ℚ) else f(divN(n,3))/2+1","λ(n:ℕ). (1/2)^logN(3,n)-2·((1/2)^logN(3,n)-1)")]){
+  auto owner=Session.open();FunctionSyntax s;
+  auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
+  writeln(c.name,": ",text);enforce(!r.exhausted&&text==c.want,c.name~": "~text);
+  auto proof=s.exportCertificate(owner.arena,r);enforce(proof.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" solver proof");
+  write(buildPath(dir,c.name~".lean"),proof);++certificates;
+  foreach(n;[0u,1u,2u,3u,5u,8u,9u,17u,64u,100u]){
+   auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));
+   auto unfolded=s.run(owner.arena,"("~c.source~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));
+   enforce(!value.exhausted&&!unfolded.exhausted&&s.format(owner.arena,value)==s.format(owner.arena,unfolded),c.name~" at "~to!string(n)~": "~s.format(owner.arena,value));++evaluations;
+  }
+ }
  struct Scalar{string name,source,want;}
  foreach(c;[Scalar("IntegerDivision","divN(1000000000000000000000000000001,3)","333333333333333333333333333333"),Scalar("IntegerLog","logN(2,1023)","9"),Scalar("PowerLog","logN(2,1024)","10"),Scalar("AfterPower","logN(2,1025)","10"),Scalar("ZeroLog","logN(3,0)","0"),Scalar("ZeroDivisor","defined(divN(7,0))","false"),Scalar("InvalidBase","defined(logN(1,8))","false"),Scalar("PartialArgument","defined(logN(2,0 sub 1))","false")]){
   auto owner=Session.open();FunctionSyntax s;auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true));enforce(!r.exhausted&&s.format(owner.arena,r)==c.want,c.name);write(buildPath(dir,c.name~".lean"),s.exportCertificate(owner.arena,r));++certificates;

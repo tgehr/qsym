@@ -4260,6 +4260,8 @@ private Case[] cases(){
 	// Draws with real results read their compositions through the charts of
 	// the real line, which are the compositions on finite combinations of
 	// point masses.
+	// A randomized search that halves its argument.
+	Case("HalvingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(divN(n,2)),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDrawReal","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((1:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD(f(n sub 2),λ(b:ℝ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomUnfoldRealAt","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((1:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD(f(n sub 2),λ(b:ℝ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)))","ℝ","2"),
 	// A recursion on masses that the solvers do not read is kept.
@@ -7990,6 +7992,7 @@ private void run(string directory){
 		if(c.name.indexOf("RandomDraw")==0) enforce(certificate.indexOf("Recursion.fixed_draw_mass ")>=0,c.name~" draw");
 		if(c.name.indexOf("RandomMoment")==0&&c.name!="RandomMomentAt") enforce(certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" moment");
 		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
+		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");
 		if(c.name=="VariableScaleByIndex")
 			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
 		if(c.name.indexOf("AffineTurn")==0){
