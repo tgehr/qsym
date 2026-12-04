@@ -207,6 +207,10 @@ private struct IntervalTerm{
 	// order of the product: one for the axis, the number of a natural
 	// power, a half for a root, minus one for an inverse.
 	bool powerTerm; Rational powerLower; uint powerExponent=uint.max,powerShifted=uint.max,powerOne=uint.max,powerScale=uint.max; uint[] powerLiterals;
+	// From a lower bound that is zero on, `powerZero` is 1 where the bound
+	// is strict and 2 where it is not; then the one power of the product
+	// whose exponent is a term has the exponent `powerDeciding`.
+	ubyte powerZero; uint powerDeciding=uint.max;
 	// The exponential of a quadratic whose curvature is a term that cannot
 	// vanish, beyond a single bound: the literal of the factor of the linear
 	// coefficient over the curvature in the argument. Under a polynomial
@@ -7774,6 +7778,17 @@ final class Bindings{
 		if(op.op==Op.pow||op.op==Op.inv||op.op==Op.builtin&&(op.value==Builtin.sqrtR||op.value==Builtin.powerR)) return axisPowerPole(n.a,pole,depth+1);
 		if(op.op!=Op.mul) return false;
 		return axisPowerPole(n.a,pole,depth+1)||axisPowerPole(n.b,pole,depth+1);
+	}
+	// The powers with a real exponent in such a product, the last of them,
+	// and whether there is an inverse in it. Nothing is built.
+	private void axisPowerShape(uint id,ref uint powers,ref uint last,ref bool inverse,uint depth=0){
+		if(depth>32||!depends(at(id),0)) return;
+		auto n=nodes[id]; if(n.op!=BoundOp.primitive) return;
+		auto op=arena.view(arena.at(n.data));
+		if(op.op==Op.builtin&&op.value==Builtin.powerR){ ++powers; last=id; return; }
+		if(op.op==Op.inv){ inverse=true; axisPowerShape(n.a,powers,last,inverse,depth+1); return; }
+		if(op.op!=Op.mul) return;
+		axisPowerShape(n.a,powers,last,inverse,depth+1); axisPowerShape(n.b,powers,last,inverse,depth+1);
 	}
 	// A product of powers of the innermost variable whose exponents do not
 	// mention it, with factors that do not mention it: the variable, a
@@ -15424,7 +15439,22 @@ final class Bindings{
 				// that step, as it does for the reader of the root.
 				if(summand==uint.max){ RootInterval own; if(rootIntervalData(t.id,own)) return false; }
 				Rational point; Term closed;
-				if(!closedRational(dropIndex(at(bounds.lower)),point,closed)||!(pole<point)) return false;
+				if(!closedRational(dropIndex(at(bounds.lower)),point,closed)||point<pole) return false;
+				if(point==pole){
+					// From zero on. At zero a power with a real exponent is
+					// defined exactly where the exponent is not negative: a
+					// bound that is not strict asks that of the one such
+					// power of the product, beside factors that are defined
+					// at zero by their form, and the observation adds. A
+					// strict bound leaves zero out; next to it the power is
+					// integrable exactly where the sum of the exponents is
+					// above minus one, whatever a factor is where it is not
+					// zero: without a factor, and the observation by itself.
+					if(!pole.zero) return false;
+					uint powers,last; bool inverse; axisPowerShape(id,powers,last,inverse);
+					if(d.strictLower){ if(scaled||part) return false; r.powerZero=1; }
+					else{ if(powers!=1||inverse) return false; r.powerZero=2; }
+				}
 				r.ratioPole=pole; r.powerLower=point; r.powerTerm=true; return true;
 			}
 			IntervalTerm whole;
@@ -16317,6 +16347,18 @@ final class Bindings{
 				BoundTerm power(BoundTerm x){ return primitive(arena.call(Builtin.powerR,[literal,literal]),[x,shifted]); }
 				BoundTerm logarithm(BoundTerm x){ return primitive(arena.call(Builtin.logR,[literal]),[x]); }
 				BoundTerm between(BoundTerm high,BoundTerm low){ return primitive(addOp,[high,primitive(mulOp,[minusOne,low])]); }
+				if(r.powerZero){
+					// `guard(0≤e, b^s·s⁻¹)` under the factors from a bound that
+					// is zero and not strict, with `e` the exponent of the one
+					// power whose exponent is a term, and `guard(-1<E, b^s·s⁻¹)`
+					// from one that is strict, with `E` the sum of the exponents.
+					auto quotient=primitive(mulOp,[power(high),primitive(arena.inv(arena.real_(1)),[shifted])]);
+					if(r.powerZero==1){ d.terms~=r; return guard(primitive(arena.lt(literal,literal),[minusOne,exponent]),quotient); }
+					uint powers,last; bool inverse; axisPowerShape(id,powers,last,inverse);
+					auto deciding=dropIndex(at(nodes[last].b)); r.powerDeciding=deciding.id;
+					if(scaled) quotient=primitive(mulOp,[scale,quotient]);
+					d.terms~=r; return guard(primitive(arena.le(literal,literal),[low,deciding]),quotient);
+				}
 				auto test=primitive(arena.nonzero(arena.real_(1)),[shifted]),mask=arena.mask(truth,arena.real_(1));
 				auto value=primitive(addOp,[
 					primitive(mask,[test,primitive(mulOp,[between(power(high),power(low)),primitive(arena.inv(arena.real_(1)),[shifted])])]),
@@ -25077,6 +25119,75 @@ final class Bindings{
 			p.proof=save(src~"PowerOn "~functionAround(id,pole)~" "~p.scale~" "~p.exponent,p.proof);
 			return p;
 		}
+		// Such a product from zero on: one of its powers has an exponent
+		// that is a term, and the other factors are defined at zero by
+		// their form, the axis, its natural powers and its root.
+		PowerPart powerTotalPart(uint id,ref IntervalTerm r,ref size_t next){
+			enum src="Distribution.StepSource.";
+			string literal(Rational value,out string term){
+				enforce(next<r.powerLiterals.length,"missing literal of a power");auto l=r.powerLiterals[next++];
+				cert.roots~=l;term="("~name(l)~".eval ξ ρ)";
+				return "(Numeric.calculate_sound ξ n"~to!string(nodes[l].data)~" "~cert.q(value)~" rfl)";
+			}
+			bool axis(uint i){auto v=nodes[i];return v.op==BoundOp.variable&&v.data==0;}
+			PowerPart p;p.scale="none";
+			if(axis(id)){auto h=literal(Rational(1),p.exponent);p.proof="("~src~"PowerTotal.axis "~h~")";}
+			else{
+				auto n=nodes[id];enforce(n.op==BoundOp.primitive,"unsupported power at zero");
+				auto op=arena.view(arena.at(n.data));
+				if(op.op==Op.pow){
+					enforce(axis(n.a),"natural power of another expression");
+					auto k=Rational(cast(long)op.value);auto h=literal(k,p.exponent);
+					p.proof="("~src~"PowerTotal.natural "~to!string(op.value)~" "~cert.q(k)~" rfl "~h~")";
+				}else if(op.op==Op.builtin&&op.value==Builtin.sqrtR){
+					enforce(axis(n.a),"root of another expression");
+					auto h=literal(Rational(1)/Rational(2),p.exponent);p.proof="("~src~"PowerTotal.root "~h~")";
+				}else{
+					enforce(op.op==Op.mul,"unsupported operation on a power at zero");
+					bool left=depends(at(n.a),0),right=depends(at(n.b),0);
+					if(left&&right){
+						auto a=powerTotalPart(n.a,r,next),b=powerTotalPart(n.b,r,next);
+						p.exponent="(Value.add "~a.exponent~" "~b.exponent~")";p.scale="("~src~"joinScale "~a.scale~" "~b.scale~")";
+						p.proof="("~src~"PowerTotal.mul "~a.proof~" "~b.proof~")";
+					}else{
+						auto a=powerTotalPart(left?n.a:n.b,r,next);auto c=cert.outside(left?n.b:n.a);
+						p.exponent=a.exponent;
+						p.scale=left?"("~src~"joinScale "~a.scale~" (some "~c~"))":"("~src~"joinScale (some "~c~") "~a.scale~")";
+						p.proof="("~src~"PowerTotal."~(left?"scaleRight ":"scaleLeft ")~c~" "~a.proof~")";
+					}
+				}
+			}
+			p.proof=save(src~"PowerTotal "~functionAt(id)~" "~p.scale~" "~p.exponent,p.proof);
+			return p;
+		}
+		PowerPart powerZeroPart(uint id,ref IntervalTerm r,ref size_t next){
+			enum src="Distribution.StepSource.";
+			auto deciding="("~name(r.powerDeciding)~".eval ξ ρ)";
+			bool power(uint i){uint powers,last;bool inverse;axisPowerShape(i,powers,last,inverse);return powers!=0;}
+			auto n=nodes[id];enforce(n.op==BoundOp.primitive,"unsupported power from zero on");
+			auto op=arena.view(arena.at(n.data));PowerPart p;p.scale="none";
+			if(op.op==Op.builtin&&op.value==Builtin.powerR){
+				cert.roots~=r.powerDeciding;p.exponent=cert.outside(n.b);p.proof="("~src~"PowerZero.power "~p.exponent~")";
+			}else{
+				enforce(op.op==Op.mul,"unsupported operation on a power from zero on");
+				bool left=depends(at(n.a),0),right=depends(at(n.b),0);
+				if(left&&right){
+					// The power that decides is on one side.
+					bool first=power(n.a);
+					auto a=first?powerZeroPart(n.a,r,next):powerTotalPart(n.a,r,next);
+					auto b=first?powerTotalPart(n.b,r,next):powerZeroPart(n.b,r,next);
+					p.exponent="(Value.add "~a.exponent~" "~b.exponent~")";p.scale="("~src~"joinScale "~a.scale~" "~b.scale~")";
+					p.proof="("~src~"PowerZero."~(first?"mul_right ":"mul_left ")~a.proof~" "~b.proof~")";
+				}else{
+					auto a=powerZeroPart(left?n.a:n.b,r,next);auto c=cert.outside(left?n.b:n.a);
+					p.exponent=a.exponent;
+					p.scale=left?"("~src~"joinScale "~a.scale~" (some "~c~"))":"("~src~"joinScale (some "~c~") "~a.scale~")";
+					p.proof="("~src~"PowerZero."~(left?"scaleRight ":"scaleLeft ")~c~" "~a.proof~")";
+				}
+			}
+			p.proof=save(src~"PowerZero "~functionAt(id)~" "~p.scale~" "~p.exponent~" "~deciding,p.proof);
+			return p;
+		}
 		// A product with a hyperbolic factor is the sum of its two halves,
 		// by the structure of the product down to the factor.
 		string halvesShape(IntervalTerm r){
@@ -25193,10 +25304,25 @@ final class Bindings{
 					// built; the lower bound is a positive number.
 					enum src="Distribution.StepSource.";
 					enforce(!d.half&&d.axis==uint.max&&d.constant==uint.max&&(!summand||d.domain==uint.max),"bad power between bounds");
-					size_t next;auto part=powerPart(d.value,r,next);
+					size_t next;auto part=r.powerZero==2?powerZeroPart(d.value,r,next):powerPart(d.value,r,next);
 					enforce(next==r.powerLiterals.length,"literals of a power");
 					auto strictness=truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper);
 					cert.roots~=[r.powerShifted,r.powerExponent];
+					if(r.powerZero){
+						// From zero on: the lower bound is the number zero. Where
+						// it is not strict the value is such a product by its
+						// structure with the power that decides at zero, and the
+						// observation adds; where it is strict the guard is that
+						// of the sum of the exponents.
+						enforce(r.ratioPole.zero&&d.strictLower==(r.powerZero==1)&&(r.powerZero==2||!summand),"bad power from zero on");
+						auto sides=truth(d.swap)~" "~truth(d.strictUpper);
+						auto arguments=cert.closedProof(at(d.lower),Rational(0))~" "~part.proof~" "~literal(r.powerOne,Rational(1))~
+							(r.powerZero==1?" "~literal(d.minusOne,Rational(-1)):"")~" (s := "~name(r.powerShifted)~".eval ξ ρ) rfl";
+						if(summand)return "("~src~"power_zero_piece "~sides~" "~masked~" "~arguments~")";
+						auto observed="("~src~(r.powerZero==1?"power_above_zero ":"power_from_zero ")~sides~" "~arguments~")";
+						if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+						return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
+					}
 					// Around a pole that is not zero all of this is about the
 					// value at the axis plus the pole, between the bounds moved
 					// by it: the lower one is then the sum of two numbers.
