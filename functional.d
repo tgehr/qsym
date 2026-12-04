@@ -332,9 +332,14 @@ struct FunctionSyntax{
 				enforce(p.args.length==2,"get requires a tuple or vector and an index");
 				return finish(b.get(build(p.args[0],ctx,locals,TypeId.init,depth+1),build(p.args[1],ctx,locals,scalarType(Sort.natural),depth+1)));
 			}
+			// The left operand of a binary operation, built to tell types and
+			// vectors from scalars: a scalar operation reads it as it stands,
+			// so that nested sums are built once, not once per enclosing sum.
+			Pattern builtPattern; BoundTerm built;
 			if(p.name=="$mul"||p.name=="$times"||p.name=="$add"||p.name=="$pow"||p.name=="$matmul"||p.name=="dot"){
 				enforce(p.args.length==2,"binary operation requires two arguments");
 				auto left=build(p.args[0],ctx,locals,TypeId.init,depth+1),v=pool.view(b.type(left));
+				builtPattern=p.args[0]; built=left;
 				if(v.kind==TypeKind.type_){
 					if(p.name=="$pow") return finish(b.typeValue(ctx,vectorType(b.typeDenoted(left),p.args[1],locals,null,localTypes)));
 					enforce(p.name=="$times"||p.name=="$mul","invalid type operation"); TypeId[] fields;
@@ -384,6 +389,7 @@ struct FunctionSyntax{
 			auto comparison=positive?p.args[0]:p;
 			if(comparison.name=="$different"){
 				auto left=build(comparison.args[0],ctx,locals,TypeId.init,depth+1),kind=pool.view(b.type(left)).kind;
+				builtPattern=comparison.args[0]; built=left;
 				if(kind==TypeKind.distribution||kind==TypeKind.type_||kind==TypeKind.function_||kind==TypeKind.pi||kind==TypeKind.set||kind==TypeKind.vector||kind==TypeKind.tuple||kind==TypeKind.unit){
 					auto right=build(comparison.args[1],ctx,locals,b.type(left),depth+1);
 					auto eq=kind==TypeKind.type_?b.typeEq(left,right):b.equal(left,right);
@@ -473,7 +479,7 @@ struct FunctionSyntax{
 				// A bracket factor guards the other factors in the scalar product.
 				// Hoist its predicate so scalar elaboration can still see the bracket.
 				if(!root&&(special(q)||local)&&!(factor&&hasBracketFactor(q))){
-					auto term=build(q,ctx,locals,TypeId.init,depth+1); Sort sort;
+					auto term=q is builtPattern?built:build(q,ctx,locals,TypeId.init,depth+1); Sort sort;
 					enforce(scalarSort(b.type(term),sort),"scalar operation received a function or set");
 					auto name="$hole"~to!string(holes.length); holes~=term; params~=Parameter(name,sort); return new Pattern(name);
 				}

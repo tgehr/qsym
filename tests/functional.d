@@ -306,6 +306,12 @@ unittest{
 		assertThrown(s.run(a,source));
 	foreach(source;["μ(n:ℕ).if defined(n) then 0 else 1","μ(p:𝔹).defined(p)","μ(f:Unit→ℝ).λ(u:Unit).if defined(f(u)) then 1 else 2"])
 		assertThrown(s.run(a,source),source);
+	// A sum whose left operand runs a recursion is read with that operand
+	// built once, also where such sums nest: forty levels read at once.
+	import std.conv:to;
+	string deep="(μ(f:ℕ→ℝ).λ(k:ℕ).f(k+1))(0)";
+	foreach(k;1..40) deep="["~to!string(k)~"≤n]·("~deep~")+[n≤"~to!string(k)~"]·"~to!string(k);
+	enforce(s.inspectType(a,"λ(n:ℕ). "~deep)=="ℕ→ℝ","nested sums");
 	assertThrown(s.declare("f:ℕ→ℕ,f:ℝ→ℝ"));
 	assertThrown(s.declare("domain:ℕ→ℕ"));
 	s.declare("f:ℕ→ℕ,S:Set(ℝ)");
