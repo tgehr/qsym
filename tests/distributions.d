@@ -2693,7 +2693,25 @@ private Case[] cases(){
 	Case("AxisPowerCompeting","∫dx [1≤x]·[l≤x≤u]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerAbove","∫dx [1≤x]·x^(-a)·λ[x]","ℝ"),
 	Case("AxisPowerExponential","∫dx [1≤x≤2]·x^a·exp(-x)·λ[x]","ℝ"),
-	Case("AxisPowerShift","∫dx [1≤x≤2]·(x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerShift","∫dx [1≤x≤2]·(x+1)^a·λ[x]","ℝ","[a≠-1]·((-2^(a+1)+3^(a+1))·(a+1)⁻¹)+[a=-1]·(-log(2)+log(3))"),
+	Case("AxisPowerShiftFirst","∫dx [0≤x≤1]·(1+x)^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerShiftCube","∫dx [0≤x≤1]·(x+1)^(1/3)·λ[x]","ℝ","3/4·2^(4/3)-3/4"),
+	Case("AxisPowerShiftBelow","∫dx [3≤x≤4]·(x-2)^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerShiftHalf","∫dx [1≤x≤2]·(x-1/2)^a·λ[x]","ℝ","[a≠-1]·((-(1/2)^(a+1)+(3/2)^(a+1))·(a+1)⁻¹)+[a=-1]·log(3)"),
+	Case("AxisPowerShiftBound","∫dx [0≤x≤u]·c·(x+1)^a·λ[x]","ℝ","[0≤u]·(c·([a≠-1]·(((u+1)^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(u+1)))"),
+	Case("AxisPowerShiftInverse","∫dx [0≤x≤1]·c/(x+1)^a·λ[x]","ℝ","c·([a≠1]·((2^(-a+1)-1)·(-a+1)⁻¹)+[a=1]·log(2))"),
+	Case("AxisPowerShiftRoot","∫dx [3≤x≤4]·(x-2)^a·sqrt(x-2)·λ[x]","ℝ","[a≠-3/2]·((2^(a+3/2)-1)·(a+3/2)⁻¹)+[a=-3/2]·log(2)"),
+	Case("AxisPowerShiftAxis","∫dx [0≤x≤1]·(x+1)·(x+1)^a·λ[x]","ℝ","[a≠-2]·((2^(a+2)-1)·(a+2)⁻¹)+[a=-2]·log(2)"),
+	Case("AxisPowerShiftNatural","∫dx [0≤x≤1]·(x+1)^2·(x+1)^a·λ[x]","ℝ","[a≠-3]·((2^(a+3)-1)·(a+3)⁻¹)+[a=-3]·log(2)"),
+	Case("AxisPowerShiftFunction","λ(a:ℝ).∫dx [0≤x≤1]·(x+1)^a·λ[x]","ℝ→ℝ","λ(a:ℝ). [a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerShiftSum","∫dx [0≤x≤1]·((x+1)^a+x)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)+1/2"),
+	Case("AxisPowerShiftTwo","∫dx [0≤x≤1]·((x+1)^a+(x+2)^b)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[b≠-1]·((-2^(b+1)+3^(b+1))·(b+1)⁻¹)+[a=-1]·log(2)+[b=-1]·(-log(2)+log(3))"),
+	Case("AxisPowerShiftPolynomial","∫dx [0≤x≤1]·x·(x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerShiftPole","∫dx [2<x≤3]·(x-2)^a·λ[x]","ℝ"),
+	Case("AxisPowerShiftAcross","∫dx [0≤x≤3]·(x-2)^a·λ[x]","ℝ"),
+	Case("AxisPowerShiftScaled","∫dx [0≤x≤1]·(2·x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerShiftTerm","∫dx [0≤x≤1]·(x+b)^a·λ[x]","ℝ"),
+	Case("AxisPowerShiftMixed","∫dx [1≤x≤2]·x^a·(x+1)^a·λ[x]","ℝ"),
 	Case("AxisPowerLogarithm","∫dx [1≤x≤2]·x^a·log(x)·λ[x]","ℝ"),
 	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ"),
 	Case("AxisPowerSelf","∫dx [1≤x≤2]·x^x·λ[x]","ℝ"),
@@ -8271,28 +8289,43 @@ private void run(string directory){
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
 			// Left as they are: a lower bound that is zero, negative or a term,
 			// also where another bound says that it is positive; a single
-			// bound; a factor that is no power of the axis; a power of the
-			// axis plus a number, of a number, and of the axis to the axis.
-			bool retained=among("Zero","Negative","Lower","Competing","Above","Exponential","Shift","Logarithm","Base","Self");
+			// bound; a factor that is no power of the axis; a power of a
+			// number, and of the axis to the axis. Around a pole: the axis
+			// itself in front, a lower bound at the pole or below it, a
+			// multiple of the axis or a term beside it under the power, and
+			// powers around two poles.
+			bool retained=among("Zero","Negative","Lower","Competing","Above","Exponential","Logarithm","Base","Self",
+				"ShiftPolynomial","ShiftPole","ShiftAcross","ShiftScaled","ShiftTerm","ShiftMixed");
 			// The summands of a sum add, each by its structure.
-			bool added=among("Sum","Difference","Pieces","BesideRoot","Wide");
+			bool added=among("Sum","Difference","Pieces","BesideRoot","Wide","ShiftSum","ShiftTwo");
+			// Around a pole: the value at the axis plus the pole, between the
+			// bounds moved by it.
+			bool around=c.name.indexOf("AxisPowerShift")==0&&!retained;
+			enforce(has("shift_between ")==(around&&!added),c.name~" around a pole");
+			enforce(has("shift_piece ")==(around&&added),c.name~" summand around a pole");
+			enforce(has("moved_number ")==around,c.name~" lower bound moved by the pole");
+			enforce(has("PowerOn.power_shifted ")==(around&&!among("Shift")),c.name~" axis before the number");
+			enforce(has("PowerOn.power_shifted' ")==among("Shift"),c.name~" number before the axis");
+			enforce(has("PowerOn.axis_shifted ")==among("ShiftAxis"),c.name~" axis plus the number by itself");
+			enforce(has("PowerOn.natural_shifted ")==among("ShiftNatural"),c.name~" natural power around a pole");
+			enforce(has("PowerOn.root_shifted ")==among("ShiftRoot"),c.name~" root around a pole");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("power_between ")==(!retained&&!added),c.name~" power between bounds");
 			enforce(has("power_piece ")==added,c.name~" summands that add");
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)==(!retained&&!added),c.name~" certificate");
 			// The evidence follows the structure of the product.
-			enforce(has("PowerOn.power ")==!retained,c.name~" power of the axis");
+			enforce(has("PowerOn.power ")==(!retained&&!around),c.name~" power of the axis");
 			enforce(has("PowerOn.natural ")==among("Natural"),c.name~" natural power");
 			enforce(has("PowerOn.axis ")==among("Quotient","Mixed","Difference","Wide"),c.name~" axis");
 			enforce(has("PowerOn.root ")==among("Root","Mixed"),c.name~" root");
-			enforce(has("PowerOn.inv ")==among("Inverse","Quotient","Mixed","Under"),c.name~" inverse");
-			enforce(has("PowerOn.mul ")==among("Natural","Quotient","Root","Mixed","Difference","Wide"),c.name~" product of powers");
-			enforce(has("PowerOn.scaleLeft ")==among("Scale","Domain","Natural","Difference"),c.name~" factor on the left");
+			enforce(has("PowerOn.inv ")==among("Inverse","Quotient","Mixed","Under","ShiftInverse"),c.name~" inverse");
+			enforce(has("PowerOn.mul ")==among("Natural","Quotient","Root","Mixed","Difference","Wide","ShiftRoot","ShiftAxis","ShiftNatural"),c.name~" product of powers");
+			enforce(has("PowerOn.scaleLeft ")==among("Scale","Domain","Natural","Difference","ShiftBound","ShiftInverse"),c.name~" factor on the left");
 			enforce(has("PowerOn.scaleRight ")==among("ScaleRight"),c.name~" factor on the right");
 			if(among("Domain")) enforce(has("between_guard_integral "),c.name~" domain of a factor");
 			if(among("BesideRoot")) enforce(has("root_between "),c.name~" beside a root");
 			// A number for the exponent decides the two cases.
-			if(!retained) enforce((text.indexOf("log(")>=0)==!among("Cube","CubeBound","Inverse","Circle"),c.name~": "~text);
+			if(!retained) enforce((text.indexOf("log(")>=0)==!among("Cube","CubeBound","Inverse","Circle","ShiftCube"),c.name~": "~text);
 		}
 		if(c.name.indexOf("AxisRoot")==0||c.name=="DomainAxisRoot"){
 			enum src="Distribution.StepSource.";

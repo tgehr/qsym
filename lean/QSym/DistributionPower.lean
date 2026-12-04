@@ -119,6 +119,94 @@ theorem PowerOn.mul {f g : ℝ → Option ℝ} {S T : Option (Option ℝ)} {E₁
         rcases S with _ | _ | c <;> rcases T with _ | _ | d <;>
           simp [scaleBy, joinScale, Value.mul, Value.add, Real.rpow_add hx] <;> ring⟩
 
+/-! Around another point of the axis: the axis plus a closed term under the
+powers is the axis moved by that term, and all of the above is about the
+value at the axis plus the point. -/
+
+private theorem moved (s : ℚ) {c : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s))) (y : ℝ) :
+    Value.add (some (y + (s : ℝ))) c = some y := by
+  subst hc
+  simp [Value.add, Numeric.denote]
+
+private theorem moved' (s : ℚ) {c : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s))) (y : ℝ) :
+    Value.add c (some (y + (s : ℝ))) = some y := by
+  subst hc
+  simp [Value.add, Numeric.denote]
+
+/-- The axis plus a closed term is the first power of the moved axis. -/
+theorem PowerOn.axis_shifted (s : ℚ) {c o : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s)))
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ))) :
+    PowerOn (fun y => Value.add (some (y + (s : ℝ))) c) none o := by
+  simp only [moved s hc]
+  exact PowerOn.axis ho
+
+/-- The same with the closed term first. -/
+theorem PowerOn.axis_shifted' (s : ℚ) {c o : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s)))
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ))) :
+    PowerOn (fun y => Value.add c (some (y + (s : ℝ)))) none o := by
+  simp only [moved' s hc]
+  exact PowerOn.axis ho
+
+/-- A natural power of the axis plus a closed term. -/
+theorem PowerOn.natural_shifted (s : ℚ) {c : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s))) (k : ℕ) (q : ℚ)
+    (hq : decide (q = (k : ℚ)) = true) {e : Option ℝ}
+    (he : e = some (Numeric.denote (s := .real) q)) :
+    PowerOn (fun y => (Value.add (some (y + (s : ℝ))) c).map (fun z : ℝ => z ^ k)) none e := by
+  simp only [moved s hc]
+  exact PowerOn.natural k q hq he
+
+/-- The same with the closed term first. -/
+theorem PowerOn.natural_shifted' (s : ℚ) {c : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s))) (k : ℕ) (q : ℚ)
+    (hq : decide (q = (k : ℚ)) = true) {e : Option ℝ}
+    (he : e = some (Numeric.denote (s := .real) q)) :
+    PowerOn (fun y => (Value.add c (some (y + (s : ℝ)))).map (fun z : ℝ => z ^ k)) none e := by
+  simp only [moved' s hc]
+  exact PowerOn.natural k q hq he
+
+/-- A power of the axis plus a closed term whose exponent is any term. -/
+theorem PowerOn.power_shifted (s : ℚ) {c : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s))) (e : Option ℝ) :
+    PowerOn (fun y => Functions.powerR.apply (Value.add (some (y + (s : ℝ))) c) e) none e := by
+  simp only [moved s hc]
+  exact PowerOn.power e
+
+/-- The same with the closed term first. -/
+theorem PowerOn.power_shifted' (s : ℚ) {c : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s))) (e : Option ℝ) :
+    PowerOn (fun y => Functions.powerR.apply (Value.add c (some (y + (s : ℝ)))) e) none e := by
+  simp only [moved' s hc]
+  exact PowerOn.power e
+
+/-- The root of the axis plus a closed term. -/
+theorem PowerOn.root_shifted (s : ℚ) {c h : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s)))
+    (hh : h = some (Numeric.denote (s := .real) (1 / 2 : ℚ))) :
+    PowerOn (fun y => Functions.sqrtR.apply (Value.add (some (y + (s : ℝ))) c)) none h := by
+  simp only [moved s hc]
+  exact PowerOn.root hh
+
+/-- The same with the closed term first. -/
+theorem PowerOn.root_shifted' (s : ℚ) {c h : Option ℝ}
+    (hc : c = some (Numeric.denote (s := .real) (-s)))
+    (hh : h = some (Numeric.denote (s := .real) (1 / 2 : ℚ))) :
+    PowerOn (fun y => Functions.sqrtR.apply (Value.add c (some (y + (s : ℝ))))) none h := by
+  simp only [moved' s hc]
+  exact PowerOn.root hh
+
+/-- A bound that is a number, moved by a number. -/
+theorem moved_number {a σ : Option ℝ} (p q : ℚ)
+    (ha : a = some (Numeric.denote (s := .real) p))
+    (hσ : σ = some (Numeric.denote (s := .real) q)) :
+    Value.add a σ = some (Numeric.denote (s := .real) (p + q)) := by
+  subst ha hσ
+  simp [Value.add, Numeric.denote]
+
 private theorem compare_power (s : Bool) (l u : ℝ) :
     compare s (some l) (some u) = some (decide (if s = true then l < u else l ≤ u)) := by
   cases s <;> simp [compare, Value.lt, Value.le]
@@ -333,5 +421,62 @@ theorem power_piece (swap sl su : Bool) {a b : Option ℝ} {f v : ℝ → Option
   obtain ⟨out, hout, hI, hN⟩ := power_observation swap sl su l₀ hl₀ ha hv ho hm hs
   rw [hfe, hout]
   exact Piece.of_integral hI hN
+
+/-! Around another point as a summand: an observation that adds stays one
+where its weight is moved along the axis. -/
+
+/-- A weight moved along the axis is observed as the weight is. -/
+theorem Piece.translate {f : ℝ → Option ℝ} {out : Option ℝ} (s : ℝ)
+    (h : Piece (fun y => f (y + s)) out) : Piece f out := by
+  refine Piece.of_integral ?_ fun hn => ?_
+  · rw [← partialIntegral_translate s f]
+    exact h.integral
+  · rcases h with ⟨_, _, ho⟩ | ⟨⟨y, hy⟩, _⟩
+    · rw [ho] at hn
+      cases hn
+    · exact ⟨y + s, hy⟩
+
+private theorem power_compare_shift (t : Bool) (a b : Option ℝ) (σ : ℝ) :
+    compare t (Value.add a (some σ)) (Value.add b (some σ)) = compare t a b := by
+  cases a <;> cases b <;> cases t <;> simp [compare, Value.add, Value.lt, Value.le]
+
+private theorem power_guard_shift (swap sl su : Bool) (a b : Option ℝ) (s y : ℝ) :
+    intervalGuard swap sl su (Value.add a (some (-s))) (Value.add b (some (-s))) y =
+      intervalGuard swap sl su a b (y + s) := by
+  have hl : ∀ t : Bool, compare t (Value.add a (some (-s))) (some y) = compare t a (some (y + s)) := by
+    intro t
+    cases a with
+    | none => cases t <;> rfl
+    | some l =>
+      have h1 : l + -s < y ↔ l < y + s := by constructor <;> intro h <;> linarith
+      have h2 : l + -s ≤ y ↔ l ≤ y + s := by constructor <;> intro h <;> linarith
+      cases t <;> simp [compare, Value.add, Value.lt, Value.le, h1, h2]
+  have hu : ∀ t : Bool, compare t (some y) (Value.add b (some (-s))) = compare t (some (y + s)) b := by
+    intro t
+    cases b with
+    | none => cases t <;> rfl
+    | some u =>
+      have h1 : y < u + -s ↔ y + s < u := by constructor <;> intro h <;> linarith
+      have h2 : y ≤ u + -s ↔ y + s ≤ u := by constructor <;> intro h <;> linarith
+      cases t <;> simp [compare, Value.add, Value.lt, Value.le, h1, h2]
+  cases swap <;> simp only [intervalGuard, hl, hu]
+
+/-- A summand around a point `s` between two bounds: the summand moved to
+zero between the bounds moved along with it. -/
+theorem shift_piece (swap sl su : Bool) {a b σ : Option ℝ} {f v : ℝ → Option ℝ} (s : ℚ)
+    {X : Option ℝ} (hσ : σ = some (Numeric.denote (s := .real) (-s)))
+    (hf : Masked f (intervalGuard swap sl su a b) v)
+    (h : Piece (fun y => Value.mask
+        (intervalGuard swap sl su (Value.add a σ) (Value.add b σ) y) (v (y + (s : ℝ))))
+      (Value.mask (compare (sl || su) (Value.add a σ) (Value.add b σ)) X)) :
+    Piece f (Value.mask (compare (sl || su) a b) X) := by
+  have hfe : f = fun x => Value.mask (intervalGuard swap sl su a b x) (v x) :=
+    funext hf.equation
+  have hs : σ = some (-(s : ℝ)) := by rw [hσ]; simp [Numeric.denote]
+  subst hs
+  rw [power_compare_shift] at h
+  simp only [power_guard_shift] at h
+  rw [hfe]
+  exact Piece.translate (s : ℝ) h
 
 end QSym.Distribution.StepSource
