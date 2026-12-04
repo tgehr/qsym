@@ -239,6 +239,17 @@ private struct IntervalTerm{
 	// the negated square, minus one and minus two. Only the first is in
 	// the exponent where the phase has no constant.
 	bool partsTerm; uint partsPrimitive=uint.max,partsInner=uint.max; Rational partsSquare;
+	// A polynomial times the exponential of a quadratic whose curvature is
+	// a term, between two bounds. The integral has the error function
+	// where the curvature is negative and `erfi` where it is positive, and
+	// where it is zero it is that of `signFlat`: the same value with the
+	// exponential of the constant and linear part of the exponent, whose
+	// terms follow this one. `rateZero` is the literal of the zero that the
+	// curvature is compared with, and `side` that of the half in the
+	// vertex. Under a polynomial `bell` has the rows of the moments and
+	// the tables of the rest, as beyond a single bound, and `ends` the
+	// literals of the tables at the upper and at the lower bound.
+	bool signTerm; uint signFlat=uint.max;
 }
 // One affine operation around a turning coordinate. The axis-independent
 // coefficient has the same scalar syntax at every endpoint.
@@ -7675,6 +7686,36 @@ final class Bindings{
 		auto scale=errorScale(id);
 		return scale==BoundTerm.init?value:primitive(mulOp,[scale,value]);
 	}
+	// A polynomial times the exponential of a quadratic, with factors that
+	// do not mention the axis, where the curvature of the quadratic is
+	// zero: the same product with the exponential of the constant and
+	// linear part in the place of its exponential, which must be the only
+	// one. A coefficient that is absent is a literal zero.
+	private BoundTerm signFlatValue(uint id){
+		BellParts built; if(!bellParts(id,built,true)) return BoundTerm.init;
+		auto inner=context(at(id)),ctx=Scope(this,contexts[inner.index].parent);
+		BoundTerm lifted(BoundTerm t){
+			BoundTerm[] values; foreach(i;0..depth(ctx)) values~=variable(inner,i+1);
+			return substitute(t,inner,values);
+		}
+		auto zero=scalar(inner,arena.real_(0));
+		auto constant=built.c[0].present?lifted(built.c[0].term):zero,linear=built.c[1].present?lifted(built.c[1].term):zero;
+		auto exponent=primitive(arena.add(arena.real_(0),arena.real_(0),true),[constant,
+			primitive(arena.mul(arena.real_(1),arena.real_(1),true),[linear,variable(inner,0)])]);
+		uint count;
+		BoundTerm replaced(uint i){
+			Rational[] p;
+			final switch(bellFactor(i,p)){
+				case BellFactor.exponential:++count; return primitive(arena.call(Builtin.expR,[arena.real_(0)]),[exponent]);
+				case BellFactor.product:
+					auto a=replaced(nodes[i].a),b=replaced(nodes[i].b);
+					return primitive(arena.at(nodes[i].data),[a,b]);
+				case BellFactor.none,BellFactor.polynomial,BellFactor.scale,BellFactor.symbolic:return at(i);
+			}
+		}
+		auto value=replaced(id);
+		return count==1?value:BoundTerm.init;
+	}
 	// The product of the factors of a polynomial in front of the error
 	// function that do not mention the axis, in their order: a polynomial
 	// in the axis is one factor, whatever it is made of.
@@ -14989,6 +15030,25 @@ final class Bindings{
 			bool errorParts(uint id,ref IntervalTerm r){
 				return !d.half&&d.unit==uint.max&&solution.from.length==1&&errorPartsTerm(id,r);
 			}
+			// Between two bounds, a rational polynomial times the exponential
+			// of a quadratic whose curvature is a term that does not mention
+			// the axis. There it is integrable whatever the curvature is: with
+			// the error function where the curvature is negative, with `erfi`
+			// where it is positive, and where it is zero the exponent is
+			// linear, a value of its own. A term where that value is one.
+			bool symbolicCurvatureBetween(uint id,ref IntervalTerm r){
+				if(d.half||d.unit!=uint.max||solution.from.length!=1) return false;
+				BellParts found;
+				if(!bellParts(id,found,false)||!found.exponent||found.symbolic) return false;
+				auto p=found.p,c=found.c; while(p.length&&p[$-1].zero) p.length=p.length-1;
+				if(!p.length||p.length>17||!c[2].present||c[2].closed) return false;
+				if(p.length>1){
+					if(!curvatureTables(p,r.bell.rows,r.bell.tables)) return false;
+					r.half=Rational(1)/Rational(2);
+				}else{ r.half=p[0]/Rational(2); if(r.half.words>128) return false; }
+				auto flat=signFlatValue(id); if(flat==BoundTerm.init) return false;
+				r.bell.constant=p[0]; r.signFlat=flat.id; r.signTerm=true; return true;
+			}
 			// Decide before building anything: a refused integral leaves no
 			// terms behind. Beyond a single bound every term must decay.
 			bool admissible(uint id,uint depth){
@@ -14999,6 +15059,7 @@ final class Bindings{
 				auto q=nodes[id];
 				if(depth>16||solution.from.length!=1) return false;
 				if(errorParts(id,r)) return admissible(r.partsInner,depth+1);
+				if(symbolicCurvatureBetween(id,r)) return admissible(r.signFlat,depth+1);
 				uint inside;
 				if(!d.half&&intervalFactor(q,inside)!=uint.max) return admissible(inside,depth+1);
 				return isOp(q,Op.add)&&admissible(q.a,depth+1)&&admissible(q.b,depth+1);
@@ -15540,6 +15601,88 @@ final class Bindings{
 				auto scale=errorPartsScale(id);
 				return scale==BoundTerm.init?value:primitive(mulOp,[scale,value]);
 			}
+			// `[c₂<0]·(K₋·(erf(√(-c₂)·(b+δ)) - erf(√(-c₂)·(a+δ)))) +
+			// [0<c₂]·(K₊·(erfi(√c₂·(b+δ)) - erfi(√c₂·(a+δ))))`, where `δ` is
+			// `c₁/(2·c₂)`, `K₋` is half the constant times
+			// `exp(c₀-c₁²/(4·c₂))·√(-π/c₂)` and `K₊` the same with `√(π/c₂)`,
+			// under the scale; plus the integral without a curvature under the
+			// mask of a curvature that is zero. Under a polynomial the first is
+			// `R(b)·exp(Q(b)) - R(a)·exp(Q(a)) + κ·(…)` with half that
+			// exponential and root in `K`, under the mask of a curvature that
+			// is not zero: `R` and `κ` have its inverse.
+			BoundTerm signValue(ref IntervalTerm r,uint id,BoundTerm flat){
+				BellParts built; bellParts(id,built,true);
+				auto curvature=built.c[2].term,literal=arena.real_(0),truth=arena.boolean(true);
+				BoundTerm coefficient(size_t i,ref uint zero){
+					if(built.c[i].present) return built.c[i].term;
+					auto filled=scalar(ctx,arena.real_(0)); zero=filled.id; return filled;
+				}
+				auto constant=coefficient(0,r.bell.zero0),linear=coefficient(1,r.bell.zero1);
+				BoundTerm apply1(Builtin f,BoundTerm x){ return primitive(arena.call(f,[literal]),[x]); }
+				auto half=scalar(ctx,arena.real_(r.half)),quarter=scalar(ctx,arena.real_(Rational(-1)/Rational(4)));
+				auto circle=scalar(ctx,arena.call(Builtin.pi,[])),side=scalar(ctx,arena.real_(Rational(1)/Rational(2))),zero=scalar(ctx,arena.real_(0));
+				r.bell.factor=half.id; r.bell.exponent=quarter.id; r.bell.circle=circle.id; r.bell.curvature=curvature.id; r.side=side.id; r.rateZero=zero.id;
+				auto inverse=primitive(arena.inv(arena.real_(1)),[curvature]);
+				auto height=apply1(Builtin.expR,primitive(addOp,[constant,primitive(mulOp,[primitive(mulOp,[quarter,inverse]),primitive(mulOp,[linear,linear])])]));
+				auto shift=primitive(mulOp,[primitive(mulOp,[side,inverse]),linear]);
+				BoundTerm between(BoundTerm front,Builtin f,BoundTerm root){
+					BoundTerm at_(BoundTerm o){ return apply1(f,primitive(mulOp,[root,primitive(addOp,[o,shift])])); }
+					return primitive(mulOp,[front,primitive(addOp,[at_(upper),primitive(mulOp,[minusOne,at_(lower)])])]);
+				}
+				BoundTerm front(BoundTerm under){ return primitive(mulOp,[half,primitive(mulOp,[height,apply1(Builtin.sqrtR,primitive(mulOp,[circle,under]))])]); }
+				auto mask=arena.mask(truth,arena.real_(1)),less=arena.lt(literal,literal);
+				auto value=primitive(addOp,[
+					primitive(mask,[primitive(less,[curvature,zero]),between(front(primitive(mulOp,[minusOne,inverse])),Builtin.erfR,apply1(Builtin.sqrtR,primitive(mulOp,[minusOne,curvature])))]),
+					primitive(mask,[primitive(less,[zero,curvature]),between(front(inverse),Builtin.erfiR,apply1(Builtin.sqrtR,curvature))])]);
+				if(r.bell.tables.length){
+					// The rows of `κ` and the tables of the rest are written as
+					// beyond a single bound, the rest at both bounds.
+					auto below=scalar(ctx,arena.real_(Rational(-1)/Rational(2))); r.curvatureHalf=below.id;
+					auto width=primitive(mulOp,[below,inverse]);
+					BoundTerm balanced(BoundTerm[] xs){ return xs.length==1?xs[0]:primitive(addOp,[balanced(xs[0..$/2]),balanced(xs[$/2..$])]); }
+					BoundTerm power(BoundTerm x,size_t i){ return i==1?x:primitive(arena.pow(arena.real_(0),cast(uint)i),[x]); }
+					BoundTerm[] parts;
+					foreach(l,row;r.bell.rows){
+						uint[] literals;
+						if(row.length>1||!row[0].zero) foreach(i,c;row){
+							if(i&&(c.zero||!built.c[1].present)){ literals~=uint.max; continue; }
+							auto coefficient_=scalar(ctx,arena.real_(c)); literals~=coefficient_.id;
+							auto monomial=!i?coefficient_:primitive(mulOp,[coefficient_,power(linear,i)]);
+							parts~=!l?monomial:primitive(mulOp,[power(width,l),monomial]);
+						}
+						r.bell.rowLiterals~=literals;
+					}
+					BoundTerm rest(size_t e,BoundTerm bound){
+						Rational point; Term closed; r.ends[e].zero=closedRational(bound,point,closed)&&point.zero;
+						BoundTerm[] terms;
+						foreach(l,table;r.bell.tables){
+							uint[][] tableLiterals; auto raised=power(width,l+1);
+							foreach(i,row;table){
+								if(i&&!built.c[1].present) break;
+								uint[] literals;
+								if(row.length>1||!row[0].zero){
+									auto factor=!i?raised:primitive(mulOp,[raised,power(linear,i)]);
+									foreach(j,c;row){
+										if(j&&(c.zero||r.ends[e].zero)){ literals~=uint.max; continue; }
+										auto coefficient_=scalar(ctx,arena.real_(c)); literals~=coefficient_.id;
+										terms~=primitive(mulOp,[factor,!j?coefficient_:primitive(mulOp,[coefficient_,power(bound,j)])]);
+									}
+								}
+								tableLiterals~=literals;
+							}
+							r.ends[e].tables~=tableLiterals;
+						}
+						auto quadratic=primitive(addOp,[constant,primitive(addOp,[primitive(mulOp,[linear,bound]),primitive(mulOp,[curvature,primitive(mulOp,[bound,bound])])])]);
+						return primitive(mulOp,[balanced(terms),apply1(Builtin.expR,quadratic)]);
+					}
+					auto above=rest(0,upper),under=rest(1,lower);
+					value=primitive(addOp,[primitive(addOp,[above,primitive(mulOp,[minusOne,under])]),primitive(mulOp,[balanced(parts),value])]);
+				}
+				if(built.scaled) value=primitive(mulOp,[built.scale,value]);
+				auto test=primitive(arena.nonzero(arena.real_(1)),[curvature]);
+				if(r.bell.tables.length) value=primitive(mask,[test,value]);
+				return primitive(addOp,[value,primitive(mask,[primitive(arena.not_(truth),[test]),flat])]);
+			}
 			BoundTerm build(uint id,uint depth){
 				IntervalTerm r; Rational[] p,exponent; Rational rate; r.value=id;
 				if(intervalTrig(id,r)) return trigDifference(r);
@@ -15562,6 +15705,13 @@ final class Bindings{
 					auto integral=build(r.partsInner,depth+1);
 					if(integral==BoundTerm.init){ d.terms.length=own; return integral; }
 					return errorPartsValue(d.terms[own],id,integral);
+				}
+				if(symbolicCurvatureBetween(id,r)){
+					// The term stands before those of the value without a curvature.
+					auto own=d.terms.length; d.terms~=r;
+					auto flat=build(r.signFlat,depth+1);
+					if(flat==BoundTerm.init){ d.terms.length=own; return flat; }
+					return signValue(d.terms[own],id,flat);
 				}
 				auto q=nodes[id]; uint inside;
 				if(!d.half){
@@ -25077,6 +25227,76 @@ final class Bindings{
 					enforce(q.errorAt!=uint.max,"certificates of a term that are not among those of the result");
 					auto own=cert.errorParts(r,id,q.errorAt+r.errorAt);
 					return "("~termsName~".errorParts "~own~" "~terms(r.partsInner)~")";
+				}
+				if(r.signTerm){
+					// A curvature that is a term between two bounds: the value
+					// and its exponent by their structure, the value without a
+					// curvature in the same way with its exponent as it stands,
+					// and the literals; the terms of that value follow this one.
+					// Under a polynomial also the rows of the moments and the
+					// tables of the rest at both bounds, as beyond a single
+					// bound: a monomial that is skipped has a coefficient that
+					// is zero, or its value is a closed zero.
+					enum src="Distribution.StepSource.";
+					auto g=r.bell;string exponent,flatExponent;AxisCoefficient[] poly,flatPoly;
+					auto hv=cert.bell(id,exponent,poly),flat=cert.bell(r.signFlat,flatExponent,flatPoly);
+					cert.roots~=r.signFlat;
+					string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
+					if(g.zero0!=uint.max)exponent="("~src~"Quadratic.fill0 "~literal(g.zero0,Rational(0))~" "~exponent~")";
+					if(g.zero1!=uint.max)exponent="("~src~"Quadratic.fill1 "~literal(g.zero1,Rational(0))~" "~exponent~")";
+					auto literals=literal(g.factor,r.half)~" "~literal(g.exponent,Rational(-1)/Rational(4))~" "~literal(r.side,Rational(1)/Rational(2));
+					auto last=literal(r.rateZero,Rational(0))~" rfl ";
+					auto without="(v₀ := "~cert.functionAt(r.signFlat)~") ";
+					if(!g.tables.length){
+						auto own="("~termsName~".curvature "~without~cert.q(g.constant)~" "~cert.q(r.half)~" "~hv~" "~exponent~" rfl "~flat~" (fun _ => rfl) "~literals~" "~last;
+						return own~terms(r.signFlat)~")";
+					}
+					enforce(g.rows.length==g.rowLiterals.length,"bad rows of a curvature");
+					auto central=g.zero1!=uint.max;
+					string list(Rational[] row){string t="[";foreach(i,c;row)t~=(i?", ":"")~cert.q(c);return t~"]";}
+					string sums(size_t n){return n==1?src~"Sums.one":"("~src~"Sums.add "~sums(n/2)~" "~sums(n-n/2)~")";}
+					string[2] rests;
+					foreach(e;0..2){
+						auto end=r.ends[e];
+						enforce(end.tables.length==g.tables.length,"bad tables of a curvature");
+						auto vanish=end.zero?cert.closedProof(at(e?d.lower:d.upper),Rational(0)):"";
+						size_t count;string monomials=src~"MomentTerms.done";
+						foreach_reverse(l,rows;g.tables)foreach_reverse(i,row;rows){
+							if(i&&central) continue;
+							if(row.length>1||!row[0].zero){
+								string h=src~"RowTerms.done";
+								foreach_reverse(j,c;row){
+									if(end.tables[l][i][j]!=uint.max){++count;h="("~src~"RowTerms.term "~cert.q(c)~" "~literal(end.tables[l][i][j],c)~" "~h~")";}
+									else h=end.zero?"("~src~"RowTerms.vanish "~vanish~" "~h~")":"("~src~"RowTerms.zero "~h~")";
+								}
+								monomials="("~src~"MomentTerms.present "~h~" "~monomials~")";
+							}else monomials="("~src~"MomentTerms.absent "~list(row)~" "~monomials~")";
+						}
+						enforce(count!=0,"empty tables of a curvature");
+						rests[e]=monomials~" "~sums(count);
+					}
+					string tables;
+					foreach_reverse(rows;g.tables){
+						string table;foreach_reverse(row;rows)table=list(row)~(table.length?", ":"")~table;
+						tables="["~table~"]"~(tables.length?", ":"")~tables;
+					}
+					size_t moments;string constants=src~"MomentTerms.done",table;
+					foreach_reverse(l,row;g.rows){
+						if(row.length>1||!row[0].zero){
+							string h=src~"RowTerms.done";
+							foreach_reverse(i,c;row){
+								if(g.rowLiterals[l][i]!=uint.max){++moments;h="("~src~"RowTerms.term "~cert.q(c)~" "~literal(g.rowLiterals[l][i],c)~" "~h~")";}
+								else h=central?"("~src~"RowTerms.vanish "~literal(g.zero1,Rational(0))~" "~h~")":"("~src~"RowTerms.zero "~h~")";
+							}
+							constants="("~src~"MomentTerms."~(l?"present ":"bare ")~h~" "~constants~")";
+						}else constants="("~src~"MomentTerms.absent "~list(row)~" "~constants~")";
+						table=list(row)~(table.length?", ":"")~table;
+					}
+					enforce(moments!=0,"empty moments of a curvature");
+					auto own="("~termsName~".curvaturePolynomial "~without~truth(central)~" (["~table~"] :) (["~tables~"] :) "~hv~" "~exponent~" rfl "~
+						(central?"(fun _ => "~literal(g.zero1,Rational(0))~")":"(fun h => Bool.noConfusion h)")~" "~flat~" (fun _ => rfl) "~
+						rests[0]~" "~rests[1]~" "~constants~" "~sums(moments)~" "~literals~" "~literal(r.curvatureHalf,Rational(-1)/Rational(2))~" "~last;
+					return own~terms(r.signFlat)~")";
 				}
 				if(r.errorTerm){
 					// The error function in front of its own Gaussian, with the

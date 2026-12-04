@@ -329,7 +329,7 @@ private theorem rest_sum {a c1 w k : Option ℝ} {Rs : List (List (List ℚ))}
 
 /-- The same over the tables that stand: all of them, or without a linear
 part their first rows. -/
-private theorem central_sum {a c1 w k : Option ℝ} {Rs : List (List (List ℚ))}
+theorem central_sum {a c1 w k : Option ℝ} {Rs : List (List (List ℚ))}
     {ms : List (Option ℝ)} (central : Bool)
     (hcen : central = true → c1 = some (Numeric.denote (s := .real) (0 : ℚ)))
     (hm : MomentTerms a (momentCoefs c1 (restCoefs w (centralRest central Rs) 0)
@@ -349,7 +349,7 @@ private theorem central_sum {a c1 w k : Option ℝ} {Rs : List (List (List ℚ))
     simp only [centralRest, if_true, poly3Eval_central]
 
 /-- The sum of the monomials of the rows of the moments: `κ`. -/
-private theorem moments_sum {c1 w k : Option ℝ} {K : List (List ℚ)} {ms : List (Option ℝ)}
+theorem moments_sum {c1 w k : Option ℝ} {K : List (List ℚ)} {ms : List (Option ℝ)}
     (hm : MomentTerms c1 (curvatureCoefs w K 0) K ms) (hk : Sums ms k) (β η : ℝ)
     (hc : c1 = some β) (hw : w = some η) : k = some (poly2Eval K β η) := by
   subst hc hw
@@ -413,7 +413,7 @@ private theorem undefined_below (strict : Bool) (b : Option ℝ) {v : ℝ → Op
 
 /-- The exponential of the quadratic at a bound is undefined where a
 coefficient or the bound is. -/
-private theorem quadraticExp_missing {c0 c1 c2 o : Option ℝ}
+theorem quadraticExp_missing {c0 c1 c2 o : Option ℝ}
     (h : c0 = none ∨ c1 = none ∨ c2 = none ∨ o = none) : symErfExp c0 c1 c2 o = none := by
   unfold symErfExp
   rcases h with rfl | rfl | rfl | rfl
@@ -422,7 +422,7 @@ private theorem quadraticExp_missing {c0 c1 c2 o : Option ℝ}
   · cases c0 <;> cases Value.mul c1 o <;> rfl
   · cases c0 <;> cases c1 <;> rfl
 
-private theorem quadraticExp_some (α β c t : ℝ) :
+theorem quadraticExp_some (α β c t : ℝ) :
     symErfExp (some α) (some β) (some c) (some t) = some (Real.exp (α + β * t + c * t ^ 2)) := by
   simp [symErfExp, Value.add, Value.mul, Function1.apply, Functions.expR]
   ring
@@ -430,7 +430,7 @@ private theorem quadraticExp_some (α β c t : ℝ) :
 /-- The constant in front of the complement of the error function, and the
 root in its argument, at real coefficients with a negative curvature; with a
 positive one the constant is undefined. -/
-private theorem curvatureConstant_values (α β : ℝ) {c : ℝ} (hne : c ≠ 0) {half : ℚ}
+theorem curvatureConstant_values (α β : ℝ) {c : ℝ} (hne : c ≠ 0) {half : ℚ}
     {k g m pi : Option ℝ} (hk : k = some (Numeric.denote (s := .real) half))
     (hg : g = some (Numeric.denote (s := .real) (-1 / 4 : ℚ)))
     (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (hpi : pi = some Functions.pi) :
@@ -460,7 +460,7 @@ private theorem curvatureConstant_values (α β : ℝ) {c : ℝ} (hne : c ≠ 0)
       (Value.add (some α) (Value.mul (Value.mul g (Value.inv (some c))) (Value.mul (some β) (some β)))) <;> rfl
 
 /-- Where a coefficient is undefined so is the constant. -/
-private theorem curvatureConstant_undefined {c0 c1 c2 : Option ℝ} (k g m pi : Option ℝ)
+theorem curvatureConstant_undefined {c0 c1 c2 : Option ℝ} (k g m pi : Option ℝ)
     (h : c0 = none ∨ c1 = none ∨ c2 = none) : curvatureConstant c0 c1 c2 k g m pi = none := by
   have hexp : Functions.expR.apply
       (Value.add c0 (Value.mul (Value.mul g (Value.inv c2)) (Value.mul c1 c1))) = none := by

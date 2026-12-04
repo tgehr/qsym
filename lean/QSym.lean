@@ -39,6 +39,7 @@ import QSym.DistributionErfCoordinate
 import QSym.DistributionErrorIntegral
 import QSym.DistributionGaussianCurvature
 import QSym.DistributionGaussianGrowth
+import QSym.DistributionGaussianSign
 import QSym.DistributionErrorGaussian
 import QSym.DistributionErrorParts
 import QSym.DistributionRecedingGuard

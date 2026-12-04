@@ -2070,7 +2070,6 @@ private Case[] cases(){
 	Case("ErfSymbolicQuadratic","∫dx [a≤x≤b]*(x^2+1)*exp(c+m*x-x^2)*λ[x]","ℝ",
 		"[a≤b]·(-(-a·(1/2)-m·(1/4))·exp(-a^2+a·m+c)+(-b·(1/2)-m·(1/4))·exp(-b^2+b·m+c)+(1/4·m^2+3/2)·(-1/2·sqrt(π)·exp(1/4·m^2+c)·erf(a-m·(1/2))+1/2·sqrt(π)·exp(1/4·m^2+c)·erf(b-m·(1/2))))"),
 	Case("ErfSymbolicDegree","∫dx [0≤x≤1]*x^17*exp(-(x-m)^2)*λ[x]","ℝ"),
-	Case("ErfSymbolicCurvature","∫dx [0≤x≤1]*exp(-a*x^2)*λ[x]","ℝ"),
 	Case("PiecesLaplace","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]","ℝ","2"),
 	Case("PiecesShifted","∫dx ([0≤x]*exp(-x)+[1≤x]*exp(-2*x))*λ[x]","ℝ","1/2·exp(-2)+1"),
 	Case("PiecesStrict","∫dx ([x≤0]*exp(x)+[0<x]*exp(-x))*λ[x]/2","ℝ","1"),
@@ -2250,6 +2249,29 @@ private Case[] cases(){
 	Case("GaussianSymbolicGuarded","∫dx [c≤d]*exp(-(x-m)^2)*λ[x]","ℝ","[c≤d]·sqrt(π)"),
 	Case("GaussianSymbolicTwoWeights","∫dx exp(-x^2)*λ[x]*exp(a*x)","ℝ","sqrt(π)·exp(1/4·a^2)"),
 	Case("GaussianSymbolicPartial","∫dx exp(-x^2+1/a)*λ[x]","ℝ","sqrt(π)·exp(a⁻¹)"),
+	Case("BetweenCurvature","∫dx [0≤x≤1]·exp(-a·x^2)·λ[x]","ℝ","[0<a]·(1/2·sqrt(a⁻¹·π)·erf(sqrt(a)))+[a<0]·(1/2·sqrt(-a⁻¹·π)·erfi(sqrt(-a)))+[a=0]"),
+	Case("BetweenCurvatureBounds","∫dx [l≤x≤u]·exp(-a·x^2)·λ[x]","ℝ","[l≤u]·([a=0]·(-l+u)+[0<a]·((-erf(l·sqrt(a))+erf(u·sqrt(a)))·(1/2)·sqrt(a⁻¹·π))+[a<0]·((-erfi(l·sqrt(-a))+erfi(u·sqrt(-a)))·(1/2)·sqrt(-a⁻¹·π)))"),
+	Case("BetweenCurvatureLinear","∫dx [0≤x≤1]·exp(a·x^2+b·x)·λ[x]","ℝ","[a=0]·([b≠0]·(b⁻¹·exp(b)-b⁻¹)+[b=0])+[0<a]·((erfi((1+b·a⁻¹·(1/2))·sqrt(a))-erfi(b·a⁻¹·(1/2)·sqrt(a)))·(1/2)·sqrt(a⁻¹·π)·exp(-a⁻¹·(1/4)·b^2))+[a<0]·((erf((1+b·a⁻¹·(1/2))·sqrt(-a))-erf(b·a⁻¹·(1/2)·sqrt(-a)))·(1/2)·sqrt(-a⁻¹·π)·exp(-a⁻¹·(1/4)·b^2))"),
+	Case("BetweenCurvatureScaled","∫dx [0≤x≤1]·c·exp(a·x^2)·λ[x]","ℝ","c·([0<a]·(1/2·sqrt(a⁻¹·π)·erfi(sqrt(a)))+[a<0]·(1/2·sqrt(-a⁻¹·π)·erf(sqrt(-a))))+[a=0]·c"),
+	Case("BetweenCurvatureOdd","∫dx [0≤x≤1]·x·exp(-a·x^2)·λ[x]","ℝ","[a≠0]·(-a⁻¹·(1/2)·exp(-a)+a⁻¹·(1/2))+[a=0]·(1/2)"),
+	Case("BetweenCurvaturePolynomial","∫dx [0≤x≤1]·x^2·exp(a·x^2)·λ[x]","ℝ","[a≠0]·(-([0<a]·(1/2·sqrt(a⁻¹·π)·erfi(sqrt(a)))+[a<0]·(1/2·sqrt(-a⁻¹·π)·erf(sqrt(-a))))·a⁻¹·(1/2)+a⁻¹·(1/2)·exp(a))+[a=0]·(1/3)"),
+	Case("BetweenCurvatureShifted","∫dx [0≤x≤1]·x^2·exp(a·x^2+x)·λ[x]","ℝ","[a≠0]·((-a⁻¹·(1/2)+(a^2)⁻¹·(1/4))·([0<a]·((erfi((1+a⁻¹·(1/2))·sqrt(a))-erfi(a⁻¹·(1/2)·sqrt(a)))·(1/2)·sqrt(a⁻¹·π)·exp(-a⁻¹·(1/4)))+[a<0]·((erf((1+a⁻¹·(1/2))·sqrt(-a))-erf(a⁻¹·(1/2)·sqrt(-a)))·(1/2)·sqrt(-a⁻¹·π)·exp(-a⁻¹·(1/4))))+(a⁻¹·(1/2)-(a^2)⁻¹·(1/4))·exp(a+1)+(a^2)⁻¹·(1/4))+[a=0]·(e-2)"),
+	Case("BetweenCurvatureCubic","∫dx [0≤x≤1]·(x^3+1)·exp(a·x^2+b·x+c)·λ[x]","ℝ","[a≠0]·(-((a^3)⁻¹·(1/8)·b^2-(a^2)⁻¹·(1/2))·exp(c)+([0<a]·((erfi((1+b·a⁻¹·(1/2))·sqrt(a))-erfi(b·a⁻¹·(1/2)·sqrt(a)))·(1/2)·sqrt(a⁻¹·π)·exp(c-a⁻¹·(1/4)·b^2))+[a<0]·((erf((1+b·a⁻¹·(1/2))·sqrt(-a))-erf(b·a⁻¹·(1/2)·sqrt(-a)))·(1/2)·sqrt(-a⁻¹·π)·exp(c-a⁻¹·(1/4)·b^2)))·(1-(a^3)⁻¹·(1/8)·b^3+b·(a^2)⁻¹·(3/4))+(a⁻¹·(1/2)-b·(a^2)⁻¹·(1/4)+(a^3)⁻¹·(1/8)·b^2-(a^2)⁻¹·(1/2))·exp(a+b+c))+[a=0]·([b≠0]·(-(b⁻¹-6·(b^4)⁻¹)·exp(c)+(2·b⁻¹-3·(b^2)⁻¹+6·(b^3)⁻¹-6·(b^4)⁻¹)·exp(b+c))+[b=0]·(5/4·exp(c)))"),
+	Case("BetweenCurvatureNormal","∫dx [0≤x≤1]·exp(-(x-m)^2/(2·v))/sqrt(2·π·v)·λ[x]","ℝ","guard(0<v,([0<v]·((-erf(-m·(1/2)·sqrt(2·v⁻¹))+erf((-m+1)·(1/2)·sqrt(2·v⁻¹)))·(1/2)·sqrt(2·v·π))+[v<0]·((-erfi(-m·(1/2)·sqrt(-2·v⁻¹))+erfi((-m+1)·(1/2)·sqrt(-2·v⁻¹)))·(1/2)·sqrt(-2·v·π)))·sqrt(2·v·π)⁻¹)"),
+	Case("BetweenCurvatureMean","∫dx [0≤x≤1]·x·exp(-(x-m)^2/(2·v))·λ[x]","ℝ","guard(v≠0,m·([0<v]·((-erf(-m·(1/2)·sqrt(2·v⁻¹))+erf((-m+1)·(1/2)·sqrt(2·v⁻¹)))·(1/2)·sqrt(2·v·π))+[v<0]·((-erfi(-m·(1/2)·sqrt(-2·v⁻¹))+erfi((-m+1)·(1/2)·sqrt(-2·v⁻¹)))·(1/2)·sqrt(-2·v·π)))-v·exp(-v⁻¹·(1/2)·m^2+m·v⁻¹-v⁻¹·(1/2))+v·exp(-v⁻¹·(1/2)·m^2))"),
+	Case("BetweenCurvatureSquare","∫dx [0≤x≤1]·exp(-a^2·x^2)·λ[x]","ℝ","[a≠0]·(1/2·sqrt((a^2)⁻¹·π)·erf(abs(a)))+[a=0]"),
+	Case("BetweenCurvatureGrowing","∫dx [0≤x≤1]·exp((a^2+1)·x^2)·λ[x]","ℝ","1/2·sqrt((a^2+1)⁻¹·π)·erfi(sqrt(a^2+1))"),
+	Case("BetweenCurvatureInverse","∫dx [0≤x≤1]·exp(-x^2/v)·λ[x]","ℝ","guard(v≠0,[0<v]·(1/2·sqrt(v·π)·erf(sqrt(v⁻¹)))+[v<0]·(1/2·sqrt(-v·π)·erfi(sqrt(-v⁻¹))))"),
+	Case("BetweenCurvatureQuintic","∫dx [1≤x≤2]·x^5·exp(a·x^2)·λ[x]","ℝ","[a≠0]·((8·a⁻¹-4·(a^2)⁻¹+(a^3)⁻¹)·exp(4·a)-(a⁻¹·(1/2)-(a^2)⁻¹+(a^3)⁻¹)·exp(a))+[a=0]·(21/2)"),
+	Case("BetweenCurvatureSum","∫dx [0≤x≤1]·(exp(-a·x^2)+x)·λ[x]","ℝ","[0<a]·(1/2·sqrt(a⁻¹·π)·erf(sqrt(a)))+[a<0]·(1/2·sqrt(-a⁻¹·π)·erfi(sqrt(-a)))+[a=0]+1/2"),
+	Case("BetweenCurvatureCoefficients","∫dx [0≤x≤1]·(c·x+d)·exp(a·x^2)·λ[x]","ℝ","d·([0<a]·(1/2·sqrt(a⁻¹·π)·erfi(sqrt(a)))+[a<0]·(1/2·sqrt(-a⁻¹·π)·erf(sqrt(-a))))+[a≠0]·(c·(a⁻¹·(1/2)·exp(a)-a⁻¹·(1/2)))+[a=0]·(c·(1/2)+d)"),
+	Case("BetweenCurvaturePieces","∫dx ([0≤x≤1]·exp(a·x^2)+[2≤x≤3]·x)·λ[x]","ℝ","[0<a]·(1/2·sqrt(a⁻¹·π)·erfi(sqrt(a)))+[a<0]·(1/2·sqrt(-a⁻¹·π)·erf(sqrt(-a)))+[a=0]+5/2"),
+	Case("BetweenCurvatureFunction","λ(a:ℝ).∫dx [0≤x≤1]·exp(-a·x^2)·λ[x]","ℝ→ℝ","λ(a:ℝ). [0<a]·(1/2·sqrt(a⁻¹·π)·erf(sqrt(a)))+[a<0]·(1/2·sqrt(-a⁻¹·π)·erfi(sqrt(-a)))+[a=0]"),
+	Case("BetweenCurvatureRoot","∫dx [0≤x≤1]·exp(-sqrt(2)·x^2)·λ[x]","ℝ","1/4·sqrt(2·sqrt(2)·π)·erf(sqrt(sqrt(2)))"),
+	Case("BetweenCurvatureProduct","∫dx [0≤x≤1]·exp(a·b·x^2+x/b)·λ[x]","ℝ","[a=0∨b=0]·(b·exp(b⁻¹)-b)+[0<a·b]·((erfi((1+a⁻¹·(b^2)⁻¹·(1/2))·sqrt(a·b))-erfi(a⁻¹·(b^2)⁻¹·(1/2)·sqrt(a·b)))·(1/2)·sqrt(a⁻¹·b⁻¹·π)·exp(-a⁻¹·(b^3)⁻¹·(1/4)))+[a·b<0]·((erf((1+a⁻¹·(b^2)⁻¹·(1/2))·sqrt(-a·b))-erf(a⁻¹·(b^2)⁻¹·(1/2)·sqrt(-a·b)))·(1/2)·sqrt(-a⁻¹·b⁻¹·π)·exp(-a⁻¹·(b^3)⁻¹·(1/4)))"),
+	Case("BetweenCurvatureDeviation","∫dx [a≤x≤b]·x·exp(-(x-m)^2/(2·s^2))/(s·sqrt(2·π))·λ[x]","ℝ","[a≤b]·(guard(s≠0,(m·(-erf((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))+erf((b-m)·(1/2)·sqrt(2·(s^2)⁻¹)))·(1/2)·abs(s)·sqrt(2·π)+s^2·exp(-(s^2)⁻¹·(1/2)·a^2+a·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2)-s^2·exp(-(s^2)⁻¹·(1/2)·b^2+b·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))·s⁻¹·sqrt(2·π)⁻¹))"),
+	Case("BetweenCurvatureDegree","∫dx [0≤x≤1]·x^17·exp(a·x^2)·λ[x]","ℝ"),
+	Case("BetweenCurvatureQuartic","∫dx [0≤x≤1]·exp(-a·x^4)·λ[x]","ℝ"),
 	Case("Curvature","∫dx exp(a*x^2)*λ[x]","ℝ","sqrt(-a⁻¹·π)"),
 	Case("CurvatureVariance","∫dx exp(-(x-m)^2/(2*v))*λ[x]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("CurvatureNormal","∫dx exp(-(x-m)^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ","guard(0<v,(1:ℝ))"),
@@ -2702,7 +2724,7 @@ private Case[] cases(){
 	Case("CompetingFunctionHalfLine","λ(t:ℝ).∫dx [0≤x]*[t≤x]*exp(-x)*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·exp(-t)+[t≤0]"),
 	Case("CompetingNested","∫dy [0≤y]*[y≤2]*λ[y]*∫dx [0≤x]*[x≤1]*[x≤y]*λ[x]","ℝ","3/2"),
 	Case("CompetingNestedValue","∫dy [0≤y]*[y≤1]*(∫dx [0≤x]*[x≤1]*[x≤y]*x*λ[x])*λ[y]","ℝ","1/6"),
-	Case("CompetingCurvature","∫dx [0≤x]*[x≤1]*[x≤a]*exp(-c*x^2)*λ[x]","ℝ"),
+	Case("CompetingCurvature","∫dx [0≤x]*[x≤1]*[x≤a]*exp(-c*x^2)*λ[x]","ℝ","[a<1∧0≤a]·([c=0]·a+[0<c]·(1/2·sqrt(c⁻¹·π)·erf(a·sqrt(c)))+[c<0]·(1/2·sqrt(-c⁻¹·π)·erfi(a·sqrt(-c))))+[1≤a]·([0<c]·(1/2·sqrt(c⁻¹·π)·erf(sqrt(c)))+[c<0]·(1/2·sqrt(-c⁻¹·π)·erfi(sqrt(-c)))+[c=0])"),
 	Case("CompetingPole","∫dx [0≤x]*[x≤1]*[x≤a]*(1/x)*λ[x]","ℝ","[a<1]·([0≤a]·(undefined(ℝ)))+[1≤a]·(undefined(ℝ))"),
 	Case("CompetingUnbounded","∫dx [0≤x]*[a≤x]*λ[x]","ℝ"),
 	Case("BracketNatural","∫dx [0≤x]*[x≤a]*2*λ[x]","ℝ","[0≤a]·(2·a)"),
@@ -7216,6 +7238,42 @@ private void run(string directory){
 			if(among("Coefficients")) enforce(has("StepSource.IntervalTerms.add ")&&has("StepSource.HasPrimitive.linear "),c.name~" beside a factor of degree one");
 			if(among("Sum")) enforce(has("StepSource.IntervalTerms.add ")&&has("StepSource.IntervalTerms.pure "),c.name~" beside a polynomial");
 		}
+		// Between two bounds, a polynomial times the exponential of a quadratic
+		// whose curvature is a term that does not mention the axis. It is
+		// integrable there whatever the curvature is, and the integral has
+		// three forms, under the masks of the sign of the curvature: with the
+		// error function around the vertex where it is negative, with `erfi`
+		// where it is positive, and where it is zero that of the same
+		// polynomial in front of the exponential of the constant and linear
+		// part, a value with its own evidence: a polynomial, or with a
+		// linear coefficient that is a term the two cases of a rate. Under a
+		// polynomial of a higher degree the rest of the antiderivative
+		// stands at both bounds, with the inverse of the curvature, under
+		// the mask of a curvature that is not zero. The simplifier decides
+		// the masks where the form of the curvature does: `-a²` has no
+		// `erfi`, `a²+1` nothing else, and a curvature that is a root or has
+		// one is a term like these. A polynomial of too high a degree and
+		// another exponent keep their integral.
+		if(c.name.indexOf("BetweenCurvature")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="BetweenCurvature"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Degree","Quartic");
+			bool polynomial=among("Odd","Polynomial","Shifted","Cubic","Mean","Quintic","Coefficients","Deviation");
+			bool rate=among("Linear","Cubic","Normal","Mean","Product","Deviation");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("StepSource.IntervalTerms.curvature ")==(!retained&&!polynomial||among("Coefficients")),c.name~" constant in front");
+			enforce(has("StepSource.IntervalTerms.curvaturePolynomial ")==polynomial,c.name~" polynomial in front");
+			// Without a linear coefficient only the first row of each table stands.
+			enforce(has("(fun h => Bool.noConfusion h)")==among("Shifted","Cubic","Mean","Deviation"),c.name~" linear coefficient");
+			enforce(has("StepSource.IntervalTerms.rate ")==rate,c.name~" without a curvature, a rate that is a term");
+			enforce((has("StepSource.IntervalTerms.pure ")||has("StepSource.IntervalTerms.scaled "))==(!retained&&!rate),c.name~" without a curvature, a polynomial");
+			// An odd polynomial without a linear coefficient has neither function.
+			enforce((text.indexOf("erfi(")>=0)==(!retained&&!among("Odd","Quintic","Square","Root","Deviation")),c.name~": "~text);
+			enforce((text.indexOf("erf(")>=0)==(!retained&&!among("Odd","Quintic","Growing")),c.name~": "~text);
+			if(among("Sum")) enforce(has("StepSource.IntervalTerms.add "),c.name~" beside a polynomial");
+			if(among("Pieces")) enforce(has("StepSource.Piece.add "),c.name~" beside another observation");
+			if(among("Normal","Mean","Inverse","Deviation")) enforce(has("StepSource.IntervalTerms.guard "),c.name~" domain");
+		}
 		if(c.name.indexOf("TrigParameter")==0){
 			bool residual=c.name=="TrigParameterQuadratic"||c.name=="TrigParameterRay";
 			bool constantCase=c.name=="TrigParameterZero"||c.name=="TrigParameterUndefined"||c.name=="TrigParameterUndefinedShift"||
@@ -8303,13 +8361,13 @@ private void run(string directory){
 		// conjunction however it is nested, masks of masks below a binder,
 		// the cast of a bracket, or a mask under the guard of its domain.
 		// A case that has no closed form keeps the whole integral: a
-		// curvature that is a term, a half-line of infinite length. A pole
-		// between the bounds leaves no value where they reach it.
+		// half-line of infinite length. A pole between the bounds leaves no
+		// value where they reach it.
 		if(c.name.indexOf("Competing")==0){
 			enum program="Distribution.DensityProgram.",src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("CompetingCurvature","CompetingUnbounded");
+			bool retained=among("CompetingUnbounded");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			bool sameLower=among("CompetingHalfLine","CompetingSameSideLower","CompetingDomainHalfLine","CompetingRateHalfLine","CompetingFunctionHalfLine");
 			bool sameUpper=among("CompetingBelow","CompetingSameSide","CompetingSameSideUnit","CompetingDomainSameSide");
@@ -9497,12 +9555,12 @@ private void run(string directory){
 		// exponent may be terms that do not mention the axis: the exponent is
 		// then a quadratic by its structure, the vertex a multiple of the
 		// linear coefficient, and a coefficient that is undefined leaves the
-		// observation undefined. A curvature that is a term, another exponent
-		// and a polynomial of too high a degree in front of such coefficients
-		// keep their integral. A curvature that is positive is among the
-		// `Growth…` cases.
+		// observation undefined. Another exponent and a polynomial of too high
+		// a degree in front of such coefficients keep their integral. A
+		// curvature that is positive is among the `Growth…` cases, and one
+		// that is a term among the `BetweenCurvature…` cases.
 		if(c.name.indexOf("Erf")==0){
-			bool retained=c.name=="ErfQuartic"||c.name=="ErfSymbolicCurvature"||c.name=="ErfSymbolicDegree";
+			bool retained=c.name=="ErfQuartic"||c.name=="ErfSymbolicDegree";
 			bool symbolic=c.name.indexOf("ErfSymbolic")==0&&c.name!="ErfSymbolicBounds"&&!retained;
 			// Under a polynomial the rest of the antiderivative stands beside
 			// the error function: a polynomial in the bound and in the linear
