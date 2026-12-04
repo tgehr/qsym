@@ -44,6 +44,7 @@ import QSym.DistributionErrorGaussian
 import QSym.DistributionErrorParts
 import QSym.DistributionHalves
 import QSym.DistributionPower
+import QSym.DistributionBase
 import QSym.DistributionRecedingGuard
 import QSym.DistributionCountableLevels
 import QSym.DistributionDomainFront

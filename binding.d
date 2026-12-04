@@ -7868,6 +7868,9 @@ final class Bindings{
 	// linear part in the place of its exponential, which must be the only
 	// one. A coefficient that is absent is a literal zero.
 	private BoundTerm signFlatValue(uint id){
+		// A power of a number is no exponential by its structure: nothing
+		// is replaced, and nothing is built.
+		if(bellBased(id)) return BoundTerm.init;
 		BellParts built; if(!bellParts(id,built,true)) return BoundTerm.init;
 		auto inner=context(at(id)),ctx=Scope(this,contexts[inner.index].parent);
 		BoundTerm lifted(BoundTerm t){
@@ -7882,6 +7885,7 @@ final class Bindings{
 		BoundTerm replaced(uint i){
 			Rational[] p;
 			final switch(bellFactor(i,p)){
+				case BellFactor.base:assert(0,"power of a number in a flat exponential");
 				case BellFactor.exponential:++count; return primitive(arena.call(Builtin.expR,[arena.real_(0)]),[exponent]);
 				case BellFactor.product:
 					auto a=replaced(nodes[i].a),b=replaced(nodes[i].b);
@@ -8030,8 +8034,10 @@ final class Bindings{
 	// such a quadratic: a polynomial with rational coefficients, the
 	// exponential of a quadratic, a factor free of the variable, a product
 	// of these, or a polynomial with coefficients that do not mention the
-	// variable.
-	private enum BellFactor:ubyte{ none,polynomial,exponential,scale,product,symbolic }
+	// variable. A positive number to the power of such a quadratic is the
+	// exponential of the quadratic times the logarithm of the number: the
+	// simplifier writes `exp(x·log(2))` as `2^x`.
+	private enum BellFactor:ubyte{ none,polynomial,exponential,scale,product,symbolic,base }
 	private BellFactor bellFactor(uint id,out Rational[] p){
 		if(axisPolynomial(id,p)) return BellFactor.polynomial;
 		auto n=nodes[id]; bool free=!depends(at(id),0);
@@ -8039,6 +8045,8 @@ final class Bindings{
 		auto op=arena.view(arena.at(n.data)); AxisCoefficient[3] c; AxisCoefficient[] cs;
 		if(op.op==Op.builtin&&op.value==Builtin.expR&&axisQuadratic(n.a,c,false)) return BellFactor.exponential;
 		if(free) return BellFactor.scale;
+		Rational radix;
+		if(op.op==Op.builtin&&op.value==Builtin.powerR&&literalFactor(n.a,radix)&&Rational(0)<radix&&axisQuadratic(n.b,c,false)) return BellFactor.base;
 		if(op.op==Op.mul) return BellFactor.product;
 		return axisSymbolic(id,cs,false)?BellFactor.symbolic:BellFactor.none;
 	}
@@ -8063,6 +8071,15 @@ final class Bindings{
 			case BellFactor.none:return false;
 			case BellFactor.polynomial:return true;
 			case BellFactor.exponential:r.p=[Rational(1)]; r.exponent=true; return axisQuadratic(nodes[id].a,r.c,build);
+			case BellFactor.base:
+				// The coefficients of the exponent times the logarithm of
+				// the number, which is a term for the calculator.
+				r.p=[Rational(1)]; r.exponent=true;
+				AxisCoefficient[3] e; if(!axisQuadratic(nodes[id].b,e,build)) return false;
+				AxisCoefficient rate; rate.present=true;
+				if(build) rate.term=primitive(arena.call(Builtin.logR,[arena.real_(0)]),[dropIndex(at(nodes[id].a))]);
+				foreach(i;0..3) r.c[i]=coefficientProduct(rate,e[i],build);
+				return true;
 			case BellFactor.scale:r.p=[Rational(1)]; r.scaled=true; if(build) r.scale=dropIndex(at(id)); return true;
 			case BellFactor.symbolic:r.p=[Rational(1)]; r.symbolic=true; return axisSymbolic(id,r.poly,build);
 			case BellFactor.product:
@@ -8319,7 +8336,21 @@ final class Bindings{
 		}
 		return true;
 	}
+	// Whether a product has a power of a number among its factors. The
+	// steps that replace the exponential of a product, or that bound it by
+	// its curvature, read it by its structure and do not take such a
+	// power: they ask this first, which builds nothing.
+	private bool bellBased(uint id,uint depth=0){
+		if(depth>16) return false;
+		Rational[] p;
+		final switch(bellFactor(id,p)){
+			case BellFactor.base:return true;
+			case BellFactor.product:return bellBased(nodes[id].a,depth+1)||bellBased(nodes[id].b,depth+1);
+			case BellFactor.none,BellFactor.polynomial,BellFactor.exponential,BellFactor.scale,BellFactor.symbolic:return false;
+		}
+	}
 	private bool gaussianTail(uint body,out BellParts bell,bool build){
+		if(bellBased(body)) return false;
 		return bellParts(body,bell,build)&&bell.exponent&&!bell.symbolic&&bell.c[2].present&&bell.c[2].closed&&bell.c[2].value<Rational(0);
 	}
 	// The exponent can escape past either end. The sign of log(base)
@@ -24088,6 +24119,13 @@ final class Bindings{
 				case BellFactor.symbolic:return app("bell_symbolic",symbolic(id,poly));
 				case BellFactor.polynomial:return app("bell_polynomial",piece(id,everywhere,"",Rational(0)).proof);
 				case BellFactor.exponential:exponent=quadratic(nodes[id].a);return app("bell_exp",functionAt(nodes[id].a));
+				case BellFactor.base:{
+					// The exponent is the one of the power under the constant
+					// that is the logarithm of the number.
+					Rational radix;literalFactor(nodes[id].a,radix);auto number=outside(nodes[id].a);
+					exponent=app("Quadratic.scale",app("Quadratic.constant","(Functions.logR.apply "~number~")")~" "~quadratic(nodes[id].b));
+					return app("bell_base",q(radix)~" rfl (b := "~number~") "~closedProof(dropIndex(at(nodes[id].a)),radix)~" "~functionAt(nodes[id].b));
+				}
 				case BellFactor.scale:return app("bell_constant",outside(id));
 				case BellFactor.product:
 					string left,right;AxisCoefficient[] x,y;auto a=bell(nodes[id].a,left,x),b=bell(nodes[id].b,right,y);

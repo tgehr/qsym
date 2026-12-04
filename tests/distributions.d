@@ -2823,7 +2823,30 @@ private Case[] cases(){
 	Case("AxisPowerMovedSymbolicSlope","∫dx [0≤x≤1]·(c·x+1)^a·λ[x]","ℝ"),
 	Case("AxisPowerMovedLogarithm","∫dx [0≤x≤1]·(x+1)^a·log(x+1)·λ[x]","ℝ"),
 	Case("AxisPowerLogarithm","∫dx [1≤x≤2]·x^a·log(x)·λ[x]","ℝ"),
-	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ"),
+	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ","log(2)⁻¹"),
+	Case("NumberPowerAbove","∫dx [0≤x]·2^(-x)·λ[x]","ℝ","log(2)⁻¹"),
+	Case("NumberPowerBelow","∫dx [x≤0]·2^x·λ[x]","ℝ","log(2)⁻¹"),
+	Case("NumberPowerBetween","∫dx [0≤x≤3]·2^(-x)·λ[x]","ℝ","log(2)⁻¹·(7/8)"),
+	Case("NumberPowerBound","∫dx [1≤x≤u]·2^x·λ[x]","ℝ","[1≤u]·(log(2)⁻¹·2^u-2·log(2)⁻¹)"),
+	Case("NumberPowerOffset","∫dx [0≤x≤1]·2^(x+1)·λ[x]","ℝ","2·log(2)⁻¹"),
+	Case("NumberPowerThree","∫dx [0≤x≤1]·3^x·λ[x]","ℝ","2·log(3)⁻¹"),
+	Case("NumberPowerFraction","∫dx [0≤x]·(1/2)^x·λ[x]","ℝ","log(2)⁻¹"),
+	Case("NumberPowerLogarithm","∫dx [0≤x]·exp(-log(2)·x)·λ[x]","ℝ","log(2)⁻¹"),
+	Case("NumberPowerAxis","∫dx [0≤x≤1]·x·2^x·λ[x]","ℝ","2·log(2)⁻¹-(log(2)^2)⁻¹"),
+	Case("NumberPowerAboveAxis","∫dx [0≤x]·x·2^(-x)·λ[x]","ℝ","(log(2)^2)⁻¹"),
+	Case("NumberPowerAboveSquare","∫dx [0≤x]·x^2·2^(-x)·λ[x]","ℝ","2·(log(2)^3)⁻¹"),
+	Case("NumberPowerScale","∫dx [0≤x]·c·2^(-x)·λ[x]","ℝ","[c≠0]·(c·log(2)⁻¹)"),
+	Case("NumberPowerRate","∫dx [0≤x]·2^(-a·x)·λ[x]","ℝ","guard(0<a,a⁻¹·log(2)⁻¹)"),
+	Case("NumberPowerExponential","∫dx [0≤x]·2^(-x)·exp(-x)·λ[x]","ℝ","guard(-1<log(2),-(-log(2)-1)⁻¹)"),
+	Case("NumberPowerTwo","∫dx [0≤x]·2^(-x)·3^(-x)·λ[x]","ℝ","log(6)⁻¹"),
+	Case("NumberPowerLine","∫dx 2^(-x^2)·λ[x]","ℝ","sqrt(log(2)⁻¹·π)"),
+	Case("NumberPowerLineLinear","∫dx 2^(-x^2+x)·λ[x]","ℝ","2^(1/4)·sqrt(log(2)⁻¹·π)"),
+	Case("NumberPowerLineSquare","∫dx x^2·2^(-x^2)·λ[x]","ℝ","log(2)⁻¹·(1/2)·sqrt(log(2)⁻¹·π)"),
+	Case("NumberPowerHalfLine","∫dx [0≤x]·2^(-x^2)·λ[x]","ℝ","1/2·sqrt(log(2)⁻¹·π)"),
+	Case("NumberPowerFunction","λ(a:ℝ).∫dx [0≤x]·2^(-a·x)·λ[x]","ℝ→ℝ","λ(a:{a:ℝ | 0<a}). a⁻¹·log(2)⁻¹"),
+	Case("NumberPowerGrowing","∫dx [0≤x]·2^x·λ[x]","ℝ","undefined(ℝ)"),
+	Case("NumberPowerTerm","∫dx [0≤x≤1]·a^x·λ[x]","ℝ"),
+	Case("NumberPowerCircle","∫dx [0≤x]·π^(-x)·λ[x]","ℝ"),
 	Case("AxisPowerSelf","∫dx [1≤x≤2]·x^x·λ[x]","ℝ"),
 	Case("InverseBound","∫dx [0<x]*[x≤1]*[2≤1/x]*λ[x]","ℝ","1/2"),
 	Case("InverseBoundStrict","∫dx [0<x]*[x≤1]*[2<1/x]*x*λ[x]","ℝ","1/8"),
@@ -8453,22 +8476,53 @@ private void run(string directory){
 			enforce((certificate.indexOf(".massReflected ")>=0)==among("MaskedMoved"),c.name~" axis reflected");
 			enforce((certificate.indexOf(".massShifted ")>=0)==among("MaskedMovedAbove"),c.name~" axis moved");
 		}
-		if(c.name.indexOf("AxisPower")==0&&!movedPower&&!maskedPower){
+		// A positive number to the power of a polynomial of degree at most
+		// two in the axis is the exponential of that polynomial times the
+		// logarithm of the number: a factor of a density as the exponential
+		// is. The simplifier writes `exp(x·log(2))` as `2^x`.
+		bool numberPower=c.name.indexOf("NumberPower")==0||c.name=="AxisPowerBase";
+		if(numberPower){
+			enum src="Distribution.StepSource.";
+			bool among(string[] names...){ foreach(name;names) if(c.name=="NumberPower"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
+			// Left as they are: a term for the number, and `π`, which is no
+			// number of the calculator.
+			bool retained=among("Term","Circle");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("bell_base ")==!retained,c.name~" power of a number");
+			enforce(has("Quadratic.scale ")==!retained,c.name~" exponent under the logarithm");
+			// The observation is the one of the exponential: between bounds,
+			// above or below one, and over the line.
+			bool between=c.name=="AxisPowerBase"||among("Between","Bound","Offset","Three","Axis");
+			bool line=among("Line","LineLinear","LineSquare");
+			bool below=among("Below"),masked=among("Scale"),curved=among("HalfLine");
+			enforce(has("IntervalTerms.rate ")==between,c.name~" between bounds");
+			enforce(has("rate_below ")==below,c.name~" below a bound");
+			enforce(has("rate_above_masked ")==masked,c.name~" under a factor that may be zero");
+			enforce(has("curvature_above ")==curved,c.name~" curvature above a bound");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_gaussian_curvature ")>=0)==line,c.name~" over the line");
+			enforce(has("rate_above ")==(!retained&&!between&&!line&&!below&&!masked&&!curved),c.name~" above a bound");
+			// Beside the exponential the exponents add.
+			enforce(has("bell_exp ")==among("Exponential"),c.name~" beside the exponential");
+			// A rate that grows has no value.
+			enforce((text=="undefined(ℝ)")==among("Growing"),c.name~": "~text);
+		}
+		if(c.name.indexOf("AxisPower")==0&&!movedPower&&!maskedPower&&!numberPower){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisPower"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
 			// Left as they are: a lower bound that is negative or a term, also
-			// where another bound says that it is positive; a single
-			// bound; a factor that is no power of the axis; a power of a
-			// number, and of the axis to the axis. Around a pole: bounds on
-			// both sides of it, a term beside the axis under the power above
-			// bounds that are numbers, and powers around two poles.
+			// where another bound says that it is positive; a factor that
+			// is no power of the axis; and the axis to the power of the
+			// axis. Around a pole: bounds on both sides of it, a term beside
+			// the axis under the power above bounds that are numbers, and
+			// powers around two poles.
 			// From zero on: an inverse or two powers with exponents that are
 			// terms at a bound that is not strict, and a factor that may be
 			// missing there.
 			// Above a single bound: a bound that is a term or zero, two
 			// summands that both may diverge, and the axis below a bound.
-			bool retained=among("Negative","Lower","Competing","Exponential","Logarithm","Base","Self",
+			bool retained=among("Negative","Lower","Competing","Exponential","Logarithm","Self",
 				"ShiftAcross","ShiftTerm","ShiftMixed",
 				"ZeroInverse","ZeroProduct","ZeroDomain",
 				"AboveTerm","AboveCompeting","AboveZero","AboveTwo","AbovePieces","Below");
