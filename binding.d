@@ -231,13 +231,14 @@ private struct IntervalTerm{
 	// mention the axis, between two bounds: by parts. `partsPrimitive` is
 	// an antiderivative of the polynomial below the binder, and
 	// `partsInner` its product with the exponential of the negated square
-	// of the phase, written out as a quadratic with the number
-	// `partsSquare` for the square of the slope: the value of the terms
-	// that follow this one. `errorChecks` certifies that square.
-	// `errorLiterals` are those of the result, twice the negated sign of
-	// the derivative and the circle constant, then those of the exponent:
-	// the negated square, minus one and minus two. Only the first is in
-	// the exponent where the phase has no constant.
+	// of the phase, written out as a quadratic: the value of the terms
+	// that follow this one. Its curvature is the negation of the number
+	// `partsSquare` where the simplifier makes one of the square of the
+	// slope, which `errorChecks` then certifies, and the term of that
+	// square under minus one otherwise. `errorLiterals` are those of the
+	// result, twice the negated sign of the derivative and the circle
+	// constant, then those of the exponent: the negated square where it
+	// is a number, minus one and minus two.
 	bool partsTerm; uint partsPrimitive=uint.max,partsInner=uint.max; Rational partsSquare;
 	// A polynomial times the exponential of a quadratic whose curvature is
 	// a term, between two bounds. The integral has the error function
@@ -7738,8 +7739,9 @@ final class Bindings{
 	// of its own, with the exponent written out as a quadratic,
 	// `-k₀² - 2·k₁·k₀·x - σ·x²`, and `-σ·x²` where the phase has no
 	// constant: `σ` is the number that the scalar simplifier makes of the
-	// square of the slope, a term without a variable of a binder. A slope
-	// whose square is not a number leaves a curvature that is a term.
+	// square of the slope, a term without a variable of a binder. Where it
+	// makes none the curvature is the term `-(k₁·k₁)`, and the Gaussian
+	// that is left has the cases of its sign.
 	private bool errorPartsTerm(uint id,ref IntervalTerm r){
 		if(type(at(id))!=scalarType(Sort.real_)) return false;
 		uint phase=uint.max; bool complement; auto p=[Rational(1)];
@@ -7768,14 +7770,19 @@ final class Bindings{
 		bool plain(uint i){ auto n=nodes[i]; return n.op==BoundOp.scalar||n.op==BoundOp.primitive&&plain(n.a)&&(n.b==uint.max||plain(n.b)); }
 		auto mulOp=arena.mul(arena.real_(1),arena.real_(1),true),addOp=arena.add(arena.real_(0),arena.real_(0),true);
 		auto square=primitive(mulOp,[k[1].term,k[1].term]);
-		if(!plain(square.id)) return false;
-		auto index=freshScalarIndex(square.id); auto input=scalarBody(square,arena.variable(Sort.real_,index));
-		if(input==Term.init) return false;
-		auto opts=Options(DensityMode.preserve,true); ScalarResult domain,value;
-		try{ value=simplify(arena,input,opts); domain=simplifyDomain(arena,input,[],opts); }catch(Exception){ return false; }
-		Number found;
-		if(value.exhausted||domain.exhausted||!value.traced||!literalNumber(value.output,found)||!found.im.zero||!(Rational(0)<found.re)||found.re.words>64) return false;
-		auto sigma=found.re,inner=context(at(id)),ctx=context(k[1].term);
+		bool number; Rational sigma; ScalarDomain[] checks;
+		if(plain(square.id)){
+			auto index=freshScalarIndex(square.id); auto input=scalarBody(square,arena.variable(Sort.real_,index));
+			auto opts=Options(DensityMode.preserve,true); ScalarResult domain,value; bool failed=input==Term.init;
+			if(!failed){ try{ value=simplify(arena,input,opts); domain=simplifyDomain(arena,input,[],opts); }catch(Exception){ failed=true; } }
+			Number found;
+			if(!failed&&!value.exhausted&&!domain.exhausted&&value.traced&&literalNumber(value.output,found)&&found.im.zero){
+				// A slope that is zero leaves no phase.
+				if(!(Rational(0)<found.re)||found.re.words>64) return false;
+				number=true; sigma=found.re; checks=[ScalarDomain(input,domain,value,index,Sort.real_,[],BoundOp.scalar)];
+			}
+		}
+		auto inner=context(at(id)),ctx=context(k[1].term);
 		BoundTerm lifted(BoundTerm t){
 			BoundTerm[] values; foreach(i;0..depth(ctx)) values~=variable(inner,i+1);
 			return substitute(t,inner,values);
@@ -7783,19 +7790,19 @@ final class Bindings{
 		auto x=variable(inner,0),horner=scalar(inner,arena.real_(first[$-1]));
 		foreach_reverse(j;0..first.length-1) horner=primitive(addOp,[scalar(inner,arena.real_(first[j])),primitive(mulOp,[x,horner])]);
 		auto antiderivative=primitive(mulOp,[x,horner]);
-		auto curvature=scalar(inner,arena.real_(Rational(0)-sigma));
+		auto unit=scalar(inner,arena.real_(Rational(-1))),twice=scalar(inner,arena.real_(Rational(-2))),slope=lifted(k[1].term);
+		auto curvature=number?scalar(inner,arena.real_(Rational(0)-sigma)):primitive(mulOp,[unit,primitive(mulOp,[slope,slope])]);
 		auto exponent=primitive(mulOp,[curvature,primitive(mulOp,[x,x])]);
-		auto unit=scalar(inner,arena.real_(Rational(-1))),twice=scalar(inner,arena.real_(Rational(-2)));
-		r.errorLiterals=[uint.max,uint.max,curvature.id,unit.id,twice.id];
+		r.errorLiterals=[uint.max,uint.max,number?curvature.id:uint.max,unit.id,twice.id];
 		if(k[0].present){
-			auto constant=lifted(k[0].term),slope=lifted(k[1].term);
+			auto constant=lifted(k[0].term);
 			exponent=primitive(addOp,[primitive(mulOp,[unit,primitive(mulOp,[constant,constant])]),
 				primitive(addOp,[primitive(mulOp,[primitive(mulOp,[twice,primitive(mulOp,[slope,constant])]),x]),exponent])]);
 		}
 		r.partsTerm=true; r.errorComplement=complement; r.errorCentral=!k[0].present; r.errorPhase=phase; r.partsSquare=sigma;
 		r.partsPrimitive=antiderivative.id;
 		r.partsInner=primitive(mulOp,[antiderivative,primitive(arena.call(Builtin.expR,[arena.real_(0)]),[exponent])]).id;
-		r.errorChecks=[ScalarDomain(input,domain,value,index,Sort.real_,[],BoundOp.scalar)];
+		r.errorChecks=checks;
 		return true;
 	}
 	// Polynomials in the innermost variable by their coefficients, lowest
@@ -23631,8 +23638,9 @@ final class Bindings{
 		// axis. The phase is a quadratic by its structure, with a literal zero
 		// for a constant that is absent. That the square of its slope is the
 		// number in the exponent that is written out is the certificate of
-		// the scalar simplifier at `first`. The antiderivative of the
-		// polynomial is one by its structure, and its product with the
+		// the scalar simplifier at `first`, where it finds one; otherwise
+		// the exponent has the square as it stands. The antiderivative of
+		// the polynomial is one by its structure, and its product with the
 		// exponential is the value of the integral that is left as it stands.
 		string errorParts(IntervalTerm r,uint id,uint first){
 			enum src="Distribution.StepSource.";
@@ -23647,16 +23655,24 @@ final class Bindings{
 				return "("~src~"ErrPoly.error _ _)";
 			}
 			auto l=r.errorLiterals,sigma=r.partsSquare,two=Rational(r.errorComplement?2:-2);
-			enforce(r.errorChecks.length==1&&l.length==5&&(r.errorZero!=uint.max)==r.errorCentral,"bad term of the error function by parts");
+			bool number=r.errorChecks.length!=0;
+			enforce(r.errorChecks.length<=1&&l.length==5&&(l[2]!=uint.max)==number&&(r.errorZero!=uint.max)==r.errorCentral,"bad term of the error function by parts");
 			auto phase=quadratic(r.errorPhase);
 			if(r.errorCentral)phase="("~src~"Quadratic.fill0 "~literal(r.errorZero,Rational(0))~" "~phase~")";
-			auto known="(Numeric.calculate_sound ξ n"~to!string(arena.castTo(r.errorChecks[0].value.output,Sort.real_).id)~" "~q(sigma)~" rfl)";
-			auto slope="("~src~"SlopeSquare.of_refines (QSym.BindingScalar"~to!string(first)~".ValueCertificate.refinement ξ) "~known~")";
+			// The curvature of the exponent: the negation of the number that
+			// the certificate of the simplifier ends in, or the square of the
+			// slope as it stands under the literal minus one.
+			string slope;
+			if(number){
+				auto known="(Numeric.calculate_sound ξ n"~to!string(arena.castTo(r.errorChecks[0].value.output,Sort.real_).id)~" "~q(sigma)~" rfl)";
+				slope="("~src~"SlopeCurvature.of_square ("~src~"SlopeSquare.of_refines (QSym.BindingScalar"~to!string(first)~".ValueCertificate.refinement ξ) "~known~") "~
+					literal(l[2],Rational(0)-sigma)~")";
+			}else slope="("~src~"SlopeCurvature.of_term "~literal(l[3],Rational(-1))~")";
 			auto absent=r.errorCentral?"(fun _ => "~literal(r.errorZero,Rational(0))~")":"(fun h => Bool.noConfusion h)";
 			roots~=[r.partsPrimitive,r.partsInner];
 			return (r.errorComplement?"true ":"false ")~(r.errorCentral?"true":"false")~" (v := "~functionAt(id)~") (J := "~functionAt(r.partsInner)~") (Φ := "~extension(r.errorPhase)~
-				") (QG := "~extension(r.partsPrimitive)~") "~q(sigma)~" "~q(two)~" "~shape(id)~" "~phase~" "~piece(r.partsPrimitive,everywhere,"",Rational(0)).proof~
-				" rfl "~slope~" "~absent~" "~literal(l[3],Rational(-1))~" "~literal(l[4],Rational(-2))~" "~literal(l[2],Rational(0)-sigma)~" "~literal(l[0],two)~" rfl (fun _ => rfl)";
+				") (QG := "~extension(r.partsPrimitive)~") "~q(two)~" "~shape(id)~" "~phase~" "~piece(r.partsPrimitive,everywhere,"",Rational(0)).proof~
+				" rfl "~absent~" "~literal(l[3],Rational(-1))~" "~literal(l[4],Rational(-2))~" "~slope~" "~literal(l[0],two)~" rfl (fun _ => rfl)";
 		}
 		// A polynomial of degree at most two in the axis whose coefficients do
 		// not mention it, by its structure, with the coefficients the rule built.
@@ -25224,8 +25240,8 @@ final class Bindings{
 				if(r.partsTerm){
 					// By parts: the terms of the integral that is left follow
 					// this one.
-					enforce(q.errorAt!=uint.max,"certificates of a term that are not among those of the result");
-					auto own=cert.errorParts(r,id,q.errorAt+r.errorAt);
+					enforce(!r.errorChecks.length||q.errorAt!=uint.max,"certificates of a term that are not among those of the result");
+					auto own=cert.errorParts(r,id,r.errorChecks.length?q.errorAt+r.errorAt:uint.max);
 					return "("~termsName~".errorParts "~own~" "~terms(r.partsInner)~")";
 				}
 				if(r.signTerm){

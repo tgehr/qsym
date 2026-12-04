@@ -8,8 +8,9 @@ with the complement of the error function the second summand is negated. So
 the integral of `P·erf(u)` between two bounds is the difference of `Q·erf(u)`
 there less `2/√π·k₁` times the integral of `Q·exp(-u²)`: a polynomial in
 front of a Gaussian, which is a term of its own with its own evidence. Its
-exponent is written out as a quadratic, `-k₀² - 2·k₁·k₀·x - σ·x²`, with the
-number `σ` for the square of the slope. -/
+exponent is written out as a quadratic, `-k₀² - 2·k₁·k₀·x - σ·x²`: with the
+number `σ` for the square of the slope where the simplifier finds one, and
+with the term `k₁·k₁` otherwise. -/
 
 noncomputable section
 namespace QSym.Distribution.StepSource
@@ -56,6 +57,26 @@ twice the negated sign of the derivative of the function. -/
 def partsCheck (complement : Bool) (Q p : List ℚ) (two : ℚ) : Bool :=
   polyZero (polyAdd (polyDerivative Q) (polyScale (-1) p)) &&
     decide (two = if complement then 2 else -2)
+
+/-- The curvature of the exponent that is written out is the negated square
+of the slope. -/
+def SlopeCurvature (k1 s : Option ℝ) : Prop := ∀ κ : ℝ, k1 = some κ → s = some (-(κ * κ))
+
+/-- With the number that the square of the slope is. -/
+theorem SlopeCurvature.of_square {k1 s : Option ℝ} {σ : ℚ} (hs : SlopeSquare k1 σ)
+    (hsg : s = some (Numeric.denote (s := .real) (-σ))) : SlopeCurvature k1 s := fun κ hκ => by
+  have h := hs κ hκ
+  rw [hsg]
+  simp only [Numeric.denote, Option.some.injEq]
+  push_cast
+  linarith
+
+/-- With the square of the slope as a term, under the literal minus one. -/
+theorem SlopeCurvature.of_term {k1 u : Option ℝ}
+    (hu : u = some (Numeric.denote (s := .real) (-1 : ℚ))) :
+    SlopeCurvature k1 (Value.mul u (Value.mul k1 k1)) := fun κ hκ => by
+  subst hκ hu
+  simp [Value.mul, Numeric.denote]
 
 /-- The exponent of the Gaussian of a phase, written out:
 `-k₀² - 2·k₁·k₀·x - σ·x²`, and `-σ·x²` where the phase has no constant. -/
@@ -121,16 +142,15 @@ of the exponential of the exponent written out. The scale is in front of
 both. -/
 theorem IntervalTerms.errorParts (complement central : Bool) {a b m : Option ℝ}
     {v J : ℝ → Option ℝ} {S : Option (Option ℝ)} {Φ QG : Option ℝ → Option ℝ}
-    {k0 k1 out₂ : Option ℝ} {p Q : List ℚ} (σ two : ℚ)
+    {k0 k1 out₂ : Option ℝ} {p Q : List ℚ} (two : ℚ)
     (hv : ErrPoly (errApply complement) (fun x => Φ (some x)) v S p true)
     (hφ : Quadratic (fun x => Φ (some x)) (some k0) (some k1) none)
     (hQ : PolynomialOn (fun _ => True) (fun x => QG (some x)) Q)
-    (hd : partsCheck complement Q p two = true) (hs : SlopeSquare k1 σ)
+    (hd : partsCheck complement Q p two = true)
     (h0 : central = true → k0 = some (Numeric.denote (s := .real) (0 : ℚ)))
     {u t s c pi : Option ℝ}
     (hu : u = some (Numeric.denote (s := .real) (-1 : ℚ)))
-    (ht : t = some (Numeric.denote (s := .real) (-2 : ℚ)))
-    (hsg : s = some (Numeric.denote (s := .real) (-σ)))
+    (ht : t = some (Numeric.denote (s := .real) (-2 : ℚ))) (hsq : SlopeCurvature k1 s)
     (hc : c = some (Numeric.denote (s := .real) two)) (hpi : pi = some Functions.pi)
     (hJx : ∀ x, J x = Value.mul (QG (some x))
       (Functions.expR.apply (errExponent central k0 k1 u t s (some x))))
@@ -164,25 +184,24 @@ theorem IntervalTerms.errorParts (complement central : Bool) {a b m : Option ℝ
       obtain ⟨h0', h1'⟩ := hund
       obtain ⟨κ0, rfl⟩ := Option.ne_none_iff_exists'.1 h0'
       obtain ⟨κ1, rfl⟩ := Option.ne_none_iff_exists'.1 h1'
-      have hs' := hs κ1 rfl
       have hΦ : ∀ y, Φ (some y) = some (κ0 + κ1 * y) := fun y =>
         (hφ.equation y).trans (by simp [coefValue, Value.add, Value.mul])
       have hQG : ∀ y, QG (some y) = some (polyEval Q y) := fun y => hQ.equation y trivial
       have hE : ∀ x : ℝ, errExponent central (some κ0) (some κ1) u t s (some x) =
           some (-(κ0 + κ1 * x) ^ 2) := fun x => by
-        subst hu ht hsg
+        rw [hsq κ1 rfl]
+        subst hu ht
         cases central
         · simp only [errExponent, Bool.false_eq_true, if_false, Value.add, Value.mul,
             Numeric.denote, Option.some.injEq]
           push_cast
-          linear_combination (x * x) * hs'
+          ring
         · have hk0 : κ0 = 0 := by
             have h := Option.some.inj (h0 rfl)
             simpa [Numeric.denote] using h
           subst hk0
-          simp only [errExponent, if_true, Value.mul, Numeric.denote, Option.some.injEq]
-          push_cast
-          linear_combination (x * x) * hs'
+          simp only [errExponent, if_true, Value.mul, Option.some.injEq]
+          ring
       have hJv : ∀ x, J x = some (polyEval Q x * Real.exp (-(κ0 + κ1 * x) ^ 2)) := fun x => by
         rw [hJx, hQG, hE]
         simp [Value.mul, Function1.apply, Functions.expR]

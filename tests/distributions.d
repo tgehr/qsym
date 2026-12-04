@@ -935,7 +935,12 @@ private Case[] cases(){
 	Case("ErrorPartsPieces","∫dx ([0≤x≤1]·x^2·erf(x)+[2≤x≤3]·x)·λ[x]","ℝ","1/3·erf(1)+5/2+sqrt(π)⁻¹·(2/3)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
 	Case("ErrorPartsFunction","λ(t:ℝ).∫dx [0≤x≤t]·x^2·erf(x)·λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(1/3·t^3·erf(t)-2·((-1/6·t^2-1/6)·exp(-t^2)+1/6)·sqrt(π)⁻¹)"),
 	Case("ErrorPartsNested","∫dy [0≤y≤1]·(∫dx [0≤x≤1]·x^2·erf(x+y)·λ[x])·λ[y]","ℝ","-17/24·erf(1)+47/48·erf(2)+sqrt(π)⁻¹·(5/12)·exp(-4)-sqrt(π)⁻¹·(5/12)·exp(-1)"),
-	Case("ErrorPartsSymbolicSlope","∫dx [0≤x≤1]·x^2·erf(a·x)·λ[x]","ℝ"),
+	Case("ErrorPartsSymbolicSlope","∫dx [0≤x≤1]·x^2·erf(a·x)·λ[x]","ℝ","-2·a·([a≠0]·((-(a^2)⁻¹·(1/6)-(a^4)⁻¹·(1/6))·exp(-a^2)+(a^4)⁻¹·(1/6))+[a=0]·(1/12))·sqrt(π)⁻¹+1/3·erf(a)"),
+	Case("ErrorPartsSlopeOffset","∫dx [0≤x≤1]·x^2·erfc(a·x+b)·λ[x]","ℝ","2·a·([a≠0]·((erf((1+b·a⁻¹)·abs(a))-erf(b·a⁻¹·abs(a)))·(-(a^3)⁻¹·(1/3)·b^3-b·(a^3)⁻¹·(1/2))·(1/2)·sqrt((a^2)⁻¹·π)-(-(a^4)⁻¹·(1/6)·b^2-(a^4)⁻¹·(1/6))·exp(-b^2)+(-(a^2)⁻¹·(1/6)+b·(a^3)⁻¹·(1/6)-(a^4)⁻¹·(1/6)·b^2-(a^4)⁻¹·(1/6))·exp(-a^2-2·a·b-b^2))+[a=0]·(1/12·exp(-b^2)))·sqrt(π)⁻¹+1/3·erfc(a+b)"),
+	Case("ErrorPartsSlopeBounds","∫dx [l≤x≤u]·x^3·erf(a·x)·λ[x]","ℝ","[l≤u]·(-1/4·l^4·erf(l·a)+1/4·u^4·erf(u·a)-2·a·([a≠0]·(-(-(a^2)⁻¹·(1/8)·l^3-l·(a^4)⁻¹·(3/16))·exp(-l^2·a^2)+(-(a^2)⁻¹·(1/8)·u^3-u·(a^4)⁻¹·(3/16))·exp(-u^2·a^2)+(-erf(l·abs(a))+erf(u·abs(a)))·(a^4)⁻¹·(3/32)·sqrt((a^2)⁻¹·π))+[a=0]·(-1/20·l^5+1/20·u^5))·sqrt(π)⁻¹)"),
+	Case("ErrorPartsDeviation","∫dx [0≤x≤1]·c·x^2·erf((x-m)/s)·λ[x]","ℝ","guard(s≠0,c·(1/3·erf((-m+1)·s⁻¹)-2·((erf((-m+1)·sqrt((s^2)⁻¹))-erf(-m·sqrt((s^2)⁻¹)))·(1/3·m^3+m·(1/2)·s^2)·(1/2)·abs(s)·sqrt(π)-(-1/6·m^2·s^2-1/6·s^4)·exp(-(s^2)⁻¹·m^2)+(-1/6·m^2·s^2-1/6·s^4-m·(1/6)·s^2-1/6·s^2)·exp(-(s^2)⁻¹·m^2+2·m·(s^2)⁻¹-(s^2)⁻¹))·s⁻¹·sqrt(π)⁻¹))"),
+	Case("ErrorPartsSlopeSum","∫dx [0≤x≤1]·(x^2+1)·erfc(a·x)·λ[x]","ℝ","2·a·([a≠0]·((-(a^2)⁻¹·(2/3)-(a^4)⁻¹·(1/6))·exp(-a^2)+(a^2)⁻¹·(1/2)+(a^4)⁻¹·(1/6))+[a=0]·(7/12))·sqrt(π)⁻¹+4/3·erfc(a)"),
+	Case("ErrorPartsSlopeProduct","∫dx [0≤x≤1]·x^2·erf(a·b·x+1)·λ[x]","ℝ","-2·a·b·([a≠0∧b≠0]·((-(a^2)⁻¹·(b^2)⁻¹·(1/6)+(a^3)⁻¹·(b^3)⁻¹·(1/6)-(a^4)⁻¹·(b^4)⁻¹·(1/3))·exp(-a^2·b^2-2·a·b-1)-(erf((1+a⁻¹·b⁻¹)·abs(a)·abs(b))-erf(a⁻¹·b⁻¹·abs(a)·abs(b)))·(a^3)⁻¹·(b^3)⁻¹·(5/12)·sqrt((a^2)⁻¹·(b^2)⁻¹·π)+(a^4)⁻¹·(b^4)⁻¹·(1/3)·exp(-1))+[a=0∨b=0]·(1/12·exp(-1)))·sqrt(π)⁻¹+1/3·erf(a·b+1)"),
 	Case("ErrorPartsHalfLine","∫dx [0≤x]·x^2·erfc(x)·λ[x]","ℝ"),
 	Case("ErrorPartsPower","∫dx [0≤x≤1]·x^2·erf(x)^2·λ[x]","ℝ"),
 	Case("ErrorPartsBoth","∫dx [0≤x≤1]·x^2·erf(x)·erfc(x)·λ[x]","ℝ"),
@@ -7212,27 +7217,35 @@ private void run(string directory){
 		// and a sum in front arrives as a sum of such terms. The constant of
 		// the phase may be the variable of an outer integral: then the
 		// result has that variable in front of the function again, and the
-		// outer integral is of the same kind. A slope whose square is not a
-		// number, a single bound, a power of the function, both functions,
-		// the Gaussian of the function beside it and a polynomial of a
-		// degree above sixteen keep their integral.
+		// outer integral is of the same kind. Where the simplifier makes no
+		// number of the square of the slope, as for `erf(a·x)` and
+		// `erf((x-m)/s)`, the exponent has the square as a term, and the
+		// Gaussian that is left is one whose curvature is a term: it has the
+		// cases of the sign of `-a²`, of which the simplifier leaves that of
+		// a slope that is zero. A single bound, a power of the function,
+		// both functions, the Gaussian of the function beside it and a
+		// polynomial of a degree above sixteen keep their integral.
 		if(c.name.indexOf("ErrorParts")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="ErrorParts"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("SymbolicSlope","HalfLine","Power","Both","Gaussian","Long");
-			bool complement=among("Complement","Affine","Root","Quartic","Coefficients","Expectation");
-			bool central=!among("Affine","Offset","Scaled","Surds","Nested");
+			bool retained=among("HalfLine","Power","Both","Gaussian","Long");
+			bool term=among("SymbolicSlope","SlopeOffset","SlopeBounds","Deviation","SlopeSum","SlopeProduct");
+			bool complement=among("Complement","Affine","Root","Quartic","Coefficients","Expectation","SlopeOffset","SlopeSum");
+			bool central=!among("Affine","Offset","Scaled","Surds","Nested","SlopeOffset","Deviation","SlopeProduct");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("StepSource.IntervalTerms.errorParts "~(complement?"true ":"false ")~(central?"true ":"false "))!=retained,c.name~" certificate");
 			enforce(has("StepSource.IntervalTerms.errorParts ")!=retained,c.name~" by parts");
-			enforce(has("StepSource.SlopeSquare.of_refines ")!=retained,c.name~" slope");
+			enforce(has("StepSource.SlopeCurvature.of_square ")==(!retained&&!term)&&has("StepSource.SlopeSquare.of_refines ")==(!retained&&!term),c.name~" slope with a number for its square");
+			enforce(has("StepSource.SlopeCurvature.of_term ")==term,c.name~" slope with a term for its square");
 			enforce(has("StepSource.ErrPoly.mul ")!=retained&&has("StepSource.ErrPoly.error ")!=retained&&has("StepSource.ErrPoly.polynomial ")!=retained,c.name~" product");
-			enforce(has("StepSource.ErrPoly.factor ")==among("Scaled","Coefficients","Expectation","Nested"),c.name~" factor free of the axis");
+			enforce(has("StepSource.ErrPoly.factor ")==among("Scaled","Coefficients","Expectation","Nested","Deviation"),c.name~" factor free of the axis");
 			// The Gaussian that is left: with numbers for its coefficients, where
 			// the phase has them or no constant, and with terms otherwise. The
 			// outer integral of the nested one has both.
 			enforce(has("StepSource.IntervalTerms.symbolicErfPolynomial ")==among("Offset","Scaled","Surds","Nested"),c.name~" Gaussian with a term");
-			enforce((has("StepSource.IntervalTerms.curve ")||has("StepSource.IntervalTerms.erf "))==(!retained&&!among("Offset","Scaled","Surds")),c.name~" Gaussian with numbers");
+			enforce((has("StepSource.IntervalTerms.curve ")||has("StepSource.IntervalTerms.erf "))==(!retained&&!term&&!among("Offset","Scaled","Surds")),c.name~" Gaussian with numbers");
+			enforce(has("StepSource.IntervalTerms.curvaturePolynomial ")==term,c.name~" Gaussian with a curvature that is a term");
+			if(among("Deviation")) enforce(has("StepSource.IntervalTerms.guard "),c.name~" domain");
 			if(among("Nested")) enforce(has("StepSource.IntervalTerms.errorParts false true "),c.name~" outer integral");
 			if(among("Pieces")) enforce(has("StepSource.Piece.add "),c.name~" beside another observation");
 			if(among("Coefficients")) enforce(has("StepSource.IntervalTerms.add ")&&has("StepSource.HasPrimitive.linear "),c.name~" beside a factor of degree one");
