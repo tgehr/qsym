@@ -695,6 +695,45 @@ theorem refines_sqrt_even_factor (x y : Option ℝ) (n : ℕ)
       simp [Function1.apply, Functions.sqrtR, mul, abs, h,
         mul_nonneg (Elementary.even_power_nonnegative x n) h, Elementary.sqrt_even_factor, Elementary.sqrt_even_power]
 
+/-- A number in a product under a root leaves its square factor: the root of
+`c·b` is `a` times that of `r·b` where `c = a²·r` with `a` positive, as `c·b`
+and `r·b` have one sign then. -/
+theorem refines_sqrt_factor (c b a r : Option ℝ)
+    (hc : Refines (not (nonzero (add c (mul (some (-1)) (mul (a.map (fun v => v^2)) r))))) (some true))
+    (ha : Refines (lt (some 0) a) (some true)) (hda : Defined a) (hdr : Defined r) :
+    Refines (Functions.sqrtR.apply (mul c b)) (mul a (Functions.sqrtR.apply (mul r b))) := by
+  obtain ⟨a, rfl⟩ := hda
+  obtain ⟨r, rfl⟩ := hdr
+  cases c with
+  | none => intro v hv; cases hv
+  | some c =>
+    cases b with
+    | none => intro v hv; cases hv
+    | some b =>
+      have hpos : 0 < a := by simpa [Refines, lt] using ha
+      have heq : c = a^2*r := by
+        have h := hc
+        simp [Refines, not, nonzero, add, mul] at h
+        linarith
+      intro v hv
+      have hcb : 0 ≤ c * b := by
+        by_contra hneg
+        simp [Function1.apply, Functions.sqrtR, mul, hneg] at hv
+      have hrb : 0 ≤ r * b := by
+        have h2 : 0 < a^2 := by positivity
+        by_contra hneg
+        have h3 : a^2 * (r * b) < 0 := mul_neg_of_pos_of_neg h2 (not_le.1 hneg)
+        rw [heq] at hcb
+        nlinarith
+      have hv' : √(c * b) = v := by
+        simpa [Function1.apply, Functions.sqrtR, mul, hcb] using hv
+      show mul (some a) (Functions.sqrtR.apply (mul (some r) (some b))) = some v
+      have hs : Functions.sqrtR.apply (mul (some r) (some b)) = some (√(r * b)) := by
+        simp [Function1.apply, Functions.sqrtR, mul, hrb]
+      rw [hs, ← hv', heq]
+      show some (a * √(r * b)) = some (√(a ^ 2 * r * b))
+      rw [show a^2*r*b = a^2*(r*b) by ring, Real.sqrt_mul (sq_nonneg a), Real.sqrt_sq hpos.le]
+
 theorem refines_real_exp_asinh (x : Option ℝ) :
     Refines (Functions.expR.apply (Functions.asinhR.apply x))
       (add x (Functions.sqrtR.apply (add (some 1) (x.map (fun v => v^2))))) := by

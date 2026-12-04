@@ -362,6 +362,21 @@ package final class Elementary{
 			if(!extract(x,2,scale,radicand)) return false;
 			result=instantiate(a,Law.real_sqrt_scale,[a.at(n.a),a.real_(scale),a.real_(radicand)]); return true;
 		}
+		// A number in a product under a root leaves its square factor:
+		// `sqrt(12·x)` is `2·sqrt(3·x)` wherever it is defined, as `12·x` and
+		// `3·x` have one sign.
+		if(f==Builtin.sqrtR&&a.view(a.at(n.a)).op==Op.mul){
+			auto operands=a.multisetTerms(a.multiset(a.at(n.a),Op.mul));
+			foreach(i,e;operands){
+				budget.spend(); if(e.count!=1||!a.isNumber(e.term)) continue;
+				auto q=a.number(e.term); if(!q.im.zero||q.re.zero) continue;
+				bool negative=q.re<Rational(0); Rational scale,radicand;
+				if(!extract(negative?-q.re:q.re,2,scale,radicand)) continue;
+				--operands[i].count;
+				result=instantiate(a,Law.real_sqrt_factor,[e.term,a.region(Op.mul,Sort.real_,operands),a.real_(scale),a.real_(negative?-radicand:radicand)]);
+				return true;
+			}
+		}
 		if(f==Builtin.powerR&&a.isNumber(a.at(n.a))&&a.isNumber(a.at(n.b))){
 			auto exponent=a.number(a.at(n.b)).re;
 			if(exponent.numerator<0||exponent.numerator>uint.max||exponent.denominator>64) return false;

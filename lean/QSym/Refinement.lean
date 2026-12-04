@@ -852,6 +852,7 @@ elab "qsym_imaginary_argument" : tactic => do
 
 macro "qsym_rule" : tactic => `(tactic| (
   first
+  | solve | (simp only [Int.cast_zero, Int.cast_neg, Int.cast_one] at *; apply Value.refines_sqrt_factor <;> assumption)
   | solve | qsym_exact_scalar
   | solve | qsym_imaginary_argument
   | solve | qsym_distribution

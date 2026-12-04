@@ -3410,6 +3410,17 @@ theorem r_real_sqrt_scale (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.den
 
 #qsym_check_axioms r_real_sqrt_scale
 
+theorem r_real_sqrt_factor (v_c : Option (Ty.denote .real)) (v_b : Option (Ty.denote .real)) (v_a : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_c (Value.mul (some (((-1) : Int) : ℝ)) (Value.mul (v_a.map (fun x => x ^ (2))) v_r))))) (some true))
+    (hp1 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_a) (some true))
+    (hp2 : Value.Defined v_a)
+    (hp3 : Value.Defined v_r) :
+    Value.Refines (Functions.sqrtR.apply (Value.mul v_c v_b)) (Value.mul v_a (Functions.sqrtR.apply (Value.mul v_r v_b))) := qsym_cached% by
+  cases v_c <;> cases v_b <;> cases v_a <;> cases v_r
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_sqrt_factor
+
 theorem r_complex_sqrt_real_nonnegative (v_z : Option (Ty.denote .complex))
     (hp0 : Value.Refines (Value.not (Value.nonzero (Functions.imC.apply v_z))) (some true))
     (hp1 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Functions.reC.apply v_z)) (some true)) :

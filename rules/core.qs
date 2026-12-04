@@ -441,6 +441,7 @@ rewrite real_le_inverse_scale_neg(x:ℝ,y:ℝ,z:ℝ):y≤z·x⁻¹⇒x⁻¹≤y/
 fact complex_nonzero_real(z:ℂ):z≠0 when creal(z)≠0;
 fact complex_nonzero_imag(z:ℂ):z≠0 when cimag(z)≠0;
 lemma real_sqrt_scale(x:ℝ,a:ℝ,b:ℝ):sqrt(x)⇒a*sqrt(b) when x=a^2*b,0≤a,0≤b,defined(a),defined(b);
+lemma real_sqrt_factor(c:ℝ,b:ℝ,a:ℝ,r:ℝ):sqrt(c*b)⇒a*sqrt(r*b) when c=a^2*r,0<a,defined(a),defined(r);
 rewrite complex_sqrt_real_nonnegative(z:ℂ):csqrt(z)⇒toℂ(sqrt(creal(z))) when cimag(z)=0,0≤creal(z);
 rewrite complex_sqrt_real_negative(z:ℂ):csqrt(z)⇒ⅈ*toℂ(sqrt(-creal(z))) when cimag(z)=0,creal(z)<0;
 rewrite complex_sqrt_conj_re(z:ℂ):conj(csqrt(z))⇒csqrt(conj(z)) when 0≤creal(z);
