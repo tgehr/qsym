@@ -65,6 +65,7 @@ Example[] examples(){
 		Example("ComplexAtanhZero","catanh(0)","complex(0,0)"),
 		Example("ErfZero","erf(0)","0"),
 		Example("ErfcZero","erfc(0)","1"),
+		Example("ErfiZero","erfi(0)","0"),
 		Example("Gamma","tgamma(6)","120"),
 		Example("GammaComplex","cgamma(5)","complex(24,0)"),
 		Example("LogGammaOne","lgamma(1)","0"),

@@ -633,6 +633,7 @@ def main():
 		("BadExponentialReal","rewrite bad(z:ℂ):cexp(z)⇒toℂ(exp(creal(z)));"),
 		("BadHalfPowerNegative","rewrite bad(z:ℂ):powerC(z,real(1,2))⇒toℂ(sqrt(-creal(z))) when cimag(z)=0,creal(z)<0;"),
 		("BadErfcDirection","rewrite bad(x:ℝ,y:ℝ):erfc(x)<erfc(y)⇒x<y;"),
+		("BadErfiDirection","rewrite bad(x:ℝ,y:ℝ):erfi(x)<erfi(y)⇒y<x;"),
 		("BadAcosDirection","rewrite bad(x:ℝ,y:ℝ):acos(x)≤acos(y)⇒x≤y;"),
 		("BadSinInjective","rewrite bad(x:ℝ,y:ℝ):sin(x)≠sin(y)⇒x≠y;"),
 		("BadCoshInjective","rewrite bad(x:ℝ,y:ℝ):cosh(x)≠cosh(y)⇒x≠y;"),

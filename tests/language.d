@@ -59,7 +59,7 @@ private Example[] examples(){
 		Example("NaturalNonnegative","0≤n",Sort.boolean),
 		Example("RealSqrtSquare","sqrt(x^2)",Sort.real_),
 		Example("ComplexSqrtSquare","csqrt(z^2)",Sort.complex),
-		Example("SpecialFunctions","erf(x)+erfc(x)+tgamma(x)+lgamma(x)",Sort.real_),
+		Example("SpecialFunctions","erf(x)+erfc(x)+erfi(x)+tgamma(x)+lgamma(x)",Sort.real_),
 		Example("VariadicFunctions","min(x,1,2)+max(x,1,2)+hypot(x,1,2)",Sort.real_),
 		Example("Rounding","floor(x)+ceil(x)+round(x)+sign(x)",Sort.integer)
 	];

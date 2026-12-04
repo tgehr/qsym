@@ -240,6 +240,8 @@ def erfR : Function1 ℝ ℝ :=
   ⟨fun x => 2 / Real.sqrt Real.pi * ∫ t in (0 : ℝ)..x, Real.exp (-t^2), fun _ => True⟩
 def erfcR : Function1 ℝ ℝ :=
   ⟨fun x => 1 - erfR.value x, fun _ => True⟩
+def erfiR : Function1 ℝ ℝ :=
+  ⟨fun x => 2 / Real.sqrt Real.pi * ∫ t in (0 : ℝ)..x, Real.exp (t^2), fun _ => True⟩
 def gammaR : Function1 ℝ ℝ :=
   ⟨Real.Gamma, fun x => ∀ n : ℕ, x ≠ -(n : ℝ)⟩
 def lgammaR : Function1 ℝ ℝ :=

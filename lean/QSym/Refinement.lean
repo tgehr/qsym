@@ -147,7 +147,7 @@ open Lean Meta Elab Tactic in
 elab "qsym_function_order_goal" : tactic => do
   evalTactic (← `(tactic| qsym_order_goal))
   let source := (← getMainTarget).getAppArgs[1]!
-  let names := [``Functions.erfR, ``Functions.erfcR, ``Functions.sinhR, ``Functions.asinhR,
+  let names := [``Functions.erfR, ``Functions.erfcR, ``Functions.erfiR, ``Functions.sinhR, ``Functions.asinhR,
     ``Functions.tanhR, ``Functions.atanR, ``Functions.asinR, ``Functions.acosR,
     ``Functions.cbrtR, ``Functions.acoshR, ``Functions.atanhR]
   unless (source.find? fun e => names.any e.isConstOf).isSome do
@@ -157,6 +157,7 @@ macro "qsym_function_monotonicity" : tactic => `(tactic| (
   first
     | exact FunctionOrder.erf
     | exact FunctionOrder.erfc
+    | exact FunctionOrder.erfi
     | exact FunctionOrder.sinh
     | exact FunctionOrder.asinh
     | exact FunctionOrder.tanh
@@ -515,7 +516,7 @@ macro "qsym_scalar" : tactic => `(tactic| (
       Functions.floorN, Functions.floorR, Functions.ceilR, Functions.roundR, Functions.isIntR, Functions.hypotR, Functions.argC,
       Functions.expiC, Functions.polarC, Functions.atan2R, Functions.asinhR, Functions.acoshR, Functions.atanhR,
       Functions.asinC, Functions.acosC, Functions.atanC, Functions.asinhC, Functions.acoshC, Functions.atanhC,
-      Functions.erfR, Functions.erfcR, Functions.gammaR, Functions.gammaC, Functions.lgammaR, Elementary.half_domain, Functions.powerR, Functions.powerC, Functions.sqrtR, Functions.sqrtC,
+      Functions.erfR, Functions.erfcR, Functions.erfiR, Functions.gammaR, Functions.gammaC, Functions.lgammaR, Elementary.half_domain, Functions.powerR, Functions.powerC, Functions.sqrtR, Functions.sqrtC,
       Functions.expR, Functions.expC, Functions.sinR, Functions.sinC, Functions.cosR,
       Functions.cosC, Functions.sinhR, Functions.sinhC, Functions.coshR, Functions.coshC,
       Functions.tanhR, Functions.tanhC, Functions.logR, Functions.logC, Functions.tanR,

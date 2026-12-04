@@ -140,6 +140,7 @@ macro "qsym_extrema" : tactic => `(tactic| (
   | exact FunctionOrder.erf
   | exact FunctionOrder.acos
   | exact FunctionOrder.erfc
+  | exact FunctionOrder.erfi
 ))
 
 end QSym

@@ -4803,6 +4803,12 @@ theorem r_real_erfc_zero :
 
 #qsym_check_axioms r_real_erfc_zero
 
+theorem r_real_erfi_zero :
+    Value.Refines (Functions.erfiR.apply (some (((0) : Int) : ℝ))) (some (((0) : Int) : ℝ)) := qsym_cached% by
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_erfi_zero
+
 theorem r_real_gamma_one :
     Value.Refines (Functions.gammaR.apply (some (((1) : Int) : ℝ))) (some (((1) : Int) : ℝ)) := qsym_cached% by
   all_goals qsym_rule
@@ -5526,6 +5532,27 @@ theorem r_real_erf_ne (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote 
   all_goals qsym_rule
 
 #qsym_check_axioms r_real_erf_ne
+
+theorem r_real_erfi_lt (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Value.lt (Functions.erfiR.apply v_x) (Functions.erfiR.apply v_y)) (Value.lt v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_erfi_lt
+
+theorem r_real_erfi_le (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Value.le (Functions.erfiR.apply v_x) (Functions.erfiR.apply v_y)) (Value.le v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_erfi_le
+
+theorem r_real_erfi_ne (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Value.nonzero (Value.add (Functions.erfiR.apply v_x) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.erfiR.apply v_y)))) (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) v_y))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_erfi_ne
 
 theorem r_real_sinh_lt (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
     Value.Refines (Value.lt (Functions.sinhR.apply v_x) (Functions.sinhR.apply v_y)) (Value.lt v_x v_y) := qsym_cached% by
@@ -9335,6 +9362,13 @@ theorem r_real_min_erf (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote
 
 #qsym_check_axioms r_real_min_erf
 
+theorem r_real_min_erfi (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Functions.minR.apply (Functions.erfiR.apply v_x) (Functions.erfiR.apply v_y)) (Functions.erfiR.apply (Functions.minR.apply v_x v_y)) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_min_erfi
+
 theorem r_real_min_acos (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
     Value.Refines (Functions.minR.apply (Functions.acosR.apply v_x) (Functions.acosR.apply v_y)) (Functions.acosR.apply (Functions.maxR.apply v_x v_y)) := qsym_cached% by
   cases v_x <;> cases v_y
@@ -9469,6 +9503,13 @@ theorem r_real_max_erf (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote
   all_goals qsym_rule
 
 #qsym_check_axioms r_real_max_erf
+
+theorem r_real_max_erfi (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Functions.maxR.apply (Functions.erfiR.apply v_x) (Functions.erfiR.apply v_y)) (Functions.erfiR.apply (Functions.maxR.apply v_x v_y)) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_max_erfi
 
 theorem r_real_max_acos (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
     Value.Refines (Functions.maxR.apply (Functions.acosR.apply v_x) (Functions.acosR.apply v_y)) (Functions.acosR.apply (Functions.minR.apply v_x v_y)) := qsym_cached% by

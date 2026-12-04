@@ -105,4 +105,14 @@ theorem erfc : Decreasing Functions.erfcR := by
   intro x _ y _ hxy
   exact sub_lt_sub_left (erf trivial trivial hxy) 1
 
+theorem erfi : Increasing Functions.erfiR := by
+  intro x _ y _ hxy
+  have hc : Continuous (fun t : ℝ => Real.exp (t^2)) := by fun_prop
+  have hp := intervalIntegral.intervalIntegral_pos_of_pos (hc.intervalIntegrable x y)
+    (fun t => Real.exp_pos (t^2)) hxy
+  have ha := intervalIntegral.integral_add_adjacent_intervals (μ:=MeasureTheory.volume)
+    (hc.intervalIntegrable 0 x) (hc.intervalIntegrable x y)
+  apply mul_lt_mul_of_pos_left (by linarith [hp, ha])
+  exact div_pos (by norm_num) (Real.sqrt_pos.mpr Real.pi_pos)
+
 end QSym.FunctionOrder

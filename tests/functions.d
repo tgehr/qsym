@@ -9,7 +9,7 @@ import std.exception:enforce;
 struct Example{ string name,input,expected; string[] facts; }
 Example[] examples(){
 	Example[] result;
-	foreach(f;["erf","sinh","asinh","tanh","atan","asin","cbrt","acosh","atanh"]){
+	foreach(f;["erf","erfi","sinh","asinh","tanh","atan","asin","cbrt","acosh","atanh"]){
 		result~=Example(f~"Lt",f~"(x)<"~f~"(y)","x<y");
 		result~=Example(f~"Le",f~"(x)≤"~f~"(y)","x≤y");
 		result~=Example(f~"Eq",f~"(x)="~f~"(y)","x=y");

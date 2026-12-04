@@ -157,6 +157,7 @@ inductive Expr : Ty → Type where
   | denQ : Expr .rational → Expr .natural
   | erfR : Expr .real → Expr .real
   | erfcR : Expr .real → Expr .real
+  | erfiR : Expr .real → Expr .real
   | gammaR : Expr .real → Expr .real
   | lgammaR : Expr .real → Expr .real
   | gammaC : Expr .complex → Expr .complex
@@ -272,6 +273,7 @@ noncomputable def eval (ρ : Env) : {s : Ty} → Expr s → Option s.denote
   | _, .denQ a => Functions.denQ.apply (eval ρ a)
   | _, .erfR a => Functions.erfR.apply (eval ρ a)
   | _, .erfcR a => Functions.erfcR.apply (eval ρ a)
+  | _, .erfiR a => Functions.erfiR.apply (eval ρ a)
   | _, .gammaR a => Functions.gammaR.apply (eval ρ a)
   | _, .lgammaR a => Functions.lgammaR.apply (eval ρ a)
   | _, .gammaC a => Functions.gammaC.apply (eval ρ a)
