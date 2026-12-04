@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -521,6 +521,10 @@ struct BindingResult{
 	private ClassifiedChecks[] classifiedChecks;
 	private FiniteReturn[][] finiteReturns;
 	private uint[][] rankedLeafProofs;
+	// The proofs that read the masses of a recursion: of the unfolding at
+	// point masses with given masses, of its rows as written, and of the
+	// unfolding at the results and at the point masses with their masses.
+	private uint[][] massReadings;
 }
 
 // Normalization recurses through nested unfoldings and observations. Run the
@@ -554,6 +558,12 @@ final class Bindings{
 	// The recursions whose isolated normalization asks whether the solvers
 	// take them as they are: they are not peeled inside it.
 	private uint[] unpeeled;
+	// Inside an isolated normalization that asks whether the other rules
+	// read the mass of a recursion, masses are not read as recursions on
+	// masses.
+	private uint standardMasses;
+	// While the rows of a recursion on masses are read.
+	private uint massRows;
 	private Table!(uint,string) dimensionParameters;
 	void dimensionParameter(string name,uint index){ dimensionParameters.set(index,name); }
 	@property bool telescope(){ return telescope_; }
@@ -13538,7 +13548,7 @@ final class Bindings{
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
 		if(!onLargeStack) return withLargeStack(()=>normalize(term,budget,domains));
 		if(telescope_) return normalizeDependent(term,budget);
-		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs;
+		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs; uint[][] massReadings;
 		struct Result{ uint output,proof; }
 		Table!(uint,Result) memo;
 		Table!(uint,bool) active;
@@ -21770,6 +21780,131 @@ final class Bindings{
 				return Result(target.id,emit(BindingRule.kernelDirac,t.id,target.id,reduced,checked.proof));
 			}catch(Exception) return Result(uint.max,uint.max);
 		}
+		// The mass of a recursion whose results are distributions, as a
+		// randomized program, at an argument: the recursion on masses whose
+		// rows are the masses of its rows, a call read as its mass. That holds
+		// where the mass of the unfolding reads the results of its calls
+		// through their masses only, as where every kernel that reads a call
+		// has a constant mass: the masses of the unfolding at the results of
+		// the calls and at point masses with their masses normalize alike.
+		// The recursion on masses is written as the solvers read rows, and the
+		// mass of the unfolding at point masses with given masses normalizes
+		// to what it does.
+		Result fixedMassAt(BoundTerm t,uint depth){
+			auto miss=Result(uint.max,uint.max);
+			try{
+				auto n=node(t); if(n.op!=BoundOp.distributionMass) return miss;
+				auto call=nodes[n.a]; if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.fixed) return miss;
+				auto recursion=at(call.a),fn=at(node(recursion).a),fnType=type(fn),fv=pool.view(fnType);
+				if(fv.kind!=TypeKind.function_) return miss;
+				auto dv=pool.view(fv.fields[1]); Sort sort;
+				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||!programBody(fn)) return miss;
+				// Read last: a mass that the other rules read, as a countdown or a
+				// product is, keeps their reading, and one that they leave to a
+				// recursion is read as the recursion on masses where that is
+				// solved. They are asked first, before anything is built for it.
+				if(!forwardSearch) return miss;
+				{
+					auto rowsOutside=massRows; massRows=0; ++standardMasses;
+					scope(exit){ --standardMasses; massRows=rowsOutside; }
+					auto trial=this.normalize(t,forwardSearch,domains);
+					forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
+					if(!trial.exhausted&&!containsFixed(trial.output.id)) return miss;
+				}
+				auto outer=context(recursion),source=lambda(fn),arg=fv.fields[0],reals=scalarType(Sort.real_);
+				auto massType=pool.function_(arg,reals);
+				Term point(){ return sort==Sort.boolean?arena.boolean(false):arena.number(Number(0),sort); }
+				// λ F. λ h. λ x. massD(F(S)(x)) for the function S of h that each builds.
+				BoundTerm combinator(TypeId inner,BoundTerm delegate(Scope) @safe section){
+					auto cF=push(outer,type(source)),ch=push(cF,inner),cx=push(ch,arg);
+					auto applied=apply(apply(variable(cx,2),section(cx)),variable(cx,0));
+					return apply(lambda(lambda(lambda(distribution(cx,BoundOp.distributionMass,[applied])))),source);
+				}
+				// λ y. scaleD(w(y), δ(c)), the point masses at c with the masses w,
+				// or λ y. h(y) itself, a function that the unfolding reads as
+				// one that is there.
+				BoundTerm masses(Scope cx,bool scaled,bool observed){
+					auto cy=push(cx,arg); auto value=apply(variable(cy,2),variable(cy,0));
+					if(!scaled) return lambda(value);
+					auto weight=observed?distribution(cy,BoundOp.distributionMass,[value]):value;
+					return lambda(distribution(cy,BoundOp.distributionScale,[weight,distribution(cy,BoundOp.distributionDirac,[scalar(cy,point())])]));
+				}
+				// The rows of the recursion on masses, in the context of its argument
+				// and of the masses m: the masses of the rows of the recursion,
+				// with m(y) for the mass of a call f(y).
+				auto body=at(node(fn).a),cm=push(outer,massType),cx=push(cm,arg);
+				BoundTerm[] env=[variable(cx,0),bottom(cx,fnType)];
+				foreach(i;2..contexts[context(body).index].length) env~=variable(cx,cast(uint)i);
+				auto z=arena.real_(0);
+				BoundTerm moved(uint id){ enforce(!depends(at(id),1),"a row reads the recursion"); return substitute(at(id),cx,env); }
+				bool distributionFree(uint id){
+					auto q=nodes[id];
+					if(pool.view(types[q.type]).kind==TypeKind.distribution||q.op>=BoundOp.distributionDirac) return false;
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!distributionFree(c)) return false;
+					return true;
+				}
+				BoundTerm massOf(uint id){
+					auto q=nodes[id];
+					if(!depends(at(id),1)){
+						// The mass of a row that reads no call, as the solvers read a
+						// value.
+						auto mass=distribution(cx,BoundOp.distributionMass,[moved(id)]),value=tryForward(mass);
+						enforce(value!=uint.max&&distributionFree(value),"an unsolved mass of a row");
+						return at(value);
+					}
+					switch(q.op){
+						case BoundOp.apply:
+							enforce(nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1,"a call of the recursion expected");
+							return apply(variable(cx,1),moved(q.b));
+						case BoundOp.conditional:{
+							auto branch=conditional(moved(q.a),massOf(q.b),massOf(q.c));
+							return numericConditional(node(branch),Sort.real_);
+						}
+						case BoundOp.guard: return guard(moved(q.a),massOf(q.b));
+						case BoundOp.sequence: return sequence(moved(q.a),massOf(q.b));
+						case BoundOp.distributionAdd: return primitive(arena.add(z,z),[massOf(q.a),massOf(q.b)]);
+						case BoundOp.distributionScale: return primitive(arena.mul(z,z,true),[moved(q.a),massOf(q.b)]);
+						case BoundOp.distributionBind:{
+							// A call read by a kernel whose results have one mass c: c·m(y).
+							enforce(!depends(at(q.b),1)&&nodes[q.b].op==BoundOp.lambda,"a kernel that reads the recursion");
+							auto kernel=nodes[q.b],test=lambda(distribution(context(at(kernel.a)),BoundOp.distributionMass,[at(kernel.a)]));
+							auto constant=tryForward(test); Number c;
+							enforce(constant!=uint.max&&nodes[constant].op==BoundOp.lambda,"an unsolved kernel mass");
+							auto value=nodes[nodes[constant].a];
+							enforce(value.op==BoundOp.scalar&&literalNumber(arena.at(value.data),c)&&!c.re.zero,"a kernel mass that is not a nonzero literal");
+							auto weight=massOf(q.a);
+							return c.re.one?weight:primitive(arena.mul(z,z,true),[weight,scalar(cx,arena.at(value.data))]);
+						}
+						default: enforce(false,"a row whose mass is not read"); assert(0);
+					}
+				}
+				BoundTerm written,start,left,right; uint e,g,l,r;
+				{
+					++massRows; scope(exit) --massRows;
+					written=lambda(lambda(massOf(body.id)));
+					start=combinator(massType,(Scope cx)=>masses(cx,true,false));
+					left=combinator(fnType,(Scope cx)=>masses(cx,false,false)); right=combinator(fnType,(Scope cx)=>masses(cx,true,true));
+					// Tried apart first: the masses of the unfolding at the results and at
+					// the point masses agree, and so do the mass of the unfolding at the
+					// point masses with given masses and the rows written for it, up to
+					// the order of sums and products.
+					e=tryForward(start); g=tryForward(written); l=tryForward(left); r=tryForward(right);
+				}
+				if(e==uint.max||g==uint.max||l==uint.max||r==uint.max||!sameRows(e,g)||!sameRows(l,r)) return miss;
+				auto masses_=inheritHint(recursion,functionFixed(inheritHint(fn,at(node(written).a)),false));
+				auto target=apply(masses_,at(call.b));
+				auto solved=tryForward(target);
+				if(solved==uint.max||containsFixed(solved)) return miss;
+				Result pe,pg,pl,pr;
+				{
+					++massRows; scope(exit) --massRows;
+					pe=visit(start,depth+1); pg=visit(written,depth+1); pl=visit(left,depth+1); pr=visit(right,depth+1);
+				}
+				if(pe.output!=e||pg.output!=g||pl.output!=l||pr.output!=r) return miss;
+				massReadings~=[pe.proof,pg.proof,pl.proof,pr.proof];
+				return Result(target.id,emit(BindingRule.fixedMassAt,t.id,target.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
+			}catch(Exception) return miss;
+		}
 		bool pointMassBody(uint fixed){
 			auto body=at(nodes[fixed].a),v=pool.view(type(body));
 			return v.kind==TypeKind.function_&&pool.view(v.fields[1]).kind==TypeKind.distribution&&diracShaped(node(body).a,1);
@@ -21828,6 +21963,7 @@ final class Bindings{
 				auto observed=missingObserver(t);
 				if(observed.output==uint.max) observed=observeTerminal(t);
 				if(observed.output==uint.max&&n.op==BoundOp.distributionMass) observed=observeCountdownRetry(t,depth);
+				if(observed.output==uint.max&&n.op==BoundOp.distributionMass&&!standardMasses) observed=fixedMassAt(t,depth);
 				if(observed.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),observed.proof);
 					return Result(observed.output,uint.max);
@@ -23269,8 +23405,12 @@ final class Bindings{
 				auto w=nodes[current.a];
 				if(w.op==BoundOp.distributionWeight&&nodes[w.a].op==BoundOp.lambda){
 					auto body=nodes[nodes[w.a].a];
-					if(body.op==BoundOp.scalar&&arena.isNumber(arena.at(body.data))){
-						auto literal=arena.at(body.data),q=arena.number(literal).re;
+					// A literal under casts, as the mass of a point mass is, is a
+					// constant weight where the rows of a recursion on masses are
+					// read: their readings are compared by their normal forms.
+					Number weight;
+					if(body.op==BoundOp.scalar&&(massRows||arena.isNumber(arena.at(body.data)))&&literalNumber(arena.at(body.data),weight)){
+						auto literal=arena.at(body.data),q=weight.re;
 						if(!q.zero){
 							auto mass=distribution(ctx,BoundOp.distributionMass,[at(w.b)]);
 							next=q.one?mass:primitive(scalarOperator(type(mass),TensorOp.mul),[scalar(ctx,literal),mass]);
@@ -25057,7 +25197,7 @@ final class Bindings{
 		uint settled; auto prepared=pointMassInside(term.id)?pointMassRecursions(term,settled):term;
 		auto result=visit(prepared,0);
 		if(prepared!=term) result.proof=emit(BindingRule.trans,term.id,result.output,settled,result.proof);
-		return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants,emissionPaths,phaseRates,sampledPairs,classifiedChecks,finiteReturns,rankedLeafProofs);
+		return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants,emissionPaths,phaseRates,sampledPairs,classifiedChecks,finiteReturns,rankedLeafProofs,massReadings);
 	}
 
 	/// Scalar refinement may fill a hole exposed by function application or a
@@ -25147,6 +25287,24 @@ final class Bindings{
 			observer="("~prefix~theorem~" "~observer~" ("~name(weight?op.a:op.b)~evaluator~" ξ ρ))";
 		}
 		return observer;
+	}
+	// Two functions λ h. λ x. B that agree up to the order of the sums and
+	// products of their bodies.
+	private bool sameRows(uint x,uint y){
+		if(x==y) return true;
+		auto u=nodes[x],v=nodes[y];
+		if(u.op!=BoundOp.lambda||v.op!=BoundOp.lambda||nodes[u.a].op!=BoundOp.lambda||nodes[v.a].op!=BoundOp.lambda) return false;
+		return pointwiseReordering(nodes[u.a].a,nodes[v.a].a).length>0;
+	}
+	// The proof that two such functions evaluate alike.
+	private string sameRowsProof(uint x,uint y){
+		if(x==y) return "rfl";
+		auto inner=nodes[nodes[x].a],body=nodes[inner.a];
+		auto outerType=pool.view(types[nodes[x].type]).fields[0],argType=pool.view(types[inner.type]).fields[0];
+		auto env="(Binding.Env.cons (a := "~leanType(argType)~") (some x) (Binding.Env.cons (a := "~leanType(outerType)~") (some h) ρ))";
+		auto reordered=pointwiseReordering(inner.a,nodes[nodes[y].a].a,env);
+		enforce(reordered.length,"missing reordering of the rows");
+		return "(congrArg some (funext fun h => congrArg some (funext fun x => "~reordered~")))";
 	}
 	// Check equality on partial values themselves. Reordering a strict sum or
 	// product preserves missing operands, including underneath a guard.
@@ -29157,6 +29315,8 @@ final class Bindings{
 				returnAt[nodes[obs.op==BoundOp.distributionMass?observationInput(obs.a,ops):obs.a].a]=true;
 			}
 			if(p.rule==BindingRule.fixedApp) unrolled[nodes[p.from].a]=true;
+			// The masses of a recursion read its program.
+			if(p.rule==BindingRule.fixedMassAt) rankedStep[nodes[nodes[p.from].a].a]=true;
 			if(p.rule==BindingRule.fixedRankedConstant||p.rule==BindingRule.distributionRankedKernel||p.rule==BindingRule.fixedNowhere||p.rule==BindingRule.fixedClosedFirst||p.rule==BindingRule.fixedSettled) rankedStep[p.from]=true;
 			// A shift reads both recursions through their programs.
 			if(p.rule==BindingRule.fixedShift){ rankedStep[p.from]=true; rankedStep[nodes[nodes[p.to].a].a]=true; }
@@ -33154,6 +33314,22 @@ final class Bindings{
 						row(other?branch.b:arm.b)~" "~row(other?arm.b:branch.c)~" ("~proofName(p.left)~".sound ξ ρ))";
 					break;
 				}
+				case BindingRule.fixedMassAt:{
+					// The recursion on masses, through the program of the recursion.
+					auto callNode=nodes[n.a],recursion=callNode.a,fv=pool.view(types[nodes[recursion].type]),reading=result.massReadings[p.extra];
+					auto massType=pool.function_(fv.fields[0],scalarType(Sort.real_)),solved=nodes[nodes[p.to].a],body=nodes[solved.a].a;
+					auto rec=to!string(recursion)~dimArg~" γ ξ ρ";
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
+					// Each pair of normal forms agrees up to the order of sums and products.
+					string agree(uint first,uint second){
+						auto x=result.proofs[first].to,y=result.proofs[second].to;
+						return "("~sound(first)~".trans ("~sameRowsProof(x,y)~".trans "~sound(second)~".symm))";
+					}
+					proof=".ofEq (fun ξ ρ => Recursion.fixed_mass_at (rec"~rec~") _ (body"~rec~") _ (fun m x => "~
+						name(body)~".eval ξ (Binding.Env.cons (a := "~leanType(fv.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(massType)~") (some m) ρ))) "~
+						agree(reading[0],reading[1])~" "~agree(reading[2],reading[3])~" ("~name(callNode.b)~".eval ξ ρ))";
+					break;
+				}
 				case BindingRule.diracMassesCall:
 					proof=".ofEq (fun ξ ρ => Recursion.masses_call ("~name(nodes[n.a].b)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
 				case BindingRule.diracMaskedPathSeq:{
@@ -33945,7 +34121,9 @@ final class Bindings{
 				}
 				case BindingRule.distributionMassLebesgue:proof=".ofEq (fun _ _ => Distribution.mass_lebesgue)"; break;
 				case BindingRule.distributionMassConstantWeight:{
-					auto w=nodes[n.a],id=nodes[nodes[w.a].a].data,q=arena.number(arena.at(id)).re,number=SourceCertificates.q(q);
+					Number weight; auto w=nodes[n.a],id=nodes[nodes[w.a].a].data;
+					enforce(literalNumber(arena.at(id),weight),"missing constant weight");
+					auto q=weight.re,number=SourceCertificates.q(q);
 					auto arg=" ("~name(w.b)~".eval ξ ρ)";
 					auto law=q.one?"mass_weight_one"~arg:"mass_weight_constant"~arg~" "~number~" (of_decide_eq_true rfl)";
 					auto eq="(Numeric.calculate_sound ξ n"~to!string(id)~" "~number~" rfl)";

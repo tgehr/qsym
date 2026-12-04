@@ -4242,6 +4242,11 @@ private Case[] cases(){
 	Case("DiracRecursionSelfCall","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<3 then bindD(f(n),λ(v:ℝ).δ(v+v)) else δ(n)","ℕ→Distribution(ℝ)","λ(n:{n:ℕ | 3≤n}). δ((n:ℝ))"),
 	Case("DiracRecursionNestedBase","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then (μ(g:ℕ→Distribution(ℝ)).λ(k:ℕ).if k=0 then δ(1) else bindD(g(k sub 1),λ(v:ℝ).δ(3*v)))(4) else bindD(f(n sub 1),λ(v:ℝ).δ(2*v))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ((81·2^n:ℝ))"),
 	Case("DiracRecursionNestedPeeled","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<3 then (μ(g:ℕ→Distribution(ℝ)).λ(k:ℕ).if k=0 then δ(1) else bindD(g(k sub 1),λ(v:ℝ).δ(3*v)))(n) else bindD(f(n sub 1),λ(v:ℝ).δ(2*v))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([2≤n]·(9·2^(n sub 2))+[n≤1]·3^n)"),
+	Case("RandomRecursionMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomRecursionMassRate","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/3,δ(v)),scaleD(1/3,δ(v+1)))))(n))","ℕ→ℝ","λ(n:ℕ). ((2/3)^n:ℝ)"),
+	Case("RandomRecursionMassScaled","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else scaleD(1/2,bindD(f(n sub 1),λ(v:ℕ).δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
+	Case("RandomRecursionMassParameter","λ(p:ℝ).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v)),scaleD(1-p,δ(v+1)))))(n))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (1:ℝ)"),
+	Case("RandomRecursionMassAt","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/3,δ(v)),scaleD(1/3,δ(v+1)))))(4))","ℝ","16/81"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
 	Case("KernelHoleBelow","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(0))","ℝ","undefined(ℝ)"),
@@ -6500,7 +6505,7 @@ private Case[] cases(){
 	Case("GapProductWide","λ(k:ℕ).massD("~scaledSteps("(n+8)/n")~")","ℕ→ℝ"),
 	Case("GapProductWideInverse","λ(k:ℕ).massD("~scaledSteps("n/(n+8)")~")","ℕ→ℝ"),
 	Case("GapProductSeed","defined(massD("~scaledSteps("(n+2)/n","3","undefined(Distribution(ℝ))")~"))","𝔹","false"),
-	Case("GapProductPole","λ(k:ℕ).massD("~scaledSteps("(n+1)/(n-1)")~")","ℕ→ℝ"),
+	Case("GapProductPole","λ(k:ℕ).massD("~scaledSteps("(n+1)/(n-1)")~")","ℕ→ℝ","λ(k:{k:ℕ | k=0}). (1:ℝ)"),
 	Case("GapProductHitsPole","defined(massD("~scaledSteps("(n+1)/(n-1)","2")~"))","𝔹","false"),
 	Case("GapProductHalfStep","λ(k:ℕ).massD("~scaledSteps("(2*n+4)/(2*n+1)")~")","ℕ→ℝ"),
 	Case("ProductCrossForward","λ(k:ℕ).massD("~scaledSteps("(2*n+5)/(2*n+3)")~")","ℕ→ℝ","λ(k:ℕ). (1/5·(2·k+5):ℝ)"),
@@ -6547,7 +6552,7 @@ private Case[] cases(){
 	Case("CapturedScaleMoment","λ(r:ℝ).λ(k:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD(r⁻¹,f(n sub 1)))(k)))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(k:{k:ℕ | k=0∨r≠0}). [k≠0]·(9·(r⁻¹)^k)+[k=0]·9"),
 	Case("CapturedScaleHundred","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD(undefined(ℝ),f(n sub 1)))(100))","ℝ","undefined(ℝ)"),
 	Case("CapturedScaleMissingIndex","λ(r:ℝ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD(r,f(n sub 1)))(0 sub 1))","ℝ→ℝ","λ(r:ℝ). undefined(ℝ)"),
-	Case("VariableScaleByIndex","λ(r:ℝ).λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD((n:ℝ),f(n sub 1)))(k))","ℝ→ℕ→ℝ"),
+	Case("VariableScaleByIndex","λ(r:ℝ).λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD((n:ℝ),f(n sub 1)))(k))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(k:ℕ). tgamma(k+1)"),
 	Case("ProductFibreUniformMillionHit","densityAtD("~uniformCountdown~"(1000000),1000000)","ℝ","undefined(ℝ)"),
 	Case("ProductFibreUniformMillionMiss","densityAtD("~uniformCountdown~"(1000000),1000001)","ℝ","0"),
 	Case("ProductFibreUniformSymbolic","λ(k:ℕ).λ(x:ℝ).densityAtD("~uniformCountdown~"(k),x)","ℕ→ℝ→ℝ"),
@@ -7915,7 +7920,10 @@ private void run(string directory){
 		if(c.name.indexOf("GapProduct")==0){
 			bool solved=c.name!="GapProductPole"&&c.name!="GapProductHitsPole"&&c.name!="GapProductHalfStep";
 			enforce((certificate.indexOf("Distribution.product_step_cross ")>=0)==solved,c.name);
-			if(c.name!="GapProductHitsPole") enforce((text.indexOf("μ")<0)==solved,c.name);
+			// The pole leaves the masses at the first index only, as the recursion
+			// on masses reads them.
+			if(c.name!="GapProductHitsPole") enforce((text.indexOf("μ")<0)==(solved||c.name=="GapProductPole"),c.name);
+			if(c.name=="GapProductPole") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" recursion on masses");
 			if(c.name=="GapProductMillion") enforce(certificate.length<125_000,c.name~" expanded visits");
 		}
 		if(c.name.indexOf("ProductCross")==0){
@@ -7942,7 +7950,7 @@ private void run(string directory){
 		if(c.name.indexOf("CapturedScale")==0||c.name=="CountdownPartialRatioZero"||c.name=="CountdownPartialRatioOne")
 			enforce(certificate.indexOf("Distribution.observe_partial_scale_countdown ")>=0,c.name~" captured recursive scale");
 		if(c.name=="VariableScaleByIndex")
-			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&text.indexOf("μ")>=0,c.name~" index-dependent scale");
+			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
 		if(c.name.indexOf("AffineTurn")==0){
 			bool changed=c.name!="AffineTurnNonlinear"&&c.name!="AffineTurnMissingCoefficient"&&c.name!="AffineTurnOpaque";
 			enforce((certificate.indexOf("Grid.VariationChange.translate ")>=0)==changed,c.name);
