@@ -12879,6 +12879,228 @@ final class Bindings{
 		auto output=inheritHint(at(n.a),lambda(get(tensor(TensorOp.matvec,tensor(TensorOp.power,matrix,variable(inner,0)),initial),scalar(inner,arena.natural_(0)))));
 		solution=RecurrenceSolution(t.id,output.id,0,tail); solution.order=order; solution.variable=variableIndex; solution.seeds=seeds; solution.facts=facts; return output;
 	}
+	// A real value built of sums, products and powers of atoms and literals,
+	// with embeddings of natural, integer and rational ones, under guards is
+	// strict in each of them: it is defined exactly where the conditions of its
+	// guards hold and its atoms are defined, and there it is a polynomial in the
+	// atoms. Two such values with one set of conditions, one set of atoms and
+	// one polynomial agree.
+	private struct StrictPolynomial{
+		uint[] conditions,atoms,literals;
+		Rational[string] terms;
+	}
+	private enum StrictStep{ none,literal,guard,sum,product,power,embedding }
+	// How a node of a strict polynomial reads its operands.
+	private StrictStep strictStep(uint id){
+		auto q=nodes[id]; Sort sort;
+		if(!pool.scalarSort(types[q.type],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_) return StrictStep.none;
+		Number v;
+		if(q.op==BoundOp.scalar){
+			if(!literalNumber(arena.at(q.data),v)||!v.im.zero) return StrictStep.none;
+			if((sort==Sort.natural||sort==Sort.integer)&&!v.re.integral||sort==Sort.natural&&v.re<Rational(0)) return StrictStep.none;
+			return StrictStep.literal;
+		}
+		if(q.op==BoundOp.guard) return StrictStep.guard;
+		if(q.op!=BoundOp.primitive) return StrictStep.none;
+		auto op=arena.view(arena.at(q.data));
+		if(q.b!=uint.max&&op.op==Op.add) return StrictStep.sum;
+		if(q.b!=uint.max&&op.op==Op.mul) return StrictStep.product;
+		if(q.b==uint.max&&op.op==Op.pow&&sort==Sort.real_&&op.value<=4) return StrictStep.power;
+		if(op.op!=Op.builtin) return StrictStep.none;
+		switch(cast(Builtin)op.value){
+			case Builtin.addN,Builtin.addZ,Builtin.addQ:return q.b!=uint.max?StrictStep.sum:StrictStep.none;
+			case Builtin.mulN,Builtin.mulZ,Builtin.mulQ:return q.b!=uint.max?StrictStep.product:StrictStep.none;
+			case Builtin.castNZ,Builtin.castZQ,Builtin.castQR:return q.b==uint.max?StrictStep.embedding:StrictStep.none;
+			default:return StrictStep.none;
+		}
+	}
+	private bool strictPolynomial(uint body,out StrictPolynomial result){
+		import std.algorithm:sort,map; import std.array:array,split;
+		bool[uint] conditions,atoms,literals; Rational[string][uint] memo; bool ok=true;
+		if(types[nodes[body].type]!=scalarType(Sort.real_)) return false;
+		string key(uint[] m){ m=m.dup; sort(m); return m.map!(x=>to!string(x)).join(","); }
+		uint[] factors(string k){ return k.length?k.split(",").map!(x=>to!uint(x)).array:[]; }
+		Rational[string] pruned(Rational[string] r){ Rational[string] s; foreach(k,c;r) if(!c.zero) s[k]=c; return s; }
+		Rational[string] sum(Rational[string] x,Rational[string] y){
+			Rational[string] r; foreach(k,c;x) r[k]=c;
+			foreach(k,c;y){ if(auto old=k in r) *old=*old+c; else r[k]=c; }
+			return pruned(r);
+		}
+		Rational[string] product(Rational[string] x,Rational[string] y){
+			Rational[string] r;
+			foreach(kx,cx;x) foreach(ky,cy;y){
+				auto k=key(factors(kx)~factors(ky)),c=cx*cy;
+				if(auto old=k in r) *old=*old+c; else r[k]=c;
+			}
+			return pruned(r);
+		}
+		Rational[string] visit(uint id){
+			if(auto old=id in memo) return *old;
+			auto q=nodes[id]; Rational[string] r; Number v;
+			final switch(strictStep(id)){
+				case StrictStep.literal:literalNumber(arena.at(q.data),v); literals[id]=true; if(!v.re.zero) r[""]=v.re; break;
+				case StrictStep.guard:conditions[q.a]=true; r=visit(q.b); break;
+				case StrictStep.sum:r=sum(visit(q.a),visit(q.b)); break;
+				case StrictStep.product:r=product(visit(q.a),visit(q.b)); break;
+				case StrictStep.embedding:r=visit(q.a); break;
+				case StrictStep.power:{
+					auto base=visit(q.a); r[""]=Rational(1);
+					foreach(i;0..arena.view(arena.at(q.data)).value) r=product(r,base);
+					break;
+				}
+				case StrictStep.none:{
+					Sort kind;
+					if(!pool.scalarSort(types[q.type],kind)||kind!=Sort.natural&&kind!=Sort.integer&&kind!=Sort.rational&&kind!=Sort.real_) ok=false;
+					atoms[id]=true; r[key([id])]=Rational(1); break;
+				}
+			}
+			if(r.length>64) ok=false;
+			memo[id]=r; return r;
+		}
+		auto terms=visit(body);
+		if(!ok) return false;
+		result.terms=terms;
+		result.conditions=conditions.keys; sort(result.conditions);
+		result.atoms=atoms.keys; sort(result.atoms);
+		result.literals=literals.keys; sort(result.literals);
+		return true;
+	}
+	// The bodies below one chain of functions of two values, where they are
+	// strict polynomials that agree, small enough to compare case by case.
+	private bool strictPolynomialsAgree(uint first,uint second){
+		while(nodes[first].op==BoundOp.lambda&&nodes[second].op==BoundOp.lambda){
+			if(types[nodes[first].type]!=types[nodes[second].type]) return false;
+			first=nodes[first].a; second=nodes[second].a;
+		}
+		if(nodes[first].op==BoundOp.lambda||nodes[second].op==BoundOp.lambda||nodes[first].context!=nodes[second].context) return false;
+		StrictPolynomial x,y;
+		if(!strictPolynomial(first,x)||!strictPolynomial(second,y)) return false;
+		if(x.conditions!=y.conditions||x.atoms!=y.atoms||x.terms!=y.terms) return false;
+		ulong cases=1; foreach(a;x.atoms) cases*=2; foreach(c;x.conditions) cases*=3;
+		return cases<=256;
+	}
+	// The proof that two values whose bodies are strict polynomials that agree
+	// agree, in the environment ρ, through their chain of functions.
+	private string strictPolynomialProof(uint first,uint second){
+		string env="ρ"; string[] closing; uint depth;
+		while(nodes[first].op==BoundOp.lambda&&nodes[second].op==BoundOp.lambda){
+			auto binder=leanType(pool.view(types[nodes[first].type]).fields[0]),v="v"~to!string(depth++);
+			env="(Binding.Env.cons (a := "~binder~") (some "~v~") "~env~")";
+			closing~="(congrArg some (funext (fun ("~v~" : ("~binder~" : Binding.Ty).denote) => ";
+			first=nodes[first].a; second=nodes[second].a;
+		}
+		auto proof=strictPolynomialIdentity(first,second,env);
+		foreach_reverse(c;closing) proof=c~proof~")))";
+		return proof;
+	}
+	// The proof that two strict polynomials that agree agree in the environment
+	// env: the two written as terms of strict polynomials, read at their atoms,
+	// literals and conditions there, whose readings the kernel compares.
+	private string strictPolynomialIdentity(uint first,uint second,string env){
+		import std.algorithm:sort;
+		StrictPolynomial x,y;
+		enforce(strictPolynomial(first,x)&&strictPolynomial(second,y),"missing strict polynomial");
+		// The atoms and literals of each kind by their index there, the
+		// conditions by theirs.
+		static immutable Sort[4] kinds=[Sort.natural,Sort.integer,Sort.rational,Sort.real_];
+		size_t kindOf(uint id){
+			Sort s; enforce(pool.scalarSort(types[nodes[id].type],s),"missing sort");
+			foreach(k,kind;kinds) if(kind==s) return k;
+			enforce(false,"missing kind"); assert(0);
+		}
+		string[][4] values; size_t[uint] indexAt;
+		void place(uint id){ if(id in indexAt) return; auto k=kindOf(id); indexAt[id]=values[k].length; values[k]~="("~name(id)~".eval ξ "~env~")"; }
+		foreach(a;x.atoms) place(a);
+		bool[uint] literalSet; foreach(l;x.literals~y.literals) literalSet[l]=true;
+		auto literals=literalSet.keys; sort(literals);
+		foreach(l;literals) place(l);
+		string[] conditions; size_t[uint] conditionAt;
+		foreach(c;x.conditions){ conditionAt[c]=conditions.length; conditions~="("~name(c)~".eval ξ "~env~")"; }
+		string list(string[] xs){ return xs.length?"(fun i => ["~xs.join(", ")~"].getD i none)":"(fun _ => none)"; }
+		auto valuation="(⟨"~list(values[0])~", "~list(values[1])~", "~list(values[2])~", "~list(values[3])~", "~list(conditions)~"⟩ : StrictPolynomial.Valuation)";
+		// The literals with their values, as fractions, and the calculations of
+		// those.
+		string[] known,facts;
+		foreach(l;literals){
+			Number v; enforce(literalNumber(arena.at(nodes[l].data),v),"missing literal");
+			auto k=kindOf(l),i=indexAt[l],q=v.re,n=to!string(q.numerator),d=q.denominator,lit="n"~to!string(nodes[l].data);
+			known~="("~to!string(4*i+k)~", ("~n~", "~to!string(d-1)~"))";
+			auto index=to!string(i);
+			if(k==0) facts~="(StrictPolynomial.fact_natural _ "~index~" "~n~" (Numeric.calculate_sound ξ "~lit~" ("~n~" : ℕ) rfl))";
+			else if(k==1) facts~="(StrictPolynomial.fact_integer _ "~index~" ("~n~") (Numeric.calculate_sound ξ "~lit~" ("~n~" : ℤ) rfl))";
+			else if(q.integral) facts~="(StrictPolynomial.fact_"~(k==2?"rational":"real")~"_integer _ "~index~" ("~n~") (Numeric.calculate_sound ξ "~lit~" ("~n~" : ℚ) rfl))";
+			else{
+				auto data=SourceCertificates.q(q);
+				facts~="(StrictPolynomial.fact_"~(k==2?"rational":"real")~" _ "~index~" "~data~" ("~n~") "~to!string(d)~" (of_decide_eq_true rfl) rfl (Numeric.calculate_sound ξ "~lit~" "~data~" rfl))";
+			}
+		}
+		string term(uint id){
+			auto q=nodes[id];
+			if(auto i=id in indexAt) return "(.atom "~to!string(*i)~")";
+			final switch(strictStep(id)){
+				case StrictStep.guard:return "(.guard "~to!string(conditionAt[q.a])~" "~term(q.b)~")";
+				case StrictStep.sum:return "(.add "~term(q.a)~" "~term(q.b)~")";
+				case StrictStep.product:return "(.mul "~term(q.a)~" "~term(q.b)~")";
+				case StrictStep.power:return "(.pow "~term(q.a)~" "~to!string(arena.view(arena.at(q.data)).value)~")";
+				case StrictStep.embedding:return "(."~builtinInfo(cast(Builtin)arena.view(arena.at(q.data)).value).code~" "~term(q.a)~")";
+				case StrictStep.literal,StrictStep.none:enforce(false,"missing atom of a strict polynomial"); assert(0);
+			}
+		}
+		return "(StrictPolynomial.agree (k := .real) ["~known.join(", ")~"] "~valuation~" ⟨"~(facts~"trivial").join(", ")~"⟩ "~term(first)~" "~term(second)~" rfl)";
+	}
+	// The value with each strict polynomial whose atoms are left as they are
+	// written as the sum of its monomials, under the guards of its conditions.
+	private BoundTerm expandedPolynomials(BoundTerm t){
+		Table!(uint,uint) memo; auto reals=scalarType(Sort.real_),z=arena.real_(0);
+		BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
+		BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(z,z,true),[x,y]); }
+		BoundTerm written(ref StrictPolynomial p,Scope c){
+			import std.algorithm:sort,map; import std.array:array,split;
+			uint[] factors(string k){ return k.length?k.split(",").map!(x=>to!uint(x)).array:[]; }
+			auto keys=p.terms.keys;
+			sort!((x,y)=>factors(x).length!=factors(y).length?factors(x).length<factors(y).length:x<y)(keys);
+			BoundTerm sum; bool any; bool[uint] used;
+			void plus(BoundTerm term){ sum=any?add(sum,term):term; any=true; }
+			// An atom as a real.
+			BoundTerm embedded(uint a){
+				auto v=at(a); Sort kind; enforce(pool.scalarSort(types[nodes[a].type],kind),"missing sort");
+				Builtin[] chain=kind==Sort.natural?[Builtin.castNZ,Builtin.castZQ,Builtin.castQR]:kind==Sort.integer?[Builtin.castZQ,Builtin.castQR]:kind==Sort.rational?[Builtin.castQR]:[];
+				foreach(f;chain) v=primitive(arena.call(f,[arena.number(Number(0),builtinInfo(f).args[0])]),[v]);
+				return v;
+			}
+			foreach(k;keys){
+				auto f=factors(k),coefficient=p.terms[k]; BoundTerm term; bool have;
+				foreach(a;f){ used[a]=true; term=have?mul(term,embedded(a)):embedded(a); have=true; }
+				if(!have) term=scalar(c,arena.real_(coefficient));
+				else if(!coefficient.one) term=mul(scalar(c,arena.real_(coefficient)),term);
+				plus(term);
+			}
+			// An atom that cancels is still read.
+			foreach(a;p.atoms) if(!(a in used)) plus(mul(scalar(c,arena.real_(Rational(0))),embedded(a)));
+			if(!any) sum=scalar(c,arena.real_(Rational(0)));
+			foreach_reverse(condition;p.conditions) sum=guard(at(condition),sum);
+			return sum;
+		}
+		BoundTerm visit(BoundTerm t){
+			auto old=memo.get(t.id,uint.max); if(old!=uint.max) return at(old);
+			auto q=node(t); BoundTerm result=t;
+			if(q.op!=BoundOp.lambda&&q.op!=BoundOp.fixed&&q.op!=BoundOp.set){
+				bool head=types[q.type]==reals&&strictStep(t.id)!=StrictStep.none&&strictStep(t.id)!=StrictStep.literal;
+				StrictPolynomial p; bool done;
+				if(head&&strictPolynomial(t.id,p)){
+					bool inert=true; foreach(a;p.atoms) if(visit(at(a))!=at(a)) inert=false;
+					if(inert){ result=written(p,context(t)); done=true; }
+				}
+				if(!done){
+					BoundTerm[] children; bool changed;
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=visit(at(c)); children~=r; changed|=r.id!=c; }
+					if(changed) result=rebuild(t,context(t),children);
+				}
+			}
+			memo.set(t.id,result.id); return result;
+		}
+		return visit(t);
+	}
 	private bool literalNumber(Term t,out Number value){
 		if(arena.isNumber(t)){ value=arena.number(t); return true; }
 		auto q=arena.view(t); return q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC&&literalNumber(arena.viewChild(t,0),value);
@@ -22460,27 +22682,44 @@ final class Bindings{
 					}
 				}
 				foreach(i;0..kernels.length){
-					if(tests[4*i]!=tests[4*i+1]) return miss;
-					if(tests[4*i+2]!=tests[4*i+3]) return miss;
+					if(tests[4*i]!=tests[4*i+1]&&!strictPolynomialsAgree(tests[4*i],tests[4*i+1])) return miss;
+					if(tests[4*i+2]!=tests[4*i+3]&&!strictPolynomialsAgree(tests[4*i+2],tests[4*i+3])) return miss;
 				}
 				// The rows as the solvers read them, where the normalizer reads them
 				// back as the normal form; else the normal form itself.
 				auto rows=at(nodes[nodes[e].a].a),moments=BoundTerm.init,target=BoundTerm.init; uint solved=uint.max;
+				bool attempt(BoundTerm lam){
+					moments=inheritHint(recursion,functionFixed(inheritHint(fn,at(nodes[lam.id].a)),false));
+					target=apply(moments,at(call.b)); solved=tryForward(target);
+					return solved!=uint.max&&!containsFixed(solved);
+				}
+				BoundTerm friendlyRows;
 				auto friendly=solverRows(rows);
 				if(friendly!=rows){
 					++massRows; scope(exit) --massRows;
-					written=lambda(lambda(friendly)); g=tryForward(written);
-					if(g==e){
-						moments=inheritHint(recursion,functionFixed(inheritHint(fn,at(node(written).a)),false));
-						target=apply(moments,at(call.b)); solved=tryForward(target);
-						if(solved==uint.max||containsFixed(solved)) written=BoundTerm.init;
-					}else written=BoundTerm.init;
+					auto lam=lambda(lambda(friendly)),normal=tryForward(lam);
+					if(normal==e){ friendlyRows=lam; g=normal; }
 				}
-				bool normalRows=written==BoundTerm.init;
-				if(normalRows){
-					moments=inheritHint(recursion,functionFixed(inheritHint(fn,at(nodes[e].a)),false));
-					target=apply(moments,at(call.b)); solved=tryForward(target);
+				// Else the rows with their strict polynomials written as sums of
+				// monomials, where the moments of the sections at the calls cancel.
+				uint expanded=uint.max; bool normalRows,found;
+				foreach(polynomials;[false,true]){
+					foreach(base;[friendlyRows,at(e)]){
+						if(found||base==BoundTerm.init) continue;
+						auto lam=base;
+						if(polynomials){
+							auto rowsBase=at(nodes[nodes[base.id].a].a),polynomial=expandedPolynomials(rowsBase);
+							if(polynomial==rowsBase||!pointwiseReordering(rowsBase.id,polynomial.id,"ρ").length) continue;
+							lam=lambda(lambda(polynomial));
+						}
+						auto rowsOutside=massRows; if(base==friendlyRows) ++massRows;
+						scope(exit) massRows=rowsOutside;
+						if(!attempt(lam)) continue;
+						found=true; normalRows=base!=friendlyRows; written=normalRows?BoundTerm.init:friendlyRows;
+						if(polynomials) expanded=lam.id;
+					}
 				}
+				if(!found) return miss;
 				if(solved==uint.max||containsFixed(solved)) return miss;
 				uint[] reading;
 				{
@@ -22494,6 +22733,7 @@ final class Bindings{
 						if(pg.output!=g) return miss;
 						reading~=[pg.proof,0];
 					}
+					reading~=expanded;
 					foreach(i,k;kernels){
 						reading~=k;
 						foreach(form;0..4){
@@ -25920,32 +26160,38 @@ final class Bindings{
 			if(!fuel||depth>64) return null;
 			--fuel;
 			auto x=nodes[src],y=nodes[dst];
-			if(x.op!=y.op||x.type!=y.type||x.context!=y.context||x.data!=y.data) return null;
-			switch(x.op){
-				case BoundOp.primitive,BoundOp.guard,BoundOp.defined,BoundOp.holds,
-				BoundOp.conditional,BoundOp.pair,BoundOp.vectorCons,BoundOp.get,
-				BoundOp.first,BoundOp.rest,BoundOp.tensor:break;
-				default:return null;
-			}
-			string children(bool swap) @safe {
-				auto a=compare(swap?x.b:x.a,y.a,depth+1); if(!a.length) return null;
-				if(x.b==uint.max) return env.length?"(congrArg "~valueOperation(x)~" "~a~")":"rfl";
-				auto b=compare(swap?x.a:x.b,y.b,depth+1); if(!b.length) return null;
-				if(x.op==BoundOp.conditional){
-					auto c=compare(x.c,y.c,depth+1); if(!c.length) return null;
-					return env.length?"(Binding.conditional_congr "~a~" "~b~" "~c~")":"rfl";
+			string structural() @safe {
+				if(x.op!=y.op||x.type!=y.type||x.context!=y.context||x.data!=y.data) return null;
+				switch(x.op){
+					case BoundOp.primitive,BoundOp.guard,BoundOp.defined,BoundOp.holds,
+					BoundOp.conditional,BoundOp.pair,BoundOp.vectorCons,BoundOp.get,
+					BoundOp.first,BoundOp.rest,BoundOp.tensor:break;
+					default:return null;
 				}
-				if(!env.length||a=="rfl"&&b=="rfl") return "rfl";
-				return "(congrArg₂ "~valueOperation(x)~" "~a~" "~b~")";
+				string children(bool swap) @safe {
+					auto a=compare(swap?x.b:x.a,y.a,depth+1); if(!a.length) return null;
+					if(x.b==uint.max) return env.length?"(congrArg "~valueOperation(x)~" "~a~")":"rfl";
+					auto b=compare(swap?x.a:x.b,y.b,depth+1); if(!b.length) return null;
+					if(x.op==BoundOp.conditional){
+						auto c=compare(x.c,y.c,depth+1); if(!c.length) return null;
+						return env.length?"(Binding.conditional_congr "~a~" "~b~" "~c~")":"rfl";
+					}
+					if(!env.length||a=="rfl"&&b=="rfl") return "rfl";
+					return "(congrArg₂ "~valueOperation(x)~" "~a~" "~b~")";
+				}
+				auto aligned=children(false); if(aligned.length) return aligned;
+				if(x.op!=BoundOp.primitive) return null;
+				auto op=arena.view(arena.at(x.data));
+				if((op.op!=Op.add&&op.op!=Op.mul)||(op.sort!=Sort.real_&&op.sort!=Sort.complex)) return null;
+				auto swapped=children(true); if(!swapped.length||!env.length) return swapped;
+				string value(uint id) @safe { return "("~name(id)~".eval ξ "~env~")"; }
+				auto comm="(Generated.r_"~leanSort(op.sort)~(op.op==Op.add?"_add_comm ":"_mul_comm ")~value(x.a)~" "~value(x.b)~")";
+				return swapped=="rfl"?comm:"(Eq.trans "~comm~" "~swapped~")";
 			}
-			auto aligned=children(false); if(aligned.length) return aligned;
-			if(x.op!=BoundOp.primitive) return null;
-			auto op=arena.view(arena.at(x.data));
-			if((op.op!=Op.add&&op.op!=Op.mul)||(op.sort!=Sort.real_&&op.sort!=Sort.complex)) return null;
-			auto swapped=children(true); if(!swapped.length||!env.length) return swapped;
-			string value(uint id) @safe { return "("~name(id)~".eval ξ "~env~")"; }
-			auto comm="(Generated.r_"~leanSort(op.sort)~(op.op==Op.add?"_add_comm ":"_mul_comm ")~value(x.a)~" "~value(x.b)~")";
-			return swapped=="rfl"?comm:"(Eq.trans "~comm~" "~swapped~")";
+			auto aligned=structural(); if(aligned.length) return aligned;
+			// Strict polynomials that agree, where a proof is asked for.
+			if(env.length&&strictPolynomialsAgree(src,dst)) return strictPolynomialIdentity(src,dst,env);
+			return null;
 		}
 		return compare(before,after,0);
 	}
@@ -34178,7 +34424,14 @@ final class Bindings{
 						return fact;
 					}
 					// Two tests with one normal form agree.
-					string agree(uint first,uint second){ return "("~sound(first)~".trans "~sound(second)~".symm)"; }
+					// Readings of strict polynomials take the kernel longer.
+					bool strict=reading[3]!=uint.max;
+					string agree(uint first,uint second){
+						auto x=result.proofs[first].to,y=result.proofs[second].to;
+						if(x==y) return "("~sound(first)~".trans "~sound(second)~".symm)";
+						strict=true;
+						return "("~sound(first)~".trans ("~strictPolynomialProof(x,y)~".trans "~sound(second)~".symm))";
+					}
 					string affine(uint id,string[] points,string[] pointTypes){
 						auto q=nodes[id];
 						switch(q.op){
@@ -34194,7 +34447,7 @@ final class Bindings{
 								if(!depends(at(q.a),1+cast(uint)points.length))
 									return "(Recursion.Draw.affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
 								size_t found=size_t.max;
-								for(size_t j=3;j+4<reading.length;j+=5) if(reading[j]==q.b) found=j;
+								for(size_t j=4;j+4<reading.length;j+=5) if(reading[j]==q.b) found=j;
 								enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 								auto t=reading[found+1..found+5];
 								auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
@@ -34227,9 +34480,13 @@ final class Bindings{
 					// moments reads them so.
 					auto rows=reading[2]?"("~sound(reading[0])~".trans "~sameRowsProof(x,y)~")":
 						"("~sound(reading[0])~".trans ("~sameRowsProof(x,y)~".trans "~sound(reading[1])~".symm))";
+					// Then the strict polynomials of the rows as sums of monomials.
+					if(reading[3]!=uint.max) rows="("~rows~".trans "~sameRowsProof(reading[2]?x:result.proofs[reading[1]].from,reading[3])~")";
 					auto weight="(fun v => "~name(nodes[weighted.a].a)~".eval ξ (Binding.Env.cons (a := "~leanType(element)~") (some v) ρ))";
+					auto affinity=affine(nodes[nodes[recursion].a].a,[],[]);
+					if(strict) stepPrefix~="set_option maxHeartbeats 4000000 in\n";
 					proof=".ofEq (fun ξ ρ => Recursion.fixed_draw_moment (draw"~rec~") _ (drawBody"~rec~") "~weight~" "~hw~" "~p0~" "~p1~" "~hp0~" "~hp1~" "~
-						affine(nodes[nodes[recursion].a].a,[],[])~" (fun E x => "~
+						affinity~" (fun E x => "~
 						name(body)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(momentType)~") (some E) ρ))) "~
 						rows~" ("~name(callNode.b)~".eval ξ ρ))";
 					break;

@@ -126,6 +126,7 @@ import QSym.RecursionDirac
 import QSym.RecursionObserve
 import QSym.RecursionDraw
 import QSym.RecursionMoment
+import QSym.StrictPolynomial
 import QSym.RecursionShift
 import QSym.RecursionGuard
 import QSym.RecursionPeel

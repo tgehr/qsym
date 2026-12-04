@@ -4281,6 +4281,21 @@ private Case[] cases(){
 	// A random choice of a call, and a random step after a call.
 	Case("RandomMomentBranchCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).if c=0 then f(n sub 1) else f(n sub 2)))(n)))","ℕ→ℝ","λ(n:ℕ). (-2/3·(-1/2)^n+2/3:ℝ)"),
 	Case("RandomMomentChoiceThenCall","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	// Two calls: the moments of the unfolding read products of the sections at
+	// both calls, which cancel to a linear recursion on moments.
+	Case("RandomMomentTwoCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n)))","ℕ→ℝ","λ(n:ℕ). -1/3·(-1/2·sqrt(3)+1/2)^n·sqrt(3)+1/3·(1/2·sqrt(3)+1/2)^n·sqrt(3)"),
+	Case("RandomMomentTwoCallsDensity","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else Λ(r:ℕ).∫(r₁:ℕ).∫(r₂:ℕ).f(n sub 1)[r₁]·f(n sub 2)[r₂]·(1/2·δ(r₁+r₂)[r]+1/2·δ(r₁)[r]))(k)))","ℕ→ℝ","λ(k:ℕ). -1/3·(-1/2·sqrt(3)+1/2)^k·sqrt(3)+1/3·(1/2·sqrt(3)+1/2)^k·sqrt(3)"),
+	Case("RandomMomentTwoCallsSwapped","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 2),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(b))))))(n)))","ℕ→ℝ","λ(n:ℕ). -1/3·(-1/2·sqrt(3)+1/2)^n·sqrt(3)+1/3·(1/2·sqrt(3)+1/2)^n·sqrt(3)"),
+	Case("RandomMomentTwoCallsChoice","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/3,δ(a)),scaleD(2/3,δ(b))))))(n)))","ℕ→ℝ","λ(n:ℕ). (-3/5·(-2/3)^n+3/5:ℝ)"),
+	Case("RandomMomentTwoCallsInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n≤1 then δ((1:ℤ)) else bindD(f(n sub 1),λ(a:ℤ).bindD(f(n sub 2),λ(b:ℤ).addD(scaleD(1/2,δ(a-b)),scaleD(1/2,δ(2*a+b))))))(n)))","ℕ→ℝ","λ(n:ℕ). 2/3·(3/2)^n+[n=0]·(1/3)"),
+	Case("RandomMomentTwoCallsReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((1:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD(f(n sub 2),λ(b:ℝ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/6·sqrt(3)+1/2)·(-1/2·sqrt(3)+1/2)^n+(1/6·sqrt(3)+1/2)·(1/2·sqrt(3)+1/2)^n"),
+	Case("RandomMomentIndependentPair","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n)))","ℕ→ℝ","λ(n:ℕ). ((3/2)^n:ℝ)"),
+	// A randomized search that halves its argument, and a walk that loses
+	// mass at each step.
+	Case("RandomMomentHalving","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(divN(n,2)),λ(v:ℕ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (divN(n,2^logN(2,n))+1/2·logN(2,n):ℝ)"),
+	Case("RandomMomentSubProbability","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).scaleD(1/2,δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (∑(x:ℕ). [x<n]·((1/2·(1/2)^x·2^(x+1):ℝ)))·(1/2)^n"),
+	// The same recursion with deterministic outcomes reads its values.
+	Case("DiracMomentFibonacci","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else Λ(r:ℕ).∫(r₁:ℕ).∫(r₂:ℕ).f(n sub 1)[r₁]·f(n sub 2)[r₂]·δ(r₁+r₂)[r])(k)))","ℕ→ℝ","λ(k:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^k·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^k·sqrt(5)):ℝ)"),
 	// At a literal argument the recursion unfolds; deterministic recursions
 	// read their values.
 	Case("RandomMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(6)))","ℝ","3"),
