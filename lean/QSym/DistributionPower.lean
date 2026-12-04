@@ -253,9 +253,9 @@ is. The guard of the bounds is on the positive axis, where the power is
 defined whatever its exponent is. So the value is missing only with the
 exponent, the factor or the upper bound, and then the weight is undefined at
 a point: the observation is one that adds. -/
-private theorem power_observation (swap sl su : Bool) {a b : Option ℝ} {v : ℝ → Option ℝ}
-    {S : Option (Option ℝ)} {E s o m : Option ℝ} (l₀ : ℚ) (hl₀ : decide (0 < l₀) = true)
-    (ha : a = some (Numeric.denote (s := .real) l₀)) (hv : PowerOn v S E)
+private theorem power_observation_above (swap sl su : Bool) {a b : Option ℝ}
+    {v : ℝ → Option ℝ} {S : Option (Option ℝ)} {E s o m : Option ℝ} {l : ℝ} (hl : 0 < l)
+    (hA : a = some l) (hv : PowerOn v S E)
     (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
     (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
     (hs : s = Value.add E o) :
@@ -268,12 +268,9 @@ private theorem power_observation (swap sl su : Bool) {a b : Option ℝ} {v : �
           (Value.add (Functions.logR.apply b) (Value.mul m (Functions.logR.apply a)))))) = out ∧
       partialIntegral volume (fun x => Value.mask (intervalGuard swap sl su a b x) (v x)) = out ∧
       (out = none → ∃ x, Value.mask (intervalGuard swap sl su a b x) (v x) = none) := by
-  have hl : (0 : ℝ) < (l₀ : ℝ) := by exact_mod_cast of_decide_eq_true hl₀
-  have hA : a = some (l₀ : ℝ) := by rw [ha]; simp [Numeric.denote]
   have hO : o = some (1 : ℝ) := by rw [ho]; simp [Numeric.denote]
   have hM : m = some (-1 : ℝ) := by rw [hm]; simp [Numeric.denote]
   subst hA hO hM hs
-  generalize (l₀ : ℝ) = l at hl
   have missing : ∀ (f : ℝ → Option ℝ) (y : ℝ), f y = none → partialIntegral volume f = none := by
     intro f y hy
     apply if_neg
@@ -385,6 +382,24 @@ private theorem power_observation (swap sl su : Bool) {a b : Option ℝ} {v : �
       exact ⟨some 0, rfl, interval_observation_empty swap sl su l u hf hT, fun h => by cases h⟩
 
 /-- The observation between such bounds. -/
+private theorem power_observation (swap sl su : Bool) {a b : Option ℝ} {v : ℝ → Option ℝ}
+    {S : Option (Option ℝ)} {E s o m : Option ℝ} (l₀ : ℚ) (hl₀ : decide (0 < l₀) = true)
+    (ha : a = some (Numeric.denote (s := .real) l₀)) (hv : PowerOn v S E)
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hs : s = Value.add E o) :
+    ∃ out : Option ℝ,
+      Value.mask (compare (sl || su) a b) (scaleBy S (Value.add
+        (Value.mask (Value.nonzero s)
+          (Value.mul (Value.add (Functions.powerR.apply b s)
+            (Value.mul m (Functions.powerR.apply a s))) (Value.inv s)))
+        (Value.mask (Value.not (Value.nonzero s))
+          (Value.add (Functions.logR.apply b) (Value.mul m (Functions.logR.apply a)))))) = out ∧
+      partialIntegral volume (fun x => Value.mask (intervalGuard swap sl su a b x) (v x)) = out ∧
+      (out = none → ∃ x, Value.mask (intervalGuard swap sl su a b x) (v x) = none) :=
+  power_observation_above swap sl su (l := (l₀ : ℝ)) (by exact_mod_cast of_decide_eq_true hl₀)
+    (by rw [ha]; simp [Numeric.denote]) hv ho hm hs
+
 theorem power_between (swap sl su : Bool) {a b : Option ℝ} {v : ℝ → Option ℝ}
     {S : Option (Option ℝ)} {E s o m : Option ℝ} (l₀ : ℚ) (hl₀ : decide (0 < l₀) = true)
     (ha : a = some (Numeric.denote (s := .real) l₀)) (hv : PowerOn v S E)
@@ -421,6 +436,30 @@ theorem power_piece (swap sl su : Bool) {a b : Option ℝ} {f v : ℝ → Option
   obtain ⟨out, hout, hI, hN⟩ := power_observation swap sl su l₀ hl₀ ha hv ho hm hs
   rw [hfe, hout]
   exact Piece.of_integral hI hN
+
+/-- The same from a lower bound that is no number but above zero: the
+comparison with the literal zero holds, which is what the certificates of the
+scalar simplifier say of a term such as `log(2)`. -/
+theorem power_between_positive (swap sl su : Bool) {a b : Option ℝ} {v : ℝ → Option ℝ}
+    {S : Option (Option ℝ)} {E s o m z : Option ℝ}
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) (ha : Value.lt z a = some true)
+    (hv : PowerOn v S E) (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hs : s = Value.add E o) :
+    partialIntegral volume (fun x => Value.mask (intervalGuard swap sl su a b x) (v x)) =
+      Value.mask (compare (sl || su) a b) (scaleBy S (Value.add
+        (Value.mask (Value.nonzero s)
+          (Value.mul (Value.add (Functions.powerR.apply b s)
+            (Value.mul m (Functions.powerR.apply a s))) (Value.inv s)))
+        (Value.mask (Value.not (Value.nonzero s))
+          (Value.add (Functions.logR.apply b) (Value.mul m (Functions.logR.apply a)))))) := by
+  subst hz
+  rcases a with _ | l
+  · cases ha
+  have hl : (0 : ℝ) < l := by simpa [Value.lt, Numeric.denote] using ha
+  obtain ⟨out, hout, hI, _⟩ := power_observation_above swap sl su hl rfl hv ho hm hs
+  rw [hout]
+  exact hI
 
 /-! Around another point as a summand: an observation that adds stays one
 where its weight is moved along the axis. -/

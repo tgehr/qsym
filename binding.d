@@ -212,7 +212,7 @@ private struct IntervalTerm{
 	// whose exponent is a term has the exponent `powerDeciding`.
 	ubyte powerZero; uint powerDeciding=uint.max;
 	// Above a single bound that is a positive number, without a factor.
-	bool powerAbove,powerMask,powerClosed; Rational powerSum;
+	bool powerAbove,powerMask,powerClosed,powerPositive; Rational powerSum;
 	// The exponential of a quadratic whose curvature is a term that cannot
 	// vanish, beyond a single bound: the literal of the factor of the linear
 	// coefficient over the curvature in the argument. Under a polynomial
@@ -15475,7 +15475,37 @@ final class Bindings{
 				// that step, as it does for the reader of the root.
 				if(summand==uint.max){ RootInterval own; if(rootIntervalData(t.id,own)) return false; }
 				Rational point; Term closed;
-				if(!closedRational(dropIndex(at(bounds.lower)),point,closed)||point<pole) return false;
+				// A lower bound that is no number of the calculator but a
+				// closed term, such as `log(2)`: between two bounds around
+				// no pole, where the scalar simplifier writes its comparison
+				// with zero as true, with its two certificates. Asked only
+				// of a term without a variable, and of the observation by
+				// itself.
+				bool closedTree(uint i,uint depth=0){
+					if(depth>64) return false;
+					auto q=nodes[i];
+					if(q.op==BoundOp.scalar){
+						foreach(leaf;arena.viewPostorder(arena.at(q.data))) if(arena.view(arena.at(leaf)).op==Op.variable) return false;
+						return true;
+					}
+					return q.op==BoundOp.primitive&&closedTree(q.a,depth+1)&&(q.b==uint.max||closedTree(q.b,depth+1));
+				}
+				bool positiveBound(BoundTerm bound,out ScalarDomain check){
+					auto opts=Options(DensityMode.preserve,true);
+					auto index=freshScalarIndex(bound.id); auto term=scalarBody(bound,arena.variable(Sort.real_,index));
+					if(term==Term.init) return false;
+					auto input=arena.lt(arena.real_(0),term); ScalarResult value,domain;
+					try{ value=simplify(arena,input,opts); domain=simplifyDomain(arena,input,[],opts); }catch(Exception){ return false; }
+					if(value.exhausted||domain.exhausted||!value.traced||value.output!=arena.boolean(true)||domain.output!=arena.boolean(true)) return false;
+					check=ScalarDomain(input,domain,value,index,Sort.real_,[],BoundOp.scalar); return true;
+				}
+				bool positive;
+				if(d.half||!pole.zero||summand!=uint.max||!closedTree(bounds.lower)){
+					if(!closedRational(dropIndex(at(bounds.lower)),point,closed)||point<pole) return false;
+				}else if(!closedRational(dropIndex(at(bounds.lower)),point,closed)){
+					ScalarDomain check; if(!positiveBound(dropIndex(at(bounds.lower)),check)) return false;
+					r.errorChecks=[check]; r.powerPositive=positive=true;
+				}else if(point<pole) return false;
 				uint powers,last; bool inverse,moving; axisPowerShape(id,powers,last,inverse,moving);
 				if(d.half){
 					// Above a single bound that is a positive number the power
@@ -15487,7 +15517,7 @@ final class Bindings{
 					// itself.
 					if(part||!pole.zero||point==pole) return false;
 					r.powerAbove=true; r.powerMask=moving;
-				}else if(point==pole){
+				}else if(!positive&&point==pole){
 					// From zero on. At zero a power with a real exponent is
 					// defined exactly where the exponent is not negative: a
 					// bound that is not strict asks that of the one such
@@ -16390,6 +16420,9 @@ final class Bindings{
 				auto low=moved(lower),high=moved(upper);
 				r.value=id; r.powerExponent=exponent.id; r.powerOne=one.id; r.powerShifted=shifted.id; r.powerLiterals=literals;
 				if(scaled) r.powerScale=scale.id;
+				// The certificates of a lower bound that is above zero, among
+				// those of the result.
+				if(r.errorChecks.length){ r.errorAt=cast(uint)solution.errorChecks.length; solution.errorChecks~=r.errorChecks; }
 				BoundTerm power(BoundTerm x){ return primitive(arena.call(Builtin.powerR,[literal,literal]),[x,shifted]); }
 				BoundTerm logarithm(BoundTerm x){ return primitive(arena.call(Builtin.logR,[literal]),[x]); }
 				BoundTerm between(BoundTerm high,BoundTerm low){ return primitive(addOp,[high,primitive(mulOp,[minusOne,low])]); }
@@ -25491,6 +25524,18 @@ final class Bindings{
 					// Around a pole that is not zero all of this is about the
 					// value at the axis plus the pole, between the bounds moved
 					// by it: the lower one is then the sum of two numbers.
+					if(r.powerPositive){
+						// A lower bound that is a closed term above zero: its
+						// comparison with the literal zero is true by the two
+						// certificates of the scalar simplifier.
+						enforce(!summand&&r.ratioPole.zero&&r.errorChecks.length==1&&r.errorAt!=uint.max&&q.errorAt!=uint.max,"bad lower bound of a power that is above zero");
+						auto prefix="QSym.BindingScalar"~to!string(q.errorAt+r.errorAt);
+						auto above="(Numeric.calculate_sound ξ n"~to!string(arena.real_(0).id)~" (0 : ℚ) rfl) (LinearRecurrence.known ("~prefix~".DomainCertificate.domain_correct ξ) ("~prefix~".ValueCertificate.refinement ξ))";
+						auto observed="("~src~"power_between_positive "~strictness~" "~above~" "~part.proof~" "~literal(r.powerOne,Rational(1))~" "~literal(d.minusOne,Rational(-1))~
+							" (s := "~name(r.powerShifted)~".eval ξ ρ) rfl)";
+						if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+						return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
+					}
 					auto pole=r.ratioPole;auto below=cert.closedProof(at(d.lower),r.powerLower),number=cert.q(r.powerLower)~" rfl";
 					string around;
 					if(!pole.zero){

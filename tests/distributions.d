@@ -2838,7 +2838,8 @@ private Case[] cases(){
 	Case("AxisExponentialCauchy","∫dx [2≤x≤3]·1/(x·(1+log(x)^2))·λ[x]","ℝ","-atan(log(2))+atan(log(3))"),
 	Case("AxisExponentialCauchyLine","∫dx [0<x]·1/(x·(1+log(x)^2))·λ[x]","ℝ","π"),
 	Case("AxisExponentialSquareOverSquare","∫dx [1≤x]·log(x)^2/x^2·λ[x]","ℝ","2"),
-	Case("AxisExponentialTerm","∫dx [2≤x≤3]·log(x)^a/x·λ[x]","ℝ"),
+	Case("AxisExponentialTerm","∫dx [2≤x≤3]·log(x)^a/x·λ[x]","ℝ","[a≠-1]·((-log(2)^(a+1)+log(3)^(a+1))·(a+1)⁻¹)+[a=-1]·(-log(log(2))+log(log(3)))"),
+	Case("AxisExponentialCube","∫dx [2≤x≤3]·log(x)^(1/3)/x·λ[x]","ℝ","-3/4·log(2)^(4/3)+3/4·log(3)^(4/3)"),
 	Case("AxisExponentialRootNegative","∫dx [0<x≤1]·sqrt(-log(x))·λ[x]","ℝ"),
 	Case("AxisExponentialLower","∫dx [l≤x≤3]·1/(x·log(x))·λ[x]","ℝ"),
 	Case("AxisExponentialBound","∫dx [2≤x≤u]·1/(x·log(x))·λ[x]","ℝ","[2≤u]·(-log(log(2))+log(log(u)))"),
@@ -2846,6 +2847,16 @@ private Case[] cases(){
 	Case("AxisExponentialPower","∫dx [1≤x≤2]·exp(log(x)^2)·log(x)/x·λ[x]","ℝ","1/2·exp(log(2)^2)-1/2"),
 	Case("AxisExponentialInverse","∫dx [2≤x≤3]·1/log(x)·λ[x]","ℝ"),
 	Case("AxisExponentialNested","∫dx [e≤x≤3]·log(log(x))/x·λ[x]","ℝ","[1≤log(3)]·(log(3)·log(log(3))-log(3)+1)"),
+	Case("AxisPowerClosed","∫dx [log(2)≤x≤log(3)]·x^a·λ[x]","ℝ","[a≠-1]·((-log(2)^(a+1)+log(3)^(a+1))·(a+1)⁻¹)+[a=-1]·(-log(log(2))+log(log(3)))"),
+	Case("AxisPowerClosedCircle","∫dx [π≤x≤4]·x^a·λ[x]","ℝ","[a≠-1]·((4^(a+1)-π^(a+1))·(a+1)⁻¹)+[a=-1]·(2·log(2)-log(π))"),
+	Case("AxisPowerClosedRoot","∫dx [sqrt(2)≤x≤2]·x^(1/3)·λ[x]","ℝ","-3/4·2^(2/3)+3/4·2^(4/3)"),
+	Case("AxisPowerClosedTerm","∫dx [log(2)≤x≤u]·c·x^a·λ[x]","ℝ","[log(2)≤u]·(c·([a≠-1]·((u^(a+1)-log(2)^(a+1))·(a+1)⁻¹)+[a=-1]·(log(u)-log(log(2)))))"),
+	Case("AxisPowerClosedExponential","∫dx [e≤x≤3]·x^a·λ[x]","ℝ","[e≤3]·([a≠-1]·((3^(a+1)-exp(a+1))·(a+1)⁻¹)+[a=-1]·(log(3)-1))"),
+	Case("AxisPowerClosedAxis","∫dx [log(2)≤x≤1]·x·x^a·λ[x]","ℝ","[log(2)≤1]·([a≠-2]·((-log(2)^(a+2)+1)·(a+2)⁻¹)+[a=-2]·-log(log(2)))"),
+	Case("AxisPowerClosedNegative","∫dx [-π≤x≤4]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerClosedAbove","∫dx [π≤x]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerClosedSum","∫dx [e≤x≤4]·(x^a+x^b)·λ[x]","ℝ"),
+	Case("AxisPowerClosedParameter","∫dx [exp(c)≤x≤4]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ","log(2)⁻¹"),
 	Case("NumberPowerAbove","∫dx [0≤x]·2^(-x)·λ[x]","ℝ","log(2)⁻¹"),
 	Case("NumberPowerBelow","∫dx [x≤0]·2^x·λ[x]","ℝ","log(2)⁻¹"),
@@ -8512,10 +8523,13 @@ private void run(string directory){
 		if(exponentialAxis){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisExponential"~name) return true; return false; }
 			// Left as they are: a single bound above which the inverse of the
-			// axis has no value, a term for the exponent or for the lower
-			// bound, the root of the negated axis under an exponential, and
-			// the inverse of the logarithm by itself.
-			bool retained=among("Diverging","Term","RootNegative","Lower","Inverse");
+			// axis has no value, a term for the lower bound, the root of the
+			// negated axis under an exponential, and the inverse of the
+			// logarithm by itself.
+			bool retained=among("Diverging","RootNegative","Lower","Inverse");
+			// A power of the logarithm with a real exponent is one of the axis
+			// above the logarithm of a number, which is above zero.
+			enforce((certificate.indexOf("Distribution.StepSource.power_between_positive ")>=0)==among("Term","Cube"),c.name~" power above a closed term");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce((certificate.indexOf(".massExponential ")>=0)==!retained,c.name~" axis at its exponential");
 			// The weight is zero up to zero by the two certificates of the
@@ -8556,7 +8570,25 @@ private void run(string directory){
 			// A rate that grows has no value.
 			enforce((text=="undefined(ℝ)")==among("Growing"),c.name~": "~text);
 		}
-		if(c.name.indexOf("AxisPower")==0&&!movedPower&&!maskedPower&&!numberPower&&!exponentialAxis){
+		// A lower bound of a power that is no number but a closed term: the
+		// scalar simplifier writes its comparison with zero as true, and
+		// the two certificates of that are the evidence.
+		bool boundPower=c.name.indexOf("AxisPowerClosed")==0;
+		if(boundPower){
+			enum src="Distribution.StepSource.";
+			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisPowerClosed"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
+			// Left as they are: a closed term below zero, a single bound, two
+			// summands, and a bound with a parameter.
+			bool retained=among("Negative","Above","Sum","Parameter");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("power_between_positive ")==!retained,c.name~" power above a closed term");
+			enforce((certificate.indexOf("LinearRecurrence.known ")>=0)==!retained,c.name~" certificates of the comparison");
+			enforce(!has("power_between ")&&!has("power_piece "),c.name~" no number for the bound");
+			enforce(has("PowerOn.scaleLeft ")==among("Term"),c.name~" factor");
+			enforce(has("PowerOn.mul ")==among("Axis"),c.name~" product with the axis");
+		}
+		if(c.name.indexOf("AxisPower")==0&&!movedPower&&!maskedPower&&!numberPower&&!exponentialAxis&&!boundPower){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisPower"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
