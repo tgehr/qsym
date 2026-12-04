@@ -1495,7 +1495,7 @@ private Case[] cases(){
 	Case("ConstantWeightStrictPole","(λ(d:Distribution(ℝ)).massD(weightD(λ(v:ℝ).guard(v≠0,(1:ℝ)),d)))(scaleD(0,δ((0:ℝ))))","ℝ","undefined(ℝ)"),
 	Case("BindPairingAffine","λ(d:Distribution(ℝ)).massD(weightD(λ(y:ℝ).y,bindD(d,λ(x:ℝ).scaleD(x,δ(x+1)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (x·(x+1))·d[x]"),
 	Case("BindPairingSquare","λ(d:Distribution(ℝ)).massD(weightD(λ(y:ℝ).y^2,bindD(d,λ(x:ℝ).scaleD(x,δ(x+1)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (x·(x+1)^2)·d[x]"),
-	Case("BindPairingSigned","λ(d:Distribution(ℝ)).massD(weightD(λ(y:ℝ).-y,bindD(d,λ(x:ℝ).scaleD(x,δ(x+1)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (x·(-x-1))·d[x]"),
+	Case("BindPairingSigned","λ(d:Distribution(ℝ)).massD(weightD(λ(y:ℝ).-y,bindD(d,λ(x:ℝ).scaleD(x,δ(x+1)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (-x·(x+1))·d[x]"),
 	Case("BindPairingWindow","λ(d:Distribution(ℝ)).massD(weightD(λ(y:ℝ).[0<y<2],bindD(d,λ(x:ℝ).scaleD(x,δ(x+1)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx ([-1<x∧x<1]·x)·d[x]"),
 	Case("BindPairingPole","λ(d:Distribution(ℝ)).massD(weightD(λ(y:ℝ).1/y,bindD(d,λ(x:ℝ).scaleD(x,δ(x+1)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dy (y⁻¹)·(∫(x:ℝ). ((x)·δ(x+1)[y])·(d[x]))"),
 	Case("BindPairingOpaqueReal","λ(g:ℝ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(g,bindD(d,λ(x:ℝ).scaleD(x,δ(x+1)))))","(ℝ→ℝ)→Distribution(ℝ)→ℝ","λ(g:ℝ→ℝ). λ(d:Distribution(ℝ)). ∫dx (weightD(g,Λ(x:ℝ). (∫(x1:ℝ). ((x1)·δ(x1+1)[x])·(d[x1]))))[x]"),
@@ -4967,11 +4967,11 @@ private Case[] cases(){
 	Case("DecreasingPairSameSamples","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℝ)+[i=4]·1","ℝ","2"),
 	Case("DecreasingPairMisleadingPrefix","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹*(if i=2 then 7 else 1):ℝ)","ℝ","3/2"),
 	Case("DecreasingPairLatePole","(λ(a:ℝ).∑(i:ℕ).(a+(i:ℝ))⁻¹*(a+1+(i:ℝ))⁻¹)(-2)","ℝ","undefined(ℝ)"),
-	Case("StatePositiveStartAtom","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=3]))))·(guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
+	Case("StatePositiveStartAtom","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),[(k+i)=3]))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
 	Case("StatePositiveStartQuery","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:ℝ). ([x=k+floorN(x-k)]·((k+1)⁻¹·(k+floorN(x-k)+1)):ℝ)"),
 	Case("StatePositiveExitAtom","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:ℝ). ([x=k+floorN(x-k)]·((k+floorN(x-k)+1)⁻¹·(k+floorN(x-k)+2)⁻¹·(k+1)):ℝ)"),
 	Case("StatePositiveExitMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
-	Case("StatePositiveStartOrigin","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=(k:ℝ)],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(guard(defined(k),(1:ℝ)))·(guard(defined(k),[(k+i)=k]))))·(guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
+	Case("StatePositiveStartOrigin","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=(k:ℝ)],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),[(k+i)=k]))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
 	Case("StatePositiveRealStart","λ(s:ℝ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(((n+1)^2+1)*(n^2+1)⁻¹,f(n+1))))(s)))","ℝ→ℝ","λ(s:{s:ℝ | s+floorN(-s+3)≠3∨(-floorN(-s+3)+3)^2≠-1}). ([s+floorN(-s+3)=3]·(10·((-floorN(-s+3)+3)^2+1)⁻¹):ℝ)"),
 	Case("StatePositiveMissingCall","λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0))))","(ℕ→ℕ)→ℝ","λ(h:{h:ℕ→ℕ | (0∈domain(h))}). ∑(i:ℕ). (guard((0∈domain(h)),(guard((0∈domain(h)),(1:ℝ)))·(guard((0∈domain(h)),[(h(0)+i)=3]))))·(guard((0∈domain(h)),(h(0)+i+1:ℝ)))·(guard((0∈domain(h)),(h(0)+1:ℝ)))⁻¹"),
 	Case("StatePositiveMissingApplied","(λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0)))))(λ(j:ℕ).undefined(ℕ))","ℝ","undefined(ℝ)"),
@@ -7869,8 +7869,11 @@ private void run(string directory){
 		if(c.name.indexOf("UniformCountdownFive")==0||c.name=="SmallRangePolynomial")
 			enforce(certificate.indexOf("Summation.range_step ")<0&&certificate.indexOf("Summation.range_solution_partial ")>=0,c.name);
 		if(c.name=="UniformCountdownFive") enforce(certificate.length<225_000,c.name~" expanded scalar visits");
+		// At the pole the constant of the unit pair is guarded by the
+		// definedness of the counter that its other operand is strict in.
 		if(c.name.indexOf("OpaqueUnitPair")==0)
-			enforce((certificate.indexOf("Value.mul_pair_one ")>=0)==(c.name!="OpaqueUnitPairZero"),c.name);
+			enforce((certificate.indexOf("Value.mul_pair_one ")>=0)==(c.name!="OpaqueUnitPairZero"&&c.name!="OpaqueUnitPairAtPole"),c.name);
+		if(c.name=="OpaqueUnitPairAtPole") enforce(certificate.indexOf("Ascent.guard_operand_")>=0,c.name);
 		if(c.name=="UniformCountdownProbe")
 			enforce(certificate.indexOf("Value.mul_pair_one ")>=0&&text.indexOf("i+1+1")<0,c.name~": "~text);
 		if(c.name.indexOf("IntegratingFactor")==0||c.name.indexOf("UniformCountdown")==0){

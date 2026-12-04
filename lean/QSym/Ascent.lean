@@ -131,6 +131,23 @@ theorem guard_defined {α β : Type} (x : Option α) (e : Option β) (h : x = no
   | none => rw [h rfl]; rfl
   | some v => rfl
 
+/-- A guard by the definedness of a value on one operand of an operation that
+is undefined without the other operand, which is undefined without that value:
+the operand alone. -/
+theorem guard_operand_left {α β γ δ : Type} (f : Option α → Option β → Option γ) (hf : ∀ c, f c none = none)
+    (x : Option δ) (a : Option α) (b : Option β) (h : x = none → b = none) :
+    f (Binding.guardValue (Binding.definedValue x) a) b = f a b := by
+  cases x with
+  | none => rw [h rfl, hf, hf]
+  | some v => rfl
+
+theorem guard_operand_right {α β γ δ : Type} (f : Option α → Option β → Option γ) (hf : ∀ c, f none c = none)
+    (x : Option δ) (a : Option α) (b : Option β) (h : x = none → a = none) :
+    f a (Binding.guardValue (Binding.definedValue x) b) = f a b := by
+  cases x with
+  | none => rw [h rfl, hf, hf]
+  | some v => rfl
+
 theorem guard_and_defined_left {α β : Type} (x : Option α) (q : Option Bool) (e : Option β) (h : x = none → e = none) :
     Binding.guardValue (Value.and (Binding.definedValue x) q) e = Binding.guardValue q e := by
   cases x with
@@ -394,6 +411,8 @@ theorem cast_literal {kv : Option ℕ} {Kv : Option ℤ} {k : ℕ} (hk : kv = so
 #qsym_check_axioms bound_defined
 #qsym_check_axioms guard_none
 #qsym_check_axioms guard_defined
+#qsym_check_axioms guard_operand_left
+#qsym_check_axioms guard_operand_right
 #qsym_check_axioms guard_and_defined_left
 #qsym_check_axioms guard_and_defined_right
 

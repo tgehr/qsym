@@ -197,6 +197,9 @@ private Case[] cases(){
 		Case("GuardSelfDisjunction","λ(n:ℕ).λ(p:ℕ×ℝ).[defined(n)∨defined(n)]·get(p,1)","λ(n:ℕ). λ(p:ℕ×ℝ). [(defined(n))]·(get(p,1))"),
 		// A guard by the definedness of a value that the guarded value is
 		// undefined without is redundant, as after a projection of a pair.
+		// So is one on a constant beside a value that is undefined without the
+		// guarded value, as the start of a loop on an outer state.
+		Case("GuardOperandNatural","λ(p:ℕ×ℕ). guard(defined(p),3)+get(p,0)","λ(p:ℕ^2). 3+(get(p,0))"),
 		Case("GuardStrictSum","λ(p:ℕ×ℝ).(λ(q:ℕ×ℝ).get(q,1))((0,get(p,1)+(∑(x:ℕ).[x<get(p,0)]·((x+1)⁻¹:ℝ))))","λ(p:ℕ×ℝ). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
 		Case("GuardVectorBoundary","defined((λ(n:ℕ).(guard(n≠0,1),2))(0))","false"),
 		Case("GuardPairBoundary","defined((λ(n:ℕ).(true,guard(n≠0,2)))(0))","false"),
@@ -275,6 +278,7 @@ private string[] run(string directory=""){
 		if(c.name=="ActiveGuardConjunct"||c.name=="ActiveGuardConjunctKept") enforce(code.indexOf("Ascent.guard_and_left")>=0,c.name);
 		if(c.name=="GuardSelfConjunction") enforce(code.indexOf("Ascent.and_self")>=0,c.name);
 		if(c.name=="GuardSelfDisjunction") enforce(code.indexOf("Ascent.or_self")>=0,c.name);
+		if(c.name=="GuardOperandNatural") enforce(code.indexOf("Ascent.guard_operand_left")>=0,c.name);
 		if(c.name=="GuardStrictSum") enforce(code.indexOf("Ascent.guard_and_defined_")>=0||code.indexOf("Ascent.guard_defined")>=0,c.name);
 		if(c.name=="OrderedMaskLtLeft"||c.name=="OrderedMaskLtRight"||c.name=="OrderedMaskLeLeft"||
 				c.name=="OrderedMaskLeRight"||c.name=="OrderedMaskSums")
