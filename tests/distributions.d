@@ -893,6 +893,31 @@ private Case[] cases(){
 	Case("ErrorIntegralMomentGaussian","∫dx [x≤7/4]·[1≤x]·[x≠7/4]·(((-1/3·(1/2^(3/2))·(1/sqrt(π))+1/3·x·(1/2^(3/2))·(1/sqrt(π)))·(1/e^((-1+x)^2·1/2))+(1/2·sqrt(π)·erfc(-(-1/sqrt(2)+x·(1/sqrt(2)))))·1/6·(1/sqrt(π)))·(-1+x))·λ[x]","ℝ","sqrt(π)⁻¹·(1/32)·sqrt(2)·exp(-9/32)-7/384·erfc(-3/8·sqrt(2))+1/24+(2^(3/2))⁻¹·sqrt(π)⁻¹·(1/6)·sqrt(2·π)·erf(3/8·sqrt(2))-(2^(3/2))⁻¹·sqrt(π)⁻¹·(1/4)·exp(-9/32)"),
 	Case("ErrorIntegralMomentMeasures","∫dx [x≤3/4]·[x≠3/4]·[0≤x]·((1/2·sqrt(π)·erfc(-x/sqrt(2))·(1/2)·λ[x]+λ[x]·x·(1/2^(3/2))·exp(-1/2·x^2))·x)","ℝ","-(7/64·sqrt(2·π)·erfc(-3/8·sqrt(2))-1/4·sqrt(2·π)+sqrt(π)⁻¹·(3/16)·sqrt(4·π)·exp(-9/32)-3/4·exp(-9/32))·(1/4)·sqrt(2)+(1/2·sqrt(2·π)·erf(3/8·sqrt(2))-3/4·exp(-9/32))·(2^(3/2))⁻¹"),
 	Case("ErrorIntegralSquare","∫dx [0≤x≤1]·x^2·erfc(x)·λ[x]","ℝ"),
+	Case("ErrorGaussianInterval","∫dx [0≤x≤1]*erf(x)*exp(-x^2)*λ[x]","ℝ","1/4·erf(1)^2·sqrt(π)"),
+	Case("ErrorGaussianComplement","∫dx [0<x]*[x<1]*erfc(x)*exp(-x^2)*λ[x]","ℝ","-1/4·erfc(1)^2·sqrt(π)+1/4·sqrt(π)"),
+	Case("ErrorGaussianAbove","∫dx [0≤x]*erf(x)*exp(-x^2)*λ[x]","ℝ","1/4·sqrt(π)"),
+	Case("ErrorGaussianAboveDescending","∫dx [0≤x]*erfc(-x)*exp(-x^2)*λ[x]","ℝ","3/4·sqrt(π)"),
+	Case("ErrorGaussianBelow","∫dx [x≤1]*erfc(x)*exp(-x^2)*λ[x]","ℝ","-(erfc(1)^2-4)·(1/4)·sqrt(π)"),
+	Case("ErrorGaussianBelowConstant","∫dx [x≤0]*erf(x)*exp(1-x^2)*λ[x]","ℝ","-1/4·sqrt(π)·e"),
+	Case("ErrorGaussianLine","∫dx erfc(-x)*exp(-x^2)*λ[x]","ℝ","sqrt(π)"),
+	Case("ErrorGaussianLineOdd","∫dx erf(x)*exp(-x^2)*λ[x]","ℝ","0"),
+	Case("ErrorGaussianLineRoot","∫dx erfc(-x/sqrt(2))*exp(-x^2/2)*λ[x]","ℝ","sqrt(2·π)"),
+	Case("ErrorGaussianLineOffset","∫dx erfc(m-x)*exp(-(x-m)^2)*λ[x]","ℝ","sqrt(π)"),
+	Case("ErrorGaussianLineVertex","∫dx erfc(-(x/sqrt(30)-10/3*sqrt(30)))*exp(-x^2/30+20/3*x)*λ[x]","ℝ","sqrt(30·π)·exp(1000/3)"),
+	Case("ErrorGaussianSlope","∫dx [a≤x≤b]*c*erf(2*x+1)*exp(-(2*x+1)^2)*λ[x]","ℝ","[a≤b]·(c·(-1/8·erf(2·a+1)^2·sqrt(π)+1/8·erf(2·b+1)^2·sqrt(π)))"),
+	Case("ErrorGaussianOffset","∫dx [0≤x≤1]*erf(x-m)*exp(-(x-m)^2)*λ[x]","ℝ","1/4·erf(-m+1)^2·sqrt(π)-1/4·erf(-m)^2·sqrt(π)"),
+	Case("ErrorGaussianCdf","λ(t:ℝ).∫dx [x≤t]*erfc(-x/sqrt(2))*exp(-x^2/2)/sqrt(2*π)*λ[x]","ℝ→ℝ","λ(t:ℝ). 1/4·erfc(-t·(1/2)·sqrt(2))^2"),
+	Case("ErrorGaussianCompare","∫dx (1/2-erfc(-x/sqrt(2))/4)*exp(-x^2/2)*λ[x]","ℝ","1/4·sqrt(2·π)"),
+	Case("ErrorGaussianMinimum","∫dx [r<x]*(1-erfc(-x/sqrt(2))/2)*exp(-x^2/2)*λ[x]","ℝ","-(-erfc(-r·(1/2)·sqrt(2))^2+4)·(1/8)·sqrt(2·π)+1/2·sqrt(2·π)·erfc(r·(1/2)·sqrt(2))"),
+	Case("ErrorGaussianDomain","∫dx [0≤x≤1]*erfc(x)*exp(-x^2)/a*λ[x]","ℝ","guard(a≠0,(-1/4·erfc(1)^2·sqrt(π)+1/4·sqrt(π))·a⁻¹)"),
+	Case("ErrorGaussianGuarded","∫dx [c≤d]*[0≤x]*erf(3*x)*exp(-9*x^2)*λ[x]","ℝ","[c≤d]·(1/12·sqrt(π))"),
+	Case("ErrorGaussianSum","∫dx [0≤x≤1]*(erf(x)*exp(-x^2)+x)*λ[x]","ℝ","1/4·erf(1)^2·sqrt(π)+1/2"),
+	Case("ErrorGaussianCurvature","∫dx [0≤x≤1]*erf(x)*exp(-2*x^2)*λ[x]","ℝ"),
+	Case("ErrorGaussianVertex","∫dx [0≤x≤1]*erf(x-a)*exp(-x^2)*λ[x]","ℝ"),
+	Case("ErrorGaussianSquare","∫dx [0≤x≤1]*erf(x)^2*exp(-x^2)*λ[x]","ℝ"),
+	Case("ErrorGaussianSymbolicSlope","∫dx [0≤x≤1]*erf(a*x)*exp(-a^2*x^2)*λ[x]","ℝ"),
+	Case("ErrorGaussianMoment","∫dx [0≤x≤1]*x*erf(x)*exp(-x^2)*λ[x]","ℝ"),
+	Case("ErrorGaussianBoth","∫dx erf(x)*erfc(x)*exp(-x^2)*λ[x]","ℝ"),
 	Case("RepeatedIversonAdjacent","λ(p:𝔹).λ(h:ℕ→ℝ).[p]·([p]·h(0))","𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(h:ℕ→ℝ). [p]·h(0)"),
 	Case("RepeatedIversonBetween","λ(p:𝔹).λ(q:𝔹).λ(h:ℕ→ℝ).[p]·([q]·([p]·h(0)))","𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(h:ℕ→ℝ). [p]·([q]·h(0))"),
 	Case("RepeatedIversonThreeGuards","λ(p:𝔹).λ(q:𝔹).λ(r:𝔹).λ(h:ℕ→ℝ).[p]·([q]·([r]·([p]·h(0))))","𝔹→𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(r:𝔹). λ(h:ℕ→ℝ). [p]·([q]·([r]·h(0)))"),
@@ -7086,6 +7111,47 @@ private void run(string directory){
 			enforce((text.indexOf("∫")>=0)==residual,c.name~": "~text);
 			if(among("Sum")) enforce(has("StepSource.IntervalTerms.add "),c.name~" beside a polynomial");
 			if(among("Gaussian")) enforce(has("StepSource.IntervalTerms.add ")&&has("StepSource.IntervalTerms.erf "),c.name~" beside a Gaussian");
+		}
+		// The error function in front of its own Gaussian. The square of the
+		// error function has the derivative `2·erf(u)·2/√π·exp(-u²)·u'`, so
+		// at an affine phase `u` the product `erf(u)·exp(c-u²)` has the
+		// antiderivative `√π/(4·u')·exp(c)·erf(u)²`, and with the complement
+		// the same negated. The exponent is a quadratic of its own: it is
+		// `c-u²` where its curvature is the negated square of the slope of
+		// the phase and its linear coefficient that of the negated square,
+		// which the scalar simplifier certifies; where the phase has no
+		// constant and the exponent no linear coefficient only the first.
+		// The product is a bounded function times a Gaussian, so it is
+		// integrable beyond a bound and on the whole line: there the limit
+		// of the function stands for the bound, `1` and `-1` at the two ends
+		// of its argument and `0` and `2` for the complement. Factors that
+		// do not mention the axis may stand anywhere in the product. sym
+		// has this for its antiderivative of the Gaussian, which is the
+		// complement at the negated phase up to a factor: the probability
+		// that one of two normal variables is the smaller, and the density
+		// of their minimum, are such integrals. Another curvature, another
+		// vertex, a slope that is a term, a power of the function, a
+		// polynomial in front and both functions keep their integral.
+		if(c.name.indexOf("ErrorGaussian")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="ErrorGaussian"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Curvature","Vertex","Square","SymbolicSlope","Moment","Both");
+			bool line=c.name.indexOf("ErrorGaussianLine")==0||among("Compare");
+			bool above=c.name.indexOf("ErrorGaussianAbove")==0||among("Minimum","Guarded"),below=c.name.indexOf("ErrorGaussianBelow")==0||among("Cdf");
+			bool central=!among("LineOffset","LineVertex","Slope","Offset")&&!retained;
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			auto terms="Distribution.StepSource."~(below?"UpperTerms":above?"HalfLineTerms":"IntervalTerms")~".errorGaussian ";
+			enforce(has(terms)==(!retained&&!line),c.name~" certificate");
+			enforce(has(among("Compare")?"Distribution.StepSource.error_gaussian_piece ":"Distribution.DensityProgram.presentation_mass_error_gaussian ")==line,c.name~" whole line");
+			enforce(has("StepSource.SlopeSquare.of_refines ")!=retained,c.name~" slope");
+			enforce(has("StepSource.SameVertex.central ")==central&&has("StepSource.SameVertex.of_refines ")==(!central&&!retained),c.name~" vertex");
+			enforce(has("StepSource.ErrShape.mul ")!=retained&&has("StepSource.ErrShape.error ")!=retained&&has("StepSource.ErrShape.exponential ")!=retained,c.name~" product");
+			enforce(has("StepSource.ErrShape.factor ")==among("Slope","Cdf","Compare","Minimum","Domain"),c.name~" factor free of the axis");
+			if(among("Sum")) enforce(has("StepSource.IntervalTerms.add ")&&has("StepSource.IntervalTerms.pure "),c.name~" beside a polynomial");
+			if(among("Minimum")) enforce(has("StepSource.HalfLineTerms.add "),c.name~" beside a Gaussian");
+			if(among("Compare")) enforce(has("StepSource.Piece.add "),c.name~" beside a Gaussian");
+			if(among("Domain")) enforce(has("IntervalTerms.guard"),c.name~" domain");
+			if(among("Guarded")) enforce(has("Distribution.DensityProgram.mass_guard"),c.name~" guard free of the axis");
 		}
 		if(c.name.indexOf("TrigParameter")==0){
 			bool residual=c.name=="TrigParameterQuadratic"||c.name=="TrigParameterRay";

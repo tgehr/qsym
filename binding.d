@@ -208,6 +208,24 @@ private struct IntervalTerm{
 	// literal of minus a half in `h`, and with `boundZero` the bound is a
 	// closed zero and only the constants of the rows of the rest stand.
 	bool curvatureTerm; uint side=uint.max,curvatureHalf=uint.max;
+	// The error function, or with `errorComplement` its complement, at an
+	// affine phase, in a product with the exponential of a quadratic and
+	// with factors that do not mention the axis, where the quadratic is the
+	// negated square of the phase up to a term that does not mention the
+	// axis. `errorPhase` and `errorExponent` are the two arguments and
+	// `errorCurvature` the curvature of the exponent, a negative number.
+	// `errorChecks` certify that the square of the slope of the phase is
+	// its negation and, unless with `errorCentral` the phase has no
+	// constant and the exponent no linear coefficient, that the linear
+	// coefficient of the exponent is that of the negated square;
+	// `errorAt` is where the first stands among those of the solution.
+	// `errorZero` is the literal of a constant that the phase does not
+	// have, and `errorLiterals` are those of the result: a quarter with
+	// the sign of the derivative, the inverse of four times the negated
+	// curvature and the circle constant; beyond a bound also the negated
+	// curvature, minus one, and the two of the limit at each end.
+	bool errorTerm,errorComplement,errorCentral; uint errorPhase=uint.max,errorExponent=uint.max,errorZero=uint.max,errorAt=uint.max;
+	Rational errorCurvature; ScalarDomain[] errorChecks; uint[] errorLiterals;
 }
 // One affine operation around a turning coordinate. The axis-independent
 // coefficient has the same scalar syntax at every endpoint.
@@ -299,6 +317,11 @@ private struct IntegralSolution{
 	// normal form of that domain; then the domains of the terms of the
 	// value. The guard may leave the sum with those of the other summands.
 	ScalarDomain[] existing; uint existingAt=uint.max; bool existingGuard,existingHoisted;
+	// The certificates of its terms with the error function in front of
+	// its own Gaussian, and where the first of them stands among those of
+	// the result. With `errorLine` the solution is the whole line under
+	// such a term, the first of its bounds.
+	ScalarDomain[] errorChecks; uint errorAt=uint.max; bool errorLine;
 	// The one summand of a sum of observations that is not such a summand:
 	// the rest of the weight, whose observation stays beside their values.
 	uint rest=uint.max;
@@ -7516,6 +7539,128 @@ final class Bindings{
 		}else return false;
 		foreach(x;c) if(x.closed&&x.value.words>128) return false;
 		return true;
+	}
+	// The error function or its complement at an affine phase, in a product
+	// with the exponential of a quadratic and with factors that do not
+	// mention the axis, in any order, where the quadratic is the negated
+	// square of the phase up to a term that does not mention the axis:
+	// `erf(u)·exp(c-u²)` is the derivative of `√π/(4·u')·exp(c)·erf(u)²`,
+	// and with the complement that of its negation. The curvature of the
+	// exponent is a negative number then and the slope of the phase a root
+	// of its negation. That the square of the slope is that number, and
+	// that the linear coefficients agree, is what the scalar simplifier
+	// makes of them: the coefficients are terms without a variable of a
+	// binder. Where the phase has no constant and the exponent no linear
+	// coefficient the second says nothing and is left out.
+	private bool errorGaussianTerm(uint id,ref IntervalTerm r){
+		if(type(at(id))!=scalarType(Sort.real_)) return false;
+		uint phase=uint.max,exponent=uint.max; bool complement;
+		bool factors(uint i,uint depth){
+			if(depth>32) return false;
+			if(!depends(at(i),0)) return true;
+			auto n=nodes[i]; if(n.op!=BoundOp.primitive) return false;
+			auto op=arena.view(arena.at(n.data));
+			if(op.op==Op.mul) return factors(n.a,depth+1)&&factors(n.b,depth+1);
+			if(op.op!=Op.builtin) return false;
+			if(op.value==Builtin.erfR||op.value==Builtin.erfcR){
+				if(phase!=uint.max) return false;
+				phase=n.a; complement=op.value==Builtin.erfcR; return true;
+			}
+			if(op.value==Builtin.expR){ if(exponent!=uint.max) return false; exponent=n.a; return true; }
+			return false;
+		}
+		if(!factors(id,0)||phase==uint.max||exponent==uint.max) return false;
+		AxisCoefficient[3] k,e;
+		if(!axisQuadratic(phase,k,false)||!k[1].present||k[2].present) return false;
+		if(!axisQuadratic(exponent,e,false)||!e[2].present||!e[2].closed||!(e[2].value<Rational(0))) return false;
+		auto sigma=Rational(0)-e[2].value;
+		if(sigma.words>64||(Rational(1)/(Rational(4)*sigma)).words>64) return false;
+		axisQuadratic(phase,k,true); axisQuadratic(exponent,e,true);
+		bool plain(uint i){ auto n=nodes[i]; return n.op==BoundOp.scalar||n.op==BoundOp.primitive&&plain(n.a)&&(n.b==uint.max||plain(n.b)); }
+		auto ctx=context(k[1].term),opts=Options(DensityMode.preserve,true);
+		auto mulOp=arena.mul(arena.real_(1),arena.real_(1),true),addOp=arena.add(arena.real_(0),arena.real_(0),true);
+		ScalarDomain[] checks;
+		bool check(BoundTerm residual,Rational expected){
+			if(!plain(residual.id)) return false;
+			auto index=freshScalarIndex(residual.id); auto input=scalarBody(residual,arena.variable(Sort.real_,index));
+			if(input==Term.init) return false;
+			ScalarResult domain,value;
+			try{ value=simplify(arena,input,opts); domain=simplifyDomain(arena,input,[],opts); }catch(Exception){ return false; }
+			Number found;
+			if(value.exhausted||domain.exhausted||!value.traced||!literalNumber(value.output,found)||!found.im.zero||!(found.re==expected)) return false;
+			checks~=ScalarDomain(input,domain,value,index,Sort.real_,[],BoundOp.scalar); return true;
+		}
+		if(!check(primitive(mulOp,[k[1].term,k[1].term]),sigma)) return false;
+		bool central=!k[0].present&&!e[1].present;
+		if(!central){
+			auto zero=scalar(ctx,arena.real_(0));
+			auto product=primitive(mulOp,[k[1].term,k[0].present?k[0].term:zero]);
+			if(!check(primitive(addOp,[e[1].present?e[1].term:zero,primitive(addOp,[product,product])]),Rational(0))) return false;
+		}
+		r.errorTerm=true; r.errorComplement=complement; r.errorCentral=central; r.errorPhase=phase; r.errorExponent=exponent;
+		r.errorCurvature=e[2].value; r.errorChecks=checks; return true;
+	}
+	// The product of the factors of such a term that do not mention the
+	// axis, in their order; nothing where there is none.
+	private BoundTerm errorScale(uint id){
+		if(!depends(at(id),0)) return dropIndex(at(id));
+		auto n=nodes[id];
+		if(n.op!=BoundOp.primitive||arena.view(arena.at(n.data)).op!=Op.mul) return BoundTerm.init;
+		auto a=errorScale(n.a),b=errorScale(n.b);
+		return a==BoundTerm.init?b:b==BoundTerm.init?a:primitive(arena.mul(arena.real_(1),arena.real_(1),true),[a,b]);
+	}
+	// The integral of such a term: `K·(w(k₀+k₁·b)² - w(k₀+k₁·a)²)` between
+	// two bounds, where `w` is the function and `K` is
+	// `±1/4·√π·k₁⁻¹·exp(e₀+e₁²/(4·σ))` with `σ` the negated curvature.
+	// Beyond a bound the square of the limit of the function stands for
+	// the bound that is not there: the function tends to `1` and `-1` at
+	// the two ends of its argument and its complement to `0` and `2`, and
+	// which end of the axis is which is the sign of the slope, `k₁/√σ`;
+	// the limit is `c₀ + c₁·(k₁·√σ⁻¹)`. On the whole line the result does
+	// not mention the constant of the phase and comes after it. `kind` is
+	// 0 between two bounds, 1 below one, 2 above one and 3 on the whole
+	// line.
+	private BoundTerm errorGaussianValue(ref IntervalTerm r,uint id,int kind,BoundTerm lower,BoundTerm upper,BoundTerm minusOne){
+		AxisCoefficient[3] k,e; axisQuadratic(r.errorPhase,k,true); axisQuadratic(r.errorExponent,e,true);
+		auto ctx=context(k[1].term),z=arena.real_(0);
+		auto mulOp=arena.mul(arena.real_(1),arena.real_(1),true),addOp=arena.add(arena.real_(0),arena.real_(0),true);
+		BoundTerm apply1(Builtin f,BoundTerm x){ return primitive(arena.call(f,[z]),[x]); }
+		BoundTerm filled(AxisCoefficient c,ref uint zero){
+			if(c.present) return c.term;
+			auto literal=scalar(ctx,z); zero=literal.id; return literal;
+		}
+		auto k0=filled(k[0],r.errorZero),k1=k[1].term,e0=filled(e[0],r.bell.zero0),e1=filled(e[1],r.bell.zero1);
+		r.bell.curvature=e[2].term.id;
+		auto sigma=Rational(0)-r.errorCurvature;
+		auto quarter=scalar(ctx,arena.real_(Rational(r.errorComplement?-1:1)/Rational(4)));
+		auto vertex=scalar(ctx,arena.real_(Rational(1)/(Rational(4)*sigma))),circle=scalar(ctx,arena.call(Builtin.pi,[]));
+		auto constant=primitive(mulOp,[primitive(mulOp,[primitive(mulOp,[quarter,apply1(Builtin.sqrtR,circle)]),primitive(arena.inv(z),[k1])]),
+			apply1(Builtin.expR,primitive(addOp,[e0,primitive(mulOp,[vertex,primitive(mulOp,[e1,e1])])]))]);
+		BoundTerm square(BoundTerm o){
+			auto w=apply1(r.errorComplement?Builtin.erfcR:Builtin.erfR,primitive(addOp,[k0,primitive(mulOp,[k1,o])]));
+			return primitive(mulOp,[w,w]);
+		}
+		r.errorLiterals=[quarter.id,vertex.id,circle.id];
+		BoundTerm value;
+		if(!kind) value=primitive(addOp,[primitive(mulOp,[constant,square(upper)]),primitive(mulOp,[minusOne,primitive(mulOp,[constant,square(lower)])])]);
+		else{
+			auto root=scalar(ctx,arena.real_(sigma)),unit=scalar(ctx,arena.real_(Rational(-1)));
+			r.errorLiterals~=[root.id,unit.id];
+			BoundTerm end(bool up){
+				auto o1=scalar(ctx,arena.real_(Rational(r.errorComplement?1:0))),o2=scalar(ctx,arena.real_(Rational(r.errorComplement==up?-1:1)));
+				r.errorLiterals~=[o1.id,o2.id];
+				auto limit=primitive(addOp,[o1,primitive(mulOp,[o2,primitive(mulOp,[k1,primitive(arena.inv(z),[apply1(Builtin.sqrtR,root)])])])]);
+				return primitive(mulOp,[limit,limit]);
+			}
+			if(kind==2) value=primitive(mulOp,[constant,primitive(addOp,[end(true),primitive(mulOp,[unit,square(lower)])])]);
+			else if(kind==1) value=primitive(mulOp,[constant,primitive(addOp,[square(upper),primitive(mulOp,[unit,end(false)])])]);
+			else{
+				auto top=end(true),bottom=end(false);
+				value=sequence(k0,primitive(mulOp,[constant,primitive(addOp,[top,primitive(mulOp,[unit,bottom])])]));
+			}
+		}
+		auto scale=errorScale(id);
+		return scale==BoundTerm.init?value:primitive(mulOp,[scale,value]);
 	}
 	// Polynomials in the innermost variable by their coefficients, lowest
 	// degree first, in the order of the certificate functions: a sum
@@ -14739,11 +14884,17 @@ final class Bindings{
 			}
 			// Decide before building anything: a refused integral leaves no
 			// terms behind. Beyond a single bound every term must decay.
+			// The error function in front of its own Gaussian: such a product is
+			// a bounded function times a Gaussian, integrable between two
+			// bounds and beyond one, so it is a term like any other.
+			bool errorGaussian(uint id,ref IntervalTerm r){
+				return d.unit==uint.max&&solution.from.length==1&&errorGaussianTerm(id,r);
+			}
 			bool admissible(uint id,uint depth){
 				Rational[] p,exponent,R,E; Rational rate; bool scaled; size_t order; IntervalTerm r;
 				if(scaledExponential(id,p,rate,scaled)) return !d.half||decays(rate+outerRate);
 				if(tailExponential(id,false,p,exponent,scaled,false,0,true)) return curve(p,exponent,R,E,rate,order)||vertex(p,exponent,r)||erf(p,exponent,r);
-				if(intervalTrig(id,r)||intervalMoment(id,r)||symbolicErf(id,r)||symbolicRateBetween(id,r)||intervalCauchy(id,r)) return true;
+				if(intervalTrig(id,r)||intervalMoment(id,r)||symbolicErf(id,r)||symbolicRateBetween(id,r)||intervalCauchy(id,r)||errorGaussian(id,r)) return true;
 				auto q=nodes[id];
 				if(depth>16||solution.from.length!=1) return false;
 				uint inside;
@@ -15263,6 +15414,13 @@ final class Bindings{
 				foreach_reverse(scale;r.momentScales) result=primitive(mulOp,[dropIndex(at(scale)),result]);
 				return result;
 			}
+			BoundTerm errorGaussianDifference(IntervalTerm r,uint id){
+				if(!errorGaussian(id,r)) return BoundTerm.init;
+				r.value=id;
+				auto value=errorGaussianValue(r,id,d.half?(d.below?1:2):0,lower,upper,minusOne);
+				r.errorAt=cast(uint)solution.errorChecks.length; solution.errorChecks~=r.errorChecks;
+				d.terms~=r; return value;
+			}
 			BoundTerm build(uint id,uint depth){
 				IntervalTerm r; Rational[] p,exponent; Rational rate; r.value=id;
 				if(intervalTrig(id,r)) return trigDifference(r);
@@ -15276,6 +15434,7 @@ final class Bindings{
 				}
 				auto symbolic=symbolicErfDifference(r,id);
 				if(symbolic==BoundTerm.init) symbolic=rateBetweenDifference(r,id);
+				if(symbolic==BoundTerm.init) symbolic=errorGaussianDifference(r,id);
 				if(symbolic!=BoundTerm.init) return symbolic;
 				if(depth>16||d.terms.length>16||solution.from.length!=1) return BoundTerm.init;
 				auto q=nodes[id]; uint inside;
@@ -15820,9 +15979,23 @@ final class Bindings{
 		// `κ(c₁)·exp(c₀ - c₁²/(4·c₂))·sqrt(π·(-1/c₂))`, times the factors that
 		// do not mention the axis. An absent coefficient is a zero. Every
 		// coefficient is strict in the exponent and in the result.
+		// The whole line under the error function in front of its own
+		// Gaussian: the difference of the limits of the antiderivative at
+		// the two ends of the axis. The weight is integrable wherever it is
+		// defined, so it is also a summand.
+		BoundTerm integrateErrorLine(BoundTerm t,ref IntegralSolution solution,bool construct){
+			IntervalTerm r;
+			if(solution.from.length!=1||!errorGaussianTerm(solution.from[0],r)) return BoundTerm.init;
+			if(!construct) return t;
+			r.value=solution.from[0];
+			auto value=errorGaussianValue(r,r.value,3,BoundTerm.init,BoundTerm.init,BoundTerm.init);
+			r.errorAt=cast(uint)solution.errorChecks.length; solution.errorChecks~=r.errorChecks;
+			solution.bounds.terms=[r]; solution.errorLine=true; solution.gaussian=true; solution.piecewise=true; solution.output=value.id;
+			return value;
+		}
 		BoundTerm integrateSymbolicGaussian(BoundTerm t,ref IntegralSolution solution,bool summand=false,bool construct=true){
 			BellParts found;
-			if(!gaussianParts(solution.from,found,false)||!found.exponent||!found.c[2].present) return BoundTerm.init;
+			if(!gaussianParts(solution.from,found,false)||!found.exponent||!found.c[2].present) return integrateErrorLine(t,solution,construct);
 			// With a curvature that is a term the observation is missing where
 			// that is not negative, though the weight is defined: a summand
 			// only as an observation by itself.
@@ -20552,6 +20725,7 @@ final class Bindings{
 					void existing(ref IntegralSolution s){
 						if(s.existing.length){ s.existingAt=cast(uint)scalarDomains.length; scalarDomains~=s.existing; }
 						if(s.ownChecks.length){ s.ownAt=cast(uint)scalarDomains.length; scalarDomains~=s.ownChecks; }
+						if(s.errorChecks.length){ s.errorAt=cast(uint)scalarDomains.length; scalarDomains~=s.errorChecks; }
 						foreach(ref piece;s.pieces) existing(piece);
 						foreach(ref piece;s.over) existing(piece);
 					}
@@ -23128,6 +23302,52 @@ final class Bindings{
 			Rational value;Term term;enforce(closedRational(t,value,term)&&value==expected,"coefficient is not the closed rational");
 			numericTerms~=term;roots~=t.id;return "(Numeric.calculate_sound ξ n"~to!string(term.id)~" "~q(expected)~" rfl)";
 		}
+		// The error function in front of its own Gaussian: the arguments of
+		// the theorems of that name. The term is a product by its structure:
+		// each factor is the function at its phase, the exponential, or free
+		// of the axis. The phase and the exponent are quadratics by their
+		// structure, with a literal zero for a coefficient that is absent.
+		// That the square of the slope is the negated curvature, and that
+		// the linear coefficients agree, are the certificates of the scalar
+		// simplifier from `first` on. `ends` are the ends of the axis whose
+		// limits the result has.
+		string errorGaussian(IntervalTerm r,uint id,uint first,bool[] ends){
+			enum src="Distribution.StepSource.";
+			string literal(uint i,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[i].data)~" "~q(value)~" rfl)";}
+			string shape(uint i){
+				if(!depends(at(i),0))return "("~src~"ErrShape.factor _ _ _ "~outside(i)~")";
+				auto n=nodes[i];auto op=arena.view(arena.at(n.data));
+				if(op.op==Op.mul)return "("~src~"ErrShape.mul (v := "~functionAt(n.a)~") (w := "~functionAt(n.b)~") "~shape(n.a)~" "~shape(n.b)~" rfl rfl)";
+				return "("~src~(op.value==Builtin.expR?"ErrShape.exponential":"ErrShape.error")~" _ _ _)";
+			}
+			auto sigma=Rational(0)-r.errorCurvature,vertex=Rational(1)/(Rational(4)*sigma),quarter=Rational(r.errorComplement?-1:1)/Rational(4);
+			auto phase=quadratic(r.errorPhase),exponent=quadratic(r.errorExponent);
+			if(r.errorZero!=uint.max)phase="("~src~"Quadratic.fill0 "~literal(r.errorZero,Rational(0))~" "~phase~")";
+			if(r.bell.zero0!=uint.max)exponent="("~src~"Quadratic.fill0 "~literal(r.bell.zero0,Rational(0))~" "~exponent~")";
+			if(r.bell.zero1!=uint.max)exponent="("~src~"Quadratic.fill1 "~literal(r.bell.zero1,Rational(0))~" "~exponent~")";
+			enforce(r.errorChecks.length==(r.errorCentral?1:2)&&r.errorLiterals.length==(ends.length?5+2*ends.length:3),"bad term of the error function");
+			string check(size_t k){return "QSym.BindingScalar"~to!string(first+k)~".ValueCertificate";}
+			// The literal that a certificate ends in, as a real number: the
+			// export defines it beside the terms of the result.
+			string known(size_t k,Rational value){
+				return "(Numeric.calculate_sound ξ n"~to!string(arena.castTo(r.errorChecks[k].value.output,Sort.real_).id)~" "~q(value)~" rfl)";
+			}
+			auto slope="("~src~"SlopeSquare.of_refines ("~check(0)~".refinement ξ) "~known(0,sigma)~")";
+			auto same=r.errorCentral?"("~src~"SameVertex.central "~literal(r.bell.zero1,Rational(0))~" "~literal(r.errorZero,Rational(0))~")":
+				"("~src~"SameVertex.of_refines ("~check(1)~".refinement ξ) "~known(1,Rational(0))~")";
+			auto l=r.errorLiterals;
+			string limits,checks,endLiterals;
+			foreach(k,up;ends){
+				auto c0=Rational(r.errorComplement?1:0),c1=Rational(r.errorComplement==up?-1:1);
+				limits~=" "~q(c0)~" "~q(c1);checks~=" rfl";
+				endLiterals~=" "~literal(l[5+2*k],c0)~" "~literal(l[6+2*k],c1);
+			}
+			auto literals=literal(l[0],quarter)~" "~literal(l[1],vertex)~" rfl";
+			if(ends.length)literals~=" "~literal(l[3],sigma)~endLiterals~" "~literal(l[4],Rational(-1));
+			return (r.errorComplement?"true":"false")~" (v := "~functionAt(id)~") (φ := "~functionAt(r.errorPhase)~") (E := "~functionAt(r.errorExponent)~") "~
+				q(r.errorCurvature)~" "~q(sigma)~" "~q(vertex)~" "~q(quarter)~limits~" "~shape(id)~" "~phase~" "~exponent~" "~
+				closedProof(at(r.bell.curvature),r.errorCurvature)~" rfl"~checks~" "~slope~" "~same~" "~literals;
+		}
 		// A polynomial of degree at most two in the axis whose coefficients do
 		// not mention it, by its structure, with the coefficients the rule built.
 		string quadratic(uint id){
@@ -23925,6 +24145,13 @@ final class Bindings{
 		// the density, weight by weight; for a summand of a weight, which is
 		// one weight, its evidence as it is.
 		string gaussianProof(IntegralSolution s,bool summand){
+			if(s.errorLine){
+				// The whole line under the error function in front of its own
+				// Gaussian, with the limits at both ends of the axis.
+				enforce(s.bounds.terms.length==1&&s.errorAt!=uint.max,"missing term of the error function on the whole line");
+				auto r=s.bounds.terms[0];auto evidence=cert.errorGaussian(r,s.from[0],s.errorAt+r.errorAt,[true,false]);
+				return summand?"(Distribution.StepSource.error_gaussian_piece "~evidence~")":"Distribution.DensityProgram.presentation_mass_error_gaussian "~evidence;
+			}
 			if(s.bell.symbolic) return symbolicProof(s,summand);
 			auto d=s.bell;enum whole="(⊤ : Filter ℝ)";
 			string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~q(value)~" rfl)";}
@@ -24684,6 +24911,13 @@ final class Bindings{
 					return "("~termsName~".add "~left~" "~right~")";
 				}
 				++next;
+				if(r.errorTerm){
+					// The error function in front of its own Gaussian, with the
+					// limit at the end of the axis that has no bound.
+					enforce(q.errorAt!=uint.max,"certificates of a term that are not among those of the result");
+					bool[] ends; if(d.half) ends=[!d.below];
+					return "("~termsName~".errorGaussian "~cert.errorGaussian(r,id,q.errorAt+r.errorAt,ends)~")";
+				}
 				if(r.moment!=uint.max){
 					string extension(uint id){ return "(fun z : Option ℝ => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) z ρ))"; }
 					enum ns="Distribution.StepSource.HasPrimitive.",fill="(Distribution.StepSource.Quadratic.fill0 ";
