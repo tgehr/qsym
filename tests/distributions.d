@@ -4238,6 +4238,7 @@ private Case[] cases(){
 	Case("DiracRecursionAffineParameter","λ(p:ℝ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(p) else bindD(f(n sub 1),λ(v:ℝ).δ(v+p))","ℝ→ℕ→Distribution(ℝ)","λ(p:ℝ). λ(n:ℕ). δ(p·n+p)"),
 	Case("DiracRecursionShifted","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(3) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2))","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n≠0}). δ(2·(n sub 1)+3)"),
 	Case("DiracRecursionPowerAt","λ(q:ℝ).(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).δ(q*v)))(5)","ℝ→Distribution(ℝ)","λ(q:ℝ). δ(q^5)"),
+	Case("DiracRecursionDecidedChoice","μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(3) else bindD(f(n sub 1),λ(v:ℤ).δ(2*(if 0<n then v+0 else 2*v)))","ℕ→Distribution(ℤ)","λ(n:ℕ). δ((3·2^n:ℤ))"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
 	Case("KernelHoleBelow","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(0))","ℝ","undefined(ℝ)"),
