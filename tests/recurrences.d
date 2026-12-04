@@ -212,6 +212,11 @@ private Case[] cases(){
 		Case("DescendingHarmonic","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
 		Case("DescendingApplied","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((n,1))","λ(n:ℕ). tgamma(n+1)"),
 		Case("DescendingAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((5,1))","120"),
+		Case("AccumulatorPositive","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)>0 then f((get(p,0) sub 1,2*get(p,1))) else get(p,1))((m,3))","λ(m:ℕ). (3·2^m:ℝ)"),
+		Case("DescendingBelowOne","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)<1 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))·(1/2·(get(p,0))+1/2)"),
+		Case("DescendingAtMostZero","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≤0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","λ(p:ℕ^2). floorN(tgamma((get(p,0))+1))·(get(p,1))"),
+		Case("DescendingAtLeastOne","μ(f:ℕ×ℚ→ℚ).λ(p:ℕ×ℚ).if 1≤get(p,0) then f((get(p,0) sub 1,get(p,1)+get(p,0))) else get(p,1)","λ(p:ℕ×ℚ). (get(p,1))+(1/2·(get(p,0))+1/2)·(get(p,0))"),
+		Case("AccumulatorsPositive","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)>0 then f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))) else get(p,1))((m,0,1))","λ(m:ℕ). -1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5)"),
 		// A parameter that the forcing reads is opened as a scalar: the sum
 		// that the solved recursion leaves reads it in turn.
 		Case("LinearParameterForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n*f(n sub 1)+c","λ(c:ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(c·tgamma(x+2)⁻¹))·tgamma(n+1)"),

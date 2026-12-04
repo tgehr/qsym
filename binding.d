@@ -2893,10 +2893,10 @@ final class Bindings{
 	}
 	// A test `0<n`, `1≤n` or `toℤ(n)≠0` on the argument: the negation of the
 	// base test `n = 0` in the form the solvers take. Returns the lemma.
-	private string positiveTest(uint id){
+	private string positiveTest(uint id,bool counter=false){
 		auto q=nodes[id]; if(!primitiveOp(id,Op.builtin)) return null;
 		auto f=arena.view(arena.at(q.data)).value;
-		bool argument(uint x){ return nodes[x].op==BoundOp.variable&&nodes[x].data==0; }
+		bool argument(uint x){ return indexOperand(x,counter); }
 		if(f==Builtin.nonzeroZ) return primitiveOp(q.a,Op.builtin)&&arena.view(arena.at(nodes[q.a].data)).value==Builtin.castNZ&&argument(nodes[q.a].a)?"Recursion.positive_nonzero":null;
 		if((f!=Builtin.ltN&&f!=Builtin.leN)||!argument(q.b)||nodes[q.a].op!=BoundOp.scalar) return null;
 		auto x=arena.at(nodes[q.a].data); if(!arena.isNumber(x)) return null;
@@ -2907,15 +2907,38 @@ final class Bindings{
 	}
 	// A test `n<1` or `n≤0` on the argument: the base test `n = 0` itself, in
 	// another form. Returns the lemma.
-	private string zeroLikeTest(uint id){
+	private string zeroLikeTest(uint id,bool counter=false){
 		auto q=nodes[id]; if(!primitiveOp(id,Op.builtin)) return null;
 		auto f=arena.view(arena.at(q.data)).value;
-		if((f!=Builtin.ltN&&f!=Builtin.leN)||nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=0||nodes[q.b].op!=BoundOp.scalar) return null;
+		if((f!=Builtin.ltN&&f!=Builtin.leN)||!indexOperand(q.a,counter)||nodes[q.b].op!=BoundOp.scalar) return null;
 		auto x=arena.at(nodes[q.b].data); if(!arena.isNumber(x)) return null;
 		auto r=arena.number(x).re;
 		if(f==Builtin.ltN&&r==Rational(1)) return "Recursion.zero_lt";
 		if(f==Builtin.leN&&r==Rational(0)) return "Recursion.zero_le";
 		return null;
+	}
+	// The argument n of a recursion on ℕ, or with counter, also the counter
+	// get(p,0) of a recursion on a state p whose first component is ℕ.
+	private bool indexOperand(uint x,bool counter){
+		auto q=nodes[x];
+		if(q.op==BoundOp.variable) return q.data==0;
+		if(!counter||q.op!=BoundOp.first&&q.op!=BoundOp.get) return false;
+		auto ctx=context(at(x)); if(!contexts[ctx.index].length) return false;
+		auto p=variable(ctx,0);
+		return counterState(type(p))&&get(p,scalar(ctx,arena.natural_(0))).id==x;
+	}
+	// The rows of a tail recursion on a counter under the test of zero where
+	// they are written under another test of the counter, as `c>0`.
+	private BoundTerm canonicalCounterRows(BoundTerm lam){
+		auto f=node(lam); if(f.op!=BoundOp.lambda||!counterState(pool.view(type(lam)).fields[0])) return BoundTerm.init;
+		bool flip; auto canonical=canonicalZeroTest(f.a,flip,true);
+		return canonical==BoundTerm.init?canonical:inheritHint(lam,lambda(canonical));
+	}
+	// A state whose first component is a counter on ℕ, a tuple or a vector.
+	private bool counterState(TypeId ty){
+		auto v=pool.view(ty);
+		if(v.kind==TypeKind.tuple) return v.fields.length>=2&&v.fields[0]==scalarType(Sort.natural);
+		return v.kind==TypeKind.vector&&v.dimension.constant&&v.length>=2&&v.fields[0]==scalarType(Sort.natural);
 	}
 	// Rows `[¬t]·S+[t]·B` of a recursion on ℕ that come step first, under the
 	// base test t that the solvers take: `n = 0`, or `n<K` of order K.
@@ -2930,19 +2953,22 @@ final class Bindings{
 	// and so `[n<1]·B+[¬(n<1)]·S`. Rows that come step first under the base
 	// test itself, as a countdown on ℤ that tests its threshold step first
 	// leaves them, come base first, as the solvers take them: flipped.
-	private BoundTerm canonicalZeroTest(uint body,out bool flip){
+	private BoundTerm canonicalZeroTest(uint body,out bool flip,bool counter=false){
 		uint test,yes,no; bool reverse;
 		if(!recurrenceBranches(body,test,yes,no,reverse)) return BoundTerm.init;
-		bool positive=positiveTest(test)!is null;
-		if(!positive&&zeroLikeTest(test) is null){
-			if(!stepFirstBase(body)) return BoundTerm.init;
+		auto positiveLemma=positiveTest(test,counter); bool positive=positiveLemma!is null;
+		// The solvers take a test c≠0 of a counter as it stands.
+		if(counter&&positiveLemma=="Recursion.positive_nonzero") return BoundTerm.init;
+		if(!positive&&zeroLikeTest(test,counter) is null){
+			if(counter||!stepFirstBase(body)) return BoundTerm.init;
 			auto q=nodes[body]; flip=true;
 			return primitive(arena.at(q.data),[at(q.b),at(q.a)]);
 		}
 		auto step=positive?yes:no,base=positive?no:yes;
 		if(!depends(at(step),1)||depends(at(base),1)) return BoundTerm.init;
 		auto q=nodes[body],ctx=context(at(body)),mask=arena.at(nodes[q.a].data),not_=arena.not_(arena.boolean(false));
-		auto zero=primitive(not_,[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[variable(ctx,0)])])]);
+		auto index=counter?get(variable(ctx,0),scalar(ctx,arena.natural_(0))):variable(ctx,0);
+		auto zero=primitive(not_,[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[index])])]);
 		return primitive(arena.at(q.data),[primitive(mask,[zero,at(base)]),primitive(mask,[primitive(not_,[zero]),at(step)])]);
 	}
 	// Its negation `toℤ(n)≠0`.
@@ -9232,16 +9258,22 @@ final class Bindings{
 		if(q.op==BoundOp.fixed){
 			auto v=pool.view(type(at(id))); Sort sort;
 			if(pool.scalarSort(v.fields[0],sort)&&pool.scalarSort(v.fields[1],sort)) return 1;
-			// So does a recursion on a counter and an accumulator.
-			Accumulator accumulator; if(accumulatorShape(at(q.a),accumulator)) return 1;
-			Climb climb; if(climbShape(at(q.a),climb)) return 1;
-			if(accumulatorShape(at(q.a),accumulator,true)) return 1;
+			// So does a recursion on a counter and an accumulator, also under
+			// a test of its counter that reads as the test of zero.
+			foreach(rows;[at(q.a),canonicalCounterRows(at(q.a))]){
+				if(rows==BoundTerm.init) continue;
+				Accumulator accumulator; if(accumulatorShape(rows,accumulator)) return 1;
+				Climb climb; if(climbShape(rows,climb)) return 1;
+				if(accumulatorShape(rows,accumulator,true)) return 1;
+			}
 		}
 		// A recursion on a counter and several accumulators applied at a state
 		// that reads the binder: opened, its counter is a parameter of the
 		// recursion on vectors from the accumulators.
 		if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.fixed&&depends(at(q.b),index)){
-			Accumulators accumulators; if(accumulatorsShape(at(nodes[q.a].a),accumulators)) return 1;
+			foreach(rows;[at(nodes[q.a].a),canonicalCounterRows(at(nodes[q.a].a))]){
+				Accumulators accumulators; if(rows!=BoundTerm.init&&accumulatorsShape(rows,accumulators)) return 1;
+			}
 		}
 		auto below=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed?index+1:index;
 		size_t count;
@@ -13406,6 +13438,9 @@ final class Bindings{
 		// The recursions whose base test is read as `n = 0` where they are
 		// then solved, or uint.max.
 		Table!(uint,uint) zeroTests;
+		// The same for tail recursions on a counter that are solved at their
+		// argument, by the application, or uint.max.
+		Table!(uint,uint) zeroApplied;
 		// The recursions whose base value reads the argument under the base
 		// test `n = 0`, read at zero where they are then solved, or uint.max.
 		Table!(uint,uint) zeroBases;
@@ -21450,17 +21485,36 @@ final class Bindings{
 				// else S`, reads as one under the base test `n = 0` that the
 				// solvers take. Rewrite it only where the recursion is then solved.
 				// Rows that come step first under that test come base first.
-				if(!unit&&v.fields[0]==scalarType(Sort.natural)){
+				// So for the counter c = get(p,0) of a tail recursion on a state p,
+				// under `c>0`, `c<1` or `c≤0`.
+				bool counter=!unit&&counterState(v.fields[0]);
+				if(!unit&&(counter||v.fields[0]==scalarType(Sort.natural))){
 					auto known=zeroTests.get(fn.id,uint.max-1);
 					if(known==uint.max-1){
 						known=uint.max;
-						bool flip; auto canonical=canonicalZeroTest(node(at(node(fn).a)).a,flip);
+						bool flip; auto canonical=canonicalZeroTest(node(at(node(fn).a)).a,flip,counter);
 						if(canonical!=BoundTerm.init){
 							auto rewritten=inheritHint(fn,functionFixed(inheritHint(at(node(fn).a),lambda(canonical)),false));
 							auto trial=flip?uint.max:tryForward(rewritten);
 							if(flip||trial!=uint.max&&!containsFixed(trial)) known=rewritten.id;
 						}
 						zeroTests.set(fn.id,known);
+					}
+					// A tail recursion that is solved at its argument only, as one on
+					// several accumulators at literal ones.
+					if(known==uint.max&&counter&&n.op==BoundOp.apply){
+						auto applied=zeroApplied.get(t.id,uint.max-1);
+						if(applied==uint.max-1){
+							applied=uint.max;
+							bool flip; auto canonical=canonicalZeroTest(node(at(node(fn).a)).a,flip,counter);
+							if(canonical!=BoundTerm.init){
+								auto rewritten=inheritHint(fn,functionFixed(inheritHint(at(node(fn).a),lambda(canonical)),false));
+								auto trial=tryForward(apply(rewritten,at(n.b)));
+								if(trial!=uint.max&&!containsFixed(trial)) applied=rewritten.id;
+							}
+							zeroApplied.set(t.id,applied);
+						}
+						known=applied;
 					}
 					if(known!=uint.max){
 						auto lam=at(node(fn).a),lam2=at(node(at(known)).a);
@@ -32371,7 +32425,7 @@ final class Bindings{
 					enforce(recurrenceBranches(p.from,test,yes,no,reverse),"canonical zero test");
 					auto sort=elementSort(types[nodes[p.from].type]);
 					auto add=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
-					auto positive=positiveTest(test),zeroLike=zeroLikeTest(test);
+					auto positive=positiveTest(test,true),zeroLike=zeroLikeTest(test,true);
 					// Rows flipped under the base test itself.
 					proof=positive !is null?".ofEq (fun ξ ρ => Recursion.zero_test_canon"~(reverse?"_swap":"")~" _ "~add~" _ _ ("~positive~" _) _ _)":
 						zeroLike is null?".ofEq (fun ξ ρ => Recursion.zero_test_base_swap _ "~add~" _ _ rfl _ _)":
