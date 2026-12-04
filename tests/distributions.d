@@ -2743,7 +2743,6 @@ private Case[] cases(){
 	Case("EndGuardBetweenClosed","∫dx [0≤x]*[x≤1]*[2+sqrt(p)<x]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
 	Case("EndGuardFactor","∫dx [x≤1]*[1+sqrt(p)<x]*λ[x]/c","ℝ"),
 	Case("EndGuardTerm","∫dx [x≤log(a)]*[log(a)+1+sqrt(p)<x]*λ[x]","ℝ"),
-	Case("EndGuardPoint","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]*exp(x)","ℝ"),
 	Case("LevelsSine","∫dx [0≤x]*[x≤7]*[sin(x)=0]*λ[x]","ℝ","0"),
 	Case("LevelsLine","∫dx [sin(x)=0]*λ[x]","ℝ","0"),
 	Case("LevelsCosine","∫dx [0≤x]*[x≤7]*[cos(x)=0]*x*λ[x]","ℝ","0"),
@@ -2761,6 +2760,24 @@ private Case[] cases(){
 	Case("LevelsSum","∫dx [0≤x]*[x≤7]*[sin(x)+cos(x)=0]*λ[x]","ℝ"),
 	Case("LevelsSquare","∫dx [0≤x]*[x≤7]*[sin(x^2)=0]*λ[x]","ℝ"),
 	Case("LevelsDomain","∫dx [0≤x]*[x≤1]*[sin(x)≠a]*(1/c)*λ[x]","ℝ"),
+	Case("Exclusion","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p≤0])"),
+	Case("ExclusionDistance","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[128*x+sqrt(p)≤128]*[-r-x<-1]*[r≠x-1]*[0<x]*λ[x]","ℝ","guard(0≤p,[0<r]·([p≠0∧-r<-1/128·sqrt(p)]·([1<r∧p<16384]·(-1/128·sqrt(p)+1)+[r≤1]·(r-1/128·sqrt(p)))+[p≤0]·([r≤1]·r+[1<r])))"),
+	Case("ExclusionDistanceBeyond","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)<-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
+	Case("ExclusionDistanceEdge","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)≤-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,[r≤0∧(1/128·sqrt(p)≤r∧r≠0)]·(2·r))"),
+	Case("ExclusionAlone","∫dx [x≠c]*[x≤sqrt(p)]*[0≤x]*λ[x]","ℝ","guard(0≤p,sqrt(p))"),
+	Case("ExclusionTwo","∫dx [x≤1]*[x≠c]*[x≠d]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p≤0])"),
+	Case("ExclusionSlope","∫dx [x≤1]*[2*x≠c+1]*[x+sqrt(p)≤1]*[0<x]*x*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(1/2·(-sqrt(p)+1)^2)+[p≤0]·(1/2))"),
+	Case("ExclusionLower","∫dx [0≤x]*[x≠c]*[sqrt(p)≤x]*[x≤2]*λ[x]","ℝ","guard(0≤p,[0<p∧p≤4]·(-sqrt(p)+2)+[p≤0]·2)"),
+	Case("ExclusionLogarithm","∫dx [x≤1]*[x≠c]*[x≤log(p)]*[0<x]*exp(x)*λ[x]","ℝ","guard(0<p,[log(p)<1∧1<p]·(p-1)+[1≤log(p)]·(e-1))"),
+	Case("ExclusionValue","∫dx [x≤1]*[x≠c]*(1/sqrt(p))*[0<x]*λ[x]","ℝ","guard(0<p,sqrt(p)⁻¹)"),
+	Case("ExclusionBelow","∫dx [0<x]*[x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p≤0])"),
+	Case("ExclusionAbove","∫dx [0≤x]*[x<1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]","ℝ","guard(0≤p,[p≠0∧p≤1]·(-sqrt(p)+1)+[p≤0])"),
+	Case("ExclusionTerms","∫dx [a<x]*[x≤b]*[x≠c]*[x≤log(p)]*exp(x)*λ[x]","ℝ","[a<b]·(guard(0<p,[a<b]·([log(p)<b∧a<log(p)]·(p-exp(a))+[b≤log(p)]·(-exp(a)+exp(b)))))"),
+	Case("ExclusionBehind","∫dx [x≤1]*[x+sqrt(p)≤1]*[x≠c]*[0<x]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p≤0])"),
+	Case("ExclusionClosed","∫dx [0≤x]*[x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]","ℝ"),
+	Case("ExclusionMissing","∫dx [x≤1]*[x≠sqrt(q)]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ"),
+	Case("ExclusionOnly","∫dx [x≤1]*[x=c]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ"),
+	Case("ExclusionFactor","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]*exp(x)","ℝ"),
 	Case("OwnDomain","∫dx [x≤1]*[a≤x]*(1/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-log(abs(a))))"),
 	Case("OwnDomainSquare","∫dx [x≤1]*[a≤x]*(1/x^2)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1+a⁻¹))"),
 	Case("OwnDomainLogarithm","∫dx [x≤2]*[a<x]*log(x)*λ[x]","ℝ","[a<2]·(guard(0≤a,a+[a≠0]·(-a·log(a))+2·log(2)-2))"),
@@ -8270,12 +8287,13 @@ private void run(string directory){
 		// what is under the guard is observed: a guard that is the domain of
 		// what is under it has left before, as above. The guard is read at
 		// the top of the weight, and with bounds whose terms are there as they
-		// are: one under a factor, one whose terms have a domain of their own,
-		// and one with an excluded point among its bounds keep their integral.
+		// are: one under a factor and one whose terms have a domain of their
+		// own keep their integral. An excluded point among the bounds leaves
+		// first, below.
 		if(c.name.indexOf("EndGuard")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="EndGuard"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Factor","Term","Point"),between=c.name.indexOf("EndGuardBetween")==0;
+			bool retained=among("Factor","Term"),between=c.name.indexOf("EndGuardBetween")==0;
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Distribution.DensityProgram.mass_guard_recedes ")==(!retained&&!between),c.name~" guard that fails towards one end");
 			enforce(has("Distribution.DensityProgram.mass_guard_covers ")==between,c.name~" guard that fails between two bounds");
@@ -8320,6 +8338,44 @@ private void run(string directory){
 			enforce(has("CountableLevels.exp ")==exponential,c.name~" exponential");
 			// A level other than zero is a term beside the value.
 			enforce(has("CountableLevels.add_left ")==among("Half","Term","Exponential","ExcludedTwo"),c.name~" level");
+		}
+		// An excluded point in front of a term that may be missing. Such a
+		// weight is under the guard of its domain, which has the point too:
+		// `1<x∨(x=c∨0≤p)` around `[x≤1∧(x≠c∧x+sqrt(p)≤1)]`. It does not
+		// exist at every point whatever its terms are, so the step for an
+		// excluded point, which asks for that, does not take it, and psi's
+		// `averageDistanceUnitSquare` kept three integrals. The domain of the
+		// weight and that of the weight with the exclusion taken to hold are
+		// fronts: comparisons of terms of degree one in the axis and points,
+		// in front of a condition that does not mention the axis. Where a
+		// front fails at a point it fails a little to one side as well, so it
+		// holds at the excluded point where it holds at every other. So the
+		// two weights exist at every point together, and they differ at one
+		// point: the same observation. The certificates are that each guard
+		// is the domain of what is under it, by the scalar simplifier, that
+		// each is a front, and that the point exists. The step is a last
+		// resort, and the weight it leaves is under the guard of its domain,
+		// as the steps before read it. The comparisons need one side to keep
+		// failing towards: to the left where the bounds of the weight from
+		// below are strict, to the right where those from above are. Between
+		// two bounds that are not strict the two weights can differ: where
+		// both terms are the excluded point the weight is a zero and asks for
+		// nothing. That one keeps its integral, and so do a point that may be
+		// missing, a weight on a point only, and a guard under a factor. A
+		// point behind the term is not in the domain: it leaves as it did.
+		if(c.name.indexOf("Exclusion")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="Exclusion"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			import std.string:count;
+			bool retained=among("Closed","Missing","Only","Factor"),taken=!retained&&!among("Behind");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(certificate.count("Distribution.DensityProgram.mass_guarded_point ")==(!taken?0:among("Two")?2:1),c.name~" excluded point under the guard of a domain");
+			enforce(has("Distribution.StepSource.Front.point ")==taken,c.name~" point in the front");
+			// Bounds from below that are not strict keep failing to the right.
+			enforce(has("Front.nil (left := false)")==among("Lower","Above"),c.name~" side");
+			// A comparison that is not solved for the axis, and what does not
+			// mention the axis on one of its sides.
+			enforce(has("Distribution.StepSource.Linear.const ")==(taken&&!among("Alone")),c.name~" side of a comparison");
 		}
 		// A guard that is the domain of the weight under it, as the simplifier
 		// writes that domain. Such a guard says nothing: the guarded weight

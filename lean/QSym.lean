@@ -40,6 +40,7 @@ import QSym.DistributionErrorIntegral
 import QSym.DistributionGaussianCurvature
 import QSym.DistributionRecedingGuard
 import QSym.DistributionCountableLevels
+import QSym.DistributionDomainFront
 import QSym.DistributionRatio
 import QSym.DistributionLog
 import QSym.DistributionLogPower
