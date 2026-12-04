@@ -2267,7 +2267,25 @@ private Case[] cases(){
 	Case("CdfFunction","λ(t:ℝ).∫dx [x≤t]*exp(-(x-m)^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0<v}). 1/2·erfc((m-t)·sqrt(v⁻¹·(1/2)))"),
 	Case("CdfBelowScale","∫dx [x<b]*c*exp(m*x-x^2/v)*λ[x]","ℝ","guard(v≠0∧c=0∨0<v,[c≠0]·(c·(1/2)·sqrt(v·π)·exp(v·(1/4)·m^2)·erfc((m·v·(1/2)-b)·sqrt(v⁻¹))))"),
 	Case("CdfVanishing","∫dx [0≤x]*exp(-a*x^2)*λ[x]","ℝ"),
-	Case("CdfPolynomial","∫dx [0≤x]*x^2*exp(-x^2/v)*λ[x]","ℝ"),
+	Case("CdfPolynomial","∫dx [0≤x]*x^2*exp(-x^2/v)*λ[x]","ℝ","guard(0<v,v·(1/4)·sqrt(v·π))"),
+	Case("CdfPolynomialMean","∫dx [0≤x]*x*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,s^2)"),
+	Case("CdfPolynomialBelow","∫dx [x≤0]*x*exp(-x^2/(2*sin(y)^2))*λ[x]","ℝ","guard(sin(y)≠0,-sin(y)^2)"),
+	Case("CdfPolynomialNormal","∫dx [0≤x]*x^2*exp(-x^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ","guard(0<v,v·(1/2))"),
+	Case("CdfPolynomialBound","∫dx [a≤x]*(x^2+1)*exp(-(x-m)^2/(2*s^2))*λ[x]","ℝ",
+		"guard(s≠0,(m^2+s^2+1)·(1/2)·abs(s)·sqrt(2·π)·erfc((a-m)·sqrt((s^2)⁻¹·(1/2)))-(-a·s^2-m·s^2)·exp(-(s^2)⁻¹·(1/2)·a^2+a·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))"),
+	Case("CdfPolynomialLinear","∫dx [x≤1]*(x^3-x)*exp(-x^2/(2*s^2)-x)*λ[x]","ℝ",
+		"guard(s≠0,(-s^6-3·s^4+s^2)·(1/2)·abs(s)·sqrt(2·π)·exp(1/2·s^2)·erfc((-s^2-1)·sqrt((s^2)⁻¹·(1/2)))+(-s^6-s^4)·exp(-1-(s^2)⁻¹·(1/2)))"),
+	Case("CdfPolynomialOrigin","∫dx [0≤x]*x^2*exp(x-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,(s^4+s^2)·(1/2)·abs(s)·sqrt(2·π)·exp(1/2·s^2)·erfc(-s^2·sqrt((s^2)⁻¹·(1/2)))+s^4)"),
+	Case("CdfPolynomialStrict","∫dx [1<x]*x*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,s^2·exp(-(s^2)⁻¹·(1/2)))"),
+	Case("CdfPolynomialScale","∫dx [0≤x]*t*x*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,[t≠0]·(t·s^2))"),
+	Case("CdfPolynomialBelowScale","∫dx [x<b]*c*x*exp(m*x-x^2/v)*λ[x]","ℝ",
+		"guard(v≠0∧c=0∨0<v,[c≠0]·(c·(m·v·(1/4)·sqrt(v·π)·exp(v·(1/4)·m^2)·erfc((m·v·(1/2)-b)·sqrt(v⁻¹))-v·(1/2)·exp(b·m-v⁻¹·b^2))))"),
+	Case("CdfPolynomialFunction","λ(a:ℝ).∫dx [a≤x]*x*exp(-x^2/(2*s^2))*λ[x]","ℝ→ℝ","λ(a:{a:ℝ | s≠0}). s^2·exp(-(s^2)⁻¹·(1/2)·a^2)"),
+	Case("CdfPolynomialTotal","∫dx [0≤x]*x*exp(-x^2/(t^2+1))*λ[x]","ℝ","1/2·t^2+1/2"),
+	Case("CdfPolynomialHigh","∫dx [0≤x]*x^16*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,2027025/2·s^16·abs(s)·sqrt(2·π))"),
+	Case("CdfPolynomialDegree","∫dx [0≤x]*x^17*exp(-x^2/(2*s^2))*λ[x]","ℝ"),
+	Case("CdfPolynomialTerms","∫dx [0≤x]*(x+t)*exp(-x^2/(2*s^2))*λ[x]","ℝ"),
+	Case("CdfPolynomialVanishing","∫dx [0≤x]*x*exp(-a*x^2)*λ[x]","ℝ"),
 	Case("RateAbove","∫dx [0≤x]*exp(-r*x)*λ[x]","ℝ","guard(0<r,r⁻¹)"),
 	Case("RateDensity","∫dx [0≤x]*r*exp(-r*x)*λ[x]","ℝ","guard(0≤r,[r≠0])"),
 	Case("RateBound","∫dx [a≤x]*exp(-r*x)*λ[x]","ℝ","guard(0<r,r⁻¹·exp(-a·r))"),
@@ -9215,20 +9233,49 @@ private void run(string directory){
 		// positive, the root of a negative number. So the distribution function
 		// of a normal law whose variance is a term needs no guard but that of
 		// its domain. A scale that may vanish has the result under its mask.
-		// A curvature that may be zero, where the exponent is linear, and a
-		// polynomial in front keep their integral.
+		// A curvature that may be zero, where the exponent is linear, keeps
+		// its integral.
+		//
+		// A rational polynomial `P` in front is `κ + R' + Q'·R` for a constant
+		// `κ` and a polynomial `R` that are polynomials in the linear
+		// coefficient and in `h = -1/(2·c₂)`: the result is `κ` times that
+		// closed form, less `R·exp(Q)` at a lower bound and plus it at an
+		// upper one, and the certificate has the rows of `κ` and the tables
+		// of `R` with their monomials. So the moments of a half-normal law
+		// whose deviation is a term need no guard either. A monomial of a row
+		// of `R` is skipped at a bound that is a closed zero, one of `κ` where
+		// the exponent has no linear part; there only the first row of each
+		// table of `R` is met, the one without the linear coefficient. A
+		// polynomial of too high a degree, or one with coefficients that are
+		// terms, keeps its integral.
 		if(c.name.indexOf("Cdf")==0){
-			bool retained=c.name=="CdfVanishing"||c.name=="CdfPolynomial";
-			bool below=c.name=="CdfNormal"||c.name=="CdfDeviation"||c.name=="CdfFunction"||c.name=="CdfBelowScale";
-			bool masked=c.name=="CdfScale"||c.name=="CdfBelowScale";
+			bool polynomial=c.name.indexOf("CdfPolynomial")==0;
+			bool retained=c.name=="CdfVanishing"||c.name=="CdfPolynomialDegree"||c.name=="CdfPolynomialTerms"||c.name=="CdfPolynomialVanishing";
+			bool below=c.name=="CdfNormal"||c.name=="CdfDeviation"||c.name=="CdfFunction"||c.name=="CdfBelowScale"||
+				c.name=="CdfPolynomialBelow"||c.name=="CdfPolynomialLinear"||c.name=="CdfPolynomialBelowScale";
+			bool masked=c.name=="CdfScale"||c.name=="CdfBelowScale"||c.name=="CdfPolynomialScale"||c.name=="CdfPolynomialBelowScale";
+			// A curvature whose inverse is defined everywhere has no domain.
+			bool total=c.name=="CdfPolynomialTotal";
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=retained,c.name~" certificate");
-			enforce((certificate.indexOf("Distribution.StepSource.curvature_"~(below?"below":"above")~(masked?"_masked ":" "))>=0)!=retained,c.name~" curvature");
-			enforce((certificate.indexOf("Distribution.StepSource.masked_guard_integral")>=0)!=retained,c.name~" domain");
+			enforce((certificate.indexOf("Distribution.StepSource.curvature_"~(below?"below":"above")~(polynomial?"_polynomial":"")~(masked?"_masked ":" "))>=0)!=retained,c.name~" curvature");
+			enforce((certificate.indexOf("Distribution.StepSource.masked_guard_integral")>=0)==(!retained&&!total),c.name~" domain");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// An exponent without a constant or a linear part has a zero there.
 			if(!retained){
-				enforce((certificate.indexOf("Distribution.StepSource.Quadratic.fill0")>=0)==(c.name=="CdfTail"||c.name=="CdfScale"||c.name=="CdfBelowScale"),c.name~" constant part");
-				enforce((certificate.indexOf("Distribution.StepSource.Quadratic.fill1")>=0)==(c.name=="CdfTail"||c.name=="CdfScale"),c.name~" linear part");
+				bool centred=c.name=="CdfPolynomialBound",linear=c.name=="CdfBelowScale"||c.name=="CdfPolynomialLinear"||c.name=="CdfPolynomialBelowScale"||c.name=="CdfPolynomialOrigin";
+				enforce((certificate.indexOf("Distribution.StepSource.Quadratic.fill0")>=0)==(c.name=="CdfTail"||c.name=="CdfScale"||linear||polynomial&&!centred),c.name~" constant part");
+				enforce((certificate.indexOf("Distribution.StepSource.Quadratic.fill1")>=0)==(c.name=="CdfTail"||c.name=="CdfScale"||polynomial&&!centred&&!linear),c.name~" linear part");
+				enforce((certificate.indexOf("Distribution.StepSource.MomentTerms.present")>=0)==polynomial,c.name~" tables");
+				if(polynomial){
+					// Without a linear part, or at a bound of zero under a rest
+					// of degree one, monomials are skipped for their value;
+					// otherwise only for a coefficient that is zero.
+					enforce((certificate.indexOf("Distribution.StepSource.RowTerms.vanish")>=0)==(!centred&&!linear||c.name=="CdfPolynomialOrigin"),c.name~" skipped for a value");
+					// The other rows of the tables are met with a linear part.
+					enforce((certificate.indexOf("(fun h => Bool.noConfusion h)")>=0)==(centred||linear),c.name~" rows of the linear coefficient");
+					// The constant of the polynomial is the row of `κ` without `h`.
+					enforce((certificate.indexOf("Distribution.StepSource.MomentTerms.bare")>=0)==(c.name=="CdfPolynomialBound"),c.name~" constant of the moments");
+				}
 			}
 		}
 		// Beyond a single bound, a rational polynomial times the exponential of

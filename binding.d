@@ -197,8 +197,14 @@ private struct IntervalTerm{
 	bool rootTerm,rootInverse;
 	// The exponential of a quadratic whose curvature is a term that cannot
 	// vanish, beyond a single bound: the literal of the factor of the linear
-	// coefficient over the curvature in the argument.
-	bool curvatureTerm; uint side=uint.max;
+	// coefficient over the curvature in the argument. Under a polynomial
+	// `bell` has the rows of the moments, polynomials in the linear
+	// coefficient for each power of `h = -1/(2·c₂)`, and the tables of the
+	// rest, one for each power of `h` from the first on with rows in the
+	// bound for each power of the linear coefficient; `curvatureHalf` is the
+	// literal of minus a half in `h`, and with `boundZero` the bound is a
+	// closed zero and only the constants of the rows of the rest stand.
+	bool curvatureTerm; uint side=uint.max,curvatureHalf=uint.max;
 }
 // One affine operation around a turning coordinate. The axis-independent
 // coefficient has the same scalar syntax at every endpoint.
@@ -14473,9 +14479,59 @@ final class Bindings{
 				else{ r.bell.rows=tables[0]; r.bell.primitive=primitives[0]; }
 				r.rateTerm=true; return true;
 			}
-			// Beyond a single bound, a constant times the exponential of a
-			// quadratic whose curvature is a term that does not mention the axis.
-			// Where that term cannot vanish, by its form, the exponential is
+			// A polynomial `P` in front of the exponential of a quadratic `Q` whose
+			// curvature is a term is `κ + R' + Q'·R` for a constant `κ` and a
+			// polynomial `R` in the axis that are both polynomials in the linear
+			// coefficient `c₁` and in `h = -1/(2·c₂)`: with `rⱼ` the coefficient
+			// of `xʲ` in `R`, `rⱼ = h·(c₁·rⱼ₊₁ + (j+2)·rⱼ₊₂ - pⱼ₊₁)` from the
+			// highest down, and `κ = p₀ - r₁ - c₁·r₀`. Then `R·exp(Q)` and `κ`
+			// times the antiderivative of the exponential are together an
+			// antiderivative of `P·exp(Q)`. `κ` is the polynomial of the moments
+			// over the whole line, a row in `c₁` for each power of `h`; `R` is a
+			// table for each power of `h` from the first on, its rows
+			// polynomials in the axis, one for each power of `c₁`.
+			static bool curvatureTables(Rational[] p,out Rational[][] moments,out Rational[][][] tables){
+				// A polynomial in `h` and `c₁`: the row `l` is at `hˡ`.
+				alias Two=Rational[][];
+				Two add(Two a,Two b){ Two r; foreach(l;0..a.length>b.length?a.length:b.length) r~=polySum(l<a.length?a[l]:null,l<b.length?b[l]:null); return r; }
+				Two scale(Rational c,Two a){ Two r; foreach(row;a) r~=polyProduct([c],row); return r; }
+				Two linear(Two a){ Two r; foreach(row;a) r~=Rational(0)~row; return r; }
+				Two raise(Two a){ Rational[] none; return none~a; }
+				auto n=p.length-1; auto rest=new Two[n+2];
+				foreach_reverse(j;0..n) rest[j]=raise(add(add(linear(rest[j+1]),scale(Rational(cast(long)j+2),rest[j+2])),[[Rational(0)-p[j+1]]]));
+				moments=add([[p[0]]],scale(Rational(-1),add(rest[1],linear(rest[0]))));
+				Rational[] trim(Rational[] row){
+					while(row.length>1&&row[$-1].zero) row.length=row.length-1;
+					return row.length?row:[Rational(0)];
+				}
+				static bool zero(Rational[] row){ return row.length==1&&row[0].zero; }
+				foreach(ref row;moments){
+					row=trim(row);
+					foreach(c;row) if(c.words>128) return false;
+				}
+				while(moments.length>1&&zero(moments[$-1])) moments.length=moments.length-1;
+				size_t powers; foreach(j;0..n) if(rest[j].length>powers) powers=rest[j].length;
+				foreach(l;1..powers){
+					Rational[][] table;
+					foreach(j;0..n){
+						if(l>=rest[j].length) continue;
+						foreach(i,c;rest[j][l]){
+							if(c.words>128) return false;
+							while(table.length<=i) table~=[Rational(0)];
+							while(table[i].length<=j) table[i]~=Rational(0);
+							table[i][j]=c;
+						}
+					}
+					foreach(ref row;table) row=trim(row);
+					while(table.length>1&&zero(table[$-1])) table.length=table.length-1;
+					if(!table.length) table=[[Rational(0)]];
+					tables~=table;
+				}
+				return tables.length!=0;
+			}
+			// Beyond a single bound, a rational polynomial times the exponential
+			// of a quadratic whose curvature is a term that does not mention the
+			// axis. Where that term cannot vanish, by its form, the integrand is
 			// integrable exactly where the curvature is negative, and the closed
 			// form with the complement of the error function is missing exactly
 			// where it is positive: no guard is needed. As for a rate, only as
@@ -14485,8 +14541,11 @@ final class Bindings{
 				BellParts found;
 				if(!bellParts(id,found,false)||!found.exponent||found.symbolic) return false;
 				auto p=found.p,c=found.c; while(p.length&&p[$-1].zero) p.length=p.length-1;
-				if(p.length!=1||!c[2].present||c[2].closed) return false;
-				r.half=p[0]/Rational(2); if(r.half.words>128) return false;
+				if(!p.length||p.length>17||!c[2].present||c[2].closed) return false;
+				if(p.length>1){
+					if(!curvatureTables(p,r.bell.rows,r.bell.tables)) return false;
+					r.half=Rational(1)/Rational(2);
+				}else{ r.half=p[0]/Rational(2); if(r.half.words>128) return false; }
 				r.bell.constant=p[0]; r.curvatureTerm=true; return true;
 			}
 			bool intervalTrig(uint id,ref IntervalTerm r){
@@ -15139,7 +15198,10 @@ final class Bindings{
 			// `K·erfc(√(-c₂)·(-c₁/(2·c₂) - b))` below one, where `K` is half the
 			// constant times `exp(c₀-c₁²/(4·c₂))·√(-π/c₂)`, under the scale. A
 			// scale that may vanish has the result under its mask, after
-			// everything the integrand is strict in.
+			// everything the integrand is strict in. Under a polynomial `K` is
+			// half that exponential and root, and the result is
+			// `-R(a)·exp(Q(a)) + κ·K·erfc(…)` above a bound and
+			// `R(b)·exp(Q(b)) + κ·K·erfc(…)` below one.
 			BoundTerm curvatureDifference(IntervalTerm r,uint id){
 				BellParts built; bellParts(id,built,true);
 				auto curvature=built.c[2].term,bound=d.below?upper:lower;
@@ -15159,6 +15221,55 @@ final class Bindings{
 				auto shift=primitive(mulOp,[primitive(mulOp,[side,inverse]),linear]);
 				auto argument=d.below?primitive(addOp,[shift,primitive(mulOp,[minus,bound])]):primitive(addOp,[bound,shift]);
 				auto value=primitive(mulOp,[front,apply1(Builtin.erfcR,primitive(mulOp,[apply1(Builtin.sqrtR,primitive(mulOp,[minus,curvature])),argument]))]);
+				if(r.bell.tables.length){
+					// Under a polynomial: `κ` times that integral of the
+					// exponential, and the rest at the bound times the exponential
+					// of the quadratic there, which the lower bound takes away.
+					// A row of `κ` is under its power of `h`, a row of the rest
+					// under its power of `h` times its power of the linear
+					// coefficient. The constant of a row always stands, a later
+					// monomial where its coefficient is not zero and its value
+					// not a closed zero: the linear coefficient that is absent, or
+					// the bound. Without a linear coefficient only the first row
+					// of each table of the rest stands.
+					auto below=scalar(ctx,arena.real_(Rational(-1)/Rational(2))); r.curvatureHalf=below.id;
+					auto width=primitive(mulOp,[below,inverse]);
+					BoundTerm balanced(BoundTerm[] xs){ return xs.length==1?xs[0]:primitive(addOp,[balanced(xs[0..$/2]),balanced(xs[$/2..$])]); }
+					BoundTerm power(BoundTerm x,size_t i){ return i==1?x:primitive(arena.pow(arena.real_(0),cast(uint)i),[x]); }
+					BoundTerm[] parts;
+					foreach(l,row;r.bell.rows){
+						uint[] literals;
+						if(row.length>1||!row[0].zero) foreach(i,c;row){
+							if(i&&(c.zero||!built.c[1].present)){ literals~=uint.max; continue; }
+							auto coefficient_=scalar(ctx,arena.real_(c)); literals~=coefficient_.id;
+							auto monomial=!i?coefficient_:primitive(mulOp,[coefficient_,power(linear,i)]);
+							parts~=!l?monomial:primitive(mulOp,[power(width,l),monomial]);
+						}
+						r.bell.rowLiterals~=literals;
+					}
+					Rational point; Term closed; r.boundZero=closedRational(bound,point,closed)&&point.zero;
+					BoundTerm[] terms;
+					foreach(l,table;r.bell.tables){
+						uint[][] tableLiterals; auto raised=power(width,l+1);
+						foreach(i,row;table){
+							if(i&&!built.c[1].present) break;
+							uint[] literals;
+							if(row.length>1||!row[0].zero){
+								auto factor=!i?raised:primitive(mulOp,[raised,power(linear,i)]);
+								foreach(j,c;row){
+									if(j&&(c.zero||r.boundZero)){ literals~=uint.max; continue; }
+									auto coefficient_=scalar(ctx,arena.real_(c)); literals~=coefficient_.id;
+									terms~=primitive(mulOp,[factor,!j?coefficient_:primitive(mulOp,[coefficient_,power(bound,j)])]);
+								}
+							}
+							tableLiterals~=literals;
+						}
+						r.bell.tableLiterals~=tableLiterals;
+					}
+					auto quadratic=primitive(addOp,[constant,primitive(addOp,[primitive(mulOp,[linear,bound]),primitive(mulOp,[curvature,primitive(mulOp,[bound,bound])])])]);
+					auto rest=primitive(mulOp,[balanced(terms),apply1(Builtin.expR,quadratic)]);
+					value=primitive(addOp,[d.below?rest:primitive(mulOp,[minus,rest]),primitive(mulOp,[balanced(parts),value])]);
+				}
 				r.bell.maskScale=built.scaled&&!nonvanishing(built.scale.id);
 				if(built.scaled){ if(!r.bell.maskScale) r.bell.nonzero=built.scale.id; value=primitive(mulOp,[built.scale,value]); }
 				if(r.bell.maskScale){
@@ -24225,6 +24336,58 @@ final class Bindings{
 					}
 					direct="("~src~"rate_"~side~(g.maskScale?"_masked ":" ")~strictness~" (["~table~"] :) "~hv~" "~exponent~" rfl "~
 						steady~monomials~" "~sums(count)~" "~literal(r.rateZero,Rational(0))~")";
+				}else if(g.tables.length){
+					// Under a polynomial: the rows of the moments, each under its
+					// power of `h` and the first bare, and the rows of the tables
+					// of the rest at the bound. A monomial that is skipped has a
+					// coefficient that is zero, or its value is a closed zero:
+					// the linear coefficient that is absent, or the bound.
+					// Without a linear coefficient, which is then a literal
+					// zero, only the first row of each table of the rest is met.
+					// The statement evaluates the tables, which are elaborated
+					// to their end first.
+					enum src="Distribution.StepSource.";
+					enforce(nonvanishing(g.curvature),"curvature may vanish");
+					enforce(g.rows.length==g.rowLiterals.length&&g.tables.length==g.tableLiterals.length,"bad tables of a curvature");
+					auto central=g.zero1!=uint.max;
+					auto vanish=r.boundZero?cert.closedProof(at(d.below?d.upper:d.lower),Rational(0)):"";
+					string list(Rational[] row){string t="[";foreach(i,c;row)t~=(i?", ":"")~cert.q(c);return t~"]";}
+					string sums(size_t n){return n==1?src~"Sums.one":"("~src~"Sums.add "~sums(n/2)~" "~sums(n-n/2)~")";}
+					size_t count;string monomials=src~"MomentTerms.done",tables;
+					foreach_reverse(l,rows;g.tables){
+						string table;
+						foreach_reverse(i,row;rows){
+							table=list(row)~(table.length?", ":"")~table;
+							if(i&&central) continue;
+							if(row.length>1||!row[0].zero){
+								string h=src~"RowTerms.done";
+								foreach_reverse(j,c;row){
+									if(g.tableLiterals[l][i][j]!=uint.max){++count;h="("~src~"RowTerms.term "~cert.q(c)~" "~literal(g.tableLiterals[l][i][j],c)~" "~h~")";}
+									else h=r.boundZero?"("~src~"RowTerms.vanish "~vanish~" "~h~")":"("~src~"RowTerms.zero "~h~")";
+								}
+								monomials="("~src~"MomentTerms.present "~h~" "~monomials~")";
+							}else monomials="("~src~"MomentTerms.absent "~list(row)~" "~monomials~")";
+						}
+						tables="["~table~"]"~(tables.length?", ":"")~tables;
+					}
+					size_t moments;string constants=src~"MomentTerms.done",table;
+					foreach_reverse(l,row;g.rows){
+						if(row.length>1||!row[0].zero){
+							string h=src~"RowTerms.done";
+							foreach_reverse(i,c;row){
+								if(g.rowLiterals[l][i]!=uint.max){++moments;h="("~src~"RowTerms.term "~cert.q(c)~" "~literal(g.rowLiterals[l][i],c)~" "~h~")";}
+								else h=g.zero1!=uint.max?"("~src~"RowTerms.vanish "~literal(g.zero1,Rational(0))~" "~h~")":"("~src~"RowTerms.zero "~h~")";
+							}
+							constants="("~src~"MomentTerms."~(l?"present ":"bare ")~h~" "~constants~")";
+						}else constants="("~src~"MomentTerms.absent "~list(row)~" "~constants~")";
+						table=list(row)~(table.length?", ":"")~table;
+					}
+					enforce(count&&moments,"empty tables of a curvature");
+					direct="("~src~"curvature_"~side~"_polynomial"~(g.maskScale?"_masked ":" ")~strictness~" "~truth(central)~" (["~table~"] :) (["~tables~"] :) "~hv~" "~exponent~" rfl "~
+						(central?"(fun _ => "~literal(g.zero1,Rational(0))~")":"(fun h => Bool.noConfusion h)")~" "~
+						steady~nonzeroEvidence(g.curvature)~" "~monomials~" "~sums(count)~" "~constants~" "~sums(moments)~" "~
+						literal(g.factor,r.half)~" "~literal(g.exponent,Rational(-1)/Rational(4))~" "~literal(g.scale,Rational(-1))~" "~
+						literal(r.side,Rational(d.below?-1:1)/Rational(2))~" "~literal(r.curvatureHalf,Rational(-1)/Rational(2))~" rfl)";
 				}else{
 					// The curvature cannot vanish, by its form; the literals are
 					// half the constant and those of the vertex.
