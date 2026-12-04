@@ -83,30 +83,118 @@ theorem Program.toOption_continuous (p : Program α β γ) (x : α) (g : α → 
 noncomputable def Program.functional (p : Program α β β) : (α → Part β) →𝒄 (α → Part β) :=
   .flip (fun x => p.continuous x)
 
-noncomputable def transform (f : Option ((α → Option β) → Option (α → Option β)))
-    (g : α → Part β) (x : α) : Part β := by
-  classical
-  exact Part.ofOption (f.bind (fun h => (h (fun y => (g y).toOption)).bind (fun k => k x)))
+/-- The approximants of a recursive definition: nothing before the first
+unfolding, then one more unfolding each time. -/
+def iterate (f : (α → Option β) → Option (α → Option β)) : ℕ → α → Option β
+  | 0 => fun _ => none
+  | n+1 => fun x => (f (iterate f n)).bind (fun k => k x)
 
-noncomputable def fixedValue (f : Option ((α → Option β) → Option (α → Option β))) :
-    Option (α → Option β) := by
+/-- The value that a sequence keeps from some point on, if there is one. -/
+noncomputable def settle (s : ℕ → Option β) : Option β := by
   classical
-  exact f.bind (fun k => if h : ωScottContinuous (transform (some k)) then
-    some (FixedPoint.value ⟨⟨transform (some k), h.monotone⟩, h.map_ωSup⟩) else none)
+  exact if h : ∃ v, ∃ N, ∀ n, N ≤ n → s n = some v then some h.choose else none
+
+theorem settle_eq_some {s : ℕ → Option β} {v : β} (N : ℕ) (h : ∀ n, N ≤ n → s n = some v) :
+    settle s = some v := by
+  classical
+  have e : ∃ v, ∃ N, ∀ n, N ≤ n → s n = some v := ⟨v, N, h⟩
+  unfold settle
+  rw [dif_pos e]
+  obtain ⟨M, hM⟩ := e.choose_spec
+  exact congrArg some (Option.some.inj ((hM (max N M) (le_max_right _ _)).symm.trans (h (max N M) (le_max_left _ _))))
+
+theorem settle_eq_none {s : ℕ → Option β} (h : ¬ ∃ v, ∃ N, ∀ n, N ≤ n → s n = some v) :
+    settle s = none := by
+  classical
+  unfold settle
+  rw [dif_neg h]
+
+/-- A recursive definition has, at each argument, the value on which its
+approximants settle. Where its unfolding is continuous, as for a program, this
+is the least fixed point; other definitions still have their settled values. -/
+noncomputable def fixedValue (f : Option ((α → Option β) → Option (α → Option β))) :
+    Option (α → Option β) :=
+  f.map (fun k x => settle (fun n => iterate k n x))
+
+theorem iterate_program (p : Program α β β) (f : (α → Option β) → Option (α → Option β))
+    (h : ∀ g, f g = some (fun x => p.eval g x)) (n : ℕ) :
+    iterate f n = fun x => (FixedPoint.approx p.functional n x).toOption := by
+  classical
+  induction n with
+  | zero =>
+    funext x
+    exact (Part.toOption_eq_none_iff.mpr (fun h => h)).symm
+  | succ n ih =>
+    funext x
+    show (f (iterate f n)).bind (fun k => k x) = ((p.functional^[n+1] ⊥) x).toOption
+    rw [h, Option.some_bind, ih, Function.iterate_succ_apply', Program.functional, ContinuousHom.flip_apply,
+      p.toOption_continuous]
+    rfl
+
+theorem approx_keeps (p : Program α β β) {n m : ℕ} (hnm : n ≤ m) (x : α) {v : β}
+    (hv : v ∈ FixedPoint.approx p.functional n x) : v ∈ FixedPoint.approx p.functional m x :=
+  (fixedPoints.iterateChain p.functional.toOrderHom ⊥ bot_le).monotone hnm x v hv
 
 theorem fixed_program (p : Program α β β) (f : (α → Option β) → Option (α → Option β))
     (h : ∀ g, f g = some (fun x => p.eval g x)) :
     fixedValue (some f) = some (FixedPoint.value p.functional) := by
   classical
-  have ht : transform (some f) = p.functional := by
-    funext g x
-    simp only [transform, Option.some_bind, h, Program.functional, ContinuousHom.flip_apply]
-    rw [← p.toOption_continuous x g, Part.of_toOption]
-  have hc : ωScottContinuous (transform (some f)) := ht ▸ p.functional.ωScottContinuous
-  simp only [fixedValue, Option.some_bind, dif_pos hc]
-  have he : (⟨⟨transform (some f), hc.monotone⟩, hc.map_ωSup⟩ : (α → Part β) →𝒄 (α → Part β)) = p.functional :=
-    ContinuousHom.ext _ _ (congrFun ht)
-  exact congrArg (fun k => some (FixedPoint.value k)) he
+  show some (fun x => settle (fun n => iterate f n x)) = _
+  refine congrArg some (funext fun x => ?_)
+  simp only [iterate_program p f h]
+  rcases hval : FixedPoint.value p.functional x with _ | v
+  · apply settle_eq_none
+    rintro ⟨v, N, hN⟩
+    have hv : FixedPoint.value p.functional x = some v :=
+      (FixedPoint.value_eq_some_iff _ _ _).mpr ⟨N, Part.toOption_eq_some_iff.mp (hN N le_rfl)⟩
+    rw [hval] at hv
+    exact Option.noConfusion hv
+  · obtain ⟨n, hn⟩ := (FixedPoint.value_eq_some_iff _ _ _).mp hval
+    exact settle_eq_some n (fun m hm => Part.toOption_eq_some_iff.mpr (approx_keeps p hm x hn))
+
+theorem iterate_map {γ : Type} (φ : β → γ) (F : (α → Option γ) → Option (α → Option γ))
+    (G : (α → Option β) → Option (α → Option β))
+    (h : ∀ k, F (fun x => (k x).map φ) = (G k).map (fun H x => (H x).map φ)) (n : ℕ) :
+    iterate F n = fun x => (iterate G n x).map φ := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    funext x
+    show (F (iterate F n)).bind (fun k => k x) = ((G (iterate G n)).bind (fun k => k x)).map φ
+    rw [ih, h]
+    cases G (iterate G n) <;> rfl
+
+theorem settle_map {γ : Type} (φ : β → γ) (hφ : Function.Injective φ) (s : ℕ → Option β) :
+    settle (fun n => (s n).map φ) = (settle s).map φ := by
+  classical
+  by_cases e : ∃ v, ∃ N, ∀ n, N ≤ n → s n = some v
+  · obtain ⟨v, N, hN⟩ := e
+    rw [settle_eq_some N hN, settle_eq_some N (fun n hn => by rw [hN n hn]; rfl)]
+    rfl
+  · rw [settle_eq_none e]
+    apply settle_eq_none
+    rintro ⟨w, N, hN⟩
+    apply e
+    have value (n : ℕ) (hn : N ≤ n) : ∃ u, s n = some u ∧ φ u = w := by
+      have hw := hN n hn
+      cases hs : s n with
+      | none => rw [hs] at hw; exact Option.noConfusion hw
+      | some u => rw [hs] at hw; exact ⟨u, rfl, Option.some.inj hw⟩
+    obtain ⟨v, hv, hvw⟩ := value N le_rfl
+    refine ⟨v, N, fun n hn => ?_⟩
+    obtain ⟨u, hu, huw⟩ := value n hn
+    rw [hu, hφ (huw.trans hvw.symm)]
+
+/-- A recursion whose results are the images of the results of another, under
+an injective map, at every argument, as for results that are point masses. -/
+theorem fixed_map {γ : Type} (φ : β → γ) (hφ : Function.Injective φ)
+    (F : (α → Option γ) → Option (α → Option γ)) (G : (α → Option β) → Option (α → Option β))
+    (h : ∀ k, F (fun x => (k x).map φ) = (G k).map (fun H x => (H x).map φ)) :
+    fixedValue (some F) = (fixedValue (some G)).map (fun H x => (H x).map φ) := by
+  show some (fun x => settle (fun n => iterate F n x)) = some (fun x => (settle (fun n => iterate G n x)).map φ)
+  refine congrArg some (funext fun x => ?_)
+  simp only [iterate_map φ F G h]
+  exact settle_map φ hφ _
 
 /-- The recursive function is consulted only at the argument currently being evaluated. -/
 def Program.Pointwise (p : Program α β γ) : Prop :=

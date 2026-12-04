@@ -4213,6 +4213,18 @@ private Case[] cases(){
 	Case("KernelForwardSub","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x sub 1))(3))","ℝ","undefined(ℝ)"),
 	Case("KernelForwardSubStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x sub 3))(1000))","ℝ","undefined(ℝ)"),
 	Case("KernelForwardMissingArgument","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(x+1))(undefined(ℕ)))","ℝ","undefined(ℝ)"),
+	Case("DiracRecursionFibonacci","μ(f:ℕ→Distribution(ℕ)). λ(n:ℕ). if n≤1 then δ(n) else Λ(r:ℕ). ∫(r₁:ℕ).∫(r₂:ℕ). f(n sub 1)[r₁]·f(n sub 2)[r₂]·δ(r₁+r₂)[r]","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)))"),
+	Case("DiracRecursionFibonacciBind","(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b))))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)))"),
+	Case("DiracRecursionFibonacciAt","(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b))))(10)","Distribution(ℕ)","δ(55)"),
+	Case("DiracRecursionFibonacciMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("DiracRecursionSuccessor","μ(f:ℕ→Distribution(ℕ)). λ(n:ℕ). if n=0 then δ(0) else Λ(r:ℕ). ∫(r₁:ℕ). f(n sub 1)[r₁]·δ(r₁+1)[r]","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(n)"),
+	Case("DiracRecursionSum","μ(f:ℕ→Distribution(ℕ)). λ(n:ℕ). if n=0 then δ(0) else Λ(r:ℕ). ∫(r₁:ℕ). f(n sub 1)[r₁]·δ(r₁+n)[r]","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(n·(1/2·n+1/2)))"),
+	Case("DiracRecursionDouble","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).δ(a+a))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(2^n)"),
+	Case("DiracRecursionInteger","μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((1:ℤ)) else bindD(f(n sub 1),λ(a:ℤ).δ(-2*a))","ℕ→Distribution(ℤ)","λ(n:ℕ). δ((-2)^n)"),
+	Case("DiracRecursionFactorial","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).δ(n*a))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(tgamma(n+1)))"),
+	Case("DiracRecursionParity","μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(b:𝔹).δ(¬b))","ℕ→Distribution(𝔹)","λ(n:ℕ). δ(n=0∨denominator(1/2·n)=1)"),
+	Case("DiracRecursionTribonacci","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).δ(a+b+c))))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(get(((((0,1,0),(0,0,1),(1,1,1))^n)@(1,1,1)),0))"),
+	Case("DiracRecursionKernelBranch","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).if a=0 then δ(0) else f(n sub 2))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ((μ(f:ℕ→ℕ). λ(n1:ℕ). [n1≤1]+[¬(n1≤1)]·([f(n1 sub 1)=0]·0+[¬(f(n1 sub 1)=0)]·f(n1 sub 2)))(n))"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
 	Case("KernelHoleBelow","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(0))","ℝ","undefined(ℝ)"),
@@ -10826,7 +10838,8 @@ private void run(string directory){
 		"μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if defined(f(n)) then δ((0:ℝ)) else f(n)",
 		"μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).Λy. massD(f(n))*λ[y]",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).massD(Λ(x:ℝ).f(n)*λ[x])",
-		"μ(f:ℕ→ℝ).λ(n:ℕ).densityAtD(Λ(x:ℝ).f(n)*λ[x],0)"
+		"μ(f:ℕ→ℝ).λ(n:ℕ).densityAtD(Λ(x:ℝ).f(n)*λ[x],0)",
+		"μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(b:ℕ).f(n sub 1))"
 	]) assertThrown(s.run(a,source),source);
 	s.declare("n:ℕ");
 	assertThrown(s.run(a,"Λ(n:ℕ).δ(λ(n:ℝ^n).0)[n]"),"output-axis dependency in a shadowing binder annotation");

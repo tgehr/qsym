@@ -122,6 +122,7 @@ import QSym.AffineRecurrence
 import QSym.IndexedRecurrence
 import QSym.RankedRecurrence
 import QSym.RecursionNowhere
+import QSym.RecursionDirac
 import QSym.RecursionShift
 import QSym.RecursionGuard
 import QSym.RecursionPeel
