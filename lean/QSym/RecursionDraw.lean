@@ -1,4 +1,5 @@
 import QSym.RecursionObserve
+import QSym.DistributionAtomRows
 
 /-! Recursions whose results are finite combinations of point masses, written
 with compositions whose kernels may read the recursion themselves, as a
@@ -410,28 +411,39 @@ theorem mass_local (c : β) {g g' : α → Option (D β)} (hg : ∀ y, AtomsValu
 /-- The approximations of a draw are finite combinations of point masses, and
 each is defined wherever the one before it is. -/
 theorem draw_iterates (p : Draw α β β) (F : (α → Option (D β)) → Option (α → Option (D β)))
-    (hF : ∀ g, F g = some (fun x => p.eval g x)) :
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x)) :
     ∀ n, (∀ y, AtomsValue (iterate F n y)) ∧ Below (iterate F n) (iterate F (n+1)) := by
-  have hstep : ∀ n, iterate F (n+1) = fun x => p.eval (iterate F n) x := by
-    intro n; funext x
+  -- An approximation whose values are finite combinations of point masses
+  -- unfolds to the next one.
+  have hstep : ∀ n, (∀ y, AtomsValue (iterate F n y)) → iterate F (n+1) = fun x => p.eval (iterate F n) x := by
+    intro n hn; funext x
     show (F (iterate F n)).bind (fun k => k x) = _
-    rw [hF]; rfl
+    rw [hF _ hn]; rfl
   intro n
   induction n with
   | zero =>
     refine ⟨fun _ e he => Option.noConfusion he, fun _ e he => Option.noConfusion he⟩
   | succ n ih =>
     obtain ⟨ha, hb⟩ := ih
-    refine ⟨?_, ?_⟩
-    · rw [hstep n]
+    have ha' : ∀ y, AtomsValue (iterate F (n+1) y) := by
+      rw [hstep n ha]
       exact fun y => atoms_eval _ ha y p
-    · intro y e he
-      rw [hstep (n+1)]
-      rw [hstep n] at he
-      exact eval_keeps ha hb y p e he
+    refine ⟨ha', ?_⟩
+    intro y e he
+    rw [hstep (n+1) ha']
+    rw [hstep n ha] at he
+    exact eval_keeps ha hb y p e he
+
+/-- Each approximation of a draw unfolds to the next one. -/
+theorem draw_step (p : Draw α β β) (F : (α → Option (D β)) → Option (α → Option (D β)))
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x)) (n : ℕ) :
+    iterate F (n+1) = fun x => p.eval (iterate F n) x := by
+  funext x
+  show (F (iterate F n)).bind (fun k => k x) = _
+  rw [hF _ (draw_iterates p F hF n).1]; rfl
 
 theorem draw_keeps (p : Draw α β β) (F : (α → Option (D β)) → Option (α → Option (D β)))
-    (hF : ∀ g, F g = some (fun x => p.eval g x)) (x : α) : Keeps (fun n => iterate F n x) := by
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x)) (x : α) : Keeps (fun n => iterate F n x) := by
   intro n m v hnm hv
   induction m with
   | zero =>
@@ -447,17 +459,14 @@ masses, as a draw whose compositions read the recursion through masses, are
 the recursion on masses that the unfolding at the point masses at one value
 with given masses is. -/
 theorem fixed_draw_mass (p : Draw α β β) (F : (α → Option (D β)) → Option (α → Option (D β)))
-    (hF : ∀ g, F g = some (fun x => p.eval g x)) (c : β) (hp : p.Uniform c)
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x)) (c : β) (hp : p.Uniform c)
     (E : (α → Option ℝ) → α → Option ℝ)
     (hE : (some fun m => some fun x => massValue ((F (fun y => scaleValue (m y) (diracValue (some c)))).bind (fun k => k x)) :
         Option ((α → Option ℝ) → Option (α → Option ℝ))) = some fun m => some fun x => E m x)
     (a : Option α) :
     massValue ((fixedValue (some F)).bind (fun H => a.bind H)) =
       (fixedValue (some fun m => some (E m))).bind (fun H => a.bind H) := by
-  have hstep : ∀ n, iterate F (n+1) = fun x => p.eval (iterate F n) x := by
-    intro n; funext x
-    show (F (iterate F n)).bind (fun k => k x) = _
-    rw [hF]; rfl
+  have hstep : ∀ n, iterate F (n+1) = fun x => p.eval (iterate F n) x := draw_step p F hF
   have hrow : ∀ m x, E m x = massValue (p.eval (sections c m) x) := by
     intro m x
     have h' : (some fun x => E m x : Option (α → Option ℝ)) =
@@ -465,7 +474,7 @@ theorem fixed_draw_mass (p : Draw α β β) (F : (α → Option (D β)) → Opti
       have := congrFun (Option.some.inj hE) m
       exact this.symm
     have hx := congrFun (Option.some.inj h') x
-    rw [hx, hF]
+    rw [hx, hF _ (sections_atoms c m)]
     rfl
   have hiter : ∀ n, iterate (fun m => some (E m)) n = fun x => massValue (iterate F n x) := by
     intro n
@@ -597,13 +606,10 @@ theorem eval_stage (gs : ℕ → α → Option (D β)) (H : α → Option (D β)
 draw, is the unfolding of its value: its approximations keep their values and
 read finitely many values of the ones before them. -/
 theorem draw_unfold (p : Draw α β β) (F : (α → Option (D β)) → Option (α → Option (D β)))
-    (hF : ∀ g, F g = some (fun x => p.eval g x)) :
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x)) :
     fixedValue (some F) = (fixedValue (some F)).bind F := by
   classical
-  have hstep : ∀ n, iterate F (n+1) = fun x => p.eval (iterate F n) x := by
-    intro n; funext x
-    show (F (iterate F n)).bind (fun k => k x) = _
-    rw [hF]; rfl
+  have hstep : ∀ n, iterate F (n+1) = fun x => p.eval (iterate F n) x := draw_step p F hF
   let H : α → Option (D β) := fun x => settle (fun n => iterate F n x)
   have hatoms : ∀ n y, AtomsValue (iterate F n y) := fun n => (draw_iterates p F hF n).1
   have hmono : ∀ n m, n ≤ m → Below (iterate F n) (iterate F m) := fun n m hnm y e he =>
@@ -622,8 +628,11 @@ theorem draw_unfold (p : Draw α β β) (F : (α → Option (D β)) → Option (
     · have hn : H y = none := settle_eq_none ex
       rw [hn] at he
       exact Option.noConfusion he
+  have hHatoms : ∀ y, AtomsValue (H y) := fun y e he => by
+    obtain ⟨N, hN⟩ := hH y e he
+    exact hatoms N y e hN
   show some H = (some H).bind F
-  rw [Option.some_bind, hF]
+  rw [Option.some_bind, hF _ hHatoms]
   refine congrArg some (funext fun x => ?_)
   cases hx : H x with
   | some v =>
@@ -639,5 +648,32 @@ theorem draw_unfold (p : Draw α β β) (F : (α → Option (D β)) → Option (
       have h1 : iterate F (N+1) x = some v := by rw [hstep N]; exact hN
       rw [hlim x v (N+1) h1] at hx
       exact Option.noConfusion hx
+
+/-- A composition whose results are reals reads the real line through its
+charts; on a finite combination of point masses it is the composition. -/
+theorem realBind_atoms {γ : Type} {e : D γ} (he : Atoms e) (K : γ → Option (D ℝ)) :
+    Distribution.GraphFibre.realBind e K = Distribution.bind e K := by
+  induction he with
+  | dirac x => rfl
+  | add _ _ ia ib =>
+    show addValue _ _ = addValue _ _
+    rw [ia, ib]
+  | scale r _ ih =>
+    show scaleValue _ _ = scaleValue _ _
+    rw [ih]
+
+theorem realBindValue_atoms {γ : Type} {d : Option (D γ)} (hd : AtomsValue d) (k : Option (γ → Option (D ℝ))) :
+    Distribution.GraphFibre.realBindValue d k = bindValue d k := by
+  cases d with
+  | none => rfl
+  | some e =>
+    cases k with
+    | none => rfl
+    | some K => exact realBind_atoms (hd e rfl) K
+
+/-- Masses that agree agree on equal presentations. -/
+theorem mass_congr {δ : Type} {A A' B B' : Option (D δ)} (ha : A = A') (hb : B = B')
+    (h : massValue A = massValue B) : massValue A' = massValue B' := by
+  subst ha hb; exact h
 
 end QSym.Recursion

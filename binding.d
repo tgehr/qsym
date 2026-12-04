@@ -22234,11 +22234,11 @@ final class Bindings{
 				auto recursion=at(call.a),fn=at(node(recursion).a),fnType=type(fn),fv=pool.view(fnType);
 				if(fv.kind!=TypeKind.function_) return miss;
 				auto dv=pool.view(fv.fields[1]); Sort sort;
-				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer) return miss;
+				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.real_) return miss;
 				if(!drawShaped(node(fn).a,1)) return miss;
 				auto element=dv.fields[0],outer=context(recursion),reals=scalarType(Sort.real_);
 				// The weight of a point: the point itself, as a real.
-				BoundTerm weightIn(Scope c){ auto cw=push(c,element); return lambda(realIndex(variable(cw,0))); }
+				BoundTerm weightIn(Scope c){ auto cw=push(c,element),v=variable(cw,0); return lambda(sort==Sort.real_?v:realIndex(v)); }
 				if(weighted.a!=weightIn(outer).id) return miss;
 				// The compositions that draw from calls: each reads one call.
 				auto body=at(node(fn).a);
@@ -29900,15 +29900,64 @@ final class Bindings{
 				default:enforce(false,"missing draw of a recursion"); assert(0);
 			}
 		}
+		// Whether a part of a draw composes into results that are reals.
+		bool realComposition(uint id) @safe{
+			auto q=nodes[id];
+			switch(q.op){
+				case BoundOp.distributionAdd:return realComposition(q.a)||realComposition(q.b);
+				case BoundOp.distributionScale:return realComposition(q.b);
+				case BoundOp.conditional:return realComposition(q.b)||realComposition(q.c);
+				case BoundOp.distributionBind:
+					return pool.view(types[nodes[q.b].type]).fields[1]==pool.distribution(scalarType(Sort.real_))||
+						realComposition(q.a)||realComposition(nodes[q.b].a);
+				default:return false;
+			}
+		}
+		// A proof that a part of the body of a draw reads as its draw at x and
+		// at approximations g whose values hg are finite combinations of point
+		// masses, in the environment of the body and in that of the draw.
+		string drawEquation(uint id,uint depth_,string env,string drawEnv,string g="g",string hg="hg") @safe{
+			if(!realComposition(id)) return "rfl";
+			auto q=nodes[id];
+			string at_(uint c,string e,string d) @safe{ return drawEquation(c,depth_,e,d,g,hg); }
+			switch(q.op){
+				case BoundOp.distributionAdd:return "(congrArg₂ Distribution.addValue "~at_(q.a,env,drawEnv)~" "~at_(q.b,env,drawEnv)~")";
+				case BoundOp.distributionScale:return "(congrArg (Distribution.scaleValue ("~name(q.a)~".eval ξ "~env~")) "~at_(q.b,env,drawEnv)~")";
+				case BoundOp.conditional:return "(Binding.conditional_congr rfl "~at_(q.b,env,drawEnv)~" "~at_(q.c,env,drawEnv)~")";
+				case BoundOp.distributionBind:{
+					auto point_=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(depth_);
+					string cons(string e) @safe{ return "(Binding.Env.cons (a := "~leanType(point_)~") (some "~v~") "~e~")"; }
+					auto source=at_(q.a,env,drawEnv),kernel=drawEquation(nodes[q.b].a,depth_+1,cons(env),cons(drawEnv),g,hg);
+					if(kernel!="rfl") kernel="(congrArg some (funext (fun ("~v~" : ("~leanType(point_)~" : Binding.Ty).denote) => "~kernel~")))";
+					bool reals=pool.view(types[nodes[q.b].type]).fields[1]==pool.distribution(scalarType(Sort.real_));
+					auto step=source=="rfl"&&kernel=="rfl"?"rfl":"(congrArg₂ "~valueOperation(q)~" "~source~" "~kernel~")";
+					// The source, as a draw, has finitely many points.
+					auto atoms="(Recursion.realBindValue_atoms (Recursion.atoms_eval "~g~" "~hg~" x "~drawTerm(q.a,depth_,drawEnv)~") _)";
+					return reals?(step=="rfl"?atoms:"("~step~".trans "~atoms~")"):step;
+				}
+				default:enforce(false,"missing draw of a recursion"); assert(0);
+			}
+		}
+		// The environment of the body of the draw of a recursion: its argument x
+		// and the recursion, which only its calls read.
+		string drawEnvironment(uint i){
+			auto n=nodes[i],v=pool.view(types[n.type]);
+			auto a="("~leanType(v.fields[0])~" : Binding.Ty).denote",b="("~leanType(v.fields[1])~" : Binding.Ty).denote";
+			return "(Binding.Env.cons (a := "~leanType(v.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(types[n.type])~") (some (fun (_ : "~a~") => (none : Option "~b~"))) ρ))";
+		}
 		string drawDeclarations(uint i){
 			auto n=nodes[i],v=pool.view(types[n.type]);
 			auto a="("~leanType(v.fields[0])~" : Binding.Ty).denote",b="("~leanType(v.fields[1])~" : Binding.Ty).denote";
 			auto e="("~leanType(pool.view(v.fields[1]).fields[0])~" : Binding.Ty).denote";
-			auto env="(Binding.Env.cons (a := "~leanType(v.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(types[n.type])~") (some (fun (_ : "~a~") => (none : Option "~b~"))) ρ))";
+			auto env=drawEnvironment(i);
 			auto id=to!string(i),args=dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(n.context)~")";
-			return "noncomputable def draw"~id~args~" : Recursion.Draw "~a~" "~e~" "~e~" := "~drawTerm(nodes[n.a].a,0,env)~"\n"~
-				"theorem drawBody"~id~args~" (g : "~a~" → Option "~b~") : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
-				" = some (fun x => (draw"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => rfl))\n";
+			// Its body reads as the draw at approximations whose values are finite
+			// combinations of point masses: so does a composition whose results
+			// are reals, which reads the real line through its charts.
+			auto body=nodes[n.a].a,bodyEnv="(Binding.Env.cons (a := "~leanType(v.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(types[n.type])~") (some g) ρ))";
+			return "noncomputable def draw"~id~args~" : Recursion.Draw "~a~" "~e~" "~e~" := "~drawTerm(body,0,env)~"\n"~
+				"theorem drawBody"~id~args~" (g : "~a~" → Option "~b~") (hg : ∀ y, Recursion.AtomsValue (g y)) : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
+				" = some (fun x => (draw"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => "~drawEquation(body,0,bodyEnv,env)~"))\n";
 		}
 		auto unrolled=new bool[nodes.length],firstStep=new bool[nodes.length],rankedStep=new bool[nodes.length],returnAt=new bool[nodes.length];
 		auto drawStep=new bool[nodes.length];
@@ -33989,8 +34038,9 @@ final class Bindings{
 						case Sort.natural:point_="(0 : ℕ)"; break;
 						case Sort.integer:point_="(0 : ℤ)"; break;
 						case Sort.rational:point_="(0 : ℚ)"; break;
-						case Sort.real_:point_="(0 : ℝ)"; break;
-						case Sort.complex:point_="(0 : ℂ)"; break;
+						// As the literal of the point masses reads.
+						case Sort.real_:point_="((0 : ℤ) : ℝ)"; break;
+						case Sort.complex:point_="(((0 : ℤ) : ℂ) + ((0 : ℤ) : ℂ) * Complex.I)"; break;
 						default:enforce(false,"missing point of a draw");
 					}
 					string uniform(uint id,string[] points,TypeId[] pointTypes){
@@ -34012,8 +34062,23 @@ final class Bindings{
 								// The kernel in its environment: the points of the kernels
 								// around it, the argument and the point masses with masses m.
 								auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~fnTy~") (some (Recursion.sections "~point_~" m)) ρ))";
-								foreach(j,w;points) env="(Binding.Env.cons (a := "~leanType(pointTypes[j])~") (some "~w~") "~env~")";
-								auto fact="(fun m x u w => congrFun (Option.some.inj (congrFun (Option.some.inj ("~sound(first,env)~".trans "~sound(second,env)~".symm)) u)) w)";
+								auto drawEnv=drawEnvironment(recursion);
+								foreach(j,w;points){
+									env="(Binding.Env.cons (a := "~leanType(pointTypes[j])~") (some "~w~") "~env~")";
+									drawEnv="(Binding.Env.cons (a := "~leanType(pointTypes[j])~") (some "~w~") "~drawEnv~")";
+								}
+								auto masses="congrFun (Option.some.inj (congrFun (Option.some.inj ("~sound(first,env)~".trans "~sound(second,env)~".symm)) u)) w";
+								// A kernel whose compositions have real results reads them
+								// through the charts of the real line: at the point masses
+								// they are its compositions.
+								if(realComposition(nodes[q.b].a)){
+									string bridge(string a){
+										auto pointed(string e){ return "(Binding.Env.cons (a := "~leanType(point)~") (some "~a~") "~e~")"; }
+										return drawEquation(nodes[q.b].a,cast(uint)points.length+1,pointed(env),pointed(drawEnv),"(Recursion.sections "~point_~" m)","(Recursion.sections_atoms "~point_~" m)");
+									}
+									masses="Recursion.mass_congr "~bridge("u")~" "~bridge("w")~" ("~masses~")";
+								}
+								auto fact="(fun m x u w => "~masses~")";
 								return "(Recursion.Draw.uniform_bind "~uniform(q.a,points,pointTypes)~" "~kernel~" "~fact~")";
 							}
 							default:enforce(false,"missing draw of a recursion"); assert(0);
@@ -34046,6 +34111,7 @@ final class Bindings{
 					switch(sort){
 						case Sort.natural:p0="(0 : ℕ)"; p1="(1 : ℕ)"; hw="Recursion.weight_natural"; hp0="Recursion.weight_natural_zero"; hp1="Recursion.weight_natural_one"; break;
 						case Sort.integer:p0="(0 : ℤ)"; p1="(1 : ℤ)"; hw="Recursion.weight_integer"; hp0="Recursion.weight_integer_zero"; hp1="Recursion.weight_integer_one"; break;
+						case Sort.real_:p0="((0 : ℤ) : ℝ)"; p1="((1 : ℤ) : ℝ)"; hw="(fun x => ⟨x, rfl⟩)"; hp0="(congrArg some Int.cast_zero)"; hp1="(congrArg some Int.cast_one)"; break;
 						default:enforce(false,"missing point of a draw");
 					}
 					// The value of a test at its chain of functions: P, x, the points of
@@ -34056,17 +34122,17 @@ final class Bindings{
 					}
 					// Two tests with one normal form agree.
 					string agree(uint first,uint second){ return "("~sound(first)~".trans "~sound(second)~".symm)"; }
-					string affine(uint id,string[] points){
+					string affine(uint id,string[] points,string[] pointTypes){
 						auto q=nodes[id];
 						switch(q.op){
 							case BoundOp.distributionDirac,BoundOp.bottom:return "trivial";
 							case BoundOp.apply:return "rfl";
-							case BoundOp.distributionAdd:return "(Recursion.Draw.affine_add "~affine(q.a,points)~" "~affine(q.b,points)~")";
-							case BoundOp.distributionScale:return "(Recursion.Draw.affine_scale "~affine(q.b,points)~")";
-							case BoundOp.conditional:return "(Recursion.Draw.affine_branch "~affine(q.b,points)~" "~affine(q.c,points)~")";
+							case BoundOp.distributionAdd:return "(Recursion.Draw.affine_add "~affine(q.a,points,pointTypes)~" "~affine(q.b,points,pointTypes)~")";
+							case BoundOp.distributionScale:return "(Recursion.Draw.affine_scale "~affine(q.b,points,pointTypes)~")";
+							case BoundOp.conditional:return "(Recursion.Draw.affine_branch "~affine(q.b,points,pointTypes)~" "~affine(q.c,points,pointTypes)~")";
 							case BoundOp.distributionBind:{
 								auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
-								auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~affine(nodes[q.b].a,points~v)~")";
+								auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~affine(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
 								// A source that reads no call is the same at every recursion.
 								if(!depends(at(q.a),1+cast(uint)points.length))
 									return "(Recursion.Draw.affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
@@ -34074,8 +34140,26 @@ final class Bindings{
 								for(size_t j=3;j+4<reading.length;j+=5) if(reading[j]==q.b) found=j;
 								enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 								auto t=reading[found+1..found+5];
-								auto hm="(fun P x a b => "~at_(agree(t[0],t[1]),["P","x"]~points~["a","b"])~")";
-								auto ha="(fun P x a => "~at_(agree(t[2],t[3]),["P","x"]~points~["a"])~")";
+								auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
+								// A kernel whose compositions have real results reads them
+								// through the charts of the real line: at two point masses
+								// they are its compositions.
+								if(realComposition(nodes[q.b].a)){
+									auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(types[nodes[recursion].type])~") (some (Recursion.pairs "~p0~" "~p1~" P)) ρ))";
+									auto drawEnv=drawEnvironment(recursion);
+									foreach(j,w;points){
+										env="(Binding.Env.cons (a := "~pointTypes[j]~") (some "~w~") "~env~")";
+										drawEnv="(Binding.Env.cons (a := "~pointTypes[j]~") (some "~w~") "~drawEnv~")";
+									}
+									string bridge(string a){
+										auto pointed(string e){ return "(Binding.Env.cons (a := "~leanType(point)~") (some "~a~") "~e~")"; }
+										return drawEquation(nodes[q.b].a,cast(uint)points.length+1,pointed(env),pointed(drawEnv),"(Recursion.pairs "~p0~" "~p1~" P)","(Recursion.pairs_atoms "~p0~" "~p1~" P)");
+									}
+									masses="(Recursion.mass_congr "~bridge("a")~" "~bridge("b")~" "~masses~")";
+									moments="(Recursion.affine_congr "~bridge("a")~" "~bridge(p0)~" "~bridge(p1)~" "~moments~")";
+								}
+								auto hm="(fun P x a b => "~masses~")";
+								auto ha="(fun P x a => "~moments~")";
 								return "(Recursion.Draw.affine_bind_call "~hw~" "~hp0~" "~hp1~" "~kernel~" "~hm~" "~ha~")";
 							}
 							default:enforce(false,"missing draw of a recursion"); assert(0);
@@ -34088,7 +34172,7 @@ final class Bindings{
 						"("~sound(reading[0])~".trans ("~sameRowsProof(x,y)~".trans "~sound(reading[1])~".symm))";
 					auto weight="(fun v => "~name(nodes[weighted.a].a)~".eval ξ (Binding.Env.cons (a := "~leanType(element)~") (some v) ρ))";
 					proof=".ofEq (fun ξ ρ => Recursion.fixed_draw_moment (draw"~rec~") _ (drawBody"~rec~") "~weight~" "~hw~" "~p0~" "~p1~" "~hp0~" "~hp1~" "~
-						affine(nodes[nodes[recursion].a].a,[])~" (fun E x => "~
+						affine(nodes[nodes[recursion].a].a,[],[])~" (fun E x => "~
 						name(body)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(momentType)~") (some E) ρ))) "~
 						rows~" ("~name(callNode.b)~".eval ξ ρ))";
 					break;

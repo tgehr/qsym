@@ -225,6 +225,15 @@ theorem Draw.affine_bind_call {w : β → Option ℝ} {p0 p1 : β} {u : δ → O
     cases momentValue u ((k p1).eval (pairs p0 p1 P) x) <;> cases w a <;>
     simp [Value.add, Value.mul] <;> ring
 
+/-- Moments affine in a weight are so on equal presentations. -/
+theorem affine_congr {u : δ → Option ℝ} {A A' B B' C C' : Option (D δ)} {r : Option ℝ}
+    (ha : A = A') (hb : B = B') (hc : C = C')
+    (h : momentValue u A = Value.add (momentValue u B) (Value.mul r (Value.add (momentValue u C)
+      (Value.mul (some ((-1 : ℤ) : ℝ)) (momentValue u B))))) :
+    momentValue u A' = Value.add (momentValue u B') (Value.mul r (Value.add (momentValue u C')
+      (Value.mul (some ((-1 : ℤ) : ℝ)) (momentValue u B')))) := by
+  subst ha hb hc; exact h
+
 /-- Where its compositions read the recursion through masses and moments, the
 mass and the moment of a draw read the results of the calls through their
 masses and moments only. -/
@@ -358,7 +367,7 @@ unfolding at two point masses with the masses of the recursion and given
 moments. Its approximations stay below the moments of the recursion, as the
 unfolding keeps values, and reach the moments of its approximations. -/
 theorem fixed_draw_moment (p : Draw α β β) (F : (α → Option (D β)) → Option (α → Option (D β)))
-    (hF : ∀ g, F g = some (fun x => p.eval g x)) (w : β → Option ℝ) (hw : ∀ x, ∃ r, w x = some r)
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x)) (w : β → Option ℝ) (hw : ∀ x, ∃ r, w x = some r)
     (p0 p1 : β) (hp0 : w p0 = some 0) (hp1 : w p1 = some 1) (hA : p.Affine w p0 p1 w)
     (R : (α → Option ℝ) → α → Option ℝ)
     (hR : (some fun E => some fun x => momentValue w ((F (pairs p0 p1 (fun y =>
@@ -369,10 +378,7 @@ theorem fixed_draw_moment (p : Draw α β β) (F : (α → Option (D β)) → Op
     momentValue w ((fixedValue (some F)).bind (fun H => a.bind H)) =
       (fixedValue (some fun E => some (R E))).bind (fun H => a.bind H) := by
   classical
-  have hstep : ∀ n, iterate F (n+1) = fun x => p.eval (iterate F n) x := by
-    intro n; funext x
-    show (F (iterate F n)).bind (fun k => k x) = _
-    rw [hF]; rfl
+  have hstep : ∀ n, iterate F (n+1) = fun x => p.eval (iterate F n) x := draw_step p F hF
   have hatoms : ∀ n y, AtomsValue (iterate F n y) := fun n => (draw_iterates p F hF n).1
   have hmono : ∀ n m, n ≤ m → Below (iterate F n) (iterate F m) := fun n m hnm y e he =>
     draw_keeps p F hF y n m e hnm he
@@ -398,7 +404,7 @@ theorem fixed_draw_moment (p : Draw α β β) (F : (α → Option (D β)) → Op
     have h := draw_unfold p F hF
     have h' : some H = some (fun x => p.eval H x) := by
       show fixedValue (some F) = _
-      rw [h]; show F H = _; rw [hF]
+      rw [h]; show F H = _; rw [hF _ hHatoms]
     intro x
     exact congrFun (Option.some.inj h') x
   -- The masses of the recursion, and the pairs of them with given moments.
@@ -409,7 +415,7 @@ theorem fixed_draw_moment (p : Draw α β β) (F : (α → Option (D β)) → Op
     have h' := congrFun (Option.some.inj (congrFun (Option.some.inj hR.symm) E)) x
     rw [h']
     show momentValue w ((F (pairs p0 p1 (Q E))).bind (fun k => k x)) = _
-    rw [hF]; rfl
+    rw [hF _ (pairs_atoms p0 p1 _)]; rfl
   -- The observations of the limit are the pairs of its moments.
   have hobs : ∀ y, observe w (H y) = Q (fun y => momentValue w (H y)) y := fun _ => rfl
   have hHm : ∀ y, massValue (pairs p0 p1 (fun y => observe w (H y)) y) = massValue (H y) := fun y => by

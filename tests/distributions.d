@@ -4257,6 +4257,11 @@ private Case[] cases(){
 	Case("RandomUnfoldTwoCallsAt","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(5))","ℝ","1"),
 	Case("RandomUnfoldTwoCallsValue","(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)","Distribution(ℕ)","Λ(x:ℕ). (scaleD((1/2:ℝ),Λ(x:ℕ). 1/2·δ(2)[x]+1/2·δ(1)[x]))[x]+(scaleD((1/2:ℝ),Λ(x:ℕ). 1/2·δ(2)[x]+1/2·δ(1)[x]))[x]"),
 	Case("RandomUnfoldTwoCallsWeight","massD(weightD(λ(x:ℕ).[x=2],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)))","ℝ","1/2"),
+	// Draws with real results read their compositions through the charts of
+	// the real line, which are the compositions on finite combinations of
+	// point masses.
+	Case("RandomDrawReal","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((1:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD(f(n sub 2),λ(b:ℝ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomUnfoldRealAt","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((1:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD(f(n sub 2),λ(b:ℝ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)))","ℝ","2"),
 	// A recursion on masses that the solvers do not read is kept.
 	Case("RandomUnsolvedDraw","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).scaleD(1/2,δ(a+b)))))(n))","ℕ→ℝ","λ(n:ℕ). ∫(x:ℕ). ((μ(f:ℕ→Distribution(ℕ)). λ(n1:ℕ). Λ(x:ℕ). if n1≤1 then δ(n1)[x] else (∫(a:ℕ). ((∫(b:ℕ). (1/2·δ(a+b)[x])·((f(n1 sub 2))[b])))·((f(n1 sub 1))[a])))(n))[x]"),
 	// Moments: the integral of the points of a randomized recursion against
@@ -4268,6 +4273,9 @@ private Case[] cases(){
 	Case("RandomMomentDoubling","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((3/2)^n:ℝ)"),
 	Case("RandomMomentAffine","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(2) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/4,δ(3*v)),scaleD(3/4,δ(v+5)))))(n)))","ℕ→ℝ","λ(n:ℕ). (19/2·(3/2)^n-15/2:ℝ)"),
 	Case("RandomMomentInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(1/3,δ(v+1)),scaleD(2/3,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/3·n:ℝ)"),
+	Case("RandomMomentReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (0:ℝ)"),
+	Case("RandomMomentRealDrift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((1:ℝ)) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/4,δ(2*v)),scaleD(3/4,δ(v+1/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). (5/2·(5/4)^n-3/2:ℝ)"),
+	Case("RandomMomentRealChoice","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(v:ℝ).bindD(addD(scaleD(1/2,δ((0:ℝ))),scaleD(1/2,δ((1:ℝ)))),λ(c:ℝ).δ(v+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
 	// A random choice of a call, and a random step after a call.
 	Case("RandomMomentBranchCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).if c=0 then f(n sub 1) else f(n sub 2)))(n)))","ℕ→ℝ","λ(n:ℕ). (-2/3·(-1/2)^n+2/3:ℝ)"),
 	Case("RandomMomentChoiceThenCall","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
