@@ -1,6 +1,7 @@
 import QSym.Recursion
 import QSym.Distribution
 import QSym.Binding
+import QSym.DistributionAtomicKernel
 
 /-! A recursion whose result at each argument is a point mass at the result of a
 recursion on values: its values are the point masses at the values of the
@@ -22,6 +23,64 @@ theorem fixed_dirac (F : (α → Option (D β)) → Option (α → Option (D β)
     fun k => congrFun (Option.some.inj h) k
   rw [fixed_map Presentation.dirac (fun _ _ e => Presentation.dirac.inj e) F _ hk]
   cases fixedValue (some fun k => some (E k)) <;> rfl
+
+/-- A recursive kernel whose results are point masses wherever its calls are,
+whose recursion on values is defined everywhere: its least fixed point is
+reached everywhere, and no limit of the kernel is consulted. -/
+theorem function_dirac (F : (α → Option (D β)) → Option (α → Option (D β)))
+    (E : (α → Option β) → α → Option β)
+    (h : (some fun k => F (fun m => diracValue (k m)) : Option ((α → Option β) → Option (α → Option (D β)))) =
+      some fun k => some fun x => diracValue (E k x))
+    (hd : ((fixedValue (some fun k => some (E k))).bind fun H => some fun x => Binding.definedValue (H x)) =
+      some fun _ => some true) :
+    Distribution.Atomic.functionValue (some F) =
+      (fixedValue (some fun k => some (E k))).bind (fun H => some fun x => diracValue (H x)) := by
+  have hk : ∀ k : α → Option β, F (fun x => (k x).map Presentation.dirac) =
+      (some (E k)).map (fun H x => (H x).map Presentation.dirac) :=
+    fun k => congrFun (Option.some.inj h) k
+  have hF := fixed_map Presentation.dirac (fun _ _ e => Presentation.dirac.inj e) F _ hk
+  obtain ⟨Hg, hG⟩ : ∃ Hg, fixedValue (some fun k => some (E k)) = some Hg := ⟨_, rfl⟩
+  rw [hG] at hd hF ⊢
+  have total (x : α) : ∃ v, Hg x = some v := by
+    have hx := congrFun (Option.some.inj hd) x
+    cases hv : Hg x with
+    | none => rw [hv] at hx; exact (Bool.false_ne_true (Option.some.inj hx)).elim
+    | some v => exact ⟨v, rfl⟩
+  simp only [Distribution.Atomic.functionValue, Option.some_bind, hF, Option.map_some']
+  refine congrArg some (funext fun x => ?_)
+  obtain ⟨v, hv⟩ := total x
+  simp only [hv]
+  rfl
+
+/-- A recursive kernel whose results are point masses wherever its calls are:
+at an argument where the recursion on values is defined, its least fixed point
+is reached, and no limit of the kernel is consulted. -/
+theorem function_dirac_at (F : (α → Option (D β)) → Option (α → Option (D β)))
+    (E : (α → Option β) → α → Option β)
+    (h : (some fun k => F (fun m => diracValue (k m)) : Option ((α → Option β) → Option (α → Option (D β)))) =
+      some fun k => some fun x => diracValue (E k x))
+    (x : Option α)
+    (hd : Binding.definedValue ((fixedValue (some fun k => some (E k))).bind fun H => x.bind H) = some true) :
+    (Distribution.Atomic.functionValue (some F)).bind (fun K => x.bind K) =
+      diracValue ((fixedValue (some fun k => some (E k))).bind fun H => x.bind H) := by
+  have hk : ∀ k : α → Option β, F (fun x => (k x).map Presentation.dirac) =
+      (some (E k)).map (fun H x => (H x).map Presentation.dirac) :=
+    fun k => congrFun (Option.some.inj h) k
+  have hF := fixed_map Presentation.dirac (fun _ _ e => Presentation.dirac.inj e) F _ hk
+  obtain ⟨Hg, hG⟩ : ∃ Hg, fixedValue (some fun k => some (E k)) = some Hg := ⟨_, rfl⟩
+  rw [hG] at hd hF ⊢
+  cases x with
+  | none => exact (Bool.false_ne_true (Option.some.inj (show some false = some true from hd))).elim
+  | some y =>
+    cases hy : Hg y with
+    | none =>
+      simp only [Binding.definedValue, Option.some_bind, hy, Option.isSome_none] at hd
+      exact absurd (Option.some.inj hd) Bool.false_ne_true
+    | some v =>
+      show (Distribution.Atomic.functionValue (some F)).bind (fun K => K y) = diracValue (Hg y)
+      rw [hy]
+      simp only [Distribution.Atomic.functionValue, Option.some_bind, hF, Option.map_some', hy]
+      rfl
 
 /-- A call of the point masses at the values of a function. -/
 theorem app_dirac {γ : Type} (x : Option γ) (g : Option (γ → Option β)) :
