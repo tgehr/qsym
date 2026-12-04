@@ -1978,6 +1978,16 @@ private Case[] cases(){
 	Case("VertexSum","∫dx [0≤x]*(exp(-x^2)+exp(-x))*λ[x]","ℝ","1/2·sqrt(π)+1"),
 	Case("VertexDomain","∫dx [0≤x]*exp(-x^2)/a*λ[x]","ℝ","guard(a≠0,a⁻¹·(1/2)·sqrt(π))"),
 	Case("VertexNormal","∫dx [0≤x]*exp(-x^2)/sqrt(π)*2*λ[x]","ℝ","1"),
+	Case("GrowthInterval","∫dx [0≤x≤1]*exp(x^2)*λ[x]","ℝ","1/2·sqrt(π)·erfi(1)"),
+	Case("GrowthCurvature","∫dx [0≤x]*[x≤1]*exp(2*x^2)*λ[x]","ℝ","1/2·sqrt(1/2·π)·erfi(sqrt(2))"),
+	Case("GrowthSymbolicBounds","∫dx [a≤x≤b]*exp(x^2/2)*λ[x]","ℝ","[a≤b]·(-1/2·sqrt(2·π)·erfi(a·(1/2)·sqrt(2))+1/2·sqrt(2·π)·erfi(b·(1/2)·sqrt(2)))"),
+	Case("GrowthPolynomial","∫dx [0≤x≤1]*x^2*exp(x^2)*λ[x]","ℝ","-1/4·sqrt(π)·erfi(1)+1/2·e"),
+	Case("GrowthCubic","∫dx [0≤x≤2]*(x^3+1)*exp((x-1)^2)*λ[x]","ℝ","-1/4·sqrt(π)·erfi(-1)+1/4·sqrt(π)·erfi(1)+3·e"),
+	Case("GrowthScaled","∫dx [0≤x≤1]*c*exp(x^2+x)*λ[x]","ℝ","c·(-1/2·sqrt(π)·exp(-1/4)·erfi(1/2)+1/2·sqrt(π)·exp(-1/4)·erfi(3/2))"),
+	Case("GrowthGuarded","∫dx [c≤d]*[0≤x≤1]*exp(x^2)*λ[x]","ℝ","[c≤d]·(1/2·sqrt(π)·erfi(1))"),
+	Case("GrowthFunction","λ(t:ℝ).∫dx [0≤x]*[x≤t]*exp(x^2)*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(1/2·sqrt(π)·erfi(t))"),
+	Case("GrowthAbove","∫dx [0≤x]*exp(x^2)*λ[x]","ℝ"),
+	Case("GrowthBelow","∫dx [x≤1]*exp(x^2)*λ[x]","ℝ"),
 	Case("ErfInterval","∫dx [0≤x≤1]*exp(-x^2)*λ[x]","ℝ","1/2·sqrt(π)·erf(1)"),
 	Case("ErfAbove","∫dx [1≤x]*exp(-x^2)*λ[x]","ℝ","1/2·sqrt(π)·erfc(1)"),
 	Case("ErfBelow","∫dx [x≤1]*exp(-x^2)*λ[x]","ℝ","1/2·sqrt(π)·erfc(-1)"),
@@ -1998,7 +2008,6 @@ private Case[] cases(){
 	Case("ErfStrict","∫dx [0<x]*[x<1]*exp(-x^2)*λ[x]","ℝ","1/2·sqrt(π)·erf(1)"),
 	Case("ErfNested","λ(t:ℝ).∫dx [0≤x]*[x≤t]*exp(-x^2)*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(1/2·sqrt(π)·erf(t))"),
 	Case("ErfGuarded","∫dx [c≤d]*[1≤x]*exp(-x^2)*λ[x]","ℝ","[c≤d]·(1/2·sqrt(π)·erfc(1))"),
-	Case("ErfGrowing","∫dx [0≤x≤1]*exp(x^2)*λ[x]","ℝ"),
 	Case("ErfQuartic","∫dx [0≤x≤1]*exp(-x^4)*λ[x]","ℝ"),
 	Case("ErfSymbolicMean","∫dx [0≤x≤1]*exp(-(x-m)^2)*λ[x]","ℝ","1/2·sqrt(π)·erf(-m+1)-1/2·sqrt(π)·erf(-m)"),
 	Case("ErfSymbolicCdf","∫dx [x≤t]*exp(-(x-m)^2/2)/sqrt(2*π)*λ[x]","ℝ","1/2·erfc((-t+m)·(1/2)·sqrt(2))"),
@@ -9359,11 +9368,12 @@ private void run(string directory){
 		// exponent may be terms that do not mention the axis: the exponent is
 		// then a quadratic by its structure, the vertex a multiple of the
 		// linear coefficient, and a coefficient that is undefined leaves the
-		// observation undefined. A curvature that is not negative or a term,
-		// another exponent and a polynomial of too high a degree in front of
-		// such coefficients keep their integral.
+		// observation undefined. A curvature that is a term, another exponent
+		// and a polynomial of too high a degree in front of such coefficients
+		// keep their integral. A curvature that is positive is among the
+		// `Growth…` cases.
 		if(c.name.indexOf("Erf")==0){
-			bool retained=c.name=="ErfGrowing"||c.name=="ErfQuartic"||c.name=="ErfSymbolicCurvature"||c.name=="ErfSymbolicDegree";
+			bool retained=c.name=="ErfQuartic"||c.name=="ErfSymbolicCurvature"||c.name=="ErfSymbolicDegree";
 			bool symbolic=c.name.indexOf("ErfSymbolic")==0&&c.name!="ErfSymbolicBounds"&&!retained;
 			// Under a polynomial the rest of the antiderivative stands beside
 			// the error function: a polynomial in the bound and in the linear
@@ -9393,6 +9403,23 @@ private void run(string directory){
 			if(c.name=="ErfOffset") enforce(certificate.indexOf("Limit.EventualScaled.exp_curve")>=0,c.name~" offset");
 			if(c.name=="ErfDomain") enforce(certificate.indexOf("IntervalTerms.guard")>=0,c.name~" domain");
 			if(c.name=="ErfGuarded") enforce(certificate.indexOf("Distribution.DensityProgram.mass_guard")>=0,c.name~" guard free of the axis");
+		}
+		// Between two bounds, a polynomial times the exponential of a quadratic
+		// that grows. It is integrable there and beyond no bound, and its
+		// antiderivative has `erfi`, the error function at an imaginary
+		// argument, whose derivative is `2/√π·exp(x²)`: the polynomial is a
+		// constant up to a derivative as for a quadratic that descends, and
+		// the exponential is `exp(γ)·exp((√c₂·(x-w))²)` around the vertex `w`,
+		// with the curvature itself under the root. sym has no such function
+		// and answers with its own at an imaginary argument. Beyond a single
+		// bound the integral stays.
+		if(c.name.indexOf("Growth")==0){
+			bool retained=c.name=="GrowthAbove"||c.name=="GrowthBelow",scaled=c.name=="GrowthScaled";
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((text.indexOf("erfi(")>=0)!=retained,c.name~": "~text);
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_interval")>=0)!=retained,c.name~" certificate");
+			enforce((certificate.indexOf("Distribution.StepSource.IntervalTerms."~(scaled?"scaledErfi ":"erfi "))>=0)!=retained,c.name~" antiderivative");
+			if(c.name=="GrowthGuarded") enforce(certificate.indexOf("Distribution.DensityProgram.mass_guard")>=0,c.name~" guard free of the axis");
 		}
 		// Beyond a single bound, a constant times the exponential of a
 		// quadratic whose curvature is a term that does not mention the axis

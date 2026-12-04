@@ -149,6 +149,9 @@ private struct IntervalTerm{
 	// terms: `point` is `1/(2·c₂)`, and `offset` the factor of the linear
 	// coefficient in the argument.
 	bool erf,symbolic; Rational offset; uint sigma=uint.max,offsetLiteral=uint.max,unit=uint.max;
+	// With `growing` the curvature is positive: between two bounds the
+	// antiderivative has `erfi`, with the curvature itself under the root.
+	bool growing;
 	// A polynomial times the exponential of a linear exponent whose rate is
 	// a term, beyond a single bound: the literal of zero that the rate is
 	// compared with. The rows of `bell` are those of the antiderivative in
@@ -14496,13 +14499,17 @@ final class Bindings{
 				auto E=exponent.dup;
 				while(E.length&&E[$-1].zero) E.length=E.length-1;
 				while(p.length&&p[$-1].zero) p.length=p.length-1;
-				if(E.length!=3||!(E[2]<Rational(0))||!p.length) return false;
+				if(E.length!=3||!p.length) return false;
+				// A quadratic that grows is integrable between two bounds only,
+				// and there the antiderivative has `erfi` around the vertex.
+				r.growing=Rational(0)<E[2];
+				if(r.growing&&d.half) return false;
 				GaussianData g; g.c0=E[0]; g.c1=E[1]; g.c2=E[2];
 				auto R=new Rational[](p.length-1);
 				Rational at_(size_t i){ return i<R.length?R[i]:Rational(0); }
 				foreach_reverse(j;1..p.length) R[j-1]=(p[j]-Rational(cast(long)j+1)*at_(j+1)-g.c1*at_(j))/(Rational(2)*g.c2);
 				g.constant=p[0]-at_(1)-g.c1*at_(0); g.primitive=R.length?R:[Rational(0)];
-				g.vertex=g.c0-g.c1*g.c1/(Rational(4)*g.c2); g.width=Rational(-1)/g.c2;
+				g.vertex=g.c0-g.c1*g.c1/(Rational(4)*g.c2); g.width=Rational(r.growing?1:-1)/g.c2;
 				r.point=Rational(0)-g.c1/(Rational(2)*g.c2); r.half=g.constant/Rational(2); r.offset=d.below?r.point:Rational(0)-r.point;
 				foreach(c;R~[g.constant,g.vertex,g.width,r.half,r.point]) if(c.words>128) return false;
 				r.bell=g; r.erf=true; return true;
@@ -15005,13 +15012,13 @@ final class Bindings{
 				auto g=r.bell,x=variable(inner,0);
 				auto rest=primitive(mulOp,[horner(g.primitive),apply1(Builtin.expR,horner([g.c0,g.c1,g.c2]))]); r.primitive=rest.id;
 				auto half=scalar(inner,arena.real_(r.half)),peak=scalar(inner,arena.real_(g.vertex)),width=scalar(inner,arena.real_(g.width));
-				auto circle=scalar(inner,arena.call(Builtin.pi,[])),sigma=scalar(inner,arena.real_(Rational(0)-g.c2));
+				auto circle=scalar(inner,arena.call(Builtin.pi,[])),sigma=scalar(inner,arena.real_(r.growing?g.c2:Rational(0)-g.c2));
 				auto offset=scalar(inner,arena.real_(r.offset)),unit=scalar(inner,arena.real_(Rational(-1)));
 				r.bell.factor=half.id; r.bell.exponent=peak.id; r.bell.scale=width.id; r.bell.circle=circle.id;
 				r.sigma=sigma.id; r.offsetLiteral=offset.id; r.unit=unit.id;
 				auto constant=primitive(mulOp,[half,primitive(mulOp,[apply1(Builtin.expR,peak),apply1(Builtin.sqrtR,primitive(mulOp,[circle,width]))])]);
 				auto argument=d.below?primitive(addOp,[offset,primitive(mulOp,[unit,x])]):primitive(addOp,[x,offset]);
-				auto tail=primitive(mulOp,[constant,apply1(d.half?Builtin.erfcR:Builtin.erfR,primitive(mulOp,[apply1(Builtin.sqrtR,sigma),argument]))]);
+				auto tail=primitive(mulOp,[constant,apply1(r.growing?Builtin.erfiR:d.half?Builtin.erfcR:Builtin.erfR,primitive(mulOp,[apply1(Builtin.sqrtR,sigma),argument]))]);
 				if(d.half&&!d.below) tail=primitive(mulOp,[unit,tail]);
 				auto primitive_=primitive(addOp,[rest,tail]);
 				auto result=d.below?evaluate(primitive_,upper):d.half?primitive(mulOp,[minusOne,evaluate(primitive_,lower)]):
@@ -24858,6 +24865,11 @@ final class Bindings{
 					string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
 					string list="[";foreach(i,c;g.primitive)list~=(i?", ":"")~cert.q(c);list~="]";
 					auto rest="(GR := fun o : Option ℝ => "~name(r.primitive)~".eval ξ (Binding.Env.cons (a := .scalar .real) o ρ))";
+					// With a curvature that is positive the checks are those of
+					// `erfi`, which has the curvature itself under the root.
+					if(r.growing) return "("~termsName~"."~(scaled?"scaledErfi ":"erfi ")~rest~" (R := "~list~") "~cert.q(g.constant)~" "~cert.q(g.c0)~" "~cert.q(g.c1)~" "~cert.q(g.c2)~" "~
+						cert.q(g.vertex)~" "~cert.q(g.width)~" "~cert.q(r.point)~" "~cert.q(r.half)~" "~cert.q(r.offset)~" "~hv~" "~hG~" rfl "~
+						literal(g.factor,r.half)~" "~literal(g.exponent,g.vertex)~" "~literal(g.scale,g.width)~" rfl "~literal(r.sigma,g.c2)~" "~literal(r.offsetLiteral,r.offset)~")";
 					return "("~termsName~"."~(scaled?"scaledErf ":"erf ")~rest~" (R := "~list~") "~cert.q(g.constant)~" "~cert.q(g.c0)~" "~cert.q(g.c1)~" "~cert.q(g.c2)~" "~
 						cert.q(g.vertex)~" "~cert.q(g.width)~" "~cert.q(r.point)~" "~cert.q(r.half)~" "~cert.q(Rational(0)-g.c2)~" "~cert.q(r.offset)~" "~hv~" "~hG~(d.half?" rfl":"")~" rfl "~
 						(d.half?literal(r.unit,Rational(-1))~" ":"")~literal(g.factor,r.half)~" "~literal(g.exponent,g.vertex)~" "~literal(g.scale,g.width)~" rfl "~

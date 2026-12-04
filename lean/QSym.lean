@@ -38,6 +38,7 @@ import QSym.DistributionGaussianInterval
 import QSym.DistributionErfCoordinate
 import QSym.DistributionErrorIntegral
 import QSym.DistributionGaussianCurvature
+import QSym.DistributionGaussianGrowth
 import QSym.DistributionRecedingGuard
 import QSym.DistributionCountableLevels
 import QSym.DistributionDomainFront
