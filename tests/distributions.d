@@ -2661,6 +2661,42 @@ private Case[] cases(){
 	Case("AxisRootCube","∫dx [0≤x≤1]*x^(1/3)*λ[x]","ℝ"),
 	Case("AxisRootExponential","∫dx [0≤x≤1]*sqrt(x)*e^(-x)*λ[x]","ℝ"),
 	Case("AxisRootQuadratic","∫dx [0≤x≤1]*sqrt(1-x^2)*λ[x]","ℝ"),
+	Case("AxisPower","∫dx [1≤x≤2]·x^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerCube","∫dx [1≤x≤2]·x^(1/3)·λ[x]","ℝ","3/4·2^(4/3)-3/4"),
+	Case("AxisPowerCubeBound","∫dx [1≤x≤u]·x^(1/3)·λ[x]","ℝ","[1≤u]·(3/4·u^(4/3)-3/4)"),
+	Case("AxisPowerInverse","∫dx [1≤x≤2]·x^(-3/2)·λ[x]","ℝ","-sqrt(2)+2"),
+	Case("AxisPowerCircle","∫dx [1≤x≤2]·x^π·λ[x]","ℝ","(2^(π+1)-1)·(π+1)⁻¹"),
+	Case("AxisPowerBound","∫dx [1≤x≤u]·x^a·λ[x]","ℝ","[1≤u]·([a≠-1]·((u^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(u))"),
+	Case("AxisPowerStrict","∫dx [1<x<2]·x^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerFraction","∫dx [1/2≤x≤2]·x^a·λ[x]","ℝ","[a≠-1]·((2^(a+1)-(1/2)^(a+1))·(a+1)⁻¹)+[a=-1]·(2·log(2))"),
+	Case("AxisPowerScale","∫dx [1≤x≤2]·c·x^a·λ[x]","ℝ","c·([a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2))"),
+	Case("AxisPowerScaleRight","λ(f:ℝ→ℝ).λ(t:ℝ).∫dx [1≤x≤2]·x^a·f(t)·λ[x]","(ℝ→ℝ)→ℝ→ℝ","λ(f:ℝ→ℝ). λ(t:ℝ). f(t)·([a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2))"),
+	Case("AxisPowerDomain","∫dx [1≤x≤2]·x^a/c·λ[x]","ℝ","guard(c≠0,([a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2))·c⁻¹)"),
+	Case("AxisPowerNatural","∫dx [1≤x≤2]·c·x^a·x^2·λ[x]","ℝ","c·([a≠-3]·((2^(a+3)-1)·(a+3)⁻¹)+[a=-3]·log(2))"),
+	Case("AxisPowerProduct","∫dx [1≤x≤2]·x^a·x^b·λ[x]","ℝ","[a+b≠-1]·((2^(a+b+1)-1)·(a+b+1)⁻¹)+[a+b=-1]·log(2)"),
+	Case("AxisPowerTwo","∫dx [2≤x≤3]·x^a·x^(-b)·λ[x]","ℝ","[a≠b-1]·((-2^(a-b+1)+3^(a-b+1))·(a-b+1)⁻¹)+[a=b-1]·(-log(2)+log(3))"),
+	Case("AxisPowerQuotient","∫dx [1≤x≤2]·x^a/x·λ[x]","ℝ","[a≠0]·((2^a-1)·a⁻¹)+[a=0]·log(2)"),
+	Case("AxisPowerRoot","∫dx [1≤x≤2]·sqrt(x)·x^a·λ[x]","ℝ","[a≠-3/2]·((2^(a+3/2)-1)·(a+3/2)⁻¹)+[a=-3/2]·log(2)"),
+	Case("AxisPowerMixed","∫dx [1≤x≤2]·x^a·x^(1/2)/x·λ[x]","ℝ","[a≠-1/2]·((2^(a+1/2)-1)·(a+1/2)⁻¹)+[a=-1/2]·log(2)"),
+	Case("AxisPowerUnder","∫dx [1≤x≤2]·1/(x^a)·λ[x]","ℝ","[a≠1]·((2^(-a+1)-1)·(-a+1)⁻¹)+[a=1]·log(2)"),
+	Case("AxisPowerNegated","∫dx [1≤x≤2]·x^(-a)·λ[x]","ℝ","[a≠1]·((2^(-a+1)-1)·(-a+1)⁻¹)+[a=1]·log(2)"),
+	Case("AxisPowerFunction","λ(a:ℝ).∫dx [1≤x≤2]·x^a·λ[x]","ℝ→ℝ","λ(a:ℝ). [a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)"),
+	Case("AxisPowerSum","∫dx [1≤x≤2]·(x^a+x)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)+3/2"),
+	Case("AxisPowerDifference","∫dx [1≤x≤2]·x^a·(1-x)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a≠-2]·(-(2^(a+2)-1)·(a+2)⁻¹)+[a=-1]·log(2)+[a=-2]·-log(2)"),
+	Case("AxisPowerPieces","∫dx ([1≤x≤2]·x^a+[3≤x≤4]·x^b)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[b≠-1]·((-3^(b+1)+4^(b+1))·(b+1)⁻¹)+[a=-1]·log(2)+[b=-1]·(2·log(2)-log(3))"),
+	Case("AxisPowerUpper","∫dx [1≤x]·[x≤2]·[x≤u]·x^a·λ[x]","ℝ","[u<2∧1≤u]·([a≠-1]·((u^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(u))+[2≤u]·([a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2))"),
+	Case("AxisPowerBesideRoot","∫dx [1≤x≤2]·(x^a+sqrt(x))·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)+4/3·sqrt(2)-2/3"),
+	Case("AxisPowerWide","∫dx [1≤x≤2]·(x^a+x^b)·(1+x)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[b≠-1]·((2^(b+1)-1)·(b+1)⁻¹)+[a≠-2]·((2^(a+2)-1)·(a+2)⁻¹)+[b≠-2]·((2^(b+2)-1)·(b+2)⁻¹)+[a=-1]·log(2)+[b=-1]·log(2)+[a=-2]·log(2)+[b=-2]·log(2)"),
+	Case("AxisPowerZero","∫dx [0≤x≤1]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerNegative","∫dx [-1≤x≤1]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerLower","∫dx [l≤x≤2]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerCompeting","∫dx [1≤x]·[l≤x≤u]·x^a·λ[x]","ℝ"),
+	Case("AxisPowerAbove","∫dx [1≤x]·x^(-a)·λ[x]","ℝ"),
+	Case("AxisPowerExponential","∫dx [1≤x≤2]·x^a·exp(-x)·λ[x]","ℝ"),
+	Case("AxisPowerShift","∫dx [1≤x≤2]·(x+1)^a·λ[x]","ℝ"),
+	Case("AxisPowerLogarithm","∫dx [1≤x≤2]·x^a·log(x)·λ[x]","ℝ"),
+	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ"),
+	Case("AxisPowerSelf","∫dx [1≤x≤2]·x^x·λ[x]","ℝ"),
 	Case("InverseBound","∫dx [0<x]*[x≤1]*[2≤1/x]*λ[x]","ℝ","1/2"),
 	Case("InverseBoundStrict","∫dx [0<x]*[x≤1]*[2<1/x]*x*λ[x]","ℝ","1/8"),
 	Case("InverseBoundBelow","∫dx [0<x]*[x≤1]*[1/x≤3]*λ[x]","ℝ","2/3"),
@@ -8229,6 +8265,35 @@ private void run(string directory){
 		if(c.name=="MaskedRestParabola"||c.name=="MaskedRestExp"||c.name=="MaskedRestReordered"||
 			c.name=="MaskedRestClosedPole"||c.name=="MaskedRestWeightedEndpoint")
 			enforce(certificate.indexOf("Value.mask_add")>=0,c.name~" pointwise mask of a sum");
+		if(c.name.indexOf("AxisPower")==0){
+			enum src="Distribution.StepSource.";
+			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisPower"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
+			// Left as they are: a lower bound that is zero, negative or a term,
+			// also where another bound says that it is positive; a single
+			// bound; a factor that is no power of the axis; a power of the
+			// axis plus a number, of a number, and of the axis to the axis.
+			bool retained=among("Zero","Negative","Lower","Competing","Above","Exponential","Shift","Logarithm","Base","Self");
+			// The summands of a sum add, each by its structure.
+			bool added=among("Sum","Difference","Pieces","BesideRoot","Wide");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("power_between ")==(!retained&&!added),c.name~" power between bounds");
+			enforce(has("power_piece ")==added,c.name~" summands that add");
+			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)==(!retained&&!added),c.name~" certificate");
+			// The evidence follows the structure of the product.
+			enforce(has("PowerOn.power ")==!retained,c.name~" power of the axis");
+			enforce(has("PowerOn.natural ")==among("Natural"),c.name~" natural power");
+			enforce(has("PowerOn.axis ")==among("Quotient","Mixed","Difference","Wide"),c.name~" axis");
+			enforce(has("PowerOn.root ")==among("Root","Mixed"),c.name~" root");
+			enforce(has("PowerOn.inv ")==among("Inverse","Quotient","Mixed","Under"),c.name~" inverse");
+			enforce(has("PowerOn.mul ")==among("Natural","Quotient","Root","Mixed","Difference","Wide"),c.name~" product of powers");
+			enforce(has("PowerOn.scaleLeft ")==among("Scale","Domain","Natural","Difference"),c.name~" factor on the left");
+			enforce(has("PowerOn.scaleRight ")==among("ScaleRight"),c.name~" factor on the right");
+			if(among("Domain")) enforce(has("between_guard_integral "),c.name~" domain of a factor");
+			if(among("BesideRoot")) enforce(has("root_between "),c.name~" beside a root");
+			// A number for the exponent decides the two cases.
+			if(!retained) enforce((text.indexOf("log(")>=0)==!among("Cube","CubeBound","Inverse","Circle"),c.name~": "~text);
+		}
 		if(c.name.indexOf("AxisRoot")==0||c.name=="DomainAxisRoot"){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }

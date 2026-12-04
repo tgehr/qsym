@@ -198,6 +198,15 @@ private struct IntervalTerm{
 	// antiderivative is `R(y)·√y + y·S₁(y)`: `R` is the `primitive` of
 	// `bell` and `S₁` its `moments`.
 	bool rootTerm,rootInverse;
+	// A product of powers of the axis whose exponents do not mention it,
+	// between two bounds of which the lower one is the positive number
+	// `powerLower`: `powerExponent` is the sum of the exponents and
+	// `powerShifted` that plus the literal one `powerOne`, `powerScale`
+	// the product of the factors that do not mention the axis where there
+	// are any, and `powerLiterals` the literals among the exponents in the
+	// order of the product: one for the axis, the number of a natural
+	// power, a half for a root, minus one for an inverse.
+	bool powerTerm; Rational powerLower; uint powerExponent=uint.max,powerShifted=uint.max,powerOne=uint.max,powerScale=uint.max; uint[] powerLiterals;
 	// The exponential of a quadratic whose curvature is a term that cannot
 	// vanish, beyond a single bound: the literal of the factor of the linear
 	// coefficient over the curvature in the argument. Under a polynomial
@@ -7740,6 +7749,71 @@ final class Bindings{
 		r.halvesSecond=around(primitive(mulOp,[other,primitive(expOp,[primitive(mulOp,[minus,at(n.a)])])])).id;
 		r.halvesFactor=factor; r.halvesPath=path; r.halvesLefts=lefts; r.halvesLiterals=[half.id,minus.id]~(sine?[other.id]:[]);
 		r.halvesTerm=true; return true;
+	}
+	// A product of powers of the innermost variable whose exponents do not
+	// mention it, with factors that do not mention it: the variable, a
+	// natural power of it, its root, a power of it with such an exponent,
+	// the inverse of such a product without a factor, and products of
+	// these. On the positive axis that is the product of the factors times
+	// the power whose exponent is the sum of the exponents, where an
+	// inverse negates its own. `found` says that an exponent is no natural
+	// number by its form, and `scaled` that there is a factor. With `build`
+	// the sum of the exponents and the product of the factors are built
+	// outside the binder, and `literals` has the literals among the
+	// exponents in the order of the product.
+	private bool axisPowerProduct(uint id,ref bool found,out bool scaled,bool build,out BoundTerm exponent,out BoundTerm scale,ref uint[] literals,uint depth=0){
+		if(depth>32) return false;
+		auto inner=context(at(id)),outer=Scope(this,contexts[inner.index].parent);
+		bool axis(uint i){ auto v=nodes[i]; return v.op==BoundOp.variable&&v.data==0; }
+		BoundTerm literal(Rational q){ auto l=scalar(outer,arena.real_(q)); literals~=l.id; return l; }
+		// Nothing is built where the product is only read.
+		BoundTerm product(BoundTerm a,BoundTerm b){ return primitive(arena.mul(arena.real_(1),arena.real_(1),true),[a,b]); }
+		if(axis(id)){ if(build) exponent=literal(Rational(1)); return true; }
+		auto n=nodes[id]; if(n.op!=BoundOp.primitive) return false;
+		auto op=arena.view(arena.at(n.data));
+		if(op.op==Op.pow){
+			if(!axis(n.a)) return false;
+			if(build) exponent=literal(Rational(cast(long)op.value));
+			return true;
+		}
+		if(op.op==Op.builtin&&op.value==Builtin.sqrtR){
+			if(!axis(n.a)) return false;
+			found=true; if(build) exponent=literal(Rational(1)/Rational(2));
+			return true;
+		}
+		if(op.op==Op.builtin&&op.value==Builtin.powerR){
+			if(!axis(n.a)||depends(at(n.b),0)) return false;
+			found=true; if(build) exponent=dropIndex(at(n.b));
+			return true;
+		}
+		if(op.op==Op.inv){
+			bool under; BoundTerm e,c;
+			if(!axisPowerProduct(n.a,found,under,build,e,c,literals,depth+1)||under) return false;
+			if(build) exponent=product(literal(Rational(-1)),e);
+			return true;
+		}
+		if(op.op!=Op.mul) return false;
+		bool left=depends(at(n.a),0),right=depends(at(n.b),0);
+		if(!left&&!right) return false;
+		if(!left||!right){
+			// A factor on one side of such a product.
+			bool under; BoundTerm e,c;
+			if(!axisPowerProduct(left?n.a:n.b,found,under,build,e,c,literals,depth+1)) return false;
+			scaled=true;
+			if(build){
+				auto factor=dropIndex(at(left?n.b:n.a)); exponent=e;
+				scale=!under?factor:left?product(c,factor):product(factor,c);
+			}
+			return true;
+		}
+		bool first,second; BoundTerm e1,e2,c1,c2;
+		if(!axisPowerProduct(n.a,found,first,build,e1,c1,literals,depth+1)||!axisPowerProduct(n.b,found,second,build,e2,c2,literals,depth+1)) return false;
+		scaled=first||second;
+		if(build){
+			exponent=primitive(arena.add(arena.real_(0),arena.real_(0),true),[e1,e2]);
+			if(scaled) scale=first&&second?product(c1,c2):first?c1:c2;
+		}
+		return true;
 	}
 	// A polynomial times the exponential of a quadratic, with factors that
 	// do not mention the axis, where the curvature of the quadratic is
@@ -15299,9 +15373,34 @@ final class Bindings{
 				foreach(c;R~S) if(c.words>128) return false;
 				r.ratioScale=scale; r.bell.primitive=R; r.bell.moments=S; r.ratioPole=pole; r.rootTerm=true; r.rootInverse=inverse; return true;
 			}
+			// Between two bounds of which the lower one is a positive number,
+			// a product of powers of the axis whose exponents do not mention
+			// it: `x^a`, `x^(1/3)`, `(x^(3/2))⁻¹`, `c·x^2·x^a`. Off the
+			// positive axis such a power is defined or not by what its
+			// exponent is, a whole number or not, and no guard says that. So
+			// the guard of the bounds has to be on the positive axis by its
+			// form. There the product is the power `x^E` with `E` the sum of
+			// the exponents, continuous whatever `E` is, and its
+			// antiderivative is `x^(E+1)/(E+1)` where `E+1` is not zero and
+			// `log(x)` where it is. Factors that do not mention the axis
+			// stand in front. The observation is missing only where an
+			// exponent, a factor or the upper bound is, and there the weight
+			// is undefined at a point: it adds.
+			bool axisPower(uint id,ref IntervalTerm r){
+				if(d.half||d.unit!=uint.max||d.axis!=uint.max||part&&d.domain!=uint.max||solution.from.length!=1||!depends(at(id),0)) return false;
+				// The product is read first: that builds nothing.
+				bool found,scaled; BoundTerm exponent,scale; uint[] literals;
+				if(!axisPowerProduct(id,found,scaled,false,exponent,scale,literals)||!found) return false;
+				// The inverse of a root that has a step of its own stays with
+				// that step, as it does for the reader of the root.
+				if(summand==uint.max){ RootInterval own; if(rootIntervalData(t.id,own)) return false; }
+				Rational point; Term closed;
+				if(!closedRational(dropIndex(at(bounds.lower)),point,closed)||!(Rational(0)<point)) return false;
+				r.powerLower=point; r.powerTerm=true; return true;
+			}
 			IntervalTerm whole;
 			d.direct=d.unit==uint.max&&!admissible(d.value,0)&&(symbolicRate(d.value,whole)||symbolicCurvature(d.value,whole)||axisQuotient(d.value,whole)||
-				axisLog(d.value,whole)||axisLogPow(d.value,whole)||axisRoot(d.value,whole));
+				axisLog(d.value,whole)||axisLogPow(d.value,whole)||axisRoot(d.value,whole)||axisPower(d.value,whole));
 			// A summand that is a term next to such a quotient, logarithm or
 			// root: between two bounds the sum is integrable exactly where the
 			// other summand is, and the term adds its multiple by the distance
@@ -16169,8 +16268,28 @@ final class Bindings{
 				}
 				d.terms~=r; return guard(side,value);
 			}
+			// `[s≠0]·((b^s - a^s)·s⁻¹) + [s=0]·(log(b) - log(a))` with `s` the
+			// sum of the exponents plus one, under the product of the factors
+			// that do not mention the axis.
+			BoundTerm powerDifference(IntervalTerm r,uint id){
+				bool found,scaled; BoundTerm exponent,scale; uint[] literals;
+				axisPowerProduct(id,found,scaled,true,exponent,scale,literals);
+				auto literal=arena.real_(0),truth=arena.boolean(true);
+				auto one=scalar(ctx,arena.real_(Rational(1))),shifted=primitive(addOp,[exponent,one]);
+				r.value=id; r.powerExponent=exponent.id; r.powerOne=one.id; r.powerShifted=shifted.id; r.powerLiterals=literals;
+				if(scaled) r.powerScale=scale.id;
+				BoundTerm power(BoundTerm x){ return primitive(arena.call(Builtin.powerR,[literal,literal]),[x,shifted]); }
+				BoundTerm logarithm(BoundTerm x){ return primitive(arena.call(Builtin.logR,[literal]),[x]); }
+				BoundTerm between(BoundTerm high,BoundTerm low){ return primitive(addOp,[high,primitive(mulOp,[minusOne,low])]); }
+				auto test=primitive(arena.nonzero(arena.real_(1)),[shifted]),mask=arena.mask(truth,arena.real_(1));
+				auto value=primitive(addOp,[
+					primitive(mask,[test,primitive(mulOp,[between(power(upper),power(lower)),primitive(arena.inv(arena.real_(1)),[shifted])])]),
+					primitive(mask,[primitive(arena.not_(truth),[test]),between(logarithm(upper),logarithm(lower))])]);
+				if(scaled) value=primitive(mulOp,[scale,value]);
+				d.terms~=r; return value;
+			}
 			auto subject=d.inner!=uint.max?d.inner:d.value;
-			auto total=d.direct?(whole.rootTerm?rootDifference(whole,subject):whole.logTerm?logDifference(whole,subject):whole.logPowerTerm?logPowerDifference(whole,subject):whole.ratioTerm?quotientDifference(whole,subject):whole.rateTerm?rateDifference(whole,d.value):curvatureDifference(whole,d.value)):
+			auto total=d.direct?(whole.powerTerm?powerDifference(whole,subject):whole.rootTerm?rootDifference(whole,subject):whole.logTerm?logDifference(whole,subject):whole.logPowerTerm?logPowerDifference(whole,subject):whole.ratioTerm?quotientDifference(whole,subject):whole.rateTerm?rateDifference(whole,d.value):curvatureDifference(whole,d.value)):
 				d.unit!=uint.max?difference(IntervalTerm(uint.max),[d.unitValue],Rational(0)):build(d.value,0);
 			if(total==BoundTerm.init) return BoundTerm.init;
 			if(d.constant!=uint.max) total=primitive(addOp,[total,primitive(mulOp,[dropIndex(at(d.constant)),primitive(addOp,[upper,primitive(mulOp,[minusOne,lower])])])]);
@@ -24862,6 +24981,53 @@ final class Bindings{
 		// With `asked` nothing is returned and `parts` has them.
 		static struct Parts{string masked,shape,observed,strictness,rows;size_t over;}
 		Parts parts;
+		// A product of powers of the axis and of factors that do not mention
+		// it, on the positive axis: the product of the factors times the
+		// power whose exponent is the sum of the exponents, by the
+		// structure of the product. The literals among the exponents are
+		// those the rule built, in its order.
+		struct PowerPart{string proof,scale,exponent;}
+		PowerPart powerPart(uint id,ref IntervalTerm r,ref size_t next){
+			enum src="Distribution.StepSource.";
+			string literal(Rational value,out string term){
+				enforce(next<r.powerLiterals.length,"missing literal of a power");auto l=r.powerLiterals[next++];
+				cert.roots~=l;term="("~name(l)~".eval ξ ρ)";
+				return "(Numeric.calculate_sound ξ n"~to!string(nodes[l].data)~" "~cert.q(value)~" rfl)";
+			}
+			bool axis(uint i){auto v=nodes[i];return v.op==BoundOp.variable&&v.data==0;}
+			PowerPart p;p.scale="none";
+			if(axis(id)){auto h=literal(Rational(1),p.exponent);p.proof="("~src~"PowerOn.axis "~h~")";}
+			else{
+				auto n=nodes[id];enforce(n.op==BoundOp.primitive,"unsupported power");
+				auto op=arena.view(arena.at(n.data));
+				if(op.op==Op.pow){
+					auto k=Rational(cast(long)op.value);auto h=literal(k,p.exponent);
+					p.proof="("~src~"PowerOn.natural "~to!string(op.value)~" "~cert.q(k)~" rfl "~h~")";
+				}else if(op.op==Op.builtin&&op.value==Builtin.sqrtR){
+					auto h=literal(Rational(1)/Rational(2),p.exponent);p.proof="("~src~"PowerOn.root "~h~")";
+				}else if(op.op==Op.builtin&&op.value==Builtin.powerR){
+					p.exponent=cert.outside(n.b);p.proof="("~src~"PowerOn.power "~p.exponent~")";
+				}else if(op.op==Op.inv){
+					auto a=powerPart(n.a,r,next);string minus;auto h=literal(Rational(-1),minus);
+					p.exponent="(Value.mul "~minus~" "~a.exponent~")";p.proof="("~src~"PowerOn.inv "~h~" "~a.proof~")";
+				}else{
+					enforce(op.op==Op.mul,"unsupported operation on a power");
+					bool left=depends(at(n.a),0),right=depends(at(n.b),0);
+					if(left&&right){
+						auto a=powerPart(n.a,r,next),b=powerPart(n.b,r,next);
+						p.exponent="(Value.add "~a.exponent~" "~b.exponent~")";p.scale="("~src~"joinScale "~a.scale~" "~b.scale~")";
+						p.proof="("~src~"PowerOn.mul "~a.proof~" "~b.proof~")";
+					}else{
+						auto a=powerPart(left?n.a:n.b,r,next);auto c=cert.outside(left?n.b:n.a);
+						p.exponent=a.exponent;
+						p.scale=left?"("~src~"joinScale "~a.scale~" (some "~c~"))":"("~src~"joinScale (some "~c~") "~a.scale~")";
+						p.proof="("~src~"PowerOn."~(left?"scaleRight ":"scaleLeft ")~c~" "~a.proof~")";
+					}
+				}
+			}
+			p.proof=save(src~"PowerOn "~functionAt(id)~" "~p.scale~" "~p.exponent,p.proof);
+			return p;
+		}
 		// A product with a hyperbolic factor is the sum of its two halves,
 		// by the structure of the product down to the factor.
 		string halvesShape(IntervalTerm r){
@@ -24939,8 +25105,8 @@ final class Bindings{
 				// exponent by its structure, with the coefficients the rule built:
 				// the observation is the integral of its mask, under the strict
 				// guard of its domain where it has one.
-				enforce(d.terms.length==1&&(d.terms[0].rateTerm||d.terms[0].curvatureTerm||d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].logPowerTerm||d.terms[0].rootTerm)&&q.from.length==1,"bad direct observation");
-				enforce(!summand||!d.half&&(d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].logPowerTerm||d.terms[0].rootTerm),"direct observation that does not add");
+				enforce(d.terms.length==1&&(d.terms[0].rateTerm||d.terms[0].curvatureTerm||d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].logPowerTerm||d.terms[0].rootTerm||d.terms[0].powerTerm)&&q.from.length==1,"bad direct observation");
+				enforce(!summand||!d.half&&(d.terms[0].ratioTerm||d.terms[0].logTerm||d.terms[0].logPowerTerm||d.terms[0].rootTerm||d.terms[0].powerTerm),"direct observation that does not add");
 				auto r=d.terms[0],g=r.bell;string exponent;AxisCoefficient[] poly;
 				string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
 				// A summand that is a term in front of the value `subject`:
@@ -24970,6 +25136,27 @@ final class Bindings{
 					}
 					if(d.domain!=uint.max)tame="("~src~"Tame.guard ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~tame~")";
 					return "("~src~"between_piece "~strictness~" "~masked~" "~observed~" "~tame~")";
+				}
+				if(r.powerTerm){
+					// The value as the product of its factors times a power of
+					// the axis on the positive axis, by the structure of the
+					// product, with the sum of the exponents that the rule
+					// built; the lower bound is a positive number.
+					enum src="Distribution.StepSource.";
+					enforce(!d.half&&d.axis==uint.max&&d.constant==uint.max&&(!summand||d.domain==uint.max),"bad power between bounds");
+					size_t next;auto part=powerPart(d.value,r,next);
+					enforce(next==r.powerLiterals.length,"literals of a power");
+					auto strictness=truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper);
+					cert.roots~=[r.powerShifted,r.powerExponent];
+					auto arguments=cert.closedProof(at(d.lower),r.powerLower)~" "~part.proof~" "~literal(r.powerOne,Rational(1))~" "~literal(d.minusOne,Rational(-1))~
+						" (s := "~name(r.powerShifted)~".eval ξ ρ) rfl";
+					auto number=cert.q(r.powerLower)~" rfl";
+					if(summand)return "("~src~"power_piece "~strictness~" "~number~" "~masked~" "~arguments~")";
+					auto observed="("~src~"power_between "~strictness~" "~number~" "~arguments~")";
+					// Under the strict guard of a domain that does not mention
+					// the axis that guard stays inside the mask of the bounds.
+					if(d.domain!=uint.max)observed="("~src~"between_guard_integral "~strictness~" ("~name(dropIndex(at(d.domain)).id)~".eval ξ ρ) "~observed~")";
+					return "Distribution.DensityProgram.presentation_mass_direct "~program~" "~masked~" "~observed;
 				}
 				if(r.rootTerm){
 					// The value as a polynomial times the root or its inverse
