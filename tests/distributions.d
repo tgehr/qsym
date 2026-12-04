@@ -4259,6 +4259,22 @@ private Case[] cases(){
 	Case("RandomUnfoldTwoCallsWeight","massD(weightD(λ(x:ℕ).[x=2],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)))","ℝ","1/2"),
 	// A recursion on masses that the solvers do not read is kept.
 	Case("RandomUnsolvedDraw","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).scaleD(1/2,δ(a+b)))))(n))","ℕ→ℝ","λ(n:ℕ). ∫(x:ℕ). ((μ(f:ℕ→Distribution(ℕ)). λ(n1:ℕ). Λ(x:ℕ). if n1≤1 then δ(n1)[x] else (∫(a:ℕ). ((∫(b:ℕ). (1/2·δ(a+b)[x])·((f(n1 sub 2))[b])))·((f(n1 sub 1))[a])))(n))[x]"),
+	// Moments: the integral of the points of a randomized recursion against
+	// its results, as the recursion on moments where each composition that
+	// draws from a call reads it through its mass and its moment, at two point
+	// masses with the masses of the recursion and given moments.
+	Case("RandomMomentWalk","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	Case("RandomMomentWalkDensity","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ).∫(v:ℕ).f(n sub 1)[v]·(1/2·δ(v)[r]+1/2·δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	Case("RandomMomentDoubling","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((3/2)^n:ℝ)"),
+	Case("RandomMomentAffine","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(2) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/4,δ(3*v)),scaleD(3/4,δ(v+5)))))(n)))","ℕ→ℝ","λ(n:ℕ). (19/2·(3/2)^n-15/2:ℝ)"),
+	Case("RandomMomentInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(1/3,δ(v+1)),scaleD(2/3,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/3·n:ℝ)"),
+	// A random choice of a call, and a random step after a call.
+	Case("RandomMomentBranchCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).if c=0 then f(n sub 1) else f(n sub 2)))(n)))","ℕ→ℝ","λ(n:ℕ). (-2/3·(-1/2)^n+2/3:ℝ)"),
+	Case("RandomMomentChoiceThenCall","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	// At a literal argument the recursion unfolds; deterministic recursions
+	// read their values.
+	Case("RandomMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(6)))","ℝ","3"),
+	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
 	Case("KernelHoleBelow","massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1)))(0))","ℝ","undefined(ℝ)"),
@@ -7964,6 +7980,7 @@ private void run(string directory){
 		if(c.name.indexOf("CapturedScale")==0||c.name=="CountdownPartialRatioZero"||c.name=="CountdownPartialRatioOne")
 			enforce(certificate.indexOf("Distribution.observe_partial_scale_countdown ")>=0,c.name~" captured recursive scale");
 		if(c.name.indexOf("RandomDraw")==0) enforce(certificate.indexOf("Recursion.fixed_draw_mass ")>=0,c.name~" draw");
+		if(c.name.indexOf("RandomMoment")==0&&c.name!="RandomMomentAt") enforce(certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" moment");
 		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
 		if(c.name=="VariableScaleByIndex")
 			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
