@@ -1107,4 +1107,215 @@ theorem power_above_zero_steady (swap su : Bool) {a b : Option ℝ} {v : ℝ →
     · rw [interval_observation_empty swap true su 0 u hf hT, decide_eq_false hT]
       rfl
 
+/-! A factor that may be zero.
+
+Where the factor is zero the weight is zero beyond the bound whatever the
+exponents are, so its mass is zero there. The result stands under the mask
+of the factor, and under the guard that holds where the factor is zero or
+the sum of the exponents is in its range. A mask that fails hides what is
+under it, so the result comes after the factor and the exponent: it is
+missing where one of them is. -/
+
+/-- Above a lower bound that is a positive number, under a factor that may
+be zero: zero where the factor is, and the value of `power_above_steady`
+elsewhere. -/
+theorem power_above_masked (strict : Bool) {a : Option ℝ} {v : ℝ → Option ℝ} {c : Option ℝ}
+    {E s o m : Option ℝ} (l₀ : ℚ) (hl₀ : decide (0 < l₀) = true)
+    (ha : a = some (Numeric.denote (s := .real) l₀)) (hv : PowerOn v (some c) E)
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (hs : s = Value.add E o) :
+    partialIntegral volume (fun x => Value.mask (compare strict a (some x)) (v x)) =
+      after [c, E] (Binding.guardValue (Value.or (Value.not (Value.nonzero c)) (Value.lt E m))
+        (Value.mask (Value.nonzero c) (Value.mul c (Value.mul m
+          (Value.mul (Functions.powerR.apply a s) (Value.inv s)))))) := by
+  have hl : (0 : ℝ) < (l₀ : ℝ) := by exact_mod_cast of_decide_eq_true hl₀
+  have hA : a = some (l₀ : ℝ) := by rw [ha]; simp [Numeric.denote]
+  have hpos : ∀ x : ℝ, (if strict = true then (l₀ : ℝ) < x else (l₀ : ℝ) ≤ x) → 0 < x :=
+    fun x hx => by
+      cases strict
+      · have h : (l₀ : ℝ) ≤ x := hx
+        linarith
+      · have h : (l₀ : ℝ) < x := hx
+        linarith
+  have hin : (if strict = true then (l₀ : ℝ) < (l₀ : ℝ) + 1 else (l₀ : ℝ) ≤ (l₀ : ℝ) + 1) := by
+    cases strict <;> simp
+  -- Where the value is missing at a point beyond the bound, so is the weight.
+  have absent : v ((l₀ : ℝ) + 1) = none → partialIntegral volume
+      (fun x => Value.mask (compare strict a (some x)) (v x)) = none := fun h => by
+    apply if_neg
+    intro hd
+    obtain ⟨r, hr⟩ := hd.1 ((l₀ : ℝ) + 1)
+    have hr' : Value.mask (compare strict a (some ((l₀ : ℝ) + 1))) (v ((l₀ : ℝ) + 1)) = some r := hr
+    rw [h, hA] at hr'
+    cases strict <;> simp [compare, Value.lt, Value.le, Value.mask] at hr'
+  rcases c with _ | k
+  · rw [absent (by rw [hv.equation _ (hpos _ hin)]; cases E <;> rfl)]
+    rfl
+  rcases E with _ | r
+  · rw [absent (by rw [hv.equation _ (hpos _ hin)]; rfl)]
+    rfl
+  by_cases hk : k = 0
+  · subst hk
+    have hg : ∀ x : ℝ, (if strict = true then (l₀ : ℝ) < x else (l₀ : ℝ) ≤ x) →
+        v x = some ((fun _ : ℝ => (0 : ℝ)) x) := fun x hx => by
+      rw [hv.equation x (hpos x hx)]
+      simp [scaleBy, Value.mul]
+    rw [hA, (above_observation_value strict (l₀ : ℝ) hg).1 integrableOn_zero]
+    simp [after, Value.nonzero, Value.not, Value.or, Value.mask, Binding.guardValue]
+  · rw [power_above_steady strict l₀ hl₀ ha hv (fun t ht => by cases ht; exact hk) ho hm hs]
+    simp [after, Value.nonzero, hk, Value.not, Value.or, Value.mask, scaleBy]
+
+/-- From a lower bound that is zero and strict, under a factor that may be
+zero. An empty interval has the mass zero whatever the factor and the
+exponent are, so they come under its mask. -/
+theorem power_above_zero_masked (swap su : Bool) {a b : Option ℝ} {v : ℝ → Option ℝ}
+    {c : Option ℝ} {E s o m : Option ℝ}
+    (ha : a = some (Numeric.denote (s := .real) (0 : ℚ))) (hv : PowerOn v (some c) E)
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (hs : s = Value.add E o) :
+    partialIntegral volume (fun x => Value.mask (intervalGuard swap true su a b x) (v x)) =
+      Value.mask (compare (true || su) a b) (after [c, E] (Binding.guardValue
+        (Value.or (Value.not (Value.nonzero c)) (Value.lt m E))
+        (Value.mask (Value.nonzero c) (Value.mul c
+          (Value.mul (Functions.powerR.apply b s) (Value.inv s)))))) := by
+  by_cases hk : c = some 0
+  swap
+  · -- A factor that is missing or not zero: the value under a factor that
+    -- cannot be zero.
+    rw [power_above_zero_steady swap su ha hv (fun t ht => by
+      intro h0
+      exact hk (by rw [ht, h0])) ho hm hs]
+    congr 1
+    rcases c with _ | k
+    · cases E <;> simp [after, scaleBy, Value.mul, Binding.guardValue, Value.lt]
+    · have hk' : k ≠ 0 := fun h => hk (by rw [h])
+      rcases E with _ | r
+      · simp [after, scaleBy, Value.mul, Binding.guardValue, Value.lt]
+      · simp [after, Value.nonzero, hk', Value.not, Value.or, Value.mask, scaleBy]
+  subst hk
+  have hA : a = some (0 : ℝ) := by rw [ha]; simp [Numeric.denote]
+  subst hA
+  have missing : ∀ (f : ℝ → Option ℝ) (y : ℝ), f y = none → partialIntegral volume f = none := by
+    intro f y hy
+    apply if_neg
+    intro hd
+    obtain ⟨r, hr⟩ := hd.1 y
+    rw [hy] at hr
+    cases hr
+  cases b with
+  | none =>
+    have hn : compare (true || su) (some (0 : ℝ)) none = none := by cases su <;> rfl
+    rw [hn]
+    refine missing _ 1 ?_
+    cases swap <;> cases su <;>
+      simp [intervalGuard, compare, Value.and, Value.lt, Value.le, Value.mask]
+  | some u =>
+    have hf : Masked (fun x => Value.mask (intervalGuard swap true su (some 0) (some u) x) (v x))
+        (intervalGuard swap true su (some 0) (some u)) v := ⟨fun _ => rfl⟩
+    rw [compare_power]
+    by_cases hT : (if (true || su) = true then (0 : ℝ) < u else 0 ≤ u)
+    · have hu : 0 < u := by simpa using hT
+      rw [decide_eq_true hT]
+      have hmid : (if true = true then (0 : ℝ) < (0 + u) / 2 else 0 ≤ (0 + u) / 2) ∧
+          (if su = true then (0 + u) / 2 < u else (0 + u) / 2 ≤ u) := by
+        have h1 : (0 : ℝ) < (0 + u) / 2 := by linarith
+        have h2 : (0 + u) / 2 < u := by linarith
+        cases su
+        · exact ⟨h1, h2.le⟩
+        · exact ⟨h1, h2⟩
+      have hpos : ∀ x : ℝ, ((if true = true then (0 : ℝ) < x else 0 ≤ x) ∧
+          (if su = true then x < u else x ≤ u)) → 0 < x := fun x hx => by simpa using hx.1
+      cases E with
+      | none =>
+        have hnone : v ((0 + u) / 2) = none := by
+          rw [hv.equation _ (hpos _ hmid)]
+          rfl
+        rw [interval_observation_missing swap true su 0 u hf hmid hnone]
+        rfl
+      | some r =>
+        have hg : ∀ x : ℝ, ((if true = true then (0 : ℝ) < x else 0 ≤ x) ∧
+            (if su = true then x < u else x ≤ u)) → v x = some ((fun _ : ℝ => (0 : ℝ)) x) :=
+          fun x hx => by
+            rw [hv.equation x (hpos x hx)]
+            simp [scaleBy, Value.mul]
+        rw [(interval_observation_value swap true su 0 u hf hg).1 integrableOn_zero]
+        simp [after, Value.nonzero, Value.not, Value.or, Value.mask, Binding.guardValue]
+    · rw [interval_observation_empty swap true su 0 u hf hT, decide_eq_false hT]
+      rfl
+
+/-! A number for the sum of the exponents decides the guard. Where it is in
+its range the weight is integrable whatever the factor is, and zero where
+the factor is: the result is the factor times the value, with no guard and
+no mask. -/
+
+/-- Above a lower bound that is a positive number, with a number below
+minus one for the sum of the exponents. -/
+theorem power_above_closed (strict : Bool) {a : Option ℝ} {v : ℝ → Option ℝ} {c : Option ℝ}
+    {E s o m : Option ℝ} (l₀ : ℚ) (hl₀ : decide (0 < l₀) = true) (e₀ : ℚ)
+    (he₀ : decide (e₀ < -1) = true)
+    (ha : a = some (Numeric.denote (s := .real) l₀)) (hv : PowerOn v (some c) E)
+    (hE : E = some (Numeric.denote (s := .real) e₀))
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (hs : s = Value.add E o) :
+    partialIntegral volume (fun x => Value.mask (compare strict a (some x)) (v x)) =
+      Value.mul c (Value.mul m (Value.mul (Functions.powerR.apply a s) (Value.inv s))) := by
+  rw [power_above_masked strict l₀ hl₀ ha hv ho hm hs]
+  have hl : (0 : ℝ) < (l₀ : ℝ) := by exact_mod_cast of_decide_eq_true hl₀
+  have he : ((e₀ : ℚ) : ℝ) < -1 := by exact_mod_cast of_decide_eq_true he₀
+  have hE' : E = some ((e₀ : ℚ) : ℝ) := by rw [hE]; simp [Numeric.denote]
+  have hA : a = some (l₀ : ℝ) := by rw [ha]; simp [Numeric.denote]
+  have hO : o = some (1 : ℝ) := by rw [ho]; simp [Numeric.denote]
+  have hM : m = some (-1 : ℝ) := by rw [hm]; simp [Numeric.denote]
+  subst hE' hA hO hM hs
+  generalize ((e₀ : ℚ) : ℝ) = e at he
+  generalize (l₀ : ℝ) = l at hl
+  have hr1 : e + 1 ≠ 0 := by linarith
+  have hbl : Functions.powerR.apply (some l) (some (e + 1)) = some (l ^ (e + 1)) := by
+    simp only [Function2.apply, Functions.powerR, Option.some_bind]
+    exact if_pos (Or.inl hl)
+  rcases c with _ | k
+  · rfl
+  by_cases hk : k = 0
+  · subst hk
+    simp [after, Value.nonzero, Value.not, Value.or, Value.mask, Binding.guardValue, Value.add,
+      hbl, Value.mul, Value.inv, hr1]
+  · simp [after, Value.nonzero, hk, Value.not, Value.or, Value.mask, Binding.guardValue,
+      Value.lt, he]
+
+/-- From a lower bound that is zero and strict, with a number above minus
+one for the sum of the exponents. -/
+theorem power_above_zero_closed (swap su : Bool) {a b : Option ℝ} {v : ℝ → Option ℝ}
+    {c : Option ℝ} {E s o m : Option ℝ} (e₀ : ℚ) (he₀ : decide (-1 < e₀) = true)
+    (ha : a = some (Numeric.denote (s := .real) (0 : ℚ))) (hv : PowerOn v (some c) E)
+    (hE : E = some (Numeric.denote (s := .real) e₀))
+    (ho : o = some (Numeric.denote (s := .real) (1 : ℚ)))
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ))) (hs : s = Value.add E o) :
+    partialIntegral volume (fun x => Value.mask (intervalGuard swap true su a b x) (v x)) =
+      Value.mask (compare (true || su) a b)
+        (Value.mul c (Value.mul (Functions.powerR.apply b s) (Value.inv s))) := by
+  rw [power_above_zero_masked swap su ha hv ho hm hs]
+  have he : (-1 : ℝ) < ((e₀ : ℚ) : ℝ) := by exact_mod_cast of_decide_eq_true he₀
+  have hE' : E = some ((e₀ : ℚ) : ℝ) := by rw [hE]; simp [Numeric.denote]
+  have hA : a = some (0 : ℝ) := by rw [ha]; simp [Numeric.denote]
+  have hO : o = some (1 : ℝ) := by rw [ho]; simp [Numeric.denote]
+  have hM : m = some (-1 : ℝ) := by rw [hm]; simp [Numeric.denote]
+  subst hE' hA hO hM hs
+  generalize ((e₀ : ℚ) : ℝ) = e at he
+  have hr1 : e + 1 ≠ 0 := by linarith
+  rcases b with _ | u
+  · cases su <;> rfl
+  by_cases hu : 0 < u
+  · have hbu : Functions.powerR.apply (some u) (some (e + 1)) = some (u ^ (e + 1)) := by
+      simp only [Function2.apply, Functions.powerR, Option.some_bind]
+      exact if_pos (Or.inl hu)
+    rcases c with _ | k
+    · cases su <;> simp [compare, Value.lt, hu, Value.mask, after, Value.mul]
+    by_cases hk : k = 0
+    · subst hk
+      cases su <;> simp [compare, Value.lt, hu, Value.mask, after, Value.nonzero, Value.not,
+        Value.or, Binding.guardValue, Value.add, hbu, Value.mul, Value.inv, hr1]
+    · cases su <;> simp [compare, Value.lt, hu, he, Value.mask, after, Value.nonzero, hk,
+        Value.not, Value.or, Binding.guardValue]
+  · cases su <;> simp [compare, Value.lt, hu, Value.mask]
+
 end QSym.Distribution.StepSource
