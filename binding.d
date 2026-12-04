@@ -342,7 +342,7 @@ private struct IntegralSolution{
 	// is the mask by it of such a summand without it.
 	// Or it is under a guard that does not mention the axis, and is such a
 	// summand without it under the guard.
-	IntegralSolution[] pieces; bool competing,fronted,guarded;
+	IntegralSolution[] pieces; bool competing,fronted,guarded,exponential;
 	// Or it is under a guard that mentions the axis and is the domain of
 	// what is under it, and is that at every point: the certificates that
 	// the guard is that domain, or its normal form.
@@ -17677,6 +17677,18 @@ final class Bindings{
 			if(q.a!=uint.max&&movedLeaf(q.a,argument,numbers,depth+1)) return true;
 			return q.b!=uint.max&&movedLeaf(q.b,argument,numbers,depth+1);
 		}
+		// The logarithm of the innermost variable itself, somewhere in a
+		// weight: decided without building anything.
+		bool logLeaf(uint id,uint depth=0){
+			if(depth>64||!depends(at(id),0)) return false;
+			auto q=nodes[id];
+			if(q.op==BoundOp.guard) return logLeaf(q.a,depth+1)||logLeaf(q.b,depth+1);
+			if(q.op!=BoundOp.primitive) return false;
+			auto op=arena.view(arena.at(q.data));
+			if(op.op==Op.builtin&&op.value==Builtin.logR&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==0) return true;
+			if(q.a!=uint.max&&logLeaf(q.a,depth+1)) return true;
+			return q.b!=uint.max&&logLeaf(q.b,depth+1);
+		}
 		// A weight with the logarithm, the root, the inverse or a real
 		// power of `a - x` or of `x + a` for a term `a` that does not
 		// mention the axis and is defined: at the axis reflected at `a`, or
@@ -17693,20 +17705,57 @@ final class Bindings{
 		// and the certificate that the term is defined; with `fronted`
 		// the axis is reflected, and for another slope `to` has `k` and
 		// its absolute value behind the minus one.
+		// A weight with the logarithm of the axis itself has that value
+		// only on the positive axis. `y ↦ exp(y)` maps the line onto it
+		// with the derivative `exp(y)`, so the mass of a weight that is
+		// zero up to zero is that of `exp(y)` times the weight at `exp(y)`,
+		// where the logarithm is the axis. That the weight is zero up to
+		// zero is what the scalar simplifier makes of it under the mask
+		// `[x≤0]`: the literal zero, defined everywhere. Taken last as
+		// well, with `exponential`, and under the same condition.
 		static struct Moved{ BoundTerm mass; IntegralSolution turned; }
 		Moved[] moves; Table!(uint,uint) movedAt,movedObserved;
 		BoundTerm moveMass(BoundTerm t,out IntegralSolution turned,uint level=0){
 			auto n=node(t); uint[] bodies;
 			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
-			auto whole=bodies[0]; uint argument,other; uint[] rest; Rational slope; bool numbers,others;
-			if(!movedLeaf(whole,argument,numbers)||!movedArgument(argument,rest,slope,numbers)) return BoundTerm.init;
-			bool reflected=slope==Rational(-1),scaled=!reflected&&!(slope==Rational(1));
+			auto whole=bodies[0]; uint argument,other; uint[] rest; Rational slope; bool numbers,others,exponential;
+			if(!movedLeaf(whole,argument,numbers)||!movedArgument(argument,rest,slope,numbers)){
+				// The logarithm of the axis itself, in a weight that is no
+				// guard.
+				if(nodes[whole].op==BoundOp.guard||!logLeaf(whole)) return BoundTerm.init;
+				exponential=true;
+			}
+			bool reflected=!exponential&&slope==Rational(-1),scaled=!exponential&&!reflected&&!(slope==Rational(1));
 			// Asked again for each sum that the mass is a summand of.
 			auto known=movedAt.get(t.id,uint.max);
 			if(known!=uint.max){ turned=moves[known].turned; return moves[known].mass; }
 			movedAt.set(t.id,cast(uint)moves.length); moves~=Moved.init;
 			auto inner=context(at(whole)),around=context(t),opts=Options(DensityMode.preserve,true);
 			auto addOp=arena.add(arena.real_(0),arena.real_(0),true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
+			BoundTerm mass(BoundTerm w){ return distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[w,distribution(around,BoundOp.distributionLebesgue)])]); }
+			if(exponential){
+				// Zero up to zero: one scalar term under the mask.
+				auto index=freshScalarIndex(whole); auto arg=arena.variable(Sort.real_,index),body=scalarBody(at(whole),arg);
+				if(body==Term.init) return BoundTerm.init;
+				auto zero=arena.real_(0),up=arena.mask(arena.le(arg,zero),body);
+				ScalarResult vanishes,total;
+				try{ vanishes=simplify(arena,up,opts); total=simplifyDomain(arena,up,[],opts); }catch(Exception){ return BoundTerm.init; }
+				Number none;
+				if(vanishes.exhausted||total.exhausted||!vanishes.traced||!literalNumber(vanishes.output,none)||!none.im.zero||!none.re.zero||total.output!=arena.boolean(true)) return BoundTerm.init;
+				auto y=variable(inner,0),front=primitive(arena.call(Builtin.expR,[arena.real_(0)]),[y]);
+				BoundTerm[] values=[front]; foreach(i;1..depth(inner)) values~=variable(inner,i);
+				auto image=primitive(mulOp,[front,substitute(at(whole),inner,values)]);
+				auto weight=inheritHint(at(nodes[n.a].a),lambda(image)),settled=weight;
+				foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
+				if(nodes[settled.id].op!=BoundOp.lambda||movedLeaf(nodes[settled.id].a,other,others)) return BoundTerm.init;
+				auto inside=mass(settled); auto can=movedObserved.get(inside.id,uint.max);
+				if(can==uint.max){ can=observable(inside,level+1); movedObserved.set(inside.id,can); }
+				if(!can) return BoundTerm.init;
+				turned.exponential=true;
+				turned.existing=[ScalarDomain(up,total,vanishes,index,Sort.real_,[],BoundOp.scalar)];
+				moves[movedAt.get(t.id,uint.max)]=Moved(mass(weight),turned);
+				return mass(weight);
+			}
 			auto sum=rest.length?at(rest[0]):scalar(inner,arena.real_(0));
 			if(rest.length) foreach(r;rest[1..$]) sum=primitive(addOp,[sum,at(r)]);
 			// One scalar term: a term of an outer binder is not one.
@@ -17730,7 +17779,6 @@ final class Bindings{
 			auto weight=inheritHint(at(nodes[n.a].a),lambda(image)),settled=weight;
 			foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
 			if(nodes[settled.id].op!=BoundOp.lambda||movedLeaf(nodes[settled.id].a,other,others)) return BoundTerm.init;
-			BoundTerm mass(BoundTerm w){ return distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[w,distribution(around,BoundOp.distributionLebesgue)])]); }
 			// The weight under the guard of its domain and the one without
 			// are moved one after the other, and the simplifier puts the
 			// guard around both: once is enough, and then the two are one.
@@ -31983,6 +32031,18 @@ final class Bindings{
 					// The weight with `s + c * x`, or with `x + c * s`, for
 					// its axis is computed from the weight by the checker.
 					auto s=result.integrals[p.extra];
+					if(s.exponential){
+						// At the exponential of the axis: the weight under the
+						// mask `[x≤0]` is the literal zero, and defined, by
+						// the two certificates of the scalar simplifier.
+						enforce(s.existing.length==1&&s.existingAt!=uint.max,"missing certificate of a weight at the exponential of the axis");
+						auto check=s.existing[0],prefix="QSym.BindingScalar"~to!string(s.existingAt);
+						auto env="({ ξ with real := fun i => if i = "~to!string(check.variable)~" then x else ξ.real i })";
+						string zero(Term literal){ return "(Numeric.calculate_sound "~env~" n"~to!string(literal.id)~" (0 : ℚ) rfl)"; }
+						proof=".massExponential "~name(nodes[nodes[n.a].a].a)~" (fun ξ ρ x hx => Distribution.DensityProgram.zero_up_to hx "~zero(arena.real_(0))~" "~zero(arena.castTo(check.value.output,Sort.real_))~
+							" (LinearRecurrence.known ("~prefix~".DomainCertificate.domain_correct "~env~") ("~prefix~".ValueCertificate.refinement "~env~")))";
+						break;
+					}
 					enforce(s.from.length==1&&(s.to.length==1||s.to.length==3)&&s.existingAt!=uint.max,"missing term of a moved axis");
 					string scalarName(uint id){ return "n"~to!string(nodes[id].data); }
 					string literal(uint id){ return SourceCertificates.q(arena.number(arena.at(nodes[id].data)).re); }

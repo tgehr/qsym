@@ -2821,8 +2821,31 @@ private Case[] cases(){
 	Case("AxisPowerMovedBeta","∫dx [0≤x≤1]·x^b·(1-x)^a·λ[x]","ℝ"),
 	Case("AxisPowerMovedExponential","∫dx [0≤x≤1]·(1-x)^a·exp(-x)·λ[x]","ℝ"),
 	Case("AxisPowerMovedSymbolicSlope","∫dx [0≤x≤1]·(c·x+1)^a·λ[x]","ℝ"),
-	Case("AxisPowerMovedLogarithm","∫dx [0≤x≤1]·(x+1)^a·log(x+1)·λ[x]","ℝ"),
-	Case("AxisPowerLogarithm","∫dx [1≤x≤2]·x^a·log(x)·λ[x]","ℝ"),
+	Case("AxisPowerMovedLogarithm","∫dx [0≤x≤1]·(x+1)^a·log(x+1)·λ[x]","ℝ","[a≠-1]·(((a+1)⁻¹·log(2)-((a+1)^2)⁻¹)·2^(a+1)+((a+1)^2)⁻¹)+[a=-1]·(1/2·log(2)^2)"),
+	Case("AxisPowerLogarithm","∫dx [1≤x≤2]·x^a·log(x)·λ[x]","ℝ","[a≠-1]·(((a+1)⁻¹·log(2)-((a+1)^2)⁻¹)·2^(a+1)+((a+1)^2)⁻¹)+[a=-1]·(1/2·log(2)^2)"),
+	Case("AxisExponential","∫dx [2≤x≤3]·1/(x·log(x))·λ[x]","ℝ","-log(log(2))+log(log(3))"),
+	Case("AxisExponentialSquare","∫dx [2≤x≤3]·1/(x·log(x)^2)·λ[x]","ℝ","-log(3)⁻¹+log(2)⁻¹"),
+	Case("AxisExponentialRoot","∫dx [2≤x≤3]·1/(x·sqrt(log(x)))·λ[x]","ℝ","-2·sqrt(log(2))+2·sqrt(log(3))"),
+	Case("AxisExponentialBounds","∫dx [e≤x≤exp(e)]·1/(x·log(x))·λ[x]","ℝ","1"),
+	Case("AxisExponentialComparisons","∫dx [x-exp(e)≤0]·[1<x]·[-x+e≤0]·1/(x·log(x))·λ[x]","ℝ","1"),
+	Case("AxisExponentialAbove","∫dx [2≤x]·1/(x·log(x)^2)·λ[x]","ℝ","log(2)⁻¹"),
+	Case("AxisExponentialPole","∫dx [1<x≤e]·1/(x·log(x))·λ[x]","ℝ","undefined(ℝ)"),
+	Case("AxisExponentialDiverging","∫dx [2≤x]·1/(x·log(x))·λ[x]","ℝ"),
+	Case("AxisExponentialNormal","∫dx [0<x]·exp(-log(x)^2/2)/x·λ[x]","ℝ","sqrt(2·π)"),
+	Case("AxisExponentialNormalMean","∫dx [0<x]·exp(-(log(x)-m)^2/2)/x·λ[x]","ℝ","sqrt(2·π)"),
+	Case("AxisExponentialNormalMoment","∫dx [0<x]·exp(-log(x)^2/2)·λ[x]","ℝ","sqrt(2·π)·exp(1/2)"),
+	Case("AxisExponentialNormalScaled","∫dx [0<x]·exp(-(log(x)-m)^2/(2·s^2))/(x·s·sqrt(2·π))·λ[x]","ℝ","guard(s≠0,s⁻¹·abs(s))"),
+	Case("AxisExponentialCauchy","∫dx [2≤x≤3]·1/(x·(1+log(x)^2))·λ[x]","ℝ","-atan(log(2))+atan(log(3))"),
+	Case("AxisExponentialCauchyLine","∫dx [0<x]·1/(x·(1+log(x)^2))·λ[x]","ℝ","π"),
+	Case("AxisExponentialSquareOverSquare","∫dx [1≤x]·log(x)^2/x^2·λ[x]","ℝ","2"),
+	Case("AxisExponentialTerm","∫dx [2≤x≤3]·log(x)^a/x·λ[x]","ℝ"),
+	Case("AxisExponentialRootNegative","∫dx [0<x≤1]·sqrt(-log(x))·λ[x]","ℝ"),
+	Case("AxisExponentialLower","∫dx [l≤x≤3]·1/(x·log(x))·λ[x]","ℝ"),
+	Case("AxisExponentialBound","∫dx [2≤x≤u]·1/(x·log(x))·λ[x]","ℝ","[2≤u]·(-log(log(2))+log(log(u)))"),
+	Case("AxisExponentialScale","∫dx [2≤x≤3]·c/(x·log(x))·λ[x]","ℝ","c·(-log(log(2))+log(log(3)))"),
+	Case("AxisExponentialPower","∫dx [1≤x≤2]·exp(log(x)^2)·log(x)/x·λ[x]","ℝ","1/2·exp(log(2)^2)-1/2"),
+	Case("AxisExponentialInverse","∫dx [2≤x≤3]·1/log(x)·λ[x]","ℝ"),
+	Case("AxisExponentialNested","∫dx [e≤x≤3]·log(log(x))/x·λ[x]","ℝ","[1≤log(3)]·(log(3)·log(log(3))-log(3)+1)"),
 	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ","log(2)⁻¹"),
 	Case("NumberPowerAbove","∫dx [0≤x]·2^(-x)·λ[x]","ℝ","log(2)⁻¹"),
 	Case("NumberPowerBelow","∫dx [x≤0]·2^x·λ[x]","ℝ","log(2)⁻¹"),
@@ -2919,7 +2942,7 @@ private Case[] cases(){
 	Case("LogBoundSquare","∫dx [-1≤x]*[x≤1]*[x≠0]*[log(x^2)≤a]*λ[x]","ℝ","[a<0∧-1≤exp(a·(1/2))]·(2·exp(a·(1/2)))+[0≤a]·2"),
 	Case("LogBoundDomain","∫dx [x≤1]*[log(x)≤a]*λ[x]","ℝ","undefined(ℝ)"),
 	Case("LogBoundFactor","∫dx [0<x]*[x≤1]*[-log(x)/k≤t]*λ[x]","ℝ"),
-	Case("LogBoundSquared","∫dx [0<x]*[x≤1]*[log(x)^2≤a]*λ[x]","ℝ"),
+	Case("LogBoundSquared","∫dx [0<x]*[x≤1]*[log(x)^2≤a]*λ[x]","ℝ","[0≤a]·(-exp(-sqrt(a))+1)"),
 	Case("Summand","∫dx [1≤x≤2]*(log(x)+c)*λ[x]","ℝ","c+2·log(2)-1"),
 	Case("SummandQuotient","∫dx [1≤x≤2]*(1/x+c)*λ[x]","ℝ","c+log(2)"),
 	Case("SummandBounds","∫dx [a≤x≤b]*(log(x)+c)*λ[x]","ℝ","[a≤b]·(c·(-a+b)+(guard(0<a∧0<b,-a·log(a)+b·log(b)+a-b)))"),
@@ -3219,8 +3242,8 @@ private Case[] cases(){
 	Case("LogPowerOverTerms","∫dx [w≤x]*[x≤1]*(log(x)-c)/x*λ[x]","ℝ","[w≤1]·(guard(0<w,-1/2·log(w)^2))+[w≤1]·(guard(0<w,c·log(abs(w))))"),
 	Case("LogPowerTwoPoles","∫dx [1≤x≤2]*log(x)*log(x+1)*λ[x]","ℝ"),
 	Case("LogPowerOtherPole","∫dx [1≤x≤2]*log(x)^2/(x+1)*λ[x]","ℝ"),
-	Case("LogPowerAbove","∫dx [1≤x]*log(x)/x^2*λ[x]","ℝ"),
-	Case("LogPowerSeventeenth","∫dx [1≤x≤2]*log(x)^17*λ[x]","ℝ"),
+	Case("LogPowerAbove","∫dx [1≤x]*log(x)/x^2*λ[x]","ℝ","1"),
+	Case("LogPowerSeventeenth","∫dx [1≤x≤2]*log(x)^17*λ[x]","ℝ","2·((((((((((((((((log(2)-17)·log(2)+272)·log(2)-4080)·log(2)+57120)·log(2)-742560)·log(2)+8910720)·log(2)-98017920)·log(2)+980179200)·log(2)-8821612800)·log(2)+70572902400)·log(2)-494010316800)·log(2)+2964061900800)·log(2)-14820309504000)·log(2)+59281238016000)·log(2)-177843714048000)·log(2)+355687428096000)·log(2)-355687428096000"),
 	Case("MovedAxis","∫dx [1≤x]*[x≤2]*log(a-x)*λ[x]","ℝ","guard(2<a,-(a-2)·log(a-2)+(a-1)·log(a-1)-1)"),
 	Case("MovedAxisOrigin","∫dx [-1≤x]*[x<0]*log(-x)*λ[x]","ℝ","-1"),
 	Case("MovedAxisFactor","∫dx [1≤x]*[x≤2]*c*log(a-x)*λ[x]","ℝ","guard(2<a,c·(-(a-2)·log(a-2)+(a-1)·log(a-1)-1))"),
@@ -8421,7 +8444,7 @@ private void run(string directory){
 		// another slope, it is a power of the axis itself. The step is the
 		// one that moves a logarithm or a root, and it is taken where the
 		// weight at the new axis has its value by the steps checked below.
-		bool movedPower=c.name.indexOf("AxisPowerMoved")==0||c.name=="AxisPowerShiftPolynomial"||c.name=="AxisPowerShiftPole"||
+		bool movedPower=c.name.indexOf("AxisPowerMoved")==0&&c.name!="AxisPowerMovedLogarithm"||c.name=="AxisPowerShiftPolynomial"||c.name=="AxisPowerShiftPole"||
 			c.name=="AxisPowerShiftScaled"||c.name=="AxisPowerAboveShift";
 		if(movedPower){
 			enum src="Distribution.StepSource.";
@@ -8430,7 +8453,7 @@ private void run(string directory){
 			bool step(string rule){ return certificate.indexOf("."~rule~" ")>=0; }
 			// Left as they are: powers around two poles, a factor beside the
 			// power that is no power, and a slope that is a term.
-			bool retained=among("MovedBeta","MovedExponential","MovedSymbolicSlope","MovedLogarithm");
+			bool retained=among("MovedBeta","MovedExponential","MovedSymbolicSlope");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			bool reflected=among("Moved","MovedStrict","MovedAxis","MovedSquare","MovedScale","MovedRoot","MovedFunction","MovedNegative","MovedTwo","MovedBelow","MovedBelowNegative");
 			bool scaled=among("ShiftScaled","MovedSlope","MovedSlopeHalf","MovedSlopeDown","MovedSlopeInverse","MovedAboveSlope");
@@ -8476,6 +8499,32 @@ private void run(string directory){
 			enforce((certificate.indexOf(".massReflected ")>=0)==among("MaskedMoved"),c.name~" axis reflected");
 			enforce((certificate.indexOf(".massShifted ")>=0)==among("MaskedMovedAbove"),c.name~" axis moved");
 		}
+		// A weight with the logarithm of the axis itself, zero up to zero: at
+		// the exponential of the axis the logarithm is the axis, and the
+		// mass is that of the exponential times the weight there. The step
+		// is taken where the weight there has its value by another step.
+		// Cases of the logarithm that were left have their values this way:
+		// a single bound under the inverse of a square, a power above the
+		// sixteenth, a comparison of the square of the logarithm, and the
+		// logarithm beside a power of the axis, also around a pole.
+		bool exponentialAxis=c.name.indexOf("AxisExponential")==0||c.name=="LogPowerAbove"||c.name=="LogPowerSeventeenth"||c.name=="LogBoundSquared"||
+			c.name=="AxisPowerLogarithm"||c.name=="AxisPowerMovedLogarithm";
+		if(exponentialAxis){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisExponential"~name) return true; return false; }
+			// Left as they are: a single bound above which the inverse of the
+			// axis has no value, a term for the exponent or for the lower
+			// bound, the root of the negated axis under an exponential, and
+			// the inverse of the logarithm by itself.
+			bool retained=among("Diverging","Term","RootNegative","Lower","Inverse");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce((certificate.indexOf(".massExponential ")>=0)==!retained,c.name~" axis at its exponential");
+			// The weight is zero up to zero by the two certificates of the
+			// scalar simplifier for it under the mask `[x≤0]`.
+			enforce((certificate.indexOf("Distribution.DensityProgram.zero_up_to ")>=0)==!retained,c.name~" zero up to zero");
+			enforce((certificate.indexOf("LinearRecurrence.known ")>=0)==!retained,c.name~" certificates of the mask");
+			// A bound at the pole of the inverse has no value.
+			enforce((text=="undefined(ℝ)")==among("Pole"),c.name~": "~text);
+		}
 		// A positive number to the power of a polynomial of degree at most
 		// two in the axis is the exponential of that polynomial times the
 		// logarithm of the number: a factor of a density as the exponential
@@ -8507,7 +8556,7 @@ private void run(string directory){
 			// A rate that grows has no value.
 			enforce((text=="undefined(ℝ)")==among("Growing"),c.name~": "~text);
 		}
-		if(c.name.indexOf("AxisPower")==0&&!movedPower&&!maskedPower&&!numberPower){
+		if(c.name.indexOf("AxisPower")==0&&!movedPower&&!maskedPower&&!numberPower&&!exponentialAxis){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="AxisPower"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
@@ -8522,7 +8571,7 @@ private void run(string directory){
 			// missing there.
 			// Above a single bound: a bound that is a term or zero, two
 			// summands that both may diverge, and the axis below a bound.
-			bool retained=among("Negative","Lower","Competing","Exponential","Logarithm","Self",
+			bool retained=among("Negative","Lower","Competing","Exponential","Self",
 				"ShiftAcross","ShiftTerm","ShiftMixed",
 				"ZeroInverse","ZeroProduct","ZeroDomain",
 				"AboveTerm","AboveCompeting","AboveZero","AboveTwo","AbovePieces","Below");
@@ -8766,12 +8815,12 @@ private void run(string directory){
 		// leaves the observation missing. A factor that is a term, the
 		// square of a logarithm, a power with a term for its base and the
 		// axis on the other side as well keep their integral.
-		if(c.name.indexOf("ExpBound")==0||c.name.indexOf("LogBound")==0){
+		if((c.name.indexOf("ExpBound")==0||c.name.indexOf("LogBound")==0)&&c.name!="LogBoundSquared"){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
 			bool exponential=c.name.indexOf("ExpBound")==0;
-			bool retained=among("ExpBoundFactor","ExpBoundAxis","ExpBoundPowerBase","LogBoundFactor","LogBoundSquared");
+			bool retained=among("ExpBoundFactor","ExpBoundAxis","ExpBoundPowerBase","LogBoundFactor");
 			bool missing=among("LogBoundDomain");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce((text=="undefined(ℝ)")==missing,c.name~": "~text);
@@ -9192,11 +9241,11 @@ private void run(string directory){
 		// below the value, a single bound and a seventeenth power keep
 		// their integral. Two summands over the axis of which one is
 		// under a factor add between bounds that are not strict.
-		if(c.name.indexOf("LogPower")==0||c.name=="LogarithmSquare"||c.name=="LogarithmQuotient"){
+		if((c.name.indexOf("LogPower")==0||c.name=="LogarithmSquare"||c.name=="LogarithmQuotient")&&c.name!="LogPowerAbove"&&c.name!="LogPowerSeventeenth"){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="LogPower"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(src~evidence)>=0; }
-			bool retained=among("OverScaleStrict","TwoPoles","OtherPole","Above","Seventeenth");
+			bool retained=among("OverScaleStrict","TwoPoles","OtherPole");
 			bool over=c.name.indexOf("LogPowerOver")==0&&!retained||c.name=="LogarithmQuotient";
 			bool scaled=!retained&&c.name.indexOf("Scale")>=0;
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
