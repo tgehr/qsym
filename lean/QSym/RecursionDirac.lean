@@ -117,6 +117,31 @@ theorem masks_none_swap {γ : Type} [AddZeroClass γ] (add : Option γ → Optio
   | none => rfl
   | some b => cases b <;> rfl
 
+/-- A mask whose test holds is undefined where its value is. -/
+theorem mask_none_of {γ : Type} [Zero γ] (p : Option Bool) (x : Option γ) (hp : p = some true) (hx : x = none) :
+    Value.mask p x = none := by
+  subst hp hx; rfl
+
+/-- A mask whose test fails, negated, is undefined where its value is. -/
+theorem mask_not_none_of {γ : Type} [Zero γ] (p : Option Bool) (x : Option γ) (hp : p = some false) (hx : x = none) :
+    Value.mask (Value.not p) x = none := by
+  subst hp hx; rfl
+
+/-- A mask whose test is undefined is undefined. -/
+theorem mask_cond_none {γ : Type} [Zero γ] (p : Option Bool) (x : Option γ) (hp : p = none) :
+    Value.mask p x = none := by
+  subst hp; rfl
+
+/-- A value undefined whichever value a test has is undefined. -/
+theorem split_none {γ : Type} (p : Option Bool) (v : Option γ) (ht : p = some true → v = none)
+    (hf : p = some false → v = none) (hn : p = none → v = none) : v = none := by
+  cases p with
+  | none => exact hn rfl
+  | some b =>
+    cases b with
+    | false => exact hf rfl
+    | true => exact ht rfl
+
 theorem guard_dirac (p : Option Bool) (y : Option β) :
     Binding.guardValue p (diracValue y) = diracValue (Binding.guardValue p y) := by
   cases p with

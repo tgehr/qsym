@@ -4320,6 +4320,11 @@ private Case[] cases(){
 	Case("DiracMomentShiftedMul","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=2 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1*2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | 2≤k}). (3·2^(k sub 2):ℝ)"),
 	Case("DiracMomentShiftedReal","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(v1/2+n)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). ((1/2)^(k sub 1)+2·(k sub 1):ℝ)"),
 	Case("DiracMomentPartialLeaf","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<2 then δ(n sub 1) else bindD(f(n sub 1),λ(v1:ℕ).bindD(f(n sub 2),λ(v2:ℕ).δ(v1+v2))))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k=1}). (k-1:ℝ)"),
+	// A composition whose point mass reads its value through nested
+	// branches, or through a branch beside other addends, is strict in it.
+	Case("DiracSplitChoice","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ((if n≤1 then 2*v1 else 3*v1)+1))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
+	Case("DiracSplitNested","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(if n≤1 then v1+1 else if n≤3 then v1+2 else v1+3))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ(([n≠0]+[floorN(n-1)≠0]·(2·floorN(min(floorN(n-1),2))+3·floorN(floorN(n-1)-2))+1:ℝ))"),
+	Case("DiracSplitDensity","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℝ).∫(r₁:ℝ).f(n sub 1)[r₁]·δ((if n≤1 then 2*r₁ else 3*r₁)+1)[r]","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
 	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
@@ -8032,6 +8037,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("Recursion.fixed_draw_affine ")>=0,c.name~" affine weight");
 		if(c.name=="RandomMassArgumentShift") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels that read the argument");
 		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
+		if(c.name.indexOf("DiracSplit")==0) enforce(certificate.indexOf("Recursion.split_none ")>=0,c.name~" split strictness");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");
 		if(c.name=="VariableScaleByIndex")
 			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
