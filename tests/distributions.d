@@ -4347,6 +4347,10 @@ private Case[] cases(){
 	Case("DiracTupleAscending","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if 5≤get(p,0) then δ(get(p,1)) else f((get(p,0)+1,get(p,1)+get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ([¬(5≤(get(p,0)))]·((get(p,1))+(5 sub (get(p,0)))·(1/2·(5 sub (get(p,0)))-1/2)+(5 sub (get(p,0)))·(get(p,0)))+[5≤(get(p,0))]·(get(p,1)))"),
 	Case("DiracTupleInteger","μ(f:ℕ×ℤ→Distribution(ℤ)).λ(p:ℕ×ℤ).if get(p,0)≤3 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)-get(p,0)))","ℕ×ℤ→Distribution(ℤ)","λ(p:ℕ×ℤ). δ([(get(p,0))≤3]·(get(p,1))+[¬((get(p,0))≤3)]·((get(p,1))+floor(((get(p,0)) sub 3)·(-1/2·((get(p,0)) sub 3)-7/2))))"),
 	Case("DiracVectorFactorial","μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","ℕ^2→Distribution(ℕ)","λ(p:ℕ^2). δ(floorN(tgamma((get(p,0))+1))·(get(p,1)))"),
+	// An accumulator that sums the reciprocals of the counter: its recursion
+	// on values is defined where the finite sum of them is, which is where
+	// its bound is, as each of its addends is defined.
+	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),
 	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
@@ -8064,6 +8068,7 @@ private void run(string directory){
 		if(c.name.indexOf("RandomSecond")==0) enforce(certificate.indexOf("Recursion.fixed_draw_second ")>=0,c.name~" second moment");
 		if(c.name=="RandomSecondQuadraticWeight") enforce(certificate.indexOf("Recursion.fixed_draw_quadratic ")>=0,c.name~" quadratic weight");
 		if(c.name.indexOf("DiracTuple")==0||c.name=="DiracVectorFactorial") enforce(certificate.indexOf("Recursion.function_dirac ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name~" components opened");
+		if(c.name=="DiracAccumulatorHarmonic") enforce(certificate.indexOf("Summation.range_defined ")>=0,c.name~" definedness of a finite sum");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");
 		if(c.name=="VariableScaleByIndex")
 			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
