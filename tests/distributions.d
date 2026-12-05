@@ -3444,6 +3444,18 @@ private Case[] cases(){
 	Case("NestedPartRate","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·exp(-x·y/(2·v))·λ[x])·λ[y]","ℝ"),
 	Case("NestedPartSum","∫dy [0≤y]·[y≤1]·(∫dx (e^(-(x-y)^2/(2·v))+e^(-(x+y)^2/(2·v)))·λ[x])·λ[y]","ℝ"),
 	Case("NestedPartMask","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·[y≤x]·(1/(2·v))·λ[x])·λ[y]","ℝ"),
+	Case("RaisedGuard","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+y)·λ[y]","ℝ","guard(v≠0,(1:ℝ))"),
+	Case("RaisedGuardTwo","∫dy [0≤y]·[y≤1]·((guard(v≠0,(1-y)/v))+(guard(w≠0,1/w)))·λ[y]","ℝ","guard(v≠0∧w≠0,w⁻¹+v⁻¹·(1/2))"),
+	Case("RaisedGuardSame","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+(guard(v≠0,y)))·λ[y]","ℝ","guard(v≠0,(1:ℝ))"),
+	Case("RaisedGuardFactor","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))·y)·λ[y]","ℝ","guard(v≠0,(1/6:ℝ))"),
+	Case("RaisedGuardScaled","∫dy [0≤y]·[y≤1]·(2·(guard(v≠0,1-y)))·λ[y]","ℝ","guard(v≠0,(1:ℝ))"),
+	Case("RaisedGuardHalfLine","∫dy [0≤y]·((guard(0<v,exp(-y)))+exp(-2·y))·λ[y]","ℝ","guard(0<v,(3/2:ℝ))"),
+	Case("RaisedGuardRate","∫dy [0≤y]·((guard(0<v,exp(-y)))·y+exp(-2·y))·λ[y]","ℝ","guard(0<v,(3/2:ℝ))"),
+	Case("RaisedGuardLogarithm","∫dy [0<y]·[y≤1]·(log(y)·(guard(v≠0,1/v))+1)·λ[y]","ℝ","guard(v≠0,1-v⁻¹)"),
+	Case("RaisedGuardDeep","∫dy [0≤y]·[y≤1]·(y·(1+2·(guard(v≠0,1-y))))·λ[y]","ℝ","guard(v≠0,(5/6:ℝ))"),
+	Case("RaisedGuardMasked","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+[y≤1/2]·(guard(w≠0,y)))·λ[y]","ℝ"),
+	Case("RaisedGuardAxis","∫dy [0≤y]·[y≤1]·((guard(y≠2,1/(y-2)))+y)·λ[y]","ℝ"),
+	Case("RaisedGuardRest","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+exp(-y^3))·λ[y]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -9618,6 +9630,30 @@ private void run(string directory){
 			enforce(has("DomainCertificate.domain_correct ξ) rfl (QSym.BindingScalar")!=retained,c.name~" constant and slope that are defined");
 			// The guard of the domain leaves first, where there is one.
 			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!among("Absolute","BoundSlope","Below")),c.name~" guard of the domain");
+		}
+		// A guard that does not mention the axis on a summand or on a
+		// factor of a weight, under the mask of the bounds. The
+		// observations read a guard at the top of a weight, which leaves
+		// it first, and one around all that is under the mask; with the
+		// guard on a part, `[0≤y∧y≤1]·((guard(v≠0,-y+1))+y)`, the weight
+		// kept its integral, also where the guard was only a factor of
+		// two around it. The value of an observation stands under such a
+		// guard where it may be missing, so this is the weight of an
+		// integral around a sum or a product with such a value. A strict
+		// operation has no value where an operand has none: the guard
+		// leaves the real operations around it as far as they are
+		// strict, and guards that meet are one. That is done last, where
+		// no step applies, and only where the weight can then be
+		// observed. A guard under a mask of its own stays there, one
+		// that mentions the axis is not such a guard, and a weight that
+		// cannot be observed without the guard keeps its integral.
+		if(c.name.indexOf("RaisedGuard")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="RaisedGuard"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Masked","Axis","Rest");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Binding.guard_map_strict ")!=retained,c.name~" guard out of the strict operations of a weight");
+			enforce(has(".lamPointwise (fun ξ ρ x => ")||retained,c.name~" weight that changes pointwise");
 		}
 		// A part of a weight that the simplifier writes anew by itself.
 		// Where the whole weight is a term for the scalar simplifier it
