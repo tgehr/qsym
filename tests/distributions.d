@@ -2760,11 +2760,11 @@ private Case[] cases(){
 	Case("AxisPowerMaskedNumber","∫dx [1≤x]·c·x^(-3/2)·λ[x]","ℝ","2·c"),
 	Case("AxisPowerMaskedPieces","∫dx [1≤x]·c·x^(-5/2)·(1+x)·λ[x]","ℝ","c·(8/3)"),
 	Case("AxisPowerMaskedCircle","∫dx [1≤x]·c·x^(-π)·λ[x]","ℝ","[c≠0]·(-c·(-π+1)⁻¹)"),
-	Case("AxisPowerMaskedDiverging","∫dx [1≤x]·c·x^(-1/2)·λ[x]","ℝ","guard(c=0,[c≠0]·(-2·c))"),
+	Case("AxisPowerMaskedDiverging","∫dx [1≤x]·c·x^(-1/2)·λ[x]","ℝ","guard(c=0,(0:ℝ))"),
 	Case("AxisPowerMaskedBound","∫dx [0<x≤u]·c·x^a·λ[x]","ℝ","[0<u]·(guard(c=0∨(-1<a∧a=floor(a)∨-1<a∧0≤u),[c≠0]·(c·(a+1)⁻¹·u^(a+1))))"),
 	Case("AxisPowerMaskedZeroNumber","∫dx [0<x≤1]·c·x^(-1/3)·λ[x]","ℝ","c·(3/2)"),
 	Case("AxisPowerMaskedZeroBound","∫dx [0<x≤u]·c·x^(-1/3)·λ[x]","ℝ","[0<u]·(c·(3/2)·u^(2/3))"),
-	Case("AxisPowerMaskedZeroDiverging","∫dx [0<x≤1]·c·x^(-3/2)·λ[x]","ℝ","guard(c=0,[c≠0]·(-2·c))"),
+	Case("AxisPowerMaskedZeroDiverging","∫dx [0<x≤1]·c·x^(-3/2)·λ[x]","ℝ","guard(c=0,(0:ℝ))"),
 	Case("AxisPowerMaskedMoved","∫dx [0≤x<1]·c·(1-x)^a·λ[x]","ℝ","guard(c=0∨-1<a,[c≠0]·(c·(a+1)⁻¹))"),
 	Case("AxisPowerMaskedMovedAbove","∫dx [1≤x]·c·(x+1)^a·λ[x]","ℝ","guard(c=0∨a<-1,[c≠0]·(-c·(a+1)⁻¹·2^(a+1)))"),
 	Case("AxisPowerAboveTerm","∫dx [l≤x]·x^a·λ[x]","ℝ"),
@@ -2857,28 +2857,40 @@ private Case[] cases(){
 	Case("AxisPowerClosedAbove","∫dx [π≤x]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerClosedSum","∫dx [e≤x≤4]·(x^a+x^b)·λ[x]","ℝ"),
 	Case("AxisPowerClosedParameter","∫dx [exp(c)≤x≤4]·x^a·λ[x]","ℝ"),
-	Case("GatheredSummands","∫dx [0<x≤1]·(a·x⁻¹-x⁻¹)·λ[x]","ℝ","guard(a=1,[a≠1]·(-(a-1)·log(0)))"),
-	Case("GatheredSummandsPair","∫dx [0<x≤1]·(a/x-b/x)·λ[x]","ℝ","guard(a=b,[a≠b]·(-(a-b)·log(0)))"),
-	Case("GatheredSummandsConstant","∫dx [0<x≤1]·(a/x-b/x+1)·λ[x]","ℝ","(guard(a=b,[a≠b]·(-(a-b)·log(0))))+1"),
-	Case("GatheredSummandsRoot","∫dx [0<x≤1]·(a/sqrt(x)-1/x+b/x)·λ[x]","ℝ","2·a+(guard(b=1,[b≠1]·(-(b-1)·log(0))))"),
+	Case("GatheredSummands","∫dx [0<x≤1]·(a·x⁻¹-x⁻¹)·λ[x]","ℝ","guard(a=1,(0:ℝ))"),
+	Case("GatheredSummandsPair","∫dx [0<x≤1]·(a/x-b/x)·λ[x]","ℝ","guard(a=b,(0:ℝ))"),
+	Case("GatheredSummandsConstant","∫dx [0<x≤1]·(a/x-b/x+1)·λ[x]","ℝ","(guard(a=b,(0:ℝ)))+1"),
+	Case("GatheredSummandsRoot","∫dx [0<x≤1]·(a/sqrt(x)-1/x+b/x)·λ[x]","ℝ","2·a+(guard(b=1,(0:ℝ)))"),
 	Case("GatheredSummandsPower","∫dx [0<x≤1]·(a·x^b-x^b)·λ[x]","ℝ","guard(a=1∨-1<b,[a≠1]·((a-1)·(b+1)⁻¹))"),
-	Case("GatheredSummandsThree","∫dx [0<x≤1]·(a·x⁻¹-x⁻¹+c·x⁻¹)·λ[x]","ℝ","guard(a+c=1,[a+c≠1]·(-(a+c-1)·log(0)))"),
-	Case("GatheredSummandsNumbers","∫dx [0<x≤1]·(2·a·x⁻¹-3·x⁻¹)·λ[x]","ℝ","guard(a=3/2,[a≠3/2]·(-(2·a-3)·log(0)))"),
-	Case("GatheredSummandsBound","∫dx [b≤x≤1]·[0<x]·(a·x⁻¹-x⁻¹)·λ[x]","ℝ","[b≤1]·([0<b∧b≤1]·(-(a-1)·log(b))+[b≤0]·(guard(a=1,[a≠1]·(-(a-1)·log(0)))))"),
-	Case("GatheredSummandsBounds","∫dx [x≤1]·[a-x≤2]·[-a+x≤-1]·[0<x]·(a·x⁻¹-1-x⁻¹)·λ[x]","ℝ","[a≤3]·([a<2]·([2<a]·((guard(2<a∨a<1,(a-1)·(-log(abs(a-2))+log(abs(a-1)))))-1)+[a≤2]·([1<a]·(-a+(guard(a=1,[a≠1]·((a-1)·(-log(0)+log(abs(a-1))))))+1)))+[2≤a]·([a≤3]·([2<a∧a≤3]·(-(a-1)·log(a-2)+a-3)+[a≤2]·((guard(a=1,[a≠1]·(-(a-1)·log(0))))-1))))"),
-	Case("GatheredSummandsFactor","∫dx [0<x≤1]·c·(a/x-1/x)·λ[x]","ℝ","guard(c=0∨a=1,[c≠0∧a≠1]·(-(c·a-c)·log(0)))"),
-	Case("GatheredSummandsInverse","∫dx [0<x≤1]·(a/(c·x)-1/(c·x))·λ[x]","ℝ","guard(a·c⁻¹=c⁻¹∧(c≠0∧a=1),[a≠1]·(-(a·c⁻¹-c⁻¹)·log(0)))"),
-	Case("GatheredSummandsSquare","∫dx [0<x≤1]·(a/x^2-b/x^2)·λ[x]","ℝ","guard(a=b,[a≠b]·((a-b)·(0⁻¹-1)))"),
-	Case("GatheredSummandsPartial","∫dx [0<x≤1]·(sqrt(a)/x-1/x)·λ[x]","ℝ","guard(sqrt(a)=1∧(0≤a∧sqrt(a)=1),[sqrt(a)≠1]·(-(sqrt(a)-1)·log(0)))"),
-	Case("GatheredSummandsReflected","∫dx [0<x<1]·(a/(1-x)-1/(1-x))·λ[x]","ℝ","guard(a=1,[a≠1]·(-(a-1)·log(0)))"),
-	Case("GatheredSummandsMultiplied","∫dx [0<x≤1]·(a/x-1/x)^2·λ[x]","ℝ","guard(a=1,[a≠1]·((a^2-2·a+1)·(0⁻¹-1)))"),
-	Case("GatheredSummandsNested","∫dx [0<x≤1]·(a/x-b/x+(c/x-d/x))·λ[x]","ℝ","guard(a+c=b+d,[a+c≠b+d]·(-(a-b+c-d)·log(0)))"),
-	Case("GatheredSummandsTwoBounds","∫dx [0<x≤2]·[x≤b]·(a/x-1/x)·λ[x]","ℝ","[b<2]·([0<b]·(guard(a=1,[a≠1]·((a-1)·(-log(0)+log(abs(b)))))))+[2≤b]·(guard(a=1,[a≠1]·((a-1)·(-log(0)+log(2)))))"),
+	Case("GatheredSummandsThree","∫dx [0<x≤1]·(a·x⁻¹-x⁻¹+c·x⁻¹)·λ[x]","ℝ","guard(a+c=1,(0:ℝ))"),
+	Case("GatheredSummandsNumbers","∫dx [0<x≤1]·(2·a·x⁻¹-3·x⁻¹)·λ[x]","ℝ","guard(a=3/2,(0:ℝ))"),
+	Case("GatheredSummandsBound","∫dx [b≤x≤1]·[0<x]·(a·x⁻¹-x⁻¹)·λ[x]","ℝ","[b≤1]·([0<b∧b≤1]·(-(a-1)·log(b))+[b≤0]·(guard(a=1,(0:ℝ))))"),
+	Case("GatheredSummandsBounds","∫dx [x≤1]·[a-x≤2]·[-a+x≤-1]·[0<x]·(a·x⁻¹-1-x⁻¹)·λ[x]","ℝ","[a≤3]·([a<2]·([2<a]·((guard(2<a∨a<1,(a-1)·(-log(abs(a-2))+log(abs(a-1)))))-1)+[a≤2]·([1<a]·(-a+(guard(a=1,(0:ℝ)))+1)))+[2≤a]·([a≤3]·([2<a∧a≤3]·(-(a-1)·log(a-2)+a-3)+[a≤2]·((guard(a=1,(0:ℝ)))-1))))"),
+	Case("GatheredSummandsFactor","∫dx [0<x≤1]·c·(a/x-1/x)·λ[x]","ℝ","guard(c=0∨a=1,(0:ℝ))"),
+	Case("GatheredSummandsInverse","∫dx [0<x≤1]·(a/(c·x)-1/(c·x))·λ[x]","ℝ","guard(a·c⁻¹=c⁻¹∧(c≠0∧a=1),(0:ℝ))"),
+	Case("GatheredSummandsSquare","∫dx [0<x≤1]·(a/x^2-b/x^2)·λ[x]","ℝ","guard(a=b,(0:ℝ))"),
+	Case("GatheredSummandsPartial","∫dx [0<x≤1]·(sqrt(a)/x-1/x)·λ[x]","ℝ","guard(sqrt(a)=1∧(0≤a∧sqrt(a)=1),(0:ℝ))"),
+	Case("GatheredSummandsReflected","∫dx [0<x<1]·(a/(1-x)-1/(1-x))·λ[x]","ℝ","guard(a=1,(0:ℝ))"),
+	Case("GatheredSummandsMultiplied","∫dx [0<x≤1]·(a/x-1/x)^2·λ[x]","ℝ","guard(a=1,(0:ℝ))"),
+	Case("GatheredSummandsNested","∫dx [0<x≤1]·(a/x-b/x+(c/x-d/x))·λ[x]","ℝ","guard(a+c=b+d,(0:ℝ))"),
+	Case("GatheredSummandsTwoBounds","∫dx [0<x≤2]·[x≤b]·(a/x-1/x)·λ[x]","ℝ","[b<2]·([0<b]·(guard(a=1,(0:ℝ))))+[2≤b]·(guard(a=1,(0:ℝ)))"),
 	Case("GatheredSummandsAdding","∫dx [0<x≤1]·(a·log(x)-log(x))·λ[x]","ℝ","-a+1"),
 	Case("GatheredSummandsLogarithm","∫dx [0<x≤1]·(a·log(x)/x-log(x)/x)·λ[x]","ℝ"),
 	Case("GatheredSummandsAbove","∫dx [1≤x]·(a/x-b/x)·λ[x]","ℝ"),
 	Case("GatheredSummandsExponential","∫dx [0<x≤1]·(a/x-b/x)·exp(-x)·λ[x]","ℝ"),
 	Case("GatheredSummandsPuncture","∫dx [-1≤x≤1]·[x≠0]·(a/x-1/x)·λ[x]","ℝ"),
+	Case("RefutedMask","guard(c=0,[c≠0]·(1/c))","ℝ","guard(c=0,(0:ℝ))"),
+	Case("RefutedMaskPair","guard(a=b,[a≠b]·x)","ℝ","guard(a=b,(0:ℝ))"),
+	Case("RefutedMaskEither","guard(c=0∨a=1,[c≠0∧a≠1]·x)","ℝ","guard(c=0∨a=1,(0:ℝ))"),
+	Case("RefutedMaskNegated","guard(c≠0,[c=0]·x)","ℝ","guard(c≠0,(0:ℝ))"),
+	Case("RefutedMaskConjunct","guard(c=0∧0<a,[c≠0]·x)","ℝ","guard(c=0∧0<a,(0:ℝ))"),
+	Case("RefutedMaskBoth","guard(c=0,[c≠0∧0<a]·x)","ℝ","guard(c=0,(0:ℝ))"),
+	Case("RefutedMaskSummand","guard(c=0,[c≠0]·x)+1","ℝ","(guard(c=0,(0:ℝ)))+1"),
+	Case("RefutedMaskOpaque","λ(h:ℕ→ℝ).guard(c=0,[c≠0]·h(0))","(ℕ→ℝ)→ℝ","λ(h:{h:ℕ→ℝ | c=0}). (0:ℝ)"),
+	Case("RefutedMaskOrder","guard(a<b,[b<a]·x)","ℝ","guard(a<b,[b<a]·x)"),
+	Case("RefutedMaskOr","guard(c=0,[c≠0∨0<a]·x)","ℝ","guard(c=0,[c≠0∨0<a]·x)"),
+	Case("RefutedMaskPartial","guard(sqrt(a)=1,[sqrt(a)≠1]·x)","ℝ","guard(sqrt(a)=1,[sqrt(a)≠1]·x)"),
+	Case("RefutedMaskImplied","guard(0<c,[c≠0]·x)","ℝ","guard(0<c,[c≠0]·x)"),
 	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ","log(2)⁻¹"),
 	Case("NumberPowerAbove","∫dx [0≤x]·2^(-x)·λ[x]","ℝ","log(2)⁻¹"),
 	Case("NumberPowerBelow","∫dx [x≤0]·2^x·λ[x]","ℝ","log(2)⁻¹"),
@@ -3507,7 +3519,7 @@ private Case[] cases(){
 	Case("QuotientScaleStrict","∫dx [a<x≤b]*c/x*λ[x]","ℝ","[a<b]·(guard(c=0∧0≤a∨(0<a∧b≠0∨b<0∧a≠0),[c≠0]·(c·(-log(abs(a))+log(abs(b))))))"),
 	Case("QuotientScaleClosed","∫dx [1<x<2]*c/x*λ[x]","ℝ","c·log(2)"),
 	Case("QuotientScaleFactors","∫dx [1≤x≤2]*c*(1/x+x)*d*λ[x]","ℝ","c·d·(log(2)+3/2)"),
-	Case("QuotientScaleEdge","∫dx [0<x≤1]*c/x*λ[x]","ℝ","guard(c=0,[c≠0]·(-c·log(0)))"),
+	Case("QuotientScaleEdge","∫dx [0<x≤1]*c/x*λ[x]","ℝ","guard(c=0,(0:ℝ))"),
 	Case("QuotientScaleAcross","∫dx [-1≤x≤1]*c/x*λ[x]","ℝ","undefined(ℝ)"),
 	Case("QuotientScaleFunction","λ(t:ℝ).∫dx [1≤x]*[x≤t]*c/x*λ[x]","ℝ→ℝ","λ(t:ℝ). [1≤t]·(c·log(t))"),
 	Case("QuotientScaleAbove","∫dx [1≤x]*c/x^2*λ[x]","ℝ","c"),
@@ -8526,8 +8538,11 @@ private void run(string directory){
 			enforce(has("power_above_zero_closed ")==(closed&&zero),c.name~" above zero with a number");
 			enforce(!has("power_above_steady ")&&!has("power_above_zero_steady ")&&!has("power_above_zero "),c.name~" no factor that cannot be zero");
 			// The mask of the factor stands in the result unless a number
-			// decides.
-			enforce((text.indexOf("≠0]")>=0)==!closed,c.name~": "~text);
+			// decides, or the guard around it rules it out: then the
+			// result is zero under that guard.
+			bool refuted=among("MaskedDiverging","MaskedZeroDiverging");
+			enforce((text.indexOf("≠0]")>=0)==(!closed&&!refuted),c.name~": "~text);
+			enforce((certificate.indexOf("Binding.guard_mask_refuted ")>=0)==refuted,c.name~" a mask that its guard rules out");
 			enforce(has("masked_guard_integral ")==among("MaskedDomain"),c.name~" domain of a factor");
 			enforce((certificate.indexOf(".massReflected ")>=0)==among("MaskedMoved"),c.name~" axis reflected");
 			enforce((certificate.indexOf(".massShifted ")>=0)==among("MaskedMovedAbove"),c.name~" axis moved");
@@ -8631,6 +8646,23 @@ private void run(string directory){
 			enforce((certificate.indexOf("ξ ρ).trans (Binding.Reduction.sound (")>=0)==(!retained&&!adding),c.name~" summands as one");
 			enforce((certificate.indexOf("(Binding.Reduction.sound (Binding.Reduction.refl ")>=0)==(!retained&&!adding&&!multiplied),c.name~" the weight as it was");
 			enforce((certificate.indexOf("Distribution.StepSource.Piece.add ")>=0)==adding,c.name~" observations that add");
+			// The one summand has no value unless its factor is zero: its
+			// mask stands under the guard that the factor is zero, and is
+			// zero there. A power may also have a value by its exponent.
+			enforce((certificate.indexOf("Binding.guard_mask_refuted ")>=0)==(!retained&&!adding&&!among("Power")),c.name~" a mask that its guard rules out");
+		}
+		// A mask under a guard that rules it out, `guard(c=0,[c≠0]·x)`, is
+		// zero under the guard: the two conditions together are false as
+		// the simplifier writes them, and defined.
+		if(c.name.indexOf("RefutedMask")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="RefutedMask"~name) return true; return false; }
+			// Left as they are: conditions that do not rule each other
+			// out as they are written, a disjunction under the mask, a
+			// condition that may be missing, and a mask that the guard
+			// implies.
+			bool retained=among("Order","Or","Partial","Implied");
+			enforce((certificate.indexOf("Binding.guard_mask_refuted ")>=0)==!retained,c.name~" a mask that its guard rules out");
+			enforce((text.indexOf("]·")>=0)==retained,c.name~": "~text);
 		}
 		if(c.name.indexOf("AxisPower")==0&&!movedPower&&!maskedPower&&!numberPower&&!exponentialAxis&&!boundPower){
 			enum src="Distribution.StepSource.";

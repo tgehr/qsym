@@ -70,4 +70,21 @@ theorem mask_missing_absorb {α : Type} [AddZeroClass α] (add : Option α → O
     | false => rw [off rfl]; cases missingFirst <;> simp [Value.mask,Value.add]
     | true => cases missingFirst <;> cases v <;> rfl
 
+/-- A mask under a guard that rules it out is zero under that guard,
+`guard(c=0,[c≠0]·x)`: where the guard holds the mask does not, whatever is
+under it. The evidence is the mask of the two conditions together around the
+literal one, which is the literal zero. -/
+theorem guard_mask_refuted {g m : Option Bool} {v e o z : Option ℝ}
+    (he : e = some 1) (ho : o = some 0) (hz : z = some 0)
+    (h : Value.mask (Value.and g m) e = o) :
+    guardValue g (Value.mask m v) = guardValue g z := by
+  subst he ho hz
+  rcases g with _ | _ | _
+  · rfl
+  · rfl
+  · rcases m with _ | _ | _
+    · exact absurd h (by simp [Value.and, Value.mask])
+    · rfl
+    · exact absurd h (by simp [Value.and, Value.mask])
+
 end QSym.Binding
