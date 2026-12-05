@@ -4314,6 +4314,15 @@ private Case[] cases(){
 	// At a literal argument the recursion unfolds; deterministic recursions
 	// read their values.
 	Case("RandomMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(6)))","ℝ","3"),
+	// Second moments: the recursion on second moments, through the masses and
+	// the moments of the draw, where its kernels read the second moments of
+	// their points as quadratics.
+	Case("RandomSecondWalk","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n^2+n):ℝ)"),
+	Case("RandomSecondInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(1/3,δ(v+1)),scaleD(2/3,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/9·n^2+8/9·n:ℝ)"),
+	Case("RandomSecondDoubling","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/2)^n:ℝ)"),
+	Case("RandomSecondPower","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n^2+n):ℝ)"),
+	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+1/4·(n^2+n):ℝ)"),
+	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/16·n^4+5/24·n^3+3/16·n^2+1/24·n:ℝ)"),
 	// From a later start the values are guarded by the domain of the
 	// recursion, as the mass of each point mass is: one guard for both.
 	Case("DiracMomentShiftedAdd","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1+2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (2·(k sub 1)+3:ℝ)"),
@@ -8051,6 +8060,8 @@ private void run(string directory){
 		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
 		if(c.name.indexOf("DiracSplit")==0) enforce(certificate.indexOf("Recursion.split_none ")>=0,c.name~" split strictness");
 		if(c.name.indexOf("DiracSeqTotal")==0) enforce(certificate.indexOf("Recursion.fixed_extend ")>=0,c.name~" total recursion");
+		if(c.name.indexOf("RandomSecond")==0) enforce(certificate.indexOf("Recursion.fixed_draw_second ")>=0,c.name~" second moment");
+		if(c.name=="RandomSecondQuadraticWeight") enforce(certificate.indexOf("Recursion.fixed_draw_quadratic ")>=0,c.name~" quadratic weight");
 		if(c.name.indexOf("DiracTuple")==0||c.name=="DiracVectorFactorial") enforce(certificate.indexOf("Recursion.function_dirac ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name~" components opened");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");
 		if(c.name=="VariableScaleByIndex")

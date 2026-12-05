@@ -49,7 +49,7 @@ inductive Term : Kind → Type where
   | atom {k : Kind} (i : ℕ) : Term k
   | add {k : Kind} (a b : Term k) : Term k
   | mul {k : Kind} (a b : Term k) : Term k
-  | pow (a : Term .real) (n : ℕ) : Term .real
+  | pow {k : Kind} (a : Term k) (n : ℕ) : Term k
   | guard {k : Kind} (c : ℕ) (a : Term k) : Term k
   | castNZ (a : Term .natural) : Term .integer
   | castZQ (a : Term .integer) : Term .rational
@@ -68,11 +68,17 @@ noncomputable def mulOf : (k : Kind) → Option k.denote → Option k.denote →
   | .rational => Functions.mulQ.apply
   | .real => Value.mul
 
+noncomputable def powOf : (k : Kind) → Option k.denote → ℕ → Option k.denote
+  | .natural, x, n => x.map (fun (y : ℕ) => y ^ n)
+  | .integer, x, n => x.map (fun (y : ℤ) => y ^ n)
+  | .rational, x, n => x.map (fun (y : ℚ) => y ^ n)
+  | .real, x, n => x.map (fun (y : ℝ) => y ^ n)
+
 noncomputable def Term.eval (v : Valuation) : {k : Kind} → Term k → Option k.denote
   | k, .atom i => v.read k i
   | k, .add a b => addOf k (a.eval v) (b.eval v)
   | k, .mul a b => mulOf k (a.eval v) (b.eval v)
-  | _, .pow a n => (a.eval v).map (fun (x : ℝ) => x ^ n)
+  | k, .pow a n => powOf k (a.eval v) n
   | _, .guard c a => Binding.guardValue (v.condition c) (a.eval v)
   | _, .castNZ a => Functions.castNZ.apply (a.eval v)
   | _, .castZQ a => Functions.castZQ.apply (a.eval v)
@@ -260,9 +266,9 @@ theorem normal_spec (v : Valuation) (known : List (ℕ × AlgebraCertificate.Raw
     rw [mulOf_map, iha, ihb]
     by_cases ha : Holds v (normal known a) <;> by_cases hb : Holds v (normal known b) <;>
       simp [ha, hb, holds_append, Value.mul, AlgebraCertificate.Raw.mul_value]
-  | pow a n ih =>
-    have he : ∀ x : Option ℝ, (x.map (fun y : ℝ => y ^ n)).map (embed .real) = (x.map (embed .real)).map (· ^ n) := by
-      intro x; cases x <;> simp [embed]
+  | @pow k a n ih =>
+    have he : ∀ x : Option k.denote, (powOf k x n).map (embed k) = (x.map (embed k)).map (· ^ n) := by
+      intro x; cases k <;> cases x <;> simp [powOf, embed]
     simp only [Term.eval, normal]
     rw [he, ih]
     have hh : Holds v ⟨(normal known a).atoms, (normal known a).conditions, rawPower (normal known a).poly n⟩ ↔
