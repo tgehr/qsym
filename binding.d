@@ -948,7 +948,7 @@ final class Bindings{
 		}
 		return BoundTerm.init;
 	}
-	private enum GuardFact { exact, weak, ltLeft, ltRight, leLeft, leRight, upperNatural, lowerNatural, subtraction, boundAbove, boundBelow }
+	private enum GuardFact { exact, weak, ltLeft, ltRight, leLeft, leRight, upperNatural, lowerNatural, subtraction, boundAbove, boundBelow, positive }
 	private bool naturalLiteral(uint id,out ulong value){
 		auto q=nodes[id]; if(q.op!=BoundOp.scalar||arena.sort(arena.at(q.data))!=Sort.natural||!arena.isNumber(arena.at(q.data))) return false;
 		auto v=arena.number(arena.at(q.data)).re; if(v.denominator!=1||!v.small||v.integer<0) return false;
@@ -967,6 +967,14 @@ final class Bindings{
 		a=negated?cmp.a:cmp.b; b=negated?cmp.b:cmp.a;
 		lemma=negated?(strict?"not_lt":"not_le"):(strict?"lt":"le");
 		return true;
+	}
+	// A bound c≤a by a positive literal c makes a nonzero, as the guards of
+	// the calls at the predecessor are above the base cases of a recursion.
+	private bool positiveBound(uint condition,uint wanted,out GuardFact fact){
+		if(!primitiveOp(wanted,Op.builtin)||arena.view(arena.at(nodes[wanted].data)).value!=Builtin.nonzeroN) return false;
+		uint a,b; string lemma; if(!naturalOrder(condition,a,b,lemma)||nodes[wanted].a!=a) return false;
+		ulong c; if(!naturalLiteral(b,c)||c<1) return false;
+		fact=GuardFact.positive; return true;
 	}
 	// A bound b≤a makes a-b and a+1-b defined.
 	private bool subtractionBound(uint condition,uint wanted,out GuardFact fact){
@@ -1366,7 +1374,7 @@ final class Bindings{
 				if(testsDefined(test,cmp.a)){ fact=strict?GuardFact.ltLeft:GuardFact.leLeft; return true; }
 				if(testsDefined(test,cmp.b)){ fact=strict?GuardFact.ltRight:GuardFact.leRight; return true; }
 			}
-			if(naturalBound(condition,wanted,fact)||subtractionBound(condition,wanted,fact)||boundDefined(condition,wanted,fact)) return true;
+			if(naturalBound(condition,wanted,fact)||subtractionBound(condition,wanted,fact)||boundDefined(condition,wanted,fact)||positiveBound(condition,wanted,fact)) return true;
 			if(depth>=12||conditions>=128||!primitiveOp(condition,Op.and_)) return false;
 			++conditions;
 			auto pair=nodes[condition];
@@ -13232,7 +13240,7 @@ final class Bindings{
 				case StrictStep.literal,StrictStep.none:enforce(false,"missing atom of a strict polynomial"); assert(0);
 			}
 		}
-		return "(StrictPolynomial.agree (k := .real) ["~known.join(", ")~"] "~valuation~" ⟨"~(facts~"trivial").join(", ")~"⟩ "~term(first)~" "~term(second)~" rfl)";
+		return "(StrictPolynomial.agree (k := .real) ["~known.join(", ")~"] "~valuation~" "~(facts.length?"⟨"~(facts~"trivial").join(", ")~"⟩":"trivial")~" "~term(first)~" "~term(second)~" rfl)";
 	}
 	// The proof that a weight, a strict polynomial in its point, is c times the
 	// weight that is the point itself plus d, at the point v of env.
@@ -33743,6 +33751,13 @@ final class Bindings{
 								if(test.op==BoundOp.member) known="(Binding.truth_of_holds "~known~")";
 							}
 							break;
+						case GuardFact.positive:{
+							auto condition=n.a; foreach(right;conjuncts) condition=right?nodes[condition].b:nodes[condition].a;
+							uint above,below; string lemma; enforce(naturalOrder(condition,above,below,lemma));
+							ulong c; enforce(naturalLiteral(below,c));
+							known="(Ascent.nonzero_of_bound _ _ "~to!string(c)~" rfl (of_decide_eq_true rfl) (Ascent.bound_"~lemma~" _ _ "~known~"))";
+							break;
+						}
 						case GuardFact.boundAbove,GuardFact.boundBelow:{
 							auto condition=n.a; foreach(right;conjuncts) condition=right?nodes[condition].b:nodes[condition].a;
 							uint above,below; string lemma; enforce(naturalOrder(condition,above,below,lemma));

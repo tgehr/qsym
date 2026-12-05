@@ -4334,6 +4334,9 @@ private Case[] cases(){
 	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+1/4·(n^2+n):ℝ)"),
 	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/16·n^4+5/24·n^3+3/16·n^2+1/24·n:ℝ)"),
 	Case("RandomSecondVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
+	// Two calls: the guards of the moments of the calls at the predecessors
+	// are implied above the base cases.
+	Case("RandomSecondTwoCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/3,δ(a)),scaleD(2/3,δ(b))))))(n)))","ℕ→ℝ","λ(n:ℕ). (-3/5·(-2/3)^n+3/5:ℝ)"),
 	// From a later start the values are guarded by the domain of the
 	// recursion, as the mass of each point mass is: one guard for both.
 	Case("DiracMomentShiftedAdd","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1+2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (2·(k sub 1)+3:ℝ)"),
@@ -8088,6 +8091,7 @@ private void run(string directory){
 		if(c.name=="DiracSeqTotalClimb") enforce(certificate.indexOf("IntegerClimb.")>=0,c.name~" integer climb that keeps a sequence");
 		if(c.name.indexOf("RandomSecond")==0) enforce(certificate.indexOf("Recursion.fixed_draw_second ")>=0,c.name~" second moment");
 		if(c.name=="RandomSecondQuadraticWeight") enforce(certificate.indexOf("Recursion.fixed_draw_quadratic ")>=0,c.name~" quadratic weight");
+		if(c.name=="RandomSecondTwoCalls") enforce(certificate.indexOf("Ascent.nonzero_of_bound ")>=0,c.name~" guard implied above the base cases");
 		if(c.name.indexOf("DiracTuple")==0||c.name=="DiracVectorFactorial") enforce(certificate.indexOf("Recursion.function_dirac ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name~" components opened");
 		if(c.name=="DiracAccumulatorHarmonic") enforce(certificate.indexOf("Summation.range_defined ")>=0,c.name~" definedness of a finite sum");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");

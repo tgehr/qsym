@@ -79,6 +79,14 @@ theorem le_weaken_right (x a b : Option ℕ) (i j : ℕ) (ha : a = some i) (hb :
   | none => simp [Function2.apply] at h
   | some x => simp [Function2.apply, Functions.leN] at h ⊢; omega
 
+/-- A natural at least a positive literal is nonzero. -/
+theorem nonzero_of_bound (a b : Option ℕ) (c : ℕ) (hb : b = some c) (hc : 0 < c)
+    (h : Functions.leN.apply b a = some true) : Functions.nonzeroN.apply a = some true := by
+  subst hb
+  cases a with
+  | none => simp [Function2.apply] at h
+  | some a => simp [Function2.apply, Function1.apply, Functions.leN, Functions.nonzeroN] at h ⊢; omega
+
 theorem le_weaken_left (x a b : Option ℕ) (i j : ℕ) (ha : a = some i) (hb : b = some j) (hij : j ≤ i)
     (h : Functions.leN.apply a x = some true) : Functions.leN.apply b x = some true := by
   subst ha hb
