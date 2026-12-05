@@ -4341,6 +4341,12 @@ private Case[] cases(){
 	Case("DiracSeqTotalDecided","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<2 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).bindD(f(n sub 2),λ(v2:ℝ).δ((if n≤1 then v1 else 3*v2))))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ((-1/6·sqrt(3)+1/2)·(-sqrt(3))^n+(1/6·sqrt(3)+1/2)·sqrt(3)^n)"),
 	Case("DiracSeqTotalDensity","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<2 then δ(1) else (Λ(r1:ℝ). ∫(v1:ℝ). ∫(v2:ℝ). f(n sub 1)[v1]·f(n sub 2)[v2]·δ((if n≤5 then v1+v2 else 2*v1))[r1])","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n)+[5≤n]·(8·2^(n sub 5)))"),
 	Case("DiracSeqTotalMoment","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<2 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).bindD(f(n sub 2),λ(v2:ℝ).δ((if n≤5 then v1+v2 else 2*v1)))))(k)))","ℕ→ℝ","λ(k:ℕ). [k≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^k+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^k)+[5≤k]·(8·2^(k sub 5))"),
+	// The same on ℤ, where the recursion on values counts down, or climbs, to
+	// a threshold: its rows read on ℕ keep the call that the sequence reads.
+	Case("DiracSeqTotalInteger","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n<2 then δ(1) else bindD(f(n-1),λ(v1:ℝ).bindD(f(n-2),λ(v2:ℝ).δ((if n≤5 then v1+v2 else 2*v1))))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([2≤n]·([floorN(n)≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n))+[5≤floorN(n)]·(8·2^(floorN(n) sub 5)))+[n≤1])"),
+	Case("DiracSeqTotalIntegerDraw","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n<0 then δ(1) else bindD(f(n-1),λ(v1:ℝ).bindD(f(n-2),λ(v2:ℝ).δ(2*v1)))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([n≤-1]+[0≤n]·(1/2·2^floorN(n+2)+[floorN(n+2)=0]·(1/2)))"),
+	Case("DiracSeqTotalIntegerDecided","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n<2 then δ(1) else bindD(f(n-1),λ(v1:ℝ).bindD(f(n-2),λ(v2:ℝ).δ((if n≤1 then v1 else 3*v2))))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([2≤n]·((-1/6·sqrt(3)+1/2)·(-sqrt(3))^floorN(n)+(1/6·sqrt(3)+1/2)·sqrt(3)^floorN(n))+[n≤1])"),
+	Case("DiracSeqTotalClimb","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n>8 then δ(1) else bindD(f(n+1),λ(v1:ℝ).bindD(f(n+2),λ(v2:ℝ).δ((if n≥7 then v1+v2 else 2*v1))))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([n≤8]·([floorN(-n+10)≤2]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(-n+10)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(-n+10))+[3≤floorN(-n+10)]·(3·2^(floorN(-n+10) sub 3)))+[9≤n])"),
 	// Recursions on a counter and an accumulator: their recursions on values
 	// are defined everywhere, as the components of the tuple read.
 	Case("DiracTupleFactorial","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))·tgamma((get(p,0))+1))"),
@@ -8065,6 +8071,8 @@ private void run(string directory){
 		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
 		if(c.name.indexOf("DiracSplit")==0) enforce(certificate.indexOf("Recursion.split_none ")>=0,c.name~" split strictness");
 		if(c.name.indexOf("DiracSeqTotal")==0) enforce(certificate.indexOf("Recursion.fixed_extend ")>=0,c.name~" total recursion");
+		if(c.name.indexOf("DiracSeqTotalInteger")==0) enforce(certificate.indexOf("(IntegerCountdown.binary ")>=0,c.name~" integer countdown that keeps a sequence");
+		if(c.name=="DiracSeqTotalClimb") enforce(certificate.indexOf("IntegerClimb.")>=0,c.name~" integer climb that keeps a sequence");
 		if(c.name.indexOf("RandomSecond")==0) enforce(certificate.indexOf("Recursion.fixed_draw_second ")>=0,c.name~" second moment");
 		if(c.name=="RandomSecondQuadraticWeight") enforce(certificate.indexOf("Recursion.fixed_draw_quadratic ")>=0,c.name~" quadratic weight");
 		if(c.name.indexOf("DiracTuple")==0||c.name=="DiracVectorFactorial") enforce(certificate.indexOf("Recursion.function_dirac ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name~" components opened");

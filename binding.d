@@ -11150,6 +11150,10 @@ final class Bindings{
 			auto r=nodes[id];
 			if(r.op==BoundOp.apply) return nodes[r.a].op==BoundOp.variable&&nodes[r.a].data==1&&previous(r.b);
 			if(r.op==BoundOp.conditional) return rows(r.a)&&rows(r.b)&&rows(r.c);
+			// A call that a sequence reads for its definedness, as the
+			// recursions on values of randomized programs read the calls that
+			// they draw from.
+			if(r.op==BoundOp.sequence) return rows(r.a)&&rows(r.b);
 			return r.op==BoundOp.primitive&&rows(r.a)&&(r.b==uint.max||rows(r.b));
 		}
 		return rows(d.step);
@@ -11187,6 +11191,7 @@ final class Bindings{
 				return apply(variable(inner,1),down(k));
 			}
 			if(q.op==BoundOp.conditional) return conditional(row(q.a),row(q.b),row(q.c));
+			if(q.op==BoundOp.sequence) return sequence(row(q.a),row(q.b));
 			BoundTerm[] children=[row(q.a)]; if(q.b!=uint.max) children~=row(q.b);
 			return primitive(arena.at(q.data),children);
 		}
@@ -31587,6 +31592,7 @@ final class Bindings{
 							return "(IntegerCountdown.call ("~ns~".previous"~(left?"":"_rev")~" "~c~" m "~amount~") (IntegerCountdown.pred m) hg)";
 						}
 						if(z.op==BoundOp.conditional) return "(IntegerCountdown.branch "~rows(z.a,start)~" "~rows(z.b,start)~" "~rows(z.c,start)~")";
+						if(z.op==BoundOp.sequence) return "(IntegerCountdown.binary "~rows(z.a,start)~" "~rows(z.b,start)~")";
 						auto op=arena.view(arena.at(z.data)).op;
 						if(op==Op.mask||op==Op.and_) return "(IntegerCountdown.branch "~rows(z.a,start)~" "~rows(z.b,start)~" rfl)";
 						if(op==Op.or_) return "(IntegerCountdown.branch "~rows(z.a,start)~" rfl "~rows(z.b,start)~")";
@@ -31640,6 +31646,7 @@ final class Bindings{
 									"(hg _ (IntegerOrder.below m "~K~" "~dd~" (of_decide_eq_true rfl) "~le~")))";
 							}
 							if(z.op==BoundOp.conditional) return "(IntegerCountdown.branch "~rowsK(z.a,start)~" "~rowsK(z.b,start)~" "~rowsK(z.c,start)~")";
+							if(z.op==BoundOp.sequence) return "(IntegerCountdown.binary "~rowsK(z.a,start)~" "~rowsK(z.b,start)~")";
 							auto op=arena.view(arena.at(z.data)).op;
 							if(op==Op.mask||op==Op.and_) return "(IntegerCountdown.branch "~rowsK(z.a,start)~" "~rowsK(z.b,start)~" rfl)";
 							if(op==Op.or_) return "(IntegerCountdown.branch "~rowsK(z.a,start)~" rfl "~rowsK(z.b,start)~")";
