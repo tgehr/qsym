@@ -471,7 +471,10 @@ private struct CountedPiece {
 }
 private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPiece[] map; }
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
-private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
+private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft;
+	// The number of strict operations that the guard of a part written
+	// anew by the pointwise step left, on the way from that part up.
+	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
 private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
@@ -19412,6 +19415,20 @@ final class Bindings{
 				return !check.exhausted&&check.output==yes;
 			}
 			bool allowReordering=true,reordered=false;
+			// Where the whole weight is a term for the scalar simplifier it
+			// is written as one value under the guard of its domain. A
+			// weight that mentions the variable of an outer binder is none:
+			// then a part of it is written anew by itself, and the guard of
+			// the domain of that part would stand in the middle of the
+			// weight, `exp(-(x-y)^2·(guard(v≠0,v⁻¹·(1/2))))` for
+			// `exp(-(x-y)^2/(2·v))`, where no step reads it. A strict
+			// operation has no value where an operand has none, so the guard
+			// leaves the strict operations around the part, one after the
+			// other, and stands where the simplifier would have put it:
+			// `lifting` says that the term that comes back is that guard,
+			// and `lifted` how many operations it left.
+			bool outer; foreach(k;1..contexts[ctx.index].length) if(depends(body,cast(uint)k)){ outer=true; break; }
+			bool lifting; uint lifted;
 			BoundTerm rewrite(BoundTerm t,uint[] path,bool masksOnly){
 				auto n=node(t),mode=n.op==BoundOp.defined||n.op==BoundOp.holds?n.op:BoundOp.scalar;
 				if(masksOnly&&primitiveOp(t.id,Op.mask)&&(depends(at(n.b),0)||primitiveOp(n.a,Op.and_))){
@@ -19439,7 +19456,9 @@ final class Bindings{
 					else if(d.exhausted) return BoundTerm.init;
 					if(mode==BoundOp.defined) return restoreBody(d.output,ctx,argument);
 					if(mode==BoundOp.holds) return restoreBody(arena.and_(d.output,source),ctx,argument);
-					return d.output==arena.boolean(true)?simplified:guard(restoreBody(d.output,ctx,argument),simplified);
+					if(d.output==arena.boolean(true)) return simplified;
+					lifting=outer&&path.length!=0;
+					return guard(restoreBody(d.output,ctx,argument),simplified);
 				}
 				if(!masksOnly&&primitiveOp(t.id,Op.mul)&&type(t)==scalarType(Sort.real_)){
 					auto changed=cancelPair(t,path); if(changed!=BoundTerm.init) return changed;
@@ -19448,7 +19467,13 @@ final class Bindings{
 					BoundTerm[] children=[at(n.a)]; if(n.b!=uint.max) children~=at(n.b); if(n.c!=uint.max) children~=at(n.c);
 					foreach(i,child;children){
 						auto changed=rewrite(child,path~cast(uint)i,masksOnly);
-						if(changed!=BoundTerm.init){ children[i]=changed; return rebuild(t,ctx,children); }
+						if(changed!=BoundTerm.init){
+							if(lifting&&n.op==BoundOp.primitive&&n.c==uint.max&&conditionalStrict(n,i==1)&&type(t)==scalarType(Sort.real_)){
+								auto g=node(changed); children[i]=at(g.b); ++lifted;
+								return guard(at(g.a),rebuild(t,ctx,children));
+							}
+							lifting=false; children[i]=changed; return rebuild(t,ctx,children);
+						}
 					}
 				}
 				return BoundTerm.init;
@@ -19457,8 +19482,9 @@ final class Bindings{
 			if(reordered&&!pointwiseReordering(body.id,output.id).length){
 				// If the whole congruence exceeds the search bound, retain the
 				// scalar certificate path for this rewrite.
-				allowReordering=false; output=rewrite(body,[],false);
+				allowReordering=false; lifting=false; lifted=0; output=rewrite(body,[],false);
 			}
+			if(commit&&lifted&&output!=BoundTerm.init&&extra!=uint.max) scalarDomains[extra].lifted=lifted;
 			if(output==BoundTerm.init&&sort!=Sort.boolean) output=rewrite(body,[],true);
 			return output==BoundTerm.init?output:inheritHint(binder,node(binder).op==BoundOp.lambda?lambda(output):set(output));
 		}
@@ -31855,7 +31881,26 @@ final class Bindings{
 					else if(d.mode==BoundOp.holds) equality="(Binding.holdsDomain "~input~" "~domain~" "~hd~")";
 					else if(d.mode!=BoundOp.primitive) equality="(Binding.preserveDomain "~input~" (n"~to!string(arena.castTo(d.value.output,arena.sort(d.input)).id)~".eval "~env~") "~domain~
 						" "~hd~" ("~prefix~".ValueCertificate.refinement "~env~"))";
+					// Where the guard of the part left strict operations:
+					// the old term is the new one under that guard, from
+					// the part up to where the guard stands. `to` is the
+					// new term at the same place.
+					string evalUnder(uint id){ return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar ."~field~") (some x) ρ))"; }
+					string lift(uint id,size_t depth,uint to){
+						if(depth==d.path.length) return equality;
+						auto q=nodes[id],r=nodes[to],op=valueOperation(q); bool right=d.path[depth]==1;
+						auto inner=lift(right?q.b:q.a,depth+1,right?r.b:r.a),bare=evalUnder(right?r.b:r.a);
+						if(q.b==uint.max) return "(Eq.trans (congrArg "~op~" "~inner~") (Binding.guard_map_strict "~op~" rfl "~domain~" "~bare~"))";
+						auto other=evalUnder(right?q.a:q.b),f="(fun z => "~op~(right?" "~other~" z":" z "~other)~")";
+						return "(Eq.trans (congrArg "~f~" "~inner~") (Binding.guard_map_strict "~f~" "~binaryNone(op,other,right)~" "~domain~" "~bare~"))";
+					}
+					auto stands=d.path.length-d.lifted; uint target=nodes[p.to].a;
+					if(d.lifted) foreach(side;d.path[0..stands]){ auto r=nodes[target]; target=side==0?r.a:side==1?r.b:r.c; }
 					string wrap(uint id,size_t depth){
+						if(d.lifted&&depth==stands){
+							enforce(d.mode==BoundOp.scalar&&nodes[target].op==BoundOp.guard,"missing guard that left the strict operations of a weight");
+							return lift(id,depth,nodes[target].b);
+						}
 						if(depth==d.path.length){
 							if(d.mode!=BoundOp.primitive) return equality;
 							if(d.unitOperand!=uint.max){

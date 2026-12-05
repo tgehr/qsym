@@ -2163,7 +2163,8 @@ private Case[] cases(){
 	Case("AloneMixtureMean","∫dx x*(e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+e^(-(x-n)^2/(2*w))/sqrt(2*π*w))/2*λ[x]","ℝ","guard(0<v∧0<w,m·(1/2)+n·(1/2))"),
 	Case("AloneMixtureWeights","∫dx (p*e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+(1-p)*e^(-(x-n)^2/(2*w))/sqrt(2*π*w))*λ[x]","ℝ","guard(0<v∧0<w,(guard(0<v,[p≠0]·p))+(guard(0<w,[p≠1]·(-p+1))))"),
 	Case("AloneFronted","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-(x-m)^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ","guard(d≤0∨0<v,[0<d]·(guard(0<v,(1:ℝ)))+1)"),
-	Case("AloneFunction","λ(t:ℝ).∫dx ([0≤x]*[x≤t]+e^(-x^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ→ℝ","λ(t:ℝ). (guard(0<v,(1:ℝ)))+[0≤t]·t"),
+	Case("AloneFunction","λ(t:ℝ).∫dx ([0≤x]*[x≤t]+e^(-x^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0<v}). [0≤t]·t+1"),
+	Case("FrontGuardSummand","∫dx ([0≤x]·[x≤1]+guard(0<v,exp(-x^2)))·λ[x]","ℝ","(guard(0<v,sqrt(π)))+1"),
 	Case("AloneCurvature","∫dx ([0≤x]*[x≤1]+e^(-(a^2+1)*x^2))*λ[x]","ℝ","sqrt(-(-a^2-1)⁻¹·π)+1"),
 	Case("AloneRate","∫dx ([0≤x]*e^(-x*(a^2+1))+[0≤x]*[x≤1])*λ[x]","ℝ","1-(-a^2-1)⁻¹"),
 	Case("AloneQuotient","∫dx ([1/2<x]*[x≤1]*(1/x)+[0≤x]*[x≤1/2])*λ[x]","ℝ","log(2)+1/2"),
@@ -2714,7 +2715,7 @@ private Case[] cases(){
 	Case("AxisPowerZeroUpper","∫dx [0≤x]·[x≤1]·[x≤u]·x^a·λ[x]","ℝ","[u<1]·([0≤u]·(guard(0≤a∧a=floor(a)∨0≤a∧0≤u,(a+1)⁻¹·u^(a+1))))+[1≤u]·(guard(0≤a,(a+1)⁻¹))"),
 	Case("AxisPowerZeroBeta","∫dx [0≤x≤1]·x^(a-1)·λ[x]","ℝ","guard(1≤a,a⁻¹)"),
 	Case("AxisPowerZeroScale","∫dx [0≤x≤1]·c·x^a·λ[x]","ℝ","guard(0≤a,c·(a+1)⁻¹)"),
-	Case("AxisPowerZeroScaleRight","λ(f:ℝ→ℝ).λ(t:ℝ).∫dx [0≤x≤1]·x^a·f(t)·λ[x]","(ℝ→ℝ)→ℝ→ℝ","λ(f:ℝ→ℝ). λ(t:{t:ℝ | 0≤a}). (guard(a≠-1,(a+1)⁻¹))·f(t)"),
+	Case("AxisPowerZeroScaleRight","λ(f:ℝ→ℝ).λ(t:ℝ).∫dx [0≤x≤1]·x^a·f(t)·λ[x]","(ℝ→ℝ)→ℝ→ℝ","λ(f:ℝ→ℝ). λ(t:{t:ℝ | 0≤a}). f(t)·(a+1)⁻¹"),
 	Case("AxisPowerZeroAxis","∫dx [0≤x≤1]·x·x^a·λ[x]","ℝ","guard(0≤a,(a+2)⁻¹)"),
 	Case("AxisPowerZeroNatural","∫dx [0≤x≤1]·x^2·x^a·λ[x]","ℝ","guard(0≤a,(a+3)⁻¹)"),
 	Case("AxisPowerZeroScaleNatural","∫dx [0≤x≤1]·c·x^a·x^2·λ[x]","ℝ","guard(0≤a,c·(a+3)⁻¹)"),
@@ -2767,13 +2768,13 @@ private Case[] cases(){
 	Case("AxisPowerAboveNormal","∫dx [1≤x]·2·x^a/sqrt(2·π)·λ[x]","ℝ","guard(a<-1,-2·(a+1)⁻¹·sqrt(2·π)⁻¹)"),
 	Case("AxisPowerAboveOverTerm","∫dx [1≤x]·x^a/c·λ[x]","ℝ","guard(c≠0∧a<-1,-c⁻¹·(a+1)⁻¹)"),
 	Case("AxisPowerAboveScale","∫dx [1≤x]·c·x^a·λ[x]","ℝ","guard(c=0∨a<-1,[c≠0]·(-c·(a+1)⁻¹))"),
-	Case("AxisPowerAboveScaleRight","λ(f:ℝ→ℝ).λ(t:ℝ).∫dx [1≤x]·x^a·f(t)·λ[x]","(ℝ→ℝ)→ℝ→ℝ","λ(f:ℝ→ℝ). λ(t:{t:ℝ | ((t∈domain(f)))∧(f(t)=0∨a<-1)}). [f(t)≠0]·((guard(a≠-1,-(a+1)⁻¹))·f(t))"),
+	Case("AxisPowerAboveScaleRight","λ(f:ℝ→ℝ).λ(t:ℝ).∫dx [1≤x]·x^a·f(t)·λ[x]","(ℝ→ℝ)→ℝ→ℝ","λ(f:ℝ→ℝ). λ(t:{t:ℝ | ((t∈domain(f)))∧(f(t)=0∨a<-1)}). [f(t)≠0]·(guard(a≠-1,-f(t)·(a+1)⁻¹))"),
 	Case("AxisPowerAbovePareto","∫dx [1≤x]·a·x^(-a-1)·λ[x]","ℝ","guard(0≤a,[a≠0])"),
 	Case("AxisPowerMaskedProduct","∫dx [1≤x]·c·d·x^a·λ[x]","ℝ","guard(c=0∨(d=0∨a<-1),[c≠0∧d≠0]·(-c·d·(a+1)⁻¹))"),
 	Case("AxisPowerMaskedQuotient","∫dx [1≤x]·c/d·x^a·λ[x]","ℝ","guard(d≠0∧c=0∨d≠0∧a<-1,[c≠0]·(-c·d⁻¹·(a+1)⁻¹))"),
 	Case("AxisPowerMaskedDomain","∫dx [1≤x]·c·x^a/d·λ[x]","ℝ","guard(d≠0∧c=0∨d≠0∧a<-1,[c≠0]·(-c·d⁻¹·(a+1)⁻¹))"),
 	Case("AxisPowerMaskedThree","∫dx [1≤x]·3·c·x^a·λ[x]","ℝ","guard(c=0∨a<-1,[c≠0]·(-3·c·(a+1)⁻¹))"),
-	Case("AxisPowerMaskedFunction","λ(c:ℝ).λ(a:ℝ).∫dx [1≤x]·c·x^a·λ[x]","ℝ→ℝ→ℝ","λ(c:ℝ). λ(a:{a:ℝ | c=0∨a<-1}). [c≠0]·(c·(guard(a≠-1,-(a+1)⁻¹)))"),
+	Case("AxisPowerMaskedFunction","λ(c:ℝ).λ(a:ℝ).∫dx [1≤x]·c·x^a·λ[x]","ℝ→ℝ→ℝ","λ(c:ℝ). λ(a:{a:ℝ | c=0∨a<-1}). [c≠0]·(guard(a≠-1,-c·(a+1)⁻¹))"),
 	Case("AxisPowerMaskedScaledPareto","∫dx [2≤x]·b·2^b·x^(-b-1)·λ[x]","ℝ","guard(0≤b,[b≠0])"),
 	Case("AxisPowerMaskedMean","∫dx [1≤x]·x·a·x^(-a-1)·λ[x]","ℝ","guard(a=0∨1<a,[a≠0]·(-a·(-a+1)⁻¹))"),
 	Case("AxisPowerMaskedNumber","∫dx [1≤x]·c·x^(-3/2)·λ[x]","ℝ","2·c"),
@@ -3429,6 +3430,20 @@ private Case[] cases(){
 	Case("GivenGuardOther","∫dx (guard(0<v,exp(-x^2/v)+exp(-x^2/w)))·λ[x]","ℝ"),
 	Case("GivenGuardTerms","∫dx (guard(0<v∧0<w,exp(-x^2·(v+w))+exp(-x^2/v)))·λ[x]","ℝ"),
 	Case("GivenGuardOutside","guard(0<v,2·∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ"),
+	Case("NestedPart","∫dy [0≤y]·[y≤1]·(∫dx e^(-(x-y)^2/(2·v))·λ[x])·λ[y]","ℝ","guard(0<v,sqrt(2·v·π))"),
+	Case("NestedPartExponential","∫dy [0≤y]·[y≤1]·(∫dx exp(-(x-y)^2/(2·v))·λ[x])·λ[y]","ℝ","guard(0<v,sqrt(2·v·π))"),
+	Case("NestedPartDensity","∫dy [0≤y]·[y≤1]·(∫dx exp(-(x-y)^2/(2·v))/sqrt(2·π·v)·λ[x])·λ[y]","ℝ","guard(0<v,(1:ℝ))"),
+	Case("NestedPartInverse","∫dy [0≤y]·[y≤1]·(∫dx [1≤x]·[x≤2]·y/(2·x)·λ[x])·λ[y]","ℝ","1/4·log(2)"),
+	Case("NestedPartAxis","∫dy [0≤y]·[y≤1]·(∫dx [1≤x]·[x≤2]·(y+1/(2·x))·λ[x])·λ[y]","ℝ","1/2·log(2)+1/2"),
+	Case("NestedPartLogarithm","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·y·log(2·v)·λ[x])·λ[y]","ℝ","guard(0<v,1/2·log(2)+1/2·log(v))"),
+	Case("NestedPartRoot","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·(x+y)·sqrt(4·v)·λ[x])·λ[y]","ℝ","guard(0≤v,2·sqrt(v))"),
+	Case("NestedPartTwo","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·(x+y)/(2·v)/(3·w)·λ[x])·λ[y]","ℝ","guard(v≠0∧w≠0,v⁻¹·w⁻¹·(1/6))"),
+	Case("NestedPartFunction","λ(t:ℝ).∫dx [0≤x]·[x≤1]·(x+t)/(2·v)·λ[x]","ℝ→ℝ","λ(t:{t:ℝ | v≠0}). (t+1/2)·v⁻¹·(1/2)"),
+	Case("NestedPartFunctionGaussian","λ(t:ℝ).∫dx e^(-(x-t)^2/(2·v))·λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0<v}). sqrt(2·v·π)"),
+	Case("NestedPartThree","∫dz [0≤z]·[z≤1]·(∫dy [0≤y]·[y≤1]·(∫dx e^(-(x-y-z)^2/(2·v))·λ[x])·λ[y])·λ[z]","ℝ","guard(0<v,sqrt(2·v·π))"),
+	Case("NestedPartRate","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·exp(-x·y/(2·v))·λ[x])·λ[y]","ℝ"),
+	Case("NestedPartSum","∫dy [0≤y]·[y≤1]·(∫dx (e^(-(x-y)^2/(2·v))+e^(-(x+y)^2/(2·v)))·λ[x])·λ[y]","ℝ"),
+	Case("NestedPartMask","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·[y≤x]·(1/(2·v))·λ[x])·λ[y]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -8885,7 +8900,7 @@ private void run(string directory){
 			// diverges. A number for the exponent decides the guard.
 			if(above) enforce(text.indexOf("log(")<0&&(text.indexOf("guard(")>=0)==!among("AboveCube","AboveCircle","AboveInverse","AboveMixed","AboveDiverging","AboveFunction","AboveNumber","AbovePi"),c.name~": "~text);
 			// From zero on there is no logarithm: its exponent is excluded.
-			if(zero) enforce(text.indexOf("log(")<0&&(text.indexOf("guard(")>=0)==!among("ZeroCube","ZeroCircle","ZeroCubeNatural","ZeroFunction","ZeroStrictCube","ZeroStrictDiverging","ZeroNegativeCube"),c.name~": "~text);
+			if(zero) enforce(text.indexOf("log(")<0&&(text.indexOf("guard(")>=0)==!among("ZeroCube","ZeroCircle","ZeroCubeNatural","ZeroFunction","ZeroStrictCube","ZeroStrictDiverging","ZeroNegativeCube","ZeroScaleRight"),c.name~": "~text);
 		}
 		if(c.name.indexOf("AxisRoot")==0||c.name=="DomainAxisRoot"){
 			enum src="Distribution.StepSource.";
@@ -9604,6 +9619,31 @@ private void run(string directory){
 			// The guard of the domain leaves first, where there is one.
 			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!among("Absolute","BoundSlope","Below")),c.name~" guard of the domain");
 		}
+		// A part of a weight that the simplifier writes anew by itself.
+		// Where the whole weight is a term for the scalar simplifier it
+		// is written as one value under the guard of its domain. A
+		// weight that mentions the variable of an outer binder, the axis
+		// of an outer integral or the parameter of a function, is no
+		// such term. The pointwise step then writes a part of it anew,
+		// `(2·v)⁻¹` as `v⁻¹·(1/2)`, under the guard of the domain of
+		// that part, and the guard stood in the middle of the weight:
+		// `exp(-(x-y)^2·(guard(v≠0,v⁻¹·(1/2))))`. No observation reads
+		// such a weight. The Gaussian of the usual density kept its
+		// integral there or came out with that guard in every
+		// coefficient, and a quotient by `2·x` kept its integral. A
+		// strict operation has no value where an operand has none, so
+		// the guard leaves the real operations around the part within
+		// the same step, as far as they are strict, and stands where
+		// the simplifier would have put it. A mask is not strict in what
+		// is under it: the guard stays under the mask.
+		if(c.name.indexOf("NestedPart")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="NestedPart"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Rate","Sum","Mask");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has(".lamPointwise (fun ξ ρ x => ")&&has("Binding.guard_map_strict ")!=among("Mask"),c.name~" guard of a part out of the strict operations");
+			enforce(among("Mask")||text.indexOf("(guard(v≠0,v⁻¹·(1/2)))")<0,c.name~" guard in the middle of a weight");
+		}
 		// An observation of a sum under a guard, where summands add only
 		// given the guard. A Gaussian whose curvature is a term is
 		// defined for a variance of either sign and integrable for a
@@ -10263,6 +10303,12 @@ private void run(string directory){
 		// exponential with a symbolic rate. Each is observed as the rest.
 		// The quotient with a symbolic bound is observed as the rest too:
 		// the guard over the sum is the domain of the sum, and leaves.
+		// A guard in front of a summand, written by hand: the observation
+		// of the summand is under it. The weight of a function of a
+		// parameter had such a summand where the simplifier wrote a part
+		// of it anew; that guard is at the top of the weight now, and
+		// leaves the observation first.
+		if(c.name=="FrontGuardSummand") enforce(certificate.indexOf("Distribution.StepSource.guard_piece ")>=0,c.name~" guard in front of a summand");
 		if(c.name.indexOf("Alone")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Alone"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf("Distribution."~evidence)>=0; }
@@ -10273,13 +10319,13 @@ private void run(string directory){
 			enforce(has("DensityProgram.presentation_mass_rest")==rest,c.name~" rest beside an observation");
 			enforce(has("DensityProgram.observed_piece ")==!(retained||guarded||rest),c.name~" value that exists everywhere");
 			enforce(has("DensityProgram.observed_piece_guarded ")==guarded,c.name~" value under the guard of its domain");
-			enforce(has("DensityProgram.GuardedSum.sound")==among("Normal","Mixture","MixtureMean"),c.name~" guards that leave the sum together");
-			enforce(has("StepSource.guard_piece ")==among("Function"),c.name~" guard in front of a summand");
+			enforce(has("DensityProgram.GuardedSum.sound")==among("Normal","Mixture","MixtureMean","Function"),c.name~" guards that leave the sum together");
+			enforce(!has("StepSource.guard_piece "),c.name~" guard in front of a summand");
 			enforce(has("DensityProgram.domain_guard ")==among("Rate","Quotient","Tail","Constant","Three"),c.name~" value under a guard");
 			enforce(has("DensityProgram.domain_after ")==among("MixtureWeights"),c.name~" value after its factors");
 			enforce(has("DensityProgram.domain_add ")==among("Constant"),c.name~" value that is a sum");
 			enforce(has("DensityProgram.presentation_mass_gaussian_curvature")==(guarded||among("Curvature","Scale")),c.name~" curvature that is a term");
-			enforce(has("DensityProgram.mass_strict_guard")==among("Normal","Mixture","MixtureMean","MixtureWeights","Fronted","Scale"),c.name~" strict guard around the weight");
+			enforce(has("DensityProgram.mass_strict_guard")==among("Normal","Mixture","MixtureMean","MixtureWeights","Fronted","Scale","Function"),c.name~" strict guard around the weight");
 			if(c.name=="AloneFronted") enforce(has("StepSource.front_guard_piece "),c.name~" condition in front of a summand");
 		}
 		// The rest of a sum. Beside observations that add, the last summand
