@@ -9561,6 +9561,49 @@ final class Bindings{
 		}
 		return visit(body.id,0);
 	}
+	// A parameter that is a tuple of scalars of different sorts, read only
+	// through its components: the sorts of its components, in order. A
+	// component is the first of the tuple or of its rests, or an entry of a
+	// rest that is a vector.
+	private bool tupleBinder(BoundTerm body,out Sort[] sorts){
+		auto ty=pool.view(type(variable(context(body),0)));
+		if(ty.kind!=TypeKind.tuple||ty.fields.length>4) return false;
+		foreach(f;ty.fields){ Sort s; if(!pool.scalarSort(f,s)) return false; sorts~=s; }
+		auto width=sorts.length;
+		// The flat index of the first component of a rest of the parameter.
+		bool base(uint id,uint index,out size_t b){
+			auto q=nodes[id];
+			if(q.op==BoundOp.variable) return q.data==index;
+			if(q.op==BoundOp.rest&&base(q.a,index,b)){ ++b; return true; }
+			return false;
+		}
+		bool component(uint id,uint index){
+			auto q=nodes[id]; size_t b;
+			if(q.op==BoundOp.first) return base(q.a,index,b)&&b<width;
+			if(q.op==BoundOp.get&&nodes[q.b].op==BoundOp.scalar&&base(q.a,index,b)){
+				auto i=arena.at(nodes[q.b].data); if(!arena.isNumber(i)) return false;
+				auto r=arena.number(i).re; return r.small&&r.integer>=0&&b+r.integer<width;
+			}
+			return false;
+		}
+		bool visit(uint id,uint index){
+			if(!depends(at(id),index)) return true;
+			auto q=nodes[id];
+			if(component(id,index)) return true;
+			if(q.op==BoundOp.variable||q.op==BoundOp.first||q.op==BoundOp.rest||q.op==BoundOp.get) return false;
+			auto below=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed?index+1:index;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!visit(c,below)) return false;
+			return true;
+		}
+		return visit(body.id,0);
+	}
+	// The tests of definedness in a term, which opened components may decide.
+	private size_t definedTests(uint id,uint depth=0){
+		auto q=nodes[id]; if(depth>256) return 0;
+		size_t count=q.op==BoundOp.defined;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=definedTests(c,depth+1);
+		return count;
+	}
 	// Read the components of the tuple of the scalar variables arguments where
 	// the body takes them: the tuple stands for the opened parameter.
 	private BoundTerm projectComponents(BoundTerm term,Term[] arguments){
@@ -25749,8 +25792,9 @@ final class Bindings{
 						// way: the parameter is the tuple of them.
 						uint width;
 						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&!opened.get(body.id,false)&&componentBinder(body,sort,width)){
-							auto recursions=keptRecursions(body.id);
-							if(recursions){
+							// Also where only tests of definedness read them.
+							auto recursions=keptRecursions(body.id),tests=recursions?0:definedTests(body.id);
+							if(recursions||tests){
 								opened.set(body.id,true);
 								auto index=freshScalarIndex(body.id); Term[] arguments; BoundTerm[] cells;
 								foreach(j;0..width){ arguments~=arena.variable(sort,index+j); cells~=scalar(ctx,arguments[$-1]); }
@@ -25759,7 +25803,34 @@ final class Bindings{
 								BoundTerm improved(uint id){
 									if(id==source.id) return BoundTerm.init;
 									auto closed=closeOverComponents(at(id),context(body),arguments);
-									return keptRecursions(closed.id)<recursions?closed:BoundTerm.init;
+									return recursions?(keptRecursions(closed.id)<recursions?closed:BoundTerm.init):definedTests(closed.id)<tests?closed:BoundTerm.init;
+								}
+								auto trial=this.normalize(source,budget-steps,domains);
+								if(!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init){
+									auto inside=visit(source,depth+1),closed=improved(inside.output);
+									if(closed!=BoundTerm.init){
+										next=inheritHint(binder,lambda(closed)); rule=BindingRule.lambdaOpenedTuple; predicateDomain=inside.proof; extra=index;
+									}
+								}
+							}
+						}
+						// So are the components of a tuple of scalars of different sorts
+						// where tests of definedness read them, as the domain of a
+						// recursion on a counter and an accumulator does.
+						Sort[] sorts;
+						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&!opened.get(body.id,false)&&tupleBinder(body,sorts)){
+							// Recursions on such tuples keep their own readings.
+							auto tests=keptRecursions(body.id)?0:definedTests(body.id);
+							if(tests){
+								opened.set(body.id,true);
+								auto index=freshScalarIndex(body.id); Term[] arguments; BoundTerm[] cells;
+								foreach(j,s_;sorts){ arguments~=arena.variable(s_,index+cast(uint)j); cells~=scalar(ctx,arguments[$-1]); }
+								BoundTerm[] values=[tuple(ctx,cells,type(variable(context(body),0)))]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,i);
+								auto source=substitute(body,ctx,values);
+								BoundTerm improved(uint id){
+									if(id==source.id) return BoundTerm.init;
+									auto closed=closeOverComponents(at(id),context(body),arguments);
+									return definedTests(closed.id)<tests?closed:BoundTerm.init;
 								}
 								auto trial=this.normalize(source,budget-steps,domains);
 								if(!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init){
@@ -35904,9 +35975,36 @@ final class Bindings{
 				case BindingRule.lambdaOpenedTuple:{
 					// The two bodies are the terms of the reduction inside with the
 					// scalar variables set to the components of the argument.
-					auto ty=pool.view(type(variable(context(at(n.a)),0))); Sort sort;
-					enforce(ty.kind==TypeKind.vector&&pool.scalarSort(ty.fields[0],sort),"opened components have no scalar environment field");
+					auto parameter=type(variable(context(at(n.a)),0)),ty=pool.view(parameter); Sort sort;
 					import qsym.text:scalarSymbol;
+					if(ty.kind==TypeKind.tuple){
+						// Each component is read where the tuple has it: the first of
+						// the tuple or of a rest, or an entry of a rest that is a vector.
+						string[] access; Sort[] sorts;
+						void flatten(TypeId t,string at_){
+							auto v=pool.view(t); Sort c;
+							if(v.kind==TypeKind.vector){
+								enforce(pool.scalarSort(v.fields[0],c),"opened components have no scalar environment field");
+								foreach(j;0..v.length){ access~="("~at_~" "~to!string(j)~")"; sorts~=c; }
+								return;
+							}
+							enforce(v.kind==TypeKind.tuple&&pool.scalarSort(v.fields[0],c),"opened components have no scalar environment field");
+							access~="("~at_~").1"; sorts~=c;
+							auto rest=pool.tuple(v.fields[1..$]);
+							if(pool.view(rest).kind!=TypeKind.unit) flatten(rest,"("~at_~").2");
+						}
+						flatten(parameter,"x");
+						string[] updates; bool[Sort] seen;
+						foreach(c;sorts){
+							if(c in seen) continue; seen[c]=true;
+							auto field=leanSort(c); string value="ξ."~field~" i";
+							foreach_reverse(j,d;sorts) if(d==c) value="if i = "~to!string(p.extra+j)~" then "~access[j]~" else "~value;
+							updates~=field~" := fun i => "~value;
+						}
+						auto env="(fun (ξ : Env) (x : ("~leanType(parameter)~" : Binding.Ty).denote) => ({ ξ with "~updates.join(", ")~" } : Env))";
+						proof=".lamOpened "~env~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
+					}
+					enforce(ty.kind==TypeKind.vector&&pool.scalarSort(ty.fields[0],sort),"opened components have no scalar environment field");
 					auto field=leanSort(sort),carrier=sort==Sort.boolean?"Bool":scalarSymbol(sort);
 					string value="ξ."~field~" i";
 					foreach_reverse(j;0..ty.length) value="if i = "~to!string(p.extra+j)~" then x "~to!string(j)~" else "~value;

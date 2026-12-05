@@ -192,6 +192,8 @@ private Case[] cases(){
 		Case("GuardPairRest","λ(n:ℕ).get((true,guard(n≠0,1)),1)","λ(n:{n:ℕ | n≠0}). 1"),
 		Case("GuardVectorProjection","λ(n:ℕ).get((1,guard(n≠0,2)),0)","λ(n:{n:ℕ | n≠0}). 1"),
 		Case("GuardProjectionIndex","λ(n:ℕ).get((1,2),guard(n≠0,0))","λ(n:{n:ℕ | n≠0}). 1"),
+		Case("TupleComponentsDefined","λ(p:ℕ×ℝ).defined((get(p,1))*tgamma(get(p,0)+1))","λ(p:ℕ×ℝ). true"),
+		Case("VectorComponentsDefined","λ(p:ℕ×ℕ).defined((get(p,0)+1) sub 1)","λ(p:ℕ^2). true"),
 		Case("GuardProjectionConstructor","λ(n:ℕ).λ(a:ℝ).get(guard(defined(n),(a,)),0)","λ(n:ℕ). λ(a:{a:ℝ | defined(n)}). a"),
 		Case("GuardSelfConjunction","λ(n:ℕ).λ(p:ℕ×ℝ).guard(defined(n)∧defined(n),get(p,1))","λ(n:ℕ). λ(p:{p:ℕ×ℝ | defined(n)}). get(p,1)"),
 		Case("GuardSelfDisjunction","λ(n:ℕ).λ(p:ℕ×ℝ).[defined(n)∨defined(n)]·get(p,1)","λ(n:ℕ). λ(p:ℕ×ℝ). [(defined(n))]·(get(p,1))"),

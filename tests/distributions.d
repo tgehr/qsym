@@ -4325,6 +4325,12 @@ private Case[] cases(){
 	Case("DiracSplitChoice","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ((if n≤1 then 2*v1 else 3*v1)+1))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
 	Case("DiracSplitNested","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(if n≤1 then v1+1 else if n≤3 then v1+2 else v1+3))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ(([n≠0]+[floorN(n-1)≠0]·(2·floorN(min(floorN(n-1),2))+3·floorN(floorN(n-1)-2))+1:ℝ))"),
 	Case("DiracSplitDensity","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℝ).∫(r₁:ℝ).f(n sub 1)[r₁]·δ((if n≤1 then 2*r₁ else 3*r₁)+1)[r]","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
+	// Recursions on a counter and an accumulator: their recursions on values
+	// are defined everywhere, as the components of the tuple read.
+	Case("DiracTupleFactorial","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))·tgamma((get(p,0))+1))"),
+	Case("DiracTupleAscending","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if 5≤get(p,0) then δ(get(p,1)) else f((get(p,0)+1,get(p,1)+get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ([¬(5≤(get(p,0)))]·((get(p,1))+(5 sub (get(p,0)))·(1/2·(5 sub (get(p,0)))-1/2)+(5 sub (get(p,0)))·(get(p,0)))+[5≤(get(p,0))]·(get(p,1)))"),
+	Case("DiracTupleInteger","μ(f:ℕ×ℤ→Distribution(ℤ)).λ(p:ℕ×ℤ).if get(p,0)≤3 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)-get(p,0)))","ℕ×ℤ→Distribution(ℤ)","λ(p:ℕ×ℤ). δ([(get(p,0))≤3]·(get(p,1))+[¬((get(p,0))≤3)]·((get(p,1))+floor(((get(p,0)) sub 3)·(-1/2·((get(p,0)) sub 3)-7/2))))"),
+	Case("DiracVectorFactorial","μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","ℕ^2→Distribution(ℕ)","λ(p:ℕ^2). δ(floorN(tgamma((get(p,0))+1))·(get(p,1)))"),
 	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
@@ -8038,6 +8044,7 @@ private void run(string directory){
 		if(c.name=="RandomMassArgumentShift") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels that read the argument");
 		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
 		if(c.name.indexOf("DiracSplit")==0) enforce(certificate.indexOf("Recursion.split_none ")>=0,c.name~" split strictness");
+		if(c.name.indexOf("DiracTuple")==0||c.name=="DiracVectorFactorial") enforce(certificate.indexOf("Recursion.function_dirac ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name~" components opened");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");
 		if(c.name=="VariableScaleByIndex")
 			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
