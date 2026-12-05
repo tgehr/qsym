@@ -123,6 +123,7 @@ import QSym.IndexedRecurrence
 import QSym.RankedRecurrence
 import QSym.RecursionNowhere
 import QSym.RecursionDirac
+import QSym.RecursionExtend
 import QSym.RecursionObserve
 import QSym.RecursionDraw
 import QSym.RecursionMoment
