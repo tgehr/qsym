@@ -4822,6 +4822,70 @@ final class Bindings{
 		auto r=visit(body,0);
 		return r.id==body?Spread.init:r;
 	}
+	// The summands of a sum that have the same factors that mention the
+	// axis, as one summand: `a·x⁻¹-x⁻¹` as `(a-1)·x⁻¹`, below the masks
+	// around the sum. The same value at every point. Nothing is built
+	// where no two summands have the same such factors.
+	private Term gatheredSum(Term t,Term axis,uint depth=0){
+		auto v=arena.view(t);
+		if(depth>32) return t;
+		if(v.op==Op.mask){
+			auto value=arena.at(v.b),inner=gatheredSum(value,axis,depth+1);
+			return inner==value?t:arena.mask(arena.at(v.a),inner);
+		}
+		if(v.op!=Op.add||arena.sort(t)!=Sort.real_) return t;
+		Term[] summands;
+		void flat(Term u){ auto q=arena.view(u); if(q.op==Op.add){ flat(arena.at(q.a)); flat(arena.at(q.b)); }else summands~=u; }
+		flat(t); if(summands.length>64) return t;
+		bool mentions(Term u){ foreach(id;arena.viewPostorder(u)) if(arena.at(id)==axis) return true; return false; }
+		// The factors of each summand that mention the axis, in the order
+		// of their numbers, and the others as they stand.
+		Term[][] cores,others;
+		foreach(u;summands){
+			Term[] core,other;
+			void split(Term f){ auto q=arena.view(f); if(q.op==Op.mul){ split(arena.at(q.a)); split(arena.at(q.b)); }else if(mentions(f)) core~=f; else other~=f; }
+			split(u);
+			foreach(i;1..core.length) for(auto j=i;j&&core[j].id<core[j-1].id;--j){ auto f=core[j]; core[j]=core[j-1]; core[j-1]=f; }
+			cores~=core; others~=other;
+		}
+		bool same(Term[] a,Term[] b){ if(a.length!=b.length) return false; foreach(i,f;a) if(f!=b[i]) return false; return true; }
+		bool several;
+		foreach(i;0..summands.length) foreach(j;i+1..summands.length) several|=cores[i].length&&same(cores[i],cores[j]);
+		if(!several) return t;
+		Term product(Term[] fs){ auto r=arena.real_(1); foreach(i,f;fs) r=i?arena.mul(r,f):f; return r; }
+		auto used=new bool[](summands.length); Term result; bool first=true;
+		foreach(i,u;summands){
+			if(used[i]) continue;
+			auto piece=u;
+			if(cores[i].length){
+				auto sum=product(others[i]); bool grouped;
+				foreach(j;i+1..summands.length) if(!used[j]&&same(cores[i],cores[j])){ used[j]=true; grouped=true; sum=arena.add(sum,product(others[j])); }
+				if(grouped) piece=arena.mul(sum,product(cores[i]));
+			}
+			result=first?piece:arena.add(result,piece); first=false;
+		}
+		return result;
+	}
+	// Whether the sum of a weight, under its guards and masks, has two
+	// such summands. Asked of the weight as it stands: nothing is built.
+	private bool gatherable(uint id,uint depth=0){
+		auto q=nodes[id]; if(depth>32) return false;
+		if(q.op==BoundOp.guard||primitiveOp(id,Op.mask)) return gatherable(q.b,depth+1);
+		if(!primitiveOp(id,Op.add)||type(at(id))!=scalarType(Sort.real_)) return false;
+		uint[] summands;
+		void flat(uint u){ if(primitiveOp(u,Op.add)){ flat(nodes[u].a); flat(nodes[u].b); }else summands~=u; }
+		flat(id); if(summands.length>64) return false;
+		uint[][] cores;
+		foreach(u;summands){
+			uint[] core;
+			void split(uint f){ if(primitiveOp(f,Op.mul)){ split(nodes[f].a); split(nodes[f].b); }else if(depends(at(f),0)) core~=f; }
+			split(u);
+			foreach(i;1..core.length) for(auto j=i;j&&core[j]<core[j-1];--j){ auto f=core[j]; core[j]=core[j-1]; core[j-1]=f; }
+			cores~=core;
+		}
+		foreach(i;0..cores.length) foreach(j;i+1..cores.length) if(cores[i].length&&cores[i]==cores[j]) return true;
+		return false;
+	}
 	// A product with a sum that mentions the axis, or a power of such a
 	// sum, somewhere in a weight: what the expanding mode of the scalar
 	// simplifier multiplies out.
@@ -17630,6 +17694,56 @@ final class Bindings{
 			auto bare=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
 			unguarded[unguardedAt.get(t.id,uint.max)]=Unguarded(bare,checks); return bare;
 		}
+		// The observation of a weight with a sum whose summands have the
+		// same factors of the axis, `a·x⁻¹-x⁻¹`: the observation of the
+		// weight with such summands as one, `(a-1)·x⁻¹`, which is the same
+		// weight at every point. Two such summands need not be integrable
+		// where their sum is, so their observations do not add; as one
+		// summand they are read as one. Where the weight as it stands has
+		// no such summands and has a product or a power of sums, it is
+		// asked of the weight multiplied out: `multiplied`. The expanding
+		// mode of the scalar simplifier takes the new weight back to that
+		// one, under the guard of its domain where it has one, `guarded`,
+		// and that certifies the step. Used only if the result can then be
+		// observed.
+		BoundTerm collectedMass(BoundTerm t,out bool guarded,out bool multiplied) @safe {
+			auto n=node(t);
+			if(n.op!=BoundOp.distributionMass||nodes[n.a].op!=BoundOp.distributionWeight||nodes[nodes[n.a].b].op!=BoundOp.distributionLebesgue) return BoundTerm.init;
+			auto weight=nodes[nodes[n.a].a]; if(weight.op!=BoundOp.lambda) return BoundTerm.init;
+			auto inner=context(at(weight.a)); if(type(variable(inner,0))!=scalarType(Sort.real_)) return BoundTerm.init;
+			auto from=at(nodes[n.a].a);
+			if(!gatherable(weight.a)){
+				if(!multipliable(weight.a)) return BoundTerm.init;
+				from=rewritten(from,true); if(from==BoundTerm.init||!gatherable(node(from).a)) return BoundTerm.init;
+				multiplied=true;
+			}
+			auto argument=arena.variable(Sort.real_,freshScalarIndex(node(from).a));
+			BoundTerm gather(uint id,uint level){
+				auto q=nodes[id];
+				// The guard of the domain is not taken along: the simplifier
+				// puts it around what it makes of the new weight.
+				if(q.op==BoundOp.guard) return level>8?BoundTerm.init:gather(q.b,level+1);
+				auto source=scalarBody(at(id),argument); if(source==Term.init) return BoundTerm.init;
+				auto together=gatheredSum(source,argument);
+				return together==source?BoundTerm.init:restoreBody(together,inner,argument);
+			}
+			auto body=gather(node(from).a,0); if(body==BoundTerm.init) return BoundTerm.init;
+			auto ctx=context(t);
+			BoundTerm mass(BoundTerm w){ return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[w,at(nodes[n.a].b)])]); }
+			auto together=inheritHint(at(nodes[n.a].a),lambda(body));
+			auto back=rewritten(together,true); if(back==BoundTerm.init) return BoundTerm.init;
+			if(back.id!=from.id){
+				ScalarDomain[] checks; auto bare=unguardDomain(mass(back),checks);
+				if(bare==BoundTerm.init||bare.id!=mass(from).id) return BoundTerm.init;
+				guarded=true;
+			}
+			// What the simplifier makes of the new weight in its usual mode
+			// is what the steps will see.
+			auto settled=together;
+			foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
+			if(settled.id==nodes[n.a].a) return BoundTerm.init;
+			return observable(mass(settled),0)?mass(together):BoundTerm.init;
+		}
 		bool observed(BoundTerm inside,uint depth) @safe {
 			IntegralSolution trial; bool found=integrateSteps(inside,trial)!=BoundTerm.init;
 			if(!found){ trial=IntegralSolution.init; found=integratePolynomials(inside,trial)!=BoundTerm.init; }
@@ -21538,6 +21652,40 @@ final class Bindings{
 			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
 				BoundTerm under; auto receding=unguardReceding(at(result.output),under);
 				if(receding!=BoundTerm.init&&observable(under,0)){ next=receding; rule=BindingRule.distributionMassReceding; }
+			}
+			// Or with the summands of a sum that have the same factors of the
+			// axis as one. The new weight multiplied out is the old one, or
+			// the old one multiplied out, or one of these under the guard of
+			// its domain, which the observation does without: so both
+			// observations come to the same one.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				bool guarded,multiplied; auto gathered=collectedMass(at(result.output),guarded,multiplied);
+				if(gathered!=BoundTerm.init){
+					auto source=nodes[current.a],target=nodes[nodes[gathered.id].a].a;
+					BoundTerm observation(BoundTerm w){ return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[w,at(source.b)])]); }
+					// The reduction of an observation at its weight, by congruence.
+					uint around(uint from,BoundTerm to,uint inner){
+						auto weighted=nodes[observation(to).id].a;
+						return emit(BindingRule.congr,from,observation(to).id,emit(BindingRule.congr,nodes[from].a,weighted,inner,emit(BindingRule.refl,source.b,source.b)));
+					}
+					auto common=at(source.a); auto left=emit(BindingRule.refl,result.output,result.output);
+					if(multiplied){
+						uint wideIndex; common=pointwise(at(source.a),wideIndex,true);
+						enforce(common!=BoundTerm.init,"the multiplied weight changed");
+						left=around(result.output,common,emit(wideIndex==uint.max?BindingRule.pointwiseReordered:BindingRule.pointwise,source.a,common.id,uint.max,uint.max,wideIndex));
+					}
+					uint index; auto back=pointwise(at(target),index,true);
+					enforce(back!=BoundTerm.init&&(back.id==common.id)==!guarded,"the gathered weight changed");
+					auto right=around(gathered.id,back,emit(index==uint.max?BindingRule.pointwiseReordered:BindingRule.pointwise,target,back.id,uint.max,uint.max,index));
+					if(guarded){
+						ScalarDomain[] checks; auto bare=unguardDomain(observation(back),checks);
+						enforce(bare.id==observation(common).id,"the domain of the gathered weight changed");
+						auto certificate=cast(uint)scalarDomains.length; scalarDomains~=checks;
+						auto domain=emit(BindingRule.distributionMassDomain,observation(back).id,bare.id,checks.length==2?certificate+1:uint.max,uint.max,certificate);
+						right=emit(BindingRule.trans,gathered.id,bare.id,right,domain);
+					}
+					next=gathered; rule=BindingRule.commonReduction; predicateDomain=left; excludedZero=right;
+				}
 			}
 			if(current.op==BoundOp.distributionMass&&nodes[current.a].op==BoundOp.distributionDirac){
 				next=sequence(at(nodes[current.a].a),scalar(ctx,arena.real_(1))); rule=BindingRule.distributionMassDirac;

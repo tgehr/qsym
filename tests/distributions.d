@@ -2857,6 +2857,28 @@ private Case[] cases(){
 	Case("AxisPowerClosedAbove","∫dx [π≤x]·x^a·λ[x]","ℝ"),
 	Case("AxisPowerClosedSum","∫dx [e≤x≤4]·(x^a+x^b)·λ[x]","ℝ"),
 	Case("AxisPowerClosedParameter","∫dx [exp(c)≤x≤4]·x^a·λ[x]","ℝ"),
+	Case("GatheredSummands","∫dx [0<x≤1]·(a·x⁻¹-x⁻¹)·λ[x]","ℝ","guard(a=1,[a≠1]·(-(a-1)·log(0)))"),
+	Case("GatheredSummandsPair","∫dx [0<x≤1]·(a/x-b/x)·λ[x]","ℝ","guard(a=b,[a≠b]·(-(a-b)·log(0)))"),
+	Case("GatheredSummandsConstant","∫dx [0<x≤1]·(a/x-b/x+1)·λ[x]","ℝ","(guard(a=b,[a≠b]·(-(a-b)·log(0))))+1"),
+	Case("GatheredSummandsRoot","∫dx [0<x≤1]·(a/sqrt(x)-1/x+b/x)·λ[x]","ℝ","2·a+(guard(b=1,[b≠1]·(-(b-1)·log(0))))"),
+	Case("GatheredSummandsPower","∫dx [0<x≤1]·(a·x^b-x^b)·λ[x]","ℝ","guard(a=1∨-1<b,[a≠1]·((a-1)·(b+1)⁻¹))"),
+	Case("GatheredSummandsThree","∫dx [0<x≤1]·(a·x⁻¹-x⁻¹+c·x⁻¹)·λ[x]","ℝ","guard(a+c=1,[a+c≠1]·(-(a+c-1)·log(0)))"),
+	Case("GatheredSummandsNumbers","∫dx [0<x≤1]·(2·a·x⁻¹-3·x⁻¹)·λ[x]","ℝ","guard(a=3/2,[a≠3/2]·(-(2·a-3)·log(0)))"),
+	Case("GatheredSummandsBound","∫dx [b≤x≤1]·[0<x]·(a·x⁻¹-x⁻¹)·λ[x]","ℝ","[b≤1]·([0<b∧b≤1]·(-(a-1)·log(b))+[b≤0]·(guard(a=1,[a≠1]·(-(a-1)·log(0)))))"),
+	Case("GatheredSummandsBounds","∫dx [x≤1]·[a-x≤2]·[-a+x≤-1]·[0<x]·(a·x⁻¹-1-x⁻¹)·λ[x]","ℝ","[a≤3]·([a<2]·([2<a]·((guard(2<a∨a<1,(a-1)·(-log(abs(a-2))+log(abs(a-1)))))-1)+[a≤2]·([1<a]·(-a+(guard(a=1,[a≠1]·((a-1)·(-log(0)+log(abs(a-1))))))+1)))+[2≤a]·([a≤3]·([2<a∧a≤3]·(-(a-1)·log(a-2)+a-3)+[a≤2]·((guard(a=1,[a≠1]·(-(a-1)·log(0))))-1))))"),
+	Case("GatheredSummandsFactor","∫dx [0<x≤1]·c·(a/x-1/x)·λ[x]","ℝ","guard(c=0∨a=1,[c≠0∧a≠1]·(-(c·a-c)·log(0)))"),
+	Case("GatheredSummandsInverse","∫dx [0<x≤1]·(a/(c·x)-1/(c·x))·λ[x]","ℝ","guard(a·c⁻¹=c⁻¹∧(c≠0∧a=1),[a≠1]·(-(a·c⁻¹-c⁻¹)·log(0)))"),
+	Case("GatheredSummandsSquare","∫dx [0<x≤1]·(a/x^2-b/x^2)·λ[x]","ℝ","guard(a=b,[a≠b]·((a-b)·(0⁻¹-1)))"),
+	Case("GatheredSummandsPartial","∫dx [0<x≤1]·(sqrt(a)/x-1/x)·λ[x]","ℝ","guard(sqrt(a)=1∧(0≤a∧sqrt(a)=1),[sqrt(a)≠1]·(-(sqrt(a)-1)·log(0)))"),
+	Case("GatheredSummandsReflected","∫dx [0<x<1]·(a/(1-x)-1/(1-x))·λ[x]","ℝ","guard(a=1,[a≠1]·(-(a-1)·log(0)))"),
+	Case("GatheredSummandsMultiplied","∫dx [0<x≤1]·(a/x-1/x)^2·λ[x]","ℝ","guard(a=1,[a≠1]·((a^2-2·a+1)·(0⁻¹-1)))"),
+	Case("GatheredSummandsNested","∫dx [0<x≤1]·(a/x-b/x+(c/x-d/x))·λ[x]","ℝ","guard(a+c=b+d,[a+c≠b+d]·(-(a-b+c-d)·log(0)))"),
+	Case("GatheredSummandsTwoBounds","∫dx [0<x≤2]·[x≤b]·(a/x-1/x)·λ[x]","ℝ","[b<2]·([0<b]·(guard(a=1,[a≠1]·((a-1)·(-log(0)+log(abs(b)))))))+[2≤b]·(guard(a=1,[a≠1]·((a-1)·(-log(0)+log(2)))))"),
+	Case("GatheredSummandsAdding","∫dx [0<x≤1]·(a·log(x)-log(x))·λ[x]","ℝ","-a+1"),
+	Case("GatheredSummandsLogarithm","∫dx [0<x≤1]·(a·log(x)/x-log(x)/x)·λ[x]","ℝ"),
+	Case("GatheredSummandsAbove","∫dx [1≤x]·(a/x-b/x)·λ[x]","ℝ"),
+	Case("GatheredSummandsExponential","∫dx [0<x≤1]·(a/x-b/x)·exp(-x)·λ[x]","ℝ"),
+	Case("GatheredSummandsPuncture","∫dx [-1≤x≤1]·[x≠0]·(a/x-1/x)·λ[x]","ℝ"),
 	Case("AxisPowerBase","∫dx [0≤x≤1]·2^x·λ[x]","ℝ","log(2)⁻¹"),
 	Case("NumberPowerAbove","∫dx [0≤x]·2^(-x)·λ[x]","ℝ","log(2)⁻¹"),
 	Case("NumberPowerBelow","∫dx [x≤0]·2^x·λ[x]","ℝ","log(2)⁻¹"),
@@ -8587,6 +8609,28 @@ private void run(string directory){
 			enforce(!has("power_between ")&&!has("power_piece "),c.name~" no number for the bound");
 			enforce(has("PowerOn.scaleLeft ")==among("Term"),c.name~" factor");
 			enforce(has("PowerOn.mul ")==among("Axis"),c.name~" product with the axis");
+		}
+		// Summands with the same factors of the axis, as one: two of them
+		// need not be integrable where their sum is, `a/x-b/x` down to
+		// zero, so their observations do not add. The weight with them as
+		// one summand is the same at every point; the simplifier in its
+		// expanding mode takes it back to the weight as it was.
+		if(c.name.indexOf("GatheredSummands")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="GatheredSummands"~name) return true; return false; }
+			// Left as they are, where the one summand is not read: the
+			// logarithm over the axis down to zero, the inverse of the axis
+			// above a bound, an exponential beside the sum, and a point
+			// that the mask leaves out.
+			bool retained=among("Logarithm","Above","Exponential","Puncture");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			// Where the observations of the summands add they are taken as before.
+			bool adding=among("Adding");
+			// Both observations come to one: that of the weight as it was,
+			// or, where a product had to be multiplied out first, of that.
+			bool multiplied=among("Factor","Multiplied");
+			enforce((certificate.indexOf("ξ ρ).trans (Binding.Reduction.sound (")>=0)==(!retained&&!adding),c.name~" summands as one");
+			enforce((certificate.indexOf("(Binding.Reduction.sound (Binding.Reduction.refl ")>=0)==(!retained&&!adding&&!multiplied),c.name~" the weight as it was");
+			enforce((certificate.indexOf("Distribution.StepSource.Piece.add ")>=0)==adding,c.name~" observations that add");
 		}
 		if(c.name.indexOf("AxisPower")==0&&!movedPower&&!maskedPower&&!numberPower&&!exponentialAxis&&!boundPower){
 			enum src="Distribution.StepSource.";
