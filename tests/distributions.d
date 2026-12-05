@@ -4323,6 +4323,7 @@ private Case[] cases(){
 	Case("RandomSecondPower","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n^2+n):ℝ)"),
 	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+1/4·(n^2+n):ℝ)"),
 	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/16·n^4+5/24·n^3+3/16·n^2+1/24·n:ℝ)"),
+	Case("RandomSecondVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
 	// From a later start the values are guarded by the domain of the
 	// recursion, as the mass of each point mass is: one guard for both.
 	Case("DiracMomentShiftedAdd","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1+2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (2·(k sub 1)+3:ℝ)"),

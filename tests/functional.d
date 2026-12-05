@@ -261,7 +261,13 @@ private Case[] cases(){
 		// does not read. Its sort decides the casts that the output shows.
 		Case("ShadowedReal","λ(x:ℕ). ((x+2)⁻¹:ℝ)","λ(x:ℕ). ((x+2)⁻¹:ℝ)","x:ℝ"),
 		Case("ShadowedRational","λ(x:ℕ). (x+2)⁻¹","λ(x:ℕ). (x+2)⁻¹","x:ℝ"),
-		Case("ShadowedSummation","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))","x:ℝ")
+		Case("ShadowedSummation","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))","x:ℝ"),
+		// Embeddings of sums and products spread over their summands where
+		// these cancel with others; else they keep their sums.
+		Case("CastSumCancels","λ(n:ℕ).((n+1):ℝ)-(n:ℝ)","λ(n:ℕ). (1:ℝ)"),
+		Case("CastSumScaled","λ(n:ℕ).1/4*((n^2+n):ℝ)-1/4*((n^2):ℝ)","λ(n:ℕ). (1/4·n:ℝ)"),
+		Case("CastProductCancels","λ(n:ℕ).((2*n):ℝ)-(n:ℝ)","λ(n:ℕ). (n:ℝ)"),
+		Case("CastSumKept","λ(n:ℕ).1/4*((n^2+n):ℝ)","λ(n:ℕ). (1/4·(n^2+n):ℝ)")
 	];
 }
 private string[] run(string directory=""){

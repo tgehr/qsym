@@ -96,6 +96,39 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 		if(result.output.id in seen){ budget.exhausted=true; break; }
 		engine.restart();
 	}
+	// An embedding of a sum keeps its sum in the normal form, as the
+	// embedding of a successor does. Where the summands cancel with others
+	// once the embeddings are spread over them, the reading so is smaller:
+	// it is taken, and narrowed again.
+	if(!options.expandScalarEmbeddings) foreach(round;0..4){
+		if(budget.exhausted||!embeddedSum(a,result.output)) break;
+		// A reading that runs out of budget is not taken, and leaves the
+		// normal form as it was.
+		scope(exit) budget.exhausted=false;
+		try{
+			// Spread over the summands in the sort of the root, where its algebra
+			// reads them.
+			auto embeddings=new Embeddings(a,d,budget);
+			auto start=a.castTo(result.output,a.sort(root));
+			if(a.sort(start)!=Sort.real_&&a.sort(start)!=Sort.complex) break;
+			auto wide=embeddings.expand(start,context);
+			if(wide.after==start) break;
+			auto normalized=engine.go(wide.after,context);
+			auto step=d.trans(wide,normalized,context),output=normalized.after;
+			while(numeric(a.sort(output))){
+				auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
+				if(a.sort(lower)==a.sort(output)) break;
+				auto q=engine.go(lower,context);
+				step=d.trans(step,d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context),context);
+				output=q.after;
+			}
+			// Taken where summands cancel, so that there are fewer of them:
+			// a reading that only orders them otherwise is not taken.
+			if(budget.exhausted||summands(a,output)>=summands(a,result.output)) break;
+			result.certificate=d.trans(result.certificate,step,context);
+			result.output=output;
+		}catch(Limit e){ break; }
+	}
 	result.exhausted=budget.exhausted;
 	return result;
 }
@@ -133,4 +166,25 @@ unittest{
 	assert(limited.exhausted&&limited.output==a.add(x,zero));
 	auto z=a.variable(Sort.complex,0);
 	assert(simplify(a,a.conj(a.conj(z))).output==z);
+}
+
+// An embedding of a sum or a product of a lesser sort inside a term.
+// The summands of a sum, through the embeddings of sums of lesser sorts.
+private size_t summands(Arena a,Term t) @safe{
+	auto n=a.view(t);
+	if(Embeddings.conversion(n)) return summands(a,a.viewChild(t,0));
+	if(n.op==Op.add||n.op==Op.builtin&&(n.value==Builtin.addN||n.value==Builtin.addZ||n.value==Builtin.addQ)){
+		size_t k; foreach(i;0..n.arity) k+=summands(a,a.viewChild(t,i)); return k;
+	}
+	return 1;
+}
+private bool embeddedSum(Arena a,Term t) @safe{
+	foreach(id;a.viewPostorder(t)){
+		auto n=a.view(a.at(id));
+		if(!Embeddings.conversion(n)) continue;
+		auto c=a.view(a.viewChild(a.at(id),0));
+		if(c.op==Op.add||c.op==Op.mul||c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ||
+			c.value==Builtin.mulN||c.value==Builtin.mulZ||c.value==Builtin.mulQ)) return true;
+	}
+	return false;
 }
