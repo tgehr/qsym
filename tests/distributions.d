@@ -3345,12 +3345,52 @@ private Case[] cases(){
 	Case("MovedAxisSlopeProduct","∫dx [0≤x≤1]*x*log(2*x+1)*λ[x]","ℝ","3/8·log(3)"),
 	Case("MovedAxisSlopeNested","∫dy [0≤y≤1]*(∫dx [0≤x≤1]*log(1+y+2*x)*λ[x])*λ[y]","ℝ","7·log(2)-9/4·log(3)-3/2"),
 	Case("MovedAxisSlopeTwo","∫dx [0≤x≤1]*log(2*x+1)*log(3*x+1)*λ[x]","ℝ"),
-	Case("MovedAxisSlopeTerm","∫dx [0≤x≤1]*log(c*x+1)*λ[x]","ℝ"),
 	Case("MovedAxisPartial","∫dx [0≤x≤1]*log(1/c-x)*λ[x]","ℝ"),
 	Case("MovedAxisTwo","∫dx [0≤x≤1]*(log(3-x)+log(a-x))*λ[x]","ℝ"),
 	Case("MovedAxisProduct","∫dx [0≤x≤1]*log(a-x)*log(x)*λ[x]","ℝ"),
 	Case("MovedAxisTimes","∫dx [0≤x≤1]*x*log(a-x)*λ[x]","ℝ","(guard(1<a,-1/2·a^2·log(a)-(a-1)·(-a·(1/2)+1/2)·log(a-1)+1/4·a^2-(a-1)·(a·(1/4)-1/4)))+(guard(1<a,a·(a·log(a)-(a-1)·log(a-1)-1)))"),
 	Case("MovedAxisExponential","∫dx [0≤x≤1]*exp(-x)*log(a-x)*λ[x]","ℝ"),
+	Case("SlopedAxis","∫dx [0≤x≤1]·1/(a·x+1)·λ[x]","ℝ","[0<a]·(a⁻¹·log(a+1))+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1<a,-log(abs(a+1)))))+[a=0]"),
+	Case("SlopedAxisRoot","∫dx [0≤x≤1]·sqrt(a·x+1)·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0]"),
+	Case("SlopedAxisLogarithm","∫dx [0≤x≤1]·log(c·x+1)·λ[x]","ℝ","[0<c]·(((c+1)·log(c+1)-c)·c⁻¹)+[c<0]·mulR((-c)⁻¹,[c≤0]·(guard(-1<c,-(c+1)·log(c+1)+c)))"),
+	Case("SlopedAxisConstant","∫dx [0≤x≤1]·log(a·x+b)·λ[x]","ℝ","[a=0]·(guard(0<b,log(b)))+[0<a]·mulR(a⁻¹,[0≤a]·(guard(0<b∧0<a+b,-b·log(b)+(a+b)·log(a+b)-a)))+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(0<a+b∧0<b,b·log(b)-(a+b)·log(a+b)+a)))"),
+	Case("SlopedAxisInverse","∫dx [0≤x≤1]·1/(a·x+b)·λ[x]","ℝ","[a=0]·(guard(b≠0,b⁻¹))+[0<a]·mulR(a⁻¹,[0≤a]·(guard(0<b∧a+b≠0∨a+b<0∧b≠0,-log(abs(b))+log(abs(a+b)))))+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(0<a+b∧b≠0∨b<0∧a+b≠0,log(abs(b))-log(abs(a+b)))))"),
+	Case("SlopedAxisSquare","∫dx [0≤x≤1]·1/(a·x+1)^2·λ[x]","ℝ","[0<a]·((1-(a+1)⁻¹)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1<a,-1+(a+1)⁻¹)))+[a=0]"),
+	Case("SlopedAxisCube","∫dx [0≤x≤1]·1/(a·x+1)^3·λ[x]","ℝ","[0<a]·((1/2-((a+1)^2)⁻¹·(1/2))·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1<a,-1/2+((a+1)^2)⁻¹·(1/2))))+[a=0]"),
+	Case("SlopedAxisInverseRoot","∫dx [0≤x≤1]·1/sqrt(a·x+1)·λ[x]","ℝ","[0<a]·((2·sqrt(a+1)-2)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1<a,-2·sqrt(a+1)+2)))+[a=0]"),
+	Case("SlopedAxisPower","∫dx [0≤x≤1]·(a·x+1)^(3/2)·λ[x]","ℝ","[0<a]·((2/5·(a+1)^2·sqrt(a+1)-2/5)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-2/5·(a+1)^2·sqrt(a+1)+2/5)))+[a=0]"),
+	Case("SlopedAxisLogSquare","∫dx [0≤x≤1]·log(a·x+1)^2·λ[x]","ℝ","[0<a]·(((a+1)·((log(a+1)-2)·log(a+1)+2)-2)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1<a,-(a+1)·((log(a+1)-2)·log(a+1)+2)+2)))"),
+	Case("SlopedAxisBounds","∫dx [c≤x≤d]·1/(a·x+1)·λ[x]","ℝ","[a=0∧c≤d]·(-c+d)+[0<a]·mulR(a⁻¹,[a≤0∧0≤c-d∨0≤a∧c-d≤0]·(guard(-1<c·a∧d·a≠-1∨d·a<-1∧c·a≠-1,-log(abs(c·a+1))+log(abs(d·a+1)))))+[a<0]·mulR((-a)⁻¹,[a≤0∧0≤-c+d∨0≤a∧-c+d≤0]·(guard(-1<d·a∧c·a≠-1∨c·a<-1∧d·a≠-1,log(abs(c·a+1))-log(abs(d·a+1)))))"),
+	Case("SlopedAxisStrict","∫dx [0<x<1]·sqrt(a·x+1)·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a<0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0]"),
+	Case("SlopedAxisSwapped","∫dx [x≤1]·[0≤x]·sqrt(a·x+1)·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0]"),
+	Case("SlopedAxisOrigin","∫dx [0≤x≤1]·sqrt(a·x)·λ[x]","ℝ","[0<a]·(2/3·sqrt(a))+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(0≤a,-a·(2/3)·sqrt(a))))"),
+	Case("SlopedAxisNegated","∫dx [0≤x≤1]·sqrt(1-a·x)·λ[x]","ℝ","[0<a]·mulR(a⁻¹,[0≤a]·(guard(a≤1,-(-a·(2/3)+2/3)·sqrt(-a+1)+2/3)))+[a<0]·(-((-a·(2/3)+2/3)·sqrt(-a+1)-2/3)·a⁻¹)+[a=0]"),
+	Case("SlopedAxisAround","∫dx [-1≤x≤1]·sqrt(a·x+2)·λ[x]","ℝ","[a=0]·(2·sqrt(2))+[0<a]·mulR(a⁻¹,[0≤a]·(guard(a≤2∧-2≤a,-(-a·(2/3)+4/3)·sqrt(-a+2)+(a·(2/3)+4/3)·sqrt(a+2))))+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-2≤a∧a≤2,(-a·(2/3)+4/3)·sqrt(-a+2)-(a·(2/3)+4/3)·sqrt(a+2))))"),
+	Case("SlopedAxisSum","∫dx [0≤x≤1]·(sqrt(a·x+1)+x)·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0]+1/2"),
+	Case("SlopedAxisFactor","∫dx [0≤x≤1]·c·log(a·x+1)·λ[x]","ℝ","[0<a]·(c·((a+1)·log(a+1)-a)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1<a,c·(-(a+1)·log(a+1)+a))))"),
+	Case("SlopedAxisSlopeSum","∫dx [0≤x≤1]·sqrt((a+b)·x+1)·λ[x]","ℝ","[0<a+b]·(((a·(2/3)+b·(2/3)+2/3)·sqrt(a+b+1)-2/3)·(a+b)⁻¹)+[a+b<0]·mulR((-a-b)⁻¹,[a+b≤0]·(guard(-1≤a+b,-(a·(2/3)+b·(2/3)+2/3)·sqrt(a+b+1)+2/3)))+[a+b=0]"),
+	Case("SlopedAxisSlopeProduct","∫dx [0≤x≤1]·1/(a·b·x+1)·λ[x]","ℝ","[0<a·b]·(a⁻¹·b⁻¹·log(a·b+1))+[a·b<0]·mulR((-a·b)⁻¹,[a·b≤0]·(guard(-1<a·b,-log(abs(a·b+1)))))+[a=0∨b=0]"),
+	Case("SlopedAxisSlopeMultiple","∫dx [0≤x≤1]·1/(2·a·x+1)·λ[x]","ℝ","[0<a]·(a⁻¹·(1/2)·log(2·a+1))+[a<0]·mulR((-2·a)⁻¹,[a≤0]·(guard(-1/2<a,-log(abs(2·a+1)))))+[a=0]"),
+	Case("SlopedAxisTimes","∫dx [0≤x≤1]·x·sqrt(a·x+1)·λ[x]","ℝ","[0<a]·(((2/5·(a+1)^2-a·(2/3)-2/3)·sqrt(a+1)+4/15)·(a^2)⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(a≠0∧-1≤a,(-(2/5·(a+1)^2-a·(2/3)-2/3)·sqrt(a+1)-4/15)·a⁻¹)))+[a=0]·(1/2)"),
+	Case("SlopedAxisOver","∫dx [0≤x≤1]·x/(a·x+1)·λ[x]","ℝ","[0<a]·((a-log(a+1))·(a^2)⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(a≠0∧-1<a,(-a+log(abs(a+1)))·a⁻¹)))+[a=0]·(1/2)"),
+	Case("SlopedAxisTimesLog","∫dx [0≤x≤1]·x·log(a·x+1)·λ[x]","ℝ","[0<a]·(((a+1)·(a·(1/2)-1/2)·log(a+1)+(a+1)·(-a·(1/4)+3/4)-3/4)·(a^2)⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(a≠0∧-1<a,(-(a+1)·(a·(1/2)-1/2)·log(a+1)-(a+1)·(-a·(1/4)+3/4)+3/4)·a⁻¹)))"),
+	Case("SlopedAxisSquareOver","∫dx [0≤x≤1]·x^2/(a·x+1)·λ[x]","ℝ","[0<a]·((1/2·(a+1)^2-2·a+log(a+1)-1/2)·(a^3)⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(a≠0∧-1<a,(-1/2·(a+1)^2+2·a-log(abs(a+1))+1/2)·(a^2)⁻¹)))+[a=0]·(1/3)"),
+	Case("SlopedAxisTimesBounds","∫dx [c≤x≤d]·x/(a·x+1)·λ[x]","ℝ","[a=0∧c≤d]·(-1/2·c^2+1/2·d^2)+[0<a]·mulR(a⁻¹,[a≤0∧0≤c-d∨0≤a∧c-d≤0]·(guard(a≠0∧(-1<c·a∧d·a≠-1)∨a≠0∧(d·a<-1∧c·a≠-1),(-c·a+d·a+log(abs(c·a+1))-log(abs(d·a+1)))·a⁻¹)))+[a<0]·mulR((-a)⁻¹,[a≤0∧0≤-c+d∨0≤a∧-c+d≤0]·(guard(a≠0∧(-1<d·a∧c·a≠-1)∨a≠0∧(c·a<-1∧d·a≠-1),(c·a-d·a-log(abs(c·a+1))+log(abs(d·a+1)))·a⁻¹)))"),
+	Case("SlopedAxisLine","∫dx [0≤x≤1]·(a·x+1)·sqrt(b·x+1)·λ[x]","ℝ","[b=0]·(a·(1/2)+1)+[0<b]·(((b·(2/3)+2/3)·sqrt(b+1)-a·((b·(2/3)+2/3)·sqrt(b+1)-2/3)·b⁻¹+a·(2/5·(b+1)^2·sqrt(b+1)-2/5)·b⁻¹-2/3)·b⁻¹)+[b<0]·(([b≤0]·(guard(-1≤b,-(b·(2/3)+2/3)·sqrt(b+1)+2/3))+[b≤0]·(guard(b≠0∧-1≤b,-a·(-(b·(2/3)+2/3)·sqrt(b+1)+2/3)·b⁻¹))+[b≤0]·(guard(b≠0∧-1≤b,a·(-2/5·(b+1)^2·sqrt(b+1)+2/5)·b⁻¹)))·(-b)⁻¹)"),
+	Case("SlopedAxisTwo","∫dx [0≤x≤1]·(1/(a·x+1)+sqrt(a·x+1))·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)+log(a+1)-2/3)·a⁻¹)+[a<0]·(([a≤0]·(guard(-1<a,-log(abs(a+1))))+[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))·(-a)⁻¹)+[a=0]·2"),
+	Case("SlopedAxisAbsolute","∫dx [0≤x≤1]·abs(a·x+1)·λ[x]","ℝ","[0<a]·(((a+1)·(a·(1/2)+1/2)-1/2)·a⁻¹)+[a<0]·(-([-1<a]·(-(a+1)·(a·(1/2)+1/2)+1/2)+[a<-1]·(-(a+1)·(-a·(1/2)-1/2))+[a≤-1]·(1/2))·a⁻¹)+[a=0]"),
+	Case("SlopedAxisBoundSlope","∫dx [0≤x≤a]·1/(a·x+1)·λ[x]","ℝ","[0<a]·(a⁻¹·log(a^2+1))"),
+	Case("SlopedAxisCompeting","∫dx [0≤x≤1]·[b≤x]·sqrt(a·x+1)·λ[x]","ℝ","[0<b]·([a=0∧b≤1]·(-b+1)+[0<a]·mulR(a⁻¹,[a≤0∧1≤b∨0≤a∧b≤1]·(guard(-1≤b·a∧-1≤a,(a·(2/3)+2/3)·sqrt(a+1)-(b·a·(2/3)+2/3)·sqrt(b·a+1))))+[a<0]·mulR((-a)⁻¹,[a≤0∧b≤1∨0≤a∧1≤b]·(guard(-1≤a∧-1≤b·a,-(a·(2/3)+2/3)·sqrt(a+1)+(b·a·(2/3)+2/3)·sqrt(b·a+1)))))+[b≤0]·([0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0])"),
+	Case("SlopedAxisNested","∫dy [0≤y≤1]·y·(∫dx [0≤x≤1]·sqrt(a·x+1)·λ[x])·λ[y]","ℝ","([0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((guard(a≠0,-a⁻¹)),[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0])·(1/2)"),
+	Case("SlopedAxisOuter","∫dy [1≤y≤2]·(∫dx [0≤x≤1]·1/(y·x+1)·λ[x])·λ[y]","ℝ","∫dy ([1≤y∧y≤2]·([0<y]·(y⁻¹·log(y+1))+[y<0]·mulR((guard(y≠0,-y⁻¹)),[y≤0]·(guard(-1<y,-log(abs(y+1)))))+[y=0]))·λ[y]"),
+	Case("SlopedAxisThird","∫dx [0≤x≤1]·(a·x+1)^(1/3)·λ[x]","ℝ"),
+	Case("SlopedAxisQuotient","∫dx [0≤x≤1]·sqrt(a·x+1)/(a·x+1)·λ[x]","ℝ"),
+	Case("SlopedAxisHalfLine","∫dx [0≤x]·1/(a·x+1)^2·λ[x]","ℝ"),
+	Case("SlopedAxisTwoLines","∫dx [0≤x≤1]·log(a·x+1)/(b·x+1)·λ[x]","ℝ"),
+	Case("SlopedAxisPartial","∫dx [0≤x≤1]·1/(x/a+1)·λ[x]","ℝ"),
+	Case("SlopedAxisExponential","∫dx [0≤x≤1]·exp(sqrt(a·x+1))·λ[x]","ℝ"),
+	Case("SlopedAxisBelow","∫dy [0≤y≤1]·(∫dx [0≤x]·[x≤y]·1/(a·x+1)·λ[x])·λ[y]","ℝ","∫dy ([0≤y∧y≤1]·([a=0∧0≤y]·y+[0<a∧0≤y]·(a⁻¹·log(a·y+1))+[a<0]·mulR((guard(a≠0,-a⁻¹)),[a·y≤0]·(guard(-1<a·y,-log(abs(a·y+1)))))))·λ[y]"),
+	Case("SlopedAxisDegree","∫dx [0≤x≤1]·x^9·sqrt(a·x+1)·λ[x]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -9445,16 +9485,16 @@ private void run(string directory){
 		// another rational slope, `c·x+a`, the axis is `(y-a)/c`, which
 		// scales the Lebesgue measure: the weight there has the factor
 		// `1/|c|`, under the guard of its domain where it has one, and
-		// the pole may then be a number or absent, as in `sqrt(2·x)`. A
-		// slope that is a term, two slopes, a term that may be missing,
-		// two such terms in a sum, and a product with a logarithm of the
-		// axis, with the axis between bounds or with an exponential keep
-		// their integral.
+		// the pole may then be a number or absent, as in `sqrt(2·x)`. Two
+		// slopes, a term that may be missing, two such terms in a sum,
+		// and a product with a logarithm of the axis, with the axis
+		// between bounds or with an exponential keep their integral. A
+		// slope that is a term is the next step.
 		if(c.name.indexOf("MovedAxis")==0){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name=="MovedAxis"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("SlopeTwo","SlopeTerm","Partial","Two","Product","Exponential");
+			bool retained=among("SlopeTwo","Partial","Two","Product","Exponential");
 			bool shifted=c.name.indexOf("MovedAxisShift")==0,scaled=c.name.indexOf("MovedAxisSlope")==0&&!retained;
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has(".massReflected ")==(!retained&&!shifted&&!scaled),c.name~" axis reflected at the term");
@@ -9481,6 +9521,50 @@ private void run(string directory){
 			// The summands of the weight at the moved axis add, each by its
 			// structure: the axis times the logarithm, `(a-y)·log(y)`.
 			enforce(has(src~"between_piece ")==among("Times","SumNumber","Nested","SlopeNested"),c.name~" summands that add");
+		}
+		// A line of the axis with a slope that is a term. Between two
+		// bounds, `sqrt(a·x+1)` is the root of the axis `y = a·x+1` where
+		// `a` is not zero: that axis runs between the bounds taken along,
+		// `1` and `a+1`, in this order where `a` is positive and in the
+		// other where it is negative, and the Lebesgue measure is scaled
+		// by `|a|`. Where `a` is zero the weight is the constant `sqrt(1)`
+		// between the old bounds. So the mass is the sum of three masses,
+		// each under the mask of its sign of the slope, and each is an
+		// observation of a kind that is known: the root, the inverse or
+		// the logarithm of the axis itself between bounds that are terms.
+		// What the weight says of the axis beside the line it says of
+		// `(y-1)/a` there, a polynomial of degree eight at most:
+		// `x·sqrt(a·x+1)`. The slope and the constant of the line are
+		// terms without a bound variable that are defined everywhere, by
+		// two certificates of the scalar simplifier; the bounds are any
+		// terms, strict or not, in either order, or two masks below a
+		// binder. The equation holds for every definedness pattern of the
+		// weight and of the bounds. The step is tried last, where no
+		// other applies, and it is taken only if all three masses can then
+		// be observed; a weight under the guard of its domain leaves that
+		// guard first. A slope that is the axis of an outer integral is a
+		// term below that integral: the three parts are its weight then,
+		// and it stays. A power that is no half, a root over its own
+		// argument, one bound, two lines, a slope that may be missing, the
+		// exponential of a root and the axis to the ninth power keep their
+		// integral.
+		if(c.name.indexOf("SlopedAxis")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="SlopedAxis"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Third","Quotient","HalfLine","TwoLines","Partial","Exponential","Degree"),outer=among("Outer","Below");
+			enforce((text.indexOf("∫")>=0)==(retained||outer),c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.mass_sloped ")!=retained,c.name~" by the sign of the slope");
+			// The guard of the bounds as it stands: strict, or the upper bound first.
+			enforce(has("mass_sloped false true true ")==among("Strict")&&has("mass_sloped true false false ")==among("Swapped"),c.name~" bounds");
+			// The weight is the mask of that guard around its value by
+			// evaluation, or two masks that are one.
+			enforce(has("(fun _ => Distribution.StepSource.mask_mask _ _ _) (Distribution.StepSource.Quadratic.")==among("Below"),c.name~" two masks");
+			enforce(has("(fun _ => rfl) (Distribution.StepSource.Quadratic.")==(!retained&&!among("Below")),c.name~" mask around the value");
+			// A line without a constant has the literal zero for it.
+			enforce(has("Distribution.StepSource.Quadratic.fill0 ")==among("Origin"),c.name~" line without a constant");
+			enforce(has("DomainCertificate.domain_correct ξ) rfl (QSym.BindingScalar")!=retained,c.name~" constant and slope that are defined");
+			// The guard of the domain leaves first, where there is one.
+			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!among("Absolute","BoundSlope","Below")),c.name~" guard of the domain");
 		}
 		// Summands that add by their structure. An observation that may be
 		// missing where its weight is defined adds where it is missing only

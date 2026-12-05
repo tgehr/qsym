@@ -53,6 +53,7 @@ import QSym.DistributionRatio
 import QSym.DistributionLog
 import QSym.DistributionLogPower
 import QSym.DistributionMovedAxis
+import QSym.DistributionSlopedAxis
 import QSym.DistributionPieces
 import QSym.DistributionDominated
 import QSym.DistributionRoot

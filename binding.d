@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -17316,6 +17316,9 @@ final class Bindings{
 		// The mass at the axis moved to a pole that is a term, defined behind
 		// the observation that it asks for.
 		bool delegate(BoundTerm,uint) @safe movable;
+		// The mass at a line of the axis with a slope that is a term, by the
+		// sign of the slope: defined behind that one.
+		bool delegate(BoundTerm,uint) @safe sloping;
 		// A comparison is not solved for the axis only because the weight
 		// can then be moved: it is moved as it stands.
 		bool unmoved;
@@ -17849,7 +17852,10 @@ final class Bindings{
 			if(bare!=BoundTerm.init&&depth<8&&observed(bare,depth+1)) return true;
 			trial=IntegralSolution.init; if(distributeMass(inside,trial,false,false,uint.max,depth,true)!=BoundTerm.init) return true;
 			// Or the weight at the axis moved to a pole that is a term can be.
-			return depth<8&&!unmoved&&movable !is null&&movable(inside,depth);
+			if(depth<8&&!unmoved&&movable !is null&&movable(inside,depth)) return true;
+			// Or the weight at a line with a slope that is a term can be, by
+			// the sign of the slope.
+			return depth<8&&!unmoved&&sloping !is null&&sloping(inside,depth);
 		}
 		observable=&observed;
 		// The argument of a value around a pole that is a term, or of one
@@ -18019,6 +18025,180 @@ final class Bindings{
 			return mass(weight);
 		}
 		movable=(BoundTerm t,uint level)@trusted{ IntegralSolution turned; return moveMass(t,turned,level)!=BoundTerm.init; };
+		// A sum, a product or a power with a number.
+		bool polynomialNode(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.primitive) return false;
+			auto op=arena.view(arena.at(q.data)).op;
+			return op==Op.add||op==Op.mul||op==Op.pow;
+		}
+		// A line of the axis with a slope that is a term and not a number,
+		// `a·x+1`, in a value: the first one from the top that is not part
+		// of a larger line and that stands below an operation other than a
+		// sum, a product or a power, `under`. Decided without building
+		// anything.
+		bool slopedArgument(uint id,out uint argument,bool under=false,uint depth=0){
+			if(depth>64||!depends(at(id),0)) return false;
+			auto q=nodes[id]; AxisCoefficient[3] c;
+			if(under&&axisQuadratic(id,c,false)&&!c[2].present){
+				if(!c[1].present||c[1].closed) return false;
+				argument=id; return true;
+			}
+			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard) return false;
+			auto below=under||!polynomialNode(id);
+			if(q.a!=uint.max&&slopedArgument(q.a,argument,below,depth+1)) return true;
+			return q.b!=uint.max&&slopedArgument(q.b,argument,below,depth+1);
+		}
+		// Whether a value mentions the axis in that line only.
+		bool throughArgument(uint id,uint argument,uint depth=0){
+			if(id==argument||!depends(at(id),0)) return true;
+			auto q=nodes[id];
+			if(depth>64||q.op!=BoundOp.primitive&&q.op!=BoundOp.guard||q.c!=uint.max) return false;
+			return (q.a==uint.max||throughArgument(q.a,argument,depth+1))&&(q.b==uint.max||throughArgument(q.b,argument,depth+1));
+		}
+		// Whether a value is a polynomial in the axis whose coefficients
+		// mention the axis in that line only, `x·sqrt(a·x+1)`: sums,
+		// products and powers of the axis and of terms that mention it
+		// in the line only. Its degree in the axis is eight at most:
+		// each power of the axis is a polynomial of that degree at the
+		// new axis.
+		bool aroundArgument(uint id,uint argument,out uint degree,uint depth=0){
+			if(id==argument||!depends(at(id),0)) return true;
+			auto q=nodes[id];
+			if(q.op==BoundOp.variable){ degree=1; return true; }
+			if(!polynomialNode(id)) return throughArgument(id,argument);
+			if(depth>64||q.c!=uint.max) return false;
+			auto op=arena.view(arena.at(q.data)); uint left,right;
+			if(!aroundArgument(q.a,argument,left,depth+1)) return false;
+			if(op.op==Op.pow) degree=!left?0:op.value>8?9:left*cast(uint)op.value;
+			else{
+				if(!aroundArgument(q.b,argument,right,depth+1)) return false;
+				degree=op.op==Op.add?(left>right?left:right):left+right;
+			}
+			return degree<=8;
+		}
+		// Whether a line is made of the axis and of scalar terms only: its
+		// constant and its slope are then terms without a variable of a
+		// binder.
+		bool closedLine(uint id,uint depth=0){
+			auto q=nodes[id];
+			if(q.op==BoundOp.scalar) return true;
+			if(q.op==BoundOp.variable) return q.data==0;
+			if(depth>64||q.op!=BoundOp.primitive||q.c!=uint.max) return false;
+			return closedLine(q.a,depth+1)&&(q.b==uint.max||closedLine(q.b,depth+1));
+		}
+		// A weight between two bounds whose value mentions the axis at a
+		// line with a slope that is a term, the root `sqrt(a·x+1)` or the
+		// inverse `1/(a·x+b)`, and beside it as a polynomial at most,
+		// `x·sqrt(a·x+1)`: the value is `V(x,k₀+k₁·x)`. Where the
+		// slope is not zero, `y = k₀+k₁·x` is the new axis between the
+		// bounds taken along, over the absolute value of the slope; the
+		// bounds keep their order where the slope is positive and are
+		// exchanged where it is negative, and the old axis is
+		// `(y-k₀)·k₁⁻¹` where the value mentions it beside the line.
+		// Where the slope is zero the line is the constant `k₀`. So the
+		// mass is the sum of three masses, each under the mask of its
+		// sign of the slope:
+		// `[0<k₁]·k₁⁻¹·∫[k₀+k₁·l⊲y⊲k₀+k₁·u]·V((y-k₀)·k₁⁻¹,y)`,
+		// `[k₁<0]·(-k₁)⁻¹·∫[k₀+k₁·u⊲y⊲k₀+k₁·l]·V((y-k₀)·k₁⁻¹,y)` and
+		// `[k₁=0]·∫[l⊲x⊲u]·V(x,k₀)`. That holds for every definedness
+		// pattern of the weight and of the bounds once the slope and the
+		// constant are defined: they are terms without a variable of a
+		// binder, and their domains are the literal true for the scalar
+		// simplifier, the two certificates of `turned`. A weight under
+		// the guard of its domain is taken without that guard first, with
+		// `checks` as for any such guard: `bare` is its mass, and the mass
+		// itself where there is no guard. Taken last, where no step
+		// applies, and only if each of the three masses can then be
+		// observed as the simplifier writes its weight. `turned` has the
+		// weight, the line and `V` in `from`, where `V` is a term of the
+		// line, its innermost variable, and of the axis, the next one;
+		// and in `to` the constant, the slope, the literals zero and
+		// minus one and the two bounds, outside the binder; `fronted`
+		// says that the line has no constant, which is the literal zero
+		// then.
+		static struct Sloped{ BoundTerm mass,bare; IntegralSolution turned; ScalarDomain[] checks; }
+		Sloped[] slopes; Table!(uint,uint) slopedAt;
+		BoundTerm slopeMass(BoundTerm t,out IntegralSolution turned,out BoundTerm bare,out ScalarDomain[] checks,uint level=0){
+			auto n=node(t); uint[] bodies;
+			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
+			auto whole=bodies[0]; IntervalData d; AxisBounds bounds; uint argument,degree;
+			if(!intervalMask(whole,d,bounds)||d.half||d.unit!=uint.max||!slopedArgument(d.value,argument)||!closedLine(argument)||!aroundArgument(d.value,argument,degree)) return BoundTerm.init;
+			// Asked again for each observation that the mass is part of.
+			auto known=slopedAt.get(t.id,uint.max);
+			if(known!=uint.max){ turned=slopes[known].turned; bare=slopes[known].bare; checks=slopes[known].checks; return slopes[known].mass; }
+			slopedAt.set(t.id,cast(uint)slopes.length); slopes~=Sloped.init;
+			auto inner=context(at(whole)),around=context(t),opts=Options(DensityMode.preserve,true);
+			// The constant and the slope: one scalar term each, defined.
+			AxisCoefficient[3] c; if(!axisQuadratic(argument,c,true)) return BoundTerm.init;
+			auto zero=arena.real_(0),slope=scalarBody(c[1].term,Term.init),constant=c[0].present?scalarBody(c[0].term,Term.init):zero;
+			if(slope==Term.init||constant==Term.init) return BoundTerm.init;
+			ScalarResult constantDomain,slopeDomain;
+			try{ constantDomain=simplifyDomain(arena,constant,[],opts); slopeDomain=simplifyDomain(arena,slope,[],opts); }catch(Exception){ return BoundTerm.init; }
+			if(constantDomain.exhausted||slopeDomain.exhausted||constantDomain.output!=arena.boolean(true)||slopeDomain.output!=arena.boolean(true)) return BoundTerm.init;
+			ScalarDomain[] guardChecks; auto standing=t;
+			if(bounds.around!=uint.max){ standing=unguardDomain(t,guardChecks); if(standing==BoundTerm.init) return BoundTerm.init; }
+			auto truth=arena.boolean(true),addOp=arena.add(zero,zero,true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
+			auto maskOp=arena.mask(truth,zero),andOp=arena.and_(truth,truth),invOp=arena.inv(arena.real_(1));
+			auto y=variable(inner,0),k0=scalar(inner,constant),k1=scalar(inner,slope);
+			// The value as a term of the line and of the axis: one binder
+			// further in, with the line for its variable.
+			auto wide=push(inner,scalarType(Sort.real_)); uint[] shift; foreach(i;0..depth(inner)) shift~=i+1;
+			BoundTerm abstracted(uint id){
+				if(id==argument) return variable(wide,0);
+				if(!depends(at(id),0)) return rename(at(id),wide,shift);
+				auto q=nodes[id];
+				if(q.op==BoundOp.variable) return variable(wide,1);
+				if(q.op==BoundOp.guard) return guard(abstracted(q.a),abstracted(q.b));
+				BoundTerm[] children=[abstracted(q.a)]; if(q.b!=uint.max) children~=abstracted(q.b);
+				return primitive(arena.at(q.data),children);
+			}
+			auto value=abstracted(d.value);
+			// At the new axis the line is the axis and the old axis is
+			// `(y-k₀)·k₁⁻¹`; with the constant for the line the axis stays.
+			auto back=primitive(mulOp,[primitive(addOp,[y,primitive(mulOp,[scalar(inner,arena.real_(Rational(-1))),k0])]),primitive(invOp,[k1])]);
+			BoundTerm[] moved=[y,back],fixed=[k0,y];
+			foreach(i;1..depth(inner)){ moved~=variable(inner,i); fixed~=variable(inner,i); }
+			auto movedValue=substitute(value,inner,moved),fixedValue=substitute(value,inner,fixed);
+			BoundTerm compare(bool strict,BoundTerm a,BoundTerm b){ return primitive(strict?arena.lt(zero,zero):arena.le(zero,zero),[a,b]); }
+			BoundTerm image(uint bound){ return primitive(addOp,[k0,primitive(mulOp,[k1,at(bound)])]); }
+			// The two comparisons in the order of the guard of an interval.
+			BoundTerm between(bool swap,bool strictLower,bool strictUpper,BoundTerm a,BoundTerm b){
+				auto lower=compare(strictLower,a,y),upper=compare(strictUpper,y,b);
+				return primitive(andOp,swap?[upper,lower]:[lower,upper]);
+			}
+			auto along=primitive(maskOp,[between(d.swap,d.strictLower,d.strictUpper,image(bounds.lower),image(bounds.upper)),movedValue]);
+			auto exchanged=primitive(maskOp,[between(!d.swap,d.strictUpper,d.strictLower,image(bounds.upper),image(bounds.lower)),movedValue]);
+			auto level0=primitive(maskOp,[d.nested?primitive(andOp,[at(bounds.first),at(bounds.second)]):at(d.guard),fixedValue]);
+			BoundTerm weight(BoundTerm body){ return inheritHint(at(nodes[n.a].a),lambda(body)); }
+			BoundTerm mass(BoundTerm w){ return distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[w,distribution(around,BoundOp.distributionLebesgue)])]); }
+			// Each mass as the simplifier writes its weight is what the
+			// steps will see.
+			bool can(BoundTerm body){
+				auto settled=weight(body);
+				foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
+				if(nodes[settled.id].op!=BoundOp.lambda) return false;
+				auto inside=mass(settled); auto seen=movedObserved.get(inside.id,uint.max);
+				if(seen==uint.max){ seen=observable(inside,level+1); movedObserved.set(inside.id,seen); }
+				return seen!=0;
+			}
+			if(!can(level0)||!can(along)||!can(exchanged)) return BoundTerm.init;
+			auto a0=scalar(around,constant),a1=scalar(around,slope),z=scalar(around,zero),minus=scalar(around,arena.real_(Rational(-1)));
+			auto ltOp=arena.lt(zero,zero);
+			auto positive=primitive(maskOp,[primitive(ltOp,[z,a1]),primitive(mulOp,[primitive(invOp,[a1]),mass(weight(along))])]);
+			auto negative=primitive(maskOp,[primitive(ltOp,[a1,z]),primitive(mulOp,[primitive(invOp,[primitive(mulOp,[minus,a1])]),mass(weight(exchanged))])]);
+			auto flat=primitive(maskOp,[primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(zero),[a1])]),mass(weight(level0))]);
+			auto sum=primitive(addOp,[primitive(addOp,[positive,negative]),flat]);
+			auto bareBody=bounds.around!=uint.max?nodes[whole].b:whole;
+			turned.from=[bareBody,argument,value.id];
+			turned.to=[a0.id,a1.id,z.id,minus.id,dropIndex(at(bounds.lower)).id,dropIndex(at(bounds.upper)).id];
+			turned.bounds=d; turned.fronted=!c[0].present;
+			turned.existing=[ScalarDomain(constant,constantDomain,ScalarResult.init,freshScalarIndex(a0.id),Sort.real_,[],BoundOp.scalar),
+				ScalarDomain(slope,slopeDomain,ScalarResult.init,freshScalarIndex(a1.id),Sort.real_,[],BoundOp.scalar)];
+			bare=standing; checks=guardChecks;
+			slopes[slopedAt.get(t.id,uint.max)]=Sloped(sum,bare,turned,checks);
+			return sum;
+		}
+		sloping=(BoundTerm t,uint level)@trusted{ IntegralSolution turned; BoundTerm bare; ScalarDomain[] checks; return slopeMass(t,turned,bare,checks,level)!=BoundTerm.init; };
 		bool affineNaturalParts(BoundTerm t,out BoundTerm coefficient,out BoundTerm offset,out BoundTerm index){
 			bool call(BoundNode q,Builtin f){return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.builtin&&arena.view(arena.at(q.data)).value==f;}
 			auto n=node(t);if(!call(n,Builtin.addN)||depends(at(n.b),0))return false;
@@ -21766,6 +21946,21 @@ final class Bindings{
 					next=gathered; rule=BindingRule.commonReduction; predicateDomain=left; excludedZero=right;
 				}
 			}
+			// Or at a line of the axis with a slope that is a term, by the
+			// sign of the slope: without the guard of its domain first, where
+			// the weight is under one.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				IntegralSolution turned; BoundTerm bare; ScalarDomain[] checks; auto sloped=slopeMass(at(result.output),turned,bare,checks);
+				if(sloped!=BoundTerm.init){
+					if(bare.id!=result.output){
+						auto guardCertificate=cast(uint)scalarDomains.length; scalarDomains~=checks;
+						auto guardProof=emit(BindingRule.distributionMassDomain,result.output,bare.id,checks.length==2?guardCertificate+1:uint.max,uint.max,guardCertificate);
+						++steps; result=Result(bare.id,emit(BindingRule.trans,t.id,bare.id,result.proof,guardProof)); current=node(bare);
+					}
+					turned.existingAt=cast(uint)scalarDomains.length; scalarDomains~=turned.existing;
+					next=sloped; rule=BindingRule.distributionMassSloped; extra=cast(uint)integrals.length; integrals~=turned;
+				}
+			}
 			if(current.op==BoundOp.distributionMass&&nodes[current.a].op==BoundOp.distributionDirac){
 				next=sequence(at(nodes[current.a].a),scalar(ctx,arena.real_(1))); rule=BindingRule.distributionMassDirac;
 			}
@@ -24904,6 +25099,29 @@ final class Bindings{
 		if(v.op==Op.inv)return "("~src~"Nonvanishing.inv ("~name(n.a)~".eval ξ ρ))";
 		return "("~src~"Nonvanishing.mul "~nonzeroEvidence(n.a)~" "~nonzeroEvidence(n.b)~")";
 	}
+	// The mass at a line of the axis with a slope that is a term: the
+	// theorem of that name. Its arguments are the value as a function
+	// of the axis and of the line; the weight as the mask of its guard
+	// around that value at the axis and at the line, which it is by
+	// evaluation, or after two masks are written as one; the line as a
+	// polynomial of degree one by its structure; the two certificates
+	// that the constant and the slope are defined, from `s.existingAt`
+	// on; and the two literals.
+	private string slopedProof(IntegralSolution s,SourceCertificates cert){
+		enforce(s.from.length==3&&s.to.length==6&&s.existing.length==2&&s.existingAt!=uint.max,"missing term of a line of the axis");
+		auto d=s.bounds;
+		string ev(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+		string truth(bool b){ return b?"true":"false"; }
+		string literal(uint id,string value){ return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~value~" rfl)"; }
+		string defined(uint k){ return "(QSym.BindingScalar"~to!string(s.existingAt+k)~".DomainCertificate.domain_correct ξ) rfl"; }
+		cert.roots~=s.to; cert.roots~=s.from[2];
+		auto line=cert.quadratic(s.from[1]);
+		if(s.fronted) line="(Distribution.StepSource.Quadratic.fill0 "~literal(s.to[2],"(0 : ℚ)")~" "~line~")";
+		return "Distribution.DensityProgram.mass_sloped "~truth(d.swap)~" "~truth(d.strictLower)~" "~truth(d.strictUpper)~
+			" (fun x l : Option ℝ => "~name(s.from[2])~".eval ξ (Binding.Env.cons (a := .scalar .real) l (Binding.Env.cons (a := .scalar .real) x ρ))) (f := "~cert.functionAt(s.from[0])~") (φ := "~cert.functionAt(s.from[1])~
+			") (k0 := "~ev(s.to[0])~") (k1 := "~ev(s.to[1])~") (l := "~ev(s.to[4])~") (u := "~ev(s.to[5])~") (z := "~ev(s.to[2])~") (m := "~ev(s.to[3])~") "~
+			(d.nested?"(fun _ => Distribution.StepSource.mask_mask _ _ _)":"(fun _ => rfl)")~" "~line~" "~defined(0)~" "~defined(1)~" "~literal(s.to[2],"(0 : ℚ)")~" "~literal(s.to[3],"(-1 : ℚ)");
+	}
 	private string stepGridProof(IntegralSolution s,SourceCertificates cert,ref string outputProof,string tailTotal=""){
 		auto q=&cert.q,app=&cert.app,atPoint=&cert.atPoint,functionAt=&cert.functionAt;
 		auto save=&cert.save,numericProof=&cert.numericProof,affineProof=&cert.affineProof;
@@ -26983,6 +27201,10 @@ final class Bindings{
 			auto c=new SourceCertificates("step"~to!string(i)~"_",s.from[0]);
 			auto total=s.excludedDomain==uint.max?"":rowTotalProof(s.excludedDomain);
 			stepProofs[i]=stepGridProof(s,c,stepOutputs[i],total);stepNumerics~=c.numericTerms;stepDeclarations~=c.declarations;proofRoots~=c.roots;
+		}
+		foreach(p;result.proofs) if(p.rule==BindingRule.distributionMassSloped){
+			auto s=result.integrals[p.extra]; auto c=new SourceCertificates("sloped"~to!string(p.extra)~"_",s.from[0]);
+			stepProofs[p.extra]=slopedProof(s,c);stepNumerics~=c.numericTerms;stepDeclarations~=c.declarations;proofRoots~=c.roots;
 		}
 		Table!(uint,string) countedFibres;
 		foreach(witness;result.fibres) foreach(f;witness){
@@ -32382,6 +32604,11 @@ final class Bindings{
 							literal(s.to[1])~" "~literal(s.to[2])~" (of_decide_eq_true rfl) (of_decide_eq_true rfl)"~defined~known(s.to[1],literal(s.to[1]))~known(s.to[2],literal(s.to[2]));
 					}else proof="."~(s.fronted?"massReflected":"massShifted")~" "~body~" "~term~" "~minus~defined;
 					break;
+				}
+				case BindingRule.distributionMassSloped:{
+					// The three masses by the sign of the slope: the theorem
+					// with its arguments, as they were written above.
+					proof=".ofEq (fun ξ ρ => let h := "~stepProofs[p.extra]~"; h)"; break;
 				}
 				case BindingRule.distributionMassDomain:{
 					// The guard is the domain of the weight under it, or the
