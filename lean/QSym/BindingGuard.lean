@@ -87,4 +87,38 @@ theorem guard_mask_refuted {g m : Option Bool} {v e o z : Option ℝ}
     · rfl
     · exact absurd h (by simp [Value.and, Value.mask])
 
+/-- A strict operation of two values with the same guard is the guard of the
+operation. -/
+theorem guard_binary_same {α β γ : Type} (f : Option α → Option β → Option γ)
+    (hl : ∀ y, f none y = none) (p : Option Bool) (x : Option α) (y : Option β) :
+    f (guardValue p x) (guardValue p y) = guardValue p (f x y) := by
+  cases p with
+  | none => exact hl _
+  | some b =>
+    cases b with
+    | false => exact hl _
+    | true => rfl
+
+/-- An operation strict in its left operand, with a guarded left operand. -/
+theorem guard_binary_left {α β γ : Type} (f : Option α → Option β → Option γ)
+    (hl : ∀ y, f none y = none) (p : Option Bool) (x : Option α) (y : Option β) :
+    f (guardValue p x) y = guardValue p (f x y) := by
+  cases p with
+  | none => exact hl _
+  | some b =>
+    cases b with
+    | false => exact hl _
+    | true => rfl
+
+/-- An operation strict in its right operand, with a guarded right operand. -/
+theorem guard_binary_right {α β γ : Type} (f : Option α → Option β → Option γ)
+    (hr : ∀ x, f x none = none) (p : Option Bool) (x : Option α) (y : Option β) :
+    f x (guardValue p y) = guardValue p (f x y) := by
+  cases p with
+  | none => exact hr _
+  | some b =>
+    cases b with
+    | false => exact hr _
+    | true => rfl
+
 end QSym.Binding

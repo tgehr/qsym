@@ -4314,6 +4314,12 @@ private Case[] cases(){
 	// At a literal argument the recursion unfolds; deterministic recursions
 	// read their values.
 	Case("RandomMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(6)))","ℝ","3"),
+	// From a later start the values are guarded by the domain of the
+	// recursion, as the mass of each point mass is: one guard for both.
+	Case("DiracMomentShiftedAdd","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1+2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (2·(k sub 1)+3:ℝ)"),
+	Case("DiracMomentShiftedMul","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=2 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1*2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | 2≤k}). (3·2^(k sub 2):ℝ)"),
+	Case("DiracMomentShiftedReal","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(v1/2+n)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). ((1/2)^(k sub 1)+2·(k sub 1):ℝ)"),
+	Case("DiracMomentPartialLeaf","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<2 then δ(n sub 1) else bindD(f(n sub 1),λ(v1:ℕ).bindD(f(n sub 2),λ(v2:ℕ).δ(v1+v2))))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k=1}). (k-1:ℝ)"),
 	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
 	Case("KernelForwardHole","μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(guard(x≠2,x+1))","ℕ→Distribution(ℝ)"),
@@ -8025,6 +8031,7 @@ private void run(string directory){
 		if(c.name.indexOf("Weight")>=0&&(c.name.indexOf("RandomMoment")==0||c.name=="AffineWeightAt"))
 			enforce(certificate.indexOf("Recursion.fixed_draw_affine ")>=0,c.name~" affine weight");
 		if(c.name=="RandomMassArgumentShift") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels that read the argument");
+		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");
 		if(c.name=="VariableScaleByIndex")
 			enforce(certificate.indexOf("observe_partial_scale_countdown")<0&&certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" index-dependent scale");
