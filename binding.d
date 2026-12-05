@@ -476,7 +476,7 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -10469,6 +10469,37 @@ final class Bindings{
 				direct=m; directForcing=rest; forcingFirst=first; break;
 			}
 		}
+		// A tail that reads the call through several products, as the rows of
+		// moments read the moment at the point masses of a draw: the call
+		// scaled by the sum of their scales, plus the rest, the same strict
+		// polynomial written so that it reads the call once.
+		uint collected=uint.max;
+		if(forcingTerm!=Term.init&&direct==uint.max&&sort==Sort.real_&&!rationalSum&&call!=uint.max){
+			auto ctx=context(at(tail)),addOp=scalarOperator(ty.fields[1],TensorOp.add),mulOp=scalarOperator(ty.fields[1],TensorOp.mul);
+			bool split(uint id,out BoundTerm r,out BoundTerm f){
+				if(id==call){ r=scalar(ctx,arena.number(Number(1),sort)); return true; }
+				if(!depends(at(id),1)){ f=at(id); return true; }
+				auto q=nodes[id];
+				if(sum(id)){
+					BoundTerm ra,fa,rb,fb; if(!split(q.a,ra,fa)||!split(q.b,rb,fb)) return false;
+					BoundTerm join(BoundTerm x,BoundTerm y){ return x==BoundTerm.init?y:y==BoundTerm.init?x:primitive(addOp,[x,y]); }
+					r=join(ra,rb); f=join(fa,fb); return true;
+				}
+				if(!product(id)) return false;
+				bool left=depends(at(q.a),1); if(left==depends(at(q.b),1)) return false;
+				BoundTerm rr,ff; if(!split(left?q.a:q.b,rr,ff)) return false;
+				auto factor_=at(left?q.b:q.a);
+				BoundTerm scaled(BoundTerm v){ return v==BoundTerm.init?v:primitive(mulOp,[v,factor_]); }
+				r=scaled(rr); f=scaled(ff); return true;
+			}
+			BoundTerm rate,rest;
+			try if(split(tail,rate,rest)&&rate!=BoundTerm.init&&rest!=BoundTerm.init){
+				auto read=primitive(mulOp,[rate,at(call)]),rewritten=primitive(addOp,[read,rest]);
+				if(strictPolynomialsAgree(tail,rewritten.id)){
+					direct=read.id; directScale=rate.id; directForcing=rest.id; scaleFirst=true; forcingFirst=false; collected=rewritten.id;
+				}
+			}catch(Exception){}
+		}
 		bool gamma=sort==Sort.real_&&(forcingTerm==Term.init||direct!=uint.max);
 		foreach(i,a;tops) if(!seen[i]){
 			Rational[] xs,ys;
@@ -10851,7 +10882,7 @@ final class Bindings{
 			auto prefix=finiteSum(lambda(quotient),variable(inner,0));
 			auto output=inheritHint(at(n.a),lambda(primitive(arena.mul(z,z,true),[scaled,primitive(arena.add(z,z,true),[start_,prefix])])));
 			solution=RecurrenceSolution(t.id,output.id,base,tail); solution.product=true; solution.variable=index; solution.facts=facts;
-			solution.productCall=call; solution.productForm=form; solution.linear=true; solution.linearScale=directScale; solution.linearForcing=directForcing;
+			solution.productCall=call; solution.productForm=form; solution.linear=true; solution.linearScale=directScale; solution.linearForcing=directForcing; solution.linearTail=collected;
 			solution.scaleFirst=scaleFirst; solution.forcingFirst=forcingFirst; return output;
 		}
 		auto output=inheritHint(at(n.a),lambda(restoreBody(form,inner,argument)));
@@ -23067,11 +23098,13 @@ final class Bindings{
 				}
 				Result kernelReplay(uint kernel,uint form){
 					expandedEmbeddings+=form>=2; scope(exit) expandedEmbeddings-=form>=2;
-					// What was read with the embeddings kept is read again.
+					// What was read with the embeddings kept is read again, and so is what
+					// was read apart, as the trial was: a function opened elsewhere in
+					// the reading around it is opened here again.
 					import std.algorithm.mutation:swap;
 					Table!(uint,Result) expandedMemo; Table!(uint,bool) expandedActive,expandedOpened;
-					if(form>=2){ swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened); }
-					scope(exit) if(form>=2){ swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened); }
+					swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened);
+					scope(exit){ swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened); }
 					auto test=kernelTest(kernel,form),current=visit(test,depth+1);
 					foreach(round;0..4){
 						auto present=presentPoints(at(current.output),chain(current.output));
@@ -30591,6 +30624,9 @@ final class Bindings{
 		// The index that moves the leaves of a countdown or a climb is named by
 		// its certificate also where no leaf reads the state.
 		foreach(s;result.solutions) if(s.countdown) stack~=s.countdownIndex;
+		// The tail of a linear recursion that reads its call through several
+		// products, written to read it once, is read by its certificate.
+		foreach(s;result.solutions) if(s.linearTail!=uint.max) stack~=s.linearTail;
 		// The update of an accumulator on its own is read by its certificate.
 		// A climb names its bound, and the counter and the accumulator of the
 		// recursion on one index, also where the update reads neither.
@@ -31955,6 +31991,11 @@ final class Bindings{
 						auto product_=s.scaleFirst?"(congrArg₂ "~mul~" rfl "~previous_~")":"(Eq.trans (congrArg₂ "~mul~" "~previous_~" rfl) (Summation.mul_swap "~mul~" "~hmv~" _ _))";
 						auto sum_=s.forcingFirst?"(Eq.trans (congrArg₂ "~add~" rfl "~product_~") (Summation.add_comm "~add~" "~hav~" _ _))":"(congrArg₂ "~add~" "~product_~" rfl)";
 						if(sort==Sort.rational) sum_="(Eq.trans "~sum_~" (AffineRecurrence.linearQ _ _ _))";
+						// The tail as the same strict polynomial that reads the call once.
+						if(s.linearTail!=uint.max){
+							auto stepEnv="(Binding.Env.cons (a := .scalar .natural) (some (x+1)) (Binding.Env.cons (a := "~leanType(type(at(s.source)))~") (some g) ρ))";
+							sum_="(Eq.trans "~strictPolynomialIdentity(s.delta,s.linearTail,stepEnv)~" "~sum_~")";
+						}
 						auto hs="(fun g x => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(uint.max)~" "~sum_~"))";
 						auto origin=arena.viewChild(difference(0),0);
 						auto hP0="(Eq.trans (show "~reading(scaled,"ρ","0")~" = n"~to!string(origin.id)~".eval ξ from "~specialized(scaled,0)~") (Eq.trans "~check(0)~" "~unit~"))";

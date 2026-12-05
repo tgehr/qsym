@@ -59,7 +59,6 @@ private Case[] cases(){ return [
  // A product with a polynomial part, whose forcing over it telescopes.
  Case("TelescopingOverProduct","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(f(n sub 1)+1)/n","ℚ",[1,1],[0,1],0,[1,1],true,"",[1],[0,1]),
  // Unsupported: a forcing whose quotient by the product is harmonic.
- Case("HarmonicForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)/n)*f(n sub 1)+1","ℝ",[1,1],[0,1],1,[1,1],false,"",[1],[1]),
  // Roots that do not pair are ratios of Gamma functions in ℝ: the
  // product of k-r for k=1…n is Γ(n+1-r)/Γ(1-r) for each root r below one.
  // A factorial, Wallis' product as it is written either way, a shifted

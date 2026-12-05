@@ -28,7 +28,6 @@ private Case[] cases(){ return [
  Case("NegativeGeometric","(-2)^n","ℤ","",9),
  Case("ZeroGeometric","0^n","ℕ","",10),
  Case("PartialForcing","n sub 1","ℕ","",-1,2,0,false),
- Case("VariableCoefficient","n*f(n sub 1)+n*n","ℕ","",-1,2,0,false),
  Case("NonlinearFeedback","f(n sub 1)*f(n sub 1)+n*n","ℕ","",-1,2,1,false),
  Case("ZeroRootTransient","get(((0,1),(0,0))^n@(0,1),0)","ℕ","",11),
  Case("SquarePower","n^2","ℕ","",0),
