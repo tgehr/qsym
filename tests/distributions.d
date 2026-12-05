@@ -3402,6 +3402,33 @@ private Case[] cases(){
 	Case("ReorderedGuardBounds","∫dx [c≤x≤d]·x/(a·x+b)·λ[x]","ℝ","[a=0]·([c≤d]·((-1/2·c^2+1/2·d^2)·b⁻¹))+[0<a]·mulR(a⁻¹,[a≤0∧0≤c-d∨0≤a∧c-d≤0]·(guard(a≠0,(guard(0<c·a+b∧(a≠0∧d·a+b≠0)∨d·a+b<0∧(a≠0∧c·a+b≠0),-b·(-log(abs(c·a+b))+log(abs(d·a+b)))·a⁻¹))+(-c·a+d·a)·a⁻¹)))+[a<0]·mulR((-a)⁻¹,[a≤0∧0≤-c+d∨0≤a∧-c+d≤0]·(guard(a≠0,(guard(0<d·a+b∧(a≠0∧c·a+b≠0)∨c·a+b<0∧(a≠0∧d·a+b≠0),-b·(log(abs(c·a+b))-log(abs(d·a+b)))·a⁻¹))+(c·a-d·a)·a⁻¹)))"),
 	Case("ReorderedGuardSum","∫dx [0≤x≤1]·(x·sqrt(a·x+b)+1)·λ[x]","ℝ","[a=0]·(1/2·sqrt(b))+[0<a]·(([0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),(-2/5·b^2·sqrt(b)+2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),-b·(-b·(2/3)·sqrt(b)+(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),(2/5·b^2·sqrt(b)-2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),-b·(b·(2/3)·sqrt(b)-(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)+1"),
 	Case("ReorderedGuardStronger","∫dx (guard(a≠0∧0<x,log(x)·a⁻¹·[0<x≤1]))·λ[x]","ℝ"),
+	Case("GivenGuard","∫dx (guard(0<v,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ","guard(0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardAround","guard(0<v,∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ","guard(0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardThree","∫dx (guard(0<v,exp(-x^2/v)+exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ","guard(0<v,sqrt(v·π)+1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardMeans","∫dx (guard(0<v,exp(-(x-m)^2/v)+exp(-(x-n)^2/(2·v))))·λ[x]","ℝ","guard(0<v,sqrt(v·π)+sqrt(2·v·π))"),
+	Case("GivenGuardLinear","∫dx (guard(0<v,exp(-2·x^2/v+x)+exp(-3·x^2/v-x)))·λ[x]","ℝ","guard(0<v,1/2·sqrt(2·v·π)·exp(v·(1/8))+1/3·sqrt(3·v·π)·exp(v·(1/12)))"),
+	Case("GivenGuardFactor","∫dx (guard(0<v,x^2·exp(-x^2/v)+exp(-2·x^2/v)))·λ[x]","ℝ","guard(0<v,v·(1/2)·sqrt(v·π)+1/2·sqrt(2·v·π))"),
+	Case("GivenGuardOdd","∫dx (guard(0<v,exp(-x^2/v)+exp(-x^2/v)·x))·λ[x]","ℝ","guard(0<v,sqrt(v·π))"),
+	Case("GivenGuardTwo","∫dx (guard(0<v∧0<w,exp(-x^2/v)+exp(-x^2/w)))·λ[x]","ℝ","guard(0<v∧0<w,sqrt(v·π)+sqrt(w·π))"),
+	Case("GivenGuardMore","∫dx (guard(0<v∧0<w,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ","guard(0<v∧0<w,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardStricter","∫dx (guard(1<v,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ","guard(1<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardNegative","∫dx (guard(v<0,exp(2·x^2/v)+exp(3·x^2/v)))·λ[x]","ℝ","guard(v<0,1/3·sqrt(-3·v·π)+1/2·sqrt(-2·v·π))"),
+	Case("GivenGuardRate","∫dx (guard(0<a,exp(-a·x^2)+x^2·exp(-a·x^2)))·λ[x]","ℝ","guard(0<a,sqrt(a⁻¹·π)+a⁻¹·(1/2)·sqrt(a⁻¹·π))"),
+	Case("GivenGuardScaled","∫dx (guard(0<v,c·exp(-x^2/v)+d·exp(-2·x^2/v)))·λ[x]","ℝ","guard(0<v,(guard(v≠0∧c=0∨0<v,[c≠0]·(c·sqrt(v·π))))+(guard(v≠0∧d=0∨0<v,[d≠0]·(d·(1/2)·sqrt(2·v·π)))))"),
+	Case("GivenGuardUniform","∫dx (guard(0<v,[0≤x]·[x≤1]+exp(-x^2/v)+exp(-2·x^2/v)))·λ[x]","ℝ","guard(0<v,sqrt(v·π)+1/2·sqrt(2·v·π)+1)"),
+	Case("GivenGuardHalves","∫dx (guard(0<v,[0≤x]·exp(-x^2/v)+[x≤0]·exp(-2·x^2/v)))·λ[x]","ℝ","guard(0<v,1/2·sqrt(v·π)+1/4·sqrt(2·v·π))"),
+	Case("GivenGuardBetween","∫dx (guard(0<v,exp(-2·x^2/v)·[0≤x]·[x≤1]+exp(-3·x^2/v)+exp(-x^2/v)))·λ[x]","ℝ","guard(0<v,[0<v]·(1/4·sqrt(2·v·π)·erf(sqrt(2·v⁻¹)))+[v<0]·(1/4·sqrt(-2·v·π)·erfi(sqrt(-2·v⁻¹)))+sqrt(v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardProduct","∫dx (exp(-x^2/v)/sqrt(v)+exp(-2·x^2/v)+exp(-3·x^2/v))·exp(-x^2/(2·v))·λ[x]","ℝ","guard(0<v,1/5·sqrt(10·v·π)+1/7·sqrt(14·v·π)+sqrt(v)⁻¹·(1/3)·sqrt(6·v·π))"),
+	Case("GivenGuardMixture","∫dx (e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+e^(-(x-n)^2/(2*v))/sqrt(2*π*v))^2*λ[x]","ℝ","guard(0<v,v⁻¹·π⁻¹·sqrt(v·π)·exp(v·(1/4)·(m·v⁻¹+n·v⁻¹)^2-v⁻¹·(1/2)·m^2-v⁻¹·(1/2)·n^2)+v⁻¹·π⁻¹·sqrt(v·π))"),
+	Case("GivenGuardLikelihood","∫dx (e^(-(x-m)^2/(2*v))/sqrt(v)+e^(-(x-n)^2/(2*v))+1)·e^(-(y-x)^2/(2·v))·λ[x]","ℝ","guard(0<v,sqrt(v·π)·exp(v·(1/4)·(n·v⁻¹+y·v⁻¹)^2-v⁻¹·(1/2)·n^2-v⁻¹·(1/2)·y^2)+sqrt(2·v·π)+sqrt(v)⁻¹·sqrt(v·π)·exp(v·(1/4)·(m·v⁻¹+y·v⁻¹)^2-v⁻¹·(1/2)·m^2-v⁻¹·(1/2)·y^2))"),
+	Case("GivenGuardAroundProduct","guard(0<v,∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·exp(-x^2/v)·λ[x])","ℝ","guard(0<v,1/2·sqrt(v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardAroundSquare","guard(0<v,∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))^2·λ[x])","ℝ","guard(0<v,1/2·sqrt(v·π)+2/5·sqrt(5·v·π)+1/6·sqrt(6·v·π))"),
+	Case("GivenGuardInner","∫dy [0≤y]·[y≤1]·(∫dx (guard(0<v,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x])·λ[y]","ℝ","guard(0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardNone","∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x]","ℝ"),
+	Case("GivenGuardWeaker","∫dx (guard(v≠0∧0<w,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ"),
+	Case("GivenGuardOther","∫dx (guard(0<v,exp(-x^2/v)+exp(-x^2/w)))·λ[x]","ℝ"),
+	Case("GivenGuardTerms","∫dx (guard(0<v∧0<w,exp(-x^2·(v+w))+exp(-x^2/v)))·λ[x]","ℝ"),
+	Case("GivenGuardOutside","guard(0<v,2·∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -9576,6 +9603,34 @@ private void run(string directory){
 			enforce(has("DomainCertificate.domain_correct ξ) rfl (QSym.BindingScalar")!=retained,c.name~" constant and slope that are defined");
 			// The guard of the domain leaves first, where there is one.
 			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!among("Absolute","BoundSlope","Below")),c.name~" guard of the domain");
+		}
+		// An observation of a sum under a guard, where summands add only
+		// given the guard. A Gaussian whose curvature is a term is
+		// defined for a variance of either sign and integrable for a
+		// positive one only. So by itself it is no summand that adds:
+		// its value does not exist wherever it does. A sum of two such
+		// kept its integral, also under a guard that the variance is
+		// positive, which a strict guard of the weight becomes when it
+		// leaves the observation, and which the domain of the weight is
+		// where another summand has the root of the variance. An
+		// equation under a guard is asked only where the guard holds.
+		// Given its condition the value of each summand exists wherever
+		// the summand does: the normal form of `guard∧domain` is that of
+		// `guard∧domain∧value exists`, the two certificates of which are
+		// the evidence, and the summands add. The step is taken where the
+		// observation stays as it is under the guard, also for a product
+		// of sums, whose weight is multiplied out under the guard first.
+		// Without a guard that gives the sign, or with a summand that
+		// needs more than the guard says, the integral stays; so it does
+		// where the observation is not what is under the guard.
+		if(c.name.indexOf("GivenGuard")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="GivenGuard"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("None","Weaker","Other","Terms","Outside");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.StepSource.guard_given ")!=retained,c.name~" equation under a guard");
+			enforce(has("observed_piece_given")!=retained,c.name~" summand that adds given the guard");
+			enforce(has(") hg (")!=retained,c.name~" the guard holds where the summand is asked");
 		}
 		// A weight under a guard that is its domain with the conditions in
 		// another order. The simplifier puts a weight under the guard of

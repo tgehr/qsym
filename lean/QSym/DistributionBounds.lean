@@ -2052,6 +2052,15 @@ theorem guard_implied {α : Type} (x : Option α) (d g : Option Bool) {t : Optio
     have hg : g = some true := h
     rw [hg]; rfl
 
+/-- Under a guard an equation is asked only where the guard holds: where it
+does not, both sides are undefined whatever is under the guard. -/
+theorem guard_given {α : Type} (g : Option Bool) {x y : Option α}
+    (h : g = some true → x = y) : Binding.guardValue g x = Binding.guardValue g y := by
+  rcases g with _ | _ | _
+  · rfl
+  · rfl
+  · rw [h rfl]
+
 end QSym.Distribution.StepSource
 
 namespace QSym.Distribution.DensityProgram

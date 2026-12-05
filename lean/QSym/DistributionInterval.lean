@@ -1750,6 +1750,31 @@ theorem observed_piece_guarded {f : ℝ → Option ℝ} {out : Option ℝ}
   rw [hg]
   exact observed_piece h x₀ hd he h1 h2
 
+/-- An observation of any kind is one that adds where a condition `g` holds
+and its value exists wherever `g` holds and its weight exists at a point:
+the normal form of `g ∧ d` is that of `(g ∧ d) ∧ e`. So it is under a guard
+by `g`, where the domain of the weight alone does not make the value
+exist: a Gaussian whose curvature is a term, under the guard that the
+variance is positive. -/
+theorem observed_piece_given {g : Option Bool} (hg : g = some true) {f : ℝ → Option ℝ}
+    {out : Option ℝ}
+    (h : massValue (DensityProgram.weight f .lebesgue).presentation = out) (x₀ : ℝ)
+    {d e X : Option Bool} (hd : Domain.Correct (f x₀) d) (he : Domain.Correct out e)
+    (h1 : Value.Refines (Value.and g d) X) (h2 : Value.Refines (Value.and (Value.and g d) e) X) :
+    StepSource.Piece f out := by
+  subst hg
+  exact observed_piece h x₀ hd he h1 h2
+
+/-- The same with the value under the guard of its domain. -/
+theorem observed_piece_given_guarded {g : Option Bool} (hg : g = some true)
+    {f : ℝ → Option ℝ} {out : Option ℝ}
+    (h : massValue (DensityProgram.weight f .lebesgue).presentation = out) (x₀ : ℝ)
+    {d e X G : Option Bool} (hd : Domain.Correct (f x₀) d) (he : Domain.Correct out e)
+    (h1 : Value.Refines (Value.and g d) X) (h2 : Value.Refines (Value.and (Value.and g d) e) X)
+    (h3 : Value.Refines e G) : StepSource.Piece f (Binding.guardValue G out) := by
+  subst hg
+  exact observed_piece_guarded h x₀ hd he h1 h2 h3
+
 /-- The mass of a density that is a mask of a value, by the integral of the
 mask. -/
 theorem presentation_mass_direct (p : DensityProgram) {g : ℝ → Option Bool}
