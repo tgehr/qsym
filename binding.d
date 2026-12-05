@@ -239,7 +239,11 @@ private struct IntervalTerm{
 	// the sign of the derivative, the inverse of four times the negated
 	// curvature and the circle constant; beyond a bound also the negated
 	// curvature, minus one, and the two of the limit at each end.
-	bool errorTerm,errorComplement,errorCentral; uint errorPhase=uint.max,errorExponent=uint.max,errorZero=uint.max,errorAt=uint.max;
+	// With `errorWhole` the slope of the phase and the curvature do not
+	// belong together: the whole line only, with no checks, and the
+	// literals of the result are the circle constant, the negated
+	// curvature `w`, `1/(4·w)`, `1/(2·w)`, `1/w` and one.
+	bool errorTerm,errorComplement,errorCentral,errorWhole; uint errorPhase=uint.max,errorExponent=uint.max,errorZero=uint.max,errorAt=uint.max;
 	Rational errorCurvature; ScalarDomain[] errorChecks; uint[] errorLiterals;
 	// A polynomial in the axis in front of the error function or its
 	// complement at the affine phase `errorPhase`, with factors that do not
@@ -7703,7 +7707,12 @@ final class Bindings{
 	// makes of them: the coefficients are terms without a variable of a
 	// binder. Where the phase has no constant and the exponent no linear
 	// coefficient the second says nothing and is left out.
-	private bool errorGaussianTerm(uint id,ref IntervalTerm r){
+	// With `whole`, for the whole line, the square of the slope need not
+	// be the negated curvature and the linear coefficients need not
+	// agree: the product is then no derivative in these terms, and its
+	// integral over the whole line is the function at another point,
+	// below.
+	private bool errorGaussianTerm(uint id,ref IntervalTerm r,bool whole=false){
 		if(type(at(id))!=scalarType(Sort.real_)) return false;
 		uint phase=uint.max,exponent=uint.max; bool complement;
 		bool factors(uint i,uint depth){
@@ -7741,12 +7750,17 @@ final class Bindings{
 			if(value.exhausted||domain.exhausted||!value.traced||!literalNumber(value.output,found)||!found.im.zero||!(found.re==expected)) return false;
 			checks~=ScalarDomain(input,domain,value,index,Sort.real_,[],BoundOp.scalar); return true;
 		}
-		if(!check(primitive(mulOp,[k[1].term,k[1].term]),sigma)) return false;
+		bool line(){
+			if(!whole||(Rational(1)/sigma).words>64) return false;
+			r.errorTerm=true; r.errorWhole=true; r.errorComplement=complement; r.errorPhase=phase; r.errorExponent=exponent;
+			r.errorCurvature=e[2].value; r.errorChecks=[]; return true;
+		}
+		if(!check(primitive(mulOp,[k[1].term,k[1].term]),sigma)) return line();
 		bool central=!k[0].present&&!e[1].present;
 		if(!central){
 			auto zero=scalar(ctx,arena.real_(0));
 			auto product=primitive(mulOp,[k[1].term,k[0].present?k[0].term:zero]);
-			if(!check(primitive(addOp,[e[1].present?e[1].term:zero,primitive(addOp,[product,product])]),Rational(0))) return false;
+			if(!check(primitive(addOp,[e[1].present?e[1].term:zero,primitive(addOp,[product,product])]),Rational(0))) return line();
 		}
 		r.errorTerm=true; r.errorComplement=complement; r.errorCentral=central; r.errorPhase=phase; r.errorExponent=exponent;
 		r.errorCurvature=e[2].value; r.errorChecks=checks; return true;
@@ -7810,6 +7824,36 @@ final class Bindings{
 				value=sequence(k0,primitive(mulOp,[constant,primitive(addOp,[top,primitive(mulOp,[unit,bottom])])]));
 			}
 		}
+		auto scale=errorScale(id);
+		return scale==BoundTerm.init?value:primitive(mulOp,[scale,value]);
+	}
+	// The integral of such a term over the whole line where the slope of
+	// the phase and the curvature do not belong together:
+	// `√π·√w⁻¹·exp(e₀+γ·(e₁·e₁))·f((k₀+μ·(k₁·e₁))·√(1+ν·(k₁·k₁))⁻¹)`,
+	// where `f` is the function, `w` the negated curvature, and `γ`, `μ`
+	// and `ν` are `1/(4·w)`, `1/(2·w)` and `1/w`. It mentions every
+	// coefficient, so it is missing where one of them is.
+	private BoundTerm errorLineValue(ref IntervalTerm r,uint id){
+		AxisCoefficient[3] k,e; axisQuadratic(r.errorPhase,k,true); axisQuadratic(r.errorExponent,e,true);
+		auto ctx=context(k[1].term),z=arena.real_(0);
+		auto mulOp=arena.mul(arena.real_(1),arena.real_(1),true),addOp=arena.add(arena.real_(0),arena.real_(0),true);
+		BoundTerm apply1(Builtin f,BoundTerm x){ return primitive(arena.call(f,[z]),[x]); }
+		BoundTerm filled(AxisCoefficient c,ref uint zero){
+			if(c.present) return c.term;
+			auto literal=scalar(ctx,z); zero=literal.id; return literal;
+		}
+		BoundTerm number(Rational q){ return scalar(ctx,arena.real_(q)); }
+		auto k0=filled(k[0],r.errorZero),k1=k[1].term,e0=filled(e[0],r.bell.zero0),e1=filled(e[1],r.bell.zero1);
+		r.bell.curvature=e[2].term.id;
+		auto w=Rational(0)-r.errorCurvature;
+		auto circle=scalar(ctx,arena.call(Builtin.pi,[])),width=number(w),vertex=number(Rational(1)/(Rational(4)*w));
+		auto half=number(Rational(1)/(Rational(2)*w)),inverse=number(Rational(1)/w),one=number(Rational(1));
+		r.errorLiterals=[circle.id,width.id,vertex.id,half.id,inverse.id,one.id];
+		auto constant=primitive(mulOp,[primitive(mulOp,[apply1(Builtin.sqrtR,circle),primitive(arena.inv(z),[apply1(Builtin.sqrtR,width)])]),
+			apply1(Builtin.expR,primitive(addOp,[e0,primitive(mulOp,[vertex,primitive(mulOp,[e1,e1])])]))]);
+		auto spread=apply1(Builtin.sqrtR,primitive(addOp,[one,primitive(mulOp,[inverse,primitive(mulOp,[k1,k1])])]));
+		auto point=primitive(mulOp,[primitive(addOp,[k0,primitive(mulOp,[half,primitive(mulOp,[k1,e1])])]),primitive(arena.inv(z),[spread])]);
+		auto value=primitive(mulOp,[constant,apply1(r.errorComplement?Builtin.erfcR:Builtin.erfR,point)]);
 		auto scale=errorScale(id);
 		return scale==BoundTerm.init?value:primitive(mulOp,[scale,value]);
 	}
@@ -16747,14 +16791,15 @@ final class Bindings{
 		// coefficient is strict in the exponent and in the result.
 		// The whole line under the error function in front of its own
 		// Gaussian: the difference of the limits of the antiderivative at
-		// the two ends of the axis. The weight is integrable wherever it is
-		// defined, so it is also a summand.
+		// the two ends of the axis. Under another Gaussian: the function
+		// at a point between the two lines. The weight is integrable
+		// wherever it is defined, so it is also a summand.
 		BoundTerm integrateErrorLine(BoundTerm t,ref IntegralSolution solution,bool construct){
 			IntervalTerm r;
-			if(solution.from.length!=1||!errorGaussianTerm(solution.from[0],r)) return BoundTerm.init;
+			if(solution.from.length!=1||!errorGaussianTerm(solution.from[0],r,true)) return BoundTerm.init;
 			if(!construct) return t;
 			r.value=solution.from[0];
-			auto value=errorGaussianValue(r,r.value,3,BoundTerm.init,BoundTerm.init,BoundTerm.init);
+			auto value=r.errorWhole?errorLineValue(r,r.value):errorGaussianValue(r,r.value,3,BoundTerm.init,BoundTerm.init,BoundTerm.init);
 			r.errorAt=cast(uint)solution.errorChecks.length; solution.errorChecks~=r.errorChecks;
 			solution.bounds.terms=[r]; solution.errorLine=true; solution.gaussian=true; solution.piecewise=true; solution.output=value.id;
 			return value;
@@ -24278,6 +24323,31 @@ final class Bindings{
 				q(r.errorCurvature)~" "~q(sigma)~" "~q(vertex)~" "~q(quarter)~limits~" "~shape(id)~" "~phase~" "~exponent~" "~
 				closedProof(at(r.bell.curvature),r.errorCurvature)~" rfl"~checks~" "~slope~" "~same~" "~literals;
 		}
+		// The error function at a line under a Gaussian, on the whole
+		// line: the arguments of the theorems of that name. The term is a
+		// product by its structure, and the phase and the exponent are
+		// quadratics by theirs, as above; nothing is asked of the slope.
+		string errorLine(IntervalTerm r,uint id){
+			enum src="Distribution.StepSource.";
+			string literal(uint i,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[i].data)~" "~q(value)~" rfl)";}
+			string shape(uint i){
+				if(!depends(at(i),0))return "("~src~"ErrShape.factor _ _ _ "~outside(i)~")";
+				auto n=nodes[i];auto op=arena.view(arena.at(n.data));
+				if(op.op==Op.mul)return "("~src~"ErrShape.mul (v := "~functionAt(n.a)~") (w := "~functionAt(n.b)~") "~shape(n.a)~" "~shape(n.b)~" rfl rfl)";
+				return "("~src~(op.value==Builtin.expR?"ErrShape.exponential":"ErrShape.error")~" _ _ _)";
+			}
+			auto w=Rational(0)-r.errorCurvature,vertex=Rational(1)/(Rational(4)*w),half=Rational(1)/(Rational(2)*w),inverse=Rational(1)/w;
+			auto phase=quadratic(r.errorPhase),exponent=quadratic(r.errorExponent);
+			if(r.errorZero!=uint.max)phase="("~src~"Quadratic.fill0 "~literal(r.errorZero,Rational(0))~" "~phase~")";
+			if(r.bell.zero0!=uint.max)exponent="("~src~"Quadratic.fill0 "~literal(r.bell.zero0,Rational(0))~" "~exponent~")";
+			if(r.bell.zero1!=uint.max)exponent="("~src~"Quadratic.fill1 "~literal(r.bell.zero1,Rational(0))~" "~exponent~")";
+			enforce(!r.errorChecks.length&&r.errorLiterals.length==6,"bad term of the error function at a line");
+			auto l=r.errorLiterals;
+			return (r.errorComplement?"true":"false")~" (v := "~functionAt(id)~") (φ := "~functionAt(r.errorPhase)~") (E := "~functionAt(r.errorExponent)~") "~
+				q(r.errorCurvature)~" "~q(w)~" "~q(vertex)~" "~q(half)~" "~q(inverse)~" "~shape(id)~" "~phase~" "~exponent~" "~
+				closedProof(at(r.bell.curvature),r.errorCurvature)~" rfl rfl "~literal(l[1],w)~" "~literal(l[2],vertex)~" "~literal(l[3],half)~" "~
+				literal(l[4],inverse)~" "~literal(l[5],Rational(1));
+		}
 		// A polynomial in front of the error function, by parts: the arguments
 		// of the theorem of that name before the evidence of the integral that
 		// is left. The term is a product by its structure: each factor is the
@@ -25128,7 +25198,14 @@ final class Bindings{
 			if(s.errorLine){
 				// The whole line under the error function in front of its own
 				// Gaussian, with the limits at both ends of the axis.
-				enforce(s.bounds.terms.length==1&&s.errorAt!=uint.max,"missing term of the error function on the whole line");
+				enforce(s.bounds.terms.length==1,"missing term of the error function on the whole line");
+				if(s.bounds.terms[0].errorWhole){
+					// Under a Gaussian that is not its own: the function at
+					// a point, with no limits and no checks.
+					auto evidence=cert.errorLine(s.bounds.terms[0],s.from[0]);
+					return summand?"(Distribution.StepSource.error_line_piece "~evidence~")":"Distribution.DensityProgram.presentation_mass_error_line "~evidence;
+				}
+				enforce(s.errorAt!=uint.max,"missing term of the error function on the whole line");
 				auto r=s.bounds.terms[0];auto evidence=cert.errorGaussian(r,s.from[0],s.errorAt+r.errorAt,[true,false]);
 				return summand?"(Distribution.StepSource.error_gaussian_piece "~evidence~")":"Distribution.DensityProgram.presentation_mass_error_gaussian "~evidence;
 			}

@@ -41,6 +41,7 @@ import QSym.DistributionGaussianCurvature
 import QSym.DistributionGaussianGrowth
 import QSym.DistributionGaussianSign
 import QSym.DistributionErrorGaussian
+import QSym.DistributionErrorLine
 import QSym.DistributionErrorParts
 import QSym.DistributionHalves
 import QSym.DistributionPower

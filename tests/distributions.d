@@ -917,6 +917,25 @@ private Case[] cases(){
 	Case("ErrorGaussianSymbolicSlope","∫dx [0≤x≤1]*erf(a*x)*exp(-a^2*x^2)*λ[x]","ℝ"),
 	Case("ErrorGaussianMoment","∫dx [0≤x≤1]*x*erf(x)*exp(-x^2)*λ[x]","ℝ"),
 	Case("ErrorGaussianBoth","∫dx erf(x)*erfc(x)*exp(-x^2)*λ[x]","ℝ"),
+	Case("ErrorLine","∫dx erfc(x)·exp(-2·x^2)·λ[x]","ℝ","1/2·sqrt(2·π)"),
+	Case("ErrorLineOffset","∫dx erfc(x+1)·exp(-x^2)·λ[x]","ℝ","sqrt(π)·erfc(1/2·sqrt(2))"),
+	Case("ErrorLineTerms","∫dx erfc(a·x+b)·exp(-x^2)·λ[x]","ℝ","sqrt(π)·erfc(b·sqrt(a^2+1)⁻¹)"),
+	Case("ErrorLineFunction","∫dx erf(x)·exp(-x^2+x)·λ[x]","ℝ","sqrt(π)·exp(1/4)·erf(1/4·sqrt(2))"),
+	Case("ErrorLineSlope","∫dx erf(2·x+1)·exp(-x^2)·λ[x]","ℝ","sqrt(π)·erf(1/5·sqrt(5))"),
+	Case("ErrorLineOdd","∫dx erf(x)·exp(-2·x^2)·λ[x]","ℝ","0"),
+	Case("ErrorLineSum","∫dx (2·erfc(x)+3)·exp(-2·x^2)·λ[x]","ℝ","5/2·sqrt(2·π)"),
+	Case("ErrorLineTwo","∫dx (2·erfc(x)·exp(-2·x^2)+3·exp(-x^2))·λ[x]","ℝ","sqrt(2·π)+3·sqrt(π)"),
+	Case("ErrorLineFull","∫dx c·erfc(a·x+b)·exp(d+h·x-3·x^2)·λ[x]","ℝ","c·(1/3)·sqrt(3·π)·exp(1/12·h^2+d)·erfc((a·h·(1/6)+b)·sqrt(1/3·a^2+1)⁻¹)"),
+	Case("ErrorLineNormal","∫dx erfc(-(a·x+b)/sqrt(2))/2·exp(-x^2/2)/sqrt(2·π)·λ[x]","ℝ","1/2·erfc(-b·sqrt(a^2+1)⁻¹·(1/2)·sqrt(2))"),
+	Case("ErrorLineNested","∫dx (∫dy erfc(y-x)·exp(-y^2)·λ[y])·exp(-x^2)·λ[x]","ℝ","π"),
+	Case("ErrorLineTriple","∫dx (∫dy (∫dz erfc(z-y)·exp(-z^2+z·x)·λ[z])·exp(-y^2)·λ[y])·exp(-x^2)·λ[x]","ℝ","2/3·sqrt(3·π)·π"),
+	Case("ErrorLineSkill","∫dx (1/2-erfc(-(x-s)/sqrt(30))/4)·exp(-x^2/30+t·x/15)·λ[x]","ℝ","-1/4·sqrt(30·π)·exp(1/30·t^2)·erfc((s·(1/30)·sqrt(30)-t·(1/30)·sqrt(30))·(1/2)·sqrt(2))+1/2·sqrt(30·π)·exp(1/30·t^2)"),
+	Case("ErrorLineMissing","∫dx erfc(x/a+b)·exp(-x^2)·λ[x]","ℝ","sqrt(π)·erfc(b·sqrt(1+(a^2)⁻¹)⁻¹)"),
+	Case("ErrorLineAbove","∫dx [0≤x]·erfc(x)·exp(-2·x^2)·λ[x]","ℝ"),
+	Case("ErrorLineSquare","∫dx erfc(x)^2·exp(-2·x^2)·λ[x]","ℝ"),
+	Case("ErrorLineCurvature","∫dx erfc(x)·exp(-c·x^2)·λ[x]","ℝ"),
+	Case("ErrorLineMoment","∫dx x·erfc(x)·exp(-2·x^2)·λ[x]","ℝ"),
+	Case("ErrorLineFlat","∫dx erfc(x)·exp(x)·λ[x]","ℝ"),
 	Case("ErrorParts","∫dx [0≤x≤1]·x^2·erf(x)·λ[x]","ℝ","1/3·erf(1)+sqrt(π)⁻¹·(2/3)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
 	Case("ErrorPartsComplement","∫dx [0≤x≤1]·x^2·erfc(x)·λ[x]","ℝ","1/3·erfc(1)-sqrt(π)⁻¹·(2/3)·exp(-1)+sqrt(π)⁻¹·(1/3)"),
 	Case("ErrorPartsBounds","∫dx [a≤x≤b]·x^2·erf(x)·λ[x]","ℝ","[a≤b]·(-1/3·a^3·erf(a)+1/3·b^3·erf(b)-2·(-(-1/6·a^2-1/6)·exp(-a^2)+(-1/6·b^2-1/6)·exp(-b^2))·sqrt(π)⁻¹)"),
@@ -7501,6 +7520,31 @@ private void run(string directory){
 			if(among("Compare")) enforce(has("StepSource.Piece.add "),c.name~" beside a Gaussian");
 			if(among("Domain")) enforce(has("IntervalTerms.guard"),c.name~" domain");
 			if(among("Guarded")) enforce(has("Distribution.DensityProgram.mass_guard"),c.name~" guard free of the axis");
+		}
+		// The error function or its complement at a line under a Gaussian
+		// that is not its own, over the whole line: the function at a
+		// point, `∫ erfc(a·x+b)·exp(-x²) dx = √π·erfc(b/√(1+a²))`. The
+		// probability that one normal variable is below another is such an
+		// integral, and the result is a weight of this kind for the next
+		// variable. The slope of the line and the curvature are not asked
+		// to belong together. Beyond a bound, a power of the function, a
+		// curvature that is a term, a polynomial in front and an exponent
+		// without curvature keep their integral.
+		if(c.name.indexOf("ErrorLine")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="ErrorLine"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Above","Square","Curvature","Moment","Flat");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			// Beside a Gaussian the observation is a summand.
+			bool summand=among("Sum","Two","Skill");
+			enforce(has("Distribution.DensityProgram.presentation_mass_error_line ")==(!retained&&!summand),c.name~" whole line");
+			enforce(has("Distribution.StepSource.error_line_piece ")==summand&&has("StepSource.Piece.add ")==summand,c.name~" beside a Gaussian");
+			enforce(!has("StepSource.SlopeSquare.")&&!has("StepSource.SameVertex.")&&!has("error_gaussian"),c.name~" nothing asked of the slope");
+			enforce(has("StepSource.ErrShape.mul ")!=retained&&has("StepSource.ErrShape.error ")!=retained&&has("StepSource.ErrShape.exponential ")!=retained,c.name~" product");
+			enforce(has("StepSource.ErrShape.factor ")==among("Sum","Two","Full","Normal","Nested","Triple","Skill"),c.name~" factor free of the axis");
+			// A coefficient that is absent is a literal zero.
+			enforce(has("StepSource.Quadratic.fill0 ")==(!retained&&!among("Full")),c.name~" constant");
+			enforce(has("StepSource.Quadratic.fill1 ")==(!retained&&!among("Full","Function","Skill")),c.name~" linear coefficient");
 		}
 		// A polynomial in front of the error function or its complement at an
 		// affine phase, between two bounds, by parts. With `Q` an
