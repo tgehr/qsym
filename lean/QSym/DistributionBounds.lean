@@ -2038,6 +2038,20 @@ theorem guard_domain {α : Type} (x : Option α) (d e : Option Bool)
     have he : e = some true := h true (by rw [hd]; rfl)
     rw [he]; rfl
 
+/-- A value under a guard that its domain implies is the value: where the
+value exists its domain holds, and then the guard does. The evidence is one
+condition that is true: the domain fails or the guard holds. -/
+theorem guard_implied {α : Type} (x : Option α) (d g : Option Bool) {t : Option Bool}
+    (hd : Domain.Correct x d) (ht : t = some true)
+    (h : Value.or (Value.not d) g = t) : Binding.guardValue g x = x := by
+  cases x with
+  | none => unfold Binding.guardValue; split <;> rfl
+  | some v =>
+    have hdv : d = some true := by rw [hd]; rfl
+    rw [hdv, ht] at h
+    have hg : g = some true := h
+    rw [hg]; rfl
+
 end QSym.Distribution.StepSource
 
 namespace QSym.Distribution.DensityProgram

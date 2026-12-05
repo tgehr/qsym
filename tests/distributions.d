@@ -3391,6 +3391,17 @@ private Case[] cases(){
 	Case("SlopedAxisExponential","∫dx [0≤x≤1]·exp(sqrt(a·x+1))·λ[x]","ℝ"),
 	Case("SlopedAxisBelow","∫dy [0≤y≤1]·(∫dx [0≤x]·[x≤y]·1/(a·x+1)·λ[x])·λ[y]","ℝ","∫dy ([0≤y∧y≤1]·([a=0∧0≤y]·y+[0<a∧0≤y]·(a⁻¹·log(a·y+1))+[a<0]·mulR((guard(a≠0,-a⁻¹)),[a·y≤0]·(guard(-1<a·y,-log(abs(a·y+1)))))))·λ[y]"),
 	Case("SlopedAxisDegree","∫dx [0≤x≤1]·x^9·sqrt(a·x+1)·λ[x]","ℝ"),
+	Case("ReorderedGuard","∫dx [0≤x≤1]·x·sqrt(a·x+b)·λ[x]","ℝ","[a=0]·(1/2·sqrt(b))+[0<a]·(([0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),(-2/5·b^2·sqrt(b)+2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),-b·(-b·(2/3)·sqrt(b)+(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),(2/5·b^2·sqrt(b)-2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),-b·(b·(2/3)·sqrt(b)-(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)"),
+	Case("ReorderedGuardInverse","∫dx [0≤x≤1]·x/(a·x+b)·λ[x]","ℝ","[a=0]·(b⁻¹·(1/2))+[0<a]·mulR(a⁻¹,[0≤a]·(guard(a≠0,(guard(0<b∧(a≠0∧a+b≠0)∨a+b<0∧(a≠0∧b≠0),-b·(-log(abs(b))+log(abs(a+b)))·a⁻¹))+a·a⁻¹)))+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(a≠0,(guard(0<a+b∧(a≠0∧b≠0)∨b<0∧(a≠0∧a+b≠0),-b·(log(abs(b))-log(abs(a+b)))·a⁻¹))-a·a⁻¹)))"),
+	Case("ReorderedGuardLogarithm","∫dx [0≤x≤1]·x·log(a·x+b)·λ[x]","ℝ","[a=0]·(1/2·log(b))+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧0<a+b),(-1/2·b^2·log(b)+(a+b)·(a·(1/2)+b·(1/2))·log(a+b)+1/4·b^2+(a+b)·(-a·(1/4)-b·(1/4)))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧0<a+b),-b·(-b·log(b)+(a+b)·log(a+b)-a)·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧0<b),(1/2·b^2·log(b)-(a+b)·(a·(1/2)+b·(1/2))·log(a+b)-1/4·b^2-(a+b)·(-a·(1/4)-b·(1/4)))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧0<b),-b·(b·log(b)-(a+b)·log(a+b)+a)·a⁻¹)))·(-a)⁻¹)"),
+	Case("ReorderedGuardSquare","∫dx [0≤x≤1]·x^2/(a·x+b)·λ[x]","ℝ","[a=0]·(b⁻¹·(1/3))+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧a+b≠0)∨a≠0∧(a+b<0∧b≠0),(-log(abs(b))+log(abs(a+b)))·(a^2)⁻¹·b^2))+[0≤a]·((-1/2·b^2+(a+b)·(a·(1/2)+b·(1/2)))·(a^2)⁻¹)+[0≤a]·(-2·a·b·(a^2)⁻¹))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧b≠0)∨a≠0∧(b<0∧a+b≠0),(log(abs(b))-log(abs(a+b)))·(a^2)⁻¹·b^2))+[a≤0]·((1/2·b^2-(a+b)·(a·(1/2)+b·(1/2)))·(a^2)⁻¹)+[a≤0]·(2·a·b·(a^2)⁻¹))·(-a)⁻¹)"),
+	Case("ReorderedGuardPower","∫dx [0≤x≤1]·x·(a·x+b)^(3/2)·λ[x]","ℝ","[a=0]·(1/2·b^(3/2))+[0<a]·(([0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),(-2/7·b^3·sqrt(b)+2/7·(a+b)^3·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),-b·(-2/5·b^2·sqrt(b)+2/5·(a+b)^2·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),(2/7·b^3·sqrt(b)-2/7·(a+b)^3·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),-b·(2/5·b^2·sqrt(b)-2/5·(a+b)^2·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)"),
+	Case("ReorderedGuardInverseSquare","∫dx [0≤x≤1]·x/(a·x+b)^2·λ[x]","ℝ","[a=0]·((b^2)⁻¹·(1/2))+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧a+b≠0)∨a≠0∧(a+b<0∧b≠0),(-log(abs(b))+log(abs(a+b)))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧a+b≠0)∨a≠0∧(a+b<0∧b≠0),-b·(-(a+b)⁻¹+b⁻¹)·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧b≠0)∨a≠0∧(b<0∧a+b≠0),(log(abs(b))-log(abs(a+b)))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧b≠0)∨a≠0∧(b<0∧a+b≠0),-b·((a+b)⁻¹-b⁻¹)·a⁻¹)))·(-a)⁻¹)"),
+	Case("ReorderedGuardInverseRoot","∫dx [0≤x≤1]·x/sqrt(a·x+b)·λ[x]","ℝ","[a=0]·(sqrt(b)⁻¹·(1/2))+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧0≤a+b),(-b·(2/3)·sqrt(b)+(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧0≤a+b),-b·(-2·sqrt(b)+2·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧0≤b),(b·(2/3)·sqrt(b)-(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧0≤b),-b·(2·sqrt(b)-2·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)"),
+	Case("ReorderedGuardLogSquare","∫dx [0≤x≤1]·x·log(a·x+b)^2·λ[x]","ℝ","[a=0]·(1/2·log(b)^2)+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧0<a+b),(-b·((b·(1/2)·log(b)-b·(1/2))·log(b)+b·(1/4))+(a+b)·(((a·(1/2)+b·(1/2))·log(a+b)-a·(1/2)-b·(1/2))·log(a+b)+a·(1/4)+b·(1/4)))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧0<a+b),-b·(-b·((log(b)-2)·log(b)+2)+((log(a+b)-2)·log(a+b)+2)·(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧0<b),(b·((b·(1/2)·log(b)-b·(1/2))·log(b)+b·(1/4))-(a+b)·(((a·(1/2)+b·(1/2))·log(a+b)-a·(1/2)-b·(1/2))·log(a+b)+a·(1/4)+b·(1/4)))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧0<b),-b·(b·((log(b)-2)·log(b)+2)-((log(a+b)-2)·log(a+b)+2)·(a+b))·a⁻¹)))·(-a)⁻¹)"),
+	Case("ReorderedGuardBounds","∫dx [c≤x≤d]·x/(a·x+b)·λ[x]","ℝ","[a=0]·([c≤d]·((-1/2·c^2+1/2·d^2)·b⁻¹))+[0<a]·mulR(a⁻¹,[a≤0∧0≤c-d∨0≤a∧c-d≤0]·(guard(a≠0,(guard(0<c·a+b∧(a≠0∧d·a+b≠0)∨d·a+b<0∧(a≠0∧c·a+b≠0),-b·(-log(abs(c·a+b))+log(abs(d·a+b)))·a⁻¹))+(-c·a+d·a)·a⁻¹)))+[a<0]·mulR((-a)⁻¹,[a≤0∧0≤-c+d∨0≤a∧-c+d≤0]·(guard(a≠0,(guard(0<d·a+b∧(a≠0∧c·a+b≠0)∨c·a+b<0∧(a≠0∧d·a+b≠0),-b·(log(abs(c·a+b))-log(abs(d·a+b)))·a⁻¹))+(c·a-d·a)·a⁻¹)))"),
+	Case("ReorderedGuardSum","∫dx [0≤x≤1]·(x·sqrt(a·x+b)+1)·λ[x]","ℝ","[a=0]·(1/2·sqrt(b))+[0<a]·(([0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),(-2/5·b^2·sqrt(b)+2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),-b·(-b·(2/3)·sqrt(b)+(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),(2/5·b^2·sqrt(b)-2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),-b·(b·(2/3)·sqrt(b)-(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)+1"),
+	Case("ReorderedGuardStronger","∫dx (guard(a≠0∧0<x,log(x)·a⁻¹·[0<x≤1]))·λ[x]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -9565,6 +9576,29 @@ private void run(string directory){
 			enforce(has("DomainCertificate.domain_correct ξ) rfl (QSym.BindingScalar")!=retained,c.name~" constant and slope that are defined");
 			// The guard of the domain leaves first, where there is one.
 			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!among("Absolute","BoundSlope","Below")),c.name~" guard of the domain");
+		}
+		// A weight under a guard that is its domain with the conditions in
+		// another order. The simplifier puts a weight under the guard of
+		// the domain that it had before it was written anew, `a≠0∧0≤x`,
+		// and the domain of the weight as it is then written may have
+		// these the other way round, `0≤x∧a≠0`. The step that takes a
+		// weight out of the guard of its domain knew the domain and its
+		// normal form; such a weight kept its guard, and its integral.
+		// Now the guard leaves as well where it is the domain up to that
+		// order and the domain implies it: the scalar simplifier writes
+		// `¬domain∨guard` as the literal true, and as defined, which is
+		// the evidence. The parts of a line whose slope and constant are
+		// terms are such weights where the axis stands beside the line,
+		// `x·sqrt(a·x+b)`: the old axis is `(y-b)·a⁻¹` there. A guard
+		// that says more than the domain stays.
+		if(c.name.indexOf("ReorderedGuard")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="ReorderedGuard"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Stronger");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.StepSource.guard_implied ")!=retained,c.name~" guard that the domain implies");
+			enforce(has(") rfl (LinearRecurrence.known (QSym.BindingScalar")!=retained,c.name~" the domain fails or the guard holds");
+			enforce(has("Distribution.DensityProgram.mass_sloped ")!=retained,c.name~" by the sign of the slope");
 		}
 		// Summands that add by their structure. An observation that may be
 		// missing where its weight is defined adds where it is missing only

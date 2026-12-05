@@ -466,7 +466,7 @@ private struct CountedPiece {
 }
 private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPiece[] map; }
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
-private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
+private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
 private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
@@ -4086,6 +4086,27 @@ final class Bindings{
 		if(n.op!=BoundOp.primitive||n.b==uint.max||type(at(id))!=scalarType(Sort.real_)) return ValueNode.none;
 		auto op=arena.view(arena.at(n.data)).op;
 		return op==Op.mask?ValueNode.mask:op==Op.add?ValueNode.sum:ValueNode.none;
+	}
+	// Whether two conditions are the same but for the order of the
+	// operands of their conjunctions and of their disjunctions,
+	// `a≠0∧0≤x` and `0≤x∧a≠0`. Nothing is built.
+	private bool reorderedCondition(uint a,uint b,uint depth=0){
+		if(a==b) return true;
+		if(depth>16) return false;
+		bool isOp(uint i,Op op){ auto q=nodes[i]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==op; }
+		auto op=isOp(a,Op.and_)?Op.and_:Op.or_;
+		if(!isOp(a,op)||!isOp(b,op)) return false;
+		uint[] left,right;
+		void operands(uint i,ref uint[] parts){ if(isOp(i,op)){ operands(nodes[i].a,parts); operands(nodes[i].b,parts); }else parts~=i; }
+		operands(a,left); operands(b,right);
+		if(left.length!=right.length||left.length>16) return false;
+		auto used=new bool[right.length];
+		foreach(l;left){
+			bool found;
+			foreach(i,r;right) if(!used[i]&&reorderedCondition(l,r,depth+1)){ used[i]=found=true; break; }
+			if(!found) return false;
+		}
+		return true;
 	}
 	private Term scalarBody(BoundTerm term,Term argument,Term[] outer=null){
 		auto n=node(term);
@@ -17748,9 +17769,15 @@ final class Bindings{
 		// `x<0∨(x<a∨0≤b)` around `[0≤x∧(a≤x∧x≤sqrt(b))]`. So the observation
 		// of the weight without its guard is taken, last of all, where that
 		// can be observed: the certificates that the guard is the domain,
-		// and the normal form of that domain where the guard is that. The
-		// simplifier would put the guard back, so the steps are taken at
-		// that observation as it stands.
+		// and the normal form of that domain where the guard is that. A
+		// guard that is neither may be the domain with its conditions in
+		// another order: the domain of the weight as it was before the
+		// simplifier wrote it anew, `a≠0∧0≤x` around a value whose domain
+		// is written `0≤x∧a≠0`. It leaves as well, where the domain
+		// implies it: the second certificate is then that
+		// `¬domain∨guard` is the literal true, and it is marked
+		// `implied`. The simplifier would put the guard back, so the
+		// steps are taken at that observation as it stands.
 		static struct Unguarded{ BoundTerm bare; ScalarDomain[] checks; }
 		Unguarded[] unguarded; Table!(uint,uint) unguardedAt;
 		BoundTerm unguardDomain(BoundTerm t,out ScalarDomain[] checks){
@@ -17769,8 +17796,19 @@ final class Bindings{
 			checks=[ScalarDomain(value,domain,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar)];
 			if(restoreBody(domain.output,inner,argument).id!=top.a){
 				try{ written=simplify(arena,domain.output,opts); total=simplifyDomain(arena,domain.output,[],opts); }catch(Exception){ return BoundTerm.init; }
-				if(written.exhausted||total.exhausted||restoreBody(written.output,inner,argument).id!=top.a) return BoundTerm.init;
-				checks~=ScalarDomain(domain.output,total,written,index,Sort.real_,[],BoundOp.scalar);
+				if(written.exhausted||total.exhausted) return BoundTerm.init;
+				if(restoreBody(written.output,inner,argument).id==top.a) checks~=ScalarDomain(domain.output,total,written,index,Sort.real_,[],BoundOp.scalar);
+				else{
+					// Neither: the guard as it stands, where it is the
+					// domain in another order and the domain implies it.
+					if(!reorderedCondition(top.a,restoreBody(domain.output,inner,argument).id)&&!reorderedCondition(top.a,restoreBody(written.output,inner,argument).id)) return BoundTerm.init;
+					auto standing=scalarBody(at(top.a),argument); if(standing==Term.init) return BoundTerm.init;
+					auto either=arena.or_(arena.not_(domain.output),standing); ScalarResult holds,everywhere;
+					try{ holds=simplify(arena,either,opts); everywhere=simplifyDomain(arena,either,[],opts); }catch(Exception){ return BoundTerm.init; }
+					if(holds.exhausted||everywhere.exhausted||!holds.traced||holds.output!=arena.boolean(true)||everywhere.output!=arena.boolean(true)) return BoundTerm.init;
+					auto implication=ScalarDomain(either,everywhere,holds,index,Sort.real_,[],BoundOp.scalar); implication.implied=true;
+					checks~=implication;
+				}
 			}
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(at(top.b)));
 			auto bare=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
@@ -32622,6 +32660,14 @@ final class Bindings{
 					auto domain=at_(d.result.output),written=p.left==uint.max?domain:at_(result.domains[p.left].value.output);
 					auto same="(Distribution.StepSource.guard_domain "~at_(d.input)~" "~domain~" "~written~" (QSym.BindingScalar"~to!string(p.extra)~".DomainCertificate.domain_correct "~env~") "~
 						(p.left==uint.max?"(Value.refines_refl "~domain~")":"(QSym.BindingScalar"~to!string(p.left)~".ValueCertificate.refinement "~env~")")~")";
+					// Or the domain implies the guard as it stands: that the
+					// domain fails or the guard holds is the literal true, and
+					// defined.
+					if(p.left!=uint.max&&result.domains[p.left].implied){
+						auto either=result.domains[p.left],second="QSym.BindingScalar"~to!string(p.left);
+						same="(Distribution.StepSource.guard_implied "~at_(d.input)~" "~domain~" "~at_(arena.at(arena.view(either.input).b))~" (QSym.BindingScalar"~to!string(p.extra)~
+							".DomainCertificate.domain_correct "~env~") rfl (LinearRecurrence.known ("~second~".DomainCertificate.domain_correct "~env~") ("~second~".ValueCertificate.refinement "~env~")))";
+					}
 					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_pointwise (w := "~realRow(body)~") (v := "~realRow(bare)~") (fun x => "~same~"); h)"; break;
 				}
 				case BindingRule.distributionMassOrigin:{
