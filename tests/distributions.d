@@ -4309,6 +4309,11 @@ private Case[] cases(){
 	Case("RandomMomentArgumentWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·(n+n^2)+1:ℝ)"),
 	Case("RandomMassArgumentShift","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("ArgumentMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(7)))","ℝ","14"),
+	// Probabilities that read the argument of the recursion: a weight that
+	// does not read the point is a factor of the mass where it is nonzero.
+	Case("RandomMassArgumentProbability","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/((n:ℝ)+1),δ(v+1)),scaleD((n:ℝ)/((n:ℝ)+1),δ(v)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomMassArgumentHalf","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/((n:ℝ)+2),δ(v+1)),scaleD(1/((n:ℝ)+2),δ(v)))))(n))","ℕ→ℝ","λ(n:ℕ). 2·tgamma(n+1)⁻¹·2^n·(n+1)⁻¹·(n+2)⁻¹"),
+	Case("MassWeightArgumentFactor","λ(h:ℕ→Distribution(ℕ)).λ(n:ℕ).massD(weightD(λ(v:ℕ).1/((n:ℝ)+1),h(n)))","(ℕ→Distribution(ℕ))→ℕ→ℝ","λ(h:ℕ→Distribution(ℕ)). λ(n:ℕ). (∫(x:ℕ). (h(n))[x])·(n+1)⁻¹"),
 	// The same recursion with deterministic outcomes reads its values.
 	Case("DiracMomentFibonacci","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else Λ(r:ℕ).∫(r₁:ℕ).∫(r₂:ℕ).f(n sub 1)[r₁]·f(n sub 2)[r₂]·δ(r₁+r₂)[r])(k)))","ℕ→ℝ","λ(k:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^k·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^k·sqrt(5)):ℝ)"),
 	// At a literal argument the recursion unfolds; deterministic recursions
@@ -8068,6 +8073,8 @@ private void run(string directory){
 		if(c.name.indexOf("Weight")>=0&&(c.name.indexOf("RandomMoment")==0||c.name=="AffineWeightAt"))
 			enforce(certificate.indexOf("Recursion.fixed_draw_affine ")>=0,c.name~" affine weight");
 		if(c.name=="RandomMassArgumentShift") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels that read the argument");
+		if(c.name.indexOf("RandomMassArgument")==0&&c.name!="RandomMassArgumentShift"||c.name=="MassWeightArgumentFactor")
+			enforce(certificate.indexOf("Distribution.mass_weight_nonzero ")>=0,c.name~" weight that reads the argument");
 		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
 		if(c.name.indexOf("DiracSplit")==0) enforce(certificate.indexOf("Recursion.split_none ")>=0,c.name~" split strictness");
 		if(c.name.indexOf("DiracSeqTotal")==0) enforce(certificate.indexOf("Recursion.fixed_extend ")>=0,c.name~" total recursion");

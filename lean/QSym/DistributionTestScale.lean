@@ -38,6 +38,20 @@ theorem mass_weight_one (d : Option (D α)) (c : Option ℝ) (h : c = some 1) :
   subst c
   exact mass_weight_test _ _
 
+/-- A weight that does not depend on its point, and is defined and nonzero
+there: the mass scaled by it. -/
+theorem mass_weight_nonzero (d : Option (D α)) (c : Option ℝ) (hc : Value.nonzero c = some true) :
+    massValue (weightValue (some (fun _ => c)) d) = Value.mul c (massValue d) := by
+  cases c with
+  | none => simp [Value.nonzero] at hc
+  | some r =>
+    have hr : r ≠ 0 := by simpa [Value.nonzero] using hc
+    rw [mass_weight_test]
+    cases d with
+    | none => rfl
+    | some d =>
+      simpa only [Value.mul_one_right] using integrate_scale_test d r hr (fun _ => some 1)
+
 theorem mass_weight_constant (d : Option (D α)) (q : ℚ) (hq : q ≠ 0)
     (c : Option ℝ) (h : c = some (q : ℝ)) :
     massValue (weightValue (some (fun _ => c)) d) = Value.mul c (massValue d) := by

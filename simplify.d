@@ -129,6 +129,27 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 			result.output=output;
 		}catch(Limit e){ break; }
 	}
+	// A test that the embedding of a sum keeps open, as a test that a sum
+	// of fractions with one denominator is nonzero is, may be decided once
+	// the embeddings are spread over the summands: that decision is taken.
+	if(!options.expandScalarEmbeddings&&!budget.exhausted&&a.sort(result.output)==Sort.boolean&&
+		a.view(result.output).op!=Op.boolLit&&embeddedSum(a,result.output)){
+		scope(exit) budget.exhausted=false;
+		try{
+			// Spread over the summands of the test as it came, where the operands
+			// that the narrowing took to lesser sorts are still in the sort whose
+			// algebra reads them.
+			auto embeddings=new Embeddings(a,d,budget);
+			auto wide=embeddings.expand(initial.after,context);
+			if(wide.after!=initial.after){
+				auto normalized=engine.go(wide.after,context);
+				if(!budget.exhausted&&a.view(normalized.after).op==Op.boolLit){
+					result.certificate=d.trans(initial,d.trans(wide,normalized,context),context);
+					result.output=normalized.after;
+				}
+			}
+		}catch(Limit e){}
+	}
 	result.exhausted=budget.exhausted;
 	return result;
 }
