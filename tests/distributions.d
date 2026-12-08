@@ -4349,6 +4349,9 @@ private Case[] cases(){
 	Case("RandomSecondDoubling","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/2)^n:ℝ)"),
 	Case("RandomSecondPower","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n^2+n):ℝ)"),
 	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+1/4·(n^2+n):ℝ)"),
+	// The second moment of the number of cycles of a random permutation,
+	// whose rows read its mean, an open sum, as their forcing.
+	Case("RandomSecondArgumentCycles","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(2·(∑(x1:ℕ). [x1<x+1 sub 1]·(((x1+1)⁻¹:ℝ)))·(x+1)⁻¹+(x+1)⁻¹)"),
 	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/16·n^4+5/24·n^3+3/16·n^2+1/24·n:ℝ)"),
 	Case("RandomSecondVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
 	// A symbolic probability: the rows of the second moment are polynomials

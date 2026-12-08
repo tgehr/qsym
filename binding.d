@@ -10469,6 +10469,19 @@ final class Bindings{
 		// with R and S read at the index.
 		auto index=freshScalarIndex(t.id),argument=arena.variable(Sort.natural,index);
 		uint call=uint.max,size;
+		// A forcing that is not a closed scalar, as a sum that stays open or a
+		// call of another function, is read as it is written: its sum over the
+		// product stays open, and the closed form reads it there.
+		bool openForcing;
+		// Such a forcing reads the argument, or holds a sum or an application;
+		// one that only reads the parameters of the recursion is read by the
+		// solvers of bound forcings.
+		bool openTerm(uint id){
+			auto q=nodes[id];
+			if(q.op==BoundOp.summation||q.op==BoundOp.finiteSum||q.op==BoundOp.apply) return true;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&openTerm(c)) return true;
+			return false;
+		}
 		Term together(Term a,Term b){ return a==Term.init?b:b==Term.init?a:arena.add(a,b,true); }
 		bool affine(uint id,out Term ratio_,out Term forcing_){
 			if(++size>64) return false;
@@ -10477,7 +10490,11 @@ final class Bindings{
 				call=id; ratio_=arena.number(Number(1),sort); return true;
 			}
 			if(!depends(at(id),1)){
-				auto u=scalarBody(at(id),argument); if(u==Term.init) return false;
+				auto u=scalarBody(at(id),argument);
+				if(u==Term.init){
+					if(rationalSum||!depends(at(id),0)&&!openTerm(id)) return false;
+					openForcing=true; forcing_=arena.number(Number(0),sort); return true;
+				}
 				forcing_=arena.castTo(u,sort); return true;
 			}
 			auto q=nodes[id];
@@ -10816,7 +10833,7 @@ final class Bindings{
 		// summation search closes it, a polynomial times powers, or where
 		// it is a rational function whose partial fractions telescope.
 		bool closes(){
-			if(symbolic!=Term.init||gammaAbove.length+gammaBelow.length) return false;
+			if(openForcing||symbolic!=Term.init||gammaAbove.length+gammaBelow.length) return false;
 			auto quotient=at_(forcingTerm,succ);
 			if(polynomial.length==1) quotient=arena.mul(quotient,arena.number(scale.inverse,sort),true);
 			else quotient=arena.mul(quotient,arena.inv(at_(expanded,succ)),true);

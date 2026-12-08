@@ -156,6 +156,14 @@ private Case[] cases(){
 		Case("RealLinearCollectedHarmonic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)/n)*f(n sub 1)+1","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ)))+1)·(n+1)"),
 		// A product of several linear factors, which the open sum divides by.
 		Case("RealLinearTriangular","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1):ℝ)))·((n+2)·1/2·(n+1))",false),
+		// A forcing that is not a closed scalar, a call of another function or
+		// a sum that stays open, is read as written: its sum over the product
+		// stays open.
+		Case("OpenForcingFunction","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 2*f(n sub 1)+g(n)","λ(g:ℕ→ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(g(x+1)·(1/2)^(x+1)))·2^n"),
+		Case("OpenForcingRatio","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ((n+1)/n)*f(n sub 1)+g(n)","λ(g:ℕ→ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(g(x+1)·(x+2)⁻¹))·(n+1)"),
+		Case("OpenForcingSum","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 2*f(n sub 1)+(∑(x:ℕ). [x<n]·(1/((x:ℝ)+1)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·((∑(x1:ℕ). [x1<x+1]·(((x1+1)⁻¹:ℝ)))·(1/2)^(x+1)))·2^n"),
+		Case("OpenForcingHarmonic","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ((n+1)/n)*f(n sub 1)+(∑(x:ℕ). [x<n]·(1/((x:ℝ)+1)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·((∑(x1:ℕ). [x1<x+1]·(((x1+1)⁻¹:ℝ)))·(x+2)⁻¹))·(n+1)"),
+		Case("OpenForcingCollected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else f(n sub 1)*(n+1)/n-f(n sub 1)/n+(∑(x:ℕ). [x<n]·(1/((x:ℝ)+1)))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(∑(x1:ℕ). [x1<x+1]·(((x1+1)⁻¹:ℝ)))"),
 		Case("NaturalLinearCollected","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(n*f(n sub 1)+n*n)","λ(n:ℕ). floorN((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)^2·(x+3)⁻¹·(1/2·(x+1)+1/2)⁻¹))·(1/2)·(n+1)·(n+2)·tgamma(n+1))"),
 		Case("RationalLinearPartial","λ(x:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(x:ℚ). λ(n:ℕ). 2^n·(1+(guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1)))))"),
 		Case("RationalLinearAtThree","(μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n)(3)","16/3"),
@@ -564,6 +572,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("Threshold")==0) enforce(proof.indexOf("Accumulate.threshold ")>=0,c.name~" missing threshold proof");
 		if(c.name.indexOf("Descending")==0&&c.name!="DescendingAtPoint") enforce(proof.indexOf("Accumulate.countdown")>=0,c.name~" missing countdown proof");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
+		if(c.name.indexOf("OpenForcing")==0) enforce(proof.indexOf("Summation.solve_linear")>=0,c.name~" missing open sum over the product");
+		if(c.name=="OpenForcingCollected") enforce(proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected scales");
 		if(c.name.indexOf("RealLinearCollected")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
