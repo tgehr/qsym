@@ -62,4 +62,23 @@ theorem body_domain (ξ : QSym.Env) (ρ : Binding.Env []) :
 #qsym_check_axioms masked_argument
 #qsym_check_axioms masked_body
 #qsym_check_axioms body_domain
+-- A closed certificate can be instantiated with a valuation. This check
+-- would fail if the global environment required an inhabitant of Empty.
+private theorem inhabitedCarrier (a : Binding.Ty) : Nonempty a.denote := by
+  induction a with
+  | unit => exact ⟨()⟩
+  | scalar s => cases s <;> exact inferInstance
+  | pair _ _ ha hb => exact ⟨ha.some, hb.some⟩
+  | vector _ _ h => exact ⟨fun _ => h.some⟩
+  | arrow _ _ _ _ => exact ⟨fun _ => none⟩
+  | piNat _ => exact ⟨fun _ => none⟩
+  | set _ _ => exact ⟨∅⟩
+  | distribution _ _ => exact ⟨.zero⟩
+  | type => exact ⟨.unit⟩
+
+theorem globals_nonempty : Nonempty Binding.Globals :=
+  ⟨fun a _ => (inhabitedCarrier a).some⟩
+
+#qsym_check_axioms globals_nonempty
+
 end QSym.BindingTests
