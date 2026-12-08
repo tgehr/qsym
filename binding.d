@@ -28520,6 +28520,13 @@ final class Bindings{
 	// A sum of presentations over ℕ is, in the model, the sum over ℤ whose terms
 	// at negative indices are zero; its laws are stated separately.
 	private bool naturalIndex(uint function_){ return pool.view(type(at(function_))).fields[0]==scalarType(Sort.natural); }
+	// Give the constructor its result type explicitly: Ty.denote is not injective.
+	private string primitiveCongruence(BoundNode n){
+		auto unary=n.b==uint.max;
+		auto args=" (a := "~leanType(types[nodes[n.a].type])~")";
+		if(!unary) args~=" (b := "~leanType(types[nodes[n.b].type])~")";
+		return (unary?"unary":"binary")~args~" ("~(unary?"b":"c")~" := "~leanType(types[n.type])~") "~valueOperation(n);
+	}
 	private string valueOperation(BoundNode n){
 		final switch(n.op){
 			case BoundOp.distributionInverseCover:return "Distribution.GraphFibre.Coordinates.value";
@@ -32429,7 +32436,13 @@ final class Bindings{
 			code~="abbrev c"~to!string(i)~dimDecl~" : List Binding.Ty := ";
 			code~=i==0?"[]\n":leanType(types[ctx.type])~" :: "~ctxName(ctx.parent)~"\n";
 		}
+		enum directBetaLimit=128;
+		auto treeSizes=new ubyte[nodes.length];
 		foreach(i,n;nodes) if(used[i]){
+			// Hash-consing can make an expression's tree much larger than its DAG.
+			uint size=1;
+			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) size+=treeSizes[child];
+			treeSizes[i]=cast(ubyte)(size>directBetaLimit?directBetaLimit+1:size);
 			string expr;
 			final switch(n.op){
 				case BoundOp.conditional:expr=".conditional "~name(n.a)~" "~name(n.b)~" "~name(n.c); break;
@@ -35667,7 +35680,50 @@ final class Bindings{
 				case BindingRule.conditionalDefined:
 					auto q=nodes[n.a]; proof=".definedConditional "~name(q.a)~" "~name(q.b)~" "~name(q.c); break;
 				case BindingRule.trans:proof=".trans "~proofName(p.left)~" "~proofName(p.right); break;
-				case BindingRule.beta:proof=".beta "~name(nodes[n.a].a)~" "~name(n.b); break;
+				case BindingRule.beta:{
+					auto body=nodes[n.a].a;
+					if(treeSizes[body]<=directBetaLimit){
+						proof=".beta "~name(body)~" "~name(n.b);
+						break;
+					}
+					// Name checked substitution equalities at subtree boundaries.
+					// Each parent uses the child theorems without re-running subst
+					// over their terms. Repeated DAG nodes share a single equality.
+					string[uint] cached;
+					string chunk(uint source,uint target,string sigma){
+						if(auto prev=source in cached) return *prev;
+						auto before=nodes[source],after=nodes[target];
+						auto rule="rfl";
+						enum chunkSize=32;
+						if(treeSizes[source]>chunkSize){
+							auto lifted=sigma;
+							if(before.op==BoundOp.lambda||before.op==BoundOp.set||before.op==BoundOp.fixed)
+								lifted="(Binding.Substitution.lift (a := "~leanType(types[contexts[nodes[before.a].context].type])~") "~sigma~")";
+							auto left=chunk(before.a,after.a,lifted);
+							enum ns="Binding.Substitutes.";
+							switch(before.op){
+								case BoundOp.fixed:
+									auto ty=leanType(types[before.type]);
+									rule=ns~"unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue ("~ns~"lam "~left~")";
+									break;
+								case BoundOp.lambda:rule=ns~"lam "~left; break;
+								case BoundOp.set:rule=ns~"set "~left; break;
+								case BoundOp.apply:rule=ns~"app "~left; break;
+								case BoundOp.sequence:rule=ns~"seq "~left; break;
+								case BoundOp.conditional:rule=ns~"conditional "~left; break;
+								default:rule=ns~primitiveCongruence(before)~" "~left; break;
+							}
+							if(before.b!=uint.max) rule~=" "~chunk(before.b,after.b,sigma);
+							if(before.c!=uint.max) rule~=" "~chunk(before.c,after.c,sigma);
+						}
+						auto id="subst"~to!string(i)~"_"~to!string(source);
+						stepPrefix~="private theorem "~id~dimDecl~" (γ : Binding.Globals) : Binding.Substitutes "~sigma~" "~name(source)~" "~name(target)~" := "~rule~"\n";
+						return cached[source]="("~id~dimArg~" γ)";
+					}
+					auto checked=chunk(body,nodes[p.to].b,"(Binding.Substitution.single "~name(n.b)~")");
+					proof="Binding.Substitutes.beta "~name(body)~" "~name(n.b)~" "~checked;
+					break;
+				}
 				case BindingRule.seqScalar:proof=".seqScalar n"~to!string(nodes[n.a].data)~" "~name(n.b)~" (fun _ => ⟨_, rfl⟩)"; break;
 				case BindingRule.seqLam:proof=".seqLam "~name(nodes[n.a].a)~" "~name(n.b); break;
 				case BindingRule.seqSelf:proof=".seqSelf "~name(n.a); break;
@@ -39094,14 +39150,9 @@ final class Bindings{
 					if(n.op==BoundOp.conditional){ proof=".conditional "~proofName(p.left)~" "~proofName(p.right)~" "~proofName(p.extra); break; }
 					if(n.op==BoundOp.fixed){ auto ty=leanType(types[n.type]); proof=".unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue (.lam "~proofName(p.left)~")"; break; }
 					auto generic=n.op>=BoundOp.distributionDirac||n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.equal||n.op==BoundOp.typeEq||n.op==BoundOp.primitive||n.op==BoundOp.member||n.op==BoundOp.subset||n.op==BoundOp.domain||n.op==BoundOp.defined||n.op==BoundOp.holds||n.op==BoundOp.guard||n.op==BoundOp.pair||n.op==BoundOp.vectorCons||n.op==BoundOp.get||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.tensor;
-					auto op=generic?(n.b==uint.max?"unary":"binary"):
+					auto op=generic?primitiveCongruence(n):
 						n.op==BoundOp.lambda?"lam":n.op==BoundOp.set?"set":n.op==BoundOp.apply?"app":"seq";
 					proof="."~op;
-					if(generic){
-						proof~=" (a := "~leanType(types[nodes[n.a].type])~")";
-						if(n.b!=uint.max) proof~=" (b := "~leanType(types[nodes[n.b].type])~")";
-						proof~=" ("~(n.b==uint.max?"b":"c")~" := "~leanType(types[n.type])~") "~valueOperation(n);
-					}
 					proof~=" "~proofName(p.left);
 					if(p.right!=uint.max) proof~=" "~proofName(p.right); break;
 			}

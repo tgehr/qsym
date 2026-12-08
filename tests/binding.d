@@ -44,6 +44,11 @@ private Artifact[] run(){
 	foreach(i;0..8) sharedBody=b.primitive(plus,[sharedBody,sharedBody]);
 	check("SharedBody",b.apply(b.lambda(sharedBody),two),a.natural_(512));
 	enforce(artifacts[$-1].code.length<50_000,"expanded a shared binding proof");
+	auto openBody=b.primitive(plus,[x,y]);
+	foreach(i;0..8) openBody=b.primitive(plus,[openBody,openBody]);
+	check("SharedUnderLambda",b.apply(b.lambda(b.lambda(openBody)),two));
+	enforce(artifacts[$-1].code.indexOf("Binding.Substitutes.lam")>=0,
+		"large substitutions under a binder should share checked subterms");
 	check("HigherOrder",b.apply(b.apply(apply,identity),two),a.natural_(2));
 	auto self=b.lambda(b.variable(sf,0));
 	check("FunctionArgument",b.apply(b.apply(self,identity),one),a.natural_(1));
