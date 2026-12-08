@@ -479,6 +479,16 @@ private Case[] cases(){
 		// Parameters in the arithmetic around the call and at the start.
 		Case("BoundDrift","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+2*p-p","λ(p:ℝ). λ(n:ℕ). p·n"),
 		Case("BoundStart","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then p else f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·n+p"),
+		// A forcing that reads the parameter at a literal rate: the matrix of
+		// the recursion is triangular, with the parameter off its diagonal,
+		// and its roots are its diagonal entries still.
+		Case("BoundForcingCollected","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (p+(1-p))*f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·n"),
+		Case("BoundForcingSplit","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (1/3)*f(n sub 1)+(2/3)*f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·n"),
+		Case("BoundForcingDoubling","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·2^n-p"),
+		Case("BoundForcingHalving","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1/2)*f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). (-2·p+1)·(1/2)^n+2·p"),
+		Case("BoundForcingStart","λ(p:ℝ).λ(q:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then q else 3*f(n sub 1)+p","λ(p:ℝ). λ(q:ℝ). λ(n:ℕ). (p·(1/2)+q)·3^n-p·(1/2)"),
+		Case("BoundForcingRational","λ(p:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+p","λ(p:ℚ). λ(n:ℕ). p·(2^n-1)"),
+		Case("ForcingParameterAtFive","λ(p:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+p)(5)","λ(p:ℝ). 31·p"),
 		// The previous value raised to a power, read once or as a product.
 		Case("Squaring","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)^2","λ(n:ℕ). (3^(2^n):ℝ)"),
 		Case("SquaringProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*f(n sub 1)","λ(n:ℕ). (3^(2^n):ℝ)"),

@@ -4249,9 +4249,10 @@ private Case[] cases(){
 	Case("RandomRecursionMassAt","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/3,δ(v)),scaleD(1/3,δ(v+1)))))(4))","ℝ","16/81"),
 	// Moments with a symbolic probability: the kernels compare as strict
 	// polynomials in the opened parameter, read through the scalars p and 1-p.
-	Case("RandomMomentParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). get((((((1:ℝ),p),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
-	Case("RandomMomentParameterSwap","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v)),scaleD(1-p,δ(v+1)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). get((((((1:ℝ),-p+1),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
-	Case("RandomMomentParameterStride","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+2)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). get((((((1:ℝ),2·p),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+	Case("RandomMomentParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). p·n"),
+	Case("RandomMomentParameterSwap","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v)),scaleD(1-p,δ(v+1)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (-p+1)·n"),
+	Case("RandomMomentParameterStride","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+2)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). 2·p·n"),
+	Case("RandomMomentParameterWalk","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v-1)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (2·p-1)·n"),
 	// Draws: recursions whose kernels call them again, as two independent
 	// results of calls combined, or a random choice of a call.
 	Case("RandomDrawTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),

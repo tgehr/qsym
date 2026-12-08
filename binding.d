@@ -13772,7 +13772,14 @@ final class Bindings{
 					foreach(v;solution.vector){ Number number; if(!literalNumber(v,number)) return BoundTerm.init; }
 					solution.chains=true;
 				}else if(sort==Sort.natural||sort==Sort.integer) return BoundTerm.init;
-				foreach(v;solution.matrix){ Number number; if(!literalNumber(v,number)) return BoundTerm.init; }
+				// A triangular matrix of two rows with a literal diagonal may keep
+				// any entry off it: its roots are its diagonal entries still, and
+				// the identities of its trace and determinant hold as they are.
+				bool triangular(size_t i){
+					Number zero_; auto other=solution.matrix[i==1?2:1];
+					return size==2&&(i==1||i==2)&&literalNumber(other,zero_)&&zero_.zero;
+				}
+				foreach(i,v;solution.matrix){ Number number; if(!literalNumber(v,number)&&!triangular(i)) return BoundTerm.init; }
 				if(size==3){
 					bool block=true;
 					foreach(i;[2,5,6,7]){ Number number; literalNumber(solution.matrix[i],number); if(!number.zero) block=false; }
