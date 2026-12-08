@@ -52,6 +52,38 @@ theorem mass_weight_nonzero (d : Option (D α)) (c : Option ℝ) (hc : Value.non
     | some d =>
       simpa only [Value.mul_one_right] using integrate_scale_test d r hr (fun _ => some 1)
 
+/-- In the active branch of a mask whose test implies that a weight that does
+not depend on its point is nonzero, the mass under that weight is the mass
+scaled by it. -/
+theorem mask_weight_active {ι γ : Type} (p : ι → Option Bool) (c : ι → Option ℝ) (d : ι → Option (D γ))
+    (h : some (fun x => Value.or (Value.not (p x)) (Value.nonzero (c x))) = some (fun _ : ι => some true)) (x : ι) :
+    Value.mask (p x) (massValue (weightValue (some (fun _ => c x)) (d x))) =
+      Value.mask (p x) (Value.mul (c x) (massValue (d x))) := by
+  apply Value.UnderMask.sound
+  intro active
+  apply mass_weight_nonzero
+  simpa [active, Value.not, Value.or] using congrFun (Option.some.inj h) x
+
+theorem mask_weight_implication {ι γ : Type} (p : ι → Option Bool) (c : ι → Option ℝ) (d : ι → Option (D γ))
+    (h : some (fun x => Value.or (Value.not (p x)) (Value.nonzero (c x))) = some (fun _ : ι => some true)) :
+    some (fun x => Value.mask (p x) (massValue (weightValue (some (fun _ => c x)) (d x)))) =
+      some (fun x => Value.mask (p x) (Value.mul (c x) (massValue (d x)))) :=
+  congrArg some (funext (mask_weight_active p c d h))
+
+theorem mask_weight_implication_left {ι γ : Type} (o : ι → Option ℝ) (p : ι → Option Bool) (c : ι → Option ℝ)
+    (d : ι → Option (D γ))
+    (h : some (fun x => Value.or (Value.not (p x)) (Value.nonzero (c x))) = some (fun _ : ι => some true)) :
+    some (fun x => Value.add (Value.mask (p x) (massValue (weightValue (some (fun _ => c x)) (d x)))) (o x)) =
+      some (fun x => Value.add (Value.mask (p x) (Value.mul (c x) (massValue (d x)))) (o x)) :=
+  congrArg some (funext fun x => congrArg (fun y => Value.add y (o x)) (mask_weight_active p c d h x))
+
+theorem mask_weight_implication_right {ι γ : Type} (o : ι → Option ℝ) (p : ι → Option Bool) (c : ι → Option ℝ)
+    (d : ι → Option (D γ))
+    (h : some (fun x => Value.or (Value.not (p x)) (Value.nonzero (c x))) = some (fun _ : ι => some true)) :
+    some (fun x => Value.add (o x) (Value.mask (p x) (massValue (weightValue (some (fun _ => c x)) (d x))))) =
+      some (fun x => Value.add (o x) (Value.mask (p x) (Value.mul (c x) (massValue (d x))))) :=
+  congrArg some (funext fun x => congrArg (Value.add (o x)) (mask_weight_active p c d h x))
+
 theorem mass_weight_constant (d : Option (D α)) (q : ℚ) (hq : q ≠ 0)
     (c : Option ℝ) (h : c = some (q : ℝ)) :
     massValue (weightValue (some (fun _ => c)) d) = Value.mul c (massValue d) := by

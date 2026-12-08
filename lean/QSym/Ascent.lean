@@ -139,6 +139,27 @@ theorem guard_defined {α β : Type} (x : Option α) (e : Option β) (h : x = no
   | none => rw [h rfl]; rfl
   | some v => rfl
 
+/-- A guard by the test that a natural is nonzero on a value that is missing
+where the reciprocal of its embedding in ℝ is: the value alone. -/
+theorem guard_nonzero_reciprocal_real {β : Type} (n : Option ℕ) (e : Option β)
+    (h : Value.inv (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply n))) = none → e = none) :
+    Binding.guardValue (Functions.nonzeroN.apply n) e = e := by
+  rcases n with _ | _ | k
+  · rw [h (by simp [Function1.apply, Value.inv])]; rfl
+  · rw [h (by simp [Function1.apply, Functions.castNZ, Functions.castZQ, Functions.castQR, Value.inv])]
+    simp [Binding.guardValue, Function1.apply, Functions.nonzeroN]
+  · simp [Binding.guardValue, Function1.apply, Functions.nonzeroN]
+
+/-- The same with the reciprocal of its embedding in ℚ. -/
+theorem guard_nonzero_reciprocal_rational {β : Type} (n : Option ℕ) (e : Option β)
+    (h : Functions.invQ.apply (Functions.castZQ.apply (Functions.castNZ.apply n)) = none → e = none) :
+    Binding.guardValue (Functions.nonzeroN.apply n) e = e := by
+  rcases n with _ | _ | k
+  · rw [h (by simp [Function1.apply])]; rfl
+  · rw [h (by simp [Function1.apply, Functions.castNZ, Functions.castZQ, Functions.invQ])]
+    simp [Binding.guardValue, Function1.apply, Functions.nonzeroN]
+  · simp [Binding.guardValue, Function1.apply, Functions.nonzeroN]
+
 /-- A guard by the definedness of a value on one operand of an operation that
 is undefined without the other operand, which is undefined without that value:
 the operand alone. -/

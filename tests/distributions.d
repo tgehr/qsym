@@ -4319,6 +4319,12 @@ private Case[] cases(){
 	Case("RandomMomentArgumentProbability","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/((n:ℝ)+1),δ(v+1)),scaleD((n:ℝ)/((n:ℝ)+1),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ))"),
 	Case("RandomMomentArgumentProbabilityWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).2*(x:ℝ)+1,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/((n:ℝ)+1),δ(v+1)),scaleD((n:ℝ)/((n:ℝ)+1),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). 2·(∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ)))+1"),
 	Case("ArgumentProbabilityMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/((n:ℝ)+1),δ(v+1)),scaleD((n:ℝ)/((n:ℝ)+1),δ(v)))))(4)))","ℝ","77/60"),
+	// Probabilities that the step reads where its test holds only, as 1/n
+	// from n=1 on: the masks of the rows imply that the weights are nonzero.
+	Case("RandomMomentArgumentCycles","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
+	Case("RandomMassArgumentCycles","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomMassArgumentDecay","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).scaleD((n:ℝ)/((n:ℝ)+1),δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). ((n+1)⁻¹:ℝ)"),
+	Case("RandomMomentArgumentDecay","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).scaleD((n:ℝ)/((n:ℝ)+1),δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n+1)⁻¹:ℝ)"),
 	// The same recursion with deterministic outcomes reads its values.
 	Case("DiracMomentFibonacci","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else Λ(r:ℕ).∫(r₁:ℕ).∫(r₂:ℕ).f(n sub 1)[r₁]·f(n sub 2)[r₂]·δ(r₁+r₂)[r])(k)))","ℕ→ℝ","λ(k:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^k·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^k·sqrt(5)):ℝ)"),
 	// At a literal argument the recursion unfolds; deterministic recursions
@@ -5203,19 +5209,19 @@ private Case[] cases(){
 	Case("ParameterPairSigned","λ(k:ℕ).∑(i:ℕ).((-3)*(k+1)*(k+i+2)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (-3:ℚ)"),
 	Case("ParameterPairFraction","λ(k:ℕ).∑(i:ℕ).((k+1/2)*(i+k+1/2)⁻¹*(i+k+3/2)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). (i+k+1/2)⁻¹·(i+k+3/2)⁻¹·(k+1/2)"),
 	Case("ParameterPairSquare","λ(k:ℕ).∑(i:ℕ).((i+k^2+1)⁻¹*(i+k^2+2)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (k^2+1)⁻¹"),
-	Case("ParameterPairZeroStart","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
+	Case("ParameterPairZeroStart","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). k⁻¹"),
 	Case("ParameterPairMissingIndex","λ(k:ℕ).∑(i:ℕ).(guard(i≠7,(k+1)*(k+i+1)⁻¹*(k+i+2)⁻¹):ℚ)","ℕ→ℚ","λ(k:ℕ). undefined(ℚ)"),
 	Case("ParameterPairTwiceOffset","λ(k:ℕ).∑(i:ℕ).((2*k+1)/(i+2*k+1)/(i+2*k+2):ℚ)","ℕ→ℚ","λ(k:ℕ). (1:ℚ)"),
 	Case("ParameterPairOuterScale","λ(c:ℚ).λ(k:ℕ).∑(i:ℕ).(c*(k+i+1)⁻¹*(k+i+2)⁻¹:ℚ)","ℚ→ℕ→ℚ","λ(c:ℚ). λ(k:ℕ). c·(k+1)⁻¹"),
 	Case("ParameterPairAQuery","(λ(k:ℕ).∑(i:ℕ).((k+i+1)⁻¹*(k+i+2)⁻¹:ℚ))(4)","ℚ","1/5"),
 	Case("ParameterPairAtPole","(λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("ParameterPairAfterPole","(λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ))(4)","ℚ","1/4"),
-	Case("PartialPairOffset","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
+	Case("PartialPairOffset","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:ℕ). k⁻¹"),
 	Case("PartialPairMass","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(k,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (1:ℚ)"),
-	Case("PartialPairReal","λ(k:ℕ).∑(i:ℕ).(mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))):ℝ)","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (k⁻¹:ℝ)"),
-	Case("PartialPairSigned","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(-3,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). -3·k⁻¹"),
+	Case("PartialPairReal","λ(k:ℕ).∑(i:ℕ).(mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))):ℝ)","ℕ→ℝ","λ(k:ℕ). (k⁻¹:ℝ)"),
+	Case("PartialPairSigned","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(-3,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:ℕ). -3·k⁻¹"),
 	Case("PartialPairSquare","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k^2))),invQ(addQ(i,addQ(k^2,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (k^2)⁻¹"),
-	Case("PartialPairDivision","λ(k:ℕ).∑(i:ℕ).((i:ℚ)+(k:ℚ))⁻¹*((i:ℚ)+((k:ℚ)+1))⁻¹","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
+	Case("PartialPairDivision","λ(k:ℕ).∑(i:ℕ).((i:ℚ)+(k:ℚ))⁻¹*((i:ℚ)+((k:ℚ)+1))⁻¹","ℕ→ℚ","λ(k:ℕ). k⁻¹"),
 	Case("PartialPairZeroNumerator","λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(0,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1))))","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (0:ℚ)"),
 	Case("PartialPairMissingAtZero","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(0)","ℚ","undefined(ℚ)"),
 	Case("PartialPairScaleAtZero","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(k,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(0)","ℚ","undefined(ℚ)"),
@@ -5223,15 +5229,15 @@ private Case[] cases(){
 	Case("PartialPairScaleAtThree","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(k,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(3)","ℚ","1"),
 	Case("PartialPairAfterZero","(λ(k:ℕ).∑(i:ℕ).mulQ(mulQ(1,invQ(addQ(i,k))),invQ(addQ(i,addQ(k,1)))))(4)","ℚ","1/4"),
 	Case("PartialPairMismatched","λ(k:ℕ).∑(i:ℕ).mulQ(invQ(addQ(i,k)),invQ(addQ(i,addQ(k,2))))","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). (i+k)⁻¹·(i+k+2)⁻¹"),
-	Case("NatTailOffsetFirst","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
-	Case("NatTailIndexFirst","λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). k⁻¹"),
-	Case("NatTailReal","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℝ)","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (k⁻¹:ℝ)"),
+	Case("NatTailOffsetFirst","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). k⁻¹"),
+	Case("NatTailIndexFirst","λ(k:ℕ).∑(i:ℕ).((i+k)⁻¹*(i+k+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). k⁻¹"),
+	Case("NatTailReal","λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℝ)","ℕ→ℝ","λ(k:ℕ). (k⁻¹:ℝ)"),
 	Case("NatTailUnitMass","λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (1:ℚ)"),
 	Case("NatTailSigned","λ(k:ℕ).∑(i:ℕ).((-3)*(i+k)⁻¹*(i+k+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). ∑(i:ℕ). -3·(i+k)⁻¹·(i+k+1)⁻¹"),
 	Case("NatTailSquare","λ(k:ℕ).∑(i:ℕ).((k^2+i)⁻¹*(k^2+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (k^2)⁻¹"),
 	Case("NatTailPositiveShift","λ(k:ℕ).∑(i:ℕ).(((k+1)+i)⁻¹*((k+1)+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (k+1)⁻¹"),
 	Case("NatTailEvenOffset","λ(k:ℕ).∑(i:ℕ).(((2*k)+i)⁻¹*((2*k)+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (2·k)⁻¹"),
-	Case("NatTailTruncated","λ(k:ℕ).∑(i:ℕ).([i<2]*(i+k)⁻¹*(i+k+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (k⁻¹+(k+2)⁻¹)·(k+1)⁻¹"),
+	Case("NatTailTruncated","λ(k:ℕ).∑(i:ℕ).([i<2]*(i+k)⁻¹*(i+k+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:ℕ). (k⁻¹+(k+2)⁻¹)·(k+1)⁻¹"),
 	Case("NatTailZeroWeight","λ(k:ℕ).∑(i:ℕ).(0*(k+i)⁻¹*(k+i+1)⁻¹:ℚ)","ℕ→ℚ","λ(k:{k:ℕ | k≠0}). (0:ℚ)"),
 	Case("NatTailUndefinedAtZero","(λ(k:ℕ).∑(i:ℕ).((k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
 	Case("NatTailMassAtZero","(λ(k:ℕ).∑(i:ℕ).(k*(k+i)⁻¹*(k+i+1)⁻¹:ℚ))(0)","ℚ","undefined(ℚ)"),
@@ -8081,8 +8087,11 @@ private void run(string directory){
 		if(c.name.indexOf("Weight")>=0&&(c.name.indexOf("RandomMoment")==0||c.name=="AffineWeightAt"))
 			enforce(certificate.indexOf("Recursion.fixed_draw_affine ")>=0,c.name~" affine weight");
 		if(c.name=="RandomMassArgumentShift") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels that read the argument");
-		if(c.name.indexOf("RandomMassArgument")==0&&c.name!="RandomMassArgumentShift"||c.name=="MassWeightArgumentFactor")
+		if((c.name.indexOf("RandomMassArgument")==0&&c.name!="RandomMassArgumentShift"&&c.name!="RandomMassArgumentCycles"&&c.name!="RandomMassArgumentDecay")||c.name=="MassWeightArgumentFactor")
 			enforce(certificate.indexOf("Distribution.mass_weight_nonzero ")>=0,c.name~" weight that reads the argument");
+		if(c.name.indexOf("ArgumentCycles")>=0||c.name.indexOf("ArgumentDecay")>=0)
+			enforce(certificate.indexOf("Distribution.mask_weight_implication")>=0,c.name~" weight that the mask implies nonzero");
+		if(c.name=="RandomMomentArgumentCycles") enforce(certificate.indexOf("Ascent.guard_nonzero_reciprocal_")>=0,c.name~" guard of a reciprocal");
 		if(c.name.indexOf("RandomMomentArgumentProbability")==0) enforce(certificate.indexOf("Summation.solve_linear")>=0&&certificate.indexOf("StrictPolynomial.agree")>=0,c.name~" collected moment rows");
 		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
 		if(c.name.indexOf("DiracSplit")==0) enforce(certificate.indexOf("Recursion.split_none ")>=0,c.name~" split strictness");
