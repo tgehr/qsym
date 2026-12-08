@@ -68,6 +68,7 @@ struct FunctionSyntax{
 		}
 		if(t.name=="Type") return pool.primitive(TypeKind.type_);
 		if(t.name=="Unit") return pool.primitive(TypeKind.unit);
+		if(t.name=="Empty") return pool.primitive(TypeKind.empty);
 		if(t.name=="arrow") return pool.function_(type(t.args[0],locals,parameters,localTypes),type(t.args[1],locals,parameters,localTypes));
 		if(t.name=="Set") return pool.set(type(t.args[0],locals,parameters,localTypes));
 		if(t.name=="Distribution") return pool.distribution(type(t.args[0],locals,parameters,localTypes));
@@ -85,6 +86,7 @@ struct FunctionSyntax{
 		}
 		if(v.kind==TypeKind.type_) return "Type";
 		if(v.kind==TypeKind.unit) return "Unit";
+		if(v.kind==TypeKind.empty) return "Empty";
 		if(v.kind==TypeKind.tuple){ string s; foreach(f;v.fields){ if(s.length) s~="×"; auto k=pool.view(f).kind; s~=k==TypeKind.function_||k==TypeKind.pi||k==TypeKind.tuple?"("~typeName(f,locals)~")":typeName(f,locals); } return s; }
 		if(v.kind==TypeKind.vector){
 			auto element=pool.view(v.fields[0]);
@@ -110,7 +112,7 @@ struct FunctionSyntax{
 		return false;
 	}
 	private bool typeAlias(string name){
-		foreach(n;["Nat","ℕ","Int","ℤ","Rat","ℚ","Real","ℝ","Complex","ℂ","Bool","𝔹","Type","Unit"]) if(name==n) return true;
+		foreach(n;["Nat","ℕ","Int","ℤ","Rat","ℚ","Real","ℝ","Complex","ℂ","Bool","𝔹","Type","Unit","Empty"]) if(name==n) return true;
 		return false;
 	}
 	void declare(string source){
@@ -120,6 +122,7 @@ struct FunctionSyntax{
 			enforce(!reserved(v.name),"reserved variable name: "~v.name);
 			foreach(old;declarations[0..i]) enforce(old.name!=v.name,"duplicate variable: "~v.name);
 			auto ty=type(v.type,[],scalars.variables); Sort sort;
+			enforce(pool.alwaysInhabited(ty),"a global requires a carrier inhabited at every declared dimension: "~v.name);
 			if(scalarSort(ty,sort)){
 				bool usesDimension(TypeId t){
 					auto shape=pool.view(t); if(shape.dimension !is null) foreach(name;shape.dimension.names) if(name==v.name) return true;
@@ -401,7 +404,7 @@ struct FunctionSyntax{
 			if(comparison.name=="$different"){
 				auto left=build(comparison.args[0],ctx,locals,TypeId.init,depth+1),kind=pool.view(b.type(left)).kind;
 				builtPattern=comparison.args[0]; built=left;
-				if(kind==TypeKind.distribution||kind==TypeKind.type_||kind==TypeKind.function_||kind==TypeKind.pi||kind==TypeKind.set||kind==TypeKind.vector||kind==TypeKind.tuple||kind==TypeKind.unit){
+				if(kind==TypeKind.distribution||kind==TypeKind.type_||kind==TypeKind.function_||kind==TypeKind.pi||kind==TypeKind.set||kind==TypeKind.vector||kind==TypeKind.tuple||kind==TypeKind.unit||kind==TypeKind.empty){
 					auto right=build(comparison.args[1],ctx,locals,b.type(left),depth+1);
 					auto eq=kind==TypeKind.type_?b.typeEq(left,right):b.equal(left,right);
 					return finish(positive?eq:b.primitive(a.not_(a.boolean(false)),[eq]));

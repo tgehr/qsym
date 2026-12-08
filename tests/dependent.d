@@ -9,6 +9,15 @@ import std.stdio:writeln;
 private struct Case{ string name,source,expected,type,vars; }
 private Case[] cases(){
 	return [
+		Case("EmptyType","Empty","Empty","Type"),
+		Case("EmptyGlobalFunction","emptyFn","emptyFn","Empty→ℝ","emptyFn:Empty→ℝ"),
+		Case("EmptyVector","xs","xs","Empty^0","xs:Empty^0"),
+		Case("EmptyDistribution","zeroD(Empty)","Λ(x:Empty). 0","Distribution(Empty)"),
+		Case("EmptyFamily","Π(n:ℕ).Empty^n","Π(n:ℕ). Empty^n","Type"),
+		Case("EmptyStrictBeta","(λ(x:Empty).(5:ℝ))(undefined(Empty))","undefined(ℝ)","ℝ"),
+		Case("EmptyParameter","λ(x:Empty).undefined(ℝ)","λ(x:Empty). undefined(ℝ)","Empty→ℝ"),
+		Case("EmptyProjection","λ(f:ℕ→Distribution(Empty)).massD(f(0))",
+			"λ(f:ℕ→Distribution(Empty)). ∫(x:Empty). (f(0))[x]","(ℕ→Distribution(Empty))→ℝ"),
 		Case("Family","λ(n:ℕ).ℝ^n","λ(n:ℕ). ℝ^n","ℕ→Type"),
 		Case("FamilyApply","(λ(n:ℕ).ℝ^n)(3)","ℝ^3","Type"),
 		Case("Pi","Π(n:ℕ).ℝ^n","Π(n:ℕ). ℝ^n","Type"),
@@ -64,7 +73,10 @@ end QSym.DependentCertificate
 	}
 }
 unittest{
-	run(); auto owner=Session.open(); FunctionSyntax s; s.declare("f:Π(n:ℕ).ℝ^n");
+	run(); auto owner=Session.open(); FunctionSyntax s;
+	foreach(globals;["voidValue:Empty","voidPair:ℕ×Empty","n:ℕ,voidVector:Empty^n"])
+		assertThrown(s.declare(globals),globals);
+	s.declare("f:Π(n:ℕ).ℝ^n");
 	foreach(source;["f(1/2)","f(0 sub 1)","λ(n:ℝ).ℝ^n","Π(n:ℝ).ℝ^n","(λ(n:ℕ).λ(x:ℝ^n).x)(2)((1,2,3))",
 		"(λ(n:ℕ).λ(m:ℕ).λ(x:ℝ^n).λ(y:ℝ^m).(x,y))(2)(2)","Π(n:ℕ).ℝ^n×ℝ^2"])
 		assertThrown(s.run(owner.arena,source));

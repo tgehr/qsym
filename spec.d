@@ -193,7 +193,7 @@ struct Parser{
 			}
 			if(take(":")){
 				auto q=pattern("$ascribe",[p]); q.annotation=typeExpression(depth+1);
-				if(!q.annotation.args.length&&q.annotation.name!="Type"&&q.annotation.name!="Unit") q.sort=parseSort(q.annotation.name); p=q;
+				if(!q.annotation.args.length&&q.annotation.name!="Type"&&q.annotation.name!="Unit"&&q.annotation.name!="Empty") q.sort=parseSort(q.annotation.name); p=q;
 			}
 			expect(")");
 			if(p.name=="$times"||p.name=="$mul") p.groupedProduct=true;
@@ -364,7 +364,7 @@ struct Parser{
 		else{
 			auto name=ident();
 			if(name=="Set"||name=="Distribution"||name=="Dist"){ expect("("); t=new TypePattern(name=="Dist"?"Distribution":name,[typeExpression(depth+1)]); expect(")"); }
-			else{ if(name!="Type"&&name!="Unit") parseSort(name); t=new TypePattern(name); }
+			else{ if(name!="Type"&&name!="Unit"&&name!="Empty") parseSort(name); t=new TypePattern(name); }
 		}
 		if(token.kind==TokenKind.power){
 			auto n=to!long(token.text); next(); enforce(n>=0,"negative vector dimension");

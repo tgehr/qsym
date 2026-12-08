@@ -8,7 +8,7 @@ enum Sort:ubyte{ real_,complex,boolean,density,measure,natural,integer,rational 
 
 enum TypeKind:ubyte{
 	unit,boolean,natural,integer,rational,real_,complex,
-	uintBits,intBits,vector,tuple,array,function_,set,type_,pi,distribution
+	uintBits,intBits,vector,tuple,array,function_,set,type_,pi,distribution,empty
 }
 struct TypeId{
 	private TypePool owner;
@@ -94,8 +94,19 @@ final class TypePool{
 			default:return false;
 		}
 	}
+	// Free globals denote total values for every assignment of dimension
+	// parameters. Bound variables can still range over an empty carrier.
+	bool alwaysInhabited(TypeId t){
+		auto v=view(t);
+		if(v.kind==TypeKind.empty) return false;
+		if(v.kind==TypeKind.vector) return (v.dimension.constant&&v.dimension.value==0)||alwaysInhabited(v.fields[0]);
+		if(v.kind==TypeKind.tuple){
+			foreach(f;v.fields) if(!alwaysInhabited(f)) return false;
+		}
+		return true;
+	}
 	TypeId primitive(TypeKind k){
-		enforce(k<=TypeKind.complex||k==TypeKind.type_,"not a primitive type");
+		enforce(k<=TypeKind.complex||k==TypeKind.type_||k==TypeKind.empty,"not a primitive type");
 		return intern(k,0,[]);
 	}
 	TypeId bits(bool signed_,ulong width){

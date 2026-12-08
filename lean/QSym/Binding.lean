@@ -30,6 +30,7 @@ inductive Family where
   | set : Family → Family
   | distribution : Family → Family
   | type
+  | empty
   deriving DecidableEq
 
 inductive Ty where
@@ -42,11 +43,13 @@ inductive Ty where
   | set : Ty → Ty
   | distribution : Ty → Ty
   | type
+  | empty
   deriving DecidableEq
 
 instance : Nonempty Ty := ⟨.unit⟩
 
 abbrev Family.denote (ρ : ℕ → ℕ) : Family → Type
+  | .empty => Empty
   | .unit => Unit
   | .scalar s => s.denote
   | .pair a b => a.denote ρ × b.denote ρ
@@ -58,6 +61,7 @@ abbrev Family.denote (ρ : ℕ → ℕ) : Family → Type
   | .type => Ty
 
 abbrev Ty.denote : Ty → Type
+  | .empty => Empty
   | .unit => Unit
   | .scalar s => s.denote
   | .pair a b => a.denote × b.denote
@@ -68,7 +72,14 @@ abbrev Ty.denote : Ty → Type
   | .distribution a => Distribution.D a.denote
   | .type => Ty
 
-abbrev Globals := (a : Ty) → Nat → a.denote
+abbrev Globals := (a : Ty) → [Nonempty a.denote] → Nat → a.denote
+
+noncomputable def Globals.choose : Globals := fun _ h _ => Classical.choice h
+
+theorem bind_empty (v : Option Empty) (f : Empty → Option α) : v.bind f = none := by
+  cases v with
+  | none => rfl
+  | some x => exact x.elim
 
 inductive Var : List Ty → Ty → Type where
   | here : Var (a :: Γ) a
@@ -656,6 +667,16 @@ theorem Reduction.subsetUniv (s : Expr Γ (.set a)) :
     Reduction (.subset s (.set (.scalar (.bool true)))) (.seq s (.scalar (.bool true))) := .ofEq (by
   intro ξ ρ
   cases hs : s.eval ξ ρ <;> simp [Expr.eval, QSym.Expr.eval, subsetValue, hs, Set.subset_def])
+
+theorem Reduction.subsetEmptyCarrier (p q : Expr (.empty :: Γ) (.scalar .bool)) :
+    Reduction (.subset (.set p) (.set q)) (.scalar (.bool true)) := .ofEq (by
+  intro ξ ρ
+  simp [Expr.eval, QSym.Expr.eval, subsetValue, Set.subset_def])
+
+theorem Reduction.equalEmptyCarrier (p q : Expr (.empty :: Γ) (.scalar .bool)) :
+    Reduction (.binary (c := .scalar .bool) equalValue (.set p) (.set q)) (.scalar (.bool true)) := .ofEq (by
+  intro ξ ρ
+  simp [Expr.eval, QSym.Expr.eval, equalValue, Set.ext_iff])
 
 theorem Reduction.subsetUnivEmpty {a : Ty} (w : a.denote) :
     Reduction (Γ := Γ) (.subset (a := a) (.set (.scalar (.bool true))) (.set (.scalar (.bool false))))

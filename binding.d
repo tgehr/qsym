@@ -39,7 +39,7 @@ struct BinderHint{ string name,refinement; }
 private enum BindingRule:ushort{
 	refl,congr,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
-	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
+	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
 	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
 	distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
@@ -592,7 +592,7 @@ final class Bindings{
 	private uint typeId(TypeId t){
 		auto v=pool.view(t); telescope_|=pool.dependent(t);
 		if(v.dimension !is null&&v.dimension.names.length) dependent_=true;
-		enforce(v.kind==TypeKind.distribution||v.kind==TypeKind.type_||v.kind==TypeKind.pi||v.kind==TypeKind.function_||v.kind==TypeKind.set||v.kind==TypeKind.vector||v.kind==TypeKind.tuple||v.kind<=TypeKind.complex,"unsupported binding type");
+		enforce(v.kind==TypeKind.distribution||v.kind==TypeKind.type_||v.kind==TypeKind.pi||v.kind==TypeKind.function_||v.kind==TypeKind.set||v.kind==TypeKind.vector||v.kind==TypeKind.tuple||v.kind==TypeKind.empty||v.kind<=TypeKind.complex,"unsupported binding type");
 		foreach(f;v.fields) typeId(f);
 		auto id=typeIds.get(t.id,uint.max);
 		if(id!=uint.max) return id;
@@ -641,7 +641,8 @@ final class Bindings{
 	}
 	uint depth(Scope s){ check(s); return contexts[s.index].length; }
 	BoundTerm global(Scope s,TypeId t,uint index){
-		check(s); return intern(BoundNode(BoundOp.global,s.index,typeId(t),uint.max,uint.max,index));
+		check(s); enforce(pool.alwaysInhabited(t),"a global requires a uniformly inhabited carrier");
+		return intern(BoundNode(BoundOp.global,s.index,typeId(t),uint.max,uint.max,index));
 	}
 	BoundTerm typeValue(Scope s,TypeId t){
 		check(s); return intern(BoundNode(BoundOp.typeValue,s.index,typeId(pool.primitive(TypeKind.type_)),uint.max,uint.max,typeId(t)));
@@ -27795,16 +27796,22 @@ final class Bindings{
 							next=scalar(ctx,arena.boolean(nodes[current.a].data==nodes[current.b].data)); rule=BindingRule.typeEqValues;
 						}
 					}else if(current.op==BoundOp.equal){
-						if(nodes[current.a].op==BoundOp.bottom){ next=bottom(ctx,scalarType(Sort.boolean)); rule=BindingRule.equalBottomLeft; }
+						if(nodes[current.a].op==BoundOp.set&&nodes[current.b].op==BoundOp.set&&
+						   pool.view(type(at(current.a))).fields[0]==pool.primitive(TypeKind.empty)){
+							next=scalar(ctx,arena.boolean(true)); rule=BindingRule.equalEmptyCarrier;
+						}else if(nodes[current.a].op==BoundOp.bottom){ next=bottom(ctx,scalarType(Sort.boolean)); rule=BindingRule.equalBottomLeft; }
 						else if(nodes[current.b].op==BoundOp.bottom){ next=bottom(ctx,scalarType(Sort.boolean)); rule=BindingRule.equalBottomRight; }
 						else if(current.a==current.b){ next=sequence(at(current.a),scalar(ctx,arena.boolean(true))); rule=BindingRule.equalSelf; }
-						else if(constantSet(current.a,true)&&constantSet(current.b,false)){ next=scalar(ctx,arena.boolean(false)); rule=BindingRule.equalUnivEmpty; }
-						else if(constantSet(current.a,false)&&constantSet(current.b,true)){ next=scalar(ctx,arena.boolean(false)); rule=BindingRule.equalEmptyUniv; }
+						else if(constantSet(current.a,true)&&constantSet(current.b,false)&&pool.alwaysInhabited(pool.view(type(at(current.a))).fields[0])){ next=scalar(ctx,arena.boolean(false)); rule=BindingRule.equalUnivEmpty; }
+						else if(constantSet(current.a,false)&&constantSet(current.b,true)&&pool.alwaysInhabited(pool.view(type(at(current.a))).fields[0])){ next=scalar(ctx,arena.boolean(false)); rule=BindingRule.equalEmptyUniv; }
 					}else if(current.op==BoundOp.subset){
-						if(current.a==current.b){ next=sequence(at(current.a),scalar(ctx,arena.boolean(true))); rule=BindingRule.subsetRefl; }
+						if(nodes[current.a].op==BoundOp.set&&nodes[current.b].op==BoundOp.set&&
+						   pool.view(type(at(current.a))).fields[0]==pool.primitive(TypeKind.empty)){
+							next=scalar(ctx,arena.boolean(true)); rule=BindingRule.subsetEmptyCarrier;
+						}else if(current.a==current.b){ next=sequence(at(current.a),scalar(ctx,arena.boolean(true))); rule=BindingRule.subsetRefl; }
 						else if(constantSet(current.a,false)){ next=sequence(at(current.b),scalar(ctx,arena.boolean(true))); rule=BindingRule.subsetEmpty; }
 						else if(constantSet(current.b,true)){ next=sequence(at(current.a),scalar(ctx,arena.boolean(true))); rule=BindingRule.subsetUniv; }
-						else if(constantSet(current.a,true)&&constantSet(current.b,false)){ next=scalar(ctx,arena.boolean(false)); rule=BindingRule.subsetUnivEmpty; }
+						else if(constantSet(current.a,true)&&constantSet(current.b,false)&&pool.alwaysInhabited(pool.view(type(at(current.a))).fields[0])){ next=scalar(ctx,arena.boolean(false)); rule=BindingRule.subsetUnivEmpty; }
 					}else if(current.op==BoundOp.member&&nodes[current.a].op==BoundOp.domain&&nodes[nodes[current.a].a].op==BoundOp.fixed&&closedScalar(at(current.b))){
 						next=sequence(at(current.b),defined(apply(at(nodes[current.a].a),at(current.b)))); rule=BindingRule.memberDomain;
 					}else if(current.op==BoundOp.member&&nodes[current.a].op==BoundOp.set){
@@ -28576,6 +28583,7 @@ final class Bindings{
 		auto v=pool.view(t);
 		if(v.kind==TypeKind.distribution) return "(.distribution "~leanType(v.fields[0])~")";
 		if(v.kind==TypeKind.unit) return ".unit";
+		if(v.kind==TypeKind.empty) return ".empty";
 		if(v.kind==TypeKind.vector) return "(.vector "~leanType(v.fields[0])~" "~v.dimension.lean~")";
 		if(v.kind==TypeKind.tuple) return "(.pair "~leanType(v.fields[0])~" "~leanType(pool.tuple(v.fields[1..$]))~")";
 		if(v.kind==TypeKind.set) return "(.set "~leanType(v.fields[0])~")";
@@ -28586,12 +28594,8 @@ final class Bindings{
 		throw new Exception("unsupported binding type");
 	}
 	private string leanWitness(TypeId t){
-		auto v=pool.view(t);
-		if(v.kind==TypeKind.distribution) return "Distribution.Presentation.zero";
-		if(v.kind==TypeKind.unit) return "()";
-		if(v.kind==TypeKind.vector) return "(fun _ => "~leanWitness(v.fields[0])~")";
-		if(v.kind==TypeKind.tuple) return "("~leanWitness(v.fields[0])~", "~leanWitness(pool.tuple(v.fields[1..$]))~")";
-		return v.kind==TypeKind.type_?"Binding.Ty.type":v.kind==TypeKind.function_?"(fun _ => none)":v.kind==TypeKind.set?"∅":v.kind==TypeKind.boolean?"false":"0";
+		enforce(pool.alwaysInhabited(t),"the carrier has no uniform witness");
+		return "(Classical.choice (inferInstance : Nonempty ("~leanType(t)~" : Binding.Ty).denote))";
 	}
 	private string exactMatrixProductProof(uint from,uint target){
 		auto product=nodes[from],element=typeLeaf(type(at(from))),sort=elementSort(element);
@@ -28682,6 +28686,7 @@ final class Bindings{
 		string quotedType(TypeId t,string[] vars,uint depth=0){
 			auto v=pool.view(t);
 			if(v.kind==TypeKind.unit) return ".unit";
+			if(v.kind==TypeKind.empty) return ".empty";
 			if(v.kind==TypeKind.type_) return ".type";
 			if(v.kind==TypeKind.vector) return "(.vector "~quotedType(v.fields[0],vars,depth)~" "~(depth?quotedDim(v.dimension,vars,depth):dim(v.dimension,vars))~")";
 			if(v.kind==TypeKind.tuple) return "(.pair "~quotedType(v.fields[0],vars,depth)~" "~quotedType(pool.tuple(v.fields[1..$]),vars,depth)~")";
@@ -37521,6 +37526,9 @@ final class Bindings{
 				case BindingRule.definedGuardFalse:proof=".definedGuardFalse "~name(nodes[n.a].b); break;
 				case BindingRule.definedTotal:proof=".ofDirect (fun _ _ => rfl)"; break;
 				case BindingRule.subsetRefl:proof=".subsetRefl "~name(n.a); break;
+				case BindingRule.equalEmptyCarrier,BindingRule.subsetEmptyCarrier:
+					auto operation=p.rule==BindingRule.equalEmptyCarrier?"equalEmptyCarrier":"subsetEmptyCarrier";
+					proof="."~operation~" "~name(nodes[n.a].a)~" "~name(nodes[n.b].a); break;
 				case BindingRule.subsetEmpty:proof=".subsetEmpty "~name(n.b); break;
 				case BindingRule.subsetUniv:proof=".subsetUniv "~name(n.a); break;
 				case BindingRule.subsetUnivEmpty,BindingRule.equalUnivEmpty,BindingRule.equalEmptyUniv:
