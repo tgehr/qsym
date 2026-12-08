@@ -73,11 +73,11 @@ def absorptionCheckFor (rows : Fin n → AbsorptionRow n α) (reward v w : Fin n
 def absorptionCheck (rows : Fin n → AbsorptionRow n α) (v w : Fin n → ℚ) (c : ℚ) : Bool :=
   absorptionCheckFor rows (fun _ => 1) v w c
 
-private def rowModel (rows : Fin n → AbsorptionRow n α) : ℕ → Fin n → Model α
+def rowModel (rows : Fin n → AbsorptionRow n α) : ℕ → Fin n → Model α
   | 0, _ => ⊥
   | d+1, i => (rows i).model (rowModel rows d)
 
-private theorem rowModel_mono (rows : Fin n → AbsorptionRow n α) (i : Fin n) :
+theorem rowModel_mono (rows : Fin n → AbsorptionRow n α) (i : Fin n) :
     Monotone (fun d => rowModel rows d i) := by
   suffices h : Monotone (rowModel rows) from fun _ _ a => h a i
   apply monotone_nat_of_le_succ
@@ -86,7 +86,7 @@ private theorem rowModel_mono (rows : Fin n → AbsorptionRow n α) (i : Fin n) 
   | zero => exact fun _ => bot_le
   | succ d ih => exact fun j => (rows j).model_mono ih
 
-private theorem run_some {rows : Fin n → AbsorptionRow n α} {d : Fin n → Option (D α)}
+theorem absorption_row_model {rows : Fin n → AbsorptionRow n α} {d : Fin n → Option (D α)}
     {m : Fin n → Model α} (pos : ∀ i, (rows i).positive)
     (h : ∀ j, ∃ v, d j = some v ∧ Presents v (m j)) (i) :
     ∃ v, (rows i).run d = some v ∧ Presents v ((rows i).model m) := by
@@ -102,7 +102,7 @@ private theorem run_some {rows : Fin n → AbsorptionRow n α} {d : Fin n → Op
       (hv.scale (by exact_mod_cast pp : 0 ≤ (p:ℝ))).add (hz.scale (by exact_mod_cast qq : 0 ≤ (q:ℝ))),
       by simp [AbsorptionRow.model,vv,vz]⟩
 
-private theorem row_refines (r : AbsorptionRow n α) {v w : Fin n → Option (D α)}
+theorem absorption_row_refines (r : AbsorptionRow n α) {v w : Fin n → Option (D α)}
     (h : ∀ i d, v i = some d → w i = some d) (d : D α) (hd : r.run v = some d) : r.run w = some d := by
   cases r with
   | stop => exact hd
@@ -120,18 +120,12 @@ private theorem run_probe (rows : Fin n → AbsorptionRow n α) (t : α → Opti
   | stop a => simpa [AbsorptionRow.run, AbsorptionRow.immediate, probe, integrate] using terminal i a R
   | fork p q j l => simp [AbsorptionRow.run, AbsorptionRow.immediate, probe_add, probe_scale, h, Value.add, Value.mul]
 
-/-- Solve a partial scalar observation of the original function fixed point
-from its finitely many reachable rows. Source behavior at other inputs is
-unconstrained. The certificate verifies the scalar equations and a contraction
-bound, and checks the probe only at terminal atoms. -/
-theorem functionValue_absorption {ι α : Type}
-    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
-    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
-    (t : α → Option ℝ) (reward v w : Fin n → ℚ) (c : ℚ)
-    (valid : absorptionCheckFor rows reward v w c = true)
-    (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
-    (terminal : ∀ i a, rows i = .stop a → t a = some (reward i : ℝ)) :
-    probe ((functionValue (some f)).bind (· (states start))) t = some (v start : ℝ) := by
+theorem absorption_stages (rows : Fin n → AbsorptionRow n α) (reward v w : Fin n → ℚ) (c : ℚ)
+    (valid : absorptionCheckFor rows reward v w c = true) (start : Fin n) :
+    let u := Absorption.approx (fun i => (rows i).coefficient) (fun i => ((rows i).immediate (reward i) : ℝ))
+    (∀ i, (rows i).positive) ∧ (∀ i, 0 ≤ (v i : ℝ)) ∧
+    (∀ i, Monotone (fun d => u d i)) ∧
+    (⨆ d, ENNReal.ofReal (u d start)) = ENNReal.ofReal (v start : ℝ) := by
   obtain ⟨c0,c1,h⟩ := of_decide_eq_true valid
   let Q := fun i => (rows i).coefficient
   let e := fun i => ((rows i).immediate (reward i) : ℝ)
@@ -157,6 +151,25 @@ theorem functionValue_absorption {ι α : Type}
     · exact_mod_cast c0
     · exact_mod_cast c1
     · intro i; dsimp only [Q]; rw [AbsorptionRow.rowStep_rat]; exact_mod_cast (h i).2.2.2.2.2
+  exact ⟨pos, v0, mono, sup⟩
+
+/-- Solve a partial scalar observation of the original function fixed point
+from its finitely many reachable rows. Source behavior at other inputs is
+unconstrained. The certificate verifies the scalar equations and a contraction
+bound, and checks the probe only at terminal atoms. -/
+theorem functionValue_absorption {ι α : Type}
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
+    (t : α → Option ℝ) (reward v w : Fin n → ℚ) (c : ℚ)
+    (valid : absorptionCheckFor rows reward v w c = true)
+    (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
+    (terminal : ∀ i a, rows i = .stop a → t a = some (reward i : ℝ)) :
+    probe ((functionValue (some f)).bind (· (states start))) t = some (v start : ℝ) := by
+  let Q := fun i => (rows i).coefficient
+  let e := fun i => ((rows i).immediate (reward i) : ℝ)
+  let u := Absorption.approx Q e
+  obtain ⟨pos,v0,mono,sup⟩ := absorption_stages rows reward v w c valid start
+  have u0 d i : 0 ≤ u d i := (mono i (Nat.zero_le d) : u 0 i ≤ u d i)
   let body := fun k x => (f k).bind (· x)
   let stages := fun d i => iterateKernel body d (states i)
   have model (d i) : ∃ v, stages d i = some v ∧ Presents v (rowModel rows d i) := by
@@ -165,7 +178,7 @@ theorem functionValue_absorption {ι α : Type}
     | succ d ih =>
       change ∃ v, body (iterateKernel body d) (states i) = some v ∧ _
       rw [show body (iterateKernel body d) (states i) = _ from source _ i]
-      exact run_some pos ih i
+      exact absorption_row_model pos ih i
   have outputs (d i) : probe (stages d i) t = some (u d i) := by
     induction d generalizing i with
     | zero => rfl
@@ -182,7 +195,7 @@ theorem functionValue_absorption {ι α : Type}
       rw [source] at ha
       change (f (iterateKernel body d)).bind (· (states i)) = some a
       rw [source]
-      exact row_refines _ ih a ha
+      exact absorption_row_refines _ ih a ha
   change probe ((Recursion.settle (fun d => flat d start)).orElse fun _ => kernelValueAt body (states start)) t = _
   by_cases completed : ∃ a, ∃ N, ∀ d ≥ N, flat d start = some a
   · obtain ⟨a,N,finished⟩ := completed
