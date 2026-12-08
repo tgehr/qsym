@@ -110,6 +110,34 @@ theorem absorption_row_refines (r : AbsorptionRow n α) {v w : Fin n → Option 
     cases a : v j <;> cases b : v l <;> simp [AbsorptionRow.run, a, b, scaleValue, addValue] at hd
     next x y => simp [AbsorptionRow.run, h j x a, h l y b, scaleValue, addValue, hd]
 
+theorem absorption_source_tracks {ι α : Type}
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α)
+    (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
+    (pos : ∀ i, (rows i).positive) (i : Fin n) :
+    Approximates (fun d => iterateKernel (fun k x => (f k).bind (· x)) d (states i))
+      (fun d => rowModel rows d i) := by
+  refine ⟨rowModel_mono rows i, ?_⟩
+  intro d
+  induction d generalizing i with
+  | zero => exact ⟨_, rfl, Represents.zero, visited_zero⟩
+  | succ d ih =>
+    simp only [iterateKernel, source]
+    exact absorption_row_model pos ih i
+
+theorem absorption_flat_agrees {ι α : Type}
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α)
+    (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
+    (d : ℕ) (i : Fin n) (a : D α) (ha : Recursion.iterate f d (states i) = some a) :
+    iterateKernel (fun k x => (f k).bind (· x)) d (states i) = some a := by
+  induction d generalizing i a with
+  | zero => contradiction
+  | succ d ih =>
+    simp only [Recursion.iterate, source] at ha
+    simp only [iterateKernel, source]
+    exact absorption_row_refines _ ih a ha
+
 private theorem run_probe (rows : Fin n → AbsorptionRow n α) (t : α → Option ℝ) (reward : Fin n → ℚ)
     (terminal : ∀ i a, rows i = .stop a → t a = some (reward i : ℝ))
     {d : Fin n → Option (D α)} {u : Fin n → ℝ} (h : ∀ j, probe (d j) t = some (u j)) (i) :
@@ -172,13 +200,6 @@ theorem functionValue_absorption {ι α : Type}
   have u0 d i : 0 ≤ u d i := (mono i (Nat.zero_le d) : u 0 i ≤ u d i)
   let body := fun k x => (f k).bind (· x)
   let stages := fun d i => iterateKernel body d (states i)
-  have model (d i) : ∃ v, stages d i = some v ∧ Presents v (rowModel rows d i) := by
-    induction d generalizing i with
-    | zero => exact ⟨_,rfl,Represents.zero,visited_zero⟩
-    | succ d ih =>
-      change ∃ v, body (iterateKernel body d) (states i) = some v ∧ _
-      rw [show body (iterateKernel body d) (states i) = _ from source _ i]
-      exact absorption_row_model pos ih i
   have outputs (d i) : probe (stages d i) t = some (u d i) := by
     induction d generalizing i with
     | zero => rfl
@@ -187,27 +208,18 @@ theorem functionValue_absorption {ι α : Type}
       rw [show body (iterateKernel body d) (states i) = _ from source _ i]
       exact run_probe rows t reward terminal ih i
   let flat := fun d i => Recursion.iterate f d (states i)
-  have agrees (d i a) (ha : flat d i = some a) : stages d i = some a := by
-    induction d generalizing i a with
-    | zero => contradiction
-    | succ d ih =>
-      change (f (Recursion.iterate f d)).bind (· (states i)) = some a at ha
-      rw [source] at ha
-      change (f (iterateKernel body d)).bind (· (states i)) = some a
-      rw [source]
-      exact absorption_row_refines _ ih a ha
   change probe ((Recursion.settle (fun d => flat d start)).orElse fun _ => kernelValueAt body (states start)) t = _
   by_cases completed : ∃ a, ∃ N, ∀ d ≥ N, flat d start = some a
   · obtain ⟨a,N,finished⟩ := completed
     rw [Recursion.settle_eq_some N finished]
     have obs (d) (hd : N ≤ d) : probe (some a) t = some (u d start) := by
-      rw [← agrees d start a (finished d hd), outputs]
+      rw [← absorption_flat_agrees f states rows source d start a (finished d hd), outputs]
     have eq := Absorption.eq_of_eventually (mono start) (fun d => u0 d start)
       (fun d hd => Option.some.inj ((obs d hd).symm.trans (obs N le_rfl))) sup (v0 start)
     simpa [← eq] using obs N le_rfl
   · rw [Recursion.settle_eq_none completed]
     change probe (limitValue (fun d => stages d start)) t = _
-    rw [probe_limitValue_stages ⟨rowModel_mono rows start, fun d => model d start⟩ rfl t
+    rw [probe_limitValue_stages (absorption_source_tracks f states rows source pos start) rfl t
       (fun d => u d start) (mono start) rfl (fun d => outputs d start), sup]
     simp [finiteReal, ENNReal.toReal_ofReal (v0 start)]
 

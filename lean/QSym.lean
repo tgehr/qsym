@@ -214,5 +214,5 @@ import QSym.SummationElementary
 
 import QSym.SummationRoots
 
-import QSym.DistributionAbsorptionProbe
+import QSym.DistributionAbsorptionSingleton
 import QSym.DistributionBinaryBranch

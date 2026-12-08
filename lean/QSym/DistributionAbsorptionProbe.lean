@@ -85,30 +85,13 @@ private theorem observe_witness {ι α : Type}
     probe ((functionValue (some f)).bind (· (states start))) t = probe (some answer) t := by
   let body := fun k x => (f k).bind (· x)
   let stages := fun d i => iterateKernel body d (states i)
-  have models (d i) : ∃ a, stages d i = some a ∧ Presents a (rowModel rows d i) := by
-    induction d generalizing i with
-    | zero => exact ⟨_,rfl,Represents.zero,visited_zero⟩
-    | succ d ih =>
-      change ∃ a, body (iterateKernel body d) (states i) = some a ∧ _
-      rw [show body (iterateKernel body d) (states i) = _ from source _ i]
-      exact absorption_row_model pos ih i
-  have track : Approximates (fun d => stages d start) (fun d => rowModel rows d start) :=
-    ⟨rowModel_mono rows start, fun d => models d start⟩
+  have track := absorption_source_tracks f states rows source pos start
   let flat := fun d i => Recursion.iterate f d (states i)
-  have agree (d i a) (ha : flat d i = some a) : stages d i = some a := by
-    induction d generalizing i a with
-    | zero => contradiction
-    | succ d ih =>
-      change (f (Recursion.iterate f d)).bind (· (states i)) = some a at ha
-      rw [source] at ha
-      change (f (iterateKernel body d)).bind (· (states i)) = some a
-      rw [source]
-      exact absorption_row_refines _ ih a ha
   change probe ((Recursion.settle (fun d => flat d start)).orElse fun _ => kernelValueAt body (states start)) t = _
   by_cases completed : ∃ a, ∃ N, ∀ d ≥ N, flat d start = some a
   · obtain ⟨a,N,final⟩ := completed
     rw [Recursion.settle_eq_some N final]
-    exact settled_model track witness N (fun d h => agree d start a (final d h)) t
+    exact settled_model track witness N (fun d h => absorption_flat_agrees f states rows source d start a (final d h)) t
   · rw [Recursion.settle_eq_none completed]
     change probe (limitValue (fun d => stages d start)) t = _
     obtain ⟨z,ez,hz⟩ := realize_presents witness
