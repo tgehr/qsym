@@ -34999,14 +34999,20 @@ final class Bindings{
 				name(shiftedBody)~".eval ξ "~envQ~" = "~name(body)~".eval ξ "~envP~" from "~shiftProof(body,shiftedBody)~").trans "~
 				"(congrFun (Option.some.inj (body"~to!string(source)~dimArg~" γ ξ ρ "~down~")) (m + "~c~"))))";
 		}
-		// Binding steps are topologically ordered. A transitivity step with
-		// one unchanged endpoint can use the other proof directly.
+		// Every step certifies the same universally quantified reduction for
+		// its endpoints. Reuse an earlier proof, including across separate
+		// visits of the same open subexpression during normalization.
 		auto representative=new uint[result.proofs.length];
+		uint[ulong] proved;
 		foreach(i,p;result.proofs){
+			auto key=(cast(ulong)p.from<<32)|p.to;
+			if(auto earlier=key in proved){ representative[i]=*earlier; continue; }
 			representative[i]=cast(uint)i;
-			if(p.rule!=BindingRule.trans) continue;
-			if(result.proofs[p.left].from==result.proofs[p.left].to) representative[i]=representative[p.right];
-			else if(result.proofs[p.right].from==result.proofs[p.right].to) representative[i]=representative[p.left];
+			if(p.rule==BindingRule.trans){
+				if(result.proofs[p.left].from==result.proofs[p.left].to) representative[i]=representative[p.right];
+				else if(result.proofs[p.right].from==result.proofs[p.right].to) representative[i]=representative[p.left];
+			}
+			proved[key]=representative[i];
 		}
 		auto usedSteps=new bool[result.proofs.length];
 		string proofName(uint id){
