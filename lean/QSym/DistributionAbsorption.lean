@@ -12,18 +12,22 @@ open scoped ENNReal
 inductive AbsorptionRow (n : ℕ) (α : Type) where
   | stop (a : α)
   | reject
+  | advance (rate : Option ℚ) (next : Fin n)
   | fork (p q : ℚ) (left right : Fin n)
 
 namespace AbsorptionRow
 
 def run (r : AbsorptionRow n α) (k : Fin n → Option (D α)) : Option (D α) :=
   match r with
+  | .advance none j => k j
+  | .advance (some q) j => scaleValue (some (q : ℝ)) (k j)
   | .reject => some .zero
   | .stop a => some (.dirac a)
   | .fork p q j k' => addValue (scaleValue (some (p : ℝ)) (k j)) (scaleValue (some (q : ℝ)) (k k'))
 
 def model (r : AbsorptionRow n α) (k : Fin n → Model α) : Model α :=
   match r with
+  | .advance q j => (fun x => ENNReal.ofReal (q.getD 1 : ℚ) * (k j).1 x, (k j).2)
   | .reject => ⊥
   | .stop a => (atom a, {a})
   | .fork p q j l => (fun x => ENNReal.ofReal p * (k j).1 x + ENNReal.ofReal q * (k l).1 x, (k j).2 ∪ (k l).2)
@@ -32,31 +36,36 @@ private theorem model_mono (r : AbsorptionRow n α) : Monotone r.model := by
   intro v w h
   cases r with
   | stop | reject => exact le_rfl
+  | advance q j => exact ⟨fun x => mul_le_mul_left' ((h j).1 x) _, (h j).2⟩
   | fork p q j l =>
     exact ⟨fun a => add_le_add (mul_le_mul_left' ((h j).1 a) _) (mul_le_mul_left' ((h l).1 a) _),
       Set.union_subset_union (h j).2 (h l).2⟩
 
 def positive : AbsorptionRow n α → Prop
   | .stop _ | .reject => True
+  | .advance q _ => 0 ≤ q.getD 1
   | .fork p q _ _ => 0 ≤ p ∧ 0 ≤ q
 
 instance (r : AbsorptionRow n α) : Decidable r.positive := by cases r <;> unfold positive <;> infer_instance
 
 def immediate : AbsorptionRow n α → ℚ → ℚ
   | .stop _, t => t
-  | .fork .., _ | .reject, _ => 0
+  | .fork .., _ | .reject, _ | .advance .., _ => 0
 
 def next : AbsorptionRow n α → (Fin n → ℚ) → ℚ
   | .stop _, _ | .reject, _ => 0
+  | .advance q j, u => q.getD 1 * u j
   | .fork p q j l, u => p * u j + q * u l
 
 def coefficient : AbsorptionRow n α → Fin n → ℝ
   | .stop _, _ | .reject, _ => 0
+  | .advance q j, i => if i = j then (q.getD 1 : ℚ) else 0
   | .fork p q j l, i => (if i=j then (p:ℝ) else 0) + (if i=l then (q:ℝ) else 0)
 
 theorem rowStep (r : Fin n → AbsorptionRow n α) (i : Fin n) (u : Fin n → ℝ) :
     Absorption.step (fun j => (r j).coefficient) u i = match r i with
     | .stop _ | .reject => 0
+    | .advance q j => (q.getD 1 : ℚ)*u j
     | .fork p q j l => (p : ℝ)*u j + (q : ℝ)*u l := by
   unfold Absorption.step
   cases h : r i <;> simp [h, coefficient, add_mul, Finset.sum_add_distrib, ite_mul]
@@ -94,6 +103,16 @@ theorem absorption_row_model {rows : Fin n → AbsorptionRow n α} {d : Fin n �
     (h : ∀ j, ∃ v, d j = some v ∧ Presents v (m j)) (i) :
     ∃ v, (rows i).run d = some v ∧ Presents v ((rows i).model m) := by
   cases R : rows i with
+  | advance q j =>
+    obtain ⟨z, ez, h, visits⟩ := h j
+    have hq := pos i
+    rw [R] at hq
+    cases q with
+    | none => exact ⟨z, ez, by simpa [AbsorptionRow.model] using h, visits⟩
+    | some q =>
+      have q0 : 0 ≤ q := hq
+      exact ⟨_, by simp [AbsorptionRow.run, scaleValue, ez],
+        h.scale (by exact_mod_cast q0 : 0 ≤ (q : ℝ)), by simp [AbsorptionRow.model, visits]⟩
   | reject => exact ⟨_, rfl, Represents.zero, visited_zero⟩
   | stop a => exact ⟨_, rfl, Represents.dirac a, visited_dirac a⟩
   | fork p q j l =>
@@ -110,6 +129,14 @@ theorem absorption_row_refines (r : AbsorptionRow n α) {v w : Fin n → Option 
     (h : ∀ i d, v i = some d → w i = some d) (d : D α) (hd : r.run v = some d) : r.run w = some d := by
   cases r with
   | stop | reject => exact hd
+  | advance q j =>
+    cases q with
+    | none => exact h j d hd
+    | some q =>
+      cases hv : v j with
+      | none => simp [AbsorptionRow.run, hv, scaleValue] at hd
+      | some z => simpa [AbsorptionRow.run, h j z hv, scaleValue] using
+          (show some (.scale (q:ℝ) z) = some d by simpa [AbsorptionRow.run, hv, scaleValue] using hd)
   | fork p q j l =>
     cases a : v j <;> cases b : v l <;> simp [AbsorptionRow.run, a, b, scaleValue, addValue] at hd
     next x y => simp [AbsorptionRow.run, h j x a, h l y b, scaleValue, addValue, hd]
@@ -150,6 +177,7 @@ private theorem run_probe (rows : Fin n → AbsorptionRow n α) (t : α → Opti
   rw [AbsorptionRow.rowStep]
   cases R : rows i with
   | reject => simp [AbsorptionRow.run, AbsorptionRow.immediate, probe, integrate]
+  | advance q j => cases q <;> simp [AbsorptionRow.run, AbsorptionRow.immediate, probe_scale, h, Value.mul]
   | stop a => simpa [AbsorptionRow.run, AbsorptionRow.immediate, probe, integrate] using terminal i a R
   | fork p q j l => simp [AbsorptionRow.run, AbsorptionRow.immediate, probe_add, probe_scale, h, Value.add, Value.mul]
 
@@ -168,6 +196,9 @@ theorem absorption_stages (rows : Fin n → AbsorptionRow n α) (reward v w : Fi
     have P := pos i
     cases R : rows i with
     | stop | reject => simp [Q, R, AbsorptionRow.coefficient]
+    | advance q j =>
+      have hq : 0 ≤ q.getD 1 := by simpa [R, AbsorptionRow.positive] using P
+      simp [Q, R, AbsorptionRow.coefficient, apply_ite, Rat.cast_nonneg.mpr hq]
     | fork p q l r =>
       rw [R] at P
       obtain ⟨hp,hq⟩ := P
@@ -261,7 +292,7 @@ theorem reduce_absorption_mass {i o : Binding.Ty}
 def AbsorptionRow.checksReward (r : AbsorptionRow n α) (t : α → Option ℝ) (reward : ℚ) : Prop :=
   match r with
   | .stop a => t a = some (reward : ℝ)
-  | .fork .. | .reject => True
+  | .fork .. | .reject | .advance .. => True
 
 theorem absorption_reward_at {o : Binding.Ty}
     {test : Binding.Expr (o :: Γ) (.scalar .real)} {arg : Binding.Expr Γ o}

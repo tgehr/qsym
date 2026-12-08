@@ -24,10 +24,18 @@ private theorem rowWeights (rows : Fin n → AbsorptionRow n α)
         ((rows i).immediate (if i=j then 1 else 0) : ℝ) +
         match rows i with
         | .stop _ | .reject => 0
+        | .advance q l => (q.getD 1 : ℚ)*columnStages rows j d l
         | .fork p q l r => (p:ℝ)*columnStages rows j d l + (q:ℝ)*columnStages rows j d r := by
       apply congrArg₂ HAdd.hAdd rfl (AbsorptionRow.rowStep rows i _)
     simp_rw [step]
     cases h : rows i with
+    | advance q l =>
+      have hq : 0 ≤ q.getD 1 := by simpa [h, AbsorptionRow.positive] using pos i
+      have q0 : 0 ≤ (q.getD 1 : ℚ) := hq
+      have qr : 0 ≤ ((q.getD 1 : ℚ) : ℝ) := by exact_mod_cast q0
+      simp only [rowModel, h, AbsorptionRow.model, AbsorptionRow.immediate, Rat.cast_zero, zero_add]
+      simp_rw [ENNReal.ofReal_mul qr, mul_assoc]
+      rw [← Finset.mul_sum, ← ih l]
     | reject => simp [rowModel, h, AbsorptionRow.model, AbsorptionRow.immediate]
     | stop a =>
       rw [rowModel, h]

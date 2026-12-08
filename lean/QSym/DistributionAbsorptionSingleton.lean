@@ -10,7 +10,7 @@ open scoped ENNReal
 
 def AbsorptionRow.agreesWith : AbsorptionRow n α → Option α → Prop
   | .stop a, common => some a = common
-  | .fork .., _ | .reject, _ => True
+  | .fork .., _ | .reject, _ | .advance .., _ => True
 
 def absorptionSingletonCheck (rows : Fin n → AbsorptionRow n α) (start : Fin n)
     (v w : Fin n → ℚ) (c : ℚ) (stalled : Fin n → Bool) : Bool :=
@@ -33,10 +33,16 @@ private theorem single_weights (rows : Fin n → AbsorptionRow n α) (out : Opti
   | succ d ih =>
     have step : u (d+1) i = ((rows i).immediate 1 : ℝ) + match rows i with
         | .stop _ | .reject => 0
+        | .advance q l => (q.getD 1 : ℚ)*u d l
         | .fork p q l r => (p:ℝ)*u d l + (q:ℝ)*u d r :=
       congrArg₂ HAdd.hAdd rfl (AbsorptionRow.rowStep rows i _)
     rw [step, rowModel]
     cases hr : rows i with
+    | advance q l =>
+      have hq : 0 ≤ q.getD 1 := by simpa [hr, AbsorptionRow.positive] using pos i
+      have qr : 0 ≤ ((q.getD 1 : ℚ) : ℝ) := by exact_mod_cast hq
+      simp only [AbsorptionRow.model, AbsorptionRow.immediate, Rat.cast_zero, zero_add,
+        ENNReal.ofReal_mul qr, mul_assoc, ih]
     | reject => simp [AbsorptionRow.model, AbsorptionRow.immediate]
     | stop a =>
       have h := agree i
@@ -120,10 +126,12 @@ theorem reduce_absorption_singleton {i o : Binding.Ty}
     simp only [Binding.Expr.eval, atArg, Option.some_bind, atAns]
     exact functionValue_absorption_singleton (fun k => src.eval ξ (ρ.cons (some k))) states rows start
       anchor v w c stalled valid same (source ξ ρ))
+
 /-- Replace each terminating output with the given value. The graph, its
 weights and the paths on which the flat iteration stalls stay the same. -/
 def AbsorptionRow.fill (r : AbsorptionRow n Unit) (a : α) : AbsorptionRow n α :=
   match r with
+  | .advance q j => .advance q j
   | .reject => .reject
   | .stop _ => .stop a
   | .fork p q l r => .fork p q l r
@@ -145,6 +153,7 @@ private theorem absorption_fill_check (rows : Fin n → AbsorptionRow n Unit)
 are evaluated, including edges of weight zero. -/
 def AbsorptionRow.runPoint (r : AbsorptionRow n Unit) (point : Option α) (k : Fin n → Option (D α)) : Option (D α) :=
   match r with
+  | .advance q j => (AbsorptionRow.advance q j : AbsorptionRow n α).run k
   | .reject => some .zero
   | .stop _ => diracValue point
   | .fork p q i j => addValue (scaleValue (some (p : ℝ)) (k i)) (scaleValue (some (q : ℝ)) (k j))
@@ -171,6 +180,9 @@ private theorem missing_reachable (rows : Fin n → AbsorptionRow n Unit) (start
         have hj := bad d (by omega)
         cases hr : rows i with
         | stop | reject => simp [hr, AbsorptionRow.edge] at edge
+        | advance q l =>
+          obtain rfl : j = l := by simpa [hr, AbsorptionRow.edge] using edge
+          cases q <;> simp [AbsorptionRow.runPoint, AbsorptionRow.run, hj, scaleValue]
         | fork p q l r =>
           rcases (show j = l ∨ j = r by simpa [hr, AbsorptionRow.edge] using edge) with rfl | rfl
           · simp [AbsorptionRow.runPoint, hj, scaleValue, addValue]

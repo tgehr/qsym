@@ -8,6 +8,7 @@ namespace QSym.Distribution.Atomic
 def AbsorptionRow.stalledStep (r : AbsorptionRow n α) (s : Fin n → Bool) : Bool :=
   match r with
   | .stop _ | .reject => false
+  | .advance _ j => s j
   | .fork _ _ j l => s j || s l
 
 theorem absorption_stalled {ι α : Type}
@@ -23,6 +24,9 @@ theorem absorption_stalled {ι α : Type}
     have h := closed i hs
     cases r : rows i with
     | stop | reject => simp [r, AbsorptionRow.stalledStep] at h
+    | advance q j =>
+      have hj : s j = true := by simpa [r, AbsorptionRow.stalledStep] using h
+      cases q <;> simp [AbsorptionRow.run, ih j hj, scaleValue]
     | fork p q j l =>
       rw [r] at h
       obtain hj | hl := Bool.or_eq_true_iff.mp h
