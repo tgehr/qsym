@@ -4393,6 +4393,17 @@ private Case[] cases(){
 	Case("RandomPivotSumMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotSumMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
 	Case("RandomPivotSumComposed","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)),λ(v:ℕ).δ(v+1)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	// Sums of programs at the naturals below the argument, which draw no pivot and
+	// scale their terms inside, as densities write them; ∫ over the naturals with no
+	// source is the counting measure there.
+	Case("RandomSumBelowMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomSumBelowMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	Case("RandomDensityDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomDensityDescentMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	Case("RandomDensityQuicksortMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomDensityQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(4)))","ℝ","29/6"),
+	Case("CountingMeasureMass","λ(n:ℕ).massD(Λ(r:ℕ). ∫(k:ℕ). [k<n]·δ(k)[r])","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
+	Case("CountingMeasureUniformMean","massD(weightD(λ(x:ℕ).(x:ℝ),Λ(r:ℕ). ∫(k:ℕ). if k<4 then (1/4)·δ(k)[r] else 0))","ℝ","3/2"),
 	// Its mean at a point; the mean as a function of the argument is among
 	// the recurrences, as its solution does not read back as itself.
 	Case("RandomPivotQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),"~quicksortZero~"(3)))","ℝ","8/3"),
@@ -8142,6 +8153,8 @@ private void run(string directory){
 		if(c.name.indexOf("RandomPivotMoment")==0&&c.name!="RandomPivotMomentAt") enforce(certificate.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" moments of a draw below the argument");
 		if(c.name.indexOf("RandomPivotSum")==0) enforce(certificate.indexOf("Distribution.sum_pick_bind ")>=0,c.name~" sum of the calls drawn");
 		if(c.name=="RandomPivotSumComposed") enforce(certificate.indexOf("Distribution.bindValue_assoc ")>=0,c.name~" composition reassociated");
+		if(c.name.indexOf("RandomSumBelow")==0||c.name.indexOf("RandomDensity")==0) enforce(certificate.indexOf("Recursion.Pick.below_sum_lt ")>=0,c.name~" sums below the argument");
+		if(c.name=="RandomSumBelowMoment"||c.name=="RandomDensityDescentMoment") enforce(certificate.indexOf("Recursion.Pick.affine_sum ")>=0,c.name~" moments of sums below the argument");
 		if(c.name.indexOf("RandomMoment")==0&&c.name!="RandomMomentAt") enforce(certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" moment");
 		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
 		if(c.name.indexOf("Weight")>=0&&(c.name.indexOf("RandomMoment")==0||c.name=="AffineWeightAt"))

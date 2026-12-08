@@ -162,7 +162,13 @@ Pattern distributionSyntax(Pattern root){
 				enforce(selected==size_t.max,"ambiguous inverse coordinates for the integration axis");
 				selected=i;
 			}
-			if(selected==size_t.max) return pattern("integralD",[lambda(p.binder,param,lower(p.args[0],axis,ty))]);
+			if(selected==size_t.max){
+				// With no source on a discrete axis, the integral is against the
+				// counting measure there, as the sum of the forms over the axis.
+				auto index=p.annotation is null?"":p.annotation.name;
+				if(index=="Int"||index=="ℤ"||index=="Nat"||index=="ℕ") return pattern("sumD",[lambda(p.binder,param,lower(p.args[0],axis,ty))]);
+				return pattern("integralD",[lambda(p.binder,param,lower(p.args[0],axis,ty))]);
+			}
 			enforce(!distributionOccurs(factors[selected],axis),"integration source depending on the output axis is unsupported");
 			auto measure=lower(factors[selected],p.binder,param); Pattern rest;
 			foreach(i,f;factors) if(i!=selected) rest=rest is null?f:pattern("$mul",[rest,f]);

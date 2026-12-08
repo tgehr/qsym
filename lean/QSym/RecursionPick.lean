@@ -277,9 +277,10 @@ theorem finitaryValue_sumNat (d : ℕ → Option (D γ)) (M : ℕ) (hz : ∀ n, 
 /-- Programs whose results are distributions, at a natural argument, reading a
 recursion whose results are such: point masses at values, calls at arguments,
 missing and zero distributions, sums, scalings, branches, compositions whose
-kernels may call the recursion, and draws of a natural with weights, as a sum
+kernels may call the recursion, draws of a natural with weights, as a sum
 over the naturals of point masses under a test, whose kernels may call the
-recursion at the natural drawn. -/
+recursion at the natural drawn, and sums over the naturals of programs under a
+test, which may call the recursion at the natural summed. -/
 inductive Pick (β : Type) : Type → Type 1 where
   | dirac {γ : Type} : (ℕ → Option γ) → Pick β γ
   | call : (ℕ → Option ℕ) → Pick β β
@@ -290,6 +291,7 @@ inductive Pick (β : Type) : Type → Type 1 where
   | branch {γ : Type} : (ℕ → Option Bool) → Pick β γ → Pick β γ → Pick β γ
   | bind {γ δ : Type} : Pick β γ → (γ → Pick β δ) → Pick β δ
   | draw {γ : Type} : (ℕ → ℕ → Option Bool) → (ℕ → ℕ → Option ℝ) → (ℕ → Pick β γ) → Pick β γ
+  | sum {γ : Type} : (ℕ → ℕ → Option Bool) → (ℕ → Pick β γ) → Pick β γ
 
 /-- The source of a draw at an argument: the point masses at the naturals that
 pass its test there, with their weights. -/
@@ -306,6 +308,7 @@ def Pick.eval (g : ℕ → Option (D β)) (x : ℕ) : {γ : Type} → Pick β γ
   | _, .branch c p q => (c x).bind (fun b => if b then p.eval g x else q.eval g x)
   | _, .bind p k => bindValue (p.eval g x) (some fun a => (k a).eval g x)
   | _, .draw t r k => bindValue (drawSource t r x) (some fun a => (k a).eval g x)
+  | _, .sum t k => sumNatValue (some fun i => (t i x).bind (fun b => if b then (k i).eval g x else zeroValue))
 
 /-- A draw composes term by term: its terms at the naturals that pass the test
 are the kernels there with their weights, the others are zero or missing. -/
@@ -338,6 +341,7 @@ def Pick.Below (x : ℕ) : {γ : Type} → Pick β γ → Prop
   | _, .branch c p q => (c x = some true → p.Below x) ∧ (c x = some false → q.Below x)
   | _, .bind p k => p.Below x ∧ ∀ a, (k a).Below x
   | _, .draw t _ k => (∃ M, ∀ i, M ≤ i → t i x = some false) ∧ ∀ i, t i x = some true → (k i).Below x
+  | _, .sum t k => (∃ M, ∀ i, M ≤ i → t i x = some false) ∧ ∀ i, t i x = some true → (k i).Below x
 
 /-- A program that reads the recursion below `x` reads it there alike. -/
 theorem Pick.eval_below {g g' : ℕ → Option (D β)} {x : ℕ} (h : ∀ y, y < x → g y = g' y) :
@@ -387,6 +391,17 @@ theorem Pick.eval_below {g g' : ℕ → Option (D β)} {x : ℕ} (h : ∀ y, y <
       | true =>
         show scaleValue (r i x) ((k i).eval g x) = scaleValue (r i x) ((k i).eval g' x)
         rw [Pick.eval_below h (k i) (hk i ht)]
+  | _, .sum t k, htk => by
+    obtain ⟨_, hk⟩ := htk
+    show sumNatValue _ = sumNatValue _
+    congr 2
+    funext i
+    cases ht : t i x with
+    | none => rfl
+    | some b =>
+      cases b with
+      | false => rfl
+      | true => exact Pick.eval_below h (k i) (hk i ht)
 
 /-- The results of a program that reads the recursion below `x` test as
 finitely many weighted points there, where those of the recursion below `x`
@@ -428,6 +443,19 @@ theorem Pick.eval_finitary {g : ℕ → Option (D β)} {x : ℕ} (hg : ∀ y, y 
         cases b with
         | false => exact finitaryValue_zero
         | true => exact finitaryValue_scale (r n x) (Pick.eval_finitary hg (k n) (hk n ht))
+  | _, .sum t k, htk => by
+    obtain ⟨⟨M, hM⟩, hk⟩ := htk
+    show FinitaryValue (sumNatValue _)
+    refine finitaryValue_sumNat _ M (fun n hn => ?_) (fun n _ => ?_)
+    · show (t n x).bind _ = zeroValue
+      rw [hM n hn]; rfl
+    · show FinitaryValue ((t n x).bind _)
+      cases ht : t n x with
+      | none => exact finitaryValue_none
+      | some b =>
+        cases b with
+        | false => exact finitaryValue_zero
+        | true => exact Pick.eval_finitary hg (k n) (hk n ht)
 
 /-- A function of functions on the naturals that reads them below the argument
 has a solution of its equation, by strong recursion. -/
@@ -563,6 +591,7 @@ def Pick.Uniform (c : β) : {γ : Type} → Pick β γ → Prop
         ((∀ m x e, p.eval (sections c m) x = some e → Pointed e) ∧
           ∀ m x a b, massValue ((k a).eval (sections c m) x) = massValue ((k b).eval (sections c m) x)))
   | _, .draw _ _ k => ∀ i, (k i).Uniform c
+  | _, .sum _ k => ∀ i, (k i).Uniform c
 
 /-- A call has a point at the point masses at one value. -/
 theorem Pick.call_pointed (c : β) (arg : ℕ → Option ℕ) :
@@ -674,6 +703,24 @@ theorem Pick.mass_either (c : β) {g : ℕ → Option (D β)} {x : ℕ} (hg : �
         show massValue (scaleValue _ _) = massValue (scaleValue _ _) ∨ massValue (scaleValue _ _) = none
         rw [mass_scaleValue, mass_scaleValue]
         exact either_mul (r n x) (Pick.mass_either c hg (k n) (hkb n ht) (hu n))
+  | τ, .sum t k, hb, hu => by
+    obtain ⟨⟨M, hM⟩, hkb⟩ := hb
+    show massValue (sumNatValue _) = massValue (sumNatValue _) ∨ massValue (sumNatValue _) = none
+    rw [mass_sumNatValue, mass_sumNatValue]
+    have hz : ∀ (K : ℕ → Option (D τ)), Summation.value norm (some fun n => massValue ((t n x).bind
+        (fun b => if b then K n else zeroValue))) =
+        Summation.finite (Finset.range M) (fun n => massValue ((t n x).bind
+          (fun b => if b then K n else zeroValue))) := fun K =>
+      Summation.finite_support (norm : ℝ → ℝ) norm_zero (Finset.range M) _ (fun n hn => by
+        rw [hM n (by simpa using hn)]; rfl)
+    rw [hz, hz]
+    refine either_finite _ _ _ (fun n _ => ?_)
+    cases ht : t n x with
+    | none => exact .inl rfl
+    | some b =>
+      cases b with
+      | false => exact .inl rfl
+      | true => exact Pick.mass_either c hg (k n) (hkb n ht) (hu n)
 
 /-- The masses of a recursion whose unfolding is a program that reads it below
 its argument, and through masses, are the recursion on masses that the
@@ -858,6 +905,7 @@ def Pick.Affine (w : β → Option ℝ) (p0 p1 : β) : {γ : Type} → (γ → O
           (∀ P x a b, massValue ((k a).eval (pairs p0 p1 P) x) = massValue ((k b).eval (pairs p0 p1 P) x)) ∧
           (∀ P x, ∃ s o, ∀ a, momentValue u ((k a).eval (pairs p0 p1 P) x) = Value.add (Value.mul s (v a)) o))
   | _, u, .draw _ _ k => ∀ i, (k i).Affine w p0 p1 u
+  | _, u, .sum _ k => ∀ i, (k i).Affine w p0 p1 u
 
 /-- The mass and the moment of a program at a recursion whose values below the
 argument test as finitely many weighted points are those at two point masses
@@ -1026,6 +1074,32 @@ theorem Pick.observe_either (w : β → Option ℝ) (hw : ∀ x, ∃ r, w x = so
           show momentValue u (scaleValue _ _) = momentValue u (scaleValue _ _) ∨ momentValue u (scaleValue _ _) = none
           rw [moment_scale, moment_scale]
           exact either_mul (r n x) (Pick.observe_either w hw p0 p1 hp0 hp1 hg u (k n) (hkb n ht) (hu n)).2
+  | τ, u, .sum t k, hb, hu => by
+    obtain ⟨⟨M, hM⟩, hkb⟩ := hb
+    have e : ∀ (h : ℕ → Option (D β)), (Pick.sum t k).eval h x =
+        sumNatValue (some fun i => (t i x).bind (fun b => if b then (k i).eval h x else zeroValue)) := fun _ => rfl
+    rw [e, e, mass_sumNatValue, mass_sumNatValue, moment_sumNatValue, moment_sumNatValue]
+    have hz : ∀ (K : ℕ → Option (D τ)) (obs : Option (D τ) → Option ℝ), obs zeroValue = some 0 →
+        Summation.value norm (some fun n => obs ((t n x).bind
+          (fun b => if b then K n else zeroValue))) =
+        Summation.finite (Finset.range M) (fun n => obs ((t n x).bind
+          (fun b => if b then K n else zeroValue))) := fun K obs h0 =>
+      Summation.finite_support (norm : ℝ → ℝ) norm_zero (Finset.range M) _ (fun n hn => by
+        rw [hM n (by simpa using hn)]; exact h0)
+    rw [hz _ massValue rfl, hz _ massValue rfl, hz _ (momentValue u) rfl, hz _ (momentValue u) rfl]
+    refine ⟨either_finite _ _ _ (fun n _ => ?_), either_finite _ _ _ (fun n _ => ?_)⟩
+    · cases ht : t n x with
+      | none => exact .inl rfl
+      | some b =>
+        cases b with
+        | false => exact .inl rfl
+        | true => exact (Pick.observe_either w hw p0 p1 hp0 hp1 hg u (k n) (hkb n ht) (hu n)).1
+    · cases ht : t n x with
+      | none => exact .inl rfl
+      | some b =>
+        cases b with
+        | false => exact .inl rfl
+        | true => exact (Pick.observe_either w hw p0 p1 hp0 hp1 hg u (k n) (hkb n ht) (hu n)).2
 
 theorem pairs_congr (p0 p1 : β) (P P' : ℕ → Option (Fin 2 → ℝ)) (y : ℕ) (h : P y = P' y) :
     pairs p0 p1 P y = pairs p0 p1 P' y := by
@@ -1117,6 +1191,9 @@ theorem Pick.uniform_bind_call {c : β} (arg : ℕ → Option ℕ) {k : β → P
 theorem Pick.uniform_draw {c : β} {t : ℕ → ℕ → Option Bool} {r : ℕ → ℕ → Option ℝ} {k : ℕ → Pick β γ}
     (hk : ∀ i, (k i).Uniform c) : (Pick.draw t r k).Uniform c := hk
 
+theorem Pick.uniform_sum {c : β} {t : ℕ → ℕ → Option Bool} {k : ℕ → Pick β γ}
+    (hk : ∀ i, (k i).Uniform c) : (Pick.sum t k).Uniform c := hk
+
 theorem Pick.below_add {x : ℕ} {p q : Pick β γ} (hp : p.Below x) (hq : q.Below x) : (Pick.add p q).Below x := ⟨hp, hq⟩
 
 theorem Pick.below_scale {x : ℕ} {r : ℕ → Option ℝ} {p : Pick β γ} (hp : p.Below x) : (Pick.scale r p).Below x := hp
@@ -1134,6 +1211,15 @@ below the argument at the naturals drawn. -/
 theorem Pick.below_draw_lt {x : ℕ} {r : ℕ → ℕ → Option ℝ} {k : ℕ → Pick β γ} (t : ℕ → ℕ → Option Bool)
     (ht : ∀ i x, t i x = Functions.ltN.apply (some i) (some x)) (hk : ∀ i, i < x → (k i).Below x) :
     (Pick.draw t r k).Below x := by
+  refine ⟨⟨x, fun i hi => ?_⟩, fun i hi => hk i ?_⟩
+  · rw [ht]; simp [Function2.apply, Functions.ltN]; omega
+  · rw [ht] at hi; simpa [Function2.apply, Functions.ltN] using hi
+
+/-- A sum of the kernels at the naturals below the argument, which read the
+recursion below the argument. -/
+theorem Pick.below_sum_lt {x : ℕ} {k : ℕ → Pick β γ} (t : ℕ → ℕ → Option Bool)
+    (ht : ∀ i x, t i x = Functions.ltN.apply (some i) (some x)) (hk : ∀ i, i < x → (k i).Below x) :
+    (Pick.sum t k).Below x := by
   refine ⟨⟨x, fun i hi => ?_⟩, fun i hi => hk i ?_⟩
   · rw [ht]; simp [Function2.apply, Functions.ltN]; omega
   · rw [ht] at hi; simpa [Function2.apply, Functions.ltN] using hi
@@ -1216,6 +1302,10 @@ theorem Pick.affine_bind_fixed {w : β → Option ℝ} {p0 p1 : β} {u : δ → 
 theorem Pick.affine_draw {w : β → Option ℝ} {p0 p1 : β} {u : γ → Option ℝ} {t : ℕ → ℕ → Option Bool}
     {r : ℕ → ℕ → Option ℝ} {k : ℕ → Pick β γ} (hk : ∀ i, (k i).Affine w p0 p1 u) :
     (Pick.draw t r k).Affine w p0 p1 u := hk
+
+theorem Pick.affine_sum {w : β → Option ℝ} {p0 p1 : β} {u : γ → Option ℝ} {t : ℕ → ℕ → Option Bool}
+    {k : ℕ → Pick β γ} (hk : ∀ i, (k i).Affine w p0 p1 u) :
+    (Pick.sum t k).Affine w p0 p1 u := hk
 
 /-- A composition of a call through a kernel whose masses do not depend on its
 point and whose moments, compared at the points `p0` and `p1`, are affine in

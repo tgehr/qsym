@@ -2123,6 +2123,18 @@ final class Bindings{
 		if(no.op!=BoundOp.distributionZero||yes.op!=BoundOp.distributionScale) return false;
 		return !depends(at(yes.a),index+1)&&depends(at(yes.b),index+1);
 	}
+	/// A sum over the naturals k of `if k<x then X else zeroD`, the argument x
+	/// the variable at `argument`: the terms at the naturals below it.
+	private bool sumBelow(uint id,uint argument){
+		auto q=nodes[id];
+		if(q.op!=BoundOp.distributionSum||nodes[q.a].op!=BoundOp.lambda||!naturalIndex(q.a)) return false;
+		auto c=nodes[nodes[q.a].a];
+		if(c.op!=BoundOp.conditional||nodes[c.c].op!=BoundOp.distributionZero) return false;
+		bool variableAt(uint x,uint i){ return nodes[x].op==BoundOp.variable&&nodes[x].data==i; }
+		auto test=nodes[c.a];
+		return test.op==BoundOp.primitive&&test.b!=uint.max&&arena.view(arena.at(test.data)).op==Op.builtin&&
+			arena.view(arena.at(test.data)).value==Builtin.ltN&&variableAt(test.a,0)&&variableAt(test.b,argument+1);
+	}
 	/// A distribution that reads the recursion, the variable at `index`, only
 	/// below the argument, the variable at `argument`: point masses at values,
 	/// calls at the argument less a positive literal, at a natural that a draw
@@ -2146,9 +2158,11 @@ final class Bindings{
 			// a draw there composed with them, which the readers of draws read;
 			// at the top of the rows, where it is read so.
 			case BoundOp.distributionSum:{
-				if(argument!=0||!sumPick(id,argument,index)) return false;
 				uint[] shifted; foreach(i;picked) shifted~=i+1;
-				return pickShaped(nodes[nodes[nodes[q.a].a].b].b,index+1,argument+1,shifted~0,depth_+1);
+				if(argument==0&&sumPick(id,argument,index)) return pickShaped(nodes[nodes[nodes[q.a].a].b].b,index+1,argument+1,shifted~0,depth_+1);
+				// A sum of programs at the naturals below the argument, which may
+				// call the recursion at the natural summed.
+				return sumBelow(id,argument)&&pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted~0,depth_+1);
 			}
 			case BoundOp.distributionBind:{
 				if(nodes[q.b].op!=BoundOp.lambda) return false;
@@ -21720,12 +21734,23 @@ final class Bindings{
 			}
 			// Retain a newly exposed exceptional domain in the printed binder.
 			// A guard already on the path can make that extra annotation redundant.
-			bool domainCovered(Term domain,uint[] path){
+			bool domainCovered(Term domain,uint[] path,bool conjuncts=false){
 				auto yes=arena.boolean(true); if(domain==yes) return true;
 				auto id=body.id,known=yes;
+				// The conjuncts of a test that are scalars: what holds where it does.
+				Term scalarConjuncts(uint test){
+					if(primitiveOp(test,Op.and_)){
+						auto l=scalarConjuncts(nodes[test].a),r=scalarConjuncts(nodes[test].b);
+						return l==yes?r:r==yes?l:arena.and_(l,r);
+					}
+					auto b=scalarBody(at(test),argument); return b==Term.init?yes:b;
+				}
 				foreach(side;path){
 					auto p=nodes[id];
-					if((p.op==BoundOp.guard||primitiveOp(id,Op.mask))&&side==1||p.op==BoundOp.conditional&&side>0){
+					if(conjuncts&&(p.op==BoundOp.guard||primitiveOp(id,Op.mask))&&side==1&&primitiveOp(p.a,Op.and_)){
+						auto test=scalarConjuncts(p.a);
+						if(test!=yes) known=known==yes?test:arena.and_(known,test);
+					}else if((p.op==BoundOp.guard||primitiveOp(id,Op.mask))&&side==1||p.op==BoundOp.conditional&&side>0){
 						auto test=scalarBody(at(p.a),argument);
 						if(test!=Term.init){
 							if(p.op==BoundOp.conditional&&side==2) test=arena.not_(test);
@@ -21775,6 +21800,15 @@ final class Bindings{
 					auto d=simplifyDomain(arena,source,[],Options(DensityMode.preserve,commit));
 					if(mode==BoundOp.scalar&&allowReordering&&!d.exhausted&&pointwiseReordering(t.id,simplified.id).length&&domainCovered(d.output,path)){
 						reordered=true; extra=uint.max; return simplified;
+					}
+					// With the embeddings expanded, a value that only spreads its
+					// embeddings, whose domain the guards around it already give, is
+					// left as it is: written anew under the guard of its domain, it
+					// would be read back as it was, and the guard taken into theirs,
+					// again and again.
+					if(mode==BoundOp.scalar&&expandedEmbeddings>0&&!d.exhausted&&d.output!=arena.boolean(true)&&domainCovered(d.output,path,true)){
+						auto back=simplify(arena,value.output,Options(DensityMode.preserve,false));
+						if(!back.exhausted&&arena.castTo(back.output,arena.sort(source))==source) return BoundTerm.init;
 					}
 					if(commit){ exhausted|=d.exhausted; extra=cast(uint)scalarDomains.length; scalarDomains~=ScalarDomain(source,d,value,index,sort,path,mode); }
 					else if(d.exhausted) return BoundTerm.init;
@@ -23497,6 +23531,7 @@ final class Bindings{
 						case BoundOp.distributionBind:
 							if(depends(at(q.a),index)) kernels~=q.b;
 							nestedKernels(q.a,index); nestedKernels(nodes[q.b].a,index+1); break;
+						case BoundOp.distributionSum:if(nodes[q.a].op==BoundOp.lambda) nestedKernels(nodes[q.a].a,index+1); break;
 						default:break;
 					}
 				}
@@ -23574,6 +23609,21 @@ final class Bindings{
 						}
 						case BoundOp.guard: return guard(moved(q.a,fr),massOf(q.b,fr));
 						case BoundOp.sequence: return sequence(moved(q.a,fr),massOf(q.b,fr));
+						case BoundOp.distributionSum:{
+							// A sum of programs at the naturals below the argument: the sum
+							// of their masses there, in a frame with the natural, a term
+							// outside them the mask of its mass at one inside.
+							enforce(picks&&nodes[q.a].op==BoundOp.lambda&&naturalIndex(q.a),"a sum whose terms are not read");
+							auto ck=push(fr.ctx,scalarType(Sort.natural));
+							uint[] shift; foreach(i;0..contexts[fr.ctx.index].length) shift~=cast(uint)i+1;
+							BoundTerm[] sumEnv=[variable(ck,0)];
+							foreach(e;fr.env) sumEnv~=rename(e,ck,shift);
+							auto inner=Frame(ck,sumEnv,fr.call+1,fr.masses+1);
+							auto c=nodes[nodes[q.a].a];
+							if(c.op==BoundOp.conditional&&nodes[c.c].op==BoundOp.distributionZero)
+								return summation(lambda(primitive(arena.mask(arena.boolean(false),z),[moved(c.a,inner),massOf(c.b,inner)])));
+							return summation(lambda(massOf(nodes[q.a].a,inner)));
+						}
 						case BoundOp.distributionAdd: return primitive(arena.add(z,z,true),[massOf(q.a,fr),massOf(q.b,fr)]);
 						case BoundOp.distributionScale: return primitive(arena.mul(z,z,true),[moved(q.a,fr),massOf(q.b,fr)]);
 						case BoundOp.distributionBind:{
@@ -23907,6 +23957,7 @@ final class Bindings{
 								kernels~=q.b;
 							}
 							collect(nodes[q.b].a,index+1); break;
+						case BoundOp.distributionSum:if(nodes[q.a].op==BoundOp.lambda) collect(nodes[q.a].a,index+1); break;
 						default:break;
 					}
 				}
@@ -32265,6 +32316,12 @@ final class Bindings{
 				case BoundOp.distributionAdd:return "(.add "~pickTerm(q.a,depth_,env)~" "~pickTerm(q.b,depth_,env)~")";
 				case BoundOp.distributionScale:return "(.scale "~at_(q.a)~" "~pickTerm(q.b,depth_,env)~")";
 				case BoundOp.conditional:return "(.branch "~at_(q.a)~" "~pickTerm(q.b,depth_,env)~" "~pickTerm(q.c,depth_,env)~")";
+				case BoundOp.distributionSum:{
+					// The terms at the naturals that pass the test, as `.sum`.
+					auto v="a"~to!string(depth_),c=nodes[nodes[q.a].a];
+					auto inner="(Binding.Env.cons (a := "~leanType(scalarType(Sort.natural))~") (some "~v~") "~env~")";
+					return "(.sum (fun ("~v~" : ℕ) x => "~name(c.a)~".eval ξ "~inner~") (fun ("~v~" : ℕ) => "~pickTerm(c.b,depth_+1,inner)~"))";
+				}
 				case BoundOp.distributionBind:{
 					auto point_=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(depth_);
 					auto inner="(Binding.Env.cons (a := "~leanType(point_)~") (some "~v~") "~env~")";
@@ -32302,6 +32359,12 @@ final class Bindings{
 				case BoundOp.distributionAdd:return "(Recursion.Pick.below_add "~pickBelow(q.a,index,argument,picked,hyps,depth_)~" "~pickBelow(q.b,index,argument,picked,hyps,depth_)~")";
 				case BoundOp.distributionScale:return "(Recursion.Pick.below_scale "~pickBelow(q.b,index,argument,picked,hyps,depth_)~")";
 				case BoundOp.conditional:return "(Recursion.Pick.below_branch "~pickBelow(q.b,index,argument,picked,hyps,depth_)~" "~pickBelow(q.c,index,argument,picked,hyps,depth_)~")";
+				case BoundOp.distributionSum:{
+					uint[] shifted; foreach(i;picked) shifted~=i+1;
+					auto v="a"~to!string(depth_),h="h"~to!string(depth_),c=nodes[nodes[q.a].a];
+					return "(Recursion.Pick.below_sum_lt _ (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < x) => "~
+						pickBelow(c.b,index+1,argument+1,shifted~0,hyps~h,depth_+1)~"))";
+				}
 				case BoundOp.distributionBind:{
 					uint[] shifted; foreach(i;picked) shifted~=i+1;
 					auto v="a"~to!string(depth_),h="h"~to!string(depth_),kernel=nodes[q.b].a;
@@ -36693,6 +36756,10 @@ final class Bindings{
 								case BoundOp.distributionAdd:return "(Recursion.Pick.uniform_add "~pickUniform(q.a,points,pointTypes)~" "~pickUniform(q.b,points,pointTypes)~")";
 								case BoundOp.distributionScale:return "(Recursion.Pick.uniform_scale "~pickUniform(q.b,points,pointTypes)~")";
 								case BoundOp.conditional:return "(Recursion.Pick.uniform_branch "~pickUniform(q.b,points,pointTypes)~" "~pickUniform(q.c,points,pointTypes)~")";
+								case BoundOp.distributionSum:{
+									auto v="a"~to!string(points.length),natural=scalarType(Sort.natural);
+									return "(Recursion.Pick.uniform_sum (fun ("~v~" : ℕ) => "~pickUniform(nodes[nodes[q.a].a].b,points~v,pointTypes~natural)~"))";
+								}
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickUniform(nodes[q.b].a,points~v,pointTypes~point)~")";
@@ -36882,6 +36949,10 @@ final class Bindings{
 								case BoundOp.distributionAdd:return "(Recursion.Pick.affine_add "~pickAffine(q.a,points,pointTypes)~" "~pickAffine(q.b,points,pointTypes)~")";
 								case BoundOp.distributionScale:return "(Recursion.Pick.affine_scale "~pickAffine(q.b,points,pointTypes)~")";
 								case BoundOp.conditional:return "(Recursion.Pick.affine_branch "~pickAffine(q.b,points,pointTypes)~" "~pickAffine(q.c,points,pointTypes)~")";
+								case BoundOp.distributionSum:{
+									auto v="a"~to!string(points.length);
+									return "(Recursion.Pick.affine_sum (fun ("~v~" : ℕ) => "~pickAffine(nodes[nodes[q.a].a].b,points~v,pointTypes~leanType(scalarType(Sort.natural)))~"))";
+								}
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickAffine(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
