@@ -81,6 +81,16 @@ theorem weight_scaleValue {α : Type} (f : Option (α → Option ℝ)) (r : Opti
     | none => rfl
     | some r => cases d <;> rfl
 
+/-- A weighted observation of a normalized kernel can use the original
+weighted mass and the original total mass. Both sides preserve undefinedness. -/
+theorem mass_weight_normalized {α : Type} (f : Option (α → Option ℝ))
+    (d : Option (D α)) :
+    massValue (weightValue f (scaleValue (Value.inv (massValue d)) d)) =
+      Value.mul (massValue (weightValue f d)) (Value.inv (massValue d)) := by
+  rw [weight_scaleValue, mass_scaleValue]
+  cases Value.inv (massValue d) <;> cases massValue (weightValue f d) <;>
+    simp [Value.mul, mul_comm]
+
 /-- An empty distribution visits no outcome. The weight function itself must
 be present, but its body is never evaluated. -/
 theorem weight_zeroValue {α : Type} (f : Option (α → Option ℝ)) :
