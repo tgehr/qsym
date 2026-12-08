@@ -89,6 +89,7 @@ import QSym.Binding
 import QSym.BindingEval
 import QSym.BindingDistributionMass
 import QSym.DistributionRecursion
+import QSym.DistributionRecursiveInspection
 import QSym.DistributionAtomicAffine
 import QSym.DistributionTerminalRetry
 import QSym.DistributionFiniteIteration
