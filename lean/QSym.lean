@@ -95,6 +95,7 @@ import QSym.DistributionRecursion
 import QSym.DistributionRecursiveInspection
 import QSym.DistributionInspectionWorlds
 import QSym.DistributionRankedInspection
+import QSym.DistributionNestedInspection
 import QSym.DistributionWellFoundedInspection
 import QSym.DistributionLoopInspection
 import QSym.DistributionAtomicAffine
