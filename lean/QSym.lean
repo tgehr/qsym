@@ -210,4 +210,5 @@ import QSym.SummationElementary
 
 import QSym.SummationRoots
 
+import QSym.DistributionAbsorption
 import QSym.DistributionBinaryBranch

@@ -61,4 +61,20 @@ theorem approx_iSup (Q : Fin n → Fin n → ℝ) (e v w : Fin n → ℝ) (c : �
   exact iSup_eq_of_tendsto (fun a b h => ENNReal.ofReal_le_ofReal (approx_mono hQ he h i))
     (ENNReal.continuous_ofReal.continuousAt.tendsto.comp limit)
 
+/-- A monotone finite unrolling which becomes constant has reached its exact
+absorption value. -/
+theorem eq_of_eventually {u : ℕ → ℝ} {N : ℕ} {r v : ℝ}
+    (mono : Monotone u) (nonneg : ∀ n, 0 ≤ u n) (stable : ∀ n ≥ N, u n = r)
+    (value : (⨆ n, ENNReal.ofReal (u n)) = ENNReal.ofReal v) (hv : 0 ≤ v) : r = v := by
+  have atN := stable N le_rfl
+  apply (ENNReal.ofReal_eq_ofReal_iff (atN ▸ nonneg N) hv).mp
+  rw [← value]
+  apply le_antisymm
+  · rw [← atN]
+    exact le_iSup (fun n => ENNReal.ofReal (u n)) N
+  · apply iSup_le
+    intro n
+    apply ENNReal.ofReal_le_ofReal
+    exact (mono (Nat.le_max_left n N)).trans_eq (stable _ (Nat.le_max_right n N))
+
 end QSym.Absorption

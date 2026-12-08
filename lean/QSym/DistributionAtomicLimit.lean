@@ -155,4 +155,17 @@ theorem probe_realizeChain_limit {m : Model α} {s : ℕ → Model α} {v : ℕ 
     rfl
   · exact probe_realizeChain e track t
 
+/-- A monotone sequence of scalar observations can be summed directly even
+when no particular presentation of the limiting distribution is canonical. -/
+theorem probe_limitValue_stages {v : ℕ → Option (D α)} {s : ℕ → Model α}
+    (track : Approximates v s) (zero : v 0 = some .zero) (t : α → Option ℝ)
+    (u : ℕ → ℝ) (mono : Monotone u) (initial : u 0 = 0)
+    (stages : ∀ n, probe (v n) t = some (u n)) :
+    probe (limitValue v) t = finiteReal (⨆ n, ENNReal.ofReal (u n)) := by
+  rw [limitValue_eq track, probe_realizeChain_limit track zero rfl, probe_incrementSeries,
+    ← positive_increments u mono initial]
+  congr 2
+  funext n
+  simp [stages, Value.mul, Value.add, sub_eq_add_neg]
+
 end QSym.Distribution.Atomic

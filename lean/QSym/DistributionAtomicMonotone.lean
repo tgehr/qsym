@@ -11,7 +11,7 @@ open scoped ENNReal Classical
 
 def finiteReal (m : ℝ≥0∞) : Option ℝ := if m = ∞ then none else some m.toReal
 
-private theorem positive_increments (u : ℕ → ℝ) (mono : Monotone u) (zero : u 0 = 0) :
+theorem positive_increments (u : ℕ → ℝ) (mono : Monotone u) (zero : u 0 = 0) :
     Summation.value norm (some (fun n : ℕ => some (u (n+1) - u n))) =
       finiteReal (⨆ n, ENNReal.ofReal (u n)) := by
   let d := fun n => u (n+1)-u n
