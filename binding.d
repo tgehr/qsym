@@ -32577,6 +32577,18 @@ final class Bindings{
 			code~="abbrev c"~to!string(i)~dimDecl~" : List Binding.Ty := ";
 			code~=i==0?"[]\n":leanType(types[ctx.type])~" :: "~ctxName(ctx.parent)~"\n";
 		}
+		// A long chain of top-level commands can exhaust Lean's parser or worker
+		// stack. Group declarations in large files, preserving their order and
+		// the individual kernel checks on each syntax node and proof.
+		import std.algorithm : countUsed=count;
+		bool grouped=used.countUsed(true)>=512;
+		uint inGroup;
+		void appendDeclaration(string decl){
+			if(!grouped){ code~=decl; return; }
+			if(!inGroup) code~="qsym_declarations\n";
+			code~="  "~decl[0..$-1].replace("\n","\n  ")~"\n";
+			inGroup=(inGroup+1)%32;
+		}
 		enum directBetaLimit=128;
 		auto treeSizes=new ubyte[nodes.length];
 		foreach(i,n;nodes) if(used[i]){
@@ -32607,7 +32619,7 @@ final class Bindings{
 				case BoundOp.apply:expr=".app "~name(n.a)~" "~name(n.b); break;
 				case BoundOp.sequence:expr=".seq "~name(n.a)~" "~name(n.b); break;
 			}
-			code~="noncomputable def t"~to!string(i)~dimDecl~" (γ : Binding.Globals) : Binding.Expr "~ctxName(n.context)~" "~leanType(types[n.type])~" := "~expr~"\n";
+			appendDeclaration("noncomputable def t"~to!string(i)~dimDecl~" (γ : Binding.Globals) : Binding.Expr "~ctxName(n.context)~" "~leanType(types[n.type])~" := "~expr~"\n");
 		}
 		code~=stepDeclarations;
 		// A solved recurrence still certifies its source program. Its separate
@@ -39357,7 +39369,8 @@ final class Bindings{
 			}
 			declarations~=stepPrefix~"theorem p"~to!string(i)~dimDecl~" (γ : Binding.Globals) : Binding.Reduction "~name(p.from)~" "~name(p.to)~" := "~proof~"\n";
 		}
-		foreach_reverse(decl;declarations) code~=decl;
+		inGroup=0;
+		foreach_reverse(decl;declarations) appendDeclaration(decl);
 		code~="theorem reduction"~dimDecl~" (γ : Binding.Globals) : Binding.Reduction "~name(result.input.id)~" "~name(result.output.id)~" := "~rootProof~"\n";
 		string left=replace(name(result.input.id)," δ γ"," ξ.natural γ")~".eval ξ ρ",right=replace(name(result.output.id)," δ γ"," ξ.natural γ")~".eval ξ ρ";
 		auto ctx=replace(ctxName(node(result.input).context)," δ)"," ξ.natural)"),sizes=dependent_?" ξ.natural":"";

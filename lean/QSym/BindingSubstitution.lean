@@ -1,5 +1,11 @@
 import QSym.Binding
 
+-- Group ordinary kernel declarations to bound Lean's top-level command chain.
+-- All commands in a block expand to the same syntax as their ungrouped forms.
+open Lean in
+macro "qsym_declarations" decls:many1Indent(command) : command =>
+  pure ⟨mkNullNode decls.raw.getArgs⟩
+
 namespace QSym.Binding
 
 /-- A named equality lets a certificate reuse checked subtrees of a substitution. -/

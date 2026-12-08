@@ -75,6 +75,14 @@ private Artifact[] run(){
 		auto v=b.scalar(s,a.variable(sort,7));
 		check("Identity"~sortName(sort),b.apply(b.lambda(b.variable(ctx,0)),v),a.variable(sort,7));
 	}
+	BoundTerm table(uint start,uint count){
+		if(count==1) return b.scalar(s,a.natural_(start));
+		return b.sequence(table(start,count/2),table(start+count/2,count/2));
+	}
+	auto grouped=b.exportLean(b.normalize(table(0,512),0));
+	enforce(grouped.indexOf("qsym_declarations\n  noncomputable def t")>=0,
+		"large binding exports should bound the number of top-level commands");
+	artifacts~=Artifact("BatchDeclarations",grouped);
 	auto budget=b.normalize(curried,0);
 	enforce(budget.exhausted&&budget.steps==0&&budget.output==curried,"zero budget changed term");
 	artifacts~=Artifact("BudgetZero",b.exportLean(budget));
