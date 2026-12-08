@@ -23,8 +23,8 @@ struct FunctionResult{
 	Result scalar;
 	Term scalarInput;
 	bool scalarOnly,lowered,domainQuery;
-	private bool deepSource;
 	string outputAxis;
+	private bool deepSource;
 	@property bool exhausted(){ return reduction.exhausted||scalar.exhausted; }
 }
 struct FunctionAssumption{ FunctionResult origin; Term term; }
