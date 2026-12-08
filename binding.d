@@ -2370,12 +2370,12 @@ final class Bindings{
 		r=arena.number(c).re; return r>=Rational(0);
 	}
 	private struct BinaryBranch {
-		bool swapped;
-		uint point;
+		bool swapped,returnsSeed;
+		uint point,join;
 		Rational stop,fork,result;
 	}
 	// The two draws are independent calls at this input. Both the terminal
-	// branch and the continuation after both calls return the same value.
+	// branch and the join return the same value on the singleton support.
 	private bool binaryBranch(BoundTerm fn,out BinaryBranch row){
 		auto sum=nodes[node(fn).a];
 		if(sum.op!=BoundOp.distributionAdd) return false;
@@ -2400,10 +2400,11 @@ final class Bindings{
 			id=nodes[draw.b].a;
 		}
 		auto ret=nodes[id];
-		if(ret.op!=BoundOp.distributionDirac) return false;
 		uint[] indices;
 		foreach(i;0..depth(context(at(row.point)))) indices~=i+2;
-		if(rename(at(row.point),context(at(ret.a)),indices).id!=ret.a) return false;
+		row.join=id;
+		if(depends(at(row.join),3)) return false;
+		row.returnsSeed=ret.op==BoundOp.distributionDirac&&rename(at(row.point),context(at(row.join)),indices).id==ret.a;
 		row.result=row.stop<row.fork?row.stop/row.fork:Rational(1);
 		return true;
 	}
@@ -24766,14 +24767,42 @@ final class Bindings{
 			if(steps<budget&&n.op==BoundOp.distributionKernel){
 				auto fn=at(nodes[n.a].a); NatShift shift; ReturningCall returning; AffineCall retry; TerminalRetry branch; ClassifiedRetry classes; BoundTerm target; uint proof;
 				BinaryBranch binary;
-				if(binaryBranch(fn,binary)){
+				bool stableJoin(out uint checked){
+					checked=uint.max;
+					if(!binaryBranch(fn,binary)) return false;
+					if(binary.returnsSeed) return true;
+					auto point=at(binary.point),ctx=context(point);
+					BoundTerm[] env=[point,point];
+					foreach(i;0..this.depth(ctx)) env~=variable(ctx,i);
+					auto combined=substitute(at(binary.join),ctx,env);
+					auto leaf=distribution(ctx,BoundOp.distributionDirac,[point]);
+					checked=pointwiseAgreement(combined,leaf,depth);
+					if(checked!=uint.max) return true;
+					// Scalar arithmetic may print the same number using a rational
+					// embedding on one side and a literal on the other.
+					auto normal=tryForward(combined);
+					Number l,r;
+					if(normal==uint.max||nodes[normal].op!=BoundOp.distributionDirac||node(point).op!=BoundOp.scalar) return false;
+					auto joined=nodes[normal].a;
+					if(nodes[joined].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[joined].data),l)||
+						!literalNumber(arena.at(node(point).data),r)||l!=r) return false;
+					auto evaluated=checkForward(combined,at(normal),depth);
+					if(evaluated.output==uint.max) return false;
+					auto same=emit(BindingRule.scalarCalculation,joined,point.id);
+					auto atom=emit(BindingRule.congr,normal,leaf.id,same);
+					auto body=emit(BindingRule.trans,combined.id,leaf.id,evaluated.proof,atom);
+					checked=emit(BindingRule.congr,lambda(combined).id,lambda(leaf).id,body);
+					return true;
+				}
+				uint joinProof;
+				if(stableJoin(joinProof)){
 					auto outer=context(t),v=pool.view(type(fn)),inner=push(outer,v.fields[0]);
 					BoundTerm[] env=[variable(inner,0),bottom(inner,type(fn))];
 					foreach(i;0..this.depth(outer)) env~=variable(inner,i+1);
 					auto point=substitute(at(binary.point),inner,env);
 					auto answer=distribution(inner,BoundOp.distributionDirac,[point]);
 					if(!binary.result.one) answer=distribution(inner,BoundOp.distributionScale,[scalar(inner,arena.real_(binary.result)),answer]);
-					target=inheritHint(fn,lambda(answer)); proof=emit(BindingRule.distributionBinaryBranch,t.id,target.id);
+					target=inheritHint(fn,lambda(answer)); proof=emit(BindingRule.distributionBinaryBranch,t.id,target.id,joinProof);
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 					return Result(target.id,uint.max);
 				}
@@ -36412,11 +36441,12 @@ final class Bindings{
 					if(value.op==BoundOp.distributionScale) value=nodes[value.b];
 					auto realOutput=type(at(value.a))==scalarType(Sort.real_);
 					auto bind=realOutput?"Distribution.Atomic.BinaryBind.real":"Distribution.Atomic.BinaryBind.ordinary";
-					proof="Distribution.Atomic.reduce_binary "~name(fn.id)~" "~name(nodes[p.to].a)~" "~name(value.a)~" "~
-						bind~" "~(row.swapped?"true ":"false ")~
+					auto prefix=p.left==uint.max?"Distribution.Atomic.reduce_binary ":"Distribution.Atomic.reduce_binary_with ";
+					proof=prefix~name(fn.id)~" "~name(nodes[p.to].a)~" "~name(value.a)~" "~
+						(p.left==uint.max?"":name(row.point)~" "~name(row.join)~" "~proofName(p.left)~" ")~bind~" "~(row.swapped?"true ":"false ")~
 						SourceCertificates.q(row.stop)~" "~SourceCertificates.q(row.fork)~" "~SourceCertificates.q(row.result)~
 						" (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)"~
-						" (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
+						(p.left==uint.max?"":" (fun _ _ _ => rfl)")~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
 					break;
 				}
 				case BindingRule.distributionKernelNoEmission:

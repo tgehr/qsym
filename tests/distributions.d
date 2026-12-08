@@ -15,10 +15,10 @@ private Case[] cases(){
 	// Quicksort with a pivot drawn uniformly: the comparisons of its two calls.
 	enum quicksort="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
 	enum quicksortZero="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
-	string binaryTree(string stop,string fork,bool swap=false,string input="n",string returned="n"){
-		auto base="scaleD("~stop~",δ(n))";
-		auto children="scaleD("~fork~",bindD(k("~input~"),λ(l:ℕ).bindD(k(n),λ(r:ℕ).δ("~returned~"))))";
-		return "(μ₀(k:ℕ→Distribution(ℕ)).λ(n:ℕ).addD("~(swap?children~","~base:base~","~children)~"))(7)";
+	string binaryTree(string stop,string fork,bool swap=false,string input="n",string returned="n",string valueType="ℕ",string leaf="n"){
+		auto base="scaleD("~stop~",δ("~leaf~"))";
+		auto children="scaleD("~fork~",bindD(k("~input~"),λ(l:"~valueType~").bindD(k(n),λ(r:"~valueType~").δ("~returned~"))))";
+		return "(μ₀(k:ℕ→Distribution("~valueType~")).λ(n:ℕ).addD("~(swap?children~","~base:base~","~children)~"))(7)";
 	}
 	string scaledSteps(string rate,string k="k",string seed="δ((3:ℝ))"){
 		return "(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then "~seed~" else scaleD("~rate~",f(n sub 1)))("~k~")";
@@ -6453,7 +6453,12 @@ private Case[] cases(){
 	Case("BinaryTreeCritical",binaryTree("1/2","1/2",true),"Distribution(ℕ)","δ(7)"),
 	Case("BinaryTreeSubcritical",binaryTree("3/4","1/4"),"Distribution(ℕ)","δ(7)"),
 	Case("BinaryTreeMoving",binaryTree("1/4","3/4",false,"n+1"),"Distribution(ℕ)"),
-	Case("BinaryTreeReadsDraw",binaryTree("1/4","3/4",false,"n","l"),"Distribution(ℕ)"),
+	Case("BinaryTreeReadsDraw",binaryTree("1/4","3/4",false,"n","l"),"Distribution(ℕ)","Λ(x:ℕ). 1/3·δ(7)[x]"),
+	Case("BinaryTreeReadsRight",binaryTree("1/4","3/4",true,"n","r"),"Distribution(ℕ)","Λ(x:ℕ). 1/3·δ(7)[x]"),
+	Case("BinaryTreeMean",binaryTree("1/4","3/4",false,"n","(l+r)/2","ℝ","(1:ℝ)"),"Distribution(ℝ)","Λ(x:ℝ). 1/3·δ(1)[x]"),
+	Case("BinaryTreeGuarded",binaryTree("1/4","3/4",false,"n","if l=r then r else undefined(ℝ)","ℝ","(1:ℝ)"),"Distribution(ℝ)","Λ(x:ℝ). 1/3·δ(1)[x]"),
+	Case("BinaryTreeDrifts",binaryTree("1/4","3/4",false,"n","l+r","ℝ","(1:ℝ)"),"Distribution(ℝ)"),
+	Case("BinaryTreeMissing",binaryTree("1/4","3/4",false,"n","1/(l-r)","ℝ","(1:ℝ)"),"Distribution(ℝ)"),
 	Case("BinaryTreeUnequalReturns",binaryTree("1/4","3/4",false,"n","n+1"),"Distribution(ℕ)"),
 	Case("BinaryTreeUnnormalized",binaryTree("1/3","3/4"),"Distribution(ℕ)"),
 	Case("ComposedCoinRetry","(μ(f:Unit→Distribution(ℝ)).λ(u:Unit).bindD(addD(scaleD(1/2,δ(false)),scaleD(1/2,δ(true))),λ(b:𝔹).if b then δ((7:ℝ)) else f(())))(())","Distribution(ℝ)","δ((7:ℝ))"),
@@ -8563,8 +8568,11 @@ private void run(string directory){
 			enforce(certificate.indexOf("GraphFibre.oddPower_")<0,c.name);
 		if(c.name.indexOf("SquareGraph")==0&&c.name!="SquareGraphMassMissing") enforce(certificate.indexOf("Distribution.GraphFibre.square_")>=0,c.name~": "~text);
 		if(c.name.indexOf("BinaryTree")==0){
-			bool solved=c.name=="BinaryTreeSupercritical"||c.name=="BinaryTreeCritical"||c.name=="BinaryTreeSubcritical";
-			enforce((certificate.indexOf("Distribution.Atomic.reduce_binary ")>=0)==solved,c.name~" extinction proof");
+			bool constant=c.name=="BinaryTreeSupercritical"||c.name=="BinaryTreeCritical"||c.name=="BinaryTreeSubcritical";
+			bool combined=c.name=="BinaryTreeReadsDraw"||c.name=="BinaryTreeReadsRight"||c.name=="BinaryTreeMean"||c.name=="BinaryTreeGuarded";
+			bool solved=constant||combined;
+			enforce((certificate.indexOf("Distribution.Atomic.reduce_binary ")>=0)==constant,c.name~" extinction proof");
+			enforce((certificate.indexOf("Distribution.Atomic.reduce_binary_with ")>=0)==combined,c.name~" return invariant");
 			enforce((text.indexOf("μ")<0)==solved,c.name~" residual kernel");
 		}
 		// A weight that is missing at its atom is now a missing coefficient
