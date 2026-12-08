@@ -92,6 +92,7 @@ import QSym.BindingEval
 import QSym.BindingDistributionMass
 import QSym.DistributionRecursion
 import QSym.DistributionRecursiveInspection
+import QSym.DistributionInspectionWorlds
 import QSym.DistributionRankedInspection
 import QSym.DistributionLoopInspection
 import QSym.DistributionAtomicAffine
