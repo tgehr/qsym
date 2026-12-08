@@ -10,7 +10,7 @@ open scoped ENNReal
 
 def AbsorptionRow.agreesWith : AbsorptionRow n α → Option α → Prop
   | .stop a, common => some a = common
-  | .fork .., _ => True
+  | .fork .., _ | .reject, _ => True
 
 def absorptionSingletonCheck (rows : Fin n → AbsorptionRow n α) (start : Fin n)
     (v w : Fin n → ℚ) (c : ℚ) (stalled : Fin n → Bool) : Bool :=
@@ -32,11 +32,12 @@ private theorem single_weights (rows : Fin n → AbsorptionRow n α) (out : Opti
   | zero => simp [rowModel, u, Absorption.approx]
   | succ d ih =>
     have step : u (d+1) i = ((rows i).immediate 1 : ℝ) + match rows i with
-        | .stop _ => 0
+        | .stop _ | .reject => 0
         | .fork p q l r => (p:ℝ)*u d l + (q:ℝ)*u d r :=
       congrArg₂ HAdd.hAdd rfl (AbsorptionRow.rowStep rows i _)
     rw [step, rowModel]
     cases hr : rows i with
+    | reject => simp [AbsorptionRow.model, AbsorptionRow.immediate]
     | stop a =>
       have h := agree i
       rw [hr] at h

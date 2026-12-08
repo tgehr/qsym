@@ -6,11 +6,11 @@ namespace AbsorptionRow
 
 def output : AbsorptionRow n α → Option α
   | .stop a => some a
-  | .fork .. => none
+  | .fork .. | .reject => none
 
 /-- Both children are visited, including a child whose coefficient is zero. -/
 def edge : AbsorptionRow n α → Fin n → Prop
-  | .stop _, _ => False
+  | .stop _, _ | .reject, _ => False
   | .fork _ _ l r, j => j = l ∨ j = r
 
 instance (r : AbsorptionRow n α) (j : Fin n) : Decidable (r.edge j) := by
@@ -27,7 +27,7 @@ private theorem visit_predecessor (rows : Fin n → AbsorptionRow n α) {i j : F
     (edge : (rows i).edge j) {d : ℕ} {a : α} (h : a ∈ (rowModel rows d j).2) :
     a ∈ (rowModel rows (d+1) i).2 := by
   cases hr : rows i with
-  | stop => simp [hr, AbsorptionRow.edge] at edge
+  | stop | reject => simp [hr, AbsorptionRow.edge] at edge
   | fork p q l r =>
     change a ∈ ((rows i).model (rowModel rows d)).2
     rw [hr]
@@ -52,6 +52,7 @@ theorem absorption_visits (rows : Fin n → AbsorptionRow n α) (start : Fin n)
       | zero => exact False.elim visit
       | succ d ih =>
         cases hr : rows i with
+        | reject => simp [rowModel, hr, AbsorptionRow.model] at visit
         | stop x =>
           have eq : a = x := by simpa [rowModel, hr, AbsorptionRow.model] using visit
           exact ⟨i, by simp [hr, AbsorptionRow.output, eq]⟩
@@ -73,6 +74,6 @@ theorem absorption_visits (rows : Fin n → AbsorptionRow n α) (start : Fin n)
     | stop x =>
       have eq : x = a := by simpa [hr, AbsorptionRow.output] using terminal
       simp [rowModel, hr, AbsorptionRow.model, eq]
-    | fork => simp [hr, AbsorptionRow.output] at terminal
+    | fork | reject => simp [hr, AbsorptionRow.output] at terminal
 
 end QSym.Distribution.Atomic
