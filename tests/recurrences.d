@@ -145,6 +145,7 @@ private Case[] cases(){
 		Case("RationalLinearCallFirst","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1/2)+1/(n*n)","λ(n:ℕ). (1/2)^n·(1+(∑(x:ℕ). [x<n]·(((x+1)^2)⁻¹·2^(x+1))))"),
 		Case("RationalLinearForcingFirst","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 3 else n/(n+5)+(2/3)*f(n sub 1)","λ(n:ℕ). (2/3)^n·(3+(∑(x:ℕ). [x<n]·((x+1)·(x+6)⁻¹·(3/2)^(x+1))))"),
 		Case("RationalLinearParameter","λ(c:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then c else 2*f(n sub 1)+c/n","λ(c:ℚ). λ(n:ℕ). 2^n·(c+(∑(x:ℕ). [x<n]·(c·(x+1)⁻¹·(1/2)^(x+1))))"),
+		Case("RationalLinearTriangular","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). 1/2·(n+2)·(n+1)·(∑(x:ℕ). [x<n]·(2·(x+2)⁻¹·(x+3)⁻¹·(x+1)))"),
 		// A step that reads the call through several products, with casts of
 		// natural sums in their scales: the scales collected.
 		Case("RealLinearCollected","μ(m:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else m(n sub 1)*((n:ℝ)/((n+1):ℝ)) + m(n sub 1)*(1/((n+1):ℝ)) + 1/((n+1):ℝ)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ))"),
@@ -153,6 +154,8 @@ private Case[] cases(){
 		// Rates read through several products, collected: a forcing whose sum
 		// stays open, and a rate that grows with the index.
 		Case("RealLinearCollectedHarmonic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)/n)*f(n sub 1)+1","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ)))+1)·(n+1)"),
+		// A product of several linear factors, which the open sum divides by.
+		Case("RealLinearTriangular","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1):ℝ)))·((n+2)·1/2·(n+1))",false),
 		Case("NaturalLinearCollected","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(n*f(n sub 1)+n*n)","λ(n:ℕ). floorN((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)^2·(x+3)⁻¹·(1/2·(x+1)+1/2)⁻¹))·(1/2)·(n+1)·(n+2)·tgamma(n+1))"),
 		Case("RationalLinearPartial","λ(x:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(x:ℚ). λ(n:ℕ). 2^n·(1+(guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1)))))"),
 		Case("RationalLinearAtThree","(μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n)(3)","16/3"),
@@ -535,6 +538,9 @@ private Case[] cases(){
 		Case("HistoryLinear","μ(f:ℕ→ℝ).λ(n:ℕ).n+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (n+2^n·((-n-1)·(1/2)^n+1):ℝ)"),
 		Case("HistoryParameter","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).c+∑(k:ℕ). [k<n]·(f(k))","λ(c:ℝ). λ(n:ℕ). c·2^n"),
 		Case("HistoryHalved","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (∑(k:ℕ). [k<n]·(f(k)))/2","λ(n:ℕ). [n=0]+[n≠0]·(1/2·(3/2)^(n sub 1))"),
+		// The comparisons of quicksort on average, whose sums up to the
+		// argument scale by (m+2)/m.
+		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1-1):ℝ)))·(((n sub 1)+2)·1/2·n)),2·n⁻¹)+n-1)",false),
 	];
 }
 private void run(string directory=""){

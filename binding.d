@@ -10872,7 +10872,17 @@ final class Bindings{
 			if(direct==uint.max||rationalSum) return BoundTerm.init;
 			opaque=true; form=arena.number(Number(1),sort);
 		}
-		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,expanded,true);
+		// A sum left open divides by P, which must be nowhere zero after the
+		// start: a product of several linear factors stays factored there, as
+		// the test of each factor is decided where that of the expanded
+		// polynomial is not.
+		Term factoredPolynomial(){
+			Term f; if(!scale.one) f=arena.number(scale,sort);
+			foreach(r;upper){ auto l=linear(r); f=f==Term.init?l:arena.mul(f,l,true); }
+			foreach(p;above){ auto e=expand(p); f=f==Term.init?e:arena.mul(f,e,true); }
+			return f==Term.init?arena.number(Number(1),sort):f;
+		}
+		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,opaque&&upper.length>1?factoredPolynomial():expanded,true);
 		if(!ratio.one&&(forcingTerm==Term.init||opaque)) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
 		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
 		sortRange!"a>b"(lower);
