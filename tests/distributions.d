@@ -24,6 +24,12 @@ private Case[] cases(){
 		return "(μ₀(k:ℝ→Distribution("~output~")).λ(x:ℝ).if x=0 then δ("~low~") else if x="~finish~
 			" then δ("~high~") else addD(scaleD("~p~",k(x+1)),scaleD("~q~",k(x-1))))("~start~")";
 	}
+	string phasedWalk(string rate="",bool reject=false){
+		auto step=rate.length?"scaleD("~rate~",k(1))":"k(1)";
+		auto lose=reject?"zeroD(ℝ)":"δ((0:ℝ))",win=reject?"δ((7:ℝ))":"δ((1:ℝ))";
+		return "(μ₀(k:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then "~lose~" else if n=3 then "~win~
+			" else if n=4 then "~step~" else if n=1 then addD(scaleD(1/2,k(0)),scaleD(1/2,k(2))) else addD(scaleD(1/2,k(3)),scaleD(1/2,k(4))))(1)";
+	}
 	string observedWalk(bool twoOutputs){
 		auto terminal=twoOutputs?"δ((3:ℝ))":"δ((7:ℝ))";
 		auto rest=twoOutputs?"if n=4 then δ((4:ℝ)) else if n=2 then addD(scaleD(1/2,k(1)),scaleD(1/2,k(5))) else addD(scaleD(1/2,k(3)),scaleD(1/2,k(4)))":
@@ -6483,6 +6489,9 @@ private Case[] cases(){
 	Case("AbsorptionTest","λ(t:ℝ→ℝ).massD(weightD(λ(x:ℝ).t(x),"~finiteWalk("1/2","1/2")~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(0)·(2/3)+t(1)·(1/3)"),
 	Case("AbsorptionUndefinedZero","massD(weightD(λ(x:ℝ).1/(x-1),"~finiteWalk("0","1/4")~"))","ℝ","undefined(ℝ)"),
 	Case("AbsorptionOffSupport","massD(weightD(λ(x:ℝ).1/(x-2),"~finiteWalk("1/2","1/2")~"))","ℝ","-2/3"),
+	Case("PhasedWalkHit","massD(weightD(λ(x:ℝ).[x=1],"~phasedWalk()~"))","ℝ","1/3"),
+	Case("PhasedWalkKilled","massD("~phasedWalk("1/2")~")","ℝ","6/7"),
+	Case("PhasedWalkPoint",phasedWalk("1/2",true),"Distribution(ℝ)","Λ(x:ℝ). 2/7·δ(7)[x]"),
 	Case("ObservedWalkPoint",observedWalk(false),"Distribution(ℝ)","Λ(x:ℝ). 1/3·δ(7)[x]"),
 	Case("ObservedWalkMass","massD("~observedWalk(true)~")","ℝ","1/3"),
 	Case("ObservedWalkUpper","massD(weightD(λ(x:ℝ).[x=3],"~observedWalk(true)~"))","ℝ","1/6"),
@@ -8636,6 +8645,8 @@ private void run(string directory){
 		if(c.name=="CubicPartialSource"||c.name=="CubicCriticalSource"||c.name=="QuarticGraph")
 			enforce(certificate.indexOf("GraphFibre.oddPower_")<0,c.name);
 		if(c.name.indexOf("SquareGraph")==0&&c.name!="SquareGraphMassMissing") enforce(certificate.indexOf("Distribution.GraphFibre.square_")>=0,c.name~": "~text);
+		if(c.name.indexOf("PhasedWalk")==0)
+			enforce(certificate.indexOf(".advance")>=0&&certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
 		if(c.name.indexOf("ObservedWalk")==0){
 			enforce(certificate.indexOf(".reject")>=0,c.name);
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);

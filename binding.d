@@ -60,6 +60,7 @@ private struct AbsorptionState {
 	uint input,trial,normal,proof=uint.max;
 	uint atom=uint.max,rewardArg=uint.max,rewardTrial=uint.max,rewardValue=uint.max,rewardProof=uint.max;
 	uint[2] next,weight,argument;
+	uint transfers;
 }
 
 private struct AbsorptionProof {
@@ -16785,23 +16786,27 @@ final class Bindings{
 			// A bare distribution is reducible here only if its flat
 			// iteration is forced to stay missing on a reachable cycle.
 			if(whole){
-				uint fuel=128; bool fork;
+				uint fuel=128; bool hasTransfer;
+				bool jump(uint id){
+					auto step=nodes[id];
+					if(step.op==BoundOp.distributionScale) step=nodes[step.b];
+					if(step.op!=BoundOp.apply) return false;
+					auto target=nodes[step.a];
+					return target.op==BoundOp.variable&&target.data==1;
+				}
 				bool shaped(uint id){
 					if(!fuel) return false;
 					--fuel;
 					auto r=nodes[id];
 					if(r.op==BoundOp.conditional) return shaped(r.b)&&shaped(r.c);
 					if(r.op==BoundOp.distributionDirac||r.op==BoundOp.distributionZero) return true;
-					if(r.op!=BoundOp.distributionAdd) return false;
-					foreach(child;[r.a,r.b]){
-						auto edge=nodes[child];
-						if(edge.op!=BoundOp.distributionScale||nodes[edge.b].op!=BoundOp.apply) return false;
-						auto callee=nodes[nodes[edge.b].a];
-						if(callee.op!=BoundOp.variable||callee.data!=1) return false;
-					}
-					fork=true; return true;
+					if(r.op==BoundOp.distributionAdd){
+						foreach(child;[r.a,r.b])
+							if(nodes[child].op!=BoundOp.distributionScale||!jump(child)) return false;
+					}else if(!jump(id)) return false;
+					hasTransfer=true; return true;
 				}
-				if(!shaped(node(fn).a)||!fork) return miss;
+				if(!shaped(node(fn).a)||!hasTransfer) return miss;
 			}
 			AbsorptionState[] states;
 			AbsorptionRow[] rows;
@@ -16854,20 +16859,27 @@ final class Bindings{
 						if(state.rewardValue!=uint.max&&absorptionNumber(state.rewardValue,reward)&&reward>=Rational(0)) systemRow.emission=reward;
 						else symbolic=true;
 					}
-				}else if(row.op==BoundOp.distributionAdd){
-					foreach(j,side;[row.a,row.b]){
-						auto scaled=nodes[side]; Rational weight;
-						if(scaled.op!=BoundOp.distributionScale||!absorptionNumber(scaled.a,weight)||weight<Rational(0)) return miss;
-						auto jump=nodes[scaled.b];
+				}else if(row.op!=BoundOp.distributionZero){
+					bool fork=row.op==BoundOp.distributionAdd;
+					auto sides=fork?[row.a,row.b]:[nodes[state.normal].a];
+					state.transfers=cast(uint)sides.length;
+					foreach(j,side;sides){
+						auto transfer=nodes[side],jump=transfer;
+						Rational weight=Rational(1); uint rate=uint.max;
+						if(transfer.op==BoundOp.distributionScale){
+							rate=transfer.a;
+							if(!absorptionNumber(rate,weight)||weight<Rational(0)) return miss;
+							jump=nodes[transfer.b];
+						}else if(fork) return miss;
 						if(jump.op!=BoundOp.apply||nodes[jump.a].op!=BoundOp.variable||nodes[jump.a].data!=0) return miss;
 						state.next[j]=index(jump.b);
 						if(state.next[j]==uint.max) return miss;
 						state.argument[j]=jump.b;
-						state.weight[j]=scaled.a;
+						state.weight[j]=rate;
 						systemRow.successors~=state.next[j];
 						systemRow.weights~=weight;
 					}
-				}else if(row.op!=BoundOp.distributionZero) return miss;
+				}
 				states[i]=state;
 				rows~=systemRow;
 			}
@@ -36996,11 +37008,18 @@ final class Bindings{
 						}else if(nodes[nodes[st.normal].a].op==BoundOp.distributionZero){
 							rows~=".reject"; shape="rfl";
 						}else{
-							rows~="(.fork "~data(st.weight[0])~" "~data(st.weight[1])~" "~to!string(st.next[0])~" "~to!string(st.next[1])~")";
 							string edge(size_t b){
-								return "(congrArg₂ Distribution.scaleValue "~present(st.weight[b])~" (congrArg (fun a => a.bind k) "~present(st.argument[b])~"))";
+								auto callProof="(congrArg (fun a => a.bind k) "~present(st.argument[b])~")";
+								return st.weight[b]==uint.max?callProof:"(congrArg₂ Distribution.scaleValue "~present(st.weight[b])~" "~callProof~")";
 							}
-							shape="(congrArg₂ Distribution.addValue "~edge(0)~" "~edge(1)~")";
+							if(st.transfers==1){
+								auto rate=st.weight[0]==uint.max?"none":"(some "~data(st.weight[0])~")";
+								rows~="(.advance "~rate~" "~to!string(st.next[0])~")";
+								shape=edge(0);
+							}else{
+								rows~="(.fork "~data(st.weight[0])~" "~data(st.weight[1])~" "~to!string(st.next[0])~" "~to!string(st.next[1])~")";
+								shape="(congrArg₂ Distribution.addValue "~edge(0)~" "~edge(1)~")";
+							}
 						}
 						if(weighted&&!symbolic){
 							if(st.atom!=uint.max){
