@@ -1,4 +1,5 @@
 module qsym.binding;
+import qsym.syntax_stack : bindingDepthLimit;
 import qsym.ir;
 import qsym.algebra_proof:totalScalarParameter,scalarDefinedStep;
 import qsym.integration:IntegralBounds,integralBounds,integralCutPoints,integralAffine,removeIntegralNullGuards;
@@ -626,7 +627,7 @@ final class Bindings{
 		check(s); auto ty=typeId(t),key=ContextKey(ty,s.index);
 		auto id=contextIds.get(key,uint.max);
 		if(id!=uint.max) return Scope(this,id);
-		enforce(contexts[s.index].length<128,"binding depth limit exceeded");
+		enforce(contexts[s.index].length<bindingDepthLimit(),"binding depth limit exceeded");
 		id=cast(uint)contexts.length; contexts~=Context(ty,s.index,contexts[s.index].length+1);
 		contextIds.set(key,id); return Scope(this,id);
 	}

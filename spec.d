@@ -1,4 +1,5 @@
 module qsym.spec;
+import qsym.syntax_stack : syntaxDepthLimit, onSyntaxStack;
 import qsym.ir:Sort,sortName;
 import qsym.builtins;
 import qsym.table:Table;
@@ -105,7 +106,7 @@ struct Parser{
 	}
 
 	private Pattern primary(uint depth){
-		enforce(depth<128,"rule pattern nesting limit exceeded");
+		enforce(depth<syntaxDepthLimit(),"rule pattern nesting limit exceeded");
 		auto lookahead=lexer;
 		if((token.text=="Λ"||token.text=="∫")&&lookahead.next().text!="("){
 			auto distribution=token.text=="Λ"; next(); auto name=ident();
@@ -232,7 +233,7 @@ struct Parser{
 		return p;
 	}
 	private Pattern factor(uint depth){
-		enforce(depth<128,"rule pattern nesting limit exceeded");
+		enforce(depth<syntaxDepthLimit(),"rule pattern nesting limit exceeded");
 		if(take("+")) return factor(depth+1);
 		if(take("-")){
 			// A signed payload must remain available to real()/complex(), including long.min.
@@ -357,7 +358,7 @@ struct Parser{
 		return parameters;
 	}
 	private TypePattern typeAtom(uint depth){
-		enforce(depth<128,"type nesting limit exceeded"); TypePattern t;
+		enforce(depth<syntaxDepthLimit(),"type nesting limit exceeded"); TypePattern t;
 		if(take("Π")||take("Pi")){
 			expect("("); auto name=ident(); expect(":"); auto input=typeExpression(depth+1); expect(")"); expect(".");
 			t=new TypePattern("pi",[input,typeExpression(depth+1)]); t.binder=name; return t;
@@ -398,7 +399,18 @@ struct Parser{
 	}
 	Pattern parseRawExpression(){
 		typeArrows=true; lexer=Lexer(source); next(); auto p=expression();
-		take(";"); enforce(token.kind==TokenKind.end,"unexpected token: "~token.text); return p;
+		take(";"); enforce(token.kind==TokenKind.end,"unexpected token: "~token.text);
+		if(onSyntaxStack()){
+			// Infix and postfix chains build tree depth without nesting parser calls.
+			struct Frame{ Pattern node; uint depth; }
+			Frame[] work=[Frame(p,1)];
+			while(work.length){
+				auto item=work[$-1]; work.length--;
+				enforce(item.depth<=syntaxDepthLimit(),"expression nesting limit exceeded");
+				foreach(child;item.node.args) work~=Frame(child,item.depth+1);
+			}
+		}
+		return p;
 	}
 
 	// Clients which rebind additive branches separately need the parser's
@@ -463,7 +475,7 @@ struct Parser{
 
 Pattern elaborate(Pattern p,ref Parameter[] parameters){
 	void variables(Pattern q,uint depth=0){
-		enforce(depth<128,"expression nesting limit exceeded");
+		enforce(depth<syntaxDepthLimit(),"expression nesting limit exceeded");
 		if(!q.args.length&&q.name!="#"&&!isConstructor(q.name)){
 			foreach(v;parameters) if(v.name==q.name) return;
 			parameters~=Parameter(q.name,Sort.real_);
@@ -567,7 +579,7 @@ private Sort literalSort(string name){
 }
 private bool literalName(string name){ return ["nat","int","rat","real","complex"].canFind(name); }
 private uint possible(Pattern p,Parameter[] parameters,uint depth=0){
-	enforce(depth<128,"rule pattern nesting limit exceeded");
+	enforce(depth<syntaxDepthLimit(),"rule pattern nesting limit exceeded");
 	if(p.name=="$times") p.name="$mul";
 	foreach(v;parameters) if(p.name==v.name){
 		enforce(!p.args.length,"metavariables cannot be applied");

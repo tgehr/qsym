@@ -356,6 +356,18 @@ unittest{
 	string deep="(μ(f:ℕ→ℝ).λ(k:ℕ).f(k+1))(0)";
 	foreach(k;1..40) deep="["~to!string(k)~"≤n]·("~deep~")+[n≤"~to!string(k)~"]·"~to!string(k);
 	enforce(s.inspectType(a,"λ(n:ℕ). "~deep)=="ℕ→ℝ","nested sums");
+	// Generated sequencing can keep well over a hundred values in scope.
+	string continuation="δ((0:ℝ))";
+	foreach(i;0..150) continuation="bindD(δ((1:ℝ)),λ(v"~to!string(i)~":ℝ)."~continuation~")";
+	enforce(s.inspectType(a,continuation)=="Distribution(ℝ)","nested continuations");
+	string grouped="(1:ℝ)";
+	foreach(i;0..180) grouped="("~grouped~")";
+	auto groupedResult=s.run(a,grouped,[],Options(DensityMode.preserve,true));
+	enforce(s.format(a,groupedResult)=="1"&&s.exportCertificate(a,groupedResult).length,"grouped real");
+	foreach(i;0..400) grouped="("~grouped~")";
+	assertThrown(s.inspectType(a,grouped));
+	enforce(s.inspectType(a,"true")=="𝔹","recover after the nesting guard");
+
 	assertThrown(s.declare("f:ℕ→ℕ,f:ℝ→ℝ"));
 	assertThrown(s.declare("domain:ℕ→ℕ"));
 	s.declare("f:ℕ→ℕ,S:Set(ℝ)");

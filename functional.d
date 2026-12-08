@@ -1,4 +1,5 @@
 module qsym.functional;
+import qsym.syntax_stack : syntaxDepthLimit, needsSyntaxStack, onSyntaxStack, withSyntaxStack;
 import qsym.ir;
 import qsym.binding;
 import qsym.distribution_syntax:distributionSyntax,distributionOutputAxis,distributionOccurs;
@@ -22,6 +23,7 @@ struct FunctionResult{
 	Result scalar;
 	Term scalarInput;
 	bool scalarOnly,lowered,domainQuery;
+	private bool deepSource;
 	string outputAxis;
 	@property bool exhausted(){ return reduction.exhausted||scalar.exhausted; }
 }
@@ -240,7 +242,7 @@ struct FunctionSyntax{
 			return b.conditional(predicate,yes,no);
 		}
 		BoundTerm build(Pattern p,Scope ctx,string[] locals,TypeId expected=TypeId.init,uint depth=0,bool limitBody=false) @safe{
-			enforce(depth<128,"function expression nesting limit exceeded");
+			enforce(depth<syntaxDepthLimit(),"function expression nesting limit exceeded");
 			BoundTerm finish(BoundTerm t){ return coerce(t,expected); }
 			TypeId[] localTypes; foreach(i;0..locals.length) localTypes~=b.type(b.variable(ctx,cast(uint)i));
 			if(p.name=="$type") return finish(b.typeValue(ctx,type(p.annotation,locals,null,localTypes)));
@@ -526,11 +528,18 @@ struct FunctionSyntax{
 		Term[] result; foreach(f;facts) result~=f.term; return result;
 	}
 	string inspectType(Arena a,string source){
+		if(!onSyntaxStack()&&needsSyntaxStack(source))
+			return withSyntaxStack(() => inspectType(a,source));
 		init(); auto raw=distributionSyntax(Parser(source).parseRawExpression());
 		if(!special(raw)) return typeName(scalarType(a.sort(scalar.parse(a,source))));
 		auto b=new Bindings(a,pool); return typeName(b.type(parseBound(a,b,raw)));
 	}
 	FunctionResult run(Arena a,string source,Term[] facts=[],Options options=Options.init,bool domainQuery=false){
+		if(!onSyntaxStack()&&needsSyntaxStack(source)){
+			auto result=withSyntaxStack(() => run(a,source,facts,options,domainQuery));
+			result.deepSource=true;
+			return result;
+		}
 		init(); auto parsed=Parser(source).parseRawExpression(); FunctionResult result; result.outputAxis=distributionOutputAxis(parsed);
 		auto raw=distributionSyntax(parsed); result.domainQuery=domainQuery;
 		if(!special(raw)){
@@ -551,6 +560,7 @@ struct FunctionSyntax{
 		return result;
 	}
 	string format(Arena a,FunctionResult result){
+		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => format(a,result));
 		if(result.scalarOnly||result.lowered) return scalar.format(a,result.scalar.output);
 		auto b=result.bindings;
 		Table!(string,bool) free;
@@ -586,7 +596,7 @@ struct FunctionSyntax{
 			return s[i++]=='/'&&digits()&&i==s.length;
 		}
 		string render(BoundTerm t,string[] locals,uint depth=0,TypeId expected=TypeId.init) @safe{
-			enforce(depth<256,"function formatting depth exceeded");
+			enforce(depth<(onSyntaxStack()?512:256),"function formatting depth exceeded");
 			auto n=b.node(t);
 			string child(uint id){ return render(b.at(id),locals,depth+1); }
 			string axisHint(uint id) @safe {
@@ -995,6 +1005,11 @@ struct FunctionSyntax{
 		return code~"end QSym.FunctionCertificate\n";
 	}
 	string exportCertificate(Arena a,FunctionResult result,FunctionAssumption[] facts=[]){
+		if(!onSyntaxStack()){
+			bool deep=result.deepSource;
+			foreach(f;facts) deep|=f.origin.deepSource;
+			if(deep) return withSyntaxStack(() => exportCertificate(a,result,facts));
+		}
 		auto code=exportResult(a,result); bool expanded;
 		foreach(f;facts) expanded|=!f.origin.scalarOnly;
 		if(!expanded||!result.scalarOnly&&!result.lowered) return code;
