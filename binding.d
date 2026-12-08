@@ -2205,6 +2205,34 @@ final class Bindings{
 		if(d.kind!=TypeKind.distribution||!pool.scalarSort(d.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer) return false;
 		return !drawShaped(f.a,1)&&pickShaped(f.a,1,0,[]);
 	}
+	// A recursive distribution may be sampled or composed. Its approximation
+	// must not select a branch, weight, or argument to a recursive call.
+	// Source distributions independent of the recursion may have any chart.
+	private bool kernelRows(uint id,uint index,bool functionCall){
+		auto term=at(id),n=node(term);
+		if(!depends(term,index)) return true;
+		bool row(uint child){ return kernelRows(child,index,functionCall); }
+		bool free(uint child){ return !depends(at(child),index); }
+		switch(n.op){
+			case BoundOp.variable:return !functionCall&&n.data==index;
+			case BoundOp.apply:{
+				if(!free(n.b)) return false;
+				auto fn=nodes[n.a];
+				if(fn.op==BoundOp.variable) return functionCall&&fn.data==index;
+				if(fn.op==BoundOp.lambda) return kernelRows(fn.a,index+1,functionCall);
+				// Nested loops can call their enclosing loop in the exit branch.
+				if(fn.op==BoundOp.fixed) return kernelRows(nodes[fn.a].a,index+2,functionCall);
+				if(fn.op==BoundOp.distributionKernel) return kernelRows(nodes[nodes[fn.a].a].a,index+2,functionCall);
+				return false;
+			}
+			case BoundOp.conditional:return free(n.a)&&row(n.b)&&row(n.c);
+			case BoundOp.guard,BoundOp.sequence,BoundOp.distributionScale,BoundOp.distributionWeight:return free(n.a)&&row(n.b);
+			case BoundOp.distributionAdd:return row(n.a)&&row(n.b);
+			case BoundOp.distributionBind:
+				return row(n.a)&&(free(n.b)||nodes[n.b].op==BoundOp.lambda&&kernelRows(nodes[n.b].a,index+1,functionCall));
+			default:return false;
+		}
+	}
 	/// A source-level continuity capability, relative to one recursion variable.
 	enum Continuity:ubyte { constant, continuous, unsupported }
 	Continuity continuity(BoundTerm t,uint recursiveIndex=1){
@@ -2787,10 +2815,12 @@ final class Bindings{
 			}
 			return seen[id]=complete;
 		}
-		return returns(n.a)?flatFixed(at(n.a)):distributionFixed(fn);
+		if(returns(n.a)) return flatFixed(at(n.a));
+		if(!supportedFixedRow(n.a)&&nodes[n.a].op==BoundOp.distributionBind&&kernelRows(n.a,0,false))
+			return flatFixed(at(n.a));
+		return distributionFixed(fn);
 	}
-	BoundTerm distributionFixed(BoundTerm fn){
-		auto n=node(fn);
+	private bool supportedFixedRow(uint id){
 		bool[uint] visits;
 		bool supported(uint id){
 			if(auto known=id in visits) return *known;
@@ -2803,7 +2833,11 @@ final class Bindings{
 			}
 			return visits[id]=ok;
 		}
-		enforce(n.op==BoundOp.lambda&&supported(n.a),
+		return supported(id);
+	}
+	BoundTerm distributionFixed(BoundTerm fn){
+		auto n=node(fn);
+		enforce(n.op==BoundOp.lambda&&supportedFixedRow(n.a),
 			"a distribution fixed point requires an atomic retry, positive natural shift, or involution on each parameter branch");
 		return distribution(context(fn),BoundOp.distributionFixed,[fn]);
 	}
@@ -4354,7 +4388,9 @@ final class Bindings{
 				(guard_?"(Binding.guardValue "~pred~")":"(fun z => "~pred~".bind (fun _ => z))")~" "~left~"))";
 			return guard_?guard(test,a):sequence(test,a);
 		}
-		auto first=initial(term.id),recursive=distributionFixed(lambda(term));
+		auto first=initial(term.id);
+		auto fn=lambda(term);
+		auto recursive=kernelRows(term.id,0,false)?distribution(state,BoundOp.distributionFixed,[fn]):distributionFixed(fn);
 		if(exporting) proof="("~ns~"choice "~step(term.id)~")";
 		return conditional(defined(first),first,recursive);
 	}
@@ -4365,13 +4401,13 @@ final class Bindings{
 		bool dataType(TypeId t){
 			auto shape=pool.view(t);
 			if(shape.kind<=TypeKind.complex||shape.kind==TypeKind.distribution) return true;
-			if(shape.kind!=TypeKind.tuple&&shape.kind!=TypeKind.vector) return false;
+			if(shape.kind!=TypeKind.tuple&&shape.kind!=TypeKind.vector&&shape.kind!=TypeKind.function_) return false;
 			if(shape.kind==TypeKind.vector&&(!shape.dimension.constant||!shape.length||shape.length>256)) return false;
 			foreach(field;shape.fields) if(!dataType(field)) return false;
 			return true;
 		}
 		enforce(dataType(v.fields[0])&&dataType(v.fields[1]),
-			"fixed points require first-order data arguments and results");
+			"unsupported fixed-point argument or result type");
 		// A recursion that consults a call where its unfolding is not
 		// continuous, as in the kernel of a composition, has at each argument
 		// the value on which its approximants settle. One whose results are
@@ -4381,8 +4417,6 @@ final class Bindings{
 		// its calls are, also where the kernels of its compositions call it:
 		// its approximations keep their values, and normalization reads its
 		// masses as a recursion on masses.
-		if(!programBody(body)&&pool.view(v.fields[1]).kind==TypeKind.distribution&&(diracShaped(n.a,1)||drawShaped(n.a,1)))
-			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		// So is one on the naturals whose rows draw naturals below its argument
 		// and call it there, or below its argument otherwise: its unfolding
 		// reads it only below its argument, so that its approximations settle
@@ -4396,6 +4430,16 @@ final class Bindings{
 		// reads it through the recursion on those sums.
 		if(v.fields[0]==scalarType(Sort.natural)&&prefixSum(n.a)!=uint.max)
 			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
+		if(!programBody(body)&&pool.view(v.fields[1]).kind==TypeKind.distribution){
+			auto row=nodes[n.a];
+			bool draws=diracShaped(n.a,1)||drawShaped(n.a,1);
+			// Drawing a coin before a tail call must have the same zero-seeded
+			// interpretation as the sum of weighted alternatives it simplifies to.
+			bool sample=row.op==BoundOp.distributionBind&&!depends(at(row.a),1);
+			if(selectKernel&&(sample||!draws)&&kernelRows(n.a,1,true))
+				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
+			if(draws) return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
+		}
 		enforce(continuity(at(n.a))!=Continuity.unsupported,"recursive dependency crosses an operation without a continuity certificate");
 		checkProgram(at(n.a));
 		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
@@ -15713,7 +15757,13 @@ final class Bindings{
 			ClassifiedRetry classes; bool projected=!ordinary&&observing&&branchingCalls(fn,classes);
 			BoundTerm target; uint proof; SharedScale common; bool emitting=false;
 			// Distribute a shared scale first, so every observer sees an ordinary row.
-			if(!ordinary&&(sharedScaleCalls(fn,common)||(emitting=sharedAffine(fn,common))==true)){
+			if(!ordinary&&!programBody(fn)){
+				auto reduced=visit(outer,depth+1);
+				if(reduced.output==outer.id) return miss;
+				target=distribution(context(term),BoundOp.distributionKernel,[at(reduced.output)]);
+				proof=emit(BindingRule.congr,term.id,target.id,reduced.proof);
+				projected=false;
+			}else if(!ordinary&&(sharedScaleCalls(fn,common)||(emitting=sharedAffine(fn,common))==true)){
 				target=inheritHint(outer,emitting?distributedAffine(fn,common):distributedKernel(fn,common));
 				enforce(node(target).op==BoundOp.distributionKernel,"a shared scale is admitted only with its distributed kernel");
 				proof=emit(emitting?BindingRule.distributionSharedAffine:BindingRule.distributionSharedScale,term.id,target.id);
@@ -24711,7 +24761,12 @@ final class Bindings{
 					result=Result(t.id,emit(BindingRule.refl,t.id,t.id));
 					active.set(t.id,false); memo.set(t.id,result); return result;
 				}else{
-					auto local=localKernelBody(fn); target=inheritHint(fn,lambda(localKernelResult(local)));
+					string witness;
+					if(!programBody(fn)||!pointwiseCalls(node(fn).a,witness)&&pool.view(type(fn)).fields[0]!=pool.primitive(TypeKind.unit))
+						return unsolved();
+					auto local=localKernelBody(fn);
+					try target=inheritHint(fn,lambda(localKernelResult(local)));
+					catch(Exception) return unsolved();
 					proof=emit(BindingRule.distributionKernelPointwise,t.id,target.id,uint.max,uint.max,local.id);
 				}
 				++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
