@@ -149,6 +149,58 @@ theorem finite_scaled_reflected (n : ℕ) (a c : Option ℝ) (f : ℕ → Option
   simp only [add_zero_value, finite_zero] at h
   exact h
 
+/-- A finite sum of the value in the reverse order weighed and the rest, the
+weight not reading the index: the values in the reverse order are the values
+below the bound as well. -/
+theorem finite_reversed (n : ℕ) (c : Option ℝ) (f d : ℕ → Option ℝ) (r : ℕ → Option ℕ)
+    (hr : ∀ k, k < n → r k = some (n - 1 - k)) :
+    finite (Finset.range n) (fun k => Value.add (Value.mul c ((r k).bind f)) (d k)) =
+      Value.mask (Functions.nonzeroZ.apply (Functions.castNZ.apply (some n)))
+        (Value.add (Value.mul c (finite (Finset.range n) f)) (finite (Finset.range n) d)) := by
+  classical
+  have hrb : ∀ i ∈ Finset.range n, (r i).bind f = f (n - 1 - i) := by
+    intro i hi; rw [hr i (Finset.mem_range.mp hi)]; rfl
+  cases n with
+  | zero => rw [mask_zero]; simp [finite, Value.mask]
+  | succ m =>
+    rw [mask_succ]
+    show _ = Value.add (Value.mul c (finite (Finset.range (m + 1)) f)) (finite (Finset.range (m + 1)) d)
+    have h0 : (0 : ℕ) ∈ Finset.range (m + 1) := by simp
+    have hmem : ∀ i ∈ Finset.range (m + 1), m + 1 - 1 - i ∈ Finset.range (m + 1) := by
+      intro i hi; have := Finset.mem_range.mp hi; exact Finset.mem_range.mpr (by omega)
+    cases c with
+    | none => rw [finite_none _ _ 0 h0 rfl]; rfl
+    | some c =>
+      by_cases hf : ∀ i ∈ Finset.range (m + 1), (f i).isSome
+      · by_cases hd : ∀ i ∈ Finset.range (m + 1), (d i).isSome
+        · rw [finite_defined _ f hf, finite_defined _ d hd,
+            finite_some _ _ (fun i => c * (f (m + 1 - 1 - i)).getD 0 + (d i).getD 0) (fun i hi => by
+              rw [hrb i hi, value_of_isSome (hf _ (hmem i hi)), value_of_isSome (hd i hi)]; rfl)]
+          show some _ = some (c * _ + _)
+          rw [Finset.sum_add_distrib, ← Finset.mul_sum,
+            Finset.sum_range_reflect (fun i => (f i).getD 0) (m + 1)]
+        · obtain ⟨i, hi, hdi⟩ := undefined_at _ d hd
+          rw [finite_none _ _ i hi (by show Value.add _ (d i) = none; rw [hdi]; cases Value.mul (some c) ((r i).bind f) <;> rfl),
+            finite_none _ d i hi hdi]
+          cases Value.mul (some c) (finite (Finset.range (m + 1)) f) <;> rfl
+      · obtain ⟨i, hi, hfi⟩ := undefined_at _ f hf
+        have hj : m + 1 - 1 - i ∈ Finset.range (m + 1) := hmem i hi
+        have hback : m + 1 - 1 - (m + 1 - 1 - i) = i := by have := Finset.mem_range.mp hi; omega
+        rw [finite_none _ _ (m + 1 - 1 - i) hj (by
+            show Value.add (Value.mul (some c) ((r (m + 1 - 1 - i)).bind f)) (d (m + 1 - 1 - i)) = none
+            rw [hrb _ hj, hback, hfi]; rfl),
+          finite_none _ f i hi hfi]
+        rfl
+
+/-- The same without a rest. -/
+theorem finite_scaled_reversed (n : ℕ) (c : Option ℝ) (f : ℕ → Option ℝ) (r : ℕ → Option ℕ)
+    (hr : ∀ k, k < n → r k = some (n - 1 - k)) :
+    finite (Finset.range n) (fun k => Value.mul c ((r k).bind f)) =
+      Value.mask (Functions.nonzeroZ.apply (Functions.castNZ.apply (some n))) (Value.mul c (finite (Finset.range n) f)) := by
+  have h := finite_reversed n c f (fun _ => some 0) r hr
+  simp only [add_zero_value, finite_zero] at h
+  exact h
+
 end QSym.Summation
 
 namespace QSym.Binding
@@ -421,6 +473,58 @@ theorem reflected_scaled_sum (B : Expr (.scalar .natural :: .scalar .natural :: 
   rw [weight_sum, weight_sum]
   rfl
 
+
+/-- A sum below the argument that reads the values in the reverse order alone,
+`f(n-1-k)`, at a weight `C`, plus a rest: the rows at the plain sum weighed by
+`C`. -/
+theorem reversed_sum (B : Expr (.scalar .natural :: .scalar .natural :: .arrow (.scalar .natural) (.scalar .real) :: Γ) (.scalar .real))
+    (C : Expr (.scalar .natural :: Γ) (.scalar .real))
+    (d : Expr (.scalar .natural :: .scalar .natural :: Γ) (.scalar .real))
+    (ξ : QSym.Env) (ρ : Env Γ) (one : QSym.Expr .natural) (hone : one.eval ξ = some 1)
+    (z : QSym.Expr .real) (hz : z.eval ξ = some 0)
+    (hB : ∀ f n k, B.eval ξ (Env.cons (some k) (Env.cons (some n) (Env.cons (some f) ρ))) =
+      (Expr.binary Value.add
+        (.binary Value.mul (C.rename (weightAtSummand (b := .scalar .real))) (callReversed one))
+        (d.rename (forcingAtSummand (b := .scalar .real)))).eval ξ (Env.cons (some k) (Env.cons (some n) (Env.cons (some f) ρ))))
+    (f : (Ty.arrow (.scalar .natural) (.scalar .real)).denote) (n : ℕ) :
+    (belowSum B).eval ξ (Env.cons (some n) (Env.cons (some f) ρ)) =
+      (branchRows z (.binary Value.add (.binary Value.mul (C.rename (weightAtSum (b := .scalar .real))) (.var .here)) (restSum d))).eval ξ
+        (Env.cons (Summation.rangeValue (some f) (some n)) (Env.cons (some n) ρ)) := by
+  rw [below_sum]
+  have h : (fun k => B.eval ξ (Env.cons (some k) (Env.cons (some n) (Env.cons (some f) ρ)))) =
+      fun k => Value.add (Value.mul (C.eval ξ (Env.cons (some n) ρ)) ((Functions.subN.apply (Functions.subN.apply (some n) (some 1)) (some k)).bind f))
+        (d.eval ξ (Env.cons (some k) (Env.cons (some n) ρ))) := by
+    funext k
+    refine (hB f n k).trans ?_
+    exact congrArg₂ Value.add (congrArg₂ Value.mul (weight_summand (b := .scalar .real) C ξ ρ f n k) (call_reversed one ξ hone ρ f n k))
+      (forcing_summand (b := .scalar .real) d ξ ρ f n k)
+  rw [h, Summation.finite_reversed n _ f _ _ (fun k hk => reflect_index n k hk), branch_rows z _ ξ hz]
+  show _ = Value.mask _ (Value.add (Value.mul ((C.rename (weightAtSum (b := .scalar .real))).eval ξ _) _) ((restSum d).eval ξ _))
+  rw [weight_sum, rest_sum]
+  rfl
+
+/-- The same without a rest. -/
+theorem reversed_scaled_sum (B : Expr (.scalar .natural :: .scalar .natural :: .arrow (.scalar .natural) (.scalar .real) :: Γ) (.scalar .real))
+    (C : Expr (.scalar .natural :: Γ) (.scalar .real))
+    (ξ : QSym.Env) (ρ : Env Γ) (one : QSym.Expr .natural) (hone : one.eval ξ = some 1)
+    (z : QSym.Expr .real) (hz : z.eval ξ = some 0)
+    (hB : ∀ f n k, B.eval ξ (Env.cons (some k) (Env.cons (some n) (Env.cons (some f) ρ))) =
+      (Expr.binary Value.mul (C.rename (weightAtSummand (b := .scalar .real))) (callReversed one)).eval ξ
+        (Env.cons (some k) (Env.cons (some n) (Env.cons (some f) ρ))))
+    (f : (Ty.arrow (.scalar .natural) (.scalar .real)).denote) (n : ℕ) :
+    (belowSum B).eval ξ (Env.cons (some n) (Env.cons (some f) ρ)) =
+      (branchRows z (.binary Value.mul (C.rename (weightAtSum (b := .scalar .real))) (.var .here))).eval ξ
+        (Env.cons (Summation.rangeValue (some f) (some n)) (Env.cons (some n) ρ)) := by
+  rw [below_sum]
+  have h : (fun k => B.eval ξ (Env.cons (some k) (Env.cons (some n) (Env.cons (some f) ρ)))) =
+      fun k => Value.mul (C.eval ξ (Env.cons (some n) ρ)) ((Functions.subN.apply (Functions.subN.apply (some n) (some 1)) (some k)).bind f) := by
+    funext k
+    refine (hB f n k).trans ?_
+    exact congrArg₂ Value.mul (weight_summand (b := .scalar .real) C ξ ρ f n k) (call_reversed one ξ hone ρ f n k)
+  rw [h, Summation.finite_scaled_reversed n _ f _ (fun k hk => reflect_index n k hk), branch_rows z _ ξ hz]
+  show _ = Value.mask _ (Value.mul ((C.rename (weightAtSum (b := .scalar .real))).eval ξ _) _)
+  rw [weight_sum]
+  rfl
 
 /-- Where the rows at the plain sum are zero at an empty range by themselves,
 as where the weights are literals, the branch on the argument is not needed. -/

@@ -55,7 +55,7 @@ int main(string[] args){
  foreach(c;[
   Ring("RealLogarithm","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1 else f(divN(n,2))+1","λ(n:ℕ). (logN(2,n)+1:ℝ)"),
   Ring("RealHalfToll","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (n:ℝ) else f(divN(n,2))+1/2","λ(n:ℕ). (divN(n,2^logN(2,n))+1/2·logN(2,n):ℝ)"),
-  Ring("RealLinearToll","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else 2*f(divN(n,2))+n","λ(n:ℕ). ∑(x:ℕ). [x<logN(2,n)]·((guard(defined(divN(n,2^x)),(divN(n,2^x):ℝ)))·2^x)"),
+  Ring("RealLinearToll","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else 2*f(divN(n,2))+n","λ(n:ℕ). ∑(x:ℕ). [x<logN(2,n)]·((2^x·divN(n,2^x):ℝ))"),
   Ring("IntegerAffine","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤1 then (1:ℤ) else 3*f(divN(n,2))-1","λ(n:ℕ). 3^logN(2,n)+floor(-1/2·3^logN(2,n)+1/2)"),
   Ring("RationalTernary","μ(f:ℕ→ℚ).λ(n:ℕ).if n<3 then (1:ℚ) else f(divN(n,3))/2+1","λ(n:ℕ). (1/2)^logN(3,n)-2·((1/2)^logN(3,n)-1)")]){
   auto owner=Session.open();FunctionSyntax s;

@@ -557,6 +557,13 @@ private Case[] cases(){
 		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (n·(1/2·n-1/2)+2^n·((n·(-1/2·n-1/2)-2)·(1/2)^n+2)+1:ℝ)"),
 		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (2·(1/2·3^n-1/2)+1:ℝ)",false),
 		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·([n≠0]·mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+1)"),
+		// The values read in the reverse order alone, f(n-1-k), are the values
+		// below the argument as well: the rows at the plain sum, weighed.
+		Case("HistoryReversedOnly","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). (2^n:ℝ)"),
+		Case("HistoryReversedBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). [n=0]+[n≠0]·2^(n sub 1)"),
+		Case("HistoryReversedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+1)",false),
+		Case("HistoryReversedRest","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·((1/(n:ℝ))·(f(n sub 1 sub k)+1))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])",false),
+		Case("HistoryReversedMass","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·((1/(n:ℝ))·f(n sub 1 sub k))","λ(n:ℕ). (1:ℝ)"),
 		// Quicksort as written, its pivot at k and the calls on both sides.
 		Case("HistoryWeightedQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·(mulR(2,[n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(((n sub 1)+2)·1/2·n)))·n⁻¹+n-1)",false),
 		// With the base cases n≤1, as quicksort is written, which its step gives

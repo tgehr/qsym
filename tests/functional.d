@@ -280,7 +280,11 @@ private Case[] cases(){
 		// A finite sum reads its terms only below its bound: guards that hold
 		// there are dropped, also on an operand of a term.
 		Case("RangeGuardProduct","λ(x:ℕ). ∑(k:ℕ). [k<x]·((x:ℝ)⁻¹·guard(defined(x sub 1 sub k)∧defined(x sub 1),(1:ℝ)))","λ(x:ℕ). [x≠0]"),
-		Case("RangeGuardReflected","λ(x:ℕ). ∑(k:ℕ). [k<x]·(guard(defined(x sub 1 sub k)∧defined(x sub 1),((x sub 1 sub k):ℝ)))","λ(x:ℕ). (x·(x-1/2-1/2·x):ℝ)")
+		Case("RangeGuardReflected","λ(x:ℕ). ∑(k:ℕ). [k<x]·(guard(defined(x sub 1 sub k)∧defined(x sub 1),((x sub 1 sub k):ℝ)))","λ(x:ℕ). (x·(x-1/2-1/2·x):ℝ)"),
+		// Also where the terms read a function, whose bound reads the variable
+		// of a function around the sum.
+		Case("RangeGuardCall","λ(h:ℕ→ℝ).λ(n:ℕ). ∑(k:ℕ). [k<n]·(guard(defined((n sub 1) sub k),h((n sub 1) sub k)))","λ(h:ℕ→ℝ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(h((n sub 1) sub k))"),
+		Case("RangeGuardCallScaled","λ(h:ℕ→ℝ).λ(n:ℕ). ∑(k:ℕ). [k<n]·((1/(n:ℝ))·(guard(defined((n sub 1) sub k),h((n sub 1) sub k))))","λ(h:ℕ→ℝ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(h((n sub 1) sub k)·n⁻¹)")
 	];
 }
 private string[] run(string directory=""){
