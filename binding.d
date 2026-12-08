@@ -28975,7 +28975,9 @@ final class Bindings{
 			case BoundOp.scalar,BoundOp.variable,BoundOp.lambda,BoundOp.sequence,BoundOp.global,BoundOp.set,BoundOp.typeValue,BoundOp.bottom,BoundOp.fixed,BoundOp.unit,BoundOp.vectorNil:assert(0);
 		}
 	}
-	private string leanType(TypeId t){
+	private string delegate(TypeId) @safe certificateType;
+	private string leanType(TypeId t){ return certificateType?certificateType(t):leanTypeBody(t); }
+	private string leanTypeBody(TypeId t){
 		auto v=pool.view(t);
 		if(v.kind==TypeKind.distribution) return "(.distribution "~leanType(v.fields[0])~")";
 		if(v.kind==TypeKind.unit) return ".unit";
@@ -32831,6 +32833,24 @@ final class Bindings{
 		if(lowerResult) scalarNodes~=arena.viewPostorder(lowered);
 		bool[] needed=new bool[arena.length]; foreach(id;scalarNodes) needed[id]=true;
 		foreach(i,yes;needed) if(yes) code~=leanSyntaxCode(arena,arena.at(cast(uint)i));
+		// Record types once even when they recur in many binding contexts,
+		// constructor annotations and proofs. Render dependencies first so
+		// aliases for function or tuple types can name their component types.
+		import std.algorithm : countUsed=count;
+		bool grouped=used.countUsed(true)>=512;
+		auto typeDeclAt=code.length;
+		string typeDeclarations;
+		string[uint] typeNames;
+		auto previousType=certificateType;
+		scope(exit) certificateType=previousType;
+		if(grouped&&!dependent_) certificateType=(TypeId t){
+			if(auto old=t.id in typeNames) return *old;
+			auto body=leanTypeBody(t);
+			if(body.length<8) return typeNames[t.id]=body;
+			auto symbol="bt"~to!string(t.id);
+			typeDeclarations~="abbrev "~symbol~" : Binding.Ty := "~body~"\n";
+			return typeNames[t.id]=symbol;
+		};
 		foreach(i,ctx;contexts) if(usedContexts[i]){
 			code~="abbrev c"~to!string(i)~dimDecl~" : List Binding.Ty := ";
 			code~=i==0?"[]\n":leanType(types[ctx.type])~" :: "~ctxName(ctx.parent)~"\n";
@@ -32838,8 +32858,6 @@ final class Bindings{
 		// A long chain of top-level commands can exhaust Lean's parser or worker
 		// stack. Group declarations in large files, preserving their order and
 		// the individual kernel checks on each syntax node and proof.
-		import std.algorithm : countUsed=count;
-		bool grouped=used.countUsed(true)>=512;
 		auto sharedSyntax=new SharedBindingSyntax(used);
 		uint inGroup;
 		void appendDeclaration(string decl){
@@ -39899,6 +39917,7 @@ final class Bindings{
 			closedProofs[part.id]=closed;
 		}
 		code~=sharedSyntax.specialize(footer,closedProofs);
+		if(typeDeclarations.length) code=code[0..typeDeclAt]~typeDeclarations~code[typeDeclAt..$];
 		if(scalarParts.length){
 			import std.algorithm : startsWith;
 			references(code,"QSym.BindingScalar",(id,suffix){

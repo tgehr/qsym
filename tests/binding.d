@@ -128,6 +128,8 @@ private Artifact[] run(){
 	auto closed=b.apply(b.lambda(b.variable(b.push(snn,nat),0)),b.scalar(snn,a.natural_(1)));
 	auto shiftedLayers=b.apply(b.lambda(layers(b.push(snn,nat),52)),b.scalar(snn,a.natural_(2)));
 	auto layerProof=b.exportLean(b.normalize(b.sequence(closed,shiftedLayers),4));
+	enforce(layerProof.indexOf(" : Binding.Ty := (.arrow bt")>=0,
+		"large certificates should share repeated function type annotations");
 	enforce(layerProof.indexOf("private theorem preserves")>=0,
 		"substitution should reuse a shape's checked preservation law below its local variables");
 	enforce(layerProof.indexOf(" (κ : List Binding.Ty)")>=0 && layerProof.indexOf("ctxp")>=0&&
