@@ -2389,43 +2389,96 @@ final class Bindings{
 		r=arena.number(c).re; return r>=Rational(0);
 	}
 	private struct BinaryBranch {
-		bool swapped,returnsSeed;
-		uint point,join;
-		Rational stop,fork,result;
+		bool swapped,returnsSeed,legacy,unitResult,rationalRoot;
+		uint point=uint.max,join=uint.max;
+		Rational stop,fork,result,root;
+		string shape;
 	}
-	// The two draws are independent calls at this input. Both the terminal
-	// branch and the join return the same value on the singleton support.
-	private bool binaryBranch(BoundTerm fn,out BinaryBranch row){
-		auto sum=nodes[node(fn).a];
-		if(sum.op!=BoundOp.distributionAdd) return false;
-		auto seed=nodes[sum.a],fork=nodes[sum.b];
-		if(seed.op!=BoundOp.distributionScale||fork.op!=BoundOp.distributionScale) return false;
-		if(nodes[seed.b].op!=BoundOp.distributionDirac){
-			auto tmp=seed; seed=fork; fork=tmp; row.swapped=true;
-		}
-		if(nodes[seed.b].op!=BoundOp.distributionDirac||!nonnegativeReal(seed.a,row.stop)||
-			!nonnegativeReal(fork.a,row.fork)||row.stop.zero||row.fork.zero||row.stop+row.fork!=Rational(1)) return false;
-		row.point=nodes[seed.b].a;
-		if(depends(at(row.point),1)) return false;
+	// All terminating paths in this finite mixture emit the same atom.
+	// Every binary continuation samples two independent recursive calls at
+	// this input and combines them using the same checked return expression.
+	private bool binaryBranch(BoundTerm fn,out BinaryBranch row,bool exportShape=false){
+		if(node(fn).op!=BoundOp.lambda) return false;
+		auto root=node(fn).a;
 		bool unit=pool.view(type(fn)).fields[0]==pool.primitive(TypeKind.unit);
-		auto id=fork.b;
-		foreach(i;0..2){
-			auto draw=nodes[id];
-			if(draw.op!=BoundOp.distributionBind||nodes[draw.b].op!=BoundOp.lambda) return false;
-			auto call=nodes[draw.a];
-			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=i+1) return false;
-			auto x=nodes[call.b];
-			if(!(x.op==BoundOp.variable&&x.data==i)&&!(unit&&x.op==BoundOp.unit)) return false;
-			id=nodes[draw.b].a;
+		uint budget=128,child=uint.max;
+		uint join(uint id){
+			foreach(i;0..2){
+				auto draw=nodes[id];
+				if(draw.op!=BoundOp.distributionBind||nodes[draw.b].op!=BoundOp.lambda) return uint.max;
+				auto call=nodes[draw.a];
+				if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=i+1) return uint.max;
+				auto x=nodes[call.b];
+				if(!(x.op==BoundOp.variable&&x.data==i)&&!(unit&&x.op==BoundOp.unit)) return uint.max;
+				id=nodes[draw.b].a;
+			}
+			return id;
 		}
-		auto ret=nodes[id];
+		bool read(uint id,Rational weight,out string shape){
+			if(!budget||weight.words>128) return false;
+			--budget;
+			auto n=nodes[id];
+			if(n.op==BoundOp.distributionZero){ shape=".reject"; return true; }
+			if(n.op==BoundOp.distributionDirac){
+				if(row.point!=uint.max&&row.point!=n.a) return false;
+				row.point=n.a; row.stop=row.stop+weight; shape=".point"; return true;
+			}
+			if(n.op==BoundOp.distributionAdd){
+				string l,r;
+				if(!read(n.a,weight,l)||!read(n.b,weight,r)) return false;
+				if(exportShape) shape="(.add "~l~" "~r~")";
+				return true;
+			}
+			if(n.op==BoundOp.distributionScale){
+				Rational q; string nested;
+				if(!nonnegativeReal(n.a,q)||q.words>128||!read(n.b,weight*q,nested)) return false;
+				if(exportShape) shape="(.scale "~SourceCertificates.q(q)~" "~nested~")";
+				return true;
+			}
+			if(n.op!=BoundOp.distributionBind||(child!=uint.max&&child!=id)) return false;
+			if(child==uint.max){
+				row.join=join(id); child=id;
+				if(row.join==uint.max) return false;
+			}
+			row.fork=row.fork+weight; shape=".children"; return true;
+		}
+		string shape;
+		if(!read(root,Rational(1),shape)||row.point==uint.max||row.join==uint.max) return false;
+		if(depends(at(row.point),1)||depends(at(row.join),3)||row.stop.words>128||row.fork.words>128) return false;
+		if(Rational(1)<Rational(4)*row.stop*row.fork) return false;
+		row.shape=shape;
+		auto n=nodes[root];
+		if(n.op==BoundOp.distributionAdd&&row.stop+row.fork==Rational(1)&&!row.stop.zero&&!row.fork.zero){
+			auto a=nodes[n.a],b=nodes[n.b];
+			if(a.op==BoundOp.distributionScale&&b.op==BoundOp.distributionScale){
+				row.swapped=a.b==child;
+				row.legacy=(row.swapped?b:a).b!=child&&(row.swapped?a:b).b==child&&
+					nodes[(row.swapped?b:a).b].op==BoundOp.distributionDirac;
+			}
+		}
+		row.unitResult=row.stop+row.fork==Rational(1)&&Rational(2)*row.fork<=Rational(1);
+		if(row.legacy) row.result=row.stop<row.fork?row.stop/row.fork:Rational(1);
+		else if(!row.unitResult){
+			auto disc=Rational(1)-Rational(4)*row.stop*row.fork;
+			import qsym.elementary:Elementary;
+			import qsym.budget:Budget,Limit;
+			try{
+				row.rationalRoot=(new Elementary(arena,new Budget(8192,16,128))).root(disc,2,row.root);
+			}catch(Limit){ row.rationalRoot=false; }
+			if(row.rationalRoot) row.result=Rational(2)*row.stop/(Rational(1)+row.root);
+		}
+		auto ret=nodes[row.join];
 		uint[] indices;
 		foreach(i;0..depth(context(at(row.point)))) indices~=i+2;
-		row.join=id;
-		if(depends(at(row.join),3)) return false;
 		row.returnsSeed=ret.op==BoundOp.distributionDirac&&rename(at(row.point),context(at(row.join)),indices).id==ret.a;
-		row.result=row.stop<row.fork?row.stop/row.fork:Rational(1);
 		return true;
+	}
+	private Term binaryWeightTerm(BinaryBranch row){
+		if(row.legacy||row.rationalRoot) return arena.real_(row.result);
+		auto num=arena.real_(Rational(2)*row.stop);
+		auto d=arena.real_(Rational(1)-Rational(4)*row.stop*row.fork);
+		auto den=arena.add(arena.real_(1),arena.call(Builtin.sqrtR,[d]),true);
+		return arena.mul(num,arena.inv(den),true);
 	}
 	private bool atomicSeed(uint id){
 		auto n=nodes[id]; Rational r;
@@ -25040,7 +25093,7 @@ final class Bindings{
 					foreach(i;0..this.depth(outer)) env~=variable(inner,i+1);
 					auto point=substitute(at(binary.point),inner,env);
 					auto answer=distribution(inner,BoundOp.distributionDirac,[point]);
-					if(!binary.result.one) answer=distribution(inner,BoundOp.distributionScale,[scalar(inner,arena.real_(binary.result)),answer]);
+					if(!binary.unitResult) answer=distribution(inner,BoundOp.distributionScale,[scalar(inner,binaryWeightTerm(binary)),answer]);
 					target=inheritHint(fn,lambda(answer)); proof=emit(BindingRule.distributionBinaryBranch,t.id,target.id,joinProof);
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 					return Result(target.id,uint.max);
@@ -36971,11 +37024,32 @@ final class Bindings{
 				}
 				case BindingRule.distributionBinaryBranch:{
 					auto fn=at(nodes[n.a].a); BinaryBranch row;
-					enforce(binaryBranch(fn,row),"missing binary branching kernel");
+					enforce(binaryBranch(fn,row,true),"missing binary branching kernel");
 					auto value=nodes[nodes[p.to].a];
 					if(value.op==BoundOp.distributionScale) value=nodes[value.b];
 					auto realOutput=type(at(value.a))==scalarType(Sort.real_);
 					auto bind=realOutput?"Distribution.Atomic.BinaryBind.real":"Distribution.Atomic.BinaryBind.ordinary";
+					if(!row.legacy){
+						auto prefix=p.left==uint.max?"Distribution.Atomic.reduce_weighted_binary ":"Distribution.Atomic.reduce_weighted_binary_with ";
+						auto args=" "~SourceCertificates.q(row.stop)~" "~SourceCertificates.q(row.fork);
+						auto target="(fun _ _ _ => rfl)",pointAt=" (a := ("~name(value.a)~").eval ξ (Binding.Env.cons (some x) ρ))";
+						if(row.rationalRoot){
+							auto q=SourceCertificates.q(row.result),valueTerm=binaryWeightTerm(row);
+							target="(fun ξ ρ x => Distribution.Atomic.binary_rational_answer"~pointAt~args~" "~q~" "~SourceCertificates.q(row.root)~
+								" rfl (Numeric.calculate_sound ξ n"~to!string(valueTerm.id)~" "~q~" rfl))";
+						}else if(!row.unitResult){
+							auto weight=binaryWeightTerm(row),num=arena.viewChild(weight,0);
+							auto d=arena.viewChild(arena.viewChild(arena.viewChild(arena.viewChild(weight,1),0),1),0);
+							string literal(Term t){return SourceCertificates.q(arena.number(t).re);}
+							string numberAt(Term t){return "(Numeric.calculate_sound ξ n"~to!string(t.id)~" "~literal(t)~" rfl)";}
+							target="(fun ξ ρ x => Distribution.Atomic.binary_scaled_answer"~pointAt~args~" "~literal(num)~" "~literal(d)~" rfl "~numberAt(num)~" "~numberAt(d)~
+								" (Numeric.calculate_real_one ξ n"~to!string(arena.real_(1).id)~" rfl))";
+						}
+						proof=prefix~name(fn.id)~" "~name(nodes[p.to].a)~" "~name(value.a)~" "~
+							(p.left==uint.max?"":name(row.point)~" "~name(row.join)~" "~proofName(p.left)~" ")~bind~" "~row.shape~args~" rfl "~
+							(p.left==uint.max?"":"(fun _ _ _ => rfl) ")~"(fun _ _ _ => rfl) "~target;
+						break;
+					}
 					auto prefix=p.left==uint.max?"Distribution.Atomic.reduce_binary ":"Distribution.Atomic.reduce_binary_with ";
 					proof=prefix~name(fn.id)~" "~name(nodes[p.to].a)~" "~name(value.a)~" "~
 						(p.left==uint.max?"":name(row.point)~" "~name(row.join)~" "~proofName(p.left)~" ")~bind~" "~(row.swapped?"true ":"false ")~

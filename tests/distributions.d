@@ -6521,6 +6521,13 @@ private Case[] cases(){
 	Case("ClosedClassZeroReward","massD(weightD(λ(x:ℝ).(0:ℝ),"~closedClass("0")~"))","ℝ","0"),
 	Case("ClosedClassUnvisited","massD(weightD(λ(x:ℝ).1/(x-7),"~closedClass("1")~"))","ℝ","0"),
 	Case("AbsorptionUnbounded","massD("~finiteWalk("1/2","1/2","4")~")","ℝ"),
+	Case("WeightedTreeDefective",binaryTree("1/4","1/4"),"Distribution(ℕ)","Λ(x:ℕ). (-sqrt(3)+2)·δ(7)[x]"),
+	Case("WeightedTreeCheckedMean",binaryTree("1/4","1/4",false,"n","(l+r)/2","ℝ","(7:ℝ)"),"Distribution(ℝ)","Λ(x:ℝ). (-sqrt(3)+2)·δ(7)[x]"),
+	Case("WeightedTreeCritical",binaryTree("1/4","1"),"Distribution(ℕ)","Λ(x:ℕ). 1/2·δ(7)[x]"),
+	Case("WeightedTreeZeroFork",binaryTree("1/4","0"),"Distribution(ℕ)","Λ(x:ℕ). 1/4·δ(7)[x]"),
+	Case("WeightedTreeZeroPoint",binaryTree("0","3/4"),"Distribution(ℕ)","Λ(x:ℕ). 0·δ(7)[x]"),
+	Case("WeightedTreeZeroBoth",binaryTree("0","0"),"Distribution(ℕ)","Λ(x:ℕ). 0·δ(7)[x]"),
+	Case("WeightedTreeOvercritical",binaryTree("3/4","3/4"),"Distribution(ℕ)"),
 	Case("BinaryTreeSupercritical",binaryTree("1/4","3/4"),"Distribution(ℕ)","Λ(x:ℕ). 1/3·δ(7)[x]"),
 	Case("BinaryTreeCritical",binaryTree("1/2","1/2",true),"Distribution(ℕ)","δ(7)"),
 	Case("BinaryTreeSubcritical",binaryTree("3/4","1/4"),"Distribution(ℕ)","δ(7)"),
@@ -8678,6 +8685,8 @@ private void run(string directory){
 			bool solved=c.name!="AbsorptionUnbounded";
 			enforce((certificate.indexOf("Distribution.Atomic.reduce_absorption_"~rule)>=0)==solved,c.name);
 		}
+		if(c.name.indexOf("WeightedTree")==0)
+			enforce((certificate.indexOf("Distribution.Atomic.reduce_weighted_binary")>=0)==(c.name!="WeightedTreeOvercritical"),c.name);
 		if(c.name.indexOf("BinaryTree")==0){
 			bool constant=c.name=="BinaryTreeSupercritical"||c.name=="BinaryTreeCritical"||c.name=="BinaryTreeSubcritical";
 			bool combined=c.name=="BinaryTreeReadsDraw"||c.name=="BinaryTreeReadsRight"||c.name=="BinaryTreeMean"||c.name=="BinaryTreeGuarded";

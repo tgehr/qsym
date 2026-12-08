@@ -9,20 +9,20 @@ noncomputable section
 namespace QSym.Distribution.Atomic
 open scoped ENNReal
 
-private inductive AtPoint (a : α) : D α → ℝ → Prop
+inductive AtPoint (a : α) : D α → ℝ → Prop
   | zero : AtPoint a .zero 0
   | point : AtPoint a (.dirac a) 1
   | add : AtPoint a d u → AtPoint a e v → AtPoint a (.add d e) (u+v)
   | scale (h : 0 ≤ r) : AtPoint a d u → AtPoint a (.scale r d) (r*u)
 
-private theorem AtPoint.nonneg {a : α} {d : D α} {u : ℝ} (h : AtPoint a d u) : 0 ≤ u := by
+theorem AtPoint.nonneg {a : α} {d : D α} {u : ℝ} (h : AtPoint a d u) : 0 ≤ u := by
   induction h with
   | zero => exact le_rfl
   | point => exact zero_le_one
   | add _ _ i j => exact add_nonneg i j
   | scale hr _ i => exact mul_nonneg hr i
 
-private theorem AtPoint.weights {a : α} {d : D α} {u : ℝ} (h : AtPoint a d u) :
+theorem AtPoint.weights {a : α} {d : D α} {u : ℝ} (h : AtPoint a d u) :
     Represents d (fun x => ENNReal.ofReal u * atom a x) := by
   induction h with
   | zero => simpa using (Represents.zero (α := α))
@@ -30,7 +30,7 @@ private theorem AtPoint.weights {a : α} {d : D α} {u : ℝ} (h : AtPoint a d u
   | add l r i j => simpa only [ENNReal.ofReal_add l.nonneg r.nonneg, add_mul] using i.add j
   | scale hr _ i => simpa only [ENNReal.ofReal_mul hr, mul_assoc] using i.scale hr
 
-private theorem AtPoint.visits {a : α} {d : D α} {u : ℝ} (h : AtPoint a d u) : visited d ⊆ {a} := by
+theorem AtPoint.visits {a : α} {d : D α} {u : ℝ} (h : AtPoint a d u) : visited d ⊆ {a} := by
   induction h with
   | zero => simp
   | point => simp
@@ -52,7 +52,7 @@ theorem BinaryBind.ordinary : BinaryBind (bindValue (α := α) (β := α)) :=
 theorem BinaryBind.real : BinaryBind (GraphFibre.realBindValue (α := ℝ)) :=
   ⟨fun _ => rfl, fun _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
 
-private theorem AtPoint.bindAt {b} (B : BinaryBind b) {a : α} {d e : D α} {u v : ℝ}
+theorem AtPoint.bindAt {b} (B : BinaryBind b) {a : α} {d e : D α} {u v : ℝ}
     (h : AtPoint a d u) {k : α → Option (D α)} (hk : k a = some e) (he : AtPoint a e v) :
     ∃ t, b (some d) (some k) = some t ∧ AtPoint a t (u*v) := by
   induction h with
@@ -211,7 +211,7 @@ def repeatLeaf (leaf : Binding.Expr Γ o) : Binding.Substitution (o :: o :: Γ) 
   | _, .there .here => leaf
   | _, .there (.there v) => .var v
 
-private theorem eval_repeatLeaf (leaf : Binding.Expr Γ o) (join : Binding.Expr (o :: o :: Γ) z)
+theorem eval_repeatLeaf (leaf : Binding.Expr Γ o) (join : Binding.Expr (o :: o :: Γ) z)
     (ξ) (ρ : Binding.Env Γ) :
     (join.subst (repeatLeaf leaf)).eval ξ ρ =
       join.eval ξ (Binding.Env.cons (leaf.eval ξ ρ) (Binding.Env.cons (leaf.eval ξ ρ) ρ)) := by
