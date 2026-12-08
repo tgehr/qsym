@@ -7101,6 +7101,7 @@ private void run(string directory){
 		auto again=s.run(a,text,[],Options(DensityMode.preserve,true));
 		auto roundTrip=s.format(a,again);
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
+		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
 		if(c.name=="SquareChartOverlap"){
 			// The overlapping sheets reuse scalar subexpressions in independent
@@ -7123,7 +7124,6 @@ private void run(string directory){
 		// These existing rules now cross a proved bridge to the reference-aware
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
-		import std.string:indexOf;
 		if(c.name=="LatticePoleLate"||c.name=="LatticePoleStrictIndicator")
 			enforce(certificate.indexOf("Summation.undefined_term ")>=0&&certificate.indexOf("SummationLinearity.missing_at_application ")>=0,c.name);
 		if(c.name=="GapPairNatural"||c.name=="GapPairBillion")
