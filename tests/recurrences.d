@@ -164,7 +164,7 @@ private Case[] cases(){
 		Case("OpenForcingSum","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 2*f(n sub 1)+(∑(x:ℕ). [x<n]·(1/((x:ℝ)+1)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·((∑(x1:ℕ). [x1<x+1]·(((x1+1)⁻¹:ℝ)))·(1/2)^(x+1)))·2^n"),
 		Case("OpenForcingHarmonic","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ((n+1)/n)*f(n sub 1)+(∑(x:ℕ). [x<n]·(1/((x:ℝ)+1)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·((∑(x1:ℕ). [x1<x+1]·(((x1+1)⁻¹:ℝ)))·(x+2)⁻¹))·(n+1)"),
 		Case("OpenForcingCollected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else f(n sub 1)*(n+1)/n-f(n sub 1)/n+(∑(x:ℕ). [x<n]·(1/((x:ℝ)+1)))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(∑(x1:ℕ). [x1<x+1]·(((x1+1)⁻¹:ℝ)))"),
-		Case("NaturalLinearCollected","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(n*f(n sub 1)+n*n)","λ(n:ℕ). floorN((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)^2·(x+3)⁻¹·(1/2·(x+1)+1/2)⁻¹))·(1/2)·(n+1)·(n+2)·tgamma(n+1))"),
+		Case("NaturalLinearCollected","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(n*f(n sub 1)+n*n)","λ(n:ℕ). floorN((∑(x:ℕ). [x<n]·(tgamma(x+1)⁻¹·(x+1)·(x+3)⁻¹·(1/2·x+1)⁻¹))·(1/2)·(n+1)·(n+2)·tgamma(n+1))"),
 		Case("RationalLinearPartial","λ(x:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(x:ℚ). λ(n:ℕ). 2^n·(1+(guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1)))))"),
 		Case("RationalLinearAtThree","(μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n)(3)","16/3"),
 		// A tail recursion on a counter and an accumulator is the base row at
@@ -548,7 +548,7 @@ private Case[] cases(){
 		Case("HistoryHalved","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (∑(k:ℕ). [k<n]·(f(k)))/2","λ(n:ℕ). [n=0]+[n≠0]·(1/2·(3/2)^(n sub 1))"),
 		// The comparisons of quicksort on average, whose sums up to the
 		// argument scale by (m+2)/m.
-		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1-1):ℝ)))·(((n sub 1)+2)·1/2·n)),2·n⁻¹)+n-1)",false),
+		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(((n sub 1)+2)·1/2·n)),2·n⁻¹)+n-1)",false),
 		// Sums that weigh the values below the argument, by weights that do not
 		// read the index, with a rest that does not read the recursion, and with
 		// the values also read in the reverse order: the rows at the plain sum,
@@ -558,7 +558,7 @@ private Case[] cases(){
 		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (2·(1/2·3^n-1/2)+1:ℝ)",false),
 		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·([n≠0]·mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+1)"),
 		// Quicksort as written, its pivot at k and the calls on both sides.
-		Case("HistoryWeightedQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·(mulR(2,[n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1-1):ℝ)))·(((n sub 1)+2)·1/2·n)))·n⁻¹+n-1)",false),
+		Case("HistoryWeightedQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·(mulR(2,[n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(((n sub 1)+2)·1/2·n)))·n⁻¹+n-1)",false),
 	];
 }
 private void run(string directory=""){

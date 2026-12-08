@@ -267,7 +267,12 @@ private Case[] cases(){
 		Case("CastSumCancels","λ(n:ℕ).((n+1):ℝ)-(n:ℝ)","λ(n:ℕ). (1:ℝ)"),
 		Case("CastSumScaled","λ(n:ℕ).1/4*((n^2+n):ℝ)-1/4*((n^2):ℝ)","λ(n:ℕ). (1/4·n:ℝ)"),
 		Case("CastProductCancels","λ(n:ℕ).((2*n):ℝ)-(n:ℝ)","λ(n:ℕ). (n:ℝ)"),
-		Case("CastSumKept","λ(n:ℕ).1/4*((n^2+n):ℝ)","λ(n:ℕ). (1/4·(n^2+n):ℝ)")
+		Case("CastSumKept","λ(n:ℕ).1/4*((n^2+n):ℝ)","λ(n:ℕ). (1/4·(n^2+n):ℝ)"),
+		// So do they where the summands cancel inside a factor, with as many
+		// summands at the top; a product whose sums do not cancel keeps them.
+		Case("CastSumInsideFactor","λ(n:ℕ).(((n+1):ℝ)-1)·(n+2:ℝ)⁻¹","λ(n:ℕ). ((n+2)⁻¹·n:ℝ)"),
+		Case("CastDifferenceInsideFactor","λ(n:ℕ).(((n+2):ℝ)-(n:ℝ))·(n+3:ℝ)⁻¹","λ(n:ℕ). (2·(n+3)⁻¹:ℝ)"),
+		Case("CastProductKept","λ(n:ℕ).((n+1):ℝ)·((n:ℝ)-1)","λ(n:ℕ). ((n+1)·(n-1):ℝ)")
 	];
 }
 private string[] run(string directory=""){

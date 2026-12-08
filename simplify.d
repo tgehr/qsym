@@ -122,9 +122,13 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 				step=d.trans(step,d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context),context);
 				output=q.after;
 			}
-			// Taken where summands cancel, so that there are fewer of them:
-			// a reading that only orders them otherwise is not taken.
-			if(budget.exhausted||summands(a,output)>=summands(a,result.output)) break;
+			// Taken where summands cancel, so that there are fewer of them, at the
+			// top or, with as many there, inside the factors, with no more
+			// factors: one that only orders them otherwise, or that trades a sum
+			// for more factors, is not taken.
+			auto top=summands(a,output),topBefore=summands(a,result.output);
+			if(budget.exhausted||top>topBefore||top==topBefore&&(allSummands(a,output)>=allSummands(a,result.output)||
+				allFactors(a,output)>allFactors(a,result.output))) break;
 			result.certificate=d.trans(result.certificate,step,context);
 			result.output=output;
 		}catch(Limit e){ break; }
@@ -198,6 +202,28 @@ private size_t summands(Arena a,Term t) @safe{
 		size_t k; foreach(i;0..n.arity) k+=summands(a,a.viewChild(t,i)); return k;
 	}
 	return 1;
+}
+// The factors of all the products inside a term.
+private size_t allFactors(Arena a,Term t) @safe{
+	size_t k;
+	foreach(id;a.viewPostorder(t)){
+		auto n=a.view(a.at(id));
+		if(n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ)) k+=n.arity;
+	}
+	return k;
+}
+// The summands of all the sums inside a term, each as often as it occurs.
+private size_t allSummands(Arena a,Term t) @safe{
+	size_t[uint] memo;
+	size_t count(Term u){
+		if(auto old=u.id in memo) return *old;
+		auto n=a.view(u);
+		size_t k;
+		foreach(i;0..n.arity) k+=count(a.viewChild(u,i));
+		if(n.op==Op.add||n.op==Op.builtin&&(n.value==Builtin.addN||n.value==Builtin.addZ||n.value==Builtin.addQ)) k+=n.arity;
+		memo[u.id]=k; return k;
+	}
+	return count(t);
 }
 private bool embeddedSum(Arena a,Term t) @safe{
 	foreach(id;a.viewPostorder(t)){
