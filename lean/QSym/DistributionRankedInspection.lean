@@ -153,6 +153,34 @@ theorem run_finite_stage (step : (ι → Option (D α)) → ι → Option (D α)
   rw [stage_fixed]
   rfl
 
+/-- A recursive distribution value is strict in its previous approximation,
+as in `iterateBody`. This also preserves a missing intermediate value. -/
+def valueStageStep (step : D α → Option (D α)) (previous : ℕ → Option (D (D α))) : ℕ → Option (D (D α))
+  | 0 => some (.dirac .zero)
+  | n+1 => bindValue (previous n) (some fun prior => diracValue (step prior))
+
+private theorem valueStageStep_reads (step : D α → Option (D α)) : ReadsLower id (valueStageStep step) := by
+  intro n a b h
+  cases n with
+  | zero => rfl
+  | succ n => simp only [valueStageStep, h n (Nat.lt_succ_self n)]
+
+theorem run_value_stage (step : D α → Option (D α)) (n : ℕ) :
+    bindValue ((Recursion.fixedValue (some fun f => some (valueStageStep step f))).bind (fun g => g n))
+      (some some) = iterateBody step n := by
+  rw [ranked_fixedValue (valueStageStep_reads step)]
+  have eq : (fun i => diracValue (iterateBody step i)) = rankedValue id (valueStageStep step) := by
+    apply rankedValue_unique (valueStageStep_reads step)
+    funext i
+    cases i with
+    | zero => rfl
+    | succ i =>
+      simp only [valueStageStep,iterateBody]
+      cases iterateBody step i <;> rfl
+  rw [← eq]
+  change bindValue (diracValue (iterateBody step n)) (some some) = iterateBody step n
+  cases iterateBody step n <;> rfl
+
 /-- Sampling the stage number rank(x)+1 and invoking its callback at x
 gives the production zero-seeded kernel at x, for every chart and outcome. -/
 theorem run_ranked_stages {step : (ι → Option (D α)) → ι → Option (D α)}
