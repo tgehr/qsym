@@ -549,6 +549,16 @@ private Case[] cases(){
 		// The comparisons of quicksort on average, whose sums up to the
 		// argument scale by (m+2)/m.
 		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1-1):ℝ)))·(((n sub 1)+2)·1/2·n)),2·n⁻¹)+n-1)",false),
+		// Sums that weigh the values below the argument, by weights that do not
+		// read the index, with a rest that does not read the recursion, and with
+		// the values also read in the reverse order: the rows at the plain sum,
+		// weighed.
+		Case("HistoryWeightedScaled","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(2*f(k))","λ(n:ℕ). (2·(1/2·3^n-1/2)+1:ℝ)",false),
+		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (n·(1/2·n-1/2)+2^n·((n·(-1/2·n-1/2)-2)·(1/2)^n+2)+1:ℝ)"),
+		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (2·(1/2·3^n-1/2)+1:ℝ)",false),
+		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·([n≠0]·mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+1)"),
+		// Quicksort as written, its pivot at k and the calls on both sides.
+		Case("HistoryWeightedQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·(mulR(2,[n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1-1):ℝ)))·(((n sub 1)+2)·1/2·n)))·n⁻¹+n-1)",false),
 	];
 }
 private void run(string directory=""){
@@ -579,7 +589,10 @@ private void run(string directory=""){
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
 		// The sums below the argument where the solvers close them, else the sums
 		// up to it.
-		if(c.name.indexOf("History")==0) enforce(proof.indexOf("Binding.fixed_prefix_expr")>=0||proof.indexOf("Binding.fixed_prefix_upto_expr")>=0,c.name~" missing sums below the argument");
+		if(c.name.indexOf("History")==0) enforce(proof.indexOf("Binding.fixed_prefix_expr")>=0||proof.indexOf("Binding.fixed_prefix_upto_expr")>=0||
+			proof.indexOf("Binding.fixed_prefix_body_expr")>=0||proof.indexOf("Binding.fixed_prefix_upto_body_expr")>=0,c.name~" missing sums below the argument");
+		if(c.name.indexOf("HistoryWeighted")==0) enforce(proof.indexOf("Binding.weighted_body")>=0,c.name~" missing weighed rows");
+		if(c.name=="HistoryWeightedReflected"||c.name=="HistoryWeightedQuicksort") enforce(proof.indexOf("Binding.reflected_")>=0,c.name~" missing reverse order");
 		if(["HistoryDoubling","HistoryNatural","HistoryRational","HistoryLinear","HistoryParameter"].canFind(c.name)) enforce(proof.indexOf("Binding.fixed_prefix_expr")>=0,c.name~" missing sums read at the predecessor");
 		if(c.name.indexOf("CountdownDecided")==0||c.name.indexOf("ClimbDecided")==0) enforce(proof.indexOf("Phase.step_rows")>=0&&proof.indexOf("_above (sv := ")>=0,c.name~" missing decided threshold");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
