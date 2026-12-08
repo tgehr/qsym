@@ -7047,6 +7047,18 @@ private void run(string directory){
 		auto roundTrip=s.format(a,again);
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name=="CubicCriticalSource"){
+			// Attempts to invert this cubic introduce trial expressions. The
+			// certificate for the residual integral has no use for them.
+			import std.string : indexOf, lineSplitter;
+			enum header="noncomputable def ";
+			foreach(line;certificate.lineSplitter){
+				if(line.indexOf(header~"t")!=0) continue;
+				auto decl=line[header.length..$],end=decl.indexOf(" ");
+				enforce(end>0&&certificate.indexOf("("~decl[0..cast(size_t)end]~" γ)")>=0,
+					"unreferenced binding syntax in cubic certificate");
+			}
+		}
 		// These existing rules now cross a proved bridge to the reference-aware
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.

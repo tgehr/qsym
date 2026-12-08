@@ -31850,47 +31850,49 @@ final class Bindings{
 		// Scalar goals from independent binding steps can have different proof traces.
 		// Share a declaration only when its endpoints and ordered hypotheses agree.
 		alias Goal=immutable(uint)[];
-		string[Goal] refinements,domainProofs;
+		struct ScalarPart{
+			string name,code;
+			size_t prerequisite=size_t.max;
+			bool needed;
+		}
+		// Within a scalar goal the three slots are its refinement, domain
+		// certificate and refined value. Synonyms refer to a prior slot.
+		auto scalarParts=new ScalarPart[result.domains.length*3];
+		size_t[Goal] refinements,domainProofs;
 		Goal scalarGoal(ScalarResult r){
 			uint[] ids=[r.input.id,r.proofInput.id,r.output.id];
 			foreach(h;r.assumptions) ids~=h.id;
 			return ids.idup;
 		}
-		string reuse(string dest,string original,string members){
-			return "namespace "~dest~"\nexport "~original~" ("~members~")\nend "~dest~"\n";
+		void aliasPart(size_t slot,string dest,size_t original,string members){
+			auto aliasCode="namespace "~dest~"\nexport "~scalarParts[original].name~" ("~members~")\nend "~dest~"\n";
+			scalarParts[slot]=ScalarPart(dest,aliasCode,original);
 		}
-		// A long sequence of scalar subcertificates precedes the reified
-		// binding terms. Keep each namespace's declarations in one command.
-		void appendDomainDeclaration(string declarations){
-			if(result.domains.length<64) code~=declarations;
-			else code~="qsym_declarations\n  "~declarations[0..$-1].replace("\n","\n  ")~"\n";
-		}
-		void writeRefinement(string dest,ScalarResult r,Goal goal){
+		void refinement(size_t slot,string dest,ScalarResult r,Goal goal){
 			if(auto previous=goal in refinements){
-				appendDomainDeclaration(reuse(dest,*previous,"n"~to!string(r.output.id)~" refinement")); return;
+				aliasPart(slot,dest,*previous,"n"~to!string(r.output.id)~" refinement"); return;
 			}
 			auto part=replace(scalarExport(arena,r,ScalarClaims.refinement),leanExportHeader,"");
-			appendDomainDeclaration(replace(part,"QSym.Certificate",dest)); refinements[goal]=dest;
+			scalarParts[slot]=ScalarPart(dest,replace(part,"QSym.Certificate",dest)); refinements[goal]=slot;
 		}
 		foreach(i,d;result.domains){
-			if(d.rational){
-				auto part=replace(exportRationalZeroLean(arena,d.input,d.rationalConditions),leanExportHeader,"");
-				appendDomainDeclaration(replace(part,"QSym.RationalCertificate","QSym.BindingScalar"~to!string(i)));continue;
+			auto prefix="QSym.BindingScalar"~to!string(i),slot=i*3;
+			if(d.rational||d.polynomial){
+				auto part=d.rational?exportRationalZeroLean(arena,d.input,d.rationalConditions):exportPolynomialZeroLean(arena,d.input);
+				auto original=d.rational?"QSym.RationalCertificate":"QSym.PolynomialCertificate";
+				scalarParts[slot]=ScalarPart(prefix,replace(replace(part,leanExportHeader,""),original,prefix)); continue;
 			}
-			if(d.polynomial){
-				auto part=replace(exportPolynomialZeroLean(arena,d.input),leanExportHeader,"");
-				appendDomainDeclaration(replace(part,"QSym.PolynomialCertificate","QSym.BindingScalar"~to!string(i)));continue;
-			}
-			auto prefix="QSym.BindingScalar"~to!string(i),goal=scalarGoal(d.result);
-			writeRefinement(prefix~".Certificate",d.result,goal);
+			auto goal=scalarGoal(d.result);
+			refinement(slot,prefix~".Certificate",d.result,goal);
 			auto dest=prefix~".DomainCertificate",domainGoal=([d.input.id]~goal).idup;
 			if(auto previous=domainGoal in domainProofs){
-				appendDomainDeclaration(reuse(dest,*previous,"domain_correct domain_total domain_iff"));
+				aliasPart(slot+1,dest,*previous,"domain_correct domain_total domain_iff");
 			}else{
+				// Domain.simplify reads its sibling Certificate.refinement.
 				auto part=exportDomainCorrectness(arena,d.input,d.result);
-				appendDomainDeclaration(replace(part,"QSym.DomainCertificate",dest)); domainProofs[domainGoal]=dest;
+				scalarParts[slot+1]=ScalarPart(dest,replace(part,"QSym.DomainCertificate",dest),slot); domainProofs[domainGoal]=slot+1;
 			}
-			if(d.value.traced) writeRefinement(prefix~".ValueCertificate",d.value,scalarGoal(d.value));
+			if(d.value.traced) refinement(slot+2,prefix~".ValueCertificate",d.value,scalarGoal(d.value));
 		}
 		foreach(i,r;result.ranks){
 			auto prefix="QSym.BindingRank"~to!string(i);
@@ -32623,6 +32625,8 @@ final class Bindings{
 			code~="  "~decl[0..$-1].replace("\n","\n  ")~"\n";
 			inGroup=(inGroup+1)%32;
 		}
+		// Insert syntax declarations here once the proof has selected its roots.
+		auto reifiedAt=code.length;
 		enum directBetaLimit=128;
 		auto treeSizes=new ubyte[nodes.length];
 		foreach(i,n;nodes) if(used[i]){
@@ -32630,6 +32634,9 @@ final class Bindings{
 			uint size=1;
 			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) size+=treeSizes[child];
 			treeSizes[i]=cast(ubyte)(size>directBetaLimit?directBetaLimit+1:size);
+		}
+		void appendTerm(size_t i){
+			auto n=nodes[i];
 			string expr;
 			final switch(n.op){
 				case BoundOp.conditional:expr=".conditional "~name(n.a)~" "~name(n.b)~" "~name(n.c); break;
@@ -39454,6 +39461,48 @@ final class Bindings{
 		if(lowerResult){
 			code~="theorem lowered (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctx~") : "~left~" = n"~to!string(lowered.id)~".eval ξ := Eq.trans (sound γ ξ ρ) rfl\n";
 			code~="#qsym_check_axioms lowered\n";
+		}
+		// Proofs can retain references assembled during normalization, including
+		// inside auxiliary certificates. Read their emitted symbol references
+		// to avoid duplicating each rule's proof-dependency logic.
+		void references(string content,string prefix,void delegate(size_t,string) @safe found){
+			import std.string : indexOf;
+			while(content.length){
+				auto start=content.indexOf(prefix);
+				if(start<0) break;
+				content=content[cast(size_t)start+prefix.length..$];
+				size_t n,position;
+				while(position<content.length && content[position]>='0' && content[position]<='9'){
+					n=10*n+(content[position]-'0'); ++position;
+				}
+				if(position){ content=content[position..$]; found(n,content); }
+			}
+		}
+		auto tail=code[reifiedAt..$]; code=code[0..reifiedAt];
+		auto required=new bool[nodes.length];
+		references(tail,"(t",(id,suffix){ if(id<used.length && used[id]) required[id]=true; });
+		foreach_reverse(i,n;nodes) if(required[i]){
+			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) required[child]=true;
+		}
+		inGroup=0;
+		foreach(i,needed_;required) if(needed_) appendTerm(i);
+		code~=tail;
+		if(scalarParts.length){
+			import std.algorithm : startsWith;
+			references(code,"QSym.BindingScalar",(id,suffix){
+				if(id>=result.domains.length) return;
+				auto slot=id*3;
+				if(suffix.startsWith(".DomainCertificate.")) ++slot;
+				if(suffix.startsWith(".ValueCertificate.")) slot+=2;
+				scalarParts[slot].needed=true;
+			});
+			foreach_reverse(part;scalarParts) if(part.needed&&part.prerequisite!=size_t.max) scalarParts[part.prerequisite].needed=true;
+			string domains;
+			foreach(part;scalarParts) if(part.needed){
+				if(result.domains.length<64) domains~=part.code;
+				else domains~="qsym_declarations\n  "~part.code[0..$-1].replace("\n","\n  ")~"\n";
+			}
+			code=leanExportHeader~domains~code[leanExportHeader.length..$];
 		}
 		return code~"#qsym_check_axioms sound\n#qsym_check_axioms domain\nend QSym.BindingCertificate\n";
 	}
