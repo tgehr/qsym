@@ -1978,6 +1978,10 @@ final class Bindings{
 			default:return false;
 		}
 	}
+	private bool directRecursiveCall(BoundNode n,uint index){
+		return n.op==BoundOp.apply && nodes[n.a].op==BoundOp.variable && nodes[n.a].data==index;
+	}
+
 	private void checkProgram(BoundTerm t){
 		if(!depends(t,1)) return;
 		auto n=node(t);
@@ -1986,8 +1990,7 @@ final class Bindings{
 			checkProgram(at(n.a)); if(n.b!=uint.max) checkProgram(at(n.b)); if(n.c!=uint.max) checkProgram(at(n.c)); return;
 		}
 		if(n.op==BoundOp.apply){
-			auto f=nodes[n.a];
-			enforce(f.op==BoundOp.variable&&f.data==1,"unsupported higher-order recursion");
+			if(!directRecursiveCall(n,1)) checkProgram(at(n.a));
 			checkProgram(at(n.b)); return;
 		}
 		throw new Exception("recursive definitions cannot inspect definedness or use higher-order recursion yet");
@@ -2019,8 +2022,7 @@ final class Bindings{
 		// Under a binder the recursion is another variable: a function, as the
 		// kernel of a composition, that reads it there is not read pointwise.
 		if(n.op==BoundOp.lambda||n.op==BoundOp.set) return false;
-		if(n.op==BoundOp.apply){
-			if(nodes[n.a].op!=BoundOp.variable||nodes[n.a].data!=1) return false;
+		if(directRecursiveCall(n,1)){
 			if(nodes[n.b].op==BoundOp.variable&&nodes[n.b].data==0){
 				if(value) law=ns~"self";
 			}else{
@@ -2270,8 +2272,10 @@ final class Bindings{
 		if(!depends(t,recursiveIndex)) return Continuity.constant;
 		auto n=node(t);
 		if(n.op==BoundOp.apply){
-			auto f=nodes[n.a];
-			if(f.op!=BoundOp.variable||f.data!=recursiveIndex) return Continuity.unsupported;
+			// An ordinary application is strict in both partial operands. A
+			// direct call reads the recursive environment at its argument.
+			if(!directRecursiveCall(n,recursiveIndex) && continuity(at(n.a),recursiveIndex)==Continuity.unsupported)
+				return Continuity.unsupported;
 			return continuity(at(n.b),recursiveIndex)==Continuity.unsupported?Continuity.unsupported:Continuity.continuous;
 		}
 		if(!strictDistribution(n.op)&&n.op!=BoundOp.conditional&&n.op!=BoundOp.primitive&&n.op!=BoundOp.guard&&n.op!=BoundOp.sequence&&
@@ -28763,6 +28767,9 @@ final class Bindings{
 	}
 	private string valueOperation(BoundNode n){
 		final switch(n.op){
+			case BoundOp.apply:
+				return "(fun (f : Option ("~leanType(types[nodes[n.a].type])~" : Binding.Ty).denote) (x : Option ("~
+					leanType(types[nodes[n.b].type])~" : Binding.Ty).denote) => f.bind (fun g => x.bind g))";
 			case BoundOp.distributionInverseCover:return "Distribution.GraphFibre.Coordinates.value";
 			case BoundOp.distributionInversePart:return "Distribution.GraphFibre.Coordinates.restricted";
 			case BoundOp.distributionRadiusImage:return "Distribution.GraphFibre.radiusImageValue";
@@ -28817,7 +28824,7 @@ final class Bindings{
 			case BoundOp.defined:return "Binding.definedValue";
 			case BoundOp.holds:return "Binding.holdsValue";
 			case BoundOp.guard:return "Binding.guardValue";
-			case BoundOp.scalar,BoundOp.variable,BoundOp.lambda,BoundOp.apply,BoundOp.sequence,BoundOp.global,BoundOp.set,BoundOp.typeValue,BoundOp.bottom,BoundOp.fixed,BoundOp.unit,BoundOp.vectorNil:assert(0);
+			case BoundOp.scalar,BoundOp.variable,BoundOp.lambda,BoundOp.sequence,BoundOp.global,BoundOp.set,BoundOp.typeValue,BoundOp.bottom,BoundOp.fixed,BoundOp.unit,BoundOp.vectorNil:assert(0);
 		}
 	}
 	private string leanType(TypeId t){
@@ -32974,7 +32981,7 @@ final class Bindings{
 			string program(uint id){
 				auto t=at(id),q=nodes[id];
 				if(!depends(t,1)) return "(.constant (fun x => "~name(id)~".eval ξ "~env~"))";
-				if(q.op==BoundOp.apply) return "(.call "~program(q.b)~")";
+				if(directRecursiveCall(q,1)) return "(.call "~program(q.b)~")";
 				if(q.op==BoundOp.conditional) return "(.branch "~program(q.a)~" "~program(q.b)~" "~program(q.c)~")";
 				auto x=program(q.a),y=q.b==uint.max?"":program(q.b);
 				if(q.op==BoundOp.guard) return "(.branch "~x~" "~y~" (.constant (fun _ => none)))";
@@ -32993,7 +33000,7 @@ final class Bindings{
 					if(treeSizes[id]<=32) return "rfl";
 					return "(Binding.Expr.eval_unused_recursion "~name(id)~" rfl ξ ρ g (fun _ => none) x)";
 				}
-				if(q.op==BoundOp.apply){ auto h=programProof(q.b); return h=="rfl"?h:"(congrArg (fun z : Option "~a~" => z.bind g) "~h~")"; }
+				if(directRecursiveCall(q,1)){ auto h=programProof(q.b); return h=="rfl"?h:"(congrArg (fun z : Option "~a~" => z.bind g) "~h~")"; }
 				if(q.op==BoundOp.conditional) return "(Binding.conditional_congr "~programProof(q.a)~" "~programProof(q.b)~" "~programProof(q.c)~")";
 				auto x=programProof(q.a),y=q.b==uint.max?"":programProof(q.b);
 				auto op=q.op==BoundOp.sequence?"(fun (x : Option ("~leanType(types[nodes[q.a].type])~" : Binding.Ty).denote) (y : Option ("~leanType(types[nodes[q.b].type])~" : Binding.Ty).denote) => x.bind (fun _ => y))":valueOperation(q);
@@ -37286,7 +37293,7 @@ final class Bindings{
 					auto add=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
 					string step(uint s,bool below){
 						auto x=nodes[s]; if(!depends(at(s),1)) return "Recursion.Program.LocalOn.constant";
-						if(x.op==BoundOp.apply){
+						if(directRecursiveCall(x,1)){
 							ulong k; enforce(countdownArgument(x.b,k),"peeled call");
 							auto use=below?"Recursion.peel_"~kind~"_absurd "~c~" "~reach~(kind=="le"||kind=="gt"?" (of_decide_eq_true rfl)":"")~" x y hx":
 								"Recursion.peel_"~kind~"_call "~c~" "~reach~" "~to!string(k)~" (of_decide_eq_true rfl) x y hx hy";
@@ -37342,7 +37349,7 @@ final class Bindings{
 					auto bound=arena.view(arena.at(nodes[nodes[guarded].a].data)).value==Builtin.ltN?"lt":"le";
 					string local(uint s){
 						auto x=nodes[s]; if(!depends(at(s),1)) return "Recursion.Program.Local.constant";
-						if(x.op==BoundOp.apply){
+						if(directRecursiveCall(x,1)){
 							ulong k; enforce(countdownArgument(x.b,k),"guarded call");
 							return "(Recursion.Program.Local.call Recursion.Program.Local.constant (fun _ x y hx hy => Recursion."~bound~"_sub_local _ (some "~to!string(k)~") x y hx hy))";
 						}
@@ -37924,7 +37931,7 @@ final class Bindings{
 						auto a=nodes[x],b=nodes[y];
 						if(droppableSequence(x)) return "(Recursion.Program.Extends.seq "~extension(a.b,y)~")";
 						enforce(a.op==b.op&&a.data==b.data,"missing extension of a program");
-						if(a.op==BoundOp.apply) return "(Recursion.Program.Extends.call "~extension(a.b,b.b)~")";
+						if(directRecursiveCall(a,1)) return "(Recursion.Program.Extends.call "~extension(a.b,b.b)~")";
 						if(a.op==BoundOp.conditional) return "(Recursion.Program.Extends.branch "~extension(a.a,b.a)~" "~extension(a.b,b.b)~" "~extension(a.c,b.c)~")";
 						if(a.op==BoundOp.guard) return "(Recursion.Program.Extends.branch "~extension(a.a,b.a)~" "~extension(a.b,b.b)~" "~refl~")";
 						if(a.op==BoundOp.primitive){
