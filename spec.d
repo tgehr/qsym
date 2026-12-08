@@ -158,9 +158,10 @@ struct Parser{
 			p.called=true; p.args~=factor(depth+1); return p;
 		}
 		lookahead=lexer;
-		if((token.text=="μ"||token.text=="mu")&&lookahead.next().text=="("){
+		if((token.text=="μ"||token.text=="mu"||token.text=="μ₀"||token.text=="mu0")&&lookahead.next().text=="("){
+			bool zero=token.text=="μ₀"||token.text=="mu0";
 			next(); expect("("); auto name=ident(); expect(":"); auto ty=typeExpression(depth+1);
-			expect(")"); expect("."); auto p=pattern("$fix",[expression(depth+1)]); p.binder=name; p.annotation=ty; return p;
+			expect(")"); expect("."); auto p=pattern(zero?"$fixZero":"$fix",[expression(depth+1)]); p.binder=name; p.annotation=ty; return p;
 		}
 		if(token.text=="undefined"&&lookahead.next().text=="("){
 			next(); expect("("); auto p=pattern("$bottom",[]); p.annotation=typeExpression(depth+1); expect(")"); return p;

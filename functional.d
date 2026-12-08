@@ -101,7 +101,7 @@ struct FunctionSyntax{
 		return left~"→"~typeName(v.fields[1],locals);
 	}
 	private bool reserved(string name){
-		return distributionName(name)||typeAlias(name)||isConstructor(name)||name=="λ"||name=="lambda"||name=="μ"||name=="mu"||name=="undefined"||name=="if"||name=="then"||name=="else"||
+		return distributionName(name)||typeAlias(name)||isConstructor(name)||name=="λ"||name=="lambda"||name=="μ"||name=="mu"||name=="μ₀"||name=="mu0"||name=="undefined"||name=="if"||name=="then"||name=="else"||
 			name=="∑"||name=="sum"||name=="domain"||name=="defined"||name=="holds"||name=="guard"||name=="seq"||name=="Set"||name=="sub"||name=="dot"||name=="get"||name=="Π"||name=="Pi";
 	}
 	private bool distributionName(string name){
@@ -140,7 +140,7 @@ struct FunctionSyntax{
 	private bool special(Pattern p){
 		if(p.name=="$type"||p.name=="$arrowtype"||p.name=="$tuple"||p.name=="$matmul"||p.name=="dot"||p.name=="get") return true;
 		if(typeAlias(p.name)||p.name=="Set"||distributionName(p.name)||p.name=="$distribution"||p.name=="$integral"||p.name=="$disintegrate"||p.name=="$distributionApply") return true;
-		if(p.name=="$sum"||p.name=="$lim"||p.name=="$fix"||p.name=="$bottom"||p.name=="$lambda"||p.name=="$set"||p.name=="$apply"||p.name=="$member"||p.name=="$subset"||
+		if(p.name=="$sum"||p.name=="$lim"||p.name=="$fix"||p.name=="$fixZero"||p.name=="$bottom"||p.name=="$lambda"||p.name=="$set"||p.name=="$apply"||p.name=="$member"||p.name=="$subset"||
 			p.name=="domain"||p.name=="defined"||p.name=="holds"||p.name=="guard"||p.name=="seq") return true;
 		if(p.annotation !is null&&p.annotation.args.length) return true;
 		foreach(f;functions) if(f.name==p.name) return true;
@@ -149,7 +149,7 @@ struct FunctionSyntax{
 	}
 	private BoundTerm parseBound(Arena a,Bindings b,Pattern raw){
 		void collect(Pattern p,string[] bound){
-			if(p.name=="$sum"||p.name=="$lim"||p.name=="$fix"||p.name=="$lambda"||p.name=="$set"){
+			if(p.name=="$sum"||p.name=="$lim"||p.name=="$fix"||p.name=="$fixZero"||p.name=="$lambda"||p.name=="$set"){
 				enforce(!reserved(p.binder),"reserved binder name: "~p.binder);
 				for(auto ty=p.annotation;ty.name=="$subset";ty=ty.args[0]){
 					enforce(!reserved(ty.binder),"reserved binder name: "~ty.binder); collect(ty.predicate,bound~ty.binder);
@@ -365,11 +365,21 @@ struct FunctionSyntax{
 					return finish(b.tensor(op,left,right));
 				}
 			}
-			if(p.name=="$fix"){
+			if(p.name=="$fix"||p.name=="$fixZero"){
 				auto ty=type(p.annotation,locals,null,localTypes),v=pool.view(ty);
 				enforce(v.kind==TypeKind.function_||v.kind==TypeKind.distribution||v.kind<=TypeKind.complex||v.kind==TypeKind.tuple||v.kind==TypeKind.vector,
 					"a fixed point requires a supported function, distribution, or first-order data type");
 				auto inner=b.push(ctx,ty),body=build(p.args[0],inner,[p.binder]~locals,ty,depth+1);
+				if(p.name=="$fixZero"){
+					if(v.kind==TypeKind.distribution) return finish(b.flatFixed(body,true));
+					enforce(v.kind==TypeKind.function_&&pool.view(v.fields[1]).kind==TypeKind.distribution,
+						"a zero-seeded fixed point requires a distribution or a distribution-valued function");
+					if(b.node(body).op==BoundOp.variable&&b.node(body).data==0){
+						auto arg=b.push(inner,v.fields[0]);
+						body=b.lambda(b.apply(b.variable(arg,1),b.variable(arg,0)));
+					}
+					return finish(b.hint(b.zeroKernel(body),p.binder));
+				}
 				if(v.kind==TypeKind.distribution) return finish(b.distributionBinder(b.hint(b.lambda(body),p.binder)));
 				if(v.kind!=TypeKind.function_) return finish(b.flatFixed(body));
 				if(b.node(body).op==BoundOp.variable&&b.node(body).data==0){
@@ -748,7 +758,8 @@ struct FunctionSyntax{
 				case BoundOp.distributionInverseCover,BoundOp.distributionInversePart:goto case BoundOp.distributionZero;
 				case BoundOp.distributionKernel,BoundOp.distributionFixed:{
 					auto fn=b.at(n.a),name=fresh(locals,b.binderHint(fn).name);
-					return "μ("~name~":"~typeName(b.type(t),locals)~"). "~render(b.at(b.node(fn).a),[name]~locals,depth+1);
+					string binder=n.op==BoundOp.distributionKernel&&b.needsZeroBinder(t)?"μ₀":"μ";
+					return binder~"("~name~":"~typeName(b.type(t),locals)~"). "~render(b.at(b.node(fn).a),[name]~locals,depth+1);
 				}
 				case BoundOp.distributionRetry:{
 					auto h=b.binderHint(t).name,name=fresh(locals,h.length?h:"d");

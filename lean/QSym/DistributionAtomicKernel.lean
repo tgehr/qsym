@@ -311,6 +311,42 @@ theorem total_of_forward_check {a c : Binding.Ty} (step : Binding.Expr (a :: Γ)
   have at_x := congrFun (Option.some.inj eq) x
   exact Option.isSome_iff_exists.mp (Option.some.inj at_x)
 
+/-- A kernel that advances neither its undefined nor its zero approximation
+has no completed returns and emits no mass at any finite stage. -/
+theorem functionValue_zero_invariant {f : (ι → Option (D α)) → Option (ι → Option (D α))}
+    (empty : f (fun _ => none) = some (fun _ => none))
+    (zero : f (fun _ => zeroValue) = some (fun _ => zeroValue)) :
+    functionValue (some f) = some (fun _ => zeroValue) := by
+  have missing (n : ℕ) : Recursion.iterate f n = fun _ => none := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [Recursion.iterate, ih, empty]; rfl
+  have incomplete (x : ι) : Recursion.settle (fun n => Recursion.iterate f n x) = none := by
+    apply Recursion.settle_eq_none
+    rintro ⟨_, n, h⟩
+    have hn := h n le_rfl
+    rw [missing] at hn
+    contradiction
+  have noMass (n : ℕ) : iterateKernel (fun k x => (f k).bind (· x)) n = fun _ => zeroValue := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [iterateKernel, ih, zero]; rfl
+  apply congrArg some
+  funext x
+  change (Recursion.settle (fun n => Recursion.iterate f n x)).orElse _ = _
+  rw [incomplete]
+  change limitValue (fun n => iterateKernel (fun k x => (f k).bind (· x)) n x) = _
+  simpa only [noMass] using (limitValue_zero (α := α))
+
+theorem reduce_zero_invariant {a b : Binding.Ty}
+    (src : Binding.Expr (.arrow a (.distribution b) :: Γ) (.arrow a (.distribution b)))
+    (empty : Binding.Reduction (.app (.lam src) (.lam (.constant none))) (.lam (.constant none)))
+    (zero : Binding.Reduction (.app (.lam src) (.lam (.constant zeroValue))) (.lam (.constant zeroValue))) :
+    Binding.Reduction (.unary (a := .arrow (.arrow a (.distribution b)) (.arrow a (.distribution b)))
+      (b := .arrow a (.distribution b)) functionValue (.lam src)) (.lam (.constant zeroValue)) :=
+  reduceFunction src _ functionValue (fun _ _ _ => zeroValue)
+    (fun ξ ρ => functionValue_zero_invariant (empty.sound ξ ρ) (zero.sound ξ ρ)) (fun _ _ _ => rfl)
+
 theorem functionValue_forward_fails (next : ι → Option ι)
     (fails : ∀ x, ∃ n, followInput next n x = none)
     {f : (ι → Option (D α)) → Option (ι → Option (D α))}
