@@ -4247,6 +4247,11 @@ private Case[] cases(){
 	Case("RandomRecursionMassScaled","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else scaleD(1/2,bindD(f(n sub 1),λ(v:ℕ).δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
 	Case("RandomRecursionMassParameter","λ(p:ℝ).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v)),scaleD(1-p,δ(v+1)))))(n))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (1:ℝ)"),
 	Case("RandomRecursionMassAt","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/3,δ(v)),scaleD(1/3,δ(v+1)))))(4))","ℝ","16/81"),
+	// Moments with a symbolic probability: the kernels compare as strict
+	// polynomials in the opened parameter, read through the scalars p and 1-p.
+	Case("RandomMomentParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). get((((((1:ℝ),p),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+	Case("RandomMomentParameterSwap","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v)),scaleD(1-p,δ(v+1)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). get((((((1:ℝ),-p+1),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+	Case("RandomMomentParameterStride","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+2)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). get((((((1:ℝ),2·p),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
 	// Draws: recursions whose kernels call them again, as two independent
 	// results of calls combined, or a random choice of a call.
 	Case("RandomDrawTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
@@ -8101,6 +8106,7 @@ private void run(string directory){
 		if(c.name.indexOf("RandomSecond")==0) enforce(certificate.indexOf("Recursion.fixed_draw_second ")>=0,c.name~" second moment");
 		if(c.name=="RandomSecondQuadraticWeight") enforce(certificate.indexOf("Recursion.fixed_draw_quadratic ")>=0,c.name~" quadratic weight");
 		if(c.name=="RandomSecondTwoCalls") enforce(certificate.indexOf("Ascent.nonzero_of_bound ")>=0,c.name~" guard implied above the base cases");
+		if(c.name.indexOf("RandomMomentParameter")==0) enforce(certificate.indexOf("StrictPolynomial.agree")>=0,c.name~" kernels compared as strict polynomials in the parameter");
 		if(c.name.indexOf("DiracTuple")==0||c.name=="DiracVectorFactorial") enforce(certificate.indexOf("Recursion.function_dirac ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name~" components opened");
 		if(c.name=="DiracAccumulatorHarmonic") enforce(certificate.indexOf("Summation.range_defined ")>=0,c.name~" definedness of a finite sum");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");

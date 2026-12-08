@@ -13116,6 +13116,45 @@ final class Bindings{
 		Rational[string] terms;
 	}
 	private enum StrictStep{ none,literal,guard,sum,product,power,embedding }
+	// The atoms and literals inside the scalar terms of the IR, apart from
+	// the nodes of the bindings.
+	private enum uint strictScalar=1u<<31;
+	private enum StrictScalarStep{ atom,literal,sum,product,repeatedSum,repeatedProduct,power,embedding }
+	// How a scalar term of the IR reads its operands, as its certificate
+	// writes it: a sum or a product of distinct operands joins two of them, a
+	// repeated operand is read by halves.
+	private StrictScalarStep strictScalarStep(Term t){
+		auto n=arena.node(t); Number v;
+		if(n.sort!=Sort.natural&&n.sort!=Sort.integer&&n.sort!=Sort.rational&&n.sort!=Sort.real_) return StrictScalarStep.atom;
+		if(literalNumber(t,v)){
+			if(!v.im.zero||(n.sort==Sort.natural||n.sort==Sort.integer)&&!v.re.integral||n.sort==Sort.natural&&v.re<Rational(0)) return StrictScalarStep.atom;
+			return StrictScalarStep.literal;
+		}
+		if(n.op==Op.add||n.op==Op.mul){
+			bool add=n.op==Op.add;
+			if(n.region&&n.arity==1){
+				auto e=arena.operands(t)[0];
+				if(e.count<2||e.count>8) return StrictScalarStep.atom;
+				return add?StrictScalarStep.repeatedSum:StrictScalarStep.repeatedProduct;
+			}
+			if(n.region||n.arity==2) return add?StrictScalarStep.sum:StrictScalarStep.product;
+			return StrictScalarStep.atom;
+		}
+		if(n.op==Op.pow&&n.arity==1&&n.value>=1&&n.value<=4) return StrictScalarStep.power;
+		if(n.op!=Op.builtin) return StrictScalarStep.atom;
+		switch(cast(Builtin)n.value){
+			case Builtin.addN,Builtin.addZ,Builtin.addQ:return n.arity==2?StrictScalarStep.sum:StrictScalarStep.atom;
+			case Builtin.mulN,Builtin.mulZ,Builtin.mulQ:return n.arity==2?StrictScalarStep.product:StrictScalarStep.atom;
+			case Builtin.castNZ,Builtin.castZQ,Builtin.castQR:return n.arity==1?StrictScalarStep.embedding:StrictScalarStep.atom;
+			default:return StrictScalarStep.atom;
+		}
+	}
+	// A scalar node of the bindings that is read through its term.
+	private bool strictScalarNode(uint id){
+		auto q=nodes[id]; Sort sort;
+		if(q.op!=BoundOp.scalar||strictStep(id)!=StrictStep.none) return false;
+		return pool.scalarSort(types[q.type],sort)&&(sort==Sort.natural||sort==Sort.integer||sort==Sort.rational||sort==Sort.real_);
+	}
 	// How a node of a strict polynomial reads its operands.
 	private StrictStep strictStep(uint id){
 		auto q=nodes[id]; Sort sort;
@@ -13140,7 +13179,7 @@ final class Bindings{
 			default:return StrictStep.none;
 		}
 	}
-	private bool strictPolynomial(uint body,out StrictPolynomial result){
+	private bool strictPolynomial(uint body,out StrictPolynomial result,bool scalars=false){
 		import std.algorithm:sort,map; import std.array:array,split;
 		bool[uint] conditions,atoms,literals; Rational[string][uint] memo; bool ok=true;
 		if(types[nodes[body].type]!=scalarType(Sort.real_)) return false;
@@ -13160,9 +13199,41 @@ final class Bindings{
 			}
 			return pruned(r);
 		}
+		Rational[string] visitScalar(Term t){
+			auto k=strictScalar|t.id;
+			if(auto old=k in memo) return *old;
+			auto n=arena.node(t); Rational[string] r; Number v;
+			final switch(strictScalarStep(t)){
+				case StrictScalarStep.literal:literalNumber(t,v); literals[k]=true; if(!v.re.zero) r[""]=v.re; break;
+				case StrictScalarStep.sum:r=sum(visitScalar(arena.viewChild(t,0)),visitScalar(arena.viewChild(t,1))); break;
+				case StrictScalarStep.product:r=product(visitScalar(arena.viewChild(t,0)),visitScalar(arena.viewChild(t,1))); break;
+				case StrictScalarStep.repeatedSum:{
+					auto e=arena.operands(t)[0]; Rational[string] count; count[""]=Rational(e.count);
+					r=product(count,visitScalar(e.term)); break;
+				}
+				case StrictScalarStep.repeatedProduct:{
+					auto e=arena.operands(t)[0],base=visitScalar(e.term); r[""]=Rational(1);
+					foreach(i;0..e.count) r=product(r,base);
+					break;
+				}
+				case StrictScalarStep.power:{
+					auto base=visitScalar(arena.viewChild(t,0)); r[""]=Rational(1);
+					foreach(i;0..n.value) r=product(r,base);
+					break;
+				}
+				case StrictScalarStep.embedding:r=visitScalar(arena.viewChild(t,0)); break;
+				case StrictScalarStep.atom:{
+					if(n.sort!=Sort.natural&&n.sort!=Sort.integer&&n.sort!=Sort.rational&&n.sort!=Sort.real_) ok=false;
+					atoms[k]=true; r[key([k])]=Rational(1); break;
+				}
+			}
+			if(r.length>64) ok=false;
+			memo[k]=r; return r;
+		}
 		Rational[string] visit(uint id){
 			if(auto old=id in memo) return *old;
 			auto q=nodes[id]; Rational[string] r; Number v;
+			if(scalars&&strictScalarNode(id)){ r=visitScalar(arena.at(q.data)); memo[id]=r; return r; }
 			final switch(strictStep(id)){
 				case StrictStep.literal:literalNumber(arena.at(q.data),v); literals[id]=true; if(!v.re.zero) r[""]=v.re; break;
 				case StrictStep.guard:conditions[q.a]=true; r=visit(q.b); break;
@@ -13199,8 +13270,13 @@ final class Bindings{
 			first=nodes[first].a; second=nodes[second].a;
 		}
 		if(nodes[first].op==BoundOp.lambda||nodes[second].op==BoundOp.lambda||nodes[first].context!=nodes[second].context) return false;
+		return strictBodiesAgree(first,second,false)||strictBodiesAgree(first,second,true);
+	}
+	// Two bodies that are strict polynomials that agree, with the scalar terms
+	// of the IR read as atoms or through their sums, products and literals.
+	private bool strictBodiesAgree(uint first,uint second,bool scalars){
 		StrictPolynomial x,y;
-		if(!strictPolynomial(first,x)||!strictPolynomial(second,y)) return false;
+		if(!strictPolynomial(first,x,scalars)||!strictPolynomial(second,y,scalars)) return false;
 		if(x.conditions!=y.conditions||x.atoms!=y.atoms||x.terms!=y.terms) return false;
 		ulong cases=1; foreach(a;x.atoms) cases*=2; foreach(c;x.conditions) cases*=3;
 		return cases<=256;
@@ -13225,17 +13301,24 @@ final class Bindings{
 	private string strictPolynomialIdentity(uint first,uint second,string env){
 		import std.algorithm:sort;
 		StrictPolynomial x,y;
-		enforce(strictPolynomial(first,x)&&strictPolynomial(second,y),"missing strict polynomial");
+		// The scalar terms are read through only where they must be.
+		bool scalars=!strictBodiesAgree(first,second,false);
+		enforce(strictPolynomial(first,x,scalars)&&strictPolynomial(second,y,scalars),"missing strict polynomial");
 		// The atoms and literals of each kind by their index there, the
 		// conditions by theirs.
 		static immutable Sort[4] kinds=[Sort.natural,Sort.integer,Sort.rational,Sort.real_];
 		size_t kindOf(uint id){
-			Sort s; enforce(pool.scalarSort(types[nodes[id].type],s),"missing sort");
+			Sort s;
+			if(id&strictScalar) s=arena.sort(arena.at(id&~strictScalar));
+			else enforce(pool.scalarSort(types[nodes[id].type],s),"missing sort");
 			foreach(k,kind;kinds) if(kind==s) return k;
 			enforce(false,"missing kind"); assert(0);
 		}
 		string[][4] values; size_t[uint] indexAt;
-		void place(uint id){ if(id in indexAt) return; auto k=kindOf(id); indexAt[id]=values[k].length; values[k]~="("~name(id)~".eval ξ "~env~")"; }
+		void place(uint id){
+			if(id in indexAt) return; auto k=kindOf(id); indexAt[id]=values[k].length;
+			values[k]~=id&strictScalar?"(n"~to!string(id&~strictScalar)~".eval ξ)":"("~name(id)~".eval ξ "~env~")";
+		}
 		foreach(a;x.atoms) place(a);
 		bool[uint] literalSet; foreach(l;x.literals~y.literals) literalSet[l]=true;
 		auto literals=literalSet.keys; sort(literals);
@@ -13248,21 +13331,42 @@ final class Bindings{
 		// those.
 		string[] known,facts;
 		foreach(l;literals){
-			Number v; enforce(literalNumber(arena.at(nodes[l].data),v),"missing literal");
-			auto k=kindOf(l),i=indexAt[l],q=v.re,n=to!string(q.numerator),d=q.denominator,lit="n"~to!string(nodes[l].data);
+			auto data=l&strictScalar?l&~strictScalar:nodes[l].data;
+			Number v; enforce(literalNumber(arena.at(data),v),"missing literal");
+			auto k=kindOf(l),i=indexAt[l],q=v.re,n=to!string(q.numerator),d=q.denominator,lit="n"~to!string(data);
 			known~="("~to!string(4*i+k)~", ("~n~", "~to!string(d-1)~"))";
 			auto index=to!string(i);
 			if(k==0) facts~="(StrictPolynomial.fact_natural _ "~index~" "~n~" (Numeric.calculate_sound ξ "~lit~" ("~n~" : ℕ) rfl))";
 			else if(k==1) facts~="(StrictPolynomial.fact_integer _ "~index~" ("~n~") (Numeric.calculate_sound ξ "~lit~" ("~n~" : ℤ) rfl))";
 			else if(q.integral) facts~="(StrictPolynomial.fact_"~(k==2?"rational":"real")~"_integer _ "~index~" ("~n~") (Numeric.calculate_sound ξ "~lit~" ("~n~" : ℚ) rfl))";
 			else{
-				auto data=SourceCertificates.q(q);
-				facts~="(StrictPolynomial.fact_"~(k==2?"rational":"real")~" _ "~index~" "~data~" ("~n~") "~to!string(d)~" (of_decide_eq_true rfl) rfl (Numeric.calculate_sound ξ "~lit~" "~data~" rfl))";
+				auto fraction=SourceCertificates.q(q);
+				facts~="(StrictPolynomial.fact_"~(k==2?"rational":"real")~" _ "~index~" "~fraction~" ("~n~") "~to!string(d)~" (of_decide_eq_true rfl) rfl (Numeric.calculate_sound ξ "~lit~" "~fraction~" rfl))";
+			}
+		}
+		// A repeated operand as its certificate reads it, by halves.
+		string repeated(string op,string x,uint count){
+			if(count==1) return x;
+			auto half=repeated(op,x,count/2),twice="(."~op~" "~half~" "~half~")";
+			return count&1?"(."~op~" "~twice~" "~x~")":twice;
+		}
+		string scalarTerm(Term t){
+			if(auto i=(strictScalar|t.id) in indexAt) return "(.atom "~to!string(*i)~")";
+			auto n=arena.node(t);
+			final switch(strictScalarStep(t)){
+				case StrictScalarStep.sum:return "(.add "~scalarTerm(arena.viewChild(t,0))~" "~scalarTerm(arena.viewChild(t,1))~")";
+				case StrictScalarStep.product:return "(.mul "~scalarTerm(arena.viewChild(t,0))~" "~scalarTerm(arena.viewChild(t,1))~")";
+				case StrictScalarStep.repeatedSum:{ auto e=arena.operands(t)[0]; return repeated("add",scalarTerm(e.term),e.count); }
+				case StrictScalarStep.repeatedProduct:{ auto e=arena.operands(t)[0]; return repeated("mul",scalarTerm(e.term),e.count); }
+				case StrictScalarStep.power:return "(.pow "~scalarTerm(arena.viewChild(t,0))~" "~to!string(n.value)~")";
+				case StrictScalarStep.embedding:return "(."~builtinInfo(cast(Builtin)n.value).code~" "~scalarTerm(arena.viewChild(t,0))~")";
+				case StrictScalarStep.literal,StrictScalarStep.atom:enforce(false,"missing atom of a strict polynomial"); assert(0);
 			}
 		}
 		string term(uint id){
 			auto q=nodes[id];
 			if(auto i=id in indexAt) return "(.atom "~to!string(*i)~")";
+			if(scalars&&strictScalarNode(id)) return scalarTerm(arena.at(q.data));
 			final switch(strictStep(id)){
 				case StrictStep.guard:return "(.guard "~to!string(conditionAt[q.a])~" "~term(q.b)~")";
 				case StrictStep.sum:return "(.add "~term(q.a)~" "~term(q.b)~")";
