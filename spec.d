@@ -45,6 +45,8 @@ struct Parser{
 	private Token token;
 	private size_t integerEnd;
 	private bool typeArrows;
+	private bool recordSums;
+	private string[2][Pattern] sumOperands;
 	private void next(){
 		integerEnd=token.kind==TokenKind.integer||token.kind==TokenKind.decimal?token.offset+token.text.length:size_t.max;
 		token=lexer.next();
@@ -296,12 +298,16 @@ struct Parser{
 		return p;
 	}
 	private Pattern sum(uint depth){
+		auto start=token.offset;
 		auto p=product(depth);
 		while(token.text=="+"||token.text=="-"||token.text=="sub"){
+			auto split=token.offset;
 			auto op=token.text; next();
+			auto right=token.offset;
 			auto q=product(depth);
 			if(op=="-") q=pattern("$neg",[q]);
 			p=pattern(op=="sub"?"subN":"$add",[p,q]);
+			if(recordSums && op=="+") sumOperands[p]=[lexer.spelling(start,split),lexer.spelling(right,token.offset)];
 		}
 		return p;
 	}
@@ -393,6 +399,16 @@ struct Parser{
 	Pattern parseRawExpression(){
 		typeArrows=true; lexer=Lexer(source); next(); auto p=expression();
 		take(";"); enforce(token.kind==TokenKind.end,"unexpected token: "~token.text); return p;
+	}
+
+	// Clients which rebind additive branches separately need the parser's
+	// actual operand boundaries, including the scope of nested binders.
+	Pattern parseRawExpression(out string[2][Pattern] additions){
+		recordSums=true;
+		scope(exit){ recordSums=false; sumOperands=null; }
+		auto result=parseRawExpression();
+		additions=sumOperands;
+		return result;
 	}
 	Pattern parseExpression(ref Parameter[] parameters){ return elaborate(parseRawExpression(),parameters); }
 
@@ -820,6 +836,15 @@ string leanPattern(Pattern p){
 	string s="(."~p.name;
 	foreach(arg;p.args) s~=" "~leanPattern(arg);
 	return s~")";
+}
+
+unittest{
+	import std.string : strip;
+	string[2][Pattern] sums;
+	auto expr=Parser("(√4̅ + 3) + (if true then 1+2 else 3)").parseRawExpression(sums);
+	auto top=sums[expr], inner=sums[expr.args[0]];
+	assert(top[0].strip=="(√(4) + 3)" && top[1].strip=="(if true then 1+2 else 3)");
+	assert(inner[0].strip=="√(4)" && inner[1].strip=="3");
 }
 
 unittest{

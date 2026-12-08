@@ -17,6 +17,8 @@ struct Lexer{
 	private size_t pos;
 	private string previous;
 	this(string source){ validate(source); this.source=source; }
+	// Offsets refer to this spelling after the lexer expands combining radicals.
+	string spelling(size_t first,size_t last) const { return source[first..last]; }
 	private dchar cur(){ auto i=pos; return decode(source,i); }
 	private void advance(){ decode(source,pos); }
 	private void ws(){
