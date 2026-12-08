@@ -31849,9 +31849,17 @@ final class Bindings{
 					}
 					// The row taken is the first summand of the choice where the test
 					// holds and the choice is not reversed, or the test fails and it is.
+					// A summand that reads no call is a leaf of the program, the mask
+					// of its row: off where it is not taken, its row where it is.
 					string select(){
 						auto t=decide(),nt="(congrArg Value.not "~t~")";
-						return "(Phase."~(d.value!=d.reverse?"first":"second")~" "~hadd~" "~(d.reverse?nt~" "~t:t~" "~nt)~")";
+						auto left=d.reverse?nt:t,right=d.reverse?t:nt,q=nodes[d.choice];
+						bool first=d.value!=d.reverse,leftLeaf=!depends(at(q.a),1),rightLeaf=!depends(at(q.b),1);
+						if(first&&rightLeaf) return "(Phase.step_on_rev "~hadd~" (Phase.mask_off "~right~" _) "~left~")";
+						if(first&&leftLeaf) return "(Eq.trans (Phase.base_on "~hadd~" "~right~") (Phase.mask_on "~left~" _))";
+						if(!first&&leftLeaf) return "(Phase.step_on "~hadd~" (Phase.mask_off "~left~" _) "~right~")";
+						if(!first&&rightLeaf) return "(Eq.trans (Phase.base_on_rev "~hadd~" "~left~") (Phase.mask_on "~right~" _))";
+						return "(Phase."~(first?"first":"second")~" "~hadd~" "~left~" "~right~")";
 					}
 					string rows(uint p){
 						if(!contains(p)) return "rfl";

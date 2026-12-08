@@ -90,6 +90,13 @@ theorem base_on {u : ℕ → Option γ} (hadd : add = Value.add) (hq : Q.eval g 
   subst hadd
   simp only [Recursion.Program.eval, hq, Option.some_bind, if_false]
   cases u x <;> simp [Value.add]
+
+theorem base_on_rev {u : ℕ → Option γ} (hadd : add = Value.add) (hq : Q.eval g x = some false) :
+    (Recursion.Program.binary add hl hr (.branch Q B (.constant (fun _ => some 0))) (.constant u)).eval g x =
+      u x := by
+  subst hadd
+  simp only [Recursion.Program.eval, hq, Option.some_bind, if_false]
+  cases u x <;> simp [Value.add]
 end
 
 theorem mask_off {γ : Type} [Zero γ] {t : Option Bool} (h : t = some false) (v : Option γ) :

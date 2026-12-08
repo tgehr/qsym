@@ -372,6 +372,10 @@ private Case[] cases(){
 		Case("DecidedAtMostZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤0 then 4*f(n sub 1)+2 else 4*f(n sub 1))","λ(n:ℕ). (4^n:ℚ)"),
 		Case("DecidedZero","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n=0 then f(n sub 1)+3 else 2*f(n sub 1))","λ(n:ℕ). (2^n:ℝ)"),
 		Case("DecidedNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n<1 then f(n sub 1)+4 else (if n<2 then 3*f(n sub 1) else f(n sub 1)))","λ(n:ℕ). (powNN(3,[n≠0]):ℝ)"),
+		Case("DecidedLeafRow","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+(if n=0 then 1 else f(n sub 1))","λ(n:ℕ). (2^n:ℝ)"),
+		Case("DecidedLeafActive","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+(if 1≤n then 3 else f(n sub 1))","λ(n:ℕ). (3·n+1:ℝ)"),
+		Case("DecidedLeafElse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+(if n<1 then f(n sub 1) else 2)","λ(n:ℕ). (2·n+1:ℝ)"),
+		Case("DecidedLeafScaled","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n<1 then 5 else f(n sub 1))*2","λ(n:ℕ). (2^n:ℝ)"),
 		// A step that chooses its row by a threshold of the index: up to it the
 		// recursion with the low row, above it the recursion with the high row
 		// from the value at the threshold.
