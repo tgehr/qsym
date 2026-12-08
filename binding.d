@@ -15079,10 +15079,18 @@ final class Bindings{
 		if(q.op==Op.builtin) return builtinInfo(cast(Builtin)q.value).total;
 		return q.op==Op.add||q.op==Op.mul||q.op==Op.lt||q.op==Op.le||q.op==Op.nonzero||q.op==Op.not_||q.op==Op.conj||q.op==Op.abs||q.op==Op.pow;
 	}
+	// A return of the bound value is a small continuation to propagate
+	// through a branch, so its atomic leaves can discharge the bind.
+	private bool returnsBoundValue(BoundNode n){
+		if(n.op!=BoundOp.distributionBind || nodes[n.b].op!=BoundOp.lambda) return false;
+		auto point=nodes[nodes[n.b].a];
+		return point.op==BoundOp.distributionDirac && nodes[point.a].op==BoundOp.variable && nodes[point.a].data==0;
+	}
 	// Commuting consumers must preserve bottom in the selected argument.
 	// In particular, domain/defined/holds and inactive Boolean branches do not.
 	private bool conditionalStrict(BoundNode n,bool right=false){
 		switch(n.op){
+			case BoundOp.distributionBind:return !right && returnsBoundValue(n);
 			case BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionWeight:return true;
 			case BoundOp.apply,BoundOp.sequence,BoundOp.first,BoundOp.rest,BoundOp.get,
 				BoundOp.member,BoundOp.subset,BoundOp.typeEq,BoundOp.equal,BoundOp.tensor:return true;
@@ -27652,7 +27660,7 @@ final class Bindings{
 			// the guard of the point mass, which a function then shows on its
 			// parameter.
 			if(next==BoundTerm.init&&(current.op==BoundOp.distributionMass||current.op==BoundOp.distributionDensityAt||
-				current.op==BoundOp.distributionWeight||current.op==BoundOp.distributionDirac)){
+				current.op==BoundOp.distributionWeight||current.op==BoundOp.distributionDirac||returnsBoundValue(current))){
 				bool right=nodes[current.a].op!=BoundOp.guard;
 				if(!right||current.b!=uint.max&&nodes[current.b].op==BoundOp.guard){
 					auto g=nodes[right?current.b:current.a];

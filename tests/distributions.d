@@ -543,6 +543,8 @@ private Case[] cases(){
 	Case("ConditionalChartDensity","densityAtD(Λx.λ[sin(x+a⁻¹)],0)","ℝ","guard(a≠0,abs(cos(a⁻¹)))"),
 	Case("ConditionalChartInterval","∫dx [0≤x≤1]·λ[sin(x+a⁻¹)]","ℝ","guard(a≠0,(-1)^floor((1/2·π+1+a⁻¹)·π⁻¹)·sin(1+a⁻¹)-(-1)^floor((1/2·π+a⁻¹)·π⁻¹)·sin(a⁻¹)+2·floor((1/2·π+1+a⁻¹)·π⁻¹)-2·floor((1/2·π+a⁻¹)·π⁻¹))"),
 	Case("ConditionalChartAffine","∫dx [0≤x≤1]·λ[x*a⁻¹]","ℝ","guard(a≠0,abs(a)⁻¹)"),
+	Case("ConditionalReturnBind","λ(p:𝔹).bindD(if p then δ((1:ℝ)) else δ((2:ℝ)),λ(x:ℝ).δ(x))","𝔹→Distribution(ℝ)","λ(p:𝔹). Λ(x:ℝ). if p then δ(1)[x] else δ(2)[x]"),
+	Case("GuardedReturnBind","λ(p:𝔹).bindD(guard(p,δ((3:ℕ))),λ(x:ℕ).δ(x))","𝔹→Distribution(ℕ)","λ(p:{p:𝔹 | p}). δ(3)"),
 	Case("ConditionalChartMassChoice","λ(p:𝔹).massD(if p then δ((1:ℝ)) else scaleD(2,δ((3:ℝ))))","𝔹→ℝ","λ(p:𝔹). [p]+[¬p]·2"),
 	Case("ConditionalChartMassAtoms","massD(if a>0 then δ((0:ℝ)) else scaleD(3,δ((2:ℝ))))","ℝ","[0<a]+[a≤0]·3"),
 	Case("ConditionalChartMassMissing","massD(if a>0 then δ((0:ℝ)) else undefined(Distribution(ℝ)))","ℝ","guard(0<a,(1:ℝ))"),
