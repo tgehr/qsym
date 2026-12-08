@@ -126,7 +126,10 @@ private Artifact[] run(){
 	// The closed first application reduces in one step. Its reduction can
 	// drop γ, while congruence for the containing sequence still needs it.
 	auto closed=b.apply(b.lambda(b.variable(b.push(snn,nat),0)),b.scalar(snn,a.natural_(1)));
-	auto layerProof=b.exportLean(b.normalize(b.sequence(closed,layers(snn,52)),1));
+	auto shiftedLayers=b.apply(b.lambda(layers(b.push(snn,nat),52)),b.scalar(snn,a.natural_(2)));
+	auto layerProof=b.exportLean(b.normalize(b.sequence(closed,shiftedLayers),4));
+	enforce(layerProof.indexOf("private theorem preserves")>=0,
+		"substitution should reuse a shape's checked preservation law below its local variables");
 	enforce(layerProof.indexOf(" (κ : List Binding.Ty)")>=0 && layerProof.indexOf("ctxp")>=0&&
 		layerProof.indexOf("(κ : List Binding.Ty) : Binding.Expr")>=0&&layerProof.indexOf(".constant (some (γ ")>=0,
 		"large open expressions should share syntax across unused context suffixes");

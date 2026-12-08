@@ -28800,7 +28800,7 @@ final class Bindings{
 		bool generic(uint id){ return enabled && shapes[id].representative!=uint.max && shapes[shapes[id].representative].generic; }
 		bool globals(uint id){ return !enabled || shapes[id].representative==uint.max || shapes[id].readsGlobals; }
 		bool specialized(uint id){ return generic(id)||!globals(id); }
-		bool first(uint id){ return !enabled || shapes[id].representative==id; }
+		uint representative(uint id){ return enabled?shapes[id].representative:id; }
 		string reference(uint id,bool inferred=false){
 			if(!specialized(id)) return name(id);
 			auto v=shapes[id],term="term"~to!string(v.representative);
@@ -28898,6 +28898,20 @@ final class Bindings{
 		auto args=" (a := "~leanType(types[nodes[n.a].type])~")";
 		if(!unary) args~=" (b := "~leanType(types[nodes[n.b].type])~")";
 		return (unary?"unary":"binary")~args~" ("~(unary?"b":"c")~" := "~leanType(types[n.type])~") "~valueOperation(n);
+	}
+	private string substitutionCongruence(BoundNode n,string left){
+		enum ns="Binding.Substitutes.";
+		switch(n.op){
+			case BoundOp.fixed:
+				auto ty=leanType(types[n.type]);
+				return ns~"unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue ("~ns~"lam "~left~")";
+			case BoundOp.lambda:return ns~"lam "~left;
+			case BoundOp.set:return ns~"set "~left;
+			case BoundOp.apply:return ns~"app "~left;
+			case BoundOp.sequence:return ns~"seq "~left;
+			case BoundOp.conditional:return ns~"conditional "~left;
+			default:return ns~primitiveCongruence(n)~" "~left;
+		}
 	}
 	private string valueOperation(BoundNode n){
 		final switch(n.op){
@@ -32824,6 +32838,7 @@ final class Bindings{
 		// the individual kernel checks on each syntax node and proof.
 		import std.algorithm : countUsed=count;
 		bool grouped=used.countUsed(true)>=512;
+		auto sharedSyntax=new SharedBindingSyntax(used);
 		uint inGroup;
 		void appendDeclaration(string decl){
 			if(!grouped){ code~=decl; return; }
@@ -32871,6 +32886,40 @@ final class Bindings{
 			if(syntax.globals(i)) symbol~=" (γ : Binding.Globals)";
 			auto ctx=generic?syntax.contextType(i):ctxName(n.context);
 			appendDeclaration("noncomputable def "~symbol~" : Binding.Expr "~ctx~" "~leanType(types[n.type])~" := "~expr~"\n");
+		}
+		// For a shared shape, substituting below every variable the shape
+		// reads changes only its context tail. Check this once for arbitrary
+		// tails. Larger shapes reuse the proofs for their immediate children.
+		auto preserves=new bool[nodes.length];
+		string preserveUse(uint id,string sigma){
+			auto rep=sharedSyntax.representative(id); preserves[rep]=true;
+			return "(preserves"~to!string(rep)~(sharedSyntax.globals(id)?" γ ":" ")~sigma~")";
+		}
+		enum smallPreservation=32;
+		void appendPreservation(uint id){
+			auto n=nodes[id],v=sharedSyntax.shapes[id];
+			uint[] prefix;
+			for(uint p=v.prefix;p;p=sharedSyntax.prefixes[p].parent) prefix~=sharedSyntax.prefixes[p].type;
+			string lift_(uint ty,string sigma){ return "(Binding.Substitution.lift (a := "~leanType(types[ty])~") "~sigma~")"; }
+			string[] lifts=["σ"];
+			foreach_reverse(ty;prefix) lifts~=lift_(ty,lifts[$-1]);
+			string childProof(uint child,bool enter=false){
+				auto read=sharedSyntax.shapes[child].read,depth=lifts.length-1+cast(size_t)enter;
+				assert(read<=depth);
+				auto tail=depth-read;
+				auto sigma=tail<lifts.length?lifts[tail]:lift_(contexts[nodes[child].context].type,lifts[$-1]);
+				return preserveUse(child,sigma);
+			}
+			string proof="rfl";
+			if(treeSizes[id]>smallPreservation){
+				auto enters=n.op==BoundOp.fixed || n.op==BoundOp.lambda || n.op==BoundOp.set;
+				proof=substitutionCongruence(n,childProof(n.a,enters));
+				if(n.b!=uint.max) proof~=" "~childProof(n.b);
+				if(n.c!=uint.max) proof~=" "~childProof(n.c);
+			}
+			auto term="(term"~to!string(id)~" ",global=v.readsGlobals?" γ)":")";
+			appendDeclaration("private theorem preserves"~to!string(id)~(v.readsGlobals?" (γ : Binding.Globals)":"")~
+				" {A B : List Binding.Ty} (σ : Binding.Substitution A B) : Binding.Substitutes "~lifts[$-1]~" "~term~"A"~global~" "~term~"B"~global~" := "~proof~"\n");
 		}
 		code~=stepDeclarations;
 		// A solved recurrence still certifies its source program. Its separate
@@ -35335,9 +35384,14 @@ final class Bindings{
 				string[uint] cached;
 				string[ulong] scopes;
 				auto baseSigma=sigma;
-				string chunk(uint source,uint target,string sigma){
+				string chunk(uint source,uint target,string sigma,string[] outer=null){
 					if(auto prev=source in cached) return *prev;
 					auto before=nodes[source],after=nodes[target];
+					if(sharedSyntax.generic(source)&&sharedSyntax.representative(source)==sharedSyntax.representative(target)){
+						auto read=sharedSyntax.shapes[source].read;
+						if(read<=outer.length)
+							return cached[source]=preserveUse(source,read?outer[$-read]:sigma);
+					}
 					// Every term in these two contexts is under the same sequence
 					// of lifts. Elaborate that typed substitution just once.
 					auto key=(cast(ulong)before.context<<32)|after.context;
@@ -35351,27 +35405,15 @@ final class Bindings{
 					enum chunkSize=32;
 					bool inserted=variant.length==0 && treeSizes[target]>largeShiftLimit && treeSizes[source]<treeSizes[target];
 					if(treeSizes[source]>chunkSize || (inserted && before.a!=uint.max)){
-						auto lifted=sigma;
+						auto lifted=sigma; auto entered=outer;
 						if(before.op==BoundOp.lambda||before.op==BoundOp.set||before.op==BoundOp.fixed){
 							auto inner=nodes[before.a].context, lift="(Binding.Substitution.lift (a := "~leanType(types[contexts[inner].type])~") ";
-							lifted=lift~sigma~")";
+							lifted=lift~sigma~")"; entered=outer~sigma;
 						}
-						auto left=chunk(before.a,after.a,lifted);
-						enum ns="Binding.Substitutes.";
-						switch(before.op){
-							case BoundOp.fixed:
-								auto ty=leanType(types[before.type]);
-								rule=ns~"unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue ("~ns~"lam "~left~")";
-								break;
-							case BoundOp.lambda:rule=ns~"lam "~left; break;
-							case BoundOp.set:rule=ns~"set "~left; break;
-							case BoundOp.apply:rule=ns~"app "~left; break;
-							case BoundOp.sequence:rule=ns~"seq "~left; break;
-							case BoundOp.conditional:rule=ns~"conditional "~left; break;
-							default:rule=ns~primitiveCongruence(before)~" "~left; break;
-						}
-						if(before.b!=uint.max) rule~=" "~chunk(before.b,after.b,sigma);
-						if(before.c!=uint.max) rule~=" "~chunk(before.c,after.c,sigma);
+						auto left=chunk(before.a,after.a,lifted,entered);
+						rule=substitutionCongruence(before,left);
+						if(before.b!=uint.max) rule~=" "~chunk(before.b,after.b,sigma,outer);
+						if(before.c!=uint.max) rule~=" "~chunk(before.c,after.c,sigma,outer);
 					}else if(inserted && before.op==BoundOp.variable){
 						auto depth=contexts[before.context].length-contexts[nodes[body].context].length;
 						if(depth){
@@ -39816,35 +39858,45 @@ final class Bindings{
 		void requireTerms(string body){ references(body,"(t",(id,suffix){ if(id<used.length && used[id]) required[id]=true; }); }
 		requireTerms(helpers); requireTerms(footer);
 		foreach(part;declarations){ requireTerms(part.prefix); requireTerms(part.claim); }
-		foreach_reverse(i,n;nodes) if(required[i]){
-			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) required[child]=true;
+		// A selected shape may have been interned while checking a different
+		// source step. Include its actual declaration and its typed children.
+		foreach_reverse(i,n;nodes) if(required[i]||preserves[i]){
+			auto rep=sharedSyntax.representative(cast(uint)i);
+			required[rep]=true;
+			if(rep!=i) continue;
+			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max){
+				auto c=sharedSyntax.representative(child); required[c]=true;
+				if(preserves[i] && treeSizes[i]>smallPreservation) preserves[c]=true;
+			}
 		}
 		inGroup=0;
-		auto syntax=new SharedBindingSyntax(required);
-		syntax.contextDeclarations(&appendDeclaration);
-		foreach(i,needed_;required) if(needed_ && syntax.first(cast(uint)i)) appendTerm(cast(uint)i,syntax);
+		sharedSyntax.contextDeclarations(&appendDeclaration);
+		foreach(i,needed_;required) if(needed_ && sharedSyntax.representative(cast(uint)i)==i){
+			appendTerm(cast(uint)i,sharedSyntax);
+			if(preserves[i]) appendPreservation(cast(uint)i);
+		}
 		// The function-level exporter also names the original public endpoints.
 		void endpoint(uint id){
-			if(!syntax.specialized(id)) return;
+			if(!sharedSyntax.specialized(id)) return;
 			auto n=nodes[id];
-			appendDeclaration("noncomputable abbrev t"~to!string(id)~" (γ : Binding.Globals) : Binding.Expr "~ctxName(n.context)~" "~leanType(types[n.type])~" := "~syntax.reference(id)~"\n");
+			appendDeclaration("noncomputable abbrev t"~to!string(id)~" (γ : Binding.Globals) : Binding.Expr "~ctxName(n.context)~" "~leanType(types[n.type])~" := "~sharedSyntax.reference(id)~"\n");
 		}
 		endpoint(result.input.id);
 		if(result.output.id!=result.input.id) endpoint(result.output.id);
-		code~=syntax.specialize(helpers);
+		code~=sharedSyntax.specialize(helpers);
 		// Process the proof DAG in premise order. A step with a closed
 		// statement and proof needs no globals argument at its later uses.
 		auto closedProofs=new bool[result.proofs.length];
 		inGroup=0;
 		foreach_reverse(part;declarations){
 			import std.string : indexOf;
-			auto claim=syntax.specialize(part.claim,closedProofs);
-			bool closed=syntax.enabled && claim.indexOf("γ")<0;
-			auto prefix=syntax.specialize(part.prefix,closedProofs);
+			auto claim=sharedSyntax.specialize(part.claim,closedProofs);
+			bool closed=sharedSyntax.enabled && claim.indexOf("γ")<0;
+			auto prefix=sharedSyntax.specialize(part.prefix,closedProofs);
 			appendDeclaration(prefix~"theorem p"~to!string(part.id)~dimDecl~(closed?"":" (γ : Binding.Globals)")~claim);
 			closedProofs[part.id]=closed;
 		}
-		code~=syntax.specialize(footer,closedProofs);
+		code~=sharedSyntax.specialize(footer,closedProofs);
 		if(scalarParts.length){
 			import std.algorithm : startsWith;
 			references(code,"QSym.BindingScalar",(id,suffix){
