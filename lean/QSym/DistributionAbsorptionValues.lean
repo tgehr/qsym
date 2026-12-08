@@ -41,13 +41,13 @@ private theorem columns_fill (rows : Fin n → AbsorptionRow n Unit) (fill : Fin
       absorptionColumnsCheck rows start columns w c := by
   simp only [absorptionColumnsCheck, absorptionCovers_fill, absorptionCheckFor_fill]
 
-theorem functionValue_absorption_values {ι α : Type}
+theorem functionValue_absorption_valued_atoms {ι α : Type}
     (f : (ι → Option (D α)) → Option (ι → Option (D α))) (states : Fin n → ι)
     (rows : Fin n → AbsorptionRow n Unit) (start anchor : Fin n) (points : Fin n → Option α)
     (columns : Fin n → Fin n → ℚ) (w : Fin n → ℚ) (c : ℚ)
     (valid : absorptionColumnsCheck rows start columns w c = true) (stop : rows anchor = .stop ())
     (source : ∀ k j, (f k).bind (· (states j)) = (rows j).runPoint (points j) (fun i => k (states i)))
-    (t : α → Option ℝ) : probe ((functionValue (some f)).bind (· (states start))) t =
+    : Admissible ((functionValue (some f)).bind (· (states start))) ∧ ∀ t, probe ((functionValue (some f)).bind (· (states start))) t =
       terminalValues rows points (fun j => columns j start) t := by
   classical
   by_cases missing : ∃ j, rows j = .stop () ∧ points j = none
@@ -56,7 +56,7 @@ theorem functionValue_absorption_values {ι α : Type}
     simp only [absorptionColumnsCheck, Bool.and_eq_true] at both
     have cover := both.1
     rw [functionValue_missing_output f states rows start j cover hj points bad source]
-    exact (foldProbe_missing _ _ j (by simp [hj, bad, AbsorptionRow.output])).symm
+    exact ⟨admissible_none, fun _ => (foldProbe_missing _ _ j (by simp [hj, bad, AbsorptionRow.output])).symm⟩
   · have present j (h : rows j = .stop ()) : ∃ a, points j = some a := by
       cases e : points j with
       | none => exact (missing ⟨j,h,e⟩).elim
@@ -72,14 +72,26 @@ theorem functionValue_absorption_values {ι α : Type}
       cases e : rows j with
       | stop u => cases u; rw [hit j e]; rfl
       | reject | advance | fork => rfl
-    rw [functionValue_absorption_probe f states concrete start columns w c
-      ((columns_fill rows value start columns w c).trans valid) step t,terminalProbe, foldProbe_map]
+    have solved := functionValue_absorption_atoms f states concrete start columns w c
+      ((columns_fill rows value start columns w c).trans valid) step
+    refine ⟨solved.1, fun t => ?_⟩
+    rw [solved.2 t, terminalProbe, foldProbe_map]
     congr 1
     funext j
     unfold concrete
     cases e : rows j with
     | stop u => cases u; rw [hit j e]; rfl
     | reject | advance | fork => rfl
+
+theorem functionValue_absorption_values {ι α : Type}
+    (f : (ι → Option (D α)) → Option (ι → Option (D α))) (states : Fin n → ι)
+    (rows : Fin n → AbsorptionRow n Unit) (start anchor : Fin n) (points : Fin n → Option α)
+    (columns : Fin n → Fin n → ℚ) (w : Fin n → ℚ) (c : ℚ)
+    (valid : absorptionColumnsCheck rows start columns w c = true) (stop : rows anchor = .stop ())
+    (source : ∀ k j, (f k).bind (· (states j)) = (rows j).runPoint (points j) (fun i => k (states i)))
+    (t : α → Option ℝ) : probe ((functionValue (some f)).bind (· (states start))) t =
+      terminalValues rows points (fun j => columns j start) t :=
+  (functionValue_absorption_valued_atoms f states rows start anchor points columns w c valid stop source).2 t
 
 theorem reduce_absorption_points_probe {i o : Binding.Ty}
     (src : Binding.Expr (.arrow i (.distribution o) :: Γ) (.arrow i (.distribution o)))

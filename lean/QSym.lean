@@ -221,4 +221,5 @@ import QSym.SummationRoots
 
 import QSym.DistributionAbsorptionSingleton
 import QSym.DistributionAbsorptionValues
+import QSym.DistributionAbsorptionBind
 import QSym.DistributionBinaryWeighted

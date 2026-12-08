@@ -16817,7 +16817,10 @@ final class Bindings{
 			bool whole=subject.op==BoundOp.apply;
 			auto source=whole?subject:nodes[subject.a];
 			bool weighted=!whole&&source.op==BoundOp.distributionWeight;
-			auto call=weighted?nodes[source.b]:source;
+			auto child=weighted?nodes[source.b]:source;
+			bool realBind=weighted&&child.op==BoundOp.distributionBind&&
+				type(at(source.b))==pool.distribution(scalarType(Sort.real_))&&nodes[child.b].op==BoundOp.lambda;
+			auto call=realBind?nodes[child.a]:child;
 			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return miss;
 			auto ctx=context(observation);
 			if(weighted&&nodes[source.a].op!=BoundOp.lambda){
@@ -16865,7 +16868,7 @@ final class Bindings{
 			AbsorptionRow[] rows;
 			uint anchor=uint.max,pointId=uint.max;
 			BoundTerm exit;
-			bool symbolic,weightedTransfer;
+			bool symbolic=realBind,weightedTransfer;
 			Table!(uint,uint) indices;
 			uint index(uint input){
 				auto outer=absorptionDatum(input,ctx,true);
@@ -16906,11 +16909,20 @@ final class Bindings{
 					state.rewardArg=point.id;
 					systemRow.emission=Rational(1);
 					if(weighted){
-						state.rewardTrial=apply(at(source.a),at(state.rewardArg)).id;
-						state.rewardValue=tryForward(at(state.rewardTrial));
-						Rational reward;
-						if(state.rewardValue!=uint.max&&absorptionNumber(state.rewardValue,reward)&&reward>=Rational(0)) systemRow.emission=reward;
-						else symbolic=true;
+						if(realBind){
+							// The source is checked as finite atomic, so a partial test
+							// of the real output is strict at every visited exit.
+							pointId=point.id;
+							auto drawn=apply(at(child.b),point);
+							auto measured=distribution(ctx,BoundOp.distributionWeight,[at(source.a),drawn]);
+							state.rewardTrial=distribution(ctx,BoundOp.distributionMass,[measured]).id;
+						}else state.rewardTrial=apply(at(source.a),point).id;
+						if(!realBind){
+							state.rewardValue=tryForward(at(state.rewardTrial));
+							Rational reward;
+							if(state.rewardValue!=uint.max&&absorptionNumber(state.rewardValue,reward)&&reward>=Rational(0)) systemRow.emission=reward;
+							else symbolic=true;
+						}
 					}
 				}else if(row.op!=BoundOp.distributionZero){
 					bool fork=row.op==BoundOp.distributionAdd;
@@ -16952,6 +16964,7 @@ final class Bindings{
 						state.rewardTrial=sequence(at(state.rewardArg),scalar(ctx,arena.real_(1))).id;
 				}
 			}
+			if(realBind&&anchor==uint.max) return miss;
 			if(!solveAbsorption(rows,solution,symbolic)) return miss;
 			foreach(ref state;states){
 				auto checked=checkForward(at(state.trial),at(state.normal),depth);
@@ -37144,7 +37157,9 @@ final class Bindings{
 					bool whole=table.stalled.length!=0,captured=table.point!=uint.max;
 					auto source=whole?n:nodes[n.a];
 					bool weighted=!whole&&source.op==BoundOp.distributionWeight,symbolic=table.solution.hits.length!=0;
-					auto call=weighted?nodes[source.b]:source;
+					auto child=weighted?nodes[source.b]:source;
+					bool realBind=weighted&&child.op==BoundOp.distributionBind;
+					auto call=realBind?nodes[child.a]:child;
 					auto fn=at(nodes[nodes[call.a].a].a);
 					auto tag="absorb"~to!string(i),size=to!string(table.states.length);
 					auto arrow=pool.view(type(fn)),ity=leanType(arrow.fields[0]),oty=leanType(pool.view(arrow.fields[1]).fields[0]);
@@ -37261,7 +37276,9 @@ final class Bindings{
 						foreach_reverse(j,st;table.states) if(st.atom!=uint.max){
 							auto coefficient=scalar(ctx,arena.real_(table.solution.hits[j][0]));
 							string leaf;
-							if(captured){
+							if(realBind){
+								leaf="(Distribution.Atomic.terminal_bind_probe_at "~name(st.rewardArg)~" "~name(nodes[child.b].a)~" "~test~" ξ ρ)";
+							}else if(captured){
 								leaf=weighted?"(Eq.refl ("~name(st.rewardTrial)~".eval ξ ρ))":
 									"(Distribution.Atomic.terminal_mass_at "~name(st.rewardArg)~" "~name(nodes[st.rewardTrial].b)~" ξ ρ (Numeric.calculate_real_one ξ n"~to!string(nodes[nodes[st.rewardTrial].b].data)~" rfl))";
 							}else leaf="(Distribution.Atomic.absorption_reward_at (test := "~test~") (arg := "~name(st.rewardArg)~") (.refl "~name(st.rewardTrial)~") ξ ρ "~denote(st.atom)~" "~present(st.rewardArg)~" rfl).symm";
@@ -37270,11 +37287,11 @@ final class Bindings{
 						stepPrefix~="def "~tag~"Columns : Fin "~size~" → Fin "~size~" → ℚ := "~vector(columns)~"\n";
 						string pointArgs,stop,law="probe";
 						if(captured){
-							law=weighted?"points_probe":"points_mass"; stop="rfl ";
+							law=realBind?"points_bind_probe":weighted?"points_probe":"points_mass"; stop="rfl ";
 							stepPrefix~="noncomputable def "~tag~"Points"~dimDecl~" (γ : Binding.Globals) : Fin "~size~" → Binding.Expr "~ctxName(n.context)~" "~oty~" := "~vector(points)~"\n";
 							pointArgs=to!string(table.anchor)~" ("~tag~"Points"~dimArg~" γ) ";
 						}
-						proof="Distribution.Atomic.reduce_absorption_"~law~" "~name(fn.id)~" "~(weighted?test~" ":"")~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~pointArgs~tag~"Columns "~tag~"Bounds "~
+						proof="Distribution.Atomic.reduce_absorption_"~law~" "~name(fn.id)~" "~(realBind?name(nodes[child.b].a)~" ":"")~(weighted?test~" ":"")~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~pointArgs~tag~"Columns "~tag~"Bounds "~
 							SourceCertificates.q(table.solution.contraction)~" rfl "~stop~"(fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~folded~")";
 						break;
 					}

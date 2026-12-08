@@ -72,9 +72,8 @@ private theorem limitWeights (rows : Fin n → AbsorptionRow n α) (start : Fin 
     ENNReal.ofReal (columns j start : ℝ) from (cert j).2.2.2]
 
 private theorem settled_model {v : ℕ → Option (D α)} {s : ℕ → Model α} (track : Approximates v s)
-    {answer a : D α} (witness : Presents answer (⨆ n,s n))
-    (N : ℕ) (stable : ∀ d ≥ N, v d = some a) (t : α → Option ℝ) :
-    probe (some a) t = probe (some answer) t := by
+    {a : D α}
+    (N : ℕ) (stable : ∀ d ≥ N, v d = some a) : Presents a (⨆ n,s n) := by
   have same (d) (hd : N ≤ d) : Presents a (s d) := by
     obtain ⟨u, eu, hu⟩ := track.2 d
     obtain rfl := Option.some.inj (eu.symm.trans (stable d hd))
@@ -83,29 +82,29 @@ private theorem settled_model {v : ℕ → Option (D α)} {s : ℕ → Model α}
     ((same d hd).eq_iff (same N le_rfl)).mpr (fun _ => rfl)
   have lim : (⨆ d,s d) = s N := le_antisymm (iSup_le fun d =>
     (track.1 (le_max_left d N)).trans_eq (eq _ (le_max_right d N))) (le_iSup s N)
-  exact ((same N le_rfl).eq_iff witness).mp lim.symm t
+  exact lim.symm ▸ same N le_rfl
 
-private theorem observe_witness {ι α : Type}
+private theorem actual_witness {ι α : Type}
     (f : (ι → Option (D α)) → Option (ι → Option (D α)))
     (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
     (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
     (pos : ∀ i, (rows i).positive) (answer : D α)
-    (witness : Presents answer (⨆ d, rowModel rows d start)) (t : α → Option ℝ) :
-    probe ((functionValue (some f)).bind (· (states start))) t = probe (some answer) t := by
+    (witness : Presents answer (⨆ d, rowModel rows d start)) :
+    ∃ a, (functionValue (some f)).bind (· (states start)) = some a ∧ Presents a (⨆ d, rowModel rows d start) := by
   let body := fun k x => (f k).bind (· x)
   let stages := fun d i => iterateKernel body d (states i)
   have track := absorption_source_tracks f states rows source pos start
   let flat := fun d i => Recursion.iterate f d (states i)
-  change probe ((Recursion.settle (fun d => flat d start)).orElse fun _ => kernelValueAt body (states start)) t = _
+  change ∃ a, ((Recursion.settle (fun d => flat d start)).orElse fun _ => kernelValueAt body (states start)) = some a ∧ _
   by_cases completed : ∃ a, ∃ N, ∀ d ≥ N, flat d start = some a
   · obtain ⟨a,N,final⟩ := completed
     rw [Recursion.settle_eq_some N final]
-    exact settled_model track witness N (fun d h => absorption_flat_agrees f states rows source d start a (final d h)) t
+    exact ⟨a, rfl, settled_model track N (fun d h => absorption_flat_agrees f states rows source d start a (final d h))⟩
   · rw [Recursion.settle_eq_none completed]
-    change probe (limitValue (fun d => stages d start)) t = _
+    change ∃ a, limitValue (fun d => stages d start) = some a ∧ _
     obtain ⟨z,ez,hz⟩ := realize_presents witness
     rw [limitValue_eq track, realizeChain_of_some ez]
-    exact (hz.eq_iff witness).mp rfl t
+    exact ⟨z,rfl,hz⟩
 
 def absorptionColumnsCheck (rows : Fin n → AbsorptionRow n α) (start : Fin n)
     (columns : Fin n → Fin n → ℚ) (w : Fin n → ℚ) (c : ℚ) : Bool :=
@@ -115,14 +114,13 @@ def absorptionColumnsCheck (rows : Fin n → AbsorptionRow n α) (start : Fin n)
 def terminalProbe (rows : Fin n → AbsorptionRow n α) (p : Fin n → ℚ) (t : α → Option ℝ) : Option ℝ :=
   foldProbe (fun j => (rows j).output) p t
 
-theorem functionValue_absorption_probe {ι α : Type}
+theorem functionValue_absorption_atoms {ι α : Type}
     (f : (ι → Option (D α)) → Option (ι → Option (D α)))
     (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
     (columns : Fin n → Fin n → ℚ) (w : Fin n → ℚ) (c : ℚ)
     (valid : absorptionColumnsCheck rows start columns w c = true)
     (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
-    (t : α → Option ℝ) :
-    probe ((functionValue (some f)).bind (· (states start))) t =
+    : Admissible ((functionValue (some f)).bind (· (states start))) ∧ ∀ t, probe ((functionValue (some f)).bind (· (states start))) t =
       terminalProbe rows (fun j => columns j start) t := by
   simp only [absorptionColumnsCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
   obtain ⟨cover, checked⟩ := valid
@@ -135,8 +133,22 @@ theorem functionValue_absorption_probe {ι α : Type}
     outputAtom (out j) x), {a | ∃ j, out j = some a}) :=
     Prod.ext (funext (limitWeights rows start columns w c checked)) (absorption_visits rows start cover)
   rw [← lim] at witness
-  exact (observe_witness f states rows start source (cert start).1 _ witness t).trans
-    (probe_foldAtoms out p t)
+  obtain ⟨a,ea,pa⟩ := actual_witness f states rows start source (cert start).1 _ witness
+  rw [ea]
+  refine ⟨fun b h => ?_, fun t => ((pa.eq_iff witness).mp rfl t).trans (probe_foldAtoms out p t)⟩
+  obtain rfl := Option.some.inj h
+  exact ⟨_, pa⟩
+
+theorem functionValue_absorption_probe {ι α : Type}
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
+    (columns : Fin n → Fin n → ℚ) (w : Fin n → ℚ) (c : ℚ)
+    (valid : absorptionColumnsCheck rows start columns w c = true)
+    (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
+    (t : α → Option ℝ) :
+    probe ((functionValue (some f)).bind (· (states start))) t =
+      terminalProbe rows (fun j => columns j start) t :=
+  (functionValue_absorption_atoms f states rows start columns w c valid source).2 t
 
 theorem reduce_absorption_probe {i o : Binding.Ty}
     (src : Binding.Expr (.arrow i (.distribution o) :: Γ) (.arrow i (.distribution o)))
