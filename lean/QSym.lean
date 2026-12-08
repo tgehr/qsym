@@ -182,6 +182,7 @@ import QSym.DistributionFiniteFibreModel
 import QSym.DistributionWeightObservation
 import QSym.DistributionTestScale
 import QSym.DistributionBindObservation
+import QSym.DistributionRetainedFibre
 import QSym.DistributionMaskedRootCover
 import QSym.DistributionQuadraticDisintegration
 import QSym.DistributionRepeatedSheet
