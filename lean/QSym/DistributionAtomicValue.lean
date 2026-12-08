@@ -256,6 +256,13 @@ private theorem point_presents {w : ℝ} (hw : 0 ≤ w) (a : α) : Presents (poi
   · simpa [point, pointModel, h] using Represents.dirac a
   · simpa [point, pointModel, h] using (Represents.dirac a).scale hw
 
+/-- Reifying a finite singleton retains its exact presentation, including a
+visit of zero weight. -/
+theorem realizeChain_singleton (a : α) {w : ℝ} (hw : 0 ≤ w) (s : ℕ → Model α) :
+    realizeChain ((fun x => ENNReal.ofReal w * atom a x), {a}) s =
+      some (if w = 1 then .dirac a else .scale w (.dirac a)) :=
+  realizeChain_of_some (realize_simple (point_presents hw a) (.point _ _)) s
+
 /-- A certificate for all visits to the same source point. The outcome can
 be undefined, in which case constructing its seed also fails. -/
 def PointSeed (s : Option (D α)) (w : ℚ) (p : Option α) : Prop :=

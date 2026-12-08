@@ -207,3 +207,5 @@ import QSym.MixedDivide
 import QSym.SummationElementary
 
 import QSym.SummationRoots
+
+import QSym.DistributionBinaryBranch
