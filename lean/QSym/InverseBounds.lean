@@ -521,4 +521,39 @@ theorem refines_real_le_inverse_scale_neg (x y z : Option ℝ)
           have key : b ≤ c * a⁻¹ ↔ a⁻¹ ≤ b * c⁻¹ := by rw [← neg_le hc (b * c⁻¹) a⁻¹, cancel c0]
           simp [inv, lt, le, mul, h0, c0, key]
 
+/-- Masks of a natural below a literal and from its successor on cover the
+naturals once. -/
+theorem refines_real_mask_natural_le_complement (v_x : Option ℕ) (v_a : Option ℕ)
+    (v_b : Option ℕ) (v_v : Option ℝ)
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp1 : Value.Defined v_a) :
+    Value.Refines (Value.add (Value.mask (Functions.leN.apply v_x v_a) v_v) (Value.mask (Functions.leN.apply v_b v_x) v_v)) v_v := by
+  intro w hw
+  cases v_x with
+  | none => simp [Functions.leN, Function2.apply, Value.mask, Value.add] at hw
+  | some x =>
+  cases v_a with
+  | none => simp [Functions.leN, Function2.apply, Value.mask, Value.add] at hw
+  | some a =>
+  cases v_b with
+  | none => simp [Functions.leN, Function2.apply, Value.mask, Value.add] at hw
+  | some b =>
+  have hb : (b : ℤ) = (a : ℤ) + 1 := by
+    have h := hp0 (!decide (((b : ℤ) + -1 * (((a + 1 : ℕ)) : ℤ)) ≠ 0)) (by
+      simp [Functions.nonzeroZ, Functions.addZ, Functions.mulZ, Functions.castNZ, Functions.addN,
+        Function1.apply, Function2.apply, Value.not])
+    simp at h
+    omega
+  have hb' : b = a + 1 := by omega
+  subst hb'
+  by_cases hxa : x ≤ a
+  · have h2 : ¬ (a + 1 ≤ x) := by omega
+    cases v_v with
+    | none => simp [Functions.leN, Function2.apply, Value.mask, hxa, h2, Value.add] at hw
+    | some v => simp [Functions.leN, Function2.apply, Value.mask, hxa, h2, Value.add] at hw ⊢; exact hw
+  · have h2 : a + 1 ≤ x := by omega
+    cases v_v with
+    | none => simp [Functions.leN, Function2.apply, Value.mask, hxa, h2, Value.add] at hw
+    | some v => simp [Functions.leN, Function2.apply, Value.mask, hxa, h2, Value.add] at hw ⊢; exact hw
+
 end QSym.Value

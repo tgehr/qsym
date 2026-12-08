@@ -272,7 +272,15 @@ private Case[] cases(){
 		// summands at the top; a product whose sums do not cancel keeps them.
 		Case("CastSumInsideFactor","λ(n:ℕ).(((n+1):ℝ)-1)·(n+2:ℝ)⁻¹","λ(n:ℕ). ((n+2)⁻¹·n:ℝ)"),
 		Case("CastDifferenceInsideFactor","λ(n:ℕ).(((n+2):ℝ)-(n:ℝ))·(n+3:ℝ)⁻¹","λ(n:ℕ). (2·(n+3)⁻¹:ℝ)"),
-		Case("CastProductKept","λ(n:ℕ).((n+1):ℝ)·((n:ℝ)-1)","λ(n:ℕ). ((n+1)·(n-1):ℝ)")
+		Case("CastProductKept","λ(n:ℕ).((n+1):ℝ)·((n:ℝ)-1)","λ(n:ℕ). ((n+1)·(n-1):ℝ)"),
+		// Masks of a natural up to a literal and from its successor on cover it.
+		Case("NaturalMaskSuccessor","λ(x:ℕ). [x≤1]·(1:ℝ)+[2≤x]·(1:ℝ)","λ(x:ℕ). (1:ℝ)"),
+		Case("NaturalMaskSuccessorNonzero","λ(x:ℕ). [x≤1]·(1:ℝ)+[¬(x≤1)]·[x≠0]","λ(x:ℕ). (1:ℝ)"),
+		Case("NaturalLowerNonzero","λ(x:ℕ). [2≤x∧x≠0]","λ(x:ℕ). [2≤x]"),
+		// A finite sum reads its terms only below its bound: guards that hold
+		// there are dropped, also on an operand of a term.
+		Case("RangeGuardProduct","λ(x:ℕ). ∑(k:ℕ). [k<x]·((x:ℝ)⁻¹·guard(defined(x sub 1 sub k)∧defined(x sub 1),(1:ℝ)))","λ(x:ℕ). [x≠0]"),
+		Case("RangeGuardReflected","λ(x:ℕ). ∑(k:ℕ). [k<x]·(guard(defined(x sub 1 sub k)∧defined(x sub 1),((x sub 1 sub k):ℝ)))","λ(x:ℕ). (x·(x-1/2-1/2·x):ℝ)")
 	];
 }
 private string[] run(string directory=""){

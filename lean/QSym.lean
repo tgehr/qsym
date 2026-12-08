@@ -152,6 +152,7 @@ import QSym.SetFixed
 import QSym.MaskFunctions
 import QSym.Summation
 import QSym.SummationDefined
+import QSym.SummationGuard
 import QSym.SummationBounds
 import QSym.SummationAlgebra
 import QSym.SummationRangeWeight

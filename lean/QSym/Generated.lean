@@ -340,6 +340,14 @@ theorem r_real_mask_le_complement (v_a : Option (Ty.denote .real)) (v_b : Option
 
 #qsym_check_axioms r_real_mask_le_complement
 
+theorem r_real_mask_natural_le_complement (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) (v_v : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp1 : Value.Defined v_a) :
+    Value.Refines (Value.add (Value.mask (Functions.leN.apply v_x v_a) v_v) (Value.mask (Functions.leN.apply v_b v_x) v_v)) v_v := qsym_cached% by
+  exact Value.refines_real_mask_natural_le_complement v_x v_a v_b v_v hp0 hp1
+
+#qsym_check_axioms r_real_mask_natural_le_complement
+
 theorem r_real_mask_power (v_p : Option (Ty.denote .bool)) (v_n : Nat) :
     Value.Refines ((Value.mask v_p (some (((1) : Int) : ℝ))).map (fun x => x ^ (v_n + (1)))) (Value.mask v_p (some (((1) : Int) : ℝ))) := qsym_cached% by
   cases v_p
@@ -10912,6 +10920,15 @@ theorem r_natural_nonzero_lower (v_x : Option (Ty.denote .natural)) (v_y : Optio
   all_goals qsym_rule
 
 #qsym_check_axioms r_natural_nonzero_lower
+
+theorem r_natural_lower_nonzero (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.nonzeroN.apply v_y) (some true))
+    (hp1 : Value.Defined v_y) :
+    Value.Refines (Value.and (Functions.leN.apply v_y v_x) (Functions.nonzeroN.apply v_x)) (Functions.leN.apply v_y v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_lower_nonzero
 
 theorem r_natural_cover (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leN.apply v_b (Functions.addN.apply v_a (some ((1) : ℕ)))) (some true)) :

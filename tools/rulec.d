@@ -444,6 +444,12 @@ string emitLean(Rule[] rules){
 			lean~="  exact Value.refines_"~r.name~arguments~"\n\n#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
 			continue;
 		}
+		// Masks of a natural below a literal and from its successor on: the
+		// rule tactic does not find the case split on the natural.
+		if(r.name=="real_mask_natural_le_complement"){
+			lean~="  exact Value.refines_"~r.name~" v_x v_a v_b v_v hp0 hp1\n\n#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
+			continue;
+		}
 		if(r.name=="real_power_product_base"){
 			lean~="  exact Value.refines_of_eq (Value.powerR_mul_nonneg v_x v_y v_t hp0 hp1)\n\n#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
 			continue;

@@ -12,6 +12,8 @@ private Case[] cases(){
 	// A natural drawn uniformly below the argument n, as a pivot.
 	enum pivot="sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ))";
 	enum descent="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))";
+	// Quicksort with a pivot drawn uniformly: the comparisons of its two calls.
+	enum quicksort="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
 	string scaledSteps(string rate,string k="k",string seed="δ((3:ℝ))"){
 		return "(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then "~seed~" else scaleD("~rate~",f(n sub 1)))("~k~")";
 	}
@@ -4380,6 +4382,7 @@ private Case[] cases(){
 	// Masses whose rows read two calls are one where the rows give one back.
 	Case("RandomPivotMassTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(k),λ(b:ℕ).δ(a+b+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotMassMixture","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).addD(scaleD(1/2,f(k)),scaleD(1/2,δ(k)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomPivotQuicksortMass","λ(n:ℕ).massD("~quicksort~"(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	// From a later start the values are guarded by the domain of the
 	// recursion, as the mass of each point mass is: one guard for both.
 	Case("DiracMomentShiftedAdd","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1+2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (2·(k sub 1)+3:ℝ)"),
@@ -5702,7 +5705,7 @@ private Case[] cases(){
 	Case("ThresholdCountdownBare","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f(n sub 1)))(4))","ℝ","8"),
 	Case("ThresholdCountdownDensAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(5),7)","ℝ","undefined(ℝ)"),
 	Case("ThresholdCountdownDensAway","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(5),6)","ℝ","0"),
-	Case("ThresholdCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(m))","ℕ→ℝ","λ(m:ℕ). [m≤1]+[2≤m]"),
+	Case("ThresholdCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(m))","ℕ→ℝ","λ(m:ℕ). (1:ℝ)"),
 	Case("ThresholdCountdownShifted","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(m+2))","ℕ→ℝ","λ(m:{m:ℕ | 0≤(1/2)^(m+2 sub 1)}). ((1/2)^(m+2 sub 1):ℝ)"),
 	Case("ThresholdCountdownMissingSeed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ(undefined(ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(4))","ℝ","undefined(ℝ)"),
 	Case("ThresholdCountdownPartialSeed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then guard(n≠0,δ((7:ℝ))) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(4))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then (guard((n+1)≠0,δ((7:ℝ))))[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n sub 1)))[x])(3))[x]"),
@@ -5719,7 +5722,7 @@ private Case[] cases(){
 	Case("OffsetCountdownReversed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 2=n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(5))","ℝ","1/8"),
 	Case("OffsetCountdownElse","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≠2 then addD(scaleD(1/4,f(n sub 1)),scaleD(1/2,f(n))) else δ((7:ℝ)))(5))","ℝ","1/8"),
 	Case("OffsetCountdownMean","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=2 then δ((n:ℝ)+1) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(9)))","ℝ","3"),
-	Case("OffsetCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=2 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(m))","ℕ→ℝ","λ(m:{m:ℕ | 2≤m}). [m≤2]+[3≤m]"),
+	Case("OffsetCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=2 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(m))","ℕ→ℝ","λ(m:{m:ℕ | 2≤m}). (1:ℝ)"),
 	Case("OffsetCountdownAbove","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=2 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(m+2))","ℕ→ℝ","λ(m:ℕ). [m≠0]·(guard(0≤(1/2)^m,((1/2)^m:ℝ)))+[m=0]"),
 	Case("OffsetCountdownStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(5))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=1 then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/2:ℝ),f(n sub 2)))[x])(5))[x]"),
 	Case("OffsetCountdownDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(4),7)","ℝ","undefined(ℝ)"),
@@ -5733,7 +5736,7 @@ private Case[] cases(){
 	Case("AscentCountdownMean","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(1)))","ℝ","5"),
 	Case("AscentCountdownMeanAbove","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((n:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(8)))","ℝ","8"),
 	Case("AscentCountdownBare","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 3≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),f(n+1)))(0))","ℝ","8"),
-	Case("AscentCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(m))","ℕ→ℝ","λ(m:ℕ). [5≤m]+[m≤4]"),
+	Case("AscentCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(m))","ℕ→ℝ","λ(m:ℕ). (1:ℝ)"),
 	Case("AscentCountdownCaptured","λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 3≤n then δ(a) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n+1))))(0)))","ℝ→ℝ","λ(a:ℝ). a"),
 	Case("AscentCountdownDensity","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+1))))(2),7)","ℝ","undefined(ℝ)"),
 	Case("AscentCountdownStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if 5≤n then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n+2))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if 5≤n then δ(7)[x] else (scaleD((1/2:ℝ),f(n)))[x]+(scaleD((1/4:ℝ),f(n+2)))[x])(2))[x]"),
@@ -8120,7 +8123,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.observe_partial_scale_countdown ")>=0,c.name~" captured recursive scale");
 		if(c.name.indexOf("RandomDraw")==0) enforce(certificate.indexOf("Recursion.fixed_draw_mass ")>=0,c.name~" draw");
 		if(c.name.indexOf("RandomPivotMass")==0&&c.name!="RandomPivotMassAt") enforce(certificate.indexOf("Recursion.fixed_pick_mass")>=0,c.name~" masses of a draw below the argument");
-		if(c.name.indexOf("RandomPivotMassTwoCalls")==0||c.name=="RandomPivotMassMixture") enforce(certificate.indexOf("Recursion.fixed_pick_mass_solution ")>=0,c.name~" masses one");
+		if(c.name.indexOf("RandomPivotMassTwoCalls")==0||c.name=="RandomPivotMassMixture"||c.name=="RandomPivotQuicksortMass") enforce(certificate.indexOf("Recursion.fixed_pick_mass_solution ")>=0,c.name~" masses one");
 		if(c.name.indexOf("RandomPivotMoment")==0&&c.name!="RandomPivotMomentAt") enforce(certificate.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" moments of a draw below the argument");
 		if(c.name.indexOf("RandomMoment")==0&&c.name!="RandomMomentAt") enforce(certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" moment");
 		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
