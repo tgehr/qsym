@@ -148,6 +148,20 @@ private Artifact[] run(){
 	enforce(closedSubstitution,"a closed substitution reuses its value without a global environment");
 	enforce(closedStep&&openStep,"only reductions with closed statements and proofs can omit the global environment");
 	artifacts~=Artifact("ContextSuffixes",layerProof);
+	// Each conditional reads the same local slots but returns from another
+	// nested function. Transport its reduction under the untouched tail.
+	BoundTerm rows(Scope ctx,uint count){
+		auto local=b.variable(ctx,0),previous=b.variable(ctx,1);
+		auto value=local;
+		foreach(i;0..9) value=b.primitive(plus,[value,previous]);
+		auto guard=b.scalar(ctx,a.boolean(true));
+		auto selected=b.conditional(guard,value,local);
+		if(count==1) return selected;
+		return b.tuple(ctx,[selected,b.lambda(rows(b.push(ctx,nat),count-1))]);
+	}
+	auto transported=b.exportLean(b.normalize(rows(snn,36)));
+	enforce(transported.indexOf("Binding.Substitutes.reduction ")>=0,"missing shared reduction in an extended context");
+	artifacts~=Artifact("ReductionContexts",transported);
 	auto budget=b.normalize(curried,0);
 	enforce(budget.exhausted&&budget.steps==0&&budget.output==curried,"zero budget changed term");
 	artifacts~=Artifact("BudgetZero",b.exportLean(budget));

@@ -35307,12 +35307,36 @@ final class Bindings{
 			}
 			proved[key]=representative[i];
 		}
+		// The same pair of open shapes can recur under different unused
+		// context tails. Replaying its reduction once suffices: substitute
+		// undefined for the old tail and preserve the variables they read.
+		auto earlierShape=new uint[result.proofs.length];
+		uint[ulong] provedShapes;
+		foreach(i,p;result.proofs){
+			earlierShape[i]=cast(uint)i;
+			if(representative[i]!=i || p.from==p.to || !sharedSyntax.generic(p.from)||!sharedSyntax.generic(p.to)) continue;
+			if(treeSizes[p.from]>256 || treeSizes[p.to]>256) continue;
+			auto key=(cast(ulong)sharedSyntax.representative(p.from)<<32)|sharedSyntax.representative(p.to);
+			if(auto earlier=key in provedShapes) earlierShape[i]=*earlier;
+			else provedShapes[key]=cast(uint)i;
+		}
 		auto usedSteps=new bool[result.proofs.length];
 		string proofName(uint id){
 			auto p=result.proofs[id];
 			if(p.from==p.to) return "(Binding.Reduction.refl "~name(p.from)~")";
 			id=representative[id]; usedSteps[id]=true;
 			return "(p"~to!string(id)~dimArg~" γ)";
+		}
+		string transportReduction(uint earlier,uint step){
+			auto old=result.proofs[earlier],p=result.proofs[step],src=sharedSyntax.shapes[p.from],dst=sharedSyntax.shapes[p.to];
+			bool bySource=src.read>=dst.read;
+			auto v=bySource?src:dst,original=sharedSyntax.shapes[bySource?old.from:old.to];
+			string[] lifts=["(Binding.Substitution.erase "~ctxName(original.suffix)~" "~ctxName(v.suffix)~")"];
+			uint[] prefix;
+			for(uint i=v.prefix;i;i=sharedSyntax.prefixes[i].parent) prefix~=sharedSyntax.prefixes[i].type;
+			foreach_reverse(ty;prefix) lifts~="(Binding.Substitution.lift (a := "~leanType(types[ty])~") "~lifts[$-1]~")";
+			return "Binding.Substitutes.reduction "~proofName(earlier)~" "~preserveUse(p.from,lifts[v.read-src.read])~
+				" "~preserveUse(p.to,lifts[v.read-dst.read]);
 		}
 		auto rootProof=proofName(result.proof);
 		// The body of a recursion read through the sums of its values below the
@@ -35501,7 +35525,8 @@ final class Bindings{
 					default:throw new Exception("missing atomic seed certificate");
 				}
 			}
-			final switch(p.rule){
+			if(i!=earlierShape[i]) proof=transportReduction(earlierShape[i],cast(uint)i);
+			else final switch(p.rule){
 				case BindingRule.sumMaskMerge:
 					auto inner=nodes[n.b];
 					proof=".ofEq (fun ξ ρ => (SummationAlgebra.mask_and ("~name(n.a)~".eval ξ ρ) ("~name(inner.a)~".eval ξ ρ) ("~name(inner.b)~".eval ξ ρ)).symm)";break;

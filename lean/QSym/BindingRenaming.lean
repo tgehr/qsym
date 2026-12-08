@@ -52,4 +52,16 @@ theorem Substitutes.variableImage {σ : Substitution Γ Δ} {v : Var Γ a} {x : 
     Substitutes σ (.var v) target :=
   h.trans ((x.subst_vars r).symm.trans hc)
 
+/-- Extend a proof across a context tail that neither endpoint reads. -/
+def Substitution.erase (Γ Δ : List Ty) : Substitution Γ Δ := fun _ => .constant none
+
+theorem Substitutes.reduction {σ : Substitution Γ Δ} {x y : Expr Γ a} {x' y' : Expr Δ a}
+    (h : Reduction x y) (hx : Substitutes σ x x') (hy : Substitutes σ y y') : Reduction x' y' :=
+  .ofEq fun ξ ρ => by
+    change x.subst σ = x' at hx
+    change y.subst σ = y' at hy
+    rw [← hx, ← hy, Expr.eval_subst, Expr.eval_subst]
+    exact h.sound ξ _
+
+
 end QSym.Binding
