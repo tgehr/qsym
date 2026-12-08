@@ -125,6 +125,7 @@ import QSym.RecursionNowhere
 import QSym.RecursionDirac
 import QSym.RecursionPrefix
 import QSym.RecursionPrefixWeighted
+import QSym.RecursionPick
 import QSym.RecursionExtend
 import QSym.RecursionObserve
 import QSym.RecursionDraw

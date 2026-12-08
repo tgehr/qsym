@@ -9,6 +9,9 @@ import std.stdio:writeln;
 private struct Case{ string name,source,type,expected; }
 private Case[] cases(){
 	enum retryHalf="addD(δ((1:ℝ)),scaleD(1/2,d))",retryQuarter="addD(δ((2:ℝ)),scaleD(1/4,d))";
+	// A natural drawn uniformly below the argument n, as a pivot.
+	enum pivot="sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ))";
+	enum descent="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))";
 	string scaledSteps(string rate,string k="k",string seed="δ((3:ℝ))"){
 		return "(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then "~seed~" else scaleD("~rate~",f(n sub 1)))("~k~")";
 	}
@@ -4365,6 +4368,18 @@ private Case[] cases(){
 	// Two calls: the guards of the moments of the calls at the predecessors
 	// are implied above the base cases.
 	Case("RandomSecondTwoCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/3,δ(a)),scaleD(2/3,δ(b))))))(n)))","ℕ→ℝ","λ(n:ℕ). (-3/5·(-2/3)^n+3/5:ℝ)"),
+	// Randomized recursions that draw their argument below the argument
+	// uniformly, as random descent does: their masses and means are those of
+	// recursions on all the values below the argument.
+	Case("RandomPivotMass","λ(n:ℕ).massD("~descent~"(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomPivotMassAt","massD("~descent~"(3))","ℝ","1"),
+	Case("RandomPivotMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),"~descent~"(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	Case("RandomPivotMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),"~descent~"(3)))","ℝ","11/6"),
+	Case("RandomPivotMomentInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℤ).δ(v-1))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((-(x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0]·-1)"),
+	Case("RandomPivotMomentLanding","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).f(k)))(n)))","ℕ→ℝ","λ(n:ℕ). (0:ℝ)"),
+	// Masses whose rows read two calls are one where the rows give one back.
+	Case("RandomPivotMassTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(k),λ(b:ℕ).δ(a+b+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomPivotMassMixture","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).addD(scaleD(1/2,f(k)),scaleD(1/2,δ(k)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	// From a later start the values are guarded by the domain of the
 	// recursion, as the mass of each point mass is: one guard for both.
 	Case("DiracMomentShiftedAdd","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1+2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (2·(k sub 1)+3:ℝ)"),
@@ -8104,6 +8119,9 @@ private void run(string directory){
 		if(c.name.indexOf("CapturedScale")==0||c.name=="CountdownPartialRatioZero"||c.name=="CountdownPartialRatioOne")
 			enforce(certificate.indexOf("Distribution.observe_partial_scale_countdown ")>=0,c.name~" captured recursive scale");
 		if(c.name.indexOf("RandomDraw")==0) enforce(certificate.indexOf("Recursion.fixed_draw_mass ")>=0,c.name~" draw");
+		if(c.name.indexOf("RandomPivotMass")==0&&c.name!="RandomPivotMassAt") enforce(certificate.indexOf("Recursion.fixed_pick_mass")>=0,c.name~" masses of a draw below the argument");
+		if(c.name.indexOf("RandomPivotMassTwoCalls")==0||c.name=="RandomPivotMassMixture") enforce(certificate.indexOf("Recursion.fixed_pick_mass_solution ")>=0,c.name~" masses one");
+		if(c.name.indexOf("RandomPivotMoment")==0&&c.name!="RandomPivotMomentAt") enforce(certificate.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" moments of a draw below the argument");
 		if(c.name.indexOf("RandomMoment")==0&&c.name!="RandomMomentAt") enforce(certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" moment");
 		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
 		if(c.name.indexOf("Weight")>=0&&(c.name.indexOf("RandomMoment")==0||c.name=="AffineWeightAt"))
