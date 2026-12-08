@@ -35404,6 +35404,14 @@ final class Bindings{
 				string[uint] cached;
 				string[ulong] scopes;
 				auto baseSigma=sigma;
+				string auxiliary(string command,string symbol,string claim){
+					import std.string : indexOf;
+					// The concrete term names are still needed for reachability.
+					// Inspect their final specializations to choose the parameters.
+					bool closed=sharedSyntax.enabled&&sharedSyntax.specialize(claim).indexOf("γ")<0;
+					stepPrefix~=command~symbol~dimDecl~(closed?"":" (γ : Binding.Globals)")~claim;
+					return closed?symbol:"("~symbol~dimArg~" γ)";
+				}
 				string chunk(uint source,uint target,string sigma,string[] outer=null){
 					if(auto prev=source in cached) return *prev;
 					auto before=nodes[source],after=nodes[target];
@@ -35418,8 +35426,7 @@ final class Bindings{
 					if(auto known=key in scopes) sigma=*known;
 					else{
 						auto alias_="sigma"~to!string(i)~"_"~variant~to!string(before.context);
-						stepPrefix~="private noncomputable def "~alias_~dimDecl~" (γ : Binding.Globals) : Binding.Substitution "~ctxName(before.context)~" "~ctxName(after.context)~" := "~sigma~"\n";
-						sigma=scopes[key]="("~alias_~dimArg~" γ)";
+						sigma=scopes[key]=auxiliary("private noncomputable def ",alias_," : Binding.Substitution "~ctxName(before.context)~" "~ctxName(after.context)~" := "~sigma~"\n");
 					}
 					auto rule="rfl";
 					enum chunkSize=32;
@@ -35455,8 +35462,7 @@ final class Bindings{
 						}
 					}
 					auto id="subst"~to!string(i)~"_"~variant~to!string(source);
-					stepPrefix~="private theorem "~id~dimDecl~" (γ : Binding.Globals) : Binding.Substitutes "~sigma~" "~name(source)~" "~name(target)~" := "~rule~"\n";
-					return cached[source]="("~id~dimArg~" γ)";
+					return cached[source]=auxiliary("private theorem ",id," : Binding.Substitutes "~sigma~" "~name(source)~" "~name(target)~" := "~rule~"\n");
 				}
 				return chunk(body,target,sigma);
 			}

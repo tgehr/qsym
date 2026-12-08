@@ -136,13 +136,16 @@ private Artifact[] run(){
 		layerProof.indexOf("(κ : List Binding.Ty) : Binding.Expr")>=0&&layerProof.indexOf(".constant (some (γ ")>=0,
 		"large open expressions should share syntax across unused context suffixes");
 	import std.string : lineSplitter;
-	bool closedStep,openStep;
+	bool closedStep,openStep,closedSubstitution;
 	foreach(line;layerProof.lineSplitter){
+		auto claimStart=line.indexOf(" : Binding.Substitution ");
+		if(claimStart>=0&&line.indexOf("def sigma")>=0&&line[0..claimStart].indexOf("γ")<0) closedSubstitution=true;
 		auto decl=line.indexOf("theorem p"),claim=line.indexOf(" : Binding.Reduction");
 		if(decl<0 || claim<decl) continue;
 		if(line[decl..claim].indexOf("γ")<0) closedStep=true;
 		else openStep=true;
 	}
+	enforce(closedSubstitution,"a closed substitution reuses its value without a global environment");
 	enforce(closedStep&&openStep,"only reductions with closed statements and proofs can omit the global environment");
 	artifacts~=Artifact("ContextSuffixes",layerProof);
 	auto budget=b.normalize(curried,0);
