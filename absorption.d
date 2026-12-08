@@ -43,7 +43,9 @@ bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution, bool
 	size_t[] terminals;
 	if (terminalWeights) {
 		foreach (i, row; rows)
-			if (!row.successors.length) terminals ~= i;
+			// In column mode the caller marks returning rows by unit
+			// emission. A rejected terminal has neither a reward nor a visit.
+			if (!row.successors.length && !row.emission.zero) terminals ~= i;
 	}
 	// In a class with no positive path to a reward, every approximation
 	// has zero payoff. This also applies to closed recurrent classes, for
@@ -51,7 +53,7 @@ bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution, bool
 	auto productive = new bool[n];
 	foreach (i, row; rows) {
 		if (row.successors.length != row.weights.length || row.emission < Rational(0)) return false;
-		productive[i] = !row.emission.zero || (terminalWeights && !row.successors.length);
+		productive[i] = !row.emission.zero;
 		foreach (k, j; row.successors)
 			if (j >= n || row.weights[k] < Rational(0)) return false;
 	}

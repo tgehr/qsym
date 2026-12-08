@@ -16783,7 +16783,7 @@ final class Bindings{
 					--fuel;
 					auto r=nodes[id];
 					if(r.op==BoundOp.conditional) return shaped(r.b)&&shaped(r.c);
-					if(r.op==BoundOp.distributionDirac) return true;
+					if(r.op==BoundOp.distributionDirac||r.op==BoundOp.distributionZero) return true;
 					if(r.op!=BoundOp.distributionAdd) return false;
 					foreach(child;[r.a,r.b]){
 						auto edge=nodes[child];
@@ -16854,7 +16854,7 @@ final class Bindings{
 						systemRow.successors~=state.next[j];
 						systemRow.weights~=weight;
 					}
-				}else return miss;
+				}else if(row.op!=BoundOp.distributionZero) return miss;
 				states[i]=state;
 				rows~=systemRow;
 			}
@@ -16864,7 +16864,7 @@ final class Bindings{
 				if(!stalled[0]) return miss;
 			}
 			AbsorptionSolution solution;
-			if(symbolic) foreach(ref row;rows) row.emission=row.successors.length?Rational(0):Rational(1);
+			if(symbolic) foreach(i,ref row;rows) row.emission=states[i].atom==uint.max?Rational(0):Rational(1);
 			if(!solveAbsorption(rows,solution,symbolic)) return miss;
 			foreach(ref state;states){
 				auto checked=checkForward(at(state.trial),at(state.normal),depth);
@@ -36961,6 +36961,8 @@ final class Bindings{
 						if(st.atom!=uint.max){
 							rows~="(.stop "~denote(st.atom)~")";
 							shape="(congrArg Distribution.diracValue "~present(st.atom)~")";
+						}else if(nodes[nodes[st.normal].a].op==BoundOp.distributionZero){
+							rows~=".reject"; shape="rfl";
 						}else{
 							rows~="(.fork "~data(st.weight[0])~" "~data(st.weight[1])~" "~to!string(st.next[0])~" "~to!string(st.next[1])~")";
 							string edge(size_t b){
