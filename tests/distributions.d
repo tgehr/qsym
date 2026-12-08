@@ -4339,6 +4339,10 @@ private Case[] cases(){
 	// Probabilities that the step reads where its test holds only, as 1/n
 	// from n=1 on: the masks of the rows imply that the weights are nonzero.
 	Case("RandomMomentArgumentCycles","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
+	// The records of a random permutation, written with the probability that
+	// the last is not one as 1-1/n: under one guard, the masses of the kernel
+	// add to one.
+	Case("RandomMomentArgumentRecords","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(1-1/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
 	Case("RandomMassArgumentCycles","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomMassArgumentDecay","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).scaleD((n:ℝ)/((n:ℝ)+1),δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). ((n+1)⁻¹:ℝ)"),
 	Case("RandomMomentArgumentDecay","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).scaleD((n:ℝ)/((n:ℝ)+1),δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n+1)⁻¹:ℝ)"),
@@ -4384,6 +4388,11 @@ private Case[] cases(){
 	Case("RandomPivotMassTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(k),λ(b:ℕ).δ(a+b+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotMassMixture","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).addD(scaleD(1/2,f(k)),scaleD(1/2,δ(k)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotQuicksortMass","λ(n:ℕ).massD("~quicksort~"(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Random descent written as the sum of its calls below the argument,
+	// weighed: the draw there composed with the calls.
+	Case("RandomPivotSumMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomPivotSumMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	Case("RandomPivotSumComposed","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)),λ(v:ℕ).δ(v+1)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
 	// Its mean at a point; the mean as a function of the argument is among
 	// the recurrences, as its solution does not read back as itself.
 	Case("RandomPivotQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),"~quicksortZero~"(3)))","ℝ","8/3"),
@@ -8131,6 +8140,8 @@ private void run(string directory){
 		if(c.name.indexOf("RandomPivotMass")==0&&c.name!="RandomPivotMassAt") enforce(certificate.indexOf("Recursion.fixed_pick_mass")>=0,c.name~" masses of a draw below the argument");
 		if(c.name.indexOf("RandomPivotMassTwoCalls")==0||c.name=="RandomPivotMassMixture"||c.name=="RandomPivotQuicksortMass") enforce(certificate.indexOf("Recursion.fixed_pick_mass_solution ")>=0,c.name~" masses one");
 		if(c.name.indexOf("RandomPivotMoment")==0&&c.name!="RandomPivotMomentAt") enforce(certificate.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" moments of a draw below the argument");
+		if(c.name.indexOf("RandomPivotSum")==0) enforce(certificate.indexOf("Distribution.sum_pick_bind ")>=0,c.name~" sum of the calls drawn");
+		if(c.name=="RandomPivotSumComposed") enforce(certificate.indexOf("Distribution.bindValue_assoc ")>=0,c.name~" composition reassociated");
 		if(c.name.indexOf("RandomMoment")==0&&c.name!="RandomMomentAt") enforce(certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" moment");
 		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
 		if(c.name.indexOf("Weight")>=0&&(c.name.indexOf("RandomMoment")==0||c.name=="AffineWeightAt"))

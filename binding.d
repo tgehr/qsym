@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1293,8 +1293,13 @@ final class Bindings{
 	private bool sameGuards(uint id,out ubyte side){
 		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||q.c!=uint.max) return false;
 		auto kind=arena.view(arena.at(q.data));
-		if(!(kind.op==Op.mul||kind.op==Op.builtin&&(kind.value==Builtin.mulN||kind.value==Builtin.mulZ||kind.value==Builtin.mulQ))) return false;
 		auto g=nodes[q.a],h=nodes[q.b];
+		// A sum or a product of two values under one guard is the guard of the
+		// operation: both are missing where the guard does not hold.
+		bool sum=kind.op==Op.add||kind.op==Op.builtin&&(kind.value==Builtin.addN||kind.value==Builtin.addZ||kind.value==Builtin.addQ);
+		bool product=kind.op==Op.mul||kind.op==Op.builtin&&(kind.value==Builtin.mulN||kind.value==Builtin.mulZ||kind.value==Builtin.mulQ);
+		if((sum||product)&&g.op==BoundOp.guard&&h.op==BoundOp.guard&&g.a==h.a){ side=0; return true; }
+		if(!product) return false;
 		bool unit(BoundNode c){
 			Number v;
 			return c.op==BoundOp.guard&&nodes[c.a].op==BoundOp.defined&&nodes[c.b].op==BoundOp.scalar&&literalNumber(arena.at(nodes[c.b].data),v)&&v.re.one&&v.im.zero;
@@ -1305,6 +1310,20 @@ final class Bindings{
 		return false;
 	}
 	private ubyte sameGuardSide(uint id){ ubyte side; return sameGuards(id,side)?side:ubyte.max; }
+	// Two guards of the operands of a sum or a product that test alike, where
+	// neither is that of a unit.
+	private bool alikeGuards(uint id){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||q.c!=uint.max) return false;
+		auto g=nodes[q.a],h=nodes[q.b];
+		if(g.op!=BoundOp.guard||h.op!=BoundOp.guard||g.a!=h.a) return false;
+		bool unit(BoundNode c){
+			Number v;
+			return nodes[c.a].op==BoundOp.defined&&nodes[c.b].op==BoundOp.scalar&&literalNumber(arena.at(nodes[c.b].data),v)&&v.re.one&&v.im.zero;
+		}
+		auto kind=arena.view(arena.at(q.data));
+		bool product=kind.op==Op.mul||kind.op==Op.builtin&&(kind.value==Builtin.mulN||kind.value==Builtin.mulZ||kind.value==Builtin.mulQ);
+		return !(product&&(unit(g)||unit(h)));
+	}
 	private bool absorbedGuardAt(uint id,out BoundTerm next){
 		bool right; bool[] guardPath,strict; uint guarded;
 		if(!absorbedGuard(id,right,guardPath,strict,guarded)) return false;
@@ -2087,6 +2106,23 @@ final class Bindings{
 		auto dirac=nodes[yes.b];
 		return dirac.op==BoundOp.distributionDirac&&variableAt(dirac.a,0)&&!depends(at(yes.a),index+1);
 	}
+	/// A sum over the naturals k of `if k<x then scaleD(w,X) else zeroD`, the
+	/// argument x the variable at `argument`, whose weights do not read the
+	/// recursion, the variable at `index`, and whose values X do: the draw of
+	/// a natural below the argument composed with the values there.
+	private bool sumPick(uint id,uint argument,uint index){
+		auto q=nodes[id];
+		if(q.op!=BoundOp.distributionSum||nodes[q.a].op!=BoundOp.lambda||!naturalIndex(q.a)) return false;
+		auto c=nodes[nodes[q.a].a];
+		if(c.op!=BoundOp.conditional) return false;
+		bool variableAt(uint x,uint i){ return nodes[x].op==BoundOp.variable&&nodes[x].data==i; }
+		auto test=nodes[c.a];
+		if(test.op!=BoundOp.primitive||test.b==uint.max||arena.view(arena.at(test.data)).op!=Op.builtin||
+			arena.view(arena.at(test.data)).value!=Builtin.ltN||!variableAt(test.a,0)||!variableAt(test.b,argument+1)) return false;
+		auto yes=nodes[c.b],no=nodes[c.c];
+		if(no.op!=BoundOp.distributionZero||yes.op!=BoundOp.distributionScale) return false;
+		return !depends(at(yes.a),index+1)&&depends(at(yes.b),index+1);
+	}
 	/// A distribution that reads the recursion, the variable at `index`, only
 	/// below the argument, the variable at `argument`: point masses at values,
 	/// calls at the argument less a positive literal, at a natural that a draw
@@ -2106,6 +2142,14 @@ final class Bindings{
 			case BoundOp.distributionAdd:return pickShaped(q.a,index,argument,picked,depth_+1)&&pickShaped(q.b,index,argument,picked,depth_+1);
 			case BoundOp.distributionScale:return free(q.a)&&pickShaped(q.b,index,argument,picked,depth_+1);
 			case BoundOp.conditional:return free(q.a)&&pickShaped(q.b,index,argument,picked,depth_+1)&&pickShaped(q.c,index,argument,picked,depth_+1);
+			// A sum of the values at the naturals below the argument, weighed, as
+			// a draw there composed with them, which the readers of draws read;
+			// at the top of the rows, where it is read so.
+			case BoundOp.distributionSum:{
+				if(argument!=0||!sumPick(id,argument,index)) return false;
+				uint[] shifted; foreach(i;picked) shifted~=i+1;
+				return pickShaped(nodes[nodes[nodes[q.a].a].b].b,index+1,argument+1,shifted~0,depth_+1);
+			}
 			case BoundOp.distributionBind:{
 				if(nodes[q.b].op!=BoundOp.lambda) return false;
 				uint[] shifted; foreach(i;picked) shifted~=i+1;
@@ -24327,6 +24371,50 @@ final class Bindings{
 			}
 			return reading~checks~bases~outs;
 		}
+		// A recursion on ℕ that draws a natural below its argument, with the
+		// first sum of its values at the naturals below the argument, weighed,
+		// at the top of its rows, drawn: the draw there composed with the
+		// values, and the proof; or none.
+		BoundTerm sumPicksDrawn(BoundTerm fn,out uint proof){
+			auto f=node(fn); if(f.op!=BoundOp.fixed) return BoundTerm.init;
+			auto v=pool.view(type(fn));
+			if(v.kind!=TypeKind.function_||v.fields[0]!=scalarType(Sort.natural)||pool.view(v.fields[1]).kind!=TypeKind.distribution||!pickRecursion(f.a)) return BoundTerm.init;
+			auto lam=at(f.a),home=nodes[node(lam).a].context; uint found=uint.max;
+			bool[uint] seen;
+			void find(uint x){
+				if(found!=uint.max||x in seen) return; seen[x]=true;
+				auto q=nodes[x]; if(q.context!=home) return;
+				if(q.op==BoundOp.distributionSum&&sumPick(x,0,1)){ found=x; return; }
+				if(q.op==BoundOp.lambda||q.op==BoundOp.fixed||q.op==BoundOp.set) return;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) find(c);
+			}
+			find(node(lam).a);
+			if(found==uint.max) return BoundTerm.init;
+			auto sum=nodes[found],c=nodes[nodes[sum.a].a],scaled=nodes[c.b],ks=context(at(nodes[sum.a].a));
+			auto pick=distribution(ks,BoundOp.distributionScale,[at(scaled.a),distribution(ks,BoundOp.distributionDirac,[variable(ks,0)])]);
+			auto draw=distribution(context(at(found)),BoundOp.distributionSum,[inheritHint(at(sum.a),lambda(conditional(at(c.a),pick,distribution(ks,BoundOp.distributionZero,[],scalarType(Sort.natural)))))]);
+			auto composed=distribution(context(at(found)),BoundOp.distributionBind,[draw,inheritHint(at(sum.a),lambda(at(scaled.b)))]);
+			auto step=emit(BindingRule.distributionSumPick,found,composed.id);
+			// A sum composed with a kernel: the draw composed with the values
+			// composed with the kernel, as the readers of draws read compositions.
+			uint target=found,parent=uint.max;
+			foreach(x;seen.byKey) if(nodes[x].op==BoundOp.distributionBind&&nodes[x].a==found&&nodes[nodes[x].b].op==BoundOp.lambda){ parent=x; break; }
+			if(parent!=uint.max){
+				auto kernel=at(nodes[parent].b);
+				uint[] shift; foreach(i;0..contexts[nodes[parent].context].length) shift~=cast(uint)i+1;
+				auto values=inheritHint(at(sum.a),lambda(distribution(ks,BoundOp.distributionBind,[at(scaled.b),rename(kernel,ks,shift)])));
+				auto nested=distribution(context(at(parent)),BoundOp.distributionBind,[composed,kernel]);
+				auto reassociated=distribution(context(at(parent)),BoundOp.distributionBind,[draw,values]);
+				auto inner=emit(BindingRule.congr,parent,nested.id,step,emit(BindingRule.refl,kernel.id,kernel.id));
+				step=emit(BindingRule.trans,parent,reassociated.id,inner,emit(BindingRule.distributionBindAssoc,nested.id,reassociated.id));
+				target=parent; composed=reassociated;
+			}
+			uint lifted; auto body2=replacedWithin(node(lam).a,target,composed,step,lifted);
+			auto lam2=inheritHint(lam,lambda(body2)),next=inheritHint(fn,functionFixed(lam2,false));
+			auto inside=emit(BindingRule.congr,lam.id,lam2.id,lifted);
+			proof=emit(BindingRule.congr,fn.id,next.id,inside);
+			return next;
+		}
 		bool pointMassBody(uint fixed){
 			auto body=at(nodes[fixed].a),v=pool.view(type(body));
 			return v.kind==TypeKind.function_&&pool.view(v.fields[1]).kind==TypeKind.distribution&&diracShaped(node(body).a,1);
@@ -24379,6 +24467,26 @@ final class Bindings{
 					if(changed) ++steps;
 					result=Result(normal.id,emit(changed?BindingRule.pointwiseRootSheet:BindingRule.refl,t.id,normal.id));
 					active.set(t.id,false); memo.set(t.id,result); return result;
+				}
+			}
+			// A recursion observed whose rows are sums of its values below the
+			// argument, weighed, is read with those sums drawn, as the readers of
+			// its masses and moments read it.
+			if(steps<budget&&n.op==BoundOp.distributionMass){
+				uint fixedAt=uint.max; bool[uint] seen;
+				void find(uint x){
+					if(fixedAt!=uint.max||x in seen) return; seen[x]=true;
+					auto q=nodes[x]; if(q.context!=n.context) return;
+					if(q.op==BoundOp.fixed){ uint ignored; if(sumPicksDrawn(at(x),ignored)!=BoundTerm.init) fixedAt=x; return; }
+					if(q.op==BoundOp.lambda||q.op==BoundOp.set) return;
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) find(c);
+				}
+				find(n.a);
+				if(fixedAt!=uint.max){
+					uint drawn; auto next=sumPicksDrawn(at(fixedAt),drawn);
+					uint lifted; auto observedDrawn=replacedWithin(t.id,fixedAt,next,drawn,lifted);
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),lifted);
+					return Result(observedDrawn.id,uint.max);
 				}
 			}
 			if(steps<budget&&(n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
@@ -24545,6 +24653,21 @@ final class Bindings{
 					auto checked=checkForward(substituteArgument(at(node(fn).a),nowhere),nowhere,depth);
 					if(checked.output!=uint.max){
 						auto next=nowhere,proof=emit(BindingRule.fixedNowhere,fn.id,next.id,checked.proof);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
+				// A recursion on ℕ that draws a natural below its argument written as
+				// the sum of its values there, weighed, `∑_k [k<n]·w·X(k)`, reads as
+				// the draw composed with the values, as the readers of draws read it.
+				{
+					uint drawn; auto next=sumPicksDrawn(fn,drawn);
+					if(next!=BoundTerm.init){
+						auto proof=drawn;
 						if(n.op==BoundOp.apply){
 							next=apply(next,at(n.b));
 							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
@@ -27429,7 +27552,9 @@ final class Bindings{
 						rule=BindingRule.guardOperand;
 					}else if(current.op==BoundOp.primitive&&current.b!=uint.max&&absorbedGuardAt(cast(uint)result.output,next)){
 						rule=BindingRule.guardAbsorbed;
-					}else if(sameGuardSide(cast(uint)result.output)!=ubyte.max){
+					// Guards of a sum or a product that test alike are merged in the
+					// rows of masses and moments, which compare them as written.
+					}else if(sameGuardSide(cast(uint)result.output)!=ubyte.max&&(massRows>0||!alikeGuards(cast(uint)result.output))){
 						auto g=nodes[current.a],h=nodes[current.b],side=sameGuardSide(cast(uint)result.output);
 						next=guard(at(side==2?h.a:g.a),primitive(arena.at(current.data),[side==2?at(current.a):at(g.b),side==1?at(current.b):at(h.b)])); rule=BindingRule.guardBoth;
 					}else if(current.op==BoundOp.guard&&nodes[current.b].op==BoundOp.guard){
@@ -35124,6 +35249,22 @@ final class Bindings{
 					string terms; foreach(k;[1,3,4,5,6,7,8,9,10]) terms~=" "~name(reading[k]);
 					proof=".ofEq (fun ξ ρ => Binding.fixed_prefix_upto_expr (b := "~leanType(value)~") "~op~" "~ha~" "~mask~" (fun _ => rfl) (fun _ => rfl) "~neg~" rfl rfl"~terms~
 						" ξ ρ "~hsum~" (fun _ => Binding.zero_test_zero) (fun _ m => Phase.zero_off (L := 0) (Nat.succ_pos m)) (fun _ => "~zero~") (fun _ => rfl) (fun _ m => IntegerCountdown.pred m) Binding.zero_test_zero (fun m => Phase.zero_off (L := 0) (Nat.succ_pos m)) "~zero~" IntegerCountdown.pred)"; break;
+				}
+				case BindingRule.distributionBindAssoc:{
+					// Composition is associative.
+					auto inner=nodes[n.a],k1=nodes[inner.b],k2=nodes[n.b];
+					auto x1=pool.view(types[nodes[inner.b].type]).fields[0],x2=pool.view(types[nodes[n.b].type]).fields[0];
+					string row(uint body,TypeId t){ return "(fun x => "~name(body)~".eval ξ (Binding.Env.cons (a := "~leanType(t)~") (some x) ρ))"; }
+					proof=".ofEq (fun ξ ρ => Distribution.bindValue_assoc ("~name(inner.a)~".eval ξ ρ) "~row(k1.a,x1)~" "~row(k2.a,x2)~")";
+					break;
+				}
+				case BindingRule.distributionSumPick:{
+					// The sum of the values below the argument, weighed, is the draw
+					// there composed with the values.
+					auto lam=nodes[n.a],c=nodes[lam.a],scaled=nodes[c.b],natTy=leanType(scalarType(Sort.natural));
+					string row(uint id){ return "(fun (k : ℕ) => "~name(id)~".eval ξ (Binding.Env.cons (a := "~natTy~") (some k) ρ))"; }
+					proof=".ofEq (fun ξ ρ => Distribution.sum_pick_bind "~row(c.a)~" "~row(scaled.a)~" "~row(scaled.b)~")";
+					break;
 				}
 				case BindingRule.fixedLowerBase:{
 					// The base cases n≤c past zero read as the base case at zero alone:

@@ -1239,3 +1239,90 @@ theorem Pick.affine_bind_call {w : β → Option ℝ} {p0 p1 : β} {u : δ → O
     simp [Value.add, Value.mul] <;> ring
 
 end QSym.Recursion
+
+namespace QSym.Distribution
+
+/-- A sum over the naturals of scaled values under a test, `∑_k [t(k)]·w(k)·X(k)`,
+is the draw of the naturals so weighed composed with the values. -/
+theorem sum_pick_bind {β : Type} (t : ℕ → Option Bool) (w : ℕ → Option ℝ) (X : ℕ → Option (D β)) :
+    sumNatValue (some fun k => Binding.conditionalValue (t k) (scaleValue (w k) (X k)) zeroValue) =
+      bindValue (sumNatValue (some fun k => Binding.conditionalValue (t k) (scaleValue (w k) (diracValue (some k))) zeroValue))
+        (some X) := by
+  change some (Presentation.sum _) = some (Presentation.sum _)
+  congr 2
+  funext i
+  beta_reduce
+  by_cases hi : 0 ≤ i
+  · rw [if_pos hi, if_pos hi]
+    cases ht : t i.toNat with
+    | none => rfl
+    | some b =>
+      cases b with
+      | false => rfl
+      | true =>
+        cases hw : w i.toNat with
+        | none => rfl
+        | some r => rfl
+  · rw [if_neg hi, if_neg hi]
+    rfl
+
+/-- Composition is associative on presentations, missing kernels included. -/
+theorem bind_assoc {α β γ : Type} (d : D α) (k1 : α → Option (D β)) (k2 : β → Option (D γ)) :
+    (bind d k1).bind (fun e => bind e k2) = bind d (fun a => (k1 a).bind (fun e => bind e k2)) := by
+  induction d with
+  | invalid => rfl
+  | zero => rfl
+  | dirac a => rfl
+  | density w v =>
+    show (some _).bind _ = some _
+    simp only [Option.some_bind, bind]
+    congr 2
+    funext r
+    cases hw : w r with
+    | none => rfl
+    | some c =>
+      cases hv : v r with
+      | none => rfl
+      | some a =>
+        cases hk : k1 a with
+        | none => simp [scaleValue, hk]; rfl
+        | some e => simp [scaleValue, hk, bind]
+  | add a b iha ihb =>
+    show (addValue (bind a k1) (bind b k1)).bind _ = addValue (bind a _) (bind b _)
+    rw [← iha, ← ihb]
+    cases bind a k1 with
+    | none => rfl
+    | some x =>
+      cases bind b k1 with
+      | none =>
+        show none = addValue (bind x k2) none
+        cases bind x k2 <;> rfl
+      | some y => rfl
+  | scale r a ih =>
+    show (scaleValue (some r) (bind a k1)).bind _ = scaleValue (some r) (bind a _)
+    rw [← ih]
+    cases bind a k1 <;> rfl
+  | integral f ih =>
+    show (some _).bind _ = some _
+    simp only [Option.some_bind, bind]
+    congr 2
+    funext r
+    rw [← ih r]
+    cases bind (f r) k1 <;> rfl
+  | sum f ih =>
+    show (some _).bind _ = some _
+    simp only [Option.some_bind, bind]
+    congr 2
+    funext i
+    rw [← ih i]
+    cases bind (f i) k1 <;> rfl
+
+theorem bindValue_assoc {α β γ : Type} (d : Option (D α)) (k1 : α → Option (D β)) (k2 : β → Option (D γ)) :
+    bindValue (bindValue d (some k1)) (some k2) = bindValue d (some fun a => bindValue (k1 a) (some k2)) := by
+  cases d with
+  | none => rfl
+  | some d =>
+    show (bind d k1).bind (fun e => bind e k2) = bind d _
+    exact bind_assoc d k1 k2
+
+end QSym.Distribution
