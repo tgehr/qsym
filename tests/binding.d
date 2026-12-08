@@ -119,12 +119,26 @@ private Artifact[] run(){
 	BoundTerm layers(Scope ctx,uint count){
 		auto value=b.variable(ctx,0),previous=b.variable(ctx,1);
 		foreach(i;0..9) value=b.primitive(plus,[value,previous]);
+		if(count%2==0) value=b.apply(b.global(ctx,fty,3),value);
 		if(count==1) return value;
 		return b.apply(b.lambda(layers(b.push(ctx,nat),count-1)),value);
 	}
-	auto layerProof=b.exportLean(b.normalize(layers(snn,52),0));
-	enforce(layerProof.indexOf(" (κ : List Binding.Ty)")>=0 && layerProof.indexOf("ctxp")>=0,
+	// The closed first application reduces in one step. Its reduction can
+	// drop γ, while congruence for the containing sequence still needs it.
+	auto closed=b.apply(b.lambda(b.variable(b.push(snn,nat),0)),b.scalar(snn,a.natural_(1)));
+	auto layerProof=b.exportLean(b.normalize(b.sequence(closed,layers(snn,52)),1));
+	enforce(layerProof.indexOf(" (κ : List Binding.Ty)")>=0 && layerProof.indexOf("ctxp")>=0&&
+		layerProof.indexOf("(κ : List Binding.Ty) : Binding.Expr")>=0&&layerProof.indexOf(".constant (some (γ ")>=0,
 		"large open expressions should share syntax across unused context suffixes");
+	import std.string : lineSplitter;
+	bool closedStep,openStep;
+	foreach(line;layerProof.lineSplitter){
+		auto decl=line.indexOf("theorem p"),claim=line.indexOf(" : Binding.Reduction");
+		if(decl<0 || claim<decl) continue;
+		if(line[decl..claim].indexOf("γ")<0) closedStep=true;
+		else openStep=true;
+	}
+	enforce(closedStep&&openStep,"only reductions with closed statements and proofs can omit the global environment");
 	artifacts~=Artifact("ContextSuffixes",layerProof);
 	auto budget=b.normalize(curried,0);
 	enforce(budget.exhausted&&budget.steps==0&&budget.output==curried,"zero budget changed term");

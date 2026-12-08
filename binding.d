@@ -28724,7 +28724,7 @@ final class Bindings{
 	// the rest of the binding context. Its constructors, captured-variable
 	// types and first k slots determine a single typed declaration.
 	private final class SharedBindingSyntax{
-		private struct Shape{ uint representative,read,prefix,suffix; bool generic; }
+		private struct Shape{ uint representative=uint.max,read,prefix,suffix; bool generic,readsGlobals; }
 		private Shape[] shapes;
 		private ContextKey[] prefixes=[ContextKey.init]; // zero is the empty prefix
 		private bool enabled;
@@ -28739,7 +28739,11 @@ final class Bindings{
 			foreach(i,n;nodes) if(required[i]){
 				auto key=n;
 				uint read=n.op==BoundOp.variable?n.data+1:0;
-				foreach(child;[n.a,n.b,n.c]) if(child!=uint.max && shapes[child].read>read) read=shapes[child].read;
+				bool globals=n.op==BoundOp.global;
+				foreach(child;[n.a,n.b,n.c]) if(child!=uint.max){
+					if(shapes[child].read>read) read=shapes[child].read;
+					globals|=shapes[child].readsGlobals;
+				}
 				if(read && (n.op==BoundOp.lambda || n.op==BoundOp.set || n.op==BoundOp.fixed)) --read;
 				auto suffix=n.context;
 				uint[] leading;
@@ -28759,7 +28763,7 @@ final class Bindings{
 				auto rep=representatives.get(key,uint.max);
 				if(rep==uint.max){ rep=cast(uint)i; representatives.set(key,rep); }
 				else{ shapes[rep].generic=true; ++duplicates; }
-				shapes[i]=Shape(rep,read,prefix,suffix);
+				shapes[i]=Shape(rep,read,prefix,suffix,false,globals);
 			}
 			if(duplicates*8<total) return;
 			enabled=true;
@@ -28767,12 +28771,15 @@ final class Bindings{
 			foreach_reverse(i,n;nodes) if(required[i] && shapes[i].generic)
 				foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) shapes[shapes[child].representative].generic=true;
 		}
-		bool generic(uint id){ return enabled && shapes[shapes[id].representative].generic; }
+		bool generic(uint id){ return enabled && shapes[id].representative!=uint.max && shapes[shapes[id].representative].generic; }
+		bool globals(uint id){ return !enabled || shapes[id].representative==uint.max || shapes[id].readsGlobals; }
+		bool specialized(uint id){ return generic(id)||!globals(id); }
 		bool first(uint id){ return !enabled || shapes[id].representative==id; }
 		string reference(uint id,bool inferred=false){
-			if(!generic(id)) return name(id);
-			auto v=shapes[id];
-			return "(term"~to!string(v.representative)~" "~(inferred?"_":ctxName(v.suffix))~" γ)";
+			if(!specialized(id)) return name(id);
+			auto v=shapes[id],term="term"~to!string(v.representative);
+			if(!generic(id)) return term;
+			return "("~term~" "~(inferred?"_":ctxName(v.suffix))~(globals(id)?" γ)":")");
 		}
 		string contextType(uint id){
 			auto prefix=shapes[id].prefix;
@@ -28790,27 +28797,35 @@ final class Bindings{
 		}
 		// Other certificate builders refer to the concrete `name(id)`.
 		// Specialize the polymorphic declaration at those call sites.
-		string specialize(string code){
-			if(!enabled) return code;
+		private string applications(string code,string prefix,scope string delegate(size_t) @safe lookup){
 			import std.string : indexOf;
 			import std.algorithm : startsWith;
 			string rewritten;
 			size_t last,start;
 			while(start<code.length){
-				auto at=code[start..$].indexOf("(t");
+				auto at=code[start..$].indexOf(prefix);
 				if(at<0) break;
-				start+=cast(size_t)at+2;
+				start+=cast(size_t)at+prefix.length;
 				size_t end=start,id;
 				while(end<code.length && code[end]>='0' && code[end]<='9'){
 					id=id*10+(code[end]-'0'); ++end;
 				}
-				if(end>start && id<shapes.length && generic(cast(uint)id) && code[end..$].startsWith(" γ)")){
-					rewritten~=code[last..start-2]~reference(cast(uint)id);
+				auto replacement=end>start && code[end..$].startsWith(" γ)")?lookup(id):null;
+				if(replacement.length){
+					rewritten~=code[last..start-prefix.length]~replacement;
 					end+=" γ)".length; last=end;
 				}
 				start=end;
 			}
 			return last?rewritten~code[last..$]:code;
+		}
+
+		string specialize(string code,bool[] closedProofs=null){
+			if(!enabled) return code;
+			code=applications(code,"(t",(id)=>id<shapes.length&&specialized(cast(uint)id)?reference(cast(uint)id):null);
+			if(closedProofs.length)
+				code=applications(code,"(p",(id)=>id<closedProofs.length&&closedProofs[id]?"p"~to!string(id):null);
+			return code;
 		}
 	}
 	private string name(uint id){ return "(t"~to!string(id)~(dependent_?" δ":"")~" γ)"; }
@@ -32826,9 +32841,10 @@ final class Bindings{
 				case BoundOp.sequence:expr=".seq "~syntax.reference(n.a,true)~" "~syntax.reference(n.b,true); break;
 			}
 			auto generic=syntax.generic(i);
-			auto symbol=generic?"term"~to!string(i)~" (κ : List Binding.Ty)":"t"~to!string(i)~dimDecl;
+			auto symbol=(syntax.specialized(i)?"term":"t")~to!string(i)~(generic?" (κ : List Binding.Ty)":dimDecl);
+			if(syntax.globals(i)) symbol~=" (γ : Binding.Globals)";
 			auto ctx=generic?syntax.contextType(i):ctxName(n.context);
-			appendDeclaration("noncomputable def "~symbol~" (γ : Binding.Globals) : Binding.Expr "~ctx~" "~leanType(types[n.type])~" := "~expr~"\n");
+			appendDeclaration("noncomputable def "~symbol~" : Binding.Expr "~ctx~" "~leanType(types[n.type])~" := "~expr~"\n");
 		}
 		code~=stepDeclarations;
 		// A solved recurrence still certifies its source program. Its separate
@@ -35281,7 +35297,8 @@ final class Bindings{
 		}
 		// Emit just the premises referenced from the public reduction. Visiting
 		// them backwards lets the ordinary rule exporter mark its dependencies.
-		string[] declarations;
+		struct ProofPart{ uint id; string prefix,claim; }
+		ProofPart[] declarations;
 		foreach_reverse(i;0..result.proofs.length){
 			if(!usedSteps[i]) continue;
 			auto p=result.proofs[i],n=nodes[p.from]; string proof,stepPrefix;
@@ -39706,10 +39723,9 @@ final class Bindings{
 					proof~=" "~proofName(p.left);
 					if(p.right!=uint.max) proof~=" "~proofName(p.right); break;
 			}
-			declarations~=stepPrefix~"theorem p"~to!string(i)~dimDecl~" (γ : Binding.Globals) : Binding.Reduction "~name(p.from)~" "~name(p.to)~" := "~proof~"\n";
+			declarations~=ProofPart(cast(uint)i,stepPrefix," : Binding.Reduction "~name(p.from)~" "~name(p.to)~" := "~proof~"\n");
 		}
-		inGroup=0;
-		foreach_reverse(decl;declarations) appendDeclaration(decl);
+		auto footerAt=code.length;
 		code~="theorem reduction"~dimDecl~" (γ : Binding.Globals) : Binding.Reduction "~name(result.input.id)~" "~name(result.output.id)~" := "~rootProof~"\n";
 		string left=replace(name(result.input.id)," δ γ"," ξ.natural γ")~".eval ξ ρ",right=replace(name(result.output.id)," δ γ"," ξ.natural γ")~".eval ξ ρ";
 		auto ctx=replace(ctxName(node(result.input).context)," δ)"," ξ.natural)"),sizes=dependent_?" ξ.natural":"";
@@ -39735,7 +39751,7 @@ final class Bindings{
 				if(position){ content=content[position..$]; found(n,content); }
 			}
 		}
-		auto tail=code[reifiedAt..$]; code=code[0..reifiedAt];
+		auto helpers=code[reifiedAt..footerAt],footer=code[footerAt..$]; code=code[0..reifiedAt];
 		if(recursionParts.length){
 			auto usedPrograms=new bool[nodes.length],usedEquations=new bool[nodes.length];
 			void recursionReferences(string body){
@@ -39744,20 +39760,24 @@ final class Bindings{
 			}
 			size_t begin;
 			foreach(part;recursionParts){
-				recursionReferences(tail[begin..part.begin]); begin=part.end;
+				recursionReferences(helpers[begin..part.begin]); begin=part.end;
 			}
-			recursionReferences(tail[begin..$]);
+			recursionReferences(helpers[begin..$]);
+			recursionReferences(footer);
+			foreach(part;declarations){ recursionReferences(part.prefix); recursionReferences(part.claim); }
 			// A fixed-point equation may depend on the earlier program.
 			foreach_reverse(part;recursionParts) if(part.equation?usedEquations[part.node]:usedPrograms[part.node])
-				recursionReferences(tail[part.begin..part.end]);
+				recursionReferences(helpers[part.begin..part.end]);
 			string kept; begin=0;
 			foreach(part;recursionParts) if(!(part.equation?usedEquations[part.node]:usedPrograms[part.node])){
-				kept~=tail[begin..part.begin]; begin=part.end;
+				kept~=helpers[begin..part.begin]; begin=part.end;
 			}
-			if(begin) tail=kept~tail[begin..$];
+			if(begin) helpers=kept~helpers[begin..$];
 		}
 		auto required=new bool[nodes.length];
-		references(tail,"(t",(id,suffix){ if(id<used.length && used[id]) required[id]=true; });
+		void requireTerms(string body){ references(body,"(t",(id,suffix){ if(id<used.length && used[id]) required[id]=true; }); }
+		requireTerms(helpers); requireTerms(footer);
+		foreach(part;declarations){ requireTerms(part.prefix); requireTerms(part.claim); }
 		foreach_reverse(i,n;nodes) if(required[i]){
 			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) required[child]=true;
 		}
@@ -39767,13 +39787,26 @@ final class Bindings{
 		foreach(i,needed_;required) if(needed_ && syntax.first(cast(uint)i)) appendTerm(cast(uint)i,syntax);
 		// The function-level exporter also names the original public endpoints.
 		void endpoint(uint id){
-			if(!syntax.generic(id)) return;
+			if(!syntax.specialized(id)) return;
 			auto n=nodes[id];
 			appendDeclaration("noncomputable abbrev t"~to!string(id)~" (γ : Binding.Globals) : Binding.Expr "~ctxName(n.context)~" "~leanType(types[n.type])~" := "~syntax.reference(id)~"\n");
 		}
 		endpoint(result.input.id);
 		if(result.output.id!=result.input.id) endpoint(result.output.id);
-		code~=syntax.specialize(tail);
+		code~=syntax.specialize(helpers);
+		// Process the proof DAG in premise order. A step with a closed
+		// statement and proof needs no globals argument at its later uses.
+		auto closedProofs=new bool[result.proofs.length];
+		inGroup=0;
+		foreach_reverse(part;declarations){
+			import std.string : indexOf;
+			auto claim=syntax.specialize(part.claim,closedProofs);
+			bool closed=syntax.enabled && claim.indexOf("γ")<0;
+			auto prefix=syntax.specialize(part.prefix,closedProofs);
+			appendDeclaration(prefix~"theorem p"~to!string(part.id)~dimDecl~(closed?"":" (γ : Binding.Globals)")~claim);
+			closedProofs[part.id]=closed;
+		}
+		code~=syntax.specialize(footer,closedProofs);
 		if(scalarParts.length){
 			import std.algorithm : startsWith;
 			references(code,"QSym.BindingScalar",(id,suffix){
