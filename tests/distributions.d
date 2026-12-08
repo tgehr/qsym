@@ -4346,6 +4346,10 @@ private Case[] cases(){
 	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+1/4·(n^2+n):ℝ)"),
 	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/16·n^4+5/24·n^3+3/16·n^2+1/24·n:ℝ)"),
 	Case("RandomSecondVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
+	// A symbolic probability: the rows of the second moment are polynomials
+	// in the moments at the predecessor whose scalars collect the parameter,
+	// and the seed of their matrix reads it.
+	Case("RandomSecondParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). p^2·(n^2-n)+p·n"),
 	// Two calls: the guards of the moments of the calls at the predecessors
 	// are implied above the base cases.
 	Case("RandomSecondTwoCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/3,δ(a)),scaleD(2/3,δ(b))))))(n)))","ℕ→ℝ","λ(n:ℕ). (-3/5·(-2/3)^n+3/5:ℝ)"),

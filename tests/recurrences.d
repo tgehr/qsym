@@ -489,6 +489,11 @@ private Case[] cases(){
 		Case("BoundForcingStart","λ(p:ℝ).λ(q:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then q else 3*f(n sub 1)+p","λ(p:ℝ). λ(q:ℝ). λ(n:ℕ). (p·(1/2)+q)·3^n-p·(1/2)"),
 		Case("BoundForcingRational","λ(p:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+p","λ(p:ℚ). λ(n:ℕ). p·(2^n-1)"),
 		Case("ForcingParameterAtFive","λ(p:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+p)(5)","λ(p:ℝ). 31·p"),
+		// Seeds that read parameters: the seed splits as the sum of its
+		// entries times the parts of the unit seeds along the roots.
+		Case("BoundSeedsReal","λ(u:ℝ).λ(w:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then (if n=0 then u else w) else f(n sub 1)+2*f(n sub 2)","λ(u:ℝ). λ(w:ℝ). λ(n:ℕ). (u·(1/3)+w·(1/3))·2^n+(u·(2/3)-w·(1/3))·(-1)^n"),
+		Case("BoundSeedsFibonacci","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then p else f(n sub 1)+f(n sub 2)","λ(p:ℝ). λ(n:ℕ). (p·(1/10·sqrt(5)-1/10)+p·(1/5))·(1/2·sqrt(5)+1/2)^n·sqrt(5)+(p·(1/10·sqrt(5)+1/10)-p·(1/5))·(-1/2·sqrt(5)+1/2)^n·sqrt(5)"),
+		Case("BoundSeedsCubic","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then p*n else f(n sub 1)+f(n sub 2)-f(n sub 3)","λ(p:ℝ). λ(n:ℕ). p·n"),
 		// The previous value raised to a power, read once or as a product.
 		Case("Squaring","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)^2","λ(n:ℕ). (3^(2^n):ℝ)"),
 		Case("SquaringProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*f(n sub 1)","λ(n:ℕ). (3^(2^n):ℝ)"),

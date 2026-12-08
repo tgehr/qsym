@@ -13477,15 +13477,29 @@ final class Bindings{
 	}
 	// The value with each strict polynomial whose atoms are left as they are
 	// written as the sum of its monomials, under the guards of its conditions.
+	// The scalars are read through their terms: the monomials that read the
+	// same atoms of the bindings are one, scaled by the polynomial in the atoms
+	// of the scalars that their coefficients and those atoms make.
 	private BoundTerm expandedPolynomials(BoundTerm t){
 		Table!(uint,uint) memo; auto reals=scalarType(Sort.real_),z=arena.real_(0);
 		BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
 		BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(z,z,true),[x,y]); }
 		BoundTerm written(ref StrictPolynomial p,Scope c){
-			import std.algorithm:sort,map; import std.array:array,split;
+			import std.algorithm:sort,map; import std.array:array,split,join;
 			uint[] factors(string k){ return k.length?k.split(",").map!(x=>to!uint(x)).array:[]; }
-			auto keys=p.terms.keys;
-			sort!((x,y)=>factors(x).length!=factors(y).length?factors(x).length<factors(y).length:x<y)(keys);
+			Term[string] coefficients; uint[][string] bound;
+			foreach(k,coefficient;p.terms){
+				uint[] b; Term value=arena.real_(coefficient);
+				foreach(a;factors(k)){
+					if(a&strictScalar) value=arena.mul(value,arena.castTo(arena.at(a&~strictScalar),Sort.real_),true);
+					else b~=a;
+				}
+				auto g=b.map!(x=>to!string(x)).join(",");
+				if(auto old=g in coefficients) *old=arena.add(*old,value,true);
+				else{ coefficients[g]=value; bound[g]=b; }
+			}
+			auto keys=coefficients.keys;
+			sort!((x,y)=>bound[x].length!=bound[y].length?bound[x].length<bound[y].length:x<y)(keys);
 			BoundTerm sum; bool any; bool[uint] used;
 			void plus(BoundTerm term){ sum=any?add(sum,term):term; any=true; }
 			// An atom as a real.
@@ -13495,15 +13509,19 @@ final class Bindings{
 				foreach(f;chain) v=primitive(arena.call(f,[arena.number(Number(0),builtinInfo(f).args[0])]),[v]);
 				return v;
 			}
-			foreach(k;keys){
-				auto f=factors(k),coefficient=p.terms[k]; BoundTerm term; bool have;
-				foreach(a;f){ used[a]=true; term=have?mul(term,embedded(a)):embedded(a); have=true; }
-				if(!have) term=scalar(c,arena.real_(coefficient));
-				else if(!coefficient.one) term=mul(scalar(c,arena.real_(coefficient)),term);
+			foreach(g;keys){
+				auto value=coefficients[g];
+				auto r=simplify(arena,value,Options()); if(!r.exhausted) value=arena.castTo(r.output,Sort.real_);
+				Number number; bool literal=literalNumber(value,number);
+				if(literal&&number.zero) continue;
+				BoundTerm term; bool have;
+				foreach(a;bound[g]){ used[a]=true; term=have?mul(term,embedded(a)):embedded(a); have=true; }
+				if(!have) term=scalar(c,value);
+				else if(!(literal&&number.one)) term=mul(scalar(c,value),term);
 				plus(term);
 			}
-			// An atom that cancels is still read.
-			foreach(a;p.atoms) if(!(a in used)) plus(mul(scalar(c,arena.real_(Rational(0))),embedded(a)));
+			// An atom of the bindings that cancels is still read.
+			foreach(a;p.atoms) if(!(a&strictScalar)&&!(a in used)) plus(mul(scalar(c,arena.real_(Rational(0))),embedded(a)));
 			if(!any) sum=scalar(c,arena.real_(Rational(0)));
 			foreach_reverse(condition;p.conditions) sum=guard(at(condition),sum);
 			return sum;
@@ -13514,8 +13532,8 @@ final class Bindings{
 			if(q.op!=BoundOp.lambda&&q.op!=BoundOp.fixed&&q.op!=BoundOp.set){
 				bool head=types[q.type]==reals&&strictStep(t.id)!=StrictStep.none&&strictStep(t.id)!=StrictStep.literal;
 				StrictPolynomial p; bool done;
-				if(head&&strictPolynomial(t.id,p)){
-					bool inert=true; foreach(a;p.atoms) if(visit(at(a))!=at(a)) inert=false;
+				if(head&&strictPolynomial(t.id,p,true)){
+					bool inert=true; foreach(a;p.atoms) if(!(a&strictScalar)&&visit(at(a))!=at(a)) inert=false;
 					if(inert){ result=written(p,context(t)); done=true; }
 				}
 				if(!done){
@@ -13767,9 +13785,11 @@ final class Bindings{
 			}
 			if(!solution.split&&!solution.cubeZero){
 				// Larger powers split the seed along the roots of the matrix.
+				// A seed that reads parameters splits as the sum of its entries times
+				// the parts of the unit seeds.
+				bool symbolicSeed; foreach(v;solution.vector){ Number number; if(!literalNumber(v,number)) symbolicSeed=true; }
 				if(size>3){
-					if(size>8||sort==Sort.natural||sort==Sort.integer) return BoundTerm.init;
-					foreach(v;solution.vector){ Number number; if(!literalNumber(v,number)) return BoundTerm.init; }
+					if(size>(symbolicSeed?12:8)||sort==Sort.natural||sort==Sort.integer) return BoundTerm.init;
 					solution.chains=true;
 				}else if(sort==Sort.natural||sort==Sort.integer) return BoundTerm.init;
 				// A triangular matrix of two rows with a literal diagonal may keep
@@ -13807,9 +13827,10 @@ final class Bindings{
 								solution.twin=sigma;
 							}
 						}
-						// Literal inputs bound coefficient normalization; every candidate is certified below.
-						foreach(v;solution.vector){ Number number; if(!literalNumber(v,number)) return BoundTerm.init; }
-						solution.zeroRoot=!solution.jordan&&!solution.triple;
+						// Literal inputs bound coefficient normalization; every candidate is
+						// certified below. A seed that reads parameters is split by chains.
+						if(symbolicSeed){ solution.jordan=solution.chain=solution.triple=false; solution.chains=true; }
+						else solution.zeroRoot=!solution.jordan&&!solution.triple;
 					}
 				}
 			}
@@ -13841,10 +13862,15 @@ final class Bindings{
 		}
 		auto zero=arena.number(Number(0),sort),neg=arena.number(Number(sort==Sort.natural?0:-1),sort);
 		Term difference(Term a,Term b){ return arena.add(a,arena.mul(neg,b,true),true); }
+		// Parts expanded as polynomials in parameters are checked expanded.
+		bool wideChecks;
 		bool check(Term t,bool isZero){
 			auto d=simplifyDomain(arena,t,[],options); if(d.exhausted||d.output!=arena.boolean(true)) return false;
 			Result v;
-			if(isZero){ v=simplify(arena,t,options); if(v.exhausted||!arena.isNumber(v.output)||!arena.number(v.output).zero) return false; }
+			if(isZero){
+				auto o=options; o.expandPowers=wideChecks;
+				v=simplify(arena,t,o); if(v.exhausted||!arena.isNumber(v.output)||!arena.number(v.output).zero) return false;
+			}
 			// A rational identity of a larger power is certified by exact
 			// evaluation rather than by the scalar rules.
 			solution.checks~=SpectralFact(t,d,v,solution.chains&&isZero&&numericTerm(t)); return true;
@@ -13855,13 +13881,68 @@ final class Bindings{
 		Term step(Term[] vector,uint i){ return stepWith(solution.matrix,vector,i); }
 		Term[] stepVector(Term[] vector){ Term[] result; foreach(i;0..3) result~=step(vector,i); return result; }
 		if(solution.chains){
-			Number[] a,v; foreach(term;solution.matrix){ Number x; literalNumber(term,x); a~=x; } foreach(term;solution.vector){ Number x; literalNumber(term,x); v~=x; }
+			Number[] a,v; bool literalSeed=true;
+			foreach(term;solution.matrix){ Number x; literalNumber(term,x); a~=x; }
+			foreach(term;solution.vector){ Number x; if(!literalNumber(term,x)) literalSeed=false; v~=x; }
 			ChainPart[] plan; bool pair; Number b,c; Number[] u,image;
-			if(!chainPlan(a,v,size,plan,pair,b,c,u,image)) return BoundTerm.init;
 			Term number(Number x){ return arena.number(x,sort); }
-			foreach(part;plan){
-				solution.roots~=number(part.root); solution.kinds~=part.chain;
-				foreach(x;part.c0~part.c1~part.c2) solution.components~=number(x);
+			Term[] pairU,pairW;
+			if(literalSeed){
+				if(!chainPlan(a,v,size,plan,pair,b,c,u,image)) return BoundTerm.init;
+				foreach(part;plan){
+					solution.roots~=number(part.root); solution.kinds~=part.chain;
+					foreach(x;part.c0~part.c1~part.c2) solution.components~=number(x);
+				}
+				if(pair) foreach(i;0..size){ pairU~=number(u[i]); pairW~=number(image[i]); }
+			}else{
+				// The parts are linear in the seed: the parts of each unit seed,
+				// scaled by its entry, summed along each root. The entries are read
+				// expanded as polynomials in the parameters, so that the parts
+				// collect where literal multiples of them cancel.
+				struct Merged{ Number root; bool chain; Term[] c; }
+				Merged[] merged; Number emptyRoot; bool haveEmpty;
+				auto wide=options; wide.expandPowers=true;
+				Term expanded(Term x){
+					Number value; if(literalNumber(x,value)) return x;
+					auto r=simplify(arena,x,wide); return r.exhausted?x:arena.castTo(r.output,sort);
+				}
+				Term compact(Term x){
+					Number value; if(literalNumber(x,value)) return x;
+					auto r=simplify(arena,x,options); return r.exhausted?x:arena.castTo(r.output,sort);
+				}
+				Term scaled(Term entry,Number x){ return x.zero?zero:x.one?entry:arena.mul(number(x),entry,true); }
+				Term plus(Term x,Term y){ return x==zero?y:y==zero?x:arena.add(x,y,true); }
+				foreach(j;0..size){
+					Number entry; if(literalNumber(solution.vector[j],entry)&&entry.zero) continue;
+					auto seed=expanded(solution.vector[j]);
+					auto unit=new Number[size]; foreach(ref x;unit) x=Number(0); unit[j]=Number(1);
+					ChainPart[] plan_; bool pair_; Number b_,c_; Number[] u_,image_;
+					if(!chainPlan(a,unit,size,plan_,pair_,b_,c_,u_,image_)) return BoundTerm.init;
+					foreach(part;plan_){
+						if(chainZero(part.c0)){ emptyRoot=part.root; haveEmpty=true; continue; }
+						size_t k=merged.length; foreach(l,m;merged) if(m.root==part.root) k=l;
+						if(k==merged.length){ Merged m; m.root=part.root; foreach(i;0..3*size) m.c~=zero; merged~=m; }
+						merged[k].chain|=part.chain;
+						foreach(i,x;part.c0~part.c1~part.c2) merged[k].c[i]=plus(merged[k].c[i],scaled(seed,x));
+					}
+					if(pair_){
+						if(pair&&(b!=b_||c!=c_)) return BoundTerm.init;
+						if(!pair){ pair=true; b=b_; c=c_; foreach(i;0..size){ pairU~=zero; pairW~=zero; } }
+						foreach(i;0..size){ pairU[i]=plus(pairU[i],scaled(seed,u_[i])); pairW[i]=plus(pairW[i],scaled(seed,image_[i])); }
+					}
+				}
+				if(!merged.length){
+					if(!haveEmpty) return BoundTerm.init;
+					Merged m; m.root=emptyRoot; foreach(i;0..3*size) m.c~=zero; merged~=m;
+				}
+				foreach(ref m;merged) foreach(ref x;m.c) x=compact(x);
+				foreach(ref x;pairU) x=compact(x);
+				foreach(ref x;pairW) x=compact(x);
+				foreach(m;merged){
+					if(m.chain&&m.root.zero) return BoundTerm.init;
+					solution.roots~=number(m.root); solution.kinds~=m.chain;
+					solution.components~=m.c;
+				}
 			}
 			if(pair){
 				// The part u along λ²+bλ+c is certified by its rational links
@@ -13876,7 +13957,7 @@ final class Bindings{
 				auto r=compact(arena.mul(arena.add(number(-b),delta),half)),s=compact(arena.mul(difference(number(-b),delta),half));
 				if(r==Term.init||s==Term.init) return BoundTerm.init;
 				solution.pair=true; solution.pairR=r; solution.pairS=s; solution.pairT=number(-b); solution.pairP=number(c);
-				foreach(i;0..size){ solution.pairU~=number(u[i]); solution.pairW~=number(image[i]); }
+				solution.pairU=pairU; solution.pairW=pairW;
 			}
 			solution.minus=neg;
 			foreach(x;solution.roots~solution.components~[neg]) if(!parameter(x)) return BoundTerm.init;
@@ -13890,11 +13971,15 @@ final class Bindings{
 				return r;
 			}
 			Term linkRow(size_t j,uint k,uint i){ return rowOf(solution.components[(j*3+k)*size..(j*3+k+1)*size],i); }
+			// The parts sum to the seed, which is read expanded where it reads
+			// parameters.
+			wideChecks=!literalSeed;
 			foreach(i;0..size){
 				auto sum=component(0,0,i); foreach(j;1..parts) sum=arena.add(sum,component(j,0,i),true);
 				if(solution.pair) sum=arena.add(sum,solution.pairU[i],true);
 				if(!check(difference(sum,solution.vector[i]),true)) return BoundTerm.init;
 			}
+			wideChecks=false;
 			foreach(j;0..parts){
 				auto root=solution.roots[j];
 				foreach(i;0..size){
