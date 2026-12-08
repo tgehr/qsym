@@ -12,18 +12,26 @@ struct AbsorptionRow {
 
 struct AbsorptionSolution {
 	Rational[] values, bounds;
+	// When requested, entry [terminal state][initial state] is the hit weight.
+	Rational[][] hits;
 	Rational contraction;
 }
 
 // Solve both (I-Q)v=e and (I-Q)w=1 in one elimination. The certificate
 // checks the original rows, so row operations never enter the Lean export.
-bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution) {
+bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution, bool terminalWeights = false) {
 	auto n = rows.length;
 	if (!n || n > 32) return false;
+	size_t[] terminals;
+	if (terminalWeights) {
+		foreach (i, row; rows)
+			if (!row.successors.length) terminals ~= i;
+	}
+	auto width = n + 2 + terminals.length;
 	auto a = new Rational[][](n);
 	foreach (i, row; rows) {
 		if (row.successors.length != row.weights.length || row.emission < Rational(0)) return false;
-		a[i] = new Rational[](n + 2);
+		a[i] = new Rational[](width);
 		a[i][i] = Rational(1);
 		foreach (k, j; row.successors) {
 			if (j >= n || row.weights[k] < Rational(0)) return false;
@@ -31,6 +39,8 @@ bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution) {
 		}
 		a[i][n] = row.emission;
 		a[i][n + 1] = Rational(1);
+		foreach (j, terminal; terminals)
+			if (i == terminal) a[i][n + 2 + j] = Rational(1);
 	}
 	foreach (i; 0 .. n) {
 		auto pivot = i;
@@ -40,11 +50,11 @@ bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution) {
 		a[i] = a[pivot];
 		a[pivot] = swap;
 		auto scale = a[i][i].inverse;
-		foreach (j; i .. n + 2) a[i][j] = a[i][j] * scale;
+		foreach (j; i .. width) a[i][j] = a[i][j] * scale;
 		foreach (k; 0 .. n) {
 			if (i == k || a[k][i].zero) continue;
 			auto factor = a[k][i];
-			foreach (j; i .. n + 2) {
+			foreach (j; i .. width) {
 				a[k][j] = a[k][j] - factor * a[i][j];
 				if (a[k][j].words > 128) return false;
 			}
@@ -59,6 +69,16 @@ bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution) {
 		if (maxBound < bound) maxBound = bound;
 		solution.values ~= value;
 		solution.bounds ~= bound;
+	}
+	if (terminalWeights) {
+		solution.hits = new Rational[][](n);
+		foreach (j, terminal; terminals) {
+			foreach (i, row; a) {
+				auto hit = row[n + 2 + j];
+				if (hit < Rational(0) || solution.bounds[i] < hit) return false;
+				solution.hits[terminal] ~= hit;
+			}
+		}
 	}
 	solution.contraction = Rational(1) - maxBound.inverse;
 	return true;

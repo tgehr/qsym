@@ -6457,6 +6457,12 @@ private Case[] cases(){
 	Case("AbsorptionKilled","massD("~finiteWalk("1/4","1/4")~")","ℝ","1/3"),
 	Case("AbsorptionUpper","massD(weightD(λ(a:ℝ).[a=1],"~finiteWalk("1/2","1/2")~"))","ℝ","1/3"),
 	Case("AbsorptionLower","massD(weightD(λ(a:ℝ).[a=0],"~finiteWalk("1/2","1/2")~"))","ℝ","2/3"),
+	Case("AbsorptionSigned","massD(weightD(λ(x:ℝ).(-1:ℝ)-x,"~finiteWalk("1/2","1/2")~"))","ℝ","-4/3"),
+	Case("AbsorptionParametric","λ(y:ℝ).massD(weightD(λ(x:ℝ).[x=y],"~finiteWalk("1/2","1/2")~"))","ℝ→ℝ","λ(y:ℝ). [y=0]·(2/3)+[y=1]·(1/3)"),
+	Case("AbsorptionAmplifying","λ(t:ℝ→ℝ).massD(weightD(λ(x:ℝ).t(x),"~finiteWalk("3/4","3/4")~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(0)·(12/7)+t(1)·(9/7)"),
+	Case("AbsorptionTest","λ(t:ℝ→ℝ).massD(weightD(λ(x:ℝ).t(x),"~finiteWalk("1/2","1/2")~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(0)·(2/3)+t(1)·(1/3)"),
+	Case("AbsorptionUndefinedZero","massD(weightD(λ(x:ℝ).1/(x-1),"~finiteWalk("0","1/4")~"))","ℝ","undefined(ℝ)"),
+	Case("AbsorptionOffSupport","massD(weightD(λ(x:ℝ).1/(x-2),"~finiteWalk("1/2","1/2")~"))","ℝ","-2/3"),
 	Case("AbsorptionUnbounded","massD("~finiteWalk("1/2","1/2","4")~")","ℝ"),
 	Case("BinaryTreeSupercritical",binaryTree("1/4","3/4"),"Distribution(ℕ)","Λ(x:ℕ). 1/3·δ(7)[x]"),
 	Case("BinaryTreeCritical",binaryTree("1/2","1/2",true),"Distribution(ℕ)","δ(7)"),
@@ -8577,9 +8583,10 @@ private void run(string directory){
 			enforce(certificate.indexOf("GraphFibre.oddPower_")<0,c.name);
 		if(c.name.indexOf("SquareGraph")==0&&c.name!="SquareGraphMassMissing") enforce(certificate.indexOf("Distribution.GraphFibre.square_")>=0,c.name~": "~text);
 		if(c.name.indexOf("Absorption")==0){
-			bool weighted=c.name=="AbsorptionUpper"||c.name=="AbsorptionLower";
+			auto rule=c.name=="AbsorptionUpper"||c.name=="AbsorptionLower"?"weight":
+				c.name=="AbsorptionWalk"||c.name=="AbsorptionKilled"?"mass":"probe";
 			bool solved=c.name!="AbsorptionUnbounded";
-			enforce((certificate.indexOf(weighted?"Distribution.Atomic.reduce_absorption_weight":"Distribution.Atomic.reduce_absorption_mass")>=0)==solved,c.name);
+			enforce((certificate.indexOf("Distribution.Atomic.reduce_absorption_"~rule)>=0)==solved,c.name);
 		}
 		if(c.name.indexOf("BinaryTree")==0){
 			bool constant=c.name=="BinaryTreeSupercritical"||c.name=="BinaryTreeCritical"||c.name=="BinaryTreeSubcritical";

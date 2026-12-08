@@ -16736,6 +16736,7 @@ final class Bindings{
 			if(node(fn).op!=BoundOp.lambda||!literal(start.id)||nodes[node(fn).a].op!=BoundOp.conditional) return miss;
 			AbsorptionState[] states;
 			AbsorptionRow[] rows;
+			bool symbolic;
 			Table!(uint,uint) indices;
 			uint index(uint input){
 				Rational number;
@@ -16767,7 +16768,9 @@ final class Bindings{
 						state.rewardArg=scalar(ctx,arena.at(nodes[state.atom].data)).id;
 						state.rewardTrial=apply(at(source.a),at(state.rewardArg)).id;
 						state.rewardValue=tryForward(at(state.rewardTrial));
-						if(state.rewardValue==uint.max||!absorptionNumber(state.rewardValue,systemRow.emission)||systemRow.emission<Rational(0)) return miss;
+						Rational reward;
+						if(state.rewardValue!=uint.max&&absorptionNumber(state.rewardValue,reward)&&reward>=Rational(0)) systemRow.emission=reward;
+						else symbolic=true;
 					}
 				}else if(row.op==BoundOp.distributionAdd){
 					foreach(j,side;[row.a,row.b]){
@@ -16787,18 +16790,29 @@ final class Bindings{
 				rows~=systemRow;
 			}
 			AbsorptionSolution solution;
-			if(!solveAbsorption(rows,solution)) return miss;
+			if(symbolic) foreach(ref row;rows) row.emission=row.successors.length?Rational(0):Rational(1);
+			if(!solveAbsorption(rows,solution,symbolic)) return miss;
 			foreach(ref state;states){
 				auto checked=checkForward(at(state.trial),at(state.normal),depth);
 				if(checked.output==uint.max) return miss;
 				state.proof=checked.proof;
-				if(state.rewardTrial!=uint.max){
+				if(!symbolic&&state.rewardTrial!=uint.max){
 					auto reward=checkForward(at(state.rewardTrial),at(state.rewardValue),depth);
 					if(reward.output==uint.max) return miss;
 					state.rewardProof=reward.proof;
 				}
 			}
-			auto answer=scalar(ctx,arena.real_(solution.values[0])),certificate=cast(uint)absorptions.length;
+			BoundTerm answer;
+			if(symbolic){
+				answer=scalar(ctx,arena.real_(0));
+				auto add=scalarOperator(type(answer),TensorOp.add),mul=scalarOperator(type(answer),TensorOp.mul);
+				foreach_reverse(j,st;states) if(st.rewardTrial!=uint.max){
+					auto coefficient=scalar(ctx,arena.real_(solution.hits[j][0]));
+					auto term=primitive(mul,[coefficient,at(st.rewardTrial)]);
+					answer=primitive(add,[term,answer]);
+				}
+			}else answer=scalar(ctx,arena.real_(solution.values[0]));
+			auto certificate=cast(uint)absorptions.length;
 			absorptions~=AbsorptionProof(states,solution);
 			return Result(answer.id,emit(BindingRule.distributionAbsorptionMass,observation.id,answer.id,uint.max,uint.max,certificate));
 		}
@@ -31832,30 +31846,36 @@ final class Bindings{
 		string reuse(string dest,string original,string members){
 			return "namespace "~dest~"\nexport "~original~" ("~members~")\nend "~dest~"\n";
 		}
+		// A long sequence of scalar subcertificates precedes the reified
+		// binding terms. Keep each namespace's declarations in one command.
+		void appendDomainDeclaration(string declarations){
+			if(result.domains.length<64) code~=declarations;
+			else code~="qsym_declarations\n  "~declarations[0..$-1].replace("\n","\n  ")~"\n";
+		}
 		void writeRefinement(string dest,ScalarResult r,Goal goal){
 			if(auto previous=goal in refinements){
-				code~=reuse(dest,*previous,"n"~to!string(r.output.id)~" refinement"); return;
+				appendDomainDeclaration(reuse(dest,*previous,"n"~to!string(r.output.id)~" refinement")); return;
 			}
 			auto part=replace(scalarExport(arena,r,ScalarClaims.refinement),leanExportHeader,"");
-			code~=replace(part,"QSym.Certificate",dest); refinements[goal]=dest;
+			appendDomainDeclaration(replace(part,"QSym.Certificate",dest)); refinements[goal]=dest;
 		}
 		foreach(i,d;result.domains){
 			if(d.rational){
 				auto part=replace(exportRationalZeroLean(arena,d.input,d.rationalConditions),leanExportHeader,"");
-				code~=replace(part,"QSym.RationalCertificate","QSym.BindingScalar"~to!string(i));continue;
+				appendDomainDeclaration(replace(part,"QSym.RationalCertificate","QSym.BindingScalar"~to!string(i)));continue;
 			}
 			if(d.polynomial){
 				auto part=replace(exportPolynomialZeroLean(arena,d.input),leanExportHeader,"");
-				code~=replace(part,"QSym.PolynomialCertificate","QSym.BindingScalar"~to!string(i));continue;
+				appendDomainDeclaration(replace(part,"QSym.PolynomialCertificate","QSym.BindingScalar"~to!string(i)));continue;
 			}
 			auto prefix="QSym.BindingScalar"~to!string(i),goal=scalarGoal(d.result);
 			writeRefinement(prefix~".Certificate",d.result,goal);
 			auto dest=prefix~".DomainCertificate",domainGoal=([d.input.id]~goal).idup;
 			if(auto previous=domainGoal in domainProofs){
-				code~=reuse(dest,*previous,"domain_correct domain_total domain_iff");
+				appendDomainDeclaration(reuse(dest,*previous,"domain_correct domain_total domain_iff"));
 			}else{
 				auto part=exportDomainCorrectness(arena,d.input,d.result);
-				code~=replace(part,"QSym.DomainCertificate",dest); domainProofs[domainGoal]=dest;
+				appendDomainDeclaration(replace(part,"QSym.DomainCertificate",dest)); domainProofs[domainGoal]=dest;
 			}
 			if(d.value.traced) writeRefinement(prefix~".ValueCertificate",d.value,scalarGoal(d.value));
 		}
@@ -36654,7 +36674,7 @@ final class Bindings{
 				}
 				case BindingRule.distributionAbsorptionMass:{
 					auto table=result.absorptions[p.extra],source=nodes[n.a];
-					bool weighted=source.op==BoundOp.distributionWeight;
+					bool weighted=source.op==BoundOp.distributionWeight,symbolic=table.solution.hits.length!=0;
 					auto call=weighted?nodes[source.b]:source;
 					auto fn=at(nodes[nodes[call.a].a].a);
 					auto tag="absorb"~to!string(i),size=to!string(table.states.length);
@@ -36689,7 +36709,7 @@ final class Bindings{
 							}
 							shape="(congrArg₂ Distribution.addValue "~edge(0)~" "~edge(1)~")";
 						}
-						if(weighted){
+						if(weighted&&!symbolic){
 							if(st.atom!=uint.max){
 								rewards~=data(st.rewardValue);
 								rewardProofs~="(Distribution.Atomic.absorption_reward_at "~proofName(st.rewardProof)~" ξ ρ "~denote(st.atom)~" "~present(st.rewardArg)~" "~present(st.rewardValue)~")";
@@ -36702,8 +36722,31 @@ final class Bindings{
 					}
 					stepPrefix~="noncomputable def "~tag~"Inputs : Fin "~size~" → ("~ity~" : Binding.Ty).denote := "~vector(inputs)~"\n";
 					stepPrefix~="noncomputable def "~tag~"Rows : Fin "~size~" → Distribution.Atomic.AbsorptionRow "~size~" ("~oty~" : Binding.Ty).denote := "~vector(rows)~"\n";
-					stepPrefix~="def "~tag~"Values : Fin "~size~" → ℚ := "~vector(values)~"\n";
+					if(!symbolic) stepPrefix~="def "~tag~"Values : Fin "~size~" → ℚ := "~vector(values)~"\n";
 					stepPrefix~="def "~tag~"Bounds : Fin "~size~" → ℚ := "~vector(bounds)~"\n";
+					if(symbolic){
+						string[] columns;
+						auto ctx=context(at(p.to)),test=name(nodes[source.a].a);
+						auto zero=scalar(ctx,arena.real_(0));
+						string folded="(Numeric.calculate_real_zero ξ n"~to!string(node(zero).data)~" rfl)";
+						foreach(j,st;table.states){
+							if(st.atom==uint.max) columns~="(fun _ => (0 : ℚ))";
+							else{
+								string[] entries;
+								foreach(q;table.solution.hits[j]) entries~=SourceCertificates.q(q);
+								columns~=vector(entries);
+							}
+						}
+						foreach_reverse(j,st;table.states) if(st.atom!=uint.max){
+							auto coefficient=scalar(ctx,arena.real_(table.solution.hits[j][0]));
+							auto leaf="(Distribution.Atomic.absorption_reward_at (test := "~test~") (arg := "~name(st.rewardArg)~") (.refl "~name(st.rewardTrial)~") ξ ρ "~denote(st.atom)~" "~present(st.rewardArg)~" rfl).symm";
+							folded="(congrArg₂ Value.add (congrArg₂ Value.mul "~present(coefficient.id)~" "~leaf~") "~folded~")";
+						}
+						stepPrefix~="def "~tag~"Columns : Fin "~size~" → Fin "~size~" → ℚ := "~vector(columns)~"\n";
+						proof="Distribution.Atomic.reduce_absorption_probe "~name(fn.id)~" "~test~" "~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~tag~"Columns "~tag~"Bounds "~
+							SourceCertificates.q(table.solution.contraction)~" rfl (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~folded~")";
+						break;
+					}
 					if(weighted) stepPrefix~="def "~tag~"Rewards : Fin "~size~" → ℚ := "~vector(rewards)~"\n";
 					proof="Distribution.Atomic.reduce_absorption_"~(weighted?"weight ":"mass ")~name(fn.id)~" "~(weighted?name(nodes[source.a].a)~" ":"")~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~(weighted?tag~"Rewards ":"")~tag~"Values "~tag~"Bounds "~
 						SourceCertificates.q(table.solution.contraction)~" rfl (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") "~(weighted?"(fun ξ ρ => "~vector(rewardProofs)~") ":"")~"(fun ξ ρ => "~present(p.to)~")";
