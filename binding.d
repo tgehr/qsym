@@ -7,7 +7,7 @@ import qsym.summation:sumAntidifference,sumAbelAntidifference,SumPrimitive;
 import qsym.rational_identity:rationalIdentityZero,gammaShiftAtom,literalRootAtom,nonzeroRootAtom;
 import qsym.polynomial:polynomialAntidifference,polynomialZero,rationalAffineSquare,rationalQuadraticInverse;
 import qsym.types:TypeId,TypeKind,TypePool,Dimension;
-import qsym.absorption:AbsorptionRow,AbsorptionSolution,solveAbsorption;
+import qsym.absorption:AbsorptionRow,AbsorptionSolution,solveAbsorption,absorptionStalls;
 import qsym.number:Number,BigInt;
 import qsym.table:Table;
 import qsym.generated.rules:Law,instantiate;
@@ -65,6 +65,7 @@ private struct AbsorptionState {
 private struct AbsorptionProof {
 	AbsorptionState[] states;
 	AbsorptionSolution solution;
+	bool[] stalled; uint anchor=uint.max;
 }
 private struct ClassifiedChecks { uint kernel,guard,sample; bool reversed; }
 private struct ForwardEdgeProof { uint guard,update; }
@@ -16724,8 +16725,10 @@ final class Bindings{
 		// a state adds an edge; equality with the numerical fixed point is
 		// certified separately by a contraction for these reachable rows.
 		Result finiteAbsorption(BoundTerm observation,uint depth){
-			auto miss=Result(uint.max,uint.max),source=nodes[node(observation).a];
-			bool weighted=source.op==BoundOp.distributionWeight;
+			auto miss=Result(uint.max,uint.max),subject=node(observation);
+			bool whole=subject.op==BoundOp.apply;
+			auto source=whole?subject:nodes[subject.a];
+			bool weighted=!whole&&source.op==BoundOp.distributionWeight;
 			auto call=weighted?nodes[source.b]:source;
 			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return miss;
 			auto ctx=context(observation);
@@ -16747,8 +16750,31 @@ final class Bindings{
 			bool literal(uint id){ Rational number; return absorptionNumber(id,number); }
 
 			if(node(fn).op!=BoundOp.lambda||!literal(start.id)||nodes[node(fn).a].op!=BoundOp.conditional) return miss;
+			// A bare distribution is reducible here only if its flat
+			// iteration is forced to stay missing on a reachable cycle.
+			if(whole){
+				uint fuel=128; bool fork;
+				bool shaped(uint id){
+					if(!fuel) return false;
+					--fuel;
+					auto r=nodes[id];
+					if(r.op==BoundOp.conditional) return shaped(r.b)&&shaped(r.c);
+					if(r.op==BoundOp.distributionDirac) return true;
+					if(r.op!=BoundOp.distributionAdd) return false;
+					foreach(child;[r.a,r.b]){
+						auto edge=nodes[child];
+						if(edge.op!=BoundOp.distributionScale||nodes[edge.b].op!=BoundOp.apply) return false;
+						auto callee=nodes[nodes[edge.b].a];
+						if(callee.op!=BoundOp.variable||callee.data!=1) return false;
+					}
+					fork=true; return true;
+				}
+				if(!shaped(node(fn).a)||!fork) return miss;
+			}
 			AbsorptionState[] states;
 			AbsorptionRow[] rows;
+			uint anchor=uint.max;
+			BoundTerm exit;
 			bool symbolic;
 			Table!(uint,uint) indices;
 			uint index(uint input){
@@ -16776,6 +16802,12 @@ final class Bindings{
 				AbsorptionRow systemRow;
 				if(row.op==BoundOp.distributionDirac&&literal(row.a)){
 					state.atom=row.a;
+					if(whole){
+						Rational number; if(!absorptionNumber(row.a,number)) return miss;
+						auto point=scalar(ctx,arena.number(Number(number),arena.sort(arena.at(nodes[row.a].data))));
+						if(anchor==uint.max){ anchor=cast(uint)i; exit=point; }
+						else if(exit!=point) return miss;
+					}
 					systemRow.emission=Rational(1);
 					if(weighted){
 						state.rewardArg=scalar(ctx,arena.at(nodes[state.atom].data)).id;
@@ -16802,6 +16834,11 @@ final class Bindings{
 				states[i]=state;
 				rows~=systemRow;
 			}
+			bool[] stalled;
+			if(whole){
+				stalled=absorptionStalls(rows);
+				if(!stalled[0]) return miss;
+			}
 			AbsorptionSolution solution;
 			if(symbolic) foreach(ref row;rows) row.emission=row.successors.length?Rational(0):Rational(1);
 			if(!solveAbsorption(rows,solution,symbolic)) return miss;
@@ -16816,7 +16853,14 @@ final class Bindings{
 				}
 			}
 			BoundTerm answer;
-			if(symbolic){
+			if(whole){
+				if(anchor==uint.max) answer=distribution(ctx,BoundOp.distributionZero,[],pool.view(type(observation)).fields[0]);
+				else{
+					answer=distribution(ctx,BoundOp.distributionDirac,[exit]);
+					if(!solution.values[0].one)
+						answer=distribution(ctx,BoundOp.distributionScale,[scalar(ctx,arena.real_(solution.values[0])),answer]);
+				}
+			}else if(symbolic){
 				answer=scalar(ctx,arena.real_(0));
 				auto add=scalarOperator(type(answer),TensorOp.add),mul=scalarOperator(type(answer),TensorOp.mul);
 				foreach_reverse(j,st;states) if(st.rewardTrial!=uint.max){
@@ -16826,7 +16870,7 @@ final class Bindings{
 				}
 			}else answer=scalar(ctx,arena.real_(solution.values[0]));
 			auto certificate=cast(uint)absorptions.length;
-			absorptions~=AbsorptionProof(states,solution);
+			absorptions~=AbsorptionProof(states,solution,stalled,anchor);
 			return Result(answer.id,emit(BindingRule.distributionAbsorptionMass,observation.id,answer.id,uint.max,uint.max,certificate));
 		}
 		Result finiteBranchingAt(BoundTerm application,uint depth,BoundTerm observer=BoundTerm.init){
@@ -25972,6 +26016,7 @@ final class Bindings{
 				// Where no rule for the kernel reads the application, the point
 				// mass at the recursion on values there, where that is defined.
 				if(path.output==uint.max) path=pointMassKernelAt(at(result.output),depth);
+				if(path.output==uint.max) path=finiteAbsorption(at(result.output),depth);
 				if(path.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,path.proof);
 					return Result(path.output,uint.max);
@@ -36746,8 +36791,10 @@ final class Bindings{
 					break;
 				}
 				case BindingRule.distributionAbsorptionMass:{
-					auto table=result.absorptions[p.extra],source=nodes[n.a];
-					bool weighted=source.op==BoundOp.distributionWeight,symbolic=table.solution.hits.length!=0;
+					auto table=result.absorptions[p.extra];
+					bool whole=table.stalled.length!=0;
+					auto source=whole?n:nodes[n.a];
+					bool weighted=!whole&&source.op==BoundOp.distributionWeight,symbolic=table.solution.hits.length!=0;
 					auto call=weighted?nodes[source.b]:source;
 					auto fn=at(nodes[nodes[call.a].a].a);
 					auto tag="absorb"~to!string(i),size=to!string(table.states.length);
@@ -36797,6 +36844,26 @@ final class Bindings{
 					stepPrefix~="noncomputable def "~tag~"Rows : Fin "~size~" → Distribution.Atomic.AbsorptionRow "~size~" ("~oty~" : Binding.Ty).denote := "~vector(rows)~"\n";
 					if(!symbolic) stepPrefix~="def "~tag~"Values : Fin "~size~" → ℚ := "~vector(values)~"\n";
 					stepPrefix~="def "~tag~"Bounds : Fin "~size~" → ℚ := "~vector(bounds)~"\n";
+					if(whole){
+						string[] stalled,same;
+						foreach(j,st;table.states){
+							stalled~=table.stalled[j]?"true":"false";
+							same~=st.atom==uint.max?"True.intro":"rfl";
+						}
+						auto target=nodes[p.to];
+						string chosen="none",output="rfl";
+						if(table.anchor!=uint.max){
+							chosen="(some "~to!string(table.anchor)~")";
+							bool scaled=target.op==BoundOp.distributionScale;
+							auto point=scaled?nodes[target.b]:target;
+							output="(congrArg Distribution.diracValue "~present(point.a)~")";
+							if(scaled) output="(congrArg₂ Distribution.scaleValue "~present(target.a)~" "~output~")";
+						}
+						stepPrefix~="def "~tag~"Stalled : Fin "~size~" → Bool := "~vector(stalled)~"\n";
+						proof="Distribution.Atomic.reduce_absorption_singleton "~name(fn.id)~" "~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~chosen~" "~tag~"Values "~tag~"Bounds "~
+							SourceCertificates.q(table.solution.contraction)~" "~tag~"Stalled rfl "~vector(same)~" (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~output~")";
+						break;
+					}
 					if(symbolic){
 						string[] columns;
 						auto ctx=context(at(p.to)),test=name(nodes[source.a].a);

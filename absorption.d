@@ -10,6 +10,24 @@ struct AbsorptionRow {
 	Rational emission;
 }
 
+// A strict sum needs both calls at the previous depth. Flat iteration
+// therefore remains missing at precisely the states with an infinite path.
+bool[] absorptionStalls(AbsorptionRow[] rows) {
+	auto stalled = new bool[rows.length];
+	foreach (i, row; rows) stalled[i] = row.successors.length != 0;
+	bool changed;
+	do {
+		changed = false;
+		foreach (i, row; rows) {
+			if (!stalled[i]) continue;
+			bool continues;
+			foreach (j; row.successors) if (stalled[j]) { continues = true; break; }
+			if (!continues) { stalled[i] = false; changed = true; }
+		}
+	} while (changed);
+	return stalled;
+}
+
 struct AbsorptionSolution {
 	Rational[] values, bounds;
 	// When requested, entry [terminal state][initial state] is the hit weight.
