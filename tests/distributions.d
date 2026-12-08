@@ -550,7 +550,7 @@ private Case[] cases(){
 	Case("ConditionalChartInterval","∫dx [0≤x≤1]·λ[sin(x+a⁻¹)]","ℝ","guard(a≠0,(-1)^floor((1/2·π+1+a⁻¹)·π⁻¹)·sin(1+a⁻¹)-(-1)^floor((1/2·π+a⁻¹)·π⁻¹)·sin(a⁻¹)+2·floor((1/2·π+1+a⁻¹)·π⁻¹)-2·floor((1/2·π+a⁻¹)·π⁻¹))"),
 	Case("ConditionalChartAffine","∫dx [0≤x≤1]·λ[x*a⁻¹]","ℝ","guard(a≠0,abs(a)⁻¹)"),
 	Case("ConditionalReturnBind","λ(p:𝔹).bindD(if p then δ((1:ℝ)) else δ((2:ℝ)),λ(x:ℝ).δ(x))","𝔹→Distribution(ℝ)","λ(p:𝔹). Λ(x:ℝ). if p then δ(1)[x] else δ(2)[x]"),
-	Case("GuardedReturnBind","λ(p:𝔹).bindD(guard(p,δ((3:ℕ))),λ(x:ℕ).δ(x))","𝔹→Distribution(ℕ)","λ(p:{p:𝔹 | p}). δ(3)"),
+	Case("ReturnBindAtGuard","λ(p:𝔹).bindD(guard(p,δ((3:ℕ))),λ(x:ℕ).δ(x))","𝔹→Distribution(ℕ)","λ(p:{p:𝔹 | p}). δ(3)"),
 	Case("ConditionalChartMassChoice","λ(p:𝔹).massD(if p then δ((1:ℝ)) else scaleD(2,δ((3:ℝ))))","𝔹→ℝ","λ(p:𝔹). [p]+[¬p]·2"),
 	Case("ConditionalChartMassAtoms","massD(if a>0 then δ((0:ℝ)) else scaleD(3,δ((2:ℝ))))","ℝ","[0<a]+[a≤0]·3"),
 	Case("ConditionalChartMassMissing","massD(if a>0 then δ((0:ℝ)) else undefined(Distribution(ℝ)))","ℝ","guard(0<a,(1:ℝ))"),
@@ -8752,6 +8752,10 @@ private void run(string directory){
 			bool retained=c.name=="SymbolicIntervalUnbounded";
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_interval")>=0)!=retained,c.name~" interval certificate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+		}
+		if(c.name=="ConditionalReturnBind" || c.name=="ReturnBindAtGuard"){
+			auto lemma=c.name=="ConditionalReturnBind"?"Binding.conditional_map":"Binding.guard_map_strict";
+			enforce(certificate.indexOf(lemma)>=0,c.name~" commuting certificate");
 		}
 		// A guard free of the axis leaves the observation, but only when the
 		// rest can then be observed.
