@@ -16865,7 +16865,7 @@ final class Bindings{
 			AbsorptionRow[] rows;
 			uint anchor=uint.max,pointId=uint.max;
 			BoundTerm exit;
-			bool symbolic;
+			bool symbolic,weightedTransfer;
 			Table!(uint,uint) indices;
 			uint index(uint input){
 				auto outer=absorptionDatum(input,ctx,true);
@@ -16916,6 +16916,7 @@ final class Bindings{
 					bool fork=row.op==BoundOp.distributionAdd;
 					auto sides=fork?[row.a,row.b]:[nodes[state.normal].a];
 					state.transfers=cast(uint)sides.length;
+					weightedTransfer|=fork||row.op==BoundOp.distributionScale;
 					foreach(j,side;sides){
 						auto transfer=nodes[side],jump=transfer;
 						Rational weight=Rational(1); uint rate=uint.max;
@@ -16936,6 +16937,8 @@ final class Bindings{
 				states[i]=state;
 				rows~=systemRow;
 			}
+			// Pure forwarding cycles and retractions have cheaper specialized certificates.
+			if(!weightedTransfer) return miss;
 			bool[] stalled;
 			if(whole){
 				stalled=absorptionStalls(rows);
@@ -25050,7 +25053,6 @@ final class Bindings{
 			}
 			if(steps<budget&&(n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
 				auto projected=solveRankedObservation(t,depth);
-				if(projected.output==uint.max&&n.op==BoundOp.distributionMass) projected=finiteAbsorption(t,depth);
 				if(projected.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),projected.proof);
 					return Result(projected.output,uint.max);
@@ -26115,6 +26117,15 @@ final class Bindings{
 			bool written;
 			auto ctx=context(at(result.output));
 
+			// Normalize the source kernel and its specialized observations first.
+			// The finite graph handles the remaining observations on concrete states.
+			if(current.op==BoundOp.distributionMass&&steps<budget){
+				auto graph=finiteAbsorption(at(result.output),depth);
+				if(graph.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,graph.proof);
+					return Result(graph.output,uint.max);
+				}
+			}
 			if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.distributionKernel&&steps<budget){
 				auto path=finiteForward(at(result.output),depth);
 				if(path.output==uint.max) path=failedEmission(at(result.output),depth);
