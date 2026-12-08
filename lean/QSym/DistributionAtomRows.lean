@@ -84,8 +84,8 @@ def realIntegralValue (k : Option (ℝ → Option (D ℝ))) : Option (D ℝ) :=
   k.map (fun f => realIntegralRows (fun r => (f r).getD .invalid))
 
 /-- A real-valued bind uses the row interpreter of a real integral for every
-parameter chart of its source, including charts below sums and scalings. Atoms,
-zero and ordered integrals retain their usual bind. -/
+parameter chart of its source, including explicit real integrals. Point masses
+carried through an intermediate output type can therefore recover their chart. -/
 def realBind {α : Type} : D α → (α → Option (D ℝ)) → Option (D ℝ)
   | .density w v, k => some (realIntegralRows (fun r => (scaleValue (w r) ((v r).bind k)).getD .invalid))
   | .add a b, k => addValue (realBind a k) (realBind b k)
@@ -93,7 +93,7 @@ def realBind {α : Type} : D α → (α → Option (D ℝ)) → Option (D ℝ)
   | .invalid, _ => none
   | .zero, _ => some .zero
   | .dirac a, k => k a
-  | .integral f, k => some (.integral (fun r => (bind (f r) k).getD .invalid))
+  | .integral f, k => some (realIntegralRows (fun r => (bind (f r) k).getD .invalid))
   | .sum f, k => some (.sum (fun i => (realBind (f i) k).getD .invalid))
 
 def realBindValue {α : Type} (d : Option (D α)) (k : Option (α → Option (D ℝ))) : Option (D ℝ) := do
@@ -138,7 +138,8 @@ theorem realBind_test {α : Type} (d : D α) (k : α → Option (D ℝ)) (t : �
     funext i
     rw [missing_test, missing_test]
     exact ih i
-  | invalid | zero | dirac | integral => rfl
+  | integral f _ => exact realIntegralRows_total _ t
+  | invalid | zero | dirac => rfl
 
 theorem realBind_total {α : Type} (d : Option (D α)) (k : Option (α → Option (D ℝ))) (t : ℝ → ℝ) :
     (realBindValue d k).bind (fun a => integrate a (fun y => some (t y))) =
@@ -187,5 +188,38 @@ theorem realBind_weight_dirac (w f : ℝ → ℝ) :
   apply realIntegralRows_of_atoms
   intro x
   simp [scaleValue, diracValue, atomRow, Value.mul]
+
+/-- A continuous value may be stored in a Dirac success marker and later
+sampled from that marker. The real-valued bind recovers the original weighted
+parameter chart, including when its coefficient is zero or negative. -/
+theorem realBind_unwrap_dirac (w f : ℝ → ℝ) :
+    realBindValue (bindValue (some (.density (fun r => some (w r)) (fun r => some (f r))))
+        (some fun x => some (.dirac (.dirac x)))) (some some) =
+      some (inLebesgueCoordinates (.density (fun r => some (w r)) (fun r => some (f r)))) := by
+  apply congrArg some
+  apply realIntegralRows_of_atoms
+  intro r
+  simp [bind, scaleValue, atomRow]
+
+/-- Putting values of an identity chart into Dirac markers and sampling
+them back preserves the distribution itself, hence also each pointwise
+density and every partial test. Totality is required only of the score. -/
+theorem unwrap_weighted_lebesgue (w : ℝ → Option ℝ) (ht : ∀ x, Value.Defined (w x)) :
+    realBindValue (bindValue (weightValue (some w) lebesgueValue)
+      (some fun x => diracValue (diracValue (some x)))) (some some) =
+    weightValue (some w) lebesgueValue := by
+  obtain ⟨u,hu⟩ := Classical.axiomOfChoice ht
+  rw [funext hu]
+  have weighted : weightValue (some fun x => some (u x)) lebesgueValue =
+      some (.density (fun x => some (u x)) some) := by
+    change some (Presentation.density (fun x => Value.mul (some 1) (some (u x))) some) = _
+    simp [Value.mul]
+  rw [weighted]
+  exact (realBind_unwrap_dirac u (fun x => x)).trans (congrArg some (coordinates_identity _))
+
+theorem unwrap_lebesgue :
+    realBindValue (bindValue lebesgueValue (some fun x => diracValue (diracValue (some x))))
+      (some some) = lebesgueValue :=
+  (realBind_unwrap_dirac (fun _ => 1) (fun x => x)).trans (congrArg some (coordinates_identity _))
 
 end QSym.Distribution.GraphFibre
