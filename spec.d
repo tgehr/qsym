@@ -402,12 +402,20 @@ struct Parser{
 		take(";"); enforce(token.kind==TokenKind.end,"unexpected token: "~token.text);
 		if(onSyntaxStack()){
 			// Infix and postfix chains build tree depth without nesting parser calls.
-			struct Frame{ Pattern node; uint depth; }
-			Frame[] work=[Frame(p,1)];
+			struct Frame{ Pattern term; TypePattern type; uint depth; }
+			Frame[] work=[Frame(p,null,1)];
 			while(work.length){
 				auto item=work[$-1]; work.length--;
 				enforce(item.depth<=syntaxDepthLimit(),"expression nesting limit exceeded");
-				foreach(child;item.node.args) work~=Frame(child,item.depth+1);
+				auto next=item.depth+1;
+				if(item.term !is null){
+					foreach(child;item.term.args) work~=Frame(child,null,next);
+					if(item.term.annotation !is null) work~=Frame(null,item.term.annotation,next);
+				}else{
+					foreach(child;item.type.args) work~=Frame(null,child,next);
+					if(item.type.predicate !is null) work~=Frame(item.type.predicate,null,next);
+					if(item.type.dimension !is null) work~=Frame(item.type.dimension,null,next);
+				}
 			}
 		}
 		return p;

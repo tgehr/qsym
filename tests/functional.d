@@ -366,6 +366,10 @@ unittest{
 	enforce(s.format(a,groupedResult)=="1"&&s.exportCertificate(a,groupedResult).length,"grouped real");
 	foreach(i;0..400) grouped="("~grouped~")";
 	assertThrown(s.inspectType(a,grouped));
+	string longBound="1";
+	foreach(i;0..600) longBound~="+1";
+	assertThrown(s.inspectType(a,"λ(x:{t:ℝ | t<"~longBound~"}).x"));
+
 	enforce(s.inspectType(a,"true")=="𝔹","recover after the nesting guard");
 
 	assertThrown(s.declare("f:ℕ→ℕ,f:ℝ→ℝ"));
