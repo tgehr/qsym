@@ -114,6 +114,18 @@ private Artifact[] run(){
 	enforce(grouped.indexOf("qsym_declarations\n  noncomputable def t")>=0,
 		"large binding exports should bound the number of top-level commands");
 	artifacts~=Artifact("BatchDeclarations",grouped);
+	// Each layer reads just the first two variables. Its arithmetic can be
+	// reified once for every unused context suffix at the nested calls.
+	BoundTerm layers(Scope ctx,uint count){
+		auto value=b.variable(ctx,0),previous=b.variable(ctx,1);
+		foreach(i;0..9) value=b.primitive(plus,[value,previous]);
+		if(count==1) return value;
+		return b.apply(b.lambda(layers(b.push(ctx,nat),count-1)),value);
+	}
+	auto layerProof=b.exportLean(b.normalize(layers(snn,52),0));
+	enforce(layerProof.indexOf(" (κ : List Binding.Ty)")>=0 && layerProof.indexOf("ctxp")>=0,
+		"large open expressions should share syntax across unused context suffixes");
+	artifacts~=Artifact("ContextSuffixes",layerProof);
 	auto budget=b.normalize(curried,0);
 	enforce(budget.exhausted&&budget.steps==0&&budget.output==curried,"zero budget changed term");
 	artifacts~=Artifact("BudgetZero",b.exportLean(budget));

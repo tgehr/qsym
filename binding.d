@@ -28720,6 +28720,99 @@ final class Bindings{
 		}
 		return compare(before,after,0);
 	}
+	// An expression that reads only k leading variables is polymorphic in
+	// the rest of the binding context. Its constructors, captured-variable
+	// types and first k slots determine a single typed declaration.
+	private final class SharedBindingSyntax{
+		private struct Shape{ uint representative,read,prefix,suffix; bool generic; }
+		private Shape[] shapes;
+		private ContextKey[] prefixes=[ContextKey.init]; // zero is the empty prefix
+		private bool enabled;
+		this(bool[] required){
+			import std.algorithm : count;
+			auto total=required.count(true);
+			if(dependent_ || total<512) return;
+			Table!(BoundNode,uint) representatives;
+			Table!(ContextKey,uint) prefixIds;
+			shapes.length=nodes.length;
+			uint duplicates;
+			foreach(i,n;nodes) if(required[i]){
+				auto key=n;
+				uint read=n.op==BoundOp.variable?n.data+1:0;
+				foreach(child;[n.a,n.b,n.c]) if(child!=uint.max && shapes[child].read>read) read=shapes[child].read;
+				if(read && (n.op==BoundOp.lambda || n.op==BoundOp.set || n.op==BoundOp.fixed)) --read;
+				auto suffix=n.context;
+				uint[] leading;
+				foreach(j;0..read){ leading~=contexts[suffix].type; suffix=contexts[suffix].parent; }
+				uint prefix;
+				foreach_reverse(type;leading){
+					auto p=ContextKey(type,prefix);
+					prefix=prefixIds.get(p,uint.max);
+					if(prefix==uint.max){
+						prefix=cast(uint)prefixes.length; prefixes~=p; prefixIds.set(p,prefix);
+					}
+				}
+				key.context=prefix;
+				if(n.a!=uint.max) key.a=shapes[n.a].representative;
+				if(n.b!=uint.max) key.b=shapes[n.b].representative;
+				if(n.c!=uint.max) key.c=shapes[n.c].representative;
+				auto rep=representatives.get(key,uint.max);
+				if(rep==uint.max){ rep=cast(uint)i; representatives.set(key,rep); }
+				else{ shapes[rep].generic=true; ++duplicates; }
+				shapes[i]=Shape(rep,read,prefix,suffix);
+			}
+			if(duplicates*8<total) return;
+			enabled=true;
+			// A shared constructor needs each child at the same abstract tail.
+			foreach_reverse(i,n;nodes) if(required[i] && shapes[i].generic)
+				foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) shapes[shapes[child].representative].generic=true;
+		}
+		bool generic(uint id){ return enabled && shapes[shapes[id].representative].generic; }
+		bool first(uint id){ return !enabled || shapes[id].representative==id; }
+		string reference(uint id,bool inferred=false){
+			if(!generic(id)) return name(id);
+			auto v=shapes[id];
+			return "(term"~to!string(v.representative)~" "~(inferred?"_":ctxName(v.suffix))~" γ)";
+		}
+		string contextType(uint id){
+			auto prefix=shapes[id].prefix;
+			return prefix?"(ctxp"~to!string(prefix)~" κ)":"κ";
+		}
+		void contextDeclarations(scope void delegate(string) @safe append){
+			if(!enabled) return;
+			auto used=new bool[prefixes.length];
+			foreach(v;shapes) if(v.generic) used[v.prefix]=true;
+			foreach_reverse(i,p;prefixes) if(i && used[i]) used[p.parent]=true;
+			foreach(i,p;prefixes) if(i && used[i]){
+				auto rest=p.parent?"(ctxp"~to!string(p.parent)~" κ)":"κ";
+				append("abbrev ctxp"~to!string(i)~" (κ : List Binding.Ty) : List Binding.Ty := "~leanType(types[p.type])~" :: "~rest~"\n");
+			}
+		}
+		// Other certificate builders refer to the concrete `name(id)`.
+		// Specialize the polymorphic declaration at those call sites.
+		string specialize(string code){
+			if(!enabled) return code;
+			import std.string : indexOf;
+			import std.algorithm : startsWith;
+			string rewritten;
+			size_t last,start;
+			while(start<code.length){
+				auto at=code[start..$].indexOf("(t");
+				if(at<0) break;
+				start+=cast(size_t)at+2;
+				size_t end=start,id;
+				while(end<code.length && code[end]>='0' && code[end]<='9'){
+					id=id*10+(code[end]-'0'); ++end;
+				}
+				if(end>start && id<shapes.length && generic(cast(uint)id) && code[end..$].startsWith(" γ)")){
+					rewritten~=code[last..start-2]~reference(cast(uint)id);
+					end+=" γ)".length; last=end;
+				}
+				start=end;
+			}
+			return last?rewritten~code[last..$]:code;
+		}
+	}
 	private string name(uint id){ return "(t"~to!string(id)~(dependent_?" δ":"")~" γ)"; }
 	private string ctxName(uint id){ auto s="c"~to!string(id); return dependent_?"("~s~" δ)":s; }
 	private Term scalarOperator(TypeId t,TensorOp op){
@@ -32707,11 +32800,11 @@ final class Bindings{
 			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) size+=treeSizes[child];
 			treeSizes[i]=cast(ushort)(size>largeShiftLimit?largeShiftLimit+1:size);
 		}
-		void appendTerm(size_t i){
+		void appendTerm(uint i,SharedBindingSyntax syntax){
 			auto n=nodes[i];
 			string expr;
 			final switch(n.op){
-				case BoundOp.conditional:expr=".conditional "~name(n.a)~" "~name(n.b)~" "~name(n.c); break;
+				case BoundOp.conditional:expr=".conditional "~syntax.reference(n.a,true)~" "~syntax.reference(n.b,true)~" "~syntax.reference(n.c,true); break;
 				case BoundOp.distributionZero:expr=".constant Distribution.zeroValue"; break;
 				case BoundOp.distributionLebesgue:expr=".constant Distribution.lebesgueValue"; break;
 				case BoundOp.unit:expr=".constant (some ())"; break;
@@ -32721,18 +32814,21 @@ final class Bindings{
 					expr=".here"; foreach(j;0..n.data) expr="(.there "~expr~")";
 					expr=".var "~expr; break;
 				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
-					expr="."~(n.b==uint.max?"unary":"binary")~" "~valueOperation(n)~" "~name(n.a);
-					if(n.b!=uint.max) expr~=" "~name(n.b); break;
-				case BoundOp.lambda:expr=".lam "~name(n.a); break;
-				case BoundOp.set:expr=".set "~name(n.a); break;
+					expr="."~(n.b==uint.max?"unary":"binary")~" "~valueOperation(n)~" "~syntax.reference(n.a,true);
+					if(n.b!=uint.max) expr~=" "~syntax.reference(n.b,true); break;
+				case BoundOp.lambda:expr=".lam "~syntax.reference(n.a,true); break;
+				case BoundOp.set:expr=".set "~syntax.reference(n.a,true); break;
 				case BoundOp.global:expr=".constant (some (γ "~leanType(types[n.type])~" "~to!string(n.data)~"))"; break;
 				case BoundOp.typeValue:expr=".constant (some "~leanType(types[n.data])~")"; break;
 				case BoundOp.bottom:expr=".constant none"; break;
-				case BoundOp.fixed:expr=".unary Recursion.fixedValue (.lam "~name(n.a)~")"; break;
-				case BoundOp.apply:expr=".app "~name(n.a)~" "~name(n.b); break;
-				case BoundOp.sequence:expr=".seq "~name(n.a)~" "~name(n.b); break;
+				case BoundOp.fixed:expr=".unary Recursion.fixedValue (.lam "~syntax.reference(n.a,true)~")"; break;
+				case BoundOp.apply:expr=".app "~syntax.reference(n.a,true)~" "~syntax.reference(n.b,true); break;
+				case BoundOp.sequence:expr=".seq "~syntax.reference(n.a,true)~" "~syntax.reference(n.b,true); break;
 			}
-			appendDeclaration("noncomputable def t"~to!string(i)~dimDecl~" (γ : Binding.Globals) : Binding.Expr "~ctxName(n.context)~" "~leanType(types[n.type])~" := "~expr~"\n");
+			auto generic=syntax.generic(i);
+			auto symbol=generic?"term"~to!string(i)~" (κ : List Binding.Ty)":"t"~to!string(i)~dimDecl;
+			auto ctx=generic?syntax.contextType(i):ctxName(n.context);
+			appendDeclaration("noncomputable def "~symbol~" (γ : Binding.Globals) : Binding.Expr "~ctx~" "~leanType(types[n.type])~" := "~expr~"\n");
 		}
 		code~=stepDeclarations;
 		// A solved recurrence still certifies its source program. Its separate
@@ -39664,8 +39760,18 @@ final class Bindings{
 			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) required[child]=true;
 		}
 		inGroup=0;
-		foreach(i,needed_;required) if(needed_) appendTerm(i);
-		code~=tail;
+		auto syntax=new SharedBindingSyntax(required);
+		syntax.contextDeclarations(&appendDeclaration);
+		foreach(i,needed_;required) if(needed_ && syntax.first(cast(uint)i)) appendTerm(cast(uint)i,syntax);
+		// The function-level exporter also names the original public endpoints.
+		void endpoint(uint id){
+			if(!syntax.generic(id)) return;
+			auto n=nodes[id];
+			appendDeclaration("noncomputable abbrev t"~to!string(id)~" (γ : Binding.Globals) : Binding.Expr "~ctxName(n.context)~" "~leanType(types[n.type])~" := "~syntax.reference(id)~"\n");
+		}
+		endpoint(result.input.id);
+		if(result.output.id!=result.input.id) endpoint(result.output.id);
+		code~=syntax.specialize(tail);
 		if(scalarParts.length){
 			import std.algorithm : startsWith;
 			references(code,"QSym.BindingScalar",(id,suffix){
