@@ -20,7 +20,8 @@ theorem finite_congr_monoid {ι α : Type} [AddCommMonoid α] (s : Finset ι) (f
 /-- A finite sum of guarded terms whose guards hold below its bound is the sum
 of the terms. -/
 theorem range_guard {α : Type} [AddCommMonoid α] (p : ℕ → Option Bool) (v : ℕ → Option α) (n : Option ℕ)
-    (h : (some fun k => Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k) :
+    (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
+      (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
       Option (ℕ → Option Bool)) = some fun _ => some true) :
     rangeValue (some fun k => Binding.guardValue (p k) (v k)) n = rangeValue (some v) n := by
   cases n with
@@ -35,7 +36,7 @@ theorem range_guard {α : Type} [AddCommMonoid α] (p : ℕ → Option Bool) (v 
       simp [Functions.ltN, Function2.apply, hi']
     rw [hlt] at hk
     have hp : p i = some true := by
-      simpa [Value.not, Value.or] using hk
+      simpa [Value.not, Value.or, Binding.definedValue] using hk
     rw [hp]
     rfl
 
@@ -43,7 +44,8 @@ theorem range_guard {α : Type} [AddCommMonoid α] (p : ℕ → Option Bool) (v 
 and another, on either side. -/
 theorem range_guard_right {α : Type} [AddCommMonoid α] (op : Option α → Option α → Option α)
     (c : ℕ → Option α) (p : ℕ → Option Bool) (v : ℕ → Option α) (n : Option ℕ)
-    (h : (some fun k => Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k) :
+    (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
+      (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
       Option (ℕ → Option Bool)) = some fun _ => some true) :
     rangeValue (some fun k => op (c k) (Binding.guardValue (p k) (v k))) n = rangeValue (some fun k => op (c k) (v k)) n := by
   cases n with
@@ -58,13 +60,14 @@ theorem range_guard_right {α : Type} [AddCommMonoid α] (op : Option α → Opt
       simp [Functions.ltN, Function2.apply, hi']
     rw [hlt] at hk
     have hp : p i = some true := by
-      simpa [Value.not, Value.or] using hk
+      simpa [Value.not, Value.or, Binding.definedValue] using hk
     rw [hp]
     rfl
 
 theorem range_guard_left {α : Type} [AddCommMonoid α] (op : Option α → Option α → Option α)
     (c : ℕ → Option α) (p : ℕ → Option Bool) (v : ℕ → Option α) (n : Option ℕ)
-    (h : (some fun k => Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k) :
+    (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
+      (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
       Option (ℕ → Option Bool)) = some fun _ => some true) :
     rangeValue (some fun k => op (Binding.guardValue (p k) (v k)) (c k)) n = rangeValue (some fun k => op (v k) (c k)) n := by
   cases n with
@@ -79,8 +82,34 @@ theorem range_guard_left {α : Type} [AddCommMonoid α] (op : Option α → Opti
       simp [Functions.ltN, Function2.apply, hi']
     rw [hlt] at hk
     have hp : p i = some true := by
-      simpa [Value.not, Value.or] using hk
+      simpa [Value.not, Value.or, Binding.definedValue] using hk
     rw [hp]
     rfl
+
+/-- The tests of several guards read as their conjunction: each holds where
+the conjunction does. -/
+theorem holds_and_left {a b : ℕ → Option Bool}
+    (h : (some fun k => Value.and (a k) (b k) : Option (ℕ → Option Bool)) = some fun _ => some true) :
+    (some fun k => a k : Option (ℕ → Option Bool)) = some fun _ => some true := by
+  refine congrArg some (funext fun k => ?_)
+  have hk := congrFun (Option.some.inj h) k
+  cases ha : a k with
+  | none => rw [ha] at hk; exact absurd hk (by simp [Value.and])
+  | some x =>
+    cases x with
+    | false => rw [ha] at hk; exact absurd hk (by simp [Value.and])
+    | true => rfl
+
+theorem holds_and_right {a b : ℕ → Option Bool}
+    (h : (some fun k => Value.and (a k) (b k) : Option (ℕ → Option Bool)) = some fun _ => some true) :
+    (some fun k => b k : Option (ℕ → Option Bool)) = some fun _ => some true := by
+  refine congrArg some (funext fun k => ?_)
+  have hk := congrFun (Option.some.inj h) k
+  cases ha : a k with
+  | none => rw [ha] at hk; exact absurd hk (by simp [Value.and])
+  | some x =>
+    cases x with
+    | false => rw [ha] at hk; exact absurd hk (by simp [Value.and])
+    | true => rw [ha] at hk; exact hk
 
 end QSym.Summation

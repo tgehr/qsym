@@ -14,6 +14,7 @@ private Case[] cases(){
 	enum descent="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))";
 	// Quicksort with a pivot drawn uniformly: the comparisons of its two calls.
 	enum quicksort="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
+	enum quicksortZero="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
 	string scaledSteps(string rate,string k="k",string seed="δ((3:ℝ))"){
 		return "(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then "~seed~" else scaleD("~rate~",f(n sub 1)))("~k~")";
 	}
@@ -4383,6 +4384,11 @@ private Case[] cases(){
 	Case("RandomPivotMassTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(k),λ(b:ℕ).δ(a+b+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotMassMixture","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).addD(scaleD(1/2,f(k)),scaleD(1/2,δ(k)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotQuicksortMass","λ(n:ℕ).massD("~quicksort~"(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Its mean at a point; the mean as a function of the argument is among
+	// the recurrences, as its solution does not read back as itself.
+	Case("RandomPivotQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),"~quicksortZero~"(3)))","ℝ","8/3"),
+	// As quicksort is written, with the base cases n≤1.
+	Case("RandomPivotQuicksortMeanBaseAt","massD(weightD(λ(x:ℕ).(x:ℝ),"~quicksort~"(4)))","ℝ","29/6"),
 	// From a later start the values are guarded by the domain of the
 	// recursion, as the mass of each point mass is: one guard for both.
 	Case("DiracMomentShiftedAdd","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(3) else bindD(f(n sub 1),λ(v1:ℕ).δ(v1+2)))(k)))","ℕ→ℝ","λ(k:{k:ℕ | k≠0}). (2·(k sub 1)+3:ℝ)"),
