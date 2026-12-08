@@ -10289,6 +10289,27 @@ final class Bindings{
 		if(q.op!=Op.add&&q.op!=Op.mul&&q.op!=Op.pow&&q.op!=Op.abs&&q.op!=Op.conj&&!(q.op==Op.builtin&&builtinInfo(cast(Builtin)q.value).total)) return false;
 		foreach(i;0..q.arity) if(!recurrenceConstant(arena.viewChild(t,i))) return false; return true;
 	}
+	// A term of total operations on variables and literals, defined wherever
+	// they are.
+	private bool totalFactor(uint id){
+		bool total(Term t){
+			foreach(i;arena.viewPostorder(t)){
+				auto x=arena.at(i),v=arena.view(x);
+				if(arena.isNumber(x)||v.op==Op.variable||v.op==Op.add||v.op==Op.mul||v.op==Op.abs||v.op==Op.conj) continue;
+				if(v.op==Op.builtin&&builtinInfo(cast(Builtin)v.value).total) continue;
+				return false;
+			}
+			return true;
+		}
+		auto q=nodes[id];
+		if(q.op==BoundOp.variable) return true;
+		if(q.op==BoundOp.scalar) return total(arena.at(q.data));
+		if(q.op!=BoundOp.primitive) return false;
+		auto v=arena.view(arena.at(q.data));
+		if(v.op!=Op.add&&v.op!=Op.mul&&v.op!=Op.abs&&v.op!=Op.conj&&!(v.op==Op.builtin&&builtinInfo(cast(Builtin)v.value).total)) return false;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!totalFactor(c)) return false;
+		return true;
+	}
 	private bool recurrenceBranches(uint id,out uint test,out uint yes,out uint no,out bool reverse){
 		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return false;
 		auto kind=arena.view(arena.at(q.data)),add=arena.view(scalarOperator(types[q.type],TensorOp.add));
@@ -26270,6 +26291,27 @@ final class Bindings{
 						auto power=primitive(arena.call(cast(Builtin)arena.view(arena.at(body.data)).value,[zero,arena.natural_(0)]),[q,countBound]);
 						auto formula=primitive(arena.mul(zero,zero,true),[add(power,minus),unary(arena.inv(zero),diff)]);
 						next=add(mask(not_(nz),z),mask(nz,add(mask(not_(neq),count),mask(neq,formula)))); rule=BindingRule.rangeGeometric; extra=q.id;
+					}
+				}
+				// A factor that does not read the index but may be undefined, as a
+				// reciprocal of the bound, keeps the antidifference from being
+				// checked everywhere. Where the sum of the other factor is solved,
+				// the sum is the factor times that sum wherever the range is not
+				// empty; an empty range does not evaluate the factor.
+				if(next==BoundTerm.init&&(sort==Sort.rational||sort==Sort.real_||sort==Sort.complex)&&summand.op==BoundOp.primitive&&(bop.op==Op.mul||bop.op==Op.builtin&&bop.value==Builtin.mulQ)){
+					foreach(reverse;0..2){
+						auto c=at(reverse?summand.b:summand.a),term=at(reverse?summand.a:summand.b);
+						// A coefficient of total operations on variables and literals is
+						// read by the solvers of the sum as it is.
+						if(depends(c,0)||!depends(term,0)||totalFactor(c.id)) continue;
+						auto fn=inheritHint(at(current.a),lambda(term)),sum=finiteSum(fn,at(current.b));
+						// Only probed here: the sum is solved again where it is visited.
+						auto domainsBefore=scalarDomains.length,sumsBefore=sums.length; uint probe;
+						auto solved=solveFinite(sum,probe)!=BoundTerm.init;
+						scalarDomains.length=domainsBefore; sums.length=sumsBefore;
+						if(!solved) continue;
+						auto coefficient=dropIndex(c),product=primitive(arena.at(summand.data),[coefficient,sum]),nz=primitive(arena.nonzero(arena.natural_(0)),[at(current.b)]);
+						next=primitive(arena.mask(arena.boolean(false),arena.number(Number(0),sort)),[nz,product]);rule=BindingRule.rangeScale;extra=tuple(ctx,[coefficient,fn,scalar(ctx,arena.natural_(reverse))]).id;break;
 					}
 				}
 				if(next==BoundTerm.init&&summand.op==BoundOp.primitive&&bop.op==Op.builtin&&(bop.value==Builtin.reC||bop.value==Builtin.imC)){

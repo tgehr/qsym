@@ -165,7 +165,7 @@ private Case[] cases(){
 		Case("OpenForcingHarmonic","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ((n+1)/n)*f(n sub 1)+(∑(x:ℕ). [x<n]·(1/((x:ℝ)+1)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·((∑(x1:ℕ). [x1<x+1]·(((x1+1)⁻¹:ℝ)))·(x+2)⁻¹))·(n+1)"),
 		Case("OpenForcingCollected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else f(n sub 1)*(n+1)/n-f(n sub 1)/n+(∑(x:ℕ). [x<n]·(1/((x:ℝ)+1)))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(∑(x1:ℕ). [x1<x+1]·(((x1+1)⁻¹:ℝ)))"),
 		Case("NaturalLinearCollected","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(n*f(n sub 1)+n*n)","λ(n:ℕ). floorN((∑(x:ℕ). [x<n]·(tgamma(x+1)⁻¹·(x+1)·(x+3)⁻¹·(1/2·x+1)⁻¹))·(1/2)·(n+1)·(n+2)·tgamma(n+1))"),
-		Case("RationalLinearPartial","λ(x:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(x:ℚ). λ(n:ℕ). 2^n·(1+(guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1)))))"),
+		Case("RationalLinearPartial","λ(x:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(x:ℚ). λ(n:ℕ). 2^n·(1+[n≠0]·(-(guard(x≠0,x⁻¹))·((1/2)^n-1)))"),
 		Case("RationalLinearAtThree","(μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n)(3)","16/3"),
 		// A tail recursion on a counter and an accumulator is the base row at
 		// the accumulator that the recursion on one index reaches from the
@@ -255,7 +255,7 @@ private Case[] cases(){
 		Case("LinearParameterStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then c else n*f(n sub 1)+c","λ(c:ℝ). λ(n:ℕ). (c+(∑(x:ℕ). [x<n]·(c·tgamma(x+2)⁻¹)))·tgamma(n+1)"),
 		// A forcing that may be missing leaves the value missing from the
 		// first step on, as the sum does.
-		Case("LinearPartialForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(n:ℕ). ((guard(n=0∨x≠0,∑(x1:ℕ). [x1<n]·(x⁻¹·(1/2)^(x1+1))))+1)·2^n"),
+		Case("LinearPartialForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 1)+1/x","λ(n:ℕ). ([n≠0]·(x⁻¹·(-(1/2)^n+1))+1)·2^n",false),
 		// A recursion in ℕ or ℤ of sums, products and masks is the floor of
 		// the same recursion in ℝ, which the cast of its values follows.
 		Case("LiftedFactorial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)","λ(n:ℕ). floorN(tgamma(n+1))"),
