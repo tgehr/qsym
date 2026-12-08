@@ -442,8 +442,61 @@ private ACCode acEvidence(Arena a,Deduction e){
 
 // The exporter replays named laws and their premises. It never asks an
 // algebra tactic to guess why two symbolic endpoints might agree.
+// Embedded scalar proofs over one arena use the same IDs for expression
+// and value nodes. Each proof records the names it exports; the binding
+// certificate emits their union after selecting its live scalar goals.
+package final class ScalarReplayNodes{
+	private struct Use{ uint id; bool syntax,bag,value,evaluated; }
+	private Use[] uses;
+	private void add(uint id,bool syntax,bool bag,bool value,bool evaluated){
+		if(syntax||bag||value||evaluated) uses~=Use(id,syntax,bag,value,evaluated);
+	}
+	private string aliases(){
+		string[] names;
+		foreach(u;uses){
+			auto id=to!string(u.id);
+			if(u.bag) names~="b"~id;
+			if(u.syntax) names~="n"~id;
+			if(u.value) names~="v"~id;
+			if(u.evaluated) names~="eval_"~id;
+		}
+		import std.string : join;
+		return names.length?"export QSym.BindingScalarTerms ("~names.join(" ")~")\n":"";
+	}
+	static string declarations(Arena a,ScalarReplayNodes[] parts){
+		if(!parts.length) return "";
+		auto used=new Use[a.length];
+		foreach(part;parts) foreach(u;part.uses){
+			auto n=&used[u.id];
+			n.syntax|=u.syntax; n.bag|=u.bag; n.value|=u.value; n.evaluated|=u.evaluated;
+		}
+		string code="namespace QSym.BindingScalarTerms\n"~scalarAttributes;
+		uint count;
+		void append(string declaration){
+			import std.string : replace;
+			if(!count) code~="qsym_declarations\n";
+			code~="  "~declaration[0..$-1].replace("\n","\n  ")~"\n";
+			count=(count+1)%32;
+		}
+		foreach(i,n;used){
+			auto id=cast(uint)i,t=a.at(id);
+			if(n.syntax||n.bag) append(leanSyntaxCode(a,t,n.syntax));
+			if(n.value) append(valueCode(a,t));
+		}
+		foreach(i,n;used) if(n.evaluated) append(evaluationLemma(cast(uint)i));
+		return code~"end QSym.BindingScalarTerms\n";
+	}
+}
+private enum scalarAttributes="attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n"~
+	"attribute [local irreducible] Value.add Value.mul\nset_option maxRecDepth 8192\n";
+private string evaluationLemma(uint id){
+	return "theorem eval_"~to!string(id)~" (ρ : Env) : "~exprEval(id)~" = "~ev(id)~" := rfl\n";
+}
 enum ScalarClaims { all, refinement }
 string exportLean(Arena a,Result result,ScalarClaims claims=ScalarClaims.all){
+	return exportLean(a,result,claims,null);
+}
+package string exportLean(Arena a,Result result,ScalarClaims claims,ScalarReplayNodes sharedNodes){
 	enforce(result.traced&&result.derivation !is null&&result.derivation.tracing,"proof export requires a recorded derivation");
 	auto d=result.derivation;
 	enforce(d.arena is a,"invalid certificate arena");
@@ -539,8 +592,11 @@ string exportLean(Arena a,Result result,ScalarClaims claims=ScalarClaims.all){
 			auto v=a.node(a.at(id)); if(v.region&&v.op==n.op) pending~=a.at(id);
 		}
 	}
-	string s="-- Generated certificate. Check with: lake env lean FILE.lean\n"~leanExportHeader~"namespace QSym.Certificate\nattribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\nattribute [local irreducible] Value.add Value.mul\nset_option maxRecDepth 8192\n";
-	foreach(i,n;syntax) if(n||bags[i]) s~=leanSyntaxCode(a,a.at(cast(uint)i),n);
+	string s="-- Generated certificate. Check with: lake env lean FILE.lean\n"~leanExportHeader~"namespace QSym.Certificate\n"~scalarAttributes;
+	if(sharedNodes){
+		foreach(i,n;syntax) sharedNodes.add(cast(uint)i,n,bags[i],!reflexive&&needed[i],!reflexive&&evaluated[i]);
+		s~=sharedNodes.aliases();
+	}else foreach(i,n;syntax) if(n||bags[i]) s~=leanSyntaxCode(a,a.at(cast(uint)i),n);
 	if(reflexive){
 		string assumptions;
 		foreach(i,f;result.assumptions) assumptions~=" (_g"~to!string(i)~" : "~exprEval(f.id)~" = some true)";
@@ -548,8 +604,10 @@ string exportLean(Arena a,Result result,ScalarClaims claims=ScalarClaims.all){
 		return s~"theorem refinement (ρ : Env)"~assumptions~" : Value.Refines "~endpoint~" "~endpoint~
 			" := Value.refines_refl _\n#qsym_check_axioms refinement\nend QSym.Certificate\n";
 	}
-	foreach(i,n;needed) if(n) s~=valueCode(a,a.at(cast(uint)i));
-	foreach(i,n;evaluated) if(n) s~="theorem eval_"~to!string(i)~" (ρ : Env) : "~exprEval(cast(uint)i)~" = "~ev(cast(uint)i)~" := rfl\n";
+	if(!sharedNodes){
+		foreach(i,n;needed) if(n) s~=valueCode(a,a.at(cast(uint)i));
+		foreach(i,n;evaluated) if(n) s~=evaluationLemma(cast(uint)i);
+	}
 	s~="\n";
 	foreach(i,yes;used) if(yes){
 		auto e=d.deductions[i],p=e.proof;
@@ -704,7 +762,7 @@ string exportDomainLean(Arena a,Term source,Result result,ScalarClaims claims=Sc
 }
 
 /// The domain proof uses the scalar refinement already declared in the sibling Certificate namespace.
-package string exportDomainCorrectness(Arena a,Term source,Result result){
+package string exportDomainCorrectness(Arena a,Term source,Result result,ScalarReplayNodes sharedNodes=null){
 	auto conditions=domainConditions(a,source),condition=conditions[source.id];
 	enforce(result.input==condition&&result.proofInput==condition,"domain certificate input changed");
 	auto code="\nnamespace QSym.DomainCertificate\n";
@@ -713,8 +771,10 @@ package string exportDomainCorrectness(Arena a,Term source,Result result){
 	foreach(id;a.viewPostorder(source)) foreach(j;a.viewPostorder(conditions[id])) needed[j]=true;
 	foreach(i,yes;needed) if(yes){
 		auto t=a.at(cast(uint)i);
-		code~=leanSyntaxCode(a,t)~valueCode(a,t);
+		if(sharedNodes) sharedNodes.add(t.id,true,a.node(t).region,true,false);
+		else code~=leanSyntaxCode(a,t)~valueCode(a,t);
 	}
+	if(sharedNodes) code~=sharedNodes.aliases();
 	string ref_(uint id){ return "(q"~to!string(id)~" ρ)"; }
 	string arg(string label,uint id){ return " ("~label~" := "~ev(id)~")"; }
 	foreach(id;a.viewPostorder(source)){

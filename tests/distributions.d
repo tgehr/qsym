@@ -7096,6 +7096,12 @@ private void run(string directory){
 		auto roundTrip=s.format(a,again);
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name=="SquareChartOverlap"){
+			// The overlapping sheets reuse scalar subexpressions in independent
+			// value and domain proofs. Their original qualified names are aliases.
+			enforce(certificate.indexOf("namespace QSym.BindingScalarTerms\n")>=0&&
+				certificate.indexOf("export QSym.BindingScalarTerms (")>=0,c.name~" shared scalar certificate syntax");
+		}
 		if(c.name=="CubicCriticalSource"){
 			// Attempts to invert this cubic introduce trial expressions. The
 			// certificate for the residual integral has no use for them.

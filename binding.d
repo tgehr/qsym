@@ -11,7 +11,7 @@ import qsym.absorption:AbsorptionRow,AbsorptionSolution,solveAbsorption,absorpti
 import qsym.number:Number,BigInt;
 import qsym.table:Table;
 import qsym.generated.rules:Law,instantiate;
-import qsym.proof:leanExportHeader,ScalarClaims,leanSyntaxCode,leanValueOperation,exportDomainLean,exportDomainCorrectness,exportPolynomialZeroLean,exportRationalZeroLean,scalarExport=exportLean;
+import qsym.proof:leanExportHeader,ScalarClaims,ScalarReplayNodes,leanSyntaxCode,leanValueOperation,exportDomainLean,exportDomainCorrectness,exportPolynomialZeroLean,exportRationalZeroLean,scalarExport=exportLean;
 import qsym.domain:simplifyDomain;
 import qsym.simplify:Result,ScalarResult=Result,Options,DensityMode,simplify;
 import std.string:replace,join;
@@ -32073,6 +32073,7 @@ final class Bindings{
 		struct ScalarPart{
 			string name,code;
 			size_t prerequisite=size_t.max;
+			ScalarReplayNodes nodes;
 			bool needed;
 		}
 		// Within a scalar goal the three slots are its refinement, domain
@@ -32088,12 +32089,13 @@ final class Bindings{
 			auto aliasCode="namespace "~dest~"\nexport "~scalarParts[original].name~" ("~members~")\nend "~dest~"\n";
 			scalarParts[slot]=ScalarPart(dest,aliasCode,original);
 		}
+		ScalarReplayNodes scalarNodesForPart(){ return result.domains.length>=16?new ScalarReplayNodes:null; }
 		void refinement(size_t slot,string dest,ScalarResult r,Goal goal){
 			if(auto previous=goal in refinements){
 				aliasPart(slot,dest,*previous,"n"~to!string(r.output.id)~" refinement"); return;
 			}
-			auto part=replace(scalarExport(arena,r,ScalarClaims.refinement),leanExportHeader,"");
-			scalarParts[slot]=ScalarPart(dest,replace(part,"QSym.Certificate",dest)); refinements[goal]=slot;
+			auto replay=scalarNodesForPart(),part=replace(scalarExport(arena,r,ScalarClaims.refinement,replay),leanExportHeader,"");
+			scalarParts[slot]=ScalarPart(dest,replace(part,"QSym.Certificate",dest),size_t.max,replay); refinements[goal]=slot;
 		}
 		foreach(i,d;result.domains){
 			auto prefix="QSym.BindingScalar"~to!string(i),slot=i*3;
@@ -32109,8 +32111,8 @@ final class Bindings{
 				aliasPart(slot+1,dest,*previous,"domain_correct domain_total domain_iff");
 			}else{
 				// Domain.simplify reads its sibling Certificate.refinement.
-				auto part=exportDomainCorrectness(arena,d.input,d.result);
-				scalarParts[slot+1]=ScalarPart(dest,replace(part,"QSym.DomainCertificate",dest),slot); domainProofs[domainGoal]=slot+1;
+				auto replay=scalarNodesForPart(),part=exportDomainCorrectness(arena,d.input,d.result,replay);
+				scalarParts[slot+1]=ScalarPart(dest,replace(part,"QSym.DomainCertificate",dest),slot,replay); domainProofs[domainGoal]=slot+1;
 			}
 			if(d.value.traced) refinement(slot+2,prefix~".ValueCertificate",d.value,scalarGoal(d.value));
 		}
@@ -39908,11 +39910,13 @@ final class Bindings{
 			});
 			foreach_reverse(part;scalarParts) if(part.needed&&part.prerequisite!=size_t.max) scalarParts[part.prerequisite].needed=true;
 			string domains;
+			ScalarReplayNodes[] liveNodes;
 			foreach(part;scalarParts) if(part.needed){
+				if(part.nodes) liveNodes~=part.nodes;
 				if(result.domains.length<64) domains~=part.code;
 				else domains~="qsym_declarations\n  "~part.code[0..$-1].replace("\n","\n  ")~"\n";
 			}
-			code=leanExportHeader~domains~code[leanExportHeader.length..$];
+			code=leanExportHeader~ScalarReplayNodes.declarations(arena,liveNodes)~domains~code[leanExportHeader.length..$];
 		}
 		return code~"#qsym_check_axioms sound\n#qsym_check_axioms domain\nend QSym.BindingCertificate\n";
 	}
