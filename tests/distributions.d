@@ -24,6 +24,10 @@ private Case[] cases(){
 		return "(μ₀(k:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=0 then δ((0:ℝ)) else if x="~finish~
 			" then δ((1:ℝ)) else addD(scaleD("~p~",k(x+1)),scaleD("~q~",k(x-1))))("~start~")";
 	}
+	string closedClass(string start,string p="1/2"){
+		return "(μ₀(k:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=3 then δ((7:ℝ)) else if x=0 then "~
+			"addD(scaleD(1/2,k(3)),scaleD(1/2,k(1))) else addD(scaleD("~p~",k(1)),scaleD("~p~",k(2))))("~start~")";
+	}
 	string scaledSteps(string rate,string k="k",string seed="δ((3:ℝ))"){
 		return "(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then "~seed~" else scaleD("~rate~",f(n sub 1)))("~k~")";
 	}
@@ -6465,6 +6469,11 @@ private Case[] cases(){
 	Case("AbsorptionTest","λ(t:ℝ→ℝ).massD(weightD(λ(x:ℝ).t(x),"~finiteWalk("1/2","1/2")~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(0)·(2/3)+t(1)·(1/3)"),
 	Case("AbsorptionUndefinedZero","massD(weightD(λ(x:ℝ).1/(x-1),"~finiteWalk("0","1/4")~"))","ℝ","undefined(ℝ)"),
 	Case("AbsorptionOffSupport","massD(weightD(λ(x:ℝ).1/(x-2),"~finiteWalk("1/2","1/2")~"))","ℝ","-2/3"),
+	Case("ClosedClassMass","massD("~closedClass("0")~")","ℝ","1/2"),
+	Case("ClosedClassSupercritical","massD("~closedClass("0","2")~")","ℝ","1/2"),
+	Case("ClosedClassComplete","massD("~closedClass("1")~")","ℝ","0"),
+	Case("ClosedClassZeroReward","massD(weightD(λ(x:ℝ).(0:ℝ),"~closedClass("0")~"))","ℝ","0"),
+	Case("ClosedClassUnvisited","massD(weightD(λ(x:ℝ).1/(x-7),"~closedClass("1")~"))","ℝ","0"),
 	Case("AbsorptionUnbounded","massD("~finiteWalk("1/2","1/2","4")~")","ℝ"),
 	Case("BinaryTreeSupercritical",binaryTree("1/4","3/4"),"Distribution(ℕ)","Λ(x:ℕ). 1/3·δ(7)[x]"),
 	Case("BinaryTreeCritical",binaryTree("1/2","1/2",true),"Distribution(ℕ)","δ(7)"),
@@ -8596,6 +8605,7 @@ private void run(string directory){
 		if(c.name=="CubicPartialSource"||c.name=="CubicCriticalSource"||c.name=="QuarticGraph")
 			enforce(certificate.indexOf("GraphFibre.oddPower_")<0,c.name);
 		if(c.name.indexOf("SquareGraph")==0&&c.name!="SquareGraphMassMissing") enforce(certificate.indexOf("Distribution.GraphFibre.square_")>=0,c.name~": "~text);
+		if(c.name.indexOf("ClosedClass")==0) enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
 		if(c.name.indexOf("Absorption")==0){
 			auto rule=c.name=="AbsorptionUpper"||c.name=="AbsorptionLower"?"weight":
 				c.name=="AbsorptionWalk"||c.name=="AbsorptionKilled"?"mass":"probe";

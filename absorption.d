@@ -27,16 +27,37 @@ bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution, bool
 		foreach (i, row; rows)
 			if (!row.successors.length) terminals ~= i;
 	}
+	// In a class with no positive path to a reward, every approximation
+	// has zero payoff. This also applies to closed recurrent classes, for
+	// which I-Q can be singular. The check still uses every original edge.
+	auto productive = new bool[n];
+	foreach (i, row; rows) {
+		if (row.successors.length != row.weights.length || row.emission < Rational(0)) return false;
+		productive[i] = !row.emission.zero || (terminalWeights && !row.successors.length);
+		foreach (k, j; row.successors)
+			if (j >= n || row.weights[k] < Rational(0)) return false;
+	}
+	bool changed;
+	do {
+		changed = false;
+		foreach (i, row; rows) {
+			if (productive[i]) continue;
+			foreach (k, j; row.successors) {
+				if (row.weights[k].zero || !productive[j]) continue;
+				productive[i] = changed = true;
+				break;
+			}
+		}
+	} while (changed);
+
 	auto width = n + 2 + terminals.length;
 	auto a = new Rational[][](n);
 	foreach (i, row; rows) {
-		if (row.successors.length != row.weights.length || row.emission < Rational(0)) return false;
 		a[i] = new Rational[](width);
 		a[i][i] = Rational(1);
-		foreach (k, j; row.successors) {
-			if (j >= n || row.weights[k] < Rational(0)) return false;
+		if (!productive[i]) continue;
+		foreach (k, j; row.successors)
 			a[i][j] = a[i][j] - row.weights[k];
-		}
 		a[i][n] = row.emission;
 		a[i][n + 1] = Rational(1);
 		foreach (j, terminal; terminals)
@@ -63,9 +84,9 @@ bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution, bool
 	Rational rewardScale = Rational(1), maxBound;
 	foreach (row; rows)
 		if (rewardScale < row.emission) rewardScale = row.emission;
-	foreach (row; a) {
+	foreach (i, row; a) {
 		auto value = row[n], bound = rewardScale * row[n + 1];
-		if (value < Rational(0) || bound < value || bound < Rational(1)) return false;
+		if (value < Rational(0) || bound < value || bound < Rational(productive[i] ? 1 : 0)) return false;
 		if (maxBound < bound) maxBound = bound;
 		solution.values ~= value;
 		solution.bounds ~= bound;
@@ -80,6 +101,6 @@ bool solveAbsorption(AbsorptionRow[] rows, out AbsorptionSolution solution, bool
 			}
 		}
 	}
-	solution.contraction = Rational(1) - maxBound.inverse;
+	solution.contraction = maxBound.zero ? Rational(0) : Rational(1) - maxBound.inverse;
 	return true;
 }
