@@ -6,6 +6,7 @@ import qsym.summation:sumAntidifference,sumAbelAntidifference,SumPrimitive;
 import qsym.rational_identity:rationalIdentityZero,gammaShiftAtom,literalRootAtom,nonzeroRootAtom;
 import qsym.polynomial:polynomialAntidifference,polynomialZero,rationalAffineSquare,rationalQuadraticInverse;
 import qsym.types:TypeId,TypeKind,TypePool,Dimension;
+import qsym.absorption:AbsorptionRow,AbsorptionSolution,solveAbsorption;
 import qsym.number:Number,BigInt;
 import qsym.table:Table;
 import qsym.generated.rules:Law,instantiate;
@@ -47,13 +48,23 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
 private struct SampledPair { uint left,right,rates; bool bounded; }
 private struct BranchState { uint input,left=uint.max,right=uint.max; }
 private struct FiniteReturn { BranchState state; uint value,proof,normalized=uint.max; }
+private struct AbsorptionState {
+	uint input,trial,normal,proof=uint.max;
+	uint atom=uint.max,rewardArg=uint.max,rewardTrial=uint.max,rewardValue=uint.max,rewardProof=uint.max;
+	uint[2] next,weight,argument;
+}
+
+private struct AbsorptionProof {
+	AbsorptionState[] states;
+	AbsorptionSolution solution;
+}
 private struct ClassifiedChecks { uint kernel,guard,sample; bool reversed; }
 private struct ForwardEdgeProof { uint guard,update; }
 private struct BindingStep{ BindingRule rule; uint from,to,left=uint.max,right=uint.max,extra=uint.max; }
@@ -525,6 +536,7 @@ struct BindingResult{
 	private uint[2][] phaseRates;
 	private SampledPair[] sampledPairs;
 	private ClassifiedChecks[] classifiedChecks;
+	private AbsorptionProof[] absorptions;
 	private FiniteReturn[][] finiteReturns;
 	private uint[][] rankedLeafProofs;
 	// The proofs that read the masses of a recursion: of the unfolding at
@@ -14309,6 +14321,23 @@ final class Bindings{
 		if(arena.isNumber(t)){ value=arena.number(t); return true; }
 		auto q=arena.view(t); return q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC&&literalNumber(arena.viewChild(t,0),value);
 	}
+	private bool absorptionNumber(uint id,out Rational result){
+		auto n=nodes[id];
+		if(n.op!=BoundOp.scalar) return false;
+		auto value=arena.at(n.data),sort=arena.sort(value);
+		if(sort!=Sort.real_&&sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational) return false;
+		Number number;
+		auto form=arena.view(value);
+		if(form.op==Op.mask){
+			auto bit=arena.view(arena.viewChild(value,0));
+			if(bit.op!=Op.boolLit) return false;
+			if(!bit.value){ result=Rational(0); return true; }
+			value=arena.viewChild(value,1);
+		}
+		if(!literalNumber(value,number)) return false;
+		result=number.re;
+		return true;
+	}
 	// The reflective checker computes these operations on literal operands
 	// and their scalar embeddings. In particular natural subtraction is partial.
 	private bool literalCalculation(Term source,Term target){
@@ -15238,7 +15267,7 @@ final class Bindings{
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
 		if(!onLargeStack) return withLargeStack(()=>normalize(term,budget,domains));
 		if(telescope_) return normalizeDependent(term,budget);
-		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs; uint[][] massReadings;
+		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; AbsorptionProof[] absorptions; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs; uint[][] massReadings;
 		struct Result{ uint output,proof; }
 		Table!(uint,Result) memo;
 		Table!(uint,bool) active;
@@ -16689,6 +16718,88 @@ final class Bindings{
 				return index;
 			}
 			return explore(start.id)!=uint.max;
+		}
+		// Specialize the row under an arbitrary recursive continuation. Revisiting
+		// a state adds an edge; equality with the numerical fixed point is
+		// certified separately by a contraction for these reachable rows.
+		Result finiteAbsorption(BoundTerm observation,uint depth){
+			auto miss=Result(uint.max,uint.max),source=nodes[node(observation).a];
+			bool weighted=source.op==BoundOp.distributionWeight;
+			if(weighted&&nodes[source.a].op!=BoundOp.lambda) return miss;
+			auto call=weighted?nodes[source.b]:source;
+			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return miss;
+			auto kernel=at(call.a),fn=at(nodes[node(kernel).a].a),ctx=context(observation),open=context(fn);
+			auto start=at(call.b);
+			bool literal(uint id){ Rational number; return absorptionNumber(id,number); }
+
+			if(node(fn).op!=BoundOp.lambda||!literal(start.id)||nodes[node(fn).a].op!=BoundOp.conditional) return miss;
+			AbsorptionState[] states;
+			AbsorptionRow[] rows;
+			Table!(uint,uint) indices;
+			uint index(uint input){
+				Rational number;
+				if(!absorptionNumber(input,number)) return uint.max;
+				auto outer=scalar(ctx,arena.number(Number(number),arena.sort(arena.at(nodes[input].data))));
+				auto j=indices.get(outer.id,uint.max);
+				if(j==uint.max){
+					if(states.length>=32) return uint.max;
+					j=cast(uint)states.length;
+					states~=AbsorptionState(outer.id);
+					indices.set(outer.id,j);
+				}
+				return j;
+			}
+			if(index(start.id)==uint.max) return miss;
+			for(size_t i=0;i<states.length;++i){
+				auto state=states[i];
+				auto input=scalar(open,arena.at(nodes[state.input].data));
+				state.trial=lambda(apply(fn,input)).id;
+				state.normal=tryForward(at(state.trial));
+				if(state.normal==uint.max||nodes[state.normal].op!=BoundOp.lambda) return miss;
+				auto row=nodes[nodes[state.normal].a];
+
+				AbsorptionRow systemRow;
+				if(row.op==BoundOp.distributionDirac&&literal(row.a)){
+					state.atom=row.a;
+					systemRow.emission=Rational(1);
+					if(weighted){
+						state.rewardArg=scalar(ctx,arena.at(nodes[state.atom].data)).id;
+						state.rewardTrial=apply(at(source.a),at(state.rewardArg)).id;
+						state.rewardValue=tryForward(at(state.rewardTrial));
+						if(state.rewardValue==uint.max||!absorptionNumber(state.rewardValue,systemRow.emission)||systemRow.emission<Rational(0)) return miss;
+					}
+				}else if(row.op==BoundOp.distributionAdd){
+					foreach(j,side;[row.a,row.b]){
+						auto scaled=nodes[side]; Rational weight;
+						if(scaled.op!=BoundOp.distributionScale||!absorptionNumber(scaled.a,weight)||weight<Rational(0)) return miss;
+						auto jump=nodes[scaled.b];
+						if(jump.op!=BoundOp.apply||nodes[jump.a].op!=BoundOp.variable||nodes[jump.a].data!=0) return miss;
+						state.next[j]=index(jump.b);
+						if(state.next[j]==uint.max) return miss;
+						state.argument[j]=jump.b;
+						state.weight[j]=scaled.a;
+						systemRow.successors~=state.next[j];
+						systemRow.weights~=weight;
+					}
+				}else return miss;
+				states[i]=state;
+				rows~=systemRow;
+			}
+			AbsorptionSolution solution;
+			if(!solveAbsorption(rows,solution)) return miss;
+			foreach(ref state;states){
+				auto checked=checkForward(at(state.trial),at(state.normal),depth);
+				if(checked.output==uint.max) return miss;
+				state.proof=checked.proof;
+				if(state.rewardTrial!=uint.max){
+					auto reward=checkForward(at(state.rewardTrial),at(state.rewardValue),depth);
+					if(reward.output==uint.max) return miss;
+					state.rewardProof=reward.proof;
+				}
+			}
+			auto answer=scalar(ctx,arena.real_(solution.values[0])),certificate=cast(uint)absorptions.length;
+			absorptions~=AbsorptionProof(states,solution);
+			return Result(answer.id,emit(BindingRule.distributionAbsorptionMass,observation.id,answer.id,uint.max,uint.max,certificate));
 		}
 		Result finiteBranchingAt(BoundTerm application,uint depth,BoundTerm observer=BoundTerm.init){
 			auto miss=Result(uint.max,uint.max),call=node(application),kernel=at(call.a);
@@ -24759,6 +24870,7 @@ final class Bindings{
 			}
 			if(steps<budget&&(n.op==BoundOp.distributionMass||n.op==BoundOp.distributionDensityAt)){
 				auto projected=solveRankedObservation(t,depth);
+				if(projected.output==uint.max&&n.op==BoundOp.distributionMass) projected=finiteAbsorption(t,depth);
 				if(projected.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),projected.proof);
 					return Result(projected.output,uint.max);
@@ -28310,7 +28422,7 @@ final class Bindings{
 		uint settled; auto prepared=pointMassInside(term.id)?pointMassRecursions(term,settled):term;
 		auto result=visit(prepared,0);
 		if(prepared!=term) result.proof=emit(BindingRule.trans,term.id,result.output,settled,result.proof);
-		return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants,emissionPaths,phaseRates,sampledPairs,classifiedChecks,finiteReturns,rankedLeafProofs,massReadings);
+		return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants,emissionPaths,phaseRates,sampledPairs,classifiedChecks,absorptions,finiteReturns,rankedLeafProofs,massReadings);
 	}
 
 	/// Scalar refinement may fill a hole exposed by function application or a
@@ -36512,6 +36624,63 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_constant_at (rec"~id~") _ (body"~id~") ("~
 						name(n.b)~".eval ξ ρ) ("~name(p.to)~".eval ξ ρ) (fun k => congrFun (Option.some.inj "~
 						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) k))";
+					break;
+				}
+				case BindingRule.distributionAbsorptionMass:{
+					auto table=result.absorptions[p.extra],source=nodes[n.a];
+					bool weighted=source.op==BoundOp.distributionWeight;
+					auto call=weighted?nodes[source.b]:source;
+					auto fn=at(nodes[nodes[call.a].a].a);
+					auto tag="absorb"~to!string(i),size=to!string(table.states.length);
+					auto arrow=pool.view(type(fn)),ity=leanType(arrow.fields[0]),oty=leanType(pool.view(arrow.fields[1]).fields[0]);
+					string data(uint id){
+						auto term=arena.at(nodes[id].data); Rational val; enforce(absorptionNumber(id,val));
+						return arena.sort(term)==Sort.real_||arena.sort(term)==Sort.rational?SourceCertificates.q(val):"("~to!string(val.numerator)~")";
+					}
+					string denote(uint id){
+						auto term=arena.at(nodes[id].data);
+						return arena.sort(term)==Sort.real_?"("~data(id)~" : ℝ)":data(id);
+					}
+					string present(uint id){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~data(id)~" rfl)";}
+					string vector(string[] parts){
+						auto more="(fun i => i.elim0)";
+						foreach_reverse(part;parts) more="(Fin.cases "~part~" "~more~")";
+						return more;
+					}
+					string[] inputs,rows,values,bounds,certificates,rewards,rewardProofs;
+					foreach(j,st;table.states){
+						inputs~=denote(st.input);
+						values~=SourceCertificates.q(table.solution.values[j]);
+						bounds~=SourceCertificates.q(table.solution.bounds[j]);
+						string shape;
+						if(st.atom!=uint.max){
+							rows~="(.stop "~denote(st.atom)~")";
+							shape="(congrArg Distribution.diracValue "~present(st.atom)~")";
+						}else{
+							rows~="(.fork "~data(st.weight[0])~" "~data(st.weight[1])~" "~to!string(st.next[0])~" "~to!string(st.next[1])~")";
+							string edge(size_t b){
+								return "(congrArg₂ Distribution.scaleValue "~present(st.weight[b])~" (congrArg (fun a => a.bind k) "~present(st.argument[b])~"))";
+							}
+							shape="(congrArg₂ Distribution.addValue "~edge(0)~" "~edge(1)~")";
+						}
+						if(weighted){
+							if(st.atom!=uint.max){
+								rewards~=data(st.rewardValue);
+								rewardProofs~="(Distribution.Atomic.absorption_reward_at "~proofName(st.rewardProof)~" ξ ρ "~denote(st.atom)~" "~present(st.rewardArg)~" "~present(st.rewardValue)~")";
+							}else{
+								rewards~="(0 : ℚ)";
+								rewardProofs~="True.intro";
+							}
+						}
+						certificates~="(Distribution.Atomic.absorption_row_at "~proofName(st.proof)~" ξ ρ k "~denote(st.input)~" "~present(st.input)~" "~shape~")";
+					}
+					stepPrefix~="noncomputable def "~tag~"Inputs : Fin "~size~" → ("~ity~" : Binding.Ty).denote := "~vector(inputs)~"\n";
+					stepPrefix~="noncomputable def "~tag~"Rows : Fin "~size~" → Distribution.Atomic.AbsorptionRow "~size~" ("~oty~" : Binding.Ty).denote := "~vector(rows)~"\n";
+					stepPrefix~="def "~tag~"Values : Fin "~size~" → ℚ := "~vector(values)~"\n";
+					stepPrefix~="def "~tag~"Bounds : Fin "~size~" → ℚ := "~vector(bounds)~"\n";
+					if(weighted) stepPrefix~="def "~tag~"Rewards : Fin "~size~" → ℚ := "~vector(rewards)~"\n";
+					proof="Distribution.Atomic.reduce_absorption_"~(weighted?"weight ":"mass ")~name(fn.id)~" "~(weighted?name(nodes[source.a].a)~" ":"")~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~(weighted?tag~"Rewards ":"")~tag~"Values "~tag~"Bounds "~
+						SourceCertificates.q(table.solution.contraction)~" rfl (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") "~(weighted?"(fun ξ ρ => "~vector(rewardProofs)~") ":"")~"(fun ξ ρ => "~present(p.to)~")";
 					break;
 				}
 				case BindingRule.distributionKernelIterations:{

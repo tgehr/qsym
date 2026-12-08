@@ -20,6 +20,10 @@ private Case[] cases(){
 		auto children="scaleD("~fork~",bindD(k("~input~"),λ(l:"~valueType~").bindD(k(n),λ(r:"~valueType~").δ("~returned~"))))";
 		return "(μ₀(k:ℕ→Distribution("~valueType~")).λ(n:ℕ).addD("~(swap?children~","~base:base~","~children)~"))(7)";
 	}
+	string finiteWalk(string p,string q,string start="1",string finish="3"){
+		return "(μ₀(k:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=0 then δ((0:ℝ)) else if x="~finish~
+			" then δ((1:ℝ)) else addD(scaleD("~p~",k(x+1)),scaleD("~q~",k(x-1))))("~start~")";
+	}
 	string scaledSteps(string rate,string k="k",string seed="δ((3:ℝ))"){
 		return "(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then "~seed~" else scaleD("~rate~",f(n sub 1)))("~k~")";
 	}
@@ -6449,6 +6453,11 @@ private Case[] cases(){
 	Case("ZeroSeedMappedCall","(μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(f(n+1),λ(x:ℝ).δ(x+1)))(0)","Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("ZeroSeedMappedMass","massD((mu0(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(f(n+1),λ(x:ℝ).δ(x+1)))(0))","ℝ","0"),
 	Case("ZeroSeedMissingStep","μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(f(n sub 1),λ(x:ℝ).δ(x+1))","ℕ→Distribution(ℝ)"),
+	Case("AbsorptionWalk","massD("~finiteWalk("1/2","1/2")~")","ℝ","1"),
+	Case("AbsorptionKilled","massD("~finiteWalk("1/4","1/4")~")","ℝ","1/3"),
+	Case("AbsorptionUpper","massD(weightD(λ(a:ℝ).[a=1],"~finiteWalk("1/2","1/2")~"))","ℝ","1/3"),
+	Case("AbsorptionLower","massD(weightD(λ(a:ℝ).[a=0],"~finiteWalk("1/2","1/2")~"))","ℝ","2/3"),
+	Case("AbsorptionUnbounded","massD("~finiteWalk("1/2","1/2","4")~")","ℝ"),
 	Case("BinaryTreeSupercritical",binaryTree("1/4","3/4"),"Distribution(ℕ)","Λ(x:ℕ). 1/3·δ(7)[x]"),
 	Case("BinaryTreeCritical",binaryTree("1/2","1/2",true),"Distribution(ℕ)","δ(7)"),
 	Case("BinaryTreeSubcritical",binaryTree("3/4","1/4"),"Distribution(ℕ)","δ(7)"),
@@ -8567,6 +8576,11 @@ private void run(string directory){
 		if(c.name=="CubicPartialSource"||c.name=="CubicCriticalSource"||c.name=="QuarticGraph")
 			enforce(certificate.indexOf("GraphFibre.oddPower_")<0,c.name);
 		if(c.name.indexOf("SquareGraph")==0&&c.name!="SquareGraphMassMissing") enforce(certificate.indexOf("Distribution.GraphFibre.square_")>=0,c.name~": "~text);
+		if(c.name.indexOf("Absorption")==0){
+			bool weighted=c.name=="AbsorptionUpper"||c.name=="AbsorptionLower";
+			bool solved=c.name!="AbsorptionUnbounded";
+			enforce((certificate.indexOf(weighted?"Distribution.Atomic.reduce_absorption_weight":"Distribution.Atomic.reduce_absorption_mass")>=0)==solved,c.name);
+		}
 		if(c.name.indexOf("BinaryTree")==0){
 			bool constant=c.name=="BinaryTreeSupercritical"||c.name=="BinaryTreeCritical"||c.name=="BinaryTreeSubcritical";
 			bool combined=c.name=="BinaryTreeReadsDraw"||c.name=="BinaryTreeReadsRight"||c.name=="BinaryTreeMean"||c.name=="BinaryTreeGuarded";
