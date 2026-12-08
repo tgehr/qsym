@@ -166,4 +166,22 @@ theorem reduce_absorption_probe {i o : Binding.Ty}
     simp only [Binding.Expr.eval, atArg, Option.some_bind, atAns, mass_weight_test]
     exact functionValue_absorption_probe (fun k => src.eval ξ (ρ.cons (some k))) states rows start
       columns w c valid (source ξ ρ) _)
+/-- A missing callback makes weighting undefined even when the distribution
+has no visits. Sequencing it before eta expansion preserves that strictness. -/
+theorem reduce_mass_weight_eta {o : Binding.Ty}
+    (t : Binding.Expr Γ (.arrow o (.scalar .real))) (d : Binding.Expr Γ (.distribution o)) :
+    Binding.Reduction (.unary (a := .distribution o) (b := .scalar .real) massValue (.binary (a := .arrow o (.scalar .real)) (b := .distribution o) (c := .distribution o) weightValue t d))
+      (.seq t (.unary (a := .distribution o) (b := .scalar .real) massValue (.binary (a := .arrow o (.scalar .real)) (b := .distribution o) (c := .distribution o) weightValue
+        (.lam (.app (t.rename Binding.Var.there) (.var .here))) d))) := by
+  apply Binding.Reduction.ofEq
+  intro ξ ρ
+  cases ht : t.eval ξ ρ with
+  | none => simp [Binding.Expr.eval, ht, weightValue, massValue]
+  | some g =>
+    have access (x : o.denote) :
+        (t.rename (Δ := o :: Γ) Binding.Var.there).eval ξ (ρ.cons (some x)) = some g := by
+      rw [Binding.Expr.eval_rename]
+      exact ht
+    simp only [Binding.Expr.eval, ht, Option.some_bind, Binding.Env.cons, access]
+
 end QSym.Distribution.Atomic

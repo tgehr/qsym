@@ -6460,6 +6460,8 @@ private Case[] cases(){
 	Case("AbsorptionSigned","massD(weightD(λ(x:ℝ).(-1:ℝ)-x,"~finiteWalk("1/2","1/2")~"))","ℝ","-4/3"),
 	Case("AbsorptionParametric","λ(y:ℝ).massD(weightD(λ(x:ℝ).[x=y],"~finiteWalk("1/2","1/2")~"))","ℝ→ℝ","λ(y:ℝ). [y=0]·(2/3)+[y=1]·(1/3)"),
 	Case("AbsorptionAmplifying","λ(t:ℝ→ℝ).massD(weightD(λ(x:ℝ).t(x),"~finiteWalk("3/4","3/4")~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(0)·(12/7)+t(1)·(9/7)"),
+	Case("AbsorptionCallback","λ(t:ℝ→ℝ).massD(weightD(t,"~finiteWalk("1/2","1/2")~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(0)·(2/3)+t(1)·(1/3)"),
+	Case("AbsorptionPartialCallback","λ(b:𝔹).λ(t:ℝ→ℝ).massD(weightD(if b then t else undefined(ℝ→ℝ),"~finiteWalk("1/2","1/2")~"))","𝔹→(ℝ→ℝ)→ℝ","λ(b:𝔹). λ(t:{t:ℝ→ℝ | b}). (guard(b,t))(0)·(2/3)+(guard(b,t))(1)·(1/3)"),
 	Case("AbsorptionTest","λ(t:ℝ→ℝ).massD(weightD(λ(x:ℝ).t(x),"~finiteWalk("1/2","1/2")~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(0)·(2/3)+t(1)·(1/3)"),
 	Case("AbsorptionUndefinedZero","massD(weightD(λ(x:ℝ).1/(x-1),"~finiteWalk("0","1/4")~"))","ℝ","undefined(ℝ)"),
 	Case("AbsorptionOffSupport","massD(weightD(λ(x:ℝ).1/(x-2),"~finiteWalk("1/2","1/2")~"))","ℝ","-2/3"),
@@ -8585,6 +8587,8 @@ private void run(string directory){
 		if(c.name.indexOf("Absorption")==0){
 			auto rule=c.name=="AbsorptionUpper"||c.name=="AbsorptionLower"?"weight":
 				c.name=="AbsorptionWalk"||c.name=="AbsorptionKilled"?"mass":"probe";
+			bool eta=c.name=="AbsorptionCallback"||c.name=="AbsorptionPartialCallback";
+			enforce((certificate.indexOf("Distribution.Atomic.reduce_mass_weight_eta")>=0)==eta,c.name);
 			bool solved=c.name!="AbsorptionUnbounded";
 			enforce((certificate.indexOf("Distribution.Atomic.reduce_absorption_"~rule)>=0)==solved,c.name);
 		}
