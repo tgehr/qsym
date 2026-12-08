@@ -9,9 +9,9 @@ import std.conv:to;
 import std.exception:enforce;
 @safe:
 
-// The generated namespaces and names are fixed by the exporter. Checking
-// them for repeated name components dominates some large certificates.
-package enum leanExportOptions="set_option linter.dupNamespace false\n";
+// Exported declarations share a uniform environment argument and namespace.
+package enum leanExportOptions="set_option linter.dupNamespace false\n"~
+    "set_option linter.unusedVariables false\n";
 enum leanExportHeader="import QSym\n"~leanExportOptions;
 
 private string name(uint i){ return "n"~to!string(i); }
