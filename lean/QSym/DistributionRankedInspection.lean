@@ -86,6 +86,38 @@ theorem ranked_functionValue {step : (ι → Option (D α)) → ι → Option (D
       | succ k ih => rw [Function.iterate_succ_apply', ← ih]; rfl
     exact (congrFun (stages _) x).trans ((rankedValue_stable h x _ (Nat.lt_succ_self _) _).trans v)
 
+/-- Construct a callback by finite iteration before invoking it. The callback
+can perform an arbitrary inspection when invoked. Creating it is total. -/
+def callbackStep (step : σ → σ) (seed : σ) (previous : ℕ → Option σ) : ℕ → Option σ
+  | 0 => some seed
+  | n+1 => (previous n).map step
+
+private theorem callback_reads (step : σ → σ) (seed : σ) : ReadsLower id (callbackStep step seed) := by
+  intro n f g h
+  cases n with
+  | zero => rfl
+  | succ n => simp only [callbackStep, h n (Nat.lt_succ_self n)]
+
+theorem callback_fixed (step : σ → σ) (seed : σ) :
+    Recursion.fixedValue (some (fun f => some (callbackStep step seed f))) =
+      some (fun n => some (step^[n] seed)) := by
+  rw [ranked_fixedValue (callback_reads step seed)]
+  apply congrArg some
+  apply Eq.symm
+  apply rankedValue_unique (callback_reads step seed)
+  funext n
+  cases n with
+  | zero => rfl
+  | succ n => rw [Function.iterate_succ_apply']; rfl
+
+theorem run_ranked_callback {step : (ι → Option (D α)) → ι → Option (D α)}
+    (h : ReadsLower rank step) (x : ι) (seed : ι → Option (D α)) :
+    ((Recursion.fixedValue (some (fun f => some (callbackStep step seed f)))).bind
+        (fun g => g (rank x + 1))).bind (fun callback => callback x) =
+      (functionValue (some (fun f => some (step f)))).bind (fun g => g x) := by
+  rw [callback_fixed, ranked_functionValue h]
+  exact rankedValue_stable h x _ (Nat.lt_succ_self _) seed
+
 /-- The PSI lowering stores each unfolded callback as a Dirac at a function.
 Only constructing the next callback is strict; its body runs on application. -/
 def stageStep (step : σ → σ) (seed : σ) (prev : ℕ → Option (D σ)) :
