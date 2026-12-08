@@ -86,6 +86,7 @@ import QSym.Region
 import QSym.Domain
 import QSym.Conditionals
 import QSym.Binding
+import QSym.BindingIndependent
 import QSym.BindingSubstitution
 import QSym.BindingEval
 import QSym.BindingDistributionMass

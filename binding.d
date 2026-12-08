@@ -32874,7 +32874,11 @@ final class Bindings{
 					"(.binary "~op~" (fun _ => rfl) (fun x => Option.casesOn x rfl (fun _ => rfl)) "~x~" "~y~")";
 			}
 			string programProof(uint id){
-				auto q=nodes[id]; if(!depends(at(id),1)) return "rfl";
+				auto q=nodes[id];
+				if(!depends(at(id),1)){
+					if(treeSizes[id]<=32) return "rfl";
+					return "(Binding.Expr.eval_unused_recursion "~name(id)~" rfl ξ ρ g (fun _ => none) x)";
+				}
 				if(q.op==BoundOp.apply){ auto h=programProof(q.b); return h=="rfl"?h:"(congrArg (fun z : Option "~a~" => z.bind g) "~h~")"; }
 				if(q.op==BoundOp.conditional) return "(Binding.conditional_congr "~programProof(q.a)~" "~programProof(q.b)~" "~programProof(q.c)~")";
 				auto x=programProof(q.a),y=q.b==uint.max?"":programProof(q.b);
