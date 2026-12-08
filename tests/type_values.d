@@ -43,6 +43,9 @@ unittest{
 	run(); auto owner=Session.open(),a=owner.arena; FunctionSyntax s;
 	foreach(name;["Real","ℝ","Nat","ℕ","Int","ℤ","Rat","ℚ","Complex","ℂ","Bool","𝔹","Type"])
 		assertThrown(s.declare(name~":ℝ"));
+	string product="ℝ";
+	foreach(i;0..25) product="("~product~"×𝔹)";
+	enforce(s.inspectType(a,"zeroD("~product~")")=="Distribution("~product[1..$-1]~")");
 	assertThrown(s.run(a,"Real+1")); assertThrown(s.run(a,"Real(1)"));
 }
 int main(string[] args){

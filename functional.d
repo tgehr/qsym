@@ -345,6 +345,7 @@ struct FunctionSyntax{
 					enforce(p.name=="$times"||p.name=="$mul","invalid type operation"); TypeId[] fields;
 					void append(Pattern q){
 						if(!q.groupedProduct&&(q.name=="$times"||q.name=="$mul")){ append(q.args[0]); append(q.args[1]); }
+						else if(q is p.args[0]) fields~=b.typeDenoted(left);
 						else fields~=b.typeDenoted(build(q,ctx,locals,TypeId.init,depth+1));
 					}
 					append(p.args[0]); append(p.args[1]); return finish(b.typeValue(ctx,pool.tuple(fields)));
