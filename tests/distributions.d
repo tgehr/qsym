@@ -4404,6 +4404,11 @@ private Case[] cases(){
 	Case("RandomDensityQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(4)))","ℝ","29/6"),
 	Case("CountingMeasureMass","λ(n:ℕ).massD(Λ(r:ℕ). ∫(k:ℕ). [k<n]·δ(k)[r])","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	Case("CountingMeasureUniformMean","massD(weightD(λ(x:ℕ).(x:ℝ),Λ(r:ℕ). ∫(k:ℕ). if k<4 then (1/4)·δ(k)[r] else 0))","ℝ","3/2"),
+	// Point masses of recursions that reflect a negative argument once, on ℤ, ℚ
+	// and ℝ, as the deterministic recursions are read.
+	Case("IntegerReflectionPointMasses","μ(f:ℤ→Distribution(ℤ)).λ(x:ℤ).if x<0 then f(-x) else δ(x+1)","ℤ→Distribution(ℤ)","λ(x:ℤ). δ([x≤-1]·(-x+1)+[0≤x]·(x+1))"),
+	Case("RationalReflectionPointMasses","μ(f:ℚ→Distribution(ℚ)).λ(x:ℚ).if x<0 then f(-x) else δ(x+1)","ℚ→Distribution(ℚ)","λ(x:ℚ). δ([x<0]·(-x+1)+[0≤x]·(x+1))"),
+	Case("RealAbsoluteJumpPointMasses","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x≤0 then δ(x) else f(x-abs(x)-1)","ℝ→Distribution(ℝ)","λ(x:ℝ). δ([x≤0]·x+[0<x]·-1)"),
 	// Its mean at a point; the mean as a function of the argument is among
 	// the recurrences, as its solution does not read back as itself.
 	Case("RandomPivotQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),"~quicksortZero~"(3)))","ℝ","8/3"),

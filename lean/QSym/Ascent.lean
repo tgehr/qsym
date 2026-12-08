@@ -160,6 +160,24 @@ theorem guard_nonzero_reciprocal_rational {β : Type} (n : Option ℕ) (e : Opti
     simp [Binding.guardValue, Function1.apply, Functions.nonzeroN]
   · simp [Binding.guardValue, Function1.apply, Functions.nonzeroN]
 
+/-- A mask that discards a payload guard that its predicate entails, as an
+operand of a binary operation. -/
+theorem mask_guard_implication_left {α β γ δ : Type} [Zero β] (f : Option β → Option γ → Option δ)
+    (p q : α → Option Bool) (v : α → Option β) (w : α → Option γ)
+    (h : some (fun x => Value.or (Value.not (p x)) (q x)) = some (fun _ : α => some true)) :
+    some (fun x => f (Value.mask (p x) (Binding.guardValue (q x) (v x))) (w x)) =
+      some (fun x => f (Value.mask (p x) (v x)) (w x)) :=
+  congrArg some (funext fun x => congrArg (fun m => f m (w x))
+    (congrFun (Option.some.inj (Binding.mask_guard_implication p q v h)) x))
+
+theorem mask_guard_implication_right {α β γ δ : Type} [Zero β] (f : Option γ → Option β → Option δ)
+    (p q : α → Option Bool) (v : α → Option β) (w : α → Option γ)
+    (h : some (fun x => Value.or (Value.not (p x)) (q x)) = some (fun _ : α => some true)) :
+    some (fun x => f (w x) (Value.mask (p x) (Binding.guardValue (q x) (v x)))) =
+      some (fun x => f (w x) (Value.mask (p x) (v x))) :=
+  congrArg some (funext fun x => congrArg (fun m => f (w x) m)
+    (congrFun (Option.some.inj (Binding.mask_guard_implication p q v h)) x))
+
 /-- A guard by the definedness of a value on one operand of an operation that
 is undefined without the other operand, which is undefined without that value:
 the operand alone. -/

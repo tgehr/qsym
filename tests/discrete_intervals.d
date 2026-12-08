@@ -91,6 +91,15 @@ private Case[] cases(){ return [
 	Case("OffsetEmpty","n+5≤3","false"),
 	Case("OffsetCover","2≤n+7","true"),
 	Case("OffsetPoints","n+2=2∨n+2=3","n≤1"),
+	Case("IntegerHalfLineCover","0≤i∨i≤0","true"),
+	Case("IntegerStrictHalfLineCover","i≤0∨-1<i","true"),
+	Case("IntegerNegatedNonnegative","0≤-i","i≤0"),
+	Case("IntegerNegatedBound","-1≤-i","i≤1"),
+	Case("IntegerNegatedCover","0≤i∨0≤-i","true"),
+	Case("IntegerScaledSign","0<-2*i","i<0"),
+	Case("RationalNegatedNonnegative","0≤-u","u≤0"),
+	Case("RationalHalfLineCover","0≤u∨u≤0","true"),
+	Case("RationalScaledSign","0<-2*u","u<0"),
 	Case("PartialGuardFalse","((false∧log(-1)<0)∧p)","false"),
 	Case("PartialGuardTrue","((true∨log(-1)<0)∨p)","true")
 ]; }

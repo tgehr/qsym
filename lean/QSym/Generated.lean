@@ -1315,6 +1315,13 @@ theorem r_real_interval_cover (v_x : Option (Ty.denote .real)) (v_a : Option (Ty
 
 #qsym_check_axioms r_real_interval_cover
 
+theorem r_rational_interval_cover (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational)) :
+    Value.Refines (Value.or (Functions.leQ.apply v_x v_a) (Functions.leQ.apply v_a v_x)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_interval_cover
+
 theorem r_real_interval_join (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_l (Value.mul (some (((-1) : Int) : ℝ)) v_r)))))) (some true)) :
     Value.Refines (Value.or (Value.lt v_l v_r) (Value.not (Value.nonzero v_d))) (Value.le v_l v_r) := qsym_cached% by
@@ -8921,6 +8928,166 @@ theorem r_integer_le_cancel_negative (v_x : Option (Ty.denote .integer)) (v_y : 
 
 #qsym_check_axioms r_integer_le_cancel_negative
 
+theorem r_integer_lt_mul_pos_left (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_x) (some true)) :
+    Value.Refines (Functions.ltZ.apply (Functions.mulZ.apply v_x v_y) (some ((0) : ℤ))) (Functions.ltZ.apply v_y (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_lt_mul_pos_left
+
+theorem r_integer_le_mul_pos_left (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_x) (some true)) :
+    Value.Refines (Functions.leZ.apply (Functions.mulZ.apply v_x v_y) (some ((0) : ℤ))) (Functions.leZ.apply v_y (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_le_mul_pos_left
+
+theorem r_integer_lt_mul_neg_left (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_x (some ((0) : ℤ))) (some true)) :
+    Value.Refines (Functions.ltZ.apply (Functions.mulZ.apply v_x v_y) (some ((0) : ℤ))) (Functions.ltZ.apply (some ((0) : ℤ)) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_lt_mul_neg_left
+
+theorem r_integer_le_mul_neg_left (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_x (some ((0) : ℤ))) (some true)) :
+    Value.Refines (Functions.leZ.apply (Functions.mulZ.apply v_x v_y) (some ((0) : ℤ))) (Functions.leZ.apply (some ((0) : ℤ)) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_le_mul_neg_left
+
+theorem r_integer_lt_mul_pos_right (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_y) (some true)) :
+    Value.Refines (Functions.ltZ.apply (Functions.mulZ.apply v_x v_y) (some ((0) : ℤ))) (Functions.ltZ.apply v_x (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_lt_mul_pos_right
+
+theorem r_integer_le_mul_pos_right (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_y) (some true)) :
+    Value.Refines (Functions.leZ.apply (Functions.mulZ.apply v_x v_y) (some ((0) : ℤ))) (Functions.leZ.apply v_x (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_le_mul_pos_right
+
+theorem r_integer_lt_mul_neg_right (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_y (some ((0) : ℤ))) (some true)) :
+    Value.Refines (Functions.ltZ.apply (Functions.mulZ.apply v_x v_y) (some ((0) : ℤ))) (Functions.ltZ.apply (some ((0) : ℤ)) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_lt_mul_neg_right
+
+theorem r_integer_le_mul_neg_right (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_y (some ((0) : ℤ))) (some true)) :
+    Value.Refines (Functions.leZ.apply (Functions.mulZ.apply v_x v_y) (some ((0) : ℤ))) (Functions.leZ.apply (some ((0) : ℤ)) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_le_mul_neg_right
+
+theorem r_integer_pos_mul_pos_left (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_x) (some true)) :
+    Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) (Functions.mulZ.apply v_x v_y)) (Functions.ltZ.apply (some ((0) : ℤ)) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_pos_mul_pos_left
+
+theorem r_integer_nonneg_mul_pos_left (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_x) (some true)) :
+    Value.Refines (Functions.leZ.apply (some ((0) : ℤ)) (Functions.mulZ.apply v_x v_y)) (Functions.leZ.apply (some ((0) : ℤ)) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_nonneg_mul_pos_left
+
+theorem r_integer_pos_mul_neg_left (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_x (some ((0) : ℤ))) (some true)) :
+    Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) (Functions.mulZ.apply v_x v_y)) (Functions.ltZ.apply v_y (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_pos_mul_neg_left
+
+theorem r_integer_nonneg_mul_neg_left (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_x (some ((0) : ℤ))) (some true)) :
+    Value.Refines (Functions.leZ.apply (some ((0) : ℤ)) (Functions.mulZ.apply v_x v_y)) (Functions.leZ.apply v_y (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_nonneg_mul_neg_left
+
+theorem r_integer_pos_mul_pos_right (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_y) (some true)) :
+    Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) (Functions.mulZ.apply v_x v_y)) (Functions.ltZ.apply (some ((0) : ℤ)) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_pos_mul_pos_right
+
+theorem r_integer_nonneg_mul_pos_right (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_y) (some true)) :
+    Value.Refines (Functions.leZ.apply (some ((0) : ℤ)) (Functions.mulZ.apply v_x v_y)) (Functions.leZ.apply (some ((0) : ℤ)) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_nonneg_mul_pos_right
+
+theorem r_integer_pos_mul_neg_right (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_y (some ((0) : ℤ))) (some true)) :
+    Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) (Functions.mulZ.apply v_x v_y)) (Functions.ltZ.apply v_x (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_pos_mul_neg_right
+
+theorem r_integer_nonneg_mul_neg_right (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_y (some ((0) : ℤ))) (some true)) :
+    Value.Refines (Functions.leZ.apply (some ((0) : ℤ)) (Functions.mulZ.apply v_x v_y)) (Functions.leZ.apply v_x (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_nonneg_mul_neg_right
+
+theorem r_integer_le_negated_right (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer))
+    (hp1 : Value.Refines (Functions.nonzeroZ.apply v_a) (some true)) :
+    Value.Refines (Functions.leZ.apply v_a (Functions.mulZ.apply (some ((-1) : ℤ)) v_x)) (Functions.leZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_a)) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_le_negated_right
+
+theorem r_integer_lt_negated_right (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer))
+    (hp1 : Value.Refines (Functions.nonzeroZ.apply v_a) (some true)) :
+    Value.Refines (Functions.ltZ.apply v_a (Functions.mulZ.apply (some ((-1) : ℤ)) v_x)) (Functions.ltZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_a)) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_lt_negated_right
+
+theorem r_integer_le_negated_left (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer))
+    (hp1 : Value.Refines (Functions.nonzeroZ.apply v_a) (some true)) :
+    Value.Refines (Functions.leZ.apply (Functions.mulZ.apply (some ((-1) : ℤ)) v_x) v_a) (Functions.leZ.apply (Functions.mulZ.apply (some ((-1) : ℤ)) v_a) v_x) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_le_negated_left
+
+theorem r_integer_lt_negated_left (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer))
+    (hp1 : Value.Refines (Functions.nonzeroZ.apply v_a) (some true)) :
+    Value.Refines (Functions.ltZ.apply (Functions.mulZ.apply (some ((-1) : ℤ)) v_x) v_a) (Functions.ltZ.apply (Functions.mulZ.apply (some ((-1) : ℤ)) v_a) v_x) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_lt_negated_left
+
 theorem r_rational_not_lt (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) :
     Value.Refines (Value.not (Functions.ltQ.apply v_x v_y)) (Functions.leQ.apply v_y v_x) := qsym_cached% by
   cases v_x <;> cases v_y
@@ -9008,6 +9175,166 @@ theorem r_rational_le_cancel_negative (v_x : Option (Ty.denote .rational)) (v_y 
   all_goals qsym_rule
 
 #qsym_check_axioms r_rational_le_cancel_negative
+
+theorem r_rational_lt_mul_pos_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.mulQ.apply v_x v_y) (some (((0) : ℚ) / (1)))) (Functions.ltQ.apply v_y (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_lt_mul_pos_left
+
+theorem r_rational_le_mul_pos_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.mulQ.apply v_x v_y) (some (((0) : ℚ) / (1)))) (Functions.leQ.apply v_y (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_le_mul_pos_left
+
+theorem r_rational_lt_mul_neg_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_x (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.mulQ.apply v_x v_y) (some (((0) : ℚ) / (1)))) (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_lt_mul_neg_left
+
+theorem r_rational_le_mul_neg_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_x (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.mulQ.apply v_x v_y) (some (((0) : ℚ) / (1)))) (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_le_mul_neg_left
+
+theorem r_rational_lt_mul_pos_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_y) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.mulQ.apply v_x v_y) (some (((0) : ℚ) / (1)))) (Functions.ltQ.apply v_x (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_lt_mul_pos_right
+
+theorem r_rational_le_mul_pos_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_y) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.mulQ.apply v_x v_y) (some (((0) : ℚ) / (1)))) (Functions.leQ.apply v_x (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_le_mul_pos_right
+
+theorem r_rational_lt_mul_neg_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_y (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.mulQ.apply v_x v_y) (some (((0) : ℚ) / (1)))) (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_lt_mul_neg_right
+
+theorem r_rational_le_mul_neg_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_y (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.mulQ.apply v_x v_y) (some (((0) : ℚ) / (1)))) (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_le_mul_neg_right
+
+theorem r_rational_pos_mul_pos_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true)) :
+    Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_pos_mul_pos_left
+
+theorem r_rational_nonneg_mul_pos_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true)) :
+    Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_nonneg_mul_pos_left
+
+theorem r_rational_pos_mul_neg_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_x (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) (Functions.ltQ.apply v_y (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_pos_mul_neg_left
+
+theorem r_rational_nonneg_mul_neg_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_x (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) (Functions.leQ.apply v_y (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_nonneg_mul_neg_left
+
+theorem r_rational_pos_mul_pos_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_y) (some true)) :
+    Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_pos_mul_pos_right
+
+theorem r_rational_nonneg_mul_pos_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_y) (some true)) :
+    Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_nonneg_mul_pos_right
+
+theorem r_rational_pos_mul_neg_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_y (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) (Functions.ltQ.apply v_x (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_pos_mul_neg_right
+
+theorem r_rational_nonneg_mul_neg_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_y (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)) (Functions.leQ.apply v_x (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_nonneg_mul_neg_right
+
+theorem r_rational_le_negated_right (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational))
+    (hp1 : Value.Refines (Functions.nonzeroQ.apply v_a) (some true)) :
+    Value.Refines (Functions.leQ.apply v_a (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_x)) (Functions.leQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_a)) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_le_negated_right
+
+theorem r_rational_lt_negated_right (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational))
+    (hp1 : Value.Refines (Functions.nonzeroQ.apply v_a) (some true)) :
+    Value.Refines (Functions.ltQ.apply v_a (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_x)) (Functions.ltQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_a)) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_lt_negated_right
+
+theorem r_rational_le_negated_left (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational))
+    (hp1 : Value.Refines (Functions.nonzeroQ.apply v_a) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_x) v_a) (Functions.leQ.apply (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_a) v_x) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_le_negated_left
+
+theorem r_rational_lt_negated_left (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational))
+    (hp1 : Value.Refines (Functions.nonzeroQ.apply v_a) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_x) v_a) (Functions.ltQ.apply (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_a) v_x) := qsym_cached% by
+  cases v_x <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_lt_negated_left
 
 theorem r_integer_lt_shift (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer)) :
     Value.Refines (Functions.ltZ.apply (Functions.addZ.apply v_x v_a) v_b) (Functions.ltZ.apply v_x (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) v_a))) := qsym_cached% by
@@ -10937,6 +11264,38 @@ theorem r_natural_cover (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.de
   all_goals qsym_rule
 
 #qsym_check_axioms r_natural_cover
+
+theorem r_integer_cover (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_b (Functions.addZ.apply v_a (some ((1) : ℤ)))) (some true)) :
+    Value.Refines (Value.or (Functions.leZ.apply v_x v_a) (Functions.leZ.apply v_b v_x)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_cover
+
+theorem r_integer_cover_reverse (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_b (Functions.addZ.apply v_a (some ((1) : ℤ)))) (some true)) :
+    Value.Refines (Value.or (Functions.leZ.apply v_b v_x) (Functions.leZ.apply v_x v_a)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_cover_reverse
+
+theorem r_integer_cover_strict (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_b v_a) (some true)) :
+    Value.Refines (Value.or (Functions.leZ.apply v_x v_a) (Functions.ltZ.apply v_b v_x)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_cover_strict
+
+theorem r_integer_cover_strict_reverse (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_b v_a) (some true)) :
+    Value.Refines (Value.or (Functions.ltZ.apply v_b v_x) (Functions.leZ.apply v_x v_a)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_cover_strict_reverse
 
 theorem r_natural_lower_absorb_left (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leN.apply v_a v_b) (some true))

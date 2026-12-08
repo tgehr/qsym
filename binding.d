@@ -23158,22 +23158,37 @@ final class Bindings{
 		}
 		// Check the implication with the same scalar rules that the lambda will
 		// export. Only invoke the proof-producing path for a total, true result.
-		BoundTerm impliedMask(BoundTerm fn,out BoundTerm condition){
-			auto id=node(fn).a;
-			if(!primitiveOp(id,Op.mask)||pool.view(type(fn)).fields[0]!=scalarType(Sort.real_)) return BoundTerm.init;
-			auto mask=nodes[id],inner=nodes[mask.b];
-			if(inner.op!=BoundOp.guard) return BoundTerm.init;
-			auto axis=arena.variable(Sort.real_,freshScalarIndex(id));
-			auto activeTest=scalarBody(at(mask.a),axis),required=scalarBody(at(inner.a),axis);
-			if(activeTest==Term.init||required==Term.init) return BoundTerm.init;
-			auto source=arena.or_(arena.not_(activeTest),required),yes=arena.boolean(true);
-			auto options=Options(DensityMode.preserve,false),value=simplify(arena,source,options);
-			if(value.exhausted||value.output!=yes) return BoundTerm.init;
-			auto domain=simplifyDomain(arena,source,[],options);
-			if(domain.exhausted||domain.output!=yes) return BoundTerm.init;
-			auto neg=primitive(arena.not_(yes),[at(mask.a)]);
-			condition=primitive(arena.or_(yes,yes),[neg,at(inner.a)]);
-			return lambda(primitive(arena.at(mask.data),[at(mask.a),at(inner.b)]));
+		BoundTerm impliedMask(BoundTerm fn,out BoundTerm condition,out ubyte side){
+			auto top=node(fn).a; Sort sort;
+			if(!pool.scalarSort(pool.view(type(fn)).fields[0],sort)||sort==Sort.boolean) return BoundTerm.init;
+			bool guarded(uint m){ return primitiveOp(m,Op.mask)&&nodes[nodes[m].b].op==BoundOp.guard; }
+			// The mask: the body itself, or an operand of a binary operation that
+			// the body is, side 1 on the left and 2 on the right.
+			uint[] candidates; ubyte[] sides; auto b=nodes[top];
+			if(guarded(top)){ candidates~=top; sides~=0; }
+			else if(b.op==BoundOp.primitive&&b.b!=uint.max&&b.c!=uint.max) return BoundTerm.init;
+			else if(b.op==BoundOp.primitive&&b.b!=uint.max){
+				if(guarded(b.a)){ candidates~=b.a; sides~=1; }
+				if(guarded(b.b)){ candidates~=b.b; sides~=2; }
+			}
+			foreach(i,id;candidates){
+				auto mask=nodes[id],inner=nodes[mask.b];
+				auto axis=arena.variable(sort,freshScalarIndex(id));
+				auto activeTest=scalarBody(at(mask.a),axis),required=scalarBody(at(inner.a),axis);
+				if(activeTest==Term.init||required==Term.init) continue;
+				auto source=arena.or_(arena.not_(activeTest),required),yes=arena.boolean(true);
+				auto options=Options(DensityMode.preserve,false),value=simplify(arena,source,options);
+				if(value.exhausted||value.output!=yes) continue;
+				auto domain=simplifyDomain(arena,source,[],options);
+				if(domain.exhausted||domain.output!=yes) continue;
+				auto neg=primitive(arena.not_(yes),[at(mask.a)]);
+				condition=primitive(arena.or_(yes,yes),[neg,at(inner.a)]);
+				auto cleared=primitive(arena.at(mask.data),[at(mask.a),at(inner.b)]);
+				side=sides[i];
+				if(side==0) return lambda(cleared);
+				return lambda(primitive(arena.at(b.data),side==1?[cleared,at(b.b)]:[at(b.a),cleared]));
+			}
+			return BoundTerm.init;
 		}
 		// A mask whose payload is the mass of a distribution under a weight that
 		// does not read its point, alone or a summand: where the test of the
@@ -23655,9 +23670,13 @@ final class Bindings{
 								// The mass m(y) of a call at a partial argument y is missing
 								// where y is: the rows read it without the guard that the
 								// point masses at y keep.
+								// Variables that the rows bind, as their argument and the naturals
+								// that their sums draw: defined where the rows are read.
+								auto bound=contexts[fr.ctx.index].length-contexts[outer.index].length;
 								uint unguarded(uint x) @safe{
 									auto u=nodes[x];
 									if(u.context!=fr.ctx.index) return x;
+									if(u.op==BoundOp.guard&&nodes[u.a].op==BoundOp.defined&&nodes[nodes[u.a].a].op==BoundOp.variable&&nodes[nodes[u.a].a].data<bound) return unguarded(u.b);
 									if(u.op==BoundOp.guard&&nodes[u.a].op==BoundOp.defined){
 										auto v=nodes[u.b];
 										if(v.op==BoundOp.apply&&nodes[v.a].op==BoundOp.variable&&nodes[v.a].data==fr.masses&&v.b==nodes[u.a].a) return u.b;
@@ -27944,12 +27963,12 @@ final class Bindings{
 				}
 			}
 			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.lambda){
-				BoundTerm condition;
-				auto target=impliedMask(at(result.output),condition);
+				BoundTerm condition; ubyte side;
+				auto target=impliedMask(at(result.output),condition,side);
 				if(target!=BoundTerm.init){
 					auto proved=visit(lambda(condition),depth+1);
 					if(steps<budget&&proved.output==lambda(scalar(context(condition),arena.boolean(true))).id){
-						next=target; rule=BindingRule.maskGuardImplication; predicateDomain=proved.proof;
+						next=target; rule=BindingRule.maskGuardImplication; predicateDomain=proved.proof; extra=side;
 					}
 				}
 			}
@@ -35465,8 +35484,13 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Distribution."~law~row(mask.a)~" "~row(factor)~" "~row(w.b)~" ("~proofName(p.left)~".sound ξ ρ))"; break;
 				}
 				case BindingRule.maskGuardImplication:{
-					auto mask=nodes[n.a],inner=nodes[mask.b];
-					proof=".ofEq (fun ξ ρ => Binding.mask_guard_implication "~realRow(mask.a)~" "~realRow(inner.a)~" "~realRow(inner.b)~" ("~proofName(p.left)~".sound ξ ρ))"; break;
+					// The mask: the body, or an operand of the binary operation that it is.
+					auto side=p.extra==uint.max?0:p.extra,body=nodes[n.a];
+					auto mask=nodes[side==0?n.a:side==1?body.a:body.b],inner=nodes[mask.b],arg=leanType(pool.view(types[n.type]).fields[0]);
+					string row(uint id){ return "(fun x : ("~arg~" : Binding.Ty).denote => "~name(id)~".eval ξ (Binding.Env.cons (a := "~arg~") (some x) ρ))"; }
+					if(side==0) proof=".ofEq (fun ξ ρ => Binding.mask_guard_implication "~row(mask.a)~" "~row(inner.a)~" "~row(inner.b)~" ("~proofName(p.left)~".sound ξ ρ))";
+					else proof=".ofEq (fun ξ ρ => Ascent.mask_guard_implication_"~(side==1?"left ":"right ")~valueOperation(body)~" "~row(mask.a)~" "~row(inner.a)~" "~row(inner.b)~" "~row(side==1?body.b:body.a)~" ("~proofName(p.left)~".sound ξ ρ))";
+					break;
 				}
 				case BindingRule.maskActiveGuard:{
 					bool[] path,conjuncts; GuardFact fact; ubyte side;

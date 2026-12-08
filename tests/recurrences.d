@@ -375,7 +375,7 @@ private Case[] cases(){
 		// A choice that the sum splits around another summand is regrouped.
 		Case("FactoredSplitChoice","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+1","λ(n:ℕ). [n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0]"),
 		Case("FactoredSplitSum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤2 then f(n sub 1)+n else f(n sub 1)+n*n)+1","λ(n:ℕ). (floorN(min(n,2))·(1/2·floorN(min(n,2))+1/2)+floorN(n-2)·(floorN(n-2)·(1/3·floorN(n-2)+5/2)+37/6)+(n+3):ℝ)"),
-		Case("FactoredSplitBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+n+1","λ(n:ℕ). ([n≠0]·(23/4·3^(n sub 1)-1/2·(n-1)-7/4)+[n=0]:ℝ)"),
+		Case("FactoredSplitBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+n+1","λ(n:ℕ). ([n≠0]·(23/4·3^(n sub 1)-7/4-1/2·(n-1))+[n=0]:ℝ)"),
 		// A choice in the step that its test decides above zero takes its row.
 		Case("DecidedFromOne","μ(f:ℕ→ℝ).λ(n:ℕ).if n<1 then 1 else (if 1≤n then f(n sub 1)/4 else f(n sub 1)+n)","λ(n:ℕ). ((1/4)^n:ℝ)"),
 		Case("DecidedPositive","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 3 else 2*(if 0<n then f(n sub 1)+0 else 2*f(n sub 1))","λ(n:ℕ). (3·2^n:ℤ)"),
@@ -568,6 +568,10 @@ private Case[] cases(){
 		// hold below their bounds, and with the base cases n≤1 as written.
 		Case("RandomQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(1/2·n·((n sub 1)+2))),2·n⁻¹)+[n≠0]·(n-1))",false),
 		Case("RandomQuicksortMeanBase","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(1/2·n·((n sub 1)+2))),2·n⁻¹)+[n≠0]·(n-1))",false),
+		// Random descent that pays a cost reading the argument at each step, as
+		// quickselect for the minimum does: its masses one, its mean.
+		Case("RandomDescentCostMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+n))))(n))","λ(n:ℕ). (1:ℝ)"),
+		Case("RandomDescentCostMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+(n sub 1)))))(n)))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((x·(x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0]·(n-1))",false),
 	];
 }
 private void run(string directory=""){
@@ -605,6 +609,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("RandomQuicksortMean")==0) enforce(proof.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" missing moments of a draw below the argument");
 		if(c.name=="RandomQuicksortMean") enforce(proof.indexOf("Summation.range_guard ")>=0,c.name~" missing guards of the sums dropped");
 		if(c.name=="RandomQuicksortMeanBase"||c.name.indexOf("HistoryWeightedQuicksortB")==0) enforce(proof.indexOf("Binding.fixed_lower_base_expr ")>=0,c.name~" missing lowered base cases");
+		if(c.name=="RandomDescentCostMass") enforce(proof.indexOf("Recursion.fixed_pick_mass")>=0,c.name~" missing masses of a draw below the argument");
+		if(c.name=="RandomDescentCostMean") enforce(proof.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" missing moments of a draw below the argument");
 		if(["HistoryDoubling","HistoryNatural","HistoryRational","HistoryLinear","HistoryParameter"].canFind(c.name)) enforce(proof.indexOf("Binding.fixed_prefix_expr")>=0,c.name~" missing sums read at the predecessor");
 		if(c.name.indexOf("CountdownDecided")==0||c.name.indexOf("ClimbDecided")==0) enforce(proof.indexOf("Phase.step_rows")>=0&&proof.indexOf("_above (sv := ")>=0,c.name~" missing decided threshold");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
