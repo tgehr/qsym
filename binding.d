@@ -4423,7 +4423,9 @@ final class Bindings{
 	}
 	bool needsZeroBinder(BoundTerm t){
 		auto fn=at(nodes[node(t).a].a);
-		try return node(fixed(fn)).op!=BoundOp.distributionKernel;
+		// Ranked finite call trees have a checked conversion from the
+		// ordinary recursion to this kernel in canonicalKernel.
+		try return node(fixed(fn)).op!=BoundOp.distributionKernel&&!rankedBranches(fn);
 		catch(Exception) return true;
 	}
 	BoundTerm fixed(BoundTerm body){ return functionFixed(body,true); }
