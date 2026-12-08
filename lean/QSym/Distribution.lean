@@ -23,6 +23,8 @@ inductive Presentation (α : Type) where
 
 abbrev D := Presentation
 
+instance : Nonempty (D α) := ⟨.zero⟩
+
 def diracValue {α : Type} (x : Option α) : Option (D α) := x.map .dirac
 def zeroValue {α : Type} : Option (D α) := some .zero
 def addValue {α : Type} (x y : Option (D α)) : Option (D α) := do

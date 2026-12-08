@@ -2,7 +2,10 @@ import QSym.Tensor
 
 namespace QSym.Dependent
 
-abbrev Globals := (α : Type) → ℕ → α
+/-- A global can only denote a value in an inhabited carrier. -/
+abbrev Globals := (α : Type) → [Nonempty α] → ℕ → α
+
+noncomputable def Globals.choose : Globals := fun _ h _ => Classical.choice h
 
 def apply {β : ℕ → Type} (f : Option ((n : ℕ) → Option (β n))) (n : ℕ) : Option (β n) :=
   f.bind (fun g => g n)

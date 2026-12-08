@@ -14,6 +14,9 @@ private Case[] cases(){
 		Case("Pi","Π(n:ℕ).ℝ^n","Π(n:ℕ). ℝ^n","Type"),
 		Case("PiAscii","Pi(k:Nat).Real^k","Π(n:ℕ). ℝ^n","Type"),
 		Case("Global","f","f","Π(n:ℕ). ℝ^n","f:Π(n:ℕ).ℝ^n"),
+		Case("DistributionGlobals","λ(n:ℕ).bindD(d,λ(y:ℝ).δ(f(n)))",
+			"λ(n:ℕ). Λ(x:ℝ^n). (∫(y:ℝ). (δ(f(n))[x])·(d[y]))",
+			"Π(n:ℕ). Distribution(ℝ^n)","d:Distribution(ℝ),f:Π(n:ℕ).ℝ^n"),
 		Case("Apply","f(3)","f(3)","ℝ^3","f:Π(n:ℕ).ℝ^n"),
 		Case("ApplyParameter","f(k)","f(k)","ℝ^k","k:ℕ,f:Π(n:ℕ).ℝ^n"),
 		Case("ApplySum","f(k+1)","f(k+1)","ℝ^(k+1)","k:ℕ,f:Π(n:ℕ).ℝ^n"),
@@ -45,7 +48,19 @@ private void run(string directory=""){
 		enforce(!r.exhausted&&text==c.expected,c.name~": "~text);
 		auto again=s.run(a,text); enforce(s.format(a,again)==text,c.name~" round trip");
 		enforce(s.inspectType(a,text)==ty,c.name~" type changed");
-		if(directory.length) write(buildPath(directory,c.name~".lean"),s.exportCertificate(a,r));
+		if(directory.length){
+			auto proof=s.exportCertificate(a,r);
+			if(c.name=="DistributionGlobals") proof~= `
+namespace QSym.DependentCertificate
+private def zeroEnv : Env :=
+  ⟨fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => false⟩
+theorem instantiated : input Dependent.Globals.choose zeroEnv = output Dependent.Globals.choose zeroEnv :=
+  sound Dependent.Globals.choose zeroEnv
+#qsym_check_axioms instantiated
+end QSym.DependentCertificate
+`;
+			write(buildPath(directory,c.name~".lean"),proof);
+		}
 	}
 }
 unittest{

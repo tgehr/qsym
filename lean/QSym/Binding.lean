@@ -44,6 +44,8 @@ inductive Ty where
   | type
   deriving DecidableEq
 
+instance : Nonempty Ty := ⟨.unit⟩
+
 abbrev Family.denote (ρ : ℕ → ℕ) : Family → Type
   | .unit => Unit
   | .scalar s => s.denote
