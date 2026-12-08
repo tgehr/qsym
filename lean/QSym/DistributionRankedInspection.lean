@@ -143,6 +143,16 @@ theorem stage_fixed (step : σ → σ) (seed : σ) :
   | zero => rfl
   | succ n => rw [Function.iterate_succ_apply']; rfl
 
+/-- A finite stage only needs an endomorphism on callbacks. In particular,
+the body may inspect its argument discontinuously. Its output at this depth
+is an exact finite unfolding even if there is no unguarded fixed point. -/
+theorem run_finite_stage (step : (ι → Option (D α)) → ι → Option (D α))
+    (seed : ι → Option (D α)) (n : ℕ) (x : ι) :
+    bindValue ((Recursion.fixedValue (some (fun f => some (stageStep step seed f)))).bind
+        (fun g => g n)) (some (fun callback => callback x)) = step^[n] seed x := by
+  rw [stage_fixed]
+  rfl
+
 /-- Sampling the stage number rank(x)+1 and invoking its callback at x
 gives the production zero-seeded kernel at x, for every chart and outcome. -/
 theorem run_ranked_stages {step : (ι → Option (D α)) → ι → Option (D α)}
