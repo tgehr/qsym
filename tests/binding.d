@@ -61,8 +61,21 @@ private Artifact[] run(){
 	auto unrolled=b.normalize(applied,4096,true);
 	auto code=b.exportLean(unrolled);
 	enforce(!unrolled.exhausted&&code.indexOf("Binding.Substitutes.unroll ")>=0&&
-		code.indexOf("Binding.Expr.eval_unused_recursion ")>=0,"missing checked recursion unfolding");
+		code.indexOf("private noncomputable def sigma")>=0&&code.indexOf("Binding.Expr.eval_unused_recursion ")>=0,
+		"missing checked recursion unfolding");
 	artifacts~=Artifact("CapturedRecursion",code);
+	// Substitute a large open value beneath two lambdas. The shift of its
+	// shared tree should be checked directly, independently of tree size.
+	auto combineType=b.typePool.function_(nat,fty),outer=b.push(s,combineType);
+	auto inner=b.push(outer,nat),combine=b.variable(inner,1),expanded=b.variable(inner,0);
+	foreach(i;0..9) expanded=b.apply(b.apply(combine,expanded),expanded);
+	auto param=b.push(outer,fty),bound=b.push(b.push(param,nat),nat);
+	auto call=b.apply(b.variable(bound,2),b.variable(bound,1));
+	auto nesting=b.lambda(b.lambda(b.lambda(b.sequence(b.variable(bound,0),call))));
+	auto shifted=b.normalize(b.apply(nesting,b.lambda(expanded)),1);
+	auto shiftCertificate=b.exportLean(shifted);
+	enforce(shiftCertificate.indexOf("Binding.Substitutes.variableImage ")>=0,"missing checked capture shift");
+	artifacts~=Artifact("ShiftedArgument",shiftCertificate);
 	check("HigherOrder",b.apply(b.apply(apply,identity),two),a.natural_(2));
 	auto self=b.lambda(b.variable(sf,0));
 	check("FunctionArgument",b.apply(b.apply(self,identity),one),a.natural_(1));

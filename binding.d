@@ -32627,13 +32627,13 @@ final class Bindings{
 		}
 		// Insert syntax declarations here once the proof has selected its roots.
 		auto reifiedAt=code.length;
-		enum directBetaLimit=128;
-		auto treeSizes=new ubyte[nodes.length];
+		enum directBetaLimit=128,largeShiftLimit=512;
+		auto treeSizes=new ushort[nodes.length];
 		foreach(i,n;nodes) if(used[i]){
 			// Hash-consing can make an expression's tree much larger than its DAG.
 			uint size=1;
 			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) size+=treeSizes[child];
-			treeSizes[i]=cast(ubyte)(size>directBetaLimit?directBetaLimit+1:size);
+			treeSizes[i]=cast(ushort)(size>largeShiftLimit?largeShiftLimit+1:size);
 		}
 		void appendTerm(size_t i){
 			auto n=nodes[i];
@@ -35108,20 +35108,34 @@ final class Bindings{
 		foreach_reverse(i;0..result.proofs.length){
 			if(!usedSteps[i]) continue;
 			auto p=result.proofs[i],n=nodes[p.from]; string proof,stepPrefix;
-			string substitution(uint body,uint target,string sigma){
+			string substitution(uint body,uint target,string sigma,string variant="") @safe{
 				// Name checked substitution equalities at subtree boundaries.
 				// Each parent uses the child theorems without re-running subst
 				// over their terms. Repeated DAG nodes share a single equality.
 				string[uint] cached;
+				string[ulong] scopes;
+				auto baseSigma=sigma;
 				string chunk(uint source,uint target,string sigma){
 					if(auto prev=source in cached) return *prev;
 					auto before=nodes[source],after=nodes[target];
+					// Every term in these two contexts is under the same sequence
+					// of lifts. Elaborate that typed substitution just once.
+					auto key=(cast(ulong)before.context<<32)|after.context;
+					if(auto known=key in scopes) sigma=*known;
+					else{
+						auto alias_="sigma"~to!string(i)~"_"~variant~to!string(before.context);
+						stepPrefix~="private noncomputable def "~alias_~dimDecl~" (γ : Binding.Globals) : Binding.Substitution "~ctxName(before.context)~" "~ctxName(after.context)~" := "~sigma~"\n";
+						sigma=scopes[key]="("~alias_~dimArg~" γ)";
+					}
 					auto rule="rfl";
 					enum chunkSize=32;
-					if(treeSizes[source]>chunkSize){
+					bool inserted=variant.length==0 && treeSizes[target]>largeShiftLimit && treeSizes[source]<treeSizes[target];
+					if(treeSizes[source]>chunkSize || (inserted && before.a!=uint.max)){
 						auto lifted=sigma;
-						if(before.op==BoundOp.lambda||before.op==BoundOp.set||before.op==BoundOp.fixed)
-							lifted="(Binding.Substitution.lift (a := "~leanType(types[contexts[nodes[before.a].context].type])~") "~sigma~")";
+						if(before.op==BoundOp.lambda||before.op==BoundOp.set||before.op==BoundOp.fixed){
+							auto inner=nodes[before.a].context, lift="(Binding.Substitution.lift (a := "~leanType(types[contexts[inner].type])~") ";
+							lifted=lift~sigma~")";
+						}
 						auto left=chunk(before.a,after.a,lifted);
 						enum ns="Binding.Substitutes.";
 						switch(before.op){
@@ -35138,8 +35152,27 @@ final class Bindings{
 						}
 						if(before.b!=uint.max) rule~=" "~chunk(before.b,after.b,sigma);
 						if(before.c!=uint.max) rule~=" "~chunk(before.c,after.c,sigma);
+					}else if(inserted && before.op==BoundOp.variable){
+						auto depth=contexts[before.context].length-contexts[nodes[body].context].length;
+						if(depth){
+							auto index=before.data-depth;
+							enforce(index==0 || (p.rule==BindingRule.fixedApp && index==1),"invalid shifted argument");
+							auto argument=index?n.a:n.b;
+							auto v=index?"(.there .here)":".here";
+							auto h="(Binding.VariableImage.start "~baseSigma~" "~v~" "~name(argument)~" rfl)";
+							auto renaming="(@Binding.Renaming.ident "~ctxName(nodes[argument].context)~")";
+							uint[] binders; auto ctx=after.context;
+							foreach(j;0..depth){ binders~=contexts[ctx].type; ctx=contexts[ctx].parent; }
+							foreach_reverse(type;binders){
+								auto binder="(b := "~leanType(types[type])~")";
+								h="(Binding.VariableImage.there "~binder~" "~h~")";
+								renaming="(Binding.Renaming.comp "~renaming~" (Binding.Var.there "~binder~"))";
+							}
+							auto checked=substitution(argument,target,"(Binding.Substitution.vars "~renaming~")","v"~to!string(source)~"_");
+							rule="Binding.Substitutes.variableImage "~h~" "~name(target)~" "~checked;
+						}
 					}
-					auto id="subst"~to!string(i)~"_"~to!string(source);
+					auto id="subst"~to!string(i)~"_"~variant~to!string(source);
 					stepPrefix~="private theorem "~id~dimDecl~" (γ : Binding.Globals) : Binding.Substitutes "~sigma~" "~name(source)~" "~name(target)~" := "~rule~"\n";
 					return cached[source]="("~id~dimArg~" γ)";
 				}
@@ -35923,7 +35956,7 @@ final class Bindings{
 				case BindingRule.trans:proof=".trans "~proofName(p.left)~" "~proofName(p.right); break;
 				case BindingRule.beta:{
 					auto body=nodes[n.a].a;
-					if(treeSizes[body]<=directBetaLimit){
+					if(treeSizes[body]<=directBetaLimit && treeSizes[nodes[p.to].b]<=largeShiftLimit){
 						proof=".beta "~name(body)~" "~name(n.b);
 						break;
 					}
@@ -36103,7 +36136,7 @@ final class Bindings{
 				case BindingRule.definedFixed:proof=".ofEq (fun ξ ρ => congrArg Binding.definedValue (fixed"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
 				case BindingRule.fixedApp:{
 					auto body=nodes[nodes[n.a].a].a;
-					auto large=treeSizes[body]>directBetaLimit;
+					auto large=treeSizes[body]>directBetaLimit || treeSizes[nodes[p.to].b]>largeShiftLimit;
 					string check;
 					if(large) check=" "~substitution(body,nodes[p.to].b,"(Binding.Substitution.unroll "~name(n.b)~" "~name(n.a)~")");
 					auto law=large?"Binding.Substitutes.unroll":"Binding.Expr.eval_unroll_app";
