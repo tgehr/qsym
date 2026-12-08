@@ -23,7 +23,7 @@ struct Parameter{ string name; Sort sort; bool natural; }
 final class Pattern{
 	string name,binder;
 	TypePattern annotation;
-	bool called;
+	bool called,groupedProduct;
 	Pattern[] args;
 	long number;
 	Sort sort;
@@ -194,7 +194,9 @@ struct Parser{
 				auto q=pattern("$ascribe",[p]); q.annotation=typeExpression(depth+1);
 				if(!q.annotation.args.length&&q.annotation.name!="Type"&&q.annotation.name!="Unit") q.sort=parseSort(q.annotation.name); p=q;
 			}
-			expect(")"); return p;
+			expect(")");
+			if(p.name=="$times"||p.name=="$mul") p.groupedProduct=true;
+			return p;
 		}
 		if(take("[")){ auto p=expression(depth+1); expect("]"); return pattern("$iverson",[p]); }
 		if(take("|")){ auto p=expression(depth+1); expect("|"); return pattern("$abs",[p]); }

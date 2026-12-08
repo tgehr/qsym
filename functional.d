@@ -344,10 +344,10 @@ struct FunctionSyntax{
 					if(p.name=="$pow") return finish(b.typeValue(ctx,vectorType(b.typeDenoted(left),p.args[1],locals,null,localTypes)));
 					enforce(p.name=="$times"||p.name=="$mul","invalid type operation"); TypeId[] fields;
 					void append(Pattern q){
-						if(q.name=="$times"||q.name=="$mul"){ append(q.args[0]); append(q.args[1]); }
+						if(!q.groupedProduct&&(q.name=="$times"||q.name=="$mul")){ append(q.args[0]); append(q.args[1]); }
 						else fields~=b.typeDenoted(build(q,ctx,locals,TypeId.init,depth+1));
 					}
-					append(p); return finish(b.typeValue(ctx,pool.tuple(fields)));
+					append(p.args[0]); append(p.args[1]); return finish(b.typeValue(ctx,pool.tuple(fields)));
 				}
 				if(v.kind==TypeKind.vector){
 					auto target=p.name=="$pow"?scalarType(Sort.natural):p.name=="$matmul"?TypeId.init:b.type(left);
@@ -483,7 +483,7 @@ struct FunctionSyntax{
 					enforce(scalarSort(b.type(term),sort),"scalar operation received a function or set");
 					auto name="$hole"~to!string(holes.length); holes~=term; params~=Parameter(name,sort); return new Pattern(name);
 				}
-				auto copy=new Pattern(q.name); copy.number=q.number; copy.sort=q.sort; copy.annotation=q.annotation; copy.called=q.called;
+				auto copy=new Pattern(q.name); copy.number=q.number; copy.sort=q.sort; copy.annotation=q.annotation; copy.called=q.called; copy.groupedProduct=q.groupedProduct;
 				foreach(arg;q.args) copy.args~=hoist(arg,false,q.name=="$mul"||factor&&q.name=="$ascribe"); return copy;
 			}
 			auto scalarPattern=hoist(p,true);

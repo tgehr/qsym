@@ -22,6 +22,9 @@ private Case[] cases(){
 		Case("CapturedType","(λ(T:Type).λ(n:ℕ).T)(ℝ)(2)","ℝ"),
 		Case("UnicodeAnnotation","λ(t:ℝ).(0:ℝ)","λ(t:ℝ). (0:ℝ)"),
 		Case("AsciiAnnotation","λ(t:Real).(0:Real)","λ(t:ℝ). (0:ℝ)"),
+		Case("NestedProductLeft","(ℝ×ℕ)×𝔹","(ℝ×ℕ)×𝔹"),
+		Case("NestedProductRight","ℝ×(ℕ×𝔹)","ℝ×(ℕ×𝔹)"),
+		Case("FlatProduct","ℝ×ℕ×𝔹","ℝ×ℕ×𝔹"),
 		Case("TypeDefined","defined(Real)","true"),
 		Case("TypeUniverseNonempty","{T:Type|true}⊆{T:Type|false}","false")
 	];

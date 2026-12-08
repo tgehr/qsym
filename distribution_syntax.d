@@ -264,7 +264,7 @@ Pattern distributionSyntax(Pattern root){
 		enforce(!inverseForm(p),"inverse Lebesgue coordinates require an output axis from Λ, ∫ or //λ[y]");
 		enforce(p.name!="$distributionApply","distribution applications need a Λ or ∫ binder, or //λ[x]");
 		auto q=new Pattern(p.name=="δ"?"dirac":p.name);
-		q.annotation=expandType(p.annotation); q.binder=p.binder; q.called=p.called;
+		q.annotation=expandType(p.annotation); q.binder=p.binder; q.called=p.called; q.groupedProduct=p.groupedProduct;
 		q.number=p.number; q.sort=p.sort; q.variable=p.variable; q.natural=p.natural;
 		foreach(a;p.args) q.args~=expand(a);
 		return q;
