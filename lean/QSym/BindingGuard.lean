@@ -7,6 +7,11 @@ namespace QSym.Binding
 theorem guard_holds_value (p : Option Bool) (x : Option α) : guardValue (holdsValue p) x = guardValue p x := by
   rcases p with _ | _ | _ <;> rfl
 
+/-- A guarded function applies as the guard of its application. -/
+theorem apply_guard {α β : Type} (p : Option Bool) (f : Option (α → Option β)) (x : Option α) :
+    (guardValue p f).bind (fun g => x.bind g) = guardValue p (f.bind (fun g => x.bind g)) := by
+  unfold guardValue; split <;> rfl
+
 theorem truth_of_holds {p : Option Bool} (h : holdsValue p = some true) : p = some true := by
   rcases p with _ | _ | _ <;> simp_all [holdsValue]
 

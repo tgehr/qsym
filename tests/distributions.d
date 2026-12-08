@@ -532,7 +532,7 @@ private Case[] cases(){
 	Case("ConditionalChartMissingYes","massD(if a>0 then undefined(Distribution(ℝ)) else δ((0:ℝ)))","ℝ","guard(a≤0,(1:ℝ))"),
 	Case("ConditionalChartGuardWeight","massD(weightD(λ(x:ℝ).x,guard(a>0,δ((3:ℝ)))))","ℝ","guard(0<a,(3:ℝ))"),
 	Case("ConditionalChartGuardPoint","densityAtD(guard(a>0,lebesgueD()),z)","ℝ","guard(0<a,(1:ℝ))"),
-	Case("ConditionalChartGuardFunction","weightD(guard(a>0,(λ(x:ℝ).x)),δ((1:ℝ)))","Distribution(ℝ)","Λ(x:ℝ). ((guard(0<a,λ(x:ℝ). x))(1))·δ(1)[x]"),
+	Case("ConditionalChartGuardFunction","weightD(guard(a>0,(λ(x:ℝ).x)),δ((1:ℝ)))","Distribution(ℝ)","Λ(x:ℝ). (guard(0<a,(1:ℝ)))·δ(1)[x]"),
 	Case("ConditionalChartTotal","densityAtD(lebesgueD(),0)","ℝ","1"),
 	Case("PromotedSumSeparated","a+2*floor(b)-2*floor(c)","ℝ","a+2·floor(b)-2·floor(c)"),
 	Case("PromotedSumPromoted","a+toℝ(2*floor(b)-2*floor(c))","ℝ","a+2·floor(b)-2·floor(c)"),
@@ -4296,6 +4296,11 @@ private Case[] cases(){
 	Case("RandomMomentTwoCallsInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n≤1 then δ((1:ℤ)) else bindD(f(n sub 1),λ(a:ℤ).bindD(f(n sub 2),λ(b:ℤ).addD(scaleD(1/2,δ(a-b)),scaleD(1/2,δ(2*a+b))))))(n)))","ℕ→ℝ","λ(n:ℕ). 2/3·(3/2)^n+[n=0]·(1/3)"),
 	Case("RandomMomentTwoCallsReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((1:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD(f(n sub 2),λ(b:ℝ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/6·sqrt(3)+1/2)·(-1/2·sqrt(3)+1/2)^n+(1/6·sqrt(3)+1/2)·(1/2·sqrt(3)+1/2)^n"),
 	Case("RandomMomentIndependentPair","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n)))","ℕ→ℝ","λ(n:ℕ). ((3/2)^n:ℝ)"),
+	// Three calls: the rows of the masses and of the moments read the three
+	// predecessors, through the guards of the calls that the draws apply.
+	Case("RandomMassThreeCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).addD(scaleD(1/3,δ(a)),addD(scaleD(1/3,δ(b)),scaleD(1/3,δ(c))))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomMassThreeCallsSkipped","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).addD(scaleD(1/2,δ(a)),scaleD(1/2,δ(c)))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomMomentThreeCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).addD(scaleD(1/3,δ(a)),addD(scaleD(1/3,δ(b)),scaleD(1/3,δ(c))))))))(n)))","ℕ→ℝ","λ(n:ℕ). get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((1/3:ℝ),(1/3:ℝ),(1/3:ℝ)))^n)@((0:ℝ),(1:ℝ),(2:ℝ))),0)"),
 	// A randomized search that halves its argument, and a walk that loses
 	// mass at each step.
 	Case("RandomMomentHalving","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(divN(n,2)),λ(v:ℕ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (divN(n,2^logN(2,n))+1/2·logN(2,n):ℝ)"),
