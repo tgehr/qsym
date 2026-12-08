@@ -14340,6 +14340,28 @@ final class Bindings{
 		result=number.re;
 		return true;
 	}
+	// Rebuild a finite datum in the destination binding context. Canonicalizing
+	// the scalar embeddings makes graph keys independent of arithmetic syntax.
+	private BoundTerm absorptionDatum(uint id,Scope ctx,bool canonical=false){
+		auto n=nodes[id];
+		switch(n.op){
+			case BoundOp.unit,BoundOp.vectorNil:return tuple(ctx,[],type(at(id)));
+			case BoundOp.pair,BoundOp.vectorCons:{
+				auto first=absorptionDatum(n.a,ctx,canonical),rest=absorptionDatum(n.b,ctx,canonical);
+				if(first==BoundTerm.init||rest==BoundTerm.init) return BoundTerm.init;
+				return intern(BoundNode(n.op,ctx.index,n.type,first.id,rest.id));
+			}
+			case BoundOp.scalar:{
+				auto t=arena.at(n.data);
+				if(arena.view(t).op==Op.boolLit) return scalar(ctx,t);
+				Rational number;
+				if(!absorptionNumber(id,number)) return BoundTerm.init;
+				return scalar(ctx,canonical?arena.number(Number(number),arena.sort(t)):t);
+			}
+			default:return BoundTerm.init;
+		}
+	}
+
 	// The reflective checker computes these operations on literal operands
 	// and their scalar embeddings. In particular natural subtraction is partial.
 	private bool literalCalculation(Term source,Term target){
@@ -16747,9 +16769,7 @@ final class Bindings{
 			}
 			auto kernel=at(call.a),fn=at(nodes[node(kernel).a].a),open=context(fn);
 			auto start=at(call.b);
-			bool literal(uint id){ Rational number; return absorptionNumber(id,number); }
-
-			if(node(fn).op!=BoundOp.lambda||!literal(start.id)||nodes[node(fn).a].op!=BoundOp.conditional) return miss;
+			if(node(fn).op!=BoundOp.lambda||nodes[node(fn).a].op!=BoundOp.conditional) return miss;
 			// A bare distribution is reducible here only if its flat
 			// iteration is forced to stay missing on a reachable cycle.
 			if(whole){
@@ -16778,9 +16798,8 @@ final class Bindings{
 			bool symbolic;
 			Table!(uint,uint) indices;
 			uint index(uint input){
-				Rational number;
-				if(!absorptionNumber(input,number)) return uint.max;
-				auto outer=scalar(ctx,arena.number(Number(number),arena.sort(arena.at(nodes[input].data))));
+				auto outer=absorptionDatum(input,ctx,true);
+				if(outer==BoundTerm.init) return uint.max;
 				auto j=indices.get(outer.id,uint.max);
 				if(j==uint.max){
 					if(states.length>=32) return uint.max;
@@ -16793,24 +16812,25 @@ final class Bindings{
 			if(index(start.id)==uint.max) return miss;
 			for(size_t i=0;i<states.length;++i){
 				auto state=states[i];
-				auto input=scalar(open,arena.at(nodes[state.input].data));
+				auto input=absorptionDatum(state.input,open);
 				state.trial=lambda(apply(fn,input)).id;
 				state.normal=tryForward(at(state.trial));
 				if(state.normal==uint.max||nodes[state.normal].op!=BoundOp.lambda) return miss;
 				auto row=nodes[nodes[state.normal].a];
 
 				AbsorptionRow systemRow;
-				if(row.op==BoundOp.distributionDirac&&literal(row.a)){
+				if(row.op==BoundOp.distributionDirac){
+					auto atom=absorptionDatum(row.a,ctx);
+					if(atom==BoundTerm.init) return miss;
 					state.atom=row.a;
 					if(whole){
-						Rational number; if(!absorptionNumber(row.a,number)) return miss;
-						auto point=scalar(ctx,arena.number(Number(number),arena.sort(arena.at(nodes[row.a].data))));
+						auto point=absorptionDatum(row.a,ctx,true);
 						if(anchor==uint.max){ anchor=cast(uint)i; exit=point; }
 						else if(exit!=point) return miss;
 					}
 					systemRow.emission=Rational(1);
 					if(weighted){
-						state.rewardArg=scalar(ctx,arena.at(nodes[state.atom].data)).id;
+						state.rewardArg=atom.id;
 						state.rewardTrial=apply(at(source.a),at(state.rewardArg)).id;
 						state.rewardValue=tryForward(at(state.rewardTrial));
 						Rational reward;
@@ -36804,10 +36824,26 @@ final class Bindings{
 						return arena.sort(term)==Sort.real_||arena.sort(term)==Sort.rational?SourceCertificates.q(val):"("~to!string(val.numerator)~")";
 					}
 					string denote(uint id){
-						auto term=arena.at(nodes[id].data);
+						auto n=nodes[id];
+						if(n.op==BoundOp.unit) return "()";
+						if(n.op==BoundOp.vectorNil) return "Fin.elim0";
+						if(n.op==BoundOp.pair) return "⟨"~denote(n.a)~", "~denote(n.b)~"⟩";
+						if(n.op==BoundOp.vectorCons)
+							return "(fun j => Fin.cases (motive := fun _ => ("~leanType(type(at(n.a)))~" : Binding.Ty).denote) "~denote(n.a)~" "~denote(n.b)~" j)";
+						auto term=arena.at(n.data),v=arena.view(term);
+						if(v.op==Op.boolLit) return v.value?"true":"false";
 						return arena.sort(term)==Sort.real_?"("~data(id)~" : ℝ)":data(id);
 					}
-					string present(uint id){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~data(id)~" rfl)";}
+					string present(uint id){
+						auto n=nodes[id];
+						if(n.op==BoundOp.unit||n.op==BoundOp.vectorNil)
+							return "(@Eq.refl (Option ("~leanType(type(at(id)))~" : Binding.Ty).denote) (some "~denote(id)~"))";
+						if(n.op==BoundOp.pair||n.op==BoundOp.vectorCons)
+							return "(congrArg₂ "~(n.op==BoundOp.pair?"Tensor.pairValue ":"Tensor.consValue ")~present(n.a)~" "~present(n.b)~")";
+						auto term=arena.at(n.data);
+						auto literal=arena.view(term).op==Op.boolLit?denote(id):data(id);
+						return "(Numeric.calculate_sound ξ n"~to!string(n.data)~" "~literal~" rfl)";
+					}
 					string vector(string[] parts){
 						auto more="(fun i => i.elim0)";
 						foreach_reverse(part;parts) more="(Fin.cases "~part~" "~more~")";
@@ -36838,7 +36874,8 @@ final class Bindings{
 								rewardProofs~="True.intro";
 							}
 						}
-						certificates~="(Distribution.Atomic.absorption_row_at "~proofName(st.proof)~" ξ ρ k "~denote(st.input)~" "~present(st.input)~" "~shape~")";
+						auto actualInput=nodes[nodes[st.trial].a].b;
+						certificates~="(Distribution.Atomic.absorption_row_at (src := "~name(fn.id)~") (arg := "~name(actualInput)~") (rhs := "~name(nodes[st.normal].a)~") "~proofName(st.proof)~" ξ ρ k "~denote(st.input)~" "~present(actualInput)~" "~shape~")";
 					}
 					stepPrefix~="noncomputable def "~tag~"Inputs : Fin "~size~" → ("~ity~" : Binding.Ty).denote := "~vector(inputs)~"\n";
 					stepPrefix~="noncomputable def "~tag~"Rows : Fin "~size~" → Distribution.Atomic.AbsorptionRow "~size~" ("~oty~" : Binding.Ty).denote := "~vector(rows)~"\n";

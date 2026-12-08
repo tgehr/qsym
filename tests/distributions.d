@@ -20,9 +20,9 @@ private Case[] cases(){
 		auto children="scaleD("~fork~",bindD(k("~input~"),λ(l:"~valueType~").bindD(k(n),λ(r:"~valueType~").δ("~returned~"))))";
 		return "(μ₀(k:ℕ→Distribution("~valueType~")).λ(n:ℕ).addD("~(swap?children~","~base:base~","~children)~"))(7)";
 	}
-	string finiteWalk(string p,string q,string start="1",string finish="3"){
-		return "(μ₀(k:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=0 then δ((0:ℝ)) else if x="~finish~
-			" then δ((1:ℝ)) else addD(scaleD("~p~",k(x+1)),scaleD("~q~",k(x-1))))("~start~")";
+	string finiteWalk(string p,string q,string start="1",string finish="3",string output="ℝ",string low="(0:ℝ)",string high="(1:ℝ)"){
+		return "(μ₀(k:ℝ→Distribution("~output~")).λ(x:ℝ).if x=0 then δ("~low~") else if x="~finish~
+			" then δ("~high~") else addD(scaleD("~p~",k(x+1)),scaleD("~q~",k(x-1))))("~start~")";
 	}
 	string closedClass(string start,string p="1/2",string exitWeight="1/2"){
 		return "(μ₀(k:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=3 then δ((7:ℝ)) else if x=0 then "~
@@ -6457,6 +6457,11 @@ private Case[] cases(){
 	Case("ZeroSeedMappedCall","(μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(f(n+1),λ(x:ℝ).δ(x+1)))(0)","Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("ZeroSeedMappedMass","massD((mu0(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(f(n+1),λ(x:ℝ).δ(x+1)))(0))","ℝ","0"),
 	Case("ZeroSeedMissingStep","μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(f(n sub 1),λ(x:ℝ).δ(x+1))","ℕ→Distribution(ℝ)"),
+	Case("FiniteDatumBool","massD(weightD(λ(b:𝔹).[b],"~finiteWalk("1/2","1/2","1","3","𝔹","false","true")~"))","ℝ","1/3"),
+	Case("FiniteDatumUnit","massD("~finiteWalk("1/2","1/2","1","3","Unit","()","()")~")","ℝ","1"),
+	Case("FiniteDatumPair","massD(weightD(λ(t:𝔹×ℕ).[get(t,0)],"~finiteWalk("1/2","1/2","1","3","𝔹×ℕ","(false,(4:ℕ))","(true,(5:ℕ))")~"))","ℝ","1/3"),
+	Case("FiniteDatumVector","massD(weightD(λ(t:ℝ^2).[get(t,0)=1],"~finiteWalk("1/2","1/2","1","3","ℝ^2","((0:ℝ),(2:ℝ))","((1:ℝ),(2:ℝ))")~"))","ℝ","1/3"),
+	Case("FiniteDatumBoolState","massD((μ₀(k:𝔹→Distribution(ℝ)).λ(b:𝔹).if b then δ((4:ℝ)) else addD(scaleD(1/4,k(true)),scaleD(1/4,k(false))))(false))","ℝ","1/3"),
 	Case("AbsorptionWalk","massD("~finiteWalk("1/2","1/2")~")","ℝ","1"),
 	Case("AbsorptionKilled","massD("~finiteWalk("1/4","1/4")~")","ℝ","1/3"),
 	Case("AbsorptionUpper","massD(weightD(λ(a:ℝ).[a=1],"~finiteWalk("1/2","1/2")~"))","ℝ","1/3"),
@@ -8614,6 +8619,8 @@ private void run(string directory){
 		if(c.name.indexOf("Absorbed")==0)
 			enforce((certificate.indexOf("Distribution.Atomic.reduce_absorption_singleton")>=0)==(c.name!="AbsorbedTwoExits"&&c.name!="AbsorbedAcyclic"),c.name);
 		if(c.name.indexOf("ClosedClass")==0) enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
+		if(c.name.indexOf("FiniteDatum")==0)
+			enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
 		if(c.name.indexOf("Absorption")==0){
 			auto rule=c.name=="AbsorptionUpper"||c.name=="AbsorptionLower"?"weight":
 				c.name=="AbsorptionWalk"||c.name=="AbsorptionKilled"?"mass":"probe";
