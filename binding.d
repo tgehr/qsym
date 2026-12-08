@@ -4436,6 +4436,9 @@ final class Bindings{
 			// Drawing a coin before a tail call must have the same zero-seeded
 			// interpretation as the sum of weighted alternatives it simplifies to.
 			bool sample=row.op==BoundOp.distributionBind&&!depends(at(row.a),1);
+			// Every call on Unit returns to the same state, even under a
+			// conditional or another sample.
+			sample|=v.fields[0]==pool.primitive(TypeKind.unit);
 			if(selectKernel&&(sample||!draws)&&kernelRows(n.a,1,true))
 				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			if(draws) return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
@@ -15743,21 +15746,32 @@ final class Bindings{
 		// natural shift uses the unreified source application as its certificate.
 		Result canonicalKernel(BoundTerm source,uint depth){
 			auto miss=Result(uint.max,uint.max),term=source;
+			bool observing=node(source).op==BoundOp.distributionMass||node(source).op==BoundOp.distributionDensityAt;
+			bool enterProcedure;
 			uint[] route;
 			for(;;){
 				auto n=node(term);
+				if(observing&&n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.lambda&&
+					nodes[n.b].op==BoundOp.unit&&pool.view(type(term)).kind==TypeKind.distribution&&containsFixed(nodes[n.a].a)){
+					enterProcedure=true; break;
+				}
 				if(n.op==BoundOp.distributionKernel||n.op==BoundOp.fixed) break;
 				if(n.op!=BoundOp.apply&&n.op!=BoundOp.distributionMass&&n.op!=BoundOp.distributionDensityAt&&
 					n.op!=BoundOp.distributionWeight&&n.op!=BoundOp.distributionBind) return miss;
 				route~=term.id; term=at(n.op==BoundOp.distributionWeight?n.b:n.a);
 			}
 			bool ordinary=node(term).op==BoundOp.fixed;
-			auto outer=at(node(term).a),fn=ordinary?outer:at(node(outer).a);
-			bool observing=node(source).op==BoundOp.distributionMass||node(source).op==BoundOp.distributionDensityAt;
-			ClassifiedRetry classes; bool projected=!ordinary&&observing&&branchingCalls(fn,classes);
+			auto outer=at(node(term).a),fn=ordinary||enterProcedure?outer:at(node(outer).a);
+			ClassifiedRetry classes; bool projected=!enterProcedure&&!ordinary&&observing&&branchingCalls(fn,classes);
 			BoundTerm target; uint proof; SharedScale common; bool emitting=false;
 			// Distribute a shared scale first, so every observer sees an ordinary row.
-			if(!ordinary&&!programBody(fn)){
+			if(enterProcedure){
+				// Keep the mass or density attached when entering a called procedure.
+				auto applied=beta(at(node(outer).a),at(node(term).b));
+				target=at(node(applied).b);
+				proof=emit(BindingRule.trans,term.id,target.id,emit(BindingRule.beta,term.id,applied.id),
+					emit(BindingRule.seqTotal,applied.id,target.id));
+			}else if(!ordinary&&!programBody(fn)){
 				auto reduced=visit(outer,depth+1);
 				if(reduced.output==outer.id) return miss;
 				target=distribution(context(term),BoundOp.distributionKernel,[at(reduced.output)]);
@@ -25803,6 +25817,19 @@ final class Bindings{
 							scalarDomains~=weightDomain; rule=BindingRule.distributionWeightedAffine;
 						}
 					}
+				}
+			}
+			// A scale read as a literal coefficient by the kernel rules has one
+			// representation, including when scalar arithmetic produced a cast.
+			if(steps<budget&&current.op==BoundOp.distributionScale&&nodes[current.a].op==BoundOp.scalar){
+				auto weight=arena.at(nodes[current.a].data); Number coefficient;
+				if(!arena.isNumber(weight)&&literalNumber(weight,coefficient)){
+					auto literal=scalar(ctx,arena.real_(coefficient.re));
+					auto scaled=distribution(ctx,BoundOp.distributionScale,[literal,at(current.b)]);
+					auto casted=emit(BindingRule.scalarCalculation,current.a,literal.id);
+					auto proof=emit(BindingRule.congr,result.output,scaled.id,casted,emit(BindingRule.refl,current.b,current.b));
+					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,proof);
+					return Result(scaled.id,uint.max);
 				}
 			}
 			if(domains&&current.op==BoundOp.distributionScale){

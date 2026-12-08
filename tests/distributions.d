@@ -6444,6 +6444,8 @@ private Case[] cases(){
 	Case("ComposedCoinRetry","(μ(f:Unit→Distribution(ℝ)).λ(u:Unit).bindD(addD(scaleD(1/2,δ(false)),scaleD(1/2,δ(true))),λ(b:𝔹).if b then δ((7:ℝ)) else f(())))(())","Distribution(ℝ)","δ((7:ℝ))"),
 	Case("ComposedCoinLoop","massD(weightD(λ(x:ℝ).x,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).bindD(addD(scaleD(1/2,δ(false)),scaleD(1/2,δ(true))),λ(b:𝔹).if b then f(n+1) else δ(n)))((0:ℝ))))","ℝ","1"),
 	Case("ComposedBareRetry","μ(d:Distribution(ℝ)).bindD(addD(scaleD(1/2,δ(false)),scaleD(1/2,δ(true))),λ(b:𝔹).if b then δ((3:ℝ)) else d)","Distribution(ℝ)","δ((3:ℝ))"),
+	Case("ComposedUnitBranch","μ(d:Distribution(ℝ)).if true then bindD(addD(scaleD(1-(1/2:ℝ),δ(false)),scaleD(1/2,δ(true))),λ(b:𝔹).if b then δ((6:ℝ)) else d) else δ((9:ℝ))","Distribution(ℝ)","δ((6:ℝ))"),
+	Case("ComposedCastRate","massD(weightD(λ(x:ℝ).x,(λ(u:Unit).(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).bindD(addD(scaleD(1-(1/2:ℝ),δ(false)),scaleD(1/2,δ(true))),λ(b:𝔹).if b then f(n+1) else δ((n:ℝ))))(0))(())))","ℝ","1"),
 	Case("ComposedCallbackInput","massD((μ(f:(ℝ→Distribution(ℝ))→Distribution(ℝ)).λ(g:ℝ→Distribution(ℝ)).bindD(addD(scaleD(1/2,δ(false)),scaleD(1/2,δ(true))),λ(b:𝔹).if b then g((4:ℝ)) else f(g)))(λ(y:ℝ).δ(y+3)))","ℝ","1"),
 	Case("ComposedUnknownSampler","λ(g:ℝ→Distribution(ℝ)).μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).bindD(g(x),λ(y:ℝ).if y<0 then δ(y) else f(y))","(ℝ→Distribution(ℝ))→ℝ→Distribution(ℝ)"),
 	Case("KernelFixDummyRetry","(μ(f:Unit→Distribution(ℕ)).λ(u:Unit).addD(scaleD(1/2,δ(7)),scaleD(1/2,f(u))))(())","Distribution(ℕ)","δ(7)"),
