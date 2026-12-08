@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -3458,6 +3458,115 @@ final class Bindings{
 	}
 	// The recursion `μ f. λ n. B` as `λ n. (μ g. λ m. B')(n sub c)`, where B'
 	// is B at n = m+c with its calls f(n sub k) read as g(m sub k).
+	/// The sum `∑_{k<n} f(k)` of all values of the recursion below its
+	/// argument where a body, at the index 0 with the recursion at 1, reads
+	/// the recursion only through it: the node of the sum, or uint.max.
+	private uint prefixSum(uint body){
+		uint sum=uint.max; bool failed;
+		// The call at the index of a sum, under its binder: k at 0, n at 1, f at 2.
+		bool callAtIndex(uint id){
+			auto c=nodes[id]; if(c.op!=BoundOp.apply) return false;
+			return nodes[c.a].op==BoundOp.variable&&nodes[c.a].data==2&&nodes[c.b].op==BoundOp.variable&&nodes[c.b].data==0;
+		}
+		bool variableAt(uint id,uint index){ return nodes[id].op==BoundOp.variable&&nodes[id].data==index; }
+		bool isSum(uint id){
+			auto q=nodes[id];
+			// `∑_{k<n} f(k)` as a finite sum, or as written, `∑_k [k<n]·f(k)`.
+			if(q.op==BoundOp.finiteSum){
+				auto l=nodes[q.a]; if(!variableAt(q.b,0)||l.op!=BoundOp.lambda) return false;
+				return callAtIndex(l.a);
+			}
+			if(q.op!=BoundOp.summation||nodes[q.a].op!=BoundOp.lambda) return false;
+			auto m=nodes[q.a].a; if(!primitiveOp(m,Op.mask)) return false;
+			auto test=nodes[m].a;
+			if(!primitiveOp(test,Op.builtin)||arena.view(arena.at(nodes[test].data)).value!=Builtin.ltN) return false;
+			return variableAt(nodes[test].a,0)&&variableAt(nodes[test].b,1)&&callAtIndex(nodes[m].b);
+		}
+		Table!(uint,bool) seen;
+		void visit(uint id){
+			if(failed||seen.get(id,false)) return; seen.set(id,true);
+			if(!depends(at(id),1)) return;
+			if(isSum(id)){ if(sum!=uint.max&&sum!=id) failed=true; sum=id; return; }
+			auto q=nodes[id];
+			if(q.op==BoundOp.variable||q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed){ failed=true; return; }
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) visit(c);
+		}
+		visit(body);
+		if(failed||sum==uint.max) return uint.max;
+		auto sort=elementSort(types[nodes[body].type]);
+		auto shape=pool.view(types[nodes[body].type]);
+		if(shape.kind>TypeKind.complex||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_) return uint.max;
+		return sum;
+	}
+	/// A recursion `μ f. λ n. E(n, ∑_{k<n} f(k))` that reads its values only
+	/// through their sum below the argument, as `λ n. E(n, P(n))`. Below the
+	/// argument, the sums `P` solve `P(0) = 0`, `P(m) = P(m-1) + E(m-1, P(m-1))`;
+	/// the terms are then, in order: the result, the row `E` with the sum as
+	/// the variable 0 and the argument as 1, the recursion `P`, the sum, and the
+	/// test of zero, the zero and the predecessor of that recursion. Up to the
+	/// argument, `upto`, `P(n)` is zero at zero and `S(n-1)` otherwise, where the
+	/// sums `S` solve `S(0) = E(0, 0)`, `S(m) = S(m-1) + E(m, S(m-1))`, which
+	/// reads the row at the argument rather than at its predecessor; the terms
+	/// add the natural zero after the zero, then the test of zero, the zero and
+	/// the predecessor of the result.
+	private BoundTerm[] prefixRecursion(BoundTerm fn,bool upto){
+		BoundTerm[] none;
+		auto lam=at(node(fn).a),body=at(node(lam).a),outer=context(fn),fnType=type(fn),ty=pool.view(fnType);
+		auto natural=ty.fields[0],value=ty.fields[1];
+		if(natural!=scalarType(Sort.natural)) return none;
+		auto sum=prefixSum(body.id); if(sum==uint.max) return none;
+		auto sort=elementSort(value);
+		// The row, with the sum as the variable 0 and the argument as 1.
+		auto rowScope=push(push(outer,natural),value);
+		auto length=contexts[context(body).index].length;
+		BoundTerm[] values=[variable(rowScope,1),bottom(rowScope,fnType)]; foreach(i;2..length) values~=variable(rowScope,cast(uint)i);
+		Table!(uint,uint) memo; bool failed;
+		BoundTerm visit(uint id){
+			auto old=memo.get(id,uint.max); if(old!=uint.max) return at(old);
+			BoundTerm result;
+			if(id==sum) result=variable(rowScope,0);
+			else if(!depends(at(id),1)) result=substitute(at(id),rowScope,values);
+			else{
+				auto q=nodes[id];
+				if(q.op==BoundOp.variable||q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed){ failed=true; return at(id); }
+				BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) children~=visit(c);
+				if(failed) return at(id);
+				result=rebuild(at(id),rowScope,children);
+			}
+			memo.set(id,result.id); return result;
+		}
+		auto row=visit(body.id); if(failed) return none;
+		auto add=scalarOperator(value,TensorOp.add),zeroNumber=arena.number(Number(0),sort),one=arena.natural_(1);
+		// The branches as masks, as a conditional on numbers is written, with
+		// the test of zero in the form the solvers read.
+		auto mask=arena.mask(arena.boolean(false),zeroNumber),not_=arena.not_(arena.boolean(false));
+		BoundTerm isZero(BoundTerm x){ return primitive(not_,[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[x])])]); }
+		BoundTerm predecessor(BoundTerm x){ return primitive(arena.call(Builtin.subN,[one,one]),[x,scalar(context(x),one)]); }
+		BoundTerm branches(BoundTerm test,BoundTerm yes,BoundTerm no){ return primitive(add,[primitive(mask,[test,yes]),primitive(mask,[primitive(not_,[test]),no])]); }
+		// The recursion on the sums up to the argument: m at 0, S at 1, the
+		// outer context from 2.
+		auto sumScope=push(outer,fnType),stepScope=push(sumScope,natural);
+		auto m=variable(stepScope,0),stepZero=isZero(m),zero=scalar(stepScope,zeroNumber),zeroN=scalar(stepScope,arena.natural_(0));
+		auto previous=predecessor(m),before=apply(variable(stepScope,1),previous);
+		// The result: n at 0, the outer context from 1.
+		auto inner=push(outer,natural),n=variable(inner,0);
+		BoundTerm[] lift; foreach(i;0..contexts[outer.index].length) lift~=variable(inner,cast(uint)i+1);
+		if(!upto){
+			BoundTerm[] belowValues=[before,previous]; foreach(i;2..length) belowValues~=variable(stepScope,cast(uint)i);
+			auto below=functionFixed(lambda(branches(stepZero,zero,primitive(add,[before,substitute(row,stepScope,belowValues)]))),false);
+			BoundTerm[] atSums=[apply(substitute(below,inner,lift),n),n]; foreach(i;2..length) atSums~=variable(inner,cast(uint)i-1);
+			return [inheritHint(lam,lambda(substitute(row,inner,atSums))),row,below,at(sum),stepZero,zero,previous];
+		}
+		BoundTerm[] firstValues=[zero,zeroN],stepValues=[before,m]; foreach(i;2..length){ firstValues~=variable(stepScope,cast(uint)i); stepValues~=variable(stepScope,cast(uint)i); }
+		auto first=substitute(row,stepScope,firstValues),step=primitive(add,[before,substitute(row,stepScope,stepValues)]);
+		auto sums=functionFixed(lambda(branches(stepZero,first,step)),false);
+		auto liftedSums=substitute(sums,inner,lift);
+		auto resultZero=isZero(n),zeroR=scalar(inner,zeroNumber),predR=predecessor(n);
+		auto below=branches(resultZero,zeroR,apply(liftedSums,predR));
+		BoundTerm[] resultValues=[below,n]; foreach(i;2..length) resultValues~=variable(inner,cast(uint)i-1);
+		auto result=inheritHint(lam,lambda(substitute(row,inner,resultValues)));
+		return [result,row,sums,at(sum),stepZero,zero,zeroN,previous,resultZero,zeroR,predR];
+	}
 	private BoundTerm shiftedRecursion(BoundTerm fn,ulong offset){
 		auto lam=at(node(fn).a),body=at(node(lam).a),outer=context(fn),ty=pool.view(type(fn));
 		auto natural=ty.fields[0],start=arena.natural_(offset);
@@ -3974,6 +4083,12 @@ final class Bindings{
 		// its approximations keep their values, and normalization reads its
 		// masses as a recursion on masses.
 		if(!programBody(body)&&pool.view(v.fields[1]).kind==TypeKind.distribution&&(diracShaped(n.a,1)||drawShaped(n.a,1)))
+			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
+		// One whose rows read its values only through their sum below the
+		// argument, a finite sum of the calls there, is admitted: each call
+		// reads finitely many values below its argument, and normalization
+		// reads it through the recursion on those sums.
+		if(v.fields[0]==scalarType(Sort.natural)&&prefixSum(n.a)!=uint.max)
 			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		enforce(continuity(at(n.a))!=Continuity.unsupported,"recursive dependency crosses an operation without a continuity certificate");
 		checkProgram(at(n.a));
@@ -14725,6 +14840,10 @@ final class Bindings{
 		// The recursions whose base cases outreach their countdowns, peeled
 		// down to a shifted recursion that is solved, or uint.max.
 		Table!(uint,uint) peels;
+		// The recursions that read their values only through the sums below
+		// their argument, read through the recursion on those sums where that
+		// is solved, or uint.max.
+		Table!(uint,uint) prefixes;
 		bool outsideDomain(BoundTerm fn,BoundTerm argument,BoundTerm falsity){
 			auto known=callDomains.get(fn.id,uint.max-1);
 			if(known==uint.max-1){
@@ -23873,6 +23992,38 @@ final class Bindings{
 						return Result(next.id,uint.max);
 					}
 				}
+				// A recursion whose rows read its values only through their sum
+				// below the argument is its rows at the solution of the recursion
+				// on those sums, where that is solved.
+				if(!unit&&v.fields[0]==scalarType(Sort.natural)){
+					auto known=prefixes.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						known=uint.max;
+						// The sums below the argument first, which read the row at the
+						// predecessor; where the solvers leave those open, the sums up to
+						// the argument, which read it at the argument.
+						foreach(upto;[false,true]){
+							auto plan=prefixRecursion(fn,upto);
+							if(!plan.length) break;
+							auto trial=tryForward(plan[2]);
+							if(trial!=uint.max&&!containsFixed(trial)){
+								uint[] reading; foreach(x;plan) reading~=x.id;
+								massReadings~=reading; known=cast(uint)(massReadings.length-1);
+								break;
+							}
+						}
+						prefixes.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedPrefix,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
 				// A recursion under a guard that its countdowns preserve is the
 				// recursion without the guard, read under the guard. Drop the
 				// guard only where the recursion is then solved.
@@ -30950,6 +31101,7 @@ final class Bindings{
 			if(s.accFromFirst) stack~=[s.accStartRead,s.accStartCounter];
 			if(s.accAffine) stack~=[s.accAlpha,s.accBeta,s.accRead,s.accCounter];
 		}
+		foreach(p;result.proofs) if(p.rule==BindingRule.fixedPrefix) stack~=result.massReadings[p.extra][1..$];
 		foreach(p;result.proofs) if(p.rule==BindingRule.sumConstantMomentRows||p.rule==BindingRule.sumMissingGuard||p.rule==BindingRule.sumMissingRow||p.rule==BindingRule.distributionForwardPuncture||p.rule==BindingRule.sumInterval||p.rule==BindingRule.sumBounds||p.rule==BindingRule.sumBoundedAdd||p.rule==BindingRule.distributionCoverAffine) stack~=p.extra;
 		bool[] used=new bool[nodes.length];
 		while(stack.length){
@@ -33948,6 +34100,24 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Binding.conditional_numeric "~add~" "~h~" ("~name(n.a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ) ("~name(n.c)~".eval ξ ρ))"; break;
 				case BindingRule.guardHolds:
 					proof=".ofEq (fun ξ ρ => Binding.guard_holds_value ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
+				case BindingRule.fixedPrefix:{
+					// The recursion on the sums of the values below the argument.
+					auto reading=result.massReadings[p.extra],value=pool.view(types[n.type]).fields[1],sort=elementSort(value);
+					auto op=tensorOperation(value,TensorOp.add),ha=sort==Sort.natural?"Summation.addN":sort==Sort.integer?"Summation.addZ":sort==Sort.rational?"Summation.addQ":"Summation.add";
+					auto zero=sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":sort==Sort.real_?"AffineRecurrence.zeroR":"rfl";
+					// The sum as written reads as the finite sum where its mask holds.
+					auto w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm",hw=sort==Sort.natural?"Summation.nat_weight_zero":"norm_zero";
+					auto hsum=nodes[reading[3]].op==BoundOp.summation?"(fun f n => Summation.range_convert "~w~" "~hw~" f (some n))":"(fun _ _ => rfl)";
+					auto mask=leanValueOperation(arena,arena.mask(arena.boolean(false),arena.number(Number(0),sort))),neg=leanValueOperation(arena,arena.not_(arena.boolean(false)));
+					if(reading.length==7){
+						string below; foreach(k;[1,3,4,5,6]) below~=" "~name(reading[k]);
+						proof=".ofEq (fun ξ ρ => Binding.fixed_prefix_expr (b := "~leanType(value)~") "~op~" "~ha~" "~mask~" (fun _ => rfl) (fun _ => rfl) "~neg~" rfl rfl"~below~
+							" ξ ρ "~hsum~" (fun _ => Binding.zero_test_zero) (fun _ m => Phase.zero_off (L := 0) (Nat.succ_pos m)) (fun _ => "~zero~") (fun _ m => IntegerCountdown.pred m))"; break;
+					}
+					string terms; foreach(k;[1,3,4,5,6,7,8,9,10]) terms~=" "~name(reading[k]);
+					proof=".ofEq (fun ξ ρ => Binding.fixed_prefix_upto_expr (b := "~leanType(value)~") "~op~" "~ha~" "~mask~" (fun _ => rfl) (fun _ => rfl) "~neg~" rfl rfl"~terms~
+						" ξ ρ "~hsum~" (fun _ => Binding.zero_test_zero) (fun _ m => Phase.zero_off (L := 0) (Nat.succ_pos m)) (fun _ => "~zero~") (fun _ => rfl) (fun _ m => IntegerCountdown.pred m) Binding.zero_test_zero (fun m => Phase.zero_off (L := 0) (Nat.succ_pos m)) "~zero~" IntegerCountdown.pred)"; break;
+				}
 				case BindingRule.applyGuard:
 					proof=".ofEq (fun ξ ρ => Binding.apply_guard ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(nodes[n.a].b)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
 				case BindingRule.holdsTotal:

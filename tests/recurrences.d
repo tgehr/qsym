@@ -6,6 +6,7 @@ import std.path:buildPath;
 import std.stdio:writeln;
 import std.string:indexOf;
 import std.conv:to;
+import std.algorithm:canFind;
 @safe:
 
 private struct Case{ string name,source,expected; bool stable=true; }
@@ -521,7 +522,19 @@ private Case[] cases(){
 		Case("BoundOrderAffine","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if c>0 then 2 else 3)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). get((((([0<c]·2+[c≤0]·3,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ))),0)"),
 		Case("BoundOrderLinear","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+(if c>0 then 2 else 1)*f(n sub 2)","λ(c:ℝ). λ(n:ℕ). get((((((0:ℝ),(1:ℝ),(0:ℝ)),([0<c]·2+[c≤0],(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ),(1:ℝ))),0)"),
 		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),
-		Case("AppliedTerm","λ(u:ℝ).(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(2*u)","λ(u:ℝ). λ(n:ℕ). get(((((2·u+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)")
+		Case("AppliedTerm","λ(u:ℝ).(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(2*u)","λ(u:ℝ). λ(n:ℕ). get(((((2·u+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+		// A recursion that reads its values only through their sum below the
+		// argument, through the recursion on those sums, read at the
+		// predecessor or up to the argument.
+		Case("HistoryDoubling","μ(f:ℕ→ℝ).λ(n:ℕ).1+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (2^n:ℝ)"),
+		Case("HistoryBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n=0]+[n≠0]·2^(n sub 1)"),
+		Case("HistoryAverage","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+1/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+1)"),
+		Case("HistoryNatural","μ(f:ℕ→ℕ).λ(n:ℕ).1+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). floorN(2^n-1)+1"),
+		Case("HistoryRational","μ(f:ℕ→ℚ).λ(n:ℕ).2+3*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). 3·(2/3·4^n-2/3)+2"),
+		Case("HistoryInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else 2*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). ([n=0]+[n≠0]·(2·3^(n sub 1)):ℤ)"),
+		Case("HistoryLinear","μ(f:ℕ→ℝ).λ(n:ℕ).n+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (n+2^n·((-n-1)·(1/2)^n+1):ℝ)"),
+		Case("HistoryParameter","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).c+∑(k:ℕ). [k<n]·(f(k))","λ(c:ℝ). λ(n:ℕ). c·2^n"),
+		Case("HistoryHalved","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (∑(k:ℕ). [k<n]·(f(k)))/2","λ(n:ℕ). [n=0]+[n≠0]·(1/2·(3/2)^(n sub 1))"),
 	];
 }
 private void run(string directory=""){
@@ -548,6 +561,10 @@ private void run(string directory=""){
 		if(c.name.indexOf("RealLinearCollected")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
+		// The sums below the argument where the solvers close them, else the sums
+		// up to it.
+		if(c.name.indexOf("History")==0) enforce(proof.indexOf("Binding.fixed_prefix_expr")>=0||proof.indexOf("Binding.fixed_prefix_upto_expr")>=0,c.name~" missing sums below the argument");
+		if(["HistoryDoubling","HistoryNatural","HistoryRational","HistoryLinear","HistoryParameter"].canFind(c.name)) enforce(proof.indexOf("Binding.fixed_prefix_expr")>=0,c.name~" missing sums read at the predecessor");
 		if(c.name.indexOf("CountdownDecided")==0||c.name.indexOf("ClimbDecided")==0) enforce(proof.indexOf("Phase.step_rows")>=0&&proof.indexOf("_above (sv := ")>=0,c.name~" missing decided threshold");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
 		if(c.name.indexOf("PrefixAround")==0) enforce(proof.indexOf("Summation.solve_prefix")>=0&&proof.indexOf("StepFactor.left_comm")>=0,c.name~" missing regrouped summands");
@@ -579,7 +596,8 @@ unittest{
 	// ℤ whose recursion on ℕ stays open, keep their fixed points.
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2",
-		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-1)^2+1"]){
+		"μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-1)^2+1",
+		"μ(f:ℕ→ℝ).λ(n:ℕ).1+(∑(k:ℕ). [k<n]·(f(k)))*(∑(k:ℕ). [k<n]·(f(k)))"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence was replaced");
 	}
@@ -592,7 +610,7 @@ unittest{
 	}
 	// The peeled and rewritten closed forms agree with the recursions on their
 	// first inputs.
-	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("Decided")==0||c.name.indexOf("PrefixAround")==0||c.name.indexOf("SolvedValues")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
+	foreach(c;cases()) if((c.name.indexOf("Peeled")==0||c.name.indexOf("Positive")==0||c.name.indexOf("BelowOne")==0||c.name.indexOf("Flipped")==0||c.name.indexOf("FoldedBase")==0&&c.name!="FoldedBaseParameter"||c.name.indexOf("Phase")==0&&c.name!="PhaseParameters"&&c.name!="PhaseNested"&&c.name!="PhaseInner"||c.name.indexOf("Decided")==0||c.name.indexOf("History")==0||c.name.indexOf("PrefixAround")==0||c.name.indexOf("SolvedValues")==0||c.name.indexOf("ZeroBase")==0||c.name.indexOf("Piecewise")==0||c.name.indexOf("Delayed")==0||
 		c.name.indexOf("Lifted")==0&&c.name!="LiftedParameter"||c.name.indexOf("Factored")==0&&c.name.indexOf("FactoredProduct")<0||c.name.indexOf("Split")==0&&c.name!="SplitParameter")&&c.name!="PeeledAtFive"&&c.name!="LiftedFactorialRefined") foreach(n;0..9){
 		auto owner=Session.open(); FunctionSyntax s;
 		auto direct=s.format(owner.arena,s.run(owner.arena,"("~c.source~")("~to!string(n)~")"));
