@@ -4350,6 +4350,10 @@ private Case[] cases(){
 	// in the moments at the predecessor whose scalars collect the parameter,
 	// and the seed of their matrix reads it.
 	Case("RandomSecondParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). p^2·(n^2-n)+p·n"),
+	// Real points: the second moment reads the point itself, squared.
+	Case("RandomSecondReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((17/8)^n:ℝ)"),
+	Case("RandomSecondRealShift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·n^2+5/4·n+1:ℝ)"),
+	Case("RandomSecondRealQuadratic","λ(n:ℕ).massD(weightD(λ(x:ℝ).(x+1)*(x+1),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1/2)),scaleD(1/2,δ(v-1/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·n+1:ℝ)"),
 	// Two calls: the guards of the moments of the calls at the predecessors
 	// are implied above the base cases.
 	Case("RandomSecondTwoCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/3,δ(a)),scaleD(2/3,δ(b))))))(n)))","ℕ→ℝ","λ(n:ℕ). (-3/5·(-2/3)^n+3/5:ℝ)"),

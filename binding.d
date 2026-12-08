@@ -23146,7 +23146,7 @@ final class Bindings{
 				// A weight quadratic in the point: the second moment, the moment and
 				// the mass, that of the square alone read by the recursion on second
 				// moments.
-				if(!s2.zero&&(sort==Sort.real_||s2.one&&c.zero&&d.zero)) return miss;
+				if(!s2.zero&&s2.one&&c.zero&&d.zero) return miss;
 				if(s2.zero&&c.zero) return miss;
 				auto z=arena.real_(0),callTerm=at(weighted.b);
 				BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
@@ -23154,7 +23154,7 @@ final class Bindings{
 				auto moment=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[identity,callTerm])]);
 				auto mass=distribution(ctx,BoundOp.distributionMass,[callTerm]);
 				if(!s2.zero){
-					auto cw=push(ctx,element),v=realIndex(variable(cw,0));
+					auto cw=push(ctx,element),v=sort==Sort.real_?variable(cw,0):realIndex(variable(cw,0));
 					auto square=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[lambda(mul(v,v)),callTerm])]);
 					auto quadratic=add(mul(scalar(ctx,arena.real_(s2)),square),add(mul(scalar(ctx,arena.real_(c)),moment),mul(scalar(ctx,arena.real_(d)),mass)));
 					return Result(quadratic.id,emit(BindingRule.fixedDrawQuadratic,t.id,quadratic.id));
@@ -23180,18 +23180,17 @@ final class Bindings{
 				if(fv.kind!=TypeKind.function_) return miss;
 				auto dv=pool.view(fv.fields[1]); Sort sort;
 				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.real_) return miss;
-				if(second&&sort==Sort.real_) return miss;
 				if(!drawShaped(node(fn).a,1)) return miss;
 				auto element=dv.fields[0],outer=context(recursion),reals=scalarType(Sort.real_);
 				// The weight of a point: the point itself, as a real.
 				BoundTerm weightIn(Scope c){ auto cw=push(c,element),v=variable(cw,0); return lambda(sort==Sort.real_?v:realIndex(v)); }
 				// The weight of the second moment: the square of the point, as a real.
 				BoundTerm squareIn(Scope c){
-					auto cw=push(c,element),v=realIndex(variable(cw,0)),z_=arena.real_(0);
+					auto cw=push(c,element),v=sort==Sort.real_?variable(cw,0):realIndex(variable(cw,0)),z_=arena.real_(0);
 					return lambda(primitive(arena.mul(z_,z_,true),[v,v]));
 				}
 				if(!second&&weighted.a!=weightIn(outer).id) return miss;
-				if(second&&!squareWeight(nodes[weighted.a].a)) return miss;
+				if(second&&(nodes[weighted.a].op!=BoundOp.lambda||!squareWeight(nodes[weighted.a].a))) return miss;
 				// The compositions that draw from calls: each reads one call.
 				auto body=at(node(fn).a);
 				uint[] kernels;
@@ -35304,7 +35303,7 @@ final class Bindings{
 					Number s2,c,d; enforce(literalNumber(arena.at(nodes[first.a].data),s2)&&literalNumber(arena.at(nodes[middle.a].data),c)&&literalNumber(arena.at(nodes[last.a].data),d),"missing quadratic weight");
 					auto env="(Binding.Env.cons (a := "~leanType(element)~") (some v) ρ)";
 					auto W="(fun v => "~name(nodes[weighted.a].a)~".eval ξ "~env~")",w="(fun v => "~name(identityBody)~".eval ξ "~env~")";
-					auto hw=sort==Sort.natural?"Recursion.weight_natural":"Recursion.weight_integer";
+					auto hw=sort==Sort.natural?"Recursion.weight_natural":sort==Sort.integer?"Recursion.weight_integer":"(fun x => ⟨x, rfl⟩)";
 					string realLiteral(Rational q){ return "((("~SourceCertificates.q(q)~")) : ℝ)"; }
 					string calc(uint id,Rational q){ return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~SourceCertificates.q(q)~" rfl)"; }
 					auto hW="(fun v => "~quadraticWeightIdentity(nodes[weighted.a].a,sort,s2.re,c.re,d.re,env,false)~")";
@@ -35425,6 +35424,8 @@ final class Bindings{
 							w="(fun (v : ℕ) => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some v))))"; break;
 						case Sort.integer:p0="(0 : ℤ)"; p1="(1 : ℤ)"; p2="(2 : ℤ)"; hw="Recursion.weight_integer"; hp0="Recursion.weight_integer_zero"; hp1="Recursion.weight_integer_one"; hp2="Recursion.weight_integer_two";
 							w="(fun (v : ℤ) => Functions.castQR.apply (Functions.castZQ.apply (some v)))"; break;
+						case Sort.real_:p0="((0 : ℤ) : ℝ)"; p1="((1 : ℤ) : ℝ)"; p2="((2 : ℤ) : ℝ)"; hw="(fun x => ⟨x, rfl⟩)"; hp0="(congrArg some Int.cast_zero)"; hp1="(congrArg some Int.cast_one)";
+							hp2="(congrArg some Int.cast_two)"; w="(fun (v : ℝ) => some v)"; break;
 						default:enforce(false,"missing point of a draw");
 					}
 					auto half=arena.real_(Rational(1)/Rational(2));
