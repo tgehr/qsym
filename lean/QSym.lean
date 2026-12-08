@@ -94,6 +94,7 @@ import QSym.BindingDistributionMass
 import QSym.DistributionRecursion
 import QSym.DistributionRecursiveInspection
 import QSym.DistributionInspectionWorlds
+import QSym.DistributionGuardedInspection
 import QSym.DistributionRankedInspection
 import QSym.DistributionNestedInspection
 import QSym.DistributionWellFoundedInspection
