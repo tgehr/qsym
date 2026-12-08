@@ -65,7 +65,7 @@ private struct AbsorptionState {
 private struct AbsorptionProof {
 	AbsorptionState[] states;
 	AbsorptionSolution solution;
-	bool[] stalled; uint anchor=uint.max;
+	bool[] stalled; uint anchor=uint.max,point=uint.max;
 }
 private struct ClassifiedChecks { uint kernel,guard,sample; bool reversed; }
 private struct ForwardEdgeProof { uint guard,update; }
@@ -16825,10 +16825,15 @@ final class Bindings{
 				AbsorptionRow systemRow;
 				if(row.op==BoundOp.distributionDirac){
 					auto atom=absorptionDatum(row.a,ctx);
-					if(atom==BoundTerm.init) return miss;
+					auto point=atom;
+					if(atom==BoundTerm.init){
+						if(!whole||depends(at(row.a),0)) return miss;
+						point=substituteArgument(at(row.a),bottom(ctx,type(kernel)));
+						uint[] lift; foreach(j;0..this.depth(ctx)) lift~=j+1;
+						if(rename(point,open,lift)!=at(row.a)) return miss;
+					}else if(whole) point=absorptionDatum(row.a,ctx,true);
 					state.atom=row.a;
 					if(whole){
-						auto point=absorptionDatum(row.a,ctx,true);
 						if(anchor==uint.max){ anchor=cast(uint)i; exit=point; }
 						else if(exit!=point) return miss;
 					}
@@ -16876,6 +16881,7 @@ final class Bindings{
 					state.rewardProof=reward.proof;
 				}
 			}
+			uint pointId=whole&&anchor!=uint.max&&absorptionDatum(exit.id,ctx)==BoundTerm.init?exit.id:uint.max;
 			BoundTerm answer;
 			if(whole){
 				if(anchor==uint.max) answer=distribution(ctx,BoundOp.distributionZero,[],pool.view(type(observation)).fields[0]);
@@ -16894,7 +16900,7 @@ final class Bindings{
 				}
 			}else answer=scalar(ctx,arena.real_(solution.values[0]));
 			auto certificate=cast(uint)absorptions.length;
-			absorptions~=AbsorptionProof(states,solution,stalled,anchor);
+			absorptions~=AbsorptionProof(states,solution,stalled,anchor,pointId);
 			return Result(answer.id,emit(BindingRule.distributionAbsorptionMass,observation.id,answer.id,uint.max,uint.max,certificate));
 		}
 		Result finiteBranchingAt(BoundTerm application,uint depth,BoundTerm observer=BoundTerm.init){
@@ -36932,7 +36938,7 @@ final class Bindings{
 				}
 				case BindingRule.distributionAbsorptionMass:{
 					auto table=result.absorptions[p.extra];
-					bool whole=table.stalled.length!=0;
+					bool whole=table.stalled.length!=0,captured=table.point!=uint.max;
 					auto source=whole?n:nodes[n.a];
 					bool weighted=!whole&&source.op==BoundOp.distributionWeight,symbolic=table.solution.hits.length!=0;
 					auto call=weighted?nodes[source.b]:source;
@@ -36976,8 +36982,9 @@ final class Bindings{
 						bounds~=SourceCertificates.q(table.solution.bounds[j]);
 						string shape;
 						if(st.atom!=uint.max){
-							rows~="(.stop "~denote(st.atom)~")";
-							shape="(congrArg Distribution.diracValue "~present(st.atom)~")";
+							rows~="(.stop "~(captured?"()":denote(st.atom))~")";
+							auto value=captured?"(Binding.Expr.eval_rename "~name(table.point)~" Binding.Var.there ξ (ρ.cons (some k)))":present(st.atom);
+							shape="(congrArg Distribution.diracValue "~value~")";
 						}else if(nodes[nodes[st.normal].a].op==BoundOp.distributionZero){
 							rows~=".reject"; shape="rfl";
 						}else{
@@ -37000,7 +37007,7 @@ final class Bindings{
 						certificates~="(Distribution.Atomic.absorption_row_at (src := "~name(fn.id)~") (arg := "~name(actualInput)~") (rhs := "~name(nodes[st.normal].a)~") "~proofName(st.proof)~" ξ ρ k "~denote(st.input)~" "~present(actualInput)~" "~shape~")";
 					}
 					stepPrefix~="noncomputable def "~tag~"Inputs : Fin "~size~" → ("~ity~" : Binding.Ty).denote := "~vector(inputs)~"\n";
-					stepPrefix~="noncomputable def "~tag~"Rows : Fin "~size~" → Distribution.Atomic.AbsorptionRow "~size~" ("~oty~" : Binding.Ty).denote := "~vector(rows)~"\n";
+					stepPrefix~="noncomputable def "~tag~"Rows : Fin "~size~" → Distribution.Atomic.AbsorptionRow "~size~" "~(captured?"Unit":"("~oty~" : Binding.Ty).denote")~" := "~vector(rows)~"\n";
 					if(!symbolic) stepPrefix~="def "~tag~"Values : Fin "~size~" → ℚ := "~vector(values)~"\n";
 					stepPrefix~="def "~tag~"Bounds : Fin "~size~" → ℚ := "~vector(bounds)~"\n";
 					if(whole){
@@ -37015,12 +37022,16 @@ final class Bindings{
 							chosen="(some "~to!string(table.anchor)~")";
 							bool scaled=target.op==BoundOp.distributionScale;
 							auto point=scaled?nodes[target.b]:target;
-							output="(congrArg Distribution.diracValue "~present(point.a)~")";
+							output="(congrArg Distribution.diracValue "~(captured?"(Eq.refl ("~name(point.a)~".eval ξ ρ))":present(point.a))~")";
 							if(scaled) output="(congrArg₂ Distribution.scaleValue "~present(target.a)~" "~output~")";
 						}
 						stepPrefix~="def "~tag~"Stalled : Fin "~size~" → Bool := "~vector(stalled)~"\n";
-						proof="Distribution.Atomic.reduce_absorption_singleton "~name(fn.id)~" "~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~chosen~" "~tag~"Values "~tag~"Bounds "~
-							SourceCertificates.q(table.solution.contraction)~" "~tag~"Stalled rfl "~vector(same)~" (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~output~")";
+						auto law=captured?"value":"singleton";
+						auto point=captured?name(table.point)~" ":"";
+						auto check=captured?"rfl rfl":"rfl "~vector(same);
+						proof="Distribution.Atomic.reduce_absorption_"~law~" "~name(fn.id)~" "~name(call.b)~" "~point~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~
+							(captured?to!string(table.anchor):chosen)~" "~tag~"Values "~tag~"Bounds "~SourceCertificates.q(table.solution.contraction)~" "~tag~"Stalled "~check~
+							" (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~output~")";
 						break;
 					}
 					if(symbolic){

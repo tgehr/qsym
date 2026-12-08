@@ -120,5 +120,117 @@ theorem reduce_absorption_singleton {i o : Binding.Ty}
     simp only [Binding.Expr.eval, atArg, Option.some_bind, atAns]
     exact functionValue_absorption_singleton (fun k => src.eval ξ (ρ.cons (some k))) states rows start
       anchor v w c stalled valid same (source ξ ρ))
+/-- Replace each terminating output with the given value. The graph, its
+weights and the paths on which the flat iteration stalls stay the same. -/
+def AbsorptionRow.fill (r : AbsorptionRow n Unit) (a : α) : AbsorptionRow n α :=
+  match r with
+  | .reject => .reject
+  | .stop _ => .stop a
+  | .fork p q l r => .fork p q l r
+
+private theorem absorption_fill_check (rows : Fin n → AbsorptionRow n Unit)
+    (a : α) (start : Fin n) (v w : Fin n → ℚ) (c : ℚ) (stalled : Fin n → Bool) :
+    absorptionSingletonCheck (fun j => (rows j).fill a) start v w c stalled =
+      absorptionSingletonCheck rows start v w c stalled := by
+  have edge (j l) : ((rows j).fill a).edge l ↔ (rows j).edge l := by cases rows j <;> rfl
+  have positive (j) : ((rows j).fill a).positive ↔ (rows j).positive := by cases rows j <;> rfl
+  have immediate (j) (t : ℚ) : ((rows j).fill a).immediate t = (rows j).immediate t := by cases rows j <;> rfl
+  have next (j) (f) : ((rows j).fill a).next f = (rows j).next f := by cases rows j <;> rfl
+  have steps (j) : ((rows j).fill a).stalledStep stalled = (rows j).stalledStep stalled := by cases rows j <;> rfl
+  apply Bool.eq_iff_iff.mpr
+  simp only [absorptionSingletonCheck, absorptionCovers, absorptionCheck, absorptionCheckFor,
+    Bool.and_eq_true, decide_eq_true_eq, edge, positive, immediate, next, steps]
+
+/-- Each stop demands the same possibly missing value. Both children of a fork
+are evaluated, including edges of weight zero. -/
+def AbsorptionRow.runPoint (r : AbsorptionRow n Unit) (point : Option α) (k : Fin n → Option (D α)) : Option (D α) :=
+  match r with
+  | .reject => some .zero
+  | .stop _ => diracValue point
+  | .fork p q i j => addValue (scaleValue (some (p : ℝ)) (k i)) (scaleValue (some (q : ℝ)) (k j))
+
+private theorem missing_reachable (rows : Fin n → AbsorptionRow n Unit) (start anchor : Fin n)
+    (cover : absorptionCovers rows start = true) (stop : rows anchor = .stop ())
+    (u : ℕ → Fin n → Option (D α)) (step : ∀ d i, u (d+1) i = (rows i).runPoint none (u d)) :
+    ∃ N, ∀ d ≥ N, u d start = none := by
+  have reachable : ∀ j, j = start ∨ ∃ i < j, (rows i).edge j := of_decide_eq_true cover
+  let missing (j : Fin n) := ∃ N, ∀ d ≥ N, u d j = none
+  have back (j : Fin n) : missing j → missing start := by
+    apply (measure (fun k : Fin n => k.val)).wf.induction j
+    intro j ih h
+    rcases reachable j with rfl | ⟨i, lt, edge⟩
+    · exact h
+    · apply ih i lt
+      obtain ⟨N, bad⟩ := h
+      refine ⟨N+1, ?_⟩
+      intro d hd
+      cases d with
+      | zero => omega
+      | succ d =>
+        rw [step]
+        have hj := bad d (by omega)
+        cases hr : rows i with
+        | stop | reject => simp [hr, AbsorptionRow.edge] at edge
+        | fork p q l r =>
+          rcases (show j = l ∨ j = r by simpa [hr, AbsorptionRow.edge] using edge) with rfl | rfl
+          · simp [AbsorptionRow.runPoint, hj, scaleValue, addValue]
+          · cases u d l <;> simp [AbsorptionRow.runPoint, hj, scaleValue, addValue, *]
+  apply back anchor
+  refine ⟨1, ?_⟩
+  intro d hd
+  cases d with
+  | zero => omega
+  | succ d => rw [step, stop]; rfl
+
+def pointAnswer (point : Option α) (q : ℚ) : Option (D α) :=
+  if q = 1 then diracValue point else scaleValue (some (q : ℝ)) (diracValue point)
+
+/-- A captured function, distribution, type or scalar can itself be the
+unique output. A missing terminal makes the root missing at all sufficiently
+deep unfoldings, even if its probability of being sampled is zero. -/
+theorem reduce_absorption_value {i o : Binding.Ty}
+    (src : Binding.Expr (.arrow i (.distribution o) :: Γ) (.arrow i (.distribution o)))
+    (arg : Binding.Expr Γ i) (point : Binding.Expr Γ o) (ans : Binding.Expr Γ (.distribution o))
+    (states : Fin n → i.denote) (rows : Fin n → AbsorptionRow n Unit) (start anchor : Fin n)
+    (v w : Fin n → ℚ) (c : ℚ) (stalled : Fin n → Bool)
+    (valid : absorptionSingletonCheck rows start v w c stalled = true) (stop : rows anchor = .stop ())
+    (atArg : ∀ ξ (ρ : Binding.Env Γ), arg.eval ξ ρ = some (states start))
+    (source : ∀ ξ (ρ : Binding.Env Γ) k j,
+      (src.eval ξ (ρ.cons (some k))).bind (· (states j)) = (rows j).runPoint (point.eval ξ ρ) (fun i => k (states i)))
+    (atAns : ∀ ξ (ρ : Binding.Env Γ), ans.eval ξ ρ = pointAnswer (point.eval ξ ρ) (v start)) :
+    Binding.Reduction (.app (.unary (a := .arrow (.arrow i (.distribution o)) (.arrow i (.distribution o)))
+      (b := .arrow i (.distribution o)) functionValue (.lam src)) arg) ans :=
+  .ofEq (fun ξ ρ => by
+    let f := fun k => src.eval ξ (ρ.cons (some k))
+    simp only [Binding.Expr.eval, atArg, Option.some_bind, atAns]
+    cases h : point.eval ξ ρ with
+    | none =>
+      simp only [absorptionSingletonCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
+      have strict (u : ℕ → i.denote → Option (D o.denote))
+          (step : ∀ d x, u (d+1) x = (f (u d)).bind (· x)) :=
+        missing_reachable rows start anchor valid.1.1.1 stop (fun d j => u d (states j))
+          (fun d j => (step d _).trans (by simpa only [h] using source ξ ρ (u d) j))
+      obtain ⟨N,flat⟩ := strict (Recursion.iterate f) (fun _ _ => rfl)
+      obtain ⟨M,atomic⟩ := strict (iterateKernel (fun k y => (f k).bind (· y))) (fun _ _ => rfl)
+      change (Recursion.settle (fun d => Recursion.iterate f d (states start))).orElse _ = _
+      rw [Recursion.settle_eq_none (fun ⟨v,K,stable⟩ => by
+        exact Option.noConfusion ((stable (max N K) (le_max_right _ _)).symm.trans
+          (flat (max N K) (le_max_left _ _))))]
+      rw [show pointAnswer (none : Option o.denote) (v start) = none by simp [pointAnswer, diracValue, scaleValue]]
+      exact limitValue_missing (atomic M le_rfl)
+    | some a =>
+      have ha : ((rows anchor).fill a).output = some a := by rw [stop]; rfl
+      have eq : pointAnswer (some a) (v start) = singletonAnswer (some a) (v start) := by
+        by_cases hv : v start = 1 <;> simp [pointAnswer, singletonAnswer, hv, diracValue, scaleValue]
+      rw [eq, ← ha]
+      apply functionValue_absorption_singleton f states (fun j => (rows j).fill a) start (some anchor) v w c stalled
+      · exact (absorption_fill_check rows a start v w c stalled).trans valid
+      · intro j
+        change ((rows j).fill a).agreesWith (((rows anchor).fill a).output)
+        rw [ha]
+        cases rows j <;> first | exact rfl | trivial
+      · intro k j
+        rw [show (f k).bind (· (states j)) = _ from source ξ ρ k j, h]
+        cases rows j <;> rfl)
 
 end QSym.Distribution.Atomic

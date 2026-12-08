@@ -31,8 +31,8 @@ private Case[] cases(){
 		return "(μ₀(k:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then zeroD(ℝ) else if n=3 then "~terminal~
 			" else if n=1 then addD(scaleD(1/2,k(0)),scaleD(1/2,k(2))) else "~rest~")(1)";
 	}
-	string closedClass(string start,string p="1/2",string exitWeight="1/2"){
-		return "(μ₀(k:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=3 then δ((7:ℝ)) else if x=0 then "~
+	string closedClass(string start,string p="1/2",string exitWeight="1/2",string output="ℝ",string atom="(7:ℝ)"){
+		return "(μ₀(k:ℝ→Distribution("~output~")).λ(x:ℝ).if x=3 then δ("~atom~") else if x=0 then "~
 			"addD(scaleD("~exitWeight~",k(3)),scaleD(1/2,k(1))) else addD(scaleD("~p~",k(1)),scaleD("~p~",k(2))))("~start~")";
 	}
 	string scaledSteps(string rate,string k="k",string seed="δ((3:ℝ))"){
@@ -6485,6 +6485,13 @@ private Case[] cases(){
 	Case("ObservedWalkMass","massD("~observedWalk(true)~")","ℝ","1/3"),
 	Case("ObservedWalkUpper","massD(weightD(λ(x:ℝ).[x=3],"~observedWalk(true)~"))","ℝ","1/6"),
 	Case("ObservedWalkProbe","λ(t:ℝ→ℝ).massD(weightD(t,"~observedWalk(true)~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(3)·(1/6)+t(4)·(1/6)"),
+	Case("CapturedExitFunction","λ(c:ℝ)."~closedClass("0","1/2","1/2","ℝ→ℝ","λ(y:ℝ).c+y"),"ℝ→Distribution(ℝ→ℝ)","λ(c:ℝ). Λ(x:ℝ→ℝ). 1/2·δ(λ(y:ℝ). c+y)[x]"),
+	Case("CapturedExitDistribution",closedClass("0","1/2","1/2","Distribution(ℝ)","δ((3:ℝ))"),"Distribution(Distribution(ℝ))","Λ(x:Distribution(ℝ)). 1/2·δ(δ((3:ℝ)))[x]"),
+	Case("CapturedExitSet","λ(c:ℝ)."~closedClass("0","1/2","1/2","Set(ℝ)","{y:ℝ|y<c}"),"ℝ→Distribution(Set(ℝ))","λ(c:ℝ). Λ(x:Set(ℝ)). 1/2·δ({y:ℝ | y<c})[x]"),
+	Case("CapturedExitType",closedClass("0","1/2","1/2","Type","Distribution(ℝ)"),"Distribution(Type)","Λ(x:Type). 1/2·δ(Distribution(ℝ))[x]"),
+	Case("CapturedExitPartial","λ(c:ℝ)."~closedClass("0","1/2","1/2","ℝ","1/c"),"ℝ→Distribution(ℝ)","λ(c:ℝ). Λ(x:ℝ). 1/2·δ(c⁻¹)[x]"),
+	Case("CapturedExitZeroWeight","λ(c:ℝ)."~closedClass("0","1/2","0","ℝ","1/c"),"ℝ→Distribution(ℝ)","λ(c:ℝ). Λ(x:ℝ). 0·δ(c⁻¹)[x]"),
+	Case("CapturedExitSure","λ(c:ℝ)."~finiteWalk("1/2","1/2","1","3","ℝ","c","c"),"ℝ→Distribution(ℝ)","λ(c:ℝ). δ(c)"),
 	Case("AbsorbedPoint",closedClass("0"),"Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(7)[x]"),
 	Case("AbsorbedEmpty",closedClass("1"),"Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("AbsorbedZeroVisited",closedClass("0","1/2","0"),"Distribution(ℝ)","Λ(x:ℝ). 0·δ(7)[x]"),
@@ -8631,6 +8638,7 @@ private void run(string directory){
 			enforce(certificate.indexOf(".reject")>=0,c.name);
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
 		}
+		if(c.name.indexOf("CapturedExit")==0) enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_value")>=0,c.name);
 		if(c.name.indexOf("Absorbed")==0)
 			enforce((certificate.indexOf("Distribution.Atomic.reduce_absorption_singleton")>=0)==(c.name!="AbsorbedTwoExits"&&c.name!="AbsorbedAcyclic"),c.name);
 		if(c.name.indexOf("ClosedClass")==0) enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
