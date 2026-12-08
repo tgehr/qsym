@@ -35062,6 +35062,43 @@ final class Bindings{
 		foreach_reverse(i;0..result.proofs.length){
 			if(!usedSteps[i]) continue;
 			auto p=result.proofs[i],n=nodes[p.from]; string proof,stepPrefix;
+			string substitution(uint body,uint target,string sigma){
+				// Name checked substitution equalities at subtree boundaries.
+				// Each parent uses the child theorems without re-running subst
+				// over their terms. Repeated DAG nodes share a single equality.
+				string[uint] cached;
+				string chunk(uint source,uint target,string sigma){
+					if(auto prev=source in cached) return *prev;
+					auto before=nodes[source],after=nodes[target];
+					auto rule="rfl";
+					enum chunkSize=32;
+					if(treeSizes[source]>chunkSize){
+						auto lifted=sigma;
+						if(before.op==BoundOp.lambda||before.op==BoundOp.set||before.op==BoundOp.fixed)
+							lifted="(Binding.Substitution.lift (a := "~leanType(types[contexts[nodes[before.a].context].type])~") "~sigma~")";
+						auto left=chunk(before.a,after.a,lifted);
+						enum ns="Binding.Substitutes.";
+						switch(before.op){
+							case BoundOp.fixed:
+								auto ty=leanType(types[before.type]);
+								rule=ns~"unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue ("~ns~"lam "~left~")";
+								break;
+							case BoundOp.lambda:rule=ns~"lam "~left; break;
+							case BoundOp.set:rule=ns~"set "~left; break;
+							case BoundOp.apply:rule=ns~"app "~left; break;
+							case BoundOp.sequence:rule=ns~"seq "~left; break;
+							case BoundOp.conditional:rule=ns~"conditional "~left; break;
+							default:rule=ns~primitiveCongruence(before)~" "~left; break;
+						}
+						if(before.b!=uint.max) rule~=" "~chunk(before.b,after.b,sigma);
+						if(before.c!=uint.max) rule~=" "~chunk(before.c,after.c,sigma);
+					}
+					auto id="subst"~to!string(i)~"_"~to!string(source);
+					stepPrefix~="private theorem "~id~dimDecl~" (γ : Binding.Globals) : Binding.Substitutes "~sigma~" "~name(source)~" "~name(target)~" := "~rule~"\n";
+					return cached[source]="("~id~dimArg~" γ)";
+				}
+				return chunk(body,target,sigma);
+			}
 			string sumZeroProof(){ auto sort=elementSort(types[n.type]); return sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":sort==Sort.real_?"AffineRecurrence.zeroR":sort==Sort.complex?"AffineRecurrence.zeroC":"rfl"; }
 			string sumRawZero(){ return "(n"~to!string(arena.number(Number(0),elementSort(types[n.type])).id)~".eval ξ)"; }
 			string[uint] scaleProofs;
@@ -35844,41 +35881,7 @@ final class Bindings{
 						proof=".beta "~name(body)~" "~name(n.b);
 						break;
 					}
-					// Name checked substitution equalities at subtree boundaries.
-					// Each parent uses the child theorems without re-running subst
-					// over their terms. Repeated DAG nodes share a single equality.
-					string[uint] cached;
-					string chunk(uint source,uint target,string sigma){
-						if(auto prev=source in cached) return *prev;
-						auto before=nodes[source],after=nodes[target];
-						auto rule="rfl";
-						enum chunkSize=32;
-						if(treeSizes[source]>chunkSize){
-							auto lifted=sigma;
-							if(before.op==BoundOp.lambda||before.op==BoundOp.set||before.op==BoundOp.fixed)
-								lifted="(Binding.Substitution.lift (a := "~leanType(types[contexts[nodes[before.a].context].type])~") "~sigma~")";
-							auto left=chunk(before.a,after.a,lifted);
-							enum ns="Binding.Substitutes.";
-							switch(before.op){
-								case BoundOp.fixed:
-									auto ty=leanType(types[before.type]);
-									rule=ns~"unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue ("~ns~"lam "~left~")";
-									break;
-								case BoundOp.lambda:rule=ns~"lam "~left; break;
-								case BoundOp.set:rule=ns~"set "~left; break;
-								case BoundOp.apply:rule=ns~"app "~left; break;
-								case BoundOp.sequence:rule=ns~"seq "~left; break;
-								case BoundOp.conditional:rule=ns~"conditional "~left; break;
-								default:rule=ns~primitiveCongruence(before)~" "~left; break;
-							}
-							if(before.b!=uint.max) rule~=" "~chunk(before.b,after.b,sigma);
-							if(before.c!=uint.max) rule~=" "~chunk(before.c,after.c,sigma);
-						}
-						auto id="subst"~to!string(i)~"_"~to!string(source);
-						stepPrefix~="private theorem "~id~dimDecl~" (γ : Binding.Globals) : Binding.Substitutes "~sigma~" "~name(source)~" "~name(target)~" := "~rule~"\n";
-						return cached[source]="("~id~dimArg~" γ)";
-					}
-					auto checked=chunk(body,nodes[p.to].b,"(Binding.Substitution.single "~name(n.b)~")");
+					auto checked=substitution(body,nodes[p.to].b,"(Binding.Substitution.single "~name(n.b)~")");
 					proof="Binding.Substitutes.beta "~name(body)~" "~name(n.b)~" "~checked;
 					break;
 				}
@@ -36052,9 +36055,15 @@ final class Bindings{
 				case BindingRule.appScalarUndefined:
 					proof=".appScalarUndefined "~name(n.a)~" n"~to!string(nodes[n.b].data)~" QSym.BindingScalar"~to!string(p.extra)~".DomainCertificate.domain_correct"; break;
 				case BindingRule.definedFixed:proof=".ofEq (fun ξ ρ => congrArg Binding.definedValue (fixed"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
-				case BindingRule.fixedApp:
-					proof=".ofEq (fun ξ ρ => Binding.Expr.eval_unroll_app "~name(n.a)~" "~name(nodes[nodes[n.a].a].a)~" "~name(n.b)~
+				case BindingRule.fixedApp:{
+					auto body=nodes[nodes[n.a].a].a;
+					auto large=treeSizes[body]>directBetaLimit;
+					string check;
+					if(large) check=" "~substitution(body,nodes[p.to].b,"(Binding.Substitution.unroll "~name(n.b)~" "~name(n.a)~")");
+					auto law=large?"Binding.Substitutes.unroll":"Binding.Expr.eval_unroll_app";
+					proof=".ofEq (fun ξ ρ => "~law~" "~name(n.a)~" "~name(body)~" "~name(n.b)~check~
 						" ξ ρ (fixed"~to!string(n.a)~dimArg~" γ ξ ρ) (unroll"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
+				}
 				case BindingRule.distributionForwardAt,BindingRule.distributionForwardCycle:{
 					auto fn=at(nodes[nodes[n.a].a].a); ReturningCall row; enforce(returningCall(fn,row));
 					auto side=row.onTrue?"true ":"false ",test=name(forwardTransition(fn,row.test).id),step=name(forwardTransition(fn,row.input).id);

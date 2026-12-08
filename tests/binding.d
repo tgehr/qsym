@@ -49,6 +49,20 @@ private Artifact[] run(){
 	check("SharedUnderLambda",b.apply(b.lambda(b.lambda(openBody)),two));
 	enforce(artifacts[$-1].code.indexOf("Binding.Substitutes.lam")>=0,
 		"large substitutions under a binder should share checked subterms");
+	// A captured function keeps the large base case open while a nested
+	// recursive call exercises simultaneous substitution of self and argument.
+	auto recursiveContext=b.push(b.push(sf,fty),nat);
+	auto argument=b.variable(recursiveContext,0),recursive=b.variable(recursiveContext,1);
+	auto captured=b.variable(recursiveContext,2),baseCase=argument;
+	foreach(i;0..68) baseCase=b.apply(captured,baseCase);
+	auto zero=b.scalar(recursiveContext,a.natural_(0));
+	auto branch=b.conditional(b.equal(argument,zero),baseCase,b.apply(recursive,b.apply(recursive,argument)));
+	auto applied=b.apply(b.fixed(b.lambda(branch)),b.scalar(sf,a.natural_(0)));
+	auto unrolled=b.normalize(applied,4096,true);
+	auto code=b.exportLean(unrolled);
+	enforce(!unrolled.exhausted&&code.indexOf("Binding.Substitutes.unroll ")>=0&&
+		code.indexOf("Binding.Expr.eval_unused_recursion ")>=0,"missing checked recursion unfolding");
+	artifacts~=Artifact("CapturedRecursion",code);
 	check("HigherOrder",b.apply(b.apply(apply,identity),two),a.natural_(2));
 	auto self=b.lambda(b.variable(sf,0));
 	check("FunctionArgument",b.apply(b.apply(self,identity),one),a.natural_(1));
