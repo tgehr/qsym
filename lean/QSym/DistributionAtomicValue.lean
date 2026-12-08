@@ -263,6 +263,10 @@ theorem realizeChain_singleton (a : α) {w : ℝ} (hw : 0 ≤ w) (s : ℕ → Mo
       some (if w = 1 then .dirac a else .scale w (.dirac a)) :=
   realizeChain_of_some (realize_simple (point_presents hw a) (.point _ _)) s
 
+/-- A limit with no weight and no visits realizes the zero presentation. -/
+theorem realizeChain_zero (s : ℕ → Model α) : realizeChain (⊥ : Model α) s = some .zero :=
+  realizeChain_of_some (realize_simple ⟨Represents.zero, visited_zero⟩ .zero) s
+
 /-- A certificate for all visits to the same source point. The outcome can
 be undefined, in which case constructing its seed also fails. -/
 def PointSeed (s : Option (D α)) (w : ℚ) (p : Option α) : Prop :=
