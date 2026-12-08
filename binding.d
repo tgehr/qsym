@@ -32833,6 +32833,15 @@ final class Bindings{
 				" = some (fun x => (pick"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => rfl))\n"~
 				"theorem pickBelow"~id~args~" : ∀ x, (pick"~id~dimArg~" γ ξ ρ).Below x := fun x => "~pickBelow(body,1,0,[],[],0)~"\n";
 		}
+		// Definitions of a reified recursion and its fixed-point equation
+		// are optional: many retained terms only carry the recursive value.
+		struct RecursionPart{ uint node; bool equation; size_t begin,end; }
+		RecursionPart[] recursionParts;
+		void appendRecursionPart(uint node,bool equation,string declaration){
+			auto begin=code.length-reifiedAt;
+			code~=declaration;
+			recursionParts~=RecursionPart(node,equation,begin,code.length-reifiedAt);
+		}
 		auto unrolled=new bool[nodes.length],firstStep=new bool[nodes.length],rankedStep=new bool[nodes.length],returnAt=new bool[nodes.length];
 		auto drawStep=new bool[nodes.length];
 		foreach(p;result.proofs){
@@ -32936,7 +32945,7 @@ final class Bindings{
 			}
 			auto id=to!string(i),args=dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(n.context)~")";
 			auto alignment="congrArg some (funext (fun x => "~programProof(nodes[n.a].a)~"))",h="(fun g => "~alignment~")";
-			code~="noncomputable def rec"~id~args~" : Recursion.Program "~a~" "~b~" "~b~" := "~program(nodes[n.a].a)~"\n";
+			appendRecursionPart(cast(uint)i,false,"noncomputable def rec"~id~args~" : Recursion.Program "~a~" "~b~" "~b~" := "~program(nodes[n.a].a)~"\n");
 			if(unrolled[i]||firstStep[i]||rankedStep[i]||kernel){
 				code~="theorem body"~id~args~" (g : "~a~" → Option "~b~") : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
 					" = some (fun x => (rec"~id~dimArg~" γ ξ ρ).eval g x) := "~alignment~"\n";
@@ -32959,7 +32968,7 @@ final class Bindings{
 					" (fun _ => rfl)).trans (congrArg some (funext (fun x => "~solution~")))\n";
 				continue;
 			}
-			code~="theorem fixed"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = some (FixedPoint.value (rec"~id~dimArg~" γ ξ ρ).functional) := Recursion.fixed_program (rec"~id~dimArg~" γ ξ ρ) _ "~h~"\n";
+			appendRecursionPart(cast(uint)i,true,"theorem fixed"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = some (FixedPoint.value (rec"~id~dimArg~" γ ξ ρ).functional) := Recursion.fixed_program (rec"~id~dimArg~" γ ξ ρ) _ "~h~"\n");
 			if(unrolled[i]) code~="theorem unroll"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = (Binding.Expr.app (.lam "~name(n.a)~") "~name(cast(uint)i)~").eval ξ ρ := Recursion.program_unfold (rec"~id~dimArg~" γ ξ ρ) _ "~h~"\n";
 			if(firstStep[i]){
 				string witness,lemma="Recursion.fixed_unit_first";
@@ -39518,6 +39527,26 @@ final class Bindings{
 			}
 		}
 		auto tail=code[reifiedAt..$]; code=code[0..reifiedAt];
+		if(recursionParts.length){
+			auto usedPrograms=new bool[nodes.length],usedEquations=new bool[nodes.length];
+			void recursionReferences(string body){
+				references(body,"rec",(id,suffix){ if(id<nodes.length) usedPrograms[id]=true; });
+				references(body,"fixed",(id,suffix){ if(id<nodes.length) usedEquations[id]=true; });
+			}
+			size_t begin;
+			foreach(part;recursionParts){
+				recursionReferences(tail[begin..part.begin]); begin=part.end;
+			}
+			recursionReferences(tail[begin..$]);
+			// A fixed-point equation may depend on the earlier program.
+			foreach_reverse(part;recursionParts) if(part.equation?usedEquations[part.node]:usedPrograms[part.node])
+				recursionReferences(tail[part.begin..part.end]);
+			string kept; begin=0;
+			foreach(part;recursionParts) if(!(part.equation?usedEquations[part.node]:usedPrograms[part.node])){
+				kept~=tail[begin..part.begin]; begin=part.end;
+			}
+			if(begin) tail=kept~tail[begin..$];
+		}
 		auto required=new bool[nodes.length];
 		references(tail,"(t",(id,suffix){ if(id<used.length && used[id]) required[id]=true; });
 		foreach_reverse(i,n;nodes) if(required[i]){

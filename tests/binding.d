@@ -57,7 +57,11 @@ private Artifact[] run(){
 	foreach(i;0..68) baseCase=b.apply(captured,baseCase);
 	auto zero=b.scalar(recursiveContext,a.natural_(0));
 	auto branch=b.conditional(b.equal(argument,zero),baseCase,b.apply(recursive,b.apply(recursive,argument)));
-	auto applied=b.apply(b.fixed(b.lambda(branch)),b.scalar(sf,a.natural_(0)));
+	auto recursiveFunction=b.fixed(b.lambda(branch));
+	auto residual=b.exportLean(b.normalize(recursiveFunction,0));
+	enforce(residual.indexOf("theorem fixed")<0 && residual.indexOf("noncomputable def rec")<0,
+		"a residual function requires no proof of its fixed-point equation");
+	auto applied=b.apply(recursiveFunction,b.scalar(sf,a.natural_(0)));
 	auto unrolled=b.normalize(applied,4096,true);
 	auto code=b.exportLean(unrolled);
 	enforce(!unrolled.exhausted&&code.indexOf("Binding.Substitutes.unroll ")>=0&&
