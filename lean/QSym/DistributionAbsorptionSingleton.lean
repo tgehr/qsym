@@ -136,18 +136,28 @@ def AbsorptionRow.fill (r : AbsorptionRow n Unit) (a : α) : AbsorptionRow n α 
   | .stop _ => .stop a
   | .fork p q l r => .fork p q l r
 
+theorem absorptionCovers_fill (rows : Fin n → AbsorptionRow n Unit) (values : Fin n → α) (start : Fin n) :
+    absorptionCovers (fun j => (rows j).fill (values j)) start = absorptionCovers rows start := by
+  have edge (j l) : ((rows j).fill (values j)).edge l ↔ (rows j).edge l := by cases rows j <;> rfl
+  apply Bool.eq_iff_iff.mpr
+  simp only [absorptionCovers, decide_eq_true_eq, edge]
+
+theorem absorptionCheckFor_fill (rows : Fin n → AbsorptionRow n Unit) (values : Fin n → α)
+    (reward v w : Fin n → ℚ) (c : ℚ) :
+    absorptionCheckFor (fun j => (rows j).fill (values j)) reward v w c = absorptionCheckFor rows reward v w c := by
+  have positive (j) : ((rows j).fill (values j)).positive ↔ (rows j).positive := by cases rows j <;> rfl
+  have immediate (j t) : ((rows j).fill (values j)).immediate t = (rows j).immediate t := by cases rows j <;> rfl
+  have next (j f) : ((rows j).fill (values j)).next f = (rows j).next f := by cases rows j <;> rfl
+  apply Bool.eq_iff_iff.mpr
+  simp only [absorptionCheckFor, decide_eq_true_eq, positive, immediate, next]
+
 private theorem absorption_fill_check (rows : Fin n → AbsorptionRow n Unit)
     (a : α) (start : Fin n) (v w : Fin n → ℚ) (c : ℚ) (stalled : Fin n → Bool) :
     absorptionSingletonCheck (fun j => (rows j).fill a) start v w c stalled =
       absorptionSingletonCheck rows start v w c stalled := by
-  have edge (j l) : ((rows j).fill a).edge l ↔ (rows j).edge l := by cases rows j <;> rfl
-  have positive (j) : ((rows j).fill a).positive ↔ (rows j).positive := by cases rows j <;> rfl
-  have immediate (j) (t : ℚ) : ((rows j).fill a).immediate t = (rows j).immediate t := by cases rows j <;> rfl
-  have next (j) (f) : ((rows j).fill a).next f = (rows j).next f := by cases rows j <;> rfl
   have steps (j) : ((rows j).fill a).stalledStep stalled = (rows j).stalledStep stalled := by cases rows j <;> rfl
-  apply Bool.eq_iff_iff.mpr
-  simp only [absorptionSingletonCheck, absorptionCovers, absorptionCheck, absorptionCheckFor,
-    Bool.and_eq_true, decide_eq_true_eq, edge, positive, immediate, next, steps]
+  simp only [absorptionSingletonCheck, absorptionCheck, absorptionCovers_fill rows (fun _ => a),
+    absorptionCheckFor_fill rows (fun _ => a), steps]
 
 /-- Each stop demands the same possibly missing value. Both children of a fork
 are evaluated, including edges of weight zero. -/
@@ -160,7 +170,8 @@ def AbsorptionRow.runPoint (r : AbsorptionRow n Unit) (point : Option α) (k : F
 
 private theorem missing_reachable (rows : Fin n → AbsorptionRow n Unit) (start anchor : Fin n)
     (cover : absorptionCovers rows start = true) (stop : rows anchor = .stop ())
-    (u : ℕ → Fin n → Option (D α)) (step : ∀ d i, u (d+1) i = (rows i).runPoint none (u d)) :
+    (points : Fin n → Option α) (absent : points anchor = none)
+    (u : ℕ → Fin n → Option (D α)) (step : ∀ d i, u (d+1) i = (rows i).runPoint (points i) (u d)) :
     ∃ N, ∀ d ≥ N, u d start = none := by
   have reachable : ∀ j, j = start ∨ ∃ i < j, (rows i).edge j := of_decide_eq_true cover
   let missing (j : Fin n) := ∃ N, ∀ d ≥ N, u d j = none
@@ -192,7 +203,25 @@ private theorem missing_reachable (rows : Fin n → AbsorptionRow n Unit) (start
   intro d hd
   cases d with
   | zero => omega
-  | succ d => rw [step, stop]; rfl
+  | succ d => rw [step, stop, absent]; rfl
+
+/-- A single missing exit reached along strict transitions makes the result
+missing, including when one of those transitions has zero coefficient. -/
+theorem functionValue_missing_output {ι α : Type} (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n Unit) (start anchor : Fin n)
+    (cover : absorptionCovers rows start = true) (stop : rows anchor = .stop ())
+    (points : Fin n → Option α) (absent : points anchor = none)
+    (source : ∀ k j, (f k).bind (· (states j)) = (rows j).runPoint (points j) (fun i => k (states i))) :
+    (functionValue (some f)).bind (· (states start)) = none := by
+  have strict (u : ℕ → ι → Option (D α)) (step : ∀ d x, u (d+1) x = (f (u d)).bind (· x)) :=
+    missing_reachable rows start anchor cover stop points absent (fun d j => u d (states j))
+      (fun d j => (step d _).trans (source (u d) j))
+  obtain ⟨N,flat⟩ := strict (Recursion.iterate f) (fun _ _ => rfl)
+  obtain ⟨M,atomic⟩ := strict (iterateKernel (fun k y => (f k).bind (· y))) (fun _ _ => rfl)
+  change (Recursion.settle (fun d => Recursion.iterate f d (states start))).orElse _ = _
+  rw [Recursion.settle_eq_none (fun ⟨v,K,stable⟩ =>
+    Option.noConfusion ((stable (max N K) (le_max_right _ _)).symm.trans (flat (max N K) (le_max_left _ _))))]
+  exact limitValue_missing (atomic M le_rfl)
 
 def pointAnswer (point : Option α) (q : ℚ) : Option (D α) :=
   if q = 1 then diracValue point else scaleValue (some (q : ℝ)) (diracValue point)
@@ -218,18 +247,9 @@ theorem reduce_absorption_value {i o : Binding.Ty}
     cases h : point.eval ξ ρ with
     | none =>
       simp only [absorptionSingletonCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
-      have strict (u : ℕ → i.denote → Option (D o.denote))
-          (step : ∀ d x, u (d+1) x = (f (u d)).bind (· x)) :=
-        missing_reachable rows start anchor valid.1.1.1 stop (fun d j => u d (states j))
-          (fun d j => (step d _).trans (by simpa only [h] using source ξ ρ (u d) j))
-      obtain ⟨N,flat⟩ := strict (Recursion.iterate f) (fun _ _ => rfl)
-      obtain ⟨M,atomic⟩ := strict (iterateKernel (fun k y => (f k).bind (· y))) (fun _ _ => rfl)
-      change (Recursion.settle (fun d => Recursion.iterate f d (states start))).orElse _ = _
-      rw [Recursion.settle_eq_none (fun ⟨v,K,stable⟩ => by
-        exact Option.noConfusion ((stable (max N K) (le_max_right _ _)).symm.trans
-          (flat (max N K) (le_max_left _ _))))]
       rw [show pointAnswer (none : Option o.denote) (v start) = none by simp [pointAnswer, diracValue, scaleValue]]
-      exact limitValue_missing (atomic M le_rfl)
+      exact functionValue_missing_output f states rows start anchor valid.1.1.1 stop (fun _ => none) rfl
+        (fun k j => by simpa only [h] using source ξ ρ k j)
     | some a =>
       have ha : ((rows anchor).fill a).output = some a := by rw [stop]; rfl
       have eq : pointAnswer (some a) (v start) = singletonAnswer (some a) (v start) := by

@@ -16810,7 +16810,7 @@ final class Bindings{
 			}
 			AbsorptionState[] states;
 			AbsorptionRow[] rows;
-			uint anchor=uint.max;
+			uint anchor=uint.max,pointId=uint.max;
 			BoundTerm exit;
 			bool symbolic;
 			Table!(uint,uint) indices;
@@ -16840,19 +16840,19 @@ final class Bindings{
 					auto atom=absorptionDatum(row.a,ctx);
 					auto point=atom;
 					if(atom==BoundTerm.init){
-						if(!whole||depends(at(row.a),0)) return miss;
+						if(depends(at(row.a),0)) return miss;
 						point=substituteArgument(at(row.a),bottom(ctx,type(kernel)));
 						uint[] lift; foreach(j;0..this.depth(ctx)) lift~=j+1;
 						if(rename(point,open,lift)!=at(row.a)) return miss;
+						pointId=point.id;
+						if(!whole) symbolic=true;
 					}else if(whole) point=absorptionDatum(row.a,ctx,true);
 					state.atom=row.a;
-					if(whole){
-						if(anchor==uint.max){ anchor=cast(uint)i; exit=point; }
-						else if(exit!=point) return miss;
-					}
+					if(anchor==uint.max){ anchor=cast(uint)i; exit=point; }
+					else if(whole&&exit!=point) return miss;
+					state.rewardArg=point.id;
 					systemRow.emission=Rational(1);
 					if(weighted){
-						state.rewardArg=atom.id;
 						state.rewardTrial=apply(at(source.a),at(state.rewardArg)).id;
 						state.rewardValue=tryForward(at(state.rewardTrial));
 						Rational reward;
@@ -16889,7 +16889,13 @@ final class Bindings{
 				if(!stalled[0]) return miss;
 			}
 			AbsorptionSolution solution;
-			if(symbolic) foreach(i,ref row;rows) row.emission=states[i].atom==uint.max?Rational(0):Rational(1);
+			if(symbolic){
+				foreach(i,ref state;states){
+					rows[i].emission=state.atom==uint.max?Rational(0):Rational(1);
+					if(!weighted&&state.atom!=uint.max)
+						state.rewardTrial=sequence(at(state.rewardArg),scalar(ctx,arena.real_(1))).id;
+				}
+			}
 			if(!solveAbsorption(rows,solution,symbolic)) return miss;
 			foreach(ref state;states){
 				auto checked=checkForward(at(state.trial),at(state.normal),depth);
@@ -16901,7 +16907,6 @@ final class Bindings{
 					state.rewardProof=reward.proof;
 				}
 			}
-			uint pointId=whole&&anchor!=uint.max&&absorptionDatum(exit.id,ctx)==BoundTerm.init?exit.id:uint.max;
 			BoundTerm answer;
 			if(whole){
 				if(anchor==uint.max) answer=distribution(ctx,BoundOp.distributionZero,[],pool.view(type(observation)).fields[0]);
@@ -37063,15 +37068,16 @@ final class Bindings{
 						foreach_reverse(part;parts) more="(Fin.cases "~part~" "~more~")";
 						return more;
 					}
-					string[] inputs,rows,values,bounds,certificates,rewards,rewardProofs;
+					string[] inputs,rows,values,bounds,certificates,rewards,rewardProofs,points;
 					foreach(j,st;table.states){
 						inputs~=denote(st.input);
 						values~=SourceCertificates.q(table.solution.values[j]);
 						bounds~=SourceCertificates.q(table.solution.bounds[j]);
 						string shape;
+						if(captured&&!whole) points~=st.atom==uint.max?"(.constant none)":name(st.rewardArg);
 						if(st.atom!=uint.max){
 							rows~="(.stop "~(captured?"()":denote(st.atom))~")";
-							auto value=captured?"(Binding.Expr.eval_rename "~name(table.point)~" Binding.Var.there ξ (ρ.cons (some k)))":present(st.atom);
+							auto value=captured?"(Binding.Expr.eval_rename "~name(whole?table.point:st.rewardArg)~" Binding.Var.there ξ (ρ.cons (some k)))":present(st.atom);
 							shape="(congrArg Distribution.diracValue "~value~")";
 						}else if(nodes[nodes[st.normal].a].op==BoundOp.distributionZero){
 							rows~=".reject"; shape="rfl";
@@ -37131,7 +37137,7 @@ final class Bindings{
 					}
 					if(symbolic){
 						string[] columns;
-						auto ctx=context(at(p.to)),test=name(nodes[source.a].a);
+						auto ctx=context(at(p.to)),test=weighted?name(nodes[source.a].a):"";
 						auto zero=scalar(ctx,arena.real_(0));
 						string folded="(Numeric.calculate_real_zero ξ n"~to!string(node(zero).data)~" rfl)";
 						foreach(j,st;table.states){
@@ -37144,12 +37150,22 @@ final class Bindings{
 						}
 						foreach_reverse(j,st;table.states) if(st.atom!=uint.max){
 							auto coefficient=scalar(ctx,arena.real_(table.solution.hits[j][0]));
-							auto leaf="(Distribution.Atomic.absorption_reward_at (test := "~test~") (arg := "~name(st.rewardArg)~") (.refl "~name(st.rewardTrial)~") ξ ρ "~denote(st.atom)~" "~present(st.rewardArg)~" rfl).symm";
+							string leaf;
+							if(captured){
+								leaf=weighted?"(Eq.refl ("~name(st.rewardTrial)~".eval ξ ρ))":
+									"(Distribution.Atomic.terminal_mass_at "~name(st.rewardArg)~" "~name(nodes[st.rewardTrial].b)~" ξ ρ (Numeric.calculate_real_one ξ n"~to!string(nodes[nodes[st.rewardTrial].b].data)~" rfl))";
+							}else leaf="(Distribution.Atomic.absorption_reward_at (test := "~test~") (arg := "~name(st.rewardArg)~") (.refl "~name(st.rewardTrial)~") ξ ρ "~denote(st.atom)~" "~present(st.rewardArg)~" rfl).symm";
 							folded="(congrArg₂ Value.add (congrArg₂ Value.mul "~present(coefficient.id)~" "~leaf~") "~folded~")";
 						}
 						stepPrefix~="def "~tag~"Columns : Fin "~size~" → Fin "~size~" → ℚ := "~vector(columns)~"\n";
-						proof="Distribution.Atomic.reduce_absorption_probe "~name(fn.id)~" "~test~" "~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~tag~"Columns "~tag~"Bounds "~
-							SourceCertificates.q(table.solution.contraction)~" rfl (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~folded~")";
+						string pointArgs,stop,law="probe";
+						if(captured){
+							law=weighted?"points_probe":"points_mass"; stop="rfl ";
+							stepPrefix~="noncomputable def "~tag~"Points"~dimDecl~" (γ : Binding.Globals) : Fin "~size~" → Binding.Expr "~ctxName(n.context)~" "~oty~" := "~vector(points)~"\n";
+							pointArgs=to!string(table.anchor)~" ("~tag~"Points"~dimArg~" γ) ";
+						}
+						proof="Distribution.Atomic.reduce_absorption_"~law~" "~name(fn.id)~" "~(weighted?test~" ":"")~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~pointArgs~tag~"Columns "~tag~"Bounds "~
+							SourceCertificates.q(table.solution.contraction)~" rfl "~stop~"(fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~folded~")";
 						break;
 					}
 					if(weighted) stepPrefix~="def "~tag~"Rewards : Fin "~size~" → ℚ := "~vector(rewards)~"\n";

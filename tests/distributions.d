@@ -6496,6 +6496,12 @@ private Case[] cases(){
 	Case("ObservedWalkMass","massD("~observedWalk(true)~")","ℝ","1/3"),
 	Case("ObservedWalkUpper","massD(weightD(λ(x:ℝ).[x=3],"~observedWalk(true)~"))","ℝ","1/6"),
 	Case("ObservedWalkProbe","λ(t:ℝ→ℝ).massD(weightD(t,"~observedWalk(true)~"))","(ℝ→ℝ)→ℝ","λ(t:ℝ→ℝ). t(3)·(1/6)+t(4)·(1/6)"),
+	Case("ObservedExitFunctions","λ(t:(ℝ→ℝ)→ℝ).massD(weightD(t,"~finiteWalk("1/2","1/2","1","3","ℝ→ℝ","λ(i:ℝ).i+1","λ(i:ℝ).i+5")~"))","((ℝ→ℝ)→ℝ)→ℝ","λ(t:(ℝ→ℝ)→ℝ). t(λ(i:ℝ). i+1)·(2/3)+t(λ(i:ℝ). i+5)·(1/3)"),
+	Case("ObservedExitApply","massD(weightD(λ(g:ℝ→ℝ).g(3),"~finiteWalk("1/2","1/2","1","3","ℝ→ℝ","λ(i:ℝ).i+1","λ(i:ℝ).i+5")~"))","ℝ","16/3"),
+	Case("ObservedExitPartial","λ(c:ℝ).massD("~finiteWalk("1/2","1/2","1","3","ℝ","1/c","1/(c-1)")~")","ℝ→ℝ","λ(c:ℝ). (guard(c≠0,(1:ℝ)))·(2/3)+(guard(c≠1,(1:ℝ)))·(1/3)"),
+	Case("ObservedExitZeroWeight","λ(c:ℝ).massD("~finiteWalk("1/2","0","1","3","ℝ","1/c","(3:ℝ)")~")","ℝ→ℝ","λ(c:ℝ). 0·(guard(c≠0,(1:ℝ)))+1/4"),
+	Case("ObservedExitTypes","λ(t:Type→ℝ).massD(weightD(t,"~finiteWalk("1/2","1/2","1","3","Type","Distribution(ℝ)","ℕ")~"))","(Type→ℝ)→ℝ","λ(t:Type→ℝ). t(Distribution(ℝ))·(2/3)+t(ℕ)·(1/3)"),
+	Case("ObservedExitMixed","λ(c:ℝ).massD(weightD(λ(x:ℝ).x,"~finiteWalk("1/2","1/2","1","3","ℝ","(0:ℝ)","1/c")~"))","ℝ→ℝ","λ(c:{c:ℝ | c≠0}). c⁻¹·(1/3)"),
 	Case("CapturedExitFunction","λ(c:ℝ)."~closedClass("0","1/2","1/2","ℝ→ℝ","λ(y:ℝ).c+y"),"ℝ→Distribution(ℝ→ℝ)","λ(c:ℝ). Λ(x:ℝ→ℝ). 1/2·δ(λ(y:ℝ). c+y)[x]"),
 	Case("CapturedExitDistribution",closedClass("0","1/2","1/2","Distribution(ℝ)","δ((3:ℝ))"),"Distribution(Distribution(ℝ))","Λ(x:Distribution(ℝ)). 1/2·δ(δ((3:ℝ)))[x]"),
 	Case("CapturedExitSet","λ(c:ℝ)."~closedClass("0","1/2","1/2","Set(ℝ)","{y:ℝ|y<c}"),"ℝ→Distribution(Set(ℝ))","λ(c:ℝ). Λ(x:Set(ℝ)). 1/2·δ({y:ℝ | y<c})[x]"),
@@ -8657,6 +8663,7 @@ private void run(string directory){
 			enforce(certificate.indexOf(".reject")>=0,c.name);
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
 		}
+		if(c.name.indexOf("ObservedExit")==0) enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_points_")>=0,c.name);
 		if(c.name.indexOf("CapturedExit")==0) enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_value")>=0,c.name);
 		if(c.name.indexOf("Absorbed")==0)
 			enforce((certificate.indexOf("Distribution.Atomic.reduce_absorption_singleton")>=0)==(c.name!="AbsorbedTwoExits"&&c.name!="AbsorbedAcyclic"),c.name);
