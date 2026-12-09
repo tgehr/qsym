@@ -55,4 +55,35 @@ theorem least_iff [PartialOrder α] {p : α → Bool} {no yes : α}
     · exact ⟨yn, fun y he => ((both hn hy y).1 he).elim (fun eq => eq.ge) (fun eq => eq ▸ h)⟩
     · exact ⟨yy, fun y he => ((both hn hy y).1 he).elim (fun eq => eq ▸ h) (fun eq => eq.ge)⟩
 
+/-- Recursive inspection of the unchanged argument gives a separate
+equation at each input. An input may itself be a higher-order value. -/
+def rows {α : ι → Type*} (p : ∀ i, α i → Bool) (no yes : ∀ i, α i)
+    (f : ∀ i, α i) (i : ι) : α i := step (p i) (no i) (yes i) (f i)
+
+theorem rows_fixed_iff {α : ι → Type*} (p : ∀ i, α i → Bool) (no yes f : ∀ i, α i) :
+    rows p no yes f = f ↔ ∀ i, step (p i) (no i) (yes i) (f i) = f i :=
+  ⟨fun h i => congrFun h i, fun h => funext h⟩
+
+/-- A function is a least solution exactly when it selects a least
+solution at every input, even if different rows select different arms. -/
+theorem rows_least_iff {α : ι → Type*} [∀ i, PartialOrder (α i)]
+    (p : ∀ i, α i → Bool) (no yes f : ∀ i, α i) :
+    IsLeast {g | rows p no yes g = g} f ↔
+      ∀ i, IsLeast {x | step (p i) (no i) (yes i) x = x} (f i) := by
+  classical
+  constructor
+  · rintro ⟨fixed, least⟩ i
+    refine ⟨congrFun fixed i, ?_⟩
+    intro y hy
+    let g := Function.update f i y
+    have hg : rows p no yes g = g := by
+      funext j
+      by_cases same : j = i
+      · subst j
+        simpa [g, rows] using hy
+      · simpa [g, rows, Function.update_of_ne same] using congrFun fixed j
+    simpa [g] using least hg i
+  · intro h
+    exact ⟨funext (fun i => (h i).1), fun g hg i => (h i).2 (congrFun hg i)⟩
+
 end QSym.Distribution.RecursiveInspection.Cases
