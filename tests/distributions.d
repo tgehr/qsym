@@ -8686,8 +8686,12 @@ private void run(string directory){
 		if(c.name.indexOf("Absorbed")==0)
 			enforce((certificate.indexOf("Distribution.Atomic.reduce_absorption_singleton")>=0)==(c.name!="AbsorbedTwoExits"&&c.name!="AbsorbedAcyclic"),c.name);
 		if(c.name.indexOf("ClosedClass")==0) enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
-		if(c.name.indexOf("FiniteDatum")==0)
-			enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
+		if(c.name.indexOf("FiniteDatum")==0){
+			// The Boolean start state also admits a single terminal retry.
+			auto retry=c.name=="FiniteDatumBoolState"&&certificate.indexOf("Distribution.Atomic.functionValue_terminal_retry")>=0&&
+				certificate.indexOf("Distribution.Atomic.retry_point")>=0;
+			enforce(retry||certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
+		}
 		if(c.name.indexOf("Absorption")==0){
 			auto rule=c.name=="AbsorptionUpper"||c.name=="AbsorptionLower"?"weight":
 				c.name=="AbsorptionWalk"||c.name=="AbsorptionKilled"?"mass":"probe";
