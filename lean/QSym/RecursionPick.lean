@@ -1328,6 +1328,190 @@ theorem Pick.affine_bind_call {w : β → Option ℝ} {p0 p1 : β} {u : δ → O
     cases momentValue u ((k p1).eval (pairs p0 p1 P) x) <;> cases w a <;>
     simp [Value.add, Value.mul] <;> ring
 
+/-- Presentations without densities or integrals: point masses, sums and
+scalings of them, zero, missing parts and sums over the integers of such. -/
+def Discrete : D γ → Prop
+  | .invalid => True
+  | .zero => True
+  | .dirac _ => True
+  | .density _ _ => False
+  | .add a b => Discrete a ∧ Discrete b
+  | .scale _ a => Discrete a
+  | .integral _ => False
+  | .sum k => ∀ i, Discrete (k i)
+
+def DiscreteValue (d : Option (D γ)) : Prop := ∀ e, d = some e → Discrete e
+
+/-- A weighting of a discrete presentation is its composition with the point
+masses scaled by the weight. -/
+theorem weight_bind_discrete (f : γ → Option ℝ) : ∀ (e : D γ), Discrete e →
+    weight f e = Distribution.bind e (fun a => scaleValue (f a) (diracValue (some a)))
+  | .invalid, _ => rfl
+  | .zero, _ => rfl
+  | .dirac x, _ => by
+      show (f x).map _ = scaleValue (f x) (diracValue (some x))
+      cases f x <;> rfl
+  | .density _ _, h => h.elim
+  | .add a b, h => by
+      show addValue (weight f a) (weight f b) = addValue (Distribution.bind a _) (Distribution.bind b _)
+      rw [weight_bind_discrete f a h.1, weight_bind_discrete f b h.2]
+  | .scale r a, h => by
+      show scaleValue (some r) (weight f a) = scaleValue (some r) (Distribution.bind a _)
+      rw [weight_bind_discrete f a h]
+  | .integral _, h => h.elim
+  | .sum k, h => by
+      show some (Presentation.sum (fun i => (weight f (k i)).getD Presentation.invalid)) =
+        some (Presentation.sum (fun i => (Distribution.bind (k i) _).getD Presentation.invalid))
+      congr 2
+      funext i
+      rw [weight_bind_discrete f (k i) (h i)]
+
+theorem weightValue_bind_discrete (f : γ → Option ℝ) {d : Option (D γ)} (hd : DiscreteValue d) :
+    weightValue (some f) d = bindValue d (some fun a => scaleValue (f a) (diracValue (some a))) := by
+  cases d with
+  | none => rfl
+  | some e => exact weight_bind_discrete f e (hd e rfl)
+
+theorem discrete_getD {o : Option (D γ)} (h : DiscreteValue o) : Discrete (o.getD Presentation.invalid) := by
+  cases o with
+  | none => trivial
+  | some e => exact h e rfl
+
+theorem discrete_bind (K : γ → Option (D δ)) (hK : ∀ a, DiscreteValue (K a)) : ∀ (e : D γ), Discrete e →
+    DiscreteValue (Distribution.bind e K)
+  | .invalid, _ => fun _ h => Option.noConfusion h
+  | .zero, _ => fun e h => by cases h; trivial
+  | .dirac x, _ => hK x
+  | .density _ _, h => h.elim
+  | .add a b, h => fun e he => by
+      have ha := discrete_bind K hK a h.1
+      have hb := discrete_bind K hK b h.2
+      change addValue (Distribution.bind a K) (Distribution.bind b K) = some e at he
+      cases h1 : Distribution.bind a K with
+      | none => rw [h1] at he; exact Option.noConfusion he
+      | some u =>
+        cases h2 : Distribution.bind b K with
+        | none => rw [h1, h2] at he; exact Option.noConfusion he
+        | some v =>
+          rw [h1, h2] at he; cases he
+          exact ⟨ha u h1, hb v h2⟩
+  | .scale r a, h => fun e he => by
+      have ha := discrete_bind K hK a h
+      change scaleValue (some r) (Distribution.bind a K) = some e at he
+      cases h1 : Distribution.bind a K with
+      | none => rw [h1] at he; exact Option.noConfusion he
+      | some u => rw [h1] at he; cases he; exact ha u h1
+  | .integral _, h => h.elim
+  | .sum k, h => fun e he => by
+      change some (Presentation.sum (fun i => (Distribution.bind (k i) K).getD Presentation.invalid)) = some e at he
+      cases he
+      exact fun i => discrete_getD (discrete_bind K hK (k i) (h i))
+
+theorem discreteValue_bind {d : Option (D γ)} (hd : DiscreteValue d) (K : γ → Option (D δ))
+    (hK : ∀ a, DiscreteValue (K a)) : DiscreteValue (bindValue d (some K)) := by
+  cases d with
+  | none => exact fun _ h => Option.noConfusion h
+  | some e => exact discrete_bind K hK e (hd e rfl)
+
+theorem discreteValue_sumNat (k : ℕ → Option (D γ)) (hk : ∀ i, DiscreteValue (k i)) :
+    DiscreteValue (sumNatValue (some k)) := by
+  intro e he
+  change some (Presentation.sum (fun i => if 0 ≤ i then (k i.toNat).getD Presentation.invalid else Presentation.zero)) = some e at he
+  cases he
+  intro i
+  show Discrete (if 0 ≤ i then (k i.toNat).getD Presentation.invalid else Presentation.zero)
+  split
+  · exact discrete_getD (hk _)
+  · trivial
+
+theorem Pick.eval_discrete {g : ℕ → Option (D β)} (hg : ∀ y, DiscreteValue (g y)) (x : ℕ) :
+    ∀ {γ : Type} (p : Pick β γ), DiscreteValue (p.eval g x)
+  | _, .dirac v => fun e he => by
+      cases h : v x with
+      | none => simp [Pick.eval, diracValue, h] at he
+      | some u => simp [Pick.eval, diracValue, h] at he; subst he; trivial
+  | _, .call a => fun e he => by
+      cases h : a x with
+      | none => simp [Pick.eval, h] at he
+      | some y => simp only [Pick.eval, h, Option.some_bind] at he; exact hg y e he
+  | _, .fail => fun _ he => Option.noConfusion he
+  | _, .zero => fun e he => by cases he; trivial
+  | _, .add p q => fun e he => by
+      have hp := Pick.eval_discrete hg x p
+      have hq := Pick.eval_discrete hg x q
+      change addValue (p.eval g x) (q.eval g x) = some e at he
+      cases h1 : p.eval g x with
+      | none => rw [h1] at he; exact Option.noConfusion he
+      | some u =>
+        cases h2 : q.eval g x with
+        | none => rw [h1, h2] at he; exact Option.noConfusion he
+        | some v => rw [h1, h2] at he; cases he; exact ⟨hp u h1, hq v h2⟩
+  | _, .scale r p => fun e he => by
+      have hp := Pick.eval_discrete hg x p
+      change scaleValue (r x) (p.eval g x) = some e at he
+      cases h0 : r x with
+      | none => rw [h0] at he; exact Option.noConfusion he
+      | some s =>
+        cases h1 : p.eval g x with
+        | none => rw [h0, h1] at he; exact Option.noConfusion he
+        | some u => rw [h0, h1] at he; cases he; exact hp u h1
+  | _, .branch c p q => fun e he => by
+      cases h : c x with
+      | none => simp [Pick.eval, h] at he
+      | some b =>
+        cases b
+        · simp only [Pick.eval, h, Option.some_bind] at he; exact Pick.eval_discrete hg x q e he
+        · simp only [Pick.eval, h, Option.some_bind] at he; exact Pick.eval_discrete hg x p e he
+  | _, .bind p k => discreteValue_bind (Pick.eval_discrete hg x p) _ (fun a => Pick.eval_discrete hg x (k a))
+  | _, .draw t r k => by
+      show DiscreteValue (bindValue (drawSource t r x) (some fun a => (k a).eval g x))
+      refine discreteValue_bind ?_ _ (fun a => Pick.eval_discrete hg x (k a))
+      unfold drawSource
+      refine discreteValue_sumNat _ (fun i => ?_)
+      intro e he
+      cases h : t i x with
+      | none => rw [h] at he; exact Option.noConfusion he
+      | some b =>
+        cases b
+        · rw [h] at he; cases he; trivial
+        · rw [h] at he
+          change scaleValue (r i x) (diracValue (some i)) = some e at he
+          cases h0 : r i x with
+          | none => rw [h0] at he; exact Option.noConfusion he
+          | some s => rw [h0] at he; cases he; trivial
+  | _, .sum t k => by
+      show DiscreteValue (sumNatValue (some fun i => (t i x).bind (fun b => if b then (k i).eval g x else zeroValue)))
+      refine discreteValue_sumNat _ (fun i => ?_)
+      intro e he
+      cases h : t i x with
+      | none => rw [h] at he; exact Option.noConfusion he
+      | some b =>
+        cases b
+        · rw [h] at he; cases he; trivial
+        · rw [h] at he; exact Pick.eval_discrete hg x (k i) e he
+
+/-- Two unfoldings that agree with one program that draws below its argument
+wherever the recursion has discrete values have the same approximations, and
+so the same value. -/
+theorem fixed_pick_congr (p : Pick β β) (F G : (ℕ → Option (D β)) → Option (ℕ → Option (D β)))
+    (hF : ∀ g, (∀ y, DiscreteValue (g y)) → F g = some (fun x => p.eval g x))
+    (hG : ∀ g, G g = some (fun x => p.eval g x)) :
+    fixedValue (some F) = fixedValue (some G) := by
+  have h : ∀ n, iterate F n = iterate G n ∧ ∀ y, DiscreteValue (iterate G n y) := by
+    intro n
+    induction n with
+    | zero => exact ⟨rfl, fun _ _ h => Option.noConfusion h⟩
+    | succ n ih =>
+      obtain ⟨e, d⟩ := ih
+      have eG : iterate G (n+1) = fun x => p.eval (iterate G n) x := by
+        funext x; show (G (iterate G n)).bind (fun k => k x) = _; rw [hG]; rfl
+      have eF : iterate F (n+1) = fun x => p.eval (iterate G n) x := by
+        funext x; show (F (iterate F n)).bind (fun k => k x) = _; rw [e, hF _ d]; rfl
+      refine ⟨eF.trans eG.symm, fun y => ?_⟩
+      rw [eG]; exact Pick.eval_discrete d y p
+  show some (fun x => settle (fun n => iterate F n x)) = some (fun x => settle (fun n => iterate G n x))
+  congr 1; funext x; congr 1; funext n; exact congrFun (h n).1 x
+
 end QSym.Recursion
 
 namespace QSym.Distribution

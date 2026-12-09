@@ -4498,6 +4498,18 @@ private Case[] cases(){
 	Case("WeightedDensityMixtureMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(v:ℕ). ((1/2)·f(n sub 1)[v]+(1/2)·f(n sub 2)[v])·δ(v+1)[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("WeightedDensityMixtureMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(v:ℕ). ((1/2)·f(n sub 1)[v]+(1/2)·f(n sub 2)[v])·δ(v+1)[r])(n)))","ℕ→ℝ","λ(n:ℕ). (4/9·(-1/2)^n+2/3·n-4/9:ℝ)"),
 	Case("WeightedDensityBranchesMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). (1/2)·(∫(v:ℕ). f(n sub 1)[v]·δ(v+1)[r])+(1/2)·(∫(v:ℕ). f(n sub 2)[v]·δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). (4/9·(-1/2)^n+2/3·n-4/9:ℝ)"),
+	// Randomized recursions that weigh compositions of two of their calls,
+	// Λ(r). c·∫(a).∫(b). f(n-1)[a]·f(n-1)[b]·δ(a+b)[r], as branching processes
+	// are written: admitted as draws, their masses and means.
+	Case("WeightedBranchingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℕ). (1/3)·f(n sub 1)[r]+(2/3)·∫(a:ℕ).∫(b:ℕ). f(n sub 1)[a]·f(n sub 1)[b]·δ(a+b)[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("WeightedBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℕ). (1/3)·f(n sub 1)[r]+(2/3)·∫(a:ℕ).∫(b:ℕ). f(n sub 1)[a]·f(n sub 1)[b]·δ(a+b)[r])(n)))","ℕ→ℝ","λ(n:ℕ). ((5/3)^n:ℝ)"),
+	Case("WeightedExtinctionMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℕ). (1/4)·δ(0)[r]+(1/4)·f(n sub 1)[r]+(1/2)·∫(a:ℕ).∫(b:ℕ). f(n sub 1)[a]·f(n sub 1)[b]·δ(a+b)[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("WeightedExtinctionMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℕ). (1/4)·δ(0)[r]+(1/4)·f(n sub 1)[r]+(1/2)·∫(a:ℕ).∫(b:ℕ). f(n sub 1)[a]·f(n sub 1)[b]·δ(a+b)[r])(n)))","ℕ→ℝ","λ(n:ℕ). ((5/4)^n:ℝ)"),
+	// Random descent written with densities that weigh the calls drawn below
+	// the argument, Λ(r). ∫(k:ℕ). if k<n then (1/n)·f(k)[r] else 0: its masses
+	// one, its mean.
+	Case("WeightedDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then (1/(n:ℝ))·f(k)[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("WeightedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then (1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]) else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
 	// Point masses of recursions that reflect a negative argument once, on ℤ, ℚ
 	// and ℝ, as the deterministic recursions are read.
 	Case("IntegerReflectionPointMasses","μ(f:ℤ→Distribution(ℤ)).λ(x:ℤ).if x<0 then f(-x) else δ(x+1)","ℤ→Distribution(ℤ)","λ(x:ℤ). δ([x≤-1]·(-x+1)+[0≤x]·(x+1))"),
@@ -7805,6 +7817,8 @@ private void run(string directory){
 		if(c.name.indexOf("StrictSelfLoop")==0) enforce(certificate.indexOf("Recursion.fixed_strict_point ")>=0,c.name~" missing strict self call");
 		if(c.name.indexOf("RandomMixed")==0) enforce(certificate.indexOf("Distribution.bind_addValue ")>=0,c.name~" missing split mixture");
 		if(c.name.indexOf("WeightedDensity")==0) enforce(certificate.indexOf("Recursion.fixed_draw_congr ")>=0,c.name~" missing weightings drawn");
+		if(c.name.indexOf("WeightedBranching")==0||c.name.indexOf("WeightedExtinction")==0) enforce(certificate.indexOf("Recursion.fixed_draw_congr ")>=0,c.name~" missing weighted draws");
+		if(c.name.indexOf("WeightedDescent")==0) enforce(certificate.indexOf("Recursion.fixed_pick_congr ")>=0,c.name~" missing weighted draws below the argument");
 		if(c.name.indexOf("PointwiseFix")==0){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);

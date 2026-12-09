@@ -2123,7 +2123,7 @@ final class Bindings{
 	/// a sum, a scaling by a weight, a branch on a test, and a composition
 	/// whose kernel is of this form and may call the recursion itself, none
 	/// of the values, arguments, weights and tests reading the recursion.
-	private bool drawShaped(uint id,uint index,uint depth_=0){
+	private bool drawShaped(uint id,uint index,uint depth_=0,bool weights=false){
 		if(depth_>=256) return false;
 		auto q=nodes[id];
 		bool free(uint x){ return !depends(at(x),index); }
@@ -2131,11 +2131,15 @@ final class Bindings{
 			case BoundOp.distributionDirac:return free(q.a);
 			case BoundOp.apply:return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==index&&free(q.b);
 			case BoundOp.bottom:return pool.view(types[q.type]).kind==TypeKind.distribution;
-			case BoundOp.distributionAdd:return drawShaped(q.a,index,depth_+1)&&drawShaped(q.b,index,depth_+1);
-			case BoundOp.distributionScale:return free(q.a)&&drawShaped(q.b,index,depth_+1);
-			case BoundOp.conditional:return free(q.a)&&drawShaped(q.b,index,depth_+1)&&drawShaped(q.c,index,depth_+1);
+			case BoundOp.distributionAdd:return drawShaped(q.a,index,depth_+1,weights)&&drawShaped(q.b,index,depth_+1,weights);
+			case BoundOp.distributionScale:return free(q.a)&&drawShaped(q.b,index,depth_+1,weights);
+			case BoundOp.conditional:return free(q.a)&&drawShaped(q.b,index,depth_+1,weights)&&drawShaped(q.c,index,depth_+1,weights);
 			case BoundOp.distributionBind:
-				return drawShaped(q.a,index,depth_+1)&&nodes[q.b].op==BoundOp.lambda&&drawShaped(nodes[q.b].a,index+1,depth_+1);
+				return drawShaped(q.a,index,depth_+1,weights)&&nodes[q.b].op==BoundOp.lambda&&drawShaped(nodes[q.b].a,index+1,depth_+1,weights);
+			// With `weights`, a weighting by a function that does not read the
+			// recursion, which on a finite combination of point masses is its
+			// composition with the point masses scaled by the weight.
+			case BoundOp.distributionWeight:return weights&&nodes[q.a].op==BoundOp.lambda&&free(q.a)&&drawShaped(q.b,index,depth_+1,weights);
 			default:return false;
 		}
 	}
@@ -2192,7 +2196,7 @@ final class Bindings{
 	/// natural, missing and zero distributions, sums, scalings, branches and
 	/// compositions, also with draws below the argument whose kernels call
 	/// the recursion. `picked` holds the variables of the naturals picked.
-	private bool pickShaped(uint id,uint index,uint argument,uint[] picked,uint depth_=0){
+	private bool pickShaped(uint id,uint index,uint argument,uint[] picked,uint depth_=0,bool weights=false){
 		if(depth_>=256) return false;
 		auto q=nodes[id];
 		bool free(uint x){ return !depends(at(x),index); }
@@ -2201,25 +2205,28 @@ final class Bindings{
 			case BoundOp.distributionZero:return true;
 			case BoundOp.apply:return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==index&&free(q.b)&&pickArgument(q.b,argument,picked)!=PickArgument.none;
 			case BoundOp.bottom:return pool.view(types[q.type]).kind==TypeKind.distribution;
-			case BoundOp.distributionAdd:return pickShaped(q.a,index,argument,picked,depth_+1)&&pickShaped(q.b,index,argument,picked,depth_+1);
-			case BoundOp.distributionScale:return free(q.a)&&pickShaped(q.b,index,argument,picked,depth_+1);
-			case BoundOp.conditional:return free(q.a)&&pickShaped(q.b,index,argument,picked,depth_+1)&&pickShaped(q.c,index,argument,picked,depth_+1);
+			case BoundOp.distributionAdd:return pickShaped(q.a,index,argument,picked,depth_+1,weights)&&pickShaped(q.b,index,argument,picked,depth_+1,weights);
+			case BoundOp.distributionScale:return free(q.a)&&pickShaped(q.b,index,argument,picked,depth_+1,weights);
+			case BoundOp.conditional:return free(q.a)&&pickShaped(q.b,index,argument,picked,depth_+1,weights)&&pickShaped(q.c,index,argument,picked,depth_+1,weights);
 			// A sum of the values at the naturals below the argument, weighed, as
 			// a draw there composed with them, which the readers of draws read;
 			// at the top of the rows, where it is read so.
 			case BoundOp.distributionSum:{
 				uint[] shifted; foreach(i;picked) shifted~=i+1;
-				if(argument==0&&sumPick(id,argument,index)) return pickShaped(nodes[nodes[nodes[q.a].a].b].b,index+1,argument+1,shifted~0,depth_+1);
+				if(argument==0&&sumPick(id,argument,index)) return pickShaped(nodes[nodes[nodes[q.a].a].b].b,index+1,argument+1,shifted~0,depth_+1,weights);
 				// A sum of programs at the naturals below the argument, which may
 				// call the recursion at the natural summed.
-				return sumBelow(id,argument)&&pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted~0,depth_+1);
+				return sumBelow(id,argument)&&pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted~0,depth_+1,weights);
 			}
 			case BoundOp.distributionBind:{
 				if(nodes[q.b].op!=BoundOp.lambda) return false;
 				uint[] shifted; foreach(i;picked) shifted~=i+1;
-				if(drawPick(q.a,argument,index)) return pickShaped(nodes[q.b].a,index+1,argument+1,shifted~0,depth_+1);
-				return pickShaped(q.a,index,argument,picked,depth_+1)&&pickShaped(nodes[q.b].a,index+1,argument+1,shifted,depth_+1);
+				if(drawPick(q.a,argument,index)) return pickShaped(nodes[q.b].a,index+1,argument+1,shifted~0,depth_+1,weights);
+				return pickShaped(q.a,index,argument,picked,depth_+1,weights)&&pickShaped(nodes[q.b].a,index+1,argument+1,shifted,depth_+1,weights);
 			}
+			// With `weights`, a weighting by a function that does not read the
+			// recursion, as a draw admits it.
+			case BoundOp.distributionWeight:return weights&&nodes[q.a].op==BoundOp.lambda&&free(q.a)&&pickShaped(q.b,index,argument,picked,depth_+1,weights);
 			default:return false;
 		}
 	}
@@ -2248,12 +2255,12 @@ final class Bindings{
 	/// A recursion on the naturals, with results on the naturals or integers,
 	/// whose body is a program that draws naturals below its argument and is
 	/// not a draw whose results are finite combinations of point masses.
-	private bool pickRecursion(uint fn){
+	private bool pickRecursion(uint fn,bool weights=false){
 		auto f=nodes[fn]; if(f.op!=BoundOp.lambda) return false;
 		auto v=pool.view(type(at(fn))); if(v.kind!=TypeKind.function_||v.fields[0]!=scalarType(Sort.natural)) return false;
 		auto d=pool.view(v.fields[1]); Sort sort;
 		if(d.kind!=TypeKind.distribution||!pool.scalarSort(d.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer) return false;
-		return !drawShaped(f.a,1)&&pickShaped(f.a,1,0,[]);
+		return !drawShaped(f.a,1,0,weights)&&pickShaped(f.a,1,0,[],0,weights);
 	}
 	// A recursive distribution may be sampled or composed. Its approximation
 	// must not select a branch, weight, or argument to a recursive call.
@@ -4694,15 +4701,15 @@ final class Bindings{
 		// point masses wherever its calls are is admitted: normalization reads
 		// it as the point masses at a recursion on values first.
 		// So is one whose results are finite combinations of point masses wherever
-		// its calls are, also where the kernels of its compositions call it:
-		// its approximations keep their values, and normalization reads its
-		// masses as a recursion on masses.
+		// its calls are, also where the kernels of its compositions call it or
+		// where it weighs them: its approximations keep their values, and
+		// normalization reads its masses as a recursion on masses.
 		// So is one on the naturals whose rows draw naturals below its argument
 		// and call it there, or below its argument otherwise: its unfolding
 		// reads it only below its argument, so that its approximations settle
 		// on the solution of its equation, and normalization reads its masses
 		// as a recursion on masses.
-		if(!programBody(body)&&pickRecursion(body.id))
+		if(!programBody(body)&&pickRecursion(body.id,true))
 			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		// One whose rows read its values only through their sum below the
 		// argument, a finite sum of the calls there, is admitted: each call
@@ -4712,7 +4719,7 @@ final class Bindings{
 			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		if(!programBody(body)&&pool.view(v.fields[1]).kind==TypeKind.distribution){
 			auto row=nodes[n.a];
-			bool draws=diracShaped(n.a,1)||drawShaped(n.a,1);
+			bool draws=diracShaped(n.a,1)||drawShaped(n.a,1,0,true);
 			// Drawing a coin before a tail call must have the same zero-seeded
 			// interpretation as the sum of weighted alternatives it simplifies to.
 			bool sample=row.op==BoundOp.distributionBind&&!depends(at(row.a),1);
@@ -25496,7 +25503,7 @@ final class Bindings{
 			auto v=pool.view(type(fn));
 			if(v.kind!=TypeKind.function_||pool.view(v.fields[1]).kind!=TypeKind.distribution) return BoundTerm.init;
 			auto lam=at(f.a);
-			if(!drawShaped(node(lam).a,1)) return BoundTerm.init;
+			if(!drawShaped(node(lam).a,1)&&(programBody(lam)||!pickRecursion(lam.id))) return BoundTerm.init;
 			bool realBind(uint kernel){ return pool.view(type(at(kernel))).fields[1]==pool.distribution(scalarType(Sort.real_)); }
 			// The rows at t with the recursion the variable at `index`, and the
 			// proof, uint.max where they are kept.
@@ -25517,6 +25524,15 @@ final class Bindings{
 						foreach(i,c;[q.a,q.b,q.c][0..cps.length]) parts~=cps[i]==uint.max?refl(c):cps[i];
 						auto next=rebuild(t,ctx,children);
 						p=emit(BindingRule.congr,t.id,next.id,parts[0],parts.length>1?parts[1]:uint.max,parts.length>2?parts[2]:uint.max);
+						return next;
+					}
+					// The terms of a sum of programs at the naturals below the argument.
+					case BoundOp.distributionSum:{
+						if(nodes[q.a].op!=BoundOp.lambda) return t;
+						uint pt; auto summand=split(at(nodes[q.a].a),index+1,pt,depth_+1);
+						if(pt==uint.max) return t;
+						auto l2=inheritHint(at(q.a),lambda(summand)),next=distribution(ctx,BoundOp.distributionSum,[l2]);
+						p=emit(BindingRule.congr,t.id,next.id,emit(BindingRule.congr,q.a,l2.id,pt));
 						return next;
 					}
 					case BoundOp.distributionBind:{
@@ -25595,6 +25611,15 @@ final class Bindings{
 						auto k=kernelBody.id==nodes[q.b].a?at(q.b):inheritHint(at(q.b),lambda(kernelBody));
 						return distribution(ctx,BoundOp.distributionBind,[source,k]);
 					}
+					case BoundOp.distributionZero:return t;
+					// The sums of the programs at the naturals below the argument of a
+					// recursion that draws there.
+					case BoundOp.distributionSum:{
+						if(nodes[q.a].op!=BoundOp.lambda) return BoundTerm.init;
+						auto summand=walk(at(nodes[q.a].a),index+1,depth_+1); if(summand==BoundTerm.init) return BoundTerm.init;
+						if(summand.id==nodes[q.a].a) return t;
+						return distribution(ctx,BoundOp.distributionSum,[inheritHint(at(q.a),lambda(summand))]);
+					}
 					case BoundOp.distributionWeight:{
 						if(nodes[q.a].op!=BoundOp.lambda||!free(q.a)) return BoundTerm.init;
 						auto d=walk(at(q.b),index,depth_+1); if(d==BoundTerm.init) return BoundTerm.init;
@@ -25607,8 +25632,11 @@ final class Bindings{
 				}
 			}
 			auto body2=walk(at(node(lam).a),1,0);
-			if(body2==BoundTerm.init||!weighed||!drawShaped(body2.id,1)) return BoundTerm.init;
-			auto lam2=inheritHint(lam,lambda(body2)),next=inheritHint(fn,functionFixed(lam2,false));
+			if(body2==BoundTerm.init||!weighed) return BoundTerm.init;
+			// A draw, or a recursion that draws naturals below its argument.
+			auto lam2=inheritHint(lam,lambda(body2));
+			if(!drawShaped(body2.id,1)&&(programBody(lam2)||!pickRecursion(lam2.id))) return BoundTerm.init;
+			auto next=inheritHint(fn,functionFixed(lam2,false));
 			if(node(next).op!=BoundOp.fixed) return BoundTerm.init;
 			proof=emit(BindingRule.fixedWeightDraw,fn.id,next.id);
 			return next;
@@ -25694,6 +25722,10 @@ final class Bindings{
 				if(observed.op==BoundOp.apply&&nodes[observed.a].op==BoundOp.fixed){
 					uint drawn; auto next=weightsDrawn(at(observed.a),drawn);
 					if(next!=BoundTerm.init){
+						// Its compositions that draw from weighted compositions read
+						// one call each, as the readers of its masses read them.
+						uint parts; auto split=sourcesSplit(next,parts);
+						if(split!=BoundTerm.init){ drawn=emit(BindingRule.trans,observed.a,split.id,drawn,parts); next=split; }
 						uint lifted; auto observedDrawn=replacedWithin(t.id,observed.a,next,drawn,lifted);
 						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),lifted);
 						return Result(observedDrawn.id,uint.max);
@@ -33930,41 +33962,6 @@ final class Bindings{
 				default:enforce(false,"missing draw of a recursion"); assert(0);
 			}
 		}
-		// A proof that a part of the body of a recursion that weighs its draws
-		// reads as the draw of the recursion with its weightings drawn, at `id2`,
-		// at approximations whose values are finite combinations of point
-		// masses: each weighting is the composition with the point masses scaled
-		// by the weight on the finite combination of point masses that it weighs.
-		string weightEquation(uint id,uint id2,uint depth_,string env,string drawEnv) @safe{
-			if(id==id2) return drawEquation(id,depth_,env,drawEnv);
-			auto q=nodes[id],r=nodes[id2];
-			string at_(uint c,uint c2) @safe{ return weightEquation(c,c2,depth_,env,drawEnv); }
-			if(q.op==BoundOp.distributionWeight){
-				enforce(r.op==BoundOp.distributionBind,"missing drawn weighting");
-				auto point_=pool.view(types[nodes[r.b].type]).fields[0],a="a"~to!string(depth_);
-				auto weight="(fun ("~a~" : ("~leanType(point_)~" : Binding.Ty).denote) => "~name(nodes[q.a].a)~".eval ξ (Binding.Env.cons (a := "~leanType(point_)~") (some "~a~") "~env~"))";
-				auto atoms="(Recursion.weight_bind_atoms "~weight~" (Recursion.atoms_eval g hg x "~drawTerm(r.a,depth_,drawEnv)~"))";
-				auto source=at_(q.b,r.a);
-				return source=="rfl"?atoms:"((congrArg (Distribution.weightValue ("~name(q.a)~".eval ξ "~env~")) "~source~").trans "~atoms~")";
-			}
-			enforce(q.op==r.op,"missing drawn weighting");
-			switch(q.op){
-				case BoundOp.distributionAdd:return "(congrArg₂ Distribution.addValue "~at_(q.a,r.a)~" "~at_(q.b,r.b)~")";
-				case BoundOp.distributionScale:return "(congrArg (Distribution.scaleValue ("~name(q.a)~".eval ξ "~env~")) "~at_(q.b,r.b)~")";
-				case BoundOp.conditional:return "(Binding.conditional_congr rfl "~at_(q.b,r.b)~" "~at_(q.c,r.c)~")";
-				case BoundOp.distributionBind:{
-					auto point_=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(depth_);
-					string cons(string e) @safe{ return "(Binding.Env.cons (a := "~leanType(point_)~") (some "~v~") "~e~")"; }
-					auto source=at_(q.a,r.a),kernel=weightEquation(nodes[q.b].a,nodes[r.b].a,depth_+1,cons(env),cons(drawEnv));
-					if(kernel!="rfl") kernel="(congrArg some (funext (fun ("~v~" : ("~leanType(point_)~" : Binding.Ty).denote) => "~kernel~")))";
-					bool reals=pool.view(types[nodes[q.b].type]).fields[1]==pool.distribution(scalarType(Sort.real_));
-					auto step=source=="rfl"&&kernel=="rfl"?"rfl":"(congrArg₂ "~valueOperation(q)~" "~source~" "~kernel~")";
-					auto atoms="(Recursion.realBindValue_atoms (Recursion.atoms_eval g hg x "~drawTerm(r.a,depth_,drawEnv)~") _)";
-					return reals?(step=="rfl"?atoms:"("~step~".trans "~atoms~")"):step;
-				}
-				default:enforce(false,"missing drawn weighting"); assert(0);
-			}
-		}
 		// The environment of the body of the draw of a recursion: its argument x
 		// and the recursion, which only its calls read.
 		string drawEnvironment(uint i){
@@ -34072,6 +34069,51 @@ final class Bindings{
 				"theorem pickBody"~id~args~" (g : "~a~" → Option "~b~") : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
 				" = some (fun x => (pick"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => rfl))\n"~
 				"theorem pickBelow"~id~args~" : ∀ x, (pick"~id~dimArg~" γ ξ ρ).Below x := fun x => "~pickBelow(body,1,0,[],[],0)~"\n";
+		}
+		// A proof that a part of the body of a recursion that weighs its draws
+		// reads as the draw of the recursion with its weightings drawn, at `id2`,
+		// at approximations whose values are finite combinations of point
+		// masses: each weighting is the composition with the point masses scaled
+		// by the weight on the finite combination of point masses that it weighs.
+		string weightEquation(uint id,uint id2,uint depth_,string env,string drawEnv,bool pick=false) @safe{
+			// The rest of a program that draws below its argument is read so.
+			if(id==id2) return pick?"rfl":drawEquation(id,depth_,env,drawEnv);
+			auto q=nodes[id],r=nodes[id2];
+			string at_(uint c,uint c2) @safe{ return weightEquation(c,c2,depth_,env,drawEnv,pick); }
+			if(q.op==BoundOp.distributionWeight){
+				enforce(r.op==BoundOp.distributionBind,"missing drawn weighting");
+				auto point_=pool.view(types[nodes[r.b].type]).fields[0],a="a"~to!string(depth_);
+				auto weight="(fun ("~a~" : ("~leanType(point_)~" : Binding.Ty).denote) => "~name(nodes[q.a].a)~".eval ξ (Binding.Env.cons (a := "~leanType(point_)~") (some "~a~") "~env~"))";
+				auto atoms=pick?"(Recursion.weightValue_bind_discrete "~weight~" (Recursion.Pick.eval_discrete hg x "~pickTerm(r.a,depth_,drawEnv)~"))":
+					"(Recursion.weight_bind_atoms "~weight~" (Recursion.atoms_eval g hg x "~drawTerm(r.a,depth_,drawEnv)~"))";
+				auto source=at_(q.b,r.a);
+				return source=="rfl"?atoms:"((congrArg (Distribution.weightValue ("~name(q.a)~".eval ξ "~env~")) "~source~").trans "~atoms~")";
+			}
+			enforce(q.op==r.op,"missing drawn weighting");
+			switch(q.op){
+				case BoundOp.distributionAdd:return "(congrArg₂ Distribution.addValue "~at_(q.a,r.a)~" "~at_(q.b,r.b)~")";
+				case BoundOp.distributionScale:return "(congrArg (Distribution.scaleValue ("~name(q.a)~".eval ξ "~env~")) "~at_(q.b,r.b)~")";
+				case BoundOp.conditional:return "(Binding.conditional_congr rfl "~at_(q.b,r.b)~" "~at_(q.c,r.c)~")";
+				case BoundOp.distributionSum:{
+					// The terms at each natural summed.
+					auto v="a"~to!string(depth_),natTy=leanType(scalarType(Sort.natural));
+					string cons(string e) @safe{ return "(Binding.Env.cons (a := "~natTy~") (some "~v~") "~e~")"; }
+					auto inner=weightEquation(nodes[q.a].a,nodes[r.a].a,depth_+1,cons(env),cons(drawEnv),pick);
+					return "(congrArg Distribution.sumNatValue (congrArg some (funext (fun ("~v~" : ℕ) => "~inner~"))))";
+				}
+				case BoundOp.distributionBind:{
+					auto point_=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(depth_);
+					string cons(string e) @safe{ return "(Binding.Env.cons (a := "~leanType(point_)~") (some "~v~") "~e~")"; }
+					auto source=at_(q.a,r.a),kernel=weightEquation(nodes[q.b].a,nodes[r.b].a,depth_+1,cons(env),cons(drawEnv),pick);
+					if(kernel!="rfl") kernel="(congrArg some (funext (fun ("~v~" : ("~leanType(point_)~" : Binding.Ty).denote) => "~kernel~")))";
+					bool reals=pool.view(types[nodes[q.b].type]).fields[1]==pool.distribution(scalarType(Sort.real_));
+					auto step=source=="rfl"&&kernel=="rfl"?"rfl":"(congrArg₂ "~valueOperation(q)~" "~source~" "~kernel~")";
+					if(pick){ enforce(!reals,"missing drawn weighting"); return step; }
+					auto atoms="(Recursion.realBindValue_atoms (Recursion.atoms_eval g hg x "~drawTerm(r.a,depth_,drawEnv)~") _)";
+					return reals?(step=="rfl"?atoms:"("~step~".trans "~atoms~")"):step;
+				}
+				default:enforce(false,"missing drawn weighting"); assert(0);
+			}
 		}
 		// Definitions of a reified recursion and its fixed-point equation
 		// are optional: many retained terms only carry the recursive value.
@@ -37221,7 +37263,12 @@ final class Bindings{
 					// have the same approximations.
 					auto v=pool.view(types[n.type]),id=to!string(p.to);
 					auto bodyEnv="(Binding.Env.cons (a := "~leanType(v.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(types[n.type])~") (some g) ρ))";
-					proof=".ofEq (fun ξ ρ => Recursion.fixed_draw_congr (draw"~id~dimArg~" γ ξ ρ) _ _ (fun g hg => congrArg some (funext (fun x => "~
+					// A recursion that draws below its argument reads as its program at any
+					// approximations, the weightings at discrete ones.
+					if(!drawShaped(nodes[nodes[p.to].a].a,1))
+						proof=".ofEq (fun ξ ρ => Recursion.fixed_pick_congr (pick"~id~dimArg~" γ ξ ρ) _ _ (fun g hg => congrArg some (funext (fun x => "~
+							weightEquation(nodes[n.a].a,nodes[nodes[p.to].a].a,0,bodyEnv,drawEnvironment(p.to),true)~"))) (fun g => pickBody"~id~dimArg~" γ ξ ρ g))";
+					else proof=".ofEq (fun ξ ρ => Recursion.fixed_draw_congr (draw"~id~dimArg~" γ ξ ρ) _ _ (fun g hg => congrArg some (funext (fun x => "~
 						weightEquation(nodes[n.a].a,nodes[nodes[p.to].a].a,0,bodyEnv,drawEnvironment(p.to))~"))) (fun g hg => drawBody"~id~dimArg~" γ ξ ρ g hg))";
 					break;
 				}
