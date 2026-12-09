@@ -88,16 +88,22 @@ Pattern distributionSyntax(Pattern root){
 	// The factors of an integrand over `binder`. A form on that axis may be
 	// written inside inner integrals over other axes that it does not mention,
 	// as in ∫dy ∫dz μ[y]·ν[z]·δ(y+z)[x]; it is then the source of the outer one.
-	Pattern[] integrandFactors(Pattern body,string binder) @safe {
+	Pattern[] integrandFactors(Pattern body,string binder,string output=null) @safe {
 		Pattern[] factors;
-		void flatten(Pattern q) @safe { if(q.name=="$mul"){ flatten(q.args[0]); flatten(q.args[1]); }else factors~=q; }
+		void flatten(Pattern q) @safe {
+		// Parentheses around a source retain its weight under the bind.
+		// Moving a partial score into the continuation can lose a chart.
+		bool source=output.length && q.groupedProduct && form(q,binder) && !distributionOccurs(q,output);
+		if(q.name=="$mul" && !source){ flatten(q.args[0]); flatten(q.args[1]); }
+		else factors~=q;
+	}
 		flatten(body);
 		foreach(f;factors) if(f.name!="$integral"&&form(f,binder)) return factors;
 		Pattern[] result;
 		foreach(f;factors){
 			if(f.name!="$integral"||!form(f,binder)){ result~=f; continue; }
 			Pattern[] kept,moved;
-			foreach(g;integrandFactors(f.args[0],binder)){
+			foreach(g;integrandFactors(f.args[0],binder,output)){
 				if(g.name!="$integral"&&form(g,binder)&&!distributionOccurs(g,f.binder)) moved~=g; else kept~=g;
 			}
 			if(!moved.length||!kept.length){ result~=f; continue; }
@@ -151,7 +157,7 @@ Pattern distributionSyntax(Pattern root){
 			auto param=expandType(p.annotation);
 			// The source is the one factor that is a form on the integration axis:
 			// d[y], or a weighted form or sum of forms such as a finite mixture.
-			auto factors=integrandFactors(p.args[0],p.binder); size_t selected=size_t.max;
+			auto factors=integrandFactors(p.args[0],p.binder,axis); size_t selected=size_t.max;
 			foreach(i,f;factors) if(form(f,p.binder)){
 				enforce(selected==size_t.max,"multiple distributions for one integration axis are unsupported"); selected=i;
 			}
