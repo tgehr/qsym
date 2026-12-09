@@ -116,6 +116,7 @@ private Case[] cases(){
 	Case("SignedInterval","∫dx (-3)*[-1≤x≤1]·λ[x]","ℝ","-6"),
 	Case("LinearInterval","∫dx [0≤2*x+1]·[3*x≤6]·λ[x]","ℝ","5/2"),
 	Case("AtomDensityAway","densityAtD(δ((2:ℝ)),0)","ℝ","0"),
+	Case("GroupedJointAxes","Λ(z:ℝ).∫(u:ℝ).(∫(v:ℝ).((δ(2)[u]*δ(u)[v])*δ(v)[z]))","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("UnwrapRealLebesgue","bindD(bindD(lebesgueD(),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k)","Distribution(ℝ)","Λ(x:ℝ). λ[x]"),
 	Case("UnwrapRealSigned","bindD(bindD(weightD(λ(x:ℝ).x,lebesgueD()),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k)","Distribution(ℝ)","Λ(x:ℝ). (x)·λ[x]"),
 	Case("UnwrapRealPuncture","densityAtD(bindD(bindD((Λ(x:ℝ).[x≠0]*λ[x]),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k),0)","ℝ","0"),

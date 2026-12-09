@@ -90,13 +90,25 @@ Pattern distributionSyntax(Pattern root){
 	// as in ∫dy ∫dz μ[y]·ν[z]·δ(y+z)[x]; it is then the source of the outer one.
 	Pattern[] integrandFactors(Pattern body,string binder,string output=null) @safe {
 		Pattern[] factors;
+		bool hasForm(Pattern q) @safe {
+			if(q.name=="$distributionApply" || inverseForm(q)) return true;
+			foreach(a;q.args) if(hasForm(a)) return true;
+			return false;
+		}
+		bool weightedSource(Pattern q) @safe {
+			if(q.name=="$distributionApply") return q.args[1].name==binder;
+			if(q.name!="$mul") return false;
+			return (!hasForm(q.args[0]) && weightedSource(q.args[1])) ||
+				(!hasForm(q.args[1]) && weightedSource(q.args[0]));
+		}
 		void flatten(Pattern q) @safe {
-		// Parentheses around a source retain its weight under the bind.
-		// Moving a partial score into the continuation can lose a chart.
-		bool source=output.length && q.groupedProduct && form(q,binder) && !distributionOccurs(q,output);
-		if(q.name=="$mul" && !source){ flatten(q.args[0]); flatten(q.args[1]); }
-		else factors~=q;
-	}
+			// A parenthesized scalar times one form on this axis is a weighted
+			// source. A product with another axis still needs to split into its
+			// factors so the enclosing integral can extract the correct source.
+			bool source=output.length && q.groupedProduct && weightedSource(q) && !distributionOccurs(q,output);
+			if(q.name=="$mul" && !source){ flatten(q.args[0]); flatten(q.args[1]); }
+			else factors~=q;
+		}
 		flatten(body);
 		foreach(f;factors) if(f.name!="$integral"&&form(f,binder)) return factors;
 		Pattern[] result;
