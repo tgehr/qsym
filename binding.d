@@ -40137,13 +40137,14 @@ final class Bindings{
 			}
 			if(begin) helpers=kept~helpers[begin..$];
 		}
-		auto required=new bool[nodes.length];
+		// Proof rendering can intern trial nodes after the reachable syntax was indexed.
+		auto required=new bool[used.length];
 		void requireTerms(string body){ references(body,"(t",(id,suffix){ if(id<used.length && used[id]) required[id]=true; }); }
 		requireTerms(helpers); requireTerms(footer);
 		foreach(part;declarations){ requireTerms(part.prefix); requireTerms(part.claim); }
 		// A selected shape may have been interned while checking a different
 		// source step. Include its actual declaration and its typed children.
-		foreach_reverse(i,n;nodes) if(required[i]||preserves[i]){
+		foreach_reverse(i,n;nodes[0..required.length]) if(required[i]||preserves[i]){
 			auto rep=sharedSyntax.representative(cast(uint)i);
 			required[rep]=true;
 			if(rep!=i) continue;
