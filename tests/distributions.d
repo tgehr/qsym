@@ -4376,7 +4376,7 @@ private Case[] cases(){
 	// A randomized search that halves its argument, and a walk that loses
 	// mass at each step.
 	Case("RandomMomentHalving","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(divN(n,2)),λ(v:ℕ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (divN(n,2^logN(2,n))+1/2·logN(2,n):ℝ)"),
-	Case("RandomMomentSubProbability","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).scaleD(1/2,δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (∑(x:ℕ). [x<n]·((1/2·(1/2)^x·2^(x+1):ℝ)))·(1/2)^n"),
+	Case("RandomMomentSubProbability","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).scaleD(1/2,δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/2)^n:ℝ)"),
 	// Weights affine in the points: the moment at the points and the mass.
 	Case("RandomMomentAffineWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1:ℝ)"),
 	Case("RandomMomentShiftedWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)+3,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n+3:ℝ)"),

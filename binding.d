@@ -497,7 +497,7 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
 private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
-private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate }
+private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,coordinate,shifted,delayed,register }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
 private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; uint lag; }
@@ -13456,6 +13456,16 @@ final class Bindings{
 			return save(m);
 		}
 		Table!(uint,uint) memo;
+		// The index plus or less a literal of at most sixteen, as an exponent:
+		// a power at the index less k is read past k, from which the solution
+		// starts.
+		uint minimumOrder;
+		bool shiftedIndex(uint id,out uint shift,out bool delay){
+			if(!call(id,Builtin.addN)&&!call(id,Builtin.subN)) return false;
+			auto e=nodes[id]; if(!variableAt(e.a,0)||!constant(e.b)||!arena.isNumber(arena.at(nodes[e.b].data))) return false;
+			auto k=arena.number(arena.at(nodes[e.b].data)); if(!k.im.zero||!k.re.small||k.re.integer<1||k.re.integer>16) return false;
+			shift=cast(uint)k.re.integer; delay=call(id,Builtin.subN); return true;
+		}
 		uint forcing(uint id,uint depth=0){
 			if(depth>64||models.length>=256) return uint.max;
 			auto old=memo.get(id,uint.max); if(old!=uint.max) return old;
@@ -13472,6 +13482,27 @@ final class Bindings{
 					if(a!=uint.max){ auto x=models[a]; CFiniteSequence m; m.kind=CFiniteKind.map; m.source=id; m.sort=s; m.a=a; m.size=x.size;
 						foreach(v;x.matrix)m.matrix~=arena.castTo(v,s); foreach(v;x.initial)m.initial~=arena.castTo(v,s); foreach(v;x.output)m.output~=arena.castTo(v,s); result=save(m); }
 				}else if(f.op==Op.builtin&&f.value>=Builtin.powNN&&f.value<=Builtin.powCN&&constant(q.a)&&variableAt(q.b,0)) result=atom(CFiniteKind.geometric,s,id,arena.at(nodes[q.a].data));
+				// c^(n+k), the geometric sequence scaled by c^k, and c^(n-k) for a
+				// nonzero rational or real c, past k, scaled by (c⁻¹)^k.
+				else if(f.op==Op.builtin&&f.value>=Builtin.powNN&&f.value<=Builtin.powCN&&constant(q.a)){
+					uint shift; bool delay; auto c=arena.at(nodes[q.a].data);
+					bool field=(s==Sort.rational||s==Sort.real_)&&arena.isNumber(c)&&!arena.number(c).zero;
+					if(shiftedIndex(q.b,shift,delay)&&(!delay||field)){
+						CFiniteSequence m; m.kind=delay?CFiniteKind.delayed:CFiniteKind.shifted; m.sort=s; m.source=id; m.value=c; m.b=shift; m.size=1;
+						auto scale=delay?arena.pow(arena.inv(c),shift):arena.pow(c,shift);
+						m.matrix=[c]; m.initial=[one(s)]; m.output=[arena.mul(scale,one(s),true)];
+						if(delay&&shift>minimumOrder) minimumOrder=shift;
+						result=save(m);
+					}else if(delay&&shift<=8){
+						// Otherwise past k the powers that a shift register of k+1 cells
+						// delays by k steps.
+						CFiniteSequence m; m.kind=CFiniteKind.register; m.sort=s; m.source=id; m.value=c; m.b=shift; m.size=shift+1;
+						foreach(i;0..m.size) foreach(j;0..m.size) m.matrix~=j==i+1?one(s):i==shift&&j==shift?c:zero(s);
+						foreach(i;0..m.size){ m.initial~=i==shift?one(s):zero(s); m.output~=i==0?one(s):zero(s); }
+						if(shift>minimumOrder) minimumOrder=shift;
+						result=save(m);
+					}
+				}
 				else{
 					uint exponent=uint.max;
 					if(f.op==Op.pow&&f.value<=8) exponent=cast(uint)f.value;
@@ -13534,7 +13565,7 @@ final class Bindings{
 		// Certify both the entire initial segment and an unconditional tail.
 		// Testing only a few numeric indices would miss holes or later branches.
 		// Every lag needs a seed.
-		uint order=lags,variableIndex;
+		uint order=lags>minimumOrder?lags:minimumOrder,variableIndex;
 		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){ enforce(q.value<uint.max-1,"scalar variable limit exceeded"); if(q.value>=variableIndex) variableIndex=cast(uint)q.value+1; } }
 		auto argument=arena.variable(Sort.natural,variableIndex);
 		RecurrenceFact[] facts; Term[] seeds;
@@ -35511,6 +35542,10 @@ final class Bindings{
 								case CFiniteKind.right:rhs="(.right "~model(m.a)~" "~total(m.value).value~")"; break;
 								case CFiniteKind.map:rhs="(.map "~model(m.a)~" "~hom(m.sort)~")"; break;
 								case CFiniteKind.power:rhs="(.power "~model(m.a)~" "~to!string(m.b)~")"; break;
+								case CFiniteKind.register:rhs="(.delayed "~total(m.value).value~" "~to!string(m.b)~")"; break;
+								case CFiniteKind.shifted,CFiniteKind.delayed:
+									auto scale=m.kind==CFiniteKind.delayed?arena.pow(arena.inv(m.value),m.b):arena.pow(m.value,m.b);
+									rhs="(.left "~total(scale).value~" (.geometric "~total(m.value).value~"))"; break;
 								case CFiniteKind.coordinate:
 									string vector(string[] xs){ auto r="(fun i : Fin 0 => i.elim0)"; foreach_reverse(x;xs)r="(Fin.cons "~x~" "~r~")"; return r; }
 									string[] rows,initial;
@@ -35544,6 +35579,26 @@ final class Bindings{
 									auto field=m.sort==Sort.complex?"C":m.sort==Sort.real_?"R":"";
 									auto hz=field.length?"(Option.some.inj AffineRecurrence.zero"~field~")":"rfl",ho=field.length?"(Option.some.inj AffineRecurrence.one"~field~")":"rfl";
 									return "(CFinite.coordinate_eq "~add~" "~mul~" "~ha~" "~hm~" "~tensorLiteral(leaf,0)~" "~tensorLiteral(leaf,1)~" "~hz~" "~ho~" "~to!string(m.size)~" "~raw(m.a)~" "~raw(m.b)~" _ _ ⟨"~to!string(m.coordinate)~", of_decide_eq_true rfl⟩ "~constants(m.a)~" "~constants(m.b)~" "~forceIndex~")";
+								case CFiniteKind.shifted:{
+									auto scale=arena.pow(m.value,m.b),kk=to!string(m.b);
+									auto he="(AffineRecurrence.apply2_some Functions.addN "~forceIndex~" "~kk~" True.intro)";
+									return "(CFinite.geometric_shift_eq "~valueOperation(z)~" "~totalBinary(z)~" "~total(m.value).value~" "~total(scale).value~" "~forceIndex~" "~kk~" rfl "~total(m.value).proof~" "~he~")";
+								}
+								case CFiniteKind.delayed:{
+									auto inverse=arena.inv(m.value),scale=arena.pow(inverse,m.b),kk=to!string(m.b),a=total(m.value).value;
+									// The literal is nonzero, decided in ℚ, or in ℤ for an integer real.
+									auto cv=arena.view(m.value);
+									auto nonzero=m.sort==Sort.rational?"(of_decide_eq_true rfl : "~a~" ≠ 0)":
+										cv.op==Op.realLit?"(show "~a~" ≠ 0 from Int.cast_ne_zero.mpr (of_decide_eq_true rfl : ("~to!string(cv.value)~" : ℤ) ≠ 0))":
+										"(show "~a~" ≠ 0 from Rat.cast_ne_zero.mpr (of_decide_eq_true rfl : "~SourceCertificates.q(arena.number(m.value).re)~" ≠ 0))";
+									auto hb="((mul_pow "~total(inverse).value~" "~a~" "~kk~").symm.trans ((congrArg (fun t => t ^ "~kk~") (inv_mul_cancel₀ "~nonzero~")).trans (one_pow "~kk~")))";
+									auto he="(LinearRecurrence.lag x "~to!string(s.order)~" "~kk~" (of_decide_eq_true rfl))";
+									return "(CFinite.geometric_delay_eq "~valueOperation(z)~" "~totalBinary(z)~" "~a~" "~total(scale).value~" x "~to!string(s.order)~" "~kk~" (of_decide_eq_true rfl) "~hb~" "~total(m.value).proof~" "~he~")";
+								}
+								case CFiniteKind.register:{
+									auto ord=to!string(s.order),kk=to!string(m.b);
+									return "(CFinite.delayed_eq "~valueOperation(z)~" "~totalBinary(z)~" "~total(m.value).value~" x "~ord~" "~kk~" (of_decide_eq_true rfl) "~total(m.value).proof~" (LinearRecurrence.lag x "~ord~" "~kk~" (of_decide_eq_true rfl)))";
+								}
 								case CFiniteKind.zero,CFiniteKind.left,CFiniteKind.right:assert(0);
 							}
 						}

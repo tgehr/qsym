@@ -45,7 +45,15 @@ private Case[] cases(){ return [
  Case("MissingZeroSeed","n*n","ℕ","",-1,2,0,true,"n=1","n"),
  Case("LaterSeed","n*n","ℕ","",-1,2,0,false,"n=0 ∨ n=20","n"),
  Case("PrefixBudget","n*n","ℕ","",-1,2,0,false,"n≤16","n"),
- Case("StateBudget","n^5","ℕ","",-1,2,0,false)
+ Case("StateBudget","n^5","ℕ","",-1,2,0,false),
+ // Powers at the index plus a literal are geometric sequences scaled by the
+ // power at the literal; at the index less a literal, of a nonzero rational
+ // or real, past the literal, scaled by its inverse.
+ Case("ShiftedGeometric","2^(n+1)","ℕ","",12),
+ Case("ShiftedNegative","(-1)^(n+2)","ℤ","",13,-2,0),
+ Case("ShiftedReal","3^(n+1)","ℝ","",14),
+ Case("DelayedRational","(1/3)^(n sub 1)","ℚ","",-1,2,1,true),
+ Case("DelayedReal","(-1/2)^(n sub 2)","ℝ","",-1,2,0,true,"n≤1","n","",2,1)
 ]; }
 // Recursions on several earlier values: a shift register of the last ones
 // sits in front of the forcing state.
@@ -59,6 +67,8 @@ private LagCase[] lagCases(){ return [
  // A third seed beyond the two lags.
  LagCase("LagPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n sub 1)+f(n sub 2)+n","ℕ",5,true,true),
  LagCase("LagVariableCoefficient","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else n*f(n sub 2)+n","ℕ",-1,false),
+ LagCase("LagShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^(n+1)","ℕ",6,true,true),
+ LagCase("LagDelayed","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 0 else (1/2)*f(n sub 1)+(1/2)*f(n sub 2)+(-1/2)^(n sub 1)","ℝ",-1,true,true),
 ]; }
 private long power(long a,uint n){long r=1;foreach(i;0..n)r*=a;return r;}
 private long lagged(int which,uint n){
@@ -72,6 +82,7 @@ private long lagged(int which,uint n){
    case 3:v=i<2?1:2*f[i-2]+k; break;
    case 4:v=i<3?1:f[i-3]+power(-1,i); break;
    case 5:v=i<3?k:f[i-1]+f[i-2]+k; break;
+   case 6:v=i<2?k:f[i-1]+f[i-2]+power(2,i+1); break;
    default:assert(0);
   }
   f~=v;
@@ -93,6 +104,9 @@ private long force(int which,uint n){
   case 9:return power(-2,n);
   case 10:return n==0?1:0;
   case 11:return n==1?1:0;
+  case 12:return power(2,n+1);
+  case 13:return power(-1,n+2);
+  case 14:return power(3,n+1);
   default:assert(0);
  }
 }
@@ -105,10 +119,15 @@ int main(string[] args){
   auto r=s.run(owner.arena,source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
   writeln(c.name,": ",text);
   enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==c.solved,c.name~" eligibility");
-  auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
+  // Read back in a fresh session: in one arena the order of the terms of a
+  // sum, as read, follows the order in which the arena first met them.
+  auto fresh=Session.open();FunctionSyntax t;if(c.vars.length)t.declare(c.vars);
+  auto again=t.run(fresh.arena,text);enforce(!again.exhausted&&t.format(fresh.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name.indexOf("Shifted")==0)enforce(proof.indexOf("CFinite.geometric_shift_eq ")>=0,c.name~" shifted power");
+  if(c.name.indexOf("Delayed")==0)enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
   if(c.oracle>=0){
    long expected=c.seed;
@@ -131,6 +150,8 @@ int main(string[] args){
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.solved) enforce(proof.indexOf("CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name=="LagShifted") enforce(proof.indexOf("CFinite.geometric_shift_eq ")>=0,c.name~" shifted power");
+  if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
   if(c.oracle>=0) foreach(uint n;0..8){
    auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));

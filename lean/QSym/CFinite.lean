@@ -223,4 +223,103 @@ theorem coordinate_eq (add mul : Option R → Option R → Option R)
 #qsym_check_axioms Sequence.power_value
 #qsym_check_axioms coordinate_eq
 
+
+/-- A power at the index plus a literal k: the geometric sequence scaled by
+its k-th power. -/
+theorem geometric_shift_eq (op : Option R → Option ℕ → Option R)
+    (hop : ∀ a n, op (some a) (some n) = some (a^n))
+    (a b : R) (n k : ℕ) (hb : a^k = b) {v : Option R} (h : v = some a) {e : Option ℕ}
+    (he : e = some (n + k)) :
+    op v e = some ((Sequence.left b (Sequence.geometric a)).value n) := by
+  rw [h, he, hop, Sequence.left_value, Sequence.geometric_value, ← hb, pow_add, mul_comm]
+
+/-- A power at the index less a literal k, past k: the geometric sequence
+scaled by an inverse of its k-th power. -/
+theorem geometric_delay_eq (op : Option R → Option ℕ → Option R)
+    (hop : ∀ a n, op (some a) (some n) = some (a^n))
+    (a b : R) (x d k : ℕ) (hk : k ≤ d) (hb : b * a^k = 1) {v : Option R} (h : v = some a)
+    {e : Option ℕ} (he : e = some (x + (d - k))) :
+    op v e = some ((Sequence.left b (Sequence.geometric a)).value (x + d)) := by
+  rw [h, he, hop, Sequence.left_value, Sequence.geometric_value]
+  congr 1
+  have hd : x + d = (x + (d - k)) + k := by omega
+  rw [hd, pow_add a (x + (d - k)) k, mul_comm (a ^ (x + (d - k))) (a ^ k), ← mul_assoc, hb, one_mul]
+
+#qsym_check_axioms geometric_shift_eq
+#qsym_check_axioms geometric_delay_eq
+
+/-- The powers of a after a delay of k steps, read from a shift register of
+k+1 cells: zero before k, a^(n-k) from k on. -/
+def Sequence.delayed (a : R) (k : ℕ) : Sequence R :=
+  ⟨k+1, fun i j => if j.val = i.val + 1 then 1 else if i.val = k ∧ j.val = k then a else 0,
+    fun i => if i.val = k then 1 else 0, fun i => if i.val = 0 then 1 else 0⟩
+
+theorem Sequence.delayed_state (a : R) (k n : ℕ) (i : Fin (k+1)) :
+    (delayed a k).state n i = if k ≤ n + i.val then a^(n + i.val - k) else 0 := by
+  induction n generalizing i with
+  | zero =>
+    rw [state_zero]
+    show (if i.val = k then (1 : R) else 0) = _
+    have hi := i.isLt
+    by_cases h : i.val = k
+    · simp [h]
+    · have : ¬ k ≤ 0 + i.val := by omega
+      rw [if_neg h, if_neg this]
+  | succ n ih =>
+    rw [state_succ]
+    show ∑ j : Fin (k+1), (delayed a k).matrix i j * (delayed a k).state n j = _
+    by_cases hk : i.val < k
+    · rw [Finset.sum_eq_single (⟨i.val + 1, show i.val + 1 < k + 1 by omega⟩ : Fin (k+1))]
+      · show (if i.val + 1 = i.val + 1 then (1 : R) else _) * _ = _
+        rw [if_pos rfl, one_mul, ih]
+        have e1 : (n + (i.val + 1)) = n + 1 + i.val := by omega
+        simp only [e1]
+      · intro j _ hj
+        show (if j.val = i.val + 1 then (1 : R) else if i.val = k ∧ j.val = k then a else 0) * _ = 0
+        have h1 : j.val ≠ i.val + 1 := fun h => hj (Fin.ext h)
+        have h2 : ¬ (i.val = k ∧ j.val = k) := fun h => by omega
+        simp [h1, h2]
+      · intro h; exact absurd (Finset.mem_univ _) h
+    · have hik : i.val = k := by have := i.isLt; omega
+      rw [Finset.sum_eq_single (⟨k, show k < k + 1 by omega⟩ : Fin (k+1))]
+      · show (if k = i.val + 1 then (1 : R) else if i.val = k ∧ k = k then a else 0) * _ = _
+        have h1 : k ≠ i.val + 1 := by omega
+        rw [if_neg h1, if_pos ⟨hik, rfl⟩, ih]
+        have c1 : k ≤ n + k := by omega
+        have c2 : k ≤ n + 1 + i.val := by omega
+        simp only [c1, c2, if_true]
+        rw [hik, show n + 1 + k - k = (n + k - k) + 1 by omega, pow_succ, mul_comm]
+      · intro j _ hj
+        show (if j.val = i.val + 1 then (1 : R) else if i.val = k ∧ j.val = k then a else 0) * _ = 0
+        have h1 : j.val ≠ i.val + 1 := by have : j.val < k + 1 := j.isLt; omega
+        have h2 : ¬ (i.val = k ∧ j.val = k) := fun h => hj (Fin.ext h.2)
+        simp [h1, h2]
+      · intro h; exact absurd (Finset.mem_univ _) h
+
+theorem Sequence.delayed_value (a : R) (k n : ℕ) (h : k ≤ n) : (delayed a k).value n = a^(n-k) := by
+  rw [value, dot_eq]
+  show ∑ i : Fin (k+1), (delayed a k).output i * (delayed a k).state n i = _
+  rw [Finset.sum_eq_single (⟨0, show 0 < k + 1 by omega⟩ : Fin (k+1))]
+  · show (if (0 : ℕ) = 0 then (1 : R) else 0) * _ = _
+    rw [if_pos rfl, one_mul, delayed_state]
+    simp [h]
+  · intro j _ hj
+    show (if j.val = 0 then (1 : R) else 0) * _ = 0
+    have : j.val ≠ 0 := fun h0 => hj (Fin.ext h0)
+    simp [this]
+  · intro h0; exact absurd (Finset.mem_univ _) h0
+
+/-- A power at the index less a literal k, past k, in any commutative semiring:
+the delayed powers. -/
+theorem delayed_eq (op : Option R → Option ℕ → Option R)
+    (hop : ∀ a n, op (some a) (some n) = some (a^n))
+    (a : R) (x d k : ℕ) (hk : k ≤ d) {v : Option R} (h : v = some a)
+    {e : Option ℕ} (he : e = some (x + (d - k))) :
+    op v e = some ((Sequence.delayed a k).value (x + d)) := by
+  rw [h, he, hop, Sequence.delayed_value a k (x + d) (by omega)]
+  congr 2; omega
+
+#qsym_check_axioms Sequence.delayed_value
+#qsym_check_axioms delayed_eq
+
 end QSym.CFinite
