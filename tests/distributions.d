@@ -8318,6 +8318,8 @@ private void run(string directory){
 		if(c.name=="RandomSecondQuadraticWeight") enforce(certificate.indexOf("Recursion.fixed_draw_quadratic ")>=0,c.name~" quadratic weight");
 		if(c.name=="RandomSecondTwoCalls") enforce(certificate.indexOf("Ascent.nonzero_of_bound ")>=0,c.name~" guard implied above the base cases");
 		if(c.name.indexOf("RandomMomentParameter")==0) enforce(certificate.indexOf("StrictPolynomial.agree")>=0,c.name~" kernels compared as strict polynomials in the parameter");
+		if(c.name=="DiracTupleAscending") enforce(certificate.indexOf("private theorem opened")>=0,
+			"a large opened tuple body should check its corresponding subexpressions separately");
 		if(c.name.indexOf("DiracTuple")==0||c.name=="DiracVectorFactorial") enforce(certificate.indexOf("Recursion.function_dirac ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name~" components opened");
 		if(c.name=="DiracAccumulatorHarmonic") enforce(certificate.indexOf("Summation.range_defined ")>=0,c.name~" definedness of a finite sum");
 		if(c.name=="HalvingMass") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0&&certificate.indexOf("DivideConquer.solve_sumRing")>=0,c.name~" recursion on masses that halves");

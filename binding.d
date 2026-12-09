@@ -35624,6 +35624,60 @@ final class Bindings{
 				}
 				return chunk(body,target,sigma);
 			}
+			string openedLambda(string environment){
+				auto inside=result.proofs[p.left],closed=nodes[p.to].a;
+				if(treeSizes[n.a]<=64 && treeSizes[closed]<=64 && treeSizes[inside.from]<=64 && treeSizes[inside.to]<=64)
+					return ".lamOpened "~environment~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)";
+				auto prefix="opened"~to!string(i),env=prefix~"Env";
+				stepPrefix~="private noncomputable def "~env~dimDecl~" := "~environment~"\n";
+				if(dimArg.length) env="("~env~dimArg~")";
+				auto parameter=leanType(types[contexts[nodes[n.a].context].type]),scopeName=ctxName(n.context);
+				// Evaluate the two bodies at their corresponding environments,
+				// sharing each subtree equality instead of unfolding both trees.
+				string pointwise(uint body,uint openBody,bool reverse){
+					string[ulong] cache;
+					string chunk(uint src,uint dst,string binders,string args,string sourceEnv,string targetEnv,uint depth){
+						auto key=(cast(ulong)src<<32)|dst;
+						if(auto known=key in cache) return *known;
+						auto x=nodes[src],y=nodes[dst];
+						auto step="rfl";
+						bool sameChildType(uint before,uint after){
+							if(before==uint.max||after==uint.max) return before==after;
+							return nodes[before].type==nodes[after].type;
+						}
+						if((treeSizes[src]>16||treeSizes[dst]>16) && x.op==y.op && x.type==y.type && x.data==y.data &&
+							x.a!=uint.max && sameChildType(x.a,y.a) && sameChildType(x.b,y.b) && sameChildType(x.c,y.c)){
+							if(x.op==BoundOp.lambda||x.op==BoundOp.set||x.op==BoundOp.fixed){
+								auto ty=leanType(types[contexts[nodes[x.a].context].type]),v="z"~to!string(depth);
+								auto add="(Binding.Env.cons (a := "~ty~") (some "~v~") ";
+								auto child=chunk(x.a,y.a,binders~" ("~v~" : ("~ty~" : Binding.Ty).denote)",args~" "~v,add~sourceEnv~")",add~targetEnv~")",depth+1);
+								if(x.op==BoundOp.set) step="congrArg some (Set.ext (fun "~v~" => (congrArg (· = some true) "~child~").to_iff))";
+								else{
+									step="congrArg some (funext (fun "~v~" => "~child~"))";
+									if(x.op==BoundOp.fixed) step="congrArg Recursion.fixedValue ("~step~")";
+								}
+							}else{
+								auto left=chunk(x.a,y.a,binders,args,sourceEnv,targetEnv,depth);
+								auto right=x.b==uint.max?"":chunk(x.b,y.b,binders,args,sourceEnv,targetEnv,depth);
+								if(x.op==BoundOp.conditional) step="Binding.conditional_congr "~left~" "~right~" "~chunk(x.c,y.c,binders,args,sourceEnv,targetEnv,depth);
+								else{
+									string operation;
+									if(x.op==BoundOp.sequence) operation="(fun (v : Option ("~leanType(types[nodes[x.a].type])~" : Binding.Ty).denote) (w : Option ("~leanType(types[x.type])~" : Binding.Ty).denote) => v.bind (fun _ => w))";
+									else operation=valueOperation(x);
+									step=(right.length?"congrArg₂ ":"congrArg ")~operation~" "~left~(right.length?" "~right:"");
+								}
+							}
+						}
+						auto symbol=prefix~(reverse?"R":"L")~to!string(src)~"_"~to!string(dst);
+						stepPrefix~="private theorem "~symbol~dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~scopeName~") (x : ("~parameter~" : Binding.Ty).denote)"~binders~
+							" : "~name(src)~".eval ξ "~sourceEnv~" = "~name(dst)~".eval ("~env~" ξ x) "~targetEnv~" := "~step~"\n";
+						return cache[key]="("~symbol~dimArg~" γ ξ ρ x"~args~")";
+					}
+					auto proof=chunk(body,openBody,"","","(Binding.Env.cons (a := "~parameter~") (some x) ρ)","ρ",0);
+					return "(fun ξ ρ x => "~proof~(reverse?".symm":"")~")";
+				}
+				return ".lamOpened "~env~" "~proofName(p.left)~" "~pointwise(n.a,inside.from,false)~" "~pointwise(closed,inside.to,true);
+			}
 			string sumZeroProof(){ auto sort=elementSort(types[n.type]); return sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":sort==Sort.real_?"AffineRecurrence.zeroR":sort==Sort.complex?"AffineRecurrence.zeroC":"rfl"; }
 			string sumRawZero(){ return "(n"~to!string(arena.number(Number(0),elementSort(types[n.type])).id)~".eval ξ)"; }
 			string[uint] scaleProofs;
@@ -39547,7 +39601,7 @@ final class Bindings{
 					import qsym.text:scalarSymbol;
 					auto field=leanSort(sort),carrier=sort==Sort.boolean?"Bool":scalarSymbol(sort);
 					auto env="(fun (ξ : Env) (x : "~carrier~") => ({ ξ with "~field~" := fun i => if i = "~to!string(p.extra)~" then x else ξ."~field~" i } : Env))";
-					proof=".lamOpened "~env~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
+					proof=openedLambda(env); break;
 				}
 				case BindingRule.lambdaOpenedTuple:{
 					// The two bodies are the terms of the reduction inside with the
@@ -39579,14 +39633,14 @@ final class Bindings{
 							updates~=field~" := fun i => "~value;
 						}
 						auto env="(fun (ξ : Env) (x : ("~leanType(parameter)~" : Binding.Ty).denote) => ({ ξ with "~updates.join(", ")~" } : Env))";
-						proof=".lamOpened "~env~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
+						proof=openedLambda(env); break;
 					}
 					enforce(ty.kind==TypeKind.vector&&pool.scalarSort(ty.fields[0],sort),"opened components have no scalar environment field");
 					auto field=leanSort(sort),carrier=sort==Sort.boolean?"Bool":scalarSymbol(sort);
 					string value="ξ."~field~" i";
 					foreach_reverse(j;0..ty.length) value="if i = "~to!string(p.extra+j)~" then x "~to!string(j)~" else "~value;
 					auto env="(fun (ξ : Env) (x : Fin "~to!string(ty.length)~" → "~carrier~") => ({ ξ with "~field~" := fun i => "~value~" } : Env))";
-					proof=".lamOpened "~env~" "~proofName(p.left)~" (fun _ _ _ => rfl) (fun _ _ _ => rfl)"; break;
+					proof=openedLambda(env); break;
 				}
 				case BindingRule.distributionMassPoint:{
 					string under(uint id){return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";
