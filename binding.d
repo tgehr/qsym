@@ -2784,13 +2784,24 @@ final class Bindings{
 		shift.ratio=tail.a;
 		return true;
 	}
+	/// A kernel that calls itself only at its input, whose row none of the
+	/// special kernels matches, is at each input the distribution fixed point
+	/// of its row there.
+	private bool pointwiseKernel(BoundTerm fn){
+		NatShift shift; ReturningCall returning; AffineCall retry; TerminalRetry branch; ClassifiedRetry classes;
+		SharedScale common; string law;
+		return forwardedInput(fn)==uint.max&&!terminalRetry(fn,branch)&&!branchingCalls(fn,classes)&&
+			!returningCall(fn,returning)&&!naturalKernelShift(fn,shift)&&!affineCall(fn,retry)&&!rankedBranches(fn)&&
+			!sharedScaleCalls(fn,common)&&!sharedAffine(fn,common)&&pointwiseCalls(node(fn).a,law);
+	}
 	/// Look through the function position before visiting an applied kernel.
 	/// Other applications can keep the usual observer-first normalization.
 	private bool exposesShift(uint id){
 		auto n=nodes[id];
 		while(n.op==BoundOp.apply||n.op==BoundOp.lambda) n=nodes[n.a];
 		NatShift shift;
-		if(n.op==BoundOp.distributionKernel) return naturalKernelShift(at(nodes[n.a].a),shift);
+		if(n.op==BoundOp.distributionKernel)
+			return naturalKernelShift(at(nodes[n.a].a),shift)||pointwiseKernel(at(nodes[n.a].a));
 		return n.op==BoundOp.distributionFixed&&nodes[n.a].op==BoundOp.lambda&&naturalShift(nodes[n.a].a,shift);
 	}
 	private BoundTerm shiftedKernel(BoundTerm fn,NatShift shift){

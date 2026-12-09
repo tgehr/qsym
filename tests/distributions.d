@@ -4525,6 +4525,13 @@ private Case[] cases(){
 	Case("ExplicitWeightBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else addD(weightD(λ(r:ℕ).(1/3:ℝ),f(n sub 1)),weightD(λ(r:ℕ).(2/3:ℝ),bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).δ(a+b))))))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/3)^n:ℝ)"),
 	Case("ExplicitWeightDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("ExplicitWeightDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	// A kernel that calls itself only at its input is at each input the
+	// distribution fixed point of its row there, also where its observations
+	// read it at a closed input.
+	Case("PointwiseKernelMass","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). addD(scaleD(1/2,δ(0)),scaleD(1/2,bindD(f(n),λ(v:ℕ).δ(v+1)))))(0))","ℝ","1"),
+	Case("PointwiseKernelMean","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). addD(scaleD(1/3,δ(0)),scaleD(2/3,bindD(f(n),λ(v:ℕ).δ(v+1)))))(0)))","ℝ","2"),
+	Case("PointwiseKernelSecond","massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). addD(scaleD(1/2,δ(0)),scaleD(1/2,bindD(f(n),λ(v:ℕ).δ(v+1)))))(0)))","ℝ","3"),
+	Case("PointwiseKernelPoint","massD(weightD(λ(x:ℕ).[x=2],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). addD(scaleD(1/2,δ(0)),scaleD(1/2,bindD(f(n),λ(v:ℕ).δ(v+1)))))(0)))","ℝ","1/8"),
 	// Point masses of recursions that reflect a negative argument once, on ℤ, ℚ
 	// and ℝ, as the deterministic recursions are read.
 	Case("IntegerReflectionPointMasses","μ(f:ℤ→Distribution(ℤ)).λ(x:ℤ).if x<0 then f(-x) else δ(x+1)","ℤ→Distribution(ℤ)","λ(x:ℤ). δ([x≤-1]·(-x+1)+[0≤x]·(x+1))"),
