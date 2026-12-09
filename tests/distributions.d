@@ -3780,6 +3780,7 @@ private Case[] cases(){
 	Case("FormalIntegral","integralD(λ(x:ℝ).δ(x))","Distribution(ℝ)"),
 	Case("RetryObservationSigned","massD(weightD(λ(x:ℝ).x-3,"~retry~"))","ℝ","-2"),
 	Case("RetryObservationPartialOutside","massD(weightD(λ(x:ℝ).1/(x-1),"~retry~"))","ℝ","0"),
+	Case("ComplementRetrySample","bindD(μ₀(d:Distribution(Distribution(ℝ))).addD(scaleD(1-(1/2:ℝ),d),scaleD(1/2,δ(Λx.[0≤x≤1]·λ[x]))),λ(t:Distribution(ℝ)).t)","Distribution(ℝ)","Λ(x:ℝ). [0≤x∧x≤1]·λ[x]"),
 	Case("RetryObservationZeroVisit","massD(weightD(λ(x:ℝ).1/x,μ(d:Distribution(ℝ)).addD(addD(scaleD(0,δ(0)),scaleD(1/4,δ(2))),scaleD(1/2,d))))","ℝ","undefined(ℝ)"),
 	Case("RetryObservationPartialInside","massD(weightD(λ(x:ℝ).1/x,"~retry~"))","ℝ","undefined(ℝ)"),
 	Case("RetryObservationBind","massD(bindD("~retry~",λ(x:ℝ).scaleD(x+1,δ((1:ℕ)))))","ℝ","2"),

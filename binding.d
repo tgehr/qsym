@@ -26292,17 +26292,18 @@ final class Bindings{
 				next=unwrapChart(at(result.output),extra);
 				if(next!=BoundTerm.init) rule=BindingRule.distributionUnwrapChart;
 			}
-			// A scale read as a literal coefficient by the kernel rules has one
+			// Scales and retry rates read by the kernel rules have one literal
 			// representation, including when scalar arithmetic produced a cast.
-			if(steps<budget&&current.op==BoundOp.distributionScale&&nodes[current.a].op==BoundOp.scalar){
+			if(steps<budget&&(current.op==BoundOp.distributionScale||current.op==BoundOp.distributionRetry)&&nodes[current.a].op==BoundOp.scalar){
 				auto weight=arena.at(nodes[current.a].data); Number coefficient;
 				if(!arena.isNumber(weight)&&literalNumber(weight,coefficient)){
 					auto literal=scalar(ctx,arena.real_(coefficient.re));
-					auto scaled=distribution(ctx,BoundOp.distributionScale,[literal,at(current.b)]);
+					auto normalized=distribution(ctx,current.op,[literal,at(current.b)]);
+					if(current.op==BoundOp.distributionRetry) inheritHint(at(result.output),normalized);
 					auto casted=emit(BindingRule.scalarCalculation,current.a,literal.id);
-					auto proof=emit(BindingRule.congr,result.output,scaled.id,casted,emit(BindingRule.refl,current.b,current.b));
+					auto proof=emit(BindingRule.congr,result.output,normalized.id,casted,emit(BindingRule.refl,current.b,current.b));
 					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,proof);
-					return Result(scaled.id,uint.max);
+					return Result(normalized.id,uint.max);
 				}
 			}
 			if(domains&&current.op==BoundOp.distributionScale){
