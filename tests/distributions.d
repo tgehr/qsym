@@ -4525,6 +4525,14 @@ private Case[] cases(){
 	Case("ExplicitWeightBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else addD(weightD(λ(r:ℕ).(1/3:ℝ),f(n sub 1)),weightD(λ(r:ℕ).(2/3:ℝ),bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).δ(a+b))))))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/3)^n:ℝ)"),
 	Case("ExplicitWeightDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("ExplicitWeightDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	// In a recursion written with forms, a bracket on its parameters is a test:
+	// where it fails the term is zero and reads no call, as where the recursion
+	// is written with `if`, also where the bracket is written inside integrals
+	// whose axes it does not read.
+	Case("TestedDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). [k<n]·(1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("TestedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). [k<n]·(1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	Case("RandomDensityBracketQuicksortMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ).∫(a:ℕ).∫(b:ℕ). [k<n]·(1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomDensityBracketQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ).∫(a:ℕ).∫(b:ℕ). [k<n]·(1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r])(4)))","ℝ","29/6"),
 	// A kernel that calls itself only at its input is at each input the
 	// distribution fixed point of its row there, also where its observations
 	// read it at a closed input.
@@ -7843,6 +7851,7 @@ private void run(string directory){
 		if(c.name=="ExplicitWeightMass"||c.name=="ExplicitWeightMean"||c.name=="ExplicitWeightBranchingMass"||c.name=="ExplicitWeightBranchingMean"||c.name=="WeightedDensityKernelMean")
 			enforce(certificate.indexOf("Recursion.fixed_draw_congr ")>=0,c.name~" missing weightings drawn");
 		if(c.name=="ExplicitWeightDescentMass"||c.name=="ExplicitWeightDescentMean") enforce(certificate.indexOf("Recursion.fixed_pick_congr ")>=0,c.name~" missing weighted draws below the argument");
+		if(c.name=="TestedDescentMass"||c.name=="TestedDescentMean") enforce(certificate.indexOf("Recursion.Pick.below_draw_lt ")>=0,c.name~" missing tested draws below the argument");
 		if(c.name.indexOf("DensityRetry")==0||c.name=="WeightedBranchingSecond") enforce(certificate.indexOf("Recursion.fixed_draw_congr ")<0,c.name~" coefficients read as scalings");
 		if(c.name.indexOf("PointwiseFix")==0){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";

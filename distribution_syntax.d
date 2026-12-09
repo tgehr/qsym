@@ -133,6 +133,32 @@ Pattern distributionSyntax(Pattern root){
 		}
 		return result;
 	}
+	// The integrand over `binder` with the brackets that integrals in it write
+	// on neither their own axes nor the output axis lifted to its top: those
+	// that read `binder` stay there, the others are tests of the integral over
+	// `binder`, added to `tests`. The same pattern where nothing is lifted.
+	Pattern liftBrackets(Pattern body,string binder,string axis,ref Pattern[] tests) @safe {
+		Pattern[] factors;
+		void flatten(Pattern q) @safe { if(q.name=="$mul"){ flatten(q.args[0]); flatten(q.args[1]); }else factors~=q; }
+		flatten(body);
+		Pattern[] kept,lifted; bool changed;
+		foreach(f;factors){
+			if(f.name=="$iverson"&&!distributionOccurs(f,axis)&&!distributionOccurs(f,binder)){ lifted~=f; changed=true; continue; }
+			if(f.name=="$integral"&&f.binder!=axis&&f.binder!=binder){
+				Pattern[] inner; auto b=liftBrackets(f.args[0],f.binder,axis,inner);
+				if(b !is f.args[0]||inner.length){
+					foreach(t;inner) if(distributionOccurs(t,binder)) kept~=t; else lifted~=t;
+					auto g=pattern("$integral",[b]); g.binder=f.binder; g.annotation=f.annotation;
+					kept~=g; changed=true; continue;
+				}
+			}
+			kept~=f;
+		}
+		if(!changed||!kept.length) return body;
+		tests~=lifted;
+		Pattern result; foreach(f;kept) result=result is null?f:pattern("$mul",[result,f]);
+		return result;
+	}
 	Pattern delegate(Pattern) @safe expand;
 	// The recursions whose bodies are being read, innermost last.
 	string[] recursions;
@@ -188,6 +214,20 @@ Pattern distributionSyntax(Pattern root){
 		if(p.name=="#"&&p.number==0){ auto t=pattern("$type",[]); t.annotation=ty; return pattern("zeroD",[t]); }
 		if(p.name=="$integral"){
 			enforce(p.binder!=axis,"an integral shadows the distribution output axis");
+			// In the body of a recursion, a bracket written inside integrals whose
+			// axes it does not read is a test of the integrals around it: the
+			// term is zero where it fails, without reading the recursion there.
+			bool reads; foreach(f;recursions) reads|=calls(p.args[0],f);
+			if(reads){
+				Pattern[] tests; auto body=liftBrackets(p.args[0],p.binder,axis,tests);
+				if(body !is p.args[0]||tests.length){
+					auto inner=pattern("$integral",[body]); inner.binder=p.binder; inner.annotation=p.annotation;
+					if(!tests.length) return lower(inner,axis,ty);
+					Pattern test; foreach(t;tests) test=test is null?t.args[0]:pattern("and",[test,t.args[0]]);
+					auto t=pattern("$type",[]); t.annotation=ty;
+					return pattern("$if",[expand(test),lower(inner,axis,ty),pattern("zeroD",[t])]);
+				}
+			}
 			auto param=expandType(p.annotation);
 			// The source is the one factor that is a form on the integration axis:
 			// d[y], or a weighted form or sum of forms such as a finite mixture.
@@ -261,8 +301,24 @@ Pattern distributionSyntax(Pattern root){
 			// So, in the body of a recursion, is one on a form that reads the
 			// recursion, as a call f(n-1)[x] or a composition of one: as the
 			// recursions written with scalings, it scales the distribution.
+			// Its brackets are tests: where one fails the term is zero, and the
+			// form, which may read the recursion where it is not yet defined,
+			// is not read, as in a recursion written with `if`.
 			bool reads; foreach(f;recursions) reads|=calls(d,f);
-			if(reads&&!distributionOccurs(scalar,axis)) return pattern("scaleD",[expand(scalar),lower(d,axis,ty)]);
+			if(reads&&!distributionOccurs(scalar,axis)){
+				Pattern[] factors; Pattern test,rest;
+				void split(Pattern q) @safe { if(q.name=="$mul"){ split(q.args[0]); split(q.args[1]); }else factors~=q; }
+				split(scalar);
+				foreach(q;factors){
+					if(q.name=="$iverson") test=test is null?q.args[0]:pattern("and",[test,q.args[0]]);
+					else rest=rest is null?q:pattern("$mul",[rest,q]);
+				}
+				auto body=lower(d,axis,ty);
+				if(rest !is null) body=pattern("scaleD",[expand(rest),body]);
+				if(test is null) return body;
+				auto t=pattern("$type",[]); t.annotation=ty;
+				return pattern("$if",[expand(test),body,pattern("zeroD",[t])]);
+			}
 			// Adjacent brackets nest, so a weight made only of brackets on the axis
 			// is one mask guarded from left to right; charts are recognized from
 			// that form. Brackets on parameters stay separate factors.
