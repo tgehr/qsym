@@ -4306,7 +4306,7 @@ private Case[] cases(){
 	Case("RandomDrawBranchCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).if c=0 then f(n sub 1) else f(n sub 2)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDrawIndependentPair","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomUnfoldTwoCallsAt","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(5))","ℝ","1"),
-	Case("RandomUnfoldTwoCallsValue","(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)","Distribution(ℕ)","Λ(x:ℕ). (scaleD((1/2:ℝ),Λ(x:ℕ). 1/2·δ(2)[x]+1/2·δ(1)[x]))[x]+(scaleD((1/2:ℝ),Λ(x:ℕ). 1/2·δ(2)[x]+1/2·δ(1)[x]))[x]"),
+	Case("RandomUnfoldTwoCallsValue","(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)","Distribution(ℕ)","1/2·(1/2·δ(2)+1/2·δ(1))+1/2·(1/2·δ(2)+1/2·δ(1))"),
 	Case("RandomUnfoldTwoCallsWeight","massD(weightD(λ(x:ℕ).[x=2],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).addD(scaleD(1/2,δ(a+b)),scaleD(1/2,δ(a))))))(3)))","ℝ","1/2"),
 	// Draws with real results read their compositions through the charts of
 	// the real line, which are the compositions on finite combinations of
@@ -7101,13 +7101,44 @@ private Case[] cases(){
 	Case("RecursiveDistributionState","(μ(f:Distribution(ℝ)→ℝ).λ(d:Distribution(ℝ)).if massD(d)=1 then 4 else f(δ((0:ℝ))))(scaleD(2,δ((7:ℝ))))","ℝ","4"),
 	Case("RecursiveDistributionOutcome","(μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n=0 then δ(δ((0:ℝ))) else f(n sub 1))(1)","Distribution(Distribution(ℝ))","δ(δ((0:ℝ)))"),
 	Case("RecursiveFunctionOutcome","(μ(f:ℕ→Distribution(ℕ→ℕ)).λ(n:ℕ).if n=0 then δ(λ(k:ℕ).k) else f(n sub 1))(1)","Distribution(ℕ→ℕ)","δ(λ(k:ℕ). k)"),
+	Case("StrictMixtureTree","1/2·(1/2·δ(δ((7:ℝ)))+1/2·δ(δ((2:ℝ))))+1/2·δ(δ((1:ℝ)))","Distribution(Distribution(ℝ))","1/2·(1/2·δ(δ((7:ℝ)))+1/2·δ(δ((2:ℝ))))+1/2·δ(δ((1:ℝ)))"),
+	Case("StrictMixtureFunction","λ(f:ℕ→ℕ). λ(c:ℝ). c·(δ(f)+δ(f))","(ℕ→ℕ)→ℝ→Distribution(ℕ→ℕ)","λ(f:ℕ→ℕ). λ(c:ℝ). c·(δ(f)+δ(f))"),
+	Case("StrictMixtureSingular","massD((1/(0:ℝ))·(δ((1:ℝ))+δ((2:ℝ))))","ℝ","undefined(ℝ)"),
 	Case("RecursiveDistributionBottom","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).f(n))(3)","Distribution(ℝ)","Λ(x:ℝ). 0"),
 	Case("RecursivePartialArgument","defined((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else f(n sub 1))(0 sub 1))","𝔹","false"),
 	Case("RecursiveAtom","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else massD(δ(f(n sub 1))))(2)","ℝ"),
 	Case("RecursiveConstant","μ(f:ℕ→ℝ).λ(n:ℕ).massD(δ(1))","ℕ→ℝ")
 ]; }
 
+private void checkMixtureSyntax(){
+	import qsym.binding:BoundTerm,Bindings;
+	auto owner=Session.open(),a=owner.arena; FunctionSyntax s;
+	bool same(Bindings b,BoundTerm x,Bindings c,BoundTerm y) @safe{
+		auto n=b.node(x),m=c.node(y);
+		bool child(uint i,uint j){ return i==uint.max||j==uint.max?i==j:same(b,b.at(i),c,c.at(j)); }
+		return n.op==m.op&&n.data==m.data&&b.type(x)==c.type(y)&&child(n.a,m.a)&&child(n.b,m.b)&&child(n.c,m.c);
+	}
+	// Equal normal forms can hide an extra weighting, or change how a
+	// first-class observer sees nested additions. Compare the input trees.
+	void check(string source,string spelled,bool exactOutput=false){
+		auto left=s.run(a,source),right=s.run(a,spelled);
+		enforce(same(left.bindings,left.original,right.bindings,right.original),source~" constructor mismatch");
+		if(exactOutput){
+			auto rendered=s.format(a,left),printed=s.run(a,rendered);
+			enforce(same(left.bindings,left.reduction.output,printed.bindings,printed.original),rendered~" changed its constructor tree");
+		}
+	}
+	check("λ(d:Distribution(ℝ)). 2·(3·d)","λ(d:Distribution(ℝ)). scaleD(2,scaleD(3,d))",true);
+	check("λ(c:ℝ). λ(d:Distribution(ℝ)). c·(d+(d+d))","λ(c:ℝ). λ(d:Distribution(ℝ)). scaleD(c,addD(d,addD(d,d)))",true);
+	check("1/2·(δ(δ((7:ℝ)))+δ(δ((2:ℝ))))","scaleD(1/2,addD(δ(δ((7:ℝ))),δ(δ((2:ℝ)))))",true);
+	check("λ(f:ℕ→ℕ). (1/(0:ℝ))·(δ(f)+δ(f))","λ(f:ℕ→ℕ). scaleD(1/(0:ℝ),addD(δ(f),δ(f)))");
+	check("(2·(δ(1)+δ(2)):Distribution(ℝ))","(scaleD(2,addD(δ(1),δ(2))):Distribution(ℝ))");
+	check("Λx. (1/(0:ℝ))·(δ(1)[x]+δ(2)[x])","weightD(λ(x:ℝ).(1/(0:ℝ)),addD(δ((1:ℝ)),δ((2:ℝ))))");
+	foreach(source;["δ(1)·δ(2)","1+δ(1)","δ(true)+δ(1)"]) assertThrown(s.run(a,source),source);
+}
+
 private void run(string directory){
+	checkMixtureSyntax();
 	foreach(c;cases()){
 		scope(failure) writeln("Failed distribution case: ",c.name);
 		auto owner=Session.open(),a=owner.arena; FunctionSyntax s;

@@ -337,14 +337,41 @@ struct FunctionSyntax{
 				enforce(p.args.length==2,"get requires a tuple or vector and an index");
 				return finish(b.get(build(p.args[0],ctx,locals,TypeId.init,depth+1),build(p.args[1],ctx,locals,scalarType(Sort.natural),depth+1)));
 			}
-			// The left operand of a binary operation, built to tell types and
-			// vectors from scalars: a scalar operation reads it as it stands,
-			// so that nested sums are built once, not once per enclosing sum.
-			Pattern builtPattern; BoundTerm built;
+			// Scoped forms have already been lowered. At the value level + and ·
+			// construct a sum and a strict real scaling, respectively.
+			bool distributionResult=expected!=TypeId.init&&pool.view(expected).kind==TypeKind.distribution;
+			if(distributionResult&&(p.name=="$add"||p.name=="$mul")){
+				auto scale=p.name=="$mul";
+				auto l=build(p.args[0],ctx,locals,scale?scalarType(Sort.real_):expected,depth+1);
+				auto r=build(p.args[1],ctx,locals,expected,depth+1);
+				return b.distribution(ctx,scale?BoundOp.distributionScale:BoundOp.distributionAdd,[l,r]);
+			}
+			// Reuse operands inspected for overloading when building a scalar
+			// expression. This matters for nested sums and products.
+			Pattern builtPattern,rightPattern; BoundTerm built,rightTerm;
 			if(p.name=="$mul"||p.name=="$times"||p.name=="$add"||p.name=="$pow"||p.name=="$matmul"||p.name=="dot"){
 				enforce(p.args.length==2,"binary operation requires two arguments");
 				auto left=build(p.args[0],ctx,locals,TypeId.init,depth+1),v=pool.view(b.type(left));
 				builtPattern=p.args[0]; built=left;
+				if(p.name=="$add"&&v.kind==TypeKind.distribution){
+					auto right=build(p.args[1],ctx,locals,b.type(left),depth+1);
+					return finish(b.distribution(ctx,BoundOp.distributionAdd,[left,right]));
+				}
+				if(p.name=="$mul"&&v.kind<=TypeKind.complex){
+					bool mayBeDistribution(Pattern q){
+						if(q.name=="$mul"||q.name=="$add") return mayBeDistribution(q.args[q.name=="$mul"?1:0]);
+						if(q.name=="$if") return mayBeDistribution(q.args[1])||mayBeDistribution(q.args[2]);
+						foreach(i,name;locals) if(name==q.name) return q.called||pool.view(localTypes[i]).kind==TypeKind.distribution;
+						return special(q);
+					}
+					if(mayBeDistribution(p.args[1])){
+						rightPattern=p.args[1]; rightTerm=build(rightPattern,ctx,locals,TypeId.init,depth+1);
+						if(pool.view(b.type(rightTerm)).kind==TypeKind.distribution){
+							auto scale=build(p.args[0],ctx,locals,scalarType(Sort.real_),depth+1);
+							return finish(b.distribution(ctx,BoundOp.distributionScale,[scale,rightTerm]));
+						}
+					}
+				}
 				if(v.kind==TypeKind.type_){
 					if(p.name=="$pow") return finish(b.typeValue(ctx,vectorType(b.typeDenoted(left),p.args[1],locals,null,localTypes)));
 					enforce(p.name=="$times"||p.name=="$mul","invalid type operation"); TypeId[] fields;
@@ -495,7 +522,7 @@ struct FunctionSyntax{
 				// A bracket factor guards the other factors in the scalar product.
 				// Hoist its predicate so scalar elaboration can still see the bracket.
 				if(!root&&(special(q)||local)&&!(factor&&hasBracketFactor(q))){
-					auto term=q is builtPattern?built:build(q,ctx,locals,TypeId.init,depth+1); Sort sort;
+					auto term=q is builtPattern?built:q is rightPattern?rightTerm:build(q,ctx,locals,TypeId.init,depth+1); Sort sort;
 					enforce(scalarSort(b.type(term),sort),"scalar operation received a function or set");
 					auto name="$hole"~to!string(holes.length); holes~=term; params~=Parameter(name,sort); return new Pattern(name);
 				}
@@ -759,6 +786,33 @@ struct FunctionSyntax{
 					default:return "("~render(d,names,depth+level+1)~")["~axis~"]";
 				}
 			}
+			// A coefficient on a sum scales the whole first-class presentation.
+			// Multiplying the corresponding scoped form would instead weight it.
+			bool factoredMixture(uint id){
+				auto q=b.node(b.at(id));
+				if(q.op==BoundOp.distributionAdd) return factoredMixture(q.a)||factoredMixture(q.b);
+				if(q.op!=BoundOp.distributionScale) return false;
+				auto operand=b.node(b.at(q.b)).op;
+				return operand==BoundOp.distributionAdd||operand==BoundOp.distributionScale;
+			}
+			string mixture(uint id,uint precedence,uint level){
+				auto term=b.at(id),q=b.node(term);
+				enforce(depth+level<(onSyntaxStack()?512:256),"function formatting depth exceeded");
+				if(q.op==BoundOp.distributionAdd){
+					auto sum=mixture(q.a,1,level+1)~"+"~mixture(q.b,2,level+1);
+					return precedence>1?"("~sum~")":sum;
+				}
+				if(q.op==BoundOp.distributionScale){
+					auto r=render(b.at(q.a),locals,depth+level+1,scalarType(Sort.real_));
+					auto coefficient=b.node(b.at(q.a));
+					bool atomic=numericLiteral(r)||coefficient.op==BoundOp.variable||coefficient.op==BoundOp.global||
+						(coefficient.op==BoundOp.scalar&&a.view(a.at(coefficient.data)).op==Op.variable);
+					auto product=(atomic?r:"("~r~")")~"·"~mixture(q.b,3,level+1);
+					return precedence>2?"("~product~")":product;
+				}
+				auto atom=render(term,locals,depth+level+1);
+				return q.op==BoundOp.distributionDirac||q.op==BoundOp.variable||q.op==BoundOp.global?atom:"("~atom~")";
+			}
 			string projection(uint base,ulong index){
 				while(b.node(b.at(base)).op==BoundOp.rest){ base=b.node(b.at(base)).a; ++index; }
 				return "get("~child(base)~","~to!string(index)~")";
@@ -807,6 +861,8 @@ struct FunctionSyntax{
 					if(pool.view(b.type(t)).kind!=TypeKind.distribution) return "(if "~child(n.a)~" then "~child(n.b)~" else "~child(n.c)~")";
 					goto case BoundOp.distributionZero;
 				case BoundOp.distributionZero,BoundOp.distributionGraphFibre,BoundOp.distributionLebesgue,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionPushforwardOn,BoundOp.distributionBind:{
+					if((n.op==BoundOp.distributionScale||n.op==BoundOp.distributionAdd)&&factoredMixture(t.id))
+						return mixture(t.id,0,0);
 					auto axis=fresh(locals,t==result.reduction.output&&result.outputAxis.length?result.outputAxis:axisHint(t.id));
 					return "Λ("~axis~":"~typeName(pool.view(b.type(t)).fields[0],locals)~"). "~form(t,axis,locals);
 				}
