@@ -23520,10 +23520,9 @@ final class Bindings{
 			if(guard.op!=BoundOp.primitive || arena.view(arena.at(guard.data)).op!=Op.lt ||
 				atom.op!=BoundOp.distributionDirac || atom.a!=guard.a ||
 				nodes[atom.a].op!=BoundOp.variable || nodes[atom.a].data!=0 ||
-				type(at(atom.a))!=scalarType(Sort.real_) || nodes[guard.b].op!=BoundOp.scalar)
+				type(at(atom.a))!=scalarType(Sort.real_) || depends(at(guard.b),0))
 				return BoundTerm.init;
-			ScalarDomain bound,weight;
-			if(!totalRowDomain(guard.b,bound)) return BoundTerm.init;
+			ScalarDomain weight;
 			auto query=at(observation.b);
 			auto coefficient=scalar(context(term),arena.real_(1));
 			bool weighted;
@@ -23535,9 +23534,8 @@ final class Bindings{
 					coefficient=apply(at(prior.a),query); weighted=true;
 				}else if(prior.op!=BoundOp.distributionLebesgue) return BoundTerm.init;
 			}
-			evidence=cast(uint)scalarDomains.length;
-			scalarDomains~=bound;
-			if(weighted) scalarDomains~=weight;
+			evidence=uint.max;
+			if(weighted){ evidence=cast(uint)scalarDomains.length; scalarDomains~=weight; }
 			auto accepted=apply(lambda(at(row.a)),query);
 			return primitive(arena.mask(arena.boolean(true),arena.real_(1)),[accepted,coefficient]);
 		}
@@ -39574,9 +39572,9 @@ final class Bindings{
 					auto row=nodes[nodes[integral?d.a:d.b].a], guard=nodes[row.a];
 					bool weighted=!integral && nodes[d.a].op==BoundOp.distributionWeight;
 					string law=integral?"density_integral":weighted?"density_weighted_bind":"density_lebesgue_bind";
-					auto weight=weighted?realBody(nodes[d.a].a)~" "~rowTotalProof(p.extra+1)~" ":"";
-					auto step="Distribution.AcceptedRay."~law~" "~weight~
-						"(bound := ("~realRow(guard.b)~" 0)) ("~rowTotalProof(p.extra)~" 0) "~realRow(row.a)~
+					auto weight=weighted?realBody(nodes[d.a].a)~" "~rowTotalProof(p.extra)~" ":"";
+					auto step="Distribution.AcceptedRay."~law~"_at "~weight~
+						"("~realRow(guard.b)~" 0) "~realRow(row.a)~
 						" (fun _ => rfl) ("~name(n.b)~".eval ξ ρ)";
 					if(!weighted){
 						auto one=nodes[nodes[p.to].b].data;

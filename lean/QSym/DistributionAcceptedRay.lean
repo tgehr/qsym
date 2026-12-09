@@ -155,4 +155,68 @@ theorem density_integral {bound : Option ℝ} (hb : Value.Defined bound) (p : �
     · intro x hx
       simpa [hp, Value.lt, not_lt.mpr hx, Binding.conditionalValue, zeroValue] using EmptyRow.zero
 
+/-- A missing cut makes its comparison missing at every incoming point,
+including points with zero source coefficient. -/
+private theorem invalid_rows (rows : ℝ → D ℝ) (h : ∀ x, rows x = .invalid) (y : ℝ) :
+    densityAt (realIntegralRows rows) y = none := by
+  rw [realIntegralRows_of_invalid (h 0)]
+  change ite ((0:ℝ) = 0) (partialIntegral MeasureTheory.volume _) none = _
+  rw [if_pos rfl]
+  apply Option.eq_none_iff_forall_not_mem.mpr
+  intro c hc
+  have hd := ((partialIntegral_defined_iff ..).mp ⟨c,hc⟩).1 0
+  simp [h,realFibre,RealDensityFibre.density,Value.Defined] at hd
+
+theorem density_bind_at (w : ℝ → Option ℝ) (hw : ∀ x, Value.Defined (w x))
+    (bound : Option ℝ) (p : ℝ → Option Bool) (hp : ∀ x, p x = Value.lt (some x) bound)
+    (y : Option ℝ) :
+    densityAtValue (realBindValue (some (.density w some))
+      (some fun x => Binding.conditionalValue (p x) (diracValue (some x)) zeroValue)) y =
+      Value.mask (y.bind p) (y.bind w) := by
+  cases bound with
+  | some b => exact density_bind w hw ⟨b,rfl⟩ p hp y
+  | none =>
+    cases y with
+    | none => rfl
+    | some y =>
+      simp only [Option.some_bind, hp, Value.lt, Option.bind_none, Value.mask]
+      apply invalid_rows
+      intro x
+      obtain ⟨c,hc⟩ := hw x
+      simp [hp, Value.lt, hc, Binding.conditionalValue, scaleValue]
+
+theorem density_weighted_bind_at (w : ℝ → Option ℝ) (hw : ∀ x, Value.Defined (w x))
+    (bound : Option ℝ) (p : ℝ → Option Bool) (hp : ∀ x, p x = Value.lt (some x) bound)
+    (y : Option ℝ) :
+    densityAtValue (realBindValue (weightValue (some w) lebesgueValue)
+      (some fun x => Binding.conditionalValue (p x) (diracValue (some x)) zeroValue)) y =
+      Value.mask (y.bind p) (y.bind w) := by
+  change densityAtValue (realBindValue (some (.density (fun x => Value.mul (some 1) (w x)) some)) _) _ = _
+  simp only [Value.mul_one_left]
+  exact density_bind_at w hw bound p hp y
+
+theorem density_lebesgue_bind_at (bound : Option ℝ) (p : ℝ → Option Bool)
+    (hp : ∀ x, p x = Value.lt (some x) bound) (y : Option ℝ) :
+    densityAtValue (realBindValue lebesgueValue
+      (some fun x => Binding.conditionalValue (p x) (diracValue (some x)) zeroValue)) y =
+      Value.mask (y.bind p) (some 1) := by
+  cases y with
+  | none => rfl
+  | some y => exact density_bind_at (fun _ => some 1) (fun _ => ⟨1,rfl⟩) bound p hp (some y)
+
+theorem density_integral_at (bound : Option ℝ) (p : ℝ → Option Bool)
+    (hp : ∀ x, p x = Value.lt (some x) bound) (y : Option ℝ) :
+    densityAtValue (realIntegralValue
+      (some fun x => Binding.conditionalValue (p x) (diracValue (some x)) zeroValue)) y =
+      Value.mask (y.bind p) (some 1) := by
+  cases bound with
+  | some b => exact density_integral ⟨b,rfl⟩ p hp y
+  | none =>
+    cases y with
+    | none => rfl
+    | some y =>
+      simp only [Option.some_bind, hp, Value.lt, Option.bind_none, Value.mask]
+      apply invalid_rows
+      intro x
+      simp [hp, Value.lt, Binding.conditionalValue]
 end QSym.Distribution.AcceptedRay
