@@ -49,7 +49,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -579,6 +579,25 @@ final class Bindings{
 	// The recursions whose isolated normalization asks whether the solvers
 	// take them as they are: they are not peeled inside it.
 	private uint[] unpeeled;
+	// The same for the reading of a recursion through its values up to a
+	// threshold.
+	private uint[] unthresholded;
+	// Whether a reading through the values up to a threshold is under way:
+	// the trials inside it read no other recursion so.
+	private uint thresholdNesting;
+	// Whether the solvers are trying a recursion that a reflection made: it
+	// is read as the solvers take it, not through its values up to a
+	// threshold, which would preempt the reflections after it.
+	private uint reflecting;
+	// Whether no recursion is read through its values up to a threshold, as
+	// in the first trials of the sums below the argument of a recursion.
+	private uint thresholdsOff;
+	// The readings through values up to a threshold that the trials found,
+	// shared by the normalizations: the new recursion, the threshold, the
+	// values, the decided tests, their literals, the body with them decided
+	// and as it normalizes; or none, with the search budget it had.
+	private struct ThresholdPlan{ uint read=uint.max,decidedBody,step,budget; ulong c; uint[] values,tests,literals; }
+	private ThresholdPlan[uint] thresholdPlans;
 	// Inside an isolated normalization that asks whether the other rules
 	// read the mass of a recursion, masses are not read as recursions on
 	// masses.
@@ -3632,6 +3651,63 @@ final class Bindings{
 		auto r=arena.number(x).re; if(!r.small||r.integer<0) return false;
 		strict=f==Builtin.ltN; bound=cast(ulong)r.integer; return true;
 	}
+	// The largest c past which the tests of the argument against literals in
+	// a body, at the index 0, are decided: `n≤c`, `n<c+1`, `c<n`, `c+1≤n`,
+	// `n=c` and `n=0`, as the parser writes them, also of `n sub k`; 0 where
+	// there is none. Terms under binders are not read.
+	private ulong testThreshold(uint id){
+		ulong literal(uint x){
+			if(nodes[x].op!=BoundOp.scalar) return ulong.max;
+			auto t=arena.at(nodes[x].data); if(!arena.isNumber(t)) return ulong.max;
+			auto r=arena.number(t).re; if(!r.small||r.integer<0||r.integer>1024) return ulong.max;
+			return cast(ulong)r.integer;
+		}
+		bool builtin(uint x,Builtin f){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==f; }
+		// The offset k of `n sub k`, of `n` itself 0, or ulong.max.
+		ulong offset(uint x){
+			if(nodes[x].op==BoundOp.variable) return nodes[x].data==0?0:ulong.max;
+			if(builtin(x,Builtin.castNZ)) return offset(nodes[x].a);
+			if(builtin(x,Builtin.subN)){
+				auto k=literal(nodes[x].b),inner=offset(nodes[x].a);
+				return k==ulong.max||inner==ulong.max?ulong.max:inner+k;
+			}
+			return ulong.max;
+		}
+		// The literal d of the integer `(-1)·d` of a test `n = d`.
+		ulong negated(uint x){
+			if(nodes[x].op!=BoundOp.scalar) return ulong.max;
+			auto t=arena.at(nodes[x].data),v=arena.view(t);
+			if(v.op!=Op.builtin||v.value!=Builtin.mulZ) return ulong.max;
+			auto u=arena.viewChild(t,0),w=arena.viewChild(t,1);
+			if(!arena.isNumber(u)||!arena.isNumber(w)||arena.number(u).re!=Rational(-1)) return ulong.max;
+			auto r=arena.number(w).re; if(!r.small||r.integer<0||r.integer>1024) return ulong.max;
+			return cast(ulong)r.integer;
+		}
+		ulong best;
+		void note(ulong c){ if(c!=ulong.max&&c>best) best=c; }
+		void scan(uint x,uint depth){
+			if(depth>64) return;
+			auto q=nodes[x];
+			if(q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed) return;
+			if(builtin(x,Builtin.leN)||builtin(x,Builtin.ltN)){
+				bool strict=builtin(x,Builtin.ltN);
+				auto k=offset(q.a),c=literal(q.b);
+				if(k!=ulong.max&&c!=ulong.max) note(strict?(c?c-1+k:ulong.max):c+k);
+				k=offset(q.b); c=literal(q.a);
+				if(k!=ulong.max&&c!=ulong.max) note(strict?c+k:(c?c-1+k:ulong.max));
+			}
+			if(builtin(x,Builtin.nonzeroZ)){
+				auto k=offset(q.a); if(k!=ulong.max) note(k);
+				if(builtin(q.a,Builtin.addZ)){
+					auto j=offset(nodes[q.a].a),d=negated(nodes[q.a].b);
+					if(j!=ulong.max&&d!=ulong.max) note(d+j);
+				}
+			}
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) scan(c,depth+1);
+		}
+		scan(id,0);
+		return best;
+	}
 	// The largest k of the countdowns `f(n sub k)` in a body.
 	private ulong countdownReach(uint id){
 		auto q=nodes[id]; ulong k,reach;
@@ -3802,6 +3878,10 @@ final class Bindings{
 	}
 	private bool peelSuppressed(uint id){
 		foreach(x;unpeeled) if(x==id) return true;
+		return false;
+	}
+	private bool thresholdSuppressed(uint id){
+		foreach(x;unthresholded) if(x==id) return true;
 		return false;
 	}
 	// Countdowns in the step that reach back k<c steps at most: from c-k on,
@@ -15512,19 +15592,21 @@ final class Bindings{
 		Table!(uint,uint) forwardTrials;
 		// The trials of recursions as they are, not peeled.
 		Table!(uint,uint) unpeeledTrials;
+		// And not read through their values up to a threshold: that one, or none.
+		Table!(uint,uint) unthresholdedTrials,offTrials;
 		uint tryForward(BoundTerm query){
 			// A recursion that is asked whether the solvers take it as it is, not
 			// peeled, is tried apart: a trial that peeled it does not tell.
-			bool asItIs=peelSuppressed(query.id);
-			auto cached=asItIs?Result(uint.max,uint.max):memo.get(query.id,Result(uint.max,uint.max));
+			bool asItIs=peelSuppressed(query.id),plain=!asItIs&&thresholdSuppressed(query.id),off=!asItIs&&!plain&&thresholdsOff;
+			auto cached=asItIs||plain||off?Result(uint.max,uint.max):memo.get(query.id,Result(uint.max,uint.max));
 			if(cached.output!=uint.max) return cached.output;
-			auto known=(asItIs?unpeeledTrials:forwardTrials).get(query.id,uint.max);
+			auto known=(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:forwardTrials).get(query.id,uint.max);
 			if(known!=uint.max) return known;
 			if(!forwardSearch) return uint.max;
 			auto trial=this.normalize(query,forwardSearch,domains);
 			forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
 			if(trial.exhausted) return uint.max;
-			(asItIs?unpeeledTrials:forwardTrials).set(query.id,trial.output.id);
+			(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:forwardTrials).set(query.id,trial.output.id);
 			return trial.output.id;
 		}
 		bool matchesForward(BoundTerm test,BoundTerm wanted){ return tryForward(test)==wanted.id; }
@@ -15694,6 +15776,13 @@ final class Bindings{
 		// where that is solved through the sums below the argument: the index of
 		// the reading of the lowering, or uint.max.
 		Table!(uint,uint) lowerBases;
+		// The recursions on ℕ whose tests are decided past a threshold, read
+		// through their values up to it where they are then solved: the index
+		// of the reading, or uint.max; uint.max also while it is being read.
+		Table!(uint,uint) thresholds;
+		// The recursions read through the sums below their arguments, whose
+		// recursions on sums are solved through their values up to a threshold.
+		Table!(uint,uint) thresholdPrefixes;
 		bool outsideDomain(BoundTerm fn,BoundTerm argument,BoundTerm falsity){
 			auto known=callDomains.get(fn.id,uint.max-1);
 			if(known==uint.max-1){
@@ -15732,7 +15821,9 @@ final class Bindings{
 			if(input==Term.init) return ordinary;
 			auto opts=Options(DensityMode.preserve,true); opts.expandScalarEmbeddings=true;
 			auto value=simplify(arena,input,opts);
-			if(value.exhausted||value.output!=arena.boolean(true)) return ordinary;
+			// The truth is a literal: true, or false for a test that never holds.
+			auto literal=nodes[node(truth).a].op==BoundOp.scalar?arena.at(nodes[node(truth).a].data):arena.boolean(true);
+			if(value.exhausted||value.output!=literal) return ordinary;
 			auto domain=simplifyDomain(arena,input,[],opts);
 			if(domain.exhausted||domain.output!=arena.boolean(true)) return ordinary;
 			auto certificate=cast(uint)scalarDomains.length;
@@ -25138,6 +25229,147 @@ final class Bindings{
 			}
 			return reading~checks~bases~outs;
 		}
+		// A recursion on ℕ that calls itself at countdowns, whose tests of the
+		// argument against literals are all decided past a threshold c, as
+		// `[n=0]·0+[¬(n=0)]·([n≤2]·1+…)` or the recursion on the sums of a
+		// recursion with base cases `n≤1` is: the recursion whose body is its
+		// values up to c, read at the literals, and its body past c, which the
+		// peel then shifts down. The reading: that recursion, c, the values
+		// and the proofs of the values; or none. Only where the solvers do not
+		// already close the recursion as it is, and the new one is closed.
+		uint[] thresholdReading(BoundTerm fn,uint depth){
+			uint[] none;
+			auto lam=at(node(fn).a),bodyId=node(lam).a,ty=pool.view(type(fn)); Sort sort;
+			if(!pool.scalarSort(ty.fields[1],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_) return none;
+			PeelShape shape; if(peelShape(bodyId,shape)) return none;
+			if(!countdownReach(bodyId)||!shiftableBody(bodyId)) return none;
+			auto c=testThreshold(bodyId); if(!c||c>8) return none;
+			if(thresholdNesting||reflecting||thresholdsOff) return none;
+			auto outer=context(fn),ctx=context(at(bodyId)),valueType=type(at(bodyId)),length=contexts[ctx.index].length;
+			// Past c, the tests of the body that read the argument alone are
+			// decided: each, read at m+c+1 for every natural m, is a literal.
+			auto past=primitive(arena.call(Builtin.addN,[arena.natural_(0),arena.natural_(0)]),[variable(ctx,0),scalar(ctx,arena.natural_(c+1))]);
+			BoundTerm[] pastValues=[past]; foreach(i;1..length) pastValues~=variable(ctx,cast(uint)i);
+			ThresholdPlan plan;
+			auto cached=fn.id in thresholdPlans;
+			if(cached&&(cached.read!=uint.max||cached.budget>=forwardSearch)) plan=*cached;
+			else{
+				if(!programBody(lam)) return none;
+				++thresholdNesting; scope(exit) --thresholdNesting;
+				plan.budget=forwardSearch; plan.c=c;
+				scope(exit) thresholdPlans[fn.id]=plan;
+				{
+					unthresholded~=fn.id; scope(exit) unthresholded=unthresholded[0..$-1];
+					// Not where the solvers close it, nor where the trial runs out.
+					auto direct=tryForward(fn);
+					if(direct==uint.max||!containsFixed(direct)&&!containsPower(direct)) return none;
+				}
+				Table!(uint,bool) seenTests;
+				// The literal of a test read past c, or uint.max.
+				uint decided(uint x){
+					auto moved=substitute(at(x),ctx,pastValues),fresh=freshScalarIndex(moved.id);
+					auto input=scalarBody(moved,arena.variable(Sort.natural,fresh));
+					if(input==Term.init) return uint.max;
+					auto opts=Options(DensityMode.preserve,true); opts.expandScalarEmbeddings=true;
+					auto value=simplify(arena,input,opts);
+					if(value.exhausted||value.output!=arena.boolean(true)&&value.output!=arena.boolean(false)) return uint.max;
+					auto domain=simplifyDomain(arena,input,[],opts);
+					if(domain.exhausted||domain.output!=arena.boolean(true)) return uint.max;
+					return scalar(ctx,value.output).id;
+				}
+				void scanTests(uint x,uint depth_){
+					if(depth_>64||seenTests.get(x,false)) return; seenTests.set(x,true);
+					auto q=nodes[x];
+					if(q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed) return;
+					if(q.op==BoundOp.primitive&&types[q.type]==scalarType(Sort.boolean)&&depends(at(x),0)&&!depends(at(x),1)){
+						auto literal=decided(x);
+						if(literal!=uint.max){ plan.tests~=x; plan.literals~=literal; return; }
+					}
+					foreach(y;[q.a,q.b,q.c]) if(y!=uint.max) scanTests(y,depth_+1);
+				}
+				scanTests(bodyId,0);
+				// The body with those tests decided, and as it normalizes.
+				Table!(uint,uint) replaced;
+				BoundTerm decide(uint x){
+					auto old=replaced.get(x,uint.max); if(old!=uint.max) return at(old);
+					foreach(i,t;plan.tests) if(t==x){ replaced.set(x,plan.literals[i]); return at(plan.literals[i]); }
+					auto q=nodes[x]; BoundTerm result=at(x);
+					if(q.op!=BoundOp.lambda&&q.op!=BoundOp.set&&q.op!=BoundOp.fixed&&q.op!=BoundOp.variable&&q.op!=BoundOp.scalar){
+						BoundTerm[] children; bool changed;
+						foreach(y;[q.a,q.b,q.c]) if(y!=uint.max){ auto r=decide(y); children~=r; changed|=r.id!=y; }
+						if(changed) result=rebuild(at(x),ctx,children);
+					}
+					replaced.set(x,result.id); return result;
+				}
+				plan.decidedBody=decide(bodyId).id;
+				plan.step=plan.tests.length?tryForward(at(plan.decidedBody)):bodyId;
+				if(plan.step==uint.max||!depends(at(plan.step),1)) return none;
+				// The values up to c, closed and defined: a recursion missing some
+				// of them is read through its domain.
+				foreach(k;0..c+1){
+					auto value=tryForward(apply(fn,scalar(outer,arena.natural_(k))));
+					if(value==uint.max||nodes[value].op!=BoundOp.scalar) return none;
+					plan.values~=value;
+				}
+				BoundTerm inside(uint value){ return scalar(ctx,arena.at(nodes[value].data)); }
+				auto natural0=arena.natural_(0);
+				BoundTerm upTo(ulong j){ return primitive(arena.call(Builtin.leN,[natural0,natural0]),[variable(ctx,0),scalar(ctx,arena.natural_(j))]); }
+				auto known=inside(plan.values[c]);
+				foreach_reverse(j;0..c) known=conditional(upTo(j),inside(plan.values[j]),known);
+				auto maskOp=arena.mask(arena.boolean(false),arena.number(Number(0),sort)),not_=arena.not_(arena.boolean(false));
+				auto addOp=scalarOperator(valueType,TensorOp.add),test=upTo(c);
+				auto body2=primitive(addOp,[primitive(maskOp,[test,known]),primitive(maskOp,[primitive(not_,[test]),at(plan.step)])]);
+				BoundTerm read;
+				try read=inheritHint(fn,functionFixed(inheritHint(lam,lambda(body2)),false));
+				catch(Exception) return none;
+				if(node(read).op!=BoundOp.fixed||!programBody(at(node(read).a))) return none;
+				auto trial=tryForward(read);
+				if(trial==uint.max||containsFixed(trial)||containsPower(trial)) return none;
+				plan.read=read.id;
+			}
+			if(plan.read==uint.max) return none;
+			// The values with their proofs, the decided tests and the decided
+			// body with theirs.
+			uint[] proofs;
+			{
+				// The calls unfold the recursion, which is being read here: not a
+				// cycle of the normalization.
+				auto wasActive=active.get(fn.id,false); active.set(fn.id,false);
+				scope(exit) active.set(fn.id,wasActive);
+				foreach(k;0..c+1){
+					auto r=visit(apply(fn,scalar(outer,arena.natural_(k))),depth+1);
+					if(r.output!=plan.values[k]) return none;
+					proofs~=r.proof;
+				}
+			}
+			uint[] testProofs;
+			foreach(i,t;plan.tests){
+				auto moved=substitute(at(t),ctx,pastValues);
+				auto truth=lambda(scalar(ctx,arena.at(nodes[plan.literals[i]].data)));
+				auto r=checkedScalarPredicate(lambda(moved),truth,depth);
+				if(r.output!=truth.id) return none;
+				testProofs~=r.proof;
+			}
+			uint bodyProof=uint.max;
+			if(plan.tests.length){
+				auto r=visit(at(plan.decidedBody),depth+1);
+				if(r.output!=plan.step) return none;
+				bodyProof=r.proof;
+			}
+			// The values that the new recursion knows, read at the literals.
+			uint[] chainProofs;
+			{
+				auto known=at(nodes[nodes[node(at(node(at(plan.read)).a)).a].a].b),fctx=context(lam);
+				foreach(k;0..c+1){
+					auto r=visit(apply(lambda(known),scalar(fctx,arena.natural_(k))),depth+1);
+					if(nodes[r.output].op!=BoundOp.scalar||nodes[r.output].data!=nodes[plan.values[k]].data) return none;
+					chainProofs~=r.proof;
+				}
+			}
+			uint[] reading=[plan.read,cast(uint)c]~plan.values~proofs~[plan.decidedBody,bodyProof,cast(uint)plan.tests.length];
+			foreach(i,t;plan.tests) reading~=[t,plan.literals[i],testProofs[i]];
+			return reading~chainProofs;
+		}
 		// A recursion on ℕ that draws a natural below its argument, with the
 		// first sum of its values at the naturals below the argument, weighed,
 		// at the top of its rows, drawn: the draw there composed with the
@@ -25641,8 +25873,11 @@ final class Bindings{
 						known=uint.max;
 						// The sums below the argument first, which read the row at the
 						// predecessor; where the solvers leave those open, the sums up to
-						// the argument, which read it at the argument.
+						// the argument, which read it at the argument. Not through the
+						// values of the recursions on sums up to a threshold, which are
+						// read last.
 						foreach(upto;[false,true]){
+							++thresholdsOff; scope(exit) --thresholdsOff;
 							auto plan=prefixRecursion(fn,upto);
 							if(!plan.length) break;
 							// A sum that weighs the calls: the rows at the plain sum, weighed,
@@ -25692,6 +25927,47 @@ final class Bindings{
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedLowerBase,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
+				// The same where the recursions on the sums are solved through their
+				// values up to a threshold, as those of a recursion with base cases
+				// `n≤c` that its steps do not give.
+				if(!unit&&v.fields[0]==scalarType(Sort.natural)){
+					auto known=thresholdPrefixes.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						known=uint.max;
+						foreach(upto;[false,true]){
+							auto plan=prefixRecursion(fn,upto);
+							if(!plan.length) break;
+							// A sum that weighs the calls: the rows at the plain sum, weighed,
+							// as they normalize.
+							bool weighed=plan.length==15||plan.length==19;
+							if(weighed){
+								auto normal=tryForward(plan[$-2]); if(normal==uint.max) continue;
+								if(normal!=plan[$-1].id) plan=prefixRecursion(fn,upto,at(normal));
+							}
+							auto trial=tryForward(plan[2]);
+							if(trial!=uint.max&&!containsFixed(trial)){
+								uint[] reading; foreach(x;plan) reading~=x.id;
+								if(weighed){
+									auto rows=visit(plan[$-2],depth+1);
+									if(rows.output!=plan[$-1].id) continue;
+									reading~=rows.proof;
+								}
+								massReadings~=reading; known=cast(uint)(massReadings.length-1);
+								break;
+							}
+						}
+						thresholdPrefixes.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedPrefix,fn.id,next.id,uint.max,uint.max,known);
 						if(n.op==BoundOp.apply){
 							next=apply(next,at(n.b));
 							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
@@ -25755,6 +26031,28 @@ final class Bindings{
 					}
 					if(known!=uint.max){
 						auto next=at(known),proof=emit(BindingRule.fixedPeel,fn.id,next.id);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
+				// Tests of the argument decided past a threshold: the recursion
+				// whose body is its values up to the threshold, read at the
+				// literals, and its body past it, which the peel shifts down. Not
+				// at a literal, which the recursion unfolds to.
+				if(!unit&&v.fields[0]==scalarType(Sort.natural)&&!(n.op==BoundOp.apply&&nodes[n.b].op==BoundOp.scalar)&&!thresholdSuppressed(fn.id)){
+					auto known=thresholds.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						thresholds.set(fn.id,uint.max); known=uint.max;
+						auto reading=thresholdReading(fn,depth);
+						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+						thresholds.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedThreshold,fn.id,next.id,uint.max,uint.max,known);
 						if(n.op==BoundOp.apply){
 							next=apply(next,at(n.b));
 							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
@@ -28220,6 +28518,7 @@ final class Bindings{
 							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit,&choicePowers,&phaseSplit,&decidedChoice,&accumulatorRecursion,&climbAccumulator,&affineCountdown,&thresholdCountdown]){
 								next=reflect(at(result.output),solution);
 								if(next==BoundTerm.init) continue;
+								++reflecting; scope(exit) --reflecting;
 								auto solved=tryForward(at(node(next).b));
 								if(solved!=uint.max&&nodes[solved].op==BoundOp.lambda&&!containsFixed(solved)){
 									if(!solution.phase) break;
@@ -33534,6 +33833,8 @@ final class Bindings{
 			// A shift reads both recursions through their programs.
 			if(p.rule==BindingRule.fixedShift){ rankedStep[p.from]=true; rankedStep[nodes[nodes[p.to].a].a]=true; }
 			if(p.rule==BindingRule.fixedPeel){ rankedStep[p.from]=true; rankedStep[nodes[nodes[nodes[p.to].a].b].a]=true; }
+			// The values up to a threshold read both bodies.
+			if(p.rule==BindingRule.fixedThreshold){ rankedStep[p.from]=true; rankedStep[p.to]=true; }
 			if(p.rule==BindingRule.fixedUnitFirst||p.rule==BindingRule.fixedPointwiseFirst) firstStep[p.from]=true;
 		}
 		// A recursion on a counter and an accumulator reads both programs.
@@ -36681,6 +36982,62 @@ final class Bindings{
 					checks~=" | _ + "~to!string(c)~", h => absurd h (Nat.not_lt.mpr (Nat.le_add_left _ _)))";
 					proof=".ofEq (fun ξ ρ => Binding.fixed_lower_base_expr (b := "~leanType(value)~") "~name(body)~" "~name(body2)~" "~rows~" "~name(baseK)~" ξ ρ "~to!string(c)~
 						" "~hF~" "~hF2~" "~hFF~" "~hbody~" "~checks~")";
+					break;
+				}
+				case BindingRule.fixedThreshold:{
+					// The values up to the threshold c, read at the literals, and the
+					// body past c, with its tests decided there: the recursion whose
+					// body is those values up to c and that body past c has the same
+					// values.
+					auto reading=result.massReadings[p.extra],c=reading[1],target=reading[0];
+					auto value=pool.view(types[n.type]).fields[1],sort=elementSort(value),fnTy=leanType(types[n.type]);
+					auto body=nodes[n.a].a,body2=nodes[nodes[target].a].a,knownMask=nodes[body2].a,known=nodes[knownMask].b;
+					auto stepMask=nodes[body2].b,step=nodes[stepMask].b;
+					auto decidedBody=reading[2+2*(c+1)],bodyProof=reading[3+2*(c+1)],count=reading[4+2*(c+1)];
+					uint[] tests,literals,testProofs;
+					foreach(ti;0..count){ auto at_=5+2*(c+1)+3*ti; tests~=reading[at_]; literals~=reading[at_+1]; testProofs~=reading[at_+2]; }
+					auto add=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
+					auto source=to!string(p.from)~dimArg~" γ ξ ρ",recursion=to!string(target)~dimArg~" γ ξ ρ";
+					auto a="("~leanType(pool.view(types[n.type]).fields[0])~" : Binding.Ty).denote",bTy="("~leanType(value)~" : Binding.Ty).denote";
+					auto dummy="(Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~fnTy~") (some (fun (_ : "~a~") => (none : Option "~bTy~"))) ρ))";
+					auto withG="(Binding.Env.cons (a := "~fnTy~") (some g) ρ)",envG="(Binding.Env.cons (a := .scalar .natural) (some x) "~withG~")";
+					// A body at x, as its recursion's program reads it there.
+					string bodyAt(string which){ return "(congrFun (Option.some.inj (body"~which~" g)) x)"; }
+					// The body with its tests decided agrees with the body past c.
+					string agree(uint b_,uint s_){
+						if(b_==s_) return "rfl";
+						foreach(ti,t;tests) if(t==b_){
+							enforce(s_==literals[ti],"decided test");
+							return "(Binding.decided_past "~name(t)~" "~to!string(c)~" ξ "~withG~" (Binding.Reduction.sound "~proofName(testProofs[ti])~" ξ "~withG~") x hx).symm";
+						}
+						auto u=nodes[b_],w=nodes[s_];
+						enforce(u.op==w.op&&u.data==w.data&&u.type==w.type,"decided body");
+						if(u.op==BoundOp.conditional) return "(Binding.conditional_congr "~agree(u.a,w.a)~" "~agree(u.b,w.b)~" "~agree(u.c,w.c)~")";
+						enforce(u.op==BoundOp.primitive||u.op==BoundOp.guard,"decided body operation");
+						auto op=valueOperation(u);
+						return u.b==uint.max?"(congrArg "~op~" "~agree(u.a,w.a)~")":"(congrArg₂ "~op~" "~agree(u.a,w.a)~" "~agree(u.b,w.b)~")";
+					}
+					auto values="(fun x => "~name(known)~".eval ξ "~dummy~")";
+					auto low="(fun g x hx => "~bodyAt(recursion)~".symm.trans (Recursion.known_expr_low "~add~" _ _ _ (Recursion.leN_true hx)))";
+					// Past c: the body of the new recursion, its body past c, the body
+					// with its tests decided, the body, and its program.
+					string chain=count?"((Binding.Reduction.sound "~proofName(bodyProof)~" ξ "~envG~").symm.trans ("~agree(body,decidedBody)~" : "~
+						name(decidedBody)~".eval ξ "~envG~" = "~name(body)~".eval ξ "~envG~"))":"rfl";
+					auto high="(fun g x hx => "~bodyAt(recursion)~".symm.trans ((Recursion.known_expr_high "~add~" _ _ _ (Recursion.leN_false_of_not hx)).trans ("~
+						chain~".trans "~bodyAt(source)~")))";
+					string cases="(fun x hx => match x, hx with";
+					auto chainAt=5+2*(c+1)+3*count,dummyF="(Binding.Env.cons (a := "~fnTy~") (some (fun (_ : "~a~") => (none : Option "~bTy~"))) ρ)";
+					foreach(k;0..c+1){
+						auto r=result.proofs[reading[2+c+1+k]],literal=nodes[r.from].b;
+						// The value of the recursion at k, its literal, and the values
+						// that the new recursion knows read at k.
+						cases~=" | "~to!string(k)~", _ => ((((congrArg (fun o => Option.bind o (fun g => Option.bind ("~name(literal)~".eval ξ ρ) g)) (fixed"~source~")).symm.trans "~
+							"(Binding.Reduction.sound "~proofName(reading[2+c+1+k])~" ξ ρ)).trans (Binding.Reduction.sound "~proofName(reading[chainAt+k])~" ξ "~dummyF~").symm) : "~
+							"FixedPoint.value (rec"~source~").functional "~to!string(k)~" = "~name(known)~".eval ξ "~dummy.replace("(some x)","(some "~to!string(k)~")")~")";
+					}
+					cases~=" | _ + "~to!string(c+1)~", h => absurd h (Nat.not_le.mpr (Nat.lt_of_lt_of_le (Nat.lt_succ_self "~to!string(c)~") (Nat.le_add_left _ _))))";
+					proof=".ofEq (fun ξ ρ => (fixed"~source~").trans ((congrArg some (Recursion.fixed_known (rec"~source~") (rec"~recursion~") (fun x => x ≤ "~to!string(c)~") "~
+						values~" "~low~" "~high~" "~cases~")).symm.trans (fixed"~recursion~").symm))";
 					break;
 				}
 				case BindingRule.applyGuard:

@@ -450,6 +450,12 @@ string emitLean(Rule[] rules){
 			lean~="  exact Value.refines_"~r.name~" v_x v_a v_b v_v hp0 hp1\n\n#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
 			continue;
 		}
+		// A power of an integer is not one: the cases of the power that is one,
+		// which the rule tactic does not find.
+		if(r.name=="indexed_ZN_ne_one"){
+			lean~="  exact Value.refines_"~r.name~" v_x v_n\n\n#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
+			continue;
+		}
 		if(r.name=="real_power_product_base"){
 			lean~="  exact Value.refines_of_eq (Value.powerR_mul_nonneg v_x v_y v_t hp0 hp1)\n\n#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
 			continue;

@@ -563,6 +563,17 @@ private Case[] cases(){
 		Case("PeeledCountdownSum","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤2 then 0 else f(n sub 1)+1+f(n sub 1)/((n sub 1):ℝ)","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n))",false),
 		Case("PeeledCountdownRational","μ(f:ℕ→ℚ).λ(n:ℕ). if n≤1 then 0 else f(n sub 1)+1/((n sub 1):ℚ)","λ(n:ℕ). [n≠0]·(∑(x:ℕ). [x<n sub 1]·((x+1)⁻¹))",false),
 		Case("PeeledCountdownInteger","μ(f:ℕ→ℤ).λ(n:ℕ). if n≤3 then 1 else f(n sub 1)+((n sub 2):ℤ)","λ(n:ℕ). [3≤n]·(floor((n-3)·(1/2·(n-3)+3/2))+1)+[n≤2]",false),
+		// Tests of the argument decided past a threshold: the values up to it,
+		// read at the literals, and the body past it with its tests decided,
+		// which the peel shifts down. So a base value inside the step, and the
+		// sums of a recursion whose base cases n≤1 its step does not give, also
+		// the mean of random descent so, written with distributions.
+		Case("KnownInnerBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+1)","λ(n:ℕ). ([2≤n]·((n sub 2)+1)+[n=1]:ℝ)",false),
+		Case("KnownInnerQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+(n:ℝ))","λ(n:ℕ). ([2≤n]·((n-2)·(1/2·(n-2)+5/2)+1)+[n=1]:ℝ)",false),
+		Case("KnownInnerNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+n)","λ(n:ℕ). [2≤n]·(floorN((n-2)·(1/2·(n-2)+5/2))+1)+[n=1]",false),
+		Case("KnownSumsBelow","μ(P:ℕ→ℝ).λ(m:ℕ). if m=0 then 0 else P(m sub 1)+(if (m sub 1)≤1 then 0 else (1/((m sub 1):ℝ))*P(m sub 1)+1)","λ(m:ℕ). [2≤m]·((∑(x:ℕ). [x<m sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·m))",false),
+		Case("KnownDescentBaseOne","μ(h:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else 1+∑(k:ℕ). [k<n]·((1/(n:ℝ))·h(k))","λ(n:ℕ). [2≤n]·([n≠0]·mulR([2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n)),n⁻¹)+1)",false),
+		Case("KnownDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))(n)))","λ(n:ℕ). [2≤n]·([n≠0]·(mulR([2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n)),n⁻¹)+[n≠0]))",false),
 		// The values read in the reverse order alone, f(n-1-k), are the values
 		// below the argument as well: the rows at the plain sum, weighed.
 		Case("HistoryReversedOnly","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). (2^n:ℝ)"),
@@ -613,6 +624,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("RealLinearCollected")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
+		if(c.name.indexOf("Known")==0) enforce(proof.indexOf("Recursion.fixed_known ")>=0,c.name~" missing values up to the threshold");
 		// The sums below the argument where the solvers close them, else the sums
 		// up to it.
 		if(c.name.indexOf("History")==0) enforce(proof.indexOf("Binding.fixed_prefix_expr")>=0||proof.indexOf("Binding.fixed_prefix_upto_expr")>=0||

@@ -150,6 +150,7 @@ import QSym.StrictPolynomial
 import QSym.RecursionShift
 import QSym.RecursionGuard
 import QSym.RecursionPeel
+import QSym.RecursionThreshold
 import QSym.RecursionBase
 import QSym.CoupledRecurrence
 import QSym.LinearRecurrence

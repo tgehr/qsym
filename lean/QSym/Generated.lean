@@ -8535,8 +8535,7 @@ theorem r_indexed_ZN_eq_one (v_x : Option (Ty.denote .integer)) (v_n : Option (T
 
 theorem r_indexed_ZN_ne_one (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) :
     Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.powZN.apply v_x v_n) (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((1) : ℤ))))) (Value.not (Value.or (Value.or (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v_n))) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((1) : ℤ))))))) (Value.and (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((-1) : ℤ)))))) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply (Functions.denQ.apply (Functions.mulQ.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)) (Functions.invQ.apply (some (((2) : ℚ) / (1))))))) (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((1) : ℤ))))))))) := qsym_cached% by
-  cases v_x <;> cases v_n
-  all_goals qsym_rule
+  exact Value.refines_indexed_ZN_ne_one v_x v_n
 
 #qsym_check_axioms r_indexed_ZN_ne_one
 

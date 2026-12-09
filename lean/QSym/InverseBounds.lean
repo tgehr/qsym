@@ -556,4 +556,64 @@ theorem refines_real_mask_natural_le_complement (v_x : Option ℕ) (v_a : Option
     | none => simp [Functions.leN, Function2.apply, Value.mask, hxa, h2, Value.add] at hw
     | some v => simp [Functions.leN, Function2.apply, Value.mask, hxa, h2, Value.add] at hw ⊢; exact hw
 
+/-- Half a natural is an integer exactly where the natural is even. -/
+theorem indexed_half_den_one (n : ℕ) : ((n : ℚ) * (2 : ℚ)⁻¹).den = 1 ↔ Even n := by
+  constructor
+  · intro h
+    have h2 : ((((n : ℚ) * 2⁻¹).num : ℤ) : ℚ) = (n : ℚ) * 2⁻¹ := Rat.coe_int_num_of_den_eq_one h
+    have h3 : ((n : ℤ) : ℚ) = ((2 * ((n : ℚ) * 2⁻¹).num : ℤ) : ℚ) := by push_cast; rw [h2]; ring
+    have h4 : (n : ℤ) = 2 * ((n : ℚ) * 2⁻¹).num := by exact_mod_cast h3
+    have h5 : Even (n : ℤ) := ⟨((n : ℚ) * 2⁻¹).num, by rw [h4]; ring⟩
+    exact (Int.even_coe_nat n).mp h5
+  · rintro ⟨k, rfl⟩
+    push_cast
+    have : ((k : ℚ) + k) * 2⁻¹ = ((k : ℤ) : ℚ) := by push_cast; ring
+    rw [this]; exact Rat.den_intCast k
+
+/-- A power of an integer is one exactly at the exponent zero, the base one,
+or the base minus one at an even exponent. -/
+theorem indexed_ZN_one_iff (x : ℤ) (n : ℕ) :
+    x ^ n = 1 ↔ ((n : ℤ) = 0 ∨ x + -1 * 1 = 0 ∨ (x + -1 * -1 = 0 ∧ (((n : ℚ) * (2 / 1 : ℚ)⁻¹).den : ℤ) + -1 * 1 = 0)) := by
+  rw [pow_eq_one_iff_cases]
+  have h := indexed_half_den_one n
+  have h2 : (2 / 1 : ℚ) = 2 := by norm_num
+  rw [h2]
+  constructor
+  · rintro (h0 | h1 | ⟨hm, he⟩)
+    · left; exact_mod_cast h0
+    · right; left; omega
+    · right; right; refine ⟨by omega, ?_⟩
+      have := h.mpr he; omega
+  · rintro (h0 | h1 | ⟨hm, he⟩)
+    · left; exact_mod_cast h0
+    · right; left; omega
+    · right; right; refine ⟨by omega, h.mp (by omega)⟩
+
+private theorem not_some_bool (a : Bool) : Value.not (some a) = some (!a) := rfl
+
+/-- A power of an integer is not one exactly where it is none of the cases
+of a power that is one: the generated rule `indexed_ZN_ne_one`, whose
+cases the rule tactic does not find. -/
+theorem refines_indexed_ZN_ne_one (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.powZN.apply v_x v_n) (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((1) : ℤ))))) (Value.not (Value.or (Value.or (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v_n))) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((1) : ℤ))))))) (Value.and (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((-1) : ℤ)))))) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply (Functions.denQ.apply (Functions.mulQ.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)) (Functions.invQ.apply (some (((2) : ℚ) / (1))))))) (Functions.mulZ.apply (some ((-1) : ℤ)) (some ((1) : ℤ))))))))) := by
+  intro w hw
+  cases v_x with
+  | none => simp [Function1.apply, Function2.apply] at hw
+  | some x =>
+  cases v_n with
+  | none => simp [Function1.apply, Function2.apply] at hw
+  | some n =>
+  have key := indexed_ZN_one_iff x n
+  have hk : (x ^ n + -1 * 1 = 0) ↔ x ^ n = 1 := by constructor <;> intro h <;> linarith
+  rw [← hk] at key
+  have h2 : (2 / 1 : ℚ) ≠ 0 := by norm_num
+  simp only [Functions.nonzeroZ, Functions.addZ, Functions.mulZ, Functions.powZN, Functions.castNZ, Functions.denQ,
+    Functions.mulQ, Functions.castZQ, Functions.invQ, Function1.apply, Function2.apply, Option.bind,
+    h2, ne_eq, not_false_eq_true, if_true, or_some, and_some, not_some_bool, Int.cast_natCast] at hw ⊢
+  rw [← hw]
+  congr 1
+  simp only [Bool.not_or, Bool.not_and, Bool.not_not, decide_not, ← Bool.decide_or, ← Bool.decide_and]
+  congr 1
+  exact decide_eq_decide.mpr (by rw [key]; tauto)
+
 end QSym.Value
