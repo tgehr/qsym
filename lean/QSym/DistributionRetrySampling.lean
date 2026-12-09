@@ -1,4 +1,4 @@
-import QSym.DistributionAtomicIteration
+import QSym.DistributionAtomicKernel
 
 /-! A retry may return a continuous distribution or any other presentation.
 Choose the terminal distribution as an ordinary first-class value, then
@@ -57,5 +57,17 @@ theorem geometric (swap : Bool) (k : α → Option (D β)) (x : Option α)
   rw [fixed_retry swap false q h0 rfl adm (fun _ => rfl),
     retry_point q (1-q) 1 h0 h1 hp (inv_mul_cancel₀ pos.ne').symm rfl rfl cert, if_pos rfl]
   cases x <;> rfl
+
+/-- A retry that passes the same argument back to its callback can be solved at
+that argument. Captures and the input may themselves be higher-order values. -/
+theorem geometricAt (i : ι) (swap : Bool) (k : α → Option (D β)) (x : Option α)
+    (q : ℚ) (h0 : 0 ≤ q) (h1 : q < 1)
+    (body : (ι → Option (D α)) → ι → Option (D α))
+    (localStep : ∀ f t, f i = some t → body f i =
+      retryBody swap false (some (q : ℝ))
+        (scaleValue (some ((1-q : ℚ) : ℝ)) (diracValue x)) t) :
+    run k (kernelValueAt body i) = x.bind k := by
+  rw [kernelValueAt_pointwise body i _ localStep]
+  exact geometric swap k x q h0 h1
 
 end QSym.Distribution.Atomic.RetrySampling
