@@ -76,6 +76,49 @@ theorem shift_castC (m c : ℕ) (d : ℤ) (hd : d = c) :
   subst hd
   simp [Value.add, Function1.apply, Functions.castNZ, Functions.castZQ, Functions.castQR, Functions.castRC]
 
+/-- The index less `k ≤ c` at `n = m + c` is `m` plus `c - k`, and `m` for
+`k = c`. -/
+theorem shift_sub (m c k d : ℕ) (hk : k ≤ c) (hd : d = c - k) :
+    Functions.addN.apply (some m) (some d) = Functions.subN.apply (some (m + c)) (some k) := by
+  subst hd
+  rw [addN_some, subN_some, if_pos (by omega)]
+  congr 1
+  omega
+
+theorem shift_sub_self (m c : ℕ) :
+    (some m : Option ℕ) = Functions.subN.apply (some (m + c)) (some c) := by
+  rw [subN_some, if_pos (by omega)]
+  congr 1
+  omega
+
+/-- The cast of the index less `k ≤ c` at `n = m + c` is the cast of `m`
+plus `c - k`. -/
+theorem shift_sub_castZ (m c k : ℕ) (d : ℤ) (hk : k ≤ c) (hd : d = ((c - k : ℕ) : ℤ)) :
+    Functions.addZ.apply (Functions.castNZ.apply (some m)) (some d) =
+      Functions.castNZ.apply (Functions.subN.apply (some (m + c)) (some k)) := by
+  subst hd
+  rw [subN_some, if_pos (by omega)]
+  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ]
+  omega
+
+theorem shift_sub_castQ (m c k : ℕ) (d : ℚ) (hk : k ≤ c) (hd : d = ((c - k : ℕ) : ℚ)) :
+    Functions.addQ.apply (Functions.castZQ.apply (Functions.castNZ.apply (some m))) (some d) =
+      Functions.castZQ.apply (Functions.castNZ.apply (Functions.subN.apply (some (m + c)) (some k))) := by
+  subst hd
+  rw [subN_some, if_pos (by omega)]
+  have e : ((m + c - k : ℕ) : ℚ) = (m : ℚ) + ((c - k : ℕ) : ℚ) := by
+    rw [Nat.cast_sub (by omega : k ≤ m + c), Nat.cast_sub hk]; push_cast; ring
+  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.castZQ, Functions.addQ, e]
+
+theorem shift_sub_castR (m c k : ℕ) (d : ℤ) (hk : k ≤ c) (hd : d = ((c - k : ℕ) : ℤ)) :
+    Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some m)))) (some (d : ℝ)) =
+      Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.subN.apply (some (m + c)) (some k)))) := by
+  subst hd
+  rw [subN_some, if_pos (by omega)]
+  have e : ((m + c - k : ℕ) : ℝ) = (m : ℝ) + ((c - k : ℕ) : ℝ) := by
+    rw [Nat.cast_sub (by omega : k ≤ m + c), Nat.cast_sub hk]; push_cast; ring
+  simp [Value.add, Function1.apply, Functions.castNZ, Functions.castZQ, Functions.castQR, e]
+
 private theorem functional_apply (p : Program ℕ β β) (h : ℕ → Part β) (x : ℕ) :
     p.functional h x = Part.ofOption (p.eval (fun y => (h y).toOption) x) := by
   change p.continuous x h = _

@@ -557,6 +557,12 @@ private Case[] cases(){
 		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (n·(1/2·n-1/2)+2^n·((n·(-1/2·n-1/2)-2)·(1/2)^n+2)+1:ℝ)"),
 		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (2·(1/2·3^n-1/2)+1:ℝ)",false),
 		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·([n≠0]·mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+1)"),
+		// Base cases n≤c whose step reads the argument less a literal, as a
+		// coefficient: peeled, that reads as the shifted index plus a literal.
+		Case("PeeledCountdownScale","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤2 then 0 else f(n sub 1)*(n:ℝ)/((n sub 1):ℝ)+1","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n))",false),
+		Case("PeeledCountdownSum","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤2 then 0 else f(n sub 1)+1+f(n sub 1)/((n sub 1):ℝ)","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n))",false),
+		Case("PeeledCountdownRational","μ(f:ℕ→ℚ).λ(n:ℕ). if n≤1 then 0 else f(n sub 1)+1/((n sub 1):ℚ)","λ(n:ℕ). [n≠0]·(∑(x:ℕ). [x<n sub 1]·((x+1)⁻¹))",false),
+		Case("PeeledCountdownInteger","μ(f:ℕ→ℤ).λ(n:ℕ). if n≤3 then 1 else f(n sub 1)+((n sub 2):ℤ)","λ(n:ℕ). [3≤n]·(floor((n-3)·(1/2·(n-3)+3/2))+1)+[n≤2]",false),
 		// The values read in the reverse order alone, f(n-1-k), are the values
 		// below the argument as well: the rows at the plain sum, weighed.
 		Case("HistoryReversedOnly","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). (2^n:ℝ)"),

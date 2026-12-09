@@ -4480,6 +4480,13 @@ private Case[] cases(){
 	Case("IntegerReflectionPointMasses","μ(f:ℤ→Distribution(ℤ)).λ(x:ℤ).if x<0 then f(-x) else δ(x+1)","ℤ→Distribution(ℤ)","λ(x:ℤ). δ([x≤-1]·(-x+1)+[0≤x]·(x+1))"),
 	Case("RationalReflectionPointMasses","μ(f:ℚ→Distribution(ℚ)).λ(x:ℚ).if x<0 then f(-x) else δ(x+1)","ℚ→Distribution(ℚ)","λ(x:ℚ). δ([x<0]·(-x+1)+[0≤x]·(x+1))"),
 	Case("RealAbsoluteJumpPointMasses","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x≤0 then δ(x) else f(x-abs(x)-1)","ℝ→Distribution(ℝ)","λ(x:ℝ). δ([x≤0]·x+[0<x]·-1)"),
+	// A recursion that reflects a negative argument once into a base case
+	// whose point mass is missing at a point: its body unfolded twice, which
+	// reads no call any more, as the test of the branch decides the test of
+	// the branch that the call reads, also where the point mass is missing.
+	Case("RealReflectionMissingPointMass","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x<0 then f(-x) else δ(1/x)","ℝ→Distribution(ℝ)","λ(x:ℝ). Λ(x1:ℝ). if x<0 then δ(-x⁻¹)[x1] else δ(x⁻¹)[x1]"),
+	Case("RealReflectionShiftedHole","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x<0 then f(-x) else δ(1/(x-1))","ℝ→Distribution(ℝ)","λ(x:ℝ). Λ(x1:ℝ). if x<0 then (guard(x≠-1,δ((-x-1)⁻¹)))[x1] else δ((x-1)⁻¹)[x1]"),
+	Case("DecidedInnerBranch","λ(f:ℝ→Distribution(ℝ)). λ(x:ℝ). if x<0 then (if -x<0 then f(x) else δ(1/(-x))) else δ(1/x)","(ℝ→Distribution(ℝ))→ℝ→Distribution(ℝ)","λ(f:ℝ→Distribution(ℝ)). λ(x:ℝ). Λ(x1:ℝ). if x<0 then δ(-x⁻¹)[x1] else δ(x⁻¹)[x1]"),
 	// Its mean at a point; the mean as a function of the argument is among
 	// the recurrences, as its solution does not read back as itself.
 	Case("RandomPivotQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),"~quicksortZero~"(3)))","ℝ","8/3"),

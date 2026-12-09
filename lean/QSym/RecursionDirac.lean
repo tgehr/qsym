@@ -190,6 +190,96 @@ theorem conditional_guard_implication_else {α β : Type} (p q : α → Option B
       rw [hp] at hx
       exact congrArg (fun u => Binding.conditionalValue (some false) (v x) u) (Binding.guard_of_true (w x) hx)
 
+/-- The test of a branch decides the test of a branch in one of its arms, at
+each input: the inner branch is the arm that the test selects. -/
+theorem conditional_inner_then_true {α β : Type} (p q : α → Option Bool) (u v w : α → Option β)
+    (h : some (fun x => Value.or (Value.not (p x)) (q x)) = some (fun _ : α => some true)) :
+    some (fun x => Binding.conditionalValue (p x) (Binding.conditionalValue (q x) (u x) (v x)) (w x)) =
+      some (fun x => Binding.conditionalValue (p x) (u x) (w x)) := by
+  apply congrArg some
+  funext x
+  have hx := congrFun (Option.some.inj h) x
+  cases hp : p x with
+  | none => rfl
+  | some b =>
+    cases b with
+    | false => rfl
+    | true =>
+      rw [hp] at hx
+      have hq : q x = some true := by
+        cases hq : q x with
+        | none => rw [hq] at hx; simp [Value.or, Value.not] at hx
+        | some c => cases c with
+          | true => rfl
+          | false => rw [hq] at hx; simp [Value.or, Value.not] at hx
+      simp [Binding.conditionalValue, hq]
+
+theorem conditional_inner_then_false {α β : Type} (p q : α → Option Bool) (u v w : α → Option β)
+    (h : some (fun x => Value.or (Value.not (p x)) (Value.not (q x))) = some (fun _ : α => some true)) :
+    some (fun x => Binding.conditionalValue (p x) (Binding.conditionalValue (q x) (u x) (v x)) (w x)) =
+      some (fun x => Binding.conditionalValue (p x) (v x) (w x)) := by
+  apply congrArg some
+  funext x
+  have hx := congrFun (Option.some.inj h) x
+  cases hp : p x with
+  | none => rfl
+  | some b =>
+    cases b with
+    | false => rfl
+    | true =>
+      rw [hp] at hx
+      have hq : q x = some false := by
+        cases hq : q x with
+        | none => rw [hq] at hx; simp [Value.or, Value.not] at hx
+        | some c => cases c with
+          | false => rfl
+          | true => rw [hq] at hx; simp [Value.or, Value.not] at hx
+      simp [Binding.conditionalValue, hq]
+
+theorem conditional_inner_else_true {α β : Type} (p q : α → Option Bool) (u v w : α → Option β)
+    (h : some (fun x => Value.or (p x) (q x)) = some (fun _ : α => some true)) :
+    some (fun x => Binding.conditionalValue (p x) (w x) (Binding.conditionalValue (q x) (u x) (v x))) =
+      some (fun x => Binding.conditionalValue (p x) (w x) (u x)) := by
+  apply congrArg some
+  funext x
+  have hx := congrFun (Option.some.inj h) x
+  cases hp : p x with
+  | none => rfl
+  | some b =>
+    cases b with
+    | true => rfl
+    | false =>
+      rw [hp] at hx
+      have hq : q x = some true := by
+        cases hq : q x with
+        | none => rw [hq] at hx; simp [Value.or, Value.not] at hx
+        | some c => cases c with
+          | true => rfl
+          | false => rw [hq] at hx; simp [Value.or, Value.not] at hx
+      simp [Binding.conditionalValue, hq]
+
+theorem conditional_inner_else_false {α β : Type} (p q : α → Option Bool) (u v w : α → Option β)
+    (h : some (fun x => Value.or (p x) (Value.not (q x))) = some (fun _ : α => some true)) :
+    some (fun x => Binding.conditionalValue (p x) (w x) (Binding.conditionalValue (q x) (u x) (v x))) =
+      some (fun x => Binding.conditionalValue (p x) (w x) (v x)) := by
+  apply congrArg some
+  funext x
+  have hx := congrFun (Option.some.inj h) x
+  cases hp : p x with
+  | none => rfl
+  | some b =>
+    cases b with
+    | true => rfl
+    | false =>
+      rw [hp] at hx
+      have hq : q x = some false := by
+        cases hq : q x with
+        | none => rw [hq] at hx; simp [Value.or, Value.not] at hx
+        | some c => cases c with
+          | false => rfl
+          | true => rw [hq] at hx; simp [Value.or, Value.not] at hx
+      simp [Binding.conditionalValue, hq]
+
 /-- The point masses at the values of a function, at an argument, are the
 point mass at its value there. -/
 theorem masses_call (R : Option (α → Option β)) (a : Option α) :
