@@ -191,6 +191,7 @@ import QSym.DistributionObservedMixture
 import QSym.DistributionAtomicIdentityDensity
 import QSym.DistributionRetainedFibre
 import QSym.DistributionAcceptedRay
+import QSym.DistributionOpenRestriction
 import QSym.DistributionDeferredRows
 import QSym.DistributionMaskedRootCover
 import QSym.DistributionQuadraticDisintegration
