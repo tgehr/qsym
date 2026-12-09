@@ -4510,6 +4510,21 @@ private Case[] cases(){
 	// one, its mean.
 	Case("WeightedDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then (1/(n:ℝ))·f(k)[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("WeightedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then (1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]) else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	// The second moments of a branching process written with densities.
+	Case("WeightedBranchingSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)·(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℕ). (1/3)·f(n sub 1)[r]+(2/3)·∫(a:ℕ).∫(b:ℕ). f(n sub 1)[a]·f(n sub 1)[b]·δ(a+b)[r])(n)))","ℕ→ℝ","λ(n:ℕ). (6/5·(25/9)^n-1/5·(5/3)^n:ℝ)"),
+	// A geometric retry written with densities, Λ(r). (1/2)·δ(n)[r]+(1/2)·f(n+1)[r]:
+	// its coefficient on the call scales it, and the recursion is the kernel
+	// that the same recursion written with scalings is.
+	Case("DensityRetryMean","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). Λ(r:ℕ). (1/2)·δ(n)[r]+(1/2)·f(n+1)[r])(0)))","ℝ","1"),
+	Case("DensityRetryMass","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). Λ(r:ℕ). (1/2)·δ(n)[r]+(1/2)·f(n+1)[r])(0))","ℝ","1"),
+	// Explicit weightings of draws, by weights that do not read their points:
+	// compositions with scaled point masses.
+	Case("ExplicitWeightMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else addD(weightD(λ(r:ℕ).(1/2:ℝ),f(n sub 1)),weightD(λ(r:ℕ).(1/2:ℝ),bindD(f(n sub 1),λ(v:ℕ).δ(v+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("ExplicitWeightMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else addD(weightD(λ(r:ℕ).(1/2:ℝ),f(n sub 1)),weightD(λ(r:ℕ).(1/2:ℝ),bindD(f(n sub 1),λ(v:ℕ).δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	Case("ExplicitWeightBranchingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else addD(weightD(λ(r:ℕ).(1/3:ℝ),f(n sub 1)),weightD(λ(r:ℕ).(2/3:ℝ),bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).δ(a+b))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("ExplicitWeightBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else addD(weightD(λ(r:ℕ).(1/3:ℝ),f(n sub 1)),weightD(λ(r:ℕ).(2/3:ℝ),bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).δ(a+b))))))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/3)^n:ℝ)"),
+	Case("ExplicitWeightDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("ExplicitWeightDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
 	// Point masses of recursions that reflect a negative argument once, on ℤ, ℚ
 	// and ℝ, as the deterministic recursions are read.
 	Case("IntegerReflectionPointMasses","μ(f:ℤ→Distribution(ℤ)).λ(x:ℤ).if x<0 then f(-x) else δ(x+1)","ℤ→Distribution(ℤ)","λ(x:ℤ). δ([x≤-1]·(-x+1)+[0≤x]·(x+1))"),
@@ -7816,9 +7831,12 @@ private void run(string directory){
 		if(c.name.indexOf("RestrictedCall")==0) enforce(certificate.indexOf("Pointwise.restricted ")>=0,c.name);
 		if(c.name.indexOf("StrictSelfLoop")==0) enforce(certificate.indexOf("Recursion.fixed_strict_point ")>=0,c.name~" missing strict self call");
 		if(c.name.indexOf("RandomMixed")==0) enforce(certificate.indexOf("Distribution.bind_addValue ")>=0,c.name~" missing split mixture");
-		if(c.name.indexOf("WeightedDensity")==0) enforce(certificate.indexOf("Recursion.fixed_draw_congr ")>=0,c.name~" missing weightings drawn");
-		if(c.name.indexOf("WeightedBranching")==0||c.name.indexOf("WeightedExtinction")==0) enforce(certificate.indexOf("Recursion.fixed_draw_congr ")>=0,c.name~" missing weighted draws");
-		if(c.name.indexOf("WeightedDescent")==0) enforce(certificate.indexOf("Recursion.fixed_pick_congr ")>=0,c.name~" missing weighted draws below the argument");
+		// Coefficients on forms that read the recursion are scalings; explicit
+		// weightings are read as compositions with scaled point masses.
+		if(c.name=="ExplicitWeightMass"||c.name=="ExplicitWeightMean"||c.name=="ExplicitWeightBranchingMass"||c.name=="ExplicitWeightBranchingMean"||c.name=="WeightedDensityKernelMean")
+			enforce(certificate.indexOf("Recursion.fixed_draw_congr ")>=0,c.name~" missing weightings drawn");
+		if(c.name=="ExplicitWeightDescentMass"||c.name=="ExplicitWeightDescentMean") enforce(certificate.indexOf("Recursion.fixed_pick_congr ")>=0,c.name~" missing weighted draws below the argument");
+		if(c.name.indexOf("DensityRetry")==0||c.name=="WeightedBranchingSecond") enforce(certificate.indexOf("Recursion.fixed_draw_congr ")<0,c.name~" coefficients read as scalings");
 		if(c.name.indexOf("PointwiseFix")==0){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);

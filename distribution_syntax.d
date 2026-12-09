@@ -73,6 +73,14 @@ bool distributionOccurs(Pattern p,string name) @safe {
 	return false;
 }
 
+// Whether a pattern calls or reads the function `name`, outside binders of it.
+private bool calls(Pattern p,string name) @safe {
+	if(p.binder==name) return false;
+	if(p.name==name) return true;
+	foreach(a;p.args) if(calls(a,name)) return true;
+	return false;
+}
+
 Pattern distributionSyntax(Pattern root){
 	bool form(Pattern p,string axis) @safe {
 		if(p.binder==axis||p.name=="$distribution") return false;
@@ -126,6 +134,8 @@ Pattern distributionSyntax(Pattern root){
 		return result;
 	}
 	Pattern delegate(Pattern) @safe expand;
+	// The recursions whose bodies are being read, innermost last.
+	string[] recursions;
 	TypePattern expandType(TypePattern t) @safe {
 		if(t is null||!t.args.length&&t.predicate is null&&t.dimension is null) return t;
 		auto result=new TypePattern(t.name);
@@ -248,6 +258,11 @@ Pattern distributionSyntax(Pattern root){
 			// including when the coefficient or atom is undefined.
 			if(d.name=="$distributionApply"&&(d.args[0].name=="δ"||d.args[0].name=="dirac")&&!distributionOccurs(scalar,axis))
 				return pattern("scaleD",[expand(scalar),lower(d,axis,ty)]);
+			// So, in the body of a recursion, is one on a form that reads the
+			// recursion, as a call f(n-1)[x] or a composition of one: as the
+			// recursions written with scalings, it scales the distribution.
+			bool reads; foreach(f;recursions) reads|=calls(d,f);
+			if(reads&&!distributionOccurs(scalar,axis)) return pattern("scaleD",[expand(scalar),lower(d,axis,ty)]);
 			// Adjacent brackets nest, so a weight made only of brackets on the axis
 			// is one mask guarded from left to right; charts are recognized from
 			// that form. Brackets on parameters stay separate factors.
@@ -264,6 +279,9 @@ Pattern distributionSyntax(Pattern root){
 		return null;
 	}
 	expand = (Pattern p) @safe {
+		bool fixed=p.name=="$fix"&&p.binder.length;
+		if(fixed) recursions~=p.binder;
+		scope(exit) if(fixed) recursions=recursions[0..$-1];
 		// Accept old printed charts as sugar for the ordinary positive mask.
 		if(p.name=="λ₊"||p.name=="positiveLebesgueD"){
 			enforce(!p.args.length,"positive Lebesgue takes no arguments");
