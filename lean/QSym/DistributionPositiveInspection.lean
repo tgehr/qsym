@@ -87,4 +87,31 @@ theorem two_stages (p : S →o Prop) (lo hi : S) (h : lo ≤ hi) :
       · simp [f, branch, hb, hl]
   exact le_antisymm (f.lfp_le_fixed fixed) (f.map_le_lfp (f.map_le_lfp bot_le))
 
+/-- More generally, any monotone inspection with finitely many possible
+results has a source-independent unfolding bound. Equal weights with different
+visited sets may count as different outcomes. -/
+theorem finite_range (f : S →o S) (results : Finset S) (covers : ∀ x, f x ∈ results) :
+    f.lfp = f^[results.card] ⊥ := by
+  classical
+  let u := fun n : ℕ => f^[n] ⊥
+  have mono : Monotone u := f.monotone.monotone_iterate_of_le_map bot_le
+  have next (n : ℕ) : u (n+1) = f (u n) := Function.iterate_succ_apply' _ _ _
+  have below (n : ℕ) : u n ≤ f.lfp := by
+    induction n with
+    | zero => exact bot_le
+    | succ n ih => simpa only [next, f.map_lfp] using f.monotone ih
+  let visit (i : Fin (results.card+1)) : ↥results := ⟨f (u i.val), covers _⟩
+  obtain ⟨i,j,ne,eq⟩ := Fintype.exists_ne_map_eq_of_card_lt visit (by simp)
+  have finish (i j : Fin (results.card+1)) (ij : i < j) (he : visit i = visit j) :
+      f.lfp = u results.card := by
+    have same : u (j.val+1) = u (i.val+1) :=
+      (next _).trans ((congrArg Subtype.val he.symm).trans (next _).symm)
+    have step : f (u (i.val+1)) ≤ u (i.val+1) := by
+      rw [← next, ← same]
+      exact mono (by omega)
+    exact le_antisymm ((f.lfp_le step).trans (mono (by omega))) (below _)
+  rcases lt_or_gt_of_ne ne with hij | hji
+  · exact finish i j hij eq
+  · exact finish j i hji eq.symm
+
 end QSym.Distribution.Atomic.PositiveInspection
