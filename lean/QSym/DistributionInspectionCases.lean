@@ -55,6 +55,29 @@ theorem least_iff [PartialOrder α] {p : α → Bool} {no yes : α}
     · exact ⟨yn, fun y he => ((both hn hy y).1 he).elim (fun eq => eq.ge) (fun eq => eq ▸ h)⟩
     · exact ⟨yy, fun y he => ((both hn hy y).1 he).elim (fun eq => eq ▸ h) (fun eq => eq.ge)⟩
 
+/-- If all recursive reads feed an observation, the fixed point search
+can take place on the observation results, including exact boundaries. -/
+theorem observed_fixed_iff (observe : α → β) (run : β → α) (x : α) :
+    run (observe x) = x ↔ ∃ b, observe (run b) = b ∧ run b = x := by
+  constructor
+  · intro h
+    exact ⟨observe x, congrArg observe h, h⟩
+  · rintro ⟨b,h,rfl⟩
+    rw [h]
+
+/-- Once a source analysis selects a fixed observation, one unfolding at
+any witness of that observation reproduces the chosen whole kernel. -/
+theorem observed_least [Preorder α] (observe : α → β) (run : β → α)
+    (b : β) (fixed : observe (run b) = b)
+    (least : ∀ c, observe (run c) = c → run b ≤ run c)
+    (seed : α) (witness : observe seed = b) :
+    IsLeast {x | run (observe x) = x} (run (observe seed)) := by
+  rw [witness]
+  refine ⟨(observed_fixed_iff observe run _).2 ⟨b, fixed, rfl⟩, ?_⟩
+  intro x hx
+  obtain ⟨c,h,rfl⟩ := (observed_fixed_iff observe run _).1 hx
+  exact least c h
+
 /-- Recursive inspection of the unchanged argument gives a separate
 equation at each input. An input may itself be a higher-order value. -/
 def rows {α : ι → Type*} (p : ∀ i, α i → Bool) (no yes : ∀ i, α i)
