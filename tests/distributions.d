@@ -138,6 +138,12 @@ private Case[] cases(){
 	Case("MixedDensityOutside","densityAtD(Λ(x:ℝ).δ(0)[x]+[0≤x≤1]*λ[x],2)","ℝ","0"),
 	Case("MixedDensityHole","densityAtD(Λ(x:ℝ).δ(0)[x]+(1/(x-1))*λ[x],1)","ℝ","0⁻¹"),
 	Case("MixedDensityNestedWeights","densityAtD(addD(δ((0:ℝ)),weightD(λ(x:ℝ).x,weightD(λ(x:ℝ).(-2),lebesgueD()))),3)","ℝ","-6"),
+	Case("AtomicIdentityWalk","bindD("~finiteWalk("1/2","1/2")~",λ(x:ℝ).δ(x))","Distribution(ℝ)"),
+	Case("AtomicIdentityNatural","bindD("~finiteWalk("1/2","1/2","1","3","ℕ","(0:ℕ)","(1:ℕ)")~",λ(n:ℕ).δ(n))","Distribution(ℕ)"),
+	Case("AtomicIdentityUnknown","λ(d:Distribution(ℝ)).bindD(d,λ(x:ℝ).δ(x))","Distribution(ℝ)→Distribution(ℝ)","λ(d:Distribution(ℝ)). Λ(x:ℝ). (∫(x1:ℝ). (δ(x1)[x])·(d[x1]))"),
+	Case("AtomicShapeCharge","λ(y:ℝ).densityAtD("~finiteWalk("1/2","1/2")~",y)","ℝ→ℝ","λ(y:{y:ℝ | y≠0∧y≠1}). (0:ℝ)"),
+	Case("AtomicShapeMissingQuery","densityAtD("~finiteWalk("1/2","1/2")~",undefined(ℝ))","ℝ","undefined(ℝ)"),
+	Case("AtomicShapeZeroCharge","densityAtD("~finiteWalk("0","1/4")~",1)","ℝ","0"),
 	Case("ObservedRetryShift","densityAtD(bindD("~mixtureRetry~",λ(x:ℝ).δ(x+4)),4)","ℝ","undefined(ℝ)"),
 	Case("ObservedRetryContinuous","λ(y:ℝ).densityAtD(bindD("~mixtureRetry~",λ(x:ℝ).weightD(λ(z:ℝ).x+z,lebesgueD())),y)","ℝ→ℝ","λ(y:ℝ). 4·y+2"),
 	Case("ObservedRetryCancel","densityAtD(addD(bindD("~mixtureRetry~",λ(x:ℝ).δ(x+4)),scaleD(-2,δ((4:ℝ)))),4)","ℝ","0"),
@@ -7177,6 +7183,12 @@ private void run(string directory){
 		auto certificate=s.exportCertificate(a,r);
 		if(c.name=="StrictPointReciprocal"||c.name=="StrictPointPair")
 			enforce(certificate.indexOf("Distribution.reduce_dirac_missing ")>=0,c.name~" missing payload certificate");
+		if(c.name=="AtomicIdentityWalk"||c.name=="AtomicIdentityNatural"){
+			auto theorem=c.name=="AtomicIdentityWalk"?"ReturnsAtoms.realBind_id ":"ReturnsAtoms.bind_id ";
+			enforce(certificate.indexOf(theorem)>=0&&text.indexOf("∫")<0,c.name);
+		}
+		if(c.name=="AtomicIdentityUnknown") enforce(certificate.indexOf("ReturnsAtoms.realBind_id ")<0,c.name);
+		if(c.name=="AtomicShapeCharge") enforce(certificate.indexOf("ReturnsAtoms.density ")>=0,c.name);
 		if(c.name.indexOf("ObservedRetry")==0) enforce(certificate.indexOf("Distribution.Atomic.ObservedEq.density ")>=0,c.name);
 		if(c.name=="SquareChartOverlap"){
 			// The overlapping sheets reuse scalar subexpressions in independent

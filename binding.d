@@ -44,7 +44,7 @@ private enum BindingRule:ushort{
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
 	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
-	distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
+	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
@@ -15177,6 +15177,68 @@ final class Bindings{
 		if(q.op==Op.builtin) return builtinInfo(cast(Builtin)q.value).total;
 		return q.op==Op.add||q.op==Op.mul||q.op==Op.lt||q.op==Op.le||q.op==Op.nonzero||q.op==Op.not_||q.op==Op.conj||q.op==Op.abs||q.op==Op.pow;
 	}
+	// A successful row built from atoms, signed weights and countable sums
+	// returns the same presentation when bound to the Dirac kernel. An
+	// arbitrary real chart may interpret the same bind as a new integral.
+	private string atomicReturnProof(uint root,bool exporting){
+		enum prefix="Distribution.Atomic.ReturnsAtoms.";
+		uint fuel=512;
+		string visit(uint id,string env,uint self,string assumption,uint level) @safe{
+			if(!fuel) return null; --fuel;
+			auto n=nodes[id];
+			string term(uint j){return exporting?" ("~name(j)~".eval ξ "~env~")":"";}
+			string law(string op,string args=""){return exporting?"("~prefix~op~args~")":"ok";}
+			string sub(uint j) @safe{return visit(j,env,self,assumption,level);}
+			string cons(TypeId ty,string value,string tail){
+				return exporting?"(Binding.Env.cons (a := "~leanType(ty)~") (some "~value~") "~tail~")":"";
+			}
+			string local(string stem){return exporting?stem~to!string(level):"";}
+			switch(n.op){
+				case BoundOp.bottom:return law("missing");
+				case BoundOp.distributionZero:return law("zero");
+				case BoundOp.distributionDirac:return law("dirac",term(n.a));
+				case BoundOp.distributionRetry:return law("retry",term(n.a)~term(n.b));
+				case BoundOp.distributionFixed:return law("fixed",term(n.a));
+				case BoundOp.distributionScale,BoundOp.guard,BoundOp.sequence:{
+					auto child=sub(n.b); if(!child.length) return null;
+					if(n.op==BoundOp.sequence) return law("apply",term(n.a)~" (fun _ => "~child~")");
+					return law(n.op==BoundOp.guard?"guard":"scale",term(n.a)~" "~child);
+				}
+				case BoundOp.distributionAdd,BoundOp.conditional:{
+					bool branch=n.op==BoundOp.conditional;
+					auto a=sub(branch?n.b:n.a); if(!a.length) return null;
+					auto b=sub(branch?n.c:n.b); if(!b.length) return null;
+					return law(branch?"select":"add",(branch?term(n.a):"")~" "~a~" "~b);
+				}
+				case BoundOp.distributionBind:{
+					auto fn=nodes[n.b]; if(fn.op!=BoundOp.lambda) return null;
+					auto source=sub(n.a); if(!source.length) return null;
+					auto x=local("sample");
+					auto ty=pool.view(types[fn.type]).fields[0],bodyEnv=cons(ty,x,env);
+					auto child=visit(fn.a,bodyEnv,self==uint.max?self:self+1,assumption,level+1);
+					if(!child.length) return null;
+					bool realOutput=types[n.type]==pool.distribution(scalarType(Sort.real_));
+					auto cb=exporting?" (fun "~x~" => "~name(fn.a)~".eval ξ "~bodyEnv~")":"";
+					return law(realOutput?"realBind":"bind"," "~source~cb~" (fun "~x~" => "~child~")");
+				}
+				case BoundOp.apply:{
+					auto f=nodes[n.a];
+					if(f.op==BoundOp.variable&&self!=uint.max&&f.data==self)
+						return law("apply",term(n.b)~" "~assumption);
+					if(f.op!=BoundOp.distributionKernel) return null;
+					auto outer=nodes[f.a],inner=nodes[outer.a]; if(inner.op!=BoundOp.lambda) return null;
+					auto k=local("draw"),h=local("row"),x=local("state");
+					auto kt=types[f.type],st=pool.view(kt).fields[0];
+					auto recursive=cons(kt,k,env),bodyEnv=cons(st,x,recursive);
+					auto row=visit(inner.a,bodyEnv,1,h,level+1); if(!row.length) return null;
+					auto cb=exporting?" (fun "~k~" => "~name(outer.a)~".eval ξ "~recursive~")":"";
+					return law("kernel",cb~" (fun "~k~" "~h~" "~x~" => "~row~")"~term(n.b));
+				}
+				default:return null;
+			}
+		}
+		return visit(root,"ρ",uint.max,null,0);
+	}
 	// A return of the bound value is a small continuation to propagate
 	// through a branch, so its atomic leaves can discharge the bind.
 	private bool returnsBoundValue(BoundNode n){
@@ -16424,11 +16486,15 @@ final class Bindings{
 
 		// An atomic limit has density zero exactly when its singleton mass is
 		// zero. Leave the source density intact if the mass remains recursive.
-		Result kernelDensity(BoundTerm source){
+		Result kernelDensity(BoundTerm source,bool structural=false){
 			auto miss=Result(uint.max,uint.max),n=node(source),call=nodes[n.a];
-			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return miss;
-			auto fn=at(nodes[nodes[call.a].a].a); AffineCall row;
-			if(!affineCall(fn,row)) return miss;
+			if(structural){
+				if(!recursiveDistribution(n.a)||!atomicReturnProof(n.a,false).length) return miss;
+			}else{
+				if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel) return miss;
+				auto fn=at(nodes[nodes[call.a].a].a); AffineCall row;
+				if(!affineCall(fn,row)) return miss;
+			}
 			auto ctx=context(source),point=at(n.b),inner=push(ctx,type(point));
 			uint[] lift; foreach(i;0..this.depth(ctx)) lift~=i+1;
 			auto same=primitive(arena.not_(arena.boolean(false)),[awayFromAtom(variable(inner,0).id,rename(point,inner,lift))]);
@@ -16439,7 +16505,7 @@ final class Bindings{
 			if(found==uint.max||found==mass.id) return miss;
 			if(recursiveDistribution(found)) return miss;
 			auto target=sequence(point,requireZeroObservation(mass));
-			return Result(target.id,emit(BindingRule.distributionKernelDensity,source.id,target.id));
+			return Result(target.id,emit(structural?BindingRule.distributionAtomicShapeDensity:BindingRule.distributionKernelDensity,source.id,target.id));
 		}
 		Result emittingKernel(BoundTerm t,BoundTerm fn,AffineCall row,uint depth){
 			auto miss=Result(uint.max,uint.max),target=uniformKernelResult(fn,row);
@@ -28610,11 +28676,20 @@ final class Bindings{
 					}
 				}
 			}
+			if(next==BoundTerm.init&&returnsBoundValue(current)&&atomicReturnProof(current.a,false).length){
+				next=at(current.a); rule=BindingRule.distributionAtomicBindId;
+			}
 			if(next==BoundTerm.init&&current.op==BoundOp.distributionDensityAt&&steps<budget){
 				auto mixture=observedRetry(at(current.a));
 				if(mixture!=BoundTerm.init){
 					next=distribution(ctx,current.op,[mixture,at(current.b)]);
 					rule=BindingRule.distributionDensityObservedRetry;
+				}else{
+					auto eval=kernelDensity(at(result.output),true);
+					if(eval.output!=uint.max){
+						++steps; chain~=RewriteFrame(t.id,result.output,result.proof,eval.proof);
+						return Result(eval.output,uint.max);
+					}
 				}
 			}
 			if(next!=BoundTerm.init&&steps>=budget){ next=BoundTerm.init; exhausted=true; }
@@ -39048,6 +39123,16 @@ final class Bindings{
 						}
 					}
 					proof=".ofEq (fun ξ ρ => "~law~")";break;
+				}
+				case BindingRule.distributionAtomicShapeDensity:
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic.ReturnsAtoms.density "~atomicReturnProof(n.a,true)~
+						" ("~name(n.b)~".eval ξ ρ))";
+					break;
+				case BindingRule.distributionAtomicBindId:{
+					bool realOutput=types[n.type]==pool.distribution(scalarType(Sort.real_));
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic.ReturnsAtoms."~(realOutput?"realBind_id ":"bind_id ")~
+						atomicReturnProof(n.a,true)~")";
+					break;
 				}
 				case BindingRule.distributionDensityObservedRetry:{
 					enum ns="Distribution.Atomic.ObservedEq.";

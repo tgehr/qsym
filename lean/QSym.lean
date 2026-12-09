@@ -188,6 +188,7 @@ import QSym.DistributionTestScale
 import QSym.DistributionBindObservation
 import QSym.DistributionDiracDomain
 import QSym.DistributionObservedMixture
+import QSym.DistributionAtomicIdentityDensity
 import QSym.DistributionRetainedFibre
 import QSym.DistributionAcceptedRay
 import QSym.DistributionDeferredRows
