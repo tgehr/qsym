@@ -8,6 +8,10 @@ namespace QSym.Distribution.Atomic
 open scoped ENNReal
 open OmegaCompletePartialOrder
 
+theorem retry_undefined_rate {α : Type} (r : Option ℝ) (seed : Option (D α))
+    (missing : Domain.Correct r (some false)) : retryValue r seed = none := by
+  cases r <;> simp_all [Domain.Correct, retryValue]
+
 def iterateBody (f : D α → Option (D α)) : ℕ → Option (D α)
   | 0 => some .zero
   | n+1 => (iterateBody f n).bind f
