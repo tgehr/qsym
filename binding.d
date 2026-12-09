@@ -25117,7 +25117,7 @@ final class Bindings{
 				// draw is, through the moments of its calls below the argument,
 				// also where its body is a program.
 				bool picks=pickRecursion(fn.id);
-				if(!picks&&!drawShaped(node(fn).a,1)||picks&&second) return miss;
+				if(!picks&&!drawShaped(node(fn).a,1)) return miss;
 				auto element=dv.fields[0],outer=context(recursion),reals=scalarType(Sort.real_);
 				// The weight of a point: the point itself, as a real.
 				BoundTerm weightIn(Scope c){ auto cw=push(c,element),v=variable(cw,0); return lambda(sort==Sort.real_?v:realIndex(v)); }
@@ -25380,7 +25380,8 @@ final class Bindings{
 				// the calls cancel there, and their guards, which hold below the
 				// bounds, dropped: the rows so normalize as those expanded do.
 				uint expandedSumsFrom=uint.max,strippedFrom=uint.max; BoundTerm[] guardTests,guardHolds;
-				if(!found){
+				// Not for second moments, whose readings do not hold those proofs.
+				if(!found&&!second){
 					auto xr=expandedSums(rows);
 					if(xr!=rows&&pointwiseReordering(rows.id,xr.id,"ρ").length){
 						// The guards of the terms of its finite sums, which must sit in the
@@ -39734,6 +39735,50 @@ final class Bindings{
 					auto env="(Binding.Env.cons (a := "~leanType(element)~") (some v) ρ)";
 					auto weight="(fun v => "~name(nodes[weighted.a].a)~".eval ξ "~env~")";
 					auto squared="(fun v => ("~quadraticWeightIdentity(nodes[weighted.a].a,sort,Rational(1),Rational(0),Rational(0),env,true)~" : "~weight~" v = Recursion.square "~w~" v))";
+					if(pickRecursion(nodes[recursion].a)){
+						// A recursion that draws naturals below its argument: its draws read
+						// no calls, and its compositions whose sources call it are calls.
+						// The closed second moments and the test that they are defined
+						// everywhere come last.
+						string pickQuadratic(uint id,string[] points,string[] pointTypes){
+							auto q=nodes[id];
+							switch(q.op){
+								case BoundOp.distributionDirac,BoundOp.bottom,BoundOp.distributionZero:return "trivial";
+								case BoundOp.apply:return "rfl";
+								case BoundOp.distributionAdd:return "(Recursion.Pick.quadratic_add "~pickQuadratic(q.a,points,pointTypes)~" "~pickQuadratic(q.b,points,pointTypes)~")";
+								case BoundOp.distributionScale:return "(Recursion.Pick.quadratic_scale "~pickQuadratic(q.b,points,pointTypes)~")";
+								case BoundOp.conditional:return "(Recursion.Pick.quadratic_branch "~pickQuadratic(q.b,points,pointTypes)~" "~pickQuadratic(q.c,points,pointTypes)~")";
+								case BoundOp.distributionSum:{
+									auto v="a"~to!string(points.length);
+									return "(Recursion.Pick.quadratic_sum (fun ("~v~" : ℕ) => "~pickQuadratic(nodes[nodes[q.a].a].b,points~v,pointTypes~leanType(scalarType(Sort.natural)))~"))";
+								}
+								case BoundOp.distributionBind:{
+									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
+									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickQuadratic(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
+									if(drawSum(q.a)) return "(Recursion.Pick.quadratic_draw "~kernel~")";
+									if(!depends(at(q.a),1+cast(uint)points.length))
+										return "(Recursion.Pick.quadratic_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
+									enforce(nodes[q.a].op==BoundOp.apply&&!realComposition(nodes[q.b].a),"a source that reads the recursion but is not a call");
+									size_t found=size_t.max;
+									for(size_t j=6;j+6<reading.length-2;j+=7) if(reading[j]==q.b) found=j;
+									enforce(found!=size_t.max,"missing moments of a kernel of a draw");
+									auto t=reading[found+1..found+7];
+									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
+									auto seconds=at_(agree(t[4],t[5]),["P","x"]~points~["a"]);
+									return "(Recursion.Pick.quadratic_bind_call "~hw~" "~hh~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~") (fun P x a => "~seconds~"))";
+								}
+								default:enforce(false,"missing program of a recursion that draws"); assert(0);
+							}
+						}
+						auto pickQuadraticity=pickQuadratic(nodes[nodes[recursion].a].a,[],[]);
+						auto total="(Recursion.total_of_closed "~sound(reading[$-2])~" "~sound(reading[$-1])~")";
+						if(strict) stepPrefix~="set_option maxHeartbeats 4000000 in\n";
+						proof=".ofEq (fun ξ ρ => (Recursion.moment_weight_congr "~squared~" _).trans (Recursion.fixed_pick_second (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") "~
+							w~" "~hw~" "~p0~" "~p1~" "~p2~" "~hp0~" "~hp1~" "~hp2~" "~h~" "~hh~" "~pickQuadraticity~" (fun E x => "~
+							name(body)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(momentType)~") (some E) ρ))) "~
+							rows~" "~total~" ("~name(callNode.b)~".eval ξ ρ)))";
+						break;
+					}
 					auto quadraticity=quadratic(nodes[nodes[recursion].a].a,[],[]);
 					if(strict) stepPrefix~="set_option maxHeartbeats 4000000 in\n";
 					proof=".ofEq (fun ξ ρ => (Recursion.moment_weight_congr "~squared~" _).trans (Recursion.fixed_draw_second (draw"~rec~") _ (drawBody"~rec~") "~w~" "~hw~" "~p0~" "~p1~" "~p2~" "~hp0~" "~hp1~" "~hp2~" "~h~" "~hh~" "~

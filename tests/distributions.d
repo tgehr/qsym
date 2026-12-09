@@ -4563,6 +4563,15 @@ private Case[] cases(){
 	// Its mean: the rows test that the call at n-2 is defined, in a term of
 	// the step, under the mask of the step, which implies it.
 	Case("RandomCoinStepMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (-2/9·(-1/2)^n+2/3·n+2/9:ℝ)"),
+	// The second moments of such programs: the sum of n dice, cast after or
+	// before the call, whose variance is 35/12·n, the walk that steps by one
+	// or two with a coin, the sum of n coins, whose variance is n/4, and
+	// random halving.
+	Case("RandomDiceSumSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<6 then scaleD(1/6,δ(s+k+1)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (49/4·n^2+35/12·n:ℝ)"),
+	Case("RandomDiceFirstSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<6 then scaleD(1/6,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1),λ(s:ℕ).δ(s+k+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (49/4·n^2+35/12·n:ℝ)"),
+	Case("RandomCoinStepSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (4/9·n^2+10/27·n+(-1/2)^n·(-4/27·n-2/27)+2/27:ℝ)"),
+	Case("RandomCoinSumVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(s+k)) else zeroD(ℕ))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(s+k)) else zeroD(ℕ))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
+	Case("RandomHalvingSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(8) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k≤s then scaleD(1/((s:ℝ)+1),δ(k)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (8·(1/2)^n+56·(1/3)^n:ℝ)"),
 	// Written with densities, the die is a sum whose brackets test its index:
 	// in a recursion, the terms where they hold and zero elsewhere.
 	Case("DensityDiceSumMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(s:ℕ). f(n sub 1)[s]·∑(k:ℕ). [k<6]·(1/6)·δ(s+k+1)[r])(n)))","ℕ→ℝ","λ(n:ℕ). (7/2·n:ℝ)"),
@@ -7887,6 +7896,8 @@ private void run(string directory){
 		if(c.name=="ExplicitWeightDescentMass"||c.name=="ExplicitWeightDescentMean") enforce(certificate.indexOf("Recursion.fixed_pick_congr ")>=0,c.name~" missing weighted draws below the argument");
 		if(c.name=="TestedDescentMass"||c.name=="TestedDescentMean") enforce(certificate.indexOf("Recursion.Pick.below_draw_lt ")>=0,c.name~" missing tested draws below the argument");
 		if(c.name=="RandomDiceSumMean"||c.name=="RandomDiceFirstMean"||c.name=="RandomCoinSumMean"||c.name=="DensityDiceSumMean") enforce(certificate.indexOf("Recursion.Pick.below_sum_bound ")>=0,c.name~" missing sums below a literal");
+		if(c.name=="RandomDiceSumSecond"||c.name=="RandomDiceFirstSecond"||c.name=="RandomCoinStepSecond"||c.name=="RandomCoinSumVariance"||c.name=="RandomHalvingSecond")
+			enforce(certificate.indexOf("Recursion.fixed_pick_second ")>=0,c.name~" missing second moments of a program");
 		if(c.name=="RandomCoinStepMean") enforce(certificate.indexOf("Binding.implied_at ")>=0,c.name~" missing implied guard");
 		if(c.name=="DiracNestedFibonacci"||c.name=="RandomNestedStepMean") enforce(certificate.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" missing normal offsets");
 		if(c.name=="RandomHalvingMean"||c.name=="RandomUpToLiteralMean") enforce(certificate.indexOf("Recursion.Pick.below_sum_bound_le ")>=0,c.name~" missing sums up to a bound");

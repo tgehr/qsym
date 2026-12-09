@@ -146,6 +146,7 @@ import QSym.RecursionObserve
 import QSym.RecursionDraw
 import QSym.RecursionMoment
 import QSym.RecursionVariance
+import QSym.RecursionPickVariance
 import QSym.StrictPolynomial
 import QSym.RecursionShift
 import QSym.RecursionGuard
