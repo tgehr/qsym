@@ -764,6 +764,23 @@ struct FunctionSyntax{
 					}
 					case BoundOp.distributionBind,BoundOp.distributionIntegral:{
 						auto fn=b.at(q.op==BoundOp.distributionBind?q.b:q.a),f=b.node(fn);
+						if(q.op==BoundOp.distributionBind && f.op==BoundOp.lambda){
+							auto row=b.node(b.at(f.a));
+							if(row.op==BoundOp.conditional && b.depends(b.at(row.a),0)){
+								bool keepsPoint(uint id){
+									auto atom=b.node(b.at(id));
+									return atom.op==BoundOp.distributionDirac && b.node(b.at(atom.a)).op==BoundOp.variable &&
+										b.node(b.at(atom.a)).data==0;
+								}
+								bool keepYes=keepsPoint(row.b) && b.node(b.at(row.c)).op==BoundOp.distributionZero;
+								bool keepNo=keepsPoint(row.c) && b.node(b.at(row.b)).op==BoundOp.distributionZero;
+								if(keepYes || keepNo){
+									auto test=render(b.at(row.a),[axis]~names,depth+level+1);
+									auto source=nested(q.a,false);
+									return grouped("if "~test~" then "~(keepYes?source:"0")~" else "~(keepNo?source:"0"));
+								}
+							}
+						}
 						// Keep unproved partial rows explicit: a missing coefficient or
 						// output need not determine the native chart on the remaining fibres.
 						bool maskedBind;

@@ -154,8 +154,20 @@ Pattern distributionSyntax(Pattern root){
 			return pattern("radiusImageD",[expand(p.args[0]),lambda(axis,ty,expand(p.args[1]))]);
 		}
 		if(p.name=="$if"){
-			enforce(!distributionOccurs(p.args[0],axis),"a distribution branch condition must be independent of its output axis");
-			return pattern("$if",[expand(p.args[0]),lower(p.args[1],axis,ty),lower(p.args[2],axis,ty)]);
+			auto guard=expand(p.args[0]);
+			if(!distributionOccurs(p.args[0],axis))
+				return pattern("$if",[guard,lower(p.args[1],axis,ty),lower(p.args[2],axis,ty)]);
+			// An output-dependent branch with an empty alternative filters
+			// its sampled source point before continuing. A scalar weight of
+			// zero would still require the continuation at the rejected point.
+			bool empty(Pattern q){ return q.name=="#" && q.number==0; }
+			bool rejectYes=empty(p.args[1]),rejectNo=empty(p.args[2]);
+			enforce(rejectYes || rejectNo,"an output-dependent distribution branch needs an empty alternative");
+			auto source=lower(p.args[rejectYes?2:1],axis,ty);
+			auto zero=lower(p.args[rejectYes?1:2],axis,ty);
+			auto keep=pattern("dirac",[new Pattern(axis)]);
+			auto row=pattern("$if",[guard,rejectYes?zero:keep,rejectYes?keep:zero]);
+			return pattern("bindD",[source,lambda(axis,ty,row)]);
 		}
 		if(p.name=="$bottom") return typed(expand(p),dt);
 		if(p.name=="$disintegrate"){
