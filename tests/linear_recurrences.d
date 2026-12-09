@@ -16,6 +16,13 @@ private Case[] cases(){ return [
 	Case("Tribonacci","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else f(n sub 1)+f(n sub 2)+f(n sub 3)",""),
 	Case("TribonacciSix","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else f(n sub 1)+f(n sub 2)+f(n sub 3))(6)","34"),
 	Case("OrderFour","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<4 then n else f(n sub 1)+f(n sub 2)+f(n sub 3)+f(n sub 4))(5)","12"),
+	// Sums over the naturals whose terms are zero from a literal on, read
+	// through their finitely many terms: tribonacci as ∑_{k<3} f(n-1-k), and
+	// sums up to a literal or with weights that read the index.
+	Case("TribonacciSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then 1 else ∑(k:ℕ). [k<3]·f(n sub 1 sub k)","λ(n:ℕ). get(((((0,1,0),(0,0,1),(1,1,1))^n)@(1,1,1)),0)"),
+	Case("TribonacciSumTen","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then 1 else ∑(k:ℕ). [k<3]·f(n sub 1 sub k))(10)","193"),
+	Case("SumInclusive","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else ∑(k:ℕ). [k≤1]·((1/2:ℝ)·f(n sub 1 sub k))","λ(n:ℕ). (-2/3·(-1/2)^n+2/3:ℝ)"),
+	Case("SumWeighted","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else ∑(k:ℕ). [k<2]·(k+1)·f(n sub 1 sub k)","λ(n:ℕ). floorN(1/3·2^n-1/3·(-1)^n)"),
 	Case("ExtraSeeds","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n*n else f(n sub 1)+f(n sub 2)","λ(n:ℕ). get(((((0,1,0),(0,0,1),(0,1,1))^n)@(0,1,4)),0)"),
 	Case("Stride","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else 2*f(n sub 3)+1)(7)","7"),
 	// A constant second difference: the triple root 1.

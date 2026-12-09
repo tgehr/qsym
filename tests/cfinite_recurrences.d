@@ -73,6 +73,10 @@ private LagCase[] lagCases(){ return [
  // their normal form: (n-1)-1 is n-2, and (n+0)-1 and (n+1)-3 are n-1 and n-2.
  LagCase("LagNested","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f((n sub 1) sub 1)+2^(n+1)","ℕ",6,true,true),
  LagCase("LagOffsets","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f((n+0) sub 1)+f((n+1) sub 3)+n","ℕ",0,true,true),
+ // A sum over the naturals whose terms are zero from a literal on reads the
+ // recursion through its finitely many terms: ∑_{k<2} f(n-1-k) is
+ // f(n-1)+f(n-2).
+ LagCase("LagSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else (∑(k:ℕ). [k<2]·f(n sub 1 sub k))+2^(n+1)","ℕ",6,true,true),
 ]; }
 private long power(long a,uint n){long r=1;foreach(i;0..n)r*=a;return r;}
 private long lagged(int which,uint n){

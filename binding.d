@@ -1036,6 +1036,81 @@ final class Bindings{
 		if(j<=i){ next=primitive(arena.at(inner.data),[at(inner.a),literal(i-j)]); form=6; return true; }
 		next=primitive(arena.at(q.data),[at(inner.a),literal(j-i)]); form=7; return true;
 	}
+	// A summand that is zero from a literal on, [k<c]·X, [k≤c]·X or `if k<c
+	// then X else 0` for the index k: the number of the terms that need not
+	// be zero, at most 32, and X.
+	private bool literalBoundedSummand(uint id,out ulong count,out uint payload){
+		auto q=nodes[id]; uint test;
+		// A literal zero, also as the embedding of one.
+		bool zero(uint z){
+			if(nodes[z].op!=BoundOp.scalar) return false;
+			auto v=simplify(arena,arena.at(nodes[z].data),Options(DensityMode.preserve,false));
+			return !v.exhausted&&arena.isNumber(v.output)&&arena.number(v.output).zero;
+		}
+		if(primitiveOp(id,Op.mask)){ test=q.a; payload=q.b; }
+		else if(q.op==BoundOp.conditional&&zero(q.c)){ test=q.a; payload=q.b; }
+		// `if k<c then X else 0` in a sort of numbers, as two masks.
+		else if(primitiveOp(id,Op.add)&&primitiveOp(q.a,Op.mask)&&primitiveOp(q.b,Op.mask)){
+			auto l=nodes[q.a],r=nodes[q.b];
+			if(primitiveOp(r.a,Op.not_)&&nodes[r.a].a==l.a&&zero(r.b)){ test=l.a; payload=l.b; }
+			else if(primitiveOp(l.a,Op.not_)&&nodes[l.a].a==r.a&&zero(l.b)){ test=r.a; payload=r.b; }
+			else return false;
+		}else return false;
+		if(!primitiveOp(test,Op.builtin)) return false;
+		auto t=nodes[test],f=arena.view(arena.at(t.data)).value; ulong c;
+		if(f!=Builtin.ltN&&f!=Builtin.leN||t.b==uint.max||nodes[t.a].op!=BoundOp.variable||nodes[t.a].data!=0||!naturalLiteral(t.b,c)||c>=32) return false;
+		count=f==Builtin.leN?c+1:c; return true;
+	}
+	// A body that reads the recursion as a program does, but also through
+	// sums over the naturals whose summands are zero from a literal on, as
+	// ∑_{k<2} f(n-1-k) does, at least one: each such sum has finitely many
+	// terms, which normalization reads before it reads the recursion.
+	private bool literalSumProgram(uint body){
+		bool sums;
+		bool go(uint x,uint index,uint depth_){
+			if(depth_>64) return false;
+			if(!depends(at(x),index)) return true;
+			auto q=nodes[x];
+			if(q.op==BoundOp.summation){
+				ulong count; uint payload;
+				if(nodes[q.a].op!=BoundOp.lambda||!literalBoundedSummand(nodes[q.a].a,count,payload)) return false;
+				sums=true; return go(payload,index+1,depth_+1);
+			}
+			if(q.op==BoundOp.apply) return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==index&&go(q.b,index,depth_+1);
+			if(q.op!=BoundOp.conditional&&q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.sequence) return false;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!go(c,index,depth_+1)) return false;
+			return true;
+		}
+		return go(body,1,0)&&sums;
+	}
+	// Whether the body of a recursion reads it through such a sum.
+	private bool literalSumsIn(uint fixedId){
+		bool[uint] seen;
+		bool go(uint x,uint index,uint depth_){
+			if(depth_>=256||x in seen) return false;
+			seen[x]=true;
+			if(!depends(at(x),index)) return false;
+			auto q=nodes[x];
+			if(q.op==BoundOp.summation&&nodes[q.a].op==BoundOp.lambda){ ulong count; uint payload; if(literalBoundedSummand(nodes[q.a].a,count,payload)) return true; }
+			if(q.op==BoundOp.scalar||q.op==BoundOp.variable) return false;
+			bool binder=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&go(c,binder?index+1:index,depth_+1)) return true;
+			return false;
+		}
+		auto lam=nodes[fixedId].a;
+		return nodes[lam].op==BoundOp.lambda&&go(nodes[lam].a,1,0);
+	}
+	// Whether a term holds a sum.
+	private bool sumsIn(uint root){
+		bool[uint] seen;
+		bool go(uint x){
+			if(x in seen) return false; seen[x]=true;
+			auto q=nodes[x]; if(q.op==BoundOp.summation||q.op==BoundOp.finiteSum) return true;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&go(c)) return true;
+			return false;
+		}
+		return go(root);
+	}
 	// Whether a node holds a call of a variable whose argument takes such a
 	// step: outside the calls, where the arguments of calls are read.
 	private bool offsetCallsIn(uint root){
@@ -4800,6 +4875,12 @@ final class Bindings{
 		// reads finitely many values below its argument, and normalization
 		// reads it through the recursion on those sums.
 		if(v.fields[0]==scalarType(Sort.natural)&&prefixSum(n.a)!=uint.max)
+			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
+		// So is one that reads its values through sums over the naturals whose
+		// terms are zero from a literal on, as ∑_{k<2} f(n-1-k): normalization
+		// reads such a sum as its finitely many terms first, the body of a
+		// program, which is the same function of the recursion.
+		if(pool.view(v.fields[1]).kind!=TypeKind.distribution&&literalSumProgram(n.a))
 			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		if(!programBody(body)&&pool.view(v.fields[1]).kind==TypeKind.distribution){
 			auto row=nodes[n.a];
@@ -15897,6 +15978,45 @@ final class Bindings{
 			}
 			return at(go(id,proof,0));
 		}
+		// The body of a recursion with the sums over literals through which it
+		// reads the recursion as their terms, each sum normalized on its own,
+		// and the proof by congruence down to them, or uint.max where a sum
+		// stays a sum or the body is then no program.
+		BoundTerm literalSumsExpanded(uint fixedId,out uint proof,uint depth){
+			Table!(uint,uint) memo,proofMemo; bool failed;
+			uint go(uint x,out uint p,uint index,uint depth_){
+				auto old=memo.get(x,uint.max); if(old!=uint.max){ p=proofMemo.get(x,uint.max); return old; }
+				auto q=nodes[x]; uint result=x; p=emit(BindingRule.refl,x,x);
+				if(depth_<256&&!failed&&q.op!=BoundOp.scalar&&q.op!=BoundOp.variable&&depends(at(x),index)){
+					ulong count; uint payload;
+					if(q.op==BoundOp.summation&&nodes[q.a].op==BoundOp.lambda&&literalBoundedSummand(nodes[q.a].a,count,payload)){
+						auto r=visit(at(x),depth+1);
+						if(r.output==x||sumsIn(r.output)) failed=true;
+						else{ result=r.output; p=r.proof; }
+					}else{
+						bool binder=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed;
+						BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; size_t k; bool changed;
+						foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint cp; auto r=go(c,cp,binder?index+1:index,depth_+1); changed|=r!=c; children~=at(r); parts[k++]=cp; }
+						if(changed){
+							result=rebuild(at(x),context(at(x)),children).id;
+							p=emit(BindingRule.congr,x,result,parts[0],parts[1],parts[2]);
+						}
+					}
+				}
+				memo.set(x,result); proofMemo.set(x,p); return result;
+			}
+			proof=uint.max;
+			auto lam=nodes[fixedId].a; if(nodes[lam].op!=BoundOp.lambda) return at(fixedId);
+			try{
+				uint bp; auto body=go(nodes[lam].a,bp,1,0);
+				if(failed||body==nodes[lam].a) return at(fixedId);
+				auto newLam=rebuild(at(lam),context(at(lam)),[at(body)]);
+				auto lamProof=emit(BindingRule.congr,lam,newLam.id,bp);
+				auto next=rebuild(at(fixedId),context(at(fixedId)),[newLam]);
+				proof=emit(BindingRule.congr,fixedId,next.id,lamProof);
+				return next;
+			}catch(Exception){ proof=uint.max; return at(fixedId); }
+		}
 		// The domain of each recursion as one inferred set, or uint.max where
 		// inference fails: infer it once, in isolation, for all of its calls.
 		// Only a domain that settles within a few rounds is worth the search.
@@ -25876,6 +25996,22 @@ final class Bindings{
 				if(next!=t){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 					return Result(next.id,uint.max);
+				}
+			}
+			// One that reads its values through sums over literals reads them
+			// through their terms, which its solvers read, also where it is applied.
+			if(steps<budget&&(n.op==BoundOp.fixed||n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.fixed)){
+				auto fx=n.op==BoundOp.fixed?t.id:n.a;
+				if(literalSumsIn(fx)){
+					uint proof; auto next=literalSumsExpanded(fx,proof,depth);
+					if(proof!=uint.max){
+						if(n.op==BoundOp.apply){
+							proof=emit(BindingRule.congr,t.id,apply(next,at(n.b)).id,proof,emit(BindingRule.refl,n.b,n.b));
+							next=apply(next,at(n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
 				}
 			}
 			if(n.op==BoundOp.lambda&&steps<budget){
