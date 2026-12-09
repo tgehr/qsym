@@ -153,7 +153,7 @@ theorem explicitBind_critical : densityAtValue (explicitBind (Ico 0 1)) (some 0)
 /-- A bad row is visible even when it occurs at just one parameter. -/
 theorem missing_row (f : ℝ → D ℝ) (h : f 0 = .invalid) :
     realIntegralRows f = .integral f :=
-  realIntegralRows_of_missing (r := 0) (by rw [h]; rfl)
+  realIntegralRows_of_invalid h
 
 #qsym_check_axioms explicitBind_at_quarter
 #qsym_check_axioms explicitBind_probe

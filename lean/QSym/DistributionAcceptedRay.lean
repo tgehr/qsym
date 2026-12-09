@@ -1,4 +1,5 @@
-import QSym.DistributionMovedAxis
+import QSym.Binding
+import QSym.DistributionAcceptedRayBase
 import QSym.DistributionGraphRange
 import QSym.DistributionBindObservation
 
@@ -10,39 +11,6 @@ namespace QSym.Distribution
 open MeasureTheory Set
 
 namespace AcceptedRay
-
-def coordinate (b s : ℝ) : ℝ := b - Real.exp s
-
-theorem range_coordinate (b : ℝ) : Set.range (coordinate b) = Iio b := by
-  ext y
-  constructor
-  · rintro ⟨s,rfl⟩
-    exact sub_lt_self _ (Real.exp_pos _)
-  · intro hy
-    refine ⟨Real.log (b-y), ?_⟩
-    simp [coordinate,Real.exp_log (sub_pos.mpr hy)]
-
-def chart (b : ℝ) (w : ℝ → ℝ) : D ℝ :=
-  .density (fun s => some (Real.exp s * w (coordinate b s))) (fun s => some (coordinate b s))
-
-/-- Every partial scalar test sees precisely the original accepted rows.
-Both integrability and pointwise definedness are preserved. -/
-theorem test (b : ℝ) (w : ℝ → ℝ) (h : ℝ → Option ℝ) :
-    integrate (chart b w) h =
-      partialIntegral volume (fun y => if y < b then Value.mul (some (w y)) (h y) else some 0) := by
-  let g := fun y => if y < b then Value.mul (some (w y)) (h y) else some 0
-  have hz : ∀ x : ℝ, x ≤ 0 → g (b-x) = some 0 := by
-    intro x hx
-    simp [g, show ¬ b-x < b by linarith]
-  refine Eq.trans ?_ ((StepSource.partialIntegral_exponential (fun x => g (b-x)) hz).trans
-    (StepSource.partialIntegral_reflect b g))
-  apply congrArg (partialIntegral volume)
-  funext s
-  change Value.mul (some (Real.exp s * w (coordinate b s))) (h (coordinate b s)) =
-    Value.mul (some (Real.exp s)) (g (b-Real.exp s))
-  have hs : b-Real.exp s < b := sub_lt_self _ (Real.exp_pos _)
-  simp only [g, hs, if_true, coordinate]
-  exact Value.mul_assoc (some (Real.exp s)) (some (w (b-Real.exp s))) _
 
 /-- The original checked bind may also return a different type or a
 stochastic value. The accepted-ray chart is an interchangeable source for
@@ -59,17 +27,14 @@ theorem bind_test (b : ℝ) (w : ℝ → ℝ) (k : ℝ → Option (D α)) (h : �
   · simp [hy, integrate, Value.mul]
 
 /-- The existing real-valued bind on the conditional source also reconstructs
-these strict scalar tests. A rejected row forces its source to keep the
-ordered integral. This equality of tests imposes no pointwise density
-identity on that ordered integral. -/
+these strict scalar tests. The rejected row precludes unrestricted
+atom coordinates. Both remaining paths preserve strict tests. -/
 theorem real_bind_test (b : ℝ) (w : ℝ → ℝ) (k : ℝ → Option (D ℝ)) (h : ℝ → Option ℝ) :
     (GraphFibre.realBind (.density (fun y => some (w y)) some)
       (fun y => if y < b then k y else some .zero)).bind (fun d => integrate d h) =
     (bind (chart b w) k).bind (fun d => integrate d h) := by
   rw [bind_test]
-  apply congrArg (fun v : Option (D ℝ) => v.bind (fun d => integrate d h))
-  apply congrArg some
-  apply GraphFibre.realIntegralRows_of_missing (r := b)
+  apply GraphFibre.realIntegralRows_missing_test (r := b)
   simp [scaleValue,GraphFibre.atomRow]
 
 /-- The pointwise density is the source coefficient on the open ray and
@@ -114,3 +79,80 @@ theorem density (b : ℝ) (w : ℝ → ℝ) (y : ℝ) :
 
 end AcceptedRay
 end QSym.Distribution
+
+namespace QSym.Distribution.AcceptedRay
+open GraphFibre
+
+private theorem selected_density (rows : ℝ → D ℝ) (w : ℝ → Option ℝ)
+    (b : ℝ) (p : ℝ → Option Bool) (hp : ∀ x, p x = Value.lt (some x) (some b))
+    (ha : ∀ x < b, ∃ c, w x = some c ∧ atomRow (rows x) = some (c,x))
+    (he : ∀ x, b ≤ x → EmptyRow (rows x)) (y : Option ℝ) :
+    densityAtValue (some (realIntegralRows rows)) y = Value.mask (y.bind p) (y.bind w) := by
+  have ray : IdentityRay rows b := by
+    refine ⟨fun x hx => ?_,he⟩
+    obtain ⟨c,_,hc⟩ := ha x hx
+    simp [rowWeight,hc]
+  rw [realIntegralRows_of_ray ray]
+  cases y with
+  | none => rfl
+  | some y =>
+    change densityAt (chart b (rowWeight rows)) y = Value.mask (p y) (w y)
+    rw [density,hp]
+    by_cases h : y < b
+    · obtain ⟨c,hw,hc⟩ := ha y h
+      simp [rowWeight,hc,h,Value.lt,Value.mask,hw]
+    · simp [h,Value.lt,Value.mask]
+
+/-- A conditional Dirac under a total source density visits just the accepted
+ray. The endpoint and query may be supplied by the surrounding program. -/
+theorem density_bind (w : ℝ → Option ℝ) (hw : ∀ x, Value.Defined (w x))
+    {bound : Option ℝ} (hb : Value.Defined bound) (p : ℝ → Option Bool)
+    (hp : ∀ x, p x = Value.lt (some x) bound) (y : Option ℝ) :
+    densityAtValue (realBindValue (some (.density w some))
+      (some fun x => Binding.conditionalValue (p x) (diracValue (some x)) zeroValue)) y =
+      Value.mask (y.bind p) (y.bind w) := by
+  obtain ⟨b,rfl⟩ := hb
+  apply selected_density _ w b p hp _ _ y
+  · intro x hx
+    obtain ⟨c,hc⟩ := hw x
+    exact ⟨c,hc,by simp [hp,Value.lt,hx,Binding.conditionalValue,diracValue,scaleValue,hc,atomRow]⟩
+  · intro x hx
+    obtain ⟨c,hc⟩ := hw x
+    simpa [hp,Value.lt,not_lt.mpr hx,Binding.conditionalValue,zeroValue,scaleValue,hc] using
+      EmptyRow.scale c EmptyRow.zero
+
+theorem density_weighted_bind (w : ℝ → Option ℝ) (hw : ∀ x, Value.Defined (w x))
+    {bound : Option ℝ} (hb : Value.Defined bound) (p : ℝ → Option Bool)
+    (hp : ∀ x, p x = Value.lt (some x) bound) (y : Option ℝ) :
+    densityAtValue (realBindValue (weightValue (some w) lebesgueValue)
+      (some fun x => Binding.conditionalValue (p x) (diracValue (some x)) zeroValue)) y =
+      Value.mask (y.bind p) (y.bind w) := by
+  change densityAtValue (realBindValue (some (.density (fun x => Value.mul (some 1) (w x)) some)) _) _ = _
+  simp only [Value.mul_one_left]
+  exact density_bind w hw hb p hp y
+
+theorem density_lebesgue_bind {bound : Option ℝ} (hb : Value.Defined bound) (p : ℝ → Option Bool)
+    (hp : ∀ x, p x = Value.lt (some x) bound) (y : Option ℝ) :
+    densityAtValue (realBindValue lebesgueValue
+      (some fun x => Binding.conditionalValue (p x) (diracValue (some x)) zeroValue)) y =
+      Value.mask (y.bind p) (some 1) := by
+  cases y with
+  | none => rfl
+  | some y => exact density_bind (fun _ => some 1) (fun _ => ⟨1,rfl⟩) hb p hp (some y)
+
+theorem density_integral {bound : Option ℝ} (hb : Value.Defined bound) (p : ℝ → Option Bool)
+    (hp : ∀ x, p x = Value.lt (some x) bound) (y : Option ℝ) :
+    densityAtValue (realIntegralValue
+      (some fun x => Binding.conditionalValue (p x) (diracValue (some x)) zeroValue)) y =
+      Value.mask (y.bind p) (some 1) := by
+  obtain ⟨b,rfl⟩ := hb
+  cases y with
+  | none => rfl
+  | some y =>
+    refine selected_density _ (fun _ => some 1) b p hp ?_ ?_ (some y)
+    · intro x hx
+      exact ⟨1,rfl,by simp [hp, Value.lt, hx, Binding.conditionalValue, diracValue, atomRow]⟩
+    · intro x hx
+      simpa [hp, Value.lt, not_lt.mpr hx, Binding.conditionalValue, zeroValue] using EmptyRow.zero
+
+end QSym.Distribution.AcceptedRay

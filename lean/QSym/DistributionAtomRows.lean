@@ -1,4 +1,5 @@
 import QSym.DistributionGraph
+import QSym.DistributionAcceptedRayBase
 
 noncomputable section
 namespace QSym.Distribution.GraphFibre
@@ -26,14 +27,55 @@ private theorem atomRow_test {d : D ℝ} {a : ℝ × ℝ} (h : atomRow d = some 
       cases t b.2 <;> simp [Value.mul, mul_assoc]
   | invalid | zero | add | density | integral | sum => simp [atomRow] at h
 
+/-- Each empty row skips every test. A scaled Dirac retains its visit even
+when its coefficient is zero, and an invalid row remains invalid. -/
+inductive EmptyRow : D ℝ → Prop where
+  | zero : EmptyRow .zero
+  | scale (c : ℝ) {d} (empty : EmptyRow d) : EmptyRow (.scale c d)
+
+theorem EmptyRow.atom {d} (h : EmptyRow d) : atomRow d = none := by
+  induction h with
+  | zero => rfl
+  | scale _ _ ih => simp [atomRow, ih]
+
+theorem EmptyRow.test {d} (h : EmptyRow d) (t : ℝ → Option ℝ) : integrate d t = some 0 := by
+  induction h with
+  | zero => rfl
+  | scale _ _ ih => simp [integrate, ih, Value.mul]
+
+def rowWeight (rows : ℝ → D ℝ) (x : ℝ) : ℝ := ((atomRow (rows x)).getD (0, 0)).1
+
+/-- The endpoint is determined by visits, independently of their signed
+coefficients. This criterion never discards a zero-weight visit. -/
+structure IdentityRay (rows : ℝ → D ℝ) (b : ℝ) : Prop where
+  accepted : ∀ x < b, atomRow (rows x) = some (rowWeight rows x, x)
+  rejected : ∀ x, b ≤ x → EmptyRow (rows x)
+
+theorem IdentityRay.unique {rows b c} (hb : IdentityRay rows b) (hc : IdentityRay rows c) : b = c := by
+  apply le_antisymm
+  · by_contra! h
+    simpa [(hc.rejected c le_rfl).atom] using hb.accepted c h
+  · by_contra! h
+    simpa [(hb.rejected b le_rfl).atom] using hc.accepted b h
+
+theorem IdentityRay.test {rows b} (hr : IdentityRay rows b) (t : ℝ → Option ℝ) :
+    integrate (AcceptedRay.chart b (rowWeight rows)) t = integrate (.integral rows) t := by
+  rw [AcceptedRay.test]
+  apply congrArg (partialIntegral MeasureTheory.volume)
+  funext x
+  by_cases h : x < b
+  · rw [if_pos h, atomRow_test (hr.accepted x h)]
+  · rw [if_neg h, (hr.rejected x (le_of_not_gt h)).test]
+
 /-- Interpret a real integral of point masses as one weighted parameter space.
-The fallback retains the ordered integral when any row is missing or contains
-a more general distribution. -/
+Empty rows outside an open identity ray restrict its parameter space. Other
+mixed or missing rows retain their ordered integral. -/
 def realIntegralRows (rows : ℝ → D ℝ) : D ℝ := by
   classical
   exact if ∀ r, (atomRow (rows r)).isSome then
     let a := fun r => (atomRow (rows r)).getD (0, 0)
     inLebesgueCoordinates (.density (fun r => some (a r).1) (fun r => some (a r).2))
+  else if h : ∃ b, IdentityRay rows b then AcceptedRay.chart h.choose (rowWeight rows)
   else .integral rows
 
 theorem realIntegralRows_of_atoms (rows : ℝ → D ℝ) (w f : ℝ → ℝ)
@@ -41,10 +83,43 @@ theorem realIntegralRows_of_atoms (rows : ℝ → D ℝ) (w f : ℝ → ℝ)
     realIntegralRows rows = inLebesgueCoordinates (.density (fun r => some (w r)) (fun r => some (f r))) := by
   simp [realIntegralRows, h]
 
-theorem realIntegralRows_of_missing {rows : ℝ → D ℝ} {r : ℝ} (h : atomRow (rows r) = none) :
+theorem realIntegralRows_of_ray {rows b} (h : IdentityRay rows b) :
+    realIntegralRows rows = AcceptedRay.chart b (rowWeight rows) := by
+  classical
+  have notAtoms : ¬∀ r, (atomRow (rows r)).isSome := fun all =>
+    by simpa [(h.rejected b le_rfl).atom] using all b
+  have existsRay : ∃ c, IdentityRay rows c := ⟨b,h⟩
+  rw [realIntegralRows, if_neg notAtoms, dif_pos existsRay, existsRay.choose_spec.unique h]
+
+/-- Invalid, mixed, or otherwise non-atomic rows that do not skip their
+continuation keep the original ordered integral. -/
+theorem realIntegralRows_of_unsupported {rows : ℝ → D ℝ} {r : ℝ} (ha : atomRow (rows r) = none)
+    (he : ¬ EmptyRow (rows r)) : realIntegralRows rows = .integral rows := by
+  classical
+  have hn : ¬∀ s, (atomRow (rows s)).isSome := fun all => by simpa [ha] using all r
+  have noRay : ¬∃ b, IdentityRay rows b := by
+    rintro ⟨b,ray⟩
+    by_cases hr : r < b
+    · simpa [ha] using ray.accepted r hr
+    · exact he (ray.rejected r (le_of_not_gt hr))
+  simp [realIntegralRows, hn, noRay]
+
+theorem realIntegralRows_of_invalid {rows : ℝ → D ℝ} {r : ℝ} (h : rows r = .invalid) :
     realIntegralRows rows = .integral rows := by
-  have hn : ¬∀ s, (atomRow (rows s)).isSome := fun hall => by simpa [h] using hall r
-  simp [realIntegralRows, hn]
+  apply realIntegralRows_of_unsupported (r := r)
+  · rw [h]; rfl
+  · rw [h]; intro he; cases he
+
+/-- A non-atomic row rules out total atom coordinates. Both an ordered
+integral and a restricted ray then preserve every strict partial test. -/
+theorem realIntegralRows_missing_test {rows : ℝ → D ℝ} {r : ℝ} (h : atomRow (rows r) = none)
+    (t : ℝ → Option ℝ) : integrate (realIntegralRows rows) t = integrate (.integral rows) t := by
+  have hn : ¬∀ s, (atomRow (rows s)).isSome := fun all => by simpa [h] using all r
+  rw [realIntegralRows, if_neg hn]
+  split
+  · rename_i ex
+    exact ex.choose_spec.test t
+  · rfl
 
 /-- Before choosing coordinates the recovered parameter space agrees with
 the ordered integral on every partial test, even at zero-weight rows. -/
@@ -69,7 +144,10 @@ theorem realIntegralRows_total (rows : ℝ → D ℝ) (t : ℝ → ℝ) :
   · rename_i h
     rw [coordinates_test]
     exact atomRows_test (row_getD h) _
-  · rfl
+  · split
+    · rename_i ex
+      exact ex.choose_spec.test _
+    · rfl
 
 theorem realIntegralRows_partial (rows : ℝ → D ℝ) (t : ℝ → Option ℝ) :
     Value.Refines (integrate (realIntegralRows rows) t) (integrate (.integral rows) t) := by
@@ -78,7 +156,11 @@ theorem realIntegralRows_partial (rows : ℝ → D ℝ) (t : ℝ → Option ℝ)
   · rename_i h
     rw [← atomRows_test (row_getD h) t]
     exact coordinates_partial _ _
-  · exact fun _ ha => ha
+  · split
+    · rename_i ex
+      rw [ex.choose_spec.test]
+      exact fun _ ha => ha
+    · exact fun _ ha => ha
 
 def realIntegralValue (k : Option (ℝ → Option (D ℝ))) : Option (D ℝ) :=
   k.map (fun f => realIntegralRows (fun r => (f r).getD .invalid))
