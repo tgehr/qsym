@@ -1,4 +1,6 @@
 import QSym.DistributionRecursiveInspection
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Ring
 
 /-! Exact fixed-point classification when all recursive reads feed one
 two-valued observation. The two arms may be arbitrary kernels and can have
@@ -77,6 +79,41 @@ theorem observed_least [Preorder α] (observe : α → β) (run : β → α)
   intro x hx
   obtain ⟨c,h,rfl⟩ := (observed_fixed_iff observe run _).1 hx
   exact least c h
+
+/-- Representatives of the regions on which the body is constant suffice
+for complete fixed-point enumeration. Each candidate is checked again at
+its own observation, which can lie on a boundary. -/
+theorem observed_fixed_on_regions (observe : α → β) (run : β → α) (probes : Set β)
+    (cover : ∀ x, ∃ r ∈ probes, run r = run (observe x)) (x : α) :
+    run (observe x) = x ↔ ∃ r ∈ probes,
+      let b := observe (run r)
+      observe (run b) = b ∧ run b = x := by
+  constructor
+  · intro h
+    obtain ⟨r,hr,he⟩ := cover x
+    refine ⟨r,hr,?_⟩
+    dsimp only
+    rw [he.trans h, h]
+    exact ⟨rfl,rfl⟩
+  · rintro ⟨r,_,h⟩
+    exact (observed_fixed_iff observe run x).2 ⟨_,h⟩
+
+/-- To realize an anchored error probability it suffices to put mass on
+failure alone. The new raw error mass is itself a subprobability. -/
+theorem normalized_witness {a w s e : ℝ} (ha : 0 < a) (hw : 0 ≤ w)
+    (hs : 0 ≤ s) (he : 0 ≤ e) (total : s + e ≤ 1) :
+    let d := a * e / (a + w * s)
+    0 ≤ d ∧ d ≤ 1 ∧ w * d / (a + w * d) = w * e / (a + w * (s + e)) := by
+  dsimp only
+  have h1 : 0 < a + w * s := add_pos_of_pos_of_nonneg ha (mul_nonneg hw hs)
+  have h2 : 0 ≤ a * e / (a + w * s) := div_nonneg (mul_nonneg ha.le he) h1.le
+  have h3 : 0 < a + w * (a * e / (a + w * s)) :=
+    add_pos_of_pos_of_nonneg ha (mul_nonneg hw h2)
+  have h4 : 0 < a + w * (s + e) := add_pos_of_pos_of_nonneg ha (mul_nonneg hw (add_nonneg hs he))
+  refine ⟨h2, (div_le_one h1).2 ?_, (div_eq_div_iff h3.ne' h4.ne').2 ?_⟩
+  · exact (mul_le_of_le_one_right ha.le (by linarith)).trans (le_add_of_nonneg_right (mul_nonneg hw hs))
+  · field_simp [h1.ne']
+    ring
 
 /-- Recursive inspection of the unchanged argument gives a separate
 equation at each input. An input may itself be a higher-order value. -/
