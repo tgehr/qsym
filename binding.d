@@ -28920,10 +28920,10 @@ final class Bindings{
 			auto prefix=shapes[id].prefix;
 			return prefix?"(ctxp"~to!string(prefix)~" κ)":"κ";
 		}
-		void contextDeclarations(scope void delegate(string) @safe append){
+		void contextDeclarations(bool[] required,scope void delegate(string) @safe append){
 			if(!enabled) return;
 			auto used=new bool[prefixes.length];
-			foreach(v;shapes) if(v.generic) used[v.prefix]=true;
+			foreach(i,v;shapes) if(v.generic && required[i]) used[v.prefix]=true;
 			foreach_reverse(i,p;prefixes) if(i && used[i]) used[p.parent]=true;
 			foreach(i,p;prefixes) if(i && used[i]){
 				auto rest=p.parent?"(ctxp"~to!string(p.parent)~" κ)":"κ";
@@ -32905,14 +32905,7 @@ final class Bindings{
 		}
 		uint[] scalarNodes;
 		foreach(t;stepNumerics)scalarNodes~=arena.viewPostorder(t);
-		bool[] usedContexts=new bool[contexts.length];
-		foreach(i,n;nodes) if(used[i]){
-			usedContexts[n.context]=true;
-			if(n.op==BoundOp.scalar) scalarNodes~=arena.viewPostorder(arena.at(n.data));
-		}
-		// A proof term uses its binding context and the contexts it extends.
-		// Trial reductions can have introduced other, unreachable contexts.
-		foreach_reverse(i,ctx;contexts) if(i&&usedContexts[i]) usedContexts[ctx.parent]=true;
+		foreach(i,n;nodes) if(used[i] && n.op==BoundOp.scalar) scalarNodes~=arena.viewPostorder(arena.at(n.data));
 		foreach(d;result.domains){
 			scalarNodes~=arena.viewPostorder(d.input); if(d.result.output!=Term.init)scalarNodes~=arena.viewPostorder(d.result.output);
 			if(d.value.traced) scalarNodes~=arena.viewPostorder(arena.castTo(d.value.output,arena.sort(d.input)));
@@ -32948,7 +32941,8 @@ final class Bindings{
 		import std.algorithm : countUsed=count;
 		bool grouped=used.countUsed(true)>=512;
 		auto typeDeclAt=code.length;
-		string typeDeclarations;
+		struct TypeDeclaration{ uint id; string body; }
+		TypeDeclaration[] typeDeclarations;
 		string[uint] typeNames;
 		auto previousType=certificateType;
 		scope(exit) certificateType=previousType;
@@ -32957,13 +32951,9 @@ final class Bindings{
 			auto body=leanTypeBody(t);
 			if(body.length<8) return typeNames[t.id]=body;
 			auto symbol="bt"~to!string(t.id);
-			typeDeclarations~="abbrev "~symbol~" : Binding.Ty := "~body~"\n";
+			typeDeclarations~=TypeDeclaration(t.id,body);
 			return typeNames[t.id]=symbol;
 		};
-		foreach(i,ctx;contexts) if(usedContexts[i]){
-			code~="abbrev c"~to!string(i)~dimDecl~" : List Binding.Ty := ";
-			code~=i==0?"[]\n":leanType(types[ctx.type])~" :: "~ctxName(ctx.parent)~"\n";
-		}
 		// A long chain of top-level commands can exhaust Lean's parser or worker
 		// stack. Group declarations in large files, preserving their order and
 		// the individual kernel checks on each syntax node and proof.
@@ -40102,17 +40092,23 @@ final class Bindings{
 		// Proofs can retain references assembled during normalization, including
 		// inside auxiliary certificates. Read their emitted symbol references
 		// to avoid duplicating each rule's proof-dependency logic.
-		void references(string content,string prefix,void delegate(size_t,string) @safe found){
+		void references(string content,string prefix,void delegate(size_t,string) @safe found,bool identifier=false){
+			import std.ascii : isAlphaNum;
 			import std.string : indexOf;
+			bool identifierChar(char c){ return isAlphaNum(c) || c=='_' || c=='\''; }
 			while(content.length){
 				auto start=content.indexOf(prefix);
 				if(start<0) break;
+				auto onBoundary=!identifier || !start || !identifierChar(content[cast(size_t)start-1]);
 				content=content[cast(size_t)start+prefix.length..$];
 				size_t n,position;
 				while(position<content.length && content[position]>='0' && content[position]<='9'){
 					n=10*n+(content[position]-'0'); ++position;
 				}
-				if(position){ content=content[position..$]; found(n,content); }
+				if(position){
+					content=content[position..$];
+					if(onBoundary && (!identifier || !content.length || !identifierChar(content[0]))) found(n,content);
+				}
 			}
 		}
 		auto helpers=code[reifiedAt..footerAt],footer=code[footerAt..$]; code=code[0..reifiedAt];
@@ -40155,7 +40151,7 @@ final class Bindings{
 			}
 		}
 		inGroup=0;
-		sharedSyntax.contextDeclarations(&appendDeclaration);
+		sharedSyntax.contextDeclarations(required,&appendDeclaration);
 		foreach(i,needed_;required) if(needed_ && sharedSyntax.representative(cast(uint)i)==i){
 			appendTerm(cast(uint)i,sharedSyntax);
 			if(preserves[i]) appendPreservation(cast(uint)i);
@@ -40182,7 +40178,27 @@ final class Bindings{
 			closedProofs[part.id]=closed;
 		}
 		code~=sharedSyntax.specialize(footer,closedProofs);
-		if(typeDeclarations.length) code=code[0..typeDeclAt]~typeDeclarations~code[typeDeclAt..$];
+		// Context-polymorphic syntax and transported reductions can erase the
+		// final use of a concrete context. Keep only named contexts referenced
+		// from the finished certificate and the ancestors used to define them.
+		auto liveContexts=new bool[contexts.length],certificate=code[typeDeclAt..$];
+		references(certificate,"c",(id,suffix){ if(id<liveContexts.length) liveContexts[id]=true; },true);
+		foreach_reverse(i,entry;contexts) if(i&&liveContexts[i]) liveContexts[entry.parent]=true;
+		string contextCode;
+		foreach(i,entry;contexts) if(liveContexts[i]){
+			contextCode~="abbrev c"~to!string(i)~dimDecl~" : List Binding.Ty := ";
+			contextCode~=i==0?"[]\n":leanType(types[entry.type])~" :: "~ctxName(entry.parent)~"\n";
+		}
+		string typeCode;
+		if(typeDeclarations.length){
+			bool[uint] liveTypes;
+			void markTypes(string body){ references(body,"bt",(id,suffix){ liveTypes[cast(uint)id]=true; },true); }
+			markTypes(certificate); markTypes(contextCode);
+			foreach_reverse(d;typeDeclarations) if(d.id in liveTypes) markTypes(d.body);
+			foreach(d;typeDeclarations) if(d.id in liveTypes)
+				typeCode~="abbrev bt"~to!string(d.id)~" : Binding.Ty := "~d.body~"\n";
+		}
+		code=code[0..typeDeclAt]~typeCode~contextCode~certificate;
 		if(scalarParts.length){
 			import std.algorithm : startsWith;
 			references(code,"QSym.BindingScalar",(id,suffix){

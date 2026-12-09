@@ -155,6 +155,9 @@ private Artifact[] run(){
 		if(line[decl..claim].indexOf("γ")<0) closedStep=true;
 		else openStep=true;
 	}
+	import std.string : count;
+	enforce(layerProof.count("\nabbrev c")<10,
+		"polymorphic syntax should eliminate concrete contexts that no live declaration reads");
 	enforce(closedSubstitution,"a closed substitution reuses its value without a global environment");
 	enforce(closedStep&&openStep,"only reductions with closed statements and proofs can omit the global environment");
 	artifacts~=Artifact("ContextSuffixes",layerProof);
