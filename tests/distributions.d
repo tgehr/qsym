@@ -134,7 +134,7 @@ private Case[] cases(){
 	Case("MixedDensityOutside","densityAtD(Λ(x:ℝ).δ(0)[x]+[0≤x≤1]*λ[x],2)","ℝ","0"),
 	Case("MixedDensityHole","densityAtD(Λ(x:ℝ).δ(0)[x]+(1/(x-1))*λ[x],1)","ℝ","0⁻¹"),
 	Case("MixedDensityNestedWeights","densityAtD(addD(δ((0:ℝ)),weightD(λ(x:ℝ).x,weightD(λ(x:ℝ).(-2),lebesgueD()))),3)","ℝ","-6"),
-	Case("MixedDensityPartialAtom","densityAtD(addD(δ(undefined(ℝ)),lebesgueD()),1)","ℝ"),
+	Case("MixedDensityPartialAtom","densityAtD(addD(δ(undefined(ℝ)),lebesgueD()),1)","ℝ","undefined(ℝ)"),
 	Case("MixedDensityPartialQuery","densityAtD(addD(lebesgueD(),δ((2:ℝ))),undefined(ℝ))","ℝ"),
 	Case("SignedFibreCancel","densityAtD(Λ(x:ℝ).δ(0)[x]+(-δ(0)[x])+[0≤x≤1]*λ[x],0)","ℝ","1"),
 	Case("SignedFibreResidual","densityAtD(Λ(x:ℝ).2*δ(0)[x]+(-δ(0)[x])+λ[x],0)","ℝ","undefined(ℝ)"),
@@ -6584,6 +6584,15 @@ private Case[] cases(){
 	Case("StrictMissingGuardedDist","λ(p:𝔹).guard(p,undefined(Distribution(ℝ)))","𝔹→Distribution(ℝ)","λ(p:𝔹). undefined(Distribution(ℝ))"),
 	Case("StrictMissingGuardedDensity","λ(h:ℕ→𝔹).densityAtD(guard(h(0),undefined(Distribution(ℝ))),0)","(ℕ→𝔹)→ℝ","λ(h:ℕ→𝔹). undefined(ℝ)"),
 	Case("StrictMissingSequencedMass","λ(h:ℕ→ℝ).massD(seq(h(0),undefined(Distribution(ℝ))))","(ℕ→ℝ)→ℝ","λ(h:ℕ→ℝ). undefined(ℝ)"),
+	Case("StrictPointLiteral","δ(undefined(ℝ))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("StrictPointReciprocal","δ((0⁻¹:ℝ))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("StrictPointMissingFunction","δ(undefined(ℕ→ℝ))","Distribution(ℕ→ℝ)","undefined(Distribution(ℕ→ℝ))"),
+	Case("StrictPointPartialFunction","δ(λ(x:ℝ).1/x)","Distribution(ℝ→ℝ)","δ(λ(x:ℝ). x⁻¹)"),
+	Case("StrictPointPartialParameter","λ(x:ℝ).δ(x⁻¹)","ℝ→Distribution(ℝ)","λ(x:ℝ). δ(x⁻¹)"),
+	Case("StrictPointZeroWeightMissing","scaleD(0,δ((0⁻¹:ℝ)))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
+	Case("StrictPointZeroWeightVisit","massD(weightD(λ(x:ℝ).1/(x-4),scaleD(0,δ((4:ℝ)))))","ℝ","undefined(ℝ)"),
+	Case("StrictPointZeroCharge","densityAtD(scaleD(0,δ((4:ℝ))),4)","ℝ","0"),
+	Case("StrictPointPair","δ(((0⁻¹:ℝ),true))","Distribution(ℝ×𝔹)","undefined(Distribution(ℝ×𝔹))"),
 	Case("StrictMissingDiracPair","λ(p:𝔹).massD(δ(((undefined(ℝ),p):ℝ×𝔹)))","𝔹→ℝ","λ(p:𝔹). undefined(ℝ)"),
 	Case("PointwiseFixRestrictedAtoms","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then δ(n) else f(n)","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). if n≤2 then δ(n)[x] else 0"),
 	Case("PointwiseFixRestrictedMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k<3 then δ(k) else f(k))(n))","ℕ→ℝ","λ(n:ℕ). [n≤2]"),
@@ -7156,6 +7165,8 @@ private void run(string directory){
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
 		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name=="StrictPointReciprocal"||c.name=="StrictPointPair")
+			enforce(certificate.indexOf("Distribution.reduce_dirac_missing ")>=0,c.name~" missing payload certificate");
 		if(c.name=="SquareChartOverlap"){
 			// The overlapping sheets reuse scalar subexpressions in independent
 			// value and domain proofs. Their original qualified names are aliases.
@@ -7484,7 +7495,8 @@ private void run(string directory){
 		if(c.name.indexOf("LoopExists")==0&&c.name!="LoopExistsMissing")
 			enforce(certificate.indexOf("Atomic.retry_isSome")>=0,c.name);
 		if(c.name.indexOf("InfiniteRetry")==0){
-			if(c.name!="InfiniteRetryDirectSeries") enforce(certificate.indexOf("Atomic.retry_infinite_point")>=0,c.name);
+			if(c.name=="InfiniteRetryMissing") enforce(certificate.indexOf("Atomic.retry_missing")>=0,c.name);
+			else if(c.name!="InfiniteRetryDirectSeries") enforce(certificate.indexOf("Atomic.retry_infinite_point")>=0,c.name);
 			if(c.name=="InfiniteRetryAt"||c.name=="InfiniteRetryAway"||c.name=="InfiniteRetryDensity"||c.name=="InfiniteRetryDirectSeries")
 				enforce(certificate.indexOf("Atomic.density_constant_dirac_series")>=0,c.name);
 		}
@@ -8784,7 +8796,8 @@ private void run(string directory){
 		if(c.name=="NaturalBind") enforce(certificate.indexOf("GraphFibre.realBind_sumNatValue")>=0,c.name);
 		if(c.name=="TwoMaskGraph") enforce(certificate.indexOf("GraphFibre.affine_chart_rule")>=0,c.name);
 		if(c.name=="TwoMaskJoint") enforce(certificate.indexOf("GraphFibre.masked_affine_rule")>=0,c.name);
-		if(c.name.indexOf("MixedDensity")==0) enforce(certificate.indexOf("Distribution.model_density_atom_add")>=0,c.name);
+		if(c.name=="MixedDensityPartialAtom") enforce(certificate.indexOf("Distribution.densityAt_none_left")>=0,c.name);
+		else if(c.name.indexOf("MixedDensity")==0) enforce(certificate.indexOf("Distribution.model_density_atom_add")>=0,c.name);
 		if(c.name.indexOf("AtomDensity")==0) enforce(certificate.indexOf("Distribution.model_density_dirac")>=0,c.name);
 		if(c.name=="DensityRecovery") enforce(certificate.indexOf("Distribution.model_density_weight_lebesgueValue")>=0);
 		if(c.name=="DensityOne") enforce(certificate.indexOf("Distribution.model_density_lebesgueValue")>=0);
