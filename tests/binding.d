@@ -80,6 +80,16 @@ private Artifact[] run(){
 	auto shiftCertificate=b.exportLean(shifted);
 	enforce(shiftCertificate.indexOf("Binding.Substitutes.variableImage ")>=0,"missing checked capture shift");
 	artifacts~=Artifact("ShiftedArgument",shiftCertificate);
+	// A short captured function can still cross a long run of binders.
+	auto deepContext=b.push(outer,fty);
+	foreach(i;0..9) deepContext=b.push(deepContext,nat);
+	auto deepCall=b.apply(b.variable(deepContext,9),b.variable(deepContext,0));
+	foreach(i;0..10) deepCall=b.lambda(deepCall);
+	auto smaller=b.lambda(b.apply(b.apply(combine,b.variable(inner,0)),b.variable(inner,0)));
+	auto deepShift=b.exportLean(b.normalize(b.apply(deepCall,smaller),1));
+	enforce(deepShift.indexOf("Binding.Substitutes.variableImage ")>=0,
+		"a short substitution under many binders needs an explicit variable-image proof");
+	artifacts~=Artifact("DeepShift",deepShift);
 	check("HigherOrder",b.apply(b.apply(apply,identity),two),a.natural_(2));
 	auto self=b.lambda(b.variable(sf,0));
 	check("FunctionArgument",b.apply(b.apply(self,identity),one),a.natural_(1));

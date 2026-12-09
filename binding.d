@@ -32978,7 +32978,11 @@ final class Bindings{
 		auto reifiedAt=code.length;
 		enum directBetaLimit=128,largeShiftLimit=512;
 		auto treeSizes=new ushort[nodes.length];
+		enum directVariableDepth=3;
+		auto deepVariable=new bool[nodes.length];
 		foreach(i,n;nodes) if(used[i]){
+			deepVariable[i]=n.op==BoundOp.variable && n.data>directVariableDepth;
+			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max && deepVariable[child]) deepVariable[i]=true;
 			// Hash-consing can make an expression's tree much larger than its DAG.
 			uint size=1;
 			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) size+=treeSizes[child];
@@ -33024,6 +33028,13 @@ final class Bindings{
 			return "(preserves"~to!string(rep)~(sharedSyntax.globals(id)?" γ ":" ")~sigma~")";
 		}
 		enum smallPreservation=32;
+		bool preserveChildren(uint id){ return nodes[id].a!=uint.max && (treeSizes[id]>smallPreservation || deepVariable[id]); }
+		string variableIndex(uint index){
+			string v=".here";
+			foreach(j;0..index) v="(.there "~v~")";
+			return v;
+		}
+		string thereProof(string proof,uint ty){ return "(Binding.Substitutes.there (b := "~leanType(types[ty])~") "~proof~")"; }
 		void appendPreservation(uint id){
 			auto n=nodes[id],v=sharedSyntax.shapes[id];
 			uint[] prefix;
@@ -33039,7 +33050,12 @@ final class Bindings{
 				return preserveUse(child,sigma);
 			}
 			string proof="rfl";
-			if(treeSizes[id]>smallPreservation){
+			if(n.op==BoundOp.variable && deepVariable[id]){
+				// Reducing a lift through many .there constructors repeatedly
+				// traverses renamings. Check each lift at its own variable.
+				proof="(Binding.Substitutes.lookup "~lifts[1]~" .here .here rfl)";
+				foreach_reverse(ty;prefix[0..$-1]) proof=thereProof(proof,ty);
+			}else if(preserveChildren(id)){
 				auto enters=n.op==BoundOp.fixed || n.op==BoundOp.lambda || n.op==BoundOp.set;
 				proof=substitutionCongruence(n,childProof(n.a,enters));
 				if(n.b!=uint.max) proof~=" "~childProof(n.b);
@@ -35562,8 +35578,8 @@ final class Bindings{
 					}
 					auto rule="rfl";
 					enum chunkSize=32;
-					bool inserted=variant.length==0 && treeSizes[target]>largeShiftLimit && treeSizes[source]<treeSizes[target];
-					if(treeSizes[source]>chunkSize || (inserted && before.a!=uint.max)){
+					bool inserted=variant.length==0 && (treeSizes[target]>largeShiftLimit || outer.length>directVariableDepth) && treeSizes[source]<treeSizes[target];
+					if(before.a!=uint.max && (treeSizes[source]>chunkSize || inserted || deepVariable[source])){
 						auto lifted=sigma; auto entered=outer;
 						if(before.op==BoundOp.lambda||before.op==BoundOp.set||before.op==BoundOp.fixed){
 							auto inner=nodes[before.a].context, lift="(Binding.Substitution.lift (a := "~leanType(types[contexts[inner].type])~") ";
@@ -35573,6 +35589,16 @@ final class Bindings{
 						rule=substitutionCongruence(before,left);
 						if(before.b!=uint.max) rule~=" "~chunk(before.b,after.b,sigma,outer);
 						if(before.c!=uint.max) rule~=" "~chunk(before.c,after.c,sigma,outer);
+					}else if(before.op==BoundOp.variable && after.op==BoundOp.variable && outer.length>directVariableDepth){
+						import std.algorithm : min;
+						auto depth=min(outer.length,min(before.data,after.data));
+						if(depth){
+							auto base=outer[$-depth];
+							rule="(Binding.Substitutes.lookup "~base~" "~variableIndex(before.data-cast(uint)depth)~" "~variableIndex(after.data-cast(uint)depth)~" rfl)";
+							uint[] binders; auto ctx=before.context;
+							foreach(j;0..depth){ binders~=contexts[ctx].type; ctx=contexts[ctx].parent; }
+							foreach_reverse(ty;binders) rule=thereProof(rule,ty);
+						}
 					}else if(inserted && before.op==BoundOp.variable){
 						auto depth=contexts[before.context].length-contexts[nodes[body].context].length;
 						if(depth){
@@ -36377,7 +36403,7 @@ final class Bindings{
 				case BindingRule.trans:proof=".trans "~proofName(p.left)~" "~proofName(p.right); break;
 				case BindingRule.beta:{
 					auto body=nodes[n.a].a;
-					if(treeSizes[body]<=directBetaLimit && treeSizes[nodes[p.to].b]<=largeShiftLimit){
+					if(!deepVariable[body] && treeSizes[body]<=directBetaLimit && treeSizes[nodes[p.to].b]<=largeShiftLimit){
 						proof=".beta "~name(body)~" "~name(n.b);
 						break;
 					}
@@ -36557,7 +36583,7 @@ final class Bindings{
 				case BindingRule.definedFixed:proof=".ofEq (fun ξ ρ => congrArg Binding.definedValue (fixed"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
 				case BindingRule.fixedApp:{
 					auto body=nodes[nodes[n.a].a].a;
-					auto large=treeSizes[body]>directBetaLimit || treeSizes[nodes[p.to].b]>largeShiftLimit;
+					auto large=deepVariable[body] || treeSizes[body]>directBetaLimit || treeSizes[nodes[p.to].b]>largeShiftLimit;
 					string check;
 					if(large) check=" "~substitution(body,nodes[p.to].b,"(Binding.Substitution.unroll "~name(n.b)~" "~name(n.a)~")");
 					auto law=large?"Binding.Substitutes.unroll":"Binding.Expr.eval_unroll_app";
@@ -40069,7 +40095,7 @@ final class Bindings{
 			if(rep!=i) continue;
 			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max){
 				auto c=sharedSyntax.representative(child); required[c]=true;
-				if(preserves[i] && treeSizes[i]>smallPreservation) preserves[c]=true;
+				if(preserves[i] && preserveChildren(cast(uint)i)) preserves[c]=true;
 			}
 		}
 		inGroup=0;

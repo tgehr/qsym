@@ -52,6 +52,15 @@ theorem Substitutes.variableImage {σ : Substitution Γ Δ} {v : Var Γ a} {x : 
     Substitutes σ (.var v) target :=
   h.trans ((x.subst_vars r).symm.trans hc)
 
+/-- Check one variable lookup before weakening it under further binders. -/
+theorem Substitutes.lookup (σ : Substitution Γ Δ) (v : Var Γ a) (w : Var Δ a)
+    (h : σ v = .var w) : Substitutes σ (.var v) (.var w) := h
+
+theorem Substitutes.there {σ : Substitution Γ Δ} {v : Var Γ a} {w : Var Δ a}
+    (h : Substitutes σ (.var v) (.var w)) :
+    Substitutes (Substitution.lift (a := b) σ) (.var (.there v)) (.var (.there w)) :=
+  congrArg (fun e : Expr Δ a => e.rename (Var.there (b := b))) h
+
 /-- Extend a proof across a context tail that neither endpoint reads. -/
 def Substitution.erase (Γ Δ : List Ty) : Substitution Γ Δ := fun _ => .constant none
 
