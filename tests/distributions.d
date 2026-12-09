@@ -15,6 +15,7 @@ private Case[] cases(){
 	// Quicksort with a pivot drawn uniformly: the comparisons of its two calls.
 	enum quicksort="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
 	enum quicksortZero="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
+	enum mixtureRetry="(μ(d:Distribution(ℝ)).addD(addD(δ((0:ℝ)),δ((1:ℝ))),scaleD(1/2,d)))";
 	string binaryTree(string stop,string fork,bool swap=false,string input="n",string returned="n",string valueType="ℕ",string leaf="n"){
 		auto base="scaleD("~stop~",δ("~leaf~"))";
 		auto children="scaleD("~fork~",bindD(k("~input~"),λ(l:"~valueType~").bindD(k(n),λ(r:"~valueType~").δ("~returned~"))))";
@@ -137,6 +138,11 @@ private Case[] cases(){
 	Case("MixedDensityOutside","densityAtD(Λ(x:ℝ).δ(0)[x]+[0≤x≤1]*λ[x],2)","ℝ","0"),
 	Case("MixedDensityHole","densityAtD(Λ(x:ℝ).δ(0)[x]+(1/(x-1))*λ[x],1)","ℝ","0⁻¹"),
 	Case("MixedDensityNestedWeights","densityAtD(addD(δ((0:ℝ)),weightD(λ(x:ℝ).x,weightD(λ(x:ℝ).(-2),lebesgueD()))),3)","ℝ","-6"),
+	Case("ObservedRetryShift","densityAtD(bindD("~mixtureRetry~",λ(x:ℝ).δ(x+4)),4)","ℝ","undefined(ℝ)"),
+	Case("ObservedRetryContinuous","λ(y:ℝ).densityAtD(bindD("~mixtureRetry~",λ(x:ℝ).weightD(λ(z:ℝ).x+z,lebesgueD())),y)","ℝ→ℝ","λ(y:ℝ). 4·y+2"),
+	Case("ObservedRetryCancel","densityAtD(addD(bindD("~mixtureRetry~",λ(x:ℝ).δ(x+4)),scaleD(-2,δ((4:ℝ)))),4)","ℝ","0"),
+	Case("ObservedRetryZero","λ(y:ℝ).densityAtD(scaleD(0,bindD("~mixtureRetry~",λ(x:ℝ).δ(x+4))),y)","ℝ→ℝ","λ(y:ℝ). (0:ℝ)"),
+	Case("ObservedRetryDouble","λ(y:ℝ).densityAtD(bindD("~mixtureRetry~",λ(x:ℝ).bindD("~mixtureRetry~",λ(z:ℝ).δ(x+z))),y)","ℝ→ℝ","λ(y:ℝ). 2·(guard(y≠0∧(y≠2∧y≠1),(0:ℝ)))"),
 	Case("MixedDensityPartialAtom","densityAtD(addD(δ(undefined(ℝ)),lebesgueD()),1)","ℝ","undefined(ℝ)"),
 	Case("MixedDensityPartialQuery","densityAtD(addD(lebesgueD(),δ((2:ℝ))),undefined(ℝ))","ℝ"),
 	Case("SignedFibreCancel","densityAtD(Λ(x:ℝ).δ(0)[x]+(-δ(0)[x])+[0≤x≤1]*λ[x],0)","ℝ","1"),
@@ -7171,6 +7177,7 @@ private void run(string directory){
 		auto certificate=s.exportCertificate(a,r);
 		if(c.name=="StrictPointReciprocal"||c.name=="StrictPointPair")
 			enforce(certificate.indexOf("Distribution.reduce_dirac_missing ")>=0,c.name~" missing payload certificate");
+		if(c.name.indexOf("ObservedRetry")==0) enforce(certificate.indexOf("Distribution.Atomic.ObservedEq.density ")>=0,c.name);
 		if(c.name=="SquareChartOverlap"){
 			// The overlapping sheets reuse scalar subexpressions in independent
 			// value and domain proofs. Their original qualified names are aliases.
