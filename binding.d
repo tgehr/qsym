@@ -2179,6 +2179,28 @@ final class Bindings{
 	}
 	/// A sum over the naturals k of `if k<x then X else zeroD`, the argument x
 	/// the variable at `argument`: the terms at the naturals below it.
+	/// A sum over the naturals k of `if k<c then X else zeroD`, c a literal:
+	/// the terms at the naturals below the literal.
+	private bool boundedSum(uint id,out ulong bound){
+		auto q=nodes[id];
+		if(q.op!=BoundOp.distributionSum||nodes[q.a].op!=BoundOp.lambda||!naturalIndex(q.a)) return false;
+		auto c=nodes[nodes[q.a].a];
+		if(c.op!=BoundOp.conditional||nodes[c.c].op!=BoundOp.distributionZero) return false;
+		auto test=nodes[c.a];
+		return test.op==BoundOp.primitive&&test.b!=uint.max&&arena.view(arena.at(test.data)).op==Op.builtin&&
+			arena.view(arena.at(test.data)).value==Builtin.ltN&&nodes[test.a].op==BoundOp.variable&&nodes[test.a].data==0&&
+			naturalLiteral(test.b,bound);
+	}
+	/// A draw of a natural: the sum over the naturals k of
+	/// `if t then scaleD(w,δ(k)) else zeroD`, whatever the test.
+	private bool drawSum(uint id){
+		auto q=nodes[id];
+		if(q.op!=BoundOp.distributionSum||nodes[q.a].op!=BoundOp.lambda||!naturalIndex(q.a)) return false;
+		auto c=nodes[nodes[q.a].a];
+		if(c.op!=BoundOp.conditional||nodes[c.c].op!=BoundOp.distributionZero||nodes[c.b].op!=BoundOp.distributionScale) return false;
+		auto d=nodes[nodes[c.b].b];
+		return d.op==BoundOp.distributionDirac&&nodes[d.a].op==BoundOp.variable&&nodes[d.a].data==0;
+	}
 	private bool sumBelow(uint id,uint argument){
 		auto q=nodes[id];
 		if(q.op!=BoundOp.distributionSum||nodes[q.a].op!=BoundOp.lambda||!naturalIndex(q.a)) return false;
@@ -2216,6 +2238,10 @@ final class Bindings{
 				if(argument==0&&sumPick(id,argument,index)) return pickShaped(nodes[nodes[nodes[q.a].a].b].b,index+1,argument+1,shifted~0,depth_+1,weights);
 				// A sum of programs at the naturals below the argument, which may
 				// call the recursion at the natural summed.
+				// Or of programs at the naturals below a literal, which do not call
+				// the recursion at the natural summed.
+				ulong bound;
+				if(boundedSum(id,bound)) return pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted,depth_+1,weights);
 				return sumBelow(id,argument)&&pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted~0,depth_+1,weights);
 			}
 			case BoundOp.distributionBind:{
@@ -2232,7 +2258,8 @@ final class Bindings{
 	}
 	/// The arguments of the calls of a program that draws naturals below its
 	/// argument: the argument less a positive literal c, a natural picked, or
-	/// the argument less c and such a natural, in either order.
+	/// the argument less c and a natural that a variable holds, in either
+	/// order, which is below the argument whatever the natural is.
 	enum PickArgument:ubyte{ none,offset,picked,offsetPicked,pickedOffset }
 	private PickArgument pickArgument(uint id,uint argument,uint[] picked,out ulong offset,out uint variable_){
 		bool variableAt(uint x,uint i){ return nodes[x].op==BoundOp.variable&&nodes[x].data==i; }
@@ -2247,8 +2274,8 @@ final class Bindings{
 		uint l,r; if(!sub(id,l,r)) return PickArgument.none;
 		if(variableAt(l,argument)&&positive(r)) return PickArgument.offset;
 		uint l2,r2; if(!sub(l,l2,r2)||!variableAt(l2,argument)) return PickArgument.none;
-		if(positive(r2)&&pickedVariable(r)) return PickArgument.offsetPicked;
-		if(pickedVariable(r2)&&positive(r)) return PickArgument.pickedOffset;
+		if(positive(r2)&&nodes[r].op==BoundOp.variable) return PickArgument.offsetPicked;
+		if(nodes[r2].op==BoundOp.variable&&positive(r)) return PickArgument.pickedOffset;
 		return PickArgument.none;
 	}
 	private PickArgument pickArgument(uint id,uint argument,uint[] picked){ ulong c; uint v; return pickArgument(id,argument,picked,c,v); }
@@ -24825,8 +24852,9 @@ final class Bindings{
 				auto dv=pool.view(fv.fields[1]); Sort sort;
 				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.real_) return miss;
 				// A recursion that draws naturals below its argument is read as a
-				// draw is, through the moments of its calls below the argument.
-				bool picks=!programBody(fn)&&pickRecursion(fn.id);
+				// draw is, through the moments of its calls below the argument,
+				// also where its body is a program.
+				bool picks=pickRecursion(fn.id);
 				if(!picks&&!drawShaped(node(fn).a,1)||picks&&second) return miss;
 				auto element=dv.fields[0],outer=context(recursion),reals=scalarType(Sort.real_);
 				// The weight of a point: the point itself, as a real.
@@ -34019,7 +34047,7 @@ final class Bindings{
 					auto inner="(Binding.Env.cons (a := "~leanType(point_)~") (some "~v~") "~env~")";
 					auto kernel=pickTerm(nodes[q.b].a,depth_+1,inner);
 					auto source=nodes[q.a];
-					if(source.op==BoundOp.distributionSum){
+					if(drawSum(q.a)){
 						auto c=nodes[nodes[source.a].a],weight=nodes[c.b].a;
 						return "(.draw (fun ("~v~" : ℕ) x => "~name(c.a)~".eval ξ "~inner~") (fun ("~v~" : ℕ) x => "~name(weight)~".eval ξ "~inner~
 							") (fun ("~v~" : ℕ) => "~kernel~"))";
@@ -34054,6 +34082,10 @@ final class Bindings{
 				case BoundOp.distributionSum:{
 					uint[] shifted; foreach(i;picked) shifted~=i+1;
 					auto v="a"~to!string(depth_),h="h"~to!string(depth_),c=nodes[nodes[q.a].a];
+					ulong bound;
+					if(boundedSum(id,bound))
+						return "(Recursion.Pick.below_sum_bound _ "~to!string(bound)~" (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < "~to!string(bound)~") => "~
+							pickBelow(c.b,index+1,argument+1,shifted,hyps,depth_+1)~"))";
 					return "(Recursion.Pick.below_sum_lt _ (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < x) => "~
 						pickBelow(c.b,index+1,argument+1,shifted~0,hyps~h,depth_+1)~"))";
 				}
@@ -34063,6 +34095,10 @@ final class Bindings{
 					if(drawPick(q.a,argument,index))
 						return "(Recursion.Pick.below_draw_lt _ (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < x) => "~
 							pickBelow(kernel,index+1,argument+1,shifted~0,hyps~h,depth_+1)~"))";
+					ulong bound;
+					if(drawSum(q.a)&&boundedSum(q.a,bound))
+						return "(Recursion.Pick.below_draw_bound _ "~to!string(bound)~" (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < "~to!string(bound)~") => "~
+							pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~"))";
 					return "(Recursion.Pick.below_bind "~pickBelow(q.a,index,argument,picked,hyps,depth_)~" (fun "~v~" => "~
 						pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~"))";
 				}
@@ -34166,8 +34202,10 @@ final class Bindings{
 		// So does a countdown to a threshold, with the countdown to zero.
 		foreach(sol;result.solutions) if(sol.threshold){ rankedStep[sol.source]=true; rankedStep[nodes[sol.target].b]=true; }
 		foreach(i,source;nodes) if(used[i]&&(source.op==BoundOp.fixed||returnAt[i]||cast(uint)i in localKernels)){
-			// A program whose moments are read is a draw too.
-			if(source.op==BoundOp.fixed&&drawStep[i]&&programBody(at(source.a))) code~=drawDeclarations(cast(uint)i);
+			// A program whose moments are read is a draw too, or one that draws
+			// naturals below its argument.
+			if(source.op==BoundOp.fixed&&drawStep[i]&&programBody(at(source.a)))
+				code~=pickRecursion(source.a)?pickDeclarations(cast(uint)i):drawDeclarations(cast(uint)i);
 			// A recursion that draws naturals below its argument reads as its
 			// program, and is the unfolding of its value.
 			if(source.op==BoundOp.fixed&&(drawStep[i]||unrolled[i])&&!programBody(at(source.a))&&pickRecursion(source.a)){
@@ -39021,7 +39059,7 @@ final class Bindings{
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickUniform(nodes[q.b].a,points~v,pointTypes~point)~")";
-									if(nodes[q.a].op==BoundOp.distributionSum) return "(Recursion.Pick.uniform_draw "~kernel~")";
+									if(drawSum(q.a)) return "(Recursion.Pick.uniform_draw "~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
 										return "(Recursion.Pick.uniform_bind_fixed "~pickUniform(q.a,points,pointTypes)~" "~kernel~" (fun _ _ _ => rfl))";
 									enforce(nodes[q.a].op==BoundOp.apply,"a source that reads the recursion but is not a call");
@@ -39214,7 +39252,7 @@ final class Bindings{
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickAffine(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
-									if(nodes[q.a].op==BoundOp.distributionSum) return "(Recursion.Pick.affine_draw "~kernel~")";
+									if(drawSum(q.a)) return "(Recursion.Pick.affine_draw "~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
 										return "(Recursion.Pick.affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
 									enforce(nodes[q.a].op==BoundOp.apply&&!realComposition(nodes[q.b].a),"a source that reads the recursion but is not a call");

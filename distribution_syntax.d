@@ -162,6 +162,24 @@ Pattern distributionSyntax(Pattern root){
 	Pattern delegate(Pattern) @safe expand;
 	// The recursions whose bodies are being read, innermost last.
 	string[] recursions;
+	Pattern delegate(Pattern,string,TypePattern) @safe lowerForm;
+	// In the body of a recursion, the sum over `binder` of a term whose
+	// brackets read the index: the sum of the term without them where they
+	// hold and of zero elsewhere, as a draw is written with `if`.
+	Pattern testedSum(Pattern body,string binder,TypePattern annotation,string axis,TypePattern ty) @safe {
+		if(!recursions.length) return null;
+		Pattern[] factors; Pattern test,rest;
+		void flatten(Pattern q) @safe { if(q.name=="$mul"){ flatten(q.args[0]); flatten(q.args[1]); }else factors~=q; }
+		flatten(body);
+		foreach(f;factors){
+			if(f.name=="$iverson"&&distributionOccurs(f,binder)&&!distributionOccurs(f,axis)) test=test is null?f.args[0]:pattern("and",[test,f.args[0]]);
+			else rest=rest is null?f:pattern("$mul",[rest,f]);
+		}
+		if(test is null||rest is null) return null;
+		auto t=pattern("$type",[]); t.annotation=ty;
+		auto summand=pattern("$if",[expand(test),lowerForm(rest,axis,ty),pattern("zeroD",[t])]);
+		return pattern("sumD",[lambda(binder,annotation,summand)]);
+	}
 	TypePattern expandType(TypePattern t) @safe {
 		if(t is null||!t.args.length&&t.predicate is null&&t.dimension is null) return t;
 		auto result=new TypePattern(t.name);
@@ -246,7 +264,11 @@ Pattern distributionSyntax(Pattern root){
 				// With no source on a discrete axis, the integral is against the
 				// counting measure there, as the sum of the forms over the axis.
 				auto index=p.annotation is null?"":p.annotation.name;
-				if(index=="Int"||index=="ℤ"||index=="Nat"||index=="ℕ") return pattern("sumD",[lambda(p.binder,param,lower(p.args[0],axis,ty))]);
+				if(index=="Int"||index=="ℤ"||index=="Nat"||index=="ℕ"){
+					auto tested=testedSum(p.args[0],p.binder,param,axis,ty);
+					if(tested !is null) return tested;
+					return pattern("sumD",[lambda(p.binder,param,lower(p.args[0],axis,ty))]);
+				}
 				return pattern("integralD",[lambda(p.binder,param,lower(p.args[0],axis,ty))]);
 			}
 			enforce(!distributionOccurs(factors[selected],axis),"integration source depending on the output axis is unsupported");
@@ -286,6 +308,8 @@ Pattern distributionSyntax(Pattern root){
 			enforce(p.binder!=axis,"a sum shadows the distribution output axis");
 			auto index=p.annotation is null?"":p.annotation.name;
 			enforce(index=="Int"||index=="ℤ"||index=="Nat"||index=="ℕ","a sum of forms ranges over ℕ or ℤ");
+			auto tested=testedSum(p.args[0],p.binder,p.annotation,axis,ty);
+			if(tested !is null) return tested;
 			return pattern("sumD",[lambda(p.binder,p.annotation,lower(p.args[0],axis,ty))]);
 		}
 		if(p.name=="$add") return pattern("addD",[lower(p.args[0],axis,ty),lower(p.args[1],axis,ty)]);
@@ -334,6 +358,7 @@ Pattern distributionSyntax(Pattern root){
 		enforce(false,"unsupported distribution form; expected d[x], a weighted form, or a sum");
 		return null;
 	}
+	lowerForm = (Pattern q,string a,TypePattern t) @safe { return lower(q,a,t); };
 	expand = (Pattern p) @safe {
 		bool fixed=p.name=="$fix"&&p.binder.length;
 		if(fixed) recursions~=p.binder;
