@@ -676,4 +676,40 @@ theorem mass_congr {δ : Type} {A A' B B' : Option (D δ)} (ha : A = A') (hb : B
     (h : massValue A = massValue B) : massValue A' = massValue B' := by
   subst ha hb; exact h
 
+/-- A weighting of a finite combination of point masses is its composition
+with the point masses scaled by the weight. -/
+theorem weight_bind_atoms (f : γ → Option ℝ) {d : Option (D γ)} (hd : AtomsValue d) :
+    weightValue (some f) d = bindValue d (some fun a => scaleValue (f a) (diracValue (some a))) := by
+  cases d with
+  | none => rfl
+  | some e =>
+    have he : Atoms e := hd e rfl
+    clear hd
+    show weight f e = Distribution.bind e _
+    induction he with
+    | dirac x =>
+      show (f x).map _ = scaleValue (f x) (diracValue (some x))
+      cases f x <;> rfl
+    | add _ _ ia ib =>
+      show addValue (weight f _) (weight f _) = addValue (Distribution.bind _ _) (Distribution.bind _ _)
+      rw [ia, ib]
+    | scale r _ ih =>
+      show scaleValue (some r) (weight f _) = scaleValue (some r) (Distribution.bind _ _)
+      rw [ih]
+
+/-- Two unfoldings that agree with one draw wherever the recursion has finite
+combinations of point masses have the same approximations, and so the same
+value. -/
+theorem fixed_draw_congr (p : Draw α β β) (F G : (α → Option (D β)) → Option (α → Option (D β)))
+    (hF : ∀ g, (∀ y, AtomsValue (g y)) → F g = some (fun x => p.eval g x))
+    (hG : ∀ g, (∀ y, AtomsValue (g y)) → G g = some (fun x => p.eval g x)) :
+    fixedValue (some F) = fixedValue (some G) := by
+  have h : ∀ n, iterate F n = iterate G n := by
+    intro n
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [draw_step p F hF n, draw_step p G hG n, ih]
+  show some (fun x => settle (fun n => iterate F n x)) = some (fun x => settle (fun n => iterate G n x))
+  simp only [h]
+
 end QSym.Recursion

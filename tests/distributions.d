@@ -4482,6 +4482,22 @@ private Case[] cases(){
 	Case("StrictSelfLoopWalk","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ). if k≥3 then δ(0) else bindD(addD(scaleD((k:ℝ)/3,f(k)),scaleD(1-(k:ℝ)/3,f(k+1))),λ(v:ℕ).δ(v+1)))(0)))","ℝ","undefined(ℝ)"),
 	Case("CountingMeasureMass","λ(n:ℕ).massD(Λ(r:ℕ). ∫(k:ℕ). [k<n]·δ(k)[r])","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	Case("CountingMeasureUniformMean","massD(weightD(λ(x:ℕ).(x:ℝ),Λ(r:ℕ). ∫(k:ℕ). if k<4 then (1/4)·δ(k)[r] else 0))","ℝ","3/2"),
+	// A randomized recursion that composes a mixture of its calls with a
+	// kernel: its means read with the composition split over the mixture, as
+	// a composition of each call.
+	Case("RandomMixedCallsMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))),λ(v:ℕ).δ(v+1)))(n)))","ℕ→ℝ","λ(n:ℕ). (4/9·(-1/2)^n+2/3·n-4/9:ℝ)"),
+	Case("RandomMixedSameCallMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(addD(scaleD(1/3,f(n sub 1)),scaleD(2/3,f(n sub 1))),λ(v:ℕ).δ(v+1)))(n)))","ℕ→ℝ","λ(n:ℕ). (n+[n=0]-1:ℝ)"),
+	Case("RandomMixedCallsWalkMean","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n≤1 then δ(1) else bindD(addD(scaleD(1/4,f(n sub 1)),scaleD(3/4,f(n sub 2))),λ(v:ℤ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Randomized recursions written with densities that weigh their calls,
+	// Λ(r). c·f(n-1)[r]: each weighting read as the composition with the point
+	// masses scaled by the weight, which it is on finite combinations of
+	// point masses, their masses and means as those of a draw.
+	Case("WeightedDensityMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). (1/2)·f(n sub 1)[r]+(1/2)·(∫(v:ℕ). f(n sub 1)[v]·δ(v+1)[r]))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("WeightedDensityMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). (1/2)·f(n sub 1)[r]+(1/2)·(∫(v:ℕ). f(n sub 1)[v]·δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	Case("WeightedDensityKernelMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(v:ℕ). f(n sub 1)[v]·(1/2)·(δ(v)[r]+δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	Case("WeightedDensityMixtureMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(v:ℕ). ((1/2)·f(n sub 1)[v]+(1/2)·f(n sub 2)[v])·δ(v+1)[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("WeightedDensityMixtureMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(v:ℕ). ((1/2)·f(n sub 1)[v]+(1/2)·f(n sub 2)[v])·δ(v+1)[r])(n)))","ℕ→ℝ","λ(n:ℕ). (4/9·(-1/2)^n+2/3·n-4/9:ℝ)"),
+	Case("WeightedDensityBranchesMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). (1/2)·(∫(v:ℕ). f(n sub 1)[v]·δ(v+1)[r])+(1/2)·(∫(v:ℕ). f(n sub 2)[v]·δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). (4/9·(-1/2)^n+2/3·n-4/9:ℝ)"),
 	// Point masses of recursions that reflect a negative argument once, on ℤ, ℚ
 	// and ℝ, as the deterministic recursions are read.
 	Case("IntegerReflectionPointMasses","μ(f:ℤ→Distribution(ℤ)).λ(x:ℤ).if x<0 then f(-x) else δ(x+1)","ℤ→Distribution(ℤ)","λ(x:ℤ). δ([x≤-1]·(-x+1)+[0≤x]·(x+1))"),
@@ -7787,6 +7803,8 @@ private void run(string directory){
 			enforce(certificate.indexOf("fixed_scaled_parameter ")>=0,c.name);
 		if(c.name.indexOf("RestrictedCall")==0) enforce(certificate.indexOf("Pointwise.restricted ")>=0,c.name);
 		if(c.name.indexOf("StrictSelfLoop")==0) enforce(certificate.indexOf("Recursion.fixed_strict_point ")>=0,c.name~" missing strict self call");
+		if(c.name.indexOf("RandomMixed")==0) enforce(certificate.indexOf("Distribution.bind_addValue ")>=0,c.name~" missing split mixture");
+		if(c.name.indexOf("WeightedDensity")==0) enforce(certificate.indexOf("Recursion.fixed_draw_congr ")>=0,c.name~" missing weightings drawn");
 		if(c.name.indexOf("PointwiseFix")==0){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
