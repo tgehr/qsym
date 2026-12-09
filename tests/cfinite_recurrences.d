@@ -69,6 +69,10 @@ private LagCase[] lagCases(){ return [
  LagCase("LagVariableCoefficient","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else n*f(n sub 2)+n","ℕ",-1,false),
  LagCase("LagShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^(n+1)","ℕ",6,true,true),
  LagCase("LagDelayed","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 0 else (1/2)*f(n sub 1)+(1/2)*f(n sub 2)+(-1/2)^(n sub 1)","ℝ",-1,true,true),
+ // Calls at naturals offset by literals one after the other are calls at
+ // their normal form: (n-1)-1 is n-2, and (n+0)-1 and (n+1)-3 are n-1 and n-2.
+ LagCase("LagNested","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f((n sub 1) sub 1)+2^(n+1)","ℕ",6,true,true),
+ LagCase("LagOffsets","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f((n+0) sub 1)+f((n+1) sub 3)+n","ℕ",0,true,true),
 ]; }
 private long power(long a,uint n){long r=1;foreach(i;0..n)r*=a;return r;}
 private long lagged(int which,uint n){
@@ -152,6 +156,8 @@ int main(string[] args){
   if(c.solved) enforce(proof.indexOf("CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
   if(c.name=="LagShifted") enforce(proof.indexOf("CFinite.geometric_shift_eq ")>=0,c.name~" shifted power");
   if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
+  if(c.name=="LagNested") enforce(proof.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" nested subtraction");
+  if(c.name=="LagOffsets") enforce(proof.indexOf("NaturalArguments.add_sub_gt ")>=0,c.name~" offset subtraction");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
   if(c.oracle>=0) foreach(uint n;0..8){
    auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")",[],Options(DensityMode.preserve,true));

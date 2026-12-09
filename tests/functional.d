@@ -214,6 +214,9 @@ private Case[] cases(){
 			"λ(g:ℕ→ℝ). λ(n:ℕ). g(n sub 1)+g(n sub 2)·(1/2)"),
 		Case("GuardAbsorbedNested","λ(g:ℕ→ℝ).λ(n:ℕ).g(n sub 1)*(3+get(((2:ℝ),g(n sub 1)),0))","λ(g:ℕ→ℝ). λ(n:ℕ). 5·g(n sub 1)"),
 		Case("GuardAbsorbedNatural","λ(f:ℕ→ℕ).λ(n:ℕ).f(n)+get((5,f(n)),0)","λ(f:ℕ→ℕ). λ(n:ℕ). f(n)+5"),
+		// A call of a function at a natural offset by literals is the call at
+		// the normal form of the offset: (n-1)-1 is n-2, defined where it is.
+		Case("CallOffsetNormal","λ(g:ℕ→ℝ).λ(n:ℕ).g(n+0)+g((n sub 1) sub 1)+g((n+2) sub 1)","λ(g:ℕ→ℝ). λ(n:ℕ). g(n sub 2)+g(n)+g(n+1)"),
 		// Not beside another call, nor beside a branch that need not read it.
 		Case("GuardAbsorbedOtherCall","λ(g:ℕ→ℝ).λ(n:ℕ).get(((2:ℝ),g(n sub 1)),0)*g(n sub 2)","λ(g:ℕ→ℝ). λ(n:ℕ). (guard((n sub 1∈domain(g)),(2:ℝ)))·g(n sub 2)"),
 		Case("GuardAbsorbedBranch","λ(g:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else g(n sub 1))+get(((2:ℝ),g(n sub 1)),0)",
@@ -322,6 +325,7 @@ private string[] run(string directory=""){
 		if(c.name=="GuardOperandNatural") enforce(code.indexOf("Ascent.guard_operand_left")>=0,c.name);
 		if(c.name.indexOf("GuardAbsorbed")==0)
 			enforce((code.indexOf("Ascent.absorb_")>=0)==(c.name!="GuardAbsorbedOtherCall"&&c.name!="GuardAbsorbedBranch"),c.name);
+		if(c.name=="CallOffsetNormal") enforce(code.indexOf("NaturalArguments.sub_sub ")>=0&&code.indexOf("NaturalArguments.add_sub_le ")>=0,c.name);
 		if(c.name=="GuardStrictSum") enforce(code.indexOf("Ascent.guard_and_defined_")>=0||code.indexOf("Ascent.guard_defined")>=0,c.name);
 		if(c.name=="OrderedMaskLtLeft"||c.name=="OrderedMaskLtRight"||c.name=="OrderedMaskLeLeft"||
 				c.name=="OrderedMaskLeRight"||c.name=="OrderedMaskSums")

@@ -4550,6 +4550,16 @@ private Case[] cases(){
 	Case("RandomHalvingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(8) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k≤s then scaleD(1/((s:ℝ)+1),δ(k)) else zeroD(ℕ))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomHalvingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(8) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k≤s then scaleD(1/((s:ℝ)+1),δ(k)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (8·(1/2)^n:ℝ)"),
 	Case("RandomUpToLiteralMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k≤3 then scaleD(1/4,δ(s+k)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (3/2·n:ℝ)"),
+	// Calls at naturals offset by literals one after the other are calls at
+	// their normal form: Fibonacci written with point masses and a call at
+	// (n-1)-1, and a walk that steps by one or two with a coin, as calls at
+	// (n-1)-0 and (n-1)-1, have the closed forms of their calls at n-1 and n-2.
+	Case("DiracNestedFibonacci","λ(n:ℕ).(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).bindD(f((n sub 1) sub 1),λ(b:ℕ).δ(a+b))))(n)","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n))"),
+	Case("RandomNestedStepMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else addD(scaleD(1/2,bindD(f((n sub 1) sub 0),λ(v:ℕ).δ(v+1))),scaleD(1/2,bindD(f((n sub 1) sub 1),λ(v:ℕ).δ(v+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomNestedStepMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else addD(scaleD(1/2,bindD(f((n sub 1) sub 0),λ(v:ℕ).δ(v+1))),scaleD(1/2,bindD(f((n sub 1) sub 1),λ(v:ℕ).δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-2/9·(-1/2)^n+2/3·n+2/9:ℝ)"),
+	// So is the walk that draws its step of one or two with a coin, whose
+	// calls at n-1-k for the two values of k are calls at n-1 and n-2.
+	Case("RandomCoinStepMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	// Written with densities, the die is a sum whose brackets test its index:
 	// in a recursion, the terms where they hold and zero elsewhere.
 	Case("DensityDiceSumMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(s:ℕ). f(n sub 1)[s]·∑(k:ℕ). [k<6]·(1/6)·δ(s+k+1)[r])(n)))","ℕ→ℝ","λ(n:ℕ). (7/2·n:ℝ)"),
@@ -7874,6 +7884,7 @@ private void run(string directory){
 		if(c.name=="ExplicitWeightDescentMass"||c.name=="ExplicitWeightDescentMean") enforce(certificate.indexOf("Recursion.fixed_pick_congr ")>=0,c.name~" missing weighted draws below the argument");
 		if(c.name=="TestedDescentMass"||c.name=="TestedDescentMean") enforce(certificate.indexOf("Recursion.Pick.below_draw_lt ")>=0,c.name~" missing tested draws below the argument");
 		if(c.name=="RandomDiceSumMean"||c.name=="RandomDiceFirstMean"||c.name=="RandomCoinSumMean"||c.name=="DensityDiceSumMean") enforce(certificate.indexOf("Recursion.Pick.below_sum_bound ")>=0,c.name~" missing sums below a literal");
+		if(c.name=="DiracNestedFibonacci"||c.name=="RandomNestedStepMean") enforce(certificate.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" missing normal offsets");
 		if(c.name=="RandomHalvingMean"||c.name=="RandomUpToLiteralMean") enforce(certificate.indexOf("Recursion.Pick.below_sum_bound_le ")>=0,c.name~" missing sums up to a bound");
 		if(c.name.indexOf("DensityRetry")==0||c.name=="WeightedBranchingSecond") enforce(certificate.indexOf("Recursion.fixed_draw_congr ")<0,c.name~" coefficients read as scalings");
 		if(c.name.indexOf("PointwiseFix")==0){
