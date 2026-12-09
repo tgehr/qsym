@@ -75,6 +75,38 @@ theorem known_expr_high [AddZeroClass β] {add : Option β → Option β → Opt
   subst ha; subst ht
   cases s <;> simp [Value.mask, Value.not, Value.add]
 
+/-- A recursion whose unfolding at `c`, with the recursive function made
+undefined at `c`, is undefined there whatever the function elsewhere: the
+recursion is undefined at `c`, as a call of itself there that it consults
+strictly is. -/
+theorem fixed_strict_point (F : (α → Option β) → Option (α → Option β)) (c : α)
+    (patch : (α → Option β) → α → Option β) (hpatch : ∀ g, g c = none → patch g = g)
+    (h : ∀ g, (F (patch g)).bind (fun k => k c) = none) :
+    (fixedValue (some F)).bind (fun k => k c) = none := by
+  have hi : ∀ n, iterate F n c = none := by
+    intro n
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      show (F (iterate F n)).bind (fun k => k c) = none
+      rw [← hpatch (iterate F n) ih]
+      exact h _
+  show settle (fun n => iterate F n c) = none
+  apply settle_eq_none
+  rintro ⟨v, N, hN⟩
+  have := hN N le_rfl
+  rw [hi N] at this
+  exact Option.noConfusion this
+
+/-- The function made undefined at `c` by a test of equality is the function
+where it is already undefined there. -/
+theorem patch_undefined (c : α) (g : α → Option β) (hg : g c = none) :
+    (fun y => Binding.conditionalValue (Binding.equalValue (some y) (some c)) none (g y)) = g := by
+  funext y
+  by_cases e : y = c
+  · subst e; simp [Binding.equalValue, Binding.conditionalValue, hg]
+  · simp [Binding.equalValue, Binding.conditionalValue, e]
+
 theorem not_leN_false {n c : ℕ} (h : n ≤ c) :
     Value.not (Functions.leN.apply (some n) (some c)) = some false := by
   rw [leN_true h]; rfl

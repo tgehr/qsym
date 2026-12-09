@@ -4473,6 +4473,13 @@ private Case[] cases(){
 	// its masses one, its mean.
 	Case("RandomReflectedDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomReflectedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+[n≠0])"),
+	// A recursion that composes its own call at its argument, f(n), with a
+	// kernel: with the recursion undefined there, its unfolding there is
+	// undefined whatever it is elsewhere, and so is the call, its moments too.
+	Case("StrictSelfLoopPoint","(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). if n=0 then δ(0) else bindD(addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))),λ(v:ℕ).δ(v+1)))(1)","Distribution(ℕ)","undefined(Distribution(ℕ))"),
+	Case("StrictSelfLoopMean","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). if n=0 then δ(0) else bindD(addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))),λ(v:ℕ).δ(v+1)))(3)))","ℝ","undefined(ℝ)"),
+	Case("StrictSelfLoopBranches","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). if n=0 then δ(0) else addD(scaleD(1/2,bindD(f(n),λ(v:ℕ).δ(v+1))),scaleD(1/2,bindD(f(n sub 1),λ(v:ℕ).δ(v+1)))))(3)))","ℝ","undefined(ℝ)"),
+	Case("StrictSelfLoopWalk","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ). if k≥3 then δ(0) else bindD(addD(scaleD((k:ℝ)/3,f(k)),scaleD(1-(k:ℝ)/3,f(k+1))),λ(v:ℕ).δ(v+1)))(0)))","ℝ","undefined(ℝ)"),
 	Case("CountingMeasureMass","λ(n:ℕ).massD(Λ(r:ℕ). ∫(k:ℕ). [k<n]·δ(k)[r])","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	Case("CountingMeasureUniformMean","massD(weightD(λ(x:ℕ).(x:ℝ),Λ(r:ℕ). ∫(k:ℕ). if k<4 then (1/4)·δ(k)[r] else 0))","ℝ","3/2"),
 	// Point masses of recursions that reflect a negative argument once, on ℤ, ℚ
@@ -7779,6 +7786,7 @@ private void run(string directory){
 		if(c.name=="SymbolicRetryDefined"||c.name=="SymbolicRetryPartialRate"||c.name=="SymbolicRetryNegative")
 			enforce(certificate.indexOf("fixed_scaled_parameter ")>=0,c.name);
 		if(c.name.indexOf("RestrictedCall")==0) enforce(certificate.indexOf("Pointwise.restricted ")>=0,c.name);
+		if(c.name.indexOf("StrictSelfLoop")==0) enforce(certificate.indexOf("Recursion.fixed_strict_point ")>=0,c.name~" missing strict self call");
 		if(c.name.indexOf("PointwiseFix")==0){
 			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
 			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
