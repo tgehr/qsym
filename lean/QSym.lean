@@ -152,6 +152,7 @@ import QSym.RecursionGuard
 import QSym.RecursionPeel
 import QSym.RecursionThreshold
 import QSym.NaturalArguments
+import QSym.MaskGuards
 import QSym.RecursionBase
 import QSym.CoupledRecurrence
 import QSym.LinearRecurrence

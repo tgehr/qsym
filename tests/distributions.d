@@ -3453,7 +3453,7 @@ private Case[] cases(){
 	Case("SlopedAxisBoundSlope","∫dx [0≤x≤a]·1/(a·x+1)·λ[x]","ℝ","[0<a]·(a⁻¹·log(a^2+1))"),
 	Case("SlopedAxisCompeting","∫dx [0≤x≤1]·[b≤x]·sqrt(a·x+1)·λ[x]","ℝ","[0<b]·([a=0∧b≤1]·(-b+1)+[0<a]·mulR(a⁻¹,[a≤0∧1≤b∨0≤a∧b≤1]·(guard(-1≤b·a∧-1≤a,(a·(2/3)+2/3)·sqrt(a+1)-(b·a·(2/3)+2/3)·sqrt(b·a+1))))+[a<0]·mulR((-a)⁻¹,[a≤0∧b≤1∨0≤a∧1≤b]·(guard(-1≤a∧-1≤b·a,-(a·(2/3)+2/3)·sqrt(a+1)+(b·a·(2/3)+2/3)·sqrt(b·a+1)))))+[b≤0]·([0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0])"),
 	Case("SlopedAxisNested","∫dy [0≤y≤1]·y·(∫dx [0≤x≤1]·sqrt(a·x+1)·λ[x])·λ[y]","ℝ","([0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((guard(a≠0,-a⁻¹)),[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0])·(1/2)"),
-	Case("SlopedAxisOuter","∫dy [1≤y≤2]·(∫dx [0≤x≤1]·1/(y·x+1)·λ[x])·λ[y]","ℝ","∫dy ([1≤y∧y≤2]·([0<y]·(y⁻¹·log(y+1))+[y<0]·mulR((guard(y≠0,-y⁻¹)),[y≤0]·(guard(-1<y,-log(abs(y+1)))))+[y=0]))·λ[y]"),
+	Case("SlopedAxisOuter","∫dy [1≤y≤2]·(∫dx [0≤x≤1]·1/(y·x+1)·λ[x])·λ[y]","ℝ","∫dy ([1≤y∧y≤2]·(y⁻¹·log(y+1)))·λ[y]"),
 	Case("SlopedAxisThird","∫dx [0≤x≤1]·(a·x+1)^(1/3)·λ[x]","ℝ"),
 	Case("SlopedAxisQuotient","∫dx [0≤x≤1]·sqrt(a·x+1)/(a·x+1)·λ[x]","ℝ"),
 	Case("SlopedAxisHalfLine","∫dx [0≤x]·1/(a·x+1)^2·λ[x]","ℝ"),
@@ -4560,6 +4560,9 @@ private Case[] cases(){
 	// So is the walk that draws its step of one or two with a coin, whose
 	// calls at n-1-k for the two values of k are calls at n-1 and n-2.
 	Case("RandomCoinStepMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Its mean: the rows test that the call at n-2 is defined, in a term of
+	// the step, under the mask of the step, which implies it.
+	Case("RandomCoinStepMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (-2/9·(-1/2)^n+2/3·n+2/9:ℝ)"),
 	// Written with densities, the die is a sum whose brackets test its index:
 	// in a recursion, the terms where they hold and zero elsewhere.
 	Case("DensityDiceSumMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(s:ℕ). f(n sub 1)[s]·∑(k:ℕ). [k<6]·(1/6)·δ(s+k+1)[r])(n)))","ℕ→ℝ","λ(n:ℕ). (7/2·n:ℝ)"),
@@ -7884,6 +7887,7 @@ private void run(string directory){
 		if(c.name=="ExplicitWeightDescentMass"||c.name=="ExplicitWeightDescentMean") enforce(certificate.indexOf("Recursion.fixed_pick_congr ")>=0,c.name~" missing weighted draws below the argument");
 		if(c.name=="TestedDescentMass"||c.name=="TestedDescentMean") enforce(certificate.indexOf("Recursion.Pick.below_draw_lt ")>=0,c.name~" missing tested draws below the argument");
 		if(c.name=="RandomDiceSumMean"||c.name=="RandomDiceFirstMean"||c.name=="RandomCoinSumMean"||c.name=="DensityDiceSumMean") enforce(certificate.indexOf("Recursion.Pick.below_sum_bound ")>=0,c.name~" missing sums below a literal");
+		if(c.name=="RandomCoinStepMean") enforce(certificate.indexOf("Binding.implied_at ")>=0,c.name~" missing implied guard");
 		if(c.name=="DiracNestedFibonacci"||c.name=="RandomNestedStepMean") enforce(certificate.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" missing normal offsets");
 		if(c.name=="RandomHalvingMean"||c.name=="RandomUpToLiteralMean") enforce(certificate.indexOf("Recursion.Pick.below_sum_bound_le ")>=0,c.name~" missing sums up to a bound");
 		if(c.name.indexOf("DensityRetry")==0||c.name=="WeightedBranchingSecond") enforce(certificate.indexOf("Recursion.fixed_draw_congr ")<0,c.name~" coefficients read as scalings");
