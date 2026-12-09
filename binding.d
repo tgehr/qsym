@@ -2179,17 +2179,22 @@ final class Bindings{
 	}
 	/// A sum over the naturals k of `if k<x then X else zeroD`, the argument x
 	/// the variable at `argument`: the terms at the naturals below it.
-	/// A sum over the naturals k of `if k<c then X else zeroD`, c a literal:
-	/// the terms at the naturals below the literal.
-	private bool boundedSum(uint id,out ulong bound){
+	/// A sum over the naturals k of `if k<c then X else zeroD`, or of
+	/// `if k≤c then X else zeroD`, c a literal or a variable that is neither
+	/// the natural summed nor the argument, the variable at `argument`: the
+	/// terms at the naturals below or up to c, finitely many.
+	private bool boundedSum(uint id,uint argument,out uint bound,out bool inclusive){
 		auto q=nodes[id];
 		if(q.op!=BoundOp.distributionSum||nodes[q.a].op!=BoundOp.lambda||!naturalIndex(q.a)) return false;
 		auto c=nodes[nodes[q.a].a];
 		if(c.op!=BoundOp.conditional||nodes[c.c].op!=BoundOp.distributionZero) return false;
 		auto test=nodes[c.a];
-		return test.op==BoundOp.primitive&&test.b!=uint.max&&arena.view(arena.at(test.data)).op==Op.builtin&&
-			arena.view(arena.at(test.data)).value==Builtin.ltN&&nodes[test.a].op==BoundOp.variable&&nodes[test.a].data==0&&
-			naturalLiteral(test.b,bound);
+		if(test.op!=BoundOp.primitive||test.b==uint.max||arena.view(arena.at(test.data)).op!=Op.builtin) return false;
+		auto op=arena.view(arena.at(test.data)).value;
+		if(op!=Builtin.ltN&&op!=Builtin.leN||nodes[test.a].op!=BoundOp.variable||nodes[test.a].data!=0) return false;
+		auto b=nodes[test.b]; ulong literal;
+		if(!naturalLiteral(test.b,literal)&&(b.op!=BoundOp.variable||b.data==0||b.data==argument+1)) return false;
+		bound=test.b; inclusive=op==Builtin.leN; return true;
 	}
 	/// A draw of a natural: the sum over the naturals k of
 	/// `if t then scaleD(w,δ(k)) else zeroD`, whatever the test.
@@ -2240,8 +2245,8 @@ final class Bindings{
 				// call the recursion at the natural summed.
 				// Or of programs at the naturals below a literal, which do not call
 				// the recursion at the natural summed.
-				ulong bound;
-				if(boundedSum(id,bound)) return pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted,depth_+1,weights);
+				uint bound; bool inclusive;
+				if(boundedSum(id,argument,bound,inclusive)) return pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted,depth_+1,weights);
 				return sumBelow(id,argument)&&pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted~0,depth_+1,weights);
 			}
 			case BoundOp.distributionBind:{
@@ -34057,6 +34062,15 @@ final class Bindings{
 				default:enforce(false,"missing program of a recursion that draws"); assert(0);
 			}
 		}
+		// The bound of a sum below a literal or a variable, in the summand,
+		// where the naturals that the program binds before it, at the depth
+		// `depth_`, are a0, a1, ..., and the argument is x.
+		string boundName(uint bound,uint depth_){
+			ulong literal; if(naturalLiteral(bound,literal)) return "("~to!string(literal)~" : ℕ)";
+			auto j=nodes[bound].data;
+			enforce(nodes[bound].op==BoundOp.variable&&j>=1&&j<=depth_+1,"missing bound of a sum");
+			return j==depth_+1?"x":"a"~to!string(depth_-j);
+		}
 		// A proof that such a program reads the recursion below its argument x:
 		// `argument` and `index` are the variables of the argument and of the
 		// recursion, `picked` those of the naturals drawn, below x by `hyps`.
@@ -34082,10 +34096,12 @@ final class Bindings{
 				case BoundOp.distributionSum:{
 					uint[] shifted; foreach(i;picked) shifted~=i+1;
 					auto v="a"~to!string(depth_),h="h"~to!string(depth_),c=nodes[nodes[q.a].a];
-					ulong bound;
-					if(boundedSum(id,bound))
-						return "(Recursion.Pick.below_sum_bound _ "~to!string(bound)~" (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < "~to!string(bound)~") => "~
+					uint bound; bool inclusive;
+					if(boundedSum(id,argument,bound,inclusive)){
+						auto b=boundName(bound,depth_);
+						return "(Recursion.Pick.below_sum_bound"~(inclusive?"_le":"")~" _ "~b~" (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~(inclusive?" ≤ ":" < ")~b~") => "~
 							pickBelow(c.b,index+1,argument+1,shifted,hyps,depth_+1)~"))";
+					}
 					return "(Recursion.Pick.below_sum_lt _ (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < x) => "~
 						pickBelow(c.b,index+1,argument+1,shifted~0,hyps~h,depth_+1)~"))";
 				}
@@ -34095,10 +34111,12 @@ final class Bindings{
 					if(drawPick(q.a,argument,index))
 						return "(Recursion.Pick.below_draw_lt _ (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < x) => "~
 							pickBelow(kernel,index+1,argument+1,shifted~0,hyps~h,depth_+1)~"))";
-					ulong bound;
-					if(drawSum(q.a)&&boundedSum(q.a,bound))
-						return "(Recursion.Pick.below_draw_bound _ "~to!string(bound)~" (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < "~to!string(bound)~") => "~
+					uint bound; bool inclusive;
+					if(drawSum(q.a)&&boundedSum(q.a,argument,bound,inclusive)){
+						auto b=boundName(bound,depth_);
+						return "(Recursion.Pick.below_draw_bound"~(inclusive?"_le":"")~" _ "~b~" (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~(inclusive?" ≤ ":" < ")~b~") => "~
 							pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~"))";
+					}
 					return "(Recursion.Pick.below_bind "~pickBelow(q.a,index,argument,picked,hyps,depth_)~" (fun "~v~" => "~
 						pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~"))";
 				}

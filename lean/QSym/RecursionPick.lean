@@ -1242,6 +1242,24 @@ theorem Pick.below_sum_bound {x : ℕ} {k : ℕ → Pick β γ} (t : ℕ → ℕ
   · rw [ht]; simp [Function2.apply, Functions.ltN]; omega
   · rw [ht] at hi; simpa [Function2.apply, Functions.ltN] using hi
 
+/-- A draw of a natural up to a bound, whose kernels read the recursion
+below the argument. -/
+theorem Pick.below_draw_bound_le {x : ℕ} {r : ℕ → ℕ → Option ℝ} {k : ℕ → Pick β γ} (t : ℕ → ℕ → Option Bool) (c : ℕ)
+    (ht : ∀ i x, t i x = Functions.leN.apply (some i) (some c)) (hk : ∀ i, i ≤ c → (k i).Below x) :
+    (Pick.draw t r k).Below x := by
+  refine ⟨⟨c + 1, fun i hi => ?_⟩, fun i hi => hk i ?_⟩
+  · rw [ht]; simp [Function2.apply, Functions.leN]; omega
+  · rw [ht] at hi; simpa [Function2.apply, Functions.leN] using hi
+
+/-- A sum of the kernels at the naturals up to a bound, which read the
+recursion below the argument. -/
+theorem Pick.below_sum_bound_le {x : ℕ} {k : ℕ → Pick β γ} (t : ℕ → ℕ → Option Bool) (c : ℕ)
+    (ht : ∀ i x, t i x = Functions.leN.apply (some i) (some c)) (hk : ∀ i, i ≤ c → (k i).Below x) :
+    (Pick.sum t k).Below x := by
+  refine ⟨⟨c + 1, fun i hi => ?_⟩, fun i hi => hk i ?_⟩
+  · rw [ht]; simp [Function2.apply, Functions.leN]; omega
+  · rw [ht] at hi; simpa [Function2.apply, Functions.leN] using hi
+
 theorem sub_below {x c y : ℕ} (hc : 0 < c) (h : Functions.subN.apply (some x) (some c) = some y) : y < x := by
   simp only [Function2.apply, Functions.subN, Option.some_bind] at h
   split_ifs at h with hle
