@@ -15199,10 +15199,11 @@ final class Bindings{
 				case BoundOp.distributionDirac:return law("dirac",term(n.a));
 				case BoundOp.distributionRetry:return law("retry",term(n.a)~term(n.b));
 				case BoundOp.distributionFixed:return law("fixed",term(n.a));
-				case BoundOp.distributionScale,BoundOp.guard,BoundOp.sequence:{
+				case BoundOp.distributionWeight,BoundOp.distributionScale,BoundOp.guard,BoundOp.sequence:{
 					auto child=sub(n.b); if(!child.length) return null;
 					if(n.op==BoundOp.sequence) return law("apply",term(n.a)~" (fun _ => "~child~")");
-					return law(n.op==BoundOp.guard?"guard":"scale",term(n.a)~" "~child);
+					auto op=n.op==BoundOp.guard?"guard":n.op==BoundOp.distributionScale?"scale":"weight";
+					return law(op,term(n.a)~" "~child);
 				}
 				case BoundOp.distributionAdd,BoundOp.conditional:{
 					bool branch=n.op==BoundOp.conditional;

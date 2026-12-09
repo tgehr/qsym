@@ -166,6 +166,31 @@ theorem realBind_id {v : Option (D ℝ)} (h : ReturnsAtoms v) :
     GraphFibre.realBindValue v (some fun x => some (.dirac x)) = v :=
   (h.realBind_eq _).trans h.bind_id
 
+protected theorem weight (w : Option (α → Option ℝ)) {v : Option (D α)} (h : ReturnsAtoms v) :
+    ReturnsAtoms (weightValue w v) := by
+  cases w with
+  | none => exact ReturnsAtoms.missing
+  | some w =>
+    cases v with
+    | none => exact ReturnsAtoms.missing
+    | some d =>
+      have hd := h d rfl; clear h
+      change ReturnsAtoms (Distribution.weight w d)
+      induction hd with
+      | zero => exact ReturnsAtoms.zero
+      | dirac a =>
+        change ReturnsAtoms ((w a).map _)
+        cases w a with
+        | none => exact ReturnsAtoms.missing
+        | some z => rintro _ ⟨⟩; exact .scale z (.dirac a)
+      | add _ _ ih jh => exact ih.add jh
+      | scale _ _ ih => exact ReturnsAtoms.scale _ ih
+      | series f _ ih =>
+        apply ReturnsAtoms.series (fun i => Distribution.weight w (f i))
+        intro i; by_cases e : f i = .invalid
+        · rw [e]; exact ReturnsAtoms.missing
+        · exact ih i e
+
 protected theorem bind {v : Option (D α)} (h : ReturnsAtoms v) (k : α → Option (D β))
     (hk : ∀ a, ReturnsAtoms (k a)) : ReturnsAtoms (bindValue v (some k)) := by
   cases v with

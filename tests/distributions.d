@@ -151,6 +151,10 @@ private Case[] cases(){
 	Case("AtomicShapeCharge","λ(y:ℝ).densityAtD("~finiteWalk("1/2","1/2")~",y)","ℝ→ℝ","λ(y:{y:ℝ | y≠0∧y≠1}). (0:ℝ)"),
 	Case("AtomicShapeMissingQuery","densityAtD("~finiteWalk("1/2","1/2")~",undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("AtomicShapeZeroCharge","densityAtD("~finiteWalk("0","1/4")~",1)","ℝ","0"),
+	Case("AtomicShapeWeight","λ(y:ℝ).densityAtD(weightD(λ(x:ℝ).1-x,"~finiteWalk("1/2","1/2")~"),y)","ℝ→ℝ","λ(y:{y:ℝ | y≠0}). (0:ℝ)"),
+	Case("AtomicShapeNegativeWeight","λ(y:ℝ).densityAtD(weightD(λ(x:ℝ).-1,"~finiteWalk("1/2","1/2")~"),y)","ℝ→ℝ","λ(y:{y:ℝ | y≠0∧y≠1}). (0:ℝ)"),
+	Case("AtomicShapeMissingWeight","λ(y:ℝ).densityAtD(weightD(λ(x:ℝ).1/(x-1),"~finiteWalk("0","1/2")~"),y)","ℝ→ℝ","λ(y:ℝ). undefined(ℝ)"),
+	Case("AtomicShapeWeightedIdentity","λ(g:ℝ→ℝ).bindD(weightD(g,"~finiteWalk("1/2","1/2")~"),λ(x:ℝ).δ(x))","(ℝ→ℝ)→Distribution(ℝ)"),
 	Case("ObservedRetryShift","densityAtD(bindD("~mixtureRetry~",λ(x:ℝ).δ(x+4)),4)","ℝ","undefined(ℝ)"),
 	Case("ObservedRetryContinuous","λ(y:ℝ).densityAtD(bindD("~mixtureRetry~",λ(x:ℝ).weightD(λ(z:ℝ).x+z,lebesgueD())),y)","ℝ→ℝ","λ(y:ℝ). 4·y+2"),
 	Case("ObservedRetryCancel","densityAtD(addD(bindD("~mixtureRetry~",λ(x:ℝ).δ(x+4)),scaleD(-2,δ((4:ℝ)))),4)","ℝ","0"),
@@ -7195,6 +7199,7 @@ private void run(string directory){
 			enforce(certificate.indexOf(theorem)>=0&&text.indexOf("∫")<0,c.name);
 		}
 		if(c.name=="AtomicIdentityUnknown") enforce(certificate.indexOf("ReturnsAtoms.realBind_id ")<0,c.name);
+		if(c.name=="AtomicShapeWeightedIdentity") enforce(certificate.indexOf("ReturnsAtoms.weight ")>=0&&text.indexOf("∫")<0,c.name);
 		if(c.name=="AtomicShapeCharge") enforce(certificate.indexOf("ReturnsAtoms.density ")>=0,c.name);
 		if(c.name.indexOf("ObservedRetry")==0) enforce(certificate.indexOf("Distribution.Atomic.ObservedEq.density ")>=0,c.name);
 		if(c.name=="SquareChartOverlap"){
