@@ -102,6 +102,7 @@ import QSym.DistributionLexicographicInspection
 import QSym.DistributionLoopInspection
 import QSym.DistributionAtomicAffine
 import QSym.DistributionTerminalRetry
+import QSym.DistributionRetrySampling
 import QSym.DistributionFiniteIteration
 import QSym.DistributionProjection
 import QSym.DistributionAtomicLimit
