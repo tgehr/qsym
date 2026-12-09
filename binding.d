@@ -33170,6 +33170,7 @@ final class Bindings{
 			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) size+=treeSizes[child];
 			treeSizes[i]=cast(ushort)(size>largeShiftLimit?largeShiftLimit+1:size);
 		}
+		bool[2] operationHelper;
 		void appendTerm(uint i,SharedBindingSyntax syntax){
 			auto n=nodes[i];
 			string expr;
@@ -33184,8 +33185,19 @@ final class Bindings{
 					expr=".here"; foreach(j;0..n.data) expr="(.there "~expr~")";
 					expr=".var "~expr; break;
 				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
-					expr="."~(n.b==uint.max?"unary":"binary")~" "~valueOperation(n)~" "~syntax.reference(n.a,true);
-					if(n.b!=uint.max) expr~=" "~syntax.reference(n.b,true); break;
+					// Elaborate the indexed children first. The Lean function alone
+					// does not determine its binding type indices. Passing it first triggers
+					// coercion searches through Ty.denote for each reified node.
+					bool binary=n.b!=uint.max;
+					if(!operationHelper[binary]){
+						operationHelper[binary]=true;
+						appendDeclaration(binary?
+							"private abbrev binaryTerm {Γ : List Binding.Ty} {a b c : Binding.Ty} (x : Binding.Expr Γ a) (y : Binding.Expr Γ b) (f : Option a.denote → Option b.denote → Option c.denote) : Binding.Expr Γ c := .binary f x y\n":
+							"private abbrev unaryTerm {Γ : List Binding.Ty} {a b : Binding.Ty} (x : Binding.Expr Γ a) (f : Option a.denote → Option b.denote) : Binding.Expr Γ b := .unary f x\n");
+					}
+					expr=(binary?"binaryTerm ":"unaryTerm ")~syntax.reference(n.a,true);
+					if(binary) expr~=" "~syntax.reference(n.b,true);
+					expr~=" "~valueOperation(n); break;
 				case BoundOp.lambda:expr=".lam "~syntax.reference(n.a,true); break;
 				case BoundOp.set:expr=".set "~syntax.reference(n.a,true); break;
 				case BoundOp.global:expr=".constant (some (γ "~leanType(types[n.type])~" "~to!string(n.data)~"))"; break;

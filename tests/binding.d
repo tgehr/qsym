@@ -40,6 +40,8 @@ private Artifact[] run(){
 	auto apply=b.lambda(b.lambda(b.apply(b.variable(sfn,1),b.variable(sfn,0))));
 	auto identity=b.lambda(b.variable(sn,0));
 	check("IdentityArithmetic",b.apply(identity,b.primitive(plus,[one,two])),a.natural_(3));
+	enforce(artifacts[$-1].code.indexOf(" := binaryTerm ")>=0,
+		"reified primitive operators should get their indices from the typed operands");
 	auto sharedBody=b.variable(sn,0);
 	foreach(i;0..8) sharedBody=b.primitive(plus,[sharedBody,sharedBody]);
 	check("SharedBody",b.apply(b.lambda(sharedBody),two),a.natural_(512));
