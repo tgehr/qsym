@@ -4714,6 +4714,7 @@ private Case[] cases(){
 	Case("KernelPathSquareLater","(μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=16 then δ(z) else f(z^2))(-2)","Distribution(ℝ)","δ((16:ℝ))"),
 	Case("KernelPathInitialMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ(11) else f(z sub 1))(undefined(ℕ)))","𝔹","false"),
 	Case("KernelPathTestMissing","defined((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if guard(z≠2,z=0) then δ(3) else f(z sub 1))(4))","𝔹","false"),
+	Case("KernelPathTestMissingMixture","defined((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if guard(z≠2,z=0) then addD(δ(3),δ(4)) else f(z sub 1))(4))","𝔹","false"),
 	Case("KernelPathBool","(μ(f:𝔹→Distribution(Distribution(ℝ))).λ(z:𝔹).if z then δ(δ((7:ℝ))) else f(¬z))(false)","Distribution(Distribution(ℝ))","δ(δ((7:ℝ)))"),
 	Case("KernelPathUnknown","λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ((z:ℝ)) else f(h(z))","(ℕ→ℕ)→ℕ→Distribution(ℝ)","λ(h:ℕ→ℕ). μ(f:ℕ→Distribution(ℝ)). λ(z:ℕ). Λ(x:ℝ). if z=0 then δ((z:ℝ))[x] else (f(h(z)))[x]"),
 	Case("KernelPathHigherMissing","defined(((λ(h:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=0 then δ((z:ℝ)) else f(h(z)))(λ(z:ℕ).undefined(ℕ)))(5))","𝔹","false"),
@@ -5609,6 +5610,13 @@ private Case[] cases(){
 	Case("RankedConstantNonlinear","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (2:ℝ) else f(n sub 1)*f(n sub 2)/2)","ℕ→ℝ","λ(n:ℕ). (2:ℝ)"),
 	Case("RankedConstantCapturedCopy","λ(r:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then r else f(n sub 1))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(n:ℕ). r"),
 	Case("RankedConstantCapturedPartial","λ(r:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1/r else f(n sub 2))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(n:ℕ). r⁻¹"),
+	// The same written with point masses: the kernel reads below its argument,
+	// so it is the point masses at its recursion on values, also where the
+	// seed is undefined.
+	Case("RankedPointMassCapturedPartial","λ(r:ℝ).(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ(1/r) else f(n sub 2))","ℝ→ℕ→Distribution(ℝ)","λ(r:ℝ). λ(n:ℕ). δ(r⁻¹)"),
+	Case("RankedPointMassCapturedPartialAt","λ(r:ℝ).(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ(1/r) else f(n sub 2))(7)","ℝ→Distribution(ℝ)","λ(r:ℝ). δ(r⁻¹)"),
+	Case("RankedPointMassCapturedRoot","λ(r:ℝ).(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ(sqrt(r)) else f(n sub 1))","ℝ→ℕ→Distribution(ℝ)","λ(r:ℝ). λ(n:ℕ). δ(sqrt(r))"),
+	Case("RankedPointMassUndefined","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ(undefined(ℝ)) else f(n sub 1))","ℕ→Distribution(ℝ)","λ(n:ℕ). undefined(Distribution(ℝ))"),
 	Case("RankedConstantUndefined","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then undefined(ℝ) else (n:ℝ)*f(n sub 1)+(1-(n:ℝ))*f(n sub 2))","ℕ→ℝ","λ(n:ℕ). undefined(ℝ)"),
 	Case("RankedConstantDifferentExit","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then if n=0 then (2:ℝ) else (3:ℝ) else (n:ℝ)*f(n sub 1)+(1-(n:ℝ))*f(n sub 2))(1)","ℝ","3"),
 	Case("RankedConstantHoleArg","(μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (2:ℝ) else (n:ℝ)*f(n sub 1)+(1-(n:ℝ))*f(n sub 2))(0 sub 1)","ℝ","undefined(ℝ)"),
@@ -7922,8 +7930,10 @@ private void run(string directory){
 		if(c.name=="KernelDownBillion"||c.name=="KernelDownCaptured"||c.name=="KernelDownDiffuseHole"||
 				c.name=="KernelPathCountdown"||c.name=="KernelPathStrideMissing"||c.name=="KernelPathBudget"||c.name=="KernelPathDiffuseHole")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_descending_equality ")>=0,c.name~" descending counter");
-		if(c.name=="KernelPathTestMissing"||c.name=="KernelPathSquareLater"||c.name=="KernelPathBool")
+		if(c.name=="KernelPathTestMissingMixture"||c.name=="KernelPathSquareLater"||c.name=="KernelPathBool")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_at ")>=0,c.name~" finite source path");
+		if(c.name=="KernelPathTestMissing")
+			enforce(certificate.indexOf("Distribution.Atomic.ranked_fixed_kernel")>=0,c.name~" point masses at the recursion on values");
 		if(c.name=="KernelPathUnknown")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&certificate.indexOf("Distribution.Atomic.reduce_forward_at ")<0&&text.indexOf("μ(")>=0,c.name);
 		if(c.name=="KernelResetReturn"||c.name=="KernelResetCapturedGuard"||c.name=="KernelResetGuardMissing"||
