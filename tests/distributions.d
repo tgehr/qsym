@@ -4726,6 +4726,15 @@ private Case[] cases(){
 	Case("KernelCycleTwoDensity","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=5 then δ(z) else f(-z))(-4),0)","ℝ","0"),
 	Case("KernelCycleOne","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(-z))(0))","ℝ","0"),
 	Case("KernelCycleAtReturn","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if z=5 then δ(z) else f(-z))(-5))","ℝ","1"),
+	// A path that neither returns nor cycles, but enters a half-line that the
+	// step keeps and on which the test does not return, never returns.
+	Case("KernelSilentHalfLine","(μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=0 then δ(1) else f(x-1))(-3)","Distribution(ℝ)","Λ(x:ℝ). 0"),
+	Case("KernelSilentHalfLineOff","(μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=0 then δ(1) else f(x-1))(1/2)","Distribution(ℝ)","Λ(x:ℝ). 0"),
+	Case("KernelSilentHalfLineMass","massD((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=0 then δ(1) else f(x-1))(-3))","ℝ","0"),
+	Case("KernelSilentHalfLineReturns","(μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x=0 then δ(1) else f(x-1))(3)","Distribution(ℝ)","δ((1:ℝ))"),
+	Case("KernelSilentSkipped","(μ(f:ℤ→Distribution(ℤ)).λ(n:ℤ).if n=10 then δ(n) else f(n+3))(-7)","Distribution(ℤ)","Λ(x:ℤ). 0"),
+	Case("KernelSilentSkippedLands","(μ(f:ℤ→Distribution(ℤ)).λ(n:ℤ).if n=10 then δ(n) else f(n+3))(-8)","Distribution(ℤ)","δ((10:ℤ))"),
+	Case("KernelSilentCountdown","(μ(f:ℤ→Distribution(ℤ)).λ(n:ℤ).if n=0 then δ(1) else f(n-1))(-3)","Distribution(ℤ)","Λ(x:ℤ). 0"),
 	Case("KernelCycleThree","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=99 then δ(9) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(0))","ℝ","0"),
 	Case("KernelCyclePrefix","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=99 then δ(9) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(7))","ℝ","0"),
 	Case("KernelCycleCanReturn","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=99 then δ(9) else f(if z<2 then z+1 else if z=2 then 0 else if z=7 then 0 else z+1))(98))","ℝ","1"),
