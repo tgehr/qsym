@@ -539,7 +539,7 @@ private Case[] cases(){
 		// predecessor or up to the argument.
 		Case("HistoryDoubling","μ(f:ℕ→ℝ).λ(n:ℕ).1+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (2^n:ℝ)"),
 		Case("HistoryBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n=0]+[n≠0]·2^(n sub 1)"),
-		Case("HistoryAverage","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+1/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
+		Case("HistoryAverage","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+1/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 		Case("HistoryNatural","μ(f:ℕ→ℕ).λ(n:ℕ).1+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). floorN(2^n-1)+1"),
 		Case("HistoryRational","μ(f:ℕ→ℚ).λ(n:ℕ).2+3*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). 3·(2/3·4^n-2/3)+2"),
 		Case("HistoryInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else 2*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). ([n=0]+[n≠0]·(2·3^(n sub 1)):ℤ)"),
@@ -548,7 +548,7 @@ private Case[] cases(){
 		Case("HistoryHalved","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (∑(k:ℕ). [k<n]·(f(k)))/2","λ(n:ℕ). [n=0]+[n≠0]·(1/2·(3/2)^(n sub 1))"),
 		// The comparisons of quicksort on average, whose sums up to the
 		// argument scale by (m+2)/m.
-		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(((n sub 1)+2)·1/2·n)),2·n⁻¹)+n-1)",false),
+		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·((n sub 1)+2)+n-1)",false),
 		// Sums that weigh the values below the argument, by weights that do not
 		// read the index, with a rest that does not read the recursion, and with
 		// the values also read in the reverse order: the rows at the plain sum,
@@ -556,7 +556,7 @@ private Case[] cases(){
 		Case("HistoryWeightedScaled","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(2*f(k))","λ(n:ℕ). (3^n:ℝ)",false),
 		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (n·(1/2·n-1/2)+2^n·((n·(-1/2·n-1/2)-2)·(1/2)^n+2)+1:ℝ)"),
 		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (3^n:ℝ)",false),
-		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
+		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 		// Base cases n≤c whose step reads the argument less a literal, as a
 		// coefficient: peeled, that reads as the shifted index plus a literal.
 		Case("PeeledCountdownScale","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤2 then 0 else f(n sub 1)*(n:ℝ)/((n sub 1):ℝ)+1","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n))",false),
@@ -572,30 +572,30 @@ private Case[] cases(){
 		Case("KnownInnerQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+(n:ℝ))","λ(n:ℕ). ([2≤n]·((n-2)·(1/2·(n-2)+5/2)+1)+[n=1]:ℝ)",false),
 		Case("KnownInnerNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+n)","λ(n:ℕ). [2≤n]·(floorN((n-2)·(1/2·(n-2)+5/2))+1)+[n=1]",false),
 		Case("KnownSumsBelow","μ(P:ℕ→ℝ).λ(m:ℕ). if m=0 then 0 else P(m sub 1)+(if (m sub 1)≤1 then 0 else (1/((m sub 1):ℝ))*P(m sub 1)+1)","λ(m:ℕ). [2≤m]·((∑(x:ℕ). [x<m sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·m))",false),
-		Case("KnownDescentBaseOne","μ(h:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else 1+∑(k:ℕ). [k<n]·((1/(n:ℝ))·h(k))","λ(n:ℕ). [2≤n]·([n≠0]·mulR([2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n)),n⁻¹)+1)",false),
-		Case("KnownDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))(n)))","λ(n:ℕ). [2≤n]·([n≠0]·(mulR([2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n)),n⁻¹)+[n≠0]))",false),
+		Case("KnownDescentBaseOne","μ(h:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else 1+∑(k:ℕ). [k<n]·((1/(n:ℝ))·h(k))","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1)",false),
+		Case("KnownDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))(n)))","λ(n:ℕ). [2≤n]·([n≠0]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1))",false),
 		// The values read in the reverse order alone, f(n-1-k), are the values
 		// below the argument as well: the rows at the plain sum, weighed.
 		Case("HistoryReversedOnly","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). (2^n:ℝ)"),
 		Case("HistoryReversedBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). [n=0]+[n≠0]·2^(n sub 1)"),
-		Case("HistoryReversedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)",false),
-		Case("HistoryReversedRest","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·((1/(n:ℝ))·(f(n sub 1 sub k)+1))","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])",false),
+		Case("HistoryReversedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)",false),
+		Case("HistoryReversedRest","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·((1/(n:ℝ))·(f(n sub 1 sub k)+1))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)",false),
 		Case("HistoryReversedMass","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·((1/(n:ℝ))·f(n sub 1 sub k))","λ(n:ℕ). (1:ℝ)"),
 		// Quicksort as written, its pivot at k and the calls on both sides.
-		Case("HistoryWeightedQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·(mulR(2,[n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(((n sub 1)+2)·1/2·n)))·n⁻¹+n-1)",false),
+		Case("HistoryWeightedQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
 		// With the base cases n≤1, as quicksort is written, which its step gives
 		// at one from zero: the recursion with the base case at zero alone.
-		Case("HistoryWeightedQuicksortBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·(mulR(2,[n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(((n sub 1)+2)·1/2·n)))·n⁻¹+n-1)",false),
-		Case("HistoryWeightedQuicksortBelow","μ(f:ℕ→ℝ).λ(n:ℕ). if n<2 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·(mulR(2,[n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(1/2·n·((n sub 1)+2))))·n⁻¹+n-1)",false),
+		Case("HistoryWeightedQuicksortBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("HistoryWeightedQuicksortBelow","μ(f:ℕ→ℝ).λ(n:ℕ). if n<2 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
 		// Quicksort with a pivot drawn uniformly: its mean number of comparisons,
 		// with the guards of the sums of its rows on means dropped where they
 		// hold below their bounds, and with the base cases n≤1 as written.
-		Case("RandomQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(1/2·n·((n sub 1)+2))),2·n⁻¹)+[n≠0]·(n-1))",false),
-		Case("RandomQuicksortMeanBase","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·(mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(1/2·n·((n sub 1)+2))),2·n⁻¹)+[n≠0]·(n-1))",false),
+		Case("RandomQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("RandomQuicksortMeanBase","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
 		// Random descent that pays a cost reading the argument at each step, as
 		// quickselect for the minimum does: its masses one, its mean.
 		Case("RandomDescentCostMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+n))))(n))","λ(n:ℕ). (1:ℝ)"),
-		Case("RandomDescentCostMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+(n sub 1)))))(n)))","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·((x·(x+2)⁻¹:ℝ)))+[n≠0]·(n-1))",false),
+		Case("RandomDescentCostMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+(n sub 1)))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((x·(x+2)⁻¹:ℝ)))+n-1)",false),
 	];
 }
 private void run(string directory=""){

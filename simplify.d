@@ -120,7 +120,10 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 				auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
 				if(a.sort(lower)==a.sort(output)) break;
 				auto q=engine.go(lower,context);
-				step=d.trans(step,d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context),context);
+				// Each narrowing is read in the sort of the root, as the normal
+				// form reads it, so that one more narrowing composes with it.
+				auto down=d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context);
+				step=d.trans(step,embeddings.lift(down,a.sort(root),context),context);
 				output=q.after;
 			}
 			// Taken where summands cancel, so that there are fewer of them, at the

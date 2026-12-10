@@ -2204,7 +2204,7 @@ private Case[] cases(){
 	Case("ApartTwo","∫dx ([0≤x]*[x≤1]*(1/c)+[1≤x]*[x≤2]*(1/d))*λ[x]","ℝ","(guard(c≠0,c⁻¹))+(guard(d≠0,d⁻¹))"),
 	Case("ApartLogarithm","∫dx ([0≤x]*[x≤log(a)]+[1≤x]*[x≤2]*(1/c))*λ[x]","ℝ","(guard(0<a,[1≤a]·log(a)))+(guard(c≠0,c⁻¹))"),
 	Case("ApartThree","∫dx ([0≤x]*[x≤1]*(1/c)+[1≤x]*[x≤2]*sqrt(d)+[2≤x]*[x≤3])*λ[x]","ℝ","(guard(0≤d,sqrt(d)))+(guard(c≠0,c⁻¹))+1"),
-	Case("ApartNegation","∫dx [0≤x]*[x≤1]*[¬(a≤x∧x≤b)]*(1/c)*λ[x]","ℝ","[1<a]·(guard(c≠0,c⁻¹))+[a<0]·([b<0]·(guard(c≠0,c⁻¹))+[0≤b]·([b<1]·(guard(c≠0,(-b+1)·c⁻¹))))+[0≤a]·([a≤1]·([b<a]·([a≤1]·(guard(c≠0,(-a+1)·c⁻¹)))+[a≤b]·([b<1]·(guard(c≠0,(-b+1)·c⁻¹)))))+[a≤1]·([0<a]·(guard(c≠0,a·c⁻¹)))"),
+	Case("ApartNegation","∫dx [0≤x]*[x≤1]*[¬(a≤x∧x≤b)]*(1/c)*λ[x]","ℝ","[1<a]·(guard(c≠0,c⁻¹))+[a<0]·([b<0]·(guard(c≠0,c⁻¹))+[0≤b]·([b<1]·(guard(c≠0,(-b+1)·c⁻¹))))+[0≤a]·([a≤1]·([b<a]·(guard(c≠0,(-a+1)·c⁻¹))+[a≤b]·([b<1]·(guard(c≠0,(-b+1)·c⁻¹)))))+[a≤1]·([0<a]·(guard(c≠0,a·c⁻¹)))"),
 	Case("ApartSquare","∫dx ([0≤x]*[x≤1]*(1/c)+[0≤x]*[x^2≤a])*λ[x]","ℝ","(guard(c≠0,c⁻¹))+[0≤a]·sqrt(a)"),
 	Case("ApartWhole","∫dx ([0≤x]*[x≤1]*(1/c)+e^(-x^2))*λ[x]","ℝ","(guard(c≠0,c⁻¹))+sqrt(π)"),
 	Case("WholeBeside","∫dx ([0≤x]*[x≤1]+e^(-x^2))*λ[x]","ℝ","sqrt(π)+1"),
@@ -2267,7 +2267,7 @@ private Case[] cases(){
 	Case("DisjoinedNested","∫dy ∫dx [0≤y]*[y≤1]*[0≤x]*[x≤1]*[x≤y/2∨y≤x]*λ[x]*λ[y]","ℝ","3/4"),
 	Case("DisjoinedSquares","∫dx [a<x^2]*[x^2≤b]*λ[x]","ℝ","[a<0∧0≤b]·(2·sqrt(b))+[0≤a∧a<b]·([sqrt(b)<-sqrt(a)]·(2·sqrt(b))+[-sqrt(a)≤sqrt(b)]·(-sqrt(a)+sqrt(b)))+[0≤a∧0≤b]·([-sqrt(b)≤sqrt(a)∧a<b]·(-sqrt(a)+sqrt(b))+[sqrt(a)<-sqrt(b)]·(2·sqrt(b)))"),
 	Case("DisjoinedPartial","∫dx [0≤x]*[x≤1]*[x≤log(a)∨b≤x]*λ[x]","ℝ","(guard(0<a,[1≤a∧log(a)<1]·([log(a)<b∧b≤1]·(-b+1)+[b≤log(a)]·(-log(a)+1))+[a<1]·([0<b∧b≤1]·(-b+1)+[b≤0])))+(guard(0<a,[log(a)<1∧1≤a]·log(a)+[1≤log(a)]))"),
-	Case("DisjoinedDomain","∫dx [0≤x]*[x≤1]*[x≤a∨b≤x]*(x/c)*λ[x]","ℝ","[a<0]·([0<b]·([b≤1]·(guard(c≠0,(-1/2·b^2+1/2)·c⁻¹)))+[b≤0]·(guard(c≠0,c⁻¹·(1/2))))+[a<1]·([0≤a]·(guard(c≠0,c⁻¹·(1/2)·a^2)))+[0≤a]·([a<1]·([a<b]·([b≤1]·(guard(c≠0,(-1/2·b^2+1/2)·c⁻¹)))+[b≤a]·([a<1]·(guard(c≠0,(-1/2·a^2+1/2)·c⁻¹)))))+[1≤a]·(guard(c≠0,c⁻¹·(1/2)))"),
+	Case("DisjoinedDomain","∫dx [0≤x]*[x≤1]*[x≤a∨b≤x]*(x/c)*λ[x]","ℝ","[a<0]·([0<b]·([b≤1]·(guard(c≠0,(-1/2·b^2+1/2)·c⁻¹)))+[b≤0]·(guard(c≠0,c⁻¹·(1/2))))+[a<1]·([0≤a]·(guard(c≠0,c⁻¹·(1/2)·a^2)))+[0≤a]·([a<1]·([a<b]·([b≤1]·(guard(c≠0,(-1/2·b^2+1/2)·c⁻¹)))+[b≤a]·(guard(c≠0,(-1/2·a^2+1/2)·c⁻¹))))+[1≤a]·(guard(c≠0,c⁻¹·(1/2)))"),
 	Case("DisjoinedWhole","∫dx [a≤x^2]*e^(-x^2)*λ[x]","ℝ","[0<a]·(sqrt(π)·erfc(sqrt(a)))+[a≤0]·sqrt(π)"),
 	Case("SpreadMoment","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*x^2*λ[x]","ℝ","4"),
 	Case("SpreadMean","∫dx ([x≤0]*exp(x)+[0≤x]*exp(-x))*λ[x]*x","ℝ","0"),
@@ -2955,7 +2955,7 @@ private Case[] cases(){
 	Case("GatheredSummandsThree","∫dx [0<x≤1]·(a·x⁻¹-x⁻¹+c·x⁻¹)·λ[x]","ℝ","guard(a+c=1,(0:ℝ))"),
 	Case("GatheredSummandsNumbers","∫dx [0<x≤1]·(2·a·x⁻¹-3·x⁻¹)·λ[x]","ℝ","guard(a=3/2,(0:ℝ))"),
 	Case("GatheredSummandsBound","∫dx [b≤x≤1]·[0<x]·(a·x⁻¹-x⁻¹)·λ[x]","ℝ","[b≤1]·([0<b∧b≤1]·(-(a-1)·log(b))+[b≤0]·(guard(a=1,(0:ℝ))))"),
-	Case("GatheredSummandsBounds","∫dx [x≤1]·[a-x≤2]·[-a+x≤-1]·[0<x]·(a·x⁻¹-1-x⁻¹)·λ[x]","ℝ","[a≤3]·([a<2]·([2<a]·((guard(2<a∨a<1,(a-1)·(-log(abs(a-2))+log(abs(a-1)))))-1)+[a≤2]·([1<a]·(-a+(guard(a=1,(0:ℝ)))+1)))+[2≤a]·([a≤3]·([2<a∧a≤3]·(-(a-1)·log(a-2)+a-3)+[a≤2]·((guard(a=1,(0:ℝ)))-1))))"),
+	Case("GatheredSummandsBounds","∫dx [x≤1]·[a-x≤2]·[-a+x≤-1]·[0<x]·(a·x⁻¹-1-x⁻¹)·λ[x]","ℝ","[a≤3]·([a<2]·([2<a]·((guard(2<a∨a<1,(a-1)·(-log(abs(a-2))+log(abs(a-1)))))-1)+[a≤2]·([1<a]·(-a+(guard(a=1,(0:ℝ)))+1)))+[2≤a]·([2<a∧a≤3]·(-(a-1)·log(a-2)+a-3)+[a≤2]·((guard(a=1,(0:ℝ)))-1)))"),
 	Case("GatheredSummandsFactor","∫dx [0<x≤1]·c·(a/x-1/x)·λ[x]","ℝ","guard(c=0∨a=1,(0:ℝ))"),
 	Case("GatheredSummandsInverse","∫dx [0<x≤1]·(a/(c·x)-1/(c·x))·λ[x]","ℝ","guard(a·c⁻¹=c⁻¹∧(c≠0∧a=1),(0:ℝ))"),
 	Case("GatheredSummandsSquare","∫dx [0<x≤1]·(a/x^2-b/x^2)·λ[x]","ℝ","guard(a=b,(0:ℝ))"),
@@ -3269,7 +3269,7 @@ private Case[] cases(){
 	Case("OwnDomainRoot","∫dx [x≤2]*[a≤x]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
 	Case("OwnDomainInverseRoot","∫dx [a≤x]*[x≤1]*(1/sqrt(x))*λ[x]","ℝ","[a≤1]·(guard(0<a,-2·sqrt(a)+2))"),
 	Case("OwnDomainConstant","∫dx [x≤1]*[c≤x]*((a-1)/x-1)*λ[x]","ℝ","[c≤1]·(c+(guard(0<c,-(a-1)·log(abs(c))))-1)"),
-	Case("OwnDomainThree","∫dx [a≤x]*[x≤b]*[x≤1]*(1/x)*λ[x]","ℝ","[a≤b]·([1<b]·([a≤1]·(guard(0<a,-log(abs(a)))))+[b≤1]·([a≤b]·(guard(0<a∧b≠0∨b<0∧a≠0,-log(abs(a))+log(abs(b))))))"),
+	Case("OwnDomainThree","∫dx [a≤x]*[x≤b]*[x≤1]*(1/x)*λ[x]","ℝ","[a≤b]·([1<b]·([a≤1]·(guard(0<a,-log(abs(a)))))+[b≤1]·(guard(0<a∧b≠0∨b<0∧a≠0,-log(abs(a))+log(abs(b)))))"),
 	Case("OwnDomainTerm","∫dx [0≤x]*[a≤x]*[x≤sqrt(b)]*λ[x]","ℝ","[0<a∧a≤sqrt(b)]·(-a+sqrt(b))+[a≤0]·sqrt(b)"),
 	Case("OwnDomainTermFour","∫dx [x≤1]*[a≤x]*[0≤x]*[x≤sqrt(b)]*λ[x]","ℝ","[a≤1]·([a<0]·([b<1]·sqrt(b)+[1≤b])+[0≤a]·([b<1∧a≤sqrt(b)]·(-a+sqrt(b))+[1≤b]·(-a+1)))"),
 	Case("OwnDomainTerms","∫dx [log(b)≤x]*[x≤log(a)]*λ[x]","ℝ","guard(0<b∧0<a,[b≤a]·(-log(b)+log(a)))"),
@@ -3279,7 +3279,7 @@ private Case[] cases(){
 	Case("OwnDomainExcluded","∫dx [x≤2]*[a^2-x≤-1]*[x≠1]*sqrt(x-1)*λ[x]","ℝ","[-1≤a∧a≤1]·(-2/3·a^2·abs(a)+2/3)"),
 	Case("OwnDomainExcludedRoot","∫dx [x≤2]*[a≤x]*[x≠1]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
 	Case("OwnDomainExcludedFirst","∫dx [x≠1]*[a≤x]*[x≤2]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
-	Case("OwnDomainExcludedTwo","∫dx [x≠b]*[x≠a]*[x≤2]*[a≤x]*[x≠1]*[b≤x]*sqrt(x-1)*λ[x]","ℝ","[a<2]·([a<b]·([b<2]·(guard(1≤b,-(b·(2/3)-2/3)·sqrt(b-1)+2/3)))+[b≤a]·([a<2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))))"),
+	Case("OwnDomainExcludedTwo","∫dx [x≠b]*[x≠a]*[x≤2]*[a≤x]*[x≠1]*[b≤x]*sqrt(x-1)*λ[x]","ℝ","[a<2]·([a<b]·([b<2]·(guard(1≤b,-(b·(2/3)-2/3)·sqrt(b-1)+2/3)))+[b≤a]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3)))"),
 	Case("OwnDomainExcludedBounds","∫dx [-1+-a^2+x≠0]·[-2+x≤0]·[-b+x≠0]·[-x+1+a^2≤0]·[-x+1≠0]·[-x+b≤0]·sqrt(-1+x)·λ[x]","ℝ","[-1<a∧a<1]·([b≤a^2+1∧(-1<a∧a<1)]·(-2/3·a^2·abs(a)+2/3)+[a^2+1<b]·([b<2]·(guard(1≤b,-(b·(2/3)-2/3)·sqrt(b-1)+2/3))))"),
 	Case("OwnDomainExcludedInverse","∫dx [x≤2]*[a≤x]*[x≠1]*(1/sqrt(x-1))*λ[x]","ℝ"),
 	Case("OwnDomainPole","∫dx [1≤x]*[x≤2]*log(a-x^2)*λ[x]","ℝ"),
@@ -3432,7 +3432,7 @@ private Case[] cases(){
 	Case("SlopedAxisPower","∫dx [0≤x≤1]·(a·x+1)^(3/2)·λ[x]","ℝ","[0<a]·((2/5·(a+1)^2·sqrt(a+1)-2/5)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-2/5·(a+1)^2·sqrt(a+1)+2/5)))+[a=0]"),
 	Case("SlopedAxisLogSquare","∫dx [0≤x≤1]·log(a·x+1)^2·λ[x]","ℝ","[0<a]·(((a+1)·((log(a+1)-2)·log(a+1)+2)-2)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1<a,-(a+1)·((log(a+1)-2)·log(a+1)+2)+2)))"),
 	Case("SlopedAxisBounds","∫dx [c≤x≤d]·1/(a·x+1)·λ[x]","ℝ","[a=0∧c≤d]·(-c+d)+[0<a]·mulR(a⁻¹,[a≤0∧0≤c-d∨0≤a∧c-d≤0]·(guard(-1<c·a∧d·a≠-1∨d·a<-1∧c·a≠-1,-log(abs(c·a+1))+log(abs(d·a+1)))))+[a<0]·mulR((-a)⁻¹,[a≤0∧0≤-c+d∨0≤a∧-c+d≤0]·(guard(-1<d·a∧c·a≠-1∨c·a<-1∧d·a≠-1,log(abs(c·a+1))-log(abs(d·a+1)))))"),
-	Case("SlopedAxisStrict","∫dx [0<x<1]·sqrt(a·x+1)·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a<0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0]"),
+	Case("SlopedAxisStrict","∫dx [0<x<1]·sqrt(a·x+1)·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·((guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3))·(-a)⁻¹)+[a=0]"),
 	Case("SlopedAxisSwapped","∫dx [x≤1]·[0≤x]·sqrt(a·x+1)·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0]"),
 	Case("SlopedAxisOrigin","∫dx [0≤x≤1]·sqrt(a·x)·λ[x]","ℝ","[0<a]·(2/3·sqrt(a))+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(0≤a,-a·(2/3)·sqrt(a))))"),
 	Case("SlopedAxisNegated","∫dx [0≤x≤1]·sqrt(1-a·x)·λ[x]","ℝ","[0<a]·mulR(a⁻¹,[0≤a]·(guard(a≤1,-(-a·(2/3)+2/3)·sqrt(-a+1)+2/3)))+[a<0]·(-((-a·(2/3)+2/3)·sqrt(-a+1)-2/3)·a⁻¹)+[a=0]"),
@@ -4446,9 +4446,9 @@ private Case[] cases(){
 	// recursions on all the values below the argument.
 	Case("RandomPivotMass","λ(n:ℕ).massD("~descent~"(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotMassAt","massD("~descent~"(3))","ℝ","1"),
-	Case("RandomPivotMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),"~descent~"(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
+	Case("RandomPivotMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),"~descent~"(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	Case("RandomPivotMomentAt","massD(weightD(λ(x:ℕ).(x:ℝ),"~descent~"(3)))","ℝ","11/6"),
-	Case("RandomPivotMomentInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℤ).δ(v-1))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·((-(x+2)⁻¹:ℝ)))+[n≠0]·-1)"),
+	Case("RandomPivotMomentInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℤ).δ(v-1))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((-(x+2)⁻¹:ℝ)))-1)"),
 	Case("RandomPivotMomentLanding","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).f(k)))(n)))","ℕ→ℝ","λ(n:ℕ). (0:ℝ)"),
 	// Masses whose rows read two calls are one where the rows give one back.
 	Case("RandomPivotMassTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(k),λ(b:ℕ).δ(a+b+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
@@ -4457,22 +4457,22 @@ private Case[] cases(){
 	// Random descent written as the sum of its calls below the argument,
 	// weighed: the draw there composed with the calls.
 	Case("RandomPivotSumMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("RandomPivotSumMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
-	Case("RandomPivotSumComposed","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)),λ(v:ℕ).δ(v+1)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
+	Case("RandomPivotSumMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
+	Case("RandomPivotSumComposed","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)),λ(v:ℕ).δ(v+1)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	// Sums of programs at the naturals below the argument, which draw no pivot and
 	// scale their terms inside, as densities write them; ∫ over the naturals with no
 	// source is the counting measure there.
 	Case("RandomSumBelowMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("RandomSumBelowMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
+	Case("RandomSumBelowMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	Case("RandomDensityDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("RandomDensityDescentMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
+	Case("RandomDensityDescentMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	Case("RandomDensityQuicksortMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDensityQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(4)))","ℝ","29/6"),
 	// Random descent to the natural below the argument read in the reverse
 	// order, n-1-k for k drawn below n, as the values below the argument too:
 	// its masses one, its mean.
 	Case("RandomReflectedDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("RandomReflectedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
+	Case("RandomReflectedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	// A recursion that composes its own call at its argument, f(n), with a
 	// kernel: with the recursion undefined there, its unfolding there is
 	// undefined whatever it is elsewhere, and so is the call, its moments too.
@@ -4509,7 +4509,7 @@ private Case[] cases(){
 	// the argument, Λ(r). ∫(k:ℕ). if k<n then (1/n)·f(k)[r] else 0: its masses
 	// one, its mean.
 	Case("WeightedDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then (1/(n:ℝ))·f(k)[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("WeightedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then (1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]) else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
+	Case("WeightedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then (1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]) else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	// The second moments of a branching process written with densities.
 	Case("WeightedBranchingSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)·(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℕ). (1/3)·f(n sub 1)[r]+(2/3)·∫(a:ℕ).∫(b:ℕ). f(n sub 1)[a]·f(n sub 1)[b]·δ(a+b)[r])(n)))","ℕ→ℝ","λ(n:ℕ). (6/5·(25/9)^n-1/5·(5/3)^n:ℝ)"),
 	// A geometric retry written with densities, Λ(r). (1/2)·δ(n)[r]+(1/2)·f(n+1)[r]:
@@ -4524,13 +4524,13 @@ private Case[] cases(){
 	Case("ExplicitWeightBranchingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else addD(weightD(λ(r:ℕ).(1/3:ℝ),f(n sub 1)),weightD(λ(r:ℕ).(2/3:ℝ),bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).δ(a+b))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("ExplicitWeightBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else addD(weightD(λ(r:ℕ).(1/3:ℝ),f(n sub 1)),weightD(λ(r:ℕ).(2/3:ℝ),bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).δ(a+b))))))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/3)^n:ℝ)"),
 	Case("ExplicitWeightDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("ExplicitWeightDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
+	Case("ExplicitWeightDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then weightD(λ(r:ℕ).1/(n:ℝ),bindD(f(k),λ(v:ℕ).δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	// In a recursion written with forms, a bracket on its parameters is a test:
 	// where it fails the term is zero and reads no call, as where the recursion
 	// is written with `if`, also where the bracket is written inside integrals
 	// whose axes it does not read.
 	Case("TestedDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). [k<n]·(1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("TestedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). [k<n]·(1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·([n≠0]·(∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+[n≠0])"),
+	Case("TestedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). [k<n]·(1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	Case("RandomDensityBracketQuicksortMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ).∫(a:ℕ).∫(b:ℕ). [k<n]·(1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDensityBracketQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ).∫(a:ℕ).∫(b:ℕ). [k<n]·(1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r])(4)))","ℝ","29/6"),
 	// A randomized recursion that sums over the naturals below a literal, as
