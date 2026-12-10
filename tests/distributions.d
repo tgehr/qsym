@@ -6955,7 +6955,7 @@ private Case[] cases(){
 	Case("EmittingUnused","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else addD(undefined(Distribution(ℝ)),scaleD(undefined(ℝ),f(n sub 1))))(0))","ℝ","1"),
 	Case("EmittingMissing","defined(massD(weightD(λ(x:ℝ).x⁻¹,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((2:ℝ)) else addD(δ((0:ℝ)),scaleD(0,f(n sub 1))))(2))))","𝔹","false"),
 	Case("EmittingParameter","λ(r:ℝ).λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then zeroD(ℝ) else addD(δ((1:ℝ)),scaleD(r,f(n sub 1))))(k))","ℝ→ℕ→ℝ"),
-	Case("VaryingEmission","λ(k:ℕ).massD("~discountedAtoms("k")~")","ℕ→ℝ","λ(k:ℕ). ((1/2)^k·(2·2^k-2):ℝ)"),
+	Case("VaryingEmission","λ(k:ℕ).massD("~discountedAtoms("k")~")","ℕ→ℝ","λ(k:ℕ). (-2·(1/2)^k+2:ℝ)"),
 	Case("ConvolutionSymbolic","λ(r:ℝ).λ(k:ℕ).massD(weightD(λ(x:ℝ).x,"~discountedAtoms("k","r","δ((3:ℝ))")~"))","ℝ→ℕ→ℝ"),
 	Case("ConvolutionTwo","λ(r:ℝ).massD(weightD(λ(x:ℝ).x,"~discountedAtoms("2","r","δ((3:ℝ))")~"))","ℝ→ℝ","λ(r:ℝ). 3·r^2+r+2"),
 	Case("StableApplicationSum","λ(h:ℝ→ℝ).h(3)+h(1)+h(2)+h(0)","(ℝ→ℝ)→ℝ","λ(h:ℝ→ℝ). h(0)+h(1)+h(2)+h(3)"),
@@ -7041,7 +7041,7 @@ private Case[] cases(){
 	Case("ConvolutionMissingIndex","defined(massD(weightD(λ(x:ℝ).x,"~discountedAtoms("0 sub 1","undefined(ℝ)","δ((3:ℝ))")~")))","𝔹","false"),
 	Case("ConvolutionHigher","λ(h:ℝ→ℝ).λ(k:ℕ).massD("~discountedAtoms("k","h((1:ℝ))","δ((3:ℝ))",true)~")","(ℝ→ℝ)→ℕ→ℝ"),
 	Case("ConvolutionReciprocal","λ(r:ℝ).massD(weightD(λ(x:ℝ).x,"~discountedAtoms("2","r⁻¹","δ((3:ℝ))")~"))","ℝ→ℝ","λ(r:{r:ℝ | r≠0}). 2+r⁻¹+3·(r^2)⁻¹"),
-	Case("DiscountVisitFirst","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,"~discountedAtoms("k")~"))","ℕ→ℝ","λ(k:ℕ). ((1/2)^k·((2·k-2)·2^k+2):ℝ)"),
+	Case("DiscountVisitFirst","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,"~discountedAtoms("k")~"))","ℕ→ℝ","λ(k:ℕ). (2·k+2·(1/2)^k-2:ℝ)"),
 	Case("DiscountVisitFour","massD(weightD(λ(x:ℝ).x,"~discountedAtoms("4")~"))","ℝ","49/8"),
 	Case("DiscountVisitSquares","massD(weightD(λ(x:ℝ).x^2,"~discountedAtoms("4")~"))","ℝ","173/8"),
 	Case("DiscountVisitSigned","massD(weightD(λ(x:ℝ).x,"~discountedAtoms("4","-2/3","δ((3:ℝ))",true)~"))","ℝ","86/27"),
@@ -7643,8 +7643,12 @@ private void run(string directory){
 			enforce(certificate.indexOf("Atomic.nat_shift_polynomial")>=0,c.name~" polynomial proof");
 			enforce(certificate.indexOf("Summation.tail_solution")<0,c.name~" replayed a symbolic antidifference");
 		}
-		if(c.name=="ShiftOrbitAlternating"||c.name=="ShiftOrbitAmplified")
-			enforce(certificate.indexOf("SummationElementary.PowerAt.product")>=0,c.name);
+		// The powers of the weight and of the ratio merge into one power at
+		// the index before the series is read.
+		if(c.name=="ShiftOrbitAlternating")
+			enforce(certificate.indexOf("SummationLinearity.geometricQR_literals")>=0,c.name);
+		if(c.name=="ShiftOrbitAmplified")
+			enforce(certificate.indexOf("SummationLinearity.mul_missing")>=0,c.name);
 		if(c.name=="ShiftOrbitPole"||c.name=="ShiftOrbitPoleAfterZero")
 			enforce(certificate.indexOf("SummationLinearity.missing_guard")>=0,c.name);
 		if(c.name=="InvolutionBare")

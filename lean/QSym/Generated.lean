@@ -7438,6 +7438,30 @@ theorem r_complex_indexed_one (v_n : Option (Ty.denote .natural)) :
 
 #qsym_check_axioms r_complex_indexed_one
 
+theorem r_rational_indexed_literal_product (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y))) (some true)) :
+    Value.Refines (Functions.mulQ.apply (Functions.powQN.apply v_x v_n) (Functions.powQN.apply v_y v_n)) (Functions.powQN.apply (Functions.mulQ.apply v_x v_y) v_n) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_indexed_literal_product
+
+theorem r_real_indexed_literal_product (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) v_y))) (some true)) :
+    Value.Refines (Value.mul (Functions.powRN.apply v_x v_n) (Functions.powRN.apply v_y v_n)) (Functions.powRN.apply (Value.mul v_x v_y) v_n) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_indexed_literal_product
+
+theorem r_complex_indexed_literal_product (v_x : Option (Ty.denote .complex)) (v_y : Option (Ty.denote .complex)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.nonzero (Value.add v_x (Value.mul (some ((((-1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I)) v_y))) (some true)) :
+    Value.Refines (Value.mul (Functions.powCN.apply v_x v_n) (Functions.powCN.apply v_y v_n)) (Functions.powCN.apply (Value.mul v_x v_y) v_n) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_complex_indexed_literal_product
+
 theorem r_rational_indexed_integer_one (v_k : Option (Ty.denote .integer)) :
     Value.Refines (Functions.powQZ.apply (some (((1) : ℚ) / (1))) v_k) (some (((1) : ℚ) / (1))) := qsym_cached% by
   cases v_k

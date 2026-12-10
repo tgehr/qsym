@@ -149,6 +149,38 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 			result.output=output;
 		}catch(Limit e){ break; }
 	}
+	// A power of a literal base at a symbolic exponent beside a sum whose
+	// summands carry a power of another literal base at that exponent, as
+	// 2^n·((1/2)^n·c+1): spread over the sum, the powers merge, and the
+	// reading, c+2^n, is taken where it has fewer such powers and fewer
+	// nodes.
+	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&mergingPowers(a,result.output)){
+		scope(exit) budget.exhausted=false;
+		try{
+			// In the sort of the root, where the embeddings of lesser sorts are
+			// spread first, so that the algebra of that sort reads the powers.
+			auto embeddings=new Embeddings(a,d,budget);
+			auto start=a.castTo(result.output,a.sort(root));
+			if(a.sort(start)!=Sort.real_&&a.sort(start)!=Sort.complex) throw new Limit;
+			auto lifted=embeddings.expand(start,context);
+			auto spread=new Engine(a,d,budget,options.maxRewrites,true,options.distributeLogic);
+			auto wide=spread.go(lifted.after,context);
+			auto normalized=engine.go(wide.after,context);
+			auto step=d.trans(d.trans(lifted,wide,context),normalized,context),output=normalized.after;
+			while(numeric(a.sort(output))){
+				auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
+				if(a.sort(lower)==a.sort(output)) break;
+				auto q=engine.go(lower,context);
+				auto down=d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context);
+				step=d.trans(step,embeddings.lift(down,a.sort(root),context),context);
+				output=q.after;
+			}
+			if(!budget.exhausted&&indexedPowers(a,output)<indexedPowers(a,result.output)&&nodes(a,output)<nodes(a,result.output)){
+				result.certificate=d.trans(result.certificate,step,context);
+				result.output=output;
+			}
+		}catch(Limit e){}
+	}
 	// A test that the embedding of a sum keeps open, as a test that a sum
 	// of fractions with one denominator is nonzero is, may be decided once
 	// the embeddings are spread over the summands: that decision is taken.
@@ -282,6 +314,38 @@ private bool embeddedSum(Arena a,Term t) @safe{
 		auto c=a.view(a.viewChild(a.at(id),0));
 		if(c.op==Op.add||c.op==Op.mul||c.op==Op.pow||c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ||
 			c.value==Builtin.mulN||c.value==Builtin.mulZ||c.value==Builtin.mulQ||c.value==Builtin.powNN||c.value==Builtin.powZN||c.value==Builtin.powQN)) return true;
+	}
+	return false;
+}
+
+// The powers of literal bases at exponents that are not literals, each as
+// often as it occurs.
+private size_t indexedPowers(Arena a,Term t) @safe{
+	size_t[uint] memo;
+	size_t count(Term u){
+		if(auto old=u.id in memo) return *old;
+		auto n=a.view(u);
+		size_t k;
+		foreach(i;0..n.arity) k+=count(a.viewChild(u,i));
+		if(indexedPower(a,u)) ++k;
+		memo[u.id]=k; return k;
+	}
+	return count(t);
+}
+private bool indexedPower(Arena a,Term u) @safe{
+	auto n=a.view(u);
+	if(n.op!=Op.builtin||n.value!=Builtin.powNN&&n.value!=Builtin.powZN&&n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
+	return a.isNumber(a.viewChild(u,0))&&!a.isNumber(a.viewChild(u,1));
+}
+// Two powers of distinct literal bases at one exponent that is not a literal.
+private bool mergingPowers(Arena a,Term t) @safe{
+	uint[uint] base;
+	foreach(id;a.viewPostorder(t)){
+		auto u=a.at(id);
+		if(!indexedPower(a,u)) continue;
+		auto b=a.viewChild(u,0).id,e=a.viewChild(u,1).id;
+		if(auto old=e in base){ if(*old!=b) return true; }
+		else base[e]=b;
 	}
 	return false;
 }
