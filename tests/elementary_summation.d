@@ -24,6 +24,8 @@ int main(string[] args){
   Case("ComplexSinh","csinh(a*i)","log(2)","a:ℂ,b:ℝ"),
   Case("ComplexCosh","ccosh(a*i)","log(2)","a:ℂ,b:ℝ"),
   Case("RealPower","powerR(a,i)","-2"),
+  // A product of powers at the index and at the index plus a literal.
+  Case("ShiftedPowerProduct","3^i*2^(i+1)"),Case("ShiftedPowerProductHalf","(3:ℝ)^i*(1/2:ℝ)^(i+1)"),
   Case("ComplexPower","powerC(a,i)","ⅈ","a:ℂ,b:ℝ")
  ]){
   auto owner=Session.open(),a=owner.arena;FunctionSyntax s;s.declare("n:ℕ,"~c.decl);
