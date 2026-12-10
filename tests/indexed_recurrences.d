@@ -41,8 +41,9 @@ int main(string[] args){
   auto owner=Session.open();FunctionSyntax s;if(c.vars.length)s.declare(c.vars);
   auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
   writeln(c.name,": ",text);
-  // Beyond this solver, the cast of the recursion to ℝ closes these.
-  bool lifted=c.name=="VariableCoefficient";
+  // Beyond this solver, the cast of the recursion to ℝ closes these: a
+  // coefficient that reads the argument, and a forcing that subtracts from it.
+  bool lifted=c.name=="VariableCoefficient"||c.name=="PartialForcing";
   enforce(!r.exhausted,c.name~" exhausted");enforce((text.indexOf("μ(")<0)==(c.solved||c.closed||lifted),c.name~" eligibility");
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   if(c.name=="User")enforce(text==s.format(owner.arena,s.run(owner.arena,"λ(n:ℕ).floorN(2*2^n-n-2)")),"user closed form");

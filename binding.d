@@ -13490,11 +13490,35 @@ final class Bindings{
 			if(k.op==Op.builtin&&k.value==times) foreach(c;[q.a,q.b]) if(!depends(at(c),1)&&depends(at(c),0)) return true;
 			return scaled(q.a)||q.b!=uint.max&&scaled(q.b);
 		}
+		// A leaf that reads the state through a subtraction of naturals, as the
+		// forcing n sub 1 of a step that n=0 does not take: in ℝ it is the cast
+		// of that leaf, which the solvers in ℝ read where those in ℕ do not.
+		bool subtracts(Term u){
+			foreach(id;arena.viewPostorder(u)){
+				auto k=arena.view(arena.at(id));
+				if(k.op==Op.builtin&&k.value==Builtin.subN) return true;
+			}
+			return false;
+		}
+		bool partialLeaf(uint id){
+			auto q=nodes[id];
+			// The argument of a call is not a leaf of the rows.
+			if(q.op==BoundOp.apply) return false;
+			if(!depends(at(id),1)){
+				if(!depends(at(id),0)) return false;
+				auto marker=arena.variable(state,freshScalarIndex(id));
+				auto b=scalarBody(at(id),marker);
+				return b!=Term.init&&subtracts(b);
+			}
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&partialLeaf(c)) return true;
+			return false;
+		}
 		// A climb whose climbing row reads its state in sums and products of
 		// naturals is lifted too: in ℝ the state is read through its cast, a
 		// polynomial of the distance to the ceiling.
 		Ascent climb_;
-		if(!liftable(body.id)||!scaled(body.id)&&!(sort==Sort.natural&&ascentShape(fn,climb_)&&climbReadsState(climb_.climb))) return BoundTerm.init;
+		if(!liftable(body.id)||!scaled(body.id)&&!(sort==Sort.natural&&partialLeaf(body.id))&&
+			!(sort==Sort.natural&&ascentShape(fn,climb_)&&climbReadsState(climb_.climb))) return BoundTerm.init;
 		auto inner=push(push(context(t),pool.function_(fv.fields[0],reals)),fv.fields[0]);
 		BoundTerm[] values=[variable(inner,0),lambda(bottom(push(inner,fv.fields[0]),fv.fields[1]))];
 		foreach(i;2..contexts[inner.index].length) values~=variable(inner,cast(uint)i);

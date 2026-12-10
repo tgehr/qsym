@@ -27,7 +27,9 @@ private Case[] cases(){ return [
  Case("Symbolic","a*n*n+b^n","ℕ","a:ℕ,b:ℕ"),
  Case("NegativeGeometric","(-2)^n","ℤ","",9),
  Case("ZeroGeometric","0^n","ℕ","",10),
- Case("PartialForcing","n sub 1","ℕ","",-1,2,0,false),
+ // A forcing that subtracts from the argument: the cast of the recursion
+ // to ℝ reads it, where the step is taken.
+ Case("PartialForcing","n sub 1","ℕ","",15,2,0,true),
  Case("NonlinearFeedback","f(n sub 1)*f(n sub 1)+n*n","ℕ","",-1,2,1,false),
  Case("ZeroRootTransient","get(((0,1),(0,0))^n@(0,1),0)","ℕ","",11),
  Case("SquarePower","n^2","ℕ","",0),
@@ -115,6 +117,7 @@ private long force(int which,uint n){
   case 12:return power(2,n+1);
   case 13:return power(-1,n+2);
   case 14:return power(3,n+1);
+  case 15:return cast(long)n-1;
   default:assert(0);
  }
 }
@@ -133,6 +136,7 @@ int main(string[] args){
   auto again=t.run(fresh.arena,text);enforce(!again.exhausted&&t.format(fresh.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
+  else if(c.name=="PartialForcing")enforce(proof.indexOf("NaturalLift.solve")>=0,c.name~" lifted proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
   if(c.name.indexOf("Shifted")==0)enforce(proof.indexOf("CFinite.geometric_shift_eq ")>=0,c.name~" shifted power");
   if(c.name.indexOf("Delayed")==0)enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
