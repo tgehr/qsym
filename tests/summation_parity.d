@@ -25,7 +25,9 @@ private Case[] cases(){return [
  Case("UndefinedBound","defined(∑(i:ℤ). [1/0≤i]*[i≤5]*i)","false"),
  Case("UndefinedSelector","defined(∑(i:ℤ). [i=1/0]*i)","false"),
  Case("ZeroBaseFinite","∑(i:ℕ). [i<n]*(i:ℝ)^0*(0:ℝ)^i","[n≠0]"),
- Case("DivergentCancellation","∑(i:ℕ). (2:ℝ)^i-(2:ℝ)^i","0")
+ Case("DivergentCancellation","∑(i:ℕ). (2:ℝ)^i-(2:ℝ)^i","0"),
+ // The first moment of a symbolic ratio, where it converges.
+ Case("SymbolicFirstMoment","∑(i:ℕ). (i:ℝ)*q^i","guard(-1<q∧q<1,q·((-q+1)^2)⁻¹)","SummationLinearity.first_geometricR")
 ];}
 int main(string[] args){
 	enforce(args.length==2);mkdirRecurse(args[1]);uint failed;
@@ -85,11 +87,12 @@ int main(string[] args){
   value=x%4==0?Rational(x/4+1):Rational(0);
   numeric("∑(i:ℤ). [2*i="~to!string(x)~"/2]*(i+1)",value);
  }
- // Infinite symbolic ratios still require a convergence proof. Finite
- // weighted symbolic ratios are covered by weighted_summation.d.
- foreach(source;["∑(i:ℕ). (i:ℝ)*q^i","∑(i:ℤ). [-3≤i]*[i^2+1<n]*i"]){
+ // A bound that is not linear in the index stays open. Finite weighted
+ // symbolic ratios are covered by weighted_summation.d, and the first
+ // moment of a symbolic ratio by its guard of convergence above.
+ foreach(source;["∑(i:ℤ). [-3≤i]*[i^2+1<n]*i"]){
   auto o=Session.open();FunctionSyntax s;s.declare("n:ℕ,q:ℝ");auto r=s.run(o.arena,source);
-  enforce(!r.exhausted&&s.format(o.arena,r).indexOf("∑(")>=0,"unchecked symbolic ratio");
+  enforce(!r.exhausted&&s.format(o.arena,r).indexOf("∑(")>=0,"unchecked nonlinear bound");
  }
- writeln(cases().length," exact cases; ",symbolic," symbolic families; 3 partial linearity certificates; ",checks," independent numeric checks; 1 unsupported-ratio check; 1 nonlinear-bound check");return 0;
+ writeln(cases().length," exact cases; ",symbolic," symbolic families; 3 partial linearity certificates; ",checks," independent numeric checks; 1 nonlinear-bound check");return 0;
 }

@@ -22230,11 +22230,20 @@ final class Bindings{
 			}
 			return witness;
 		}
+		bool boundedMask(BoundNode x){
+			if(x.op!=BoundOp.primitive||arena.view(arena.at(x.data)).op!=Op.mask) return false;
+			auto p=nodes[x.a]; if(p.op!=BoundOp.primitive) return false;
+			auto op=arena.view(arena.at(p.data));
+			return op.op==Op.builtin&&(op.value==Builtin.ltN||op.value==Builtin.leN)&&nodes[p.a].op==BoundOp.variable&&nodes[p.a].data==0&&!depends(at(p.b),0);
+		}
 		// An inactive mask can hide a pole. Use guards and denominator roots
 		// only to propose an index, then certify the domain of the whole row.
 		Result missingNestedRow(BoundTerm term,uint depth){
 			auto sum=node(term),fn=nodes[sum.a],miss=Result(uint.max,uint.max);
 			if(fn.op!=BoundOp.lambda) return miss;
+			// A guard under a bound on the index is read on the finite range that
+			// the bound reads off, where the guard is the row.
+			if(sum.op==BoundOp.summation&&boundedMask(nodes[fn.a])&&nodes[nodes[fn.a].b].op==BoundOp.guard) return miss;
 			auto rowCtx=context(at(fn.a)),index=elementSort(type(variable(rowCtx,0)));
 			if(index!=Sort.natural&&index!=Sort.integer) return miss;
 			bool finite=sum.op==BoundOp.finiteSum;
@@ -22294,12 +22303,6 @@ final class Bindings{
 				return left.output==uint.max?inspect(row.b):left;
 			}
 			return inspect(fn.a);
-		}
-		bool boundedMask(BoundNode x){
-			if(x.op!=BoundOp.primitive||arena.view(arena.at(x.data)).op!=Op.mask) return false;
-			auto p=nodes[x.a]; if(p.op!=BoundOp.primitive) return false;
-			auto op=arena.view(arena.at(p.data));
-			return op.op==Op.builtin&&(op.value==Builtin.ltN||op.value==Builtin.leN)&&nodes[p.a].op==BoundOp.variable&&nodes[p.a].data==0&&!depends(at(p.b),0);
 		}
 		// A mask `x<k`, `x≤k`, `k≤x` or `k<x` on the index of a finite sum,
 		// which the range rules read off.

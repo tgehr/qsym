@@ -25,7 +25,9 @@ int main(string[] args){
   Case("Cos","∑(i:ℕ). cos(2*π*i/n)*[i<n]","([n=1]:ℝ)"),
   Case("Sin","∑(i:ℕ). sin(2*π*i/n)*[i<n]","(0:ℝ)"),
   Case("Successor","∑(i:ℕ). cis(2*π*i/(n+1))*[i<n+1]","([n+1=1]:ℂ)"),
-  Case("PartialCount","∑(i:ℕ). cis(2*π*i/(n sub 1))*[i<n sub 1]","([n sub 1=1]:ℂ)"),
+  // The count n sub 1 is missing at n=0, and so is the sum there: the
+  // result refines it, as [n sub 1=1] reads as [n=2] where it is defined.
+  Case("PartialCount","∑(i:ℕ). cis(2*π*i/(n sub 1))*[i<n sub 1]","([n=2]:ℂ)"),
   Case("Lambda","λ(n:ℕ). ∑(i:ℕ). cis(2*π*i/n)*[i<n]","λ(n:ℕ). ([n=1]:ℂ)")
  ]){
   auto owner=Session.open(),a=owner.arena;FunctionSyntax s;s.declare("n:ℕ");

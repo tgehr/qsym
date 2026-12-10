@@ -135,7 +135,7 @@ private Case[] cases(){ return [
  Case("GeometricDiverges","defined(∑(i:ℕ). (2:ℝ)^i)","false"),
  Case("AlternatingDiverges","defined(∑(i:ℕ). (-1:ℝ)^i)","false"),
  Case("SymbolicGeometric","∑(i:ℕ). q^i","guard(-1<q∧q<1,1/(1-q))"),
- Case("LinearGeometric","∑(i:ℕ). (i:ℝ)*(1/2)^i","2","Summation.tail_solution"),
+ Case("LinearGeometric","∑(i:ℕ). (i:ℝ)*(1/2)^i","2","SummationLinearity.first_geometricR"),
  Case("SquareGeometric","∑(i:ℕ). (i:ℝ)^2*(1/2)^i","6"),
  Case("CubicGeometric","∑(i:ℕ). (i:ℝ)^3*(1/2)^i","26"),
  Case("WeightedQ","∑(i:ℕ). (i:ℚ)*(1/2:ℚ)^i","(2:ℚ)"),
@@ -184,11 +184,16 @@ int main(string[] args){
   bool rejected;try{auto session=Session.open();FunctionSyntax s;s.run(session.arena,source);}catch(Exception){rejected=true;}
   enforce(rejected,"invalid summation accepted: "~source);
  }
- foreach(source;[
-  "μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n)+n",
-  "μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n+1)+n",
-  "μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+n",
-  "μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*n"]){
+ // A step at the argument itself, or above it, never returns: the recursion
+ // is its base alone. A step that multiplies by the argument is a factorial.
+ foreach(c;[
+  ["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n)+n","λ(n:{n:ℕ | n=0}). 3"],
+  ["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n+1)+n","λ(n:{n:ℕ | n=0}). 3"],
+  ["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*n","λ(n:ℕ). floorN(3·tgamma(n+1))"]]){
+  auto session=Session.open();FunctionSyntax s;auto r=s.run(session.arena,c[0]);
+  enforce(!r.exhausted&&s.format(session.arena,r)==c[1],"recurrence read otherwise: "~s.format(session.arena,r));
+ }
+ foreach(source;["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+n"]){
   auto session=Session.open();FunctionSyntax s;auto r=s.run(session.arena,source);
   enforce(!r.exhausted&&s.format(session.arena,r).indexOf("μ(")>=0,"unsupported recurrence rewritten");
  }
