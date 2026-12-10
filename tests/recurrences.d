@@ -553,9 +553,9 @@ private Case[] cases(){
 		// read the index, with a rest that does not read the recursion, and with
 		// the values also read in the reverse order: the rows at the plain sum,
 		// weighed.
-		Case("HistoryWeightedScaled","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(2*f(k))","λ(n:ℕ). (2·(1/2·3^n-1/2)+1:ℝ)",false),
+		Case("HistoryWeightedScaled","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(2*f(k))","λ(n:ℕ). (3^n:ℝ)",false),
 		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (n·(1/2·n-1/2)+2^n·((n·(-1/2·n-1/2)-2)·(1/2)^n+2)+1:ℝ)"),
-		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (2·(1/2·3^n-1/2)+1:ℝ)",false),
+		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (3^n:ℝ)",false),
 		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·([n≠0]·mulR([n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n),n⁻¹)+1)"),
 		// Base cases n≤c whose step reads the argument less a literal, as a
 		// coefficient: peeled, that reads as the shifted index plus a literal.

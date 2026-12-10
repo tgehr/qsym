@@ -100,6 +100,7 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 	// embedding of a successor does. Where the summands cancel with others
 	// once the embeddings are spread over them, the reading so is smaller:
 	// it is taken, and narrowed again.
+	// So does an embedding of a power, as of n² in a sum of rationals.
 	if(!options.expandScalarEmbeddings) foreach(round;0..4){
 		if(budget.exhausted||!embeddedSum(a,result.output)) break;
 		// A reading that runs out of budget is not taken, and leaves the
@@ -124,11 +125,23 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 			}
 			// Taken where summands cancel, so that there are fewer of them, at the
 			// top or, with as many there, inside the factors, with no more
-			// factors: one that only orders them otherwise, or that trades a sum
-			// for more factors, is not taken.
+			// factors, or where factors cancel, as n·n⁻¹ or ½·2 do, with no more
+			// summands in all and no more occurrences of variables, so that the
+			// reading is smaller, and with no more powers where the product so
+			// becomes a sum: one that only orders them otherwise, or that trades a
+			// sum for more factors, a product for a power or a product of a sum
+			// for a sum of products, as x·(y+1) for x·y+x, is not taken.
 			auto top=summands(a,output),topBefore=summands(a,result.output);
-			if(budget.exhausted||top>topBefore||top==topBefore&&(allSummands(a,output)>=allSummands(a,result.output)||
-				allFactors(a,output)>allFactors(a,result.output))) break;
+			auto inner=allSummands(a,output),innerBefore=allSummands(a,result.output);
+			auto factors=allFactors(a,output),factorsBefore=allFactors(a,result.output);
+			// Or where an inverse cancels, as n⁻¹ against the embedding of a
+			// product with n, whatever the summands that the product then leaves.
+			bool cancelsInverse=inverses(a,output)<inverses(a,result.output);
+			bool fewer=top<topBefore||top==topBefore&&inner<innerBefore&&factors<=factorsBefore||
+				inner<=innerBefore&&factors<factorsBefore&&nodes(a,output)<nodes(a,result.output)&&
+				occurrences(a,output)<=occurrences(a,result.output)&&
+				(top<=topBefore||powers(a,output)<=powers(a,result.output));
+			if(budget.exhausted||!cancelsInverse&&!fewer) break;
 			result.certificate=d.trans(result.certificate,step,context);
 			result.output=output;
 		}catch(Limit e){ break; }
@@ -193,7 +206,7 @@ unittest{
 	assert(simplify(a,a.conj(a.conj(z))).output==z);
 }
 
-// An embedding of a sum or a product of a lesser sort inside a term.
+// An embedding of a sum, a product or a power of a lesser sort inside a term.
 // The summands of a sum, through the embeddings of sums of lesser sorts.
 private size_t summands(Arena a,Term t) @safe{
 	auto n=a.view(t);
@@ -209,6 +222,40 @@ private size_t allFactors(Arena a,Term t) @safe{
 	foreach(id;a.viewPostorder(t)){
 		auto n=a.view(a.at(id));
 		if(n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ)) k+=n.arity;
+	}
+	return k;
+}
+// The occurrences of variables in a term, as a tree.
+private size_t occurrences(Arena a,Term t) @safe{
+	size_t[uint] memo;
+	size_t count(Term u){
+		if(auto old=u.id in memo) return *old;
+		auto n=a.view(u); size_t k=n.op==Op.variable?1:0;
+		foreach(i;0..n.arity) k+=count(a.viewChild(u,i));
+		memo[u.id]=k; return k;
+	}
+	return count(t);
+}
+// The distinct nodes of a term.
+private size_t nodes(Arena a,Term t) @safe{
+	size_t k; foreach(id;a.viewPostorder(t)) ++k; return k;
+}
+// The powers inside a term.
+private size_t powers(Arena a,Term t) @safe{
+	size_t k;
+	foreach(id;a.viewPostorder(t)){
+		auto n=a.view(a.at(id));
+		if(n.op==Op.pow||n.op==Op.builtin&&(n.value==Builtin.powNN||n.value==Builtin.powZN||
+			n.value==Builtin.powQN||n.value==Builtin.powQZ)) ++k;
+	}
+	return k;
+}
+// The inverses inside a term.
+private size_t inverses(Arena a,Term t) @safe{
+	size_t k;
+	foreach(id;a.viewPostorder(t)){
+		auto n=a.view(a.at(id));
+		if(n.op==Op.inv||n.op==Op.builtin&&n.value==Builtin.invQ) ++k;
 	}
 	return k;
 }
@@ -230,8 +277,8 @@ private bool embeddedSum(Arena a,Term t) @safe{
 		auto n=a.view(a.at(id));
 		if(!Embeddings.conversion(n)) continue;
 		auto c=a.view(a.viewChild(a.at(id),0));
-		if(c.op==Op.add||c.op==Op.mul||c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ||
-			c.value==Builtin.mulN||c.value==Builtin.mulZ||c.value==Builtin.mulQ)) return true;
+		if(c.op==Op.add||c.op==Op.mul||c.op==Op.pow||c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ||
+			c.value==Builtin.mulN||c.value==Builtin.mulZ||c.value==Builtin.mulQ||c.value==Builtin.powNN||c.value==Builtin.powZN||c.value==Builtin.powQN)) return true;
 	}
 	return false;
 }

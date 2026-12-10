@@ -277,6 +277,14 @@ private Case[] cases(){
 		Case("CastSumScaled","λ(n:ℕ).1/4*((n^2+n):ℝ)-1/4*((n^2):ℝ)","λ(n:ℕ). (1/4·n:ℝ)"),
 		Case("CastProductCancels","λ(n:ℕ).((2*n):ℝ)-(n:ℝ)","λ(n:ℕ). (n:ℝ)"),
 		Case("CastSumKept","λ(n:ℕ).1/4*((n^2+n):ℝ)","λ(n:ℕ). (1/4·(n^2+n):ℝ)"),
+		// Also an embedding of a sum of rationals, as a result narrower than the
+		// reals is, and an embedding of a product whose factors cancel.
+		Case("CastRationalSumCancels","λ(n:ℕ).(49/4·n^2+35/12·n:ℝ)-(49/4·n^2:ℝ)","λ(n:ℕ). (35/12·n:ℝ)"),
+		Case("CastProductInverseCancels","λ(n:ℕ).(n:ℝ)⁻¹·((3·n:ℕ):ℝ)","λ(n:{n:ℕ | n≠0}). (3:ℝ)"),
+		Case("CastHalfProductCancels","λ(n:ℕ).(1/2:ℝ)·((2·(n+1):ℕ):ℝ)","λ(n:ℕ). (n+1:ℝ)"),
+		Case("CastHalfSumCancels","λ(n:ℕ).(1/2:ℝ)·((4·n+2:ℕ):ℝ)","λ(n:ℕ). (2·n+1:ℝ)"),
+		// A product of a sum that leaves no factor to cancel keeps its form.
+		Case("CastProductKept","λ(n:ℕ).((n·(n+1):ℕ):ℝ)","λ(n:ℕ). (n·(n+1):ℝ)"),
 		// So do they where the summands cancel inside a factor, with as many
 		// summands at the top; a product whose sums do not cancel keeps them.
 		Case("CastSumInsideFactor","λ(n:ℕ).(((n+1):ℝ)-1)·(n+2:ℝ)⁻¹","λ(n:ℕ). ((n+2)⁻¹·n:ℝ)"),

@@ -4572,6 +4572,9 @@ private Case[] cases(){
 	Case("RandomCoinStepSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (4/9·n^2+10/27·n+(-1/2)^n·(-4/27·n-2/27)+2/27:ℝ)"),
 	Case("RandomCoinSumVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(s+k)) else zeroD(ℕ))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(s+k)) else zeroD(ℕ))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
 	Case("RandomHalvingSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(8) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k≤s then scaleD(1/((s:ℝ)+1),δ(k)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (8·(1/2)^n+56·(1/3)^n:ℝ)"),
+	// The variance of the sum of n dice, whose terms in n² cancel once the
+	// embedding of the second moment, a sum of rationals, is spread.
+	Case("RandomDiceSumVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<6 then scaleD(1/6,δ(s+k+1)) else zeroD(ℕ))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<6 then scaleD(1/6,δ(s+k+1)) else zeroD(ℕ))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (35/12·n:ℝ)"),
 	// Written with densities, the die is a sum whose brackets test its index:
 	// in a recursion, the terms where they hold and zero elsewhere.
 	Case("DensityDiceSumMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(s:ℕ). f(n sub 1)[s]·∑(k:ℕ). [k<6]·(1/6)·δ(s+k+1)[r])(n)))","ℕ→ℝ","λ(n:ℕ). (7/2·n:ℝ)"),
@@ -6989,7 +6992,7 @@ private Case[] cases(){
 	Case("GapProductPole","λ(k:ℕ).massD("~scaledSteps("(n+1)/(n-1)")~")","ℕ→ℝ","λ(k:{k:ℕ | k=0}). (1:ℝ)"),
 	Case("GapProductHitsPole","defined(massD("~scaledSteps("(n+1)/(n-1)","2")~"))","𝔹","false"),
 	Case("GapProductHalfStep","λ(k:ℕ).massD("~scaledSteps("(2*n+4)/(2*n+1)")~")","ℕ→ℝ"),
-	Case("ProductCrossForward","λ(k:ℕ).massD("~scaledSteps("(2*n+5)/(2*n+3)")~")","ℕ→ℝ","λ(k:ℕ). (1/5·(2·k+5):ℝ)"),
+	Case("ProductCrossForward","λ(k:ℕ).massD("~scaledSteps("(2*n+5)/(2*n+3)")~")","ℕ→ℝ","λ(k:ℕ). (2/5·k+1:ℝ)"),
 	Case("ProductCrossReverse","λ(k:ℕ).massD("~scaledSteps("(2*n+3)/(2*n+5)")~")","ℕ→ℝ","λ(k:ℕ). (5·(2·k+5)⁻¹:ℝ)"),
 	Case("ProductCrossSquared","λ(k:ℕ).massD("~scaledSteps("(2*n+5)^2/(2*n+3)^2")~")","ℕ→ℝ","λ(k:ℕ). (1/25·(2·k+5)^2:ℝ)"),
 	Case("ProductCrossReversedQ","λ(k:ℕ).massD("~scaledSteps("invQ(n)*(n+1)")~")","ℕ→ℝ","λ(k:ℕ). (k+1:ℝ)"),
