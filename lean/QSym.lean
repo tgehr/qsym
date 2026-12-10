@@ -155,6 +155,7 @@ import QSym.RecursionThreshold
 import QSym.NaturalArguments
 import QSym.MaskGuards
 import QSym.SummationPowerShift
+import QSym.MaskPairs
 import QSym.DistributionForwardSilent
 import QSym.RecursionBase
 import QSym.CoupledRecurrence

@@ -491,7 +491,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 // the summand written so, in its own context.
 private struct PrefixWeights{ uint summand=uint.max,weight=uint.max,reflected=uint.max,rest=uint.max,canonical=uint.max,reverse=uint.max; }
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
-private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max; bool unitOuterLeft,unitInnerLeft;
+private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max,unitMask=uint.max,unitTotal=uint.max; bool unitOuterLeft,unitInnerLeft;
 	// The number of strict operations that the guard of a part written
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
@@ -22803,10 +22803,13 @@ final class Bindings{
 			}
 			// Two scalar factors can enclose an opaque application. Eliminate
 			// them on the certified domain where their product equals one.
+			// Also where a mask encloses the inner product and its other factor
+			// is defined everywhere: the mask keeps its test.
 			BoundTerm cancelPair(BoundTerm t,uint[] path){
 				auto root=node(t),opts=Options(DensityMode.preserve,true);
 				foreach(outerLeft;[true,false]){
-					auto pair=outerLeft?root.b:root.a;
+					auto pair=outerLeft?root.b:root.a; uint masked=uint.max;
+					if(primitiveOp(pair,Op.mask)){ masked=pair; pair=nodes[pair].b; }
 					if(!primitiveOp(pair,Op.mul)) continue;
 					auto a=scalarBody(at(outerLeft?root.a:root.b),argument);
 					if(a==Term.init) continue;
@@ -22816,14 +22819,25 @@ final class Bindings{
 						if(!needsBindingScalar(x)) continue;
 						auto b=scalarBody(at(innerLeft?q.a:q.b),argument);
 						if(b==Term.init) continue;
+						ScalarResult total;
+						if(masked!=uint.max){
+							total=simplifyDomain(arena,b,[],opts);
+							if(total.exhausted||total.output!=arena.boolean(true)) continue;
+						}
 						auto source=arena.mul(a,b,true),value=simplify(arena,source,opts);
 						if(value.exhausted||!arena.isNumber(value.output)||!arena.number(value.output).one) continue;
 						auto domain=simplifyDomain(arena,source,[],opts);
 						if(domain.exhausted) continue;
+						// Under a mask, the other factor is defined everywhere, as its own
+						// certificate of definedness says beside that of the product.
+						uint totalAt=uint.max;
+						if(masked!=uint.max){ totalAt=cast(uint)scalarDomains.length; scalarDomains~=ScalarDomain(b,total,simplify(arena,b,opts)); }
 						auto check=ScalarDomain(source,domain,value,index,sort,path,BoundOp.primitive);
-						check.unitOperand=x; check.unitOuterLeft=outerLeft; check.unitInnerLeft=innerLeft;
+						check.unitTotal=totalAt;
+						check.unitOperand=x; check.unitOuterLeft=outerLeft; check.unitInnerLeft=innerLeft; check.unitMask=masked;
 						extra=cast(uint)scalarDomains.length; scalarDomains~=check;
-						return domain.output==arena.boolean(true)?at(x):guard(restoreBody(domain.output,ctx,argument),at(x));
+						auto kept=masked==uint.max?at(x):primitive(arena.at(nodes[masked].data),[at(nodes[masked].a),at(x)]);
+						return domain.output==arena.boolean(true)?kept:guard(restoreBody(domain.output,ctx,argument),kept);
 					}
 				}
 				return BoundTerm.init;
@@ -40161,6 +40175,12 @@ final class Bindings{
 								auto pair=arena.view(d.input),one=arena.castTo(d.value.output,Sort.real_);
 								auto x="("~name(d.unitOperand)~".eval ξ (Binding.Env.cons (a := .scalar ."~field~") (some x) ρ))";
 								auto unit="n"~to!string(one.id);
+								auto total="(QSym.BindingScalar"~to!string(d.unitTotal)~".DomainCertificate.domain_correct "~env~")";
+								if(d.unitMask!=uint.max){
+									auto test="("~name(nodes[d.unitMask].a)~".eval ξ (Binding.Env.cons (a := .scalar ."~field~") (some x) ρ))";
+									return "(Value.mul_mask_pair_one (n"~to!string(pair.a)~".eval "~env~") (n"~to!string(pair.b)~".eval "~env~") "~x~" ("~unit~".eval "~env~") "~test~" "~domain~" "~
+										(d.unitOuterLeft?"true":"false")~" "~(d.unitInnerLeft?"true":"false")~" "~total~" "~hd~" ("~prefix~".ValueCertificate.refinement "~env~") (Numeric.calculate_real_one "~env~" "~unit~" rfl))";
+								}
 								return "(Value.mul_pair_one (n"~to!string(pair.a)~".eval "~env~") (n"~to!string(pair.b)~".eval "~env~") "~x~" ("~unit~".eval "~env~") "~domain~" "~(d.unitOuterLeft?"true":"false")~" "~(d.unitInnerLeft?"true":"false")~
 									" "~hd~" ("~prefix~".ValueCertificate.refinement "~env~") (Numeric.calculate_real_one "~env~" "~unit~" rfl))";
 							}
