@@ -49,7 +49,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -612,6 +612,7 @@ final class Bindings{
 	// While the rows of a recursion on masses are read.
 	private uint massRows;
 	private uint expandedEmbeddings; // while scalar parts are compared with their embeddings expanded
+	private uint expandedProducts; // while the bodies of functions are read with their products expanded
 	// While the definedness of a recursion is checked to drop sequences, in
 	// this normalization or one that it isolates, no other is; nor one whose
 	// check failed.
@@ -14761,7 +14762,7 @@ final class Bindings{
 	// The scalars are read through their terms: the monomials that read the
 	// same atoms of the bindings are one, scaled by the polynomial in the atoms
 	// of the scalars that their coefficients and those atoms make.
-	private BoundTerm expandedPolynomials(BoundTerm t){
+	private BoundTerm expandedPolynomials(BoundTerm t,bool derive=false){
 		Table!(uint,uint) memo; auto reals=scalarType(Sort.real_),z=arena.real_(0);
 		BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
 		BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(z,z,true),[x,y]); }
@@ -14813,7 +14814,7 @@ final class Bindings{
 			if(q.op!=BoundOp.lambda&&q.op!=BoundOp.fixed&&q.op!=BoundOp.set){
 				bool head=types[q.type]==reals&&strictStep(t.id)!=StrictStep.none&&strictStep(t.id)!=StrictStep.literal;
 				StrictPolynomial p; bool done;
-				if(head&&strictPolynomial(t.id,p,true)){
+				if(head&&strictPolynomial(t.id,p,true,derive)&&(!derive||p.derived.length)){
 					bool inert=true; foreach(a;p.atoms) if(!(a&strictScalar)&&visit(at(a))!=at(a)) inert=false;
 					if(inert){ result=written(p,context(t)); done=true; }
 				}
@@ -14893,14 +14894,14 @@ final class Bindings{
 	}
 	// The finite sums of a term with the strict polynomials of their terms
 	// written as sums of monomials, their guards outside.
-	private BoundTerm expandedSums(BoundTerm t){
+	private BoundTerm expandedSums(BoundTerm t,bool derive=false){
 		Table!(uint,uint) memo;
 		BoundTerm visit(BoundTerm u){
 			auto old=memo.get(u.id,uint.max); if(old!=uint.max) return at(old);
 			auto n=node(u); BoundTerm result=u;
 			if(n.op==BoundOp.finiteSum&&nodes[n.a].op==BoundOp.lambda){
 				auto body=at(nodes[n.a].a); BoundTerm expanded;
-				try expanded=expandedPolynomials(body); catch(Exception) expanded=body;
+				try expanded=expandedPolynomials(body,derive); catch(Exception) expanded=body;
 				if(expanded!=body) result=finiteSum(inheritHint(at(n.a),lambda(expanded)),at(n.b));
 			}else if(n.op!=BoundOp.lambda&&n.op!=BoundOp.fixed&&n.op!=BoundOp.set&&n.op!=BoundOp.variable&&n.a!=uint.max){
 				BoundTerm[] children; bool changed;
@@ -25695,9 +25696,27 @@ final class Bindings{
 						tests~=trial;
 					}
 				}
-				foreach(i;0..kernels.length) foreach(j;0..forms/2){
-					auto x=tests[forms*i+2*j],y=tests[forms*i+2*j+1];
-					if(x!=y&&!strictPolynomialsAgree(x,y)) return miss;
+				bool testsAgree(){
+					foreach(i;0..kernels.length) foreach(j;0..forms/2){
+						auto x=tests[forms*i+2*j],y=tests[forms*i+2*j+1];
+						if(x!=y&&!strictPolynomialsAgree(x,y)) return false;
+					}
+					return true;
+				}
+				// Else the tests read again with the products of their moments
+				// expanded, as the slope of a kernel that scales its point mass by
+				// n⁻¹ reads n⁻¹ there rather than 1-n⁻¹·(n-1): read apart, as the
+				// replays of the reading are.
+				bool expandedTests;
+				if(!testsAgree()){
+					if(second) return miss;
+					expandedTests=true; ++expandedProducts; scope(exit) --expandedProducts;
+					tests=null;
+					foreach(k;kernels) foreach(form;0..forms){
+						auto replay=kernelReplay(k,form); if(replay.output==uint.max) return miss;
+						tests~=replay.output;
+					}
+					if(!testsAgree()) return miss;
 				}
 				// The rows as the solvers read them, where the normalizer reads them
 				// back as the normal form; else the normal form itself.
@@ -25779,7 +25798,14 @@ final class Bindings{
 				uint expandedSumsFrom=uint.max,strippedFrom=uint.max; BoundTerm[] guardTests,guardHolds;
 				// Not for second moments, whose readings do not hold those proofs.
 				if(!found&&!second){
-					auto xr=expandedSums(rows);
+					// Also with a natural less a literal read as its base less the
+					// literal, where the plain reading leaves products of moments that
+					// the cost cancels, as n-1 written as (n sub 1) beside n does.
+					foreach(derive;[false,true]){
+					if(found) break;
+					// The tests of the guards are those of the reading taken.
+					guardTests=null; guardHolds=null;
+					auto xr=expandedSums(rows,derive);
 					if(xr!=rows&&pointwiseReordering(rows.id,xr.id,"ρ").length){
 						// The guards of the terms of its finite sums, which must sit in the
 						// rows themselves, hold below the bounds where the variables of the
@@ -25819,6 +25845,7 @@ final class Bindings{
 							}
 						}
 					}
+					}
 				}
 				if(!found) return miss;
 				if(solved==uint.max||containsFixed(solved)) return miss;
@@ -25849,6 +25876,8 @@ final class Bindings{
 						}
 						reading~=[settledProof,friendlyProof];
 					}
+					if(expandedTests) ++expandedProducts;
+					scope(exit) if(expandedTests) --expandedProducts;
 					foreach(i,k;kernels){
 						reading~=k;
 						foreach(form;0..forms){
@@ -29435,6 +29464,40 @@ final class Bindings{
 					}
 				}
 			}
+			// Two finite sums of real scalars of the index over one range, added:
+			// the finite sum of their terms added, with its body read with its
+			// products expanded, where the scalar rules read the terms so as one
+			// term in fewer nodes, as -2·d and 2·(x+1)·d read 2·x·d.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.primitive&&current.b!=uint.max&&type(at(result.output))==scalarType(Sort.real_)&&
+				arena.view(arena.at(current.data)).op==Op.add){
+				auto l=nodes[current.a],r=nodes[current.b];
+				if(l.op==BoundOp.finiteSum&&r.op==BoundOp.finiteSum&&l.b==r.b&&nodes[l.a].op==BoundOp.lambda&&nodes[r.a].op==BoundOp.lambda){
+					auto A=nodes[l.a].a,B=nodes[r.a].a;
+					bool closed(uint x){ foreach(k;1..contexts[nodes[x].context].length) if(depends(at(x),cast(uint)k)) return false; return true; }
+					if(nodes[A].context==nodes[B].context&&types[nodes[A].type]==scalarType(Sort.real_)&&types[nodes[B].type]==scalarType(Sort.real_)&&closed(A)&&closed(B)){
+						auto index=arena.variable(Sort.natural,freshScalarIndex(result.output));
+						auto x=scalarBody(at(A),index),y=scalarBody(at(B),index);
+						if(x!=Term.init&&y!=Term.init){
+							auto opts=Options(DensityMode.preserve,true); opts.expandPowers=true;
+							auto value=simplify(arena,arena.add(x,y,true),opts);
+							auto v=arena.castTo(value.output,Sort.real_);
+							if(!value.exhausted&&arena.view(v).op!=Op.add&&arena.viewPostorder(v).length<arena.viewPostorder(x).length+arena.viewPostorder(y).length){
+								auto z=arena.real_(0);
+								auto lam=inheritHint(at(l.a),lambda(primitive(arena.add(z,z,true),[at(A),at(B)])));
+								auto merged=finiteSum(lam,at(l.b));
+								uint index_; auto expanded=pointwise(lam,index_,true);
+								if(expanded!=BoundTerm.init&&expanded!=lam){
+									auto mergeProof=emit(BindingRule.rangeMerge,result.output,merged.id);
+									auto target=finiteSum(expanded,at(l.b));
+									auto inner=emit(index_==uint.max?BindingRule.pointwiseReordered:BindingRule.pointwise,lam.id,expanded.id,uint.max,uint.max,index_);
+									auto lift=emit(BindingRule.congr,merged.id,target.id,inner,emit(BindingRule.refl,l.b,l.b));
+									next=target; rule=BindingRule.trans; predicateDomain=mergeProof; excludedZero=lift;
+								}
+							}
+						}
+					}
+				}
+			}
 			// A literal zero summand or unit factor next to a term the scalar
 			// simplifier cannot take, in ℝ and in ℂ.
 			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&(type(at(result.output))==scalarType(Sort.real_)||type(at(result.output))==scalarType(Sort.complex))){
@@ -29580,7 +29643,7 @@ final class Bindings{
 					if(current.op==BoundOp.set&&nodes[current.a].op==BoundOp.guard){
 						next=set(holds(at(current.a))); rule=BindingRule.setHolds;
 					}else if((current.op==BoundOp.lambda||current.op==BoundOp.set)&&steps<budget){
-						next=pointwise(at(result.output),extra); rule=extra==uint.max?BindingRule.pointwiseReordered:BindingRule.pointwise;
+						next=pointwise(at(result.output),extra,expandedProducts>0); rule=extra==uint.max?BindingRule.pointwiseReordered:BindingRule.pointwise;
 						// The body of a function of a scalar is evaluated at
 						// arguments that exist only. Where it keeps an observation
 						// that mentions the variable of the function, the variable
@@ -30416,7 +30479,8 @@ final class Bindings{
 		// their guards, as their conjunction, nested to the right.
 		auto chains=guardedSums(body1); size_t[] offsets; size_t count;
 		foreach(c;chains){ offsets~=count; count+=c.length-1; }
-		enforce(tests.length==1,"one test of the guards");
+		// One test for all the guards, or none where no term is guarded.
+		enforce(tests.length==1||!tests.length&&!count,"one test of the guards");
 		string factOf(size_t g,string all){
 			foreach(i;0..g) all="(Summation.holds_and_right "~all~")";
 			return g+1<count?"(Summation.holds_and_left "~all~")":all;
@@ -37688,6 +37752,14 @@ final class Bindings{
 					auto w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm",hw=sort==Sort.natural?"Summation.nat_weight_zero":"norm_zero";
 					auto f="(fun (i : "~(ns?"ℕ":"ℤ")~") => "~name(body.b)~".eval ξ (Binding.Env.cons (a := "~leanType(index)~") (some i) ρ))";
 					proof=".ofEq (fun ξ ρ => SummationMasks.delta"~(ns?(p.extra==1?"N_nonzeroN":"N_zero"):"Z_zero")~" "~w~" "~hw~" "~f~")";break;
+				case BindingRule.rangeMerge:{
+					// Two finite sums over one range, added, are the finite sum of their
+					// terms added.
+					auto l=nodes[n.a],r=nodes[n.b],sort=elementSort(types[n.type]);
+					auto add=tensorOperation(types[n.type],TensorOp.add),ha=sort==Sort.natural?"Summation.addN":sort==Sort.integer?"Summation.addZ":sort==Sort.rational?"Summation.addQ":"Summation.add";
+					string fn(uint id){return "(fun (i : ℕ) => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))";}
+					proof=".ofEq (fun ξ ρ => (SummationAlgebra.range_add "~add~" "~ha~" "~fn(nodes[l.a].a)~" "~fn(nodes[r.a].a)~" ("~name(l.b)~".eval ξ ρ)).symm)";break;
+				}
 				case BindingRule.rangeAdd:
 					auto body=nodes[nodes[n.a].a],sort=elementSort(types[n.type]);
 					auto add=tensorOperation(types[n.type],TensorOp.add),ha=sort==Sort.natural?"Summation.addN":sort==Sort.integer?"Summation.addZ":sort==Sort.rational?"Summation.addQ":"Summation.add";

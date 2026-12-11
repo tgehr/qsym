@@ -4459,6 +4459,11 @@ private Case[] cases(){
 	// the second call before the first, whose kernels read n-1 and n alike.
 	Case("RandomPivotQuicksortMassSwapped","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).bindD(f(k),λ(a:ℕ).δ(a+b+(n sub 1))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotQuicksortMeanReordered","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ((n sub 1)+b+a)))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+	// Its mean with the calls in the other order, whose rows read the products
+	// of the moments at the two calls, which the cost cancels where n sub 1
+	// reads as n less one.
+	Case("RandomPivotQuicksortMeanSwapped","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).bindD(f(k),λ(a:ℕ).δ(a+b+(n sub 1))))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+	Case("RandomPivotQuicksortMeanSwappedCostFirst","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).bindD(f(k),λ(a:ℕ).δ((n sub 1)+b+a)))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	// Random descent written as the sum of its calls below the argument,
 	// weighed: the draw there composed with the calls.
 	Case("RandomPivotSumMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
@@ -4475,6 +4480,9 @@ private Case[] cases(){
 	// Also with the reciprocal between the two calls, or on the second call.
 	Case("RandomSumBelowQuicksortMeanBetween","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).scaleD(1/(n:ℝ),bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	Case("RandomSumBelowQuicksortMeanScaledSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(scaleD(1/(n:ℝ),f(n sub 1 sub k)),λ(b:ℕ).δ(a+b+(n sub 1)))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+	// With the calls in the other order: the kernel that scales its point mass by
+	// n⁻¹ reads its slope n⁻¹ once the products of its moments are expanded.
+	Case("RandomSumBelowQuicksortMeanSwapped","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1 sub k),λ(b:ℕ).bindD(f(k),λ(a:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	Case("RandomDensityDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDensityDescentMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	Case("RandomDensityQuicksortMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
@@ -4482,6 +4490,7 @@ private Case[] cases(){
 	// Its mean at every argument, also as the expectation written as an integral.
 	Case("RandomDensityQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	Case("RandomDensityQuicksortMeanIntegral","λ(n:ℕ).∫(x:ℕ). (x:ℝ)·((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(n))[x]","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+	Case("RandomDensityQuicksortMeanSwapped","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(b:ℕ).∫(a:ℕ). (1/(n:ℝ))·f(n sub 1 sub k)[b]·f(k)[a]·δ(a+b+(n sub 1))[r] else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	// Random descent to the natural below the argument read in the reverse
 	// order, n-1-k for k drawn below n, as the values below the argument too:
 	// its masses one, its mean.
@@ -7379,6 +7388,9 @@ private void run(string directory){
 		// read (n-1)+1 agree through the natural less one.
 		if(c.name=="RandomPivotQuicksortMassSwapped") enforce(certificate.indexOf("Summation.range_guard_inside ")>=0,c.name~" missing guards inside the rows");
 		if(c.name=="RandomPivotQuicksortMeanReordered") enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms");
+		if(c.name.indexOf("RandomPivotQuicksortMeanSwapped")==0) enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms in the expanded rows");
+		if(c.name=="RandomSumBelowQuicksortMeanSwapped"||c.name=="RandomDensityQuicksortMeanSwapped") enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms in the expanded rows");
+		if(c.name.indexOf("QuicksortMeanSwapped")>=0) enforce(certificate.indexOf("=> (SummationAlgebra.range_add ")>=0,c.name~" missing merged sums");
 		// These existing rules now cross a proved bridge to the reference-aware
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.

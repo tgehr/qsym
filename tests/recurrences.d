@@ -564,7 +564,7 @@ private Case[] cases(){
 		Case("HistoryWeightedRestReflected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+1)","λ(n:ℕ). ([n=0]+[n≠0]·(n+2·(7/4·3^(n sub 1)-1/2·(n-1)-3/4)):ℝ)"),
 		// With the weight outside the sum, as the cost of quicksort inside it.
 		Case("HistoryWeightedRestAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). [n≠0]·(((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n+n)·n⁻¹)"),
-		Case("HistoryWeightedRestQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+n-1)","λ(n:ℕ). [n≠0]·((((∑(x:ℕ). [x<n sub 1]·((-2·(x+2)⁻¹·(x+3)⁻¹:ℝ)))+(∑(x:ℕ). [x<n sub 1]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1):ℝ))))·(n·((n sub 1)+2))+n^2-n)·n⁻¹)",false),
+		Case("HistoryWeightedRestQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+n-1)","λ(n:ℕ). [n≠0]·(((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n·((n sub 1)+2))+n^2-n)·n⁻¹)",false),
 		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (3^n:ℝ)",false),
 		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 		// Base cases n≤c whose step reads the argument less a literal, as a
@@ -641,6 +641,7 @@ private void run(string directory=""){
 			proof.indexOf("Binding.fixed_prefix_body_expr")>=0||proof.indexOf("Binding.fixed_prefix_upto_body_expr")>=0,c.name~" missing sums below the argument");
 		if(c.name.indexOf("HistoryWeighted")==0) enforce(proof.indexOf("Binding.weighted_body")>=0,c.name~" missing weighed rows");
 		if(c.name.indexOf("HistoryWeightedRest")==0&&c.name!="HistoryWeightedRest") enforce(proof.indexOf("Ascent.guard_defined ")>=0,c.name~" missing strict guards of the argument");
+		if(c.name=="HistoryWeightedRestQuicksort") enforce(proof.indexOf("=> (SummationAlgebra.range_add ")>=0,c.name~" missing merged sums");
 		if(c.name=="HistoryWeightedReflected"||c.name=="HistoryWeightedQuicksort") enforce(proof.indexOf("Binding.reflected_")>=0,c.name~" missing reverse order");
 		if(c.name.indexOf("RandomQuicksortMean")==0) enforce(proof.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" missing moments of a draw below the argument");
 		if(c.name=="RandomQuicksortMean") enforce(proof.indexOf("Summation.range_guard ")>=0,c.name~" missing guards of the sums dropped");
