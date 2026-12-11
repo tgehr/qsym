@@ -25106,6 +25106,21 @@ final class Bindings{
 					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&composes(c)) return true;
 					return false;
 				}
+				// A scale that is the inverse of a rational read in ℝ, written also as
+				// the normal forms may write it, the embedding of its inverse in ℚ:
+				// where the masses of the unfolding read it so, the rows written so
+				// normalize as they do.
+				bool narrowScales;
+				BoundTerm narrowScale(BoundTerm scale) @safe{
+					if(!narrowScales) return scale;
+					auto q=node(scale);
+					if(q.op!=BoundOp.primitive||q.b!=uint.max||arena.view(arena.at(q.data)).op!=Op.inv||types[q.type]!=scalarType(Sort.real_)) return scale;
+					auto c=nodes[q.a]; if(c.op!=BoundOp.primitive||c.b!=uint.max) return scale;
+					auto k=arena.view(arena.at(c.data)); if(k.op!=Op.builtin||k.value!=Builtin.castQR) return scale;
+					auto rational=arena.number(Number(1),Sort.rational);
+					auto inverse=primitive(arena.call(Builtin.invQ,[rational]),[at(c.a)]);
+					return primitive(arena.call(Builtin.castQR,[rational]),[inverse]);
+				}
 				BoundTerm massOf(uint id,ref Frame fr) @safe{
 					// The mass of a composition of a source that reads no call: the sum
 					// over its points of their weights and of the masses of the kernel
@@ -25120,7 +25135,7 @@ final class Bindings{
 								return massOf(kernelBody,at_);
 							}
 							case BoundOp.distributionAdd:return primitive(arena.add(z,z,true),[massAtPoints(s.a,kernelBody,sf,kf),massAtPoints(s.b,kernelBody,sf,kf)]);
-							case BoundOp.distributionScale:return primitive(arena.mul(z,z,true),[moved(s.a,sf),massAtPoints(s.b,kernelBody,sf,kf)]);
+							case BoundOp.distributionScale:return primitive(arena.mul(z,z,true),[narrowScale(moved(s.a,sf)),massAtPoints(s.b,kernelBody,sf,kf)]);
 							case BoundOp.conditional:{
 								auto yes=massAtPoints(s.b,kernelBody,sf,kf),no=massAtPoints(s.c,kernelBody,sf,kf);
 								// The term of a draw at a natural it does not draw is zero: the
@@ -25204,7 +25219,7 @@ final class Bindings{
 							return summation(lambda(massOf(nodes[q.a].a,inner)));
 						}
 						case BoundOp.distributionAdd: return primitive(arena.add(z,z,true),[massOf(q.a,fr),massOf(q.b,fr)]);
-						case BoundOp.distributionScale: return primitive(arena.mul(z,z,true),[moved(q.a,fr),massOf(q.b,fr)]);
+						case BoundOp.distributionScale: return primitive(arena.mul(z,z,true),[narrowScale(moved(q.a,fr)),massOf(q.b,fr)]);
 						case BoundOp.distributionBind:{
 							enforce(nodes[q.b].op==BoundOp.lambda,"a kernel expected");
 							auto kernel=nodes[q.b];
@@ -25335,6 +25350,14 @@ final class Bindings{
 					// their masses where the masses of its kernels at any two points
 					// agree.
 					e=tryForward(start); g=tryForward(written);
+					if(e!=uint.max&&(g==uint.max||!sameRows(e,g))){
+						narrowScales=true; scope(exit) narrowScales=false;
+						auto narrowed=lambda(lambda(massOf(body.id,top)));
+						if(narrowed!=written){
+							auto g2=tryForward(narrowed);
+							if(g2!=uint.max&&sameRows(e,g2)){ written=narrowed; g=g2; }
+						}
+					}
 					if(draws) foreach(k;kernels){
 						auto first=pointTrial(k,false),second=pointTrial(k,true);
 						if(first==uint.max||first!=second) return miss;
