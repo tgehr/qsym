@@ -4454,6 +4454,11 @@ private Case[] cases(){
 	Case("RandomPivotMassTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(k),λ(b:ℕ).δ(a+b+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotMassMixture","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).addD(scaleD(1/2,f(k)),scaleD(1/2,δ(k)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotQuicksortMass","λ(n:ℕ).massD("~quicksort~"(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Its mass with the calls in the other order, whose rows guard the call at
+	// n-1-k inside their products, and its mean with the cost added first and
+	// the second call before the first, whose kernels read n-1 and n alike.
+	Case("RandomPivotQuicksortMassSwapped","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).bindD(f(k),λ(a:ℕ).δ(a+b+(n sub 1))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomPivotQuicksortMeanReordered","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ((n sub 1)+b+a)))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	// Random descent written as the sum of its calls below the argument,
 	// weighed: the draw there composed with the calls.
 	Case("RandomPivotSumMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
@@ -4464,10 +4469,19 @@ private Case[] cases(){
 	// source is the counting measure there.
 	Case("RandomSumBelowMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomSumBelowMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
+	// Quicksort so written: its mean, whose rows read the guards of the reciprocal
+	// of the argument, which its terms are strict in, once.
+	Case("RandomSumBelowQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+	// Also with the reciprocal between the two calls, or on the second call.
+	Case("RandomSumBelowQuicksortMeanBetween","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).scaleD(1/(n:ℝ),bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+	Case("RandomSumBelowQuicksortMeanScaledSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(scaleD(1/(n:ℝ),f(n sub 1 sub k)),λ(b:ℕ).δ(a+b+(n sub 1)))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	Case("RandomDensityDescentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDensityDescentMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(v:ℕ). (1/(n:ℝ))·f(k)[v]·δ(v+1)[r] else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	Case("RandomDensityQuicksortMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDensityQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(4)))","ℝ","29/6"),
+	// Its mean at every argument, also as the expectation written as an integral.
+	Case("RandomDensityQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+	Case("RandomDensityQuicksortMeanIntegral","λ(n:ℕ).∫(x:ℕ). (x:ℝ)·((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). if k<n then ∫(a:ℕ).∫(b:ℕ). (1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r] else 0)(n))[x]","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	// Random descent to the natural below the argument read in the reverse
 	// order, n-1-k for k drawn below n, as the values below the argument too:
 	// its masses one, its mean.
@@ -4533,6 +4547,7 @@ private Case[] cases(){
 	Case("TestedDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else Λ(r:ℕ). ∫(k:ℕ). [k<n]·(1/(n:ℝ))·(∫(v:ℕ). f(k)[v]·δ(v+1)[r]))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	Case("RandomDensityBracketQuicksortMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ).∫(a:ℕ).∫(b:ℕ). [k<n]·(1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDensityBracketQuicksortMeanAt","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ).∫(a:ℕ).∫(b:ℕ). [k<n]·(1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r])(4)))","ℝ","29/6"),
+	Case("RandomDensityBracketQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else Λ(r:ℕ). ∫(k:ℕ).∫(a:ℕ).∫(b:ℕ). [k<n]·(1/(n:ℝ))·f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+(n sub 1))[r])(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	// A randomized recursion that sums over the naturals below a literal, as
 	// a die does, reads its draws as one that draws below its argument, also
 	// where its body is a program: the mean of the sum of n dice, also where
@@ -7355,6 +7370,15 @@ private void run(string directory){
 					"unreferenced binding syntax in cubic certificate");
 			}
 		}
+		// Quicksort with the reciprocal of the argument inside its calls: the
+		// guards of the reciprocal, on operands and as conjuncts, are dropped.
+		if(c.name.indexOf("RandomSumBelowQuicksortMean")==0||c.name.indexOf("RandomDensityQuicksortMean")==0&&c.name!="RandomDensityQuicksortMeanAt"||c.name=="RandomDensityBracketQuicksortMean")
+			enforce(certificate.indexOf("ReciprocalGuards.guard_")>=0,c.name~" missing reciprocal guards");
+		// A guard of a call inside the products of the rows of masses that holds
+		// below the bound of their sum goes; kernels that read n where others
+		// read (n-1)+1 agree through the natural less one.
+		if(c.name=="RandomPivotQuicksortMassSwapped") enforce(certificate.indexOf("Summation.range_guard_inside ")>=0,c.name~" missing guards inside the rows");
+		if(c.name=="RandomPivotQuicksortMeanReordered") enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms");
 		// These existing rules now cross a proved bridge to the reference-aware
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
@@ -11525,6 +11549,11 @@ private void run(string directory){
 		"μ(f:ℕ→ℝ).λ(n:ℕ).massD(Λ(x:ℝ).f(n)*λ[x])",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).densityAtD(Λ(x:ℝ).f(n)*λ[x],0)"
 	]) assertThrown(s.run(a,source),source);
+	// A query whose normalization would unfold a recursion without end, as
+	// the mean duration of a walk between two barriers, is left as it is.
+	foreach(source;[
+		"massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else if 5≤n then δ(0) else addD(scaleD(1/2,bindD(f(n sub 1),λ(v:ℕ).δ(v+1))),scaleD(1/2,bindD(f(n+1),λ(v:ℕ).δ(v+1)))))(2)))"
+	]) s.run(a,source,[],Options(DensityMode.preserve,true));
 	s.declare("n:ℕ");
 	assertThrown(s.run(a,"Λ(n:ℕ).δ(λ(n:ℝ^n).0)[n]"),"output-axis dependency in a shadowing binder annotation");
 }

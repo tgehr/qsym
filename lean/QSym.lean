@@ -158,6 +158,8 @@ import QSym.SummationPowerShift
 import QSym.MaskPairs
 import QSym.MaskAbsorb
 import QSym.DistributionForwardSilent
+import QSym.ReciprocalGuards
+import QSym.StrictPolynomialDerived
 import QSym.RecursionBase
 import QSym.CoupledRecurrence
 import QSym.LinearRecurrence

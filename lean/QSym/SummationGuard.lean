@@ -112,4 +112,28 @@ theorem holds_and_right {a b : ℕ → Option Bool}
     | false => rw [ha] at hk; exact absurd hk (by simp [Value.and])
     | true => rw [ha] at hk; exact hk
 
+/-- So is a finite sum of terms that read a guarded value anywhere, through a
+function of it at each index. -/
+theorem range_guard_inside {α β : Type} [AddCommMonoid α] (F : ℕ → Option β → Option α)
+    (p : ℕ → Option Bool) (v : ℕ → Option β) (n : Option ℕ)
+    (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
+      (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
+      Option (ℕ → Option Bool)) = some fun _ => some true) :
+    rangeValue (some fun k => F k (Binding.guardValue (p k) (v k))) n = rangeValue (some fun k => F k (v k)) n := by
+  cases n with
+  | none => rfl
+  | some N =>
+    simp only [rangeValue, Option.some_bind]
+    apply finite_congr_monoid
+    intro i hi
+    have hi' : i < N := Finset.mem_range.mp hi
+    have hk := congrFun (Option.some.inj h) i
+    have hlt : Functions.ltN.apply (some i) (some N) = some true := by
+      simp [Functions.ltN, Function2.apply, hi']
+    rw [hlt] at hk
+    have hp : p i = some true := by
+      simpa [Value.not, Value.or, Binding.definedValue] using hk
+    rw [hp]
+    rfl
+
 end QSym.Summation
