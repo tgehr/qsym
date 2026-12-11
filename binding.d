@@ -605,6 +605,10 @@ final class Bindings{
 	// read the mass of a recursion, masses are not read as recursions on
 	// masses.
 	private uint standardMasses;
+	// Inside the reading of rows whose variables are values but free, as the
+	// rows of a sum below the argument at the plain sum: a guard of the
+	// definedness of a scalar variable is read as the strict guards are.
+	private uint openGuards;
 	// While the rows of a recursion on masses are read.
 	private uint massRows;
 	private uint expandedEmbeddings; // while scalar parts are compared with their embeddings expanded
@@ -1378,14 +1382,17 @@ final class Bindings{
 	// definedness of a variable or of arithmetic reads as a domain of the
 	// variables, and a node that still runs a recursion may become such
 	// arithmetic once solved.
-	private bool strictGuard(uint id,out ubyte side,out bool[] path){
+	// With variables, also the definedness of a scalar variable, as of one
+	// that the rows read free: a value strict in it is undefined where it is.
+	private bool strictGuard(uint id,out ubyte side,out bool[] path,bool variables=false){
 		auto g=nodes[id]; if(g.op!=BoundOp.guard) return false;
 		auto test=nodes[g.a];
-		if(test.op==BoundOp.defined&&settledNode(test.a)&&strictPath(g.b,test.a,path)) return true;
+		bool settled(uint x){ Sort sort; auto q=nodes[x]; return settledNode(x)||variables&&q.op==BoundOp.variable&&pool.scalarSort(types[q.type],sort); }
+		if(test.op==BoundOp.defined&&settled(test.a)&&strictPath(g.b,test.a,path)) return true;
 		if(!primitiveOp(g.a,Op.and_)) return false;
 		foreach(right;[false,true]){
 			auto c=nodes[right?test.b:test.a]; path=null;
-			if(c.op==BoundOp.defined&&settledNode(c.a)&&strictPath(g.b,c.a,path)){ side=right?2:1; return true; }
+			if(c.op==BoundOp.defined&&settled(c.a)&&strictPath(g.b,c.a,path)){ side=right?2:1; return true; }
 		}
 		return false;
 	}
@@ -1676,8 +1683,8 @@ final class Bindings{
 	}
 	// The guard without its test, or without the conjunct, that its value
 	// makes redundant.
-	private bool strictGuardAt(uint id,out BoundTerm next){
-		ubyte side; bool[] path; if(!strictGuard(id,side,path)) return false;
+	private bool strictGuardAt(uint id,out BoundTerm next,bool variables=false){
+		ubyte side; bool[] path; if(!strictGuard(id,side,path,variables)) return false;
 		auto g=nodes[id],test=nodes[g.a];
 		next=side==0?at(g.b):guard(at(side==1?test.b:test.a),at(g.b));
 		return true;
@@ -26862,14 +26869,15 @@ final class Bindings{
 							// as they normalize.
 							bool weighed=plan.length==15||plan.length==19;
 							if(weighed){
-								auto normal=tryForward(plan[$-2]); if(normal==uint.max) continue;
+								uint normal; { ++openGuards; scope(exit) --openGuards; normal=tryForward(plan[$-2]); }
+								if(normal==uint.max) continue;
 								if(normal!=plan[$-1].id) plan=prefixRecursion(fn,upto,at(normal));
 							}
 							auto trial=tryForward(plan[2]);
 							if(trial!=uint.max&&!containsFixed(trial)){
 								uint[] reading; foreach(x;plan) reading~=x.id;
 								if(weighed){
-									auto rows=visit(plan[$-2],depth+1);
+									Result rows; { ++openGuards; scope(exit) --openGuards; rows=visit(plan[$-2],depth+1); }
 									if(rows.output!=plan[$-1].id) continue;
 									reading~=rows.proof;
 								}
@@ -26927,14 +26935,15 @@ final class Bindings{
 							// as they normalize.
 							bool weighed=plan.length==15||plan.length==19;
 							if(weighed){
-								auto normal=tryForward(plan[$-2]); if(normal==uint.max) continue;
+								uint normal; { ++openGuards; scope(exit) --openGuards; normal=tryForward(plan[$-2]); }
+								if(normal==uint.max) continue;
 								if(normal!=plan[$-1].id) plan=prefixRecursion(fn,upto,at(normal));
 							}
 							auto trial=tryForward(plan[2]);
 							if(trial!=uint.max&&!containsFixed(trial)){
 								uint[] reading; foreach(x;plan) reading~=x.id;
 								if(weighed){
-									auto rows=visit(plan[$-2],depth+1);
+									Result rows; { ++openGuards; scope(exit) --openGuards; rows=visit(plan[$-2],depth+1); }
 									if(rows.output!=plan[$-1].id) continue;
 									reading~=rows.proof;
 								}
@@ -29767,8 +29776,8 @@ final class Bindings{
 							next=guard(at(current.a),at(same?child.b:child.c));
 							rule=BindingRule.guardConditional;
 						}
-					}else if(current.op==BoundOp.guard&&nodes[current.a].op!=BoundOp.scalar&&strictGuardAt(cast(uint)result.output,next)){
-						rule=BindingRule.guardStrict;
+					}else if(current.op==BoundOp.guard&&nodes[current.a].op!=BoundOp.scalar&&strictGuardAt(cast(uint)result.output,next,openGuards>0)){
+						rule=BindingRule.guardStrict; extra=openGuards>0;
 					}else if(current.op==BoundOp.guard&&{ uint r; bool inReals; bool[] path; return reciprocalGuard(cast(uint)result.output,r,inReals,path); }()){
 						next=at(current.b); rule=BindingRule.guardReciprocal;
 					}else if(current.op==BoundOp.guard&&reciprocalConjunctAt(cast(uint)result.output,next)){
@@ -40471,7 +40480,7 @@ final class Bindings{
 					break;
 				}
 				case BindingRule.guardStrict:{
-					ubyte side; bool[] path; enforce(strictGuard(p.from,side,path),"missing strict guard");
+					ubyte side; bool[] path; enforce(strictGuard(p.from,side,path,p.extra==1),"missing strict guard");
 					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					auto test=nodes[n.a],tested=side==0?test.a:nodes[side==1?test.a:test.b].a;
 					string undefined_(uint e,size_t k){ return undefinedAlong(e,path,k); }
