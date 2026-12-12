@@ -284,7 +284,7 @@ private Case[] cases(){
 		Case("CastHalfProductCancels","λ(n:ℕ).(1/2:ℝ)·((2·(n+1):ℕ):ℝ)","λ(n:ℕ). (n+1:ℝ)"),
 		Case("CastHalfSumCancels","λ(n:ℕ).(1/2:ℝ)·((4·n+2:ℕ):ℝ)","λ(n:ℕ). (2·n+1:ℝ)"),
 		// A product of a sum that leaves no factor to cancel keeps its form.
-		Case("CastProductKept","λ(n:ℕ).((n·(n+1):ℕ):ℝ)","λ(n:ℕ). (n·(n+1):ℝ)"),
+		Case("CastNaturalProductKept","λ(n:ℕ).((n·(n+1):ℕ):ℝ)","λ(n:ℕ). (n·(n+1):ℝ)"),
 		// So do they where the summands cancel inside a factor, with as many
 		// summands at the top; a product whose sums do not cancel keeps them.
 		Case("CastSumInsideFactor","λ(n:ℕ).(((n+1):ℝ)-1)·(n+2:ℝ)⁻¹","λ(n:ℕ). ((n+2)⁻¹·n:ℝ)"),
@@ -305,8 +305,10 @@ private Case[] cases(){
 	];
 }
 private string[] run(string directory=""){
+	import std.algorithm.searching:canFind;
 	string[] names;
 	foreach(c;cases()){
+		enforce(!names.canFind(c.name),"duplicate functional certificate: "~c.name);
 		auto session=Session.open(),a=session.arena; FunctionSyntax s;
 		if(c.variables.length) s.declare(c.variables);
 		auto r=s.run(a,c.source,[],Options(DensityMode.preserve,true),c.domain),output=s.format(a,r);
