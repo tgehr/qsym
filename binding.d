@@ -25911,15 +25911,15 @@ final class Bindings{
 					}
 				}
 				if(picks){
-					// The recursion on moments as a function, closed, and the test
-					// that it is defined everywhere, so that its solution is total,
-					// as for the masses.
-					auto closed=tryForward(moments);
+					// The application and its rows have already been checked. Read
+					// the proofs that the function is closed and total directly:
+					// repeating the search can leave too little of its budget for
+					// the other moment of the same recursion, as in a variance.
+					auto pc=visit(moments,depth+1),closed=pc.output;
 					if(closed==uint.max||nodes[closed].op!=BoundOp.lambda||containsFixed(closed)) return miss;
 					auto inner=at(nodes[closed].a),everywhere=lambda(defined(inner)),yes=lambda(scalar(context(inner),arena.boolean(true)));
-					if(tryForward(everywhere)!=yes.id) return miss;
-					auto pc=visit(moments,depth+1),pd=visit(everywhere,depth+1);
-					if(pc.output!=closed||pd.output!=yes.id) return miss;
+					auto pd=visit(everywhere,depth+1);
+					if(pd.output!=yes.id) return miss;
 					reading~=[pc.proof,pd.proof];
 				}
 				if(expandedSumsFrom!=uint.max){
