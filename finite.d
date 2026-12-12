@@ -87,3 +87,43 @@ bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] supp
 	}
 	return true;
 }
+
+/// A constant continuation can survive as an integral or sum, for example
+/// when a program returns a moment after drawing the underlying sample.
+/// Its only possible atom is known. Ask the ordinary mass solver for the
+/// coefficient, including all guards and weights. Never assume unit mass.
+bool constantOutcome(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
+	auto current=b.node(root);
+	if(current.op!=BoundOp.distributionBind&&current.op!=BoundOp.distributionIntegral&&
+		current.op!=BoundOp.distributionSum) return false;
+	foreach(i;0..128){
+		auto id=current.op==BoundOp.distributionBind?current.b:current.a;
+		auto fn=b.node(b.at(id));
+		if(fn.op!=BoundOp.lambda) return false;
+		current=b.node(b.at(fn.a));
+		while(current.op==BoundOp.distributionScale) current=b.node(b.at(current.b));
+		if(current.op!=BoundOp.distributionBind&&current.op!=BoundOp.distributionIntegral&&
+			current.op!=BoundOp.distributionSum) break;
+	}
+	uint layers;
+	while(current.op==BoundOp.distributionDirac){
+		current=b.node(b.at(current.a));
+		++layers;
+	}
+	if(layers==0||current.op!=BoundOp.scalar) return false;
+	auto literal=arena.at(current.data);
+	Number value;
+	if(!b.literalNumber(literal,value)&&arena.view(literal).op!=Op.boolLit) return false;
+	auto ctx=b.empty();
+	auto mass=b.distribution(ctx,BoundOp.distributionMass,[root]);
+	auto result=b.normalize(mass,4096,true);
+	auto coefficient=b.node(result.output);
+	Number w;
+	if(result.exhausted||coefficient.op!=BoundOp.scalar||!b.literalNumber(arena.at(coefficient.data),w)) return false;
+	if(!w.re.zero){
+		auto d=b.scalar(ctx,literal);
+		foreach(i;0..layers) d=b.distribution(ctx,BoundOp.distributionDirac,[d]);
+		support=[WeightedAtom(d,w.re)];
+	}
+	return true;
+}

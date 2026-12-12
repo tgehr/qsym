@@ -413,6 +413,10 @@ private void checkOutcomes(){
 	check("addD(δ(3),scaleD(-1,δ(3)))","Λ(x:ℕ). 0");
 	check("addD(δ(3),δ(undefined(ℕ)))",null);
 	check("λ(x:ℝ).addD(δ(x),δ(x))",null);
+	enum geometric="sumD(λ(k:ℕ).scaleD((1/2:ℝ)^(k+1),δ(3)))";
+	check(geometric,"δ(3)");
+	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(3)))","2·δ(3)");
+	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(k)))",null);
 }
 int main(string[] args){
 	checkOutcomes();
