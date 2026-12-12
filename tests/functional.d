@@ -396,7 +396,26 @@ unittest{
 	s.declare("f:ℕ→ℕ,S:Set(ℝ)");
 	assertThrown(s.declare("f:ℕ"));
 }
+private void checkOutcomes(){
+	auto session=Session.open(),a=session.arena;
+	FunctionSyntax s;
+	void check(string source,string expected){
+		auto result=s.run(a,source);
+		auto original=s.format(a,result);
+		auto law=s.formatOutcomes(a,result);
+		enforce(law==(expected.length?expected:original),source~" gave "~law);
+		enforce(s.format(a,result)==original,"outcome view changed the original term");
+	}
+	enum coins="addD(scaleD(1/3,δ(0)),addD(scaleD(1/6,δ(0)),scaleD(1/2,δ(1))))";
+	check(coins,"1/2·δ(0)+1/2·δ(1)");
+	check("δ("~coins~")","δ(1/2·δ(0)+1/2·δ(1))");
+	check("addD(scaleD(2,δ(3)),scaleD(-1,δ(3)))","δ(3)");
+	check("addD(δ(3),scaleD(-1,δ(3)))","Λ(x:ℕ). 0");
+	check("addD(δ(3),δ(undefined(ℕ)))",null);
+	check("λ(x:ℝ).addD(δ(x),δ(x))",null);
+}
 int main(string[] args){
+	checkOutcomes();
 	auto directory=args.length>1?args[1]:"build/functional"; mkdirRecurse(directory);
 	writeln(run(directory).length," functional certificates"); return 0;
 }

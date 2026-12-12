@@ -587,7 +587,16 @@ struct FunctionSyntax{
 		return result;
 	}
 	string format(Arena a,FunctionResult result){
-		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => format(a,result));
+		return formatImpl(a,result,false);
+	}
+	/// Report the finite outcome law when all leaves are concrete and all
+	/// coefficients rational. Certificates and further reductions still use
+	/// the original intensional presentation.
+	string formatOutcomes(Arena a,FunctionResult result){
+		return formatImpl(a,result,true);
+	}
+	private string formatImpl(Arena a,FunctionResult result,bool outcomes){
+		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes));
 		if(result.scalarOnly||result.lowered) return scalar.format(a,result.scalar.output);
 		auto b=result.bindings;
 		Table!(string,bool) free;
@@ -1037,6 +1046,30 @@ struct FunctionSyntax{
 			try{ auto check=printer; same=a.sort(check.parse(a,typed))==a.sort(flat); }catch(Exception){}
 			auto text=restore(typed);
 			return same?text:"("~text~":"~typeName(scalarType(a.sort(flat)))~")";
+		}
+		if(outcomes&&!result.exhausted&&!result.outputAxis.length){
+			import qsym.finite : finiteSupport,WeightedAtom;
+			import std.array : appender;
+			// A distribution returned by Marginal is itself one outcome.
+			// Collect its atoms without flattening it into the enclosing law.
+			string law(BoundTerm root,uint level){
+				WeightedAtom[] atoms;
+				if(level>=128||!finiteSupport(a,b,root,atoms)) return null;
+				if(!atoms.length) return "Λ(x:"~typeName(pool.view(b.type(root)).fields[0])~"). 0";
+				auto text=appender!string;
+				foreach(i,atom;atoms){
+					if(i) text.put("+");
+					if(!atom.weight.one) text.put(atom.weight.toString~"·");
+					auto point=b.at(b.node(atom.dirac).a);
+					if(pool.view(b.type(point)).kind==TypeKind.distribution){
+						auto inner=law(point,level+1);
+						if(!inner.length) return null;
+						text.put("δ("~inner~")");
+					}else text.put(render(atom.dirac,[]));
+				}
+				return text.data;
+			}
+			if(auto compact=law(result.reduction.output,0)) return compact;
 		}
 		if(result.outputAxis.length&&pool.view(b.type(result.reduction.output)).kind==TypeKind.distribution){
 			auto closed=render(result.reduction.output,[]);

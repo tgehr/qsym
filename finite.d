@@ -1,0 +1,89 @@
+module qsym.finite;
+import qsym.binding : Bindings, BoundOp, BoundTerm;
+import qsym.ir : Arena, Number, Op, Rational;
+import qsym.table : Table;
+
+@safe:
+
+/// An atom of the final measure. Keep its original, typed Dirac term.
+struct WeightedAtom{
+	BoundTerm dirac;
+	Rational weight;
+}
+
+/// Read a finite measure on concrete values. This is a terminal observation,
+/// never a rewrite of a distribution embedded in a larger term. A partial
+/// test can distinguish zero weight at an atom from absence of the atom.
+bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
+	// A DAG can describe exponentially many paths. Visit its nodes once,
+	// then pass the total incoming weight to each child in reverse postorder.
+	Table!(uint,uint) indices;
+	uint[] order,atoms;
+	enum maxNodes=65536, maxWords=512;
+	Table!(uint,bool) values;
+	bool concrete(uint id,uint depth){
+		if(values.contains(id)) return true;
+		values.set(id,true);
+		if(depth>256) return false;
+		auto n=b.node(b.at(id));
+		switch(n.op){
+			case BoundOp.scalar:
+				auto t=arena.at(n.data); Number v;
+				return b.literalNumber(t,v)||arena.view(t).op==Op.boolLit;
+			case BoundOp.unit,BoundOp.vectorNil,BoundOp.distributionZero:return true;
+			case BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.pair,BoundOp.vectorCons:
+				return concrete(n.a,depth+1)&&concrete(n.b,depth+1);
+			case BoundOp.distributionDirac:return concrete(n.a,depth+1);
+			default:return false;
+		}
+	}
+	bool read(uint id,uint depth){
+		if(indices.contains(id)) return true;
+		if(depth>256||order.length>=maxNodes) return false;
+		auto n=b.node(b.at(id));
+		switch(n.op){
+			case BoundOp.distributionZero:break;
+			case BoundOp.distributionDirac:
+				if(!concrete(n.a,0)) return false;
+				atoms~=id;
+				break;
+			case BoundOp.distributionAdd:
+				if(!read(n.a,depth+1)||!read(n.b,depth+1)) return false;
+				break;
+			case BoundOp.distributionScale:
+				auto c=b.node(b.at(n.a)); Number v;
+				if(c.op!=BoundOp.scalar||!b.literalNumber(arena.at(c.data),v)) return false;
+				if(v.words>maxWords||!read(n.b,depth+1)) return false;
+				break;
+			default:return false;
+		}
+		indices.set(id,cast(uint)order.length);
+		order~=id;
+		return true;
+	}
+	if(!read(root.id,0)) return false;
+	auto incoming=new Rational[](order.length);
+	incoming[$-1]=Rational(1);
+	void send(uint child,Rational w){
+		auto slot=indices.get(child,uint.max);
+		incoming[slot]=incoming[slot]+w;
+	}
+	foreach_reverse(i,id;order){
+		auto w=incoming[i];
+		if(w.words>maxWords) return false;
+		auto n=b.node(b.at(id));
+		if(n.op==BoundOp.distributionAdd){
+			send(n.a,w);
+			send(n.b,w);
+		}else if(n.op==BoundOp.distributionScale){
+			auto c=b.node(b.at(n.a)); Number v;
+			b.literalNumber(arena.at(c.data),v);
+			send(n.b,w*v.re);
+		}
+	}
+	foreach(id;atoms){
+		auto weight=incoming[indices.get(id,uint.max)];
+		if(!weight.zero) support~=WeightedAtom(b.at(id),weight);
+	}
+	return true;
+}

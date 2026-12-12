@@ -14983,7 +14983,7 @@ final class Bindings{
 		}
 		return visit(t);
 	}
-	private bool literalNumber(Term t,out Number value){
+	package bool literalNumber(Term t,out Number value){
 		if(arena.isNumber(t)){ value=arena.number(t); return true; }
 		auto q=arena.view(t); return q.op==Op.builtin&&q.value>=Builtin.castNZ&&q.value<=Builtin.castRC&&literalNumber(arena.viewChild(t,0),value);
 	}
