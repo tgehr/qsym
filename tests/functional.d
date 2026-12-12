@@ -396,6 +396,23 @@ unittest{
 	s.declare("f:ℕ→ℕ,S:Set(ℝ)");
 	assertThrown(s.declare("f:ℕ"));
 }
+private void checkIntegration(){
+	auto session=Session.open(),a=session.arena;
+	FunctionSyntax s;
+	enum discrete="massD(bindD(δ(0),λ(n:ℕ).δ(n)))";
+	enum continuous="massD(weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD()))";
+	string read(string source){
+		auto r=s.run(a,source,[],Options(DensityMode.preserve,true));
+		enforce(!r.exhausted&&s.exportCertificate(a,r).length);
+		return s.format(a,r);
+	}
+	s.integration=IntegrationLevel.none;
+	enforce(read(discrete)!="1"&&read(continuous)!="1");
+	s.integration=IntegrationLevel.deltas;
+	enforce(read(discrete)=="1"&&read(continuous)!="1");
+	s.integration=IntegrationLevel.full;
+	enforce(read(discrete)=="1"&&read(continuous)=="1");
+}
 private void checkOutcomes(){
 	auto session=Session.open(),a=session.arena;
 	FunctionSyntax s;
@@ -419,6 +436,7 @@ private void checkOutcomes(){
 	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(k)))",null);
 }
 int main(string[] args){
+	checkIntegration();
 	checkOutcomes();
 	auto directory=args.length>1?args[1]:"build/functional"; mkdirRecurse(directory);
 	writeln(run(directory).length," functional certificates"); return 0;

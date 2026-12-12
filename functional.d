@@ -32,6 +32,7 @@ struct FunctionSyntax{
 	Syntax scalar;
 	TypePool pool;
 	FunctionVariable[] functions;
+	IntegrationLevel integration;
 	private void init(){ if(pool is null) pool=new TypePool; }
 	private TypeId scalarType(Sort sort){
 		init();
@@ -574,7 +575,7 @@ struct FunctionSyntax{
 			result.scalar=domainQuery?simplifyDomain(a,result.scalarInput,facts,options):simplify(a,result.scalarInput,facts,options);
 			return result;
 		}
-		auto b=new Bindings(a,pool); result.bindings=b; result.original=parseBound(a,b,raw);
+		auto b=new Bindings(a,pool,integration); result.bindings=b; result.original=parseBound(a,b,raw);
 		auto query=domainQuery?((pool.view(b.type(result.original)).kind==TypeKind.function_||pool.view(b.type(result.original)).kind==TypeKind.pi)?b.domain(result.original):b.defined(result.original)):result.original;
 		result.reduction=b.normalize(query,4096,true);
 		if(b.telescope) return result;

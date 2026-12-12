@@ -562,7 +562,33 @@ private T withLargeStack(T)(scope T delegate() @safe body_) @trusted{
 	fiber.call();
 	return result;
 }
+/// Restrict integration without changing the type checker or proof language.
+enum IntegrationLevel { full, deltas, none }
+
 final class Bindings{
+	private IntegrationLevel integration;
+	private Table!(uint,bool) continuous;
+	// In delta-only mode leave a mixed observation intact if any branch
+	// includes Lebesgue measure. This also covers nested weightD and bindD.
+	private bool hasContinuous(uint id){
+		if(id==uint.max) return false;
+		if(continuous.contains(id)) return continuous.get(id,false);
+		auto n=nodes[id];
+		auto found=n.op==BoundOp.distributionLebesgue||n.op==BoundOp.distributionIntegral||
+			hasContinuous(n.a)||hasContinuous(n.b)||hasContinuous(n.c);
+		continuous.set(id,found);
+		return found;
+	}
+	private bool deferred(uint id){
+		switch(nodes[id].op){
+			case BoundOp.distributionIntegral:return true;
+			case BoundOp.distributionMass,BoundOp.distributionBind,BoundOp.distributionGraphMass,
+			     BoundOp.distributionDensityAt,BoundOp.distributionSum,BoundOp.summation,BoundOp.finiteSum:
+				return integration==IntegrationLevel.none||hasContinuous(id);
+			default:return false;
+		}
+	}
+
 	private Arena arena;
 	private TypePool pool;
 	private TypeId[] types;
@@ -622,7 +648,8 @@ final class Bindings{
 	void dimensionParameter(string name,uint index){ dimensionParameters.set(index,name); }
 	@property bool telescope(){ return telescope_; }
 	@property bool dependent(){ return dependent_; }
-	this(Arena arena,TypePool pool=null){
+	this(Arena arena,TypePool pool=null,IntegrationLevel integration=IntegrationLevel.full){
+		this.integration=integration;
 		enforce(arena !is null,"scalar arena required");
 		this.arena=arena; this.pool=pool is null?new TypePool:pool;
 		contexts~=Context(uint.max,uint.max,0);
@@ -26423,6 +26450,8 @@ final class Bindings{
 		}
 		struct RewriteFrame { uint original,rebuilt,congruence,step; }
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
+			if(integration!=IntegrationLevel.full&&deferred(t.id))
+				return Result(t.id,emit(BindingRule.refl,t.id,t.id));
 			enforce(depth<512,depthExceeded);
 			auto old=memo.get(t.id,Result(uint.max,uint.max)); if(old.output!=uint.max) return old;
 			if(active.get(t.id,false)){ exhausted=true; return Result(t.id,emit(BindingRule.refl,t.id,t.id)); }
