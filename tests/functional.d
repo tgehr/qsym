@@ -430,6 +430,9 @@ private void checkOutcomes(){
 	check("addD(δ(3),scaleD(-1,δ(3)))","Λ(x:ℕ). 0");
 	check("addD(δ(3),δ(undefined(ℕ)))",null);
 	check("λ(x:ℝ).addD(δ(x),δ(x))",null);
+	enum unitUniform="weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD())";
+	check("bindD("~unitUniform~",λ(t:ℝ).δ(t≤1/3))","2/3·δ(false)+1/3·δ(true)");
+	check("bindD("~unitUniform~",λ(t:ℝ).δ(()))","δ(())");
 	enum geometric="sumD(λ(k:ℕ).scaleD((1/2:ℝ)^(k+1),δ(3)))";
 	check(geometric,"δ(3)");
 	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(3)))","2·δ(3)");

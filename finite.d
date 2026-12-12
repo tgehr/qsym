@@ -2,6 +2,7 @@ module qsym.finite;
 import qsym.binding : Bindings, BoundOp, BoundTerm;
 import qsym.ir : Arena, Number, Op, Rational;
 import qsym.table : Table;
+import qsym.types : TypeKind;
 
 @safe:
 
@@ -88,6 +89,46 @@ bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] supp
 	return true;
 }
 
+private bool exactMass(Arena arena,Bindings b,BoundTerm root,out Rational weight){
+	auto mass=b.distribution(b.empty(),BoundOp.distributionMass,[root]);
+	auto result=b.normalize(mass,4096,true);
+	auto coefficient=b.node(result.output);
+	Number w;
+	if(result.exhausted||coefficient.op!=BoundOp.scalar||!b.literalNumber(arena.at(coefficient.data),w)) return false;
+	weight=w.re;
+	return true;
+}
+
+/// Unit and Boolean outputs have a known finite support even if the
+/// computation producing them involves continuous or countable draws.
+private bool finiteCodomain(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
+	auto ty=b.typePool.view(b.type(root));
+	if(ty.kind!=TypeKind.distribution) return false;
+	auto field=ty.fields[0],kind=b.typePool.view(field).kind;
+	if(kind!=TypeKind.boolean&&kind!=TypeKind.unit) return false;
+	auto op=b.node(root).op;
+	if(op!=BoundOp.distributionBind&&op!=BoundOp.distributionIntegral&&op!=BoundOp.distributionSum) return false;
+	auto ctx=b.empty();
+	Rational total;
+	if(!exactMass(arena,b,root,total)) return false;
+	void emitPoint(BoundTerm point,Rational w){
+		if(!w.zero) support~=WeightedAtom(b.distribution(ctx,BoundOp.distributionDirac,[point]),w);
+	}
+	if(kind==TypeKind.unit){
+		emitPoint(b.tuple(ctx,[]),total);
+		return true;
+	}
+	auto inner=b.push(ctx,field);
+	auto indicator=b.primitive(arena.mask(arena.boolean(true),arena.real_(1)),
+		[b.variable(inner,0),b.scalar(inner,arena.real_(1))]);
+	auto weighted=b.distribution(ctx,BoundOp.distributionWeight,[b.lambda(indicator),root]);
+	Rational yes;
+	if(!exactMass(arena,b,weighted,yes)) return false;
+	emitPoint(b.scalar(ctx,arena.boolean(false)),total-yes);
+	emitPoint(b.scalar(ctx,arena.boolean(true)),yes);
+	return true;
+}
+
 /// A constant continuation can survive as an integral or sum, for example
 /// when a program returns a moment after drawing the underlying sample.
 /// Its only possible atom is known. Ask the ordinary mass solver for the
@@ -115,15 +156,18 @@ bool constantOutcome(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 	Number value;
 	if(!b.literalNumber(literal,value)&&arena.view(literal).op!=Op.boolLit) return false;
 	auto ctx=b.empty();
-	auto mass=b.distribution(ctx,BoundOp.distributionMass,[root]);
-	auto result=b.normalize(mass,4096,true);
-	auto coefficient=b.node(result.output);
-	Number w;
-	if(result.exhausted||coefficient.op!=BoundOp.scalar||!b.literalNumber(arena.at(coefficient.data),w)) return false;
-	if(!w.re.zero){
+	Rational w;
+	if(!exactMass(arena,b,root,w)) return false;
+	if(!w.zero){
 		auto d=b.scalar(ctx,literal);
 		foreach(i;0..layers) d=b.distribution(ctx,BoundOp.distributionDirac,[d]);
-		support=[WeightedAtom(d,w.re)];
+		support=[WeightedAtom(d,w)];
 	}
 	return true;
+}
+
+/// Resolve a closed terminal observation only when every weight is exact.
+bool observedSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
+	return finiteSupport(arena,b,root,support)||constantOutcome(arena,b,root,support)||
+		finiteCodomain(arena,b,root,support);
 }

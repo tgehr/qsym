@@ -1049,13 +1049,13 @@ struct FunctionSyntax{
 			return same?text:"("~text~":"~typeName(scalarType(a.sort(flat)))~")";
 		}
 		if(outcomes&&!result.exhausted&&!result.outputAxis.length){
-			import qsym.finite : finiteSupport,constantOutcome,WeightedAtom;
+			import qsym.finite : observedSupport,WeightedAtom;
 			import std.array : appender;
 			// A distribution returned by Marginal is itself one outcome.
 			// Collect its atoms without flattening it into the enclosing law.
 			string law(BoundTerm root,uint level){
 				WeightedAtom[] atoms;
-				if(level>=128||(!finiteSupport(a,b,root,atoms)&&!constantOutcome(a,b,root,atoms))) return null;
+				if(level>=128||!observedSupport(a,b,root,atoms)) return null;
 				if(!atoms.length) return "Λ(x:"~typeName(pool.view(b.type(root)).fields[0])~"). 0";
 				auto text=appender!string;
 				foreach(i,atom;atoms){
