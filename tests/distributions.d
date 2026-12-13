@@ -7349,7 +7349,15 @@ private void checkPresentationSyntax(){
 		enforce(printed==expected,source~" printed as "~printed);
 	}
 	compact("dirac((0:ℝ))","δ(0:ℝ)");
-	compact("δ(())","δ(())");
+	compact("δ(())","δ()");
+	compact("dirac()","δ()");
+	compact("δ((():ℕ^0))","δ(():ℕ^0)");
+	compact("δ(((),))","δ((),)");
+	compact("δ(((),1))","δ((),1)");
+	compact("δ(((),()))","δ((),())");
+	compact("δ(δ(()))","δ(δ())");
+	compact("λ(f:Unit→ℕ). f(())","λ(f:Unit→ℕ). f(())");
+	compact("lebesgueD()","Λ(x:ℝ). λ[x]");
 	compact("δ(((2:ℝ),))","δ(2:ℝ,)");
 	compact("δ((1,2))","δ(1,2)");
 	compact("δ(((1:ℝ),(2:ℝ)))","δ(1:ℝ,2:ℝ)");
@@ -7358,7 +7366,7 @@ private void checkPresentationSyntax(){
 	compact("δ(((1,2):ℕ×ℝ))","δ((1,(2:ℝ)):ℕ×ℝ)");
 	compact("scaleD((1:ℝ),dirac((1,2)))","Λ(x:ℕ^2). 1·δ(1,2)[x]");
 	check("scaleD(1:ℝ,dirac(1,2))","scaleD((1:ℝ),δ((1,2)))",true);
-	foreach(source;["δ()","δ(,1)","δ(1,,)","δ(1:)"]) assertThrown(s.run(a,source),source);
+	foreach(source;["λ(f:Unit→ℕ). f()","δ(,)","δ(,1)","δ(1,,)","δ(1:)"]) assertThrown(s.run(a,source),source);
 	check("λ(d:Distribution(ℝ)). 2·(3·d)","λ(d:Distribution(ℝ)). scaleD(2,scaleD(3,d))",true);
 	// Applying a scaled value to an axis and weighting a form are distinct
 	// presentations, even if the coefficient does not depend on that axis.

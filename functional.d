@@ -16,8 +16,9 @@ import std.string:replace;
 @safe:
 
 /// Share a unary call's parentheses with a type ascription or a tuple.
-/// Nested tuples keep their own grouping. Unit remains an explicit ().
+/// Keep nested tuples grouped. Only Dirac can elide an outer Unit.
 string unaryCall(string callee,string argument){
+	if(argument=="()"&&(callee=="δ"||callee=="dirac")) return callee~"()";
 	string field(string s,bool tuple){
 		if(s.length<=2||s[0]!='('||s[$-1]!=')') return s;
 		size_t depth,start=1;

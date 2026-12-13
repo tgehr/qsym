@@ -222,7 +222,9 @@ struct Parser{
 		if(take("(")){
 			p.called=true;
 			p.args=arguments(depth);
-			if((p.name=="δ"||p.name=="dirac")&&p.args.length>1) p.args=[pattern("$tuple",p.args)];
+			// Dirac is unary even for the empty tuple. Other empty
+			// argument lists still denote ordinary nullary calls.
+			if((p.name=="δ"||p.name=="dirac")&&p.args.length!=1) p.args=[pattern("$tuple",p.args)];
 		}
 		if(p.name=="inv"||p.name=="nonzero"||p.name=="mask") p.name="$"~p.name;
 		if(p.name=="abs") p.name="$abs";
