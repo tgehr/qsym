@@ -31,10 +31,17 @@ struct GeometricOrbit{
 		if(stride.one) return offset;
 		return (origin.zero?offset:"("~offset~")")~"/"~stride.toString;
 	}
-	private string weight(Rational q,string exponent) const{
+	private string weight(Rational q,string exponent,bool single=false) const{
 		auto base="("~ratio.toString~")";
 		if(q==ratio) return base~"^("~exponent~"+1)";
-		return (q.one?"":q.toString~"·")~base~"^"~exponent;
+		return (q.one?"":q.toString~"·")~base~"^"~(single||stride.one&&origin.zero?exponent:"("~exponent~")");
+	}
+	string pmf(string axis,bool normalize=false) const{
+		auto i=index(axis);
+		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~"["~axis~"="~origin.toString~"]";
+		auto domain=i~"∈ℕ"~(count?"∧"~i~"<"~to!string(count):"");
+		auto q=normalize?initial/mass:initial;
+		return "["~domain~"]·"~weight(q,i);
 	}
 	string measure(string axis,bool normalize=false,string[] parameters=null) const{
 		import std.algorithm : canFind;
@@ -44,7 +51,7 @@ struct GeometricOrbit{
 		auto point=(origin.zero?"":origin.toString~"+")~(stride.one?"":stride.toString~"·")~i;
 		auto guard=count?"["~i~"<"~to!string(count)~"]·":"";
 		auto q=normalize?initial/mass:initial;
-		return "∑("~i~":ℕ). "~guard~weight(q,i)~"·δ("~point~")["~axis~"]";
+		return "∑("~i~":ℕ). "~guard~weight(q,i,true)~"·δ("~point~")["~axis~"]";
 	}
 	string cdf(string axis,bool normalize=false) const{
 		auto guard="["~origin.toString~"≤"~axis~"]";
