@@ -80,20 +80,6 @@ private struct Decision{
 	uint dimensions;
 	uint remaining=256;
 	alias Regions=Region[];
-	bool total(uint id){
-		auto n=r.node(id);
-		if(n.op==BoundOp.scalar&&r.a.view(r.a.at(n.data)).op==Op.boolLit) return true;
-		Reader.Affine value;
-		return r.affine(id,dimensions,value);
-	}
-	bool certain(uint id,uint depth=0){
-		if(depth>=16||!remaining) return false;
-		--remaining;
-		auto n=r.node(id);
-		if(n.op==BoundOp.defined) return total(n.a);
-		return n.op==BoundOp.primitive&&r.a.view(r.a.at(n.data)).op==Op.and_&&
-			certain(n.a,depth+1)&&certain(n.b,depth+1);
-	}
 	bool split(uint id,Regions input,out Regions yes,out Regions no,uint depth=0){
 		if(depth>=32||!remaining) return false;
 		--remaining;
@@ -123,7 +109,7 @@ private struct Decision{
 		if(op.op==Op.nonzero&&r.node(n.a).op==BoundOp.distributionMass){
 			auto d=r.node(r.node(n.a).a);
 			if(d.op==BoundOp.distributionZero) no=input;
-			else if(d.op==BoundOp.distributionDirac&&total(d.a)) yes=input;
+			else if(d.op==BoundOp.distributionDirac&&r.total(d.a,dimensions)) yes=input;
 			else return false;
 			return true;
 		}
@@ -157,7 +143,7 @@ private struct Decision{
 		switch(n.op){
 			case BoundOp.distributionZero: return true;
 			case BoundOp.guard:
-				if(!certain(n.a)) return false;
+				if(!r.certain(n.a,dimensions)) return false;
 				return visit(n.b,input,results,depth+1);
 			case BoundOp.conditional:
 				Regions yes,no;
@@ -181,7 +167,7 @@ private struct Decision{
 					return true;
 				}
 				bool tagged=value.op==BoundOp.distributionDirac;
-				if(total(tagged?value.a:n.a)){
+				if(r.total(tagged?value.a:n.a,dimensions)){
 					results~=Part(b.at(n.a),input);
 					return true;
 				}
