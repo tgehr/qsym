@@ -16,9 +16,14 @@ struct WeightedAtom{
 /// never a rewrite of a distribution embedded in a larger term. A partial
 /// test can distinguish zero weight at an atom from absence of the atom.
 bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
+	return collect(arena,b,root,support,false);
+}
+
+private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support,bool observe){
 	// A DAG can describe exponentially many paths. Visit its nodes once,
 	// then pass the total incoming weight to each child in reverse postorder.
-	Table!(uint,uint) indices;
+	Table!(uint,uint) indices,projections;
+	WeightedAtom[][] solved;
 	uint[] order,atoms;
 	enum maxNodes=65536, maxWords=512;
 	Table!(uint,bool) values;
@@ -56,6 +61,17 @@ bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] supp
 				if(c.op!=BoundOp.scalar||!b.literalNumber(arena.at(c.data),v)) return false;
 				if(v.words>maxWords||!read(n.b,depth+1)) return false;
 				break;
+			case BoundOp.distributionBind,BoundOp.distributionIntegral,BoundOp.distributionSum:{
+				// An exact coefficient on a closed leaf can be combined with
+				// the weights of all its incoming paths. Solve a shared leaf once.
+				if(!observe||solved.length>=64) return false;
+				WeightedAtom[] points;
+				if(!constantOutcome(arena,b,b.at(id),points)&&!finiteCodomain(arena,b,b.at(id),points)) return false;
+				projections.set(id,cast(uint)solved.length);
+				solved~=points;
+				atoms~=id;
+				break;
+			}
 			default:return false;
 		}
 		indices.set(id,cast(uint)order.length);
@@ -82,10 +98,35 @@ bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] supp
 			send(n.b,w*v.re);
 		}
 	}
+	if(!solved.length){
+		foreach(id;atoms){
+			auto weight=incoming[indices.get(id,uint.max)];
+			if(!weight.zero) support~=WeightedAtom(b.at(id),weight);
+		}
+		return true;
+	}
+	Table!(uint,uint) emitted;
+	WeightedAtom[] points;
+	void emit(BoundTerm dirac,Rational weight){
+		if(weight.zero) return;
+		auto previous=emitted.get(dirac.id,uint.max);
+		if(previous!=uint.max) points[previous].weight=points[previous].weight+weight;
+		else{
+			emitted.set(dirac.id,cast(uint)points.length);
+			points~=WeightedAtom(dirac,weight);
+		}
+	}
 	foreach(id;atoms){
 		auto weight=incoming[indices.get(id,uint.max)];
-		if(!weight.zero) support~=WeightedAtom(b.at(id),weight);
+		auto i=projections.get(id,uint.max);
+		if(i==uint.max) emit(b.at(id),weight);
+		else foreach(atom;solved[i]){
+			if(atom.weight.words>maxWords) return false;
+			emit(atom.dirac,weight*atom.weight);
+		}
 	}
+	foreach(point;points) if(point.weight.words>maxWords) return false;
+	foreach(point;points) if(!point.weight.zero) support~=point;
 	return true;
 }
 
@@ -134,40 +175,106 @@ private bool finiteCodomain(Arena arena,Bindings b,BoundTerm root,out WeightedAt
 /// Its only possible atom is known. Ask the ordinary mass solver for the
 /// coefficient, including all guards and weights. Never assume unit mass.
 bool constantOutcome(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
-	auto current=b.node(root);
-	if(current.op!=BoundOp.distributionBind&&current.op!=BoundOp.distributionIntegral&&
-		current.op!=BoundOp.distributionSum) return false;
-	foreach(i;0..128){
-		auto id=current.op==BoundOp.distributionBind?current.b:current.a;
-		auto fn=b.node(b.at(id));
-		if(fn.op!=BoundOp.lambda) return false;
-		current=b.node(b.at(fn.a));
-		while(current.op==BoundOp.distributionScale) current=b.node(b.at(current.b));
-		if(current.op!=BoundOp.distributionBind&&current.op!=BoundOp.distributionIntegral&&
-			current.op!=BoundOp.distributionSum) break;
-	}
-	uint layers;
-	while(current.op==BoundOp.distributionDirac){
-		current=b.node(b.at(current.a));
-		++layers;
-	}
-	if(layers==0||current.op!=BoundOp.scalar) return false;
-	auto literal=arena.at(current.data);
-	Number value;
-	if(!b.literalNumber(literal,value)&&arena.view(literal).op!=Op.boolLit) return false;
 	auto ctx=b.empty();
+	if(b.context(root)!=ctx) return false;
+	auto op=b.node(root).op;
+	if(op!=BoundOp.distributionBind&&op!=BoundOp.distributionIntegral&&op!=BoundOp.distributionSum) return false;
+	BoundTerm candidate;
+	Table!(ulong,bool) seen;
+	uint budget=4096;
+
+	// Inspect possible outputs only. A branch emitting no value contributes
+	// no candidate, while δ(zeroD(A)) is a genuine distribution-valued point.
+	// A bind with the identity continuation flattens exactly one layer.
+	bool inspect(uint id,uint flatten,uint depth){
+		if(depth>=128||!budget) return false;
+		auto key=(cast(ulong)id<<32)|flatten;
+		if(seen.contains(key)) return true;
+		seen.set(key,true);
+		--budget;
+		auto n=b.node(b.at(id));
+		switch(n.op){
+			case BoundOp.distributionZero:return true;
+			case BoundOp.distributionScale,BoundOp.distributionWeight:return inspect(n.b,flatten,depth+1);
+			case BoundOp.distributionAdd:return inspect(n.a,flatten,depth+1)&&inspect(n.b,flatten,depth+1);
+			case BoundOp.conditional:return inspect(n.b,flatten,depth+1)&&inspect(n.c,flatten,depth+1);
+			case BoundOp.distributionBind,BoundOp.distributionIntegral,BoundOp.distributionSum:{
+				auto fn=b.node(b.at(n.op==BoundOp.distributionBind?n.b:n.a));
+				if(fn.op!=BoundOp.lambda) return false;
+				auto body=b.node(b.at(fn.a));
+				if(n.op==BoundOp.distributionBind&&body.op==BoundOp.variable&&body.data==0)
+					return inspect(n.a,flatten+1,depth+1);
+				return inspect(fn.a,flatten,depth+1);
+			}
+			case BoundOp.distributionDirac:
+				if(flatten) return inspect(n.a,flatten-1,depth+1);
+				break;
+			default:return false;
+		}
+
+		uint layers;
+		auto ty=b.type(root);
+		while(n.op==BoundOp.distributionDirac){
+			if(++layers>=128) return false;
+			auto view=b.typePool.view(ty);
+			if(view.kind!=TypeKind.distribution) return false;
+			ty=view.fields[0];
+			n=b.node(b.at(n.a));
+		}
+		BoundTerm d;
+		if(n.op==BoundOp.scalar){
+			auto literal=arena.at(n.data);
+			Number value;
+			if(!b.literalNumber(literal,value)&&arena.view(literal).op!=Op.boolLit) return false;
+			d=b.scalar(ctx,literal);
+		}else if(n.op==BoundOp.distributionZero){
+			auto view=b.typePool.view(ty);
+			if(view.kind!=TypeKind.distribution) return false;
+			d=b.distribution(ctx,BoundOp.distributionZero,[],view.fields[0]);
+		}else if(n.op==BoundOp.unit) d=b.tuple(ctx,[]);
+		else return false;
+		foreach(i;0..layers) d=b.distribution(ctx,BoundOp.distributionDirac,[d]);
+		if(candidate!=BoundTerm.init&&candidate!=d) return false;
+		candidate=d;
+		return true;
+	}
+	if(!inspect(root.id,0,0)) return false;
 	Rational w;
 	if(!exactMass(arena,b,root,w)) return false;
 	if(!w.zero){
-		auto d=b.scalar(ctx,literal);
-		foreach(i;0..layers) d=b.distribution(ctx,BoundOp.distributionDirac,[d]);
-		support=[WeightedAtom(d,w)];
+		if(candidate==BoundTerm.init) return false;
+		support=[WeightedAtom(candidate,w)];
 	}
 	return true;
 }
 
 /// Resolve a closed terminal observation only when every weight is exact.
 bool observedSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
-	return finiteSupport(arena,b,root,support)||constantOutcome(arena,b,root,support)||
-		finiteCodomain(arena,b,root,support);
+	return collect(arena,b,root,support,true);
+}
+
+unittest{
+	import qsym.functional:FunctionSyntax;
+	import qsym.ir:Session;
+	auto session=Session.open(),a=session.arena;
+	FunctionSyntax syntax;
+	enum base="weightD(λ(x:ℝ).[0≤x∧x≤2],lebesgueD())";
+	enum error="bindD("~base~",λ(x:ℝ).δ(zeroD(ℝ)))";
+	auto mixture=syntax.run(a,"addD(scaleD(1/2,"~error~"),scaleD(1/4,δ(δ((3:ℝ)))))");
+	WeightedAtom[] atoms;
+	auto b=mixture.bindings,t=mixture.reduction.output;
+	assert(!finiteSupport(a,b,t,atoms));
+	assert(observedSupport(a,b,t,atoms)&&atoms.length==2);
+	assert(atoms[0].weight.one&&atoms[1].weight==Rational(1)/Rational(4));
+	assert(b.node(b.at(b.node(atoms[0].dirac).a)).op==BoundOp.distributionZero);
+
+	auto flattened=syntax.run(a,"bindD("~error~",λ(d:Distribution(ℝ)).d)");
+	assert(observedSupport(a,flattened.bindings,flattened.reduction.output,atoms)&&!atoms.length);
+	foreach(source;[
+		"bindD("~base~",λ(x:ℝ).if x<1 then δ((1:ℝ)) else δ((2:ℝ)))",
+		"bindD(weightD(λ(x:ℝ).1/0,lebesgueD()),λ(x:ℝ).δ((1:ℝ)))",
+		"bindD("~base~",λ(x:ℝ).δ(x))"]){
+		auto unresolved=syntax.run(a,source);
+		assert(!observedSupport(a,unresolved.bindings,unresolved.reduction.output,atoms));
+	}
 }
