@@ -438,7 +438,15 @@ private void checkOutcomes(){
 	enum geometric="sumD(λ(k:ℕ).scaleD((1/2:ℝ)^(k+1),δ(3)))";
 	check(geometric,"δ(3)");
 	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(3)))","2·δ(3)");
-	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(k)))",null);
+	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(k)))","Λ(x:ℕ). [x∈ℕ]·(1/2)^x");
+	enum shifted="μ(d:Distribution(ℕ)).addD(scaleD(2/3,bindD(d,λ(n:ℕ).δ(n+2))),scaleD(1/3,δ(4)))";
+	check(shifted,"Λ(x:ℕ). [(x-4)/2∈ℕ]·1/3·(2/3)^((x-4)/2)");
+	check("sumD(λ(k:ℕ).scaleD((2:ℝ)^k,δ(k)))",null);
+	check("sumD(λ(k:ℕ).scaleD((-1/2:ℝ)^k,δ(k)))",null);
+	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(k*k)))",null);
+	check("μ(d:Distribution(ℕ)).addD(scaleD(1/3,δ(4)),scaleD(2,bindD(d,λ(n:ℕ).δ(n+2))))",null);
+	s.integration=IntegrationLevel.none;
+	check(shifted,null);
 }
 int main(string[] args){
 	checkIntegration();
