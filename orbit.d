@@ -315,11 +315,18 @@ package struct Reader{
 			if(op.op==Op.mul) return collect(n.a,inverse,depth+1)&&collect(n.b,inverse,depth+1);
 			if(op.op==Op.inv) return collect(n.a,!inverse,depth+1);
 			if(op.op!=Op.builtin) return false;
-			if(op.value==Builtin.powRN&&!powerSeen&&!inverse&&local(n.b)&&natural(n.b)){
-				powerSeen=true;
-				return constant(n.a,law.ratio)&&law.ratio>=Rational(0);
-			}
 			Rational shift,slope;
+			if(op.value==Builtin.powRN&&!powerSeen&&!inverse&&natural(n.b)){
+				// q^(m*n+c) = q^c · (q^m)^n, including the compact
+				// weight q^(n+1) printed for a fair waiting time.
+				if(!constant(n.a,c)||c<Rational(0)||!linear(n.b,shift,slope)||
+					!shift.small||shift.integer<0||shift.integer>128/c.words||
+					!slope.small||slope.integer<1||slope.integer>128/c.words) return false;
+				powerSeen=true;
+				law.initial=law.initial*power(c,shift.integer);
+				law.ratio=power(c,slope.integer);
+				return law.initial.words<=128&&law.ratio.words<=128;
+			}
 			if(op.value!=Builtin.gammaR||!linear(n.a,shift,slope)||!slope.one||!shift.small||
 				shift.integer<1||shift.integer>64) return false;
 			if(inverse){
@@ -483,4 +490,25 @@ package struct Reader{
 		}
 		return false;
 	}
+}
+
+unittest{
+	import qsym.functional : FunctionSyntax;
+	import qsym.ir : Session;
+	auto session=Session.open(),a=session.arena;
+	FunctionSyntax syntax;
+	LatticeLaw law;
+	bool read(string body){
+		auto source="sumD(λ(i:ℕ).scaleD((1/2:ℝ)^(i+1),sumD(λ(j:ℕ).scaleD((1/3:ℝ)*(2/3:ℝ)^j,δ("~body~")))))";
+		auto r=syntax.run(a,source);
+		return latticeLaw(a,r.bindings,r.reduction.output,law);
+	}
+	assert(read("i+j"));
+	assert(law.mass.one&&law.moment==Rational(3));
+	assert(law.pmf("r")=="[r∈ℕ]·((2/3)^(r+1)-(1/2)^(r+1))");
+	assert(!read("i+2*j"));
+	assert(!read("i*j"));
+	auto stride=syntax.run(a,"sumD(λ(i:ℕ).scaleD((1/2:ℝ)^(2*i+1),δ(i)))");
+	assert(latticeLaw(a,stride.bindings,stride.reduction.output,law));
+	assert(law.mass==Rational(2)/Rational(3)&&law.moment==Rational(2)/Rational(9));
 }
