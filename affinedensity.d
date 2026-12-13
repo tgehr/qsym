@@ -23,21 +23,6 @@ bool affineDensity(Arena a, Bindings b, BoundTerm root, bool tagged, Term axis,
 	if(weight.op!=BoundOp.lambda) return false;
 
 	uint budget=512;
-	Term scalar(uint id, Term x, uint depth=0){
-		if(depth>=40||!budget) return Term.init;
-		--budget;
-		auto n=reader.node(id);
-		if(n.op==BoundOp.scalar) return a.at(n.data);
-		if(n.op==BoundOp.variable&&n.data==0) return x;
-		if(n.op!=BoundOp.primitive) return Term.init;
-		Term[] args;
-		foreach(child;[n.a,n.b]) if(child!=uint.max){
-			auto v=scalar(child,x,depth+1);
-			if(v==Term.init) return Term.init;
-			args~=v;
-		}
-		return a.viewRebuild(a.at(n.data),args,true);
-	}
 	// Integrating a failed assertion or a rejection contributes no
 	// successful points. The caller observes the error mass separately.
 	bool empty(uint id,uint depth=0){
@@ -75,7 +60,7 @@ bool affineDensity(Arena a, Bindings b, BoundTerm root, bool tagged, Term axis,
 				auto x=a.div(a.sub(axis,a.real_(offset)),a.real_(slope));
 				auto w=a.real_((slope<Rational(0)?-slope:slope).inverse);
 				foreach_reverse(f;path){
-					auto v=scalar(f.id,x);
+					auto v=scalar(a,reader,budget,f.id,[x]);
 					if(v==Term.init) return false;
 					w=f.test?a.mask(f.negate?a.not_(v):v,w):a.mul(v,w);
 				}
@@ -85,4 +70,159 @@ bool affineDensity(Arena a, Bindings b, BoundTerm root, bool tagged, Term axis,
 		}
 	}
 	return visit(continuation.a,[Factor(weight.a)])&&density!=Term.init;
+}
+
+private Term scalar(Arena a,ref Reader reader,ref uint budget,uint id,Term[] coords,uint depth=0){
+	if(depth>=40||!budget) return Term.init;
+	--budget;
+	auto n=reader.node(id);
+	if(n.op==BoundOp.scalar) return a.at(n.data);
+	if(n.op==BoundOp.variable&&n.data<coords.length) return coords[$-1-n.data];
+	if(n.op!=BoundOp.primitive) return Term.init;
+	Term[] args;
+	foreach(child;[n.a,n.b]) if(child!=uint.max){
+		auto v=scalar(a,reader,budget,child,coords,depth+1);
+		if(v==Term.init) return Term.init;
+		args~=v;
+	}
+	return a.viewRebuild(a.at(n.data),args,true);
+}
+
+/// Solve y=Mx+c while accumulating |det M|. The row operations are
+/// rational. Bounds cover both matrix growth and the printed expression.
+private bool invert(Arena a,Reader.Affine[] rows,Term[] axes,out Term[] x,out Rational jacobian){
+	import std.algorithm : swap;
+	auto n=rows.length;
+	auto rhs=new Term[n];
+	jacobian=Rational(1);
+	foreach(i,row;rows) rhs[i]=a.sub(axes[i],a.real_(row.offset));
+	foreach(i;0..n){
+		auto pivot=i;
+		while(pivot<n&&rows[pivot].slope[i].zero) ++pivot;
+		if(pivot==n) return false;
+		if(pivot!=i){
+			swap(rows[i],rows[pivot]);
+			swap(rhs[i],rhs[pivot]);
+		}
+		auto v=rows[i].slope[i];
+		jacobian=jacobian*(v<Rational(0)?-v:v);
+		if(jacobian.words>128) return false;
+		foreach(k;i+1..n) rows[i].slope[k]=rows[i].slope[k]/v;
+		rhs[i]=a.div(rhs[i],a.real_(v));
+		foreach(j;0..n) if(i!=j){
+			auto q=rows[j].slope[i];
+			if(q.zero) continue;
+			foreach(k;i+1..n){
+				rows[j].slope[k]=rows[j].slope[k]-q*rows[i].slope[k];
+				if(rows[j].slope[k].words>128) return false;
+			}
+			rhs[j]=a.sub(rhs[j],a.mul(a.real_(q),rhs[i]));
+		}
+	}
+	x=rhs;
+	return true;
+}
+
+/// Select a full-rank set of output coordinates. Additional coordinates
+/// are Dirac measures on their graph. A later density can depend on an
+/// earlier draw. Each sees only its own prefix of x.
+bool jointAffineDensity(Arena a,Bindings b,BoundTerm root,bool tagged,Term[] axes,
+		out Term density,out Term[] graph){
+	if(b is null||b.context(root)!=b.empty()||axes.length<2||axes.length>5) return false;
+	foreach(axis;axes) if(a.sort(axis)!=Sort.real_) return false;
+	auto reader=Reader(a,b);
+	auto m=cast(uint)axes.length;
+	uint[] weights;
+	auto t=root;
+	foreach(step;0..20){
+		auto node=b.node(t);
+		if(node.op!=BoundOp.distributionBind) break;
+		auto fn=reader.node(node.b);
+		if(fn.op!=BoundOp.lambda) return false;
+		if(reader.node(fn.a).op==BoundOp.distributionDirac&&reader.local(reader.node(fn.a).a)){
+			// A return of the entire sample can neither permute fields
+			// nor flatten a distribution-valued point.
+			t=b.at(node.a);
+			continue;
+		}
+		auto d=reader.node(node.a);
+		if(d.op==BoundOp.distributionWeight&&reader.node(d.b).op==BoundOp.distributionLebesgue){
+			if(weights.length>=m||reader.node(d.a).op!=BoundOp.lambda) return false;
+			weights~=reader.node(d.a).a;
+			t=b.at(fn.a);
+			continue;
+		}
+		// The translator can bind an arithmetic intermediate before
+		// constructing a tuple. Its definedness follows from the real
+		// coordinates and affine operations on them.
+		auto count=cast(uint)weights.length;
+		if(d.op==BoundOp.guard&&reader.certain(d.a,count)) d=reader.node(d.b);
+		Reader.Affine known;
+		if(d.op!=BoundOp.distributionDirac||!reader.affine(d.a,count,known)) return false;
+		auto ctx=b.context(t);
+		BoundTerm[] args=[b.at(d.a)];
+		foreach(i;0..count) args~=b.variable(ctx,i);
+		t=b.substitute(b.at(fn.a),ctx,args);
+	}
+	auto n=cast(uint)weights.length;
+	if(!n) return false;
+	uint[] likelihood;
+	while(b.node(t).op==BoundOp.distributionScale){
+		if(likelihood.length>=16) return false;
+		likelihood~=b.node(t).a;
+		t=b.at(b.node(t).b);
+	}
+	foreach(k;0..(tagged?2:1)){
+		if(b.node(t).op!=BoundOp.distributionDirac) return false;
+		t=b.at(b.node(t).a);
+	}
+	auto rows=new Reader.Affine[m];
+	foreach(i;0..m){
+		auto field=b.node(t);
+		if(field.op!=BoundOp.vectorCons&&field.op!=BoundOp.pair) return false;
+		if(!reader.affine(field.a,n,rows[i])) return false;
+		// The innermost variable has de Bruijn index zero.
+		import std.algorithm : reverse;
+		rows[i].slope[0..n].reverse;
+		t=b.at(field.b);
+	}
+	if(b.node(t).op!=BoundOp.vectorNil&&b.node(t).op!=BoundOp.unit) return false;
+	Term[] coords;
+	Rational det;
+	// At most ten minors for five outputs. Inverting a singular
+	// minor is harmless, but no density exists in these coordinates
+	// unless some minor spans all source directions.
+	uint free;
+	foreach(mask;1u..1u<<m){
+		import core.bitop : popcnt;
+		if(popcnt(mask)!=n) continue;
+		Reader.Affine[] chosen;
+		Term[] values;
+		foreach(i;0..m) if(mask&(1u<<i)){
+			chosen~=rows[i];
+			values~=axes[i];
+		}
+		if(invert(a,chosen,values,coords,det)){ free=mask; break; }
+	}
+	if(!free) return false;
+	graph=new Term[m];
+	foreach(i;0..m) if(!(free&(1u<<i))){
+		auto y=a.real_(rows[i].offset);
+		foreach(j,x;coords) if(!rows[i].slope[j].zero)
+			y=a.add(y,a.mul(a.real_(rows[i].slope[j]),x));
+		graph[i]=y;
+	}
+	density=a.real_(det.inverse);
+	uint budget=512;
+	foreach(i,id;weights){
+		auto w=scalar(a,reader,budget,id,coords[0..i+1]);
+		if(w==Term.init) return false;
+		density=a.mul(density,w);
+	}
+	foreach(id;likelihood){
+		auto w=scalar(a,reader,budget,id,coords);
+		if(w==Term.init) return false;
+		density=a.mul(density,w);
+	}
+	return true;
 }
