@@ -19,7 +19,15 @@ bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] supp
 	return collect(arena,b,root,support,false);
 }
 
-private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support,bool observe){
+/// As finiteSupport, with function literals accepted as values. A lambda
+/// is a value even if applying it outside its domain would be undefined.
+/// Keep the original functions and their distinct identities. Clients
+/// inspecting a lookup must still establish that each application is defined.
+bool functionSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
+	return collect(arena,b,root,support,false,true);
+}
+
+private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support,bool observe,bool functions=false){
 	// A DAG can describe exponentially many paths. Visit its nodes once,
 	// then pass the total incoming weight to each child in reverse postorder.
 	Table!(uint,uint) indices,projections;
@@ -37,6 +45,7 @@ private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 				auto t=arena.at(n.data); Number v;
 				return b.literalNumber(t,v)||arena.view(t).op==Op.boolLit;
 			case BoundOp.unit,BoundOp.vectorNil,BoundOp.distributionZero:return true;
+			case BoundOp.lambda:return functions;
 			case BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.pair,BoundOp.vectorCons:
 				return concrete(n.a,depth+1)&&concrete(n.b,depth+1);
 			case BoundOp.distributionDirac:return concrete(n.a,depth+1);
@@ -268,6 +277,14 @@ unittest{
 	assert(observedSupport(a,b,t,atoms)&&atoms.length==2);
 	assert(atoms[0].weight.one&&atoms[1].weight==Rational(1)/Rational(4));
 	assert(b.node(b.at(b.node(atoms[0].dirac).a)).op==BoundOp.distributionZero);
+
+	auto lookup=syntax.run(a,"δ(((2:ℕ),λ(i:ℕ).if i<2 then i else undefined(ℕ)))");
+	assert(!finiteSupport(a,lookup.bindings,lookup.reduction.output,atoms));
+	assert(!observedSupport(a,lookup.bindings,lookup.reduction.output,atoms));
+	assert(functionSupport(a,lookup.bindings,lookup.reduction.output,atoms));
+	assert(atoms.length==1&&atoms[0].weight.one&&atoms[0].dirac==lookup.reduction.output);
+	auto missing=syntax.run(a,"δ(((2:ℕ),undefined(ℕ→ℕ)))");
+	assert(!functionSupport(a,missing.bindings,missing.reduction.output,atoms));
 
 	auto flattened=syntax.run(a,"bindD("~error~",λ(d:Distribution(ℝ)).d)");
 	assert(observedSupport(a,flattened.bindings,flattened.reduction.output,atoms)&&!atoms.length);
