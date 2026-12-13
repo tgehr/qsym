@@ -6,21 +6,26 @@ import qsym.types : TypeKind;
 import std.conv : to;
 @safe:
 
-/// A final measure giving weight initial * ratio^n to origin + stride*n.
+/// The coefficients of a generating function on origin + stride*n.
+/// Geometric and Pascal weights use initial/(1-ratio*z)^shape.
+/// Poisson weights use initial*exp(ratio*(z-1)).
 /// A nonempty finite interval has count > 0. Zero denotes the full ray.
 /// This is a terminal observer. Replacing an intensional distribution
 /// inside a partial test could change which zero-weight points it visits.
-struct GeometricOrbit{
+struct LatticeLaw{
 	Rational origin, stride, initial, ratio;
 	long count;
+	uint shape=1;
+	bool poisson;
 
 	Rational mass() const{
-		auto weight=initial/(Rational(1)-ratio);
+		if(poisson) return initial;
+		auto weight=initial/power(Rational(1)-ratio,shape);
 		return count?weight*(Rational(1)-power(ratio,count)):weight;
 	}
 	Rational moment() const{
 		auto one=Rational(1);
-		auto mean=origin+stride*ratio/(one-ratio);
+		auto mean=origin+stride*(poisson?ratio:Rational(shape)*ratio/(one-ratio));
 		// Remove the missing upper tail, which is another shifted ray.
 		auto result=mass*mean;
 		if(count) result=result-stride*Rational(count)*initial*power(ratio,count)/(one-ratio);
@@ -33,8 +38,19 @@ struct GeometricOrbit{
 	}
 	private string weight(Rational q,string exponent,bool single=false) const{
 		auto base="("~ratio.toString~")";
-		if(q==ratio) return base~"^("~exponent~"+1)";
-		return (q.one?"":q.toString~"·")~base~"^"~(single||stride.one&&origin.zero?exponent:"("~exponent~")");
+		auto prefix=q.one?"":q.toString~"·";
+		bool simple=single||stride.one&&origin.zero;
+		auto n=simple?exponent:"("~exponent~")";
+		if(poisson){
+			if(ratio.integral) base=ratio.toString;
+			return prefix~"exp(-"~ratio.toString~")"~(ratio.one?"":"·"~base~"^"~n)~"/"~n~"!";
+		}
+		if(shape>1){
+			auto k=to!string(shape-1);
+			prefix~=shape==2?"("~exponent~"+1)·":"binom("~exponent~"+"~k~","~k~")·";
+		}
+		if(shape==1&&q==ratio) return base~"^("~exponent~"+1)";
+		return prefix~base~"^"~n;
 	}
 	string pmf(string axis,bool normalize=false) const{
 		auto i=index(axis);
@@ -57,6 +73,11 @@ struct GeometricOrbit{
 		auto guard="["~origin.toString~"≤"~axis~"]";
 		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~guard;
 		auto k="⌊"~index(axis)~"⌋+1";
+		if(poisson||shape>1){
+			auto p=poisson?"gammaQ("~k~","~ratio.toString~")":
+				"betaI("~(Rational(1)-ratio).toString~","~to!string(shape)~","~k~")";
+			return "if "~axis~"<"~origin.toString~" then 0 else "~(normalize||mass.one?"":mass.toString~"·")~p;
+		}
 		if(count) k="min("~k~","~to!string(count)~")";
 		auto total=initial/(Rational(1)-ratio);
 		if(normalize) total=total/mass;
@@ -75,14 +96,15 @@ private Rational power(Rational q,long n){
 
 /// The same progression arises from a shift of a recursively returned
 /// point, a tail call advancing the input, or an explicit countable sum.
-bool geometricOrbit(Arena a,Bindings b,BoundTerm root,out GeometricOrbit law,uint wrappers=0){
+bool latticeLaw(Arena a,Bindings b,BoundTerm root,out LatticeLaw law,uint wrappers=0){
 	if(b is null) return false;
 	Reader r=Reader(a,b);
 	if(!r.read(root.id,law,wrappers,0)) return false;
 	return law.stride.integral&&law.stride>Rational(0)&&law.origin.integral&&
-		law.initial>Rational(0)&&law.ratio>=Rational(0)&&law.ratio<Rational(1)&&
+		law.initial>Rational(0)&&law.ratio>=Rational(0)&&(law.poisson||law.ratio<Rational(1))&&
 		law.ratio.words<=128&&law.initial.words<=128&&
-		(!law.count||law.count<=4096/law.ratio.words);
+		law.shape<=4096/law.ratio.words&&
+		(!law.count||!law.poisson&&law.shape==1&&law.count<=4096/law.ratio.words);
 }
 
 private struct Reader{
@@ -103,33 +125,57 @@ private struct Reader{
 	bool natural(uint id){
 		return b.typePool.view(b.type(b.at(id))).kind==TypeKind.natural;
 	}
-	bool linear(uint id,out Rational offset,out Rational scale,uint depth=0){
+	struct Affine{
+		Rational offset;
+		Rational[8] slope;
+		bool fixed() const{
+			foreach(v;slope) if(!v.zero) return false;
+			return true;
+		}
+	}
+	bool affine(uint id,uint dimensions,out Affine result,uint depth=0){
 		if(depth>=32||!budget) return false;
 		--budget;
-		if(constant(id,offset)) return true;
-		if(local(id)){ scale=Rational(1); return true; }
+		if(constant(id,result.offset)) return true;
 		auto n=node(id);
+		if(n.op==BoundOp.variable&&n.data<dimensions){
+			result.slope[n.data]=Rational(1);
+			return true;
+		}
 		if(n.op!=BoundOp.primitive) return false;
 		auto op=a.view(a.at(n.data));
 		auto code=op.op==Op.builtin?cast(Builtin)op.value:Builtin.invalid;
-		if(code>=Builtin.castNZ&&code<=Builtin.castQR) return linear(n.a,offset,scale,depth+1);
+		if(code>=Builtin.castNZ&&code<=Builtin.castQR) return affine(n.a,dimensions,result,depth+1);
 		bool add=op.op==Op.add||code==Builtin.addN||code==Builtin.addZ||code==Builtin.addQ;
 		bool mul=op.op==Op.mul||code==Builtin.mulN||code==Builtin.mulZ||code==Builtin.mulQ;
 		if(!add&&!mul) return false;
-		Rational x,y,s,t;
-		if(!linear(n.a,x,s,depth+1)||!linear(n.b,y,t,depth+1)) return false;
-		if(add){ offset=x+y; scale=s+t; }
-		else if(s.zero||t.zero){ offset=x*y; scale=x*t+y*s; }
-		else return false;
-		return offset.words<=128&&scale.words<=128;
+		Affine x,y;
+		if(!affine(n.a,dimensions,x,depth+1)||!affine(n.b,dimensions,y,depth+1)) return false;
+		if(mul&&!x.fixed&&!y.fixed) return false;
+		result.offset=add?x.offset+y.offset:x.offset*y.offset;
+		foreach(i;0..dimensions){
+			result.slope[i]=add?x.slope[i]+y.slope[i]:x.offset*y.slope[i]+y.offset*x.slope[i];
+			if(result.slope[i].words>128) return false;
+		}
+		return result.offset.words<=128;
 	}
-	bool point(uint id,uint wrappers,out Rational offset,out Rational scale){
+	bool linear(uint id,out Rational offset,out Rational scale){
+		Affine value;
+		if(!affine(id,1,value)) return false;
+		offset=value.offset; scale=value.slope[0];
+		return true;
+	}
+	bool point(uint id,uint wrappers,out Rational offset,out Rational scale,uint dimensions=1){
 		foreach(i;0..wrappers+1){
 			auto n=node(id);
 			if(n.op!=BoundOp.distributionDirac) return false;
 			id=n.a;
 		}
-		return linear(id,offset,scale);
+		Affine value;
+		if(!affine(id,dimensions,value)) return false;
+		offset=value.offset; scale=value.slope[0];
+		foreach(i;1..dimensions) if(value.slope[i]!=scale) return false;
+		return true;
 	}
 	bool factor(uint id,out Rational weight,out uint body){
 		auto n=node(id);
@@ -138,30 +184,97 @@ private struct Reader{
 		body=n.b;
 		return constant(n.a,weight);
 	}
-	bool series(uint id,out Rational p,out Rational q){
-		auto n=node(id);
-		p=Rational(1);
-		if(n.op!=BoundOp.primitive) return false;
-		if(a.view(a.at(n.data)).op==Op.mul){
-			if(constant(n.a,p)) n=node(n.b);
-			else if(constant(n.b,p)) n=node(n.a);
-			else return false;
+	// Factor the coefficient commutatively. The only nonconstant factors
+	// allowed are q^n, Γ(n+s) and 1/Γ(n+1). Verify the exponential
+	// normalizer separately, including the zero-rate case.
+	bool series(uint id,out LatticeLaw law){
+		Rational exponent;
+		bool factorial, powerSeen;
+		uint gamma;
+		law.initial=Rational(1);
+		bool collect(uint term,bool inverse,uint depth){
+			if(depth>=24||!budget) return false;
+			--budget;
+			auto n=node(term);
+			Rational c;
+			if(constant(term,c)){
+				if(c<=Rational(0)) return false;
+				law.initial=law.initial*(inverse?c.inverse:c);
+				return law.initial.words<=128;
+			}
+			if(n.op==BoundOp.scalar){
+				auto t=a.at(n.data), op=a.view(t); Number v;
+				if(op.op!=Op.builtin||op.value!=Builtin.expR||!b.literalNumber(a.viewChild(t,0),v)||
+					!v.im.zero||v.words>128) return false;
+				exponent=exponent+(inverse?-v.re:v.re);
+				return true;
+			}
+			if(n.op!=BoundOp.primitive) return false;
+			auto op=a.view(a.at(n.data));
+			if(op.op==Op.mul) return collect(n.a,inverse,depth+1)&&collect(n.b,inverse,depth+1);
+			if(op.op==Op.inv) return collect(n.a,!inverse,depth+1);
+			if(op.op!=Op.builtin) return false;
+			if(op.value==Builtin.powRN&&!powerSeen&&!inverse&&local(n.b)&&natural(n.b)){
+				powerSeen=true;
+				return constant(n.a,law.ratio)&&law.ratio>=Rational(0);
+			}
+			Rational shift,slope;
+			if(op.value!=Builtin.gammaR||!linear(n.a,shift,slope)||!slope.one||!shift.small||
+				shift.integer<1||shift.integer>64) return false;
+			if(inverse){
+				if(factorial||!shift.one) return false;
+				factorial=true;
+			}else{
+				if(gamma) return false;
+				gamma=cast(uint)shift.integer;
+			}
+			return true;
 		}
-		if(n.op!=BoundOp.primitive) return false;
-		auto op=a.view(a.at(n.data));
-		return op.op==Op.builtin&&op.value==Builtin.powRN&&local(n.b)&&natural(n.b)&&constant(n.a,q);
+		if(!collect(id,false,0)||!powerSeen) return false;
+		if(factorial&&!gamma){
+			law.poisson=true;
+			return exponent == -law.ratio;
+		}
+		if(gamma){
+			if(!factorial) return false;
+			law.shape=gamma;
+			foreach(k;1..gamma) law.initial=law.initial*Rational(k);
+		}
+		return exponent.zero&&law.ratio<Rational(1);
 	}
-	bool row(uint id,ref GeometricOrbit law,uint wrappers){
+	bool draw(uint id,out LatticeLaw component,out uint body){
 		auto n=node(id);
-		if(n.op!=BoundOp.distributionScale||!series(n.a,law.initial,law.ratio)) return false;
-		id=n.b;
+		if(n.op!=BoundOp.distributionScale||!series(n.a,component)) return false;
+		body=n.b;
+		return true;
+	}
+	bool row(uint id,ref LatticeLaw law,uint wrappers){
+		uint body;
+		if(!draw(id,law,body)) return false;
+		// Independent sums multiply the generating functions. Only merge
+		// after checking every exponent, and check the final affine map
+		// uses every independent coordinate with the very same slope.
+		uint dimensions=1;
+		auto n=node(body);
+		while(n.op==BoundOp.distributionSum){
+			if(dimensions>=8||node(n.a).op!=BoundOp.lambda) return false;
+			LatticeLaw term;
+			if(!draw(node(n.a).a,term,body)||term.poisson!=law.poisson) return false;
+			if(law.poisson) law.ratio=law.ratio+term.ratio;
+			else if(law.ratio==term.ratio) law.shape+=term.shape;
+			else return false;
+			law.initial=law.initial*term.initial;
+			n=node(body);
+			++dimensions;
+		}
+		id=body;
 		// A successful projection may flatten one layer of point masses.
 		n=node(id);
 		if(n.op==BoundOp.distributionBind&&node(n.b).op==BoundOp.lambda&&local(node(n.b).a)){
 			id=n.a; ++wrappers;
 		}
 		n=node(id);
-		if(n.op==BoundOp.conditional&&node(n.c).op==BoundOp.distributionZero){
+		if(dimensions==1&&n.op==BoundOp.conditional&&node(n.c).op==BoundOp.distributionZero){
 			auto test=node(n.a); Rational upper;
 			if(test.op!=BoundOp.primitive||!local(test.a)||!constant(test.b,upper)||!upper.small||
 				upper.integer<0||upper.integer>4096) return false;
@@ -171,9 +284,9 @@ private struct Reader{
 			if(law.count==0) return false;
 			id=n.b;
 		}
-		return point(id,wrappers,law.origin,law.stride);
+		return point(id,wrappers,law.origin,law.stride,dimensions);
 	}
-	bool read(uint id,out GeometricOrbit law,uint wrappers,uint depth){
+	bool read(uint id,out LatticeLaw law,uint wrappers,uint depth){
 		if(depth>24) return false;
 		auto root=node(id);
 		if(root.op==BoundOp.distributionScale){

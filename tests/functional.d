@@ -445,6 +445,14 @@ private void checkOutcomes(){
 	check("sumD(λ(k:ℕ).scaleD((-1/2:ℝ)^k,δ(k)))",null);
 	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(k*k)))",null);
 	check("μ(d:Distribution(ℕ)).addD(scaleD(1/3,δ(4)),scaleD(2,bindD(d,λ(n:ℕ).δ(n+2))))",null);
+	enum count="sumD(λ(i:ℕ).scaleD(exp(-2)*(2:ℝ)^i/tgamma(1+i),δ(i)))";
+	check(count,"Λ(x:ℕ). ∑(i:ℕ). exp(-2)·2^i/i!·δ(i)[x]");
+	check("sumD(λ(i:ℕ).scaleD(exp(-3)*(2:ℝ)^i/tgamma(1+i),δ(i)))",null);
+	check("sumD(λ(i:ℕ).scaleD(exp(-2)*(2:ℝ)^i/tgamma(2+i),δ(i)))",null);
+	enum two="sumD(λ(i:ℕ).scaleD((1/2:ℝ)^i,sumD(λ(j:ℕ).scaleD((1/2:ℝ)^j,δ(";
+	check(two~"i+j)))))","Λ(x:ℕ). ∑(i:ℕ). (i+1)·(1/2)^i·δ(i)[x]");
+	check(two~"i+2*j)))))",null);
+	check(two~"i*j)))))",null);
 	s.integration=IntegrationLevel.none;
 	check(shifted,null);
 }
