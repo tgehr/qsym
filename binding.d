@@ -26284,6 +26284,20 @@ final class Bindings{
 			proof=emit(BindingRule.congr,fn.id,next.id,inside);
 			return next;
 		}
+		// Compose two ordinary bind kernels under the first binder.  The
+		// real-valued bind passes to Lebesgue coordinates and is not covered
+		// by bindValue_assoc.
+		BoundTerm associateBinds(BoundTerm t){
+			auto outer=node(t),inner=nodes[outer.a];
+			auto realResult=pool.distribution(scalarType(Sort.real_));
+			if(inner.op!=BoundOp.distributionBind||nodes[inner.b].op!=BoundOp.lambda||
+				nodes[outer.b].op!=BoundOp.lambda||types[inner.type]==realResult||type(t)==realResult)
+				return BoundTerm.init;
+			auto body=at(nodes[inner.b].a),ks=context(body);
+			uint[] shift; foreach(i;0..contexts[outer.context].length) shift~=cast(uint)i+1;
+			auto values=inheritHint(at(inner.b),lambda(distribution(ks,BoundOp.distributionBind,[body,rename(at(outer.b),ks,shift)])));
+			return distribution(context(t),BoundOp.distributionBind,[at(inner.a),values]);
+		}
 		// A recursion whose results are finite combinations of point masses,
 		// with compositions whose sources read it through sums, scalings or
 		// compositions: the sums and scalings of the compositions of their
@@ -26296,7 +26310,6 @@ final class Bindings{
 			if(v.kind!=TypeKind.function_||pool.view(v.fields[1]).kind!=TypeKind.distribution) return BoundTerm.init;
 			auto lam=at(f.a);
 			if(!drawShaped(node(lam).a,1)&&(programBody(lam)||!pickRecursion(lam.id))) return BoundTerm.init;
-			bool realBind(uint kernel){ return pool.view(type(at(kernel))).fields[1]==pool.distribution(scalarType(Sort.real_)); }
 			// The rows at t with the recursion the variable at `index`, and the
 			// proof, uint.max where they are kept.
 			BoundTerm split(BoundTerm t,uint index,out uint p,uint depth_){
@@ -26339,13 +26352,10 @@ final class Bindings{
 							p=rest==uint.max?first:emit(BindingRule.trans,t.id,r.id,first,rest);
 							return r;
 						}
-						if(depends(at(q.a),index)&&source.op==BoundOp.distributionBind&&nodes[source.b].op==BoundOp.lambda&&!realBind(q.b)&&!realBind(source.b)){
-							auto ks=context(at(nodes[source.b].a));
-							uint[] shift; foreach(i;0..contexts[q.context].length) shift~=cast(uint)i+1;
-							auto values=inheritHint(at(source.b),lambda(distribution(ks,BoundOp.distributionBind,[at(nodes[source.b].a),rename(k,ks,shift)])));
-							auto next=distribution(ctx,BoundOp.distributionBind,[at(source.a),values]);
-							auto first=emit(BindingRule.distributionBindAssoc,t.id,next.id);
-							uint rest; auto r=split(next,index,rest,depth_+1);
+						auto associated=depends(at(q.a),index)?associateBinds(t):BoundTerm.init;
+						if(associated!=BoundTerm.init){
+							auto first=emit(BindingRule.distributionBindAssoc,t.id,associated.id);
+							uint rest; auto r=split(associated,index,rest,depth_+1);
 							p=rest==uint.max?first:emit(BindingRule.trans,t.id,r.id,first,rest);
 							return r;
 						}
@@ -28398,6 +28408,15 @@ final class Bindings{
 			if(next==BoundTerm.init&&current.op==BoundOp.distributionBind){
 				auto d=nodes[current.a],k=at(current.b);
 				if(d.op==BoundOp.distributionDirac){ next=apply(k,at(d.a)); rule=BindingRule.distributionBindDirac; }
+				// A continuation returning a Dirac success marker has a single
+				// row. Compose the next kernel with it so its tests can inspect
+				// that row, without duplicating branches or unfolding the draw.
+				else if(d.op==BoundOp.distributionBind&&nodes[d.b].op==BoundOp.lambda&&
+					nodes[nodes[d.b].a].op==BoundOp.distributionDirac&&
+					nodes[nodes[nodes[d.b].a].a].op==BoundOp.distributionDirac){
+					next=associateBinds(at(result.output));
+					if(next!=BoundTerm.init) rule=BindingRule.distributionBindAssoc;
+				}
 				else if(d.op==BoundOp.distributionAdd){
 					next=distribution(ctx,BoundOp.distributionAdd,[distribution(ctx,BoundOp.distributionBind,[at(d.a),k]),distribution(ctx,BoundOp.distributionBind,[at(d.b),k])]);
 					rule=BindingRule.distributionBindAdd;

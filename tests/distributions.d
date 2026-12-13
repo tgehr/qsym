@@ -124,6 +124,8 @@ private Case[] cases(){
 	Case("DeferredKernelMissing","defined(bindD(lebesgueD(),undefined(ℝ→Distribution(ℝ))))","𝔹","false"),
 	Case("GroupedJointAxes","Λ(z:ℝ).∫(u:ℝ).(∫(v:ℝ).((δ(2)[u]*δ(u)[v])*δ(v)[z]))","Distribution(ℝ)","δ((2:ℝ))"),
 	Case("UnwrapRealLebesgue","bindD(bindD(lebesgueD(),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k)","Distribution(ℝ)","Λ(x:ℝ). λ[x]"),
+	Case("RewrapSuccess","bindD(bindD(bindD(lebesgueD(),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).if massD(k)=0 then δ(zeroD(ℝ)) else bindD(k,λ(y:ℝ).δ(δ(y)))),λ(m:Distribution(ℝ)).m)","Distribution(ℝ)","Λ(x:ℝ). λ[x]"),
+	Case("RewrapCaptured","λ(t:ℝ).bindD(bindD(lebesgueD(),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).bindD(k,λ(y:ℝ).δ(δ(y+t))))","ℝ→Distribution(Distribution(ℝ))","λ(t:ℝ). Λ(x:Distribution(ℝ)). (∫(x1:ℝ). (δ(δ(t+x1))[x])·(λ[x1]))"),
 	Case("UnwrapRealSigned","bindD(bindD(weightD(λ(x:ℝ).x,lebesgueD()),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k)","Distribution(ℝ)","Λ(x:ℝ). (x)·λ[x]"),
 	Case("UnwrapRealPuncture","densityAtD(bindD(bindD((Λ(x:ℝ).[x≠0]*λ[x]),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k),0)","ℝ","0"),
 	Case("FilteredOutput","Λ(y:ℝ).if y<1/2 then [0≤y≤1]·λ[y] else 0","Distribution(ℝ)","Λ(x:ℝ). if x<1/2 then [0≤x∧x≤1]·λ[x] else 0"),
@@ -7372,6 +7374,8 @@ private void run(string directory){
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
 		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name=="RewrapSuccess"||c.name=="RewrapCaptured"||c.name=="UnwrapRealMissingScore")
+			enforce((certificate.indexOf("Distribution.bindValue_assoc ")>=0)==(c.name!="UnwrapRealMissingScore"),c.name);
 		if(c.name=="StrictPointReciprocal"||c.name=="StrictPointPair")
 			enforce(certificate.indexOf("Distribution.reduce_dirac_missing ")>=0,c.name~" missing payload certificate");
 		if(c.name=="AtomicIdentityWalk"||c.name=="AtomicIdentityNatural"){
