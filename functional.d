@@ -673,6 +673,16 @@ struct FunctionSyntax{
 				if(q.op==BoundOp.distributionScale||q.op==BoundOp.distributionWeight) return inverseSource(q.b);
 				return q.op==BoundOp.distributionRadiusImage||q.op==BoundOp.distributionInverseCover||q.op==BoundOp.distributionInversePart;
 			}
+			string coefficient(uint id,string[] names,uint level){
+				auto text=render(b.at(id),names,depth+level+1,scalarType(Sort.real_));
+				if(numericLiteral(text)) return text[0]=='-'?"("~text~")":text;
+				auto p=Parser(text).parseRawExpression();
+				// A product in coefficient position parses on the left. A
+				// nested scaling on the right is kept grouped by mixture.
+				if(p.name=="$mul"||p.name=="$pow"||p.name=="$ascribe"||p.name=="$iverson"||
+					p.name=="$apply"||p.called||!p.args.length) return text;
+				return "("~text~")";
+			}
 			string form(BoundTerm d,string axis,string[] names,uint level=0,bool group=false) @safe {
 				enforce(level<128,"distribution formatting depth exceeded"); auto q=b.node(d);
 				string value(uint id){ return render(b.at(id),names,depth+level+1); }
@@ -722,22 +732,18 @@ struct FunctionSyntax{
 							return "("~value(d.id)~")["~axis~"]";
 						goto case BoundOp.distributionGraphFibre;
 					case BoundOp.distributionGraphFibre:return graphForm(q,axis,names,level,group);
-					case BoundOp.distributionAdd:return grouped(nested(q.a)~"+"~nested(q.b));
+					case BoundOp.distributionAdd:
+						// Sums parse to the left. A sum on the right needs its
+						// parentheses to retain the original presentation.
+						return grouped(nested(q.a,b.node(b.at(q.a)).op!=BoundOp.distributionAdd)~"+"~nested(q.b));
 					case BoundOp.distributionScale:{
 						auto r=b.node(b.at(q.a));
 						if(r.op==BoundOp.scalar&&a.isNumber(a.at(r.data))&&a.number(a.at(r.data))==Number(-1)) return "-("~nested(q.b)~")";
-						if(b.node(b.at(q.b)).op==BoundOp.distributionDirac){
-							auto c=render(b.at(q.a),names,depth+level+1,scalarType(Sort.real_));
-							import std.algorithm.searching:endsWith;
-							bool inverse;
-							if(c.endsWith("⁻¹")){
-								// Numeric casts and neutral products can disappear in the printed coefficient.
-								auto printed=Parser(c).parseRawExpression();
-								inverse=printed.name=="$pow"&&printed.args[1].name=="#"&&printed.args[1].number==-1;
-							}
-							return (numericLiteral(c)||inverse?c:"("~c~")")~"·"~nested(q.b);
-						}
-						return "(scaleD("~value(q.a)~","~value(q.b)~"))["~axis~"]";
+						if(b.node(b.at(q.b)).op==BoundOp.distributionDirac)
+							return coefficient(q.a,names,level)~"·"~nested(q.b);
+						// (r·d)[x] is strict scaling. Writing r·d[x] here
+						// would weight d, which can differ for a missing r.
+						return "("~value(d.id)~")["~axis~"]";
 					}
 					case BoundOp.distributionWeight:{
 						auto f=b.node(b.at(q.a));
@@ -813,14 +819,12 @@ struct FunctionSyntax{
 					default:return "("~render(d,names,depth+level+1)~")["~axis~"]";
 				}
 			}
-			// A coefficient on a sum scales the whole first-class presentation.
-			// Multiplying the corresponding scoped form would instead weight it.
-			bool factoredMixture(uint id){
+			// A scalar times a Dirac form already reads as strict scaling.
+			// For other operands, print the product at the value level.
+			bool strictMixture(uint id){
 				auto q=b.node(b.at(id));
-				if(q.op==BoundOp.distributionAdd) return factoredMixture(q.a)||factoredMixture(q.b);
-				if(q.op!=BoundOp.distributionScale) return false;
-				auto operand=b.node(b.at(q.b)).op;
-				return operand==BoundOp.distributionAdd||operand==BoundOp.distributionScale;
+				if(q.op==BoundOp.distributionAdd) return strictMixture(q.a)||strictMixture(q.b);
+				return q.op==BoundOp.distributionScale&&b.node(b.at(q.b)).op!=BoundOp.distributionDirac;
 			}
 			string mixture(uint id,uint precedence,uint level){
 				auto term=b.at(id),q=b.node(term);
@@ -830,15 +834,13 @@ struct FunctionSyntax{
 					return precedence>1?"("~sum~")":sum;
 				}
 				if(q.op==BoundOp.distributionScale){
-					auto r=render(b.at(q.a),locals,depth+level+1,scalarType(Sort.real_));
-					auto coefficient=b.node(b.at(q.a));
-					bool atomic=numericLiteral(r)||coefficient.op==BoundOp.variable||coefficient.op==BoundOp.global||
-						(coefficient.op==BoundOp.scalar&&a.view(a.at(coefficient.data)).op==Op.variable);
-					auto product=(atomic?r:"("~r~")")~"·"~mixture(q.b,3,level+1);
+					auto product=coefficient(q.a,locals,level)~"·"~mixture(q.b,3,level+1);
 					return precedence>2?"("~product~")":product;
 				}
 				auto atom=render(term,locals,depth+level+1);
-				return q.op==BoundOp.distributionDirac||q.op==BoundOp.variable||q.op==BoundOp.global?atom:"("~atom~")";
+				return q.op==BoundOp.distributionDirac||q.op==BoundOp.variable||q.op==BoundOp.global||
+					(q.op==BoundOp.apply&&b.node(b.at(q.a)).op!=BoundOp.distributionMaskedGraph)||
+					q.op==BoundOp.guard||q.op==BoundOp.sequence||q.op==BoundOp.get?atom:"("~atom~")";
 			}
 			string projection(uint base,ulong index){
 				while(b.node(b.at(base)).op==BoundOp.rest){ base=b.node(b.at(base)).a; ++index; }
@@ -859,8 +861,7 @@ struct FunctionSyntax{
 					auto h=b.binderHint(t).name,name=fresh(locals,h.length?h:"d");
 					auto binder="μ("~name~":"~typeName(b.type(t),locals)~"). ",r=b.node(b.at(n.a));
 					if(r.op==BoundOp.scalar&&a.at(r.data)==a.real_(0)) return binder~child(n.b);
-					return binder~"addD("~child(n.b)~",scaleD("~
-						render(b.at(n.a),locals,depth+1,scalarType(Sort.real_))~","~name~"))";
+					return binder~mixture(n.b,1,0)~"+"~coefficient(n.a,locals,0)~"·"~name;
 				}
 				case BoundOp.distributionMaskedGraph:return "maskedGraphD("~child(n.a)~","~child(n.b)~")";
 				case BoundOp.distributionDirac:return "δ("~child(n.a)~")";
@@ -888,7 +889,7 @@ struct FunctionSyntax{
 					if(pool.view(b.type(t)).kind!=TypeKind.distribution) return "(if "~child(n.a)~" then "~child(n.b)~" else "~child(n.c)~")";
 					goto case BoundOp.distributionZero;
 				case BoundOp.distributionZero,BoundOp.distributionGraphFibre,BoundOp.distributionLebesgue,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionPushforwardOn,BoundOp.distributionBind:{
-					if((n.op==BoundOp.distributionScale||n.op==BoundOp.distributionAdd)&&factoredMixture(t.id))
+					if((n.op==BoundOp.distributionScale||n.op==BoundOp.distributionAdd)&&strictMixture(t.id))
 						return mixture(t.id,0,0);
 					auto axis=fresh(locals,t==result.reduction.output&&result.outputAxis.length?result.outputAxis:axisHint(t.id));
 					return "Λ("~axis~":"~typeName(pool.view(b.type(t)).fields[0],locals)~"). "~form(t,axis,locals);
