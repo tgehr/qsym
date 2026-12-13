@@ -349,6 +349,52 @@ package struct Reader{
 		body=n.b;
 		return true;
 	}
+	// Mass of a successful point is one on its domain. Only strip
+	// restrictions proved true for every bound summation index.
+	bool decide(uint id,uint dimensions,out bool value,uint depth=0){
+		if(depth>=12||!budget) return false;
+		--budget;
+		auto n=node(id);
+		if(n.op!=BoundOp.primitive) return false;
+		auto op=a.view(a.at(n.data)).op;
+		if(op==Op.not_){
+			if(!decide(n.a,dimensions,value,depth+1)) return false;
+			value=!value;
+			return true;
+		}
+		if(op!=Op.nonzero) return false;
+		uint term=n.a;
+		while(node(term).op==BoundOp.guard&&certain(node(term).a,dimensions))
+			term=node(term).b;
+		Rational x;
+		if(!constant(term,x)) return false;
+		value=!x.zero;
+		return true;
+	}
+	// Once a tuple of summation indices has been fixed, a deterministic
+	// bind can be evaluated at the known point. In particular a checked
+	// continuation may unpack a successful outcome and tag its result
+	// again. Beta-reduce the actual continuation, including its tests.
+	bool leaf(uint id,uint dimensions,out uint atom,uint depth=0){
+		if(depth>=16||!budget) return false;
+		--budget;
+		auto n=node(id);
+		if(n.op==BoundOp.guard&&certain(n.a,dimensions))
+			return leaf(n.b,dimensions,atom,depth+1);
+		bool selected;
+		if(n.op==BoundOp.conditional&&decide(n.a,dimensions,selected))
+			return leaf(selected?n.b:n.c,dimensions,atom,depth+1);
+		if(n.op==BoundOp.distributionDirac){
+			atom=id;
+			return true;
+		}
+		if(n.op!=BoundOp.distributionBind||node(n.b).op!=BoundOp.lambda) return false;
+		uint input;
+		if(!leaf(n.a,dimensions,input,depth+1)) return false;
+		auto image=b.beta(b.at(node(n.b).a),b.at(node(input).a));
+		auto result=b.normalize(image,512,true);
+		return !result.exhausted&&leaf(result.output.id,dimensions,atom,depth+1);
+	}
 	bool row(uint id,ref LatticeLaw law,uint wrappers){
 		uint body;
 		if(!draw(id,law,body)) return false;
@@ -365,16 +411,6 @@ package struct Reader{
 			++dimensions;
 		}
 		id=body;
-		// A successful projection may flatten one layer of point masses.
-		n=node(id);
-		if(n.op==BoundOp.distributionBind&&node(n.b).op==BoundOp.lambda&&local(node(n.b).a)){
-			id=n.a; ++wrappers;
-		}
-		n=node(id);
-		if(n.op==BoundOp.guard&&certain(n.a,dimensions)){
-			id=n.b;
-			n=node(id);
-		}
 		if(dimensions==1&&n.op==BoundOp.conditional&&node(n.c).op==BoundOp.distributionZero){
 			auto test=node(n.a); Rational upper;
 			if(test.op!=BoundOp.primitive||!local(test.a)||!constant(test.b,upper)||!upper.small||
@@ -385,11 +421,23 @@ package struct Reader{
 			if(law.count==0) return false;
 			id=n.b;
 		}
-		return point(id,wrappers,law.origin,law.stride,dimensions);
+		uint atom;
+		return leaf(id,dimensions,atom)&&point(atom,wrappers,law.origin,law.stride,dimensions);
 	}
 	bool read(uint id,out LatticeLaw law,uint wrappers,uint depth){
 		if(depth>24) return false;
 		auto root=node(id);
+		// An explicit rejection contributes zero. A Dirac containing
+		// the empty law is instead a tagged error and must survive.
+		if(root.op==BoundOp.distributionAdd){
+			foreach(swap;[false,true]){
+				Rational weight;
+				uint other;
+				if(factor(swap?root.a:root.b,weight,other)&&node(other).op==BoundOp.distributionZero)
+					return read(swap?root.b:root.a,law,wrappers,depth+1);
+			}
+			return false;
+		}
 		if(root.op==BoundOp.distributionScale){
 			Rational weight;
 			if(!constant(root.a,weight)||!read(root.b,law,wrappers,depth+1)) return false;
