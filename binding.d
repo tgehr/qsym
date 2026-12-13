@@ -49,7 +49,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -3072,6 +3072,17 @@ final class Bindings{
 		auto second=distribution(ctx,BoundOp.distributionScale,[scalar(ctx,arena.real_(r*a)),reflected]);
 		return observe(distribution(ctx,BoundOp.distributionAdd,[first,second]));
 	}
+	// Put the seed first for every transported retry. The swap is valid for
+	// the tracked chain of a fixed point, not an equality of raw addD trees.
+	private BoundTerm seedFirst(uint id){
+		auto row=nodes[id];
+		if(row.op!=BoundOp.distributionAdd||nodes[row.a].op!=BoundOp.distributionScale) return BoundTerm.init;
+		auto scaled=nodes[row.a], step=nodes[scaled.b];
+		if(step.op!=BoundOp.distributionBind||nodes[step.a].op!=BoundOp.variable||nodes[step.a].data!=0||
+			nodes[step.b].op!=BoundOp.lambda||depends(at(step.b),0)||depends(at(scaled.a),0)||depends(at(row.b),0))
+			return BoundTerm.init;
+		return distribution(context(at(id)),BoundOp.distributionAdd,[at(row.b),at(row.a)]);
+	}
 	private struct NatShift {
 		uint start, stride, ratio, mass=uint.max;
 		bool strideLeft,zeroStart,unitStride,parameterized;
@@ -3349,7 +3360,9 @@ final class Bindings{
 				ok=!depends(at(body.a),0)&&supported(body.b)&&(body.op==BoundOp.guard||supported(body.c));
 			else{
 				RetryParts parts; NatShift shift; InvolutiveLoop cycle;
-				ok=retrySource(id,parts)||naturalShift(id,shift)||involutiveLoop(id,cycle);
+				auto ordered=seedFirst(id);
+				auto row=ordered==BoundTerm.init?id:ordered.id;
+				ok=retrySource(id,parts)||naturalShift(row,shift)||involutiveLoop(row,cycle);
 			}
 			return visits[id]=ok;
 		}
@@ -27737,6 +27750,29 @@ final class Bindings{
 			bool written;
 			auto ctx=context(at(result.output));
 
+			// A kernel may reduce to a transported retry only after its
+			// arguments, branches and bind continuations have normalized.
+			// Let the same observers that handle a handwritten fixed point
+			// see this result, with the congruence proof as their prefix.
+			if(steps<budget&&current.op==BoundOp.distributionFixed&&nodes[current.a].op==BoundOp.lambda){
+				auto ordered=seedFirst(nodes[current.a].a);
+				if(ordered!=BoundTerm.init){
+					auto fn=inheritHint(at(current.a),lambda(ordered));
+					next=distribution(ctx,BoundOp.distributionFixed,[fn]);
+					rule=BindingRule.distributionTransportSwap;
+				}
+			}
+			if(steps<budget&&current.op==BoundOp.distributionMass&&result.output!=t.id){
+				auto normalized=at(result.output);
+				next=shiftMass(normalized,rule);
+				if(next==BoundTerm.init) next=involutionMass(normalized,rule);
+				if(next!=BoundTerm.init){
+					++steps;
+					auto proof=emit(rule,result.output,next.id);
+					chain~=RewriteFrame(t.id,result.output,result.proof,proof);
+					return Result(next.id,uint.max);
+				}
+			}
 			// Normalize the source kernel and its specialized observations first.
 			// The finite graph handles the remaining observations on concrete states.
 			if(current.op==BoundOp.distributionMass&&steps<budget){
@@ -40869,6 +40905,18 @@ final class Bindings{
 						if(d.op==BoundOp.distributionBind){ op="(fun f => "~op~value(d.a)~" f)"; argument=d.b; }
 						proof=".ofEq (fun ξ ρ => Binding.defined_unary_constructor "~op~" rfl (fun _ => rfl)"~value(argument)~")";
 					}
+					break;
+				}
+				case BindingRule.distributionTransportSwap:{
+					auto row=nodes[nodes[n.a].a],scaled=nodes[row.a],step=nodes[scaled.b];
+					auto ty=type(at(p.from));
+					auto env="(Binding.Env.cons (a := "~leanType(ty)~") (some Distribution.Presentation.zero) ρ)";
+					string closed(uint id){return " ("~name(id)~".eval ξ "~env~")";}
+					bool realOutput=pool.view(ty).fields[0]==scalarType(Sort.real_);
+					auto tr="(Distribution.Atomic.Transport."~(realOutput?"realBind":"bind")~
+						" ("~closed(step.b)~".getD (fun _ => none)))";
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic.Transport.fixed_swap "~tr~closed(row.b)~closed(scaled.a)~
+						" (fun _ => rfl) (fun _ => rfl))";
 					break;
 				}
 				case BindingRule.distributionFixedBranch:{

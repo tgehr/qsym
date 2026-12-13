@@ -25,6 +25,98 @@ theorem Transport.bind (k : α → Option (D α)) : Transport (fun d => bindValu
 theorem Transport.realBind (k : ℝ → Option (D ℝ)) : Transport (fun d => GraphFibre.realBindValue d (some k)) :=
   ⟨rfl, rfl, fun _ _ => GraphFibre.realBind_addValue _ _ _, fun _ _ => GraphFibre.realBind_scaleValue _ _ _⟩
 
+/- Reversing a sum is not definitional equality of presentations. Inside
+a transported fixed point it suffices to preserve the atomic model at
+*each* stage, including every visited point of weight zero. -/
+private inductive Rearranges : Option (D α) → Option (D α) → Prop where
+  | same (v) : Rearranges v v
+  | add {v w v' w'} : Rearranges v v' → Rearranges w w' →
+      Rearranges (addValue v w) (addValue w' v')
+  | scale (r : Option ℝ) {v w} : Rearranges v w → Rearranges (scaleValue r v) (scaleValue r w)
+
+private theorem Rearranges.symm {v w : Option (D α)} (h : Rearranges v w) : Rearranges w v := by
+  induction h with
+  | same => exact .same _
+  | add _ _ ih jh => exact .add jh ih
+  | scale _ _ ih => exact .scale _ ih
+
+private theorem Rearranges.map {v w : Option (D α)} (h : Rearranges v w)
+    {push : Option (D α) → Option (D α)} (tr : Transport push) : Rearranges (push v) (push w) := by
+  induction h with
+  | same => exact .same _
+  | add _ _ ih jh => rw [tr.add, tr.add]; exact .add ih jh
+  | scale r _ ih =>
+    cases r with
+    | none => exact .same _
+    | some r => rw [tr.scale, tr.scale]; exact .scale _ ih
+
+private theorem Rearranges.present {v w : Option (D α)} (h : Rearranges v w) :
+    ∀ {d : D α} {k : Weights α}, v = some d → Represents d k →
+      ∃ e, w = some e ∧ Represents e k ∧ visited e = visited d := by
+  induction h with
+  | same => exact fun eq model => ⟨_, eq, model, rfl⟩
+  | @add a b a' b' _ _ ih jh =>
+    intro d k eq model
+    cases a with
+    | none => cases eq
+    | some x =>
+      cases b with
+      | none => cases eq
+      | some y =>
+        change some (.add x y) = some d at eq
+        cases eq
+        cases model with
+        | add hx hy =>
+          obtain ⟨x', ex, hx', vx⟩ := ih rfl hx
+          obtain ⟨y', ey, hy', vy⟩ := jh rfl hy
+          refine ⟨.add y' x', by rw [ex, ey]; rfl, ?_, ?_⟩
+          · simpa only [add_comm] using hy'.add hx'
+          · rw [visited_add, visited_add, vx, vy, Set.union_comm]
+  | @scale r v w _ ih =>
+    intro d k eq model
+    cases r with
+    | none => cases eq
+    | some r =>
+      cases v with
+      | none => cases eq
+      | some x =>
+        change some (.scale r x) = some d at eq
+        cases eq
+        cases model with
+        | scale hr hx =>
+          obtain ⟨x', ex, hx', vx⟩ := ih rfl hx
+          exact ⟨.scale r x', by rw [ex]; rfl, hx'.scale hr, by rw [visited_scale, visited_scale, vx]⟩
+
+private theorem Rearranges.stage {v w : Option (D α)} (h : Rearranges v w) (m : Model α) :
+    (∃ d, v = some d ∧ Presents d m) → ∃ d, w = some d ∧ Presents d m := by
+  rintro ⟨d, hd, rep, vis⟩
+  obtain ⟨e, he, same, seen⟩ := h.present hd rep
+  exact ⟨e, he, same, seen.trans vis⟩
+
+theorem Transport.fixed_swap {push : Option (D α) → Option (D α)} (tr : Transport push)
+    (seed : Option (D α)) (r : Option ℝ) {f g : D α → Option (D α)}
+    (left : ∀ d, f d = addValue (scaleValue r (push (some d))) seed)
+    (right : ∀ d, g d = addValue seed (scaleValue r (push (some d)))) :
+    fixedValue (some f) = fixedValue (some g) := by
+  have hl (v : Option (D α)) : v.bind f = addValue (scaleValue r (push v)) seed := by
+    cases v with
+    | none => rw [tr.missing]; cases r <;> rfl
+    | some x => exact left x
+  have hr (v : Option (D α)) : v.bind g = addValue seed (scaleValue r (push v)) := by
+    cases v with
+    | none => rw [tr.missing]; cases seed <;> cases r <;> rfl
+    | some x => exact right x
+  have stages (n : ℕ) : Rearranges (iterateBody f n) (iterateBody g n) := by
+    induction n with
+    | zero => exact .same _
+    | succ n ih =>
+      rw [iterateBody, iterateBody, hl, hr]
+      exact .add (.scale r (ih.map tr)) (.same seed)
+  apply limitValue_congr_chains
+  intro s
+  exact and_congr Iff.rfl (forall_congr' fun n =>
+    ⟨(stages n).stage (s n), (stages n).symm.stage (s n)⟩)
+
 theorem Transport.reemit {push : Option (D α) → Option (D α)} (tr : Transport push)
     (point : ∀ a, push (some (.dirac a)) = some (.dirac a)) {d : D α} {k : Weights α}
     (hd : Represents d k) : push (some d) = some d := by
