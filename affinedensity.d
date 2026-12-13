@@ -156,9 +156,11 @@ bool jointAffineDensity(Arena a,Bindings b,BoundTerm root,bool tagged,Term[] axe
 		// constructing a tuple. Its definedness follows from the real
 		// coordinates and affine operations on them.
 		auto count=cast(uint)weights.length;
-		if(d.op==BoundOp.guard&&reader.certain(d.a,count)) d=reader.node(d.b);
+		uint atom;
+		if(!reader.leaf(node.a,count,atom)) return false;
+		d=reader.node(atom);
 		Reader.Affine known;
-		if(d.op!=BoundOp.distributionDirac||!reader.affine(d.a,count,known)) return false;
+		if(!reader.affine(d.a,count,known)) return false;
 		auto ctx=b.context(t);
 		BoundTerm[] args=[b.at(d.a)];
 		foreach(i;0..count) args~=b.variable(ctx,i);
@@ -225,4 +227,30 @@ bool jointAffineDensity(Arena a,Bindings b,BoundTerm root,bool tagged,Term[] axe
 		density=a.mul(density,w);
 	}
 	return true;
+}
+
+unittest{
+	import qsym.functional : FunctionSyntax;
+	import qsym.ir : Session;
+	auto session=Session.open(),a=session.arena;
+	FunctionSyntax syntax;
+	enum unit="weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD())";
+	auto x=a.variable(Sort.real_,0),y=a.variable(Sort.real_,1);
+	Term density;
+	Term[] graph;
+	bool project(string pair){
+		auto result=syntax.run(a,"bindD("~unit~",λ(x:ℝ).bindD("~unit~",λ(y:ℝ).δ("~pair~")))");
+		return jointAffineDensity(a,result.bindings,result.reduction.output,false,[x,y],density,graph);
+	}
+	assert(project("x+y,x-y"));
+	assert(graph==[Term.init,Term.init]);
+	assert(!project("x+y,2*(x+y)"));
+	assert(!project("x*y,y"));
+	auto line=syntax.run(a,"bindD("~unit~",λ(x:ℝ).δ((4:ℝ),2*x))");
+	assert(jointAffineDensity(a,line.bindings,line.reduction.output,false,[x,y],density,graph));
+	assert(graph[0]==a.real_(4)&&graph[1]==Term.init);
+	auto mixed=syntax.run(a,"bindD("~unit~",λ(x:ℝ).if x<1/2 then δ(x) else δ((3:ℝ)))");
+	Rational[] atoms;
+	assert(affineDensity(a,mixed.bindings,mixed.reduction.output,false,x,density,atoms));
+	assert(atoms==[Rational(3)]);
 }
