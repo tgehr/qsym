@@ -105,6 +105,26 @@ struct Parser{
 		return pattern("rat",[integerPattern(q.numerator.toLong()),integerPattern(q.denominator.toLong())]);
 	}
 
+	// Parenthesized expressions and calls both allow a type annotation
+	// on each component. A trailing comma distinguishes (x,) from (x).
+	private Pattern[] arguments(uint depth){
+		Pattern[] args;
+		if(take(")")) return args;
+		for(;;){
+			auto p=expression(depth+1);
+			if(take(":")){
+				auto q=pattern("$ascribe",[p]); q.annotation=typeExpression(depth+1);
+				if(!q.annotation.args.length&&q.annotation.name!="Type"&&q.annotation.name!="Unit"&&q.annotation.name!="Empty")
+					q.sort=parseSort(q.annotation.name);
+				p=q;
+			}
+			args~=p;
+			if(take(")")) return args;
+			expect(",");
+			if(take(")")) return [pattern("$tuple",args)];
+		}
+	}
+
 	private Pattern primary(uint depth){
 		enforce(depth<syntaxDepthLimit(),"rule pattern nesting limit exceeded");
 		auto lookahead=lexer;
@@ -187,18 +207,9 @@ struct Parser{
 		}
 		enforce(token.text!="then"&&token.text!="else","unexpected conditional keyword");
 		if(take("(")){
-			if(take(")")) return pattern("$tuple",[]);
-			auto p=expression(depth+1);
-			if(take(",")){
-				auto q=pattern("$tuple",[p]);
-				if(!take(")")){ do{ q.args~=expression(depth+1); }while(take(",")&&token.text!=")"); expect(")"); }
-				return q;
-			}
-			if(take(":")){
-				auto q=pattern("$ascribe",[p]); q.annotation=typeExpression(depth+1);
-				if(!q.annotation.args.length&&q.annotation.name!="Type"&&q.annotation.name!="Unit"&&q.annotation.name!="Empty") q.sort=parseSort(q.annotation.name); p=q;
-			}
-			expect(")");
+			auto args=arguments(depth);
+			if(args.length!=1) return pattern("$tuple",args);
+			auto p=args[0];
 			if(p.name=="$times"||p.name=="$mul") p.groupedProduct=true;
 			return p;
 		}
@@ -210,10 +221,8 @@ struct Parser{
 		auto p=new Pattern(ident());
 		if(take("(")){
 			p.called=true;
-			if(!take(")")){
-				do{ p.args~=expression(depth+1); }while(take(","));
-				expect(")");
-			}
+			p.args=arguments(depth);
+			if((p.name=="δ"||p.name=="dirac")&&p.args.length>1) p.args=[pattern("$tuple",p.args)];
 		}
 		if(p.name=="inv"||p.name=="nonzero"||p.name=="mask") p.name="$"~p.name;
 		if(p.name=="abs") p.name="$abs";
@@ -270,7 +279,9 @@ struct Parser{
 			expect("]");
 		}
 		while(p.name!="#"&&p.name!="rat"&&take("(")){
-			p=pattern("$apply",[p,expression(depth+1)]); expect(")");
+			auto args=arguments(depth);
+			enforce(args.length,"expected an argument");
+			p=pattern("$apply",[p,args.length==1?args[0]:pattern("$tuple",args)]);
 		}
 		if(token.kind==TokenKind.power){
 			auto exponent=to!long(token.text); next();

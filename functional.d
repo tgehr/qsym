@@ -15,6 +15,33 @@ import std.exception:enforce;
 import std.string:replace;
 @safe:
 
+/// Share a unary call's parentheses with a type ascription or a tuple.
+/// Nested tuples keep their own grouping. Unit remains an explicit ().
+string unaryCall(string callee,string argument){
+	string field(string s,bool tuple){
+		if(s.length<=2||s[0]!='('||s[$-1]!=')') return s;
+		size_t depth,start=1;
+		bool typed;
+		string result;
+		foreach(i,c;s){
+			if(c=='('||c=='['||c=='{') ++depth;
+			if(c==')'||c==']'||c=='}'){
+				if(!depth||(--depth==0&&i+1<s.length)) return s;
+			}
+			if(depth!=1) continue;
+			if(c==':') typed=true;
+			if(c==','){
+				if(!tuple) return s;
+				result~=field(s[start..i],false)~",";
+				start=i+1;
+			}
+		}
+		if(start>1) return result~field(s[start..$-1],false);
+		return typed?s[1..$-1]:s;
+	}
+	return callee~"("~field(argument,true)~")";
+}
+
 struct FunctionVariable{ string name; TypeId type; }
 struct FunctionResult{
 	Bindings bindings;
@@ -153,6 +180,20 @@ struct FunctionSyntax{
 		foreach(q;p.args) if(special(q)) return true;
 		return false;
 	}
+	private TypeId commonType(TypeId x,TypeId y){
+		if(x==y) return x; auto v=pool.view(x),w=pool.view(y);
+		if(v.kind==TypeKind.vector&&w.kind==TypeKind.vector&&v.dimension.key==w.dimension.key){ auto element=commonType(v.fields[0],w.fields[0]); return element==TypeId.init?element:pool.vector(element,v.dimension); }
+		if(v.kind==TypeKind.tuple&&w.kind==TypeKind.tuple&&v.fields.length==w.fields.length){
+			TypeId[] fields;
+			foreach(i,field;v.fields){ auto common=commonType(field,w.fields[i]); if(common==TypeId.init) return common; fields~=common; }
+			return pool.tuple(fields);
+		}
+		Sort xs,ys;
+		if(scalarSort(x,xs)&&scalarSort(y,ys)&&xs!=Sort.boolean&&ys!=Sort.boolean){
+			foreach(s;[Sort.complex,Sort.real_,Sort.rational,Sort.integer,Sort.natural]) if(xs==s||ys==s) return scalarType(s);
+		}
+		return TypeId.init;
+	}
 	private BoundTerm parseBound(Arena a,Bindings b,Pattern raw){
 		void collect(Pattern p,string[] bound){
 			if(p.name=="$sum"||p.name=="$lim"||p.name=="$fix"||p.name=="$fixZero"||p.name=="$lambda"||p.name=="$set"){
@@ -211,20 +252,6 @@ struct FunctionSyntax{
 			enforce(scalarSort(b.type(t),from)&&scalarSort(expected,to),"function type mismatch");
 			auto placeholder=a.variable(from,cast(uint)scalar.variables.length);
 			return lift(a.castTo(placeholder,to),b.context(t),[t]);
-		}
-		TypeId commonType(TypeId x,TypeId y){
-			if(x==y) return x; auto v=pool.view(x),w=pool.view(y);
-			if(v.kind==TypeKind.vector&&w.kind==TypeKind.vector&&v.dimension.key==w.dimension.key){ auto element=commonType(v.fields[0],w.fields[0]); return element==TypeId.init?element:pool.vector(element,v.dimension); }
-			if(v.kind==TypeKind.tuple&&w.kind==TypeKind.tuple&&v.fields.length==w.fields.length){
-				TypeId[] fields;
-				foreach(i,field;v.fields){ auto common=commonType(field,w.fields[i]); if(common==TypeId.init) return common; fields~=common; }
-				return pool.tuple(fields);
-			}
-			Sort xs,ys;
-			if(scalarSort(x,xs)&&scalarSort(y,ys)&&xs!=Sort.boolean&&ys!=Sort.boolean){
-				foreach(s;[Sort.complex,Sort.real_,Sort.rational,Sort.integer,Sort.natural]) if(xs==s||ys==s) return scalarType(s);
-			}
-			return TypeId.init;
 		}
 		BoundTerm conditional(BoundTerm predicate,BoundTerm yes,BoundTerm no){
 			auto ty=b.type(yes),ctx=b.context(yes); Sort sort;
@@ -507,9 +534,11 @@ struct FunctionSyntax{
 			if(variable==BoundTerm.init) foreach(i,f;functions) if(p.name==f.name){ variable=b.global(ctx,f.type,cast(uint)i); break; }
 			if(variable!=BoundTerm.init){
 				if(!p.called) return finish(variable);
-				enforce(p.args.length==1,"use f(x)(y) for curried application");
 				auto v=pool.view(b.type(variable)); enforce((v.kind==TypeKind.function_||v.kind==TypeKind.pi),"application requires a function");
-				return finish(b.apply(variable,build(p.args[0],ctx,locals,v.fields[0],depth+1)));
+				auto input=pool.view(v.fields[0]).kind;
+				enforce(p.args.length==1||p.args.length>1&&(input==TypeKind.tuple||input==TypeKind.vector),"use f(x)(y) for curried application");
+				auto arg=p.args.length==1?p.args[0]:pattern("$tuple",p.args);
+				return finish(b.apply(variable,build(arg,ctx,locals,v.fields[0],depth+1)));
 			}
 			BoundTerm[] holes; auto params=scalar.variables.dup;
 			bool hasBracketFactor(Pattern q){
@@ -660,7 +689,7 @@ struct FunctionSyntax{
 					auto pred=masked?render(b.at(b.node(b.at(kernel.a)).a),[axis]~names,depth+level+1):"";
 					if(y!=axis&&!distributionOccurs(Parser(map).parseRawExpression(),y)&&
 						(!masked||!distributionOccurs(Parser(pred).parseRawExpression(),y))){
-						auto graph=(masked?"["~pred~"]·":"")~"λ["~axis~"]·δ("~map~")["~y~"]//λ["~y~"]";
+						auto graph=(masked?"["~pred~"]·":"")~"λ["~axis~"]·"~unaryCall("δ",map)~"["~y~"]//λ["~y~"]";
 						return group?"("~graph~")":graph;
 					}
 				}
@@ -724,7 +753,7 @@ struct FunctionSyntax{
 							"-("~radius~")":"-"~radius):centre~"-"~radius;
 						return "λ["~lower~", "~(zero?"":centre~"+")~radius~"]";
 					}
-					case BoundOp.distributionDirac:return "δ("~render(b.at(q.a),names,depth+level+1,b.type(b.at(q.a)))~")["~axis~"]";
+					case BoundOp.distributionDirac:return unaryCall("δ",render(b.at(q.a),names,depth+level+1,b.type(b.at(q.a))))~"["~axis~"]";
 					case BoundOp.conditional:return grouped("if "~value(q.a)~" then "~nested(q.b,false)~" else "~nested(q.c,false));
 					case BoundOp.bottom:return value(d.id);
 					case BoundOp.apply:
@@ -770,7 +799,7 @@ struct FunctionSyntax{
 						auto x=fresh([axis]~names,b.binderHint(b.at(q.b)).name),inner=[x]~names;
 						auto f=render(b.at(map.a),inner,depth+level+1);
 						auto guard=unrestricted?"":"·["~render(b.at(pred.a),inner,depth+level+1)~"]";
-						return grouped("∫d"~x~" λ["~x~"]·δ("~f~")["~axis~"]"~guard);
+						return grouped("∫d"~x~" λ["~x~"]·"~unaryCall("δ",f)~"["~axis~"]"~guard);
 					}
 					case BoundOp.distributionSum:{
 						auto fn=b.at(q.a),f=b.node(fn);
@@ -864,7 +893,20 @@ struct FunctionSyntax{
 					return binder~mixture(n.b,1,0)~"+"~coefficient(n.a,locals,0)~"·"~name;
 				}
 				case BoundOp.distributionMaskedGraph:return "maskedGraphD("~child(n.a)~","~child(n.b)~")";
-				case BoundOp.distributionDirac:return "δ("~child(n.a)~")";
+				case BoundOp.distributionDirac:{
+					auto point=b.at(n.a);
+					TypeId inferred;
+					if(b.node(point).op==BoundOp.pair){
+						// Numeric tuples can promote to a vector. A tuple
+						// without a common element type needs no annotation.
+						auto fields=pool.view(b.type(point)).fields,common=fields[0];
+						foreach(field;fields[1..$]){
+							common=commonType(common,field);
+							if(common==TypeId.init){ inferred=b.type(point); break; }
+						}
+					}
+					return unaryCall("δ",render(point,locals,depth+1,inferred));
+				}
 				case BoundOp.distributionMass:{
 					auto axis=fresh(locals,axisHint(n.a)),ty=pool.view(b.type(b.at(n.a))).fields[0];
 					return (ty==scalarType(Sort.real_)?"∫d"~axis~" ":"∫("~axis~":"~typeName(ty,locals)~"). ")~form(b.at(n.a),axis,locals);
@@ -903,7 +945,9 @@ struct FunctionSyntax{
 					}
 					enforce(b.node(current).op==BoundOp.unit||b.node(current).op==BoundOp.vectorNil,"invalid tuple tail");
 					if(b.node(t).b==current.id) text~=",";
-					text~=")"; return n.op==BoundOp.pair?"("~text~":"~typeName(b.type(t),locals)~")":text;
+					text~=")";
+					if(n.op!=BoundOp.pair||expected==b.type(t)) return text;
+					return "("~text~":"~typeName(b.type(t),locals)~")";
 				case BoundOp.first:return projection(n.a,0);
 				case BoundOp.rest:
 					auto v=pool.view(b.type(b.at(n.a))); string text="(";
@@ -952,8 +996,8 @@ struct FunctionSyntax{
 					auto f=b.node(b.at(n.a));
 					if(f.op==BoundOp.distributionMaskedGraph) goto case BoundOp.distributionGraphFibre;
 					auto parameter=pool.view(b.type(b.at(n.a))).fields[0];
-					return (f.op==BoundOp.variable||f.op==BoundOp.global?child(n.a):"("~child(n.a)~")")~
-						"("~render(b.at(n.b),locals,depth+1,parameter)~")";
+					auto callee=f.op==BoundOp.variable||f.op==BoundOp.global?child(n.a):"("~child(n.a)~")";
+					return unaryCall(callee,render(b.at(n.b),locals,depth+1,parameter));
 				case BoundOp.sequence:return "seq("~child(n.a)~","~child(n.b)~")";
 				case BoundOp.subset:return "("~child(n.a)~"⊆"~child(n.b)~")";
 				case BoundOp.member:return "("~child(n.b)~"∈"~child(n.a)~")";
@@ -1070,7 +1114,7 @@ struct FunctionSyntax{
 					if(pool.view(b.type(point)).kind==TypeKind.distribution){
 						auto inner=law(point,level+1);
 						if(!inner.length) return null;
-						text.put("δ("~inner~")");
+						text.put(unaryCall("δ",inner));
 					}else text.put(render(atom.dirac,[]));
 				}
 				return text.data;

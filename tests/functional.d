@@ -10,6 +10,10 @@ import std.stdio:writeln;
 private struct Case{ string name,source,expected,variables; bool domain; }
 private Case[] cases(){
 	return [
+		Case("VectorCall","λ(f:ℕ^2→ℕ). f((1,2))","λ(f:ℕ^2→ℕ). f(1,2)"),
+		Case("SingletonCall","λ(f:ℕ^1→ℕ). f((1,))","λ(f:ℕ^1→ℕ). f(1,)"),
+		Case("TupleCall","λ(f:ℕ×𝔹→ℝ). f((1,true))","λ(f:ℕ×𝔹→ℝ). f(1,true)"),
+		Case("LambdaTupleCall","(λ(x:ℕ^2). get(x,1))(1,2)","2"),
 		Case("Curried","(λ(a:ℕ). λ(b:ℕ). a+b)(1)(2)","3"),
 		Case("HoldsMissingTrueArm","λ(p:𝔹).holds(if p then undefined(𝔹) else true)","λ(p:𝔹). ¬p"),
 		Case("HoldsMissingFalseArm","λ(p:𝔹).holds(if p then true else undefined(𝔹))","λ(p:𝔹). p"),
@@ -366,7 +370,7 @@ private string[] run(string directory=""){
 }
 unittest{
 	run(); auto session=Session.open(),a=session.arena; FunctionSyntax s;
-	foreach(source;["λ(x:ℕ).missing(0)","(λ(x:ℕ).x)(true)","0∈{p:𝔹 | p}","λ(x:ℕ).x(0)","domain(2)",
+	foreach(source;["λ(f:ℕ→ℕ→ℕ).f(1,2)","λ(f:ℕ^2→ℕ).f(1,)","λ(x:ℕ).missing(0)","(λ(x:ℕ).x)(true)","0∈{p:𝔹 | p}","λ(x:ℕ).x(0)","domain(2)",
 		"{x:ℕ | x+1}","λ(x:ℕ).(λ(x:ℕ).x)(0,1)","λ(exp:ℝ).exp", "((λ(x:ℕ).x):ℝ→ℝ)"])
 		assertThrown(s.run(a,source));
 	foreach(source;["μ(n:ℕ).if defined(n) then 0 else 1","μ(p:𝔹).defined(p)","μ(f:Unit→ℝ).λ(u:Unit).if defined(f(u)) then 1 else 2"])
