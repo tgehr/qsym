@@ -453,8 +453,13 @@ private void checkOutcomes(){
 	check(two~"i+j)))))","Λ(x:ℕ). ∑(i:ℕ). (i+1)·(1/2)^i·δ(i)[x]");
 	check(two~"i+2*j)))))",null);
 	check(two~"i*j)))))",null);
+	enum pair="sumD(λ(i:ℕ).scaleD(1/2*(1/2:ℝ)^i,sumD(λ(j:ℕ).scaleD(1/3*(2/3:ℝ)^j,δ(";
+	check(pair~"i=j)))))","3/4·δ(false)+1/4·δ(true)");
+	check(pair~"i<j)))))","1/2·δ(false)+1/2·δ(true)");
+	check(pair~"i*j<2)))))",null);
 	s.integration=IntegrationLevel.none;
 	check(shifted,null);
+	check(pair~"i=j)))))",null);
 }
 int main(string[] args){
 	checkIntegration();

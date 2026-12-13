@@ -85,7 +85,7 @@ struct LatticeLaw{
 	}
 }
 
-private Rational power(Rational q,long n){
+package Rational power(Rational q,long n){
 	auto result=Rational(1);
 	for(;n>0;n>>=1){
 		if(n&1) result=result*q;
@@ -107,7 +107,7 @@ bool latticeLaw(Arena a,Bindings b,BoundTerm root,out LatticeLaw law,uint wrappe
 		(!law.count||!law.poisson&&law.shape==1&&law.count<=4096/law.ratio.words);
 }
 
-private struct Reader{
+package struct Reader{
 	Arena a;
 	Bindings b;
 	uint budget=1024;

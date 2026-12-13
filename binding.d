@@ -567,6 +567,7 @@ enum IntegrationLevel { full, deltas, none }
 
 final class Bindings{
 	private IntegrationLevel integration;
+	bool integrateDiscrete() const{ return integration!=IntegrationLevel.none; }
 	private Table!(uint,bool) continuous;
 	// In delta-only mode leave a mixed observation intact if any branch
 	// includes Lebesgue measure. This also covers nested weightD and bindD.

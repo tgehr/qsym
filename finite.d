@@ -250,7 +250,8 @@ bool constantOutcome(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 
 /// Resolve a closed terminal observation only when every weight is exact.
 bool observedSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
-	return collect(arena,b,root,support,true);
+	import qsym.geometric : geometricEvents;
+	return geometricEvents(arena,b,root,support)||collect(arena,b,root,support,true);
 }
 
 unittest{
