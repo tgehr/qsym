@@ -1058,7 +1058,7 @@ struct FunctionSyntax{
 				import qsym.orbit : geometricOrbit,GeometricOrbit;
 				GeometricOrbit orbit;
 				if(integration==IntegrationLevel.full&&geometricOrbit(a,b,root,orbit))
-					return "Λ(x:"~typeName(pool.view(b.type(root)).fields[0])~"). "~orbit.pmf("x");
+					return "Λ(x:"~typeName(pool.view(b.type(root)).fields[0])~"). "~orbit.measure("x");
 				WeightedAtom[] atoms;
 				if(level>=128||!observedSupport(a,b,root,atoms)) return null;
 				if(!atoms.length) return "Λ(x:"~typeName(pool.view(b.type(root)).fields[0])~"). 0";
