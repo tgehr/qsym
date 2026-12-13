@@ -1,6 +1,6 @@
 module qsym.finite;
 import qsym.binding : Bindings, BoundOp, BoundTerm;
-import qsym.ir : Arena, Number, Op, Rational;
+import qsym.ir : Arena, Number, Op, Rational, Sort;
 import qsym.table : Table;
 import qsym.types : TypeKind;
 
@@ -52,6 +52,48 @@ private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 			default:return false;
 		}
 	}
+	// A recursive law may retain its original fixed point even when every
+	// observation reduces. Give the mass solver a fresh arbitrary test h.
+	// A linear combination of h applied to concrete points describes the
+	// entire terminal law. Keep the presentation for all other observers.
+	bool linearObservation(BoundTerm law,out WeightedAtom[] points){
+		auto ctx=b.empty(),n=b.node(law);
+		if(!b.integrateDiscrete()||b.context(law)!=ctx) return false;
+		if(n.op==BoundOp.distributionBind) n=b.node(b.at(n.a));
+		if(n.op!=BoundOp.distributionRetry&&
+			!(n.op==BoundOp.apply&&b.node(b.at(n.a)).op==BoundOp.distributionKernel)) return false;
+		auto element=b.typePool.view(b.type(law)).fields[0];
+		auto testType=b.typePool.function_(element,b.scalarType(Sort.real_));
+		auto inner=b.push(ctx,testType),test=b.variable(inner,0);
+		auto weighted=b.distribution(inner,BoundOp.distributionWeight,[test,b.rename(law,inner,[])]);
+		auto query=b.distribution(inner,BoundOp.distributionMass,[weighted]);
+		auto result=b.normalize(query,4096,true);
+		if(result.exhausted) return false;
+		uint fuel=4096;
+		bool visit(uint id,Rational w,uint depth){
+			if(!fuel||depth>128||w.words>maxWords) return false;
+			--fuel;
+			auto x=b.node(b.at(id));
+			if(x.op==BoundOp.apply&&x.a==test.id&&concrete(x.b,0)){
+				// Only a closed literal may leave the scope of the test.
+				auto value=b.substitute(b.at(x.b),ctx,[b.bottom(ctx,testType)]);
+				auto atom=b.distribution(ctx,BoundOp.distributionDirac,[value]);
+				points~=WeightedAtom(atom,w);
+				return true;
+			}
+			if(x.op==BoundOp.scalar) return arena.at(x.data)==arena.real_(0);
+			if(x.op!=BoundOp.primitive) return false;
+			auto op=arena.view(arena.at(x.data)).op;
+			if(op==Op.add) return visit(x.a,w,depth+1)&&visit(x.b,w,depth+1);
+			if(op==Op.mul) foreach(swapped;[false,true]){
+				auto c=b.node(b.at(swapped?x.b:x.a)); Number v;
+				if(c.op==BoundOp.scalar&&b.literalNumber(arena.at(c.data),v)&&v.words<=maxWords)
+					return visit(swapped?x.a:x.b,w*v.re,depth+1);
+			}
+			return false;
+		}
+		return visit(result.output.id,Rational(1),0);
+	}
 	bool read(uint id,uint depth){
 		if(indices.contains(id)) return true;
 		if(depth>256||order.length>=maxNodes) return false;
@@ -70,12 +112,14 @@ private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 				if(c.op!=BoundOp.scalar||!b.literalNumber(arena.at(c.data),v)) return false;
 				if(v.words>maxWords||!read(n.b,depth+1)) return false;
 				break;
+			case BoundOp.distributionRetry,BoundOp.apply:
 			case BoundOp.distributionBind,BoundOp.distributionIntegral,BoundOp.distributionSum:{
 				// An exact coefficient on a closed leaf can be combined with
 				// the weights of all its incoming paths. Solve a shared leaf once.
 				if(!observe||solved.length>=64) return false;
 				WeightedAtom[] points;
-				if(!constantOutcome(arena,b,b.at(id),points)&&!finiteCodomain(arena,b,b.at(id),points)) return false;
+				if(!constantOutcome(arena,b,b.at(id),points)&&!finiteCodomain(arena,b,b.at(id),points)&&
+					!linearObservation(b.at(id),points)) return false;
 				projections.set(id,cast(uint)solved.length);
 				solved~=points;
 				atoms~=id;
@@ -277,6 +321,15 @@ unittest{
 	assert(observedSupport(a,b,t,atoms)&&atoms.length==2);
 	assert(atoms[0].weight.one&&atoms[1].weight==Rational(1)/Rational(4));
 	assert(b.node(b.at(b.node(atoms[0].dirac).a)).op==BoundOp.distributionZero);
+
+	// Closing a terminal observation must not reclassify the fixed point
+	// as an explicit literal measure inside a larger program.
+	auto retry=syntax.run(a,"μ(d:Distribution(ℕ)). 1/2·δ(1)+1/4·δ(2)+1/4·d");
+	auto law=retry.reduction.output;
+	assert(!finiteSupport(a,retry.bindings,law,atoms));
+	assert(observedSupport(a,retry.bindings,law,atoms)&&atoms.length==2);
+	assert(atoms[0].weight==Rational(2)/Rational(3)&&atoms[1].weight==Rational(1)/Rational(3));
+	assert(!finiteSupport(a,retry.bindings,law,atoms));
 
 	auto lookup=syntax.run(a,"δ(((2:ℕ),λ(i:ℕ).if i<2 then i else undefined(ℕ)))");
 	assert(!finiteSupport(a,lookup.bindings,lookup.reduction.output,atoms));

@@ -443,6 +443,15 @@ private void checkOutcomes(){
 	check(geometric,"δ(3)");
 	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(3)))","2·δ(3)");
 	check("sumD(λ(k:ℕ).scaleD((1/2:ℝ)^k,δ(k)))","Λ(x:ℕ). ∑(i:ℕ). (1/2)^i·δ(i)[x]");
+	// A fresh test function can expose several exits of a fixed point.
+	// Do not assume unit mass or a convergent retry, or drop a symbolic exit.
+	check("μ(d:Distribution(ℕ)). δ(1)+δ(2)+1/2·d","2·δ(1)+2·δ(2)");
+	check("μ(d:Distribution(ℕ)). δ(1)+δ(2)+d",null);
+	check("μ(d:Distribution(ℝ)). δ(1:ℝ)+δ(x)+1/2·d",null);
+	enum callbacks="(μ₀(f:ℝ→Distribution(ℝ→Distribution(ℝ))). λ(i:ℝ). "~
+		"if i=0 then δ(λ(x:ℝ). δ(x+1)) else if i=3 then δ(λ(x:ℝ). δ(x+5)) "~
+		"else 1/2·f(i-1)+1/2·f(i+1))(1)";
+	check("bindD("~callbacks~",λ(t:ℝ→Distribution(ℝ)).t(3))","2/3·δ(4:ℝ)+1/3·δ(8:ℝ)");
 	enum shifted="μ(d:Distribution(ℕ)).addD(scaleD(2/3,bindD(d,λ(n:ℕ).δ(n+2))),scaleD(1/3,δ(4)))";
 	check(shifted,"Λ(x:ℕ). ∑(i:ℕ). 1/3·(2/3)^i·δ(4+2·i)[x]");
 	check("sumD(λ(k:ℕ).scaleD((2:ℝ)^k,δ(k)))",null);
@@ -462,6 +471,7 @@ private void checkOutcomes(){
 	check(pair~"i<j)))))","1/2·δ(false)+1/2·δ(true)");
 	check(pair~"i*j<2)))))",null);
 	s.integration=IntegrationLevel.none;
+	check("bindD("~callbacks~",λ(t:ℝ→Distribution(ℝ)).t(3))",null);
 	check(shifted,null);
 	check(pair~"i=j)))))",null);
 }
