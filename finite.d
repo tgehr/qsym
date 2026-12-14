@@ -43,20 +43,18 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	// The primary normalization has already visited inner fixed points.
 	// A second search through their enclosing kernel can multiply the
 	// iteration budgets before reaching a single test application.
-	if(trace && kernel && n.op==BoundOp.apply && b.containsFixed(b.node(b.at(n.a)).a)){
-		// Charge occurrences, not distinct nodes. Each occurrence of the
-		// inner kernel may be reached with a different outer state.
-		uint remaining=512;
-		bool affordable(uint id){
-			if(!remaining) return false;
-			--remaining;
-			auto node=b.node(b.at(id));
-			foreach(child;[node.a,node.b,node.c])
-				if(child!=uint.max&&!affordable(child)) return false;
-			return true;
-		}
-		if(!affordable(n.a)) return false;
+	// Charge occurrences since each call may see a different input.
+	uint remaining=512;
+	bool affordable(uint id){
+		if(!remaining) return false;
+		--remaining;
+		auto node=b.node(b.at(id));
+		foreach(child;[node.a,node.b,node.c])
+			if(child!=uint.max&&!affordable(child)) return false;
+		return true;
 	}
+	if(trace && kernel && n.op==BoundOp.apply && b.containsFixed(b.node(b.at(n.a)).a)
+			&& !affordable(n.a)) return false;
 	// A small speculative probe can also close a mixture, a countable sum or
 	// a pushforward. Failure leaves the presentation untouched.
 	if(!kernel && (!trace || (op!=BoundOp.distributionAdd && op!=BoundOp.distributionScale &&
@@ -72,7 +70,11 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	// Keep speculative probes of general mixtures and integrals small.
 	auto series=law;
 	while(b.node(series).op==BoundOp.distributionScale) series=b.at(b.node(series).b);
-	bool rows=b.node(series).op==BoundOp.distributionSum && !b.containsFixed(series.id);
+	// A bounded sum can capture its index in a recursive kernel. Its
+	// observation needs the same search as the kernel at each initial
+	// state. Retain the short probe for large nested computations.
+	bool rows=b.node(series).op==BoundOp.distributionSum &&
+		(!b.containsFixed(series.id)||affordable(series.id));
 	auto result=b.normalize(trace ? b.lambda(query) : query,kernel||rows?4096:512,true);
 	if(result.exhausted) return false;
 	uint fuel=4096;
