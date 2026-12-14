@@ -1,0 +1,101 @@
+module qsym.formatquery;
+
+import qsym.binding : BoundOp, BoundTerm;
+import qsym.collected : outcomeType;
+import qsym.functional : FunctionResult;
+import qsym.ir : Arena, Sort, Term;
+import qsym.statistics : numericScore;
+import qsym.types : TypeId;
+import std.exception : enforce;
+
+@safe:
+
+enum Query { measure, mean, cdf, error }
+
+/// Build the defining query on the original input DAG. In particular, a free
+/// scalar can remain in the result when there is no closed numeric report.
+/// The returned reduction carries its own exportable certificate, starting
+/// at the query itself. Only the ordinary qsym normalizer evaluates it.
+FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
+                       bool normalize = true, Term axis = Term.init) {
+    auto ty = outcomeType(result, markers);
+    enforce(ty != TypeId.init, "expected a distribution for the requested projection");
+    auto b = result.bindings, ctx = b.empty(), original = result.original;
+    auto zero = a.real_(0), one = a.real_(1);
+    BoundTerm mass(BoundTerm d) {
+        return b.distribution(b.context(d), BoundOp.distributionMass, [d]);
+    }
+    BoundTerm indicator(BoundTerm p) {
+        return b.primitive(a.mask(a.boolean(true), one), [p, b.scalar(b.context(p), one)]);
+    }
+    BoundTerm nonzero(BoundTerm x) {
+        return b.primitive(a.nonzero(one), [x]);
+    }
+    BoundTerm value = original;
+    if (kind == Query.error) {
+        if (!markers) value = b.scalar(ctx, zero);
+        else {
+            auto inner = b.push(ctx, b.typePool.distribution(ty));
+            auto present = nonzero(mass(b.variable(inner, 0)));
+            auto failed = b.primitive(a.not_(a.boolean(true)), [present]);
+            value = mass(b.distribution(ctx, BoundOp.distributionWeight,
+                                        [b.lambda(indicator(failed)), original]));
+        }
+    } else if (markers) {
+        auto inner = b.push(ctx, b.typePool.distribution(ty));
+        value = b.distribution(ctx, BoundOp.distributionBind,
+                               [original, b.lambda(b.variable(inner, 0))]);
+    }
+    // A conditional mean divides by successful mass. The CDF and the law
+    // retain their shares of all terminating outcomes, including errors.
+    auto denominator = kind == Query.mean ? value : original;
+    if (kind == Query.mean || kind == Query.cdf) {
+        Sort sort;
+        enforce(b.typePool.scalarSort(ty, sort) && sort != Sort.complex,
+                "this query requires a real-valued scalar result");
+        auto score = numericScore(a, b, ty, sort);
+        if (kind == Query.cdf) {
+            enforce(axis != Term.init && a.sort(axis) == Sort.real_, "a CDF requires a real axis");
+            auto threshold = b.scalar(b.context(score), axis);
+            score = indicator(b.primitive(a.le(zero, one), [score, threshold]));
+        }
+        value = mass(b.distribution(ctx, BoundOp.distributionWeight, [b.lambda(score), value]));
+    }
+    if (normalize) {
+        auto total = mass(denominator);
+        auto inverse = b.primitive(a.inv(one), [total]);
+        if (kind == Query.measure)
+            value = b.distribution(ctx, BoundOp.distributionScale, [inverse, value]);
+        else value = b.primitive(a.mul(one, one, true), [value, inverse]);
+        // Zero evidence gives an empty success law and unit error probability.
+        // A conditional mean with zero successful mass remains undefined.
+        if (kind != Query.mean) {
+            auto empty = kind == Query.measure ? b.distribution(ctx, BoundOp.distributionZero, [], ty)
+                                               : b.scalar(ctx, kind == Query.error ? one : zero);
+            value = b.conditional(nonzero(total), value, empty);
+        }
+    }
+    return FunctionResult(b, value, b.normalize(value, 4096, true));
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    import std.algorithm : canFind;
+    auto session = Session.open(), a = session.arena;
+    FunctionSyntax syntax;
+    syntax.declare("x:ℝ");
+    auto input = syntax.run(a, "δ(x^2+1/2)");
+    auto mean = project(a, input, false, Query.mean);
+    assert(syntax.format(a, mean) == "x^2+1/2");
+    assert(syntax.exportCertificate(a, mean).canFind("Binding.Reduction.sound"));
+    auto law = syntax.run(a, "addD(scaleD(1/4,δ(δ(true))),scaleD(1/2,δ(zeroD(𝔹))))");
+    string view(Query kind, bool normalize = true) {
+        auto value = project(a, law, true, kind, normalize, a.real_(1));
+        return syntax.format(a, value);
+    }
+    assert(view(Query.error) == "(2/3:ℝ)");
+    assert(view(Query.mean) == "(1:ℝ)");
+    assert(view(Query.mean, false) == "(1/4:ℝ)");
+    assert(view(Query.cdf) == "(1/3:ℝ)");
+}

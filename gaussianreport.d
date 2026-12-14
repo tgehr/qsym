@@ -14,7 +14,7 @@ struct GaussianReport {
     string relation = "BoundedEq";
 }
 
-private struct Gaussian {
+package struct Gaussian {
     Rational mean, variance;
 }
 
@@ -132,7 +132,7 @@ private bool kernel(Arena a, Bindings b, BoundNode exponential, out Gaussian g) 
     return k == -1 && q == -c;
 }
 
-private bool weight(Arena a, Bindings b, BoundNode d, out Gaussian g) {
+package bool weight(Arena a, Bindings b, BoundNode d, out Gaussian g) {
     BoundNode node(uint i) { return b.node(b.at(i)); }
     return d.op == BoundOp.distributionWeight && node(d.b).op == BoundOp.distributionLebesgue &&
         node(d.a).op == BoundOp.lambda && kernel(a,b,node(node(d.a).a),g);
@@ -147,21 +147,42 @@ private bool draw(Arena a, Bindings b, ref uint id, out Gaussian g) {
     return true;
 }
 
-package bool returnsSum(Arena a, Bindings b, uint id) {
+/// A sum can be reassociated or reordered, but every draw must occur exactly
+/// once. A strictness guard may only test the definedness of sampled values.
+package bool returnsSum(Arena a, Bindings b, uint id, uint count = 2, bool checked = false) {
+    if (count < 2 || count > 32) return false;
     BoundNode node(uint i) { return b.node(b.at(i)); }
+    uint fuel = 256;
+    bool guard(uint i) {
+        if (!fuel) return false;
+        --fuel;
+        auto t = node(i);
+        if (t.op == BoundOp.defined)
+            return node(t.a).op == BoundOp.variable && node(t.a).data < count;
+        return t.op == BoundOp.primitive && a.view(a.at(t.data)).op == Op.and_ &&
+               guard(t.a) && guard(t.b);
+    }
+    uint seen;
+    bool sum(uint i) {
+        if (!fuel) return false;
+        --fuel;
+        auto t = node(i);
+        if (t.op == BoundOp.variable && t.data < count) {
+            auto bit = 1u << t.data;
+            if (seen & bit) return false;
+            seen |= bit;
+            return true;
+        }
+        return t.op == BoundOp.primitive && a.view(a.at(t.data)).op == Op.add &&
+               sum(t.a) && sum(t.b);
+    }
     auto n = node(id);
-    // A let-binding can leave a strict definedness guard on a sampled value.
     if (n.op == BoundOp.guard) {
-        auto test = node(n.a);
-        if (test.op != BoundOp.defined || node(test.a).op != BoundOp.variable) return false;
+        if (!guard(n.a)) return false;
         n = node(n.b);
     }
-    if (n.op != BoundOp.distributionDirac) return false;
-    auto plus = node(n.a);
-    if (plus.op != BoundOp.primitive || a.view(a.at(plus.data)).op != Op.add) return false;
-    auto x = node(plus.a), y = node(plus.b);
-    return x.op == BoundOp.variable && y.op == BoundOp.variable &&
-           ((x.data == 0 && y.data == 1) || (x.data == 1 && y.data == 0));
+    if (checked && n.op == BoundOp.distributionDirac) n = node(n.a);
+    return n.op == BoundOp.distributionDirac && sum(n.a) && seen == (1UL << count)-1;
 }
 
 private string density(Rational mean, Rational variance) {
@@ -171,7 +192,7 @@ private string density(Rational mean, Rational variance) {
     auto width = Rational(2)*variance;
     string factor = width.one ? "" : width.toString ~ "·";
     string coefficient = width.one ? "-" : "-" ~ width.inverse.toString ~ "·";
-    return "(sqrt(" ~ factor ~ "π)⁻¹·exp(" ~ coefficient ~ z ~ "^2))·λ[@axis@]";
+    return "(sqrt(" ~ factor ~ "π)⁻¹·exp(" ~ coefficient ~ z ~ "^2))";
 }
 
 /// Terminal bounded-measurable observation. Keep the original presentation
@@ -187,9 +208,12 @@ GaussianReport gaussianReport(Arena a, FunctionResult result) {
         b.typePool.view(ty.fields[0]).kind != TypeKind.real_) return GaussianReport.init;
     string pair(Rational m, Rational v) { return " (" ~ m.toString ~ ") (" ~ v.toString ~ ")"; }
     Collected report(Rational m, Rational v, string mass = "1") {
-        return Collected(density(m,v),"ℝ",
+        auto pdf = density(m,v);
+        auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",
             "Distribution.Convolution.law (Distribution.Gaussian.pdf" ~ pair(m,v) ~ ")",
             mass,"fun x => (x : ℝ)",m.toString,"0",mass);
+        law.density = pdf;
+        return law;
     }
 
     auto id = d.id;

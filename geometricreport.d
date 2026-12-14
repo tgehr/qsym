@@ -96,6 +96,8 @@ GeometricReport geometricReport(Arena a, FunctionResult result, string axis = "@
     auto literal = "Distribution.seriesD (fun i => (" ~ weight ~ ") •ᵐ δᵐ (" ~ point ~ "))";
     auto reported = Collected(law.measure(axis,true), realOutput ? "ℝ" : "ℕ", literal,
         mass.toString, "fun x => (x : ℝ)", (law.moment / mass).toString, "0", mass.toString);
+    reported.latticePMF = law.pmf(axis,true);
+    reported.scalarPMF = law.pmf(axis,true,true);
     return GeometricReport(reported, "qsym_geometric (" ~ law.initial.toString ~ ") " ~
         q ~ " " ~ law.origin.toString ~ " " ~ law.stride.toString);
 }
@@ -110,6 +112,7 @@ unittest {
     }
     enum sample = "μ(d:Distribution(ℕ)). 1/2·δ(0)+1/2·bindD(d,λ(x:ℕ).δ(x+1))";
     auto counter = report(sample);
+    assert(report(sample,"x").law.scalarPMF == "[x=floorN(x)]·(1/2)^(floorN(x)+1)");
     assert(report(sample,"i").law.display == "∑(i':ℕ). (1/2)^(i'+1)·δ(i')[i]");
     assert(counter.law.literal == "Distribution.seriesD (fun i => ((1/2)^(i+1)) •ᵐ δᵐ (i))");
     assert(counter.law.display == "∑(i:ℕ). (1/2)^(i+1)·δ(i)[@axis@]");

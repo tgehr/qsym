@@ -2,7 +2,7 @@ module qsym.report;
 
 import qsym.binding : BindingResult, BoundOp;
 import qsym.collected : Collected, collected, checkedCollected;
-import qsym.functional : FunctionResult;
+import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena;
 import qsym.nested : nestedCollected;
 import qsym.product : productCollected;
@@ -22,6 +22,25 @@ struct Report {
     import qsym.binding : BoundTerm;
     BoundTerm probedTree;
     BindingResult* probe; // reduction under an arbitrary strict test
+
+    /// Evaluate a finite measure on singleton events or lower rays.
+    /// Neither operation parses a displayed formula or collects a new law.
+    string pointView(string axis, bool cumulative = false, bool numericBits = true) const {
+        import std.array : join;
+        import std.string : replace;
+        if (law.latticePMF.length && !cumulative) return law.latticePMF;
+        if (law.display == "0") return "0";
+        if (cumulative && (relation == "NestedNormalized" || law.coordinates.length)) return null;
+        string[] terms;
+        foreach (i, literal; law.values) {
+            string value = literal;
+            if (numericBits) value = value.replace("true","1").replace("false","0");
+            if (!law.coordinates.length) value = value[1..$-1];
+            auto test = cumulative ? value ~ "≤" ~ axis : axis ~ "=" ~ value;
+            terms ~= law.factors[i] ~ "[" ~ test ~ "]";
+        }
+        return terms.join("+");
+    }
 
     /// Instantiate an axis only after deciding what is being observed.
     string measure(string axis, bool numericBits = false) const {
@@ -45,22 +64,56 @@ struct Report {
 
 /// Prefer a report of the entire distribution. If the caller only asks for
 /// a scalar, try its defining integrals even when inversion is unavailable.
-Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bool mean, bool errorOnly) {
-    auto report = terminalReport(a,result,markers,axis);
-    if (report.law.literal.length || !(mean || errorOnly)) return report;
+Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
+                   bool normalize = true, FunctionSyntax* syntax = null) {
+    auto report = normalize ? terminalReport(a,result,markers,axis) : unnormalizedReport(a,result,markers);
+    if (report.law.literal.length) return report;
+    if (!(mean || errorOnly)) {
+        // A point with a symbolic payload cannot be printed as a closed
+        // Lean literal. Keep the original endpoint and prove its mass.
+        // An undefined payload cannot satisfy this test.
+        if (syntax !is null && !markers) return exactPoint(a,*syntax,result,normalize);
+        return report;
+    }
     import qsym.statistics : statistics;
     import qsym.collected : outcomeType;
     import qsym.types : TypeKind;
     import qsym.ir : Rational;
     auto r = statistics(a,result,markers,mean);
-    if (r is null) return report;
+    if (r is null || normalize && mean && r.surviving.zero) return report;
     report.readings = r;
-    report.law.error = r.evidence.zero ? "1" : ((r.evidence-r.surviving)/r.evidence).toString;
+    report.law.error = !normalize ? (r.evidence-r.surviving).toString : r.evidence.zero ? "1" : ((r.evidence-r.surviving)/r.evidence).toString;
     if (mean) {
         auto kind = result.bindings.typePool.view(outcomeType(result,markers)).kind;
         report.law.score = kind == TypeKind.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-        report.law.mean = (r.moment/r.surviving).toString;
+        report.law.mean = (normalize ? r.moment/r.surviving : r.moment).toString;
     }
+    return report;
+}
+
+private Report exactPoint(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize) {
+    import qsym.collected : outcomeType, PointDisplay;
+    import qsym.functional : unaryCall;
+    import qsym.statistics : statistics;
+    import qsym.types : TypeId;
+    auto ty = outcomeType(result,false);
+    if (ty == TypeId.init) return Report.init;
+    auto b = result.bindings, n = b.node(result.reduction.output);
+    if (n.op != BoundOp.distributionDirac) return Report.init;
+    auto stats = statistics(a,result,false,false);
+    if (stats is null || !stats.evidence.one) return Report.init;
+    auto view = result;
+    view.reduction.output = b.at(n.a);
+    view.outputAxis = null;
+    auto value = syntax.format(a,view);
+    auto measure = unaryCall("δ",value);
+    auto law = Collected(measure,null,null,"1",null,null,"0","1");
+    law.atoms = [measure];
+    law.factors = [""];
+    law.values = ["(" ~ value ~ ")"];
+    law.coordinates = [PointDisplay("",n.a)];
+    auto report = Report(law,normalize ? "Normalized" : "TotalEq");
+    report.readings = stats;
     return report;
 }
 
@@ -74,7 +127,21 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return Report(law,"Normalized","qsym_normalize (" ~ law.mass ~ ")",
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
-    if (markers) return probeReport(a,result,true);
+    if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
+    import qsym.factorreport : factorReport;
+    auto sharedLaw = factorReport(a,result,markers);
+    if (sharedLaw.tactic.length)
+        return Report(sharedLaw.law,"Normalized",sharedLaw.tactic,sharedLaw.meanTactic);
+    import qsym.splinereport : splineReport;
+    if (markers) {
+        if (result.bindings.integrateContinuous()) {
+            auto checked = splineReport(a,result,true);
+            if (checked.tactic.length)
+                return Report(checked.law,"MarkedBoundedEq",checked.tactic,checked.tactic,true,
+                              "unfold errorProbability\n  rw [Distribution.Marks.mass]\n  qsym_spline_mass");
+        }
+        return probeReport(a,result,true);
+    }
     law = nestedCollected(a,result);
     if (law.literal.length)
         return Report(law,"NestedNormalized","qsym_nested (" ~ law.mass ~ ")");
@@ -82,6 +149,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto series = geometricReport(a,result,axis);
     if (series.tactic.length)
         return Report(series.law,"Normalized",series.tactic,series.tactic,true);
+    if (!result.bindings.integrateContinuous()) return probeReport(a,result,false);
     import qsym.gaussianreport : gaussianReport;
     auto gaussian = gaussianReport(a,result);
     if (gaussian.tactic.length)
@@ -94,6 +162,14 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return Report(uniform.law,uniform.relation,uniform.tactic,uniform.tactic,true,
                       uniform.relation == "BoundedEq" ?
                           "apply Distribution.Uniform.sum_mass_one <;> norm_num" : null);
+    auto spline = splineReport(a,result);
+    if (spline.tactic.length)
+        return Report(spline.law,"BoundedEq",spline.tactic,spline.tactic,true,"qsym_spline_mass");
+    import qsym.mixedreport : mixedReport;
+    auto mixed = mixedReport(a,result);
+    if (mixed.tactic.length)
+        return Report(mixed.law,"BoundedEq",mixed.tactic,mixed.tactic,true,
+                      "apply Distribution.Mixed.sum_mass_one <;> norm_num");
     return probeReport(a,result,false);
 }
 
@@ -105,7 +181,7 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     import qsym.collected : outcomeType;
     import qsym.types : TypeId;
     import qsym.ir : Rational;
-    if (outcomeType(result,markers) == TypeId.init) return Report.init;
+    if (outcomeType(result,markers) == TypeId.init || !result.bindings.integrateDiscrete()) return Report.init;
     auto b = result.bindings, ctx = b.empty(), law = result.reduction.output;
     WeightedAtom[] atoms;
     auto proof = new BindingResult;
@@ -123,7 +199,9 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
             default: return false;
         }
     }
-    if (!linearObservation(a,b,law,atoms,&closed,proof) || !atoms.length || atoms.length>512) return Report.init;
+    // A reduction to the constant zero function proves an empty law.
+    // An undefined test or an unresolved summand still fails the probe.
+    if (!linearObservation(a,b,law,atoms,&closed,proof) || atoms.length>512) return Report.init;
     auto tree = b.distribution(ctx,BoundOp.distributionZero,[],b.typePool.view(b.type(law)).fields[0]);
     foreach_reverse (atom; atoms) {
         if (atom.weight < Rational(0)) return Report.init;
@@ -132,15 +210,18 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
         tree = b.distribution(ctx,BoundOp.distributionAdd,[term,tree]);
     }
     result.reduction.output = tree;
-    auto finite = markers ? checkedCollected(a,result) : collected(a,result,normalize);
+    auto finite = markers ? checkedCollected(a,result,normalize) : collected(a,result,normalize);
     if (!finite.literal.length) finite = productCollected(a,result,markers,normalize);
-    if (!finite.literal.length || finite.mass=="0") return Report.init;
+    if (!finite.literal.length) return Report.init;
     string mean;
     if (normalize && finite.mean.length)
         mean = markers ? "qsym_linear_bind_mean (" ~ finite.successMass ~ ") probeProof"
                        : "apply (reported γ ξ ρ).mean\n  unfold displayed\n  qsym_collect_pairing";
-    auto report = normalize ? Report(finite,"Normalized","qsym_linear (" ~ finite.mass ~ ") probeProof",mean)
-                            : Report(finite,"TotalEq","qsym_linear_raw probeProof");
+    if (!normalize && finite.mean.length)
+        mean = markers ? "qsym_raw_bind_integral probeProof" : "qsym_raw_integral probeProof";
+    auto report = normalize && finite.mass!="0"
+        ? Report(finite,"Normalized","qsym_linear (" ~ finite.mass ~ ") probeProof",mean)
+        : Report(finite,"TotalEq","qsym_linear_raw probeProof",mean);
     report.probe = proof;
     report.probedTree = tree;
     return report;
@@ -148,12 +229,12 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
 
 /// Projection or unnormalized observation. Retain the original mass and
 /// prove equality on all total scores without conditioning on survival.
-Report unnormalizedReport(Arena a, FunctionResult result) {
-    auto law = collected(a,result,false);
-    if (!law.literal.length) law = productCollected(a,result,false,false);
-    if (!law.literal.length) return probeReport(a,result,false,false);
-    law.mean = law.score = null;
-    return Report(law,"TotalEq","qsym_collect");
+Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false) {
+    auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
+    if (!law.literal.length) law = productCollected(a,result,markers,false);
+    if (!law.literal.length) return probeReport(a,result,markers,false);
+    return Report(law,"TotalEq","qsym_collect",
+                  law.mean.length ? "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing" : null);
 }
 
 unittest {
@@ -166,6 +247,8 @@ unittest {
     }
     auto b = check("addD(scaleD(1/4,δ(true)),scaleD(1/4,δ(false)))");
     assert(b.measure("true",true) == "1/2·δ(1)[true]+1/2·δ(0)[true]");
+    assert(b.pointView("x") == "1/2·[x=1]+1/2·[x=0]");
+    assert(b.pointView("x",true) == "1/2·[1≤x]+1/2·[0≤x]");
     assert(b.measure("v") == "1/2·δ(true)[v]+1/2·δ(false)[v]");
     auto pair = check("addD(scaleD(1/4,δ((false,true))),scaleD(1/4,δ((true,false))))");
     assert(pair.measure("x,y") == "1/2·δ(false,true)[x,y]+1/2·δ(true,false)[x,y]");

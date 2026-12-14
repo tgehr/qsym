@@ -4,6 +4,7 @@ import qsym.functional : FunctionSyntax, FunctionResult;
 import qsym.ir : Arena;
 import qsym.readable : readableLean;
 import qsym.report : Report;
+import qsym.productmean : averageDefinition, meanCertificate;
 import std.conv : text;
 import std.exception : enforce;
 import std.string : startsWith;
@@ -26,7 +27,6 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                               Report report, bool expectation, SourceEmbedding input = SourceEmbedding.init,
                               bool checked = false, bool unnormalized = false) {
     enforce(!expectation || report.meanTactic.length || report.readings !is null && report.law.mean.length,"no certified conditional mean available");
-    enforce(!unnormalized || !checked,"project checked markers before observing raw outcomes");
     auto certificate=syntax.exportCertificate(arena,result);
     auto endpoint=readableLean(arena,result);
 
@@ -49,7 +49,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if(law.literal.length)
         code~="\nnoncomputable def displayed : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
     if(report.readings !is null || law.literal.length && (checked || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
-    if(expectation) code~="noncomputable def average : ℝ := " ~ law.mean ~ "\n";
+    if(expectation) code~=averageDefinition(law);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
     string replay(string name, BindingResult reduction) {
@@ -61,18 +61,19 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             proof = proof.replace("QSym." ~ prefix,"QSym." ~ name ~ "." ~ prefix);
         code ~= "\n/- Observation reduction: " ~ name ~ " -/\n" ~ proof;
         auto sound = "((" ~ name ~ ".BindingCertificate.reduction γ).soundDirect ξ ρ)";
-        if (name == "Probe") return sound;
         // Expand the closed scalar syntax so the cast domains in the
         // arithmetic proof are visible without unfolding the reduction DAG.
         auto scalar = result;
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
+        if (name == "Probe") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     string linear;
     if(report.probe !is null)
-        linear = "  have probeProof := " ~ replay("Probe",*report.probe) ~ "\n";
+        linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
+                 replay("Probe",*report.probe) ~ "\n  qsym_probe_casts probeProof Probe.answer\n";
     auto r=report.readings;
     string evidence,surviving,moment;
     if(r !is null) {
@@ -91,13 +92,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "#qsym_check_axioms sourceSound\n";
     if(law.literal.length) {
         code~="\ntheorem reported" ~ args ~ " :\n    ";
-        if(unnormalized) {
-            code~="Distribution.TotalEq " ~ input.run ~ " displayed := by\n" ~
-                  "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
-        } else if(law.mass=="0") {
+        if(!unnormalized && law.mass=="0") {
             code~="Distribution.TotalEq " ~ input.run ~ " Distribution.zeroValue ∧\n" ~
                   "    displayed = Distribution.zeroValue ∧ errorProbability = 1 := by\n" ~
-                  "  refine ⟨?_, rfl, rfl⟩\n  rw [sourceSound γ ξ ρ]\n  unfold answer\n  qsym_collect\n";
+                  "  refine ⟨?_, rfl, rfl⟩\n  rw [sourceSound γ ξ ρ]\n  unfold answer\n" ~
+                  linear ~ "  " ~ report.tactic ~ "\n";
         } else {
             auto outLaw=checked?"(Distribution.withFailure displayed errorProbability)":"displayed";
             code~="Distribution." ~ report.relation ~ " " ~ input.run ~ " " ~ outLaw ~ " := by\n" ~
@@ -111,22 +110,36 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   "  " ~ report.massTactic ~ "\n#qsym_check_axioms conserved\n";
         if(expectation) {
             auto successLaw=checked?"(Distribution.bindValue " ~ input.run ~ " (some some))":input.run;
-            code~="\ntheorem expected" ~ args ~ " :\n    Distribution.ConditionalMean " ~
-                  successLaw ~ " (" ~ law.score ~ ") average := by\n" ~
-                  (report.probe !is null && !checked ? "  unfold average\n  " :
-                     "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~ linear ~ "  ") ~ report.meanTactic ~ "\n" ~
-                  "#qsym_check_axioms expected\n";
+            auto prepare=report.probe !is null && !checked && !unnormalized ? "  unfold average\n  " :
+                         "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~ linear ~ "  ";
+            if(law.componentMeans.length)
+                code~="\nattribute [local simp] Distribution.eval_product_cons in";
+            code~="\ntheorem expected" ~ args ~ " :\n    " ~
+                  meanCertificate(law,unnormalized ? "RawIntegral" : "ConditionalMean",
+                                  successLaw,prepare,report.meanTactic) ~
+                  "\n#qsym_check_axioms expected\n";
         }
     }
     if(r !is null) {
         auto success=checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run;
         auto z="(" ~ r.evidence.toString ~ ")", u="(" ~ r.surviving.toString ~ ")";
-        code~="\ntheorem reportedError" ~ args ~ " :\n    Distribution.FailureShare " ~
+        code~="\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
+            (unnormalized ? "FailureMass " : "FailureShare ") ~
             input.run ~ " " ~ success ~ " errorProbability := by\n" ~
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
             "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n" ~
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
-        if(expectation)
+        if(law.coordinates.length && !unnormalized)
+            code~="\ntheorem reported" ~ args ~ " : Distribution.Normalized " ~ input.run ~
+                " (" ~ eval ~ ") := by\n" ~
+                "  rw [sourceSound γ ξ ρ]\n  apply Distribution.normalized_self_of_unit\n" ~
+                "  unfold answer\n  qsym_stat " ~ evidence ~ "\n#qsym_check_axioms reported\n";
+        if(expectation && unnormalized)
+            code~="\ntheorem expected" ~ args ~ " :\n    Distribution.RawIntegral " ~
+                success ~ " (" ~ law.score ~ ") average := by\n" ~
+                "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~
+                "  apply Distribution.rawIntegral_of_mass\n  qsym_stat " ~ moment ~ "\n#qsym_check_axioms expected\n";
+        else if(expectation)
             code~="\ntheorem expected" ~ args ~ " :\n    Distribution.ConditionalMean " ~
                 success ~ " (" ~ law.score ~ ") average := by\n" ~
                 "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~

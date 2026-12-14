@@ -123,12 +123,15 @@ struct LatticeLaw{
 		}
 		return cumulative?result:"("~result~")";
 	}
-	string pmf(string axis,bool normalize=false) const{
+	string pmf(string axis,bool normalize=false,bool scalarSyntax=false) const{
 		auto i=index(axis);
 		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~"["~axis~"="~origin.toString~"]";
-		auto domain=i~"∈ℕ"~(count?"∧"~i~"<"~to!string(count):"");
+		// In scalar syntax bind the exponent to a natural number. Nat.floor
+		// is zero below zero, so equality excludes negatives and fractions.
+		auto n=scalarSyntax?"floorN("~i~")":i;
+		auto domain=i~(scalarSyntax?"="~n:"∈ℕ")~(count?"∧"~n~"<"~to!string(count):"");
 		auto q=normalize?initial/mass:initial;
-		return "["~domain~"]·"~(factors.length?partialFractions(i,normalize,false):weight(q,i));
+		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize,false):weight(q,n));
 	}
 	string measure(string axis,bool normalize=false,string[] parameters=null) const{
 		import std.algorithm : canFind;
