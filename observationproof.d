@@ -17,6 +17,7 @@ struct SourceEmbedding {
     string openNames;
     string declarations;
     string run;
+    string translationProof = "rfl";
 }
 
 /// Export the binding reduction and terminal observation in one auditable
@@ -55,7 +56,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "set_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
           "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n" ~ endpoint.witness ~ "\n" ~
           "theorem translation" ~ args ~ " :\n    " ~ input.run ~ " = (BindingCertificate.t" ~
-          text(result.reduction.input.id) ~ " γ).evalDirect ξ ρ := rfl\n\n" ~
+          text(result.reduction.input.id) ~ " γ).evalDirect ξ ρ := " ~ input.translationProof ~ "\n\n" ~
           "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
           "#qsym_check_axioms sourceSound\n";
