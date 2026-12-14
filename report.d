@@ -57,9 +57,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.gaussianreport : gaussianReport;
     auto gaussian = gaussianReport(a,result);
     if (gaussian.tactic.length)
-        return Report(gaussian.law,"BoundedEq",gaussian.tactic,
+        return Report(gaussian.law,gaussian.relation,gaussian.tactic,
                       gaussian.law.mean.length ? gaussian.tactic : null,true,
-                      "apply Distribution.Gaussian.mass_one <;> norm_num");
+                      gaussian.relation == "BoundedEq" ? "apply Distribution.Gaussian.mass_one <;> norm_num" : null);
     import qsym.uniformreport : uniformReport;
     auto uniform = uniformReport(a,result);
     if (uniform.tactic.length)

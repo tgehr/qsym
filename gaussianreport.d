@@ -3,7 +3,7 @@ module qsym.gaussianreport;
 import qsym.binding : Bindings, BoundNode, BoundOp;
 import qsym.collected : Collected;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Builtin, Op, Rational, Sort;
+import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort;
 import qsym.types : TypeKind;
 
 @safe:
@@ -11,6 +11,7 @@ import qsym.types : TypeKind;
 struct GaussianReport {
     Collected law;
     string tactic;
+    string relation = "BoundedEq";
 }
 
 private struct Gaussian {
@@ -53,7 +54,7 @@ private bool square(Arena a, uint id, out Rational q, out int k, ref uint budget
     return q.words <= 64;
 }
 
-private bool draw(Arena a, Bindings b, ref uint id, out Gaussian g) {
+private bool kernel(Arena a, Bindings b, BoundNode exponential, out Gaussian g) {
     BoundNode node(uint i) { return b.node(b.at(i)); }
     bool primitive(BoundNode n, Op op) {
         if (n.op != BoundOp.primitive) return false;
@@ -72,18 +73,13 @@ private bool draw(Arena a, Bindings b, ref uint id, out Gaussian g) {
     }
     bool literal(BoundNode scalar, out Rational x) {
         auto t = a.at(scalar.data);
-        if (!a.isNumber(t) || a.sort(t) != Sort.real_) return false;
-        x = a.number(t).re;
+        Number c;
+        if (a.sort(t) != Sort.real_ || !b.literalNumber(t,c)) return false;
+        x = c.re;
         return x.words <= 32;
     }
 
-    auto bind = node(id);
-    if (bind.op != BoundOp.distributionBind || node(bind.b).op != BoundOp.lambda) return false;
-    auto d = node(bind.a);
-    if (d.op != BoundOp.distributionWeight || node(d.b).op != BoundOp.distributionLebesgue ||
-        node(d.a).op != BoundOp.lambda) return false;
     // qsym may leave rational factors outside the scalar subterm.
-    auto exponential = node(node(d.a).a);
     Rational q = Rational(1);
     int k;
     uint budget = 32;
@@ -100,25 +96,53 @@ private bool draw(Arena a, Bindings b, ref uint id, out Gaussian g) {
     if (!primitive(exponential,Op.builtin) || a.view(a.at(exponential.data)).value != Builtin.expR)
         return false;
 
-    // Read exp(c·(x−m)^2), requiring x to be this weight's own parameter.
-    BoundNode coefficient, power;
-    Rational c;
-    if (!split(node(exponential.a),Op.mul,coefficient,power) || !literal(coefficient,c) ||
-        c >= Rational(0) || !primitive(power,Op.pow) || a.view(a.at(power.data)).value != 2)
+    // Read c·(a·x+b)^2 through any chain of rational products and
+    // translations. In particular this covers the inverse affine map in a
+    // change of variables and the reflection x ↦ n−x in a likelihood.
+    auto power = node(exponential.a);
+    auto c = Rational(1);
+    while (primitive(power,Op.mul)) {
+        BoundNode scalar, rest;
+        Rational r;
+        if (!budget || !split(power,Op.mul,scalar,rest) || !literal(scalar,r)) return false;
+        --budget;
+        c = c*r;
+        power = rest;
+    }
+    if (c >= Rational(0) || !primitive(power,Op.pow) || a.view(a.at(power.data)).value != 2)
         return false;
     auto x = node(power.a);
-    if (x.op != BoundOp.variable) {
-        BoundNode offset, variable;
-        Rational shift;
-        if (!split(x,Op.add,offset,variable) || !literal(offset,shift)) return false;
-        g.mean = -shift;
-        x = variable;
+    auto slope = Rational(1), intercept = Rational(0);
+    while (x.op != BoundOp.variable) {
+        if (!budget) return false;
+        --budget;
+        BoundNode scalar, rest;
+        Rational r;
+        if (split(x,Op.add,scalar,rest) && literal(scalar,r)) intercept = intercept + slope*r;
+        else if (split(x,Op.mul,scalar,rest) && literal(scalar,r)) slope = slope*r;
+        else return false;
+        x = rest;
     }
-    if (x.op != BoundOp.variable || x.data != 0) return false;
+    if (x.data != 0 || slope.zero) return false;
+    c = c*slope*slope;
+    g.mean = -intercept / slope;
     g.variance = Rational(-1) / (Rational(2)*c);
 
     // Do not silently normalize an arbitrary scaled or signed density.
-    if (k != -1 || q != -c) return false;
+    return k == -1 && q == -c;
+}
+
+private bool weight(Arena a, Bindings b, BoundNode d, out Gaussian g) {
+    BoundNode node(uint i) { return b.node(b.at(i)); }
+    return d.op == BoundOp.distributionWeight && node(d.b).op == BoundOp.distributionLebesgue &&
+        node(d.a).op == BoundOp.lambda && kernel(a,b,node(node(d.a).a),g);
+}
+
+private bool draw(Arena a, Bindings b, ref uint id, out Gaussian g) {
+    BoundNode node(uint i) { return b.node(b.at(i)); }
+    auto bind = node(id);
+    if (bind.op != BoundOp.distributionBind || node(bind.b).op != BoundOp.lambda ||
+        !weight(a,b,node(bind.a),g)) return false;
     id = node(bind.b).a;
     return true;
 }
@@ -161,16 +185,36 @@ GaussianReport gaussianReport(Arena a, FunctionResult result) {
     auto ty = b.typePool.view(b.type(d));
     if (b.context(d) != b.empty() || ty.kind != TypeKind.distribution ||
         b.typePool.view(ty.fields[0]).kind != TypeKind.real_) return GaussianReport.init;
+    string pair(Rational m, Rational v) { return " (" ~ m.toString ~ ") (" ~ v.toString ~ ")"; }
+    Collected report(Rational m, Rational v, string mass = "1") {
+        return Collected(density(m,v),"ℝ",
+            "Distribution.Convolution.law (Distribution.Gaussian.pdf" ~ pair(m,v) ~ ")",
+            mass,"fun x => (x : ℝ)",m.toString,"0",mass);
+    }
+
     auto id = d.id;
     Gaussian x, y;
-    if (!draw(a,b,id,x) || !draw(a,b,id,y) || !returnsSum(a,b,id)) return GaussianReport.init;
-
-    auto m = x.mean + y.mean, v = x.variance + y.variance;
-    string pair(Rational m, Rational v) { return " (" ~ m.toString ~ ") (" ~ v.toString ~ ")"; }
-    auto law = Collected(density(m,v),"ℝ",
-        "Distribution.Convolution.law (Distribution.Gaussian.pdf" ~ pair(m,v) ~ ")",
-        "1","fun x => (x : ℝ)",m.toString,"0","1");
-    return GaussianReport(law,"qsym_gauss" ~ pair(x.mean,x.variance) ~ pair(y.mean,y.variance));
+    if (weight(a,b,b.node(d),x))
+        return GaussianReport(report(x.mean,x.variance),"qsym_gauss_draw (" ~ x.variance.toString ~ ")");
+    if (!draw(a,b,id,x)) return GaussianReport.init;
+    auto step = b.node(b.at(id));
+    auto left = pair(x.mean,x.variance);
+    if (step.op == BoundOp.distributionScale) {
+        auto point = b.node(b.at(step.b));
+        if (point.op != BoundOp.distributionDirac) return GaussianReport.init;
+        auto value = b.node(b.at(point.a));
+        if (value.op != BoundOp.variable || value.data != 0 ||
+            !kernel(a,b,b.node(b.at(step.a)),y)) return GaussianReport.init;
+        auto width = x.variance + y.variance;
+        auto mean = (x.mean*y.variance + y.mean*x.variance) / width;
+        auto variance = x.variance*y.variance / width;
+        auto evidence = "Distribution.Gaussian.pdf" ~ pair(x.mean,width) ~ " (" ~ y.mean.toString ~ ")";
+        return GaussianReport(report(mean,variance,evidence),
+            "qsym_gauss_posterior" ~ left ~ pair(y.mean,y.variance),"Normalized");
+    }
+    if (!draw(a,b,id,y) || !returnsSum(a,b,id)) return GaussianReport.init;
+    return GaussianReport(report(x.mean + y.mean,x.variance + y.variance),
+        "qsym_gauss" ~ left ~ pair(y.mean,y.variance));
 }
 
 unittest {
@@ -204,4 +248,29 @@ unittest {
     assert(!sum(first,"exp(-(t-2)^2/6)/sqrt(2*π)").tactic.length);
     assert(!sum(first,"-" ~ second).tactic.length);
     assert(!sum(first,"exp(t^2/2)/sqrt(2*π)").tactic.length);
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    GaussianReport check(string term) {
+        FunctionSyntax syntax;
+        return gaussianReport(a,syntax.run(a,term));
+    }
+    enum prior = "weightD(λ(t:ℝ).exp(-(t-1)^2/4)/sqrt(4*π),lebesgueD())";
+    assert(check(prior).tactic == "qsym_gauss_draw (2)");
+    auto shifted = check("bindD(" ~ prior ~ ",λ(x:ℝ).δ(2*x+3))");
+    assert(shifted.law.literal == "Distribution.Convolution.law (Distribution.Gaussian.pdf (5) (8))");
+    assert(shifted.law.mean == "5" && shifted.law.mass == "1");
+    enum sample = "bindD(" ~ prior ~ ",λ(x:ℝ).scaleD(exp(-(4-x)^2/6)/sqrt(6*π),";
+    auto posterior = check(sample ~ "δ(x)))");
+    assert(posterior.relation == "Normalized");
+    assert(posterior.law.literal ==
+        "Distribution.Convolution.law (Distribution.Gaussian.pdf (11/5) (6/5))");
+    assert(posterior.law.mean == "11/5");
+    assert(posterior.law.mass == "Distribution.Gaussian.pdf (1) (5) (4)");
+    assert(posterior.tactic == "qsym_gauss_posterior (1) (2) (4) (3)");
+    assert(!check(sample ~ "δ(x^2)))").tactic.length);
+    assert(!check("weightD(λ(t:ℝ).exp(-t^2)/sqrt(2*π),lebesgueD())").tactic.length);
 }
