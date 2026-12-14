@@ -30,19 +30,36 @@ macro "qsym_eval_factor" : tactic => `(tactic| (
     Value.mul, Value.add, Option.bind_some, Option.some_bind, if_true, if_pos, if_neg]
 ))
 
+/-- Compare a rational threshold with a scaled square root without
+    approximating either side. -/
+theorem root_gap_pos {x k r : ℝ} (hx : 0 < x) (hr : 0 ≤ r)
+    (gap : k^2 * r < x^2) : 0 < x - k * Real.sqrt r := by
+  have h : (k * Real.sqrt r)^2 < x^2 := by
+    rwa [mul_pow, Real.sq_sqrt hr]
+  exact sub_pos.mpr (lt_of_not_ge (fun le =>
+    (not_le.mpr h) (pow_le_pow_left₀ hx.le le 2)))
+
+macro "qsym_factor_positive" : tactic => `(tactic| (
+  repeat' first
+    | positivity
+    | apply root_gap_pos <;> norm_num
+    | apply mul_pos
+    | apply add_pos
+))
+
 macro "qsym_common " z:term:arg : tactic => `(tactic| (
   qsym_eval_factor
-  refine normalize_common $z (by positivity) ?_ ?_
-  · qsym_collect_pairing
+  refine normalize_common $z (by qsym_factor_positive) ?_ ?_
+  · qsym_collect_pairing <;> try simp
   · intro f
-    qsym_collect_pairing
+    qsym_collect_pairing <;> try simp
 ))
 
 macro "qsym_common_mean " z:term:arg : tactic => `(tactic| (
   qsym_eval_factor
-  refine ⟨$z, by positivity, ?_, ?_⟩
-  · qsym_collect_pairing
-  · qsym_collect_pairing
+  refine ⟨$z, by qsym_factor_positive, ?_, ?_⟩
+  · qsym_collect_pairing <;> try simp
+  · qsym_collect_pairing <;> try simp
 ))
 
 end QSym.Distribution

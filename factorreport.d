@@ -40,6 +40,24 @@ private string positive(Arena a, Bindings b, uint id, ref uint budget) {
         auto arg = positive(a,b,n.a,budget);
         if (arg.length) return "(" ~ arg ~ ")⁻¹";
     }
+    if (n.op == Op.add) {
+        // Compare x > k·√r using exact squares. An undecidable sign leaves
+        // the coefficient untouched, including at equality.
+        foreach (swap; [false,true]) {
+            auto root = a.view(a.at(swap ? n.b : n.a));
+            Number k, r;
+            if (root.op != Op.mul || !b.literalNumber(a.at(swap ? n.a : n.b),x) ||
+                x.re <= Rational(0) || x.re.words > 64) continue;
+            auto left = b.literalNumber(a.at(root.a),k);
+            if (!left && !b.literalNumber(a.at(root.b),k)) continue;
+            root = a.view(a.at(left ? root.b : root.a));
+            if (k.re >= Rational(0) || k.re.words > 64 || root.op != Op.builtin ||
+                root.value != Builtin.sqrtR || !b.literalNumber(a.at(root.a),r) ||
+                r.re < Rational(0) || r.re.words > 64 || k.re*k.re*r.re >= x.re*x.re) continue;
+            return "((" ~ x.re.toString ~ " : ℝ) - (" ~ (-k.re).toString ~
+                " : ℝ) * Real.sqrt (" ~ r.re.toString ~ "))";
+        }
+    }
     if (n.op == Op.mul || n.op == Op.add) {
         auto l = positive(a,b,n.a,budget), r = positive(a,b,n.b,budget);
         if (l.length && r.length) return "(" ~ l ~ (n.op == Op.mul ? " * " : " + ") ~ r ~ ")";
