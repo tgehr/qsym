@@ -67,6 +67,16 @@ theorem mass_weight_bind_values (d : Option (D α)) (k : Option (α → Option (
     | none => cases d <;> rfl
     | some k => exact mass_weight_bind d k t
 
+/-- A literal lambda is known to be present even if applying it can fail.
+State the row pointwise so checking a lifted test does not unfold the
+implementation of a possibly recursive kernel under an option bind. -/
+theorem mass_weight_bind_lambda (d : Option (D α)) (k : α → Option (D β))
+    (t : Option (β → Option ℝ)) :
+    massValue (weightValue t (bindValue d (some k))) =
+      t.bind (fun _ => massValue (weightValue
+        (some (fun x => massValue (weightValue t (k x)))) d)) :=
+  mass_weight_bind_values d (some k) t
+
 /-- Changing the real output chart preserves every total scalar observation. -/
 theorem GraphFibre.realBind_weight_total (d : Option (D α)) (k : Option (α → Option (D ℝ)))
     (t : ℝ → Option ℝ) (ht : ∀ y, Value.Defined (t y)) :

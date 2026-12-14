@@ -7,6 +7,32 @@ the law in the interior of a larger expression. -/
 noncomputable section
 namespace QSym.Distribution
 
+-- Expose the two arithmetic operations in a linear probe without unfolding
+-- the implementation of addition or multiplication on the carrier.
+open QSym.Readable in
+theorem evalProbeAdd {Γ : List Binding.Ty} (ξ : Env) (ρ : Binding.Env Γ)
+    (x y : Binding.Expr Γ (.scalar .real)) :
+    (x + y).eval ξ ρ = Value.add (x.eval ξ ρ) (y.eval ξ ρ) := rfl
+
+open QSym.Readable in
+theorem evalProbeMul {Γ : List Binding.Ty} (ξ : Env) (ρ : Binding.Env Γ)
+    (x y : Binding.Expr Γ (.scalar .real)) :
+    (x * y).eval ξ ρ = Value.mul (x.eval ξ ρ) (y.eval ξ ρ) := rfl
+
+-- A closed atom can contain a partial numeric conversion, even when the
+-- converted value is just a literal. Prove its domain on the reduced side
+-- only. The original distribution may have infinitely many summands.
+macro "qsym_probe_casts " h:ident value:ident : tactic => `(tactic| (
+  unfold $value at $h:ident
+  conv_rhs at $h =>
+    simp only [evalProbeAdd, evalProbeMul, Readable.lam, Readable.app, Readable.useVar,
+      Readable.scalar, Readable.δ, Readable.pair, Readable.vector, Readable.consV, Readable.nilV,
+      Readable.nat, Readable.int, Readable.rat, Readable.natR, Readable.intR, Readable.fracR,
+      Binding.Expr.evalDirect_eq, Binding.Expr.eval, Expr.eval,
+      Functions.castQR, Functions.castNZ, Functions.castZQ, Function1.apply,
+      if_true, Option.bind_some, Option.some_bind]
+))
+
 def observeWith (d : Option (D α)) : Option ((α → Option ℝ) → Option ℝ) :=
   some fun g => massValue (weightValue (some g) d)
 

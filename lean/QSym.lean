@@ -246,6 +246,7 @@ import QSym.SummationRoots
 import QSym.DistributionAbsorptionSingleton
 import QSym.DistributionAbsorptionValues
 import QSym.DistributionAbsorptionBind
+import QSym.DistributionAbsorptionExpansion
 import QSym.DistributionBinaryWeighted
 import QSym.LinearObservation
 import QSym.Statistics

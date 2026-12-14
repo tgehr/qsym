@@ -32,7 +32,7 @@ def model (r : AbsorptionRow n α) (k : Fin n → Model α) : Model α :=
   | .stop a => (atom a, {a})
   | .fork p q j l => (fun x => ENNReal.ofReal p * (k j).1 x + ENNReal.ofReal q * (k l).1 x, (k j).2 ∪ (k l).2)
 
-private theorem model_mono (r : AbsorptionRow n α) : Monotone r.model := by
+theorem model_mono (r : AbsorptionRow n α) : Monotone r.model := by
   intro v w h
   cases r with
   | stop | reject => exact le_rfl

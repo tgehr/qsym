@@ -86,22 +86,21 @@ private theorem settled_model {v : ℕ → Option (D α)} {s : ℕ → Model α}
 
 private theorem actual_witness {ι α : Type}
     (f : (ι → Option (D α)) → Option (ι → Option (D α)))
-    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
-    (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
-    (pos : ∀ i, (rows i).positive) (answer : D α)
-    (witness : Presents answer (⨆ d, rowModel rows d start)) :
-    ∃ a, (functionValue (some f)).bind (· (states start)) = some a ∧ Presents a (⨆ d, rowModel rows d start) := by
-  let body := fun k x => (f k).bind (· x)
-  let stages := fun d i => iterateKernel body d (states i)
-  have track := absorption_source_tracks f states rows source pos start
-  let flat := fun d i => Recursion.iterate f d (states i)
-  change ∃ a, ((Recursion.settle (fun d => flat d start)).orElse fun _ => kernelValueAt body (states start)) = some a ∧ _
-  by_cases completed : ∃ a, ∃ N, ∀ d ≥ N, flat d start = some a
+    (x : ι) (s : ℕ → Model α)
+    (track : Approximates (fun d => iterateKernel (fun k y => (f k).bind (· y)) d x) s)
+    (agree : ∀ d a, Recursion.iterate f d x = some a →
+      iterateKernel (fun k y => (f k).bind (· y)) d x = some a)
+    (answer : D α) (witness : Presents answer (⨆ d, s d)) :
+    ∃ a, (functionValue (some f)).bind (· x) = some a ∧ Presents a (⨆ d, s d) := by
+  let body := fun k y => (f k).bind (· y)
+  let flat := fun d => Recursion.iterate f d x
+  change ∃ a, ((Recursion.settle flat).orElse fun _ => kernelValueAt body x) = some a ∧ _
+  by_cases completed : ∃ a, ∃ N, ∀ d ≥ N, flat d = some a
   · obtain ⟨a,N,final⟩ := completed
     rw [Recursion.settle_eq_some N final]
-    exact ⟨a, rfl, settled_model track N (fun d h => absorption_flat_agrees f states rows source d start a (final d h))⟩
+    exact ⟨a, rfl, settled_model track N (fun d h => agree d a (final d h))⟩
   · rw [Recursion.settle_eq_none completed]
-    change ∃ a, limitValue (fun d => stages d start) = some a ∧ _
+    change ∃ a, limitValue (fun d => iterateKernel body d x) = some a ∧ _
     obtain ⟨z,ez,hz⟩ := realize_presents witness
     rw [limitValue_eq track, realizeChain_of_some ez]
     exact ⟨z,rfl,hz⟩
@@ -114,13 +113,17 @@ def absorptionColumnsCheck (rows : Fin n → AbsorptionRow n α) (start : Fin n)
 def terminalProbe (rows : Fin n → AbsorptionRow n α) (p : Fin n → ℚ) (t : α → Option ℝ) : Option ℝ :=
   foldProbe (fun j => (rows j).output) p t
 
-theorem functionValue_absorption_atoms {ι α : Type}
+theorem functionValue_absorption_atoms_of_track {ι α : Type}
     (f : (ι → Option (D α)) → Option (ι → Option (D α)))
-    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
+    (x : ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
     (columns : Fin n → Fin n → ℚ) (w : Fin n → ℚ) (c : ℚ)
     (valid : absorptionColumnsCheck rows start columns w c = true)
-    (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
-    : Admissible ((functionValue (some f)).bind (· (states start))) ∧ ∀ t, probe ((functionValue (some f)).bind (· (states start))) t =
+    (s : ℕ → Model α)
+    (track : Approximates (fun d => iterateKernel (fun k y => (f k).bind (· y)) d x) s)
+    (agree : ∀ d a, Recursion.iterate f d x = some a →
+      iterateKernel (fun k y => (f k).bind (· y)) d x = some a)
+    (limEq : (⨆ d, s d) = ⨆ d, rowModel rows d start)
+    : Admissible ((functionValue (some f)).bind (· x)) ∧ ∀ t, probe ((functionValue (some f)).bind (· x)) t =
       terminalProbe rows (fun j => columns j start) t := by
   simp only [absorptionColumnsCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
   obtain ⟨cover, checked⟩ := valid
@@ -132,12 +135,27 @@ theorem functionValue_absorption_atoms {ι α : Type}
   have lim : (⨆ d, rowModel rows d start) = ((fun x => ∑ j, ENNReal.ofReal (p j : ℝ) *
     outputAtom (out j) x), {a | ∃ j, out j = some a}) :=
     Prod.ext (funext (limitWeights rows start columns w c checked)) (absorption_visits rows start cover)
-  rw [← lim] at witness
-  obtain ⟨a,ea,pa⟩ := actual_witness f states rows start source (cert start).1 _ witness
+  rw [← lim, ← limEq] at witness
+  obtain ⟨a,ea,pa⟩ := actual_witness f x s track agree _ witness
   rw [ea]
   refine ⟨fun b h => ?_, fun t => ((pa.eq_iff witness).mp rfl t).trans (probe_foldAtoms out p t)⟩
   obtain rfl := Option.some.inj h
   exact ⟨_, pa⟩
+
+theorem functionValue_absorption_atoms {ι α : Type}
+    (f : (ι → Option (D α)) → Option (ι → Option (D α)))
+    (states : Fin n → ι) (rows : Fin n → AbsorptionRow n α) (start : Fin n)
+    (columns : Fin n → Fin n → ℚ) (w : Fin n → ℚ) (c : ℚ)
+    (valid : absorptionColumnsCheck rows start columns w c = true)
+    (source : ∀ k i, (f k).bind (· (states i)) = (rows i).run (fun j => k (states j)))
+    : Admissible ((functionValue (some f)).bind (· (states start))) ∧ ∀ t, probe ((functionValue (some f)).bind (· (states start))) t =
+      terminalProbe rows (fun j => columns j start) t := by
+  have cert := valid
+  simp only [absorptionColumnsCheck, Bool.and_eq_true, decide_eq_true_eq] at cert
+  have pos := (absorption_stages rows _ (columns start) w c (cert.2 start) start).1
+  exact functionValue_absorption_atoms_of_track f (states start) rows start columns w c valid _
+    (absorption_source_tracks f states rows source pos start)
+    (fun d => absorption_flat_agrees f states rows source d start) rfl
 
 theorem functionValue_absorption_probe {ι α : Type}
     (f : (ι → Option (D α)) → Option (ι → Option (D α)))

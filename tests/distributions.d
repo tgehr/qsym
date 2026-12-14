@@ -1409,7 +1409,7 @@ private Case[] cases(){
 	Case("OpenBoundaryOddVertex","(λ(y:ℝ).massD(weightD(λ(x:ℝ).x,graphFibreD(λ(x:ℝ).x^2+1,y))))(1)","ℝ","undefined(ℝ)"),
 	Case("OpenBoundaryOddOutside","(λ(y:ℝ).massD(weightD(λ(x:ℝ).x,graphFibreD(λ(x:ℝ).x^2+1,y))))(0)","ℝ","0"),
 	Case("OpenBoundaryOddInside","(λ(y:ℝ).massD(weightD(λ(x:ℝ).x,graphFibreD(λ(x:ℝ).x^2+1,y))))(5)","ℝ","0"),
-	Case("OrderedMaskBoth","λ(g:ℝ→ℝ).λ(y:ℝ).massD(weightD(g,graphFibreD(λ(x:ℝ).x^2+1,y)))","(ℝ→ℝ)→ℝ→ℝ","λ(g:ℝ→ℝ). λ(y:ℝ). [1<y]·(g(-sqrt(y-1))·sqrt(y-1)⁻¹·(1/2)+g(sqrt(y-1))·sqrt(y-1)⁻¹·(1/2))+[y≤1]·(guard(y<1∧(defined(g)),(0:ℝ)))"),
+	Case("OrderedMaskBoth","λ(g:ℝ→ℝ).λ(y:ℝ).massD(weightD(g,graphFibreD(λ(x:ℝ).x^2+1,y)))","(ℝ→ℝ)→ℝ→ℝ","λ(g:ℝ→ℝ). λ(y:ℝ). (guard(y≠1,(0:ℝ)))+[1<y]·(g(-sqrt(y-1))·sqrt(y-1)⁻¹·(1/2)+g(sqrt(y-1))·sqrt(y-1)⁻¹·(1/2))"),
 	Case("OrderedMaskOne","λ(y:ℝ).massD(weightD(λ(x:ℝ).x^2,(maskedGraphD(λ(x:ℝ).0<x,λ(x:ℝ).x^2+1))(y)))","ℝ→ℝ","λ(y:ℝ). [1<y]·((y-1)·sqrt(y-1)⁻¹·(1/2))"),
 	Case("OrderedMaskOpposite","λ(y:ℝ).massD(weightD(λ(x:ℝ).x,graphFibreD(λ(x:ℝ).x^2+1,y)))","ℝ→ℝ","λ(y:{y:ℝ | y≠1}). (0:ℝ)"),
 	Case("OrdinaryQuadraticLeftFarClosed","Λy.∫dx [-1≤x<0]·λ[x]·δ(x²+1)[y]","Distribution(ℝ)","Λ(y:ℝ). ([1<y∧y≤2]·(sqrt(y-1)⁻¹·(1/2)))·λ[y]"),
@@ -1575,9 +1575,9 @@ private Case[] cases(){
 	Case("BindPairingNaturalPartial","λ(d:Distribution(ℝ)).massD(weightD(λ(n:ℕ).guard(0<n,(n:ℝ)),bindD(d,λ(x:ℝ).scaleD(x,δ((3:ℕ))))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (3·x)·d[x]"),
 	Case("BindPairingFunction","λ(d:Distribution(ℝ)).massD(weightD(λ(f:ℝ→ℝ).f(2),bindD(d,λ(x:ℝ).δ(λ(a:ℝ).x+a))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (x+2)·d[x]"),
 	Case("BindPairingDistribution","λ(d:Distribution(ℝ)).massD(weightD(λ(q:Distribution(ℝ)).massD(q),bindD(d,λ(x:ℝ).δ(δ(x)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx d[x]"),
-	Case("BindPairingRealKernel","λ(k:ℝ→Distribution(ℝ)).λ(d:Distribution(ℝ)).massD(weightD(λ(y:ℝ).y,bindD(d,k)))","(ℝ→Distribution(ℝ))→Distribution(ℝ)→ℝ","λ(k:ℝ→Distribution(ℝ)). λ(d:{d:Distribution(ℝ) | defined(k)}). ∫dx (∫dy (y)·(k(x))[y])·d[x]"),
-	Case("BindPairingTwoUnknown","λ(k:ℝ→Distribution(ℕ)).λ(g:ℕ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(g,bindD(d,k)))","(ℝ→Distribution(ℕ))→(ℕ→ℝ)→Distribution(ℝ)→ℝ","λ(k:ℝ→Distribution(ℕ)). λ(g:ℕ→ℝ). λ(d:{d:Distribution(ℝ) | (defined(g))∧(defined(k))}). ∫dx (∫(x1:ℕ). (weightD(g,k(x)))[x1])·d[x]"),
-	Case("BindPairingTestUnknown","λ(g:ℕ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(g,bindD(d,λ(x:ℝ).scaleD(x,δ((3:ℕ))))))","(ℕ→ℝ)→Distribution(ℝ)→ℝ","λ(g:ℕ→ℝ). λ(d:{d:Distribution(ℝ) | defined(g)}). ∫dx (x·g(3))·d[x]"),
+	Case("BindPairingRealKernel","λ(k:ℝ→Distribution(ℝ)).λ(d:Distribution(ℝ)).massD(weightD(λ(y:ℝ).y,bindD(d,k)))","(ℝ→Distribution(ℝ))→Distribution(ℝ)→ℝ","λ(k:ℝ→Distribution(ℝ)). λ(d:Distribution(ℝ)). ∫dx (∫dy (y)·(k(x))[y])·d[x]"),
+	Case("BindPairingTwoUnknown","λ(k:ℝ→Distribution(ℕ)).λ(g:ℕ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(g,bindD(d,k)))","(ℝ→Distribution(ℕ))→(ℕ→ℝ)→Distribution(ℝ)→ℝ","λ(k:ℝ→Distribution(ℕ)). λ(g:ℕ→ℝ). λ(d:Distribution(ℝ)). ∫dx (∫(x1:ℕ). (weightD(g,k(x)))[x1])·d[x]"),
+	Case("BindPairingTestUnknown","λ(g:ℕ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(g,bindD(d,λ(x:ℝ).scaleD(x,δ((3:ℕ))))))","(ℕ→ℝ)→Distribution(ℝ)→ℝ","λ(g:ℕ→ℝ). λ(d:Distribution(ℝ)). ∫dx (x·g(3))·d[x]"),
 	Case("BindPairingTestSelected","λ(h:ℕ→ℕ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(h(1),bindD(d,λ(x:ℝ).scaleD(x,δ((3:ℕ))))))","(ℕ→ℕ→ℝ)→Distribution(ℝ)→ℝ","λ(h:ℕ→ℕ→ℝ). λ(d:{d:Distribution(ℝ) | (1∈domain(h))}). ∫dx (x·(h(1))(3))·d[x]"),
 	Case("BindPairingKnownPole","massD(weightD(λ(y:ℝ).1/y,bindD(δ((-1:ℝ)),λ(x:ℝ).scaleD(x,δ(x+1)))))","ℝ","undefined(ℝ)"),
 	Case("BindPairingNoRows","massD(weightD(λ(n:ℕ).undefined(ℝ),bindD(zeroD(ℝ),λ(x:ℝ).scaleD(x,δ((3:ℕ))))))","ℝ","0"),
@@ -1593,9 +1593,9 @@ private Case[] cases(){
 	Case("OrderedBindFunctionOutput","λ(d:Distribution(ℝ)).massD(bindD(d,λ(x:ℝ).scaleD(x,δ(λ(a:ℝ).x+a))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (x)·d[x]"),
 	Case("OrderedBindDistOutput","λ(d:Distribution(ℝ)).massD(bindD(d,λ(x:ℝ).scaleD(x,δ(δ(x)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (x)·d[x]"),
 	Case("OrderedBindTypeOutput","λ(d:Distribution(ℝ)).massD(bindD(d,λ(x:ℝ).scaleD(x,δ(Distribution(ℝ)))))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (x)·d[x]"),
-	Case("OrderedBindUnknownReal","λ(k:ℝ→Distribution(ℝ)).λ(d:Distribution(ℝ)).massD(bindD(d,k))","(ℝ→Distribution(ℝ))→Distribution(ℝ)→ℝ","λ(k:ℝ→Distribution(ℝ)). λ(d:{d:Distribution(ℝ) | defined(k)}). ∫dx (∫dx1 (k(x))[x1])·d[x]"),
-	Case("OrderedBindUnknownNatural","λ(k:ℝ→Distribution(ℕ)).λ(d:Distribution(ℝ)).massD(bindD(d,k))","(ℝ→Distribution(ℕ))→Distribution(ℝ)→ℝ","λ(k:ℝ→Distribution(ℕ)). λ(d:{d:Distribution(ℝ) | defined(k)}). ∫dx (∫(x1:ℕ). (k(x))[x1])·d[x]"),
-	Case("OrderedBindUnknownFunction","λ(k:(ℝ→ℝ)→Distribution(ℕ)).λ(d:Distribution(ℝ→ℝ)).massD(bindD(d,k))","((ℝ→ℝ)→Distribution(ℕ))→Distribution(ℝ→ℝ)→ℝ","λ(k:(ℝ→ℝ)→Distribution(ℕ)). λ(d:{d:Distribution(ℝ→ℝ) | defined(k)}). ∫(x:ℝ→ℝ). (∫(x1:ℕ). (k(x))[x1])·d[x]"),
+	Case("OrderedBindUnknownReal","λ(k:ℝ→Distribution(ℝ)).λ(d:Distribution(ℝ)).massD(bindD(d,k))","(ℝ→Distribution(ℝ))→Distribution(ℝ)→ℝ","λ(k:ℝ→Distribution(ℝ)). λ(d:Distribution(ℝ)). ∫dx (∫dx1 (k(x))[x1])·d[x]"),
+	Case("OrderedBindUnknownNatural","λ(k:ℝ→Distribution(ℕ)).λ(d:Distribution(ℝ)).massD(bindD(d,k))","(ℝ→Distribution(ℕ))→Distribution(ℝ)→ℝ","λ(k:ℝ→Distribution(ℕ)). λ(d:Distribution(ℝ)). ∫dx (∫(x1:ℕ). (k(x))[x1])·d[x]"),
+	Case("OrderedBindUnknownFunction","λ(k:(ℝ→ℝ)→Distribution(ℕ)).λ(d:Distribution(ℝ→ℝ)).massD(bindD(d,k))","((ℝ→ℝ)→Distribution(ℕ))→Distribution(ℝ→ℝ)→ℝ","λ(k:(ℝ→ℝ)→Distribution(ℕ)). λ(d:Distribution(ℝ→ℝ)). ∫(x:ℝ→ℝ). (∫(x1:ℕ). (k(x))[x1])·d[x]"),
 	Case("OrderedBindSelected","λ(k:ℕ→ℝ→Distribution(ℝ)).λ(d:Distribution(ℝ)).massD(bindD(d,k(3)))","(ℕ→ℝ→Distribution(ℝ))→Distribution(ℝ)→ℝ","λ(k:ℕ→ℝ→Distribution(ℝ)). λ(d:{d:Distribution(ℝ) | (3∈domain(k))}). ∫dx (∫dx1 ((k(3))(x))[x1])·d[x]"),
 	Case("OrderedBindMissing","massD(bindD(zeroD(ℝ),undefined(ℝ→Distribution(ℝ))))","ℝ","undefined(ℝ)"),
 	Case("OrderedBindEmpty","massD(bindD(zeroD(ℝ),λ(x:ℝ).undefined(Distribution(ℝ))))","ℝ","0"),
@@ -1617,10 +1617,10 @@ private Case[] cases(){
 	Case("WeightPairingZeroPole","massD(weightD(λ(x:ℝ).1/x,weightD(λ(x:ℝ).0*x,δ((0:ℝ)))))","ℝ","undefined(ℝ)"),
 	Case("WeightPairingEmpty","massD(weightD(λ(x:ℝ).undefined(ℝ),weightD(λ(x:ℝ).undefined(ℝ),zeroD(ℝ))))","ℝ","0"),
 	Case("WeightPairingMissingWeight","massD(weightD(λ(x:ℝ).x,weightD(undefined(ℝ→ℝ),zeroD(ℝ))))","ℝ","undefined(ℝ)"),
-	Case("WeightPairingBothOpaque","λ(g:ℝ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(g,weightD(g,d)))","(ℝ→ℝ)→Distribution(ℝ)→ℝ","λ(g:ℝ→ℝ). λ(d:{d:Distribution(ℝ) | defined(g)}). ∫dx (g(x)·g(x))·d[x]"),
+	Case("WeightPairingBothOpaque","λ(g:ℝ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(g,weightD(g,d)))","(ℝ→ℝ)→Distribution(ℝ)→ℝ","λ(g:ℝ→ℝ). λ(d:Distribution(ℝ)). ∫dx (g(x)·g(x))·d[x]"),
 	Case("WeightPairingPartialWeights","λ(k:ℕ→(ℝ→ℝ)).λ(d:Distribution(ℝ)).massD(weightD(k(1),weightD(k(0),d)))","(ℕ→ℝ→ℝ)→Distribution(ℝ)→ℝ","λ(k:ℕ→ℝ→ℝ). λ(d:{d:Distribution(ℝ) | ((0∈domain(k)))∧((1∈domain(k)))}). ∫dx ((k(0))(x)·(k(1))(x))·d[x]"),
 	Case("WeightPairingPartialApplied","(λ(k:ℕ→(ℝ→ℝ)).λ(d:Distribution(ℝ)).massD(weightD(k(1),weightD(k(0),d))))(λ(n:ℕ).undefined(ℝ→ℝ))(zeroD(ℝ))","ℝ","undefined(ℝ)"),
-	Case("WeightPairingMixed","λ(g:ℝ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(λ(x:ℝ).x+1,weightD(g,d)))","(ℝ→ℝ)→Distribution(ℝ)→ℝ","λ(g:ℝ→ℝ). λ(d:{d:Distribution(ℝ) | defined(g)}). ∫dx (g(x)·(x+1))·d[x]"),
+	Case("WeightPairingMixed","λ(g:ℝ→ℝ).λ(d:Distribution(ℝ)).massD(weightD(λ(x:ℝ).x+1,weightD(g,d)))","(ℝ→ℝ)→Distribution(ℝ)→ℝ","λ(g:ℝ→ℝ). λ(d:Distribution(ℝ)). ∫dx (g(x)·(x+1))·d[x]"),
 	Case("WeightPairingMissingSource","massD(weightD(λ(x:ℝ).x+1,weightD(λ(x:ℝ).x-1,undefined(Distribution(ℝ)))))","ℝ","undefined(ℝ)"),
 	Case("WeightPairingOne","λ(d:Distribution(ℝ)).massD(weightD(λ(x:ℝ).x-1,d))","Distribution(ℝ)→ℝ","λ(d:Distribution(ℝ)). ∫dx (x-1)·d[x]"),
 	Case("BranchedFibreFull","λ(y:ℝ).graphFibreD(λ(x:ℝ).x^2+1,y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if 1<y then (2·sqrt(y-1))⁻¹·δ(-sqrt(y-1))[x]+(2·sqrt(y-1))⁻¹·δ(sqrt(y-1))[x] else (guard(y<1,Λ(x:ℝ). 0))[x]"),
@@ -1634,7 +1634,7 @@ private Case[] cases(){
 	Case("BranchedFibreTranslated","λ(y:ℝ).graphFibreD(λ(x:ℝ).2*x^2-2*x+1,y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if 1/2<y then (2·sqrt(y·(1/2)-1/4))⁻¹·(1/2)·δ(-sqrt(y·(1/2)-1/4)+1/2)[x]+(2·sqrt(y·(1/2)-1/4))⁻¹·(1/2)·δ(sqrt(y·(1/2)-1/4)+1/2)[x] else (guard(y<1/2,Λ(x:ℝ). 0))[x]"),
 	Case("BranchedFibreFraction","graphFibreD(λ(x:ℝ).2*x^2-x-1,0)","Distribution(ℝ)","Λ(x:ℝ). 1/3·δ(-1/2)[x]+1/3·δ(1)[x]"),
 	Case("BranchedFibreSourceHole","λ(y:ℝ).(maskedGraphD(λ(x:ℝ).0<1/x,λ(x:ℝ).x^2+1))(y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if 1<y then [(guard(defined(sqrt(y-1)),0<(-sqrt(y-1))⁻¹))]·(2·sqrt(y-1))⁻¹·δ(-sqrt(y-1))[x]+[(guard(defined(sqrt(y-1)),0<sqrt(y-1)⁻¹))]·(2·sqrt(y-1))⁻¹·δ(sqrt(y-1))[x] else (guard(y<1,Λ(x:ℝ). 0))[x]"),
-	Case("BranchedFibrePartial","λ(p:ℝ→𝔹).λ(y:ℝ).(maskedGraphD(p,λ(x:ℝ).x^2+1))(y)","(ℝ→𝔹)→ℝ→Distribution(ℝ)","λ(p:ℝ→𝔹). λ(y:{y:ℝ | defined(p)}). Λ(x:ℝ). if 1<y then [p(-sqrt(y-1))]·(2·sqrt(y-1))⁻¹·δ(-sqrt(y-1))[x]+[p(sqrt(y-1))]·(2·sqrt(y-1))⁻¹·δ(sqrt(y-1))[x] else if y<1 then 0 else (guard(¬p(0),Λ(x:ℝ). 0·δ(0)[x]))[x]"),
+	Case("BranchedFibrePartial","λ(p:ℝ→𝔹).λ(y:ℝ).(maskedGraphD(p,λ(x:ℝ).x^2+1))(y)","(ℝ→𝔹)→ℝ→Distribution(ℝ)","λ(p:ℝ→𝔹). λ(y:ℝ). Λ(x:ℝ). if 1<y then [p(-sqrt(y-1))]·(2·sqrt(y-1))⁻¹·δ(-sqrt(y-1))[x]+[p(sqrt(y-1))]·(2·sqrt(y-1))⁻¹·δ(sqrt(y-1))[x] else if y<1 then 0 else (guard(¬p(0),Λ(x:ℝ). 0·δ(0)[x]))[x]"),
 	Case("BranchedFibreAbsent","λ(p:ℝ→𝔹).(maskedGraphD(p,λ(x:ℝ).x^2+1))(undefined(ℝ))","(ℝ→𝔹)→Distribution(ℝ)","λ(p:ℝ→𝔹). undefined(Distribution(ℝ))"),
 	Case("BranchedFibreBadTarget","λ(y:ℝ).graphFibreD(λ(x:ℝ).x^2+1,1/y)","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). if guard(y≠0,0<y∧y<1) then (2·sqrt(-1+y⁻¹))⁻¹·δ(-sqrt(-1+y⁻¹))[x]+(2·sqrt(-1+y⁻¹))⁻¹·δ(sqrt(-1+y⁻¹))[x] else (guard(guard(y≠0,y<0∨1<y),Λ(x:ℝ). 0))[x]"),
 	Case("BranchedFibreMissing","graphFibreD(λ(x:ℝ).x^2+1,undefined(ℝ))","Distribution(ℝ)","undefined(Distribution(ℝ))"),
@@ -5642,7 +5642,8 @@ private Case[] cases(){
 	Case("RankedKernelRawAt","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000000)","Distribution(ℝ)","(μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else ((n:ℝ)·f(n sub 1))[x]+((-n+1:ℝ)·f(n sub 2))[x])(1000000)"),
 	Case("RankedKernelAbsentState","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(0 sub 1),2)","ℝ","undefined(ℝ)"),
 	Case("RankedKernelMissingExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then undefined(Distribution(ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(64))","ℝ","undefined(ℝ)"),
-	Case("RankedKernelInvalidStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(2))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(0)[x] else ((n:ℝ)·f(n sub 1))[x]+((-n+1:ℝ)·f(n sub 2))[x])(2))[x]"),
+	// At n=1 the zero-weight call still evaluates the partial argument 1 sub 2.
+	Case("RankedKernelInvalidStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(2))","ℝ","undefined(ℝ)"),
 	Case("RankedKernelUnnormalized","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD(2,f(n sub 2))))(65))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else ((n:ℝ)·f(n sub 1))[x]+(2·f(n sub 2))[x])(65))[x]"),
 	// Where the recursion reads its call at its own argument, its masses there
 	// are missing, as those of the recursion on masses are.
@@ -6078,7 +6079,7 @@ private Case[] cases(){
 	Case("GraphSourceMassBoundReal","λ(f:ℝ→ℝ).massD(pushforwardOnD(λ(x:ℝ).0<x∧x<1,f))","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx (guard((x∈domain(f)),[0<x∧x<1]))·λ[x]"),
 	Case("GraphSourceMassBoundNatural","λ(f:ℝ→ℕ).massD(pushforwardOnD(λ(x:ℝ).0<x∧x<1,f))","(ℝ→ℕ)→ℝ","λ(f:ℝ→ℕ). ∫dx (guard((x∈domain(f)),[0<x∧x<1]))·λ[x]"),
 	Case("GraphSourceMassBoundPredicate","λ(p:ℝ→𝔹).massD(pushforwardOnD(p,λ(x:ℝ).(1:ℕ)))","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). ∫dx [p(x)]·λ[x]"),
-	Case("GraphSourceMassBoth","λ(p:ℝ→𝔹).λ(f:ℝ→ℕ).massD(pushforwardOnD(p,f))","(ℝ→𝔹)→(ℝ→ℕ)→ℝ","λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℕ | defined(p)}). ∫dx (guard((x∈domain(f)),[p(x)]))·λ[x]"),
+	Case("GraphSourceMassBoth","λ(p:ℝ→𝔹).λ(f:ℝ→ℕ).massD(pushforwardOnD(p,f))","(ℝ→𝔹)→(ℝ→ℕ)→ℝ","λ(p:ℝ→𝔹). λ(f:ℝ→ℕ). ∫dx (guard((x∈domain(f)),[p(x)]))·λ[x]"),
 	Case("GraphSourceMassPair","massD(pushforwardOnD(λ(x:ℝ).0≤x∧x≤1,λ(x:ℝ).(x,x^2)))","ℝ","1"),
 	Case("GraphSourceMassWindowFunction","massD(pushforwardOnD(λ(x:ℝ).-2<x∧x≤5,λ(x:ℝ).λ(z:ℝ).1/x))","ℝ","7"),
 	Case("GraphSourceMassFinitePoint","λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).x=0∧p(x),λ(x:ℝ).(0:ℕ)))","(ℝ→𝔹)→ℝ","λ(p:{p:ℝ→𝔹 | defined([p(0)])}). (0:ℝ)"),
@@ -6354,7 +6355,8 @@ private Case[] cases(){
 	Case("MovingPairClosedFunction","(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(2*n))))","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(n:ℝ)[x] else 0"),
 	Case("MovingPairClosedMillion","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(2*n))))(1000000))","ℝ","0"),
 	Case("MovingPairClosedMissing","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(guard(n≠18,n+1))),scaleD(1/4,f(2*n))))(18))","ℝ","undefined(ℝ)"),
-	Case("MovingPairClosedPartial","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(guard(n≠18,n+1))),scaleD(1/4,f(2*n))))(17))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(n:ℝ)[x] else (1/2·f(guard(n≠18,n+1)))[x]+(1/4·f(2·n))[x])(17))[x]"),
+	// The first successor reaches 18, where the next call has a missing argument.
+	Case("MovingPairClosedPartial","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(guard(n≠18,n+1))),scaleD(1/4,f(2*n))))(17))","ℝ","undefined(ℝ)"),
 	Case("MovingPairClosedTerminalChart","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(n-1)),scaleD(1/4,f(2*n))))((7:ℝ)),7)","ℝ","0"),
 	Case("BranchIterationValue","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(abs(n)))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(3)[x]"),
 	Case("BranchIterationRejected","massD((μ₀(k:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<2 then if n=0 then addD(scaleD(2/3,k(1)),scaleD(1/3,k(2))) else addD(zeroD(ℕ),zeroD(ℕ)) else δ(n))(0))","ℝ","1/3"),
@@ -6692,6 +6694,9 @@ private Case[] cases(){
 	Case("FiniteDatumPair","massD(weightD(λ(t:𝔹×ℕ).[get(t,0)],"~finiteWalk("1/2","1/2","1","3","𝔹×ℕ","(false,(4:ℕ))","(true,(5:ℕ))")~"))","ℝ","1/3"),
 	Case("FiniteDatumVector","massD(weightD(λ(t:ℝ^2).[get(t,0)=1],"~finiteWalk("1/2","1/2","1","3","ℝ^2","((0:ℝ),(2:ℝ))","((1:ℝ),(2:ℝ))")~"))","ℝ","1/3"),
 	Case("FiniteDatumBoolState","massD((μ₀(k:𝔹→Distribution(ℝ)).λ(b:𝔹).if b then δ((4:ℝ)) else addD(scaleD(1/4,k(true)),scaleD(1/4,k(false))))(false))","ℝ","1/3"),
+	Case("MixedKernelMass","massD((μ₀(k:𝔹→Distribution(𝔹)).λ(x:𝔹).1/4·δ(true)+1/2·(1/2·k(¬x)+1/2·δ(x)))(false))","ℝ","2/3"),
+	// A zero coefficient still visits its point. Partial tests can see it.
+	Case("MixedKernelPartial","massD(weightD(λ(v:𝔹).if v then 1 else undefined(ℝ),(μ₀(k:𝔹→Distribution(𝔹)).λ(x:𝔹).1/4·δ(true)+1/2·(1/2·k(¬x)+0·δ(false)))(false)))","ℝ","undefined(ℝ)"),
 	Case("AbsorptionWalk","massD("~finiteWalk("1/2","1/2")~")","ℝ","1"),
 	Case("AbsorptionKilled","massD("~finiteWalk("1/4","1/4")~")","ℝ","1/3"),
 	Case("AbsorptionUpper","massD(weightD(λ(a:ℝ).[a=1],"~finiteWalk("1/2","1/2")~"))","ℝ","1/3"),
@@ -7892,7 +7897,9 @@ private void run(string directory){
 			auto form=c.name["BindPairing".length..$];
 			bool realChart=["Affine","Square","Signed","Window","RealKernel"].canFind(form);
 			bool pushed=realChart||["Natural","NaturalPartial","Function","Distribution","TwoUnknown","TestUnknown","TestSelected"].canFind(form);
-			enforce((certificate.indexOf("Distribution.mass_weight_bind_values ")>=0)==pushed,c.name);
+			bool variableKernel=form=="RealKernel"||form=="TwoUnknown";
+			enforce((certificate.indexOf("Distribution.mass_weight_bind_values ")>=0)==(pushed&&variableKernel),c.name);
+			enforce((certificate.indexOf("Distribution.mass_weight_bind_lambda ")>=0)==(pushed&&!variableKernel),c.name);
 			enforce((certificate.indexOf("Distribution.GraphFibre.realBind_weight_total ")>=0)==realChart,c.name);
 		}
 		if(c.name=="OrderedBindTwice")

@@ -61,6 +61,7 @@ private struct AbsorptionState {
 	uint atom=uint.max,rewardArg=uint.max,rewardTrial=uint.max,rewardValue=uint.max,rewardProof=uint.max;
 	uint[2] next,weight,argument;
 	uint transfers;
+	bool auxiliary;
 }
 
 private struct AbsorptionProof {
@@ -568,6 +569,7 @@ enum IntegrationLevel { full, deltas, none }
 final class Bindings{
 	private IntegrationLevel integration;
 	bool integrateDiscrete() const{ return integration!=IntegrationLevel.none; }
+	bool integrateContinuous() const{ return integration==IntegrationLevel.full; }
 	private Table!(uint,bool) continuous;
 	// In delta-only mode leave a mixed observation intact if any branch
 	// includes Lebesgue measure. This also covers nested weightD and bindD.
@@ -4973,7 +4975,7 @@ final class Bindings{
 			bool reads=depth+1<count;
 			foreach(i;0..count) if(i<=depth&&depends(at(id),depth-cast(uint)i)) reads=true;
 			if(!reads) return id;
-			auto key=(cast(ulong)id<<8)|depth; auto cached=memo.get(key,uint.max); if(cached!=uint.max) return cached;
+			auto key=(cast(ulong)id<<32)|depth; auto cached=memo.get(key,uint.max); if(cached!=uint.max) return cached;
 			uint result=id;
 			if(n.op==BoundOp.defined&&chained(n.a,depth)) result=scalar(context(at(id)),arena.boolean(true)).id;
 			else if(n.op==BoundOp.sequence&&chained(n.a,depth)) result=visit(n.b,depth);
@@ -15047,12 +15049,23 @@ final class Bindings{
 	}
 	// Rebuild a finite datum in the destination binding context. Canonicalizing
 	// the scalar embeddings makes graph keys independent of arithmetic syntax.
-	private BoundTerm absorptionDatum(uint id,Scope ctx,bool canonical=false){
+	// An observation can inspect the presentation inside an emitted point.
+	// Keep presentations opaque as state keys and for whole-law rewrites.
+	private BoundTerm absorptionDatum(uint id,Scope ctx,bool canonical=false,bool presentations=false){
 		auto n=nodes[id];
 		switch(n.op){
+			case BoundOp.distributionZero:
+				if(!presentations) return BoundTerm.init;
+				return distribution(ctx,BoundOp.distributionZero,[],pool.view(type(at(id))).fields[0]);
+			case BoundOp.distributionDirac:{
+				if(!presentations) return BoundTerm.init;
+				auto point=absorptionDatum(n.a,ctx,canonical,presentations);
+				if(point==BoundTerm.init) return BoundTerm.init;
+				return distribution(ctx,BoundOp.distributionDirac,[point]);
+			}
 			case BoundOp.unit,BoundOp.vectorNil:return tuple(ctx,[],type(at(id)));
 			case BoundOp.pair,BoundOp.vectorCons:{
-				auto first=absorptionDatum(n.a,ctx,canonical),rest=absorptionDatum(n.b,ctx,canonical);
+				auto first=absorptionDatum(n.a,ctx,canonical,presentations),rest=absorptionDatum(n.b,ctx,canonical,presentations);
 				if(first==BoundTerm.init||rest==BoundTerm.init) return BoundTerm.init;
 				return intern(BoundNode(n.op,ctx.index,n.type,first.id,rest.id));
 			}
@@ -17714,10 +17727,13 @@ final class Bindings{
 			}
 			auto kernel=at(call.a),fn=at(nodes[node(kernel).a].a),open=context(fn);
 			auto start=at(call.b);
-			if(node(fn).op!=BoundOp.lambda||nodes[node(fn).a].op!=BoundOp.conditional) return miss;
+			// Specializing at a concrete state may eliminate a bind or guard
+			// before there is a visible conditional in the kernel.
+			if(node(fn).op!=BoundOp.lambda) return miss;
 			// A bare distribution is reducible here only if its flat
 			// iteration is forced to stay missing on a reachable cycle.
 			if(whole){
+				if(nodes[node(fn).a].op!=BoundOp.conditional) return miss;
 				uint fuel=128; bool hasTransfer;
 				bool jump(uint id){
 					auto step=nodes[id];
@@ -17758,18 +17774,41 @@ final class Bindings{
 				}
 				return j;
 			}
+			// A weighted sum may return immediately on one branch, or branch
+			// again before making its recursive call. Share these subtrees as
+			// auxiliary rows in the same finite system. They are inlined in
+			// the Lean source-step proof, never treated as new kernel inputs.
+			Table!(uint,uint) branches;
+			bool expanded;
+			uint auxiliary(uint term){
+				auto j=branches.get(term,uint.max);
+				if(j==uint.max){
+					if(states.length>=32) return uint.max;
+					j=cast(uint)states.length;
+					AbsorptionState state;
+					state.input=start.id;
+					state.auxiliary=true;
+					state.normal=lambda(at(term)).id;
+					states~=state;
+					branches.set(term,j);
+				}
+				expanded=true;
+				return j;
+			}
 			if(index(start.id)==uint.max) return miss;
 			for(size_t i=0;i<states.length;++i){
 				auto state=states[i];
-				auto input=absorptionDatum(state.input,open);
-				state.trial=lambda(apply(fn,input)).id;
-				state.normal=tryForward(at(state.trial));
+				if(!state.auxiliary){
+					auto input=absorptionDatum(state.input,open);
+					state.trial=lambda(apply(fn,input)).id;
+					state.normal=tryForward(at(state.trial));
+				}
 				if(state.normal==uint.max||nodes[state.normal].op!=BoundOp.lambda) return miss;
 				auto row=nodes[nodes[state.normal].a];
 
 				AbsorptionRow systemRow;
 				if(row.op==BoundOp.distributionDirac){
-					auto atom=absorptionDatum(row.a,ctx);
+					auto atom=absorptionDatum(row.a,ctx,false,!whole);
 					auto point=atom;
 					if(atom==BoundTerm.init){
 						if(depends(at(row.a),0)) return miss;
@@ -17813,10 +17852,14 @@ final class Bindings{
 							if(!absorptionNumber(rate,weight)||weight<Rational(0)) return miss;
 							jump=nodes[transfer.b];
 						}else if(fork) return miss;
-						if(jump.op!=BoundOp.apply||nodes[jump.a].op!=BoundOp.variable||nodes[jump.a].data!=0) return miss;
-						state.next[j]=index(jump.b);
+						if(jump.op==BoundOp.apply&&nodes[jump.a].op==BoundOp.variable&&nodes[jump.a].data==0){
+							state.next[j]=index(jump.b);
+							state.argument[j]=jump.b;
+						}else{
+							if(whole||realBind||rate==uint.max) return miss;
+							state.next[j]=auxiliary(transfer.b);
+						}
 						if(state.next[j]==uint.max) return miss;
-						state.argument[j]=jump.b;
 						state.weight[j]=rate;
 						systemRow.successors~=state.next[j];
 						systemRow.weights~=weight;
@@ -17827,6 +17870,10 @@ final class Bindings{
 			}
 			// Pure forwarding cycles and retractions have cheaper specialized certificates.
 			if(!weightedTransfer) return miss;
+			if(expanded){
+				if(pointId!=uint.max) return miss;
+				symbolic=true;
+			}
 			bool[] stalled;
 			if(whole){
 				stalled=absorptionStalls(rows);
@@ -17837,12 +17884,14 @@ final class Bindings{
 				foreach(i,ref state;states){
 					rows[i].emission=state.atom==uint.max?Rational(0):Rational(1);
 					if(!weighted&&state.atom!=uint.max)
-						state.rewardTrial=sequence(at(state.rewardArg),scalar(ctx,arena.real_(1))).id;
+						state.rewardTrial=expanded?scalar(ctx,arena.real_(1)).id:
+							sequence(at(state.rewardArg),scalar(ctx,arena.real_(1))).id;
 				}
 			}
 			if(realBind&&anchor==uint.max) return miss;
 			if(!solveAbsorption(rows,solution,symbolic)) return miss;
 			foreach(ref state;states){
+				if(state.auxiliary) continue;
 				auto checked=checkForward(at(state.trial),at(state.normal),depth);
 				if(checked.output==uint.max) return miss;
 				state.proof=checked.proof;
@@ -29796,8 +29845,11 @@ final class Bindings{
 						auto binder=at(result.output),body=at(current.a); Sort sort;
 						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&
 							(pool.view(type(body)).kind==TypeKind.distribution||!pool.scalarSort(type(variable(context(body),0)),sort))){
-							auto present=presentBinderBody(body);
-							if(present!=body){ next=inheritHint(binder,lambda(present)); rule=BindingRule.lambdaPresent; }
+							// A present parameter stays present under a sum, integral or
+							// inner lambda. In particular a zero row of a weighted sum
+							// does not need a guard on the outer test function.
+							auto present=presentPoints(binder,1);
+							if(present!=binder){ next=inheritHint(binder,present); rule=BindingRule.lambdaPresent; }
 						}
 						auto openable=next==BoundTerm.init&&current.op==BoundOp.lambda&&pool.scalarSort(type(variable(context(body),0)),sort)&&
 							!opened.get(body.id,false);
@@ -39386,6 +39438,8 @@ final class Bindings{
 					}
 					string denote(uint id){
 						auto n=nodes[id];
+						if(n.op==BoundOp.distributionZero) return "Distribution.Presentation.zero";
+						if(n.op==BoundOp.distributionDirac) return "(Distribution.Presentation.dirac "~denote(n.a)~")";
 						if(n.op==BoundOp.unit) return "()";
 						if(n.op==BoundOp.vectorNil) return "Fin.elim0";
 						if(n.op==BoundOp.pair) return "⟨"~denote(n.a)~", "~denote(n.b)~"⟩";
@@ -39397,7 +39451,8 @@ final class Bindings{
 					}
 					string present(uint id){
 						auto n=nodes[id];
-						if(n.op==BoundOp.unit||n.op==BoundOp.vectorNil)
+						if(n.op==BoundOp.distributionDirac) return "(congrArg Distribution.diracValue "~present(n.a)~")";
+						if(n.op==BoundOp.unit||n.op==BoundOp.vectorNil||n.op==BoundOp.distributionZero)
 							return "(@Eq.refl (Option ("~leanType(type(at(id)))~" : Binding.Ty).denote) (some "~denote(id)~"))";
 						if(n.op==BoundOp.pair||n.op==BoundOp.vectorCons)
 							return "(congrArg₂ "~(n.op==BoundOp.pair?"Tensor.pairValue ":"Tensor.consValue ")~present(n.a)~" "~present(n.b)~")";
@@ -39410,32 +39465,41 @@ final class Bindings{
 						foreach_reverse(part;parts) more="(Fin.cases "~part~" "~more~")";
 						return more;
 					}
-					string[] inputs,rows,values,bounds,certificates,rewards,rewardProofs,points;
+					string[] inputs,rows,values,bounds,certificates,rewards,rewardProofs,points,active;
+					auto expanded=false;
+					foreach(st;table.states) expanded|=st.auxiliary;
+					string shape(uint j) @safe{
+						auto st=table.states[j];
+						if(st.atom!=uint.max){
+							auto value=captured?"(Binding.Expr.eval_rename "~name(whole?table.point:st.rewardArg)~" Binding.Var.there ξ (ρ.cons (some k)))":present(st.atom);
+							return "(congrArg Distribution.diracValue "~value~")";
+						}
+						if(!st.transfers) return "rfl";
+						string edge(size_t b) @safe{
+							auto callProof=table.states[st.next[b]].auxiliary?shape(st.next[b]):
+								"(congrArg (fun a => a.bind k) "~present(st.argument[b])~")";
+							return st.weight[b]==uint.max?callProof:"(congrArg₂ Distribution.scaleValue "~present(st.weight[b])~" "~callProof~")";
+						}
+						return st.transfers==1?edge(0):"(congrArg₂ Distribution.addValue "~edge(0)~" "~edge(1)~")";
+					}
 					foreach(j,st;table.states){
 						inputs~=denote(st.input);
 						values~=SourceCertificates.q(table.solution.values[j]);
 						bounds~=SourceCertificates.q(table.solution.bounds[j]);
-						string shape;
 						if(captured&&!whole) points~=st.atom==uint.max?"(.constant none)":name(st.rewardArg);
 						if(st.atom!=uint.max){
 							rows~="(.stop "~(captured?"()":denote(st.atom))~")";
-							auto value=captured?"(Binding.Expr.eval_rename "~name(whole?table.point:st.rewardArg)~" Binding.Var.there ξ (ρ.cons (some k)))":present(st.atom);
-							shape="(congrArg Distribution.diracValue "~value~")";
-						}else if(nodes[nodes[st.normal].a].op==BoundOp.distributionZero){
-							rows~=".reject"; shape="rfl";
+						}else if(!st.transfers) rows~=".reject";
+						else if(st.transfers==1){
+							auto rate=st.weight[0]==uint.max?"none":"(some "~data(st.weight[0])~")";
+							rows~="(.advance "~rate~" "~to!string(st.next[0])~")";
 						}else{
-							string edge(size_t b){
-								auto callProof="(congrArg (fun a => a.bind k) "~present(st.argument[b])~")";
-								return st.weight[b]==uint.max?callProof:"(congrArg₂ Distribution.scaleValue "~present(st.weight[b])~" "~callProof~")";
-							}
-							if(st.transfers==1){
-								auto rate=st.weight[0]==uint.max?"none":"(some "~data(st.weight[0])~")";
-								rows~="(.advance "~rate~" "~to!string(st.next[0])~")";
-								shape=edge(0);
-							}else{
-								rows~="(.fork "~data(st.weight[0])~" "~data(st.weight[1])~" "~to!string(st.next[0])~" "~to!string(st.next[1])~")";
-								shape="(congrArg₂ Distribution.addValue "~edge(0)~" "~edge(1)~")";
-							}
+							rows~="(.fork "~data(st.weight[0])~" "~data(st.weight[1])~" "~to!string(st.next[0])~" "~to!string(st.next[1])~")";
+						}
+						if(expanded) active~=st.auxiliary?"false":"true";
+						if(st.auxiliary){
+							certificates~="True.intro";
+							continue;
 						}
 						if(weighted&&!symbolic){
 							if(st.atom!=uint.max){
@@ -39447,7 +39511,7 @@ final class Bindings{
 							}
 						}
 						auto actualInput=nodes[nodes[st.trial].a].b;
-						certificates~="(Distribution.Atomic.absorption_row_at (src := "~name(fn.id)~") (arg := "~name(actualInput)~") (rhs := "~name(nodes[st.normal].a)~") "~proofName(st.proof)~" ξ ρ k "~denote(st.input)~" "~present(actualInput)~" "~shape~")";
+						certificates~=(expanded?"(fun _ => ":"")~"(Distribution.Atomic.absorption_row_at (src := "~name(fn.id)~") (arg := "~name(actualInput)~") (rhs := "~name(nodes[st.normal].a)~") "~proofName(st.proof)~" ξ ρ k "~denote(st.input)~" "~present(actualInput)~" "~shape(cast(uint)j)~")"~(expanded?")":"");
 					}
 					stepPrefix~="noncomputable def "~tag~"Inputs : Fin "~size~" → ("~ity~" : Binding.Ty).denote := "~vector(inputs)~"\n";
 					stepPrefix~="noncomputable def "~tag~"Rows : Fin "~size~" → Distribution.Atomic.AbsorptionRow "~size~" "~(captured?"Unit":"("~oty~" : Binding.Ty).denote")~" := "~vector(rows)~"\n";
@@ -39498,12 +39562,19 @@ final class Bindings{
 							}else if(captured){
 								leaf=weighted?"(Eq.refl ("~name(st.rewardTrial)~".eval ξ ρ))":
 									"(Distribution.Atomic.terminal_mass_at "~name(st.rewardArg)~" "~name(nodes[st.rewardTrial].b)~" ξ ρ (Numeric.calculate_real_one ξ n"~to!string(nodes[nodes[st.rewardTrial].b].data)~" rfl))";
+							}else if(!weighted){
+								leaf="(Numeric.calculate_real_one ξ n"~to!string(nodes[st.rewardTrial].data)~" rfl)";
 							}else leaf="(Distribution.Atomic.absorption_reward_at (test := "~test~") (arg := "~name(st.rewardArg)~") (.refl "~name(st.rewardTrial)~") ξ ρ "~denote(st.atom)~" "~present(st.rewardArg)~" rfl).symm";
 							folded="(congrArg₂ Value.add (congrArg₂ Value.mul "~present(coefficient.id)~" "~leaf~") "~folded~")";
 						}
 						stepPrefix~="def "~tag~"Columns : Fin "~size~" → Fin "~size~" → ℚ := "~vector(columns)~"\n";
 						string pointArgs,stop,law="probe";
-						if(captured){
+						if(expanded){
+							law=weighted?"expanded_probe":"expanded_mass";
+							stepPrefix~="def "~tag~"Active : Fin "~size~" → Bool := "~vector(active)~"\n";
+							pointArgs=tag~"Active ";
+							stop="rfl ";
+						}else if(captured){
 							law=realBind?"points_bind_probe":weighted?"points_probe":"points_mass"; stop="rfl ";
 							stepPrefix~="noncomputable def "~tag~"Points"~dimDecl~" (γ : Binding.Globals) : Fin "~size~" → Binding.Expr "~ctxName(n.context)~" "~oty~" := "~vector(points)~"\n";
 							pointArgs=to!string(table.anchor)~" ("~tag~"Points"~dimArg~" γ) ";
@@ -41594,10 +41665,15 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => "~law~")"; break;
 				}
 				case BindingRule.distributionMassWeightBind:{
-					auto w=nodes[n.a],d=nodes[w.b];
+					auto w=nodes[n.a],d=nodes[w.b],kernel=nodes[d.b];
 					string val(uint id){ return " ("~name(id)~".eval ξ ρ)"; }
 					auto args=val(d.a)~val(d.b);
-					auto law="Distribution.mass_weight_bind_values"~args~val(w.a);
+					string law;
+					if(kernel.op==BoundOp.lambda){
+						auto arg=pool.view(type(at(d.b))).fields[0];
+						auto row="(fun x => "~name(kernel.a)~".eval ξ (Binding.Env.cons (a := "~leanType(arg)~") (some x) ρ))";
+						law="Distribution.mass_weight_bind_lambda"~val(d.a)~" "~row~val(w.a);
+					}else law="Distribution.mass_weight_bind_values"~args~val(w.a);
 					if(p.extra!=uint.max)
 						law="(Distribution.GraphFibre.realBind_weight_total"~args~" "~realBody(w.a)~" "~rowTotalProof(p.extra)~").trans ("~law~")";
 					proof=".ofEq (fun ξ ρ => "~law~")"; break;
