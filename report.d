@@ -14,16 +14,25 @@ struct Report {
     Collected law;
     string relation, tactic, meanTactic;
     bool indexed;
+    string massTactic; // when the report requires an additional unit mass proof
 
     /// Instantiate an axis only after deciding what is being observed.
-    string measure(string axis) const {
+    string measure(string axis, bool numericBits = false) const {
         import std.string : replace;
         import std.array : join;
         auto text = law.display;
         auto index = axis.length ? "[" ~ axis ~ "]" : "";
-        if (relation == "NestedNormalized") return text ~ index;
         if (indexed) return text.replace("@axis@",axis);
-        return law.atoms.length ? law.atoms.join(index ~ "+") ~ index : text;
+        // Tokens in an atom are closed literals. Render Boolean values
+        // before adding user-selected names to avoid changing an identifier.
+        string point(string literal) {
+            return numericBits ? literal.replace("true","1").replace("false","0") : literal;
+        }
+        if (relation == "NestedNormalized") return point(text) ~ index;
+        if (!law.atoms.length) return text;
+        string[] entries;
+        foreach (atom; law.atoms) entries ~= point(atom);
+        return entries.join(index ~ "+") ~ index;
     }
 }
 
@@ -49,8 +58,27 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto gaussian = gaussianReport(a,result);
     if (gaussian.tactic.length)
         return Report(gaussian.law,"BoundedEq",gaussian.tactic,
-                      gaussian.law.mean.length ? gaussian.tactic : null,true);
+                      gaussian.law.mean.length ? gaussian.tactic : null,true,
+                      "apply Distribution.Gaussian.mass_one <;> norm_num");
+    import qsym.uniformreport : uniformReport;
+    auto uniform = uniformReport(a,result);
+    if (uniform.tactic.length)
+        return Report(uniform.law,uniform.relation,uniform.tactic,uniform.tactic,true,
+                      uniform.relation == "BoundedEq" ?
+                          "apply Distribution.Uniform.sum_mass_one <;> norm_num" : null);
     return Report.init;
+}
+
+/// Projection or unnormalized observation. Retain the original mass and
+/// prove equality on all total scores without conditioning on survival.
+Report unnormalizedReport(Arena a, FunctionResult result) {
+    auto law = collected(a,result);
+    if (!law.literal.length) law = productCollected(a,result);
+    if (!law.literal.length) return Report.init;
+    if (law.mass != "1")
+        law.literal = "Distribution.scaleValue (some (" ~ law.mass ~ ")) (" ~ law.literal ~ ")";
+    law.mean = law.score = null;
+    return Report(law,"TotalEq","qsym_collect");
 }
 
 unittest {
@@ -62,6 +90,7 @@ unittest {
         return terminalReport(a,syntax.run(a,term),tagged);
     }
     auto b = check("addD(scaleD(1/4,δ(true)),scaleD(1/4,δ(false)))");
+    assert(b.measure("true",true) == "1/2·δ(1)[true]+1/2·δ(0)[true]");
     assert(b.measure("v") == "1/2·δ(true)[v]+1/2·δ(false)[v]");
     auto pair = check("addD(scaleD(1/4,δ((false,true))),scaleD(1/4,δ((true,false))))");
     assert(pair.measure("x,y") == "1/2·δ(false,true)[x,y]+1/2·δ(true,false)[x,y]");

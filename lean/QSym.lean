@@ -90,6 +90,7 @@ import QSym.Readable
 import QSym.Nested
 import QSym.GeometricLaw
 import QSym.GaussianConvolution
+import QSym.UniformLaw
 import QSym.BindingIndependent
 import QSym.BindingSubstitution
 import QSym.BindingRenaming

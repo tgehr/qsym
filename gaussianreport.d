@@ -123,7 +123,7 @@ private bool draw(Arena a, Bindings b, ref uint id, out Gaussian g) {
     return true;
 }
 
-private bool returnsSum(Arena a, Bindings b, uint id) {
+package bool returnsSum(Arena a, Bindings b, uint id) {
     BoundNode node(uint i) { return b.node(b.at(i)); }
     auto n = node(id);
     // A let-binding can leave a strict definedness guard on a sampled value.
