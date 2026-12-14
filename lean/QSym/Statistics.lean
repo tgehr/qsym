@@ -20,11 +20,51 @@ def FailureShare (all : Option (D α)) (success : Option (D β)) (p : ℝ) : Pro
   ∃ z s : ℝ, massValue all = some z ∧ massValue success = some s ∧
     0 ≤ s ∧ s ≤ z ∧ p = if z = 0 then 1 else 1 - s / z
 
+/-- Relate an ordinary score in the statement of the mean to the chain
+of partial operations in the checked weight expression. -/
+theorem score_mass {d : Option (D α)} {f g : α → Option ℝ} {x y : Option ℝ}
+    (cast : f = g) (moment : massValue (weightValue (some g) d) = x)
+    (value : x = y) : massValue (weightValue (some f) d) = y := by
+  rw [cast]
+  exact moment.trans value
+
+theorem nat_score : (fun x : ℕ => some (x : ℝ)) =
+    (fun x => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (some x)))) := by
+  funext x
+  simp [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply]
+
+theorem int_score : (fun x : ℤ => some (x : ℝ)) =
+    (fun x => Functions.castQR.apply (Functions.castZQ.apply (some x))) := by
+  funext x
+  simp [Functions.castQR, Functions.castZQ, Function1.apply]
+
+theorem rat_score : (fun x : ℚ => some (x : ℝ)) =
+    (fun x => Functions.castQR.apply (some x)) := by
+  funext x
+  simp [Functions.castQR, Function1.apply]
+
+theorem bool_score : (fun x : Bool => some (if x then (1 : ℝ) else 0)) =
+    (fun x => Value.mask (some x) (some ((1 : ℤ) : ℝ))) := by
+  funext x
+  cases x <;> simp [Value.mask]
+
+/-- Compute a projection by peeling one element off the binding language's
+vector literal. The index is a concrete natural with a bound proof. -/
+theorem eval_product_cons {α : Type} {n : ℕ} (a : α) (f : Fin n → α) (i : Fin (n+1)) :
+    Fin.cases (motive := fun _ => α) a f i =
+      if h : i.val = 0 then a else f ⟨i.val - 1, by omega⟩ := by
+  cases i using Fin.cases <;> simp
+
 macro "qsym_stat " proof:term:arg eqn:term:arg value:ident : tactic => `(tactic| (
   have h := $proof
   rw [← $eqn] at h
   unfold $value at h
-  refine Eq.trans h ?_
+  first
+    | refine Eq.trans h ?_
+    | refine score_mass nat_score h ?_
+    | refine score_mass int_score h ?_
+    | refine score_mass rat_score h ?_
+    | refine score_mass bool_score h ?_
   qsym_collect_casts
   qsym_collect_pairing
 ))

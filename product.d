@@ -3,6 +3,7 @@ module qsym.product;
 import qsym.binding : Bindings, BoundOp;
 import qsym.collected : Collected, Points, literalAtoms, outcomeType, scalarCarrier;
 import qsym.finite : WeightedAtom;
+import qsym.productmean : ProductMoments;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Number, Op, Rational;
 import qsym.types : TypeId, TypeKind;
@@ -28,13 +29,18 @@ Collected productCollected(Arena a, FunctionResult result, bool markers = false,
     Rational mass, failure;
     if (!literalAtoms(a,result,markers,atoms,mass,failure)) return Collected.init;
     Points points;
+    ProductMoments moments;
     foreach (atom; atoms) {
         string shown, value;
-        if (!printer.point(b.node(atom.dirac).a,shown,value)) return Collected.init;
+        Rational[] coordinates;
+        if (!printer.point(b.node(atom.dirac).a,shown,value,coordinates)) return Collected.init;
+        moments.add(atom.weight,coordinates);
         if (kind == TypeKind.vector) value = "(" ~ value ~ ")";
         points.add(shown,value,atom.weight,b.node(atom.dirac).a);
     }
-    return points.render(type,mass,failure,normalize);
+    auto law = points.render(type,mass,failure,normalize);
+    moments.finish(law,b.typePool,ty,normalize ? mass - failure : Rational(1));
+    return law;
 }
 
 private struct ProductPrinter {
@@ -61,7 +67,7 @@ private struct ProductPrinter {
         return scalarCarrier(v.kind);
     }
 
-    bool point(uint id, out string shown, out string value) {
+    bool point(uint id, out string shown, out string value, ref Rational[] coordinates) {
         if (!budget) return false;
         --budget;
         auto n = b.node(b.at(id));
@@ -71,10 +77,13 @@ private struct ProductPrinter {
         }
         if (n.op == BoundOp.scalar) {
             auto term = a.at(n.data);
-            if (a.view(term).op == Op.boolLit) shown = value = a.view(term).value ? "true" : "false";
-            else {
+            if (a.view(term).op == Op.boolLit) {
+                coordinates ~= Rational(a.view(term).value);
+                shown = value = a.view(term).value ? "true" : "false";
+            } else {
                 Number q;
                 if (!b.literalNumber(term,q) || q.words > 512) return false;
+                coordinates ~= q.re;
                 shown = value = q.re.toString;
             }
             return true;
@@ -83,7 +92,7 @@ private struct ProductPrinter {
         size_t pairs;
         while (n.op == BoundOp.pair || n.op == BoundOp.vectorCons) {
             string field, literal;
-            if (!point(n.a,field,literal)) return false;
+            if (!point(n.a,field,literal,coordinates)) return false;
             parts ~= field;
             literals ~= literal;
             if (n.op == BoundOp.pair) ++pairs;
@@ -103,22 +112,30 @@ unittest {
     auto session = Session.open(), a = session.arena;
     Collected law(string term, bool markers = false, bool normalize = true) {
         FunctionSyntax syntax;
-        return productCollected(a,syntax.run(a,term),markers);
+        return productCollected(a,syntax.run(a,term),markers,normalize);
     }
     auto empty = law("δ(())");
     assert(empty.leanType == "Unit" && empty.literal == "some (δᵐ ())");
     auto pair = law("addD(scaleD(1/4,δ((true,false))),scaleD(1/2,δ((false,true))))");
     assert(pair.mass == "3/4" && pair.display == "1/3·δ(true,false)+2/3·δ(false,true)");
-    assert(pair.leanType == "(Fin 2 → Bool)" && !pair.mean.length);
+    assert(pair.leanType == "(Fin 2 → Bool)" && pair.mean == "(1/3,2/3)");
+    auto raw = law("addD(scaleD(1/4,δ((true,false))),scaleD(1/2,δ((false,true))))",false,false);
+    assert(raw.mean == "(1/4,1/2)");
     auto mixed = law("δ((true,(2:ℕ),(3:ℕ)))");
     assert(mixed.leanType == "(Bool × (Fin 2 → ℕ))" && mixed.literal == "some (δᵐ (true, ![2, 3]))");
+    assert(mixed.mean == "(1,2,3)");
     auto nested = law("δ(((false,),((2:ℕ),(3:ℕ))))");
     assert(nested.display == "δ((false,),(2,3))");
+    assert(nested.mean == "((0,),(2,3))");
     auto casts = law("addD(δ(((3:ℝ),)),δ((((3:ℕ):ℝ),)))");
     assert(casts.mass == "2" && casts.display == "δ(3,)");
     auto marked = law("addD(δ(δ((true,false))),δ(zeroD(𝔹^2)))",true);
     assert(marked.mass == "2" && marked.successMass == "1" && marked.error == "1/2");
     assert(marked.display == "1/2·δ(true,false)");
+    assert(marked.mean == "(1,0)");
+    assert(!law("δ(zeroD(𝔹^2))",true).mean.length);
+    assert(law("δ(zeroD(𝔹^2))",true,false).mean == "(0,0)");
+    assert(!law("δ((false,()))").mean.length);
     assert(!law("δ(true)").literal.length);
     assert(!law("δ((true,δ(false)))").literal.length);
     assert(!law("scaleD(-1,δ((true,false)))").literal.length);

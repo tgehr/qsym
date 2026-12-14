@@ -1,0 +1,90 @@
+module qsym.productmean;
+
+import qsym.collected : Collected;
+import qsym.ir : Rational;
+import qsym.types : TypeId, TypeKind, TypePool;
+import std.array : join;
+import std.conv : text;
+import std.string : replace;
+
+@safe:
+
+/// Integrate the projections of a numeric product against its joint measure.
+/// The point printer already visits scalar leaves in tuple order. Keep the
+/// moments in that same order, independently of duplicate point merging.
+package struct ProductMoments {
+    private Rational[] sums;
+    private bool overflow;
+
+    void add(Rational weight, Rational[] point) {
+        if (overflow) return;
+        if (!sums.length) sums.length = point.length;
+        assert(sums.length == point.length);
+        foreach (i, x; point) {
+            sums[i] = sums[i] + weight * x;
+            if (sums[i].words > 512) {
+                overflow = true;
+                return;
+            }
+        }
+    }
+
+    void finish(ref Collected law, TypePool types, TypeId ty, Rational divisor) {
+        if (!law.literal.length || overflow || divisor.zero) return;
+        string[] scores, means;
+        // The Lean type of a heterogeneous tuple is a right-associated
+        // product whose homogeneous suffix is a finite function.
+        uint remaining = 512;
+        string visit(TypeId t, string x) {
+            if (!remaining) return null;
+            --remaining;
+            auto view = types.view(t);
+            if (view.kind == TypeKind.tuple || view.kind == TypeKind.vector) {
+                string[] parts;
+                while (view.kind == TypeKind.tuple) {
+                    auto head = visit(view.fields[0],x ~ ".1");
+                    if (!head.length) return null;
+                    parts ~= head;
+                    x ~= ".2";
+                    view = types.view(types.tuple(view.fields[1..$]));
+                }
+                if (!view.dimension.constant || view.length > remaining) return null;
+                foreach (i; 0 .. view.length) {
+                    auto field = visit(view.fields[0],text("(",x," ⟨",i,", by decide⟩)"));
+                    if (!field.length) return null;
+                    parts ~= field;
+                }
+                return "(" ~ parts.join(",") ~ (parts.length == 1 ? ",)" : ")");
+            }
+            if (view.kind == TypeKind.unit) return null;
+            // No surviving atoms means each raw integral is zero.
+            auto value = sums.length ? sums[means.length] / divisor : Rational(0);
+            if (value.words > 512) return null;
+            scores ~= view.kind == TypeKind.boolean ? "if " ~ x ~ " then 1 else 0" : "(" ~ x ~ " : ℝ)";
+            means ~= value.toString;
+            return means[$-1];
+        }
+        auto display = visit(ty,"x");
+        if (!display.length || !means.length) return;
+        law.mean = display;
+        law.componentMeans = means;
+        law.score = "fun x => ![" ~ scores.join(", ") ~ "]";
+    }
+}
+
+/// A single theorem covers every coordinate and uses the same scalar
+/// conditioning or raw integral proof that a standalone score would use.
+package string averageDefinition(ref Collected law) {
+    if (!law.componentMeans.length) return "noncomputable def average : ℝ := " ~ law.mean ~ "\n";
+    return text("noncomputable def scores : ",law.leanType," → Fin ",law.componentMeans.length,
+                " → ℝ :=\n  ",law.score,"\nnoncomputable def average : Fin ",law.componentMeans.length," → ℝ := ![",
+                law.componentMeans.join(", "),"]\n");
+}
+
+package string meanCertificate(ref Collected law, string relation, string success, string prepare, string tactic) {
+    if (!law.componentMeans.length)
+        return "Distribution." ~ relation ~ " " ~ success ~ " (" ~ law.score ~ ") average := by\n" ~ prepare ~ tactic;
+    return text("∀ i : Fin ",law.componentMeans.length,", Distribution.",relation," ",success,
+                "\n      (fun x => scores x i) (average i) := by\n  intro i\n  unfold scores\n",
+                prepare,"fin_cases i\n  all_goals\n    ",tactic.replace("\n  ","\n    "));
+}

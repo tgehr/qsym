@@ -61,8 +61,11 @@ Collected nestedCollected(Arena a, FunctionResult result) {
     if (!visit(d.id,mass) || mass.zero || !inner.literal.length) return Collected.init;
     auto value = inner.literal["some ".length .. $];
     auto shown = inner.display;
-    return Collected("δ(" ~ shown ~ ")", "(Distribution.D " ~ inner.leanType ~ ")",
+    auto point = Collected("δ(" ~ shown ~ ")", "(Distribution.D " ~ inner.leanType ~ ")",
                      "some (δᵐ " ~ value ~ ")", mass.toString);
+    point.values = ["(" ~ shown ~ ")"];
+    point.factors = [""];
+    return point;
 }
 
 unittest {

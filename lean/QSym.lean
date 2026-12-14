@@ -253,4 +253,5 @@ import QSym.DistributionAbsorptionExpansion
 import QSym.DistributionBinaryWeighted
 import QSym.LinearObservation
 import QSym.Statistics
+import QSym.RawObservation
 import QSym.CommonFactor

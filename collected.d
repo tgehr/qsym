@@ -99,12 +99,17 @@ struct Collected {
     string leanType;
     string literal;
     string mass;
-    string score;  // Lean function mapping the return carrier to ℝ
-    string mean;   // Conditional mean of that function, if a success is possible
+    string score;  // Lean scalar score or vector of coordinate scores
+    string mean;   // Conditional mean or raw integral, in output shape
     string error;  // Reported failure probability
     string successMass;  // Original mass of successes
     PointDisplay[] coordinates;
     string[] atoms;      // Individual weighted points, before labeling the output axis
+    string[] factors, values; // Point tests share the weights of these same atoms
+    string latticePMF;
+    string density;
+    string scalarPMF;  // qsym scalar syntax for external language printers
+    string[] componentMeans; // Leaf order of a numeric product, for Lean projections
 }
 
 /// Collect at the very end of a query. The original binding result remains
@@ -116,8 +121,8 @@ Collected collected(Arena a, FunctionResult result, bool normalize = true) {
 /// For checked outcomes, a successful result has an inner Dirac marker
 /// and a failure an empty marker. Normalize both by their joint mass.
 /// A zero mass is reported separately: it cannot justify Normalized.
-Collected checkedCollected(Arena a, FunctionResult result) {
-    return collect(a,result,true);
+Collected checkedCollected(Arena a, FunctionResult result, bool normalize = true) {
+    return collect(a,result,true,normalize);
 }
 
 package string scalarCarrier(TypeKind kind) {
@@ -201,18 +206,19 @@ package struct Points {
         auto error = normalize ? (mass.zero ? "1" : (failure / mass).toString) : failure.toString;
         if (success.zero)
             return Collected("0",type,"some .zero",mass.toString,null,null,error,"0");
-        string[] shown, proof;
+        string[] shown, proof, factors;
         PointDisplay[] coordinates;
         foreach (i,x; literal) {
             auto weight = normalize ? weights[i] / mass : weights[i];
             auto w = weight.toString;
             auto factor = weight.one ? "" : w ~ "·";
             shown ~= factor ~ "δ" ~ display[i];
+            factors ~= factor;
             if (pointIds[i] != uint.max) coordinates ~= PointDisplay(factor,pointIds[i]);
             proof ~= (weight.one ? "" : "(" ~ w ~ ") •ᵐ ") ~ "δᵐ " ~ x;
         }
         return Collected(shown.join("+"),type,"some (" ~ proof.join(" +ᵐ ") ~ ")",
-                         mass.toString,null,null,error,success.toString,coordinates,shown);
+                         mass.toString,null,null,error,success.toString,coordinates,shown,factors,display);
     }
 }
 
@@ -233,9 +239,9 @@ private Collected collect(Arena a, FunctionResult result, bool checked, bool nor
         !statistics(a,b,atoms,mass,failure,stats,&emit) || stats.moment.words > 512)
         return Collected.init;
     auto law = points.render(type,mass,failure,normalize);
-    if (law.literal.length && !stats.success.zero) {
+    if (law.literal.length && (!normalize || !stats.success.zero)) {
         law.score = type == "Bool" ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-        law.mean = stats.conditionalMean.toString;
+        law.mean = (normalize ? stats.conditionalMean : stats.moment).toString;
     }
     return law;
 }
