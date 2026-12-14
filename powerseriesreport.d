@@ -1,4 +1,4 @@
-module qsym.factorialreport;
+module qsym.powerseriesreport;
 
 import qsym.binding : BoundNode, BoundOp;
 import qsym.collected : Collected, outcomeType;
@@ -9,32 +9,32 @@ import qsym.orbit : Reader, LatticeLaw;
 
 @safe:
 
-struct FactorialReport {
+struct PowerSeriesReport {
     Collected law;
     string tactic, meanTactic;
     bool indexed;
 }
 
-/// Normalize the exponential generating weights c·exp(t)·q^n/n! on ℕ
-/// and transport the result through a natural affine map.
+/// Normalize W·q^n and W·q^n/n! on ℕ and transport the result
+/// through a natural affine map. A geometric series requires q < 1.
 /// The initial multiplier may be unrelated to q. All factors are strict,
 /// including those at an index where the numerator happens to vanish.
-FactorialReport factorialReport(Arena a, FunctionResult result, bool markers, string axis) {
+PowerSeriesReport powerSeriesReport(Arena a, FunctionResult result, bool markers, string axis) {
     auto ty = outcomeType(result,markers);
     auto b = result.bindings;
-    if (ty == TypeId.init || ty != b.scalarType(Sort.natural)) return FactorialReport.init;
+    if (ty == TypeId.init || ty != b.scalarType(Sort.natural)) return PowerSeriesReport.init;
     auto d = b.node(result.reduction.output);
-    if (d.op != BoundOp.distributionSum) return FactorialReport.init;
+    if (d.op != BoundOp.distributionSum) return PowerSeriesReport.init;
     auto k = b.node(b.at(d.a));
     if (k.op != BoundOp.lambda || b.typePool.view(b.type(b.at(d.a))).fields[0] != ty)
-        return FactorialReport.init;
+        return PowerSeriesReport.init;
     auto row = b.node(b.at(k.a));
-    if (row.op != BoundOp.distributionScale) return FactorialReport.init;
+    if (row.op != BoundOp.distributionScale) return PowerSeriesReport.init;
     auto reader = Reader(a,b);
     Rational origin, stride;
     if (!reader.point(row.b,markers ? 1 : 0,origin,stride) ||
         !origin.integral || !stride.integral || origin < Rational(0) || stride <= Rational(0))
-        return FactorialReport.init;
+        return PowerSeriesReport.init;
     bool index(uint id) {
         auto n = b.node(b.at(id));
         return n.op == BoundOp.variable && n.data == 0;
@@ -96,7 +96,8 @@ FactorialReport factorialReport(Arena a, FunctionResult result, bool markers, st
         }
         return false;
     }
-    if (!factors(row.a) || !power || !denominator) return FactorialReport.init;
+    if (!factors(row.a) || !power || (!denominator && rate >= Rational(1)))
+        return PowerSeriesReport.init;
 
     auto q = rate.toString;
     auto p = multiplier.toString;
@@ -104,9 +105,11 @@ FactorialReport factorialReport(Arena a, FunctionResult result, bool markers, st
     auto point = (origin.zero ? "" : origin.toString ~ " + ") ~
         (stride.one ? "i" : stride.toString ~ " * i");
     auto args = " (" ~ p ~ ") (" ~ q ~ ") (fun i : ℕ => " ~ point ~ ")";
-    auto mass = multiplier.toString;
-    if (!(rate + exponent).zero) mass = "(" ~ mass ~ ") * Real.exp (" ~ (rate + exponent).toString ~ ")";
-    auto lattice = LatticeLaw(origin,stride,Rational(1),rate,0,1,true);
+    auto initial = denominator ? Rational(1) : Rational(1) - rate;
+    auto mass = (multiplier / initial).toString;
+    auto extra = denominator ? rate + exponent : exponent;
+    if (!extra.zero) mass = "(" ~ mass ~ ") * Real.exp (" ~ extra.toString ~ ")";
+    auto lattice = LatticeLaw(origin,stride,initial,rate,0,1,denominator);
     auto law = Collected(lattice.measure(axis,true),"ℕ",null,mass,
         "fun x => (x : ℝ)",lattice.moment.toString,"0",mass);
     if (rate.zero) {
@@ -116,26 +119,33 @@ FactorialReport factorialReport(Arena a, FunctionResult result, bool markers, st
         law.values = ["(" ~ origin.toString ~ ")"];
     } else {
         law.latticePMF = lattice.pmf(axis,true);
-        auto z = origin.zero ? axis : "(" ~ axis ~ "-" ~ origin.toString ~ ")";
-        if (!stride.one) z ~= "/" ~ stride.toString;
-        auto n = "floorN(" ~ z ~ ")";
-        auto base = rate.integral ? q : "(" ~ q ~ ")";
-        law.scalarPMF = "[" ~ z ~ "=" ~ n ~ "]·exp(-" ~ q ~ ")·" ~ base ~ "^" ~ n ~
-            "/tgamma(1+" ~ n ~ ")";
-        law.literal = "Distribution.seriesD (fun i => (Real.exp (-(" ~ q ~ ")) * (" ~ q ~
-            ")^i / (i.factorial : ℝ)) •ᵐ δᵐ (" ~ point ~ "))";
+        string weight;
+        if (denominator) {
+            auto z = origin.zero ? axis : "(" ~ axis ~ "-" ~ origin.toString ~ ")";
+            if (!stride.one) z ~= "/" ~ stride.toString;
+            auto n = "floorN(" ~ z ~ ")";
+            auto base = rate.integral ? q : "(" ~ q ~ ")";
+            law.scalarPMF = "[" ~ z ~ "=" ~ n ~ "]·exp(-" ~ q ~ ")·" ~ base ~ "^" ~ n ~
+                "/tgamma(1+" ~ n ~ ")";
+            weight = "Real.exp (-(" ~ q ~ ")) * (" ~ q ~ ")^i / (i.factorial : ℝ)";
+        } else {
+            law.scalarPMF = lattice.pmf(axis,true,true);
+            weight = "(1 - (" ~ q ~ ")) * (" ~ q ~ ")^i";
+        }
+        law.literal = "Distribution.seriesD (fun i => (" ~ weight ~ ") •ᵐ δᵐ (" ~ point ~ "))";
     }
+    auto tactic = denominator ? "qsym_factorial" : "qsym_geometric_rows";
     auto meanArgs = args ~ " " ~ origin.toString ~ " " ~ stride.toString;
-    return FactorialReport(law,"qsym_factorial" ~ args,"qsym_factorial_mean" ~ meanArgs,!rate.zero);
+    return PowerSeriesReport(law,tactic ~ args,tactic ~ "_mean" ~ meanArgs,!rate.zero);
 }
 
 unittest {
     import qsym.functional : FunctionSyntax;
     import qsym.ir : Session;
     auto session = Session.open(), a = session.arena;
-    FactorialReport report(string source, bool markers=false, string axis="i") {
+    PowerSeriesReport report(string source, bool markers=false, string axis="i") {
         FunctionSyntax syntax;
-        return factorialReport(a,syntax.run(a,source),markers,axis);
+        return powerSeriesReport(a,syntax.run(a,source),markers,axis);
     }
     auto scaled = report("sumD(λ(n:ℕ).scaleD(3*(1/2)^n/tgamma(n+1),δ(n)))");
     assert(scaled.law.display == "∑(i':ℕ). exp(-1/2)·(1/2)^i'/i'!·δ(i')[i]");
@@ -148,4 +158,16 @@ unittest {
     assert(!report("sumD(λ(n:ℕ).scaleD((-2)^n/tgamma(1+n),δ(n)))").tactic.length);
     assert(!report("sumD(λ(n:ℕ).scaleD(2^n/tgamma(2+n),δ(n)))").tactic.length);
     assert(!report("sumD(λ(n:ℕ).scaleD(2^n/tgamma(1+n),δ(n*n)))").tactic.length);
+
+    auto fair = report("sumD(λ(n:ℕ).scaleD(1/2*(1/2)^n,δ(δ(n))))",true,"r");
+    assert(fair.law.display == "∑(i:ℕ). (1/2)^(i+1)·δ(i)[r]");
+    assert(fair.law.latticePMF == "[r∈ℕ]·(1/2)^(r+1)");
+    assert(fair.law.mean == "1" && fair.law.mass == "1");
+    auto stride = report("sumD(λ(n:ℕ).scaleD(5*(2/3)^n,δ(1+2*n)))");
+    assert(stride.law.mean == "5" && stride.law.mass == "15");
+    auto first = report("sumD(λ(n:ℕ).scaleD((0:ℝ)^n,δ(δ(n+7))))",true,"x");
+    assert(first.law.display == "δ(7)[x]" && first.law.mean == "7");
+    assert(!report("sumD(λ(n:ℕ).scaleD((1:ℝ)^n,δ(n)))").tactic.length);
+    assert(!report("sumD(λ(n:ℕ).scaleD((3/2)^n,δ(n)))").tactic.length);
+    assert(!report("sumD(λ(n:ℕ).scaleD((-1/2)^n,δ(n)))").tactic.length);
 }

@@ -149,6 +149,27 @@ with tempfile.TemporaryDirectory() as directory:
     observe("sumD(λ(i:ℕ).if i<3 then δ((1/(i-1):ℝ)) else zeroD(ℝ))",
             error="terminal observation")
 
+    # Both series normalize their evidence before applying an affine map.
+    # With ratio zero only the n = 0 term survives, including in a marked law.
+    for flags, series, result, mean in (
+        ((), "sumD(λ(n:ℕ).scaleD(5*(2/3)^n,δ(1+2*n)))",
+         "∑(i:ℕ). 1/3·(2/3)^i·δ(1+2·i)[x]", "5"),
+        (("--markers",), "sumD(λ(n:ℕ).scaleD((0:ℝ)^n,δ(δ(n+7))))",
+         "δ(7)[x]", "7"),
+        ((), "sumD(λ(n:ℕ).scaleD(3*(1/2)^n/tgamma(n+1),δ(n)))",
+         "∑(i:ℕ). exp(-1/2)·(1/2)^i/i!·δ(i)[x]", "1/2"),
+        (("--markers",), "sumD(λ(n:ℕ).scaleD(exp(-4)*4^n/tgamma(1+n),δ(δ(3*n+5))))",
+         "∑(i:ℕ). exp(-4)·4^i/i!·δ(5+3·i)[x]", "17"),
+        ((), "sumD(λ(n:ℕ).scaleD(0^n/tgamma(1+n),δ(n)))", "δ(0)[x]", "0"),
+    ):
+        assert observe(*flags, series) == result
+        assert observe(*flags, "--lean", proof, "--expectation", series) == mean
+        code = proof.read_text(encoding="utf-8")
+        assert "#qsym_check_axioms reported" in code and "#qsym_check_axioms expected" in code
+    assert observe("sumD(λ(n:ℕ).scaleD((1/2)^n,δ(n)))") == observe(retry)
+    for invalid in ("(1:ℝ)^n", "(3/2)^n", "(-1/2)^n", "(-2)^n/tgamma(1+n)"):
+        observe(f"sumD(λ(n:ℕ).scaleD({invalid},δ(n)))", error="terminal observation")
+
     # The total mass is two. Check the conditional mean, including
     # the actual score conversion on each countably supported carrier.
     for value, expected in (("i", "1"), ("(i:ℤ)-3", "-2"), ("(i:ℚ)/3", "1/3"), ("i=3", "1/16")):
