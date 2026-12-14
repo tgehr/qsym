@@ -1,4 +1,5 @@
 import QSym.BindingEval
+import QSym.Readable
 
 /-!
 Collecting equal atoms and discarding atoms of weight zero are operations on
@@ -69,20 +70,22 @@ theorem Normalized.mean {α : Type} {a b : Option (D α)} (h : Normalized a b)
 -- Literal casts use the partial-function interface. Establish their domains
 -- before reduction, so a closed natural viewed as a real is also accepted.
 macro "qsym_collect_casts" : tactic => `(tactic| (
-  try simp only [Binding.Expr.evalDirect_eq, Binding.Expr.eval, Expr.eval,
+  try simp only [Readable.vector, Readable.consV, Readable.nilV, Readable.pair,
+    Binding.Expr.evalDirect_eq, Binding.Expr.eval, Expr.eval,
     Functions.castQR, Functions.castNZ, Functions.castZQ, Function1.apply,
     if_true, Option.bind_some, Option.some_bind]
 ))
 
 -- For a finite tree of Diracs and zero measures, weak-head reduction exposes
 -- the two integrals as 'some' of explicit polynomials in the test values.
--- The kernel checks the evaluation and the subsequent rational arithmetic.
+-- ring! recognizes definitionally equal test arguments, e.g. the Fin.cases
+-- of a vector literal and the corresponding ![...] in a terminal report.
 macro "qsym_collect_pairing" : tactic => `(tactic| (
   first
   | rfl
   | (conv_lhs => whnf)
     (conv_rhs => whnf)
-    apply congrArg Option.some <;> norm_num <;> ring
+    apply congrArg Option.some <;> norm_num <;> ring!
 ))
 
 /-- Prove a terminal collection, with the original unnormalized weights. -/

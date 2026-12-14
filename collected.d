@@ -4,7 +4,7 @@ import qsym.binding : Bindings, BoundOp;
 import qsym.finite : WeightedAtom, finiteSupport, functionSupport, observedSupport;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Number, Op, Rational, Sort;
-import qsym.types : TypeKind;
+import qsym.types : TypeId, TypeKind;
 import std.array : join;
 
 @safe:
@@ -114,27 +114,37 @@ Collected checkedCollected(Arena a, FunctionResult result) {
     return collect(a,result,true);
 }
 
-private Collected collect(Arena a, FunctionResult result, bool checked) {
+package string scalarCarrier(TypeKind kind) {
+    switch (kind) {
+        case TypeKind.boolean: return "Bool";
+        case TypeKind.natural: return "ℕ";
+        case TypeKind.integer: return "ℤ";
+        case TypeKind.rational: return "ℚ";
+        case TypeKind.real_: return "ℝ";
+        default: return null;
+    }
+}
+
+/// Inspect the carrier before enumerating any points.
+package TypeId outcomeType(FunctionResult result, bool checked) {
     auto b = result.bindings;
-    if (b is null || result.scalarOnly || result.lowered || result.exhausted) return Collected.init;
+    if (b is null || result.scalarOnly || result.lowered || result.exhausted) return TypeId.init;
     auto d = result.reduction.output;
     auto ty = b.typePool.view(b.type(d));
-    if (b.context(d) != b.empty() || ty.kind != TypeKind.distribution) return Collected.init;
-    auto carrier = b.typePool.view(ty.fields[0]);
+    if (b.context(d) != b.empty() || ty.kind != TypeKind.distribution) return TypeId.init;
     if (checked) {
-        if (carrier.kind != TypeKind.distribution) return Collected.init;
-        carrier = b.typePool.view(carrier.fields[0]);
+        ty = b.typePool.view(ty.fields[0]);
+        if (ty.kind != TypeKind.distribution) return TypeId.init;
     }
-    string type;
-    switch (carrier.kind) {
-        case TypeKind.boolean: type = "Bool"; break;
-        case TypeKind.natural: type = "ℕ"; break;
-        case TypeKind.integer: type = "ℤ"; break;
-        case TypeKind.rational: type = "ℚ"; break;
-        case TypeKind.real_: type = "ℝ"; break;
-        default: return Collected.init;
-    }
+    return ty.fields[0];
+}
 
+/// A terminal observation may solve an implicit finite law, but the
+/// collection proof needs a literal tree as its input.
+package bool literalAtoms(Arena a, FunctionResult result, bool checked,
+                          out WeightedAtom[] atoms, out Rational mass, out Rational failure) {
+    auto b = result.bindings;
+    auto d = result.reduction.output;
     // Unlike finiteSupport's DAG traversal, the Lean proof evaluates each
     // path in the presentation. Limit its expansion and reject signed scales
     // even when cancellation would leave only nonnegative final weights.
@@ -154,47 +164,66 @@ private Collected collect(Arena a, FunctionResult result, bool checked) {
             default: return false;
         }
     }
-    WeightedAtom[] atoms;
-    if (!eligible(d.id) || !finiteSupport(a,b,d,atoms)) return Collected.init;
-    if (!atoms.length && !checked) return Collected.init;
+    return eligible(d.id) && finiteSupport(a,b,d,atoms) && (atoms.length || checked) &&
+        splitMarkers(b,checked,atoms,mass,failure) && mass.words <= 512;
+}
 
-    // Different cast chains can represent the same number. Preserve the
-    // original traversal order, merging equivalent literals exactly.
-    string[] points;
-    Rational[] weights;
-    size_t[string] indices;
-    void emit(Rational x, Rational weight) {
-        auto value = type == "Bool" ? (x.one ? "true" : "false") : x.toString;
+/// Different cast chains can represent the same point. Preserve traversal
+/// order and merge by the canonical Lean literal in the known carrier.
+package struct Points {
+    private string[] display, literal;
+    private Rational[] weights;
+    private size_t[string] indices;
+
+    void add(string shown, string value, Rational weight) {
         if (auto i = value in indices) weights[*i] = weights[*i] + weight;
         else {
-            indices[value] = points.length;
-            points ~= value;
+            indices[value] = literal.length;
+            display ~= shown;
+            literal ~= value;
             weights ~= weight;
         }
     }
 
-    // A terminal observation may solve an implicit finite law, but the
-    // collection proof needs a literal tree as its input. Split only the
-    // atoms already obtained by finiteSupport above.
+    Collected normalize(string type, Rational mass, Rational failure) {
+        auto success = mass - failure;
+        if (success.words > 512) return Collected.init;
+        if (success.zero)
+            return Collected("0",type,"some .zero",mass.toString,null,null,"1","0");
+        string[] shown, proof;
+        foreach (i,x; literal) {
+            auto weight = weights[i] / mass;
+            auto w = weight.toString;
+            shown ~= (weight.one ? "" : w ~ "·") ~ "δ" ~ display[i];
+            proof ~= (weight.one ? "" : "(" ~ w ~ ") •ᵐ ") ~ "δᵐ " ~ x;
+        }
+        return Collected(shown.join("+"),type,"some (" ~ proof.join(" +ᵐ ") ~ ")",
+                         mass.toString,null,null,(failure / mass).toString,success.toString,shown);
+    }
+}
+
+private Collected collect(Arena a, FunctionResult result, bool checked) {
+    auto ty = outcomeType(result,checked);
+    if (ty == TypeId.init) return Collected.init;
+    auto b = result.bindings, type = scalarCarrier(b.typePool.view(ty).kind);
+    if (!type.length) return Collected.init;
+    Points points;
+    void emit(Rational x, Rational weight) {
+        auto value = "(" ~ (type == "Bool" ? (x.one ? "true" : "false") : x.toString) ~ ")";
+        points.add(value,value,weight);
+    }
+    WeightedAtom[] atoms;
     Rational mass, failure;
     FiniteStatistics stats;
-    if (!splitMarkers(b,checked,atoms,mass,failure) ||
-        !statistics(a,b,atoms,mass,failure,stats,&emit) ||
-        stats.success.words > 512 || stats.moment.words > 512) return Collected.init;
-    if (stats.success.zero)
-        return Collected("0",type,"some .zero",mass.toString,null,null,"1","0");
-
-    string[] shown, proof;
-    foreach (i,x; points) {
-        auto weight = weights[i] / mass;
-        auto w = weight.toString;
-        shown ~= (weight.one ? "" : w ~ "·") ~ "δ(" ~ x ~ ")";
-        proof ~= (weight.one ? "" : "(" ~ w ~ ") •ᵐ ") ~ "δᵐ (" ~ x ~ ")";
+    if (!literalAtoms(a,result,checked,atoms,mass,failure) ||
+        !statistics(a,b,atoms,mass,failure,stats,&emit) || stats.moment.words > 512)
+        return Collected.init;
+    auto law = points.normalize(type,mass,failure);
+    if (law.literal.length && !stats.success.zero) {
+        law.score = type == "Bool" ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
+        law.mean = stats.conditionalMean.toString;
     }
-    auto score = type == "Bool" ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-    return Collected(shown.join("+"),type,"some (" ~ proof.join(" +ᵐ ") ~ ")",
-                     mass.toString,score,stats.conditionalMean.toString,stats.failureShare.toString,
-                     stats.success.toString,shown);
+    return law;
 }
 
 unittest {
