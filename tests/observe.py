@@ -176,6 +176,13 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "--nonormalize", "--expectation", discarded) == "8"
     observe("bindD(lebesgueD(),λ(t:ℝ).δ(4))", error="terminal observation")
 
+    # A failing branch keeps its marker under the same transformation.
+    marked_constant = ("bindD(weightD(λ(t:ℝ).[0≤t∧t≤2]*1,lebesgueD()),λ(t:ℝ)."
+                       "addD(scaleD(1/4,δ(zeroD(ℕ))),scaleD(3/4,δ(δ(4)))))")
+    assert observe("--markers", "--lean", proof, "--nonormalize", marked_constant) == "3/2·δ(4)[x]"
+    assert observe("--markers", "--lean", proof, "--expectation", marked_constant) == "4"
+    assert observe("--markers", "--lean", proof, "--nonormalize", "--expectation", marked_constant) == "6"
+
     # The uniform can be the outer draw. Its lower bound and the normal
     # mean are both negative fractions, and the two means cancel.
     mixed = ("bindD(weightD(λ(t:ℝ).[-1/2≤t∧t≤3/2]*(1/2:ℝ),lebesgueD()),λ(x:ℝ)."

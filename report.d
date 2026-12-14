@@ -182,7 +182,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
 /// Bind a finite program which ignores the sampled value. The discarded
 /// program need not be a probability measure. Replay its mass computation
 /// and change only the terminal observation, preserving intensional laws.
-private Report constantReport(Arena a, FunctionResult result, bool normalize) {
+private Report constantReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     import qsym.statistics : statistics;
     auto b=result.bindings, ctx=b.empty(), n=b.node(result.reduction.output);
     if (n.op!=BoundOp.distributionBind) return Report.init;
@@ -197,14 +197,18 @@ private Report constantReport(Arena a, FunctionResult result, bool normalize) {
     auto weight=b.scalar(ctx,a.real_(stats.evidence));
     auto tree=b.distribution(ctx,BoundOp.distributionScale,[weight,row]);
     result.reduction.output=tree;
-    auto law=collected(a,result,normalize);
-    if (!law.literal.length) law=productCollected(a,result,false,normalize);
+    auto law=markers ? checkedCollected(a,result,normalize) : collected(a,result,normalize);
+    if (!law.literal.length) law=productCollected(a,result,markers,normalize);
     if (!law.literal.length) return Report.init;
     bool normalized=normalize && law.mass!="0";
-    auto tactic="qsym_constant (" ~ stats.evidence.toString ~ ") probeProof\n  " ~
+    auto transfer="qsym_constant (" ~ stats.evidence.toString ~ ") probeProof\n  ";
+    auto tactic=transfer ~
         (normalized?"qsym_normalize (" ~ law.mass ~ ")":"qsym_collect");
     string mean;
-    if (law.mean.length)
+    if (law.mean.length && markers)
+        mean=transfer ~ (normalized?"qsym_mean (" ~ law.successMass ~ ")":
+            "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing");
+    else if (law.mean.length)
         mean=normalized ? "apply (reported γ ξ ρ).mean\n  unfold displayed\n  qsym_collect_pairing"
              : "have eq := reported γ ξ ρ\n  rw [sourceSound γ ξ ρ] at eq\n  unfold answer at eq\n  " ~
                "unfold Distribution.RawIntegral\n  refine Eq.trans (eq _) ?_\n  unfold displayed\n  qsym_collect_pairing";
@@ -224,10 +228,8 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     import qsym.ir : Rational;
     if (outcomeType(result,markers) == TypeId.init || !result.bindings.integrateDiscrete()) return Report.init;
     auto b = result.bindings, ctx = b.empty(), law = result.reduction.output;
-    if (!markers) {
-        auto constant=constantReport(a,result,normalize);
-        if (constant.law.literal.length) return constant;
-    }
+    auto constant=constantReport(a,result,markers,normalize);
+    if (constant.law.literal.length) return constant;
     WeightedAtom[] atoms;
     auto proof = new BindingResult;
     bool flatten;

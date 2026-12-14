@@ -1,7 +1,7 @@
 import QSym.DistributionBindObservation
 import QSym.DistributionTestScale
 import QSym.SummationFactor
-import QSym.Collected
+import QSym.RawObservation
 
 /-!
 A constant continuation still evaluates its source. Recover the source's
@@ -56,10 +56,10 @@ theorem integrate_constant_defined (d : D α) (c : ℝ)
     exact SummationLinearity.factor_known Value.mul rfl true (some c) g h
 
 theorem constant_pairing (d : Option (D α)) (k : Option (D β)) (m : ℝ)
-    (hm : massValue d = some m) (t : β → ℝ)
-    (hk : Value.Defined (k.bind fun e => integrate e (fun y => some (t y)))) :
-    (bindValue d (some fun _ => k)).bind (fun e => integrate e (fun y => some (t y))) =
-      (scaleValue (some m) k).bind (fun e => integrate e (fun y => some (t y))) := by
+    (hm : massValue d = some m) (t : β → Option ℝ)
+    (hk : Value.Defined (k.bind fun e => integrate e t)) :
+    (bindValue d (some fun _ => k)).bind (fun e => integrate e t) =
+      (scaleValue (some m) k).bind (fun e => integrate e t) := by
   obtain ⟨v,hv⟩ := hk
   cases d with
   | none => contradiction
@@ -81,13 +81,13 @@ theorem const_bind_eq (d : Option (D α)) (k : Option (D β)) (m : ℝ)
     (hm : massValue d = some m)
     (hk : ∀ t : β → ℝ, Value.Defined (k.bind fun e => integrate e (fun y => some (t y)))) :
     TotalEq (bindValue d (some fun _ => k)) (scaleValue (some m) k) :=
-  fun t => constant_pairing d k m hm t (hk t)
+  fun t => constant_pairing d k m hm (fun y => some (t y)) (hk t)
 
 theorem const_real_bind_eq (d : Option (D α)) (k : Option (D ℝ)) (m : ℝ)
     (hm : massValue d = some m)
     (hk : ∀ t : ℝ → ℝ, Value.Defined (k.bind fun e => integrate e (fun y => some (t y)))) :
     TotalEq (GraphFibre.realBindValue d (some fun _ => k)) (scaleValue (some m) k) :=
-  fun t => (GraphFibre.realBind_total _ _ t).trans (constant_pairing d k m hm t (hk t))
+  fun t => (GraphFibre.realBind_total _ _ t).trans (constant_pairing d k m hm (fun y => some (t y)) (hk t))
 
 theorem transfer_raw {a b c : Option (D α)} (h : TotalEq a b) (g : TotalEq b c) :
     TotalEq a c := fun t => (h t).trans (g t)
@@ -99,6 +99,37 @@ theorem transfer_normalized {a b c : Option (D α)} (h : TotalEq a b) (g : Norma
   have ht := congrArg (Value.mul (some m⁻¹)) (h t)
   cases a <;> cases b <;> exact ht
 
+/-- Success means test the contents of the returned marker. This test may
+    be partial for arbitrary distributions. Establish its domain on the
+    finite row before moving the constant kernel through the bind. -/
+private theorem success_test (a : Option (D (D β))) (t : β → Option ℝ) :
+    (bindValue a (some some)).bind (fun e => integrate e t) =
+      a.bind (fun d => integrate d (fun e => integrate e t)) := by
+  cases a with
+  | none => rfl
+  | some d => exact integrate_bind d some t
+
+theorem const_success_eq (d : Option (D α)) (k : Option (D (D β))) (m : ℝ)
+    (hm : massValue d = some m)
+    (hk : ∀ t : β → ℝ, Value.Defined
+      ((bindValue k (some some)).bind fun e => integrate e (fun y => some (t y)))) :
+    TotalEq (bindValue (bindValue d (some fun _ => k)) (some some))
+      (bindValue (scaleValue (some m) k) (some some)) := by
+  intro t
+  have domain := hk t
+  rw [success_test] at domain
+  rw [success_test, success_test]
+  exact constant_pairing d k m hm _ domain
+
+theorem transfer_mean {a b : Option (D α)} {score : α → ℝ} {v : ℝ}
+    (h : TotalEq a b) (g : ConditionalMean b score v) : ConditionalMean a score v := by
+  obtain ⟨m, pos, mass, moment⟩ := g
+  exact ⟨m, pos, h.mass.trans mass, (h score).trans moment⟩
+
+theorem transfer_integral {a b : Option (D α)} {score : α → ℝ} {v : ℝ}
+    (h : TotalEq a b) (g : RawIntegral b score v) : RawIntegral a score v :=
+  (h score).trans g
+
 macro "qsym_constant " m:term:arg red:term:arg : tactic => `(tactic| (
   simp only [Binding.Expr.evalDirect_eq, Readable.bindRealD, Readable.bindD, Readable.lam,
     Readable.δ, Readable.fracR, Readable.nat, Readable.scalar, Readable.real, Readable.int,
@@ -106,6 +137,8 @@ macro "qsym_constant " m:term:arg red:term:arg : tactic => `(tactic| (
     Readable.scaleD, Readable.scaleRatD, Readable.addD, Readable.zeroD, Readable.pair,
     Readable.vector, Readable.consV, Readable.nilV, Readable.unit, Binding.Expr.eval]
   first
+    | refine transfer_mean (const_success_eq _ _ $m ?_ ?_) ?_
+    | refine transfer_integral (const_success_eq _ _ $m ?_ ?_) ?_
     | refine transfer_normalized (const_real_bind_eq _ _ $m ?_ ?_) ?_
     | refine transfer_normalized (const_bind_eq _ _ $m ?_ ?_) ?_
     | refine transfer_raw (const_real_bind_eq _ _ $m ?_ ?_) ?_
