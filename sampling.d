@@ -74,8 +74,16 @@ private struct FiniteLaw {
 private bool finiteLaw(Arena arena, FunctionResult result, bool tagged, out FiniteLaw law) {
     auto b = result.bindings;
     WeightedAtom[] support;
-    if (result.scalarOnly || result.exhausted ||
-        !observedSupport(arena, b, result.reduction.output, support)) return false;
+    if (result.scalarOnly || result.exhausted) return false;
+    if (!observedSupport(arena, b, result.reduction.output, support)) {
+        // A guarded sum may have no direct sampling procedure even when
+        // its action on arbitrary tests gives an exact finite law.
+        import qsym.binding : BindingResult;
+        import qsym.finite : probeSupport;
+        bool flattened;
+        if (!probeSupport(arena,b,result.reduction.output,tagged,support,
+                          new BindingResult,flattened)) return false;
+    }
 
     Rational scalar(BoundTerm value) {
         auto n = b.node(value);

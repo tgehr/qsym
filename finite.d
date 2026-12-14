@@ -108,6 +108,61 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	return visit(output,Rational(1),0);
 }
 
+/// A common terminal probe for symbolic observation and sampling. The
+/// trace uses an arbitrary score. For a flattened mixture it belongs
+/// to the outer law, and the score integrates each returned measure.
+package bool probeSupport(Arena a, Bindings b, BoundTerm law, bool markers,
+        out WeightedAtom[] atoms, BindingResult* proof, out bool flatten) {
+    // Only allow closed data. Substituting a dummy test in a captured
+    // expression would not establish independence of that test.
+    uint fuel = 8192;
+    bool closed(uint id,uint depth) {
+        if (!fuel || depth > 128) return false;
+        --fuel;
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.unit, BoundOp.vectorNil, BoundOp.scalar, BoundOp.distributionZero: return true;
+            case BoundOp.distributionDirac: return closed(n.a,depth+1);
+            case BoundOp.distributionScale, BoundOp.distributionAdd:
+                return flatten && closed(n.a,depth+1) && closed(n.b,depth+1);
+            case BoundOp.vectorCons, BoundOp.pair: return closed(n.a,depth+1) && closed(n.b,depth+1);
+            default: return false;
+        }
+    }
+    // A reduction to the constant zero function proves an empty law.
+    // An undefined test or an unresolved summand still fails the probe.
+    if (!linearObservation(a,b,law,atoms,&closed,proof)) {
+        // Changing a real bind's chart preserves only total final tests.
+        // Probe the distribution of measures instead, where an arbitrary
+        // partial score may legitimately integrate each returned measure.
+        auto root = b.node(law);
+        if (markers || root.op != BoundOp.distributionBind ||
+            b.type(law) != b.typePool.distribution(b.scalarType(Sort.real_))) return false;
+        auto fn = b.node(b.at(root.b));
+        if (fn.op != BoundOp.lambda) return false;
+        auto body = b.node(b.at(fn.a));
+        if (body.op != BoundOp.variable || body.data != 0) return false;
+        flatten = true;
+        WeightedAtom[] measures;
+        if (!linearObservation(a,b,b.at(root.a),measures,&closed,proof) || measures.length>512)
+            return false;
+        atoms = null;
+        foreach (outer; measures) {
+            WeightedAtom[] inner;
+            if (outer.weight < Rational(0) ||
+                !finiteSupport(a,b,b.at(b.node(outer.dirac).a),inner) ||
+                inner.length > 512-atoms.length) return false;
+            foreach (atom; inner) {
+                auto weight = atom.weight * outer.weight;
+                if (weight.words > 512) return false;
+                atoms ~= WeightedAtom(atom.dirac,weight);
+            }
+        }
+    }
+    if (atoms.length>512) return false;
+    return true;
+}
+
 private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support,bool observe,bool functions=false){
 	// A DAG can describe exponentially many paths. Visit its nodes once,
 	// then pass the total incoming weight to each child in reverse postorder.
