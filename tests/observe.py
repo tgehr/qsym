@@ -58,6 +58,19 @@ observe("bindD(δ(x),λ(y:ℝ).δ(false))", error="closed expression")
 observe("1+2", error="distribution expression")
 observe("lebesgueD()", error="terminal observation")
 
+# A pointwise zero weight still demands a defined payload and every other
+# density factor. Scaling an infinite mass by zero is a different operation.
+zero_density = "weightD(λ(t:ℝ).0,lebesgueD())"
+observe(f"bindD({zero_density},λ(x:ℝ).δ(1/x))", error="terminal observation")
+observe(f"weightD(λ(x:ℝ).1/x,{zero_density})", error="terminal observation")
+observe(f"bindD({zero_density},λ(x:ℝ).(-1)·δ(true))", error="terminal observation")
+observe(f"addD((-1)·δ((1:ℝ)),{zero_density})", error="terminal observation")
+observe("integralD(λ(x:ℝ).0·δ(1/x))", error="terminal observation")
+observe("0·lebesgueD()", error="terminal observation")
+# An outer zero cannot make an infinite inner integral finite.
+observe(f"bindD({zero_density},λ(x:ℝ).bindD(lebesgueD(),λ(y:ℝ).δ(x*y)))",
+        error="terminal observation")
+
 with tempfile.TemporaryDirectory() as directory:
     proof = Path(directory) / "Observation.lean"
     assert observe("--lean", proof, law) == observe(law)
@@ -81,6 +94,18 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "--expectation", mixed_pair) == "(1/2,-1,1/2)"
     vector = "addD(δ((false,true,false,true,true)),δ((true,true,false,true,false)))"
     assert observe("--lean", proof, "--expectation", vector) == "(1/2,1,0,1,1/2)"
+
+    # The density is identically zero. Test direct observation, a real
+    # pushforward, a product-valued continuation and an integral of rows.
+    null_real = f"bindD({zero_density},λ(x:ℝ).δ(x))"
+    nested = f"bindD({zero_density},λ(x:ℝ).bindD({zero_density},λ(y:ℝ).δ(x*y+y^2)))"
+    assert observe("--lean", proof, "--expectation", f"{nested}+3·δ((5:ℝ))") == "5"
+    assert observe("--lean", proof, zero_density) == "0"
+    assert observe("--lean", proof, f"2·δ((3:ℝ))+{null_real}") == "δ(3)[x]"
+    null_pair = f"bindD({zero_density},λ(x:ℝ).δ((x,x)))"
+    joint = f"{null_pair}+2·δ((1:ℝ),(3:ℝ))"
+    assert observe("--lean", proof, "--expectation", joint) == "(1,3)"
+    assert observe("--lean", proof, "integralD(λ(x:ℝ).0·δ(true))+2·δ(false)") == "δ(false)[x]"
 
     assert observe("--lean", proof, toggle) == observe(toggle)
     assert "Probe.BindingCertificate.reduction" in proof.read_text(encoding="utf-8")

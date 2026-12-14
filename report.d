@@ -128,6 +128,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
+    auto remainder = zeroDensityReport(a,result,markers,true);
+    if (remainder.law.literal.length) return remainder;
     import qsym.factorreport : factorReport;
     auto sharedLaw = factorReport(a,result,markers);
     if (sharedLaw.tactic.length)
@@ -217,12 +219,26 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     return report;
 }
 
+private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, bool normalize) {
+    import qsym.zerodensity : zeroDensityCollected;
+    auto law = zeroDensityCollected(a,result,markers,normalize);
+    if (!law.literal.length) return Report.init;
+    if (!normalize || law.mass == "0")
+        return Report(law,"TotalEq","intro f\n  qsym_zero_pairing",
+            law.mean.length ? "unfold Distribution.RawIntegral\n  qsym_zero_pairing" : null);
+    return Report(law,"Normalized","qsym_zero_normalize (" ~ law.mass ~ ")",
+        law.mean.length ? "qsym_zero_mean (" ~ law.successMass ~ ")" : null);
+}
+
 /// Projection or unnormalized observation. Retain the original mass and
 /// prove equality on all total scores without conditioning on survival.
 Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false) {
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
-    if (!law.literal.length) return probeReport(a,result,markers,false);
+    if (!law.literal.length) {
+        auto remainder = zeroDensityReport(a,result,markers,false);
+        return remainder.law.literal.length ? remainder : probeReport(a,result,markers,false);
+    }
     return Report(law,"TotalEq","qsym_collect",
                   law.mean.length ? "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing" : null);
 }
