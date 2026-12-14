@@ -43,6 +43,11 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto series = geometricReport(a,result,axis);
     if (series.tactic.length)
         return Report(series.law,"Normalized",series.tactic,series.tactic,true);
+    import qsym.gaussianreport : gaussianReport;
+    auto gaussian = gaussianReport(a,result);
+    if (gaussian.tactic.length)
+        return Report(gaussian.law,"BoundedEq",gaussian.tactic,
+                      gaussian.law.mean.length ? gaussian.tactic : null,true);
     return Report.init;
 }
 

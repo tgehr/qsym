@@ -4,6 +4,7 @@ import qsym.collected;
 import qsym.nested;
 import qsym.report;
 import qsym.geometricreport;
+import qsym.gaussianreport;
 import qsym.spec;
 import qsym.tests.rules;
 import qsym.tools.edit;
