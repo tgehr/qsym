@@ -172,6 +172,7 @@ $(eval $(call test_binary,recovered-algebra-tests,recovered_algebra,))
 build-tests: $(TEST_BINARIES)
 
 test: build-tests build/qsym
+	python3 tests/observe.py
 	./build/summation-tests build/summation
 	./build/summation-tail-tests build/summation-tails
 	./build/summation-parity-tests build/summation-parity

@@ -19,19 +19,20 @@ struct ReadableLean {
     string witness;
 }
 
-ReadableLean readableLean(Arena arena, FunctionResult result) {
+ReadableLean readableLean(Arena arena, FunctionResult result, bool original = false) {
     auto b = result.bindings;
     enforce(b !is null && !result.lowered && !result.scalarOnly && !b.dependent && !b.telescope,
             "readable binding certificates require a nondependent binding result");
-    auto output = result.reduction.output;
+    auto output = original ? result.reduction.input : result.reduction.output;
+    auto name = original ? "original" : "answer";
     enforce(b.context(output) == b.empty(), "readable output requires a closed binding context");
     auto printer = Printer(arena,b);
     auto body = withSyntaxStack(() => printer.expression(output.id));
     return ReadableLean(
         "open QSym.Readable in\n" ~
-        "noncomputable def answer (γ : Binding.Globals) : Binding.Expr [] " ~ b.leanType(b.type(output)) ~
+        "noncomputable def " ~ name ~ " (γ : Binding.Globals) : Binding.Expr [] " ~ b.leanType(b.type(output)) ~
         " :=\n  " ~ body ~ "\n",
-        text("theorem answer_eq (γ : Binding.Globals) : answer γ = BindingCertificate.t",output.id," γ := rfl\n"));
+        text("theorem ",name,"_eq (γ : Binding.Globals) : ",name," γ = BindingCertificate.t",output.id," γ := rfl\n"));
 }
 
 private struct Printer {

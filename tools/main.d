@@ -8,9 +8,53 @@ import std.datetime.stopwatch:StopWatch,AutoStart;
 import std.exception:enforce;
 import qsym.tools.repl:repl;
 
+private enum observeUsage="qsym observe [--expectation] [--lean FILE] EXPRESSION";
+
+private int observe(string[] args){
+	import qsym.observationproof:observationCertificate;
+	import qsym.report:terminalReport;
+	import std.string:startsWith,strip;
+	bool expectation;
+	string path,source;
+	for(size_t i=0;i<args.length;++i){
+		auto arg=args[i];
+		if(arg=="--expectation"){
+			enforce(!expectation,"duplicate --expectation");
+			expectation=true;
+		}else if(arg=="--lean"){
+			enforce(!path.length,"duplicate --lean");
+			enforce(++i<args.length&&args[i].length&&!args[i].startsWith("-"),"--lean requires a file name");
+			path=args[i];
+		}else{
+			enforce(!arg.startsWith("-"),"unknown observe option: "~arg);
+			enforce(!source.length&&arg.strip.length,"usage: "~observeUsage);
+			source=arg;
+		}
+	}
+	enforce(source.length,"usage: "~observeUsage);
+	auto session=Session.open();
+	auto a=session.arena;
+	FunctionSyntax syntax;
+	auto result=syntax.run(a,source,[],Options(DensityMode.preserve,true));
+	enforce(!syntax.scalar.variables.length&&!syntax.functions.length,"observe requires a closed expression without free variables");
+	enforce(result.bindings !is null&&syntax.pool.view(result.bindings.type(result.original)).kind==TypeKind.distribution,
+		"observe requires a distribution expression");
+	enforce(!result.exhausted,"simplification budget exhausted before observation");
+	auto report=terminalReport(a,result,false,"x");
+	enforce(report.law.literal.length,"no supported terminal observation for this distribution");
+	enforce(!expectation||report.meanTactic.length,"no supported expectation for this distribution");
+	if(path.length){
+		write(path,observationCertificate(a,syntax,result,report,expectation));
+		stderr.writeln("Wrote ",path,". Check the certificate with Lean before relying on the result.");
+	}
+	writeln(expectation?report.law.mean:report.measure("x"));
+	return 0;
+}
+
 int main(string[] args){
 	try{
 		if(args.length==1||args.length==2&&args[1]=="repl") return repl();
+		if(args[1]=="observe") return observe(args[2..$]);
 		auto session=Session.open();
 		auto a=session.arena;
 		auto x=a.variable(Sort.real_,0);
@@ -61,6 +105,6 @@ int main(string[] args){
 				watch.peek.total!"msecs"," ms (synthetic benchmark; no PSI comparison)");
 			return 0;
 		}
-		throw new Exception("usage: qsym [repl | demo | export DIRECTORY | bench [N]]");
+		throw new Exception("usage: qsym [repl | demo | export DIRECTORY | bench [N]]\n       "~observeUsage);
 	}catch(Exception e){ stderr.writeln(e.msg); return 1; }
 }
