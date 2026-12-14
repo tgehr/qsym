@@ -179,7 +179,13 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         }
     }
     if(r !is null) {
-        auto success=checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run;
+        import qsym.collected : outcomeType;
+        import qsym.ir : Sort;
+        // The binding language uses the real chart when joining measures
+        // of reals. The certificate must replay the same projection.
+        auto bind=checked && outcomeType(result,true)==result.bindings.scalarType(Sort.real_) ?
+            "Distribution.GraphFibre.realBindValue" : "Distribution.bindValue";
+        auto success=checked ? "(" ~ bind ~ " " ~ input.run ~ " (some some))" : input.run;
         auto z="(" ~ r.evidence.toString ~ ")", u="(" ~ r.surviving.toString ~ ")";
         code~="\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
             (unnormalized ? "FailureMass " : "FailureShare ") ~
