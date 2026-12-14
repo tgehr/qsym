@@ -168,6 +168,14 @@ with tempfile.TemporaryDirectory() as directory:
         observe("--lean", proof, "--expectation", empty, error="expectation")
         assert proof.read_text(encoding="utf-8") == code
 
+    # Ignoring a draw keeps its mass. It is unsafe to erase a divergent
+    # source even with a closed result and a constant continuation.
+    discarded = "bindD(weightD(λ(t:ℝ).[0≤t∧t≤2]*1,lebesgueD()),λ(t:ℝ).δ(4))"
+    assert observe("--lean", proof, discarded) == "δ(4)[x]"
+    assert observe("--lean", proof, "--nonormalize", discarded) == "2·δ(4)[x]"
+    assert observe("--lean", proof, "--nonormalize", "--expectation", discarded) == "8"
+    observe("bindD(lebesgueD(),λ(t:ℝ).δ(4))", error="terminal observation")
+
     # The uniform can be the outer draw. Its lower bound and the normal
     # mean are both negative fractions, and the two means cancel.
     mixed = ("bindD(weightD(λ(t:ℝ).[-1/2≤t∧t≤3/2]*(1/2:ℝ),lebesgueD()),λ(x:ℝ)."

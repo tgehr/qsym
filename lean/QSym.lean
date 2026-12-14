@@ -205,6 +205,7 @@ import QSym.DistributionRootIntervalSource
 import QSym.DistributionFiniteFibreModel
 import QSym.DistributionWeightObservation
 import QSym.DistributionTestScale
+import QSym.ConstantKernel
 import QSym.DistributionBindObservation
 import QSym.DistributionDiracDomain
 import QSym.DistributionObservedMixture

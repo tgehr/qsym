@@ -175,6 +175,41 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     return probeReport(a,result,false);
 }
 
+/// Bind a finite program which ignores the sampled value. The discarded
+/// program need not be a probability measure. Replay its mass computation
+/// and change only the terminal observation, preserving intensional laws.
+private Report constantReport(Arena a, FunctionResult result, bool normalize) {
+    import qsym.statistics : statistics;
+    auto b=result.bindings, ctx=b.empty(), n=b.node(result.reduction.output);
+    if (n.op!=BoundOp.distributionBind) return Report.init;
+    auto fn=b.node(b.at(n.b));
+    if (fn.op!=BoundOp.lambda || b.depends(b.at(fn.a),0)) return Report.init;
+    auto source=b.at(n.a), ty=b.typePool.view(b.type(source)).fields[0];
+    auto row=b.substitute(b.at(fn.a),ctx,[b.bottom(ctx,ty)]);
+    auto input=result;
+    input.reduction.output=source;
+    auto stats=statistics(a,input,false,false);
+    if (stats is null) return Report.init;
+    auto weight=b.scalar(ctx,a.real_(stats.evidence));
+    auto tree=b.distribution(ctx,BoundOp.distributionScale,[weight,row]);
+    result.reduction.output=tree;
+    auto law=collected(a,result,normalize);
+    if (!law.literal.length) law=productCollected(a,result,false,normalize);
+    if (!law.literal.length) return Report.init;
+    bool normalized=normalize && law.mass!="0";
+    auto tactic="qsym_constant (" ~ stats.evidence.toString ~ ") probeProof\n  " ~
+        (normalized?"qsym_normalize (" ~ law.mass ~ ")":"qsym_collect");
+    string mean;
+    if (law.mean.length)
+        mean=normalized ? "apply (reported γ ξ ρ).mean\n  unfold displayed\n  qsym_collect_pairing"
+             : "have eq := reported γ ξ ρ\n  rw [sourceSound γ ξ ρ] at eq\n  unfold answer at eq\n  " ~
+               "unfold Distribution.RawIntegral\n  refine Eq.trans (eq _) ?_\n  unfold displayed\n  qsym_collect_pairing";
+    auto report=Report(law,normalized?"Normalized":"TotalEq",tactic,mean);
+    report.probe=&stats.total;
+    report.probedTree=tree;
+    return report;
+}
+
 /// A probe reading is useful even when no finite presentation can replace
 /// the kernel itself. The same finite collector checks the reconstructed
 /// leaves, their carrier and signs. The trace proves the law for all tests.
@@ -185,6 +220,10 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     import qsym.ir : Rational;
     if (outcomeType(result,markers) == TypeId.init || !result.bindings.integrateDiscrete()) return Report.init;
     auto b = result.bindings, ctx = b.empty(), law = result.reduction.output;
+    if (!markers) {
+        auto constant=constantReport(a,result,normalize);
+        if (constant.law.literal.length) return constant;
+    }
     WeightedAtom[] atoms;
     auto proof = new BindingResult;
     bool flatten;
