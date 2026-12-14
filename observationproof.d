@@ -25,7 +25,7 @@ struct SourceEmbedding {
 string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionResult result,
                               Report report, bool expectation, SourceEmbedding input = SourceEmbedding.init,
                               bool checked = false, bool unnormalized = false) {
-    enforce(!expectation || report.meanTactic.length,"no certified conditional mean available");
+    enforce(!expectation || report.meanTactic.length || report.readings !is null && report.law.mean.length,"no certified conditional mean available");
     enforce(!unnormalized || !checked,"project checked markers before observing raw outcomes");
     auto certificate=syntax.exportCertificate(arena,result);
     auto endpoint=readableLean(arena,result);
@@ -48,19 +48,37 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "\n/- The simplified qsym expression, before any terminal observation. -/\n" ~ endpoint.definition;
     if(law.literal.length)
         code~="\nnoncomputable def displayed : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
-    if(law.literal.length && (checked || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
+    if(report.readings !is null || law.literal.length && (checked || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
     if(expectation) code~="noncomputable def average : ℝ := " ~ law.mean ~ "\n";
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
-    string linear;
-    if(report.probe !is null) {
+    import qsym.binding : BindingResult;
+    string replay(string name, BindingResult reduction) {
         import std.string : replace;
-        auto proof = result.bindings.exportLean(*report.probe);
-        enforce(proof.startsWith(header),"unrecognized probe certificate header");
+        auto proof = result.bindings.exportLean(reduction);
+        enforce(proof.startsWith(header),"unrecognized observation certificate header");
         proof = proof[header.length..$];
         foreach(prefix; ["BindingScalar","BindingCertificate","BindingRank","Linear","Spectral"])
-            proof = proof.replace("QSym." ~ prefix,"QSym.Probe." ~ prefix);
-        code ~= "\n/- The observation is a reduction under an arbitrary test. -/\n" ~ proof;
-        linear = "  have probeProof := (Probe.BindingCertificate.reduction γ).soundDirect ξ ρ\n";
+            proof = proof.replace("QSym." ~ prefix,"QSym." ~ name ~ "." ~ prefix);
+        code ~= "\n/- Observation reduction: " ~ name ~ " -/\n" ~ proof;
+        auto sound = "((" ~ name ~ ".BindingCertificate.reduction γ).soundDirect ξ ρ)";
+        if (name == "Probe") return sound;
+        // Expand the closed scalar syntax so the cast domains in the
+        // arithmetic proof are visible without unfolding the reduction DAG.
+        auto scalar = result;
+        scalar.reduction = reduction;
+        auto term = readableLean(arena,scalar);
+        code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
+        return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
+    }
+    string linear;
+    if(report.probe !is null)
+        linear = "  have probeProof := " ~ replay("Probe",*report.probe) ~ "\n";
+    auto r=report.readings;
+    string evidence,surviving,moment;
+    if(r !is null) {
+        evidence=replay("Evidence",r.total);
+        surviving=r.marked ? replay("Success",r.success) : evidence;
+        if(expectation) moment=replay("Moment",r.integral);
     }
     auto args=" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env [])";
     auto eval="(answer γ).evalDirect ξ ρ";
@@ -99,6 +117,21 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                      "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~ linear ~ "  ") ~ report.meanTactic ~ "\n" ~
                   "#qsym_check_axioms expected\n";
         }
+    }
+    if(r !is null) {
+        auto success=checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run;
+        auto z="(" ~ r.evidence.toString ~ ")", u="(" ~ r.surviving.toString ~ ")";
+        code~="\ntheorem reportedError" ~ args ~ " :\n    Distribution.FailureShare " ~
+            input.run ~ " " ~ success ~ " errorProbability := by\n" ~
+            "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
+            "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n" ~
+            "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
+        if(expectation)
+            code~="\ntheorem expected" ~ args ~ " :\n    Distribution.ConditionalMean " ~
+                success ~ " (" ~ law.score ~ ") average := by\n" ~
+                "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~
+                "  refine Distribution.mean_of_masses " ~ u ~ " (" ~ r.moment.toString ~ ") ?_ ?_ (by norm_num) (by norm_num)\n" ~
+                "  · qsym_stat " ~ surviving ~ "\n  · qsym_stat " ~ moment ~ "\n#qsym_check_axioms expected\n";
     }
     code~="end " ~ ns ~ "\n";
     return code;

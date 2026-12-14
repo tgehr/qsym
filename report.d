@@ -17,6 +17,8 @@ struct Report {
     bool indexed;
     string massTactic; // when the report requires an additional unit mass proof
 
+    import qsym.statistics : Statistics;
+    Statistics* readings;
     import qsym.binding : BoundTerm;
     BoundTerm probedTree;
     BindingResult* probe; // reduction under an arbitrary strict test
@@ -39,6 +41,27 @@ struct Report {
         foreach (atom; law.atoms) entries ~= point(atom);
         return entries.join(index ~ "+") ~ index;
     }
+}
+
+/// Prefer a report of the entire distribution. If the caller only asks for
+/// a scalar, try its defining integrals even when inversion is unavailable.
+Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bool mean, bool errorOnly) {
+    auto report = terminalReport(a,result,markers,axis);
+    if (report.law.literal.length || !(mean || errorOnly)) return report;
+    import qsym.statistics : statistics;
+    import qsym.collected : outcomeType;
+    import qsym.types : TypeKind;
+    import qsym.ir : Rational;
+    auto r = statistics(a,result,markers,mean);
+    if (r is null) return report;
+    report.readings = r;
+    report.law.error = r.evidence.zero ? "1" : ((r.evidence-r.surviving)/r.evidence).toString;
+    if (mean) {
+        auto kind = result.bindings.typePool.view(outcomeType(result,markers)).kind;
+        report.law.score = kind == TypeKind.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
+        report.law.mean = (r.moment/r.surviving).toString;
+    }
+    return report;
 }
 
 /// Only a checked-outcome query may treat a distribution-valued point

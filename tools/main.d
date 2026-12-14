@@ -12,7 +12,7 @@ private enum observeUsage="qsym observe [--expectation] [--lean FILE] EXPRESSION
 
 private int observe(string[] args){
 	import qsym.observationproof:observationCertificate;
-	import qsym.report:terminalReport;
+	import qsym.report:queryReport;
 	import std.string:startsWith,strip;
 	bool expectation;
 	string path,source;
@@ -40,9 +40,9 @@ private int observe(string[] args){
 	enforce(result.bindings !is null&&syntax.pool.view(result.bindings.type(result.original)).kind==TypeKind.distribution,
 		"observe requires a distribution expression");
 	enforce(!result.exhausted,"simplification budget exhausted before observation");
-	auto report=terminalReport(a,result,false,"x");
-	enforce(report.law.literal.length,"no supported terminal observation for this distribution");
-	enforce(!expectation||report.meanTactic.length,"no supported expectation for this distribution");
+	auto report=queryReport(a,result,false,"x",expectation,false);
+	enforce(report.law.literal.length||report.readings !is null,"no supported terminal observation for this distribution");
+	enforce(!expectation||report.law.mean.length,"no supported expectation for this distribution");
 	if(path.length){
 		write(path,observationCertificate(a,syntax,result,report,expectation));
 		stderr.writeln("Wrote ",path,". Check the certificate with Lean before relying on the result.");

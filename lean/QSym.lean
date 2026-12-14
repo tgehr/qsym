@@ -248,3 +248,4 @@ import QSym.DistributionAbsorptionValues
 import QSym.DistributionAbsorptionBind
 import QSym.DistributionBinaryWeighted
 import QSym.LinearObservation
+import QSym.Statistics
