@@ -20,7 +20,7 @@ package struct Gaussian {
 
 /// Check a positive scalar monomial by its square q · π^k. This makes the
 /// check independent of rationalization and extraction of square factors.
-private bool square(Arena a, uint id, out Rational q, out int k, ref uint budget,
+package bool square(Arena a, uint id, out Rational q, out int k, ref uint budget,
                     bool underRoot = false) {
     if (!budget) return false;
     --budget;

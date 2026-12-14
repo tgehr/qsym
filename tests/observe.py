@@ -107,6 +107,21 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "--expectation", joint) == "(1,3)"
     assert observe("--lean", proof, "integralD(λ(x:ℝ).0·δ(true))+2·δ(false)") == "δ(false)[x]"
 
+    # A singleton has zero Lebesgue measure, but a strict test can still
+    # fail there. The guard must constrain this very integration variable.
+    singleton = ("bindD(weightD(λ(x:ℝ).(1+x^2)*exp(-x^2),lebesgueD()),"
+                 "λ(x:ℝ).if x=3 then δ((x+1,x^2)) else zeroD(ℝ×ℝ))")
+    assert observe("--lean", proof, singleton) == "0"
+    guarded = ("bindD(weightD(λ(x:ℝ).exp(-x^2)/sqrt(2*π),lebesgueD()),"
+               "λ(x:ℝ).if x=0 then δ(x) else zeroD(ℝ))")
+    assert observe("--lean", proof, "--expectation", f"addD({guarded},3·δ((4:ℝ)))") == "4"
+    observe("bindD(lebesgueD(),λ(x:ℝ).if x=0 then δ(1/x) else zeroD(ℝ))",
+            error="terminal observation")
+    observe("bindD(weightD(λ(x:ℝ).1/(x-2),lebesgueD()),λ(x:ℝ).if x=0 then δ(x) else zeroD(ℝ))",
+            error="terminal observation")
+    observe("bindD(lebesgueD(),λ(x:ℝ).bindD(lebesgueD(),λ(y:ℝ).if x=0 then δ(y) else zeroD(ℝ)))",
+            error="terminal observation")
+
     assert observe("--lean", proof, toggle) == observe(toggle)
     assert "Probe.BindingCertificate.reduction" in proof.read_text(encoding="utf-8")
 

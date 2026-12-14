@@ -3,7 +3,8 @@ module qsym.zerodensity;
 import qsym.binding : BoundOp, BoundTerm;
 import qsym.collected : Collected, checkedCollected, collected, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Number, Op, Rational, Sort;
+import qsym.gaussianreport : square;
+import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort;
 import qsym.product : productCollected;
 import qsym.types : TypeId;
 
@@ -19,14 +20,6 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
 
     // Match the finite collector's bound on proof expansion.
     uint budget = 512;
-    bool weight(uint id, ref bool zero) {
-        auto n = b.node(b.at(id));
-        Number q;
-        if (n.op != BoundOp.scalar || !b.literalNumber(a.at(n.data),q) ||
-            q.words > 512 || q.re < Rational(0)) return false;
-        zero |= q.zero;
-        return true;
-    }
 
     // The only bound variables in a row are real integration parameters.
     // Never assume that a payload or a checked marker is defined merely
@@ -39,10 +32,11 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
             case BoundOp.unit, BoundOp.vectorNil, BoundOp.variable: return true;
             case BoundOp.pair, BoundOp.vectorCons: return value(n.a) && value(n.b);
             case BoundOp.primitive:
-                // Real polynomials are total. In particular no reciprocal or
-                // variable exponent can slip through a zero-weight path.
+                // No reciprocal or variable exponent may slip through a
+                // zero-weight path. Polynomials and exponentials are total.
                 auto op = a.view(a.at(n.data));
                 if (op.sort != Sort.real_) return false;
+                if (op.op == Op.builtin && op.value == Builtin.expR) return value(n.a);
                 if (op.op == Op.pow) return op.value >= 0 && value(n.a);
                 return (op.op == Op.add || op.op == Op.mul) && value(n.a) && value(n.b);
             case BoundOp.scalar:
@@ -54,15 +48,65 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
         }
     }
 
-    // Check all paths, including those below a zero scale. An integral
-    // over Lebesgue measure needs a pointwise zero row. A zero density
-    // supplies this factor itself, provided each row is a total finite law.
-    bool row(uint id, bool zero) {
+    // A defined nonnegative factor need not be constant. The independent
+    // monomial check also covers denominators containing roots and pi.
+    bool weight(uint id, ref bool zero) {
+        if (!budget) return false;
+        --budget;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.scalar) {
+            Number q;
+            if (b.literalNumber(a.at(n.data),q)) {
+                if (q.words > 512 || q.re < Rational(0)) return false;
+                zero |= q.zero;
+                return true;
+            }
+            Rational r;
+            int k;
+            return square(a,n.data,r,k,budget);
+        }
+        if (n.op != BoundOp.primitive) return false;
+        auto op = a.view(a.at(n.data));
+        if (op.sort != Sort.real_) return false;
+        if (op.op == Op.mul) return weight(n.a,zero) && weight(n.b,zero);
+        if (op.op == Op.add) {
+            bool left, right;
+            if (!weight(n.a,left) || !weight(n.b,right)) return false;
+            zero |= left && right;
+            return true;
+        }
+        return (op.op == Op.builtin && op.value == Builtin.expR ||
+            op.op == Op.pow && op.value >= 0 && op.value % 2 == 0) && value(n.a);
+    }
+
+    // A scalar equality to zero is encoded as ¬nonzero(x + c).
+    // It must constrain this integral's own variable, not an outer one.
+    bool singleton(uint id) {
+        auto n = b.node(b.at(id));
+        if (n.op != BoundOp.primitive || a.view(a.at(n.data)).op != Op.not_) return false;
+        n = b.node(b.at(n.a));
+        if (n.op != BoundOp.primitive || a.view(a.at(n.data)).op != Op.nonzero) return false;
+        n = b.node(b.at(n.a));
+        if (n.op == BoundOp.primitive && a.view(a.at(n.data)).op == Op.add) {
+            auto offset = b.node(b.at(n.b));
+            if (offset.op != BoundOp.scalar || !value(n.b)) return false;
+            n = b.node(b.at(n.a));
+        }
+        return n.op == BoundOp.variable && n.data == 0;
+    }
+
+    // Check all paths, including those below a zero scale. At the root
+    // of each integral a singleton guard can supply almost-everywhere
+    // vanishing, provided even the exceptional row is a total finite law.
+    bool row(uint id, bool zero, bool integrand = false) {
         if (!budget) return false;
         --budget;
         auto n = b.node(b.at(id));
         switch (n.op) {
             case BoundOp.distributionZero: return true;
+            case BoundOp.conditional:
+                return integrand && singleton(n.a) &&
+                    b.node(b.at(n.c)).op == BoundOp.distributionZero && row(n.b,true);
             case BoundOp.distributionAdd: return row(n.a,zero) && row(n.b,zero);
             case BoundOp.distributionScale: return weight(n.a,zero) && row(n.b,zero);
             case BoundOp.distributionDirac:
@@ -75,7 +119,7 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
             // outer factor of zero. Start the pointwise check anew.
             case BoundOp.distributionIntegral:
                 auto fn = b.node(b.at(n.a));
-                return fn.op == BoundOp.lambda && row(fn.a,false);
+                return fn.op == BoundOp.lambda && row(fn.a,false,true);
             case BoundOp.distributionBind, BoundOp.distributionWeight:
                 bool densityZero;
                 auto bind = n.op == BoundOp.distributionBind;
@@ -90,7 +134,7 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                 if (src.op != BoundOp.distributionLebesgue) return false;
                 if (!bind) return !checked && densityZero;
                 auto fn = b.node(b.at(n.b));
-                return fn.op == BoundOp.lambda && row(fn.a,densityZero);
+                return fn.op == BoundOp.lambda && row(fn.a,densityZero,true);
             default: return false;
         }
     }
