@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Exercise the terminal observer independently of a source-language frontend."""
+import argparse
 from pathlib import Path
 import subprocess
 import tempfile
 
-qsym = Path(__file__).resolve().parents[1] / "build/qsym"
+parser = argparse.ArgumentParser()
+parser.add_argument("--verify", action="store_true", help="run Lean on every successful export")
+parser.add_argument("--lake", default="lake")
+parser.add_argument("--lean", help="Lean with a preconfigured module path")
+options = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+qsym = root / "build/qsym"
 law = "addD(scaleD(1/4,δ(0)),scaleD(1/2,δ(3)))"
 
 
@@ -16,6 +23,14 @@ def observe(*args, error=None):
         assert p.returncode == 0, p
         if "--lean" in args:
             assert "Check the certificate with Lean" in p.stderr, p
+            if options.verify:
+                path = args[args.index("--lean") + 1]
+                checker = [options.lean] if options.lean else [options.lake, "env", "lean"]
+                checked = subprocess.run([*checker, path], cwd=root / "lean",
+                                         text=True, capture_output=True, timeout=240)
+                if checked.returncode:
+                    raise AssertionError((args, checked.stdout[-2500:], checked.stderr[-2500:]))
+                print("Verified", args[-1], flush=True)
         else:
             assert not p.stderr, p
     return p.stdout.strip()
@@ -62,6 +77,9 @@ with tempfile.TemporaryDirectory() as directory:
 
     assert observe("--lean", proof, "--expectation", square) == "1/3"
     assert "#qsym_check_axioms expected" in proof.read_text(encoding="utf-8")
+
+    for extra in (retry, "δ((true,false))", "δ(scaleD(1/3,δ(true)))", "δ(zeroD(ℕ))"):
+        assert observe("--lean", proof, extra) == observe(extra)
 
     for empty in ("zeroD(ℕ)", "scaleD(0,δ((true,false)))"):
         assert observe(empty) == "0"

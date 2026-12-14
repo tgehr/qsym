@@ -325,6 +325,7 @@ bench-joins: build/join-bench
 verify-full: test build/qsym
 	python3 tools/build_lean.py --lake $(LAKE)
 	python3 tests/verification.py --lake $(LAKE)
+	python3 tests/observe.py --verify --lake $(LAKE)
 	./build/qsym export build/certificates
 	python3 tools/verify.py --lake $(LAKE) $(VERIFYFLAGS)
 
@@ -335,6 +336,7 @@ verify: test build/qsym
 	python3 tools/build_lean.py --lake $(LAKE) --reuse-proofs
 	python3 tests/progress.py --lake $(LAKE)
 	python3 tests/verification.py --lake $(LAKE)
+	python3 tests/observe.py --verify --lake $(LAKE)
 	./build/qsym export build/certificates
 	python3 tools/verify.py --lake $(LAKE) --fast --jobs 2 --batch-size 16 $(VERIFYFLAGS)
 
