@@ -25,7 +25,7 @@ struct SourceEmbedding {
 /// file. Without a frontend the source is the original typed qsym syntax.
 string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionResult result,
                               Report report, bool expectation, SourceEmbedding input = SourceEmbedding.init,
-                              bool checked = false, bool unnormalized = false) {
+                              bool checked = false, bool unnormalized = false, bool failureQuery = false) {
     enforce(!expectation || report.meanTactic.length || report.readings !is null && report.law.mean.length,"no certified conditional mean available");
     auto certificate=syntax.exportCertificate(arena,result);
     auto endpoint=readableLean(arena,result);
@@ -48,7 +48,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "\n/- The simplified qsym expression, before any terminal observation. -/\n" ~ endpoint.definition;
     if(law.literal.length)
         code~="\nnoncomputable def displayed : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
-    if(report.readings !is null || law.literal.length && (checked || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
+    if(report.readings !is null || law.literal.length && (checked || failureQuery || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
     if(expectation) code~=averageDefinition(law);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
@@ -108,6 +108,29 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             code~="\ntheorem conserved" ~ args ~ " : Distribution.massValue (" ~ input.run ~ ") = some 1 := by\n" ~
                   "  rw [(reported γ ξ ρ).mass]\n  unfold displayed\n" ~
                   "  " ~ report.massTactic ~ "\n#qsym_check_axioms conserved\n";
+        if (failureQuery && !checked) {
+            // No failure injection was used. The mass of the successful
+            // projection is the original mass, including at zero evidence.
+            code ~= "\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
+                (unnormalized ? "FailureMass " : "FailureShare ") ~
+                input.run ~ " " ~ input.run ~ " errorProbability := by\n  unfold errorProbability\n";
+            if (unnormalized) {
+                code ~= "  have h : Distribution.massValue (" ~ input.run ~ ") = some (" ~ law.mass ~ ") := by\n" ~
+                        "    rw [(reported γ ξ ρ).mass]\n    unfold displayed\n    qsym_collect_pairing\n" ~
+                        "  exact ⟨_, _, h, h, by norm_num, le_rfl, by simp⟩\n";
+            } else if (law.mass == "0") {
+                code ~= "  have h : Distribution.massValue (" ~ input.run ~ ") = some 0 := (reported γ ξ ρ).1.mass\n" ~
+                        "  exact ⟨_, _, h, h, le_rfl, le_rfl, by simp⟩\n";
+            } else if (report.massTactic.length) {
+                code ~= "  have h := conserved γ ξ ρ\n  exact ⟨_, _, h, h, by norm_num, le_rfl, by norm_num⟩\n";
+            } else {
+                enforce(report.relation == "Normalized" || report.relation == "NestedNormalized",
+                        "no positive mass certificate for this observation");
+                code ~= "  obtain ⟨z, hz, h, _⟩ := reported γ ξ ρ\n" ~
+                        "  exact ⟨_, _, h, h, hz.le, le_rfl, by simp [hz.ne']⟩\n";
+            }
+            code ~= "#qsym_check_axioms reportedError\n";
+        }
         if(expectation) {
             auto successLaw=checked?"(Distribution.bindValue " ~ input.run ~ " (some some))":input.run;
             auto prepare=report.probe !is null && !checked && !unnormalized ? "  unfold average\n  " :
