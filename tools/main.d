@@ -105,7 +105,7 @@ private int observe(string[] args){
 			"--markers requires a distribution of success or failure markers");
 	}
 	auto report=queryReport(a,result,markers,"x",expectation,errorOnly,!raw,&syntax);
-	enforce(report.law.literal.length||report.readings !is null,"no supported terminal observation for this distribution");
+	enforce(report.available,"no supported terminal observation for this distribution");
 	enforce(!markers||report.readings is null||emitsMarkers(result),
 		"--markers requires every emitted value to be a Dirac or zero marker");
 	enforce(!expectation||report.law.mean.length,"no supported expectation for this distribution");

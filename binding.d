@@ -39,7 +39,7 @@ struct BoundNode{
 }
 struct BinderHint{ string name,refinement; }
 private enum BindingRule:ushort{
-	refl,congr,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
+	refl,congr,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
@@ -15857,6 +15857,27 @@ final class Bindings{
 		}
 		return visit(root,"ρ",uint.max,null,0);
 	}
+	// Look through one syntactic negation at either level. Unlike a global
+	// implication this fact is local to one arm and needs no totality premise.
+	private BoundTerm decidedBranch(BoundNode branch,out uint shape){
+		bool negationOf(uint x,uint y){
+			auto u=nodes[x],v=nodes[y];
+			if(primitiveOp(x,Op.not_)) return u.a==y;
+			if(u.op!=BoundOp.scalar||v.op!=BoundOp.scalar) return false;
+			auto q=arena.view(arena.at(u.data));
+			return q.op==Op.not_&&q.a==v.data;
+		}
+		foreach(right;[false,true]){
+			auto arm=nodes[right?branch.c:branch.b];
+			if(arm.op!=BoundOp.conditional) continue;
+			bool outer=negationOf(branch.a,arm.a),inner=negationOf(arm.a,branch.a);
+			if(branch.a!=arm.a&&!outer&&!inner) continue;
+			shape=(outer?4:0)|(inner?2:0)|(right?1:0);
+			auto chosen=(outer!=inner)==right?arm.b:arm.c;
+			return conditional(at(branch.a),at(right?branch.b:chosen),at(right?chosen:branch.c));
+		}
+		return BoundTerm.init;
+	}
 	// A return of the bound value is a small continuation to propagate
 	// through a branch, so its atomic leaves can discharge the bind.
 	private bool returnsBoundValue(BoundNode n){
@@ -28902,6 +28923,7 @@ final class Bindings{
 				else if(nodes[current.a].op==BoundOp.bottom){ next=bottom(ctx,type(at(result.output))); rule=BindingRule.conditionalBottom; }
 				else if(steps<budget&&missingPredicate(current.a)){ next=bottom(ctx,type(at(result.output))); rule=BindingRule.conditionalUndefined; }
 				else if(current.b==current.c){ next=sequence(at(current.a),at(current.b)); rule=BindingRule.conditionalSame; }
+				else if((next=decidedBranch(current,extra))!=BoundTerm.init) rule=BindingRule.conditionalDecided;
 				else if(nodes[current.c].op==BoundOp.bottom||nodes[current.b].op==BoundOp.bottom){
 					bool positive=nodes[current.c].op==BoundOp.bottom;
 					auto pred=at(current.a);
@@ -38442,6 +38464,14 @@ final class Bindings{
 				case BindingRule.fixedRecurrence:proof=".ofEq (fun ξ ρ => solve"~to!string(p.from)~dimArg~" γ ξ ρ)"; break;
 				case BindingRule.domainFixedTotal:proof=".ofEq (fun ξ ρ => "~(result.ranks[p.extra].iterations.length||result.ranks[p.extra].lower.output!=Term.init?"domainTotal"~to!string(p.extra)~dimArg~" γ ξ ρ":"Eq.trans (domainTotal"~to!string(p.extra)~dimArg~" γ ξ ρ) (congrArg some (Set.ext (fun _ => iff_of_true True.intro rfl)))")~")"; break;
 				case BindingRule.refl:proof=".refl "~name(p.from); break;
+				case BindingRule.conditionalDecided:{
+					bool outer=(p.extra&4)!=0,inner=(p.extra&2)!=0,right=(p.extra&1)!=0;
+					auto arm=nodes[right?n.c:n.b];
+					string val(uint id){ return " ("~name(id)~".eval ξ ρ)"; }
+					proof=".ofEq (fun ξ ρ => Binding.conditional_decided"~val(outer?arm.a:n.a)~
+						(outer?" true":" false")~(inner?" true":" false")~(right?" true":" false")~
+						val(arm.b)~val(arm.c)~val(right?n.b:n.c)~")"; break;
+				}
 				case BindingRule.conditionalTrue:proof=".conditionalTrue "~name(n.b)~" "~name(n.c); break;
 				case BindingRule.conditionalFalse:proof=".conditionalFalse "~name(n.b)~" "~name(n.c); break;
 				case BindingRule.conditionalBottom:proof=".conditionalBottom "~name(n.b)~" "~name(n.c); break;

@@ -261,3 +261,5 @@ import QSym.Statistics
 import QSym.RawObservation
 import QSym.CommonFactor
 import QSym.FlatObservation
+import QSym.BranchKnowledge
+import QSym.GuardedPoint

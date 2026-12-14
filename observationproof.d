@@ -46,6 +46,22 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\nset_option linter.unusedVariables false\nset_option maxRecDepth 8192\n\n" ~
           "/- Input semantics -/\n" ~ input.declarations ~
           "\n/- The simplified qsym expression, before any terminal observation. -/\n" ~ endpoint.definition;
+    auto guard = report.guarded;
+    auto args=" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env [])";
+    auto live = guard !is null && guard.live ? "true" : "false";
+    if (guard !is null) {
+        string endpointFor(string name, typeof(guard.test) term) {
+            auto view=result;
+            view.reduction.output=term;
+            return "\nnamespace " ~ name ~ "\n" ~ readableLean(arena,view).definition ~ "end " ~ name ~ "\n";
+        }
+        code ~= endpointFor("Test",guard.test) ~ endpointFor("Atom",guard.atom);
+        auto active = "(Test.answer γ).evalDirect ξ ρ = some " ~ live;
+        code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  if " ~ active ~
+            " then (Atom.answer γ).evalDirect ξ ρ else Distribution.zeroValue\n" ~
+            "noncomputable def errorProbability" ~ args ~ " : ℝ := " ~
+            (unnormalized ? "0" : "if " ~ active ~ " then 0 else 1") ~ "\n";
+    }
     if(law.literal.length)
         code~="\nnoncomputable def displayed : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
     if(report.readings !is null || law.literal.length && (checked || failureQuery || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
@@ -67,7 +83,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Probe") return sound;
+        if (name == "Probe" || name == "DefinedTest") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     string linear;
@@ -81,7 +97,17 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         surviving=r.marked ? replay("Success",r.success) : evidence;
         if(expectation) moment=replay("Moment",r.integral);
     }
-    auto args=" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env [])";
+    string guardProof;
+    if (guard !is null) {
+        auto hp = replay("DefinedTest",guard.domain);
+        auto hm = replay("AtomMass",guard.mass);
+        guardProof = "  rw [sourceSound γ ξ ρ]\n  unfold displayed errorProbability\n" ~
+            "  have hp : Binding.definedValue ((Test.answer γ).evalDirect ξ ρ) = some true := by\n" ~
+            "    exact " ~ hp ~ "\n" ~
+            "  have hm : Distribution.massValue ((Atom.answer γ).evalDirect ξ ρ) = some 1 := by\n" ~
+            "    qsym_stat " ~ hm ~ "\n" ~
+            "  exact (Distribution.guarded_unit _ " ~ live ~ " _ hp hm)." ~ (unnormalized ? "2" : "1") ~ "\n";
+    }
     auto eval="(answer γ).evalDirect ξ ρ";
     code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "set_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
           "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n" ~ endpoint.witness ~ "\n" ~
@@ -90,6 +116,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
           "#qsym_check_axioms sourceSound\n";
+    if (guard !is null) {
+        auto shown = "(displayed γ ξ ρ)";
+        auto lawClaim = unnormalized ? "TotalEq " ~ input.run ~ " " ~ shown :
+            "Normalized " ~ input.run ~ " " ~ shown ~ " ∨ Distribution.TotalEq " ~ input.run ~
+            " Distribution.zeroValue ∧ " ~ shown ~ " = Distribution.zeroValue";
+        code ~= "\ntheorem reported" ~ args ~ " :\n    (Distribution." ~ lawClaim ~ ") ∧\n    Distribution." ~
+            (unnormalized ? "FailureMass " : "FailureShare ") ~ input.run ~ " " ~ input.run ~
+            " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
+    }
     if(law.literal.length) {
         code~="\ntheorem reported" ~ args ~ " :\n    ";
         if(!unnormalized && law.mass=="0") {

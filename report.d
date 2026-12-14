@@ -7,6 +7,15 @@ import qsym.ir : Arena;
 import qsym.nested : nestedCollected;
 import qsym.product : productCollected;
 
+/// A symbolic test retains one atom or rejects the observation. Distinguish
+/// proving the test total from proving the atom has unit mass.
+struct GuardedPoint {
+    import qsym.binding : BoundTerm;
+    BoundTerm test, atom;
+    bool live;
+    BindingResult domain, mass;
+}
+
 /// A terminal observation is deliberately separate from an exact reduction.
 /// For example, sorting the atoms of a measure inside a higher-order program
 /// could change its behaviour. Each report carries the precise relation that
@@ -22,6 +31,10 @@ struct Report {
     import qsym.binding : BoundTerm;
     BoundTerm probedTree;
     BindingResult* probe; // reduction under an arbitrary strict test
+
+    GuardedPoint* guarded;
+
+    bool available() const { return law.literal.length || readings !is null || guarded !is null; }
 
     /// Evaluate a finite measure on singleton events or lower rays.
     /// Neither operation parses a displayed formula or collects a new law.
@@ -68,6 +81,10 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
                    bool normalize = true, FunctionSyntax* syntax = null) {
     auto report = normalize ? terminalReport(a,result,markers,axis) : unnormalizedReport(a,result,markers);
     if (report.law.literal.length) return report;
+    if (!mean && !markers && syntax !is null) {
+        auto point = guardedPoint(a,*syntax,result,normalize);
+        if (point.available) return point;
+    }
     if (!(mean || errorOnly)) {
         // A point with a symbolic payload cannot be printed as a closed
         // Lean literal. Keep the original endpoint and prove its mass.
@@ -88,6 +105,40 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         report.law.score = kind == TypeKind.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
         report.law.mean = (normalize ? r.moment/r.surviving : r.moment).toString;
     }
+    return report;
+}
+
+// A rejected branch has zero evidence. The live branch can already be
+// reported as a unit atom. A missing test is neither of these cases.
+private Report guardedPoint(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize) {
+    import qsym.ir : Op;
+    if (result.bindings is null || result.scalarOnly || result.lowered || result.exhausted) return Report.init;
+    auto b = result.bindings, n = b.node(result.reduction.output);
+    if (n.op != BoundOp.conditional) return Report.init;
+    auto test = b.at(n.a), predicate = b.node(test);
+    if (predicate.op != BoundOp.scalar) return Report.init;
+    bool live = b.node(b.at(n.c)).op == BoundOp.distributionZero;
+    if (!live && b.node(b.at(n.b)).op != BoundOp.distributionZero) return Report.init;
+    auto atom = b.at(live ? n.b : n.c);
+    if (b.node(atom).op != BoundOp.distributionDirac) return Report.init;
+    auto domain = b.normalize(b.defined(test),4096,true);
+    if (domain.exhausted || domain.output != b.scalar(b.empty(),a.boolean(true))) return Report.init;
+    auto branch = result;
+    branch.reduction.output = atom;
+    auto report = exactPoint(a,syntax,branch,normalize);
+    if (report.readings is null) return Report.init;
+    report.guarded = new GuardedPoint(test,atom,live,domain,report.readings.total);
+    report.readings = null;
+    auto p = a.at(predicate.data), node = a.view(p);
+    auto opposite = node.op == Op.not_ ? a.at(node.a) : a.not_(p);
+    auto retain = "[" ~ syntax.scalar.format(a,live ? p : opposite) ~ "]";
+    auto reject = "[" ~ syntax.scalar.format(a,live ? opposite : p) ~ "]";
+    auto factor = retain ~ "·";
+    report.law.display = report.law.atoms[0] = factor ~ report.law.display;
+    report.law.coordinates[0].factor = report.law.factors[0] = factor;
+    report.law.error = normalize ? reject : "0";
+    report.law.mass = report.law.successMass = retain;
+    report.relation = normalize ? "Guarded" : "TotalEq";
     return report;
 }
 
@@ -315,4 +366,27 @@ unittest {
     auto projected = unnormalizedReport(a,projectionSyntax.run(a,"zeroD(𝔹^2)"));
     assert(projected.relation == "TotalEq" && projected.law.mass == "0");
     assert(projected.law.error == "0" && projected.measure("x,y") == "0");
+}
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    Report observe(string term, bool normalize = true) {
+        FunctionSyntax syntax;
+        syntax.declare("u:ℝ");
+        syntax.declare("v:ℝ");
+        auto result = syntax.run(a,term);
+        return queryReport(a,result,false,"x",false,false,normalize,&syntax);
+    }
+    foreach (term; ["if u≠v then if u=v then δ(6) else zeroD(ℕ) else δ(5)",
+                    "if u=v then δ(5) else if u=v then δ(3) else zeroD(ℕ)",
+                    "if u=v then if u≠v then δ(3) else δ(5) else zeroD(ℕ)"]) {
+        auto law = observe(term);
+        assert(law.measure("x") == "[u=v]·δ(5)[x]");
+        assert(law.law.error == "[u≠v]");
+        assert(observe(term,false).law.error == "0");
+    }
+    // A partial predicate or payload cannot certify a zero-or-unit law.
+    assert(!observe("if (1/u)=0 then δ(5) else zeroD(ℕ)").available);
+    assert(!observe("if u≠v then δ(1/v) else zeroD(ℝ)").available);
 }
