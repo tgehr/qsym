@@ -87,6 +87,7 @@ import QSym.Domain
 import QSym.Conditionals
 import QSym.Binding
 import QSym.Readable
+import QSym.Nested
 import QSym.BindingIndependent
 import QSym.BindingSubstitution
 import QSym.BindingRenaming
