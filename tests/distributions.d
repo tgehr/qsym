@@ -6372,6 +6372,10 @@ private Case[] cases(){
 	Case("BranchIterationAbsentLeaf","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n+1))),scaleD(1/4,f(n^2))))((-3:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("BranchIterationClosedLive","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(2*n))))(18))","ℝ","0"),
 	Case("BranchIterationCycle","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((n:ℝ)) else addD(scaleD(1/2,f(n+1)),scaleD(1/4,f(n sub 1))))(4))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n=0 then δ(n:ℝ)[x] else (1/2·f(n+1))[x]+(1/4·f(n sub 1))[x])(4))[x]"),
+	// A diamond of recursive binds and a second call selected by a first result.
+	Case("BranchIterationBindCoin","massD(weightD(λ(x:ℕ).(x:ℝ),(μ₀(k:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))) else bindD(k(n sub 1),λ(a:ℕ).bindD(k(n sub 2),λ(b:ℕ).δ(a+b))))(3)))","ℝ","3/2"),
+	Case("BranchIterationBindDiamond","(μ₀(k:ℕ→Distribution(Distribution(ℕ))).λ(n:ℕ).if n≤1 then δ(δ(n)) else bindD(k(n sub 1),λ(a:Distribution(ℕ)).bindD(a,λ(x:ℕ).bindD(k(n sub 2),λ(b:Distribution(ℕ)).bindD(b,λ(y:ℕ).δ(δ(x+y)))))))(10)","Distribution(Distribution(ℕ))","δ(δ(55))"),
+	Case("BranchIterationBindDependent","(μ₀(k:ℕ→Distribution(Distribution(ℕ))).λ(n:ℕ).if n≤1 then δ(δ(n)) else bindD(k(n sub 1),λ(a:Distribution(ℕ)).if massD(a)=0 then δ(a) else bindD(a,λ(x:ℕ).bindD(k(x),λ(b:Distribution(ℕ)).bindD(b,λ(y:ℕ).δ(δ(y+1)))))))(10)","Distribution(Distribution(ℕ))","δ(δ(10))"),
 	Case("BranchIterationDiamond","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/4,f(n sub 2))))(5))","ℝ","13/32"),
 	Case("OptionalExitGuard","λ(b:𝔹).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((-3:ℝ)))","𝔹→ℝ","λ(b:𝔹). (guard(b,(1:ℝ)))·(1/4)+1/2"),
 	Case("OptionalExitTerminal","λ(b:𝔹).(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(guard(b,(0:ℝ))))))((5:ℝ))","𝔹→Distribution(ℝ)","λ(b:𝔹). δ(5:ℝ)"),
@@ -7644,8 +7648,10 @@ private void run(string directory){
 		if(c.name.indexOf("BranchIteration")==0||c.name=="TerminalFilterCrosses"||c.name=="MovingTerminalCrosses"||
 			c.name=="ClassGuardCrosses"||c.name=="ClassTransitionLosesClass"){
 			bool finite=c.name!="BranchIterationClosedLive"&&c.name!="BranchIterationCycle"&&c.name!="BranchIterationValue";
-			enforce((certificate.indexOf("Distribution.Atomic.functionValue_iterates_at ")>=0)==finite,c.name~" finite iteration proof");
+			enforce((certificate.indexOf("Distribution.Atomic.functionValue_stable ")>=0)==finite,c.name~" finite iteration proof");
 		}
+		if(c.name.indexOf("BranchIterationBind")==0)
+			enforce(certificate.indexOf("Distribution.Atomic.StableRow ")>=0,c.name~" stable row proof");
 		if(c.name=="OptionalExitGuard"||c.name=="OptionalExitSeq"||c.name=="OptionalExitNested"||c.name=="OptionalExitBothCaptured"||c.name=="OptionalExitChart")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0,c.name~" optional captured terminal");
 		if(c.name=="OptionalExitWrongClass")
@@ -7705,7 +7711,7 @@ private void run(string directory){
 		if(c.name=="ObservedBranchNegativeExit"||c.name=="ObservedBranchParameterExit")
 			enforce(certificate.indexOf("Distribution.Atomic.retry_weighted_emission ")>=0,c.name);
 		if(c.name.indexOf("KernelBranchReturn")==0&&c.name!="KernelBranchReturnOtherBranch")
-			enforce(certificate.indexOf("Distribution.Atomic.functionValue_constant_at ")>=0,c.name);
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_stable ")>=0,c.name);
 		if(c.name.indexOf("TerminalRetry")==0&&c.name!="TerminalRetryUnitRate"&&c.name!="TerminalRetryUnknownRate")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_retry ")>=0,c.name);
 		if(c.name=="NatTailOffsetFirst"||c.name=="NatTailReal"){

@@ -49,7 +49,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -17528,6 +17528,71 @@ final class Bindings{
 			}
 			return Result(target.id,emit(BindingRule.distributionKernelReturnAt,application.id,target.id,checked.proof,uint.max,index));
 		}
+		// A state can make several recursive calls, each depending on the
+		// answers to earlier ones. Reduce the row with a free continuation,
+		// supply one closed call at a time, and share solved states. In
+		// particular, a bind can expose the argument of the next call.
+		Result finiteRowsAt(BoundTerm application,uint depth){
+			auto miss=Result(uint.max,uint.max),call=node(application),kernel=at(call.a);
+			auto fn=at(nodes[node(kernel).a].a),ctx=context(application),open=context(fn);
+			uint[] lift; foreach(i;0..this.depth(ctx)) lift~=i+1;
+			auto unused=bottom(ctx,type(kernel));
+			// Like replacedWithin, stay in the scope of the continuation.
+			uint pending(uint id){
+				auto n=nodes[id];
+				if(n.op==BoundOp.lambda||n.op==BoundOp.fixed||n.op==BoundOp.set) return uint.max;
+				if(directRecursiveCall(n,0)&&closedFixedArgument(at(n.b))) return id;
+				foreach(child;[n.a,n.b,n.c]) if(child!=uint.max){
+					auto next=pending(child);
+					if(next!=uint.max) return next;
+				}
+				return uint.max;
+			}
+			// Each row is either a first step or a previous row (left) with
+			// a solved child (right) supplied. Only terminal rows drop k.
+			struct Trial { BoundTerm input,output; }
+			FiniteReturn[] rows; Trial[] trials;
+			Table!(uint,uint) indices;
+			uint fuel=budget;
+			uint solve(uint input,uint level){
+				auto entry=indices.get(input,0);
+				if(entry) return entry==uint.max?uint.max:entry-1;
+				if(level>=128) return uint.max;
+				indices.set(input,uint.max); // visiting this state again would close a cycle
+				auto trial=lambda(apply(fn,rename(at(input),open,lift)));
+				BranchState state=BranchState(input);
+				for(;;){
+					auto id=tryForward(trial);
+					if(id==uint.max||nodes[id].op!=BoundOp.lambda||!smallState(id,fuel)) return uint.max;
+					auto body=at(nodes[id].a),done=!depends(body,0);
+					auto index=cast(uint)rows.length;
+					rows~=FiniteReturn(state,done?substituteArgument(body,unused).id:body.id,uint.max);
+					trials~=Trial(trial,at(id));
+					if(done){
+						indices.set(input,index+1);
+						return index;
+					}
+					auto target=pending(body.id);
+					if(target==uint.max) return uint.max;
+					auto arg=substituteArgument(at(nodes[target].b),unused);
+					auto child=solve(arg.id,level+1);
+					if(child==uint.max) return uint.max;
+					auto value=rename(at(rows[child].value),open,lift);
+					uint ignored;
+					trial=lambda(replacedWithin(body.id,target,value,uint.max,ignored));
+					state=BranchState(input,index,child);
+				}
+			}
+			if(solve(call.b,0)==uint.max) return miss;
+			foreach(i,ref row;rows){
+				auto checked=checkForward(trials[i].input,trials[i].output,depth);
+				if(checked.output==uint.max) return miss;
+				row.proof=checked.proof;
+			}
+			auto target=rows[$-1].value,index=cast(uint)finiteReturns.length;
+			finiteReturns~=rows;
+			return Result(target,emit(BindingRule.distributionKernelRows,application.id,target,uint.max,uint.max,index));
+		}
 		// Prove the terminal observations in their state binder, then solve the
 		// scalar function before applying it. An unsolved branching recurrence
 		// would otherwise unfold at a closed index.
@@ -27891,7 +27956,10 @@ final class Bindings{
 				// mass at the recursion on values there, where that is defined.
 				if(path.output==uint.max) path=pointMassKernelAt(at(result.output),depth);
 				if(path.output==uint.max) path=finiteAbsorption(at(result.output),depth);
-				if(path.output==uint.max&&closedFixedArgument(at(current.b))) path=independentReturn(at(result.output),depth,true);
+				if(path.output==uint.max&&closedFixedArgument(at(current.b))){
+					path=finiteRowsAt(at(result.output),depth);
+					if(path.output==uint.max) path=independentReturn(at(result.output),depth,true);
+				}
 				if(path.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,path.proof);
 					return Result(path.output,uint.max);
@@ -30940,6 +31008,9 @@ final class Bindings{
 	}
 	package string valueOperation(BoundNode n){
 		final switch(n.op){
+			case BoundOp.sequence:
+				return "(fun (x : Option ("~leanType(types[nodes[n.a].type])~" : Binding.Ty).denote) (y : Option ("~
+					leanType(types[nodes[n.b].type])~" : Binding.Ty).denote) => x.bind (fun _ => y))";
 			case BoundOp.apply:
 				return "(fun (f : Option ("~leanType(types[nodes[n.a].type])~" : Binding.Ty).denote) (x : Option ("~
 					leanType(types[nodes[n.b].type])~" : Binding.Ty).denote) => f.bind (fun g => x.bind g))";
@@ -30997,7 +31068,7 @@ final class Bindings{
 			case BoundOp.defined:return "Binding.definedValue";
 			case BoundOp.holds:return "Binding.holdsValue";
 			case BoundOp.guard:return "Binding.guardValue";
-			case BoundOp.scalar,BoundOp.variable,BoundOp.lambda,BoundOp.sequence,BoundOp.global,BoundOp.set,BoundOp.typeValue,BoundOp.bottom,BoundOp.fixed,BoundOp.unit,BoundOp.vectorNil:assert(0);
+			case BoundOp.scalar,BoundOp.variable,BoundOp.lambda,BoundOp.global,BoundOp.set,BoundOp.typeValue,BoundOp.bottom,BoundOp.fixed,BoundOp.unit,BoundOp.vectorNil:assert(0);
 		}
 	}
 	private string delegate(TypeId) @safe certificateType;
@@ -34604,6 +34675,8 @@ final class Bindings{
 				foreach(coefficient;[row.rate,row.weight]) stack~=branchCoefficient(fn,coefficient).id;
 				stack~=checks.kernel;
 			}
+			if(p.rule==BindingRule.distributionKernelRows)
+				foreach(v;result.finiteReturns[p.extra]) stack~=[v.state.input,v.value];
 			if(p.rule==BindingRule.distributionKernelIterations){
 				auto fn=at(nodes[nodes[nodes[p.from].a].a].a); ClassifiedRetry row; enforce(branchingCalls(fn,row));
 				foreach(field;[row.rate,row.weight]) if(field!=uint.max) stack~=uniformCapture(fn,field).id;
@@ -35239,7 +35312,6 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedWeightDraw) drawStep[p.to]=true;
 			if(p.rule==BindingRule.fixedDrawMoment) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
 			if(p.rule==BindingRule.fixedDrawAffine||p.rule==BindingRule.fixedDrawSecond||p.rule==BindingRule.fixedDrawQuadratic) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
-			if(p.rule==BindingRule.distributionKernelReturnAt||p.rule==BindingRule.distributionKernelIterations) returnAt[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.distributionKernelTwoRounds) returnAt[p.from]=true;
 			// A ranked kernel of point masses reads its program below its argument.
 			if(p.rule==BindingRule.kernelDiracRanked) returnAt[p.from]=true;
@@ -35314,7 +35386,7 @@ final class Bindings{
 					if(op==Op.mask||op==Op.and_) return "(.branch "~x~" "~y~" (.constant (fun _ => some "~(op==Op.mask?"0":"false")~")))";
 					if(op==Op.or_) return "(.branch "~x~" (.constant (fun _ => some true)) "~y~")";
 				}
-				auto op=q.op==BoundOp.sequence?"(fun (x : Option ("~leanType(types[nodes[q.a].type])~" : Binding.Ty).denote) (y : Option ("~leanType(types[nodes[q.b].type])~" : Binding.Ty).denote) => x.bind (fun _ => y))":valueOperation(q);
+				auto op=valueOperation(q);
 				return q.b==uint.max?"(.unary "~op~" rfl "~x~")":
 					"(.binary "~op~" (fun _ => rfl) (fun x => Option.casesOn x rfl (fun _ => rfl)) "~x~" "~y~")";
 			}
@@ -35327,7 +35399,7 @@ final class Bindings{
 				if(directRecursiveCall(q,1)){ auto h=programProof(q.b); return h=="rfl"?h:"(congrArg (fun z : Option "~a~" => z.bind g) "~h~")"; }
 				if(q.op==BoundOp.conditional) return "(Binding.conditional_congr "~programProof(q.a)~" "~programProof(q.b)~" "~programProof(q.c)~")";
 				auto x=programProof(q.a),y=q.b==uint.max?"":programProof(q.b);
-				auto op=q.op==BoundOp.sequence?"(fun (x : Option ("~leanType(types[nodes[q.a].type])~" : Binding.Ty).denote) (y : Option ("~leanType(types[nodes[q.b].type])~" : Binding.Ty).denote) => x.bind (fun _ => y))":valueOperation(q);
+				auto op=valueOperation(q);
 				auto proof=q.b==uint.max?"(congrArg "~op~" "~x~")":"(congrArg₂ "~op~" "~x~" "~y~")";
 				string bridge;
 				if(q.op==BoundOp.guard) bridge="Binding.guard_branch";
@@ -39597,14 +39669,8 @@ final class Bindings{
 						SourceCertificates.q(table.solution.contraction)~" rfl (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") "~(weighted?"(fun ξ ρ => "~vector(rewardProofs)~") ":"")~"(fun ξ ρ => "~present(p.to)~")";
 					break;
 				}
-				case BindingRule.distributionKernelReturnAt,BindingRule.distributionKernelIterations:{
-					auto id=to!string(n.a)~dimArg~" γ ξ ρ",fn=at(nodes[nodes[n.a].a].a);
-					if(p.rule==BindingRule.distributionKernelReturnAt&&p.extra==uint.max){
-						proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_constant_at (rec"~id~") _ (body"~id~") ("~
-							name(n.b)~".eval ξ ρ) ("~name(p.to)~".eval ξ ρ) (fun k => congrFun (Option.some.inj "~
-							"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) k))";
-						break;
-					}
+				case BindingRule.distributionKernelReturnAt,BindingRule.distributionKernelIterations,BindingRule.distributionKernelRows:{
+					auto fn=at(nodes[nodes[n.a].a].a);
 					auto kty=leanType(type(fn)),arrow=pool.view(type(fn)),aty=leanType(arrow.fields[0]),dty=leanType(arrow.fields[1]);
 					auto inner="(Binding.Env.cons (a := "~kty~") (some k) ρ)";
 					auto env="(Binding.Env.cons (a := "~aty~") (some x) "~inner~")";
@@ -39614,17 +39680,49 @@ final class Bindings{
 					stepPrefix~="noncomputable def "~prefix~"_step"~args~" := fun (k : ("~kty~" : Binding.Ty).denote) (x : ("~
 						aty~" : Binding.Ty).denote) => "~name(node(fn).a)~".evalDirect ξ "~env~"\n";
 					string value(uint term){return "("~name(term)~".evalDirect ξ ρ)";}
-					auto source="(fun k => (Binding.Expr.evalDirect_eq "~name(fn.id)~" ξ "~inner~").trans (body"~id~" k))";
+					auto conclude=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_stable "~use("_step")~" "~value(n.b)~" "~value(p.to)~" ";
+					string rowProof(uint edge){return "(fun k => congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(edge)~" ξ ρ)) k)";}
 					if(p.rule==BindingRule.distributionKernelReturnAt){
-						string row(uint edge){return "(fun k => congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(edge)~" ξ ρ)) k)";}
+						if(p.extra==uint.max){
+							proof=conclude~"(.first "~rowProof(p.left)~"))";
+							break;
+						}
 						auto rounds=result.emissionPaths[p.extra];
 						foreach(j,edge;rounds){
 							auto body=name(nodes[result.proofs[edge].to].a),prior=j?"next "~call(j-1):"first";
 							stepPrefix~="theorem "~prefix~"_call"~to!string(j)~args~" : Distribution.Atomic.IteratesAt "~use("_step")~
-								" "~value(n.b)~" (fun k => "~body~".evalDirect ξ "~inner~") := ."~prior~" "~row(edge)~"\n";
+								" "~value(n.b)~" (fun k => "~body~".evalDirect ξ "~inner~") := ."~prior~" "~rowProof(edge)~"\n";
 						}
-						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_iterates_at (rec"~id~") "~use("_step")~" "~source~" "~
-							value(n.b)~" "~value(p.to)~" (.next "~call(rounds.length-1)~" "~row(p.left)~"))";
+						proof=conclude~"(.next "~call(rounds.length-1)~" "~rowProof(p.left)~"))";
+						break;
+					}
+					if(p.rule==BindingRule.distributionKernelRows){
+						// Abstract the supplied answer only at the changed nodes;
+						// all other operands retain their original environment.
+						string merge(uint before,uint after){
+							if(before==after) return " ("~name(before)~".evalDirect ξ "~inner~")";
+							auto q=nodes[before],r=nodes[after];
+							if(directRecursiveCall(q,0)&&closedFixedArgument(at(q.b))) return " answer";
+							auto op=valueOperation(q);
+							auto term=" ("~op~merge(q.a,r.a);
+							if(q.b!=uint.max) term~=merge(q.b,r.b);
+							if(q.c!=uint.max) term~=merge(q.c,r.c);
+							return term~")";
+						}
+						auto rows=result.finiteReturns[p.extra];
+						foreach(j,v;rows){
+							auto closed=nodes[v.value].context==n.context;
+							auto output=closed?"(fun _ => "~value(v.value)~")":"(fun k => "~name(v.value)~".evalDirect ξ "~inner~")";
+							stepPrefix~="theorem "~prefix~"_call"~to!string(j)~args~" : Distribution.Atomic.StableRow "~use("_step")~" "~value(v.state.input)~" "~output~" := ";
+							if(v.state.left==uint.max) stepPrefix~=".first "~rowProof(v.proof);
+							else{
+								auto before=rows[v.state.left].value,after=nodes[result.proofs[v.proof].from].a;
+								auto combine="(fun answer : Option ("~dty~" : Binding.Ty).denote =>"~merge(before,after)~")";
+								stepPrefix~=".supply "~call(v.state.left)~" "~call(v.state.right)~" (fun k h => (congrArg "~combine~" h).trans ("~rowProof(v.proof)~" k))";
+							}
+							stepPrefix~="\n";
+						}
+						proof=conclude~call(rows.length-1)~".stable)";
 						break;
 					}
 					ClassifiedRetry row; enforce(branchingCalls(fn,row));
@@ -39656,8 +39754,7 @@ final class Bindings{
 						if(v.normalized!=uint.max) stepPrefix~=") "~proofName(v.normalized);
 						stepPrefix~="\n";
 					}
-					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_iterates_at (rec"~id~") "~use("_step")~" "~source~" "~
-						value(n.b)~" "~value(p.to)~" "~call(returns.length-1)~".stable)";
+					proof=conclude~call(returns.length-1)~".stable)";
 					break;
 				}
 				case BindingRule.distributionKernelTwoRounds:{

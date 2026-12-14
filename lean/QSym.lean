@@ -114,6 +114,7 @@ import QSym.DistributionAtomicAffine
 import QSym.DistributionTerminalRetry
 import QSym.DistributionRetrySampling
 import QSym.DistributionFiniteIteration
+import QSym.DistributionStableRow
 import QSym.DistributionProjection
 import QSym.DistributionAtomicLimit
 import QSym.DistributionDelayedObservation
