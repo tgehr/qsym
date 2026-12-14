@@ -255,3 +255,4 @@ import QSym.LinearObservation
 import QSym.Statistics
 import QSym.RawObservation
 import QSym.CommonFactor
+import QSym.FlatObservation

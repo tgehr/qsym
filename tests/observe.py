@@ -187,6 +187,18 @@ with tempfile.TemporaryDirectory() as directory:
         observe("--markers", "--error", "--lean", proof, invalid, error="markers")
         observe("--markers", "--nonormalize", "--expectation", invalid, error="markers")
         assert proof.read_text(encoding="utf-8") == code
+    # The final score need only be total on reals. Its integral on
+    # an arbitrary distribution in the outer carrier can be partial.
+    flat = ("bindD((μ₀(k:𝔹→Distribution(Distribution(ℝ))).λ(b:𝔹)."
+            "if b then 1/3·δ(zeroD(ℝ))+2/3·δ(δ((8:ℝ))) else "
+            "3/4·(1/2·(1/2·k(false)+1/2·k(true))+1/2·δ(δ((3:ℝ)))))(false),"
+            "λ(d:Distribution(ℝ)).d)")
+    assert observe(flat) == "3/4·δ(3)[x]+1/4·δ(8)[x]"
+    assert observe("--nonormalize", flat) == "6/13·δ(3)[x]+2/13·δ(8)[x]"
+    for flags, value in (([], "17/4"), (["--nonormalize"], "34/13")):
+        assert observe("--lean", proof, *flags, "--expectation", flat) == value
+        code = proof.read_text(encoding="utf-8")
+        assert "qsym_flat" in code and "#qsym_check_axioms expected" in code
     gap = "scaleD(2-sqrt(3),δ((7:ℝ)))"
     assert observe("--lean", proof, "--expectation", gap) == "7"
     assert observe(gap) == "δ(7)[x]"

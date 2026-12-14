@@ -187,6 +187,7 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     auto proof = new BindingResult;
     // Only allow closed data. Substituting a dummy test in a captured
     // expression would not establish independence of that test.
+    bool flatten;
     uint fuel = 8192;
     bool closed(uint id,uint depth) {
         if (!fuel || depth > 128) return false;
@@ -195,13 +196,45 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
         switch (n.op) {
             case BoundOp.unit, BoundOp.vectorNil, BoundOp.scalar, BoundOp.distributionZero: return true;
             case BoundOp.distributionDirac: return closed(n.a,depth+1);
+            case BoundOp.distributionScale, BoundOp.distributionAdd:
+                return flatten && closed(n.a,depth+1) && closed(n.b,depth+1);
             case BoundOp.vectorCons, BoundOp.pair: return closed(n.a,depth+1) && closed(n.b,depth+1);
             default: return false;
         }
     }
     // A reduction to the constant zero function proves an empty law.
     // An undefined test or an unresolved summand still fails the probe.
-    if (!linearObservation(a,b,law,atoms,&closed,proof) || atoms.length>512) return Report.init;
+    if (!linearObservation(a,b,law,atoms,&closed,proof)) {
+        // Changing a real bind's chart preserves only total final tests.
+        // Probe the distribution of measures instead, where an arbitrary
+        // partial score may legitimately integrate each returned measure.
+        import qsym.finite : finiteSupport;
+        import qsym.ir : Sort;
+        auto root = b.node(law);
+        if (markers || root.op != BoundOp.distributionBind ||
+            b.type(law) != b.typePool.distribution(b.scalarType(Sort.real_))) return Report.init;
+        auto fn = b.node(b.at(root.b));
+        if (fn.op != BoundOp.lambda) return Report.init;
+        auto body = b.node(b.at(fn.a));
+        if (body.op != BoundOp.variable || body.data != 0) return Report.init;
+        flatten = true;
+        WeightedAtom[] measures;
+        if (!linearObservation(a,b,b.at(root.a),measures,&closed,proof) || measures.length>512)
+            return Report.init;
+        atoms = null;
+        foreach (outer; measures) {
+            WeightedAtom[] inner;
+            if (outer.weight < Rational(0) ||
+                !finiteSupport(a,b,b.at(b.node(outer.dirac).a),inner) ||
+                inner.length > 512-atoms.length) return Report.init;
+            foreach (atom; inner) {
+                auto weight = atom.weight * outer.weight;
+                if (weight.words > 512) return Report.init;
+                atoms ~= WeightedAtom(atom.dirac,weight);
+            }
+        }
+    }
+    if (atoms.length>512) return Report.init;
     auto tree = b.distribution(ctx,BoundOp.distributionZero,[],b.typePool.view(b.type(law)).fields[0]);
     foreach_reverse (atom; atoms) {
         if (atom.weight < Rational(0)) return Report.init;
@@ -222,6 +255,11 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     auto report = normalize && finite.mass!="0"
         ? Report(finite,"Normalized","qsym_linear (" ~ finite.mass ~ ") probeProof",mean)
         : Report(finite,"TotalEq","qsym_linear_raw probeProof",mean);
+    if (flatten) {
+        report.tactic = normalize && finite.mass!="0"
+            ? "qsym_flat (" ~ finite.mass ~ ") probeProof" : "qsym_flat_raw probeProof";
+        if (!normalize && finite.mean.length) report.meanTactic = "qsym_flat_integral probeProof";
+    }
     report.probe = proof;
     report.probedTree = tree;
     return report;

@@ -71,3 +71,11 @@ A moment certificate establishes an integral identity. In particular,
 for a signed input it does not establish that the given weights form a
 probability measure. The probability interpretation assumes nonnegative
 input weights.
+
+For a kernel returning a measure, ordinary observation preserves the outer
+Dirac. An explicit `bindD(d,λ(m:Distribution(ℝ)).m)` instead requests the
+mixture of the returned measures. When the outer law has a score reduction,
+qsym can test each finite inner measure against the requested final score.
+The argument uses partial scores on the outer carrier. Only total final
+scores pass through the change of real coordinates. See
+[the Lean proof](lean/QSym/FlatObservation.lean).
