@@ -5014,7 +5014,9 @@ private Case[] cases(){
 	Case("KernelTwoRatesNonlinear","massD(weightD(λ(z:ℝ).z,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n=0 then 3/2 else 1/3,f(n²-1))))(0)))","ℝ","-3"),
 	Case("KernelTwoRatesLarger","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n=0 then 3 else 1/5,f(1-n))))(0))","ℝ","10"),
 	Case("KernelTwoRatesBoundary","massD(weightD(λ(z:ℝ).z,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n=0 then 1/4 else 4,f(1-n))))(0)))","ℝ","undefined(ℝ)"),
-	Case("KernelTwoRatesNegative","massD(weightD(λ(z:ℝ).z,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n=0 then 1/4 else -1,f(1-n))))(0)))","ℝ","∫dz (z)·((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). δ(n)+([n=0]·(1/4)+[¬(n=0)]·-1)·f(-n+1))(0))[z]"),
+	// The reachable negative scale makes the second row undefined
+	// for every continuation. Substitution propagates this to the first.
+	Case("KernelTwoRatesNegative","massD(weightD(λ(z:ℝ).z,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n=0 then 1/4 else -1,f(1-n))))(0)))","ℝ","undefined(ℝ)"),
 	Case("KernelTwoRatesUnresolved","λ(p:ℝ→ℝ).massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(p(n),f(1-n))))(0))","(ℝ→ℝ)→ℝ","λ(p:ℝ→ℝ). ∫dx ((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). δ(n)+p(n)·f(-n+1))(0))[x]"),
 	Case("KernelRateBoundaryMass","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n=0 then 1/4 else 4,f(1-n))))(0))","ℝ","undefined(ℝ)"),
 	Case("KernelRateBoundaryMoment","massD(weightD(λ(z:ℝ).z,(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n=0 then 1/4 else 4,f(1-n))))(0)))","ℝ","undefined(ℝ)"),
@@ -7658,7 +7660,7 @@ private void run(string directory){
 			bool finite=c.name!="BranchIterationClosedLive"&&c.name!="BranchIterationCycle"&&c.name!="BranchIterationValue";
 			enforce((certificate.indexOf("Distribution.Atomic.functionValue_stable ")>=0)==finite,c.name~" finite iteration proof");
 		}
-		if(c.name.indexOf("BranchIterationBind")==0)
+		if(c.name.indexOf("BranchIterationBind")==0 || c.name=="KernelTwoRatesNegative")
 			enforce(certificate.indexOf("Distribution.Atomic.StableRow ")>=0,c.name~" stable row proof");
 		if(c.name=="OptionalExitGuard"||c.name=="OptionalExitSeq"||c.name=="OptionalExitNested"||c.name=="OptionalExitBothCaptured"||c.name=="OptionalExitChart")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0,c.name~" optional captured terminal");

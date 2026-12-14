@@ -17550,6 +17550,10 @@ final class Bindings{
 			}
 			return Result(target.id,emit(BindingRule.distributionKernelReturnAt,application.id,target.id,checked.proof,uint.max,index));
 		}
+		// Speculative expansion can visit many rows of a long recurrence.
+		// Charge all such attempts to one allowance per normalization so
+		// they cannot starve the symbolic observation of the same kernel.
+		uint rowSearch=budget;
 		// A state can make several recursive calls, each depending on the
 		// answers to earlier ones. Reduce the row with a free continuation,
 		// supply one closed call at a time, and share solved states. In
@@ -17605,7 +17609,12 @@ final class Bindings{
 					state=BranchState(input,index,child);
 				}
 			}
-			if(solve(call.b,0)==uint.max) return miss;
+			{
+				import std.algorithm.mutation : swap;
+				swap(rowSearch,forwardSearch);
+				scope(exit) swap(rowSearch,forwardSearch);
+				if(solve(call.b,0)==uint.max) return miss;
+			}
 			foreach(i,ref row;rows){
 				auto checked=checkForward(trials[i].input,trials[i].output,depth);
 				if(checked.output==uint.max) return miss;
