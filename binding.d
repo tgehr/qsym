@@ -17459,22 +17459,52 @@ final class Bindings{
 			}
 			return miss;
 		}
-		// Check one source evaluation with the entire continuation left free.
-		// A lambda that ignores it certifies both successful and missing
-		// returns without making any assumptions about unselected branches.
-		Result independentReturn(BoundTerm application,uint depth){
+		// Evaluate with the entire continuation left free. A lambda that
+		// ignores it certifies both successful and missing returns. For short
+		// mixed trees that the graph rules do not recognize, compose each
+		// new round with the preceding reduced row. The proof checks each
+		// composition without any assumptions about unselected branches.
+		Result independentReturn(BoundTerm application,uint depth,bool iterate=false){
 			auto miss=Result(uint.max,uint.max),call=node(application),kernel=at(call.a);
 			auto fn=at(nodes[node(kernel).a].a),body=nodes[node(fn).a];
 			if(body.op!=BoundOp.conditional&&body.op!=BoundOp.guard&&body.op!=BoundOp.sequence) return miss;
 			auto ctx=context(application),open=context(fn);
 			uint[] lift; foreach(i;0..contexts[ctx.index].length) lift~=i+1;
-			auto trial=lambda(apply(fn,rename(at(call.b),open,lift)));
+			auto input=rename(at(call.b),open,lift),trial=lambda(apply(fn,input));
 			auto candidate=tryForward(trial);
-			if(candidate==uint.max||nodes[candidate].op!=BoundOp.lambda||depends(at(nodes[candidate].a),0)) return miss;
-			auto checked=visit(trial,depth+1);
-			if(checked.output!=candidate) return miss;
-			auto target=substituteArgument(at(nodes[candidate].a),bottom(ctx,type(kernel)));
-			return Result(target.id,emit(BindingRule.distributionKernelReturnAt,application.id,target.id,checked.proof));
+			struct Round { uint trial,candidate; }
+			Round[] rounds; uint fuel=budget;
+			while(candidate!=uint.max&&nodes[candidate].op==BoundOp.lambda&&depends(at(nodes[candidate].a),0)){
+				// Limit speculative expansion, including the size of repeated
+				// subtrees. A return to the original state is a cycle.
+				if(!iterate||rounds.length>=15||!smallState(candidate,fuel)||!smallState(trial.id,fuel)) return miss;
+				auto start=apply(variable(open,0),input).id;
+				bool cycles(uint id){
+					if(id==start) return true;
+					auto n=nodes[id];
+					foreach(child;[n.a,n.b,n.c]) if(child!=uint.max&&cycles(child)) return true;
+					return false;
+				}
+				if(cycles(candidate)) return miss;
+				rounds~=Round(trial.id,candidate);
+				trial=lambda(apply(rename(at(candidate),open,lift),fn));
+				candidate=tryForward(trial);
+			}
+			if(candidate==uint.max||nodes[candidate].op!=BoundOp.lambda) return miss;
+			uint[] edges;
+			foreach(round;rounds){
+				auto step=checkForward(at(round.trial),at(round.candidate),depth);
+				if(step.output==uint.max) return miss;
+				edges~=step.proof;
+			}
+			auto checked=checkForward(trial,at(candidate),depth);
+			if(checked.output==uint.max) return miss;
+			auto target=substituteArgument(at(nodes[candidate].a),bottom(ctx,type(kernel))),index=uint.max;
+			if(edges.length){
+				index=cast(uint)emissionPaths.length;
+				emissionPaths~=edges;
+			}
+			return Result(target.id,emit(BindingRule.distributionKernelReturnAt,application.id,target.id,checked.proof,uint.max,index));
 		}
 		// Prove the terminal observations in their state binder, then solve the
 		// scalar function before applying it. An unsolved branching recurrence
@@ -27803,6 +27833,7 @@ final class Bindings{
 				// mass at the recursion on values there, where that is defined.
 				if(path.output==uint.max) path=pointMassKernelAt(at(result.output),depth);
 				if(path.output==uint.max) path=finiteAbsorption(at(result.output),depth);
+				if(path.output==uint.max&&closedFixedArgument(at(current.b))) path=independentReturn(at(result.output),depth,true);
 				if(path.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,path.proof);
 					return Result(path.output,uint.max);
@@ -39331,13 +39362,6 @@ final class Bindings{
 					}else proof=".ofEq (fun ξ ρ => "~projected(RankedPart.mass,p.to)~")";
 					enforce(nextLeaf==leaves.length,"unconsumed ranked terminal reductions"); break;
 				}
-				case BindingRule.distributionKernelReturnAt:{
-					auto id=to!string(n.a)~dimArg~" γ ξ ρ";
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_constant_at (rec"~id~") _ (body"~id~") ("~
-						name(n.b)~".eval ξ ρ) ("~name(p.to)~".eval ξ ρ) (fun k => congrFun (Option.some.inj "~
-						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) k))";
-					break;
-				}
 				case BindingRule.distributionDiracMissing:
 					proof="Distribution.reduce_dirac_missing "~proofName(p.left); break;
 				case BindingRule.distributionProbeEta:{
@@ -39493,8 +39517,14 @@ final class Bindings{
 						SourceCertificates.q(table.solution.contraction)~" rfl (fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") "~(weighted?"(fun ξ ρ => "~vector(rewardProofs)~") ":"")~"(fun ξ ρ => "~present(p.to)~")";
 					break;
 				}
-				case BindingRule.distributionKernelIterations:{
+				case BindingRule.distributionKernelReturnAt,BindingRule.distributionKernelIterations:{
 					auto id=to!string(n.a)~dimArg~" γ ξ ρ",fn=at(nodes[nodes[n.a].a].a);
+					if(p.rule==BindingRule.distributionKernelReturnAt&&p.extra==uint.max){
+						proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_constant_at (rec"~id~") _ (body"~id~") ("~
+							name(n.b)~".eval ξ ρ) ("~name(p.to)~".eval ξ ρ) (fun k => congrFun (Option.some.inj "~
+							"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) k))";
+						break;
+					}
 					auto kty=leanType(type(fn)),arrow=pool.view(type(fn)),aty=leanType(arrow.fields[0]),dty=leanType(arrow.fields[1]);
 					auto inner="(Binding.Env.cons (a := "~kty~") (some k) ρ)";
 					auto env="(Binding.Env.cons (a := "~aty~") (some x) "~inner~")";
@@ -39503,8 +39533,21 @@ final class Bindings{
 					string call(size_t index){ return use("_call"~to!string(index)); }
 					stepPrefix~="noncomputable def "~prefix~"_step"~args~" := fun (k : ("~kty~" : Binding.Ty).denote) (x : ("~
 						aty~" : Binding.Ty).denote) => "~name(node(fn).a)~".evalDirect ξ "~env~"\n";
-					ClassifiedRetry row; enforce(branchingCalls(fn,row));
 					string value(uint term){return "("~name(term)~".evalDirect ξ ρ)";}
+					auto source="(fun k => (Binding.Expr.evalDirect_eq "~name(fn.id)~" ξ "~inner~").trans (body"~id~" k))";
+					if(p.rule==BindingRule.distributionKernelReturnAt){
+						string row(uint edge){return "(fun k => congrFun (Option.some.inj (Binding.Reduction.soundDirect "~proofName(edge)~" ξ ρ)) k)";}
+						auto rounds=result.emissionPaths[p.extra];
+						foreach(j,edge;rounds){
+							auto body=name(nodes[result.proofs[edge].to].a),prior=j?"next "~call(j-1):"first";
+							stepPrefix~="theorem "~prefix~"_call"~to!string(j)~args~" : Distribution.Atomic.IteratesAt "~use("_step")~
+								" "~value(n.b)~" (fun k => "~body~".evalDirect ξ "~inner~") := ."~prior~" "~row(edge)~"\n";
+						}
+						proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_iterates_at (rec"~id~") "~use("_step")~" "~source~" "~
+							value(n.b)~" "~value(p.to)~" (.next "~call(rounds.length-1)~" "~row(p.left)~"))";
+						break;
+					}
+					ClassifiedRetry row; enforce(branchingCalls(fn,row));
 					string scaled(uint field,string v){return field==uint.max?v:"(Distribution.scaleValue "~value(uniformCapture(fn,field).id)~" "~v~")";}
 					auto a=scaled(row.rate,"a"),b=scaled(row.weight,"b"),returns=result.finiteReturns[p.extra];
 					string scaleTerm(uint field,string v){
@@ -39533,7 +39576,6 @@ final class Bindings{
 						if(v.normalized!=uint.max) stepPrefix~=") "~proofName(v.normalized);
 						stepPrefix~="\n";
 					}
-					auto source="(fun k => (Binding.Expr.evalDirect_eq "~name(fn.id)~" ξ "~inner~").trans (body"~id~" k))";
 					proof=".ofDirect (fun ξ ρ => Distribution.Atomic.functionValue_iterates_at (rec"~id~") "~use("_step")~" "~source~" "~
 						value(n.b)~" "~value(p.to)~" "~call(returns.length-1)~".stable)";
 					break;
