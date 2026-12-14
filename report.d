@@ -128,6 +128,10 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
+    import qsym.factorialreport : factorialReport;
+    auto factorial = factorialReport(a,result,markers,axis);
+    if (factorial.tactic.length)
+        return Report(factorial.law,"Normalized",factorial.tactic,factorial.meanTactic,factorial.indexed);
     auto remainder = zeroDensityReport(a,result,markers,true);
     if (remainder.law.literal.length) return remainder;
     import qsym.factorreport : factorReport;
