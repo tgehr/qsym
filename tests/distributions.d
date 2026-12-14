@@ -11576,6 +11576,17 @@ private void run(string directory){
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_polynomial")>=0)!=retained,c.name~" polynomial certificate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 		}
+		// Check readable result syntax against the actual simplified binding
+		// term, including an outer capture and a mixed density/atomic law.
+		if(c.name=="MixtureBind"||c.name=="SetDirac"||c.name=="RewrapCaptured"||
+				c.name=="WeightedAffineMixture"||c.name=="TypeDirac"){
+			import qsym.readable:readableLean;
+			auto view=readableLean(a,r);
+			enforce(view.definition.indexOf("BindingCertificate")<0,c.name~" opaque result");
+			if(c.name=="MixtureBind")
+				enforce(view.definition.indexOf("(1/2) •ᴰ δ (natR 1) +ᴰ (1/2) •ᴰ δ (natR 2)")>=0,c.name);
+			certificate~="\nnamespace QSym.CheckedAnswer\n"~view.definition~view.witness~"end QSym.CheckedAnswer\n";
+		}
 		write(buildPath(directory,c.name~".lean"),certificate);
 	}
 	auto owner=Session.open(),a=owner.arena; FunctionSyntax s;

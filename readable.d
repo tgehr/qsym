@@ -1,0 +1,230 @@
+module qsym.readable;
+
+import qsym.binding : Bindings, BoundOp;
+import qsym.functional : FunctionResult;
+import qsym.ir : Arena, Builtin, Op, Sort, suffix;
+import qsym.proof : leanConstructor, leanRegion;
+import qsym.syntax_stack : withSyntaxStack;
+import std.array : join, replicate;
+import std.conv : text, to;
+import std.exception : enforce;
+import std.string : indexOf;
+@safe:
+
+/// A self-contained syntax tree for the simplified term and a proof tying
+/// it to the exported proof DAG. The definition may precede that DAG.
+/// Place both declarations in the same namespace underneath QSym.
+struct ReadableLean {
+    string definition;
+    string witness;
+}
+
+ReadableLean readableLean(Arena arena, FunctionResult result) {
+    auto b = result.bindings;
+    enforce(b !is null && !result.lowered && !result.scalarOnly && !b.dependent && !b.telescope,
+            "readable binding certificates require a nondependent binding result");
+    auto output = result.reduction.output;
+    enforce(b.context(output) == b.empty(), "readable output requires a closed binding context");
+    auto printer = Printer(arena,b);
+    auto body = withSyntaxStack(() => printer.expression(output.id));
+    return ReadableLean(
+        "open QSym.Readable in\n" ~
+        "noncomputable def answer (γ : Binding.Globals) : Binding.Expr [] " ~ b.leanType(b.type(output)) ~
+        " :=\n  " ~ body ~ "\n",
+        text("theorem answer_eq (γ : Binding.Globals) : answer γ = BindingCertificate.t",output.id," γ := rfl\n"));
+}
+
+private struct Printer {
+    Arena a;
+    Bindings b;
+    // Inlining a shared DAG can expand exponentially. Bound the work and
+    // reject oversized endpoints explicitly.
+    uint budget = 32768;
+    uint depth;
+    void enter() {
+        enforce(budget && depth < 512, "readable Lean endpoint is too large");
+        --budget;
+        ++depth;
+    }
+
+    string region(uint id) {
+        enter();
+        scope(exit) --depth;
+        return "(" ~ leanRegion(a,a.at(id),&scalar,&region) ~ ")";
+    }
+
+    string scalar(uint id) {
+        enter();
+        scope(exit) --depth;
+        auto n = a.node(a.at(id));
+        if (n.region) return "(Expr." ~ (n.op == Op.add ? "sum" : "product") ~
+            suffix(n.sort) ~ " " ~ region(id) ~ ")";
+        return leanConstructor(a,n,&scalar);
+    }
+
+    static string operand(string value) {
+        return value.indexOf('/') >= 0 || value[0] == '-' ? "(" ~ value ~ ")" : value;
+    }
+
+    string literal(uint id) {
+        auto n = a.node(a.at(id));
+        switch (n.op) {
+            case Op.realLit: return "real " ~ operand(to!string(n.value));
+            case Op.boolLit: return n.value ? "bool true" : "bool false";
+            case Op.builtin:
+                if (n.value != Builtin.castQR) break;
+                auto v = a.node(a.at(n.a));
+                if (v.op == Op.builtin && v.value == Builtin.castZQ) {
+                    v = a.node(a.at(v.a));
+                    if (v.op == Op.builtin && v.value == Builtin.castNZ) v = a.node(a.at(v.a));
+                }
+                if (v.op == Op.numberLit) {
+                    auto name = v.sort == Sort.natural ? "natR" : v.sort == Sort.integer ? "intR" : "fracR";
+                    return name ~ " " ~ operand(a.number(v).re.toString);
+                }
+                break;
+            case Op.numberLit:
+                auto q = operand(a.number(n).re.toString);
+                switch (n.sort) {
+                    case Sort.natural: return "nat " ~ q;
+                    case Sort.integer: return "int " ~ q;
+                    case Sort.rational: return "rat " ~ q;
+                    case Sort.real_: return "ratR " ~ q;
+                    default: break;
+                }
+                break;
+            default: break;
+        }
+        return "scalar " ~ scalar(id);
+    }
+
+    string expression(uint id, int precedence = 0, uint scopeDepth = 0, uint indent = 2) {
+        enter();
+        scope(exit) --depth;
+        auto t = b.at(id), n = b.node(t);
+        string ty() { return b.leanType(b.type(t)); }
+        auto domain() { return b.typePool.view(b.type(t)).fields[0]; }
+        string child(uint i, int p = 1025) { return expression(i,p,scopeDepth,indent+2); }
+        string wrap(string s, int p = 1024) { return precedence > p ? "(" ~ s ~ ")" : s; }
+        string split(string left, string right) {
+            if (left.length + right.length + indent < 94) return left ~ " " ~ right;
+            return left ~ "\n" ~ " ".replicate(indent+2) ~ right;
+        }
+        string call(string f) {
+            auto x = child(n.a);
+            if (n.b != uint.max) x = split(x,child(n.b));
+            if (n.c != uint.max) x = split(x,child(n.c));
+            return wrap(f ~ " " ~ x);
+        }
+        string varName(uint i) { return i ? text("x",i) : "x"; }
+        string lambda(string type, string binder = "lam") {
+            auto body = expression(n.a,0,scopeDepth+1,indent+2);
+            return split(binder ~ " " ~ type ~ " fun " ~ varName(scopeDepth) ~ " =>",body);
+        }
+        switch (n.op) {
+            case BoundOp.scalar: return wrap(literal(n.data));
+            case BoundOp.unit: return "unit";
+            case BoundOp.vectorNil: return wrap("nilV " ~ b.leanType(domain()));
+            case BoundOp.vectorCons:
+                uint[] fields;
+                auto cursor = n;
+                while (cursor.op == BoundOp.vectorCons) {
+                    fields ~= cursor.a;
+                    cursor = b.node(b.at(cursor.b));
+                }
+                if (cursor.op != BoundOp.vectorNil) return call("consV");
+                string[] items;
+                foreach (i; fields) items ~= child(i,0);
+                return wrap("vector " ~ b.leanType(domain()) ~ " [" ~ items.join(", ") ~ "]");
+            case BoundOp.pair: return call("pair");
+            case BoundOp.distributionDirac: return call("δ");
+            case BoundOp.distributionScale:
+                auto w = b.node(b.at(n.a));
+                if (w.op == BoundOp.scalar) {
+                    auto coeff = a.node(a.at(w.data));
+                    if (coeff.op == Op.numberLit && coeff.sort == Sort.real_)
+                        return wrap(operand(a.number(coeff).re.toString) ~ " •ᴰ " ~ child(n.b,70),70);
+                }
+                return call("scaleD");
+            case BoundOp.distributionAdd: return wrap(split(child(n.a,65) ~ " +ᴰ",child(n.b,66)),65);
+            case BoundOp.distributionZero: return wrap("zeroD " ~ b.leanType(domain()));
+            case BoundOp.distributionLebesgue: return "lebesgueD";
+            case BoundOp.distributionWeight: return call("weightD");
+            case BoundOp.distributionMass: return call("massD");
+            case BoundOp.distributionBind:
+                return call(domain() == b.scalarType(Sort.real_) ? "bindRealD" : "bindD");
+            case BoundOp.distributionIntegral:
+                return call(domain() == b.scalarType(Sort.real_) ? "integralRealD" : "integralD");
+            case BoundOp.distributionSum:
+                auto index = b.typePool.view(b.type(b.at(n.a))).fields[0];
+                return call(index == b.scalarType(Sort.natural) ? "sumNatD" : "sumIntD");
+            case BoundOp.distributionKernel: return call("kernelD");
+            case BoundOp.distributionFixed: return call("fixedD");
+            case BoundOp.lambda: return wrap(lambda(b.leanType(domain())),0);
+            case BoundOp.variable:
+                enforce(n.data < scopeDepth,"invalid bound variable in readable Lean output");
+                auto v = varName(scopeDepth-1-n.data);
+                foreach (i; 0 .. n.data) v = "(.there " ~ v ~ ")";
+                return wrap("useVar " ~ v);
+            case BoundOp.apply: return call("app");
+            case BoundOp.conditional: return call("choose");
+            case BoundOp.sequence: return call("Binding.Expr.seq");
+            case BoundOp.bottom: return wrap("Binding.Expr.constant (a := " ~ ty() ~ ") none");
+            case BoundOp.global: return wrap(text("Binding.Expr.constant (a := ",ty(),") (some (γ ",ty()," ",n.data,"))"));
+            case BoundOp.typeValue:
+                return wrap("Binding.Expr.constant (a := .type) (some " ~ b.leanType(b.typeDenoted(t)) ~ ")");
+            case BoundOp.set: return wrap(lambda(b.leanType(domain()),"setOfVars"),0);
+            case BoundOp.primitive:
+                auto op = a.view(a.at(n.data));
+                string sum() { return wrap(split(child(n.a,65) ~ " +",child(n.b,66)),65); }
+                string product() { return wrap(split(child(n.a,70) ~ " *",child(n.b,71)),70); }
+                switch (op.op) {
+                    case Op.builtin:
+                        switch (cast(Builtin)op.value) {
+                            case Builtin.castQR:
+                                bool isCast(uint i, Builtin f) {
+                                    auto v = b.node(b.at(i));
+                                    if (v.op != BoundOp.primitive) return false;
+                                    auto p = a.view(a.at(v.data));
+                                    return p.op == Op.builtin && p.value == f;
+                                }
+                                if (isCast(n.a,Builtin.castZQ)) {
+                                    auto z = b.node(b.at(n.a));
+                                    if (isCast(z.a,Builtin.castNZ)) return wrap("castNR " ~ child(b.node(b.at(z.a)).a));
+                                    return wrap("castZR " ~ child(z.a));
+                                }
+                                return call("castQR");
+                            case Builtin.castNZ: return call("castNZ");
+                            case Builtin.castZQ: return call("castZQ");
+                            case Builtin.expR: return call("expR");
+                            case Builtin.addN, Builtin.addZ, Builtin.addQ: return sum();
+                            case Builtin.mulN, Builtin.mulZ, Builtin.mulQ: return product();
+                            default: break;
+                        }
+                        break;
+                    case Op.add: if (op.sort == Sort.real_) return sum(); break;
+                    case Op.mul: if (op.sort == Sort.real_) return product(); break;
+                    case Op.pow:
+                        if (op.sort == Sort.real_) return wrap(text("powR ",child(n.a)," ",op.value));
+                        break;
+                    case Op.mask:
+                        if (op.sort == Sort.natural) return call("maskN");
+                        if (op.sort == Sort.real_) return call("maskR");
+                        break;
+                    case Op.inv: if (op.sort == Sort.real_) return call("invR"); break;
+                    case Op.le: return call("leR");
+                    case Op.lt: return call("ltR");
+                    case Op.not_: return call("negated");
+                    case Op.and_: return call("both");
+                    case Op.or_: return call("either");
+                    default: break;
+                }
+                goto default;
+            case BoundOp.fixed: return wrap("unary " ~ ty() ~ " (" ~ lambda(ty()) ~ ") Recursion.fixedValue");
+            default:
+                auto args = child(n.a);
+                if (n.b != uint.max) args = split(args,child(n.b));
+                return wrap((n.b == uint.max ? "unary " : "binary ") ~ ty() ~ " " ~ args ~ " " ~ b.valueOperation(n));
+        }
+    }
+}

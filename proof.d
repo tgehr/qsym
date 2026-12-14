@@ -39,9 +39,7 @@ private string positiveCount(uint n){
 string leanSyntaxCode(Arena a,Term t,bool expression=true){
 	auto n=a.node(t),s=leanSort(n.sort); string code,body;
 	if(n.region){
-		string child(uint id){ auto v=a.node(a.at(id)); return v.region&&v.op==n.op?"b"~to!string(id):"(.item "~name(id)~" .one)"; }
-		if(n.arity==1){ auto e=a.operands(t)[0]; body=".item "~name(e.term.id)~" "~positive(e.count); }
-		else body=".join "~child(n.a)~" "~child(n.b);
+		body=leanRegion(a,t,(id)=>name(id),(id)=>"b"~to!string(id));
 		code="def b"~to!string(t.id)~" : Region (Expr ."~s~") := "~body~"\n";
 		if(!expression) return code;
 		body="Expr."~(n.op==Op.add?"sum":"product")~suffix(n.sort)~" b"~to!string(t.id);
@@ -49,7 +47,19 @@ string leanSyntaxCode(Arena a,Term t,bool expression=true){
 	return code~"def "~name(t.id)~" : Expr ."~s~" := "~body~"\n";
 }
 
+// Both the graph exporter and the standalone reader must preserve region
+// grouping, multiplicities and the exact scalar constructors.
+package string leanRegion(Arena a,Term t,scope string delegate(uint) @safe atom,scope string delegate(uint) @safe region){
+	auto n=a.node(t);
+	string child(uint id){ auto v=a.node(a.at(id)); return v.region&&v.op==n.op?region(id):"(.item "~atom(id)~" .one)"; }
+	if(n.arity==1){ auto e=a.operands(t)[0]; return ".item "~atom(e.term.id)~" "~positive(e.count); }
+	return ".join "~child(n.a)~" "~child(n.b);
+}
+
 string leanConstructor(Arena a,Node n){
+	return leanConstructor(a,n,(id)=>name(id));
+}
+package string leanConstructor(Arena a,Node n,scope string delegate(uint) @safe child){
 	string suf=numeric(n.sort)?suffix(n.sort):"";
 	string op;
 	final switch(n.op){
@@ -67,7 +77,7 @@ string leanConstructor(Arena a,Node n){
 		case Op.add:op="add"~suf; break;
 		case Op.mul:op="mul"~suf; break;
 		case Op.inv:op="inv"~suf; break;
-		case Op.pow:return "(.pow"~suf~" "~name(n.a)~" "~to!string(n.value)~")";
+		case Op.pow:return "(.pow"~suf~" "~child(n.a)~" "~to!string(n.value)~")";
 		case Op.abs:op="absR"; break;
 		case Op.not_:op="not"; break;
 		case Op.and_:op="and"; break;
@@ -82,8 +92,8 @@ string leanConstructor(Arena a,Node n){
 		case Op.densityAt:op="densityAt"; break;
 		case Op.forget:op="forget"; break;
 	}
-	return "(."~op~(n.arity>=1?" "~name(n.a):"")~
-		(n.arity==2?" "~name(n.b):"")~")";
+	return "(."~op~(n.arity>=1?" "~child(n.a):"")~
+		(n.arity==2?" "~child(n.b):"")~")";
 }
 
 // Share evaluated subterms as well as syntax. Connect only public endpoints

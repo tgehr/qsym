@@ -30846,7 +30846,7 @@ final class Bindings{
 			default:return ns~primitiveCongruence(n)~" "~left;
 		}
 	}
-	private string valueOperation(BoundNode n){
+	package string valueOperation(BoundNode n){
 		final switch(n.op){
 			case BoundOp.apply:
 				return "(fun (f : Option ("~leanType(types[nodes[n.a].type])~" : Binding.Ty).denote) (x : Option ("~
@@ -30909,7 +30909,7 @@ final class Bindings{
 		}
 	}
 	private string delegate(TypeId) @safe certificateType;
-	private string leanType(TypeId t){ return certificateType?certificateType(t):leanTypeBody(t); }
+	package string leanType(TypeId t){ return certificateType?certificateType(t):leanTypeBody(t); }
 	private string leanTypeBody(TypeId t){
 		auto v=pool.view(t);
 		if(v.kind==TypeKind.distribution) return "(.distribution "~leanType(v.fields[0])~")";
