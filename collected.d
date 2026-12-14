@@ -85,10 +85,15 @@ bool finiteStatistics(Arena a, FunctionResult law, bool tagged, out FiniteStatis
     return statistics(a,law.bindings,support,total,failure,stats);
 }
 
-/// A terminal finite law and the original mass before normalization.
-/// The Lean literal is a value of type Option (Distribution.D leanType).
-/// Use 'open scoped QSym.Distribution' and prove 'Normalized' with
-/// 'qsym_normalize mass'. The proof checks both the mass and the law.
+/// Coordinates of a single joint point for consumers with named fields.
+struct PointDisplay {
+    string factor;
+    uint value;
+}
+
+/// A terminal law and its mass before normalization. The Lean literal
+/// is of type Option (Distribution.D leanType). Report supplies the precise
+/// relation and tactic for this observation.
 struct Collected {
     string display;
     string leanType;
@@ -98,13 +103,14 @@ struct Collected {
     string mean;   // Conditional mean of that function, if a success is possible
     string error;  // Reported failure probability
     string successMass;  // Original mass of successes
+    PointDisplay[] coordinates;
     string[] atoms;      // Individual weighted points, before labeling the output axis
 }
 
 /// Collect at the very end of a query. The original binding result remains
 /// unchanged: a partial observer could tell that a zero-weight point vanished.
-Collected collected(Arena a, FunctionResult result) {
-    return collect(a,result,false);
+Collected collected(Arena a, FunctionResult result, bool normalize = true) {
+    return collect(a,result,false,normalize);
 }
 
 /// For checked outcomes, a successful result has an inner Dirac marker
@@ -172,37 +178,42 @@ package bool literalAtoms(Arena a, FunctionResult result, bool checked,
 /// order and merge by the canonical Lean literal in the known carrier.
 package struct Points {
     private string[] display, literal;
+    private uint[] pointIds;
     private Rational[] weights;
     private size_t[string] indices;
 
-    void add(string shown, string value, Rational weight) {
+    void add(string shown, string value, Rational weight, uint valueId = uint.max) {
         if (auto i = value in indices) weights[*i] = weights[*i] + weight;
         else {
             indices[value] = literal.length;
             display ~= shown;
+            pointIds ~= valueId;
             literal ~= value;
             weights ~= weight;
         }
     }
 
-    Collected normalize(string type, Rational mass, Rational failure) {
+    Collected render(string type, Rational mass, Rational failure, bool normalize) {
         auto success = mass - failure;
         if (success.words > 512) return Collected.init;
         if (success.zero)
             return Collected("0",type,"some .zero",mass.toString,null,null,"1","0");
         string[] shown, proof;
+        PointDisplay[] coordinates;
         foreach (i,x; literal) {
-            auto weight = weights[i] / mass;
+            auto weight = normalize ? weights[i] / mass : weights[i];
             auto w = weight.toString;
-            shown ~= (weight.one ? "" : w ~ "·") ~ "δ" ~ display[i];
+            auto factor = weight.one ? "" : w ~ "·";
+            shown ~= factor ~ "δ" ~ display[i];
+            if (pointIds[i] != uint.max) coordinates ~= PointDisplay(factor,pointIds[i]);
             proof ~= (weight.one ? "" : "(" ~ w ~ ") •ᵐ ") ~ "δᵐ " ~ x;
         }
         return Collected(shown.join("+"),type,"some (" ~ proof.join(" +ᵐ ") ~ ")",
-                         mass.toString,null,null,(failure / mass).toString,success.toString,shown);
+                         mass.toString,null,null,(failure / mass).toString,success.toString,coordinates,shown);
     }
 }
 
-private Collected collect(Arena a, FunctionResult result, bool checked) {
+private Collected collect(Arena a, FunctionResult result, bool checked, bool normalize = true) {
     auto ty = outcomeType(result,checked);
     if (ty == TypeId.init) return Collected.init;
     auto b = result.bindings, type = scalarCarrier(b.typePool.view(ty).kind);
@@ -218,7 +229,7 @@ private Collected collect(Arena a, FunctionResult result, bool checked) {
     if (!literalAtoms(a,result,checked,atoms,mass,failure) ||
         !statistics(a,b,atoms,mass,failure,stats,&emit) || stats.moment.words > 512)
         return Collected.init;
-    auto law = points.normalize(type,mass,failure);
+    auto law = points.render(type,mass,failure,normalize);
     if (law.literal.length && !stats.success.zero) {
         law.score = type == "Bool" ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
         law.mean = stats.conditionalMean.toString;

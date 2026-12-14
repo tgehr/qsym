@@ -14,7 +14,7 @@ import std.conv : text;
 /// A product is observed jointly, never as a product of marginal laws.
 /// Lean's ![a,b,...] denotes the corresponding finite function. Mixed
 /// tuples use products with the same homogeneous suffix as Binding.Ty.
-Collected productCollected(Arena a, FunctionResult result, bool markers = false) {
+Collected productCollected(Arena a, FunctionResult result, bool markers = false, bool normalize = true) {
     auto ty = outcomeType(result,markers);
     if (ty == TypeId.init) return Collected.init;
     auto b = result.bindings;
@@ -32,9 +32,9 @@ Collected productCollected(Arena a, FunctionResult result, bool markers = false)
         string shown, value;
         if (!printer.point(b.node(atom.dirac).a,shown,value)) return Collected.init;
         if (kind == TypeKind.vector) value = "(" ~ value ~ ")";
-        points.add(shown,value,atom.weight);
+        points.add(shown,value,atom.weight,b.node(atom.dirac).a);
     }
-    return points.normalize(type,mass,failure);
+    return points.render(type,mass,failure,normalize);
 }
 
 private struct ProductPrinter {
@@ -101,7 +101,7 @@ unittest {
     import qsym.functional : FunctionSyntax;
     import qsym.ir : Session;
     auto session = Session.open(), a = session.arena;
-    Collected law(string term, bool markers = false) {
+    Collected law(string term, bool markers = false, bool normalize = true) {
         FunctionSyntax syntax;
         return productCollected(a,syntax.run(a,term),markers);
     }

@@ -72,11 +72,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
 /// Projection or unnormalized observation. Retain the original mass and
 /// prove equality on all total scores without conditioning on survival.
 Report unnormalizedReport(Arena a, FunctionResult result) {
-    auto law = collected(a,result);
-    if (!law.literal.length) law = productCollected(a,result);
+    auto law = collected(a,result,false);
+    if (!law.literal.length) law = productCollected(a,result,false,false);
     if (!law.literal.length) return Report.init;
-    if (law.mass != "1")
-        law.literal = "Distribution.scaleValue (some (" ~ law.mass ~ ")) (" ~ law.literal ~ ")";
     law.mean = law.score = null;
     return Report(law,"TotalEq","qsym_collect");
 }
