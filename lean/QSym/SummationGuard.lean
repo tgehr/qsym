@@ -17,74 +17,56 @@ theorem finite_congr_monoid {ι α : Type} [AddCommMonoid α] (s : Finset ι) (f
   · have hg : ¬ ∀ i ∈ s, (g i).isSome := fun H => hf (fun i hi => (h i hi).symm ▸ H i hi)
     rw [if_neg hf, if_neg hg]
 
+/-- A guard that holds throughout the range can be dropped under any
+index-dependent operation. Only the output needs an additive structure. -/
+theorem range_guard_inside {α β : Type} [AddCommMonoid α] (F : ℕ → Option β → Option α)
+    (p : ℕ → Option Bool) (v : ℕ → Option β) (n : Option ℕ)
+    (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
+      (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
+      Option (ℕ → Option Bool)) = some fun _ => some true) :
+    rangeValue (some fun k => F k (Binding.guardValue (p k) (v k))) n = rangeValue (some fun k => F k (v k)) n := by
+  cases n with
+  | none => rfl
+  | some N =>
+    simp only [rangeValue, Option.some_bind]
+    apply finite_congr_monoid
+    intro i hi
+    have hi' : i < N := Finset.mem_range.mp hi
+    have hk := congrFun (Option.some.inj h) i
+    have hlt : Functions.ltN.apply (some i) (some N) = some true := by
+      simp [Functions.ltN, Function2.apply, hi']
+    rw [hlt] at hk
+    have hp : p i = some true := by
+      simpa [Value.not, Value.or, Binding.definedValue] using hk
+    rw [hp]
+    rfl
+
 /-- A finite sum of guarded terms whose guards hold below its bound is the sum
 of the terms. -/
 theorem range_guard {α : Type} [AddCommMonoid α] (p : ℕ → Option Bool) (v : ℕ → Option α) (n : Option ℕ)
     (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
       (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
       Option (ℕ → Option Bool)) = some fun _ => some true) :
-    rangeValue (some fun k => Binding.guardValue (p k) (v k)) n = rangeValue (some v) n := by
-  cases n with
-  | none => rfl
-  | some N =>
-    simp only [rangeValue, Option.some_bind]
-    apply finite_congr_monoid
-    intro i hi
-    have hi' : i < N := Finset.mem_range.mp hi
-    have hk := congrFun (Option.some.inj h) i
-    have hlt : Functions.ltN.apply (some i) (some N) = some true := by
-      simp [Functions.ltN, Function2.apply, hi']
-    rw [hlt] at hk
-    have hp : p i = some true := by
-      simpa [Value.not, Value.or, Binding.definedValue] using hk
-    rw [hp]
-    rfl
+    rangeValue (some fun k => Binding.guardValue (p k) (v k)) n = rangeValue (some v) n :=
+  range_guard_inside (fun _ x => x) p v n h
 
-/-- So is a finite sum of terms that apply an operation to a guarded term
-and another, on either side. -/
-theorem range_guard_right {α : Type} [AddCommMonoid α] (op : Option α → Option α → Option α)
-    (c : ℕ → Option α) (p : ℕ → Option Bool) (v : ℕ → Option α) (n : Option ℕ)
+/-- Binary operations may take inputs of different types, as when a
+Boolean masks a real weight. -/
+theorem range_guard_right {α β γ : Type} [AddCommMonoid α] (op : Option β → Option γ → Option α)
+    (c : ℕ → Option β) (p : ℕ → Option Bool) (v : ℕ → Option γ) (n : Option ℕ)
     (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
       (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
       Option (ℕ → Option Bool)) = some fun _ => some true) :
-    rangeValue (some fun k => op (c k) (Binding.guardValue (p k) (v k))) n = rangeValue (some fun k => op (c k) (v k)) n := by
-  cases n with
-  | none => rfl
-  | some N =>
-    simp only [rangeValue, Option.some_bind]
-    apply finite_congr_monoid
-    intro i hi
-    have hi' : i < N := Finset.mem_range.mp hi
-    have hk := congrFun (Option.some.inj h) i
-    have hlt : Functions.ltN.apply (some i) (some N) = some true := by
-      simp [Functions.ltN, Function2.apply, hi']
-    rw [hlt] at hk
-    have hp : p i = some true := by
-      simpa [Value.not, Value.or, Binding.definedValue] using hk
-    rw [hp]
-    rfl
+    rangeValue (some fun k => op (c k) (Binding.guardValue (p k) (v k))) n = rangeValue (some fun k => op (c k) (v k)) n :=
+  range_guard_inside (fun k x => op (c k) x) p v n h
 
-theorem range_guard_left {α : Type} [AddCommMonoid α] (op : Option α → Option α → Option α)
-    (c : ℕ → Option α) (p : ℕ → Option Bool) (v : ℕ → Option α) (n : Option ℕ)
+theorem range_guard_left {α β γ : Type} [AddCommMonoid α] (op : Option β → Option γ → Option α)
+    (c : ℕ → Option γ) (p : ℕ → Option Bool) (v : ℕ → Option β) (n : Option ℕ)
     (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
       (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
       Option (ℕ → Option Bool)) = some fun _ => some true) :
-    rangeValue (some fun k => op (Binding.guardValue (p k) (v k)) (c k)) n = rangeValue (some fun k => op (v k) (c k)) n := by
-  cases n with
-  | none => rfl
-  | some N =>
-    simp only [rangeValue, Option.some_bind]
-    apply finite_congr_monoid
-    intro i hi
-    have hi' : i < N := Finset.mem_range.mp hi
-    have hk := congrFun (Option.some.inj h) i
-    have hlt : Functions.ltN.apply (some i) (some N) = some true := by
-      simp [Functions.ltN, Function2.apply, hi']
-    rw [hlt] at hk
-    have hp : p i = some true := by
-      simpa [Value.not, Value.or, Binding.definedValue] using hk
-    rw [hp]
-    rfl
+    rangeValue (some fun k => op (Binding.guardValue (p k) (v k)) (c k)) n = rangeValue (some fun k => op (v k) (c k)) n :=
+  range_guard_inside (fun k x => op x (c k)) p v n h
 
 /-- The tests of several guards read as their conjunction: each holds where
 the conjunction does. -/
@@ -111,29 +93,5 @@ theorem holds_and_right {a b : ℕ → Option Bool}
     cases x with
     | false => rw [ha] at hk; exact absurd hk (by simp [Value.and])
     | true => rw [ha] at hk; exact hk
-
-/-- So is a finite sum of terms that read a guarded value anywhere, through a
-function of it at each index. -/
-theorem range_guard_inside {α β : Type} [AddCommMonoid α] (F : ℕ → Option β → Option α)
-    (p : ℕ → Option Bool) (v : ℕ → Option β) (n : Option ℕ)
-    (h : (some fun k => Value.or (Value.not (Binding.definedValue n))
-      (Value.or (Value.not (Functions.ltN.apply (some k) n)) (p k)) :
-      Option (ℕ → Option Bool)) = some fun _ => some true) :
-    rangeValue (some fun k => F k (Binding.guardValue (p k) (v k))) n = rangeValue (some fun k => F k (v k)) n := by
-  cases n with
-  | none => rfl
-  | some N =>
-    simp only [rangeValue, Option.some_bind]
-    apply finite_congr_monoid
-    intro i hi
-    have hi' : i < N := Finset.mem_range.mp hi
-    have hk := congrFun (Option.some.inj h) i
-    have hlt : Functions.ltN.apply (some i) (some N) = some true := by
-      simp [Functions.ltN, Function2.apply, hi']
-    rw [hlt] at hk
-    have hp : p i = some true := by
-      simpa [Value.not, Value.or, Binding.definedValue] using hk
-    rw [hp]
-    rfl
 
 end QSym.Summation
