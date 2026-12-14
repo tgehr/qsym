@@ -3796,6 +3796,12 @@ private Case[] cases(){
 	Case("NaturalCounting","Λx. ∑(n:ℕ). δ(n)[x]","Distribution(ℝ)","Λ(x:ℝ). (∑(n:ℕ). δ(n:ℝ)[x])"),
 	Case("NaturalAtoms","sumD(λ(n:ℕ). δ(n))","Distribution(ℕ)","Λ(x:ℕ). (∑(n:ℕ). δ(n)[x])"),
 	Case("NaturalCountingMass","∫dx ∑(n:ℕ). δ(n)[x]","ℝ","undefined(ℝ)"),
+	// A partial score on a constant outcome. The unscaled series must
+	// converge before a potentially zero score is moved outside.
+	Case("KnownSeriesFactorScore","λ(h:ℕ→ℝ).∑(i:ℕ).h(3)*((1/2:ℝ)^i+(1/3:ℝ)^i)","(ℕ→ℝ)→ℝ","λ(h:ℕ→ℝ). h(3)·(7/2)"),
+	Case("KnownSeriesFactorRational","λ(h:ℕ→ℚ).∑(i:ℕ).h(3)*(1/2*(1/2:ℚ)^i)","(ℕ→ℚ)→ℚ","λ(h:ℕ→ℚ). h(3)"),
+	Case("KnownSeriesFactorComplex","λ(h:ℕ→ℂ).∑(i:ℕ).h(3)*(1/2*(1/2:ℂ)^i)","(ℕ→ℂ)→ℂ","λ(h:ℕ→ℂ). h(3)"),
+	Case("KnownSeriesFactorDivergent","λ(h:ℕ→ℝ).∑(i:ℕ).h(3)*((2:ℝ)^i+(1/3:ℝ)^i)","(ℕ→ℝ)→ℝ"),
 	Case("NaturalGeometricMass","∫dx (∑(n:ℕ). (1/2)^(n+1)·δ(n)[x])","ℝ","1"),
 	Case("NaturalGeometricMean","∫dx (∑(n:ℕ). (1/3)·(2/3)^n·δ(n)[x])·x","ℝ","2"),
 	Case("NaturalDieMean","∫dx (∑(n:ℕ). [n<6]·(1/6)·δ(n+1)[x])·x","ℝ","7/2"),
@@ -7415,6 +7421,8 @@ private void run(string directory){
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
 		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name.indexOf("KnownSeriesFactor")==0)
+			enforce((certificate.indexOf("SummationLinearity.factor_known ")>=0)==(c.name!="KnownSeriesFactorDivergent"),c.name);
 		if(c.name=="RewrapSuccess"||c.name=="RewrapCaptured"||c.name=="UnwrapRealMissingScore")
 			enforce((certificate.indexOf("Distribution.bindValue_assoc ")>=0)==(c.name!="UnwrapRealMissingScore"),c.name);
 		if(c.name=="StrictPointReciprocal"||c.name=="StrictPointPair")

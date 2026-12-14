@@ -193,6 +193,7 @@ import QSym.SummationRangeWeight
 import QSym.SummationShiftedTail
 import QSym.SummationNaturalParameterTail
 import QSym.SummationLinearity
+import QSym.SummationFactor
 import QSym.GeometricMomentsNewton
 import QSym.GeometricMomentsExact
 import QSym.DistributionSquareRootSheet
