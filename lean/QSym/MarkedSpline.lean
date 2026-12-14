@@ -1,0 +1,126 @@
+import QSym.UniformSpline
+import QSym.DistributionBindObservation
+
+/-! Point markers for checked programs. A successful return is packaged as
+a Dirac and a failure as zero. The transport lemmas preserve *all* tests
+on the marked law that are total on its successful points, so arbitrary
+subsequent source operations are not silently moved past a convolution. -/
+namespace QSym.Distribution
+noncomputable section
+open MeasureTheory
+
+/-- Compare checked laws on all marker tests bounded and measurable on
+successful points. The value assigned to failure is unrestricted. -/
+def MarkedBoundedEq (a b : Option (D (D ℝ))) : Prop :=
+  ∀ f : D ℝ → ℝ, Measurable (fun x => f (.dirac x)) →
+    (∃ C, ∀ x, ‖f (.dirac x)‖ ≤ C) →
+    (a.bind fun d => integrate d (fun x => some (f x))) =
+    (b.bind fun d => integrate d (fun x => some (f x)))
+
+theorem MarkedBoundedEq.mass {a b : Option (D (D ℝ))} (h : MarkedBoundedEq a b) :
+    massValue a = massValue b :=
+  h (fun _ => 1) measurable_const ⟨‖(1:ℝ)‖, fun _ => le_rfl⟩
+
+/-- Tests may be partial off the support of the success injection. This
+also permits testing a marker by integrating the requested score inside it. -/
+def Marks (m : Option (D (D ℝ))) (d : Option (D ℝ)) : Prop :=
+  ∀ (f : D ℝ → Option ℝ) (g : ℝ → ℝ), (∀ x, f (.dirac x) = some (g x)) →
+    (m.bind fun a => integrate a f) =
+      (d.bind fun a => integrate a (fun x => some (g x)))
+
+namespace Marks
+
+theorem point (x : ℝ) : Marks (some (.dirac (.dirac x))) (some (.dirac x)) :=
+  fun _ _ h => h x
+
+private theorem pairing {α β : Type} (d : Option (D α)) (k : α → Option (D β))
+    (f : β → Option ℝ) :
+    ((bindValue d (some k)).bind fun a => integrate a f) =
+      (d.bind fun a => integrate a (fun x => (k x).bind fun b => integrate b f)) := by
+  cases d with
+  | none => rfl
+  | some d => exact integrate_bind d k f
+
+theorem step {α : Type} (d : Option (D α)) {p : α → Option (D (D ℝ))} {q : α → Option (D ℝ)}
+    (h : ∀ x, Marks (p x) (q x)) :
+    Marks (bindValue d (some p)) (GraphFibre.realBindValue d (some q)) := by
+  intro f g hg
+  rw [GraphFibre.realBind_total, pairing, pairing]
+  simp_rw [fun x => h x f g hg]
+
+theorem project {m d} (h : Marks m d) : TotalEq (bindValue m (some some)) d := by
+  intro g
+  rw [pairing]
+  exact h (fun t => integrate t (fun x => some (g x))) g (fun _ => rfl)
+
+theorem mean {m d} (h : Marks m d) {g v} (hc : ConditionalMean d g v) :
+    ConditionalMean (bindValue m (some some)) g v := by
+  obtain ⟨z,hz,hm,he⟩ := hc
+  exact ⟨z,hz,h.project.mass.trans hm,(h.project g).trans he⟩
+
+theorem with_failure_zero (d : Option (D ℝ)) (f : D ℝ → ℝ) :
+    ((withFailure d 0).bind fun a => integrate a (fun x => some (f x))) =
+      (d.bind fun a => integrate a (fun x => some (f (.dirac x)))) := by
+  rw [withFailure, integrate_addValue, pairing]
+  change Value.add _ (some (0 * f .zero)) = _
+  rw [zero_mul, Value.add_zero_right]
+  rfl
+
+theorem mass {d : Option (D ℝ)} : massValue (withFailure d 0) = massValue d :=
+  with_failure_zero d (fun _ => 1)
+
+theorem bounded {m d e} (h : Marks m d) (hb : BoundedEq d e) :
+    MarkedBoundedEq m (withFailure e 0) := by
+  intro f hf hbound
+  rw [with_failure_zero]
+  exact (h (fun x => some (f x)) (fun x => f (.dirac x)) (fun _ => rfl)).trans
+    (hb _ hf hbound)
+
+end Marks
+
+namespace Uniform.Spline
+
+theorem checked {ws : List Box} {p q : Box}
+    (hp : p.1 < p.2) (hq : q.1 < q.2) (hw : valid ws) {m : Option (D (D ℝ))}
+    (hm : Marks m (program (ws ++ [p,q]) 0)) :
+    MarkedBoundedEq m (withFailure (Convolution.law (density ws p q)) 0) :=
+  hm.bounded (report hp hq hw rfl)
+
+theorem checked_mean {ws : List Box} {p q : Box}
+    (hp : p.1 < p.2) (hq : q.1 < q.2) (hw : valid ws) {m : Option (D (D ℝ))} {v : ℝ}
+    (hv : mean (ws ++ [p,q]) = v) (hm : Marks m (program (ws ++ [p,q]) 0)) :
+    ConditionalMean (bindValue m (some some)) (fun x => x) v :=
+  hm.mean (report_mean hp hq hw hv rfl)
+
+theorem checked_draw {a b : ℝ} {ws : List Box} {t : ℝ}
+    {f : ℝ → Option ℝ} {k : ℝ → Option (D (D ℝ))}
+    (hp : ∀ x, f x = some (Uniform.pdf a b x))
+    (hk : ∀ x, Marks (k x) (program ws (t+x))) :
+    Marks (bindValue (weightValue (some f) lebesgueValue) (some k)) (program ((a,b)::ws) t) := by
+  rw [Convolution.weight_law hp]
+  exact Marks.step _ hk
+
+macro "qsym_marked_spline " ws:term:max p:term:max q:term:max : tactic => `(tactic| (
+  qsym_uniform_eval
+  first
+  | apply checked (ws := $ws) (p := $p) (q := $q) (by norm_num) (by norm_num)
+      (by qsym_spline_ranges)
+  | apply checked_mean (ws := $ws) (p := $p) (q := $q) (by norm_num) (by norm_num)
+      (by qsym_spline_ranges) (by norm_num [mean])
+  simp only [List.cons_append, List.nil_append]
+))
+
+macro "qsym_marked_spline_draw " a:term:max b:term:max : tactic => `(tactic| (
+  apply checked_draw
+  · qsym_uniform_weight $a $b
+  intro x
+))
+
+macro "qsym_marked_spline_done" : tactic => `(tactic| (
+  simp [program, Value.and, Binding.guardValue, add_comm, add_assoc, add_left_comm]
+  exact Marks.point _
+))
+
+end Uniform.Spline
+end
+end QSym.Distribution

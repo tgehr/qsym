@@ -90,6 +90,9 @@ import QSym.Readable
 import QSym.Nested
 import QSym.GeometricLaw
 import QSym.GaussianConvolution
+import QSym.MixedConvolution
+import QSym.UniformSpline
+import QSym.MarkedSpline
 import QSym.UniformLaw
 import QSym.BindingIndependent
 import QSym.BindingSubstitution
@@ -250,3 +253,4 @@ import QSym.DistributionAbsorptionExpansion
 import QSym.DistributionBinaryWeighted
 import QSym.LinearObservation
 import QSym.Statistics
+import QSym.CommonFactor

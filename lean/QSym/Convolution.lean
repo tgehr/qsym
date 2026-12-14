@@ -48,7 +48,7 @@ theorem partial_of_integrable {u : ℝ → ℝ} (hu : Integrable u) :
     partialIntegral volume (fun x => some (u x)) = some (∫ x, u x) :=
   partialIntegral_valid volume _ (fun _ => ⟨_, rfl⟩) hu
 
-private theorem applyLaw (p f : ℝ → ℝ) (k : ℝ → Option (D ℝ)) :
+theorem applyLaw (p f : ℝ → ℝ) (k : ℝ → Option (D ℝ)) :
     ((GraphFibre.realBindValue (law p) (some k)).bind
         fun d => integrate d (fun y => some (f y))) =
     partialIntegral volume (fun x => Value.mul (some (p x))
@@ -67,7 +67,7 @@ private theorem test_integrable {p f : ℝ → ℝ} (hp : Integrable p) (hf : Me
 
 /-- The density of the sum of two independent integrable densities at a
 terminal observation. The convolution integral must exist at each point. -/
-theorem sum_eq {p q r : ℝ → ℝ} (hp : Integrable p) (hq : Integrable q) (hr : Integrable r)
+theorem sum_eq_of_convolution {p q r : ℝ → ℝ} (hp : Integrable p) (hq : Integrable q)
     (mp : Measurable p) (mq : Measurable q)
     (conv : ∀ z, (∫ x, p x * q (z - x)) = r z) :
     BoundedEq (sumLaw p q) (law r) := by
@@ -81,6 +81,8 @@ theorem sum_eq {p q r : ℝ → ℝ} (hp : Integrable p) (hq : Integrable q) (hr
     · refine (hp.norm.mul_const (∫ z, ‖q z‖)).congr (Filter.Eventually.of_forall fun x => ?_)
       simp only [Function.uncurry, g, norm_mul, integral_const_mul]
       rw [integral_sub_right_eq_self (fun z => ‖q z‖) x]
+  have hr : Integrable r :=
+    hg.integral_prod_right.congr (Filter.Eventually.of_forall conv)
   let h (x z : ℝ) := g x z * f z
   have hi : Integrable (Function.uncurry h) (volume.prod volume) := by
     obtain ⟨C, hC⟩ := hb
@@ -105,6 +107,13 @@ theorem sum_eq {p q r : ℝ → ℝ} (hp : Integrable p) (hq : Integrable q) (hr
   rw [partial_of_integrable (u := fun x => ∫ z, h x z) hi.integral_prod_left, partial_of_integrable (test_integrable hr hf hb)]
   rw [integral_integral_swap (f := h) hi]
   simp only [h, g, integral_mul_const, conv]
+
+/-- Variant retaining the explicit integrability premise for existing callers. -/
+theorem sum_eq {p q r : ℝ → ℝ} (hp : Integrable p) (hq : Integrable q) (_hr : Integrable r)
+    (mp : Measurable p) (mq : Measurable q)
+    (conv : ∀ z, (∫ x, p x * q (z - x)) = r z) :
+    BoundedEq (sumLaw p q) (law r) :=
+  sum_eq_of_convolution hp hq mp mq conv
 
 /-- Independent normalized laws stay normalized under addition. -/
 theorem sum_mass_one {p q : ℝ → ℝ}

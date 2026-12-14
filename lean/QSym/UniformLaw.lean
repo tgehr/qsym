@@ -174,6 +174,7 @@ macro "qsym_uniform_eval" : tactic => `(tactic| (
 macro "qsym_uniform_weight " a:term:max b:term:max : tactic => `(tactic| (
   intro x
   by_cases l : ($a : ℝ) ≤ x <;> by_cases h : x ≤ ($b : ℝ) <;>
+    (try simp only [neg_div] at l h) <;>
     norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply,
       Value.le, Value.and, Value.mask, l, h, pdf, Set.indicator]
 ))
