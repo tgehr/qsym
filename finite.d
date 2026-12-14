@@ -67,7 +67,13 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	auto inner=b.push(ctx,testType),test=b.variable(inner,0);
 	auto weighted=b.distribution(inner,BoundOp.distributionWeight,[test,b.rename(law,inner,[])]);
 	auto query=b.distribution(inner,BoundOp.distributionMass,[weighted]);
-	auto result=b.normalize(trace ? b.lambda(query) : query,kernel?4096:512,true);
+	// A finite sum can expose a different continuation at each index.
+	// Give its scalar probe the same budget as an ordinary mass query.
+	// Keep speculative probes of general mixtures and integrals small.
+	auto series=law;
+	while(b.node(series).op==BoundOp.distributionScale) series=b.at(b.node(series).b);
+	bool rows=b.node(series).op==BoundOp.distributionSum && !b.containsFixed(series.id);
+	auto result=b.normalize(trace ? b.lambda(query) : query,kernel||rows?4096:512,true);
 	if(result.exhausted) return false;
 	uint fuel=4096;
 	bool visit(uint id,Rational w,uint depth){

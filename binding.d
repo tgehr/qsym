@@ -15867,7 +15867,16 @@ final class Bindings{
 	// In particular, domain/defined/holds and inactive Boolean branches do not.
 	private bool conditionalStrict(BoundNode n,bool right=false){
 		switch(n.op){
-			case BoundOp.distributionBind:return !right && returnsBoundValue(n);
+			case BoundOp.distributionBind:
+				// An empty arm discards its continuation. Pushing bind
+				// under this guard exposes the live row, even when the
+				// continuation reads the sample more than once. The
+				// conditional_map proof keeps an undefined guard strict.
+				if(right) return false;
+				auto source=nodes[n.a];
+				return returnsBoundValue(n) || (source.op==BoundOp.conditional &&
+					(nodes[source.b].op==BoundOp.distributionZero ||
+					 nodes[source.c].op==BoundOp.distributionZero));
 			case BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionWeight:return true;
 			case BoundOp.apply,BoundOp.sequence,BoundOp.first,BoundOp.rest,BoundOp.get,
 				BoundOp.member,BoundOp.subset,BoundOp.typeEq,BoundOp.equal,BoundOp.tensor:return true;
