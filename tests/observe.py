@@ -27,6 +27,9 @@ assert observe("δ((true,false))") == "δ(true,false)[x]"
 retry = "μ(d:Distribution(ℕ)). 1/2·δ(0)+1/2·bindD(d,λ(x:ℕ).δ(x+1))"
 assert observe(retry) == "∑(i:ℕ). (1/2)^(i+1)·δ(i)[x]"
 assert observe("--expectation", retry) == "1"
+toggle = "(μ(k:𝔹→Distribution(𝔹)). λ(x:𝔹). 1/3·δ(x)+2/3·k(¬x))(false)"
+assert observe(toggle) == "3/5·δ(false)[x]+2/5·δ(true)[x]"
+assert observe("--expectation", toggle) == "2/5"
 observe(error="usage")
 observe("--lean", "--expectation", law, error="file name")
 observe("--expectation", "--expectation", law, error="duplicate")
@@ -50,5 +53,16 @@ with tempfile.TemporaryDirectory() as directory:
     observe("--lean", proof, "--expectation", "δ((true,false))", error="expectation")
     observe("--lean", proof, "--lean", proof, law, error="duplicate")
     assert proof.read_text(encoding="utf-8") == code
+
+    assert observe("--lean", proof, toggle) == observe(toggle)
+    assert "Probe.BindingCertificate.reduction" in proof.read_text(encoding="utf-8")
+
+    for empty in ("zeroD(ℕ)", "scaleD(0,δ((true,false)))"):
+        assert observe(empty) == "0"
+        assert observe("--lean", proof, empty) == "0"
+        code = proof.read_text(encoding="utf-8")
+        assert "Distribution.TotalEq" in code and "#qsym_check_axioms reported" in code
+        observe("--lean", proof, "--expectation", empty, error="expectation")
+        assert proof.read_text(encoding="utf-8") == code
 
 print("Terminal observation checks passed.")

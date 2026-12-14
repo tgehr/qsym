@@ -1,5 +1,6 @@
 module qsym.report;
 
+import qsym.binding : BindingResult, BoundOp;
 import qsym.collected : Collected, collected, checkedCollected;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena;
@@ -15,6 +16,10 @@ struct Report {
     string relation, tactic, meanTactic;
     bool indexed;
     string massTactic; // when the report requires an additional unit mass proof
+
+    import qsym.binding : BoundTerm;
+    BoundTerm probedTree;
+    BindingResult* probe; // reduction under an arbitrary strict test
 
     /// Instantiate an axis only after deciding what is being observed.
     string measure(string axis, bool numericBits = false) const {
@@ -46,7 +51,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return Report(law,"Normalized","qsym_normalize (" ~ law.mass ~ ")",
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
-    if (markers) return Report.init;
+    if (markers) return probeReport(a,result,true);
     law = nestedCollected(a,result);
     if (law.literal.length)
         return Report(law,"NestedNormalized","qsym_nested (" ~ law.mass ~ ")");
@@ -66,7 +71,56 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return Report(uniform.law,uniform.relation,uniform.tactic,uniform.tactic,true,
                       uniform.relation == "BoundedEq" ?
                           "apply Distribution.Uniform.sum_mass_one <;> norm_num" : null);
-    return Report.init;
+    return probeReport(a,result,false);
+}
+
+/// A probe reading is useful even when no finite presentation can replace
+/// the kernel itself. The same finite collector checks the reconstructed
+/// leaves, their carrier and signs. The trace proves the law for all tests.
+private Report probeReport(Arena a, FunctionResult result, bool markers, bool normalize = true) {
+    import qsym.finite : linearObservation, WeightedAtom;
+    import qsym.collected : outcomeType;
+    import qsym.types : TypeId;
+    import qsym.ir : Rational;
+    if (outcomeType(result,markers) == TypeId.init) return Report.init;
+    auto b = result.bindings, ctx = b.empty(), law = result.reduction.output;
+    WeightedAtom[] atoms;
+    auto proof = new BindingResult;
+    // Only allow closed data. Substituting a dummy test in a captured
+    // expression would not establish independence of that test.
+    uint fuel = 8192;
+    bool closed(uint id,uint depth) {
+        if (!fuel || depth > 128) return false;
+        --fuel;
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.unit, BoundOp.vectorNil, BoundOp.scalar, BoundOp.distributionZero: return true;
+            case BoundOp.distributionDirac: return closed(n.a,depth+1);
+            case BoundOp.vectorCons, BoundOp.pair: return closed(n.a,depth+1) && closed(n.b,depth+1);
+            default: return false;
+        }
+    }
+    if (!linearObservation(a,b,law,atoms,&closed,proof) || !atoms.length || atoms.length>512) return Report.init;
+    auto tree = b.distribution(ctx,BoundOp.distributionZero,[],b.typePool.view(b.type(law)).fields[0]);
+    foreach_reverse (atom; atoms) {
+        if (atom.weight < Rational(0)) return Report.init;
+        auto coeff = b.scalar(ctx,a.real_(atom.weight));
+        auto term = b.distribution(ctx,BoundOp.distributionScale,[coeff,atom.dirac]);
+        tree = b.distribution(ctx,BoundOp.distributionAdd,[term,tree]);
+    }
+    result.reduction.output = tree;
+    auto finite = markers ? checkedCollected(a,result) : collected(a,result,normalize);
+    if (!finite.literal.length) finite = productCollected(a,result,markers,normalize);
+    if (!finite.literal.length || finite.mass=="0") return Report.init;
+    string mean;
+    if (normalize && finite.mean.length)
+        mean = markers ? "qsym_linear_bind_mean (" ~ finite.successMass ~ ") probeProof"
+                       : "apply (reported γ ξ ρ).mean\n  unfold displayed\n  qsym_collect_pairing";
+    auto report = normalize ? Report(finite,"Normalized","qsym_linear (" ~ finite.mass ~ ") probeProof",mean)
+                            : Report(finite,"TotalEq","qsym_linear_raw probeProof");
+    report.probe = proof;
+    report.probedTree = tree;
+    return report;
 }
 
 /// Projection or unnormalized observation. Retain the original mass and
@@ -74,7 +128,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
 Report unnormalizedReport(Arena a, FunctionResult result) {
     auto law = collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,false,false);
-    if (!law.literal.length) return Report.init;
+    if (!law.literal.length) return probeReport(a,result,false,false);
     law.mean = law.score = null;
     return Report(law,"TotalEq","qsym_collect");
 }
@@ -97,4 +151,11 @@ unittest {
     assert(check(value).measure("r") == "δ(δ(2))[r]");
     assert(check(value,true).measure("r") == "δ(2)[r]");
     assert(check("δ(zeroD(ℕ))",true).measure("r") == "0");
+    auto empty = check("zeroD(𝔹^2)");
+    assert(empty.relation == "TotalEq" && empty.measure("x,y") == "0");
+    assert(empty.law.error == "1" && !empty.meanTactic.length);
+    FunctionSyntax projectionSyntax;
+    auto projected = unnormalizedReport(a,projectionSyntax.run(a,"zeroD(𝔹^2)"));
+    assert(projected.relation == "TotalEq" && projected.law.mass == "0");
+    assert(projected.law.error == "0" && projected.measure("x,y") == "0");
 }

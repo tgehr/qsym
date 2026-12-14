@@ -170,7 +170,9 @@ package bool literalAtoms(Arena a, FunctionResult result, bool checked,
             default: return false;
         }
     }
-    return eligible(d.id) && finiteSupport(a,b,d,atoms) && (atoms.length || checked) &&
+    // A literal zero or a tree of zero-weight points has empty support.
+    // Keep the proof of the empty law even though it cannot be normalized.
+    return eligible(d.id) && finiteSupport(a,b,d,atoms) &&
         splitMarkers(b,checked,atoms,mass,failure) && mass.words <= 512;
 }
 
@@ -196,8 +198,9 @@ package struct Points {
     Collected render(string type, Rational mass, Rational failure, bool normalize) {
         auto success = mass - failure;
         if (success.words > 512) return Collected.init;
+        auto error = normalize ? (mass.zero ? "1" : (failure / mass).toString) : failure.toString;
         if (success.zero)
-            return Collected("0",type,"some .zero",mass.toString,null,null,"1","0");
+            return Collected("0",type,"some .zero",mass.toString,null,null,error,"0");
         string[] shown, proof;
         PointDisplay[] coordinates;
         foreach (i,x; literal) {
@@ -209,7 +212,7 @@ package struct Points {
             proof ~= (weight.one ? "" : "(" ~ w ~ ") •ᵐ ") ~ "δᵐ " ~ x;
         }
         return Collected(shown.join("+"),type,"some (" ~ proof.join(" +ᵐ ") ~ ")",
-                         mass.toString,null,null,(failure / mass).toString,success.toString,coordinates,shown);
+                         mass.toString,null,null,error,success.toString,coordinates,shown);
     }
 }
 
@@ -256,7 +259,10 @@ unittest {
     auto casts = law("addD(scaleD(1/4,δ((3:ℝ))),scaleD(1/3,δ((3:ℕ):ℝ)))");
     assert(casts.display == "δ(3)" && casts.mass == "7/12");
     assert(!law("addD(scaleD(-1,δ(true)),scaleD(2,δ(true)))").literal.length);
-    assert(!law("zeroD(ℕ)").literal.length);
+    auto zero = law("zeroD(ℕ)");
+    assert(zero.literal == "some .zero" && zero.mass == "0" && zero.successMass == "0");
+    assert(zero.display == "0" && zero.error == "1" && !zero.mean.length);
+    assert(law("scaleD(0,δ(true))").literal == zero.literal);
     assert(!law("δ(δ(true))").literal.length);
     assert(!law("lebesgueD()").literal.length);
     Collected markers(string term) {

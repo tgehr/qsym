@@ -34,7 +34,7 @@ Collected nestedCollected(Arena a, FunctionResult result) {
                 if (n.a in checked) return true;
                 auto payload = result;
                 payload.reduction.output = b.at(n.a);
-                auto point = collected(a,payload);
+                auto point = collected(a,payload,false);
                 if (!point.literal.startsWith("some ")) return false;
                 if (inner.literal.length && (inner.literal != point.literal || inner.mass != point.mass))
                     return false;
@@ -61,12 +61,6 @@ Collected nestedCollected(Arena a, FunctionResult result) {
     if (!visit(d.id,mass) || mass.zero || !inner.literal.length) return Collected.init;
     auto value = inner.literal["some ".length .. $];
     auto shown = inner.display;
-    if (inner.mass != "1") {
-        // collected() divided by this factor. The returned value must
-        // retain its original mass, even for a subprobability measure.
-        value = "((" ~ inner.mass ~ ") •ᵐ " ~ value ~ ")";
-        shown = inner.mass ~ "·(" ~ shown ~ ")";
-    }
     return Collected("δ(" ~ shown ~ ")", "(Distribution.D " ~ inner.leanType ~ ")",
                      "some (δᵐ " ~ value ~ ")", mass.toString);
 }
@@ -83,7 +77,8 @@ unittest {
     assert(copies.display == "δ(δ(1))" && copies.mass == "1/2");
     assert(copies.literal == "some (δᵐ (δᵐ (1)))");
     auto sub = nested("scaleD(1/5,δ(scaleD(1/3,δ(true))))");
-    assert(sub.display == "δ(1/3·(δ(true)))" && sub.mass == "1/5");
+    assert(sub.display == "δ(1/3·δ(true))" && sub.mass == "1/5");
+    assert(nested("δ(zeroD(ℕ))").display == "δ(0)");
     assert(!nested("δ(1)").literal.length);
     assert(!nested("δ(lebesgueD())").literal.length);
     assert(!nested("addD(δ(δ(1)),δ(δ(2)))").literal.length);

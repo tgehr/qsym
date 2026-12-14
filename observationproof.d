@@ -48,9 +48,20 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "\n/- The simplified qsym expression, before any terminal observation. -/\n" ~ endpoint.definition;
     if(law.literal.length)
         code~="\nnoncomputable def displayed : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
-    if(law.literal.length && checked) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
+    if(law.literal.length && (checked || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
     if(expectation) code~="noncomputable def average : ℝ := " ~ law.mean ~ "\n";
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
+    string linear;
+    if(report.probe !is null) {
+        import std.string : replace;
+        auto proof = result.bindings.exportLean(*report.probe);
+        enforce(proof.startsWith(header),"unrecognized probe certificate header");
+        proof = proof[header.length..$];
+        foreach(prefix; ["BindingScalar","BindingCertificate","BindingRank","Linear","Spectral"])
+            proof = proof.replace("QSym." ~ prefix,"QSym.Probe." ~ prefix);
+        code ~= "\n/- The observation is a reduction under an arbitrary test. -/\n" ~ proof;
+        linear = "  have probeProof := (Probe.BindingCertificate.reduction γ).soundDirect ξ ρ\n";
+    }
     auto args=" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env [])";
     auto eval="(answer γ).evalDirect ξ ρ";
     code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "set_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
@@ -64,7 +75,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code~="\ntheorem reported" ~ args ~ " :\n    ";
         if(unnormalized) {
             code~="Distribution.TotalEq " ~ input.run ~ " displayed := by\n" ~
-                  "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n  " ~ report.tactic ~ "\n";
+                  "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
         } else if(law.mass=="0") {
             code~="Distribution.TotalEq " ~ input.run ~ " Distribution.zeroValue ∧\n" ~
                   "    displayed = Distribution.zeroValue ∧ errorProbability = 1 := by\n" ~
@@ -73,7 +84,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             auto outLaw=checked?"(Distribution.withFailure displayed errorProbability)":"displayed";
             code~="Distribution." ~ report.relation ~ " " ~ input.run ~ " " ~ outLaw ~ " := by\n" ~
                   "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed" ~ (checked?" errorProbability":"") ~
-                  "\n  " ~ report.tactic ~ "\n";
+                  "\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
         }
         code~="#qsym_check_axioms reported\n";
         if(report.massTactic.length)
@@ -84,7 +95,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             auto successLaw=checked?"(Distribution.bindValue " ~ input.run ~ " (some some))":input.run;
             code~="\ntheorem expected" ~ args ~ " :\n    Distribution.ConditionalMean " ~
                   successLaw ~ " (" ~ law.score ~ ") average := by\n" ~
-                  "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n  " ~ report.meanTactic ~ "\n" ~
+                  (report.probe !is null && !checked ? "  unfold average\n  " :
+                     "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~ linear ~ "  ") ~ report.meanTactic ~ "\n" ~
                   "#qsym_check_axioms expected\n";
         }
     }

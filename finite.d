@@ -1,5 +1,5 @@
 module qsym.finite;
-import qsym.binding : Bindings, BoundOp, BoundTerm;
+import qsym.binding : Bindings, BoundOp, BoundTerm, BindingResult;
 import qsym.ir : Arena, Number, Op, Rational, Sort;
 import qsym.table : Table;
 import qsym.types : TypeKind;
@@ -27,6 +27,64 @@ bool functionSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 	return collect(arena,b,root,support,false,true);
 }
 
+// A recursive law may retain its original fixed point even when every
+// observation reduces. Give the mass solver a fresh arbitrary test h.
+// A linear combination of h applied to concrete points describes the
+// entire terminal law. Keep the presentation for all other observers.
+package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out WeightedAtom[] points,
+		scope bool delegate(uint,uint) @safe concrete, BindingResult* trace=null){
+	enum maxWords=512;
+	auto ctx=b.empty(),n=b.node(law);
+	if(!b.integrateDiscrete()||b.context(law)!=ctx) return false;
+	auto op=n.op;
+	if(op==BoundOp.distributionBind) n=b.node(b.at(n.a));
+	bool kernel=n.op==BoundOp.distributionRetry||
+		n.op==BoundOp.apply&&b.node(b.at(n.a)).op==BoundOp.distributionKernel;
+	// A small speculative probe can also close a mixture, a countable sum or
+	// a pushforward. Failure leaves the presentation untouched.
+	if(!kernel && (!trace || (op!=BoundOp.distributionAdd && op!=BoundOp.distributionScale &&
+		op!=BoundOp.distributionBind && op!=BoundOp.distributionSum &&
+		op!=BoundOp.distributionIntegral))) return false;
+	auto element=b.typePool.view(b.type(law)).fields[0];
+	auto testType=b.typePool.function_(element,b.scalarType(Sort.real_));
+	auto inner=b.push(ctx,testType),test=b.variable(inner,0);
+	auto weighted=b.distribution(inner,BoundOp.distributionWeight,[test,b.rename(law,inner,[])]);
+	auto query=b.distribution(inner,BoundOp.distributionMass,[weighted]);
+	auto result=b.normalize(trace ? b.lambda(query) : query,kernel?4096:512,true);
+	if(result.exhausted) return false;
+	uint fuel=4096;
+	bool visit(uint id,Rational w,uint depth){
+		if(!fuel||depth>128||w.words>maxWords) return false;
+		--fuel;
+		auto x=b.node(b.at(id));
+		if(x.op==BoundOp.apply&&x.a==test.id&&concrete(x.b,0)){
+			// Only a closed literal may leave the scope of the test.
+			auto value=b.substitute(b.at(x.b),ctx,[b.bottom(ctx,testType)]);
+			auto atom=b.distribution(ctx,BoundOp.distributionDirac,[value]);
+			points~=WeightedAtom(atom,w);
+			return true;
+		}
+		if(x.op==BoundOp.scalar) return arena.at(x.data)==arena.real_(0);
+		if(x.op!=BoundOp.primitive) return false;
+		auto op=arena.view(arena.at(x.data)).op;
+		if(op==Op.add) return visit(x.a,w,depth+1)&&visit(x.b,w,depth+1);
+		if(op==Op.mul) foreach(swapped;[false,true]){
+			auto c=b.node(b.at(swapped?x.b:x.a)); Number v;
+			if(c.op==BoundOp.scalar&&b.literalNumber(arena.at(c.data),v)&&v.words<=maxWords)
+				return visit(swapped?x.a:x.b,w*v.re,depth+1);
+		}
+		return false;
+	}
+	auto output=result.output.id;
+	if(trace){
+		auto f=b.node(result.output);
+		if(f.op!=BoundOp.lambda) return false;
+		*trace=result;
+		output=f.a;
+	}
+	return visit(output,Rational(1),0);
+}
+
 private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support,bool observe,bool functions=false){
 	// A DAG can describe exponentially many paths. Visit its nodes once,
 	// then pass the total incoming weight to each child in reverse postorder.
@@ -51,48 +109,6 @@ private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 			case BoundOp.distributionDirac:return concrete(n.a,depth+1);
 			default:return false;
 		}
-	}
-	// A recursive law may retain its original fixed point even when every
-	// observation reduces. Give the mass solver a fresh arbitrary test h.
-	// A linear combination of h applied to concrete points describes the
-	// entire terminal law. Keep the presentation for all other observers.
-	bool linearObservation(BoundTerm law,out WeightedAtom[] points){
-		auto ctx=b.empty(),n=b.node(law);
-		if(!b.integrateDiscrete()||b.context(law)!=ctx) return false;
-		if(n.op==BoundOp.distributionBind) n=b.node(b.at(n.a));
-		if(n.op!=BoundOp.distributionRetry&&
-			!(n.op==BoundOp.apply&&b.node(b.at(n.a)).op==BoundOp.distributionKernel)) return false;
-		auto element=b.typePool.view(b.type(law)).fields[0];
-		auto testType=b.typePool.function_(element,b.scalarType(Sort.real_));
-		auto inner=b.push(ctx,testType),test=b.variable(inner,0);
-		auto weighted=b.distribution(inner,BoundOp.distributionWeight,[test,b.rename(law,inner,[])]);
-		auto query=b.distribution(inner,BoundOp.distributionMass,[weighted]);
-		auto result=b.normalize(query,4096,true);
-		if(result.exhausted) return false;
-		uint fuel=4096;
-		bool visit(uint id,Rational w,uint depth){
-			if(!fuel||depth>128||w.words>maxWords) return false;
-			--fuel;
-			auto x=b.node(b.at(id));
-			if(x.op==BoundOp.apply&&x.a==test.id&&concrete(x.b,0)){
-				// Only a closed literal may leave the scope of the test.
-				auto value=b.substitute(b.at(x.b),ctx,[b.bottom(ctx,testType)]);
-				auto atom=b.distribution(ctx,BoundOp.distributionDirac,[value]);
-				points~=WeightedAtom(atom,w);
-				return true;
-			}
-			if(x.op==BoundOp.scalar) return arena.at(x.data)==arena.real_(0);
-			if(x.op!=BoundOp.primitive) return false;
-			auto op=arena.view(arena.at(x.data)).op;
-			if(op==Op.add) return visit(x.a,w,depth+1)&&visit(x.b,w,depth+1);
-			if(op==Op.mul) foreach(swapped;[false,true]){
-				auto c=b.node(b.at(swapped?x.b:x.a)); Number v;
-				if(c.op==BoundOp.scalar&&b.literalNumber(arena.at(c.data),v)&&v.words<=maxWords)
-					return visit(swapped?x.a:x.b,w*v.re,depth+1);
-			}
-			return false;
-		}
-		return visit(result.output.id,Rational(1),0);
 	}
 	bool read(uint id,uint depth){
 		if(indices.contains(id)) return true;
@@ -119,7 +135,7 @@ private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 				if(!observe||solved.length>=64) return false;
 				WeightedAtom[] points;
 				if(!constantOutcome(arena,b,b.at(id),points)&&!finiteCodomain(arena,b,b.at(id),points)&&
-					!linearObservation(b.at(id),points)) return false;
+					!linearObservation(arena,b,b.at(id),points,&concrete)) return false;
 				projections.set(id,cast(uint)solved.length);
 				solved~=points;
 				atoms~=id;
