@@ -35,12 +35,12 @@ struct Syntax{
 		variables=next;
 	}
 	Term parse(Arena a,string source,Sort expected){ return parse(a,"("~source~":"~sortName(expected)~")"); }
-	Term parse(Arena a,string source){
+	Term parse(Arena a,string source,bool preserveInputOrder=false){
 		auto next=variables.dup;
 		auto p=Parser(source).parseExpression(next);
-		auto result=build(a,p,next); variables=next; return result;
+		auto result=build(a,p,next,preserveInputOrder); variables=next; return result;
 	}
-	static Term build(Arena a,Pattern source,Parameter[] next){
+	static Term build(Arena a,Pattern source,Parameter[] next,bool preserveInputOrder=false){
 		Term build_(Pattern p){
 			if(p.variable){
 				foreach(i,v;next) if(v.name==p.name) return a.variable(v.sort,cast(uint)i);
@@ -67,8 +67,8 @@ struct Syntax{
 			}
 			Term y; if(p.args.length==2) y=build_(p.args[1]);
 			switch(p.name){
-				case "addR","addC":return a.add(x,y);
-				case "mulR","mulC":return a.mul(x,y);
+				case "addR","addC":return a.add(x,y,preserveInputOrder);
+				case "mulR","mulC":return a.mul(x,y,preserveInputOrder);
 				case "invR","invC":return a.inv(x);
 				case "nonzeroR","nonzeroC":return a.nonzero(x);
 				case "maskN","maskZ","maskQ","maskR","maskC":return a.mask(x,y);

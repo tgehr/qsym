@@ -61,6 +61,10 @@ struct FunctionSyntax{
 	TypePool pool;
 	FunctionVariable[] functions;
 	IntegrationLevel integration;
+	/// Keep binary sums and products in elaboration order in the certificate
+	/// input. This lets a frontend prove a direct interpretation lemma before
+	/// applying the ordinary simplifier, even when the arena is shared.
+	bool preserveInputOrder;
 	private void init(){ if(pool is null) pool=new TypePool; }
 	private TypeId scalarType(Sort sort){
 		init();
@@ -567,7 +571,7 @@ struct FunctionSyntax{
 			}
 			auto elaborated=elaborate(scalarPattern,params);
 			enforce(params.length==scalar.variables.length+holes.length,"unresolved function variable");
-			return lift(Syntax.build(a,elaborated,params),ctx,holes);
+			return lift(Syntax.build(a,elaborated,params,preserveInputOrder),ctx,holes);
 		}
 		return build(raw,b.empty(),[]);
 	}
@@ -589,7 +593,7 @@ struct FunctionSyntax{
 		if(!onSyntaxStack()&&needsSyntaxStack(source))
 			return withSyntaxStack(() => inspectType(a,source));
 		init(); auto raw=distributionSyntax(Parser(source).parseRawExpression());
-		if(!special(raw)) return typeName(scalarType(a.sort(scalar.parse(a,source))));
+		if(!special(raw)) return typeName(scalarType(a.sort(scalar.parse(a,source,preserveInputOrder))));
 		auto b=new Bindings(a,pool); return typeName(b.type(parseBound(a,b,raw)));
 	}
 	FunctionResult run(Arena a,string source,Term[] facts=[],Options options=Options.init,bool domainQuery=false){
@@ -601,7 +605,7 @@ struct FunctionSyntax{
 		init(); auto parsed=Parser(source).parseRawExpression(); FunctionResult result; result.outputAxis=distributionOutputAxis(parsed);
 		auto raw=distributionSyntax(parsed); result.domainQuery=domainQuery;
 		if(!special(raw)){
-			result.scalarOnly=true; result.scalarInput=scalar.parse(a,source);
+			result.scalarOnly=true; result.scalarInput=scalar.parse(a,source,preserveInputOrder);
 			result.scalar=domainQuery?simplifyDomain(a,result.scalarInput,facts,options):simplify(a,result.scalarInput,facts,options);
 			return result;
 		}

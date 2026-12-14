@@ -65,6 +65,30 @@ private Example[] examples(){
 	];
 }
 
+// A shared arena can sort operands by the IDs of earlier literals. A frontend
+// that checks its translation needs the original arithmetic first, including
+// neutral factors. Simplification and proof production should still proceed.
+unittest{
+	import qsym.binding : BoundOp;
+	auto owner=Session.open(); auto a=owner.arena;
+	auto one=a.real_(1),two=a.real_(2),five=a.real_(5);
+	auto input=a.add(five,a.mul(two,one,true),true);
+	enum expr="(5:ℝ)+(2:ℝ)*(1:ℝ)";
+	auto options=Options(DensityMode.preserve,true);
+	FunctionSyntax s;
+	s.preserveInputOrder=true;
+	auto scalar=s.run(a,expr,[],options);
+	assert(scalar.scalarInput==input && s.format(a,scalar)=="7");
+	s.exportCertificate(a,scalar);
+	auto point=s.run(a,"δ("~expr~")",[],options);
+	auto b=point.bindings, root=b.node(point.reduction.input);
+	assert(root.op==BoundOp.distributionDirac);
+	auto value=b.node(b.at(root.a));
+	assert(value.op==BoundOp.scalar && a.at(value.data)==input);
+	assert(s.format(a,point)=="δ(7:ℝ)");
+	s.exportCertificate(a,point);
+}
+
 unittest{
 	auto owner=Session.open(); auto a=owner.arena; auto s=syntax();
 	foreach(c;examples()){
