@@ -98,6 +98,7 @@ struct Collected {
     string mean;   // Conditional mean of that function, if a success is possible
     string error;  // Reported failure probability
     string successMass;  // Original mass of successes
+    string[] atoms;      // Individual weighted points, before labeling the output axis
 }
 
 /// Collect at the very end of a query. The original binding result remains
@@ -193,7 +194,7 @@ private Collected collect(Arena a, FunctionResult result, bool checked) {
     auto score = type == "Bool" ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
     return Collected(shown.join("+"),type,"some (" ~ proof.join(" +ᵐ ") ~ ")",
                      mass.toString,score,stats.conditionalMean.toString,stats.failureShare.toString,
-                     stats.success.toString);
+                     stats.success.toString,shown);
 }
 
 unittest {

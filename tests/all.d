@@ -2,6 +2,8 @@ module all;
 import qsym;
 import qsym.collected;
 import qsym.nested;
+import qsym.report;
+import qsym.geometricreport;
 import qsym.spec;
 import qsym.tests.rules;
 import qsym.tools.edit;
