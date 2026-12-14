@@ -1,5 +1,6 @@
 module all;
 import qsym;
+import qsym.collected;
 import qsym.spec;
 import qsym.tests.rules;
 import qsym.tools.edit;
