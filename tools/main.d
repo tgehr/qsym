@@ -8,19 +8,77 @@ import std.datetime.stopwatch:StopWatch,AutoStart;
 import std.exception:enforce;
 import qsym.tools.repl:repl;
 
-private enum observeUsage="qsym observe [--expectation] [--lean FILE] EXPRESSION";
+private enum observeUsage="qsym observe [--markers] [--nonormalize] [--expectation | --error] [--lean FILE] EXPRESSION";
+
+// A mass deficit only counts failures when every emitted value is zeroD
+// or a Dirac. A full marked law checks this itself. For statistics alone,
+// follow the output of each kernel, never the distribution it samples.
+private bool emitsMarkers(FunctionResult result){
+	import qsym.binding:BoundOp;
+	auto b=result.bindings;
+	uint fuel=8192;
+	bool visit(uint id,uint depth,uint recursive,bool payload=false){
+		if(!fuel||depth>256) return false;
+		--fuel;
+		auto n=b.node(b.at(id));
+		switch(n.op){
+			case BoundOp.distributionZero:return true;
+			case BoundOp.distributionDirac:return payload||visit(n.a,depth+1,recursive,true);
+			case BoundOp.guard,BoundOp.sequence:return visit(n.b,depth+1,recursive,payload);
+			case BoundOp.conditional:
+				return visit(n.b,depth+1,recursive,payload)&&visit(n.c,depth+1,recursive,payload);
+			default:break;
+		}
+		if(payload) return false;
+		auto under=recursive==uint.max?uint.max:recursive+1;
+		switch(n.op){
+			case BoundOp.distributionAdd:
+				return visit(n.a,depth+1,recursive)&&visit(n.b,depth+1,recursive);
+			case BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionRetry:
+				return visit(n.b,depth+1,recursive);
+			case BoundOp.distributionSum,BoundOp.distributionIntegral,BoundOp.distributionBind:
+				auto row=b.node(b.at(n.op==BoundOp.distributionBind?n.b:n.a));
+				return row.op==BoundOp.lambda&&visit(row.a,depth+1,under);
+			// A direct recursive call can only repeat the checked body.
+			case BoundOp.variable:return n.data==recursive;
+			case BoundOp.apply:
+				auto fn=b.node(b.at(n.a));
+				if(fn.op==BoundOp.variable) return fn.data==recursive;
+				if(fn.op==BoundOp.lambda) return visit(fn.a,depth+1,under);
+				if(fn.op!=BoundOp.distributionKernel) return false;
+				auto kernel=b.node(b.at(fn.a));
+				if(kernel.op!=BoundOp.lambda) return false;
+				auto body=b.node(b.at(kernel.a));
+				return body.op==BoundOp.lambda&&visit(body.a,depth+1,1);
+			case BoundOp.distributionFixed:
+				auto step=b.node(b.at(n.a));
+				return step.op==BoundOp.lambda&&visit(step.a,depth+1,0);
+			default:return false;
+		}
+	}
+	return visit(result.reduction.output.id,0,uint.max);
+}
 
 private int observe(string[] args){
 	import qsym.observationproof:observationCertificate;
 	import qsym.report:queryReport;
 	import std.string:startsWith,strip;
-	bool expectation;
+	bool expectation,markers,raw,errorOnly;
 	string path,source;
 	for(size_t i=0;i<args.length;++i){
 		auto arg=args[i];
 		if(arg=="--expectation"){
 			enforce(!expectation,"duplicate --expectation");
 			expectation=true;
+		}else if(arg=="--markers"){
+			enforce(!markers,"duplicate --markers");
+			markers=true;
+		}else if(arg=="--nonormalize"){
+			enforce(!raw,"duplicate --nonormalize");
+			raw=true;
+		}else if(arg=="--error"){
+			enforce(!errorOnly,"duplicate --error");
+			errorOnly=true;
 		}else if(arg=="--lean"){
 			enforce(!path.length,"duplicate --lean");
 			enforce(++i<args.length&&args[i].length&&!args[i].startsWith("-"),"--lean requires a file name");
@@ -40,14 +98,23 @@ private int observe(string[] args){
 	enforce(result.bindings !is null&&syntax.pool.view(result.bindings.type(result.original)).kind==TypeKind.distribution,
 		"observe requires a distribution expression");
 	enforce(!result.exhausted,"simplification budget exhausted before observation");
-	auto report=queryReport(a,result,false,"x",expectation,false);
+	enforce(!errorOnly||markers&&!expectation,"--error requires --markers and excludes --expectation");
+	if(markers){
+		auto ty=syntax.pool.view(result.bindings.type(result.original));
+		enforce(syntax.pool.view(ty.fields[0]).kind==TypeKind.distribution,
+			"--markers requires a distribution of success or failure markers");
+	}
+	auto report=queryReport(a,result,markers,"x",expectation,errorOnly,!raw,&syntax);
 	enforce(report.law.literal.length||report.readings !is null,"no supported terminal observation for this distribution");
+	enforce(!markers||report.readings is null||emitsMarkers(result),
+		"--markers requires every emitted value to be a Dirac or zero marker");
 	enforce(!expectation||report.law.mean.length,"no supported expectation for this distribution");
 	if(path.length){
-		write(path,observationCertificate(a,syntax,result,report,expectation));
+		import qsym.observationproof:SourceEmbedding;
+		write(path,observationCertificate(a,syntax,result,report,expectation,SourceEmbedding.init,markers,raw));
 		stderr.writeln("Wrote ",path,". Check the certificate with Lean before relying on the result.");
 	}
-	writeln(expectation?report.law.mean:report.measure("x"));
+	writeln(errorOnly?report.law.error:expectation?report.law.mean:report.measure("x"));
 	return 0;
 }
 

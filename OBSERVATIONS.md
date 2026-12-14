@@ -1,6 +1,6 @@
 # Observing a closed distribution
 
-Use `qsym observe [--expectation] [--lean FILE] EXPRESSION` to query a closed qsym distribution. For example, the two atoms below have total mass 3/4. Normalizing gives probabilities 1/3 and 2/3 and an expectation of 2.
+Use `qsym observe [--markers] [--nonormalize] [--expectation | --error] [--lean FILE] EXPRESSION` to query a closed qsym distribution. For example, the two atoms below have total mass 3/4. Normalizing gives probabilities 1/3 and 2/3 and an expectation of 2.
 
 ```sh
 law='addD(scaleD(1/4,δ(0)),scaleD(1/2,δ(3)))'
@@ -37,3 +37,37 @@ build/qsym observe --expectation 'bindD(weightD(λ(x:ℝ).[0≤x∧x≤1],lebesg
 An unsupported observation or expectation returns an error without writing
 a certificate. A literal zero law has no conditional expectation. A zero
 law returned as a value still has its outer point mass.
+
+## Checked computations and raw integrals
+
+A checked kernel of type `Distribution(Distribution(A))` emits a Dirac on
+success and the zero distribution on a failed check. Rejection emits no
+outer point. Use `--markers` only for kernels with this encoding. Otherwise
+a distribution returned as a value keeps its outer Dirac.
+
+```sh
+law='addD(scaleD(1/4,δ(δ(5))),scaleD(1/2,δ(zeroD(ℕ))))'
+build/qsym observe --markers "$law"                            # 1/3·δ(5)[x]
+build/qsym observe --markers --error "$law"                    # 2/3
+build/qsym observe --markers --expectation "$law"              # 5
+build/qsym observe --markers --nonormalize --error "$law"      # 1/2
+build/qsym observe --markers --nonormalize --expectation "$law" # 5/4
+```
+
+Normalization uses the mass of all terminating paths for the law and
+failure share, and only successful paths for the conditional mean. With
+`--nonormalize`, weights, error mass and score integrals are computed
+before division. Numeric products use one score per component.
+
+For a finite terminal observation, qsym can apply an arbitrary score to
+a guarded sum or a recursive kernel. The resulting linear combination
+determines the weights. The proof includes that score reduction. A common
+positive scalar may cancel from a normalized result while remaining
+visible in the evidence proof. In particular, zero and undefined factors
+do not justify cancellation. Continuous convolution proofs specify their
+class of test functions and check unit mass separately.
+
+A moment certificate establishes an integral identity. In particular,
+for a signed input it does not establish that the given weights form a
+probability measure. The probability interpretation assumes nonnegative
+input weights.

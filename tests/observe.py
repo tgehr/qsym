@@ -68,25 +68,130 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "--expectation", law) == "2"
     code = proof.read_text(encoding="utf-8")
     assert "#qsym_check_axioms expected" in code
-    observe("--lean", proof, "--expectation", "δ((true,false))", error="expectation")
+    observe("--lean", proof, "--expectation", "δ((true,()))", error="expectation")
     observe("--lean", proof, "--lean", proof, law, error="duplicate")
     assert proof.read_text(encoding="utf-8") == code
+
+    # The mass is 3/4, so each coordinate has the same normalizing factor.
+    pair = "addD(scaleD(1/4,δ((true,false))),scaleD(1/2,δ((false,true))))"
+    assert observe("--lean", proof, "--expectation", pair) == "(1/3,2/3)"
+    code = proof.read_text(encoding="utf-8")
+    assert "∀ i : Fin 2, Distribution.ConditionalMean" in code and "#qsym_check_axioms expected" in code
+    mixed_pair = "addD(δ((true,(-3:ℤ),(1/3:ℚ))),δ((false,(1:ℤ),(2/3:ℚ))))"
+    assert observe("--lean", proof, "--expectation", mixed_pair) == "(1/2,-1,1/2)"
+    vector = "addD(δ((false,true,false,true,true)),δ((true,true,false,true,false)))"
+    assert observe("--lean", proof, "--expectation", vector) == "(1/2,1,0,1,1/2)"
 
     assert observe("--lean", proof, toggle) == observe(toggle)
     assert "Probe.BindingCertificate.reduction" in proof.read_text(encoding="utf-8")
 
+    # A recursive step may return from a nested branch, or choose
+    # between two recursive calls before reaching the next entry point.
+    for body, result in (
+        ("1/4·δ(true)+3/4·(2/3·k(¬x)+1/3·δ(x))", "2/3·δ(true)[x]+1/3·δ(false)[x]"),
+        ("if x then δ(false) else 1/2·(2/3·k(true)+1/3·k(false))+1/2·δ(true)",
+         "3/5·δ(true)[x]+2/5·δ(false)[x]"),
+    ):
+        kernel = f"(μ₀(k:𝔹→Distribution(𝔹)). λ(x:𝔹). {body})(false)"
+        assert observe("--lean", proof, kernel) == result
+        assert "#qsym_check_axioms reported" in proof.read_text(encoding="utf-8")
+
     assert observe("--lean", proof, "--expectation", square) == "1/3"
     assert "#qsym_check_axioms expected" in proof.read_text(encoding="utf-8")
+
+    # The positive likelihood is nested on one path and multiplied on
+    # the other. The proof still uses the full, nonrational evidence.
+    weighted = ("addD(scaleD(3*exp(-1/2),scaleD(1/sqrt(2*π),δ((1:ℤ)))),"
+                "scaleD(exp(-1/2)/sqrt(2*π),δ((-3:ℤ))))")
+    assert observe(weighted) == "3/4·δ(1)[x]+1/4·δ(-3)[x]"
+    assert observe("--lean", proof, "--expectation", weighted) == "0"
+    assert "#qsym_check_axioms expected" in proof.read_text(encoding="utf-8")
+    observe("addD(scaleD(exp(1),δ(true)),scaleD(exp(2),δ(false)))",
+            error="terminal observation")
+    for invalid in ("-exp(1)", "1/sqrt(0)", "sqrt(-1)"):
+        observe(f"scaleD({invalid},δ(true))", error="terminal observation")
+
+    # Testing the zero branch does not evaluate the test on the missing
+    # point. The outer function argument is still present under the sum.
+    bounded = "sumD(λ(i:ℕ).if i≤2 then δ(i) else zeroD(ℕ))"
+    assert observe("--lean", proof, bounded) == "1/3·δ(0)[x]+1/3·δ(1)[x]+1/3·δ(2)[x]"
+    guarded = ("bindD(sumD(λ(i:ℤ).if -2≤i∧i≤2 then δ(i) else zeroD(ℤ)),"
+               "λ(j:ℤ).if j=0 then δ(true) else δ(false))")
+    assert observe("--lean", proof, guarded) == "1/5·δ(true)[x]+4/5·δ(false)[x]"
+    assert "#qsym_check_axioms reported" in proof.read_text(encoding="utf-8")
+    interval = "sumD(λ(i:ℤ).if -2≤i∧i≤1 then δ(i) else zeroD(ℤ))"
+    assert observe("--lean", proof, "--expectation", interval) == "-1/2"
+    observe("sumD(λ(i:ℕ).if i<3 then δ((1/(i-1):ℝ)) else zeroD(ℝ))",
+            error="terminal observation")
+
+    # The total mass is two. Check the conditional mean, including
+    # the actual score conversion on each countably supported carrier.
+    for value, expected in (("i", "1"), ("(i:ℤ)-3", "-2"), ("(i:ℚ)/3", "1/3"), ("i=3", "1/16")):
+        series = f"sumD(λ(i:ℕ).scaleD((1/2)^i,δ({value})))"
+        assert observe("--lean", proof, "--expectation", series) == expected
+        assert "#qsym_check_axioms expected" in proof.read_text(encoding="utf-8")
 
     for extra in (retry, "δ((true,false))", "δ(scaleD(1/3,δ(true)))", "δ(zeroD(ℕ))"):
         assert observe("--lean", proof, extra) == observe(extra)
 
-    for empty in ("zeroD(ℕ)", "scaleD(0,δ((true,false)))"):
+    for empty in ("zeroD(ℕ)", "scaleD(0,δ((true,false)))",
+                  "sumD(λ(i:ℕ).if i<0 then δ(i) else zeroD(ℕ))"):
         assert observe(empty) == "0"
         assert observe("--lean", proof, empty) == "0"
         code = proof.read_text(encoding="utf-8")
         assert "Distribution.TotalEq" in code and "#qsym_check_axioms reported" in code
         observe("--lean", proof, "--expectation", empty, error="expectation")
         assert proof.read_text(encoding="utf-8") == code
+
+    # The uniform can be the outer draw. Its lower bound and the normal
+    # mean are both negative fractions, and the two means cancel.
+    mixed = ("bindD(weightD(λ(t:ℝ).[-1/2≤t∧t≤3/2]*(1/2:ℝ),lebesgueD()),λ(x:ℝ)."
+             "bindD(weightD(λ(t:ℝ).exp(-(t+1/2)^2)/sqrt(π),lebesgueD()),λ(y:ℝ).δ(y+x)))")
+    assert observe(mixed) == "(1/4·erf(x+1)-1/4·erf(x-1))·λ[x]"
+    assert observe("--lean", proof, "--expectation", mixed) == "0"
+    code = proof.read_text(encoding="utf-8")
+    for name in ("reported", "conserved", "expected"):
+        assert f"#qsym_check_axioms {name}" in code
+
+    triple = f"bindD({unit},λ(a:ℝ).bindD({unit},λ(b:ℝ).bindD({unit},λ(c:ℝ).δ(c+a+b))))"
+    assert observe(triple) == ("([0≤x∧x≤3]·(1/2·x^2)+[1≤x∧x≤3]·(-3/2·(x-1)^2)"
+                               "+[2≤x∧x≤3]·(3/2·(x-2)^2))·λ[x]")
+    assert observe("--lean", proof, "--expectation", triple) == "3/2"
+    code = proof.read_text(encoding="utf-8")
+    for name in ("reported", "conserved", "expected"):
+        assert f"#qsym_check_axioms {name}" in code
+
+    # Markers are opt-in. An ordinary nested distribution is returned intact.
+    assert observe("δ(δ(3))") == "δ(δ(3))[x]"
+    assert observe("--markers", "δ(δ(3))") == "δ(3)[x]"
+    observe("--markers", "δ(3)", error="markers")
+    observe("--error", "δ(δ(3))", error="markers")
+    observe("--markers", "--error", "--expectation", "δ(δ(3))", error="expectation")
+    marked = "addD(scaleD(1/4,δ(δ(5))),scaleD(1/2,δ(zeroD(ℕ))))"
+    assert observe("--markers", marked) == "1/3·δ(5)[x]"
+    assert observe("--markers", "--error", marked) == "2/3"
+    assert observe("--markers", "--nonormalize", "--error", marked) == "1/2"
+    assert observe("--markers", "--expectation", marked) == "5"
+    assert observe("--markers", "--nonormalize", "--expectation", "--lean", proof, marked) == "5/4"
+    assert "Distribution.RawIntegral " in proof.read_text(encoding="utf-8")
+    # Statistics can succeed without a finite law. Only genuine markers
+    # allow a mass deficit to be read as a probability of failure.
+    marked_series = "addD(δ(zeroD(ℕ)),sumD(λ(i:ℕ).scaleD((1/2)^i,δ(δ(i)))))"
+    assert observe("--markers", "--error", marked_series) == "1/3"
+    assert observe("--markers", "--expectation", "--lean", proof, marked_series) == "1"
+    code = proof.read_text(encoding="utf-8")
+    assert "#qsym_check_axioms reportedError" in code and "#qsym_check_axioms expected" in code
+    for invalid in ("δ(scaleD(1/2,δ(true)))",
+                    "δ(addD(scaleD(1/2,δ(false)),scaleD(1/2,δ(true))))",
+                    "sumD(λ(i:ℕ).scaleD((1/2)^i,δ(scaleD(1/2,δ(i)))))"):
+        observe("--markers", "--error", "--lean", proof, invalid, error="markers")
+        observe("--markers", "--nonormalize", "--expectation", invalid, error="markers")
+        assert proof.read_text(encoding="utf-8") == code
+    gap = "scaleD(2-sqrt(3),δ((7:ℝ)))"
+    assert observe("--lean", proof, "--expectation", gap) == "7"
+    assert observe(gap) == "δ(7)[x]"
+    observe("scaleD(1-sqrt(3),δ(2))", error="terminal observation")
+    assert observe("--lean", proof, "δ(sqrt(2))") == "δ(sqrt(2))[x]"
+    assert "#qsym_check_axioms reported" in proof.read_text(encoding="utf-8")
 
 print("Terminal observation checks passed.")
