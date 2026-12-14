@@ -49,18 +49,27 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     auto guard = report.guarded;
     auto args=" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env [])";
     auto live = guard !is null && guard.live ? "true" : "false";
+    string endpointFor(string name, typeof(guard.test) term) {
+        auto view=result;
+        view.reduction.output=term;
+        return "\nnamespace " ~ name ~ "\n" ~ readableLean(arena,view).definition ~ "end " ~ name ~ "\n";
+    }
     if (guard !is null) {
-        string endpointFor(string name, typeof(guard.test) term) {
-            auto view=result;
-            view.reduction.output=term;
-            return "\nnamespace " ~ name ~ "\n" ~ readableLean(arena,view).definition ~ "end " ~ name ~ "\n";
-        }
         code ~= endpointFor("Test",guard.test) ~ endpointFor("Atom",guard.atom);
         auto active = "(Test.answer γ).evalDirect ξ ρ = some " ~ live;
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  if " ~ active ~
             " then (Atom.answer γ).evalDirect ξ ρ else Distribution.zeroValue\n" ~
             "noncomputable def errorProbability" ~ args ~ " : ℝ := " ~
             (unnormalized ? "0" : "if " ~ active ~ " then 0 else 1") ~ "\n";
+    }
+    // A symbolic point carries its coordinates in qsym syntax, even
+    // when there is no closed numeral for a literal Lean presentation.
+    auto point = report.readings !is null && law.coordinates.length;
+    if (point) {
+        enforce(law.coordinates.length == 1 && !checked, "invalid symbolic point observation");
+        code ~= endpointFor("Atom",result.bindings.at(law.coordinates[0].value));
+        code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~
+            "Distribution.diracValue ((Atom.answer γ).evalDirect ξ ρ)\n";
     }
     if(law.literal.length)
         code~="\nnoncomputable def displayed : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
@@ -193,11 +202,18 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
             "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n" ~
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
-        if(law.coordinates.length && !unnormalized)
-            code~="\ntheorem reported" ~ args ~ " : Distribution.Normalized " ~ input.run ~
-                " (" ~ eval ~ ") := by\n" ~
-                "  rw [sourceSound γ ξ ρ]\n  apply Distribution.normalized_self_of_unit\n" ~
-                "  unfold answer\n  qsym_stat " ~ evidence ~ "\n#qsym_check_axioms reported\n";
+        if (point) {
+            code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~
+                (unnormalized ? "TotalEq " : "Normalized ") ~ input.run ~ " (displayed γ ξ ρ) := by\n" ~
+                "  rw [sourceSound γ ξ ρ]\n";
+            if (unnormalized)
+                code ~= "  intro f\n  rfl\n";
+            else
+                code ~= "  change Distribution.Normalized _ (" ~ eval ~ ")\n" ~
+                    "  apply Distribution.normalized_self_of_unit\n" ~
+                    "  unfold answer\n  qsym_stat " ~ evidence ~ "\n";
+            code ~= "#qsym_check_axioms reported\n";
+        }
         if(expectation && unnormalized)
             code~="\ntheorem expected" ~ args ~ " :\n    Distribution.RawIntegral " ~
                 success ~ " (" ~ law.score ~ ") average := by\n" ~
