@@ -40,6 +40,23 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	if(op==BoundOp.distributionBind) n=b.node(b.at(n.a));
 	bool kernel=n.op==BoundOp.distributionRetry||
 		n.op==BoundOp.apply&&b.node(b.at(n.a)).op==BoundOp.distributionKernel;
+	// The primary normalization has already visited inner fixed points.
+	// A second search through their enclosing kernel can multiply the
+	// iteration budgets before reaching a single test application.
+	if(trace && kernel && n.op==BoundOp.apply && b.containsFixed(b.node(b.at(n.a)).a)){
+		// Charge occurrences, not distinct nodes. Each occurrence of the
+		// inner kernel may be reached with a different outer state.
+		uint remaining=512;
+		bool affordable(uint id){
+			if(!remaining) return false;
+			--remaining;
+			auto node=b.node(b.at(id));
+			foreach(child;[node.a,node.b,node.c])
+				if(child!=uint.max&&!affordable(child)) return false;
+			return true;
+		}
+		if(!affordable(n.a)) return false;
+	}
 	// A small speculative probe can also close a mixture, a countable sum or
 	// a pushforward. Failure leaves the presentation untouched.
 	if(!kernel && (!trace || (op!=BoundOp.distributionAdd && op!=BoundOp.distributionScale &&

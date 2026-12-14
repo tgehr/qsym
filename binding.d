@@ -4656,7 +4656,7 @@ final class Bindings{
 		}
 		return visit(id);
 	}
-	private bool containsFixed(uint id){
+	package bool containsFixed(uint id){
 		Table!(uint,bool) seen;
 		bool visit(uint x){
 			if(seen.get(x,false)) return false; seen.set(x,true);
