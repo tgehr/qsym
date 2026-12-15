@@ -146,6 +146,7 @@ import QSym.IndexedRecurrence
 import QSym.RankedRecurrence
 import QSym.RecursionNowhere
 import QSym.RecursionDirac
+import QSym.PointRefinement
 import QSym.RecursionPrefix
 import QSym.RecursionPrefixWeighted
 import QSym.RecursionPick

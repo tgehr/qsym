@@ -50,7 +50,7 @@ private enum BindingRule:ushort{
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
-	sumFactorKnown
+	sumFactorKnown,kernelCheckedAt
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2416,6 +2416,67 @@ final class Bindings{
 		auto c=nodes[d.a]; if(c.op!=BoundOp.apply) return false;
 		auto f=nodes[c.a],x=nodes[c.b];
 		return f.op==BoundOp.variable&&f.data==1&&x.op==BoundOp.variable&&x.data==0;
+	}
+	// A checked deterministic kernel has a value-level approximation.
+	// Missing values carry no assertion. Every defined value must be
+	// witnessed by a success marker in the original computation. In
+	// particular a checked natural difference projects to a *partial*
+	// subtraction, not a truncated one.
+	private BoundTerm pureKernel(BoundTerm source){
+		import std.algorithm : canFind;
+		auto fn=at(node(source).a),fv=pool.view(type(fn)),output=pool.view(fv.fields[1]);
+		if(output.kind!=TypeKind.distribution||pool.view(output.fields[0]).kind!=TypeKind.distribution) return BoundTerm.init;
+		auto scalarType=pool.function_(fv.fields[0],output.fields[0]);
+		auto inner=push(push(context(source),scalarType),fv.fields[0]);
+		bool variableAt(uint id,uint index){ return nodes[id].op==BoundOp.variable&&nodes[id].data==index; }
+		bool failure(uint id){ return nodes[id].op==BoundOp.distributionDirac&&nodes[nodes[id].a].op==BoundOp.distributionZero; }
+		bool success(uint id){ return nodes[id].op==BoundOp.distributionDirac&&nodes[nodes[id].a].op==BoundOp.distributionDirac; }
+		uint fuel=256;
+		BoundTerm project(uint id,Scope ctx,uint self,uint[] omitted){
+			enforce(fuel>0,"checked row too large"); --fuel;
+			auto n=nodes[id];
+			// Drop the extra marker binders. Neither the recursive kernel
+			// nor a marker may occur as a captured value or predicate.
+			BoundTerm data(uint term){
+				auto v=at(term);
+				BoundTerm[] env; uint slot;
+				foreach(i;0..contexts[n.context].length){
+					auto index=cast(uint)i;
+					if(index==self||omitted.canFind(index)){
+						enforce(!depends(v,index),"a checked row inspected its continuation");
+						env~=bottom(ctx,type(variable(context(v),index)));
+						if(index==self) slot++;
+					}else env~=variable(ctx,slot++);
+				}
+				return substitute(v,ctx,env);
+			}
+			if(success(id)) return distribution(ctx,BoundOp.distributionDirac,[data(nodes[n.a].a)]);
+			if(n.op==BoundOp.apply&&variableAt(n.a,self))
+				return apply(variable(ctx,self-cast(uint)omitted.length),data(n.b));
+			if(n.op==BoundOp.conditional){
+				if(success(n.b)&&failure(n.c)){
+					auto value=nodes[nodes[n.b].a].a,test=nodes[n.a];
+					enforce(primitiveOp(value,Op.builtin)&&arena.view(arena.at(nodes[value].data)).value==Builtin.subN&&
+						primitiveOp(n.a,Op.builtin)&&arena.view(arena.at(test.data)).value==Builtin.leN&&
+						test.a==nodes[value].b&&test.b==nodes[value].a,"the failure test must match the domain of the subtraction");
+					return project(n.b,ctx,self,omitted);
+				}
+				return conditional(data(n.a),project(n.b,ctx,self,omitted),project(n.c,ctx,self,omitted));
+			}
+			enforce(n.op==BoundOp.distributionBind&&nodes[n.b].op==BoundOp.lambda,"not a checked bind");
+			auto check=nodes[nodes[n.b].a];
+			enforce(check.op==BoundOp.conditional&&failure(check.b)&&primitiveOp(check.a,Op.not_)&&
+				primitiveOp(nodes[check.a].a,Op.nonzero),"not a checked marker test");
+			auto mass=nodes[nodes[nodes[check.a].a].a],take=nodes[check.c];
+			enforce(mass.op==BoundOp.distributionMass&&variableAt(mass.a,0)&&take.op==BoundOp.distributionBind&&
+				take.a==mass.a&&nodes[take.b].op==BoundOp.lambda,"not a projection of this marker");
+			auto first=project(n.a,ctx,self,omitted),arg=pool.view(type(first)).fields[0];
+			uint[] hidden=[1]; foreach(i;omitted) hidden~=i+2;
+			auto body=project(nodes[take.b].a,push(ctx,arg),self+2,hidden);
+			return distribution(ctx,BoundOp.distributionBind,[first,lambda(body)]);
+		}
+		try return lambda(lambda(project(node(fn).a,inner,1,[])));
+		catch(Exception) return BoundTerm.init;
 	}
 	private bool diracShaped(uint id,uint index,uint depth_=0){
 		if(depth_>=256) return false;
@@ -25195,7 +25256,11 @@ final class Bindings{
 			try{
 				auto n=node(t); if(n.op!=BoundOp.apply||nodes[n.a].op!=BoundOp.distributionKernel) return Result(uint.max,uint.max);
 				auto source=at(nodes[n.a].a); BoundTerm rows; uint reduced;
-				if(!pointMassRows(source,rows,reduced,false)) return Result(uint.max,uint.max);
+				auto plain=pointMassRows(source,rows,reduced,false);
+				if(!plain){
+					source=pureKernel(source);
+					if(source==BoundTerm.init||!pointMassRows(source,rows,reduced,false)) return Result(uint.max,uint.max);
+				}
 				auto call=apply(inheritHint(source,functionFixed(rows,false)),at(n.b)),yes=scalar(context(t),arena.boolean(true));
 				// The value of the recursion on values there, solved apart first,
 				// and then its definedness: a recursion on values that is not
@@ -25208,7 +25273,9 @@ final class Bindings{
 				auto definedness=emit(BindingRule.trans,defined(call).id,yes.id,emit(BindingRule.congr,defined(call).id,query.id,solved.proof),checked.proof);
 				pointMassRows(source,rows,reduced);
 				auto target=distribution(context(t),BoundOp.distributionDirac,[call]);
-				return Result(target.id,emit(BindingRule.kernelDiracAt,t.id,target.id,reduced,definedness));
+				if(plain) return Result(target.id,emit(BindingRule.kernelDiracAt,t.id,target.id,reduced,definedness));
+				target=distribution(context(t),BoundOp.distributionDirac,[target]);
+				return Result(target.id,emit(BindingRule.kernelCheckedAt,t.id,target.id,reduced,definedness,source.id));
 			}catch(Exception) return Result(uint.max,uint.max);
 		}
 		// Specialize a point-valued kernel before solving for all inputs.
@@ -25220,14 +25287,17 @@ final class Bindings{
 			auto row=nodes[node(source).a].a;
 			if(diracShaped(row,1)) return pointMassKernelAt(t,depth);
 			// Avoid speculative normalization of probabilistic kernels.
+			uint budget=512;
 			bool candidate(uint id,uint level){
-				if(level>=64) return false;
+				if(level>=64||!budget) return false;
+				--budget;
 				auto q=nodes[id];
 				switch(q.op){
 					case BoundOp.distributionDirac:return true;
 					case BoundOp.apply:
 						if(nodes[q.a].op==BoundOp.variable) return true;
 						return nodes[q.a].op==BoundOp.lambda&&candidate(nodes[q.a].a,level+1);
+					case BoundOp.variable: return true;
 					case BoundOp.distributionBind:
 						return nodes[q.b].op==BoundOp.lambda&&candidate(q.a,level+1)&&candidate(nodes[q.b].a,level+1);
 					case BoundOp.conditional:return candidate(q.b,level+1)&&candidate(q.c,level+1);
@@ -25237,8 +25307,8 @@ final class Bindings{
 			}
 			if(!candidate(row,0)) return miss;
 			auto id=tryForward(source);
-			if(id==uint.max||nodes[id].op!=BoundOp.lambda||nodes[nodes[id].a].op!=BoundOp.lambda||
-				!diracShaped(nodes[nodes[id].a].a,1)) return miss;
+			if(id==source.id) return pointMassKernelAt(t,depth);
+			if(id==uint.max||nodes[id].op!=BoundOp.lambda||nodes[nodes[id].a].op!=BoundOp.lambda) return miss;
 			auto next=rebuild(kernel,context(t),[at(id)]),call=apply(next,at(n.b));
 			auto mass=pointMassKernelAt(call,depth);
 			if(mass.output==uint.max) return miss;
@@ -34828,6 +34898,7 @@ final class Bindings{
 		uint[uint] localKernels;
 		foreach(p;result.proofs){
 			stack~=p.from; stack~=p.to;
+			if(p.rule==BindingRule.kernelCheckedAt) stack~=p.extra;
 			if(p.rule==BindingRule.distributionSampledClass){
 				auto fn=at(nodes[nodes[p.from].a].a),checks=result.classifiedChecks[p.extra]; ClassifiedRetry row;
 				enforce(branchingCalls(fn,row,checks.reversed));
@@ -40386,6 +40457,44 @@ final class Bindings{
 						"(Recursion.fixed_dirac (fun f => "~name(fn)~".eval ξ (Binding.Env.cons (a := "~leanType(fnType)~") (some f) ρ)) (fun k x => "~
 						name(value)~".eval ξ (Binding.Env.cons (a := "~leanType(fv.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(valueType)~") (some k) ρ))) "~
 						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)))";
+					break;
+				}
+				case BindingRule.kernelCheckedAt:{
+					auto source=nodes[n.a].a,fn=nodes[source].a,u=nodes[p.extra].a;
+					auto scalarType=types[nodes[u].type],fv=pool.view(scalarType);
+					auto value=nodes[nodes[nodes[nodes[nodes[p.to].a].a].a].a].a;
+					auto valueType=pool.function_(fv.fields[0],pool.view(fv.fields[1]).fields[0]);
+					string pushValue(uint binder,string arg,string env){
+						auto ty=pool.view(types[nodes[binder].type]).fields[0];
+						return "(Binding.Env.cons (a := "~leanType(ty)~") (some "~arg~") "~env~")";
+					}
+					string eval(uint id,string env){ return " ("~name(id)~".eval ξ "~env~")"; }
+					string walk(uint a,uint b,string ua,string cb,uint depth){
+						auto q=nodes[a],m=nodes[b];
+						enum ns="(Recursion.PureSim.";
+						if(q.op==BoundOp.apply) return ns~"call k next h"~eval(q.b,ua)~")";
+						if(q.op==BoundOp.distributionDirac){
+							if(m.op!=BoundOp.conditional) return ns~"point"~eval(q.a,ua)~")";
+							return ns~"sub"~eval(nodes[q.a].a,ua)~eval(nodes[q.a].b,ua)~")";
+						}
+						if(q.op==BoundOp.conditional)
+							return ns~"branch"~eval(q.a,ua)~eval(q.b,ua)~eval(q.c,ua)~eval(m.b,cb)~eval(m.c,cb)~" "~
+								walk(q.b,m.b,ua,cb,depth)~" "~walk(q.c,m.c,ua,cb,depth)~")";
+						auto take=nodes[nodes[nodes[m.b].a].c],x="v"~to!string(depth);
+						auto us=pushValue(q.b,x,ua),cs=pushValue(take.b,x,pushValue(m.b,"(.dirac "~x~")",cb));
+						// The marker itself is unavailable inside a projected continuation.
+						// Instantiate its unused slot only in the proof of the live branch.
+						auto f=nodes[q.b].a,g=nodes[take.b].a;
+						return ns~"bind"~eval(q.a,ua)~eval(m.a,cb)~" (fun "~x~" =>"~eval(f,us)~") (fun "~x~" =>"~eval(g,cs)~") "~
+							walk(q.a,m.a,ua,cb,depth)~" (fun "~x~" => "~walk(f,g,us,cs,depth+1)~"))";
+					}
+					auto uv=pushValue(u,"x",pushValue(p.extra,"(fun i => Distribution.diracValue (k i))","ρ"));
+					auto cv=pushValue(fn,"x",pushValue(source,"next","ρ"));
+					proof=".ofEq (fun ξ ρ => Recursion.function_checked_at (fun f =>"~eval(fn,pushValue(source,"f","ρ"))~") "~
+						"(fun f =>"~eval(u,pushValue(p.extra,"f","ρ"))~") (fun k x => "~name(value)~".eval ξ (Binding.Env.cons (a := "~
+						leanType(fv.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(valueType)~") (some k) ρ))) "~
+						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ) (fun k next h x => "~walk(nodes[u].a,nodes[fn].a,uv,cv,0)~")"~
+						eval(n.b,"ρ")~" (Binding.Reduction.sound "~proofName(p.right)~" ξ ρ))";
 					break;
 				}
 				case BindingRule.kernelDiracAt:{
