@@ -268,4 +268,19 @@ unittest {
     assert(!sum(uniform,"exp(-(t-x)^2/4)/sqrt(4*π)").tactic.length);
     assert(!sum(normal,"[-1≤t∧t≤2]*(1/2:ℝ)").tactic.length);
     assert(!sum("exp(-(t-1)^2/4)/sqrt(2*π)",uniform).tactic.length);
+
+    // Conditional Gaussian means may refer to several earlier draws, but
+    // neither nonlinear phases nor arbitrary rescalings are probability laws
+    // covered by this proof.
+    MixedReport smooth(string mean, string normalizer = "sqrt(4*π)") {
+        FunctionSyntax syntax;
+        auto draw = "weightD(λ(t:ℝ)." ~ uniform ~ ",lebesgueD())";
+        auto kernel = "weightD(λ(t:ℝ).exp(-(t-(" ~ mean ~ "))^2/4)/" ~ normalizer ~ ",lebesgueD())";
+        auto input = "bindD(" ~ draw ~ ",λ(x:ℝ).bindD(" ~ draw ~ ",λ(y:ℝ)." ~ kernel ~ "))";
+        return smoothReport(a,syntax.run(a,input));
+    }
+    auto shifted = smooth("3*x-2*y+1");
+    assert(shifted.tactic.length && shifted.law.mass == "1");
+    assert(!smooth("x*y").tactic.length);
+    assert(!smooth("x+y", "sqrt(2*π)").tactic.length);
 }
