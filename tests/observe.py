@@ -387,6 +387,30 @@ with tempfile.TemporaryDirectory() as directory:
         assert "#qsym_check_axioms reported" in proof.read_text(encoding="utf-8")
     observe(recurrence(1, 1, 1) + "(0 sub 1)", error="terminal observation")
 
+    # A checked subtraction can project to a partial scalar operation only
+    # when the rejection guard is its domain. Keep a stricter guard live.
+    def checked_bind(term, name, body):
+        return (f"bindD({term},λ(m:Distribution(ℕ)).if massD(m)=0 "
+                f"then δ(zeroD(ℕ)) else bindD(m,λ({name}:ℕ).{body}))")
+
+    def checked_call(offset, lower):
+        step = f"(if {lower}≤n then δ(δ(n sub {offset})) else δ(zeroD(ℕ)))"
+        return checked_bind(step, "i", "f(i)")
+
+    def checked_recurrence(end, lower):
+        right = checked_bind(checked_call(2, lower), "b", "δ(δ(a+b))")
+        body = checked_bind(checked_call(1, 1), "a", right)
+        return ("(μ₀(f:ℕ→Distribution(Distribution(ℕ))).λ(n:ℕ)."
+                f"if n≤1 then δ(δ(n)) else {body})({end})")
+
+    prev, cur = 0, 1
+    for _ in range(160):
+        prev, cur = cur, prev + cur
+    assert observe("--markers", "--lean", proof, checked_recurrence(160, 2)) == f"δ({prev})[x]"
+    assert "Recursion.function_checked_at" in proof.read_text(encoding="utf-8")
+    assert observe("--markers", "--error", checked_recurrence(3, 3)) == "1"
+    assert observe("--markers", checked_recurrence(0, 3)) == "δ(0)[x]"
+
     exp_tail = "bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:ℝ).δ(1<x))"
     assert observe("--lean", proof, exp_tail) == "(-exp(-1)+1)·δ(false)[x]+(exp(-1))·δ(true)[x]"
     assert "Distribution.bool_pairing" in proof.read_text(encoding="utf-8")
