@@ -137,7 +137,7 @@ macro "qsym_window_source" : tactic => `(tactic| (
   norm_num [Value.not, GeometricGrid.and_some, GeometricGrid.or_some, Binding.conditionalValue,
     zeroValue, diracValue]
   all_goals try simp only [GeometricGrid.decision]
-  all_goals split_ifs <;> first | omega | rfl | (simp [scaleValue] <;> congr 3 <;> ring1)
+  all_goals split_ifs <;> first | omega | rfl | (simp [scaleValue] <;> ring1)
 ))
 
 macro "qsym_window " p:term:arg q:term:arg lo:term:arg n:term:arg
@@ -147,7 +147,7 @@ macro "qsym_window " p:term:arg q:term:arg lo:term:arg n:term:arg
       (by norm_num) (by norm_num) (by norm_num) (by norm_num [affine]) (by norm_num) ?_ ?_ ?_
   | refine raw $p $q $lo $n $x $y $w (by norm_num) ?_ ?_ ?_
   · intro i
-    first | ring1 | congr 1 <;> ring1
+    simp <;> ring1
   · norm_num [weight]
     first | exact fun _ => rfl | apply series_marks
   · qsym_window_source
