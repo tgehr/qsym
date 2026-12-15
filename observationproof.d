@@ -91,6 +91,14 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  let yes ← (TrueWeight.answer γ).evalDirect ξ ρ\n" ~
             "  return " ~ scale ~ "(no •ᵐ δᵐ false +ᵐ yes •ᵐ δᵐ true)\n";
     }
+    auto constant = report.constant;
+    if (constant !is null) {
+        code ~= endpointFor("InputLaw",constant.source) ~ endpointFor("Atom",result.bindings.at(law.coordinates[0].value));
+        if (constant.scale != BoundTerm.init) code ~= endpointFor("UnitScale",constant.scale);
+        auto output = "(Distribution.diracValue " ~ value ~ ")";
+        if (unnormalized) output = "Distribution.scaleValue (some (" ~ law.mass ~ ")) " ~ output;
+        code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~ output ~ "\n";
+    }
     if(law.literal.length)
         code~="\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
             " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
@@ -140,6 +148,26 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             }
         }
     }
+    string constantProof;
+    if (constant !is null) {
+        auto massProof = replay("SourceMass",constant.evidence);
+        auto defined = replay("PointMass",constant.defined);
+        auto inputExpr = "((InputLaw.answer γ).evalDirect ξ ρ)";
+        auto scaledPoint = constant.scale != BoundTerm.init;
+        auto original = scaledPoint ? "(Distribution.scaleValue ((UnitScale.answer γ).evalDirect ξ ρ) " ~ value ~ ")" : value;
+        constantProof = "  rw [sourceSound γ ξ ρ]\n" ~
+            "  have hm : Distribution.massValue " ~ inputExpr ~ " = some (" ~ law.mass ~ ") := by\n" ~
+            "    unfold InputLaw.answer\n    qsym_stat " ~ massProof ~ "\n";
+        if (scaledPoint)
+            constantProof ~= "  have hw : (UnitScale.answer γ).evalDirect ξ ρ = some (1 : ℝ) := by\n" ~
+                "    unfold UnitScale.answer\n    qsym_collect_casts <;> norm_num\n";
+        constantProof ~= "  have hx : Distribution.massValue (Distribution.diracValue " ~ original ~ ") = some 1 := by\n" ~
+            "    unfold Atom.answer" ~ (scaledPoint ? " UnitScale.answer" : "") ~ "\n    qsym_stat " ~ defined ~ "\n" ~
+            "  exact (Distribution.constantPoint (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
+            "(Distribution.lawView id) hm (by norm_num) hx " ~
+            (scaledPoint ? "(Distribution.view_unit_scale _ hw)" : "rfl") ~ ")" ~ (unnormalized ? ".2" : ".1") ~ "\n";
+    }
+
     string guardProof;
     if (guard !is null) {
         auto hp = replay("DefinedTest",guard.domain);
@@ -159,6 +187,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
           "#qsym_check_axioms sourceSound\n";
+    if (constant !is null) {
+        auto relation = unnormalized ? "ViewEq" : "ViewNormalized";
+        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " (Distribution.lawView id) " ~
+            input.run ~ " (displayed γ ξ ρ) := by\n" ~ constantProof ~ "#qsym_check_axioms reported\n";
+    }
     if (guard !is null) {
         auto shown = "(displayed γ ξ ρ)";
         auto lawClaim = unnormalized ? "TotalEq " ~ input.run ~ " " ~ shown :

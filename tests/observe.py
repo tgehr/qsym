@@ -283,6 +283,15 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--markers", "--nonormalize", closure) == "δ(λ(t:ℝ). δ(t))[x]"
     assert observe("--markers", "--error", "δ(zeroD(Empty))") == "1"
     assert observe("--markers", "--lean", proof, "δ(zeroD(Empty))") == "0"
+    # Even a draw whose value is ignored contributes its mass. The law
+    # being returned keeps its own carrier and normalization.
+    source = "weightD(λ(u:ℝ).[0≤u∧u≤3],lebesgueD())"
+    inner = "weightD(λ(v:ℝ).[1≤v∧v≤2],lebesgueD())"
+    constant_law = f"bindD({source},λ(x:ℝ).δ({inner}))"
+    value = "δ(Λ(v:ℝ). [1≤v∧v≤2]·λ[v])[x]"
+    assert observe("--lean", proof, constant_law) == value
+    assert observe("--nonormalize", "--lean", proof, constant_law) == "3·" + value
+    observe(f"bindD({source},λ(x:ℝ).δ(δ(x)))", error="terminal observation")
     observe("--markers", "δ(3)", error="markers")
     observe("--error", "δ(δ(3))", error="markers")
     observe("--markers", "--error", "--expectation", "δ(δ(3))", error="expectation")

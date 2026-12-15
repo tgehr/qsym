@@ -1,6 +1,6 @@
 module qsym.report;
 
-import qsym.binding : BindingResult, BoundOp;
+import qsym.binding : BindingResult, BoundOp, BoundTerm;
 import qsym.collected : Collected, collected, checkedCollected;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena;
@@ -15,6 +15,12 @@ struct GuardedPoint {
     BoundTerm test, atom;
     bool live;
     BindingResult domain, mass;
+}
+
+struct ConstantValue {
+    import qsym.binding : BoundTerm;
+    BoundTerm source, scale;
+    BindingResult evidence, defined;
 }
 
 /// A terminal observation is deliberately separate from an exact reduction.
@@ -34,11 +40,12 @@ struct Report {
     BindingResult* probe; // reduction under an arbitrary strict test
 
     GuardedPoint* guarded;
+    ConstantValue* constant;
     BoundTerm taggedPayload; // restore a pointwise success map in the proof
     bool symbolicLaw; // the terminal literal refers to scalar parameters of ξ
     string leanMean; // a first moment referring to those same parameters
 
-    bool available() const { return law.literal.length || readings !is null || guarded !is null; }
+    bool available() const { return law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
     // Preserve parameter names containing "true" or "false".
@@ -117,6 +124,10 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     if (!mean && !markers && syntax !is null) {
         auto point = guardedPoint(a,*syntax,result,normalize);
         if (point.available) return point;
+        if (!errorOnly) {
+            auto constant = constantValue(a,*syntax,result,normalize);
+            if (constant.available) return constant;
+        }
     }
     if (!(mean || errorOnly)) {
         // A point with a symbolic payload cannot be printed as a closed
@@ -442,17 +453,75 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     return probeReport(a,result,false);
 }
 
+private bool constantRow(FunctionResult result, out BoundTerm source, out BoundTerm row) {
+    auto b = result.bindings;
+    if (b is null || result.scalarOnly || result.lowered || result.exhausted) return false;
+    auto n = b.node(result.reduction.output);
+    if (n.op != BoundOp.distributionBind) return false;
+    auto fn = b.node(b.at(n.b));
+    if (fn.op != BoundOp.lambda || b.depends(b.at(fn.a),0)) return false;
+    source = b.at(n.a);
+    auto ty = b.typePool.view(b.type(source)).fields[0];
+    row = b.substitute(b.at(fn.a),b.empty(),[b.bottom(b.empty(),ty)]);
+    return true;
+}
+
+// A first-class law is a single point even if it has no finite support.
+// Check the discarded source and the returned point independently.
+private Report constantValue(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize) {
+    import qsym.binding : BoundTerm;
+    import qsym.collected : PointDisplay, outcomeType;
+    import qsym.statistics : statistics;
+    import qsym.types : TypeId, TypeKind;
+    import qsym.ir : Number;
+    auto ty = outcomeType(result,false), b = result.bindings;
+    if (ty == TypeId.init || b.typePool.view(ty).kind != TypeKind.distribution) return Report.init;
+    BoundTerm source, row, scale;
+    if (!constantRow(result,source,row)) return Report.init;
+    auto n = b.node(row);
+    if (n.op != BoundOp.distributionDirac) return Report.init;
+    auto sourceView = result, rowView = result;
+    sourceView.reduction.output = source;
+    rowView.reduction.output = row;
+    auto mass = statistics(a,sourceView,false,false);
+    if (mass is null || mass.evidence.zero) return Report.init;
+    auto defined = statistics(a,rowView,false,false);
+    if (defined is null || !defined.evidence.one) return Report.init;
+    auto point = b.at(n.a), d = b.node(point);
+    if (d.op == BoundOp.distributionScale) {
+        auto w = b.node(b.at(d.a));
+        Number q;
+        if (w.op == BoundOp.scalar && b.literalNumber(a.at(w.data),q) && q.re.one) {
+            scale = b.at(d.a);
+            point = b.at(d.b);
+        }
+    }
+    rowView.reduction.output = point;
+    rowView.outputAxis = null;
+    auto value = syntax.format(a,rowView);
+    auto m = mass.evidence.toString;
+    auto factor = normalize || mass.evidence.one ? "" : m ~ "·";
+    import qsym.functional : unaryCall;
+    auto shown = factor ~ unaryCall("δ",value);
+    auto law = Collected(shown,null,null,m,null,null,"0",m);
+    law.values = ["(" ~ value ~ ")"];
+    law.atoms = [shown];
+    law.factors = [factor];
+    law.coordinates = [PointDisplay(factor,point.id)];
+    auto report = Report(law,normalize ? "ViewNormalized" : "ViewEq");
+    report.constant = new ConstantValue(source,scale,mass.total,defined.total);
+    return report;
+}
+
 /// Bind a finite program which ignores the sampled value. The discarded
 /// program need not be a probability measure. Replay its mass computation
 /// and change only the terminal observation, preserving intensional laws.
 private Report constantReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     import qsym.statistics : statistics;
-    auto b=result.bindings, ctx=b.empty(), n=b.node(result.reduction.output);
-    if (n.op!=BoundOp.distributionBind) return Report.init;
-    auto fn=b.node(b.at(n.b));
-    if (fn.op!=BoundOp.lambda || b.depends(b.at(fn.a),0)) return Report.init;
-    auto source=b.at(n.a), ty=b.typePool.view(b.type(source)).fields[0];
-    auto row=b.substitute(b.at(fn.a),ctx,[b.bottom(ctx,ty)]);
+    import qsym.binding : BoundTerm;
+    BoundTerm source, row;
+    if (!constantRow(result,source,row)) return Report.init;
+    auto b=result.bindings, ctx=b.empty();
     auto input=result;
     input.reduction.output=source;
     auto stats=statistics(a,input,false,false);

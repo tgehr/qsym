@@ -1,3 +1,4 @@
+import QSym.Nested
 import QSym.DistributionBindObservation
 import QSym.DistributionTestScale
 import QSym.SummationFactor
@@ -149,5 +150,39 @@ macro "qsym_constant " m:term:arg red:term:arg : tactic => `(tactic| (
     qsym_collect_casts
     exact ⟨_, rfl⟩
 ))
+
+
+/-- Constant first-class results can be reported whenever the source has
+known positive mass and the point is defined. The observer may replace its
+value by any other one with the same view. No independence of the source's
+own weights, or totality of a higher-order continuation, is assumed. -/
+theorem constantPoint {α β γ : Type} {d : Option (D α)} {x y : Option β} {m : ℝ}
+    (key : β → γ) (hm : massValue d = some m) (pos : 0 < m)
+    (hx : massValue (diracValue x) = some 1) (h : x.map key = y.map key) :
+    ViewNormalized key (bindValue d (some fun _ => diracValue x)) (diracValue y) ∧
+    ViewEq key (bindValue d (some fun _ => diracValue x)) (scaleValue (some m) (diracValue y)) := by
+  cases x with
+  | none => contradiction
+  | some x =>
+    cases y with
+    | none => contradiction
+    | some y =>
+      have hxy : key x = key y := Option.some.inj h
+      have eq := const_bind_eq d (diracValue (some x)) m hm (fun f => ⟨f x, rfl⟩)
+      have same : ViewEq key (bindValue d (some fun _ => diracValue (some x)))
+          (scaleValue (some m) (diracValue (some y))) := by
+        intro f
+        refine (eq (fun t => f (key t))).trans ?_
+        change some (m * f (key x)) = some (m * f (key y))
+        rw [hxy]
+      refine ⟨⟨m, pos, ?_, ?_⟩, same⟩
+      · rw [eq.mass, mass_scaleValue, hx, Value.mul_one_right]
+      · intro f
+        have scale (a : Option (D β)) :
+            ((scaleValue (some m⁻¹) a).bind fun e => lawView key e f) =
+            Value.mul (some m⁻¹) (a.bind fun e => lawView key e f) := by cases a <;> rfl
+        rw [scale, same f]
+        change some (m⁻¹ * (m * f (key y))) = some (f (key y))
+        rw [← mul_assoc, inv_mul_cancel₀ pos.ne', one_mul]
 
 end QSym.Distribution
