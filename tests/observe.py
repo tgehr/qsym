@@ -263,6 +263,9 @@ with tempfile.TemporaryDirectory() as directory:
 
     # Markers are opt-in. An ordinary nested distribution is returned intact.
     assert observe("δ(δ(3))") == "δ(δ(3))[x]"
+    assert observe("δ(0)") == "δ(0)[x]"
+    assert observe("--lean", proof, "δ(zeroD(ℕ))") == "δ(Λ(x:ℕ). 0)[x]"
+    assert observe("--markers", "δ(zeroD(ℕ))") == "0"
     assert observe("--markers", "δ(δ(3))") == "δ(3)[x]"
     # Nested laws are terminal values, including subprobability measures.
     # --markers decodes exactly one layer, even for deeper Dirac towers.

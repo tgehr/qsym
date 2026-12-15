@@ -185,6 +185,10 @@ package NestedObservation observeNested(Arena a, FunctionResult result, bool mar
         if (!outer && tagged && !failure.zero)
             return marked.render(carrier(depth+1),total,Rational(0),false);
         auto law = values.render(carrier(depth),total,failure,outer && normalize);
+        // A point at the zero measure is different from a point at the
+        // number zero. Keep the carrier visible when printing a value.
+        if (!outer && law.display == "0")
+            law.display = "Λ(x:" ~ types.typeName(atomType) ~ "). 0";
         if (!layers && symbolic)
             leanMean = moment.finish(law,normalize ? total - failure : Rational(1));
         if (!outer && tagged && law.literal.length)
@@ -215,9 +219,9 @@ unittest {
     assert(copies.literal == "some (δᵐ (δᵐ (1)))");
     auto sub = nested("scaleD(1/5,δ(scaleD(1/3,δ(true))))");
     assert(sub.display == "δ(1/3·δ(true))" && sub.mass == "1/5");
-    assert(nested("δ(zeroD(ℕ))").display == "δ(0)");
+    assert(nested("δ(zeroD(ℕ))").display == "δ(Λ(x:ℕ). 0)");
     assert(nested("δ(δ(()))").display == "δ(δ())");
-    assert(nested("δ(zeroD(Empty))").display == "δ(0)");
+    assert(nested("δ(zeroD(Empty))").display == "δ(Λ(x:Empty). 0)");
     assert(!nested("δ(1)").literal.length);
     assert(!nested("δ(lebesgueD())").literal.length);
     assert(nested("addD(δ(δ(1)),δ(δ(2)))").display == "1/2·δ(δ(1))+1/2·δ(δ(2))");
