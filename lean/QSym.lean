@@ -258,6 +258,7 @@ import QSym.DistributionBinaryWeighted
 import QSym.ZeroDensity
 import QSym.FactorialLaw
 import QSym.GeometricGrid
+import QSym.GeometricWindow
 import QSym.CountingConvolution
 import QSym.LinearObservation
 import QSym.Statistics

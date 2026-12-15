@@ -147,7 +147,7 @@ theorem project {d : Option (D (D α))} {f : α → Option ℝ} :
   | none => rfl
   | some d => exact integrate_bind d some f
 
-macro "qsym_grid_compute " p:term:arg q:term:arg r:term:arg s:term:arg g:term:arg : tactic =>
+macro "qsym_grid_syntax" : tactic =>
   `(tactic| (
     simp only [Binding.Expr.evalDirect_eq, Readable.sumNatD,
       Readable.lam, Readable.useVar, Readable.δ, Readable.scaleD, Readable.scaleRatD,
@@ -161,6 +161,11 @@ macro "qsym_grid_compute " p:term:arg q:term:arg r:term:arg s:term:arg g:term:ar
       Functions.ltZ, Functions.leZ, Function2.apply, Function1.apply, if_true,
       Option.some_bind, Option.bind_some, Rat.cast_div, Rat.cast_ofNat, Rat.cast_one,
       Value.mul, Option.map, Bind.bind, Pure.pure]
+  ))
+
+macro "qsym_grid_compute " p:term:arg q:term:arg r:term:arg s:term:arg g:term:arg : tactic =>
+  `(tactic| (
+    qsym_grid_syntax
     refine Eq.trans (compute $p $q $r $s $g
       (by norm_num) (by norm_num) (by norm_num) (by norm_num) ?_) ?_
     · repeat' apply cons_check

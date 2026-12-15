@@ -314,6 +314,14 @@ private Report nestedReport(Arena a, FunctionResult result, bool markers, bool n
     return report;
 }
 
+private Report window(Arena a, FunctionResult result, bool markers, bool normalize, string axis) {
+    import qsym.geometricwindow : geometricWindow;
+    auto interval = geometricWindow(a,result,markers,normalize,axis);
+    if (!interval.tactic.length) return Report.init;
+    return Report(interval.law,normalize ? "Normalized" : "TotalEq",
+                  interval.tactic,interval.meanTactic,true);
+}
+
 private Report counting(Arena a, FunctionResult result, bool markers, string axis) {
     import qsym.countingreport : countingReport;
     auto counts = countingReport(a,result,markers,axis);
@@ -334,6 +342,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
+    auto band = window(a,result,markers,true,axis);
+    if (band.available) return band;
     auto counts = counting(a,result,markers,axis);
     if (counts.available) return counts;
     import qsym.geometricgrid : geometricGrid;
@@ -497,6 +507,8 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
     if (!law.literal.length) {
+        auto band = window(a,result,markers,false,axis);
+        if (band.available) return band;
         auto counts = counting(a,result,markers,axis);
         if (counts.available) return counts;
         import qsym.geometricgrid : geometricGrid;
