@@ -67,6 +67,7 @@ private Case[] cases(){
 		Case("MatrixPowerComplexPeriod","get(get((((0,ⅈ),(ⅈ,0)):ℂ^(2×2))^1000001,0),1)","ⅈ"),
 		Case("MatrixPowerIdentityMillion","get(get((((1,0),(0,1)):ℕ^(2×2))^1000000,0),1)","0"),
 		Case("MatrixPowerThree","get(get((((1,1,0),(0,1,1),(0,0,1)):ℕ^(3×3))^100,0),2)","4950"),
+		Case("MatrixPowerBinomial","get(get((((1,1,0,0,0),(0,1,1,0,0),(0,0,1,1,0),(0,0,0,1,1),(0,0,0,0,1)):ℕ^(5×5))^100,0),4)","3921225"),
 		Case("FibonacciTen","get(((1,1),(1,0))^10@(1,0),1)","55"),
 		Case("EmptyInnerDimension","((((),()):ℝ^(2×0)))@(():ℝ^0)","((0:ℝ),(0:ℝ))"),
 		Case("SymbolicMatVec","A@x","(A@x)","n:ℕ,m:ℕ,x:ℝ^n,A:ℝ^(m×n)"),

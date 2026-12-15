@@ -808,10 +808,14 @@ final class Bindings{
 		}
 		return (n.op==BoundOp.pair||n.op==BoundOp.vectorCons)&&literalData(at(n.a))&&literalData(at(n.b));
 	}
-	// Keep expansion of literal matrices within the scalar coefficient budget.
+	// Bound the number of entries in each literal and the number of
+	// scalar products in a power. A small exponent can afford a larger
+	// companion matrix, e.g. for a higher-order linear recurrence.
+	private enum matrixCellLimit=128;
+	private enum matrixWorkLimit=8192;
 	private bool matrixNumbers(BoundTerm matrix,out Number[] cells){
 		auto m=pool.view(type(matrix)),n=pool.view(m.fields[0]);
-		if(!m.dimension.constant||!n.dimension.constant||!m.length||m.length>4||!n.length||n.length>4) return false;
+		if(!m.dimension.constant||!n.dimension.constant||!m.length||!n.length||m.length>matrixCellLimit/n.length) return false;
 		for(auto rows=node(matrix);rows.op==BoundOp.vectorCons;rows=nodes[rows.b]){
 			for(auto row=nodes[rows.a];row.op==BoundOp.vectorCons;row=nodes[row.b]){
 				auto cell=nodes[row.a]; Number value;
@@ -822,8 +826,10 @@ final class Bindings{
 		return cells.length==m.length*n.length;
 	}
 	private Number[] matrixProduct(Number[] a,Number[] b,size_t m,size_t k,size_t n){
+		if(m*n>matrixCellLimit) return null;
 		auto c=new Number[m*n];
 		foreach(i;0..m) foreach(j;0..n) foreach(l;0..k){
+			if(a[i*k+l].zero||b[l*n+j].zero) continue;
 			c[i*n+j]=c[i*n+j]+a[i*k+l]*b[l*n+j];
 			if(c[i*n+j].words>128) return null;
 		}
@@ -833,6 +839,12 @@ final class Bindings{
 	private bool boundedMatrixPower(BoundTerm matrix,ulong exponent){
 		Number[] base; if(!matrixNumbers(matrix,base)) return false;
 		auto size=pool.view(type(matrix)).length;
+		// One squaring per halving, and a second product for each odd
+		// exponent. The budget admits every previously supported 4×4
+		// power, even at the largest machine index.
+		ulong products;
+		for(auto k=exponent;k>1;k/=2) products+=1+(k&1);
+		if(products*size*size*size>matrixWorkLimit) return false;
 		Number[] power(ulong k){
 			if(k==1) return base;
 			auto half=power(k/2); if(!half.length) return null;
