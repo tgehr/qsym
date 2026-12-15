@@ -247,7 +247,7 @@ macro "qsym_begin_series " i:ident : tactic => `(tactic| (
 
 macro "qsym_series_rows" : tactic => `(tactic| (
   qsym_begin_series i
-  norm_num [Function1.apply, Functions.gammaR, Value.inv, Nat.add_comm 1,
+  norm_num [Function1.apply, Functions.gammaR, Value.inv, Value.add, add_comm _ (i : ℝ), Nat.add_comm 1,
     factorial_domain i, Real.Gamma_nat_eq_factorial, Nat.factorial_ne_zero,
     Value.mul, div_eq_mul_inv]
   all_goals first | ring1 | congr 1 <;> first | ring1 | congr 1 <;> ring

@@ -200,7 +200,7 @@ with tempfile.TemporaryDirectory() as directory:
     observe("sumD(λ(i:ℕ).if i<3 then δ((1/(i-1):ℝ)) else zeroD(ℝ))",
             error="terminal observation")
 
-    # Both series normalize their evidence before applying an affine map.
+    # The series normalize their evidence before applying an affine map.
     # With ratio zero only the n = 0 term survives, including in a marked law.
     for flags, series, result, mean in (
         ((), "sumD(λ(n:ℕ).scaleD(5*(2/3)^n,δ(1+2*n)))",
@@ -209,6 +209,10 @@ with tempfile.TemporaryDirectory() as directory:
          "δ(7)[x]", "7"),
         ((), "sumD(λ(n:ℕ).scaleD(3*(1/2)^n/tgamma(n+1),δ(n)))",
          "∑(i:ℕ). exp(-1/2)·(1/2)^i/i!·δ(i)[x]", "1/2"),
+        ((), "sumD(λ(n:ℕ).scaleD((1/2)^n/tgamma((1:ℝ)+(n:ℝ)),δ(n)))",
+         "∑(i:ℕ). exp(-1/2)·(1/2)^i/i!·δ(i)[x]", "1/2"),
+        ((), "sumD(λ(n:ℕ).scaleD(3*(1/2)^n*tgamma(n+3)/tgamma(1+n),δ(2+4*n)))",
+         "∑(i:ℕ). 1/8·binom(i+2,2)·(1/2)^i·δ(2+4·i)[x]", "14"),
         (("--markers",), "sumD(λ(n:ℕ).scaleD(exp(-4)*4^n/tgamma(1+n),δ(δ(3*n+5))))",
          "∑(i:ℕ). exp(-4)·4^i/i!·δ(5+3·i)[x]", "17"),
         ((), "sumD(λ(n:ℕ).scaleD(0^n/tgamma(1+n),δ(n)))", "δ(0)[x]", "0"),
