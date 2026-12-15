@@ -126,7 +126,7 @@ private Case[] cases(){
 		Case("LogFactorialRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else log(3/2)*n*f(n sub 1)","λ(n:ℕ). (-log(2)+log(3))^n·tgamma(n+1)"),
 		// A forcing whose sum no rule closes stays a sum, also where the sum
 		// exposes its summand through the complex exponential in vain.
-		Case("PrefixCosineSquare","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+cos(n)^2","λ(n:ℕ). ∑(x:ℕ). [x<n]·(cos(x+1)^2)"),
+		Case("PrefixCosineSquare","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+cos(n)^2","λ(n:ℕ). ∑(x:ℕ). [x<n]·(creal(cis(1)^(x+1))^2)"),
 		// A step that scales the previous value by a product that is known and
 		// nowhere zero, and adds a forcing whose sum stays open: the recursion
 		// of the value over the product adds the forcing over the product.
@@ -136,7 +136,7 @@ private Case[] cases(){
 		Case("LinearForcingFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 1/n+n*f(n sub 1)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)⁻¹))+1)·tgamma(n+1)"),
 		Case("LinearGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(1/2)^(x+1):ℝ)))·2^n"),
 		Case("LinearRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(x+2):ℝ)))·(n+1)⁻¹"),
-		Case("LinearExponential","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)+exp(n)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+3)⁻¹·(1/2·(x+1)+1/2)⁻¹·exp(x+1)))+2)·(1/2)·(n+1)·(n+2)·tgamma(n+1)"),
+		Case("LinearExponential","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)+exp(n)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+3)⁻¹·(1/2·(x+1)+1/2)⁻¹·e^(x+1)))+2)·(1/2)·(n+1)·(n+2)·tgamma(n+1)"),
 		Case("LinearComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else ⅈ*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((x+1)⁻¹·(-ⅈ)^(x+1)))·ⅈ^n"),
 		// In ℚ as well, where the product is a rational function times a
 		// power, without Gamma factors.
