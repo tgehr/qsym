@@ -44,10 +44,67 @@ theorem getD_ite_arg {α : Type} (p : Prop) [Decidable p] (a b : Option α) (d :
 theorem integrate_ite_arg {α : Type} (p : Prop) [Decidable p] (a b : D α) (f : α → Option ℝ) :
     integrate (if p then a else b) f = if p then integrate a f else integrate b f := by split <;> rfl
 
+open scoped Classical
+
+theorem partialIntegral_finite (points : Finset ℝ) (f : ℝ → ℝ) :
+    partialIntegral volume (fun x => some (if x ∈ points then f x else 0)) = some 0 := by
+  apply NullSupportCertificate.integrate (probes := []) (points := points.toList)
+  constructor
+  · exact fun _ _ => ⟨_, rfl⟩
+  · intro _ x away
+    have h : x ∉ points := fun hx => away x (by simpa using hx) rfl
+    simp [h]
+
+/-- No expansion of the integer range is needed. Its image is a finite
+set, even for repeated grid points. The score is total on that set. -/
+theorem partialSum_singletons (l u : ℤ) (g : ℤ → ℝ) (x : ℝ) (f : ℤ → ℝ) :
+    partialSum (fun i => if l ≤ i ∧ i ≤ u then
+      (if x = g i then some (f i) else some 0) else some 0) =
+    some (if x ∈ (Finset.Icc l u).image g then
+      ∑ i ∈ Finset.Icc l u, if x = g i then f i else 0 else 0) := by
+  let s := Finset.Icc l u
+  let k := fun i => if l ≤ i ∧ i ≤ u then
+    (if x = g i then some (f i) else some 0) else some 0
+  have off (i : ℤ) (hi : i ∉ s) : k i = some 0 := by
+    exact if_neg (show ¬ (l ≤ i ∧ i ≤ u) by simpa [s] using hi)
+  have h₀ (i : ℤ) (hi : i ∉ s) : (k i).getD 0 = 0 := by simp [off i hi]
+  have total : ∀ i, (k i).isSome := by
+    intro i
+    simp only [k]
+    split_ifs <;> rfl
+  have summable := hasSum_sum_of_ne_finset_zero h₀
+  have absolute := hasSum_sum_of_ne_finset_zero
+    (f := fun i => ‖(k i).getD 0‖) (s := s) (fun i hi => by simp [h₀ i hi])
+  change partialSum k = _
+  rw [partialSum, if_pos ⟨total, absolute.summable, summable.summable⟩, summable.tsum_eq]
+  congr 1
+  split
+  · apply Finset.sum_congr rfl
+    intro i hi
+    simp only [k, if_pos (Finset.mem_Icc.mp hi)]
+    split <;> rfl
+  · rename_i h
+    apply Finset.sum_eq_zero
+    intro i hi
+    have hx : x ≠ g i := fun e => h (Finset.mem_image.mpr ⟨i, hi, e.symm⟩)
+    simp [k, hx]
+
+theorem and_decisions (p q : Prop) [Decidable p] [Decidable q] :
+    Value.and (some (decide p)) (some (decide q)) = some (decide (p ∧ q)) := by
+  by_cases h : p <;> simp [h, Value.and]
+
+open QSym.Readable in
+theorem evalRatProduct {Γ : List Binding.Ty} (ξ : Env) (ρ : Binding.Env Γ)
+    (x y : Binding.Expr Γ (.scalar .rational)) :
+    (x * y).eval ξ ρ = Functions.mulQ.apply (x.eval ξ ρ) (y.eval ξ ρ) := rfl
+
 macro "qsym_zero_pairing" : tactic => `(tactic| (
   simp (disch := positivity) only [Expr.eval_productR, Expr.eval_sumR, Region.fold, Positive.repeat,
     Functions.pi, Functions.sqrtR, Functions.expR, Value.inv, if_pos, if_neg,
     Binding.Expr.evalDirect_eq, Readable.bindD, Readable.bindRealD,
+    Readable.sumIntD, Readable.both, Readable.binary, Readable.castQR, Readable.castZQ,
+    partialIntegral_finite, partialSum_singletons, and_decisions, evalRatProduct, mul_ite,
+    Functions.leZ, Function2.apply, Functions.mulQ, sumValue,
     Readable.integralD, Readable.integralRealD, Readable.weightD, Readable.lebesgueD,
     Readable.addD, Readable.scaleD, Readable.scaleRatD, Readable.δ, Readable.zeroD,
     Readable.choose, Readable.negated, Readable.unary, Readable.expR,

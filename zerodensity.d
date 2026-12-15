@@ -21,7 +21,7 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
     // Match the finite collector's bound on proof expansion.
     uint budget = 512;
 
-    // The only bound variables in a row are real integration parameters.
+    // Bound variables are real integration parameters or integer indices.
     // Never assume that a payload or a checked marker is defined merely
     // because it will be multiplied by zero.
     bool value(uint id) {
@@ -35,6 +35,10 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                 // No reciprocal or variable exponent may slip through a
                 // zero-weight path. Polynomials and exponentials are total.
                 auto op = a.view(a.at(n.data));
+                if (op.op == Op.builtin) {
+                    if (op.value == Builtin.castQR || op.value == Builtin.castZQ) return value(n.a);
+                    if (op.value == Builtin.mulQ) return value(n.a) && value(n.b);
+                }
                 if (op.sort != Sort.real_) return false;
                 if (op.op == Op.builtin && op.value == Builtin.expR) return value(n.a);
                 if (op.op == Op.pow) return op.value >= 0 && value(n.a);
@@ -81,18 +85,44 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
 
     // A scalar equality to zero is encoded as ¬nonzero(x + c).
     // It must constrain this integral's own variable, not an outer one.
-    bool singleton(uint id) {
+    bool singleton(uint id, uint depth = 0) {
         auto n = b.node(b.at(id));
         if (n.op != BoundOp.primitive || a.view(a.at(n.data)).op != Op.not_) return false;
         n = b.node(b.at(n.a));
         if (n.op != BoundOp.primitive || a.view(a.at(n.data)).op != Op.nonzero) return false;
         n = b.node(b.at(n.a));
         if (n.op == BoundOp.primitive && a.view(a.at(n.data)).op == Op.add) {
-            auto offset = b.node(b.at(n.b));
-            if (offset.op != BoundOp.scalar || !value(n.b)) return false;
+            if (b.depends(b.at(n.b),depth) || !value(n.b)) return false;
             n = b.node(b.at(n.a));
         }
-        return n.op == BoundOp.variable && n.data == 0;
+        return n.op == BoundOp.variable && n.data == depth;
+    }
+
+    // Restrict the index to a finite integer interval before using the
+    // nullity of its image. The index need not map injectively to points.
+    uint gridRow(uint fn) {
+        auto lambda = b.node(b.at(fn));
+        if (lambda.op != BoundOp.lambda) return uint.max;
+        auto row = b.node(b.at(lambda.a));
+        if (row.op != BoundOp.conditional || b.node(b.at(row.c)).op != BoundOp.distributionZero)
+            return uint.max;
+        auto guards = b.node(b.at(row.a));
+        if (guards.op != BoundOp.primitive || a.view(a.at(guards.data)).op != Op.and_) return uint.max;
+        bool limit(uint id, bool lower) {
+            auto cmp = b.node(b.at(id));
+            if (cmp.op != BoundOp.primitive) return false;
+            auto op = a.view(a.at(cmp.data));
+            if (op.op != Op.builtin || op.value != Builtin.leZ) return false;
+            auto index = b.node(b.at(lower ? cmp.b : cmp.a));
+            auto edge = lower ? cmp.a : cmp.b;
+            return index.op == BoundOp.variable && !index.data &&
+                b.node(b.at(edge)).op == BoundOp.scalar && value(edge);
+        }
+        if (!limit(guards.a,true) || !limit(guards.b,false)) return uint.max;
+        auto point = b.node(b.at(row.b));
+        if (point.op != BoundOp.conditional || !singleton(point.a,1) ||
+            b.node(b.at(point.c)).op != BoundOp.distributionZero) return uint.max;
+        return point.b;
     }
 
     // Check all paths, including those below a zero scale. At the root
@@ -108,7 +138,11 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                 return integrand && singleton(n.a) &&
                     b.node(b.at(n.c)).op == BoundOp.distributionZero && row(n.b,true);
             case BoundOp.distributionAdd: return row(n.a,zero) && row(n.b,zero);
-            case BoundOp.distributionScale: return weight(n.a,zero) && row(n.b,zero);
+            case BoundOp.distributionScale: return weight(n.a,zero) && row(n.b,zero,integrand);
+            case BoundOp.distributionSum:
+                if (!integrand || !b.integrateDiscrete()) return false;
+                auto body = gridRow(n.a);
+                return body != uint.max && row(body,true);
             case BoundOp.distributionDirac:
                 if (!zero) return false;
                 if (!checked) return value(n.a);
