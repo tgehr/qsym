@@ -128,7 +128,7 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         report = Report.init;
     // Identity is unbounded. A law on bounded terminal probes alone
     // is insufficient for its mean, so use the original score integral.
-    if (mean && report.relation == "BoundedEq" && !report.meanTactic.length)
+    if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq") && !report.meanTactic.length)
         report = Report.init;
     if (report.law.literal.length) return report;
     if (!mean && !markers && syntax !is null) {
@@ -581,10 +581,52 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     return smooth.available ? smooth : probeReport(a,result,false);
 }
 
+/// A singleton vector introduces no second coordinate. Lift an existing
+/// scalar density through each actual constructor in the return path.
+private Report rowReport(Arena a, FunctionResult result) {
+    import qsym.types : TypeKind;
+    auto b = result.bindings;
+    if (b is null || result.scalarOnly || result.lowered || result.exhausted)
+        return Report.init;
+    auto input = result;
+    size_t depth;
+    for (;;) {
+        auto draw = b.node(input.reduction.output);
+        if (draw.op != BoundOp.distributionBind) break;
+        auto cont = b.node(b.at(draw.b));
+        if (cont.op != BoundOp.lambda) break;
+        auto point = b.node(b.at(cont.a));
+        if (point.op != BoundOp.distributionDirac) break;
+        auto vector = b.node(b.at(point.a));
+        if (vector.op != BoundOp.vectorCons || b.node(b.at(vector.b)).op != BoundOp.vectorNil)
+            break;
+        auto field = b.node(b.at(vector.a));
+        if (field.op != BoundOp.variable || field.data) break;
+        input.reduction.output = b.at(draw.a);
+        ++depth;
+    }
+    if (!depth) return Report.init;
+    auto ty = b.typePool.view(b.type(input.reduction.output));
+    if (ty.kind != TypeKind.distribution || b.typePool.view(ty.fields[0]).kind != TypeKind.real_)
+        return Report.init;
+    auto scalar = terminalReport(a,input);
+    if (scalar.relation != "BoundedEq" || !scalar.massTactic.length || !scalar.law.density.length)
+        return Report.init;
+    auto law = Collected(scalar.law.display,"ℝ",scalar.law.literal,"1",null,null,"0","1");
+    string tactic;
+    foreach (i; 0..depth) {
+        law.leanType = "(Fin 1 → " ~ law.leanType ~ ")";
+        law.literal = "Distribution.ImageEq.image Distribution.ImageEq.singleton (" ~ law.literal ~ ")";
+        tactic ~= "apply Distribution.ImageEq.row_eval\n  ";
+    }
+    return Report(law,"ImageEq",tactic ~ "apply Distribution.ImageEq.ofReal\n  " ~ scalar.tactic,null,true,
+                  "simp only [Distribution.ImageEq.image_mass]\n  " ~ scalar.massTactic);
+}
+
 private Report smoothLaw(Arena a, FunctionResult result) {
     import qsym.mixedreport : smoothReport;
     auto smooth = smoothReport(a, result);
-    if (!smooth.tactic.length) return Report.init;
+    if (!smooth.tactic.length) return rowReport(a,result);
     return Report(smooth.law, "BoundedEq", smooth.tactic, null, true,
                   "apply Distribution.Smooth.conserved");
 }

@@ -92,6 +92,7 @@ import QSym.GeometricLaw
 import QSym.GaussianConvolution
 import QSym.MixedConvolution
 import QSym.SmoothConvolution
+import QSym.BoundedImage
 import QSym.UniformSpline
 import QSym.MarkedSpline
 import QSym.UniformLaw
