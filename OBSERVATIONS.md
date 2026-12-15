@@ -108,6 +108,13 @@ The finite observer can also handle free scalar parameters supplied by
 a frontend. Conditional means use the mass of the successful paths as
 the denominator. Raw moments keep the original weights.
 
+When the remaining integral tests only fixed outcomes, a second
+reduction treats the score at each outcome as a real parameter. For
+example, integrating `x²·f(3) + (1−x²)·f(2)` from zero to one gives
+`f(3)/3 + 2·f(2)/3`. Lean checks that substituting the values of every
+total score recovers the original integral. This argument requires closed
+outcomes. An application such as `f(x)` stays inside the integral.
+
 ## Other observations
 
 For a finite terminal observation, qsym can apply an arbitrary score to

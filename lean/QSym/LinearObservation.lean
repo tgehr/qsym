@@ -33,6 +33,24 @@ macro "qsym_probe_casts " h:ident value:ident : tactic => `(tactic| (
       if_true, Option.bind_some, Option.some_bind]
 ))
 
+-- Instantiate the real parameters of an integral at the values of a
+-- total score. Only unfold the two residual expressions, leaving all
+-- proofs about the original source and all integration steps opaque.
+macro "qsym_score_values " probe:ident body:ident : tactic => `(tactic| (
+    simp only [$probe:ident, $body:ident, evalProbeAdd, evalProbeMul,
+      Readable.massD, Readable.weightD, Readable.lebesgueD, Readable.maskR, Readable.maskN,
+      Readable.lam, Readable.app, Readable.useVar, Readable.δ, Readable.zeroD, Readable.scalar,
+      Readable.nat, Readable.int, Readable.rat, Readable.natR, Readable.intR, Readable.fracR,
+      Readable.real, Readable.ratR, Readable.bool, Readable.unit, Readable.vector,
+      Readable.pair, Readable.consV, Readable.nilV, Readable.both, Readable.either,
+      Readable.leR, Readable.ltR, Readable.powR, Readable.castNR, Readable.castZR,
+      Readable.castNZ, Readable.castZQ, Readable.castQR, Readable.unary, Readable.binary,
+      Binding.Expr.evalDirect_eq, Binding.Expr.eval, Expr.eval, Functions.castQR,
+      Functions.castNZ, Functions.castZQ, Function1.apply, if_true, Option.bind_some, Option.some_bind,
+      Option.map_some, Distribution.diracValue, Distribution.zeroValue, Binding.Env.cons,
+      Distribution.integrate] <;> norm_num <;> rfl
+ ))
+
 def observeWith (d : Option (D α)) : Option ((α → Option ℝ) → Option ℝ) :=
   some fun g => massValue (weightValue (some g) d)
 

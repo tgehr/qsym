@@ -128,13 +128,32 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
+        if (name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     string linear;
-    if(report.probe !is null)
+    if (report.probe !is null) {
+        auto probe = report.probe;
         linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
-                 replay("Probe",*report.probe) ~ "\n  qsym_probe_casts probeProof Probe.answer\n";
+                 replay("Probe",probe.trace) ~ "\n";
+        if (probe.arguments.length) {
+            auto scoresView = result;
+            scoresView.reduction.output = probe.coefficients.input;
+            code ~= "namespace QSym.ScoreBody\n" ~ readableLean(arena,scoresView).definition ~ "end QSym.ScoreBody\n";
+            auto carrier = checked ? "Distribution.D " ~ law.leanType : law.leanType;
+            auto score = probe.flatInput ? "fun d => Distribution.integrate d (fun x => some (f x))" :
+                                           "fun x => some (f x)";
+            auto scores = "((Coefficients.answer γ).evalDirect ξ ρ)";
+            foreach (arg; probe.arguments)
+                scores = "(" ~ scores ~ ".bind (fun g => g (" ~ arg ~ ")))";
+            linear ~= "  have coefficients : (ScoreBody.answer γ).evalDirect ξ ρ = (Coefficients.answer γ).evalDirect ξ ρ := " ~
+                replay("Coefficients",probe.coefficients) ~ "\n" ~
+                "  have scoreValues (f : " ~ carrier ~ " → ℝ) :\n" ~
+                "      ((Probe.answer γ).evalDirect ξ ρ).bind (fun g => g (" ~ score ~ ")) =\n" ~
+                "      " ~ scores ~ " := by\n    rw [← coefficients]\n" ~
+                "    qsym_score_values Probe.answer ScoreBody.answer\n";
+        } else linear ~= "  qsym_probe_casts probeProof Probe.answer\n";
+    }
     auto r=report.readings;
     string evidence,surviving,moment,division,domain,other;
     string[] projections;
@@ -205,17 +224,21 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
     }
     if(law.literal.length && report.relation != "ZeroEvidence" && report.relation != "BooleanProjection") {
+        bool emptyResult = !unnormalized && law.mass=="0";
+        auto start = report.probe !is null && report.probe.flatInput
+            ? "  rw [translation γ ξ ρ]" ~ (emptyResult ? "" : "\n  unfold")
+            : "  rw [sourceSound γ ξ ρ]\n  unfold answer";
         code~="\ntheorem reported" ~ args ~ " :\n    ";
-        if(!unnormalized && law.mass=="0") {
+        if(emptyResult) {
             code~="Distribution.TotalEq " ~ input.run ~ " Distribution.zeroValue ∧\n" ~
                   "    displayed = Distribution.zeroValue ∧ errorProbability = 1 := by\n" ~
-                  "  refine ⟨?_, rfl, rfl⟩\n  rw [sourceSound γ ξ ρ]\n  unfold answer\n" ~
+                  "  refine ⟨?_, rfl, rfl⟩\n" ~ start ~ "\n" ~
                   linear ~ "  " ~ report.tactic ~ "\n";
         } else {
             auto shown=report.symbolicLaw?"(displayed ξ)":"displayed";
             auto outLaw=checked?"(Distribution.withFailure " ~ shown ~ " errorProbability)":shown;
             code~="Distribution." ~ report.relation ~ " " ~ input.run ~ " " ~ outLaw ~ " := by\n" ~
-                  "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed" ~ (checked?" errorProbability":"") ~
+                  start ~ " displayed" ~ (checked?" errorProbability":"") ~
                   "\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
         }
         code~="#qsym_check_axioms reported\n";

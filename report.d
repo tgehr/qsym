@@ -7,6 +7,7 @@ import qsym.ir : Arena;
 import qsym.nested : observeNested;
 import qsym.product : productCollected;
 import qsym.statistics : Statistics;
+import qsym.scoreprobe : ObservationProbe, totalSupport;
 
 /// A symbolic test retains one atom or rejects the observation. Distinguish
 /// proving the test total from proving the atom has unit mass.
@@ -37,7 +38,7 @@ struct Report {
     import qsym.binding : BoundTerm;
     BoundTerm probedTree;
     BindingResult* complement; // certified weight of the false event
-    BindingResult* probe; // reduction under an arbitrary strict test
+    ObservationProbe* probe; // reduction under an arbitrary test
 
     GuardedPoint* guarded;
     ConstantValue* constant;
@@ -121,6 +122,10 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
+    // Mean queries on marked laws require tests of inner measures,
+    // which need not be total. Replay their scalar integrals directly.
+    if (mean && report.probe !is null && report.probe.arguments.length)
+        report = Report.init;
     if (report.law.literal.length) return report;
     if (!mean && !markers && syntax !is null) {
         auto point = guardedPoint(a,*syntax,result,normalize);
@@ -663,7 +668,7 @@ private Report constantReport(Arena a, FunctionResult result, bool markers, bool
              : "have eq := reported γ ξ ρ\n  rw [sourceSound γ ξ ρ] at eq\n  unfold answer at eq\n  " ~
                "unfold Distribution.RawIntegral\n  refine Eq.trans (eq _) ?_\n  unfold displayed\n  qsym_collect_pairing";
     auto report=Report(law,normalized?"Normalized":"TotalEq",tactic,mean);
-    report.probe=&stats.total;
+    report.probe=new ObservationProbe(stats.total);
     report.probedTree=tree;
     return report;
 }
@@ -672,7 +677,7 @@ private Report constantReport(Arena a, FunctionResult result, bool markers, bool
 /// the kernel itself. The same finite collector checks the reconstructed
 /// leaves, their carrier and signs. The trace proves the law for all tests.
 private Report probeReport(Arena a, FunctionResult result, bool markers, bool normalize = true) {
-    import qsym.finite : probeSupport, WeightedAtom;
+    import qsym.finite : probeSupport, scoreQuery, WeightedAtom;
     import qsym.collected : outcomeType;
     import qsym.types : TypeId;
     import qsym.ir : Rational;
@@ -681,9 +686,32 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     auto constant=constantReport(a,result,markers,normalize);
     if (constant.law.literal.length) return constant;
     WeightedAtom[] atoms;
-    auto proof = new BindingResult;
+    auto proof = new ObservationProbe;
     bool flatten;
-    if (!probeSupport(a,b,law,markers,atoms,proof,flatten)) return Report.init;
+    if (!probeSupport(a,b,law,markers,atoms,&proof.trace,flatten)) {
+        if (!b.integrateContinuous() || hasNegativeScale(a,result)) return Report.init;
+        if (flatten || !totalSupport(a,b,markers,proof,atoms)) {
+            // A real chart can be changed only under total tests. Probe
+            // the original distribution of measures before bind distributes
+            // over its summands. Each encountered inner measure must be
+            // empty or a closed Dirac, making its integral a real value.
+            import qsym.ir : Sort;
+            auto input = result.reduction.input;
+            if (markers || input == BoundTerm.init || b.node(input).op != BoundOp.distributionBind ||
+                b.type(law) != b.typePool.distribution(b.scalarType(Sort.real_))) return Report.init;
+            auto source = b.at(b.node(input).a), fn = b.node(b.at(b.node(input).b));
+            if (fn.op != BoundOp.lambda || b.type(source) != b.typePool.distribution(b.type(law)) ||
+                b.node(b.at(fn.a)).op != BoundOp.variable || b.node(b.at(fn.a)).data != 0)
+                return Report.init;
+            if (b.containsFixed(source.id)) return Report.init;
+            proof = new ObservationProbe;
+            proof.flatInput = true;
+            // The source has not been normalized. Give this query the
+            // ordinary mass budget instead of the short speculative one.
+            proof.trace = b.normalize(b.lambda(scoreQuery(b,source)),4096,true);
+            if (proof.trace.exhausted || !totalSupport(a,b,true,proof,atoms)) return Report.init;
+        }
+    }
     // Coalesce identical test applications before building the display
     // tree. Its size should reflect the number of points, not the number
     // of paths to each point. Retain a zero coefficient and the first
@@ -724,6 +752,17 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
         report.tactic = normalize && finite.mass!="0"
             ? "qsym_flat (" ~ finite.mass ~ ") probeProof" : "qsym_flat_raw probeProof";
         if (!normalize && finite.mean.length) report.meanTactic = "qsym_flat_integral probeProof";
+    }
+    if (proof.arguments.length) {
+        auto finish = "rw [scoreValues f]\n  unfold Coefficients.answer\n  qsym_collect_pairing";
+        auto normalized = proof.flatInput ? "normalize_flat_linear probeProof (" ~ finite.mass ~ ")"
+                                          : "normalized_of_linear (" ~ finite.mass ~ ") probeProof";
+        auto raw = proof.flatInput ? "raw_flat_linear" : "raw_of_linear";
+        report.tactic = normalize && finite.mass!="0"
+            ? "refine Distribution." ~ normalized ~ " (by norm_num) ?_ ?_\n" ~
+              "  · rw [scoreValues (fun _ => 1)]\n    unfold Coefficients.answer\n    qsym_collect_pairing\n  intro f\n  " ~ finish
+            : "refine Distribution." ~ raw ~ " probeProof ?_\n  intro f\n  " ~ finish;
+        report.meanTactic = null;
     }
     report.probe = proof;
     report.probedTree = tree;

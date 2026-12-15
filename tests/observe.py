@@ -351,6 +351,25 @@ with tempfile.TemporaryDirectory() as directory:
         observe("--markers", "--error", "--lean", proof, invalid, error="markers")
         observe("--markers", "--nonormalize", "--expectation", invalid, error="markers")
         assert proof.read_text(encoding="utf-8") == code
+    # On a continuous mixture, applications of the terminal score at
+    # fixed points are real coefficients. The off-support arm must still
+    # be accounted for, as must a marker for a failed draw.
+    mixture = (f"bindD({unit},λ(x:ℝ).if 0≤x∧x≤1 then "
+               "addD(scaleD(x^2,δ((3:ℕ))),scaleD(1-x^2,δ((2:ℕ)))) else δ((7:ℕ)))")
+    assert observe("--lean", proof, mixture) == "2/3·δ(2)[x]+1/3·δ(3)[x]"
+    assert "scoreValues" in proof.read_text(encoding="utf-8")
+    assert observe("--expectation", mixture) == "7/3"
+    marked_mix = (f"bindD({unit},λ(x:ℝ).if 0≤x∧x≤1 then "
+                  "addD(scaleD(x^2,δ(δ((3:ℝ)))),scaleD(1-x^2,δ(zeroD(ℝ)))) else δ(δ((7:ℝ))))")
+    assert observe("--lean", proof, "--markers", marked_mix) == "1/3·δ(3)[x]"
+    assert observe("--markers", "--error", marked_mix) == "2/3"
+    assert observe("--markers", "--expectation", marked_mix) == "3"
+    successful_mix = f"bindD({marked_mix},λ(d:Distribution(ℝ)).d)"
+    assert observe("--lean", proof, "--nonormalize", successful_mix) == "1/3·δ(3)[x]"
+    # A score applied to the integration variable is not a constant.
+    varying = f"bindD({unit},λ(x:ℝ).if 0≤x∧x≤1 then δ(x*x) else δ((7:ℝ)))"
+    assert observe(varying) == "([0<x∧x≤1]·(sqrt(x)⁻¹·(1/2)))·λ[x]"
+
     # The final score need only be total on reals. Its integral on
     # an arbitrary distribution in the outer carrier can be partial.
     flat = ("bindD((μ₀(k:𝔹→Distribution(Distribution(ℝ))).λ(b:𝔹)."

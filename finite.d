@@ -78,13 +78,22 @@ private uint nestedRowBudget(Arena a, Bindings b, BoundTerm series){
 	return levels<2||count<=8?4096:count<32?count*512:16384;
 }
 
+/// The scalar integral under an arbitrary partial score. Its only free
+/// variable is the test, which callers may abstract with a lambda.
+package BoundTerm scoreQuery(Bindings b,BoundTerm law){
+	auto element=b.typePool.view(b.type(law)).fields[0];
+	auto testType=b.typePool.function_(element,b.scalarType(Sort.real_));
+	auto inner=b.push(b.empty(),testType),test=b.variable(inner,0);
+	auto weighted=b.distribution(inner,BoundOp.distributionWeight,[test,b.rename(law,inner,[])]);
+	return b.distribution(inner,BoundOp.distributionMass,[weighted]);
+}
+
 // A recursive law may retain its original fixed point even when every
 // observation reduces. Give the mass solver a fresh arbitrary test h.
 // A linear combination of h applied to concrete points describes the
 // entire terminal law. Keep the presentation for all other observers.
 package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out WeightedAtom[] points,
 		scope bool delegate(uint,uint) @safe concrete, BindingResult* trace=null){
-	enum maxWords=512;
 	auto ctx=b.empty(),n=b.node(law);
 	if(!b.integrateDiscrete()||b.context(law)!=ctx) return false;
 	auto op=n.op;
@@ -114,8 +123,7 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	auto element=b.typePool.view(b.type(law)).fields[0];
 	auto testType=b.typePool.function_(element,b.scalarType(Sort.real_));
 	auto inner=b.push(ctx,testType),test=b.variable(inner,0);
-	auto weighted=b.distribution(inner,BoundOp.distributionWeight,[test,b.rename(law,inner,[])]);
-	auto query=b.distribution(inner,BoundOp.distributionMass,[weighted]);
+	auto query=scoreQuery(b,law);
 	// A finite sum can expose a different continuation at each index.
 	// Give its scalar probe the same budget as an ordinary mass query.
 	// Keep speculative probes of general mixtures and integrals small.
@@ -131,20 +139,36 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 		kernel||rows?4096:512;
 	auto result=b.normalize(trace ? b.lambda(query) : query,budget,true);
 	if(result.exhausted) return false;
+	auto output=result.output.id;
+	if(trace){
+		auto f=b.node(result.output);
+		if(f.op!=BoundOp.lambda) return false;
+		*trace=result;
+		output=f.a;
+	}
+	return linearWeights(arena,b,output,(id,w){
+		auto x=b.node(b.at(id));
+		if(x.op!=BoundOp.apply||x.a!=test.id||!concrete(x.b,0)) return false;
+		// Only a closed literal may leave the scope of the test.
+		auto value=b.substitute(b.at(x.b),ctx,[b.bottom(ctx,testType)]);
+		auto atom=b.distribution(ctx,BoundOp.distributionDirac,[value]);
+		points~=WeightedAtom(atom,w);
+		return true;
+	});
+}
+
+/// Read a linear combination of score applications, possibly represented
+/// by real variables after specializing a total terminal score.
+package bool linearWeights(Arena arena,Bindings b,uint output,
+		scope bool delegate(uint,Rational) @safe application){
+	enum maxWords=512;
 	uint fuel=4096;
 	bool visit(uint id,Rational w,uint depth){
 		if(!fuel||depth>128||w.words>maxWords) return false;
 		--fuel;
 		auto x=b.node(b.at(id));
-		if(x.op==BoundOp.apply&&x.a==test.id&&concrete(x.b,0)){
-			// Only a closed literal may leave the scope of the test.
-			auto value=b.substitute(b.at(x.b),ctx,[b.bottom(ctx,testType)]);
-			auto atom=b.distribution(ctx,BoundOp.distributionDirac,[value]);
-			points~=WeightedAtom(atom,w);
-			return true;
-		}
 		if(x.op==BoundOp.scalar) return arena.at(x.data)==arena.real_(0);
-		if(x.op!=BoundOp.primitive) return false;
+		if(x.op!=BoundOp.primitive) return application(id,w);
 		auto op=arena.view(arena.at(x.data)).op;
 		if(op==Op.add) return visit(x.a,w,depth+1)&&visit(x.b,w,depth+1);
 		if(op==Op.mul) foreach(swapped;[false,true]){
@@ -153,13 +177,6 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 				return visit(swapped?x.a:x.b,w*v.re,depth+1);
 		}
 		return false;
-	}
-	auto output=result.output.id;
-	if(trace){
-		auto f=b.node(result.output);
-		if(f.op!=BoundOp.lambda) return false;
-		*trace=result;
-		output=f.a;
 	}
 	return visit(output,Rational(1),0);
 }
