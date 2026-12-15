@@ -386,11 +386,78 @@ private Report exactPoint(Arena a, ref FunctionSyntax syntax, FunctionResult res
     return report;
 }
 
+// The function is a point in the outer measure. At every argument its
+// result is an optional law. Collecting a constant finite body preserves
+// that law's original mass and never treats an inner failure as an outer one.
+private Report closureReport(Arena a, FunctionResult result, bool markers, bool normalize) {
+    import qsym.collected : outcomeType;
+    import qsym.types : TypeId, TypeKind;
+    auto ty = outcomeType(result,markers);
+    if (ty == TypeId.init) return Report.init;
+    auto b = result.bindings, pool = b.typePool, arrow = pool.view(ty);
+    if (arrow.kind != TypeKind.function_ || pool.view(arrow.fields[1]).kind != TypeKind.distribution)
+        return Report.init;
+    auto point = b.node(result.reduction.output);
+    if (point.op != BoundOp.distributionDirac) return Report.init;
+    if (markers) {
+        point = b.node(b.at(point.a));
+        if (point.op != BoundOp.distributionDirac) return Report.init;
+    }
+    auto fn = b.node(b.at(point.a));
+    if (fn.op != BoundOp.lambda || b.depends(b.at(fn.a),0)) return Report.init;
+    auto body = result, dom = arrow.fields[0];
+    body.reduction.output = b.substitute(b.at(fn.a),b.empty(),[b.bottom(b.empty(),dom)]);
+    // The ordinary collectors check every point, including zero-weight
+    // occurrences. A partial constant body must stay a partial function.
+    auto law = collected(a,body,false);
+    auto element = pool.view(arrow.fields[1]).fields[0];
+    if (!law.literal.length && pool.view(element).kind == TypeKind.unit)
+        law = productCollected(a,body,false,false);
+    string key = "id";
+    if (!law.literal.length) {
+        auto nested = observeNested(a,body,false,false,false);
+        law = nested.law;
+        key = nested.key;
+    }
+    if (!law.literal.length) return Report.init;
+
+    // Keep the existing binder hints for an already compact presentation.
+    // The preceding collectors bound expansion of this finite tree.
+    size_t size(uint id) {
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionAdd) return 1 + size(n.a) + size(n.b);
+        if (n.op == BoundOp.distributionScale) return 1 + size(n.b);
+        return 1;
+    }
+    auto compact = law.atoms.length ? 2*law.atoms.length - 1 : 1;
+    foreach (factor; law.factors) if (factor.length) ++compact;
+    if (size(body.reduction.output.id) <= compact) return Report.init;
+
+    FunctionSyntax syntax;
+    syntax.pool = pool;
+    string image = law.display;
+    if (compact != 1 || image == "0")
+        image = "Λ(x1:" ~ syntax.typeName(element) ~ "). " ~ Report(law).measure("x1");
+    auto fnText = "λ(x:" ~ syntax.typeName(dom) ~ "). " ~ image;
+    auto shown = "δ(" ~ fnText ~ ")";
+    auto carrier = "(Binding.Ty.denote " ~ b.leanType(dom) ~ " → Option (Distribution.D " ~ law.leanType ~ "))";
+    auto literal = "some (δᵐ (fun _ => " ~ law.literal ~ "))";
+    auto outer = Collected(shown,carrier,literal,"1",null,null,"0","1");
+    outer.atoms = [shown];
+    outer.values = ["(" ~ fnText ~ ")"];
+    outer.factors = [""];
+    key = "(Distribution.kernelView " ~ key ~ ")";
+    if (markers) key = "(Distribution.lawView " ~ key ~ ")";
+    auto relation = (normalize ? "ViewNormalized " : "ViewEq ") ~ key;
+    auto tactic = "unfold Distribution.kernelView\n  " ~ (normalize ? "qsym_view_normalize (1)" : "qsym_view");
+    return Report(outer,relation,tactic);
+}
+
 private Report nestedReport(Arena a, FunctionResult result, bool markers, bool normalize,
                             FunctionSyntax* syntax, bool nestedMarkers) {
     auto observed = observeNested(a,result,markers,nestedMarkers,normalize,syntax);
     auto law = observed.law;
-    if (!law.literal.length) return Report.init;
+    if (!law.literal.length) return closureReport(a,result,markers,normalize);
     if (normalize && law.mass == "0") return Report(law,"TotalEq","qsym_collect");
     Report report;
     if (observed.key == "id") {
@@ -773,4 +840,24 @@ unittest {
     auto empty = syntax.run(a,"zeroD(Empty)");
     auto raw = unnormalizedReport(a,empty);
     assert(raw.law.display == "0" && raw.law.mass == "0" && raw.law.error == "0");
+}
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    Report closure(string body, bool checked = false) {
+        FunctionSyntax syntax;
+        auto fn = "λ(t:ℝ)." ~ body;
+        auto term = checked ? "δ(δ(" ~ fn ~ "))" : "δ(" ~ fn ~ ")";
+        return closureReport(a,syntax.run(a,term),checked,true);
+    }
+    assert(closure("0·δ(1)+1/3·δ(2)+1/6·δ(2)").measure("r") ==
+           "δ(λ(x:ℝ). Λ(x1:ℕ). 1/2·δ(2)[x1])[r]");
+    assert(closure("1·δ(δ(3))+0·δ(zeroD(ℕ))",true).measure("r") ==
+           "δ(λ(x:ℝ). δ(δ(3)))[r]");
+    assert(closure("0·δ(2)").measure("r") == "δ(λ(x:ℝ). Λ(x1:ℕ). 0)[r]");
+    assert(!closure("δ(t)+0·δ((1:ℝ))").available);
+    assert(!closure("δ((2:ℝ))+0·δ(1/0)").available);
+    assert(!closure("δ((2:ℝ))+0·δ(1/t)").available);
+    assert(!closure("δ(1)+(-1)·δ(1)").available);
 }

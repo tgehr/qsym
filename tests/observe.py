@@ -283,6 +283,16 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--markers", "--nonormalize", closure) == "δ(λ(t:ℝ). δ(t))[x]"
     assert observe("--markers", "--error", "δ(zeroD(Empty))") == "1"
     assert observe("--markers", "--lean", proof, "δ(zeroD(Empty))") == "0"
+    # The closure exists in every case. Its body may be a subprobability
+    # law, a defined zero measure, or undefined even at weight zero.
+    compact = "δ(λ(t:ℝ).0·δ(1)+1/3·δ(2)+1/6·δ(2))"
+    assert observe("--nonormalize", "--lean", proof, compact) == (
+        "δ(λ(x:ℝ). Λ(x1:ℕ). 1/2·δ(2)[x1])[x]")
+    assert observe("--lean", proof, "δ(λ(t:ℝ).0·δ(2))") == "δ(λ(x:ℝ). Λ(x1:ℕ). 0)[x]"
+    assert observe("--lean", proof, "δ(λ(t:ℝ).δ((2:ℝ))+0·δ(1/0))") == (
+        "δ(λ(t:ℝ). undefined(Distribution(ℝ)))[x]")
+    assert observe("--markers", "--lean", proof, "δ(δ(λ(t:ℝ).1·δ(δ(3))+0·δ(zeroD(ℕ))))") == (
+        "δ(λ(x:ℝ). δ(δ(3)))[x]")
     # Even a draw whose value is ignored contributes its mass. The law
     # being returned keeps its own carrier and normalization.
     source = "weightD(λ(u:ℝ).[0≤u∧u≤3],lebesgueD())"

@@ -93,6 +93,21 @@ The displayed law omits success markers at a level only when all its
 positive-weight branches succeed. The Lean display restores those markers
 with `Distribution.successes`. A failure in a returned law stays in that law.
 
+An unused draw still contributes its mass. For a constant continuation
+returning a measure, qsym proves both the mass of the discarded source and
+the definedness of the returned point. With `--nonormalize`, the mass is
+visible as the outer coefficient. A checked draw lifted by the continuation
+`λ(x:ℝ).δ(δ(x))` is represented by `Distribution.tagSuccess` in Lean.
+
+For a returned function, `kernelView` observes the output law at every
+argument. In particular, the function returning a defined zero measure
+differs from one returning an undefined value. A constant finite body can
+be collected without conditioning or evaluating it at a chosen argument.
+
+The finite observer can also handle free scalar parameters supplied by
+a frontend. Conditional means use the mass of the successful paths as
+the denominator. Raw moments keep the original weights.
+
 ## Other observations
 
 For a finite terminal observation, qsym can apply an arbitrary score to

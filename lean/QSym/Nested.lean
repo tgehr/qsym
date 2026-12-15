@@ -154,4 +154,10 @@ theorem checkedLawPoint {α : Type} {x y : Option (D α)}
           some (f (lawView (lawView id) (.dirac y)) + 0 * f (lawView (lawView id) .zero))
         simp [hk]
 
+/-- A terminal observer of a returned function can query its law at every
+argument. A missing result stays distinct from a defined zero measure. -/
+noncomputable def kernelView {α β γ : Type} (key : β → γ) (f : α → Option (D β)) :
+    α → Option ((γ → ℝ) → Option ℝ) :=
+  fun x => (f x).map (lawView key)
+
 end QSym.Distribution
