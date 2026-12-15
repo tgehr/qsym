@@ -148,7 +148,7 @@ private struct IntervalTerm{
 	// In the same way the error function of an affine phase, 1, and its
 	// complement, 2: the antiderivative of `erf` is `u·erf(u)+exp(-u²)/√π`,
 	// that of `erfc` is `u·erfc(u)-exp(-u²)/√π`.
-	ubyte error;
+	ubyte error; uint primitiveOrder;
 	// With `moment` such a function stands behind a factor of degree one in
 	// the axis whose coefficients are terms, the node `moment`: by parts, with
 	// the antiderivative of the antiderivative, `(u²/2+1/4)·erf(u)+u/2·exp(-u²)/√π`
@@ -493,7 +493,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 // the summand written so, in its own context.
 private struct PrefixWeights{ uint summand=uint.max,weight=uint.max,reflected=uint.max,rest=uint.max,canonical=uint.max,reverse=uint.max; }
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
-private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max,unitMask=uint.max,unitTotal=uint.max; bool unitOuterLeft,unitInnerLeft,unitCombined;
+private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max,unitMask=uint.max,unitTotal=uint.max; bool unitOuterLeft,unitInnerLeft,unitCombined,maskProduct;
 	// The number of strict operations that the guard of a part written
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
@@ -9317,6 +9317,61 @@ final class Bindings{
 		if(build){ axisQuadratic(n.a,c,true); offset=c[0].term; }
 		return true;
 	}
+	// The iterated primitives P₀ = erf, P₁ = x·erf(x) + exp(-x²)/√π,
+	// Pₙ = (x·Pₙ₋₁ + Pₙ₋₂/2)/n. For erfc keep the first primitive
+	// x·erfc(x) - exp(-x²)/√π and use xⁿ/n! - Pₙ above it.
+	private struct ErrorPrimitive { uint phase, order; ubyte error; }
+	private BoundTerm errorPrimitive(BoundTerm phase,uint order,ubyte kind){
+		auto ctx=context(phase),z=arena.real_(0);
+		auto error=arena.call(kind==1||order>1?Builtin.erfR:Builtin.erfcR,[z]);
+		auto previous=primitive(error,[phase]);
+		if(!order) return previous;
+		auto addOp=arena.add(z,z,true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
+		auto minusOne=scalar(ctx,arena.real_(-1));
+		auto bell=primitive(mulOp,[primitive(arena.call(Builtin.expR,[z]),[primitive(mulOp,[minusOne,primitive(mulOp,[phase,phase])])]),
+			primitive(arena.inv(z),[primitive(arena.call(Builtin.sqrtR,[z]),[scalar(ctx,arena.call(Builtin.pi,[]))])])]);
+		if(kind==2&&order==1) bell=primitive(mulOp,[minusOne,bell]);
+		auto current=primitive(addOp,[primitive(mulOp,[phase,previous]),bell]);
+		auto factorial=Rational(1);
+		foreach(k;2..order+1){
+			if(kind==2) factorial=factorial*Rational(k);
+			auto numerator=primitive(addOp,[primitive(mulOp,[phase,current]),
+				primitive(mulOp,[primitive(arena.inv(z),[scalar(ctx,arena.real_(2))]),previous])]);
+			auto next=primitive(mulOp,[primitive(arena.inv(z),[scalar(ctx,arena.real_(k))]),numerator]);
+			previous=current; current=next;
+		}
+		if(kind==2&&order>1){
+			auto monomial=primitive(mulOp,[primitive(arena.pow(z,order),[phase]),
+				primitive(arena.inv(z),[scalar(ctx,arena.real_(factorial))])]);
+			return primitive(addOp,[monomial,primitive(mulOp,[minusOne,current])]);
+		}
+		return current;
+	}
+	// Read the left branch through successive primitives, and check the
+	// entire expression against the constructor. This also works after
+	// opening a scalar parameter and closing it again at a new index.
+	private ErrorPrimitive iterated(uint id){
+		uint k=1,x=id;
+		bool tail=primitiveOp(x,Op.add)&&primitiveOp(nodes[x].a,Op.mul)&&primitiveOp(nodes[nodes[x].a].a,Op.pow)
+			&&primitiveOp(nodes[x].b,Op.mul)&&primitiveOp(nodes[nodes[x].b].b,Op.mul);
+		if(tail) x=nodes[nodes[x].b].b;
+		while(primitiveOp(x,Op.mul)&&primitiveOp(nodes[x].a,Op.inv)){
+			auto n=nodes[x].b;
+			if(!primitiveOp(n,Op.add)||!primitiveOp(nodes[n].a,Op.mul)) return ErrorPrimitive.init;
+			x=nodes[nodes[n].a].b; ++k;
+		}
+		if(primitiveOp(x,Op.add)&&primitiveOp(nodes[x].a,Op.mul)){
+			auto product=nodes[nodes[x].a],phase=product.a,op=product.b;
+			if(primitiveOp(op,Op.builtin)&&nodes[op].a==phase){
+				auto kind=arena.view(arena.at(nodes[op].data)).value;
+				if(kind==Builtin.erfR||kind==Builtin.erfcR){
+					ubyte tag=tail||kind==Builtin.erfcR?2:1;
+					if(errorPrimitive(at(phase),k,tag).id==id) return ErrorPrimitive(phase,k,tag);
+				}
+			}
+		}
+		return ErrorPrimitive.init;
+	}
 	// Select the axis-independent operand of a strict product.
 	private uint intervalFactor(BoundNode n,out uint inside){
 		if(n.op!=BoundOp.primitive||arena.view(arena.at(n.data)).op!=Op.mul) return uint.max;
@@ -16266,6 +16321,26 @@ final class Bindings{
 		struct Result{ uint output,proof; }
 		Table!(uint,Result) memo;
 		Table!(uint,bool) active;
+		// Scalar folding would distribute the polynomial and the bell before
+		// the enclosing integral can use the next primitive. A real parameter
+		// can also be temporarily open as a free scalar during a trial.
+		bool pendingPrimitive; uint openReals;
+		bool preservesIterate(uint id){
+			if(!pendingPrimitive) return false;
+			auto p=iterated(id);
+			return p.order&&(openReals||depends(at(p.phase),0));
+		}
+		bool readsIterate(uint root){
+			if(!pendingPrimitive) return false;
+			Table!(uint,bool) seen;
+			bool walk(uint id){
+				auto n=nodes[id];
+				if(n.op!=BoundOp.primitive||seen.contains(id)) return false;
+				seen.set(id,true);
+				return preservesIterate(id)||walk(n.a)||n.b!=uint.max&&walk(n.b);
+			}
+			return walk(root);
+		}
 		// The kernels applied at closed arguments, which the readings of the
 		// application read along their finite paths first.
 		Table!(uint,bool) appliedKernels;
@@ -19304,6 +19379,14 @@ final class Bindings{
 			bool intervalTrig(uint id,ref IntervalTerm r){
 				if(d.half||d.unit!=uint.max||solution.from.length!=1) return false;
 				auto v=nodes[id];
+				auto known=iterated(id);
+				if(known.order){
+					AxisCoefficient[3] c;
+					if(!axisQuadratic(known.phase,c,false)||!c[1].present||c[2].present) return false;
+					r.trigParameters=true; r.primitiveOrder=known.order;
+					r.trigPhase=known.phase; r.error=known.error;
+					return true;
+				}
 				r.trigAbsolute=isOp(v,Op.abs);
 				if(r.trigAbsolute) v=nodes[v.a];
 				if(!isOp(v,Op.builtin)) return false;
@@ -19333,7 +19416,7 @@ final class Bindings{
 					if(scale==uint.max) break;
 					scales~=scale; rights~=scale==nodes[behind].b; behind=within;
 				}
-				if(!intervalTrig(behind,inside)||!inside.error) return false;
+				if(!intervalTrig(behind,inside)||!inside.error||inside.primitiveOrder) return false;
 				AxisCoefficient[3] c;
 				if(!axisQuadratic(inside.trigPhase,c,false)||!c[1].present||c[2].present) return false;
 				if(!axisQuadratic(v.a,c,false)||!c[1].present||c[2].present) return false;
@@ -19932,18 +20015,10 @@ final class Bindings{
 					slope=c[1].term; inverse=primitive(arena.inv(z),[slope]);
 				}else inverse=scalar(ctx,arena.real_(r.inverseSlope));
 				auto trig=arena.call(r.trigSine?Builtin.cosR:Builtin.sinR,[z]);
-				// Made only where it is used: a term that is not would move the others.
-				auto error=r.error?arena.call(r.error==1?Builtin.erfR:Builtin.erfcR,[z]):Term.init;
-				// `u·erf(u)+exp(-u²)/√π`, and with the complement `u·erfc(u)-exp(-u²)/√π`.
-				BoundTerm errorPrimitive(BoundTerm phase){
-					auto bell=primitive(mulOp,[primitive(arena.call(Builtin.expR,[z]),[primitive(mulOp,[minusOne,primitive(mulOp,[phase,phase])])]),
-						primitive(arena.inv(z),[primitive(arena.call(Builtin.sqrtR,[z]),[scalar(ctx,arena.call(Builtin.pi,[]))])])]);
-					if(r.error==2) bell=primitive(mulOp,[minusOne,bell]);
-					return primitive(addOp,[primitive(mulOp,[phase,primitive(error,[phase])]),bell]);
-				}
+				if(r.error) pendingPrimitive=true;
 				BoundTerm atBound(BoundTerm bound){
 					auto phase=substituteArgument(at(r.trigPhase),bound);
-					auto height=r.error?errorPrimitive(phase):r.trigAbsolute?trigVariation(trig,phase):primitive(trig,[phase]);
+					auto height=r.error?errorPrimitive(phase,r.primitiveOrder+1,r.error):r.trigAbsolute?trigVariation(trig,phase):primitive(trig,[phase]);
 					if(r.trigSine&&!r.trigAbsolute) height=primitive(mulOp,[minusOne,height]);
 					return primitive(mulOp,[inverse,height]);
 				}
@@ -19951,7 +20026,7 @@ final class Bindings{
 				d.terms~=r;
 				if(!r.trigParameters) return diff;
 				// At zero frequency the original integrand has its value at the offset.
-				auto height=primitive(r.error?error:arena.call(r.trigSine?Builtin.sinR:Builtin.cosR,[z]),[offset]);
+				auto height=r.error?errorPrimitive(offset,r.primitiveOrder,r.error):primitive(arena.call(r.trigSine?Builtin.sinR:Builtin.cosR,[z]),[offset]);
 				if(r.trigAbsolute) height=primitive(arena.abs(z),[height]);
 				auto width=primitive(addOp,[upper,primitive(mulOp,[minusOne,lower])]);
 				return conditional(primitive(arena.nonzero(z),[slope]),diff,primitive(mulOp,[height,width]));
@@ -23386,6 +23461,35 @@ final class Bindings{
 			if(!pool.scalarSort(type(variable(ctx,0)),sort)) return BoundTerm.init;
 			auto index=freshScalarIndex(body.id);
 			auto argument=arena.variable(sort,index);
+			// Keep the primitive intact, but expose an interval written as
+			// a bracket times a total factor. Moving a partial factor into
+			// a mask would change the domain outside the interval.
+			if(sort==Sort.real_&&type(body)==scalarType(Sort.real_)&&readsIterate(body.id)){
+				if(!primitiveOp(body.id,Op.mul)) return BoundTerm.init;
+				auto product=node(body);
+				foreach(left;[true,false]){
+					auto m=left?product.a:product.b; uint[] casts;
+					foreach(f;[Builtin.castQR,Builtin.castZQ,Builtin.castNZ]){
+						if(!primitiveOp(m,Op.builtin)||arena.view(arena.at(nodes[m].data)).value!=f) break;
+						casts~=m; m=nodes[m].a;
+					}
+					if(!primitiveOp(m,Op.mask)) continue;
+					auto value=scalarBody(at(left?product.b:product.a),argument);
+					if(value==Term.init) continue;
+					auto total=simplifyDomain(arena,value,[],Options(DensityMode.preserve,commit));
+					if(total.exhausted||total.output!=arena.boolean(true)) continue;
+					auto weight=at(nodes[m].b);
+					foreach_reverse(c;casts) weight=primitive(arena.at(nodes[c].data),[weight]);
+					auto inner=primitive(arena.at(product.data),left?[weight,at(product.b)]:[at(product.a),weight]);
+					if(commit){
+						auto d=ScalarDomain(value,total,ScalarResult.init,index,sort,[],BoundOp.primitive);
+						d.maskProduct=true; d.unitOuterLeft=left; d.unitMask=m;
+						extra=cast(uint)scalarDomains.length; scalarDomains~=d;
+					}
+					return inheritHint(binder,lambda(primitive(arena.mask(arena.boolean(true),arena.real_(0)),[at(nodes[m].a),inner])));
+				}
+				return BoundTerm.init;
+			}
 			// A later guard is evaluated at the exceptional point only when all
 			// earlier guards hold. Check the entire suffix before removing a test.
 			BoundTerm erasePuncture(BoundTerm t,uint[] path){
@@ -26893,7 +26997,7 @@ final class Bindings{
 		}
 		struct RewriteFrame { uint original,rebuilt,congruence,step; }
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
-			if(integration!=IntegrationLevel.full&&deferred(t.id))
+			if(preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
 				return Result(t.id,emit(BindingRule.refl,t.id,t.id));
 			enforce(depth<512,depthExceeded);
 			auto old=memo.get(t.id,Result(uint.max,uint.max)); if(old.output!=uint.max) return old;
@@ -30262,6 +30366,8 @@ final class Bindings{
 								replay=!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init;
 							}
 							if(replay){
+								if(sort==Sort.real_) ++openReals;
+								scope(exit) if(sort==Sort.real_) --openReals;
 								auto inside=visit(source,depth+1),closed=improved(inside.output);
 								// Not back to a function under normalization, as where another
 								// rule wrote its body anew and the opening reads it as it was:
@@ -33909,7 +34015,8 @@ final class Bindings{
 					if(r.trigParameters){
 						auto phase=cert.quadratic(r.trigPhase);
 						if(r.trigZero!=uint.max) phase="(Distribution.StepSource.Quadratic.fill0 "~cert.closedProof(at(r.trigZero),Rational(0))~" "~phase~")";
-						return "("~ns~"parameters "~ns~primitive~" rfl rfl "~extension~" "~phase~")";
+						auto law=r.primitiveOrder?"("~ns~(r.error==2?"errorTailIterate ":"errorIterate ")~to!string(r.primitiveOrder)~")":ns~primitive;
+						return "("~ns~"parameters "~law~" rfl rfl "~extension~" "~phase~")";
 					}
 					auto phase=cert.affineProof(r.trigPhase);
 					auto inverse=scalar(context(at(d.minusOne)),arena.real_(r.inverseSlope));
@@ -41356,6 +41463,15 @@ final class Bindings{
 						}
 						if(depth==d.path.length){
 							if(d.mode!=BoundOp.primitive) return equality;
+							if(d.maskProduct){
+								auto m=nodes[d.unitMask],before=nodes[id],after=nodes[nodes[target].b];
+								auto w=d.unitOuterLeft?before.a:before.b,a=d.unitOuterLeft?after.a:after.b;
+								string under(uint i){ return "("~name(i)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))"; }
+								auto sort=elementSort(type(at(m.b)));
+								auto suffix=sort==Sort.natural?"":sort==Sort.integer?"_integer":"_rational";
+								auto casted=w==d.unitMask?"rfl":"(Distribution.StepSource.cast_mask"~suffix~" "~under(m.a)~" "~under(m.b)~")";
+								return "(Value.mul_mask_total "~under(m.a)~" "~under(w)~" "~under(a)~" "~input~" "~(d.unitOuterLeft?"true ":"false ")~casted~" "~hd~")";
+							}
 							if(d.unitOperand!=uint.max){
 								auto pair=arena.view(d.input),one=arena.castTo(d.value.output,Sort.real_);
 								auto x="("~name(d.unitOperand)~".eval ξ (Binding.Env.cons (a := .scalar ."~field~") (some x) ρ))";

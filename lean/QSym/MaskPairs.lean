@@ -97,4 +97,16 @@ theorem Value.mul_mask_pair_combine (a b x c : Option ℝ) (q p : Option Bool) (
         | none => cases outerLeft <;> cases innerLeft <;> simp [Value.mul, Value.mask]
         | some w => cases outerLeft <;> cases innerLeft <;> simp [Value.mul, Value.mask] <;> ring
 
+/-- A total factor can be moved inside an Iverson bracket. A partial
+factor could be missing at a point outside the bracket. -/
+theorem Value.mul_mask_total (p : Option Bool) (w a b : Option ℝ) (left : Bool)
+    (hw : w = Value.mask p a) (hb : Domain.Correct b (some true)) :
+    (if left then Value.mul w b else Value.mul b w) =
+      Value.mask p (if left then Value.mul a b else Value.mul b a) := by
+  subst w
+  cases b with
+  | none => simp [Domain.Correct] at hb
+  | some v =>
+    rcases p with _ | _ | _ <;> cases left <;> cases a <;> simp [Value.mul, Value.mask]
+
 end QSym

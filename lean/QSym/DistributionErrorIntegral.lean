@@ -273,5 +273,118 @@ theorem linear {w P₁ P₂} (h₁ : HasPrimitive w P₁) (h₂ : HasPrimitive P
     simp [Value.nonzero, Value.inv, ha, Binding.conditionalValue, eqn, eqF, Value.add, Value.mul, out₁, out₂]
     ring
 
+
+/-- Consecutive primitives of the error function. Given consecutive
+primitives f and g, the next one is (x g(x) + f(x)/2) / (n+2). These are
+ordinary expressions, so each stage of a repeated integral can use
+`parameters` even for missing coefficients and zero slopes. -/
+def errorPair : ℕ → (Option ℝ → Option ℝ) × (Option ℝ → Option ℝ)
+  | 0 => (Functions.erfR.apply, fun v => Value.add (Value.mul v (Functions.erfR.apply v)) (errorBell v))
+  | n+1 =>
+      let p := errorPair n
+      (p.2, fun v => Value.mul (Value.inv (some (((n+2 : ℕ) : ℤ) : ℝ)))
+        (Value.add (Value.mul v (p.2 v)) (Value.mul (Value.inv (some ((2:ℤ):ℝ))) (p.1 v))))
+
+private theorem errorDerivatives (n : ℕ) :
+    ∃ f g : ℝ → ℝ, (∀ x, (errorPair n).1 (some x) = some (f x)) ∧
+      (∀ x, (errorPair n).2 (some x) = some (g x)) ∧
+      (∀ x, HasDerivAt f (2 * (((n:ℝ)+1) * g x - x * f x)) x) ∧
+      ∀ x, HasDerivAt g (f x) x := by
+  induction n with
+  | zero =>
+    obtain ⟨f,g,hf,hg,_,d⟩ := erf
+    refine ⟨f,g,hf,hg,?_,d⟩
+    intro x
+    have hf' : f = Functions.erfR.value := funext fun y =>
+      Option.some.inj ((hf y).symm.trans (erf_apply y))
+    subst f
+    have e := hg x
+    change Value.add (Value.mul (some x) (Functions.erfR.apply (some x))) (errorBell (some x)) = _ at e
+    rw [erf_apply,errorBell_apply] at e
+    have eq := Option.some.inj e
+    change x * Functions.erfR.value x + Real.exp (-(x*x)) * (√Real.pi)⁻¹ = g x at eq
+    rw [←eq]
+    convert erf_hasDerivAt x using 1
+    push_cast
+    rw [pow_two]
+    ring
+  | succ n ih =>
+    obtain ⟨f,g,hf,hg,df,dg⟩ := ih
+    refine ⟨g, fun x => ((n:ℝ)+2)⁻¹ * (x*g x + 2⁻¹ * f x), hg, ?_, ?_, ?_⟩
+    · intro x
+      simp only [errorPair, hf, hg]
+      have h : (n:ℝ)+2 ≠ 0 := by positivity
+      simp [Value.add, Value.mul, Value.inv, h]
+    · intro x
+      convert dg x using 1
+      push_cast
+      have h : (n:ℝ)+2 ≠ 0 := by positivity
+      field_simp
+      ring
+    · intro x
+      have h := (((hasDerivAt_id x).mul (dg x)).add ((df x).const_mul (2⁻¹:ℝ))).const_mul ((n:ℝ)+2)⁻¹
+      convert h using 1
+      simp only [id]
+      have hp : (n:ℝ)+2 ≠ 0 := by positivity
+      field_simp
+      ring
+
+theorem errorIterate (n : ℕ) :
+    HasPrimitive (errorPair n).1 (errorPair n).2 := by
+  obtain ⟨f,g,hf,hg,df,dg⟩ := errorDerivatives n
+  exact ⟨f,g,hf,hg,continuous_iff_continuousAt.2 fun x => (df x).continuousAt,dg⟩
+
+/-- Above the first primitive, integrate erfc as 1 − erf. This exposes
+the polynomial part to cancellation across successive endpoint differences. -/
+def errorTail (n : ℕ) (v : Option ℝ) : Option ℝ :=
+  match n with
+  | 0 => Functions.erfcR.apply v
+  | 1 => Value.add (Value.mul v (Functions.erfcR.apply v))
+      (Value.mul (some ((-1:ℤ):ℝ)) (errorBell v))
+  | k+2 =>
+    Value.add (Value.mul (v.map (fun x => x^(k+2)))
+      (Value.inv (some (((k+2).factorial : ℤ) : ℝ))))
+      (Value.mul (some ((-1:ℤ):ℝ)) ((errorPair (k+2)).1 v))
+
+private theorem errorTail_apply (n : ℕ) (x u : ℝ) (h : (errorPair n).1 (some x) = some u) :
+    errorTail n (some x) = some (x^n * (n.factorial : ℝ)⁻¹ - u) := by
+  match n with
+  | 0 =>
+    change Functions.erfR.apply (some x) = some u at h
+    rw [erf_apply] at h
+    cases h
+    rw [errorTail, erfc_apply]
+    simp [Functions.erfcR]
+  | 1 =>
+    change Value.add (Value.mul (some x) (Functions.erfR.apply (some x)))
+      (errorBell (some x)) = some u at h
+    rw [erf_apply, errorBell_apply] at h
+    simp [Value.add, Value.mul] at h
+    rw [←h]
+    rw [errorTail, erfc_apply, errorBell_apply]
+    simp [Functions.erfcR, Value.add, Value.mul]
+    ring
+  | k+2 =>
+    rw [errorTail, h]
+    have hne : ((k+2).factorial : ℝ) ≠ 0 := by positivity
+    simp [Value.add, Value.mul, Value.inv, hne, sub_eq_add_neg]
+
+theorem errorTailIterate (n : ℕ) : HasPrimitive (errorTail n) (errorTail (n+1)) := by
+  obtain ⟨f,g,hf,hg,cont,dg⟩ := errorIterate n
+  refine ⟨fun x => x^n * (n.factorial : ℝ)⁻¹ - f x,
+    fun x => x^(n+1) * ((n+1).factorial : ℝ)⁻¹ - g x,
+    fun x => errorTail_apply n x _ (hf x), fun x => errorTail_apply (n+1) x _ (hg x), ?_, ?_⟩
+  · exact (continuous_id.pow n |>.mul continuous_const).sub cont
+  · intro x
+    have p : HasDerivAt (fun t : ℝ => t^(n+1) * ((n+1).factorial : ℝ)⁻¹)
+        (x^n * (n.factorial : ℝ)⁻¹) x := by
+      convert (hasDerivAt_pow (n+1) x).mul_const (((n+1).factorial : ℝ)⁻¹) using 1
+      rw [Nat.factorial_succ, Nat.add_sub_cancel]
+      push_cast
+      have h : (n:ℝ) + 1 ≠ 0 := by positivity
+      field_simp
+      ring
+    exact p.sub (dg x)
+
 end HasPrimitive
 end QSym.Distribution.StepSource
