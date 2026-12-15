@@ -4371,6 +4371,10 @@ private Case[] cases(){
 	Case("RandomMomentReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (0:ℝ)"),
 	Case("RandomMomentRealDrift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((1:ℝ)) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/4,δ(2*v)),scaleD(3/4,δ(v+1/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). (5/2·(5/4)^n-3/2:ℝ)"),
 	Case("RandomMomentRealChoice","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(v:ℝ).bindD(addD(scaleD(1/2,δ((0:ℝ))),scaleD(1/2,δ((1:ℝ)))),λ(c:ℝ).δ(v+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	// A deterministic final map exposes the original moments only after
+	// pulling the weight through the bind and reducing the resulting test.
+	Case("RandomMomentThroughCast","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,bindD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else addD(scaleD(1/2,bindD(f(n sub 1),λ(x:ℕ).δ(2*x))),scaleD(1/2,bindD(f(n sub 2),λ(x:ℕ).δ(2*x)))))(n),λ(x:ℕ).δ((x:ℝ)))))","ℕ→ℝ","λ(n:ℕ). -1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)"),
+	Case("RandomSecondThroughCast","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,bindD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n),λ(x:ℕ).δ((x:ℝ)))))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/4):ℝ)"),
 	// A random choice of a call, and a random step after a call.
 	Case("RandomMomentBranchCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).if c=0 then f(n sub 1) else f(n sub 2)))(n)))","ℕ→ℝ","λ(n:ℕ). (-2/3·(-1/2)^n+2/3:ℝ)"),
 	Case("RandomMomentChoiceThenCall","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))),λ(c:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
