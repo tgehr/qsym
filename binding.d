@@ -43161,6 +43161,9 @@ final class Bindings{
 					proof~=" "~proofName(p.left);
 					if(p.right!=uint.max) proof~=" "~proofName(p.right); break;
 			}
+			// Graph certificates include one checked proof per reachable row.
+			if(p.rule==BindingRule.distributionAbsorptionMass)
+				stepPrefix~="set_option maxHeartbeats 8000000 in\n";
 			declarations~=ProofPart(cast(uint)i,stepPrefix," : Binding.Reduction "~name(p.from)~" "~name(p.to)~" := "~proof~"\n");
 		}
 		auto footerAt=code.length;
