@@ -557,6 +557,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
                           "apply Distribution.Uniform.sum_mass_one <;> norm_num" : null);
     auto partition = partitionReport(a,result);
     if (partition.available) return partition;
+    import qsym.graphreport : graphReport;
+    auto graph = graphReport(a,result,axis);
+    if (graph.available) return graph;
     auto spline = splineReport(a,result);
     if (spline.tactic.length)
         return Report(spline.law,"BoundedEq",spline.tactic,spline.tactic,true,"qsym_spline_mass");

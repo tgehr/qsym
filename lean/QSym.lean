@@ -269,3 +269,4 @@ import QSym.FlatObservation
 import QSym.BranchKnowledge
 import QSym.GuardedPoint
 import QSym.UniformPartition
+import QSym.UniformGraph

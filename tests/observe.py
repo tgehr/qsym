@@ -175,6 +175,13 @@ with tempfile.TemporaryDirectory() as directory:
     shifted = f"bindD({unit},λ(x:ℝ).bindD(δ(x*(x+1)),λ(y:ℝ).δ(y)))"
     assert observe("--expectation", "--lean", proof, shifted) == "5/6"
 
+    # The first output is constant. The second reverses the input,
+    # while the last two are identical conditional point masses.
+    curve = f"bindD({unit},λ(t:ℝ).δ(((3:ℝ),1-2*t,t,t)))"
+    assert observe(curve) == ("([-1≤x₂∧x₂≤1]·(1/2))·δ(3)[x₁]·λ[x₂]"
+                              "·δ(-x₂·(1/2)+1/2)[x₃]·δ(-x₂·(1/2)+1/2)[x₄]")
+    assert observe("--expectation", "--lean", proof, curve) == "(3,0,1/2,1/2)"
+
     # The positive likelihood is nested on one path and multiplied on
     # the other. The proof still uses the full, nonrational evidence.
     weighted = ("addD(scaleD(3*exp(-1/2),scaleD(1/sqrt(2*π),δ((1:ℤ)))),"
