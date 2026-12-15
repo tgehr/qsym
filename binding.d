@@ -38105,6 +38105,10 @@ final class Bindings{
 				case BindingRule.rangeMaskLt,BindingRule.rangeMaskGe,BindingRule.rangeMaskLe,BindingRule.rangeMaskGt:
 					auto body=nodes[nodes[n.a].a],ge=p.rule==BindingRule.rangeMaskGe||p.rule==BindingRule.rangeMaskGt;
 					auto lemma=p.rule==BindingRule.rangeMaskLt?"lt":p.rule==BindingRule.rangeMaskGe?"ge":p.rule==BindingRule.rangeMaskLe?"le":"gt";
+					// A lower cut shifts every occurrence of the index in the
+					// summand. Keep the comparison of the two evaluations local
+					// to the arithmetic operations rather than reducing them.
+					if(ge) stepPrefix~="set_option maxHeartbeats 2000000 in\nattribute [local irreducible] Summation.rangeValue Value.mask Value.add Value.mul Value.nonzero Value.not Function1.apply Function2.apply in\n";
 					// A test of zero, or of nonzero, at the literal bound.
 					auto zero=zeroBaseTest(body.a)||zeroIndexN(body.a),nonzero=nonzeroIndexTest(body.a)||nonzeroIndexN(body.a);
 					if(zero||nonzero) lemma=(zero?"zero":"nonzero")~(zeroIndexN(body.a)||nonzeroIndexN(body.a)?"N":"");
@@ -38944,8 +38948,11 @@ final class Bindings{
 							case Sort.complex:return "AffineRecurrence.zeroC";
 							default:assert(false);
 						}
-						auto castOp="Functions."~builtinInfo(cast(Builtin)arena.view(t).value).code;
-						return "(Eq.trans (congrArg "~castOp~".apply "~zeroProof(arena.viewChild(t,0))~") (show "~castOp~".apply (some 0) = some 0 from by simp [Function1.apply, "~castOp~"]))";
+						auto op=cast(Builtin)arena.view(t).value;
+						auto f="Functions."~builtinInfo(op).code;
+						auto h=["Nat.cast_zero","Int.cast_zero","Rat.cast_zero","Complex.ofReal_zero"][op-Builtin.castNZ];
+						auto step="(Eq.trans (Tensor.apply_some "~f~" 0 True.intro) (congrArg some "~h~"))";
+						return "(Eq.trans (congrArg "~f~".apply "~zeroProof(arena.viewChild(t,0))~") "~step~")";
 					}
 					auto hz=zeroProof(arena.at(nodes[zero.b].data));
 					proof=".ofEq (fun ξ ρ => Recursion.mask_choice_zero "~add~" "~ha~" ("~name(atom)~".eval ξ ρ) ("~
