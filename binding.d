@@ -40341,7 +40341,19 @@ final class Bindings{
 							}else leaf="(Distribution.Atomic.absorption_reward_at (test := "~test~") (arg := "~name(st.rewardArg)~") (.refl "~name(st.rewardTrial)~") ξ ρ "~denote(st.atom)~" "~present(st.rewardArg)~" rfl).symm";
 							folded="(congrArg₂ Value.add (congrArg₂ Value.mul "~present(coefficient.id)~" "~leaf~") "~folded~")";
 						}
-						stepPrefix~="def "~tag~"Columns : Fin "~size~" → Fin "~size~" → ℚ := "~vector(columns)~"\n";
+						// A nonterminal row has no immediate reward and hence a
+						// zero column. Check that column once, and witness coverage
+						// with the incoming edge of each newly discovered state.
+						auto parent=new string[table.states.length];
+						foreach(predecessor,st;table.states) foreach(k;0..st.transfers){
+							auto j=st.next[k];
+							if(predecessor<j&&!parent[j].length) parent[j]=to!string(predecessor);
+						}
+						parent[0]="0";
+						stepPrefix~="def "~tag~"Parent : Fin "~size~" → Fin "~size~" := "~vector(parent)~"\n";
+						stepPrefix~="def "~tag~"RawColumns : Fin "~size~" → Fin "~size~" → ℚ := "~vector(columns)~"\n";
+						stepPrefix~="noncomputable def "~tag~"Columns : Fin "~size~" → Fin "~size~" → ℚ := fun j => if ("~tag~"Rows j).output.isSome then "~tag~"RawColumns j else fun _ => 0\n";
+						auto checked="(Distribution.Atomic.absorptionTerminalColumns "~tag~"Rows 0 "~tag~"RawColumns "~tag~"Bounds "~SourceCertificates.q(table.solution.contraction)~" "~tag~"Parent (by decide +kernel) (by decide +kernel) (by decide +kernel))";
 						string pointArgs,stop,law="probe";
 						if(expanded){
 							law=weighted?"expanded_probe":"expanded_mass";
@@ -40354,7 +40366,7 @@ final class Bindings{
 							pointArgs=to!string(table.anchor)~" ("~tag~"Points"~dimArg~" γ) ";
 						}
 						proof="Distribution.Atomic.reduce_absorption_"~law~" "~name(fn.id)~" "~(realBind?name(nodes[child.b].a)~" ":"")~(weighted?test~" ":"")~name(call.b)~" "~name(p.to)~" "~tag~"Inputs "~tag~"Rows 0 "~pointArgs~tag~"Columns "~tag~"Bounds "~
-							SourceCertificates.q(table.solution.contraction)~" rfl "~stop~"(fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~folded~")";
+							SourceCertificates.q(table.solution.contraction)~" "~checked~" "~stop~"(fun ξ ρ => "~present(call.b)~") (fun ξ ρ k => "~vector(certificates)~") (fun ξ ρ => "~folded~")";
 						break;
 					}
 					if(weighted) stepPrefix~="def "~tag~"Rewards : Fin "~size~" → ℚ := "~vector(rewards)~"\n";

@@ -110,6 +110,40 @@ def absorptionColumnsCheck (rows : Fin n → AbsorptionRow n α) (start : Fin n)
   absorptionCovers rows start && decide (∀ j,
     absorptionCheckFor rows (fun i => if i=j then 1 else 0) (columns j) w c = true)
 
+/-- Only returning rows have an immediate reward. The remaining columns all
+have the same zero check. A parent witness also avoids a quadratic search
+through the graph for the incoming edges. -/
+theorem absorptionTerminalColumns (rows : Fin n → AbsorptionRow n α) (start : Fin n)
+    (columns : Fin n → Fin n → ℚ) (w : Fin n → ℚ) (c : ℚ) (parent : Fin n → Fin n)
+    (cover : decide (∀ j, j = start ∨ (parent j < j ∧ (rows (parent j)).edge j)) = true)
+    (zero : absorptionCheckFor rows (fun _ => 0) (fun _ => 0) w c = true)
+    (stops : decide (∀ j, (rows j).output.isSome = true →
+      absorptionCheckFor rows (fun i => if i=j then 1 else 0) (columns j) w c = true) = true) :
+    absorptionColumnsCheck rows start
+      (fun j => if (rows j).output.isSome then columns j else fun _ => 0) w c = true := by
+  simp only [absorptionColumnsCheck, absorptionCovers, Bool.and_eq_true,
+    decide_eq_true_eq] at cover stops ⊢
+  constructor
+  · intro j
+    rcases cover j with h | ⟨hlt, he⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨parent j, hlt, he⟩
+  intro j
+  by_cases hj : (rows j).output.isSome = true
+  · rw [if_pos hj]
+    exact stops j hj
+  rw [if_neg hj]
+  simp only [absorptionCheckFor, decide_eq_true_eq] at zero ⊢
+  refine ⟨zero.1, zero.2.1, ?_⟩
+  intro i
+  have reward : (rows i).immediate (if i = j then 1 else 0) = (rows i).immediate 0 := by
+    by_cases h : i = j
+    · subst i
+      cases he : rows j <;> simp [he, AbsorptionRow.output, AbsorptionRow.immediate] at hj ⊢
+    · rw [if_neg h]
+  rw [reward]
+  exact zero.2.2 i
+
 def terminalProbe (rows : Fin n → AbsorptionRow n α) (p : Fin n → ℚ) (t : α → Option ℝ) : Option ℝ :=
   foldProbe (fun j => (rows j).output) p t
 
