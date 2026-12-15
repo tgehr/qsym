@@ -2,7 +2,7 @@ import QSym.FactorialLaw
 import QSym.RawObservation
 
 /-! Convolution of countable laws at a terminal observation.
-A coefficient sequence is certified by its initial value and a recurrence.
+A coefficient sequence is certified by its finite antidiagonal sums.
 This avoids invoking a symbolic partial-fraction algorithm in the kernel.
 Reindexing is justified for bounded tests by absolute summability. Affine
 first moments are proved separately in the original order of evaluation. -/
@@ -52,9 +52,17 @@ private theorem linear (p q a b : ℝ) (hp : p = 1-q) (hq : 0 ≤ q) (hc : q < 1
   intro i
   ring
 
-theorem one (p q : ℝ) (x : ℕ → α) (hp : p = 1-q) (hq : 0 ≤ q) (hc : q < 1) :
-    Law (seriesD fun i => (p*q^i) •ᵐ δᵐ (x i)) x (fun i => p*q^i) (q/(1-q)) := by
-  have hs := ((hasSum_geometric_of_lt_one hq hc).mul_left p).summable
+/-- The only input from each family of weights besides its finite
+convolution identity. In particular, testing with 1 gives summability. -/
+def AffineSums (u : ℕ → ℝ) (μ : ℝ) : Prop :=
+  ∀ a b : ℝ, HasSum (fun i : ℕ => u i * (a + b*i)) (a + b*μ)
+
+theorem AffineSums.summable {u μ} (h : AffineSums u μ) : Summable u := by
+  simpa using (h 1 0).summable
+
+theorem singleton {u μ} (x : ℕ → α) (hu : AffineSums u μ) :
+    Law (seriesD fun i => u i •ᵐ δᵐ (x i)) x u μ := by
+  have hs := hu.summable
   refine ⟨hs, ?_, ?_⟩
   · intro f hf
     rw [seriesD, probe_nat_sum]
@@ -62,12 +70,16 @@ theorem one (p q : ℝ) (x : ℕ → α) (hp : p = 1-q) (hq : 0 ≤ q) (hc : q <
     exact Summation.of_hasSum _ _ _ _ (fun _ => rfl) h.norm h.hasSum
   · intro f a b hf
     rw [seriesD, probe_nat_sum]
-    have h := linear p q a b hp hq hc
+    have h := hu a b
     refine Summation.of_hasSum _ _ _ _ ?_ h.summable.norm h
     intro i
-    change Value.mul (some (p*q^i)) (f (x i)) = _
+    change Value.mul (some (u i)) (f (x i)) = _
     rw [hf]
     rfl
+
+theorem one (p q : ℝ) (x : ℕ → α) (hp : p = 1-q) (hq : 0 ≤ q) (hc : q < 1) :
+    Law (seriesD fun i => (p*q^i) •ᵐ δᵐ (x i)) x (fun i => p*q^i) (q/(1-q)) := by
+  exact singleton x (fun a b => linear p q a b hp hq hc)
 
 open Finset in
 private theorem diagonals {h : ℕ × ℕ → ℝ} (hs : Summable h) :
@@ -94,24 +106,23 @@ private theorem coefficients {p q : ℝ} {w v : ℕ → ℝ}
     rw [pow_succ]
     ring
 
-theorem prepend (p q : ℝ) (w v : ℕ → ℝ) (m : ℝ) (x : ℕ → α)
-    {d : ℕ → Option (D α)}
-    (hp : p = 1-q) (hq : 0 ≤ q) (hc : q < 1)
-    (h0 : v 0 = p * w 0) (step : ∀ n, v (n+1) = q*v n + p*w (n+1))
+open Finset in
+theorem convolve {u μ} (w v : ℕ → ℝ) (m : ℝ) (x : ℕ → α)
+    {d : ℕ → Option (D α)} (hu : AffineSums u μ)
+    (weights : ∀ n : ℕ, (∑ ij ∈ antidiagonal n, u ij.1 * w ij.2) = v n)
     (rest : ∀ i, Law (d i) (fun j => x (i+j)) w m) :
-    Law (sumNatValue (some fun i => scaleValue (some (p*q^i)) (d i))) x v (q/(1-q)+m) := by
-  have hu := ((hasSum_geometric_of_lt_one hq hc).mul_left p).summable
-  have hs : Summable (fun ij : ℕ × ℕ => p*q^ij.1 * w ij.2) :=
-    summable_mul_of_summable_norm hu.norm (rest 0).summable.norm
+    Law (sumNatValue (some fun i => scaleValue (some (u i)) (d i))) x v (μ+m) := by
+  have hs : Summable (fun ij : ℕ × ℕ => u ij.1 * w ij.2) :=
+    summable_mul_of_summable_norm hu.summable.norm (rest 0).summable.norm
   refine ⟨?_, ?_, ?_⟩
-  · exact (diagonals hs).summable.congr (coefficients h0 step)
+  · exact (diagonals hs).summable.congr (weights)
   · intro f hf
-    let h := fun ij : ℕ × ℕ => p*q^ij.1 * w ij.2 * f (x (ij.1 + ij.2))
+    let h := fun ij : ℕ × ℕ => u ij.1 * w ij.2 * f (x (ij.1 + ij.2))
     have ht : Summable h := bounded hs f hf (fun ij => x (ij.1+ij.2))
     have hd : HasSum (fun n => v n * f (x n)) (∑' ij, h ij) := by
       refine (diagonals ht).congr_fun ?_
       intro n
-      rw [← coefficients h0 step n, Finset.sum_mul]
+      rw [← weights n, Finset.sum_mul]
       refine Finset.sum_congr rfl ?_
       intro ij hij
       simp only [h, Finset.mem_antidiagonal.mp hij]
@@ -120,11 +131,11 @@ theorem prepend (p q : ℝ) (w v : ℕ → ℝ) (m : ℝ) (x : ℕ → α)
     refine Summation.of_hasSum _ _ _ _ ?_ hh.summable.norm hh
     intro i
     rw [probe_scale, (rest i).test f hf]
-    change some (p*q^i * ∑' j, w j * f (x (i+j))) = _
+    change some (u i * ∑' j, w j * f (x (i+j))) = _
     simp only [h, mul_assoc, tsum_mul_left]
   · intro f a b hf
-    rw [probe_nat_sum, show a+b*(q/(1-q)+m) = a+b*m+b*(q/(1-q)) by ring]
-    have h := linear p q (a+b*m) b hp hq hc
+    rw [probe_nat_sum, show a+b*(μ+m) = a+b*m+b*μ by ring]
+    have h := hu (a+b*m) b
     refine Summation.of_hasSum _ _ _ _ ?_ h.summable.norm h
     intro i
     rw [probe_scale, (rest i).affine f (a+b*i) b (by
@@ -132,9 +143,54 @@ theorem prepend (p q : ℝ) (w v : ℕ → ℝ) (m : ℝ) (x : ℕ → α)
       rw [hf, Nat.cast_add]
       congr 1
       ring)]
-    change some (p*q^i * (a+b*i+b*m)) = _
+    change some (u i * (a+b*i+b*m)) = _
     congr 1
     ring
+
+theorem prepend (p q : ℝ) (w v : ℕ → ℝ) (m : ℝ) (x : ℕ → α)
+    {d : ℕ → Option (D α)}
+    (hp : p = 1-q) (hq : 0 ≤ q) (hc : q < 1)
+    (h0 : v 0 = p * w 0) (step : ∀ n, v (n+1) = q*v n + p*w (n+1))
+    (rest : ∀ i, Law (d i) (fun j => x (i+j)) w m) :
+    Law (sumNatValue (some fun i => scaleValue (some (p*q^i)) (d i))) x v (q/(1-q)+m) := by
+  exact convolve w v m x (fun a b => linear p q a b hp hq hc) (coefficients h0 step) rest
+
+def factorialWeight (q : ℝ) (i : ℕ) := Real.exp (-q) * q^i / (i.factorial : ℝ)
+
+open Finset in
+theorem factorial_coefficients (q r : ℝ) (n : ℕ) :
+    (∑ ij ∈ antidiagonal n, factorialWeight q ij.1 * factorialWeight r ij.2) =
+      factorialWeight (q+r) n := by
+  unfold factorialWeight
+  rw [(Commute.all q r).add_pow' n, mul_sum, sum_div]
+  refine sum_congr rfl ?_
+  rintro ⟨i,j⟩ hij
+  have h : i+j = n := mem_antidiagonal.mp hij
+  subst n
+  have hc : (((i+j).choose i : ℕ) : ℝ) * j.factorial * i.factorial = (i+j).factorial := by
+    rw [Nat.add_comm i j]
+    exact_mod_cast Nat.add_choose_mul_factorial_mul_factorial j i
+  rw [show -(q+r) = -q + -r by ring, Real.exp_add, nsmul_eq_mul]
+  try dsimp
+  have hi := Nat.factorial_ne_zero i
+  have hj := Nat.factorial_ne_zero j
+  have hn := Nat.factorial_ne_zero (i+j)
+  field_simp
+  rw [← hc]
+  ring
+
+theorem factorial_step (q r s : ℝ) (x : ℕ → α)
+    {u : ℕ → Option ℝ} {d : ℕ → Option (D α)}
+    (hs : q+r = s) (hu : ∀ i, u i = some (factorialWeight q i))
+    (rest : ∀ i, Law (d i) (fun j => x (i+j)) (factorialWeight r) r) :
+    Law (sumNatValue (some fun i => scaleValue (u i) (d i))) x (factorialWeight s) s := by
+  subst s
+  simp_rw [hu]
+  exact convolve _ _ _ x (factorial_linear q) (factorial_coefficients q r) rest
+
+theorem factorial_last {d : Option (D α)} (q : ℝ) {x : ℕ → α}
+    (eq : d = factorialSeries (Real.exp (-q)) q x) : Law d x (factorialWeight q) q :=
+  eq.symm ▸ singleton x (factorial_linear q)
 
 theorem Law.unit {d : Option (D α)} {x w m} (h : Law d x w m) : massValue d = some 1 := by
   exact (h.affine (fun _ => some 1) 1 0 (by simp)).trans (by simp)
@@ -204,9 +260,10 @@ macro "qsym_count_report " a:term:arg k:term:arg w:term:arg m:term:arg : tactic 
     simp only [Binding.Expr.evalDirect_eq, Readable.sumNatD, Readable.lam, Readable.δ,
       Readable.useVar, Readable.scaleD, Readable.scaleRatD, Readable.unary, Readable.binary,
       Readable.scalar, Readable.natR, Readable.intR, Readable.fracR, Readable.ratR, Readable.real,
-      Readable.nat, evalProbeMul, factorial_nat_add, factorial_nat_mul, Binding.Expr.eval,
+      Readable.nat, Readable.invR, Readable.castNR, Readable.castQR, Readable.castZQ, Readable.castNZ,
+      evalProbeAdd, evalProbeMul, factorial_nat_add, factorial_nat_mul, Binding.Expr.eval,
       Binding.Env.cons, Expr.eval, Functions.castQR, Functions.castNZ, Functions.castZQ,
-      Functions.addN, Functions.mulN, Functions.powRN, Function2.apply, Function1.apply,
+      Functions.addN, Functions.mulN, Functions.powRN, Functions.expR, Function2.apply, Function1.apply,
       if_true, Option.some_bind, Option.bind_some, Rat.cast_div, Rat.cast_ofNat, Rat.cast_one,
       Value.mul, Option.map, Bind.bind, Pure.pure]
   ))
@@ -235,6 +292,22 @@ macro "qsym_count_last " p:term:arg q:term:arg : tactic =>
     funext i
     norm_num [diracValue, scaleValue]
     all_goals repeat' first | ring1 | congr 1
+  ))
+
+macro "qsym_count_factorial " q:term:arg r:term:arg : tactic =>
+  `(tactic| (
+    refine factorial_step $q $r _ _ (by norm_num) ?_ ?_
+    · intro i
+      norm_num [factorialWeight, Functions.gammaR, Value.inv, Value.add, add_comm _ (i : ℝ), Nat.add_comm 1,
+        factorial_domain i, Real.Gamma_nat_eq_factorial, Nat.factorial_ne_zero, Value.mul, div_eq_mul_inv]
+      all_goals first | ring1 | congr 1 <;> ring1
+    intro i
+  ))
+
+macro "qsym_count_factorial_last " q:term:arg : tactic =>
+  `(tactic| (
+    refine factorial_last $q ?_
+    qsym_series_rows
   ))
 
 end Counting

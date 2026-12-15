@@ -143,6 +143,17 @@ theorem series_first (w : ℕ → ℝ) (x : ℕ → α) (hw : w 0 = 1)
   change some (w i * f (x i)) = _
   cases i <;> simp [hw, hz]
 
+/-- Affine tests against a normalized exponential series. -/
+theorem factorial_linear (q a b : ℝ) :
+    HasSum (fun i : ℕ => Real.exp (-q) * q^i / i.factorial * (a + b*i)) (a + b*q) := by
+  have h := (((expSeries_sum q).mul_left a).add
+    ((expSeries_first q).mul_left b)).mul_left (Real.exp (-q))
+  rw [show Real.exp (-q) * (a * Real.exp q + b * (q * Real.exp q)) = a + b*q by
+    rw [Real.exp_neg]; field_simp; ring] at h
+  refine h.congr_fun ?_
+  intro i
+  ring
+
 theorem factorial_mean {d : Option (D ℕ)} (p q : ℝ) (x : ℕ → ℕ)
     (a s : ℕ) (v : ℝ) (hp : 0 < p) (hq : 0 ≤ q) (hx : ∀ i, x i = a + s*i)
     (hv : (a:ℝ) + s*q = v) (src : d = factorialSeries p q x) :
@@ -150,17 +161,13 @@ theorem factorial_mean {d : Option (D ℕ)} (p q : ℝ) (x : ℕ → ℕ)
   apply (factorial_normalize p q x hp hq src (fun _ => rfl)).mean
   change probe _ _ = _
   rw [factorialSeries, seriesD, probe_nat_sum]
-  have h := (((expSeries_sum q).mul_left (a : ℝ)).add
-    ((expSeries_first q).mul_left (s : ℝ))).mul_left (Real.exp (-q))
-  rw [show Real.exp (-q) * ((a:ℝ) * Real.exp q + (s:ℝ) * (q * Real.exp q)) = v by
-    rw [← hv, Real.exp_neg]; field_simp; ring] at h
+  have h := factorial_linear q a s
+  rw [hv] at h
   refine Summation.of_hasSum _ _ _ _ ?_ h.summable.norm h
   intro i
   change some (Real.exp (-q) * q^i / i.factorial * x i) = _
   rw [hx]
   simp only [Nat.cast_add, Nat.cast_mul]
-  congr 1
-  ring
 
 /-- The fixed point and the explicit geometric series have the same
 normalization and first moment once checked against their rows. -/
@@ -250,6 +257,7 @@ macro "qsym_series_rows" : tactic => `(tactic| (
   norm_num [Function1.apply, Functions.gammaR, Value.inv, Value.add, add_comm _ (i : ℝ), Nat.add_comm 1,
     factorial_domain i, Real.Gamma_nat_eq_factorial, Nat.factorial_ne_zero,
     Value.mul, div_eq_mul_inv]
+  all_goals try apply And.intro
   all_goals first | ring1 | congr 1 <;> first | ring1 | congr 1 <;> ring
 ))
 

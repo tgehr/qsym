@@ -128,6 +128,11 @@ struct LatticeLaw{
 	// can be checked by ring normalization at an arbitrary index.
 	private string leanWeight(Rational q,string i) const{
 		auto term="("~q.toString~")";
+		if(poisson){
+			if(q.one) term="";
+			else term~=" * ";
+			return term~"Real.exp (-("~ratio.toString~")) * ("~ratio.toString~")^"~i~" / ("~i~".factorial : ℝ)";
+		}
 		foreach(j;1..shape){
 			auto k=to!string(j);
 			term~=" * (("~i~" : ℝ) + "~k~") / "~k;
@@ -149,6 +154,10 @@ struct LatticeLaw{
 		auto n=scalarSyntax?"floorN("~i~")":i;
 		auto domain=i~(scalarSyntax?"="~n:"∈ℕ")~(count?"∧"~n~"<"~to!string(count):"");
 		auto q=normalize?initial/mass:initial;
+		if(poisson&&scalarSyntax){
+			auto base=ratio.integral?ratio.toString:"("~ratio.toString~")";
+			return "["~domain~"]·"~(q.one?"":q.toString~"·")~"exp(-"~ratio.toString~")·"~base~"^"~n~"/tgamma(1+"~n~")";
+		}
 		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize,false):weight(q,n));
 	}
 	string measure(string axis,bool normalize=false,string[] parameters=null) const{
