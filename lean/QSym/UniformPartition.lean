@@ -492,7 +492,10 @@ macro "qsym_partition " a:term:max b:term:max z:term:max d:term:max : tactic => 
   try
     first | apply checked_real | apply checked_real_mean
     · intro x
-      exact ⟨_, rfl⟩
+      first
+      | exact ⟨_, rfl⟩
+      | unfold Success
+        norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply]
   first
   | refine report $a $b $z (by norm_num) (by norm_num) ?_ ?_ ?_ (by qsym_partition_moment)
   | refine report_mean $a $b $z $d (by norm_num) (by norm_num) ?_ ?_ ?_ (by qsym_partition_moment) (by qsym_partition_moment)
