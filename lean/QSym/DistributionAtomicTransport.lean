@@ -117,6 +117,42 @@ theorem Transport.fixed_swap {push : Option (D α) → Option (D α)} (tr : Tran
   exact and_congr Iff.rfl (forall_congr' fun n =>
     ⟨(stages n).stage (s n), (stages n).symm.stage (s n)⟩)
 
+theorem Transport.comp {g h : Option (D α) → Option (D α)}
+    (hg : Transport g) (hh : Transport h) : Transport (fun v => g (h v)) where
+  missing := by rw [hh.missing, hg.missing]
+  zero := by rw [hh.zero, hg.zero]
+  add a b := by rw [hh.add, hg.add]
+  scale r a := by rw [hh.scale, hg.scale]
+
+/-- If transporting the emission leaves it unchanged, the same is true
+of every finite approximation. Removing the transport therefore preserves
+the full distribution, even for a missing rate or an unbounded limit. -/
+theorem Transport.fixed_invariant {push : Option (D α) → Option (D α)} (tr : Transport push)
+    (seed : Option (D α)) (r : Option ℝ) (stable : push seed = seed)
+    {f g : D α → Option (D α)}
+    (left : ∀ d, f d = addValue seed (scaleValue r (push (some d))))
+    (right : ∀ d, g d = addValue seed (scaleValue r (some d))) :
+    fixedValue (some f) = fixedValue (some g) := by
+  have scale (v : Option (D α)) (h : push v = v) : push (scaleValue r v) = scaleValue r v := by
+    cases r with
+    | none => exact tr.missing
+    | some a => rw [tr.scale, h]
+  have stages (n : ℕ) : iterateBody f n = iterateBody g n ∧
+      push (iterateBody g n) = iterateBody g n := by
+    induction n with
+    | zero => exact ⟨rfl, tr.zero⟩
+    | succ n ih =>
+      rw [iterateBody, iterateBody, ih.1]
+      cases h : iterateBody g n with
+      | none => exact ⟨rfl, tr.missing⟩
+      | some d =>
+        have hd := ih.2
+        rw [h] at hd
+        change f d = g d ∧ push (g d) = g d
+        rw [left, right, hd, tr.add, stable, scale _ hd]
+        exact ⟨rfl, rfl⟩
+  exact congrArg limitValue (funext fun n => (stages n).1)
+
 theorem Transport.reemit {push : Option (D α) → Option (D α)} (tr : Transport push)
     (point : ∀ a, push (some (.dirac a)) = some (.dirac a)) {d : D α} {k : Weights α}
     (hd : Represents d k) : push (some d) = some d := by

@@ -3972,6 +3972,12 @@ private Case[] cases(){
 	Case("ExactMomentRational","λ(q:ℝ).∑(n:ℕ). (((1/3*(n:ℚ)^2-(n:ℚ)/2):ℝ))*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). q·(q·(5/6)-1/6)·((-q+1)^3)⁻¹"),
 	Case("ExactMomentCrossed","λ(q:ℝ).∑(n:ℕ). (((3*n+1:ℤ)^2:ℝ))*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). (q·(4·q+13)+1)·((-q+1)^3)⁻¹"),
 	Case("ExactMomentMixed","λ(q:ℝ).∑(n:ℕ). (((n^2:ℕ):ℝ)+(n:ℝ)+1/3)*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). (q·(q·(1/3)+4/3)+1/3)·((-q+1)^3)⁻¹"),
+	Case("InvariantTransportScale","μ(d:Distribution(ℕ)).addD(scaleD(1/2,δ(0)),scaleD(1/2,bindD(d,λ(n:ℕ).δ(2*n))))","Distribution(ℕ)","δ(0)"),
+	Case("InvariantTransportAddition","μ(d:Distribution(ℕ)).addD(δ(0),scaleD(1/2,bindD(d,λ(n:ℕ).δ(n+n))))","Distribution(ℕ)","Λ(x:ℕ). 2·δ(0)[x]"),
+	Case("InvariantTransportSquare","μ(d:Distribution(ℕ)).addD(scaleD(2/3,bindD(d,λ(n:ℕ).δ(n*n))),scaleD(1/3,δ(1)))","Distribution(ℕ)","δ(1)"),
+	Case("InvariantTransportAffine","μ(d:Distribution(ℝ)).addD(scaleD(1/3,δ((2:ℝ))),scaleD(2/3,bindD(d,λ(x:ℝ).δ(6-2*x))))","Distribution(ℝ)","δ(2:ℝ)"),
+	Case("InvariantTransportMixture","massD(μ(d:Distribution(ℕ)).addD(addD(scaleD(1/4,δ(0)),scaleD(1/4,δ(1))),scaleD(1/2,bindD(d,λ(n:ℕ).δ(n*n)))))","ℝ","1"),
+	Case("InvariantTransportComposed","μ(d:Distribution(ℕ)).addD(scaleD(1/2,δ(2)),scaleD(1/2,bindD(bindD(d,λ(x:ℕ).δ(x+3)),λ(y:ℕ).δ(y sub 3))))","Distribution(ℕ)","δ(2)"),
 	Case("TransportFirstMass","massD(μ(d:Distribution(ℕ)).addD(scaleD(1/2,bindD(d,λ(n:ℕ).δ(n+1))),scaleD(1/2,δ(0))))","ℝ","1"),
 	Case("TransportFirstSecondMoment","massD(weightD(λ(n:ℕ).(n:ℝ)^2,μ(d:Distribution(ℕ)).addD(scaleD(1/2,bindD(d,λ(n:ℕ).δ(n+1))),scaleD(1/2,δ(0)))))","ℝ","3"),
 	Case("TransportFirstStride","massD(weightD(λ(n:ℕ).(n:ℝ),μ(d:Distribution(ℕ)).addD(scaleD(2/3,bindD(d,λ(n:ℕ).δ(n+2))),scaleD(1/3,δ(4)))))","ℝ","8"),
@@ -7454,6 +7460,8 @@ private void run(string directory){
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
 		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name.indexOf("InvariantTransport")==0)
+			enforce(certificate.indexOf("Distribution.Atomic.Transport.fixed_invariant ")>=0,c.name);
 		if(c.name.indexOf("KnownSeriesFactor")==0)
 			enforce((certificate.indexOf("SummationLinearity.factor_known ")>=0)==(c.name!="KnownSeriesFactorDivergent"),c.name);
 		if(c.name=="RewrapSuccess"||c.name=="RewrapCaptured"||c.name=="UnwrapRealMissingScore")
@@ -11655,7 +11663,7 @@ private void run(string directory){
 		"μ(d:Distribution(ℝ)).addD(δ((1:ℝ)),scaleD(1/2,bindD(d,λ(x:ℝ).δ(5-x/0))))",
 		"μ(d:Distribution(ℕ)).addD(δ(0),scaleD(massD(d),bindD(d,λ(n:ℕ).δ(n+1))))",
 		"μ(d:Distribution(ℕ)).addD(scaleD(massD(d),δ(0)),scaleD(1/2,bindD(d,λ(n:ℕ).δ(n+1))))",
-		"μ(d:Distribution(ℕ)).addD(δ(0),scaleD(1/2,bindD(d,λ(n:ℕ).δ(n+n))))",
+		"μ(d:Distribution(ℕ)).addD(δ(1),scaleD(1/2,bindD(d,λ(n:ℕ).δ(n+n))))",
 		"μ(d:Distribution(ℝ)).scaleD(1/2,addD(δ(massD(d)),d))", "μ(d:Distribution(ℝ)).scaleD(-1,addD(δ(0),d))",
 		"μ(d:Distribution(ℝ)).addD(scaleD(-1,d),d)", "μ(d:Distribution(ℝ)).Λx. x·d[x]",
 		"μ(d:Distribution(ℝ)).addD(δ(0),scaleD(massD(d),d))", "μ(d:Distribution(ℝ)).addD(Λx.λ[x],scaleD(1/2,d))",
