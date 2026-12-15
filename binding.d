@@ -34015,8 +34015,17 @@ final class Bindings{
 					if(r.trigParameters){
 						auto phase=cert.quadratic(r.trigPhase);
 						if(r.trigZero!=uint.max) phase="(Distribution.StepSource.Quadratic.fill0 "~cert.closedProof(at(r.trigZero),Rational(0))~" "~phase~")";
-						auto law=r.primitiveOrder?"("~ns~(r.error==2?"errorTailIterate ":"errorIterate ")~to!string(r.primitiveOrder)~")":ns~primitive;
-						return "("~ns~"parameters "~law~" rfl rfl "~extension~" "~phase~")";
+						auto law=ns~primitive~" rfl rfl";
+						if(r.primitiveOrder){
+							auto order=to!string(r.primitiveOrder);
+							if(r.error==2)
+								law="("~ns~"errorTailIterate "~order~") ("~ns~"errorTail_none "~order~") ("~ns~"errorTail_none "~to!string(r.primitiveOrder+1)~")";
+							else{
+								auto missing="("~ns~"errorPair_none "~order~")";
+								law="("~ns~"errorIterate "~order~") "~missing~".1 "~missing~".2";
+							}
+						}
+						return "("~ns~"parameters "~law~" "~extension~" "~phase~")";
 					}
 					auto phase=cert.affineProof(r.trigPhase);
 					auto inverse=scalar(context(at(d.minusOne)),arena.real_(r.inverseSlope));

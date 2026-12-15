@@ -386,5 +386,24 @@ theorem errorTailIterate (n : ℕ) : HasPrimitive (errorTail n) (errorTail (n+1)
       ring
     exact p.sub (dg x)
 
+/-- Do not rely on reducing a reciprocal of a real numeral when the phase
+is absent. The other factors already make the value absent. -/
+theorem errorPair_none (n : ℕ) :
+    (errorPair n).1 none = none ∧ (errorPair n).2 none = none := by
+  induction n with
+  | zero => exact ⟨rfl, rfl⟩
+  | succ n ih =>
+    refine ⟨ih.2, ?_⟩
+    simp only [errorPair, ih.1, ih.2]
+    cases Value.inv (some (((n+2 : ℕ) : ℤ) : ℝ)) <;> rfl
+
+theorem errorTail_none (n : ℕ) : errorTail n none = none := by
+  match n with
+  | 0 => rfl
+  | 1 => rfl
+  | k+2 =>
+    rw [errorTail, (errorPair_none _).1]
+    rfl
+
 end HasPrimitive
 end QSym.Distribution.StepSource
