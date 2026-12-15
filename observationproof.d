@@ -172,7 +172,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             } else if (report.massTactic.length) {
                 code ~= "  have h := conserved γ ξ ρ\n  exact ⟨_, _, h, h, by norm_num, le_rfl, by norm_num⟩\n";
             } else {
-                enforce(report.relation == "Normalized" || report.relation == "NestedNormalized",
+                enforce(report.relation == "Normalized" || report.relation == "NestedNormalized" ||
+                        report.relation == "BoundedNormalized",
                         "no positive mass certificate for this observation");
                 code ~= "  obtain ⟨z, hz, h, _⟩ := reported γ ξ ρ\n" ~
                         "  exact ⟨_, _, h, h, hz.le, le_rfl, by simp [hz.ne']⟩\n";

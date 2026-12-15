@@ -271,6 +271,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return Report(uniform.law,uniform.relation,uniform.tactic,uniform.tactic,true,
                       uniform.relation == "BoundedEq" ?
                           "apply Distribution.Uniform.sum_mass_one <;> norm_num" : null);
+    import qsym.partitionreport : partitionReport;
+    auto partition = partitionReport(a,result);
+    if (partition.available) return partition;
     auto spline = splineReport(a,result);
     if (spline.tactic.length)
         return Report(spline.law,"BoundedEq",spline.tactic,spline.tactic,true,"qsym_spline_mass");
