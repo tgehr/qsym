@@ -27,7 +27,7 @@ ReadableLean readableLean(Arena arena, FunctionResult result, bool original = fa
     auto name = original ? "original" : "answer";
     enforce(b.context(output) == b.empty(), "readable output requires a closed binding context");
     auto printer = Printer(arena,b);
-    auto body = withSyntaxStack(() => printer.expression(output.id));
+    auto body = withSyntaxStack(() => printer.render(output.id));
     return ReadableLean(
         "open QSym.Readable in\n" ~
         "noncomputable def " ~ name ~ " (γ : Binding.Globals) : Binding.Expr [] " ~ b.leanType(b.type(output)) ~
@@ -99,7 +99,67 @@ private struct Printer {
         return "scalar " ~ scalar(id);
     }
 
+    // The ordinary notation is best for small terms. If inlining the
+    // proof DAG exhausts the printing budget, share common subexpressions
+    // with typed lets. Each binder starts a fresh block, so a shared open
+    // expression can never refer to a variable in a sibling scope.
+    private struct Block {
+        uint[uint] uses;
+        string[uint] names;
+        string[] declarations;
+    }
+    private Block block;
+    private string[] context;
+    private uint serial;
+    private bool sharing;
+
+    string render(uint id) {
+        try return expression(id);
+        catch (Exception e) {
+            if (budget) throw e;
+        }
+        budget = 32768;
+        sharing = true;
+        return scopedBody(id,2);
+    }
+
+    private void count(uint id, uint level) {
+        enforce(level < 512 && block.uses.length <= budget, "readable Lean endpoint is too large");
+        if (++block.uses[id] > 1) return;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.lambda || n.op == BoundOp.set || n.op == BoundOp.fixed) return;
+        foreach (child; [n.a,n.b,n.c])
+            if (child != uint.max) count(child,level+1);
+    }
+
+    private string scopedBody(uint id, uint indent) {
+        auto outer = block;
+        block = Block.init;
+        scope(exit) block = outer;
+        count(id,0);
+        auto value = expression(id,0,cast(uint)context.length,indent);
+        if (!block.declarations.length) return value;
+        auto separator = "\n" ~ " ".replicate(indent);
+        return block.declarations.join(separator) ~ separator ~ value;
+    }
+
     string expression(uint id, int precedence = 0, uint scopeDepth = 0, uint indent = 2) {
+        if (sharing && block.uses.get(id,0)>1) {
+            if (auto name = id in block.names) return *name;
+            auto t = b.at(id);
+            if (b.node(t).a != uint.max) {
+                auto value = inlineTerm(id,0,scopeDepth,2*scopeDepth+4);
+                auto name = text("part",++serial);
+                auto type = "Binding.Expr [" ~ context.join(", ") ~ "] " ~ b.leanType(b.type(t));
+                block.declarations ~= "let " ~ name ~ " : " ~ type ~ " := " ~ value;
+                block.names[id] = name;
+                return name;
+            }
+        }
+        return inlineTerm(id,precedence,scopeDepth,indent);
+    }
+
+    private string inlineTerm(uint id, int precedence, uint scopeDepth, uint indent) {
         enter();
         scope(exit) --depth;
         auto t = b.at(id), n = b.node(t);
@@ -119,6 +179,14 @@ private struct Printer {
         }
         string varName(uint i) { return i ? text("x",i) : "x"; }
         string lambda(string type, string binder = "lam") {
+            if (sharing) {
+                auto outer = context;
+                context = type ~ context;
+                scope(exit) context = outer;
+                auto body = scopedBody(n.a,indent+2);
+                return binder ~ " " ~ type ~ " fun " ~ varName(scopeDepth) ~ " =>\n" ~
+                    " ".replicate(indent+2) ~ body;
+            }
             auto body = expression(n.a,0,scopeDepth+1,indent+2);
             return split(binder ~ " " ~ type ~ " fun " ~ varName(scopeDepth) ~ " =>",body);
         }

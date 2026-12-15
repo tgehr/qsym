@@ -7409,7 +7409,29 @@ private void checkPresentationSyntax(){
 	foreach(source;["δ(1)·δ(2)","1+δ(1)","δ(true)+δ(1)"]) assertThrown(s.run(a,source),source);
 }
 
+private void sharedEndpoint(string directory){
+	import qsym.binding:Bindings,BoundOp;
+	import qsym.functional:FunctionResult;
+	import qsym.readable:readableLean;
+	import std.string:indexOf;
+	// Sixteen doublings of an open measure expand to 65,536 copies.
+	// The generated lets must stay inside the lambda that binds x.
+	auto session=Session.open(),a=session.arena;
+	auto b=new Bindings(a);
+	auto scope_=b.push(b.empty(),b.scalarType(Sort.natural));
+	auto d=b.distribution(scope_,BoundOp.distributionDirac,[b.variable(scope_,0)]);
+	foreach(_;0..16) d=b.distribution(scope_,BoundOp.distributionAdd,[d,d]);
+	FunctionResult result;
+	result.bindings=b;
+	result.reduction.output=b.lambda(d);
+	auto view=readableLean(a,result);
+	enforce(view.definition.length<6000 && view.definition.indexOf("let part")>=0,"expanded a shared endpoint");
+	write(buildPath(directory,"SharedEndpoint.lean"),"import QSym\nnamespace QSym.CheckedAnswer\n"~
+		view.definition~"end QSym.CheckedAnswer\n");
+}
+
 private void run(string directory){
+	sharedEndpoint(directory);
 	checkPresentationSyntax();
 	foreach(c;cases()){
 		scope(failure) writeln("Failed distribution case: ",c.name);
