@@ -52,7 +52,7 @@ private string density(Interval[] boxes) {
         string z = "@axis@";
         if (!k.x.zero)
             z = "(" ~ z ~ (k.x < Rational(0) ? "+" ~ (-k.x).toString : "-" ~ k.x.toString) ~ ")";
-        auto power = z ~ "^" ~ to!string(boxes.length-1);
+        auto power = boxes.length == 2 ? z : z ~ "^" ~ to!string(boxes.length-1);
         if (!c.one) power = "(" ~ c.toString ~ "·" ~ power ~ ")";
         if (text.length) text ~= "+";
         text ~= "[" ~ k.x.toString ~ "≤@axis@∧@axis@≤" ~ upper ~ "]·" ~ power;
@@ -62,17 +62,31 @@ private string density(Interval[] boxes) {
 
 SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) {
     import std.array : join;
+    import std.algorithm : min, max;
+    import qsym.orbit : Reader;
     import qsym.collected : outcomeType;
     import qsym.types : TypeId;
     auto ty = outcomeType(result,checked);
     auto b = result.bindings;
     if (ty == TypeId.init || b.typePool.view(ty).kind != TypeKind.real_) return SplineReport.init;
     auto id = result.reduction.output.id;
-    auto tactic = checked ? "qsym_marked_spline" : "qsym_spline";
+    auto first = b.node(b.at(id));
+    bool joined;
+    if (!checked && first.op == BoundOp.distributionBind) {
+        auto k = b.node(b.at(first.b));
+        if (k.op == BoundOp.lambda) {
+            auto body = b.node(b.at(k.a));
+            joined = body.op == BoundOp.variable && body.data == 0;
+        }
+        if (joined) id = first.a;
+    }
+    auto marked = checked || joined;
+    auto step = marked ? "qsym_marked_spline" : "qsym_spline";
+    auto tactic = joined ? "qsym_affine_spline" : step;
     Interval[] boxes;
     string[] args;
     Rational mean;
-    string steps;
+    string steps = joined ? "\n  apply Distribution.Marks.projectReal" : "";
     while (true) {
         auto n = b.node(b.at(id));
         Interval x;
@@ -80,12 +94,44 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) 
         auto k = b.node(b.at(n.b));
         if (k.op != BoundOp.lambda || boxes.length >= 32) return SplineReport.init;
         boxes ~= x;
-        args ~= "(" ~ x.lo.toString ~ "," ~ x.hi.toString ~ ")";
-        steps ~= "\n  " ~ tactic ~ "_draw" ~ x.arguments;
-        mean = mean + (x.lo+x.hi)/Rational(2);
         id = k.a;
     }
-    if (boxes.length < 3 || !returnsSum(a,b,id,cast(uint)boxes.length,checked)) return SplineReport.init;
+    if (boxes.length < 2) return SplineReport.init;
+
+    // The variables are indexed from the innermost draw. Collect every
+    // occurrence of a sample before transforming its interval. In particular
+    // x+x-y uses two independent intervals and coefficients 2 and -1.
+    const count = cast(uint)boxes.length;
+    bool simple = returnsSum(a,b,id,count,marked);
+    Reader.Affine line;
+    if (!simple) {
+        if (count > line.slope.length) return SplineReport.init;
+        auto reader = Reader(a,b);
+        auto n = reader.node(id);
+        if (marked) {
+            if (n.op != BoundOp.distributionDirac) return SplineReport.init;
+            n = reader.node(n.a);
+        }
+        if (n.op != BoundOp.distributionDirac || !reader.affine(n.a,count,line))
+            return SplineReport.init;
+        if (!checked) tactic = "qsym_affine_spline";
+    }
+    foreach (i, ref x; boxes) {
+        if (simple) {
+            steps ~= "\n  " ~ step ~ "_draw" ~ x.arguments;
+        } else {
+            auto c = line.slope[count-i-1], d = i ? Rational(0) : line.offset;
+            // Transport on the whole line requires a bijection. Even a
+            // weight-zero region can contain an undefined continuation.
+            if (c.zero) return SplineReport.init;
+            steps ~= "\n  qsym_spline_affine_draw" ~ x.arguments ~
+                     " (" ~ c.toString ~ ") (" ~ d.toString ~ ")";
+            auto lo = c*x.lo+d, hi = c*x.hi+d;
+            x = Interval(min(lo,hi),max(lo,hi));
+        }
+        args ~= "(" ~ x.lo.toString ~ "," ~ x.hi.toString ~ ")";
+        mean = mean + (x.lo+x.hi)/Rational(2);
+    }
     auto pdf = density(boxes);
     if (!pdf.length) return SplineReport.init;
     auto params = " [" ~ args[0..$-2].join(",") ~ "] " ~ args[$-2] ~ " " ~ args[$-1];
@@ -93,7 +139,8 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) 
         "Distribution.Convolution.law (Distribution.Uniform.Spline.density" ~ params ~ ")",
         "1","fun x => (x : ℝ)",mean.toString,"0","1");
     law.density = pdf;
-    return SplineReport(law,tactic ~ params ~ steps ~ "\n  " ~ tactic ~ "_done");
+    auto done = simple ? step ~ "_done" : "qsym_spline_affine_done";
+    return SplineReport(law,tactic ~ params ~ steps ~ "\n  " ~ done);
 }
 
 unittest {
@@ -118,9 +165,21 @@ unittest {
     assert(!sum("x+z").tactic.length);
     assert(!sum("x+x+z").tactic.length);
     assert(!sum("x*y+z").tactic.length);
+    auto affine = sum("x+x-y+z+1/2");
+    assert(affine.law.mean == "3/2" && affine.tactic.length);
+    assert(affine.law.density == sum("2*x+z-y+1/2").law.density);
 
     FunctionSyntax syntax;
     auto marked = syntax.run(a,draw("x","1",draw("y","1",draw("z","1","δ(δ(x+y+z))"))));
     assert(!splineReport(a,marked).tactic.length);
     assert(splineReport(a,marked,true).law.density == r.law.density);
+    auto pair = syntax.run(a,draw("x","1",draw("y","1","δ(δ(x+x-y))")));
+    auto image = splineReport(a,pair,true);
+    assert(image.law.mean == "1/2");
+    assert(image.law.density == "([-1≤@axis@∧@axis@≤2]·(1/2·(@axis@+1))+" ~
+        "[0≤@axis@∧@axis@≤2]·(-1/2·@axis@)+[1≤@axis@∧@axis@≤2]·(-1/2·(@axis@-1)))");
+    assert(!splineReport(a,pair).tactic.length);
+    auto project = syntax.run(a,"bindD(" ~ draw("x","1",draw("y","1","δ(δ(x+x-y))")) ~
+        ",λ(d:Distribution(ℝ)).d)");
+    assert(splineReport(a,project).law.display == image.law.display);
 }

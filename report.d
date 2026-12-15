@@ -866,6 +866,10 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         auto remainder = zeroDensityReport(a,result,markers,false);
         if (remainder.law.literal.length) return remainder;
         if (!markers && result.bindings !is null && result.bindings.integrateContinuous()) {
+            import qsym.splinereport : splineReport;
+            auto spline = splineReport(a,result);
+            if (spline.tactic.length)
+                return Report(spline.law,"BoundedEq",spline.tactic,null,true,"qsym_spline_mass");
             auto smooth = smoothLaw(a, result);
             if (smooth.available) return smooth;
         }

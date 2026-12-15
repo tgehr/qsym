@@ -243,8 +243,8 @@ theorem identify {a b : ℝ} {ws : List Box} {t : ℝ}
   rfl
 
 macro "qsym_spline_ranges" : tactic => `(tactic| (
-  simp only [valid, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true]
-  norm_num
+  simp only [valid, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true] <;>
+    norm_num
 ))
 
 macro "qsym_spline_mass" : tactic => `(tactic| (
