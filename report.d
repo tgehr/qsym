@@ -6,6 +6,7 @@ import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena;
 import qsym.nested : observeNested;
 import qsym.product : productCollected;
+import qsym.statistics : Statistics;
 
 /// A symbolic test retains one atom or rejects the observation. Distinguish
 /// proving the test total from proving the atom has unit mass.
@@ -26,10 +27,10 @@ struct Report {
     bool indexed;
     string massTactic; // when the report requires an additional unit mass proof
 
-    import qsym.statistics : Statistics;
     Statistics* readings;
     import qsym.binding : BoundTerm;
     BoundTerm probedTree;
+    BindingResult* complement; // certified weight of the false event
     BindingResult* probe; // reduction under an arbitrary strict test
 
     GuardedPoint* guarded;
@@ -140,21 +141,27 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         booleanLaw = carrier != TypeId.init && result.bindings.typePool.view(carrier).kind == TypeKind.boolean;
         if (!normalize && !booleanLaw) return report;
     }
-    auto r = statistics(a,result,markers,mean || booleanLaw,normalize);
+    auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw);
     if (r is null && booleanLaw && normalize)
         r = statistics(a,result,markers,false,normalize);
     if (r is null || normalize && mean && r.surviving.zero) return report;
     if (booleanLaw && (!normalize || !r.evidence.zero)) {
         import qsym.collected : Points;
         import qsym.binding : BoundTerm;
-        if (r.symbolic || r.integral.output == BoundTerm.init || r.moment < Rational(0) ||
-            r.moment > r.surviving || hasNegativeScale(a,result)) return report;
-        Points points;
-        if (r.surviving > r.moment) points.add("(false)","(false)",r.surviving-r.moment);
-        if (!r.moment.zero) points.add("(true)","(true)",r.moment);
-        auto law = points.render("Bool",r.evidence,r.evidence-r.surviving,normalize);
-        if (!law.literal.length) return report;
-        report = Report(law,"BooleanProjection");
+        if (r.integral.output == BoundTerm.init || hasNegativeScale(a,result)) return report;
+        if (r.symbolic) {
+            if (syntax is null) return report;
+            report = booleanWeights(a,result,*syntax,*r,normalize);
+            if (!report.complement) return Report.init;
+        } else {
+            if (r.moment < Rational(0) || r.moment > r.surviving) return report;
+            Points points;
+            if (r.surviving > r.moment) points.add("(false)","(false)",r.surviving-r.moment);
+            if (!r.moment.zero) points.add("(true)","(true)",r.moment);
+            auto law = points.render("Bool",r.evidence,r.evidence-r.surviving,normalize);
+            if (!law.literal.length) return report;
+            report = Report(law,"BooleanProjection");
+        }
     } else if (!(mean || errorOnly)) {
         // Projecting a measure with zero evidence selects the empty law.
         // Even signed kernels have this query semantics. Do not conclude
@@ -188,6 +195,37 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
             report.law.mean = syntax.format(a,view);
         } else report.law.mean = (normalize ? r.moment/r.surviving : r.moment).toString;
     }
+    return report;
+}
+
+// Compute the complement on raw masses. The common evidence factor
+// is applied to both events, including in a checked observation.
+private Report booleanWeights(Arena a, FunctionResult result, ref FunctionSyntax syntax,
+                              ref Statistics r, bool normalize) {
+    import qsym.ir : Rational;
+    auto b = result.bindings, x = r.division.output, ctx = b.empty(), one = a.real_(1);
+    auto minus = b.primitive(a.mul(one,one,true),[x,b.scalar(ctx,a.real_(-1))]);
+    auto rest = b.primitive(a.add(one,one,true),[b.scalar(ctx,a.real_(r.surviving)),minus]);
+    auto reduction = b.normalize(rest,4096,true);
+    if (reduction.exhausted || b.node(reduction.output).op != BoundOp.scalar) return Report.init;
+    auto factor = normalize ? Rational(1) / r.evidence : Rational(1);
+    auto prefix = factor.one ? "" : factor.toString ~ "·";
+    Collected law;
+    law.leanType = "Bool";
+    law.mass = r.evidence.toString;
+    law.successMass = r.surviving.toString;
+    law.values = ["(false)","(true)"];
+    result.outputAxis = null;
+    foreach (i,weight; [reduction,r.division]) {
+        result.reduction = weight;
+        auto shown = prefix ~ "(" ~ syntax.format(a,result) ~ ")·";
+        law.factors ~= shown;
+        law.atoms ~= shown ~ "δ" ~ law.values[i];
+    }
+    law.display = law.atoms[0] ~ "+" ~ law.atoms[1];
+    auto report = Report(law,"BooleanProjection");
+    report.complement = new BindingResult;
+    *report.complement = reduction;
     return report;
 }
 

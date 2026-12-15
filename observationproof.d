@@ -81,6 +81,16 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~
             "Distribution.diracValue " ~ value ~ "\n";
     }
+    auto weights = report.complement !is null;
+    if (weights) {
+        auto r = report.readings;
+        auto scale = unnormalized || r.evidence.one ? "" : "((" ~ r.evidence.toString ~ " : ℝ)⁻¹) •ᵐ ";
+        code ~= endpointFor("TrueWeight",r.division.output) ~ endpointFor("FalseWeight",report.complement.output) ~
+            "\nnoncomputable def displayed" ~ args ~ " : Option (Distribution.D Bool) := do\n" ~
+            "  let no ← (FalseWeight.answer γ).evalDirect ξ ρ\n" ~
+            "  let yes ← (TrueWeight.answer γ).evalDirect ξ ρ\n" ~
+            "  return " ~ scale ~ "(no •ᵐ δᵐ false +ᵐ yes •ᵐ δᵐ true)\n";
+    }
     if(law.literal.length)
         code~="\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
             " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
@@ -107,7 +117,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide") return sound;
+        if (name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     string linear;
@@ -115,7 +125,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
                  replay("Probe",*report.probe) ~ "\n  qsym_probe_casts probeProof Probe.answer\n";
     auto r=report.readings;
-    string evidence,surviving,moment,division,domain;
+    string evidence,surviving,moment,division,domain,other;
     string[] projections;
     if(r !is null) {
         evidence=replay("Evidence",r.total);
@@ -123,7 +133,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         if(expectation || report.relation == "BooleanProjection") {
             foreach(i,projection; r.projections) projections ~= replay(text("Moment",i),projection);
             if (!projections.length) moment=replay("Moment",r.integral);
-            if (symbolic) {
+            if (symbolic || weights) {
+                if (weights) other = replay("Complement",*report.complement);
                 division = replay("Divide",r.division);
                 domain = replay("AverageDomain",r.domain);
             }
@@ -229,20 +240,39 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
         if (report.relation == "BooleanProjection") {
             auto projected = unnormalized ? success : "(Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~ ")";
-            auto m = "(" ~ r.moment.toString ~ ")";
-            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.TotalEq " ~ projected ~ " displayed := by\n" ~
-                "  have hs : Distribution.massValue " ~ success ~ " = some " ~ u ~ " := by\n" ~
+            auto m = weights ? "m" : "(" ~ r.moment.toString ~ ")";
+            auto shown = weights ? "(displayed γ ξ ρ)" : "displayed";
+            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.TotalEq " ~ projected ~ " " ~ shown ~ " := by\n";
+            if (weights)
+                code ~= "  let yes := (TrueWeight.answer γ).evalDirect ξ ρ\n" ~
+                    "  have hd : Binding.definedValue yes = some true := " ~ domain ~ "\n" ~
+                    "  obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp (Option.some.inj hd)\n" ~
+                    "  have hv : _ = yes := " ~ division ~ "\n" ~
+                    "  have hn : (FalseWeight.answer γ).evalDirect ξ ρ = some (" ~ u ~ " - m) := by\n" ~
+                    "    have he : Value.add (some " ~ u ~ ") (Value.mul yes (some (-1))) =\n" ~
+                    "        (FalseWeight.answer γ).evalDirect ξ ρ := by\n" ~
+                    "      refine Eq.trans ?_ " ~ other ~ "\n" ~
+                    "      apply congrArg₂ Value.add\n" ~
+                    "      · qsym_collect_casts\n        qsym_collect_pairing\n" ~
+                    "      · apply congrArg₂ Value.mul\n        · rfl\n        · qsym_collect_casts\n          qsym_collect_pairing\n" ~
+                    "    rw [← he, hm]\n    qsym_collect_pairing\n";
+            code ~= "  have hs : Distribution.massValue " ~ success ~ " = some " ~ u ~ " := by\n" ~
                 "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ surviving ~ "\n" ~
                 "  have ht : Distribution.massValue (Distribution.weightValue\n" ~
                 "      (some fun x : Bool => some (if x then 1 else 0)) " ~ success ~ ") = some " ~ m ~ " := by\n" ~
-                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ moment ~ "\n" ~
-                "  intro f\n";
+                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n";
+            if (weights)
+                code ~= "    refine Distribution.measurement_unit (hv.trans hm) ?_ ?_\n" ~
+                    "    · qsym_stat " ~ moment ~ "\n    · qsym_collect_casts\n      qsym_collect_pairing\n";
+            else code ~= "    qsym_stat " ~ moment ~ "\n";
+            code ~= "  intro f\n";
             if (!unnormalized)
                 code ~= "  have hz : Distribution.massValue " ~ input.run ~ " = some " ~ z ~ " := by\n" ~
                     "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
                     "  rw [Distribution.normalizeAgainst, hz, Option.some_bind, if_neg (by norm_num),\n" ~
                     "    Distribution.integrate_scaleValue]\n";
             code ~= "  rw [Distribution.bool_pairing _ _ _ hs ht f]\n  unfold displayed\n" ~
+                (weights ? "  change (TrueWeight.answer γ).evalDirect ξ ρ = some m at hm\n  rw [hm, hn]\n" : "") ~
                 "  qsym_collect_pairing\n#qsym_check_axioms reported\n";
         }
         if (report.relation == "ZeroEvidence") {
