@@ -11975,6 +11975,49 @@ final class Bindings{
 			if(sum_==Term.init) return Term.init;
 			return origin.zero?sum_:arena.add(sum_,arena.number(-origin,sort),true);
 		}
+		// A polynomial particular solution can avoid a sum even when P
+		// contains Gamma factors. For R=A/B and S=C/D, look for h with
+		//   D(n)·(B(n)·h(n) - A(n)·h(n-1)) = B(n)·C(n).
+		// Reduce the images of 1,n,n²,… by their leading coefficients,
+		// retaining the preimage of each pivot. A vanished leading term
+		// (including a polynomial homogeneous solution) is harmless. This
+		// only proposes h. The checks below use the original recurrence,
+		// including its domain, not the cleared equation.
+		Number[] particularPolynomial(){
+			if(openForcing||symbolic!=Term.init||rationalSum) return null;
+			Number[] c,d; if(!rational(forcingTerm,c,d)) return null;
+			auto target=times(den,c),a=times(num,d),b=times(den,d);
+			auto width=a.length>b.length?a.length:b.length;
+			bool resonant=a.length==b.length&&a[$-1]==b[$-1];
+			if(!resonant&&target.length<width) return null;
+			// As in rational(), search through degree sixteen. If the
+			// leading terms differ, the degree of h is already forced.
+			auto limit=resonant?16:target.length-width;
+			if(limit>16) return null;
+			Number[][] images=new Number[][width+limit],preimages=new Number[][width+limit];
+			bool zero_(Number[] p){ return p.length==1&&p[0].zero; }
+			void reduce(ref Number[] image,ref Number[] preimage){
+				while(!zero_(image)){
+					auto i=image.length-1; if(i>=images.length||!images[i].length) break;
+					auto scale_=[-image[i]/images[i][i]];
+					image=plus(image,times(scale_,images[i]));
+					preimage=plus(preimage,times(scale_,preimages[i]));
+				}
+			}
+			auto monomial=[Number(1)];
+			foreach(k;0..limit+1){
+				auto p=monomial,image=plus(times(b,p),times(a,times([Number(-1)],shifted(p,-1))));
+				reduce(image,p);
+				if(!zero_(image)){
+					images[image.length-1]=image;
+					preimages[image.length-1]=p;
+				}
+				monomial=[Number(0)]~monomial;
+			}
+			auto minusTarget=times([Number(-1)],target),h=[Number(0)];
+			reduce(minusTarget,h);
+			return zero_(minusTarget)&&!zero_(h)?h:null;
+		}
 		bool opaque;
 		// With a forcing S, the product P with P(0)=1 scales the start and
 		// the sum of S(k)/P(k) for k=1…n: propose that sum where the
@@ -12031,11 +12074,18 @@ final class Bindings{
 			}
 			form=arena.add(form,partial,true); return true;
 		}
-		// Otherwise the candidate is P times the start plus that sum, left
-		// open: P alone is checked, as a product without a forcing.
+		Term correction;
 		if(forcingTerm!=Term.init&&!closes()){
-			if(direct==uint.max||rationalSum) return BoundTerm.init;
-			opaque=true; form=arena.number(Number(1),sort);
+			auto h=particularPolynomial();
+			if(h.length){
+				// f(n) = (f(0)-h(0))·P(n) + h(n).
+				form=arena.add(form,arena.number(-h[0],sort),true);
+				correction=expand(h);
+			}else{
+				// Leave the sum open, checking only the product P.
+				if(direct==uint.max||rationalSum) return BoundTerm.init;
+				opaque=true; form=arena.number(Number(1),sort);
+			}
 		}
 		// A sum left open divides by P, which must be nowhere zero after the
 		// start: a product of several linear factors stays factored there, as
@@ -12048,7 +12098,7 @@ final class Bindings{
 			return f==Term.init?arena.number(Number(1),sort):f;
 		}
 		if(!(polynomial.length==1&&polynomial[0].one)) form=arena.mul(form,opaque&&upper.length>1?factoredPolynomial():expanded,true);
-		if(!ratio.one&&(forcingTerm==Term.init||opaque)) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
+		if(!ratio.one&&(forcingTerm==Term.init||opaque||correction!=Term.init)) form=arena.mul(form,arena.call(power,[arena.number(ratio,sort),argument]),true);
 		if(symbolic!=Term.init) form=arena.mul(form,arena.call(power,[symbolic,argument]),true);
 		sortRange!"a>b"(lower);
 		foreach(r;gammaUpper) form=arena.mul(form,linear(r),true);
@@ -12072,6 +12122,7 @@ final class Bindings{
 			gammaFactor(arena.mul(c,arena.inv(g),true),arena.mul(c,arena.mul(arena.inv(point),arena.inv(g),true),true));
 		}
 		if(gammaPart!=Term.init) form=arena.mul(form,gammaPart,true);
+		if(correction!=Term.init) form=arena.add(form,correction,true);
 		// A rational candidate with a forcing in lowest terms: its numerator
 		// expanded over the linear factors left of its denominator.
 		Number[] top,bottom_;
@@ -12125,7 +12176,9 @@ final class Bindings{
 			// reads Γ(n+2-r) as (n+1-r)·Γ(n+1-r), and Γ as nowhere zero. Then
 			// the step equals that as an identity of fractions in n and in the
 			// Gamma functions there, which are defined at every index.
-			auto along=arena.mul(at_(formBase,succ),gammaNext,true),shift=arena.add(at_(form,succ),arena.mul(minus,along,true),true);
+			auto along=arena.mul(at_(formBase,succ),gammaNext,true);
+			if(correction!=Term.init) along=arena.add(along,at_(correction,succ),true);
+			auto shift=arena.add(at_(form,succ),arena.mul(minus,along,true),true);
 			bool vanishes(ScalarResult v){ return !v.exhausted&&arena.isNumber(v.output)&&arena.number(v.output).zero; }
 			auto factored=wide; factored.expandPowers=false;
 			auto d=simplifyDomain(arena,shift,[],wide),v=simplify(arena,shift,factored);

@@ -130,6 +130,11 @@ private Case[] cases(){
 		// A step that scales the previous value by a product that is known and
 		// nowhere zero, and adds a forcing whose sum stays open: the recursion
 		// of the value over the product adds the forcing over the product.
+		// Polynomial particular solutions both above and below the
+		// fraction bar, and after lifting a natural recursion.
+		Case("ParticularQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+n^3-3*n*n+n","λ(n:ℕ). -n^2+tgamma(n+1)"),
+		Case("ParticularReciprocal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/n+n-1+1/n","λ(n:ℕ). n+tgamma(n+1)⁻¹"),
+		Case("ParticularNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (n+2)*f(n sub 1)+n*n+2*n","λ(n:ℕ). floorN(3/2·(n+1)·(n+2)·tgamma(n+1)-n-2)"),
 		Case("LinearFactorialSum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n*f(n sub 1)+1","λ(n:ℕ). (∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹))·tgamma(n+1)"),
 		Case("LinearDerangements","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+(-1)^n","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(-1)^(x+1)))+1)·tgamma(n+1)"),
 		Case("LinearCallFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*n+1/n","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)⁻¹))+1)·tgamma(n+1)"),
@@ -628,6 +633,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Threshold")==0) enforce(proof.indexOf("Accumulate.threshold ")>=0,c.name~" missing threshold proof");
 		if(c.name.indexOf("Descending")==0&&c.name!="DescendingAtPoint") enforce(proof.indexOf("Accumulate.countdown")>=0,c.name~" missing countdown proof");
+		if(c.name.indexOf("Particular")==0) enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing checked recurrence solution");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("OpenForcing")==0) enforce(proof.indexOf("Summation.solve_linear")>=0,c.name~" missing open sum over the product");
 		if(c.name=="OpenForcingCollected") enforce(proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected scales");
