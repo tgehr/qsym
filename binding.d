@@ -15909,18 +15909,25 @@ final class Bindings{
 				// branch counts to avoid duplicating large continuations.
 				auto k=nodes[n.b];
 				if(k.op!=BoundOp.lambda) return false;
-				uint leaves(uint id,uint limit){
+				uint leaves(uint id,uint limit,bool continuation=false){
 					if(!limit) return 0;
 					auto branch=nodes[id];
-					if(branch.op==BoundOp.distributionDirac) return 1;
+					if(branch.op==BoundOp.distributionDirac||branch.op==BoundOp.distributionZero) return 1;
+					// A checked value may itself be a measure. Count a single
+					// elimination of that argument by its result branches.
+					if(continuation&&branch.op==BoundOp.distributionBind){
+						auto arg=nodes[branch.a],fn=nodes[branch.b];
+						if(arg.op!=BoundOp.variable||arg.data||fn.op!=BoundOp.lambda) return 0;
+						return leaves(fn.a,limit-1);
+					}
 					if(branch.op!=BoundOp.conditional) return 0;
-					auto yes=leaves(branch.b,limit-1);
+					auto yes=leaves(branch.b,limit-1,continuation);
 					if(!yes) return 0;
-					auto no=leaves(branch.c,limit-yes);
+					auto no=leaves(branch.c,limit-yes,continuation);
 					return no?yes+no:0;
 				}
 				auto count=leaves(n.a,8);
-				return count!=0 && leaves(k.a,8/count)!=0;
+				return count!=0 && leaves(k.a,8/count,true)!=0;
 			case BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionWeight:return true;
 			case BoundOp.apply,BoundOp.sequence,BoundOp.first,BoundOp.rest,BoundOp.get,
 				BoundOp.member,BoundOp.subset,BoundOp.typeEq,BoundOp.equal,BoundOp.tensor:return true;

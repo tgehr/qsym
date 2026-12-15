@@ -128,8 +128,23 @@ theorem compute {d : Option (D α)} {f : α → Option ℝ} {z : ℝ}
   rw [← hv]
   exact integral p q lo n x f a b hq hc hf
 
+theorem constant {d : Option (D α)} {f : α → Option ℝ} {z : ℝ}
+    (p q : ℝ) (lo n : ℕ) (x : α) (hq : 0 ≤ q) (hc : q < 1)
+    (hv : Value.mul (some (affine (p*q^lo) q n 1 0)) (f x) = some z)
+    (src : d = selected p q lo n (fun _ => x)) : probe d f = some z := by
+  cases he : f x with
+  | none => simp [he, Value.mul] at hv
+  | some y =>
+    refine compute p q lo n (fun _ => x) y 0 hq hc ?_ (by simp [he]) src
+    rw [he] at hv
+    change some (affine (p*q^lo) q n 1 0 * y) = some z at hv
+    rw [← Option.some.inj hv]
+    unfold affine
+    split_ifs <;> ring
+
 macro "qsym_window_source" : tactic => `(tactic| (
   unfold selected
+  try simp only [Readable.vector, Readable.consV, Readable.nilV, Readable.pair]
   qsym_grid_syntax
   apply congrArg sumNatValue
   apply congrArg Option.some
@@ -186,6 +201,21 @@ macro "qsym_window_point " p:term:arg q:term:arg lo:term:arg n:term:arg
   · qsym_window_source
   · unfold affine
     qsym_collect_pairing
+))
+
+macro "qsym_window_point_mean " p:term:arg q:term:arg lo:term:arg n:term:arg
+    x:term:arg z:term:arg : tactic => `(tactic| (
+  first
+  | refine ⟨$z, by norm_num, ?_, ?_⟩
+    · change probe _ (fun _ => some 1) = _
+      qsym_window_integral $p $q $lo $n (fun _ => $x) 1 0
+  | unfold RawIntegral
+  change probe _ _ = _
+  try rw [GeometricGrid.project]
+  refine constant $p $q $lo $n $x (by norm_num) (by norm_num) ?_ ?_
+  · unfold affine
+    qsym_collect_pairing
+  · qsym_window_source
 ))
 
 end QSym.Distribution.GeometricWindow

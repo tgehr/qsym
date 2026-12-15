@@ -5,7 +5,9 @@ import qsym.collected : Collected, Points, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Builtin, Op, Rational, Sort;
 import qsym.orbit : Reader, LatticeLaw, power;
-import qsym.types : TypeId;
+import qsym.product : ProductPrinter;
+import qsym.productmean : ProductMoments;
+import qsym.types : TypeId, TypeKind;
 import std.conv : text;
 
 @safe:
@@ -76,9 +78,6 @@ WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool 
     auto ty = outcomeType(result,markers);
     auto b = result.bindings;
     if (ty == TypeId.init || !b.integrateDiscrete()) return WindowReport.init;
-    bool realOutput = ty == b.scalarType(Sort.real_);
-    if (!realOutput && ty != b.scalarType(Sort.natural))
-        return WindowReport.init;
     auto bounds = Interval(Reader(a,b));
     auto id = result.reduction.output.id;
     Rational p,q;
@@ -94,33 +93,53 @@ WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool 
     if (!depth) return WindowReport.init;
     auto lo = bounds.lo, count = bounds.hi == long.max ? 0 : bounds.hi-lo;
     if (count > 256 || (lo+count)*q.words > 1024) return WindowReport.init;
+    auto valueId = id;
+    foreach (_; 0 .. (markers ? 2 : 1)) {
+        auto node = bounds.r.node(valueId);
+        if (node.op != BoundOp.distributionDirac) return WindowReport.init;
+        valueId = node.a;
+    }
+    auto value = b.at(valueId);
+    bool fixed = !b.depends(value,0);
     Rational origin, stride;
-    if (!bounds.r.point(id,markers ? 1 : 0,origin,stride)) return WindowReport.init;
-    if (stride.zero) {
-        auto point = bounds.r.node(id).a;
-        if (markers) point = bounds.r.node(point).a;
-        if (!bounds.r.constant(point,origin)) return WindowReport.init;
-    } else if (realOutput || !origin.integral || !stride.integral ||
-        origin < Rational(0) || stride < Rational(0)) return WindowReport.init;
+    if (!fixed && (ty != b.scalarType(Sort.natural) || !bounds.r.linear(valueId,origin,stride) ||
+        !origin.integral || !stride.integral || stride.zero ||
+        origin < Rational(0) || stride < Rational(0))) return WindowReport.init;
     auto lattice = LatticeLaw(origin + stride*Rational(lo),stride,p*power(q,lo),q,count);
     auto mass = lattice.mass;
     if (mass.words > 512) return WindowReport.init;
     auto r = "(" ~ q.toString ~ ")";
     auto z = "(" ~ mass.toString ~ ")";
     auto args = text(" (",p,") ",r," ",lo," ",count," ");
-    if (stride.zero) {
-        auto carrier = realOutput ? "ℝ" : "ℕ";
-        auto value = "(" ~ origin.toString ~ ")";
+    if (fixed) {
+        // Remove the unused summation binder before exposing product fields
+        // to callers. One geometric mass weights the entire joint point.
+        auto closed = b.substitute(value,b.empty(),[b.scalar(b.empty(),a.natural_(0))]);
+        auto printer = ProductPrinter(a,b);
+        auto carrier = printer.carrier(ty);
+        string shown, literal;
+        Rational[] coordinates;
+        if (!carrier.length || !printer.point(closed.id,shown,literal,coordinates))
+            return WindowReport.init;
+        auto kind = b.typePool.view(ty).kind;
+        bool product = kind == TypeKind.tuple || kind == TypeKind.vector || kind == TypeKind.unit;
         Points points;
-        points.add(value,value,mass);
+        points.add(product ? shown : "(" ~ shown ~ ")",
+            "(" ~ literal ~ ")",mass,product ? closed.id : uint.max);
         auto law = points.render(carrier,mass,Rational(0),normalize);
         if (!law.literal.length) return WindowReport.init;
-        law.mean = (normalize ? origin : origin*mass).toString;
-        law.score = "fun x => (x : ℝ)";
-        auto x = "(" ~ origin.toString ~ " : " ~ carrier ~ ")";
+        if (product) {
+            ProductMoments moments;
+            moments.add(mass,coordinates);
+            moments.finish(law,b.typePool,ty,normalize ? mass : Rational(1));
+        } else {
+            law.mean = (normalize ? coordinates[0] : coordinates[0]*mass).toString;
+            law.score = kind == TypeKind.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
+        }
+        auto x = "(" ~ literal ~ " : " ~ carrier ~ ")";
         if (markers) x = "(Distribution.Presentation.dirac " ~ x ~ ")";
         return WindowReport(law,"qsym_window_point" ~ args ~ x ~ " " ~ z,
-            "qsym_window_mean" ~ args ~ "(fun _ : ℕ => " ~ x ~ ") " ~ value ~ " 0 " ~ z);
+            "qsym_window_point_mean" ~ args ~ x ~ " " ~ z);
     }
     auto w = (normalize ? lattice.initial/mass : lattice.initial).toString;
     auto weight = "(" ~ w ~ ") * " ~ r ~ "^i";
@@ -178,4 +197,21 @@ unittest {
     // A positivity rewrite must not hide a zero selector under negation.
     auto selector = syntax.run(a,"∑(i:ℕ). [i=0]·(1/2)^i");
     assert(syntax.format(a,selector) == "1");
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    FunctionSyntax syntax;
+    auto term = syntax.run(a,"sumD(λ(i:ℕ).scaleD(1/3*(2/3)^i," ~
+        "if 2≤i then δ((3:ℝ,1/2:ℝ)) else zeroD(ℝ^2)))");
+    auto raw = geometricWindow(a,term,false,false,"x,y").law;
+    assert(raw.display == "4/9·δ(3,1/2)" && raw.mean == "(4/3,2/9)");
+    assert(raw.coordinates.length == 1 && raw.componentMeans.length == 2);
+    auto b = term.bindings;
+    assert(b.context(b.at(raw.coordinates[0].value)) == b.empty());
+    auto variable = syntax.run(a,"sumD(λ(i:ℕ).scaleD(1/3*(2/3)^i," ~
+        "if 2≤i then δ((i,i)) else zeroD(ℕ^2)))");
+    assert(!geometricWindow(a,variable,false,false,"x,y").tactic.length);
 }

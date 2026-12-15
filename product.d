@@ -48,7 +48,7 @@ package string productCarrier(Arena a, Bindings b, TypeId ty) {
     return printer.carrier(ty);
 }
 
-private struct ProductPrinter {
+package struct ProductPrinter {
     Arena a;
     Bindings b;
     // Shared types and terms can expand exponentially when written out.
