@@ -59,6 +59,41 @@ private bool emitsMarkers(FunctionResult result){
 	return visit(result.reduction.output.id,0,uint.max);
 }
 
+// A closed kernel can be observed pointwise. Apply it to distinct typed
+// environment slots. The observation proof is then universally quantified
+// over those slots, and still starts from the application of the input.
+private string openKernel(Arena a, ref FunctionSyntax syntax, ref FunctionResult result){
+	import qsym.binding:BoundOp;
+	import qsym.spec:Parameter;
+	auto b=result.bindings;
+	if(b is null || result.exhausted) return null;
+	auto applied=result.original, body=result.reduction.output;
+	bool[string] used;
+	used["x"]=true; // the observation axis
+	string prefix;
+	while(syntax.pool.view(b.type(applied)).kind==TypeKind.function_){
+		auto ty=syntax.pool.view(b.type(applied)).fields[0];
+		Sort s;
+		enforce(syntax.pool.scalarSort(ty,s),"observe needs scalar kernel arguments");
+		auto node=b.node(body);
+		auto hint=node.op==BoundOp.lambda?b.binderHint(body).name:null;
+		if(node.op==BoundOp.lambda) body=b.at(node.a);
+		if(!hint.length) hint="arg";
+		string name=hint;
+		for(uint i=1;name in used;++i) name=hint~i.to!string;
+		used[name]=true;
+		auto variable=a.variable(s,cast(uint)syntax.scalar.variables.length);
+		syntax.scalar.variables~=Parameter(name,s);
+		applied=b.apply(applied,b.scalar(b.empty(),variable));
+		prefix~="λ("~name~":"~syntax.typeName(ty)~"). ";
+	}
+	if(prefix.length){
+		result.original=applied;
+		result.reduction=b.normalize(applied,4096,true);
+	}
+	return prefix;
+}
+
 private int observe(string[] args){
 	import qsym.observationproof:observationCertificate;
 	import qsym.report:queryReport;
@@ -95,6 +130,7 @@ private int observe(string[] args){
 	FunctionSyntax syntax;
 	auto result=syntax.run(a,source,[],Options(DensityMode.preserve,true));
 	enforce(!syntax.scalar.variables.length&&!syntax.functions.length,"observe requires a closed expression without free variables");
+	auto prefix=openKernel(a,syntax,result);
 	enforce(result.bindings !is null&&syntax.pool.view(result.bindings.type(result.original)).kind==TypeKind.distribution,
 		"observe requires a distribution expression");
 	enforce(!result.exhausted,"simplification budget exhausted before observation");
@@ -114,7 +150,7 @@ private int observe(string[] args){
 		write(path,observationCertificate(a,syntax,result,report,expectation,SourceEmbedding.init,markers,raw));
 		stderr.writeln("Wrote ",path,". Check the certificate with Lean before relying on the result.");
 	}
-	writeln(errorOnly?report.law.error:expectation?report.law.mean:report.measure("x"));
+	writeln(prefix~(errorOnly?report.law.error:expectation?report.law.mean:report.measure("x")));
 	return 0;
 }
 

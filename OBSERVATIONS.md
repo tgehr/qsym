@@ -11,6 +11,17 @@ build/qsym observe --expectation --lean build/Observation.lean "$law"
 (cd lean && lake env lean ../build/Observation.lean)
 ```
 
+A closed function with scalar arguments can also be observed pointwise.
+The generated proof applies the original function to typed arguments of the
+environment and quantifies over that environment. If a continuation ignores
+a draw, its source still contributes to the mass. For example,
+
+```sh
+kernel='λ(n:ℕ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤3],lebesgueD()),λ(t:ℝ).δ(n+1))'
+build/qsym observe "$kernel"                # λ(n:ℕ). δ(n+1)[x]
+build/qsym observe --nonormalize "$kernel"  # λ(n:ℕ). 3·δ(n+1)[x]
+```
+
 The generated file starts with `original`, `answer` and any terminal values.
 Run Lean to check it. Both `make verify` and `make verify-full` exercise the
 standalone observation proofs. To run just this group after building QSym,

@@ -95,6 +95,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  return " ~ scale ~ "(no •ᵐ δᵐ false +ᵐ yes •ᵐ δᵐ true)\n";
     }
     auto constant = report.constant;
+    auto nestedPoint = constant !is null && report.relation.startsWith("View");
     if (constant !is null) {
         code ~= endpointFor("InputLaw",constant.source) ~ endpointFor("Atom",result.bindings.at(law.coordinates[0].value));
         if (constant.scale != BoundTerm.init) code ~= endpointFor("UnitScale",constant.scale);
@@ -185,8 +186,18 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "    unfold UnitScale.answer\n    qsym_collect_casts <;> norm_num\n";
         constantProof ~= "  have hx : Distribution.massValue (Distribution.diracValue " ~ original ~ ") = some 1 := by\n" ~
             "    unfold Atom.answer" ~ (scaledPoint ? " UnitScale.answer" : "") ~ "\n    qsym_stat " ~ defined ~ "\n" ~
-            "  exact (Distribution.constantPoint (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
-            "(Distribution.lawView id) hm (by norm_num) hx " ~
+            "  exact ";
+        import qsym.ir : Sort;
+        auto b = result.bindings;
+        auto ty = b.type(b.at(law.coordinates[0].value));
+        // A real-valued bind may use the graph representation. This bridge
+        // holds for every total test, including one vanishing at the point.
+        if (ty == b.scalarType(Sort.real_))
+            constantProof ~= "Distribution." ~ (unnormalized ? "transfer_raw" : "transfer_normalized") ~
+                " (Distribution.GraphFibre.realBind_total " ~ inputExpr ~
+                " (some fun _ => Distribution.diracValue " ~ value ~ ")) ";
+        constantProof ~= "(Distribution.constantPoint (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
+            (nestedPoint ? "(Distribution.lawView id)" : "id") ~ " hm (by norm_num) hx " ~
             (scaledPoint ? "(Distribution.view_unit_scale _ hw)" : "rfl") ~ ")" ~ (unnormalized ? ".2" : ".1") ~ "\n";
     }
 
@@ -210,8 +221,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
           "#qsym_check_axioms sourceSound\n";
     if (constant !is null) {
-        auto relation = unnormalized ? "ViewEq" : "ViewNormalized";
-        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " (Distribution.lawView id) " ~
+        auto relation = report.relation ~ (nestedPoint ? " (Distribution.lawView id)" : "");
+        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~
             input.run ~ " (displayed γ ξ ρ) := by\n" ~ constantProof ~ "#qsym_check_axioms reported\n";
     }
     if (guard !is null) {

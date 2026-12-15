@@ -589,8 +589,9 @@ private bool constantRow(FunctionResult result, out BoundTerm source, out BoundT
     return true;
 }
 
-// A first-class law is a single point even if it has no finite support.
-// Check the discarded source and the returned point independently.
+// A constant kernel may return a value depending on the surrounding
+// parameters. Recover the source mass and the point's definedness
+// independently. Neither proof requires enumerating the source's support.
 private Report constantValue(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize) {
     import qsym.binding : BoundTerm;
     import qsym.collected : PointDisplay, outcomeType;
@@ -598,7 +599,8 @@ private Report constantValue(Arena a, ref FunctionSyntax syntax, FunctionResult 
     import qsym.types : TypeId, TypeKind;
     import qsym.ir : Number;
     auto ty = outcomeType(result,false), b = result.bindings;
-    if (ty == TypeId.init || b.typePool.view(ty).kind != TypeKind.distribution) return Report.init;
+    if (ty == TypeId.init) return Report.init;
+    bool nested = b.typePool.view(ty).kind == TypeKind.distribution;
     BoundTerm source, row, scale;
     if (!constantRow(result,source,row)) return Report.init;
     auto n = b.node(row);
@@ -631,7 +633,9 @@ private Report constantValue(Arena a, ref FunctionSyntax syntax, FunctionResult 
     law.atoms = [shown];
     law.factors = [factor];
     law.coordinates = [PointDisplay(factor,point.id)];
-    auto report = Report(law,normalize ? "ViewNormalized" : "ViewEq");
+    auto relation = nested ? (normalize ? "ViewNormalized" : "ViewEq")
+                           : (normalize ? "Normalized" : "TotalEq");
+    auto report = Report(law,relation);
     report.constant = new ConstantValue(source,scale,mass.total,defined.total);
     return report;
 }

@@ -85,6 +85,24 @@ with tempfile.TemporaryDirectory() as directory:
     observe("--lean", proof, "--lean", proof, law, error="duplicate")
     assert proof.read_text(encoding="utf-8") == code
 
+    # The point is independent of the draw but depends on the kernel
+    # argument. Evidence is discarded only when normalization is requested.
+    d = "weightD(λ(t:ℝ).[0≤t∧t≤3],lebesgueD())"
+    constant = f"λ(n:ℕ).bindD({d},λ(t:ℝ).δ(n+1))"
+    assert observe("--lean", proof, constant) == "λ(n:ℕ). δ(n+1)[x]"
+    assert observe("--nonormalize", "--lean", proof, constant) == "λ(n:ℕ). 3·δ(n+1)[x]"
+    observe(f"λ(n:ℕ).bindD({d},λ(t:ℝ).δ(n sub 1))", error="terminal observation")
+    observe("λ(n:ℕ).bindD(lebesgueD(),λ(t:ℝ).δ(n))", error="terminal observation")
+
+    # The discarded source has no fixed finite size. The real-valued
+    # continuation uses graph binding and requires its total-test bridge.
+    draw = ("(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else "
+            "addD(scaleD(1/2,bindD(f(n sub 1),λ(x:ℕ).δ(2*x))),"
+            "scaleD(1/2,bindD(f(n sub 2),λ(x:ℕ).δ(2*x)))))(n)")
+    kernel = f"λ(n:ℕ).bindD({draw},λ(x:ℕ).δ((n:ℝ)))"
+    assert observe("--lean", proof, kernel) == "λ(n:ℕ). δ(n:ℝ)[x]"
+    assert "SourceMass.BindingCertificate" in proof.read_text()
+
     # A Lebesgue-null observation has defined zero evidence. Its normalized
     # answer is empty even if a literal zero tree was never constructed.
     null = f"bindD({unit},λ(t:ℝ).if t≠0 then zeroD(ℝ) else δ(t))"
