@@ -15979,7 +15979,10 @@ final class Bindings{
 					if(continuation&&branch.op==BoundOp.distributionBind){
 						auto arg=nodes[branch.a],fn=nodes[branch.b];
 						if(arg.op!=BoundOp.variable||arg.data||fn.op!=BoundOp.lambda) return 0;
-						return leaves(fn.a,limit-1);
+						// A continuation independent of both arguments is the
+						// same shared term after substitution in every live arm.
+						if(!depends(at(fn.a),0)&&!depends(at(fn.a),1)) return 1;
+						return leaves(fn.a,limit);
 					}
 					if(branch.op!=BoundOp.conditional) return 0;
 					auto yes=leaves(branch.b,limit-1,continuation);
@@ -23548,6 +23551,16 @@ final class Bindings{
 				}
 				if(!masksOnly&&primitiveOp(t.id,Op.mul)&&type(t)==scalarType(Sort.real_)){
 					auto changed=cancelPair(t,path); if(changed!=BoundTerm.init) return changed;
+				}
+				// A weighted row sees the same present parameter as an unweighted
+				// row. Keep the coefficient available to the series solvers.
+				if(n.op==BoundOp.distributionScale){
+					auto row=rewrite(at(n.b),path~1u,masksOnly);
+					if(row!=BoundTerm.init){
+						lifting=false;
+						return rebuild(t,ctx,[at(n.a),row]);
+					}
+					return BoundTerm.init;
 				}
 				if(n.op==BoundOp.conditional||n.op==BoundOp.guard||n.op==BoundOp.primitive||n.op==BoundOp.defined||n.op==BoundOp.holds||n.op==BoundOp.vectorCons||n.op==BoundOp.pair||n.op==BoundOp.get||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.tensor||n.op==BoundOp.distributionDirac){
 					BoundTerm[] children=[at(n.a)]; if(n.b!=uint.max) children~=at(n.b); if(n.c!=uint.max) children~=at(n.c);
