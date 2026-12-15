@@ -41,6 +41,7 @@ struct Report {
 
     GuardedPoint* guarded;
     ConstantValue* constant;
+    BoundTerm density; // a direct Lebesgue density after erasing null summands
     BoundTerm taggedPayload; // restore a pointwise success map in the proof
     bool symbolicLaw; // the terminal literal refers to scalar parameters of ξ
     string leanMean; // a first moment referring to those same parameters
@@ -173,6 +174,9 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
             if (!law.literal.length) return report;
             report = Report(law,"BooleanProjection");
         }
+    } else if (!(mean || errorOnly) && r.evidence.one && r.surviving.one && syntax !is null) {
+        report = directDensity(a,*syntax,result,markers,axis);
+        if (report.density == BoundTerm.init) return Report.init;
     } else if (!(mean || errorOnly)) {
         // Projecting a measure with zero evidence selects the empty law.
         // Even signed kernels have this query semantics. Do not conclude
@@ -295,6 +299,50 @@ private uint successSource(Arena a, FunctionResult result, uint id) {
     }
     auto arg = b.node(b.at(body.a));
     return arg.op == BoundOp.variable && arg.data == 0 ? n.a : uint.max;
+}
+
+// A unit density may be returned directly or mapped into success
+// markers. Arithmetic at a boundary sometimes leaves a finite summand
+// of mass zero. Check the entire summand before discarding it.
+private Report directDensity(Arena a, ref FunctionSyntax syntax, FunctionResult result,
+                             bool markers, string axis) {
+    import qsym.collected : outcomeType;
+    import qsym.ir : Sort;
+    auto b = result.bindings;
+    if (!axis.length || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_) ||
+        hasNegativeScale(a,result)) return Report.init;
+    auto live = result.reduction.output;
+    string[] cuts;
+    bool empty(uint id) {
+        auto part = result;
+        part.reduction.output = b.at(id);
+        auto law = markers ? checkedCollected(a,part,false) : collected(a,part,false);
+        return law.literal.length && law.mass == "0";
+    }
+    while (b.node(live).op == BoundOp.distributionAdd && cuts.length < 16) {
+        auto n = b.node(live);
+        if (empty(n.b)) { live = b.at(n.a); cuts ~= "right"; }
+        else if (empty(n.a)) { live = b.at(n.b); cuts ~= "left"; }
+        else return Report.init;
+    }
+    auto id = markers ? successSource(a,result,live.id) : live.id;
+    if (id == uint.max || markers && b.node(live).op != BoundOp.distributionBind) return Report.init;
+    auto weight = b.node(b.at(id));
+    if (weight.op != BoundOp.distributionWeight || b.node(b.at(weight.b)).op != BoundOp.distributionLebesgue)
+        return Report.init;
+    result.reduction.output = b.at(id);
+    result.outputAxis = axis;
+    auto shown = syntax.format(a,result);
+    if (!shown.length) return Report.init;
+    string proof = "(fun _ => rfl)";
+    foreach_reverse (side; cuts) {
+        auto zero = "(by qsym_collect)";
+        proof = "(Distribution.add_null_" ~ side ~ " " ~
+            (side == "left" ? zero ~ " " ~ proof : "(" ~ proof ~ ") " ~ zero) ~ ")";
+    }
+    auto report = Report(Collected(shown,"ℝ",null,"1",null,null,"0","1"),"UnitDensity",proof,null,true);
+    report.density = result.reduction.output;
+    return report;
 }
 
 private Report exactPoint(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize,

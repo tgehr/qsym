@@ -81,6 +81,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~
             "Distribution.diracValue " ~ value ~ "\n";
     }
+    if (report.relation == "UnitDensity")
+        code ~= endpointFor("Density",report.density) ~
+            "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
     auto weights = report.complement !is null;
     if (weights) {
         auto r = report.readings;
@@ -271,6 +274,17 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
             "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n" ~
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
+        if (report.relation == "UnitDensity") {
+            auto target = checked ? "(Distribution.tagSuccess (displayed γ ξ ρ))" : "(displayed γ ξ ρ)";
+            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.Normalized " ~ input.run ~ " " ~ target ~ " := by\n" ~
+                "  have h : Distribution.massValue " ~ input.run ~ " = some 1 := by\n" ~
+                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
+                "  obtain ⟨z, hz, hmass, heq⟩ := Distribution.normalized_self_of_unit h\n" ~
+                "  refine ⟨z, hz, hmass, fun f => (heq f).trans ?_⟩\n" ~
+                "  have hd : Distribution.TotalEq " ~ input.run ~ " " ~ target ~ " := by\n" ~
+                "    rw [sourceSound γ ξ ρ]\n    unfold answer displayed Density.answer\n" ~
+                "    exact " ~ report.tactic ~ "\n  exact hd f\n#qsym_check_axioms reported\n";
+        }
         if (report.relation == "BooleanProjection") {
             auto projected = unnormalized ? success : "(Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~ ")";
             auto m = weights ? "m" : "(" ~ r.moment.toString ~ ")";

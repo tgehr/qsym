@@ -95,4 +95,20 @@ theorem bool_pairing (d : Option (D Bool)) (z m : ℝ)
     simp only [Value.add, Value.mul]
     congr 1; ring
 
+/-- Cancel a null summand against total tests. The other summand may
+itself be undefined or give a divergent integral on that test. -/
+theorem add_null_right {a b c : Option (D α)}
+    (ha : TotalEq a c) (hb : TotalEq b zeroValue) : TotalEq (addValue a b) c := by
+  intro f
+  rw [integrate_addValue, ha f, hb f]
+  change Value.add _ (some 0) = _
+  cases c.bind (fun d => integrate d (fun x => some (f x))) <;> simp [Value.add]
+
+theorem add_null_left {a b c : Option (D α)}
+    (ha : TotalEq a zeroValue) (hb : TotalEq b c) : TotalEq (addValue a b) c := by
+  intro f
+  rw [integrate_addValue, ha f, hb f]
+  change Value.add (some 0) _ = _
+  cases c.bind (fun d => integrate d (fun x => some (f x))) <;> simp [Value.add]
+
 end QSym.Distribution
