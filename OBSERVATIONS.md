@@ -34,6 +34,13 @@ asserted. For example, the second moment of a uniform draw on [0,1] is 1/3.
 build/qsym observe --expectation 'bindD(weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD()),λ(x:ℝ).δ(x*x))'
 ```
 
+For a numeric vector or tuple, qsym integrates each coordinate against
+the same joint law. For instance, replacing `δ(x*x)` above by `δ((x,x*x))`
+gives `(1/2,1/3)`. The certificate has one moment reduction per coordinate.
+The theorem quantifies over all coordinates, including those in nested
+products. The conditional mean divides by successful mass. With
+`--nonormalize` each coordinate is the raw integral.
+
 An unsupported observation or expectation returns an error without writing
 a certificate. A literal zero law has no conditional expectation. A zero
 law returned as a value still has its outer point mass.

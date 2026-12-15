@@ -71,14 +71,19 @@ theorem eval_product_cons {α : Type} {n : ℕ} (a : α) (f : Fin n → α) (i :
 
 macro "qsym_stat " proof:term:arg eqn:term:arg value:ident : tactic => `(tactic| (
   have h := $proof
-  rw [← $eqn] at h
-  unfold $value at h
+  -- A shared constant can already be specialized to its closed context.
+  -- In that case use the reduction endpoint directly.
+  try rw [← $eqn] at h
+  try unfold $value at h
   first
     | refine Eq.trans h ?_
-    | refine score_mass nat_score h ?_
-    | refine score_mass int_score h ?_
-    | refine score_mass rat_score h ?_
-    | refine score_mass bool_score h ?_
+    | refine score_mass ?_ h ?_
+      · funext x
+        first
+        | exact congrFun nat_score _
+        | exact congrFun int_score _
+        | exact congrFun rat_score _
+        | exact congrFun bool_score _
   qsym_collect_casts
   qsym_collect_pairing
 ))

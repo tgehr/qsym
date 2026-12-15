@@ -101,10 +101,14 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                  replay("Probe",*report.probe) ~ "\n  qsym_probe_casts probeProof Probe.answer\n";
     auto r=report.readings;
     string evidence,surviving,moment;
+    string[] projections;
     if(r !is null) {
         evidence=replay("Evidence",r.total);
         surviving=r.marked ? replay("Success",r.success) : evidence;
-        if(expectation) moment=replay("Moment",r.integral);
+        if(expectation) {
+            foreach(i,projection; r.projections) projections ~= replay(text("Moment",i),projection);
+            if (!projections.length) moment=replay("Moment",r.integral);
+        }
     }
     string guardProof;
     if (guard !is null) {
@@ -223,7 +227,19 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                     "  unfold answer\n  qsym_stat " ~ evidence ~ "\n";
             code ~= "#qsym_check_axioms reported\n";
         }
-        if(expectation && unnormalized)
+        if (projections.length) {
+            auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
+            code ~= text("\ntheorem expected",args," :\n    ∀ i : Fin ",projections.length,
+                ", Distribution.",relation," ",success," (fun x => scores x i) (average i) := by\n",
+                "  intro i\n  rw [sourceSound γ ξ ρ]\n  unfold answer average scores\n  fin_cases i\n");
+            foreach(i,projection; projections) {
+                if (unnormalized) code ~= "  · apply Distribution.rawIntegral_of_mass\n";
+                else code ~= "  · refine Distribution.mean_of_masses " ~ u ~ " (" ~ r.moments[i].toString ~
+                    ") ?_ ?_ (by norm_num) (by norm_num)\n    · qsym_stat " ~ surviving ~ "\n";
+                code ~= "    qsym_stat " ~ projection ~ "\n";
+            }
+            code ~= "#qsym_check_axioms expected\n";
+        } else if(expectation && unnormalized)
             code~="\ntheorem expected" ~ args ~ " :\n    Distribution.RawIntegral " ~
                 success ~ " (" ~ law.score ~ ") average := by\n" ~
                 "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~

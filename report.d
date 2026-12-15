@@ -142,7 +142,14 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     }
     report.readings = r;
     report.law.error = !normalize ? (r.evidence-r.surviving).toString : r.evidence.zero ? "1" : ((r.evidence-r.surviving)/r.evidence).toString;
-    if (mean) {
+    if (r.moments.length) {
+        import qsym.product : productCarrier;
+        import qsym.productmean : describeMoments;
+        auto ty = outcomeType(result,markers), b = result.bindings;
+        report.law.leanType = productCarrier(a,b,ty);
+        describeMoments(report.law,b.typePool,ty,normalize ? r.surviving : Rational(1),r.moments);
+        if (!report.law.leanType.length || !report.law.mean.length) return Report.init;
+    } else if (mean) {
         auto kind = result.bindings.typePool.view(outcomeType(result,markers)).kind;
         report.law.score = kind == TypeKind.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
         report.law.mean = (normalize ? r.moment/r.surviving : r.moment).toString;

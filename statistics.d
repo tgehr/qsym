@@ -14,12 +14,19 @@ struct Statistics {
     BindingResult total, success, integral;
     Rational evidence, surviving, moment;
     bool marked;
+    BindingResult[] projections;
+    Rational[] moments;
 }
 
 /// Real score in the scope of a single outcome, with Booleans scored as indicators.
 package BoundTerm numericScore(Arena a, Bindings b, TypeId ty, Sort sort) {
     auto inner = b.push(b.empty(),ty);
     auto x = b.variable(inner,0);
+    return liftScore(a,b,x,sort);
+}
+
+private BoundTerm liftScore(Arena a, Bindings b, BoundTerm x, Sort sort) {
+    auto inner = b.context(x);
     if (sort == Sort.boolean)
         x = b.primitive(a.mask(a.boolean(true),a.real_(1)),[x,b.scalar(inner,a.real_(1))]);
     else if (sort != Sort.real_) {
@@ -35,13 +42,43 @@ package BoundTerm numericScore(Arena a, Bindings b, TypeId ty, Sort sort) {
     return x;
 }
 
+/// Replace each numeric leaf of a product with an observation of the
+/// original joint measure. The callback sees a real score under one
+/// binder for the *whole* outcome. Never multiply separate marginals.
+package BoundTerm mapScores(Arena a, Bindings b, TypeId ty,
+                            scope BoundTerm delegate(BoundTerm) @safe observe) {
+    import qsym.types : TypeKind;
+    auto ctx = b.empty(), inner = b.push(ctx,ty);
+    uint budget = 512;
+    BoundTerm visit(BoundTerm x) {
+        if (!budget) return BoundTerm.init;
+        --budget;
+        auto t = b.type(x), v = b.typePool.view(t);
+        Sort sort;
+        if (b.typePool.scalarSort(t,sort) && sort != Sort.complex)
+            return observe(liftScore(a,b,x,sort));
+        if (v.kind != TypeKind.tuple && (v.kind != TypeKind.vector || !v.dimension.constant))
+            return BoundTerm.init;
+        auto count = v.kind == TypeKind.tuple ? v.fields.length : v.length;
+        if (!count || count > 256 || count > budget) return BoundTerm.init;
+        BoundTerm[] fields;
+        foreach (i; 0 .. count) {
+            auto field = visit(b.get(x,b.scalar(inner,a.natural_(i))));
+            if (field == BoundTerm.init) return BoundTerm.init;
+            fields ~= field;
+        }
+        return b.tuple(ctx,fields);
+    }
+    return visit(b.variable(inner,0));
+}
+
 Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean) {
     auto ty = outcomeType(result,marked);
     if (ty == TypeId.init) return null;
     auto b = result.bindings, ctx = b.empty(), original = result.reduction.output;
     if (!b.integrateDiscrete()) return null;
     Sort sort;
-    if (mean && (!b.typePool.scalarSort(ty,sort) || sort == Sort.complex)) return null;
+    bool scalarMean = b.typePool.scalarSort(ty,sort) && sort != Sort.complex;
     auto stats = new Statistics;
     stats.marked = marked;
     bool mass(BoundTerm d, ref BindingResult proof, ref Rational value) {
@@ -63,7 +100,18 @@ Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean) {
         if (!mass(successes,stats.success,stats.surviving) ||
             stats.surviving < Rational(0) || stats.surviving > stats.evidence) return null;
     } else stats.surviving = stats.evidence;
-    if (mean) {
+    if (mean && !scalarMean) {
+        auto shape = mapScores(a,b,ty,(score) {
+            auto weighted = b.distribution(ctx,BoundOp.distributionWeight,[b.lambda(score),successes]);
+            Rational moment;
+            BindingResult proof;
+            if (!mass(weighted,proof,moment)) return BoundTerm.init;
+            stats.projections ~= proof;
+            stats.moments ~= moment;
+            return proof.output;
+        });
+        if (shape == BoundTerm.init) return null;
+    } else if (mean) {
         // Zero surviving mass still permits an unnormalized integral.
         auto score = numericScore(a,b,ty,sort);
         auto weighted = b.distribution(ctx,BoundOp.distributionWeight,[b.lambda(score),successes]);

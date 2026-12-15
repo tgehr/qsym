@@ -49,16 +49,26 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
     // A conditional mean divides by successful mass. The CDF and the law
     // retain their shares of all terminating outcomes, including errors.
     auto denominator = kind == Query.mean ? value : original;
-    if (kind == Query.mean || kind == Query.cdf) {
+    if (kind == Query.mean) {
+        import qsym.statistics : mapScores;
+        auto inverse = normalize ? b.primitive(a.inv(one), [mass(denominator)]) : BoundTerm.init;
+        auto joint = value;
+        value = mapScores(a,b,ty,(score) {
+            auto moment = mass(b.distribution(ctx, BoundOp.distributionWeight, [b.lambda(score), joint]));
+            return normalize ? b.primitive(a.mul(one,one,true), [moment,inverse]) : moment;
+        });
+        enforce(value != BoundTerm.init, "expected a real-valued scalar or numeric product");
+        // Each component already has its own weighted score and divisor.
+        return FunctionResult(b, value, b.normalize(value, 4096, true));
+    }
+    if (kind == Query.cdf) {
         Sort sort;
         enforce(b.typePool.scalarSort(ty, sort) && sort != Sort.complex,
                 "this query requires a real-valued scalar result");
         auto score = numericScore(a, b, ty, sort);
-        if (kind == Query.cdf) {
-            enforce(axis != Term.init && a.sort(axis) == Sort.real_, "a CDF requires a real axis");
-            auto threshold = b.scalar(b.context(score), axis);
-            score = indicator(b.primitive(a.le(zero, one), [score, threshold]));
-        }
+        enforce(axis != Term.init && a.sort(axis) == Sort.real_, "a CDF requires a real axis");
+        auto threshold = b.scalar(b.context(score), axis);
+        score = indicator(b.primitive(a.le(zero, one), [score, threshold]));
         value = mass(b.distribution(ctx, BoundOp.distributionWeight, [b.lambda(score), value]));
     }
     if (normalize) {
@@ -68,12 +78,9 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
             value = b.distribution(ctx, BoundOp.distributionScale, [inverse, value]);
         else value = b.primitive(a.mul(one, one, true), [value, inverse]);
         // Zero evidence gives an empty success law and unit error probability.
-        // A conditional mean with zero successful mass remains undefined.
-        if (kind != Query.mean) {
-            auto empty = kind == Query.measure ? b.distribution(ctx, BoundOp.distributionZero, [], ty)
-                                               : b.scalar(ctx, kind == Query.error ? one : zero);
-            value = b.conditional(nonzero(total), value, empty);
-        }
+        auto empty = kind == Query.measure ? b.distribution(ctx, BoundOp.distributionZero, [], ty)
+                                           : b.scalar(ctx, kind == Query.error ? one : zero);
+        value = b.conditional(nonzero(total), value, empty);
     }
     return FunctionResult(b, value, b.normalize(value, 4096, true));
 }

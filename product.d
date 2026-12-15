@@ -43,6 +43,11 @@ Collected productCollected(Arena a, FunctionResult result, bool markers = false,
     return law;
 }
 
+package string productCarrier(Arena a, Bindings b, TypeId ty) {
+    auto printer = ProductPrinter(a,b);
+    return printer.carrier(ty);
+}
+
 private struct ProductPrinter {
     Arena a;
     Bindings b;

@@ -30,46 +30,53 @@ package struct ProductMoments {
     }
 
     void finish(ref Collected law, TypePool types, TypeId ty, Rational divisor) {
-        if (!law.literal.length || overflow || divisor.zero) return;
-        string[] scores, means;
-        // The Lean type of a heterogeneous tuple is a right-associated
-        // product whose homogeneous suffix is a finite function.
-        uint remaining = 512;
-        string visit(TypeId t, string x) {
-            if (!remaining) return null;
-            --remaining;
-            auto view = types.view(t);
-            if (view.kind == TypeKind.tuple || view.kind == TypeKind.vector) {
-                string[] parts;
-                while (view.kind == TypeKind.tuple) {
-                    auto head = visit(view.fields[0],x ~ ".1");
-                    if (!head.length) return null;
-                    parts ~= head;
-                    x ~= ".2";
-                    view = types.view(types.tuple(view.fields[1..$]));
-                }
-                if (!view.dimension.constant || view.length > remaining) return null;
-                foreach (i; 0 .. view.length) {
-                    auto field = visit(view.fields[0],text("(",x," ⟨",i,", by decide⟩)"));
-                    if (!field.length) return null;
-                    parts ~= field;
-                }
-                return "(" ~ parts.join(",") ~ (parts.length == 1 ? ",)" : ")");
-            }
-            if (view.kind == TypeKind.unit) return null;
-            // No surviving atoms means each raw integral is zero.
-            auto value = sums.length ? sums[means.length] / divisor : Rational(0);
-            if (value.words > 512) return null;
-            scores ~= view.kind == TypeKind.boolean ? "if " ~ x ~ " then 1 else 0" : "(" ~ x ~ " : ℝ)";
-            means ~= value.toString;
-            return means[$-1];
-        }
-        auto display = visit(ty,"x");
-        if (!display.length || !means.length) return;
-        law.mean = display;
-        law.componentMeans = means;
-        law.score = "fun x => ![" ~ scores.join(", ") ~ "]";
+        if (!law.literal.length || overflow) return;
+        describeMoments(law,types,ty,divisor,sums);
     }
+}
+
+/// Format the same coordinates whether the moments came from enumeration
+/// or from integrating projections of an otherwise unresolved kernel.
+package void describeMoments(ref Collected law, TypePool types, TypeId ty, Rational divisor, Rational[] sums) {
+    if (divisor.zero) return;
+    string[] scores, means;
+    // The Lean type of a heterogeneous tuple is a right-associated
+    // product whose homogeneous suffix is a finite function.
+    uint remaining = 512;
+    string visit(TypeId t, string x) {
+        if (!remaining) return null;
+        --remaining;
+        auto view = types.view(t);
+        if (view.kind == TypeKind.tuple || view.kind == TypeKind.vector) {
+            string[] parts;
+            while (view.kind == TypeKind.tuple) {
+                auto head = visit(view.fields[0],x ~ ".1");
+                if (!head.length) return null;
+                parts ~= head;
+                x ~= ".2";
+                view = types.view(types.tuple(view.fields[1..$]));
+            }
+            if (!view.dimension.constant || view.length > remaining) return null;
+            foreach (i; 0 .. view.length) {
+                auto field = visit(view.fields[0],text("(",x," ⟨",i,", by decide⟩)"));
+                if (!field.length) return null;
+                parts ~= field;
+            }
+            return "(" ~ parts.join(",") ~ (parts.length == 1 ? ",)" : ")");
+        }
+        if (view.kind == TypeKind.unit) return null;
+        // No surviving atoms means each raw integral is zero.
+        auto value = sums.length ? sums[means.length] / divisor : Rational(0);
+        if (value.words > 512) return null;
+        scores ~= view.kind == TypeKind.boolean ? "if " ~ x ~ " then 1 else 0" : "(" ~ x ~ " : ℝ)";
+        means ~= value.toString;
+        return means[$-1];
+    }
+    auto display = visit(ty,"x");
+    if (!display.length || !means.length) return;
+    law.mean = display;
+    law.componentMeans = means;
+    law.score = "fun x => ![" ~ scores.join(", ") ~ "]";
 }
 
 /// A single theorem covers every coordinate and uses the same scalar

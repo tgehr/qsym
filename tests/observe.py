@@ -93,6 +93,16 @@ with tempfile.TemporaryDirectory() as directory:
     observe("--expectation", null, error="terminal observation")
     observe("addD(δ(true),scaleD(-1,δ(false)))", error="terminal observation")
 
+    # Score the original joint law. These pushforwards need no density
+    # formula or enumeration. A cast applies to the selected coordinate.
+    projected = f"bindD({unit},λ(x:ℝ).δ(((x,),true)))"
+    assert observe("--lean", proof, "--expectation", projected) == "((1/2,),1)"
+    assert "Moment1.BindingCertificate" in proof.read_text()
+    checked = f"bindD({unit},λ(x:ℝ).δ(δ((x,2*x))))"
+    assert observe("--lean", proof, "--markers", "--expectation", checked) == "(1/2,1)"
+    partial = f"bindD({unit},λ(x:ℝ).1/2·δ((x,x*x)))"
+    assert observe("--lean", proof, "--nonormalize", "--expectation", partial) == "(1/4,1/6)"
+
     # The mass is 3/4, so each coordinate has the same normalizing factor.
     pair = "addD(scaleD(1/4,δ((true,false))),scaleD(1/2,δ((false,true))))"
     assert observe("--lean", proof, "--expectation", pair) == "(1/3,2/3)"
