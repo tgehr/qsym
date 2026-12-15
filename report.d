@@ -228,6 +228,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
+    import qsym.geometricgrid : geometricGrid;
+    auto grid = geometricGrid(a,result,markers,true);
+    if (grid.tactic.length) return Report(grid.law,"Normalized",grid.tactic,grid.meanTactic);
     import qsym.powerseriesreport : powerSeriesReport;
     auto powers = powerSeriesReport(a,result,markers,axis);
     if (powers.tactic.length)
@@ -381,6 +384,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false) 
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
     if (!law.literal.length) {
+        import qsym.geometricgrid : geometricGrid;
+        auto grid = geometricGrid(a,result,markers,false);
+        if (grid.tactic.length) return Report(grid.law,"TotalEq",grid.tactic,grid.meanTactic);
         auto remainder = zeroDensityReport(a,result,markers,false);
         return remainder.law.literal.length ? remainder : probeReport(a,result,markers,false);
     }

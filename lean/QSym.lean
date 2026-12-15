@@ -256,6 +256,7 @@ import QSym.DistributionAbsorptionExpansion
 import QSym.DistributionBinaryWeighted
 import QSym.ZeroDensity
 import QSym.FactorialLaw
+import QSym.GeometricGrid
 import QSym.LinearObservation
 import QSym.Statistics
 import QSym.RawObservation
