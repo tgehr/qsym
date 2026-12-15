@@ -163,6 +163,18 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "--expectation", square) == "1/3"
     assert "#qsym_check_axioms expected" in proof.read_text(encoding="utf-8")
 
+    # Map a predicate through a guarded point, retaining the atom at
+    # the threshold and the continuous branch on the same source.
+    mapped = (f"bindD({unit},λ(x:ℝ).bindD(if x<1/3 then δ((1:ℝ)) else δ(x),"
+              "λ(y:ℝ).δ(1≤y)))")
+    assert observe(mapped) == "2/3·δ(false)[x]+1/3·δ(true)[x]"
+    assert observe("--expectation", "--lean", proof, mapped) == "1/3"
+    restricted = f"bindD({unit},λ(x:ℝ).scaleD([0≤x∧x≤3/4]*(1/2:ℝ),δ(2*x)))"
+    assert observe(restricted) == "([0≤x∧x≤3/2]·(2/3))·λ[x]"
+    assert observe("--expectation", "--lean", proof, restricted) == "3/4"
+    shifted = f"bindD({unit},λ(x:ℝ).bindD(δ(x*(x+1)),λ(y:ℝ).δ(y)))"
+    assert observe("--expectation", "--lean", proof, shifted) == "5/6"
+
     # The positive likelihood is nested on one path and multiplied on
     # the other. The proof still uses the full, nonrational evidence.
     weighted = ("addD(scaleD(3*exp(-1/2),scaleD(1/sqrt(2*π),δ((1:ℤ)))),"

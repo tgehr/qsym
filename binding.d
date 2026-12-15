@@ -15896,9 +15896,27 @@ final class Bindings{
 				// conditional_map proof keeps an undefined guard strict.
 				if(right) return false;
 				auto source=nodes[n.a];
-				return returnsBoundValue(n) || (source.op==BoundOp.conditional &&
-					(nodes[source.b].op==BoundOp.distributionZero ||
-					 nodes[source.c].op==BoundOp.distributionZero));
+				if(returnsBoundValue(n)) return true;
+				if(source.op!=BoundOp.conditional) return false;
+				if(nodes[source.b].op==BoundOp.distributionZero ||
+				   nodes[source.c].op==BoundOp.distributionZero) return true;
+				// A deterministic map over guarded points can beta-reduce
+				// immediately in both arms. Bound the product of the two
+				// branch counts to avoid duplicating large continuations.
+				auto k=nodes[n.b];
+				if(k.op!=BoundOp.lambda) return false;
+				uint leaves(uint id,uint limit){
+					if(!limit) return 0;
+					auto branch=nodes[id];
+					if(branch.op==BoundOp.distributionDirac) return 1;
+					if(branch.op!=BoundOp.conditional) return 0;
+					auto yes=leaves(branch.b,limit-1);
+					if(!yes) return 0;
+					auto no=leaves(branch.c,limit-yes);
+					return no?yes+no:0;
+				}
+				auto count=leaves(n.a,8);
+				return count!=0 && leaves(k.a,8/count)!=0;
 			case BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionWeight:return true;
 			case BoundOp.apply,BoundOp.sequence,BoundOp.first,BoundOp.rest,BoundOp.get,
 				BoundOp.member,BoundOp.subset,BoundOp.typeEq,BoundOp.equal,BoundOp.tensor:return true;
