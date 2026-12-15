@@ -65,8 +65,11 @@ struct LatticeLaw{
 		if(count) result=result-stride*Rational(count)*initial*power(ratio,count)/(one-ratio);
 		return result;
 	}
+	private string displacement(string x) const{
+		return origin.zero?x:origin<Rational(0)?x~"+"~(-origin).toString:x~"-"~origin.toString;
+	}
 	private string index(string x) const{
-		auto offset=origin.zero?x:origin<Rational(0)?x~"+"~(-origin).toString:x~"-"~origin.toString;
+		auto offset=displacement(x);
 		if(stride.one) return offset;
 		return (origin.zero?offset:"("~offset~")")~"/"~stride.toString;
 	}
@@ -149,14 +152,22 @@ struct LatticeLaw{
 	string pmf(string axis,bool normalize=false,bool scalarSyntax=false) const{
 		auto i=index(axis);
 		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~"["~axis~"="~origin.toString~"]";
-		// In scalar syntax bind the exponent to a natural number. Nat.floor
-		// is zero below zero, so equality excludes negatives and fractions.
-		auto n=scalarSyntax?"floorN("~i~")":i;
-		auto domain=i~(scalarSyntax?"="~n:"∈ℕ")~(count?"∧"~n~"<"~to!string(count):"");
+		// In external scalar expressions divide whole numbers exactly.
+		// Expanding (x-a)/k as x*(1/k)-a/k can put an integer point just
+		// below its index in floating-point code. The inverse coordinate
+		// is only a candidate. The forward equation rejects nonmembers.
+		auto n=i, domain=i~"∈ℕ";
+		if(scalarSyntax){
+			n="floorN("~displacement(axis)~")";
+			if(!stride.one) n="divN("~n~","~stride.toString~")";
+			domain=axis~"="~(origin.zero?"":origin.toString~"+")~(stride.one?"":stride.toString~"·")~n;
+		}
+		if(count) domain~="∧"~n~"<"~to!string(count);
 		auto q=normalize?initial/mass:initial;
-		if(poisson&&scalarSyntax){
+		if(scalarSyntax&&!factors.length&&(poisson||shape>1)){
 			auto base=ratio.integral?ratio.toString:"("~ratio.toString~")";
-			return "["~domain~"]·"~(q.one?"":q.toString~"·")~"exp(-"~ratio.toString~")·"~base~"^"~n~"/tgamma(1+"~n~")";
+			auto factor=poisson?"exp(-"~ratio.toString~")":"tgamma("~n~"+"~shape.to!string~")/tgamma("~shape.to!string~")";
+			return "["~domain~"]·"~(q.one?"":q.toString~"·")~factor~"·"~base~"^"~n~"/tgamma(1+"~n~")";
 		}
 		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize,false):weight(q,n));
 	}
@@ -553,6 +564,8 @@ unittest{
 		auto r=syntax.run(a,source);
 		return latticeLaw(a,r.bindings,r.reduction.output,law);
 	}
+	auto signed=LatticeLaw(Rational(-2),Rational(3),Rational(1),Rational(1)/Rational(2));
+	assert(signed.pmf("x",true,true)=="[x=-2+3·divN(floorN(x+2),3)]·(1/2)^(divN(floorN(x+2),3)+1)");
 	assert(read("i+j"));
 	assert(law.mass.one&&law.moment==Rational(3));
 	assert(law.pmf("r")=="[r∈ℕ]·((2/3)^(r+1)-(1/2)^(r+1))");

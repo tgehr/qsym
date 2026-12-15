@@ -144,21 +144,13 @@ PowerSeriesReport powerSeriesReport(Arena a, FunctionResult result, bool markers
         law.values = ["(" ~ origin.toString ~ ")"];
     } else {
         law.latticePMF = lattice.pmf(axis,true);
+        law.scalarPMF = lattice.pmf(axis,true,true);
         string weight;
         if (poisson || shift) {
-            auto z = origin.zero ? axis : "(" ~ axis ~ "-" ~ origin.toString ~ ")";
-            if (!stride.one) z ~= "/" ~ stride.toString;
-            auto n = "floorN(" ~ z ~ ")";
-            auto base = rate.integral ? q : "(" ~ q ~ ")";
-            auto factor = poisson ? "exp(-" ~ q ~ ")" : "(" ~ initial.toString ~ ")·tgamma(" ~
-                n ~ "+" ~ shift.to!string ~ ")/tgamma(" ~ shift.to!string ~ ")";
-            law.scalarPMF = "[" ~ z ~ "=" ~ n ~ "]·" ~ factor ~ "·" ~ base ~ "^" ~ n ~
-                "/tgamma(1+" ~ n ~ ")";
             weight = poisson ? "Real.exp (-(" ~ q ~ ")) * (" ~ q ~ ")^i / (i.factorial : ℝ)"
                 : "(1 - (" ~ q ~ "))^" ~ shift.to!string ~ " * ((i+" ~ (shift-1).to!string ~
                     ").choose " ~ (shift-1).to!string ~ " : ℝ) * (" ~ q ~ ")^i";
         } else {
-            law.scalarPMF = lattice.pmf(axis,true,true);
             weight = "(1 - (" ~ q ~ ")) * (" ~ q ~ ")^i";
         }
         law.literal = "Distribution.seriesD (fun i => (" ~ weight ~ ") •ᵐ δᵐ (" ~ point ~ "))";
