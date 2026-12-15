@@ -39518,7 +39518,11 @@ final class Bindings{
 						if(suffix.length){ proof=".maskFalse"~suffix~" "~name(n.b); break; }
 					}
 					goto case BindingRule.fold;
-				case BindingRule.lambdaPresent:proof=".lamPointwiseDirect (fun _ _ _ => rfl)"; break;
+				case BindingRule.lambdaPresent:
+					// Definitional equality traverses the entire open body, even
+					// when the binding DAG shares most of its stored subterms.
+					stepPrefix~="set_option maxHeartbeats 2000000 in\n";
+					proof=".lamPointwiseDirect (fun _ _ _ => rfl)"; break;
 				// The function of a sum with its index present agrees with it at each index.
 				case BindingRule.sumPresent:proof=".ofDirect (fun _ _ => rfl)"; break;
 				case BindingRule.fold,BindingRule.seqTotal:proof=".ofDirect (fun _ _ => rfl)"; break;
