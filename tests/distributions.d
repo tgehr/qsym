@@ -4445,23 +4445,23 @@ private Case[] cases(){
 	// Second moments: the recursion on second moments, through the masses and
 	// the moments of the draw, where its kernels read the second moments of
 	// their points as quadratics.
-	Case("RandomSecondWalk","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n^2+n):ℝ)"),
-	Case("RandomSecondInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(1/3,δ(v+1)),scaleD(2/3,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/9·n^2+8/9·n:ℝ)"),
+	Case("RandomSecondWalk","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/4):ℝ)"),
+	Case("RandomSecondInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(1/3,δ(v+1)),scaleD(2/3,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/9·n+8/9):ℝ)"),
 	Case("RandomSecondDoubling","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/2)^n:ℝ)"),
-	Case("RandomSecondPower","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n^2+n):ℝ)"),
-	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+1/4·(n^2+n):ℝ)"),
+	Case("RandomSecondPower","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/4):ℝ)"),
+	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+n·(1/4·n+1/4):ℝ)"),
 	// The second moment of the number of cycles of a random permutation,
 	// whose rows read its mean, an open sum, as their forcing.
 	Case("RandomSecondArgumentCycles","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(2·(∑(x1:ℕ). [x1<x+1 sub 1]·(((x1+1)⁻¹:ℝ)))·(x+1)⁻¹+(x+1)⁻¹)"),
-	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/16·n^4+5/24·n^3+3/16·n^2+1/24·n:ℝ)"),
+	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n·(n·(1/16·n+5/24)+3/16)+1/24):ℝ)"),
 	Case("RandomSecondVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
 	// A symbolic probability: the rows of the second moment are polynomials
 	// in the moments at the predecessor whose scalars collect the parameter,
 	// and the seed of their matrix reads it.
-	Case("RandomSecondParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). p^2·(n^2-n)+p·n"),
+	Case("RandomSecondParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (p^2·n-p^2+p)·n"),
 	// Real points: the second moment reads the point itself, squared.
 	Case("RandomSecondReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((17/8)^n:ℝ)"),
-	Case("RandomSecondRealShift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·n^2+5/4·n+1:ℝ)"),
+	Case("RandomSecondRealShift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+5/4)+1:ℝ)"),
 	Case("RandomSecondRealQuadratic","λ(n:ℕ).massD(weightD(λ(x:ℝ).(x+1)*(x+1),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1/2)),scaleD(1/2,δ(v-1/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·n+1:ℝ)"),
 	// Two calls: the guards of the moments of the calls at the predecessors
 	// are implied above the base cases.
