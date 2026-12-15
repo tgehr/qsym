@@ -153,8 +153,11 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 	// summands carry a power of another literal base at that exponent, as
 	// 2^n·((1/2)^n·c+1): spread over the sum, the powers merge, and the
 	// reading, c+2^n, is taken where it has fewer such powers and fewer
-	// nodes.
-	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&mergingPowers(a,result.output)){
+	// nodes. Likewise, a product may cancel against a power elsewhere
+	// in a sum. Accept the expansion only when it reduces the numbers
+	// of nodes, powers, summands and variable occurrences.
+	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&
+		(mergingPowers(a,result.output)||polynomialCancellation(a,result.output))){
 		scope(exit) budget.exhausted=false;
 		try{
 			// In the sort of the root, where the embeddings of lesser sorts are
@@ -175,7 +178,10 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 				step=d.trans(step,embeddings.lift(down,a.sort(root),context),context);
 				output=q.after;
 			}
-			if(!budget.exhausted&&indexedPowers(a,output)<indexedPowers(a,result.output)&&nodes(a,output)<nodes(a,result.output)){
+			if(!budget.exhausted&&nodes(a,output)<nodes(a,result.output)&&
+				(indexedPowers(a,output)<indexedPowers(a,result.output)||
+				powers(a,output)<powers(a,result.output)&&allSummands(a,output)<allSummands(a,result.output)&&
+				occurrences(a,output)<occurrences(a,result.output))){
 				result.certificate=d.trans(result.certificate,step,context);
 				result.output=output;
 			}
@@ -346,6 +352,22 @@ private bool mergingPowers(Arena a,Term t) @safe{
 		auto b=a.viewChild(u,0).id,e=a.viewChild(u,1).id;
 		if(auto old=e in base){ if(*old!=b) return true; }
 		else base[e]=b;
+	}
+	return false;
+}
+// A sum containing both a power and a product with an additive
+// factor may cancel after distribution, e.g. x·(a·x+b)-a·x².
+private bool polynomialCancellation(Arena a,Term t) @safe{
+	bool additive(Term x){
+		auto n=a.view(x);
+		while(Embeddings.conversion(n)){ x=a.viewChild(x,0); n=a.view(x); }
+		return n.op==Op.add||n.op==Op.builtin&&(n.value==Builtin.addN||n.value==Builtin.addZ||n.value==Builtin.addQ);
+	}
+	if(!additive(t)||!powers(a,t)) return false;
+	foreach(id;a.viewPostorder(t)){
+		auto u=a.at(id),n=a.view(u);
+		if(n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ))
+			foreach(i;0..n.arity) if(additive(a.viewChild(u,i))) return true;
 	}
 	return false;
 }

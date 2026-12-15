@@ -563,7 +563,7 @@ private Case[] cases(){
 		// the values also read in the reverse order: the rows at the plain sum,
 		// weighed.
 		Case("HistoryWeightedScaled","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(2*f(k))","λ(n:ℕ). (3^n:ℝ)",false),
-		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (n·(1/2·n-1/2)-1/2·(n+n^2)+2·2^n-1:ℝ)"),
+		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (2·2^n-1-n:ℝ)"),
 		// A rest beside the calls under a base case: the rows at the plain sum
 		// read the definedness of the argument, which their rest is strict in.
 		Case("HistoryWeightedRestBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). ([n≠0]·(n+2·2^(n sub 1)-(n-1)-2):ℝ)"),

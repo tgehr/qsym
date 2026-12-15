@@ -17,6 +17,8 @@ Example[] examples(){
 		Example("RepeatedWithCoefficient","3*(x+1)*(x+1)","3*(x+1)^2"),
 		Example("RepeatedWithPower","(x+1)^7*(x+1)*(x+1)","(x+1)^9"),
 		Example("RepeatedCancellation","(x+1)*(x+1)/(x+1)","x+1"),
+		Example("PolynomialCancellation","x*(2*x+y)-2*x^2","x*y"),
+		Example("PolynomialCancellationComplex","z*(z+w)-z^2","z*w"),
 		Example("RepeatedExpansion","(x+1)*(x+1)","x^2+2*x+1",true),
 		Example("DistinctFactors","(x+1)*(y+1)","(x+1)*(y+1)"),
 		Example("DistinctExpansion","(x+1)*(y+1)","x*y+x+y+1",true),

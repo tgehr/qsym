@@ -2316,7 +2316,7 @@ private Case[] cases(){
 	Case("AbsoluteTermSum","∫dx exp(-abs(x-a-b))*λ[x]","ℝ","2"),
 	Case("AbsoluteTermFactor","∫dx exp(-abs(x-a))*abs(x-a)*λ[x]","ℝ","2"),
 	Case("AbsoluteTermMoment","∫dx exp(-abs(x-a))*x^2*λ[x]","ℝ","a·(a-2)-a·(-a-2)+4"),
-	Case("AbsoluteTermProduct","∫dx [0≤x]*[x≤1]*abs(2*x-a)*x*λ[x]","ℝ","[0≤a∧a≤2]·(-1/12·a^3+a·(1/8·a^2-1/2)+2/3)+[0<a]·([2<a]·(a·(1/2)-2/3)+[a≤2]·(1/24·a^3))+[a<0]·(-a·(1/2)+2/3)"),
+	Case("AbsoluteTermProduct","∫dx [0≤x]*[x≤1]*abs(2*x-a)*x*λ[x]","ℝ","[0≤a∧a≤2]·(1/24·a^3-a·(1/2)+2/3)+[0<a]·([2<a]·(a·(1/2)-2/3)+[a≤2]·(1/24·a^3))+[a<0]·(-a·(1/2)+2/3)"),
 	Case("AbsoluteTermRate","∫dx [0≤x]*exp(-x)*abs(x-a)*λ[x]","ℝ","[0<a]·(a·(-exp(-a)+1)+(a+1)·exp(-a)-1)+[a<0]·(-a+1)+[0≤a]·(-a·exp(-a)-(-a-1)·exp(-a))"),
 	Case("AbsoluteTermGaussian","∫dx exp(-x^2)*abs(x-a)*λ[x]","ℝ","-a·(1/2)·sqrt(π)·erfc(a)+a·(1/2)·sqrt(π)·erfc(-a)+exp(-a^2)"),
 	Case("AbsoluteTermCurve","∫dx exp(-abs(x-a)-x^2)*λ[x]","ℝ","1/2·sqrt(π)·exp(a+1/4)·erfc(a+1/2)+1/2·sqrt(π)·exp(-a+1/4)·erfc(-a+1/2)"),
