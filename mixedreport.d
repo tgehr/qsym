@@ -243,6 +243,93 @@ MixedReport smoothReport(Arena a, FunctionResult result) {
     return MixedReport(output,nested("qsym_uniform_eval\napply " ~ ns ~ "report\n" ~ law.proof));
 }
 
+/// A linear image of conditionally Gaussian draws. Start with the actual
+/// return form and eliminate draws in reverse binder order. Each earlier
+/// variable keeps its coefficient, including every use through aliases.
+package MixedReport affineGaussian(Arena a, FunctionResult result, bool checked, out bool singleton) {
+    import qsym.ir : Builtin, Session, Sort;
+    import qsym.simplify : simplify;
+    import qsym.spec : Parameter;
+    import qsym.text : Syntax;
+    import std.string : replace;
+    auto b = result.bindings;
+    if (b is null || result.scalarOnly || result.lowered || result.exhausted ||
+        b.context(result.reduction.output) != b.empty()) return MixedReport.init;
+    auto reader = Reader(a,b);
+    BoundNode node(uint i) { return reader.node(i); }
+    struct Draw { Affine center; Rational variance; }
+    Draw[] draws;
+    auto n = b.node(result.reduction.output);
+    while (n.op == BoundOp.distributionBind) {
+        auto x = node(n.a), k = node(n.b);
+        if (x.op != BoundOp.distributionWeight || k.op != BoundOp.lambda ||
+            node(x.a).op != BoundOp.lambda || node(x.b).op != BoundOp.distributionLebesgue ||
+            draws.length >= Affine.init.slope.length) return MixedReport.init;
+        Gaussian g;
+        auto center = new Affine;
+        if (!kernel(a,b,node(node(x.a).a),g,cast(uint)draws.length+1,center)) return MixedReport.init;
+        draws ~= Draw(*center,g.variance);
+        n = node(k.a);
+    }
+    if (!draws.length || n.op != BoundOp.distributionDirac) return MixedReport.init;
+    uint value = n.a;
+    auto returned = node(value);
+    if (checked) {
+        if (returned.op != BoundOp.distributionDirac) return MixedReport.init;
+        value = returned.a;
+    } else if (returned.op == BoundOp.vectorCons && node(returned.b).op == BoundOp.vectorNil) {
+        singleton = true;
+        value = returned.a;
+    }
+    Affine form;
+    if (b.typePool.view(b.type(b.at(value))).kind != TypeKind.real_ ||
+        !reader.affine(value,cast(uint)draws.length,form)) return MixedReport.init;
+
+    enum ns = "Distribution.Gaussian.Affine.";
+    auto rule = checked || singleton ? "step " : "realStep ";
+    string proof = "apply " ~ ns ~ "point\n" ~
+        "norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply," ~
+        " Tensor.consValue, Tensor.nilValue, Distribution.ImageEq.singleton, Option.map] <;> ring_nf <;> rfl";
+    Rational variance;
+    foreach_reverse (index, draw; draws) {
+        auto i = cast(uint)index;
+        auto c = form.slope[0];
+        auto offset = drop(form);
+        proof = "refine " ~ ns ~ rule ~ formula(draw.center,i) ~ " " ~ literal(draw.variance) ~ " " ~
+            literal(c) ~ " " ~ formula(offset,i) ~ " " ~ literal(variance) ~
+            " (by norm_num) (by norm_num) (by ring) (by ring) ?_ ?_\n" ~
+            "· intro z\n  qsym_gauss_weight\n" ~
+            "· intro " ~ variable(i) ~ "\n  " ~ proof.replace("\n","\n  ");
+        auto shift = draw.center;
+        shift.offset = shift.offset * c;
+        foreach (ref q; shift.slope) q = q*c;
+        form = combine(offset,shift);
+        variance = variance + c*c*draw.variance;
+        if (variance.words > 128 || form.offset.words > 128) return MixedReport.init;
+    }
+    if (variance.zero) return MixedReport.init;
+    auto mode = checked ? "marked" : singleton ? "singleton" : "scalar";
+    proof = (singleton ? "simp only [Readable.vector]\n  " : "") ~ "qsym_uniform_eval\n  apply " ~ ns ~ mode ~ " (by norm_num)\n  " ~
+        proof.replace("\n","\n  ");
+
+    auto session = Session.open(), s = session.arena;
+    auto z = s.sub(s.variable(Sort.real_,0),s.real_(form.offset));
+    auto width = s.real_(Rational(2)*variance);
+    auto bell = s.call(Builtin.expR,[s.div(s.neg(s.pow(z,2)),width)]);
+    auto root = s.call(Builtin.sqrtR,[s.mul(width,s.call(Builtin.pi,[]))]);
+    auto simplified = simplify(s,s.div(bell,root));
+    if (simplified.exhausted) return MixedReport.init;
+    auto syntax = Syntax([Parameter("@axis@",Sort.real_)]);
+    auto pdf = "(" ~ syntax.format(s,simplified.output) ~ ")";
+    auto density = "Distribution.Convolution.law (Distribution.Gaussian.pdf " ~
+        literal(form.offset) ~ " " ~ literal(variance) ~ ")";
+    if (singleton) density = "Distribution.ImageEq.image Distribution.ImageEq.singleton (" ~ density ~ ")";
+    auto law = Collected(pdf ~ "·λ[@axis@]",singleton ? "(Fin 1 → ℝ)" : "ℝ",
+        density,"1",null,null,"0","1");
+    if (!singleton) law.density = pdf;
+    return MixedReport(law,proof);
+}
+
 unittest {
     import qsym.functional : FunctionSyntax;
     import qsym.ir : Session;

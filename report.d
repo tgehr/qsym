@@ -128,7 +128,7 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         report = Report.init;
     // Identity is unbounded. A law on bounded terminal probes alone
     // is insufficient for its mean, so use the original score integral.
-    if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq") && !report.meanTactic.length)
+    if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.meanTactic.length)
         report = Report.init;
     if (report.law.literal.length) return report;
     if (!mean && !markers && syntax !is null) {
@@ -540,6 +540,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         if (result.bindings.integrateContinuous()) {
             auto marked = partitionReport(a,result,true);
             if (marked.available) return marked;
+            auto normal = affineNormal(a,result,true);
+            if (normal.available) return normal;
             auto checked = splineReport(a,result,true);
             if (checked.tactic.length)
                 return Report(checked.law,"MarkedBoundedEq",checked.tactic,checked.tactic,true,
@@ -577,8 +579,23 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (mixed.tactic.length)
         return Report(mixed.law,"BoundedEq",mixed.tactic,mixed.tactic,true,
                       "apply Distribution.Mixed.sum_mass_one <;> norm_num");
+    auto normal = affineNormal(a,result,false);
+    if (normal.available) return normal;
     auto smooth = smoothLaw(a, result);
     return smooth.available ? smooth : probeReport(a,result,false);
+}
+
+private Report affineNormal(Arena a, FunctionResult result, bool checked) {
+    import qsym.mixedreport : affineGaussian;
+    bool singleton;
+    auto g = affineGaussian(a,result,checked,singleton);
+    if (!g.tactic.length) return Report.init;
+    auto relation = checked ? "MarkedBoundedEq" : singleton ? "ImageEq" : "BoundedEq";
+    string prefix;
+    if (checked) prefix = "unfold errorProbability\n  rw [Distribution.Marks.mass]\n  ";
+    if (singleton) prefix = "rw [Distribution.ImageEq.image_mass]\n  ";
+    return Report(g.law,relation,g.tactic,null,true,
+                  prefix ~ "apply Distribution.Gaussian.mass_one <;> norm_num");
 }
 
 /// A singleton vector introduces no second coordinate. Lift an existing
