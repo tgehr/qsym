@@ -114,6 +114,11 @@ private struct Printer {
     private bool sharing;
 
     string render(uint id) {
+        // Share a large finite mixture before it expands into a page of
+        // duplicated outcomes. The hard limit still applies after sharing.
+        auto op = b.node(b.at(id)).op;
+        if (op == BoundOp.distributionAdd || op == BoundOp.distributionScale)
+            budget = 1024;
         try return expression(id);
         catch (Exception e) {
             if (budget) throw e;

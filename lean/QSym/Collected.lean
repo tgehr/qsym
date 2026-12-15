@@ -1,3 +1,4 @@
+import Mathlib.Tactic.Ring.Basic
 import QSym.BindingEval
 import QSym.Readable
 
@@ -67,6 +68,52 @@ theorem Normalized.mean {α : Type} {a b : Option (D α)} (h : Normalized a b)
     change some (z⁻¹ * m) = some value at scaled
     rw [← Option.some.inj scaled, ← mul_assoc, mul_inv_cancel₀ hz.ne', one_mul]
 
+namespace Pairing
+open Qq Lean Meta Mathlib.Tactic Ring
+
+private abbrev Steps {α : Q(Type)} (s : Q(CommSemiring $α)) :=
+  Lean.ExprMap (Σ x, Result (ExSum s) x)
+
+/-- Memoize addition and multiplication during ring normalization. A shared
+sublaw has the same integral at every occurrence, so we reuse its proof
+for the current test. The cache never crosses a test or changes the law. -/
+private partial def reduce {α : Q(Type)} (s : Q(CommSemiring $α)) (c : Ring.Cache s) (e : Q($α)) :
+    StateT (Steps s) AtomM (Result (ExSum s) e) := do
+  if let some ⟨_, r, v, h⟩ := (← get).get? e then
+    return ⟨r, v, h⟩
+  let ans : Result (ExSum s) e ← match e with
+    | ~q($x + $y) => do
+      let ⟨_, a, ha⟩ ← reduce s c x
+      let ⟨_, b, hb⟩ ← reduce s c y
+      let ⟨z, v, h⟩ ← evalAdd s a b
+      let proof : Q($x + $y = $z) := q(Ring.add_congr $ha $hb $h)
+      pure ⟨z, v, proof⟩
+    | ~q($x * $y) => do
+      let ⟨_, a, ha⟩ ← reduce s c x
+      let ⟨_, b, hb⟩ ← reduce s c y
+      let ⟨z, v, h⟩ ← evalMul s a b
+      let proof : Q($x * $y = $z) := q(Ring.mul_congr $ha $hb $h)
+      pure ⟨z, v, proof⟩
+    | _ => do Ring.eval s c e
+  modify (·.insert e ⟨e, ans⟩)
+  return ans
+
+private def prove (x y : Q(ℝ)) : AtomM Q($x = $y) := do
+  let s ← synthInstanceQ q(CommSemiring ℝ)
+  let c ← Ring.mkCache s
+  let left ← (reduce s c x).run' {}
+  let right ← (reduce s c y).run' {}
+  unless left.val.eq right.val do failure
+  mkEqTrans left.proof (← mkEqSymm right.proof)
+
+open Lean.Elab.Tactic in
+elab "qsym_pairing_ring" : tactic => liftMetaMAtMain fun g => do
+  let some (α, x, y) := (← instantiateMVars (← g.getType)).eq? | failure
+  unless ← isDefEq α q(ℝ) do failure
+  g.assign (← AtomM.run .default (prove x y))
+
+end Pairing
+
 -- Literal casts use the partial-function interface. Establish their domains
 -- before reduction, so a closed natural viewed as a real is also accepted.
 macro "qsym_collect_casts" : tactic => `(tactic| (
@@ -83,6 +130,15 @@ macro "qsym_collect_casts" : tactic => `(tactic| (
 macro "qsym_collect_pairing" : tactic => `(tactic| (
   first
   | rfl
+  | (simp only [Readable.δ, Readable.nat, Readable.int, Readable.rat,
+      Readable.real, Readable.ratR, Readable.bool, Readable.unit, Readable.zeroD,
+      Readable.scaleRatD, Readable.addD, Readable.scaleD,
+      Binding.Expr.evalDirect_eq, Binding.Expr.eval, Expr.eval,
+      massValue, integrate, scaleValue, addValue, diracValue, zeroValue,
+      Option.map_some', Option.pure_def, Option.bind_eq_bind, Option.some_bind,
+      Rat.cast_div, Rat.cast_ofNat, Rat.cast_zero, Rat.cast_one,
+      Value.add, Value.mul, Option.some.injEq]
+     qsym_pairing_ring)
   | (conv_lhs => whnf)
     (conv_rhs => whnf)
     apply congrArg Option.some <;> norm_num <;> ring!

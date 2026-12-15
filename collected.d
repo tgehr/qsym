@@ -156,13 +156,14 @@ package bool literalAtoms(Arena a, FunctionResult result, bool checked,
                           out WeightedAtom[] atoms, out Rational mass, out Rational failure) {
     auto b = result.bindings;
     auto d = result.reduction.output;
-    // Unlike finiteSupport's DAG traversal, the Lean proof evaluates each
-    // path in the presentation. Limit its expansion and reject signed scales
-    // even when cancellation would leave only nonnegative final weights.
-    uint budget = 512;
+    // Sharing is preserved by both finiteSupport and the terminal Lean
+    // proof. Charge a sublaw once, but check every distinct scale even if
+    // negative weights would cancel at the end.
+    bool[uint] visited;
     bool eligible(uint id) {
-        if (!budget) return false;
-        --budget;
+        if (id in visited) return true;
+        if (visited.length >= 512) return false;
+        visited[id] = true;
         auto n = b.node(b.at(id));
         switch (n.op) {
             case BoundOp.distributionDirac, BoundOp.distributionZero: return true;

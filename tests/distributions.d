@@ -7441,6 +7441,25 @@ private void sharedEndpoint(string directory){
 	enforce(view.definition.length<6000 && view.definition.indexOf("let part")>=0,"expanded a shared endpoint");
 	write(buildPath(directory,"SharedEndpoint.lean"),"import QSym\nnamespace QSym.CheckedAnswer\n"~
 		view.definition~"end QSym.CheckedAnswer\n");
+
+	// Sharing must survive terminal collection too. The point with value
+	// three is visited 16,384 times along only fourteen distinct additions.
+	import qsym.collected:collected;
+	auto root=b.empty();
+	auto repeated=b.distribution(root,BoundOp.distributionDirac,[b.scalar(root,a.natural_(3))]);
+	foreach(_;0..14) repeated=b.distribution(root,BoundOp.distributionAdd,[repeated,repeated]);
+	auto last=b.distribution(root,BoundOp.distributionDirac,[b.scalar(root,a.natural_(7))]);
+	result.reduction.output=b.distribution(root,BoundOp.distributionAdd,[repeated,last]);
+	auto law=collected(a,result);
+	enforce(law.display=="16384/16385·δ(3)+1/16385·δ(7)"&&law.mass=="16385","missed a shared contribution");
+	view=readableLean(a,result);
+	enforce(view.definition.length<6000,"expanded a shared finite law");
+	write(buildPath(directory,"SharedCollection.lean"),"import QSym\nnamespace QSym.CheckedAnswer\n"~
+		"open scoped Distribution\nset_option maxHeartbeats 2000000\n"~view.definition~
+		"theorem normalized (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env []) :\n"~
+		"    Distribution.Normalized ((answer γ).evalDirect ξ ρ) ("~law.literal~") := by\n"~
+		"  unfold answer\n  qsym_normalize ("~law.mass~")\n"~
+		"#qsym_check_axioms normalized\nend QSym.CheckedAnswer\n");
 }
 
 private void run(string directory){
