@@ -174,4 +174,18 @@ macro "qsym_window_mean " p:term:arg q:term:arg lo:term:arg n:term:arg
   qsym_window_integral $p $q $lo $n $x $a $b
 ))
 
+/-- A constant image leaves only the evidence. The score need not be
+defined anywhere except at the retained point. -/
+macro "qsym_window_point " p:term:arg q:term:arg lo:term:arg n:term:arg
+    x:term:arg z:term:arg : tactic => `(tactic| (
+  try refine GeometricGrid.normalize $z (by norm_num) (by qsym_collect_pairing) ?_
+  intro f
+  change probe _ (fun y => some (f y)) = _
+  refine Eq.trans (compute $p $q $lo $n (fun _ => $x) (f $x) 0
+    (by norm_num) (by norm_num) rfl (by simp) ?_) ?_
+  · qsym_window_source
+  · unfold affine
+    qsym_collect_pairing
+))
+
 end QSym.Distribution.GeometricWindow

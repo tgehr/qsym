@@ -43,7 +43,7 @@ private enum BindingRule:ushort{
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
-	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
+	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
@@ -22502,9 +22502,39 @@ final class Bindings{
 						while(v.op==BoundOp.primitive){auto op=arena.view(arena.at(v.data));if(op.op!=Op.builtin||op.value<Builtin.castNZ||op.value>Builtin.castQR)return false;v=nodes[v.a];}
 						return v.op==BoundOp.variable&&v.data==0;
 					}
-					bool lower(uint id){auto p=nodes[id];return comparison(id)&&!depends(at(p.a),0)&&index(p.b);}
+					// An excluded zero gives the lower endpoint of a natural interval.
+					// Leave solitary selectors alone: in particular ¬nonzero(x) is
+					// an equality selector, and should still use the delta rule.
+					uint positiveIndex(uint id){
+						auto p=nodes[id];
+						if(p.op!=BoundOp.primitive) return uint.max;
+						auto op=arena.view(arena.at(p.data));
+						if(op.op!=Op.builtin) return uint.max;
+						auto i=p.a;
+						if(op.value==Builtin.nonzeroZ){
+							auto cast_=nodes[i];
+							if(cast_.op!=BoundOp.primitive) return uint.max;
+							auto c=arena.view(arena.at(cast_.data));
+							if(c.op!=Op.builtin||c.value!=Builtin.castNZ) return uint.max;
+							i=cast_.a;
+						}else if(op.value!=Builtin.nonzeroN) return uint.max;
+						return nodes[i].op==BoundOp.variable&&!nodes[i].data?i:uint.max;
+					}
+					bool lower(uint id){auto p=nodes[id];return comparison(id)&&!depends(at(p.a),0)&&index(p.b)||positiveIndex(id)!=uint.max;}
 					bool upper(uint id){auto p=nodes[id];return comparison(id)&&index(p.a)&&!depends(at(p.b),0);}
 					auto pred=nodes[n.a];
+					if(pred.op==BoundOp.primitive&&arena.view(arena.at(pred.data)).op==Op.and_&&upper(pred.b)){
+						auto i=positiveIndex(pred.a);
+						if(i!=uint.max){
+							auto one=scalar(context(t),arena.natural_(1)),zero=arena.natural_(0);
+							auto lo=primitive(arena.call(Builtin.leN,[zero,zero]),[one,at(i)]);
+							auto test=primitive(arena.at(pred.data),[lo,at(pred.b)]);
+							auto out_=primitive(arena.at(n.data),[test,at(n.b)]);
+							auto hp=emit(BindingRule.sumPositiveNatural,pred.a,lo.id);
+							auto h=emit(BindingRule.congr,n.a,test.id,hp,emit(BindingRule.refl,pred.b,pred.b));
+							return Result(out_.id,emit(BindingRule.congr,t.id,out_.id,h,emit(BindingRule.refl,n.b,n.b)));
+						}
+					}
 					if(pred.op==BoundOp.primitive&&arena.view(arena.at(pred.data)).op==Op.and_&&(!lower(pred.a)||!upper(pred.b))){
 						auto inside=primitive(arena.at(n.data),[at(pred.b),at(n.b)]);
 						auto out_=primitive(arena.at(n.data),[at(pred.a),inside]);
@@ -37881,6 +37911,9 @@ final class Bindings{
 			}
 			if(i!=earlierShape[i]) proof=transportReduction(earlierShape[i],cast(uint)i);
 			else final switch(p.rule){
+				case BindingRule.sumPositiveNatural:
+					auto casted=arena.view(arena.at(n.data)).value==Builtin.nonzeroZ;
+					proof=".ofEq (fun ξ ρ => SummationAffine.nonzero"~(casted?"Z":"N")~"_natural ("~name(casted?nodes[n.a].a:n.a)~".eval ξ ρ))";break;
 				case BindingRule.sumMaskMerge:
 					auto inner=nodes[n.b];
 					proof=".ofEq (fun ξ ρ => (SummationAlgebra.mask_and ("~name(n.a)~".eval ξ ρ) ("~name(inner.a)~".eval ξ ρ) ("~name(inner.b)~".eval ξ ρ)).symm)";break;

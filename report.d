@@ -483,7 +483,7 @@ private Report window(Arena a, FunctionResult result, bool markers, bool normali
     auto interval = geometricWindow(a,result,markers,normalize,axis);
     if (!interval.tactic.length) return Report.init;
     return Report(interval.law,normalize ? "Normalized" : "TotalEq",
-                  interval.tactic,interval.meanTactic,true);
+                  interval.tactic,interval.meanTactic,interval.law.latticePMF.length != 0);
 }
 
 private Report counting(Arena a, FunctionResult result, bool markers, string axis) {

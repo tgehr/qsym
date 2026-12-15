@@ -123,4 +123,15 @@ theorem rational_selector (i c : Option ℚ) :
   cases i <;> cases c <;> simp [Function1.apply,Function2.apply,Functions.nonzeroQ,
     Functions.addQ,Functions.castQR,Value.nonzero,Value.add,← Rat.cast_add]
 
+/-- Excluding zero is a lower bound on a natural index. Keep undefined
+indices undefined, including through the widening cast to integers. -/
+theorem nonzeroN_natural (i : Option ℕ) :
+    Functions.nonzeroN.apply i = Functions.leN.apply (some 1) i := by
+  rcases i with _ | (_|i) <;> simp [Functions.nonzeroN, Functions.leN, Function1.apply, Function2.apply]
+
+theorem nonzeroZ_natural (i : Option ℕ) :
+    Functions.nonzeroZ.apply (Functions.castNZ.apply i) = Functions.leN.apply (some 1) i := by
+  rcases i with _ | (_|i) <;> simp [Functions.castNZ, Functions.nonzeroZ, Functions.leN,
+    Function1.apply, Function2.apply] <;> omega
+
 end QSym.SummationAffine

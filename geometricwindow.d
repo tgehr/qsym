@@ -1,7 +1,7 @@
 module qsym.geometricwindow;
 
 import qsym.binding : BoundOp;
-import qsym.collected : Collected, outcomeType;
+import qsym.collected : Collected, Points, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Builtin, Op, Rational, Sort;
 import qsym.orbit : Reader, LatticeLaw, power;
@@ -25,6 +25,20 @@ private struct Interval {
             return intersect(n.a,complement,depth+1) && intersect(n.b,complement,depth+1);
         if (op.op != Op.builtin) return false;
         auto code = cast(Builtin)op.value;
+        if (code == Builtin.nonzeroZ || code == Builtin.nonzeroN) {
+            auto i = n.a;
+            if (code == Builtin.nonzeroZ) {
+                auto cast_ = r.node(i);
+                if (cast_.op != BoundOp.primitive) return false;
+                auto f = r.a.view(r.a.at(cast_.data));
+                if (f.op != Op.builtin || f.value != Builtin.castNZ) return false;
+                i = cast_.a;
+            }
+            if (!r.local(i)) return false;
+            if (complement) hi = 1;
+            else if (!lo) lo = 1;
+            return lo < hi;
+        }
         bool strict = code == Builtin.ltN || code == Builtin.ltZ;
         if (!strict && code != Builtin.leN && code != Builtin.leZ) return false;
         Rational a,b,c,d;
@@ -61,28 +75,54 @@ struct WindowReport {
 WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool normalize, string axis) {
     auto ty = outcomeType(result,markers);
     auto b = result.bindings;
-    if (ty == TypeId.init || ty != b.scalarType(Sort.natural) || !b.integrateDiscrete())
+    if (ty == TypeId.init || !b.integrateDiscrete()) return WindowReport.init;
+    bool realOutput = ty == b.scalarType(Sort.real_);
+    if (!realOutput && ty != b.scalarType(Sort.natural))
         return WindowReport.init;
     auto bounds = Interval(Reader(a,b));
     auto id = result.reduction.output.id;
     Rational p,q;
     if (!bounds.r.geometricStep(id,p,q) || q.zero) return WindowReport.init;
-    auto n = bounds.r.node(id);
-    if (n.op != BoundOp.conditional) return WindowReport.init;
-    bool reverse = bounds.r.node(n.b).op == BoundOp.distributionZero;
-    if (!reverse && bounds.r.node(n.c).op != BoundOp.distributionZero ||
-        !bounds.intersect(n.a,reverse)) return WindowReport.init;
+    uint depth;
+    while (bounds.r.node(id).op == BoundOp.conditional) {
+        auto n = bounds.r.node(id);
+        bool reverse = bounds.r.node(n.b).op == BoundOp.distributionZero;
+        if (++depth > 8 || !reverse && bounds.r.node(n.c).op != BoundOp.distributionZero ||
+            !bounds.intersect(n.a,reverse)) return WindowReport.init;
+        id = reverse ? n.c : n.b;
+    }
+    if (!depth) return WindowReport.init;
     auto lo = bounds.lo, count = bounds.hi == long.max ? 0 : bounds.hi-lo;
     if (count > 256 || (lo+count)*q.words > 1024) return WindowReport.init;
     Rational origin, stride;
-    if (!bounds.r.point(reverse ? n.c : n.b, markers ? 1 : 0, origin, stride) ||
-        !origin.integral || !stride.integral || origin < Rational(0) || stride <= Rational(0))
-        return WindowReport.init;
+    if (!bounds.r.point(id,markers ? 1 : 0,origin,stride)) return WindowReport.init;
+    if (stride.zero) {
+        auto point = bounds.r.node(id).a;
+        if (markers) point = bounds.r.node(point).a;
+        if (!bounds.r.constant(point,origin)) return WindowReport.init;
+    } else if (realOutput || !origin.integral || !stride.integral ||
+        origin < Rational(0) || stride < Rational(0)) return WindowReport.init;
     auto lattice = LatticeLaw(origin + stride*Rational(lo),stride,p*power(q,lo),q,count);
     auto mass = lattice.mass;
     if (mass.words > 512) return WindowReport.init;
-    auto w = (normalize ? lattice.initial/mass : lattice.initial).toString;
     auto r = "(" ~ q.toString ~ ")";
+    auto z = "(" ~ mass.toString ~ ")";
+    auto args = text(" (",p,") ",r," ",lo," ",count," ");
+    if (stride.zero) {
+        auto carrier = realOutput ? "ℝ" : "ℕ";
+        auto value = "(" ~ origin.toString ~ ")";
+        Points points;
+        points.add(value,value,mass);
+        auto law = points.render(carrier,mass,Rational(0),normalize);
+        if (!law.literal.length) return WindowReport.init;
+        law.mean = (normalize ? origin : origin*mass).toString;
+        law.score = "fun x => (x : ℝ)";
+        auto x = "(" ~ origin.toString ~ " : " ~ carrier ~ ")";
+        if (markers) x = "(Distribution.Presentation.dirac " ~ x ~ ")";
+        return WindowReport(law,"qsym_window_point" ~ args ~ x ~ " " ~ z,
+            "qsym_window_mean" ~ args ~ "(fun _ : ℕ => " ~ x ~ ") " ~ value ~ " 0 " ~ z);
+    }
+    auto w = (normalize ? lattice.initial/mass : lattice.initial).toString;
     auto weight = "(" ~ w ~ ") * " ~ r ~ "^i";
     if (count) weight = text("if i < ",count," then ",weight," else 0");
     string point(Rational first) {
@@ -98,8 +138,7 @@ WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool 
         return "(fun i : ℕ => " ~ (markers ? "Distribution.Presentation.dirac " : "") ~
             "(" ~ point(first) ~ "))";
     }
-    auto args = text(" (",p,") ",r," ",lo," ",count," ",map(origin)," ");
-    auto z = "(" ~ mass.toString ~ ")";
+    args ~= map(origin) ~ " ";
     return WindowReport(law,"qsym_window" ~ args ~ map(lattice.origin) ~ " " ~ z ~ " (" ~ w ~ ")",
         "qsym_window_mean" ~ args ~ lattice.origin.toString ~ " " ~ stride.toString ~ " " ~ z);
 }
@@ -123,4 +162,20 @@ unittest {
     assert(!observe("i*i<10").tactic.length);
     assert(!observe("i<2∨4<i").tactic.length);
     assert(!observe("i≤99999999999999999999999999999999999999999").tactic.length);
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    FunctionSyntax syntax;
+    auto term = syntax.run(a,"sumD(λ(i:ℕ).scaleD(1/2*(1/2)^i," ~
+        "if i≠0∧i≤3 then δ(δ(11/7:ℝ)) else zeroD(Distribution(ℝ))))");
+    auto raw = geometricWindow(a,term,true,false,"r").law;
+    assert(raw.display == "7/16·δ(11/7)" && raw.mean == "11/16");
+    auto normalized = geometricWindow(a,term,true,true,"r").law;
+    assert(normalized.display == "δ(11/7)" && normalized.mean == "11/7");
+    // A positivity rewrite must not hide a zero selector under negation.
+    auto selector = syntax.run(a,"∑(i:ℕ). [i=0]·(1/2)^i");
+    assert(syntax.format(a,selector) == "1");
 }
