@@ -681,9 +681,25 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     auto proof = new BindingResult;
     bool flatten;
     if (!probeSupport(a,b,law,markers,atoms,proof,flatten)) return Report.init;
-    auto tree = b.distribution(ctx,BoundOp.distributionZero,[],b.typePool.view(b.type(law)).fields[0]);
-    foreach_reverse (atom; atoms) {
+    // Coalesce identical test applications before building the display
+    // tree. Its size should reflect the number of points, not the number
+    // of paths to each point. Retain a zero coefficient and the first
+    // occurrence order. The proof still checks the full probe reduction.
+    size_t[uint] positions;
+    size_t count;
+    foreach (atom; atoms) {
         if (atom.weight < Rational(0)) return Report.init;
+        if (auto index = atom.dirac.id in positions) {
+            auto weight = atoms[*index].weight + atom.weight;
+            if (weight.words > 512) return Report.init;
+            atoms[*index].weight = weight;
+        } else {
+            positions[atom.dirac.id] = count;
+            atoms[count++] = atom;
+        }
+    }
+    auto tree = b.distribution(ctx,BoundOp.distributionZero,[],b.typePool.view(b.type(law)).fields[0]);
+    foreach_reverse (atom; atoms[0..count]) {
         auto coeff = b.scalar(ctx,a.real_(atom.weight));
         auto term = b.distribution(ctx,BoundOp.distributionScale,[coeff,atom.dirac]);
         tree = b.distribution(ctx,BoundOp.distributionAdd,[term,tree]);
@@ -765,6 +781,11 @@ unittest {
     assert(check(value).measure("r") == "δ(δ(2))[r]");
     assert(check(value,true).measure("r") == "δ(2)[r]");
     assert(check("δ(zeroD(ℕ))",true).measure("r") == "0");
+    // Two finite ranges, 196 paths but only 14 possible observations.
+    auto repeated = check("sumD(λ(i:ℕ).if i<14 then sumD(λ(j:ℕ).if j<14 then " ~
+        "scaleD((j:ℝ)+1,δ(i)) else zeroD(ℕ)) else zeroD(ℕ))");
+    assert(repeated.law.values.length == 14 && repeated.law.mass == "1470");
+    assert(repeated.law.mean == "13/2");
     auto empty = check("zeroD(𝔹^2)");
     assert(empty.relation == "TotalEq" && empty.measure("x,y") == "0");
     assert(empty.law.error == "1" && !empty.meanTactic.length);

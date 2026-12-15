@@ -27,6 +27,57 @@ bool functionSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 	return collect(arena,b,root,support,false,true);
 }
 
+// Estimate the number of distinct continuations exposed by a prefix
+// of sums over literal intervals. This affects only the work allowance
+// for a terminal probe. Every bound is still reduced and certified.
+private uint nestedRowBudget(Arena a, Bindings b, BoundTerm series){
+	import qsym.ir : Builtin;
+	auto node(uint x){ return b.node(b.at(x)); }
+	uint width(uint test){
+		Rational lo,hi;
+		bool lower,upper;
+		bool cut(uint x){
+			auto c=node(x);
+			if(c.op!=BoundOp.primitive) return false;
+			auto op=a.view(a.at(c.data));
+			if(op.op!=Op.builtin) return false;
+			auto f=op.value;
+			if(f!=Builtin.ltZ&&f!=Builtin.leZ&&f!=Builtin.ltN&&f!=Builtin.leN) return false;
+			bool left=node(c.a).op==BoundOp.variable;
+			auto i=node(left?c.a:c.b), v=node(left?c.b:c.a);
+			Number n;
+			if(i.op!=BoundOp.variable||i.data!=0||v.op!=BoundOp.scalar||
+				!b.literalNumber(a.at(v.data),n)||!n.re.small) return false;
+			auto strict=Rational(f==Builtin.ltZ||f==Builtin.ltN?1:0);
+			if(left){
+				hi=n.re-strict; upper=true;
+				if(f==Builtin.ltN||f==Builtin.leN) lower=true;
+			}else{ lo=n.re+strict; lower=true; }
+			return true;
+		}
+		auto t=node(test);
+		if(t.op==BoundOp.primitive&&a.view(a.at(t.data)).op==Op.and_){
+			if(!cut(t.a)||!cut(t.b)) return 0;
+		}else if(!cut(test)) return 0;
+		auto n=hi-lo+Rational(1);
+		return lower&&upper&&n.small&&n.integer>0&&n.integer<=512?cast(uint)n.integer:0;
+	}
+	uint count=1, levels;
+	auto n=b.node(series);
+	while(n.op==BoundOp.distributionSum&&node(n.a).op==BoundOp.lambda){
+		auto row=node(node(n.a).a);
+		if(row.op!=BoundOp.conditional||node(row.c).op!=BoundOp.distributionZero) break;
+		auto size=width(row.a);
+		if(!size||size*count>512) break;
+		count*=size; ++levels;
+		n=node(row.b);
+		while(n.op==BoundOp.distributionScale) n=node(n.b);
+	}
+	// Reuse the small probe budget for each continuation, with at most
+	// four times the usual allowance for a single sum.
+	return levels<2||count<=8?4096:count<32?count*512:16384;
+}
+
 // A recursive law may retain its original fixed point even when every
 // observation reduces. Give the mass solver a fresh arbitrary test h.
 // A linear combination of h applied to concrete points describes the
@@ -73,9 +124,12 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	// A bounded sum can capture its index in a recursive kernel. Its
 	// observation needs the same search as the kernel at each initial
 	// state. Retain the short probe for large nested computations.
-	bool rows=b.node(series).op==BoundOp.distributionSum &&
-		(!b.containsFixed(series.id)||affordable(series.id));
-	auto result=b.normalize(trace ? b.lambda(query) : query,kernel||rows?4096:512,true);
+	bool rows=b.node(series).op==BoundOp.distributionSum;
+	bool recursive=rows&&b.containsFixed(series.id);
+	if(recursive&&!affordable(series.id)) rows=false;
+	auto budget=trace&&rows&&!recursive?nestedRowBudget(arena,b,series):
+		kernel||rows?4096:512;
+	auto result=b.normalize(trace ? b.lambda(query) : query,budget,true);
 	if(result.exhausted) return false;
 	uint fuel=4096;
 	bool visit(uint id,Rational w,uint depth){
