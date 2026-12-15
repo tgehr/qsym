@@ -14,6 +14,9 @@ struct Statistics {
     BindingResult total, success, integral;
     Rational evidence, surviving, moment;
     bool marked;
+    // A raw score may have a closed integral even when total mass
+    // is transcendental. In this case there is no evidence certificate.
+    bool integralOnly;
     BindingResult[] projections;
     Rational[] moments;
     // A nonliteral moment is usable only with an independent proof that
@@ -76,7 +79,8 @@ package BoundTerm mapScores(Arena a, Bindings b, TypeId ty,
     return visit(b.variable(inner,0));
 }
 
-Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean, bool normalize = true) {
+Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean, bool normalize = true,
+                       bool allowIntegralOnly = false) {
     auto ty = outcomeType(result,marked);
     if (ty == TypeId.init) return null;
     auto b = result.bindings, ctx = b.empty(), original = result.reduction.output;
@@ -96,7 +100,13 @@ Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean, b
         return true;
     }
 
-    if (!mass(original,stats.total,stats.evidence) || stats.evidence < Rational(0)) return null;
+    if (!mass(original,stats.total,stats.evidence)) {
+        // Checked observations can also request the missing error mass.
+        // Boolean reconstruction and conditional means need the divisor.
+        if (!allowIntegralOnly || marked || !mean || normalize) return null;
+        stats.total = BindingResult.init;
+        stats.integralOnly = true;
+    } else if (stats.evidence < Rational(0)) return null;
     auto successes = original;
     if (marked) {
         auto inner = b.push(ctx,b.typePool.distribution(ty));

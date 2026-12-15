@@ -162,7 +162,7 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         booleanLaw = carrier != TypeId.init && result.bindings.typePool.view(carrier).kind == TypeKind.boolean;
         if (!normalize && !booleanLaw) return report;
     }
-    auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw);
+    auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly);
     if (r is null && booleanLaw && normalize)
         r = statistics(a,result,markers,false,normalize);
     if (r is null || normalize && mean && r.surviving.zero) return report;
@@ -200,7 +200,8 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         report = Report(law,"ZeroEvidence");
     }
     report.readings = r;
-    report.law.error = !normalize ? (r.evidence-r.surviving).toString : r.evidence.zero ? "1" : ((r.evidence-r.surviving)/r.evidence).toString;
+    if (!r.integralOnly)
+        report.law.error = !normalize ? (r.evidence-r.surviving).toString : r.evidence.zero ? "1" : ((r.evidence-r.surviving)/r.evidence).toString;
     if (r.moments.length) {
         import qsym.product : productCarrier;
         import qsym.productmean : describeMoments;
@@ -1016,4 +1017,19 @@ unittest {
     assert(!closure("δ((2:ℝ))+0·δ(1/0)").available);
     assert(!closure("δ((2:ℝ))+0·δ(1/t)").available);
     assert(!closure("δ(1)+(-1)·δ(1)").available);
+}
+
+unittest {
+    import qsym.ir : Session;
+    import qsym.observationproof : SourceEmbedding, observationCertificate;
+    import std.algorithm : canFind;
+    auto session = Session.open(), a = session.arena;
+    FunctionSyntax syntax;
+    auto result = syntax.run(a,"scaleD(exp(-1),δ((3:ℝ)))");
+    auto raw = queryReport(a,result,false,"x",true,false,false,&syntax);
+    assert(raw.readings && raw.readings.integralOnly && raw.law.mean == "3·exp(-1)");
+    auto proof = observationCertificate(a,syntax,result,raw,true,SourceEmbedding.init,false,true);
+    assert(proof.canFind("Distribution.RawIntegral") && !proof.canFind("theorem reportedError"));
+    auto ratio = queryReport(a,result,false,"x",true,false,true,&syntax);
+    assert(!ratio.readings || !ratio.readings.integralOnly);
 }

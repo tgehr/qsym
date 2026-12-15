@@ -107,7 +107,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if(law.literal.length)
         code~="\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
             " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
-    if(report.readings !is null || law.literal.length && (checked || failureQuery || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
+    if (report.readings !is null && report.readings.integralOnly)
+        enforce(expectation && unnormalized && !checked && !failureQuery, "a raw integral cannot certify the total mass");
+    if(report.readings !is null && !report.readings.integralOnly ||
+       law.literal.length && (checked || failureQuery || !unnormalized && law.mass=="0"))
+        code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
     bool symbolic = expectation && report.readings !is null && report.readings.symbolic;
     if (symbolic) {
         code ~= endpointFor("Average",report.readings.division.output);
@@ -160,8 +164,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     string evidence,surviving,moment,division,domain,other;
     string[] projections;
     if(r !is null) {
-        evidence=replay("Evidence",r.total);
-        surviving=r.marked ? replay("Success",r.success) : evidence;
+        if (!r.integralOnly) {
+            evidence=replay("Evidence",r.total);
+            surviving=r.marked ? replay("Success",r.success) : evidence;
+        }
         if(expectation || report.relation == "BooleanProjection") {
             foreach(i,projection; r.projections) projections ~= replay(text("Moment",i),projection);
             if (!projections.length) moment=replay("Moment",r.integral);
@@ -308,7 +314,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "Distribution.GraphFibre.realBindValue" : "Distribution.bindValue";
         auto success=checked ? "(" ~ bind ~ " " ~ input.run ~ " (some some))" : input.run;
         auto z="(" ~ r.evidence.toString ~ ")", u="(" ~ r.surviving.toString ~ ")";
-        code~="\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
+        if (!r.integralOnly) code~="\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
             (unnormalized ? "FailureMass " : "FailureShare ") ~
             input.run ~ " " ~ success ~ " errorProbability := by\n" ~
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
