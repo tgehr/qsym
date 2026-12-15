@@ -130,7 +130,7 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     import qsym.collected : outcomeType;
     import qsym.types : TypeKind;
     import qsym.ir : Rational;
-    auto r = statistics(a,result,markers,mean);
+    auto r = statistics(a,result,markers,mean,normalize);
     if (r is null || normalize && mean && r.surviving.zero) return report;
     if (!(mean || errorOnly)) {
         // Projecting a measure with zero evidence selects the empty law.
@@ -157,7 +157,13 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     } else if (mean) {
         auto kind = result.bindings.typePool.view(outcomeType(result,markers)).kind;
         report.law.score = kind == TypeKind.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-        report.law.mean = (normalize ? r.moment/r.surviving : r.moment).toString;
+        if (r.symbolic) {
+            if (syntax is null) return Report.init;
+            auto view = result;
+            view.reduction = r.division;
+            view.outputAxis = null;
+            report.law.mean = syntax.format(a,view);
+        } else report.law.mean = (normalize ? r.moment/r.surviving : r.moment).toString;
     }
     return report;
 }

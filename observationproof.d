@@ -75,7 +75,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code~="\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
             " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
     if(report.readings !is null || law.literal.length && (checked || failureQuery || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
-    if(expectation) code~=averageDefinition(law,report.leanMean);
+    bool symbolic = expectation && report.readings !is null && report.readings.symbolic;
+    if (symbolic) {
+        code ~= endpointFor("Average",report.readings.division.output);
+        code ~= "\nnoncomputable def average" ~ args ~ " : Option ℝ := (Average.answer γ).evalDirect ξ ρ\n";
+    } else if(expectation) code~=averageDefinition(law,report.leanMean);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
     string replay(string name, BindingResult reduction) {
@@ -93,7 +97,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Probe" || name == "DefinedTest") return sound;
+        if (name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     string linear;
@@ -101,7 +105,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
                  replay("Probe",*report.probe) ~ "\n  qsym_probe_casts probeProof Probe.answer\n";
     auto r=report.readings;
-    string evidence,surviving,moment;
+    string evidence,surviving,moment,division,domain;
     string[] projections;
     if(r !is null) {
         evidence=replay("Evidence",r.total);
@@ -109,6 +113,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         if(expectation) {
             foreach(i,projection; r.projections) projections ~= replay(text("Moment",i),projection);
             if (!projections.length) moment=replay("Moment",r.integral);
+            if (symbolic) {
+                division = replay("Divide",r.division);
+                domain = replay("AverageDomain",r.domain);
+            }
         }
     }
     string guardProof;
@@ -230,7 +238,23 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                     "  unfold answer\n  qsym_stat " ~ evidence ~ "\n";
             code ~= "#qsym_check_axioms reported\n";
         }
-        if (projections.length) {
+        if (symbolic) {
+            auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
+            code ~= "\ntheorem expected" ~ args ~ " :\n    ∃ v : ℝ, average γ ξ ρ = some v ∧\n" ~
+                "      Distribution." ~ relation ~ " " ~ success ~ " (" ~ law.score ~ ") v := by\n" ~
+                "  have hd : Binding.definedValue (average γ ξ ρ) = some true := " ~ domain ~ "\n" ~
+                "  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (Option.some.inj hd)\n" ~
+                "  refine ⟨v, hv, ?_⟩\n  rw [sourceSound γ ξ ρ]\n  unfold answer\n" ~
+                "  have hs : _ = average γ ξ ρ := " ~ division ~ "\n";
+            if (unnormalized)
+                code ~= "  apply Distribution.rawIntegral_of_mass\n" ~
+                    "  refine Distribution.measurement_unit (hs.trans hv) ?_ ?_\n";
+            else
+                code ~= "  refine Distribution.mean_of_measurement " ~ u ~ " (hs.trans hv) ?_ ?_ ?_ (by norm_num)\n" ~
+                    "  · qsym_stat " ~ surviving ~ "\n";
+            code ~= "  · qsym_stat " ~ moment ~ "\n  · qsym_collect_casts\n    qsym_collect_pairing\n" ~
+                "#qsym_check_axioms expected\n";
+        } else if (projections.length) {
             auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
             code ~= text("\ntheorem expected",args," :\n    ∀ i : Fin ",projections.length,
                 ", Distribution.",relation," ",success," (fun x => scores x i) (average i) := by\n",

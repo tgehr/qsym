@@ -16,6 +16,10 @@ struct Statistics {
     bool marked;
     BindingResult[] projections;
     Rational[] moments;
+    // A nonliteral moment is usable only with an independent proof that
+    // its reported real value is defined.
+    BindingResult division, domain;
+    bool symbolic;
 }
 
 /// Real score in the scope of a single outcome, with Booleans scored as indicators.
@@ -72,7 +76,7 @@ package BoundTerm mapScores(Arena a, Bindings b, TypeId ty,
     return visit(b.variable(inner,0));
 }
 
-Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean) {
+Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean, bool normalize = true) {
     auto ty = outcomeType(result,marked);
     if (ty == TypeId.init) return null;
     auto b = result.bindings, ctx = b.empty(), original = result.reduction.output;
@@ -115,7 +119,19 @@ Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean) {
         // Zero surviving mass still permits an unnormalized integral.
         auto score = numericScore(a,b,ty,sort);
         auto weighted = b.distribution(ctx,BoundOp.distributionWeight,[b.lambda(score),successes]);
-        if (!mass(weighted,stats.integral,stats.moment)) return null;
+        if (!mass(weighted,stats.integral,stats.moment)) {
+            auto raw = stats.integral.output;
+            if (stats.integral.exhausted || b.node(raw).op != BoundOp.scalar ||
+                normalize && stats.surviving.zero) return null;
+            auto factor = normalize ? Rational(1) / stats.surviving : Rational(1);
+            auto product = b.primitive(a.mul(a.real_(1),a.real_(1),true),[raw,b.scalar(ctx,a.real_(factor))]);
+            stats.division = b.normalize(product,4096,true);
+            auto value = stats.division.output;
+            if (stats.division.exhausted || b.node(value).op != BoundOp.scalar) return null;
+            stats.domain = b.normalize(b.defined(value),4096,true);
+            if (stats.domain.exhausted || stats.domain.output != b.scalar(ctx,a.boolean(true))) return null;
+            stats.symbolic = true;
+        }
     }
     return stats;
 }

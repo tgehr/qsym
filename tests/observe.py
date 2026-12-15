@@ -93,6 +93,12 @@ with tempfile.TemporaryDirectory() as directory:
     observe("--expectation", null, error="terminal observation")
     observe("addD(δ(true),scaleD(-1,δ(false)))", error="terminal observation")
 
+    # Nonrational projections need both the scalar reduction and a proof
+    # of definedness. A total probability alone does not imply either.
+    transform = f"bindD({unit},λ(x:ℝ).δ(exp(x)))"
+    assert observe("--lean", proof, "--expectation", transform) == "e-1"
+    assert "AverageDomain.BindingCertificate" in proof.read_text()
+
     # Score the original joint law. These pushforwards need no density
     # formula or enumeration. A cast applies to the selected coordinate.
     projected = f"bindD({unit},λ(x:ℝ).δ(((x,),true)))"

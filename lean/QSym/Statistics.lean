@@ -13,6 +13,28 @@ theorem mean_of_masses {d : Option (D α)} {f : α → ℝ} {v : ℝ} (z m : ℝ
   rw [mass_weight_test, result] at moment
   exact ⟨z, positive, mass, moment⟩
 
+/-- Transport a weighted score through the certified scalar product that
+computes its reported value. The denominator is independently established. -/
+theorem mean_of_measurement {d : Option (D α)} {f : α → ℝ} {v : ℝ}
+    {m k : Option ℝ} (z : ℝ) (computed : Value.mul m k = some v)
+    (mass : massValue d = some z)
+    (moment : massValue (weightValue (some fun x => some (f x)) d) = m)
+    (factor : k = some z⁻¹) (positive : 0 < z) : ConditionalMean d f v := by
+  subst k
+  cases m with
+  | none => contradiction
+  | some m =>
+    apply mean_of_masses z m mass moment positive
+    change some (m * z⁻¹) = some v at computed
+    rw [← Option.some.inj computed, mul_left_comm, mul_inv_cancel₀ positive.ne', mul_one]
+
+theorem measurement_unit {m k x : Option ℝ} {v : ℝ}
+    (computed : Value.mul m k = some v) (moment : x = m) (factor : k = some 1) :
+    x = some v := by
+  rw [moment]
+  subst k
+  cases m <;> simpa [Value.mul] using computed
+
 /-- Both successes and errors survive conditioning. The fraction of failures
 is one minus the surviving success fraction. For a zero measure PSI uses the
 separate convention that the error probability is one. -/
