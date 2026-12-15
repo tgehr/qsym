@@ -72,16 +72,25 @@ bool affineDensity(Arena a, Bindings b, BoundTerm root, bool tagged, Term axis,
 	return visit(continuation.a,[Factor(weight.a)])&&density!=Term.init;
 }
 
-private Term scalar(Arena a,ref Reader reader,ref uint budget,uint id,Term[] coords,uint depth=0){
+// A new scalar coordinate must not capture an existing free parameter.
+package Term closedCoordinate(Arena a,ref Reader reader,ref uint budget,uint id,Term x){
+	return scalar(a,reader,budget,id,[x],0,true);
+}
+
+private Term scalar(Arena a,ref Reader reader,ref uint budget,uint id,Term[] coords,uint depth=0,bool literals=false){
 	if(depth>=40||!budget) return Term.init;
 	--budget;
 	auto n=reader.node(id);
-	if(n.op==BoundOp.scalar) return a.at(n.data);
+	if(n.op==BoundOp.scalar){
+		Rational q;
+		if(literals&&!reader.constant(id,q)) return Term.init;
+		return a.at(n.data);
+	}
 	if(n.op==BoundOp.variable&&n.data<coords.length) return coords[$-1-n.data];
 	if(n.op!=BoundOp.primitive) return Term.init;
 	Term[] args;
 	foreach(child;[n.a,n.b]) if(child!=uint.max){
-		auto v=scalar(a,reader,budget,child,coords,depth+1);
+		auto v=scalar(a,reader,budget,child,coords,depth+1,literals);
 		if(v==Term.init) return Term.init;
 		args~=v;
 	}

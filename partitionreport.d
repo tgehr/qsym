@@ -21,7 +21,8 @@ private struct Partition {
     Interval box;
     bool bits, integer;
     string proof;
-    bool squared;
+    bool squared, weighted;
+    Rational rate, shift;
     Rational[] cuts;
     uint budget = 256;
 
@@ -102,18 +103,41 @@ private struct Partition {
         return true;
     }
 
+    // A likelihood can be constant on cells of the same partition. Read
+    // the whole expression first, even if a mask is always false here.
+    bool score(uint id, Rational x, out Rational value, bool collect) {
+        if (!budget) return false;
+        --budget;
+        if (reader.constant(id,value)) return value >= Rational(0);
+        auto n = reader.node(id);
+        if (n.op != BoundOp.primitive) return false;
+        auto op = reader.a.view(reader.a.at(n.data));
+        if (op.op == Op.builtin && op.value >= Builtin.castNZ && op.value <= Builtin.castQR)
+            return score(n.a,x,value,collect);
+        if (op.op == Op.mask) {
+            bool yes;
+            if (!guard(n.a,x,yes,collect) || !score(n.b,x,value,collect)) return false;
+            if (!yes) value = Rational(0);
+            return true;
+        }
+        if (op.op != Op.add && op.op != Op.mul) return false;
+        Rational l,r;
+        if (!score(n.a,x,l,collect) || !score(n.b,x,r,collect)) return false;
+        value = op.op == Op.mul ? l*r : l+r;
+        return value.words <= 128;
+    }
+
     bool realImage(uint id, out Rational offset, out Rational slope) {
+        import qsym.affinedensity : closedCoordinate;
+        import qsym.ir : Sort, Term;
+        import qsym.polynomial : rationalShiftedSquare;
         squared = false;
+        shift = Rational(0);
         if (reader.linear(id,offset,slope)) return true;
-        auto row = reader.node(id);
-        if (row.op != BoundOp.primitive) return false;
-        auto op = reader.a.view(reader.a.at(row.data));
-        Rational exponent;
-        if (!(op.op == Op.pow && op.value == 2 ||
-              op.op == Op.mul && row.a == row.b ||
-              op.op == Op.builtin && op.value == Builtin.powRN &&
-              reader.constant(row.b,exponent) && exponent == Rational(2))) return false;
-        if (!reader.linear(row.a,offset,slope) || slope.zero) return false;
+        auto a = reader.a;
+        auto x = a.variable(Sort.real_,0);
+        auto y = closedCoordinate(a,reader,budget,id,x);
+        if (y == Term.init || !rationalShiftedSquare(a,y,x,slope,offset,shift)) return false;
         squared = true;
         return true;
     }
@@ -125,6 +149,13 @@ private struct Partition {
         if (n.op == BoundOp.distributionZero) {
             reject = true;
             return true;
+        }
+        weighted = n.op == BoundOp.distributionScale;
+        rate = Rational(1);
+        if (weighted) {
+            if (!score(n.a,x,rate,collect)) return false;
+            n = reader.node(n.b);
+            if (n.op != BoundOp.distributionDirac) return false;
         }
         if (n.op == BoundOp.distributionDirac) {
             if (integer) return rounded(n.a,x,offset,collect);
@@ -180,6 +211,8 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         Rational d,c;
         bool reject, squared;
         string proof;
+        bool weighted;
+        Rational rate, shift;
     }
     Cell[] parts;
     Rational retained;
@@ -189,8 +222,8 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         // agrees with the kernel everywhere on the open interval.
         partition.proof = null;
         if (!partition.read(body,(lo+hi)/Rational(2),d,c,reject,false)) return Report.init;
-        parts ~= Cell(d,c,reject,partition.squared,partition.proof);
-        if (!reject) retained = retained + (hi-lo);
+        parts ~= Cell(d,c,reject,partition.squared,partition.proof,partition.weighted,partition.rate,partition.shift);
+        if (!reject) retained = retained + (hi-lo)*partition.rate;
     }
     if (retained.zero || retained.words > 128) return Report.init;
     auto evidence = retained/box.width;
@@ -201,21 +234,23 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         string support;
         Rational height;
         bool root;
+        Rational shift;
     }
     Density[] components;
-    void addDensity(string support, Rational h, bool root = false) {
-        foreach (ref term; components) if (term.support == support && term.root == root) {
+    void addDensity(string support, Rational h, bool root = false, Rational shift = Rational.init) {
+        if (h.zero) return;
+        foreach (ref term; components) if (term.support == support && term.root == root && term.shift == shift) {
             term.height = term.height + h;
             return;
         }
-        components ~= Density(support,h,root);
+        components ~= Density(support,h,root,shift);
     }
     // A positive target has up to two preimages. Each regular sheet
     // contributes 1/(2√y), even if the two target intervals overlap.
-    void sheet(Rational l, Rational h, Rational factor) {
+    void sheet(Rational l, Rational h, Rational factor, Rational shift) {
         if (h <= Rational(0)) return;
-        auto lower = l <= Rational(0) ? "0<" : (l*l).toString ~ "≤";
-        addDensity("[" ~ lower ~ "@axis@∧@axis@≤" ~ (h*h).toString ~ "]",factor,true);
+        auto lower = l <= Rational(0) ? shift.toString ~ "<" : (l*l+shift).toString ~ "≤";
+        addDensity("[" ~ lower ~ "@axis@∧@axis@≤" ~ (h*h+shift).toString ~ "]",factor,true,shift);
     }
     Rational[2] bitMass;
     foreach (i,part; parts) {
@@ -226,16 +261,17 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
             steps ~= "qsym_partition_reject";
             continue;
         }
-        auto p = (hi-lo)/retained;
+        auto p = (hi-lo)*part.rate/retained;
+        if (part.weighted) steps ~= "qsym_partition_weight" ~ arg(part.rate);
         c = part.c;
         d = part.d;
         auto u = d+c*lo, v = d+c*hi;
-        mean = mean + p * (part.squared ? (u*u+u*v+v*v)/Rational(3) : (u+v)/Rational(2));
+        mean = mean + p * (part.squared ? (u*u+u*v+v*v)/Rational(3)+part.shift : (u+v)/Rational(2));
         if (mean.words > 128) return Report.init;
         if (c.zero) {
             string value = bits ? (d.one ? " (true)" : " (false)") : arg(d);
             if (bits) bitMass[d.one] = bitMass[d.one] + p;
-            else atoms.add(value[1..$],value[1..$],p);
+            else if (!p.zero) atoms.add(value[1..$],value[1..$],p);
             cells ~= "(Distribution.Uniform.Partition.atom" ~ arg(p) ~ value ~ ")";
             if (part.proof.length)
                 steps ~= "· qsym_partition_integer u" ~ part.proof ~ "\n    qsym_partition_done";
@@ -244,13 +280,14 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
             auto image = Interval(min(u,v),max(u,v));
             auto h = p/image.width;
             if (part.squared) {
-                sheet(image.lo,image.hi,h/Rational(2));
-                sheet(-image.hi,-image.lo,h/Rational(2));
+                sheet(image.lo,image.hi,h/Rational(2),part.shift);
+                sheet(-image.hi,-image.lo,h/Rational(2),part.shift);
             } else {
                 addDensity("[" ~ image.lo.toString ~ "≤@axis@∧@axis@≤" ~ image.hi.toString ~ "]",h);
             }
-            auto law = part.squared ? "squared" : "slab";
-            cells ~= "(Distribution.Uniform.Partition." ~ law ~ arg(p) ~ image.arguments ~ ")";
+            auto law = !part.squared ? "slab" : part.shift.zero ? "squared" : "shiftedSquare";
+            auto shift = part.shift.zero ? "" : arg(part.shift);
+            cells ~= "(Distribution.Uniform.Partition." ~ law ~ arg(p) ~ image.arguments ~ shift ~ ")";
             steps ~= (part.squared ? "qsym_partition_square" : "qsym_partition_affine") ~ arg(c) ~ arg(d);
         }
     }
@@ -266,8 +303,21 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         string[] pdf;
         foreach (term; components) {
             auto h = term.height;
+            auto inside = "@axis@";
+            if (!term.shift.zero) {
+                auto offset = -term.shift;
+                auto scale = (h*h).inverse;
+                // Move a rational prefactor under the root when this clears
+                // both denominators.
+                if (scale.integral && (scale*offset).integral && !scale.one) {
+                    inside = scale.toString ~ "·" ~ inside;
+                    offset = scale*offset;
+                    h = Rational(1);
+                }
+                inside ~= (offset > Rational(0) ? "+" : "") ~ offset.toString;
+            }
             auto factor = h.integral ? h.toString : "(" ~ h.toString ~ ")";
-            auto root = "sqrt(@axis@)⁻¹";
+            auto root = "sqrt(" ~ inside ~ ")⁻¹";
             if (term.root) factor = h.one ? root : "(" ~ root ~ "·" ~ factor ~ ")";
             pdf ~= term.support ~ (!term.root && h.one ? "" : "·" ~ factor);
         }
@@ -319,11 +369,20 @@ unittest {
     assert(signed.law.mean == "-3/2" && signed.law.error == "0");
     auto ceiling = image("δ(ceil(2*x))");
     assert(ceiling.law.display == "1/2·δ(1)+1/2·δ(2)");
+    auto likelihood = image("scaleD([x<1/2]*(1/3:ℝ),δ((8:ℝ)))");
+    assert(likelihood.law.mass == "1/6" && likelihood.law.mean == "8");
+    assert(likelihood.law.display == "δ(8)");
+    auto weighted = image("scaleD([0≤x∧x≤3/4]*(1/2:ℝ),δ(2*x))");
+    assert(weighted.law.mass == "3/8" && weighted.law.mean == "3/4");
+    assert(weighted.law.density == "([0≤@axis@∧@axis@≤3/2]·(2/3))");
     auto square = image("bindD(δ(x*x),λ(y:ℝ).δ(y))");
     assert(square.law.density == "([0<@axis@∧@axis@≤1]·(sqrt(@axis@)⁻¹·(1/2)))");
     assert(square.law.mean == "1/3");
     auto sheets = image("bindD(δ((2*x-1)^2),λ(y:ℝ).δ(y))");
     assert(sheets.law.density == square.law.density && sheets.law.mean == square.law.mean);
+    auto product = image("bindD(δ(x*(x+1)),λ(y:ℝ).δ(y))");
+    assert(product.law.density == "([0≤@axis@∧@axis@≤2]·sqrt(4·@axis@+1)⁻¹)");
+    assert(product.law.mean == "5/6");
     assert(!image("δ(x*x*x)").law.literal.length);
     // A non-total branch outside the support cannot be dropped.
     assert(!image("if x<2 then δ(x) else δ(1/x)").law.literal.length);

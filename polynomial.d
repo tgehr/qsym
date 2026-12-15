@@ -129,13 +129,20 @@ bool rationalQuadraticInverse(Arena a,Term expression,Term x,out Rational centre
 // Recover the rational affine square from its polynomial, regardless of how
 // its products were expanded or ordered. The caller certifies the identity.
 bool rationalAffineSquare(Arena a,Term expression,Term x,out Rational slope,out Rational offset){
+ Rational shift;
+ return rationalShiftedSquare(a,expression,x,slope,offset,shift)&&shift.zero;
+}
+
+// Complete the square without discarding the residual height.
+package bool rationalShiftedSquare(Arena a,Term expression,Term x,out Rational slope,
+                                   out Rational offset,out Rational shift){
  import qsym.elementary:Elementary;
  try{
   auto arithmetic=new Arithmetic(a);Number[3] c;
   if(!quadraticCoefficients(arithmetic,expression,x,c))return false;
   if(c[2].re<=Rational(0)||!(new Elementary(a,arithmetic.budget)).root(c[2].re,2,slope))return false;
   auto b=arithmetic.budget.calc!"/"(c[1],arithmetic.budget.calc!"*"(Number(2),Number(slope)));
-  if(arithmetic.budget.calc!"*"(b,b)!=c[0])return false;
+  shift=arithmetic.budget.calc!"-"(c[0],arithmetic.budget.calc!"*"(b,b)).re;
   offset=b.re;return true;
  }catch(Limit e){return false;}
 }
