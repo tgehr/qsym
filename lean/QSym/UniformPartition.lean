@@ -1,7 +1,9 @@
 import QSym.UniformLaw
+import QSym.MarkedSpline
+import QSym.DistributionWeightedSquare
 
-/-! Integrating a piecewise affine image of a uniform draw. We require the
-kernel to be defined *everywhere*, including the cut points. We may ignore
+/-! Integrating affine, squared and rounded images of a uniform draw. The
+kernel must be defined *everywhere*, including the cut points. We may ignore
 the endpoints of a segment only after reducing to ordinary real integrals. -/
 namespace QSym.Distribution
 
@@ -9,6 +11,9 @@ namespace QSym.Distribution
 The positive evidence is the mass of the original, unconditioned law. -/
 def BoundedNormalized (a b : Option (D ℝ)) : Prop :=
   ∃ z : ℝ, 0 < z ∧ massValue a = some z ∧ BoundedEq (scaleValue (some z⁻¹) a) b
+
+def MarkedBoundedNormalized (a b : Option (D (D ℝ))) : Prop :=
+  ∃ z : ℝ, 0 < z ∧ massValue a = some z ∧ MarkedBoundedEq (scaleValue (some z⁻¹) a) b
 
 namespace Uniform.Partition
 noncomputable section
@@ -139,23 +144,26 @@ theorem normalize (z : ℝ) (hz : 0 < z) (x y : Option ℝ)
 
 theorem report (a b z : ℝ) {p : ℝ → Option ℝ} {k : ℝ → Option (D ℝ)} {d : D ℝ}
     (hz : 0 < z) (hab : a < b) (hp : ∀ x, p x = some (pdf a b x)) (hk : Total k)
-    (pieces : ∀ f, Probe f → Piece k f (z⁻¹ * (b-a)⁻¹) a b d)
+    (pieces : ∀ f, Probe f → Probe (fun x => f (GraphFibre.square x)) → Piece k f (z⁻¹ * (b-a)⁻¹) a b d)
     (hm : integrate d (fun _ => some 1) = some 1) :
     BoundedNormalized (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k)) (some d) := by
   refine ⟨z, hz, ?_, ?_⟩
   · unfold massValue
     rw [GraphFibre.realBind_total, evaluate hz hab hp hk (pieces (fun _ => 1)
-      (continuous_const.intervalIntegrable (μ := volume))), hm]
+      (continuous_const.intervalIntegrable (μ := volume)) (continuous_const.intervalIntegrable (μ := volume))), hm]
     simp [Value.mul]
   · intro f hf hb
     change Value.mul (some z⁻¹) _ = _
     exact normalize z hz _ _
       ((GraphFibre.realBind_total (weightValue (some p) lebesgueValue) (some k) f).trans
-        (evaluate hz hab hp hk (pieces f (bounded hf hb))))
+        (evaluate hz hab hp hk (pieces f (bounded hf hb)
+          (bounded (hf.comp (measurable_id.pow_const 2)) (by
+            obtain ⟨C,hC⟩ := hb
+            exact ⟨C,fun x => hC _⟩)))))
 
 theorem report_mean (a b z : ℝ) {p : ℝ → Option ℝ} {k : ℝ → Option (D ℝ)} (d : D ℝ) {v : ℝ}
     (hz : 0 < z) (hab : a < b) (hp : ∀ x, p x = some (pdf a b x)) (hk : Total k)
-    (pieces : ∀ f, Probe f → Piece k f (z⁻¹ * (b-a)⁻¹) a b d)
+    (pieces : ∀ f, Probe f → Probe (fun x => f (GraphFibre.square x)) → Piece k f (z⁻¹ * (b-a)⁻¹) a b d)
     (hm : integrate d (fun _ => some 1) = some 1)
     (hv : integrate d (fun x => some x) = some v) :
     ConditionalMean (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k))
@@ -163,10 +171,10 @@ theorem report_mean (a b z : ℝ) {p : ℝ → Option ℝ} {k : ℝ → Option (
   refine ⟨z, hz, ?_, ?_⟩
   · unfold massValue
     rw [GraphFibre.realBind_total, evaluate hz hab hp hk (pieces (fun _ => 1)
-      (continuous_const.intervalIntegrable (μ := volume))), hm]
+      (continuous_const.intervalIntegrable (μ := volume)) (continuous_const.intervalIntegrable (μ := volume))), hm]
     simp [Value.mul]
   · rw [GraphFibre.realBind_total, evaluate hz hab hp hk (pieces (fun x => x)
-      (continuous_id.intervalIntegrable (μ := volume))), hv]
+      (continuous_id.intervalIntegrable (μ := volume)) ((continuous_id.pow 2).intervalIntegrable (μ := volume))), hv]
     rfl
 
 theorem discrete (a b z : ℝ) {p : ℝ → Option ℝ} {k : ℝ → Option (D α)} {d : D α}
@@ -181,6 +189,92 @@ theorem discrete (a b z : ℝ) {p : ℝ → Option ℝ} {k : ℝ → Option (D �
   intro f
   change Value.mul (some z⁻¹) _ = _
   exact normalize z hz _ _ (evaluate hz hab hp hk (pieces f))
+
+
+/-- Successful markers are total single points. Excluding zero markers
+here is essential since the error probability in this report is zero. -/
+def Success (m : Option (D (D α))) : Prop := ∃ y, m = some (.dirac (.dirac y))
+
+def project : Option (D (D α)) → Option (D α)
+  | some (.dirac d) => some d
+  | _ => none
+
+private theorem pairing {β : Type} (d : Option (D α)) (p : α → Option (D β))
+    (f : β → Option ℝ) :
+    ((bindValue d (some p)).bind fun a => integrate a f) =
+      (d.bind fun a => integrate a (fun x => (p x).bind fun b => integrate b f)) := by
+  cases d with
+  | none => rfl
+  | some d => exact integrate_bind d p f
+
+variable {m : ℝ → Option (D (D α))} {r : Option (D ℝ)}
+
+theorem observe (hm : ∀ x, Success (m x)) (f : D α → Option ℝ) (g : α → ℝ)
+    (hfg : ∀ y, f (.dirac y) = some (g y)) :
+    ((bindValue r (some m)).bind fun a => integrate a f) =
+      ((bindValue r (some fun x => project (m x))).bind
+        fun a => integrate a (fun y => some (g y))) := by
+  rw [pairing, pairing]
+  congr 1
+  funext a
+  congr 1
+  funext x
+  obtain ⟨y,hy⟩ := hm x
+  rw [hy]
+  exact hfg y
+
+theorem checked {e : Option (D α)} (hm : ∀ x, Success (m x))
+    (he : Normalized (bindValue r (some fun x => project (m x))) e) :
+    Normalized (bindValue r (some m)) (withFailure e 0) := by
+  obtain ⟨z,hz,ht,h⟩ := he
+  refine ⟨z,hz,(observe hm _ (fun _ => 1) (fun _ => rfl)).trans ht,?_⟩
+  intro f
+  rw [integrate_scaleValue, observe hm _ (fun x => f (.dirac x)) (fun _ => rfl),
+      withFailure, integrate_addValue, pairing e]
+  have hp := h (fun x => f (.dirac x))
+  rw [integrate_scaleValue] at hp
+  rw [hp]
+  change _ = Value.add _ (some (0 * f .zero))
+  rw [zero_mul, Value.add_zero_right]
+  rfl
+
+theorem checked_mean {g : α → ℝ} {v : ℝ} (hm : ∀ x, Success (m x))
+    (he : ConditionalMean (bindValue r (some fun x => project (m x))) g v) :
+    ConditionalMean (bindValue (bindValue r (some m)) (some some)) g v := by
+  have h (f : α → ℝ) :
+      ((bindValue (bindValue r (some m)) (some some)).bind
+        fun d => integrate d (fun x => some (f x))) =
+      ((bindValue r (some fun x => project (m x))).bind
+        fun d => integrate d (fun x => some (f x))) := by
+    rw [pairing]
+    exact observe hm _ f (fun _ => rfl)
+  obtain ⟨z,hz,ht,hg⟩ := he
+  exact ⟨z,hz,(h (fun _ => 1)).trans ht, (h g).trans hg⟩
+
+theorem marks {m : ℝ → Option (D (D ℝ))} (hm : ∀ x, Success (m x)) :
+    Marks (bindValue r (some m)) (GraphFibre.realBindValue r (some fun x => project (m x))) := by
+  apply Marks.step
+  intro x
+  obtain ⟨y,hy⟩ := hm x
+  rw [hy]
+  exact Marks.point y
+
+theorem checked_real {m : ℝ → Option (D (D ℝ))} {e : Option (D ℝ)} (hm : ∀ x, Success (m x))
+    (he : BoundedNormalized (GraphFibre.realBindValue r (some fun x => project (m x))) e) :
+    MarkedBoundedNormalized (bindValue r (some m)) (withFailure e 0) := by
+  have hm' := marks (r := r) hm
+  obtain ⟨z,hz,ht,h⟩ := he
+  refine ⟨z,hz,(hm' _ (fun _ => 1) (fun _ => rfl)).trans ht,?_⟩
+  intro f hf hb
+  rw [integrate_scaleValue, hm' _ (fun x => f (.dirac x)) (fun _ => rfl), Marks.with_failure_zero]
+  have hp := h (fun x => f (.dirac x)) hf hb
+  rw [integrate_scaleValue] at hp
+  exact hp
+
+theorem checked_real_mean {m : ℝ → Option (D (D ℝ))} {v : ℝ} (hm : ∀ x, Success (m x))
+    (he : ConditionalMean (GraphFibre.realBindValue r (some fun x => project (m x))) (fun x => x) v) :
+    ConditionalMean (bindValue (bindValue r (some m)) (some some)) (fun x => x) v :=
+  (marks hm).mean he
 
 theorem both (a b : Bool) : Value.and (some a) (some b) = some (a && b) := by
   cases a <;> rfl
@@ -202,6 +296,54 @@ theorem slab_moment (a b p : ℝ) (hab : a < b) :
   field_simp
   ring
 
+
+/-- A squared affine coordinate has one or two regular inverse sheets.
+The value of the density at the critical point is immaterial to total
+terminal tests. This is not a rewrite of the source's densityAt node. -/
+def squared (p a b : ℝ) : D ℝ :=
+  .scale p (.density (fun y => some (GraphFibre.weightedSquareDensity (pdf a b) y)) some)
+
+theorem squared_pair {u v : ℝ} (huv : u ≤ v) (p : ℝ) (f : ℝ → ℝ) :
+    integrate (squared p u v) (fun y => some (f y)) =
+      integrate (slab p u v) (fun y => some (f (GraphFibre.square y))) := by
+  have hn (x : ℝ) : 0 ≤ pdf u v x := by
+    by_cases hx : x ∈ Icc u v
+    · simpa [pdf, hx] using inv_nonneg.mpr (sub_nonneg.mpr huv)
+    · simp [pdf, hx]
+  change Value.mul (some p) (partialIntegral volume (fun y =>
+    some (GraphFibre.weightedSquareDensity (pdf u v) y * f y))) =
+      Value.mul (some p) (partialIntegral volume (fun x =>
+        some (pdf u v x * f (GraphFibre.square x))))
+  rw [GraphFibre.weighted_square_integral _ (measurable u v) (fun x => mul_nonneg (hn _) (hn _))]
+
+theorem affine_square (c d : ℝ) {p u v : ℝ} {k : ℝ → Option (D ℝ)} {f : ℝ → ℝ}
+    (hf : Probe (fun x => f (GraphFibre.square x))) (hab : a ≤ b) (hc : c ≠ 0) (huv : u ≤ v)
+    (image : (u = c*a+d ∧ v = c*b+d ∧ p * (v-u)⁻¹ = w * c⁻¹) ∨
+             (v = c*a+d ∧ u = c*b+d ∧ p * (v-u)⁻¹ = -(w * c⁻¹)))
+    (hk : ∀ x, a < x → x < b → k x = some (.dirac ((c*x+d)^2))) :
+    Piece k f w a b (squared p u v) := by
+  have h := affine (k := fun x => some (.dirac (c*x+d)))
+    c d hf hab hc huv image (fun _ _ _ => rfl)
+  apply segment (g := fun x => (c*x+d)^2) hab hk h.1
+  rw [squared_pair huv]
+  exact h.2
+
+theorem squared_mass (a b p : ℝ) (hab : a < b) :
+    integrate (squared p a b) (fun _ => some 1) = some p := by
+  rw [squared_pair hab.le, slab_mass _ _ _ hab]
+
+theorem squared_moment (a b p : ℝ) (hab : a < b) :
+    integrate (squared p a b) (fun x => some x) = some (p * ((a*a+a*b+b*b)/3)) := by
+  rw [squared_pair (f := fun x => x) hab.le,
+    slab_pair (f := fun x => GraphFibre.square x) hab.le
+      ((continuous_id.pow 2).intervalIntegrable (μ := volume))]
+  simp only [GraphFibre.square, integral_pow]
+  congr 1
+  have := sub_ne_zero.mpr hab.ne'
+  norm_num
+  field_simp
+  ring
+
 theorem integrate_zero (f : α → Option ℝ) : integrate .zero f = some 0 := rfl
 
 theorem integrate_add (f : α → Option ℝ) (d e : D α) :
@@ -212,13 +354,14 @@ theorem integrate_atom (f : α → Option ℝ) (p : ℝ) (y : α) :
 
 macro "qsym_partition_moment" : tactic => `(tactic| (
   simp (disch := norm_num) only [massValue, Option.some_bind, integrate_zero, integrate_add, integrate_atom,
-    slab_mass, slab_moment, Value.add, Value.mul]
+    slab_mass, slab_moment, squared_mass, squared_moment, Value.add, Value.mul]
   all_goals norm_num
 ))
 
 macro "qsym_partition_domain" : tactic => `(tactic| (
   intro x
-  norm_num [zeroValue, Binding.conditionalValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
+  norm_num [project, zeroValue, Functions.powRN, Function2.apply, Binding.conditionalValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
+    Functions.addZ, Functions.mulZ, Functions.floorR, Functions.ceilR, Function2.apply,
     Function1.apply, Value.lt, Value.le, both, either, Value.not]
   all_goals try split_ifs
   all_goals first | exact Or.inl rfl | exact Or.inr ⟨_, rfl⟩
@@ -226,15 +369,47 @@ macro "qsym_partition_domain" : tactic => `(tactic| (
 
 macro "qsym_partition_leaf" : tactic => `(tactic| (
   intro x hx hy
-  norm_num [zeroValue, Binding.conditionalValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
+  norm_num [project, zeroValue, Functions.powRN, Function2.apply, Binding.conditionalValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
     Function1.apply, Value.lt, Value.le, both, either, Value.not]
   all_goals try split_ifs
   all_goals first
     | (intros; linarith)
+    | (simp; ring)
     | (simp; intros; linarith)
     | (constructor <;> linarith)
     | (left; linarith)
     | (right; linarith)
+))
+
+macro "qsym_partition_integer " x:ident : tactic => `(tactic| (
+  apply point (by norm_num) (by norm_num)
+  intro $x hx hy
+  norm_num [project, Binding.conditionalValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
+    Functions.addZ, Functions.mulZ, Functions.floorR, Functions.ceilR, Function2.apply,
+    Function1.apply, Value.lt, Value.le, both, either, Value.not]
+  try split_ifs
+  all_goals try linarith
+  all_goals ring_nf
+))
+
+macro "qsym_partition_floor " x:ident c:term:max d:term:max n:term:max : tactic => `(tactic| (
+  have h : Int.floor (($c : ℝ) * $x + $d) = ($n : ℤ) := by
+    apply Int.floor_eq_iff.mpr
+    constructor <;> norm_num <;> linarith
+  ring_nf at h
+  try rewrite [h]
+))
+
+macro "qsym_partition_ceil " x:ident c:term:max d:term:max n:term:max : tactic => `(tactic| (
+  have h : Int.ceil (($c : ℝ) * $x + $d) = ($n : ℤ) := by
+    apply Int.ceil_eq_iff.mpr
+    constructor <;> norm_num <;> linarith
+  ring_nf at h
+  try rewrite [h]
+))
+
+macro "qsym_partition_done" : tactic => `(tactic| (
+  all_goals norm_num <;> first | linarith | constructor <;> linarith
 ))
 
 macro "qsym_partition_reject" : tactic => `(tactic| (
@@ -252,24 +427,52 @@ macro "qsym_partition_affine " c:term:max d:term:max : tactic => `(tactic| (
   focus qsym_partition_leaf
 ))
 
+macro "qsym_partition_square " c:term:max d:term:max : tactic => `(tactic| (
+  apply affine_square $c $d (by assumption) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+  focus qsym_partition_leaf
+))
+
 macro "qsym_partition_join " t:term:max : tactic => `(tactic| apply join $t)
 
 macro "qsym_partition " a:term:max b:term:max z:term:max d:term:max : tactic => `(tactic| (
   qsym_uniform_eval
+  try
+    first | apply checked_real | apply checked_real_mean
+    · intro x
+      exact ⟨_, rfl⟩
   first
   | refine report $a $b $z (by norm_num) (by norm_num) ?_ ?_ ?_ (by qsym_partition_moment)
   | refine report_mean $a $b $z $d (by norm_num) (by norm_num) ?_ ?_ ?_ (by qsym_partition_moment) (by qsym_partition_moment)
   · qsym_uniform_weight $a $b
   · qsym_partition_domain
-  intro f hf
+  intro f hf hs
 ))
+
+open scoped QSym.Readable
+
+theorem eval_mulZ {Γ} (ξ : Env) (ρ : Binding.Env Γ)
+    (x y : Binding.Expr Γ (.scalar .integer)) :
+    (x * y).eval ξ ρ = Functions.mulZ.apply (x.eval ξ ρ) (y.eval ξ ρ) := rfl
+
+theorem eval_addZ {Γ} (ξ : Env) (ρ : Binding.Env Γ)
+    (x y : Binding.Expr Γ (.scalar .integer)) :
+    (x + y).eval ξ ρ = Functions.addZ.apply (x.eval ξ ρ) (y.eval ξ ρ) := rfl
 
 macro "qsym_partition_discrete " a:term:max b:term:max z:term:max d:term:max : tactic => `(tactic| (
   qsym_uniform_eval
+  try simp only [eval_mulZ, eval_addZ, Binding.Expr.eval, Binding.Env.cons, Expr.eval,
+    Convolution.eval_mul, Convolution.eval_add, Value.add, Value.mul]
+  try
+    first | refine checked (e := some $d) ?_ ?_ | refine checked_mean ?_ ?_
+    · intro x
+      norm_num [Functions.floorR, Functions.ceilR, Function1.apply, Functions.addZ, Functions.mulZ,
+        Function2.apply, Functions.castQR, Functions.castZQ, Functions.castNZ]
+      exact ⟨_, rfl⟩
   first
   | refine discrete $a $b $z (by norm_num) (by norm_num) ?_ ?_ ?_ (by qsym_partition_moment)
   | refine Normalized.mean (b := some $d) (discrete $a $b $z (by norm_num) (by norm_num) ?_ ?_ ?_
-      (by qsym_partition_moment)) _ _ (by qsym_partition_moment)
+      (by qsym_partition_moment)) _ _ ?computed
+    case computed => qsym_partition_moment
   · qsym_uniform_weight $a $b
   · qsym_partition_domain
   intro f

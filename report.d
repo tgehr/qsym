@@ -291,8 +291,11 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (sharedLaw.tactic.length)
         return Report(sharedLaw.law,"Normalized",sharedLaw.tactic,sharedLaw.meanTactic);
     import qsym.splinereport : splineReport;
+    import qsym.partitionreport : partitionReport;
     if (markers) {
         if (result.bindings.integrateContinuous()) {
+            auto marked = partitionReport(a,result,true);
+            if (marked.available) return marked;
             auto checked = splineReport(a,result,true);
             if (checked.tactic.length)
                 return Report(checked.law,"MarkedBoundedEq",checked.tactic,checked.tactic,true,
@@ -317,7 +320,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return Report(uniform.law,uniform.relation,uniform.tactic,uniform.tactic,true,
                       uniform.relation == "BoundedEq" ?
                           "apply Distribution.Uniform.sum_mass_one <;> norm_num" : null);
-    import qsym.partitionreport : partitionReport;
     auto partition = partitionReport(a,result);
     if (partition.available) return partition;
     auto spline = splineReport(a,result);
