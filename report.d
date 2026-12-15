@@ -47,7 +47,9 @@ struct Report {
     bool symbolicLaw; // the terminal literal refers to scalar parameters of ξ
     string leanMean; // a first moment referring to those same parameters
 
-    bool available() const { return law.literal.length || readings !is null || guarded !is null || constant !is null; }
+    BindingResult* restriction; // reweight a density by the mass of each retained row
+
+    bool available() const { return restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
     // Preserve parameter names containing "true" or "false".
@@ -160,7 +162,11 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         auto carrier = outcomeType(result,markers);
         import qsym.types : TypeId;
         booleanLaw = carrier != TypeId.init && result.bindings.typePool.view(carrier).kind == TypeKind.boolean;
-        if (!normalize && !booleanLaw) return report;
+        if (!normalize && !booleanLaw) {
+            if (!markers && syntax !is null)
+                return restrictedDensity(a,*syntax,result,axis);
+            return report;
+        }
     }
     auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly);
     if (r is null && booleanLaw && normalize)
@@ -310,6 +316,67 @@ private uint successSource(Arena a, FunctionResult result, uint id) {
     auto arg = b.node(b.at(body.a));
     return arg.op == BoundOp.variable && arg.data == 0 ? n.a : uint.max;
 }
+
+/// For a kernel returning only its input, the retained weight is the
+/// mass of the row. This holds on total test functions, not as a rewrite
+/// inside an arbitrary expression with partial observations.
+private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionResult result, string axis) {
+    auto b = result.bindings;
+    import qsym.collected : outcomeType;
+    import qsym.ir : Sort;
+    if (!axis.length || !b.integrateContinuous() || outcomeType(result,false) != b.scalarType(Sort.real_) ||
+        hasNegativeScale(a,result)) return Report.init;
+    auto bind = b.node(result.reduction.output);
+    if (bind.op != BoundOp.distributionBind) return Report.init;
+    auto source = b.node(b.at(bind.a)), kernel = b.node(b.at(bind.b));
+    if (kernel.op != BoundOp.lambda || source.op != BoundOp.distributionWeight ||
+        b.node(b.at(source.b)).op != BoundOp.distributionLebesgue ||
+        b.node(b.at(source.a)).op != BoundOp.lambda) return Report.init;
+    uint budget = 256;
+    string proof(uint id) {
+        if (!budget) return null;
+        --budget;
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+        case BoundOp.distributionDirac:
+            auto v = b.node(b.at(n.a));
+            return v.op == BoundOp.variable && v.data == 0 ? "(.self _)" : null;
+        case BoundOp.distributionZero: return ".reject";
+        case BoundOp.distributionScale:
+            auto child = proof(n.b);
+            return child.length ? "(.scale _ " ~ child ~ ")" : null;
+        case BoundOp.conditional:
+        case BoundOp.distributionAdd:
+            bool branch = n.op == BoundOp.conditional;
+            auto left = proof(branch ? n.b : n.a);
+            auto right = proof(branch ? n.c : n.b);
+            return left.length && right.length ?
+                (branch ? "(.branch _ " : "(.add ") ~ left ~ " " ~ right ~ ")" : null;
+        default: return null;
+        }
+    }
+    auto witness = proof(kernel.a);
+    if (!witness.length) return Report.init;
+    auto body = b.at(kernel.a);
+    auto retained = b.distribution(b.context(body),BoundOp.distributionMass,[body]);
+    auto weighted = b.distribution(b.empty(),BoundOp.distributionWeight,[b.lambda(retained),b.at(bind.a)]);
+    auto trace = b.normalize(weighted,4096,true);
+    auto weight = b.node(trace.output);
+    if (trace.exhausted || weight.op != BoundOp.distributionWeight ||
+        b.node(b.at(weight.b)).op != BoundOp.distributionLebesgue) return Report.init;
+    result.reduction = trace;
+    result.outputAxis = axis;
+    auto shown = syntax.format(a,result);
+    if (!shown.length) return Report.init;
+    Report report;
+    report.law.display = shown;
+    report.law.leanType = "ℝ";
+    report.tactic = witness;
+    report.restriction = new BindingResult;
+    *report.restriction = trace;
+    return report;
+}
+
 
 // A unit density may be returned directly or mapped into success
 // markers. Arithmetic at a boundary sometimes leaves a finite summand
@@ -1032,4 +1099,17 @@ unittest {
     assert(proof.canFind("Distribution.RawIntegral") && !proof.canFind("theorem reportedError"));
     auto ratio = queryReport(a,result,false,"x",true,false,true,&syntax);
     assert(!ratio.readings || !ratio.readings.integralOnly);
+}
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    FunctionSyntax syntax;
+    Report filter(string body) {
+        auto result = syntax.run(a,"bindD(weightD(λ(x:ℝ).[0≤x∧x≤2],lebesgueD()),λ(t:ℝ)." ~ body ~ ")");
+        return queryReport(a,result,false,"x",false,false,false,&syntax);
+    }
+    assert(filter("if t<1 then δ(t) else zeroD(ℝ)").restriction !is null);
+    assert(filter("if t<1 then δ(t+1) else zeroD(ℝ)").restriction is null);
+    assert(filter("if t<1 then δ(2) else zeroD(ℕ)").restriction is null);
 }

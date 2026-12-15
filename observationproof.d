@@ -81,6 +81,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~
             "Distribution.diracValue " ~ value ~ "\n";
     }
+    if (report.restriction !is null)
+        code ~= endpointFor("Density",report.restriction.output) ~
+            "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
     if (report.relation == "UnitDensity")
         code ~= endpointFor("Density",report.density) ~
             "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
@@ -134,7 +137,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
+        if (name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     string linear;
@@ -224,6 +227,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "    qsym_stat " ~ hm ~ "\n" ~
             "  exact (Distribution.guarded_unit _ " ~ live ~ " _ hp hm)." ~ (unnormalized ? "2" : "1") ~ "\n";
     }
+    string reweighted;
+    if (report.restriction !is null) {
+        enforce(unnormalized && !checked && !expectation && !failureQuery, "expected a raw measure query");
+        reweighted = replay("Reweight",*report.restriction);
+    }
     auto eval="(answer γ).evalDirect ξ ρ";
     code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "set_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
           "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n" ~ endpoint.witness ~ "\n" ~
@@ -232,6 +240,13 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
           "#qsym_check_axioms sourceSound\n";
+    if (report.restriction !is null)
+        code ~= "\ntheorem reported" ~ args ~ " : Distribution.TotalEq " ~ input.run ~ " (displayed γ ξ ρ) := by\n" ~
+            "  have hw : _ = displayed γ ξ ρ := " ~ reweighted ~ "\n" ~
+            "  rw [sourceSound γ ξ ρ, ← hw]\n" ~
+            "  unfold answer\n" ~
+            "  apply Distribution.SupportedAt.filter\n" ~
+            "  intro x\n  exact " ~ report.tactic ~ "\n#qsym_check_axioms reported\n";
     if (constant !is null) {
         auto relation = report.relation ~ (nestedPoint ? " (Distribution.lawView id)" : "");
         code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~
