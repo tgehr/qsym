@@ -25,7 +25,7 @@ struct LatticeLaw{
 		uint s;
 	}
 	private Factor[] factors;
-	private bool multiply(ref LatticeLaw term){
+	package bool multiply(ref LatticeLaw term){
 		if(term.poisson!=poisson) return false;
 		initial=initial*term.initial;
 		if(poisson) ratio=ratio+term.ratio;
@@ -91,7 +91,7 @@ struct LatticeLaw{
 	// factors. Each division by (q-r+r*t)/q uses one forward pass.
 	// These are signed coefficients *within a single weight*, never
 	// separate probability measures. For CDFs subtract the upper tails.
-	private string partialFractions(string i,bool normalize,bool cumulative,bool single=false) const{
+	private string partialFractions(string i,bool normalize,bool cumulative,bool single=false,bool lean=false) const{
 		string result=cumulative?(normalize?"1":mass.toString):"";
 		auto scale=normalize?initial/mass:initial;
 		foreach(j,f;factors){
@@ -113,7 +113,8 @@ struct LatticeLaw{
 				if(cumulative) q= -q/power(Rational(1)-f.q,v.shape);
 				if(q<Rational(0)){ result~="-"; q= -q; }
 				else if(result.length) result~="+";
-				if(!cumulative) result~=v.weight(q,i,single);
+				if(lean) result~=v.leanWeight(q,i);
+				else if(!cumulative) result~=v.weight(q,i,single);
 				else{
 					auto r=f.q.toString;
 					result~=(q.one?"":q.toString~"·")~(v.shape==1?"("~r~")^("~i~")":
@@ -122,6 +123,23 @@ struct LatticeLaw{
 			}
 		}
 		return cumulative?result:"("~result~")";
+	}
+	// Expand the binomial as a polynomial so the geometric recurrence
+	// can be checked by ring normalization at an arbitrary index.
+	private string leanWeight(Rational q,string i) const{
+		auto term="("~q.toString~")";
+		foreach(j;1..shape){
+			auto k=to!string(j);
+			term~=" * (("~i~" : ℝ) + "~k~") / "~k;
+		}
+		return term~" * ("~ratio.toString~")^"~i;
+	}
+	package string leanSeriesTerm() const{
+		return factors.length?partialFractions("i",false,false,false,true):leanWeight(initial,"i");
+	}
+	package string leanCoefficients() const{
+		auto w=leanSeriesTerm();
+		return "(fun i : ℕ => "~w~")";
 	}
 	string pmf(string axis,bool normalize=false,bool scalarSyntax=false) const{
 		auto i=index(axis);
@@ -353,6 +371,26 @@ package struct Reader{
 		}
 		return exponent.zero&&law.ratio<Rational(1);
 	}
+	// A literal geometric row. Keep the exact syntax for certificate replay.
+	bool geometricStep(ref uint id, out Rational p, out Rational q) {
+		auto d = node(id);
+		if (d.op != BoundOp.distributionSum) return false;
+		auto k = node(d.a);
+		if (k.op != BoundOp.lambda) return false;
+		auto row = node(k.a);
+		if (row.op != BoundOp.distributionScale) return false;
+		auto w = node(row.a);
+		if (w.op != BoundOp.primitive || a.view(a.at(w.data)).op != Op.mul ||
+			!constant(w.a,p) || p <= Rational(0)) return false;
+		auto n = node(w.b);
+		if (n.op != BoundOp.primitive) return false;
+		auto op = a.view(a.at(n.data));
+		if (op.op != Op.builtin || op.value != Builtin.powRN || !local(n.b) || !constant(n.a,q) ||
+			q < Rational(0) || q >= Rational(1) || q.words > 16) return false;
+		id = row.b;
+		return true;
+	}
+
 	bool draw(uint id,out LatticeLaw component,out uint body){
 		auto n=node(id);
 		if(n.op!=BoundOp.distributionScale||!series(n.a,component)) return false;

@@ -110,7 +110,7 @@ private bool hasNegativeScale(Arena a, FunctionResult result) {
 Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
-        unnormalizedReport(a,result,markers,syntax,nestedMarkers);
+        unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
     if (report.law.literal.length) return report;
     if (!mean && !markers && syntax !is null) {
         auto point = guardedPoint(a,*syntax,result,normalize);
@@ -253,6 +253,14 @@ private Report nestedReport(Arena a, FunctionResult result, bool markers, bool n
     return report;
 }
 
+private Report counting(Arena a, FunctionResult result, bool markers, string axis) {
+    import qsym.countingreport : countingReport;
+    auto counts = countingReport(a,result,markers,axis);
+    if (!counts.tactic.length) return Report.init;
+    return Report(counts.law,"CountableEq",counts.tactic,counts.tactic,true,
+                  "exact (reported γ ξ ρ).unit");
+}
+
 /// Only a checked-outcome query may treat a distribution-valued point
 /// as a success or failure marker. In ordinary queries it is a value.
 Report terminalReport(Arena a, FunctionResult result, bool markers = false, string axis = "@axis@",
@@ -265,6 +273,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
+    auto counts = counting(a,result,markers,axis);
+    if (counts.available) return counts;
     import qsym.geometricgrid : geometricGrid;
     auto grid = geometricGrid(a,result,markers,true);
     if (grid.tactic.length) return Report(grid.law,"Normalized",grid.tactic,grid.meanTactic);
@@ -420,10 +430,12 @@ private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, b
 /// Projection or unnormalized observation. Retain the original mass and
 /// prove equality on all total scores without conditioning on survival.
 Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
-                          FunctionSyntax* syntax = null, bool nestedMarkers = false) {
+                          FunctionSyntax* syntax = null, bool nestedMarkers = false, string axis = "@axis@") {
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
     if (!law.literal.length) {
+        auto counts = counting(a,result,markers,axis);
+        if (counts.available) return counts;
         import qsym.geometricgrid : geometricGrid;
         auto grid = geometricGrid(a,result,markers,false);
         if (grid.tactic.length) return Report(grid.law,"TotalEq",grid.tactic,grid.meanTactic);

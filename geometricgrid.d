@@ -35,25 +35,6 @@ private struct Grid {
     long start;
     uint fuel = 128;
 
-    bool series(ref uint id, out Rational p, out Rational q) {
-        auto d = read.node(id);
-        if (d.op != BoundOp.distributionSum) return false;
-        auto k = read.node(d.a);
-        if (k.op != BoundOp.lambda) return false;
-        auto row = read.node(k.a);
-        if (row.op != BoundOp.distributionScale) return false;
-        auto w = read.node(row.a);
-        if (w.op != BoundOp.primitive || read.a.view(read.a.at(w.data)).op != Op.mul ||
-            !read.constant(w.a,p) || p <= Rational(0)) return false;
-        auto n = read.node(w.b);
-        if (n.op != BoundOp.primitive) return false;
-        auto op = read.a.view(read.a.at(n.data));
-        if (op.op != Op.builtin || op.value != Builtin.powRN || !read.local(n.b) || !read.constant(n.a,q) ||
-            q < Rational(0) || q >= Rational(1) || q.words > 16) return false;
-        id = row.b;
-        return true;
-    }
-
     bool plain(uint id, out uint term) {
         auto n = read.node(id);
         term = id;
@@ -207,7 +188,7 @@ GridReport geometricGrid(Arena a, FunctionResult result, bool markers, bool norm
     grid.marked = markers;
     auto id = result.reduction.output.id;
     Rational p,q,r,s;
-    if (!grid.series(id,p,q) || !grid.series(id,r,s)) return GridReport.init;
+    if (!grid.read.geometricStep(id,p,q) || !grid.read.geometricStep(id,r,s)) return GridReport.init;
     auto test = grid.cell(id,markers ? 2 : 1);
     if (!test || !grid.partition()) return GridReport.init;
     Rational[4] weights;
