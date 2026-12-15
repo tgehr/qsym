@@ -30260,12 +30260,18 @@ final class Bindings{
 				auto function_=visit(at(current.a),depth+1);
 				if(function_.output!=current.a){
 					auto normalized=current.op==BoundOp.summation?summation(at(function_.output)):
-						current.op==BoundOp.limit?limit(at(function_.output),current.data!=0):finiteSum(at(function_.output),at(current.b)); ++steps;
-					auto bp=current.op==BoundOp.finiteSum?emit(BindingRule.refl,current.b,current.b):uint.max;
-					auto step=emit(BindingRule.congr,result.output,normalized.id,function_.proof,bp),tail=visit(normalized,depth+1);
-					auto rest=emit(BindingRule.trans,result.output,tail.output,step,tail.proof);
-					result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
-					active.set(t.id,false); memo.set(t.id,result); return result;
+						current.op==BoundOp.limit?limit(at(function_.output),current.data!=0):finiteSum(at(function_.output),at(current.b));
+					// Pointwise simplification may turn a rounded interval back
+					// into the equality that the summation rules just expanded.
+					// Keep the current form if the alternative is already active.
+					if(!active.get(normalized.id,false)){
+						++steps;
+						auto bp=current.op==BoundOp.finiteSum?emit(BindingRule.refl,current.b,current.b):uint.max;
+						auto step=emit(BindingRule.congr,result.output,normalized.id,function_.proof,bp),tail=visit(normalized,depth+1);
+						auto rest=emit(BindingRule.trans,result.output,tail.output,step,tail.proof);
+						result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
+						active.set(t.id,false); memo.set(t.id,result); return result;
+					}
 				}
 			}
 			// A scalar under a guard is simplified there: its own domain joins
@@ -38927,7 +38933,21 @@ final class Bindings{
 					auto live=nodes[swap?n.b:n.a],zero=nodes[swap?n.a:n.b],atom=neg?zero.a:live.a,sort=elementSort(types[n.type]);
 					auto add=valueOperation(n),ha=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":
 						sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
-					auto hz=sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":sort==Sort.real_?"AffineRecurrence.zeroR":sort==Sort.complex?"AffineRecurrence.zeroC":"rfl";
+					// zeroAlternative accepts the entire tower of widening casts.
+					// Prove zero at the literal, then transport it through each cast.
+					string zeroProof(Term t){
+						if(arena.isNumber(t)) switch(arena.sort(t)){
+							case Sort.natural:return "(rfl : some (0 : ℕ) = some 0)";
+							case Sort.integer:return "(rfl : some (0 : ℤ) = some 0)";
+							case Sort.rational:return "Accumulate.zeroQ";
+							case Sort.real_:return "AffineRecurrence.zeroR";
+							case Sort.complex:return "AffineRecurrence.zeroC";
+							default:assert(false);
+						}
+						auto castOp="Functions."~builtinInfo(cast(Builtin)arena.view(t).value).code;
+						return "(Eq.trans (congrArg "~castOp~".apply "~zeroProof(arena.viewChild(t,0))~") (show "~castOp~".apply (some 0) = some 0 from by simp [Function1.apply, "~castOp~"]))";
+					}
+					auto hz=zeroProof(arena.at(nodes[zero.b].data));
 					proof=".ofEq (fun ξ ρ => Recursion.mask_choice_zero "~add~" "~ha~" ("~name(atom)~".eval ξ ρ) ("~
 						name(live.b)~".eval ξ ρ) ("~name(zero.b)~".eval ξ ρ) "~hz~" "~(swap?"true":"false")~" "~(neg?"true":"false")~")"; break;
 				}
