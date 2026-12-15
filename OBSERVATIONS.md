@@ -71,6 +71,30 @@ failure share, and only successful paths for the conditional mean. With
 `--nonormalize`, weights, error mass and score integrals are computed
 before division. Numeric products use one score per component.
 
+## First-class finite distributions
+
+An outer draw can return several different laws. Observe each inner law
+at its original mass, including repeated points and empty laws. For example,
+
+```sh
+build/qsym observe '2·δ(1/4·δ(3)+1/4·δ(3))+δ(δ(8))'
+# 2/3·δ(1/2·δ(3))[x]+1/3·δ(δ(8))[x]
+```
+
+The Lean relation `ViewNormalized` iterates `lawView` once per returned
+distribution. Each view records every integral against a total real score
+of the next view. The innermost view is the scalar itself. This justifies
+collecting equal atoms in the terminal result without substituting a
+different presentation into a higher-order function.
+
+`--markers` decodes just the outer computation. A frontend that encodes
+every returned law using markers can request `nestedMarkers` explicitly.
+The displayed law omits success markers at a level only when all its
+positive-weight branches succeed. The Lean display restores those markers
+with `Distribution.successes`. A failure in a returned law stays in that law.
+
+## Other observations
+
 For a finite terminal observation, qsym can apply an arbitrary score to
 a guarded sum or a recursive kernel. The resulting linear combination
 determines the weights. The proof includes that score reduction. A common

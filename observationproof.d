@@ -72,9 +72,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "Distribution.diracValue ((Atom.answer γ).evalDirect ξ ρ)\n";
     }
     if(law.literal.length)
-        code~="\nnoncomputable def displayed : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
+        code~="\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
+            " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
     if(report.readings !is null || law.literal.length && (checked || failureQuery || !unnormalized && law.mass=="0")) code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
-    if(expectation) code~=averageDefinition(law);
+    if(expectation) code~=averageDefinition(law,report.leanMean);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
     string replay(string name, BindingResult reduction) {
@@ -146,7 +147,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   "  refine ⟨?_, rfl, rfl⟩\n  rw [sourceSound γ ξ ρ]\n  unfold answer\n" ~
                   linear ~ "  " ~ report.tactic ~ "\n";
         } else {
-            auto outLaw=checked?"(Distribution.withFailure displayed errorProbability)":"displayed";
+            auto shown=report.symbolicLaw?"(displayed ξ)":"displayed";
+            auto outLaw=checked?"(Distribution.withFailure " ~ shown ~ " errorProbability)":shown;
             code~="Distribution." ~ report.relation ~ " " ~ input.run ~ " " ~ outLaw ~ " := by\n" ~
                   "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed" ~ (checked?" errorProbability":"") ~
                   "\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
@@ -172,8 +174,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             } else if (report.massTactic.length) {
                 code ~= "  have h := conserved γ ξ ρ\n  exact ⟨_, _, h, h, by norm_num, le_rfl, by norm_num⟩\n";
             } else {
-                enforce(report.relation == "Normalized" || report.relation == "NestedNormalized" ||
-                        report.relation == "BoundedNormalized",
+                enforce(report.relation == "Normalized" || report.relation == "BoundedNormalized" ||
+                        report.relation.startsWith("ViewNormalized "),
                         "no positive mass certificate for this observation");
                 code ~= "  obtain ⟨z, hz, h, _⟩ := reported γ ξ ρ\n" ~
                         "  exact ⟨_, _, h, h, hz.le, le_rfl, by simp [hz.ne']⟩\n";
@@ -188,7 +190,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 code~="\nattribute [local simp] Distribution.eval_product_cons in";
             code~="\ntheorem expected" ~ args ~ " :\n    " ~
                   meanCertificate(law,unnormalized ? "RawIntegral" : "ConditionalMean",
-                                  successLaw,prepare,report.meanTactic) ~
+                                  successLaw,prepare,report.meanTactic,report.leanMean.length ? "(average ξ)" : "average") ~
                   "\n#qsym_check_axioms expected\n";
         }
     }

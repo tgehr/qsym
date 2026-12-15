@@ -4,7 +4,7 @@ import qsym.binding : BindingResult, BoundOp;
 import qsym.collected : Collected, collected, checkedCollected;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena;
-import qsym.nested : nestedCollected;
+import qsym.nested : observeNested;
 import qsym.product : productCollected;
 
 /// A symbolic test retains one atom or rejects the observation. Distinguish
@@ -33,21 +33,31 @@ struct Report {
     BindingResult* probe; // reduction under an arbitrary strict test
 
     GuardedPoint* guarded;
+    bool symbolicLaw; // the terminal literal refers to scalar parameters of ξ
+    string leanMean; // a first moment referring to those same parameters
 
     bool available() const { return law.literal.length || readings !is null || guarded !is null; }
+
+    // The finite symbolic observer isolates each Boolean leaf in parentheses.
+    // Preserve parameter names containing "true" or "false".
+    private string point(string literal, bool numericBits) const {
+        import std.string : replace;
+        if (!numericBits) return literal;
+        return symbolicLaw ? literal.replace("(true)","(1)").replace("(false)","(0)") :
+            literal.replace("true","1").replace("false","0");
+    }
 
     /// Evaluate a finite measure on singleton events or lower rays.
     /// Neither operation parses a displayed formula or collects a new law.
     string pointView(string axis, bool cumulative = false, bool numericBits = true) const {
         import std.array : join;
-        import std.string : replace;
+        import std.string : startsWith;
         if (law.latticePMF.length && !cumulative) return law.latticePMF;
         if (law.display == "0") return "0";
-        if (cumulative && (relation == "NestedNormalized" || law.coordinates.length)) return null;
+        if (cumulative && (relation.startsWith("View") || law.coordinates.length)) return null;
         string[] terms;
         foreach (i, literal; law.values) {
-            string value = literal;
-            if (numericBits) value = value.replace("true","1").replace("false","0");
+            auto value = point(literal,numericBits);
             if (!law.coordinates.length) value = value[1..$-1];
             auto test = cumulative ? value ~ "≤" ~ axis : axis ~ "=" ~ value;
             terms ~= law.factors[i] ~ "[" ~ test ~ "]";
@@ -62,15 +72,9 @@ struct Report {
         auto text = law.display;
         auto index = axis.length ? "[" ~ axis ~ "]" : "";
         if (indexed) return text.replace("@axis@",axis);
-        // Tokens in an atom are closed literals. Render Boolean values
-        // before adding user-selected names to avoid changing an identifier.
-        string point(string literal) {
-            return numericBits ? literal.replace("true","1").replace("false","0") : literal;
-        }
-        if (relation == "NestedNormalized") return point(text) ~ index;
         if (!law.atoms.length) return text;
         string[] entries;
-        foreach (atom; law.atoms) entries ~= point(atom);
+        foreach (atom; law.atoms) entries ~= point(atom,numericBits);
         return entries.join(index ~ "+") ~ index;
     }
 }
@@ -104,8 +108,9 @@ private bool hasNegativeScale(Arena a, FunctionResult result) {
 /// Prefer a report of the entire distribution. If the caller only asks for
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
-                   bool normalize = true, FunctionSyntax* syntax = null) {
-    auto report = normalize ? terminalReport(a,result,markers,axis) : unnormalizedReport(a,result,markers);
+                   bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
+    auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
+        unnormalizedReport(a,result,markers,syntax,nestedMarkers);
     if (report.law.literal.length) return report;
     if (!mean && !markers && syntax !is null) {
         auto point = guardedPoint(a,*syntax,result,normalize);
@@ -217,9 +222,35 @@ private Report exactPoint(Arena a, ref FunctionSyntax syntax, FunctionResult res
     return report;
 }
 
+private Report nestedReport(Arena a, FunctionResult result, bool markers, bool normalize,
+                            FunctionSyntax* syntax, bool nestedMarkers) {
+    auto observed = observeNested(a,result,markers,nestedMarkers,normalize,syntax);
+    auto law = observed.law;
+    if (!law.literal.length) return Report.init;
+    if (normalize && law.mass == "0") return Report(law,"TotalEq","qsym_collect");
+    Report report;
+    if (observed.key == "id") {
+        report = normalize ?
+            Report(law,"Normalized","qsym_normalize (" ~ law.mass ~ ")") :
+            Report(law,"TotalEq","qsym_collect");
+        if (law.mean.length) {
+            report.leanMean = observed.leanMean;
+            report.meanTactic = normalize ? "qsym_mean (" ~ law.successMass ~ ")" :
+                "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing";
+        }
+    } else {
+        report = normalize ?
+            Report(law,"ViewNormalized " ~ observed.key,"qsym_view_normalize (" ~ law.mass ~ ")") :
+            Report(law,"ViewEq " ~ observed.key,"qsym_view");
+    }
+    report.symbolicLaw = observed.symbolic;
+    return report;
+}
+
 /// Only a checked-outcome query may treat a distribution-valued point
 /// as a success or failure marker. In ordinary queries it is a value.
-Report terminalReport(Arena a, FunctionResult result, bool markers = false, string axis = "@axis@") {
+Report terminalReport(Arena a, FunctionResult result, bool markers = false, string axis = "@axis@",
+                      FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     auto law = markers ? checkedCollected(a,result) : collected(a,result);
     if (!law.literal.length) law = productCollected(a,result,markers);
     if (law.literal.length) {
@@ -231,6 +262,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.geometricgrid : geometricGrid;
     auto grid = geometricGrid(a,result,markers,true);
     if (grid.tactic.length) return Report(grid.law,"Normalized",grid.tactic,grid.meanTactic);
+    auto layered = nestedReport(a,result,markers,true,syntax,nestedMarkers);
+    if (layered.available) return layered;
     import qsym.powerseriesreport : powerSeriesReport;
     auto powers = powerSeriesReport(a,result,markers,axis);
     if (powers.tactic.length)
@@ -251,9 +284,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         }
         return probeReport(a,result,true);
     }
-    law = nestedCollected(a,result);
-    if (law.literal.length)
-        return Report(law,"NestedNormalized","qsym_nested (" ~ law.mass ~ ")");
     import qsym.geometricreport : geometricReport;
     auto series = geometricReport(a,result,axis);
     if (series.tactic.length)
@@ -383,13 +413,16 @@ private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, b
 
 /// Projection or unnormalized observation. Retain the original mass and
 /// prove equality on all total scores without conditioning on survival.
-Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false) {
+Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
+                          FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
     if (!law.literal.length) {
         import qsym.geometricgrid : geometricGrid;
         auto grid = geometricGrid(a,result,markers,false);
         if (grid.tactic.length) return Report(grid.law,"TotalEq",grid.tactic,grid.meanTactic);
+        auto layered = nestedReport(a,result,markers,false,syntax,nestedMarkers);
+        if (layered.available) return layered;
         auto remainder = zeroDensityReport(a,result,markers,false);
         return remainder.law.literal.length ? remainder : probeReport(a,result,markers,false);
     }

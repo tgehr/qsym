@@ -81,16 +81,20 @@ package void describeMoments(ref Collected law, TypePool types, TypeId ty, Ratio
 
 /// A single theorem covers every coordinate and uses the same scalar
 /// conditioning or raw integral proof that a standalone score would use.
-package string averageDefinition(ref Collected law) {
+package string averageDefinition(ref Collected law, string parameterMean = null) {
+    if (parameterMean.length)
+        return "noncomputable def average (ξ : Env) : ℝ := " ~ parameterMean ~ "\n";
     if (!law.componentMeans.length) return "noncomputable def average : ℝ := " ~ law.mean ~ "\n";
     return text("noncomputable def scores : ",law.leanType," → Fin ",law.componentMeans.length,
                 " → ℝ :=\n  ",law.score,"\nnoncomputable def average : Fin ",law.componentMeans.length," → ℝ := ![",
                 law.componentMeans.join(", "),"]\n");
 }
 
-package string meanCertificate(ref Collected law, string relation, string success, string prepare, string tactic) {
+package string meanCertificate(ref Collected law, string relation, string success, string prepare, string tactic,
+                               string average = "average") {
     if (!law.componentMeans.length)
-        return "Distribution." ~ relation ~ " " ~ success ~ " (" ~ law.score ~ ") average := by\n" ~ prepare ~ tactic;
+        return "Distribution." ~ relation ~ " " ~ success ~ " (" ~ law.score ~ ") " ~ average ~
+               " := by\n" ~ prepare ~ tactic;
     return text("∀ i : Fin ",law.componentMeans.length,", Distribution.",relation," ",success,
                 "\n      (fun x => scores x i) (average i) := by\n  intro i\n  unfold scores\n",
                 prepare,"fin_cases i\n  all_goals\n    ",tactic.replace("\n  ","\n    "));

@@ -258,6 +258,18 @@ with tempfile.TemporaryDirectory() as directory:
     # Markers are opt-in. An ordinary nested distribution is returned intact.
     assert observe("δ(δ(3))") == "δ(δ(3))[x]"
     assert observe("--markers", "δ(δ(3))") == "δ(3)[x]"
+    # Nested laws are terminal values, including subprobability measures.
+    # --markers decodes exactly one layer, even for deeper Dirac towers.
+    layers = "1/5·δ(δ(1/2·δ(3)+1/4·δ(4)+1/4·δ(3)))+1/10·δ(δ(δ(8)))"
+    assert observe("--lean", proof, layers) == (
+        "2/3·δ(δ(3/4·δ(3)+1/4·δ(4)))[x]+1/3·δ(δ(δ(8)))[x]")
+    assert "Distribution.ViewNormalized" in proof.read_text(encoding="utf-8")
+    assert observe("--markers", "--nonormalize", "--lean", proof, layers) == (
+        "1/5·δ(3/4·δ(3)+1/4·δ(4))[x]+1/10·δ(δ(8))[x]")
+    assert observe("--markers", "δ(δ(1·δ(δ(4))))") == "δ(δ(δ(4)))[x]"
+    marked_values = "1/8·δ(δ(δ(9)))+1/4·δ(zeroD(Distribution(ℕ)))"
+    assert observe("--markers", "--lean", proof, marked_values) == "1/3·δ(δ(9))[x]"
+    assert observe("--markers", "--error", marked_values) == "2/3"
     observe("--markers", "δ(3)", error="markers")
     observe("--error", "δ(δ(3))", error="markers")
     observe("--markers", "--error", "--expectation", "δ(δ(3))", error="expectation")
