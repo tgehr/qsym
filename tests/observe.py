@@ -359,4 +359,25 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "δ(sqrt(2))") == "δ(sqrt(2))[x]"
     assert "#qsym_check_axioms reported" in proof.read_text(encoding="utf-8")
 
+    # A point-valued recursive kernel should specialize at a literal
+    # before simplifying the unrestricted scalar recurrence. The
+    # intermediate lambdas also exercise guards on partial arguments.
+    def recurrence(limit, left, right):
+        return ("(μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ)."
+                f"if n≤{limit} then δ(n) else "
+                "bindD((λ(i:ℕ).f(i))(n sub 1),λ(a:ℕ)."
+                "bindD((λ(j:ℕ).f(j))(n sub 2),λ(b:ℕ)."
+                f"δ({left}*a+{right}*b))))")
+    for bound, u, v, end in ((1, 1, 1, 1000), (2, 1, 1, 1000), (1, 2, 1, 160), (1, 1, 2, 160)):
+        prev, cur = bound - 1, bound
+        for _ in range(bound, end):
+            prev, cur = cur, u * cur + v * prev
+        assert observe("--lean", proof, recurrence(bound, u, v) + f"({end})") == f"δ({cur})[x]"
+        assert "#qsym_check_axioms reported" in proof.read_text(encoding="utf-8")
+    observe(recurrence(1, 1, 1) + "(0 sub 1)", error="terminal observation")
+
+    exp_tail = "bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:ℝ).δ(1<x))"
+    assert observe("--lean", proof, exp_tail) == "(-exp(-1)+1)·δ(false)[x]+(exp(-1))·δ(true)[x]"
+    assert "Distribution.bool_pairing" in proof.read_text(encoding="utf-8")
+
 print("Terminal observation checks passed.")

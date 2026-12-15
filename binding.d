@@ -1420,7 +1420,11 @@ final class Bindings{
 		auto g=nodes[id]; if(g.op!=BoundOp.guard) return false;
 		auto test=nodes[g.a];
 		bool settled(uint x){ Sort sort; auto q=nodes[x]; return settledNode(x)||variables&&q.op==BoundOp.variable&&pool.scalarSort(types[q.type],sort); }
-		if(test.op==BoundOp.defined&&settled(test.a)&&strictPath(g.b,test.a,path)) return true;
+		// An application demands its argument even when it is an open
+		// arithmetic expression. A guard introduced by beta reduction
+		// around the same argument obscures recursive calls on values.
+		auto payload=nodes[g.b];
+		if(test.op==BoundOp.defined&&(settled(test.a)||payload.op==BoundOp.apply&&payload.b==test.a)&&strictPath(g.b,test.a,path)) return true;
 		if(!primitiveOp(g.a,Op.and_)) return false;
 		foreach(right;[false,true]){
 			auto c=nodes[right?test.b:test.a]; path=null;
@@ -25200,6 +25204,43 @@ final class Bindings{
 				return Result(target.id,emit(BindingRule.kernelDiracAt,t.id,target.id,reduced,definedness));
 			}catch(Exception) return Result(uint.max,uint.max);
 		}
+		// Specialize a point-valued kernel before solving for all inputs.
+		// A scalar recurrence may have an exact value at a literal even
+		// when its solution at a free argument needs radicals. Open only
+		// the step here, so administrative lambdas do not hide the binds.
+		Result concretePointMass(BoundTerm t,uint depth){
+			auto miss=Result(uint.max,uint.max),n=node(t),kernel=at(n.a),source=at(node(kernel).a);
+			auto row=nodes[node(source).a].a;
+			if(diracShaped(row,1)) return pointMassKernelAt(t,depth);
+			// Avoid speculative normalization of probabilistic kernels.
+			bool candidate(uint id,uint level){
+				if(level>=64) return false;
+				auto q=nodes[id];
+				switch(q.op){
+					case BoundOp.distributionDirac:return true;
+					case BoundOp.apply:
+						if(nodes[q.a].op==BoundOp.variable) return true;
+						return nodes[q.a].op==BoundOp.lambda&&candidate(nodes[q.a].a,level+1);
+					case BoundOp.distributionBind:
+						return nodes[q.b].op==BoundOp.lambda&&candidate(q.a,level+1)&&candidate(nodes[q.b].a,level+1);
+					case BoundOp.conditional:return candidate(q.b,level+1)&&candidate(q.c,level+1);
+					case BoundOp.guard,BoundOp.sequence:return candidate(q.b,level+1);
+					default:return false;
+				}
+			}
+			if(!candidate(row,0)) return miss;
+			auto id=tryForward(source);
+			if(id==uint.max||nodes[id].op!=BoundOp.lambda||nodes[nodes[id].a].op!=BoundOp.lambda||
+				!diracShaped(nodes[nodes[id].a].a,1)) return miss;
+			auto next=rebuild(kernel,context(t),[at(id)]),call=apply(next,at(n.b));
+			auto mass=pointMassKernelAt(call,depth);
+			if(mass.output==uint.max) return miss;
+			auto checked=checkForward(source,at(id),depth);
+			if(checked.output==uint.max) return miss;
+			auto outer=emit(BindingRule.congr,n.a,next.id,checked.proof);
+			auto change=emit(BindingRule.congr,t.id,call.id,outer,emit(BindingRule.refl,n.b,n.b));
+			return Result(mass.output,emit(BindingRule.trans,t.id,mass.output,change,mass.proof));
+		}
 		// The recursion with each sequence that a recursion defined everywhere
 		// reads as its second operand so replaced; else nothing.
 		BoundTerm droppedSequences(BoundTerm t){
@@ -26842,6 +26883,13 @@ final class Bindings{
 				if(projected.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),projected.proof);
 					return Result(projected.output,uint.max);
+				}
+			}
+			if(steps<budget&&domains&&n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.distributionKernel&&closedFixedArgument(at(n.b))){
+				auto mass=concretePointMass(t,depth);
+				if(mass.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),mass.proof);
+					return Result(mass.output,uint.max);
 				}
 			}
 			if(steps<budget&&n.op==BoundOp.distributionKernel){
