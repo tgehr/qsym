@@ -104,10 +104,12 @@ The displayed law omits success markers at a level only when all its
 positive-weight branches succeed. The Lean display restores those markers
 with `Distribution.successes`. A failure in a returned law stays in that law.
 
-An unused draw still contributes its mass. For a constant continuation
-returning a measure, qsym proves both the mass of the discarded source and
-the definedness of the returned point. With `--nonormalize`, the mass is
-visible as the outer coefficient. A checked draw lifted by the continuation
+An unused draw still contributes its mass. For a constant continuation,
+qsym proves both the mass of the discarded source and the definedness
+of the returned point. The point may depend on a kernel argument or be a
+measure itself. Constant pushforwards use the same observation, with the
+mass obtained directly from the parameter domain. With `--nonormalize`,
+the mass is visible as the outer coefficient. A checked draw lifted by the continuation
 `λ(x:ℝ).δ(δ(x))` is represented by `Distribution.tagSuccess` in Lean.
 
 For a returned function, `kernelView` observes the output law at every

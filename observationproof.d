@@ -99,6 +99,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if (constant !is null) {
         code ~= endpointFor("InputLaw",constant.source) ~ endpointFor("Atom",result.bindings.at(law.coordinates[0].value));
         if (constant.scale != BoundTerm.init) code ~= endpointFor("UnitScale",constant.scale);
+        if (constant.predicate != BoundTerm.init) code ~= endpointFor("Domain",constant.predicate);
         auto output = "(Distribution.diracValue " ~ value ~ ")";
         if (unnormalized) output = "Distribution.scaleValue (some (" ~ law.mass ~ ")) " ~ output;
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~ output ~ "\n";
@@ -192,13 +193,18 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto ty = b.type(b.at(law.coordinates[0].value));
         // A real-valued bind may use the graph representation. This bridge
         // holds for every total test, including one vanishing at the point.
-        if (ty == b.scalarType(Sort.real_))
+        bool graph = constant.predicate != BoundTerm.init;
+        if (!graph && ty == b.scalarType(Sort.real_))
             constantProof ~= "Distribution." ~ (unnormalized ? "transfer_raw" : "transfer_normalized") ~
                 " (Distribution.GraphFibre.realBind_total " ~ inputExpr ~
                 " (some fun _ => Distribution.diracValue " ~ value ~ ")) ";
-        constantProof ~= "(Distribution.constantPoint (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
+        auto lemma = graph ? "constantPushforward (p := (Domain.answer γ).evalDirect ξ ρ)" : "constantPoint";
+        constantProof ~= "(Distribution." ~ lemma ~ " (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
             (nestedPoint ? "(Distribution.lawView id)" : "id") ~ " hm (by norm_num) hx " ~
-            (scaledPoint ? "(Distribution.view_unit_scale _ hw)" : "rfl") ~ ")" ~ (unnormalized ? ".2" : ".1") ~ "\n";
+            (scaledPoint ? "(Distribution.view_unit_scale _ hw)" : "rfl");
+        if (graph) constantProof ~= ty == b.scalarType(Sort.real_) ?
+            " (Distribution.GraphFibre.realPushforward_total _ _)" : " (fun _ => rfl)";
+        constantProof ~= ")" ~ (unnormalized ? ".2" : ".1") ~ "\n";
     }
 
     string guardProof;

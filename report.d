@@ -20,7 +20,7 @@ struct GuardedPoint {
 
 struct ConstantValue {
     import qsym.binding : BoundTerm;
-    BoundTerm source, scale;
+    BoundTerm source, scale, predicate;
     BindingResult evidence, defined;
 }
 
@@ -589,16 +589,24 @@ private Report smoothLaw(Arena a, FunctionResult result) {
                   "apply Distribution.Smooth.conserved");
 }
 
-private bool constantRow(FunctionResult result, out BoundTerm source, out BoundTerm row) {
+private bool constantRow(FunctionResult result, out BoundTerm source, out BoundTerm row,
+                         BoundTerm* predicate = null) {
     auto b = result.bindings;
     if (b is null || result.scalarOnly || result.lowered || result.exhausted) return false;
     auto n = b.node(result.reduction.output);
-    if (n.op != BoundOp.distributionBind) return false;
+    auto graph = n.op == BoundOp.distributionPushforwardOn && predicate !is null;
+    if (n.op != BoundOp.distributionBind && !graph) return false;
     auto fn = b.node(b.at(n.b));
     if (fn.op != BoundOp.lambda || b.depends(b.at(fn.a),0)) return false;
-    source = b.at(n.a);
-    auto ty = b.typePool.view(b.type(source)).fields[0];
+    auto ty = b.typePool.view(b.type(b.at(n.b))).fields[0];
     row = b.substitute(b.at(fn.a),b.empty(),[b.bottom(b.empty(),ty)]);
+    if (graph) {
+        // The graph itself still carries the source parameter and weight.
+        // Recover its mass directly, without undoing the graph reduction.
+        source = result.reduction.output;
+        *predicate = b.at(n.a);
+        row = b.distribution(b.empty(),BoundOp.distributionDirac,[row]);
+    } else source = b.at(n.a);
     return true;
 }
 
@@ -614,8 +622,8 @@ private Report constantValue(Arena a, ref FunctionSyntax syntax, FunctionResult 
     auto ty = outcomeType(result,false), b = result.bindings;
     if (ty == TypeId.init) return Report.init;
     bool nested = b.typePool.view(ty).kind == TypeKind.distribution;
-    BoundTerm source, row, scale;
-    if (!constantRow(result,source,row)) return Report.init;
+    BoundTerm source, row, scale, predicate;
+    if (!constantRow(result,source,row,&predicate)) return Report.init;
     auto n = b.node(row);
     if (n.op != BoundOp.distributionDirac) return Report.init;
     auto sourceView = result, rowView = result;
@@ -649,7 +657,7 @@ private Report constantValue(Arena a, ref FunctionSyntax syntax, FunctionResult 
     auto relation = nested ? (normalize ? "ViewNormalized" : "ViewEq")
                            : (normalize ? "Normalized" : "TotalEq");
     auto report = Report(law,relation);
-    report.constant = new ConstantValue(source,scale,mass.total,defined.total);
+    report.constant = new ConstantValue(source,scale,predicate,mass.total,defined.total);
     return report;
 }
 

@@ -94,6 +94,15 @@ with tempfile.TemporaryDirectory() as directory:
     observe(f"λ(n:ℕ).bindD({d},λ(t:ℝ).δ(n sub 1))", error="terminal observation")
     observe("λ(n:ℕ).bindD(lebesgueD(),λ(t:ℝ).δ(n))", error="terminal observation")
 
+    # A real-valued bind on an interval first becomes a pushforward,
+    # whose chart retains the same mass for a constant image.
+    graph = f"λ(n:ℕ).bindD({d},λ(t:ℝ).δ((n:ℝ)))"
+    assert observe("--lean", proof, graph) == "λ(n:ℕ). δ(n:ℝ)[x]"
+    assert "Distribution.constantPushforward" in proof.read_text()
+    image = "λ(n:ℕ).pushforwardOnD(λ(t:ℝ).0≤t∧t≤3,λ(t:ℝ)."
+    assert observe("--nonormalize", "--lean", proof, image + "(n,n+1))") == "λ(n:ℕ). 3·δ(n,n+1)[x]"
+    observe(image + "n sub 1)", error="terminal observation")
+
     # The discarded source has no fixed finite size. The real-valued
     # continuation uses graph binding and requires its total-test bridge.
     draw = ("(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else "

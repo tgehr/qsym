@@ -152,15 +152,12 @@ macro "qsym_constant " m:term:arg red:term:arg : tactic => `(tactic| (
 ))
 
 
-/-- Constant first-class results can be reported whenever the source has
-known positive mass and the point is defined. The observer may replace its
-value by any other one with the same view. No independence of the source's
-own weights, or totality of a higher-order continuation, is assumed. -/
-theorem constantPoint {α β γ : Type} {d : Option (D α)} {x y : Option β} {m : ℝ}
-    (key : β → γ) (hm : massValue d = some m) (pos : 0 < m)
-    (hx : massValue (diracValue x) = some 1) (h : x.map key = y.map key) :
-    ViewNormalized key (bindValue d (some fun _ => diracValue x)) (diracValue y) ∧
-    ViewEq key (bindValue d (some fun _ => diracValue x)) (scaleValue (some m) (diracValue y)) := by
+private theorem pointOfScale {β γ : Type} {d : Option (D β)} {x y : Option β} {m : ℝ}
+    (key : β → γ) (pos : 0 < m)
+    (hx : massValue (diracValue x) = some 1) (h : x.map key = y.map key)
+    (eq : TotalEq d (scaleValue (some m) (diracValue x))) :
+    ViewNormalized key d (diracValue y) ∧
+    ViewEq key d (scaleValue (some m) (diracValue y)) := by
   cases x with
   | none => contradiction
   | some x =>
@@ -168,8 +165,7 @@ theorem constantPoint {α β γ : Type} {d : Option (D α)} {x y : Option β} {m
     | none => contradiction
     | some y =>
       have hxy : key x = key y := Option.some.inj h
-      have eq := const_bind_eq d (diracValue (some x)) m hm (fun f => ⟨f x, rfl⟩)
-      have same : ViewEq key (bindValue d (some fun _ => diracValue (some x)))
+      have same : ViewEq key d
           (scaleValue (some m) (diracValue (some y))) := by
         intro f
         refine (eq (fun t => f (key t))).trans ?_
@@ -184,5 +180,52 @@ theorem constantPoint {α β γ : Type} {d : Option (D α)} {x y : Option β} {m
         rw [scale, same f]
         change some (m⁻¹ * (m * f (key y))) = some (f (key y))
         rw [← mul_assoc, inv_mul_cancel₀ pos.ne', one_mul]
+
+/-- Constant first-class results can be reported whenever the source has
+known positive mass and the point is defined. The observer may replace its
+value by any other one with the same view. No independence of the source's
+own weights, or totality of a higher-order continuation, is assumed. -/
+theorem constantPoint {α β γ : Type} {d : Option (D α)} {x y : Option β} {m : ℝ}
+    (key : β → γ) (hm : massValue d = some m) (pos : 0 < m)
+    (hx : massValue (diracValue x) = some 1) (h : x.map key = y.map key) :
+    ViewNormalized key (bindValue d (some fun _ => diracValue x)) (diracValue y) ∧
+    ViewEq key (bindValue d (some fun _ => diracValue x)) (scaleValue (some m) (diracValue y)) := by
+  apply pointOfScale key pos hx h
+  cases x with
+  | none => contradiction
+  | some x => exact const_bind_eq d (diracValue (some x)) m hm (fun f => ⟨f x, rfl⟩)
+
+/-- Replacing a graph by its Lebesgue chart preserves all total tests. -/
+theorem GraphFibre.realPushforward_total (p : Option (ℝ → Option Bool)) (v : Option (ℝ → Option ℝ)) :
+    TotalEq (GraphFibre.realPushforwardOnValue p v) (pushforwardOnValue p v) := by
+  intro t
+  unfold GraphFibre.realPushforwardOnValue
+  cases pushforwardOnValue p v with
+  | none => rfl
+  | some d => exact GraphFibre.coordinates_test d t
+
+/-- A constant image of a parameter domain gives a point with the entire
+mass of that domain. Pairing with a zero test is valid because the mass
+has already been proved finite. -/
+theorem constantPushforward {β γ : Type} {p : Option (ℝ → Option Bool)} {d : Option (D β)}
+    {x y : Option β} {m : ℝ} (key : β → γ) (hm : massValue d = some m) (pos : 0 < m)
+    (hx : massValue (diracValue x) = some 1) (h : x.map key = y.map key)
+    (graph : TotalEq d (pushforwardOnValue p (some fun _ => x))) :
+    ViewNormalized key d (diracValue y) ∧ ViewEq key d (scaleValue (some m) (diracValue y)) := by
+  apply pointOfScale key pos hx h
+  rw [graph.mass] at hm
+  refine transfer_raw graph ?_
+  intro f
+  cases p with
+  | none => contradiction
+  | some p =>
+    cases x with
+    | none => contradiction
+    | some x =>
+      let d : D β := .density (fun t => Value.mask (p t) (some 1)) (fun _ => some x)
+      change integrate d (fun _ => some 1) = some m at hm
+      change integrate d (fun _ => some (f x)) = some (m * f x)
+      rw [integrate_constant_defined d _ ⟨m, hm⟩, hm]
+      simp [Value.mul, mul_comm]
 
 end QSym.Distribution
