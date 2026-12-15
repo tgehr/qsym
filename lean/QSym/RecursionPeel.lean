@@ -325,6 +325,24 @@ theorem positive_nonzero (v : Option ℕ) :
   · rfl
   · by_cases h : n = 0 <;> simp [h, Value.not, Function1.apply, Functions.nonzeroZ, Functions.castNZ]
 
+/-- Normalizing the scalar leaves in a recursive kernel can already
+have moved the nonzero test through the natural-to-integer cast. -/
+private theorem nonzero_nat_cast (v : Option ℕ) :
+    Functions.nonzeroN.apply v = Functions.nonzeroZ.apply (Functions.castNZ.apply v) := by
+  rcases v with _ | n
+  · rfl
+  · by_cases h : n = 0 <;> simp [h, Function1.apply, Functions.nonzeroN, Functions.nonzeroZ, Functions.castNZ]
+
+theorem positive_nat (v : Option ℕ) :
+    Functions.nonzeroN.apply v =
+      Value.not (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v))) :=
+  (nonzero_nat_cast v).trans (positive_nonzero v)
+
+theorem zero_nat (v : Option ℕ) :
+    Value.not (Functions.nonzeroN.apply v) =
+      Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v)) :=
+  congrArg Value.not (nonzero_nat_cast v)
+
 /-- A base test `n<1` or `n≤0` is the base test `n=0`, the masks in place. -/
 theorem zero_test_base [AddZeroClass β] (add : Option β → Option β → Option β) (ha : add = Value.add)
     (t z : Option Bool) (h : t = z) (s b : Option β) :

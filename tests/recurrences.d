@@ -130,6 +130,10 @@ private Case[] cases(){
 		// A step that scales the previous value by a product that is known and
 		// nowhere zero, and adds a forcing whose sum stays open: the recursion
 		// of the value over the product adds the forcing over the product.
+		// A beta-reduced guard in a point-valued kernel tests the natural
+		// directly. Solve both orientations through the scalar prefix sum.
+		Case("KernelZeroNatural","(μ₀(k:ℕ→Distribution(ℕ)).λ(n:ℕ).(λ(p:𝔹).if p then δ(0) else bindD(k(n sub 1),λ(x:ℕ).δ(x+n*n)))(n=0))(1000)","δ(333833500)"),
+		Case("KernelPositiveNatural","(μ₀(k:ℕ→Distribution(ℕ)).λ(n:ℕ).(λ(p:𝔹).if p then bindD(k(n sub 1),λ(x:ℕ).δ(x+n*n)) else δ(0))(n>0))(1000)","δ(333833500)"),
 		// Polynomial particular solutions both above and below the
 		// fraction bar, and after lifting a natural recursion.
 		Case("ParticularQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)+n^3-3*n*n+n","λ(n:ℕ). -n^2+tgamma(n+1)"),
@@ -633,6 +637,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Threshold")==0) enforce(proof.indexOf("Accumulate.threshold ")>=0,c.name~" missing threshold proof");
 		if(c.name.indexOf("Descending")==0&&c.name!="DescendingAtPoint") enforce(proof.indexOf("Accumulate.countdown")>=0,c.name~" missing countdown proof");
+		if(c.name=="KernelZeroNatural") enforce(proof.indexOf("Recursion.zero_nat")>=0,c.name~" missing zero test");
+		if(c.name=="KernelPositiveNatural") enforce(proof.indexOf("Recursion.positive_nat")>=0,c.name~" missing positivity test");
 		if(c.name.indexOf("Particular")==0) enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing checked recurrence solution");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("OpenForcing")==0) enforce(proof.indexOf("Summation.solve_linear")>=0,c.name~" missing open sum over the product");

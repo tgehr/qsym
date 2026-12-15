@@ -4182,12 +4182,13 @@ final class Bindings{
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=countdownReach(c); if(r>reach) reach=r; }
 		return reach;
 	}
-	// A test `0<n`, `1≤n` or `toℤ(n)≠0` on the argument: the negation of the
+	// A test `0<n`, `1≤n`, `n≠0` or `toℤ(n)≠0` on the argument: the negation of the
 	// base test `n = 0` in the form the solvers take. Returns the lemma.
 	private string positiveTest(uint id,bool counter=false){
 		auto q=nodes[id]; if(!primitiveOp(id,Op.builtin)) return null;
 		auto f=arena.view(arena.at(q.data)).value;
 		bool argument(uint x){ return indexOperand(x,counter); }
+		if(f==Builtin.nonzeroN&&argument(q.a)) return "Recursion.positive_nat";
 		if(f==Builtin.nonzeroZ) return primitiveOp(q.a,Op.builtin)&&arena.view(arena.at(nodes[q.a].data)).value==Builtin.castNZ&&argument(nodes[q.a].a)?"Recursion.positive_nonzero":null;
 		if((f!=Builtin.ltN&&f!=Builtin.leN)||!argument(q.b)||nodes[q.a].op!=BoundOp.scalar) return null;
 		auto x=arena.at(nodes[q.a].data); if(!arena.isNumber(x)) return null;
@@ -4196,10 +4197,12 @@ final class Bindings{
 		if(f==Builtin.leN&&r==Rational(1)) return "Recursion.positive_le";
 		return null;
 	}
-	// A test `n<1` or `n≤0` on the argument: the base test `n = 0` itself, in
+	// A test `n<1`, `n≤0` or `¬(n≠0)` on the argument: the base test `n = 0` itself, in
 	// another form. Returns the lemma.
 	private string zeroLikeTest(uint id,bool counter=false){
-		auto q=nodes[id]; if(!primitiveOp(id,Op.builtin)) return null;
+		auto q=nodes[id];
+		if(zeroIndexN(id,counter)) return "Recursion.zero_nat";
+		if(!primitiveOp(id,Op.builtin)) return null;
 		auto f=arena.view(arena.at(q.data)).value;
 		if((f!=Builtin.ltN&&f!=Builtin.leN)||!indexOperand(q.a,counter)||nodes[q.b].op!=BoundOp.scalar) return null;
 		auto x=arena.at(nodes[q.b].data); if(!arena.isNumber(x)) return null;
@@ -4280,11 +4283,11 @@ final class Bindings{
 	// Its negation `toℤ(n)≠0`.
 	private bool nonzeroIndexTest(uint id){ return positiveTest(id)=="Recursion.positive_nonzero"; }
 	// The same tests on ℕ, `¬(n≠0)` and `n≠0`.
-	private bool nonzeroIndexN(uint id){
+	private bool nonzeroIndexN(uint id,bool counter=false){
 		auto q=nodes[id]; if(!primitiveOp(id,Op.builtin)||arena.view(arena.at(q.data)).value!=Builtin.nonzeroN) return false;
-		return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==0;
+		return indexOperand(q.a,counter);
 	}
-	private bool zeroIndexN(uint id){ return primitiveOp(id,Op.not_)&&nonzeroIndexN(nodes[id].a); }
+	private bool zeroIndexN(uint id,bool counter=false){ return primitiveOp(id,Op.not_)&&nonzeroIndexN(nodes[id].a,counter); }
 	// The base test `¬(toℤ(n)≠0)` on the argument, in the form the solvers take.
 	private bool zeroBaseTest(uint id){
 		bool builtin(uint x,Builtin f){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==f; }
