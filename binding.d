@@ -23187,7 +23187,7 @@ final class Bindings{
 				foreach_reverse(p;tail){
 					if(!arena.isNumber(p.ratio)) return BoundTerm.init;
 					auto q=arena.number(p.ratio); if(q.re*q.re+q.im*q.im>=Rational(1)) return BoundTerm.init;
-					auto monomial=arena.mul(arena.mul(p.coefficient,arena.call(power,[arena.castTo(variable,sort),arena.natural_(p.degree)]),true),arena.call(power,[p.ratio,variable]),true);
+					auto monomial=arena.mul(arena.mul(p.coefficient,arena.call(power,[arena.castTo(variable,sort),arena.natural_(p.degree)]),true),p.geometric(arena,variable),true);
 					candidate=arena.add(monomial,candidate,true);
 				}
 			}
@@ -37610,7 +37610,19 @@ final class Bindings{
 					converges="And.intro (Summation.norm_lt"~suffix~" "~raw(p.ratio)~" "~q~" "~raw(arena.real_(1))~" "~total(p.ratio,s.totals[2*k+1])~" AffineRecurrence.oneR (LinearRecurrence.known ("~prefix~".DomainCertificate.domain_correct ξ) ("~prefix~".ValueCertificate.refinement ξ))) ("~converges~")";
 					ht="(Summation.Tail.cons_value "~add~" "~mul~" "~pow~" "~cast_~" "~ha~" "~hm~" "~hp~" RepeatedSpectra.cast"~suffix~" "~raw(p.coefficient)~" "~raw(p.ratio)~" "~rawTail~" "~c~" "~q~" "~value~" "~total(p.coefficient,s.totals[2*k])~" "~total(p.ratio,s.totals[2*k+1])~" "~ht~" "~degree~" x)";
 					value="("~c~" * (x : "~(sort==Sort.rational?"ℚ":sort==Sort.real_?"ℝ":"ℂ")~")^"~degree~" * "~q~"^x + "~value~")";
-					rawTail="("~add~" ("~mul~" ("~mul~" "~raw(p.coefficient)~" ("~pow~" ("~cast_~" (some x)) (some "~degree~"))) ("~pow~" "~raw(p.ratio)~" (some x))) "~rawTail~")";
+					auto scalar="("~mul~" "~raw(p.coefficient)~" ("~pow~" ("~cast_~" (some x)) (some "~degree~")))";
+					auto common="("~pow~" "~raw(p.ratio)~" (some x))",geometric=common;
+					if(p.factors.length){
+						auto defs="n"~to!string(p.ratio.id);
+						foreach(i,base;p.factors){
+							auto piece="("~pow~" "~raw(base)~" (some x))";
+							geometric=i?"("~mul~" "~geometric~" "~piece~")":piece;
+							defs~=", n"~to!string(base.id);
+						}
+						auto hpowers="(show "~geometric~" = "~common~" by norm_num ["~defs~", Expr.eval, Spectral.pow"~suffix~", Spectral.power, AffineRecurrence.mulQ, Value.mul, ← mul_pow])";
+						ht="(Eq.trans (congrArg (fun power => "~add~" ("~mul~" "~scalar~" power) "~rawTail~") "~hpowers~") "~ht~")";
+					}
+					rawTail="("~add~" ("~mul~" "~scalar~" "~geometric~") "~rawTail~")";
 				}
 				code~="theorem summation"~to!string(j)~dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(n.context)~") : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := Summation.tail_solution "~f~" "~g~" "~tree~" ("~converges~") (fun x => "~ht~") "~add~" "~mul~" "~(sort==Sort.rational?"Summation.addQ":"Summation.add")~" (Summation.mul_eq "~mul~" "~hm~") "~minus~" "~hn~" "~hs~"\n";
 				continue;

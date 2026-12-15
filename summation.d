@@ -8,7 +8,21 @@ import qsym.ir;
 import qsym.number;
 import qsym.simplify;
 @safe:
-struct SumPrimitive { Term coefficient,ratio; uint degree; }
+struct SumPrimitive {
+ Term coefficient,ratio;
+ uint degree;
+ // Factoring a numeric base in the successor identity keeps the same
+ // exposed powers as the original row. Convergence still uses the product.
+ Term[] factors;
+
+ Term geometric(Arena a,Term index) {
+  auto sort=a.sort(ratio),op=sort==Sort.rational?Builtin.powQN:sort==Sort.real_?Builtin.powRN:Builtin.powCN;
+  if(!factors.length) return a.call(op,[ratio,index]);
+  auto result=a.call(op,[factors[0],index]);
+  foreach(base;factors[1..$]) result=a.mul(result,a.call(op,[base,index]),true);
+  return result;
+ }
+}
 
 // Diagnostics for the bounded, untrusted search (not proof evidence).
 struct AbelSearchStats { uint calls, parts, cycles, hits; bool exhausted; }
@@ -185,20 +199,28 @@ Term sumAntidifference(Arena a,Term input,Term index,ref SumPrimitive[] tail){
  auto search=Options.init; search.maxRewrites=256; search.maxAlgebraWork=8192;
  Term clean(Term t){ auto r=simplify(a,t,search); return r.exhausted?t:a.isNumber(r.output)?a.number(a.number(r.output),sort):a.castTo(r.output,sort); }
  bool dependent(Term t){ foreach(id;a.viewPostorder(t)) if(id==index.id) return true; return false; }
- struct Part { Term ratio; Term[] p; }
+ struct Part { Term ratio; Term[] p, factors; }
  Part[] plus(Part[] x,Part[] y){
   foreach(q;y){ bool found; foreach(ref p;x) if(p.ratio==q.ratio){
    auto old=p.p.length; if(p.p.length<q.p.length){ p.p.length=q.p.length; p.p[old..$]=zero; }
    foreach(i,c;q.p) p.p[i]=clean(a.add(p.p[i],c)); found=true; break;
   } if(!found) x~=q; } return x;
  }
+ Term[] bases(Part p){return p.factors.length ? p.factors : p.ratio==one ? null : [p.ratio];}
  Part[] times(Part[] x,Part[] y){
   Part[] result; if(x.length*y.length>32) return null;
   foreach(p;x) foreach(q;y){
    if(p.p.length+q.p.length>34) return null;
    auto cs=new Term[p.p.length+q.p.length-1]; cs[]=zero;
    foreach(i,c;p.p) foreach(j,d;q.p) cs[i+j]=clean(a.add(cs[i+j],a.mul(c,d)));
-   result=plus(result,[Part(clean(a.mul(p.ratio,q.ratio)),cs)]);
+   auto ratio=clean(a.mul(p.ratio,q.ratio));
+   Term[] factors;
+   if(sort!=Sort.complex&&p.ratio!=one&&q.ratio!=one&&a.isNumber(p.ratio)&&a.isNumber(q.ratio)){
+    auto distinct=bases(p) ~ bases(q);
+    if(distinct.length<=32)factors=distinct;
+   }else if(p.ratio==one)factors=q.factors;
+   else if(q.ratio==one)factors=p.factors;
+   result=plus(result,[Part(ratio,cs,factors)]);
   } return result;
  }
  Part[] parse(Term t,uint depth=0){
@@ -273,10 +295,13 @@ Term sumAntidifference(Arena a,Term input,Term index,ref SumPrimitive[] tail){
     primitive[k]=clean(a.mul(c,inverse));
    }
   }
-  foreach(k,c;primitive) if(!a.isNumber(c)||!a.number(c).zero) tail~=SumPrimitive(c,part.ratio,cast(uint)k);
+  foreach(k,c;primitive) if(!a.isNumber(c)||!a.number(c).zero) tail~=SumPrimitive(c,part.ratio,cast(uint)k,part.factors);
   auto poly=zero;
   foreach_reverse(c;primitive) poly=clean(a.add(a.mul(poly,x),c));
-  if(part.ratio!=one){ auto power=a.call(sort==Sort.rational?Builtin.powQN:sort==Sort.real_?Builtin.powRN:Builtin.powCN,[part.ratio,index]); poly=clean(a.sub(a.mul(poly,power),primitive[0])); }
+  if(part.ratio!=one){
+   auto power=SumPrimitive(one,part.ratio,0,part.factors).geometric(a,index);
+   poly=clean(a.sub(a.mul(poly,power),primitive[0]));
+  }
   if(!a.isNumber(part.ratio)){
    // The removable ratio=1 case must be masked before any division is used.
    auto coefficients=part.p.dup;

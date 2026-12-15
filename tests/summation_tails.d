@@ -10,6 +10,10 @@ import std.conv:to;
 private struct Case{string name,input,expected,proof;}
 private Case[] cases(){return [
  Case("NaturalReciprocal","∑(i:ℕ). i/2^i","2"),
+ Case("RepeatedPower","∑(i:ℕ). (1/2)^i*(1-(1/2)^i)","2/3"),
+ Case("MixedPower","∑(i:ℕ). (1/2)^i*(1-(1/3)^i)","4/5"),
+ Case("SquaredPower","∑(i:ℕ). (1/3)^i*(1-(1/3)^i)^2","15/52"),
+ Case("PowerPrefix","∑(j:ℕ). ((∑(i:ℕ). [i<j]·(1/2·(1/2)^i·(1-(1/2)^i)))+(1/2)^j·(1-(1/2)^j))·(1/2·(1/2)^j)","1/7"),
  Case("NegativeLowerSquare","∑(i:ℤ). [-3≤i]*i^2/2^i","96"),
  Case("NegativeLowerAlternating","∑(i:ℤ). [-3≤i]*i*(-1/2)^i","160/9"),
  Case("UpperLinear","∑(i:ℤ). [i≤3]*i*2^i","32"),
