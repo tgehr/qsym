@@ -5,6 +5,14 @@ import QSym.BindingEval
 noncomputable section
 namespace QSym.Distribution.Atomic
 
+/-- A defined total mass certifies the existence of the input law.
+    No assumption about the support or the value of that mass is needed. -/
+theorem defined_of_mass (d : Option (D α)) (h : Binding.definedValue (massValue d) = some true) :
+    Binding.definedValue d = some true := by
+  cases d with
+  | none => cases h
+  | some _ => rfl
+
 /-- Evaluating finitely many rounds at an optional input leaves the indicated
 expression in the arbitrary continuation supplied to the last round. -/
 def IteratesAt (step : (ι → Option β) → ι → Option β) (input : Option ι)
