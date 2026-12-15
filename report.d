@@ -33,6 +33,7 @@ struct Report {
     BindingResult* probe; // reduction under an arbitrary strict test
 
     GuardedPoint* guarded;
+    BoundTerm taggedPayload; // restore a pointwise success map in the proof
     bool symbolicLaw; // the terminal literal refers to scalar parameters of ξ
     string leanMean; // a first moment referring to those same parameters
 
@@ -120,8 +121,8 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         // A point with a symbolic payload cannot be printed as a closed
         // Lean literal. Keep the original endpoint and prove its mass.
         // An undefined payload cannot satisfy this test.
-        if (syntax !is null && !markers) {
-            auto exact = exactPoint(a,*syntax,result,normalize);
+        if (syntax !is null) {
+            auto exact = exactPoint(a,*syntax,result,normalize,markers,nestedMarkers);
             if (exact.available) return exact;
         }
         if (!normalize) return report;
@@ -202,19 +203,56 @@ private Report guardedPoint(Arena a, ref FunctionSyntax syntax, FunctionResult r
     return report;
 }
 
-private Report exactPoint(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize) {
+// A marker lift is the bind of a law with precisely x ↦ δ(δ(x)).
+// In a terminal observation only, a unit scale on the lifted law may be
+// dropped. A different continuation might reject or fail on some inputs.
+private uint successSource(Arena a, FunctionResult result, uint id) {
+    import qsym.ir : Number;
+    auto b = result.bindings, n = b.node(b.at(id));
+    if (n.op == BoundOp.distributionScale) {
+        auto w = b.node(b.at(n.a));
+        Number v;
+        if (w.op != BoundOp.scalar || !b.literalNumber(a.at(w.data),v) || !v.re.one) return uint.max;
+        n = b.node(b.at(n.b));
+    }
+    if (n.op != BoundOp.distributionBind) return uint.max;
+    auto body = b.node(b.at(n.b));
+    if (body.op != BoundOp.lambda) return uint.max;
+    foreach (_; 0 .. 2) {
+        body = b.node(b.at(body.a));
+        if (body.op != BoundOp.distributionDirac) return uint.max;
+    }
+    auto arg = b.node(b.at(body.a));
+    return arg.op == BoundOp.variable && arg.data == 0 ? n.a : uint.max;
+}
+
+private Report exactPoint(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize,
+                          bool markers = false, bool nestedMarkers = false) {
     import qsym.collected : outcomeType, PointDisplay;
     import qsym.functional : unaryCall;
     import qsym.statistics : statistics;
     import qsym.types : TypeId;
-    auto ty = outcomeType(result,false);
+    auto ty = outcomeType(result,markers);
     if (ty == TypeId.init) return Report.init;
     auto b = result.bindings, n = b.node(result.reduction.output);
     if (n.op != BoundOp.distributionDirac) return Report.init;
-    auto stats = statistics(a,result,false,false);
-    if (stats is null || !stats.evidence.one) return Report.init;
+    auto point = n.a;
+    if (markers) {
+        auto marker = b.node(b.at(point));
+        if (marker.op != BoundOp.distributionDirac) return Report.init;
+        point = marker.a;
+    }
+    auto payload = b.at(point);
+    import qsym.types : TypeKind;
+    if (markers && b.typePool.view(ty).kind == TypeKind.distribution) {
+        if (!nestedMarkers) return Report.init;
+        point = successSource(a,result,point);
+        if (point == uint.max) return Report.init;
+    }
+    auto stats = statistics(a,result,markers,false);
+    if (stats is null || !stats.evidence.one || !stats.surviving.one) return Report.init;
     auto view = result;
-    view.reduction.output = b.at(n.a);
+    view.reduction.output = b.at(point);
     view.outputAxis = null;
     auto value = syntax.format(a,view);
     auto measure = unaryCall("δ",value);
@@ -222,9 +260,10 @@ private Report exactPoint(Arena a, ref FunctionSyntax syntax, FunctionResult res
     law.atoms = [measure];
     law.factors = [""];
     law.values = ["(" ~ value ~ ")"];
-    law.coordinates = [PointDisplay("",n.a)];
+    law.coordinates = [PointDisplay("",point)];
     auto report = Report(law,normalize ? "Normalized" : "TotalEq");
     report.readings = stats;
+    if (payload != view.reduction.output) report.taggedPayload = payload;
     return report;
 }
 
@@ -502,6 +541,28 @@ unittest {
     assert(!observe("if u≠v then δ(1/v) else zeroD(ℝ)").available);
 }
 
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    Report checked(string term) {
+        FunctionSyntax syntax;
+        auto result = syntax.run(a,term);
+        return queryReport(a,result,true,"r",false,false,true,&syntax,true);
+    }
+    auto point = checked("δ(δ(λ(x:ℝ).δ(x)))");
+    assert(point.measure("r") == "δ(λ(x:ℝ). δ(x))[r]" && point.law.error == "0");
+    auto raw = "bindD(lebesgueD(),λ(x:ℝ).δ(δ(x)))";
+    foreach (term; [raw,"scaleD(1," ~ raw ~ ")"]) {
+        auto lifted = checked("δ(δ(" ~ term ~ "))");
+        assert(lifted.measure("r") == "δ(Λ(x:ℝ). λ[x])[r]");
+        assert(lifted.law.error == "0");
+    }
+    // A changed payload, a possible fault, or a partial value cannot be
+    // reported by dropping the continuation.
+    assert(!checked("δ(δ(bindD(lebesgueD(),λ(x:ℝ).δ(δ(x+1)))))").available);
+    assert(!checked("δ(δ(bindD(lebesgueD(),λ(x:ℝ).δ(zeroD(ℝ)))))").available);
+    assert(!checked("δ(δ(1/0))").available);
+}
 
 unittest {
     import qsym.ir : Session;
@@ -516,4 +577,11 @@ unittest {
     assert(!queryReport(a,signed,false,"x",false,false).available);
     auto missing = syntax.run(a,"scaleD(1/0,δ(false))");
     assert(!queryReport(a,missing,false,"x",false,false).available);
+    auto result = syntax.run(a,"δ(zeroD(Empty))");
+    auto report = terminalReport(a,result,true);
+    assert(report.law.display == "0" && report.law.mass == "1" && report.law.error == "1");
+    assert(!report.law.mean.length);
+    auto empty = syntax.run(a,"zeroD(Empty)");
+    auto raw = unnormalizedReport(a,empty);
+    assert(raw.law.display == "0" && raw.law.mass == "0" && raw.law.error == "0");
 }

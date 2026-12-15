@@ -75,10 +75,10 @@ package NestedObservation observeNested(Arena a, FunctionResult result, bool mar
         ty = pool.view(ty).fields[0];
     }
     auto leaf = scalarCarrier(pool.view(ty).kind);
-    if (layers && pool.view(ty).kind == TypeKind.empty) leaf = "Empty";
+    if (pool.view(ty).kind == TypeKind.empty) leaf = "Empty";
     if (layers && pool.view(ty).kind == TypeKind.unit) leaf = "Unit";
     // Ordinary closed scalar laws already have a direct numeric observer.
-    if (!layers && (syntax is null || !syntax.scalar.variables.length) || !leaf.length ||
+    if (!layers && leaf != "Empty" && (syntax is null || !syntax.scalar.variables.length) || !leaf.length ||
             nestedMarkers && (!markers || layers % 2))
         return NestedObservation.init;
     // Bound the expanded tree, including occurrences shared in the DAG.
@@ -192,7 +192,7 @@ package NestedObservation observeNested(Arena a, FunctionResult result, bool mar
         return law;
     }
     auto law = measure(result.reduction.output.id,layers,true);
-    if (!layers && !symbolic) return NestedObservation.init;
+    if (!layers && leaf != "Empty" && !symbolic) return NestedObservation.init;
     string key = "id";
     if (layers) foreach (_; 0 .. layers + cast(uint)markers) key = "(Distribution.lawView " ~ key ~ ")";
     return NestedObservation(law,key,symbolic,leanMean);

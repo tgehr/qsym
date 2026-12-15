@@ -276,6 +276,13 @@ with tempfile.TemporaryDirectory() as directory:
     marked_values = "1/8·δ(δ(δ(9)))+1/4·δ(zeroD(Distribution(ℕ)))"
     assert observe("--markers", "--lean", proof, marked_values) == "1/3·δ(δ(9))[x]"
     assert observe("--markers", "--error", marked_values) == "2/3"
+    # A checked point can be a first-class function. Proving its outer
+    # marker succeeded says nothing about the body at a particular input.
+    closure = "δ(δ(λ(t:ℝ).δ(t)))"
+    assert observe("--markers", "--lean", proof, closure) == "δ(λ(t:ℝ). δ(t))[x]"
+    assert observe("--markers", "--nonormalize", closure) == "δ(λ(t:ℝ). δ(t))[x]"
+    assert observe("--markers", "--error", "δ(zeroD(Empty))") == "1"
+    assert observe("--markers", "--lean", proof, "δ(zeroD(Empty))") == "0"
     observe("--markers", "δ(3)", error="markers")
     observe("--error", "δ(δ(3))", error="markers")
     observe("--markers", "--error", "--expectation", "δ(δ(3))", error="expectation")

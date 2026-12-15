@@ -97,4 +97,61 @@ macro "qsym_view_normalize " z:term : tactic => `(tactic| (
   · qsym_view
 ))
 
+
+/-- A success marker preserves the returned value, including higher-order
+values. Unit mass rules out an undefined payload. -/
+theorem checkedPoint {α : Type} {x : Option α}
+    (hm : massValue (diracValue (diracValue x)) = some 1) :
+    Normalized (diracValue (diracValue x)) (withFailure (diracValue x) 0) ∧
+    TotalEq (diracValue (diracValue x)) (withFailure (diracValue x) 0) := by
+  cases x with
+  | none => contradiction
+  | some x =>
+    constructor
+    · qsym_normalize (1)
+    · qsym_collect
+
+/-- Restore success markers on an arbitrary returned law without changing
+the returned law into a draw from it. -/
+def tagSuccess {α : Type} (d : Option (D α)) : Option (D (D α)) :=
+  bindValue d (some fun x => some (.dirac (.dirac x)))
+
+theorem view_unit_scale {α : Type} (d : Option (D α)) {w : Option ℝ} (hw : w = some 1) :
+    (scaleValue w d).map (lawView id) = d.map (lawView id) := by
+  subst w
+  cases d with
+  | none => rfl
+  | some d =>
+    apply congrArg Option.some
+    funext t
+    exact Value.mul_one_left _
+
+/-- Terminal checked points may expose equal inner laws. The two views
+retain the marker and the returned measure as distinct observations. -/
+theorem checkedLawPoint {α : Type} {x y : Option (D α)}
+    (hm : massValue (diracValue (diracValue x)) = some 1)
+    (h : x.map (lawView id) = y.map (lawView id)) :
+    ViewNormalized (lawView (lawView id)) (diracValue (diracValue x)) (withFailure (diracValue y) 0) ∧
+    ViewEq (lawView (lawView id)) (diracValue (diracValue x)) (withFailure (diracValue y) 0) := by
+  cases x with
+  | none => contradiction
+  | some x =>
+    cases y with
+    | none => contradiction
+    | some y =>
+      have hxy : lawView id x = lawView id y := Option.some.inj h
+      have hk : lawView (lawView id) (.dirac x) = lawView (lawView id) (.dirac y) := by
+        funext f
+        exact congrArg (fun a => some (f a)) hxy
+      constructor
+      · refine ⟨1, by norm_num, hm, ?_⟩
+        intro f
+        change some ((1 : ℝ)⁻¹ * f (lawView (lawView id) (.dirac x))) =
+          some (f (lawView (lawView id) (.dirac y)) + 0 * f (lawView (lawView id) .zero))
+        simp [hk]
+      · intro f
+        change some (f (lawView (lawView id) (.dirac x))) =
+          some (f (lawView (lawView id) (.dirac y)) + 0 * f (lawView (lawView id) .zero))
+        simp [hk]
+
 end QSym.Distribution

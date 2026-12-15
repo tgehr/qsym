@@ -65,11 +65,21 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     // A symbolic point carries its coordinates in qsym syntax, even
     // when there is no closed numeral for a literal Lean presentation.
     auto point = report.readings !is null && law.coordinates.length;
+    import qsym.binding : BoundOp, BoundTerm;
+    bool scaled;
+    auto lifted = report.taggedPayload != BoundTerm.init;
+    auto value = "((Atom.answer γ).evalDirect ξ ρ)";
     if (point) {
-        enforce(law.coordinates.length == 1 && !checked, "invalid symbolic point observation");
+        enforce(law.coordinates.length == 1, "invalid symbolic point observation");
+        if (lifted) {
+            auto payload = result.bindings.node(report.taggedPayload);
+            scaled = payload.op == BoundOp.distributionScale;
+            if (scaled) code ~= endpointFor("UnitScale",result.bindings.at(payload.a));
+            value = "(Distribution.tagSuccess " ~ value ~ ")";
+        }
         code ~= endpointFor("Atom",result.bindings.at(law.coordinates[0].value));
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~
-            "Distribution.diracValue ((Atom.answer γ).evalDirect ξ ρ)\n";
+            "Distribution.diracValue " ~ value ~ "\n";
     }
     if(law.literal.length)
         code~="\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
@@ -227,10 +237,21 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "  exact ⟨h, Distribution.normalizeAgainst_zero _ h, rfl⟩\n#qsym_check_axioms reported\n";
         }
         if (point) {
-            code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~
-                (unnormalized ? "TotalEq " : "Normalized ") ~ input.run ~ " (displayed γ ξ ρ) := by\n" ~
-                "  rw [sourceSound γ ξ ρ]\n";
-            if (unnormalized)
+            auto relation = scaled ? (unnormalized ? "ViewEq " : "ViewNormalized ") ~
+                "(Distribution.lawView (Distribution.lawView id)) " : unnormalized ? "TotalEq " : "Normalized ";
+            auto shown = checked ? "(Distribution.withFailure (displayed γ ξ ρ) errorProbability)" : "(displayed γ ξ ρ)";
+            code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ input.run ~ " " ~ shown ~
+                " := by\n  rw [sourceSound γ ξ ρ]\n";
+            if (checked) {
+                code ~= "  have hm : Distribution.massValue (" ~ eval ~ ") = some 1 := by\n" ~
+                    "    unfold answer\n    qsym_stat " ~ evidence ~ "\n";
+                auto choice = unnormalized ? ".2" : ".1";
+                if (!scaled) code ~= "  exact (Distribution.checkedPoint (x := " ~ value ~ ") hm)" ~ choice ~ "\n";
+                else code ~= "  have hw : (UnitScale.answer γ).evalDirect ξ ρ = some (1 : ℝ) := by\n" ~
+                    "    unfold UnitScale.answer\n    qsym_collect_casts <;> norm_num\n" ~
+                    "  exact (Distribution.checkedLawPoint hm (Distribution.view_unit_scale " ~
+                    value ~ " hw))" ~ choice ~ "\n";
+            } else if (unnormalized)
                 code ~= "  intro f\n  rfl\n";
             else
                 code ~= "  change Distribution.Normalized _ (" ~ eval ~ ")\n" ~
