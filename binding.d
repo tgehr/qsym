@@ -7,7 +7,7 @@ import qsym.summation:sumAntidifference,sumAbelAntidifference,SumPrimitive;
 import qsym.rational_identity:rationalIdentityZero,gammaShiftAtom,literalRootAtom,nonzeroRootAtom;
 import qsym.polynomial:polynomialAntidifference,polynomialZero,rationalAffineSquare,rationalQuadraticInverse;
 import qsym.types:TypeId,TypeKind,TypePool,Dimension;
-import qsym.absorption:AbsorptionRow,AbsorptionSolution,solveAbsorption,absorptionStalls;
+import qsym.absorption:absorptionLimit,AbsorptionRow,AbsorptionSolution,solveAbsorption,absorptionStalls;
 import qsym.number:Number,BigInt;
 import qsym.table:Table;
 import qsym.generated.rules:Law,instantiate;
@@ -18096,7 +18096,7 @@ final class Bindings{
 				if(outer==BoundTerm.init) return uint.max;
 				auto j=indices.get(outer.id,uint.max);
 				if(j==uint.max){
-					if(states.length>=32) return uint.max;
+					if(states.length>=absorptionLimit) return uint.max;
 					j=cast(uint)states.length;
 					states~=AbsorptionState(outer.id);
 					indices.set(outer.id,j);
@@ -18112,7 +18112,7 @@ final class Bindings{
 			uint auxiliary(uint term){
 				auto j=branches.get(term,uint.max);
 				if(j==uint.max){
-					if(states.length>=32) return uint.max;
+					if(states.length>=absorptionLimit) return uint.max;
 					j=cast(uint)states.length;
 					AbsorptionState state;
 					state.input=start.id;
