@@ -120,7 +120,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if(r !is null) {
         evidence=replay("Evidence",r.total);
         surviving=r.marked ? replay("Success",r.success) : evidence;
-        if(expectation) {
+        if(expectation || report.relation == "BooleanProjection") {
             foreach(i,projection; r.projections) projections ~= replay(text("Moment",i),projection);
             if (!projections.length) moment=replay("Moment",r.integral);
             if (symbolic) {
@@ -157,7 +157,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             (unnormalized ? "FailureMass " : "FailureShare ") ~ input.run ~ " " ~ input.run ~
             " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
     }
-    if(law.literal.length && report.relation != "ZeroEvidence") {
+    if(law.literal.length && report.relation != "ZeroEvidence" && report.relation != "BooleanProjection") {
         code~="\ntheorem reported" ~ args ~ " :\n    ";
         if(!unnormalized && law.mass=="0") {
             code~="Distribution.TotalEq " ~ input.run ~ " Distribution.zeroValue ∧\n" ~
@@ -227,6 +227,24 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
             "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n" ~
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
+        if (report.relation == "BooleanProjection") {
+            auto projected = unnormalized ? success : "(Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~ ")";
+            auto m = "(" ~ r.moment.toString ~ ")";
+            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.TotalEq " ~ projected ~ " displayed := by\n" ~
+                "  have hs : Distribution.massValue " ~ success ~ " = some " ~ u ~ " := by\n" ~
+                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ surviving ~ "\n" ~
+                "  have ht : Distribution.massValue (Distribution.weightValue\n" ~
+                "      (some fun x : Bool => some (if x then 1 else 0)) " ~ success ~ ") = some " ~ m ~ " := by\n" ~
+                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ moment ~ "\n" ~
+                "  intro f\n";
+            if (!unnormalized)
+                code ~= "  have hz : Distribution.massValue " ~ input.run ~ " = some " ~ z ~ " := by\n" ~
+                    "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
+                    "  rw [Distribution.normalizeAgainst, hz, Option.some_bind, if_neg (by norm_num),\n" ~
+                    "    Distribution.integrate_scaleValue]\n";
+            code ~= "  rw [Distribution.bool_pairing _ _ _ hs ht f]\n  unfold displayed\n" ~
+                "  qsym_collect_pairing\n#qsym_check_axioms reported\n";
+        }
         if (report.relation == "ZeroEvidence") {
             enforce(!unnormalized && !expectation && r.evidence.zero, "invalid conditioning proof");
             code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.massValue " ~ input.run ~

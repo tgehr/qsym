@@ -125,15 +125,37 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
             auto exact = exactPoint(a,*syntax,result,normalize,markers,nestedMarkers);
             if (exact.available) return exact;
         }
-        if (!normalize) return report;
     }
     import qsym.statistics : statistics;
     import qsym.collected : outcomeType;
     import qsym.types : TypeKind;
     import qsym.ir : Rational;
-    auto r = statistics(a,result,markers,mean,normalize);
-    if (r is null || normalize && mean && r.surviving.zero) return report;
+    // On Bool, unlike larger carriers, the constant and indicator
+    // scores span every total test. Only request the indicator where
+    // it determines the complete law.
+    bool booleanLaw;
     if (!(mean || errorOnly)) {
+        auto carrier = outcomeType(result,markers);
+        import qsym.types : TypeId;
+        booleanLaw = carrier != TypeId.init && result.bindings.typePool.view(carrier).kind == TypeKind.boolean;
+        if (!normalize && !booleanLaw) return report;
+    }
+    auto r = statistics(a,result,markers,mean || booleanLaw,normalize);
+    if (r is null && booleanLaw && normalize)
+        r = statistics(a,result,markers,false,normalize);
+    if (r is null || normalize && mean && r.surviving.zero) return report;
+    if (booleanLaw && (!normalize || !r.evidence.zero)) {
+        import qsym.collected : Points;
+        import qsym.binding : BoundTerm;
+        if (r.symbolic || r.integral.output == BoundTerm.init || r.moment < Rational(0) ||
+            r.moment > r.surviving || hasNegativeScale(a,result)) return report;
+        Points points;
+        if (r.surviving > r.moment) points.add("(false)","(false)",r.surviving-r.moment);
+        if (!r.moment.zero) points.add("(true)","(true)",r.moment);
+        auto law = points.render("Bool",r.evidence,r.evidence-r.surviving,normalize);
+        if (!law.literal.length) return report;
+        report = Report(law,"BooleanProjection");
+    } else if (!(mean || errorOnly)) {
         // Projecting a measure with zero evidence selects the empty law.
         // Even signed kernels have this query semantics. Do not conclude
         // anything about their unnormalized action on nonconstant tests.
