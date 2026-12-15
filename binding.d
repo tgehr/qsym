@@ -23667,6 +23667,9 @@ final class Bindings{
 				return changed?rebuild(x,context(x),children):x;
 			}
 			BoundTerm rewrite(BoundTerm t,uint[] path,bool masksOnly){
+				// A surrounding guard can expose a primitive only partway
+				// through the descent into this weight.
+				if(preservesIterate(t.id)) return BoundTerm.init;
 				auto n=node(t),mode=n.op==BoundOp.defined||n.op==BoundOp.holds?n.op:BoundOp.scalar;
 				if(masksOnly&&primitiveOp(t.id,Op.mask)&&(depends(at(n.b),0)||primitiveOp(n.a,Op.and_))){
 					auto changed=erasePuncture(t,path); if(changed!=BoundTerm.init) return changed;
