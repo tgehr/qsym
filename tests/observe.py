@@ -85,6 +85,14 @@ with tempfile.TemporaryDirectory() as directory:
     observe("--lean", proof, "--lean", proof, law, error="duplicate")
     assert proof.read_text(encoding="utf-8") == code
 
+    # A Lebesgue-null observation has defined zero evidence. Its normalized
+    # answer is empty even if a literal zero tree was never constructed.
+    null = f"bindD({unit},λ(t:ℝ).if t≠0 then zeroD(ℝ) else δ(t))"
+    assert observe("--lean", proof, null) == "0"
+    assert "Distribution.normalizeAgainst" in proof.read_text()
+    observe("--expectation", null, error="terminal observation")
+    observe("addD(δ(true),scaleD(-1,δ(false)))", error="terminal observation")
+
     # The mass is 3/4, so each coordinate has the same normalizing factor.
     pair = "addD(scaleD(1/4,δ((true,false))),scaleD(1/2,δ((false,true))))"
     assert observe("--lean", proof, "--expectation", pair) == "(1/3,2/3)"

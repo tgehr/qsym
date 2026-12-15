@@ -38,6 +38,11 @@ An unsupported observation or expectation returns an error without writing
 a certificate. A literal zero law has no conditional expectation. A zero
 law returned as a value still has its outer point mass.
 
+When an evidence computation proves the total mass is zero, the normalized
+query returns an empty success law and unit error probability. Its theorem
+checks the mass and the result of `Distribution.normalizeAgainst`. This
+convention gives no rewrite for the unnormalized kernel or for a mean.
+
 ## Checked computations and raw integrals
 
 A checked kernel of type `Distribution(Distribution(A))` emits a Dirac on

@@ -134,7 +134,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             (unnormalized ? "FailureMass " : "FailureShare ") ~ input.run ~ " " ~ input.run ~
             " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
     }
-    if(law.literal.length) {
+    if(law.literal.length && report.relation != "ZeroEvidence") {
         code~="\ntheorem reported" ~ args ~ " :\n    ";
         if(!unnormalized && law.mass=="0") {
             code~="Distribution.TotalEq " ~ input.run ~ " Distribution.zeroValue ∧\n" ~
@@ -202,6 +202,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
             "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n" ~
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
+        if (report.relation == "ZeroEvidence") {
+            enforce(!unnormalized && !expectation && r.evidence.zero, "invalid conditioning proof");
+            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.massValue " ~ input.run ~
+                " = some 0 ∧\n    Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~
+                " = displayed ∧ errorProbability = 1 := by\n" ~
+                "  have h : Distribution.massValue " ~ input.run ~ " = some 0 := by\n" ~
+                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
+                "  exact ⟨h, Distribution.normalizeAgainst_zero _ h, rfl⟩\n#qsym_check_axioms reported\n";
+        }
         if (point) {
             code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~
                 (unnormalized ? "TotalEq " : "Normalized ") ~ input.run ~ " (displayed γ ξ ρ) := by\n" ~

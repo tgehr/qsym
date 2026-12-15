@@ -20,6 +20,20 @@ def FailureShare (all : Option (D α)) (success : Option (D β)) (p : ℝ) : Pro
   ∃ z s : ℝ, massValue all = some z ∧ massValue success = some s ∧
     0 ≤ s ∧ s ≤ z ∧ p = if z = 0 then 1 else 1 - s / z
 
+/-- Normalize a projected law by the evidence of its source. For marked
+outputs, errors contribute to the evidence but not to the projected law.
+A defined zero denominator selects the empty law, as in the binding query.
+An undefined denominator is still undefined. -/
+noncomputable def normalizeAgainst (source : Option (D α)) (projected : Option (D β)) :
+    Option (D β) :=
+  (massValue source).bind fun z =>
+    if z = 0 then zeroValue else scaleValue (some z⁻¹) projected
+
+theorem normalizeAgainst_zero {source : Option (D α)} (projected : Option (D β))
+    (h : massValue source = some 0) :
+    normalizeAgainst source projected = zeroValue := by
+  simp [normalizeAgainst, h]
+
 /-- Relate an ordinary score in the statement of the mean to the chain
 of partial operations in the checked weight expression. -/
 theorem score_mass {d : Option (D α)} {f g : α → Option ℝ} {x y : Option ℝ}

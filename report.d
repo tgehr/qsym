@@ -75,6 +75,32 @@ struct Report {
     }
 }
 
+// The normalizer may handle signed weights internally. Keep the existing
+// observer policy of refusing explicit negative scales, including inside
+// discarded rows. This is a rejection filter, never a proof of positivity.
+private bool hasNegativeScale(Arena a, FunctionResult result) {
+    import qsym.ir : Number, Rational;
+    auto b = result.bindings;
+    uint[] pending = [result.reduction.output.id];
+    bool[uint] seen;
+    while (pending.length) {
+        auto id = pending[$-1];
+        pending.length--;
+        if (id in seen) continue;
+        seen[id] = true;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionScale || n.op == BoundOp.distributionWeight) {
+            auto w = b.node(b.at(n.a));
+            if (w.op == BoundOp.lambda) w = b.node(b.at(w.a));
+            Number q;
+            if (w.op == BoundOp.scalar && b.literalNumber(a.at(w.data),q) && q.re < Rational(0))
+                return true;
+        }
+        foreach (child; [n.a,n.b,n.c]) if (child != uint.max) pending ~= child;
+    }
+    return false;
+}
+
 /// Prefer a report of the entire distribution. If the caller only asks for
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
@@ -89,8 +115,11 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         // A point with a symbolic payload cannot be printed as a closed
         // Lean literal. Keep the original endpoint and prove its mass.
         // An undefined payload cannot satisfy this test.
-        if (syntax !is null && !markers) return exactPoint(a,*syntax,result,normalize);
-        return report;
+        if (syntax !is null && !markers) {
+            auto exact = exactPoint(a,*syntax,result,normalize);
+            if (exact.available) return exact;
+        }
+        if (!normalize) return report;
     }
     import qsym.statistics : statistics;
     import qsym.collected : outcomeType;
@@ -98,6 +127,19 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     import qsym.ir : Rational;
     auto r = statistics(a,result,markers,mean);
     if (r is null || normalize && mean && r.surviving.zero) return report;
+    if (!(mean || errorOnly)) {
+        // Projecting a measure with zero evidence selects the empty law.
+        // Even signed kernels have this query semantics. Do not conclude
+        // anything about their unnormalized action on nonconstant tests.
+        if (!r.evidence.zero || hasNegativeScale(a,result)) return report;
+        auto b = result.bindings, empty = result;
+        empty.reduction.output = b.distribution(b.empty(),BoundOp.distributionZero,[],
+                                                 b.typePool.view(b.type(result.reduction.output)).fields[0]);
+        auto law = markers ? checkedCollected(a,empty) : collected(a,empty);
+        if (!law.literal.length) law = productCollected(a,empty,markers);
+        if (!law.literal.length) return report;
+        report = Report(law,"ZeroEvidence");
+    }
     report.readings = r;
     report.law.error = !normalize ? (r.evidence-r.surviving).toString : r.evidence.zero ? "1" : ((r.evidence-r.surviving)/r.evidence).toString;
     if (mean) {
@@ -389,4 +431,20 @@ unittest {
     // A partial predicate or payload cannot certify a zero-or-unit law.
     assert(!observe("if (1/u)=0 then δ(5) else zeroD(ℕ)").available);
     assert(!observe("if u≠v then δ(1/v) else zeroD(ℝ)").available);
+}
+
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    FunctionSyntax syntax;
+    auto unit = "weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD())";
+    auto nullSet = syntax.run(a,"bindD(" ~ unit ~ ",λ(t:ℝ).if t≠0 then zeroD(ℝ) else δ(t))");
+    auto conditioned = queryReport(a,nullSet,false,"x",false,false);
+    assert(conditioned.measure("x") == "0" && conditioned.law.error == "1");
+    assert(!queryReport(a,nullSet,false,"x",true,false).available);
+    auto signed = syntax.run(a,"addD(δ(true),scaleD(-1,δ(false)))");
+    assert(!queryReport(a,signed,false,"x",false,false).available);
+    auto missing = syntax.run(a,"scaleD(1/0,δ(false))");
+    assert(!queryReport(a,missing,false,"x",false,false).available);
 }
