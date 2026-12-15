@@ -13524,15 +13524,23 @@ final class Bindings{
 			bound=scalar(context(at(test.b)),arena.viewChild(term,0));
 		}else return BoundTerm.init;
 		if(depends(bound,0)||depends(bound,1)||type(at(arg.b))!=stateTy) return BoundTerm.init;
-		// The strictness premise is definitional along a chain of strict
-		// left inputs. No reassociation of possibly partial operations.
+		// Follow the evaluation order of the option-valued primitives.
+		// An undefined state must make the whole update undefined, even
+		// when a literal coefficient precedes the state in a product.
 		bool reads(uint x){ return nodes[x].op==BoundOp.rest&&nodes[x].a==state; }
 		bool strict(uint x){
 			if(reads(x)) return true;
 			auto q=nodes[x];
 			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.get&&q.op!=BoundOp.first&&q.op!=BoundOp.rest&&
 				q.op!=BoundOp.vectorCons&&q.op!=BoundOp.pair) return false;
-			return q.a!=uint.max&&strict(q.a);
+			if(q.a==uint.max) return false;
+			if(strict(q.a)) return true;
+			if(q.b==uint.max||nodes[q.a].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[q.a].data))) return false;
+			if(q.op==BoundOp.primitive){
+				auto op=arena.view(arena.at(q.data)).op;
+				if(op!=Op.builtin&&op!=Op.add&&op!=Op.mul) return false;
+			}
+			return strict(q.b);
 		}
 		if(!strict(arg.b)) return BoundTerm.init;
 		BoundTerm move(uint root,Scope dest,BoundTerm value,uint shift){
