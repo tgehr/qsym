@@ -42245,6 +42245,12 @@ final class Bindings{
 				}
 				case BindingRule.distributionInterval,BindingRule.distributionIntegralAE:{
 					auto s=result.integrals[p.extra];enforce(s.piecewise||s.ae,"missing compositional integral certificate");
+					// Checking the expanded endpoints unfolds consecutive
+					// primitives at every summand of a repeated integral.
+					foreach(term;s.bounds.terms) if(term.primitiveOrder){
+						stepPrefix~="set_option maxHeartbeats 2000000 in\n";
+						break;
+					}
 					if(s.interval||s.gaussian||s.cauchy.sign!=uint.max||s.missingWeight!=uint.max){ proof=".ofEq (fun ξ ρ => let h := "~stepProofs[p.extra]~"; h)"; break; }
 					if(s.polynomial){ proof=".ofEq (fun ξ ρ => ("~stepProofs[p.extra]~").trans (Eq.symm "~stepOutputs[p.extra]~"))"; break; }
 					string rationalQ(Rational q){return q.denominator==1?"("~to!string(q.numerator)~" : ℚ)":"(("~to!string(q.numerator)~") / ("~to!string(q.denominator)~") : ℚ)";}
