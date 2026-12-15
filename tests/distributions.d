@@ -942,6 +942,8 @@ private Case[] cases(){
 	Case("TrigIntegralHalfLine","∫dx [0≤x]·abs(sin(x))·λ[x]","ℝ"),
 	Case("TrigIntegralUnknownFrequency","λ(t:ℝ).∫dx [0≤x≤1]·abs(cos(t*x))·λ[x]","ℝ→ℝ"),
 	Case("ErrorIntegral","∫dx [0≤x≤1]·erf(x)·λ[x]","ℝ","erf(1)+sqrt(π)⁻¹·exp(-1)-sqrt(π)⁻¹"),
+	Case("ErrorIntegralRepeated","∫dy [0≤y≤1]·(∫dx [0≤x≤1]·erf(x+y)·λ[x])·λ[y]","ℝ","-3/2·erf(1)+9/4·erf(2)+sqrt(π)⁻¹·exp(-4)-sqrt(π)⁻¹·exp(-1)"),
+	Case("ErrorIntegralComplementRepeated","∫dy [0≤y≤1]·(∫dx [0≤x≤1]·erfc(x+y)·λ[x])·λ[y]","ℝ","3/2·erf(1)-9/4·erf(2)+1-sqrt(π)⁻¹·exp(-4)+sqrt(π)⁻¹·exp(-1)"),
 	Case("ErrorIntegralComplement","∫dx [0≤x≤1]·erfc(x)·λ[x]","ℝ","erfc(1)-sqrt(π)⁻¹·exp(-1)+sqrt(π)⁻¹"),
 	Case("ErrorIntegralAffine","∫dx [a≤x≤b]·erfc(2·x+1)·λ[x]","ℝ","[a≤b]·(-(2·a+1)·(1/2)·erfc(2·a+1)+(2·b+1)·(1/2)·erfc(2·b+1)+sqrt(π)⁻¹·(1/2)·exp(-(2·a+1)^2)-sqrt(π)⁻¹·(1/2)·exp(-(2·b+1)^2))"),
 	Case("ErrorIntegralNegativeSlope","∫dx [0≤x≤2]·erf(1-x/2)·λ[x]","ℝ","2·erf(1)+2·sqrt(π)⁻¹·exp(-1)-2·sqrt(π)⁻¹"),
