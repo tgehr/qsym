@@ -6724,6 +6724,9 @@ private Case[] cases(){
 	Case("MixedKernelMass","massD((μ₀(k:𝔹→Distribution(𝔹)).λ(x:𝔹).1/4·δ(true)+1/2·(1/2·k(¬x)+1/2·δ(x)))(false))","ℝ","2/3"),
 	// A zero coefficient still visits its point. Partial tests can see it.
 	Case("MixedKernelPartial","massD(weightD(λ(v:𝔹).if v then 1 else undefined(ℝ),(μ₀(k:𝔹→Distribution(𝔹)).λ(x:𝔹).1/4·δ(true)+1/2·(1/2·k(¬x)+0·δ(false)))(false)))","ℝ","undefined(ℝ)"),
+	// Repeatedly replace the function in the second component. The two
+	// applications in each step share the previous closure.
+	Case("ForwardClosureState","(μ₀(k:ℕ×(ℕ→ℕ)→Distribution(ℕ)).λ(a:ℕ×(ℕ→ℕ)).if get(a,0)<4 then k((get(a,0)+1,λ(x:ℕ).if x≤1 then x else get(a,1)(x sub 1)+get(a,1)(x sub 2))) else δ(get(a,1)(4)))((0,λ(x:ℕ).0))","Distribution(ℕ)","δ(3)"),
 	// Three consecutive successes within twelve fair trials. The 37
 	// states form a DAG, including the early return below the fork.
 	Case("ConsecutiveSuccesses","massD((μ₀(k:ℕ×ℕ→Distribution(ℕ)).λ(x:ℕ×ℕ).if get(x,0)<12 then addD(scaleD(1/2,k((get(x,0)+1,0))),scaleD(1/2,if get(x,1)<2 then k((get(x,0)+1,get(x,1)+1)) else δ(1))) else zeroD(ℕ))((0,0)))","ℝ","2391/4096"),
@@ -9109,6 +9112,7 @@ private void run(string directory){
 				certificate.indexOf("Distribution.Atomic.retry_point")>=0;
 			enforce(retry||certificate.indexOf("Distribution.Atomic.reduce_absorption_")>=0,c.name);
 		}
+		if(c.name=="ForwardClosureState") enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_at ")>=0,c.name);
 		if(c.name=="ConsecutiveSuccesses") enforce(certificate.indexOf("Distribution.Atomic.reduce_absorption_expanded_mass")>=0,c.name);
 		if(c.name.indexOf("Absorption")==0){
 			auto rule=c.name=="AbsorptionUpper"||c.name=="AbsorptionLower"?"weight":

@@ -17839,7 +17839,11 @@ final class Bindings{
 			}
 			return miss;
 		}
-		bool smallState(uint id,ref uint fuel){
+		bool smallState(uint id,ref uint fuel,Table!(uint,bool)* seen=null){
+			if(seen){
+				if(seen.get(id,false)) return true;
+				seen.set(id,true);
+			}
 			if(!fuel) return false;
 			--fuel;
 			auto n=nodes[id];
@@ -17854,7 +17858,7 @@ final class Bindings{
 					}
 				}
 			}
-			foreach(i;[n.a,n.b,n.c]) if(i!=uint.max&&!smallState(i,fuel)) return false;
+			foreach(i;[n.a,n.b,n.c]) if(i!=uint.max&&!smallState(i,fuel,seen)) return false;
 			return true;
 		}
 		// Follow concrete states while zero-initialized rows are defined. Export
@@ -18522,6 +18526,11 @@ final class Bindings{
 			struct Hop { BoundTerm argument,guard,update; uint value,landing; }
 			Hop[] path;
 			Table!(uint,uint) seen;
+			// Charge the path for distinct state expressions. Closures and
+			// persistent data often keep the entire previous state as a
+			// shared subterm of their next state.
+			auto visited=new Table!(uint,bool);
+			uint fuel=budget;
 			// A state from which the kernel forwards forever inside a half-line
 			// through it is silent: tried where the path has neither returned nor
 			// cycled after 4, 8, 16 and 32 hops.
@@ -18539,8 +18548,7 @@ final class Bindings{
 					break;
 				}
 				auto update=apply(step,state),landing=tryForward(update);
-				uint fuel=128;
-				if(landing==uint.max||!smallState(landing,fuel)) return miss;
+				if(landing==uint.max||!smallState(landing,fuel,visited)) return miss;
 				path~=Hop(state,guard_,update,value,landing);
 				state=at(landing);
 			}
