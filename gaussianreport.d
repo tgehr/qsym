@@ -5,6 +5,7 @@ import qsym.collected : Collected;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort;
 import qsym.types : TypeKind;
+import qsym.orbit : Reader;
 
 @safe:
 
@@ -54,7 +55,8 @@ package bool square(Arena a, uint id, out Rational q, out int k, ref uint budget
     return q.words <= 64;
 }
 
-private bool kernel(Arena a, Bindings b, BoundNode exponential, out Gaussian g) {
+package bool kernel(Arena a, Bindings b, BoundNode exponential, out Gaussian g,
+                    uint dimensions = 1, Reader.Affine* center = null) {
     BoundNode node(uint i) { return b.node(b.at(i)); }
     bool primitive(BoundNode n, Op op) {
         if (n.op != BoundOp.primitive) return false;
@@ -111,21 +113,20 @@ private bool kernel(Arena a, Bindings b, BoundNode exponential, out Gaussian g) 
     }
     if (c >= Rational(0) || !primitive(power,Op.pow) || a.view(a.at(power.data)).value != 2)
         return false;
-    auto x = node(power.a);
-    auto slope = Rational(1), intercept = Rational(0);
-    while (x.op != BoundOp.variable) {
-        if (!budget) return false;
-        --budget;
-        BoundNode scalar, rest;
-        Rational r;
-        if (split(x,Op.add,scalar,rest) && literal(scalar,r)) intercept = intercept + slope*r;
-        else if (split(x,Op.mul,scalar,rest) && literal(scalar,r)) slope = slope*r;
-        else return false;
-        x = rest;
-    }
-    if (x.data != 0 || slope.zero) return false;
+    // The current axis is the first variable. The mean can also read
+    // earlier draws through an affine expression.
+    Reader.Affine phase;
+    auto reader = Reader(a,b);
+    if (!dimensions || dimensions > phase.slope.length ||
+        !reader.affine(power.a, dimensions, phase)) return false;
+    auto slope = phase.slope[0];
+    if (slope.zero) return false;
     c = c*slope*slope;
-    g.mean = -intercept / slope;
+    g.mean = -phase.offset / slope;
+    if (center !is null) {
+        center.offset = g.mean;
+        foreach (i; 1..dimensions) center.slope[i-1] = -phase.slope[i] / slope;
+    }
     g.variance = Rational(-1) / (Rational(2)*c);
 
     // Do not silently normalize an arbitrary scaled or signed density.

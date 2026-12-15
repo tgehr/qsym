@@ -126,6 +126,10 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     // which need not be total. Replay their scalar integrals directly.
     if (mean && report.probe !is null && report.probe.arguments.length)
         report = Report.init;
+    // Identity is unbounded. A law on bounded terminal probes alone
+    // is insufficient for its mean, so use the original score integral.
+    if (mean && report.relation == "BoundedEq" && !report.meanTactic.length)
+        report = Report.init;
     if (report.law.literal.length) return report;
     if (!mean && !markers && syntax !is null) {
         auto point = guardedPoint(a,*syntax,result,normalize);
@@ -573,7 +577,16 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (mixed.tactic.length)
         return Report(mixed.law,"BoundedEq",mixed.tactic,mixed.tactic,true,
                       "apply Distribution.Mixed.sum_mass_one <;> norm_num");
-    return probeReport(a,result,false);
+    auto smooth = smoothLaw(a, result);
+    return smooth.available ? smooth : probeReport(a,result,false);
+}
+
+private Report smoothLaw(Arena a, FunctionResult result) {
+    import qsym.mixedreport : smoothReport;
+    auto smooth = smoothReport(a, result);
+    if (!smooth.tactic.length) return Report.init;
+    return Report(smooth.law, "BoundedEq", smooth.tactic, null, true,
+                  "apply Distribution.Smooth.conserved");
 }
 
 private bool constantRow(FunctionResult result, out BoundTerm source, out BoundTerm row) {
@@ -801,7 +814,12 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         auto layered = nestedReport(a,result,markers,false,syntax,nestedMarkers);
         if (layered.available) return layered;
         auto remainder = zeroDensityReport(a,result,markers,false);
-        return remainder.law.literal.length ? remainder : probeReport(a,result,markers,false);
+        if (remainder.law.literal.length) return remainder;
+        if (!markers && result.bindings !is null && result.bindings.integrateContinuous()) {
+            auto smooth = smoothLaw(a, result);
+            if (smooth.available) return smooth;
+        }
+        return probeReport(a,result,markers,false);
     }
     return Report(law,"TotalEq","qsym_collect",
                   law.mean.length ? "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing" : null);

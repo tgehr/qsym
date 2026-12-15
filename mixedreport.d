@@ -3,7 +3,8 @@ module qsym.mixedreport;
 import qsym.binding : BoundNode, BoundOp;
 import qsym.collected : Collected;
 import qsym.functional : FunctionResult;
-import qsym.gaussianreport : Gaussian, returnsSum, weight;
+import qsym.gaussianreport : Gaussian, returnsSum, weight, kernel;
+import qsym.orbit : Reader;
 import qsym.ir : Arena, Rational;
 import qsym.types : TypeKind;
 import qsym.uniformreport : Interval, interval;
@@ -65,6 +66,181 @@ MixedReport mixedReport(Arena a, FunctionResult result) {
         "1","fun x => (x : ℝ)",(g.mean+(u.lo+u.hi)/Rational(2)).toString,"0","1");
     law.density = pdf;
     return MixedReport(law,tactic ~ args);
+}
+
+private struct Shift {
+    Interval range;
+    Rational factor;
+}
+
+private struct Family {
+    Rational variance;
+    Shift[] shifts;
+    string lean() {
+        auto p = "(Distribution.Smooth.normal (" ~ variance.toString ~ ") (by norm_num))";
+        foreach (step; shifts)
+            p = "(Distribution.Smooth.slide " ~ p ~ step.range.arguments ~ " (" ~
+                step.factor.toString ~ ") (by norm_num) (by norm_num))";
+        return p;
+    }
+    /// Repeated endpoint differences of the normal CDF. The scalar
+    /// simplifier collects duplicate endpoints and common scale factors.
+    string density(Rational location) {
+        import qsym.ir : Builtin, Session, Sort, Term;
+        import qsym.simplify : simplify;
+        import qsym.spec : Parameter;
+        import qsym.text : Syntax;
+        auto syntax = Syntax([Parameter("@axis@",Sort.real_)]);
+        auto session = Session.open(), a = session.arena;
+        auto width = a.call(Builtin.sqrtR,[a.real_(Rational(2)*variance)]);
+        auto half = a.real_(Rational(1)/Rational(2));
+        auto circle = a.call(Builtin.sqrtR,[a.call(Builtin.pi,[])]);
+        Term primitive(Term z, uint order) {
+            auto x = a.div(z,width);
+            auto prev = a.call(Builtin.erfR,[x]);
+            if (order == 1) return a.mul(half,prev);
+            auto bell = a.div(a.call(Builtin.expR,[a.neg(a.pow(x,2))]),circle);
+            auto cur = a.add(a.mul(x,prev),bell);
+            foreach (k; 2..order) {
+                auto next = a.div(a.add(a.mul(x,cur),a.mul(half,prev)),a.real_(k));
+                prev = cur;
+                cur = next;
+            }
+            return a.mul(half,a.mul(a.pow(width,order-1),cur));
+        }
+        auto axis = a.variable(Sort.real_,0);
+        Term window(uint i, Rational offset) {
+            if (!i) return primitive(a.sub(axis,a.real_(offset)),cast(uint)shifts.length);
+            auto s = shifts[i-1];
+            auto x = window(i-1,offset + s.factor*s.range.lo);
+            auto y = window(i-1,offset + s.factor*s.range.hi);
+            return a.div(a.sub(x,y),a.real_(s.factor*s.range.width));
+        }
+        auto value = simplify(a,window(cast(uint)shifts.length,location));
+        return value.exhausted ? null : syntax.format(a,value.output);
+    }
+}
+
+private alias Affine = Reader.Affine;
+private string literal(Rational x) { return "(" ~ x.toString ~ ")"; }
+private string variable(uint depth) {
+    import std.conv : to;
+    return "u" ~ to!string(depth);
+}
+private string formula(Affine line, uint depth) {
+    string term;
+    foreach (i; 0..depth) if (!line.slope[i].zero)
+        term ~= (term.length ? "+" : "") ~ literal(line.slope[i]) ~ "*" ~ variable(depth-i-1);
+    if (!line.offset.zero || !term.length) term ~= (term.length ? "+" : "") ~ literal(line.offset);
+    return "(" ~ term ~ ")";
+}
+private Affine combine(Affine outer, Affine inner) {
+    outer.offset = outer.offset + inner.offset;
+    foreach (i; 0..outer.slope.length) outer.slope[i] = outer.slope[i] + inner.slope[i];
+    return outer;
+}
+private Affine drop(Affine line) {
+    foreach (i; 1..line.slope.length) line.slope[i-1] = line.slope[i];
+    line.slope[$-1] = Rational(0);
+    return line;
+}
+
+private struct Derivation {
+    Affine location;
+    Family family;
+    string proof;
+}
+
+/// Read the actual bind tree without reassociating the probabilistic
+/// program. A draw either supplies the density or translates a later one.
+/// Both operations retain their own proof against the original bind.
+MixedReport smoothReport(Arena a, FunctionResult result) {
+    import std.string : replace;
+    auto b = result.bindings;
+    if (b is null || result.scalarOnly || result.lowered || result.exhausted)
+        return MixedReport.init;
+    auto d = result.reduction.output;
+    auto ty = b.typePool.view(b.type(d));
+    if (b.context(d) != b.empty() || ty.kind != TypeKind.distribution ||
+        b.typePool.view(ty.fields[0]).kind != TypeKind.real_) return MixedReport.init;
+    auto reader = Reader(a,b);
+    BoundNode node(uint id) { return reader.node(id); }
+    bool isReal(uint id) { return b.typePool.view(b.type(b.at(id))).kind == TypeKind.real_; }
+    string nested(string body) { return body.replace("\n","\n  "); }
+    enum ns = "Distribution.Smooth.";
+    uint work = 64;
+    bool derive(uint id, uint depth, Rational slope, Family input, out Derivation out_) {
+        if (!work || depth >= Affine.init.slope.length) return false;
+        --work;
+        auto n = node(id);
+        auto shift = !slope.zero;
+        if (shift) {
+            out_.family = input;
+            if (n.op == BoundOp.distributionDirac && isReal(n.a)) {
+                if (!reader.affine(n.a,depth,out_.location)) return false;
+                out_.location.offset = out_.location.offset*slope;
+                foreach (ref q; out_.location.slope) q = q*slope;
+                out_.proof = "apply " ~ ns ~ "Shifts.point\nring";
+                return true;
+            }
+            Interval box;
+            if (interval(a,b,id,box)) {
+                // Each averaging step doubles the endpoint count.
+                if (input.shifts.length >= 6) return false;
+                out_.family.shifts ~= Shift(box,slope);
+                out_.proof = "apply " ~ ns ~ "Shifts.uniform" ~ box.arguments ~ " " ~ literal(slope) ~
+                    " (by norm_num) (by norm_num)\nqsym_uniform_weight" ~ box.arguments;
+                return true;
+            }
+        } else if (n.op == BoundOp.distributionWeight &&
+                   node(n.b).op == BoundOp.distributionLebesgue && node(n.a).op == BoundOp.lambda) {
+            Gaussian g;
+            if (!kernel(a,b,node(node(n.a).a),g,depth+1,&out_.location)) return false;
+            out_.family.variance = g.variance;
+            out_.proof = "apply " ~ ns ~ "HasLaw.normal " ~ literal(g.variance) ~
+                " (by norm_num)\nintro z\nqsym_gauss_weight";
+            return true;
+        }
+        if (n.op != BoundOp.distributionBind || node(n.b).op != BoundOp.lambda ||
+            b.typePool.view(b.typePool.view(b.type(b.at(n.a))).fields[0]).kind != TypeKind.real_)
+            return false;
+        auto body = node(n.b).a;
+        Derivation outer,inner;
+        if (!shift && node(body).op == BoundOp.distributionDirac) {
+            auto y = node(body).a;
+            Affine map;
+            if (!isReal(y) || !reader.affine(y,depth+1,map) || !map.slope[0].one ||
+                !derive(n.a,depth,slope,input,outer)) return false;
+            out_.family = outer.family;
+            auto offset = drop(map);
+            out_.location = combine(outer.location,offset);
+            out_.proof = "refine " ~ ns ~ "HasLaw.translate " ~ formula(offset,depth) ~ " " ~
+                formula(outer.location,depth) ~ " (by ring) ?_ ?_\n· " ~ nested(outer.proof) ~
+                "\n· intro z\n  norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ," ~
+                " Function1.apply, Option.map] <;> ring";
+            return true;
+        }
+        if (!derive(body,depth+1,slope,input,inner)) return false;
+        auto factor = inner.location.slope[0];
+        if (factor.zero || !derive(n.a,depth,factor,inner.family,outer)) return false;
+        auto offset = drop(inner.location);
+        out_.family = outer.family;
+        out_.location = combine(outer.location,offset);
+        auto rule = shift ? "Shifts.bind (q := " : "HasLaw.bind (p := ";
+        out_.proof = "refine " ~ ns ~ rule ~ inner.family.lean ~ ") " ~ literal(factor) ~ " " ~
+            formula(offset,depth) ~ " " ~ formula(outer.location,depth) ~ " (by ring) ?_ ?_\n· " ~
+            nested(outer.proof) ~ "\n· intro " ~ variable(depth) ~ "\n  " ~ nested(inner.proof);
+        return true;
+    }
+    Derivation law;
+    if (!derive(d.id,0,Rational(0),Family.init,law) || !law.family.shifts.length)
+        return MixedReport.init;
+    auto pdf = law.family.density(law.location.offset);
+    if (!pdf.length) return MixedReport.init;
+    auto literalLaw = "Distribution.Smooth.law " ~ law.family.lean ~ " " ~ literal(law.location.offset);
+    auto output = Collected("(" ~ pdf ~ ")·λ[@axis@]","ℝ",literalLaw,"1",null,null,"0","1");
+    output.density = pdf;
+    return MixedReport(output,nested("qsym_uniform_eval\napply " ~ ns ~ "report\n" ~ law.proof));
 }
 
 unittest {
