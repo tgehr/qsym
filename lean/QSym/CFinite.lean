@@ -427,6 +427,22 @@ theorem pow (op : Option ℕ → Option ℕ) (k : ℕ) (hop : ∀ a, op (some a)
   unfold Represents at *
   rw [he, hop, eval_power]
 
+/-- Geometric forcing only needs the degree-one case of the same
+coefficient computation. The empty and constant cases have zero stride. -/
+theorem affine {n : ℕ} {e : Option ℕ} {cs : List ℕ}
+    (h : Represents n e cs) (hle : cs.length ≤ 2) :
+    AffineIndex n e (cs.getD 1 0) (cs.getD 0 0) := by
+  unfold Represents at h
+  unfold AffineIndex
+  rw [h]
+  match cs with
+  | [] => simp [eval]
+  | [_] => simp [eval]
+  | [k,r] => simp [eval, Nat.mul_comm n r, Nat.add_comm k]
+  | _::_::_::_ => simp at hle
+
+#qsym_check_axioms affine
+
 def entries : (cs : List ℕ) → Fin cs.length → ℕ
   | [] => fun i => i.elim0
   | x::xs => Fin.cons x (entries xs)

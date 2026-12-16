@@ -14336,29 +14336,6 @@ final class Bindings{
 			return save(m);
 		}
 		Table!(uint,uint) memo;
-		// Read an arithmetic progression in the exponent, retaining its
-		// exact natural arithmetic for the AffineIndex certificate. Do not
-		// treat checked operations such as subtraction as total.
-		bool affineIndex(uint id,out Term stride,out Term offset,ref uint budget){
-			if(!budget) return false;
-			--budget;
-			if(variableAt(id,0)){ stride=one(Sort.natural); offset=zero(Sort.natural); return true; }
-			auto q=nodes[id];
-			if(constant(id)){ stride=zero(Sort.natural); offset=arena.at(q.data); return true; }
-			Term r,k;
-			if(call(id,Builtin.addN)){
-				Term s,l;
-				if(!affineIndex(q.a,r,k,budget)||!affineIndex(q.b,s,l,budget)) return false;
-				stride=arena.add(r,s,true); offset=arena.add(k,l,true); return true;
-			}
-			if(!call(id,Builtin.mulN)) return false;
-			bool left=constant(q.a); auto c=left?q.a:q.b;
-			if(!constant(c)||!affineIndex(left?q.b:q.a,r,k,budget)) return false;
-			auto v=arena.at(nodes[c].data);
-			stride=left?arena.mul(v,r,true):arena.mul(r,v,true);
-			offset=left?arena.mul(v,k,true):arena.mul(k,v,true);
-			return true;
-		}
 		uint minimumOrder;
 		bool delayedIndex(uint id,out uint shift){
 			if(!call(id,Builtin.subN)) return false;
@@ -14389,14 +14366,8 @@ final class Bindings{
 		// low-to-high coefficient operations mirror CFinite.Coefficients.
 		// Only total scalar leaves can be coefficients. In particular a
 		// checked subtraction must not disappear into a zero product.
-		uint polynomial(uint id,uint base,uint exponent=uint.max){
-			auto s=elementSort(type(at(base)));
-			if(s!=Sort.natural){
-				auto q=nodes[base]; if(q.op!=BoundOp.primitive) return uint.max;
-				auto op=arena.view(arena.at(q.data));
-				if(op.op!=Op.builtin||op.value<Builtin.castNZ||op.value>Builtin.castRC) return uint.max;
-				return mapSequence(id,polynomial(id,q.a,exponent),CFiniteKind.mappedPower,s);
-			}
+		Term[] naturalCoefficients(uint base,uint exponent=uint.max){
+			enum s=Sort.natural;
 			auto z=zero(s),u=one(s);
 			uint budget=128;
 			Term operation(Term x,Term y,bool product){
@@ -14440,6 +14411,18 @@ final class Bindings{
 			}
 			auto cs=coefficients(base);
 			if(exponent!=uint.max) cs=power(cs,exponent);
+			return cs;
+		}
+		uint polynomial(uint id,uint base,uint exponent=uint.max){
+			auto s=elementSort(type(at(base)));
+			if(s!=Sort.natural){
+				auto q=nodes[base]; if(q.op!=BoundOp.primitive) return uint.max;
+				auto op=arena.view(arena.at(q.data));
+				if(op.op!=Op.builtin||op.value<Builtin.castNZ||op.value>Builtin.castRC) return uint.max;
+				return mapSequence(id,polynomial(id,q.a,exponent),CFiniteKind.mappedPower,s);
+			}
+			auto z=zero(s),u=one(s);
+			auto cs=naturalCoefficients(base,exponent);
 			if(!cs.length) return uint.max;
 			CFiniteSequence m; m.kind=CFiniteKind.polynomial; m.source=id; m.sort=s;
 			// Shift coefficients by one, reading the current constant
@@ -14478,9 +14461,11 @@ final class Bindings{
 				// c^(r*n+k) has ratio c^r and initial scale c^k. A checked
 				// delay n-k needs a separate proof that the tail starts at k or later.
 				else if(f.op==Op.builtin&&f.value>=Builtin.powNN&&f.value<=Builtin.powCN&&constant(q.a)){
-					uint shift,budget=128; Term stride,offset; auto c=arena.at(nodes[q.a].data);
+					uint shift; auto c=arena.at(nodes[q.a].data);
 					bool delay=delayedIndex(q.b,shift);
-					if(!delay&&affineIndex(q.b,stride,offset,budget)){
+					auto cs=delay?null:naturalCoefficients(q.b);
+					if(cs.length&&cs.length<=2){
+						auto offset=cs[0],stride=cs.length==2?cs[1]:zero(Sort.natural);
 						CFiniteSequence m; m.kind=CFiniteKind.affine; m.sort=s; m.source=id; m.value=c; m.size=1;
 						auto power=cast(Builtin)f.value;
 						m.matrix=[arena.call(power,[c,stride])]; m.initial=[one(s)]; m.output=[arena.mul(arena.call(power,[c,offset]),one(s),true)];
@@ -37828,19 +37813,6 @@ final class Bindings{
 							return q.op==Op.builtin?"(fun a b => AffineRecurrence.apply2_some Functions."~builtinInfo(cast(Builtin)q.value).code~" a b True.intro)":"(fun _ _ => rfl)";
 						}
 						auto forceIndex="(x+"~to!string(s.order)~")";
-						string affineProof(uint j){
-							auto q=nodes[j];
-							if(q.op==BoundOp.variable) return "(CFinite.AffineIndex.index "~forceIndex~")";
-							if(q.op==BoundOp.scalar){
-								auto c=total(arena.at(q.data));
-								return "(CFinite.AffineIndex.constant "~forceIndex~" "~c.value~" "~c.proof~")";
-							}
-							if(arena.view(arena.at(q.data)).value==Builtin.addN) return "(CFinite.AffineIndex.add "~affineProof(q.a)~" "~affineProof(q.b)~")";
-							bool left=nodes[q.a].op==BoundOp.scalar;
-							auto c=total(arena.at(nodes[left?q.a:q.b].data));
-							return left?"(CFinite.AffineIndex.left "~c.value~" "~c.proof~" "~affineProof(q.b)~")":
-								"(CFinite.AffineIndex.right "~c.value~" "~affineProof(q.a)~" "~c.proof~")";
-						}
 						string primitivePower(BoundNode z,uint exponent){
 							auto operation=valueOperation(z);
 							if(z.b!=uint.max) operation="(fun a => "~operation~" a (n"~to!string(nodes[z.b].data)~".eval ξ))";
@@ -37892,7 +37864,7 @@ final class Bindings{
 									auto hz=field.length?"(Option.some.inj AffineRecurrence.zero"~field~")":"rfl",ho=field.length?"(Option.some.inj AffineRecurrence.one"~field~")":"rfl";
 									return "(CFinite.coordinate_eq "~add~" "~mul~" "~ha~" "~hm~" "~tensorLiteral(leaf,0)~" "~tensorLiteral(leaf,1)~" "~hz~" "~ho~" "~to!string(m.size)~" "~raw(m.a)~" "~raw(m.b)~" _ _ ⟨"~to!string(m.coordinate)~", of_decide_eq_true rfl⟩ "~constants(m.a)~" "~constants(m.b)~" "~forceIndex~")";
 								case CFiniteKind.affine:
-									return "(CFinite.geometric_affine_eq "~valueOperation(z)~" "~totalBinary(z)~" "~total(m.value).value~" "~total(m.value).proof~" "~affineProof(z.b)~")";
+									return "(CFinite.geometric_affine_eq "~valueOperation(z)~" "~totalBinary(z)~" "~total(m.value).value~" "~total(m.value).proof~" (CFinite.Coefficients.affine "~coefficientsProof(z.b)~" (of_decide_eq_true rfl)))";
 								case CFiniteKind.delayed:{
 									auto inverse=arena.inv(m.value),scale=arena.pow(inverse,m.b),kk=to!string(m.b),a=total(m.value).value;
 									// The literal is nonzero, decided in ℚ, or in ℤ for an integer real.
