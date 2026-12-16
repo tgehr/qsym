@@ -666,7 +666,7 @@ final class Bindings{
 	// Under iterated continuations this can multiply work across several
 	// loops. In that case keep all but binary choices behind their
 	// binder for the scalar observer to evaluate.
-	private uint rangeExpansionLimit=32;
+	private uint rangeExpansionLimit=16;
 	package uint inputBudget(){
 		bool range,recursive;
 		uint repeats;
