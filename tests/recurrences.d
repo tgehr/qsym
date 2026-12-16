@@ -11,6 +11,9 @@ import std.algorithm:canFind;
 
 private struct Case{ string name,source,expected; bool stable=true; }
 private Case[] cases(){
+	// The symbolic matrix-power solution factors both coefficients.
+	// Reparsing it distributes their constant factors. Check both forms.
+	enum seeded="λ(u:ℕ). λ(w:ℕ). λ(n:ℕ). floorN((-(-sqrt(5)+1)·(1/10)·u+1/5·w)·(1/2·sqrt(5)+1/2)^n·sqrt(5)+((sqrt(5)+1)·(1/10)·u-1/5·w)·(-1/2·sqrt(5)+1/2)^n·sqrt(5))";
 	return [
 		Case("Add","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2","λ(n:ℕ). 2·n+3"),
 		Case("AddLeft","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else 2+f(n sub 1)","λ(n:ℕ). 2·n+3"),
@@ -75,7 +78,7 @@ private Case[] cases(){
 		// A base value that reads the argument reads it at zero under `n = 0`.
 		Case("ZeroBaseSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else f(n sub 1)+(n+1)","λ(n:ℕ). floorN(n·(1/2·n+3/2))+1"),
 		Case("ZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else 2*f(n sub 1)+(n+1)","λ(n:ℕ). floorN(4·2^n-n-3)"),
-		Case("ZeroBaseReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then exp(n)+n else f(n sub 1)/2+n","λ(n:ℕ). (3·(1/2)^n-2+2·n:ℝ)"),
+		Case("ZeroBaseReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then exp(n)+n else f(n sub 1)/2+n","λ(n:ℕ). (3·(1/2)^n+2·n-2:ℝ)"),
 		// So is a base value that is not a scalar, as a call of another
 		// recursion.
 		Case("FoldedBaseBeta","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (λ(x:ℝ).x+1)(2) else 2*f(n sub 1)","λ(n:ℕ). (3·2^n:ℝ)"),
@@ -495,7 +498,8 @@ private Case[] cases(){
 		// The components of a vector parameter are opened the same way.
 		Case("BoundComponents","λ(p:ℕ^2).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then get(p,1) else get(p,0)*f(n sub 1)","λ(p:ℕ^2). λ(n:ℕ). (get(p,1))·(get(p,0))^n"),
 		Case("BoundComponentRatio","λ(p:ℝ^2).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else get(p,0)*f(n sub 1))(k)","λ(p:ℝ^2). λ(k:ℕ). (get(p,0))^k"),
-		Case("BoundSeeds","λ(u:ℕ).λ(w:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then (if n=0 then u else w) else f(n sub 1)+f(n sub 2)","λ(u:ℕ). λ(w:ℕ). λ(n:ℕ). get(((((0,1,0),(1,1,0),(0,0,1))^n)@(u,w,1)),0)"),
+		Case("BoundSeeds","λ(u:ℕ).λ(w:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then (if n=0 then u else w) else f(n sub 1)+f(n sub 2)",seeded,false),
+		Case("BinetCanonical",seeded,"λ(u:ℕ). λ(w:ℕ). λ(n:ℕ). floorN(((1/10·sqrt(5)-1/10)·u+1/5·w)·(1/2·sqrt(5)+1/2)^n·sqrt(5)+((1/10·sqrt(5)+1/10)·u-1/5·w)·(-1/2·sqrt(5)+1/2)^n·sqrt(5))"),
 		// Opened, a parameter that a coefficient computes with leaves a
 		// primitive over scalars in the body, and so does an argument put in
 		// for it: each is the scalar that it computes.
@@ -566,7 +570,7 @@ private Case[] cases(){
 		// the values also read in the reverse order: the rows at the plain sum,
 		// weighed.
 		Case("HistoryWeightedScaled","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(2*f(k))","λ(n:ℕ). (3^n:ℝ)",false),
-		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (2·2^n-1-n:ℝ)"),
+		Case("HistoryWeightedRest","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (2·2^n-n-1:ℝ)"),
 		// A rest beside the calls under a base case: the rows at the plain sum
 		// read the definedness of the argument, which their rest is strict in.
 		Case("HistoryWeightedRestBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). ([n≠0]·(n+2·2^(n sub 1)-(n-1)-2):ℝ)"),
