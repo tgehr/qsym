@@ -27,6 +27,49 @@ theorem wellFoundedValue_unfold (wf : WellFounded r) (step : (ι → Option β) 
   intro y hy
   simp [extendBelow, hy]
 
+/-- Each input consults only finitely many predecessors. This permits
+an arbitrary observation of the answers, including a discontinuous one. -/
+def ReadsFinite (r : ι → ι → Prop) (step : (ι → Option β) → ι → Option β) :=
+  ∀ x, ∃ ys : List ι, ∀ f g,
+    (∀ y, y ∈ ys → r y x → f y = g y) → step f x = step g x
+
+theorem ReadsFinite.below {step : (ι → Option β) → ι → Option β} (h : ReadsFinite r step) :
+    ReadsPredecessors r step := by
+  intro x f g agree
+  obtain ⟨_, eq⟩ := h x
+  exact eq f g (fun y _ => agree y)
+
+/-- A finite list of dependencies at each node gives a finite evaluation
+depth for each input, independently of the seed. The well-founded order need
+not have finite height. For two subcomputations, adding their depths supplies
+a common depth because either calculation accepts an arbitrary continuation. -/
+theorem ReadsFinite.stable {step : (ι → Option β) → ι → Option β}
+    (h : ReadsFinite r step) (wf : WellFounded r) (x : ι) :
+    ∃ n : ℕ, ∀ k, step^[n] k x = wellFoundedValue wf step x := by
+  induction x using wf.induction with
+  | h x ih =>
+    obtain ⟨ys, eq⟩ := h x
+    have common (zs : List ι) : ∃ n : ℕ, ∀ k y, y ∈ zs → r y x →
+        step^[n] k y = wellFoundedValue wf step y := by
+      induction zs with
+      | nil => exact ⟨0, fun _ _ h => by cases h⟩
+      | cons z zs rest =>
+        obtain ⟨n, tail⟩ := rest
+        by_cases hz : r z x
+        · obtain ⟨m, head⟩ := ih z hz
+          refine ⟨m+n, fun k y member rel => ?_⟩
+          rcases List.mem_cons.mp member with e | member
+          · rw [e, Function.iterate_add_apply, head]
+          · rw [Nat.add_comm m n, Function.iterate_add_apply, tail _ y member rel]
+        · refine ⟨n, fun k y member rel => ?_⟩
+          rcases List.mem_cons.mp member with e | member
+          · exact False.elim (hz (e ▸ rel))
+          · exact tail k y member rel
+    obtain ⟨n, all⟩ := common ys
+    refine ⟨n+1, fun k => ?_⟩
+    rw [Function.iterate_succ_apply', wellFoundedValue_unfold wf step h.below x]
+    exact eq _ _ (all k)
+
 theorem wellFoundedValue_unique (wf : WellFounded r) (step : (ι → Option β) → ι → Option β)
     (h : ReadsPredecessors r step) {f : ι → Option β} (hf : step f = f) :
     f = wellFoundedValue wf step := by
