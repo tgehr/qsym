@@ -20,6 +20,7 @@ struct GuardedPoint {
 
 struct PointSupport {
     BindingResult outside, positive;
+    BindingResult* evidence;
     string point;
 }
 
@@ -154,10 +155,10 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         if (!errorOnly) {
             auto constant = constantValue(a,*syntax,result,normalize);
             if (constant.available) return constant;
-            auto rows = supportedRows(a,result,normalize);
-            if (rows.available) return rows;
             if (normalize) {
-                auto supported = pointSupport(a,result);
+                auto rows = supportedRows(a,result,true);
+                if (rows.available) return rows;
+                auto supported = pointSupport(a,result,true);
                 if (supported.available) return supported;
             }
         }
@@ -457,7 +458,7 @@ private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult resul
 /// rows. Probe the entire complement of a proposed point in each row.
 /// The caller may observe the normalized law on total tests only. Neither
 /// the row nor the original bind can be replaced inside another program.
-private Report pointSupport(Arena a, FunctionResult result) {
+private Report pointSupport(Arena a, FunctionResult result, bool normalize) {
     import qsym.ir : Sort, Number, Rational;
     auto b = result.bindings, ctx = b.empty(), rt = b.scalarType(Sort.real_);
     auto law = result.reduction.output, bind = b.node(law);
@@ -523,7 +524,28 @@ private Report pointSupport(Arena a, FunctionResult result) {
         display.mass = display.successMass = null;
         auto report = Report(display,"Normalized",witness);
         auto castPoint = "((" ~ candidate.toString ~ " : " ~ (candidate.integral ? "ℤ" : "ℚ") ~ ") : ℝ)";
-        report.support = new PointSupport(off,positive,castPoint);
+        report.support = new PointSupport(off,positive,null,castPoint);
+        if (!normalize) {
+            auto mass = b.normalize(total,4096,true);
+            if (mass.exhausted || b.node(mass.output).op != BoundOp.scalar) return Report.init;
+            import qsym.text : Syntax;
+            Syntax syntax;
+            auto term = a.at(b.node(mass.output).data);
+            // A scalar containing free parameters needs the caller's name
+            // environment. Keep it in the original observation for now.
+            import qsym.ir : Op;
+            foreach (id; a.viewPostorder(term))
+                if (a.view(a.at(id)).op == Op.variable) return Report.init;
+            auto factor = term == one ? "" : "(" ~ syntax.format(a,term) ~ ")·";
+            report.law.display = factor ~ display.display;
+            report.law.atoms = [report.law.display];
+            report.law.factors = [factor];
+            report.law.mean = null;
+            report.probedTree = b.distribution(ctx,BoundOp.distributionScale,[mass.output,result.reduction.output]);
+            report.relation = "TotalEq";
+            report.support.evidence = new BindingResult;
+            *report.support.evidence = mass;
+        }
         return report;
     }
     return Report.init;
@@ -601,6 +623,8 @@ private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
         "  · exact " ~ support;
     auto report = Report(display,normalize ? "Normalized" : "TotalEq",tactic);
     report.probe = new ObservationProbe(mass);
+    auto atomLaw = b.distribution(b.empty(),BoundOp.distributionDirac,[b.scalar(b.empty(),a.real_(value))]);
+    report.probedTree = b.distribution(b.empty(),BoundOp.distributionScale,[mass.output,atomLaw]);
     return report;
 }
 
@@ -1244,6 +1268,10 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
                 return Report(spline.law,"BoundedEq",spline.tactic,null,true,"qsym_spline_mass");
             auto smooth = smoothLaw(a, result);
             if (smooth.available) return smooth;
+            auto rows = supportedRows(a,result,false);
+            if (rows.available) return rows;
+            auto supported = pointSupport(a,result,false);
+            if (supported.available) return supported;
         }
         return probeReport(a,result,markers,false);
     }

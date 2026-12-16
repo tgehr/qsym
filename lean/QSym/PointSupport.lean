@@ -151,4 +151,22 @@ theorem normalized (w : ℝ → Option ℝ) (k : ℝ → Option (D ℝ)) (c x : 
     simp [Value.mul, mul_left_comm, hz.ne']
 
 end PointRow
+
+/-- Recover the raw observation when the evidence has a symbolic
+    expression. Evidence and the normalized law are proved separately. -/
+theorem Normalized.recover {a b : Option (D α)} {m : Option ℝ}
+    (hn : Normalized a b) (hm : massValue a = m) : TotalEq a (scaleValue m b) := by
+  obtain ⟨z, hz, he, law⟩ := hn
+  rw [← hm, he]
+  intro f
+  rw [integrate_scaleValue, ← law f, integrate_scaleValue]
+  generalize a.bind (fun d => integrate d (fun x => some (f x))) = v
+  cases v with
+  | none => rfl
+  | some v =>
+    change some v = some (z * (z⁻¹ * v))
+    rw [← mul_assoc, mul_inv_cancel₀ hz.ne', one_mul]
+
+#qsym_check_axioms Normalized.recover
+
 end QSym.Distribution

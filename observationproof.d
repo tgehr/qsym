@@ -207,7 +207,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         if (unnormalized) output = "Distribution.scaleValue (some (" ~ law.mass ~ ")) " ~ output;
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~ output ~ "\n";
     }
-    if(law.literal.length)
+    auto rawPoint = report.support !is null && report.support.evidence !is null;
+    if (rawPoint)
+        code ~= endpointFor("RetainedMass",report.support.evidence.output) ~
+            "\nnoncomputable def displayed" ~ args ~ " : Option (Distribution.D ℝ) :=\n  " ~
+            "Distribution.scaleValue ((RetainedMass.answer γ).evalDirect ξ ρ) (" ~ law.literal ~ ")\n";
+    else if(law.literal.length)
         code~="\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
             " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
     if (report.readings !is null && report.readings.integralOnly)
@@ -241,7 +246,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Positive" || name == "Projection" || name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
+        if (name == "Retained" || name == "Positive" || name == "Projection" || name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     if (report.support !is null) {
@@ -250,6 +255,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         report.tactic = "refine Distribution.PointRow.normalized _ _ _ " ~ report.support.point ~
             " (by norm_num) ?_ ?_ ?_\n  · intro t; exact " ~ report.tactic ~
             "\n  · qsym_stat " ~ outside ~ "\n  · exact " ~ positive;
+        if (rawPoint) {
+            auto evidence = replay("Retained",*report.support.evidence);
+            report.tactic = "refine Distribution.Normalized.recover ?_ " ~ evidence ~ "\n  " ~ report.tactic;
+        }
     }
     string linear, densityMass, checkedMean;
     if (report.probe !is null) {
@@ -447,7 +456,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   "  refine ⟨?_, rfl, rfl⟩\n" ~ start ~ "\n" ~
                   linear ~ "  " ~ report.tactic ~ "\n";
         } else {
-            auto shown=report.symbolicLaw?"(displayed ξ)":"displayed";
+            auto shown=rawPoint?"(displayed γ ξ ρ)":report.symbolicLaw?"(displayed ξ)":"displayed";
             auto outLaw=checked?"(Distribution.withFailure " ~ shown ~ " errorProbability)":shown;
             code~="Distribution." ~ report.relation ~ " " ~ input.run ~ " " ~ outLaw ~ " := by\n" ~
                   start ~ " displayed" ~ (checked?" errorProbability":"") ~
