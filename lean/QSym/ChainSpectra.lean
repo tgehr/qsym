@@ -324,4 +324,130 @@ theorem value_pair {d m : ℕ} (add mul : Option K → Option K → Option K) (i
 
 #qsym_check_axioms value_pair
 
+/-- Translation of the monomial basis by one. -/
+def pascal (k : ℕ) : Matrix (Fin (k+1)) (Fin (k+1)) K :=
+  fun i j => (i.val.choose j.val : K)
+
+theorem pascal_shift (k n : ℕ) :
+    (pascal k : Matrix _ _ K).mulVec (fun i => (n:K)^i.val) =
+      fun i => ((n+1:ℕ):K)^i.val := by
+  funext i
+  let term := fun j => (i.val.choose j : K) * (n:K)^j
+  change (∑ j : Fin (k+1), term j.val) = ((n+1:ℕ):K)^i.val
+  rw [Fin.sum_univ_eq_sum_range term, Nat.cast_add, Nat.cast_one, add_pow]
+  symm
+  calc
+    _ = ∑ j ∈ Finset.range (i.val+1), term j := by
+      apply Finset.sum_congr rfl
+      intro j _
+      simp only [term, one_pow, mul_one, mul_comm]
+    _ = _ := by
+      apply Finset.sum_subset (Finset.range_mono (Nat.succ_le_of_lt i.isLt))
+      intro j _ hj
+      have h : i.val < j := Nat.le_of_not_lt (by simpa using hj)
+      simp [term, Nat.choose_eq_zero_of_lt h]
+
+/-- A single matrix identity certifies a polynomial times an exponential.
+The columns of c are coefficients in ascending order of degree. -/
+theorem polynomial_power {d k : ℕ} (a : Matrix (Fin d) (Fin d) K) (r : K)
+    (c : Matrix (Fin d) (Fin (k+1)) K) (h : a*c = r • (c*pascal k)) (n : ℕ) :
+    (a^n).mulVec (fun i => c i 0) = (r^n) • c.mulVec (fun j => (n:K)^j.val) := by
+  induction n with
+  | zero =>
+    rw [pow_zero, Matrix.one_mulVec, pow_zero, one_smul]
+    funext i
+    simp [Matrix.mulVec, dotProduct, Fin.sum_univ_succ]
+  | succ n ih =>
+    rw [pow_succ', ← Matrix.mulVec_mulVec, ih, Matrix.mulVec_smul, Matrix.mulVec_mulVec, h,
+      Matrix.smul_mulVec_assoc, ← Matrix.mulVec_mulVec, pascal_shift, smul_smul, pow_succ]
+
+#qsym_check_axioms polynomial_power
+
+def shifted (add mul : Option K → Option K → Option K) (cast : Option ℕ → Option K)
+    {k : ℕ} (c : Fin (k+1) → Option K) (j : Fin (k+1)) : Option K :=
+  total add (fun i => mul (c i) (cast (some (i.val.choose j.val))))
+
+def polynomial (add mul : Option K → Option K → Option K)
+    (pow : Option K → Option ℕ → Option K) (cast : Option ℕ → Option K)
+    {k : ℕ} (r : Option K) (c : Fin (k+1) → Option K) (n : Option ℕ) : Option K :=
+  mul (pow r n) (total add (fun i => mul (c i) (pow (cast n) (some i.val))))
+
+theorem polynomial_some {k : ℕ} (r : K) (c : Fin (k+1) → K) (n : ℕ) :
+    polynomial Value.add Value.mul Spectral.power RepeatedSpectra.natCast (some r)
+      (fun j => some (c j)) (some n) = some (r^n * ∑ j, c j * (n:K)^j.val) := by
+  change Value.mul (some (r^n)) (total Value.add (fun j => some (c j * (n:K)^j.val))) = _
+  rw [total_some]
+  rfl
+
+theorem shifted_some {k : ℕ} (c : Fin (k+1) → K) (j : Fin (k+1)) :
+    shifted Value.add Value.mul RepeatedSpectra.natCast (fun i => some (c i)) j =
+      some (∑ i, c i * (i.val.choose j.val : K)) := by
+  exact total_some (fun i => c i * (i.val.choose j.val : K))
+
+/-- A family of polynomial-exponential solutions. The certificate consists
+of the constant coefficient sum and one intertwining equation per root. -/
+theorem value_polynomial {d m k : ℕ}
+    (add mul : Option K → Option K → Option K)
+    (pow : Option K → Option ℕ → Option K) (cast : Option ℕ → Option K)
+    (hadd : add=Value.add) (hmul : mul=Value.mul)
+    (hpow : pow=Spectral.power) (hcast : cast=RepeatedSpectra.natCast)
+    (zero one : K) (hzero : zero=0) (hone : one=1)
+    (a : Matrix (Fin (d+1)) (Fin (d+1)) K) (v : Fin (d+1) → K)
+    (r : Fin (m+1) → K) (c : Fin (m+1) → Fin (k+1) → Fin (d+1) → K)
+    (ar : Fin (d+1) → Fin (d+1) → Option K) (vr : Fin (d+1) → Option K)
+    (rr : Fin (m+1) → Option K) (cr : Fin (m+1) → Fin (k+1) → Fin (d+1) → Option K)
+    (ha : ∀ i j, ar i j=some (a i j)) (hv : ∀ i, vr i=some (v i))
+    (hr : ∀ j, rr j=some (r j)) (hc : ∀ j l i, cr j l i=some (c j l i))
+    (hs : ∀ i, total add (fun j => cr j 0 i)=vr i)
+    (he : ∀ j l i, step add mul ar (cr j l) i =
+      mul (rr j) (shifted add mul cast (fun t => cr j t i) l))
+    (mt : Option (Matrix (Fin (d+1)) (Fin (d+1)) K)) (w : Option (Fin (d+1) → K))
+    (hmat : mt=some a) (hvec : w=some v) (n : Option ℕ) :
+    Tensor.matvecValue add mul zero (d+1) (d+1) (Tensor.matrixPowerValue add mul zero one (d+1) mt n) w =
+      Tensor.tabulateValue (d+1) (fun i => total add (fun j =>
+        polynomial add mul pow cast (rr j) (fun t => cr j t i) n)) := by
+  subst add; subst mul; subst pow; subst cast; subst zero; subst one
+  have har : ar=fun i j => some (a i j) := funext (fun i => funext (ha i))
+  have hvr : vr=fun i => some (v i) := funext hv
+  have hrr : rr=fun j => some (r j) := funext hr
+  have hcr : cr=fun j l i => some (c j l i) := funext (fun j => funext (fun l => funext (hc j l)))
+  subst har hvr hrr hcr hmat hvec
+  have hv' : v=∑ j, c j 0 := by
+    funext i
+    have h := hs i
+    rw [total_some] at h
+    rw [Finset.sum_apply]
+    exact (Option.some.inj h).symm
+  have hpart : ∀ j (n : ℕ) i, (a^n).mulVec (c j 0) i =
+      (r j)^n * ∑ l, c j l i * (n:K)^l.val := by
+    intro j n i
+    let b : Matrix (Fin (d+1)) (Fin (k+1)) K := fun p l => c j l p
+    have link : a*b = (r j) • (b*pascal k) := by
+      ext p l
+      have h := he j l p
+      rw [step_some, shifted_some] at h
+      exact Option.some.inj h
+    exact congrFun (polynomial_power a (r j) b link n) i
+  cases n with
+  | none =>
+    have hz : ∀ i, total Value.add (fun j =>
+        polynomial Value.add Value.mul Spectral.power RepeatedSpectra.natCast
+          (some (r j)) (fun t => some (c j t i)) none)=none :=
+      fun _ => total_none _ (fun _ => rfl)
+    simp only [hz]
+    rfl
+  | some n =>
+    rw [AffineRecurrence.power_some, Tensor.matvecValue_some Value.add Value.mul (fun _ _ => rfl) (fun _ _ => rfl)]
+    simp only [fun j i => polynomial_some (r j) (fun l => c j l i) n, total_some,
+      Tensor.tabulateValue_some]
+    congr 1
+    funext i
+    change (a^n).mulVec v i = _
+    have hsum : (a^n).mulVec (∑ j, c j 0)=∑ j, (a^n).mulVec (c j 0) := by
+      exact map_sum (a^n).mulVecLin (fun j => c j 0) Finset.univ
+    rw [hv', hsum, Finset.sum_apply]
+    exact Finset.sum_congr rfl (fun j _ => hpart j n i)
+
+#qsym_check_axioms value_polynomial
+
 end QSym.ChainSpectra
