@@ -472,6 +472,20 @@ package final class Field{
 		}
 		return found;
 	}
+	// Expose both sides of a difference even after a negative coefficient
+	// has been absorbed by a product. The caller checks the signed identity.
+	bool differenceSides(Term t,out Term x,out Term y){
+		auto parts=d.regions.terms(t,Op.add,budget);
+		if(parts.length!=2||a.sort(t)!=Sort.real_) return false;
+		foreach(e;parts){
+			auto m=weighted(e);
+			if(m.coefficient.re<Rational(0)){
+				m.coefficient=-m.coefficient;
+				y=emit(m,Sort.real_);
+			}else x=emit(m,Sort.real_);
+		}
+		return x!=Term.init&&y!=Term.init;
+	}
 	bool commonFactor(Term t,out Term x,out Term y){
 		auto es=d.regions.terms(t,Op.add,budget);
 		if(!es.length||es.length==1&&es[0].count==1) return false;

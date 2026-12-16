@@ -22,7 +22,15 @@ package final class Predicates{
 		if(!field.quadratic(residual,atom,c)){
 			// Do not recursively factor goals generated to check a factorization.
 			if(!factor) return false;
-			Term x,y; if(!field.commonFactor(residual,x,y)) return false;
+			Term x,y;
+			if(!field.commonFactor(residual,x,y)){
+				// A monotone pair or another order law may settle x<y while
+				// the equivalent x-y<0 hides the two operands.
+				if(nz||complex||!(a.isNumber(l)&&a.number(l).zero||a.isNumber(r)&&a.number(r).zero)||
+					!field.differenceSides(residual,x,y)) return false;
+				result=instantiate(a,n.op==Op.lt?Law.real_lt_from_lt:Law.real_le_from_le,[x,y,l,r,a.real_(1)]);
+				return true;
+			}
 			result=nz?instantiate(a,complex?Law.complex_nonzero_factor:Law.real_nonzero_factor,[l,x,y]):
 				instantiate(a,n.op==Op.lt?Law.real_lt_factor:Law.real_le_factor,[l,r,x,y]);
 			return true;

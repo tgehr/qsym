@@ -9,6 +9,9 @@ import std.exception:enforce;
 struct Example{ string name,input,expected; string[] facts; }
 Example[] examples(){
 	return [
+		Example("OrderedDifference","erf(1)-erf(2)<0","true"),
+		Example("OrderedDifferenceClosed","exp(-2)-exp(1)≤0","true"),
+		Example("ScaledIntervalPositive","0<1/2*erf(3/2*sqrt(2))-1/2*erf(sqrt(2))","true"),
 		Example("ScaledDifference","2*x≠2*y","x≠y"),
 		Example("ScaledMonotone","1/2*erf(x)≠1/2*erf(y)","x≠y"),
 		Example("NormalInterval","1/2*erf(3/2*sqrt(2))≠1/2*erf(sqrt(2))","true"),
