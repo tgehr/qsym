@@ -5676,7 +5676,8 @@ private Case[] cases(){
 	Case("RankedKernelMissingExit","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then undefined(Distribution(ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(64))","ℝ","undefined(ℝ)"),
 	// At n=1 the zero-weight call still evaluates the partial argument 1 sub 2.
 	Case("RankedKernelInvalidStride","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(2))","ℝ","undefined(ℝ)"),
-	Case("RankedKernelUnnormalized","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD(2,f(n sub 2))))(65))","ℝ","∫dx ((μ(f:ℕ→Distribution(ℝ)). λ(n:ℕ). Λ(x:ℝ). if n≤1 then δ(0)[x] else ((n:ℝ)·f(n sub 1))[x]+(2·f(n sub 2))[x])(65))[x]"),
+	// At n=65 the total mass is m(n)=n*m(n-1)+2*m(n-2), with both seeds 1.
+	Case("RankedKernelUnnormalized","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD(2,f(n sub 2))))(65))","ℝ","34009453227208249626152211079281677084713286238262447059570082451229247875187071938400878592"),
 	// Where the recursion reads its call at its own argument, its masses there
 	// are missing, as those of the recursion on masses are.
 	Case("RankedKernelStationary","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((0:ℝ)) else addD(scaleD((n:ℝ),f(n)),scaleD((1-(n:ℝ)),f(n sub 1))))(k))","ℕ→ℝ","λ(k:{k:ℕ | k≤1}). (1:ℝ)"),
