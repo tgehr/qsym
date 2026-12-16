@@ -36,8 +36,10 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                 // zero-weight path. Polynomials and exponentials are total.
                 auto op = a.view(a.at(n.data));
                 if (op.op == Op.builtin) {
-                    if (op.value == Builtin.castQR || op.value == Builtin.castZQ) return value(n.a);
-                    if (op.value == Builtin.mulQ) return value(n.a) && value(n.b);
+                    if (op.value == Builtin.castQR || op.value == Builtin.castZQ ||
+                        op.value == Builtin.castNZ) return value(n.a);
+                    if (op.value == Builtin.mulQ || op.value == Builtin.mulZ || op.value == Builtin.addZ)
+                        return value(n.a) && value(n.b);
                 }
                 if (op.sort != Sort.real_) return false;
                 if (op.op == Op.builtin && op.value == Builtin.expR) return value(n.a);
@@ -98,6 +100,20 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
         return n.op == BoundOp.variable && n.data == depth;
     }
 
+    // A row may carry a total weight even on the exceptional point.
+    // Never discard a partial weight, including under an outer zero.
+    uint pointRow(uint id) {
+        auto point = b.node(b.at(id));
+        while (point.op == BoundOp.distributionScale) {
+            bool ignored;
+            if (!weight(point.a,ignored)) return uint.max;
+            point = b.node(b.at(point.b));
+        }
+        if (point.op != BoundOp.conditional || !singleton(point.a,1) ||
+            b.node(b.at(point.c)).op != BoundOp.distributionZero) return uint.max;
+        return point.b;
+    }
+
     // Restrict the index to a finite integer interval before using the
     // nullity of its image. The index need not map injectively to points.
     uint gridRow(uint fn) {
@@ -119,10 +135,7 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                 b.node(b.at(edge)).op == BoundOp.scalar && value(edge);
         }
         if (!limit(guards.a,true) || !limit(guards.b,false)) return uint.max;
-        auto point = b.node(b.at(row.b));
-        if (point.op != BoundOp.conditional || !singleton(point.a,1) ||
-            b.node(b.at(point.c)).op != BoundOp.distributionZero) return uint.max;
-        return point.b;
+        return pointRow(row.b);
     }
 
     // Check all paths, including those below a zero scale. At the root
@@ -139,6 +152,16 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                     b.node(b.at(n.c)).op == BoundOp.distributionZero && row(n.b,true);
             case BoundOp.distributionAdd: return row(n.a,zero) && row(n.b,zero);
             case BoundOp.distributionScale: return weight(n.a,zero) && row(n.b,zero,integrand);
+            case BoundOp.distributionRange: {
+                // An image of a fixed finite range is null even with
+                // repeated points. Keep it behind the summation binder.
+                if (!integrand || !b.integrateDiscrete() || b.depends(b.at(n.a),0) || !value(n.a))
+                    return false;
+                auto fn = b.node(b.at(n.b));
+                if (fn.op != BoundOp.lambda) return false;
+                auto body = pointRow(fn.a);
+                return body != uint.max && row(body,true);
+            }
             case BoundOp.distributionSum:
                 if (!integrand || !b.integrateDiscrete()) return false;
                 auto body = gridRow(n.a);

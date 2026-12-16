@@ -173,6 +173,21 @@ with tempfile.TemporaryDirectory() as directory:
     observe("bindD(lebesgueD(),λ(x:ℝ).bindD(lebesgueD(),λ(y:ℝ).if x=0 then δ(y) else zeroD(ℝ)))",
             error="terminal observation")
 
+    # Finite images are null without enumerating the index or assuming
+    # injectivity. Every row must remain defined, even on the image.
+    grid = ("bindD(lebesgueD(),λ(x:ℝ).rangeD(97,λ(i:ℕ)."
+            "scaleD(1/97,if x=((i:ℤ)-4:ℝ) then δ(x) else zeroD(ℝ))))")
+    assert observe("--lean", proof, grid) == "0"
+    repeated = "bindD(lebesgueD(),λ(x:ℝ).rangeD(97,λ(i:ℕ).if x=0 then δ(i) else zeroD(ℕ)))"
+    assert observe("--lean", proof, repeated) == "0"
+    mixed_grid = ("integralD(λ(x:ℝ).rangeD(70,λ(i:ℕ)."
+                  "if x=(i:ℝ) then δ(true) else zeroD(𝔹)))+δ(false)")
+    assert observe("--lean", proof, mixed_grid) == "δ(false)[x]"
+    observe("bindD(lebesgueD(),λ(x:ℝ).rangeD(97,λ(i:ℕ).if x=0 then δ(1/x) else zeroD(ℝ)))",
+            error="terminal observation")
+    observe("bindD(lebesgueD(),λ(x:ℝ).rangeD(41,λ(i:ℕ)."
+            "scaleD(1/x,if x=0 then δ(i) else zeroD(ℕ))))", error="terminal observation")
+
     assert observe("--lean", proof, toggle) == observe(toggle)
     assert "Probe.BindingCertificate.reduction" in proof.read_text(encoding="utf-8")
 
