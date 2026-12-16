@@ -274,6 +274,50 @@ theorem geometric_affine_eq (op : Option R → Option ℕ → Option R)
 
 #qsym_check_axioms geometric_affine_eq
 
+/-- Powers of an arithmetic progression evolve by a scaled Pascal matrix.
+They need only k+1 coordinates, whereas repeated tensor products of the
+index use 2^k. -/
+def Sequence.affinePower (r b k : ℕ) : Sequence ℕ :=
+  ⟨k+1, fun i j => i.val.choose j.val * r^(i.val-j.val), fun i => b ^ i.val,
+    fun i => if i = Fin.last k then 1 else 0⟩
+
+theorem Sequence.affinePower_state (r b k n : ℕ) :
+    (affinePower r b k).state n = fun i => (r*n+b) ^ i.val := by
+  induction n with
+  | zero => rw [state_zero]; simp only [mul_zero, zero_add]; rfl
+  | succ n ih =>
+    rw [state_succ, ih]
+    funext i
+    let term := fun j => i.val.choose j * r^(i.val-j) * (r*n+b)^j
+    change ∑ j : Fin (k+1), term j.val = (r*(n+1)+b) ^ i.val
+    rw [Fin.sum_univ_eq_sum_range term, mul_add, mul_one, add_right_comm, add_pow]
+    symm
+    calc
+      _ = ∑ j ∈ Finset.range (i.val+1), term j := by
+        apply Finset.sum_congr rfl
+        intro j _
+        simp only [term, Nat.cast_id]
+        ac_rfl
+      _ = _ := by
+        apply Finset.sum_subset (Finset.range_mono (Nat.succ_le_of_lt i.isLt))
+        intro j _ hj
+        have h : i.val < j := Nat.le_of_not_lt (by simpa using hj)
+        simp [term, Nat.choose_eq_zero_of_lt h]
+
+theorem Sequence.affinePower_value (r b k n : ℕ) :
+    (affinePower r b k).value n = (r*n+b)^k := by
+  rw [value, affinePower_state, dot_eq]
+  simp [affinePower]
+
+theorem affine_power_eq (op : Option ℕ → Option ℕ) (k : ℕ)
+    (hop : ∀ a, op (some a) = some (a^k)) {n r b : ℕ} {e : Option ℕ}
+    (he : AffineIndex n e r b) :
+    op e = some ((Sequence.affinePower r b k).value n) := by
+  unfold AffineIndex at he
+  rw [he, hop, Sequence.affinePower_value]
+
+#qsym_check_axioms affine_power_eq
+
 /-- A power at the index plus a literal k: the geometric sequence scaled by
 its k-th power. -/
 theorem geometric_shift_eq (op : Option R → Option ℕ → Option R)

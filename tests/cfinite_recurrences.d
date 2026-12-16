@@ -47,7 +47,11 @@ private Case[] cases(){ return [
  Case("MissingZeroSeed","n*n","ℕ","",-1,2,0,true,"n=1","n"),
  Case("LaterSeed","n*n","ℕ","",-1,2,0,false,"n=0 ∨ n=20","n"),
  Case("PrefixBudget","n*n","ℕ","",-1,2,0,false,"n≤16","n"),
- Case("StateBudget","n^5","ℕ","",-1,2,0,false),
+ // The powers of an affine index occupy one coordinate per degree.
+ Case("PascalFifth","n^5","ℕ","",19),
+ Case("PascalAffine","(2*n+1)^3","ℕ","",20),
+ Case("PascalParameters","(a*n+b)^2","ℕ","a:ℕ,b:ℕ"),
+ Case("StateBudget","(n*n+1)^3","ℕ","",-1,2,0,false),
  // Powers at an affine index are geometric. A delayed power at a nonzero
  // rational or real is scaled by its inverse past the delay.
  Case("ShiftedGeometric","2^(n+1)","ℕ","",12),
@@ -66,6 +70,7 @@ private Case[] cases(){ return [
 // sits in front of the forcing state.
 private struct LagCase{ string name,source,sort; int oracle=-1; bool solved=true,closed; }
 private LagCase[] lagCases(){ return [
+ LagCase("LagPascal","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+n^2","ℕ",8,true,true),
  LagCase("LagIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+f(n sub 2)+n","ℕ",0,true,true),
  LagCase("LagGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^n","ℝ",1,true,true),
  LagCase("LagWeightedGeometric","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+2*f(n sub 2)+3^n","ℕ",2,true,true),
@@ -100,6 +105,7 @@ private long lagged(int which,uint n){
    case 5:v=i<3?k:f[i-1]+f[i-2]+k; break;
    case 6:v=i<2?k:f[i-1]+f[i-2]+power(2,i+1); break;
    case 7:v=i<2?k:f[i-1]+2*f[i-2]+power(2,i*2+1); break;
+   case 8:v=i<2?k:f[i-1]+f[i-2]+k*k; break;
    default:assert(0);
   }
   f~=v;
@@ -128,6 +134,8 @@ private long force(int which,uint n){
   case 16:return power(3,2*n+1);
   case 17:return power(2,(n+1)*2);
   case 18:return power(-2,2*n+1);
+  case 19:return power(n,5);
+  case 20:return power(2*n+1,3);
   default:assert(0);
  }
 }
@@ -148,6 +156,7 @@ int main(string[] args){
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("NaturalLift.solve")>=0,c.name~" lifted proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("CFinite.affine_power_eq ")>=0,c.name~" compact forcing");
   if(c.name.indexOf("Shifted")==0||c.name.indexOf("Strided")==0){
    enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
    if(c.oracle>=0) enforce(text.indexOf("get(")<0,c.name~" closed form");
