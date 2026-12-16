@@ -131,8 +131,8 @@ struct Syntax{
 			return rational(numerator/a.number(den).re);
 		}
 		void pair(uint x,uint y,out Piece l,out Piece r){ l=memo[x]; r=memo[y]; }
-		Piece sum(uint x,uint y){
-			Piece l,r; pair(x,y,l,r);
+		Piece sum(Piece l,uint y){
+			auto r=memo[y];
 			auto tail=render(r,r.negative||conversion(a.view(a.at(y)))?61:60,true);
 			auto sign=r.negative?"-":tail.length&&tail[0]=='-'?"":"+";
 			return Piece(render(l,60)~sign~tail,60);
@@ -336,6 +336,31 @@ struct Syntax{
 			return result;
 		}
 
+		// Eliding casts can move an integer literal inside a longer sum
+		// when it is parsed again. Keep leading literals in place and move interior constants
+		// past the other summands without reordering them.
+		Piece promotedSum(Term t){
+			uint[] pending=[t.id],terms,literals;
+			bool symbolicSeen,moved;
+			while(pending.length){
+				if(pending.length+terms.length+literals.length>4096) return memo[t.id];
+				auto id=pending[$-1]; --pending.length;
+				auto v=a.view(a.at(id));
+				if(exactSum(v)){ pending~=[v.b,v.a]; continue; }
+				if(a.isNumber(uncast(id))&&symbolicSeen) literals~=id;
+				else{
+					symbolicSeen|=symbolic[id];
+					moved|=literals.length!=0;
+					terms~=id;
+				}
+			}
+			if(!moved) return memo[t.id];
+			auto result=memo[terms[0]];
+			foreach(id;terms[1..$]) result=sum(result,id);
+			foreach(id;literals) result=sum(result,id);
+			return result;
+		}
+
 		Piece zeroComparison(Term t,string relation){
 			Term[] terms; string left,right; Number constant;
 			Term variable; uint variables;
@@ -447,6 +472,7 @@ struct Syntax{
 					if(conversion(n)){
 						p=memo[n.a]; auto base=a.view(uncast(n.a));
 						if(exactSum(base)&&maskedAddend[n.a]) p=promotedMaskedSum(n.a);
+						else if(exactSum(base)) p=promotedSum(uncast(n.a));
 						else if(exactProduct(base)){
 							// Reparse can promote two scalar operands separately.
 							// Use the same variable order as a real product region.
@@ -461,7 +487,7 @@ struct Syntax{
 					else if(code=="pi") p.text="π";
 					else if(code=="e") p.text="e";
 					else if(f==Builtin.expR&&a.isNumber(a.at(n.a))&&a.number(a.at(n.a)).one) p.text="e";
-					else if(code=="addN"||code=="addZ"||code=="addQ") p=sum(n.a,n.b);
+					else if(code=="addN"||code=="addZ"||code=="addQ") p=sum(memo[n.a],n.b);
 					// Keep partial natural subtraction grouped when it occurs in a sum.
 					else if(f==Builtin.subN) p=Piece(arg(n.a,60)~" sub "~arg(n.b,61),59);
 					else if(code=="mulN"||code=="mulZ"||code=="mulQ") p=product(n);
