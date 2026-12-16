@@ -661,12 +661,30 @@ final class Bindings{
 		contexts~=Context(uint.max,uint.max,0);
 	}
 	@property TypePool typePool(){ return pool; }
-	// An explicit choice tree evaluates its continuation separately for
-	// each index. Keep a bound on the aggregate work, including nested
-	// choices, without reducing the ordinary allowance per continuation.
+	// Materializing a finite choice evaluates each continuation at each
+	// included index. Give the resulting tree more room to normalize.
+	// Under iterated continuations this can multiply work across several
+	// loops. In that case keep all but binary choices behind their
+	// binder for the scalar observer to evaluate.
+	private uint rangeExpansionLimit=32;
 	package uint inputBudget(){
-		foreach(ref n;nodes) if(n.op==BoundOp.distributionRange) return 32768;
-		return 4096;
+		bool range,recursive;
+		uint repeats;
+		foreach(ref n;nodes){
+			if(n.op==BoundOp.distributionRange) range=true;
+			if(n.op==BoundOp.distributionKernel||n.op==BoundOp.fixed) recursive=true;
+			if(n.op!=BoundOp.lambda) continue;
+			// A callback passed its own result, as in λf. f(f(x)).
+			auto body=nodes[n.a];
+			if(body.op==BoundOp.apply&&nodes[body.a].op==BoundOp.variable&&nodes[body.a].data==0&&
+				nodes[body.b].op==BoundOp.apply&&nodes[body.b].a==body.a) ++repeats;
+		}
+		if(!range) return 4096;
+		if(repeats>1||repeats&&recursive){
+			rangeExpansionLimit=2;
+			return 4096;
+		}
+		return 32768;
 	}
 	Scope empty(){ return Scope(this,0); }
 	private void check(Scope s)const{ enforce(s.owner is this&&s.index<contexts.length,"invalid or foreign context"); }
@@ -820,9 +838,6 @@ final class Bindings{
 	// Bound the number of entries in each literal and the number of
 	// scalar products in a power. A small exponent can afford a larger
 	// companion matrix, e.g. for a higher-order linear recurrence.
-	// Bound the size of a materialized choice. Larger ranges keep
-	// their binder and are handled under scalar observations instead.
-	private enum rangeExpansionLimit=32;
 	private enum matrixCellLimit=128;
 	private enum matrixWorkLimit=8192;
 	private bool matrixNumbers(BoundTerm matrix,out Number[] cells){
