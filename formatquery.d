@@ -2,7 +2,7 @@ module qsym.formatquery;
 
 import qsym.binding : BoundOp, BoundTerm;
 import qsym.collected : outcomeType;
-import qsym.functional : FunctionResult;
+import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Sort, Term;
 import qsym.statistics : numericScore;
 import qsym.types : TypeId;
@@ -85,6 +85,32 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
     return FunctionResult(b, value, b.normalize(value, 4096, true));
 }
 
+/// Terminal scalar queries already specify the real codomain. Avoid a
+/// redundant real type annotation on literal answers and vector entries.
+/// Preserve the typed printer inside residual kernels and expressions.
+string formatProjection(Arena a, ref FunctionSyntax syntax, FunctionResult result) {
+    import qsym.ir : Number;
+    import std.array : join;
+    auto b = result.bindings;
+    string visit(BoundTerm t) {
+        auto n = b.node(t);
+        Number q;
+        if (n.op == BoundOp.scalar && b.type(t) == b.scalarType(Sort.real_) &&
+            b.literalNumber(a.at(n.data),q) && q.im.zero) return q.re.toString;
+        if (n.op == BoundOp.vectorCons) {
+            string[] fields;
+            for (; n.op == BoundOp.vectorCons; n = b.node(b.at(n.b)))
+                fields ~= visit(b.at(n.a));
+            if (n.op == BoundOp.vectorNil)
+                return "(" ~ fields.join(",") ~ (fields.length == 1 ? ",)" : ")");
+        }
+        auto view = result;
+        view.reduction.output = t;
+        return syntax.format(a,view);
+    }
+    return visit(result.reduction.output);
+}
+
 unittest {
     import qsym.functional : FunctionSyntax;
     import qsym.ir : Session;
@@ -105,4 +131,18 @@ unittest {
     assert(view(Query.mean) == "(1:ℝ)");
     assert(view(Query.mean, false) == "(1/4:ℝ)");
     assert(view(Query.cdf) == "(1/3:ℝ)");
+}
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    FunctionSyntax syntax;
+    syntax.declare("u:ℝ");
+    string mean(string law) {
+        auto input = syntax.run(a,law);
+        return formatProjection(a,syntax,project(a,input,false,Query.mean));
+    }
+    assert(mean("δ(1/2)") == "1/2");
+    assert(mean("δ((1/2,u))") == "(1/2,u)");
+    assert(mean("δ((1,2))") == "(1,2)");
 }
