@@ -318,6 +318,39 @@ theorem affine_power_eq (op : Option ℕ → Option ℕ) (k : ℕ)
 
 #qsym_check_axioms affine_power_eq
 
+/-- Keep powers in the source arithmetic during promotion. Casting each
+entry of the Pascal matrix preserves its action, including for exponent 0. -/
+theorem map_power_eq (f : R →+* S) (cast : Option R → Option S)
+    (hc : ∀ a, cast (some a) = some (f a)) (k : ℕ) (s : Sequence R) (n : ℕ)
+    {e : Option R} (he : e.map (· ^ k) = some (s.value n)) :
+    (cast e).map (· ^ k) = some ((s.map f).value n) := by
+  cases e with
+  | none => contradiction
+  | some x =>
+    have hx : x^k = s.value n := Option.some.inj he
+    rw [Sequence.map_value, hc, ← hx, map_pow]
+    rfl
+
+theorem apply_power_eq (op : Option R → Option R) (k : ℕ)
+    (hop : ∀ a, op (some a) = some (a^k)) (s : Sequence R) (n : ℕ)
+    {e : Option R} (he : e.map (· ^ k) = some (s.value n)) :
+    op e = some (s.value n) := by
+  cases e with
+  | none => contradiction
+  | some x => rw [hop]; exact he
+
+theorem square_eq (op : Option R → Option R → Option R)
+    (hop : ∀ a b, op (some a) (some b) = some (a*b))
+    (s : Sequence R) (n : ℕ) {e : Option R}
+    (he : e.map (· ^ 2) = some (s.value n)) : op e e = some (s.value n) := by
+  refine apply_power_eq (fun a => op a a) 2 ?_ s n he
+  intro x
+  exact (hop x x).trans (congrArg some (sq x).symm)
+
+#qsym_check_axioms square_eq
+#qsym_check_axioms map_power_eq
+#qsym_check_axioms apply_power_eq
+
 /-- A power at the index plus a literal k: the geometric sequence scaled by
 its k-th power. -/
 theorem geometric_shift_eq (op : Option R → Option ℕ → Option R)

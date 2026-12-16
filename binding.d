@@ -500,7 +500,7 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
 private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
-private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,affinePower,coordinate,affine,delayed,register }
+private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,affinePower,mappedPower,coordinate,affine,delayed,register }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate; Term value,offset; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
 private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; uint lag; }
@@ -14366,6 +14366,41 @@ final class Bindings{
 			auto k=arena.number(arena.at(nodes[e.b].data)); if(!k.im.zero||!k.re.small||k.re.integer<1||k.re.integer>16) return false;
 			shift=cast(uint)k.re.integer; return true;
 		}
+		uint mapSequence(uint id,uint a,CFiniteKind kind,Sort s){
+			if(a==uint.max) return uint.max;
+			auto x=models[a]; CFiniteSequence m; m.kind=kind; m.source=id; m.sort=s; m.a=a; m.size=x.size; m.b=x.b;
+			foreach(v;x.matrix) m.matrix~=arena.castTo(v,s);
+			foreach(v;x.initial) m.initial~=arena.castTo(v,s);
+			foreach(v;x.output) m.output~=arena.castTo(v,s);
+			return save(m);
+		}
+		// Advancing a natural arithmetic progression by its stride
+		// transforms the powers up to degree k by the binomial theorem.
+		// This uses k+1 states instead of a repeated tensor product.
+		uint affinePower(uint id,uint base,uint exponent){
+			auto s=elementSort(type(at(base)));
+			if(s!=Sort.natural){
+				auto q=nodes[base]; if(q.op!=BoundOp.primitive) return uint.max;
+				auto op=arena.view(arena.at(q.data));
+				if(op.op!=Op.builtin||op.value<Builtin.castNZ||op.value>Builtin.castRC) return uint.max;
+				return mapSequence(id,affinePower(id,q.a,exponent),CFiniteKind.mappedPower,s);
+			}
+			uint budget=128; Term stride,offset;
+			if(!affineIndex(base,stride,offset,budget)) return uint.max;
+			CFiniteSequence m; m.kind=CFiniteKind.affinePower; m.source=id; m.sort=s;
+			m.value=stride; m.offset=offset; m.b=exponent; m.size=exponent+1;
+			foreach(i;0..m.size){
+				m.initial~=arena.pow(offset,i); m.output~=i==exponent?one(s):zero(s);
+				uint choose=1;
+				foreach(j;0..m.size){
+					if(j>i){ m.matrix~=zero(s); continue; }
+					auto c=arena.natural_(choose);
+					m.matrix~=stride==one(s)?c:arena.mul(c,arena.pow(stride,i-j),true);
+					choose=choose*(i-j)/(j+1);
+				}
+			}
+			return save(m);
+		}
 		uint forcing(uint id,uint depth=0){
 			if(depth>64||models.length>=256) return uint.max;
 			auto old=memo.get(id,uint.max); if(old!=uint.max) return old;
@@ -14373,14 +14408,16 @@ final class Bindings{
 			if(constant(id)) result=atom(CFiniteKind.constant,s,id,arena.at(q.data));
 			else if(variableAt(id,0)&&s==Sort.natural) result=atom(CFiniteKind.index,s,id);
 			else if(arithmetic(id,false)||arithmetic(id,true)){
-				auto a=forcing(q.a,depth+1),b=forcing(q.b,depth+1);
-				result=combine(arithmetic(id,false)?CFiniteKind.add:CFiniteKind.mul,a,b,id);
+				// Products arise from moment expansion even when the source was a power.
+				if(q.a==q.b&&arithmetic(id,true)&&!constant(q.a)) result=affinePower(id,q.a,2);
+				if(result==uint.max){
+					auto a=forcing(q.a,depth+1),b=forcing(q.b,depth+1);
+					result=combine(arithmetic(id,false)?CFiniteKind.add:CFiniteKind.mul,a,b,id);
+				}
 			}else if(q.op==BoundOp.primitive){
 				auto f=arena.view(arena.at(q.data));
 				if(f.op==Op.builtin&&f.value>=Builtin.castNZ&&f.value<=Builtin.castRC){
-					auto a=forcing(q.a,depth+1);
-					if(a!=uint.max){ auto x=models[a]; CFiniteSequence m; m.kind=CFiniteKind.map; m.source=id; m.sort=s; m.a=a; m.size=x.size;
-						foreach(v;x.matrix)m.matrix~=arena.castTo(v,s); foreach(v;x.initial)m.initial~=arena.castTo(v,s); foreach(v;x.output)m.output~=arena.castTo(v,s); result=save(m); }
+					result=mapSequence(id,forcing(q.a,depth+1),CFiniteKind.map,s);
 				}else if(f.op==Op.builtin&&f.value>=Builtin.powNN&&f.value<=Builtin.powCN&&constant(q.a)&&variableAt(q.b,0)) result=atom(CFiniteKind.geometric,s,id,arena.at(nodes[q.a].data));
 				// c^(r*n+k) has ratio c^r and initial scale c^k. A checked
 				// delay n-k needs a separate proof that the tail starts at k or later.
@@ -14414,25 +14451,8 @@ final class Bindings{
 					if(f.op==Op.builtin&&f.value>=Builtin.powNN&&f.value<=Builtin.powCN&&constant(q.b)){
 						auto term=arena.at(nodes[q.b].data); auto v=arena.isNumber(term)?arena.number(term):Number(-1); if(arena.isNumber(term)&&v.re.small&&v.re.integer>=0&&v.re.integer<=8) exponent=cast(uint)v.re.integer;
 					}
-					// Advancing a natural arithmetic progression by its stride
-					// transforms the powers up to degree k by the binomial theorem.
-					// This uses k+1 states instead of a repeated tensor product.
-					uint budget=128; Term stride,offset;
-					if(exponent!=uint.max&&s==Sort.natural&&affineIndex(q.a,stride,offset,budget)){
-						CFiniteSequence m; m.kind=CFiniteKind.affinePower; m.source=id; m.sort=s;
-						m.value=stride; m.offset=offset; m.b=exponent; m.size=exponent+1;
-						foreach(i;0..m.size){
-							m.initial~=arena.pow(offset,i); m.output~=i==exponent?one(s):zero(s);
-							uint choose=1;
-							foreach(j;0..m.size){
-								if(j>i){ m.matrix~=zero(s); continue; }
-								auto c=arena.natural_(choose);
-								m.matrix~=stride==one(s)?c:arena.mul(c,arena.pow(stride,i-j),true);
-								choose=choose*(i-j)/(j+1);
-							}
-						}
-						result=save(m);
-					}else if(exponent!=uint.max){
+					if(exponent!=uint.max) result=affinePower(id,q.a,exponent);
+					if(result==uint.max&&exponent!=uint.max){
 						auto a=forcing(q.a,depth+1);
 						if(a!=uint.max){ auto r=atom(CFiniteKind.constant,s,uint.max,one(s)); foreach(k;0..exponent){ r=combine(CFiniteKind.mul,a,r); if(r==uint.max) break; }
 							if(r!=uint.max){ auto m=models[r]; m.kind=CFiniteKind.power; m.source=id; m.a=a; m.b=exponent; result=save(m); }
@@ -37650,7 +37670,7 @@ final class Bindings{
 								case CFiniteKind.mul:rhs="(.mul "~model(m.a)~" "~model(m.b)~")"; break;
 								case CFiniteKind.left:rhs="(.left "~total(m.value).value~" "~model(m.a)~")"; break;
 								case CFiniteKind.right:rhs="(.right "~model(m.a)~" "~total(m.value).value~")"; break;
-								case CFiniteKind.map:rhs="(.map "~model(m.a)~" "~hom(m.sort)~")"; break;
+								case CFiniteKind.map,CFiniteKind.mappedPower:rhs="(.map "~model(m.a)~" "~hom(m.sort)~")"; break;
 								case CFiniteKind.power:rhs="(.power "~model(m.a)~" "~to!string(m.b)~")"; break;
 								case CFiniteKind.affinePower:rhs="(.affinePower "~total(m.value).value~" "~total(m.offset).value~" "~to!string(m.b)~")"; break;
 								case CFiniteKind.register:rhs="(.delayed "~total(m.value).value~" "~to!string(m.b)~")"; break;
@@ -37684,6 +37704,14 @@ final class Bindings{
 							return left?"(CFinite.AffineIndex.left "~c.value~" "~c.proof~" "~affineProof(q.b)~")":
 								"(CFinite.AffineIndex.right "~c.value~" "~affineProof(q.a)~" "~c.proof~")";
 						}
+						string powerProof(uint k,uint base){
+							auto m=s.cfModels[k],degree=to!string(m.size-1);
+							if(m.kind==CFiniteKind.affinePower)
+								return "(CFinite.affine_power_eq (fun x => Option.map (fun a => a ^ ("~degree~" : ℕ)) x) "~degree~" (fun _ => rfl) "~affineProof(base)~")";
+							auto castNode=nodes[base];
+							auto castName=builtinInfo(cast(Builtin)arena.view(arena.at(castNode.data)).value).code;
+							return "(CFinite.map_power_eq "~hom(m.sort)~" "~valueOperation(castNode)~" (fun a => Tensor.apply_some Functions."~castName~" a True.intro) "~degree~" "~model(m.a)~" "~forceIndex~" "~powerProof(m.a,castNode.a)~")";
+						}
 						string forceProof(uint k){
 							auto m=s.cfModels[k],z=nodes[m.source];
 							final switch(m.kind){
@@ -37692,11 +37720,15 @@ final class Bindings{
 								case CFiniteKind.geometric:return "(CFinite.geometric_eq "~valueOperation(z)~" "~totalBinary(z)~" "~total(m.value).value~" "~forceIndex~" "~total(m.value).proof~")";
 								case CFiniteKind.add, CFiniteKind.mul:return "(CFinite."~(m.kind==CFiniteKind.add?"add":"mul")~"_eq "~valueOperation(z)~" "~totalBinary(z)~" "~model(m.a)~" "~model(m.b)~" "~forceIndex~" "~forceProof(m.a)~" "~forceProof(m.b)~")";
 								case CFiniteKind.map:return "(CFinite.map_eq "~hom(m.sort)~" "~valueOperation(z)~" (fun a => Tensor.apply_some Functions."~builtinInfo(cast(Builtin)arena.view(arena.at(z.data)).value).code~" a True.intro) "~model(m.a)~" "~forceIndex~" "~forceProof(m.a)~")";
-								case CFiniteKind.power,CFiniteKind.affinePower:
+								case CFiniteKind.power,CFiniteKind.affinePower,CFiniteKind.mappedPower:
+									if(z.a==z.b)
+										return "(CFinite.square_eq "~valueOperation(z)~" "~totalBinary(z)~" "~model(k)~" "~forceIndex~" "~powerProof(k,z.a)~")";
 									auto operation=valueOperation(z); if(z.b!=uint.max) operation="(fun a => "~operation~" a (n"~to!string(nodes[z.b].data)~".eval ξ))";
 									auto proof=z.b==uint.max?"(fun _ => rfl)":"(fun a => AffineRecurrence.apply2_some Functions."~builtinInfo(cast(Builtin)arena.view(arena.at(z.data)).value).code~" a "~to!string(m.b)~" True.intro)";
 									if(m.kind==CFiniteKind.affinePower)
 										return "(CFinite.affine_power_eq "~operation~" "~to!string(m.b)~" "~proof~" "~affineProof(z.a)~")";
+									if(m.kind==CFiniteKind.mappedPower)
+										return "(CFinite.apply_power_eq "~operation~" "~to!string(m.size-1)~" "~proof~" "~model(k)~" "~forceIndex~" "~powerProof(k,z.a)~")";
 									return "(CFinite.power_eq "~operation~" "~to!string(m.b)~" "~proof~" "~model(m.a)~" "~forceIndex~" "~forceProof(m.a)~")";
 								case CFiniteKind.coordinate:
 									auto leaf=scalarType(m.sort),add=tensorOperation(leaf,TensorOp.add),mul=tensorOperation(leaf,TensorOp.mul);

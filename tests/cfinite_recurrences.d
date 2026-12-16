@@ -46,8 +46,11 @@ private Case[] cases(){ return [
  // The only seed sits at one: the recursion is solved shifted down to zero.
  Case("MissingZeroSeed","n*n","ℕ","",-1,2,0,true,"n=1","n"),
  Case("LaterSeed","n*n","ℕ","",-1,2,0,false,"n=0 ∨ n=20","n"),
- Case("PrefixBudget","n*n","ℕ","",-1,2,0,false,"n≤16","n"),
+ // The compact quadratic now fits the shifted tail even at this prefix.
+ Case("PrefixBoundary","n*n","ℕ","",0,2,0,true,"n≤16","n","",17,1),
+ Case("PrefixBudget","n*(n+1)","ℕ","",-1,2,0,false,"n≤16","n"),
  // The powers of an affine index occupy one coordinate per degree.
+ Case("PascalCast","(n:ℚ)^5","ℚ","",19),
  Case("PascalFifth","n^5","ℕ","",19),
  Case("PascalAffine","(2*n+1)^3","ℕ","",20),
  Case("PascalParameters","(a*n+b)^2","ℕ","a:ℕ,b:ℕ"),
@@ -70,6 +73,7 @@ private Case[] cases(){ return [
 // sits in front of the forcing state.
 private struct LagCase{ string name,source,sort; int oracle=-1; bool solved=true,closed; }
 private LagCase[] lagCases(){ return [
+ LagCase("LagProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+(n:ℝ)*(n:ℝ)","ℝ",8,true,true),
  LagCase("LagPascal","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+n^2","ℕ",8,true,true),
  LagCase("LagIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+f(n sub 2)+n","ℕ",0,true,true),
  LagCase("LagGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^n","ℝ",1,true,true),
@@ -165,7 +169,7 @@ int main(string[] args){
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
   if(c.oracle>=0){
    long expected=c.seed;
-   foreach(n;0..7){
+   foreach(n;0..(c.seedCount>7?c.seedCount+3:7)){
     foreach(trace;[false,true]){
      auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")",[],Options(DensityMode.preserve,trace));
      auto want=s.run(owner.arena,"("~to!string(expected)~":"~c.sort~")");
@@ -184,6 +188,7 @@ int main(string[] args){
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.solved) enforce(proof.indexOf("CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name=="LagProduct") enforce(proof.indexOf("CFinite.square_eq ")>=0&&proof.indexOf("CFinite.map_power_eq ")>=0,c.name~" promoted powers");
   if(c.name=="LagShifted"||c.name=="LagStrided") enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
   if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   if(c.name=="LagNested") enforce(proof.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" nested subtraction");
