@@ -9,20 +9,21 @@ a geometric distribution over the counter. -/
 noncomputable section
 namespace QSym.Distribution.Atomic
 open scoped ENNReal Classical
-variable {ι α : Type}
+variable {ι α β γ : Type}
 
 /-- A distribution transformer preserves the operations appearing in the
-finite source unfoldings. Its action on increments does not assume continuity. -/
-structure Transport (push : Option (D α) → Option (D α)) : Prop where
+finite source unfoldings. Individual steps can change the carrier. Only the
+composite must return to the original carrier at the recursive call. -/
+structure Transport (push : Option (D α) → Option (D β)) : Prop where
   missing : push none = none
   zero : push zeroValue = zeroValue
   add (a b) : push (addValue a b) = addValue (push a) (push b)
   scale (r : ℝ) (a) : push (scaleValue (some r) a) = scaleValue (some r) (push a)
 
-theorem Transport.bind (k : α → Option (D α)) : Transport (fun d => bindValue d (some k)) :=
+theorem Transport.bind (k : α → Option (D β)) : Transport (fun d => bindValue d (some k)) :=
   ⟨rfl, rfl, fun _ _ => bind_addValue _ _ _, fun _ _ => bind_scaleValue _ _ _⟩
 
-theorem Transport.realBind (k : ℝ → Option (D ℝ)) : Transport (fun d => GraphFibre.realBindValue d (some k)) :=
+theorem Transport.realBind (k : α → Option (D ℝ)) : Transport (fun d => GraphFibre.realBindValue d (some k)) :=
   ⟨rfl, rfl, fun _ _ => GraphFibre.realBind_addValue _ _ _, fun _ _ => GraphFibre.realBind_scaleValue _ _ _⟩
 
 /- Reversing a sum is not definitional equality of presentations. Inside
@@ -117,7 +118,7 @@ theorem Transport.fixed_swap {push : Option (D α) → Option (D α)} (tr : Tran
   exact and_congr Iff.rfl (forall_congr' fun n =>
     ⟨(stages n).stage (s n), (stages n).symm.stage (s n)⟩)
 
-theorem Transport.comp {g h : Option (D α) → Option (D α)}
+theorem Transport.comp {g : Option (D β) → Option (D γ)} {h : Option (D α) → Option (D β)}
     (hg : Transport g) (hh : Transport h) : Transport (fun v => g (h v)) where
   missing := by rw [hh.missing, hg.missing]
   zero := by rw [hh.zero, hg.zero]

@@ -3260,7 +3260,7 @@ final class Bindings{
 		auto step=nodes[scaled.b];
 		if(step.op!=BoundOp.distributionBind) return false;
 		do{
-			if(nodes[step.a].type!=scaled.type||nodes[step.b].op!=BoundOp.lambda||depends(at(step.b),0)) return false;
+			if(nodes[step.b].op!=BoundOp.lambda||depends(at(step.b),0)) return false;
 			step=nodes[step.a];
 		}while(step.op==BoundOp.distributionBind);
 		return step.op==BoundOp.variable&&step.data==0;
@@ -42185,9 +42185,9 @@ final class Bindings{
 					auto ty=type(at(p.from));
 					auto env="(Binding.Env.cons (a := "~leanType(ty)~") (some Distribution.Presentation.zero) ρ)";
 					string closed(uint id){return " ("~name(id)~".eval ξ "~env~")";}
-					bool realOutput=pool.view(ty).fields[0]==scalarType(Sort.real_);
 					string tr;
 					while(step.op==BoundOp.distributionBind){
+						bool realOutput=pool.view(types[step.type]).fields[0]==scalarType(Sort.real_);
 						auto map="(Distribution.Atomic.Transport."~(realOutput?"realBind":"bind")~
 							" ("~closed(step.b)~".getD (fun _ => none)))";
 						tr=tr.length?"(Distribution.Atomic.Transport.comp "~tr~" "~map~")":map;

@@ -15,6 +15,7 @@ private Case[] cases(){
 		Case("RebuiltVectorReordered","λ(s:ℝ^2).(get(s,1),get(s,0))","λ(s:ℝ^2). (get(s,1),get(s,0))"),
 		Case("RebuiltTuple","λ(s:ℕ×𝔹).(get(s,0),get(s,1))","λ(s:ℕ×𝔹). s"),
 		Case("RebuiltTupleRetry","(μ₀(f:ℕ×ℝ→Distribution(ℝ)).λ(s:ℕ×ℝ).1/3·δ(get(s,1))+2/3·bindD(f(get(s,0),get(s,1)),λ(x:ℝ).δ(2·x-x)))(1,7)","δ(7:ℝ)"),
+		Case("MixedCarrierRetry","μ(d:Distribution(ℝ)).1/3·δ(2:ℝ)+2/3·bindD(bindD(d,λ(x:ℝ).δ(0<x)),λ(p:𝔹).if p then δ(2:ℝ) else δ(-1:ℝ))","δ(2:ℝ)"),
 		Case("VectorCall","λ(f:ℕ^2→ℕ). f((1,2))","λ(f:ℕ^2→ℕ). f(1,2)"),
 		Case("SingletonCall","λ(f:ℕ^1→ℕ). f((1,))","λ(f:ℕ^1→ℕ). f(1,)"),
 		Case("TupleCall","λ(f:ℕ×𝔹→ℝ). f((1,true))","λ(f:ℕ×𝔹→ℝ). f(1,true)"),
