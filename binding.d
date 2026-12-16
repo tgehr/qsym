@@ -43,6 +43,7 @@ private enum BindingRule:ushort{
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
+	affineTest,
 	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
@@ -1121,6 +1122,84 @@ final class Bindings{
 		auto q=nodes[id]; if(q.op!=BoundOp.scalar||arena.sort(arena.at(q.data))!=Sort.natural||!arena.isNumber(arena.at(q.data))) return false;
 		auto v=arena.number(arena.at(q.data)).re; if(v.denominator!=1||!v.small||v.integer<0) return false;
 		value=cast(ulong)v.integer; return true;
+	}
+	// A comparison may contain projections or applications that the scalar
+	// simplifier cannot open. Treat those results as independent partial
+	// values. Collect a signed affine difference, using nonnegativity only
+	// for natural operands. An atom with zero net coefficient still needs a
+	// domain check: cancelling a missing value must never make it defined.
+	private struct AffineTest{ uint[] atoms; bool truth; string lhs; }
+	private bool affineTest(uint id,out AffineTest test,bool writing=false){
+		if(!primitiveOp(id,Op.builtin)) return false;
+		auto n=nodes[id],op=cast(Builtin)arena.view(arena.at(n.data)).value;
+		bool nonzero=op==Builtin.nonzeroZ||op==Builtin.nonzeroN;
+		bool strict=op==Builtin.ltN||op==Builtin.ltZ;
+		if(!nonzero&&!strict&&op!=Builtin.leN&&op!=Builtin.leZ) return false;
+		auto constant=Rational(0);
+		Rational[] coefficients;
+		uint[] atoms;
+		// Bound the expanded proof, including repeated reads of a shared DAG.
+		uint fuel=96;
+		bool literal(uint j,out Rational q){
+			if(nodes[j].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[j].data))) return false;
+			q=arena.number(arena.at(nodes[j].data)).re;
+			return q.small&&q.integral;
+		}
+		bool term(uint j,Rational factor,ref string out_){
+			if(!fuel||factor.words>8) return false;
+			--fuel;
+			Rational q;
+			if(literal(j,q)){
+				constant=constant+factor*q;
+				if(writing) out_~=" (some ("~q.toString~"))";
+				return true;
+			}
+			auto r=nodes[j];
+			if(primitiveOp(j,Op.builtin)){
+				auto f=cast(Builtin)arena.view(arena.at(r.data)).value;
+				bool cast_=f==Builtin.castNZ,mul=f==Builtin.mulN||f==Builtin.mulZ;
+				bool left=mul&&literal(r.a,q);
+				if(cast_||f==Builtin.addN||f==Builtin.addZ||mul&&(left||literal(r.b,q))){
+					if(writing) out_~=" (Functions."~builtinInfo(f).code~".apply";
+					if(!term(r.a,mul?(left?Rational(0):factor*q):factor,out_)) return false;
+					if(!cast_&&!term(r.b,mul?(left?factor*q:Rational(0)):factor,out_)) return false;
+					if(writing) out_~=")";
+					return true;
+				}
+			}
+			size_t k;
+			while(k<atoms.length&&atoms[k]!=j) ++k;
+			if(k==atoms.length){
+				if(k==12) return false;
+				atoms~=j; coefficients~=Rational(0);
+			}
+			coefficients[k]=coefficients[k]+factor;
+			if(writing) out_~=" x"~to!string(k);
+			return true;
+		}
+		string lhs;
+		if(writing) lhs="Functions."~builtinInfo(op).code~".apply";
+		if(!term(n.a,Rational(1),lhs)||!nonzero&&!term(n.b,Rational(-1),lhs)||!atoms.length) return false;
+		bool up=true,down=true;
+		foreach(k,x;atoms){
+			auto c=coefficients[k];
+			if(c.zero) continue;
+			if(type(at(x))!=scalarType(Sort.natural)) return false;
+			if(c<Rational(0)) up=false; else down=false;
+		}
+		bool yes;
+		if(nonzero){
+			if(up&&down) yes=!constant.zero;
+			else if(up&&constant>Rational(0)||down&&constant<Rational(0)) yes=true;
+			else return false;
+		}else{
+			// Over integers x < y iff x - y + 1 ≤ 0.
+			if(strict) constant=constant+Rational(1);
+			if(down&&constant<=Rational(0)) yes=true;
+			else if(!up||constant<=Rational(0)) return false;
+		}
+		test=AffineTest(atoms,yes,lhs);
+		return true;
 	}
 	// A step to the normal form of a natural offset by literals, as the
 	// argument of a call: a subtraction or an addition of zero is none,
@@ -30378,6 +30457,15 @@ final class Bindings{
 				nodes[current.b].op==BoundOp.bottom&&conditionalStrict(current,true)){
 				next=bottom(ctx,types[current.type]); rule=BindingRule.shortCircuit;
 			}
+			if(domains&&next==BoundTerm.init&&current.op==BoundOp.primitive&&
+				(nodes[current.a].op!=BoundOp.scalar||current.b!=uint.max&&nodes[current.b].op!=BoundOp.scalar)){
+				AffineTest test;
+				if(affineTest(cast(uint)result.output,test)){
+					next=scalar(ctx,arena.boolean(test.truth));
+					foreach_reverse(x;test.atoms) next=sequence(at(x),next);
+					rule=BindingRule.affineTest;
+				}
+			}
 			// Products and projections are strict, including constructors whose
 			// other field may itself be undefined.
 			if(domains&&next==BoundTerm.init&&(current.op==BoundOp.pair||current.op==BoundOp.vectorCons||
@@ -42021,6 +42109,25 @@ final class Bindings{
 					auto f="(fun (u : Option ℝ) => "~name(d.maskBody)~".eval ξ (Binding.Env.cons (a := .scalar .real) u ρ))";
 					proof=".ofEq (fun ξ ρ => Value.mask_nonzero_context "~f~" ("~z~".eval ξ) (Numeric.calculate_real_zero ξ "~z~" rfl) "~zero~
 						" (QSym.BindingScalar"~to!string(p.extra+1)~".DomainCertificate.domain_correct ξ) ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.affineTest:{
+					AffineTest test;
+					enforce(affineTest(p.from,test,true),"missing affine comparison");
+					// Lean independently verifies the open comparison. Each missing
+					// operand short-circuits both sides, including cancelled terms.
+					auto symbol="affineTest"~to!string(i);
+					string binders,checks,cases,args;
+					foreach(k,x;test.atoms){
+						auto v="x"~to!string(k);
+						binders~=" ("~v~" : Option "~(type(at(x))==scalarType(Sort.natural)?"ℕ":"ℤ")~")";
+						checks~=v~".bind fun _ => ";
+						cases~="  cases "~v~"\n  · simp only [Function1.apply, Function2.apply, Option.bind_none, Option.some_bind, Option.none_bind]\n";
+						args~=" ("~name(x)~".evalDirect ξ ρ)";
+					}
+					stepPrefix~="private theorem "~symbol~binders~" :\n    "~test.lhs~" =\n    "~checks~"some "~(test.truth?"true":"false")~" := by\n"~cases~
+						"  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ, Functions.mulZ, Functions.addN, Functions.mulN,\n"~
+						"    Functions.leN, Functions.leZ, Functions.ltN, Functions.ltZ, Functions.nonzeroN, Functions.nonzeroZ]\n  all_goals omega\n";
+					proof=".ofDirect (fun ξ ρ => "~symbol~args~")"; break;
 				}
 				case BindingRule.naturalOffset:{
 					// A natural offset by literals, a step to its normal form.
