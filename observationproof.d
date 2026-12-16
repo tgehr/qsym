@@ -21,11 +21,59 @@ struct SourceEmbedding {
     string translationProof = "rfl";
 }
 
+/// For a residual query prove equality of partial values. This is stronger
+/// than comparing printed text, but does not assume the result is defined.
+struct ProjectedObservation {
+    import qsym.formatquery : Query;
+    FunctionResult query;
+    Query kind;
+    uint axis;
+
+    string specification(FunctionResult result, string run, bool checked, bool raw) const {
+        import qsym.collected : outcomeType;
+        import qsym.ir : Sort;
+        auto b = result.bindings;
+        auto ty = outcomeType(result,checked);
+        auto bind = ty == b.scalarType(Sort.real_) ?
+            "Distribution.GraphFibre.realBindValue" : "Distribution.bindValue";
+        auto expr = "let d := " ~ run ~ "\n     ";
+        if (kind == Query.error) {
+            expr ~= "let v := " ~ (checked
+                ? "Distribution.massValue (Distribution.weightValue (some fun y =>\n       Value.mask (Value.not (Value.nonzero (Distribution.massValue (some y)))) (some ((1 : ℤ) : ℝ))) d)"
+                : "some ((0 : ℤ) : ℝ)") ~ "\n     ";
+        } else {
+            expr ~= "let success := " ~ (checked ? bind ~ " d (some some)" : "d") ~ "\n     ";
+            if (kind == Query.measure) expr ~= "let v := success\n     ";
+            else {
+                Sort sort;
+                enforce(b.typePool.scalarSort(ty,sort) && sort != Sort.complex,
+                        "a projection certificate needs a scalar score");
+                string score = "some x";
+                if (sort == Sort.boolean) score = "Value.mask (some x) (some ((1 : ℤ) : ℝ))";
+                if (sort == Sort.natural) score = "Functions.castNZ.apply (" ~ score ~ ")";
+                if (sort == Sort.natural || sort == Sort.integer)
+                    score = "Functions.castZQ.apply (" ~ score ~ ")";
+                if (sort != Sort.boolean && sort != Sort.real_)
+                    score = "Functions.castQR.apply (" ~ score ~ ")";
+                if (kind == Query.cdf) score = "Value.mask (Value.le (" ~ score ~ ") (some (ξ.real " ~
+                    text(axis) ~ "))) (some ((1 : ℤ) : ℝ))";
+                expr ~= "let v := Distribution.massValue (Distribution.weightValue\n" ~
+                        "       (some fun x => " ~ score ~ ") success)\n     ";
+            }
+        }
+        if (raw) return expr ~ "v";
+        if (kind == Query.mean) return expr ~ "Value.mul v (Value.inv (Distribution.massValue success))";
+        return expr ~ "let z := Distribution.massValue d\n     Binding.conditionalValue (Value.nonzero z)\n       " ~
+            (kind == Query.measure ? "(Distribution.scaleValue (Value.inv z) v) Distribution.zeroValue" :
+            "(Value.mul v (Value.inv z)) " ~ (kind == Query.error ? "(some ((1 : ℤ) : ℝ))" : "(some ((0 : ℤ) : ℝ))"));
+    }
+}
+
 /// Export the binding reduction and terminal observation in one auditable
 /// file. Without a frontend the source is the original typed qsym syntax.
 string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionResult result,
                               Report report, bool expectation, SourceEmbedding input = SourceEmbedding.init,
-                              bool checked = false, bool unnormalized = false, bool failureQuery = false) {
+                              bool checked = false, bool unnormalized = false, bool failureQuery = false, ProjectedObservation* directQuery = null) {
     enforce(!expectation || report.meanTactic.length || (report.readings !is null || report.relation == "CheckedChoice") && report.law.mean.length,"no certified conditional mean available");
     auto certificate=syntax.exportCertificate(arena,result);
     auto endpoint=readableLean(arena,result);
@@ -115,6 +163,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     auto constant = report.constant;
     auto nestedPoint = constant !is null && report.relation.startsWith("View");
+    if (directQuery !is null) code ~= endpointFor("Displayed",directQuery.query.reduction.output);
     if (constant !is null) {
         code ~= endpointFor("InputLaw",constant.source) ~ endpointFor("Atom",result.bindings.at(law.coordinates[0].value));
         if (constant.scale != BoundTerm.init) code ~= endpointFor("UnitScale",constant.scale);
@@ -157,7 +206,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
+        if (name == "Projection" || name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     string linear, densityMass, checkedMean;
@@ -283,6 +332,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         enforce(unnormalized && !checked && !expectation && !failureQuery, "expected a raw measure query");
         reweighted = replay("Reweight",*report.restriction);
     }
+    auto directProof = directQuery is null ? "" : replay("Projection",directQuery.query.reduction);
     auto eval="(answer γ).evalDirect ξ ρ";
     code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "set_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
           "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n" ~ endpoint.witness ~ "\n" ~
@@ -291,6 +341,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
           "#qsym_check_axioms sourceSound\n";
+    if (directQuery !is null) {
+        import qsym.formatquery : Query;
+        auto name = directQuery.kind == Query.mean ? "expected" :
+            directQuery.kind == Query.error ? "reportedError" : "reported";
+        code ~= "\ntheorem " ~ name ~ args ~ " :\n    (" ~
+            directQuery.specification(result,input.run,checked,unnormalized) ~
+            ") = (Displayed.answer γ).evalDirect ξ ρ := by\n" ~
+            "  rw [translation γ ξ ρ]\n  exact " ~ directProof ~ "\n#qsym_check_axioms " ~ name ~ "\n";
+    }
     if (checkedLaw !is null) {
         auto relation = unnormalized ? "TotalEq" : "Normalized";
         code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~ input.run ~
