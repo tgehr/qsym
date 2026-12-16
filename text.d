@@ -131,8 +131,8 @@ struct Syntax{
 			return rational(numerator/a.number(den).re);
 		}
 		void pair(uint x,uint y,out Piece l,out Piece r){ l=memo[x]; r=memo[y]; }
-		Piece sum(Piece l,uint y){
-			auto r=memo[y];
+		Piece sum(Piece l,uint y,bool negate=false){
+			auto r=memo[y]; r.negative^=negate;
 			auto tail=render(r,r.negative||conversion(a.view(a.at(y)))?61:60,true);
 			auto sign=r.negative?"-":tail.length&&tail[0]=='-'?"":"+";
 			return Piece(render(l,60)~sign~tail,60);
@@ -340,24 +340,36 @@ struct Syntax{
 		// when it is parsed again. Keep leading literals in place and move interior constants
 		// past the other summands without reordering them.
 		Piece promotedSum(Term t){
-			uint[] pending=[t.id],terms,literals;
+			struct Addend{ uint id; bool negate; }
+			Addend[] pending=[Addend(t.id)],terms,literals;
 			bool symbolicSeen,moved;
 			while(pending.length){
 				if(pending.length+terms.length+literals.length>4096) return memo[t.id];
-				auto id=pending[$-1]; --pending.length;
-				auto v=a.view(a.at(id));
-				if(exactSum(v)){ pending~=[v.b,v.a]; continue; }
-				if(a.isNumber(uncast(id))&&symbolicSeen) literals~=id;
+				auto entry=pending[$-1]; --pending.length;
+				auto id=entry.id,v=a.view(a.at(id));
+				if(exactSum(v)){
+					pending~=[Addend(v.b,entry.negate),Addend(v.a,entry.negate)]; continue;
+				}
+				// A promoted difference may reparse as the negation of a
+				// single lower-sort sum. Spell both as signed summands.
+				if(exactProduct(v)){
+					auto left=uncast(v.a),right=uncast(v.b);
+					if(!a.isNumber(left)){ auto other=left; left=right; right=other; }
+					if(a.isNumber(left)&&(-a.number(left)).one&&exactSum(a.view(right))){
+						pending~=Addend(right.id,!entry.negate); moved=true; continue;
+					}
+				}
+				if(a.isNumber(uncast(id))&&symbolicSeen) literals~=entry;
 				else{
 					symbolicSeen|=symbolic[id];
 					moved|=literals.length!=0;
-					terms~=id;
+					terms~=entry;
 				}
 			}
 			if(!moved) return memo[t.id];
-			auto result=memo[terms[0]];
-			foreach(id;terms[1..$]) result=sum(result,id);
-			foreach(id;literals) result=sum(result,id);
+			auto result=memo[terms[0].id]; result.negative^=terms[0].negate;
+			foreach(entry;terms[1..$]) result=sum(result,entry.id,entry.negate);
+			foreach(entry;literals) result=sum(result,entry.id,entry.negate);
 			return result;
 		}
 
