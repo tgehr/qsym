@@ -1380,6 +1380,19 @@ final class Bindings{
 		}
 		return true;
 	}
+	// An exact power before promotion. The same two points, 0 and 1,
+	// interpolate an affine function of x^k for every positive k.
+	private uint powerWeight(uint id){
+		if(nodes[id].op!=BoundOp.lambda) return 0;
+		id=nodes[id].a;
+		while(strictStep(id)==StrictStep.embedding) id=nodes[id].a;
+		auto n=nodes[id];
+		if(n.op!=BoundOp.primitive||n.b!=uint.max||nodes[n.a].op!=BoundOp.variable||nodes[n.a].data!=0) return 0;
+		auto op=arena.view(arena.at(n.data));
+		// The existing joint solver for the first two moments also
+		// handles offsets, so leave those degrees to it.
+		return op.op==Op.pow&&op.value>2?cast(uint)op.value:0;
+	}
 	// The square of the variable of a weight, as a real.
 	private bool squareWeight(uint body){
 		Rational square,linear,constant;
@@ -26640,8 +26653,14 @@ final class Bindings{
 				bool picks=pickRecursion(fn.id);
 				if(!picks&&!drawShaped(node(fn).a,1)) return miss;
 				auto element=dv.fields[0],outer=context(recursion),reals=scalarType(Sort.real_);
-				// The weight of a point: the point itself, as a real.
-				BoundTerm weightIn(Scope c){ auto cw=push(c,element),v=variable(cw,0); return lambda(sort==Sort.real_?v:realIndex(v)); }
+				// Check that mass is constant and the requested moment is
+				// affine in the score of the sampled point.
+				auto exponent=second?0:powerWeight(weighted.a);
+				BoundTerm weightIn(Scope c){
+					auto cw=push(c,element),v=variable(cw,0);
+					if(exponent) v=primitive(arena.pow(arena.number(Number(0),sort),exponent),[v]);
+					return lambda(sort==Sort.real_?v:realIndex(v));
+				}
 				// The weight of the second moment: the square of the point, as a real.
 				BoundTerm squareIn(Scope c){
 					auto cw=push(c,element),v=sort==Sort.real_?variable(cw,0):realIndex(variable(cw,0)),z_=arena.real_(0);
@@ -41741,6 +41760,19 @@ final class Bindings{
 						case Sort.integer:p0="(0 : ℤ)"; p1="(1 : ℤ)"; hw="Recursion.weight_integer"; hp0="Recursion.weight_integer_zero"; hp1="Recursion.weight_integer_one"; break;
 						case Sort.real_:p0="((0 : ℤ) : ℝ)"; p1="((1 : ℤ) : ℝ)"; hw="(fun x => ⟨x, rfl⟩)"; hp0="(congrArg some Int.cast_zero)"; hp1="(congrArg some Int.cast_one)"; break;
 						default:enforce(false,"missing point of a draw");
+					}
+					if(auto k=powerWeight(weighted.a)){
+						auto exponent=to!string(k);
+						if(sort==Sort.real_){
+							hw="(fun (x : ℝ) => ⟨x ^ "~exponent~", rfl⟩)";
+							string endpoint(string x,string a){
+								return "(by change some ("~x~" ^ "~exponent~") = some ("~a~" : ℝ); norm_num)";
+							}
+							hp0=endpoint(p0,"0"); hp1=endpoint(p1,"1");
+						}else{
+							auto carrier=sort==Sort.natural?"ℕ":"ℤ";
+							hw="(fun (x : "~carrier~") => "~hw~" (x ^ "~exponent~"))";
+						}
 					}
 					// The value of a test at its chain of functions: P, x, the points of
 					// the kernels around, and the points read.

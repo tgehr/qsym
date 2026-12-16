@@ -4356,6 +4356,11 @@ private Case[] cases(){
 	Case("RandomRecursionMassAt","massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/3,δ(v)),scaleD(1/3,δ(v+1)))))(4))","ℝ","16/81"),
 	// Moments with a symbolic probability: the kernels compare as strict
 	// polynomials in the opened parameter, read through the scalars p and 1-p.
+	// Doubling or resetting to zero scales moment k by 2^(k-1) per step.
+	Case("RandomMomentCubeNatural","λ(n:ℕ). massD(weightD(λ(x:ℕ). (x^3:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(i:ℕ). if i=0 then δ(1:ℕ) else addD(scaleD(1/2,δ(0:ℕ)),scaleD(1/2,bindD(f(i sub 1),λ(x:ℕ).δ(2*x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (4^n:ℝ)"),
+	Case("RandomMomentCubeInteger","λ(n:ℕ). massD(weightD(λ(x:ℤ). (x^3:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(i:ℕ). if i=0 then δ(1:ℤ) else addD(scaleD(1/2,δ(0:ℤ)),scaleD(1/2,bindD(f(i sub 1),λ(x:ℤ).δ(2*x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (4^n:ℝ)"),
+	Case("RandomMomentCubeReal","λ(n:ℕ). massD(weightD(λ(x:ℝ). (x^3:ℝ),(μ(f:ℕ→Distribution(ℝ)).λ(i:ℕ). if i=0 then δ(1:ℝ) else addD(scaleD(1/2,δ(0:ℝ)),scaleD(1/2,bindD(f(i sub 1),λ(x:ℝ).δ(2*x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (4^n:ℝ)"),
+	Case("RandomMomentFifth","λ(n:ℕ). massD(weightD(λ(x:ℕ). (x^5:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(i:ℕ). if i=0 then δ(1:ℕ) else addD(scaleD(1/2,δ(0:ℕ)),scaleD(1/2,bindD(f(i sub 1),λ(x:ℕ).δ(2*x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (16^n:ℝ)"),
 	Case("RandomMomentParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). p·n"),
 	Case("RandomMomentParameterSwap","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v)),scaleD(1-p,δ(v+1)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (-p+1)·n"),
 	Case("RandomMomentParameterStride","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+2)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). 2·p·n"),
