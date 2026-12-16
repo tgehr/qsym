@@ -85,6 +85,14 @@ with tempfile.TemporaryDirectory() as directory:
     observe("--lean", proof, "--lean", proof, law, error="duplicate")
     assert proof.read_text(encoding="utf-8") == code
 
+    # All surviving rows return the same point. Conditioning can
+    # cancel a transcendental mass, but the raw law must retain it.
+    lifetime = "weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD())"
+    nested = (f"bindD({lifetime},λ(x:ℝ).bindD({lifetime},λ(y:ℝ)."
+              "if 1<x then if 2<y then δ(7/2:ℝ) else zeroD(ℝ) else zeroD(ℝ)))")
+    assert observe("--lean", proof, nested) == "δ(7/2)[x]"
+    assert observe("--nonormalize", "--lean", proof, nested) == "(exp(-3))·δ(7/2)[x]"
+    assert observe("--lean", proof, "δ(log(2:ℝ))") == "δ(log(2))[x]"
     # An exceptional value on a null row can be ignored for total
     # observations. A whole interval or an undefined row cannot.
     almost = f"bindD({unit},λ(x:ℝ).if x=0 then δ(x) else δ((-1:ℝ)))"

@@ -154,6 +154,8 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         if (!errorOnly) {
             auto constant = constantValue(a,*syntax,result,normalize);
             if (constant.available) return constant;
+            auto rows = supportedRows(a,result,normalize);
+            if (rows.available) return rows;
             if (normalize) {
                 auto supported = pointSupport(a,result);
                 if (supported.available) return supported;
@@ -525,6 +527,81 @@ private Report pointSupport(Arena a, FunctionResult result) {
         return report;
     }
     return Report.init;
+}
+
+/// A common return point after any number of draws and rejections.
+/// Only the final mass needs to be finite. In particular a row need
+/// not be normalized, and its guard can depend on every earlier draw.
+private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
+    import qsym.ir : Sort, Number, Rational;
+    import qsym.collected : outcomeType;
+    import qsym.factorreport : positive;
+    import qsym.text : Syntax;
+    auto b = result.bindings, law = result.reduction.output;
+    if (outcomeType(result,false) != b.scalarType(Sort.real_) ||
+        b.node(law).op != BoundOp.distributionBind || hasNegativeScale(a,result)) return Report.init;
+    uint budget = 256;
+    Rational value;
+    bool found;
+    string witness(uint id) {
+        if (!budget) return null;
+        --budget;
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.distributionDirac:
+                auto scalar = b.node(b.at(n.a));
+                Number x;
+                if (scalar.op != BoundOp.scalar || !b.literalNumber(a.at(scalar.data),x) ||
+                    x.re.words > 64 || found && value != x.re) return null;
+                found = true;
+                value = x.re;
+                return "(.point (by qsym_collect_casts; norm_num))";
+            case BoundOp.distributionZero: return ".reject";
+            case BoundOp.conditional:
+            case BoundOp.distributionAdd:
+                auto branch = n.op == BoundOp.conditional;
+                auto left = witness(branch ? n.b : n.a), right = witness(branch ? n.c : n.b);
+                return left.length && right.length ?
+                    (branch ? "(.branch _ " : "(.add ") ~ left ~ " " ~ right ~ ")" : null;
+            case BoundOp.distributionScale:
+                auto row = witness(n.b);
+                return row.length ? "(.scale _ " ~ row ~ ")" : null;
+            case BoundOp.distributionBind:
+                auto f = b.node(b.at(n.b));
+                if (f.op != BoundOp.lambda) return null;
+                auto body = witness(f.a);
+                return body.length ? "(.realRows _ _ (fun _ => " ~ body ~ "))" : null;
+            default: return null;
+        }
+    }
+    auto support = witness(law.id);
+    if (!found || !support.length) return Report.init;
+    auto mass = b.normalize(b.distribution(b.empty(),BoundOp.distributionMass,[law]),4096,true);
+    if (mass.exhausted) return Report.init;
+    auto w = b.node(mass.output);
+    if (w.op != BoundOp.scalar) return Report.init;
+    uint size = 256;
+    auto literal = positive(a,b,w.data,size);
+    if (!literal.length) return Report.init;
+    auto point = value.toString;
+    Syntax syntax;
+    auto coeff = syntax.format(a,a.at(w.data));
+    auto factor = normalize || coeff == "1" ? "" : "(" ~ coeff ~ ")·";
+    auto atom = "δ(" ~ point ~ ")";
+    auto shown = "δᵐ (" ~ point ~ ")";
+    auto display = Collected(factor ~ atom,"ℝ",
+        "some (" ~ (normalize ? "" : "(" ~ literal ~ ") •ᵐ ") ~ shown ~ ")",
+        literal,null,null,"0",literal);
+    display.values = ["(" ~ point ~ ")"];
+    display.factors = [factor];
+    display.atoms = [display.display];
+    auto tactic = "refine Distribution.TestsAt." ~ (normalize ? "normalized " : "raw ") ~
+        "(" ~ point ~ ") (" ~ literal ~ ")" ~ (normalize ? " (by positivity)" : "") ~ " ?_ ?_\n" ~
+        "  · refine Eq.trans probeProof ?_\n    norm_num [Functions.expR, Functions.sqrtR, Value.add, Value.mul]\n" ~
+        "  · exact " ~ support;
+    auto report = Report(display,normalize ? "Normalized" : "TotalEq",tactic);
+    report.probe = new ObservationProbe(mass);
+    return report;
 }
 
 /// For a kernel returning only its input, the retained weight is the

@@ -85,4 +85,71 @@ theorem filter (w : ℝ → Option ℝ) (k : ℝ → Option (D ℝ)) (h : ∀ t,
       cases massValue (some a) <;> simp [Value.mul, mul_assoc]
 
 end SupportedAt
+
+/-- Only the test value at x can affect the result. This property
+    composes even when a row has no finite mass of its own. -/
+def TestsAt (x : α) (d : Option (D α)) : Prop :=
+  ∀ f g : α → ℝ, f x = g x →
+    (d.bind fun a => integrate a (fun y => some (f y))) =
+    (d.bind fun a => integrate a (fun y => some (g y)))
+
+namespace TestsAt
+variable {x : α} {a b : Option (D α)}
+
+theorem point {y : Option α} (e : y = some x) : TestsAt x (diracValue y) := by
+  subst y
+  exact fun f g h => congrArg some h
+
+theorem reject : TestsAt x zeroValue := fun _ _ _ => rfl
+
+theorem branch (p : Option Bool) (ha : TestsAt x a) (hb : TestsAt x b) :
+    TestsAt x (Binding.conditionalValue p a b) := by
+  cases p with
+  | none => exact fun _ _ _ => rfl
+  | some p => cases p; exact hb; exact ha
+
+theorem scale (r : Option ℝ) (ha : TestsAt x a) : TestsAt x (scaleValue r a) := by
+  intro f g e
+  rw [integrate_scaleValue, integrate_scaleValue, ha f g e]
+
+theorem add (ha : TestsAt x a) (hb : TestsAt x b) : TestsAt x (addValue a b) := by
+  intro f g e
+  rw [integrate_addValue, integrate_addValue, ha f g e, hb f g e]
+
+theorem bindRows (d : Option (D β)) (k : β → Option (D α)) (h : ∀ t, TestsAt x (k t)) :
+    TestsAt x (bindValue d (some k)) := by
+  intro f g e
+  cases d with
+  | none => rfl
+  | some d =>
+    change (bind d k).bind _ = (bind d k).bind _
+    rw [integrate_bind, integrate_bind]
+    exact congrArg (integrate d) (funext fun t => h t f g e)
+
+theorem realRows {x : ℝ} (d : Option (D β)) (k : β → Option (D ℝ)) (h : ∀ t, TestsAt x (k t)) :
+    TestsAt x (GraphFibre.realBindValue d (some k)) := by
+  intro f g e
+  rw [GraphFibre.realBind_total, GraphFibre.realBind_total]
+  exact bindRows d k h f g e
+
+theorem raw (x : α) (z : ℝ) (hm : massValue a = some z) (h : TestsAt x a) :
+    TotalEq a (some (.scale z (.dirac x))) := by
+  intro f
+  refine (h f (fun _ => f x) rfl).trans ?_
+  cases a with
+  | none => contradiction
+  | some d =>
+    change integrate d (fun _ => some 1) = some z at hm
+    change integrate d (fun _ => some (f x)) = some (z * f x)
+    rw [integrate_constant_defined d (f x) ⟨z,hm⟩, hm]
+    simp [Value.mul, mul_comm]
+
+theorem normalized (x : α) (z : ℝ) (hz : 0 < z) (hm : massValue a = some z) (h : TestsAt x a) :
+    Normalized a (some (.dirac x)) := by
+  refine ⟨z, hz, hm, fun f => ?_⟩
+  rw [integrate_scaleValue, raw x z hm h f]
+  change some (z⁻¹ * (z * f x)) = some (f x)
+  rw [← mul_assoc, inv_mul_cancel₀ hz.ne', one_mul]
+
+end TestsAt
 end QSym.Distribution

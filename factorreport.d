@@ -19,7 +19,7 @@ struct FactorReport {
 /// Read a strictly positive closed real as a Lean term. An inverse or root
 /// must have an independently justified domain. The exported proof replays
 /// these checks on the original expression, before any cancellation.
-private string positive(Arena a, Bindings b, uint id, ref uint budget) {
+package string positive(Arena a, Bindings b, uint id, ref uint budget) {
     if (!budget) return null;
     --budget;
     auto t = a.at(id), n = a.view(t);
