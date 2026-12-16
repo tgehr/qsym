@@ -613,7 +613,7 @@ struct FunctionSyntax{
 		}
 		auto b=new Bindings(a,pool,integration); result.bindings=b; result.original=parseBound(a,b,raw);
 		auto query=domainQuery?((pool.view(b.type(result.original)).kind==TypeKind.function_||pool.view(b.type(result.original)).kind==TypeKind.pi)?b.domain(result.original):b.defined(result.original)):result.original;
-		result.reduction=b.normalize(query,b.inputBudget(),true);
+		result.reduction=b.normalizeInput(query);
 		if(b.telescope) return result;
 		Term lowered;
 		try{ lowered=b.lower(result.reduction.output); }catch(Exception){}

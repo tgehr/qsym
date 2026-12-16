@@ -16801,7 +16801,13 @@ final class Bindings{
 		return n.op==BoundOp.vectorNil?source:uint.max;
 	}
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
-		if(!onLargeStack) return withLargeStack(()=>normalize(term,budget,domains));
+		return normalizeImpl(term,budget,domains,0);
+	}
+	package BindingResult normalizeInput(BoundTerm term){
+		return normalizeImpl(term,inputBudget(),true,32768);
+	}
+	private BindingResult normalizeImpl(BoundTerm term,uint budget,bool domains,uint descentBudget){
+		if(!onLargeStack) return withLargeStack(()=>normalizeImpl(term,budget,domains,descentBudget));
 		if(telescope_) return normalizeDependent(term,budget);
 		++normalizeNesting; scope(exit) --normalizeNesting;
 		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; AbsorptionProof[] absorptions; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs; uint[][] massReadings;
@@ -27520,6 +27526,27 @@ final class Bindings{
 			}
 			proof=congruence==uint.max?emit(BindingRule.refl,t.id,t.id):congruence; return current;
 		}
+		// A descending path of concrete integer tuples may use the same
+		// work allowance as finite choices. Compare exact magnitudes of
+		// successive arguments to the same closed recursion. This affects
+		// scheduling only, each call still requires its fixedApp proof.
+		struct TupleCall { uint fn=uint.max; BigInt magnitude; bool descends; }
+		TupleCall tupleCall;
+		uint stackDepth;
+		bool measureTuple(uint id,out BigInt size){
+			auto n=nodes[id];
+			if(n.op!=BoundOp.pair&&n.op!=BoundOp.vectorCons) return false;
+			do{
+				auto q=nodes[n.a]; Number v;
+				if(q.op!=BoundOp.scalar) return false;
+				auto x=arena.at(q.data),sort=arena.sort(x);
+				if(sort!=Sort.integer&&sort!=Sort.natural||!literalNumber(x,v)) return false;
+				auto k=v.re.numerator;
+				size+=k<0?-k:k;
+				n=nodes[n.b];
+			}while(n.op==BoundOp.pair||n.op==BoundOp.vectorCons);
+			return n.op==BoundOp.unit||n.op==BoundOp.vectorNil;
+		}
 		uint consumingFunctions;
 		struct RewriteFrame { uint original,rebuilt,congruence,step; }
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
@@ -30593,14 +30620,23 @@ final class Bindings{
 					}
 				}
 				if(next==BoundTerm.init){
-					if(steps<budget&&depth<128&&fixedSteps<64){
+					TupleCall call;
+					if(current.context==0&&measureTuple(current.b,call.magnitude)&&!freshScalarIndex(current.a)){
+						call.fn=current.a;
+						call.descends=call.fn==tupleCall.fn&&call.magnitude<tupleCall.magnitude;
+					}
+					if(steps<budget&&(call.descends||depth<128&&fixedSteps<64)){
 						// Substitute self and the argument before visiting the body.
 						// Normalizing the intermediate lambda can unfold a recursive
 						// call even when its enclosing branch will never be taken.
 						auto f=at(current.a); BoundTerm[] env=[f];
 						foreach(i;0..contexts[ctx.index].length) env~=variable(ctx,i);
 						auto fn=substitute(at(node(f).a),ctx,env);
-						++fixedSteps; next=beta(at(node(fn).a),at(current.b)); rule=BindingRule.fixedApp;
+						tupleCall=call;
+						if(call.descends){
+							if(descentBudget>budget) budget=descentBudget;
+						}else ++fixedSteps;
+						next=beta(at(node(fn).a),at(current.b)); rule=BindingRule.fixedApp;
 					}else exhausted=true;
 				}
 			}else if(current.op==BoundOp.sequence){
@@ -31608,9 +31644,16 @@ final class Bindings{
 		// first traversal. Rebuild exactly the same transitivity proofs and
 		// memo entries once the last term in this chain has a result.
 		Result normalizeChain(BoundTerm t,uint depth){
+			auto parent=tupleCall;
+			++stackDepth;
+			scope(exit){ --stackDepth; tupleCall=parent; }
 			RewriteFrame[] chain;
 			auto result=visitOnce(t,depth,chain);
-			while(result.proof==uint.max) result=visitOnce(at(result.output),++depth,chain);
+			while(result.proof==uint.max){
+				// The iteration itself does not occupy another stack frame.
+				depth=tupleCall.descends?stackDepth-1:depth+1;
+				result=visitOnce(at(result.output),depth,chain);
+			}
 			foreach_reverse(frame;chain){
 				auto rest=emit(BindingRule.trans,frame.rebuilt,result.output,frame.step,result.proof);
 				result.proof=emit(BindingRule.trans,frame.original,result.output,frame.congruence,rest);

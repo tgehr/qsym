@@ -179,6 +179,9 @@ private Case[] cases(){
 		// A tail recursion on a counter and an accumulator is the base row at
 		// the accumulator that the recursion on one index reaches from the
 		// start in as many steps as the counter.
+		// Neither a natural countdown nor an affine scalar recurrence.
+		// The absolute size of the integer tuple decreases on each call.
+		Case("IntegerPath","(μ(f:ℤ×ℤ→ℤ).λ(p:ℤ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0)+1,get(p,1)))+1)((-65,3))","68"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -625,6 +628,10 @@ private void run(string directory=""){
 		auto again=s.run(a,output); enforce(s.format(a,again)==output||!c.stable,c.name~" round trip");
 		if(!r.scalarOnly) enforce(r.bindings.normalize(r.reduction.output,4096,true).output==r.reduction.output,c.name~" not normalized");
 		auto proof=s.exportCertificate(a,r);
+		if(c.name=="IntegerPath"){
+			auto limited=r.bindings.normalize(r.reduction.input,64,true);
+			enforce(limited.exhausted&&limited.steps<=64,"tuple descent exceeded an explicit budget");
+		}
 		if(c.name.indexOf("Shifted")==0&&c.name!="ShiftedBelowBase"&&c.name!="ShiftedDomain") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
 		if(c.name.indexOf("Peeled")==0||c.name.indexOf("ZeroBasePeeled")==0) enforce(proof.indexOf("Recursion.fixed_peel")>=0,c.name~" missing peel proof");
 		if(c.name.indexOf("ZeroBase")==0) enforce(proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing base value proof");
