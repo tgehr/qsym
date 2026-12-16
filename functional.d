@@ -142,7 +142,7 @@ struct FunctionSyntax{
 			name=="∑"||name=="sum"||name=="domain"||name=="defined"||name=="holds"||name=="guard"||name=="seq"||name=="Set"||name=="sub"||name=="dot"||name=="get"||name=="Π"||name=="Pi";
 	}
 	private bool distributionName(string name){
-		foreach(n;["Distribution","Dist","Λ","distribution","∫","integral","λ","δ","dirac","lebesgueD","positiveLebesgueD","λ₊","zeroD","addD","scaleD","weightD","bindD","integralD","sumD","massD","densityAtD","graphFibreD","maskedGraphD","pushforwardOnD","radiusImageD","inverseCoverD","inversePartD"])
+		foreach(n;["Distribution","Dist","Λ","distribution","∫","integral","λ","δ","dirac","lebesgueD","positiveLebesgueD","λ₊","zeroD","addD","scaleD","weightD","bindD","integralD","sumD","rangeD","massD","densityAtD","graphFibreD","maskedGraphD","pushforwardOnD","radiusImageD","inverseCoverD","inversePartD"])
 			if(name==n) return true;
 		return false;
 	}
@@ -312,6 +312,7 @@ struct FunctionSyntax{
 					case "weightD":op=BoundOp.distributionWeight; break;
 					case "bindD":op=BoundOp.distributionBind; break;
 					case "integralD":op=BoundOp.distributionIntegral; break;
+					case "rangeD":op=BoundOp.distributionRange; break;
 					case "sumD":op=BoundOp.distributionSum; break;
 					case "massD":op=BoundOp.distributionMass; break;
 					case "inversePartD":op=BoundOp.distributionInversePart; break;
@@ -337,6 +338,7 @@ struct FunctionSyntax{
 					if(p.name=="graphFibreD") want=i==0?pool.function_(scalarType(Sort.real_),scalarType(Sort.real_)):scalarType(Sort.real_);
 					if(p.name=="dirac"&&expected!=TypeId.init&&pool.view(expected).kind==TypeKind.distribution) want=pool.view(expected).fields[0];
 					if(expected!=TypeId.init&&pool.view(expected).kind==TypeKind.distribution&&(op==BoundOp.distributionAdd||op==BoundOp.distributionScale&&i==1)) want=expected;
+					if(p.name=="rangeD"&&i==0) want=scalarType(Sort.natural);
 					if(p.name=="scaleD"&&i==0||p.name=="densityAtD"&&i==1) want=scalarType(Sort.real_);
 					if(p.name=="weightD"&&i==0){
 						enforce(p.args.length==2,"weightD takes two arguments");
@@ -611,7 +613,7 @@ struct FunctionSyntax{
 		}
 		auto b=new Bindings(a,pool,integration); result.bindings=b; result.original=parseBound(a,b,raw);
 		auto query=domainQuery?((pool.view(b.type(result.original)).kind==TypeKind.function_||pool.view(b.type(result.original)).kind==TypeKind.pi)?b.domain(result.original):b.defined(result.original)):result.original;
-		result.reduction=b.normalize(query,4096,true);
+		result.reduction=b.normalize(query,b.inputBudget(),true);
 		if(b.telescope) return result;
 		Term lowered;
 		try{ lowered=b.lower(result.reduction.output); }catch(Exception){}
@@ -806,6 +808,7 @@ struct FunctionSyntax{
 						auto guard=unrestricted?"":"·["~render(b.at(pred.a),inner,depth+level+1)~"]";
 						return grouped("∫d"~x~" λ["~x~"]·"~unaryCall("δ",f)~"["~axis~"]"~guard);
 					}
+					case BoundOp.distributionRange:return "("~value(d.id)~")["~axis~"]";
 					case BoundOp.distributionSum:{
 						auto fn=b.at(q.a),f=b.node(fn);
 						if(f.op!=BoundOp.lambda) return "(sumD("~value(q.a)~"))["~axis~"]";
@@ -935,6 +938,7 @@ struct FunctionSyntax{
 				case BoundOp.conditional:
 					if(pool.view(b.type(t)).kind!=TypeKind.distribution) return "(if "~child(n.a)~" then "~child(n.b)~" else "~child(n.c)~")";
 					goto case BoundOp.distributionZero;
+				case BoundOp.distributionRange:return "rangeD("~child(n.a)~","~child(n.b)~")";
 				case BoundOp.distributionZero,BoundOp.distributionGraphFibre,BoundOp.distributionLebesgue,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionPushforwardOn,BoundOp.distributionBind:{
 					if((n.op==BoundOp.distributionScale||n.op==BoundOp.distributionAdd)&&strictMixture(t.id))
 						return mixture(t.id,0,0);

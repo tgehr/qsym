@@ -88,6 +88,7 @@ import QSym.Domain
 import QSym.Conditionals
 import QSym.Binding
 import QSym.Readable
+import QSym.DistributionRange
 import QSym.Nested
 import QSym.GeometricLaw
 import QSym.GaussianConvolution

@@ -162,7 +162,7 @@ package bool literalAtoms(Arena a, FunctionResult result, bool checked,
     bool[uint] visited;
     bool eligible(uint id) {
         if (id in visited) return true;
-        if (visited.length >= 512) return false;
+        if (visited.length >= 2048) return false;
         visited[id] = true;
         auto n = b.node(b.at(id));
         switch (n.op) {

@@ -229,6 +229,7 @@ private struct Printer {
                 return call(domain() == b.scalarType(Sort.real_) ? "bindRealD" : "bindD");
             case BoundOp.distributionIntegral:
                 return call(domain() == b.scalarType(Sort.real_) ? "integralRealD" : "integralD");
+            case BoundOp.distributionRange: return call("rangeD");
             case BoundOp.distributionSum:
                 auto index = b.typePool.view(b.type(b.at(n.a))).fields[0];
                 return call(index == b.scalarType(Sort.natural) ? "sumNatD" : "sumIntD");

@@ -118,7 +118,7 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	// A small speculative probe can also close a mixture, a countable sum or
 	// a pushforward. Failure leaves the presentation untouched.
 	if(!kernel && (!trace || (op!=BoundOp.distributionAdd && op!=BoundOp.distributionScale &&
-		op!=BoundOp.distributionBind && op!=BoundOp.distributionSum &&
+		op!=BoundOp.distributionBind && op!=BoundOp.distributionSum && op!=BoundOp.distributionRange &&
 		op!=BoundOp.distributionIntegral))) return false;
 	auto element=b.typePool.view(b.type(law)).fields[0];
 	auto testType=b.typePool.function_(element,b.scalarType(Sort.real_));
@@ -132,7 +132,7 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	// A bounded sum can capture its index in a recursive kernel. Its
 	// observation needs the same search as the kernel at each initial
 	// state. Retain the short probe for large nested computations.
-	bool rows=b.node(series).op==BoundOp.distributionSum;
+	bool rows=b.node(series).op==BoundOp.distributionSum||b.node(series).op==BoundOp.distributionRange;
 	bool recursive=rows&&b.containsFixed(series.id);
 	if(recursive&&!affordable(series.id)) rows=false;
 	auto budget=trace&&rows&&!recursive?nestedRowBudget(arena,b,series):
@@ -280,7 +280,7 @@ private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 				if(v.words>maxWords||!read(n.b,depth+1)) return false;
 				break;
 			case BoundOp.distributionRetry,BoundOp.apply:
-			case BoundOp.distributionBind,BoundOp.distributionIntegral,BoundOp.distributionSum:{
+			case BoundOp.distributionBind,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionRange:{
 				// An exact coefficient on a closed leaf can be combined with
 				// the weights of all its incoming paths. Solve a shared leaf once.
 				if(!observe||solved.length>=64) return false;
@@ -368,7 +368,7 @@ private bool finiteCodomain(Arena arena,Bindings b,BoundTerm root,out WeightedAt
 	auto field=ty.fields[0],kind=b.typePool.view(field).kind;
 	if(kind!=TypeKind.boolean&&kind!=TypeKind.unit) return false;
 	auto op=b.node(root).op;
-	if(op!=BoundOp.distributionBind&&op!=BoundOp.distributionIntegral&&op!=BoundOp.distributionSum) return false;
+	if(op!=BoundOp.distributionBind&&op!=BoundOp.distributionIntegral&&op!=BoundOp.distributionSum&&op!=BoundOp.distributionRange) return false;
 	auto ctx=b.empty();
 	Rational total;
 	if(!exactMass(arena,b,root,total)) return false;
@@ -398,7 +398,7 @@ bool constantOutcome(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 	auto ctx=b.empty();
 	if(b.context(root)!=ctx) return false;
 	auto op=b.node(root).op;
-	if(op!=BoundOp.distributionBind&&op!=BoundOp.distributionIntegral&&op!=BoundOp.distributionSum) return false;
+	if(op!=BoundOp.distributionBind&&op!=BoundOp.distributionIntegral&&op!=BoundOp.distributionSum&&op!=BoundOp.distributionRange) return false;
 	BoundTerm candidate;
 	Table!(ulong,bool) seen;
 	uint budget=4096;
@@ -418,8 +418,8 @@ bool constantOutcome(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 			case BoundOp.distributionScale,BoundOp.distributionWeight:return inspect(n.b,flatten,depth+1);
 			case BoundOp.distributionAdd:return inspect(n.a,flatten,depth+1)&&inspect(n.b,flatten,depth+1);
 			case BoundOp.conditional:return inspect(n.b,flatten,depth+1)&&inspect(n.c,flatten,depth+1);
-			case BoundOp.distributionBind,BoundOp.distributionIntegral,BoundOp.distributionSum:{
-				auto fn=b.node(b.at(n.op==BoundOp.distributionBind?n.b:n.a));
+			case BoundOp.distributionBind,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionRange:{
+				auto fn=b.node(b.at(n.op==BoundOp.distributionBind||n.op==BoundOp.distributionRange?n.b:n.a));
 				if(fn.op!=BoundOp.lambda) return false;
 				auto body=b.node(b.at(fn.a));
 				if(n.op==BoundOp.distributionBind&&body.op==BoundOp.variable&&body.data==0)

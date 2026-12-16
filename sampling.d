@@ -409,6 +409,17 @@ private final class NumericLaw {
                     return distribution(n.a,draw => bind(draw,scopeCells,node(n.b).a,nextStep));
                 case BoundOp.distributionSum:
                     return counting(id,nextStep);
+                case BoundOp.distributionRange: {
+                    auto length = node(n.a), rows = node(n.b);
+                    Number count;
+                    enforce(length.op == BoundOp.scalar && b.literalNumber(a.at(length.data),count) &&
+                            rows.op == BoundOp.lambda, "simulation needs a fixed finite choice");
+                    auto size = cast(long)checked(approximate(count.re), true);
+                    if (!size) return Proposal(() => Status.reject, Rational(0));
+                    auto proposal = bind(() => cast(real)uniform!"[)"(0L,size), locals, rows.a, nextStep);
+                    proposal.bound = proposal.bound * count.re;
+                    return proposal;
+                }
                 case BoundOp.distributionZero:
                     return Proposal(() => Status.reject, Rational(0));
                 case BoundOp.distributionAdd: {

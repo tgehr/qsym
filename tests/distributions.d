@@ -95,6 +95,16 @@ private Case[] cases(){
 	enum endless="(μ(d:Distribution(ℝ)).addD(δ(0),d))";
 	enum twoArms="(μ(d:Distribution(ℝ)).addD(scaleD(1/4,addD(δ(0),d)),scaleD(1/4,addD(d,δ(2)))))";
 	return [
+	Case("BoundedChoiceMass","λ(n:ℕ).massD(rangeD(n,λ(i:ℕ).δ(i)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
+	Case("BoundedChoiceMoment","λ(n:ℕ).massD(weightD(λ(j:ℕ).(j:ℝ),rangeD(n,λ(i:ℕ).δ(i))))","ℕ→ℝ","λ(n:ℕ). (n·(1/2·n-1/2):ℝ)"),
+	Case("BoundedChoiceMap","λ(n:ℕ).bindD(rangeD(n,λ(i:ℕ).δ(i)),λ(i:ℕ).δ(i+1))","ℕ→Distribution(ℕ)","λ(n:ℕ). rangeD(n,λ(i:ℕ). δ(i+1))"),
+	Case("BoundedChoiceCycle","massD((μ₀(f:ℕ→Distribution(ℕ)).λ(i:ℕ).if i=0 then rangeD(3,λ(j:ℕ).scaleD(1/3,f(j))) else δ(i))(0))","ℝ","1"),
+	Case("BoundedChoiceStrictZeroWeight","massD(rangeD(1,λ(i:ℕ).scaleD(0,δ(undefined(ℕ)))))","ℝ","undefined(ℝ)"),
+	Case("BoundedChoiceEmpty","massD(rangeD(0,λ(i:ℕ).scaleD(0,δ(undefined(ℕ)))))","ℝ","0"),
+	Case("BoundedChoiceMissingSize","massD(rangeD(undefined(ℕ),λ(i:ℕ).δ(i)))","ℝ","undefined(ℝ)"),
+	Case("BoundedChoiceMissingFunction","massD(rangeD(0,undefined(ℕ→Distribution(ℕ))))","ℝ","undefined(ℝ)"),
+	Case("BoundedChoiceRealMap","λ(n:ℕ).bindD(rangeD(n,λ(i:ℕ).δ(i)),λ(i:ℕ).δ(i:ℝ))","ℕ→Distribution(ℝ)","λ(n:ℕ). rangeD(n,λ(i:ℕ). δ(i:ℝ))"),
+	Case("BoundedChoiceSampledCycle","massD((μ₀(f:ℕ→Distribution(ℕ)).λ(i:ℕ).if i=0 then bindD(rangeD(3,λ(j:ℕ).scaleD(1/3,δ(j))),λ(j:ℕ).f(j)) else δ(i))(0))","ℝ","1"),
 	Case("Dirac","δ(2)","Distribution(ℕ)"),
 	Case("NaturalDirac","(δ(2):Distribution(ℕ))","Distribution(ℕ)"),
 	Case("FunctionDirac","δ(λ(n:ℕ).n)","Distribution(ℕ→ℕ)"),

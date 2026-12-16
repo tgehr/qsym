@@ -31,7 +31,7 @@ struct BoundTerm{
 	@property uint id()const{ return index; }
 	bool opEquals(BoundTerm rhs)const{ return owner is rhs.owner&&index==rhs.index; }
 }
-enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel }
+enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange }
 enum TensorOp:ubyte{ add,mul,dot,matvec,matmul,power }
 struct BoundNode{
 	BoundOp op;
@@ -587,7 +587,7 @@ final class Bindings{
 		switch(nodes[id].op){
 			case BoundOp.distributionIntegral:return true;
 			case BoundOp.distributionMass,BoundOp.distributionBind,BoundOp.distributionGraphMass,
-			     BoundOp.distributionDensityAt,BoundOp.distributionSum,BoundOp.summation,BoundOp.finiteSum:
+			     BoundOp.distributionDensityAt,BoundOp.distributionSum,BoundOp.distributionRange,BoundOp.summation,BoundOp.finiteSum:
 				return integration==IntegrationLevel.none||hasContinuous(id);
 			default:return false;
 		}
@@ -660,6 +660,13 @@ final class Bindings{
 		contexts~=Context(uint.max,uint.max,0);
 	}
 	@property TypePool typePool(){ return pool; }
+	// An explicit choice tree evaluates its continuation separately for
+	// each index. Keep a bound on the aggregate work, including nested
+	// choices, without reducing the ordinary allowance per continuation.
+	package uint inputBudget(){
+		foreach(ref n;nodes) if(n.op==BoundOp.distributionRange) return 32768;
+		return 4096;
+	}
 	Scope empty(){ return Scope(this,0); }
 	private void check(Scope s)const{ enforce(s.owner is this&&s.index<contexts.length,"invalid or foreign context"); }
 	private void check(BoundTerm t)const{ enforce(t.owner is this&&t.id<nodes.length,"invalid or foreign bound term"); }
@@ -812,6 +819,9 @@ final class Bindings{
 	// Bound the number of entries in each literal and the number of
 	// scalar products in a power. A small exponent can afford a larger
 	// companion matrix, e.g. for a higher-order linear recurrence.
+	// Bound the size of a materialized choice. Larger ranges keep
+	// their binder and are handled under scalar observations instead.
+	private enum rangeExpansionLimit=32;
 	private enum matrixCellLimit=128;
 	private enum matrixWorkLimit=8192;
 	private bool matrixNumbers(BoundTerm matrix,out Number[] cells){
@@ -2709,6 +2719,8 @@ final class Bindings{
 			case BoundOp.conditional:return free(n.a)&&row(n.b)&&row(n.c);
 			case BoundOp.guard,BoundOp.sequence,BoundOp.distributionScale,BoundOp.distributionWeight:return free(n.a)&&row(n.b);
 			case BoundOp.distributionAdd:return row(n.a)&&row(n.b);
+			case BoundOp.distributionRange:
+				return free(n.a)&&nodes[n.b].op==BoundOp.lambda&&kernelRows(nodes[n.b].a,index+1,functionCall);
 			case BoundOp.distributionBind:
 				return row(n.a)&&(free(n.b)||nodes[n.b].op==BoundOp.lambda&&kernelRows(nodes[n.b].a,index+1,functionCall));
 			default:return false;
@@ -2777,6 +2789,12 @@ final class Bindings{
 			case BoundOp.distributionIntegral:{
 				enforce(args.length==1,"integralD takes a real-indexed distribution function"); auto v=pool.view(type(args[0]));
 				enforce(v.kind==TypeKind.function_&&v.fields[0]==realType&&pool.view(v.fields[1]).kind==TypeKind.distribution,"integralD requires Real -> Distribution(A)"); output=v.fields[1]; break;
+			}
+			case BoundOp.distributionRange:{
+				enforce(args.length==2&&type(args[0])==scalarType(Sort.natural),"rangeD requires a natural length and a kernel");
+				auto v=pool.view(type(args[1]));
+				enforce(v.kind==TypeKind.function_&&v.fields[0]==scalarType(Sort.natural)&&
+					pool.view(v.fields[1]).kind==TypeKind.distribution,"rangeD requires Nat -> Distribution(A)"); output=v.fields[1]; break;
 			}
 			case BoundOp.distributionSum:{
 				enforce(args.length==1,"sumD takes a natural- or integer-indexed distribution function"); auto v=pool.view(type(args[0]));
@@ -3517,7 +3535,7 @@ final class Bindings{
 	private bool missingDistributionOperand(BoundNode n){
 		switch(n.op){
 			case BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,
-				BoundOp.distributionBind,BoundOp.distributionDensityAt:
+				BoundOp.distributionBind,BoundOp.distributionDensityAt,BoundOp.distributionRange:
 				return nodes[n.a].op==BoundOp.bottom||nodes[n.b].op==BoundOp.bottom;
 			case BoundOp.distributionDirac:return nodes[n.a].op==BoundOp.bottom;
 			default:return strictGraph(n.op)&&(nodes[n.a].op==BoundOp.bottom||nodes[n.b].op==BoundOp.bottom);
@@ -5789,7 +5807,7 @@ final class Bindings{
 		TypeId mapped(uint id){ return dimensions is null?types[id]:pool.map(types[id],dimensions); }
 		final switch(n.op){
 			case BoundOp.distributionZero:return distribution(target,n.op,[],pool.view(mapped(n.type)).fields[0]);
-			case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionLebesgue,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:return distribution(target,n.op,args);
+			case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionLebesgue,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:return distribution(target,n.op,args);
 			case BoundOp.unit,BoundOp.vectorNil:return tuple(target,[],mapped(n.type));
 			case BoundOp.vectorCons,BoundOp.pair:return intern(BoundNode(n.op,target.index,typeId(mapped(n.type)),args[0].id,args[1].id));
 			case BoundOp.first,BoundOp.rest:return intern(BoundNode(n.op,target.index,typeId(mapped(n.type)),args[0].id));
@@ -28522,7 +28540,9 @@ final class Bindings{
 				if(x.output==uint.max) x=n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.fixed||n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.lambda?Result(n.a,emit(BindingRule.refl,n.a,n.a)):visit(at(n.a),depth+1);
 				BoundTerm[] args=[at(x.output)]; uint y=uint.max,z=uint.max;
 				if(n.b!=uint.max){
-					bool skip; auto left=nodes[x.output];
+					ulong size;
+					bool skip=n.op==BoundOp.distributionRange&&naturalLiteral(x.output,size)&&size<=rangeExpansionLimit;
+					auto left=nodes[x.output];
 					if(domains&&left.op==BoundOp.scalar){
 						auto v=arena.view(arena.at(left.data));
 						if(v.op==Op.boolLit){
@@ -29178,23 +29198,46 @@ final class Bindings{
 					}
 				}
 			}
+			// Unlike a countable sum, a finite choice has a strictly evaluated
+			// binary presentation at every approximation of a recursive kernel.
+			// Unroll small ranges by definition. Retain zero-weight visits.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionRange&&nodes[current.b].op==BoundOp.lambda){
+				ulong count;
+				if(naturalLiteral(current.a,count)&&count<=rangeExpansionLimit){
+					auto one=scalar(ctx,arena.real_(1));
+					if(!count) next=distribution(ctx,BoundOp.distributionZero,[],pool.view(types[current.type]).fields[0]);
+					foreach(i;0..cast(uint)count){
+						auto term=apply(at(current.b),scalar(ctx,arena.natural_(i)));
+						next=i?distribution(ctx,BoundOp.distributionAdd,[distribution(ctx,BoundOp.distributionScale,[one,next]),term]):term;
+					}
+					rule=BindingRule.fold;
+				}
+			}
 			// A sum of presentations over ℤ. Its mass is the scalar sum of the masses
 			// of its terms; weighting and composition act on the terms. The weight or
 			// kernel is copied below the index binder and is still evaluated once
 			// outside, so that a missing one makes the result missing.
-			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&nodes[current.a].op==BoundOp.distributionSum&&nodes[nodes[current.a].a].op==BoundOp.lambda){
-				auto term=at(nodes[nodes[current.a].a].a);
-				next=summation(lambda(distribution(context(term),BoundOp.distributionMass,[term]))); rule=BindingRule.distributionMassSum;
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&(
+				nodes[current.a].op==BoundOp.distributionSum&&nodes[nodes[current.a].a].op==BoundOp.lambda||
+				nodes[current.a].op==BoundOp.distributionRange&&nodes[nodes[current.a].b].op==BoundOp.lambda)){
+				auto source=nodes[current.a];
+				bool finite=source.op==BoundOp.distributionRange;
+				auto term=at(nodes[finite?source.b:source.a].a);
+				auto mass=lambda(distribution(context(term),BoundOp.distributionMass,[term]));
+				next=finite?finiteSum(mass,at(source.a)):summation(mass);
+				rule=BindingRule.distributionMassSum;
 			}
 			if(next==BoundTerm.init&&(current.op==BoundOp.distributionWeight||current.op==BoundOp.distributionBind)){
 				bool weight=current.op==BoundOp.distributionWeight;
 				auto source=nodes[weight?current.b:current.a],other=at(weight?current.a:current.b);
-				if(source.op==BoundOp.distributionSum&&nodes[source.a].op==BoundOp.lambda){
-					auto term=at(nodes[source.a].a),inner=context(term);
+				bool finite=source.op==BoundOp.distributionRange;
+				auto fn=finite?source.b:source.a;
+				if((finite||source.op==BoundOp.distributionSum)&&nodes[fn].op==BoundOp.lambda){
+					auto term=at(nodes[fn].a),inner=context(term);
 					uint[] shift; foreach(i;0..contexts[ctx.index].length) shift~=i+1;
 					auto copy=rename(other,inner,shift);
 					auto row=weight?distribution(inner,BoundOp.distributionWeight,[copy,term]):distribution(inner,BoundOp.distributionBind,[term,copy]);
-					next=sequence(other,distribution(ctx,BoundOp.distributionSum,[lambda(row)]));
+					next=sequence(other,distribution(ctx,source.op,finite?[at(source.a),lambda(row)]:[lambda(row)]));
 					rule=weight?BindingRule.distributionWeightSum:BindingRule.distributionBindSum;
 				}
 			}
@@ -31730,6 +31773,7 @@ final class Bindings{
 			case BoundOp.distributionWeight:return "Distribution.weightValue";
 			case BoundOp.distributionIntegral:return pool.view(type(at(n.a))).fields[1]==pool.distribution(scalarType(Sort.real_))?
 				"Distribution.GraphFibre.realIntegralValue":"Distribution.integralValue";
+			case BoundOp.distributionRange:return "Distribution.rangeValue";
 			case BoundOp.distributionSum:return naturalIndex(n.a)?"Distribution.sumNatValue":"Distribution.sumValue";
 			case BoundOp.distributionMass:return "Distribution.massValue";
 			case BoundOp.distributionDensityAt:return "Distribution.densityAtValue";
@@ -31898,7 +31942,7 @@ final class Bindings{
 			switch(n.op){
 				case BoundOp.distributionZero:return "Distribution.zeroValue";
 				case BoundOp.distributionLebesgue:return "Distribution.lebesgueValue";
-				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:
+				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:
 					return "("~valueOperation(n)~" "~child(n.a)~(n.b==uint.max?"":" "~child(n.b))~")";
 				case BoundOp.variable:return "(some "~vars[n.data]~")";
 				case BoundOp.scalar:return "(n"~to!string(n.data)~".eval ξ)";
@@ -35690,7 +35734,7 @@ final class Bindings{
 				case BoundOp.variable:
 					expr=".here"; foreach(j;0..n.data) expr="(.there "~expr~")";
 					expr=".var "~expr; break;
-				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
+				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
 					// Elaborate the indexed children first. The Lean function alone
 					// does not determine its binding type indices. Passing it first triggers
 					// coercion searches through Ty.denote for each reified node.
@@ -42603,19 +42647,25 @@ final class Bindings{
 				case BindingRule.distributionMassDirac:
 					proof=".massDirac "~name(nodes[n.a].a); break;
 				case BindingRule.distributionMassSum:{
-					bool natural=naturalIndex(nodes[n.a].a);
-					proof=".ofEq (fun ξ ρ => Distribution.mass_sum"~(natural?"Nat":"")~"Value (fun i : "~(natural?"ℕ":"ℤ")~" => "~name(nodes[nodes[n.a].a].a)~
+					auto source=nodes[n.a];
+					bool finite=source.op==BoundOp.distributionRange;
+					auto fn=finite?source.b:source.a;
+					bool natural=naturalIndex(fn);
+					auto sum=finite?"rangeValue ("~name(source.a)~".eval ξ ρ)":natural?"sumNatValue":"sumValue";
+					proof=".ofEq (fun ξ ρ => Distribution.mass_"~sum~" (fun i : "~(natural?"ℕ":"ℤ")~" => "~name(nodes[fn].a)~
 						".eval ξ (Binding.Env.cons (a := .scalar ."~(natural?"natural":"integer")~") (some i) ρ)))"; break;
 				}
 				case BindingRule.distributionWeightSum,BindingRule.distributionBindSum:{
 					// The target is other; sumD(λi. row) with the copy of other in the row.
 					bool weight=p.rule==BindingRule.distributionWeightSum;
-					auto row=nodes[nodes[nodes[nodes[p.to].b].a].a],term=weight?row.b:row.a,copy=weight?row.a:row.b;
-					bool natural=naturalIndex(nodes[weight?n.b:n.a].a);
+					auto source=nodes[weight?n.b:n.a],dest=nodes[nodes[p.to].b];
+					bool finite=source.op==BoundOp.distributionRange;
+					auto row=nodes[nodes[finite?dest.b:dest.a].a],term=weight?row.b:row.a,copy=weight?row.a:row.b;
+					bool natural=finite||naturalIndex(source.a);
 					string under(uint id){ return "(fun i : "~(natural?"ℕ":"ℤ")~" => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar ."~(natural?"natural":"integer")~") (some i) ρ))"; }
 					auto other="("~name(weight?n.a:n.b)~".eval ξ ρ)";
 					bool realTarget=!weight&&pool.view(type(at(n.b))).fields[1]==pool.distribution(scalarType(Sort.real_));
-					auto sum=natural?"sumNatValue ":"sumValue ";
+					auto sum=finite?"rangeValue ("~name(source.a)~".eval ξ ρ) ":natural?"sumNatValue ":"sumValue ";
 					auto law=weight?"Distribution.weight_"~sum~other~" "~under(copy)~" "~under(term):
 						(realTarget?"Distribution.GraphFibre.realBind_":"Distribution.bind_")~sum~under(term)~" "~other~" "~under(copy);
 					proof=".ofEq (fun ξ ρ => "~law~" (fun _ => rfl))"; break;
@@ -42631,6 +42681,7 @@ final class Bindings{
 					}
 					string law;
 					switch(n.op){
+						case BoundOp.distributionRange:law="range_none"; break;
 						case BoundOp.distributionAdd:law="add_none"; break;
 						case BoundOp.distributionScale:law="scale_none"; break;
 						case BoundOp.distributionWeight:law="weight_none"; break;
