@@ -1,3 +1,4 @@
+import QSym.Region
 import QSym.Collected
 import QSym.DistributionBindObservation
 
