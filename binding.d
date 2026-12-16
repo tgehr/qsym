@@ -27520,6 +27520,7 @@ final class Bindings{
 			}
 			proof=congruence==uint.max?emit(BindingRule.refl,t.id,t.id):congruence; return current;
 		}
+		uint consumingFunctions;
 		struct RewriteFrame { uint original,rebuilt,congruence,step; }
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
 			if(preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
@@ -28801,12 +28802,26 @@ final class Bindings{
 				// Beta reduction already preserves the argument domain; normalize
 				// an applied lambda after substitution, not once on each side of it.
 				if(n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.distributionKernel&&closedFixedArgument(at(n.b))) appliedKernels.set(n.a,true);
+				// A lambda is already a value, even if its body is partial.
+				// Delay the pointwise work on an intermediate function until
+				// the bind that consumes it supplies the actual arguments.
+				if((n.op==BoundOp.sequence||consumingFunctions&&n.op==BoundOp.distributionDirac)&&nodes[n.a].op==BoundOp.lambda)
+					x=Result(n.a,emit(BindingRule.refl,n.a,n.a));
+				if(n.op==BoundOp.distributionBind&&pool.view(pool.view(type(at(n.a))).fields[0]).kind==TypeKind.function_){
+					++consumingFunctions; scope(exit) --consumingFunctions;
+					x=visit(at(n.a),depth+1);
+				}
 				if(x.output==uint.max) x=n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.fixed||n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.lambda?Result(n.a,emit(BindingRule.refl,n.a,n.a)):visit(at(n.a),depth+1);
 				BoundTerm[] args=[at(x.output)]; uint y=uint.max,z=uint.max;
 				if(n.b!=uint.max){
 					ulong size;
 					bool skip=n.op==BoundOp.distributionRange&&naturalLiteral(x.output,size)&&size<=rangeExpansionLimit;
 					auto left=nodes[x.output];
+					// Binding a Dirac becomes application, and applying a lambda
+					// sequences its argument before substitution. Both reductions
+					// retain the domain checks for arguments that may be missing.
+					if(n.op==BoundOp.distributionBind&&left.op==BoundOp.distributionDirac||
+						n.op==BoundOp.apply&&left.op==BoundOp.lambda&&nodes[n.b].op==BoundOp.lambda) skip=true;
 					if(domains&&left.op==BoundOp.scalar){
 						auto v=arena.view(arena.at(left.data));
 						if(v.op==Op.boolLit){

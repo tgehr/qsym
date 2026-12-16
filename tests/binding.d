@@ -95,6 +95,20 @@ private Artifact[] run(){
 	check("HigherOrder",b.apply(b.apply(apply,identity),two),a.natural_(2));
 	auto self=b.lambda(b.variable(sf,0));
 	check("FunctionArgument",b.apply(b.apply(self,identity),one),a.natural_(1));
+	// Apply a function-valued atom at a known argument before reducing
+	// either branch under its binder. The unused branch exceeds the budget.
+	auto arg=b.variable(sn,0),unused=arg;
+	foreach(i;0..32) unused=b.sequence(arg,unused);
+	auto success=b.scalar(sn,a.natural_(1));
+	auto callback=b.lambda(b.conditional(b.equal(arg,success),success,unused));
+	auto atom=b.distribution(s,BoundOp.distributionDirac,[callback]);
+	auto useAtom=b.apply(b.variable(sf,0),b.scalar(sf,a.natural_(1)));
+	auto use=b.lambda(b.distribution(sf,BoundOp.distributionDirac,[useAtom]));
+	auto observed=b.distribution(s,BoundOp.distributionBind,[atom,use]);
+	auto observedResult=b.normalize(observed,16,true);
+	enforce(!observedResult.exhausted&&observedResult.output==b.distribution(s,BoundOp.distributionDirac,[one]),
+		"bind evaluated the unused branch of a function-valued atom");
+	artifacts~=Artifact("FunctionAtom",b.exportLean(observedResult));
 	check("OpenApplication",b.apply(b.lambda(b.variable(snn,1)),b.variable(sn,0)));
 	check("OpenFunction",b.apply(b.lambda(b.variable(b.push(sf,nat),1)),b.scalar(sf,a.natural_(0))));
 	auto sr=b.push(s,realType),zr=b.scalar(s,a.real_(0)),zeroBody=b.scalar(sr,a.real_(0));
