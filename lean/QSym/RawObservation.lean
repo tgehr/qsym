@@ -15,6 +15,34 @@ theorem normalized_self_of_unit {a : Option (D α)}
     change Value.mul (some (1:ℝ)⁻¹) (integrate d _) = integrate d _
     cases integrate d (fun x => some (f x)) <;> simp [Value.mul]
 
+/-- Test the compact presentation for unit mass. Agreement of all total tests
+transfers this mass back to the original measure, including any failure markers. -/
+theorem TotalEq.normalized_of_mass_one {a b : Option (D α)} (pairing : TotalEq a b)
+    (unit : massValue b = some 1) : Normalized a b := by
+  obtain ⟨z, hz, mass, scaled⟩ := normalized_self_of_unit (pairing.mass.trans unit)
+  exact ⟨z, hz, mass, fun f => (scaled f).trans (pairing f)⟩
+
+-- The arbitrary-test probe is evaluated once. Only the displayed atoms are
+-- inspected a second time, to check the mass of the entire presentation.
+macro "qsym_test_probability " h:term:arg : tactic => `(tactic| (
+  refine TotalEq.normalized_of_mass_one ?_ ?_
+  · refine raw_of_linear $h ?_
+    intro f
+    conv_lhs => whnf
+    conv_rhs => whnf
+    apply congrArg Option.some <;> norm_num <;> ring!
+  · conv_lhs => whnf
+    apply congrArg Option.some <;> norm_num
+))
+
+-- Keep the general collector when some score is not exposed by
+-- weak-head reduction, for example when values carry guards.
+macro "qsym_linear_probability " h:term:arg : tactic => `(tactic| (
+  first
+  | solve | qsym_test_probability $h
+  | qsym_linear (1) $h
+))
+
 def RawIntegral (a : Option (D α)) (score : α → ℝ) (value : ℝ) : Prop :=
   (a.bind fun d => integrate d (fun x => some (score x))) = some value
 

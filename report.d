@@ -1209,7 +1209,8 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     if (!normalize && finite.mean.length)
         mean = markers ? "qsym_raw_bind_integral probeProof" : "qsym_raw_integral probeProof";
     auto report = normalize && finite.mass!="0"
-        ? Report(finite,"Normalized","qsym_linear (" ~ finite.mass ~ ") probeProof",mean)
+        ? Report(finite,"Normalized",finite.mass=="1" ? "qsym_linear_probability probeProof"
+                       : "qsym_linear (" ~ finite.mass ~ ") probeProof",mean)
         : Report(finite,"TotalEq","qsym_linear_raw probeProof",mean);
     if (flatten) {
         report.tactic = normalize && finite.mass!="0"
