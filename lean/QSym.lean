@@ -268,6 +268,7 @@ import QSym.GeometricGrid
 import QSym.GeometricWindow
 import QSym.CountingConvolution
 import QSym.LinearObservation
+import QSym.ScoreDensity
 import QSym.Statistics
 import QSym.RawObservation
 import QSym.CommonFactor

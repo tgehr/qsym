@@ -49,7 +49,7 @@ struct Report {
 
     BindingResult* restriction; // reweight a density by the mass of each retained row
 
-    bool available() const { return restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
+    bool available() const { return relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
     // Preserve parameter names containing "true" or "false".
@@ -163,10 +163,17 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         import qsym.types : TypeId;
         booleanLaw = carrier != TypeId.init && result.bindings.typePool.view(carrier).kind == TypeKind.boolean;
         if (!normalize && !booleanLaw) {
-            if (!markers && syntax !is null)
-                return restrictedDensity(a,*syntax,result,axis);
-            return report;
+            if (syntax is null) return report;
+            if (!markers) {
+                auto raw = restrictedDensity(a,*syntax,result,axis);
+                if (raw.available) return raw;
+            }
+            return scoreLaw(a,*syntax,result,markers,axis,false);
         }
+    }
+    if (!mean && !errorOnly && !booleanLaw && syntax !is null) {
+        auto retained = scoreLaw(a,*syntax,result,markers,axis,true);
+        if (retained.available) return retained;
     }
     auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly);
     if (r is null && booleanLaw && normalize)
@@ -315,6 +322,42 @@ private uint successSource(Arena a, FunctionResult result, uint id) {
     }
     auto arg = b.node(b.at(body.a));
     return arg.op == BoundOp.variable && arg.data == 0 ? n.a : uint.max;
+}
+
+/// A marked observation can hide the retained input behind multiple binds.
+/// Use the residual integral against an arbitrary score to recover its
+/// density. The conditioning mass is established by a separate reduction.
+private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult result,
+                        bool markers, string axis, bool normalize) {
+    import qsym.collected : outcomeType;
+    import qsym.ir : Sort, Rational;
+    import qsym.scoreprobe : scoreDensity;
+    import qsym.statistics : statistics;
+    auto b = result.bindings;
+    if (!axis.length || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_) ||
+        hasNegativeScale(a,result)) return Report.init;
+    auto proof = scoreDensity(a,b,result.reduction.output,markers);
+    if (proof is null) return Report.init;
+    result.reduction.output = proof.density;
+    result.outputAxis = axis;
+    auto shown = syntax.format(a,result);
+    if (!shown.length) return Report.init;
+    Report report;
+    if (normalize) {
+        auto integral = statistics(a,result,false,false);
+        if (integral is null || integral.evidence.zero) return Report.init;
+        report.law.mass = integral.evidence.toString;
+        proof.mass = integral.total;
+        if (!integral.evidence.one)
+            shown = (Rational(1)/integral.evidence).toString ~ "·" ~ shown;
+    }
+    report.law.display = shown;
+    report.law.leanType = "ℝ";
+    report.relation = "ScoreDensity";
+    report.probe = new ObservationProbe(proof.probe);
+    report.probe.continuous = proof;
+    report.density = proof.density;
+    return report;
 }
 
 /// For a kernel returning only its input, the retained weight is the

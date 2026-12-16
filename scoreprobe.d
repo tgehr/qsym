@@ -14,6 +14,7 @@ package struct ObservationProbe {
     BindingResult trace, coefficients;
     string[] arguments;
     bool flatInput;
+    ScoreDensity* continuous;
 }
 
 /// Abstract applications of the score to closed values while retaining
@@ -123,4 +124,82 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
     import std.algorithm : sort, cmp;
     sort!((x,y) => cmp(coordinates[x.dirac.id],coordinates[y.dirac.id]) < 0)(atoms);
     return true;
+}
+
+/// Observe the score at the current integration coordinate and at an
+/// optional empty marker. If the residual integrand agrees identically
+/// with w(x) * successScore, w is the entire raw density. Checking the
+/// two reductions against each other rules out offsets, dependence on
+/// errors, nonlinear tests and loss of definedness when the score is zero.
+package struct ScoreDensity {
+    BindingResult probe, rows, product, mass;
+    BoundTerm weight, density;
+}
+
+package ScoreDensity* scoreDensity(Arena a, Bindings b, BoundTerm law, bool markers) {
+    import qsym.finite : scoreQuery;
+    auto ctx = b.empty(), realType = b.scalarType(Sort.real_);
+    auto proof = new ScoreDensity;
+    proof.probe = b.normalize(b.lambda(scoreQuery(b,law)),4096,true);
+    if (proof.probe.exhausted) return null;
+    auto l = b.node(proof.probe.output);
+    if (l.op != BoundOp.lambda) return null;
+    auto m = b.node(b.at(l.a));
+    if (m.op != BoundOp.distributionMass) return null;
+    auto wt = b.node(b.at(m.a));
+    if (wt.op != BoundOp.distributionWeight || b.node(b.at(wt.b)).op != BoundOp.distributionLebesgue)
+        return null;
+    auto f = b.node(b.at(wt.a));
+    if (f.op != BoundOp.lambda) return null;
+    auto point = b.push(ctx,realType), target = b.push(b.push(point,realType),realType);
+    uint budget = 4096;
+    bool seen;
+    BoundTerm abstractRow(uint id, uint depth) {
+        if (!budget || depth > 128) return BoundTerm.init;
+        --budget;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.apply) {
+            auto score = b.node(b.at(n.a)), arg = b.node(b.at(n.b));
+            if (score.op != BoundOp.variable || score.data != 1) return BoundTerm.init;
+            if (markers) {
+                if (arg.op == BoundOp.distributionZero) return b.variable(target,0);
+                if (arg.op != BoundOp.distributionDirac) return BoundTerm.init;
+                arg = b.node(b.at(arg.a));
+            }
+            if (arg.op != BoundOp.variable || arg.data != 0) return BoundTerm.init;
+            seen = true;
+            return b.variable(target,1);
+        }
+        if (n.op == BoundOp.variable && n.data == 0) return b.variable(target,2);
+        if (n.op == BoundOp.scalar) return b.scalar(target,a.at(n.data));
+        if (n.op != BoundOp.primitive) return BoundTerm.init;
+        BoundTerm[] args;
+        foreach (child; [n.a,n.b,n.c]) if (child != uint.max) {
+            auto arg = abstractRow(child,depth+1);
+            if (arg == BoundTerm.init) return BoundTerm.init;
+            args ~= arg;
+        }
+        return b.primitive(a.at(n.data),args);
+    }
+    auto row = abstractRow(f.a,0);
+    if (row == BoundTerm.init || !seen) return null;
+    BoundTerm close(BoundTerm body) { return b.lambda(b.lambda(b.lambda(body))); }
+    proof.rows = b.normalize(close(row),4096,true);
+    if (proof.rows.exhausted) return null;
+
+    // Obtain a candidate by evaluating the two score variables at 1,0.
+    // Its provenance is immaterial. Only equality of the open terms below
+    // licenses the observation on arbitrary tests.
+    auto one = a.real_(1);
+    auto sample = b.substitute(row,point,[b.scalar(point,a.real_(0)),b.scalar(point,one),b.variable(point,0)]);
+    auto simple = b.normalize(b.lambda(sample),4096,true);
+    if (simple.exhausted || b.node(simple.output).op != BoundOp.lambda) return null;
+    proof.weight = simple.output;
+    auto weight = b.at(b.node(proof.weight).a);
+    auto product = b.primitive(a.mul(one,one,true),[b.rename(weight,target,[2]),b.variable(target,1)]);
+    proof.product = b.normalize(close(product),4096,true);
+    if (proof.product.exhausted || proof.rows.output != proof.product.output) return null;
+    proof.density = b.distribution(ctx,BoundOp.distributionWeight,
+        [proof.weight,b.distribution(ctx,BoundOp.distributionLebesgue,[])]);
+    return proof;
 }

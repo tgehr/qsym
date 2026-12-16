@@ -84,6 +84,13 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if (report.restriction !is null)
         code ~= endpointFor("Density",report.restriction.output) ~
             "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
+    auto scored = report.relation == "ScoreDensity";
+    if (scored) {
+        auto scale = unnormalized ? "" :
+            "Distribution.scaleValue (some ((" ~ law.mass ~ " : ℝ)⁻¹)) ";
+        code ~= endpointFor("Density",report.density) ~
+            "\nnoncomputable def displayed" ~ args ~ " := " ~ scale ~ "((Density.answer γ).evalDirect ξ ρ)\n";
+    }
     if (report.relation == "UnitDensity")
         code ~= endpointFor("Density",report.density) ~
             "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
@@ -137,15 +144,29 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
+        if (name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
-    string linear;
+    string linear, densityMass;
     if (report.probe !is null) {
         auto probe = report.probe;
         linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
                  replay("Probe",probe.trace) ~ "\n";
-        if (probe.arguments.length) {
+        if (scored) {
+            auto proof = probe.continuous;
+            auto weight = result;
+            weight.reduction.output = proof.weight;
+            code ~= "namespace QSym.Weight\n" ~ readableLean(arena,weight).definition ~ "end QSym.Weight\n";
+            if (!unnormalized) densityMass = replay("DensityMass",proof.mass);
+            auto rows = replay("Rows",proof.rows);
+            auto product = replay("Product",proof.product);
+            auto send = checked ? "Distribution.Presentation.dirac Distribution.Presentation.zero" : "id (0 : ℝ)";
+            linear ~= "  have factors := (" ~ rows ~ ").trans (" ~ product ~ ").symm\n" ~
+                (checked ? "  apply Distribution.scored_markers\n" : "") ~
+                "  exact Distribution.scored_density (d := (answer γ).evalDirect ξ ρ) " ~
+                "(probe := (Probe.answer γ).evalDirect ξ ρ) probeProof " ~ send ~
+                " (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none)) _ (fun _ => rfl) factors\n";
+        } else if (probe.arguments.length) {
             auto scoresView = result;
             scoresView.reduction.output = probe.coefficients.input;
             code ~= "namespace QSym.ScoreBody\n" ~ readableLean(arena,scoresView).definition ~ "end QSym.ScoreBody\n";
@@ -240,6 +261,18 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
           "#qsym_check_axioms sourceSound\n";
+    if (scored) {
+        auto target = checked ? "(Distribution.tagSuccess (displayed γ ξ ρ))" : "(displayed γ ξ ρ)";
+        auto relation = unnormalized ? "TotalEq" : "Normalized";
+        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~
+            input.run ~ " " ~ target ~ " := by\n  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n";
+        if (!unnormalized) {
+            auto lemma = checked ? "normalize_markers" : "normalize_scored";
+            code ~= "  refine Distribution." ~ lemma ~ " (by norm_num) ?_ ?_\n" ~
+                "  · qsym_stat " ~ densityMass ~ "\n";
+        }
+        code ~= linear ~ "#qsym_check_axioms reported\n";
+    }
     if (report.restriction !is null)
         code ~= "\ntheorem reported" ~ args ~ " : Distribution.TotalEq " ~ input.run ~ " (displayed γ ξ ρ) := by\n" ~
             "  have hw : _ = displayed γ ξ ρ := " ~ reweighted ~ "\n" ~
