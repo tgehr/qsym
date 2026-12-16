@@ -10,6 +10,11 @@ import std.stdio:writeln;
 private struct Case{ string name,source,expected,variables; bool domain; }
 private Case[] cases(){
 	return [
+		Case("RebuiltVector","λ(s:ℝ^2).(get(s,0),get(s,1))","λ(s:ℝ^2). s"),
+		Case("RebuiltVectorPartial","λ(f:ℕ→ℕ^2).(get(f(1),0),get(f(1),1))","λ(f:ℕ→ℕ^2). f(1)"),
+		Case("RebuiltVectorReordered","λ(s:ℝ^2).(get(s,1),get(s,0))","λ(s:ℝ^2). (get(s,1),get(s,0))"),
+		Case("RebuiltTuple","λ(s:ℕ×𝔹).(get(s,0),get(s,1))","λ(s:ℕ×𝔹). s"),
+		Case("RebuiltTupleRetry","(μ₀(f:ℕ×ℝ→Distribution(ℝ)).λ(s:ℕ×ℝ).1/3·δ(get(s,1))+2/3·bindD(f(get(s,0),get(s,1)),λ(x:ℝ).δ(2·x-x)))(1,7)","δ(7:ℝ)"),
 		Case("VectorCall","λ(f:ℕ^2→ℕ). f((1,2))","λ(f:ℕ^2→ℕ). f(1,2)"),
 		Case("SingletonCall","λ(f:ℕ^1→ℕ). f((1,))","λ(f:ℕ^1→ℕ). f(1,)"),
 		Case("TupleCall","λ(f:ℕ×𝔹→ℝ). f((1,true))","λ(f:ℕ×𝔹→ℝ). f(1,true)"),

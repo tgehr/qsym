@@ -50,7 +50,7 @@ private enum BindingRule:ushort{
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
-	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant
+	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1212,13 +1212,13 @@ final class Bindings{
 		}
 		return go(root);
 	}
-	// Whether a node holds a call of a variable whose argument takes such a
-	// step: outside the calls, where the arguments of calls are read.
-	private bool offsetCallsIn(uint root){
+	// Check for offsets and reassembled state before folding a recursive function.
+	private bool recursionArgumentsIn(uint root){
 		bool[uint] seen;
 		bool go(uint id,uint depth_){
 			if(depth_>=256||id in seen) return false;
 			seen[id]=true; auto q=nodes[id];
+			if(projectionSource(q)!=uint.max) return true;
 			if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable){
 				BoundTerm next; ubyte form; if(naturalOffsetStep(q.b,next,form)) return true;
 			}
@@ -16498,6 +16498,26 @@ final class Bindings{
 		auto output=visit(term); BindingResult r; r.input=term; r.output=output; r.exhausted=exhausted; return r;
 	}
 	private enum depthExceeded="binding normalization depth exceeded";
+	// A tuple is a strict spine of pairs ending in a homogeneous
+	// vector. Rebuilding every projection preserves even a missing
+	// input. The empty vector has no such strict read.
+	private uint projectionSource(BoundNode n){
+		if(n.op==BoundOp.pair&&nodes[n.a].op==BoundOp.first){
+			auto source=nodes[n.a].a,tail=nodes[n.b];
+			if(nodes[source].type==n.type&&tail.op==BoundOp.rest&&tail.a==source) return source;
+		}
+		if(n.op!=BoundOp.vectorCons||nodes[n.a].op!=BoundOp.get) return uint.max;
+		auto source=nodes[n.a].a;
+		if(nodes[source].type!=n.type) return uint.max;
+		uint index;
+		while(n.op==BoundOp.vectorCons){
+			auto field=nodes[n.a];
+			if(field.op!=BoundOp.get||field.a!=source||nodes[field.b].op!=BoundOp.scalar||
+				arena.at(nodes[field.b].data)!=arena.natural_(index++)) return uint.max;
+			n=nodes[n.b];
+		}
+		return n.op==BoundOp.vectorNil?source:uint.max;
+	}
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
 		if(!onLargeStack) return withLargeStack(()=>normalize(term,budget,domains));
 		if(telescope_) return normalizeDependent(term,budget);
@@ -16714,12 +16734,12 @@ final class Bindings{
 		// A term with the arguments of its calls of variables in that normal
 		// form, and the proof by congruence down to them: the solvers of a
 		// recursion read its calls at `n-2`, which it may call at `(n-1)-1`.
-		BoundTerm offsetCalls(uint id,out uint proof){
+		BoundTerm reduceRecursionArguments(uint id,out uint proof){
 			Table!(uint,uint) memo,proofMemo;
 			uint go(uint x,out uint p,uint depth_){
 				auto old=memo.get(x,uint.max); if(old!=uint.max){ p=proofMemo.get(x,uint.max); return old; }
 				auto q=nodes[x]; uint result=x; p=emit(BindingRule.refl,x,x);
-				if(depth_<256&&q.op!=BoundOp.scalar&&q.op!=BoundOp.variable&&offsetCallsIn(x)){
+				if(depth_<256&&q.op!=BoundOp.scalar&&q.op!=BoundOp.variable&&recursionArgumentsIn(x)){
 					BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; size_t k; bool changed;
 					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint cp; auto r=go(c,cp,depth_+1); changed|=r!=c; children~=at(r); parts[k++]=cp; }
 					if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable){
@@ -16729,6 +16749,12 @@ final class Bindings{
 					if(changed){
 						result=rebuild(at(x),context(at(x)),children).id;
 						p=emit(BindingRule.congr,x,result,parts[0],parts[1],parts[2]);
+					}
+					auto source=projectionSource(nodes[result]);
+					if(source!=uint.max){
+						auto rule=q.op==BoundOp.pair?BindingRule.pairEta:BindingRule.vectorEta;
+						p=emit(BindingRule.trans,x,source,p,emit(rule,result,source));
+						result=source;
 					}
 				}
 				memo.set(x,result); proofMemo.set(x,p); return result;
@@ -27230,12 +27256,10 @@ final class Bindings{
 				chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 				return Result(missing.id,uint.max);
 			}
-			// A recursion that calls itself at naturals offset by literals, as
-			// `f((n-1)-1)`, calls itself at their normal form, `f(n-2)`, which
-			// its solvers and readers read. Its body is not normalized
-			// otherwise, before they read it.
-			if(steps<budget&&(n.op==BoundOp.fixed||n.op==BoundOp.distributionKernel||n.op==BoundOp.distributionFixed)&&offsetCallsIn(n.a)){
-				uint proof; auto next=offsetCalls(t.id,proof);
+			// Normalize offsets and projections before analyzing recursive
+			// calls. Leave the other operations of the body intact.
+			if(steps<budget&&(n.op==BoundOp.fixed||n.op==BoundOp.distributionKernel||n.op==BoundOp.distributionFixed)&&recursionArgumentsIn(n.a)){
+				uint proof; auto next=reduceRecursionArguments(t.id,proof);
 				if(next!=t){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 					return Result(next.id,uint.max);
@@ -30461,6 +30485,13 @@ final class Bindings{
 				}
 			}
 			if(domains&&next==BoundTerm.init&&(current.op==BoundOp.primitive||current.op==BoundOp.guard)&&current.a!=uint.max&&nodes[current.a].op==BoundOp.bottom){ next=bottom(ctx,type(at(result.output))); rule=BindingRule.shortCircuit; }
+			if(next==BoundTerm.init&&(current.op==BoundOp.vectorCons||current.op==BoundOp.pair)){
+				auto source=projectionSource(current);
+				if(source!=uint.max){
+					next=at(source);
+					rule=current.op==BoundOp.vectorCons?BindingRule.vectorEta:BindingRule.pairEta;
+				}
+			}
 			if(domains&&next==BoundTerm.init){
 				if(current.op==BoundOp.get&&nodes[current.b].op==BoundOp.scalar&&!totalScalar(at(current.b))){
 					auto source=arena.at(nodes[current.b].data),d=simplifyDomain(arena,source,[],Options(DensityMode.preserve,true)); exhausted|=d.exhausted;
@@ -39057,6 +39088,9 @@ final class Bindings{
 				case BindingRule.getBottom:
 					auto left=nodes[n.a].op==BoundOp.bottom;
 					proof=".ofEq (fun ξ ρ => Tensor.get_none_"~(left?"left":"right")~" ("~name(left?n.b:n.a)~".eval ξ ρ))"; break;
+				case BindingRule.pairEta,BindingRule.vectorEta:
+					proof=".ofEq (fun ξ ρ => Tensor."~(n.op==BoundOp.pair?"pair_eta":"vector_eta")~
+						" ("~name(p.to)~".eval ξ ρ))"; break;
 				case BindingRule.projectPair:{
 					auto pair=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => Tensor."~(n.op==BoundOp.first?"first_pair":"rest_pair")~

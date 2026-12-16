@@ -13,6 +13,11 @@ def nilValue {α : Type} : Option (Fin 0 → α) := some Fin.elim0
 def consValue {α : Type} {n : ℕ} (x : Option α) (xs : Option (Fin n → α)) : Option (Fin (n+1) → α) :=
   x.bind (fun a => xs.map (fun as => Fin.cases a as))
 
+/-- Reconstructing a possibly absent tuple preserves its domain as well as its fields. -/
+theorem pair_eta {α β : Type} (x : Option (α × β)) :
+    pairValue (x.map Prod.fst) (x.map Prod.snd) = x := by
+  cases x <;> rfl
+
 theorem first_pair {α β : Type} (x : Option α) (y : Option β) :
     (pairValue x y).map Prod.fst = y.bind (fun _ => x) := by
   cases x <;> cases y <;> rfl
@@ -105,6 +110,29 @@ theorem getScalarUndefined (f : Binding.Expr Γ (.vector a n)) (x : QSym.Expr .n
 def tabulateValue {α : Type} : (n : ℕ) → (Fin n → Option α) → Option (Fin n → α)
   | 0, _ => nilValue
   | n+1, f => consValue (f 0) (tabulateValue n (fun i => f i.succ))
+
+private theorem tabulate_some {α : Type} {n : ℕ} (f : Fin n → α) :
+    tabulateValue n (fun i => some (f i)) = some f := by
+  induction n with
+  | zero =>
+    apply congrArg some
+    funext i
+    exact Fin.elim0 i
+  | succ n ih =>
+    rw [tabulateValue, ih (fun i => f i.succ)]
+    apply congrArg some
+    funext i
+    cases i using Fin.cases <;> rfl
+
+/-- The index zero makes a nonempty reconstruction strict even for missing input. -/
+theorem vector_eta {α : Type} {n : ℕ} (x : Option (Fin (n+1) → α)) :
+    tabulateValue (n+1) (fun i => getValue x (some i.val)) = x := by
+  cases x with
+  | none => rfl
+  | some f =>
+    have atIndex (i : Fin (n+1)) : getValue (some f) (some i.val) = some (f i) := by
+      simp [getValue, i.isLt]
+    simp only [atIndex, tabulate_some]
 
 def zipValue {α β γ : Type} (op : Option α → Option β → Option γ) :
     (n : ℕ) → Option (Fin n → α) → Option (Fin n → β) → Option (Fin n → γ)
