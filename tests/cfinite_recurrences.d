@@ -48,12 +48,17 @@ private Case[] cases(){ return [
  Case("LaterSeed","n*n","ℕ","",-1,2,0,false,"n=0 ∨ n=20","n"),
  Case("PrefixBudget","n*n","ℕ","",-1,2,0,false,"n≤16","n"),
  Case("StateBudget","n^5","ℕ","",-1,2,0,false),
- // Powers at the index plus a literal are geometric sequences scaled by the
- // power at the literal; at the index less a literal, of a nonzero rational
- // or real, past the literal, scaled by its inverse.
+ // Powers at an affine index are geometric. A delayed power at a nonzero
+ // rational or real is scaled by its inverse past the delay.
  Case("ShiftedGeometric","2^(n+1)","ℕ","",12),
  Case("ShiftedNegative","(-1)^(n+2)","ℤ","",13,-2,0),
  Case("ShiftedReal","3^(n+1)","ℝ","",14),
+ Case("Strided","3^(2*n+1)","ℕ","",16),
+ Case("StridedRight","2^((n+1)*2)","ℕ","",17),
+ Case("StridedRepeated","3^(n+n+1)","ℕ","",16),
+ Case("StridedSigned","(-2)^(2*n+1)","ℤ","",18),
+ Case("StridedParameters","a^(b*n+c)","ℕ","a:ℕ,b:ℕ,c:ℕ"),
+ Case("NonlinearExponent","2^(n*n)","ℕ","",-1,2,0,false),
  Case("DelayedRational","(1/3)^(n sub 1)","ℚ","",-1,2,1,true),
  Case("DelayedReal","(-1/2)^(n sub 2)","ℝ","",-1,2,0,true,"n≤1","n","",2,1)
 ]; }
@@ -70,6 +75,7 @@ private LagCase[] lagCases(){ return [
  LagCase("LagPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n sub 1)+f(n sub 2)+n","ℕ",5,true,true),
  LagCase("LagVariableCoefficient","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else n*f(n sub 2)+n","ℕ",-1,false),
  LagCase("LagShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^(n+1)","ℕ",6,true,true),
+ LagCase("LagStrided","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+2*f(n sub 2)+2^(n*2+1)","ℕ",7,true,true),
  LagCase("LagDelayed","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 0 else (1/2)*f(n sub 1)+(1/2)*f(n sub 2)+(-1/2)^(n sub 1)","ℝ",-1,true,true),
  // Calls at naturals offset by literals one after the other are calls at
  // their normal form: (n-1)-1 is n-2, and (n+0)-1 and (n+1)-3 are n-1 and n-2.
@@ -93,6 +99,7 @@ private long lagged(int which,uint n){
    case 4:v=i<3?1:f[i-3]+power(-1,i); break;
    case 5:v=i<3?k:f[i-1]+f[i-2]+k; break;
    case 6:v=i<2?k:f[i-1]+f[i-2]+power(2,i+1); break;
+   case 7:v=i<2?k:f[i-1]+2*f[i-2]+power(2,i*2+1); break;
    default:assert(0);
   }
   f~=v;
@@ -118,6 +125,9 @@ private long force(int which,uint n){
   case 13:return power(-1,n+2);
   case 14:return power(3,n+1);
   case 15:return cast(long)n-1;
+  case 16:return power(3,2*n+1);
+  case 17:return power(2,(n+1)*2);
+  case 18:return power(-2,2*n+1);
   default:assert(0);
  }
 }
@@ -138,7 +148,10 @@ int main(string[] args){
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("NaturalLift.solve")>=0,c.name~" lifted proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
-  if(c.name.indexOf("Shifted")==0)enforce(proof.indexOf("CFinite.geometric_shift_eq ")>=0,c.name~" shifted power");
+  if(c.name.indexOf("Shifted")==0||c.name.indexOf("Strided")==0){
+   enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
+   if(c.oracle>=0) enforce(text.indexOf("get(")<0,c.name~" closed form");
+  }
   if(c.name.indexOf("Delayed")==0)enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
   if(c.oracle>=0){
@@ -162,7 +175,7 @@ int main(string[] args){
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.solved) enforce(proof.indexOf("CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
-  if(c.name=="LagShifted") enforce(proof.indexOf("CFinite.geometric_shift_eq ")>=0,c.name~" shifted power");
+  if(c.name=="LagShifted"||c.name=="LagStrided") enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
   if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   if(c.name=="LagNested") enforce(proof.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" nested subtraction");
   if(c.name=="LagOffsets") enforce(proof.indexOf("NaturalArguments.add_sub_gt ")>=0,c.name~" offset subtraction");

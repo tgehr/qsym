@@ -224,6 +224,56 @@ theorem coordinate_eq (add mul : Option R → Option R → Option R)
 #qsym_check_axioms coordinate_eq
 
 
+/-- A checked natural exponent is affine at this index. Keeping the evaluation
+in Option prevents interpreting an undefined exponent as a natural. -/
+def AffineIndex (n : ℕ) (e : Option ℕ) (stride offset : ℕ) : Prop :=
+  e = some (stride*n + offset)
+
+namespace AffineIndex
+
+theorem index (n : ℕ) : AffineIndex n (some n) 1 0 := by simp [AffineIndex]
+
+theorem constant (n c : ℕ) {e : Option ℕ} (h : e = some c) :
+    AffineIndex n e 0 c := by simp [AffineIndex, h]
+
+theorem add {n r k s l : ℕ} {e f : Option ℕ}
+    (he : AffineIndex n e r k) (hf : AffineIndex n f s l) :
+    AffineIndex n (Functions.addN.apply e f) (r+s) (k+l) := by
+  unfold AffineIndex at *
+  rw [he, hf, AffineRecurrence.apply2_some _ _ _ True.intro]
+  change some (r*n+k+(s*n+l)) = _
+  rw [add_mul, add_add_add_comm (r*n) k]
+
+theorem left (c : ℕ) {n r k : ℕ} {e f : Option ℕ}
+    (he : e = some c) (hf : AffineIndex n f r k) :
+    AffineIndex n (Functions.mulN.apply e f) (c*r) (c*k) := by
+  unfold AffineIndex at *
+  rw [he, hf, AffineRecurrence.apply2_some _ _ _ True.intro]
+  change some (c*(r*n+k)) = _
+  rw [mul_add, mul_assoc]
+
+theorem right (c : ℕ) {n r k : ℕ} {e f : Option ℕ}
+    (he : AffineIndex n e r k) (hf : f = some c) :
+    AffineIndex n (Functions.mulN.apply e f) (r*c) (k*c) := by
+  unfold AffineIndex at *
+  rw [he, hf, AffineRecurrence.apply2_some _ _ _ True.intro]
+  change some ((r*n+k)*c) = _
+  rw [add_mul, mul_right_comm]
+
+end AffineIndex
+
+/-- Restriction of a geometric sequence to an arithmetic progression.
+There is no division, so the base and the stride may both be zero. -/
+theorem geometric_affine_eq (op : Option R → Option ℕ → Option R)
+    (hop : ∀ a n, op (some a) (some n) = some (a^n))
+    (a : R) {n r k : ℕ} {v : Option R} (h : v = some a)
+    {e : Option ℕ} (he : AffineIndex n e r k) :
+    op v e = some ((Sequence.left (a^k) (Sequence.geometric (a^r))).value n) := by
+  unfold AffineIndex at he
+  rw [h, he, hop, Sequence.left_value, Sequence.geometric_value, pow_add, pow_mul, mul_comm]
+
+#qsym_check_axioms geometric_affine_eq
+
 /-- A power at the index plus a literal k: the geometric sequence scaled by
 its k-th power. -/
 theorem geometric_shift_eq (op : Option R → Option ℕ → Option R)
