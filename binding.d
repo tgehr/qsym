@@ -28847,8 +28847,11 @@ final class Bindings{
 					// Binding a Dirac becomes application, and applying a lambda
 					// sequences its argument before substitution. Both reductions
 					// retain the domain checks for arguments that may be missing.
+					// Ordinary higher-order applications may need their argument
+					// normalized first to expose a recurrence in its body.
 					if(n.op==BoundOp.distributionBind&&left.op==BoundOp.distributionDirac||
-						n.op==BoundOp.apply&&left.op==BoundOp.lambda&&nodes[n.b].op==BoundOp.lambda) skip=true;
+						n.op==BoundOp.apply&&left.op==BoundOp.lambda&&nodes[n.b].op==BoundOp.lambda&&
+						chain.length&&proofs[chain[$-1].step].rule==BindingRule.distributionBindDirac) skip=true;
 					if(domains&&left.op==BoundOp.scalar){
 						auto v=arena.view(arena.at(left.data));
 						if(v.op==Op.boolLit){
