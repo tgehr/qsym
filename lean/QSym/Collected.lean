@@ -1,6 +1,7 @@
 import Mathlib.Tactic.Ring.Basic
 import QSym.BindingEval
 import QSym.Readable
+import QSym.Region
 
 /-!
 Collecting equal atoms and discarding atoms of weight zero are operations on
@@ -139,6 +140,12 @@ macro "qsym_collect_pairing" : tactic => `(tactic| (
       Rat.cast_div, Rat.cast_ofNat, Rat.cast_zero, Rat.cast_one,
       Value.add, Value.mul, Option.some.injEq]
      qsym_pairing_ring)
+  -- A nonrational atom may contain partial elementary functions.
+  -- Check their domains before comparing the two finite pairings.
+  | (norm_num [Readable.δ, Readable.scalar, Expr.sumR, Expr.productR,
+       Region.fold, Positive.repeat, Expr.eval, Function1.apply,
+       Functions.logR, Functions.sqrtR, Functions.expR, Value.mul, Value.add,
+       massValue, integrate, scaleValue, diracValue, addValue] <;> ring! <;> done)
   | (conv_lhs => whnf)
     (conv_rhs => whnf)
     apply congrArg Option.some <;> norm_num <;> ring!
