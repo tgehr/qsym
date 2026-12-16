@@ -210,7 +210,7 @@ package ScoreDensity* scoreDensity(Arena a, Bindings b, BoundTerm law, bool mark
 /// require it to coincide with the source probe, including partial scores.
 package struct CheckedChoice {
     BoundTerm test, kept;
-    BindingResult domain, mass, replay;
+    BindingResult domain, mass, replay, integral, integralDomain;
     string condition;
 }
 

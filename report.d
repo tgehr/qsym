@@ -137,8 +137,8 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.meanTactic.length)
         report = Report.init;
     if (report.law.literal.length) return report;
-    if (markers && !mean && syntax !is null) {
-        auto choice = checkedAlternatives(a,*syntax,result);
+    if (markers && syntax !is null) {
+        auto choice = checkedAlternatives(a,*syntax,result,mean);
         if (choice.available) return choice;
     }
     if (!mean && !markers && syntax !is null) {
@@ -348,7 +348,7 @@ private uint successSource(Arena a, FunctionResult result, uint id) {
 /// A checked observation with a symbolic guard can carry an entire finite
 /// law in its success branch. Keep a single guard for the whole law, also
 /// when taking point probabilities or a cumulative distribution.
-private Report checkedAlternatives(Arena a, ref FunctionSyntax syntax, FunctionResult result) {
+private Report checkedAlternatives(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool mean) {
     import qsym.scoreprobe : checkedChoice;
     import qsym.collected : outcomeType;
     import qsym.ir : Op;
@@ -369,6 +369,24 @@ private Report checkedAlternatives(Arena a, ref FunctionSyntax syntax, FunctionR
     report.probe = probe;
     report.symbolicLaw = true;
     report.law.error = "[" ~ syntax.scalar.format(a,a.at(b.node(complement.output).data)) ~ "]";
+    if (mean) {
+        import qsym.statistics : numericScore;
+        import qsym.ir : Sort;
+        auto item = outcomeType(result,true);
+        Sort sort;
+        if (!b.typePool.scalarSort(item,sort) || sort == Sort.complex) return Report.init;
+        auto trace = probe.choice;
+        auto score = b.lambda(numericScore(a,b,item,sort));
+        auto weighted = b.distribution(b.empty(),BoundOp.distributionWeight,[score,trace.kept]);
+        trace.integral = b.normalize(b.distribution(b.empty(),BoundOp.distributionMass,[weighted]),4096,true);
+        auto m = trace.integral.output;
+        if (trace.integral.exhausted || b.node(m).op != BoundOp.scalar) return Report.init;
+        trace.integralDomain = b.normalize(b.defined(m),4096,true);
+        if (trace.integralDomain.exhausted || trace.integralDomain.output != b.scalar(b.empty(),a.boolean(true)))
+            return Report.init;
+        report.law.score = sort == Sort.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
+        report.law.mean = report.branch(syntax.scalar.format(a,a.at(b.node(m).data)));
+    }
     foreach (i,x; points) {
         string factor;
         if (weights[i] != BoundTerm.init) {

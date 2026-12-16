@@ -26,7 +26,7 @@ struct SourceEmbedding {
 string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionResult result,
                               Report report, bool expectation, SourceEmbedding input = SourceEmbedding.init,
                               bool checked = false, bool unnormalized = false, bool failureQuery = false) {
-    enforce(!expectation || report.meanTactic.length || report.readings !is null && report.law.mean.length,"no certified conditional mean available");
+    enforce(!expectation || report.meanTactic.length || (report.readings !is null || report.relation == "CheckedChoice") && report.law.mean.length,"no certified conditional mean available");
     auto certificate=syntax.exportCertificate(arena,result);
     auto endpoint=readableLean(arena,result);
 
@@ -86,7 +86,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
     auto checkedLaw = report.probe is null ? null : report.probe.choice;
     if (checkedLaw !is null) {
-        enforce(checked && !expectation,"a conditional checked law needs a marked query");
+        enforce(checked,"a conditional checked law needs a marked query");
         auto active = "(Test.answer γ).evalDirect ξ ρ = some true";
         code ~= endpointFor("Test",checkedLaw.test) ~ endpointFor("Kept",checkedLaw.kept) ~
             "\nnoncomputable def displayed" ~ args ~ " :=\n  if " ~ active ~
@@ -135,6 +135,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if (symbolic) {
         code ~= endpointFor("Average",report.readings.division.output);
         code ~= "\nnoncomputable def average" ~ args ~ " : Option ℝ := (Average.answer γ).evalDirect ξ ρ\n";
+    } else if (expectation && checkedLaw !is null) {
+        code ~= endpointFor("Average",checkedLaw.integral.output) ~
+            "\nnoncomputable def average" ~ args ~ " : Option ℝ :=\n" ~
+            "  if (Test.answer γ).evalDirect ξ ρ = some true then (Average.answer γ).evalDirect ξ ρ else some 0\n";
     } else if(expectation) code~=averageDefinition(law,report.leanMean);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
@@ -156,7 +160,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         if (name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
-    string linear, densityMass;
+    string linear, densityMass, checkedMean;
     if (report.probe !is null) {
         auto probe = report.probe;
         linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
@@ -167,8 +171,16 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             auto other = replay("Replay",checkedLaw.replay);
             linear ~= "  have hd : Binding.definedValue ((Test.answer γ).evalDirect ξ ρ) = some true := " ~ test ~ "\n" ~
                 "  have hm : Distribution.massValue ((Kept.answer γ).evalDirect ξ ρ) = some 1 := by\n" ~
-                "    qsym_stat " ~ mass ~ "\n" ~
-                "  exact (Distribution.checked_scores ((answer γ).evalDirect ξ ρ) _ _ hd hm " ~
+                "    qsym_stat " ~ mass ~ "\n";
+            if (expectation) {
+                auto domain = replay("AverageDomain",checkedLaw.integralDomain);
+                auto moment = replay("CheckedMoment",checkedLaw.integral);
+                checkedMean = linear ~
+                    "  have hdom : Binding.definedValue ((Average.answer γ).evalDirect ξ ρ) = some true := " ~ domain ~ "\n" ~
+                    "  refine Distribution.checked_mean ((answer γ).evalDirect ξ ρ) _ _ (" ~ law.score ~ ") _ hd hm hdom " ~
+                    "?_ (probeProof.trans (" ~ other ~ ").symm)\n  qsym_stat " ~ moment ~ "\n";
+            }
+            linear ~= "  exact (Distribution.checked_scores ((answer γ).evalDirect ξ ρ) _ _ hd hm " ~
                 "(probeProof.trans (" ~ other ~ ").symm))." ~ (unnormalized ? "2" : "1") ~ "\n";
         } else if (scored) {
             auto proof = probe.continuous;
@@ -284,6 +296,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~ input.run ~
             " (Distribution.withFailure (displayed γ ξ ρ) (errorProbability γ ξ ρ)) := by\n" ~
             "  rw [sourceSound γ ξ ρ]\n  unfold displayed errorProbability\n" ~ linear ~ "#qsym_check_axioms reported\n";
+        if (expectation) code ~= "\ntheorem expected" ~ args ~ " :\n    Distribution.CheckedMean " ~
+            input.run ~ " (" ~ law.score ~ ") (average γ ξ ρ) := by\n" ~
+            "  rw [sourceSound γ ξ ρ]\n  unfold average\n" ~ checkedMean ~ "#qsym_check_axioms expected\n";
     }
     if (scored) {
         auto target = checked ? "(Distribution.tagSuccess (displayed γ ξ ρ))" : "(displayed γ ξ ρ)";
