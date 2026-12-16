@@ -351,6 +351,139 @@ theorem square_eq (op : Option R → Option R → Option R)
 #qsym_check_axioms map_power_eq
 #qsym_check_axioms apply_power_eq
 
+/- Dense natural coefficients, from constant to leading. The identities
+below relate them to the actual partial operations in a recurrence body. -/
+namespace Coefficients
+
+def eval (n : ℕ) : List ℕ → ℕ
+  | [] => 0
+  | x::xs => x + n * eval n xs
+
+def plus : List ℕ → List ℕ → List ℕ
+  | [], ys => ys
+  | xs, [] => xs
+  | x::xs, y::ys => (x+y) :: plus xs ys
+
+def times : List ℕ → List ℕ → List ℕ
+  | [], _ => []
+  | x::xs, ys => plus (ys.map (x * ·)) (0 :: times xs ys)
+
+def power (xs : List ℕ) : ℕ → List ℕ
+  | 0 => [1]
+  | k+1 => times xs (power xs k)
+
+theorem eval_plus (n : ℕ) (xs ys : List ℕ) :
+    eval n (plus xs ys) = eval n xs + eval n ys := by
+  induction xs generalizing ys with
+  | nil => simp [plus, eval]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [plus, eval]
+    | cons y ys => rw [plus, eval, eval, eval, ih]; ring
+
+theorem eval_times (n : ℕ) (xs ys : List ℕ) :
+    eval n (times xs ys) = eval n xs * eval n ys := by
+  induction xs with
+  | nil => simp [times, eval]
+  | cons x xs ih =>
+    have scale : eval n (ys.map (x * ·)) = x * eval n ys := by
+      clear ih
+      induction ys with
+      | nil => simp [eval]
+      | cons y ys h => rw [List.map_cons, eval, eval, h]; ring
+    rw [times, eval_plus, scale, eval, eval, ih]
+    ring
+
+theorem eval_power (n : ℕ) (xs : List ℕ) (k : ℕ) :
+    eval n (power xs k) = eval n xs ^ k := by
+  induction k with
+  | zero => simp [power, eval]
+  | succ k ih => rw [power, eval_times, ih, pow_succ']
+
+def Represents (n : ℕ) (e : Option ℕ) (cs : List ℕ) := e = some (eval n cs)
+
+theorem index (n : ℕ) : Represents n (some n) [0,1] := by simp [Represents, eval]
+
+theorem constant (n c : ℕ) {e : Option ℕ} (h : e=some c) : Represents n e [c] := by
+  simp [Represents, h, eval]
+
+theorem add {n : ℕ} {e f : Option ℕ} {xs ys : List ℕ}
+    (he : Represents n e xs) (hf : Represents n f ys) :
+    Represents n (Functions.addN.apply e f) (plus xs ys) := by
+  unfold Represents at *
+  rw [he, hf, eval_plus]
+  exact AffineRecurrence.apply2_some Functions.addN _ _ True.intro
+
+theorem mul {n : ℕ} {e f : Option ℕ} {xs ys : List ℕ}
+    (he : Represents n e xs) (hf : Represents n f ys) :
+    Represents n (Functions.mulN.apply e f) (times xs ys) := by
+  unfold Represents at *
+  rw [he, hf, eval_times]
+  exact AffineRecurrence.apply2_some Functions.mulN _ _ True.intro
+
+theorem pow (op : Option ℕ → Option ℕ) (k : ℕ) (hop : ∀ a, op (some a)=some (a^k))
+    {n : ℕ} {e : Option ℕ} {xs : List ℕ} (he : Represents n e xs) :
+    Represents n (op e) (power xs k) := by
+  unfold Represents at *
+  rw [he, hop, eval_power]
+
+def entries : (cs : List ℕ) → Fin cs.length → ℕ
+  | [] => fun i => i.elim0
+  | x::xs => Fin.cons x (entries xs)
+
+theorem evaluate (cs : List ℕ) (n : ℕ) :
+    (∑ i, entries cs i * n ^ i.val) = eval n cs := by
+  induction cs with
+  | nil => simp [eval]
+  | cons x xs ih =>
+    rw [eval, ← ih]
+    change (∑ i : Fin (xs.length+1), entries (x::xs) i * n ^ i.val) = _
+    rw [Fin.sum_univ_succ]
+    simp only [entries, Fin.cons_zero, Fin.cons_succ, Fin.val_zero, Fin.val_succ, pow_zero,
+      mul_one, pow_succ', Finset.mul_sum]
+    apply congrArg (x + ·)
+    apply Finset.sum_congr rfl
+    intro i _
+    ac_rfl
+
+end Coefficients
+
+def Sequence.polynomial (cs : List ℕ) : Sequence ℕ :=
+  ⟨cs.length, fun i j => i.val.choose j.val, fun i => 0^i.val, Coefficients.entries cs⟩
+
+theorem Sequence.polynomial_value (cs : List ℕ) (n : ℕ) :
+    (polynomial cs).value n = Coefficients.eval n cs := by
+  have h : (polynomial cs).state n = fun i => n^i.val := by
+    cases cs with
+    | nil => funext i; exact i.elim0
+    | cons x xs =>
+      simpa only [state, affinePower, polynomial, one_pow, mul_one, one_mul, add_zero, List.length_cons]
+        using affinePower_state 1 0 xs.length n
+  rw [value, h, dot_eq]
+  exact Coefficients.evaluate cs n
+
+/-- Exchange initial and output vectors. Using this realization for a
+polynomial keeps all its parameters in the initial state, even when the
+sequence is inserted as a forcing term in a larger matrix. -/
+def Sequence.dual (s : Sequence R) : Sequence R :=
+  ⟨s.size, s.matrix.transpose, s.output, s.initial⟩
+
+theorem Sequence.dual_value (s : Sequence R) (n : ℕ) :
+    s.dual.value n = s.value n := by
+  rw [value, value, dot_eq, dot_eq]
+  change dotProduct s.initial ((s.matrix.transpose ^ n).mulVec s.output) =
+    dotProduct s.output ((s.matrix ^ n).mulVec s.initial)
+  rw [← Matrix.transpose_pow, Matrix.dotProduct_mulVec, Matrix.vecMul_transpose, dotProduct_comm]
+
+#qsym_check_axioms Sequence.dual_value
+
+theorem polynomial_eq {n : ℕ} {e : Option ℕ} {cs : List ℕ} (h : Coefficients.Represents n e cs) :
+    e = some ((Sequence.polynomial cs).dual.value n) := by
+  rw [Sequence.dual_value, Sequence.polynomial_value]
+  exact h
+
+#qsym_check_axioms polynomial_eq
+
 /-- A power at the index plus a literal k: the geometric sequence scaled by
 its k-th power. -/
 theorem geometric_shift_eq (op : Option R → Option ℕ → Option R)
