@@ -15319,8 +15319,20 @@ final class Bindings{
 				else if(!(literal&&number.one)) term=mul(scalar(c,value),term);
 				plus(term);
 			}
-			// An atom of the bindings that cancels is still read.
-			foreach(a;p.atoms) if(!(a&strictScalar)&&!(a in used)) plus(mul(scalar(c,arena.real_(Rational(0))),embedded(a)));
+			// Cancellation preserves the domain of every factor. In particular
+			// the simplification of a coefficient can erase an embedded scalar
+			// atom, even when the binding that it multiplied survives. Read the
+			// surviving atoms with the same strict polynomial rules before
+			// restoring the missing factors as zero products.
+			if(any) foreach(a;p.atoms) if(a&strictScalar){
+				StrictPolynomial kept;
+				if(strictPolynomial(sum.id,kept,true,derive)) foreach(b;kept.atoms) used[b]=true;
+				break;
+			}
+			foreach(a;p.atoms) if(!(a in used)){
+				auto atom=a&strictScalar?scalar(c,arena.castTo(arena.at(a&~strictScalar),Sort.real_)):embedded(a);
+				plus(mul(scalar(c,arena.real_(Rational(0))),atom));
+			}
 			if(!any) sum=scalar(c,arena.real_(Rational(0)));
 			foreach_reverse(condition;p.conditions) sum=guard(at(condition),sum);
 			return sum;

@@ -4466,6 +4466,10 @@ private Case[] cases(){
 	Case("RandomSecondInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(1/3,δ(v+1)),scaleD(2/3,δ(v-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/9·n+8/9):ℝ)"),
 	Case("RandomSecondDoubling","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/2)^n:ℝ)"),
 	Case("RandomSecondPower","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/4):ℝ)"),
+	// Lower moments of the two calls introduce irrational coefficients,
+	// which cancel in the second moment without losing their domain.
+	Case("RandomSecondLagged","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x^2:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else addD(scaleD(1/2,bindD(f(n sub 1),λ(v:ℕ).δ(2*v))),scaleD(1/2,bindD(f(n sub 2),λ(v:ℕ).δ(2*v)))))(n)))","ℕ→ℝ","λ(n:ℕ). -1/6·(-sqrt(3)+1)^n·sqrt(3)+1/6·(sqrt(3)+1)^n·sqrt(3)"),
+	Case("MissingSecondLag","defined(massD(weightD(λ(x:ℕ).(x^2:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(n) else addD(scaleD(1/2,bindD(f(n sub 1),λ(v:ℕ).δ(2*v))),scaleD(1/2,bindD(f(n sub 2),λ(v:ℕ).δ(2*v)))))(1))))","𝔹","false"),
 	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+n·(1/4·n+1/4):ℝ)"),
 	// The second moment of the number of cycles of a random permutation,
 	// whose rows read its mean, an open sum, as their forcing.
