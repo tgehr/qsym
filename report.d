@@ -1169,3 +1169,24 @@ unittest {
     assert(filter("if t<1 then δ(t+1) else zeroD(ℝ)").restriction is null);
     assert(filter("if t<1 then δ(2) else zeroD(ℕ)").restriction is null);
 }
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    auto prior = "weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD())";
+    Report law(string step, bool normalize = true) {
+        FunctionSyntax syntax;
+        auto term = "bindD(" ~ prior ~ ",λ(x:ℝ)." ~ step ~ ")";
+        auto result = syntax.run(a,term);
+        return queryReport(a,result,true,"p",false,false,normalize,&syntax);
+    }
+    auto keep = "scaleD(x,δ(δ(x)))";
+    auto raw = law(keep,false);
+    assert(raw.measure("p") == "([0≤p∧p≤1]·p)·λ[p]",raw.measure("p"));
+    auto conditioned = law(keep);
+    assert(conditioned.measure("p") == "2·" ~ raw.measure("p"),conditioned.measure("p"));
+    // The second score cannot be dropped when there is a positive failure
+    // component. Nor may a non-identity response be read as the input.
+    assert(law("addD(" ~ keep ~ ",scaleD(1-x,δ(zeroD(ℝ))))").relation != "ScoreDensity");
+    assert(law("scaleD(x,δ(δ(x+1)))").relation != "ScoreDensity");
+}
