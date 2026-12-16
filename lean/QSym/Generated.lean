@@ -13624,4 +13624,11 @@ theorem r_sum_multiple_exponent_CZ (v_x : Option (Ty.denote .complex)) (v_k : Op
 
 #qsym_check_axioms r_sum_multiple_exponent_CZ
 
+theorem r_real_positive_erfc (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Value.lt (some (((0) : Int) : ℝ)) (Functions.erfcR.apply v_x)) (some true) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_positive_erfc
+
 end QSym.Generated

@@ -1,3 +1,4 @@
+import QSym.ErrorBounds
 import QSym.DistributionGaussianSymbolic
 import QSym.DistributionExponentialInterval
 
@@ -284,21 +285,8 @@ theorem erfc_hasDerivAt (x : ℝ) :
   (erf_hasDerivAt x).const_sub 1
 
 /-- The complement of the error function vanishes at infinity. -/
-theorem erfc_tendsto_atTop : Tendsto Functions.erfcR.value atTop (𝓝 0) := by
-  have hi : IntegrableOn (fun t : ℝ => Real.exp (-t ^ 2)) (Ioi 0) volume := by
-    have h := (integrable_exp_neg_mul_sq (b := 1) one_pos).integrableOn (s := Ioi (0 : ℝ))
-    simpa using h
-  have h := intervalIntegral_tendsto_integral_Ioi (0 : ℝ) hi tendsto_id
-  have hv : ∫ t in Ioi (0 : ℝ), Real.exp (-t ^ 2) = √Real.pi / 2 := by
-    have h1 := integral_gaussian_Ioi 1
-    simpa using h1
-  rw [hv] at h
-  have h2 := (h.const_mul (2 / √Real.pi)).const_sub 1
-  have hpi : 2 / √Real.pi * (√Real.pi / 2) = 1 := by
-    have hne : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
-    field_simp
-  rw [hpi, sub_self] at h2
-  exact h2
+theorem erfc_tendsto_atTop : Tendsto Functions.erfcR.value atTop (𝓝 0) :=
+  FunctionOrder.erfc_tendsto_atTop
 
 theorem erf_apply (y : ℝ) : Functions.erfR.apply (some y) = some (Functions.erfR.value y) := by
   simp [Function1.apply, Functions.erfR]

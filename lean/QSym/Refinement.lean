@@ -10,6 +10,7 @@ import QSym.CubeRootSigns
 import QSym.SignThresholds
 import QSym.SignDifferences
 import QSym.DecreasingSigns
+import QSym.ErrorBounds
 import QSym.LogBaseSigns
 import QSym.DecreasingThresholds
 import QSym.IntegerEquations
@@ -427,6 +428,7 @@ macro "qsym_scalar" : tactic => `(tactic| (
   | solve | (apply Value.refines_interval_point_join_more <;> assumption)
   | solve | (apply Value.refines_interval_point_join_opposite_more <;> assumption)
   | solve | qsym_extrema
+  | solve | (simp only [Int.cast_zero]; exact Value.refines_positive_erfc _)
   | exact Value.refines_sign_sinh _
   | exact Value.refines_sign_tanh _
   | exact Value.refines_sign_asinh _

@@ -9,6 +9,11 @@ import std.exception:enforce;
 struct Example{ string name,input,expected; string[] facts; }
 Example[] examples(){
 	return [
+		Example("ScaledDifference","2*x≠2*y","x≠y"),
+		Example("ScaledMonotone","1/2*erf(x)≠1/2*erf(y)","x≠y"),
+		Example("NormalInterval","1/2*erf(3/2*sqrt(2))≠1/2*erf(sqrt(2))","true"),
+		Example("PositiveComplement","0<erfc(x)","true"),
+		Example("PositiveTails","1/2*erfc(x)+1/2*erfc(y)≠0","true"),
 		Example("LinearEquality","[3*x+1=7]","[x=2]"),
 		Example("NegativeLinearEquality","[-2*x+3=9]","[x=-3]"),
 		Example("QuadraticGuard","[x^2=1]*[x<1]","[x=-1]"),

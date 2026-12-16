@@ -10,6 +10,8 @@ struct Example{ string name,input,expected; string[] facts; }
 Example[] examples(){
 	return [
 
+		Example("TailLogDomain","0<erfc(log(x))","0<x"),
+		Example("ScaledLogDomain","2*log(x)≠2*log(y)","0<x∧0<y"),
 		Example("MinLogDomain","min(log(x),log(y))","0<x∧0<y"),
 		Example("MaxLogDomain","max(log(x),log(y))","0<x∧0<y"),
 		Example("MinSqrtDomain","min(sqrt(x),sqrt(y))","0≤x∧0≤y"),

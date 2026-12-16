@@ -1902,3 +1902,6 @@ rewrite sum_negative_exponent_CZ(x:ℂ,n:ℕ):powCZ(x,-castNZ(n))⇒powCN(x⁻¹
 rewrite sum_multiple_exponent_QZ(x:ℚ,k:ℤ,n:ℤ):powQZ(x,k*n)⇒powQZ(powQZ(x,k),n) when x≠0,literal(k);
 rewrite sum_multiple_exponent_RZ(x:ℝ,k:ℤ,n:ℤ):powRZ(x,k*n)⇒powRZ(powRZ(x,k),n) when x≠0,literal(k);
 rewrite sum_multiple_exponent_CZ(x:ℂ,k:ℤ,n:ℤ):powCZ(x,k*n)⇒powCZ(powCZ(x,k),n) when x≠0,literal(k);
+
+# The complement of the error function is strictly positive on all of ℝ.
+fact real_positive_erfc(x:ℝ):0<erfc(x);

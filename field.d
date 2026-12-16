@@ -488,17 +488,31 @@ package final class Field{
 			}
 			if(minimum>0) common~=Factor(f.atom,minimum);
 		}
-		if(!common.length) return false;
-		auto s=a.sort(t); Term[] quotients;
+		// Pull equally scaled summands back to unit coefficients. This
+		// exposes comparisons of the underlying atoms without dividing by
+		// a symbolic quantity or enlarging the coefficients.
+		auto s=a.sort(t);
+		Number scale=Number(1);
+		if(s==Sort.real_){
+			auto c=terms[0].coefficient;
+			if(c.re<Rational(0)) c=-c;
+			if(!c.zero&&!c.one){
+				scale=c;
+				foreach(m;terms[1..$]) if(m.coefficient!=c&&m.coefficient!=-c){ scale=Number(1); break; }
+			}
+		}
+		if(!common.length&&scale.one) return false;
+		Term[] quotients;
 		foreach(m;terms){
 			Factor[] rest;
 			foreach(f;m.factors){
 				foreach(g;common){ budget.spend(); if(g.atom==f.atom) f.exponent-=g.exponent; }
 				if(f.exponent) rest~=f;
 			}
-			quotients~=emit(Mono(m.coefficient,rest),s);
+			auto c=scale.one?m.coefficient:m.coefficient==scale?Number(1):Number(-1);
+			quotients~=emit(Mono(c,rest),s);
 		}
-		x=base(Mono(Number(1),common),s); y=balanced(quotients,Op.add,s); return true;
+		x=emit(Mono(scale,common),s); y=balanced(quotients,Op.add,s); return true;
 	}
 	private Mono[] collect(Mono[] p){
 		sort!((x,y)=>order(x,y)>0)(p);
