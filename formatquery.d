@@ -57,7 +57,7 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
             auto moment = mass(b.distribution(ctx, BoundOp.distributionWeight, [b.lambda(score), joint]));
             return normalize ? b.primitive(a.mul(one,one,true), [moment,inverse]) : moment;
         });
-        enforce(value != BoundTerm.init, "expected a real-valued scalar or numeric product");
+        enforce(value != BoundTerm.init, "expected real numbers or a product of real numbers");
         // Each component already has its own weighted score and divisor.
         return FunctionResult(b, value, b.normalize(value, 4096, true));
     }
