@@ -29,7 +29,7 @@ struct ProjectedObservation {
     Query kind;
     uint axis;
 
-    string specification(FunctionResult result, string run, bool checked, bool raw) const {
+    string specification(FunctionResult result, string run, bool checked, bool raw) {
         import qsym.collected : outcomeType;
         import qsym.ir : Sort;
         auto b = result.bindings;
@@ -45,24 +45,59 @@ struct ProjectedObservation {
             expr ~= "let success := " ~ (checked ? bind ~ " d (some some)" : "d") ~ "\n     ";
             if (kind == Query.measure) expr ~= "let v := success\n     ";
             else {
-                Sort sort;
-                enforce(b.typePool.scalarSort(ty,sort) && sort != Sort.complex,
-                        "a projection certificate needs a scalar score");
-                string score = "some x";
-                if (sort == Sort.boolean) score = "Value.mask (some x) (some ((1 : ℤ) : ℝ))";
-                if (sort == Sort.natural) score = "Functions.castNZ.apply (" ~ score ~ ")";
-                if (sort == Sort.natural || sort == Sort.integer)
-                    score = "Functions.castZQ.apply (" ~ score ~ ")";
-                if (sort != Sort.boolean && sort != Sort.real_)
-                    score = "Functions.castQR.apply (" ~ score ~ ")";
-                if (kind == Query.cdf) score = "Value.mask (Value.le (" ~ score ~ ") (some (ξ.real " ~
-                    text(axis) ~ "))) (some ((1 : ℤ) : ℝ))";
-                expr ~= "let v := Distribution.massValue (Distribution.weightValue\n" ~
-                        "       (some fun x => " ~ score ~ ") success)\n     ";
+                // A product mean is a product of scores of the same sample.
+                // Evaluate each score on the source law, retaining all partial
+                // casts and projections. The shape is that of the *result*.
+                import qsym.types : TypeId, TypeKind;
+                auto types = b.typePool;
+                string coordinate(TypeId t, TypeId output, string x) {
+                    auto v = types.view(t);
+                    if (v.kind == TypeKind.tuple || v.kind == TypeKind.vector) {
+                        auto target = types.view(output);
+                        string[] values;
+                        while (v.kind == TypeKind.tuple) {
+                            values ~= coordinate(v.fields[0],target.kind == TypeKind.vector ? target.fields[0] : target.fields[values.length],
+                                "(" ~ x ~ ").map Prod.fst");
+                            x = "(" ~ x ~ ").map Prod.snd";
+                            v = types.view(types.tuple(v.fields[1..$]));
+                        }
+                        foreach (i; 0 .. v.length) {
+                            auto item = target.kind == TypeKind.vector ? target.fields[0] : target.fields[values.length];
+                            values ~= coordinate(v.fields[0],item,text("Tensor.getValue (",x,") (some ",i,")"));
+                        }
+                        string pack(TypeId shape, size_t first) {
+                            auto u = types.view(shape);
+                            if (u.kind == TypeKind.tuple)
+                                return "Tensor.pairValue (" ~ values[first] ~ ")\n       (" ~
+                                    pack(types.tuple(u.fields[1..$]),first+1) ~ ")";
+                            string row = "Tensor.nilValue";
+                            foreach_reverse(i; first .. values.length)
+                                row = "Tensor.consValue (" ~ values[i] ~ ")\n       (" ~ row ~ ")";
+                            return row;
+                        }
+                        return pack(output,0);
+                    }
+                    Sort sort;
+                    enforce(types.scalarSort(t,sort) && sort != Sort.complex,
+                            "a projection certificate needs a numeric score");
+                    auto score = x;
+                    if (sort == Sort.boolean) score = "Value.mask (" ~ x ~ ") (some ((1 : ℤ) : ℝ))";
+                    if (sort == Sort.natural) score = "Functions.castNZ.apply (" ~ score ~ ")";
+                    if (sort == Sort.natural || sort == Sort.integer)
+                        score = "Functions.castZQ.apply (" ~ score ~ ")";
+                    if (sort != Sort.boolean && sort != Sort.real_)
+                        score = "Functions.castQR.apply (" ~ score ~ ")";
+                    if (kind == Query.cdf) score = "Value.mask (Value.le (" ~ score ~ ") (some (ξ.real " ~
+                        text(axis) ~ "))) (some ((1 : ℤ) : ℝ))";
+                    auto moment = "Distribution.massValue (Distribution.weightValue\n" ~
+                        "       (some fun x => " ~ score ~ ") success)";
+                    return kind == Query.mean && !raw ?
+                        "Value.mul (" ~ moment ~ ") (Value.inv (Distribution.massValue success))" : moment;
+                }
+                expr ~= "let v := " ~ coordinate(ty,b.type(query.original),"some x") ~ "\n     ";
             }
         }
-        if (raw) return expr ~ "v";
-        if (kind == Query.mean) return expr ~ "Value.mul v (Value.inv (Distribution.massValue success))";
+        if (raw || kind == Query.mean) return expr ~ "v";
         return expr ~ "let z := Distribution.massValue d\n     Binding.conditionalValue (Value.nonzero z)\n       " ~
             (kind == Query.measure ? "(Distribution.scaleValue (Value.inv z) v) Distribution.zeroValue" :
             "(Value.mul v (Value.inv z)) " ~ (kind == Query.error ? "(some ((1 : ℤ) : ℝ))" : "(some ((0 : ℤ) : ℝ))"));
