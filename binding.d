@@ -16786,7 +16786,13 @@ final class Bindings{
 	private uint projectionSource(BoundNode n){
 		if(n.op==BoundOp.pair&&nodes[n.a].op==BoundOp.first){
 			auto source=nodes[n.a].a,tail=nodes[n.b];
-			if(nodes[source].type==n.type&&tail.op==BoundOp.rest&&tail.a==source) return source;
+			if(nodes[source].type!=n.type) return uint.max;
+			if(tail.op!=BoundOp.rest){
+				auto projected=projectionSource(tail);
+				if(projected==uint.max) return uint.max;
+				tail=nodes[projected];
+			}
+			if(tail.op==BoundOp.rest&&tail.a==source) return source;
 		}
 		if(n.op!=BoundOp.vectorCons||nodes[n.a].op!=BoundOp.get) return uint.max;
 		auto source=nodes[n.a].a;
@@ -17019,6 +17025,18 @@ final class Bindings{
 			}
 			return current;
 		}
+		// Contract a product all at once. A tuple with just its suffix
+		// rebuilt still needs that suffix in constructor form for the
+		// recurrence solvers, the printer and later substitutions.
+		uint projectionProof(uint id,uint source){
+			auto q=nodes[id];
+			if(q.op==BoundOp.vectorCons) return emit(BindingRule.vectorEta,id,source);
+			if(nodes[q.b].op==BoundOp.rest) return emit(BindingRule.pairEta,id,source);
+			auto tail=projectionSource(nodes[q.b]);
+			auto pair=rebuild(at(id),context(at(id)),[at(q.a),at(tail)]);
+			auto prefix=emit(BindingRule.congr,id,pair.id,emit(BindingRule.refl,q.a,q.a),projectionProof(q.b,tail));
+			return emit(BindingRule.trans,id,source,prefix,emit(BindingRule.pairEta,pair.id,source));
+		}
 		// A term with the arguments of its calls of variables in that normal
 		// form, and the proof by congruence down to them: the solvers of a
 		// recursion read its calls at `n-2`, which it may call at `(n-1)-1`.
@@ -17039,9 +17057,8 @@ final class Bindings{
 						p=emit(BindingRule.congr,x,result,parts[0],parts[1],parts[2]);
 					}
 					auto source=projectionSource(nodes[result]);
-					if(source!=uint.max){
-						auto rule=q.op==BoundOp.pair?BindingRule.pairEta:BindingRule.vectorEta;
-						p=emit(BindingRule.trans,x,source,p,emit(rule,result,source));
+					if(source!=uint.max&&nodes[source].op!=BoundOp.rest){
+						p=emit(BindingRule.trans,x,source,p,projectionProof(result,source));
 						result=source;
 					}
 				}
@@ -30857,9 +30874,10 @@ final class Bindings{
 			if(domains&&next==BoundTerm.init&&(current.op==BoundOp.primitive||current.op==BoundOp.guard)&&current.a!=uint.max&&nodes[current.a].op==BoundOp.bottom){ next=bottom(ctx,type(at(result.output))); rule=BindingRule.shortCircuit; }
 			if(next==BoundTerm.init&&(current.op==BoundOp.vectorCons||current.op==BoundOp.pair)){
 				auto source=projectionSource(current);
-				if(source!=uint.max){
-					next=at(source);
-					rule=current.op==BoundOp.vectorCons?BindingRule.vectorEta:BindingRule.pairEta;
+				if(source!=uint.max&&nodes[source].op!=BoundOp.rest&&steps<budget){
+					++steps;
+					chain~=RewriteFrame(t.id,result.output,result.proof,projectionProof(result.output,source));
+					return Result(source,uint.max);
 				}
 			}
 			if(domains&&next==BoundTerm.init){
