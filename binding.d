@@ -3827,24 +3827,28 @@ final class Bindings{
 	// A body whose calls read the recursion only at its natural argument
 	// less a positive literal, through branches, guards and binary
 	// operations whose readings below the argument are those above.
-	private bool rankedCalls(uint id,uint depth_=0){
-		if(!depends(at(id),1)) return true;
+	private bool rankedCalls(uint id,uint depth_=0,uint index=1){
+		if(!depends(at(id),index)) return true;
 		if(depth_>=256) return false;
 		auto q=nodes[id];
 		if(q.op==BoundOp.apply){
-			if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=1||!primitiveOp(q.b,Op.builtin)) return false;
+			if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=index||!primitiveOp(q.b,Op.builtin)) return false;
 			auto arg=nodes[q.b]; ulong amount;
-			return arena.view(arena.at(arg.data)).value==Builtin.subN&&nodes[arg.a].op==BoundOp.variable&&nodes[arg.a].data==0&&
+			return arena.view(arena.at(arg.data)).value==Builtin.subN&&nodes[arg.a].op==BoundOp.variable&&nodes[arg.a].data==index-1&&
 				naturalLiteral(arg.b,amount)&&amount>0;
 		}
-		if(q.op==BoundOp.conditional) return rankedCalls(q.a,depth_+1)&&rankedCalls(q.b,depth_+1)&&rankedCalls(q.c,depth_+1);
-		if(q.op==BoundOp.guard) return !depends(at(q.a),1)&&rankedCalls(q.b,depth_+1);
+		if(q.op==BoundOp.conditional) return rankedCalls(q.a,depth_+1,index)&&rankedCalls(q.b,depth_+1,index)&&rankedCalls(q.c,depth_+1,index);
+		if(q.op==BoundOp.guard) return !depends(at(q.a),index)&&rankedCalls(q.b,depth_+1,index);
+		// In the continuation of a sample the recursive callback and its
+		// natural argument both move out by one binder.
+		if(q.op==BoundOp.distributionBind&&nodes[q.b].op==BoundOp.lambda)
+			return rankedCalls(q.a,depth_+1,index)&&rankedCalls(nodes[q.b].a,depth_+1,index+1);
 		if(q.op==BoundOp.lambda||q.a==uint.max||q.b==uint.max||q.c!=uint.max) return false;
 		if(q.op==BoundOp.primitive){
 			auto k=arena.view(arena.at(q.data)).op;
 			if(k==Op.mask||k==Op.and_||k==Op.or_) return false;
 		}
-		return rankedCalls(q.a,depth_+1)&&rankedCalls(q.b,depth_+1);
+		return rankedCalls(q.a,depth_+1,index)&&rankedCalls(q.b,depth_+1,index);
 	}
 	// Project a ranked kernel into an ordinary scalar recurrence. Every call
 	// must either be missing or consult a strictly smaller natural index.
@@ -25762,7 +25766,7 @@ final class Bindings{
 			try{
 				auto n=node(t); if(n.op!=BoundOp.distributionKernel) return Result(uint.max,uint.max);
 				auto source=at(n.a),fn=at(node(source).a),fv=pool.view(type(fn)),outer=context(t);
-				if(fv.fields[0]!=scalarType(Sort.natural)||!rankedCalls(node(fn).a)) return Result(uint.max,uint.max);
+				if(fv.fields[0]!=scalarType(Sort.natural)||!programBody(fn)||!rankedCalls(node(fn).a)) return Result(uint.max,uint.max);
 				BoundTerm rows; uint reduced;
 				if(!pointMassRows(source,rows,reduced,false)) return Result(uint.max,uint.max);
 				auto recursion=inheritHint(source,functionFixed(rows,false)),valueType=pool.function_(fv.fields[0],pool.view(fv.fields[1]).fields[0]);
@@ -27410,7 +27414,7 @@ final class Bindings{
 					// points then agree. Expose the ordinary function to the
 					// mass and moment readers. Direct branches are handled in
 					// the opposite direction by canonicalKernel.
-					if(arg==scalarType(Sort.natural)&&programBody(fn)&&depends(at(node(fn).a),1)&&
+					if(arg==scalarType(Sort.natural)&&depends(at(node(fn).a),1)&&
 						!rankedBranches(fn)&&rankedCalls(node(fn).a)&&drawShaped(node(fn).a,1)){
 						auto fixedFn=inheritHint(t,functionFixed(fn,false));
 						if(node(fixedFn).op==BoundOp.fixed){
@@ -35988,7 +35992,7 @@ final class Bindings{
 			if(p.rule==BindingRule.kernelCounted) returnAt[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.distributionKernelTwoRounds) returnAt[p.from]=true;
 			// A ranked kernel of point masses reads its program below its argument.
-			if(p.rule==BindingRule.kernelDiracRanked||p.rule==BindingRule.kernelRankedFunction) returnAt[p.from]=true;
+			if(p.rule==BindingRule.kernelDiracRanked||p.rule==BindingRule.kernelRankedFunction&&programBody(at(nodes[p.to].a))) returnAt[p.from]=true;
 			if(p.rule==BindingRule.distributionRankedMass||p.rule==BindingRule.distributionRankedDensity||p.rule==BindingRule.distributionRankedScale){
 				uint[] ops; auto obs=nodes[p.from];
 				returnAt[nodes[obs.op==BoundOp.distributionMass?observationInput(obs.a,ops):obs.a].a]=true;
@@ -40945,6 +40949,31 @@ final class Bindings{
 				}
 				case BindingRule.kernelRankedFunction:{
 					auto fn=nodes[n.a].a,id=to!string(p.from)~dimArg~" γ ξ ρ";
+					if(!programBody(at(fn))){
+						// A bind whose continuation reads another call is not a
+						// Recursion.Program. Prove the same lower-rank condition
+						// directly on its evaluation, pointwise under the binder.
+						string lower(uint j,uint index){
+							if(!depends(at(j),index)) return "rfl";
+							auto q=nodes[j];
+							if(q.op==BoundOp.apply){
+								ulong stride; enforce(naturalLiteral(nodes[q.b].b,stride)&&stride>0,"missing ranked stride");
+								return "(Distribution.Atomic.ReadsBelow.sub "~to!string(stride)~" (of_decide_eq_true rfl) x f g ih)";
+							}
+							if(q.op==BoundOp.conditional) return "(Binding.conditional_congr rfl "~lower(q.b,index)~" "~lower(q.c,index)~")";
+							if(q.op==BoundOp.lambda){
+								auto a=pool.view(types[q.type]).fields[0];
+								return "(congrArg some (funext (fun (_ : ("~leanType(a)~" : Binding.Ty).denote) => "~lower(q.a,index+1)~")))";
+							}
+							enforce(q.op==BoundOp.distributionBind||q.op==BoundOp.distributionAdd||q.op==BoundOp.distributionScale,"missing ranked draw");
+							return "(congrArg₂ "~valueOperation(q)~" "~lower(q.a,index)~" "~lower(q.b,index)~")";
+						}
+						auto callback=leanType(types[n.type]),body=nodes[fn].a;
+						auto step="(fun (g : ("~callback~" : Binding.Ty).denote) (x : ℕ) => "~name(body)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~callback~") (some g) ρ)))";
+						proof=".ofEq (fun ξ ρ => let h : Distribution.Atomic.ReadsLower id "~step~" := fun x f g ih => "~lower(body,1)~"; "~
+							"(Distribution.Atomic.ranked_functionValue h).trans (Distribution.Atomic.ranked_fixedValue h).symm)";
+						break;
+					}
 					proof=".ofEq (fun ξ ρ => (Distribution.Atomic.ranked_fixed_kernel (rec"~id~") _ (body"~id~") id "~rankedReads(nodes[fn].a)~").symm)";
 					break;
 				}

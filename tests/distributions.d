@@ -16,6 +16,10 @@ private Case[] cases(){
 	enum quicksort="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
 	enum quicksortZero="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
 	enum mixtureRetry="(μ(d:Distribution(ℝ)).addD(addD(δ((0:ℝ)),δ((1:ℝ))),scaleD(1/2,d)))";
+	string nestedRank(string next,string test="n≤1"){
+		return "(μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if "~test~" then δ(n) else addD(scaleD(1/2,δ(1)),scaleD(1/2,"~
+			"bindD(f(n sub 1),λ(u:ℕ).bindD(f("~next~"),λ(v:ℕ).δ(u+v))))))";
+	}
 	string binaryTree(string stop,string fork,bool swap=false,string input="n",string returned="n",string valueType="ℕ",string leaf="n"){
 		auto base="scaleD("~stop~",δ("~leaf~"))";
 		auto children="scaleD("~fork~",bindD(k("~input~"),λ(l:"~valueType~").bindD(k(n),λ(r:"~valueType~").δ("~returned~"))))";
@@ -5652,6 +5656,11 @@ private Case[] cases(){
 	Case("RankedMassUnitParam","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RankedMassNestedOutcome","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","1"),
 	Case("RankedMassSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000))","ℝ","1"),
+	// The second call sits under a binder for the first sample.
+	Case("NestedRankMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),"~nestedRank("n sub 2")~"(n)))","ℕ→ℝ","λ(n:ℕ). (-4/9·(-1/2)^n+1/3·n+4/9:ℝ)"),
+	Case("NestedRankMissing","defined(massD("~nestedRank("n sub 2","n=0")~"(1)))","𝔹","false"),
+	Case("NestedRankSame",nestedRank("n"),"ℕ→Distribution(ℕ)",""),
+	Case("NestedRankSample",nestedRank("u sub 1"),"ℕ→Distribution(ℕ)",""),
 	Case("RankedKernelPuncture","λ(y:ℝ).densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then (Λy.[y≠0]·λ[y]) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000000),y)","ℝ→ℝ","λ(y:ℝ). [y≠0]"),
 	Case("RankedKernelHole","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^2) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000),0)","ℝ","undefined(ℝ)"),
 	Case("RankedKernelRegular","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then pushforwardOnD(λ(x:ℝ).true,λ(x:ℝ).x^2) else addD(scaleD((n:ℝ),f(n sub 1)),scaleD((1-(n:ℝ)),f(n sub 2))))(1000),4)","ℝ","1/2"),
@@ -7641,6 +7650,11 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.RealDensityFibre.extract_components ")>=0,c.name);
 		if(c.name=="RankedConstantMoment"||c.name=="RankedConstantRational"||c.name=="RankedConstantUndefined")
 			enforce(certificate.indexOf("Recursion.RankedRow.expectPartial ")>=0,c.name);
+		if(c.name.indexOf("NestedRank")==0){
+			bool lower=c.name=="NestedRankMean"||c.name=="NestedRankMissing";
+			enforce((certificate.indexOf("Distribution.Atomic.ranked_functionValue ")>=0)==lower,c.name~" rank certificate");
+			if(!lower) enforce(text.indexOf("μ₀(")>=0,c.name~" zero-seeded callback");
+		}
 		if(c.name=="RankedKernelPuncture"||c.name=="RankedKernelThreeWay"||c.name=="RankedKernelStationary")
 			enforce((certificate.indexOf("Distribution.Atomic.ranked_fixed_kernel ")>=0)==(c.name!="RankedKernelStationary"),c.name);
 		if(c.name=="RankedUnitBillion"||c.name=="RankedUnitStateDependent"||c.name=="RankedUnitMissingEdge"||c.name=="RankedUnitIncomplete")
