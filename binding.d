@@ -38375,6 +38375,9 @@ final class Bindings{
 					proof=(s.repeated?"RepeatedSpectra.":"Spectral.")~(s.size==2?"two_value":"block_value")~" "~add~" "~mul~" "~inv~" "~pow~cast_~" "~ha~" "~hm~" "~hi~" "~hp~hc~units~args~raws~" "~raw(s.minus)~totals~" "~hn~" "~check(0)~" "~check(1)~" (QSym.Spectral"~tag~"_1_2.DomainCertificate.domain_correct ξ) "~mat~" "~vec~" "~hmat~" "~hv~" "~exponent;
 				}
 			}
+			// The final definitional comparison includes every coefficient
+			// and every row of the polynomial intertwining equations.
+			if(s.polynomial) code~="set_option maxHeartbeats 2000000 in\n";
 			code~="theorem spectral"~tag~spectralArgs~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := "~proof~"\n";
 			if(s.cubeZero||s.zeroRoot||s.jordan||s.triple||s.chains) code~="attribute [local semireducible] Value.add Value.mul\n";
 		}
