@@ -4,6 +4,23 @@ import QSym.ConstantKernel
 whenever the two integrals exist. No positivity hypothesis is needed. -/
 namespace QSym.Distribution
 
+/-- The mass determines a law on a singleton carrier. Its definedness is
+needed even for the zero test, which need not preserve divergence. -/
+theorem subsingleton_pairing {α : Type} [Subsingleton α] (x : α)
+    (d : Option (D α)) (m : ℝ) (mass : massValue d = some m) (f : α → ℝ) :
+    (d.bind fun a => integrate a (fun y => some (f y))) = some (m * f x) := by
+  cases d with
+  | none => contradiction
+  | some d =>
+    change integrate d (fun _ => some 1) = some m at mass
+    have h := integrate_constant_defined d (f x) ⟨_, mass⟩
+    have he : (fun y => some (f y)) = (fun _ : α => some (f x)) := by
+      funext y
+      rw [Subsingleton.elim y x]
+    rw [mass] at h
+    rw [Option.some_bind, he, h, mul_comm]
+    rfl
+
 private theorem both_defined {x y : Option ℝ} (h : Value.Defined (Value.add x y)) :
     Value.Defined x ∧ Value.Defined y := by
   cases x <;> cases y <;> simp_all [Value.Defined, Value.add]

@@ -157,12 +157,13 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     // On Bool, unlike larger carriers, the constant and indicator
     // scores span every total test. Only request the indicator where
     // it determines the complete law.
-    bool booleanLaw;
+    bool booleanLaw, unitLaw;
     if (!(mean || errorOnly)) {
         auto carrier = outcomeType(result,markers);
         import qsym.types : TypeId;
         booleanLaw = carrier != TypeId.init && result.bindings.typePool.view(carrier).kind == TypeKind.boolean;
-        if (!normalize && !booleanLaw) {
+        unitLaw = carrier != TypeId.init && result.bindings.typePool.view(carrier).kind == TypeKind.unit;
+        if (!normalize && !booleanLaw && !unitLaw) {
             if (syntax is null) return report;
             if (!markers) {
                 auto raw = restrictedDensity(a,*syntax,result,axis);
@@ -179,7 +180,19 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     if (r is null && booleanLaw && normalize)
         r = statistics(a,result,markers,false,normalize);
     if (r is null || normalize && mean && r.surviving.zero) return report;
-    if (booleanLaw && (!normalize || !r.evidence.zero)) {
+    if (unitLaw && (!normalize || !r.evidence.zero)) {
+        // On a singleton carrier the mass determines every total test.
+        import qsym.collected : Points;
+        Points points;
+        if (!r.surviving.zero) points.add("()","()",r.surviving);
+        auto law = points.render("Unit",r.evidence,r.evidence-r.surviving,normalize);
+        if (!law.literal.length) return Report.init;
+        if (!axis.length) {
+            law.display = (normalize ? r.surviving/r.evidence : r.surviving).toString;
+            law.atoms = null;
+        }
+        report = Report(law,"UnitProjection");
+    } else if (booleanLaw && (!normalize || !r.evidence.zero)) {
         import qsym.collected : Points;
         import qsym.binding : BoundTerm;
         if (r.integral.output == BoundTerm.init || hasNegativeScale(a,result)) return report;

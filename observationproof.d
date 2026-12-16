@@ -294,7 +294,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             (unnormalized ? "FailureMass " : "FailureShare ") ~ input.run ~ " " ~ input.run ~
             " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
     }
-    if(law.literal.length && report.relation != "ZeroEvidence" && report.relation != "BooleanProjection") {
+    auto massProjection = report.relation == "BooleanProjection" || report.relation == "UnitProjection";
+    if(law.literal.length && report.relation != "ZeroEvidence" && !massProjection) {
         bool emptyResult = !unnormalized && law.mass=="0";
         auto start = report.probe !is null && report.probe.flatInput
             ? "  rw [translation γ ξ ρ]" ~ (emptyResult ? "" : "\n  unfold")
@@ -379,7 +380,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "    rw [sourceSound γ ξ ρ]\n    unfold answer displayed Density.answer\n" ~
                 "    exact " ~ report.tactic ~ "\n  exact hd f\n#qsym_check_axioms reported\n";
         }
-        if (report.relation == "BooleanProjection") {
+        if (massProjection) {
             auto projected = unnormalized ? success : "(Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~ ")";
             auto m = weights ? "m" : "(" ~ r.moment.toString ~ ")";
             auto shown = weights ? "(displayed γ ξ ρ)" : "displayed";
@@ -398,21 +399,25 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                     "      · apply congrArg₂ Value.mul\n        · rfl\n        · qsym_collect_casts\n          qsym_collect_pairing\n" ~
                     "    rw [← he, hm]\n    qsym_collect_pairing\n";
             code ~= "  have hs : Distribution.massValue " ~ success ~ " = some " ~ u ~ " := by\n" ~
-                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ surviving ~ "\n" ~
-                "  have ht : Distribution.massValue (Distribution.weightValue\n" ~
-                "      (some fun x : Bool => some (if x then 1 else 0)) " ~ success ~ ") = some " ~ m ~ " := by\n" ~
-                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n";
-            if (weights)
-                code ~= "    refine Distribution.measurement_unit (hv.trans hm) ?_ ?_\n" ~
-                    "    · qsym_stat " ~ moment ~ "\n    · qsym_collect_casts\n      qsym_collect_pairing\n";
-            else code ~= "    qsym_stat " ~ moment ~ "\n";
+                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ surviving ~ "\n";
+            if (report.relation == "BooleanProjection") {
+                code ~= "  have ht : Distribution.massValue (Distribution.weightValue\n" ~
+                    "      (some fun x : Bool => some (if x then 1 else 0)) " ~ success ~ ") = some " ~ m ~ " := by\n" ~
+                    "    rw [sourceSound γ ξ ρ]\n    unfold answer\n";
+                if (weights)
+                    code ~= "    refine Distribution.measurement_unit (hv.trans hm) ?_ ?_\n" ~
+                        "    · qsym_stat " ~ moment ~ "\n    · qsym_collect_casts\n      qsym_collect_pairing\n";
+                else code ~= "    qsym_stat " ~ moment ~ "\n";
+            }
             code ~= "  intro f\n";
             if (!unnormalized)
                 code ~= "  have hz : Distribution.massValue " ~ input.run ~ " = some " ~ z ~ " := by\n" ~
                     "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
                     "  rw [Distribution.normalizeAgainst, hz, Option.some_bind, if_neg (by norm_num),\n" ~
                     "    Distribution.integrate_scaleValue]\n";
-            code ~= "  rw [Distribution.bool_pairing _ _ _ hs ht f]\n  unfold displayed\n" ~
+            auto pairing = report.relation == "UnitProjection" ?
+                "subsingleton_pairing () _ _ hs f" : "bool_pairing _ _ _ hs ht f";
+            code ~= "  rw [Distribution." ~ pairing ~ "]\n  unfold displayed\n" ~
                 (weights ? "  change (TrueWeight.answer γ).evalDirect ξ ρ = some m at hm\n  rw [hm, hn]\n" : "") ~
                 "  qsym_collect_pairing\n#qsym_check_axioms reported\n";
         }
