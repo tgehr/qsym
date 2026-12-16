@@ -241,8 +241,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Projection" || name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
+        if (name == "Positive" || name == "Projection" || name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
+    }
+    if (report.support !is null) {
+        auto outside = replay("Outside",report.support.outside);
+        auto positive = replay("Positive",report.support.positive);
+        report.tactic = "refine Distribution.PointRow.normalized _ _ _ " ~ report.support.point ~
+            " (by norm_num) ?_ ?_ ?_\n  · intro t; exact " ~ report.tactic ~
+            "\n  · qsym_stat " ~ outside ~ "\n  · exact " ~ positive;
     }
     string linear, densityMass, checkedMean;
     if (report.probe !is null) {

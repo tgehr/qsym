@@ -18,6 +18,11 @@ struct GuardedPoint {
     BindingResult domain, mass;
 }
 
+struct PointSupport {
+    BindingResult outside, positive;
+    string point;
+}
+
 struct ConstantValue {
     import qsym.binding : BoundTerm;
     BoundTerm source, scale, predicate;
@@ -48,6 +53,8 @@ struct Report {
     string leanMean; // a first moment referring to those same parameters
 
     BindingResult* restriction; // reweight a density by the mass of each retained row
+
+    PointSupport* support;
 
     bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
@@ -147,6 +154,10 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         if (!errorOnly) {
             auto constant = constantValue(a,*syntax,result,normalize);
             if (constant.available) return constant;
+            if (normalize) {
+                auto supported = pointSupport(a,result);
+                if (supported.available) return supported;
+            }
         }
     }
     if (!(mean || errorOnly)) {
@@ -438,6 +449,82 @@ private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult resul
     report.probe.continuous = proof;
     report.density = proof.density;
     return report;
+}
+
+/// A real kernel can return a constant up to a null set of exceptional
+/// rows. Probe the entire complement of a proposed point in each row.
+/// The caller may observe the normalized law on total tests only. Neither
+/// the row nor the original bind can be replaced inside another program.
+private Report pointSupport(Arena a, FunctionResult result) {
+    import qsym.ir : Sort, Number, Rational;
+    auto b = result.bindings, ctx = b.empty(), rt = b.scalarType(Sort.real_);
+    auto law = result.reduction.output, bind = b.node(law);
+    if (!b.integrateContinuous() || bind.op != BoundOp.distributionBind ||
+        b.type(law) != b.typePool.distribution(rt) || hasNegativeScale(a,result)) return Report.init;
+    auto source = b.node(b.at(bind.a)), kernel = b.node(b.at(bind.b));
+    if (kernel.op != BoundOp.lambda || source.op != BoundOp.distributionWeight ||
+        b.node(b.at(source.b)).op != BoundOp.distributionLebesgue ||
+        b.node(b.at(source.a)).op != BoundOp.lambda) return Report.init;
+
+    // Closed atoms only propose witnesses. A second distinct atom might
+    // still occur on a null or unreachable path.
+    Rational[] candidates;
+    uint budget = 256;
+    string proof(uint id) {
+        if (!budget) return null;
+        --budget;
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+        case BoundOp.distributionDirac:
+            auto point = b.node(b.at(n.a));
+            Number value;
+            import std.algorithm : canFind;
+            if (point.op == BoundOp.scalar && candidates.length < 4 &&
+                b.literalNumber(a.at(point.data),value) && !candidates.canFind(value.re))
+                candidates ~= value.re;
+            return "(.point _)";
+        case BoundOp.distributionZero: return ".reject";
+        case BoundOp.conditional:
+        case BoundOp.distributionAdd:
+            bool branch = n.op == BoundOp.conditional;
+            auto left = proof(branch ? n.b : n.a);
+            auto right = proof(branch ? n.c : n.b);
+            return left.length && right.length ?
+                (branch ? "(.branch _ " : "(.add ") ~ left ~ " " ~ right ~ ")" : null;
+        default: return null;
+        }
+    }
+    auto witness = proof(kernel.a);
+    if (!witness.length || !candidates.length) return Report.init;
+    auto row = b.at(kernel.a), inner = b.context(row), pair = b.push(inner,rt);
+    auto one = a.real_(1), zero = a.real_(0);
+    foreach (candidate; candidates) {
+        auto point = a.real_(candidate);
+        auto neg = b.primitive(a.mul(one,one,true),[b.scalar(pair,a.real_(-1)),b.scalar(pair,point)]);
+        auto delta = b.primitive(a.add(one,one,true),[b.variable(pair,0),neg]);
+        auto away = b.primitive(a.nonzero(one),[delta]);
+        auto test = b.lambda(b.primitive(a.mask(a.boolean(true),one),[away,b.scalar(pair,one)]));
+        auto residual = b.distribution(inner,BoundOp.distributionWeight,[test,row]);
+        auto score = b.lambda(b.distribution(inner,BoundOp.distributionMass,[residual]));
+        auto base = b.distribution(ctx,BoundOp.distributionLebesgue,[]);
+        auto outside = b.distribution(ctx,BoundOp.distributionWeight,[score,base]);
+        auto off = b.normalize(b.distribution(ctx,BoundOp.distributionMass,[outside]),4096,true);
+        if (off.exhausted || off.output != b.scalar(ctx,zero)) continue;
+        auto total = b.distribution(ctx,BoundOp.distributionMass,[law]);
+        auto positive = b.normalize(b.primitive(a.lt(zero,one),[b.scalar(ctx,zero),total]),4096,true);
+        if (positive.exhausted || positive.output != b.scalar(ctx,a.boolean(true))) return Report.init;
+        result.reduction.output = b.distribution(ctx,BoundOp.distributionDirac,[b.scalar(ctx,point)]);
+        auto display = collected(a,result);
+        if (!display.literal.length) return Report.init;
+        // These fields describe the original evidence, which is only known
+        // to be strictly positive and need not be a rational.
+        display.mass = display.successMass = null;
+        auto report = Report(display,"Normalized",witness);
+        auto castPoint = "((" ~ candidate.toString ~ " : " ~ (candidate.integral ? "ℤ" : "ℚ") ~ ") : ℝ)";
+        report.support = new PointSupport(off,positive,castPoint);
+        return report;
+    }
+    return Report.init;
 }
 
 /// For a kernel returning only its input, the retained weight is the

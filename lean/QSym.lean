@@ -214,6 +214,7 @@ import QSym.DistributionWeightObservation
 import QSym.DistributionTestScale
 import QSym.ConstantKernel
 import QSym.FilteredKernel
+import QSym.PointSupport
 import QSym.LinearTests
 import QSym.DistributionBindObservation
 import QSym.DistributionDiracDomain

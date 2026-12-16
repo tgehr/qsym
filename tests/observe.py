@@ -85,6 +85,14 @@ with tempfile.TemporaryDirectory() as directory:
     observe("--lean", proof, "--lean", proof, law, error="duplicate")
     assert proof.read_text(encoding="utf-8") == code
 
+    # An exceptional value on a null row can be ignored for total
+    # observations. A whole interval or an undefined row cannot.
+    almost = f"bindD({unit},λ(x:ℝ).if x=0 then δ(x) else δ((-1:ℝ)))"
+    assert observe("--lean", proof, almost) == "δ(-1)[x]"
+    assert "Distribution.PointRow.normalized" in proof.read_text()
+    assert observe(almost.replace("x=0", "x<1/2")) != "δ(-1)[x]"
+    observe(almost.replace("δ(x)", "δ(1/x)"), error="terminal observation")
+
     # The point is independent of the draw but depends on the kernel
     # argument. Evidence is discarded only when normalization is requested.
     d = "weightD(λ(t:ℝ).[0≤t∧t≤3],lebesgueD())"
