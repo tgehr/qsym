@@ -84,6 +84,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if (report.restriction !is null)
         code ~= endpointFor("Density",report.restriction.output) ~
             "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
+    auto checkedLaw = report.probe is null ? null : report.probe.choice;
+    if (checkedLaw !is null) {
+        enforce(checked && !expectation,"a conditional checked law needs a marked query");
+        auto active = "(Test.answer γ).evalDirect ξ ρ = some true";
+        code ~= endpointFor("Test",checkedLaw.test) ~ endpointFor("Kept",checkedLaw.kept) ~
+            "\nnoncomputable def displayed" ~ args ~ " :=\n  if " ~ active ~
+            " then (Kept.answer γ).evalDirect ξ ρ else Distribution.zeroValue\n" ~
+            "noncomputable def errorProbability" ~ args ~ " : ℝ := if " ~ active ~ " then 0 else 1\n";
+    }
     auto scored = report.relation == "ScoreDensity";
     if (scored) {
         auto scale = unnormalized ? "" :
@@ -144,7 +153,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
+        if (name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
     string linear, densityMass;
@@ -152,7 +161,16 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto probe = report.probe;
         linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
                  replay("Probe",probe.trace) ~ "\n";
-        if (scored) {
+        if (checkedLaw !is null) {
+            auto test = replay("DefinedTest",checkedLaw.domain);
+            auto mass = replay("BranchMass",checkedLaw.mass);
+            auto other = replay("Replay",checkedLaw.replay);
+            linear ~= "  have hd : Binding.definedValue ((Test.answer γ).evalDirect ξ ρ) = some true := " ~ test ~ "\n" ~
+                "  have hm : Distribution.massValue ((Kept.answer γ).evalDirect ξ ρ) = some 1 := by\n" ~
+                "    qsym_stat " ~ mass ~ "\n" ~
+                "  exact (Distribution.checked_scores ((answer γ).evalDirect ξ ρ) _ _ hd hm " ~
+                "(probeProof.trans (" ~ other ~ ").symm))." ~ (unnormalized ? "2" : "1") ~ "\n";
+        } else if (scored) {
             auto proof = probe.continuous;
             auto weight = result;
             weight.reduction.output = proof.weight;
@@ -261,6 +279,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
           "#qsym_check_axioms sourceSound\n";
+    if (checkedLaw !is null) {
+        auto relation = unnormalized ? "TotalEq" : "Normalized";
+        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~ input.run ~
+            " (Distribution.withFailure (displayed γ ξ ρ) (errorProbability γ ξ ρ)) := by\n" ~
+            "  rw [sourceSound γ ξ ρ]\n  unfold displayed errorProbability\n" ~ linear ~ "#qsym_check_axioms reported\n";
+    }
     if (scored) {
         auto target = checked ? "(Distribution.tagSuccess (displayed γ ξ ρ))" : "(displayed γ ξ ρ)";
         auto relation = unnormalized ? "TotalEq" : "Normalized";

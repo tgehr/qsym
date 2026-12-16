@@ -15,6 +15,7 @@ package struct ObservationProbe {
     string[] arguments;
     bool flatInput;
     ScoreDensity* continuous;
+    CheckedChoice* choice;
 }
 
 /// Abstract applications of the score to closed values while retaining
@@ -202,4 +203,96 @@ package ScoreDensity* scoreDensity(Arena a, Bindings b, BoundTerm law, bool mark
     proof.density = b.distribution(ctx,BoundOp.distributionWeight,
         [proof.weight,b.distribution(ctx,BoundOp.distributionLebesgue,[])]);
     return proof;
+}
+
+/// Reconstruct a candidate from a sum of weighted point evaluations. No
+/// semantic property depends on the shape search. Normalize its probe and
+/// require it to coincide with the source probe, including partial scores.
+package struct CheckedChoice {
+    BoundTerm test, kept;
+    BindingResult domain, mass, replay;
+    string condition;
+}
+
+package bool checkedChoice(Arena a, Bindings b, BoundTerm law, ObservationProbe* proof,
+                           out BoundTerm[] points, out BoundTerm[] weights) {
+    import qsym.ir : Op;
+    import qsym.finite : scoreQuery;
+    auto ctx = b.empty();
+    auto carrier = b.typePool.view(b.type(law)).fields[0];
+    auto item = b.typePool.view(carrier).fields[0];
+    auto node = (uint id) => b.node(b.at(id));
+    bool primitive(uint id, Op op) {
+        auto n = node(id);
+        return n.op == BoundOp.primitive && a.view(a.at(n.data)).op == op;
+    }
+    proof.trace = b.normalize(b.lambda(scoreQuery(b,law)),4096,true);
+    if (proof.trace.exhausted) return false;
+    auto fn = b.node(proof.trace.output);
+    if (fn.op != BoundOp.lambda || !primitive(fn.a,Op.add)) return false;
+    auto sum = node(fn.a);
+    if (!primitive(sum.a,Op.mask) || !primitive(sum.b,Op.mask)) return false;
+    auto failure(uint j) {
+        auto body = node(node(j).b);
+        return body.op == BoundOp.apply && node(body.b).op == BoundOp.distributionZero;
+    }
+    if (!failure(sum.b) && !failure(sum.a)) return false;
+    auto branch = node(failure(sum.b) ? sum.a : sum.b);
+    auto predicate = node(branch.a);
+    if (predicate.op != BoundOp.scalar) return false;
+    auto trace = new CheckedChoice;
+    trace.test = b.scalar(ctx,a.at(predicate.data));
+    trace.domain = b.normalize(b.defined(trace.test),4096,true);
+    if (trace.domain.exhausted || trace.domain.output != b.scalar(ctx,a.boolean(true))) return false;
+    BoundTerm[] values, factors;
+    uint budget = 128;
+    BoundTerm collect(uint j) {
+        if (!budget) return BoundTerm.init;
+        --budget;
+        auto n = node(j);
+        if (primitive(j,Op.add)) {
+            auto l = collect(n.a), r = collect(n.b);
+            if (l == BoundTerm.init || r == BoundTerm.init) return BoundTerm.init;
+            return b.distribution(ctx,BoundOp.distributionAdd,[l,r]);
+        }
+        BoundTerm weight;
+        if (primitive(j,Op.mul)) {
+            bool left = node(n.a).op == BoundOp.scalar;
+            auto factor = node(left ? n.a : n.b);
+            if (factor.op != BoundOp.scalar) return BoundTerm.init;
+            weight = b.scalar(ctx,a.at(factor.data));
+            n = node(left ? n.b : n.a);
+        }
+        if (n.op != BoundOp.apply || node(n.a).op != BoundOp.variable || node(n.a).data != 0 ||
+            node(n.b).op != BoundOp.distributionDirac) return BoundTerm.init;
+        auto atom = node(node(n.b).a);
+        if (atom.op != BoundOp.scalar) return BoundTerm.init;
+        auto x = b.scalar(ctx,a.at(atom.data));
+        if (b.type(x) != item) return BoundTerm.init;
+        values ~= x;
+        factors ~= weight;
+        auto point = b.distribution(ctx,BoundOp.distributionDirac,[x]);
+        return weight == BoundTerm.init ? point : b.distribution(ctx,BoundOp.distributionScale,[weight,point]);
+    }
+    trace.kept = collect(branch.b);
+    if (trace.kept == BoundTerm.init) return false;
+    trace.mass = b.normalize(b.distribution(ctx,BoundOp.distributionMass,[trace.kept]),4096,true);
+    import qsym.ir : Number;
+    Number mass;
+    auto value = b.node(trace.mass.output);
+    if (trace.mass.exhausted || value.op != BoundOp.scalar || !b.literalNumber(a.at(value.data),mass) ||
+        !mass.re.one || !mass.im.zero) return false;
+    auto inner = b.push(ctx,item);
+    auto marker = b.distribution(inner,BoundOp.distributionDirac,[b.variable(inner,0)]);
+    auto tag = b.lambda(b.distribution(inner,BoundOp.distributionDirac,[marker]));
+    auto live = b.distribution(ctx,BoundOp.distributionBind,[trace.kept,tag]);
+    auto empty = b.distribution(ctx,BoundOp.distributionZero,[],item);
+    auto fault = b.distribution(ctx,BoundOp.distributionDirac,[empty]);
+    auto candidate = b.conditional(trace.test,live,fault);
+    trace.replay = b.normalize(b.lambda(scoreQuery(b,candidate)),4096,true);
+    if (trace.replay.exhausted || trace.replay.output != proof.trace.output) return false;
+    proof.choice = trace;
+    points = values;
+    weights = factors;
+    return true;
 }

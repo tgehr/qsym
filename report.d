@@ -49,7 +49,7 @@ struct Report {
 
     BindingResult* restriction; // reweight a density by the mass of each retained row
 
-    bool available() const { return relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
+    bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
     // Preserve parameter names containing "true" or "false".
@@ -58,6 +58,10 @@ struct Report {
         if (!numericBits) return literal;
         return symbolicLaw ? literal.replace("(true)","(1)").replace("(false)","(0)") :
             literal.replace("true","1").replace("false","0");
+    }
+
+    private string branch(string value) const {
+        return relation == "CheckedChoice" ? "if " ~ probe.choice.condition ~ " then " ~ value ~ " else 0" : value;
     }
 
     /// Evaluate a finite measure on singleton events or lower rays.
@@ -75,7 +79,7 @@ struct Report {
             auto test = cumulative ? value ~ "≤" ~ axis : axis ~ "=" ~ value;
             terms ~= law.factors[i] ~ "[" ~ test ~ "]";
         }
-        return terms.join("+");
+        return branch(terms.join("+"));
     }
 
     /// Instantiate an axis only after deciding what is being observed.
@@ -88,7 +92,7 @@ struct Report {
         if (!law.atoms.length) return text;
         string[] entries;
         foreach (atom; law.atoms) entries ~= point(atom,numericBits);
-        return entries.join(index ~ "+") ~ index;
+        return branch(entries.join(index ~ "+") ~ index);
     }
 }
 
@@ -133,6 +137,10 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.meanTactic.length)
         report = Report.init;
     if (report.law.literal.length) return report;
+    if (markers && !mean && syntax !is null) {
+        auto choice = checkedAlternatives(a,*syntax,result);
+        if (choice.available) return choice;
+    }
     if (!mean && !markers && syntax !is null) {
         auto point = guardedPoint(a,*syntax,result,normalize);
         if (point.available) return point;
@@ -335,6 +343,47 @@ private uint successSource(Arena a, FunctionResult result, uint id) {
     }
     auto arg = b.node(b.at(body.a));
     return arg.op == BoundOp.variable && arg.data == 0 ? n.a : uint.max;
+}
+
+/// A checked observation with a symbolic guard can carry an entire finite
+/// law in its success branch. Keep a single guard for the whole law, also
+/// when taking point probabilities or a cumulative distribution.
+private Report checkedAlternatives(Arena a, ref FunctionSyntax syntax, FunctionResult result) {
+    import qsym.scoreprobe : checkedChoice;
+    import qsym.collected : outcomeType;
+    import qsym.ir : Op;
+    import qsym.types : TypeId;
+    auto b = result.bindings;
+    if (b is null || !b.integrateDiscrete() || result.exhausted ||
+        outcomeType(result,true) == TypeId.init || !syntax.scalar.variables.length ||
+        hasNegativeScale(a,result)) return Report.init;
+    auto probe = new ObservationProbe;
+    BoundTerm[] points, weights;
+    if (!checkedChoice(a,b,result.reduction.output,probe,points,weights)) return Report.init;
+    auto p = a.at(b.node(probe.choice.test).data);
+    probe.choice.condition = syntax.scalar.format(a,p);
+    auto complement = b.normalize(b.scalar(b.empty(),a.not_(p)),4096,true);
+    if (complement.exhausted || b.node(complement.output).op != BoundOp.scalar) return Report.init;
+    Report report;
+    report.relation = "CheckedChoice";
+    report.probe = probe;
+    report.symbolicLaw = true;
+    report.law.error = "[" ~ syntax.scalar.format(a,a.at(b.node(complement.output).data)) ~ "]";
+    foreach (i,x; points) {
+        string factor;
+        if (weights[i] != BoundTerm.init) {
+            auto w = a.at(b.node(weights[i]).data);
+            factor = syntax.scalar.format(a,w);
+            if (a.view(w).op == Op.add) factor = "(" ~ factor ~ ")";
+            factor ~= "·";
+        }
+        auto term = a.at(b.node(x).data);
+        auto value = "(" ~ syntax.scalar.format(a,term) ~ ")";
+        report.law.values ~= value;
+        report.law.factors ~= factor;
+        report.law.atoms ~= factor ~ "δ" ~ value;
+    }
+    return report;
 }
 
 /// A marked observation can hide the retained input behind multiple binds.
@@ -1189,4 +1238,25 @@ unittest {
     // component. Nor may a non-identity response be read as the input.
     assert(law("addD(" ~ keep ~ ",scaleD(1-x,δ(zeroD(ℝ))))").relation != "ScoreDensity");
     assert(law("scaleD(x,δ(δ(x+1)))").relation != "ScoreDensity");
+}
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    Report law(string success, string failure = "δ(zeroD(ℕ))", string guard = "0≤p∧p≤1") {
+        FunctionSyntax syntax;
+        syntax.declare("p:ℝ");
+        auto result = syntax.run(a,"if " ~ guard ~ " then " ~ success ~ " else " ~ failure);
+        return queryReport(a,result,true,"r",false,false,true,&syntax);
+    }
+    auto live = "addD(scaleD(1-p,δ(δ(5))),scaleD(p,δ(δ(7))))";
+    auto report = law(live);
+    assert(report.relation == "CheckedChoice",report.relation);
+    assert(report.measure("r") == "if 0≤p∧p≤1 then (-p+1)·δ(5)[r]+p·δ(7)[r] else 0",report.measure("r"));
+    assert(report.law.error == "[p<0∨1<p]");
+    assert(report.pointView("r",true) == "if 0≤p∧p≤1 then (-p+1)·[5≤r]+p·[7≤r] else 0");
+    assert(report.pointView("r") == "if 0≤p∧p≤1 then (-p+1)·[r=5]+p·[r=7] else 0");
+    assert(law("scaleD(p,δ(δ(5)))").relation != "CheckedChoice");
+    assert(law(live,"δ(δ(42))").relation != "CheckedChoice");
+    assert(law(live,"δ(zeroD(ℕ))","1/p<0").relation != "CheckedChoice");
 }
