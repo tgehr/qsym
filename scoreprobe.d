@@ -34,7 +34,36 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
     uint[uint] applications, positions;
     BoundTerm[] points;
     Rational[][uint] coordinates;
-    bool integral;
+    // Under a total score, guards asserting membership of a closed,
+    // defined point in its domain are true. They cannot be removed
+    // while reducing a distribution for an arbitrary partial score.
+    import qsym.collected : closedRealPoint;
+    bool closedPoint(uint id, out string literal, out Rational[] values) {
+        auto printer = ProductPrinter(a,b);
+        string shown;
+        return printer.point(id,shown,literal,values) ||
+               closedRealPoint(a,b,id,shown,literal);
+    }
+    bool scoreDomain(uint id, uint depth, uint nest = 0) {
+        import qsym.ir : Op;
+        if (!budget || nest > 64) return false;
+        --budget;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.primitive && a.view(a.at(n.data)).op == Op.and_)
+            return scoreDomain(n.a,depth,nest+1) && scoreDomain(n.b,depth,nest+1);
+        if (n.op != BoundOp.member) return false;
+        auto dom = b.node(b.at(n.a));
+        if (dom.op != BoundOp.domain) return false;
+        auto f = b.node(b.at(dom.a));
+        if (f.op != BoundOp.variable || f.data != depth) return false;
+        auto arg = b.node(b.at(n.b));
+        if (markers && arg.op == BoundOp.distributionZero) return true;
+        if (markers && arg.op != BoundOp.distributionDirac) return false;
+        string literal;
+        Rational[] values;
+        return closedPoint(markers ? arg.a : n.b,literal,values);
+    }
+    bool integral, guarded;
     bool discover(uint id, uint depth) {
         if (!budget || depth > 64) return false;
         --budget;
@@ -49,11 +78,9 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
             if (failure) literal = flat ? "0" : "f .zero";
             else {
                 if (markers && value.op != BoundOp.distributionDirac) return false;
-                auto printer = ProductPrinter(a,b);
-                string shown;
                 // A variable, in particular an integration variable, is
                 // not a literal point and cannot leave its binder.
-                if (!printer.point(markers ? value.a : n.b,shown,literal,values)) return false;
+                if (!closedPoint(markers ? value.a : n.b,literal,values)) return false;
                 literal = markers && !flat ? "f (.dirac (" ~ literal ~ "))" : "f (" ~ literal ~ ")";
             }
             BoundTerm[] env;
@@ -71,6 +98,9 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
             return true;
         }
         switch (n.op) {
+            case BoundOp.guard:
+                guarded = true;
+                return scoreDomain(n.a,depth) && discover(n.b,depth);
             case BoundOp.variable: return n.data < depth;
             case BoundOp.scalar, BoundOp.distributionLebesgue: return true;
             case BoundOp.lambda: return discover(n.a,depth+1);
@@ -82,12 +112,13 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
         return true;
     }
     auto body = b.node(root).a;
-    if (!discover(body,0) || !integral || !points.length) return false;
+    if (!discover(body,0) || (!integral && !guarded) || !points.length) return false;
     auto count = cast(uint)points.length;
     auto scope_ = ctx;
     foreach (_; 0 .. count) scope_ = b.push(scope_,realType);
     BoundTerm abstractScore(uint id, Scope target, uint depth) {
         auto n = b.node(b.at(id));
+        if (n.op == BoundOp.guard) return abstractScore(n.b,target,depth);
         if (n.op == BoundOp.apply)
             return b.variable(target,depth+count-1-applications[id]);
         if (n.op == BoundOp.scalar) return b.scalar(target,a.at(n.data));

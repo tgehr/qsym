@@ -48,7 +48,9 @@ macro "qsym_score_values " probe:ident body:ident : tactic => `(tactic| (
       Binding.Expr.evalDirect_eq, Binding.Expr.eval, Expr.eval, Functions.castQR,
       Functions.castNZ, Functions.castZQ, Function1.apply, if_true, Option.bind_some, Option.some_bind,
       Option.map_some, Distribution.diracValue, Distribution.zeroValue, Binding.Env.cons,
-      Distribution.integrate] <;> norm_num <;> rfl
+      Distribution.integrate, Expr.sumR, Expr.productR, Region.fold, Positive.repeat, id_eq] <;>
+    norm_num [Binding.guardValue, Binding.memberValue, Binding.inputDomain, Value.and,
+      Functions.logR, Functions.sqrtR, Functions.expR, Value.add, Value.mul] <;> rfl
  ))
 
 def observeWith (d : Option (D α)) : Option ((α → Option ℝ) → Option ℝ) :=

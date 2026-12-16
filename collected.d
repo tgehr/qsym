@@ -178,7 +178,11 @@ package bool literalAtoms(Arena a, FunctionResult result, bool checked,
     }
     // A literal zero or a tree of zero-weight points has empty support.
     // Keep the proof of the empty law even though it cannot be normalized.
-    return eligible(d.id) && finiteSupport(a,b,d,atoms) &&
+    bool definedScalar(uint id) {
+        string shown, literal;
+        return closedRealPoint(a,b,id,shown,literal);
+    }
+    return eligible(d.id) && finiteSupport(a,b,d,atoms,&definedScalar) &&
         splitMarkers(b,checked,atoms,mass,failure) && mass.words <= 512;
 }
 
@@ -223,6 +227,43 @@ package struct Points {
     }
 }
 
+/// Closed real points need not be rational. Build a literal for a
+/// total expression only. In particular, evaluating log or a square
+/// root at an out-of-domain argument must not erase a failing path.
+package bool closedRealPoint(Arena a, Bindings b, uint id, out string shown, out string literal) {
+    import qsym.ir : Builtin;
+    import qsym.text : Syntax;
+    auto n = b.node(b.at(id));
+    if (n.op != BoundOp.scalar || a.sort(a.at(n.data)) != Sort.real_) return false;
+    uint budget = 256;
+    string encode(uint i, uint depth) {
+        if (!budget || depth > 32) return null;
+        --budget;
+        auto t = a.at(i), v = a.view(t);
+        Number x;
+        if (b.literalNumber(t,x)) return x.re.words <= 64 ? "(" ~ x.re.toString ~ " : ℝ)" : null;
+        if (v.op == Op.add || v.op == Op.mul) {
+            auto l = encode(v.a,depth+1), r = encode(v.b,depth+1);
+            if (l.length && r.length) return "(" ~ l ~ (v.op == Op.add ? " + " : " * ") ~ r ~ ")";
+        }
+        if (v.op != Op.builtin) return null;
+        if (v.value == Builtin.pi) return "Real.pi";
+        if (v.value == Builtin.expR) {
+            auto arg = encode(v.a,depth+1);
+            if (arg.length) return "(Real.exp " ~ arg ~ ")";
+        }
+        if ((v.value == Builtin.logR || v.value == Builtin.sqrtR) &&
+            b.literalNumber(a.at(v.a),x) && x.re.words <= 64 && x.re > Rational(0))
+            return (v.value == Builtin.logR ? "(Real.log (" : "(Real.sqrt (") ~ x.re.toString ~ "))";
+        return null;
+    }
+    literal = encode(n.data,0);
+    if (!literal.length) return false;
+    Syntax syntax;
+    shown = "(" ~ syntax.format(a,a.at(n.data)) ~ ")";
+    return true;
+}
+
 private Collected collect(Arena a, FunctionResult result, bool checked, bool normalize = true) {
     auto ty = outcomeType(result,checked);
     if (ty == TypeId.init) return Collected.init;
@@ -236,9 +277,18 @@ private Collected collect(Arena a, FunctionResult result, bool checked, bool nor
     WeightedAtom[] atoms;
     Rational mass, failure;
     FiniteStatistics stats;
-    if (!literalAtoms(a,result,checked,atoms,mass,failure) ||
-        !statistics(a,b,atoms,mass,failure,stats,&emit) || stats.moment.words > 512)
-        return Collected.init;
+    if (!literalAtoms(a,result,checked,atoms,mass,failure)) return Collected.init;
+    if (!statistics(a,b,atoms,mass,failure,stats,&emit)) {
+        if (type != "ℝ") return Collected.init;
+        Points realPoints;
+        foreach (atom; atoms) {
+            string shown, literal;
+            if (!closedRealPoint(a,b,b.node(atom.dirac).a,shown,literal)) return Collected.init;
+            realPoints.add(shown,literal,atom.weight);
+        }
+        return realPoints.render(type,mass,failure,normalize);
+    }
+    if (stats.moment.words > 512) return Collected.init;
     auto law = points.render(type,mass,failure,normalize);
     if (law.literal.length && (!normalize || !stats.success.zero)) {
         law.score = type == "Bool" ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";

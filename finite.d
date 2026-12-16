@@ -15,8 +15,9 @@ struct WeightedAtom{
 /// Read a finite measure on concrete values. This is a terminal observation,
 /// never a rewrite of a distribution embedded in a larger term. A partial
 /// test can distinguish zero weight at an atom from absence of the atom.
-bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support){
-	return collect(arena,b,root,support,false);
+bool finiteSupport(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support,
+		scope bool delegate(uint) @safe definedScalar = null){
+	return collect(arena,b,root,support,false,false,definedScalar);
 }
 
 /// As finiteSupport, with function literals accepted as values. A lambda
@@ -236,7 +237,8 @@ package bool probeSupport(Arena a, Bindings b, BoundTerm law, bool markers,
     return true;
 }
 
-private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support,bool observe,bool functions=false){
+private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] support,bool observe,bool functions=false,
+		scope bool delegate(uint) @safe definedScalar=null){
 	// A DAG can describe exponentially many paths. Visit its nodes once,
 	// then pass the total incoming weight to each child in reverse postorder.
 	Table!(uint,uint) indices,projections;
@@ -252,7 +254,8 @@ private bool collect(Arena arena,Bindings b,BoundTerm root,out WeightedAtom[] su
 		switch(n.op){
 			case BoundOp.scalar:
 				auto t=arena.at(n.data); Number v;
-				return b.literalNumber(t,v)||arena.view(t).op==Op.boolLit;
+				return b.literalNumber(t,v)||arena.view(t).op==Op.boolLit||
+					(definedScalar !is null && definedScalar(id));
 			case BoundOp.unit,BoundOp.vectorNil,BoundOp.distributionZero:return true;
 			case BoundOp.lambda:return functions;
 			case BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.pair,BoundOp.vectorCons:
