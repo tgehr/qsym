@@ -154,10 +154,11 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 	// 2^n·((1/2)^n·c+1): spread over the sum, the powers merge, and the
 	// reading, c+2^n, is taken where it has fewer such powers and fewer
 	// nodes. Likewise, a product may cancel against a power elsewhere
-	// in a sum. Accept the expansion only when it reduces the numbers
-	// of nodes, powers, summands and variable occurrences.
+	// in a sum. Also try distribution when every summand contains the
+	// denominator. Accept a smaller expression only after cancellation.
 	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&
-		(mergingPowers(a,result.output)||polynomialCancellation(a,result.output))){
+		(mergingPowers(a,result.output)||polynomialCancellation(a,result.output)||
+		commonDenominator(a,result.output))){
 		scope(exit) budget.exhausted=false;
 		try{
 			// In the sort of the root, where the embeddings of lesser sorts are
@@ -179,7 +180,9 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 				output=q.after;
 			}
 			if(!budget.exhausted&&nodes(a,output)<nodes(a,result.output)&&
-				(indexedPowers(a,output)<indexedPowers(a,result.output)||
+				(inverses(a,output)<inverses(a,result.output)||
+				exponentials(a,output)<exponentials(a,result.output)||
+				indexedPowers(a,output)<indexedPowers(a,result.output)||
 				powers(a,output)<powers(a,result.output)&&allSummands(a,output)<allSummands(a,result.output)&&
 				occurrences(a,output)<occurrences(a,result.output))){
 				result.certificate=d.trans(result.certificate,step,context);
@@ -369,5 +372,53 @@ private bool polynomialCancellation(Arena a,Term t) @safe{
 		if(n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ))
 			foreach(i;0..n.arity) if(additive(a.viewChild(u,i))) return true;
 	}
+	return false;
+}
+
+private size_t exponentials(Arena a,Term t) @safe{
+	size_t k;
+	foreach(id;a.viewPostorder(t)){
+		auto v=a.view(a.at(id));
+		if(v.op==Op.builtin&&(v.value==Builtin.expR||v.value==Builtin.expC)) ++k;
+	}
+	return k;
+}
+
+// Look for (s·u + s·v + …)·s⁻¹ before requesting distribution.
+// The exp rules also represent an inverse as exp(-t).
+// This is only a search hint. The usual field and domain proofs still
+// apply, and we keep only smaller results.
+private bool commonDenominator(Arena a,Term t) @safe{
+	if(a.view(t).op!=Op.mul) return false;
+	uint fuel=512;
+	Term[] sums; uint[] denominators;
+	bool exponential(Term u){
+		auto n=a.view(u);
+		return n.op==Op.builtin&&(n.value==Builtin.expR||n.value==Builtin.expC);
+	}
+	void factors(Term u,uint depth){
+		if(!fuel||depth>64) return;
+		--fuel;
+		auto v=a.view(u);
+		if(v.op==Op.mul){
+			foreach(i;0..v.arity) factors(a.viewChild(u,i),depth+1);
+		}else if(v.op==Op.add) sums~=u;
+		else if(v.op==Op.inv) denominators~=v.a;
+		else if(exponential(u)) denominators~=uint.max;
+	}
+	factors(t,0);
+	bool divisible(Term u,uint by,uint depth){
+		if(!fuel||depth>64) return false;
+		--fuel;
+		if(u.id==by||by==uint.max&&exponential(u)) return true;
+		auto n=a.view(u);
+		if(n.op!=Op.mul&&n.op!=Op.add) return false;
+		bool all=n.op==Op.add;
+		foreach(i;0..n.arity)
+			if(divisible(a.viewChild(u,i),by,depth+1)!=all) return !all;
+		return all;
+	}
+	foreach(sum;sums) foreach(den;denominators)
+		if(divisible(sum,den,0)) return true;
 	return false;
 }

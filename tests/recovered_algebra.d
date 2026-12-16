@@ -9,6 +9,8 @@ import std.exception:enforce;
 struct Example{ string name,input,expected; string[] facts; bool domain; }
 Example[] examples(){
 	return [
+		Example("CommonDenominator","(x*exp(t)+y*exp(t))/exp(t)","x+y",[],false),
+		Example("RadicalDenominator","(x*sqrt(2*π)-y*sqrt(2*π))/sqrt(2*π)","x-y",[],false),
 		Example("QuadraticPower0","(1+sqrt(2))^0","1+0*sqrt(2)",[],false),
 		Example("QuadraticPower1","(1+sqrt(2))^1","1+1*sqrt(2)",[],false),
 		Example("QuadraticNegativePower1","(1+sqrt(2))^-1","-1--1*sqrt(2)",[],false),
