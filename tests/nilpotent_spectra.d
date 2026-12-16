@@ -31,7 +31,7 @@ private Case[] cases(){
 		Case("NotNilpotent","λ(n:ℕ).(((0:ℝ),1),(1,0))^n@(1,2)","","",false),
 		Case("HigherNilpotency","λ(n:ℕ).((0,1,0),(0,0,1),(0,0,0))^n@(1,2,3)","","",false,false),
 		Case("UnknownMatrix","λ(n:ℕ).((r,1),(0,r))^n@(1,2)","","r:ℚ",false,false),
-		Case("IntegerSymbolicSeeds","λ(n:ℕ).(((0:ℤ),1),(0,0))^n@(i,j)","","i:ℤ,j:ℤ",false,false)
+		Case("IntegerSymbolicSeeds","λ(n:ℕ).(((0:ℤ),1),(0,0))^n@(i,j)","λ(n:ℕ).([n=0]*i+[n=1]*j,[n=0]*j)","i:ℤ,j:ℤ")
 	];
 	return r;
 }

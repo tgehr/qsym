@@ -36,7 +36,7 @@ private Case[] cases(){
   Case("NonzeroDeterminant","λ(n:ℕ).((0,1,0),(0,0,1),(1,1,1))^n@(0,1,2)","","",false,false),
   // The double root 1 has a chain of length two: the Jordan form.
   Case("RepeatedRoot","λ(n:ℕ).((0,1,0),(0,1,1),(0,0,1))^n@(0,1,2)","","",true,false),
-  Case("SymbolicSeed","λ(n:ℕ).((0,1,0),(0,0,1),(0,1,1))^n@(x,1,2)","","x:ℕ",false,false),
+  Case("SymbolicSeed","λ(n:ℕ).((0,1,0),(0,0,1),(0,1,1))^n@(x,1,2)","","x:ℕ",true,false),
   Case("PartialExponent","λ(n:ℕ).((0,1,0),(0,0,1),(0,1,1))^(n sub 1)@(0,1,2)","","",false,false)
  ];
  return r;
@@ -53,6 +53,7 @@ int main(string[] args){
   if(c.expected.length) enforce(text==s.format(owner.arena,s.run(owner.arena,c.expected)),c.name~": "~text);
   if(c.closed) enforce(text.indexOf("@")<0&&text.indexOf("μ(")<0&&text.indexOf("get(")<0,c.name~" not scalar: "~text);
   auto proof=s.exportCertificate(owner.arena,r);
+  if(c.name=="SymbolicSeed") enforce(proof.indexOf("IntegerSpectra.liftNR ")>=0,c.name~" lifted seed");
   enforce((proof.indexOf("ZeroRootSpectra.three_value")>=0)==c.root,c.name~" wrong rule path");
   auto roundOwner=Session.open(); FunctionSyntax round; if(c.variables.length) round.declare(c.variables);
   auto again=round.run(roundOwner.arena,text);

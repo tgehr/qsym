@@ -169,7 +169,7 @@ int main(string[] args){
   if(c.name=="SeededCubic") enforce(text.indexOf("get(")<0&&proof.indexOf("ChainSpectra.value_polynomial ")>=0,c.name~" symbolic polynomial");
   if(c.name.indexOf("Pascal")==0||c.name=="PolynomialProduct"||c.name=="PolynomialPower"||c.name=="RepeatedProduct"){
    enforce(proof.indexOf("CFinite.polynomial_eq ")>=0,c.name~" compact forcing");
-   if(c.oracle>=0) enforce(text.indexOf("get(")<0,c.name~" closed form");
+   enforce(text.indexOf("get(")<0,c.name~" closed form");
   }
   if(c.name.indexOf("Shifted")==0||c.name.indexOf("Strided")==0){
    enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");

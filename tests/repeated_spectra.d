@@ -36,7 +36,7 @@ private Case[] cases(){ return [
 	Case("Nilpotent","λ(n:ℕ).(((0:ℝ),1),(0,0))^n@(1,2)","","",false,false),
 	Case("PartialExponent","λ(n:ℕ).(((1:ℝ),1),(0,1))^(n sub 1)@(1,2)","","",false,false),
 	Case("UnknownEigenvalue","λ(n:ℕ).((r,1),(0,r))^n@(1,2)","","r:ℚ",false,false),
-	Case("IntegerSymbolicSeeds","λ(n:ℕ).(((1:ℤ),1),(0,1))^n@(i,j)","","i:ℤ,j:ℤ",false,false)
+	Case("IntegerSymbolicSeeds","λ(n:ℕ).(((1:ℤ),1),(0,1))^n@(i,j)","λ(n:ℕ).(j*(n:ℤ)+i,j)","i:ℤ,j:ℤ")
 ]; }
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/repeated-spectra";mkdirRecurse(directory);

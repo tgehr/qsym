@@ -16414,9 +16414,15 @@ final class Bindings{
 		// A real matrix is lifted only to ℂ, where its complex roots split it:
 		// the value is the real part of the lifted one.
 		if(sort==Sort.real_&&target!=Sort.complex) return BoundTerm.init;
+		// Matrix literals determine the spectrum. Seed entries can be
+		// symbolic: the spectral probe separately checks their domains,
+		// and the lift certificate maps the actual optional entries.
 		BoundTerm lift(uint id,uint depth){
 			auto v=nodes[id];
-			if(!depth){ if(v.op!=BoundOp.scalar) return BoundTerm.init; Number value; if(!literalNumber(arena.at(v.data),value)) return BoundTerm.init; return scalar(ctx,arena.castTo(arena.at(v.data),target)); }
+			if(!depth){
+				if(v.op!=BoundOp.scalar) return BoundTerm.init;
+				return scalar(ctx,arena.castTo(arena.at(v.data),target));
+			}
 			BoundTerm[] xs;
 			foreach(i;0..size){ v=nodes[id]; if(v.op!=BoundOp.vectorCons) return BoundTerm.init; auto x=lift(v.a,depth-1); if(x==BoundTerm.init) return x; xs~=x; id=v.b; }
 			if(nodes[id].op!=BoundOp.vectorNil) return BoundTerm.init;
