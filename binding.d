@@ -15967,7 +15967,6 @@ final class Bindings{
 				bool longer; foreach(part;plan) longer|=part.longer;
 				Number[][] coefficients;
 				if(longer){
-					if(pair) return BoundTerm.init;
 					foreach(part;plan){
 						auto polynomial=chainPolynomialPart(a,size,part); if(!polynomial.length) return BoundTerm.init;
 						coefficients~=polynomial;
@@ -15988,7 +15987,9 @@ final class Bindings{
 				// scaled by its entry, summed along each root. The entries are read
 				// expanded as polynomials in the parameters, so that the parts
 				// collect where literal multiples of them cancel.
-				struct Merged{ Number root; bool chain; Term[] c; }
+				struct Contribution{ Term seed; ChainPart part; }
+				struct Merged{ Number root; bool chain; Term[] c; Contribution[] sources; }
+				bool longer;
 				Merged[] merged; Number emptyRoot; bool haveEmpty;
 				auto wide=options; wide.expandPowers=true;
 				Term expanded(Term x){
@@ -16008,11 +16009,12 @@ final class Bindings{
 					ChainPart[] plan_; bool pair_; Number b_,c_; Number[] u_,image_;
 					if(!chainPlan(a,unit,size,plan_,pair_,b_,c_,u_,image_)) return BoundTerm.init;
 					foreach(part;plan_){
-						if(part.longer) return BoundTerm.init;
+						longer|=part.longer;
 						if(chainZero(part.c0)){ emptyRoot=part.root; haveEmpty=true; continue; }
 						size_t k=merged.length; foreach(l,m;merged) if(m.root==part.root) k=l;
 						if(k==merged.length){ Merged m; m.root=part.root; foreach(i;0..3*size) m.c~=zero; merged~=m; }
 						merged[k].chain|=part.chain;
+						merged[k].sources~=Contribution(seed,part);
 						foreach(i,x;part.c0~part.c1~part.c2) merged[k].c[i]=plus(merged[k].c[i],scaled(seed,x));
 					}
 					if(pair_){
@@ -16024,6 +16026,21 @@ final class Bindings{
 				if(!merged.length){
 					if(!haveEmpty) return BoundTerm.init;
 					Merged m; m.root=emptyRoot; foreach(i;0..3*size) m.c~=zero; merged~=m;
+				}
+				// Conversion to ordinary polynomial coefficients commutes
+				// with the linear combination of the unit seeds.
+				if(longer){
+					foreach(ref m;merged){
+						m.c=null;
+						foreach(contribution;m.sources){
+							auto p_=chainPolynomialPart(a,size,contribution.part); if(!p_.length) return BoundTerm.init;
+							auto width=cast(uint)(p_.length/size);
+							if(width>solution.polynomial) solution.polynomial=width;
+							while(m.c.length<p_.length) m.c~=zero;
+							foreach(i,x;p_) m.c[i]=plus(m.c[i],scaled(contribution.seed,x));
+						}
+					}
+					foreach(ref m;merged) while(m.c.length<solution.polynomial*size) m.c~=zero;
 				}
 				foreach(ref m;merged) foreach(ref x;m.c) x=compact(x);
 				foreach(ref x;pairU) x=compact(x);
@@ -38216,24 +38233,22 @@ final class Bindings{
 				}
 				code~="theorem spectralMatrix"~tag~spectralArgs~" : "~mat~" = some "~vector(av)~" := "~hmat~"\n";
 				code~="theorem spectralVector"~tag~spectralArgs~" : "~vec~" = some "~vector(vv)~" := "~hv~"\n";
-				if(s.polynomial){
-					auto operations=add~" "~mul~" "~pow~" "~cast_~" "~ha~" "~hm~" "~hp~" RepeatedSpectra.cast"~suffix;
-					auto header="ChainSpectra.value_polynomial (d := "~to!string(d-1)~") (m := "~to!string(parts-1)~") (k := "~to!string(width-1)~") "~operations~units~" "~vector(av)~" "~vector(vv)~" "~vector(rv)~" "~vector(cv);
-					auto rawTerms=" "~rows~" "~vector(vr)~" "~vector(rr)~" "~partsRaw;
-					auto defined=" "~cases(at_)~" "~cases(vt)~" "~cases(rt)~" "~cases(ct);
-					proof=header~rawTerms~defined~" "~cases(seeds)~" "~cases(first)~" "~mat~" "~vec~" (spectralMatrix"~tag~dimArg~" γ ξ ρ) (spectralVector"~tag~dimArg~" γ ξ ρ) "~exponent;
-				}else{
-					auto inv=sort==Sort.rational?"Functions.invQ.apply":"Value.inv",hi=sort==Sort.rational?"Spectral.invQ":"rfl";
-					auto ops=add~" "~mul~" "~inv~" "~pow~" "~cast_~" "~ha~" "~hm~" "~hi~" "~hp~" RepeatedSpectra.cast"~suffix;
-					auto head="ChainSpectra."~(s.pair?"value_pair":"value")~" (d := "~to!string(d-1)~") (m := "~to!string(parts-1)~") "~ops~units~" "~vector(av)~" "~vector(vv)~" "~vector(kinds)~" "~vector(rv)~" "~vector(cv);
-					auto raws=" "~rows~" "~vector(vr)~" "~vector(rr)~" "~raw(s.minus)~" "~partsRaw;
-					auto totals=" "~cases(at_)~" "~cases(vt)~" "~cases(rt)~" "~hn~" "~cases(ct);
-					if(s.pair){
-						raws~=" "~uRaw~" "~wRaw~" "~raw(s.pairR)~" "~raw(s.pairS)~" "~raw(s.pairT)~" "~raw(s.pairP);
-						totals~=" "~cases(ut)~" "~cases(wt)~" "~total(s.pairR)~" "~total(s.pairS)~" "~total(s.pairT)~" "~total(s.pairP);
-					}
-					proof=head~pairArgs~raws~totals~" "~cases(seeds)~" "~cases(first)~" "~cases(second)~" "~cases(third)~" "~cases(separate)~pairLinks~" "~mat~" "~vec~" (spectralMatrix"~tag~dimArg~" γ ξ ρ) (spectralVector"~tag~dimArg~" γ ξ ρ) "~exponent;
+				auto inv=sort==Sort.rational?"Functions.invQ.apply":"Value.inv",hi=sort==Sort.rational?"Spectral.invQ":"rfl";
+				bool inverse=!s.polynomial||s.pair;
+				auto ops=add~" "~mul~(inverse?" "~inv:"")~" "~pow~" "~cast_~" "~ha~" "~hm~(inverse?" "~hi:"")~" "~hp~" RepeatedSpectra.cast"~suffix;
+				auto rule="ChainSpectra.value"~(s.polynomial?"_polynomial":"")~(s.pair?"_pair":"");
+				auto dims=" (d := "~to!string(d-1)~") (m := "~to!string(parts-1)~")";
+				if(s.polynomial) dims~=" (k := "~to!string(width-1)~")";
+				auto head=rule~dims~" "~ops~units~" "~vector(av)~" "~vector(vv)~(s.polynomial?"":" "~vector(kinds))~" "~vector(rv)~" "~vector(cv);
+				auto raws=" "~rows~" "~vector(vr)~" "~vector(rr)~(inverse?" "~raw(s.minus):"")~" "~partsRaw;
+				auto totals=" "~cases(at_)~" "~cases(vt)~" "~cases(rt)~(inverse?" "~hn:"")~" "~cases(ct);
+				if(s.pair){
+					raws~=" "~uRaw~" "~wRaw~" "~raw(s.pairR)~" "~raw(s.pairS)~" "~raw(s.pairT)~" "~raw(s.pairP);
+					totals~=" "~cases(ut)~" "~cases(wt)~" "~total(s.pairR)~" "~total(s.pairS)~" "~total(s.pairT)~" "~total(s.pairP);
 				}
+				auto links=" "~cases(seeds)~" "~cases(first);
+				if(!s.polynomial) links~=" "~cases(second)~" "~cases(third)~" "~cases(separate);
+				proof=head~pairArgs~raws~totals~links~pairLinks~" "~mat~" "~vec~" (spectralMatrix"~tag~dimArg~" γ ξ ρ) (spectralVector"~tag~dimArg~" γ ξ ρ) "~exponent;
 			}else if(s.zeroRoot||s.jordan){
 				code~="attribute [local irreducible] Value.add Value.mul\n";
 				string[] av,ar,at_,vv,vr,vt,rv,rr,rt,cv,cr,ct;

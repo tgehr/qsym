@@ -33,6 +33,7 @@ private Case[] cases(){ return [
  // combine into a longer chain. A nonunit root gives a scaled polynomial.
  Case("NegativeChain","λ(n:ℕ).(((-2:ℚ),1,0,0),(0,-2,1,0),(0,0,-2,1),(0,0,0,-2))^n@(1,0,2,1)","ℚ"),
  Case("LongChain","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 1)-f(n sub 2)+n","ℝ",7),
+ Case("CubicFibonacci","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+n^3","ℕ",10),
  Case("FifthPower","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n^5","ℕ",8),
  Case("RepeatedQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)-f(n sub 2)+n^2","ℝ",9),
 ]; }
@@ -52,6 +53,7 @@ private long oracle(int which,uint n){
    case 7:v=i<2?1:2*f[i-1]-f[i-2]+k; break;
    case 8:v=i==0?0:2*f[i-1]+power(k,5); break;
    case 9:v=i<2?k:2*f[i-1]-f[i-2]+k*k; break;
+   case 10:v=i<2?k:f[i-1]+f[i-2]+k*k*k; break;
    default:assert(0);
   }
   f~=v;
@@ -70,7 +72,7 @@ int main(string[] args){
   auto proof=s.exportCertificate(owner.arena,r);
   enforce((proof.indexOf("ChainSpectra.value")>=0)==c.closed,c.name~" chain proof");
   if(c.oracle>=7||c.name=="NegativeChain")
-   enforce(proof.indexOf("ChainSpectra.value_polynomial ")>=0,c.name~" polynomial intertwining");
+   enforce(proof.indexOf("ChainSpectra.value_polynomial")>=0,c.name~" polynomial intertwining");
   auto again=s.run(owner.arena,text);
   enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto plainOwner=Session.open(); FunctionSyntax plain;

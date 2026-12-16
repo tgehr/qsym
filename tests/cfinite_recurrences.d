@@ -50,6 +50,7 @@ private Case[] cases(){ return [
  Case("PrefixBoundary","n*n","ℕ","",0,2,0,true,"n≤16","n","",17,1),
  Case("PrefixBudget","n*(n+1)","ℕ","",-1,2,0,false,"n≤16","n"),
  // The powers of an affine index occupy one coordinate per degree.
+ Case("SeededCubic","n^3","ℝ","a:ℝ",-1,2,0,true,"n=0","a"),
  Case("PascalCast","(n:ℚ)^5","ℚ","",19),
  Case("PascalFifth","n^5","ℕ","",19),
  Case("PascalAffine","(2*n+1)^3","ℕ","",20),
@@ -160,6 +161,7 @@ int main(string[] args){
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("NaturalLift.solve")>=0,c.name~" lifted proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name=="SeededCubic") enforce(text.indexOf("get(")<0&&proof.indexOf("ChainSpectra.value_polynomial ")>=0,c.name~" symbolic polynomial");
   if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("CFinite.affine_power_eq ")>=0,c.name~" compact forcing");
   if(c.name.indexOf("Shifted")==0||c.name.indexOf("Strided")==0){
    enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
