@@ -18644,6 +18644,17 @@ final class Bindings{
 				candidate=tryForward(trial);
 			}
 			if(candidate==uint.max||nodes[candidate].op!=BoundOp.lambda) return miss;
+			// A residual bind over captured values is still a computation.
+			// Keep its compact kernel available to outer observations when
+			// speculative iteration would only enlarge that computation.
+			if(rounds.length&&nodes[nodes[candidate].a].op==BoundOp.distributionBind){
+				uint room=budget;
+				if(smallState(application.id,room)){
+					room=budget-room;
+					if(!smallState(nodes[candidate].a,room))
+						foreach(i;0..this.depth(ctx)) if(depends(at(candidate),i)) return miss;
+				}
+			}
 			uint[] edges;
 			foreach(round;rounds){
 				auto step=checkForward(at(round.trial),at(round.candidate),depth);
