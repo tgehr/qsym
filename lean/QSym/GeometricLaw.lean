@@ -1,4 +1,5 @@
 import QSym.Collected
+import QSym.UniformLaw
 import QSym.DistributionAtomicShift
 import QSym.DistributionWeightObservation
 
@@ -47,22 +48,60 @@ private theorem counter_iterate (a stride i : ℕ) :
   | zero => simp
   | succ i ih => simp [Function.iterate_succ_apply', ih, Nat.add_mul, Nat.add_assoc]
 
+/-- A single recursive outcome is transformed on return. For every
+visit, the transformer only needs to agree on that visit's atom. -/
+theorem geometric_return {push : Option (D α) → Option (D α)} (tr : Transport push)
+    (x : ℕ → α) {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q)
+    (move : ∀ i, push (some (.dirac (x i))) = some (.dirac (x (i+1))))
+    {f : D α → Option (D α)}
+    (body : ∀ d, f d = addValue (some (p •ᵐ δᵐ (x 0))) (scaleValue (some q) (push (some d)))) :
+    TotalEq (fixedValue (some f)) (seriesD fun i => (p * q^i) •ᵐ δᵐ (x i)) := by
+  let b := fun i => some (p •ᵐ δᵐ (x i))
+  have advance (i : ℕ) (_ : i ∈ (Set.univ : Set ℕ)) : push (b i) = b (i+1) := by
+    change push (scaleValue (some p) (some (.dirac (x i)))) = _
+    rw [tr.scale, move]
+    rfl
+  rw [← tr.kernelValueAt_fixed b q Nat.succ Set.univ (fun _ _ => Set.mem_univ _)
+    advance (Set.mem_univ 0) body]
+  have index (i : ℕ) : Nat.succ^[i] 0 = i := by
+    induction i with
+    | zero => rfl
+    | succ i ih => rw [Function.iterate_succ_apply', ih]
+  simpa only [index] using geometric_orbit Nat.succ x 0 hp hq
+
 /-- A recursive call that shifts the output on its way back. -/
 theorem geometric_fixed (p q : ℚ) (a stride : ℕ) (left : Bool)
     (hp : 0 ≤ p) (hq : 0 ≤ q) :
     TotalEq (fixedValue (some (shiftBody true left (some p) (some q) (some a) stride)))
       (seriesD fun i => ((p:ℝ) * (q:ℝ)^i) •ᵐ δᵐ (a+i*stride)) := by
-  let b := fun i : ℕ => some ((p:ℝ) •ᵐ δᵐ i)
-  let next := fun i : ℕ => i+stride
-  have move (i : ℕ) (_ : i ∈ (Set.univ : Set ℕ)) :
-      bindValue (b i) (some (shiftKernel left stride)) = b (next i) := by
-    change scaleValue (some (p:ℝ)) (diracValue (shiftInput left stride i)) = _
-    rw [shiftInput_add]; rfl
-  rw [← (Transport.bind _).kernelValueAt_fixed b (q:ℝ) next Set.univ (fun _ _ => Set.mem_univ _)
-    move (Set.mem_univ a) (f := shiftBody true left (some p) (some q) (some a) stride) (fun _ => rfl)]
-  have shift (i : ℕ) : next^[i] a = a+i*stride := counter_iterate a stride i
-  simpa only [id, shift] using geometric_orbit next id a (p := p) (q := q)
+  apply geometric_return (Transport.bind (shiftKernel left stride)) (fun i => a+i*stride)
     (by exact_mod_cast hp) (by exact_mod_cast hq)
+  · intro i
+    change diracValue (shiftInput left stride (a+i*stride)) = _
+    rw [shiftInput_add, Nat.add_mul, Nat.one_mul, ← Nat.add_assoc]
+    rfl
+  · intro d
+    simp only [Nat.zero_mul, Nat.add_zero]
+    rfl
+
+/-- The real carrier uses graph-aware binding. It agrees with a point
+shift on atoms even though it need not have the same presentation on a
+density. Negative and fractional steps work without a rounding operation. -/
+theorem geometric_real (p q a k : ℝ) (hp : 0 ≤ p) (hq : 0 ≤ q)
+    {f : D ℝ → Option (D ℝ)}
+    (body : ∀ d, f d = addValue (some (p •ᵐ δᵐ a))
+      (scaleValue (some q) (GraphFibre.realBindValue (some d)
+        (some fun x => some (.dirac (x+k)))))) :
+    TotalEq (fixedValue (some f)) (seriesD fun i => (p * q^i) •ᵐ δᵐ (a+k*i)) := by
+  apply geometric_return (Transport.realBind (fun x => some (.dirac (x+k)))) (fun i => a+k*i) hp hq
+  · intro i
+    change some (.dirac (a+k*(i:ℝ)+k) : D ℝ) = some (.dirac (a+k*↑(i+1)))
+    congr 2
+    push_cast
+    ring
+  · simpa only [Nat.cast_zero, mul_zero, add_zero] using body
+
+#qsym_check_axioms geometric_real
 
 /-- One strict recursive call at each step, emitting a point before that call. -/
 theorem geometric_kernel (step : ι → ι) (point : ι → α) (start : ι)
@@ -177,6 +216,15 @@ macro "qsym_geometric " p:term:arg q:term:arg a:term:arg k:term:arg : tactic => 
   | qsym_geometric_law $a $k (geometric_fixed $p $q $a $k true (by decide) (by decide))
   | qsym_geometric_law $a $k (geometric_while_real $p $q $a $k false (by decide) (by decide))
   | qsym_geometric_law $a $k (geometric_while_real $p $q $a $k true (by decide) (by decide))
+))
+
+
+macro "qsym_geometric_real " p:term:arg q:term:arg a:term:arg k:term:arg : tactic => `(tactic| (
+  qsym_uniform_eval
+  qsym_geometric_law $a $k (geometric_real $p $q $a $k (by norm_num) (by norm_num) (by
+    intro d
+    norm_num [Function1.apply, Functions.castQR, Functions.castZQ, Functions.castNZ,
+      scaleValue, Value.add, add_comm]))
 ))
 
 end QSym.Distribution

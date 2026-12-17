@@ -39,13 +39,15 @@ private bool supported(Reader r, BoundNode root, bool realOutput) {
              r.local(sum.b) && literal(sum.a,Sort.natural));
     }
 
-    if (realOutput) {
-        if (root.op != BoundOp.apply || !literal(root.b,Sort.natural)) return false;
+    bool counter = realOutput && root.op == BoundOp.apply;
+    if (counter) {
+        if (!literal(root.b,Sort.natural)) return false;
         root = r.node(root.a);
         if (root.op != BoundOp.distributionKernel) return false;
     } else if (root.op != BoundOp.distributionFixed) return false;
     auto body = r.node(root.a);
-    foreach (_; 0 .. (realOutput ? 2 : 1)) {
+    if (realOutput && !counter) return body.op == BoundOp.lambda && r.b.realShift(body.a);
+    foreach (_; 0 .. (counter ? 2 : 1)) {
         if (body.op != BoundOp.lambda) return false;
         body = r.node(body.a);
     }
@@ -55,7 +57,7 @@ private bool supported(Reader r, BoundNode root, bool realOutput) {
         !literal(seed.a,Sort.real_) || !literal(tail.a,Sort.real_)) return false;
     auto point = r.node(seed.b), step = r.node(tail.b);
     if (point.op != BoundOp.distributionDirac) return false;
-    if (realOutput) {
+    if (counter) {
         auto x = r.node(point.a);
         foreach (code; [Builtin.castQR, Builtin.castZQ, Builtin.castNZ]) {
             if (!builtin(x,code)) return false;
@@ -64,12 +66,11 @@ private bool supported(Reader r, BoundNode root, bool realOutput) {
         return x.op == BoundOp.variable && !x.data &&
             step.op == BoundOp.apply && r.local(step.a,1) && shift(step.b);
     }
-    if (!literal(point.a,Sort.natural) || step.op != BoundOp.distributionBind ||
-            !r.local(step.a)) return false;
+    if (step.op != BoundOp.distributionBind || !r.local(step.a)) return false;
     auto move = r.node(step.b);
     if (move.op != BoundOp.lambda) return false;
     auto target = r.node(move.a);
-    return target.op == BoundOp.distributionDirac && shift(target.a);
+    return literal(point.a,Sort.natural) && target.op == BoundOp.distributionDirac && shift(target.a);
 }
 
 GeometricReport geometricReport(Arena a, FunctionResult result, string axis = "@axis@") {
@@ -86,20 +87,27 @@ GeometricReport geometricReport(Arena a, FunctionResult result, string axis = "@
             !supported(Reader(a,b),b.node(d),realOutput)) return GeometricReport.init;
 
     LatticeLaw law;
-    if (!latticeLaw(a,b,d,law) || law.ratio.zero) return GeometricReport.init;
+    bool realShift = realOutput && b.node(d).op == BoundOp.distributionFixed;
+    if (!latticeLaw(a,b,d,law,0,realShift) || law.ratio.zero) return GeometricReport.init;
     auto mass = law.mass;
     auto q = "(" ~ law.ratio.toString ~ ")";
     auto p = law.initial / mass;
-    auto point = (law.origin.zero ? "" : law.origin.toString ~ " + ") ~
-                 (law.stride.one ? "i" : law.stride.toString ~ "*i");
+    auto start = law.origin.toString, stride = law.stride.toString;
+    if (realShift) {
+        start = "(" ~ start ~ ")";
+        stride = "(" ~ stride ~ ")";
+    }
+    auto point = (law.origin.zero ? "" : start ~ " + ") ~
+                 (law.stride.one ? "i" : stride ~ "*i");
     auto weight = p == law.ratio ? q ~ "^(i+1)" : p.toString ~ " * " ~ q ~ "^i";
     auto literal = "Distribution.seriesD (fun i => (" ~ weight ~ ") •ᵐ δᵐ (" ~ point ~ "))";
     auto reported = Collected(law.measure(axis,true), realOutput ? "ℝ" : "ℕ", literal,
         mass.toString, "fun x => (x : ℝ)", (law.moment / mass).toString, "0", mass.toString);
     reported.latticePMF = law.pmf(axis,true);
     reported.scalarPMF = law.pmf(axis,true,true);
-    return GeometricReport(reported, "qsym_geometric (" ~ law.initial.toString ~ ") " ~
-        q ~ " " ~ law.origin.toString ~ " " ~ law.stride.toString);
+    auto tactic = realShift ? "qsym_geometric_real" : "qsym_geometric";
+    return GeometricReport(reported, tactic ~ " (" ~ law.initial.toString ~ ") " ~
+        q ~ " " ~ start ~ " " ~ stride);
 }
 
 unittest {
@@ -128,6 +136,13 @@ unittest {
     auto loop = report("(μ₀(k:ℕ→Distribution(ℝ)).λ(x:ℕ).1/3·δ(x:ℝ)+2/3·k(x+2))(4)");
     assert(loop.law.leanType == "ℝ" && loop.law.mean == "8");
     assert(loop.law.display == shifted.law.display);
+
+    auto realShift = report("μ(d:Distribution(ℝ)). 1/2·δ(7:ℝ)+1/2·bindD(d,λ(x:ℝ).δ(x+1))","r");
+    assert(realShift.law.display == "∑(i:ℕ). (1/2)^(i+1)·δ(7+i)[r]");
+    assert(realShift.law.mean == "8");
+    auto descending = report("μ₀(d:Distribution(ℝ)). 1/2·δ(7:ℝ)+1/2·bindD(d,λ(x:ℝ).δ(x-3))","r");
+    assert(descending.law.display == "∑(i:ℕ). (1/2)^(i+1)·δ(7-3·i)[r]");
+    assert(descending.law.mean == "4");
 
     assert(!report("δ(1)").tactic.length);
     assert(!report("μ₀(d:Distribution(ℕ)). 1/3·δ(2)+1/2·bindD(d,λ(x:ℕ).δ(2*x))").tactic.length);

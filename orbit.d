@@ -71,7 +71,8 @@ struct LatticeLaw{
 	private string index(string x) const{
 		auto offset=displacement(x);
 		if(stride.one) return offset;
-		return (origin.zero?offset:"("~offset~")")~"/"~stride.toString;
+		auto divisor=stride.integral&&stride>Rational(0)?stride.toString:"("~stride.toString~")";
+		return (origin.zero?offset:"("~offset~")")~"/"~divisor;
 	}
 	private string weight(Rational q,string exponent,bool single=false) const{
 		auto base="("~ratio.toString~")";
@@ -157,7 +158,10 @@ struct LatticeLaw{
 		// below its index in floating-point code. The inverse coordinate
 		// is only a candidate. The forward equation rejects nonmembers.
 		auto n=i, domain=i~"∈ℕ";
-		if(scalarSyntax){
+		if(scalarSyntax&&(!stride.integral||stride<Rational(0)||!origin.integral)){
+			n="floorN("~i~")";
+			domain="("~i~")="~n;
+		}else if(scalarSyntax){
 			n="floorN("~displacement(axis)~")";
 			if(!stride.one) n="divN("~n~","~stride.toString~")";
 			domain=axis~"="~(origin.zero?"":origin.toString~"+")~(stride.one?"":stride.toString~"·")~n;
@@ -176,7 +180,9 @@ struct LatticeLaw{
 		string i="i";
 		while(i==axis||parameters.canFind(i)) i~="'";
 		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~"δ("~origin.toString~")["~axis~"]";
-		auto point=(origin.zero?"":origin.toString~"+")~(stride.one?"":stride.toString~"·")~i;
+		auto sign=stride<Rational(0)?"-":origin.zero?"":"+";
+		auto step=stride<Rational(0)?-stride:stride;
+		auto point=(origin.zero?"":origin.toString)~sign~(step.one?"":step.toString~"·")~i;
 		auto guard=count?"["~i~"<"~to!string(count)~"]·":"";
 		auto q=normalize?initial/mass:initial;
 		auto w=factors.length?partialFractions(i,normalize,false,true):weight(q,i,true);
@@ -211,7 +217,7 @@ package Rational power(Rational q,long n){
 
 /// The same progression arises from a shift of a recursively returned
 /// point, a tail call advancing the input, or an explicit countable sum.
-bool latticeLaw(Arena a,Bindings b,BoundTerm root,out LatticeLaw law,uint wrappers=0){
+bool latticeLaw(Arena a,Bindings b,BoundTerm root,out LatticeLaw law,uint wrappers=0,bool realStep=false){
 	if(b is null) return false;
 	Reader r=Reader(a,b);
 	if(!r.read(root.id,law,wrappers,0)) return false;
@@ -226,7 +232,7 @@ bool latticeLaw(Arena a,Bindings b,BoundTerm root,out LatticeLaw law,uint wrappe
 		if(degree>16||law.count) return false;
 		law.factors.sort!((u,v)=>u.q>v.q);
 	}
-	return law.stride.integral&&law.stride>Rational(0)&&law.origin.integral&&
+	return (realStep?!law.stride.zero:law.stride.integral&&law.stride>Rational(0)&&law.origin.integral)&&
 		law.initial>Rational(0)&&law.ratio>=Rational(0)&&(law.poisson||law.ratio<Rational(1))&&
 		law.ratio.words<=128&&law.initial.words<=128&&
 		law.shape<=4096/law.ratio.words&&
