@@ -102,6 +102,10 @@ with tempfile.TemporaryDirectory() as directory:
     # observations. A whole interval or an undefined row cannot.
     almost = f"bindD({unit},λ(x:ℝ).if x=0 then δ(x) else δ((-1:ℝ)))"
     assert observe("--lean", proof, almost) == "δ(-1)[x]"
+    # The uniform partition now accounts for the exceptional endpoint.
+    # Exercise the general support proof on the same row with an unbounded draw.
+    assert "qsym_partition_point" in proof.read_text()
+    assert observe("--lean", proof, almost.replace(unit, lifetime)) == "δ(-1)[x]"
     assert "Distribution.PointRow.normalized" in proof.read_text()
     assert observe(almost.replace("x=0", "x<1/2")) != "δ(-1)[x]"
     observe(almost.replace("δ(x)", "δ(1/x)"), error="terminal observation")
