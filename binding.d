@@ -1316,12 +1316,16 @@ final class Bindings{
 		}
 		return go(root);
 	}
-	// Check for offsets and reassembled state before folding a recursive function.
+	// Check offsets, reassembled state and redundant guards before folding a recursion.
 	private bool recursionArgumentsIn(uint root){
 		bool[uint] seen;
 		bool go(uint id,uint depth_){
 			if(depth_>=256||id in seen) return false;
 			seen[id]=true; auto q=nodes[id];
+			if(q.op==BoundOp.guard){
+				ubyte side; bool[] path;
+				if(strictGuard(id,side,path,true)) return true;
+			}
 			if(projectionSource(q)!=uint.max) return true;
 			if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable){
 				BoundTerm next; ubyte form; if(naturalOffsetStep(q.b,next,form)) return true;
@@ -1425,7 +1429,7 @@ final class Bindings{
 			}
 			case BoundOp.apply,BoundOp.sequence,BoundOp.pair,BoundOp.vectorCons,BoundOp.get,BoundOp.guard:
 				return via(q.a,false)||via(q.b,true);
-			case BoundOp.first,BoundOp.rest,BoundOp.conditional: return via(q.a,false);
+			case BoundOp.first,BoundOp.rest,BoundOp.conditional,BoundOp.distributionDirac: return via(q.a,false);
 			default: return false;
 		}
 	}
@@ -1540,16 +1544,18 @@ final class Bindings{
 	}
 	// A guard by the definedness of a node that its value is strict in, or
 	// by a conjunction with such a test: `side` is 0 for the whole guard and
-	// 1 or 2 for the left or right conjunct. Only a settled node counts: the
-	// definedness of a variable or of arithmetic reads as a domain of the
-	// variables, and a node that still runs a recursion may become such
-	// arithmetic once solved.
-	// With variables, also the definedness of a scalar variable, as of one
-	// that the rows read free: a value strict in it is undefined where it is.
-	private bool strictGuard(uint id,out ubyte side,out bool[] path,bool variables=false){
+	// 1 or 2 for the left or right conjunct. Normally keep the domain
+	// of an open scalar or arithmetic expression visible. Within recursive
+	// rows these nodes can also be read through a strict path. In either
+	// case leave a residual recursion for its solver.
+	private bool strictGuard(uint id,out ubyte side,out bool[] path,bool open=false){
 		auto g=nodes[id]; if(g.op!=BoundOp.guard) return false;
 		auto test=nodes[g.a];
-		bool settled(uint x){ Sort sort; auto q=nodes[x]; return settledNode(x)||variables&&q.op==BoundOp.variable&&pool.scalarSort(types[q.type],sort); }
+		bool settled(uint x){
+			Sort sort; auto q=nodes[x];
+			if(open&&q.op==BoundOp.primitive) return !containsFixed(x);
+			return settledNode(x)||open&&q.op==BoundOp.variable&&pool.scalarSort(types[q.type],sort);
+		}
 		// An application demands its argument even when it is an open
 		// arithmetic expression. A guard introduced by beta reduction
 		// around the same argument obscures recursive calls on values.
@@ -1849,8 +1855,8 @@ final class Bindings{
 	}
 	// The guard without its test, or without the conjunct, that its value
 	// makes redundant.
-	private bool strictGuardAt(uint id,out BoundTerm next,bool variables=false){
-		ubyte side; bool[] path; if(!strictGuard(id,side,path,variables)) return false;
+	private bool strictGuardAt(uint id,out BoundTerm next,bool open=false){
+		ubyte side; bool[] path; if(!strictGuard(id,side,path,open)) return false;
 		auto g=nodes[id],test=nodes[g.a];
 		next=side==0?at(g.b):guard(at(side==1?test.b:test.a),at(g.b));
 		return true;
@@ -17091,6 +17097,15 @@ final class Bindings{
 					if(changed){
 						result=rebuild(at(x),context(at(x)),children).id;
 						p=emit(BindingRule.congr,x,result,parts[0],parts[1],parts[2]);
+					}
+					// A call, or a value read by a point mass in the same row,
+					// may already demand the checked argument. Drop only the
+					// corresponding test under its strictness proof.
+					BoundTerm value;
+					if(nodes[result].op==BoundOp.guard&&strictGuardAt(result,value,true)){
+						auto step=emit(BindingRule.guardStrict,result,value.id,uint.max,uint.max,1);
+						p=emit(BindingRule.trans,x,value.id,p,step);
+						result=value.id;
 					}
 					auto source=projectionSource(nodes[result]);
 					if(source!=uint.max&&nodes[source].op!=BoundOp.rest){

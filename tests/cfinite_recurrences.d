@@ -104,6 +104,7 @@ private LagCase[] lagCases(){ return [
  LagCase("LagRegisterProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+(n sub 1)*(n sub 2)","ℝ",12,true,true),
  LagCase("LagRegisterMixed","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+n*(n sub 1)","ℕ",13,true,true),
  LagCase("LagRegisterAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+2^(2*(n sub 1)+1)","ℝ",14,true,true),
+ LagCase("LagRegisterGuarded","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+guard(defined(n sub 1)∧defined(n sub 2),(n sub 1)*(n sub 2))","ℕ",12,true,true),
  LagCase("LagRegisterZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+0^(n sub 2)","ℕ",15),
  // Calls at naturals offset by literals one after the other are calls at
  // their normal form: (n-1)-1 is n-2, and (n+0)-1 and (n+1)-3 are n-1 and n-2.
@@ -228,6 +229,8 @@ int main(string[] args){
   if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   if(c.name.indexOf("LagRegister")==0)
    enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" certified delay");
+  if(c.name=="LagRegisterGuarded")
+   enforce(proof.indexOf("Ascent.guard_and_defined_")>=0&&proof.indexOf("Ascent.guard_defined ")>=0,c.name~" both checks");
   if(c.name=="LagNested") enforce(proof.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" nested subtraction");
   if(c.name=="LagOffsets") enforce(proof.indexOf("NaturalArguments.add_sub_gt ")>=0,c.name~" offset subtraction");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
@@ -239,8 +242,9 @@ int main(string[] args){
  }
  auto owner=Session.open();FunctionSyntax s;
  // The first recursive evaluation is at 2. Its subtraction must fail
- // even when the result is multiplied by zero.
- foreach(cost;["n sub 3","0*(n sub 3)"]){
+ // even when the result is multiplied by zero. A subtraction under
+ // an inactive branch does not justify dropping its outer guard.
+ foreach(cost;["n sub 3","0*(n sub 3)","guard(defined(n sub 3),if n=2 then 2 else n sub 3)"]){
   auto src="μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+("~cost~")";
   auto law=s.run(owner.arena,src,[],Options(DensityMode.preserve,true));
   enforce(s.exportCertificate(owner.arena,law).indexOf("CFiniteRecurrence.Prefix.delayedForce ")<0,"invalid delay");
