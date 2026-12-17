@@ -110,7 +110,8 @@ private struct Walk {
     }
     bool addAtom(uint i, out Rational weight, out uint shift) {
         auto scale = node(i);
-        if (scale.op != BoundOp.distributionScale || !scalar(scale.a,Op.numberLit,Sort.real_)) return false;
+        if (scale.op != BoundOp.distributionScale || !(scalar(scale.a,Op.numberLit,Sort.real_) ||
+            scalar(scale.a,Op.realLit,Sort.real_))) return false;
         weight = a.number(a.at(node(scale.a).data)).re;
         auto outcome = inside(scale.b,BoundOp.distributionDirac);
         return builtin(outcome,Builtin.addN) && variable(node(outcome).a,0) &&
@@ -138,8 +139,8 @@ package bool fixedWalk(Arena a, Bindings b, uint application,
     Rational complement;
     uint zero;
     if (sum.op != BoundOp.distributionAdd || !w.addAtom(sum.a,complement,zero) || zero != 0 ||
-        !w.addAtom(sum.b,probability,increment) || probability <= Rational(0) ||
-        complement <= Rational(0) || !(probability + complement).one) return false;
+        !w.addAtom(sum.b,probability,increment) || probability < Rational(0) ||
+        complement < Rational(0) || !(probability + complement).one) return false;
     auto call = w.node(step.a);
     multiplier = 1;
     if (call.op == BoundOp.distributionBind) {

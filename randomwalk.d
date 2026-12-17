@@ -26,6 +26,36 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     auto p = checked ? vars[slot(parameter)].name : q.toString;
     auto N = text("(ξ.natural ",slot(count),")");
     auto P = checked ? text("(ξ.real ",slot(parameter),")") : "(" ~ p ~ ")";
+    enum ns = "Distribution.BinaryWalk.";
+    if (!checked && (q.zero || q.one)) {
+        // At an endpoint only one path has nonzero mass. Its state
+        // advances by a deterministic affine map at each step.
+        auto initial = m == 1 || !seed ? text(seed) :
+            text(seed == 1 ? "" : text(seed,"·"),m,"^",n);
+        auto outcome = initial;
+        auto point = text(seed,"*",m,"^",N);
+        auto lemma = text(ns,"moments_zero ",seed," ",m," ",jump," ",N);
+        if (q.one) {
+            auto shift = m == 1 ? n : text(m,"^",n,"-1");
+            if (m > 2 || m == 2 && jump > 1)
+                shift = "(" ~ shift ~ ")" ~ (m > 2 ? text("/",m-1) : "");
+            outcome = (seed ? initial ~ "+" : "") ~ (jump == 1 ? "" : text(jump,"·")) ~ shift;
+            point = m == 1 ? text(seed,"+",jump,"*",N) :
+                text(point,"+",jump,"*((",m,"^",N,"-1)/(",m,"-1))");
+            lemma = m == 1 ? text(ns,"moments_one_add ",seed," ",jump," ",N) :
+                text(ns,"moments_one ",seed," ",m," ",jump," ",N," (by norm_num)");
+        }
+        auto literal = "some (δᵐ (" ~ point ~ "))";
+        auto law = Collected("δ(" ~ outcome ~ ")[@axis@]","ℕ",literal,"1","fun x : ℕ => (x : ℝ)",outcome,"0","1");
+        law.latticePMF = "[" ~ axis ~ "=" ~ outcome ~ "]";
+        auto tactic = text("qsym_point_walk ",seed," ",m," ",jump," ",P," ",N," (",lemma,")");
+        auto result = Report(law,"Normalized",tactic,null,true);
+        result.symbolicLaw = true;
+        result.meanFromLaw = true;
+        result.leanMean = "((" ~ point ~ " : ℕ) : ℝ)";
+        result.meanTactic = "exact (reported γ ξ ρ).mean _ _ rfl";
+        return result;
+    }
     auto fair = !checked && (q+q).one;
     auto valid = text(n,"=0∨(0≤",p,"∧",p,"≤1)");
     auto active = checked ? "[" ~ valid ~ "]·" : "";
@@ -44,7 +74,6 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     auto value = offset ~ increment ~ (m <= 2 ? k : text("radix(",m,",",n,",",k,")"));
     auto sum = text("∑(",k,":ℕ). [",bound(k),"]·",weight(k),"·");
     auto display = active ~ sum ~ "δ(" ~ value ~ ")[@axis@]";
-    enum ns = "Distribution.BinaryWalk.";
     auto validLean = ns ~ "valid " ~ P ~ " " ~ N;
     auto success = m == 1 ? "k" : "(" ~ ns ~ "ones k)";
     auto w = fair ? "(1/2 : ℝ)^" ~ N : P ~ "^" ~ success ~ "*(1-" ~ P ~ ")^(" ~ N ~ "-" ~ success ~ ")";
