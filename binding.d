@@ -27779,14 +27779,22 @@ final class Bindings{
 		// Real outputs interpret entire rows in Lebesgue coordinates.
 		// Reassociate across an ordinary intermediate bind only when each
 		// row is atomic, so the final kernel still sees the same chart.
-		BoundTerm associateBinds(BoundTerm t,bool realAtoms=false){
+		BoundTerm associateBinds(BoundTerm t,bool realAtoms=false,bool terminal=false){
 			auto outer=node(t),inner=nodes[outer.a];
 			auto realResult=pool.distribution(scalarType(Sort.real_));
 			if(inner.op!=BoundOp.distributionBind||nodes[inner.b].op!=BoundOp.lambda||
 				nodes[outer.b].op!=BoundOp.lambda||types[inner.type]==realResult)
 				return BoundTerm.init;
 			auto body=at(nodes[inner.b].a),ks=context(body);
-			if(type(t)==realResult&&(!realAtoms||!atomicReturnProof(body.id,false).length)) return BoundTerm.init;
+			if(type(t)==realResult){
+				// A single returned measure can be flattened immediately.
+				// For a branching row preserve its terminal projection so
+				// the observer can test success on the complete row.
+				auto finalBody=nodes[nodes[outer.b].a];
+				bool projection=terminal&&finalBody.op==BoundOp.variable&&finalBody.data==0;
+				if(!realAtoms||(projection&&node(body).op!=BoundOp.distributionDirac)||
+					!atomicReturnProof(body.id,false).length) return BoundTerm.init;
+			}
 			uint[] shift; foreach(i;0..contexts[outer.context].length) shift~=cast(uint)i+1;
 			auto values=inheritHint(at(inner.b),lambda(distribution(ks,BoundOp.distributionBind,[body,rename(at(outer.b),ks,shift)])));
 			return distribution(context(t),BoundOp.distributionBind,[at(inner.a),values]);
@@ -30024,7 +30032,7 @@ final class Bindings{
 					(type(at(result.output))==pool.distribution(scalarType(Sort.real_))||
 					(nodes[nodes[d.b].a].op==BoundOp.distributionDirac&&
 					nodes[nodes[nodes[d.b].a].a].op==BoundOp.distributionDirac))){
-					next=associateBinds(at(result.output),true);
+					next=associateBinds(at(result.output),true,stackDepth==1);
 					if(next!=BoundTerm.init) rule=BindingRule.distributionBindAssoc;
 				}
 				else if(d.op==BoundOp.distributionAdd){
