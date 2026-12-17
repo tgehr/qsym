@@ -308,16 +308,23 @@ theorem realDensity (w : ℝ → Option ℝ) (k : ℝ → Option (D (D ℝ)))
   simp only [GraphFibre.realBind_mass] at null
   exact density w k rows null
 
-theorem real {d : Option (D (D ℝ))} (h : NullProjection d)
-    (hm : massValue (GraphFibre.realBindValue d (some some)) = some 0) :
-    TotalEq (GraphFibre.realBindValue d (some some)) zeroValue := by
+theorem finish {d : Option (D (D α))} (h : NullProjection d)
+    (hm : massValue (bindValue d (some some)) = some 0) :
+    TotalEq (bindValue d (some some)) zeroValue := by
   intro f
-  rw [GraphFibre.realBind_mass,mass_bind_test,mass_weight_test] at hm
-  rw [GraphFibre.realBind_total]
+  rw [mass_bind_test,mass_weight_test] at hm
   refine Eq.trans ?_ ((h f).trans hm)
   cases d with
   | none => rfl
   | some d => exact integrate_bind d some _
+
+theorem real {d : Option (D (D ℝ))} (h : NullProjection d)
+    (hm : massValue (GraphFibre.realBindValue d (some some)) = some 0) :
+    TotalEq (GraphFibre.realBindValue d (some some)) zeroValue := by
+  intro f
+  rw [GraphFibre.realBind_mass] at hm
+  rw [GraphFibre.realBind_total]
+  exact finish h hm f
 
 end NullProjection
 end QSym.Distribution

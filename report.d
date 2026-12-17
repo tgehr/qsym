@@ -195,7 +195,9 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
                 auto raw = restrictedDensity(a,*syntax,result,axis);
                 if (raw.available) return raw;
             }
-            return scoreLaw(a,*syntax,result,markers,axis,false);
+            auto law = scoreLaw(a,*syntax,result,markers,axis,false);
+            if (law.available || !markers) return law;
+            return nullProjection(a,result,true,false);
         }
     }
     if (!mean && !errorOnly && !booleanLaw && syntax !is null) {
@@ -243,7 +245,7 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
         report = directDensity(a,*syntax,result,markers,axis);
         if (report.density == BoundTerm.init) return Report.init;
     } else if (!(mean || errorOnly) && markers && r.surviving.zero && !r.evidence.zero) {
-        return nullProjection(a,result,true,r);
+        return nullProjection(a,result,true,normalize,r);
     } else if (!(mean || errorOnly)) {
         // Projecting a measure with zero evidence selects the empty law.
         // Even signed kernels have this query semantics. Do not conclude
@@ -469,7 +471,7 @@ private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult resul
 /// against Lebesgue measure with the original density removed. If it is
 /// zero for every enclosing argument, no outer source can make these
 /// successes visible. The scalar reduction checks all exceptional rows.
-private Report nullProjection(Arena a, FunctionResult result, bool markers, Statistics* stats = null) {
+private Report nullProjection(Arena a, FunctionResult result, bool markers, bool normalize, Statistics* stats = null) {
     import qsym.collected : Points, outcomeType;
     import qsym.statistics : statistics;
     import qsym.ir : Sort;
@@ -477,8 +479,14 @@ private Report nullProjection(Arena a, FunctionResult result, bool markers, Stat
     auto b = result.bindings;
     if (b is null || !b.integrateContinuous() || result.exhausted || result.scalarOnly || result.lowered)
         return Report.init;
-    auto rt = b.scalarType(Sort.real_), dt = b.typePool.distribution(rt);
-    if (outcomeType(result,markers) != rt) return Report.init;
+    import qsym.product : productCarrier;
+    import qsym.types : TypeId;
+    auto ty = outcomeType(result,markers);
+    if (ty == TypeId.init) return Report.init;
+    auto carrier = productCarrier(a,b,ty);
+    if (!carrier.length) return Report.init;
+    auto dt = b.typePool.distribution(ty);
+    bool realChart = ty == b.scalarType(Sort.real_);
     auto tree = result.reduction.output;
     if (!markers) {
         auto bind = b.node(tree);
@@ -533,7 +541,7 @@ private Report nullProjection(Arena a, FunctionResult result, bool markers, Stat
             b.node(b.at(source.a)).op != BoundOp.lambda) return Report.init;
         auto proof = witness(kernel.a);
         if (!proof.length) return Report.init;
-        if (stats is null) stats = statistics(a,result,false,false,false);
+        if (stats is null) stats = statistics(a,result,markers,false,normalize);
         if (stats is null || !stats.surviving.zero) return Report.init;
         auto inner = b.context(row), ctx = b.context(tree);
         auto project = b.lambda(b.variable(b.push(inner,dt),0));
@@ -549,13 +557,14 @@ private Report nullProjection(Arena a, FunctionResult result, bool markers, Stat
         }
         auto check = b.normalize(probe,4096,true);
         if (check.exhausted || check.output != zero) return Report.init;
-        steps ~= "    refine Distribution.NullProjection.realDensity _ _ ?_ ?_\n" ~
+        steps ~= "    refine Distribution.NullProjection." ~
+            (realChart ? "realDensity" : "density") ~ " _ _ ?_ ?_\n" ~
             "    · intro x; exact " ~ proof ~ "\n    · refine Eq.trans " ~ applied ~ " ?_\n      change some ((0 : ℤ) : ℝ) = some 0\n      norm_num";
         Points points;
-        auto law = points.render("ℝ",stats.evidence,stats.evidence,markers);
+        auto law = points.render(carrier,stats.evidence,stats.evidence,normalize);
         auto report = Report(law,"NullProjection",steps);
         report.probe = new ObservationProbe(check);
-        report.probedTree = b.distribution(b.empty(),BoundOp.distributionZero,[],rt);
+        report.probedTree = b.distribution(b.empty(),BoundOp.distributionZero,[],ty);
         report.readings = stats;
         return report;
     }
@@ -1406,7 +1415,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             if (rows.available) return rows;
             auto supported = pointSupport(a,result,false);
             if (supported.available) return supported;
-            auto absent = nullProjection(a,result,false);
+            auto absent = nullProjection(a,result,false,false);
             if (absent.available) return absent;
         }
         return probeReport(a,result,markers,false);

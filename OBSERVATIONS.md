@@ -83,7 +83,7 @@ failure share, and only successful paths for the conditional mean. With
 before division. Numeric products use one score per component.
 
 When the successful paths have zero mass, cancellation between signed
-weights can still leave a nonempty law. For a real-valued checked kernel,
+weights can still leave a nonempty law. For checked kernels,
 the observer can certify an empty law by integrating the nonnegative
 success count of the last continuous draw against Lebesgue measure,
 independently of its density. This integral must be defined and zero for

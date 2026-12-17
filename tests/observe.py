@@ -155,6 +155,11 @@ with tempfile.TemporaryDirectory() as directory:
     assert "Distribution.NullProjection.realDensity" in proof.read_text()
     assert observe("--markers", "--error", lattice) == "1"
     observe("--markers", lattice.replace("δ(δ(x))", "δ(δ(1/x))"), error="terminal observation")
+    pair = ("bindD(weightD(λ(x:ℝ).[0≤x∧x≤2],lebesgueD()),"
+            "λ(x:ℝ).if x=floor(x) then δ(δ((x,true))) else δ(zeroD(ℝ×𝔹)))")
+    assert observe("--markers", "--nonormalize", "--lean", proof, pair) == "0"
+    assert "Distribution.NullProjection.finish" in proof.read_text()
+    assert observe("--markers", "--nonormalize", "--error", pair) == "2"
     plateau = lattice.replace("sin(x)=π*floor(x*x)", "floor(x)=floor(x)")
     assert observe("--markers", plateau) == "[0≤x∧x≤1]·λ[x]"
 

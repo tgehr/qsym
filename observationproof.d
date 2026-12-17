@@ -574,7 +574,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             if (absent)
                 code ~= "  have empty : Distribution.TotalEq " ~ success ~ " displayed := by\n" ~
                     "    rw [sourceSound γ ξ ρ] at hs ⊢\n    unfold answer displayed\n" ~ linear ~
-                    "    refine Distribution.NullProjection.real ?_ hs\n" ~ report.tactic ~ "\n";
+                    "    refine Distribution.NullProjection." ~
+                    (outcomeType(result,checked) == result.bindings.scalarType(Sort.real_) ? "real" : "finish") ~
+                    " ?_ hs\n" ~ report.tactic ~ "\n";
             code ~= "  intro f\n";
             if (!unnormalized)
                 code ~= "  have hz : Distribution.massValue " ~ input.run ~ " = some " ~ z ~ " := by\n" ~
