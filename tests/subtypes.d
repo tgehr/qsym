@@ -8,6 +8,19 @@ import std.algorithm:canFind;
 @safe:
 
 private Syntax syntax(){ Syntax s; s.declare("n:ℕ,m:ℕ,k:ℤ,j:ℤ,q:ℚ,r:ℚ,x:ℝ,y:ℝ,z:ℂ,p:𝔹"); return s; }
+unittest{
+	auto owner=Session.open(),a=owner.arena,s=syntax();
+	foreach(lhs;["2^n","3·2^n","(n+1)^m"]){
+		auto t=s.parse(a,lhs~" sub 1");
+		enforce(s.format(a,t)==lhs~"-1",lhs);
+		enforce(s.parse(a,s.format(a,t))==t,lhs);
+	}
+	foreach(lhs;["2^n","n^2","n"]){
+		auto t=s.parse(a,lhs~" sub 3");
+		enforce(s.format(a,t)==lhs~" sub 3",lhs);
+		enforce(a.sort(s.parse(a,lhs~"-3"))==Sort.integer,lhs);
+	}
+}
 struct Example{ string name,input,expected; Sort sort; }
 Example[] examples(){
 	return [

@@ -500,8 +500,14 @@ struct Syntax{
 					else if(code=="e") p.text="e";
 					else if(f==Builtin.expR&&a.isNumber(a.at(n.a))&&a.number(a.at(n.a)).one) p.text="e";
 					else if(code=="addN"||code=="addZ"||code=="addQ") p=sum(memo[n.a],n.b);
-					// Keep partial natural subtraction grouped when it occurs in a sum.
-					else if(f==Builtin.subN) p=Piece(arg(n.a,60)~" sub "~arg(n.b,61),59);
+					else if(f==Builtin.subN){
+						// Only abbreviate a checked subtraction if reading it
+						// back selects the very same natural operation.
+						auto x=arg(n.a,60),y=arg(n.b,61),names=variables.dup;
+						bool natural;
+						try{ natural=Parser(x~"-"~y).parseExpression(names).name==code; }catch(Exception){}
+						p=natural?Piece(x~"-"~y,60):Piece(x~" sub "~y,59);
+					}
 					else if(code=="mulN"||code=="mulZ"||code=="mulQ") p=product(n);
 					else if(f==Builtin.invQ){ p=Piece(arg(n.a,91)~"⁻¹",90); p.reciprocal=true; }
 					else if(code=="nonzeroN"||code=="nonzeroZ"||code=="nonzeroQ") p=zeroComparison(a.at(n.a),"≠");

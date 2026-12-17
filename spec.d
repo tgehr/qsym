@@ -599,6 +599,25 @@ private Sort literalSort(string name){
 	}
 }
 private bool literalName(string name){ return ["nat","int","rat","real","complex"].canFind(name); }
+// A conservative lower bound for overloading a difference by a literal.
+// Both operands of a saturated operation fit in uint, so the intermediate
+// addition and product fit in ulong. Unknown natural values contribute 0.
+private ulong naturalMinimum(Pattern p){
+	if(p.variable||!(p.candidates&bit(Sort.natural))) return 0;
+	ulong cap(ulong n){ return n>uint.max?uint.max:n; }
+	if(p.constantNatural) return p.naturalValue;
+	switch(p.name){
+		case "$ascribe","nat":return naturalMinimum(p.args[0]);
+		case "$add","$mul":
+			if(p.args[1].name=="$neg") return 0;
+			auto x=naturalMinimum(p.args[0]),y=naturalMinimum(p.args[1]);
+			return cap(p.name=="$add"?x+y:x*y);
+		case "$pow":
+			auto base=naturalMinimum(p.args[0]);
+			return naturalMinimum(p.args[1])?base:base>0?1:0;
+		default:return 0;
+	}
+}
 private uint possible(Pattern p,Parameter[] parameters,uint depth=0){
 	enforce(depth<syntaxDepthLimit(),"rule pattern nesting limit exceeded");
 	if(p.name=="$times") p.name="$mul";
@@ -650,6 +669,13 @@ private uint possible(Pattern p,Parameter[] parameters,uint depth=0){
 		case "$add","$mul":
 			enforce(arity==2,"binary operator arity mismatch");
 			result=common(args[0],args[1])|(naturalBit&args[0]&args[1]);
+			// Preserve the signed overloads. Also admit ℕ when a literal
+			// subtrahend cannot cause underflow, e.g. in 2^n - 1.
+			if(p.name=="$add"&&p.args[1].name=="$neg"&&args[0]&bit(Sort.natural)){
+				auto y=p.args[1].args[0];
+				if(y.constantNatural&&naturalMinimum(p.args[0])>=y.naturalValue)
+					result|=bit(Sort.natural);
+			}
 			if(p.args[0].constantNatural&&p.args[1].constantNatural){
 				p.naturalValue=p.name=="$add"?p.args[0].naturalValue+p.args[1].naturalValue:p.args[0].naturalValue*p.args[1].naturalValue;
 				p.constantNatural=p.naturalValue<=uint.max;
@@ -758,7 +784,10 @@ private Pattern lower(Pattern p,Sort s){
 			return pattern(s==Sort.complex?"powerC":"powerR",[lower(p.args[0],s),lower(e,s)]);
 		case "#":return literal(p.number,s);
 		case "nat","int","rat","real","complex":return p;
-		case "$add":return pattern("add"~suf,[lower(p.args[0],s),lower(p.args[1],s)]);
+		case "$add":
+			if(s==Sort.natural&&p.args[1].name=="$neg")
+				return pattern("subN",[lower(p.args[0],s),lower(p.args[1].args[0],s)]);
+			return pattern("add"~suf,[lower(p.args[0],s),lower(p.args[1],s)]);
 		case "$mul":
 			// Bracket factors guard the whole surface product, on either side
 			// and across parentheses. Explicit mul*/mask* calls stay strict.
