@@ -53,6 +53,13 @@ private Case[] cases(){ return [
  // The powers of an affine index occupy one coordinate per degree.
  Case("SeededCubic","n^3","ℝ","a:ℝ",-1,2,0,true,"n=0","a"),
  Case("PascalCast","(n:ℚ)^5","ℚ","",19),
+ // Products through casts are polynomials even when their factors differ.
+ Case("PascalReal","((n:ℝ)+1)*((n:ℝ)-1)","ℝ","",23),
+ Case("PascalInteger","((n:ℤ)+1)*((n:ℤ)-1)","ℤ","",23),
+ Case("PascalRational","((n:ℚ)+1)*((n:ℚ)-1)","ℚ","",23),
+ Case("PascalComplex","((n:ℂ)+1)*((n:ℂ)-1)","ℂ","",23),
+ Case("PascalMixed","((n:ℝ)-2)*(n+1)","ℝ","",24),
+ Case("PascalRealParameters","(a*(n:ℝ)+b)^2","ℝ","a:ℝ,b:ℝ"),
  Case("PascalFifth","n^5","ℕ","",19),
  Case("PascalAffine","(2*n+1)^3","ℕ","",20),
  Case("PascalParameters","(a*n+b)^2","ℕ","a:ℕ,b:ℕ"),
@@ -78,6 +85,8 @@ private Case[] cases(){ return [
 private struct LagCase{ string name,source,sort; int oracle=-1; bool solved=true,closed; }
 private LagCase[] lagCases(){ return [
  LagCase("LagProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+(n:ℝ)*(n:ℝ)","ℝ",8,true,true),
+ LagCase("LagRealProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+((n:ℝ)+1)*((n:ℝ)+2)","ℝ",9,true,true),
+ LagCase("LagRealPower","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+((n:ℝ)+1)^3","ℝ",10,true,true),
  LagCase("LagPascal","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+n^2","ℕ",8,true,true),
  LagCase("LagIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+f(n sub 2)+n","ℕ",0,true,true),
  LagCase("LagGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^n","ℝ",1,true,true),
@@ -114,6 +123,8 @@ private long lagged(int which,uint n){
    case 6:v=i<2?k:f[i-1]+f[i-2]+power(2,i+1); break;
    case 7:v=i<2?k:f[i-1]+2*f[i-2]+power(2,i*2+1); break;
    case 8:v=i<2?k:f[i-1]+f[i-2]+k*k; break;
+   case 9:v=i<2?k:f[i-1]+f[i-2]+(k+1)*(k+2); break;
+   case 10:v=i<2?k:f[i-1]+f[i-2]+power(k+1,3); break;
    default:assert(0);
   }
   f~=v;
@@ -146,6 +157,8 @@ private long force(int which,uint n){
   case 20:return power(2*n+1,3);
   case 21:return n*(n+1);
   case 22:return power(n*n+1,3);
+  case 23:return (cast(long)n+1)*(cast(long)n-1);
+  case 24:return (cast(long)n-2)*(cast(long)n+1);
   default:assert(0);
  }
 }
@@ -198,7 +211,8 @@ int main(string[] args){
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.solved) enforce(proof.indexOf("CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
-  if(c.name=="LagProduct") enforce(proof.indexOf("CFinite.square_eq ")>=0&&proof.indexOf("CFinite.map_power_eq ")>=0,c.name~" promoted powers");
+  if(c.name=="LagProduct"||c.name=="LagRealProduct"||c.name=="LagRealPower")
+   enforce(proof.indexOf("CFinite.polynomial_eq ")>=0&&proof.indexOf("CFinite.Coefficients.map_eq ")>=0,c.name~" promoted polynomial");
   if(c.name=="LagShifted"||c.name=="LagStrided") enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
   if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   if(c.name=="LagNested") enforce(proof.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" nested subtraction");

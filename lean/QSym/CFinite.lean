@@ -351,28 +351,28 @@ theorem square_eq (op : Option R → Option R → Option R)
 #qsym_check_axioms map_power_eq
 #qsym_check_axioms apply_power_eq
 
-/- Dense natural coefficients, from constant to leading. The identities
+/- Dense semiring coefficients, from constant to leading. The identities
 below relate them to the actual partial operations in a recurrence body. -/
 namespace Coefficients
 
-def eval (n : ℕ) : List ℕ → ℕ
+def eval (n : R) : List R → R
   | [] => 0
   | x::xs => x + n * eval n xs
 
-def plus : List ℕ → List ℕ → List ℕ
+def plus : List R → List R → List R
   | [], ys => ys
   | xs, [] => xs
   | x::xs, y::ys => (x+y) :: plus xs ys
 
-def times : List ℕ → List ℕ → List ℕ
+def times : List R → List R → List R
   | [], _ => []
   | x::xs, ys => plus (ys.map (x * ·)) (0 :: times xs ys)
 
-def power (xs : List ℕ) : ℕ → List ℕ
+def power (xs : List R) : ℕ → List R
   | 0 => [1]
   | k+1 => times xs (power xs k)
 
-theorem eval_plus (n : ℕ) (xs ys : List ℕ) :
+theorem eval_plus (n : R) (xs ys : List R) :
     eval n (plus xs ys) = eval n xs + eval n ys := by
   induction xs generalizing ys with
   | nil => simp [plus, eval]
@@ -381,7 +381,7 @@ theorem eval_plus (n : ℕ) (xs ys : List ℕ) :
     | nil => simp [plus, eval]
     | cons y ys => rw [plus, eval, eval, eval, ih]; ring
 
-theorem eval_times (n : ℕ) (xs ys : List ℕ) :
+theorem eval_times (n : R) (xs ys : List R) :
     eval n (times xs ys) = eval n xs * eval n ys := by
   induction xs with
   | nil => simp [times, eval]
@@ -394,38 +394,69 @@ theorem eval_times (n : ℕ) (xs ys : List ℕ) :
     rw [times, eval_plus, scale, eval, eval, ih]
     ring
 
-theorem eval_power (n : ℕ) (xs : List ℕ) (k : ℕ) :
+theorem eval_power (n : R) (xs : List R) (k : ℕ) :
     eval n (power xs k) = eval n xs ^ k := by
   induction k with
   | zero => simp [power, eval]
   | succ k ih => rw [power, eval_times, ih, pow_succ']
 
-def Represents (n : ℕ) (e : Option ℕ) (cs : List ℕ) := e = some (eval n cs)
+def Represents (n : ℕ) (e : Option R) (cs : List R) := e = some (eval (n : R) cs)
 
 theorem index (n : ℕ) : Represents n (some n) [0,1] := by simp [Represents, eval]
 
-theorem constant (n c : ℕ) {e : Option ℕ} (h : e=some c) : Represents n e [c] := by
+theorem constant (n : ℕ) (c : R) {e : Option R} (h : e=some c) : Represents n e [c] := by
   simp [Represents, h, eval]
 
+theorem add_eq (op : Option R → Option R → Option R)
+    (hop : ∀ a b, op (some a) (some b) = some (a+b))
+    {n : ℕ} {e f : Option R} {xs ys : List R}
+    (he : Represents n e xs) (hf : Represents n f ys) :
+    Represents n (op e f) (plus xs ys) := by
+  unfold Represents at *
+  rw [he, hf, eval_plus, hop]
+
+theorem mul_eq (op : Option R → Option R → Option R)
+    (hop : ∀ a b, op (some a) (some b) = some (a*b))
+    {n : ℕ} {e f : Option R} {xs ys : List R}
+    (he : Represents n e xs) (hf : Represents n f ys) :
+    Represents n (op e f) (times xs ys) := by
+  unfold Represents at *
+  rw [he, hf, eval_times, hop]
+
+-- Specializations also used by earlier certificates.
 theorem add {n : ℕ} {e f : Option ℕ} {xs ys : List ℕ}
     (he : Represents n e xs) (hf : Represents n f ys) :
-    Represents n (Functions.addN.apply e f) (plus xs ys) := by
-  unfold Represents at *
-  rw [he, hf, eval_plus]
-  exact AffineRecurrence.apply2_some Functions.addN _ _ True.intro
+    Represents n (Functions.addN.apply e f) (plus xs ys) :=
+  add_eq _ (fun a b => AffineRecurrence.apply2_some Functions.addN a b True.intro) he hf
 
 theorem mul {n : ℕ} {e f : Option ℕ} {xs ys : List ℕ}
     (he : Represents n e xs) (hf : Represents n f ys) :
-    Represents n (Functions.mulN.apply e f) (times xs ys) := by
-  unfold Represents at *
-  rw [he, hf, eval_times]
-  exact AffineRecurrence.apply2_some Functions.mulN _ _ True.intro
+    Represents n (Functions.mulN.apply e f) (times xs ys) :=
+  mul_eq _ (fun a b => AffineRecurrence.apply2_some Functions.mulN a b True.intro) he hf
 
-theorem pow (op : Option ℕ → Option ℕ) (k : ℕ) (hop : ∀ a, op (some a)=some (a^k))
-    {n : ℕ} {e : Option ℕ} {xs : List ℕ} (he : Represents n e xs) :
+theorem pow (op : Option R → Option R) (k : ℕ) (hop : ∀ a, op (some a)=some (a^k))
+    {n : ℕ} {e : Option R} {xs : List R} (he : Represents n e xs) :
     Represents n (op e) (power xs k) := by
   unfold Represents at *
   rw [he, hop, eval_power]
+
+/-- A numeric embedding can occur anywhere in the polynomial, including
+under a product or between two different coefficient semirings. -/
+theorem map_eq (f : R →+* S) (cast : Option R → Option S)
+    (hc : ∀ a, cast (some a) = some (f a))
+    {n : ℕ} {e : Option R} {cs : List R} (h : Represents n e cs) :
+    Represents n (cast e) (cs.map f) := by
+  unfold Represents at *
+  rw [h, hc]
+  clear h
+  induction cs with
+  | nil => simp [eval]
+  | cons a xs ih =>
+    rw [eval, map_add, map_mul, map_natCast, List.map_cons, eval, Option.some.inj ih]
+
+#qsym_check_axioms map_eq
+#qsym_check_axioms mul_eq
+#qsym_check_axioms add_eq
 
 /-- Geometric forcing only needs the degree-one case of the same
 coefficient computation. The empty and constant cases have zero stride. -/
@@ -443,11 +474,11 @@ theorem affine {n : ℕ} {e : Option ℕ} {cs : List ℕ}
 
 #qsym_check_axioms affine
 
-def entries : (cs : List ℕ) → Fin cs.length → ℕ
+def entries : (cs : List R) → Fin cs.length → R
   | [] => fun i => i.elim0
   | x::xs => Fin.cons x (entries xs)
 
-theorem evaluate (cs : List ℕ) (n : ℕ) :
+theorem evaluate (cs : List R) (n : R) :
     (∑ i, entries cs i * n ^ i.val) = eval n cs := by
   induction cs with
   | nil => simp [eval]
@@ -464,19 +495,30 @@ theorem evaluate (cs : List ℕ) (n : ℕ) :
 
 end Coefficients
 
-def Sequence.polynomial (cs : List ℕ) : Sequence ℕ :=
-  ⟨cs.length, fun i j => i.val.choose j.val, fun i => 0^i.val, Coefficients.entries cs⟩
+def Sequence.pascal (d : ℕ) : Sequence ℕ :=
+  ⟨d, fun i j => i.val.choose j.val, fun i => 0^i.val, fun _ => 0⟩
 
-theorem Sequence.polynomial_value (cs : List ℕ) (n : ℕ) :
-    (polynomial cs).value n = Coefficients.eval n cs := by
-  have h : (polynomial cs).state n = fun i => n^i.val := by
-    cases cs with
-    | nil => funext i; exact i.elim0
-    | cons x xs =>
-      simpa only [state, affinePower, polynomial, one_pow, mul_one, one_mul, add_zero, List.length_cons]
-        using affinePower_state 1 0 xs.length n
+theorem Sequence.pascal_state (d n : ℕ) :
+    (pascal d).state n = fun i => n^i.val := by
+  cases d with
+  | zero => funext i; exact i.elim0
+  | succ k =>
+    simpa only [state, affinePower, pascal, one_pow, mul_one, one_mul, add_zero]
+      using affinePower_state 1 0 k n
+
+/-- Map the Pascal basis once. The actual cast chain matters for checking
+the emitted matrix by definitional equality. -/
+def Sequence.polynomial (cs : List R) (lift : ℕ →+* R := Nat.castRingHom R) : Sequence R :=
+  { (pascal cs.length).map lift with output := Coefficients.entries cs }
+
+theorem Sequence.polynomial_value (cs : List R) (n : ℕ) (lift : ℕ →+* R := Nat.castRingHom R) :
+    (polynomial cs lift).value n = Coefficients.eval (n : R) cs := by
+  have h : (polynomial cs lift).state n = fun i => (n : R)^i.val := by
+    change ((pascal cs.length).map lift).state n = _
+    rw [map_state, pascal_state]
+    simp; rfl
   rw [value, h, dot_eq]
-  exact Coefficients.evaluate cs n
+  exact Coefficients.evaluate cs (n : R)
 
 /-- Exchange initial and output vectors. Using this realization for a
 polynomial keeps all its parameters in the initial state, even when the
@@ -493,9 +535,10 @@ theorem Sequence.dual_value (s : Sequence R) (n : ℕ) :
 
 #qsym_check_axioms Sequence.dual_value
 
-theorem polynomial_eq {n : ℕ} {e : Option ℕ} {cs : List ℕ} (h : Coefficients.Represents n e cs) :
-    e = some ((Sequence.polynomial cs).dual.value n) := by
-  rw [Sequence.dual_value, Sequence.polynomial_value]
+theorem polynomial_eq {n : ℕ} {e : Option R} {cs : List R}
+    (h : Coefficients.Represents n e cs) (lift : ℕ →+* R := Nat.castRingHom R) :
+    e = some ((Sequence.polynomial cs lift).dual.value n) := by
+  rw [Sequence.dual_value, Sequence.polynomial_value cs n lift]
   exact h
 
 #qsym_check_axioms polynomial_eq
