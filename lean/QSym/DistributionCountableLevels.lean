@@ -43,6 +43,12 @@ private theorem level_countable {f : ℝ → Option ℝ} {p : ℚ} {s : Option �
 at most. -/
 def CountableLevels (g : ℝ → Option ℝ) : Prop := ∀ c : ℝ, {x | g x = some c}.Countable
 
+/-- Every real level of an affine function of nonzero slope has at most one point. -/
+theorem CountableLevels.affine {f : ℝ → Option ℝ} {p : ℚ} {s : Option ℝ} (hf : Linear f p s)
+    (hp : decide (p ≠ 0) = true) : CountableLevels f := fun c => by
+  refine (level_countable hf hp (countable_singleton c)).mono ?_
+  exact fun _ hx => ⟨c, hx, rfl⟩
+
 /-- A total function with countable levels, of a term of degree one in the
 axis. -/
 private theorem CountableLevels.of_levels {F : Function1 ℝ ℝ} (hF : ∀ y, F.domain y)
@@ -147,6 +153,40 @@ theorem CountableLevels.add_left {g : ℝ → Option ℝ} (k : Option ℝ) (h : 
       rw [hgx, ← hx']
       congr 1
       ring
+
+/-- An expression can depend on the draw and still have only countably many
+possible values. Partiality is retained as an additional possible value. -/
+def CountableValues (g : ℝ → Option ℝ) : Prop := (range g).Countable
+
+theorem CountableValues.rational (f : ℝ → Option ℚ) :
+    CountableValues (fun x => Functions.castQR.apply (f x)) := by
+  refine (countable_range Functions.castQR.apply).mono ?_
+  exact fun _ ⟨x, hx⟩ => ⟨f x, hx⟩
+
+theorem CountableValues.constant (k : Option ℝ) : CountableValues (fun _ => k) :=
+  (countable_singleton k).mono fun _ ⟨_, hx⟩ => hx.symm
+
+theorem CountableValues.binary (op : Option ℝ → Option ℝ → Option ℝ)
+    {f g : ℝ → Option ℝ} (hf : CountableValues f) (hg : CountableValues g) :
+    CountableValues (fun x => op (f x) (g x)) := by
+  refine (Set.Countable.image2 hf hg op).mono ?_
+  exact fun _ ⟨x, hx⟩ =>
+    ⟨f x, mem_range_self x, g x, mem_range_self x, hx⟩
+
+/-- The coincidence set of a function with countable levels and a
+countably valued function is countable, even with an arbitrary shift.
+The draw used to evaluate the two functions need not be independent. -/
+theorem CountableLevels.shift_right {f g : ℝ → Option ℝ} (hf : CountableLevels f)
+    (hg : CountableValues g) : CountableLevels (fun x => Value.add (f x) (g x)) := fun c => by
+  have hs : (⋃ k ∈ range g, {x | Value.add (f x) k = some c}).Countable :=
+    Set.Countable.biUnion hg fun k _ => hf.add_right k c
+  exact hs.mono fun x hx => mem_iUnion₂.mpr ⟨g x, mem_range_self x, hx⟩
+
+theorem CountableLevels.shift_left {f g : ℝ → Option ℝ} (hf : CountableValues f)
+    (hg : CountableLevels g) : CountableLevels (fun x => Value.add (f x) (g x)) := fun c => by
+  have hs : (⋃ k ∈ range f, {x | Value.add k (g x) = some c}).Countable :=
+    Set.Countable.biUnion hf fun k _ => CountableLevels.add_left k hg c
+  exact hs.mono fun x hx => mem_iUnion₂.mpr ⟨f x, mem_range_self x, hx⟩
 
 end QSym.Distribution.StepSource
 

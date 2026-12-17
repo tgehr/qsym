@@ -6932,29 +6932,59 @@ final class Bindings{
 		if(primitiveOp(id,Op.mul)&&(sum(q.a)||sum(q.b))||primitiveOp(id,Op.pow)&&sum(q.a)) return true;
 		return multipliable(q.a,depth+1)||q.b!=uint.max&&multipliable(q.b,depth+1);
 	}
-	// A value on the axis that takes each number on a countable set of
-	// points at most: the sine, the cosine or the exponential of a term of
-	// degree one in the axis, or one of them plus a term that does not
-	// mention the axis; `sin(x)`, `cos(2·x+a)-1/2`. With `under`, the
-	// evaluation of a subterm at a point, and `fixed`, that of a subterm
-	// that does not mention the axis, the evidence of that.
+	// A cast from a countable type has countable range, even if its
+	// argument depends on the axis. Addition and multiplication preserve
+	// this fact. No independence of the operands is needed.
+	private bool countableValues(uint id,scope string delegate(uint) @safe under,scope string delegate(uint) @safe fixed,out string evidence,uint depth=0){
+		if(depth>8||type(at(id))!=scalarType(Sort.real_)) return false;
+		enum src="Distribution.StepSource.CountableValues.";
+		if(!depends(at(id),0)){
+			if(under) evidence="("~src~"constant "~fixed(id)~")";
+			return true;
+		}
+		auto f=nodes[id];
+		if(primitiveOp(id,Op.builtin)&&arena.view(arena.at(f.data)).value==Builtin.castQR){
+			if(under) evidence="("~src~"rational (fun x : ℝ => "~under(f.a)~"))";
+			return true;
+		}
+		if(!primitiveOp(id,Op.add)&&!primitiveOp(id,Op.mul)) return false;
+		string a,b;
+		if(!countableValues(f.a,under,fixed,a,depth+1)||!countableValues(f.b,under,fixed,b,depth+1)) return false;
+		if(under) evidence="("~src~"binary "~(primitiveOp(id,Op.add)?"Value.add ":"Value.mul ")~a~" "~b~")";
+		return true;
+	}
+	// A nonconstant affine expression, its sine, cosine or exponential
+	// has countable level sets. Shifting by a countably valued expression
+	// preserves this property. In particular x-floor(x) vanishes only on
+	// a countable set, although the floor depends on x.
 	private bool countableLevels(uint id,scope string delegate(uint) @safe under,scope string delegate(uint) @safe fixed,out string evidence,uint depth=0){
 		if(depth>8||type(at(id))!=scalarType(Sort.real_)) return false;
 		enum src="Distribution.StepSource.CountableLevels.";
-		auto f=nodes[id];
+		auto f=nodes[id]; Rational p;
 		if(primitiveOp(id,Op.add)){
-			bool left=depends(at(f.a),0); string inner;
-			if(left==depends(at(f.b),0)||!countableLevels(left?f.a:f.b,under,fixed,inner,depth+1)) return false;
-			if(under) evidence=left?"("~src~"add_right "~inner~" "~fixed(f.b)~")":"("~src~"add_left "~fixed(f.a)~" "~inner~")";
-			return true;
+			bool left=depends(at(f.a),0),right=depends(at(f.b),0); string inner,shift;
+			if(left!=right){
+				if(!countableLevels(left?f.a:f.b,under,fixed,inner,depth+1)) return false;
+				if(under) evidence=left?"("~src~"add_right "~inner~" "~fixed(f.b)~")":"("~src~"add_left "~fixed(f.a)~" "~inner~")";
+				return true;
+			}
+			if(left&&right) foreach(swap;[false,true]){
+				if(!countableValues(swap?f.a:f.b,under,fixed,shift,depth+1)||
+					!countableLevels(swap?f.b:f.a,under,fixed,inner,depth+1)) continue;
+				if(under) evidence="("~src~(swap?"shift_left "~shift~" "~inner:"shift_right "~inner~" "~shift)~")";
+				return true;
+			}
 		}
-		if(!primitiveOp(id,Op.builtin)) return false;
-		auto function_=arena.view(arena.at(f.data)).value;
-		auto name_=function_==Builtin.sinR?"sin":function_==Builtin.cosR?"cos":function_==Builtin.expR?"exp":null; Rational p;
-		if(!name_.length||!axisSlope(f.a,p)||p.zero) return false;
+		auto argument=id; string name_="affine";
+		if(primitiveOp(id,Op.builtin)){
+			auto function_=arena.view(arena.at(f.data)).value;
+			name_=function_==Builtin.sinR?"sin":function_==Builtin.cosR?"cos":function_==Builtin.expR?"exp":null;
+			argument=f.a;
+		}
+		if(!name_.length||!axisSlope(argument,p)||p.zero) return false;
 		if(under){
-			string linear; axisOffset(f.a,fixed,linear);
-			evidence="("~src~name_~" (f := (fun x : ℝ => "~under(f.a)~")) (p := "~SourceCertificates.q(p)~") "~linear~" rfl)";
+			string linear; axisOffset(argument,fixed,linear);
+			evidence="("~src~name_~" (f := (fun x : ℝ => "~under(argument)~")) (p := "~SourceCertificates.q(p)~") "~linear~" rfl)";
 		}
 		return true;
 	}

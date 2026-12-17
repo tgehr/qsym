@@ -3245,6 +3245,11 @@ private Case[] cases(){
 	Case("EndGuardBetweenClosed","∫dx [0≤x]*[x≤1]*[2+sqrt(p)<x]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
 	Case("EndGuardFactor","∫dx [x≤1]*[1+sqrt(p)<x]*λ[x]/c","ℝ"),
 	Case("EndGuardTerm","∫dx [x≤log(a)]*[log(a)+1+sqrt(p)<x]*λ[x]","ℝ"),
+	Case("RoundedLevelsFloor","∫dx [x=floor(x*x)]*λ[x]","ℝ","0"),
+	Case("RoundedLevelsCeiling","∫dx [0≤x]*[x≤2]*[3*x≠ceil(x*x)]*λ[x]","ℝ","2"),
+	Case("RoundedLevelsProduct","∫dx [sin(x)=π*floor(x^2)]*λ[x]","ℝ","0"),
+	Case("RoundedLevelsUndefined","∫dx [x=floor(x)]*(1/x)*λ[x]","ℝ","undefined(ℝ)"),
+	Case("RoundedLevelsPlateau","∫dx [0≤x]*[x≤2]*[floor(x)=0]*λ[x]","ℝ","1"),
 	Case("LevelsSine","∫dx [0≤x]*[x≤7]*[sin(x)=0]*λ[x]","ℝ","0"),
 	Case("LevelsLine","∫dx [sin(x)=0]*λ[x]","ℝ","0"),
 	Case("LevelsCosine","∫dx [0≤x]*[x≤7]*[cos(x)=0]*x*λ[x]","ℝ","0"),
@@ -10220,6 +10225,13 @@ private void run(string directory){
 			// After the domain of the term has left from behind its bound,
 			// the comparison is solved for the axis and contradicts the bound.
 			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==among("Solved"),c.name~" after the domain of the term");
+		}
+		// A countable set of levels qualifies only for a draw whose
+		// fibres are countable. An undefined payload still fails at zero.
+		if(c.name.indexOf("RoundedLevels")==0){
+			bool nullSet=c.name=="RoundedLevelsFloor"||c.name=="RoundedLevelsCeiling"||c.name=="RoundedLevelsProduct";
+			enforce((certificate.indexOf("CountableValues.rational ")>=0)==nullSet,c.name~" discrete range");
+			if(c.name=="RoundedLevelsProduct") enforce(certificate.indexOf("CountableValues.binary ")>=0,c.name~" product");
 		}
 		// A value that is zero on a countable set of points at most: the
 		// sine, the cosine or the exponential of a term of degree one in the
