@@ -17162,10 +17162,23 @@ final class Bindings{
 		return normalizeImpl(term,budget,domains,0);
 	}
 	package BindingResult normalizeInput(BoundTerm term){
-		return normalizeImpl(term,inputBudget(),true,32768);
+		auto budget=inputBudget();
+		auto result=normalizeImpl(term,budget,true,32768);
+		// A finite kernel can expand into a tree that leaves no budget
+		// for its continuation. Retry once with the kernel intact so
+		// outer observations can use its recurrence. Keep the original
+		// proof if the alternative also exhausts its allowance.
+		if(result.exhausted&&result.finiteReturns.length){
+			foreach(ref step;result.proofs) if(step.rule==BindingRule.distributionKernelRows){
+				auto compact=normalizeImpl(term,budget,true,32768,true);
+				if(!compact.exhausted) return compact;
+				break;
+			}
+		}
+		return result;
 	}
-	private BindingResult normalizeImpl(BoundTerm term,uint budget,bool domains,uint descentBudget){
-		if(!onLargeStack) return withLargeStack(()=>normalizeImpl(term,budget,domains,descentBudget));
+	private BindingResult normalizeImpl(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows=false){
+		if(!onLargeStack) return withLargeStack(()=>normalizeImpl(term,budget,domains,descentBudget,compactRows));
 		if(telescope_) return normalizeDependent(term,budget);
 		++normalizeNesting; scope(exit) --normalizeNesting;
 		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; AbsorptionProof[] absorptions; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs; uint[][] massReadings;
@@ -29409,7 +29422,7 @@ final class Bindings{
 				// mass at the recursion on values there, where that is defined.
 				if(path.output==uint.max) path=pointMassKernelAt(at(result.output),depth);
 				if(path.output==uint.max) path=finiteAbsorption(at(result.output),depth);
-				if(path.output==uint.max&&closedFixedArgument(at(current.b))){
+				if(!compactRows&&path.output==uint.max&&closedFixedArgument(at(current.b))){
 					path=finiteRowsAt(at(result.output),depth);
 					if(path.output==uint.max) path=independentReturn(at(result.output),depth,true);
 				}
