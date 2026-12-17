@@ -82,6 +82,14 @@ failure share, and only successful paths for the conditional mean. With
 `--nonormalize`, weights, error mass and score integrals are computed
 before division. Numeric products use one score per component.
 
+When the successful paths have zero mass, cancellation between signed
+weights can still leave a nonempty law. For a real-valued checked kernel,
+the observer can certify an empty law by integrating the nonnegative
+success count of the last continuous draw against Lebesgue measure,
+independently of its density. This integral must be defined and zero for
+every choice of the preceding draws. The payload must be defined even on
+a null set of successful paths.
+
 ## First-class finite distributions
 
 An outer draw can return several different laws. Observe each inner law

@@ -169,4 +169,155 @@ theorem Normalized.recover {a b : Option (D α)} {m : Option ℝ}
 
 #qsym_check_axioms Normalized.recover
 
+/-- An observation of the successful payloads of a checked distribution.
+    Failure contributes zero. A partial payload is still an undefined row. -/
+def successTest (d : Option (D (D α))) (f : α → ℝ) : Option ℝ :=
+  d.bind fun k => integrate k (fun y => integrate y (fun x => some (f x)))
+
+/-- Nonnegative success mass, with all total scores defined whenever the
+    mass is finite. A zero success mass must annihilate every such score. -/
+def SuccessRow (d : Option (D (D α))) : Prop :=
+  ∀ m : ℝ, successTest d 1 = some m → 0 ≤ m ∧
+    ∀ f, Value.Defined (successTest d f) ∧ (m = 0 → successTest d f = some 0)
+
+namespace SuccessRow
+variable {a b : Option (D (D α))}
+
+theorem missing : SuccessRow (α := α) none := fun _ h => by cases h
+
+theorem reject : SuccessRow (α := α) zeroValue := by
+  intro m hm
+  cases (Option.some.inj (show some (0 : ℝ) = some m from hm))
+  exact ⟨le_rfl, fun f => ⟨⟨_,rfl⟩,fun _ => rfl⟩⟩
+
+theorem fail : SuccessRow (α := α) (diracValue zeroValue) := by
+  intro m hm
+  cases (Option.some.inj (show some (0 : ℝ) = some m from hm))
+  exact ⟨le_rfl, fun f => ⟨⟨_,rfl⟩,fun _ => rfl⟩⟩
+
+theorem point (x : Option α) : SuccessRow (diracValue (diracValue x)) := by
+  cases x with
+  | none => exact missing
+  | some x =>
+    intro m hm
+    cases (Option.some.inj (show some (1 : ℝ) = some m from hm))
+    exact ⟨zero_le_one, fun f => ⟨⟨_,rfl⟩,fun h => (one_ne_zero h).elim⟩⟩
+
+theorem branch (p : Option Bool) (ha : SuccessRow a) (hb : SuccessRow b) :
+    SuccessRow (Binding.conditionalValue p a b) := by
+  cases p with
+  | none => exact missing
+  | some p => cases p; exact hb; exact ha
+
+theorem add (ha : SuccessRow a) (hb : SuccessRow b) : SuccessRow (addValue a b) := by
+  have e (f : α → ℝ) : successTest (addValue a b) f = Value.add (successTest a f) (successTest b f) :=
+    integrate_addValue ..
+  intro m hm
+  rw [e] at hm
+  obtain ⟨⟨x,hx⟩,⟨y,hy⟩⟩ := (Value.defined_add ..).mp ⟨m,hm⟩
+  rw [hx,hy] at hm
+  have sum : x + y = m := Option.some.inj hm
+  subst m
+  obtain ⟨px,sx⟩ := ha x hx
+  obtain ⟨py,sy⟩ := hb y hy
+  refine ⟨add_nonneg px py,fun f => ?_⟩
+  rw [e]
+  refine ⟨(Value.defined_add ..).mpr ⟨(sx f).1,(sy f).1⟩, fun hz => ?_⟩
+  obtain ⟨rfl,rfl⟩ := (add_eq_zero_iff_of_nonneg px py).mp hz
+  rw [(sx f).2 rfl, (sy f).2 rfl]
+  simp [Value.add]
+
+end SuccessRow
+
+/-- A terminal projection is insensitive to the payload test. This property
+    composes under an arbitrary outer source, even if not every partial
+    score would have an integral. -/
+def NullProjection (d : Option (D (D α))) : Prop := ∀ f, successTest d f = successTest d 1
+
+namespace NullProjection
+
+theorem rows (d : Option (D β)) (k : β → Option (D (D α))) (h : ∀ t, NullProjection (k t)) :
+    NullProjection (bindValue d (some k)) := by
+  intro f
+  cases d with
+  | none => rfl
+  | some d =>
+    change (bind d k).bind _ = (bind d k).bind _
+    rw [integrate_bind,integrate_bind]
+    exact congrArg (integrate d) (funext fun t => h t f)
+
+/-- A zero Lebesgue integral of the nonnegative success mass witnesses
+    that almost every row has no success. Totality on the exceptional rows
+    is checked separately. The original density is allowed to be signed
+    and may even be undefined. -/
+theorem density (w : ℝ → Option ℝ) (k : ℝ → Option (D (D α)))
+    (rows : ∀ x, SuccessRow (k x))
+    (null : massValue (weightValue (some fun x => massValue
+      (bindValue (k x) (some some))) lebesgueValue) = some 0) :
+    NullProjection (bindValue (weightValue (some w) lebesgueValue) (some k)) := by
+  let m := fun x => successTest (k x) 1
+  have hm (x : ℝ) : massValue (bindValue (k x) (some some)) = m x := by
+    rw [mass_bind_test,mass_weight_test]
+    rfl
+  rw [mass_weight_test] at null
+  change partialIntegral volume (fun x => Value.mul (some 1) _) = some 0 at null
+  simp only [Value.mul_one_left,hm,Option.some_bind] at null
+  obtain ⟨hd,hi⟩ := (partialIntegral_defined_iff volume m).mp ⟨0,null⟩
+  have nn : 0 ≤ fun x => (m x).getD 0 := by
+    intro x
+    obtain ⟨v,hv⟩ := hd x
+    simpa only [hv, Option.getD_some, Pi.zero_apply] using (rows x v hv).1
+  rw [partialIntegral_valid volume m hd hi] at null
+  have ae0 := (integral_eq_zero_iff_of_nonneg nn hi).mp (Option.some.inj null)
+  intro f
+  have obs (g : α → ℝ) :
+      successTest (bindValue (weightValue (some w) lebesgueValue) (some k)) g =
+        partialIntegral volume (fun x => Value.mul (w x) (successTest (k x) g)) := by
+    have hw : weightValue (some w) lebesgueValue = some (.density w some) := by
+      simp [weightValue, weight, lebesgueValue, densityValue, Value.mul_one_left]
+    rw [hw]
+    exact integrate_bind (.density w some) k _
+  rw [obs,obs]
+  let t (g : α → ℝ) := fun x => Value.mul (w x) (successTest (k x) g)
+  have he : (fun x => (t f x).getD 0) =ᵐ[volume] (fun x => (t 1 x).getD 0) := by
+    filter_upwards [ae0] with x hx
+    obtain ⟨v,hv⟩ := hd x
+    change (m x).getD 0 = 0 at hx
+    simp only [hv, Option.getD_some] at hx
+    change successTest (k x) 1 = some v at hv
+    simp only [t,(rows x v hv).2 f |>.2 hx,hv,hx]
+  have dom (g : α → ℝ) (x : ℝ) : Value.Defined (t g x) ↔ Value.Defined (w x) := by
+    obtain ⟨v,hv⟩ := hd x
+    exact (Value.defined_mul ..).trans (and_iff_left ((rows x v hv).2 g).1)
+  change partialIntegral volume (t f) = partialIntegral volume (t 1)
+  have both : ((∀ x, Value.Defined (t f x)) ∧ Integrable (fun x => (t f x).getD 0) volume) ↔
+      ((∀ x, Value.Defined (t 1 x)) ∧ Integrable (fun x => (t 1 x).getD 0) volume) :=
+    and_congr (forall_congr' fun x => (dom f x).trans (dom 1 x).symm) (integrable_congr he)
+  unfold partialIntegral
+  classical
+  exact if_congr both (congrArg some (integral_congr_ae he)) rfl
+
+theorem specialize {α β : Type} {a b : Option (α → Option β)} (e : a = b) (x : α) :
+    a.bind (fun f => f x) = b.bind (fun f => f x) := congrArg (fun v => v.bind (fun f => f x)) e
+
+theorem realDensity (w : ℝ → Option ℝ) (k : ℝ → Option (D (D ℝ)))
+    (rows : ∀ x, SuccessRow (k x))
+    (null : massValue (weightValue (some fun x => massValue
+      (GraphFibre.realBindValue (k x) (some some))) lebesgueValue) = some 0) :
+    NullProjection (bindValue (weightValue (some w) lebesgueValue) (some k)) := by
+  simp only [GraphFibre.realBind_mass] at null
+  exact density w k rows null
+
+theorem real {d : Option (D (D ℝ))} (h : NullProjection d)
+    (hm : massValue (GraphFibre.realBindValue d (some some)) = some 0) :
+    TotalEq (GraphFibre.realBindValue d (some some)) zeroValue := by
+  intro f
+  rw [GraphFibre.realBind_mass,mass_bind_test,mass_weight_test] at hm
+  rw [GraphFibre.realBind_total]
+  refine Eq.trans ?_ ((h f).trans hm)
+  cases d with
+  | none => rfl
+  | some d => exact integrate_bind d some _
+
+end NullProjection
 end QSym.Distribution

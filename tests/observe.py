@@ -145,6 +145,19 @@ with tempfile.TemporaryDirectory() as directory:
     observe("--expectation", null, error="terminal observation")
     observe("addD(δ(true),scaleD(-1,δ(false)))", error="terminal observation")
 
+    # The same draw determines both sides of this comparison. Its
+    # success set is countable, but the test still demands the payload
+    # at each selected point. A pair of discrete expressions can agree
+    # on an entire interval.
+    lattice = (f"bindD({unit},λ(x:ℝ).if sin(x)=π*floor(x*x) then "
+               "δ(δ(x)) else δ(zeroD(ℝ)))")
+    assert observe("--markers", "--lean", proof, lattice) == "0"
+    assert "Distribution.NullProjection.realDensity" in proof.read_text()
+    assert observe("--markers", "--error", lattice) == "1"
+    observe("--markers", lattice.replace("δ(δ(x))", "δ(δ(1/x))"), error="terminal observation")
+    plateau = lattice.replace("sin(x)=π*floor(x*x)", "floor(x)=floor(x)")
+    assert observe("--markers", plateau) == "[0≤x∧x≤1]·λ[x]"
+
     # Nonrational projections need both the scalar reduction and a proof
     # of definedness. A total probability alone does not imply either.
     transform = f"bindD({unit},λ(x:ℝ).δ(exp(x)))"

@@ -261,7 +261,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         }
     }
     string linear, densityMass, checkedMean;
-    if (report.probe !is null) {
+    auto absent = report.relation == "NullProjection";
+    if (absent) {
+        linear = "    have nullProbe := " ~ replay("Probe",report.probe.trace) ~ "\n";
+    } else if (report.probe !is null) {
         auto probe = report.probe;
         linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
                  replay("Probe",probe.trace) ~ "\n";
@@ -453,7 +456,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             (unnormalized ? "FailureMass " : "FailureShare ") ~ input.run ~ " " ~ input.run ~
             " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
     }
-    auto massProjection = report.relation == "BooleanProjection" || report.relation == "UnitProjection";
+    auto massProjection = absent || report.relation == "BooleanProjection" || report.relation == "UnitProjection";
     if(law.literal.length && report.relation != "ZeroEvidence" && !massProjection) {
         bool emptyResult = !unnormalized && law.mass=="0";
         auto start = report.probe !is null && report.probe.flatInput
@@ -568,15 +571,21 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                         "    · qsym_stat " ~ moment ~ "\n    · qsym_collect_casts\n      qsym_collect_pairing\n";
                 else code ~= "    qsym_stat " ~ moment ~ "\n";
             }
+            if (absent)
+                code ~= "  have empty : Distribution.TotalEq " ~ success ~ " displayed := by\n" ~
+                    "    rw [sourceSound γ ξ ρ] at hs ⊢\n    unfold answer displayed\n" ~ linear ~
+                    "    refine Distribution.NullProjection.real ?_ hs\n" ~ report.tactic ~ "\n";
             code ~= "  intro f\n";
             if (!unnormalized)
                 code ~= "  have hz : Distribution.massValue " ~ input.run ~ " = some " ~ z ~ " := by\n" ~
                     "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
                     "  rw [Distribution.normalizeAgainst, hz, Option.some_bind, if_neg (by norm_num),\n" ~
                     "    Distribution.integrate_scaleValue]\n";
-            auto pairing = report.relation == "UnitProjection" ?
+            auto pairing = absent ? "" : report.relation == "UnitProjection" ?
                 "subsingleton_pairing () _ _ hs f" : "bool_pairing _ _ _ hs ht f";
-            code ~= "  rw [Distribution." ~ pairing ~ "]\n  unfold displayed\n" ~
+            if (absent && unnormalized) code ~= "  exact empty f\n#qsym_check_axioms reported\n";
+            else code ~= (absent ? "  rw [empty f]\n" : "  rw [Distribution." ~ pairing ~ "]\n") ~
+                "  unfold displayed\n" ~
                 (weights ? "  change (TrueWeight.answer γ).evalDirect ξ ρ = some m at hm\n  rw [hm, hn]\n" : "") ~
                 "  qsym_collect_pairing\n#qsym_check_axioms reported\n";
         }

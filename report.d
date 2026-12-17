@@ -242,6 +242,8 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     } else if (!(mean || errorOnly) && r.evidence.one && r.surviving.one && syntax !is null) {
         report = directDensity(a,*syntax,result,markers,axis);
         if (report.density == BoundTerm.init) return Report.init;
+    } else if (!(mean || errorOnly) && markers && r.surviving.zero && !r.evidence.zero) {
+        return nullProjection(a,result,true,r);
     } else if (!(mean || errorOnly)) {
         // Projecting a measure with zero evidence selects the empty law.
         // Even signed kernels have this query semantics. Do not conclude
@@ -460,6 +462,104 @@ private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult resul
     report.probe.continuous = proof;
     report.density = proof.density;
     return report;
+}
+
+/// A zero signed mass alone says nothing about the action on other tests.
+/// Instead integrate the nonnegative success mass of the terminal rows
+/// against Lebesgue measure with the original density removed. If it is
+/// zero for every enclosing argument, no outer source can make these
+/// successes visible. The scalar reduction checks all exceptional rows.
+private Report nullProjection(Arena a, FunctionResult result, bool markers, Statistics* stats = null) {
+    import qsym.collected : Points, outcomeType;
+    import qsym.statistics : statistics;
+    import qsym.ir : Sort;
+    import std.conv : text;
+    auto b = result.bindings;
+    if (b is null || !b.integrateContinuous() || result.exhausted || result.scalarOnly || result.lowered)
+        return Report.init;
+    auto rt = b.scalarType(Sort.real_), dt = b.typePool.distribution(rt);
+    if (outcomeType(result,markers) != rt) return Report.init;
+    auto tree = result.reduction.output;
+    if (!markers) {
+        auto bind = b.node(tree);
+        if (bind.op != BoundOp.distributionBind || b.type(b.at(bind.a)) != b.typePool.distribution(dt))
+            return Report.init;
+        auto fn = b.node(b.at(bind.b));
+        if (fn.op != BoundOp.lambda) return Report.init;
+        auto arg = b.node(b.at(fn.a));
+        if (arg.op != BoundOp.variable || arg.data != 0) return Report.init;
+        tree = b.at(bind.a);
+    }
+
+    uint budget = 256;
+    string witness(uint id) {
+        if (!budget) return null;
+        --budget;
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+        case BoundOp.distributionDirac:
+            auto payload = b.node(b.at(n.a));
+            if (payload.op == BoundOp.distributionZero) return ".fail";
+            if (payload.op == BoundOp.distributionDirac) return "(.point _)";
+            return null;
+        case BoundOp.distributionZero: return ".reject";
+        case BoundOp.conditional:
+        case BoundOp.distributionAdd:
+            bool branch = n.op == BoundOp.conditional;
+            auto left = witness(branch ? n.b : n.a);
+            auto right = witness(branch ? n.c : n.b);
+            return left.length && right.length ?
+                (branch ? "(.branch _ " : "(.add ") ~ left ~ " " ~ right ~ ")" : null;
+        default: return null;
+        }
+    }
+
+    string steps, applied = "nullProbe";
+    for (uint depth; depth < 32; ++depth) {
+        auto bind = b.node(tree);
+        if (bind.op != BoundOp.distributionBind) return Report.init;
+        auto source = b.node(b.at(bind.a)), kernel = b.node(b.at(bind.b));
+        if (kernel.op != BoundOp.lambda) return Report.init;
+        auto row = b.at(kernel.a);
+        if (b.node(row).op == BoundOp.distributionBind) {
+            auto name = text("outer",depth);
+            steps ~= "    refine Distribution.NullProjection.rows _ _ ?_\n    intro " ~ name ~ "\n";
+            applied = "(Distribution.NullProjection.specialize " ~ applied ~ " " ~ name ~ ")";
+            tree = row;
+            continue;
+        }
+        if (source.op != BoundOp.distributionWeight ||
+            b.node(b.at(source.b)).op != BoundOp.distributionLebesgue ||
+            b.node(b.at(source.a)).op != BoundOp.lambda) return Report.init;
+        auto proof = witness(kernel.a);
+        if (!proof.length) return Report.init;
+        if (stats is null) stats = statistics(a,result,false,false,false);
+        if (stats is null || !stats.surviving.zero) return Report.init;
+        auto inner = b.context(row), ctx = b.context(tree);
+        auto project = b.lambda(b.variable(b.push(inner,dt),0));
+        auto payload = b.distribution(inner,BoundOp.distributionBind,[row,project]);
+        auto score = b.lambda(b.distribution(inner,BoundOp.distributionMass,[payload]));
+        auto base = b.distribution(ctx,BoundOp.distributionLebesgue,[]);
+        auto probe = b.distribution(ctx,BoundOp.distributionMass,
+            [b.distribution(ctx,BoundOp.distributionWeight,[score,base])]);
+        auto zero = b.scalar(ctx,a.real_(0));
+        foreach (_; 0 .. depth) {
+            probe = b.lambda(probe);
+            zero = b.lambda(zero);
+        }
+        auto check = b.normalize(probe,4096,true);
+        if (check.exhausted || check.output != zero) return Report.init;
+        steps ~= "    refine Distribution.NullProjection.realDensity _ _ ?_ ?_\n" ~
+            "    · intro x; exact " ~ proof ~ "\n    · refine Eq.trans " ~ applied ~ " ?_\n      change some ((0 : ℤ) : ℝ) = some 0\n      norm_num";
+        Points points;
+        auto law = points.render("ℝ",stats.evidence,stats.evidence,markers);
+        auto report = Report(law,"NullProjection",steps);
+        report.probe = new ObservationProbe(check);
+        report.probedTree = b.distribution(b.empty(),BoundOp.distributionZero,[],rt);
+        report.readings = stats;
+        return report;
+    }
+    return Report.init;
 }
 
 /// A real kernel can return a constant up to a null set of exceptional
@@ -1306,6 +1406,8 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             if (rows.available) return rows;
             auto supported = pointSupport(a,result,false);
             if (supported.available) return supported;
+            auto absent = nullProjection(a,result,false);
+            if (absent.available) return absent;
         }
         return probeReport(a,result,markers,false);
     }
