@@ -62,6 +62,7 @@ Report rowReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     auto key = "(fun x : " ~ carrier ~ " => (List.range x.1).map (x.2 ⟨0, by decide⟩))";
     if (markers) key = "(Distribution.lawView " ~ key ~ ")";
     auto law = points.render(carrier,mass,failure,normalize);
+    if (!law.literal.length) return Report.init;
     // Singleton tests remove one pair of delimiters belonging to δ.
     // Preserve the tuple delimiters of a row for these tests.
     foreach (ref v; law.values) v = "(" ~ v ~ ")";
@@ -70,10 +71,17 @@ Report rowReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     // entries in the displayed list, including the empty list.
     auto proof = "qsym_collect_casts\n  ";
     if (normalize) proof ~= "refine ⟨(" ~ law.mass ~ "), by norm_num, ?_, ?_⟩\n  · qsym_collect_pairing\n  ";
-    proof ~= "intro f\n  unfold Distribution.lawView\n  conv_lhs => whnf\n  conv_rhs => whnf\n" ~
+    proof ~= "intro f\n  unfold Distribution.lawView\n  " ~
+        "conv_lhs => whnf\n  conv_rhs => whnf\n" ~
         "  apply congrArg Option.some\n" ~
         "  norm_num [Distribution.integrate, Binding.Env.cons, Binding.guardValue, Functions.nonzeroN,\n" ~
-        "    Value.not, Functions.leN, Function2.apply, Value.mask] <;> first | rfl | ring!";
+        "    Value.not, Functions.leN, Function2.apply, Value.mask] <;> first\n" ~
+        "    | rfl\n" ~
+        "    | norm_num [List.range, List.range.loop, List.map, Binding.Env.cons, Binding.guardValue,\n" ~
+        "        Binding.Expr.eval, Expr.eval, Distribution.eval_addN, Distribution.eval_mulN,\n" ~
+        "        Distribution.eval_addZ, Distribution.eval_mulZ, Functions.addN, Functions.addZ,\n" ~
+        "        Functions.mulN, Functions.mulZ, Functions.castNZ, Functions.nonzeroZ, Functions.nonzeroN,\n" ~
+        "        Function1.apply, Function2.apply, Functions.leN, Value.not, Value.mask] <;> ring!";
     return Report(law,(normalize ? "ViewNormalized " : "ViewEq ") ~ key,proof);
 }
 
