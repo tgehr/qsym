@@ -283,3 +283,4 @@ import QSym.BranchKnowledge
 import QSym.GuardedPoint
 import QSym.UniformPartition
 import QSym.UniformGraph
+import QSym.ImageDensity
