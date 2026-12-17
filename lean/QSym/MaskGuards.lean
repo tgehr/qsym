@@ -23,4 +23,26 @@ theorem implied_at {α : Type} (p q : α → Option Bool)
     (active : p x = some true) : q x = some true := by
   exact implied_true _ _ (congrFun (Option.some.inj h) x) active
 
+/-- A fact under the selected arm can be used underneath any binder,
+provided the lifted predicate denotes exactly the same test. -/
+theorem conditional_active {α : Type} (p : Option Bool) (u v w : Option α)
+    (h : Value.UnderMask p u v) :
+    conditionalValue p u w = conditionalValue p v w := by
+  rcases p with _ | _ | _
+  · rfl
+  · rfl
+  · exact h rfl
+
+theorem selected_true {α : Type} {p : Option Bool} (u v : Option α)
+    (active : p = some true) : conditionalValue p u v = u := by
+  subst p
+  rfl
+
+theorem selected_false {α : Type} {p q : Option Bool} (u v : Option α)
+    (active : p = some true) (opposite : Value.not p = q) :
+    conditionalValue q u v = v := by
+  subst q
+  subst p
+  rfl
+
 end QSym.Binding

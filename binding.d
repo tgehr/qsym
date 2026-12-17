@@ -42,7 +42,7 @@ struct BoundNode{
 }
 struct BinderHint{ string name,refinement; }
 private enum BindingRule:ushort{
-	refl,congr,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
+	refl,congr,activeSelection,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
@@ -1987,6 +1987,55 @@ final class Bindings{
 		if(payload==BoundTerm.init) return payload;
 		mask.b=payload.id;
 		return intern(mask);
+	}
+	// The true arm of a branch and the payload of an indicator may contain
+	// another occurrence of the very same predicate, even underneath a sum
+	// or an integral. Compare the lifted expression, never its spelling.
+	private BoundTerm activeSelection(uint root){
+		auto branch=nodes[root];
+		auto test=at(branch.a);
+		uint visits;
+		Table!(uint,bool) seen;
+		BoundTerm clear(uint id,uint distance){
+			if(distance>22||++visits>128||seen.get(id,false)) return BoundTerm.init;
+			seen.set(id,true);
+			auto n=nodes[id];
+			if(n.op==BoundOp.guard||n.op==BoundOp.conditional||primitiveOp(id,Op.mask)){
+				auto target=context(at(id)),outer=context(test);
+				bool matches(uint candidate){
+					if(target==outer) return candidate==test.id;
+					if(nodes[candidate].op!=nodes[test.id].op) return false;
+					uint[] lift;
+					foreach(i;0..depth(outer)) lift~=i+depth(target)-depth(outer);
+					return candidate==rename(test,target,lift).id;
+				}
+				if(matches(n.a)) return at(n.b);
+				if(n.op==BoundOp.conditional&&primitiveOp(n.a,Op.not_)&&matches(nodes[n.a].a))
+					return at(n.c);
+			}
+			switch(n.op){
+				case BoundOp.lambda,BoundOp.guard,BoundOp.conditional,BoundOp.primitive,
+					BoundOp.summation,BoundOp.distributionSum,BoundOp.distributionIntegral,
+					BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,
+					BoundOp.distributionWeight,BoundOp.distributionBind,BoundOp.distributionMass,
+					BoundOp.vectorCons,BoundOp.pair:break;
+				default:return BoundTerm.init;
+			}
+			foreach(i,child;[n.a,n.b,n.c]){
+				if(child==uint.max) continue;
+				auto replacement=clear(child,distance+1);
+				if(replacement==BoundTerm.init) continue;
+				if(i==0) n.a=replacement.id;
+				if(i==1) n.b=replacement.id;
+				if(i==2) n.c=replacement.id;
+				return n.op==BoundOp.lambda?inheritHint(at(id),intern(n)):intern(n);
+			}
+			return BoundTerm.init;
+		}
+		auto inner=clear(branch.b,0);
+		if(inner==BoundTerm.init) return inner;
+		branch.b=inner.id;
+		return intern(branch);
 	}
 	private struct JumpRays{ uint x,leftTest,rightTest; Term a,b; bool swap; }
 	private bool jumpRays(uint fn,out JumpRays outRays){
@@ -16759,6 +16808,13 @@ final class Bindings{
 					if(!limit) return 0;
 					auto branch=nodes[id];
 					if(branch.op==BoundOp.distributionDirac||branch.op==BoundOp.distributionZero) return 1;
+					// Scaling and a symbolic sum each contain one row, regardless
+					// of the number of outcomes the row denotes. Count its
+					// alternatives before distributing a later bind over it.
+					if(branch.op==BoundOp.distributionScale||branch.op==BoundOp.guard||branch.op==BoundOp.sequence)
+						return leaves(branch.b,limit,continuation);
+					if(branch.op==BoundOp.distributionSum&&nodes[branch.a].op==BoundOp.lambda)
+						return leaves(nodes[branch.a].a,limit,continuation);
 					// A checked value may itself be a measure. Count a single
 					// elimination of that argument by its result branches.
 					if(continuation&&branch.op==BoundOp.distributionBind){
@@ -31854,6 +31910,10 @@ final class Bindings{
 				if(next==BoundTerm.init){ next=openBoundaryMask(result.output); rule=BindingRule.maskOpenBoundary; }
 			}
 
+			if(next==BoundTerm.init&&steps<budget&&(current.op==BoundOp.conditional||primitiveOp(result.output,Op.mask))){
+				next=activeSelection(result.output); rule=BindingRule.activeSelection;
+			}
+
 			// A mask under a guard that rules it out is zero under the guard.
 			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.guard){
 				ScalarDomain check; next=refutedMask(result.output,check);
@@ -40363,6 +40423,40 @@ final class Bindings{
 						masked="(congrArg₂ "~valueOperation(body)~" "~(side==1?masked~" "~other:other~" "~masked)~")";
 					}
 					proof=".ofEq (fun ξ ρ => congrArg some (funext (fun x => "~masked~")))"; break;
+				}
+				case BindingRule.activeSelection:{
+					// Replay the path to the selected guard. The lifted copy of the
+					// predicate must agree definitionally with the outer test.
+					string val(uint index,string env){ return "("~name(index)~".eval ξ "~env~")"; }
+					string along(uint from,uint to_,string env,uint level){
+						if(from==to_) return "(Eq.refl "~val(from,env)~")";
+						auto x=nodes[from],y=nodes[to_];
+						if(x.op==BoundOp.conditional&&(x.b==to_||x.c==to_)){
+							auto args=val(x.b,env)~" "~val(x.c,env);
+							if(x.b==to_) return "(Binding.selected_true "~args~" active)";
+							return "(Binding.selected_false "~args~" active rfl)";
+						}
+						if(x.b==to_&&(x.op==BoundOp.guard||primitiveOp(from,Op.mask)))
+							return x.op==BoundOp.guard?"(Binding.guard_of_true "~val(x.b,env)~" active)":
+								"(Value.UnderMask.same "~val(x.a,env)~" "~val(x.b,env)~" active)";
+						if(x.op==BoundOp.lambda){
+							auto v="x"~to!string(level),ty=leanType(pool.view(types[x.type]).fields[0]);
+							auto entered="(Binding.Env.cons (a := "~ty~") (some "~v~") "~env~")";
+							return "(congrArg some (funext (fun "~v~" : ("~ty~" : Binding.Ty).denote => "~
+								along(x.a,y.a,entered,level+1)~")))";
+						}
+						auto l=along(x.a,y.a,env,level);
+						if(x.b==uint.max) return "(congrArg "~valueOperation(x)~" "~l~")";
+						auto r=along(x.b,y.b,env,level);
+						if(x.op==BoundOp.conditional) return "(Binding.conditional_congr "~l~" "~r~" "~along(x.c,y.c,env,level)~")";
+						return "(congrArg₂ "~valueOperation(x)~" "~l~" "~r~")";
+					}
+					auto body="(fun active => "~along(n.b,nodes[p.to].b,"ρ",0)~")";
+					auto source=val(n.a,"ρ"),left=val(n.b,"ρ"),right=val(nodes[p.to].b,"ρ");
+					if(n.op==BoundOp.conditional)
+						proof=".ofEq (fun ξ ρ => Binding.conditional_active "~source~" "~left~" "~right~" "~val(n.c,"ρ")~" "~body~")";
+					else proof=".ofEq (fun ξ ρ => Value.UnderMask.sound (p := "~source~") (u := "~left~") (v := "~right~") "~body~")";
+					break;
 				}
 				case BindingRule.maskActiveGuard:{
 					bool[] path,conjuncts; GuardFact fact; ubyte side;
