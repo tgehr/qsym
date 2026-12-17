@@ -13717,4 +13717,11 @@ theorem r_natural_order_residual (v_x : Option (Ty.denote .natural)) (v_y : Opti
 
 #qsym_check_axioms r_natural_order_residual
 
+theorem r_integer_nested_offset (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.addZ.apply v_x (Functions.addZ.apply v_y v_a)) (Functions.addZ.apply (Functions.addZ.apply v_x v_y) v_a) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_nested_offset
+
 end QSym.Generated

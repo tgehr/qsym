@@ -1926,3 +1926,6 @@ rewrite rational_negated_offset(y:ℚ,a:ℚ):-(y+a)⇒(-y)+(-a) when literal(a);
 
 # Transport order to a polynomial residual in a ring, without a partial subtraction.
 lemma natural_order_residual(x:ℕ,y:ℕ):x≤y⇒0≤toℝ(y)-toℝ(x);
+
+# Collect trailing offsets even when a sum with an offset is the right operand.
+rewrite integer_nested_offset(x:ℤ,y:ℤ,a:ℤ):x+(y+a)⇒(x+y)+a when literal(a);
