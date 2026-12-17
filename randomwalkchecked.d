@@ -195,3 +195,48 @@ package bool checkedWalk(Arena a, Bindings b, uint application,
     return w.pair(w.success(guard.b),pred,forwarded) && w.parameter(forwarded,0) &&
         w.predecessor(pred,n);
 }
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    import qsym.simplify : DensityMode, Options;
+    import std.string : replace;
+
+    auto session = Session.open(), a = session.arena;
+    uint n, p, m, seed, increment;
+    Rational weight;
+    bool matches(string source, bool markers) {
+        FunctionSyntax syntax;
+        syntax.preserveInputOrder = true;
+        syntax.declare("n:ℕ,p:ℝ");
+        auto r = syntax.run(a,source,[],Options(DensityMode.preserve,true));
+        assert(!r.exhausted);
+        return markers ?
+            checkedWalk(a,r.bindings,r.reduction.output.id,n,p,m,seed,increment) :
+            fixedWalk(a,r.bindings,r.reduction.output.id,n,weight,m,seed,increment);
+    }
+    enum fixed = "(μ₀(k:ℕ→Distribution(ℕ)).λ(t:ℕ).if ¬nonzeroN(t) then δ(5) else " ~
+        "bindD(bindD(k(t sub 1),λ(x:ℕ).δ(3*x)),λ(y:ℕ)." ~
+        "addD(scaleD(3/5,δ(y+0)),scaleD(2/5,δ(y+4)))))(n)";
+    enum pending = "guard(nonzeroN(get(s,0)),δ(δ(((get(s,0) sub 1,get(s,1)):ℕ×ℝ))))";
+    enum call = "bindD(" ~ pending ~ ",λ(d:Distribution(ℕ×ℝ)). if massD(d)=0 then δ(zeroD(ℕ)) " ~
+        "else bindD(d,λ(q:ℕ×ℝ).k(q)))";
+    enum bit = "(λ(z:ℝ).if 0≤z∧z≤1 then addD(scaleD((1:ℝ)+(-1:ℝ)*z,δ(δ(false)))," ~
+        "scaleD(z,δ(δ(true)))) else δ(zeroD(𝔹)))(get(s,1))";
+    enum checked = "(μ₀(k:(ℕ×ℝ)→Distribution(Distribution(ℕ))).λ(s:ℕ×ℝ)." ~
+        "if ¬nonzeroN(get(s,0)) then δ(δ(0)) else bindD(" ~ call ~ ",λ(u:Distribution(ℕ))." ~
+        "if massD(u)=0 then δ(zeroD(ℕ)) else bindD(u,λ(x:ℕ).bindD(" ~ bit ~
+        ",λ(v:Distribution(𝔹)).if massD(v)=0 then δ(zeroD(ℕ)) else " ~
+        "bindD(v,λ(h:𝔹).δ(δ(x+([h]:ℕ))))))))(n,p)";
+    assert(matches(fixed,false) && weight == Rational(2)/Rational(5) &&
+        m == 3 && seed == 5 && increment == 4);
+    assert(!matches(fixed.replace("2/5","1/5"),false));
+    assert(!matches(fixed.replace("sub 1","sub 2"),false));
+    assert(!matches(fixed.replace("y+0","y+1"),false));
+
+    assert(matches(checked,true) && m == 1 && seed == 0 && increment == 1);
+    assert(!matches(checked.replace("sub 1,get(s,1)","sub 1,p"),true));
+    assert(!matches(checked.replace("massD(v)=0","massD(v)=1"),true));
+    assert(!matches(checked.replace("z≤1","z≤2"),true));
+    assert(!matches(checked.replace("scaleD(z,","scaleD(z/2,"),true));
+}
