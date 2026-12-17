@@ -1,4 +1,4 @@
-import QSym.CFinite
+import QSym.CFiniteStride
 
 /- Repeat each term of a linearly represented sequence k times. Block i
    carries the state floor((n+i)/k) steps into the original system.
@@ -58,6 +58,12 @@ theorem divide (n k : ℕ) (hk : 0 < k) :
 noncomputable def asRat (n : ℕ) := Functions.castZQ.apply (Functions.castNZ.apply (some n))
 noncomputable def floorQ (x : Option ℚ) := Functions.floorN.apply (Functions.castQR.apply x)
 
+theorem reciprocal (k : ℕ) (hk : 0 < k) {e : Option ℚ} (h : e = some (k : ℚ)) :
+    Functions.invQ.apply e = some ((k : ℚ)⁻¹) := by
+  simp [Function1.apply, Functions.invQ, h, hk.ne']
+
+#qsym_check_axioms reciprocal
+
 theorem divide_right (n k : ℕ) {e : Option ℚ} (h : e = some ((k : ℚ)⁻¹)) :
     floorQ (Functions.mulQ.apply (asRat n) e) = some (n/k) := by
   simp [h, asRat, floorQ, Function1.apply, Function2.apply, Functions.castNZ,
@@ -77,6 +83,17 @@ theorem at_index (s : Sequence R) (k n : ℕ) (hk : 0 < k) {e : Option ℕ}
     v = some ((s.dilate k).value n) := by
   rw [Sequence.dilate_value _ _ _ hk]
   exact hv _ he
+
+/-- Sample any realization after an affine change of index. In particular
+    sampling a dilated sequence gives floor((r*n+c)/k) as a single index. -/
+theorem at_progression (s : Sequence R) {n r c : ℕ} {e : Option ℕ}
+    (he : AffineIndex n e r c) {v : Option R}
+    (hv : ∀ i, e = some i → v = some (s.value i)) :
+    v = some ((s.progression r c).value n) := by
+  rw [Sequence.progression_value]
+  exact hv _ he
+
+#qsym_check_axioms at_progression
 
 theorem geometric_at (op : Option R → Option ℕ → Option R)
     (hop : ∀ a n, op (some a) (some n) = some (a^n))

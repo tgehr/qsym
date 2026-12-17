@@ -35,6 +35,10 @@ private Case[] cases(){ return [
  Case("DilationPower","3^divN(n,2)","ℕ","",39),
  Case("DilationMatrix","get(((0,1),(1,1))^divN(n,2)@(0,1),0)","ℕ","",40),
  Case("DilationCast","(divN(n,3):ℝ)","ℝ","",38),
+ Case("DilationCeiling","divN(n+1,2)","ℕ","",41),
+ Case("DilationOffset","floorN((2*n+1)/3)","ℕ","",42),
+ Case("DilationLag","3^divN(n sub 1,2)","ℕ","",43),
+ Case("DilationMatrixOffset","get(((0,1),(1,1))^divN(n+1,2)@(0,1),0)","ℕ","",44),
  Case("MatrixNonlinear","get(((0,1),(1,1))^(n*n)@(0,1),0)","ℕ","",-1,2,0,false),
  Case("FibonacciProduct","get("~fib~",0)*get("~fib~",1)","ℕ","",7),
  Case("Integer","n*n","ℤ","",0,-2,-3),
@@ -215,6 +219,10 @@ private long force(int which,uint n){
   case 38:return n/3;
   case 39:return power(3,n/2);
   case 40:return fibonacci(n/2);
+  case 41:return (n+1)/2;
+  case 42:return (2*n+1)/3;
+  case 43:return power(3,(n-1)/2);
+  case 44:return fibonacci((n+1)/2);
   case 32:
    long a=0,b=1,c=2;foreach(i;0..2*n+1){auto d=a+b+c;a=b;b=c;c=d;}return a;
   default:assert(0);
@@ -299,7 +307,7 @@ int main(string[] args){
  // The first recursive evaluation is at 2. Its subtraction must fail
  // even when the result is multiplied by zero. A subtraction under
  // an inactive branch does not justify dropping its outer guard.
- foreach(cost;["get(((0,1),(1,1))^(n sub 3)@(0,1),0)","n sub 3","0*(n sub 3)","n^2 sub 5","0*(n^2 sub 5)","guard(defined(n sub 3),if n=2 then 2 else n sub 3)"]){
+ foreach(cost;["get(((0,1),(1,1))^(n sub 3)@(0,1),0)","n sub 3","0*(n sub 3)","n^2 sub 5","0*(n^2 sub 5)","divN(n sub 3,2)","guard(defined(n sub 3),if n=2 then 2 else n sub 3)"]){
   auto src="μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+("~cost~")";
   auto law=s.run(owner.arena,src,[],Options(DensityMode.preserve,true));
   enforce(s.exportCertificate(owner.arena,law).indexOf("CFiniteRecurrence.Prefix.delayedForce ")<0,"invalid delay");

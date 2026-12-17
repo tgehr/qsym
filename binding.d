@@ -14673,15 +14673,17 @@ final class Bindings{
 		// sequence. A k-block rotation applies the original transition
 		// only when the last block wraps around.
 		uint dilate(uint exponent,CFiniteSequence base){
-			auto q=nodes[exponent]; Term scale; bool left; Number amount;
+			auto q=nodes[exponent]; Term scale; bool left; Number amount; uint numerator;
 			if(call(exponent,Builtin.divN)){
-				if(!variableAt(q.a,0)||!constant(q.b)||!arena.isNumber(arena.at(nodes[q.b].data))) return uint.max;
+				if(!constant(q.b)||!arena.isNumber(arena.at(nodes[q.b].data))) return uint.max;
+				numerator=q.a;
 				amount=arena.number(arena.at(nodes[q.b].data));
 			}else if(call(exponent,Builtin.floorN)&&call(q.a,Builtin.castQR)&&call(nodes[q.a].a,Builtin.mulQ)){
 				auto product=nodes[nodes[q.a].a];
 				left=constant(product.a);
 				auto v=left?product.b:product.a,c=left?product.a:product.b;
-				if(!call(v,Builtin.castZQ)||!call(nodes[v].a,Builtin.castNZ)||!variableAt(nodes[nodes[v].a].a,0)||!constant(c)) return uint.max;
+				if(!call(v,Builtin.castZQ)||!call(nodes[v].a,Builtin.castNZ)||!constant(c)) return uint.max;
+				numerator=nodes[nodes[v].a].a;
 				scale=arena.at(nodes[c].data);
 				auto factor=arena.view(scale);
 				if(factor.op==Op.builtin&&factor.value==Builtin.invQ){
@@ -14697,7 +14699,7 @@ final class Bindings{
 			CFiniteSequence m;
 			m.kind=CFiniteKind.dilation; m.sort=base.sort; m.source=base.source; m.stride=k;
 			m.a=save(base); if(m.a==uint.max) return uint.max;
-			m.size=k*d; m.value=scale; m.scaleLeft=left;
+			m.size=k*d; m.value=scale; m.scaleLeft=left; m.b=numerator;
 			auto zeroEntry=zero(m.sort),unit=one(m.sort);
 			foreach(i;0..m.size){
 				m.initial~=base.initial[i%d];
@@ -14705,7 +14707,7 @@ final class Bindings{
 				foreach(j;0..m.size)
 					m.matrix~=i+d<m.size?(j==i+d?unit:zeroEntry):(j<d?base.matrix[(i%d)*d+j]:zeroEntry);
 			}
-			return save(m);
+			return progression(m,numerator);
 		}
 		uint forcing(uint id,uint depth=0){
 			if(depth>64||models.length>=256) return uint.max;
@@ -38407,6 +38409,30 @@ final class Bindings{
 							auto hz=field.length?"(Option.some.inj AffineRecurrence.zero"~field~")":"rfl",ho=field.length?"(Option.some.inj AffineRecurrence.one"~field~")":"rfl";
 							return "(CFinite."~lemma~" "~add~" "~mul~" "~ha~" "~hm~" "~tensorLiteral(leaf,0)~" "~tensorLiteral(leaf,1)~" "~hz~" "~ho~" "~to!string(m.size)~" "~raw(m.a)~" "~raw(m.b)~" _ _ ⟨"~to!string(m.coordinate)~", of_decide_eq_true rfl⟩ "~constants(m.a)~" "~constants(m.b)~" "~exponent~")";
 						}
+						string dilationProof(CFiniteSequence m,string index,string inputProof){
+							auto d=to!string(m.stride),child=s.cfModels[m.a],z=nodes[m.source];
+							auto scale=m.value==Term.init?"":"(n"~to!string(m.value.id)~".eval ξ)";
+							auto eq="(of_decide_eq_true rfl)";
+							if(scale.length&&arena.view(m.value).op==Op.builtin&&arena.view(m.value).value==Builtin.invQ){
+								auto arg=to!string(arena.viewChild(m.value,0).id);
+								eq="(CFinite.reciprocal "~d~" (of_decide_eq_true rfl) (e := n"~arg~".eval ξ) (of_decide_eq_true rfl))";
+							}
+							auto quotient=!scale.length?
+								"(CFinite.divide "~index~" "~d~" (of_decide_eq_true rfl))":
+								"(CFinite.divide_"~(m.scaleLeft?"left":"right")~" "~index~" "~d~
+									" (e := "~scale~") "~eq~")";
+							if(inputProof.length){
+								auto nat="(Functions.castZQ.apply (Functions.castNZ.apply v))";
+								auto apply=!scale.length?"Functions.divN.apply v (some "~d~")":
+									"CFinite.floorQ (Functions.mulQ.apply "~(m.scaleLeft?scale~" "~nat:nat~" "~scale)~")";
+								quotient="(Eq.trans (congrArg (fun v => "~apply~") "~inputProof~") "~quotient~")";
+							}
+							auto h=child.kind==CFiniteKind.index?"(CFinite.index_eq (R := ℕ) j hj)":
+								child.kind==CFiniteKind.geometric?
+									"(CFinite.geometric_at "~valueOperation(z)~" "~totalBinary(z)~" "~total(child.value).value~" "~total(child.value).proof~" j hj)":
+									coordinateProof(child,"coordinate_at","j hj");
+							return "(CFinite.at_index "~model(m.a)~" "~d~" "~index~" (of_decide_eq_true rfl) "~quotient~" (fun j hj => "~h~"))";
+						}
 						string forceProof(uint k){
 							auto m=s.cfModels[k],z=nodes[m.source];
 							final switch(m.kind){
@@ -38422,24 +38448,19 @@ final class Bindings{
 								case CFiniteKind.coordinate,CFiniteKind.progression:
 									auto lemma="coordinate_eq",exponent=forceIndex;
 									if(m.kind==CFiniteKind.progression){
+										auto child=s.cfModels[m.a];
+										if(child.kind==CFiniteKind.dilation){
+											auto ha="(CFinite.Coefficients.affine "~coefficientsProof(child.b,m.b)~" (of_decide_eq_true rfl))";
+											return "(CFinite.at_progression "~model(m.a)~" "~ha~" (fun i hi => "~dilationProof(child,"i","hi")~"))";
+										}
 										auto power=nodes[nodes[z.a].a];
 										lemma="coordinate_affine_eq";
 										exponent="(CFinite.Coefficients.affine "~coefficientsProof(power.b,m.b)~" (of_decide_eq_true rfl))";
 										m=s.cfModels[m.a];
 									}
 									return coordinateProof(m,lemma,exponent);
-								case CFiniteKind.dilation:{
-									auto d=to!string(m.stride),child=s.cfModels[m.a];
-									auto quotient=m.value==Term.init?
-										"(CFinite.divide "~forceIndex~" "~d~" (of_decide_eq_true rfl))":
-										"(CFinite.divide_"~(m.scaleLeft?"left":"right")~" "~forceIndex~" "~d~
-											" (e := n"~to!string(m.value.id)~".eval ξ) (of_decide_eq_true rfl))";
-									auto h=child.kind==CFiniteKind.index?"(CFinite.index_eq (R := ℕ) j hj)":
-										child.kind==CFiniteKind.geometric?
-											"(CFinite.geometric_at "~valueOperation(z)~" "~totalBinary(z)~" "~total(child.value).value~" "~total(child.value).proof~" j hj)":
-											coordinateProof(child,"coordinate_at","j hj");
-									return "(CFinite.at_index "~model(m.a)~" "~d~" "~forceIndex~" (of_decide_eq_true rfl) "~quotient~" (fun j hj => "~h~"))";
-								}
+								case CFiniteKind.dilation:
+									return dilationProof(m,forceIndex,"");
 								case CFiniteKind.affine:
 									return "(CFinite.geometric_affine_eq "~valueOperation(z)~" "~totalBinary(z)~" "~total(m.value).value~" "~total(m.value).proof~" (CFinite.Coefficients.affine "~coefficientsProof(z.b,m.b)~" (of_decide_eq_true rfl)))";
 								case CFiniteKind.delayed:{
