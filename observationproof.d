@@ -219,7 +219,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         enforce(expectation && unnormalized && !checked && !failureQuery, "a raw integral cannot certify the total mass");
     if(report.readings !is null && !report.readings.integralOnly ||
        law.literal.length && (checked || failureQuery || !unnormalized && law.mass=="0"))
-        code~="noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
+        code ~= report.leanError.length ?
+            "noncomputable def errorProbability (ξ : Env) : ℝ := " ~ report.leanError ~ "\n" :
+            "noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
     bool symbolic = expectation && report.readings !is null && report.readings.symbolic;
     if (symbolic) {
         code ~= endpointFor("Average",report.readings.division.output);
@@ -470,7 +472,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   linear ~ "  " ~ report.tactic ~ "\n";
         } else {
             auto shown=rawPoint?"(displayed γ ξ ρ)":report.symbolicLaw?"(displayed ξ)":"displayed";
-            auto outLaw=checked?"(Distribution.withFailure " ~ shown ~ " errorProbability)":shown;
+            auto outLaw=checked && !report.leanError.length ?"(Distribution.withFailure " ~ shown ~ " errorProbability)":shown;
             code~="Distribution." ~ report.relation ~ " " ~ input.run ~ " " ~ outLaw ~ " := by\n" ~
                   start ~ " displayed" ~ (checked?" errorProbability":"") ~
                   "\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
@@ -480,6 +482,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             code~="\ntheorem conserved" ~ args ~ " : Distribution.massValue (" ~ input.run ~ ") = some 1 := by\n" ~
                   "  rw [(reported γ ξ ρ).mass]\n  unfold displayed\n" ~
                   "  " ~ report.massTactic ~ "\n#qsym_check_axioms conserved\n";
+        if (report.leanError.length) {
+            code ~= "\ntheorem reportedError" ~ args ~ " :\n    Distribution.FailureShare " ~ input.run ~
+                " (Distribution.bindValue " ~ input.run ~ " (some some)) (errorProbability ξ) :=\n" ~
+                "  (reported γ ξ ρ).2.2\n#qsym_check_axioms reportedError\n";
+        }
         if (failureQuery && !checked) {
             // No failure injection was used. The mass of the successful
             // projection is the original mass, including at zero evidence.
@@ -508,9 +515,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             auto successLaw=checked?"(Distribution.bindValue " ~ input.run ~ " (some some))":input.run;
             auto prepare=report.probe !is null && !checked && !unnormalized ? "  unfold average\n  " :
                          "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~ linear ~ "  ";
+            if (report.meanFromLaw) prepare = "  ";
             if(law.componentMeans.length)
                 code~="\nattribute [local simp] Distribution.eval_product_cons in";
             code~="\ntheorem expected" ~ args ~ " :\n    " ~
+                  (report.leanError.length ? "errorProbability ξ = 0 →\n    " : "") ~
                   meanCertificate(law,unnormalized ? "RawIntegral" : "ConditionalMean",
                                   successLaw,prepare,report.meanTactic,report.leanMean.length ? "(average ξ)" : "average") ~
                   "\n#qsym_check_axioms expected\n";

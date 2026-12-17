@@ -60,6 +60,8 @@ struct Report {
     RetainedDensity* restriction; // reweight a density by the mass of each retained row
 
     PointSupport* support;
+    bool meanFromLaw; // prove the mean directly from the reported law
+    string leanError; // symbolic failure share of a marked observation
 
     bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
@@ -1141,6 +1143,11 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
+    if (syntax !is null) {
+        import qsym.randomwalk : walkReport;
+        auto walk = walkReport(a,result,markers,axis,*syntax);
+        if (walk.available) return walk;
+    }
     auto band = window(a,result,markers,true,axis);
     if (band.available) return band;
     auto counts = counting(a,result,markers,axis);

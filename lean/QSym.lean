@@ -291,3 +291,4 @@ import QSym.UniformGraph
 import QSym.ImageDensity
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
+import QSym.BinaryWalk
