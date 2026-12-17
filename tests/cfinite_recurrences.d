@@ -41,6 +41,12 @@ private Case[] cases(){ return [
  Case("ZeroGeometric","0^n","ℕ","",10),
  // The forcing is only defined on the certified tail.
  Case("PartialForcing","n sub 1","ℕ","",15,2,0,true),
+ // Translating the origin changes both sides of checked subtraction.
+ // The bound must hold throughout the tail, including inside exponents.
+ Case("DifferenceProduct","n^2 sub n","ℕ","",33),
+ Case("DifferenceAffine","3^((2*n) sub 1)","ℕ","",34),
+ Case("DifferenceNested","(n^3 sub n^2) sub (n sub 1)","ℕ","",35),
+ Case("DifferenceStride","get(((0,1),(1,1))^((2*n) sub 1)@(0,1),0)","ℕ","",36),
  Case("NonlinearFeedback","f(n sub 1)*f(n sub 1)+n*n","ℕ","",-1,2,1,false),
  Case("ZeroRootTransient","get(((0,1),(0,0))^n@(0,1),0)","ℕ","",11),
  Case("SquarePower","n^2","ℕ","",0),
@@ -112,6 +118,7 @@ private LagCase[] lagCases(){ return [
  LagCase("LagDelayed","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 0 else (1/2)*f(n sub 1)+(1/2)*f(n sub 2)+(-1/2)^(n sub 1)","ℝ",-1,true,true),
  // Compile all delayed factors in one local coordinate. This also
  // covers geometric forcing whose exponent has a non-unit stride.
+ LagCase("LagDifference","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+(n^3 sub (3*n))","ℕ",16,true,true),
  LagCase("LagRegisterIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+(n sub 2)","ℕ",11,true,true),
  LagCase("LagRegisterProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+(n sub 1)*(n sub 2)","ℝ",12,true,true),
  LagCase("LagRegisterMixed","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+n*(n sub 1)","ℕ",13,true,true),
@@ -149,6 +156,7 @@ private long lagged(int which,uint n){
    case 13:v=i<2?k:f[i-1]+f[i-2]+k*(k-1); break;
    case 14:v=i<2?k:f[i-1]+f[i-2]+power(2,2*(i-1)+1); break;
    case 15:v=i<2?k:f[i-1]+f[i-2]+(i==2?1:0); break;
+   case 16:v=i<2?k:f[i-1]+f[i-2]+power(i,3)-3*k; break;
    default:assert(0);
   }
   f~=v;
@@ -192,6 +200,10 @@ private long force(int which,uint n){
   case 29:return 2*n+1;
   case 30:return 2;
   case 31:return fibonacci(2*n+1);
+  case 33:return power(n,2)-n;
+  case 34:return power(3,2*n-1);
+  case 35:return power(n,3)-power(n,2)-n+1;
+  case 36:return fibonacci(2*n-1);
   case 32:
    long a=0,b=1,c=2;foreach(i;0..2*n+1){auto d=a+b+c;a=b;b=c;c=d;}return a;
   default:assert(0);
@@ -214,6 +226,8 @@ int main(string[] args){
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name.indexOf("Difference")==0)
+   enforce(proof.indexOf("CFinite.Coefficients.sub_eq ")>=0,c.name~" certified difference");
   if(c.name.indexOf("Matrix")==0&&c.solved){
    enforce(proof.indexOf("CFinite.coordinate_affine_eq ")>=0,c.name~" affine coordinate");
    // A matrix power is sufficient for the sampled Fibonacci sequence.
@@ -272,7 +286,7 @@ int main(string[] args){
  // The first recursive evaluation is at 2. Its subtraction must fail
  // even when the result is multiplied by zero. A subtraction under
  // an inactive branch does not justify dropping its outer guard.
- foreach(cost;["get(((0,1),(1,1))^(n sub 3)@(0,1),0)","n sub 3","0*(n sub 3)","guard(defined(n sub 3),if n=2 then 2 else n sub 3)"]){
+ foreach(cost;["get(((0,1),(1,1))^(n sub 3)@(0,1),0)","n sub 3","0*(n sub 3)","n^2 sub 5","0*(n^2 sub 5)","guard(defined(n sub 3),if n=2 then 2 else n sub 3)"]){
   auto src="μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+("~cost~")";
   auto law=s.run(owner.arena,src,[],Options(DensityMode.preserve,true));
   enforce(s.exportCertificate(owner.arena,law).indexOf("CFiniteRecurrence.Prefix.delayedForce ")<0,"invalid delay");

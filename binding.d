@@ -14438,17 +14438,8 @@ final class Bindings{
 		Term[] polynomialCoefficients(uint base,out uint shift){
 			// Use X = n-shift for the whole polynomial. An occurrence
 			// of n-j then has natural coefficients [shift-j,1].
-			uint budget=128;
-			uint lag(uint id){
-				if(id==uint.max||!budget||nodes[id].op!=BoundOp.primitive) return 0;
-				--budget;
-				uint k; if(delayedIndex(id,k)) return k;
-				auto q=nodes[id],a=lag(q.a),b=lag(q.b);
-				return a>b?a:b;
-			}
-			auto delay=lag(base); shift=delay;
-			if(!budget) return null;
-			budget=128;
+			uint budget=128,delay;
+			bool later;
 			Term operation(Term x,Term y,bool product){
 				// Folding in ℕ is definitional. Keep operations in higher
 				// sorts exactly as in the proof (even 0 and 1 casts).
@@ -14482,10 +14473,26 @@ final class Bindings{
 			Term[] coefficients(uint j){
 				if(!budget) return null;
 				--budget;
-				uint off;
-				if(variableAt(j,0)||delayedIndex(j,off)) return [arena.natural_(delay-off),one(Sort.natural)];
+				if(variableAt(j,0)) return [arena.natural_(delay),one(Sort.natural)];
 				auto q=nodes[j];
 				if(constant(j)) return [arena.at(q.data)];
+				if(call(j,Builtin.subN)){
+					auto a=coefficients(q.a),b=coefficients(q.b);
+					if(!a.length||!b.length||b.length>a.length) return null;
+					// Certify checked subtraction by reconstructing the minuend
+					// with coefficientwise addition. This also proves that the
+					// subtraction is defined everywhere on the chosen tail.
+					foreach(i,x;a){
+						if(!arena.isNumber(x)) return null;
+						if(i<b.length){
+							if(!arena.isNumber(b[i])) return null;
+							auto u=arena.number(x),v=arena.number(b[i]);
+							if(u.re<v.re){ later=true; return null; }
+							a[i]=arena.number(u-v,Sort.natural);
+						}
+					}
+					return a;
+				}
 				if(arithmetic(j,false)) return plus(coefficients(q.a),coefficients(q.b));
 				if(arithmetic(j,true)) return times(coefficients(q.a),coefficients(q.b));
 				if(q.op==BoundOp.primitive){
@@ -14499,7 +14506,16 @@ final class Bindings{
 				auto k=literalPower(j);
 				return k==uint.max?null:power(coefficients(q.a),k);
 			}
-			return coefficients(base);
+			// In the basis (n-delay)^j a coefficient that was negative
+			// can become nonnegative. Every delayed model must still pass
+			// the prefix proof below, including every intermediate check.
+			for(delay=0;delay<limit;++delay){
+				budget=128; later=false;
+				auto cs=coefficients(base);
+				if(cs.length){ shift=delay; return cs; }
+				if(!later) break;
+			}
+			return null;
 		}
 		// Delay any realization by prepending a row per skipped index.
 		// Values before the first defined observation are never read.
@@ -38201,12 +38217,10 @@ final class Bindings{
 							auto q=nodes[j];
 							auto index="(x+"~to!string(s.order-shift)~")";
 							if(q.op==BoundOp.variable&&!shift) return "(CFinite.Coefficients.index "~index~")";
-							if(q.op==BoundOp.variable||(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.builtin&&arena.view(arena.at(q.data)).value==Builtin.subN)){
-								auto ord=to!string(s.order);
-								auto off=q.op==BoundOp.variable?"0":to!string(arena.number(arena.at(nodes[q.b].data)).re.integer);
-								auto proof=q.op==BoundOp.variable?"(Eq.refl (some "~forceIndex~"))":"(LinearRecurrence.lag x "~ord~" "~off~" (of_decide_eq_true rfl))";
-								return "(CFiniteRecurrence.Prefix.delayedIndex x "~ord~" "~to!string(shift)~" "~off~" (of_decide_eq_true rfl) (of_decide_eq_true rfl) "~proof~")";
-							}
+							if(q.op==BoundOp.variable)
+								return "(CFiniteRecurrence.Prefix.delayedIndex x "~to!string(s.order)~" "~to!string(shift)~" 0 (of_decide_eq_true rfl) (of_decide_eq_true rfl) (Eq.refl (some "~forceIndex~")))";
+							if(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.builtin&&arena.view(arena.at(q.data)).value==Builtin.subN)
+								return "(CFinite.Coefficients.sub_eq "~coefficientsProof(q.a,shift)~" "~coefficientsProof(q.b,shift)~" (of_decide_eq_true rfl))";
 							if(q.op==BoundOp.scalar){
 								auto c=total(arena.at(q.data));
 								return "(CFinite.Coefficients.constant "~index~" "~c.value~" "~c.proof~")";
