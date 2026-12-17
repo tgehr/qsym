@@ -206,6 +206,27 @@ theorem prefix_tail (k : ℕ) (v : Fin k → R) (s : Sequence R) (n : ℕ) :
     simp only [Nat.add_succ, prependMany, prepend_succ]
     exact ih _
 
+/-- Read a forcing term in the coordinate t = n-k.  Every checked
+subtraction n-j must have j ≤ k, and the recurrence tail starts at d ≥ k.
+No assumption is made about the value of a subtraction before that tail. -/
+theorem delayedIndex (x d k j : ℕ) (hj : j ≤ k) (hk : k ≤ d)
+    {e : Option ℕ} (he : e = some (x + (d-j))) :
+    Coefficients.Represents (x + (d-k)) e [k-j,1] := by
+  simp only [Coefficients.Represents, Coefficients.eval, he, Nat.cast_id, Nat.mul_zero,
+    Nat.add_zero, Nat.mul_one]
+  congr 1
+  omega
+
+/-- Extend a realization backwards by a zero prefix. Only observations
+on the certified recurrence tail are used. -/
+theorem delayedForce (s : Sequence R) (x d k : ℕ) (hk : k ≤ d)
+    {e : Option R} (he : e = some (s.value (x + (d-k)))) :
+    e = some ((prependMany k (fun _ => 0) s).value (x + d)) := by
+  rw [he, show x+d = x+(d-k)+k by omega, prefix_tail]
+
+#qsym_check_axioms delayedIndex
+#qsym_check_axioms delayedForce
+
 theorem tail_auxiliary (e : Expr R) (a : R) (start n : ℕ) :
     (fun i => (tail e a start).state n i.succ) = e.forcing.state (n+start) := by
   induction n with

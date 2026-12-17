@@ -27,8 +27,7 @@ private Case[] cases(){ return [
  Case("Symbolic","a*n*n+b^n","ℕ","a:ℕ,b:ℕ"),
  Case("NegativeGeometric","(-2)^n","ℤ","",9),
  Case("ZeroGeometric","0^n","ℕ","",10),
- // A forcing that subtracts from the argument: the cast of the recursion
- // to ℝ reads it, where the step is taken.
+ // The forcing is only defined on the certified tail.
  Case("PartialForcing","n sub 1","ℕ","",15,2,0,true),
  Case("NonlinearFeedback","f(n sub 1)*f(n sub 1)+n*n","ℕ","",-1,2,1,false),
  Case("ZeroRootTransient","get(((0,1),(0,0))^n@(0,1),0)","ℕ","",11),
@@ -99,6 +98,13 @@ private LagCase[] lagCases(){ return [
  LagCase("LagShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^(n+1)","ℕ",6,true,true),
  LagCase("LagStrided","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+2*f(n sub 2)+2^(n*2+1)","ℕ",7,true,true),
  LagCase("LagDelayed","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 0 else (1/2)*f(n sub 1)+(1/2)*f(n sub 2)+(-1/2)^(n sub 1)","ℝ",-1,true,true),
+ // Compile all delayed factors in one local coordinate. This also
+ // covers geometric forcing whose exponent has a non-unit stride.
+ LagCase("LagRegisterIndex","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+(n sub 2)","ℕ",11,true,true),
+ LagCase("LagRegisterProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+(n sub 1)*(n sub 2)","ℝ",12,true,true),
+ LagCase("LagRegisterMixed","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+n*(n sub 1)","ℕ",13,true,true),
+ LagCase("LagRegisterAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+2^(2*(n sub 1)+1)","ℝ",14,true,true),
+ LagCase("LagRegisterZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+0^(n sub 2)","ℕ",15),
  // Calls at naturals offset by literals one after the other are calls at
  // their normal form: (n-1)-1 is n-2, and (n+0)-1 and (n+1)-3 are n-1 and n-2.
  LagCase("LagNested","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f((n sub 1) sub 1)+2^(n+1)","ℕ",6,true,true),
@@ -125,6 +131,11 @@ private long lagged(int which,uint n){
    case 8:v=i<2?k:f[i-1]+f[i-2]+k*k; break;
    case 9:v=i<2?k:f[i-1]+f[i-2]+(k+1)*(k+2); break;
    case 10:v=i<2?k:f[i-1]+f[i-2]+power(k+1,3); break;
+   case 11:v=i<2?k:f[i-1]+f[i-2]+k-2; break;
+   case 12:v=i<2?k:f[i-1]+f[i-2]+(k-1)*(k-2); break;
+   case 13:v=i<2?k:f[i-1]+f[i-2]+k*(k-1); break;
+   case 14:v=i<2?k:f[i-1]+f[i-2]+power(2,2*(i-1)+1); break;
+   case 15:v=i<2?k:f[i-1]+f[i-2]+(i==2?1:0); break;
    default:assert(0);
   }
   f~=v;
@@ -177,7 +188,7 @@ int main(string[] args){
   auto again=t.run(fresh.arena,text);enforce(!again.exhausted&&t.format(fresh.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
-  else if(c.name=="PartialForcing")enforce(proof.indexOf("NaturalLift.solve")>=0,c.name~" lifted proof");
+  else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
   if(c.name=="SeededCubic") enforce(text.indexOf("get(")<0&&proof.indexOf("ChainSpectra.value_polynomial ")>=0,c.name~" symbolic polynomial");
   if(c.name.indexOf("Pascal")==0||c.name=="PolynomialProduct"||c.name=="PolynomialPower"||c.name=="RepeatedProduct"){
@@ -215,6 +226,8 @@ int main(string[] args){
    enforce(proof.indexOf("CFinite.polynomial_eq ")>=0&&proof.indexOf("CFinite.Coefficients.map_eq ")>=0,c.name~" promoted polynomial");
   if(c.name=="LagShifted"||c.name=="LagStrided") enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
   if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
+  if(c.name.indexOf("LagRegister")==0)
+   enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" certified delay");
   if(c.name=="LagNested") enforce(proof.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" nested subtraction");
   if(c.name=="LagOffsets") enforce(proof.indexOf("NaturalArguments.add_sub_gt ")>=0,c.name~" offset subtraction");
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
@@ -225,6 +238,15 @@ int main(string[] args){
   }
  }
  auto owner=Session.open();FunctionSyntax s;
+ // The first recursive evaluation is at 2. Its subtraction must fail
+ // even when the result is multiplied by zero.
+ foreach(cost;["n sub 3","0*(n sub 3)"]){
+  auto src="μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+("~cost~")";
+  auto law=s.run(owner.arena,src,[],Options(DensityMode.preserve,true));
+  enforce(s.exportCertificate(owner.arena,law).indexOf("CFiniteRecurrence.Prefix.delayedForce ")<0,"invalid delay");
+  auto value=s.run(owner.arena,"defined(("~s.format(owner.arena,law)~")(2))");
+  enforce(!value.exhausted&&s.format(owner.arena,value)=="false","undefined forcing");
+ }
  auto partial=s.run(owner.arena,"defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n*n)(0 sub 1))",[],Options(DensityMode.preserve,true));
  enforce(!partial.exhausted&&s.format(owner.arena,partial)=="false","partial argument");
  write(buildPath(dir,"PartialArgument.lean"),s.exportCertificate(owner.arena,partial));++certificates;
