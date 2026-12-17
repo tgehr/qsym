@@ -1,4 +1,5 @@
 import QSym.Collected
+import QSym.Popcount
 
 /-!
 A binary affine walk takes either the step x ↦ m*x or the step x ↦ m*x+b.
@@ -47,10 +48,6 @@ theorem count (s b : ℕ) (p : ℝ) (n : ℕ) (t : ℕ → ℝ) :
       · rw [Nat.choose_eq_zero_of_lt (show n < k+1 by omega), Nat.cast_zero]
         ring
 
-/-- Number of set bits. Leading zeroes contribute no weight to this count. -/
-def ones (k : ℕ) : ℕ := if k = 0 then 0 else ones (k/2) + k%2
-termination_by k
-decreasing_by omega
 
 theorem ones_zero : ones 0 = 0 := by rw [ones]; rfl
 
