@@ -2,6 +2,7 @@ module all;
 import qsym;
 import qsym.collected;
 import qsym.product;
+import qsym.rowreport;
 import qsym.nested;
 import qsym.report;
 import qsym.formatquery;

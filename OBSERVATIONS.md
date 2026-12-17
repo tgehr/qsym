@@ -125,6 +125,15 @@ argument. In particular, the function returning a defined zero measure
 differs from one returning an undefined value. A constant finite body can
 be collected without conditioning or evaluating it at a chosen argument.
 
+A frontend representing an array by a length and a partial lookup can
+explicitly request `rowReport`. Its key lists the optional results of the
+lookup at indices below the given length. This observation preserves the
+length, order and all entries, and ignores behavior outside the array.
+It accepts a finite table only when every in-bounds lookup reduces to a
+value. For example, `(2,λ(i:ℕ).i)` and `(2,λ(i:ℕ).if i<2 then i else 9)`
+denote the same row in this view. They remain distinct function-valued
+points in the original measure.
+
 The finite observer can also handle free scalar parameters supplied by
 a frontend. Conditional means use the mass of the successful paths as
 the denominator. Raw moments keep the original weights.

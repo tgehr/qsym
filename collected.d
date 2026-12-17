@@ -154,6 +154,11 @@ package TypeId outcomeType(FunctionResult result, bool checked) {
 /// collection proof needs a literal tree as its input.
 package bool literalAtoms(Arena a, FunctionResult result, bool checked,
                           out WeightedAtom[] atoms, out Rational mass, out Rational failure) {
+    return literalAtoms(a,result,checked,atoms,mass,failure,false);
+}
+
+package bool literalAtoms(Arena a, FunctionResult result, bool checked,
+                          out WeightedAtom[] atoms, out Rational mass, out Rational failure, bool functions) {
     auto b = result.bindings;
     auto d = result.reduction.output;
     // Sharing is preserved by both finiteSupport and the terminal Lean
@@ -182,7 +187,7 @@ package bool literalAtoms(Arena a, FunctionResult result, bool checked,
         string shown, literal;
         return closedRealPoint(a,b,id,shown,literal);
     }
-    return eligible(d.id) && finiteSupport(a,b,d,atoms,&definedScalar) &&
+    return eligible(d.id) && (functions ? functionSupport(a,b,d,atoms) : finiteSupport(a,b,d,atoms,&definedScalar)) &&
         splitMarkers(b,checked,atoms,mass,failure) && mass.words <= 512;
 }
 
