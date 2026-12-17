@@ -7,6 +7,7 @@ import std.conv:to;
 import std.datetime.stopwatch:StopWatch,AutoStart;
 import std.exception:enforce;
 import qsym.tools.repl:repl;
+import qsym.tools.machine:machineMain,machineUsage;
 
 private enum observeUsage="qsym observe [--markers] [--nonormalize] [--expectation | --error] [--lean FILE] EXPRESSION";
 
@@ -158,6 +159,7 @@ int main(string[] args){
 	try{
 		if(args.length==1||args.length==2&&args[1]=="repl") return repl();
 		if(args[1]=="observe") return observe(args[2..$]);
+		if(args[1]=="automaton") return machineMain(args[2..$]);
 		auto session=Session.open();
 		auto a=session.arena;
 		auto x=a.variable(Sort.real_,0);
@@ -208,6 +210,6 @@ int main(string[] args){
 				watch.peek.total!"msecs"," ms (synthetic benchmark; no PSI comparison)");
 			return 0;
 		}
-		throw new Exception("usage: qsym [repl | demo | export DIRECTORY | bench [N]]\n       "~observeUsage);
+		throw new Exception("usage: qsym [repl | demo | export DIRECTORY | bench [N]]\n       "~observeUsage~"\n       "~machineUsage);
 	}catch(Exception e){ stderr.writeln(e.msg); return 1; }
 }

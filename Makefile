@@ -26,7 +26,7 @@ generate: $(GENERATED_D) $(GENERATED_LEAN)
 $(GENERATED_D) $(GENERATED_LEAN) &: rules/core.qs build/rulec | generated
 	./build/rulec rules/core.qs $(GENERATED_D) $(GENERATED_LEAN)
 
-build/qsym: $(GENERATED_D) $(GENERATED_LEAN) Makefile $(UTIL_MODULES) tools/main.d tools/repl.d tools/lineedit.d tools/edit.d tools/unicode.d $(MODULES)
+build/qsym: $(GENERATED_D) $(GENERATED_LEAN) Makefile $(UTIL_MODULES) tools/main.d tools/machine.d tools/repl.d tools/lineedit.d tools/edit.d tools/unicode.d $(MODULES)
 	$(DC) $(DFLAGS) $(IMPORTS) -i tools/main.d -of=$@
 
 build/edit-motion-tests: tests/edit_motion.d tools/edit.d tools/unicode.d Makefile | build
@@ -172,6 +172,7 @@ $(eval $(call test_binary,recovered-algebra-tests,recovered_algebra,))
 build-tests: $(TEST_BINARIES)
 
 test: build-tests build/qsym
+	python3 tests/test_machine.py build/qsym
 	python3 tests/observe.py
 	./build/summation-tests build/summation
 	./build/summation-tail-tests build/summation-tails

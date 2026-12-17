@@ -4,6 +4,7 @@ import qsym.collected;
 import qsym.product;
 import qsym.productterm;
 import qsym.rowproduct;
+import qsym.automaton;
 import qsym.rowreport;
 import qsym.nested;
 import qsym.report;
