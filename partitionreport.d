@@ -1,6 +1,6 @@
 module qsym.partitionreport;
 
-import qsym.binding : BoundOp;
+import qsym.binding : BoundOp, BoundTerm;
 import qsym.collected : Collected, Points, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Builtin, Op, Rational;
@@ -19,7 +19,8 @@ private string arg(Rational q) { return " (" ~ q.toString ~ ")"; }
 private struct Partition {
     Reader reader;
     Interval box;
-    bool bits, integer;
+    bool bits, integer, product;
+    BoundTerm sample;
     string proof;
     bool squared, weighted;
     Rational rate, shift;
@@ -48,14 +49,16 @@ private struct Partition {
             yes = code == Op.and_ ? u && v : u || v;
             return true;
         }
-        if (code != Op.lt && code != Op.le) return false;
+        // Equality is represented by the negation of a nonzero test.
+        // Cut at the root even if the sign on both sides is the same.
+        if (code != Op.lt && code != Op.le && code != Op.nonzero) return false;
         Rational l,r,s,t;
-        if (!reader.linear(n.a,l,s) || !reader.linear(n.b,r,t)) return false;
+        if (!reader.linear(n.a,l,s) || code != Op.nonzero && !reader.linear(n.b,r,t)) return false;
         if (collect && s != t) {
             auto cut = (r-l)/(s-t);
             if (box.lo < cut && cut < box.hi) cuts ~= cut;
         }
-        yes = code == Op.lt ? l+s*x < r+t*x : l+s*x <= r+t*x;
+        yes = code == Op.nonzero ? !(l+s*x).zero : code == Op.lt ? l+s*x < r+t*x : l+s*x <= r+t*x;
         return true;
     }
 
@@ -101,6 +104,36 @@ private struct Partition {
             proof ~= "\n    " ~ step ~ " u" ~ arg(c) ~ arg(d) ~ arg(value);
         }
         return true;
+    }
+
+    // Partition all coordinates together. Independent partitions would
+    // lose the correlation between tests and rounding of the same draw.
+    BoundTerm point(uint id, Rational x, bool collect) {
+        import qsym.ir : Number, Sort;
+        if (!budget) return BoundTerm.init;
+        --budget;
+        auto b = reader.b, ctx = b.empty(), ty = b.type(b.at(id));
+        auto kind = b.typePool.view(ty).kind;
+        if (kind == TypeKind.boolean) {
+            bool bit;
+            if (!guard(id,x,bit,collect)) return BoundTerm.init;
+            return b.scalar(ctx,reader.a.boolean(bit));
+        }
+        if (kind == TypeKind.integer) {
+            Rational z;
+            if (!rounded(id,x,z,collect)) return BoundTerm.init;
+            return b.scalar(ctx,reader.a.number(Number(z),Sort.integer));
+        }
+        auto n = reader.node(id);
+        BoundTerm[] fields;
+        while (n.op == BoundOp.pair || n.op == BoundOp.vectorCons) {
+            auto field = point(n.a,x,collect);
+            if (field == BoundTerm.init) return BoundTerm.init;
+            fields ~= field;
+            n = reader.node(n.b);
+        }
+        if (!fields.length || n.op != BoundOp.vectorNil) return BoundTerm.init;
+        return b.tuple(ctx,fields,ty);
     }
 
     // A likelihood can be constant on cells of the same partition. Read
@@ -158,6 +191,10 @@ private struct Partition {
             if (n.op != BoundOp.distributionDirac) return false;
         }
         if (n.op == BoundOp.distributionDirac) {
+            if (product) {
+                sample = point(n.a,x,collect);
+                return sample != BoundTerm.init;
+            }
             if (integer) return rounded(n.a,x,offset,collect);
             if (!bits) return realImage(n.a,offset,slope);
             bool y;
@@ -186,7 +223,9 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
     auto kind = b.typePool.view(ty).kind;
     bool bits = kind == TypeKind.boolean;
     bool integer = kind == TypeKind.integer;
-    if (!bits && !integer && kind != TypeKind.real_) return Report.init;
+    bool product = kind == TypeKind.tuple || kind == TypeKind.vector;
+    bool discrete = bits || integer || product;
+    if (!discrete && kind != TypeKind.real_) return Report.init;
     auto n = b.node(result.reduction.output);
     Interval box;
     if (n.op != BoundOp.distributionBind || !interval(a,b,n.a,box)) return Report.init;
@@ -199,7 +238,7 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
             b.node(b.at(mark.a)).op != BoundOp.distributionDirac) return Report.init;
         body = mark.a;
     }
-    auto partition = Partition(Reader(a,b),box,bits,integer);
+    auto partition = Partition(Reader(a,b),box,bits,integer,product);
     partition.cuts = [box.lo,box.hi];
     Rational d,c;
     bool reject;
@@ -213,6 +252,7 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         string proof;
         bool weighted;
         Rational rate, shift;
+        BoundTerm sample;
     }
     Cell[] parts;
     Rational retained;
@@ -222,7 +262,7 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         // agrees with the kernel everywhere on the open interval.
         partition.proof = null;
         if (!partition.read(body,(lo+hi)/Rational(2),d,c,reject,false)) return Report.init;
-        parts ~= Cell(d,c,reject,partition.squared,partition.proof,partition.weighted,partition.rate,partition.shift);
+        parts ~= Cell(d,c,reject,partition.squared,partition.proof,partition.weighted,partition.rate,partition.shift,partition.sample);
         if (!reject) retained = retained + (hi-lo)*partition.rate;
     }
     if (retained.zero || retained.words > 128) return Report.init;
@@ -252,6 +292,10 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         auto lower = l <= Rational(0) ? shift.toString ~ "<" : (l*l+shift).toString ~ "≤";
         addDensity("[" ~ lower ~ "@axis@∧@axis@≤" ~ (h*h+shift).toString ~ "]",factor,true,shift);
     }
+    import qsym.product : ProductPrinter;
+    import qsym.productmean : ProductMoments;
+    auto printer = ProductPrinter(a,b);
+    ProductMoments moments;
     Rational[2] bitMass;
     foreach (i,part; parts) {
         auto lo = ends[i], hi = ends[i+1];
@@ -270,10 +314,18 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         if (mean.words > 128) return Report.init;
         if (c.zero) {
             string value = bits ? (d.one ? " (true)" : " (false)") : arg(d);
-            if (bits) bitMass[d.one] = bitMass[d.one] + p;
+            if (product) {
+                string shown, term;
+                Rational[] coordinates;
+                if (!printer.point(part.sample.id,shown,term,coordinates)) return Report.init;
+                moments.add(p,coordinates);
+                if (kind == TypeKind.vector) term = "(" ~ term ~ ")";
+                if (!p.zero) atoms.add(shown,term,p,part.sample.id);
+                value = " " ~ term;
+            } else if (bits) bitMass[d.one] = bitMass[d.one] + p;
             else if (!p.zero) atoms.add(value[1..$],value[1..$],p);
             cells ~= "(Distribution.Uniform.Partition.atom" ~ arg(p) ~ value ~ ")";
-            if (part.proof.length)
+            if (part.proof.length || product)
                 steps ~= "· qsym_partition_integer u" ~ part.proof ~ "\n    qsym_partition_done";
             else steps ~= "qsym_partition_point";
         } else {
@@ -297,7 +349,9 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         string value = i ? "(true)" : "(false)";
         atoms.add(value,value,p);
     }
-    auto law = atoms.render(bits ? "Bool" : integer ? "ℤ" : "ℝ",Rational(1),Rational(0),false);
+    auto carrier = printer.carrier(ty);
+    if (!carrier.length) return Report.init;
+    auto law = atoms.render(carrier,Rational(1),Rational(0),false);
     bool indexed = components.length != 0;
     if (indexed) {
         string[] pdf;
@@ -331,13 +385,22 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
     }
     law.mass = law.successMass = evidence.toString;
     law.literal = "some " ~ literal;
-    law.score = bits ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-    law.mean = mean.toString;
-    auto tactic = (bits || integer ? "qsym_partition_discrete" : "qsym_partition") ~ box.arguments ~ arg(evidence) ~ " " ~ literal ~
+    if (product) moments.finish(law,b.typePool,ty,Rational(1));
+    else {
+        law.score = bits ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
+        law.mean = mean.toString;
+    }
+    auto tactic = (discrete ? "qsym_partition_discrete" : "qsym_partition") ~ box.arguments ~ arg(evidence) ~ " " ~ literal ~
                   "\n  " ~ steps.join("\n  ");
-    auto relation = bits || integer ? "Normalized" :
+    auto relation = discrete ? "Normalized" :
                     markers ? "MarkedBoundedNormalized" : "BoundedNormalized";
-    return Report(law,relation,tactic,tactic,indexed);
+    // Reuse the checked joint law for every score, so the open-cell
+    // arguments only have to be replayed once regardless of dimension.
+    auto meanTactic = product && !markers ?
+        "have h := reported γ ξ ρ\n  rw [sourceSound γ ξ ρ] at h\n  " ~
+        "unfold answer displayed at h\n  refine Distribution.Normalized.mean h _ _ ?_\n  " ~
+        "qsym_partition_moment" : tactic;
+    return Report(law,relation,tactic,meanTactic,indexed);
 }
 
 unittest {
@@ -362,6 +425,16 @@ unittest {
     assert(observed.law.density == "[2≤@axis@∧@axis@≤3]");
     auto bit = image("δ(x≤1/4∨3/4≤x)");
     assert(bit.law.display == "1/2·δ(false)+1/2·δ(true)");
+    // A singleton equality needs a cut even when its result is false
+    // throughout both adjacent cells. Read every field at the same x.
+    auto joint = image("δ((1/4<x,x=3/4,floor(2*x)))");
+    assert(joint.law.display == "1/4·δ(false,false,0)+1/4·δ(true,false,0)+1/2·δ(true,false,1)",
+           joint.law.display);
+    assert(joint.law.mean == "(3/4,0,1/2)");
+    auto exclusive = image("δ((x<1/2,x>1/2))");
+    assert(exclusive.law.display == "1/2·δ(true,false)+1/2·δ(false,true)");
+    assert(exclusive.law.mean == "(1/2,1/2)");
+    assert(!image("δ((x<1/2,1/x))").law.literal.length);
     auto floor = image("δ(2*floor(2*x))");
     assert(floor.law.display == "1/2·δ(0)+1/2·δ(2)" && floor.law.mean == "1");
     auto signed = image("δ(δ(floor(-2*x)))",true);

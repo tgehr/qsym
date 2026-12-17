@@ -406,7 +406,8 @@ macro "qsym_partition_domain" : tactic => `(tactic| (
   intro x
   norm_num [unscale, scaleValue, mask_value, Bool.cond_eq_ite, project, zeroValue, Functions.powRN, Function2.apply, Binding.conditionalValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
     Functions.addZ, Functions.mulZ, Functions.floorR, Functions.ceilR, Function2.apply,
-    Function1.apply, Value.lt, Value.le, both, either, Value.not]
+    Function1.apply, Value.lt, Value.le, both, either, Value.not, Value.nonzero,
+    Tensor.pairValue, Tensor.consValue, Tensor.nilValue]
   all_goals try split_ifs
   all_goals first
     | exact Or.inl rfl
@@ -417,7 +418,8 @@ macro "qsym_partition_domain" : tactic => `(tactic| (
 macro "qsym_partition_leaf" : tactic => `(tactic| (
   intro x hx hy
   norm_num [unscale, scaleValue, mask_value, Bool.cond_eq_ite, project, zeroValue, Functions.powRN, Function2.apply, Binding.conditionalValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
-    Function1.apply, Value.lt, Value.le, both, either, Value.not]
+    Function1.apply, Value.lt, Value.le, both, either, Value.not, Value.nonzero,
+    Tensor.pairValue, Tensor.consValue, Tensor.nilValue]
   all_goals try split_ifs
   all_goals first
     | (intros; linarith)
@@ -434,7 +436,8 @@ macro "qsym_partition_integer " x:ident : tactic => `(tactic| (
   intro $x hx hy
   norm_num [unscale, scaleValue, mask_value, Bool.cond_eq_ite, project, Binding.conditionalValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
     Functions.addZ, Functions.mulZ, Functions.floorR, Functions.ceilR, Function2.apply,
-    Function1.apply, Value.lt, Value.le, both, either, Value.not]
+    Function1.apply, Value.lt, Value.le, both, either, Value.not, Value.nonzero,
+    Tensor.pairValue, Tensor.consValue, Tensor.nilValue]
   try split_ifs
   all_goals try linarith
   all_goals ring_nf
@@ -457,7 +460,12 @@ macro "qsym_partition_ceil " x:ident c:term:max d:term:max n:term:max : tactic =
 ))
 
 macro "qsym_partition_done" : tactic => `(tactic| (
-  all_goals norm_num <;> first | linarith | constructor <;> linarith
+  all_goals norm_num
+  all_goals repeat' apply And.intro
+  all_goals first
+    | rfl
+    | (solve | intros; linarith)
+    | (funext i; fin_cases i <;> norm_num [Fin.cases] <;> intros <;> linarith)
 ))
 
 macro "qsym_partition_weight " r:term:max : tactic => `(tactic| (
@@ -516,7 +524,7 @@ theorem eval_addZ {Γ} (ξ : Env) (ρ : Binding.Env Γ)
 
 macro "qsym_partition_discrete " a:term:max b:term:max z:term:max d:term:max : tactic => `(tactic| (
   qsym_uniform_eval
-  try simp only [eval_mulZ, eval_addZ, Binding.Expr.eval, Binding.Env.cons, Expr.eval,
+  try simp only [Readable.vector, Readable.nilV, Readable.consV, Readable.pair, eval_mulZ, eval_addZ, Binding.Expr.eval, Binding.Env.cons, Expr.eval,
     Convolution.eval_mul, Convolution.eval_add, Value.add, Value.mul]
   try
     first | refine checked (e := some $d) ?_ ?_ | refine checked_mean ?_ ?_
