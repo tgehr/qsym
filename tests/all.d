@@ -3,6 +3,7 @@ import qsym;
 import qsym.collected;
 import qsym.product;
 import qsym.productterm;
+import qsym.rowproduct;
 import qsym.rowreport;
 import qsym.nested;
 import qsym.report;

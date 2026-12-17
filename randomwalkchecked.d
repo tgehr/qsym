@@ -5,7 +5,7 @@ import qsym.ir : Arena, Builtin, Op, Rational, Sort;
 
 @safe:
 
-private struct Walk {
+package struct Walk {
     Arena a;
     Bindings b;
     enum absent = uint.max;

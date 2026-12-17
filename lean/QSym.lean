@@ -293,3 +293,4 @@ import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk
 import QSym.DegenerateWalk
+import QSym.ReverseProduct

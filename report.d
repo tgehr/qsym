@@ -140,6 +140,11 @@ private bool hasNegativeScale(Arena a, FunctionResult result) {
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
+    if (markers && !mean && syntax !is null) {
+        import qsym.rowproduct : rowProduct;
+        auto rows = rowProduct(a,result,axis,normalize,*syntax);
+        if (rows.available) return rows;
+    }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
     // Mean queries on marked laws require tests of inner measures,
