@@ -8856,7 +8856,15 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.observe_partial_scale_countdown ")>=0,c.name~" captured recursive scale");
 		if(c.name.indexOf("RandomDraw")==0) enforce(certificate.indexOf("Recursion.fixed_draw_mass ")>=0,c.name~" draw");
 		if(c.name.indexOf("RandomPivotMass")==0&&c.name!="RandomPivotMassAt") enforce(certificate.indexOf("Recursion.fixed_pick_mass")>=0,c.name~" masses of a draw below the argument");
-		if(c.name.indexOf("RandomPivotMassTwoCalls")==0||c.name=="RandomPivotMassMixture"||c.name=="RandomPivotQuicksortMass") enforce(certificate.indexOf("Recursion.fixed_pick_mass_solution ")>=0,c.name~" masses one");
+		if(c.name=="RandomPivotMassMixture"){
+			// The mixture's unit mass follows by solving the mass recurrence
+			// with known initial values, after proving the draw is uniform.
+			enforce(certificate.indexOf("Recursion.fixed_pick_mass ")>=0&&
+				certificate.indexOf("Recursion.Pick.uniform_add ")>=0&&
+				certificate.indexOf("Recursion.fixed_known ")>=0&&
+				certificate.indexOf("Recursion.fixed_peel ")>=0,c.name~" mixture mass recurrence");
+		}
+		if(c.name.indexOf("RandomPivotMassTwoCalls")==0||c.name=="RandomPivotQuicksortMass") enforce(certificate.indexOf("Recursion.fixed_pick_mass_solution ")>=0,c.name~" masses one");
 		if(c.name.indexOf("RandomPivotMoment")==0&&c.name!="RandomPivotMomentAt") enforce(certificate.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" moments of a draw below the argument");
 		if(c.name.indexOf("RandomPivotSum")==0) enforce(certificate.indexOf("Distribution.sum_pick_bind ")>=0,c.name~" sum of the calls drawn");
 		if(c.name=="RandomPivotSumComposed") enforce(certificate.indexOf("Distribution.bindValue_assoc ")>=0,c.name~" composition reassociated");
