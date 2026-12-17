@@ -18,6 +18,10 @@ struct GuardedPoint {
     BindingResult domain, mass;
 }
 
+struct RetainedDensity {
+    BindingResult weighted, mass;
+}
+
 struct PointSupport {
     BindingResult outside, positive;
     BindingResult* evidence;
@@ -53,7 +57,7 @@ struct Report {
     bool symbolicLaw; // the terminal literal refers to scalar parameters of ξ
     string leanMean; // a first moment referring to those same parameters
 
-    BindingResult* restriction; // reweight a density by the mass of each retained row
+    RetainedDensity* restriction; // reweight a density by the mass of each retained row
 
     PointSupport* support;
 
@@ -197,6 +201,10 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     if (!mean && !errorOnly && !booleanLaw && syntax !is null) {
         auto retained = scoreLaw(a,*syntax,result,markers,axis,true);
         if (retained.available) return retained;
+        if (!markers && normalize) {
+            auto filtered = restrictedDensity(a,*syntax,result,axis,true);
+            if (filtered.available) return filtered;
+        }
     }
     auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly);
     if (r is null && booleanLaw && normalize)
@@ -551,6 +559,41 @@ private Report pointSupport(Arena a, FunctionResult result, bool normalize) {
     return Report.init;
 }
 
+/// Check which point each terminal row can return. The tests-only
+/// witness allows intermediate binds if the caller can establish that
+/// the entire mass is finite. The stronger witness needs no such premise.
+private string rowSupport(FunctionResult result, uint root, bool testsOnly,
+                          scope string delegate(uint,uint) atom) {
+    auto b = result.bindings;
+    uint budget = 256;
+    string witness(uint id, uint depth) {
+        if (!budget) return null;
+        --budget;
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.distributionDirac:
+                return atom(n.a,depth);
+            case BoundOp.distributionZero: return ".reject";
+            case BoundOp.conditional:
+            case BoundOp.distributionAdd:
+                auto branch = n.op == BoundOp.conditional;
+                auto left = witness(branch ? n.b : n.a,depth), right = witness(branch ? n.c : n.b,depth);
+                return left.length && right.length ?
+                    (branch ? "(.branch _ " : "(.add ") ~ left ~ " " ~ right ~ ")" : null;
+            case BoundOp.distributionScale:
+                auto row = witness(n.b,depth);
+                return row.length ? "(.scale _ " ~ row ~ ")" : null;
+            case BoundOp.distributionBind:
+                auto f = b.node(b.at(n.b));
+                if (!testsOnly || f.op != BoundOp.lambda) return null;
+                auto body = witness(f.a,depth+1);
+                return body.length ? "(.realRows _ _ (fun _ => " ~ body ~ "))" : null;
+            default: return null;
+        }
+    }
+    return witness(root,0);
+}
+
 /// A common return point after any number of draws and rejections.
 /// Only the final mass needs to be finite. In particular a row need
 /// not be normalized, and its guard can depend on every earlier draw.
@@ -562,41 +605,17 @@ private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
     auto b = result.bindings, law = result.reduction.output;
     if (outcomeType(result,false) != b.scalarType(Sort.real_) ||
         b.node(law).op != BoundOp.distributionBind || hasNegativeScale(a,result)) return Report.init;
-    uint budget = 256;
     Rational value;
     bool found;
-    string witness(uint id) {
-        if (!budget) return null;
-        --budget;
-        auto n = b.node(b.at(id));
-        switch (n.op) {
-            case BoundOp.distributionDirac:
-                auto scalar = b.node(b.at(n.a));
-                Number x;
-                if (scalar.op != BoundOp.scalar || !b.literalNumber(a.at(scalar.data),x) ||
-                    x.re.words > 64 || found && value != x.re) return null;
-                found = true;
-                value = x.re;
-                return "(.point (by qsym_collect_casts; norm_num))";
-            case BoundOp.distributionZero: return ".reject";
-            case BoundOp.conditional:
-            case BoundOp.distributionAdd:
-                auto branch = n.op == BoundOp.conditional;
-                auto left = witness(branch ? n.b : n.a), right = witness(branch ? n.c : n.b);
-                return left.length && right.length ?
-                    (branch ? "(.branch _ " : "(.add ") ~ left ~ " " ~ right ~ ")" : null;
-            case BoundOp.distributionScale:
-                auto row = witness(n.b);
-                return row.length ? "(.scale _ " ~ row ~ ")" : null;
-            case BoundOp.distributionBind:
-                auto f = b.node(b.at(n.b));
-                if (f.op != BoundOp.lambda) return null;
-                auto body = witness(f.a);
-                return body.length ? "(.realRows _ _ (fun _ => " ~ body ~ "))" : null;
-            default: return null;
-        }
-    }
-    auto support = witness(law.id);
+    auto support = rowSupport(result,law.id,true,(id,depth) {
+        auto scalar = b.node(b.at(id));
+        Number x;
+        if (scalar.op != BoundOp.scalar || !b.literalNumber(a.at(scalar.data),x) ||
+            x.re.words > 64 || found && value != x.re) return null;
+        found = true;
+        value = x.re;
+        return "(.point (by qsym_collect_casts; norm_num))";
+    });
     if (!found || !support.length) return Report.init;
     auto mass = b.normalize(b.distribution(b.empty(),BoundOp.distributionMass,[law]),4096,true);
     if (mass.exhausted) return Report.init;
@@ -634,7 +653,10 @@ private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
 /// For a kernel returning only its input, the retained weight is the
 /// mass of the row. This holds on total test functions, not as a rewrite
 /// inside an arbitrary expression with partial observations.
-private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionResult result, string axis) {
+private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionResult result,
+                                string axis, bool normalize = false) {
+    import qsym.statistics : statistics;
+    import qsym.ir : Rational;
     auto b = result.bindings;
     import qsym.collected : outcomeType;
     import qsym.ir : Sort;
@@ -646,34 +668,38 @@ private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionRes
     if (kernel.op != BoundOp.lambda || source.op != BoundOp.distributionWeight ||
         b.node(b.at(source.b)).op != BoundOp.distributionLebesgue ||
         b.node(b.at(source.a)).op != BoundOp.lambda) return Report.init;
-    uint budget = 256;
-    string proof(uint id) {
-        if (!budget) return null;
-        --budget;
-        auto n = b.node(b.at(id));
-        switch (n.op) {
-        case BoundOp.distributionDirac:
-            auto v = b.node(b.at(n.a));
-            return v.op == BoundOp.variable && v.data == 0 ? "(.self _)" : null;
-        case BoundOp.distributionZero: return ".reject";
-        case BoundOp.distributionScale:
-            auto child = proof(n.b);
-            return child.length ? "(.scale _ " ~ child ~ ")" : null;
-        case BoundOp.conditional:
-        case BoundOp.distributionAdd:
-            bool branch = n.op == BoundOp.conditional;
-            auto left = proof(branch ? n.b : n.a);
-            auto right = proof(branch ? n.c : n.b);
-            return left.length && right.length ?
-                (branch ? "(.branch _ " : "(.add ") ~ left ~ " " ~ right ~ ")" : null;
-        default: return null;
-        }
+    bool testsOnly = normalize;
+    string point(uint id, uint depth) {
+        auto v = b.node(b.at(id));
+        if (v.op != BoundOp.variable || v.data != depth) return null;
+        return testsOnly ? "(.point rfl)" : "(.self _)";
     }
-    auto witness = proof(kernel.a);
+    auto witness = rowSupport(result,kernel.a,testsOnly,&point);
+    if (!witness.length && !testsOnly) {
+        testsOnly = true;
+        witness = rowSupport(result,kernel.a,testsOnly,&point);
+    }
     if (!witness.length) return Report.init;
-    auto body = b.at(kernel.a);
-    auto retained = b.distribution(b.context(body),BoundOp.distributionMass,[body]);
-    auto weighted = b.distribution(b.empty(),BoundOp.distributionWeight,[b.lambda(retained),b.at(bind.a)]);
+    Statistics* stats;
+    if (testsOnly) {
+        stats = statistics(a,result,false,false);
+        if (stats is null || normalize && stats.evidence.zero) return Report.init;
+    }
+    auto body = b.at(kernel.a), inner = b.context(body);
+    auto retained = b.distribution(inner,BoundOp.distributionMass,[body]);
+    BoundTerm weighted;
+    if (normalize) {
+        // Put the inverse evidence under the integral before simplifying.
+        // An independent likelihood can cancel against the normalizer.
+        auto mul = a.mul(a.real_(1),a.real_(1),true);
+        auto input = b.at(b.node(b.at(source.a)).a);
+        auto numerator = b.primitive(mul,[input,retained]);
+        auto factor = b.scalar(inner,a.real_(Rational(1)/stats.evidence));
+        auto f = b.lambda(b.primitive(mul,[numerator,factor]));
+        weighted = b.distribution(b.empty(),BoundOp.distributionWeight,[f,b.at(source.b)]);
+    } else {
+        weighted = b.distribution(b.empty(),BoundOp.distributionWeight,[b.lambda(retained),b.at(bind.a)]);
+    }
     auto trace = b.normalize(weighted,4096,true);
     auto weight = b.node(trace.output);
     if (trace.exhausted || weight.op != BoundOp.distributionWeight ||
@@ -686,8 +712,12 @@ private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionRes
     report.law.display = shown;
     report.law.leanType = "ℝ";
     report.tactic = witness;
-    report.restriction = new BindingResult;
-    *report.restriction = trace;
+    report.restriction = new RetainedDensity;
+    report.restriction.weighted = trace;
+    if (stats !is null) {
+        report.restriction.mass = stats.total;
+        report.law.mass = stats.evidence.toString;
+    }
     return report;
 }
 
@@ -1431,6 +1461,13 @@ unittest {
     assert(filter("if t<1 then δ(t) else zeroD(ℝ)").restriction !is null);
     assert(filter("if t<1 then δ(t+1) else zeroD(ℝ)").restriction is null);
     assert(filter("if t<1 then δ(2) else zeroD(ℕ)").restriction is null);
+    auto box = "weightD(λ(y:ℝ).[0≤y∧y≤1],lebesgueD())";
+    auto nested = "bindD(" ~ box ~ ",λ(y:ℝ).if y<t then ";
+    assert(filter(nested ~ "δ(t) else zeroD(ℝ))").restriction !is null);
+    // Returning the inner draw does not retain t. A divergent mass
+    // cannot be removed by a zero score either.
+    assert(filter(nested ~ "δ(y) else zeroD(ℝ))").restriction is null);
+    assert(filter("bindD(lebesgueD(),λ(y:ℝ).δ(t))").restriction is null);
 }
 
 unittest {

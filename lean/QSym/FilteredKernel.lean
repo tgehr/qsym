@@ -151,5 +151,55 @@ theorem normalized (x : α) (z : ℝ) (hz : 0 < z) (hm : massValue a = some z) (
   change some (z⁻¹ * (z * f x)) = some (f x)
   rw [← mul_assoc, inv_mul_cancel₀ hz.ne', one_mul]
 
+/-- For a supported row, a finite mass is enough to pull out its single
+    score. Without finiteness a zero test might conceal a divergent row. -/
+theorem supported (h : TestsAt x a) (hm : Value.Defined (massValue a)) : SupportedAt x a := by
+  obtain ⟨z, hz⟩ := hm
+  intro f
+  rw [raw x z hz h f, hz]
+  rfl
+
+/-- The strict source integral forces each tested row to have finite mass,
+    including at source points of weight zero. Nested draws, observations
+    and partial intermediate kernels may all contribute to that mass. -/
+theorem filter {w : ℝ → Option ℝ} {k : ℝ → Option (D ℝ)}
+    (hm : Value.Defined (massValue (GraphFibre.realBindValue
+      (weightValue (some w) lebesgueValue) (some k)))) (rows : ∀ t, TestsAt t (k t)) :
+    TotalEq (GraphFibre.realBindValue (weightValue (some w) lebesgueValue) (some k))
+      (weightValue (some fun x => massValue (k x)) (weightValue (some w) lebesgueValue)) := by
+  apply SupportedAt.filter
+  intro t
+  apply (rows t).supported
+  have hw : weightValue (some w) lebesgueValue = some (.density w some) := by
+    simp [weightValue, weight, lebesgueValue, densityValue, Value.mul_one_left]
+  rw [GraphFibre.realBind_mass, hw] at hm
+  have h : Value.Defined (partialIntegral MeasureTheory.volume
+      (fun x => Value.mul (w x) (massValue (k x)))) := by
+    change Value.Defined ((bind (.density w some) k).bind fun d => integrate d (fun _ => some 1)) at hm
+    rw [integrate_bind] at hm
+    exact hm
+  exact ((Value.defined_mul ..).mp (((partialIntegral_defined_iff _ _).mp h).1 t)).2
+
+/-- Normalize underneath the density by a nonzero constant. This step
+    keeps the integrability requirement even for unbounded total tests. -/
+theorem normalized_filter {w : ℝ → Option ℝ} {k : ℝ → Option (D ℝ)}
+    (z : ℝ) {q : Option ℝ} (hz : 0 < z) (hq : q = some z⁻¹)
+    (hm : massValue (GraphFibre.realBindValue
+      (weightValue (some w) lebesgueValue) (some k)) = some z)
+    (rows : ∀ t, TestsAt t (k t)) :
+    Normalized (GraphFibre.realBindValue (weightValue (some w) lebesgueValue) (some k))
+      (weightValue (some fun x => Value.mul (Value.mul (w x) (massValue (k x))) q) lebesgueValue) := by
+  subst q
+  refine ⟨z, hz, hm, fun f => ?_⟩
+  rw [integrate_scaleValue, filter ⟨z, hm⟩ rows f]
+  have weight_eq (g : ℝ → Option ℝ) : weightValue (some g) lebesgueValue = some (.density g some) := by
+    simp [weightValue, weight, lebesgueValue, densityValue, Value.mul_one_left]
+  rw [weight_weight_lebesgue, weight_eq, weight_eq]
+  simp only [Option.some_bind, integrate]
+  rw [← partialIntegral_scale_nonzero _ _ (inv_ne_zero hz.ne')]
+  apply congrArg (partialIntegral MeasureTheory.volume)
+  funext t
+  cases w t <;> cases massValue (k t) <;> simp [Value.mul, mul_comm, mul_left_comm, mul_assoc]
+
 end TestsAt
 end QSym.Distribution

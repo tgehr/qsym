@@ -165,7 +165,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "Distribution.diracValue " ~ value ~ "\n";
     }
     if (report.restriction !is null)
-        code ~= endpointFor("Density",report.restriction.output) ~
+        code ~= endpointFor("Density",report.restriction.weighted.output) ~
             "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
     auto checkedLaw = report.probe is null ? null : report.probe.choice;
     if (checkedLaw !is null) {
@@ -380,8 +380,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     string reweighted;
     if (report.restriction !is null) {
-        enforce(unnormalized && !checked && !expectation && !failureQuery, "expected a raw measure query");
-        reweighted = replay("Reweight",*report.restriction);
+        enforce(!checked && !expectation && !failureQuery, "expected a measure query");
+        reweighted = replay("Reweight",report.restriction.weighted);
+        if (report.restriction.mass.output != BoundTerm.init)
+            densityMass = replay("SourceMass",report.restriction.mass);
     }
     auto directProof = directQuery is null ? "" : replay("Projection",directQuery.query.reduction);
     auto eval="(answer γ).evalDirect ξ ρ";
@@ -422,13 +424,21 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         }
         code ~= linear ~ "#qsym_check_axioms reported\n";
     }
-    if (report.restriction !is null)
-        code ~= "\ntheorem reported" ~ args ~ " : Distribution.TotalEq " ~ input.run ~ " (displayed γ ξ ρ) := by\n" ~
+    if (report.restriction !is null) {
+        auto relation = unnormalized ? "TotalEq" : "Normalized";
+        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~ input.run ~ " (displayed γ ξ ρ) := by\n" ~
             "  have hw : _ = displayed γ ξ ρ := " ~ reweighted ~ "\n" ~
             "  rw [sourceSound γ ξ ρ, ← hw]\n" ~
-            "  unfold answer\n" ~
-            "  apply Distribution.SupportedAt.filter\n" ~
-            "  intro x\n  exact " ~ report.tactic ~ "\n#qsym_check_axioms reported\n";
+            "  unfold answer\n";
+        if (!unnormalized)
+            code ~= "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") (by norm_num) ?_ ?_ ?_\n" ~
+                "  · qsym_collect_casts <;> norm_num\n  · qsym_stat " ~ densityMass ~ "\n";
+        else if (densityMass.length)
+            code ~= "  refine Distribution.TestsAt.filter ⟨" ~ law.mass ~ ", ?_⟩ ?_\n" ~
+                "  · qsym_stat " ~ densityMass ~ "\n";
+        else code ~= "  apply Distribution.SupportedAt.filter\n";
+        code ~= "  intro x\n  exact " ~ report.tactic ~ "\n#qsym_check_axioms reported\n";
+    }
     if (constant !is null) {
         auto relation = report.relation ~ (nestedPoint ? " (Distribution.lawView id)" : "");
         code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~
