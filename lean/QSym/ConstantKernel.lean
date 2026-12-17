@@ -148,7 +148,12 @@ macro "qsym_constant " m:term:arg red:term:arg : tactic => `(tactic| (
     qsym_collect_pairing
   · intro t
     qsym_collect_casts
-    exact ⟨_, rfl⟩
+    first
+    | exact ⟨_, rfl⟩
+    | -- A closed atom can contain partial functions. Discharge their
+      -- domains before extracting a witness for the total test.
+      norm_num [Expr.eval, Region.fold, Positive.repeat, Expr.sumR, Expr.productR,
+        Functions.logR, Functions.sqrtR, Functions.expR, Function1.apply] <;> exact ⟨_, rfl⟩
 ))
 
 
