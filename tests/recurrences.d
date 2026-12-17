@@ -527,7 +527,7 @@ private Case[] cases(){
 		// Seeds that read parameters: the seed splits as the sum of its
 		// entries times the parts of the unit seeds along the roots.
 		Case("BoundSeedsReal","λ(u:ℝ).λ(w:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then (if n=0 then u else w) else f(n sub 1)+2*f(n sub 2)","λ(u:ℝ). λ(w:ℝ). λ(n:ℕ). (u·(1/3)+w·(1/3))·2^n+(u·(2/3)-w·(1/3))·(-1)^n"),
-		Case("BoundSeedsFibonacci","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then p else f(n sub 1)+f(n sub 2)","λ(p:ℝ). λ(n:ℕ). (p·(1/10·sqrt(5)-1/10)+p·(1/5))·(1/2·sqrt(5)+1/2)^n·sqrt(5)+(p·(1/10·sqrt(5)+1/10)-p·(1/5))·(-1/2·sqrt(5)+1/2)^n·sqrt(5)"),
+		Case("BoundSeedsFibonacci","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then p else f(n sub 1)+f(n sub 2)","λ(p:ℝ). λ(n:ℕ). (p·(1/2·sqrt(5)+1/2)-p)·(1/5)·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+(p·(1/10·sqrt(5)-1/10)+p·(1/5))·(1/2·sqrt(5)+1/2)^n·sqrt(5)"),
 		Case("BoundSeedsCubic","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then p*n else f(n sub 1)+f(n sub 2)-f(n sub 3)","λ(p:ℝ). λ(n:ℕ). p·n"),
 		// The previous value raised to a power, read once or as a product.
 		Case("Squaring","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)^2","λ(n:ℕ). (3^(2^n):ℝ)"),
@@ -601,8 +601,8 @@ private Case[] cases(){
 		Case("KnownInnerQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+(n:ℝ))","λ(n:ℕ). ([2≤n]·((n-2)·(1/2·(n-2)+5/2)+1)+[n=1]:ℝ)",false),
 		Case("KnownInnerNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+n)","λ(n:ℕ). [2≤n]·(floorN((n-2)·(1/2·(n-2)+5/2))+1)+[n=1]",false),
 		Case("KnownSumsBelow","μ(P:ℕ→ℝ).λ(m:ℕ). if m=0 then 0 else P(m sub 1)+(if (m sub 1)≤1 then 0 else (1/((m sub 1):ℝ))*P(m sub 1)+1)","λ(m:ℕ). [2≤m]·((∑(x:ℕ). [x<m sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·m))",false),
-		Case("KnownDescentBaseOne","μ(h:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else 1+∑(k:ℕ). [k<n]·((1/(n:ℝ))·h(k))","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1)",false),
-		Case("KnownDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))(n)))","λ(n:ℕ). [2≤n]·([n≠0]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1))",false),
+		Case("KnownDescentBaseOne","μ(h:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else 1+∑(k:ℕ). [k<n]·((1/(n:ℝ))·h(k))","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1)"),
+		Case("KnownDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))(n)))","λ(n:ℕ). [2≤n]·([n≠0]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1))"),
 		// The values read in the reverse order alone, f(n-1-k), are the values
 		// below the argument as well: the rows at the plain sum, weighed.
 		Case("HistoryReversedOnly","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). (2^n:ℝ)"),

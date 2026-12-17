@@ -30973,6 +30973,15 @@ final class Bindings{
 					}
 				}
 			}
+			// Compose literal decrements inside expressions with binders as well
+			// as in recursive call arguments, preserving the domain at underflow.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.primitive&&
+				current.b!=uint.max&&nodes[current.a].op==BoundOp.primitive){
+				ubyte form; BoundTerm offset;
+				if(naturalOffsetStep(result.output,offset,form)&&form==4){
+					next=offset; rule=BindingRule.naturalOffset; extra=form;
+				}
+			}
 			// A call of a variable at a natural offset by literals is the call
 			// at the normal form of the offset, as calls of a recursion are
 			// read: `g(n+0)` is `g(n)`, which the scalar simplifier does not
