@@ -25,6 +25,9 @@ private Case[] cases(){ return [
  Case("MatrixJordan","get(((1,1),(0,1))^(2*n+1)@(0,1),0)","ℕ","",29),
  Case("MatrixZeroStride","get(((2,),)^(0*n+1)@(1,),0)","ℕ","",30),
  Case("MatrixOddIndex","get(((0,1),(1,1))^(2*n+1)@(0,1),0)","ℕ","",31),
+ // The larger independent subtree needs an explicit evaluation proof at
+ // both seed indices and at the shifted step.
+ Case("SampledTribonacci","get(((0,1,0),(0,0,1),(1,1,1))^(2*n+1)@(0,1,2),0)","ℕ","",32,2,0,true,"n≤1","n","",2,1),
  Case("MatrixNonlinear","get(((0,1),(1,1))^(n*n)@(0,1),0)","ℕ","",-1,2,0,false),
  Case("FibonacciProduct","get("~fib~",0)*get("~fib~",1)","ℕ","",7),
  Case("Integer","n*n","ℤ","",0,-2,-3),
@@ -189,6 +192,8 @@ private long force(int which,uint n){
   case 29:return 2*n+1;
   case 30:return 2;
   case 31:return fibonacci(2*n+1);
+  case 32:
+   long a=0,b=1,c=2;foreach(i;0..2*n+1){auto d=a+b+c;a=b;b=c;c=d;}return a;
   default:assert(0);
  }
 }

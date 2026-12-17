@@ -36781,15 +36781,16 @@ final class Bindings{
 				return q.b==uint.max?"(.unary "~op~" rfl "~x~")":
 					"(.binary "~op~" (fun _ => rfl) (fun x => Option.casesOn x rfl (fun _ => rfl)) "~x~" "~y~")";
 			}
-			string programProof(uint id){
+			// Seed and step proofs evaluate the body at different arguments.
+			string programProof(uint id,string argument="x"){
 				auto q=nodes[id];
 				if(!depends(at(id),1)){
 					if(treeSizes[id]<=32) return "rfl";
-					return "(Binding.Expr.eval_unused_recursion "~name(id)~" rfl ξ ρ g (fun _ => none) x)";
+					return "(Binding.Expr.eval_unused_recursion "~name(id)~" rfl ξ ρ g (fun _ => none) "~argument~")";
 				}
-				if(directRecursiveCall(q,1)){ auto h=programProof(q.b); return h=="rfl"?h:"(congrArg (fun z : Option "~a~" => z.bind g) "~h~")"; }
-				if(q.op==BoundOp.conditional) return "(Binding.conditional_congr "~programProof(q.a)~" "~programProof(q.b)~" "~programProof(q.c)~")";
-				auto x=programProof(q.a),y=q.b==uint.max?"":programProof(q.b);
+				if(directRecursiveCall(q,1)){ auto h=programProof(q.b,argument); return h=="rfl"?h:"(congrArg (fun z : Option "~a~" => z.bind g) "~h~")"; }
+				if(q.op==BoundOp.conditional) return "(Binding.conditional_congr "~programProof(q.a,argument)~" "~programProof(q.b,argument)~" "~programProof(q.c,argument)~")";
+				auto x=programProof(q.a,argument),y=q.b==uint.max?"":programProof(q.b,argument);
 				auto op=valueOperation(q);
 				auto proof=q.b==uint.max?"(congrArg "~op~" "~x~")":"(congrArg₂ "~op~" "~x~" "~y~")";
 				string bridge;
@@ -37913,7 +37914,7 @@ final class Bindings{
 						string reading(uint q,string inner,string point){ return name(q)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some "~point~") "~inner~")"; }
 						auto c="("~name(s.base)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some 0) "~emptyEnv~"))";
 						auto A=read(s.linearScale,emptyEnv),B=read(s.linearForcing,emptyEnv),P=read(scaled,"ρ");
-						auto h0="(fun g => Eq.trans ("~programProof(body)~").symm "~select(0)~")";
+						auto h0="(fun g => Eq.trans ("~programProof(body,"0")~").symm "~select(0)~")";
 						auto previous_="(ProductRecurrence.previous g x)";
 						// In ℚ the program reads the sums and products of the rationals,
 						// which are those of the values.
@@ -37926,7 +37927,7 @@ final class Bindings{
 							auto stepEnv="(Binding.Env.cons (a := .scalar .natural) (some (x+1)) (Binding.Env.cons (a := "~leanType(type(at(s.source)))~") (some g) ρ))";
 							sum_="(Eq.trans "~strictPolynomialIdentity(s.delta,s.linearTail,stepEnv)~" "~sum_~")";
 						}
-						auto hs="(fun g x => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(uint.max)~" "~sum_~"))";
+						auto hs="(fun g x => Eq.trans ("~programProof(body,"(x+1)")~").symm (Eq.trans "~select(uint.max)~" "~sum_~"))";
 						auto origin=arena.viewChild(difference(0),0);
 						auto hP0="(Eq.trans (show "~reading(scaled,"ρ","0")~" = n"~to!string(origin.id)~".eval ξ from "~specialized(scaled,0)~") (Eq.trans "~check(0)~" "~unit~"))";
 						// P at the successor: the candidate read there, with each Gamma one
@@ -37964,8 +37965,8 @@ final class Bindings{
 						auto shift="(Spectral.checked_eq "~add~" "~mul~" "~ha~" "~hm~" "~minus~" _ _ "~hn~" (Eq.trans "~certified(j,eta)~" AffineRecurrence.zeroR))";
 						after="(Eq.trans (show "~name(form)~".eval ξ "~at_("(x+1)")~" = n"~to!string(read.id)~".eval "~eta~" from "~specialized(form,uint.max)~") "~shift~")";
 					}
-					auto h0="(fun g => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(0)~" (Eq.trans "~from~" (Eq.trans "~check(0)~".symm "~zero~".symm))))";
-					auto hs="(fun g x hg => Eq.trans ("~programProof(body)~").symm (Eq.trans "~select(uint.max)~" (Eq.trans "~tail(s.delta)~" (Eq.trans "~check(uint.max)~" "~after~".symm))))";
+					auto h0="(fun g => Eq.trans ("~programProof(body,"0")~").symm (Eq.trans "~select(0)~" (Eq.trans "~from~" (Eq.trans "~check(0)~".symm "~zero~".symm))))";
+					auto hs="(fun g x hg => Eq.trans ("~programProof(body,"(x+1)")~").symm (Eq.trans "~select(uint.max)~" (Eq.trans "~tail(s.delta)~" (Eq.trans "~check(uint.max)~" "~after~".symm))))";
 					auto k="(fun (x : ℕ) => "~name(form)~".eval ξ "~at_("x")~")";
 					code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (ProductRecurrence.solve_tail (rec"~id~dimArg~" γ ξ ρ) "~k~" "~h0~" "~hs~"))\n";
 					continue;
@@ -38322,7 +38323,7 @@ final class Bindings{
 						code~="noncomputable def "~ctag~" (ξ : Env) : "~ctype~" := "~cexpr~"\n";
 						cexpr="("~ctag~" ξ)";
 						string[] seeds,baseProofs;
-						foreach(j,seed;s.seeds){ seeds~=total(seed).value; baseProofs~="(Eq.trans ("~programProof(body)~").symm "~select(body,cast(uint)j)~")"; }
+						foreach(j,seed;s.seeds){ seeds~=total(seed).value; baseProofs~="(Eq.trans ("~programProof(body,to!string(j))~").symm "~select(body,cast(uint)j)~")"; }
 						auto cseq="cfSequence"~id;
 						if(!s.lagged) code~="noncomputable def "~cseq~" (ξ : Env) := CFiniteRecurrence.Prefix.sequence (k := "~to!string(s.order-1)~") "~cexpr~" "~vector(seeds)~"\n";
 						auto sequence="("~cseq~" ξ)",hb="(fun g => "~cases(baseProofs)~")";
@@ -38332,7 +38333,7 @@ final class Bindings{
 						auto heq="(funext "~vectorCases(eqs)~")"; string[] rows; foreach(j;0..s.cfSize)rows~=heq;
 						hmat="(Eq.trans "~hmat~" (congrArg some (funext "~vectorCases(rows)~")))";
 						hv="(Eq.trans "~hv~" (congrArg some "~heq~"))";
-						auto hp="(fun g x => Eq.trans ("~programProof(body)~").symm "~select(body,uint.max)~")";
+						auto hp="(fun g x => Eq.trans ("~programProof(body,"(x+"~to!string(s.order)~")")~").symm "~select(body,uint.max)~")";
 						// Check rows independently: a single nested matrix equality causes
 						// elaboration to repeatedly expand the whole tensor-product state.
 						string[] rowProofs; auto row=matrix;
@@ -38416,12 +38417,12 @@ final class Bindings{
 							auto r="(fun i : Fin 0 => i.elim0)"; foreach_reverse(v;values) r="(Fin.cons "~v~" "~r~")"; return r;
 						}
 						string[] seeds,baseProofs,eqs;
-						foreach(j,seed;s.seeds){ seeds~=total(seed).value; baseProofs~="(Eq.trans ("~programProof(body)~").symm "~select(body,cast(uint)j)~")"; }
+						foreach(j,seed;s.seeds){ seeds~=total(seed).value; baseProofs~="(Eq.trans ("~programProof(body,to!string(j))~").symm "~select(body,cast(uint)j)~")"; }
 						foreach(j;0..s.order+1) eqs~="rfl";
 						auto heq="(funext "~cases(eqs)~")"; string[] rows; foreach(j;0..s.order+1) rows~=heq;
 						hmat="(Eq.trans "~hmat~" (congrArg some (funext "~cases(rows)~")))";
 						hv="(Eq.trans "~hv~" (congrArg some "~heq~"))";
-						auto hb="(fun g => "~cases(baseProofs)~")",hs="(fun g x => Eq.trans ("~programProof(body)~").symm "~select(body,uint.max)~")";
+						auto hb="(fun g => "~cases(baseProofs)~")",hs="(fun g x => Eq.trans ("~programProof(body,"(x+"~to!string(s.order)~")")~").symm "~select(body,uint.max)~")";
 						code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (LinearRecurrence.solve_matrix (k := "~to!string(s.order-1)~") (rec"~id~dimArg~" γ ξ ρ) "~add~" "~mul~" "~ha~" "~hm~" "~expr~" "~vector(seeds)~" "~hb~" "~hs~" "~tensorLiteral(leaf,0)~" "~tensorLiteral(leaf,1)~" "~hz~" "~ho~" "~raw(matrix)~" "~raw(product.b)~" "~hmat~" "~hv~"))\n";
 						continue;
 					}
