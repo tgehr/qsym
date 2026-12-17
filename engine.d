@@ -989,6 +989,54 @@ package final class Engine{
 		result=d.trans(p,d.trans(wide,q,ctx),ctx);
 		return true;
 	}
+	// Comparing sums of logarithms need not introduce approximations.
+	// Transport the predicate through exp, but simplify the operands first:
+	// the ordinary comparison rules intentionally undo this transformation.
+	// Never keep the expanded form unless it decides the original test.
+	private bool logOrder(Term t,uint ctx,out Proof result){
+		auto n=a.view(t);
+		if(n.op!=Op.nonzero&&n.op!=Op.lt&&n.op!=Op.le) return false;
+		uint fuel=32,logs;
+		bool candidate(Term x){
+			if(!fuel) return false;
+			--fuel;
+			auto m=a.view(x);
+			if(a.isNumber(x)) return a.number(x).zero;
+			if(m.op==Op.add) return candidate(a.at(m.a))&&candidate(a.at(m.b));
+			if(m.op==Op.mul){
+				auto c=a.at(m.a),y=a.at(m.b);
+				if(!a.isNumber(c)){ c=y; y=a.at(m.a); }
+				if(!a.isNumber(c)) return false;
+				auto q=a.number(c).re;
+				return q.integral&&q.small&&q.integer>=-64&&q.integer<=64&&candidate(y);
+			}
+			if(m.op!=Op.builtin||m.value!=Builtin.logR) return false;
+			++logs;
+			auto arg=a.at(m.a);
+			return a.isNumber(arg)&&a.number(arg).re>Rational(0);
+		}
+		auto x=a.at(n.a);
+		if(a.sort(x)!=Sort.real_||!candidate(x)) return false;
+		Term[] inputs=[x];
+		if(n.op!=Op.nonzero){
+			auto y=a.at(n.b);
+			if(!candidate(y)) return false;
+			inputs~=y;
+		}
+		if(!logs) return false;
+		auto law=n.op==Op.nonzero?Law.real_nonzero_via_exp:n.op==Op.lt?Law.real_lt_via_exp:Law.real_le_via_exp;
+		auto bridge=instantiate(a,law,inputs);
+		Proof[] operands;
+		foreach(i;0..a.view(bridge.result).arity){
+			auto q=go(a.viewChild(bridge.result,i),ctx,true);
+			if(!a.isNumber(q.after)) return false;
+			operands~=q;
+		}
+		auto image=d.congr(bridge.result,operands,ctx),answer=field.literal(image.after,ctx);
+		if(a.view(answer.after).op!=Op.boolLit) return false;
+		result=d.trans(d.rule(bridge,[],ctx),d.trans(image,answer,ctx),ctx);
+		return true;
+	}
 	private bool differenceRewrite(Term t,uint ctx,out Proof result){
 		auto n=a.view(t);
 		if(n.op!=Op.builtin||(n.value!=Builtin.nonzeroZ&&n.value!=Builtin.nonzeroQ)) return false;
@@ -1152,6 +1200,9 @@ package final class Engine{
 				p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
 			if(n.op==Op.nonzero||n.op==Op.lt||n.op==Op.le){
+				if(logOrder(current,ctx,proposed)){
+					p=d.trans(p,proposed,ctx); memoize(k,p); return p;
+				}
 				auto residual=n.op==Op.nonzero?a.at(n.a):go(a.sub(a.at(n.a),a.at(n.b)),ctx,true).after;
 				auto found=predicates.propose(current,residual,proposal,!premiseDepth);
 				if(!found&&!field.expandPowers&&field.expandable(residual))

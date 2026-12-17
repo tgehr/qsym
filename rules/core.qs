@@ -1929,3 +1929,8 @@ lemma natural_order_residual(x:ℕ,y:ℕ):x≤y⇒0≤toℝ(y)-toℝ(x);
 
 # Collect trailing offsets even when a sum with an offset is the right operand.
 rewrite integer_nested_offset(x:ℤ,y:ℤ,a:ℤ):x+(y+a)⇒(x+y)+a when literal(a);
+
+# Transport comparisons through exp when both images can be evaluated exactly.
+lemma real_nonzero_via_exp(x:ℝ):x≠0⇒exp(x)≠1;
+lemma real_lt_via_exp(x:ℝ,y:ℝ):x<y⇒exp(x)<exp(y);
+lemma real_le_via_exp(x:ℝ,y:ℝ):x≤y⇒exp(x)≤exp(y);

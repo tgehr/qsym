@@ -9,6 +9,12 @@ import std.exception:enforce;
 struct Example{ string name,input,expected; string[] facts; }
 Example[] examples(){
 	return [
+		Example("LogOrderNonzero","3*log(2)≠log(3)","true"),
+		Example("LogOrderBound","log(9)≤3*log(2)","false"),
+		Example("LogOrderProduct","log(3)+log(7)=log(21)","true"),
+		Example("LogOrderStrict","log(3)+log(7)<log(22)","true"),
+		Example("LogOrderZero","3*log(2)≠log(8)","false"),
+		Example("LogOrderSymbolic","log(x)+log(2)<log(8)","log(x)+log(2)<3*log(2)"),
 		Example("NewsinhLog","sinh(log(x))","(x-x⁻¹)/2"),
 		Example("NewsinhLogPartial","sinh(log(log(x)))","((log(x))-(log(x))⁻¹)/2"),
 		Example("NewsinhLogMasked","[false]*(sinh(log(x)))","0"),

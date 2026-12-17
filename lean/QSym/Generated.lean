@@ -13724,4 +13724,25 @@ theorem r_integer_nested_offset (v_x : Option (Ty.denote .integer)) (v_y : Optio
 
 #qsym_check_axioms r_integer_nested_offset
 
+theorem r_real_nonzero_via_exp (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Value.nonzero v_x) (Value.nonzero (Value.add (Functions.expR.apply v_x) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_nonzero_via_exp
+
+theorem r_real_lt_via_exp (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Value.lt v_x v_y) (Value.lt (Functions.expR.apply v_x) (Functions.expR.apply v_y)) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_lt_via_exp
+
+theorem r_real_le_via_exp (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Value.le v_x v_y) (Value.le (Functions.expR.apply v_x) (Functions.expR.apply v_y)) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_le_via_exp
+
 end QSym.Generated
