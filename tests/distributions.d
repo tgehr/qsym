@@ -686,14 +686,14 @@ private Case[] cases(){
 	Case("PromotedSumPartialNatural","λ(n:ℕ).λ(m:ℕ).a+((n sub m):ℝ)+(m:ℝ)","ℕ→ℕ→ℝ","λ(n:ℕ). λ(m:{m:ℕ | m≤n}). a+n"),
 	Case("PromotedSumWeight","Λx.(sin(x)+2*floor(a)-2*floor(b))·λ[x]","Distribution(ℝ)","Λ(x:ℝ). (sin(x)+2·floor(a)-2·floor(b))·λ[x]"),
 	Case("PromotedSumUpperOnly","a^2+b^3","ℝ","b^3+a^2"),
-	Case("UniformSlopeFrequency","Λx.λ[sin(x*a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,abs(a)⁻¹·abs(cos(x·a⁻¹))))·λ[x] else λ[(undefined(ℝ))]"),
-	Case("UniformSlopeProduct","Λx.λ[exp(x*a⁻¹+b⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0∧b≠0 then (guard(a≠0∧b≠0,abs(a)⁻¹·exp(x·a⁻¹+b⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
-	Case("UniformSlopePower","Λx.λ[(x+a⁻¹)^3]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,3·(x+a⁻¹)^2))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("UniformSlopeFrequency","Λx.λ[sin(x*a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (abs(a)⁻¹·abs(cos(x·a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("UniformSlopeProduct","Λx.λ[exp(x*a⁻¹+b⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0∧b≠0 then (abs(a)⁻¹·exp(x·a⁻¹+b⁻¹))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("UniformSlopePower","Λx.λ[(x+a⁻¹)^3]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (3·(x+a⁻¹)^2)·λ[x] else λ[(undefined(ℝ))]"),
 	Case("UniformSlopeConst","Λx.λ[(a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then 0·λ[x] else λ[(undefined(ℝ))]"),
-	Case("UniformSlopeCosh","Λx.λ[cosh(x+a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,sinh(abs(x+a⁻¹))))·λ[x] else λ[(undefined(ℝ))]"),
-	Case("UniformSlopeArctan","Λx.λ[atan(x+a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,((x+a⁻¹)^2+1)⁻¹))·λ[x] else λ[(undefined(ℝ))]"),
-	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
-	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([(guard(a≠0,sin(x+a⁻¹)<3))]·(guard(a≠0,abs(cos(x+a⁻¹)))))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
+	Case("UniformSlopeCosh","Λx.λ[cosh(x+a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (sinh(abs(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("UniformSlopeArctan","Λx.λ[atan(x+a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (((x+a⁻¹)^2+1)⁻¹)·λ[x] else λ[(undefined(ℝ))]"),
+	Case("UniformSlopeLog","Λx.λ[log((x+a⁻¹)^2+1)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (2·((x+a⁻¹)^2+1)⁻¹·abs(x+a⁻¹))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("UniformSlopePart","inversePartD(λ(z:ℝ).z<3,(λ(x:ℝ).sin(x+a⁻¹),))","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then ([sin(x+a⁻¹)<3]·abs(cos(x+a⁻¹)))·λ[x] else λ[undefined(ℝ) | z. z<3]"),
 	Case("UniformSlopeState","λ(n:ℕ).Λx.λ[cos(x+(n:ℝ)⁻¹)]","ℕ→Distribution(ℝ)","λ(n:ℕ). Λ(x:ℝ). if n≠0 then (abs(sin(x+n⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("MixedAxisBeyond","∫dx λ[(1/2)^((1+exp(x))^2)]","ℝ","1/2"),
 	Case("MixedAxisCrossing","∫dx λ[(1/2)^((exp(x)-1)^2)]","ℝ","3/2"),
@@ -816,7 +816,7 @@ private Case[] cases(){
 	Case("RestrictedImagePositiveMass","massD((Λx. λ[tanh([0≤x]) | u. 0<u]))","ℝ","[0<tanh(1)]·tanh(1)"),
 	Case("RestrictedImageHalf","massD((Λx. λ[tanh([0≤x]) | u. u<1/2]))","ℝ","[0<tanh(1)]·([tanh(1)<1/2]·tanh(1)+[1/2≤tanh(1)]·(1/2))+[tanh(1)<0]·-tanh(1)"),
 	Case("RestrictedImageOutside","massD((Λx. λ[atan([0≤x]) | u. u<0]))","ℝ","0"),
-	Case("RestrictedImageDown","massD((Λx. λ[erfc([0≤x]) | u. u<1]))","ℝ","[erfc(1)≠0∧erfc(1)<1]·(-erfc(1)+1)+[erfc(1)=0]"),
+	Case("RestrictedImageDown","massD((Λx. λ[erfc([0≤x]) | u. u<1]))","ℝ","[erfc(1)<1]·(-erfc(1)+1)"),
 	Case("RestrictedImageRoot","(Λx. λ[sqrt(4+[0≤x]·3) | u. (2:ℝ)<u])","Distribution(ℝ)","Λ(x:ℝ). (sqrt(7)-2)·δ(0)[x]+0·λ[x]"),
 	Case("RestrictedImageLog","massD((Λx. λ[log(2+[0≤x]·3) | u. u<1]))","ℝ","[[1≤log(5)∧log(2)<1]·(-log(2)+1)+[log(5)<1]·(-log(2)+log(5))≠1]·([1≤log(5)∧log(2)<1]·(-log(2)+1)+[log(5)<1]·(-log(2)+log(5)))+[[1≤log(5)∧log(2)<1]·(-log(2)+1)+[log(5)<1]·(-log(2)+log(5))=1]"),
 	Case("RestrictedImageHigher","λ(k:ℝ→𝔹).(Λx. λ[exp([0≤x]) | u. k(u)])","(ℝ→𝔹)→Distribution(ℝ)","λ(k:ℝ→𝔹). Λ(x:ℝ). (if (∫dx [1≤x∧x≤e∧k(x)]·λ[x])=1 then δ(0)[x] else (∫dx [1≤x∧x≤e∧k(x)]·λ[x])·δ(0)[x])+([k(exp([0≤x]))]·0)·λ[x]"),
@@ -826,7 +826,7 @@ private Case[] cases(){
 	Case("RestrictedImageProbe","densityAtD((Λx. λ[tanh([0≤x]) | u. 0<u]),0)","ℝ","guard(tanh(1)≤0,(0:ℝ))"),
 	Case("RestrictedImagePole","(Λx. λ[log(2·[0≤x]) | u. u<2])","Distribution(ℝ)","Λ(x:ℝ). λ[guard(0≤x,log([0≤x]·2)) | u. u<2]"),
 	Case("ImageGapGaussian","(Λx.λ[erf(x+[0≤x]·2)])","Distribution(ℝ)","Λ(x:ℝ). (if erf(2)=1 then δ(0)[x] else erf(2)·δ(0)[x])+(2·sqrt(π)⁻¹·([x<0]+[0<x])·exp(-(x+[0≤x]·2)^2))·λ[x]"),
-	Case("ImageGapGaussianDecreasing","(Λx.λ[erfc(x+[0≤x]·2)])","Distribution(ℝ)","Λ(x:ℝ). (if erfc(2)=0 then δ(0)[x] else (-erfc(2)+1)·δ(0)[x])+(2·sqrt(π)⁻¹·([x<0]+[0<x])·exp(-(x+[0≤x]·2)^2))·λ[x]"),
+	Case("ImageGapGaussianDecreasing","(Λx.λ[erfc(x+[0≤x]·2)])","Distribution(ℝ)","Λ(x:ℝ). (-erfc(2)+1)·δ(0)[x]+(2·sqrt(π)⁻¹·([x<0]+[0<x])·exp(-(x+[0≤x]·2)^2))·λ[x]"),
 	Case("ImageGapExponential","(Λx.λ[exp([0≤x])])","Distribution(ℝ)","Λ(x:ℝ). (if e=2 then δ(0)[x] else (e-1)·δ(0)[x])+0·λ[x]"),
 	Case("ImageGapLogarithm","(Λx.λ[log(2+[0≤x]·3)])","Distribution(ℝ)","Λ(x:ℝ). (if e=5/2 then δ(0)[x] else (-log(2)+log(5))·δ(0)[x])+0·λ[x]"),
 	Case("ImageGapBounded","(Λx.λ[tanh(x+[0≤x])])","Distribution(ℝ)","Λ(x:ℝ). tanh(1)·δ(0)[x]+((cosh(x+[0≤x])^2)⁻¹·([x<0]+[0<x]))·λ[x]"),
@@ -925,7 +925,7 @@ private Case[] cases(){
 	Case("IversonParameterInverseMagnitude","Λx.λ[sin(([a≠0]·a⁻¹)*x)]","Distribution(ℝ)","Λ(x:ℝ). λ[([a≠0]·sin(x·a⁻¹))]"),
 	Case("IversonParameterInverseMass","∫dx [0≤x≤1]·λ[exp(x+[a≠0]·a⁻¹)]","ℝ","exp([a≠0]·a⁻¹+1)-exp([a≠0]·a⁻¹)"),
 	Case("IversonParameterBooleanMass","λ(p:𝔹).∫dx [0≤x≤1]·λ[(x+[p])^3]","𝔹→ℝ","λ(p:𝔹). ([p]+1)^3+[p]·-1"),
-	Case("IversonParameterOtherGuard","Λx.λ[sin(x+[b≠0]·a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if b=0∨a≠0 then (guard(b=0∨a≠0,abs(cos(x+[b≠0]·a⁻¹))))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("IversonParameterOtherGuard","Λx.λ[sin(x+[b≠0]·a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if b=0∨a≠0 then (abs(cos(x+[b≠0]·a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("IversonParameterPartialGuard","λ(h:ℕ→𝔹).Λx.λ[sin(x+[h(0)])]","(ℕ→𝔹)→Distribution(ℝ)","λ(h:ℕ→𝔹). Λ(x:ℝ). if defined([h(0)]) then (abs(cos(x+[h(0)])))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("IversonParameterPartialValue","λ(h:ℕ→ℝ).Λx.λ[sin(x+[a<0]·h(0))]","(ℕ→ℝ)→Distribution(ℝ)","λ(h:ℕ→ℝ). Λ(x:ℝ). if defined([a<0]·h(0)) then (abs(cos(x+[a<0]·h(0))))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("IversonParameterApplied","(λ(p:𝔹).Λx.λ[sin(x+[p])])(false)","Distribution(ℝ)","Λ(x:ℝ). (abs(cos(x)))·λ[x]"),
@@ -955,7 +955,7 @@ private Case[] cases(){
 	Case("CoordinateParameterIncreasing","∫dx [0≤x≤1]·λ[(x+a)^3]","ℝ","-a^3+(a+1)^3"),
 	Case("CoordinateParameterDecreasing","∫dx [0≤x≤1]·λ[(a-x)^3]","ℝ","a^3-(a-1)^3"),
 	Case("CoordinateParameterConstantMass","∫dx [0≤x≤1]·λ[exp(a)]","ℝ","0"),
-	Case("CoordinateParameterSingular","Λx.λ[sin(x+a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (guard(a≠0,abs(cos(x+a⁻¹))))·λ[x] else λ[(undefined(ℝ))]"),
+	Case("CoordinateParameterSingular","Λx.λ[sin(x+a⁻¹)]","Distribution(ℝ)","Λ(x:ℝ). if a≠0 then (abs(cos(x+a⁻¹)))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("CoordinateParameterMissing","Λx.λ[sin(x+undefined(ℝ))]","Distribution(ℝ)","Λ(x:ℝ). λ[(undefined(ℝ))]"),
 	Case("CoordinateParameterLookup","λ(h:ℕ→ℝ).Λx.λ[sin(x+h(0))]","(ℕ→ℝ)→Distribution(ℝ)","λ(h:ℕ→ℝ). Λ(x:ℝ). if holds((0∈domain(h))) then (abs(cos(x+h(0))))·λ[x] else λ[(undefined(ℝ))]"),
 	Case("CoordinateParameterMagnitude","Λx.λ[sin(abs(a)*x)]","Distribution(ℝ)","Λ(x:ℝ). (abs(a)·abs(cos(x·abs(a))))·λ[x]"),
@@ -1033,7 +1033,7 @@ private Case[] cases(){
 	Case("ErrorIntegralFrequency","∫dx [a≤x≤b]·c·erfc(k·x+m)·λ[x]","ℝ","[a≤b]·(c·([k≠0]·(-((a·k+m)·erfc(a·k+m)-sqrt(π)⁻¹·exp(-(a·k+m)^2))·k⁻¹+((b·k+m)·erfc(b·k+m)-sqrt(π)⁻¹·exp(-(b·k+m)^2))·k⁻¹)+[k=0]·((-a+b)·erfc(m))))"),
 	Case("ErrorIntegralSum","∫dx [0≤x≤1]·(erf(x)+x^2)·λ[x]","ℝ","erf(1)+1/3+sqrt(π)⁻¹·exp(-1)-sqrt(π)⁻¹"),
 	Case("ErrorIntegralGaussian","∫dx [x<19/10]·[7/4≤x]·((x+1)·exp(-1/2·(x-1)^2)+1/2·sqrt(π)·erfc(-x·(1/2)·sqrt(2)+1/2·sqrt(2)))·λ[x]","ℝ","1/2·sqrt(2)·exp(-81/200)-1/2·sqrt(2)·exp(-9/32)-sqrt(2·π)·erf(3/8·sqrt(2))+sqrt(2·π)·erf(9/20·sqrt(2))+9/20·sqrt(π)·erfc(-9/20·sqrt(2))-3/8·sqrt(π)·erfc(-3/8·sqrt(2))-exp(-81/200)+exp(-9/32)"),
-	Case("ErrorIntegralThree","∫dx [x≤1]·[x≤t]·[0≤x]·(1/2·sqrt(π)·erfc(-x·(1/2)·sqrt(2)))·λ[x]","ℝ","[t<1∧0≤t]·((-(-t·(1/2)·sqrt(2)·erfc(-t·(1/2)·sqrt(2))-sqrt(π)⁻¹·exp(-1/2·t^2))·sqrt(2)-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π))+[1≤t]·((sqrt(π)⁻¹·sqrt(2)·exp(-1/2)+erfc(-1/2·sqrt(2))-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π))"),
+	Case("ErrorIntegralThree","∫dx [x≤1]·[x≤t]·[0≤x]·(1/2·sqrt(π)·erfc(-x·(1/2)·sqrt(2)))·λ[x]","ℝ","[t<1∧0≤t]·(t·(1/2)·sqrt(π)·erfc(-t·(1/2)·sqrt(2))+1/2·sqrt(2)·exp(-1/2·t^2)-1/2·sqrt(2))+[1≤t]·(1/2·sqrt(2)·exp(-1/2)+1/2·sqrt(π)·erfc(-1/2·sqrt(2))-1/2·sqrt(2))"),
 	Case("ErrorIntegralStrict","∫dx [x≠7/4]·[x≤7/4]·[1≤x]·(1/2·sqrt(π)·erfc(-(x/sqrt(2)-1/sqrt(2))))·λ[x]","ℝ","(sqrt(π)⁻¹·sqrt(2)·exp(-9/32)+3/4·erfc(-3/8·sqrt(2))-sqrt(π)⁻¹·sqrt(2))·(1/2)·sqrt(π)"),
 	Case("ErrorIntegralMoment","∫dx [0≤x≤1]·x·erfc(x)·λ[x]","ℝ","1/4·erfc(1)+1/4-sqrt(π)⁻¹·(1/2)·exp(-1)"),
 	Case("ErrorIntegralHalfLine","∫dx [0≤x]·erfc(x)·λ[x]","ℝ"),
@@ -1095,7 +1095,7 @@ private Case[] cases(){
 	Case("ErrorParts","∫dx [0≤x≤1]·x^2·erf(x)·λ[x]","ℝ","1/3·erf(1)+sqrt(π)⁻¹·(2/3)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
 	Case("ErrorPartsComplement","∫dx [0≤x≤1]·x^2·erfc(x)·λ[x]","ℝ","1/3·erfc(1)-sqrt(π)⁻¹·(2/3)·exp(-1)+sqrt(π)⁻¹·(1/3)"),
 	Case("ErrorPartsBounds","∫dx [a≤x≤b]·x^2·erf(x)·λ[x]","ℝ","[a≤b]·(-1/3·a^3·erf(a)+1/3·b^3·erf(b)-2·(-(-1/6·a^2-1/6)·exp(-a^2)+(-1/6·b^2-1/6)·exp(-b^2))·sqrt(π)⁻¹)"),
-	Case("ErrorPartsAffine","∫dx [0≤x≤1]·x^3·erfc(2·x+1)·λ[x]","ℝ","-19/256·erf(1)+19/256·erf(3)+1/4·erfc(3)-sqrt(π)⁻¹·(11/128)·exp(-9)-sqrt(π)⁻¹·(7/128)·exp(-1)"),
+	Case("ErrorPartsAffine","∫dx [0≤x≤1]·x^3·erfc(2·x+1)·λ[x]","ℝ","-19/256·erf(1)-45/256·erf(3)+1/4-sqrt(π)⁻¹·(11/128)·exp(-9)-sqrt(π)⁻¹·(7/128)·exp(-1)"),
 	Case("ErrorPartsRoot","∫dx [0≤x≤1]·x^2·erfc(-x/sqrt(2))·λ[x]","ℝ","sqrt(π)⁻¹·sqrt(2)·exp(-1/2)+1/3·erfc(-1/2·sqrt(2))-sqrt(π)⁻¹·(2/3)·sqrt(2)"),
 	Case("ErrorPartsOffset","∫dx [0≤x≤1]·x^2·erf(x+a)·λ[x]","ℝ","1/3·erf(a+1)-2·((-1/3·a^3-a·(1/2))·(-1/2·sqrt(π)·erf(a)+1/2·sqrt(π)·erf(a+1))-(-1/6·a^2-1/6)·exp(-a^2)+(-1/6·a^2+a·(1/6)-1/3)·exp(-a^2-2·a-1))·sqrt(π)⁻¹"),
 	Case("ErrorPartsScaled","∫dx [0≤x≤1]·c·x^2·erf((x-m)/sqrt(2))·λ[x]","ℝ","c·(-((1/3·m^3+m)·(-1/2·sqrt(2·π)·erf(-m·(1/2)·sqrt(2))+1/2·sqrt(2·π)·erf((-m+1)·(1/2)·sqrt(2)))-(-1/3·m^2-2/3)·exp(-1/2·m^2)+(-1/3·m^2-m·(1/3)-1)·exp(-1/2·m^2+m-1/2))·sqrt(π)⁻¹·sqrt(2)+1/3·erf((-m+1)·(1/2)·sqrt(2)))"),
@@ -1115,7 +1115,7 @@ private Case[] cases(){
 	Case("ErrorPartsSlopeBounds","∫dx [l≤x≤u]·x^3·erf(a·x)·λ[x]","ℝ","[l≤u]·(-1/4·l^4·erf(l·a)+1/4·u^4·erf(u·a)-2·a·([a≠0]·(-(-(a^2)⁻¹·(1/8)·l^3-l·(a^4)⁻¹·(3/16))·exp(-l^2·a^2)+(-(a^2)⁻¹·(1/8)·u^3-u·(a^4)⁻¹·(3/16))·exp(-u^2·a^2)+(-erf(l·abs(a))+erf(u·abs(a)))·(a^4)⁻¹·(3/32)·sqrt((a^2)⁻¹·π))+[a=0]·(-1/20·l^5+1/20·u^5))·sqrt(π)⁻¹)"),
 	Case("ErrorPartsDeviation","∫dx [0≤x≤1]·c·x^2·erf((x-m)/s)·λ[x]","ℝ","guard(s≠0,c·(1/3·erf((-m+1)·s⁻¹)-2·((erf((-m+1)·sqrt((s^2)⁻¹))-erf(-m·sqrt((s^2)⁻¹)))·(1/3·m^3+m·(1/2)·s^2)·(1/2)·abs(s)·sqrt(π)-(-1/6·m^2·s^2-1/6·s^4)·exp(-(s^2)⁻¹·m^2)+(-1/6·m^2·s^2-1/6·s^4-m·(1/6)·s^2-1/6·s^2)·exp(-(s^2)⁻¹·m^2+2·m·(s^2)⁻¹-(s^2)⁻¹))·s⁻¹·sqrt(π)⁻¹))"),
 	Case("ErrorPartsSlopeSum","∫dx [0≤x≤1]·(x^2+1)·erfc(a·x)·λ[x]","ℝ","2·a·([a≠0]·((-(a^2)⁻¹·(2/3)-(a^4)⁻¹·(1/6))·exp(-a^2)+(a^2)⁻¹·(1/2)+(a^4)⁻¹·(1/6))+[a=0]·(7/12))·sqrt(π)⁻¹+4/3·erfc(a)"),
-	Case("ErrorPartsSlopeProduct","∫dx [0≤x≤1]·x^2·erf(a·b·x+1)·λ[x]","ℝ","-2·a·b·([a≠0∧b≠0]·((-(a^2)⁻¹·(b^2)⁻¹·(1/6)+(a^3)⁻¹·(b^3)⁻¹·(1/6)-(a^4)⁻¹·(b^4)⁻¹·(1/3))·exp(-a^2·b^2-2·a·b-1)-(erf((1+a⁻¹·b⁻¹)·abs(a)·abs(b))-erf(a⁻¹·b⁻¹·abs(a)·abs(b)))·(a^3)⁻¹·(b^3)⁻¹·(5/12)·sqrt((a^2)⁻¹·(b^2)⁻¹·π)+(a^4)⁻¹·(b^4)⁻¹·(1/3)·exp(-1))+[a=0∨b=0]·(1/12·exp(-1)))·sqrt(π)⁻¹+1/3·erf(a·b+1)"),
+	Case("ErrorPartsSlopeProduct","∫dx [0≤x≤1]·x^2·erf(a·b·x+1)·λ[x]","ℝ","[a≠0∧b≠0]·(a⁻¹·b⁻¹·sqrt(π)⁻¹·(1/3)·exp(-a^2·b^2-2·a·b-1)+(a^2)⁻¹·(b^2)⁻¹·sqrt(π)⁻¹·(5/6)·sqrt((a^2)⁻¹·(b^2)⁻¹·π)·erf(abs(a)·abs(b)+a⁻¹·b⁻¹·abs(a)·abs(b))-(a^2)⁻¹·(b^2)⁻¹·sqrt(π)⁻¹·(5/6)·sqrt((a^2)⁻¹·(b^2)⁻¹·π)·erf(a⁻¹·b⁻¹·abs(a)·abs(b))-(a^2)⁻¹·(b^2)⁻¹·sqrt(π)⁻¹·(1/3)·exp(-a^2·b^2-2·a·b-1)-(a^3)⁻¹·(b^3)⁻¹·sqrt(π)⁻¹·(2/3)·exp(-1)+(a^3)⁻¹·(b^3)⁻¹·sqrt(π)⁻¹·(2/3)·exp(-a^2·b^2-2·a·b-1))+1/3·erf(a·b+1)"),
 	Case("ErrorPartsHalfLine","∫dx [0≤x]·x^2·erfc(x)·λ[x]","ℝ"),
 	Case("ErrorPartsPower","∫dx [0≤x≤1]·x^2·erf(x)^2·λ[x]","ℝ"),
 	Case("ErrorPartsBoth","∫dx [0≤x≤1]·x^2·erf(x)·erfc(x)·λ[x]","ℝ"),
@@ -2221,10 +2221,10 @@ private Case[] cases(){
 	Case("ErfBelow","∫dx [x≤1]*exp(-x^2)*λ[x]","ℝ","1/2·sqrt(π)·erfc(-1)"),
 	Case("ErfSymbolicBounds","∫dx [a≤x≤b]*exp(-x^2/2)*λ[x]","ℝ","[a≤b]·(-1/2·sqrt(2·π)·erf(a·(1/2)·sqrt(2))+1/2·sqrt(2·π)·erf(b·(1/2)·sqrt(2)))"),
 	Case("ErfPolynomial","∫dx [0≤x≤1]*x^2*exp(-x^2)*λ[x]","ℝ","1/4·sqrt(π)·erf(1)-1/2·exp(-1)"),
-	Case("ErfCubic","∫dx [0≤x≤2]*(x^3+1)*exp(-(x-1)^2)*λ[x]","ℝ","-7/4·sqrt(π)·erf(-1)+7/4·sqrt(π)·erf(1)-3·exp(-1)"),
+	Case("ErfCubic","∫dx [0≤x≤2]*(x^3+1)*exp(-(x-1)^2)*λ[x]","ℝ","7/2·sqrt(π)·erf(1)-3·exp(-1)"),
 	Case("ErfNormalTail","∫dx [0≤x]*exp(-(x-1)^2/2)/sqrt(2*π)*λ[x]","ℝ","1/2·erfc(-1/2·sqrt(2))"),
 	Case("ErfNormalCdf","λ(t:ℝ).∫dx [x≤t]*exp(-x^2/2)/sqrt(2*π)*λ[x]","ℝ→ℝ","λ(t:ℝ). 1/2·erfc(-t·(1/2)·sqrt(2))"),
-	Case("ErfNormalInterval","∫dx [-1≤x≤1]*exp(-x^2/2)/sqrt(2*π)*λ[x]","ℝ","(-1/2·sqrt(2·π)·erf(-1/2·sqrt(2))+1/2·sqrt(2·π)·erf(1/2·sqrt(2)))·sqrt(2·π)⁻¹"),
+	Case("ErfNormalInterval","∫dx [-1≤x≤1]*exp(-x^2/2)/sqrt(2*π)*λ[x]","ℝ","-1/2·erf(-1/2·sqrt(2))+1/2·erf(1/2·sqrt(2))"),
 	Case("ErfScaled","∫dx [0≤x≤1]*c*exp(-x^2)*λ[x]","ℝ","c·(1/2)·sqrt(π)·erf(1)"),
 	Case("ErfAboveScaled","∫dx [1≤x]*c*exp(-x^2)*λ[x]","ℝ","c·(1/2)·sqrt(π)·erfc(1)"),
 	Case("ErfBelowScaled","∫dx [x≤1]*c*exp(-x^2)*λ[x]","ℝ","c·(1/2)·sqrt(π)·erfc(-1)"),
@@ -2381,8 +2381,8 @@ private Case[] cases(){
 	Case("AbsoluteFactor","∫dx abs(x)*exp(-abs(x))*λ[x]","ℝ","2"),
 	Case("AbsoluteGaussian","∫dx abs(x)*exp(-x^2)*λ[x]","ℝ","1"),
 	Case("AbsoluteNormal","∫dx abs(x)*exp(-x^2/2)/sqrt(2*π)*λ[x]","ℝ","2·sqrt(2·π)⁻¹"),
-	Case("AbsoluteErf","∫dx abs(x-1)*exp(-x^2)*λ[x]","ℝ","1/2·sqrt(π)·erfc(-1)-1/2·sqrt(π)·erfc(1)+exp(-1)"),
-	Case("AbsoluteProduct","∫dx abs(x)*abs(x-1)*abs(x-2)*exp(-x^2)*λ[x]","ℝ","-3/2·sqrt(π)·erf(1)+3/4·sqrt(π)·erf(2)-3/4·sqrt(π)·erfc(2)+3/4·sqrt(π)+exp(-4)-exp(-1)+3"),
+	Case("AbsoluteErf","∫dx abs(x-1)*exp(-x^2)*λ[x]","ℝ","sqrt(π)·erf(1)+exp(-1)"),
+	Case("AbsoluteProduct","∫dx abs(x)*abs(x-1)*abs(x-2)*exp(-x^2)*λ[x]","ℝ","-3/2·sqrt(π)·erf(1)+3/2·sqrt(π)·erf(2)+exp(-4)-exp(-1)+3"),
 	Case("AbsoluteInterval","∫dx [0≤x≤3]*abs(x-1)*exp(-x)*λ[x]","ℝ","-3·exp(-3)+2·exp(-1)"),
 	Case("AbsoluteScaled","∫dx c*exp(-abs(x))*λ[x]","ℝ","2·c"),
 	Case("AbsoluteDomain","∫dx exp(-abs(x))/a*λ[x]","ℝ","guard(a≠0,2·a⁻¹)"),
@@ -2400,7 +2400,7 @@ private Case[] cases(){
 	Case("AbsoluteTermMoment","∫dx exp(-abs(x-a))*x^2*λ[x]","ℝ","a·(a-2)-a·(-a-2)+4"),
 	Case("AbsoluteTermProduct","∫dx [0≤x]*[x≤1]*abs(2*x-a)*x*λ[x]","ℝ","[0≤a∧a≤2]·(1/24·a^3-a·(1/2)+2/3)+[0<a]·([2<a]·(a·(1/2)-2/3)+[a≤2]·(1/24·a^3))+[a<0]·(-a·(1/2)+2/3)"),
 	Case("AbsoluteTermRate","∫dx [0≤x]*exp(-x)*abs(x-a)*λ[x]","ℝ","[0<a]·(a·(-exp(-a)+1)+(a+1)·exp(-a)-1)+[a<0]·(-a+1)+[0≤a]·(-a·exp(-a)-(-a-1)·exp(-a))"),
-	Case("AbsoluteTermGaussian","∫dx exp(-x^2)*abs(x-a)*λ[x]","ℝ","-a·(1/2)·sqrt(π)·erfc(a)+a·(1/2)·sqrt(π)·erfc(-a)+exp(-a^2)"),
+	Case("AbsoluteTermGaussian","∫dx exp(-x^2)*abs(x-a)*λ[x]","ℝ","-a·(-erf(a)+1)·(1/2)·sqrt(π)+a·(erf(a)+1)·(1/2)·sqrt(π)+exp(-a^2)"),
 	Case("AbsoluteTermCurve","∫dx exp(-abs(x-a)-x^2)*λ[x]","ℝ","1/2·sqrt(π)·exp(a+1/4)·erfc(a+1/2)+1/2·sqrt(π)·exp(-a+1/4)·erfc(-a+1/2)"),
 	Case("AbsoluteTermTwo","∫dx exp(-abs(x-a))*exp(-abs(x-b))*λ[x]","ℝ","[a<b]·((-a+b)·exp(a-b)+1/2·exp(a-b))+[b<a]·((a-b)·exp(-a+b)+1/2·exp(-a+b))+[a≤b]·(1/2·exp(a-b))+[b≤a]·(1/2·exp(-a+b))"),
 	Case("AbsoluteTermMixed","∫dx exp(-abs(x-a)-abs(x-1))*λ[x]","ℝ","[1<a]·((a-1)·exp(-a+1)+1/2·exp(-a+1))+[a<1]·((-a+1)·exp(a-1)+1/2·exp(a-1))+[1≤a]·(1/2·exp(-a+1))+[a≤1]·(1/2·exp(a-1))"),
@@ -2467,15 +2467,15 @@ private Case[] cases(){
 	Case("HyperbolicQuotient","∫dx [0≤x≤1]·cosh(x/a)·λ[x]","ℝ","-a·(1/2)·exp(-a⁻¹)+a·(1/2)·exp(a⁻¹)"),
 	Case("HyperbolicRoot","∫dx [0≤x≤1]·cosh(sqrt(a)·x)·λ[x]","ℝ","guard(0≤a,[a≠0]·(-sqrt(a)⁻¹·(1/2)·exp(-sqrt(a))+sqrt(a)⁻¹·(1/2)·exp(sqrt(a)))+[a=0])"),
 	Case("HyperbolicParameter","∫dx [0≤x≤1]·exp(a·x)·cosh(x)·λ[x]","ℝ","[a≠1]·((a-1)⁻¹·(1/2)·exp(a-1)-(a-1)⁻¹·(1/2))+[a≠-1]·((a+1)⁻¹·(1/2)·exp(a+1)-(a+1)⁻¹·(1/2))+[a=1]·(1/2)+[a=-1]·(1/2)"),
-	Case("HyperbolicGaussian","∫dx [0≤x≤1]·exp(-x^2)·cosh(x)·λ[x]","ℝ","-1/4·sqrt(π)·exp(1/4)·erf(-1/2)+1/4·sqrt(π)·exp(1/4)·erf(3/2)"),
+	Case("HyperbolicGaussian","∫dx [0≤x≤1]·exp(-x^2)·cosh(x)·λ[x]","ℝ","1/4·sqrt(π)·exp(1/4)·erf(1/2)+1/4·sqrt(π)·exp(1/4)·erf(3/2)"),
 	Case("HyperbolicSquare","∫dx [0≤x≤1]·cosh(x^2)·λ[x]","ℝ","1/4·sqrt(π)·erf(1)+1/4·sqrt(π)·erfi(1)"),
 	Case("HyperbolicProduct","∫dx [0≤x≤1]·cosh(x)·sinh(2·x)·λ[x]","ℝ","1/12·exp(-3)+1/4·exp(-1)+1/4·e+1/12·exp(3)-2/3"),
 	Case("HyperbolicThree","∫dx [0≤x≤1]·cosh(x)·cosh(2·x)·cosh(3·x)·λ[x]","ℝ","-1/48·exp(-6)-1/32·exp(-4)-1/16·exp(-2)+1/16·exp(2)+1/32·exp(4)+1/48·exp(6)+1/4"),
 	Case("HyperbolicAbove","∫dx [0≤x]·exp(-2·x)·cosh(x)·λ[x]","ℝ","2/3"),
 	Case("HyperbolicAboveScaled","∫dx [0≤x]·a·exp(-2·x)·cosh(x)·λ[x]","ℝ","a·(2/3)"),
-	Case("HyperbolicAboveGaussian","∫dx [0≤x]·exp(-x^2)·cosh(x)·λ[x]","ℝ","1/4·sqrt(π)·exp(1/4)·erfc(-1/2)+1/4·sqrt(π)·exp(1/4)·erfc(1/2)"),
+	Case("HyperbolicAboveGaussian","∫dx [0≤x]·exp(-x^2)·cosh(x)·λ[x]","ℝ","1/2·sqrt(π)·exp(1/4)"),
 	Case("HyperbolicBelow","∫dx [x≤0]·exp(3·x)·sinh(x)·λ[x]","ℝ","-1/8"),
-	Case("HyperbolicBelowGaussian","∫dx [x≤0]·exp(-x^2)·sinh(x)·λ[x]","ℝ","-1/4·sqrt(π)·exp(1/4)·erfc(-1/2)+1/4·sqrt(π)·exp(1/4)·erfc(1/2)"),
+	Case("HyperbolicBelowGaussian","∫dx [x≤0]·exp(-x^2)·sinh(x)·λ[x]","ℝ","-1/2·sqrt(π)·exp(1/4)·erf(1/2)"),
 	Case("HyperbolicFour","∫dx [0≤x≤1]·cosh(x)·cosh(2·x)·cosh(3·x)·cosh(4·x)·λ[x]","ℝ"),
 	Case("HyperbolicPower","∫dx [0≤x≤1]·cosh(x)^2·λ[x]","ℝ"),
 	Case("HyperbolicInverse","∫dx [0≤x≤1]·cosh(x)⁻¹·λ[x]","ℝ"),
@@ -2674,7 +2674,7 @@ private Case[] cases(){
 	Case("CurveOffsetShift","∫dx [1≤x]*(x-1)*exp(a-(x-1)^2)*λ[x]","ℝ","1/2·exp(a)"),
 	Case("CurveOffsetLinear","∫dx [0≤x]*x*exp(a-x)*exp(-x^2+x)*λ[x]","ℝ","1/2·exp(a)"),
 	Case("CurveOffsetSum","∫dx [0≤x]*(x*exp(-x^2+a)+exp(b-x))*λ[x]","ℝ","1/2·exp(a)+exp(b)"),
-	Case("CurveOffsetBounds","∫dx [u≤x≤v]*(2*x+1)*exp(x^2+x+w)*λ[x]","ℝ","[u≤v]·((-exp(u·(u+1))+exp(v·(v+1)))·exp(w))"),
+	Case("CurveOffsetBounds","∫dx [u≤x≤v]*(2*x+1)*exp(x^2+x+w)*λ[x]","ℝ","[u≤v]·(-exp(u^2+u+w)+exp(v^2+v+w))"),
 	Case("CurveMean","∫dx [m≤x]*(x-m)*exp(-(x-m)^2)*λ[x]","ℝ","1/2"),
 	Case("CurveCurvature","∫dx [0≤x]*x*exp(-a*x^2)*λ[x]","ℝ","guard(0<a,a⁻¹·(1/2))"),
 	Case("DomainHalfLine","∫dx [0≤x]*exp(-x)/a*λ[x]","ℝ","guard(a≠0,a⁻¹)"),
@@ -2829,7 +2829,7 @@ private Case[] cases(){
 	Case("AxisRootScaleConstant","∫dx [0≤x≤1]*(c*sqrt(x)+d)*λ[x]","ℝ","c·(2/3)+d"),
 	Case("AxisRootConstant","∫dx [0≤x≤1]*(c+sqrt(x))*λ[x]","ℝ","c+2/3"),
 	Case("AxisRootPieces","∫dx ([0≤x]*[x≤1]*sqrt(x)+[1≤x]*[x≤2]*x)*λ[x]","ℝ","13/6"),
-	Case("AxisRootBound","∫dx [0≤x]*[x≤1]*[a≤x]*sqrt(x)*λ[x]","ℝ","[0<a]·([a≤1]·(guard(0≤a,-a·(2/3)·sqrt(a)+2/3)))+[a≤0]·(2/3)"),
+	Case("AxisRootBound","∫dx [0≤x]*[x≤1]*[a≤x]*sqrt(x)*λ[x]","ℝ","[0<a∧a≤1]·(-a·(2/3)·sqrt(a)+2/3)+[a≤0]·(2/3)"),
 	Case("AxisRootAbove","∫dx [1≤x]*sqrt(x)*λ[x]","ℝ","undefined(ℝ)"),
 	Case("AxisRootTwo","∫dx [0≤x≤1]*(sqrt(x)+sqrt(x+1))*λ[x]","ℝ","4/3·sqrt(2)"),
 	Case("AxisRootBoth","∫dx [0<x≤1]*(sqrt(x)+1/sqrt(x))*λ[x]","ℝ","8/3"),
@@ -3041,7 +3041,7 @@ private Case[] cases(){
 	Case("GatheredSummandsThree","∫dx [0<x≤1]·(a·x⁻¹-x⁻¹+c·x⁻¹)·λ[x]","ℝ","guard(a+c=1,(0:ℝ))"),
 	Case("GatheredSummandsNumbers","∫dx [0<x≤1]·(2·a·x⁻¹-3·x⁻¹)·λ[x]","ℝ","guard(a=3/2,(0:ℝ))"),
 	Case("GatheredSummandsBound","∫dx [b≤x≤1]·[0<x]·(a·x⁻¹-x⁻¹)·λ[x]","ℝ","[b≤1]·([0<b∧b≤1]·(-(a-1)·log(b))+[b≤0]·(guard(a=1,(0:ℝ))))"),
-	Case("GatheredSummandsBounds","∫dx [x≤1]·[a-x≤2]·[-a+x≤-1]·[0<x]·(a·x⁻¹-1-x⁻¹)·λ[x]","ℝ","[a≤3]·([a<2]·([2<a]·((guard(2<a∨a<1,(a-1)·(-log(abs(a-2))+log(abs(a-1)))))-1)+[a≤2]·([1<a]·(-a+(guard(a=1,(0:ℝ)))+1)))+[2≤a]·([2<a∧a≤3]·(-(a-1)·log(a-2)+a-3)+[a≤2]·((guard(a=1,(0:ℝ)))-1)))"),
+	Case("GatheredSummandsBounds","∫dx [x≤1]·[a-x≤2]·[-a+x≤-1]·[0<x]·(a·x⁻¹-1-x⁻¹)·λ[x]","ℝ","[a≤3]·([a<2]·([2<a]·((a-1)·(-log(a-2)+log(a-1))-1)+[a≤2]·([1<a]·(-a+(guard(a=1,(0:ℝ)))+1)))+[2≤a]·([2<a∧a≤3]·(-(a-1)·log(a-2)+a-3)+[a≤2]·((guard(a=1,(0:ℝ)))-1)))"),
 	Case("GatheredSummandsFactor","∫dx [0<x≤1]·c·(a/x-1/x)·λ[x]","ℝ","guard(c=0∨a=1,(0:ℝ))"),
 	Case("GatheredSummandsInverse","∫dx [0<x≤1]·(a/(c·x)-1/(c·x))·λ[x]","ℝ","guard(a·c⁻¹=c⁻¹∧(c≠0∧a=1),(0:ℝ))"),
 	Case("GatheredSummandsSquare","∫dx [0<x≤1]·(a/x^2-b/x^2)·λ[x]","ℝ","guard(a=b,(0:ℝ))"),
@@ -3138,7 +3138,7 @@ private Case[] cases(){
 	Case("ExpBoundSquare","∫dx [0≤x]*[x≤1]*[e^(x^2)≤a]*λ[x]","ℝ","[1≤a]·([log(a)<1]·sqrt(log(a))+[1≤log(a)])"),
 	Case("ExpBoundInverse","∫dx [0<x]*[x≤1]*[e^(1/x)≤a]*λ[x]","ℝ","[0<a∧(1<a∧1≤log(a))]·(1-log(a)⁻¹)"),
 	Case("ExpBoundOffset","∫dx [0≤x]*[x≤1]*[e^x+b≤a]*λ[x]","ℝ","[0<-b+a]·([log(-b+a)<1∧1≤-b+a]·log(-b+a)+[1≤log(-b+a)])"),
-	Case("ExpBoundScaled","∫dx [0≤x]*[x≤1]*[a<2*e^x+b]*λ[x]","ℝ","[0<a·(1/2)-b·(1/2)]·([1≤a·(1/2)-b·(1/2)∧log(a·(1/2)-b·(1/2))<1]·(-log(a·(1/2)-b·(1/2))+1)+[a·(1/2)-b·(1/2)<1])+[a·(1/2)-b·(1/2)≤0]"),
+	Case("ExpBoundScaled","∫dx [0≤x]*[x≤1]*[a<2*e^x+b]*λ[x]","ℝ","[0<a-b]·([1≤a·(1/2)-b·(1/2)∧log(a·(1/2)-b·(1/2))<1]·(-log(a·(1/2)-b·(1/2))+1)+[a·(1/2)-b·(1/2)<1])+[a-b≤0]"),
 	Case("ExpBoundBoth","∫dx [0≤x]*[e^x≤a]*[b≤e^x]*e^(-x)*λ[x]","ℝ","[1≤a∧0<b]·([1<b∧b≤a]·(b⁻¹-a⁻¹)+[b≤1]·(1-a⁻¹))+[1≤a∧b≤0]·(1-a⁻¹)"),
 	Case("ExpBoundPower","∫dx [0≤x]*[x≤1]*[2^x≤a]*λ[x]","ℝ","[0<a]·([a<2∧1≤a]·(log(2)⁻¹·log(a))+[2≤a])"),
 	Case("ExpBoundPowerBelow","∫dx [0≤x]*[x≤1]*[a<2^x]*λ[x]","ℝ","[0<a]·([1≤a∧a<2]·(1-log(2)⁻¹·log(a))+[a<1])+[a≤0]"),
@@ -3158,8 +3158,8 @@ private Case[] cases(){
 	Case("LogBoundBoth","∫dx [0<x]*[x≤1]*[a≤-log(x)]*[-log(x)≤b]*λ[x]","ℝ","[0<a∧a≤b]·(exp(-a)-exp(-b))+[a≤0∧0≤b]·(-exp(-b)+1)"),
 	Case("LogBoundScaled","∫dx [0<x]*[x≤1]*[2*log(x)≤a]*λ[x]","ℝ","[a<0]·exp(a·(1/2))+[0≤a]"),
 	Case("LogBoundProduct","∫dx [0<x]*[x≤1]*[log(2*x)≤a]*λ[x]","ℝ","[exp(a)<2]·(1/2·exp(a))+[2≤exp(a)]"),
-	Case("LogBoundOffset","∫dx [0<x]*[x≤1]*[a<b-3*log(x)]*λ[x]","ℝ","[-a·(1/3)+b·(1/3)≤0]·exp(-a·(1/3)+b·(1/3))+[0<-a·(1/3)+b·(1/3)]"),
-	Case("LogBoundSum","∫dy ∫dx [0<x]*[x≤1]*[0≤y]*[y≤1]*[log(x)+y≤a]*λ[x]*λ[y]","ℝ","[a<1∧0≤a]·a+[0≤a∧a<1]·((-exp(-1)+exp(-a))·exp(a))+[a<0]·((-exp(-1)+1)·exp(a))+[1≤a]"),
+	Case("LogBoundOffset","∫dx [0<x]*[x≤1]*[a<b-3*log(x)]*λ[x]","ℝ","[-a+b≤0]·exp(-a·(1/3)+b·(1/3))+[a-b<0]"),
+	Case("LogBoundSum","∫dy ∫dx [0<x]*[x≤1]*[0≤y]*[y≤1]*[log(x)+y≤a]*λ[x]*λ[y]","ℝ","[a<1∧0≤a]·a+[0≤a∧a<1]·(-exp(a-1)+1)+[a<0]·((-exp(-1)+1)·exp(a))+[1≤a]"),
 	Case("LogBoundSquare","∫dx [-1≤x]*[x≤1]*[x≠0]*[log(x^2)≤a]*λ[x]","ℝ","[a<0∧-1≤exp(a·(1/2))]·(2·exp(a·(1/2)))+[0≤a]·2"),
 	Case("LogBoundDomain","∫dx [x≤1]*[log(x)≤a]*λ[x]","ℝ","undefined(ℝ)"),
 	Case("LogBoundFactor","∫dx [0<x]*[x≤1]*[-log(x)/k≤t]*λ[x]","ℝ"),
@@ -3286,7 +3286,7 @@ private Case[] cases(){
 	Case("OriginLogarithm","∫dx [0≤x]*[x≤a]*log(a)*λ[x]","ℝ","guard(a≠0,[0≤a]·(a·log(a)))"),
 	Case("OriginBelow","∫dx [a≤x]*[x≤0]*(1/a)*λ[x]","ℝ","guard(a≠0,[a≤0]·-1)"),
 	Case("OriginMoment","∫dx [0≤x]*[x≤a]*x*(1/a)*λ[x]","ℝ","guard(a≠0,[0≤a]·(a·(1/2)))"),
-	Case("OriginCompeting","∫dx [0≤x]*[x≤a]*[x≤1]*(1/a)*λ[x]","ℝ","guard(a≠0,[0≤a]·([1<a]·(guard(a≠0,a⁻¹))+[a≤1]·([0≤a]·(a·a⁻¹))))"),
+	Case("OriginCompeting","∫dx [0≤x]*[x≤a]*[x≤1]*(1/a)*λ[x]","ℝ","guard(a≠0,[0≤a]·([1<a]·a⁻¹+[a≤1]))"),
 	Case("OriginOther","∫dx [1≤x]*[x≤a]*(1/(a-1))*λ[x]","ℝ","[1≤a]·(guard(a≠1,(1:ℝ)))"),
 	Case("TermDomainLogarithm","∫dx [0≤x]*[x≤log(a)]*λ[x]","ℝ","guard(0<a,[1≤a]·log(a))"),
 	Case("TermDomainRoot","∫dx [0≤x]*[x≤sqrt(a)]*x*λ[x]","ℝ","guard(0≤a,a·(1/2))"),
@@ -3371,7 +3371,7 @@ private Case[] cases(){
 	Case("OwnDomainExcludedRoot","∫dx [x≤2]*[a≤x]*[x≠1]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
 	Case("OwnDomainExcludedFirst","∫dx [x≠1]*[a≤x]*[x≤2]*sqrt(x-1)*λ[x]","ℝ","[a≤2]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3))"),
 	Case("OwnDomainExcludedTwo","∫dx [x≠b]*[x≠a]*[x≤2]*[a≤x]*[x≠1]*[b≤x]*sqrt(x-1)*λ[x]","ℝ","[a<2]·([a<b]·([b<2]·(guard(1≤b,-(b·(2/3)-2/3)·sqrt(b-1)+2/3)))+[b≤a]·(guard(1≤a,-(a·(2/3)-2/3)·sqrt(a-1)+2/3)))"),
-	Case("OwnDomainExcludedBounds","∫dx [-1+-a^2+x≠0]·[-2+x≤0]·[-b+x≠0]·[-x+1+a^2≤0]·[-x+1≠0]·[-x+b≤0]·sqrt(-1+x)·λ[x]","ℝ","[-1<a∧a<1]·([b≤a^2+1∧(-1<a∧a<1)]·(-2/3·a^2·abs(a)+2/3)+[a^2+1<b]·([b<2]·(guard(1≤b,-(b·(2/3)-2/3)·sqrt(b-1)+2/3))))"),
+	Case("OwnDomainExcludedBounds","∫dx [-1+-a^2+x≠0]·[-2+x≤0]·[-b+x≠0]·[-x+1+a^2≤0]·[-x+1≠0]·[-x+b≤0]·sqrt(-1+x)·λ[x]","ℝ","[-1<a∧a<1]·([a^2+1<b∧b<2]·(-(b·(2/3)-2/3)·sqrt(b-1)+2/3)+[b≤a^2+1]·(-2/3·a^2·abs(a)+2/3))"),
 	Case("OwnDomainExcludedInverse","∫dx [x≤2]*[a≤x]*[x≠1]*(1/sqrt(x-1))*λ[x]","ℝ"),
 	Case("OwnDomainPole","∫dx [1≤x]*[x≤2]*log(a-x^2)*λ[x]","ℝ"),
 	Case("OwnDomainRate","∫dx [x≤1]*[a≤x]*e^(-x)*(1/x)*λ[x]","ℝ"),
@@ -3543,7 +3543,7 @@ private Case[] cases(){
 	Case("SlopedAxisAbsolute","∫dx [0≤x≤1]·abs(a·x+1)·λ[x]","ℝ","[0<a]·(((a+1)·(a·(1/2)+1/2)-1/2)·a⁻¹)+[a<0]·(-([-1<a]·(-(a+1)·(a·(1/2)+1/2)+1/2)+[a<-1]·(-(a+1)·(-a·(1/2)-1/2))+[a≤-1]·(1/2))·a⁻¹)+[a=0]"),
 	Case("SlopedAxisBoundSlope","∫dx [0≤x≤a]·1/(a·x+1)·λ[x]","ℝ","[0<a]·(a⁻¹·log(a^2+1))"),
 	Case("SlopedAxisCompeting","∫dx [0≤x≤1]·[b≤x]·sqrt(a·x+1)·λ[x]","ℝ","[0<b]·([a=0∧b≤1]·(-b+1)+[0<a]·mulR(a⁻¹,[a≤0∧1≤b∨0≤a∧b≤1]·(guard(-1≤b·a∧-1≤a,(a·(2/3)+2/3)·sqrt(a+1)-(b·a·(2/3)+2/3)·sqrt(b·a+1))))+[a<0]·mulR((-a)⁻¹,[a≤0∧b≤1∨0≤a∧1≤b]·(guard(-1≤a∧-1≤b·a,-(a·(2/3)+2/3)·sqrt(a+1)+(b·a·(2/3)+2/3)·sqrt(b·a+1)))))+[b≤0]·([0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0])"),
-	Case("SlopedAxisNested","∫dy [0≤y≤1]·y·(∫dx [0≤x≤1]·sqrt(a·x+1)·λ[x])·λ[y]","ℝ","([0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR((guard(a≠0,-a⁻¹)),[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0])·(1/2)"),
+	Case("SlopedAxisNested","∫dy [0≤y≤1]·y·(∫dx [0≤x≤1]·sqrt(a·x+1)·λ[x])·λ[y]","ℝ","([0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·mulR(-a⁻¹,[a≤0]·(guard(-1≤a,-(a·(2/3)+2/3)·sqrt(a+1)+2/3)))+[a=0])·(1/2)"),
 	Case("SlopedAxisOuter","∫dy [1≤y≤2]·(∫dx [0≤x≤1]·1/(y·x+1)·λ[x])·λ[y]","ℝ","∫dy ([1≤y∧y≤2]·(y⁻¹·log(y+1)))·λ[y]"),
 	Case("SlopedAxisThird","∫dx [0≤x≤1]·(a·x+1)^(1/3)·λ[x]","ℝ"),
 	Case("SlopedAxisQuotient","∫dx [0≤x≤1]·sqrt(a·x+1)/(a·x+1)·λ[x]","ℝ"),
@@ -3551,17 +3551,17 @@ private Case[] cases(){
 	Case("SlopedAxisTwoLines","∫dx [0≤x≤1]·log(a·x+1)/(b·x+1)·λ[x]","ℝ"),
 	Case("SlopedAxisPartial","∫dx [0≤x≤1]·1/(x/a+1)·λ[x]","ℝ"),
 	Case("SlopedAxisExponential","∫dx [0≤x≤1]·exp(sqrt(a·x+1))·λ[x]","ℝ"),
-	Case("SlopedAxisBelow","∫dy [0≤y≤1]·(∫dx [0≤x]·[x≤y]·1/(a·x+1)·λ[x])·λ[y]","ℝ","∫dy ([0≤y∧y≤1]·([a=0∧0≤y]·y+[0<a∧0≤y]·(a⁻¹·log(a·y+1))+[a<0]·mulR((guard(a≠0,-a⁻¹)),[a·y≤0]·(guard(-1<a·y,-log(abs(a·y+1)))))))·λ[y]"),
+	Case("SlopedAxisBelow","∫dy [0≤y≤1]·(∫dx [0≤x]·[x≤y]·1/(a·x+1)·λ[x])·λ[y]","ℝ","∫dy ([0≤y∧y≤1]·([a=0∧0≤y]·y+[0<a∧0≤y]·(a⁻¹·log(a·y+1))+[a<0]·mulR(-a⁻¹,[a·y≤0]·(guard(-1<a·y,-log(abs(a·y+1)))))))·λ[y]"),
 	Case("SlopedAxisDegree","∫dx [0≤x≤1]·x^9·sqrt(a·x+1)·λ[x]","ℝ"),
 	Case("ReorderedGuard","∫dx [0≤x≤1]·x·sqrt(a·x+b)·λ[x]","ℝ","[a=0]·(1/2·sqrt(b))+[0<a]·(([0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),(-2/5·b^2·sqrt(b)+2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),-b·(-b·(2/3)·sqrt(b)+(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),(2/5·b^2·sqrt(b)-2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),-b·(b·(2/3)·sqrt(b)-(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)"),
-	Case("ReorderedGuardInverse","∫dx [0≤x≤1]·x/(a·x+b)·λ[x]","ℝ","[a=0]·(b⁻¹·(1/2))+[0<a]·mulR(a⁻¹,[0≤a]·(guard(a≠0,(guard(0<b∧(a≠0∧a+b≠0)∨a+b<0∧(a≠0∧b≠0),-b·(-log(abs(b))+log(abs(a+b)))·a⁻¹))+a·a⁻¹)))+[a<0]·mulR((-a)⁻¹,[a≤0]·(guard(a≠0,(guard(0<a+b∧(a≠0∧b≠0)∨b<0∧(a≠0∧a+b≠0),-b·(log(abs(b))-log(abs(a+b)))·a⁻¹))-a·a⁻¹)))"),
+	Case("ReorderedGuardInverse","∫dx [0≤x≤1]·x/(a·x+b)·λ[x]","ℝ","[a=0]·(b⁻¹·(1/2))+[0<a]·mulR(a⁻¹,[0≤a]·((guard(0<b∧(a≠0∧a+b≠0)∨a+b<0∧(a≠0∧b≠0),-b·(-log(abs(b))+log(abs(a+b)))·a⁻¹))+a·a⁻¹))+[a<0]·mulR((-a)⁻¹,[a≤0]·((guard(0<a+b∧(a≠0∧b≠0)∨b<0∧(a≠0∧a+b≠0),-b·(log(abs(b))-log(abs(a+b)))·a⁻¹))-a·a⁻¹))"),
 	Case("ReorderedGuardLogarithm","∫dx [0≤x≤1]·x·log(a·x+b)·λ[x]","ℝ","[a=0]·(1/2·log(b))+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧0<a+b),(-1/2·b^2·log(b)+(a+b)·(a·(1/2)+b·(1/2))·log(a+b)+1/4·b^2+(a+b)·(-a·(1/4)-b·(1/4)))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧0<a+b),-b·(-b·log(b)+(a+b)·log(a+b)-a)·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧0<b),(1/2·b^2·log(b)-(a+b)·(a·(1/2)+b·(1/2))·log(a+b)-1/4·b^2-(a+b)·(-a·(1/4)-b·(1/4)))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧0<b),-b·(b·log(b)-(a+b)·log(a+b)+a)·a⁻¹)))·(-a)⁻¹)"),
 	Case("ReorderedGuardSquare","∫dx [0≤x≤1]·x^2/(a·x+b)·λ[x]","ℝ","[a=0]·(b⁻¹·(1/3))+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧a+b≠0)∨a≠0∧(a+b<0∧b≠0),(-log(abs(b))+log(abs(a+b)))·(a^2)⁻¹·b^2))+[0≤a]·((-1/2·b^2+(a+b)·(a·(1/2)+b·(1/2)))·(a^2)⁻¹)+[0≤a]·(-2·a·b·(a^2)⁻¹))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧b≠0)∨a≠0∧(b<0∧a+b≠0),(log(abs(b))-log(abs(a+b)))·(a^2)⁻¹·b^2))+[a≤0]·((1/2·b^2-(a+b)·(a·(1/2)+b·(1/2)))·(a^2)⁻¹)+[a≤0]·(2·a·b·(a^2)⁻¹))·(-a)⁻¹)"),
 	Case("ReorderedGuardPower","∫dx [0≤x≤1]·x·(a·x+b)^(3/2)·λ[x]","ℝ","[a=0]·(1/2·b^(3/2))+[0<a]·(([0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),(-2/7·b^3·sqrt(b)+2/7·(a+b)^3·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),-b·(-2/5·b^2·sqrt(b)+2/5·(a+b)^2·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),(2/7·b^3·sqrt(b)-2/7·(a+b)^3·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),-b·(2/5·b^2·sqrt(b)-2/5·(a+b)^2·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)"),
 	Case("ReorderedGuardInverseSquare","∫dx [0≤x≤1]·x/(a·x+b)^2·λ[x]","ℝ","[a=0]·((b^2)⁻¹·(1/2))+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧a+b≠0)∨a≠0∧(a+b<0∧b≠0),(-log(abs(b))+log(abs(a+b)))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧a+b≠0)∨a≠0∧(a+b<0∧b≠0),-b·(-(a+b)⁻¹+b⁻¹)·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧b≠0)∨a≠0∧(b<0∧a+b≠0),(log(abs(b))-log(abs(a+b)))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧b≠0)∨a≠0∧(b<0∧a+b≠0),-b·((a+b)⁻¹-b⁻¹)·a⁻¹)))·(-a)⁻¹)"),
 	Case("ReorderedGuardInverseRoot","∫dx [0≤x≤1]·x/sqrt(a·x+b)·λ[x]","ℝ","[a=0]·(sqrt(b)⁻¹·(1/2))+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧0≤a+b),(-b·(2/3)·sqrt(b)+(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧0≤a+b),-b·(-2·sqrt(b)+2·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧0≤b),(b·(2/3)·sqrt(b)-(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧0≤b),-b·(2·sqrt(b)-2·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)"),
 	Case("ReorderedGuardLogSquare","∫dx [0≤x≤1]·x·log(a·x+b)^2·λ[x]","ℝ","[a=0]·(1/2·log(b)^2)+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧0<a+b),(-b·((b·(1/2)·log(b)-b·(1/2))·log(b)+b·(1/4))+(a+b)·(((a·(1/2)+b·(1/2))·log(a+b)-a·(1/2)-b·(1/2))·log(a+b)+a·(1/4)+b·(1/4)))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧0<a+b),-b·(-b·((log(b)-2)·log(b)+2)+((log(a+b)-2)·log(a+b)+2)·(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧0<b),(b·((b·(1/2)·log(b)-b·(1/2))·log(b)+b·(1/4))-(a+b)·(((a·(1/2)+b·(1/2))·log(a+b)-a·(1/2)-b·(1/2))·log(a+b)+a·(1/4)+b·(1/4)))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧0<b),-b·(b·((log(b)-2)·log(b)+2)-((log(a+b)-2)·log(a+b)+2)·(a+b))·a⁻¹)))·(-a)⁻¹)"),
-	Case("ReorderedGuardBounds","∫dx [c≤x≤d]·x/(a·x+b)·λ[x]","ℝ","[a=0]·([c≤d]·((-1/2·c^2+1/2·d^2)·b⁻¹))+[0<a]·mulR(a⁻¹,[a≤0∧0≤c-d∨0≤a∧c-d≤0]·(guard(a≠0,(guard(0<c·a+b∧(a≠0∧d·a+b≠0)∨d·a+b<0∧(a≠0∧c·a+b≠0),-b·(-log(abs(c·a+b))+log(abs(d·a+b)))·a⁻¹))+(-c·a+d·a)·a⁻¹)))+[a<0]·mulR((-a)⁻¹,[a≤0∧0≤-c+d∨0≤a∧-c+d≤0]·(guard(a≠0,(guard(0<d·a+b∧(a≠0∧c·a+b≠0)∨c·a+b<0∧(a≠0∧d·a+b≠0),-b·(log(abs(c·a+b))-log(abs(d·a+b)))·a⁻¹))+(c·a-d·a)·a⁻¹)))"),
+	Case("ReorderedGuardBounds","∫dx [c≤x≤d]·x/(a·x+b)·λ[x]","ℝ","[a=0]·([c≤d]·((-1/2·c^2+1/2·d^2)·b⁻¹))+[0<a]·mulR(a⁻¹,[a≤0∧0≤c-d∨0≤a∧c-d≤0]·((guard(0<c·a+b∧(a≠0∧d·a+b≠0)∨d·a+b<0∧(a≠0∧c·a+b≠0),-b·(-log(abs(c·a+b))+log(abs(d·a+b)))·a⁻¹))+(-c·a+d·a)·a⁻¹))+[a<0]·mulR((-a)⁻¹,[a≤0∧0≤-c+d∨0≤a∧-c+d≤0]·((guard(0<d·a+b∧(a≠0∧c·a+b≠0)∨c·a+b<0∧(a≠0∧d·a+b≠0),-b·(log(abs(c·a+b))-log(abs(d·a+b)))·a⁻¹))+(c·a-d·a)·a⁻¹))"),
 	Case("ReorderedGuardSum","∫dx [0≤x≤1]·(x·sqrt(a·x+b)+1)·λ[x]","ℝ","[a=0]·(1/2·sqrt(b))+[0<a]·(([0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),(-2/5·b^2·sqrt(b)+2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),-b·(-b·(2/3)·sqrt(b)+(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),(2/5·b^2·sqrt(b)-2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),-b·(b·(2/3)·sqrt(b)-(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)+1"),
 	Case("ReorderedGuardStronger","∫dx (guard(a≠0∧0<x,log(x)·a⁻¹·[0<x≤1]))·λ[x]","ℝ"),
 	Case("GivenGuard","∫dx (guard(0<v,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ","guard(0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
@@ -3726,8 +3726,8 @@ private Case[] cases(){
 	Case("SolvedNegativeLeft","∫dx [1-x≤a]*[x≤1]*λ[x]","ℝ","[0≤a]·a"),
 	Case("SolvedRight","∫dx [a≤2*x+1]*[x≤1]*x*λ[x]","ℝ","[a≤3]·(-(a·(1/4)-1/4)·(a·(1/2)-1/2)+1/2)"),
 	Case("SolvedRightNegative","∫dx [0≤x]*[a≤3-2*x]*x*λ[x]","ℝ","[a≤3]·((-a·(1/2)+3/2)·(-a·(1/4)+3/4))"),
-	Case("SolvedTerms","∫dx [0≤x]*[3*x-a≤b+1]*x*λ[x]","ℝ","[-1/3≤a·(1/3)+b·(1/3)]·((a·(1/6)+b·(1/6)+1/6)·(a·(1/3)+b·(1/3)+1/3))"),
-	Case("SolvedHalf","∫dx [x/2+b≤a]*[0≤x]*exp(x)*λ[x]","ℝ","[0≤-2·b+2·a]·(exp(-2·b+2·a)-1)"),
+	Case("SolvedTerms","∫dx [0≤x]*[3*x-a≤b+1]*x*λ[x]","ℝ","[-a-b≤1]·((a·(1/6)+b·(1/6)+1/6)·(a·(1/3)+b·(1/3)+1/3))"),
+	Case("SolvedHalf","∫dx [x/2+b≤a]*[0≤x]*exp(x)*λ[x]","ℝ","[b-a≤0]·(exp(-2·b+2·a)-1)"),
 	Case("SolvedDomain","∫dx [0≤x]*[2*x≤a]*(1/c)*λ[x]","ℝ","[0≤a]·(guard(c≠0,a·c⁻¹·(1/2)))"),
 	Case("SolvedCompeting","∫dx [0≤x]*[x≤1]*[2*x≤a]*λ[x]","ℝ","[a<2∧0≤a]·(a·(1/2))+[2≤a]"),
 	Case("SolvedConvolution","∫dy [0≤y]*[y≤1]*[0≤x-y]*[x-y≤1]*λ[y]","ℝ","[x<1∧0≤x]·x+[1≤x]·([1<x∧x≤2]·(-x+2)+[x≤1])"),
@@ -3738,8 +3738,8 @@ private Case[] cases(){
 	Case("SolvedBothSides","∫dx [0≤x]*[x≤1]*[x+a≤2*x+b]*λ[x]","ℝ","[0<a-b∧a-b≤1]·(-a+b+1)+[a-b≤0]"),
 	Case("SolvedBothUpper","∫dx [0≤x]*[x≤1]*[3*x+a≤2*x+b]*λ[x]","ℝ","[-a+b<1∧0≤-a+b]·(-a+b)+[1≤-a+b]"),
 	Case("SolvedBothAxis","∫dx [0≤x]*[x≤1]*[x≤2*x+b]*λ[x]","ℝ","[b<0∧-1≤b]·(b+1)+[0≤b]"),
-	Case("SolvedBothStrict","∫dx [0≤x]*[x≤1]*[2*x+a<x/2+b]*λ[x]","ℝ","[-a·(2/3)+b·(2/3)≤1∧0<-a·(2/3)+b·(2/3)]·(-a·(2/3)+b·(2/3))+[1<-a·(2/3)+b·(2/3)]"),
-	Case("SolvedBothNegative","∫dx [0≤x]*[x≤1]*[a-x≤b-3*x]*λ[x]","ℝ","[-a·(1/2)+b·(1/2)<1∧0≤-a·(1/2)+b·(1/2)]·(-a·(1/2)+b·(1/2))+[1≤-a·(1/2)+b·(1/2)]"),
+	Case("SolvedBothStrict","∫dx [0≤x]*[x≤1]*[2*x+a<x/2+b]*λ[x]","ℝ","[-a·(2/3)+b·(2/3)≤1∧a-b<0]·(-a·(2/3)+b·(2/3))+[1<-a·(2/3)+b·(2/3)]"),
+	Case("SolvedBothNegative","∫dx [0≤x]*[x≤1]*[a-x≤b-3*x]*λ[x]","ℝ","[-a·(1/2)+b·(1/2)<1∧a-b≤0]·(-a·(1/2)+b·(1/2))+[1≤-a·(1/2)+b·(1/2)]"),
 	Case("SolvedBothValue","∫dx [0≤x]*[x+a≤2*x]*e^(-x)*λ[x]","ℝ","[0<a]·exp(-a)+[a≤0]"),
 	Case("SolvedBothMoment","∫dx [0≤x]*[x≤1]*[x+a≤2*x+b]*x*λ[x]","ℝ","[0<a-b∧a-b≤1]·(-(a-b)·(a·(1/2)-b·(1/2))+1/2)+[a-b≤0]·(1/2)"),
 	Case("SolvedBothTwo","∫dx [x+a≤2*x]*[3*x≤x+b]*λ[x]","ℝ","[a≤b·(1/2)]·(-a+b·(1/2))"),
@@ -4170,7 +4170,7 @@ private Case[] cases(){
 	Case("WeightedMomentZeroUnbounded","((λ(c:ℝ).λ(q:ℝ).∑(n:ℕ). (c*(n:ℝ))*powRN(q,n))(0))(2)","ℝ","0"),
 	Case("WeightedMomentZeroMissing","((λ(c:ℝ).λ(q:ℝ).∑(n:ℕ). (c*(n:ℝ))*powRN(q,n))(0))(undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("WeightedMomentUnknownProbe","λ(c:ℝ).λ(q:ℝ).λ(h:ℕ→ℝ).∑(n:ℕ). c*h(n)*powRN(q,n)","ℝ→ℝ→(ℕ→ℝ)→ℝ","λ(c:ℝ). λ(q:ℝ). λ(h:ℕ→ℝ). ∑(n:ℕ). c·h(n)·q^n"),
-	Case("WeightedMomentMixedPowers","λ(c:ℝ).λ(q:ℝ).∑(n:ℕ). c*powRN(q,n)*powRN(c,n)","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:ℝ). ∑(n:ℕ). c·c^n·q^n"),
+	Case("WeightedMomentMixedPowers","λ(c:ℝ).λ(q:ℝ).∑(n:ℕ). c*powRN(q,n)*powRN(c,n)","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:ℝ). [c≠0]·(c·(guard(-1<c·q∧c·q<1,(-c·q+1)⁻¹)))"),
 	Case("GeometricFirstReal","λ(q:ℝ).∑(n:ℕ). (n:ℝ)*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). q·((-q+1)^2)⁻¹"),
 	Case("GeometricFirstReverse","λ(q:ℝ).∑(n:ℕ). powRN(q,n)*(n:ℝ)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). q·((-q+1)^2)⁻¹"),
 	Case("GeometricFirstPartial","λ(h:ℕ→ℝ).∑(n:ℕ). (n:ℝ)*powRN(h(0),n)","(ℕ→ℝ)→ℝ","λ(h:{h:ℕ→ℝ | abs(h(0))<1}). h(0)·((-h(0)+1)⁻¹)^2"),
@@ -4551,7 +4551,7 @@ private Case[] cases(){
 	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+n·(1/4·n+1/4):ℝ)"),
 	// The second moment of the number of cycles of a random permutation,
 	// whose rows read its mean, an open sum, as their forcing.
-	Case("RandomSecondArgumentCycles","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(2·(∑(x1:ℕ). [x1<x+1 sub 1]·(((x1+1)⁻¹:ℝ)))·(x+1)⁻¹+(x+1)⁻¹)"),
+	Case("RandomSecondArgumentCycles","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(2·(∑(x1:ℕ). [x1<x+1-1]·(((x1+1)⁻¹:ℝ)))·(x+1)⁻¹+(x+1)⁻¹)"),
 	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n·(n·(1/16·n+5/24)+3/16)+1/24):ℝ)"),
 	Case("RandomSecondVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
 	// A symbolic probability: the rows of the second moment are polynomials
@@ -4721,8 +4721,8 @@ private Case[] cases(){
 	// before the call, whose variance is 35/12·n, the walk that steps by one
 	// or two with a coin, the sum of n coins, whose variance is n/4, and
 	// random halving.
-	Case("RandomDiceSumSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<6 then scaleD(1/6,δ(s+k+1)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (49/4·n^2+35/12·n:ℝ)"),
-	Case("RandomDiceFirstSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<6 then scaleD(1/6,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1),λ(s:ℕ).δ(s+k+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (49/4·n^2+35/12·n:ℝ)"),
+	Case("RandomDiceSumSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<6 then scaleD(1/6,δ(s+k+1)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(49/4·n+35/12):ℝ)"),
+	Case("RandomDiceFirstSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<6 then scaleD(1/6,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1),λ(s:ℕ).δ(s+k+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(49/4·n+35/12):ℝ)"),
 	Case("RandomCoinStepSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(n sub 1 sub k),λ(v:ℕ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (4/9·n^2+10/27·n+(-1/2)^n·(-4/27·n-2/27)+2/27:ℝ)"),
 	Case("RandomCoinSumVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(s+k)) else zeroD(ℕ))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k<2 then scaleD(1/2,δ(s+k)) else zeroD(ℕ))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
 	Case("RandomHalvingSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x·x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(8) else bindD(f(n sub 1),λ(s:ℕ).sumD(λ(k:ℕ). if k≤s then scaleD(1/((s:ℝ)+1),δ(k)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (8·(1/2)^n+56·(1/3)^n:ℝ)"),
@@ -5557,7 +5557,7 @@ private Case[] cases(){
 	Case("DecreasingPairSameSamples","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℝ)+[i=4]·1","ℝ","2"),
 	Case("DecreasingPairMisleadingPrefix","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹*(if i=2 then 7 else 1):ℝ)","ℝ","3/2"),
 	Case("DecreasingPairLatePole","(λ(a:ℝ).∑(i:ℕ).(a+(i:ℝ))⁻¹*(a+1+(i:ℝ))⁻¹)(-2)","ℝ","undefined(ℝ)"),
-	Case("StatePositiveStartAtom","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). (guard(defined(k),(k+i+1:ℝ)))·(guard(defined(k),[(k+i)=3]))·(guard(defined(k),(k+1:ℝ)))⁻¹"),
+	Case("StatePositiveStartAtom","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). ([(k+i)=3]·(4·(k+1)⁻¹):ℝ)"),
 	Case("StatePositiveStartQuery","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:ℝ). ([x=k+floorN(x-k)]·((k+1)⁻¹·(k+floorN(x-k)+1)):ℝ)"),
 	Case("StatePositiveExitAtom","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:ℝ). ([x=k+floorN(x-k)]·((k+floorN(x-k)+1)⁻¹·(k+floorN(x-k)+2)⁻¹·(k+1)):ℝ)"),
 	Case("StatePositiveExitMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
@@ -5940,7 +5940,7 @@ private Case[] cases(){
 	Case("GraphOutputFilterKernel","(maskedGraphD(λ(x:ℝ).0<sin(x)∧x<1,λ(x:ℝ).sin(x)))(-1/2)","Distribution(ℝ)","Λ(x:ℝ). (maskedGraphD(λ(x:ℝ). 0<sin(x)∧x<1,λ(x:ℝ). sin(x))((-1/2:ℝ)))[x]"),
 	Case("GraphOutputFilterSurface","λ(p:ℝ→𝔹).λ(y:ℝ).(∫dx λ[x]·δ(sin(x))[y]·[0<sin(x)∧p(x)])//λ[y]","(ℝ→𝔹)→ℝ→ℝ","λ(p:ℝ→𝔹). λ(y:ℝ). [0<y]·((∫dx λ[x]·δ(sin(x))[y]·[p(x)])//λ[y])"),
 	Case("ParameterMaskMassParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((a∈domain(f))))}). (0:ℝ)"),
-	Case("ParameterMaskMassSwapped","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[a=x]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((a∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassSwapped","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[a=x]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (a∈domain(f))}). (0:ℝ)"),
 	Case("ParameterMaskMassTranslate","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a+1]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((a+1∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterMaskMassNegative","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((-a∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterMaskMassAlgebraic","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=sqrt(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (sqrt(2)∈domain(f))}). (0:ℝ)"),
@@ -5949,7 +5949,7 @@ private Case[] cases(){
 	Case("ParameterMaskMassMissingParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=1/a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (holds(a≠0))∧(holds((a⁻¹∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterMaskMassSelected","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∧p(x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([p(a)]·f(a)))}). (0:ℝ)"),
 	Case("ParameterMaskMassReverse","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[p(x)∧x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧x=a]·f(x))·λ[x]"),
-	Case("ParameterMaskMassNonlinear","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(0≤a∧(holds((sqrt(a)∈domain(f)))))}). (0:ℝ)"),
+	Case("ParameterMaskMassNonlinear","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(holds((sqrt(a)∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterMaskMassIrrationalNegative","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-sqrt(3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (-sqrt(3)∈domain(f))}). (0:ℝ)"),
 	Case("ParameterMaskMassHole","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x=a]·(1/x),lebesgueD()))","ℝ→ℝ","λ(a:{a:ℝ | a≠0}). (0:ℝ)"),
 	Case("ParameterMaskMassGraph","λ(a:ℝ).λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).x=a∧p(x),λ(x:ℝ).λ(y:ℝ).x+y))","ℝ→(ℝ→𝔹)→ℝ","λ(a:ℝ). λ(p:{p:ℝ→𝔹 | (defined(a))∧(defined([p(a)]))}). (0:ℝ)"),
@@ -6024,11 +6024,11 @@ private Case[] cases(){
 	Case("SelectedUnionMassInterior","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∧p(x))∨x=2]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([(guard(defined(a),true))∧p(a)∨a=2]·f(a)))∧(defined([(guard(defined(-a=-2∧p(2)),true))]·f(2)))}). (0:ℝ)"),
 	Case("SelectedUnionMassOtherFirst","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[p(x)∧(x=a∨x=2)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧(x=a∨x=2)]·f(x))·λ[x]"),
 	Case("SelectedUnionMassOpen","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨x<2]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x=a∨x<2]·f(x))·λ[x]"),
-	Case("QuadraticMaskMassSymbolic","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(0≤a∧(holds((sqrt(a)∈domain(f)))))}). (0:ℝ)"),
+	Case("QuadraticMaskMassSymbolic","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(holds((sqrt(a)∈domain(f))))}). (0:ℝ)"),
 	Case("QuadraticMaskMassMovingCentre","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2+a*x=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | 1/4·a^2+b<0∨(defined(sqrt(1/4·a^2+b)))∧(holds((-a·(1/2)-sqrt(1/4·a^2+b)∈domain(f))))∧((defined(sqrt(1/4·a^2+b)))∧(holds((-a·(1/2)+sqrt(1/4·a^2+b)∈domain(f)))))}). (0:ℝ)"),
 	Case("QuadraticMaskMassTranslated","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(2*x-3)^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a·(1/4))+3/2∈domain(f))))∧(0≤a∧(holds((sqrt(a·(1/4))+3/2∈domain(f)))))}). (0:ℝ)"),
 	Case("QuadraticMaskMassConcave","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[-x^2+2*x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | 1<a∨a≤1∧(holds((-sqrt(-a+1)+1∈domain(f))))∧(a≤1∧(holds((sqrt(-a+1)+1∈domain(f)))))}). (0:ℝ)"),
-	Case("QuadraticMaskMassPartialInput","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=g(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | g(2)<0∨(defined(sqrt(g(2))))∧(holds((-sqrt(g(2))∈domain(f))))∧((defined(sqrt(g(2))))∧(holds((sqrt(g(2))∈domain(f)))))}). (0:ℝ)"),
+	Case("QuadraticMaskMassPartialInput","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=g(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | g(2)<0∨(defined(sqrt(g(2))))∧(holds((-sqrt(g(2))∈domain(f))))∧(holds((sqrt(g(2))∈domain(f))))}). (0:ℝ)"),
 	Case("QuadraticMaskMassShifted","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x-a)^2=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | b<0∨0≤b∧(holds((a-sqrt(b)∈domain(f))))∧(0≤b∧(holds((a+sqrt(b)∈domain(f)))))}). (0:ℝ)"),
 	Case("QuadraticMaskMassNegativeBranch","massD(weightD(λ(x:ℝ).[x^2=-1]·(undefined(ℝ)),lebesgueD()))","ℝ","0"),
 	Case("QuadraticMaskMassPositiveHole","massD(weightD(λ(x:ℝ).[x^2=2]·(1/(x^2-2)),lebesgueD()))","ℝ","∫dx (guard(x≠-sqrt(2)∧x≠sqrt(2),[x=-sqrt(2)∨x=sqrt(2)]·0⁻¹))·λ[x]"),
@@ -6040,7 +6040,7 @@ private Case[] cases(){
 	Case("QuadraticMaskMassCubic","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^3=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x^3=a]·f(x))·λ[x]"),
 	Case("QuadraticMaskMassStrict","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x^2=1/a]·(1),lebesgueD()))","ℝ→ℝ","λ(a:{a:ℝ | (guard(a≠0,a<0))∨0<a}). (0:ℝ)"),
 	Case("QuadraticMaskMassCoefficientHole","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2+x/a=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | b+a⁻¹·a⁻¹·(1/4)<0∨a≠0∧0≤b+(a^2)⁻¹·(1/4)∧(holds((-sqrt(b+a⁻¹·a⁻¹·(1/4))-a⁻¹·(1/2)∈domain(f))))∧(a≠0∧0≤b+(a^2)⁻¹·(1/4)∧(holds((sqrt(b+a⁻¹·a⁻¹·(1/4))-a⁻¹·(1/2)∈domain(f)))))}). (0:ℝ)"),
-	Case("QuadraticMaskMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x²=a]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(0≤a∧(holds((sqrt(a)∈domain(f)))))}). (0:ℝ)"),
+	Case("QuadraticMaskMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x²=a]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(holds((sqrt(a)∈domain(f))))}). (0:ℝ)"),
 	Case("RetryCountdownObserverSymbolic","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
 	Case("RetryCountdownObserverSigned","λ(n:ℕ).massD(weightD(λ(x:ℝ).-x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n)))","ℕ→ℝ","λ(n:ℕ). (-7·(1/2)^n:ℝ)"),
 	Case("RetryCountdownObserverAmplification","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). (2^n:ℝ)"),
@@ -6106,7 +6106,7 @@ private Case[] cases(){
 	Case("ThresholdCountdownDensAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(5),7)","ℝ","undefined(ℝ)"),
 	Case("ThresholdCountdownDensAway","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(5),6)","ℝ","0"),
 	Case("ThresholdCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(m))","ℕ→ℝ","λ(m:ℕ). (1:ℝ)"),
-	Case("ThresholdCountdownShifted","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(m+2))","ℕ→ℝ","λ(m:{m:ℕ | 0≤(1/2)^(m+2 sub 1)}). ((1/2)^(m+2 sub 1):ℝ)"),
+	Case("ThresholdCountdownShifted","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(m+2))","ℕ→ℝ","λ(m:{m:ℕ | 0≤(1/2)^(m+2-1)}). ((1/2)^(m+2-1):ℝ)"),
 	Case("ThresholdCountdownMissingSeed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ(undefined(ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(4))","ℝ","undefined(ℝ)"),
 	Case("ThresholdCountdownPartialSeed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then guard(n≠0,δ((7:ℝ))) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(4))","ℝ","1/8"),
 	Case("ThresholdCountdownPartialSeedLow","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then guard(n≠0,δ((7:ℝ))) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(0))","ℝ","undefined(ℝ)"),
@@ -7346,7 +7346,7 @@ private Case[] cases(){
 	Case("RangeProbeInside","∑(i:ℕ). [i<1000000]·([1000002=(i+3:ℝ)]·(i:ℝ))","ℝ","999999"),
 	Case("RangeProbeMissingEmpty","∑(i:ℕ). [i<0]·([undefined(ℝ)=(i:ℝ)]·undefined(ℝ))","ℝ","0"),
 	Case("RangeProbeMissingVisit","∑(i:ℕ). [i<2]·([undefined(ℝ)=(i:ℝ)]·1)","ℝ","undefined(ℝ)"),
-	Case("RangeProbePartialOffset","λ(o:ℕ). ∑(i:ℕ). [i<5]·([2=(i+(o sub 1):ℝ)]·1)","ℕ→ℝ","λ(o:ℕ). [(guard(o≠0,floorN(-(o-1)+2)≤4))]·([(guard(o≠0,(floorN(-(o-1)+2)+(o sub 1))=2))]·(guard(o≠0,(1:ℝ))))"),
+	Case("RangeProbePartialOffset","λ(o:ℕ). ∑(i:ℕ). [i<5]·([2=(i+(o sub 1):ℝ)]·1)","ℕ→ℝ","λ(o:ℕ). [(guard(o≠0,floorN(-o+3)≤4))]·([(guard(o≠0,(floorN(-o+3)+(o sub 1))=2))]·(guard(o≠0,(1:ℝ))))"),
 	Case("RangeProbeOpaque","λ(f:ℕ→ℝ). λ(x:ℝ). ∑(i:ℕ). [i<1000000]·([x=(i+1:ℝ)]·f(i))","(ℕ→ℝ)→ℝ→ℝ","λ(f:ℕ→ℝ). λ(x:ℝ). [floorN(x-1)≤999999]·([x=floorN(x-1)+1]·f(floorN(x-1)))"),
 	Case("VisitFibreStart","densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","0")~",1)","ℝ","1"),
 	Case("VisitFibreEnd","densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","1","5",true)~",5)","ℝ","undefined(ℝ)"),
@@ -7778,8 +7778,9 @@ private void run(string directory){
 		}
 		if(c.name.indexOf("OperandIdentity")==0){
 			if(c.name=="OperandIdentityPresentCounter"){
-				enforce(certificate.indexOf("Binding.fill_operand ")>=0,c.name~" checked classifier");
+				enforce(certificate.indexOf("Binding.guard_map_strict Value.not ")>=0,c.name~" checked classifier");
 				enforce(certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")>=0,c.name~" sampled payload");
+				enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_retry ")>=0,c.name~" terminal retry");
 			}
 			if(c.name=="OperandIdentityNaturalCall") enforce(certificate.indexOf("Binding.guard_map_strict Value.not ")>=0,c.name);
 			if(c.name=="OperandIdentityChanged") enforce(certificate.indexOf("Distribution.Atomic.functionValue_classified_samples ")<0,c.name);
@@ -7832,12 +7833,18 @@ private void run(string directory){
 		if(c.name.indexOf("MovingPairClosed")==0||c.name=="BranchIterationClosedLive")
 			enforce((certificate.indexOf("Distribution.Atomic.functionValue_closed_transitions ")>=0)==
 				(c.name!="MovingPairClosedPartial"&&c.name!="MovingPairClosedMissing"),c.name~" both live successors present");
-		if(c.name.indexOf("BranchIteration")==0||c.name=="TerminalFilterCrosses"||c.name=="MovingTerminalCrosses"||
+		if(c.name=="BranchIterationBindCoin"){
+			// Both recursive calls lower the rank. This proof works at every
+			// argument, without relying on a finite iteration at this input.
+			enforce(certificate.indexOf("Distribution.Atomic.ranked_functionValue ")>=0&&
+				certificate.indexOf("Distribution.Atomic.ReadsBelow.sub 1 ")>=0&&
+				certificate.indexOf("Distribution.Atomic.ReadsBelow.sub 2 ")>=0,c.name~" descending recursive calls");
+		}else if(c.name.indexOf("BranchIteration")==0||c.name=="TerminalFilterCrosses"||c.name=="MovingTerminalCrosses"||
 			c.name=="ClassGuardCrosses"||c.name=="ClassTransitionLosesClass"){
 			bool finite=c.name!="BranchIterationClosedLive"&&c.name!="BranchIterationCycle"&&c.name!="BranchIterationValue";
 			enforce((certificate.indexOf("Distribution.Atomic.functionValue_stable ")>=0)==finite,c.name~" finite iteration proof");
 		}
-		if(c.name.indexOf("BranchIterationBind")==0 || c.name=="KernelTwoRatesNegative")
+		if((c.name.indexOf("BranchIterationBind")==0&&c.name!="BranchIterationBindCoin") || c.name=="KernelTwoRatesNegative")
 			enforce(certificate.indexOf("Distribution.Atomic.StableRow ")>=0,c.name~" stable row proof");
 		if(c.name=="OptionalExitGuard"||c.name=="OptionalExitSeq"||c.name=="OptionalExitNested"||c.name=="OptionalExitBothCaptured"||c.name=="OptionalExitChart")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0,c.name~" optional captured terminal");
@@ -7957,7 +7964,9 @@ private void run(string directory){
 			enforce(certificate.indexOf("CountableObservation.retry_noncontracting")>=0,c.name);
 		if(c.name.indexOf("LoopDensity")==0&&c.name!="LoopDensityMissingSeed"&&c.name!="LoopDensityMissingQuery")
 			enforce(certificate.indexOf("Atomic.density_retry_seed")>=0,c.name);
-		if(c.name.indexOf("LoopExists")==0&&c.name!="LoopExistsMissing")
+		if(c.name=="LoopExistsContracting")
+			enforce(certificate.indexOf("Atomic.mass_retry ")>=0&&certificate.indexOf("Atomic.defined_of_mass ")>=0,c.name);
+		else if(c.name.indexOf("LoopExists")==0&&c.name!="LoopExistsMissing")
 			enforce(certificate.indexOf("Atomic.retry_isSome")>=0,c.name);
 		if(c.name.indexOf("InfiniteRetry")==0){
 			if(c.name=="InfiniteRetryMissing") enforce(certificate.indexOf("Atomic.retry_missing")>=0,c.name);
@@ -8215,17 +8224,22 @@ private void run(string directory){
 		if(c.name=="RandomDiceSumMean"||c.name=="RandomDiceFirstMean"||c.name=="RandomCoinSumMean"||c.name=="DensityDiceSumMean") enforce(certificate.indexOf("Recursion.Pick.below_sum_bound ")>=0,c.name~" missing sums below a literal");
 		if(c.name=="RandomDiceSumSecond"||c.name=="RandomDiceFirstSecond"||c.name=="RandomCoinStepSecond"||c.name=="RandomCoinSumVariance"||c.name=="RandomHalvingSecond")
 			enforce(certificate.indexOf("Recursion.fixed_pick_second ")>=0,c.name~" missing second moments of a program");
-		if(c.name=="RandomCoinStepMean") enforce(certificate.indexOf("Binding.implied_at ")>=0,c.name~" missing implied guard");
+		if(c.name=="RandomCoinStepMean")
+			enforce(certificate.indexOf("Binding.guard_of_true ")>=0&&certificate.indexOf("Ascent.bound_defined (Ascent.bound_le ")>=0,
+				c.name~" missing implied guard");
 		if(c.name=="DiracNestedFibonacci"||c.name=="RandomNestedStepMean") enforce(certificate.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" missing normal offsets");
 		if(c.name=="RandomHalvingMean"||c.name=="RandomUpToLiteralMean") enforce(certificate.indexOf("Recursion.Pick.below_sum_bound_le ")>=0,c.name~" missing sums up to a bound");
 		if(c.name.indexOf("DensityRetry")==0||c.name=="WeightedBranchingSecond") enforce(certificate.indexOf("Recursion.fixed_draw_congr ")<0,c.name~" coefficients read as scalings");
 		if(c.name.indexOf("PointwiseFix")==0){
-			bool scalar=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside";
-			enforce(certificate.indexOf(scalar?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
+			bool value=c.name=="PointwiseFixDistributionState"||c.name=="PointwiseFixDistributionStateOutside"||c.name=="PointwiseFixHigherOutcome";
+			enforce(certificate.indexOf(value?"Recursion.fixed_pointwise_first ":"Distribution.Atomic.functionValue_local_source ")>=0,c.name);
+			if(c.name=="PointwiseFixHigherOutcome") enforce(certificate.indexOf("Recursion.function_dirac_at ")>=0,c.name);
 		}
-		if(c.name=="KernelRetractPairLanding"||c.name=="KernelRetractPairSilent")
+		if(c.name=="KernelRetractPairLanding")
+			enforce(certificate.indexOf("Tensor.first_pair ")>=0&&certificate.indexOf("Recursion.program_unfold ")>=0,c.name);
+		if(c.name=="KernelRetractPairSilent")
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0&&certificate.indexOf("Tensor.first_pair ")>=0,c.name);
-		if(c.name=="KernelRetractAbsLanding"||c.name=="KernelRetractAbsSilent"||c.name=="KernelRetractClampSigned"||c.name=="KernelRetractDensity")
+		if(c.name=="KernelRetractAbsSilent"||c.name=="KernelRetractClampSigned"||c.name=="KernelRetractDensity")
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0,c.name~" checked idempotence");
 		if(c.name=="KernelRetractSquareControl"||c.name=="KernelRetractNegativeControl")
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")<0,c.name);
@@ -8233,22 +8247,33 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cycle ")>=0,c.name~" closed forwarding cycle");
 		if(c.name=="KernelCycleMissing"||c.name=="KernelCycleExit"||c.name=="KernelCycleGrowth")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cycle ")<0,c.name);
-		if(c.name=="KernelDownBillion"||c.name=="KernelDownCaptured"||c.name=="KernelDownDiffuseHole"||
-				c.name=="KernelPathCountdown"||c.name=="KernelPathStrideMissing"||c.name=="KernelPathBudget"||c.name=="KernelPathDiffuseHole")
+		if(c.name=="KernelDownCaptured"||c.name=="KernelDownDiffuseHole"||
+				c.name=="KernelPathStrideMissing"||c.name=="KernelPathDiffuseHole")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_descending_equality ")>=0,c.name~" descending counter");
-		if(c.name=="KernelPathTestMissingMixture"||c.name=="KernelPathSquareLater"||c.name=="KernelPathBool")
+		if(c.name=="KernelPathBool")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_at ")>=0,c.name~" finite source path");
-		if(c.name=="KernelPathTestMissing")
+		if(c.name=="KernelPathTestMissing"||c.name=="KernelPathTestMissingMixture")
 			enforce(certificate.indexOf("Distribution.Atomic.ranked_fixed_kernel")>=0,c.name~" point masses at the recursion on values");
 		if(c.name=="KernelPathUnknown")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue")>=0&&certificate.indexOf("Distribution.Atomic.reduce_forward_at ")<0&&text.indexOf("μ(")>=0,c.name);
-		if(c.name=="KernelResetReturn"||c.name=="KernelResetCapturedGuard"||c.name=="KernelResetGuardMissing"||
+		if(c.name=="KernelResetCapturedGuard"||c.name=="KernelResetGuardMissing"||
 				c.name=="KernelResetRealHole"||c.name=="KernelResetDistState")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_retract ")>=0,c.name~" idempotent transition");
+		// A recursion that returns a point on every terminating path can
+		// first be evaluated on values. Large counters need the rank proof.
+		bool rankedReturn=c.name=="KernelHitTailBelow"||c.name=="KernelPathCountdown"||
+			c.name=="KernelPathBudget"||c.name=="KernelDownBillion";
+		if(rankedReturn||c.name=="KernelPointOdd"||c.name=="KernelHitBefore"||c.name=="KernelReturnHere"||
+				c.name=="KernelResetReturn"||c.name=="KernelRetractAbsLanding"||
+				c.name=="KernelRetractPairLanding"||c.name=="KernelPathSquareLater"){
+			enforce(certificate.indexOf("Recursion.function_dirac_at ")>=0,c.name~" deterministic return");
+			enforce(certificate.indexOf(rankedReturn?"Recursion.RankedRow.solution ":"Recursion.fixed_program ")>=0,
+				c.name~" value recurrence");
+		}
 		if(c.name=="KernelEqualUnit"||c.name=="KernelEqualHigher"||c.name=="KernelEqualHoleMiss"||
-				c.name=="KernelPointOdd"||c.name=="KernelHitSkips"||c.name=="KernelPointPuncture"||
-				c.name=="KernelHoleStride"||c.name=="KernelPointHoleOdd"||c.name=="KernelHitBefore"||
-				c.name=="KernelHitBillion"||c.name=="KernelReturnHere"||c.name=="KernelForwardHole")
+				c.name=="KernelHitSkips"||c.name=="KernelPointPuncture"||
+				c.name=="KernelHoleStride"||c.name=="KernelPointHoleOdd"||
+				c.name=="KernelHitBillion"||c.name=="KernelForwardHole")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_equality ")>=0,c.name~" counter equality");
 		if(c.name=="KernelPointMissingVisited")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_point_hole ")>=0,c.name~" missing guard at the reachable point");
@@ -8256,7 +8281,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_equality ")<0&&text.indexOf("μ(")>=0,c.name);
 		if(c.name=="KernelCrossOver"||c.name=="KernelCrossInclusive"||c.name=="KernelCrossCapturedLeaf"||c.name=="KernelThresholdStride")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_stride_comparison ")>=0,c.name~" first strided return");
-		if(c.name=="KernelThresholdInclusive"||c.name=="KernelThresholdHigher"||c.name=="KernelHitTailBelow"||
+		if(c.name=="KernelThresholdInclusive"||c.name=="KernelThresholdHigher"||
 				c.name=="KernelHitCaptured"||c.name=="KernelReturnSigned"||c.name=="KernelReturnPuncture")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_comparison ")>=0,c.name~" counter comparison");
 		if(c.name=="KernelReturnPastTest")
@@ -8479,9 +8504,14 @@ private void run(string directory){
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			bool residual=among("HalfLine","Nonlinear","Absolute");
 			// Multiplied out, `(x-1)·erfc(φ)` has the function by itself as well.
-			bool parameters=among("Root","Frequency","Gaussian","Three","Strict","MomentGaussian");
+			bool repeated=among("Repeated","ComplementRepeated");
+			bool parameters=repeated||among("Root","Frequency","Gaussian","Three","Strict","MomentGaussian");
 			bool moment=c.name.indexOf("ErrorIntegralMoment")==0;
-			bool complement=among("Complement","Affine","Root","Frequency","Gaussian","Three","Strict")||moment&&!among("MomentFunction","MomentSum");
+			bool complement=among("Complement","ComplementRepeated","Affine","Root","Frequency","Gaussian","Three","Strict")||moment&&!among("MomentFunction","MomentSum");
+			// The inner integral has an outer variable in its phase. Its
+			// antiderivative must itself integrate in the next dimension.
+			enforce(has("HasPrimitive.errorIterate ")==(repeated&&!complement)&&
+				has("HasPrimitive.errorTailIterate ")==(repeated&&complement),c.name~" iterated antiderivative");
 			enforce(has("StepSource.HasPrimitive.parameters ")==parameters,c.name~" coefficients that are terms");
 			enforce(has("StepSource.HasPrimitive.interval ")==(!residual&&!parameters&&!moment),c.name~" coefficients that are numbers");
 			enforce(has("StepSource.HasPrimitive.linear ")==moment,c.name~" by parts");
