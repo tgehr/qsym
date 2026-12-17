@@ -1132,7 +1132,7 @@ final class Bindings{
 		}
 		return BoundTerm.init;
 	}
-	private enum GuardFact { exact, weak, ltLeft, ltRight, leLeft, leRight, upperNatural, lowerNatural, subtraction, boundAbove, boundBelow, positive }
+	private enum GuardFact { exact, scalarImplication, weak, ltLeft, ltRight, leLeft, leRight, upperNatural, lowerNatural, subtraction, boundAbove, boundBelow, positive }
 	private bool naturalLiteral(uint id,out ulong value){
 		auto q=nodes[id]; if(q.op!=BoundOp.scalar||arena.sort(arena.at(q.data))!=Sort.natural||!arena.isNumber(arena.at(q.data))) return false;
 		auto v=arena.number(arena.at(q.data)).re; if(v.denominator!=1||!v.small||v.integer<0) return false;
@@ -1917,7 +1917,8 @@ final class Bindings{
 	// conjunct are true. Search only within operations in the same scope. A
 	// guard by a conjunction loses the conjunct that is implied: `side` is 1
 	// for the left one and 2 for the right one, and 0 where the guard goes.
-	private BoundTerm clearActiveGuard(uint id,out bool[] path,out bool[] conjuncts,out GuardFact fact,out ubyte side){
+	private BoundTerm clearActiveGuard(uint id,out bool[] path,out bool[] conjuncts,out GuardFact fact,out ubyte side,
+		scope bool delegate(uint) @safe entails=null){
 		auto mask=nodes[id];
 		if(nodes[mask.b].op!=BoundOp.primitive&&nodes[mask.b].op!=BoundOp.guard) return BoundTerm.init;
 		uint conditions;
@@ -1929,6 +1930,7 @@ final class Bindings{
 		}
 		bool implied(uint condition,uint wanted,uint depth){
 			if(condition==wanted){ fact=GuardFact.exact; return true; }
+			if(!depth&&entails&&entails(wanted)){ fact=GuardFact.scalarImplication; return true; }
 			auto cmp=nodes[condition],test=nodes[wanted];
 			bool strict=primitiveOp(condition,Op.lt);
 			if(strict||primitiveOp(condition,Op.le)){
@@ -31634,7 +31636,20 @@ final class Bindings{
 			}
 			if(next==BoundTerm.init&&steps<budget&&primitiveOp(result.output,Op.mask)){
 				bool[] path,conjuncts; GuardFact fact; ubyte side;
-				next=clearActiveGuard(result.output,path,conjuncts,fact,side); rule=BindingRule.maskActiveGuard;
+				// Scalar normalization can hide the comparisons inside either
+				// predicate. Ask for a total implication in the same scope and
+				// keep its proof, without assuming either predicate is defined.
+				uint attempts;
+				bool entails(uint wanted){
+					auto a=nodes[current.a],b=nodes[wanted];
+					if(a.op!=BoundOp.scalar||b.op!=BoundOp.scalar||attempts++>=8||steps>=budget) return false;
+					auto claim=arena.or_(arena.not_(arena.at(a.data)),arena.at(b.data));
+					auto proved=visit(scalar(ctx,claim),depth+1);
+					if(proved.output!=scalar(ctx,arena.boolean(true)).id||steps>=budget) return false;
+					predicateDomain=proved.proof; extra=wanted;
+					return true;
+				}
+				next=clearActiveGuard(result.output,path,conjuncts,fact,side,&entails); rule=BindingRule.maskActiveGuard;
 				if(next==BoundTerm.init){ next=openBoundaryMask(result.output); rule=BindingRule.maskOpenBoundary; }
 			}
 
@@ -40082,7 +40097,8 @@ final class Bindings{
 				}
 				case BindingRule.maskActiveGuard:{
 					bool[] path,conjuncts; GuardFact fact; ubyte side;
-					enforce(clearActiveGuard(p.from,path,conjuncts,fact,side).id==p.to,"missing active guard");
+					enforce(clearActiveGuard(p.from,path,conjuncts,fact,side,
+						wanted=>p.left!=uint.max&&wanted==p.extra).id==p.to,"missing active guard");
 					string val(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					auto known="active";
 					foreach(right;conjuncts) known="(Value.and_true_"~(right?"right":"left")~" "~known~")";
@@ -40092,6 +40108,9 @@ final class Bindings{
 					auto wanted=side==0?nodes[id].a:side==1?nodes[nodes[id].a].a:nodes[nodes[id].a].b;
 					final switch(fact){
 						case GuardFact.exact:break;
+						case GuardFact.scalarImplication:
+							known="(Binding.implied_true "~val(n.a)~" "~val(wanted)~" ("~proofName(p.left)~".sound ξ ρ) active)";
+							break;
 						case GuardFact.weak:known="(Binding.le_of_lt_true "~known~")"; break;
 						case GuardFact.subtraction:{
 							auto condition=n.a; foreach(right;conjuncts) condition=right?nodes[condition].b:nodes[condition].a;

@@ -18,10 +18,10 @@ private Artifact[] run(){
 	auto add=b.lambda(b.lambda(b.primitive(plus,[x,y])));
 	auto one=b.scalar(s,a.natural_(1)),two=b.scalar(s,a.natural_(2));
 	Artifact[] artifacts;
-	void check(string name,BoundTerm input,Term expected=Term.init){
-		auto r=b.normalize(input);
+	void check(string name,BoundTerm input,Term expected=Term.init,bool domains=false){
+		auto r=b.normalize(input,4096,domains);
 		enforce(!r.exhausted,name~" exhausted");
-		enforce(b.normalize(r.output).output==r.output,name~" not idempotent");
+		enforce(b.normalize(r.output,4096,domains).output==r.output,name~" not idempotent");
 		enforce(b.type(input)==b.type(r.output)&&b.context(input)==b.context(r.output),name~" changed type or context");
 		if(expected!=Term.init) enforce(simplify(a,b.lower(r.output)).output==simplify(a,expected).output,name~" wrong result");
 		artifacts~=Artifact(name,b.exportLean(r,expected!=Term.init));
@@ -127,6 +127,22 @@ private Artifact[] run(){
 	check("MaskedBody",b.apply(b.lambda(b.scalar(sr,hidden)),zr),a.real_(0));
 	check("PrimitiveUnary",b.apply(b.lambda(b.primitive(a.inv(a.real_(1)),[b.variable(sr,0)])),b.scalar(s,a.real_(2))),a.inv(a.real_(2)));
 	check("PrimitiveMask",b.apply(b.lambda(b.primitive(a.mask(a.boolean(false),a.real_(1)),[b.scalar(sr,a.boolean(false)),b.variable(sr,0)])),b.scalar(s,undefined)));
+	// A symbolic mask can imply a nested guard even when both tests have
+	// been folded to scalar syntax. Reversing the bounds leaves a hole.
+	{
+		auto z=a.real_(0),r=a.variable(Sort.real_,2),t=a.real_(1);
+		auto positive=a.lt(z,r),weak=a.le(z,r);
+		BoundTerm masked(Term outer,Term inner,Term value){
+			return b.primitive(a.mask(outer,value),[b.scalar(s,outer),b.guard(b.scalar(s,inner),b.scalar(s,value))]);
+		}
+		check("MaskImpliesBound",masked(positive,weak,t),a.mask(positive,t),true);
+		enforce(artifacts[$-1].code.indexOf("Binding.implied_true")>=0);
+		check("MaskImpliesNonzero",masked(positive,a.nonzero(r),t),a.mask(positive,t),true);
+		check("MaskKeepsBoundary",masked(weak,positive,t),Term.init,true);
+		enforce(artifacts[$-1].code.indexOf("Binding.implied_true")<0);
+		check("MaskKeepsMissing",masked(positive,a.lt(z,a.inv(z)),t),Term.init,true);
+		enforce(artifacts[$-1].code.indexOf("Binding.implied_true")<0);
+	}
 	foreach(sort;[Sort.natural,Sort.integer,Sort.rational,Sort.real_,Sort.complex,Sort.boolean]){
 		auto ctx=b.push(s,b.scalarType(sort));
 		auto v=b.scalar(s,a.variable(sort,7));
