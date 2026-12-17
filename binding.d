@@ -31,7 +31,10 @@ struct BoundTerm{
 	@property uint id()const{ return index; }
 	bool opEquals(BoundTerm rhs)const{ return owner is rhs.owner&&index==rhs.index; }
 }
-enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange }
+enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange,derivative }
+private bool distributionOperation(BoundOp op) @safe {
+	return op>=BoundOp.distributionDirac&&op<=BoundOp.distributionRange;
+}
 enum TensorOp:ubyte{ add,mul,dot,matvec,matmul,power }
 struct BoundNode{
 	BoundOp op;
@@ -51,7 +54,7 @@ private enum BindingRule:ushort{
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
-	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight
+	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -425,6 +428,12 @@ private struct IntegralSolution{
 private struct PolynomialGrid{
 	Rational[] cuts,points;
 	Rational[][] cells;
+
+	// The open cells immediately to each side of x coincide off the cuts.
+	void adjacent(Rational x,out size_t left,out size_t right) @safe {
+		while(left<cuts.length&&cuts[left]<x) ++left;
+		right=left+(left<cuts.length&&cuts[left]==x);
+	}
 }
 private enum CoordinateGridMode { source, continuousChange, jumpChange }
 private enum CoordinateChange { none, exp, sinh, arsinh, log, sqrt, reciprocal, arctan, tanh, erf, erfc }
@@ -447,7 +456,7 @@ private struct CoordinateGrid{
 	uint body,weight,predicate=uint.max,outerPredicate=uint.max,query=uint.max;
 	Rational sampledValue,sampledWeight;
 	CoordinateChange change;
-	bool traceRange,flatMass,image;
+	bool traceRange,flatMass,image,derivative;
 	CoordinateJoin[] joins;
 }
 private Rational polynomialAt(Rational[] p,Rational x) @safe {
@@ -5897,6 +5906,13 @@ final class Bindings{
 		enforce(v.fields[1]==scalarType(Sort.real_)||v.fields[1]==scalarType(Sort.complex),"a limit requires real or complex values");
 		return intern(BoundNode(BoundOp.limit,n.context,typeId(v.fields[1]),f.id,uint.max,bottom));
 	}
+	/// Derivative on the interior of the source domain at differentiable points.
+	BoundTerm derivative(BoundTerm f){
+		auto n=node(f),v=pool.view(type(f));
+		enforce(v.kind==TypeKind.function_&&v.fields[0]==scalarType(Sort.real_)&&v.fields[1]==v.fields[0],
+			"derivR requires a function from ℝ to ℝ");
+		return intern(BoundNode(BoundOp.derivative,n.context,n.type,f.id));
+	}
 	BoundTerm domain(BoundTerm f){
 		auto n=node(f),v=pool.view(type(f)); enforce(v.kind==TypeKind.function_||v.kind==TypeKind.pi,"domain requires a function");
 		return intern(BoundNode(BoundOp.domain,n.context,typeId(pool.set(v.fields[0])),f.id));
@@ -5945,6 +5961,7 @@ final class Bindings{
 			case BoundOp.finiteSum:return finiteSum(args[0],args[1]);
 			case BoundOp.summation:return summation(args[0]);
 			case BoundOp.limit:return limit(args[0],n.data!=0);
+			case BoundOp.derivative:return derivative(args[0]);
 			case BoundOp.domain:return domain(args[0]);
 			case BoundOp.defined:return defined(args[0]);
 			case BoundOp.holds:return holds(args[0]);
@@ -24570,6 +24587,30 @@ final class Bindings{
 			auto gap=primitive(arena.add(zero,zero,true),[image(hi),negative]);
 			return distribution(ctx,BoundOp.distributionScale,[gap,atom]);
 		}
+		// Retain the two germs around a rational query, even if the query
+		// itself is a cut. A singleton can have a different value from both
+		// adjacent pieces. Such a function is not continuous there.
+		BoundTerm localDerivative(BoundNode call,out uint index){
+			auto fn=nodes[nodes[call.a].a];
+			Rational a; Term point;
+			if(fn.op!=BoundOp.lambda||!numericSyntax(call.b)||!closedRational(at(call.b),a,point)) return BoundTerm.init;
+			CoordinateGrid c; Term value;
+			if(!polynomialGrid([fn.a],c.grid,false,true)||!gridValue(fn.a,a,value)||!arena.isNumber(value)) return BoundTerm.init;
+			size_t l,r; c.grid.adjacent(a,l,r);
+			auto p=c.grid.cells[l],q=c.grid.cells[r];
+			auto left=polynomialAt(p,a),right=polynomialAt(q,a);
+			auto dl=polynomialAt(derivativeCoefficients(p),a),dr=polynomialAt(derivativeCoefficients(q),a);
+			if(left.words>128||right.words>128||dl.words>128||dr.words>128||arena.number(value).re.words>128) return BoundTerm.init;
+			c.derivative=true;
+			c.body=fn.a; c.query=call.b;
+			c.sampledValue=arena.number(value).re;
+			c.sampledWeight=dl;
+			auto output=left==c.sampledValue&&right==c.sampledValue&&dl==dr ?
+				scalar(context(at(call.b)),arena.real_(dl)) : bottom(context(at(call.b)),scalarType(Sort.real_));
+			c.weight=output.id;
+			index=cast(uint)coordinates.length; coordinates~=c;
+			return output;
+		}
 		BoundTerm polynomialCoordinate(BoundTerm fn,out uint index,BoundTerm pred=BoundTerm.init,
 			CoordinateGridMode mode=CoordinateGridMode.source){
 			bool changed=mode!=CoordinateGridMode.source,requireJump=mode==CoordinateGridMode.jumpChange;
@@ -25735,9 +25776,8 @@ final class Bindings{
 			}else if(polynomialCoordinate(at(row.a),index,BoundTerm.init,changed?CoordinateGridMode.continuousChange:CoordinateGridMode.source)==BoundTerm.init&&
 				!changedJumpGrid(change,body.a,index,false)) return miss;
 			auto c=&coordinates[index];
-			size_t cell;
-			while(cell<c.grid.cuts.length&&c.grid.cuts[cell]<sample) ++cell;
-			bool seam=cell<c.grid.cuts.length&&c.grid.cuts[cell]==sample;
+			size_t cell,right; c.grid.adjacent(sample,cell,right);
+			bool seam=cell!=right;
 			auto ctx=context(t); BoundTerm answer;
 			bool exceptional=seam&&c.joins[cell].kind!=JoinKind.smooth;
 			bool missing=exceptional;
@@ -26337,7 +26377,7 @@ final class Bindings{
 				BoundTerm moved(uint id,ref Frame fr){ enforce(!depends(at(id),fr.call),"a row reads the recursion"); return substitute(at(id),fr.ctx,fr.env); }
 				bool distributionFree(uint id){
 					auto q=nodes[id];
-					if(pool.view(types[q.type]).kind==TypeKind.distribution||q.op>=BoundOp.distributionDirac) return false;
+					if(pool.view(types[q.type]).kind==TypeKind.distribution||distributionOperation(q.op)) return false;
 					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!distributionFree(c)) return false;
 					return true;
 				}
@@ -26893,7 +26933,7 @@ final class Bindings{
 				auto start=apply(lambda(lambda(lambda(second?secondOf(cs,unfolded):momentOf(cs,unfolded)))),source);
 				bool distributionFree(uint id){
 					auto q=nodes[id];
-					if(pool.view(types[q.type]).kind==TypeKind.distribution||q.op>=BoundOp.distributionDirac) return false;
+					if(pool.view(types[q.type]).kind==TypeKind.distribution||distributionOperation(q.op)) return false;
 					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!distributionFree(c)) return false;
 					return true;
 				}
@@ -30114,6 +30154,19 @@ final class Bindings{
 					}
 				}
 			}
+			if(next==BoundTerm.init&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.derivative&&steps<budget){
+				next=localDerivative(current,extra);
+				rule=BindingRule.localDerivative;
+			}
+			if(next==BoundTerm.init&&current.op==BoundOp.derivative&&nodes[current.a].op==BoundOp.lambda&&steps<budget){
+				auto fn=at(current.a);
+				string unused;
+				auto slope=smoothSlope(at(node(fn).a),unused);
+				if(slope!=BoundTerm.init){
+					next=inheritHint(fn,lambda(slope));
+					rule=BindingRule.smoothDerivative;
+				}
+			}
 			if(next==BoundTerm.init&&current.op==BoundOp.limit&&nodes[current.a].op==BoundOp.lambda&&steps<budget){
 				auto body=nodes[current.a].a; bool bottom=current.data!=0;
 				if(limitTerms(body,bottom,false)!=BoundTerm.init){
@@ -32361,6 +32414,7 @@ final class Bindings{
 				auto sort=elementSort(types[n.type]);
 				return "(Summation.value "~(sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm")~")";
 			case BoundOp.limit:return "(Limit.value Filter."~(n.data?"atBot":"atTop")~")";
+			case BoundOp.derivative:return "Derivative.value";
 			case BoundOp.domain:return "Binding.inputDomain";
 			case BoundOp.defined:return "Binding.definedValue";
 			case BoundOp.holds:return "Binding.holdsValue";
@@ -33191,6 +33245,25 @@ final class Bindings{
 		string numeric(Term t,Rational v){
 			cert.numericTerms~=t;
 			return "(Numeric.calculate_sound ξ n"~to!string(t.id)~" "~q(v)~" rfl)";
+		}
+		if(c.derivative){
+			auto cuts=c.grid.cuts;
+			Rational a; Term point;
+			enforce(closedRational(at(c.query),a,point),"missing derivative query");
+			size_t l,r; c.grid.adjacent(a,l,r);
+			auto lo=l?"(some "~q(cuts[l-1])~")":"none",hi=r<cuts.length?"(some "~q(cuts[r])~")":"none";
+			auto left=l?"(.between "~q(cuts[l-1])~" "~q(a)~")":"(.before "~q(a)~")";
+			auto right=r<cuts.length?"(.between "~q(a)~" "~q(cuts[r])~")":"(.after "~q(a)~")";
+			string source(string region,Rational sample){
+				return cert.piece(c.body,"(Distribution.StepSource.Region.contains "~region~")",region,sample).proof;
+			}
+			auto before=source(left,l?(cuts[l-1]+a)/Rational(2):a-Rational(1));
+			auto after=source(right,r<cuts.length?(cuts[r]+a)/Rational(2):a+Rational(1));
+			auto proof="(Derivative.localValue (lo := "~lo~") (hi := "~hi~") (a := "~q(a)~") "~
+				q(c.sampledValue)~" "~numeric(point,a)~" rfl rfl "~before~" "~after~" "~
+				cert.numericProof(c.body,a,q(c.sampledValue))~")";
+			if(nodes[c.weight].op==BoundOp.bottom) return proof;
+			return "(Eq.trans "~proof~" (Eq.symm "~numeric(arena.at(nodes[c.weight].data),c.sampledWeight)~"))";
 		}
 		auto cuts=c.grid.cuts,f=cert.functionAt(c.body),w=cert.functionAt(c.weight);
 		string[] sources,cells;
@@ -35887,6 +35960,14 @@ final class Bindings{
 			proofRoots~=c.roots; stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations;
 		}
 		Table!(uint,string) smoothCoordinates;
+		foreach(i,p;result.proofs) if(p.rule==BindingRule.smoothDerivative){
+			auto body=at(nodes[nodes[p.from].a].a);
+			auto c=new SourceCertificates("deriv"~to!string(i)~"_",body.id);
+			string w;
+			enforce(smoothSlope(body,w,c)==at(nodes[p.to].a),"missing signed derivative");
+			smoothCoordinates.set(cast(uint)i,"Derivative.smooth "~w);
+			proofRoots~=c.roots; stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations;
+		}
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionSmoothCoordinate||p.rule==BindingRule.distributionUniformCoordinate){
 			auto n=nodes[p.from]; bool restricted=n.op==BoundOp.distributionInversePart;
 			auto body=at(nodes[nodes[restricted?n.b:n.a].a].a);
@@ -36291,7 +36372,7 @@ final class Bindings{
 				case BoundOp.variable:
 					expr=".here"; foreach(j;0..n.data) expr="(.there "~expr~")";
 					expr=".var "~expr; break;
-				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
+				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.derivative,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
 					// Elaborate the indexed children first. The Lean function alone
 					// does not determine its binding type indices. Passing it first triggers
 					// coercion searches through Ty.denote for each reified node.
@@ -43935,9 +44016,9 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => "~emptyGraphs.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionMissingOutput:
 					proof=".ofEq (fun ξ ρ => "~missingOutputs.get(cast(uint)i,"")~")"; break;
-				case BindingRule.distributionSmoothCoordinate,BindingRule.distributionUniformCoordinate:
+				case BindingRule.smoothDerivative,BindingRule.distributionSmoothCoordinate,BindingRule.distributionUniformCoordinate:
 					proof=".ofEq (fun ξ ρ => "~smoothCoordinates.get(cast(uint)i,"")~")"; break;
-				case BindingRule.distributionCoordinateGrid:
+				case BindingRule.localDerivative,BindingRule.distributionCoordinateGrid:
 					proof=".ofEq (fun ξ ρ => "~coordinateProofs[p.extra]~")"; break;
 				case BindingRule.distributionCoordinateTwoJumps:{
 					JumpRays rays; enforce(jumpRays(nodes[n.a].a,rays),"missing jump certificate");
@@ -44232,7 +44313,7 @@ final class Bindings{
 				case BindingRule.congr:
 					if(n.op==BoundOp.conditional){ proof=".conditional "~proofName(p.left)~" "~proofName(p.right)~" "~proofName(p.extra); break; }
 					if(n.op==BoundOp.fixed){ auto ty=leanType(types[n.type]); proof=".unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue (.lam "~proofName(p.left)~")"; break; }
-					auto generic=n.op>=BoundOp.distributionDirac||n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.equal||n.op==BoundOp.typeEq||n.op==BoundOp.primitive||n.op==BoundOp.member||n.op==BoundOp.subset||n.op==BoundOp.domain||n.op==BoundOp.defined||n.op==BoundOp.holds||n.op==BoundOp.guard||n.op==BoundOp.pair||n.op==BoundOp.vectorCons||n.op==BoundOp.get||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.tensor;
+					auto generic=distributionOperation(n.op)||n.op==BoundOp.derivative||n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.equal||n.op==BoundOp.typeEq||n.op==BoundOp.primitive||n.op==BoundOp.member||n.op==BoundOp.subset||n.op==BoundOp.domain||n.op==BoundOp.defined||n.op==BoundOp.holds||n.op==BoundOp.guard||n.op==BoundOp.pair||n.op==BoundOp.vectorCons||n.op==BoundOp.get||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.tensor;
 					auto op=generic?primitiveCongruence(n):
 						n.op==BoundOp.lambda?"lam":n.op==BoundOp.set?"set":n.op==BoundOp.apply?"app":"seq";
 					proof="."~op;

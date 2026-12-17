@@ -20,6 +20,7 @@ import QSym.DistributionCoordinateDomain
 import QSym.DistributionEmbeddedBounds
 import QSym.DistributionMissingOutput
 import QSym.DistributionUniformSlope
+import QSym.Derivative
 import QSym.DistributionCoordinateGridMass
 import QSym.DistributionCoordinateGridPoint
 import QSym.DistributionCoordinateInterval

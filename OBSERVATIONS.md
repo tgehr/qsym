@@ -158,3 +158,21 @@ qsym can test each finite inner measure against the requested final score.
 The argument uses partial scores on the outer carrier. Only total final
 scores pass through the change of real coordinates. See
 [the Lean proof](lean/QSym/FlatObservation.lean).
+
+## Differentiating an observation
+
+Use `derivR(f)` for the signed derivative of a function `f : ℝ → ℝ`.
+The function can compute an observation, such as the first moment of a
+distribution that varies with its argument.
+
+```text
+derivR(λ(t:ℝ).massD(weightD(λ(y:ℝ).y,δ(t^3))))
+λ(t:ℝ). 3·t^2
+```
+
+The [Lean semantics](lean/QSym/Derivative.lean) requires a neighbourhood
+where the function is defined and a two-sided derivative at the query.
+For instance, `(derivR(λ(t:ℝ).if t<0 then -t else t))(0)` is
+`undefined(ℝ)`. For piecewise polynomials, qsym checks both slopes and
+the value at the query against the two adjacent pieces. Unsolved
+queries retain `derivR`.

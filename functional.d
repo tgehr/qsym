@@ -139,7 +139,7 @@ struct FunctionSyntax{
 	}
 	private bool reserved(string name){
 		return distributionName(name)||typeAlias(name)||isConstructor(name)||name=="λ"||name=="lambda"||name=="μ"||name=="mu"||name=="μ₀"||name=="mu0"||name=="undefined"||name=="if"||name=="then"||name=="else"||
-			name=="∑"||name=="sum"||name=="domain"||name=="defined"||name=="holds"||name=="guard"||name=="seq"||name=="Set"||name=="sub"||name=="dot"||name=="get"||name=="Π"||name=="Pi";
+			name=="∑"||name=="sum"||name=="derivR"||name=="domain"||name=="defined"||name=="holds"||name=="guard"||name=="seq"||name=="Set"||name=="sub"||name=="dot"||name=="get"||name=="Π"||name=="Pi";
 	}
 	private bool distributionName(string name){
 		foreach(n;["Distribution","Dist","Λ","distribution","∫","integral","λ","δ","dirac","lebesgueD","positiveLebesgueD","λ₊","zeroD","addD","scaleD","weightD","bindD","integralD","sumD","rangeD","massD","densityAtD","graphFibreD","maskedGraphD","pushforwardOnD","radiusImageD","inverseCoverD","inversePartD"])
@@ -179,7 +179,7 @@ struct FunctionSyntax{
 		if(p.name=="$type"||p.name=="$arrowtype"||p.name=="$tuple"||p.name=="$matmul"||p.name=="dot"||p.name=="get") return true;
 		if(typeAlias(p.name)||p.name=="Set"||distributionName(p.name)||p.name=="$distribution"||p.name=="$integral"||p.name=="$disintegrate"||p.name=="$distributionApply") return true;
 		if(p.name=="$sum"||p.name=="$lim"||p.name=="$fix"||p.name=="$fixZero"||p.name=="$bottom"||p.name=="$lambda"||p.name=="$set"||p.name=="$apply"||p.name=="$member"||p.name=="$subset"||
-			p.name=="domain"||p.name=="defined"||p.name=="holds"||p.name=="guard"||p.name=="seq") return true;
+			p.name=="derivR"||p.name=="domain"||p.name=="defined"||p.name=="holds"||p.name=="guard"||p.name=="seq") return true;
 		if(p.annotation !is null&&p.annotation.args.length) return true;
 		foreach(f;functions) if(f.name==p.name) return true;
 		foreach(q;p.args) if(special(q)) return true;
@@ -525,10 +525,10 @@ struct FunctionSyntax{
 				enforce(v.kind==TypeKind.set,"membership requires a set");
 				return finish(b.member(s,build(p.args[0],ctx,locals,v.fields[0],depth+1)));
 			}
-			if(p.name=="domain"||p.name=="defined"||p.name=="holds"){
+			if(p.name=="derivR"||p.name=="domain"||p.name=="defined"||p.name=="holds"){
 				enforce(p.args.length==1,"expected one argument to "~p.name);
 				auto x=build(p.args[0],ctx,locals,TypeId.init,depth+1);
-				return finish(p.name=="domain"?b.domain(x):p.name=="defined"?b.defined(x):b.holds(x));
+				return finish(p.name=="derivR"?b.derivative(x):p.name=="domain"?b.domain(x):p.name=="defined"?b.defined(x):b.holds(x));
 			}
 			if(p.name=="guard"||p.name=="seq"){
 				enforce(p.args.length==2,"expected two arguments to "~p.name);
@@ -1010,6 +1010,7 @@ struct FunctionSyntax{
 				case BoundOp.sequence:return "seq("~child(n.a)~","~child(n.b)~")";
 				case BoundOp.subset:return "("~child(n.a)~"⊆"~child(n.b)~")";
 				case BoundOp.member:return "("~child(n.b)~"∈"~child(n.a)~")";
+				case BoundOp.derivative:return "derivR("~child(n.a)~")";
 				case BoundOp.domain:return "domain("~child(n.a)~")";
 				case BoundOp.defined:return "defined("~child(n.a)~")";
 				case BoundOp.holds:return "holds("~child(n.a)~")";
