@@ -224,13 +224,6 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     if (r is null && booleanLaw && normalize)
         r = statistics(a,result,markers,false,normalize);
     if (r is null || normalize && mean && r.surviving.zero) return report;
-    if (!(mean || errorOnly || booleanLaw || unitLaw) && syntax !is null) {
-        auto law = mixtureReport(a,*syntax,result,markers,axis,r,normalize);
-        if (law.available) {
-            law.law.error = ((r.evidence-r.surviving)/r.evidence).toString;
-            return law;
-        }
-    }
     if (unitLaw && (!normalize || !r.evidence.zero)) {
         // On a singleton carrier the mass determines every total test.
         import qsym.collected : Points;
@@ -260,8 +253,13 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
             if (!law.literal.length) return report;
             report = Report(law,"BooleanProjection");
         }
-    } else if (!(mean || errorOnly) && r.evidence.one && r.surviving.one && syntax !is null) {
-        report = directDensity(a,*syntax,result,markers,axis);
+    } else if (!(mean || errorOnly) && syntax !is null && !r.surviving.zero && !r.evidence.zero) {
+        // Discharge null atomic summands before projecting a full mixture.
+        // Removing an arbitrary zero-scaled continuous component would
+        // change the domain of partial integrals.
+        if (r.evidence.one && r.surviving.one) report = directDensity(a,*syntax,result,markers,axis);
+        if (report.density == BoundTerm.init)
+            report = mixtureReport(a,*syntax,result,markers,axis,r,normalize);
         if (report.density == BoundTerm.init) return Report.init;
     } else if (!(mean || errorOnly) && markers && r.surviving.zero && !r.evidence.zero) {
         return nullProjection(a,result,true,normalize,r);
