@@ -31,7 +31,7 @@ struct BoundTerm{
 	@property uint id()const{ return index; }
 	bool opEquals(BoundTerm rhs)const{ return owner is rhs.owner&&index==rhs.index; }
 }
-enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange,derivative }
+enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange,derivative,chooseN }
 private bool distributionOperation(BoundOp op) @safe {
 	return op>=BoundOp.distributionDirac&&op<=BoundOp.distributionRange;
 }
@@ -42,7 +42,7 @@ struct BoundNode{
 }
 struct BinderHint{ string name,refinement; }
 private enum BindingRule:ushort{
-	refl,congr,activeSelection,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
+	refl,congr,activeSelection,chooseN,definedChoose,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
@@ -5569,6 +5569,12 @@ final class Bindings{
 		enforce((ty.kind==TypeKind.function_||ty.kind==TypeKind.pi)&&ty.fields[0]==types[x.type],"application type mismatch");
 		return intern(BoundNode(BoundOp.apply,f.context,typeId(ty.kind==TypeKind.pi?pool.instantiate(ty.fields[1],dimension(argument)):ty.fields[1]),function_.id,argument.id));
 	}
+	BoundTerm chooseN(BoundTerm n,BoundTerm k){
+		auto a=node(n),b=node(k);
+		enforce(a.context==b.context&&type(n)==scalarType(Sort.natural)&&type(n)==type(k),
+			"choose requires two natural arguments in the same context");
+		return intern(BoundNode(BoundOp.chooseN,a.context,a.type,n.id,k.id));
+	}
 	BoundTerm sequence(BoundTerm x,BoundTerm y){
 		auto a=node(x),b=node(y); enforce(a.context==b.context,"sequence context mismatch");
 		return intern(BoundNode(BoundOp.sequence,b.context,b.type,x.id,y.id));
@@ -6027,6 +6033,7 @@ final class Bindings{
 			case BoundOp.finiteSum:return finiteSum(args[0],args[1]);
 			case BoundOp.summation:return summation(args[0]);
 			case BoundOp.limit:return limit(args[0],n.data!=0);
+			case BoundOp.chooseN:return chooseN(args[0],args[1]);
 			case BoundOp.derivative:return derivative(args[0]);
 			case BoundOp.domain:return domain(args[0]);
 			case BoundOp.defined:return defined(args[0]);
@@ -30290,6 +30297,33 @@ final class Bindings{
 					}
 				}
 			}
+			if(next==BoundTerm.init&&current.op==BoundOp.chooseN&&steps<budget){
+				auto x=at(current.a),y=at(current.b);
+				auto a=node(x),b=node(y);
+				ulong k;
+				if(x==y){
+					next=sequence(x,scalar(ctx,arena.natural_(1))); extra=1;
+				}else if(naturalLiteral(y.id,k)&&k<=1){
+					next=k?x:sequence(x,scalar(ctx,arena.natural_(1))); extra=k?2:3;
+				}else if(a.op==BoundOp.scalar&&b.op==BoundOp.scalar&&
+						arena.isNumber(arena.at(a.data))&&arena.isNumber(arena.at(b.data))){
+					auto size=arena.number(arena.at(a.data)).re.numerator;
+					auto r=arena.number(arena.at(b.data)).re.numerator;
+					// Use the shorter side of Pascal's triangle. Each quotient
+					// is exact and the accumulated value never exceeds size choose r.
+					auto count=r>size?BigInt(0):(r<size-r?r:size-r);
+					if(count<=budget-steps&&count<=2048){
+						auto value=BigInt(r>size?0:1);
+						for(auto i=BigInt(1);i<=count;++i){
+							value=value*(size-count+i)/i;
+							++steps;
+						}
+						next=scalar(ctx,arena.number(Number(Rational(value,BigInt(1))),Sort.natural));
+						extra=0;
+					}
+				}
+				rule=BindingRule.chooseN;
+			}
 			if(next==BoundTerm.init&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.derivative&&steps<budget){
 				next=localDerivative(current,extra);
 				rule=BindingRule.localDerivative;
@@ -31617,6 +31651,8 @@ final class Bindings{
 							next=holds(conditional(at(child.a),defined(at(child.b)),defined(at(child.c)))); rule=BindingRule.conditionalDefined;
 						}else if(child.op==BoundOp.first||child.op==BoundOp.rest){
 							next=defined(at(child.a)); rule=BindingRule.projectionDefined;
+						}else if(child.op==BoundOp.chooseN){
+							next=both(defined(at(child.a)),defined(at(child.b))); rule=BindingRule.definedChoose;
 						}else if(child.op==BoundOp.pair||child.op==BoundOp.vectorCons){
 							next=both(defined(at(child.a)),defined(at(child.b))); rule=BindingRule.tensorDefined;
 						}else if(child.op==BoundOp.unit||child.op==BoundOp.vectorNil){ next=scalar(ctx,arena.boolean(true)); rule=BindingRule.tensorEval; }
@@ -32554,6 +32590,7 @@ final class Bindings{
 				auto sort=elementSort(types[n.type]);
 				return "(Summation.value "~(sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm")~")";
 			case BoundOp.limit:return "(Limit.value Filter."~(n.data?"atBot":"atTop")~")";
+			case BoundOp.chooseN:return "Binding.chooseValue";
 			case BoundOp.derivative:return "Derivative.value";
 			case BoundOp.domain:return "Binding.inputDomain";
 			case BoundOp.defined:return "Binding.definedValue";
@@ -36512,7 +36549,7 @@ final class Bindings{
 				case BoundOp.variable:
 					expr=".here"; foreach(j;0..n.data) expr="(.there "~expr~")";
 					expr=".var "~expr; break;
-				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.derivative,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
+				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.derivative,BoundOp.chooseN,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
 					// Elaborate the indexed children first. The Lean function alone
 					// does not determine its binding type indices. Passing it first triggers
 					// coercion searches through Ty.denote for each reified node.
@@ -42969,6 +43006,21 @@ final class Bindings{
 						"    Functions.leN, Functions.leZ, Functions.ltN, Functions.ltZ, Functions.nonzeroN, Functions.nonzeroZ]\n  all_goals omega\n";
 					proof=".ofDirect (fun ξ ρ => "~symbol~args~")"; break;
 				}
+				case BindingRule.definedChoose:{
+					auto q=nodes[n.a];
+					proof=".ofEq (fun ξ ρ => Binding.defined_binary_data Nat.choose ("~name(q.a)~".eval ξ ρ) ("~name(q.b)~".eval ξ ρ))";
+					break;
+				}
+				case BindingRule.chooseN:{
+					if(p.extra){
+						auto lemma=p.extra==1?"choose_self":p.extra==2?"choose_one":"choose_zero";
+						proof=".ofEq (fun ξ ρ => Binding."~lemma~" ("~name(n.a)~".eval ξ ρ))";
+					}else{
+						string nat(uint id){ return to!string(arena.number(arena.at(nodes[id].data)).re.numerator); }
+						proof=".ofEq (fun ξ ρ => Binding.choose_checked "~nat(n.a)~" "~nat(n.b)~" "~nat(p.to)~" rfl)";
+					}
+					break;
+				}
 				case BindingRule.naturalOffset:{
 					// A natural offset by literals, a step to its normal form.
 					string value(uint id){ return " ("~name(id)~".evalDirect ξ ρ)"; }
@@ -44518,7 +44570,7 @@ final class Bindings{
 				case BindingRule.congr:
 					if(n.op==BoundOp.conditional){ proof=".conditional "~proofName(p.left)~" "~proofName(p.right)~" "~proofName(p.extra); break; }
 					if(n.op==BoundOp.fixed){ auto ty=leanType(types[n.type]); proof=".unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue (.lam "~proofName(p.left)~")"; break; }
-					auto generic=distributionOperation(n.op)||n.op==BoundOp.derivative||n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.equal||n.op==BoundOp.typeEq||n.op==BoundOp.primitive||n.op==BoundOp.member||n.op==BoundOp.subset||n.op==BoundOp.domain||n.op==BoundOp.defined||n.op==BoundOp.holds||n.op==BoundOp.guard||n.op==BoundOp.pair||n.op==BoundOp.vectorCons||n.op==BoundOp.get||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.tensor;
+					auto generic=distributionOperation(n.op)||n.op==BoundOp.chooseN||n.op==BoundOp.derivative||n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.equal||n.op==BoundOp.typeEq||n.op==BoundOp.primitive||n.op==BoundOp.member||n.op==BoundOp.subset||n.op==BoundOp.domain||n.op==BoundOp.defined||n.op==BoundOp.holds||n.op==BoundOp.guard||n.op==BoundOp.pair||n.op==BoundOp.vectorCons||n.op==BoundOp.get||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.tensor;
 					auto op=generic?primitiveCongruence(n):
 						n.op==BoundOp.lambda?"lam":n.op==BoundOp.set?"set":n.op==BoundOp.apply?"app":"seq";
 					proof="."~op;

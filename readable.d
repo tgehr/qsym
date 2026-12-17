@@ -243,6 +243,7 @@ private struct Printer {
                 return wrap("useVar " ~ v);
             case BoundOp.apply: return call("app");
             case BoundOp.conditional: return call("choose");
+            case BoundOp.chooseN: return call("chooseN");
             case BoundOp.sequence: return call("Binding.Expr.seq");
             case BoundOp.bottom: return wrap("Binding.Expr.constant (a := " ~ ty() ~ ") none");
             case BoundOp.global: return wrap(text("Binding.Expr.constant (a := ",ty(),") (some (γ ",ty()," ",n.data,"))"));

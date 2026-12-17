@@ -1,4 +1,5 @@
 import QSym.Tensor
+import QSym.Binomial
 import QSym.DistributionAtomRows
 import QSym.DistributionAtomicKernel
 
@@ -41,6 +42,7 @@ abbrev castQR (x : S Γ .rational) : S Γ .real := .unary Functions.castQR.apply
 abbrev castNR (x : S Γ .natural) : S Γ .real := castQR (castZQ (castNZ x))
 abbrev castZR (x : S Γ .integer) : S Γ .real := castQR (castZQ x)
 abbrev powR (x : S Γ .real) (n : ℕ) : S Γ .real := .unary (Option.map (fun (x : ℝ) => x ^ n)) x
+abbrev chooseN (n k : S Γ .natural) : S Γ .natural := .binary Binding.chooseValue n k
 abbrev expR (x : S Γ .real) : S Γ .real := .unary Functions.expR.apply x
 abbrev invR (x : S Γ .real) : S Γ .real := .unary Value.inv x
 abbrev leR (x y : S Γ .real) : S Γ .bool := .binary Value.le x y
