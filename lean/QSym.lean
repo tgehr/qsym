@@ -240,6 +240,7 @@ import QSym.SqrtProducts
 import QSym.CFiniteRecurrence
 import QSym.CFiniteLagged
 import QSym.NaturalGrowth
+import QSym.CFiniteStride
 import QSym.ProductRecurrence
 import QSym.Ascent
 import QSym.Indicator

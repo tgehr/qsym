@@ -17,6 +17,15 @@ private Case[] cases(){ return [
  Case("PolynomialProduct","(n+1)*(n+2)","ℕ","",4),
  Case("GeometricProduct","2^n*3^n","ℕ","",5),
  Case("Fibonacci","get("~fib~",0)","ℕ","",6),
+ // Sampling a linear system gives a linear system of the same dimension.
+ Case("MatrixStride","get(((0,1),(1,1))^(3*n+1)@(0,1),0)","ℕ","",25),
+ Case("MatrixAdvance","get(((0,1),(1,1))^(n+2)@(0,1),0)","ℕ","",26),
+ Case("MatrixLag","get(((0,1),(1,1))^(n sub 1)@(0,1),0)","ℕ","",27),
+ Case("MatrixDelayedStride","get(((0,1),(1,1))^(2*(n sub 1)+1)@(0,1),0)","ℕ","",28),
+ Case("MatrixJordan","get(((1,1),(0,1))^(2*n+1)@(0,1),0)","ℕ","",29),
+ Case("MatrixZeroStride","get(((2,),)^(0*n+1)@(1,),0)","ℕ","",30),
+ Case("MatrixOddIndex","get(((0,1),(1,1))^(2*n+1)@(0,1),0)","ℕ","",31),
+ Case("MatrixNonlinear","get(((0,1),(1,1))^(n*n)@(0,1),0)","ℕ","",-1,2,0,false),
  Case("FibonacciProduct","get("~fib~",0)*get("~fib~",1)","ℕ","",7),
  Case("Integer","n*n","ℤ","",0,-2,-3),
  Case("RationalCast","3*n*n","ℚ","",8),
@@ -144,7 +153,9 @@ private long lagged(int which,uint n){
  return f[n];
 }
 private long force(int which,uint n){
- long a=0,b=1;foreach(i;0..n){auto c=a+b;a=b;b=c;}
+ long fibonacci(uint k){
+  long a=0,b=1;foreach(i;0..k){auto c=a+b;a=b;b=c;}return a;
+ }
  switch(which){
   case 0:return cast(long)n*n;
   case 1:return power(n,3);
@@ -152,8 +163,8 @@ private long force(int which,uint n){
   case 3:return n*power(2,n);
   case 4:return (cast(long)n+1)*(n+2);
   case 5:return power(2,n)*power(3,n);
-  case 6:return a;
-  case 7:return a*b;
+  case 6:return fibonacci(n);
+  case 7:return fibonacci(n)*fibonacci(n+1);
   case 8:return 3*cast(long)n*n;
   case 9:return power(-2,n);
   case 10:return n==0?1:0;
@@ -171,6 +182,13 @@ private long force(int which,uint n){
   case 22:return power(n*n+1,3);
   case 23:return (cast(long)n+1)*(cast(long)n-1);
   case 24:return (cast(long)n-2)*(cast(long)n+1);
+  case 25:return fibonacci(3*n+1);
+  case 26:return fibonacci(n+2);
+  case 27:return fibonacci(n-1);
+  case 28:return fibonacci(2*(n-1)+1);
+  case 29:return 2*n+1;
+  case 30:return 2;
+  case 31:return fibonacci(2*n+1);
   default:assert(0);
  }
 }
@@ -191,6 +209,11 @@ int main(string[] args){
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name.indexOf("Matrix")==0&&c.solved){
+   enforce(proof.indexOf("CFinite.coordinate_affine_eq ")>=0,c.name~" affine coordinate");
+   // A matrix power is sufficient for the sampled Fibonacci sequence.
+   if(c.name!="MatrixOddIndex") enforce(text.indexOf("get(")<0,c.name~" scalar closed form");
+  }
   if(c.name=="SeededCubic") enforce(text.indexOf("get(")<0&&proof.indexOf("ChainSpectra.value_polynomial ")>=0,c.name~" symbolic polynomial");
   if(c.name.indexOf("Pascal")==0||c.name=="PolynomialProduct"||c.name=="PolynomialPower"||c.name=="RepeatedProduct"){
    enforce(proof.indexOf("CFinite.polynomial_eq ")>=0,c.name~" compact forcing");
@@ -244,7 +267,7 @@ int main(string[] args){
  // The first recursive evaluation is at 2. Its subtraction must fail
  // even when the result is multiplied by zero. A subtraction under
  // an inactive branch does not justify dropping its outer guard.
- foreach(cost;["n sub 3","0*(n sub 3)","guard(defined(n sub 3),if n=2 then 2 else n sub 3)"]){
+ foreach(cost;["get(((0,1),(1,1))^(n sub 3)@(0,1),0)","n sub 3","0*(n sub 3)","guard(defined(n sub 3),if n=2 then 2 else n sub 3)"]){
   auto src="μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+("~cost~")";
   auto law=s.run(owner.arena,src,[],Options(DensityMode.preserve,true));
   enforce(s.exportCertificate(owner.arena,law).indexOf("CFiniteRecurrence.Prefix.delayedForce ")<0,"invalid delay");
