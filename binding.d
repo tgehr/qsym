@@ -51,7 +51,7 @@ private enum BindingRule:ushort{
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
-	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta
+	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -23048,6 +23048,57 @@ final class Bindings{
 			auto n=nodes[id];
 			return id==power?at(n.a):primitive(arena.at(n.data),[indexedBase(n.a,power)]);
 		}
+
+		// Partition a strict product by the index. First bring different
+		// powers together, then collect the coefficients of the new rate.
+		// This is a pointwise identity even when a factor is undefined.
+		enum RowGroup{ varying, power }
+		Result gatherSumFactors(BoundTerm x,RowGroup mode=RowGroup.varying,bool shifts=false){
+			bool selected(uint id){
+				if(mode==RowGroup.varying) return depends(at(id),0);
+				if(primitiveOp(id,Op.mul)) return selected(nodes[id].a)||selected(nodes[id].b);
+				auto power=indexedPower(id);
+				return power!=uint.max&&depends(at(nodes[power].b),0)&&!depends(at(nodes[power].a),0);
+			}
+			auto m=node(x);
+			if(shifts&&primitiveOp(x.id,Op.builtin)){
+				auto pow=arena.view(arena.at(m.data)).value;
+				if((pow==Builtin.powRN||pow==Builtin.powCN)&&!depends(at(m.a),0)&&primitiveOp(m.b,Op.builtin)){
+					auto e=nodes[m.b];
+					if(arena.view(arena.at(e.data)).value==Builtin.addN&&depends(at(e.a),0)!=depends(at(e.b),0)){
+						auto a=primitive(arena.at(m.data),[at(m.a),at(e.a)]),b=primitive(arena.at(m.data),[at(m.a),at(e.b)]);
+						auto product=primitive(scalarOperator(type(x),TensorOp.mul),[a,b]);
+						auto proof=emit(BindingRule.sumNaturalPowerAdd,x.id,product.id),rest=gatherSumFactors(product,mode,true);
+						return Result(rest.output,emit(BindingRule.trans,x.id,rest.output,proof,rest.proof));
+					}
+				}
+			}
+			if(!primitiveOp(x.id,Op.mul)||!selected(x.id))return Result(x.id,emit(BindingRule.refl,x.id,x.id));
+			auto mul=arena.at(m.data);
+			auto l=gatherSumFactors(at(m.a),mode,shifts),r=gatherSumFactors(at(m.b),mode,shifts),out_=primitive(mul,[at(l.output),at(r.output)]);
+			auto proof=emit(BindingRule.congr,x.id,out_.id,l.proof,r.proof);
+			bool grouped(uint id){return primitiveOp(id,Op.mul)&&!selected(nodes[id].a)&&selected(nodes[id].b);}
+			if(selected(l.output)&&(!selected(r.output)||!grouped(l.output)&&grouped(r.output))){
+				auto swap=primitive(mul,[at(r.output),at(l.output)]);
+				proof=emit(BindingRule.trans,x.id,swap.id,proof,emit(BindingRule.sumMulSwap,out_.id,swap.id));out_=swap;
+			}
+			auto q=node(out_);
+			if(grouped(q.a)&&selected(q.b)){
+				auto f=nodes[q.a],inner=primitive(mul,[at(f.b),at(q.b)]),shifted=primitive(mul,[at(f.a),inner]);
+				proof=emit(BindingRule.trans,x.id,shifted.id,proof,emit(BindingRule.sumMulAssocRight,out_.id,shifted.id));out_=shifted;
+				if(grouped(q.b)){
+					auto rest=gatherSumFactors(inner,mode,shifts),rebuilt=primitive(mul,[at(f.a),at(rest.output)]);
+					auto step=emit(BindingRule.congr,out_.id,rebuilt.id,emit(BindingRule.refl,f.a,f.a),rest.proof);
+					proof=emit(BindingRule.trans,x.id,rebuilt.id,proof,step);out_=rebuilt;
+				}
+			}
+			q=node(out_);
+			if(!selected(q.a)&&grouped(q.b)){
+				auto right=nodes[q.b],coefficient=primitive(mul,[at(q.a),at(right.a)]),flat=primitive(mul,[coefficient,at(right.b)]);
+				proof=emit(BindingRule.trans,x.id,flat.id,proof,emit(BindingRule.sumMulAssoc,out_.id,flat.id));out_=flat;
+			}
+			return Result(out_.id,proof);
+		}
 		// Round real comparisons only in a summand. These are equalities on
 		// partial values, including negative and undefined bounds.
 		Result roundSumBounds(BoundTerm t,bool splitMasks=false,bool expandExponent=false){
@@ -23140,22 +23191,7 @@ final class Bindings{
 							auto out_=primitive(arena.call(sort==Sort.real_?Builtin.powRN:Builtin.powCN,[arena.number(Number(0),sort),arena.natural_(0)]),[ratio,index]);
 							return Result(out_.id,emit(BindingRule.sumElementaryPower,t.id,out_.id,uint.max,uint.max,form));
 						}
-						Result gather(BoundTerm x){
-							auto m=node(x);if(m.op!=BoundOp.primitive||arena.view(arena.at(m.data)).op!=Op.mul)return Result(x.id,emit(BindingRule.refl,x.id,x.id));
-							auto l=gather(at(m.a)),r=gather(at(m.b)),out_=primitive(arena.at(m.data),[at(l.output),at(r.output)]);
-							auto proof=emit(BindingRule.congr,x.id,out_.id,l.proof,r.proof);
-							if(depends(at(l.output),0)&&!depends(at(r.output),0)){
-								auto swap=primitive(arena.at(m.data),[at(r.output),at(l.output)]);
-								proof=emit(BindingRule.trans,x.id,swap.id,proof,emit(BindingRule.sumMulSwap,out_.id,swap.id));out_=swap;
-							}
-							auto q=node(out_),right=nodes[q.b];
-							if(!depends(at(q.a),0)&&right.op==BoundOp.primitive&&arena.view(arena.at(right.data)).op==Op.mul&&!depends(at(right.a),0)){
-								auto coefficient=primitive(arena.at(m.data),[at(q.a),at(right.a)]),flat=primitive(arena.at(m.data),[coefficient,at(right.b)]);
-								proof=emit(BindingRule.trans,x.id,flat.id,proof,emit(BindingRule.sumMulAssoc,out_.id,flat.id));out_=flat;
-							}
-							return Result(out_.id,proof);
-						}
-						auto grouped=gather(arg);
+						auto grouped=gatherSumFactors(arg);
 						if(grouped.output!=arg.id){
 							auto out_=primitive(arena.at(n.data),[at(grouped.output)]);
 							return Result(out_.id,emit(BindingRule.congr,t.id,out_.id,grouped.proof));
@@ -30379,6 +30415,26 @@ final class Bindings{
 								return Result(out_.id,uint.max);
 							}
 						}
+					}
+				}
+				if(next==BoundTerm.init&&steps<budget&&naturalIndex(current.a)&&primitiveOp(nodes[current.a].a,Op.mul)){
+					// Bring powers together before collecting a common coefficient.
+					// Keep the direct and known-convergent rules above as the first choice.
+					uint powers,visited;
+					void inspect(uint id){
+						if(++visited>128) return;
+						if(primitiveOp(id,Op.mul)){ inspect(nodes[id].a);inspect(nodes[id].b);return; }
+						auto p=indexedPower(id);
+						if(p!=uint.max&&depends(at(nodes[p].b),0)&&!depends(at(nodes[p].a),0)) ++powers;
+					}
+					inspect(nodes[current.a].a);
+					auto mode=powers>1?RowGroup.power:RowGroup.varying;
+					auto row=visited<=128&&powers?gatherSumFactors(at(nodes[current.a].a),mode,true):Result(nodes[current.a].a,uint.max);
+					if(row.output!=nodes[current.a].a){
+						auto fn=inheritHint(at(current.a),lambda(at(row.output))),out_=summation(fn);
+						auto fp=emit(BindingRule.congr,current.a,fn.id,row.proof),sp=emit(BindingRule.congr,result.output,out_.id,fp);
+						++steps; chain~=RewriteFrame(t.id,result.output,result.proof,sp);
+						return Result(out_.id,uint.max);
 					}
 				}
 				if(next==BoundTerm.init){ next=solveFinite(at(result.output),extra,true); rule=BindingRule.rangeSolution; }
@@ -39112,6 +39168,12 @@ final class Bindings{
 				case BindingRule.sumMulAssoc:
 					auto right=nodes[n.b];
 					proof=".ofEq (fun ξ ρ => SummationElementary.mul_assoc ("~name(n.a)~".eval ξ ρ) ("~name(right.a)~".eval ξ ρ) ("~name(right.b)~".eval ξ ρ))";break;
+				case BindingRule.sumMulAssocRight:
+					auto left=nodes[n.a];
+					proof=".ofEq (fun ξ ρ => (SummationElementary.mul_assoc ("~name(left.a)~".eval ξ ρ) ("~name(left.b)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ)).symm)";break;
+				case BindingRule.sumNaturalPowerAdd:
+					auto e=nodes[n.b],suffix=arena.view(arena.at(n.data)).value==Builtin.powRN?"R":"C";
+					proof=".ofEq (fun ξ ρ => Generated.r_sum_add_power_"~suffix~"N ("~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))";break;
 				case BindingRule.sumCastMul:
 					auto child=nodes[n.a],suffix=["NZ","ZQ","QR","RC"][arena.view(arena.at(n.data)).value-Builtin.castNZ];
 					proof=".ofEq (fun ξ ρ => SummationElementary.cast"~suffix~"_mul ("~name(child.a)~".eval ξ ρ) ("~name(child.b)~".eval ξ ρ))";break;
