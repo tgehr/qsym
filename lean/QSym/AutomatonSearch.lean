@@ -196,9 +196,23 @@ macro "qsym_verify_search " word:term:max : tactic => `(tactic| (
     simp [Option.map, paired, Value.nonzero, integrate, BinaryWalk.point_bind]
 ))
 
+/-- Reuse the same search calculation whichever direction the independent
+row was built. Both generators leave the identical final observation goal. -/
+macro "qsym_sampled_row " n:term:max q:term:max p:term:max w:term:max : tactic =>
+  `(tactic| (
+    first
+    | qsym_countdown_steps $n $q $p $w
+    | (qsym_loop_evaluate
+       first
+       | refine forward_bind_raw $n $q $p false true state row $w ?_ ?_ ?_
+       | refine forward_bind $n $q $p false true state row $w (by norm_num) ?_ ?_ ?_
+       · qsym_loop_transition
+       · qsym_loop_transition)
+  ))
+
 macro "qsym_recursive_substring " n:term:max q:term:max p:term:max word:term:max : tactic =>
   `(tactic| (
-    qsym_countdown_steps $n $q $p (contains $word)
+    qsym_sampled_row $n $q $p (contains $word)
     qsym_verify_search $word
   ))
 
@@ -207,7 +221,7 @@ macro "qsym_recursive_prefix_substring " n:term:max q:term:max p:term:max word:t
     first
     | apply report_raw (product_drop $n $q $p (contains $word) (by norm_num))
     | apply report (product_drop $n $q $p (contains $word) (by norm_num))
-    qsym_countdown_steps $n $q $p (fun xs => contains $word xs.dropLast)
+    qsym_sampled_row $n $q $p (fun xs => contains $word xs.dropLast)
     qsym_verify_search $word
   ))
 

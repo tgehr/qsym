@@ -154,7 +154,7 @@ private struct Product {
                 forward(step,app.b) : backward(step,app.b))) return false;
         if (!projected) return !descending;
         auto result = success(body), head = node(result);
-        if (descending && result == absent) {
+        if (!materialized && result == absent) {
             search = RowSearch(w);
             return search.read(body,count);
         }

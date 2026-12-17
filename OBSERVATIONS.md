@@ -212,8 +212,8 @@ membership also checks the direction and spacing of the progression.
 ## Searching an independent row
 
 A Boolean append loop or recursive countdown can describe a product
-without constructing its exponentially many possible rows. For a checked
-recursive product followed by a fixed-word search, the terminal observer
+without constructing its exponentially many possible rows. For either checked
+product followed by a fixed-word search, the terminal observer
 checks the slice bounds, all lookup offsets and domains, the equality
 tests, the advance, and the two branch results. It then uses the same
 overlap-aware automaton as [the table command](README.md#finite-state-observations).
