@@ -139,7 +139,7 @@ struct FunctionSyntax{
 	}
 	private bool reserved(string name){
 		return distributionName(name)||typeAlias(name)||isConstructor(name)||name=="λ"||name=="lambda"||name=="μ"||name=="mu"||name=="μ₀"||name=="mu0"||name=="undefined"||name=="if"||name=="then"||name=="else"||
-			name=="∑"||name=="sum"||name=="popcount"||name=="choose"||name=="derivR"||name=="domain"||name=="defined"||name=="holds"||name=="guard"||name=="seq"||name=="Set"||name=="sub"||name=="dot"||name=="get"||name=="Π"||name=="Pi";
+			name=="∑"||name=="sum"||name=="prodN"||name=="popcount"||name=="choose"||name=="derivR"||name=="domain"||name=="defined"||name=="holds"||name=="guard"||name=="seq"||name=="Set"||name=="sub"||name=="dot"||name=="get"||name=="Π"||name=="Pi";
 	}
 	private bool distributionName(string name){
 		foreach(n;["Distribution","Dist","Λ","distribution","∫","integral","λ","δ","dirac","lebesgueD","positiveLebesgueD","λ₊","zeroD","addD","scaleD","weightD","bindD","integralD","sumD","rangeD","massD","densityAtD","graphFibreD","maskedGraphD","pushforwardOnD","radiusImageD","inverseCoverD","inversePartD"])
@@ -179,11 +179,68 @@ struct FunctionSyntax{
 		if(p.name=="$type"||p.name=="$arrowtype"||p.name=="$tuple"||p.name=="$matmul"||p.name=="dot"||p.name=="get") return true;
 		if(typeAlias(p.name)||p.name=="Set"||distributionName(p.name)||p.name=="$distribution"||p.name=="$integral"||p.name=="$disintegrate"||p.name=="$distributionApply") return true;
 		if(p.name=="$sum"||p.name=="$lim"||p.name=="$fix"||p.name=="$fixZero"||p.name=="$bottom"||p.name=="$lambda"||p.name=="$set"||p.name=="$apply"||p.name=="$member"||p.name=="$subset"||
-			p.name=="popcount"||p.name=="choose"||p.name=="derivR"||p.name=="domain"||p.name=="defined"||p.name=="holds"||p.name=="guard"||p.name=="seq") return true;
+			p.name=="prodN"||p.name=="popcount"||p.name=="choose"||p.name=="derivR"||p.name=="domain"||p.name=="defined"||p.name=="holds"||p.name=="guard"||p.name=="seq") return true;
 		if(p.annotation !is null&&p.annotation.args.length) return true;
 		foreach(f;functions) if(f.name==p.name) return true;
 		foreach(q;p.args) if(special(q)) return true;
 		return false;
+	}
+	// Evaluate a factor under new binders without capturing its free
+	// variables. Keep applications explicit for symbolic products.
+	private BoundTerm productFactor(Bindings b,BoundTerm kernel,BoundTerm index,uint[] shift,bool expand){
+		auto inner=b.context(index),fn=b.node(kernel);
+		if(expand&&fn.op==BoundOp.lambda&&!b.telescope){
+			BoundTerm[] values=[index];
+			foreach(i;shift) values~=b.variable(inner,i);
+			return b.substitute(b.at(fn.a),inner,values);
+		}
+		return b.apply(b.rename(kernel,inner,shift),index);
+	}
+	// P(0) = 1 and P(k+1) = P(k) · kernel(k). A zero length never
+	// visits the kernel. Every multiplication in a nonempty product
+	// remains strict, including factors after a zero.
+	private BoundTerm numericProduct(Arena a,Bindings b,BoundTerm count,BoundTerm kernel,
+			BoundTerm delegate(BoundTerm,BoundTerm,BoundTerm) @safe branch=null){
+		auto ctx=b.context(count),nat=scalarType(Sort.natural);
+		Sort sort;
+		enforce(scalarSort(pool.view(b.type(kernel)).fields[1],sort)&&sort!=Sort.boolean,
+			"expected numeric or distribution factors");
+		auto inner=b.push(b.push(ctx,b.type(kernel)),nat);
+		auto k=b.variable(inner,0),one=a.number(Number(1),sort),unit=a.natural_(1);
+		auto index=b.primitive(a.call(Builtin.subN,[unit,unit]),[k,b.scalar(inner,unit)]);
+		auto prefix=b.apply(b.variable(inner,1),index);
+		auto nonempty=b.primitive(a.nonzero(unit),[k]);
+		// Expose constant coefficients to the scalar recurrence solver.
+		auto fn=b.node(kernel);
+		bool constant=branch !is null&&fn.op==BoundOp.lambda&&!b.telescope&&!b.depends(b.at(fn.a),0);
+		uint[] shift;
+		foreach(i;0..b.depth(ctx)) shift~=i+2;
+		auto factor=productFactor(b,kernel,index,shift,constant);
+		auto step=b.primitive(a.mul(one,one,true),[prefix,factor]),empty=b.scalar(inner,one);
+		auto body=constant?branch(nonempty,step,empty):b.conditional(nonempty,step,empty);
+		return b.apply(b.fixed(b.lambda(body)),count);
+	}
+	// A remaining indexed product is printed as a binder only if its
+	// kernel escapes both recursion variables and re-expansion agrees.
+	private bool numericFactors(Arena a,Bindings b,BoundTerm t,out BoundTerm count,out BoundTerm kernel){
+		auto app=b.node(t),f=b.at(app.a),body=b.node(b.at(b.node(f).a));
+		Sort sort;
+		if(b.telescope||body.op!=BoundOp.lambda||b.type(b.at(app.b))!=scalarType(Sort.natural)||
+			!scalarSort(b.type(t),sort)||sort==Sort.boolean) return false;
+		auto branch=b.node(b.at(body.a));
+		if(branch.op!=BoundOp.conditional) return false;
+		auto step=b.node(b.at(branch.b));
+		if(step.op!=BoundOp.primitive||step.b==uint.max) return false;
+		auto rhs=b.node(b.at(step.b));
+		if(rhs.op!=BoundOp.apply||b.type(b.at(rhs.a))!=b.type(f)) return false;
+		auto lifted=b.at(rhs.a);
+		if(b.depends(lifted,0)||b.depends(lifted,1)) return false;
+		auto ctx=b.context(t);
+		BoundTerm[] values=[b.bottom(ctx,scalarType(Sort.natural)),b.bottom(ctx,b.type(f))];
+		foreach(i;0..b.depth(ctx)) values~=b.variable(ctx,i);
+		kernel=b.substitute(lifted,ctx,values);
+		count=b.at(app.b);
+		return numericProduct(a,b,count,kernel)==t;
 	}
 	private TypeId commonType(TypeId x,TypeId y){
 		if(x==y) return x; auto v=pool.view(x),w=pool.view(y);
@@ -529,6 +586,38 @@ struct FunctionSyntax{
 				enforce(p.args.length==1,"expected one argument to "~p.name);
 				auto x=build(p.args[0],ctx,locals,TypeId.init,depth+1);
 				return finish(p.name=="derivR"?b.derivative(x):p.name=="domain"?b.domain(x):p.name=="defined"?b.defined(x):b.holds(x));
+			}
+			if(p.name=="prodN"){
+				bool interval=p.args.length==3;
+				enforce(interval||p.args.length==2,"prodN requires a length or endpoints, and an indexed family");
+				auto nat=scalarType(Sort.natural),indexType=interval?scalarType(Sort.integer):nat;
+				auto kernel=build(p.args[$-1],ctx,locals,TypeId.init,depth+1),ty=pool.view(b.type(kernel));
+				enforce(ty.kind==TypeKind.function_&&ty.fields[0]==indexType,"product index type mismatch");
+				BoundTerm count;
+				if(!interval) count=build(p.args[0],ctx,locals,nat,depth+1);
+				else{
+					// The difference is integral, so floorN also handles a
+					// reversed interval by returning zero. Shift the index
+					// under a fresh binder to avoid capturing either bound.
+					auto lo=build(p.args[0],ctx,locals,indexType,depth+1);
+					auto hi=build(p.args[1],ctx,locals,indexType,depth+1);
+					auto z=a.integer(0),plus=a.add(z,z);
+					auto neg=b.primitive(a.mul(z,z),[b.scalar(ctx,a.integer(-1)),lo]);
+					auto width=b.primitive(plus,[hi,neg]);
+					count=b.primitive(a.call(Builtin.floorN,[a.real_(0)]),[coerce(width,scalarType(Sort.real_))]);
+					auto scope_=b.push(ctx,nat);
+					uint[] shift;
+					foreach(i;0..b.depth(ctx)) shift~=i+1;
+					auto j=coerce(b.variable(scope_,0),indexType);
+					auto offset=b.primitive(plus,[b.rename(lo,scope_,shift),j]);
+					auto body=productFactor(b,kernel,offset,shift,true);
+					kernel=b.hint(b.lambda(body),b.binderHint(kernel).name);
+				}
+				if(pool.view(ty.fields[1]).kind==TypeKind.distribution){
+					import qsym.productterm : distributionProduct;
+					return finish(distributionProduct(a,b,count,kernel));
+				}
+				return finish(numericProduct(a,b,count,kernel,&conditional));
 			}
 			if(p.name=="popcount"){
 				enforce(p.args.length==1,"popcount requires one natural argument");
@@ -1014,6 +1103,16 @@ struct FunctionSyntax{
 					return "("~operand(n.a)~"="~operand(n.b)~")";
 				case BoundOp.apply:
 					auto f=b.node(b.at(n.a));
+					if(f.op==BoundOp.distributionKernel||f.op==BoundOp.fixed){
+						import qsym.productterm : distributionFactors;
+						BoundTerm count,kernel;
+						if(f.op==BoundOp.fixed?numericFactors(a,b,t,count,kernel):distributionFactors(a,b,t,count,kernel)){
+							auto limit=child(count.id),fn=b.node(kernel);
+							if(fn.op!=BoundOp.lambda) return "prodN("~limit~","~child(kernel.id)~")";
+							auto index=fresh(locals,b.binderHint(kernel).name);
+							return "∏("~index~"<"~limit~"). "~render(b.at(fn.a),[index]~locals,depth+1);
+						}
+					}
 					if(f.op==BoundOp.distributionMaskedGraph) goto case BoundOp.distributionGraphFibre;
 					auto parameter=pool.view(b.type(b.at(n.a))).fields[0];
 					auto callee=f.op==BoundOp.variable||f.op==BoundOp.global?child(n.a):"("~child(n.a)~")";
@@ -1082,6 +1181,10 @@ struct FunctionSyntax{
 				}
 				Sort sort; enforce(scalarSort(b.type(x),sort),"non-scalar primitive argument");
 				auto name=v.op==BoundOp.variable?locals[v.data]:v.op==BoundOp.apply||v.op==BoundOp.chooseN||v.op==BoundOp.popcount?render(x,locals,depth+1):"("~render(x,locals,depth+1)~")";
+				// Inside a larger scalar expression a product binder needs
+				// parentheses so that a trailing operand stays outside it.
+				import std.string : startsWith;
+				if(v.op==BoundOp.apply&&name.startsWith("∏")) name="("~name~")";
 				if(v.op==BoundOp.variable) variables~=PrintedOperand(x.id,name,sort);
 				else if(v.op==BoundOp.finiteSum||v.op==BoundOp.summation) sums~=PrintedOperand(x.id,name,sort);
 				else opaque~=PrintedOperand(x.id,name,sort);

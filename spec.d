@@ -144,6 +144,40 @@ struct Parser{
 		if((token.text=="Π"||token.text=="Pi")&&lookahead.next().text=="("){
 			auto p=pattern("$type",[]); p.annotation=typeExpression(depth+1); return p;
 		}
+		// Endpoints stay outside the scope of the product index. The
+		// one-sided form ranges over naturals, a ≤ i < b over integers.
+		if(take("∏")){
+			expect("(");
+			Pattern lower,upper;
+			string name,index;
+			lookahead=lexer;
+			bool refinement=token.kind==TokenKind.identifier&&lookahead.next().text==":";
+			if(refinement){
+				name=ident(); expect(":"); expect("{"); index=ident();
+				if(!take("∈")) expect(":");
+				auto sort=parseSort(ident()); expect("|");
+				enforce(sort==Sort.natural||sort==Sort.integer,"finite product requires an ℕ or ℤ index");
+				if(sort==Sort.integer){ lower=sum(depth+1); expect("<="); }
+				expect(index);
+			}else{
+				lookahead=lexer;
+				if(token.kind!=TokenKind.identifier||lookahead.next().text!="<"){
+					lower=sum(depth+1); expect("<=");
+				}
+				name=ident();
+			}
+			expect("<"); upper=expression(depth+1);
+			if(refinement){
+				import qsym.distribution_syntax : distributionOccurs;
+				enforce(!distributionOccurs(upper,index)&&(lower is null||!distributionOccurs(lower,index)),
+					"a product bound cannot depend on its own index");
+				expect("}");
+			}
+			expect(")"); expect("."); auto factor=pattern("$lambda",[expression(depth+1)]);
+			factor.binder=name; factor.annotation=new TypePattern(lower is null?"Nat":"Int");
+			auto product=pattern("prodN",lower is null?[upper,factor]:[lower,upper,factor]); product.called=true;
+			return product;
+		}
 		if((token.text=="∑"||token.text=="sum")&&lookahead.next().text=="("){
 			next(); expect("("); auto name=ident(); expect(":"); auto ty=typeExpression(depth+1);
 			expect(")"); expect("."); auto p=pattern("$sum",[expression(depth+1)]); p.binder=name; p.annotation=ty; return p;

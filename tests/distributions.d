@@ -610,6 +610,29 @@ private Case[] cases(){
 	Case("ConditionalChartInterval","∫dx [0≤x≤1]·λ[sin(x+a⁻¹)]","ℝ","guard(a≠0,(-1)^floor((1/2·π+1+a⁻¹)·π⁻¹)·sin(1+a⁻¹)-(-1)^floor((1/2·π+a⁻¹)·π⁻¹)·sin(a⁻¹)+2·floor((1/2·π+1+a⁻¹)·π⁻¹)-2·floor((1/2·π+a⁻¹)·π⁻¹))"),
 	Case("ConditionalChartAffine","∫dx [0≤x≤1]·λ[x*a⁻¹]","ℝ","guard(a≠0,abs(a)⁻¹)"),
 	Case("ConditionalReturnBind","λ(p:𝔹).bindD(if p then δ((1:ℝ)) else δ((2:ℝ)),λ(x:ℝ).δ(x))","𝔹→Distribution(ℝ)","λ(p:𝔹). Λ(x:ℝ). if p then δ(1)[x] else δ(2)[x]"),
+	Case("ProductEmpty","∏(i<0). undefined(ℝ)","ℝ","1"),
+	Case("ProductNatural","∏(i<5). i+1","ℕ","120"),
+	Case("ProductInteger","prodN(3,λ(i:ℕ). -2)","ℤ","-8"),
+	Case("ProductRational","∏(i<4). 1/2","ℚ","1/16"),
+	Case("ProductReal","∏(i<3). (1/2:ℝ)","ℝ","1/8"),
+	Case("ProductComplex","∏(i<3). ⅈ","ℂ","-ⅈ"),
+	Case("ProductConstant","λ(n:ℕ).λ(x:ℝ).∏(i<n).x","ℕ→ℝ→ℝ","λ(n:ℕ). λ(x:ℝ). x^n"),
+	Case("ProductIndexed","λ(n:ℕ).∏(i<n).i+1","ℕ→ℕ","λ(n:ℕ). ∏(i<n). i+1"),
+	Case("ProductNested","∏(i<3). ∏(j<i). j+2","ℕ","12"),
+	Case("ProductScope","λ(n:ℕ).∏(n<n). n+1","ℕ→ℕ","λ(n:ℕ). ∏(n1<n). n1+1"),
+	Case("ProductStrict","defined(∏(i<3). if i=0 then 0 else undefined(ℝ))","𝔹","false"),
+	Case("ProductUndefined","defined(∏(i<undefined(ℕ)). 42)","𝔹","false"),
+	Case("ProductContext","λ(n:ℕ).1+(∏(i<n).i+1)","ℕ→ℕ","λ(n:ℕ). 1+(∏(i<n). i+1)"),
+	Case("ProductCaptured","λ(x:ℝ).∏(i<3).x+i","ℝ→ℝ","λ(x:ℝ). x·(x+1)·(x+2)"),
+	Case("ProductSigned","∏(-1≤i<2). i+3","ℤ","24"),
+	Case("ProductNegative","∏(-3≤i<0). i","ℤ","-6"),
+	Case("ProductEmptyReversed","∏(2≤i<-3). undefined(ℝ)","ℝ","1"),
+	Case("ProductEmptyEqual","∏(2≤i<2). undefined(ℤ)","ℤ","1"),
+	Case("ProductSubset","∏(i:{j∈ℕ|j<5}). i+1","ℕ","120"),
+	Case("ProductSubsetInt","∏(i:{j:ℤ|-3≤j<0}).i","ℤ","-6"),
+	Case("ProductSignedScope","λ(n:ℤ).∏(n≤n<n+3).n","ℤ→ℤ","λ(n:ℤ). n·(n+1)·(n+2)"),
+	Case("ProductSignedDynamic","λ(n:ℤ).∏(-2≤i<n).2","ℤ→ℕ","λ(n:ℤ). 2^floorN(n+2)"),
+	Case("ProductSignedInput","prodN(-2,0,λ(i:ℤ).i)","ℤ","2"),
 	Case("PopcountZero","popcount(0)","ℕ","0"),
 	Case("PopcountOne","popcount(1)","ℕ","1"),
 	Case("PopcountSparse","popcount(18446744073709551617)","ℕ","2"),
@@ -7501,6 +7524,8 @@ private void checkPresentationSyntax(){
 	check("λ(f:ℕ→ℕ). (1/(0:ℝ))·(δ(f)+δ(f))","λ(f:ℕ→ℕ). scaleD(1/(0:ℝ),addD(δ(f),δ(f)))");
 	check("(2·(δ(1)+δ(2)):Distribution(ℝ))","(scaleD(2,addD(δ(1),δ(2))):Distribution(ℝ))");
 	check("Λx. (1/(0:ℝ))·(δ(1)[x]+δ(2)[x])","weightD(λ(x:ℝ).(1/(0:ℝ)),addD(δ((1:ℝ)),δ((2:ℝ))))");
+	foreach(source;["∏(i<3). i<2","∏(i<1/2). i","prodN(3,λ(i:ℤ).i)","prodN(3)",
+		"∏(i:{j∈ℕ|j<j}). i","∏(i:{j∈ℕ|k<3}). i","∏(-1/2≤i<2).i"]) assertThrown(s.run(a,source),source);
 	foreach(source;["δ(1)·δ(2)","1+δ(1)","δ(true)+δ(1)"]) assertThrown(s.run(a,source),source);
 }
 
