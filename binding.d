@@ -509,8 +509,8 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
 private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
-private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,polynomial,coordinate,progression,dilation,affine,delayed,register }
-private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate,stride,start; bool scaleLeft; Term value; Term[] matrix,initial,output; }
+private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,polynomial,coordinate,progression,sampling,affine,delayed,register }
+private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate,stride,start; bool scaleLeft,periodic; Term value,modulus; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
 private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; uint lag; }
 private struct DivideExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; }
@@ -14669,20 +14669,46 @@ final class Bindings{
 			foreach(i;0..k) m.initial=advance(m.initial,1);
 			return register(save(m),shift);
 		}
-		// Both divN(n,k) and floorN(n * (1/k)) sample the same
-		// sequence. A k-block rotation applies the original transition
-		// only when the last block wraps around.
-		uint dilate(uint exponent,CFiniteSequence base){
-			auto q=nodes[exponent]; Term scale; bool left; Number amount; uint numerator;
-			if(call(exponent,Builtin.divN)){
-				if(!constant(q.b)||!arena.isNumber(arena.at(nodes[q.b].data))) return uint.max;
+		// Read a checked remainder only if both occurrences of the numerator
+		// and the modulus coincide. Other checked differences are polynomials.
+		bool sampled(uint id){
+			if(call(id,Builtin.divN)||call(id,Builtin.floorN)) return true;
+			if(!call(id,Builtin.subN)||!call(nodes[id].b,Builtin.mulN)) return false;
+			auto product=nodes[nodes[id].b];
+			return call(product.a,Builtin.divN)&&nodes[product.a].a==nodes[id].a&&nodes[product.a].b==product.b;
+		}
+		// Quotients hold each state for k steps. Remainders select one
+		// of the first k outputs cyclically. Apply affine reindexing last.
+		uint sample(uint exponent,CFiniteSequence base){
+			auto q=nodes[exponent]; Term scale,modulus; bool left,periodic; Number amount; uint numerator;
+			if(call(exponent,Builtin.divN)||call(exponent,Builtin.subN)){
+				periodic=call(exponent,Builtin.subN);
+				auto den=periodic?nodes[q.b].b:q.b;
+				if(!constant(den)||!arena.isNumber(arena.at(nodes[den].data))) return uint.max;
 				numerator=q.a;
-				amount=arena.number(arena.at(nodes[q.b].data));
-			}else if(call(exponent,Builtin.floorN)&&call(q.a,Builtin.castQR)&&call(nodes[q.a].a,Builtin.mulQ)){
-				auto product=nodes[nodes[q.a].a];
+				amount=arena.number(arena.at(nodes[den].data));
+			}else if(call(exponent,Builtin.floorN)&&call(q.a,Builtin.castQR)){
+				auto ratio=nodes[q.a].a;
+				if(call(ratio,Builtin.castZQ)){
+					// floorN(z - floor(z/k)*k), with subtraction performed
+					// in ℤ. Preserve the actual denominator for replay.
+					auto sum=nodes[nodes[ratio].a];
+					if(!call(nodes[ratio].a,Builtin.addZ)||!call(sum.a,Builtin.castNZ)||!call(sum.b,Builtin.mulZ)) return uint.max;
+					auto neg=nodes[sum.b];
+					if(!constant(neg.a)||arena.at(nodes[neg.a].data)!=arena.integer(-1)||!call(neg.b,Builtin.mulZ)) return uint.max;
+					auto prod=nodes[neg.b];
+					if(!call(prod.a,Builtin.floorR)||!call(nodes[prod.a].a,Builtin.castQR)||!constant(prod.b)) return uint.max;
+					modulus=arena.at(nodes[prod.b].data);
+					ratio=nodes[nodes[prod.a].a].a;
+					periodic=true;
+					numerator=nodes[sum.a].a;
+				}
+				if(!call(ratio,Builtin.mulQ)) return uint.max;
+				auto product=nodes[ratio];
 				left=constant(product.a);
 				auto v=left?product.b:product.a,c=left?product.a:product.b;
 				if(!call(v,Builtin.castZQ)||!call(nodes[v].a,Builtin.castNZ)||!constant(c)) return uint.max;
+				if(periodic&&(left||nodes[nodes[v].a].a!=numerator)) return uint.max;
 				numerator=nodes[nodes[v].a].a;
 				scale=arena.at(nodes[c].data);
 				auto factor=arena.view(scale);
@@ -14692,16 +14718,36 @@ final class Bindings{
 					if(!literalNumber(scale,amount)||amount.zero) return uint.max;
 					amount=Number(1)/amount;
 				}
+				Number expected;
+				if(periodic&&(!literalNumber(modulus,expected)||expected!=amount)) return uint.max;
 			}else return uint.max;
 			if(!amount.im.zero||!amount.re.small||amount.re.integer<=0||amount.re.integer>limit) return uint.max;
 			auto k=cast(uint)amount.re.integer,d=base.size;
-			if(!d||d*k>limit) return uint.max;
+			if(!d||(!periodic&&d*k>limit)) return uint.max;
 			CFiniteSequence m;
-			m.kind=CFiniteKind.dilation; m.sort=base.sort; m.source=base.source; m.stride=k;
+			m.kind=CFiniteKind.sampling; m.sort=base.sort; m.source=base.source; m.stride=k; m.periodic=periodic;
 			m.a=save(base); if(m.a==uint.max) return uint.max;
-			m.size=k*d; m.value=scale; m.scaleLeft=left; m.b=numerator;
+			m.size=periodic?k:k*d; m.value=scale; m.modulus=modulus; m.scaleLeft=left; m.b=numerator;
 			auto zeroEntry=zero(m.sort),unit=one(m.sort);
-			foreach(i;0..m.size){
+			if(periodic){
+				// The initial table is the output of each successive state,
+				// with multiplication order fixed by CFinite.dot.
+				auto state=base.initial;
+				Term dot(Term[] row){
+					auto x=zeroEntry;
+					foreach_reverse(i;0..d) x=arena.add(arena.mul(row[i],state[i],true),x,true);
+					return x;
+				}
+				foreach(i;0..k){
+					m.initial~=dot(base.output);
+					m.output~=i==0?unit:zeroEntry;
+					foreach(j;0..k) m.matrix~=j==(i+1)%k?unit:zeroEntry;
+					if(i+1==k) break;
+					Term[] next;
+					foreach(j;0..d) next~=dot(base.matrix[j*d..(j+1)*d]);
+					state=next;
+				}
+			}else foreach(i;0..m.size){
 				m.initial~=base.initial[i%d];
 				m.output~=i<d?base.output[i]:zeroEntry;
 				foreach(j;0..m.size)
@@ -14724,9 +14770,9 @@ final class Bindings{
 				}
 			}else if(q.op==BoundOp.primitive){
 				auto f=arena.view(arena.at(q.data));
-				if(call(id,Builtin.divN)||call(id,Builtin.floorN)){
+				if(sampled(id)){
 					auto child=atom(CFiniteKind.index,Sort.natural,id);
-					if(child!=uint.max) result=dilate(id,models[child]);
+					if(child!=uint.max) result=sample(id,models[child]);
 				}
 				else if(call(id,Builtin.subN)) result=polynomial(id);
 				else if(f.op==Op.builtin&&f.value>=Builtin.castNZ&&f.value<=Builtin.castRC){
@@ -14736,9 +14782,9 @@ final class Bindings{
 				// delay n-k needs a separate proof that the tail starts at k or later.
 				else if(f.op==Op.builtin&&f.value>=Builtin.powNN&&f.value<=Builtin.powCN&&constant(q.a)){
 					uint shift; auto c=arena.at(nodes[q.a].data);
-					if(call(q.b,Builtin.divN)||call(q.b,Builtin.floorN)){
+					if(sampled(q.b)){
 						auto child=atom(CFiniteKind.geometric,s,id,c);
-						if(child!=uint.max) result=dilate(q.b,models[child]);
+						if(child!=uint.max) result=sample(q.b,models[child]);
 					}else if(delayedIndex(q.b,shift)&&(s==Sort.rational||s==Sort.real_)&&arena.isNumber(c)&&!arena.number(c).zero){
 						// A known inverse avoids allocating shift-register slots.
 						CFiniteSequence m; m.kind=CFiniteKind.delayed; m.sort=s; m.source=id; m.value=c; m.b=shift; m.size=1;
@@ -14779,7 +14825,7 @@ final class Bindings{
 							bool cells(uint id,ref Term[] xs){ foreach(j;0..m.size){ auto z=nodes[id]; if(z.op!=BoundOp.vectorCons||!constant(z.a)) return false; xs~=arena.at(nodes[z.a].data); id=z.b; } return nodes[id].op==BoundOp.vectorNil; }
 							bool valid=cells(m.b,m.initial); auto row=m.a;
 							foreach(j;0..m.size){ auto z=nodes[row]; if(z.op!=BoundOp.vectorCons||!cells(z.a,m.matrix)){valid=false;break;} row=z.b; }
-							if(valid&&nodes[row].op==BoundOp.vectorNil){ foreach(j;0..m.size)m.output~=j==m.coordinate?one(s):zero(s); result=call(power.b,Builtin.divN)||call(power.b,Builtin.floorN)?dilate(power.b,m):progression(m,power.b); }
+							if(valid&&nodes[row].op==BoundOp.vectorNil){ foreach(j;0..m.size)m.output~=j==m.coordinate?one(s):zero(s); result=sampled(power.b)?sample(power.b,m):progression(m,power.b); }
 						}
 					}
 				}
@@ -38354,8 +38400,8 @@ final class Bindings{
 								case CFiniteKind.affine,CFiniteKind.delayed:
 									auto scale=arena.viewChild(m.output[0],0);
 									rhs="(.left "~total(scale).value~" (.geometric "~total(m.matrix[0]).value~"))"; break;
-								case CFiniteKind.dilation:
-									rhs="(.dilate "~model(m.a)~" "~to!string(m.stride)~")"; break;
+								case CFiniteKind.sampling:
+									rhs="(."~(m.periodic?"cycle":"dilate")~" "~model(m.a)~" "~to!string(m.stride)~")"; break;
 								case CFiniteKind.progression:
 									rhs="(.progression "~model(m.a)~" "~to!string(m.stride)~" "~to!string(m.start)~")"; break;
 								case CFiniteKind.coordinate:
@@ -38409,7 +38455,7 @@ final class Bindings{
 							auto hz=field.length?"(Option.some.inj AffineRecurrence.zero"~field~")":"rfl",ho=field.length?"(Option.some.inj AffineRecurrence.one"~field~")":"rfl";
 							return "(CFinite."~lemma~" "~add~" "~mul~" "~ha~" "~hm~" "~tensorLiteral(leaf,0)~" "~tensorLiteral(leaf,1)~" "~hz~" "~ho~" "~to!string(m.size)~" "~raw(m.a)~" "~raw(m.b)~" _ _ ⟨"~to!string(m.coordinate)~", of_decide_eq_true rfl⟩ "~constants(m.a)~" "~constants(m.b)~" "~exponent~")";
 						}
-						string dilationProof(CFiniteSequence m,string index,string inputProof){
+						string samplingProof(CFiniteSequence m,string index,string inputProof){
 							auto d=to!string(m.stride),child=s.cfModels[m.a],z=nodes[m.source];
 							auto scale=m.value==Term.init?"":"(n"~to!string(m.value.id)~".eval ξ)";
 							auto eq="(of_decide_eq_true rfl)";
@@ -38421,9 +38467,20 @@ final class Bindings{
 								"(CFinite.divide "~index~" "~d~" (of_decide_eq_true rfl))":
 								"(CFinite.divide_"~(m.scaleLeft?"left":"right")~" "~index~" "~d~
 									" (e := "~scale~") "~eq~")";
+							string residue;
+							if(m.periodic){
+								if(m.modulus==Term.init){
+									residue="CFinite.remainder v "~d;
+									quotient="(CFinite.remainder_eq "~index~" "~d~" (of_decide_eq_true rfl))";
+								}else{
+									auto den="(n"~to!string(m.modulus.id)~".eval ξ)";
+									residue="CFinite.floorRemainder v "~scale~" "~den;
+									quotient="(CFinite.floorRemainder_eq "~index~" "~d~" (e := "~scale~") (d := "~den~") "~eq~" "~total(m.modulus).proof~")";
+								}
+							}
 							if(inputProof.length){
 								auto nat="(Functions.castZQ.apply (Functions.castNZ.apply v))";
-								auto apply=!scale.length?"Functions.divN.apply v (some "~d~")":
+								auto apply=m.periodic?residue:!scale.length?"Functions.divN.apply v (some "~d~")":
 									"CFinite.floorQ (Functions.mulQ.apply "~(m.scaleLeft?scale~" "~nat:nat~" "~scale)~")";
 								quotient="(Eq.trans (congrArg (fun v => "~apply~") "~inputProof~") "~quotient~")";
 							}
@@ -38431,7 +38488,7 @@ final class Bindings{
 								child.kind==CFiniteKind.geometric?
 									"(CFinite.geometric_at "~valueOperation(z)~" "~totalBinary(z)~" "~total(child.value).value~" "~total(child.value).proof~" j hj)":
 									coordinateProof(child,"coordinate_at","j hj");
-							return "(CFinite.at_index "~model(m.a)~" "~d~" "~index~" (of_decide_eq_true rfl) "~quotient~" (fun j hj => "~h~"))";
+							return "(CFinite."~(m.periodic?"at_residue":"at_index")~" "~model(m.a)~" "~d~" "~index~" (of_decide_eq_true rfl) "~quotient~" (fun j hj => "~h~"))";
 						}
 						string forceProof(uint k){
 							auto m=s.cfModels[k],z=nodes[m.source];
@@ -38449,9 +38506,9 @@ final class Bindings{
 									auto lemma="coordinate_eq",exponent=forceIndex;
 									if(m.kind==CFiniteKind.progression){
 										auto child=s.cfModels[m.a];
-										if(child.kind==CFiniteKind.dilation){
+										if(child.kind==CFiniteKind.sampling){
 											auto ha="(CFinite.Coefficients.affine "~coefficientsProof(child.b,m.b)~" (of_decide_eq_true rfl))";
-											return "(CFinite.at_progression "~model(m.a)~" "~ha~" (fun i hi => "~dilationProof(child,"i","hi")~"))";
+											return "(CFinite.at_progression "~model(m.a)~" "~ha~" (fun i hi => "~samplingProof(child,"i","hi")~"))";
 										}
 										auto power=nodes[nodes[z.a].a];
 										lemma="coordinate_affine_eq";
@@ -38459,8 +38516,8 @@ final class Bindings{
 										m=s.cfModels[m.a];
 									}
 									return coordinateProof(m,lemma,exponent);
-								case CFiniteKind.dilation:
-									return dilationProof(m,forceIndex,"");
+								case CFiniteKind.sampling:
+									return samplingProof(m,forceIndex,"");
 								case CFiniteKind.affine:
 									return "(CFinite.geometric_affine_eq "~valueOperation(z)~" "~totalBinary(z)~" "~total(m.value).value~" "~total(m.value).proof~" (CFinite.Coefficients.affine "~coefficientsProof(z.b,m.b)~" (of_decide_eq_true rfl)))";
 								case CFiniteKind.delayed:{

@@ -29,6 +29,10 @@ private Case[] cases(){ return [
  // both seed indices and at the shifted step.
  Case("SampledTribonacci","get(((0,1,0),(0,0,1),(1,1,1))^(2*n+1)@(0,1,2),0)","ℕ","",32,2,0,true,"n≤1","n","",2,1),
  // Reading every term several times also preserves finite dimensionality.
+ Case("PeriodicIndex","n sub (divN(n,3)*3)","ℕ","",45),
+ Case("PeriodicPower","3^(n sub (divN(n,3)*3))","ℕ","",46),
+ Case("PeriodicMatrix","get(((0,1),(1,1))^(n sub (divN(n,3)*3))@(0,1),0)","ℕ","",47),
+ Case("PeriodicOffset","(2*n+1) sub (divN(2*n+1,3)*3)","ℕ","",48),
  Case("DilationQuotient","divN(n,2)","ℕ","",37),
  Case("DilationFloor","floorN(n/3)","ℕ","",38),
  Case("DilationLeft","floorN(1/2*n)","ℕ","",37),
@@ -223,6 +227,10 @@ private long force(int which,uint n){
   case 42:return (2*n+1)/3;
   case 43:return power(3,(n-1)/2);
   case 44:return fibonacci((n+1)/2);
+  case 45:return n%3;
+  case 46:return power(3,n%3);
+  case 47:return fibonacci(n%3);
+  case 48:return (2*n+1)%3;
   case 32:
    long a=0,b=1,c=2;foreach(i;0..2*n+1){auto d=a+b+c;a=b;b=c;c=d;}return a;
   default:assert(0);
@@ -245,6 +253,8 @@ int main(string[] args){
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name.indexOf("Periodic")==0)
+   enforce(proof.indexOf("CFinite.at_residue ")>=0,c.name~" cyclic terms");
   if(c.name.indexOf("Dilation")==0)
    enforce(proof.indexOf("CFinite.at_index ")>=0,c.name~" repeated terms");
   if(c.name.indexOf("Difference")==0)
@@ -318,6 +328,11 @@ int main(string[] args){
   auto src="μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+("~cost~")";
   auto law=s.run(owner.arena,src,[],Options(DensityMode.preserve,true));
   enforce(s.exportCertificate(owner.arena,law).indexOf("CFinite.at_index ")<0,"invalid dilation");
+ }
+ foreach(cost;["n sub (divN(n,3)*2)","(n+1) sub (divN(n,3)*3)","n sub (divN(n,0)*0)"]){
+  auto src="μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+("~cost~")";
+  auto law=s.run(owner.arena,src,[],Options(DensityMode.preserve,true));
+  enforce(s.exportCertificate(owner.arena,law).indexOf("CFinite.at_residue ")<0,"invalid residue");
  }
  auto partial=s.run(owner.arena,"defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n*n)(0 sub 1))",[],Options(DensityMode.preserve,true));
  enforce(!partial.exhausted&&s.format(owner.arena,partial)=="false","partial argument");
