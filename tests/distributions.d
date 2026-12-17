@@ -155,6 +155,11 @@ private Case[] cases(){
 	Case("AcceptedWeightedRay","λ(y:ℝ).densityAtD(bindD(weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD()),λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ)),y)","ℝ→ℝ","λ(y:ℝ). [y<1/2∧0≤y]"),
 	Case("AcceptedRayBoundary","densityAtD(bindD(lebesgueD(),λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ)),1/2)","ℝ","0"),
 	Case("AcceptedRayIntegral","densityAtD(integralD(λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ)),0)","ℝ","1"),
+	Case("FibreChartMixture","densityAtD(addD(scaleD(2,bindD(weightD(λ(x:ℝ).[0≤x∧x≤4]*(1/4),lebesgueD()),λ(x:ℝ).if x<2 then δ(x) else zeroD(ℝ))),scaleD(0,zeroD(ℝ))),1)","ℝ","1/2"),
+	Case("FibreChartAtom","densityAtD(addD(δ((1:ℝ)),bindD(lebesgueD(),λ(x:ℝ).if x<2 then δ(x) else zeroD(ℝ))),1)","ℝ","undefined(ℝ)"),
+	Case("FibreIntegralMixture","densityAtD(addD(δ((1:ℝ)),integralD(λ(x:ℝ).if x<2 then δ(x) else zeroD(ℝ))),2)","ℝ","0"),
+	Case("FibreChartReturn","densityAtD(bindD(bindD(weightD(λ(x:ℝ).[0≤x∧x≤4]*(1/4),lebesgueD()),λ(x:ℝ).if x<2 then δ(x) else zeroD(ℝ)),λ(y:ℝ).δ(y)),1)","ℝ","1/4"),
+	Case("FibreIntegralReturn","densityAtD(bindD(integralD(λ(x:ℝ).if x<2 then δ(x) else zeroD(ℝ)),λ(y:ℝ).δ(y)),2)","ℝ","0"),
 	Case("UnwrapRealMissingScore","bindD(bindD(weightD(λ(x:ℝ).1/x,lebesgueD()),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k)","Distribution(ℝ)","Λ(x:ℝ). (∫(x1:ℝ). (δ(x1)[x])·((x1⁻¹)·λ[x1]))"),
 	Case("AtomDensityAt","densityAtD(δ((2:ℝ)),2)","ℝ","undefined(ℝ)"),
 	Case("MixedDensityFunction","λ(x:ℝ).(δ(0)[x]+[0≤x≤1]*λ[x])//λ[x]","ℝ→ℝ","λ(x:{x:ℝ | x≠0}). [0≤x∧x≤1]"),
@@ -7532,6 +7537,8 @@ private void run(string directory){
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
 		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name.indexOf("FibreChart")==0||c.name.indexOf("FibreIntegral")==0)
+			enforce(certificate.indexOf("Distribution.FibreCertificate.real")>=0,c.name);
 		if(c.name.indexOf("Rechart")==0 || c.name=="UnwrapRealMissingScore")
 			enforce(certificate.indexOf("Distribution.realBindValue_assoc_of_atoms ")>=0,c.name);
 		if(c.name.indexOf("InvariantTransport")==0)

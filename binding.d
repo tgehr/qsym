@@ -2245,6 +2245,17 @@ final class Bindings{
 		auto present=indexBuiltin(Builtin.nonzeroN,count);
 		return primitive(arena.mask(arena.boolean(true),arena.real_(0)),[present,sequence(at(d.token),value)]);
 	}
+	// A real parameter integral may retain its original rows or select a
+	// graph chart. Returning the coordinate can change that presentation.
+	// With pointwise atomic rows it preserves the queried density.
+	private bool fibreRows(uint id,ref uint[] weights,bool returned){
+		auto d=nodes[id];
+		bool integral=d.op==BoundOp.distributionIntegral;
+		if(!integral&&d.op!=BoundOp.distributionBind) return false;
+		auto k=nodes[integral?d.a:d.b];
+		if(k.op!=BoundOp.lambda || (returned&&!atomicReturnProof(k.a,false).length)) return false;
+		return integral||densityBodies(d.a,weights);
+	}
 	// Compile the signed singleton charge and regular weight together. Keeping
 	// one witness per source node also shares reused summands in the export.
 	private BoundTerm extractFibre(uint source,BoundTerm query,ref FibreStep[] steps,bool retainRoot=true){
@@ -2284,6 +2295,12 @@ final class Bindings{
 				auto location=offset==Term.init?zero:scalar(ctx,offset);
 				charge=sequence(query,zero);
 				regular=guard(awayFromAtom(location.id,query),zero);
+			}else if(returnsBoundValue(d)&&fibreRows(d.a,weights,true)){
+				charge=sequence(query,zero);
+				regular=distribution(ctx,BoundOp.distributionDensityAt,[at(d.a),query]);
+			}else if((id!=source||retainRoot)&&fibreRows(id,weights,false)){
+				charge=sequence(query,zero);
+				regular=distribution(ctx,BoundOp.distributionDensityAt,[at(id),query]);
 			}else if((id!=source||retainRoot)&&(d.op==BoundOp.distributionRadiusImage||
 					d.op==BoundOp.distributionPushforwardOn&&countedMap(d.b,map))){
 				charge=sequence(at(id),sequence(query,zero));
@@ -39183,6 +39200,17 @@ final class Bindings{
 					auto hv="(Numeric.calculate_sound ξ n"~to!string(offset.id)~" "~a~" rfl)";
 					auto shape="Distribution.GraphFibre.Coordinates.Grid."~(bare?"cornerBare":(swap?"cornerSwapped ":"cornerTerm ")~a~" "~hv);
 					lemma="corner "~a~" "~hv~" ("~shape~") "~q;
+				}else if(d.op==BoundOp.distributionIntegral||d.op==BoundOp.distributionBind){
+					auto row=nodes[f.regular].a,source=nodes[row];
+					bool returned=row!=f.source, integral=source.op==BoundOp.distributionIntegral;
+					auto fn=integral?source.a:source.b;
+					lemma=(integral?"realIntegral":"realChart")~(returned?"Return ":" ")~
+						(integral?"":densityProgram(f.weights)~" ")~realBody(fn);
+					if(returned){
+						auto env="(Binding.Env.cons (a := .scalar .real) (some x) ρ)";
+						lemma~=" (fun x => "~atomicReturnProof(nodes[fn].a,true,env)~")";
+					}
+					lemma~=" "~q;
 				}else lemma="chart "~densityProgram(f.weights)~" "~q;
 				proof~=indent~"let "~witness(f.source)~" : Distribution.FibreCertificate "~ev(f.source)~" "~q~" "~ev(f.charge)~" "~ev(f.regular)~" := Distribution.FibreCertificate."~lemma~"\n";
 			}

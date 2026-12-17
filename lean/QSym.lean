@@ -222,6 +222,7 @@ import QSym.DistributionDiracDomain
 import QSym.DistributionObservedMixture
 import QSym.DistributionAtomicIdentityDensity
 import QSym.DistributionRealBindAssoc
+import QSym.DistributionRowFibre
 import QSym.DistributionRetainedFibre
 import QSym.DistributionAcceptedRay
 import QSym.DistributionOpenRestriction
