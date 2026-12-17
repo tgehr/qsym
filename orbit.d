@@ -158,13 +158,22 @@ struct LatticeLaw{
 		// below its index in floating-point code. The inverse coordinate
 		// is only a candidate. The forward equation rejects nonmembers.
 		auto n=i, domain=i~"∈ℕ";
-		if(scalarSyntax&&(!stride.integral||stride<Rational(0)||!origin.integral)){
-			n="floorN("~i~")";
-			domain="("~i~")="~n;
-		}else if(scalarSyntax){
-			n="floorN("~displacement(axis)~")";
-			if(!stride.one) n="divN("~n~","~stride.toString~")";
-			domain=axis~"="~(origin.zero?"":origin.toString~"+")~(stride.one?"":stride.toString~"·")~n;
+		if(scalarSyntax){
+			// Clear denominators before taking the directed displacement.
+			// In particular, a descending ray still has a natural index.
+			import qsym.number : BigInt;
+			import std.numeric : lcm;
+			auto scale=Rational(lcm(origin.denominator,stride.denominator),BigInt(1));
+			auto x=scale.one?axis:scale.toString~"·"~axis;
+			auto start=origin*scale;
+			bool down=stride<Rational(0);
+			auto step=(down?-stride:stride)*scale;
+			auto delta=down?(start.zero?"":start.toString)~"-"~x:
+				start.zero?x:start<Rational(0)?x~"+"~(-start).toString:x~"-"~start.toString;
+			n="floorN("~delta~")";
+			if(!step.one) n="divN("~n~","~step.toString~")";
+			domain=x~"="~(start.zero?"":start.toString)~(down?"-":start.zero?"":"+")~
+				(step.one?"":step.toString~"·")~n;
 		}
 		if(count) domain~="∧"~n~"<"~to!string(count);
 		auto q=normalize?initial/mass:initial;
@@ -191,6 +200,25 @@ struct LatticeLaw{
 	string cdf(string axis,bool normalize=false) const{
 		auto guard="["~origin.toString~"≤"~axis~"]";
 		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~guard;
+		// For a descending ray the first included atom has index ceil(i).
+		// Take the upper tail so equality at an atom includes that atom.
+		if(stride<Rational(0)){
+			auto k="⌈"~index(axis)~"⌉";
+			auto full=normalize?"1":mass.toString;
+			auto branch="if "~origin.toString~"≤"~axis~" then "~full~" else ";
+			if(factors.length) return branch~full~"-("~partialFractions(k,normalize,true)~")";
+			if(poisson||shape>1){
+				auto tail=poisson?"(1-gammaQ("~k~","~ratio.toString~"))":
+					"betaI("~ratio.toString~","~k~","~to!string(shape)~")";
+				return branch~(full=="1"?"":full~"·")~tail;
+			}
+			if(count) k="min("~k~","~to!string(count)~")";
+			auto tail="("~ratio.toString~")^("~k~")";
+			if(count) tail="("~tail~"-"~power(ratio,count).toString~")";
+			auto total=initial/(Rational(1)-ratio);
+			if(normalize) total=total/mass;
+			return branch~(total.one?"":total.toString~"·")~tail;
+		}
 		auto k="⌊"~index(axis)~"⌋+1";
 		if(factors.length)
 			return "if "~axis~"<"~origin.toString~" then 0 else "~partialFractions(k,normalize,true);
@@ -572,6 +600,14 @@ unittest{
 	}
 	auto signed=LatticeLaw(Rational(-2),Rational(3),Rational(1),Rational(1)/Rational(2));
 	assert(signed.pmf("x",true,true)=="[x=-2+3·divN(floorN(x+2),3)]·(1/2)^(divN(floorN(x+2),3)+1)");
+	auto half=Rational(1)/Rational(2);
+	auto descending=LatticeLaw(Rational(7),Rational(-3),half,half);
+	assert(descending.pmf("x",true,true)=="[x=7-3·divN(floorN(7-x),3)]·(1/2)^(divN(floorN(7-x),3)+1)");
+	assert(descending.cdf("x",true)=="if 7≤x then 1 else (1/2)^(⌈(x-7)/(-3)⌉)");
+	descending.count=2;
+	assert(descending.cdf("x",true)=="if 7≤x then 1 else 4/3·((1/2)^(min(⌈(x-7)/(-3)⌉,2))-1/4)");
+	auto shifted=LatticeLaw(-half,half,half,half);
+	assert(shifted.pmf("x",true,true)=="[2·x=-1+floorN(2·x+1)]·(1/2)^(floorN(2·x+1)+1)");
 	assert(read("i+j"));
 	assert(law.mass.one&&law.moment==Rational(3));
 	assert(law.pmf("r")=="[r∈ℕ]·((2/3)^(r+1)-(1/2)^(r+1))");
