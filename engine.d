@@ -425,7 +425,7 @@ package final class Engine{
 		foreach(law;inferences(a.view(t))) if(attempt(law,t,ctx,result)){
 			remember(truths,k,result); return true;
 		}
-		if(productBound(t,ctx,result)){ remember(truths,k,result); return true; }
+		if(naturalGrowth(t,ctx,result)||productBound(t,ctx,result)){ remember(truths,k,result); return true; }
 		if(naturalOrder(t,ctx,result)){ remember(truths,k,result); return true; }
 		auto p=go(t,ctx,true);
 		if(p.after==a.boolean(true)){ result=p; remember(truths,k,result); return true; }
@@ -866,6 +866,88 @@ package final class Engine{
 		auto neg=d.congr(a.neg(pair.neg),[d.refl(a.integer(-1),ctx),embeddings.lift(y,Sort.integer,ctx)],ctx);
 		auto both=d.congr(pair.change.after,[embeddings.lift(x,Sort.integer,ctx),neg],ctx);
 		return d.trans(d.trans(pair.change,both,ctx),q,ctx);
+	}
+	// A sufficient test for P(n) a^n ≤ Q(n) b^n. Check a small prefix,
+	// then prove that the ratio of the two sides can never increase.
+	// Compare coefficients of a P(n+1) Q(n) and b P(n) Q(n+1), so
+	// neither side has to be divided by a possibly zero expression.
+	private bool naturalGrowth(Term t,uint ctx,out Proof result){
+		auto cmp=a.view(t);
+		if(cmp.op!=Op.builtin||cmp.value!=Builtin.leN) return false;
+		enum maxDegree=8, maxWords=16;
+		uint fuel=48;
+		Term argument(Term v){
+			if(!fuel) return Term.init;
+			--fuel;
+			auto n=a.view(v);
+			if(n.op==Op.pow) return argument(a.at(n.a));
+			if(n.op!=Op.builtin) return Term.init;
+			if(n.value==Builtin.powNN&&a.isNumber(a.at(n.a))&&!a.isNumber(a.at(n.b))) return a.at(n.b);
+			if(n.value!=Builtin.mulN&&n.value!=Builtin.addN) return Term.init;
+			auto x=argument(a.at(n.a)); return x==Term.init?argument(a.at(n.b)):x;
+		}
+		auto index=argument(a.at(cmp.b));
+		if(index==Term.init) return false;
+		auto one=BigInt(1);
+		BigInt[] times(BigInt[] x,BigInt[] y){
+			auto z=new BigInt[x.length+y.length-1];
+			foreach(i,p;x) foreach(j,q;y) z[i+j]+=p*q;
+			return z;
+		}
+		struct Form{ BigInt base; BigInt[] cs; }
+		bool collect(Term v,out Form f){
+			if(!fuel) return false;
+			--fuel; budget.spend();
+			auto n=a.view(v);
+			if(v==index) f=Form(one,[BigInt(0),one]);
+			else if(a.isNumber(v)) f=Form(one,[a.number(v).re.numerator]);
+			else if(n.op==Op.builtin&&n.value==Builtin.powNN&&a.at(n.b)==index&&a.isNumber(a.at(n.a)))
+				f=Form(a.number(a.at(n.a)).re.numerator,[one]);
+			else if(n.op==Op.builtin&&(n.value==Builtin.addN||n.value==Builtin.mulN)){
+				Form x,y; if(!collect(a.at(n.a),x)||!collect(a.at(n.b),y)) return false;
+				if(n.value==Builtin.addN){
+					if(x.base!=y.base) return false;
+					f=x; if(y.cs.length>f.cs.length) f.cs.length=y.cs.length;
+					foreach(i,c;y.cs) f.cs[i]+=c;
+				}else{
+					if(x.cs.length+y.cs.length>maxDegree+2) return false;
+					f=Form(x.base*y.base,times(x.cs,y.cs));
+				}
+			}else if(n.op==Op.pow||n.op==Op.builtin&&n.value==Builtin.powNN&&a.isNumber(a.at(n.b))){
+				auto k=n.op==Op.pow?BigInt(n.value):a.number(a.at(n.b)).re.numerator;
+				Form x; if(k>maxDegree||!collect(a.at(n.a),x)||k.toLong()*(x.cs.length-1)>maxDegree) return false;
+				f=Form(one,[one]);
+				foreach(i;0..k.toLong()){ f.base*=x.base; f.cs=times(f.cs,x.cs); }
+			}else return false;
+			if(f.base.uintLength>maxWords) return false;
+			foreach(c;f.cs) if(c.uintLength>maxWords) return false;
+			return true;
+		}
+		Form x,y;
+		if(!collect(a.at(cmp.a),x)||!collect(a.at(cmp.b),y)) return false;
+		// Horner evaluation at n+1, scaling once for the geometric factor.
+		BigInt[] advance(Form f){
+			auto z=new BigInt[f.cs.length];
+			foreach_reverse(c;f.cs){
+				foreach_reverse(j;1..z.length) z[j]+=z[j-1];
+				z[0]+=c;
+			}
+			foreach(ref c;z) c*=f.base;
+			return z;
+		}
+		bool dominates(BigInt[] l,BigInt[] r){
+			foreach(i,c;l) if(c>r[i]) return false;
+			return true;
+		}
+		for(uint k=0;k<=maxDegree;++k){
+			if(x.cs[0]>y.cs[0]) return false;
+			auto p=advance(x),q=advance(y);
+			if(y.cs[0]>0&&dominates(times(p,y.cs),times(q,x.cs))){
+				result=d.growth(t,index,k,ctx); return true;
+			}
+			x.cs=p; y.cs=q;
+		}
+		return false;
 	}
 	// Combine independent lower bounds by monotonicity. Each proposed
 	// factor must itself be proved smaller; even a base of zero is safe.

@@ -28,6 +28,14 @@ Example[] examples(){
 		Example("PowerIndex","floorN(2^n-n-1)","2^n sub (n+1)",Sort.natural),
 		Example("ScaledPower","floorN(8·2^n-3·n-6)","8·2^n sub (3·n+6)",Sort.natural),
 		Example("PositiveSquare","floorN(n^2-n)","n^2 sub n",Sort.natural),
+		// The polynomial ratio proof may start after a finite prefix. The
+		// third square exceeds 2^3, even though all earlier comparisons hold.
+		Example("GrowthSquare","floorN(2·2^n-n^2)","2·2^n sub n^2",Sort.natural),
+		Example("GrowthUnderflow","floorN(2^n-n^2)","floorN(2^n-n^2)",Sort.natural),
+		Example("GrowthSwapped","floorN(2^n-3^n)","floorN(2^n-3^n)",Sort.natural),
+		Example("GrowthWeighted","floorN(3^n-n·2^n)","3^n sub n·2^n",Sort.natural),
+		Example("GrowthFromZero","floorN(n·3^n-n·2^n)","n·3^n sub n·2^n",Sort.natural),
+		Example("GrowthDifferentIndices","floorN(3^n-2^m)","floorN(3^n-2^m)",Sort.natural),
 		Example("PowerUnderflow","floorN(2^n-3)","floorN(2^n-3)",Sort.natural),
 		Example("NegativeFloor","floorN(2^0-3)","0",Sort.natural),
 		Example("NegativeFractionFloor","floorN(-1/2)","0",Sort.natural),

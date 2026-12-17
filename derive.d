@@ -8,7 +8,7 @@ import std.exception:enforce;
 
 struct Proof{ Term before,after; uint id=uint.max,context; bool known; }
 struct Context{ uint parent; Term guard; bool value; }
-enum Evidence{ rule,trans,congr,scoped,assumption,transport,numeric,ac,repeated,join }
+enum Evidence{ rule,trans,congr,scoped,assumption,transport,numeric,ac,repeated,join,growth }
 struct DomainProof{ Term term; uint[] path; DomainProof[] children; bool found,total; uint assumption; uint fact=uint.max; }
 struct Deduction{
 	Evidence kind;
@@ -221,6 +221,11 @@ final class Derivation{
 		auto d=Deduction(Evidence.assumption,Proof(p,arena.boolean(true),uint.max,context,true),[source]);
 		d.path=path; d.value=value;
 		auto result=record(d); domainFacts~=result; return result;
+	}
+	Proof growth(Term comparison,Term index,uint prefix,uint context){
+		auto e=Deduction(Evidence.growth,Proof(comparison,arena.boolean(true),uint.max,context),[refl(index,context)]);
+		e.count=prefix;
+		return record(e);
 	}
 	Proof numeric(Term before,Term after,uint context){
 		enforce(arena.sort(before)==arena.sort(after),"numeric type mismatch");

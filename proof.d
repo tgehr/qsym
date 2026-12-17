@@ -701,6 +701,23 @@ package string exportLean(Arena a,Result result,ScalarClaims claims,ScalarReplay
 				s~="  "~(e.value?h:"Value.not_eq "~h)~"\n"; break;
 			case Evidence.transport:
 				s~="  "~ref_(e.premises[1])~" true "~reference(d,e.premises[0],true)~"\n"; break;
+			case Evidence.growth:
+				auto cmp=a.view(p.before),index=e.premises[0].before;
+				string literal(Term t){ return to!string(a.number(t).re.numerator); }
+				string form(Term t){
+					auto z=a.view(t);
+					auto n=ev(index.id);
+					if(t==index) return "(NaturalGrowth.index "~n~")";
+					if(a.isNumber(t)) return "(NaturalGrowth.constant "~n~" "~literal(t)~")";
+					auto x=a.at(z.a);
+					if(z.op==Op.pow) return "(NaturalGrowth.pow "~to!string(z.value)~" "~form(x)~")";
+					auto y=a.at(z.b);
+					if(z.value==Builtin.powNN) return y==index?"(NaturalGrowth.geometric "~n~" "~literal(x)~")":
+						"(NaturalGrowth.powN "~literal(y)~" "~form(x)~")";
+					return "(NaturalGrowth."~(z.value==Builtin.addN?"add":"mul")~" "~form(x)~" "~form(y)~")";
+				}
+				s~="  NaturalGrowth.bound "~to!string(e.count)~" "~form(a.at(cmp.a))~" "~form(a.at(cmp.b))~" rfl\n";
+				break;
 			case Evidence.numeric:
 				s~="  Eq.mp (congrArg₂ Value.Refines "~evalEq(p.before.id)~" "~evalEq(p.after.id)~") (Numeric.sound ρ "~name(p.before.id)~" "~name(p.after.id)~" rfl)\n";
 				break;

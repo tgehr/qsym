@@ -21,6 +21,9 @@ private Case[] cases(){
 		Case("ExactPower","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1","λ(n:ℕ). 2^n-1"),
 		Case("ExactPowerThree","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 3*f(n sub 1)+2","λ(n:ℕ). 3^n-1"),
 		Case("ExactPowerCost","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n","λ(n:ℕ). 2·2^n sub (n+2)"),
+		Case("GrowthPowers","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+3^(n sub 1)","λ(n:ℕ). 3^n sub 2^n"),
+		Case("GrowthQuadratic","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n*n","λ(n:ℕ). 6·2^n sub (n^2+4·n+6)"),
+		Case("GrowthCubic","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n*n*n","λ(n:ℕ). 26·2^n sub (18·n+6·n^2+n^3+26)"),
 		Case("AddZeroStep","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+0","λ(n:ℕ). 3"),
 		Case("AddAtZero","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2)(0)","3"),
 		Case("AddAtOne","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2)(1)","5"),
@@ -635,6 +638,7 @@ private void run(string directory=""){
 		auto again=s.run(a,output); enforce(s.format(a,again)==output||!c.stable,c.name~" round trip");
 		if(!r.scalarOnly) enforce(r.bindings.normalize(r.reduction.output,4096,true).output==r.reduction.output,c.name~" not normalized");
 		auto proof=s.exportCertificate(a,r);
+		if(c.name.indexOf("Growth")==0) enforce(proof.indexOf("NaturalGrowth.bound")>=0,c.name~" missing order proof");
 		if(c.name=="IntegerPath"){
 			auto limited=r.bindings.normalize(r.reduction.input,64,true);
 			enforce(limited.exhausted&&limited.steps<=64,"tuple descent exceeded an explicit budget");
