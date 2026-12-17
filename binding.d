@@ -16630,7 +16630,7 @@ final class Bindings{
 	// A successful row built from atoms, signed weights and countable sums
 	// returns the same presentation when bound to the Dirac kernel. An
 	// arbitrary real chart may interpret the same bind as a new integral.
-	private string atomicReturnProof(uint root,bool exporting){
+	private string atomicReturnProof(uint root,bool exporting,string environment="ρ"){
 		enum prefix="Distribution.Atomic.ReturnsAtoms.";
 		uint fuel=512;
 		string visit(uint id,string env,uint self,string assumption,uint level) @safe{
@@ -16688,7 +16688,7 @@ final class Bindings{
 				default:return null;
 			}
 		}
-		return visit(root,"ρ",uint.max,null,0);
+		return visit(root,environment,uint.max,null,0);
 	}
 	// Look through one syntactic negation at either level. Unlike a global
 	// implication this fact is local to one arm and needs no totality premise.
@@ -27619,16 +27619,17 @@ final class Bindings{
 			proof=emit(BindingRule.congr,fn.id,next.id,inside);
 			return next;
 		}
-		// Compose two ordinary bind kernels under the first binder.  The
-		// real-valued bind passes to Lebesgue coordinates and is not covered
-		// by bindValue_assoc.
-		BoundTerm associateBinds(BoundTerm t){
+		// Real outputs interpret entire rows in Lebesgue coordinates.
+		// Reassociate across an ordinary intermediate bind only when each
+		// row is atomic, so the final kernel still sees the same chart.
+		BoundTerm associateBinds(BoundTerm t,bool realAtoms=false){
 			auto outer=node(t),inner=nodes[outer.a];
 			auto realResult=pool.distribution(scalarType(Sort.real_));
 			if(inner.op!=BoundOp.distributionBind||nodes[inner.b].op!=BoundOp.lambda||
-				nodes[outer.b].op!=BoundOp.lambda||types[inner.type]==realResult||type(t)==realResult)
+				nodes[outer.b].op!=BoundOp.lambda||types[inner.type]==realResult)
 				return BoundTerm.init;
 			auto body=at(nodes[inner.b].a),ks=context(body);
+			if(type(t)==realResult&&(!realAtoms||!atomicReturnProof(body.id,false).length)) return BoundTerm.init;
 			uint[] shift; foreach(i;0..contexts[outer.context].length) shift~=cast(uint)i+1;
 			auto values=inheritHint(at(inner.b),lambda(distribution(ks,BoundOp.distributionBind,[body,rename(at(outer.b),ks,shift)])));
 			return distribution(context(t),BoundOp.distributionBind,[at(inner.a),values]);
@@ -29863,9 +29864,10 @@ final class Bindings{
 				// row. Compose the next kernel with it so its tests can inspect
 				// that row, without duplicating branches or unfolding the draw.
 				else if(d.op==BoundOp.distributionBind&&nodes[d.b].op==BoundOp.lambda&&
-					nodes[nodes[d.b].a].op==BoundOp.distributionDirac&&
-					nodes[nodes[nodes[d.b].a].a].op==BoundOp.distributionDirac){
-					next=associateBinds(at(result.output));
+					(type(at(result.output))==pool.distribution(scalarType(Sort.real_))||
+					(nodes[nodes[d.b].a].op==BoundOp.distributionDirac&&
+					nodes[nodes[nodes[d.b].a].a].op==BoundOp.distributionDirac))){
+					next=associateBinds(at(result.output),true);
 					if(next!=BoundTerm.init) rule=BindingRule.distributionBindAssoc;
 				}
 				else if(d.op==BoundOp.distributionAdd){
@@ -40072,7 +40074,11 @@ final class Bindings{
 					auto inner=nodes[n.a],k1=nodes[inner.b],k2=nodes[n.b];
 					auto x1=pool.view(types[nodes[inner.b].type]).fields[0],x2=pool.view(types[nodes[n.b].type]).fields[0];
 					string row(uint body,TypeId t){ return "(fun x => "~name(body)~".eval ξ (Binding.Env.cons (a := "~leanType(t)~") (some x) ρ))"; }
-					proof=".ofEq (fun ξ ρ => Distribution.bindValue_assoc ("~name(inner.a)~".eval ξ ρ) "~row(k1.a,x1)~" "~row(k2.a,x2)~")";
+					auto realOutput=types[n.type]==pool.distribution(scalarType(Sort.real_));
+					auto law=realOutput?"realBindValue_assoc_of_atoms":"bindValue_assoc";
+					auto env="(Binding.Env.cons (a := "~leanType(x1)~") (some x) ρ)";
+					auto atoms=realOutput?" (fun x => "~atomicReturnProof(k1.a,true,env)~")":"";
+					proof=".ofEq (fun ξ ρ => Distribution."~law~" ("~name(inner.a)~".eval ξ ρ) "~row(k1.a,x1)~" "~row(k2.a,x2)~atoms~")";
 					break;
 				}
 				case BindingRule.distributionSumPick:{

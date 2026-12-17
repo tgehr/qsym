@@ -137,6 +137,9 @@ private Case[] cases(){
 	Case("DeferredKernelBadAtom","defined(bindD(δ((0:ℝ)),λ(x:ℝ).undefined(Distribution(ℝ))))","𝔹","false"),
 	Case("DeferredKernelMissing","defined(bindD(lebesgueD(),undefined(ℝ→Distribution(ℝ))))","𝔹","false"),
 	Case("GroupedJointAxes","Λ(z:ℝ).∫(u:ℝ).(∫(v:ℝ).((δ(2)[u]*δ(u)[v])*δ(v)[z]))","Distribution(ℝ)","δ(2:ℝ)"),
+	Case("RechartAffine","bindD(bindD(lebesgueD(),λ(x:ℝ).δ(δ(2*x+1))),λ(d:Distribution(ℝ)).d)","Distribution(ℝ)","Λ(y:ℝ). 1/2·λ[y]"),
+	Case("RechartScore","densityAtD(bindD(bindD(weightD(λ(x:ℝ).[-1≤x∧x≤1]*(1/2),lebesgueD()),λ(x:ℝ).δ(δ(4*x))),λ(d:Distribution(ℝ)).d),0)","ℝ","1/8"),
+	Case("RechartPair","densityAtD(bindD(bindD(lebesgueD(),λ(x:ℝ).δ((x,x:ℝ))),λ(d:ℝ^2).δ(get(d,0)+get(d,1))),1)","ℝ","1/2"),
 	Case("UnwrapRealLebesgue","bindD(bindD(lebesgueD(),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k)","Distribution(ℝ)","Λ(x:ℝ). λ[x]"),
 	Case("RewrapSuccess","bindD(bindD(bindD(lebesgueD(),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).if massD(k)=0 then δ(zeroD(ℝ)) else bindD(k,λ(y:ℝ).δ(δ(y)))),λ(m:Distribution(ℝ)).m)","Distribution(ℝ)","Λ(x:ℝ). λ[x]"),
 	Case("RewrapCaptured","λ(t:ℝ).bindD(bindD(lebesgueD(),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).bindD(k,λ(y:ℝ).δ(δ(y+t))))","ℝ→Distribution(Distribution(ℝ))","λ(t:ℝ). Λ(x:Distribution(ℝ)). (∫(x1:ℝ). (δ(δ(t+x1))[x])·(λ[x1]))"),
@@ -152,7 +155,7 @@ private Case[] cases(){
 	Case("AcceptedWeightedRay","λ(y:ℝ).densityAtD(bindD(weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD()),λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ)),y)","ℝ→ℝ","λ(y:ℝ). [y<1/2∧0≤y]"),
 	Case("AcceptedRayBoundary","densityAtD(bindD(lebesgueD(),λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ)),1/2)","ℝ","0"),
 	Case("AcceptedRayIntegral","densityAtD(integralD(λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ)),0)","ℝ","1"),
-	Case("UnwrapRealMissingScore","bindD(bindD(weightD(λ(x:ℝ).1/x,lebesgueD()),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k)","Distribution(ℝ)","Λ(x:ℝ). (∫(k:Distribution(ℝ)). (k[x])·((∫(x:ℝ). (δ(δ(x))[k])·((x⁻¹)·λ[x]))))"),
+	Case("UnwrapRealMissingScore","bindD(bindD(weightD(λ(x:ℝ).1/x,lebesgueD()),λ(x:ℝ).δ(δ(x))),λ(k:Distribution(ℝ)).k)","Distribution(ℝ)","Λ(x:ℝ). (∫(x1:ℝ). (δ(x1)[x])·((x1⁻¹)·λ[x1]))"),
 	Case("AtomDensityAt","densityAtD(δ((2:ℝ)),2)","ℝ","undefined(ℝ)"),
 	Case("MixedDensityFunction","λ(x:ℝ).(δ(0)[x]+[0≤x≤1]*λ[x])//λ[x]","ℝ→ℝ","λ(x:{x:ℝ | x≠0}). [0≤x∧x≤1]"),
 	Case("MixedDensityAtAtom","densityAtD(Λ(x:ℝ).δ(0)[x]+[0≤x≤1]*λ[x],0)","ℝ","undefined(ℝ)"),
@@ -7529,6 +7532,8 @@ private void run(string directory){
 		enforce(roundTrip==text,c.name~" round trip: "~text~" -> "~roundTrip);
 		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name.indexOf("Rechart")==0 || c.name=="UnwrapRealMissingScore")
+			enforce(certificate.indexOf("Distribution.realBindValue_assoc_of_atoms ")>=0,c.name);
 		if(c.name.indexOf("InvariantTransport")==0)
 			enforce(certificate.indexOf("Distribution.Atomic.Transport.fixed_invariant ")>=0,c.name);
 		if(c.name.indexOf("KnownSeriesFactor")==0)
