@@ -243,6 +243,7 @@ import QSym.CFiniteLagged
 import QSym.NaturalGrowth
 import QSym.CFiniteStride
 import QSym.CFiniteDifference
+import QSym.CFiniteDilation
 import QSym.ProductRecurrence
 import QSym.Ascent
 import QSym.Indicator

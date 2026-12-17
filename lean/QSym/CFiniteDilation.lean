@@ -1,0 +1,103 @@
+import QSym.CFinite
+
+/- Repeat each term of a linearly represented sequence k times. Block i
+   carries the state floor((n+i)/k) steps into the original system.
+   Blocks rotate on each tick. Only the wrapping block applies M. -/
+namespace QSym.CFinite
+variable {R : Type} [CommSemiring R]
+
+def Sequence.dilate (s : Sequence R) (k : ℕ) : Sequence R :=
+  ⟨k * s.size,
+    fun i j =>
+      if i.divNat.val + 1 < k then
+        if j.divNat.val = i.divNat.val + 1 then (1 : Matrix (Fin s.size) (Fin s.size) R) i.modNat j.modNat else 0
+      else if j.divNat.val = 0 then s.matrix i.modNat j.modNat else 0,
+    fun i => s.initial i.modNat,
+    fun i => if i.divNat.val = 0 then s.output i.modNat else 0⟩
+
+theorem Sequence.dilate_state (s : Sequence R) (k n : ℕ) (hk : 0 < k) :
+    (s.dilate k).state n = fun i : Fin (k * s.size) =>
+      s.state ((n + i.divNat.val)/k) i.modNat := by
+  induction n with
+  | zero =>
+    rw [state_zero]
+    funext i
+    rw [zero_add, Nat.div_eq_of_lt i.divNat.isLt, state_zero]
+    rfl
+  | succ n ih =>
+    rw [state_succ, ih]
+    funext i
+    obtain ⟨⟨t,r⟩,rfl⟩ := (finProdFinEquiv (m := k) (n := s.size)).surjective i
+    simp only [dilate, Matrix.mulVec, dotProduct, sum_product, product_div, product_mod]
+    by_cases h : t.val + 1 < k
+    · let u : Fin k := ⟨t.val+1,h⟩
+      have eq : ∀ j : Fin k, j.val = t.val+1 ↔ j=u := by intro j; rw [Fin.ext_iff]
+      simp [h, eq, Matrix.one_apply, u, show n+1+t.val = n+(t.val+1) by omega]
+    · let z : Fin k := ⟨0,hk⟩
+      have eq : ∀ j : Fin k, j.val = 0 ↔ j=z := by intro j; rw [Fin.ext_iff]
+      have hn : (n+1+t.val)/k = n/k+1 := by
+        rw [show n+1+t.val = n+k by omega, Nat.add_div_right _ hk]
+      simp [h, eq, z, hn, state_succ, Matrix.mulVec, dotProduct]
+
+theorem Sequence.dilate_value (s : Sequence R) (k n : ℕ) (hk : 0 < k) :
+    (s.dilate k).value n = s.value (n/k) := by
+  rw [value, dilate_state _ _ _ hk, value, dot_eq, dot_eq]
+  let z : Fin k := ⟨0,hk⟩
+  have eq : ∀ j : Fin k, j.val = 0 ↔ j=z := by intro j; rw [Fin.ext_iff]
+  simp only [dilate, sum_product, product_div, product_mod]
+  simp [eq, z]
+
+#qsym_check_axioms Sequence.dilate_value
+
+theorem divide (n k : ℕ) (hk : 0 < k) :
+    Functions.divN.apply (some n) (some k) = some (n/k) := by
+  simp [Functions.divN, Function2.apply, hk.ne']
+  rfl
+
+/-- The rational presentation of natural division is common under casts. -/
+noncomputable def asRat (n : ℕ) := Functions.castZQ.apply (Functions.castNZ.apply (some n))
+noncomputable def floorQ (x : Option ℚ) := Functions.floorN.apply (Functions.castQR.apply x)
+
+theorem divide_right (n k : ℕ) {e : Option ℚ} (h : e = some ((k : ℚ)⁻¹)) :
+    floorQ (Functions.mulQ.apply (asRat n) e) = some (n/k) := by
+  simp [h, asRat, floorQ, Function1.apply, Function2.apply, Functions.castNZ,
+    Functions.castZQ, Functions.mulQ, Functions.castQR, Functions.floorN,
+    ← div_eq_mul_inv, Nat.floor_div_eq_div]
+
+theorem divide_left (n k : ℕ) {e : Option ℚ} (h : e = some ((k : ℚ)⁻¹)) :
+    floorQ (Functions.mulQ.apply e (asRat n)) = some (n/k) := by
+  rw [show Functions.mulQ.apply e (asRat n) = Functions.mulQ.apply (asRat n) e by
+    rw [h]; simp [asRat, Functions.mulQ, Function2.apply, Function1.apply, Functions.castNZ,
+      Functions.castZQ, mul_comm]]
+  exact divide_right _ _ h
+
+theorem at_index (s : Sequence R) (k n : ℕ) (hk : 0 < k) {e : Option ℕ}
+    (he : e = some (n/k)) {v : Option R}
+    (hv : ∀ j, e = some j → v = some (s.value j)) :
+    v = some ((s.dilate k).value n) := by
+  rw [Sequence.dilate_value _ _ _ hk]
+  exact hv _ he
+
+theorem geometric_at (op : Option R → Option ℕ → Option R)
+    (hop : ∀ a n, op (some a) (some n) = some (a^n))
+    (a : R) {v : Option R} (h : v=some a) {i : Option ℕ} (j : ℕ) (hi : i=some j) :
+    op v i=some ((Sequence.geometric a).value j) := by
+  rw [hi]
+  exact geometric_eq op hop a j h
+
+theorem coordinate_at (add mul : Option R → Option R → Option R)
+    (ha : add=Value.add) (hm : mul=Value.mul) (z o : R) (hz : z=0) (ho : o=1)
+    (d : ℕ) (m : Option (Matrix (Fin d) (Fin d) R)) (v : Option (Fin d → R))
+    (M : Matrix (Fin d) (Fin d) R) (V : Fin d → R) (i : Fin d)
+    (hmat : m=some M) (hv : v=some V) {e : Option ℕ} (n : ℕ) (he : e=some n) :
+    Tensor.getValue (Tensor.matvecValue add mul z d d
+      (Tensor.matrixPowerValue add mul z o d m e) v) (some i.val) =
+      some ((Sequence.coordinate M V i).value n) := by
+  rw [he]
+  exact coordinate_eq add mul ha hm z o hz ho d m v M V i hmat hv n
+
+#qsym_check_axioms divide_left
+#qsym_check_axioms at_index
+#qsym_check_axioms geometric_at
+#qsym_check_axioms coordinate_at
+end QSym.CFinite

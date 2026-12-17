@@ -28,6 +28,13 @@ private Case[] cases(){ return [
  // The larger independent subtree needs an explicit evaluation proof at
  // both seed indices and at the shifted step.
  Case("SampledTribonacci","get(((0,1,0),(0,0,1),(1,1,1))^(2*n+1)@(0,1,2),0)","ℕ","",32,2,0,true,"n≤1","n","",2,1),
+ // Reading every term several times also preserves finite dimensionality.
+ Case("DilationQuotient","divN(n,2)","ℕ","",37),
+ Case("DilationFloor","floorN(n/3)","ℕ","",38),
+ Case("DilationLeft","floorN(1/2*n)","ℕ","",37),
+ Case("DilationPower","3^divN(n,2)","ℕ","",39),
+ Case("DilationMatrix","get(((0,1),(1,1))^divN(n,2)@(0,1),0)","ℕ","",40),
+ Case("DilationCast","(divN(n,3):ℝ)","ℝ","",38),
  Case("MatrixNonlinear","get(((0,1),(1,1))^(n*n)@(0,1),0)","ℕ","",-1,2,0,false),
  Case("FibonacciProduct","get("~fib~",0)*get("~fib~",1)","ℕ","",7),
  Case("Integer","n*n","ℤ","",0,-2,-3),
@@ -204,6 +211,10 @@ private long force(int which,uint n){
   case 34:return power(3,2*n-1);
   case 35:return power(n,3)-power(n,2)-n+1;
   case 36:return fibonacci(2*n-1);
+  case 37:return n/2;
+  case 38:return n/3;
+  case 39:return power(3,n/2);
+  case 40:return fibonacci(n/2);
   case 32:
    long a=0,b=1,c=2;foreach(i;0..2*n+1){auto d=a+b+c;a=b;b=c;c=d;}return a;
   default:assert(0);
@@ -226,6 +237,8 @@ int main(string[] args){
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  if(c.name.indexOf("Dilation")==0)
+   enforce(proof.indexOf("CFinite.at_index ")>=0,c.name~" repeated terms");
   if(c.name.indexOf("Difference")==0)
    enforce(proof.indexOf("CFinite.Coefficients.sub_eq ")>=0,c.name~" certified difference");
   if(c.name.indexOf("Matrix")==0&&c.solved){
@@ -292,6 +305,11 @@ int main(string[] args){
   enforce(s.exportCertificate(owner.arena,law).indexOf("CFiniteRecurrence.Prefix.delayedForce ")<0,"invalid delay");
   auto value=s.run(owner.arena,"defined(("~s.format(owner.arena,law)~")(2))");
   enforce(!value.exhausted&&s.format(owner.arena,value)=="false","undefined forcing");
+ }
+ foreach(cost;["divN(n,0)","divN(n,n)","divN(n,17)","floorN(n/0)","floorN(n*n/3)"]){
+  auto src="μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+("~cost~")";
+  auto law=s.run(owner.arena,src,[],Options(DensityMode.preserve,true));
+  enforce(s.exportCertificate(owner.arena,law).indexOf("CFinite.at_index ")<0,"invalid dilation");
  }
  auto partial=s.run(owner.arena,"defined((μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n*n)(0 sub 1))",[],Options(DensityMode.preserve,true));
  enforce(!partial.exhausted&&s.format(owner.arena,partial)=="false","partial argument");
