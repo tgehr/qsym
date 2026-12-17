@@ -43,6 +43,91 @@ Collected productCollected(Arena a, FunctionResult result, bool markers = false,
     return law;
 }
 
+/// Render an already collected finite law as a product when every joint
+/// weight agrees with the product of its marginals. The support must fill
+/// the entire Cartesian grid. Pairwise independence alone would accept
+/// parity constraints. The exported law retains the original joint atoms.
+string factoredProduct(Arena a, FunctionResult result, bool markers, bool normalize,
+                       string[] names, bool pmf = false, bool cdf = false) {
+    if (names.length < 2 || outcomeType(result,markers) == TypeId.init) return null;
+    WeightedAtom[] atoms;
+    Rational mass, failure;
+    if (!literalAtoms(a,result,markers,atoms,mass,failure) || atoms.length < 16) return null;
+    auto success = mass - failure;
+    if (success.zero || success.words > 512) return null;
+
+    struct Marginal {
+        string[] values;
+        Rational[string] weights;
+    }
+    struct Point {
+        string[] values;
+        Rational weight;
+    }
+    auto b = result.bindings;
+    auto axes = new Marginal[names.length];
+    Point[string] points;
+    uint budget = 32768;
+    foreach (atom; atoms) {
+        auto tail = b.node(b.at(b.node(atom.dirac).a));
+        string[] values;
+        foreach (ref axis; axes) {
+            if (!budget || tail.op != BoundOp.pair && tail.op != BoundOp.vectorCons) return null;
+            --budget;
+            auto field = b.node(b.at(tail.a));
+            if (field.op != BoundOp.scalar) return null;
+            auto t = a.at(field.data);
+            Number q;
+            if (a.view(t).op == Op.boolLit) q = Number(a.view(t).value);
+            else if (!b.literalNumber(t,q) || !q.im.zero || q.words > 512) return null;
+            auto x = q.re.toString;
+            values ~= x;
+            if (x !in axis.weights) axis.values ~= x;
+            axis.weights[x] = axis.weights.get(x,Rational(0)) + atom.weight;
+            if (axis.weights[x].words > 512) return null;
+            tail = b.node(b.at(tail.b));
+        }
+        if (tail.op != BoundOp.vectorNil) return null;
+        // Numeric keys use canonical reduced fractions, also for casts.
+        auto key = values.join(",");
+        if (auto point = key in points) point.weight = point.weight + atom.weight;
+        else points[key] = Point(values,atom.weight);
+    }
+    if (points.length < 16) return null;
+    size_t count = 1;
+    foreach (ref axis; axes) {
+        count *= axis.values.length;
+        if (count > points.length) return null;
+        foreach (ref w; axis.weights) w = w / success;
+    }
+    if (count != points.length) return null;
+    foreach (ref point; points) {
+        auto expected = success;
+        foreach (i,x; point.values) {
+            expected = expected * axes[i].weights[x];
+            if (expected.words > 512) return null;
+        }
+        if (expected != point.weight) return null;
+    }
+
+    string factor(Rational w) { return w.one ? "" : w.toString ~ "·"; }
+    auto scale = normalize ? success / mass : success;
+    string[] parts;
+    foreach (i,ref axis; axes) {
+        auto common = axis.weights[axis.values[0]];
+        foreach (w; axis.weights) if (w != common) common = Rational(1);
+        scale = scale * common;
+        string[] terms;
+        foreach (x; axis.values) {
+            auto atom = cdf ? "[" ~ x ~ "≤" ~ names[i] ~ "]" :
+                        pmf ? "[" ~ names[i] ~ "=" ~ x ~ "]" : "δ(" ~ x ~ ")[" ~ names[i] ~ "]";
+            terms ~= factor(axis.weights[x] / common) ~ atom;
+        }
+        parts ~= terms.length == 1 ? terms[0] : "(" ~ terms.join("+") ~ ")";
+    }
+    return factor(scale) ~ parts.join("·");
+}
+
 package string productCarrier(Arena a, Bindings b, TypeId ty) {
     auto printer = ProductPrinter(a,b);
     return printer.carrier(ty);
@@ -144,4 +229,42 @@ unittest {
     assert(!law("δ(true)").literal.length);
     assert(!law("δ((true,δ(false)))").literal.length);
     assert(!law("scaleD(-1,δ((true,false)))").literal.length);
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    auto axes = ["w","x","y","z"];
+    string coins(string[] names, bool biased = false, bool parity = false, bool marked = false,
+                 bool normalize = true, bool pmf = false) {
+        string sum;
+        foreach (i; 0 .. 16) {
+            auto bits = text(i/8,",",i/4%2,",",i/2%2,",",i%2);
+            auto odd = i/8 ^ i/4%2 ^ i/2%2 ^ i%2;
+            if (parity && names.length == 5) bits ~= text(",",odd);
+            auto point = "δ((" ~ bits ~ "))";
+            if (marked) point = "δ(" ~ point ~ ")";
+            if (biased && i >= 8) point = "scaleD(2," ~ point ~ ")";
+            if (parity && names.length == 4 && odd)
+                point = "scaleD(1000000000000000001/1000000000000000000," ~ point ~ ")";
+            sum = sum.length ? "addD(" ~ sum ~ "," ~ point ~ ")" : point;
+        }
+        if (marked) sum = "addD(" ~ sum ~ ",scaleD(16,δ(zeroD(ℕ^4))))";
+        FunctionSyntax syntax;
+        return factoredProduct(a,syntax.run(a,sum),marked,normalize,names,pmf);
+    }
+    auto rest = "(δ(0)[x]+δ(1)[x])·(δ(0)[y]+δ(1)[y])·(δ(0)[z]+δ(1)[z])";
+    auto all = "(δ(0)[w]+δ(1)[w])·" ~ rest;
+    assert(coins(axes) == "1/16·" ~ all);
+    assert(coins(axes,true) == "1/8·(1/3·δ(0)[w]+2/3·δ(1)[w])·" ~ rest);
+    assert(coins(axes,false,false,true) == "1/32·" ~ all);
+    assert(coins(axes,false,false,true,false) == all);
+    assert(coins(axes,false,false,false,true,true) ==
+        "1/16·([w=0]+[w=1])·([x=0]+[x=1])·([y=0]+[y=1])·([z=0]+[z=1])");
+    // Every pair has independent marginals in both examples. One omits
+    // half the grid and the other perturbs all odd-parity weights.
+    assert(!coins(axes ~ "p",false,true).length);
+    assert(!coins(axes,false,true).length);
+    assert(!coins(axes[0..3]).length);
 }
