@@ -618,8 +618,11 @@ private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
     display.factors = [factor];
     display.atoms = [display.display];
     auto tactic = "refine Distribution.TestsAt." ~ (normalize ? "normalized " : "raw ") ~
-        "(" ~ point ~ ") (" ~ literal ~ ")" ~ (normalize ? " (by positivity)" : "") ~ " ?_ ?_\n" ~
-        "  · refine Eq.trans probeProof ?_\n    norm_num [Functions.expR, Functions.sqrtR, Value.add, Value.mul]\n" ~
+        "(" ~ point ~ ") (" ~ literal ~ ")" ~ (normalize ? " (by qsym_factor_positive)" : "") ~ " ?_ ?_\n" ~
+        // Use the same domain checks as common-factor cancellation. A
+        // probe can return a folded product containing roots and inverses.
+        "  · refine Eq.trans probeProof ?_\n    try qsym_eval_factor\n" ~
+        "    norm_num [Functions.expR, Functions.sqrtR, Value.add, Value.mul] <;> ring\n" ~
         "  · exact " ~ support;
     auto report = Report(display,normalize ? "Normalized" : "TotalEq",tactic);
     report.probe = new ObservationProbe(mass);

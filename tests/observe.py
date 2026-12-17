@@ -92,6 +92,11 @@ with tempfile.TemporaryDirectory() as directory:
               "if 1<x then if 2<y then δ(7/2:ℝ) else zeroD(ℝ) else zeroD(ℝ)))")
     assert observe("--lean", proof, nested) == "δ(7/2)[x]"
     assert observe("--nonormalize", "--lean", proof, nested) == "(exp(-3))·δ(7/2)[x]"
+    # A folded evidence product must validate the inverse root's domain.
+    scaled = ("bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t)/sqrt(2*π),lebesgueD()),"
+              "λ(t:ℝ).if 1<t then δ(3:ℝ) else zeroD(ℝ))")
+    assert observe("--lean", proof, scaled) == "δ(3)[x]"
+    assert observe("--nonormalize", "--lean", proof, scaled) == "(sqrt(2·π)⁻¹·exp(-1))·δ(3)[x]"
     assert observe("--lean", proof, "δ(log(2:ℝ))") == "δ(log(2))[x]"
     # An exceptional value on a null row can be ignored for total
     # observations. A whole interval or an undefined row cannot.
