@@ -464,6 +464,47 @@ package final class Engine{
 		foreach(f;known(ctx))if(relevant(f.before,f.known))return true;
 		return false;
 	}
+	// Give a sum one error-function basis where two different forms
+	// share a phase. Keep an isolated erfc intact: expanding every upper
+	// tail to 1-erf(x) lengthens results and obscures positivity.
+	private Proof errorBasis(Term t,uint ctx){
+		auto root=a.view(t);
+		if(root.op!=Op.add||root.sort!=Sort.real_) return d.refl(t,ctx);
+		struct Entry { Term term,phase; }
+		Entry[] entries;
+		uint fuel=80;
+		bool gather(Term x){
+			if(!fuel) return false;
+			--fuel;
+			auto n=a.view(x);
+			if(n.op==Op.add||n.op==Op.mul) return gather(a.at(n.a))&&gather(a.at(n.b));
+			if(n.op==Op.builtin&&(n.value==Builtin.erfR||n.value==Builtin.erfcR)){
+				auto u=a.at(n.a),v=a.view(u);
+				if(a.isNumber(u)&&a.number(u).re<Rational(0)) u=a.real_(-a.number(u).re);
+				else if(v.op==Op.mul){
+					if(a.at(v.a)==a.real_(-1)) u=a.at(v.b);
+					else if(a.at(v.b)==a.real_(-1)) u=a.at(v.a);
+				}
+				entries~=Entry(x,u);
+			}
+			return true;
+		}
+		if(!gather(t)||entries.length<2) return d.refl(t,ctx);
+		Term[uint] rewrite;
+		foreach(i,x;entries) foreach(y;entries[0..i]){
+			if(x.term==y.term||x.phase!=y.phase) continue;
+			rewrite[x.term.id]=x.phase;
+			rewrite[y.term.id]=x.phase;
+		}
+		if(!rewrite.length) return d.refl(t,ctx);
+		Proof convert(Term x){
+			auto n=a.view(x);
+			if(n.op==Op.add||n.op==Op.mul) return d.congr(x,[convert(a.at(n.a)),convert(a.at(n.b))],ctx);
+			if(auto phase=x.id in rewrite) return d.errorBasis(x,*phase,ctx);
+			return d.refl(x,ctx);
+		}
+		return convert(t);
+	}
 	private Proof pairs(Term t,uint ctx){
 		auto n=a.view(t);
 		if((n.op!=Op.add&&n.op!=Op.mul)||(n.sort!=Sort.real_&&n.sort!=Sort.complex)) return d.refl(t,ctx);
@@ -1239,6 +1280,7 @@ package final class Engine{
 				}
 			}
 			auto q=pairs(current,ctx);
+			if(q.after==current) q=errorBasis(current,ctx);
 			if(q.after==current) q=field.run(current,ctx);
 			p=d.trans(p,q,ctx);
 			if(q.after!=current) p=d.trans(p,go(p.after,ctx,probe),ctx);

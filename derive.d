@@ -8,7 +8,7 @@ import std.exception:enforce;
 
 struct Proof{ Term before,after; uint id=uint.max,context; bool known; }
 struct Context{ uint parent; Term guard; bool value; }
-enum Evidence{ rule,trans,congr,scoped,assumption,transport,numeric,ac,repeated,join,growth }
+enum Evidence{ rule,trans,congr,scoped,assumption,transport,numeric,ac,repeated,join,growth,reflect,complement }
 struct DomainProof{ Term term; uint[] path; DomainProof[] children; bool found,total; uint assumption; uint fact=uint.max; }
 struct Deduction{
 	Evidence kind;
@@ -221,6 +221,29 @@ final class Derivation{
 		auto d=Deduction(Evidence.assumption,Proof(p,arena.boolean(true),uint.max,context,true),[source]);
 		d.path=path; d.value=value;
 		auto result=record(d); domainFacts~=result; return result;
+	}
+	// The engine selects a common phase. Retain the sign conversion
+	// as ordinary numeric or AC evidence before applying oddness.
+	Proof errorBasis(Term t,Term phase,uint context){
+		auto x=arena.viewChild(t,0);
+		auto minus=arena.real_(-1),one=arena.real_(1);
+		auto f=arena.call(Builtin.erfR,[x]);
+		auto p=refl(f,context);
+		if(x!=phase){
+			auto neg=arena.mul(minus,phase,true);
+			auto sign=arena.isNumber(x)?numeric(x,neg,context):canonical(neg,context,true);
+			auto before=rawCongr(f,[sign],context);
+			auto target=arena.mul(minus,arena.call(Builtin.erfR,[phase]),true);
+			auto step=Deduction(Evidence.reflect,Proof(before.after,target,uint.max,context),[refl(phase,context)]);
+			p=trans(before,record(step),context);
+		}
+		if(t!=f){
+			auto value=arena.add(one,arena.mul(minus,f,true),true);
+			auto step=record(Deduction(Evidence.complement,Proof(t,value,uint.max,context)));
+			p=trans(step,rawCongr(value,[refl(one,context),
+				rawCongr(arena.viewChild(value,1),[refl(minus,context),p],context)],context),context);
+		}
+		return trans(p,canonical(p.after,context),context);
 	}
 	Proof growth(Term comparison,Term index,uint prefix,uint context){
 		auto e=Deduction(Evidence.growth,Proof(comparison,arena.boolean(true),uint.max,context),[refl(index,context)]);

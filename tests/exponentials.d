@@ -9,6 +9,13 @@ import std.exception:enforce;
 struct Example{ string name,input,expected; string[] facts; }
 Example[] examples(){
 	return [
+		Example("ErfcReflectedConstants","erfc(-2)+erfc(2)","2"),
+		Example("ErfReflectedConstants","erf(-2)+erf(2)","0"),
+		Example("ErfcReflectedRationals","erfc(1/3)+3*erfc(-1/3)","2*erf(1/3)+4"),
+		Example("ErfcReflected","erfc(-x)+erfc(x)","2"),
+		Example("ErfcTotal","erfc(x)+erf(x)","1"),
+		Example("ErfcLinear","erfc(-x)+3*erf(x)","4*erf(x)+1"),
+		Example("ErfcIsolated","erfc(x)+erf(y)","erfc(x)+erf(y)"),
 		Example("LogOrderNonzero","3*log(2)≠log(3)","true"),
 		Example("LogOrderBound","log(9)≤3*log(2)","false"),
 		Example("LogOrderProduct","log(3)+log(7)=log(21)","true"),

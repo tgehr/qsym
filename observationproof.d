@@ -183,7 +183,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("Density",report.density) ~
             "\nnoncomputable def displayed" ~ args ~ " := " ~ scale ~ "((Density.answer γ).evalDirect ξ ρ)\n";
     }
-    if (report.relation == "UnitDensity")
+    if (report.relation == "UnitDensity" || report.relation == "Mixture")
         code ~= endpointFor("Density",report.density) ~
             "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
     auto weights = report.complement !is null;
@@ -531,6 +531,16 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
             "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n" ~
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
+        if (report.relation == "Mixture") {
+            auto lhs = unnormalized ? success : "(Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~ ")";
+            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.TotalEq " ~ lhs ~ " (displayed γ ξ ρ) := by\n";
+            if (!unnormalized)
+                code ~= "  have h : Distribution.massValue " ~ input.run ~ " = some " ~ z ~ " := by\n" ~
+                    "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
+                    "  rw [Distribution.normalizeAgainst, h, Option.some_bind, if_neg (by norm_num)]\n";
+            code ~= "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed Density.answer\n" ~
+                "  qsym_mixture\n#qsym_check_axioms reported\n";
+        }
         if (report.relation == "UnitDensity") {
             auto target = checked ? "(Distribution.tagSuccess (displayed γ ξ ρ))" : "(displayed γ ξ ρ)";
             code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.Normalized " ~ input.run ~ " " ~ target ~ " := by\n" ~

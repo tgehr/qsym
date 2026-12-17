@@ -196,7 +196,17 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
                 if (raw.available) return raw;
             }
             auto law = scoreLaw(a,*syntax,result,markers,axis,false);
-            if (law.available || !markers) return law;
+            if (law.available) return law;
+            auto b = result.bindings, root = b.node(result.reduction.output);
+            while (root.op == BoundOp.distributionScale) root = b.node(b.at(root.b));
+            if (root.op == BoundOp.distributionAdd) {
+                auto mixture = mixtureReport(a,*syntax,result,markers,axis,statistics(a,result,markers,false,false),false);
+                if (mixture.available) {
+                    mixture.law.error = (mixture.readings.evidence-mixture.readings.surviving).toString;
+                    return mixture;
+                }
+            }
+            if (!markers) return law;
             return nullProjection(a,result,true,false);
         }
     }
@@ -212,6 +222,13 @@ Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bo
     if (r is null && booleanLaw && normalize)
         r = statistics(a,result,markers,false,normalize);
     if (r is null || normalize && mean && r.surviving.zero) return report;
+    if (!(mean || errorOnly || booleanLaw || unitLaw) && syntax !is null) {
+        auto law = mixtureReport(a,*syntax,result,markers,axis,r,normalize);
+        if (law.available) {
+            law.law.error = ((r.evidence-r.surviving)/r.evidence).toString;
+            return law;
+        }
+    }
     if (unitLaw && (!normalize || !r.evidence.zero)) {
         // On a singleton carrier the mass determines every total test.
         import qsym.collected : Points;
@@ -830,6 +847,94 @@ private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionRes
     return report;
 }
 
+
+/// Collect only at a terminal observation. Finite sums of weighted
+/// densities and atoms need no common dominating measure. Preserve each
+/// density as an independent integral, even if its coefficient is zero.
+/// Two opposite components may both diverge on a given test.
+private Report mixtureReport(Arena a, ref FunctionSyntax syntax, FunctionResult result,
+                             bool markers, string axis, Statistics* stats, bool normalize) {
+    import qsym.collected : outcomeType;
+    import qsym.ir : Number, Rational, Sort;
+    import qsym.uniformreport : Interval, interval;
+    auto b = result.bindings;
+    if (!axis.length || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_) ||
+        stats is null || normalize && stats.evidence.zero || hasNegativeScale(a,result)) return Report.init;
+    auto ctx = b.empty();
+    auto start = normalize ? stats.evidence.inverse : Rational(1);
+    string shown;
+    uint budget = 256;
+    bool continuous, split;
+    bool visit(uint id, Rational factor, out BoundTerm outLaw) {
+        if (!budget || factor.words > 64) return false;
+        --budget;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionScale) {
+            auto w = b.node(b.at(n.a));
+            Number q;
+            if (w.op != BoundOp.scalar || !b.literalNumber(a.at(w.data),q) ||
+                !q.im.zero || q.words > 64 || q.re < Rational(0)) return false;
+            return visit(n.b,factor*q.re,outLaw);
+        }
+        if (n.op == BoundOp.distributionAdd) {
+            split = true;
+            BoundTerm l,r;
+            if (!visit(n.a,factor,l) || !visit(n.b,factor,r)) return false;
+            outLaw = l == BoundTerm.init ? r : r == BoundTerm.init ? l :
+                b.distribution(ctx,BoundOp.distributionAdd,[l,r]);
+            return true;
+        }
+        if (n.op == BoundOp.distributionZero) return true;
+        if (markers) {
+            if (n.op == BoundOp.distributionDirac) {
+                id = n.a;
+                n = b.node(b.at(id));
+                if (n.op == BoundOp.distributionZero) return true;
+                if (n.op != BoundOp.distributionDirac) return false;
+            } else {
+                id = successSource(a,result,id);
+                if (id == uint.max) return false;
+                n = b.node(b.at(id));
+            }
+        }
+        outLaw = b.at(id);
+        if (!factor.one)
+            outLaw = b.distribution(ctx,BoundOp.distributionScale,[b.scalar(ctx,a.real_(factor)),outLaw]);
+        string item;
+        if (n.op == BoundOp.distributionDirac) {
+            auto value = b.node(b.at(n.a));
+            Number q;
+            if (value.op != BoundOp.scalar || !b.literalNumber(a.at(value.data),q) ||
+                !q.im.zero || q.words > 64) return false;
+            item = "δ(" ~ q.re.toString ~ ")[" ~ axis ~ "]";
+        } else if (n.op == BoundOp.distributionWeight &&
+                   b.node(b.at(n.b)).op == BoundOp.distributionLebesgue) {
+            continuous = true;
+            Interval box;
+            if (interval(a,b,id,box)) {
+                factor = factor/box.width;
+                item = "[" ~ box.lo.toString ~ "≤" ~ axis ~ "∧" ~ axis ~ "≤" ~ box.hi.toString ~ "]·λ[" ~ axis ~ "]";
+            } else {
+                auto view = result;
+                view.reduction.output = b.at(id);
+                view.outputAxis = axis;
+                item = syntax.format(a,view);
+            }
+        } else return false;
+        if (shown.length) shown ~= "+";
+        if (!factor.one) shown ~= factor.toString ~ "·";
+        shown ~= item;
+        return true;
+    }
+    BoundTerm law;
+    if (!visit(result.reduction.output.id,start,law) || !continuous || !split || law == BoundTerm.init)
+        return Report.init;
+    auto output = Report(Collected(shown,"ℝ",null,stats.evidence.toString,null,null,"0",stats.surviving.toString),
+                         "Mixture",null,null,true);
+    output.density = law;
+    output.readings = stats;
+    return output;
+}
 
 // A unit density may be returned directly or mapped into success
 // markers. Arithmetic at a boundary sometimes leaves a finite summand

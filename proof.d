@@ -701,6 +701,12 @@ package string exportLean(Arena a,Result result,ScalarClaims claims,ScalarReplay
 				s~="  "~(e.value?h:"Value.not_eq "~h)~"\n"; break;
 			case Evidence.transport:
 				s~="  "~ref_(e.premises[1])~" true "~reference(d,e.premises[0],true)~"\n"; break;
+			case Evidence.reflect:
+				s~="  ErrorFunctionBasis.reflect "~ev(e.premises[0].before.id)~" _ rfl\n";
+				break;
+			case Evidence.complement:
+				s~="  ErrorFunctionBasis.complement "~ev(a.viewChild(p.before,0).id)~"\n";
+				break;
 			case Evidence.growth:
 				auto cmp=a.view(p.before),index=e.premises[0].before;
 				string literal(Term t){ return to!string(a.number(t).re.numerator); }

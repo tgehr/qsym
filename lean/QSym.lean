@@ -288,3 +288,5 @@ import QSym.GuardedPoint
 import QSym.UniformPartition
 import QSym.UniformGraph
 import QSym.ImageDensity
+import QSym.MixtureObservation
+import QSym.ErrorFunctionBasis
