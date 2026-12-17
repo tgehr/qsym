@@ -18,6 +18,9 @@ private Case[] cases(){
 		Case("Add","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2","λ(n:ℕ). 2·n+3"),
 		Case("AddLeft","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else 2+f(n sub 1)","λ(n:ℕ). 2·n+3"),
 		Case("AddZeroBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+2","λ(n:ℕ). 2·n"),
+		Case("ExactPower","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1","λ(n:ℕ). 2^n-1"),
+		Case("ExactPowerThree","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 3*f(n sub 1)+2","λ(n:ℕ). 3^n-1"),
+		Case("ExactPowerCost","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+n","λ(n:ℕ). 2·2^n sub (n+2)"),
 		Case("AddZeroStep","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+0","λ(n:ℕ). 3"),
 		Case("AddAtZero","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2)(0)","3"),
 		Case("AddAtOne","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)+2)(1)","5"),
@@ -77,7 +80,7 @@ private Case[] cases(){
 		Case("PositiveHarmonic","μ(f:ℕ→ℚ).λ(n:ℕ).if n>0 then f(n sub 1)+1/(n+1) else 0","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+2)⁻¹)"),
 		// A base value that reads the argument reads it at zero under `n = 0`.
 		Case("ZeroBaseSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else f(n sub 1)+(n+1)","λ(n:ℕ). floorN(n·(1/2·n+3/2))+1"),
-		Case("ZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else 2*f(n sub 1)+(n+1)","λ(n:ℕ). floorN(4·2^n-n-3)"),
+		Case("ZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then n+1 else 2*f(n sub 1)+(n+1)","λ(n:ℕ). 4·2^n sub (n+3)"),
 		Case("ZeroBaseReal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then exp(n)+n else f(n sub 1)/2+n","λ(n:ℕ). (3·(1/2)^n+2·n-2:ℝ)"),
 		// So is a base value that is not a scalar, as a call of another
 		// recursion.
@@ -86,7 +89,7 @@ private Case[] cases(){
 		Case("FoldedBaseParameter","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (μ(g:ℕ→ℝ).λ(k:ℕ).if k=0 then 1 else 3*g(k sub 1))(a) else 2*f(n sub 1)","λ(n:ℕ). (3^a·2^n:ℝ)"),
 		Case("ZeroBaseShifted","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then n+2 else f(n sub 1)+n","λ(n:{n:ℕ | n≠0}). floorN((n-1)·(1/2·(n-1)+3/2))+3"),
 		Case("DelayedZeroBase","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+n","λ(n:ℕ). floorN(1/2·(n^2+n))"),
-		Case("DelayedZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+n","λ(n:ℕ). floorN(-n+2·2^n-2)"),
+		Case("DelayedZeroBaseDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)+n","λ(n:ℕ). 2·2^n sub (n+2)"),
 		// A forcing that changes with the index sums piece by piece.
 		Case("PiecewiseForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n<3 then 1 else 2)","λ(n:ℕ). floorN(min(n,2))+2·floorN(n-2)"),
 		// Tests of zero and of nonzero bound the index of the sum too.
@@ -214,7 +217,7 @@ private Case[] cases(){
 		Case("AscendingSquares","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0)*get(p,0))))((0,0))","λ(m:ℕ). (m·(m·(1/3·m-1/2)+1/6):ℝ)"),
 		Case("AscendingBelow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)<m then f((get(p,0)+1,get(p,1)*2)) else get(p,1))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·2^m"),
 		Case("AscendingNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((0,0))","λ(m:ℕ). floorN(m·(1/2·m-1/2))"),
-		Case("AscendingNaturalBelow","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)<m then f((get(p,0)+1,2*get(p,1)+1)) else get(p,1))((0,0))","λ(m:ℕ). floorN(2^m-1)"),
+		Case("AscendingNaturalBelow","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)<m then f((get(p,0)+1,2*get(p,1)+1)) else get(p,1))((0,0))","λ(m:ℕ). 2^m-1"),
 		Case("AscendingInteger","λ(m:ℕ).(μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)-get(p,0))))((0,0))","λ(m:ℕ). floor(m·(-1/2·m+1/2))"),
 		Case("AscendingRational","λ(m:ℕ).(μ(f:ℕ×ℚ→ℚ).λ(p:ℕ×ℚ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)/2)))((0,1))","λ(m:ℕ). ([m=0]+[m≠0]·(1/2)^m:ℚ)"),
 		Case("AscendingComplex","λ(m:ℕ).(μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,ⅈ*get(p,1))))((0,1))","λ(m:ℕ). [m≠0]·ⅈ^m+[m=0]"),
@@ -556,7 +559,7 @@ private Case[] cases(){
 		Case("HistoryDoubling","μ(f:ℕ→ℝ).λ(n:ℕ).1+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (2^n:ℝ)"),
 		Case("HistoryBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n=0]+[n≠0]·2^(n sub 1)"),
 		Case("HistoryAverage","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+1/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
-		Case("HistoryNatural","μ(f:ℕ→ℕ).λ(n:ℕ).1+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). floorN(2^n-1)+1"),
+		Case("HistoryNatural","μ(f:ℕ→ℕ).λ(n:ℕ).1+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). 2^n"),
 		Case("HistoryRational","μ(f:ℕ→ℚ).λ(n:ℕ).2+3*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). 3·(2/3·4^n-2/3)+2"),
 		Case("HistoryInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else 2*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). ([n=0]+[n≠0]·(2·3^(n sub 1)):ℤ)"),
 		Case("HistoryLinear","μ(f:ℕ→ℝ).λ(n:ℕ).n+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (2^n-1:ℝ)"),

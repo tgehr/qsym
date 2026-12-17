@@ -1905,3 +1905,24 @@ rewrite sum_multiple_exponent_CZ(x:ℂ,k:ℤ,n:ℤ):powCZ(x,k*n)⇒powCZ(powCZ(x
 
 # The complement of the error function is strictly positive on all of ℝ.
 fact real_positive_erfc(x:ℝ):0<erfc(x);
+
+# Narrow a signed difference only when its partial natural counterpart is defined.
+lemma embed_NZ_sub(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)⇒toℤ(x sub y) when y≤x;
+
+# Product bounds compose, including bounds inferred for indexed powers.
+lemma natural_product_lower(x:ℕ,y:ℕ,u:ℕ,v:ℕ,z:ℕ):z≤x*y⇒true when u≤x,v≤y,z≤u*v,defined(u),defined(v);
+fact natural_power_lower(x:ℕ,z:ℕ,k:NatParam):z≤x^(k+1) when z≤x;
+fact natural_index_lower(x:ℕ,n:ℕ,z:ℕ):z≤powNN(x,n) when z≤n+1,2≤x;
+
+# Combine signed sums in ℤ before checking the domain of one final subtraction.
+lemma signed_natural_atom(x:ℕ):castNZ(x)⇒castNZ(x)-castNZ(nat(0));
+lemma signed_natural_negate(x:ℕ,y:ℕ):-(castNZ(x)-castNZ(y))⇒castNZ(y)-castNZ(x);
+lemma signed_natural_add(x:ℕ,y:ℕ,u:ℕ,v:ℕ):(castNZ(x)-castNZ(y))+(castNZ(u)-castNZ(v))⇒castNZ(x+u)-castNZ(y+v);
+lemma signed_natural_mul(x:ℕ,y:ℕ,u:ℕ,v:ℕ):(castNZ(x)-castNZ(y))*(castNZ(u)-castNZ(v))⇒castNZ(x*u+y*v)-castNZ(x*v+y*u);
+
+# Expose a constant inside a negated offset to the existing literal collector.
+rewrite integer_negated_offset(y:ℤ,a:ℤ):-(y+a)⇒(-y)+(-a) when literal(a);
+rewrite rational_negated_offset(y:ℚ,a:ℚ):-(y+a)⇒(-y)+(-a) when literal(a);
+
+# Transport order to a polynomial residual in a ring, without a partial subtraction.
+lemma natural_order_residual(x:ℕ,y:ℕ):x≤y⇒0≤toℝ(y)-toℝ(x);

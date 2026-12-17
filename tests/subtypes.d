@@ -24,6 +24,14 @@ unittest{
 struct Example{ string name,input,expected; Sort sort; }
 Example[] examples(){
 	return [
+		Example("PowerDifference","floorN(2^n-1)","2^n sub 1",Sort.natural),
+		Example("PowerIndex","floorN(2^n-n-1)","2^n sub (n+1)",Sort.natural),
+		Example("ScaledPower","floorN(8·2^n-3·n-6)","8·2^n sub (3·n+6)",Sort.natural),
+		Example("PositiveSquare","floorN(n^2-n)","n^2 sub n",Sort.natural),
+		Example("PowerUnderflow","floorN(2^n-3)","floorN(2^n-3)",Sort.natural),
+		Example("NegativeFloor","floorN(2^0-3)","0",Sort.natural),
+		Example("NegativeFractionFloor","floorN(-1/2)","0",Sort.natural),
+		Example("PossiblyZeroBase","floorN(n^m-1)","floorN(n^m-1)",Sort.natural),
 		Example("NaturalHalfBound","n<1/2","n=0",Sort.boolean),
 		Example("NaturalHalfIndicator","[n<1/2]=[n=0]","true",Sort.boolean),
 		Example("NaturalHalfInterval","1/2<n<3/2","n=1",Sort.boolean),

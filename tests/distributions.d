@@ -4399,8 +4399,8 @@ private Case[] cases(){
 	// A deterministic final map exposes the original moments only after
 	// pulling the weight through the bind and reducing the resulting test.
 	Case("CountedCoupled","λ(n:ℕ).(μ₀(f:ℤ×ℕ×ℕ→Distribution(ℕ)).λ(p:ℤ×ℕ×ℕ).if get(p,0)<n then f((get(p,0)+1,get(p,1)+get(p,2),get(p,1))) else δ(get(p,1)))(((0:ℤ),0,1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)))"),
-	Case("CountedSingle","λ(n:ℕ).(μ₀(f:ℤ×ℕ→Distribution(ℕ)).λ(p:ℤ×ℕ).if get(p,0)<n then f((get(p,0)+1,2*get(p,1)+1)) else δ(get(p,1)))(((0:ℤ),1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(2·2^n-1))"),
-	Case("CountedAffine","λ(n:ℕ).(μ₀(f:ℤ×ℕ×ℕ→Distribution(ℕ)).λ(p:ℤ×ℕ×ℕ).if get(p,0)<n then f((get(p,0)+1,2*get(p,1)+get(p,2),get(p,2))) else δ(get(p,1)))(((0:ℤ),2,1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(3·2^n-1))"),
+	Case("CountedSingle","λ(n:ℕ).(μ₀(f:ℤ×ℕ→Distribution(ℕ)).λ(p:ℤ×ℕ).if get(p,0)<n then f((get(p,0)+1,2*get(p,1)+1)) else δ(get(p,1)))(((0:ℤ),1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(2·2^n-1)"),
+	Case("CountedAffine","λ(n:ℕ).(μ₀(f:ℤ×ℕ×ℕ→Distribution(ℕ)).λ(p:ℤ×ℕ×ℕ).if get(p,0)<n then f((get(p,0)+1,2*get(p,1)+get(p,2),get(p,2))) else δ(get(p,1)))(((0:ℤ),2,1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(3·2^n-1)"),
 	Case("RandomMomentThroughCast","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,bindD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else addD(scaleD(1/2,bindD(f(n sub 1),λ(x:ℕ).δ(2*x))),scaleD(1/2,bindD(f(n sub 2),λ(x:ℕ).δ(2*x)))))(n),λ(x:ℕ).δ((x:ℝ)))))","ℕ→ℝ","λ(n:ℕ). -1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)"),
 	Case("RandomSecondThroughCast","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,bindD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n),λ(x:ℕ).δ((x:ℝ)))))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/4):ℝ)"),
 	// A random choice of a call, and a random step after a call.

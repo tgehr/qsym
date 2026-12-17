@@ -85,6 +85,16 @@ package final class Subtypes{
 	}
 	private Proof finish(Term t,Proof[] children,uint ctx,uint depth,bool part){
 		auto n=a.view(t),p=d.congr(t,children,ctx);
+		if(n.op==Op.builtin&&n.value==Builtin.floorN){
+			auto arg=a.viewChild(p.after,0),z=embeddings.source(arg);
+			if(a.sort(z)==Sort.integer){
+				auto q=engine.narrowDifference(z,ctx);
+				if(q.after!=z){
+					auto lifted=embeddings.lift(q,Sort.real_,ctx);
+					p=d.trans(p,d.congr(p.after,[lifted],ctx),ctx);
+				}
+			}
+		}
 		if(p.after!=t){
 			auto q=engine.go(p.after,ctx);
 			if(q.after!=p.after&&q.after!=t){

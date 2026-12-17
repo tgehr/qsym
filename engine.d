@@ -425,6 +425,8 @@ package final class Engine{
 		foreach(law;inferences(a.view(t))) if(attempt(law,t,ctx,result)){
 			remember(truths,k,result); return true;
 		}
+		if(productBound(t,ctx,result)){ remember(truths,k,result); return true; }
+		if(naturalOrder(t,ctx,result)){ remember(truths,k,result); return true; }
 		auto p=go(t,ctx,true);
 		if(p.after==a.boolean(true)){ result=p; remember(truths,k,result); return true; }
 		if(p.after!=t){
@@ -812,6 +814,98 @@ package final class Engine{
 			return instanceProof(instantiate(a,law,[c.factor,x,y]),ctx,result);
 		}
 		return false;
+	}
+	// A signed polynomial in natural atoms has the form
+	// castNZ(positive) - castNZ(negative). Do not require intermediate
+	// differences to be natural. Only the final one needs an order proof.
+	// Run outside go, which expands embeddings of partial subtraction.
+	Proof narrowDifference(Term t,uint ctx){
+		auto root=a.view(t);
+		if(root.op!=Op.builtin||root.value!=Builtin.addZ) return d.refl(t,ctx);
+		struct Pair{ Term pos,neg; Proof change; }
+		Pair[uint] memo;
+		bool split(Term v,uint depth,out Pair pair){
+			if(auto m=v.id in memo){ pair=*m; return true; }
+			budget.spend();
+			if(depth>=128) return false;
+			auto n=a.view(v),zero=a.natural_(0);
+			if(a.isNumber(v)){
+				auto w=a.number(v);
+				bool negative=w.re<Rational(0);
+				auto k=a.number(negative?-w:w,Sort.natural);
+				pair.pos=negative?zero:k; pair.neg=negative?k:zero;
+				pair.change=d.numeric(v,a.sub(pair.pos,pair.neg),ctx);
+			}else if(n.op!=Op.builtin) return false;
+			else if(n.value==Builtin.castNZ){
+				pair.pos=a.at(n.a); pair.neg=zero;
+				pair.change=d.rule(instantiate(a,Law.signed_natural_atom,[pair.pos]),[],ctx);
+			}else if(n.value==Builtin.mulZ&&a.at(n.a)==a.integer(-1)){
+				Pair child; if(!split(a.at(n.b),depth+1,child)) return false;
+				auto p=d.congr(v,[d.refl(a.at(n.a),ctx),child.change],ctx);
+				auto q=d.rule(instantiate(a,Law.signed_natural_negate,[child.pos,child.neg]),[],ctx);
+				pair=Pair(child.neg,child.pos,d.trans(p,q,ctx));
+			}else if(n.value==Builtin.addZ||n.value==Builtin.mulZ){
+				Pair x,y;
+				if(!split(a.at(n.a),depth+1,x)||!split(a.at(n.b),depth+1,y)) return false;
+				auto p=d.congr(v,[x.change,y.change],ctx);
+				bool sum=n.value==Builtin.addZ;
+				auto law=sum?Law.signed_natural_add:Law.signed_natural_mul;
+				auto q=d.rule(instantiate(a,law,[x.pos,x.neg,y.pos,y.neg]),[],ctx);
+				auto pos=sum?a.add(x.pos,y.pos):a.add(a.mul(x.pos,y.pos),a.mul(x.neg,y.neg));
+				auto neg=sum?a.add(x.neg,y.neg):a.add(a.mul(x.pos,y.neg),a.mul(x.neg,y.pos));
+				pair=Pair(pos,neg,d.trans(p,q,ctx));
+			}else return false;
+			memo[v.id]=pair;
+			return true;
+		}
+		Pair pair;
+		if(!split(t,0,pair)) return d.refl(t,ctx);
+		auto x=go(pair.pos,ctx),y=go(pair.neg,ctx);
+		Proof q;
+		if(!instanceProof(instantiate(a,Law.embed_NZ_sub,[x.after,y.after]),ctx,q)) return d.refl(t,ctx);
+		auto neg=d.congr(a.neg(pair.neg),[d.refl(a.integer(-1),ctx),embeddings.lift(y,Sort.integer,ctx)],ctx);
+		auto both=d.congr(pair.change.after,[embeddings.lift(x,Sort.integer,ctx),neg],ctx);
+		return d.trans(d.trans(pair.change,both,ctx),q,ctx);
+	}
+	// Combine independent lower bounds by monotonicity. Each proposed
+	// factor must itself be proved smaller; even a base of zero is safe.
+	private bool productBound(Term t,uint ctx,out Proof result){
+		auto cmp=a.view(t);
+		if(cmp.op!=Op.builtin||cmp.value!=Builtin.leN) return false;
+		auto prod=a.view(a.at(cmp.b));
+		if(prod.op!=Op.builtin||prod.value!=Builtin.mulN) return false;
+		auto x=a.at(prod.a),y=a.at(prod.b),z=a.at(cmp.a),one=a.natural_(1);
+		Term lower(Term factor){
+			auto n=a.view(factor);
+			if(n.op==Op.builtin&&n.value==Builtin.powNN) return a.add(a.at(n.b),one);
+			if(n.op==Op.pow&&n.value>0) return a.at(n.a);
+			return factor;
+		}
+		bool attempt(Term u,Term v){
+			if(u==x&&v==y) return false;
+			return instanceProof(instantiate(a,Law.natural_product_lower,[x,y,u,v,z]),ctx,result);
+		}
+		auto u=lower(x),v=lower(y);
+		return ((u!=x||v!=y)&&attempt(u,v))||(!a.isNumber(y)&&attempt(x,one))||(!a.isNumber(x)&&attempt(one,y));
+	}
+	// Compare sums of natural monomials in a ring. Expanding only the
+	// residual lets the field normalizer cancel common terms, without
+	// expanding the actual answer or assuming that subtraction is total.
+	private bool naturalOrder(Term t,uint ctx,out Proof result){
+		auto cmp=a.view(t);
+		if(cmp.op!=Op.builtin||cmp.value!=Builtin.leN) return false;
+		auto x=a.at(cmp.a),y=a.at(cmp.b);
+		bool sum(Term v){
+			auto n=a.view(v);
+			return n.op==Op.builtin&&n.value==Builtin.addN;
+		}
+		if(!sum(x)&&!sum(y)) return false;
+		auto p=d.rule(instantiate(a,Law.natural_order_residual,[x,y]),[],ctx);
+		auto wide=embeddings.expand(p.after,ctx);
+		auto q=go(wide.after,ctx,true);
+		if(q.after!=a.boolean(true)) return false;
+		result=d.trans(p,d.trans(wide,q,ctx),ctx);
+		return true;
 	}
 	private bool differenceRewrite(Term t,uint ctx,out Proof result){
 		auto n=a.view(t);

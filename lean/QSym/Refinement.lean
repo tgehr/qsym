@@ -408,6 +408,17 @@ theorem rational_multiple (x : Option ℚ) (k n : Option ℤ)
     simp_all [Value.Refines,Function1.apply,Function2.apply,Functions.nonzeroQ,
       Functions.powQZ,Functions.mulZ,zpow_mul,zpow_ne_zero]
 
+theorem natural_power_base_bound {x n z : ℕ}
+    (lt : x * x^n < z) (h : z ≤ x) : False := by
+  cases x with
+  | zero => simp_all
+  | succ x => exact (not_lt_of_ge (h.trans
+      (Nat.le_mul_of_pos_right _ (Nat.pow_pos (Nat.succ_pos x))))) lt
+
+theorem natural_power_index_bound {x n z : ℕ}
+    (lt : x^n < z) (hx : 2 ≤ x) (hz : z ≤ n+1) : False :=
+  (not_lt_of_ge (hz.trans (Nat.le_trans n.lt_two_pow_self (Nat.pow_le_pow_left hx n)))) lt
+
 macro "qsym_scalar" : tactic => `(tactic| (
   first
   | solve | (apply rational_shift; assumption)
@@ -696,6 +707,8 @@ macro "qsym_scalar" : tactic => `(tactic| (
     all_goals try (apply Elementary.nonnegative_of_pos_or_zero; assumption)
     all_goals try (solve | (convert Elementary.phase_half_pi.symm using 2 <;> push_cast <;> ring))
     all_goals try (solve | apply Eq.symm; apply NaturalFloor.exact <;> assumption)
+    all_goals try (solve | apply natural_power_base_bound <;> assumption)
+    all_goals try (solve | apply natural_power_index_bound <;> assumption)
     all_goals try (solve | apply Elementary.floor_exact <;> assumption)
     all_goals try (solve | apply Elementary.ceil_exact <;> assumption)
     all_goals try (solve | exact (Complex.sq_cpow_two_inv (by assumption)).symm)

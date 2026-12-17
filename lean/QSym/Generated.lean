@@ -13631,4 +13631,90 @@ theorem r_real_positive_erfc (v_x : Option (Ty.denote .real)) :
 
 #qsym_check_axioms r_real_positive_erfc
 
+theorem r_embed_NZ_sub (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_y v_x) (some true)) :
+    Value.Refines (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y))) (Functions.castNZ.apply (Functions.subN.apply v_x v_y)) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_embed_NZ_sub
+
+theorem r_natural_product_lower (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_u : Option (Ty.denote .natural)) (v_v : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_u v_x) (some true))
+    (hp1 : Value.Refines (Functions.leN.apply v_v v_y) (some true))
+    (hp2 : Value.Refines (Functions.leN.apply v_z (Functions.mulN.apply v_u v_v)) (some true))
+    (hp3 : Value.Defined v_u)
+    (hp4 : Value.Defined v_v) :
+    Value.Refines (Functions.leN.apply v_z (Functions.mulN.apply v_x v_y)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_u <;> cases v_v <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_product_lower
+
+theorem r_natural_power_lower (v_x : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.leN.apply v_z v_x) (some true)) :
+    Value.Refines (Functions.leN.apply v_z (v_x.map (fun x => x ^ (v_k + (1))))) (some true) := qsym_cached% by
+  cases v_x <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_power_lower
+
+theorem r_natural_index_lower (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_z (Functions.addN.apply v_n (some ((1) : ℕ)))) (some true))
+    (hp1 : Value.Refines (Functions.leN.apply (some ((2) : ℕ)) v_x) (some true)) :
+    Value.Refines (Functions.leN.apply v_z (Functions.powNN.apply v_x v_n)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_n <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_index_lower
+
+theorem r_signed_natural_atom (v_x : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.castNZ.apply v_x) (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (some ((0) : ℕ))))) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_signed_natural_atom
+
+theorem r_signed_natural_negate (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y)))) (Functions.addZ.apply (Functions.castNZ.apply v_y) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_x))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_signed_natural_negate
+
+theorem r_signed_natural_add (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_u : Option (Ty.denote .natural)) (v_v : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y))) (Functions.addZ.apply (Functions.castNZ.apply v_u) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_v)))) (Functions.addZ.apply (Functions.castNZ.apply (Functions.addN.apply v_x v_u)) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_y v_v)))) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_u <;> cases v_v
+  all_goals qsym_rule
+
+#qsym_check_axioms r_signed_natural_add
+
+theorem r_signed_natural_mul (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_u : Option (Ty.denote .natural)) (v_v : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.mulZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y))) (Functions.addZ.apply (Functions.castNZ.apply v_u) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_v)))) (Functions.addZ.apply (Functions.castNZ.apply (Functions.addN.apply (Functions.mulN.apply v_x v_u) (Functions.mulN.apply v_y v_v))) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply (Functions.mulN.apply v_x v_v) (Functions.mulN.apply v_y v_u))))) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_u <;> cases v_v
+  all_goals qsym_rule
+
+#qsym_check_axioms r_signed_natural_mul
+
+theorem r_integer_negated_offset (v_y : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_y v_a)) (Functions.addZ.apply (Functions.mulZ.apply (some ((-1) : ℤ)) v_y) (Functions.mulZ.apply (some ((-1) : ℤ)) v_a)) := qsym_cached% by
+  cases v_y <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_negated_offset
+
+theorem r_rational_negated_offset (v_y : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) (Functions.addQ.apply v_y v_a)) (Functions.addQ.apply (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y) (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_a)) := qsym_cached% by
+  cases v_y <;> cases v_a
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_negated_offset
+
+theorem r_natural_order_residual (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply v_x v_y) (Value.le (some (((0) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_y))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))))) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_order_residual
+
 end QSym.Generated
