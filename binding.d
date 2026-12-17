@@ -2002,6 +2002,11 @@ final class Bindings{
 			auto n=nodes[id];
 			if(n.op==BoundOp.guard||n.op==BoundOp.conditional||primitiveOp(id,Op.mask)){
 				auto target=context(at(id)),outer=context(test);
+				// Within a scalar row the recurrence solvers still use these
+				// indicators to simplify offsets. Leave their absorption to
+				// absorbedMasks after the row has reached normal form.
+				if(target==outer&&branch.op==BoundOp.primitive&&n.op==BoundOp.primitive)
+					return BoundTerm.init;
 				bool matches(uint candidate){
 					if(target==outer) return candidate==test.id;
 					if(nodes[candidate].op!=nodes[test.id].op) return false;
