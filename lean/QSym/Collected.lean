@@ -141,11 +141,13 @@ macro "qsym_collect_pairing" : tactic => `(tactic| (
       Value.add, Value.mul, Option.some.injEq]
      qsym_pairing_ring)
   -- A nonrational atom may contain partial elementary functions.
-  -- Check their domains before comparing the two finite pairings.
+  -- Discharge their domains and expose both pairings, including the
+  -- extra bind that injects success points into a checked answer.
   | (norm_num [Readable.δ, Readable.scalar, Expr.sumR, Expr.productR,
        Region.fold, Positive.repeat, Expr.eval, Function1.apply,
        Functions.logR, Functions.sqrtR, Functions.expR, Value.mul, Value.add,
-       massValue, integrate, scaleValue, diracValue, addValue] <;> ring! <;> done)
+       withFailure, bindValue, Distribution.bind, massValue, integrate,
+       scaleValue, diracValue, addValue, zeroValue] <;> ring! <;> done)
   | (conv_lhs => whnf)
     (conv_rhs => whnf)
     apply congrArg Option.some <;> norm_num <;> ring!

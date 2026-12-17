@@ -27,6 +27,18 @@ theorem checkJointLaw (ξ : Env) (ρ : Binding.Env []) :
   unfold checked
   qsym_normalize (2)
 
+-- Evaluating the success payload needs a proof of the logarithm's domain.
+-- The reported law also has a failure marker with nonzero weight.
+def checkedLog : Binding.Expr [] (.distribution (.distribution (.scalar .real))) :=
+  δ (δ (scalar (.logR (.real 3)))) +ᴰ δ (zeroD (.scalar .real))
+
+theorem checkLogWithFailure (ξ : Env) (ρ : Binding.Env []) :
+    Distribution.Normalized (checkedLog.evalDirect ξ ρ)
+      (Distribution.withFailure (some ((1/2) •ᵐ δᵐ (Real.log 3))) (1/2)) := by
+  unfold checkedLog
+  qsym_normalize (2)
+
+#qsym_check_axioms checkLogWithFailure
 #qsym_check_axioms mergeAfterCasts
 #qsym_check_axioms checkJointLaw
 end
