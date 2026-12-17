@@ -185,3 +185,43 @@ For instance, `(derivR(λ(t:ℝ).if t<0 then -t else t))(0)` is
 `undefined(ℝ)`. For piecewise polynomials, qsym checks both slopes and
 the value at the query against the two adjacent pieces. Unsolved
 queries retain `derivR`.
+
+## Repeated independent draws
+
+For a countdown with independent Bernoulli increments, the multiplier of
+the previous result determines how paths combine. With multiplier one,
+paths with k successes give the same outcome. Their multiplicity is
+`choose(n,k)`, which is zero for k > n. With multiplier two the path is
+a binary integer k in [0,2^n), so the probability of the corresponding
+outcome is `p^popcount(k)·(1-p)^(n-popcount(k))`. Both operations are
+available as natural-number functions. At p = 1/2 the weights of all
+binary paths coincide.
+
+For multiplier m > 2 the display notation `radix(m,n,k)` means the sum
+of m^j over the set bits j < n of k. The bit of weight 1 is bit 0.
+A seed s and a step c give the outcome `s·m^n+c·radix(m,n,k)`. These
+atoms generally have gaps. The proof works with the bit expansion itself.
+An invalid probability gives a failure on the first draw. A zero-length
+countdown never inspects the probability.
+
+Real-valued retries with a constant shift give a geometric series of
+point masses. For instance, stopping at 7 with probability 1/2 and adding
+one after each retry gives `∑(i:ℕ). (1/2)^(i+1)·δ(7+i)[r]`. Real lattice
+membership also checks the direction and spacing of the progression.
+
+## Searching an independent row
+
+A Boolean append loop or recursive countdown can describe a product
+without constructing its exponentially many possible rows. For a checked
+recursive product followed by a fixed-word search, the terminal observer
+checks the slice bounds, all lookup offsets and domains, the equality
+tests, the advance, and the two branch results. It then uses the same
+overlap-aware automaton as [the table command](README.md#finite-state-observations).
+The proof relates the signed loop to a list search, checks the suffix
+invariant for every state and bit, and verifies the matrix expression or
+its exact rational value. No search-specific inference is needed in the
+source language.
+
+A half-open loop from 0 to n-m+1 includes the final complete window of
+length m. With upper bound n-m and m positive, the same search runs on
+the input without its last bit. For an empty input that prefix stays empty.

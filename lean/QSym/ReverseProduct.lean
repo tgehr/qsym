@@ -87,7 +87,7 @@ end
 
 /-- Replay the countdown using the exact kernels after simplification.
 The two administrative binds are composed before testing the append. -/
-macro "qsym_countdown_row " n:term:max q:term:max p:term:max w:term:max : tactic =>
+macro "qsym_countdown_steps " n:term:max q:term:max p:term:max w:term:max : tactic =>
   `(tactic| (
     qsym_loop_evaluate
     first
@@ -111,7 +111,12 @@ macro "qsym_countdown_row " n:term:max q:term:max p:term:max w:term:max : tactic
         Function1.apply, Function2.apply, Tensor.getValue, Tensor.pairValue, Tensor.consValue,
         Tensor.nilValue, appendLookup, bind_addValue, bind_scaleValue]
       try rfl
-    · qsym_row_projection
+  ))
+
+macro "qsym_countdown_row " n:term:max q:term:max p:term:max w:term:max : tactic =>
+  `(tactic| (
+    qsym_countdown_steps $n $q $p $w
+    qsym_row_projection
   ))
 
 macro "qsym_recursive_product " n:term:max q:term:max p:term:max : tactic =>

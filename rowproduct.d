@@ -6,6 +6,7 @@ import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Builtin, Op, Rational, Sort, Term;
 import qsym.randomwalkchecked : Walk;
 import qsym.report : Report;
+import qsym.rowsearch : RowSearch;
 import std.conv : text;
 
 @safe:
@@ -19,6 +20,7 @@ private struct Product {
     alias w this;
     Rational q, p;
     Term count;
+    RowSearch search;
     bool materialized, projected, descending;
 
     bool literal(uint i, Term t) {
@@ -152,6 +154,10 @@ private struct Product {
                 forward(step,app.b) : backward(step,app.b))) return false;
         if (!projected) return !descending;
         auto result = success(body), head = node(result);
+        if (descending && result == absent) {
+            search = RowSearch(w);
+            return search.read(body,count);
+        }
         auto xs = head.op == BoundOp.vectorCons ?
             inside(node(node(head.a).a).a,BoundOp.rest) : result;
         return !materialized && variable(xs,0) && output(result,xs) && (descending || materialized);
@@ -171,6 +177,8 @@ package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize
         N = text("(ξ.natural ",size.value,")");
     } else if (a.isNumber(product.count)) n = N = a.number(product.count).re.toString;
     else return Report.init;
+    if (product.search.word.length)
+        return product.search.observe(n,N,size.op == Op.variable,product.p,normalize,axis);
     auto q = product.q.toString, p = product.p.toString;
     auto index = n == "i" || axis == "i" ? "j" : "i";
     auto factors = "∏(" ~ index ~ "<" ~ n ~ "). ";

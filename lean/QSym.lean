@@ -294,3 +294,4 @@ import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk
 import QSym.DegenerateWalk
 import QSym.ReverseProduct
+import QSym.AutomatonSearch
