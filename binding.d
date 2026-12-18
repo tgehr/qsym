@@ -904,7 +904,7 @@ final class Bindings{
 		}
 		return power(exponent).length!=0;
 	}
-	private BoundTerm tensorEval(BoundTerm t,out bool exactProduct){
+	package BoundTerm tensorEval(BoundTerm t,out bool exactProduct){
 		auto n=node(t); if(n.a==uint.max||!literalData(at(n.a))) return BoundTerm.init;
 		BoundTerm entry(BoundTerm x,ulong i){ while(i--){ x=at(node(x).b); } return at(node(x).a); }
 		if(n.op==BoundOp.first) return at(nodes[n.a].a);
@@ -10876,7 +10876,7 @@ final class Bindings{
 		auto right=limitTerms(n.b,bottom,build,depth+1); if(right==BoundTerm.init) return right;
 		return build?primitive(arena.at(n.data),[left,right]):found;
 	}
-	private uint freshScalarIndex(uint root){
+	package uint freshScalarIndex(uint root){
 		// Freshness is relative to the binder's free scalar variables, not
 		// every temporary ever allocated in the arena. Reusing this witness
 		// keeps associative-region grouping stable across pointwise passes.
@@ -17296,12 +17296,16 @@ final class Bindings{
 				count<=32&&(1u<<(count-1))<=budget) return false;
 		Table!(uint,bool) seen;
 		uint[] pending=[nodes[i].a];
+		// An open callback also copies the body once per stage before
+		// the sampled input is known. Bound that linear expansion even
+		// when the random choice occurs outside the iterator.
+		auto remaining=budget/count;
 		while(pending.length){
 			auto x=pending[$-1]; pending.length--;
 			if(x==uint.max||seen.get(x,false)) continue;
 			seen.set(x,true);
 			auto n=nodes[x];
-			if(n.op==BoundOp.distributionAdd) return true;
+			if(n.op==BoundOp.distributionAdd||nodes[i].context!=0&&!remaining--) return true;
 			pending~=[n.a,n.b,n.c];
 		}
 		return false;

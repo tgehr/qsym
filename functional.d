@@ -187,7 +187,7 @@ struct FunctionSyntax{
 	}
 	// Evaluate a factor under new binders without capturing its free
 	// variables. Keep applications explicit for symbolic products.
-	private BoundTerm productFactor(Bindings b,BoundTerm kernel,BoundTerm index,uint[] shift,bool expand){
+	private static BoundTerm productFactor(Bindings b,BoundTerm kernel,BoundTerm index,uint[] shift,bool expand){
 		auto inner=b.context(index),fn=b.node(kernel);
 		if(expand&&fn.op==BoundOp.lambda&&!b.telescope){
 			BoundTerm[] values=[index];
@@ -199,11 +199,11 @@ struct FunctionSyntax{
 	// P(0) = 1 and P(k+1) = P(k) · kernel(k). A zero length never
 	// visits the kernel. Every multiplication in a nonempty product
 	// remains strict, including factors after a zero.
-	private BoundTerm numericProduct(Arena a,Bindings b,BoundTerm count,BoundTerm kernel,
+	private static BoundTerm numericProduct(Arena a,Bindings b,BoundTerm count,BoundTerm kernel,
 			BoundTerm delegate(BoundTerm,BoundTerm,BoundTerm) @safe branch=null){
-		auto ctx=b.context(count),nat=scalarType(Sort.natural);
+		auto ctx=b.context(count),nat=b.scalarType(Sort.natural);
 		Sort sort;
-		enforce(scalarSort(pool.view(b.type(kernel)).fields[1],sort)&&sort!=Sort.boolean,
+		enforce(b.typePool.scalarSort(b.typePool.view(b.type(kernel)).fields[1],sort)&&sort!=Sort.boolean,
 			"expected numeric or distribution factors");
 		auto inner=b.push(b.push(ctx,b.type(kernel)),nat);
 		auto k=b.variable(inner,0),one=a.number(Number(1),sort),unit=a.natural_(1);
@@ -222,11 +222,13 @@ struct FunctionSyntax{
 	}
 	// A remaining indexed product is printed as a binder only if its
 	// kernel escapes both recursion variables and re-expansion agrees.
-	private bool numericFactors(Arena a,Bindings b,BoundTerm t,out BoundTerm count,out BoundTerm kernel){
-		auto app=b.node(t),f=b.at(app.a),body=b.node(b.at(b.node(f).a));
+	package static bool numericFactors(Arena a,Bindings b,BoundTerm t,out BoundTerm count,out BoundTerm kernel){
+		auto app=b.node(t);
+		if(app.op!=BoundOp.apply||b.node(b.at(app.a)).op!=BoundOp.fixed) return false;
+		auto f=b.at(app.a),body=b.node(b.at(b.node(f).a));
 		Sort sort;
-		if(b.telescope||body.op!=BoundOp.lambda||b.type(b.at(app.b))!=scalarType(Sort.natural)||
-			!scalarSort(b.type(t),sort)||sort==Sort.boolean) return false;
+		if(b.telescope||body.op!=BoundOp.lambda||b.type(b.at(app.b))!=b.scalarType(Sort.natural)||
+			!b.typePool.scalarSort(b.type(t),sort)||sort==Sort.boolean) return false;
 		auto branch=b.node(b.at(body.a));
 		if(branch.op!=BoundOp.conditional) return false;
 		auto step=b.node(b.at(branch.b));
@@ -236,7 +238,7 @@ struct FunctionSyntax{
 		auto lifted=b.at(rhs.a);
 		if(b.depends(lifted,0)||b.depends(lifted,1)) return false;
 		auto ctx=b.context(t);
-		BoundTerm[] values=[b.bottom(ctx,scalarType(Sort.natural)),b.bottom(ctx,b.type(f))];
+		BoundTerm[] values=[b.bottom(ctx,b.scalarType(Sort.natural)),b.bottom(ctx,b.type(f))];
 		foreach(i;0..b.depth(ctx)) values~=b.variable(ctx,i);
 		kernel=b.substitute(lifted,ctx,values);
 		count=b.at(app.b);

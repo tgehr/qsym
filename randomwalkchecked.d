@@ -1,7 +1,7 @@
 module qsym.randomwalkchecked;
 
 import qsym.binding : Bindings, BoundNode, BoundOp;
-import qsym.ir : Arena, Builtin, Op, Rational, Sort, Term;
+import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort, Term;
 
 @safe:
 
@@ -30,6 +30,10 @@ package struct Walk {
         if (i == absent || n.op != BoundOp.scalar) return false;
         auto s = a.view(a.at(n.data));
         return s.op == op && s.sort == sort;
+    }
+    bool naturalTerm(uint i) {
+        auto n = node(i);
+        return i != absent && n.op == BoundOp.scalar && a.sort(a.at(n.data)) == Sort.natural;
     }
     bool natural(uint i, out uint value) {
         if (!scalar(i,Op.numberLit,Sort.natural)) return false;
@@ -60,6 +64,28 @@ package struct Walk {
     }
     uint success(uint i) {
         return inside(inside(i,BoundOp.distributionDirac),BoundOp.distributionDirac);
+    }
+    // A finite iterator builds a callback from the preceding stage and
+    // then runs it on the initial state. Both row writers and consumers
+    // use this encoding. The caller must check the stage count.
+    bool iterator(uint root, out uint initial, out uint body, out Term stages) {
+        auto launch = node(root), run = node(inside(launch.b,BoundOp.lambda));
+        if (launch.op != BoundOp.distributionBind || run.op != BoundOp.apply || !variable(run.a,0)) return false;
+        initial = run.b;
+        auto iter = node(launch.a);
+        if (iter.op != BoundOp.apply || node(iter.b).op != BoundOp.scalar) return false;
+        auto condition = node(inside(inside(iter.a,BoundOp.fixed),BoundOp.lambda));
+        auto zero = node(condition.a), nz = node(zero.a), build = node(condition.c), prev = node(build.a);
+        if (condition.op != BoundOp.conditional || !primitive(condition.a,Op.not_) ||
+            !builtin(zero.a,Builtin.nonzeroZ) || !builtin(nz.a,Builtin.castNZ) || !variable(node(nz.a).a,0) ||
+            node(inside(inside(condition.b,BoundOp.distributionDirac),BoundOp.lambda)).op != BoundOp.distributionZero ||
+            build.op != BoundOp.distributionBind || prev.op != BoundOp.apply || !variable(prev.a,1) ||
+            !builtin(prev.b,Builtin.subN) || !variable(node(prev.b).a,0)) return false;
+        uint decrement;
+        if (!natural(node(prev.b).b,decrement) || decrement != 1) return false;
+        body = inside(inside(inside(build.b,BoundOp.lambda),BoundOp.distributionDirac),BoundOp.lambda);
+        stages = a.at(node(iter.b).data);
+        return body != absent;
     }
     bool failure(uint i) {
         return node(inside(i,BoundOp.distributionDirac)).op == BoundOp.distributionZero;
@@ -115,11 +141,49 @@ package struct Walk {
         weight = a.number(a.at(node(scale.a).data)).re;
         return true;
     }
-    bool addAtom(uint i, out Rational weight, out uint shift) {
-        if (!scaleWeight(i,weight)) return false;
-        auto outcome = inside(node(i).b,BoundOp.distributionDirac);
-        return builtin(outcome,Builtin.addN) && variable(node(outcome).a,0) &&
-            natural(node(outcome).b,shift);
+    // Read m*x+c using only literals and the designated register. The
+    // linearity check excludes products of two state-dependent factors.
+    // Natural and signed loops have different register layouts.
+    struct Form { Rational m, c; }
+    bool readForm(uint i, Sort sort, scope bool delegate(uint) @safe register,
+                  ref uint fuel, out Form result) {
+        if (!fuel || i == absent) return false;
+        --fuel;
+        if (register(i)) { result.m = Rational(1); return true; }
+        auto n = node(i);
+        if (n.op == BoundOp.scalar) {
+            auto t = a.at(n.data);
+            Number x;
+            if (a.sort(t) != sort || !b.literalNumber(t,x) || !x.im.zero || !x.re.small) return false;
+            result.c = x.re;
+            return true;
+        }
+        bool add = builtin(i,sort == Sort.integer ? Builtin.addZ : Builtin.addN);
+        if (!add && !builtin(i,sort == Sort.integer ? Builtin.mulZ : Builtin.mulN)) return false;
+        Form x,y;
+        if (!readForm(n.a,sort,register,fuel,x) || !readForm(n.b,sort,register,fuel,y) ||
+            (!add && !x.m.zero && !y.m.zero)) return false;
+        result = add ? Form(x.m+y.m,x.c+y.c) : Form(x.m*y.c+y.m*x.c,x.c*y.c);
+        return result.m.small && result.c.small;
+    }
+
+    // A bind exposes the previous value directly. A loop or row scan
+    // stores it in the second field of (index, accumulator).
+    bool affine(uint[2] branches, bool direct, out uint multiplier, out uint offset,
+                out uint jump, out bool flipped, bool delegate(uint) @safe register = null) {
+        Form[2] step;
+        uint fuel = 256;
+        bool state(uint i) { return register !is null ? register(i) : direct ? variable(i,0) : parameter(i,0); }
+        foreach (bit, term; branches) {
+            if (!readForm(term,Sort.natural,&state,fuel,step[bit]) ||
+                cast(ulong)step[bit].m.integer > uint.max || cast(ulong)step[bit].c.integer > uint.max) return false;
+        }
+        if (step[0].m.zero || step[0].m != step[1].m || step[0].c == step[1].c) return false;
+        multiplier = cast(uint)step[0].m.integer;
+        flipped = step[0].c > step[1].c;
+        offset = cast(uint)step[flipped].c.integer;
+        jump = cast(uint)step[!flipped].c.integer - offset;
+        return true;
     }
 }
 
@@ -127,10 +191,11 @@ package struct Walk {
 /// Both branches must contribute all their mass, including the branch
 /// whose digit is zero. An arbitrary pair of weights is not a Bernoulli law.
 package bool fixedWalk(Arena a, Bindings b, uint application,
-    out uint count, out Rational probability, out uint multiplier, out uint seed, out uint increment) {
+    out uint count, out Rational probability, out uint multiplier, out uint seed, out uint increment,
+    out uint offset) {
     auto w = Walk(a,b);
     auto app = w.node(application);
-    if (app.op != BoundOp.apply || !w.scalar(app.b,Op.variable,Sort.natural)) return false;
+    if (app.op != BoundOp.apply || !w.naturalTerm(app.b)) return false;
     count = app.b;
     auto branch = w.node(w.inside(w.inside(app.a,BoundOp.fixed),BoundOp.lambda));
     if (branch.op != BoundOp.conditional || !w.primitive(branch.a,Op.not_) ||
@@ -141,15 +206,21 @@ package bool fixedWalk(Arena a, Bindings b, uint application,
     if (step.op != BoundOp.distributionBind) return false;
     auto sum = w.node(w.inside(step.b,BoundOp.lambda));
     Rational complement;
-    uint zero;
-    if (sum.op != BoundOp.distributionAdd || !w.addAtom(sum.a,complement,zero) || zero != 0 ||
-        !w.addAtom(sum.b,probability,increment) || probability < Rational(0) ||
+    if (sum.op != BoundOp.distributionAdd || !w.scaleWeight(sum.a,complement) ||
+        !w.scaleWeight(sum.b,probability) || probability < Rational(0) ||
         complement < Rational(0) || !(probability + complement).one) return false;
+    uint[2] outcomes = [w.inside(w.node(sum.a).b,BoundOp.distributionDirac),
+                        w.inside(w.node(sum.b).b,BoundOp.distributionDirac)];
+    bool flipped;
+    if (!w.affine(outcomes,true,multiplier,offset,increment,flipped)) return false;
+    if (flipped) probability = complement;
     auto call = w.node(step.a);
-    multiplier = 1;
     if (call.op == BoundOp.distributionBind) {
         auto mapped = w.inside(call.b,BoundOp.lambda);
-        if (!w.product(w.inside(mapped,BoundOp.distributionDirac),multiplier)) return false;
+        uint factor;
+        if (!w.product(w.inside(mapped,BoundOp.distributionDirac),factor) ||
+            !factor || multiplier > uint.max / factor) return false;
+        multiplier *= factor;
         call = w.node(call.a);
     }
     return call.op == BoundOp.apply && w.variable(call.a,1) && w.predecessor(call.b,n);
@@ -160,7 +231,7 @@ package bool fixedWalk(Arena a, Bindings b, uint application,
 /// only by a constant translation. The terminal observation is the state.
 package bool forwardWalk(Arena a, Bindings b, uint application,
     out Term count, out Rational probability, out uint multiplier, out uint seed, out uint increment,
-    bool checked, out uint parameter) {
+    bool checked, out uint parameter, out uint offset, out bool flipped) {
     auto w = Walk(a,b);
     auto app = w.node(application);
     bool integerIs(uint id, uint value) {
@@ -251,15 +322,9 @@ package bool forwardWalk(Arena a, Bindings b, uint application,
     if (sum.op != BoundOp.distributionAdd || !transition(sum.a,complement,base) ||
         !transition(sum.b,probability,shifted) || probability <= Rational(0) || complement <= Rational(0) ||
         !(probability+complement).one) return false;
-    bool operand(uint id, Builtin op, uint value, out uint constant) {
-        if (!w.builtin(id,op)) return false;
-        auto x = w.node(id);
-        if (x.a == value) return w.natural(x.b,constant);
-        return x.b == value && w.natural(x.a,constant);
-    }
-    multiplier = 1;
-    if (base != state && !operand(base,Builtin.mulN,state,multiplier)) return false;
-    return multiplier != 0 && operand(shifted,Builtin.addN,base,increment) && increment != 0;
+    if (!w.affine([base,shifted],false,multiplier,offset,increment,flipped)) return false;
+    if (flipped) probability = complement;
+    return true;
 }
 
 /// Recognize a checked countdown with an invariant real parameter. Work on
@@ -271,7 +336,7 @@ package bool checkedWalk(Arena a, Bindings b, uint application,
     auto w = Walk(a,b);
     auto app = w.node(application);
     if (app.op != BoundOp.apply || !w.pair(app.b,count,probability) ||
-        !w.scalar(count,Op.variable,Sort.natural) || !w.scalar(probability,Op.variable,Sort.real_)) return false;
+        !w.naturalTerm(count) || !w.scalar(probability,Op.variable,Sort.real_)) return false;
     auto kernel = w.inside(app.a,BoundOp.distributionKernel);
     auto branch = w.node(w.inside(w.inside(kernel,BoundOp.lambda),BoundOp.lambda));
     if (branch.op != BoundOp.conditional || !w.primitive(branch.a,Op.not_) ||
@@ -315,7 +380,8 @@ unittest {
     import std.string : replace;
 
     auto session = Session.open(), a = session.arena;
-    uint n, p, m, seed, increment;
+    uint n, p, m, seed, increment, offset;
+    bool flipped;
     Rational weight;
     bool matches(string source, bool markers) {
         FunctionSyntax syntax;
@@ -325,7 +391,7 @@ unittest {
         assert(!r.exhausted);
         return markers ?
             checkedWalk(a,r.bindings,r.reduction.output.id,n,p,m,seed,increment) :
-            fixedWalk(a,r.bindings,r.reduction.output.id,n,weight,m,seed,increment);
+            fixedWalk(a,r.bindings,r.reduction.output.id,n,weight,m,seed,increment,offset);
     }
     enum fixed = "(μ₀(k:ℕ→Distribution(ℕ)).λ(t:ℕ).if ¬nonzeroN(t) then δ(5) else " ~
         "bindD(bindD(k(t sub 1),λ(x:ℕ).δ(3*x)),λ(y:ℕ)." ~
@@ -340,11 +406,14 @@ unittest {
         auto r = syntax.run(a,source,[],Options(DensityMode.preserve,true));
         assert(!r.exhausted);
         Term count;
-        return forwardWalk(a,r.bindings,r.reduction.output.id,count,weight,m,seed,increment,markers,p);
+        return forwardWalk(a,r.bindings,r.reduction.output.id,count,weight,m,seed,increment,markers,p,offset,flipped);
     }
     assert(climbs(forward) && weight == Rational(2)/Rational(5) &&
         m == 3 && seed == 5 && increment == 4);
     assert(climbs(forward.replace("3*get(s,1)+4","4+3*get(s,1)")));
+    auto drift = forward.replace("3*get(s,1))","3*get(s,1)+7)");
+    assert(climbs(drift) && offset == 4 && increment == 3 && flipped && weight == Rational(3)/Rational(5));
+    assert(!climbs(drift.replace("3*get(s,1)+7","get(s,1)*get(s,1)+7")));
     assert(!climbs(forward.replace("2/5","1/5")));
     assert(!climbs(forward.replace("3*get(s,1)+4","2*get(s,1)+4")));
     assert(!climbs(forward.replace("get(s,0)+1","get(s,0)+2")));
@@ -385,7 +454,11 @@ unittest {
         m == 3 && seed == 5 && increment == 4);
     assert(!matches(fixed.replace("2/5","1/5"),false));
     assert(!matches(fixed.replace("sub 1","sub 2"),false));
-    assert(!matches(fixed.replace("y+0","y+1"),false));
+    assert(matches(fixed.replace("y+0","y+1"),false) && offset == 1 && increment == 3);
+    assert(matches(fixed.replace("y+0","y+6"),false) && offset == 4 && increment == 2 &&
+        weight == Rational(3)/Rational(5));
+    assert(!matches(fixed.replace("y+0","2*y+1"),false));
+    assert(!matches(fixed.replace("y+0","y*y+1"),false));
 
     assert(matches(checked,true) && m == 1 && seed == 0 && increment == 1);
     assert(!matches(checked.replace("sub 1,get(s,1)","sub 1,p"),true));

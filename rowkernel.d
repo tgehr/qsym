@@ -1,0 +1,354 @@
+module qsym.rowkernel;
+
+import qsym.binding : BoundOp;
+import qsym.collected : Collected;
+import qsym.functional : FunctionSyntax;
+import qsym.ir : Builtin, Op, Rational, Sort, Term;
+import qsym.randomwalkchecked : Walk;
+import qsym.report : Report;
+import qsym.rowdensity : rowDensity;
+import std.conv : text;
+import std.string : replace, startsWith;
+
+@safe:
+
+// Arithmetic in the coordinate and length of a product. Checking endpoints
+// of the interval 0 ≤ i ≤ n-1 is exact for an affine form. In particular
+// n ≥ 1 holds inside a step, even when the original length may be zero.
+private struct Linear {
+    Rational base, index, length;
+    bool constant() const { return index.zero && length.zero; }
+    bool unit() const { return constant && base.one; }
+    bool zero() const { return constant && base.zero; }
+    Linear scale(Rational r) const { return Linear(base*r,index*r,length*r); }
+    Linear plus(Linear v) const { return Linear(base+v.base,index+v.index,length+v.length); }
+    bool times(Linear v, out Linear result) {
+        if (constant) result = v.scale(base);
+        else if (v.constant) result = scale(v.base);
+        else return false;
+        return true;
+    }
+    bool nonnegative(Rational bound, bool strict=false) const {
+        auto slope = index < Rational(0) ? index : Rational(0);
+        auto growth = length + slope;
+        if (bound.zero && growth < Rational(0)) return false;
+        auto minimum = base - slope + growth*(bound.zero ? Rational(1) : bound);
+        return strict ? minimum > Rational(0) : minimum >= Rational(0);
+    }
+    string render(string i, string n, bool lean, bool group=false) const {
+        string s;
+        bool sum;
+        void add(Rational c,string atom) {
+            if (c.zero) return;
+            if (s.length) sum = true;
+            if (c < Rational(0)) {
+                s ~= "-"; c = -c;
+            } else if (s.length) s ~= "+";
+            if (!atom.length || !c.one) {
+                s ~= c.integral ? c.toString : "(" ~ c.toString ~ ")";
+                if (atom.length) s ~= lean ? "*" : "·";
+            }
+            s ~= atom;
+        }
+        add(length,n);
+        add(index,i);
+        add(base,null);
+        if (!s.length) return "0";
+        return group && (sum || s.startsWith("-") || (!index.zero && !index.one) || (!length.zero && !length.one)) ? "(" ~ s ~ ")" : s;
+    }
+}
+
+// Keep a positive denominator throughout. Refuse nonlinear products and
+// partial operations that cannot be justified on every visited coordinate.
+private struct Fraction {
+    Linear top, bottom;
+    static Fraction of(Linear x) { return Fraction(x,Linear(Rational(1))); }
+    bool plus(Fraction y, out Fraction r) {
+        if (bottom == y.bottom) {
+            r = Fraction(top.plus(y.top),bottom);
+            return true;
+        }
+        Linear l, h;
+        if (!top.times(y.bottom,l) || !y.top.times(bottom,h) || !bottom.times(y.bottom,r.bottom)) return false;
+        r.top = l.plus(h);
+        return true;
+    }
+    bool times(Fraction y, out Fraction r) {
+        // Cancel only against denominators already proved strictly positive.
+        if (top == y.bottom) r = Fraction(y.top,bottom);
+        else if (y.top == bottom) r = Fraction(top,y.bottom);
+        else return top.times(y.top,r.top) && bottom.times(y.bottom,r.bottom);
+        return true;
+    }
+    bool difference(Fraction y, out Fraction r) {
+        y.top = y.top.scale(Rational(-1));
+        return plus(y,r);
+    }
+    string render(string i, string n, bool lean) {
+        if (top == bottom) return "1";
+        if (top.zero) return "0";
+        auto numerator = top.render(i,n,lean,!bottom.unit);
+        if (bottom.unit) return numerator;
+        return numerator ~ "/" ~ bottom.render(i,n,lean,true);
+    }
+}
+
+private struct Coordinate {
+    Walk w;
+    alias w this;
+    Term count;
+    Rational bound;
+    uint fuel = 768;
+
+    // Read only scalars in the local environment. In the outer callback,
+    // the position projection is the only permitted use of the buffer.
+    Term read(uint id, Term[] locals, bool position=false) {
+        if (!fuel || id == absent) return Term.init;
+        --fuel;
+        auto v = node(id);
+        if (v.op == BoundOp.scalar) return a.at(v.data);
+        if (position && v.op == BoundOp.first && variable(v.a,0)) return locals[0];
+        if (!position && v.op == BoundOp.variable && v.data < locals.length) return locals[v.data];
+        if (v.op == BoundOp.guard && !position && guard(v.a,locals)) return read(v.b,locals);
+        if (v.op != BoundOp.primitive || v.c != absent) return Term.init;
+        Term[] args;
+        foreach (x; [v.a,v.b]) if (x != absent) {
+            auto y = read(x,locals,position);
+            if (y == Term.init) return Term.init;
+            args ~= y;
+        }
+        return a.viewRebuild(a.at(v.data),args,true);
+    }
+
+    Term index;
+    bool number(Term t, out Fraction result) {
+        if (t == Term.init || !fuel) return false;
+        --fuel;
+        if (a.isNumber(t)) {
+            auto r = a.number(t);
+            if (!r.im.zero || r.words > 64) return false;
+            result = Fraction.of(Linear(r.re));
+            return true;
+        }
+        if (t == index || t == count) {
+            Linear l;
+            if (t == index) l.index = Rational(1); else l.length = Rational(1);
+            result = Fraction.of(l);
+            return true;
+        }
+        auto u = a.view(t);
+        if (!u.arity) return false;
+        auto code = u.op == Op.builtin ? cast(Builtin)u.value : Builtin.invalid;
+        Fraction x,y;
+        if (!number(a.at(u.a),x)) return false;
+        if (code == Builtin.castNZ || code == Builtin.castZQ || code == Builtin.castQR) {
+            result = x;
+            return true;
+        }
+        if (u.op == Op.inv || code == Builtin.invQ) {
+            if (!x.top.nonnegative(bound,true)) return false;
+            result = Fraction(x.bottom,x.top);
+            return true;
+        }
+        if (u.arity != 2 || !number(a.at(u.b),y)) return false;
+        if (u.op == Op.add || code == Builtin.addN || code == Builtin.addZ || code == Builtin.addQ)
+            return x.plus(y,result);
+        if (u.op == Op.mul || code == Builtin.mulN || code == Builtin.mulZ || code == Builtin.mulQ)
+            return x.times(y,result);
+        if (code == Builtin.subN) return x.difference(y,result) && result.top.nonnegative(bound);
+        return false;
+    }
+
+    bool test(Term t, bool truth=true) {
+        if (t == Term.init || !fuel) return false;
+        --fuel;
+        if (t == a.boolean(truth)) return true;
+        auto u = a.view(t);
+        if (u.op == Op.not_) return test(a.at(u.a),!truth);
+        if (u.op == Op.and_ && truth || u.op == Op.or_ && !truth)
+            return test(a.at(u.a),truth) && test(a.at(u.b),truth);
+        auto code = u.op == Op.builtin ? cast(Builtin)u.value : Builtin.invalid;
+        Fraction x,y,r;
+        if (!u.arity || !number(a.at(u.a),x)) return false;
+        if (u.op == Op.nonzero || code == Builtin.nonzeroZ || code == Builtin.nonzeroN || code == Builtin.nonzeroQ)
+            return truth ? x.top.nonnegative(bound,true) || x.top.scale(Rational(-1)).nonnegative(bound,true) :
+                x.top.zero;
+        bool strict = u.op == Op.lt || code == Builtin.ltZ || code == Builtin.ltN || code == Builtin.ltQ;
+        if (!strict && u.op != Op.le && code != Builtin.leZ && code != Builtin.leN && code != Builtin.leQ)
+            return false;
+        if (!number(a.at(u.b),y)) return false;
+        return (truth ? y.difference(x,r) : x.difference(y,r)) && r.top.nonnegative(bound,truth == strict);
+    }
+
+    // Resolve checked lets by substitution, never by dropping a failure
+    // branch. Success markers are not values and cannot enter a weight.
+    bool guard(uint condition, Term[] locals) {
+        if (node(condition).op == BoundOp.defined) {
+            Fraction defined;
+            return number(read(node(condition).a,locals),defined);
+        }
+        return test(read(condition,locals));
+    }
+    bool resolve(ref uint draw, ref Term[] locals) {
+        while (fuel) {
+            --fuel;
+            auto term = node(draw);
+            uint source, continuation;
+            if (term.op == BoundOp.conditional && failure(term.c)) {
+                if (!guard(term.a,locals)) return false;
+                draw = term.b;
+            } else if (term.op == BoundOp.conditional && failure(term.b)) {
+                if (!test(read(term.a,locals),false)) return false;
+                draw = term.c;
+            } else if (term.op == BoundOp.guard) {
+                if (!guard(term.a,locals)) return false;
+                draw = term.b;
+            } else if (checkedBind(draw,source,continuation)) {
+                auto sub = locals;
+                if (!resolve(source,sub)) return false;
+                auto scalar = read(success(source),sub);
+                Fraction value;
+                if (!number(scalar,value)) return false;
+                locals = [scalar,Term.init] ~ locals;
+                draw = continuation;
+            } else return true;
+        }
+        return false;
+    }
+
+    // Decode a density with bounded support. Its height must integrate
+    // to one for every position. A zero-width point law needs a different
+    // witness and must never be silently discarded.
+    bool interval(uint draw, Term[] locals, out Fraction lo, out Fraction hi, out Fraction height) {
+        auto bind = node(draw);
+        if (!b.integrateContinuous() || bind.op != BoundOp.distributionBind ||
+            !variable(success(inside(bind.b,BoundOp.lambda)),0)) return false;
+        auto density = node(bind.a);
+        if (density.op == BoundOp.conditional) {
+            if (!test(read(density.a,locals),false)) return false;
+            density = node(density.c);
+        }
+        if (density.op != BoundOp.distributionWeight || node(density.b).op != BoundOp.distributionLebesgue)
+            return false;
+        auto env = [Term.init] ~ locals;
+        auto body = inside(density.a,BoundOp.lambda);
+        // A conditional rational weight may be cast after the mask, with
+        // an extra domain guard on the real integration variable.
+        if (node(body).op == BoundOp.guard) {
+            auto check = node(body).a, disj = node(check);
+            if (!primitive(check,Op.or_) || !primitive(disj.a,Op.nonzero) ||
+                !variable(node(disj.a).a,0) || !guard(disj.b,env)) return false;
+            body = node(body).b;
+        }
+        if (builtin(body,Builtin.castQR)) body = node(body).a;
+        auto mask = node(body);
+        if (!primitive(body,Op.mask) || !primitive(mask.a,Op.and_)) return false;
+        auto limits = node(mask.a);
+        if (!primitive(limits.a,Op.le) || !primitive(limits.b,Op.le)) return false;
+        auto lower = node(limits.a), upper = node(limits.b);
+        if (variable(lower.a,0)) { auto swap = lower; lower = upper; upper = swap; }
+        Fraction width, mass;
+        return variable(lower.b,0) && variable(upper.a,0) &&
+            number(read(lower.a,env),lo) && number(read(upper.b,env),hi) && number(read(mask.b,env),height) &&
+            hi.difference(lo,width) && width.top.nonnegative(bound,true) &&
+            width.times(height,mass) && mass.top == mass.bottom;
+    }
+
+    bool bit(uint draw, Term[] locals, out Fraction probability) {
+        auto both = node(draw);
+        if (both.op != BoundOp.distributionAdd) return false;
+        auto l = node(both.a), r = node(both.b);
+        if (l.op != BoundOp.distributionScale || r.op != BoundOp.distributionScale) return false;
+        if (!boolean(success(l.b),false) || !boolean(success(r.b),true)) return false;
+        Fraction other, total;
+        return number(read(r.a,locals),probability) && number(read(l.a,locals),other) &&
+            probability.top.nonnegative(bound) && other.top.nonnegative(bound) &&
+            probability.plus(other,total) && total.top == total.bottom;
+    }
+}
+
+package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref FunctionSyntax syntax, string axis,
+                             string n, string N, bool checked, bool normalize) {
+    import qsym.simplify : simplify;
+    auto c = Coordinate(w,count);
+    if (w.a.isNumber(count)) c.bound = w.a.number(count).re;
+    string i = "i";
+    bool taken() {
+        if (axis == i) return true;
+        foreach (v; syntax.scalar.variables) if (v.name == i) return true;
+        return false;
+    }
+    while (taken()) i = i == "i" ? "j" : i ~ "_";
+    c.index = w.a.variable(Sort.natural,w.b.freshScalarIndex(root));
+    auto call = w.node(draw);
+    Term[] locals;
+    if (call.op == BoundOp.apply) {
+        auto t = c.read(call.b,[c.index],true);
+        if (t == Term.init || w.a.sort(t) != Sort.natural) return Report.init;
+        auto arg = simplify(w.a,t);
+        Fraction value;
+        if (arg.exhausted || !c.number(arg.output,value)) return Report.init;
+        locals = [arg.output];
+        draw = w.inside(call.a,BoundOp.lambda);
+    }
+    if (draw == w.absent) return Report.init;
+    enum ns = "Distribution.IndependentProduct.";
+    auto factors = "∏(" ~ i ~ "<" ~ n ~ "). ";
+    auto item = "[@axis@[" ~ i ~ "]]";
+    string display, kernel, tactic, carrier, view, pmf;
+    if (checked && !c.resolve(draw,locals)) return Report.init;
+    auto size = w.a.isNumber(count) || w.a.view(count).arity == 0 ? n : "(" ~ n ~ ")";
+    // Type arithmetic bounds before the coercion (notably Nat.div).
+    auto realCount = w.a.view(count).arity ? "(" ~ N ~ " : ℕ)" : N;
+    string realTerm(Fraction x) { return x.render("(i : ℝ)","(" ~ realCount ~ " : ℝ)",true); }
+    Fraction lo, hi, height;
+    if (checked && c.interval(draw,locals,lo,hi,height)) {
+        auto L = realTerm(lo), H = realTerm(hi);
+        kernel = "(fun i : ℕ => " ~ ns ~ "realFactor (Distribution.Uniform.pdf (" ~ L ~ ") (" ~ H ~ ")))";
+        carrier = ns ~ "RealRow";
+        view = ns ~ "realRow";
+        tactic = "qsym_uniform_indexed " ~ N ~ " (fun i : ℕ => " ~ L ~ ") (fun i : ℕ => " ~ H ~ ")";
+        auto x = "@axis@[" ~ i ~ "]";
+        auto pdf = "[" ~ lo.render(i,size,false) ~ "≤" ~ x ~ "∧" ~ x ~ "≤" ~ hi.render(i,size,false) ~ "]";
+        if (height.top != height.bottom) pdf = "(" ~ pdf ~ "·(" ~ height.render(i,size,false) ~ "))";
+        display = factors ~ "(" ~ pdf ~ "·λ[" ~ x ~ "])";
+    } else if (checked) {
+        Fraction p;
+        if (!c.bit(draw,locals,p)) return Report.init;
+        auto P = realTerm(p);
+        auto shown = p.render(i,size,false);
+        auto probability = "(fun i : ℕ => " ~ P ~ ")";
+        kernel = "(fun i : ℕ => " ~ ns ~ "two (1-(" ~ P ~ ")) (" ~ P ~ ") false true)";
+        carrier = ns ~ "Row";
+        view = ns ~ "row";
+        tactic = "qsym_indexed_product " ~ N ~ " " ~ probability;
+        auto miss = "(1-" ~ shown ~ ")";
+        if (p.bottom.unit && !p.top.constant && !p.top.index.zero &&
+            (!p.top.base.zero || !p.top.length.zero)) {
+            shown = "(" ~ shown ~ ")";
+            miss = "(1-" ~ shown ~ ")";
+        }
+        Fraction complement;
+        if (Fraction.of(Linear(Rational(1))).difference(p,complement)) {
+            auto expanded = complement.render(i,size,false);
+            if (!complement.bottom.unit && expanded.length < miss.length) miss = expanded;
+        }
+        display = factors ~ "(" ~ miss ~ "·δ(0)" ~ item ~ "+" ~ shown ~ "·δ(1)" ~ item ~ ")";
+        auto x = axis ~ "[" ~ i ~ "]";
+        pmf = "[" ~ axis ~ ".length=" ~ n ~ "]·" ~ factors ~ "(" ~ miss ~ "·[" ~ x ~ "=0]+" ~
+            shown ~ "·[" ~ x ~ "=1])";
+    } else {
+        auto law = rowDensity(w.a,w.b,draw);
+        if (!law.kernel.length) return Report.init;
+        kernel = law.kernel;
+        carrier = ns ~ "RealRow";
+        view = ns ~ "realRow";
+        tactic = law.tactic.replace("@N@",N);
+        display = factors ~ "(" ~ law.display.replace("@axis@","@axis@[" ~ i ~ "]") ~ ")";
+    }
+    auto law = Collected(display,carrier,text(ns,"independent ",N," ",kernel," ",view),"1",null,null,"0","1");
+    law.latticePMF = pmf;
+    auto report = Report(law,normalize ? "Normalized" : "TotalEq",tactic,null,true);
+    report.symbolicLaw = !w.a.isNumber(count);
+    return report;
+}

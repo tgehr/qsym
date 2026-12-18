@@ -85,7 +85,7 @@ struct LatticeLaw{
 		}
 		if(shape>1){
 			auto k=to!string(shape-1);
-			prefix~=shape==2?"("~exponent~"+1)·":"binom("~exponent~"+"~k~","~k~")·";
+			prefix~=shape==2?"("~exponent~"+1)·":"choose("~exponent~"+"~k~","~exponent~")·";
 		}
 		if(shape==1&&q==ratio) return base~"^("~exponent~"+1)";
 		return prefix~base~"^"~n;
@@ -285,6 +285,83 @@ package struct Reader{
 	bool natural(uint id){
 		return b.typePool.view(b.type(b.at(id))).kind==TypeKind.natural;
 	}
+	// Verify the strict product expansion, including the bound variable.
+	// The recursive function must not capture a different index.
+	private bool productBody(uint id,out BoundNode body){
+		import qsym.functional : FunctionSyntax;
+		if(node(id).op!=BoundOp.apply) return false;
+		BoundTerm count,family;
+		if(!FunctionSyntax.numericFactors(a,b,b.at(id),count,family)||!local(count.id)) return false;
+		auto f=b.node(family);
+		if(f.op!=BoundOp.lambda) return false;
+		body=node(f.a);
+		return true;
+	}
+	bool factorialProduct(uint id){
+		foreach(f;[Builtin.castQR,Builtin.castZQ,Builtin.castNZ]){
+			auto c=node(id);
+			if(c.op!=BoundOp.primitive) return false;
+			auto op=a.view(a.at(c.data));
+			if(op.op!=Op.builtin||op.value!=f) return false;
+			id=c.a;
+		}
+		BoundNode body;
+		if(!productBody(id,body)) return false;
+		if(body.op!=BoundOp.primitive) return false;
+		auto op=a.view(a.at(body.data));
+		if(op.op!=Op.builtin||op.value!=Builtin.addN) return false;
+		Rational v;
+		return (local(body.a)&&constant(body.b,v)||local(body.b)&&constant(body.a,v))&&v.one;
+	}
+	// Read either indexing of a Pascal column. The top argument must
+	// be the same running index plus exactly the fixed lower index.
+	bool pascalColumn(uint id,out uint shape){
+		foreach(f;[Builtin.castQR,Builtin.castZQ,Builtin.castNZ]){
+			auto c=node(id);
+			if(c.op!=BoundOp.primitive) return false;
+			auto op=a.view(a.at(c.data));
+			if(op.op!=Op.builtin||op.value!=f) return false;
+			id=c.a;
+		}
+		auto c=node(id);
+		Rational offset,slope,k;
+		if(c.op==BoundOp.chooseN){
+			if(!linear(c.a,offset,slope)||!slope.one||!offset.small||
+				offset.integer<0||offset.integer>=4096) return false;
+			if(!local(c.b)&&(!constant(c.b,k)||k!=offset)) return false;
+		}else{
+			// choose(i+1,1) has already reduced to i+1.
+			if(!linear(id,offset,slope)||!offset.one||!slope.one) return false;
+		}
+		shape=cast(uint)offset.integer+1;
+		return true;
+	}
+	// ∏(j<i). (r+j)/(1+j). The test of the entire denominator
+	// establishes strict totality before using a Pascal coefficient.
+	bool risingProduct(uint id,out Rational shape){
+		BoundNode body;
+		if(!productBody(id,body)||body.op!=BoundOp.primitive||a.view(a.at(body.data)).op!=Op.mul)
+			return false;
+		bool inverse(uint i){
+			auto n=node(i);
+			return n.op==BoundOp.primitive&&a.view(a.at(n.data)).op==Op.inv;
+		}
+		auto top=body.a,bottom=body.b;
+		if(inverse(top)){ top=body.b; bottom=body.a; }
+		Affine numerator, divisor;
+		if(!inverse(bottom)||!affine(node(bottom).a,1,divisor,0,true)||
+			!divisor.offset.one||!divisor.slope[0].one||
+			!affine(top,1,numerator,0,true)||!numerator.slope[0].one||
+			numerator.offset<=Rational(0)) return false;
+		shape=numerator.offset;
+		return true;
+	}
+	bool pascalProduct(uint id,out uint shape){
+		Rational shift;
+		if(!risingProduct(id,shift)||!shift.small||shift.integer>4096) return false;
+		shape=cast(uint)shift.integer;
+		return true;
+	}
 	struct Affine{
 		Rational offset;
 		Rational[8] slope;
@@ -293,11 +370,18 @@ package struct Reader{
 			return true;
 		}
 	}
-	bool affine(uint id,uint dimensions,out Affine result,uint depth=0){
+	bool affine(uint id,uint dimensions,out Affine result,uint depth=0,bool projections=false){
 		if(depth>=32||!budget) return false;
 		--budget;
 		if(constant(id,result.offset)) return true;
 		auto n=node(id);
+		// Under an unevaluated product the captured parameters can still
+		// be projections. Only evaluate fully defined literal arguments.
+		if(projections&&(n.op==BoundOp.get||n.op==BoundOp.first)){
+			bool exact;
+			auto t=b.tensorEval(b.at(id),exact);
+			return t!=BoundTerm.init&&constant(t.id,result.offset);
+		}
 		if(n.op==BoundOp.variable&&n.data<dimensions){
 			result.slope[n.data]=Rational(1);
 			return true;
@@ -305,12 +389,12 @@ package struct Reader{
 		if(n.op!=BoundOp.primitive) return false;
 		auto op=a.view(a.at(n.data));
 		auto code=op.op==Op.builtin?cast(Builtin)op.value:Builtin.invalid;
-		if(code>=Builtin.castNZ&&code<=Builtin.castQR) return affine(n.a,dimensions,result,depth+1);
+		if(code>=Builtin.castNZ&&code<=Builtin.castQR) return affine(n.a,dimensions,result,depth+1,projections);
 		bool add=op.op==Op.add||code==Builtin.addN||code==Builtin.addZ||code==Builtin.addQ;
 		bool mul=op.op==Op.mul||code==Builtin.mulN||code==Builtin.mulZ||code==Builtin.mulQ;
 		if(!add&&!mul) return false;
 		Affine x,y;
-		if(!affine(n.a,dimensions,x,depth+1)||!affine(n.b,dimensions,y,depth+1)) return false;
+		if(!affine(n.a,dimensions,x,depth+1,projections)||!affine(n.b,dimensions,y,depth+1,projections)) return false;
 		if(mul&&!x.fixed&&!y.fixed) return false;
 		result.offset=add?x.offset+y.offset:x.offset*y.offset;
 		foreach(i;0..dimensions){
@@ -360,12 +444,12 @@ package struct Reader{
 		body=n.b;
 		return constant(n.a,weight);
 	}
-	// Factor the coefficient commutatively. The only nonconstant factors
-	// allowed are q^n, Γ(n+s) and 1/Γ(n+1). Verify the exponential
-	// normalizer separately, including the zero-rate case.
+	// Read powers, factorials and Pascal columns in any order. Accept
+	// either explicit combinatorics or the equivalent gamma ratios.
+	// Verify the exponential normalizer separately, including zero rate.
 	bool series(uint id,out LatticeLaw law){
 		Rational exponent;
-		bool factorial, powerSeen;
+		bool factorial, powerSeen, pascal;
 		uint gamma;
 		law.initial=Rational(1);
 		bool collect(uint term,bool inverse,uint depth){
@@ -385,6 +469,10 @@ package struct Reader{
 				exponent=exponent+(inverse?-v.re:v.re);
 				return true;
 			}
+			if(!inverse&&!gamma&&!factorial&&(pascalProduct(term,gamma)||pascalColumn(term,gamma))){
+				pascal=factorial=true;
+				return true;
+			}
 			if(n.op!=BoundOp.primitive) return false;
 			auto op=a.view(a.at(n.data));
 			if(op.op==Op.mul) return collect(n.a,inverse,depth+1)&&collect(n.b,inverse,depth+1);
@@ -401,6 +489,10 @@ package struct Reader{
 				law.initial=law.initial*power(c,shift.integer);
 				law.ratio=power(c,slope.integer);
 				return law.initial.words<=128&&law.ratio.words<=128;
+			}
+			if(inverse&&!factorial&&factorialProduct(term)){
+				factorial=true;
+				return true;
 			}
 			if(op.value!=Builtin.gammaR||!linear(n.a,shift,slope)||!slope.one||!shift.small||
 				shift.integer<1||shift.integer>64) return false;
@@ -421,7 +513,7 @@ package struct Reader{
 		if(gamma){
 			if(!factorial) return false;
 			law.shape=gamma;
-			foreach(k;1..gamma) law.initial=law.initial*Rational(k);
+			if(!pascal) foreach(k;1..gamma) law.initial=law.initial*Rational(k);
 		}
 		return exponent.zero&&law.ratio<Rational(1);
 	}

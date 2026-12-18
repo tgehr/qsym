@@ -1381,7 +1381,14 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto layered = nestedReport(a,result,markers,true,syntax,nestedMarkers);
     if (layered.available) return layered;
     import qsym.powerseriesreport : powerSeriesReport;
-    auto powers = powerSeriesReport(a,result,markers,axis);
+    auto powers = powerSeriesReport(a,result,markers,axis,syntax);
+    if (powers.leanError.length) {
+        auto report = Report(powers.law,"BinaryWalk.Marked (errorProbability ξ)",powers.tactic,powers.meanTactic,true);
+        report.symbolicLaw = report.meanFromLaw = true;
+        report.leanError = powers.leanError;
+        report.leanMean = powers.leanMean;
+        return report;
+    }
     if (powers.tactic.length)
         return Report(powers.law,"Normalized",powers.tactic,powers.meanTactic,powers.indexed);
     auto remainder = zeroDensityReport(a,result,markers,true);

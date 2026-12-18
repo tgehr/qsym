@@ -186,7 +186,7 @@ package bool returnsSum(Arena a, Bindings b, uint id, uint count = 2, bool check
     return n.op == BoundOp.distributionDirac && sum(n.a) && seen == (1UL << count)-1;
 }
 
-private string density(Rational mean, Rational variance) {
+package string density(Rational mean, Rational variance) {
     string z = "@axis@";
     if (!mean.zero)
         z = "(" ~ z ~ (mean < Rational(0) ? "+" ~ (-mean).toString : "-" ~ mean.toString) ~ ")";
@@ -632,6 +632,57 @@ unittest {
     assert(!selection("if x<y then δ(y) else δ(x+1)").law.literal.length);
 }
 
+private bool rankPrimitive(Arena a, BoundNode n, Op op, Builtin code = Builtin.invalid) {
+    if (n.op != BoundOp.primitive) return false;
+    auto t = a.view(a.at(n.data));
+    return t.op == op && (op != Op.builtin || t.value == code);
+}
+
+/// Read the rate from both normalizer and exponent. The one-sided law
+/// requires an exact support test, the two-sided law a centered absolute value.
+package bool exponentialDensity(Arena a, Bindings b, BoundNode source,
+                                out Rational m, out Rational rate, out bool bilateral) {
+    auto r = Reader(a,b);
+    BoundNode node(uint i) { return r.node(i); }
+    bool split(BoundNode n, out Rational c, out BoundNode rest) {
+        if (!rankPrimitive(a,n,Op.mul)) return false;
+        if (r.constant(n.a,c)) rest = node(n.b);
+        else if (r.constant(n.b,c)) rest = node(n.a);
+        else return false;
+        return true;
+    }
+    if (source.op != BoundOp.distributionWeight ||
+        node(source.b).op != BoundOp.distributionLebesgue ||
+        node(source.a).op != BoundOp.lambda) return false;
+    auto density = node(node(source.a).a);
+    bilateral = !rankPrimitive(a,density,Op.mask);
+    if (!bilateral) {
+        auto test = node(density.a);
+        Rational lower;
+        if (!rankPrimitive(a,test,Op.le) || !r.constant(test.a,lower) || !lower.zero || !r.local(test.b))
+            return false;
+        density = node(density.b);
+    }
+    Rational height, slope;
+    BoundNode exponential;
+    if (!split(density,height,exponential)) {
+        height = Rational(1);
+        exponential = density;
+    }
+    if (height <= Rational(0) || !rankPrimitive(a,exponential,Op.builtin,Builtin.expR)) return false;
+    if (!bilateral) {
+        rate = height;
+        return r.linear(exponential.a,m,slope) && m.zero && slope == -rate;
+    }
+    rate = height*Rational(2);
+    Rational scale;
+    BoundNode abs;
+    if (!split(node(exponential.a),scale,abs) || scale != -rate || !rankPrimitive(a,abs,Op.abs) ||
+        !r.linear(abs.a,m,slope) || slope != Rational(1)) return false;
+    m = -m;
+    return true;
+}
+
 /// The rank of a draw in its own continuous distribution is uniform.
 /// Match both the source density and its normalized primitive. The one-sided and two-sided
 /// exponential families and the Gaussian case share the change of variables and mass obligations.
@@ -651,9 +702,7 @@ package auto continuousRank(Arena a, FunctionResult result, bool markers) {
         return r.constant(i,c) && q == c;
     }
     bool primitive(BoundNode n, Op op, Builtin code = Builtin.invalid) {
-        if (n.op != BoundOp.primitive) return false;
-        auto t = a.view(a.at(n.data));
-        return t.op == op && (op != Op.builtin || t.value == code);
+        return rankPrimitive(a,n,op,code);
     }
     // A sample of a normalized inferred distribution can retain explicit
     // success/failure weights. Never drop an arbitrary zero-scaled term:
@@ -701,46 +750,6 @@ package auto continuousRank(Arena a, FunctionResult result, bool markers) {
         upper = slope > Rational(0);
         return !pi && offset == -slope*g.mean &&
             factor*slope*slope*g.variance == half;
-    }
-    bool split(BoundNode n, out Rational c, out BoundNode rest) {
-        if (!primitive(n,Op.mul)) return false;
-        if (r.constant(n.a,c)) rest = node(n.b);
-        else if (r.constant(n.b,c)) rest = node(n.a);
-        else return false;
-        return true;
-    }
-    // Read the rate from both the normalizer and the exponent. The
-    // one-sided law has a support test. The two-sided law uses |x-m|.
-    bool exponentialDensity(out Rational m, out Rational rate, out bool bilateral) {
-        if (source.op != BoundOp.distributionWeight ||
-            node(source.b).op != BoundOp.distributionLebesgue ||
-            node(source.a).op != BoundOp.lambda) return false;
-        auto density = node(node(source.a).a);
-        bilateral = !primitive(density,Op.mask);
-        if (!bilateral) {
-            auto test = node(density.a);
-            if (!primitive(test,Op.le) || !constant(test.a,Rational(0)) || !r.local(test.b))
-                return false;
-            density = node(density.b);
-        }
-        Rational height, slope;
-        BoundNode exponential;
-        if (!split(density,height,exponential)) {
-            height = Rational(1);
-            exponential = density;
-        }
-        if (height <= Rational(0) || !primitive(exponential,Op.builtin,Builtin.expR)) return false;
-        if (!bilateral) {
-            rate = height;
-            return r.linear(exponential.a,m,slope) && m.zero && slope == -rate;
-        }
-        rate = height*Rational(2);
-        Rational scale;
-        BoundNode abs;
-        if (!split(node(exponential.a),scale,abs) || scale != -rate || !primitive(abs,Op.abs) ||
-            !r.linear(abs.a,m,slope) || slope != Rational(1)) return false;
-        m = -m;
-        return true;
     }
     // Compare linear combinations of 1, exp(a·(x-m)), exp(-a·(x-m))
     // on either side of m and at m itself. At the seam both exponentials
@@ -804,7 +813,8 @@ package auto continuousRank(Arena a, FunctionResult result, bool markers) {
     string direction() { return upper ? "_side true " : " "; }
     if (weight(a,b,source,g) && gaussianRank(point.a,g,upper))
         tactic = "qsym_rank_gaussian" ~ direction() ~ "(" ~ g.mean.toString ~ ") (" ~ g.variance.toString ~ ")";
-    else if (exponentialDensity(m,rate,bilateral) && exponentialRank(point.a,m,rate,bilateral,upper))
+    else if (exponentialDensity(a,b,source,m,rate,bilateral) &&
+        exponentialRank(point.a,m,rate,bilateral,upper))
         tactic = (bilateral ? "qsym_rank_laplace" ~ direction() ~ "(" ~ m.toString ~ ") " :
             "qsym_rank_exponential" ~ direction()) ~ "(" ~ rate.toString ~ ")";
     else return Report.init;

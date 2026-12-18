@@ -1,10 +1,10 @@
 module qsym.powerseriesreport;
 
-import std.conv : to;
+import std.conv : text, to;
 import qsym.binding : BoundNode, BoundOp;
 import qsym.collected : Collected, outcomeType;
-import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort;
+import qsym.functional : FunctionResult, FunctionSyntax;
+import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort, Term;
 import qsym.types : TypeId;
 import qsym.orbit : Reader, LatticeLaw, power;
 
@@ -14,17 +14,28 @@ struct PowerSeriesReport {
     Collected law;
     string tactic, meanTactic;
     bool indexed;
+    string leanError, leanMean;
 }
 
 /// Normalize W·q^n, W·q^n/n! and W·binom(n+k,k)·q^n on ℕ and transport the result
 /// through a natural affine map. A geometric series requires q < 1.
 /// The initial multiplier may be unrelated to q. All factors are strict,
 /// including those at an index where the numerator happens to vanish.
-PowerSeriesReport powerSeriesReport(Arena a, FunctionResult result, bool markers, string axis) {
+PowerSeriesReport powerSeriesReport(Arena a, FunctionResult result, bool markers, string axis,
+                                     FunctionSyntax* syntax = null) {
     auto ty = outcomeType(result,markers);
     auto b = result.bindings;
     if (ty == TypeId.init || ty != b.scalarType(Sort.natural)) return PowerSeriesReport.init;
     auto d = b.node(result.reduction.output);
+    auto outer = d;
+    bool checked = d.op == BoundOp.conditional;
+    if (checked) {
+        if (!markers || syntax is null || b.node(b.at(d.a)).op != BoundOp.scalar) return PowerSeriesReport.init;
+        auto bad = b.node(b.at(d.c));
+        if (bad.op != BoundOp.distributionDirac || b.node(b.at(bad.a)).op != BoundOp.distributionZero)
+            return PowerSeriesReport.init;
+        d = b.node(b.at(d.b));
+    }
     if (d.op != BoundOp.distributionSum) return PowerSeriesReport.init;
     auto k = b.node(b.at(d.a));
     if (k.op != BoundOp.lambda || b.typePool.view(b.type(b.at(d.a))).fields[0] != ty)
@@ -76,39 +87,75 @@ PowerSeriesReport powerSeriesReport(Arena a, FunctionResult result, bool markers
         return cast(uint)v.re.integer;
     }
 
+    Term parameter, logWeight;
     Rational multiplier = Rational(1), rate, exponent;
-    bool denominator, powerSeen, exponential;
+    bool denominator, powerSeen, exponential, pascal;
     uint shift;
+    Rational shape;
+    string radical;
     uint fuel = 32;
+    bool prefactor(uint id, bool inverse) {
+        if (!fuel) return false;
+        --fuel;
+        Number v;
+        auto t = a.at(id), op = a.view(t);
+        if (op.op == Op.mul) return prefactor(op.a,inverse) && prefactor(op.b,inverse);
+        if (!inverse && !exponential && op.op == Op.builtin && op.value == Builtin.expR) {
+            exponential = true;
+            if (checked) logWeight = a.viewChild(t,0);
+            else {
+                if (!b.literalNumber(a.viewChild(t,0),v) || v.words > 512) return false;
+                exponent = v.re;
+            }
+            return true;
+        }
+        // A positive real prefactor cancels under normalization.
+        // Keep it in the mass and in the checked source equality.
+        if (!inverse && !radical && op.op == Op.builtin &&
+            (op.value == Builtin.sqrtR || op.value == Builtin.powerR) &&
+            b.literalNumber(a.viewChild(t,0),v) && v.words <= 512 && v.re > Rational(0)) {
+            auto base = "(" ~ v.re.toString ~ " : ℝ)";
+            if (op.value == Builtin.sqrtR) radical = "Real.sqrt " ~ base;
+            else {
+                if (!b.literalNumber(a.viewChild(t,1),v) || v.words > 512) return false;
+                radical = base ~ " ^ (" ~ v.re.toString ~ " : ℝ)";
+            }
+            return true;
+        }
+        if (!b.literalNumber(t,v) || v.words > 512 || v.re <= Rational(0)) return false;
+        multiplier = multiplier * (inverse ? v.re.inverse : v.re);
+        return multiplier.words <= 512;
+    }
     bool factors(uint id, bool inverse = false) {
         if (!fuel) return false;
         --fuel;
         auto n = b.node(b.at(id));
         Number v;
-        if (n.op == BoundOp.scalar) {
-            auto t = a.at(n.data), op = a.view(t);
-            if (!inverse && !exponential && op.op == Op.builtin && op.value == Builtin.expR &&
-                b.literalNumber(a.viewChild(t,0),v) && v.words <= 512) {
-                exponential = true;
-                exponent = v.re;
-                return true;
-            }
-            if (!b.literalNumber(t,v) || v.words > 512 || v.re <= Rational(0)) return false;
-            multiplier = multiplier * (inverse ? v.re.inverse : v.re);
-            return multiplier.words <= 512;
+        if (n.op == BoundOp.scalar) return prefactor(n.data,inverse);
+        if (!inverse && !shift && !denominator &&
+            (reader.pascalColumn(id,shift) || reader.risingProduct(id,shape))) {
+            if (!shift && shape.small && shape.integer <= 4096) shift = cast(uint)shape.integer;
+            pascal = denominator = true;
+            return true;
         }
         if (n.op != BoundOp.primitive) return false;
         auto op = a.view(a.at(n.data));
         if (op.op == Op.mul) return factors(n.a,inverse) && factors(n.b,inverse);
         if (op.op == Op.inv && !inverse) return factors(n.a,true);
         if (inverse) {
-            if (denominator || gammaShift(id) != 1) return false;
+            if (denominator || (gammaShift(id) != 1 && !reader.factorialProduct(id))) return false;
             denominator = true;
             return true;
         }
-        if (!shift && (shift = gammaShift(id)) != 0) return true;
+        if (!pascal && !shift && (shift = gammaShift(id)) != 0) return true;
         if (!powerSeen && builtin(n,Builtin.powRN) && index(n.b)) {
             auto x = b.node(b.at(n.a));
+            if (checked) {
+                if (x.op != BoundOp.scalar) return false;
+                parameter = a.at(x.data);
+                powerSeen = true;
+                return a.view(parameter).op == Op.variable && a.sort(parameter) == Sort.real_;
+            }
             if (x.op != BoundOp.scalar || !b.literalNumber(a.at(x.data),v) ||
                 v.words > 512 || v.re < Rational(0)) return false;
             powerSeen = true;
@@ -117,18 +164,33 @@ PowerSeriesReport powerSeriesReport(Arena a, FunctionResult result, bool markers
         }
         return false;
     }
-    if (!factors(row.a) || !powerSeen || (shift && (!denominator || rate.words*shift > 4096)) ||
-        ((!denominator || shift) && rate >= Rational(1)))
+    if (!factors(row.a) || !powerSeen) return PowerSeriesReport.init;
+    if (checked) {
+        auto slot = a.view(parameter).value;
+        auto vars = syntax.scalar.variables;
+        if (!denominator || shift || pascal || radical || !multiplier.one || !exponential ||
+            logWeight != a.neg(parameter) ||
+            slot >= vars.length || a.at(b.node(b.at(outer.a)).data) != a.le(a.real_(0),parameter))
+            return PowerSeriesReport.init;
+        return checkedSeries(axis,vars[slot].name,text("(ξ.real ",slot,")"),origin,stride);
+    }
+    if ((shift && (!denominator || rate.words*shift > 4096)) ||
+        ((!denominator || shift || pascal) && rate >= Rational(1)) ||
+        (radical && (!pascal || shift)))
         return PowerSeriesReport.init;
 
     // Γ(i+s)/Γ(i+1) = (s-1)! · binom(i+s-1,s-1).
-    if (shift) foreach (j; 1 .. shift) multiplier = multiplier * Rational(j);
+    if (shift && !pascal) foreach (j; 1 .. shift) multiplier = multiplier * Rational(j);
     auto q = rate.toString;
     auto p = multiplier.toString;
     if (exponential) p = "(" ~ p ~ ") * Real.exp (" ~ exponent.toString ~ ")";
     auto point = (origin.zero ? "" : origin.toString ~ " + ") ~
         (stride.one ? "i" : stride.toString ~ " * i");
     auto args = " (" ~ p ~ ") (" ~ q ~ ") (fun i : ℕ => " ~ point ~ ")";
+    if (pascal && !shift) {
+        if (radical) p = "(" ~ p ~ ") * " ~ radical;
+        return risingSeries(shape,rate,p,origin,stride,point,axis);
+    }
     auto poisson = denominator && !shift;
     auto initial = poisson ? Rational(1) : power(Rational(1) - rate,shift ? shift : 1);
     auto mass = (multiplier / initial).toString;
@@ -149,7 +211,7 @@ PowerSeriesReport powerSeriesReport(Arena a, FunctionResult result, bool markers
         if (poisson || shift) {
             weight = poisson ? "Real.exp (-(" ~ q ~ ")) * (" ~ q ~ ")^i / (i.factorial : ℝ)"
                 : "(1 - (" ~ q ~ "))^" ~ shift.to!string ~ " * ((i+" ~ (shift-1).to!string ~
-                    ").choose " ~ (shift-1).to!string ~ " : ℝ) * (" ~ q ~ ")^i";
+                    ").choose i : ℝ) * (" ~ q ~ ")^i";
         } else {
             weight = "(1 - (" ~ q ~ ")) * (" ~ q ~ ")^i";
         }
@@ -161,6 +223,66 @@ PowerSeriesReport powerSeriesReport(Arena a, FunctionResult result, bool markers
     return PowerSeriesReport(law,tactic ~ args,tactic ~ "_mean" ~ meanArgs,!rate.zero);
 }
 
+/// A generalized Pascal coefficient. Its complement power is real even
+/// when r is a literal positive integer too large to expand economically.
+private PowerSeriesReport risingSeries(Rational shape, Rational rate, string p,
+        Rational origin, Rational stride, string point, string axis) {
+    auto r = shape.toString, q = rate.toString, stop = Rational(1) - rate;
+    auto n = axis == "i" ? "i'" : "i";
+    auto j = axis == "j" ? "j'" : "j";
+    string weight(string i) {
+        return "(" ~ stop.toString ~ ")^(" ~ r ~ ")·(" ~ q ~ ")^" ~ i ~
+            "·(∏(" ~ j ~ "<" ~ i ~ "). (" ~ r ~ "+" ~ j ~ ")/(1+" ~ j ~ "))";
+    }
+    auto output = (origin.zero ? "" : origin.toString ~ "+") ~
+        (stride.one ? "" : stride.toString ~ "·") ~ n;
+    auto display = "∑(" ~ n ~ ":ℕ). " ~ weight(n) ~ "·δ(" ~ output ~ ")[" ~ axis ~ "]";
+    auto initial = "(1 - (" ~ q ~ ")) ^ (" ~ r ~ " : ℝ)";
+    auto mass = "(" ~ p ~ ") / (" ~ initial ~ ")";
+    auto mean = (origin + stride*shape*rate/stop).toString;
+    auto literal = "Distribution.seriesD (fun i => ((" ~ initial ~ ") * " ~
+        "Distribution.Rising.coeff (" ~ r ~ ") i * (" ~ q ~ ")^i) •ᵐ δᵐ (" ~ point ~ "))";
+    auto law = Collected(display,"ℕ",literal,mass,"fun x => (x : ℝ)",mean,"0",mass);
+    auto index = origin.zero ? axis : "(" ~ axis ~ "-" ~ origin.toString ~ ")";
+    if (!stride.one) index = "(" ~ index ~ "/" ~ stride.toString ~ ")";
+    law.latticePMF = "[" ~ index ~ "∈ℕ]·" ~ weight(index);
+    auto args = " (" ~ r ~ ") (" ~ p ~ ") (" ~ q ~ ") (fun i : ℕ => " ~ point ~ ")";
+    return PowerSeriesReport(law,"qsym_rising" ~ args,
+        "qsym_rising_mean" ~ args ~ " " ~ origin.toString ~ " " ~ stride.toString,true);
+}
+
+/// A checked Poisson rate retains the failed-check outcome. Use a
+/// separate certificate for the unbounded identity test.
+private PowerSeriesReport checkedSeries(string axis, string q, string Q,
+                                        Rational origin, Rational stride) {
+    auto valid = "0≤" ~ q;
+    auto guard = "[" ~ valid ~ "]";
+    auto ok = "0 ≤ " ~ Q;
+    string i = "i";
+    while (i == q || i == axis) i ~= "₁";
+    auto start = origin.zero ? "" : origin.toString ~ "+";
+    auto step = stride.one ? "" : stride.toString ~ "·";
+    auto point = start ~ step ~ i;
+    string weight(string n) { return "exp(-" ~ q ~ ")·" ~ q ~ "^" ~ n ~ "/" ~ n ~ "!"; }
+    auto display = text(guard,"·∑(",i,":ℕ). ",weight(i),"·δ(",point,")[@axis@]");
+    auto image = text(origin.toString," + ",stride.toString," * i");
+    auto x = text("(fun i : ℕ => ",image,")");
+    auto literal = text("if ",ok," then Distribution.seriesD (fun i =>\n    (Real.exp (-",Q,
+        ") * ",Q,"^i / (i.factorial : ℝ)) •ᵐ δᵐ (",image,")) else Distribution.zeroValue");
+    auto mean = text("if ",valid," then ",start,step,q," else ⊥");
+    auto law = Collected(display,"ℕ",literal,"1","fun x : ℕ => (x : ℝ)",mean,"[" ~ q ~ "<0]",guard);
+    auto index = origin.zero ? axis : axis ~ "-" ~ origin.toString;
+    if (!stride.one) index = (origin.zero ? index : "(" ~ index ~ ")") ~ "/" ~ stride.toString;
+    auto n = stride.one && origin.zero ? index : "(" ~ index ~ ")";
+    law.latticePMF = text(guard,"·[",index,"∈ℕ]·",weight(n));
+    auto tactic = "qsym_checked_factorial " ~ Q ~ " " ~ x;
+    auto moment = text("intro h\n  refine Distribution.BinaryWalk.projectedMean (reported γ ξ ρ) h ?_\n  ",
+        "unfold errorProbability at h\n  unfold displayed average\n  split_ifs at * <;> try norm_num at h\n  ",
+        "exact Distribution.factorialFirst ",Q," ",origin.toString," ",stride.toString," ",x," (fun _ => rfl)");
+    return PowerSeriesReport(law,tactic,moment,true,
+        "if " ~ ok ~ " then 0 else 1",text("((",origin.toString,":ℕ):ℝ)+((",stride.toString,":ℕ):ℝ)*",Q));
+}
+
 unittest {
     import qsym.functional : FunctionSyntax;
     import qsym.ir : Session;
@@ -169,9 +291,35 @@ unittest {
         FunctionSyntax syntax;
         return powerSeriesReport(a,syntax.run(a,source),markers,axis);
     }
+    PowerSeriesReport checked(string condition = "0≤l", string weight = "exp(-l)*l^n",
+                              string point = "n", string fallback = "δ(zeroD(ℕ))") {
+        auto syntax = new FunctionSyntax;
+        syntax.declare("l:ℝ");
+        syntax.declare("p:ℝ");
+        auto source = "if " ~ condition ~ " then sumD(λ(n:ℕ).scaleD(" ~ weight ~
+            "/(prodN(n,λ(j:ℕ).j+1):ℝ),δ(δ(" ~ point ~ ")))) else " ~ fallback;
+        auto result = syntax.run(a,source);
+        return powerSeriesReport(a,result,true,"r",syntax);
+    }
+    auto variable = checked();
+    assert(variable.law.latticePMF == "[0≤l]·[r∈ℕ]·exp(-l)·l^r/r!");
+    assert(variable.law.mean == "if 0≤l then l else ⊥");
+    assert(checked("0≤l","exp(-l)*l^n","5+3*n").law.mean == "if 0≤l then 5+3·l else ⊥");
+    assert(!checked("0≤p").tactic.length);
+    assert(!checked("0≤l","exp(-p)*l^n").tactic.length);
+    assert(!checked("0≤l","2*exp(-l)*l^n").tactic.length);
+    assert(!checked("0≤l","exp(-l)*l^n","n","δ(δ(0))").tactic.length);
     auto scaled = report("sumD(λ(n:ℕ).scaleD(3*(1/2)^n/tgamma(n+1),δ(n)))");
     assert(scaled.law.display == "∑(i':ℕ). exp(-1/2)·(1/2)^i'/i'!·δ(i')[i]");
     assert(scaled.law.mean == "1/2" && scaled.law.mass == "(3) * Real.exp (1/2)");
+    PowerSeriesReport product(string g, string count = "n") {
+        return report("sumD(λ(n:ℕ).scaleD(3*(1/2)^n/(prodN(" ~ count ~ ",λ(j:ℕ)." ~ g ~ "):ℝ),δ(n)))");
+    }
+    assert(product("1+j").law.display == scaled.law.display);
+    assert(product("j+1").law.mean == scaled.law.mean);
+    assert(!product("j+2").tactic.length);
+    assert(!product("1+n").tactic.length);
+    assert(!product("1+j","1+n").tactic.length);
     auto batches = report("sumD(λ(n:ℕ).scaleD(4^n/tgamma(1+n),δ(δ(3*n+5))))",true,"x");
     assert(batches.law.display == "∑(i:ℕ). exp(-4)·4^i/i!·δ(5+3·i)[x]");
     assert(batches.law.mean == "17");
@@ -182,11 +330,39 @@ unittest {
     assert(!report("sumD(λ(n:ℕ).scaleD(2^n/tgamma(1+n),δ(n*n)))").tactic.length);
 
     auto pascal = report("sumD(λ(n:ℕ).scaleD(3*(1/2)^n*tgamma(n+3)/tgamma(1+n),δ(2+4*n)))");
-    assert(pascal.law.display == "∑(i':ℕ). 1/8·binom(i'+2,2)·(1/2)^i'·δ(2+4·i')[i]");
+    assert(pascal.law.display == "∑(i':ℕ). 1/8·choose(i'+2,i')·(1/2)^i'·δ(2+4·i')[i]");
     assert(pascal.law.mean == "14" && pascal.law.mass == "48");
     assert(!report("sumD(λ(n:ℕ).scaleD((1/2)^n*tgamma(n+3),δ(n)))").tactic.length);
     assert(!report("sumD(λ(n:ℕ).scaleD(2^n*tgamma(n+3)/tgamma(1+n),δ(n)))").tactic.length);
     assert(!report("sumD(λ(n:ℕ).scaleD((1/2)^n*tgamma(n+3)/tgamma(2+n),δ(n)))").tactic.length);
+
+    PowerSeriesReport column(string top, string lower) {
+        return report("sumD(λ(n:ℕ).scaleD((1/2)^n*(choose(" ~ top ~ "," ~ lower ~ "):ℝ),δ(n)))");
+    }
+    foreach (k; ["3", "n"]) {
+        auto r = column("n+3",k);
+        assert(r.law.mean == "4" && r.law.mass == "16");
+    }
+    assert(column("n+1","1").law.mean == "2");
+    assert(!column("n+3","2").tactic.length);
+    assert(!column("2*n+3","3").tactic.length);
+    assert(!column("n+3","n+1").tactic.length);
+
+    PowerSeriesReport rising(string shape, string divisor = "1+j", string n = "n",
+                             string rate = "1/2", string prefactor = "6") {
+        auto ratio = "prodN(" ~ n ~ ",λ(j:ℕ).(" ~ shape ~ "+j)/((" ~ divisor ~ "):ℝ))";
+        return report("sumD(λ(n:ℕ).scaleD(" ~ prefactor ~ "*(" ~ rate ~ ")^n*" ~ ratio ~ ",δ(2+4*n)))");
+    }
+    assert(rising("(3:ℝ)").law.display == pascal.law.display);
+    assert(rising("(3:ℝ)").law.mass == "48");
+    assert(rising("(3/2:ℝ)").law.mean == "8");
+    assert(rising("(3/2:ℝ)","1+j","n","1/2","sqrt(2)/2").law.mean == "8");
+    assert(!rising("(3:ℝ)","2+j").tactic.length);
+    assert(!rising("(3:ℝ)","j").tactic.length);
+    assert(!rising("(3:ℝ)","1+j","1+n").tactic.length);
+    assert(!rising("(3:ℝ)","1+j","n","1").tactic.length);
+    assert(!rising("(n:ℝ)").tactic.length);
+    assert(!rising("(-2:ℝ)").tactic.length);
 
     auto fair = report("sumD(λ(n:ℕ).scaleD(1/2*(1/2)^n,δ(δ(n))))",true,"r");
     assert(fair.law.display == "∑(i:ℕ). (1/2)^(i+1)·δ(i)[r]");

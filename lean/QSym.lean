@@ -275,6 +275,7 @@ import QSym.DistributionAbsorptionExpansion
 import QSym.DistributionBinaryWeighted
 import QSym.ZeroDensity
 import QSym.FactorialLaw
+import QSym.RisingSeries
 import QSym.GeometricGrid
 import QSym.GeometricWindow
 import QSym.CountingConvolution
@@ -293,6 +294,7 @@ import QSym.ImageDensity
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk
+import QSym.MarkedSeries
 import QSym.DegenerateWalk
 import QSym.ReverseProduct
 import QSym.AutomatonSearch
@@ -309,3 +311,7 @@ import QSym.NestedBounded
 import QSym.IntervalSweep
 import QSym.IntervalImage
 import QSym.FiniteImages
+import QSym.ChooseSupport
+import QSym.IndexedStep
+import QSym.DensityProduct
+import QSym.BinomialLaw

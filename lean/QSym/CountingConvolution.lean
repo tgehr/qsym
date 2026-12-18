@@ -257,12 +257,14 @@ macro "qsym_count_report " a:term:arg k:term:arg w:term:arg m:term:arg : tactic 
     | apply Moment.raw
       first | refine marked_moment $a $k $w $m (by norm_num) ?_
             | refine moment $a $k $w $m (by norm_num) ?_
-    simp only [Binding.Expr.evalDirect_eq, Readable.sumNatD, Readable.lam, Readable.δ,
+    simp only [Binding.Expr.evalDirect_eq, Readable.sumNatD, Readable.lam, Readable.app, Readable.choose, Readable.δ,
       Readable.useVar, Readable.scaleD, Readable.scaleRatD, Readable.unary, Readable.binary,
       Readable.scalar, Readable.natR, Readable.intR, Readable.fracR, Readable.ratR, Readable.real,
       Readable.nat, Readable.invR, Readable.castNR, Readable.castQR, Readable.castZQ, Readable.castNZ,
       evalProbeAdd, evalProbeMul, factorial_nat_add, factorial_nat_mul, Binding.Expr.eval,
-      Binding.Env.cons, Expr.eval, Functions.castQR, Functions.castNZ, Functions.castZQ,
+      Binding.Env.cons, Expr.eval]
+    qsym_eval_products
+    simp only [Functions.castQR, Functions.castNZ, Functions.castZQ,
       Functions.addN, Functions.mulN, Functions.powRN, Functions.expR, Function2.apply, Function1.apply,
       if_true, Option.some_bind, Option.bind_some, Rat.cast_div, Rat.cast_ofNat, Rat.cast_one,
       Value.mul, Option.map, Bind.bind, Pure.pure]

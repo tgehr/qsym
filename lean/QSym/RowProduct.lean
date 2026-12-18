@@ -60,27 +60,7 @@ theorem appendLookup (xs : List Bool) (v : Bool) (x : ℕ) :
 #qsym_check_axioms appendLookup
 #qsym_check_axioms fieldAt
 
-/-- Expose total arithmetic when both arguments are available. This also
-evaluates lengths in loop bounds and row lookups before checking a scan. -/
-theorem addLength (i j : ℕ) : Functions.addN.apply (some i) (some j) = some (i+j) := by
-  simp [Function2.apply, Functions.addN]
-
-theorem mulLength (i j : ℕ) : Functions.mulN.apply (some i) (some j) = some (i*j) := by
-  simp [Function2.apply, Functions.mulN]
-
-theorem powLength (i j : ℕ) : Functions.powNN.apply (some i) (some j) = some (i^j) := by
-  simp [Function2.apply, Functions.powNN]
-
-theorem divLength (i j : ℕ) (h : j ≠ 0) :
-    Functions.divN.apply (some i) (some j) = some (i / j) := by
-  simp [Function2.apply, Functions.divN, h]
-  rfl
-
-#qsym_check_axioms divLength
 #qsym_check_axioms eval_scalarLength
-#qsym_check_axioms addLength
-#qsym_check_axioms mulLength
-#qsym_check_axioms powLength
 
 macro "qsym_loop_evaluate" : tactic => `(tactic| (
   simp only [Readable.vector, eval_addZ, eval_mulZ, eval_addN, eval_mulN, Binding.Expr.evalDirect_eq,
@@ -154,68 +134,72 @@ open QSym.Distribution.IndependentProduct
 transition weights are fixed constants. Preserve the success marker and
 discharge the probability check once, independently of the bound. -/
 theorem markedForward {ι : Type} (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι)
-    {F : Body ι (D ℕ)} {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (view : ℕ → ℕ) (flip : Bool) {F : Body ι (D ℕ)} {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
     (weights : ∀ t, moments s m b p n t = ∑ k ∈ Finset.range N, w k * t (v k))
     (hp : 0 ≤ p ∧ p ≤ 1)
-    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (.dirac x)))
-    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = addValue
+    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (.dirac (view x))))
+    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = orderedAdd flip
       (scaleValue (some (1-p)) (g (σ (i+1) (m*x))))
       (scaleValue (some p) (g (σ (i+1) (m*x+b))))) :
     Marked 0 ((Atomic.functionValue (some F)).bind (fun f => (some (σ 0 s)).bind f))
-      (atoms N w v) := by
+      (atoms N w (fun k => view (v k))) := by
   have h : valid p n := Or.inr hp
-  simpa only [if_pos h] using checkedForward s m b p n σ weights finish
+  simpa only [if_pos h] using checkedForward s m b p n σ view flip weights finish
     (by simpa only [if_pos hp] using step)
 
 #qsym_check_axioms markedForward
 
 macro "qsym_forward_finish" : tactic => `(tactic| (
     intro g x
-    norm_num [Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
+    norm_num [walkState, Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
         Functions.castNZ, Functions.ltZ, Function2.apply, Function1.apply, Binding.conditionalValue] <;> rfl
 ))
 
-macro "qsym_forward_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+macro "qsym_forward_walk_using " s:term:max m:term:max a:term:max flip:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
   `(tactic| (
     qsym_loop_evaluate
     first
     | refine BinaryWalk.forward $s $m $b $p $n
-        (fun i x => ((i : ℤ),Fin.cases (motive := fun _ : Fin 1 => ℕ) x (Fin.elim0 : Fin 0 → ℕ)))
+        (walkState $m $a) (walkValue $m $a $n) $flip
         $weights ?_ ?_
     | refine markedForward $s $m $b $p $n
-        (fun i x => ((i : ℤ),Fin.cases (motive := fun _ : Fin 1 => ℕ) x (Fin.elim0 : Fin 0 → ℕ)))
+        (walkState $m $a) (walkValue $m $a $n) $flip
         $weights (by norm_num) ?_ ?_
     · qsym_forward_finish
     · intro g i x hi
-      norm_num [Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
+      norm_num [walkState, walkValue_eq, shift, orderedAdd, Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
         Functions.castNZ, Functions.ltZ, Functions.addZ, Functions.mulN, Functions.addN,
         Function1.apply, Function2.apply, Binding.conditionalValue, hi, Value.mul, Value.add, Nat.mul_comm, Nat.add_comm] <;>
         first
         | rfl
+        | (ring_nf <;> rfl)
         | intro hn
           have hc := (Nat.cast_lt (α := ℤ)).mpr hi
           norm_num at hc
           exact (not_lt.mpr hn hc).elim
   ))
 
+macro "qsym_forward_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+  `(tactic| qsym_forward_walk_using $s $m 0 false $b $p $n $weights)
+
 macro "qsym_checked_forward_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
   `(tactic| (
     qsym_loop_evaluate
     refine BinaryWalk.checkedForward $s $m $b $p $n
       (fun i x => ((i : ℤ),Fin.cases (motive := fun _ : Fin 1 => ℕ) x (Fin.elim0 : Fin 0 → ℕ)))
-      $weights ?_ ?_
+      id false $weights ?_ ?_
     · qsym_forward_finish
     · intro g i x hi
       have hc := (Nat.cast_lt (α := ℤ)).mpr hi
       norm_num at hc
       by_cases hp : 0 ≤ $p ∧ $p ≤ 1
-      · norm_num [Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
+      · norm_num [orderedAdd, Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
           Functions.castNZ, Functions.ltZ, Functions.addZ, Functions.mulN, Functions.addN,
           Function1.apply, Function2.apply, Binding.conditionalValue, hi, hc, Value.mul, Value.add,
           Nat.add_comm, Nat.mul_comm, Value.le, Value.and, Value.nonzero, Value.not, Value.mask, massValue, integrate,
           bindValue, Distribution.bind, addValue, scaleValue, hp, hp.1, hp.2, sub_eq_add_neg] <;> rfl
       · by_cases hl : 0 ≤ $p <;>
-          norm_num [Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
+          norm_num [orderedAdd, Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
             Functions.castNZ, Functions.ltZ, Function1.apply, Function2.apply, Binding.conditionalValue,
             hi, hc, Value.le, Value.and, Value.nonzero, Value.not, massValue, integrate, bindValue,
             Distribution.bind, zeroValue, hp, hl, show 0 ≤ $p → ¬ $p ≤ 1 from fun a b => hp ⟨a,b⟩] <;> rfl

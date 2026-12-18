@@ -134,21 +134,40 @@ private struct Product {
             point(term.b,true,p) && (q+p).one;
     }
 
+    // The same conditional is represented directly, as a Boolean
+    // disjunction or as the sum of two masked scalar values. In all
+    // cases the tests must be complementary and both branches accounted for.
+    bool selection(uint i, out uint test, out uint yes, out uint no) {
+        auto c = node(i);
+        if (c.op == BoundOp.conditional) {
+            test = c.a; yes = c.b; no = c.c;
+            return true;
+        }
+        auto left = node(c.a), right = node(c.b);
+        if (primitive(i,Op.or_) && primitive(c.a,Op.and_) && primitive(c.b,Op.and_) ||
+            primitive(i,Op.add) && primitive(c.a,Op.mask) && primitive(c.b,Op.mask)) {
+            if (primitive(left.a,Op.not_) && node(left.a).a == right.a) {
+                test = right.a; yes = right.b; no = left.b;
+            } else {
+                if (!primitive(right.a,Op.not_) || node(right.a).a != left.a) return false;
+                test = left.a; yes = left.b; no = right.b;
+            }
+            return true;
+        }
+        return false;
+    }
     // Check the entire lookup, including out-of-range reads, the write
     // address, and the use of the old value at every other address.
     bool writeAt(uint i, uint depth) {
-        uint size, fn;
-        if (!pair(i,size,fn) || !parameter(inside(size,BoundOp.first),depth)) return false;
-        auto body = node(inside(fn,BoundOp.lambda)), range = node(body.a);
-        auto row = inside(range.b,BoundOp.first);
-        if (body.op != BoundOp.conditional || node(body.c).op != BoundOp.bottom ||
-            !builtin(body.a,Builtin.ltN) || !variable(range.a,0) || !parameter(row,depth+1) ||
-            !primitive(body.b,Op.or_)) return false;
-        auto split = node(body.b), left = node(split.a), right = node(split.b), old = node(right.b);
-        if (!primitive(split.a,Op.and_) || !primitive(split.b,Op.and_) ||
-            !variable(left.b,1) || !primitive(right.a,Op.not_) || node(right.a).a != left.a ||
+        uint size, fn, bounds, value, tail, equal, written, previous;
+        if (!pair(i,size,fn) || !parameter(inside(size,BoundOp.first),depth) ||
+            !selection(inside(fn,BoundOp.lambda),bounds,value,tail) ||
+            !builtin(bounds,Builtin.ltN) || node(tail).op != BoundOp.bottom ||
+            !selection(value,equal,written,previous) || !variable(written,1)) return false;
+        auto range = node(bounds), row = inside(range.b,BoundOp.first), old = node(previous);
+        if (!variable(range.a,0) || !parameter(row,depth+1) ||
             old.op != BoundOp.apply || !getSecond(old.a,row) || old.b != range.a) return false;
-        auto diff = node(difference(left.a)), neg = node(diff.b);
+        auto diff = node(difference(equal)), neg = node(diff.b);
         return builtin(diff.a,Builtin.castNZ) && node(diff.a).a == range.a &&
             builtin(diff.b,Builtin.mulZ) && literal(neg.a,a.integer(-1)) &&
             builtin(neg.b,Builtin.castNZ) && variable(inside(node(neg.b).a,BoundOp.first),depth+1);
@@ -156,7 +175,7 @@ private struct Product {
 
     // Resolve a finite callback iterator at length+1 stages. The zero
     // stage returns a callback; the last visit returns the completed row.
-    bool staged(uint root, bool checked = false) {
+    bool staged(uint root, bool checked, out uint source) {
         import qsym.simplify : simplify;
         if (!checked) {
             auto copy = node(root);
@@ -164,27 +183,18 @@ private struct Product {
                 !variable(inside(inside(copy.b,BoundOp.lambda),BoundOp.distributionDirac),0)) return false;
             root = copy.a;
         }
-        auto launch = node(root), run = node(inside(launch.b,BoundOp.lambda));
-        if (launch.op != BoundOp.distributionBind || run.op != BoundOp.apply || !variable(run.a,0)) return false;
+        uint initial, step;
+        Term stages;
+        if (!iterator(root,initial,step,stages)) return false;
         uint start, seed, len, lookup;
-        if (!pair(run.b,start,seed) || !literal(start,a.natural_(0)) || !pair(seed,len,lookup) ||
+        if (!pair(initial,start,seed) || !literal(start,a.natural_(0)) || !pair(seed,len,lookup) ||
             node(len).op != BoundOp.scalar || node(inside(lookup,BoundOp.lambda)).op != BoundOp.bottom) return false;
         count = a.at(node(len).data);
         if (a.sort(count) != Sort.natural) return false;
-        auto iter = node(launch.a);
-        if (iter.op != BoundOp.apply || node(iter.b).op != BoundOp.scalar) return false;
-        auto condition = node(inside(inside(iter.a,BoundOp.fixed),BoundOp.lambda));
-        auto zero = node(condition.a), nz = node(zero.a), build = node(condition.c), prev = node(build.a);
-        if (condition.op != BoundOp.conditional || !primitive(condition.a,Op.not_) ||
-            !builtin(zero.a,Builtin.nonzeroZ) || !builtin(nz.a,Builtin.castNZ) || !variable(node(nz.a).a,0) ||
-            node(inside(inside(condition.b,BoundOp.distributionDirac),BoundOp.lambda)).op != BoundOp.distributionZero ||
-            build.op != BoundOp.distributionBind || prev.op != BoundOp.apply || !variable(prev.a,1) ||
-            !builtin(prev.b,Builtin.subN) || !variable(node(prev.b).a,0) || !literal(node(prev.b).b,a.natural_(1)))
-            return false;
-        auto body = node(inside(inside(inside(build.b,BoundOp.lambda),BoundOp.distributionDirac),BoundOp.lambda));
+        auto body = node(step);
         // In a checked bind the outcome marker occupies one extra slot
         // between the sampled coordinate and the previous state.
-        uint source, continuation, position, updated;
+        uint continuation, position, updated;
         uint depth = checked ? 2 : 1;
         if (checked) {
             if (!checkedBind(body.b,source,continuation)) return false;
@@ -201,10 +211,10 @@ private struct Product {
             next.op != BoundOp.apply || !variable(next.a,depth+1) ||
             !pair(next.b,position,updated) || !builtin(position,Builtin.addN) ||
             !variable(inside(node(position).a,BoundOp.first),depth) || !literal(node(position).b,a.natural_(1)) ||
-            !writeAt(updated,depth) || !independentBit(source,checked)) return false;
+            !writeAt(updated,depth)) return false;
         auto end = simplify(a,a.at(node(stop.b).data));
         auto fuel = simplify(a,a.call(Builtin.addN,[count,a.natural_(1)]));
-        return !end.exhausted && end.output == count && !fuel.exhausted && fuel.output == a.at(node(iter.b).data);
+        return !end.exhausted && end.output == count && !fuel.exhausted && fuel.output == stages;
     }
 
     bool forward(uint i, uint start) {
@@ -279,7 +289,8 @@ private struct Product {
     bool source(uint call, uint depth = 0) {
         auto app = node(call);
         if (app.op == BoundOp.distributionBind) {
-            if (staged(call,true)) return true;
+            uint draw;
+            if (staged(call,true,draw)) return independentBit(draw,true);
             // A fresh bind is essential. The second draw must itself be
             // a closed product, independent of the first sampled row.
             uint x, y, body, result;
@@ -495,9 +506,19 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     auto w = Walk(a,r.bindings);
     auto product = Product(w);
     auto root = r.reduction.output.id;
-    if (!markers) {
-        if (!product.staged(root)) return Report.init;
-    } else if (w.node(root).op == BoundOp.distributionAdd)
+    // A first-class product may contain different marginal laws. Keep
+    // the stronger IID requirement for consumers that depend on it.
+    uint launch = root, continuation, draw;
+    bool identity = !markers || w.checkedBind(root,launch,continuation) && w.variable(w.success(continuation),0);
+    if (identity && product.staged(launch,markers,draw)) {
+        if (markers || !product.independentBit(draw,false)) {
+            import qsym.rowkernel : coordinateLaw;
+            string n, N;
+            if (!product.names(syntax,lengths,n,N)) return Report.init;
+            return coordinateLaw(w,root,draw,product.count,syntax,axis,n,N,markers,normalize);
+        }
+    } else if (!markers) return Report.init;
+    else if (w.node(root).op == BoundOp.distributionAdd)
         return mixture(w,root,syntax,lengths).report(axis,normalize);
     if (markers && !product.read(root)) {
         auto search = sampledSearch(w,root,syntax,lengths);

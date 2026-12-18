@@ -12,43 +12,55 @@ import qsym.report : Report;
 /// itself is the outcome for doubling. These are terminal observations,
 /// not equalities of the underlying distribution presentations.
 package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, ref FunctionSyntax syntax) {
-    uint count, parameter, m, seed, jump;
+    uint count, parameter, m, seed, jump, drift;
+    bool flipped;
     auto b = r.bindings;
     auto application = r.reduction.output.id;
     Rational q;
     auto vars = syntax.scalar.variables;
     auto slot(uint id) { return a.view(a.at(b.node(b.at(id)).data)).value; }
+    import qsym.rowproduct : lengthNames;
+    WalkSource source;
     Term length;
-    if (forwardWalk(a,b,application,length,q,m,seed,jump,checked,parameter)) {
-        import qsym.rowproduct : lengthNames;
-        string n, N;
-        Term[] lengths;
-        bool symbolic = parameter != uint.max;
-        if (symbolic && slot(parameter) >= vars.length || !lengthNames(a,length,syntax,lengths,n,N)) return Report.init;
-        auto source = symbolic ? WalkSource.checkedForward : checked ? WalkSource.markedForward : WalkSource.forward;
-        auto report = binaryLaw(axis,n,N,q,m,seed,jump,source,
-            symbolic ? vars[slot(parameter)].name : null,symbolic ? text("(ξ.real ",slot(parameter),")") : null);
-        report.lengths = lengths;
-        return report;
+    bool symbolic;
+    import qsym.binomialrange : binomialRange;
+    bool kernel = checked && binomialRange(a,b,application,length,q,parameter);
+    if (kernel || forwardWalk(a,b,application,length,q,m,seed,jump,checked,parameter,drift,flipped)) {
+        symbolic = parameter != uint.max;
+        source = symbolic ? WalkSource.checkedForward : checked ? WalkSource.markedForward : WalkSource.forward;
+        if (kernel) {
+            m = jump = 1;
+            seed = 0;
+            source = symbolic ? WalkSource.checkedRange : WalkSource.markedRange;
+        }
+    } else {
+        if (checked ? !checkedWalk(a,b,application,count,parameter,m,seed,jump) :
+                      !fixedWalk(a,b,application,count,q,m,seed,jump,drift)) return Report.init;
+        length = a.at(b.node(b.at(count)).data);
+        symbolic = checked;
+        source = checked ? WalkSource.checked : WalkSource.fixed;
     }
-    if (checked ? !checkedWalk(a,b,application,count,parameter,m,seed,jump) :
-                  !fixedWalk(a,b,application,count,q,m,seed,jump)) return Report.init;
-    if (!m || !jump) return Report.init;
-    if (slot(count) >= vars.length || checked && slot(parameter) >= vars.length) return Report.init;
-    auto n = vars[slot(count)].name;
-    auto N = text("(ξ.natural ",slot(count),")");
-    return binaryLaw(axis,n,N,q,m,seed,jump,checked ? WalkSource.checked : WalkSource.fixed,
-        checked ? vars[slot(parameter)].name : null,checked ? text("(ξ.real ",slot(parameter),")") : null);
+    // A loop bound and a recursive argument have the same obligation:
+    // every evaluation must produce a natural count, including zero.
+    string n, N;
+    Term[] lengths;
+    if (symbolic && slot(parameter) >= vars.length || !lengthNames(a,length,syntax,lengths,n,N)) return Report.init;
+    auto report = binaryLaw(axis,n,N,q,m,seed,jump,source,
+        symbolic ? vars[slot(parameter)].name : null,symbolic ? text("(ξ.real ",slot(parameter),")") : null,
+        drift,flipped);
+    report.lengths = lengths;
+    return report;
 }
 
-package enum WalkSource { fixed, checked, forward, row, rowRaw, checkedForward, markedForward }
+package enum WalkSource { fixed, checked, forward, row, rowRaw, checkedForward, markedForward, checkedRange, markedRange }
 
 /// Recursing over a length, iterating a transition, and folding an
 /// independent row induce the same finite binary path measure.
 package Report binaryLaw(string axis, string n, string N, Rational q, uint m, uint seed, uint jump,
                          WalkSource source, string p = null, string P = null, uint drift = 0, bool flipped = false) @safe {
     import std.string : indexOf;
-    auto checked = source == WalkSource.checked || source == WalkSource.checkedForward;
+    bool asserted = source == WalkSource.checkedRange;
+    auto checked = source == WalkSource.checked || source == WalkSource.checkedForward || asserted;
     auto row = source == WalkSource.row || source == WalkSource.rowRaw;
     if (!m || !jump) return Report.init;
     if (!checked) {
@@ -58,16 +70,16 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     auto exponent = n.indexOf('+') >= 0 || n.indexOf('·') >= 0 || n.indexOf('^') >= 0 ||
         n.indexOf('-') >= 0 ? "(" ~ n ~ ")" : n;
     enum ns = "Distribution.BinaryWalk.";
-    if (source == WalkSource.fixed && (q.zero || q.one)) {
+    if ((source == WalkSource.fixed || source == WalkSource.markedRange) && !drift && (q.zero || q.one)) {
         // At an endpoint only one path has nonzero mass. Its state
         // advances by a deterministic affine map at each step.
         auto initial = m == 1 || !seed ? text(seed) :
-            text(seed == 1 ? "" : text(seed,"·"),m,"^",n);
+            text(seed == 1 ? "" : text(seed,"·"),m,"^",exponent);
         auto outcome = initial;
         auto point = text(seed,"*",m,"^",N);
         auto lemma = text(ns,"moments_zero ",seed," ",m," ",jump," ",N);
         if (q.one) {
-            auto shift = m == 1 ? n : text(m,"^",n,"-1");
+            auto shift = m == 1 ? exponent : text(m,"^",exponent,"-1");
             if (m > 2 || m == 2 && jump > 1)
                 shift = "(" ~ shift ~ ")" ~ (m > 2 ? text("/",m-1) : "");
             outcome = (seed ? initial ~ "+" : "") ~ (jump == 1 ? "" : text(jump,"·")) ~ shift;
@@ -85,10 +97,20 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
         result.meanFromLaw = true;
         result.leanMean = "((" ~ point ~ " : ℕ) : ℝ)";
         result.meanTactic = "exact (reported γ ξ ρ).mean _ _ rfl";
+        if (source == WalkSource.markedRange) {
+            result.relation = "BinaryWalk.Marked (errorProbability ξ)";
+            result.leanError = "0";
+            auto weights = text("(",ns,"count 0 1 ",P," ",N,")");
+            result.tactic = text("refine ",ns,"markedPoint ",weights," (",lemma,") ?_\n  ",
+                "qsym_binomial_range True ",P," ",N," ",weights);
+            result.meanTactic = "intro h\n  exact Distribution.BinaryWalk.projectedMean (reported γ ξ ρ) h rfl";
+        }
         return result;
     }
     auto fair = !checked && (q+q).one;
-    auto valid = text(n,"=0∨(0≤",p,"∧",p,"≤1)");
+    // A draw with an explicit precondition checks p even for zero trials.
+    auto valid = text("0≤",p,"∧",p,"≤1");
+    if (!asserted) valid = n ~ "=0∨(" ~ valid ~ ")";
     auto active = checked ? "[" ~ valid ~ "]·" : "";
     string k = "k";
     // The bound can itself be a composite expression using k.
@@ -110,12 +132,17 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     }
     auto increment = jump == 1 ? "" : text(jump,"·");
     auto value = offset ~ increment ~ (m <= 2 ? k : text("radix(",m,",",n,",",k,")"));
-    auto sum = text("∑(",k,":ℕ). [",bound(k),"]·",weight(k),"·");
+    // choose(n,k) is zero for k>n. Erase the support guard only
+    // when every other factor and the atom are total there. In the
+    // biased law the exponent n-k is a partial natural subtraction.
+    bool selfBounded = m == 1 && fair;
+    auto support = selfBounded ? "" : "[" ~ bound(k) ~ "]·";
+    auto sum = text("∑(",k,":ℕ). ",support,weight(k),"·");
     auto display = active ~ sum ~ "δ(" ~ value ~ ")[@axis@]";
-    auto validLean = ns ~ "valid " ~ P ~ " " ~ N;
+    auto validLean = asserted ? text("(0 ≤ ",P," ∧ ",P," ≤ 1)") : ns ~ "valid " ~ P ~ " " ~ N;
     auto success = m == 1 ? "k" : "(" ~ ns ~ "ones k)";
     auto w = fair ? "(1/2 : ℝ)^" ~ N : P ~ "^" ~ success ~ "*(1-" ~ P ~ ")^(" ~ N ~ "-" ~ success ~ ")";
-    if (m == 1) {
+    if (m == 1 && !selfBounded) {
         auto size = N[0] == '(' ? N : "(" ~ N ~ " : ℕ)";
         w = "(" ~ size ~ ".choose k : ℝ)*" ~ w;
     }
@@ -123,14 +150,16 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     auto y = m <= 2 ? "k" : text(ns,"radix ",m," ",N," k");
     auto boundLean = m == 1 ? N ~ "+1" : "2^" ~ N;
     if (drift) x = text(ns,"shift ",m," ",drift," ",N," + (",x);
-    auto atoms = text(ns,"atoms (",boundLean,")\n    (fun k => ",w,") (fun k => ",x,"+",jump,"*",y,drift ? "))" : ")");
+    auto head = selfBounded ? "chooseAtoms " ~ N : "atoms (" ~ boundLean ~ ")";
+    auto atoms = text(ns,head,"\n    (fun k => ",w,") (fun k => ",x,"+",jump,"*",y,drift ? "))" : ")");
     auto literal = checked ? "if " ~ validLean ~ " then\n    " ~ atoms ~ "\n  else Distribution.zeroValue" : atoms;
-    auto error = checked ? text("[0<",n,"∧(",p,"<0∨1<",p,")]") : "0";
+    auto error = asserted ? text("[",p,"<0∨1<",p,"]") :
+        checked ? text("[0<",n,"∧(",p,"<0∨1<",p,")]") : "0";
     auto law = Collected(display,"ℕ",literal,"1","fun x : ℕ => (x : ℝ)",null,error,checked ? "[" ~ valid ~ "]" : "1");
     // The point view is a singleton test, including when digit encodings
     // leave holes in the numeric range.
     law.latticePMF = !seed && !drift && jump == 1 && m <= 2
-        ? active ~ "[" ~ axis ~ "∈ℕ∧" ~ bound(axis) ~ "]·" ~ weight(axis)
+        ? active ~ "[" ~ axis ~ "∈ℕ" ~ (selfBounded ? "" : "∧" ~ bound(axis)) ~ "]·" ~ weight(axis)
         : active ~ sum ~ "[" ~ axis ~ "=" ~ value ~ "]";
     auto pattern = m == 1 ? "count" : m == 2 ? "bits" : "digits";
     auto weights = text("(",ns,pattern,fair ? "_half " : " ",seed," ",m <= 2 ? "" : text(m," "),
@@ -142,11 +171,20 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     auto tactic = row ?
         text(scan,N," (",Rational(1)-bit,") (",bit,") ",seed," ",m," ",drift ? text(drift," ") : "",jump," ",weights) :
         text(source == WalkSource.checkedForward ? "qsym_checked_forward_walk " :
-            checked ? "qsym_checked_walk " : forward ? "qsym_forward_walk " : "qsym_walk ",
-            seed," ",m," ",jump," ",P," ",N," ",weights);
-    bool marked = checked || source == WalkSource.row || source == WalkSource.markedForward;
+            checked ? "qsym_checked_walk " : forward ? "qsym_forward_walk_using " : "qsym_walk_using ",
+            seed," ",m," ",checked ? "" : text(drift," "),
+            forward ? (flipped ? "true " : "false ") : "",jump," ",P," ",N," ",weights);
+    if (asserted || source == WalkSource.markedRange)
+        tactic = text("qsym_binomial_range ",asserted ? validLean : "True"," ",P," ",N," ",weights);
+    bool marked = checked || source == WalkSource.row || source == WalkSource.markedForward || source == WalkSource.markedRange;
     auto relation = marked ? "BinaryWalk.Marked (errorProbability ξ)" :
         source == WalkSource.rowRaw ? "TotalEq" : "Normalized";
+    if (selfBounded) {
+        auto transport = source == WalkSource.rowRaw ?
+            "Distribution.Automaton.report_raw (Distribution.BinaryWalk.chooseSupport _ _ _)" :
+            ns ~ (marked ? "markedChoose" : "normalizedChoose");
+        tactic = "apply " ~ transport ~ "\n  " ~ tactic;
+    }
     Report result = Report(law,relation,tactic,null,true);
     result.symbolicLaw = true;
     if (source == WalkSource.rowRaw) return result;
@@ -174,6 +212,23 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
         (checked ? "unfold errorProbability at h\n  unfold displayed average\n  split_ifs at * <;> try norm_num at h\n  " :
             "unfold displayed average\n  ") :
         "refine (reported γ ξ ρ).mean _ _ ?_\n  unfold displayed average\n  ") ~
-        "rw [Distribution.BinaryWalk.pair_atoms, ← " ~ weights ~ ", " ~ mean ~ "] <;> norm_num";
+        "rw [" ~ ns ~ (selfBounded ? "pair_chooseAtoms" : "pair_atoms") ~
+        ", ← " ~ weights ~ ", " ~ mean ~ "] <;> norm_num";
     return result;
+}
+
+unittest {
+    import std.string : indexOf;
+    auto half = Rational(1)/Rational(2);
+    auto count = binaryLaw("r","n","n",half,1,0,1,WalkSource.fixed);
+    assert(count.measure("r") == "∑(k:ℕ). choose(n,k)·(1/2)^n·δ(k)[r]");
+    assert(count.pointView("r") == "[r∈ℕ]·choose(n,r)·(1/2)^n");
+    // A success count multiplied by a stride has the same support in k.
+    auto stride = binaryLaw("r","n","n",half,1,3,2,WalkSource.row);
+    assert(stride.pointView("r") == "∑(k:ℕ). choose(n,k)·(1/2)^n·[r=3+2·k]");
+    auto biased = binaryLaw("r","n","n",Rational(1)/Rational(3),1,0,1,WalkSource.fixed);
+    assert(biased.measure("r").indexOf("[k≤n]·choose(n,k)") >= 0);
+    assert(biased.pointView("r").indexOf("[r∈ℕ∧r≤n]") >= 0);
+    auto digits = binaryLaw("r","n","n",half,2,0,1,WalkSource.row);
+    assert(digits.measure("r").indexOf("[k<2^n]") >= 0);
 }

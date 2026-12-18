@@ -25,6 +25,9 @@ package struct RunScan {
     }
     private State[] states;
     private Sort counterSort;
+    // A consuming scan carries the unread suffix as a third register.
+    // The two payload registers can occur in either order.
+    private bool split, suffixLast;
 
     private bool path, flipped, survive, unreachable;
     private long barrier;
@@ -44,8 +47,16 @@ package struct RunScan {
             b.literalNumber(t,y) && x == y;
     }
 
+    private bool field(uint id, uint slot, bool last) {
+        if (!last) return variable(inside(inside(id,BoundOp.first),BoundOp.rest),slot);
+        auto n = node(id);
+        return n.op == BoundOp.get && literal(n.b,a.natural_(0)) &&
+            variable(inside(inside(n.a,BoundOp.rest),BoundOp.rest),slot);
+    }
+
     // A homogeneous (ℤ × ℤ) tuple is represented as a vector.
     private bool register(uint id, uint slot, uint position) {
+        if (split) return position ? field(id,slot,!suffixLast) : variable(inside(id,BoundOp.first),slot);
         if (counterSort != Sort.integer)
             return position ? parameter(id,slot) : variable(inside(id,BoundOp.first),slot);
         auto n = node(id);
@@ -60,6 +71,64 @@ package struct RunScan {
         index = n.a;
         value = tail.a;
         return true;
+    }
+
+    private bool length(uint id, uint slot) {
+        return field(inside(id,BoundOp.first),slot,suffixLast);
+    }
+
+    private bool lookup(uint id, uint slot) {
+        auto get = node(id);
+        return get.op == BoundOp.get && literal(get.b,a.natural_(0)) &&
+            field(inside(get.a,BoundOp.rest),slot,suffixLast);
+    }
+
+    private bool shorter(uint n, uint depth) {
+        return builtin(n,Builtin.subN) && length(node(n).a,depth) && literal(node(n).b,a.natural_(1));
+    }
+
+    // The nonempty suffix is a product row. Its head is in the domain
+    // and its length has a predecessor, even for a partial lookup.
+    private bool hasHead(uint id, uint slot) {
+        auto check = node(id);
+        return check.op == BoundOp.member && lookup(inside(check.a,BoundOp.domain),slot) &&
+            literal(check.b,a.natural_(0));
+    }
+
+    // If the register is drop(i,xs), this update is drop(i+1,xs).
+    // Check both the new length and the partial function, including its
+    // out-of-bounds behaviour. A rotation or a stale head is not a scan.
+    private bool tail(uint id, uint slot) {
+        auto checked = node(id);
+        if (checked.op == BoundOp.guard && hasHead(checked.a,slot)) id = checked.b;
+        uint len, fn;
+        if (!pair(id,len,fn) || !shorter(len,slot)) return false;
+        auto body = node(inside(fn,BoundOp.lambda)), range = node(body.a), read = node(body.b);
+        bool guarded = body.op == BoundOp.guard || body.op == BoundOp.conditional && node(body.c).op == BoundOp.bottom;
+        if (!guarded || !builtin(body.a,Builtin.ltN) ||
+            !variable(range.a,0) || !shorter(range.b,slot+1) ||
+            read.op != BoundOp.apply || !lookup(read.a,slot+1) || !builtin(read.b,Builtin.addN))
+            return false;
+        auto j = node(read.b);
+        return j.a == range.a && literal(j.b,a.natural_(1)) ||
+            j.b == range.a && literal(j.a,a.natural_(1));
+    }
+
+    private uint onState(uint id) {
+        auto n = node(id);
+        return n.op == BoundOp.guard && variable(inside(n.a,BoundOp.defined),0) ? n.b : id;
+    }
+
+    // At exit the entire row was consumed. An explicit empty check is
+    // optional. No other suffix-dependent postcondition may be erased.
+    private uint finish(uint id) {
+        id = onState(id);
+        auto n = node(id);
+        if (n.op != BoundOp.conditional) return success(id);
+        auto nz = node(n.a).a, arg = node(nz).a;
+        if (!failure(n.c) || !primitive(n.a,Op.not_) || !builtin(nz,Builtin.nonzeroZ) ||
+            !builtin(arg,Builtin.castNZ) || !length(node(arg).a,0)) return absent;
+        return success(n.b);
     }
 
     /// Require the same in-bounds read in the comparison, domain
@@ -92,23 +161,33 @@ package struct RunScan {
         return true;
     }
 
-    // Specialize only the current checked cell. The established range
-    // and product domain justify removing both checks, even if the lookup
-    // sits inside a pure arithmetic expression. Leave all other reads alone.
+    // Specialize only the current cell, indexed directly or through the
+    // suffix. Other reads survive specialization and fail the locality check.
     private uint update(uint step, bool bit) {
-        uint bounds = step, source, continuation;
-        while (checkedBind(bounds,source,continuation)) bounds = source;
-        uint read, result, lookup, index;
-        if (!cell(bounds,read,result,lookup,index)) return absent;
+        uint bounds = absent, read = absent, result, access, index;
+        if (!split) {
+            bounds = step;
+            uint source, continuation;
+            while (checkedBind(bounds,source,continuation)) bounds = source;
+            if (!cell(bounds,read,result,access,index)) return absent;
+        }
         uint fuel = 512;
         uint visit(uint i) {
-            if (!fuel) return absent;
+            if (!fuel || i == absent) return absent;
             --fuel;
+            if (split) {
+                auto arg = inside(i,BoundOp.defined);
+                // Before the next step i < count, so drop(i,xs) is nonempty.
+                if (variable(arg,0) || shorter(arg,0) || hasHead(i,0) || hasHead(inside(i,BoundOp.holds),0) ||
+                    builtin(i,Builtin.leN) && literal(node(i).a,a.natural_(1)) && length(node(i).b,0))
+                    return b.scalar(b.context(b.at(i)),a.boolean(true)).id;
+            }
             if (i == bounds) i = node(bounds).b;
             if (i == read) i = result;
             auto n = node(i);
             auto t = b.at(i);
-            if (n.op == BoundOp.apply && n.a == lookup && n.b == index)
+            if (n.op == BoundOp.apply && (split ? lookup(n.a,0) && literal(n.b,a.natural_(0)) :
+                n.a == access && n.b == index))
                 return b.scalar(b.context(t),a.boolean(bit)).id;
             if (n.op == BoundOp.distributionBind) {
                 uint lhsId, rhsId;
@@ -118,7 +197,7 @@ package struct RunScan {
                 return resume(rhsId,lhs);
             }
             if (n.op != BoundOp.conditional && n.op != BoundOp.primitive &&
-                n.op != BoundOp.distributionDirac) return i;
+                n.op != BoundOp.distributionDirac && n.op != BoundOp.guard && n.op != BoundOp.defined) return i;
             BoundTerm[] args;
             foreach (id; [n.a,n.b,n.c]) if (id != absent) {
                 auto child = visit(id);
@@ -157,37 +236,6 @@ package struct RunScan {
         BoundTerm[] env = [b.at(value),b.at(node(draw).a)];
         foreach (j; 0..b.depth(ctx)) env ~= b.variable(ctx,j);
         return reduced(b.substitute(b.at(body),ctx,env).id);
-    }
-
-    // Interpret the two updates in the affine semiring. No other read,
-    // index or free variable is admitted. Both slopes must coincide.
-    private bool affine(Scan row) {
-        struct Form { uint m, c; }
-        uint fuel = 256;
-        bool readForm(uint i, out Form result) {
-            if (!fuel || i == absent) return false;
-            --fuel;
-            if (register(i,0,1)) { result.m = 1; return true; }
-            if (natural(i,result.c)) return true;
-            auto n = node(i);
-            bool add = builtin(i,Builtin.addN);
-            if (!add && !builtin(i,Builtin.mulN)) return false;
-            Form x,y;
-            if (!readForm(n.a,x) || !readForm(n.b,y) || (!add && x.m && y.m)) return false;
-            auto m = add ? cast(ulong)x.m+y.m : cast(ulong)x.m*y.c+cast(ulong)y.m*x.c;
-            auto c = add ? cast(ulong)x.c+y.c : cast(ulong)x.c*y.c;
-            if (m > uint.max || c > uint.max) return false;
-            result = Form(cast(uint)m,cast(uint)c);
-            return true;
-        }
-        Form[2] step;
-        foreach (bit, term; row.branches) if (!readForm(term,step[bit])) return false;
-        if (!step[0].m || step[0].m != step[1].m || step[0].c == step[1].c) return false;
-        multiplier = step[0].m;
-        flipped = step[0].c > step[1].c;
-        offset = step[flipped].c;
-        jump = step[!flipped].c - offset;
-        return true;
     }
 
     /// The update may inspect the counter but never the index, other row
@@ -275,7 +323,14 @@ package struct RunScan {
                 continue;
             }
             // The first field cannot be inspected by a local update or exit.
-            auto pair = b.tuple(ctx,[b.scalar(ctx,a.integer(0)),b.scalar(ctx,state.value)]);
+            auto index = b.scalar(ctx,a.integer(0)), value = b.scalar(ctx,state.value);
+            auto pair = b.tuple(ctx,[index,value]);
+            if (split) {
+                auto nat = b.scalarType(Sort.natural);
+                auto empty = b.tuple(ctx,[b.scalar(ctx,a.natural_(0)),
+                    b.lambda(b.bottom(b.push(ctx,nat),b.scalarType(Sort.boolean)))]);
+                pair = b.tuple(ctx,suffixLast ? [index,value,empty] : [index,empty,value]);
+            }
             bool accept;
             if (!evaluate(row.finish,pair,accept)) return false;
             accepting ~= accept;
@@ -311,16 +366,29 @@ package struct RunScan {
     private uint payload(uint i, uint depth) {
         auto call = node(i);
         uint index, value;
-        if (call.op != BoundOp.apply || !variable(call.a,depth+1) || !fields(call.b,index,value) ||
-            !builtin(index,Builtin.addZ) || !register(node(index).a,depth,0) ||
+        if (call.op != BoundOp.apply || !variable(call.a,depth+1)) return absent;
+        if (split) {
+            auto state = node(call.b);
+            uint x, y;
+            if (state.op != BoundOp.pair || !pair(state.b,x,y) || !tail(suffixLast ? y : x,depth)) return absent;
+            index = state.a;
+            value = suffixLast ? x : y;
+        } else if (!fields(call.b,index,value)) return absent;
+        if (!builtin(index,Builtin.addZ) || !register(node(index).a,depth,0) ||
             !literal(node(index).b,a.integer(1))) return absent;
         return value;
     }
 
-    private bool bounds(uint i, Term count) {
+    private bool bounds(uint i, Term count, bool staged) {
         auto test = node(i);
         if (!register(test.a,0,0)) return false;
-        if (builtin(i,Builtin.ltZ)) return literal(test.b,a.call(Builtin.castNZ,[count]));
+        if (builtin(i,Builtin.ltZ)) {
+            if (literal(test.b,a.call(Builtin.castNZ,[count]))) return true;
+            // Projection of the length from (n,xs) retains defined(xs).
+            auto n = node(node(test.b).a);
+            return staged && builtin(test.b,Builtin.castNZ) && n.op == BoundOp.guard &&
+                variable(inside(n.a,BoundOp.defined),4) && literal(n.b,count);
+        }
         if (!builtin(i,Builtin.leZ) || !a.isNumber(count)) return false;
         auto n = a.number(count).re;
         return n.small && literal(test.b,a.integer(n.integer - 1));
@@ -343,11 +411,13 @@ package struct RunScan {
             return true;
         }
         if (!height(h.integer,initialHeight)) return false;
+        bool state(uint id) { return register(id,0,1); }
+        uint fuel = 256;
         foreach (bit, branch; row.branches) {
-            if (!builtin(branch,Builtin.addZ) || !register(node(branch).a,0,1)) return false;
-            auto value = node(branch).b;
-            if (!bit) flipped = literal(value,a.integer(1));
-            if (!literal(value,a.integer((bit != 0) != flipped ? 1 : -1))) return false;
+            Walk.Form step;
+            if (!readForm(branch,Sort.integer,&state,fuel,step) || !step.m.one) return false;
+            if (!bit) flipped = step.c.one;
+            if (step.c.integer != ((bit != 0) != flipped ? 1 : -1)) return false;
         }
         if (boolean(row.finish,true)) {
             survive = true;
@@ -355,13 +425,14 @@ package struct RunScan {
         }
         if (!primitive(row.finish,Op.not_) || !builtin(node(row.finish).a,Builtin.nonzeroZ))
             return false;
-        auto value = node(node(row.finish).a).a;
-        if (register(value,0,1)) return height(0,finalHeight);
-        if (!builtin(value,Builtin.addZ) || !register(node(value).a,0,1)) return false;
-        Term offset;
-        if (!decode(node(value).b,offset)) return false;
-        auto delta = a.number(offset).re;
-        return delta.small && delta.integer != long.min && height(-delta.integer,finalHeight);
+        // Equality is represented as a zero test of the difference.
+        // Either operand may contain the register. Only exact integer
+        // roots within the allowed interval are terminal states.
+        Walk.Form finish;
+        if (!readForm(node(node(row.finish).a).a,Sort.integer,&state,fuel,finish) || finish.m.zero)
+            return false;
+        auto level = -finish.c / finish.m;
+        return level.small && height(level.integer,finalHeight);
     }
 
     bool read(uint i, Term count) {
@@ -369,50 +440,100 @@ package struct RunScan {
         path = flipped = survive = unreachable = false;
         initialHeight = finalHeight = jump = 0;
         barrier = 0;
+        if (count == Term.init || a.sort(count) != Sort.natural) return false;
         auto app = node(i);
-        uint index, initial;
+        uint index, initial, state, body;
+        bool staged = app.op == BoundOp.distributionBind;
+        if (staged) {
+            import qsym.simplify : simplify;
+            Term stages;
+            if (!iterator(i,state,body,stages)) return false;
+            auto fuel = simplify(a,a.call(Builtin.addN,[count,a.natural_(1)]));
+            if (fuel.exhausted || fuel.output != stages) return false;
+            // The outer fixed point keeps the callback suspended. Reduce
+            // just one open step, with the recursive continuation abstract.
+            body = reduced(body);
+        } else {
+            if (app.op != BoundOp.apply) return false;
+            state = app.b;
+            body = inside(inside(inside(app.a,BoundOp.distributionKernel),BoundOp.lambda),BoundOp.lambda);
+        }
+        auto init = node(state);
+        split = init.op == BoundOp.pair && node(init.b).op == BoundOp.pair;
+        if (split) {
+            uint x, y;
+            if (!pair(init.b,x,y)) return false;
+            suffixLast = variable(y,staged ? 1 : 0);
+            if (!suffixLast && !variable(x,staged ? 1 : 0)) return false;
+            index = init.a;
+            initial = suffixLast ? x : y;
+        } else if (staged || !fields(state,index,initial)) return false;
         Term start;
-        if (count == Term.init || a.sort(count) != Sort.natural ||
-            app.op != BoundOp.apply || !fields(app.b,index,initial) || node(initial).op != BoundOp.scalar ||
-            !literal(index,a.call(Builtin.castNZ,[a.natural_(0)]))) return false;
+        if (node(initial).op != BoundOp.scalar || !literal(index,a.call(Builtin.castNZ,[a.natural_(0)]))) return false;
         counterSort = a.sort(a.at(node(initial).data));
         if (counterSort != Sort.natural && counterSort != Sort.boolean && counterSort != Sort.integer) return false;
         if (!decode(initial,start)) return false;
-        auto loop = node(inside(inside(inside(app.a,BoundOp.distributionKernel),BoundOp.lambda),BoundOp.lambda));
-        uint step, after;
-        if (loop.op != BoundOp.conditional || !bounds(loop.a,count) ||
-            !checkedBind(loop.b,step,after)) return false;
+        auto loop = node(body);
+        if (loop.op != BoundOp.conditional || !bounds(loop.a,count,staged)) return false;
         Scan row;
-        row.finish = success(loop.c);
-        // A let-bound element and an inline subscript differ in where
-        // the bind occurs. Evaluate the same transition once per bit.
-        uint nested, rest;
-        bool bound = checkedBind(after,nested,rest);
-        uint depth = bound ? 4 : 2;
-        auto tail = bound ? rest : after;
-        auto value = payload(tail,depth);
-        if (value == absent) {
-            auto exit = node(tail);
-            if (exit.op != BoundOp.conditional) return false;
-            row.invert = variable(payload(exit.b,depth),0);
-            if (!row.invert && !variable(payload(exit.c,depth),0)) return false;
-            row.early = success(row.invert ? exit.c : exit.b);
-            row.test = exit.a;
-        }
-        foreach (bit, ref branch; row.branches) {
-            auto draw = update(step,bit != 0);
-            if (draw == absent) return false;
-            if (bound) {
-                if (value != absent && !variable(value,0)) return false;
-                draw = resume(nested,draw);
-                if (draw == absent) return false;
+        row.finish = split ? finish(loop.c) : success(loop.c);
+        if (row.finish == absent) return false;
+        uint active = loop.b;
+        if (split) {
+            // Reassignment can keep the domain checks around the whole
+            // continuation. Follow only a branch forced for both heads.
+            while (true) {
+                auto n = node(active);
+                if (n.op != BoundOp.guard && n.op != BoundOp.conditional) break;
+                auto test = update(n.a,false);
+                if (test == absent || test != update(n.a,true)) break;
+                if (boolean(test,true)) active = n.b;
+                else if (n.op == BoundOp.conditional && boolean(test,false)) active = n.c;
+                else break;
             }
-            uint fuel = 512;
-            branch = value == absent || variable(value,0) ? outcome(draw,fuel) : resume(value,draw);
-            if (branch == absent) return false;
         }
+        uint step, after;
+        if (checkedBind(active,step,after)) {
+            // A let-bound element and an inline subscript differ in where
+            // the bind occurs. Evaluate the same transition once per bit.
+            uint nested, rest;
+            bool bound = checkedBind(after,nested,rest);
+            uint depth = bound ? 4 : 2;
+            auto tail = bound ? rest : after;
+            auto value = payload(tail,depth);
+            if (value == absent) {
+                auto exit = node(tail);
+                if (exit.op != BoundOp.conditional) return false;
+                row.invert = variable(payload(exit.b,depth),0);
+                if (!row.invert && !variable(payload(exit.c,depth),0)) return false;
+                row.early = success(row.invert ? exit.c : exit.b);
+                row.test = exit.a;
+            }
+            foreach (bit, ref branch; row.branches) {
+                auto draw = update(step,bit != 0);
+                if (draw == absent) return false;
+                if (bound) {
+                    if (value != absent && !variable(value,0)) return false;
+                    draw = resume(nested,draw);
+                    if (draw == absent) return false;
+                }
+                uint fuel = 512;
+                branch = value == absent || variable(value,0) ? outcome(draw,fuel) : resume(value,draw);
+                if (branch == absent) return false;
+            }
+        } else {
+            // A pure head update may have no bind left.
+            if (!split) return false;
+            auto value = payload(active,0);
+            if (value == absent) return false;
+            foreach (bit, ref branch; row.branches) {
+                branch = update(value,bit != 0);
+                if (branch == absent) return false;
+            }
+        }
+        bool counter(uint id) { return register(id,0,1); }
         if (row.test == absent && counterSort == Sort.natural && register(row.finish,0,1))
-            return natural(initial,seed) && affine(row);
+            return natural(initial,seed) && w.affine(row.branches,false,multiplier,offset,jump,flipped,&counter);
         if (row.test != absent && walk(start,row)) {
             if (!survive && a.isNumber(count)) {
                 // A skip-free walk reaches the endpoint only after the
@@ -565,6 +686,12 @@ package struct RunScan {
     enum kill = "if v<(0:ℤ) then δ(δ(false)) else " ~ advance;
     auto bridge = loop("ℤ","get(s,1)+(1:ℤ)","get(s,1)-(1:ℤ)",kill,"get(s,1)=(0:ℤ)");
     assert(matches(bridge) && scan.path && !scan.flipped);
+    auto reversed = loop("ℤ","(1:ℤ)+get(s,1)","(-1:ℤ)+get(s,1)",kill,"(0:ℤ)=get(s,1)");
+    assert(matches(reversed) && scan.path && !scan.flipped && !scan.finalHeight);
+    assert(matches(reversed.replace("(0:ℤ)=get(s,1)","(6:ℤ)=(2:ℤ)*get(s,1)")) &&
+        scan.path && scan.finalHeight == 3);
+    assert(!matches(reversed.replace("(0:ℤ)=get(s,1)","(5:ℤ)=(2:ℤ)*get(s,1)")));
+    assert(!matches(reversed.replace("(1:ℤ)+get(s,1)","(1:ℤ)+get(s,1)*get(s,1)")));
     assert(matches(bridge.replace("v<(0:ℤ)","v<(-2:ℤ)")) && scan.path &&
         scan.initialHeight == 2 && scan.finalHeight == 2);
     auto fixedBridge = bridge.replace("get(s,0)<n","get(s,0)<(3:ℤ)");
@@ -583,4 +710,28 @@ package struct RunScan {
     assert(!matches(tally.replace(access,"(get(xs,1))((1:ℕ))")));
     assert(!matches(tally.replace("get(s,0)+1","get(s,0)+2")));
 
+    // A row-consuming state carries the unread suffix. The successor
+    // must advance both the traversal index and the partial lookup.
+    enum rowType = "(ℕ×(ℕ→𝔹))";
+    enum triple = "(ℤ×" ~ rowType ~ "×ℕ)";
+    enum length = "get(get(s,1),0)";
+    enum at = "(get(get(s,1),1))";
+    enum remaining = "(" ~ length ~ " sub 1)";
+    enum suffix = "(" ~ remaining ~ ",λ(j:ℕ).if j<" ~ remaining ~ " then " ~ at ~ "(1+j) else undefined(𝔹))";
+    enum count = "get(s,2)+([" ~ at ~ "(0)]:ℕ)";
+    enum consume = "λ(xs:" ~ rowType ~ ").(μ₀(k:(" ~ triple ~ "→Distribution(Distribution(ℕ)))).λ(s:" ~ triple ~ ")." ~
+        "if get(s,0)<n then (if 1≤" ~ length ~ " then k((get(s,0)+1," ~ suffix ~ "," ~ count ~
+        ")) else δ(zeroD(ℕ))) else (if " ~ length ~ "=0 then δ(δ(get(s,2))) else δ(zeroD(ℕ))))" ~
+        "(((0:ℤ),xs,(0:ℕ)))";
+    assert(matches(consume) && scan.numeric && scan.jump == 1);
+    assert(matches(consume.replace("1+j","j+1")));
+    assert(!matches(consume.replace("1+j","j")));
+    assert(!matches(consume.replace("1+j","2+j")));
+    assert(!matches(consume.replace("j<","j≤")));
+    assert(!matches(consume.replace("sub 1","sub 2")));
+    assert(!matches(consume.replace(suffix,"get(s,1)")));
+    assert(!matches(consume.replace(at ~ "(0)",at ~ "(1)")));
+    assert(!matches(consume.replace("get(s,0)+1","get(s,0)+2")));
+    assert(!matches(consume.replace(length ~ "=0",length ~ "=1")));
+    assert(!matches(consume.replace("<n","<n+1")));
 }

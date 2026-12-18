@@ -234,11 +234,113 @@ theorem factorial_nat_mul {Γ} (ξ : Env) (ρ : Binding.Env Γ)
     (x y : Binding.Expr Γ (.scalar .natural)) :
     (x * y).eval ξ ρ = Functions.mulN.apply (x.eval ξ ρ) (y.eval ξ ρ) := rfl
 
+/-- A strict product on [0,n), including the empty case. The step uses
+    precisely the partial operations in the elaboration of prodN. -/
+def strictProduct {α : Type} [CommMonoid α] (mul : Option α → Option α → Option α)
+    (g : ℕ → Option α) : Option (ℕ → Option α) :=
+  Recursion.fixedValue (some fun (f : ℕ → Option α) => some fun k =>
+    let pred := Functions.subN.apply (some k) (some 1)
+    Binding.conditionalValue (Functions.nonzeroN.apply (some k))
+      (mul (pred.bind f) (pred.bind g)) (some 1))
+
+theorem strictProduct_eq {α : Type} [CommMonoid α]
+    {mul : Option α → Option α → Option α} {g : ℕ → Option α} {h : ℕ → α}
+    (hmul : ∀ a b, mul (some a) (some b) = some (a*b))
+    (hg : ∀ k, g k = some (h k)) :
+    strictProduct mul g = some (fun n => some (∏ k ∈ Finset.range n, h k)) := by
+  unfold strictProduct Recursion.fixedValue
+  simp only [Option.map]
+  apply congrArg some
+  funext n
+  apply Recursion.settle_eq_some (n+1)
+  induction n with
+  | zero =>
+    rintro (_ | fuel) hf
+    · omega
+    · simp [Recursion.iterate, Binding.conditionalValue, Functions.nonzeroN, Function1.apply]
+  | succ n ih =>
+    rintro (_ | fuel) hf
+    · omega
+    · have he := ih fuel (by omega)
+      simp only [Recursion.iterate, Option.some_bind]
+      simp [Binding.conditionalValue, Functions.nonzeroN, Functions.subN,
+        Function1.apply, Function2.apply, hg] at he
+      simp [Binding.conditionalValue, Functions.nonzeroN, Functions.subN, Function1.apply,
+        Function2.apply, he, hg, hmul, Finset.prod_range_succ]
+
+def naturalProduct := strictProduct Functions.mulN.apply
+
+theorem factorial_product :
+    naturalProduct (fun j => Functions.addN.apply (some 1) (some j)) =
+      some (fun n => some n.factorial) := by
+  unfold naturalProduct
+  rw [strictProduct_eq (h := Nat.succ) (by intros; simp [Functions.mulN, Function2.apply])
+    (by intro k; simp [Functions.addN, Function2.apply, Nat.add_comm])]
+  apply congrArg some
+  funext n
+  apply congrArg some
+  induction n with
+  | zero => simp
+  | succ n ih => rw [Finset.prod_range_succ, Nat.factorial_succ, ih, Nat.mul_comm]
+
+theorem naturalProduct_fold (g : ℕ → Option ℕ) :
+    Recursion.fixedValue (some fun (f : ℕ → Option ℕ) => some fun k =>
+      let pred := Functions.subN.apply (some k) (some 1)
+      Binding.conditionalValue (Functions.nonzeroN.apply (some k))
+        (Functions.mulN.apply (pred.bind f) (pred.bind g)) (some 1)) =
+    naturalProduct g := rfl
+
+theorem factorial_product_rev :
+    naturalProduct (fun j => Functions.addN.apply (some j) (some 1)) =
+      some (fun n => some n.factorial) := by
+  rw [← factorial_product]
+  congr 1
+  funext j
+  simp [Functions.addN, Function2.apply, Nat.add_comm]
+
+/-- The real-valued product expansion shares the strict recursion of
+    natural products. Its coefficient is the usual binomial for integral
+    shapes, including the empty product. -/
+def realProduct := strictProduct (Value.mul (α := ℝ))
+
+theorem realProduct_fold (g : ℕ → Option ℝ) :
+    Recursion.fixedValue (some fun (f : ℕ → Option ℝ) => some fun k =>
+      let pred := Functions.subN.apply (some k) (some 1)
+      Binding.conditionalValue (Functions.nonzeroN.apply (some k))
+        (Value.mul (pred.bind f) (pred.bind g)) (some 1)) =
+    realProduct g := rfl
+
+theorem rising_choose (k n : ℕ) :
+    (∏ j ∈ Finset.range n, (((k+1 : ℕ) : ℝ) + j) / (j+1 : ℝ)) =
+      ((n+k).choose k : ℝ) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.prod_range_succ, ih, ← mul_div_assoc, div_eq_iff (by positivity)]
+    have h := Nat.choose_mul_succ_eq (n+k) k
+    rw [show n+k+1-k = n+1 by omega, show n+k+1 = n+1+k by omega] at h
+    rw [show ((k+1 : ℕ) : ℝ) + n = ((n+1+k : ℕ) : ℝ) by push_cast; ring]
+    exact_mod_cast h
+
+theorem pascal_product (k : ℕ) {g : ℕ → Option ℝ}
+    (hg : ∀ j, g j = some ((((k+1 : ℕ) : ℝ) + j) / (j+1 : ℝ))) :
+    realProduct g = some (fun n => some ((n+k).choose k : ℝ)) := by
+  unfold realProduct
+  rw [strictProduct_eq (fun _ _ => rfl) hg]
+  simp only [rising_choose]
+
+#qsym_check_axioms pascal_product
+
+macro "qsym_eval_products" : tactic => `(tactic| (
+  try simp only [Option.some_bind, Rat.cast_one, Nat.cast_one, Int.cast_one,
+    realProduct_fold, naturalProduct_fold, factorial_product, factorial_product_rev]
+))
+
 -- Compare the supplied expression at an arbitrary index. In particular,
 -- Γ is used only after proving that its argument is in the positive domain.
 macro "qsym_begin_series " i:ident : tactic => `(tactic| (
   simp only [factorialSeries, pascalSeries, seriesD, Binding.Expr.evalDirect_eq, Readable.sumNatD,
-    Readable.lam, Readable.useVar, Readable.δ, Readable.scaleD, Readable.scaleRatD,
+    Readable.vector, Readable.lam, Readable.app, Readable.chooseN, Readable.choose, Readable.useVar, Readable.δ, Readable.scaleD, Readable.scaleRatD,
     Readable.unary, Readable.binary, Readable.scalar, Readable.natR, Readable.intR,
     Readable.fracR, Readable.ratR, Readable.real, Readable.nat, Readable.invR,
     Readable.castNR, Readable.castQR, Readable.castZQ, Readable.castNZ,
@@ -246,6 +348,7 @@ macro "qsym_begin_series " i:ident : tactic => `(tactic| (
   apply congrArg sumNatValue
   apply congrArg Option.some
   funext $i
+  qsym_eval_products
   simp only [Functions.castQR, Functions.castZQ, Functions.castNZ,
     Functions.addN, Functions.mulN, Functions.powRN, Functions.expR, Function2.apply, if_true,
     Option.some_bind, Option.bind_some, Value.mul, diracValue, scaleValue,
@@ -311,24 +414,42 @@ private theorem pascal_domain (i k : ℕ) : ∀ n : ℕ, (i : ℝ) + (k+1 : ℕ)
 
 macro "qsym_pascal_rows " k:term:arg : tactic => `(tactic| (
   qsym_begin_series i
-  have dom := pascal_domain i $k
-  have factor := pascal_gamma i $k
-  have nz := Nat.factorial_ne_zero i
-  norm_num [Nat.factorial] at dom factor
-  norm_num [Function1.apply, Functions.gammaR, Value.add, Value.inv, Nat.cast_add,
-    factorial_domain i, Real.Gamma_nat_eq_factorial, Nat.factorial_ne_zero,
-    add_comm _ (i : ℝ), dom, factor, Value.mul, div_eq_mul_inv]
-  all_goals try apply And.intro
-  all_goals first | ring1 | field_simp <;> ring1
+  first
+  | norm_num [Function1.apply, Binding.chooseValue, Value.add, Value.mul, Presentation.dirac,
+      Nat.choose_symm_add (b := $k), Nat.choose_one_right]
+    all_goals try apply And.intro
+    all_goals ring1
+  | rw [pascal_product $k]
+    · norm_num [Function1.apply, Presentation.dirac] <;> ring
+    · intro j
+      have hj : (1 : ℝ) + j ≠ 0 := by positivity
+      have hj' : (j : ℝ) + 1 ≠ 0 := by positivity
+      norm_num [Tensor.getValue, Tensor.consValue, Tensor.nilValue, Function1.apply, Value.add,
+        Value.inv, hj, hj', div_eq_mul_inv] <;> ring_nf <;> simp
+  | have dom := pascal_domain i $k
+    have factor := pascal_gamma i $k
+    have nz := Nat.factorial_ne_zero i
+    norm_num [Nat.factorial] at dom factor
+    norm_num [Function1.apply, Functions.gammaR, Value.add, Value.inv, Nat.cast_add,
+      factorial_domain i, Real.Gamma_nat_eq_factorial, Nat.factorial_ne_zero,
+      add_comm _ (i : ℝ), dom, factor, Value.mul, div_eq_mul_inv]
+    all_goals try apply And.intro
+    all_goals first | ring1 | field_simp <;> ring1
 ))
 
 macro "qsym_pascal " k:term:arg p:term:arg q:term:arg x:term:arg : tactic => `(tactic| (
   first
   | refine pascal_normalize $k $p $q $x (by positivity) (by norm_num) (by norm_num)
-      (by qsym_pascal_rows $k) (by unfold pascalSeries; qsym_series_result $x)
+      (by qsym_pascal_rows $k) (by
+        unfold pascalSeries
+        try simp only [Nat.choose_symm_add (b := $k)]
+        qsym_series_result $x)
   | refine pascal_normalize $k $p $q (fun i => Presentation.dirac ($x i)) (by positivity)
       (by norm_num) (by norm_num)
-      (by qsym_pascal_rows $k) (by unfold pascalSeries; qsym_series_result $x)
+      (by qsym_pascal_rows $k) (by
+        unfold pascalSeries
+        try simp only [Nat.choose_symm_add (b := $k)]
+        qsym_series_result $x)
 ))
 
 macro "qsym_pascal_mean " k:term:arg p:term:arg q:term:arg x:term:arg a:term:arg s:term:arg : tactic => `(tactic| (

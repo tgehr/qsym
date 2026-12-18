@@ -16,34 +16,34 @@ def pathState (barrier : ℤ) (i : ℕ) (s : Option ℕ) : Fin 2 → ℤ := ![i,
 macro "qsym_verify_path " start:term:max step:term:max accept:term:max barrier:term:max : tactic =>
   `(tactic| (
     intro xs h
-    simp [row, castInt, Tensor.getValue, consSome, Tensor.pairValue, Tensor.nilValue, massValue,
-      integrate, Binding.conditionalValue, Value.nonzero, Value.not, BinaryWalk.point_bind]
-    refine scan_eq xs $step $accept Option.isNone (some $start)
-      (pathState $barrier) rfl (by intro s b hs; cases s <;> first | rfl | contradiction) ?_ ?_
+    qsym_loop_open
+    qsym_verify_loop xs $step $accept Option.isNone (some $start)
+      (pathState $barrier) (fun i s => pathState $barrier i s 1)
+      rfl (by intro s b hs; cases s <;> first | rfl | contradiction)
     · intro g s hs
       rcases s with _|j
       · contradiction
-      dsimp only [Option.some_bind, pathState, Matrix.cons_val_zero, Matrix.cons_val_one]
-      conv_lhs =>
-        arg 1
-        simp (disch := omega) only [mulLength, castInt, addLength, false_ltZ, false_leZ]
-      norm_num [Functions.leN, Functions.ltN, Functions.castNZ, Functions.addZ,
+      dsimp only [pathState]
+      qsym_loop_exit xs
+      norm_num [Value.mask_false, Value.mask_true, Functions.leN, Functions.ltN, Functions.castNZ, Functions.addZ,
         Functions.nonzeroN, Functions.nonzeroZ, Functions.eqB, Functions.mulZ,
         Function1.apply, Function2.apply, Ballot.accept] <;> omega
     · intro g i b s hs hi hb
       rcases s with _|j
       · contradiction
-      dsimp only [Option.some_bind, pathState, Matrix.cons_val_zero, Matrix.cons_val_one]
-      simp (disch := omega) only [true_ltZ, true_leZ, castInt, addLength, mulLength, ltNatScan,
-        indexNumber, indexDomain xs i hi, addInt, consSome, hb, if_true, Option.some_bind]
+      dsimp only [pathState]
+      qsym_loop_advance xs i b hi hb
       cases b <;> cases j <;>
-        norm_num [Option.map, integrate, BinaryWalk.point_bind, Functions.addN,
+        norm_num [Option.map, integrate, BinaryWalk.point_bind, Value.mask_false, Value.mask_true, Functions.addN,
           Functions.leN, Functions.ltN, Functions.mulN, Functions.castNZ, Functions.addZ,
           Functions.leZ, Functions.ltZ, Functions.nonzeroN, Functions.nonzeroZ,
           Functions.mulZ, Functions.subN, Functions.eqB, Function1.apply, Function2.apply,
           Ballot.step, Ballot.accept, Binding.guardValue, Option.getD]
       all_goals first | rfl | (split <;> first | rfl | omega | simp [add_assoc]) | simp [add_assoc]
-      all_goals rfl
+      -- The same register translation may place constants on either
+      -- side of the current state. Normalize its arithmetic before
+      -- comparing the packed recursive arguments.
+      all_goals first | rfl | omega | (ring_nf <;> rfl)
   ))
 
 macro "qsym_path_steps " n:term:max q:term:max p:term:max start:term:max step:term:max accept:term:max barrier:term:max : tactic =>

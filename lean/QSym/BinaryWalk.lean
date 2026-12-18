@@ -11,8 +11,61 @@ We prove stabilization of the actual operational presentation before using
 a finite sum as a terminal observation. In particular, a failed flip cannot
 erase an earlier failure or affect the zero-step program. -/
 noncomputable section
+namespace QSym.Distribution.IndependentProduct
+
+/-- Expose total arithmetic when both arguments are available. This also
+evaluates lengths in loop bounds and row lookups before checking a scan. -/
+theorem addLength (i j : ℕ) : Functions.addN.apply (some i) (some j) = some (i+j) := by
+  simp [Function2.apply, Functions.addN]
+
+theorem mulLength (i j : ℕ) : Functions.mulN.apply (some i) (some j) = some (i*j) := by
+  simp [Function2.apply, Functions.mulN]
+
+theorem powLength (i j : ℕ) : Functions.powNN.apply (some i) (some j) = some (i^j) := by
+  simp [Function2.apply, Functions.powNN]
+
+theorem divLength (i j : ℕ) (h : j ≠ 0) :
+    Functions.divN.apply (some i) (some j) = some (i / j) := by
+  simp [Function2.apply, Functions.divN, h]
+  rfl
+
+#qsym_check_axioms divLength
+#qsym_check_axioms addLength
+#qsym_check_axioms mulLength
+#qsym_check_axioms powLength
+
+end QSym.Distribution.IndependentProduct
+
 namespace QSym.Distribution.BinaryWalk
+open IndependentProduct
 open Finset
+
+/-- Contribution of a fixed offset in each step x ↦ m*x + a + b*bit. -/
+def shift (m a : ℕ) : ℕ → ℕ
+  | 0 => 0
+  | i+1 => m * shift m a i + a
+
+theorem shift_eq (m a i : ℕ) :
+    shift m a i = a * (∑ j ∈ Finset.range i, m ^ j) := by
+  induction i with
+  | zero => simp [shift]
+  | succ i ih =>
+    rw [shift, ih, Finset.sum_range_succ']
+    simp only [pow_succ', pow_zero, ← Finset.mul_sum]
+    ring
+
+theorem shift_zero (m i : ℕ) : shift m 0 i = 0 := by simp [shift_eq]
+
+#qsym_check_axioms shift_eq
+
+/-- The current register includes the deterministic drift. The abstract
+walk can therefore use the zero-offset recurrence at every prefix. -/
+def walkValue (m a n x : ℕ) : ℕ := if a = 0 then x else shift m a n + x
+
+theorem walkValue_eq (m a n x : ℕ) : walkValue m a n x = shift m a n + x := by
+  by_cases h : a=0 <;> simp [walkValue, h, shift_zero]
+
+def walkState (m a i x : ℕ) : ℤ × (Fin 1 → ℕ) := (i, Fin.cases (walkValue m a i x) Fin.elim0)
 
 def atoms (N : ℕ) (w : ℕ → ℝ) (v : ℕ → ℕ) :=
   rangeRows (fun i => some (.scale (w i) (.dirac (v i)))) N
@@ -94,21 +147,28 @@ theorem normalize {d a : Option (D α)} (h : TotalEq d a)
   rw [integrate_scaleValue, inv_one, h t]
   cases a.bind (fun d => integrate d (fun x => some (t x))) <;> simp [Value.mul]
 
+theorem fixedView (s m b : ℕ) (p : ℝ) (n : ℕ) (view : ℕ → ℕ → ℕ) {F : Body ℕ ℕ}
+    {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
+    (start : ∀ g, (F g).bind (· 0) = some (.dirac (view 0 s)))
+    (step : ∀ i, Step F id view m b p i) :
+    Normalized ((Recursion.fixedValue (some F)).bind (fun f => (some n).bind f)) (atoms N w (fun k => view n (v k))) := by
+  obtain ⟨d, rep, after⟩ := stabilize F id view s m b p n start step
+  change Normalized (Recursion.settle (fun j => Recursion.iterate F j (id n))) _
+  rw [Recursion.settle_eq_some (n+1) after]
+  apply normalize
+  · intro t
+    rw [pair_atoms, rep _ (fun x => t (view n x)) (fun _ => rfl), weights]
+  · unfold massValue
+    rw [rep _ (fun _ => 1) (fun _ => rfl), const_test]
+
 theorem fixed (s m b : ℕ) (p : ℝ) (n : ℕ) {F : Body ℕ ℕ}
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
     (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
     (start : ∀ g, (F g).bind (· 0) = some (.dirac s))
     (step : ∀ i, Step F id (fun _ x => x) m b p i) :
-    Normalized ((Recursion.fixedValue (some F)).bind (fun f => (some n).bind f)) (atoms N w v) := by
-  obtain ⟨d, rep, after⟩ := stabilize F id (fun _ x => x) s m b p n start step
-  change Normalized (Recursion.settle (fun j => Recursion.iterate F j (id n))) _
-  rw [Recursion.settle_eq_some (n+1) after]
-  apply normalize
-  · intro t
-    rw [pair_atoms, ← weights]
-    exact rep _ t (fun _ => rfl)
-  · unfold massValue
-    rw [rep _ (fun _ => 1) (fun _ => rfl), const_test]
+    Normalized ((Recursion.fixedValue (some F)).bind (fun f => (some n).bind f)) (atoms N w v) :=
+  fixedView s m b p n (fun _ x => x) weights start step
 
 def valid (p : ℝ) (n : ℕ) := n = 0 ∨ (0 ≤ p ∧ p ≤ 1)
 instance (p : ℝ) (n : ℕ) : Decidable (valid p n) := by unfold valid; infer_instance
@@ -120,33 +180,35 @@ def Marked {α : Type} (e : ℝ) (a : Option (D (D α))) (success : Option (D α
   Normalized a (withFailure success e) ∧ TotalEq (bindValue a (some some)) success ∧
     FailureShare a (bindValue a (some some)) e
 
-private theorem markResult (s m b : ℕ) (p : ℝ) (n : ℕ) (d : D (D ℕ))
+/-- Mark a normalized binary walk with a single precondition. A walk checking
+each flip uses `valid p n`; a checked kernel may also reject at length zero. -/
+theorem markLawView (ok : Prop) [Decidable ok] (s m b : ℕ) (p : ℝ) (n : ℕ) (d : D (D ℕ)) (view : ℕ → ℕ)
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
     (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
-    (rep : Represents (marker p n) (some d) (moments s m b p n)) :
-    Marked (if valid p n then 0 else 1) (some d)
-      (if valid p n then atoms N w v else zeroValue) := by
+    (rep : Represents (fun x => if ok then .dirac (view x) else .zero) (some d) (moments s m b p n)) :
+    Marked (if ok then 0 else 1) (some d)
+      (if ok then atoms N w (fun k => view (v k)) else zeroValue) := by
   have total : massValue (some d) = some 1 := by
     unfold massValue
     rw [rep _ (fun _ => 1) (fun _ => rfl), const_test]
   have project : TotalEq (bindValue (some d) (some some))
-      (if valid p n then atoms N w v else zeroValue) := by
+      (if ok then atoms N w (fun k => view (v k)) else zeroValue) := by
     intro t
     change (bind d some).bind _ = _
     rw [integrate_bind]
-    by_cases hv : valid p n
-    · rw [if_pos hv, pair_atoms, ← weights]
-      exact rep _ t (by intro x; simp [marker, hv, integrate])
+    by_cases hv : ok
+    · rw [if_pos hv, pair_atoms, ← weights (fun x => t (view x))]
+      exact rep _ (fun x => t (view x)) (by intro x; simp [hv, integrate])
     · rw [if_neg hv]
       have h := rep (fun a => integrate a (fun x => some (t x))) (fun _ => 0)
-        (by intro x; simp [marker, hv, integrate])
+        (by intro x; simp [hv, integrate])
       rw [const_test] at h
       exact h
   refine ⟨normalize ?_ total, project, ?_⟩
   · intro T
-    rw [rep _ (fun x => T (marker p n x)) (fun _ => rfl)]
-    by_cases hv : valid p n
-    · simp only [hv, if_true, marker, withFailure, integrate_addValue, integrate_scaleValue]
+    rw [rep _ (fun x => T (if ok then .dirac (view x) else .zero)) (fun _ => rfl)]
+    by_cases hv : ok
+    · simp only [hv, if_true, withFailure, integrate_addValue, integrate_scaleValue]
       have h (a : Option (D ℕ)) :
           (bindValue a (some fun x => some (.dirac (.dirac x)))).bind
             (fun d => integrate d (fun x => some (T x))) =
@@ -156,7 +218,7 @@ private theorem markResult (s m b : ℕ) (p : ℝ) (n : ℕ) (d : D (D ℕ))
         | some d => exact integrate_bind d _ _
       rw [h, pair_atoms, weights]
       simp [Value.add, Value.mul, integrate]
-    · simp [hv, marker, const_test, withFailure, zeroValue, bindValue, bind, addValue,
+    · simp [hv, const_test, withFailure, zeroValue, bindValue, bind, addValue,
         integrate, Value.add, Value.mul]
   · unfold FailureShare
     rw [project.mass]
@@ -165,6 +227,14 @@ private theorem markResult (s m b : ℕ) (p : ℝ) (n : ℕ) (d : D (D ℕ))
       unfold massValue
       rw [pair_atoms, ← weights (fun _ => 1), const_test]
     · exact ⟨1, 0, total, rfl, by norm_num, by norm_num, by norm_num⟩
+
+theorem markLaw (ok : Prop) [Decidable ok] (s m b : ℕ) (p : ℝ) (n : ℕ) (d : D (D ℕ))
+    {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
+    (rep : Represents (fun x => if ok then .dirac x else .zero) (some d) (moments s m b p n)) :
+    Marked (if ok then 0 else 1) (some d)
+      (if ok then atoms N w v else zeroValue) :=
+  markLawView ok s m b p n d id weights rep
 
 theorem checked (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ι) {F : Body ι (D ℕ)}
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
@@ -180,7 +250,7 @@ theorem checked (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ι) {F : Body ι
     (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ n))) _
   rw [Recursion.settle_eq_some (n+1) after]
   change Marked _ (some d) _
-  exact markResult s m b p n d weights rep
+  exact markLaw (valid p n) s m b p n d weights rep
 
 theorem projectedMean {a : Option (D (D ℕ))} {e : ℝ} {law : Option (D ℕ)} {v : ℝ}
     (h : Marked e a law) (he : e = 0)
@@ -211,6 +281,7 @@ macro "qsym_walk_eval" : tactic => `(tactic| (
   simp only [Readable.vector, eval_addN, eval_mulN, Binding.Expr.evalDirect_eq, Binding.Expr.eval,
     Binding.Env.cons, Expr.eval]
   try qsym_uniform_eval
+  try simp (disch := positivity) only [addLength, mulLength, powLength, divLength]
 ))
 
 macro "qsym_walk_step " i:ident : tactic => `(tactic| (
@@ -223,15 +294,23 @@ macro "qsym_walk_step " i:ident : tactic => `(tactic| (
     all_goals first | rfl | rw [bindValue_assoc], ?_⟩
 ))
 
-macro "qsym_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+macro "qsym_walk_using " s:term:max m:term:max a:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
   `(tactic| (
     qsym_walk_eval
-    refine fixed $s $m $b $p $n $weights (by qsym_walk_start) ?_
+    refine fixedView $s $m $b $p $n (walkValue $m $a) $weights
+      (by qsym_walk_start <;> rfl) ?_
     qsym_walk_step i
     intro x T t h
-    norm_num [bindValue, Distribution.bind, Value.add, Value.mul, integrate, h, addValue,
-      scaleValue, one_div] <;> ring_nf <;> simp
+    have hlo := h ($m*x)
+    have hhi := h ($m*x+$b)
+    norm_num [walkValue_eq, shift] at hlo hhi
+    ring_nf at hlo hhi
+    norm_num [walkValue_eq, shift, bindValue, Distribution.bind, Value.add, Value.mul, integrate, addValue,
+      scaleValue, one_div] <;> ring_nf <;> simp [hlo, hhi, Value.add, Value.mul] <;> ring_nf
   ))
+
+macro "qsym_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+  `(tactic| qsym_walk_using $s $m 0 $b $p $n $weights)
 
 macro "qsym_checked_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
   `(tactic| (
@@ -254,13 +333,18 @@ macro "qsym_checked_walk " s:term:max m:term:max b:term:max p:term:max n:term:ma
           integrate, zeroValue, h 0, show 0 ≤ $p → ¬ $p ≤ 1 from fun a b => hp ⟨a,b⟩]
   ))
 
+/-- The two summands of a presentation cannot be swapped by definitional
+equality. Retain their order until the test has been integrated. -/
+def orderedAdd (flip : Bool) (u v : Option (D α)) :=
+  if flip then addValue v u else addValue u v
+
 /-- A tail call performs the random update *before* passing the new state
 along. The index and payload can be encoded together in any state space.
 Only the rows up to the stop index need to satisfy the transition law. -/
 private theorem forwardRep (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι)
-    (mark : ℕ → α) {F : Body ι α}
+    (mark : ℕ → α) (flip : Bool) {F : Body ι α}
     (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (mark x)))
-    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = addValue
+    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = orderedAdd flip
       (scaleValue (some (1-p)) (g (σ (i+1) (m*x))))
       (scaleValue (some p) (g (σ (i+1) (m*x+b))))) :
     ∃ d, ((Atomic.functionValue (some F)).bind (fun f => (some (σ 0 s)).bind f)) = some d ∧
@@ -279,17 +363,19 @@ private theorem forwardRep (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ �
     | succ r ih =>
       obtain ⟨u, hu, tu⟩ := ih (i+1) (m*x) (by omega)
       obtain ⟨v, hv, tv⟩ := ih (i+1) (m*x+b) (by omega)
-      refine ⟨.add (.scale (1-p) u) (.scale p v), ?_, ?_⟩
+      let a := Presentation.scale (1-p) u
+      let c := Presentation.scale p v
+      refine ⟨if flip then .add c a else .add a c, ?_, ?_⟩
       · rintro (_|j) hj
         · omega
         simp only [Recursion.iterate]
         rw [step _ _ _ (by omega), hu j (by omega), hv j (by omega)]
-        rfl
+        cases flip <;> rfl
       · intro T t ht
         rw [moments_head]
         have hu : integrate u T = _ := tu T t ht
         have hv : integrate v T = _ := tv T t ht
-        simp [integrate, hu, hv, Value.add, Value.mul]
+        cases flip <;> simp [a, c, integrate, hu, hv, Value.add, Value.mul, add_comm]
   obtain ⟨d, after, rep⟩ := stable n 0 s (by simp)
   refine ⟨d, ?_, rep⟩
   change (Recursion.settle (fun j => Recursion.iterate F j (σ 0 s))).orElse
@@ -297,46 +383,47 @@ private theorem forwardRep (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ �
   rw [Recursion.settle_eq_some (n+1) after]
   rfl
 
-theorem forward (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι) {F : Body ι ℕ}
+theorem forward (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι)
+    (view : ℕ → ℕ) (flip : Bool) {F : Body ι ℕ}
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
     (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
-    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac x))
-    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = addValue
+    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (view x)))
+    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = orderedAdd flip
       (scaleValue (some (1-p)) (g (σ (i+1) (m*x))))
       (scaleValue (some p) (g (σ (i+1) (m*x+b))))) :
     Normalized ((Atomic.functionValue (some F)).bind (fun f => (some (σ 0 s)).bind f))
-      (atoms N w v) := by
-  obtain ⟨d, eq, rep⟩ := forwardRep s m b p n σ id finish step
+      (atoms N w (fun k => view (v k))) := by
+  obtain ⟨d, eq, rep⟩ := forwardRep s m b p n σ view flip finish step
   rw [eq]
   apply normalize
   · intro t
-    rw [pair_atoms, ← weights]
-    exact rep _ t (fun _ => rfl)
+    rw [pair_atoms, rep _ (fun x => t (view x)) (fun _ => rfl), weights]
   · unfold massValue
     rw [rep _ (fun _ => 1) (fun _ => rfl), const_test]
 
 /-- If a transition fails its probability check, the nonempty walk fails
 at its first step. With no steps the seed is returned unconditionally. -/
-theorem checkedForward (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι) {F : Body ι (D ℕ)}
+theorem checkedForward (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι)
+    (view : ℕ → ℕ) (flip : Bool) {F : Body ι (D ℕ)}
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
     (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
-    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (.dirac x)))
+    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (.dirac (view x))))
     (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) =
-      if 0 ≤ p ∧ p ≤ 1 then addValue
+      if 0 ≤ p ∧ p ≤ 1 then orderedAdd flip
         (scaleValue (some (1-p)) (g (σ (i+1) (m*x))))
         (scaleValue (some p) (g (σ (i+1) (m*x+b))))
       else some (.dirac .zero)) :
     Marked (if valid p n then 0 else 1)
       ((Atomic.functionValue (some F)).bind (fun f => (some (σ 0 s)).bind f))
-      (if valid p n then atoms N w v else zeroValue) := by
+      (if valid p n then atoms N w (fun k => view (v k)) else zeroValue) := by
   by_cases h : valid p n
-  · obtain ⟨d, eq, rep⟩ := forwardRep s m b p n σ (marker p n) (F := F)
+  · obtain ⟨d, eq, rep⟩ := forwardRep s m b p n σ (fun x => marker p n (view x)) flip (F := F)
       (by simpa [marker, h] using finish)
       (by
         intro g i x hi
         rw [step g i x hi, if_pos (h.resolve_left (by omega))])
     rw [eq]
-    exact markResult s m b p n d weights rep
+    exact markLawView (valid p n) s m b p n d view weights rep
   · have bad : ¬(0 ≤ p ∧ p ≤ 1) := fun hp => h (.inr hp)
     have pos : 0 < n := Nat.pos_of_ne_zero (fun hz => h (.inl hz))
     have after (j : ℕ) (hj : 1 ≤ j) : Recursion.iterate F j (σ 0 s) = some (.dirac .zero) := by
@@ -348,7 +435,7 @@ theorem checkedForward (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → �
     change Marked _ ((Recursion.settle (fun j => Recursion.iterate F j (σ 0 s))).orElse
       (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ 0 s))) _
     rw [Recursion.settle_eq_some 1 after]
-    refine markResult s m b p n (.dirac .zero) weights ?_
+    refine markLawView (valid p n) s m b p n (.dirac .zero) view weights ?_
     intro T t ht
     have same : t = fun _ => t 0 := by
       funext x
