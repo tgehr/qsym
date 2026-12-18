@@ -577,7 +577,37 @@ package auto gaussianOrder(Arena a, FunctionResult result) {
         "Distribution.Convolution.law (Distribution.Gaussian.Order.density " ~ params ~ ")",
         "1",null,null,"0","1");
     law.density = "(" ~ pdf ~ ")";
-    return Report(law,"BoundedNormalized","qsym_gauss_order " ~ params,null,true);
+    // Relative to X, the selected draw adds the positive or negative
+    // part of Y-X. Its variance is the sum, even for unequal variances.
+    auto variance = p.variance+q.variance;
+    auto half = variance/Rational(2);
+    auto radical = "sqrt(" ~ (half.one ? "" : half.toString ~ "·") ~ "π⁻¹)";
+    auto difference = q.mean-p.mean;
+    auto tactic = "qsym_gauss_order " ~ params;
+    law.score = "fun x => (x : ℝ)";
+    string certificate;
+    if (difference.zero) {
+        law.mean = (p.mean.zero ? (upper ? "" : "-") : p.mean.toString ~ (upper ? "+" : "-")) ~ radical;
+        certificate = "(" ~ p.mean.toString ~ ")" ~ (upper ? "+" : "-") ~
+            "Real.sqrt ((" ~ half.toString ~ ") / Real.pi)";
+    } else {
+        auto width = Rational(2)*variance;
+        auto weight = (difference*difference/width).toString;
+        auto magnitude = difference < Rational(0) ? -difference : difference;
+        auto t = magnitude.toString ~ (width.one ? "" : "/sqrt(" ~ width.toString ~ ")");
+        auto chanceTerm = (magnitude.one ? "" : magnitude.toString ~ "·") ~
+            "(1/2" ~ (difference < Rational(0) ? "-" : "+") ~ "1/2·erf(" ~ t ~ "))";
+        auto baseline = upper ? p.mean : q.mean;
+        bool plus = upper == (difference > Rational(0));
+        law.mean = (baseline.zero ? (plus ? "" : "-") : baseline.toString ~ (plus ? "+" : "-")) ~
+            chanceTerm ~ (upper ? "+" : "-") ~ radical ~ "·exp(-" ~ weight ~ ")";
+        certificate = "(" ~ p.mean.toString ~ ") + Distribution.Gaussian.Order.gainMean " ~
+            (upper ? "true" : "false") ~ " ((" ~ q.mean.toString ~ ")-(" ~ p.mean.toString ~
+            ")) ((" ~ p.variance.toString ~ ")+(" ~ q.variance.toString ~ "))";
+    }
+    auto report = Report(law,"BoundedNormalized",tactic,tactic,true);
+    report.leanMean = certificate;
+    return report;
 }
 
 unittest {
@@ -594,8 +624,10 @@ unittest {
     auto upper = selection("if x<y then δ(y) else δ(x)");
     assert(upper.law.display == "(2·(1/2+1/2·erf(@axis@/sqrt(2)))·" ~
         "(sqrt(2·π)⁻¹·exp(-1/2·@axis@^2)))·λ[@axis@]");
-    assert(selection("if y≤x then δ(y) else δ(x)","1").tactic ==
-        "qsym_gauss_order false (0) (1) (1) (1)");
+    assert(upper.law.mean == "sqrt(π⁻¹)" && upper.meanTactic == upper.tactic);
+    auto lower = selection("if y≤x then δ(y) else δ(x)","1");
+    assert(lower.tactic == "qsym_gauss_order false (0) (1) (1) (1)");
+    assert(lower.law.mean == "1-(1/2+1/2·erf(1/sqrt(4)))-sqrt(π⁻¹)·exp(-1/4)");
     assert(!selection("if x<y then δ(y) else δ(x)","x").law.literal.length);
     assert(!selection("if x<y then δ(y) else δ(x+1)").law.literal.length);
 }

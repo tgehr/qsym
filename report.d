@@ -203,13 +203,16 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.meanTactic.length)
         report = Report.init;
     if (report.law.literal.length) return report;
+    if (normalize && !markers && !errorOnly) {
+        import qsym.gaussianreport : gaussianOrder;
+        auto order = gaussianOrder(a,result);
+        if (order.available) return order;
+    }
     if (normalize && !mean && !errorOnly) {
-        import qsym.gaussianreport : gaussianPartition, gaussianOrder;
+        import qsym.gaussianreport : gaussianPartition;
         auto pieces = gaussianPartition(a,result,markers);
         if (pieces.available) return pieces;
         if (!markers) {
-            auto order = gaussianOrder(a,result);
-            if (order.available) return order;
             auto scaled = normalizedScale(a,result,axis);
             if (scaled.available) return scaled;
         }
