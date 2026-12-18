@@ -23,7 +23,7 @@ int main(string[] args){
  Case("Affine","f(divN(n,2))+3*n+4+f(divN(n+1,2))","n","",4),
  Case("AffineRight","f(divN(n,2))+f(divN(n+1,2))+(n+2)*3+4","n+7","",5,true,true,false,false,true),
  Case("ZeroToll","f(divN(n+1,2))+f(divN(n,2))","1","",6),
- Case("MissingFloor","f(divN(n+1,2))+n","n","",1,false,false),
+ Case("TernarySplit","f(divN(n,3))+f(divN(n+2,3))+n","n","",1,false,false),
  Case("ExtraFloor","f(divN(n,2))+f(divN(n,2))+f(divN(n+1,2))+n","n","",1,false,false),
  Case("NonshrinkingCeiling","f(divN(2+n,2))+f(divN(n,2))+n","n","",1,false,false),
  Case("OtherSplit","f(divN(n,2))+f(divN(n+1,3))+n","n","",1,false,false),

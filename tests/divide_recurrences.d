@@ -7,7 +7,7 @@ import std.stdio:writeln;
 import std.string:indexOf;
 import std.conv:to;
 @safe:
-private struct Case{string name,source,vars;uint radix=2,coefficient=2;int toll=1;uint seed=0;bool seedIndex=true,solved=true,numeric=true,closed=false;uint cutoff;}
+private struct Case{string name,source,vars;uint radix=2,coefficient=2;int toll=1;uint seed=0;bool seedIndex=true,solved=true,numeric=true,closed=false;uint cutoff,shift;}
 private string recurrence(string step,string base="n",uint radix=2,bool inclusive=false){return "μ(f:ℕ→ℕ).λ(n:ℕ).if n"~(inclusive?"≤"~to!string(radix-1):"<"~to!string(radix))~" then "~base~" else "~step;}
 private Case[] cases(){return [
  Case("LinearToll",recurrence("2*f(divN(n,2))+n")),
@@ -29,6 +29,21 @@ private Case[] cases(){return [
  Case("StopsAtZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(divN(n,2))+1","",2,1,0,0,false,true,true,false,1),
  Case("HighStrict","μ(f:ℕ→ℕ).λ(n:ℕ).if 2<n then f(divN(n,5))+1 else 7","",5,1,0,7,false,true,true,false,3),
  Case("HighInclusive","μ(f:ℕ→ℕ).λ(n:ℕ).if 3≤n then f(divN(n,3))+1 else n","",3,1,0),
+ // Shifted integer quotients, including ceil(n/b). Strict descent
+ // is tested at the first recursive input, not at a power of the base.
+ Case("CeilingDigits",recurrence("f(divN(n+1,2))+1","0",2,true),"",2,1,0,0,false,true,true,false,2,1),
+ Case("CeilingToll",recurrence("f(divN(n+1,2))+n"),"",2,1,1,0,true,true,true,false,2,1),
+ Case("CeilingRight",recurrence("2*f(divN(1+n,2))+n"),"",2,2,1,0,true,true,true,false,2,1),
+ Case("CeilingTernary",recurrence("3*f(divN(n+2,3))+n","n",3),"",3,3,1,0,true,true,true,false,3,2),
+ Case("RepeatedShift",recurrence("f(divN(n+1,3))+f(divN(1+n,3))+n"),"",3,2,1,0,true,true,true,false,2,1),
+ Case("ShiftedHigh","μ(f:ℕ→ℕ).λ(n:ℕ).if 2≤n then f(divN(n+3,4))+1 else 1","",4,1,0,1,false,true,true,false,2,3),
+ Case("ShiftedZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(divN(n+1,3))+1","",3,1,0,0,false,true,true,false,1,1),
+ Case("LargeOffset",recurrence("2*f(divN(n+5,2))+n*n","n",6),"",2,2,2,0,true,true,true,false,6,5),
+ Case("ShiftedConstant",recurrence("a*f(divN(n+1,2))+c","d"),"a:ℕ,c:ℕ,d:ℕ",2,2,1,0,false,true,false,false,2,1),
+ Case("ShiftStalls",recurrence("f(divN(n+2,2))+1"),"",2,1,0,0,true,false,false),
+ Case("ShiftGrows",recurrence("f(divN(n+8,3))+n"),"",3,1,1,0,true,false,false),
+ Case("UnequalShifts",recurrence("f(divN(n+1,3))+f(divN(n+2,3))+1"),"",3,2,0,0,true,false,false),
+ Case("SymbolicShift",recurrence("f(divN(n+a,3))+1"),"a:ℕ",3,1,0,0,true,false,false),
  Case("DisagreeingDivisors",recurrence("f(divN(n,2))+f(divN(n,3))+n"),"",2,2,1,0,true,false,false),
  Case("UnsafeRounding",recurrence("f(divN(n,2))+f(divN(n+1,2))+n","n",1),"",2,2,1,0,true,false,false),
  Case("Nonshrinking",recurrence("f(divN(n,1))+n"),"",2,2,1,0,true,false,false,true),
@@ -51,10 +66,10 @@ int main(string[] args){
   if(!c.numeric)continue;
   ulong[1026] expected;
   auto cutoff=c.cutoff?c.cutoff:c.radix;
-  foreach(n;0..expected.length)expected[n]=n<cutoff?(c.seedIndex?n:c.seed):c.coefficient*expected[n/c.radix]+cost(c.toll,cast(uint)n);
+  foreach(n;0..expected.length)expected[n]=n<cutoff?(c.seedIndex?n:c.seed):c.coefficient*expected[(n+c.shift)/c.radix]+cost(c.toll,cast(uint)n);
   uint[] samples;
   // At and around each boundary where another subdivision is needed.
-  for(uint edge=cutoff;edge+1<expected.length;edge*=c.radix)
+  for(uint edge=cutoff;edge+1<expected.length;edge=edge*c.radix-c.shift)
    samples~=[edge-1,edge,edge+1];
   foreach(n;0..17)samples~=n;foreach(n;[31u,32u,33u,63u,64u,65u,80u,81u,82u,255u,256u,257u,1023u,1024u,1025u])samples~=n;
   foreach(n;samples)foreach(trace;[false,true]){
@@ -66,6 +81,9 @@ int main(string[] args){
  // in their ring, read back at an argument as the recursion is.
  struct Ring{string name,source,want;}
  foreach(c;[
+  Ring("IntegerCeiling","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤1 then (1:ℤ) else f(divN(1+n,2))-1","λ(n:ℕ). [2≤n]·(-(logN(2,n sub 1)+1))+1"),
+  Ring("RationalCeiling","μ(f:ℕ→ℚ).λ(n:ℕ).if n≤1 then (1:ℚ) else f(divN(n+1,2))+1","λ(n:ℕ). ([2≤n]·(logN(2,n sub 1)+1)+1:ℚ)"),
+  Ring("RealCeiling","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else f(divN(n+1,2))+1/2","λ(n:ℕ). ([2≤n]·(1/2·(logN(2,n sub 1)+1)):ℝ)"),
   Ring("IntegerCutoff","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤2 then (1:ℤ) else f(divN(n,5))-1","λ(n:ℕ). -(logN(5,divN(n,3))+[3≤n])+1"),
   Ring("RationalCutoff","μ(f:ℕ→ℚ).λ(n:ℕ).if n<8 then (0:ℚ) else f(divN(n,5))+1","λ(n:ℕ). (logN(5,divN(n,8))+[8≤n]:ℚ)"),
   Ring("RealDigits","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(divN(n,3))+1/2","λ(n:ℕ). (1/2·(logN(3,n)+[n≠0]):ℝ)"),

@@ -204,60 +204,209 @@ theorem zeroTest_eq (n : ℕ) : zeroTest n = some (decide (n < 1)) := by
   cases n <;> simp [zeroTest, Functions.nonzeroZ, Functions.castNZ, Function1.apply, Value.not]
   omega
 
+/-! A shifted quotient `(n+r)/b` has the same geometric progression of
+levels even when its successive roundings alternate. After `j` steps it
+has accumulated the offset `r * (1+b+⋯+b^(j-1))` before dividing by
+`b^j`. The test for another level can therefore be made with an integer
+logarithm and one affine change of coordinates. -/
+
+def shiftedArg (b r n j : ℕ) : ℕ :=
+  (n+r*(∑ i ∈ Finset.range j, b^i))/b^j
+
+theorem shiftedArg_zero (b r n : ℕ) : shiftedArg b r n 0 = n := by
+  simp [shiftedArg]
+
+theorem shiftedArg_step (b r n j : ℕ) (hb : 1 < b) :
+    shiftedArg b r n (j+1) = shiftedArg b r ((n+r)/b) j := by
+  unfold shiftedArg
+  rw [Finset.sum_range_succ', pow_zero, pow_succ']
+  simp only [pow_succ' b, ← Finset.mul_sum]
+  rw [← Nat.add_mul_div_left (n+r) (r * ∑ i ∈ Finset.range j, b^i) (by omega : 0 < b),
+    Nat.div_div_eq_div_mul]
+  congr 1
+  ring
+
+def shiftedDepth (b k r n : ℕ) : ℕ :=
+  if k ≤ n then Nat.log b (((b-1)*n-r)/((b-1)*k-r)) + 1 else 0
+
+theorem shifted_level_iff (b k r n j : ℕ) (hb : 1 < b) (hr : r < (b-1)*k) :
+    j < shiftedDepth b k r n ↔ k ≤ shiftedArg b r n j := by
+  have hp : 0 < b-1 := by omega
+  have hq : 0 < (b-1)*k-r := by omega
+  have hpow : 0 < b^j := pow_pos (by omega) _
+  have hg : (∑ i ∈ Finset.range j, b^i)*(b-1)+1 = b^j := by
+    simpa only [Nat.sub_add_cancel (by omega : 1 ≤ b)] using geom_sum_mul_add (b-1) j
+  have hsplit : (b-1)*k = ((b-1)*k-r) + r := by omega
+  have hlevel : k ≤ shiftedArg b r n j ↔ b^j*((b-1)*k-r) + r ≤ (b-1)*n := by
+    rw [shiftedArg, Nat.le_div_iff_mul_le hpow]
+    constructor
+    · intro h
+      have hh := Nat.mul_le_mul_left (b-1) h
+      nlinarith only [hh, congrArg (fun x => x*b^j) hsplit, congrArg (fun x => r*x) hg]
+    · intro h
+      apply Nat.le_of_mul_le_mul_left _ hp
+      nlinarith only [h, congrArg (fun x => x*b^j) hsplit, congrArg (fun x => r*x) hg]
+  rw [hlevel,shiftedDepth]
+  split
+  case isFalse hn =>
+    have h1 := Nat.mul_le_mul_right ((b-1)*k-r) (show 1 ≤ b^j by omega)
+    have h2 := Nat.mul_lt_mul_of_pos_left (Nat.lt_of_not_ge hn) hp
+    simp only [one_mul] at h1
+    omega
+  case isTrue hn =>
+    have hm := Nat.mul_le_mul_left (b-1) hn
+    have hpos : 0 < ((b-1)*n-r)/((b-1)*k-r) := by
+      apply Nat.div_pos <;> omega
+    rw [← Nat.le_sub_iff_add_le (by omega : r ≤ (b-1)*n), ← Nat.le_div_iff_mul_le hq]
+    constructor
+    · intro h
+      exact le_trans (Nat.pow_le_pow_right (by omega : 0 < b) (Nat.le_of_lt_succ h))
+        (Nat.pow_log_le_self b hpos.ne')
+    · intro h
+      by_contra! hc
+      exact not_le_of_gt (Nat.lt_pow_succ_log_self hb _)
+        ((Nat.pow_le_pow_right (by omega : 0 < b) hc).trans h)
+
+theorem shiftedDepth_step (b k r n : ℕ) (hb : 1 < b) (hr : r < (b-1)*k) (hn : k ≤ n) :
+    shiftedDepth b k r n = shiftedDepth b k r ((n+r)/b) + 1 := by
+  have eq (j : ℕ) : j < shiftedDepth b k r n ↔ j < shiftedDepth b k r ((n+r)/b) + 1 := by
+    cases j with
+    | zero => rw [shifted_level_iff b k r n 0 hb hr, shiftedArg_zero]; simp [hn]
+    | succ i => rw [Nat.succ_lt_succ_iff, shifted_level_iff b k r n _ hb hr,
+                    shiftedArg_step b r n _ hb, shifted_level_iff b k r _ _ hb hr]
+  exact le_antisymm (le_of_not_gt (mt (eq _).mp (lt_irrefl _)))
+    (le_of_not_gt (mt (eq _).mpr (lt_irrefl _)))
+
+noncomputable def shiftedLevels (b k r n : ℕ) : Option ℕ :=
+  let v := Functions.subN.apply (Functions.mulN.apply (some (b-1)) (some n)) (some r)
+  let x := Functions.divN.apply v (some ((b-1)*k-r))
+  Value.mask (Functions.leN.apply (some k) (some n))
+    (Functions.addN.apply (Functions.logN.apply (some b) x) (some 1))
+
+theorem shiftedLevels_eq (b k r : ℕ) (hb : 1 < b) (hr : r < (b-1)*k) (n : ℕ) :
+    shiftedLevels b k r n = some (shiftedDepth b k r n) := by
+  by_cases hk : k ≤ n
+  · have h : r ≤ (b-1)*n := hr.le.trans (Nat.mul_le_mul_left _ hk)
+    have hs : Functions.subN.apply (Functions.mulN.apply (some (b-1)) (some n)) (some r) =
+        some ((b-1)*n-r) := by simp [Functions.subN, Functions.mulN, Function2.apply, h]
+    simp only [shiftedLevels, hs, div_some _ ((b-1)*k-r) (by omega),log_some b _ hb]
+    simp [Functions.addN, Functions.leN, Function2.apply, Value.mask, hk, shiftedDepth]
+  · simp [shiftedLevels, Functions.leN, Function2.apply, Value.mask, hk, shiftedDepth]
+
+noncomputable def shiftedAt (b r n : ℕ) (j : Option ℕ) : Option ℕ :=
+  let power := Functions.powNN.apply (some b) j
+  let series := Functions.divN.apply (Functions.subN.apply power (some 1)) (some (b-1))
+  let arg := Functions.addN.apply (some n) (Functions.mulN.apply (some r) series)
+  Functions.divN.apply arg power
+
+theorem shiftedAt_eq (b r n j : ℕ) (hb : 1 < b) :
+    shiftedAt b r n (some j) = some (shiftedArg b r n j) := by
+  have hpow : 0 < b^j := pow_pos (by omega) _
+  have hp : Functions.powNN.apply (some b) (some j) = some (b^j) := by
+    simp [Functions.powNN,Function2.apply]
+  have hs : Functions.subN.apply (some (b^j)) (some 1) = some (b^j-1) := by
+    simp [Functions.subN, Function2.apply, (show 1 ≤ b^j by omega)]
+  simp only [shiftedAt, hp, hs, div_some _ (b-1) (by omega)]
+  have ha : ∀ a, Functions.addN.apply (some n) (Functions.mulN.apply (some r) (some a)) = some (n+r*a) := by
+    intro a; simp [Functions.addN,Functions.mulN,Function2.apply]
+  rw [ha,div_some _ _ hpow.ne', shiftedArg, Nat.geomSum_eq hb]
+
+theorem shift_comm {R : Type} (g : ℕ → Option R) (b r n : ℕ) :
+    (Functions.divN.apply (Functions.addN.apply (some r) (some n)) (some b)).bind g =
+    (Functions.divN.apply (Functions.addN.apply (some n) (some r)) (some b)).bind g := by
+  simp [Functions.addN,Function2.apply,Nat.add_comm]
+
+/-- The algebra of an affine recurrence depends only on its stopping
+height and its argument at each level. The encoded input and output
+operations below may use different expressions for these quantities. -/
+structure Descent (k : ℕ) where
+  next : ℕ → ℕ
+  height : ℕ → ℕ
+  arg : ℕ → ℕ → ℕ
+  smaller : ∀ n, k ≤ n → next n < n
+  stop : ∀ n, n < k → height n = 0
+  descend : ∀ n, k ≤ n → height n = height (next n) + 1
+  start : ∀ n, arg n 0 = n
+  advance : ∀ n j, arg n (j+1) = arg (next n) j
+
+def floorPlan (b k : ℕ) (hb : 1 < b) (hk : 0 < k) : Descent k where
+  next n := n/b
+  height := depth b k
+  arg n j := n/b^j
+  smaller n hn := Nat.div_lt_self (by omega) hb
+  stop n hn := depth_base b k n hn
+  descend n hn := depth_step b k n hb hk hn
+  start n := by simp
+  advance n j := (quotient n b j).symm
+
+def shiftPlan (b k r : ℕ) (hb : 1 < b) (hr : r < (b-1)*k) : Descent k where
+  next n := (n+r)/b
+  height := shiftedDepth b k r
+  arg := shiftedArg b r
+  smaller n hn := by
+    rw [Nat.div_lt_iff_lt_mul (by omega : 0 < b)]
+    have h : r < (b-1)*n := hr.trans_le (Nat.mul_le_mul_left _ hn)
+    rw [Nat.sub_mul,one_mul] at h
+    rw [Nat.mul_comm n b]; omega
+  stop n hn := by simp [shiftedDepth, Nat.not_le_of_lt hn]
+  descend n hn := shiftedDepth_step b k r n hb hr hn
+  start := shiftedArg_zero b r
+  advance n j := shiftedArg_step b r n j hb
+
 section Ring
-variable {R : Type} [CommSemiring R]
+variable {R : Type} [CommSemiring R] {k : ℕ}
 
-def formulaAt (b k : ℕ) (c : R) (seed toll : ℕ → R) (n : ℕ) : R :=
-  c^(depth b k n) * seed (n / b^(depth b k n)) +
-    ∑ j ∈ Finset.range (depth b k n), c^j * toll (n / b^j)
+def formulaAlong (a : Descent k) (c : R) (seed toll : ℕ → R) (n : ℕ) : R :=
+  c^(a.height n) * seed (a.arg n (a.height n)) +
+    ∑ j ∈ Finset.range (a.height n), c^j * toll (a.arg n j)
 
-theorem formulaAt_step (b k : ℕ) (c : R) (hb : 1 < b) (hk : 0 < k)
+theorem formulaAlong_step (a : Descent k) (c : R)
     (seed toll : ℕ → R) (n : ℕ) (hn : k ≤ n) :
-    formulaAt b k c seed toll n = c * formulaAt b k c seed toll (n/b) + toll n := by
-  unfold formulaAt
-  rw [depth_step b k n hb hk hn, Finset.sum_range_succ']
-  simp only [pow_zero, Nat.div_one, one_mul]
-  simp only [pow_succ', ← Nat.div_div_eq_div_mul, mul_assoc]
+    formulaAlong a c seed toll n = c * formulaAlong a c seed toll (a.next n) + toll n := by
+  unfold formulaAlong
+  rw [a.descend n hn, Finset.sum_range_succ']
+  simp only [pow_zero, a.start, one_mul, a.advance, pow_succ', mul_assoc]
   rw [← Finset.mul_sum]
   ring
 
-noncomputable def stepAt (add mul : Option R → Option R → Option R) (b : ℕ)
+noncomputable def stepAlong (add mul : Option R → Option R → Option R) (input : ℕ → Option ℕ)
     (test : ℕ → Option Bool) (reverse : Bool) (seed : ℕ → R)
     (e : ℕ → AffineRecurrence.Expr R) (g : ℕ → Option R) (n : ℕ) :=
   let p := test n
   let yes := Value.mask p (some (seed n))
-  let no := Value.mask (Value.not p)
-    ((e n).eval add mul ((Functions.divN.apply (some n) (some b)).bind g))
+  let no := Value.mask (Value.not p) ((e n).eval add mul ((input n).bind g))
   if reverse then add no yes else add yes no
 
-theorem stepAt_eq (add mul : Option R → Option R → Option R) (ha : add = Value.add) (hm : mul = Value.mul)
-    (b k : ℕ) (hb : 1<b) (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
+theorem stepAlong_eq (add mul : Option R → Option R → Option R) (ha : add = Value.add) (hm : mul = Value.mul)
+    (a : Descent k) (input : ℕ → Option ℕ) (hi : ∀ n, input n = some (a.next n))
+    (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
     (reverse : Bool) (seed : ℕ → R) (e : ℕ → AffineRecurrence.Expr R) (g : ℕ → Option R) (n : ℕ) :
-    stepAt add mul b test reverse seed e g n = if n<k then some (seed n)
-      else (e n).eval Value.add Value.mul (g (n/b)) := by
+    stepAlong add mul input test reverse seed e g n = if n<k then some (seed n)
+      else (e n).eval Value.add Value.mul (g (a.next n)) := by
   subst ha hm
-  simp only [stepAt,htest,div_some n b (by omega),Option.some_bind]
+  simp only [stepAlong,htest,hi,Option.some_bind]
   by_cases hn : n<k
   · cases reverse <;> simp [hn,Value.mask,Value.not,Value.add]
-  · cases he : (e n).eval Value.add Value.mul (g (n/b)) <;>
+  · cases he : (e n).eval Value.add Value.mul (g (a.next n)) <;>
       cases reverse <;> simp [hn,Value.mask,Value.not,Value.add,he]
 
-theorem solve_exprAt (p : Recursion.Program ℕ R R) (add mul : Option R → Option R → Option R)
-    (ha : add = Value.add) (hm : mul = Value.mul) (b k : ℕ) (c : R) (hb : 1<b) (hk : 0<k)
+theorem solve_exprAlong (p : Recursion.Program ℕ R R) (add mul : Option R → Option R → Option R)
+    (ha : add = Value.add) (hm : mul = Value.mul) (a : Descent k) (c : R)
+    (input : ℕ → Option ℕ) (hi : ∀ n, input n = some (a.next n))
     (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
     (reverse : Bool) (seed : ℕ → R) (e : ℕ → AffineRecurrence.Expr R)
     (hc : ∀ n, (e n).coefficient=c)
-    (hp : ∀ g n, p.eval g n = stepAt add mul b test reverse seed e g n) :
-    FixedPoint.value p.functional = fun n => some (formulaAt b k c seed (fun j => (e j).offset) n) := by
+    (hp : ∀ g n, p.eval g n = stepAlong add mul input test reverse seed e g n) :
+    FixedPoint.value p.functional = fun n => some (formulaAlong a c seed (fun j => (e j).offset) n) := by
   funext n
   induction n using Nat.strong_induction_on with
   | h n ih =>
-    rw [← p.unfold,hp,stepAt_eq add mul ha hm b k hb test htest]
+    rw [← p.unfold,hp,stepAlong_eq add mul ha hm a input hi test htest]
     by_cases hn : n<k
-    · simp [hn, formulaAt, depth_base b k n hn]
+    · simp [hn, formulaAlong, a.stop n hn, a.start]
     · have hkn : k≤n := Nat.le_of_not_gt hn
-      rw [if_neg hn,ih (n/b) (Nat.div_lt_self (by omega) hb),AffineRecurrence.Expr.eval_some,hc,
-        formulaAt_step b k c hb hk seed _ n hkn]
+      rw [if_neg hn,ih (a.next n) (a.smaller n hkn),AffineRecurrence.Expr.eval_some,hc,
+        formulaAlong_step a c seed _ n hkn]
 
 theorem offsetRing_eq (add mul : Option R → Option R → Option R) (ha : add = Value.add) (hm : mul = Value.mul)
     (e : AffineRecurrence.Expr R) : e.eval add mul (some 0)=some e.offset := by
@@ -267,26 +416,64 @@ theorem offsetRing_at (add mul : Option R → Option R → Option R) (ha : add =
     (z : Option R) (hz : z = some 0) (e : AffineRecurrence.Expr R) : e.eval add mul z = some e.offset := by
   subst hz; exact offsetRing_eq add mul ha hm e
 
-noncomputable def resultAt (add mul : Option R → Option R → Option R) (pow : Option R → Option ℕ → Option R)
-    (b : ℕ) (count : ℕ → Option ℕ) (c : Option R) (seed toll : Option ℕ → Option R) (n : ℕ) :=
+noncomputable def resultAlong (add mul : Option R → Option R → Option R)
+    (pow : Option R → Option ℕ → Option R) (level : ℕ → Option ℕ → Option ℕ)
+    (count : ℕ → Option ℕ) (c : Option R) (seed toll : Option ℕ → Option R) (n : ℕ) :=
   let l := count n
-  let atLevel (j : Option ℕ) := Functions.divN.apply (some n) (Functions.powNN.apply (some b) j)
-  add (mul (pow c l) ((atLevel l).bind (fun x => seed (some x))))
+  add (mul (pow c l) ((level n l).bind (fun x => seed (some x))))
     (Summation.rangeValue (some (fun j => mul (pow c (some j))
-      ((atLevel (some j)).bind (fun x => toll (some x))))) l)
+      ((level n (some j)).bind (fun x => toll (some x))))) l)
 
-theorem resultAt_eq (add mul : Option R → Option R → Option R) (ha : add = Value.add) (hm : mul = Value.mul)
+theorem solve_sumAlong (p : Recursion.Program ℕ R R) (add mul : Option R → Option R → Option R)
+    (ha : add = Value.add) (hm : mul = Value.mul)
     (pow : Option R → Option ℕ → Option R) (hpow : ∀ x j, pow (some x) (some j) = some (x^j))
-    (b k : ℕ) (c : R) (hb : 1<b)
-    (count : ℕ → Option ℕ) (hcount : ∀ n, count n = some (depth b k n)) (seed toll : ℕ → R)
-    (s t : Option ℕ → Option R) (hs : ∀ n, s (some n)=some (seed n))
-    (ht : ∀ n, t (some n)=some (toll n)) (n : ℕ) :
-    resultAt add mul pow b count (some c) s t n = some (formulaAt b k c seed toll n) := by
-  subst ha hm
-  have hpos (j : ℕ) : b^j≠0 := pow_ne_zero _ (by omega)
-  have hp (x j : ℕ) : Functions.powNN.apply (some x) (some j)=some (x^j) := by simp [Functions.powNN,Function2.apply]
-  simp only [resultAt, hcount n, hp, div_some _ _ (hpos _), Option.some_bind, hs, ht, hpow]
-  simp [Summation.rangeValue, Summation.finite, formulaAt, Value.mul, Value.add]
+    (a : Descent k) (c : R)
+    (input : ℕ → Option ℕ) (hi : ∀ n, input n = some (a.next n))
+    (level : ℕ → Option ℕ → Option ℕ) (hl : ∀ n j, level n (some j) = some (a.arg n j))
+    (count : ℕ → Option ℕ) (hcount : ∀ n, count n = some (a.height n))
+    (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
+    (reverse : Bool) (seed : ℕ → R) (e : ℕ → AffineRecurrence.Expr R)
+    (hc : ∀ n, (e n).coefficient=c)
+    (hp : ∀ g n, p.eval g n = stepAlong add mul input test reverse seed e g n)
+    (co : Option R) (hco : co=some c) (s t : Option ℕ → Option R)
+    (hs : ∀ n, s (some n)=some (seed n)) (ht : ∀ n, t (some n)=some ((e n).offset)) :
+    FixedPoint.value p.functional = fun n => resultAlong add mul pow level count co s t n := by
+  rw [hco,solve_exprAlong p add mul ha hm a c input hi test htest reverse seed e hc hp]
+  funext n
+  simp only [resultAlong,hcount,hl,Option.some_bind,hs,ht,hpow]
+  simp [ha,hm,Summation.rangeValue,Summation.finite,formulaAlong,Value.add,Value.mul]
+
+noncomputable abbrev stepAt (add mul : Option R → Option R → Option R) (b : ℕ) :=
+  stepAlong add mul (fun n => Functions.divN.apply (some n) (some b))
+
+noncomputable abbrev resultAt (add mul : Option R → Option R → Option R)
+    (pow : Option R → Option ℕ → Option R) (b : ℕ) :=
+  resultAlong add mul pow (fun n j => Functions.divN.apply (some n) (Functions.powNN.apply (some b) j))
+
+theorem solve_sumRingShift (p : Recursion.Program ℕ R R) (add mul : Option R → Option R → Option R)
+    (ha : add = Value.add) (hm : mul = Value.mul)
+    (pow : Option R → Option ℕ → Option R) (hpow : ∀ x j, pow (some x) (some j) = some (x^j))
+    (b k r : ℕ) (c : R) (hb : 1<b) (hr : r < (b-1)*k)
+    (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
+    (reverse : Bool) (seed : ℕ → R) (e : ℕ → AffineRecurrence.Expr R)
+    (hc : ∀ n, (e n).coefficient=c)
+    (hp : ∀ g n, p.eval g n = stepAlong add mul
+      (fun n => Functions.divN.apply (Functions.addN.apply (some n) (some r)) (some b))
+      test reverse seed e g n)
+    (co : Option R) (hco : co=some c) (s t : Option ℕ → Option R)
+    (hs : ∀ n, s (some n)=some (seed n)) (ht : ∀ n, t (some n)=some ((e n).offset)) :
+    FixedPoint.value p.functional = fun n =>
+      resultAlong add mul pow (shiftedAt b r) (shiftedLevels b k r) co s t n := by
+  refine solve_sumAlong p add mul ha hm pow hpow (shiftPlan b k r hb hr) c _ ?_
+    (shiftedAt b r) (fun n j => shiftedAt_eq b r n j hb)
+    (shiftedLevels b k r) (shiftedLevels_eq b k r hb hr)
+    test htest reverse seed e hc hp co hco s t hs ht
+  intro n
+  have hx : Functions.addN.apply (some n) (some r) = some (n+r) := by
+    simp [Function2.apply,Functions.addN]
+  rw [hx]; exact div_some _ _ (by omega)
+
+#qsym_check_axioms solve_sumRingShift
 
 theorem solve_sumRingAt (p : Recursion.Program ℕ R R) (add mul : Option R → Option R → Option R)
     (ha : add = Value.add) (hm : mul = Value.mul)
@@ -300,8 +487,13 @@ theorem solve_sumRingAt (p : Recursion.Program ℕ R R) (add mul : Option R → 
     (co : Option R) (hco : co=some c) (s t : Option ℕ → Option R)
     (hs : ∀ n, s (some n)=some (seed n)) (ht : ∀ n, t (some n)=some ((e n).offset)) :
     FixedPoint.value p.functional = fun n => resultAt add mul pow b count co s t n := by
-  rw [hco,solve_exprAt p add mul ha hm b k c hb hk test htest reverse seed e hc hp]
-  funext n;exact (resultAt_eq add mul ha hm pow hpow b k c hb count hcount seed _ s t hs ht n).symm
+  refine solve_sumAlong p add mul ha hm pow hpow (floorPlan b k hb hk) c _
+    (fun n => div_some n b (by omega)) _ ?_ count hcount
+    test htest reverse seed e hc hp co hco s t hs ht
+  intro n j
+  have hpow : Functions.powNN.apply (some b) (some j) = some (b^j) := by
+    simp [Functions.powNN,Function2.apply]
+  rw [hpow]; exact div_some _ _ (pow_ne_zero _ (by omega))
 
 -- Keep the shorter logarithm and the established certificate interface
 -- when the initial cutoff already equals the divisor.
