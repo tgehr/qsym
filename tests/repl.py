@@ -182,7 +182,7 @@ result=subprocess.run([str(root/"build/qsym")],input="\n".join([
 assert result.returncode==0 and not result.stderr,result.stderr
 assert result.stdout.splitlines()==["ℝ","ℝ","true",f"Wrote {type_certificate}","false","λ(t:ℝ). (0:ℝ)",
 	"5",f"Wrote {recursion_certificate}","{x:ℕ | false}","true"],result.stdout
-assert "Recursion.program_unfold" in recursion_certificate.read_text()
+assert "LinearRecurrence.solve_matrix" in recursion_certificate.read_text()
 print("Type value and recursion REPL checks passed.")
 equality_certificate=root/"build/ReplHigherEquality.lean"
 result=subprocess.run([str(root/"build/qsym")],input="\n".join([

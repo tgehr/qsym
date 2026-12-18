@@ -1126,8 +1126,18 @@ package final class Engine{
 			if(a.isNumber(t)||n.op==Op.boolLit&&(!ctx||n.value)||n.op==Op.variable&&!ctx){
 				auto p=d.refl(t,ctx); memoize(k,p); return p;
 			}
+			// Reassociation and factoring can immediately undo a step grouping
+			// two literals, e.g. (x+a)+b → x+(a+b). In that case let the
+			// ordinary bottom-up pass fold the constants before rewriting again.
+			bool literalPair(uint id){
+				auto v=a.view(a.at(id));
+				return v.op==Op.builtin&&v.arity==2&&a.isNumber(a.at(v.a))&&a.isNumber(a.at(v.b));
+			}
+			bool foldFirst=n.op==Op.builtin&&
+				(n.value==Builtin.addN||n.value==Builtin.addZ||n.value==Builtin.addQ)&&
+				(literalPair(n.a)||literalPair(n.b));
 			// Preserve enclosing identities before their operands change shape.
-			foreach(law;earlyRewrites(n)){
+			if(!foldFirst) foreach(law;earlyRewrites(n)){
 				Proof q;
 				if(attempt(law,t,ctx,q)&&q.after!=t&&!active.get(key(q.after,ctx,probe),false)){
 					auto p=d.trans(q,go(q.after,ctx,probe),ctx); memoize(k,p); return p;
