@@ -508,7 +508,7 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed,divideZero,strideDescent; uint radix,divideCut,divideShift,divideHigh=uint.max,seedFunction,tollFunction; DivideExpression[] divideExpressions; AffineToll mixedToll; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed,divideZero,strideDescent; uint radix,divideCut,divideShift,divideHigh=uint.max,seedFunction,tollFunction; DivideExpression[] divideExpressions; AffineToll affineCharge; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,polynomial,coordinate,progression,sampling,affine,delayed,register }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate,stride,start; bool scaleLeft,periodic; Term value,modulus; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -12048,37 +12048,38 @@ final class Bindings{
 		auto summand=times(power(scalar(sumScope,expressions[root].coefficient),variable(sumScope,0)),apply(lifted(tollFn,sumScope,2),reduced));
 		BoundTerm output;
 		AffineToll toll;
+		AffineToll affineToll(uint id,uint level=0){
+			if(level>64||expressions.length>=512)return AffineToll.init;
+			id=peeled(id);
+			auto q=nodes[id];DivideExpression e;e.source=id;Term a,b;
+			if(variableAt(id,0)){
+				e.kind=CFiniteExprKind.previous;a=number(1);b=number(0);
+			}else if(constant(id)){
+				e.kind=CFiniteExprKind.force;e.value=arena.at(q.data);a=number(0);b=e.value;
+			}else if(arithmetic(id,false)){
+				auto x=affineToll(q.a,level+1);if(x.root==uint.max)return AffineToll.init;
+				auto y=affineToll(q.b,level+1);if(y.root==uint.max)return AffineToll.init;
+				e.kind=CFiniteExprKind.add;e.a=x.root;e.b=y.root;
+				a=arena.add(x.slope,y.slope,true);b=arena.add(x.offset,y.offset,true);
+			}else if(arithmetic(id,true)){
+				bool left=constant(q.a);auto c=left?q.a:q.b;
+				if(!constant(c))return AffineToll.init;
+				auto x=affineToll(left?q.b:q.a,level+1);
+				if(x.root==uint.max)return AffineToll.init;
+				e.kind=left?CFiniteExprKind.left:CFiniteExprKind.right;e.a=x.root;
+				e.value=arena.at(nodes[c].data);
+				a=left?arena.mul(e.value,x.slope,true):arena.mul(x.slope,e.value,true);
+				b=left?arena.mul(e.value,x.offset,true):arena.mul(x.offset,e.value,true);
+			}else return AffineToll.init;
+			expressions~=e;
+			return AffineToll(cast(uint)expressions.length-1,a,b);
+		}
+		bool unitStrideUpdate=strideDescent&&sort==Sort.natural&&lowerCalls==1&&!weighted;
+		if(mixed||unitStrideUpdate&&depends(at(node(tollFn).a),0)) toll=affineToll(node(tollFn).a);
 		if(mixed){
 			// For an affine toll all full levels cost a*n+b*2^j. The
 			// last charges exactly n-2^l pairs. Reuse the affine
 			// expression proof with the size as its independent variable.
-			AffineToll affineToll(uint id,uint level=0){
-				if(level>64||expressions.length>=512)return AffineToll.init;
-				id=peeled(id);
-				auto q=nodes[id];DivideExpression e;e.source=id;Term a,b;
-				if(variableAt(id,0)){
-					e.kind=CFiniteExprKind.previous;a=number(1);b=number(0);
-				}else if(constant(id)){
-					e.kind=CFiniteExprKind.force;e.value=arena.at(q.data);a=number(0);b=e.value;
-				}else if(arithmetic(id,false)){
-					auto x=affineToll(q.a,level+1);if(x.root==uint.max)return AffineToll.init;
-					auto y=affineToll(q.b,level+1);if(y.root==uint.max)return AffineToll.init;
-					e.kind=CFiniteExprKind.add;e.a=x.root;e.b=y.root;
-					a=arena.add(x.slope,y.slope,true);b=arena.add(x.offset,y.offset,true);
-				}else if(arithmetic(id,true)){
-					bool left=constant(q.a);auto c=left?q.a:q.b;
-					if(!constant(c))return AffineToll.init;
-					auto x=affineToll(left?q.b:q.a,level+1);
-					if(x.root==uint.max)return AffineToll.init;
-					e.kind=left?CFiniteExprKind.left:CFiniteExprKind.right;e.a=x.root;
-					e.value=arena.at(nodes[c].data);
-					a=left?arena.mul(e.value,x.slope,true):arena.mul(x.slope,e.value,true);
-					b=left?arena.mul(e.value,x.offset,true):arena.mul(x.offset,e.value,true);
-				}else return AffineToll.init;
-				expressions~=e;
-				return AffineToll(cast(uint)expressions.length-1,a,b);
-			}
-			toll=affineToll(node(tollFn).a);
 			auto perLeaf=apply(lifted(seedFn,inner,1),scalar(inner,number(1)));
 			BoundTerm costs;
 			if(toll.root!=uint.max){
@@ -12105,9 +12106,18 @@ final class Bindings{
 			auto yes=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[atZero,zero]);
 			auto no=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[primitive(arena.not_(arena.boolean(true)),[atZero]),body]);
 			output=inheritHint(at(n.a),lambda(bin(Builtin.addN,yes,no)));
+		}else if(toll.root!=uint.max){
+			// For a countdown the arguments form an arithmetic progression.
+			// Its length times the sum of its endpoints is always even.
+			auto endpoints=plus(plus(arg,terminal),baseN);
+			auto total=bin(Builtin.divN,times(l,endpoints),scalar(inner,number(2)));
+			auto start=apply(lifted(seedFn,inner,1),terminal);
+			auto linear=times(scalar(inner,toll.slope),total);
+			auto constantCost=times(scalar(inner,toll.offset),l);
+			output=inheritHint(at(n.a),lambda(plus(plus(start,linear),constantCost)));
 		}else output=inheritHint(at(n.a),lambda(plus(initial,finiteSum(lambda(summand),l))));
 		solution=RecurrenceSolution(t.id,output.id,base,tail);solution.divide=true;solution.strideDescent=strideDescent;solution.mixed=mixed;solution.radix=radix;solution.divideCut=threshold;solution.divideShift=shift;solution.divideHigh=high;solution.divideZero=zeroTest;solution.inclusive=inclusive;solution.left=reverse;
-		solution.variable=variableIndex;solution.facts=facts;solution.divideExpressions=expressions;solution.mixedToll=toll;solution.cfRoot=root;solution.seedFunction=seedFn.id;solution.tollFunction=tollFn.id;return output;
+		solution.variable=variableIndex;solution.facts=facts;solution.divideExpressions=expressions;solution.affineCharge=toll;solution.cfRoot=root;solution.seedFunction=seedFn.id;solution.tollFunction=tollFn.id;return output;
 	}
 	// A first-order recursion f(n)=R(n)·f(n-1)+S(n) from f(0), for a
 	// rational function R whose numerator and denominator have rational roots
@@ -38758,7 +38768,7 @@ final class Bindings{
 							if(z.op==BoundOp.primitive&&z.b!=uint.max)return "(congrArg₂ "~valueOperation(z)~" "~bridge(z.a)~" "~bridge(z.b)~")";
 							return "rfl";
 						}
-						auto body=nodes[n.a].a;Total co;if(!s.mixed)co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
+						auto body=nodes[n.a].a;Total co;if(!s.mixed&&s.affineCharge.root==uint.max)co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
 						auto hp="(fun g x => Eq.trans ("~programProof(body)~").symm "~bridge(body)~")";
 						auto sfn="(fun x : Option ℕ => "~name(nodes[s.seedFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
 						auto tfn="(fun x : Option ℕ => "~name(nodes[s.tollFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
@@ -38773,15 +38783,15 @@ final class Bindings{
 						}
 						auto offset=s.mixed?"MixedDivide.offset_eq":natural?"DivideConquer.offset_eq":"DivideConquer.offsetRing_at "~addOp~" "~mulOp~" "~ha~" "~hm~" "~zeroAt();
 						auto hs="(fun x => "~forceProof(s.base)~")",ht="(fun x => Eq.trans "~expressionProof(s.cfRoot)~" ("~offset~" ("~e~" x)))";
-						if(s.mixed){
-							auto theorem="MixedDivide.solve_sum";string extra;
-							auto toll=s.mixedToll;
-							if(toll.root!=uint.max){
-								theorem~="Affine";
-								extra=" "~divideExpression(toll.root,true)~" (fun _ => "~expressionProof(toll.root,true)~")"
+						auto toll=s.affineCharge;
+						string extra;
+						if(toll.root!=uint.max){
+							extra=" "~divideExpression(toll.root,true)~" (fun _ => "~expressionProof(toll.root,true)~")"
 									~" (n"~to!string(toll.slope.id)~".eval ξ) (n"~to!string(toll.offset.id)~".eval ξ)"
 									~" "~total(toll.slope).proof~" "~total(toll.offset).proof;
-							}
+						}
+						if(s.mixed){
+							auto theorem=toll.root==uint.max?"MixedDivide.solve_sum":"MixedDivide.solve_sumAffine";
 							code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some ("~theorem~" (rec"~id~dimArg~" γ ξ ρ) "~(s.inclusive?"true":"false")~" "~(s.left?"true":"false")~" "~seed~" "~e~" (fun _ => rfl) (fun _ => rfl) "~hp~" "~sfn~" "~tfn~" "~hs~" "~ht~extra~"))\n";
 							continue;
 						}
@@ -38795,6 +38805,11 @@ final class Bindings{
 							auto bk=radix~" "~cut;
 							auto test=s.divideZero?"DivideConquer.zeroTest DivideConquer.zeroTest_eq":
 								"(DivideConquer.condition "~cut~" "~inclusive~") (DivideConquer.cut_eq "~cut~" "~decide~" "~inclusive~")";
+							if(s.strideDescent&&toll.root!=uint.max){
+								params=bk~" "~decide~" "~decide~" "~test;
+								code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (DivideConquer.solve_sumStrideAffine (rec"~id~dimArg~" γ ξ ρ) "~params~" "~(s.left?"true":"false")~" "~seed~" "~e~" "~hc~" "~hp~" "~sfn~" "~tfn~" "~hs~" "~ht~extra~"))\n";
+								continue;
+							}
 							if(s.strideDescent){
 								theorem="DivideConquer.solve_sumStride";
 								params=bk~" "~co.value~" "~decide~" "~decide~" "~test;
