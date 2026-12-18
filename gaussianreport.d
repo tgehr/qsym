@@ -631,3 +631,214 @@ unittest {
     assert(!selection("if x<y then δ(y) else δ(x)","x").law.literal.length);
     assert(!selection("if x<y then δ(y) else δ(x+1)").law.literal.length);
 }
+
+/// The rank of a draw in its own continuous distribution is uniform.
+/// Match both the source density and its normalized primitive. The one-sided and two-sided
+/// exponential families and the Gaussian case share the change of variables and mass obligations.
+package auto continuousRank(Arena a, FunctionResult result, bool markers) {
+    import qsym.report : Report;
+    import qsym.collected : outcomeType;
+    auto b = result.bindings;
+    if (b is null || result.scalarOnly || result.lowered || result.exhausted ||
+        !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_))
+        return Report.init;
+    auto d = result.reduction.output;
+    if (b.context(d) != b.empty()) return Report.init;
+    auto r = Reader(a,b);
+    BoundNode node(uint i) { return r.node(i); }
+    bool constant(uint i, Rational q) {
+        Rational c;
+        return r.constant(i,c) && q == c;
+    }
+    bool primitive(BoundNode n, Op op, Builtin code = Builtin.invalid) {
+        if (n.op != BoundOp.primitive) return false;
+        auto t = a.view(a.at(n.data));
+        return t.op == op && (op != Op.builtin || t.value == code);
+    }
+    // A sample of a normalized inferred distribution can retain explicit
+    // success/failure weights. Never drop an arbitrary zero-scaled term:
+    // its argument might be undefined.
+    auto draw = node(d.id);
+    if (markers && draw.op == BoundOp.distributionAdd) {
+        auto fail = node(draw.b);
+        if (fail.op != BoundOp.distributionScale || !constant(fail.a,Rational(0)) ||
+            node(fail.b).op != BoundOp.distributionDirac ||
+            node(node(fail.b).a).op != BoundOp.distributionZero) return Report.init;
+        draw = node(draw.a);
+    }
+    while (markers && draw.op == BoundOp.distributionScale && constant(draw.a,Rational(1)))
+        draw = node(draw.b);
+    if (draw.op != BoundOp.distributionBind || node(draw.b).op != BoundOp.lambda)
+        return Report.init;
+    auto point = node(node(draw.b).a);
+    if (markers && point.op == BoundOp.distributionDirac) point = node(point.a);
+    if (point.op != BoundOp.distributionDirac) return Report.init;
+    auto source = node(draw.a);
+    auto half = Rational(1)/Rational(2);
+    bool gaussianRank(uint id, Gaussian g, out bool upper) {
+        auto image = node(id);
+        if (!primitive(image,Op.mul)) return false;
+        auto error = constant(image.a,half) ? node(image.b) : node(image.a);
+        if (!(constant(image.a,half) || constant(image.b,half)) ||
+            !primitive(error,Op.builtin,Builtin.erfcR)) return false;
+        // Factor off any square-root monomials before comparing the affine
+        // phase to -(x-m)/√(2v). The check is exact even if √(2v) is irrational.
+        Rational factor = Rational(1), offset, slope;
+        int pi;
+        uint arg = error.a, budget = 32;
+        while (!r.linear(arg,offset,slope)) {
+            auto n = node(arg);
+            if (!primitive(n,Op.mul)) return false;
+            auto c = node(n.a);
+            arg = n.b;
+            if (c.op != BoundOp.scalar) { c = node(n.b); arg = n.a; }
+            Rational q;
+            int k;
+            if (c.op != BoundOp.scalar || !square(a,c.data,q,k,budget)) return false;
+            factor = factor*q;
+            pi += k;
+        }
+        upper = slope > Rational(0);
+        return !pi && offset == -slope*g.mean &&
+            factor*slope*slope*g.variance == half;
+    }
+    bool split(BoundNode n, out Rational c, out BoundNode rest) {
+        if (!primitive(n,Op.mul)) return false;
+        if (r.constant(n.a,c)) rest = node(n.b);
+        else if (r.constant(n.b,c)) rest = node(n.a);
+        else return false;
+        return true;
+    }
+    // Read the rate from both the normalizer and the exponent. The
+    // one-sided law has a support test. The two-sided law uses |x-m|.
+    bool exponentialDensity(out Rational m, out Rational rate, out bool bilateral) {
+        if (source.op != BoundOp.distributionWeight ||
+            node(source.b).op != BoundOp.distributionLebesgue ||
+            node(source.a).op != BoundOp.lambda) return false;
+        auto density = node(node(source.a).a);
+        bilateral = !primitive(density,Op.mask);
+        if (!bilateral) {
+            auto test = node(density.a);
+            if (!primitive(test,Op.le) || !constant(test.a,Rational(0)) || !r.local(test.b))
+                return false;
+            density = node(density.b);
+        }
+        Rational height, slope;
+        BoundNode exponential;
+        if (!split(density,height,exponential)) {
+            height = Rational(1);
+            exponential = density;
+        }
+        if (height <= Rational(0) || !primitive(exponential,Op.builtin,Builtin.expR)) return false;
+        if (!bilateral) {
+            rate = height;
+            return r.linear(exponential.a,m,slope) && m.zero && slope == -rate;
+        }
+        rate = height*Rational(2);
+        Rational scale;
+        BoundNode abs;
+        if (!split(node(exponential.a),scale,abs) || scale != -rate || !primitive(abs,Op.abs) ||
+            !r.linear(abs.a,m,slope) || slope != Rational(1)) return false;
+        m = -m;
+        return true;
+    }
+    // Compare linear combinations of 1, exp(a·(x-m)), exp(-a·(x-m))
+    // on either side of m and at m itself. At the seam both exponentials
+    // equal one. Every mask must be constant on the chosen cell.
+    bool exponentialRank(uint id, Rational m, Rational rate, bool bilateral, out bool upper) {
+        struct Terms { Rational base, up, down; }
+        uint budget = 192;
+        bool read(uint i, int side, out Terms terms) {
+            if (!budget) return false;
+            --budget;
+            if (r.constant(i,terms.base)) return true;
+            auto n = node(i);
+            if (primitive(n,Op.builtin,Builtin.castQR) || primitive(n,Op.builtin,Builtin.castZQ) ||
+                primitive(n,Op.builtin,Builtin.castNZ)) return read(n.a,side,terms);
+            if (primitive(n,Op.mask)) {
+                auto test = node(n.a);
+                bool strict = primitive(test,Op.lt);
+                if (!strict && !primitive(test,Op.le)) return false;
+                auto direction = side;
+                if (r.local(test.b) && constant(test.a,m)) direction = -side;
+                else if (!r.local(test.a) || !constant(test.b,m)) return false;
+                if (!read(n.b,side,terms)) return false;
+                if (direction > 0 || (strict && side == 0)) terms = Terms.init;
+                return true;
+            }
+            if (primitive(n,Op.builtin,Builtin.expR)) {
+                Rational offset, slope;
+                if (!r.linear(n.a,offset,slope) || offset != -m*slope) return false;
+                if (slope == rate) terms.up = Rational(1);
+                else if (slope == -rate) terms.down = Rational(1);
+                else return false;
+                return true;
+            }
+            Terms rhs;
+            if (primitive(n,Op.add)) {
+                if (!read(n.a,side,terms) || !read(n.b,side,rhs)) return false;
+                terms = Terms(terms.base+rhs.base, terms.up+rhs.up, terms.down+rhs.down);
+            } else {
+                Rational c;
+                if (!primitive(n,Op.mul)) return false;
+                if (r.constant(n.a,c)) {
+                    if (!read(n.b,side,rhs)) return false;
+                } else if (!r.constant(n.b,c) || !read(n.a,side,rhs)) return false;
+                terms = Terms(c*rhs.base, c*rhs.up, c*rhs.down);
+            }
+            return terms.base.words <= 128 && terms.up.words <= 128 && terms.down.words <= 128;
+        }
+        Terms l,t,h;
+        auto left = bilateral ? half : Rational(0);
+        if (!read(id,-1,l) || !read(id,0,t) || !read(id,1,h)) return false;
+        upper = h.base.zero;
+        auto sign = Rational(upper ? -1 : 1), offset = Rational(upper ? 1 : 0);
+        return l.base == offset && l.up == sign*left && l.down.zero &&
+            t.base+t.up+t.down == offset+sign*left &&
+            h.base == offset+sign && h.up.zero && h.down == sign*(left-Rational(1));
+    }
+    string tactic;
+    Gaussian g;
+    Rational m, rate;
+    bool bilateral, upper;
+    string direction() { return upper ? "_side true " : " "; }
+    if (weight(a,b,source,g) && gaussianRank(point.a,g,upper))
+        tactic = "qsym_rank_gaussian" ~ direction() ~ "(" ~ g.mean.toString ~ ") (" ~ g.variance.toString ~ ")";
+    else if (exponentialDensity(m,rate,bilateral) && exponentialRank(point.a,m,rate,bilateral,upper))
+        tactic = (bilateral ? "qsym_rank_laplace" ~ direction() ~ "(" ~ m.toString ~ ") " :
+            "qsym_rank_exponential" ~ direction()) ~ "(" ~ rate.toString ~ ")";
+    else return Report.init;
+    auto law = Collected("[0≤@axis@∧@axis@≤1]·λ[@axis@]","ℝ",
+        "Distribution.Convolution.law (Distribution.Uniform.pdf 0 1)","1",null,null,"0","1");
+    return Report(law,markers ? "MarkedBoundedNormalized" : "BoundedNormalized",tactic,null,true);
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    auto image(string density, string cdf) {
+        FunctionSyntax syntax;
+        auto law = "weightD(λ(t:ℝ)." ~ density ~ ",lebesgueD())";
+        auto result = syntax.run(a,"bindD(" ~ law ~ ",λ(x:ℝ).δ(" ~ cdf ~ "))");
+        return continuousRank(a,result,false);
+    }
+    enum normal = "exp(-(t-1)^2/4)/sqrt(4*π)";
+    assert(image(normal,"erfc((1-x)/2)/2").law.literal.length);
+    assert(image(normal,"erfc((x-1)/2)/2").law.literal.length);
+    assert(!image(normal,"erfc((1-x)/3)/2").law.literal.length);
+    assert(!image(normal,"erfc(-x/2)/2").law.literal.length);
+    assert(!image(normal,"erfc((1-x)/2)").law.literal.length);
+    assert(!image("exp(-(t-1)^2/4)","erfc((1-x)/2)/2").law.literal.length);
+    enum exponential = "[0≤t]*(2*exp(-2*t))";
+    assert(image(exponential,"[0≤x]*(1-exp(-2*x))").law.literal.length);
+    assert(image(exponential,"[0≤x]*exp(-2*x)+[x<0]*1").law.literal.length);
+    assert(!image(exponential,"[0≤x]*(1-exp(-x))").law.literal.length);
+    assert(!image("2*exp(-2*t)","[0≤x]*(1-exp(-2*x))").law.literal.length);
+    enum bilateral = "exp(-abs(t-3)/2)/4";
+    enum lower = "[x<3]*exp((x-3)/2)/2";
+    enum upper = "[3≤x]*(1-exp((3-x)/2)/2)";
+    assert(image(bilateral,lower ~ "+" ~ upper).law.literal.length);
+    assert(!image(bilateral,"[x≤3]*exp((x-3)/2)/2+" ~ upper).law.literal.length);
+    assert(!image(bilateral,lower ~ "+[3≤x]*(1-exp(3-x)/2)").law.literal.length);
+}

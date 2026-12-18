@@ -39,10 +39,26 @@ theorem root_gap_pos {x k r : ℝ} (hx : 0 < x) (hr : 0 ≤ r)
   exact sub_pos.mpr (lt_of_not_ge (fun le =>
     (not_le.mpr h) (pow_le_pow_left₀ hx.le le 2)))
 
+/-- A decaying exponential lies at most one, strictly below one away
+    from the origin. Keep the equality case separate. -/
+theorem exp_gap_pos {x k r : ℝ} (hk : 0 < k) (hr : r ≤ 0)
+    (gap : k < x ∨ k ≤ x ∧ r < 0) : 0 < x - k * Real.exp r := by
+  apply sub_pos.mpr
+  rcases gap with h|⟨h,hr'⟩
+  · simpa using lt_of_le_of_lt (mul_le_mul_of_nonneg_left (Real.exp_le_one_iff.mpr hr) hk.le)
+      (show k * 1 < x by simpa)
+  · exact lt_of_lt_of_le (mul_lt_of_lt_one_right hk (Real.exp_lt_one_iff.mpr hr')) h
+
+theorem mask_inverse {x : Option ℝ} {z : ℝ} (hz : 0 < z) (hx : x = some z) :
+    Value.mask (Value.nonzero x) (Value.inv x) = some z⁻¹ := by
+  subst x
+  simp [Value.mask, Value.nonzero, Value.inv, hz.ne']
+
 macro "qsym_factor_positive" : tactic => `(tactic| (
   repeat' first
     | positivity
     | apply root_gap_pos <;> norm_num
+    | apply exp_gap_pos <;> norm_num
     | apply mul_pos
     | apply add_pos
 ))

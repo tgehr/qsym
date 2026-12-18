@@ -460,7 +460,13 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  have hw : _ = displayed γ ξ ρ := " ~ reweighted ~ "\n" ~
             "  rw [sourceSound γ ξ ρ, ← hw]\n" ~
             "  unfold answer\n";
-        if (!unnormalized)
+        if (!unnormalized && report.restriction.symbolicMass)
+            code ~= "  have hz : 0 < " ~ law.mass ~ " := by qsym_factor_positive\n" ~
+                "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") hz ?_ ?_ ?_\n" ~
+                "  · apply Distribution.mask_inverse hz\n    change (SourceMass.answer γ).evalDirect ξ ρ = _\n" ~
+                "    unfold SourceMass.answer\n    qsym_collect_casts\n    qsym_collect_pairing\n" ~
+                "  · qsym_stat " ~ densityMass ~ "\n";
+        else if (!unnormalized)
             code ~= "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") (by norm_num) ?_ ?_ ?_\n" ~
                 "  · qsym_collect_casts <;> norm_num\n  · qsym_stat " ~ densityMass ~ "\n";
         else if (densityMass.length)

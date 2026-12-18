@@ -41,8 +41,8 @@ package string positive(Arena a, Bindings b, uint id, ref uint budget) {
         if (arg.length) return "(" ~ arg ~ ")⁻¹";
     }
     if (n.op == Op.add) {
-        // Compare x > k·√r using exact squares. An undecidable sign leaves
-        // the coefficient untouched, including at equality.
+        // Compare x > k·√r by squaring or x > k·exp(r) by bounding
+        // exp(r) at zero. Leave uncertain signs and equality untouched.
         foreach (swap; [false,true]) {
             auto root = a.view(a.at(swap ? n.b : n.a));
             Number k, r;
@@ -52,8 +52,12 @@ package string positive(Arena a, Bindings b, uint id, ref uint budget) {
             if (!left && !b.literalNumber(a.at(root.b),k)) continue;
             root = a.view(a.at(left ? root.b : root.a));
             if (k.re >= Rational(0) || k.re.words > 64 || root.op != Op.builtin ||
-                root.value != Builtin.sqrtR || !b.literalNumber(a.at(root.a),r) ||
-                r.re < Rational(0) || r.re.words > 64 || k.re*k.re*r.re >= x.re*x.re) continue;
+                !b.literalNumber(a.at(root.a),r) || r.re.words > 64) continue;
+            if (root.value == Builtin.expR && r.re <= Rational(0) &&
+                (-k.re < x.re || -k.re == x.re && r.re < Rational(0)))
+                return "((" ~ x.re.toString ~ " : ℝ) - (" ~ (-k.re).toString ~
+                    " : ℝ) * Real.exp (" ~ r.re.toString ~ "))";
+            if (root.value != Builtin.sqrtR || r.re < Rational(0) || k.re*k.re*r.re >= x.re*x.re) continue;
             return "((" ~ x.re.toString ~ " : ℝ) - (" ~ (-k.re).toString ~
                 " : ℝ) * Real.sqrt (" ~ r.re.toString ~ "))";
         }

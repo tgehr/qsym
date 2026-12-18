@@ -298,6 +298,7 @@ import QSym.ReverseProduct
 import QSym.AutomatonSearch
 import QSym.RandomSearch
 import QSym.AutomatonRun
+import QSym.ContinuousRank
 import QSym.RowConcat
 import QSym.RowConstant
 import QSym.RowImage

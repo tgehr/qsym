@@ -21,6 +21,7 @@ struct GuardedPoint {
 
 struct RetainedDensity {
     BindingResult weighted, mass;
+    bool symbolicMass;
 }
 
 struct PointSupport {
@@ -212,7 +213,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (order.available) return order;
     }
     if (normalize && !mean && !errorOnly) {
-        import qsym.gaussianreport : gaussianPartition;
+        import qsym.gaussianreport : gaussianPartition, continuousRank;
+        auto rank = continuousRank(a,result,markers);
+        if (rank.available) return rank;
         auto pieces = gaussianPartition(a,result,markers);
         if (pieces.available) return pieces;
         if (!markers) {
@@ -850,11 +853,9 @@ private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
 /// inside an arbitrary expression with partial observations.
 private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionResult result,
                                 string axis, bool normalize = false) {
-    import qsym.statistics : statistics;
-    import qsym.ir : Rational;
+    import qsym.ir : Number, Rational, Sort;
     auto b = result.bindings;
     import qsym.collected : outcomeType;
-    import qsym.ir : Sort;
     if (!axis.length || !b.integrateContinuous() || outcomeType(result,false) != b.scalarType(Sort.real_) ||
         hasNegativeScale(a,result)) return Report.init;
     auto bind = b.node(result.reduction.output);
@@ -875,10 +876,26 @@ private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionRes
         witness = rowSupport(result,kernel.a,testsOnly,&point);
     }
     if (!witness.length) return Report.init;
-    Statistics* stats;
+    BindingResult mass;
+    string evidence;
+    Number literal;
+    uint symbolic = uint.max;
     if (testsOnly) {
-        stats = statistics(a,result,false,false);
-        if (stats is null || normalize && stats.evidence.zero) return Report.init;
+        auto total = b.distribution(b.empty(),BoundOp.distributionMass,[result.reduction.output]);
+        mass = b.normalize(total,4096,true);
+        auto value = b.node(mass.output);
+        if (mass.exhausted || value.op != BoundOp.scalar) return Report.init;
+        if (b.literalNumber(a.at(value.data),literal)) {
+            if (literal.words > 256 || literal.re < Rational(0) || normalize && literal.re.zero)
+                return Report.init;
+            evidence = literal.re.toString;
+        } else {
+            import qsym.factorreport : positive;
+            uint budget = 64;
+            evidence = positive(a,b,value.data,budget);
+            if (!evidence.length) return Report.init;
+            symbolic = value.data;
+        }
     }
     auto body = b.at(kernel.a), inner = b.context(body);
     auto retained = b.distribution(inner,BoundOp.distributionMass,[body]);
@@ -889,7 +906,10 @@ private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionRes
         auto mul = a.mul(a.real_(1),a.real_(1),true);
         auto input = b.at(b.node(b.at(source.a)).a);
         auto numerator = b.primitive(mul,[input,retained]);
-        auto factor = b.scalar(inner,a.real_(Rational(1)/stats.evidence));
+        // The positive-factor proof justifies the reciprocal. Keep the
+        // nonzero mask in the expression while reducing the weighted row.
+        auto factor = b.scalar(inner,symbolic == uint.max ?
+            a.real_(Rational(1)/literal.re) : a.mask(a.nonzero(a.at(symbolic)),a.inv(a.at(symbolic))));
         auto f = b.lambda(b.primitive(mul,[numerator,factor]));
         weighted = b.distribution(b.empty(),BoundOp.distributionWeight,[f,b.at(source.b)]);
     } else {
@@ -909,9 +929,10 @@ private Report restrictedDensity(Arena a, ref FunctionSyntax syntax, FunctionRes
     report.tactic = witness;
     report.restriction = new RetainedDensity;
     report.restriction.weighted = trace;
-    if (stats !is null) {
-        report.restriction.mass = stats.total;
-        report.law.mass = stats.evidence.toString;
+    if (testsOnly) {
+        report.restriction.mass = mass;
+        report.restriction.symbolicMass = symbolic != uint.max;
+        report.law.mass = evidence;
     }
     return report;
 }
