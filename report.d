@@ -1410,7 +1410,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto series = geometricReport(a,result,axis);
     if (series.tactic.length)
         return Report(series.law,"Normalized",series.tactic,series.law.mean.length ? series.tactic : null,true);
-    if (!result.bindings.integrateContinuous()) return probeReport(a,result,false);
+    if (!result.bindings.integrateContinuous()) return probeReport(a,result,false,true,syntax);
     import qsym.intervalimage : intervalImage;
     import qsym.finiteimages : finiteImages;
     auto finite = finiteImages(a,result,false,true);
@@ -1448,7 +1448,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto normal = affineNormal(a,result,false);
     if (normal.available) return normal;
     auto smooth = smoothLaw(a, result);
-    return smooth.available ? smooth : probeReport(a,result,false);
+    return smooth.available ? smooth : probeReport(a,result,false,true,syntax);
 }
 
 private Report affineNormal(Arena a, FunctionResult result, bool checked) {
@@ -1626,7 +1626,7 @@ private Report constantReport(Arena a, FunctionResult result, bool markers, bool
 /// A probe reading is useful even when no finite presentation can replace
 /// the kernel itself. The same finite collector checks the reconstructed
 /// leaves, their carrier and signs. The trace proves the law for all tests.
-private Report probeReport(Arena a, FunctionResult result, bool markers, bool normalize = true) {
+private Report probeReport(Arena a, FunctionResult result, bool markers, bool normalize = true, FunctionSyntax* syntax = null) {
     import qsym.finite : probeSupport, scoreQuery, WeightedAtom;
     import qsym.collected : outcomeType;
     import qsym.types : TypeId;
@@ -1688,6 +1688,12 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     result.reduction.output = tree;
     auto finite = markers ? checkedCollected(a,result,normalize) : collected(a,result,normalize);
     if (!finite.literal.length) finite = productCollected(a,result,markers,normalize);
+    bool parameters;
+    if (!finite.literal.length && !markers && syntax !is null && proof.arguments.length) {
+        import qsym.scoreprobe : parameterPoints;
+        finite = parameterPoints(a,b,atoms[0..count],*syntax,normalize);
+        parameters = true;
+    }
     if (!finite.literal.length) return Report.init;
     string mean;
     if (normalize && finite.mean.length)
@@ -1715,6 +1721,7 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
             : "refine Distribution." ~ raw ~ " probeProof ?_\n  intro f\n  " ~ finish;
         report.meanTactic = null;
     }
+    report.symbolicLaw = parameters;
     report.probe = proof;
     report.probedTree = tree;
     return report;
@@ -1775,7 +1782,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto absent = nullProjection(a,result,false,false);
             if (absent.available) return absent;
         }
-        return probeReport(a,result,markers,false);
+        return probeReport(a,result,markers,false,syntax);
     }
     return Report(law,"TotalEq","qsym_collect",
                   law.mean.length ? "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing" : null);

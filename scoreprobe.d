@@ -1,5 +1,6 @@
 module qsym.scoreprobe;
 
+import qsym.functional : FunctionSyntax;
 import qsym.binding : Bindings, BoundOp, BoundTerm, BindingResult, Scope;
 import qsym.finite : WeightedAtom, linearWeights;
 import qsym.ir : Arena, Rational, Sort;
@@ -18,7 +19,74 @@ package struct ObservationProbe {
     CheckedChoice* choice;
 }
 
-/// Abstract applications of the score to closed values while retaining
+/// Polynomials over scalar parameters are defined at every assignment.
+/// A bound variable (including an integration coordinate) is not a scalar
+/// parameter. Reject it and partial operations before abstracting the score.
+private string parameterPoint(Arena a, Bindings b, uint id) {
+    import qsym.ir : Builtin, Number, Op, Term;
+    import std.conv : text;
+    auto point = b.node(b.at(id));
+    if (point.op != BoundOp.scalar) return null;
+    auto root = a.at(point.data);
+    string field;
+    switch (a.sort(root)) {
+        case Sort.natural: field = "natural"; break;
+        case Sort.integer: field = "integer"; break;
+        case Sort.rational: field = "rational"; break;
+        case Sort.real_: field = "real"; break;
+        default: return null;
+    }
+    uint fuel = 256;
+    string read(Term t) {
+        if (!fuel || a.sort(t) != a.sort(root)) return null;
+        --fuel;
+        auto n = a.view(t);
+        if (n.op == Op.variable) return text("(ξ.",field," ",n.value,")");
+        Number x;
+        if (b.literalNumber(t,x) && x.re.words <= 64)
+            return "(" ~ x.re.toString ~ ")";
+        if (n.op == Op.pow) {
+            auto base = read(a.at(n.a));
+            return base.length ? text("(",base," ^ ",n.value,")") : null;
+        }
+        string op;
+        if (n.op == Op.add) op = " + ";
+        else if (n.op == Op.mul) op = " * ";
+        else if (n.op == Op.builtin) {
+            switch (cast(Builtin)n.value) {
+                case Builtin.addN, Builtin.addZ, Builtin.addQ: op = " + "; break;
+                case Builtin.mulN, Builtin.mulZ, Builtin.mulQ: op = " * "; break;
+                default: return null;
+            }
+        } else return null;
+        auto left = read(a.at(n.a)), right = read(a.at(n.b));
+        return left.length && right.length ? "(" ~ left ~ op ~ right ~ ")" : null;
+    }
+    return read(root);
+}
+
+/// Present the same points used by the linear proof. Equal values at a
+/// particular parameter assignment simply contribute to the same atom.
+package auto parameterPoints(Arena a, Bindings b, WeightedAtom[] atoms,
+                             ref FunctionSyntax syntax, bool normalize) {
+    import qsym.collected : Collected, Points, scalarCarrier;
+    if (!atoms.length || !syntax.scalar.variables.length) return Collected.init;
+    Points points;
+    Rational total;
+    foreach (atom; atoms) {
+        auto value = b.node(atom.dirac).a;
+        auto literal = parameterPoint(a,b,value);
+        if (!literal.length) return Collected.init;
+        auto shown = syntax.scalar.format(a,a.at(b.node(b.at(value)).data));
+        points.add("(" ~ shown ~ ")",literal,atom.weight);
+        total = total + atom.weight;
+        if (total.words > 512) return Collected.init;
+    }
+    auto ty = b.type(b.at(b.node(atoms[0].dirac).a));
+    return points.render(scalarCarrier(b.typePool.view(ty).kind),total,Rational(0),normalize);
+}
+
+/// Abstract applications of the score to values independent of local binders while retaining
 /// every integral, mask and arithmetic operation. Independent real binders
 /// make the existing scalar integration rules applicable. In the certificate
 /// they are instantiated at the actual score values, including markers that
@@ -41,8 +109,11 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
     bool closedPoint(uint id, out string literal, out Rational[] values) {
         auto printer = ProductPrinter(a,b);
         string shown;
-        return printer.point(id,shown,literal,values) ||
-               closedRealPoint(a,b,id,shown,literal);
+        if (printer.point(id,shown,literal,values) ||
+            closedRealPoint(a,b,id,shown,literal)) return true;
+        if (markers) return false;
+        literal = parameterPoint(a,b,id);
+        return literal.length != 0;
     }
     bool scoreDomain(uint id, uint depth, uint nest = 0) {
         import qsym.ir : Op;
@@ -78,8 +149,8 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
             if (failure) literal = flat ? "0" : "f .zero";
             else {
                 if (markers && value.op != BoundOp.distributionDirac) return false;
-                // A variable, in particular an integration variable, is
-                // not a literal point and cannot leave its binder.
+                // Scalar parameters live in ξ, but no local or integration
+                // variable may escape through a score application.
                 if (!closedPoint(markers ? value.a : n.b,literal,values)) return false;
                 literal = markers && !flat ? "f (.dirac (" ~ literal ~ "))" : "f (" ~ literal ~ ")";
             }
