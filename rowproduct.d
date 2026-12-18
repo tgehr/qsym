@@ -112,7 +112,7 @@ private struct Product {
     // may ignore the input of an application, but evaluation of that
     // argument must still be total. Look through such an application
     // only when qsym itself proves its domain.
-    bool independentBit(uint i) {
+    bool independentBit(uint i, bool checked) {
         auto term = node(i);
         if (term.op == BoundOp.apply) {
             auto f = inside(term.a,BoundOp.lambda);
@@ -126,7 +126,7 @@ private struct Product {
             auto s = node(id);
             if (s.op != BoundOp.distributionScale ||
                 !(scalar(s.a,Op.numberLit,Sort.real_) || scalar(s.a,Op.realLit,Sort.real_)) ||
-                !boolean(inside(s.b,BoundOp.distributionDirac),value)) return false;
+                !boolean(checked ? success(s.b) : inside(s.b,BoundOp.distributionDirac),value)) return false;
             weight = a.number(a.at(node(s.a).data)).re;
             return weight >= Rational(0);
         }
@@ -136,13 +136,13 @@ private struct Product {
 
     // Check the entire lookup, including out-of-range reads, the write
     // address, and the use of the old value at every other address.
-    bool writeAt(uint i) {
+    bool writeAt(uint i, uint depth) {
         uint size, fn;
-        if (!pair(i,size,fn) || !parameter(inside(size,BoundOp.first),1)) return false;
+        if (!pair(i,size,fn) || !parameter(inside(size,BoundOp.first),depth)) return false;
         auto body = node(inside(fn,BoundOp.lambda)), range = node(body.a);
         auto row = inside(range.b,BoundOp.first);
         if (body.op != BoundOp.conditional || node(body.c).op != BoundOp.bottom ||
-            !builtin(body.a,Builtin.ltN) || !variable(range.a,0) || !parameter(row,2) ||
+            !builtin(body.a,Builtin.ltN) || !variable(range.a,0) || !parameter(row,depth+1) ||
             !primitive(body.b,Op.or_)) return false;
         auto split = node(body.b), left = node(split.a), right = node(split.b), old = node(right.b);
         if (!primitive(split.a,Op.and_) || !primitive(split.b,Op.and_) ||
@@ -151,17 +151,21 @@ private struct Product {
         auto diff = node(difference(left.a)), neg = node(diff.b);
         return builtin(diff.a,Builtin.castNZ) && node(diff.a).a == range.a &&
             builtin(diff.b,Builtin.mulZ) && literal(neg.a,a.integer(-1)) &&
-            builtin(neg.b,Builtin.castNZ) && variable(inside(node(neg.b).a,BoundOp.first),2);
+            builtin(neg.b,Builtin.castNZ) && variable(inside(node(neg.b).a,BoundOp.first),depth+1);
     }
 
     // Resolve a finite callback iterator at length+1 stages. The zero
     // stage returns a callback; the last visit returns the completed row.
-    bool staged(uint root) {
+    bool staged(uint root, bool checked = false) {
         import qsym.simplify : simplify;
-        auto copy = node(root), launch = node(copy.a), run = node(inside(launch.b,BoundOp.lambda));
-        if (copy.op != BoundOp.distributionBind ||
-            !variable(inside(inside(copy.b,BoundOp.lambda),BoundOp.distributionDirac),0) ||
-            launch.op != BoundOp.distributionBind || run.op != BoundOp.apply || !variable(run.a,0)) return false;
+        if (!checked) {
+            auto copy = node(root);
+            if (copy.op != BoundOp.distributionBind ||
+                !variable(inside(inside(copy.b,BoundOp.lambda),BoundOp.distributionDirac),0)) return false;
+            root = copy.a;
+        }
+        auto launch = node(root), run = node(inside(launch.b,BoundOp.lambda));
+        if (launch.op != BoundOp.distributionBind || run.op != BoundOp.apply || !variable(run.a,0)) return false;
         uint start, seed, len, lookup;
         if (!pair(run.b,start,seed) || !literal(start,a.natural_(0)) || !pair(seed,len,lookup) ||
             node(len).op != BoundOp.scalar || node(inside(lookup,BoundOp.lambda)).op != BoundOp.bottom) return false;
@@ -178,15 +182,26 @@ private struct Product {
             !builtin(prev.b,Builtin.subN) || !variable(node(prev.b).a,0) || !literal(node(prev.b).b,a.natural_(1)))
             return false;
         auto body = node(inside(inside(inside(build.b,BoundOp.lambda),BoundOp.distributionDirac),BoundOp.lambda));
-        auto stop = node(body.a), draw = node(body.b), next = node(inside(draw.b,BoundOp.lambda));
-        uint position, updated;
+        // In a checked bind the outcome marker occupies one extra slot
+        // between the sampled coordinate and the previous state.
+        uint source, continuation, position, updated;
+        uint depth = checked ? 2 : 1;
+        if (checked) {
+            if (!checkedBind(body.b,source,continuation)) return false;
+        } else {
+            auto draw = node(body.b);
+            if (draw.op != BoundOp.distributionBind) return false;
+            source = draw.a;
+            continuation = inside(draw.b,BoundOp.lambda);
+        }
+        auto stop = node(body.a), next = node(continuation);
         if (body.op != BoundOp.conditional || !builtin(body.a,Builtin.ltN) ||
             !variable(inside(stop.a,BoundOp.first),0) || node(stop.b).op != BoundOp.scalar ||
-            !parameter(inside(body.c,BoundOp.distributionDirac),0) ||
-            draw.op != BoundOp.distributionBind || next.op != BoundOp.apply || !variable(next.a,2) ||
+            !parameter(checked ? success(body.c) : inside(body.c,BoundOp.distributionDirac),0) ||
+            next.op != BoundOp.apply || !variable(next.a,depth+1) ||
             !pair(next.b,position,updated) || !builtin(position,Builtin.addN) ||
-            !variable(inside(node(position).a,BoundOp.first),1) || !literal(node(position).b,a.natural_(1)) ||
-            !writeAt(updated) || !independentBit(draw.a)) return false;
+            !variable(inside(node(position).a,BoundOp.first),depth) || !literal(node(position).b,a.natural_(1)) ||
+            !writeAt(updated,depth) || !independentBit(source,checked)) return false;
         auto end = simplify(a,a.at(node(stop.b).data));
         auto fuel = simplify(a,a.call(Builtin.addN,[count,a.natural_(1)]));
         return !end.exhausted && end.output == count && !fuel.exhausted && fuel.output == a.at(node(iter.b).data);
@@ -264,6 +279,7 @@ private struct Product {
     bool source(uint call, uint depth = 0) {
         auto app = node(call);
         if (app.op == BoundOp.distributionBind) {
+            if (staged(call,true)) return true;
             // A fresh bind is essential. The second draw must itself be
             // a closed product, independent of the first sampled row.
             uint x, y, body, result;

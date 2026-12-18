@@ -103,15 +103,20 @@ theorem raw_staged (n : ℕ) (q p : ℝ) (a b : α) (v : List α → β)
 #qsym_check_axioms callback
 #qsym_check_axioms put
 
-macro "qsym_staged_product " n:term:max q:term:max p:term:max : tactic => `(tactic| (
-  qsym_loop_evaluate
-  first
-  | refine normalized_staged $n $q $p false true row (by norm_num) ?_
-  | refine raw_staged $n $q $p false true row ?_
+/-- Resolve the common callback iterator before checking a row step.
+The checked variant keeps the sampled value inside a success marker. -/
+macro "qsym_stage_open" : tactic => `(tactic| (
   simp only [Option.map_some, Option.some_bind, Tensor.pairValue, consSome, Tensor.nilValue]
   rw [callback]
   simp only [Option.some_bind, mapSome, consSome, applyStage, applyStageAt]
-  refine staged_bind $n $q $p false true (buffer $n) row ?_ ?_
+))
+
+theorem two_bind (a b : α) (q p : ℝ) (k : α → Option (D β)) :
+    bindValue (addValue (scaleValue (some q) (some (.dirac a)))
+                       (scaleValue (some p) (some (.dirac b)))) (some k) =
+      addValue (scaleValue (some q) (k a)) (scaleValue (some p) (k b)) := rfl
+
+macro "qsym_stage_steps" : tactic => `(tactic| (
   all_goals
     intro g xs h
     norm_num [buffer, row, consSome, Tensor.getValue, Tensor.nilValue, Tensor.pairValue,
@@ -119,7 +124,18 @@ macro "qsym_staged_product " n:term:max q:term:max p:term:max : tactic => `(tact
       Functions.castZQ, Functions.castQR, Functions.maxR, Functions.addZ, Functions.mulZ,
       Functions.ltN, Functions.addN, Functions.mulN, Binding.conditionalValue, Value.not,
       Functions.nonzeroZ, h, max_eq_right, Nat.cast_nonneg]
-    all_goals simp [add_neg_eq_zero, stagedAnd, put _ _ h] <;> rfl
+    all_goals simp [add_neg_eq_zero, stagedAnd, put _ _ h, two_bind, massValue, integrate,
+        Value.nonzero, Value.not, Binding.conditionalValue, BinaryWalk.point_bind] <;> rfl
+))
+
+macro "qsym_staged_product " n:term:max q:term:max p:term:max : tactic => `(tactic| (
+  qsym_loop_evaluate
+  first
+  | refine normalized_staged $n $q $p false true row (by norm_num) ?_
+  | refine raw_staged $n $q $p false true row ?_
+  qsym_stage_open
+  refine staged_bind $n $q $p false true (buffer $n) row ?_ ?_
+  qsym_stage_steps
 ))
 
 end QSym.Distribution.IndependentProduct

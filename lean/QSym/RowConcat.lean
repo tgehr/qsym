@@ -1,4 +1,5 @@
 import QSym.ReverseProduct
+import QSym.StagedProduct
 
 /-! Composition of independent products through a checked row concatenation.
 The law of the second product is checked under the first binder. This allows
@@ -91,6 +92,23 @@ theorem checked_point (x : α) (missing : Option (D β)) (f : α → Option (D �
       missing (bindValue (some (.dirac x)) (some f)) = f x := by
   simp [massValue, integrate, Value.nonzero, Value.not, Binding.conditionalValue, BinaryWalk.point_bind]
 
+/-- Storing a success marker around each coordinate leaves the independent
+product intact under an arbitrary checked consumer. -/
+theorem staged_rows (n : ℕ) (q p : ℝ)
+    {seed : Buffer → Option (D (D Row))}
+    {step : (Buffer → Option (D (D Row))) → Buffer → Option (D (D Row))}
+    (finish : ∀ g (xs : List Bool), xs.length = n →
+      step g (buffer n xs) = some (.dirac (.dirac (row xs))))
+    (advance : ∀ g (xs : List Bool), xs.length < n → step g (buffer n xs) =
+      addValue (scaleValue (some q) (g (buffer n (xs ++ [false]))))
+               (scaleValue (some p) (g (buffer n (xs ++ [true]))))) :
+    step^[n+1] seed (buffer n []) = sampled n q p row := by
+  rw [staged n q p false true (buffer n) (fun xs => Presentation.dirac (row xs))
+    seed step finish advance]
+  exact product_eq _ _ _ _ _ _
+
+#qsym_check_axioms staged_rows
+
 macro "qsym_draw_leaf " n:term:max q:term:max p:term:max : tactic =>
   `(tactic| (
     first
@@ -99,6 +117,9 @@ macro "qsym_draw_leaf " n:term:max q:term:max p:term:max : tactic =>
     | (refine forward_eq $n $q $p false true state row ?_ ?_
        · qsym_loop_transition
        · qsym_loop_transition)
+    | (qsym_stage_open
+       refine staged_rows $n $q $p ?_ ?_
+       qsym_stage_steps)
   ))
 
 /-- Each node is a checked bind of two freshly sampled rows. The
