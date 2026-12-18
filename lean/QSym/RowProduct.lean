@@ -51,11 +51,26 @@ theorem appendLookup (xs : List Bool) (v : Bool) (x : ℕ) :
 #qsym_check_axioms appendLookup
 #qsym_check_axioms fieldAt
 
+/-- Expose total arithmetic when both arguments are available. This also
+evaluates lengths in loop bounds and row lookups before checking a scan. -/
+theorem addLength (i j : ℕ) : Functions.addN.apply (some i) (some j) = some (i+j) := by
+  simp [Function2.apply, Functions.addN]
+
+theorem mulLength (i j : ℕ) : Functions.mulN.apply (some i) (some j) = some (i*j) := by
+  simp [Function2.apply, Functions.mulN]
+
+theorem powLength (i j : ℕ) : Functions.powNN.apply (some i) (some j) = some (i^j) := by
+  simp [Function2.apply, Functions.powNN]
+
+#qsym_check_axioms addLength
+#qsym_check_axioms mulLength
+#qsym_check_axioms powLength
+
 macro "qsym_loop_evaluate" : tactic => `(tactic| (
   simp only [Readable.vector, eval_addZ, eval_mulZ, eval_addN, eval_mulN, Binding.Expr.evalDirect_eq,
     Binding.Expr.eval, Binding.Env.cons, Expr.eval]
   try qsym_uniform_eval
-  try simp only [initial]
+  try simp only [initial, addLength, mulLength, powLength]
 ))
 
 macro "qsym_materialize_fields " h:ident : tactic => `(tactic| (

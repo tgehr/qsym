@@ -57,13 +57,22 @@ variable (n : ℕ) (q p : ℝ) (a b : α) (v : List α → D β) (w : List α �
     (step : ∀ i, SnocStep F q p a b v i)
     (applied : ∀ xs : List α, xs.length = n → k (v xs) = some (.dirac (.dirac (w xs))))
 
+include start step in
+theorem countdown_source :
+    ((Atomic.functionValue (some F)).bind (fun f => (some n).bind f)) =
+      some (tree q p a b v n []) := by
+  change (Recursion.settle (fun j => Recursion.iterate F j n)).orElse
+    (fun _ => Atomic.kernelValueAt (fun h y => (F h).bind (· y)) n) = _
+  rw [Recursion.settle_eq_some (n+1) (snoc_iterate q p a b v start step n)]
+  rfl
+
+#qsym_check_axioms countdown_source
+
 include start step applied in
 theorem countdown_eq :
     bindValue ((Atomic.functionValue (some F)).bind (fun f => (some n).bind f)) (some k) =
       some (tree q p a b (fun ys => Presentation.dirac (w ys)) n []) := by
-  change bindValue ((Recursion.settle (fun j => Recursion.iterate F j n)).orElse
-    (fun _ => Atomic.kernelValueAt (fun h y => (F h).bind (· y)) n)) _ = _
-  rw [Recursion.settle_eq_some (n+1) (snoc_iterate q p a b v start step n)]
+  rw [countdown_source n q p a b v start step]
   exact tree_bind n q p a b v (fun ys => Presentation.dirac (w ys)) k applied n [] (by simp)
 
 include start step applied in
@@ -87,12 +96,8 @@ end
 
 /-- Replay the countdown using the exact kernels after simplification.
 The two administrative binds are composed before testing the append. -/
-macro "qsym_countdown_steps " n:term:max q:term:max p:term:max w:term:max : tactic =>
+macro "qsym_countdown_source_steps" : tactic =>
   `(tactic| (
-    qsym_loop_evaluate
-    first
-    | refine countdown_raw $n $q $p false true (fun xs => .dirac (row xs)) $w ?_ ?_ ?_
-    | refine countdown $n $q $p false true (fun xs => .dirac (row xs)) $w (by norm_num) ?_ ?_ ?_
     · intro g
       simp [Functions.nonzeroZ, Function1.apply, Value.not, Binding.conditionalValue,
         Functions.addZ, Functions.castNZ, Functions.mulZ, Function2.apply, Value.add, Value.mul,
@@ -111,6 +116,15 @@ macro "qsym_countdown_steps " n:term:max q:term:max p:term:max w:term:max : tact
         Function1.apply, Function2.apply, Tensor.getValue, Tensor.pairValue, Tensor.consValue,
         Tensor.nilValue, appendLookup, bind_addValue, bind_scaleValue]
       try rfl
+  ))
+
+macro "qsym_countdown_steps " n:term:max q:term:max p:term:max w:term:max : tactic =>
+  `(tactic| (
+    qsym_loop_evaluate
+    first
+    | refine countdown_raw $n $q $p false true (fun xs => .dirac (row xs)) $w ?_ ?_ ?_
+    | refine countdown $n $q $p false true (fun xs => .dirac (row xs)) $w (by norm_num) ?_ ?_ ?_
+    qsym_countdown_source_steps
   ))
 
 macro "qsym_countdown_row " n:term:max q:term:max p:term:max w:term:max : tactic =>
