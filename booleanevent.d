@@ -44,6 +44,20 @@ package struct BooleanEvent {
         return r;
     }
 
+    // For a total Boolean fold, the mean of the numeric encoding is
+    // its acceptance probability, including when the length is symbolic.
+    Report expectation(string axis) {
+        auto r = report(axis,false);
+        r.relation = "Automaton.Marked (errorProbability ξ)";
+        r.leanError = "0";
+        r.law.score = "fun x : Bool => if x then 1 else 0";
+        r.meanFromLaw = true;
+        r.law.mean = hit;
+        r.leanMean = leanHit;
+        r.meanTactic = "intro h\n  exact Distribution.Automaton.projectedMean (reported γ ξ ρ) h";
+        return r;
+    }
+
     // Normalize only after both branches are proved. In particular, do not
     // discard an undefined branch just because its coefficient is zero.
     static BooleanEvent mix(Rational u, Rational v, BooleanEvent x, BooleanEvent y, bool raw = false) {

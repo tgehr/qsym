@@ -141,6 +141,7 @@ macro "qsym_rows_steps " n:term:max q:term:max p:term:max w:term:max : tactic =>
   `(tactic| (
     qsym_loop_evaluate
     first
+    | refine image_rows $n $q $p $w ?_ ?_
     | refine image_rows_raw $n $q $p $w ?_ ?_
     | refine image_rows_normalized $n $q $p $w ?_ ?_ (by norm_num)
     · qsym_draw_rows $n $q $p

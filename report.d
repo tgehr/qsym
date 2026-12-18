@@ -179,18 +179,18 @@ private Report normalizedScale(Arena a, FunctionResult result, string axis) {
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
-    if (markers && !mean && syntax !is null) {
+    if (markers && syntax !is null) {
         import qsym.rowproduct : rowProduct;
-        auto rows = rowProduct(a,result,axis,normalize,*syntax);
-        if (rows.available) return rows;
+        auto rows = rowProduct(a,result,axis,normalize,*syntax,mean);
+        if (rows.available && (!mean || rows.meanFromLaw)) return rows;
         // A short draw can be expanded before it joins another row.
         // Switch to the unexpanded proof only when it gives a complete
         // observation. Export must replay the same reduction we observed.
         auto alternative = result;
         if (result.bindings !is null && !result.exhausted && !result.lowered &&
             result.bindings.compactFiniteRows(alternative.reduction)) {
-            rows = rowProduct(a,alternative,axis,normalize,*syntax);
-            if (rows.available) {
+            rows = rowProduct(a,alternative,axis,normalize,*syntax,mean);
+            if (rows.available && (!mean || rows.meanFromLaw)) {
                 result.reduction = alternative.reduction;
                 return rows;
             }

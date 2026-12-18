@@ -215,9 +215,9 @@ private struct Product {
         return true;
     }
 
-    BooleanEvent event(string n, string N) {
+    BooleanEvent event(string n, string N, bool mean = false) {
         bool symbolic = !a.isNumber(count);
-        if (scan.available) return scan.event(n,N,symbolic,p,left !is null);
+        if (scan.available) return scan.event(n,N,symbolic,p,left !is null,mean);
         if (search.word.length) return search.event(n,N,symbolic,p,left !is null);
         return BooleanEvent.init;
     }
@@ -380,15 +380,15 @@ private Report discardedProducts(Walk w, FunctionResult r, bool normalize, ref F
     return Report(law,"Normalized",proof ~ "qsym_normalize (" ~ law.mass ~ ")");
 }
 
-package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize, ref FunctionSyntax syntax) {
+package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize, ref FunctionSyntax syntax, bool mean = false) {
     Term[] lengths;
-    auto result = productReport(a,r,axis,normalize,syntax,lengths);
+    auto result = productReport(a,r,axis,normalize,syntax,lengths,mean);
     result.lengths = lengths;
     return result;
 }
 
 private Report productReport(Arena a, FunctionResult r, string axis, bool normalize,
-                             ref FunctionSyntax syntax, ref Term[] lengths) {
+                             ref FunctionSyntax syntax, ref Term[] lengths, bool mean) {
     if (r.bindings is null || r.exhausted || r.scalarOnly || r.lowered ||
         !r.bindings.integrateDiscrete()) return Report.init;
     auto w = Walk(a,r.bindings);
@@ -405,8 +405,13 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     bool symbolic = !a.isNumber(product.count);
     auto q = product.q.toString, p = product.p.toString;
     auto args = text(N," (",q,") (",p,")");
-    auto observation = product.event(n,N);
-    if (observation.proof.length) return observation.report(axis,normalize);
+    if (product.scan.numeric) return product.scan.distribution(axis,n,N,product.p,normalize);
+    auto observation = product.event(n,N,mean && normalize);
+    if (observation.proof.length) {
+        if (mean && normalize && product.scan.available) return observation.expectation(axis);
+        return observation.report(axis,normalize);
+    }
+    if (product.scan.available || product.search.word.length) return Report.init;
     string fresh(string name) {
         bool taken() {
             if (axis == name) return true;

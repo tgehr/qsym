@@ -6053,7 +6053,7 @@ final class Bindings{
 		enforce(type(yes)==type(no),"conditional branch type mismatch");
 		return intern(BoundNode(BoundOp.conditional,node(yes).context,node(yes).type,predicate.id,yes.id,0,no.id));
 	}
-	private BoundTerm rebuild(BoundTerm t,Scope target,BoundTerm[] args,Dimension delegate(uint) @safe dimensions=null){
+	package BoundTerm rebuild(BoundTerm t,Scope target,BoundTerm[] args,Dimension delegate(uint) @safe dimensions=null){
 		auto n=node(t);
 		TypeId mapped(uint id){ return dimensions is null?types[id]:pool.map(types[id],dimensions); }
 		final switch(n.op){
