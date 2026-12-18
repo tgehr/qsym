@@ -138,7 +138,43 @@ package final class Elementary{
 		result=roundInteger(Rational(numerator,denominator),ceiling);
 		return true;
 	}
+	// Propose a natural quotient after a coefficient has been collected
+	// in either scalar field. The law checks the original expression
+	// times the denominator, as well as the domain of the replacement.
+	private bool quotient(Term x,out Instance result){
+		Term uncast(Term v){
+			for(;;){
+				auto u=a.view(v);
+				if(u.op!=Op.builtin || !(u.value==Builtin.castQR || u.value==Builtin.castZQ || u.value==Builtin.castNZ)) return v;
+				v=a.at(u.a);
+			}
+		}
+		auto y=uncast(x),u=a.view(y);
+		if(u.op!=Op.mul&&!(u.op==Op.builtin&&u.value==Builtin.mulQ)) return false;
+		auto c=uncast(a.at(u.a)),z=uncast(a.at(u.b));
+		bool inverse(Term t){
+			auto v=a.view(t);
+			return v.op==Op.inv || (v.op==Op.builtin && v.value==Builtin.invQ);
+		}
+		if(inverse(z)||(!inverse(c)&&a.isNumber(z))){ auto v=c;c=z;z=v; }
+		if(a.sort(z)!=Sort.natural) return false;
+		if(inverse(c)){
+			auto d=uncast(a.at(a.view(c).a));
+			if(a.sort(d)!=Sort.natural) return false;
+			result=instantiate(a,Law.natural_floor_ratio,[x,z,d]);
+			return true;
+		}
+		if(!a.isNumber(c)) return false;
+		auto q=a.number(c).re;
+		if(q<=Rational(0)||q.integral) return false;
+		budget.spend(q.words);
+		Term lit(BigInt n){return a.number(Number(Rational(n,BigInt(1))),Sort.natural);}
+		auto n=q.numerator==1?z:a.mul(lit(q.numerator),z);
+		result=instantiate(a,Law.natural_floor_ratio,[x,n,lit(q.denominator)]);
+		return true;
+	}
 	private bool rounding(Builtin f,Term x,out Instance result){
+		if(f==Builtin.floorN&&quotient(x,result)) return true;
 		bool ceiling=f==Builtin.ceilR;
 		BigInt m;
 		if(a.isNumber(x)) m=roundInteger(a.number(x).re,ceiling);

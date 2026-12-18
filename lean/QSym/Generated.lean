@@ -3363,39 +3363,37 @@ theorem r_real_le_inverse_negative_bound (v_x : Option (Ty.denote .real)) (v_y :
 
 #qsym_check_axioms r_real_le_inverse_negative_bound
 
-theorem r_real_lt_inverse_scale_pos (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
-    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_z) (some true))
-    (hp1 : Value.Refines (Value.nonzero (Value.add v_z (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) (some true))
-    (hp2 : Value.Refines (Value.nonzero v_y) (some true)) :
-    Value.Refines (Value.lt v_y (Value.mul v_z (Value.inv v_x))) (Value.lt (Value.mul v_y (Value.inv v_z)) (Value.inv v_x)) := qsym_cached% by
-  exact Value.refines_real_lt_inverse_scale_pos v_x v_y v_z hp0
+theorem r_real_lt_right_scale_pos (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_z) (some true)) :
+    Value.Refines (Value.lt v_y (Value.mul v_z v_x)) (Value.lt (Value.mul v_y (Value.inv v_z)) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
 
-#qsym_check_axioms r_real_lt_inverse_scale_pos
+#qsym_check_axioms r_real_lt_right_scale_pos
 
-theorem r_real_le_inverse_scale_pos (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
-    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_z) (some true))
-    (hp1 : Value.Refines (Value.nonzero (Value.add v_z (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) (some true))
-    (hp2 : Value.Refines (Value.nonzero v_y) (some true)) :
-    Value.Refines (Value.le v_y (Value.mul v_z (Value.inv v_x))) (Value.le (Value.mul v_y (Value.inv v_z)) (Value.inv v_x)) := qsym_cached% by
-  exact Value.refines_real_le_inverse_scale_pos v_x v_y v_z hp0
+theorem r_real_le_right_scale_pos (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_z) (some true)) :
+    Value.Refines (Value.le v_y (Value.mul v_z v_x)) (Value.le (Value.mul v_y (Value.inv v_z)) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
 
-#qsym_check_axioms r_real_le_inverse_scale_pos
+#qsym_check_axioms r_real_le_right_scale_pos
 
-theorem r_real_lt_inverse_scale_neg (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
-    (hp0 : Value.Refines (Value.lt v_z (some (((0) : Int) : ℝ))) (some true))
-    (hp1 : Value.Refines (Value.nonzero v_y) (some true)) :
-    Value.Refines (Value.lt v_y (Value.mul v_z (Value.inv v_x))) (Value.lt (Value.inv v_x) (Value.mul v_y (Value.inv v_z))) := qsym_cached% by
-  exact Value.refines_real_lt_inverse_scale_neg v_x v_y v_z hp0
+theorem r_real_lt_right_scale_neg (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt v_z (some (((0) : Int) : ℝ))) (some true)) :
+    Value.Refines (Value.lt v_y (Value.mul v_z v_x)) (Value.lt v_x (Value.mul v_y (Value.inv v_z))) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
 
-#qsym_check_axioms r_real_lt_inverse_scale_neg
+#qsym_check_axioms r_real_lt_right_scale_neg
 
-theorem r_real_le_inverse_scale_neg (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
-    (hp0 : Value.Refines (Value.lt v_z (some (((0) : Int) : ℝ))) (some true))
-    (hp1 : Value.Refines (Value.nonzero v_y) (some true)) :
-    Value.Refines (Value.le v_y (Value.mul v_z (Value.inv v_x))) (Value.le (Value.inv v_x) (Value.mul v_y (Value.inv v_z))) := qsym_cached% by
-  exact Value.refines_real_le_inverse_scale_neg v_x v_y v_z hp0
+theorem r_real_le_right_scale_neg (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.lt v_z (some (((0) : Int) : ℝ))) (some true)) :
+    Value.Refines (Value.le v_y (Value.mul v_z v_x)) (Value.le v_x (Value.mul v_y (Value.inv v_z))) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
 
-#qsym_check_axioms r_real_le_inverse_scale_neg
+#qsym_check_axioms r_real_le_right_scale_neg
 
 theorem r_complex_nonzero_real (v_z : Option (Ty.denote .complex))
     (hp0 : Value.Refines (Value.nonzero (Functions.reC.apply v_z)) (some true)) :
@@ -13853,5 +13851,55 @@ theorem r_natural_div_upper_le (v_x : Option (Ty.denote .natural)) (v_y : Option
   all_goals qsym_rule
 
 #qsym_check_axioms r_natural_div_upper_le
+
+theorem r_natural_floor_integer (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Functions.floorN.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.floorR.apply v_x)))) (Functions.floorN.apply v_x) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_floor_integer
+
+theorem r_natural_floor_ratio (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.mul v_x (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d)))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))))) (some true))
+    (hp1 : Value.Refines (Functions.nonzeroZ.apply (Functions.castNZ.apply v_d)) (some true))
+    (hp2 : Value.Defined v_n)
+    (hp3 : Value.Defined v_d) :
+    Value.Refines (Functions.floorN.apply v_x) (Functions.divN.apply v_n v_d) := qsym_cached% by
+  cases v_x <;> cases v_n <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_floor_ratio
+
+theorem r_rational_lt_right_scale_pos (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_z) (some true)) :
+    Value.Refines (Functions.ltQ.apply v_y (Functions.mulQ.apply v_z v_x)) (Functions.ltQ.apply (Functions.mulQ.apply v_y (Functions.invQ.apply v_z)) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_lt_right_scale_pos
+
+theorem r_rational_le_right_scale_pos (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_z) (some true)) :
+    Value.Refines (Functions.leQ.apply v_y (Functions.mulQ.apply v_z v_x)) (Functions.leQ.apply (Functions.mulQ.apply v_y (Functions.invQ.apply v_z)) v_x) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_le_right_scale_pos
+
+theorem r_rational_lt_right_scale_neg (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_z (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.ltQ.apply v_y (Functions.mulQ.apply v_z v_x)) (Functions.ltQ.apply v_x (Functions.mulQ.apply v_y (Functions.invQ.apply v_z))) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_lt_right_scale_neg
+
+theorem r_rational_le_right_scale_neg (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_z (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.leQ.apply v_y (Functions.mulQ.apply v_z v_x)) (Functions.leQ.apply v_x (Functions.mulQ.apply v_y (Functions.invQ.apply v_z))) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_le_right_scale_neg
 
 end QSym.Generated

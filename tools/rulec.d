@@ -51,16 +51,14 @@ bool functionPattern(Pattern p){
 // The rules that compare a number with the inverse of a term. With the
 // inverse alone, a number below it, `y<x⁻¹`, and one above it, `x⁻¹<y`,
 // positive or negative; with a product that has the inverse, `z·x⁻¹<y` and
-// `y<z·x⁻¹`, for a term that is positive and for one that is negative; and
-// with a number in front of the inverse on the right, `y<z·x⁻¹`. Each
-// strict or not.
+// `y<z·x⁻¹`, for a term that is positive and for one that is negative.
+// Literal scale factors use the ordinary order rules.
 private bool inverseBound(string name){
 	foreach(order;["lt","le"]){
 		foreach(sign;["positive","negative"])
 			if(name=="real_"~order~"_inverse_"~sign~"_bound"||name=="real_inverse_"~order~"_"~sign~"_bound") return true;
 		foreach(sign;["","negative_"]) foreach(shape;["quotient_"~order,order~"_quotient"])
 			if(name=="real_"~sign~shape~"_bound") return true;
-		foreach(sign;["pos","neg"]) if(name=="real_"~order~"_inverse_scale_"~sign) return true;
 	}
 	return false;
 }

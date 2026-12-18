@@ -12,8 +12,8 @@ for a positive `y` exactly where `x < 0` or `1/y ≤ x`, and `y ≤ x⁻¹` for
 a negative `y` exactly where `0 < x` or `x ≤ 1/y`. With a product,
 `z·x⁻¹ ≤ y` for a positive `y`, the sign of `x` has to be known: for a
 positive `x` that is `z/y ≤ x`, and for a negative one the comparison
-turns round. A number in front of the inverse goes to the other side
-first, `y ≤ z·x⁻¹` to `y/z ≤ x⁻¹` for a positive `z`.
+turns round. The general scaling rules handle a numeric factor in
+front of the inverse.
 
 At `x = 0` the inverse is missing and so is the comparison: there the
 right-hand sides have a value where the left has none, which a rule may
@@ -436,90 +436,6 @@ theorem refines_real_negative_le_quotient_bound (x y z : Option ℝ)
         have h2 : c * b⁻¹ ≤ a ↔ c ≤ b * a := by rw [← pos_le hb, cancel hb.ne']
         have key : b ≤ c * a⁻¹ ↔ c * b⁻¹ ≤ a := by rw [h1, h2, mul_comm]
         simp [inv, lt, le, mul, h0, b0, key]
-
-theorem refines_real_lt_inverse_scale_pos (x y z : Option ℝ)
-    (hz : Refines (lt (some (((0 : Int) : ℝ))) z) (some true)) :
-    Refines (lt y (mul z (inv x))) (lt (mul y (inv z)) (inv x)) := by
-  classical
-  cases x with
-  | none => intro v h; cases y <;> cases z <;> simp [inv, lt, le, mul] at h
-  | some a =>
-    cases y with
-    | none => intro v h; cases z <;> simp [inv, lt, le, mul] at h
-    | some b =>
-      cases z with
-      | none => intro v h; simp [inv, lt, le, mul] at h
-      | some c =>
-        have hc := positive hz
-        have c0 : c ≠ 0 := hc.ne'
-        by_cases h0 : a = 0
-        · intro v h; simp [inv, lt, le, mul, h0] at h
-        · apply refines_of_eq
-          have key : b < c * a⁻¹ ↔ b * c⁻¹ < a⁻¹ := by rw [← pos_lt hc (b * c⁻¹) a⁻¹, cancel c0]
-          simp [inv, lt, le, mul, h0, c0, key]
-
-theorem refines_real_le_inverse_scale_pos (x y z : Option ℝ)
-    (hz : Refines (lt (some (((0 : Int) : ℝ))) z) (some true)) :
-    Refines (le y (mul z (inv x))) (le (mul y (inv z)) (inv x)) := by
-  classical
-  cases x with
-  | none => intro v h; cases y <;> cases z <;> simp [inv, lt, le, mul] at h
-  | some a =>
-    cases y with
-    | none => intro v h; cases z <;> simp [inv, lt, le, mul] at h
-    | some b =>
-      cases z with
-      | none => intro v h; simp [inv, lt, le, mul] at h
-      | some c =>
-        have hc := positive hz
-        have c0 : c ≠ 0 := hc.ne'
-        by_cases h0 : a = 0
-        · intro v h; simp [inv, lt, le, mul, h0] at h
-        · apply refines_of_eq
-          have key : b ≤ c * a⁻¹ ↔ b * c⁻¹ ≤ a⁻¹ := by rw [← pos_le hc (b * c⁻¹) a⁻¹, cancel c0]
-          simp [inv, lt, le, mul, h0, c0, key]
-
-theorem refines_real_lt_inverse_scale_neg (x y z : Option ℝ)
-    (hz : Refines (lt z (some (((0 : Int) : ℝ)))) (some true)) :
-    Refines (lt y (mul z (inv x))) (lt (inv x) (mul y (inv z))) := by
-  classical
-  cases x with
-  | none => intro v h; cases y <;> cases z <;> simp [inv, lt, le, mul] at h
-  | some a =>
-    cases y with
-    | none => intro v h; cases z <;> simp [inv, lt, le, mul] at h
-    | some b =>
-      cases z with
-      | none => intro v h; simp [inv, lt, le, mul] at h
-      | some c =>
-        have hc := negative hz
-        have c0 : c ≠ 0 := hc.ne
-        by_cases h0 : a = 0
-        · intro v h; simp [inv, lt, le, mul, h0] at h
-        · apply refines_of_eq
-          have key : b < c * a⁻¹ ↔ a⁻¹ < b * c⁻¹ := by rw [← neg_lt hc (b * c⁻¹) a⁻¹, cancel c0]
-          simp [inv, lt, le, mul, h0, c0, key]
-
-theorem refines_real_le_inverse_scale_neg (x y z : Option ℝ)
-    (hz : Refines (lt z (some (((0 : Int) : ℝ)))) (some true)) :
-    Refines (le y (mul z (inv x))) (le (inv x) (mul y (inv z))) := by
-  classical
-  cases x with
-  | none => intro v h; cases y <;> cases z <;> simp [inv, lt, le, mul] at h
-  | some a =>
-    cases y with
-    | none => intro v h; cases z <;> simp [inv, lt, le, mul] at h
-    | some b =>
-      cases z with
-      | none => intro v h; simp [inv, lt, le, mul] at h
-      | some c =>
-        have hc := negative hz
-        have c0 : c ≠ 0 := hc.ne
-        by_cases h0 : a = 0
-        · intro v h; simp [inv, lt, le, mul, h0] at h
-        · apply refines_of_eq
-          have key : b ≤ c * a⁻¹ ↔ a⁻¹ ≤ b * c⁻¹ := by rw [← neg_le hc (b * c⁻¹) a⁻¹, cancel c0]
-          simp [inv, lt, le, mul, h0, c0, key]
 
 /-- Masks of a natural below a literal and from its successor on cover the
 naturals once. -/

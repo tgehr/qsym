@@ -436,10 +436,10 @@ rewrite real_inverse_lt_positive_bound(x:ℝ,y:ℝ):x⁻¹<y⇒x<0∨1/y<x when 
 rewrite real_inverse_le_positive_bound(x:ℝ,y:ℝ):x⁻¹≤y⇒x<0∨1/y≤x when 0<y,literal(y);
 rewrite real_lt_inverse_negative_bound(x:ℝ,y:ℝ):y<x⁻¹⇒0<x∨x<1/y when y<0,literal(y);
 rewrite real_le_inverse_negative_bound(x:ℝ,y:ℝ):y≤x⁻¹⇒0<x∨x≤1/y when y<0,literal(y);
-rewrite real_lt_inverse_scale_pos(x:ℝ,y:ℝ,z:ℝ):y<z·x⁻¹⇒y/z<x⁻¹ when 0<z,z≠1,y≠0,literal(y),literal(z);
-rewrite real_le_inverse_scale_pos(x:ℝ,y:ℝ,z:ℝ):y≤z·x⁻¹⇒y/z≤x⁻¹ when 0<z,z≠1,y≠0,literal(y),literal(z);
-rewrite real_lt_inverse_scale_neg(x:ℝ,y:ℝ,z:ℝ):y<z·x⁻¹⇒x⁻¹<y/z when z<0,y≠0,literal(y),literal(z);
-rewrite real_le_inverse_scale_neg(x:ℝ,y:ℝ,z:ℝ):y≤z·x⁻¹⇒x⁻¹≤y/z when z<0,y≠0,literal(y),literal(z);
+rewrite real_lt_right_scale_pos(x:ℝ,y:ℝ,z:ℝ):y<z·x⇒y/z<x when 0<z,literal(y),literal(z);
+rewrite real_le_right_scale_pos(x:ℝ,y:ℝ,z:ℝ):y≤z·x⇒y/z≤x when 0<z,literal(y),literal(z);
+rewrite real_lt_right_scale_neg(x:ℝ,y:ℝ,z:ℝ):y<z·x⇒x<y/z when z<0,literal(y),literal(z);
+rewrite real_le_right_scale_neg(x:ℝ,y:ℝ,z:ℝ):y≤z·x⇒x≤y/z when z<0,literal(y),literal(z);
 fact complex_nonzero_real(z:ℂ):z≠0 when creal(z)≠0;
 fact complex_nonzero_imag(z:ℂ):z≠0 when cimag(z)≠0;
 lemma real_sqrt_scale(x:ℝ,a:ℝ,b:ℝ):sqrt(x)⇒a*sqrt(b) when x=a^2*b,0≤a,0≤b,defined(a),defined(b);
@@ -1956,3 +1956,14 @@ rewrite natural_div_next(x:ℕ,y:ℕ):y+y*divN(x,y)⇒y*divN(x,y)+y;
 rule natural_div_lower(x:ℕ,y:ℕ):y*divN(x,y)≤x⇒true;
 rule natural_div_upper(x:ℕ,y:ℕ):x<y*divN(x,y)+y⇒true;
 rule natural_div_upper_le(x:ℕ,y:ℕ):x≤y*divN(x,y)+y⇒true;
+
+# Rounding twice is redundant even for negative inputs. A known natural
+# ratio can instead be evaluated in the natural numbers.
+rewrite natural_floor_integer(x:ℝ):floorN(toℝ(floor(x)))⇒floorN(x);
+lemma natural_floor_ratio(x:ℝ,n:ℕ,d:ℕ):floorN(x)⇒divN(n,d) when x·toℝ(d)=toℝ(n),d≠0,defined(n),defined(d);
+
+# Clear literal scale factors on the right as well as on the left.
+rewrite rational_lt_right_scale_pos(x:ℚ,y:ℚ,z:ℚ):y<z·x⇒y/z<x when 0<z,literal(y),literal(z);
+rewrite rational_le_right_scale_pos(x:ℚ,y:ℚ,z:ℚ):y≤z·x⇒y/z≤x when 0<z,literal(y),literal(z);
+rewrite rational_lt_right_scale_neg(x:ℚ,y:ℚ,z:ℚ):y<z·x⇒x<y/z when z<0,literal(y),literal(z);
+rewrite rational_le_right_scale_neg(x:ℚ,y:ℚ,z:ℚ):y≤z·x⇒x≤y/z when z<0,literal(y),literal(z);
