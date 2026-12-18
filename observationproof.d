@@ -213,7 +213,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "\nnoncomputable def displayed" ~ args ~ " : Option (Distribution.D ℝ) :=\n  " ~
             "Distribution.scaleValue ((RetainedMass.answer γ).evalDirect ξ ρ) (" ~ law.literal ~ ")\n";
     else if(law.literal.length)
-        code~="\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
+        code~=(report.readableLaw ? "\nopen scoped QSym.Readable in" : "") ~
+            "\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
             " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
     if (report.readings !is null && report.readings.integralOnly)
         enforce(expectation && unnormalized && !checked && !failureQuery, "a raw integral cannot certify the total mass");

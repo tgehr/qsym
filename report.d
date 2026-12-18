@@ -62,6 +62,7 @@ struct Report {
     PointSupport* support;
     bool meanFromLaw; // prove the mean directly from the reported law
     string leanError; // symbolic failure share of a marked observation
+    bool readableLaw; // the displayed law contains an embedded Binding expression
 
     bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
@@ -142,12 +143,24 @@ private bool hasNegativeScale(Arena a, FunctionResult result) {
 
 /// Prefer a report of the entire distribution. If the caller only asks for
 /// a scalar, try its defining integrals even when inversion is unavailable.
-Report queryReport(Arena a, FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
+Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     if (markers && !mean && syntax !is null) {
         import qsym.rowproduct : rowProduct;
         auto rows = rowProduct(a,result,axis,normalize,*syntax);
         if (rows.available) return rows;
+        // A short draw can be expanded before it joins another row.
+        // Switch to the unexpanded proof only when it gives a complete
+        // observation. Export must replay the same reduction we observed.
+        auto alternative = result;
+        if (result.bindings !is null && !result.exhausted && !result.lowered &&
+            result.bindings.compactFiniteRows(alternative.reduction)) {
+            rows = rowProduct(a,alternative,axis,normalize,*syntax);
+            if (rows.available) {
+                result.reduction = alternative.reduction;
+                return rows;
+            }
+        }
     }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);

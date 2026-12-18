@@ -17161,20 +17161,25 @@ final class Bindings{
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
 		return normalizeImpl(term,budget,domains,0);
 	}
+	// A finite kernel can expand into a tree that leaves no budget for
+	// its continuation, or distribute a residual recursion across many
+	// branches. Try keeping the rows intact for the outer observation.
+	// The alternative carries its own proof from the same input.
+	package bool compactFiniteRows(ref BindingResult result,uint budget=0){
+		if(!result.finiteReturns.length) return false;
+		foreach(ref step;result.proofs) if(step.rule==BindingRule.distributionKernelRows){
+			if(!result.exhausted&&!containsFixed(result.output.id)) return false;
+			auto compact=normalizeImpl(result.input,budget?budget:inputBudget(),true,32768,true);
+			if(compact.exhausted||!result.exhausted&&compact.output==result.output) return false;
+			result=compact;
+			return true;
+		}
+		return false;
+	}
 	package BindingResult normalizeInput(BoundTerm term){
 		auto budget=inputBudget();
 		auto result=normalizeImpl(term,budget,true,32768);
-		// A finite kernel can expand into a tree that leaves no budget
-		// for its continuation. Retry once with the kernel intact so
-		// outer observations can use its recurrence. Keep the original
-		// proof if the alternative also exhausts its allowance.
-		if(result.exhausted&&result.finiteReturns.length){
-			foreach(ref step;result.proofs) if(step.rule==BindingRule.distributionKernelRows){
-				auto compact=normalizeImpl(term,budget,true,32768,true);
-				if(!compact.exhausted) return compact;
-				break;
-			}
-		}
+		if(result.exhausted) compactFiniteRows(result,budget);
 		return result;
 	}
 	private BindingResult normalizeImpl(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows=false){

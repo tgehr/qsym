@@ -2,24 +2,24 @@ module qsym.rowsearch;
 
 import qsym.automaton : exactMachineLength, machineLaw, substringAutomaton;
 import qsym.binding : BoundOp;
-import qsym.collected : Collected;
+import qsym.booleanevent : BooleanEvent;
 import qsym.ir : Builtin, Op, Rational, Sort, Term;
 import qsym.machineproof : machineCertificate;
 import qsym.randomwalkchecked : Walk;
-import qsym.report : Report;
+
 import std.conv : text, to;
 
 @safe:
 
 /// A total comparison of a window of an independent Boolean row against
-/// a fixed word. A match returns immediately. A miss advances one position.
+/// a fixed or independently sampled word. A match returns immediately. A miss advances one position.
 /// Check the actual index arithmetic, partial domains and both exits before
 /// replacing the loop by a finite-state observer.
 package struct RowSearch {
     Walk w;
     alias w this;
     uint[] word;
-    bool prefix;
+    bool prefix, single;
 
     private bool literal(uint i, Term t) {
         return node(i).op == BoundOp.scalar && node(i).data == t.id;
@@ -41,7 +41,7 @@ package struct RowSearch {
         return head != absent;
     }
 
-    private bool comparison(uint i, uint base, uint row, uint width) {
+    private bool comparison(uint i, uint base, uint row, uint width, bool sampled) {
         auto mask = node(i), test = node(mask.b);
         if (mask.op != BoundOp.guard || test.op != BoundOp.conditional || !failure(test.b) ||
             !primitive(test.a,Op.not_) || !primitive(node(test.a).a,Op.nonzero)) return false;
@@ -57,19 +57,28 @@ package struct RowSearch {
         foreach (j; 0 .. width) {
             uint guard;
             if (!conjunction(condition,guard)) return false;
-            auto membership = inside(guard,BoundOp.holds);
+            auto membership = node(guard).op == BoundOp.holds ? node(guard).a : guard;
             if (node(membership).op != BoundOp.member) return false;
             auto access = inside(node(membership).a,BoundOp.domain);
             auto offset = node(membership).b, pos = floor(node(offset).a);
             if (node(access).op != BoundOp.get || inside(node(access).a,BoundOp.rest) != row ||
-                !literal(node(access).b,a.natural_(0)) || !builtin(offset,Builtin.addN) ||
-                !builtin(pos,Builtin.castNZ) || node(pos).a != base ||
+                !literal(node(access).b,a.natural_(0))) return false;
+            if (single) {
+                if (!literal(offset,a.natural_(j))) return false;
+            } else if (!builtin(offset,Builtin.addN) || !builtin(pos,Builtin.castNZ) || node(pos).a != base ||
                 !literal(node(offset).b,a.natural_(j))) return false;
             domains ~= membership;
         }
         if (condition != absent) return false;
         auto formula = success(ok.b);
+        uint outer = single ? 2 : 4;
         foreach (j,member; domains) {
+            if (sampled) {
+                uint bound;
+                if (!conjunction(formula,bound) || !builtin(bound,Builtin.ltN) ||
+                    !literal(node(bound).a,a.natural_(j)) ||
+                    !variable(inside(node(bound).b,BoundOp.first),outer)) return false;
+            }
             uint eq;
             if (!conjunction(formula,eq) || !builtin(eq,Builtin.eqB)) return false;
             auto read = node(eq).a, bit = node(eq).b;
@@ -83,8 +92,26 @@ package struct RowSearch {
                 read = node(read).b;
             }
             if (node(read).op != BoundOp.apply || node(read).a != inside(node(member).a,BoundOp.domain) ||
-                node(read).b != node(member).b || !scalar(bit,Op.boolLit,Sort.boolean)) return false;
-            word ~= boolean(bit,true) ? 1u : 0u;
+                node(read).b != node(member).b) return false;
+            if (sampled) {
+                auto load = node(bit), access = node(load.a);
+                if (load.op != BoundOp.apply || !literal(load.b,a.natural_(j)) ||
+                    access.op != BoundOp.get || !variable(inside(access.a,BoundOp.rest),outer) ||
+                    !literal(access.b,a.natural_(0))) return false;
+            } else {
+                if (!scalar(bit,Op.boolLit,Sort.boolean)) return false;
+                word ~= boolean(bit,true) ? 1u : 0u;
+            }
+        }
+        if (sampled) {
+            // Equality also checks the length of the sampled row. In this
+            // context the pattern is bound one checked draw outside the haystack.
+            auto nz = node(formula).a, diff = node(nz).a, neg = node(diff).b;
+            auto size = node(neg).b;
+            return primitive(formula,Op.not_) && builtin(nz,Builtin.nonzeroZ) &&
+                builtin(diff,Builtin.addZ) && literal(node(diff).a,a.integer(width)) &&
+                builtin(neg,Builtin.mulZ) && literal(node(neg).a,a.integer(-1)) &&
+                builtin(size,Builtin.castNZ) && variable(inside(node(size).a,BoundOp.first),outer);
         }
         return formula == absent;
     }
@@ -103,13 +130,40 @@ package struct RowSearch {
         auto shift = a.integer(-cast(long)width);
         auto start = a.call(Builtin.castNZ,[count]);
         auto plus = a.call(Builtin.addZ,[shift,a.integer(1)]);
-        if (literal(end,a.call(Builtin.addZ,[start,plus]))) return true;
+        // The scalar normalizer may combine -width+1 before the bound
+        // is closed, and eliminate a resulting zero offset altogether.
+        auto offset = a.integer(1-cast(long)width);
+        if (literal(end,a.call(Builtin.addZ,[start,plus])) ||
+            literal(end,a.call(Builtin.addZ,[start,offset])) ||
+            (width == 1 && literal(end,start))) return true;
         prefix = true;
         return literal(end,a.call(Builtin.addZ,[start,shift]));
     }
 
-    bool read(uint i, Term count) {
+    bool read(uint i, Term count, uint sampledWidth = 0) {
         auto app = node(i);
+        if (app.op == BoundOp.distributionBind) {
+            // A single iteration can reduce to a guarded comparison at
+            // offset zero. Validate the same reads and both Boolean exits.
+            uint slice, branch;
+            if (!a.isNumber(count) || !checkedBind(i,slice,branch)) return false;
+            auto guard = node(slice), range = node(guard.a), next = node(branch);
+            if (next.op != BoundOp.conditional || !variable(next.a,0) ||
+                !boolean(success(next.b),true) || !boolean(success(next.c),false) ||
+                guard.op != BoundOp.conditional || !failure(guard.c) || !builtin(guard.a,Builtin.leZ) ||
+                !builtin(range.b,Builtin.castNZ)) return false;
+            auto row = inside(node(range.b).a,BoundOp.first);
+            if (!scalar(range.a,Op.builtin,Sort.integer)) return false;
+            auto length = a.view(a.at(node(range.a).data));
+            if (length.value != Builtin.castNZ || !a.isNumber(a.at(length.a))) return false;
+            auto size = a.number(a.at(length.a)).re;
+            if (!size.small || size.integer < 1 || size.integer >= 128) return false;
+            auto width = cast(uint)size.integer;
+            if (a.number(count).re < Rational(width) ||
+                (sampledWidth && sampledWidth != width)) return false;
+            single = true;
+            return variable(row,0) && comparison(guard.b,absent,row,width,sampledWidth != 0);
+        }
         if (app.op != BoundOp.apply || !literal(app.b,a.call(Builtin.castNZ,[a.natural_(0)]))) return false;
         auto loop = node(inside(inside(inside(app.a,BoundOp.distributionKernel),BoundOp.lambda),BoundOp.lambda));
         uint slice, branch;
@@ -126,37 +180,85 @@ package struct RowSearch {
         uint width;
         if (!variable(row,2) || !builtin(sum,Builtin.addN) || !variable(floor(node(sum).a),0) ||
             !natural(node(sum).b,width) || !width || width >= 128 || !bounds(loop.a,count,width)) return false;
-        return comparison(guard.b,node(sum).a,row,width);
+        if (sampledWidth && sampledWidth != width) return false;
+        return comparison(guard.b,node(sum).a,row,width,sampledWidth != 0);
     }
 
-    Report observe(string n, string N, bool symbolic, Rational p, bool normalize, string axis) {
+    BooleanEvent event(string n, string N, bool symbolic, Rational p, bool joined = false, bool observation = false) {
+        if (single) {
+            import std.array : join;
+            string[] flags;
+            auto q = Rational(1)-p, prob = Rational(1);
+            foreach (bit; word) {
+                flags ~= bit ? "true" : "false";
+                prob = prob*(bit ? p : q);
+            }
+            BooleanEvent hit;
+            hit.exact(prob);
+            hit.proof = text("qsym_fixed_window_search ",N," (",q,") (",p,") [",flags.join(", "),"]");
+            return hit;
+        }
         auto machine = substringAutomaton(word);
         auto weights = machineLaw(machine,[Rational(1)-p,p]);
         string bits;
         foreach (b; word) bits ~= b ? '1' : '0';
-        auto steps = symbolic ? 0UL : N.to!ulong;
+        auto steps = symbolic ? 0UL : n.to!ulong;
         if (prefix && steps) --steps;
         string length = symbolic ? (prefix ? "floorN(" ~ n ~ "-1)" : n) : steps.to!string;
         string exponent = symbolic ? (prefix ? "(" ~ N ~ " - 1)" : N) : length;
-        string hit, miss;
-        if (!symbolic && exactMachineLength(machine.next.length,p,steps)) {
-            auto r = weights.probability(steps);
-            hit = r.toString;
-            miss = (Rational(1)-r).toString;
-        } else {
-            hit = weights.formula(length);
-            miss = "(1-" ~ hit ~ ")";
-        }
         auto c = machineCertificate(machine,p,exponent,bits,true,!symbolic);
-        auto display = miss ~ "·δ(0)[@axis@]+" ~ hit ~ "·δ(1)[@axis@]";
-        auto law = Collected(display,"Bool",c.displayed,"1",null,null,"0","1");
-        law.latticePMF = miss ~ "·[" ~ axis ~ "=0]+" ~ hit ~ "·[" ~ axis ~ "=1]";
-        auto tactic = c.proof ~ "\n  apply Distribution.Automaton." ~
-            (normalize ? "report" : "report_raw") ~ " result\n  " ~
+        BooleanEvent e;
+        e.symbolic = symbolic;
+        if (!symbolic && exactMachineLength(machine.next.length,p,steps))
+            e.exact(weights.probability(steps));
+        else e.expression(weights.formula(length),c.value);
+        e.leanHit = c.value;
+        e.leanMiss = c.miss;
+        e.proof = c.proof ~ "\n  apply Distribution.Automaton.report_raw result\n  " ~
             (prefix ? "qsym_recursive_prefix_substring " : "qsym_recursive_substring ") ~
             N ~ " " ~ c.q ~ " " ~ c.p ~ " " ~ c.word;
-        auto report = Report(law,normalize ? "Normalized" : "TotalEq",tactic,null,true);
-        report.symbolicLaw = symbolic;
-        return report;
+        if (observation) {
+            e.proof = c.proof ~ "\n  apply Distribution.Automaton.report_raw result\n  exact fun _ => rfl";
+        } else if (joined) {
+            auto args = N ~ " " ~ c.q ~ " " ~ c.p;
+            auto accepts = "Distribution.Automaton.contains " ~ c.word;
+            e.proof = c.proof ~ "\n  apply Distribution.Automaton.report_raw result\n  ";
+            if (prefix) e.proof ~= "apply Distribution.Automaton.report_raw (Distribution.Automaton.product_drop " ~
+                args ~ " (" ~ accepts ~ ") (by norm_num))\n  ";
+            auto predicate = prefix ? "(fun xs => " ~ accepts ~ " xs.dropLast)" : "(" ~ accepts ~ ")";
+            e.proof ~= "qsym_rows_steps " ~ args ~ " " ~ predicate ~ "\n  qsym_verify_search " ~ c.word;
+        }
+        return e;
+    }
+
+    // Condition on the pattern once. The haystack is integrated out by
+    // the word automaton, including matches which overlap earlier ones.
+    BooleanEvent randomEvent(uint width, string M, Rational v,
+            string n, string N, bool symbolic, Rational p) {
+        auto u = Rational(1)-v, q = Rational(1)-p;
+        auto args = text(M," ",N," (",u,") (",v,") (",q,") (",p,")");
+        if (single) {
+            auto match = u*q+v*p, prob = Rational(1);
+            foreach (_; 0 .. width) prob = prob*match;
+            BooleanEvent e;
+            e.exact(prob);
+            e.proof = text("qsym_random_window_search ",args,
+                "\n  refine Distribution.Automaton.matching_words ",M," ",N," (",u,") (",v,") (",q,") (",p,")",
+                " (by omega) (by norm_num) (by norm_num) (by norm_num) (by norm_num)");
+            return e;
+        }
+        word.length = width;
+        BooleanEvent visit(uint j) {
+            if (j == width) return event(n,N,symbolic,p,false,true);
+            word[j] = 0;
+            auto x = visit(j+1);
+            word[j] = 1;
+            auto y = visit(j+1);
+            return BooleanEvent.mix(u,v,x,y,true);
+        }
+        auto e = visit(0);
+        if (e.proof.length) e.proof = text(prefix ? "qsym_random_prefix_search " : "qsym_random_search ",
+            args,"\n  ",e.proof);
+        return e;
     }
 }

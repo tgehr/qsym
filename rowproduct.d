@@ -7,6 +7,8 @@ import qsym.ir : Arena, Builtin, Op, Rational, Sort, Term;
 import qsym.randomwalkchecked : Walk;
 import qsym.report : Report;
 import qsym.rowsearch : RowSearch;
+import qsym.rowrun : RunScan;
+import qsym.booleanevent : BooleanEvent;
 import std.conv : text;
 
 @safe:
@@ -21,6 +23,10 @@ private struct Product {
     Rational q, p;
     Term count;
     RowSearch search;
+    RunScan scan;
+    uint closure = uint.max;
+    Product* left;
+    Product* right;
     bool materialized, projected, descending;
 
     bool literal(uint i, Term t) {
@@ -126,7 +132,7 @@ private struct Product {
     }
     bool backward(uint i, uint n) {
         descending = true;
-        if (!scalar(n,Op.numberLit,Sort.natural) && !scalar(n,Op.variable,Sort.natural)) return false;
+        if (node(n).op != BoundOp.scalar || a.sort(a.at(node(n).data)) != Sort.natural) return false;
         count = a.at(node(n).data);
         uint conditional, guard, recursive, sum;
         if (!identityBind(i,conditional)) return false;
@@ -143,63 +149,285 @@ private struct Product {
         return call.op == BoundOp.apply && variable(call.a,1) && predecessor(call.b,node(test.a).a) &&
             inside(valid.a,BoundOp.defined) == call.b && choices(sum);
     }
+    // A joined lookup is defined on [0,xs.length+ys.length). The second
+    // arm must use the original left length as its offset. Checking the
+    // domains as well as the indices rules out partial and shifted joins.
+    bool joined(uint i) {
+        uint len, fn;
+        if (!pair(i,len,fn) || !builtin(len,Builtin.addN) ||
+            !variable(inside(node(len).a,BoundOp.first),2) ||
+            !variable(inside(node(len).b,BoundOp.first),0)) return false;
+        auto check = node(inside(fn,BoundOp.lambda)), bound = node(check.a), total = node(bound.b);
+        if (check.op != BoundOp.guard || !builtin(check.a,Builtin.ltN) ||
+            !variable(bound.a,0) || !builtin(bound.b,Builtin.addN)) return false;
+        auto xs = inside(total.a,BoundOp.first), ys = inside(total.b,BoundOp.first);
+        if (!variable(xs,3) || !variable(ys,1) || !primitive(check.b,Op.or_)) return false;
+        auto split = node(check.b), first = node(split.a), second = node(split.b);
+        auto test = node(first.a), old = node(first.b), next = node(second.b);
+        if (!primitive(split.a,Op.and_) || !primitive(split.b,Op.and_) ||
+            !builtin(first.a,Builtin.ltN) || test.a != bound.a || test.b != total.a ||
+            !primitive(second.a,Op.not_) || node(second.a).a != first.a ||
+            old.op != BoundOp.guard || old.a != first.a || next.op != BoundOp.guard ||
+            !primitive(next.a,Op.and_)) return false;
+        auto l = node(old.b), r = node(next.b), guard = node(next.a);
+        if (l.op != BoundOp.apply || !getSecond(l.a,xs) || l.b != bound.a ||
+            r.op != BoundOp.apply || !getSecond(r.a,ys) || !builtin(r.b,Builtin.subN) ||
+            node(r.b).a != bound.a || node(r.b).b != total.a) return false;
+        return inside(guard.a,BoundOp.defined) == r.b && builtin(guard.b,Builtin.ltN) &&
+            node(guard.b).a == r.b && node(guard.b).b == total.b;
+    }
+
+    bool source(uint call, uint depth = 0) {
+        auto app = node(call);
+        if (app.op == BoundOp.distributionBind) {
+            // A fresh bind is essential. The second draw must itself be
+            // a closed product, independent of the first sampled row.
+            uint x, y, body, result;
+            if (depth >= 32 || !checkedBind(call,x,body) || !checkedBind(body,y,result) ||
+                !joined(success(result))) return false;
+            auto l = new Product(w), r = new Product(w);
+            if (!l.source(x,depth+1) || !r.source(y,depth+1) ||
+                l.materialized || r.materialized || l.p != r.p) return false;
+            import qsym.simplify : simplify;
+            auto n = simplify(a,a.call(Builtin.addN,[l.count,r.count]));
+            if (n.exhausted) return false;
+            left = l;
+            right = r;
+            count = n.output;
+            p = l.p;
+            q = l.q;
+            return true;
+        }
+        if (app.op != BoundOp.apply) return false;
+        auto step = inside(inside(inside(app.a,BoundOp.distributionKernel),BoundOp.lambda),BoundOp.lambda);
+        return step != absent && (node(step).op == BoundOp.conditional ?
+            forward(step,app.b) : backward(step,app.b));
+    }
+
+    // The numerical bound can simplify (e.g. n+n to 2·n). Keep its
+    // association in the certificate to guide the proof of each join.
+    bool names(ref FunctionSyntax syntax, out string n, out string N) {
+        if (left is null) return lengthNames(a,count,syntax,n,N);
+        string l, r, L, R;
+        if (!left.names(syntax,l,L) || !right.names(syntax,r,R)) return false;
+        n = syntax.scalar.format(a,count);
+        N = "(" ~ L ~ " + " ~ R ~ ")";
+        return true;
+    }
+
+    BooleanEvent event(string n, string N) {
+        bool symbolic = !a.isNumber(count);
+        if (scan.available) return scan.event(n,N,symbolic,p,left !is null);
+        if (search.word.length) return search.event(n,N,symbolic,p,left !is null);
+        return BooleanEvent.init;
+    }
+
     bool read(uint root) {
         uint call = root, body;
         projected = node(root).op == BoundOp.distributionBind;
         if (projected && !checkedBind(root,call,body)) return false;
-        auto app = node(call);
-        if (app.op != BoundOp.apply) return false;
-        auto step = inside(inside(inside(app.a,BoundOp.distributionKernel),BoundOp.lambda),BoundOp.lambda);
-        if (step == absent || !(node(step).op == BoundOp.conditional ?
-                forward(step,app.b) : backward(step,app.b))) return false;
+        if (!source(call)) return false;
         if (!projected) return !descending;
         auto result = success(body), head = node(result);
+        if (!materialized && head.op == BoundOp.lambda) {
+            closure = result;
+            return true;
+        }
         if (!materialized && result == absent) {
             search = RowSearch(w);
-            return search.read(body,count);
+            if (search.read(body,count)) return true;
+            search = RowSearch.init;
+            scan = RunScan(w);
+            return scan.read(body,count);
         }
         auto xs = head.op == BoundOp.vectorCons ?
             inside(node(node(head.a).a).a,BoundOp.rest) : result;
-        return !materialized && variable(xs,0) && output(result,xs) && (descending || materialized);
+        return !materialized && variable(xs,0) && output(result,xs) && (descending || materialized || left !is null);
     }
+}
+
+private bool lengthNames(Arena a, Term count, ref FunctionSyntax syntax, out string n, out string N) {
+    // Only use total natural arithmetic. A partial length (e.g. subtraction)
+    // needs its own domain proof. A typed sum denotes arithmetic at
+    // one leaf, while Product.names records a join as a sum of lengths.
+    uint remaining = 256;
+    string length(Term t) {
+        if (!remaining) return null;
+        --remaining;
+        auto v = a.view(t);
+        if (v.op == Op.variable) {
+            if (v.value < 0 || v.value >= syntax.scalar.variables.length) return null;
+            return text("(ξ.natural ",v.value,")");
+        }
+        if (a.isNumber(t)) return a.number(t).re.toString;
+        if (v.op != Op.builtin) return null;
+        string op;
+        switch (v.value) {
+            case Builtin.addN: op = "+"; break;
+            case Builtin.mulN: op = "*"; break;
+            case Builtin.powNN: op = "^"; break;
+            default: return null;
+        }
+        auto x = length(a.viewChild(t,0)), y = length(a.viewChild(t,1));
+        if (!x.length || !y.length) return null;
+        return text("(",x," ",op," ",y,op == "+" ? " : ℕ)" : ")");
+    }
+    N = length(count);
+    if (!N.length) return false;
+    n = syntax.scalar.format(a,count);
+    return true;
+}
+
+// The same conditional law applies when a finite choice supplied the
+// pattern, the haystack law, or both. Preserve which rows share a draw.
+private BooleanEvent mixture(Walk w, uint root, ref FunctionSyntax syntax) {
+    uint remaining = 128;
+    BooleanEvent visit(uint i, uint depth) {
+        if (!remaining || depth > 32) return BooleanEvent.init;
+        --remaining;
+        auto node = w.node(i);
+        if (node.op == BoundOp.distributionAdd) {
+            auto x = w.node(node.a), y = w.node(node.b);
+            bool factor(uint j) {
+                return w.scalar(j,Op.numberLit,Sort.real_) || w.scalar(j,Op.realLit,Sort.real_);
+            }
+            if (x.op != BoundOp.distributionScale || y.op != BoundOp.distributionScale ||
+                !factor(x.a) || !factor(y.a)) return BooleanEvent.init;
+            auto u = w.a.number(w.a.at(w.node(x.a).data)).re, v = w.a.number(w.a.at(w.node(y.a).data)).re;
+            if (!(u+v).one) return BooleanEvent.init;
+            auto left = visit(x.b,depth+1);
+            if (!left.proof.length) return BooleanEvent.init;
+            return BooleanEvent.mix(u,v,left,visit(y.b,depth+1));
+        }
+        auto row = Product(w);
+        string n, N;
+        if (!row.read(i) || !row.names(syntax,n,N)) return BooleanEvent.init;
+        return row.event(n,N);
+    }
+    return visit(root,0);
+}
+
+private BooleanEvent sampledSearch(Walk w, uint root, ref FunctionSyntax syntax) {
+    uint xs, body, ys, loop;
+    if (!w.checkedBind(root,xs,body) || !w.checkedBind(body,ys,loop)) return BooleanEvent.init;
+    auto needle = Product(w), haystack = Product(w);
+    if (!needle.source(xs) || needle.materialized || !w.a.isNumber(needle.count) ||
+        !haystack.source(ys) || haystack.materialized) return BooleanEvent.init;
+    auto size = w.a.number(needle.count).re;
+    // The certificate branches only on the finite word, never on the
+    // input stream. Bound its size even if both rows are very long.
+    if (!size.small || size.integer < 1 || size.integer >= 128) return BooleanEvent.init;
+    auto width = cast(uint)size.integer;
+    auto scan = RowSearch(w);
+    string m, M, n, N;
+    if (!scan.read(loop,haystack.count,width) || (!scan.single && width > 8) ||
+        !needle.names(syntax,m,M) ||
+        !haystack.names(syntax,n,N)) return BooleanEvent.init;
+    return scan.randomEvent(width,M,needle.p,n,N,!w.a.isNumber(haystack.count),haystack.p);
+}
+
+// A draw may disappear from a terminal observation only once the source
+// is known to be a unit product and the continuation is independent of
+// both the checked marker and its value. The remaining finite law may
+// itself contain random choices, weights, or failures.
+private Report discardedProducts(Walk w, FunctionResult r, bool normalize, ref FunctionSyntax syntax) {
+    import qsym.binding : BoundTerm;
+    import qsym.collected : checkedCollected;
+
+    auto id = r.reduction.output.id;
+    auto proof = "qsym_loop_evaluate\n  ";
+    uint source, body, count;
+    while (w.checkedBind(id,source,body)) {
+        auto draw = Product(w);
+        string n, N;
+        if (count >= 64 || !draw.source(source) || draw.materialized ||
+            !draw.names(syntax,n,N)) return Report.init;
+        proof ~= text("qsym_discard_rows ",N," (",draw.q,") (",draw.p,")\n  ");
+        count += 2;
+        id = body;
+    }
+    if (!count) return Report.init;
+    auto b = w.b, remaining = b.at(id), ctx = b.context(remaining);
+    BoundTerm[] unused;
+    foreach (i; 0..count) {
+        if (b.depends(remaining,i)) return Report.init;
+        unused ~= b.bottom(b.empty(),b.type(b.variable(ctx,i)));
+    }
+    r.reduction.output = b.substitute(remaining,b.empty(),unused);
+    auto law = checkedCollected(w.a,r,normalize);
+    if (!law.literal.length) return Report.init;
+    if (!normalize || law.mass == "0") return Report(law,"TotalEq",proof ~ "qsym_collect");
+    return Report(law,"Normalized",proof ~ "qsym_normalize (" ~ law.mass ~ ")");
 }
 
 package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize, ref FunctionSyntax syntax) {
     if (r.bindings is null || r.exhausted || r.scalarOnly || r.lowered ||
         !r.bindings.integrateDiscrete()) return Report.init;
-    auto product = Product(Walk(a,r.bindings));
-    if (!product.read(r.reduction.output.id)) return Report.init;
-    auto size = a.view(product.count);
+    auto w = Walk(a,r.bindings);
+    auto product = Product(w);
+    auto root = r.reduction.output.id;
+    if (w.node(root).op == BoundOp.distributionAdd)
+        return mixture(w,root,syntax).report(axis,normalize);
+    if (!product.read(root)) {
+        auto search = sampledSearch(w,root,syntax);
+        return search.proof.length ? search.report(axis,normalize) : discardedProducts(w,r,normalize,syntax);
+    }
     string n, N;
-    if (size.op == Op.variable) {
-        if (size.value < 0 || size.value >= syntax.scalar.variables.length) return Report.init;
-        n = syntax.scalar.variables[size.value].name;
-        N = text("(ξ.natural ",size.value,")");
-    } else if (a.isNumber(product.count)) n = N = a.number(product.count).re.toString;
-    else return Report.init;
-    if (product.search.word.length)
-        return product.search.observe(n,N,size.op == Op.variable,product.p,normalize,axis);
+    if (!product.names(syntax,n,N)) return Report.init;
+    bool symbolic = !a.isNumber(product.count);
     auto q = product.q.toString, p = product.p.toString;
-    auto index = n == "i" || axis == "i" ? "j" : "i";
+    auto args = text(N," (",q,") (",p,")");
+    auto observation = product.event(n,N);
+    if (observation.proof.length) return observation.report(axis,normalize);
+    string fresh(string name) {
+        bool taken() {
+            if (axis == name) return true;
+            foreach (v; syntax.scalar.variables) if (v.name == name) return true;
+            return false;
+        }
+        while (taken()) name = name == "i" ? "j" : name ~ "_";
+        return name;
+    }
+    auto index = fresh("i");
     auto factors = "∏(" ~ index ~ "<" ~ n ~ "). ";
     auto at = "[@axis@[" ~ index ~ "]]";
+    enum ns = "Distribution.IndependentProduct.";
+    auto exponent = a.view(product.count).op == Op.builtin ? "(" ~ n ~ ")" : n;
+    if (product.closure != uint.max) {
+        import qsym.readable : capturedFunction;
+        string carrier;
+        auto f = capturedFunction(a,r.bindings,product.closure,carrier);
+        if (!f.length) return Report.init;
+        auto xs = fresh("xs"), bits = fresh("bits");
+        auto body = syntax.formatScoped(a,r,product.closure,[xs,"δ(" ~ xs ~ ")"]);
+        auto atBit = bits ~ "[" ~ index ~ "]";
+        auto mass = q == p ? "(" ~ p ~ ")^" ~ exponent :
+            "(" ~ factors ~ "(" ~ q ~ "·[" ~ atBit ~ "=0]+" ~ p ~ "·[" ~ atBit ~ "=1]))";
+        auto row = text("(",n,",λ(",index,":ℕ). guard(",index,"<",n,",",atBit,"))");
+        auto display = text("∑(",bits,":𝔹^",exponent,"). ",mass,"·δ(let ",xs,"=",row," in ",body,")[@axis@]");
+        auto literal = text(ns,"product ",args," false true ",f);
+        auto law = Collected(display,carrier,literal,"1",null,null,"0","1");
+        auto report = Report(law,normalize ? "Normalized" : "TotalEq","qsym_rows_image " ~ args,null,true);
+        report.symbolicLaw = true;
+        report.readableLaw = true;
+        return report;
+    }
     auto display = product.materialized ?
         "(" ~ factors ~ "(" ~ q ~ "·δ(0)+" ~ p ~ "·δ(1)))[@axis@]" :
         factors ~ "(" ~ q ~ "·δ(0)" ~ at ~ "+" ~ p ~ "·δ(1)" ~ at ~ ")";
-    enum ns = "Distribution.IndependentProduct.";
     auto view = product.materialized ? "(" ~ ns ~ "fields " ~ N ~ ")" : ns ~ "row";
     auto carrier = product.materialized ? "(Fin " ~ N ~ " → Bool)" : ns ~ "Row";
     auto literal = text(ns,"product ",N," (",q,") (",p,") false true ",view);
     auto law = Collected(display,carrier,literal,"1",null,null,"0","1");
     auto prefix = product.materialized ? "" : "[" ~ axis ~ ".length=" ~ n ~ "]·";
     auto item = (product.materialized ? "(" ~ axis ~ ")" : axis) ~ "[" ~ index ~ "]";
-    law.latticePMF = prefix ~ (q == p ? "(" ~ p ~ ")^" ~ n :
+    law.latticePMF = prefix ~ (q == p ? "(" ~ p ~ ")^" ~ exponent :
         factors ~ "(" ~ q ~ "·[" ~ item ~ "=0]+" ~ p ~ "·[" ~ item ~ "=1])");
     auto tactic = product.descending ? (product.materialized ? "qsym_recursive_fields" : "qsym_recursive_product") :
         product.projected ? "qsym_loop_bind" : product.materialized ? "qsym_loop_fields" : "qsym_loop_product";
-    auto report = Report(law,normalize ? "Normalized" : "TotalEq",
-        text(tactic," ",N," (",q,") (",p,")"),null,true);
-    report.symbolicLaw = size.op == Op.variable;
+    if (product.left !is null) tactic = product.materialized ? "qsym_rows_fields" : "qsym_rows_product";
+    auto report = Report(law,normalize ? "Normalized" : "TotalEq",tactic ~ " " ~ args,null,true);
+    report.symbolicLaw = symbolic;
     return report;
 }
 

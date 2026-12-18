@@ -7549,6 +7549,34 @@ private void sharedEndpoint(string directory){
 	write(buildPath(directory,"SharedEndpoint.lean"),"import QSym\nnamespace QSym.CheckedAnswer\n"~
 		view.definition~"end QSym.CheckedAnswer\n");
 
+	// Nest a lambda several applications deep. The lookup on the RHS
+	// of a shared let wraps onto another line inside the lambda block.
+	import std.array:replicate;
+	auto xs=b.tuple(scope_,[b.variable(scope_,0)].replicate(12));
+	auto cell=b.get(xs,b.scalar(scope_,a.natural_(0)));
+	auto body=b.distribution(scope_,BoundOp.distributionDirac,[cell]);
+	foreach(_;0..12) body=b.distribution(scope_,BoundOp.distributionAdd,[body,body]);
+	auto nested=b.lambda(body);
+	foreach(_;0..6) nested=b.distribution(b.empty(),BoundOp.distributionDirac,[nested]);
+	result.reduction.output=nested;
+	view=readableLean(a,result);
+	enforce(view.definition.indexOf("let part")>=0,"missing sharing under a nested lambda");
+	write(buildPath(directory,"NestedSharedEndpoint.lean"),"import QSym\nnamespace QSym.CheckedAnswer\n"~
+		view.definition~"end QSym.CheckedAnswer\n");
+
+	// A captured argument and a fresh binder are distinct even when the
+	// surrounding measure chose the lambda's preferred name.
+	FunctionSyntax syntax;
+	syntax.pool=b.typePool;
+	auto inner=b.push(scope_,b.scalarType(Sort.natural));
+	auto pair=b.tuple(inner,[b.variable(inner,1),b.variable(inner,0)]);
+	auto entry=b.get(pair,b.scalar(inner,a.natural_(0)));
+	auto closure=b.lambda(b.tuple(inner,[entry,entry,entry]));
+	auto display=syntax.formatScoped(a,result,closure.id,["x"]);
+	enforce(display.indexOf("λ(x1:ℕ). ")==0&&display.indexOf("let u0=get((x,x1),0)")>=0&&
+		display.indexOf("in (u0,u0,u0)")>=0,"unscoped closure display: "~display);
+	assertThrown(syntax.formatScoped(a,result,closure.id,[]));
+
 	// Sharing must survive terminal collection too. The point with value
 	// three is visited 16,384 times along only fourteen distinct additions.
 	import qsym.collected:collected;

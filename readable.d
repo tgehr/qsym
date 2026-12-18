@@ -35,9 +35,29 @@ ReadableLean readableLean(Arena arena, FunctionResult result, bool original = fa
         text("theorem ",name,"_eq (γ : Binding.Globals) : ",name," γ = BindingCertificate.t",output.id," γ := rfl\n"));
 }
 
+/// Close the sampled row and its enclosing checked outcome around a
+/// returned lambda. The displayed pushforward evaluates exactly this
+/// body, including any undefined or probabilistic applications.
+string capturedFunction(Arena a, Bindings b, uint id, out string carrier) {
+    auto value = b.at(id);
+    if (b.node(value).op != BoundOp.lambda || b.depth(b.context(value)) != 2 ||
+        b.dependent || b.telescope) return null;
+    auto closed = b.lambda(b.lambda(value));
+    if (b.context(closed) != b.empty()) return null;
+    auto printer = Printer(a,b);
+    auto body = withSyntaxStack(() => printer.render(closed.id));
+    // A symbolic law has the scalar environment ξ but no function globals.
+    if (printer.readsGlobals) return null;
+    carrier = "(Binding.Ty.denote " ~ b.leanType(b.type(value)) ~ ")";
+    return "(Distribution.IndependentProduct.capture (open QSym.Readable in\n  ((" ~ body ~
+        " : Binding.Expr [] " ~ b.leanType(b.type(closed)) ~
+        ").evalDirect ξ (fun {_} _ => none))))";
+}
+
 private struct Printer {
     Arena a;
     Bindings b;
+    bool readsGlobals;
     // Inlining a shared DAG can expand exponentially. Bound the work and
     // reject oversized endpoints explicitly.
     uint budget = 32768;
@@ -107,6 +127,7 @@ private struct Printer {
         uint[uint] uses;
         string[uint] names;
         string[] declarations;
+        uint indent;
     }
     private Block block;
     private string[] context;
@@ -140,6 +161,7 @@ private struct Printer {
     private string scopedBody(uint id, uint indent) {
         auto outer = block;
         block = Block.init;
+        block.indent = indent;
         scope(exit) block = outer;
         count(id,0);
         auto value = expression(id,0,cast(uint)context.length,indent);
@@ -153,7 +175,10 @@ private struct Printer {
             if (auto name = id in block.names) return *name;
             auto t = b.at(id);
             if (b.node(t).a != uint.max) {
-                auto value = inlineTerm(id,0,scopeDepth,2*scopeDepth+4);
+                // An intervening application can indent a lambda farther
+                // than its binder depth suggests. Every continuation of a
+                // shared RHS must be inside the let's actual layout block.
+                auto value = inlineTerm(id,0,scopeDepth,block.indent+2);
                 auto name = text("part",++serial);
                 auto type = "Binding.Expr [" ~ context.join(", ") ~ "] " ~ b.leanType(b.type(t));
                 block.declarations ~= "let " ~ name ~ " : " ~ type ~ " := " ~ value;
@@ -247,7 +272,9 @@ private struct Printer {
             case BoundOp.popcount: return call("popcount");
             case BoundOp.sequence: return call("Binding.Expr.seq");
             case BoundOp.bottom: return wrap("Binding.Expr.constant (a := " ~ ty() ~ ") none");
-            case BoundOp.global: return wrap(text("Binding.Expr.constant (a := ",ty(),") (some (γ ",ty()," ",n.data,"))"));
+            case BoundOp.global:
+                readsGlobals = true;
+                return wrap(text("Binding.Expr.constant (a := ",ty(),") (some (γ ",ty()," ",n.data,"))"));
             case BoundOp.typeValue:
                 return wrap("Binding.Expr.constant (a := .type) (some " ~ b.leanType(b.typeDenoted(t)) ~ ")");
             case BoundOp.set: return wrap(lambda(b.leanType(domain()),"setOfVars"),0);
