@@ -108,6 +108,90 @@ private struct Product {
             !builtin(node(nz).a,Builtin.addZ)) return absent;
         return node(nz).a;
     }
+    // A preallocated row is filled in increasing index order. The body
+    // may ignore the input of an application, but evaluation of that
+    // argument must still be total. Look through such an application
+    // only when qsym itself proves its domain.
+    bool independentBit(uint i) {
+        auto term = node(i);
+        if (term.op == BoundOp.apply) {
+            auto f = inside(term.a,BoundOp.lambda);
+            if (f == absent) return false;
+            auto domain = b.normalize(b.defined(b.at(term.b)),4096,true);
+            if (domain.exhausted || !boolean(domain.output.id,true) &&
+                !variable(inside(domain.output.id,BoundOp.defined),0)) return false;
+            term = node(f);
+        }
+        bool point(uint id, bool value, out Rational weight) {
+            auto s = node(id);
+            if (s.op != BoundOp.distributionScale ||
+                !(scalar(s.a,Op.numberLit,Sort.real_) || scalar(s.a,Op.realLit,Sort.real_)) ||
+                !boolean(inside(s.b,BoundOp.distributionDirac),value)) return false;
+            weight = a.number(a.at(node(s.a).data)).re;
+            return weight >= Rational(0);
+        }
+        return term.op == BoundOp.distributionAdd && point(term.a,false,q) &&
+            point(term.b,true,p) && (q+p).one;
+    }
+
+    // Check the entire lookup, including out-of-range reads, the write
+    // address, and the use of the old value at every other address.
+    bool writeAt(uint i) {
+        uint size, fn;
+        if (!pair(i,size,fn) || !parameter(inside(size,BoundOp.first),1)) return false;
+        auto body = node(inside(fn,BoundOp.lambda)), range = node(body.a);
+        auto row = inside(range.b,BoundOp.first);
+        if (body.op != BoundOp.conditional || node(body.c).op != BoundOp.bottom ||
+            !builtin(body.a,Builtin.ltN) || !variable(range.a,0) || !parameter(row,2) ||
+            !primitive(body.b,Op.or_)) return false;
+        auto split = node(body.b), left = node(split.a), right = node(split.b), old = node(right.b);
+        if (!primitive(split.a,Op.and_) || !primitive(split.b,Op.and_) ||
+            !variable(left.b,1) || !primitive(right.a,Op.not_) || node(right.a).a != left.a ||
+            old.op != BoundOp.apply || !getSecond(old.a,row) || old.b != range.a) return false;
+        auto diff = node(difference(left.a)), neg = node(diff.b);
+        return builtin(diff.a,Builtin.castNZ) && node(diff.a).a == range.a &&
+            builtin(diff.b,Builtin.mulZ) && literal(neg.a,a.integer(-1)) &&
+            builtin(neg.b,Builtin.castNZ) && variable(inside(node(neg.b).a,BoundOp.first),2);
+    }
+
+    // Resolve a finite callback iterator at length+1 stages. The zero
+    // stage returns a callback; the last visit returns the completed row.
+    bool staged(uint root) {
+        import qsym.simplify : simplify;
+        auto copy = node(root), launch = node(copy.a), run = node(inside(launch.b,BoundOp.lambda));
+        if (copy.op != BoundOp.distributionBind ||
+            !variable(inside(inside(copy.b,BoundOp.lambda),BoundOp.distributionDirac),0) ||
+            launch.op != BoundOp.distributionBind || run.op != BoundOp.apply || !variable(run.a,0)) return false;
+        uint start, seed, len, lookup;
+        if (!pair(run.b,start,seed) || !literal(start,a.natural_(0)) || !pair(seed,len,lookup) ||
+            node(len).op != BoundOp.scalar || node(inside(lookup,BoundOp.lambda)).op != BoundOp.bottom) return false;
+        count = a.at(node(len).data);
+        if (a.sort(count) != Sort.natural) return false;
+        auto iter = node(launch.a);
+        if (iter.op != BoundOp.apply || node(iter.b).op != BoundOp.scalar) return false;
+        auto condition = node(inside(inside(iter.a,BoundOp.fixed),BoundOp.lambda));
+        auto zero = node(condition.a), nz = node(zero.a), build = node(condition.c), prev = node(build.a);
+        if (condition.op != BoundOp.conditional || !primitive(condition.a,Op.not_) ||
+            !builtin(zero.a,Builtin.nonzeroZ) || !builtin(nz.a,Builtin.castNZ) || !variable(node(nz.a).a,0) ||
+            node(inside(inside(condition.b,BoundOp.distributionDirac),BoundOp.lambda)).op != BoundOp.distributionZero ||
+            build.op != BoundOp.distributionBind || prev.op != BoundOp.apply || !variable(prev.a,1) ||
+            !builtin(prev.b,Builtin.subN) || !variable(node(prev.b).a,0) || !literal(node(prev.b).b,a.natural_(1)))
+            return false;
+        auto body = node(inside(inside(inside(build.b,BoundOp.lambda),BoundOp.distributionDirac),BoundOp.lambda));
+        auto stop = node(body.a), draw = node(body.b), next = node(inside(draw.b,BoundOp.lambda));
+        uint position, updated;
+        if (body.op != BoundOp.conditional || !builtin(body.a,Builtin.ltN) ||
+            !variable(inside(stop.a,BoundOp.first),0) || node(stop.b).op != BoundOp.scalar ||
+            !parameter(inside(body.c,BoundOp.distributionDirac),0) ||
+            draw.op != BoundOp.distributionBind || next.op != BoundOp.apply || !variable(next.a,2) ||
+            !pair(next.b,position,updated) || !builtin(position,Builtin.addN) ||
+            !variable(inside(node(position).a,BoundOp.first),1) || !literal(node(position).b,a.natural_(1)) ||
+            !writeAt(updated) || !independentBit(draw.a)) return false;
+        auto end = simplify(a,a.at(node(stop.b).data));
+        auto fuel = simplify(a,a.call(Builtin.addN,[count,a.natural_(1)]));
+        return !end.exhausted && end.output == count && !fuel.exhausted && fuel.output == a.at(node(iter.b).data);
+    }
+
     bool forward(uint i, uint start) {
         uint index, row;
         if (!pair(start,index,row) || !literal(index,a.call(Builtin.castNZ,[a.natural_(0)])) || !empty(row))
@@ -380,23 +464,26 @@ private Report discardedProducts(Walk w, FunctionResult r, bool normalize, ref F
     return Report(law,"Normalized",proof ~ "qsym_normalize (" ~ law.mass ~ ")");
 }
 
-package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize, ref FunctionSyntax syntax, bool mean = false) {
+package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize, ref FunctionSyntax syntax,
+                          bool markers = true, bool mean = false) {
     Term[] lengths;
-    auto result = productReport(a,r,axis,normalize,syntax,lengths,mean);
+    auto result = productReport(a,r,axis,normalize,syntax,lengths,markers,mean);
     result.lengths = lengths;
     return result;
 }
 
 private Report productReport(Arena a, FunctionResult r, string axis, bool normalize,
-                             ref FunctionSyntax syntax, ref Term[] lengths, bool mean) {
+                             ref FunctionSyntax syntax, ref Term[] lengths, bool markers, bool mean) {
     if (r.bindings is null || r.exhausted || r.scalarOnly || r.lowered ||
         !r.bindings.integrateDiscrete()) return Report.init;
     auto w = Walk(a,r.bindings);
     auto product = Product(w);
     auto root = r.reduction.output.id;
-    if (w.node(root).op == BoundOp.distributionAdd)
+    if (!markers) {
+        if (!product.staged(root)) return Report.init;
+    } else if (w.node(root).op == BoundOp.distributionAdd)
         return mixture(w,root,syntax,lengths).report(axis,normalize);
-    if (!product.read(root)) {
+    if (markers && !product.read(root)) {
         auto search = sampledSearch(w,root,syntax,lengths);
         return search.proof.length ? search.report(axis,normalize) : discardedProducts(w,r,normalize,syntax,lengths);
     }
@@ -459,6 +546,7 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     auto tactic = product.descending ? (product.materialized ? "qsym_recursive_fields" : "qsym_recursive_product") :
         product.projected ? "qsym_loop_bind" : product.materialized ? "qsym_loop_fields" : "qsym_loop_product";
     if (product.left !is null) tactic = product.materialized ? "qsym_rows_fields" : "qsym_rows_product";
+    if (!markers) tactic = "qsym_staged_product";
     auto report = Report(law,normalize ? "Normalized" : "TotalEq",tactic ~ " " ~ args,null,true);
     report.symbolicLaw = symbolic;
     return report;

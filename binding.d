@@ -17281,16 +17281,45 @@ final class Bindings{
 	// its continuation, or distribute a residual recursion across many
 	// branches. Try keeping the rows intact for the outer observation.
 	// The alternative carries its own proof from the same input.
-	package bool compactFiniteRows(ref BindingResult result,uint budget=0){
-		if(!result.finiteReturns.length) return false;
-		foreach(ref step;result.proofs) if(step.rule==BindingRule.distributionKernelRows){
-			if(!result.exhausted&&!containsFixed(result.output.id)) return false;
-			auto compact=normalizeImpl(result.input,budget?budget:inputBudget(),true,32768,true);
-			if(compact.exhausted||!result.exhausted&&compact.output==result.output) return false;
-			result=compact;
-			return true;
+	private bool callbackIteration(uint i){
+		auto n=nodes[i];
+		if(n.op!=BoundOp.apply||nodes[n.a].op!=BoundOp.fixed) return false;
+		auto shape=pool.view(type(at(i)));
+		return shape.kind==TypeKind.distribution&&pool.view(shape.fields[0]).kind==TypeKind.function_;
+	}
+	// Unfolding a callback with a binary choice may generate one branch
+	// per word, even before an outer observer visits those branches.
+	// Keep the staged form if that tree alone can exceed the step budget.
+	private bool expensiveCallback(uint i,uint budget){
+		ulong count;
+		if(!naturalLiteral(nodes[i].b,count)||count<=1||
+				count<=32&&(1u<<(count-1))<=budget) return false;
+		Table!(uint,bool) seen;
+		uint[] pending=[nodes[i].a];
+		while(pending.length){
+			auto x=pending[$-1]; pending.length--;
+			if(x==uint.max||seen.get(x,false)) continue;
+			seen.set(x,true);
+			auto n=nodes[x];
+			if(n.op==BoundOp.distributionAdd) return true;
+			pending~=[n.a,n.b,n.c];
 		}
 		return false;
+	}
+	package bool compactFiniteRows(ref BindingResult result,uint budget=0){
+		if(!result.exhausted&&!result.finiteReturns.length) return false;
+		bool eligible;
+		foreach(ref step;result.proofs){
+			if(step.rule==BindingRule.distributionKernelRows||step.from!=uint.max&&callbackIteration(step.from)){
+				eligible=true;
+				break;
+			}
+		}
+		if(!eligible||!result.exhausted&&!containsFixed(result.output.id)) return false;
+		auto compact=normalizeImpl(result.input,budget?budget:inputBudget(),true,32768,true);
+		if(compact.exhausted||!result.exhausted&&compact.output==result.output) return false;
+		result=compact;
+		return true;
 	}
 	package BindingResult normalizeInput(BoundTerm term){
 		auto budget=inputBudget();
@@ -31260,7 +31289,8 @@ final class Bindings{
 				next=guard(at(g.a),apply(at(g.b),at(current.b))); rule=BindingRule.applyGuard;
 			}else if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&steps<budget&&(appliedAccumulators(current,next,predicateDomain,excludedZero)||appliedClimb(current,next,predicateDomain,excludedZero))){
 				rule=BindingRule.trans;
-			}else if(domains&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&closedFixedArgument(at(current.b))){
+			}else if(domains&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&closedFixedArgument(at(current.b))&&
+					!(callbackIteration(result.output)&&(compactRows||expensiveCallback(result.output,budget)))){
 				if(nodes[current.b].op==BoundOp.scalar){
 					auto source=arena.at(nodes[current.b].data),d=simplifyDomain(arena,source,[],Options(DensityMode.preserve,true)); exhausted|=d.exhausted;
 					if(d.output==arena.boolean(false)){

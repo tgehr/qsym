@@ -300,6 +300,7 @@ import QSym.RandomSearch
 import QSym.AutomatonRun
 import QSym.AutomatonPath
 import QSym.AutomatonWalk
+import QSym.StagedProduct
 import QSym.ContinuousRank
 import QSym.RowConcat
 import QSym.RowConstant
