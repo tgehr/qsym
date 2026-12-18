@@ -36,6 +36,11 @@ package struct BooleanEvent {
         auto display = miss ~ "·δ(0)[@axis@]+" ~ hit ~ "·δ(1)[@axis@]";
         auto law = Collected(display,"Bool",literal,"1",null,null,"0","1");
         law.latticePMF = miss ~ "·[" ~ axis ~ "=0]+" ~ hit ~ "·[" ~ axis ~ "=1]";
+        if (concrete && (probability.zero || probability.one)) {
+            auto bit = probability.one ? "1" : "0";
+            law.display = "δ(" ~ bit ~ ")[@axis@]";
+            law.latticePMF = "[" ~ axis ~ "=" ~ bit ~ "]";
+        }
         auto tactic = proof;
         if (normalize) tactic = "apply Distribution.Automaton.normalize_" ~
             (concrete ? "two (by norm_num)" : "complement") ~ "\n  " ~ proof;

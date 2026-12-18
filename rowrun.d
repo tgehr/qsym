@@ -26,7 +26,7 @@ package struct RunScan {
     private State[] states;
     private Sort counterSort;
 
-    private bool path, flipped, survive;
+    private bool path, flipped, survive, unreachable;
     private long barrier;
     private uint seed, multiplier, offset, jump;
     @property bool numeric() const { return jump != 0; }
@@ -366,7 +366,7 @@ package struct RunScan {
 
     bool read(uint i, Term count) {
         machine = Automaton.init;
-        path = flipped = survive = false;
+        path = flipped = survive = unreachable = false;
         initialHeight = finalHeight = jump = 0;
         barrier = 0;
         auto app = node(i);
@@ -413,7 +413,17 @@ package struct RunScan {
         }
         if (row.test == absent && counterSort == Sort.natural && register(row.finish,0,1))
             return natural(initial,seed) && affine(row);
-        if (row.test != absent && walk(start,row)) return path = true;
+        if (row.test != absent && walk(start,row)) {
+            if (!survive && a.isNumber(count)) {
+                // A skip-free walk reaches the endpoint only after the
+                // mandatory displacement and a whole number of step pairs.
+                auto displacement = initialHeight > finalHeight ?
+                    initialHeight-finalHeight : finalHeight-initialHeight;
+                auto steps = a.number(count).re.numerator;
+                unreachable = steps < displacement || (steps-displacement)%2 != 0;
+            }
+            return path = true;
+        }
         return explore(start,row);
     }
 
@@ -438,7 +448,12 @@ package struct RunScan {
             e.expression(text("choose(",n,",",exp,")/",fairDen),law ~ "survive " ~ N);
             e.proof = "qsym_path_survive" ~ suffix ~ args ~ shift;
         } else {
-            if (!i && !k) {
+            if (unreachable) {
+                // The guard in Ballot.probability reduces by conversion.
+                // Retain its complementary weight for the law theorem.
+                e.exact(Rational(0));
+                e.leanMiss = "1 - 0";
+            } else if (!i && !k) {
                 auto num = text("[2·",exp,"=",n,"]·choose(",n,",",exp,")");
                 auto value = fair ? text(num,"/((",exp,"+1)·",fairDen,")") :
                     text(num,"/(",exp,"+1)·(",down*up,")^",exp);
@@ -552,6 +567,10 @@ package struct RunScan {
     assert(matches(bridge) && scan.path && !scan.flipped);
     assert(matches(bridge.replace("v<(0:ℤ)","v<(-2:ℤ)")) && scan.path &&
         scan.initialHeight == 2 && scan.finalHeight == 2);
+    auto fixedBridge = bridge.replace("get(s,0)<n","get(s,0)<(3:ℤ)");
+    assert(matches(fixedBridge,3) && scan.unreachable);
+    assert(matches(fixedBridge.replace("get(s,1)=(0:ℤ)","get(s,1)=(1:ℤ)"),3) && !scan.unreachable);
+    assert(matches(fixedBridge.replace("get(s,1)=(0:ℤ)","get(s,1)=(5:ℤ)"),3) && scan.unreachable);
     assert(!matches(bridge.replace("get(s,1)+(1:ℤ)","get(s,1)+(2:ℤ)")));
     assert(!matches(bridge.replace("get(s,0)+1","get(s,0)+2")));
     assert(!matches(bridge.replace(access,"(get(xs,1))((0:ℕ))")));
