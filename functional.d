@@ -726,14 +726,25 @@ struct FunctionSyntax{
 	string format(Arena a,FunctionResult result){
 		return formatImpl(a,result,false);
 	}
+	/// Render a subterm in a surrounding display binder. Names are in
+	/// de Bruijn order, with the innermost variable first.
+	string formatScoped(Arena a,FunctionResult result,uint id,string[] names){
+		auto b=result.bindings;
+		enforce(b !is null && !result.scalarOnly && !result.lowered,"expected a binding result");
+		auto term=b.at(id);
+		enforce(b.depth(b.context(term))==names.length,"incorrect display scope");
+		result.reduction.output=term;
+		result.outputAxis=null;
+		return formatImpl(a,result,false,names);
+	}
 	/// Report the finite outcome law when all leaves are concrete and all
 	/// coefficients rational. Certificates and further reductions still use
 	/// the original intensional presentation.
 	string formatOutcomes(Arena a,FunctionResult result){
 		return formatImpl(a,result,true);
 	}
-	private string formatImpl(Arena a,FunctionResult result,bool outcomes){
-		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes));
+	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null){
+		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names));
 		if(result.scalarOnly||result.lowered) return scalar.format(a,result.scalar.output);
 		auto b=result.bindings;
 		Table!(string,bool) free;
@@ -768,10 +779,54 @@ struct FunctionSyntax{
 			if(i==s.length) return true;
 			return s[i++]=='/'&&digits()&&i==s.length;
 		}
-		string render(BoundTerm t,string[] locals,uint depth=0,TypeId expected=TypeId.init) @safe{
+		// In a displayed image the surrounding measure already supplies
+		// the scope. Share repeated open subexpressions inside each lambda,
+		// without floating a guard out of the scope of its arguments.
+		struct Block {
+			uint[uint] uses;
+			string[uint] keys;
+			string[] bindings, labels;
+		}
+		Block block;
+		const scoped=names.length>0;
+		void count(BoundTerm t){
+			if(++block.uses[t.id]>1) return;
+			auto v=b.node(t);
+			if(v.op==BoundOp.lambda||v.op==BoundOp.set||v.op==BoundOp.fixed) return;
+			foreach(i;[v.a,v.b,v.c]) if(i!=uint.max) count(b.at(i));
+		}
+		string render(BoundTerm t,string[] locals,uint depth=0,TypeId expected=TypeId.init,bool expand=false) @safe{
 			enforce(depth<(onSyntaxStack()?512:256),"function formatting depth exceeded");
 			auto n=b.node(t);
+			if(scoped&&!expand&&n.a!=uint.max&&block.uses.get(t.id,0)>1){
+				if(auto key=t.id in block.keys) return *key;
+				auto rhs=render(t,locals,depth,expected,true);
+				if(rhs.length<8) return rhs;
+				auto key=fresh(locals~block.labels,"u"~to!string(block.bindings.length));
+				block.keys[t.id]=key;
+				block.labels~=key;
+				block.bindings~=key~"="~rhs;
+				return key;
+			}
+			string bodyOf(BoundTerm body,string name){
+				if(!scoped) return render(body,[name]~locals,depth+1);
+				auto outer=block;
+				block=Block.init;
+				scope(exit) block=outer;
+				count(body);
+				auto value=render(body,[name]~locals,depth+1);
+				if(!block.bindings.length) return value;
+				import std.array : join;
+				return "(let "~block.bindings.join(", ")~" in "~value~")";
+			}
 			string child(uint id){ return render(b.at(id),locals,depth+1); }
+			if(scoped) switch(n.op){
+				case BoundOp.distributionZero:return "zeroD("~typeName(pool.view(b.type(t)).fields[0],locals)~")";
+				case BoundOp.distributionMass:return "massD("~child(n.a)~")";
+				case BoundOp.distributionBind:return "bindD("~child(n.a)~","~child(n.b)~")";
+				case BoundOp.conditional:return "if "~child(n.a)~" then "~child(n.b)~" else "~child(n.c);
+				default: break;
+			}
 			string axisHint(uint id) @safe {
 				auto d=b.node(b.at(id));
 				if(d.op==BoundOp.distributionWeight) return b.binderHint(b.at(d.a)).name;
@@ -990,9 +1045,9 @@ struct FunctionSyntax{
 					goto case BoundOp.distributionZero;
 				case BoundOp.distributionInverseCover,BoundOp.distributionInversePart:goto case BoundOp.distributionZero;
 				case BoundOp.distributionKernel,BoundOp.distributionFixed:{
-					auto fn=b.at(n.a),name=fresh(locals,b.binderHint(fn).name);
+					auto fn=b.at(n.a),name=fresh(locals,scoped?"f":b.binderHint(fn).name);
 					string binder=n.op==BoundOp.distributionKernel&&b.needsZeroBinder(t)?"μ₀":"μ";
-					return binder~"("~name~":"~typeName(b.type(t),locals)~"). "~render(b.at(b.node(fn).a),[name]~locals,depth+1);
+					return binder~"("~name~":"~typeName(b.type(t),locals)~"). "~bodyOf(b.at(b.node(fn).a),name);
 				}
 				case BoundOp.distributionRetry:{
 					auto h=b.binderHint(t).name,name=fresh(locals,h.length?h:"d");
@@ -1052,8 +1107,13 @@ struct FunctionSyntax{
 					while(b.node(current).op==BoundOp.vectorCons||b.node(current).op==BoundOp.pair){
 						auto q=b.node(current); if(!first) text~=","; text~=child(q.a); first=false; current=b.at(q.b);
 					}
-					enforce(b.node(current).op==BoundOp.unit||b.node(current).op==BoundOp.vectorNil,"invalid tuple tail");
-					if(b.node(t).b==current.id) text~=",";
+					if(b.node(current).op!=BoundOp.unit&&b.node(current).op!=BoundOp.vectorNil){
+						// Eta reduction can replace a literal suffix by the original
+						// vector or tuple. Print its remaining fields in order.
+						auto tail=pool.view(b.type(current));
+						auto count=tail.kind==TypeKind.vector?tail.length:tail.fields.length;
+						foreach(i;0..count) text~=","~projection(current.id,i);
+					}else if(b.node(t).b==current.id) text~=",";
 					text~=")";
 					if(n.op!=BoundOp.pair||expected==b.type(t)) return text;
 					return "("~text~":"~typeName(b.type(t),locals)~")";
@@ -1075,7 +1135,7 @@ struct FunctionSyntax{
 						!(exponent.op==BoundOp.scalar&&!a.view(a.at(exponent.data)).arity)) right="("~right~")";
 					return "("~child(n.a)~(op==TensorOp.add?"+":op==TensorOp.mul?"·":op==TensorOp.power?"^":"@")~right~")";
 				case BoundOp.fixed:
-					auto name=fresh(locals,b.binderHint(t).name); return "μ("~name~":"~typeName(b.type(t),locals)~"). "~render(b.at(n.a),[name]~locals,depth+1);
+					auto name=fresh(locals,b.binderHint(t).name); return "μ("~name~":"~typeName(b.type(t),locals)~"). "~bodyOf(b.at(n.a),name);
 				case BoundOp.bottom:return "undefined("~typeName(b.type(t),locals)~")";
 				case BoundOp.finiteSum:
 					auto fn=b.at(n.a),body=b.node(fn),name=fresh(locals,b.binderHint(fn).name);
@@ -1088,12 +1148,12 @@ struct FunctionSyntax{
 					auto fn=b.at(n.a),name=fresh(locals,b.binderHint(fn).name);
 					return "lim["~name~"→"~(n.data?"-∞":"∞")~"] "~render(b.at(b.node(fn).a),[name]~locals,depth+1);
 				case BoundOp.lambda,BoundOp.set:
-					auto h=b.binderHint(t),name=fresh(locals,h.name),param=typeName(pool.view(b.type(t)).fields[0],locals),bodyTerm=b.at(n.a),v=b.node(bodyTerm);
+					auto h=b.binderHint(t),name=fresh(locals,scoped?"x":h.name),param=typeName(pool.view(b.type(t)).fields[0],locals),bodyTerm=b.at(n.a),v=b.node(bodyTerm);
 					if(n.op==BoundOp.lambda&&v.op==BoundOp.guard){
 						auto bound=fresh(locals,h.refinement.length?h.refinement:name);
 						param="{"~bound~":"~param~" | "~render(b.at(v.a),[bound]~locals,depth+1)~"}"; bodyTerm=b.at(v.b);
 					}
-					auto body=render(bodyTerm,[name]~locals,depth+1);
+					auto body=bodyOf(bodyTerm,name);
 					return n.op==BoundOp.lambda?"λ("~name~":"~param~"). "~body:"{"~name~":"~param~" | "~body~"}";
 				case BoundOp.global:return functions[n.data].name;
 				case BoundOp.typeValue:return typeName(b.typeDenoted(t),locals);
@@ -1115,7 +1175,9 @@ struct FunctionSyntax{
 					}
 					if(f.op==BoundOp.distributionMaskedGraph) goto case BoundOp.distributionGraphFibre;
 					auto parameter=pool.view(b.type(b.at(n.a))).fields[0];
-					auto callee=f.op==BoundOp.variable||f.op==BoundOp.global?child(n.a):"("~child(n.a)~")";
+					auto callee=child(n.a);
+					if(f.op!=BoundOp.variable&&f.op!=BoundOp.global&&(!scoped||n.a !in block.keys))
+						callee="("~callee~")";
 					return unaryCall(callee,render(b.at(n.b),locals,depth+1,parameter));
 				case BoundOp.sequence:return "seq("~child(n.a)~","~child(n.b)~")";
 				case BoundOp.subset:return "("~child(n.a)~"⊆"~child(n.b)~")";
@@ -1176,11 +1238,17 @@ struct FunctionSyntax{
 				switch(v.op){
 					case BoundOp.scalar: memo.set(x.id,v.data); return;
 					case BoundOp.primitive:
+						if(scoped&&x!=t&&block.uses.get(x.id,0)>1) break;
 						allocate(b.at(v.a)); if(v.b!=uint.max) allocate(b.at(v.b)); return;
 					default:break;
 				}
 				Sort sort; enforce(scalarSort(b.type(x),sort),"non-scalar primitive argument");
-				auto name=v.op==BoundOp.variable?locals[v.data]:v.op==BoundOp.apply||v.op==BoundOp.chooseN||v.op==BoundOp.popcount?render(x,locals,depth+1):"("~render(x,locals,depth+1)~")";
+				auto name=v.op==BoundOp.variable?locals[v.data]:render(x,locals,depth+1);
+				auto atomic=v.op==BoundOp.variable||v.op==BoundOp.apply||v.op==BoundOp.chooseN||v.op==BoundOp.popcount;
+				if(scoped) atomic=atomic||x.id in block.keys||v.op==BoundOp.holds||v.op==BoundOp.guard||
+					v.op==BoundOp.first||v.op==BoundOp.get||v.op==BoundOp.defined||v.op==BoundOp.distributionMass;
+				if(!atomic)
+					name="("~name~")";
 				// Inside a larger scalar expression a product binder needs
 				// parentheses so that a trailing operand stays outside it.
 				import std.string : startsWith;
@@ -1199,6 +1267,7 @@ struct FunctionSyntax{
 				memo.set(v.id,a.variable(v.sort,cast(uint)printer.variables.length).id);
 				printer.variables~=Parameter(v.text,v.sort);
 			}
+			auto totalVariables=printer.variables.length;
 			foreach(group;[opaque,sums]){
 				sort!((x,y)=>x.text==y.text?x.sort<y.sort:x.text<y.text)(group);
 				foreach(s;group){
@@ -1212,7 +1281,7 @@ struct FunctionSyntax{
 				auto r=a.viewRebuild(a.at(v.data),args,true);
 				memo.set(x.id,r.id); return r;
 			}
-			auto flat=flatten(t),typed=printer.format(a,flat);
+			auto flat=flatten(t),typed=printer.format(a,flat,totalVariables);
 			if(expected==b.type(t)&&numericLiteral(typed)) return typed;
 			bool same;
 			try{ auto check=printer; same=a.sort(check.parse(a,typed))==a.sort(flat); }catch(Exception){}
@@ -1261,7 +1330,7 @@ struct FunctionSyntax{
 			}
 			return "("~closed~")["~result.outputAxis~"]";
 		}
-		return render(result.reduction.output,[]);
+		return render(result.reduction.output,names);
 	}
 	private string exportResult(Arena a,FunctionResult result){
 		if(result.scalarOnly) return result.domainQuery?exportDomainLean(a,result.scalarInput,result.scalar):exportLean(a,result.scalar);

@@ -75,7 +75,11 @@ struct Report {
     }
 
     private string branch(string value) const {
-        return relation == "CheckedChoice" ? "if " ~ probe.choice.condition ~ " then " ~ value ~ " else 0" : value;
+        // The checked choice has a total predicate and a finite live
+        // measure with unit mass. Show its restriction on terminal tests.
+        if (relation != "CheckedChoice") return value;
+        auto indicator = "[" ~ probe.choice.condition ~ "]·";
+        return indicator ~ (law.atoms.length > 1 ? "(" ~ value ~ ")" : value);
     }
 
     /// Evaluate a finite measure on singleton events or lower rays.
@@ -433,7 +437,7 @@ private Report checkedAlternatives(Arena a, ref FunctionSyntax syntax, FunctionR
         if (trace.integralDomain.exhausted || trace.integralDomain.output != b.scalar(b.empty(),a.boolean(true)))
             return Report.init;
         report.law.score = sort == Sort.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-        report.law.mean = report.branch(syntax.scalar.format(a,a.at(b.node(m).data)));
+        report.law.mean = syntax.scalar.format(a,a.mask(p,a.at(b.node(m).data)));
     }
     foreach (i,x; points) {
         string factor;
@@ -1738,10 +1742,10 @@ unittest {
     auto live = "addD(scaleD(1-p,δ(δ(5))),scaleD(p,δ(δ(7))))";
     auto report = law(live);
     assert(report.relation == "CheckedChoice",report.relation);
-    assert(report.measure("r") == "if 0≤p∧p≤1 then (-p+1)·δ(5)[r]+p·δ(7)[r] else 0",report.measure("r"));
+    assert(report.measure("r") == "[0≤p∧p≤1]·((-p+1)·δ(5)[r]+p·δ(7)[r])",report.measure("r"));
     assert(report.law.error == "[p<0∨1<p]");
-    assert(report.pointView("r",true) == "if 0≤p∧p≤1 then (-p+1)·[5≤r]+p·[7≤r] else 0");
-    assert(report.pointView("r") == "if 0≤p∧p≤1 then (-p+1)·[r=5]+p·[r=7] else 0");
+    assert(report.pointView("r",true) == "[0≤p∧p≤1]·((-p+1)·[5≤r]+p·[7≤r])");
+    assert(report.pointView("r") == "[0≤p∧p≤1]·((-p+1)·[r=5]+p·[r=7])");
     assert(law("scaleD(p,δ(δ(5)))").relation != "CheckedChoice");
     assert(law(live,"δ(δ(42))").relation != "CheckedChoice");
     assert(law(live,"δ(zeroD(ℕ))","1/p<0").relation != "CheckedChoice");

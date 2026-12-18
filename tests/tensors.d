@@ -32,6 +32,8 @@ private Case[] cases(){
 		Case("Project","get((1,2,3),1)","2"),
 		Case("ProjectTuple","get(((1,2):ℝ×ℕ),1)","2"),
 		Case("ProjectGlobal","get(t,1)","get(t,1)","t:ℝ×ℕ"),
+		Case("OpenVectorTail","λ(t:𝔹^2).(true,get(t,0),get(t,1))","λ(t:𝔹^2). (true,get(t,0),get(t,1))"),
+		Case("OpenTupleTail","λ(t:ℕ×𝔹).(true,get(t,0),get(t,1))","λ(t:ℕ×𝔹). ((true,get(t,0),get(t,1)):𝔹×ℕ×𝔹)"),
 		Case("ProjectLambda","λ(t:ℝ×ℕ).get(t,1)","λ(t:ℝ×ℕ). get(t,1)"),
 		Case("VectorLambda","λ(x:ℝ^2).dot(x,x)","λ(x:ℝ^2). dot(x,x)"),
 		Case("VectorBeta","(λ(x:ℝ^2).dot(x,x))((3,4))","25"),

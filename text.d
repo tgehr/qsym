@@ -87,9 +87,61 @@ struct Syntax{
 		}
 		return build_(source);
 	}
+	// A bracket factor guards the entire product on reparse. Move it
+	// outside a strict product only if every factor, predicate and payload
+	// is total. The scalar printer also receives opaque placeholders for
+	// higher-order expressions, whose variables carry no such guarantee.
+	private Term displayMasks(Arena a, Term root, size_t totalVariables){
+		auto total=new bool[a.length];
+		auto shown=new uint[a.length];
+		foreach(id;a.viewPostorder(root)){
+			auto t=a.at(id),n=a.view(t);
+			bool product=n.op==Op.mul||n.op==Op.builtin&&
+				(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ);
+			bool safe;
+			switch(n.op){
+				case Op.variable:safe=n.value<totalVariables; break;
+				case Op.builtin:safe=builtinInfo(cast(Builtin)n.value).total; break;
+				case Op.realLit,Op.complexLit,Op.numberLit,Op.boolLit,Op.add,Op.mul,Op.pow,Op.conj,
+					Op.abs,Op.mask,Op.lt,Op.le,Op.nonzero,Op.not_,Op.and_,Op.or_:safe=true; break;
+				default:break;
+			}
+			total[id]=safe&&(!n.arity||total[n.a])&&(n.arity<2||total[n.b]);
+			shown[id]=id;
+			if(!n.arity) continue;
+			auto l=a.at(shown[n.a]),r=n.arity==2?a.at(shown[n.b]):Term.init;
+			Term test;
+			Term factor(Term x){
+				auto v=a.view(x);
+				while(v.op==Op.builtin&&v.value>=Builtin.castNZ&&v.value<=Builtin.castRC)
+					v=a.view(a.at(v.a));
+				if(v.op!=Op.mask) return x;
+				auto predicate=a.at(v.a),value=a.at(v.b);
+				test=test==Term.init?predicate:a.and_(test,predicate);
+				return a.isNumber(value)&&a.number(value).one?Term.init:a.castTo(value,n.sort);
+			}
+			if(product&&total[id]){
+				l=factor(l); r=factor(r);
+			}
+			if(test==Term.init&&l.id==n.a&&r.id==n.b) continue;
+			if(l==Term.init) t=r==Term.init?a.number(Number(1),n.sort):r;
+			else if(n.arity==2&&r==Term.init) t=l;
+			else t=a.viewRebuild(t,n.arity==1?[l]:[l,r],!a.node(t).region);
+			shown[id]=(test==Term.init?t:a.mask(test,t)).id;
+		}
+		return a.at(shown[root.id]);
+	}
+
 	/// Prints without scalar injections. Reparse and simplify to recover the
 	/// normal form; the spelling need not retain a redundant original sort.
-	string format(Arena a,Term root){
+	string format(Arena a,Term root){ return format(a,root,variables.length); }
+	package string format(Arena a,Term root,size_t totalVariables){
+		auto order=a.postorder(root);
+		foreach(id;order) if(a.node(a.at(id)).op==Op.mask){
+			auto shown=displayMasks(a,root,totalVariables);
+			if(shown!=root){ root=shown; order=a.postorder(root); }
+			break;
+		}
 		struct Piece{ string text; uint precedence=100; bool negative,iverson; string indicatorConjunct; bool liftedProduct,coefficient,lowerVariable,reciprocal; }
 		Piece[] memo=new Piece[a.length];
 		bool[] symbolic=new bool[a.length],exactSyntax=new bool[a.length],maskedAddend=new bool[a.length];
@@ -423,7 +475,7 @@ struct Syntax{
 			}
 			return Piece((left.length?left:"0")~relation~(right.length?right:"0"),50);
 		}
-		foreach(id;a.postorder(root)){
+		foreach(id;order){
 			auto t=a.at(id),n=a.view(t); Piece p;
 			if(a.node(t).region){
 				exactSyntax[id]=true;
@@ -597,9 +649,18 @@ unittest{
 		["z*toℂ(x^y)","z·x^y"],
 		["z*toℂ(log(x))","z·log(x)"],
 		["z*toℂ(sqrt(-1))","z·sqrt(-1)"],
-		["ⅈ*toℂ([p]*x)","mulC(ⅈ,[p]·x)"],
-		["toℂ([p]*x)*z","mulC(z,[p]·x)"],
-		["mulC(([p]:ℂ),toℂ(x))","mulC([p],x)"],
+		["mulR([p],x^2+y)","[p]·(x^2+y)"],
+		["mulR([p]·x,y)","[p]·(x·y)"],
+		["mulR([x≠0],exp(x))","[x≠0]·exp(x)"],
+		["mulN([p],n)","[p]·n"],
+		["mulZ([p],k)","[p]·k"],
+		["mulQ([p],q)","[p]·q"],
+		["mulR([x⁻¹<1],x)","mulR(x,[x⁻¹<1])"],
+		["mulR([p]·x⁻¹,y)","mulR(y,[p]·x⁻¹)"],
+		["mulN([p],n sub 1)","mulN([p],n sub 1)"],
+		["ⅈ*toℂ([p]*x)","[p]·(ⅈ·x)"],
+		["toℂ([p]*x)*z","[p]·(z·x)"],
+		["mulC(([p]:ℂ),toℂ(x))","[p]·x"],
 		["cexp(toℂ(x))","cexp(x)"],
 		["csqrt(toℂ(sqrt(x)))","csqrt(sqrt(x))"],
 		["conj(toℂ(x))","conj(x)"],
@@ -618,7 +679,7 @@ unittest{
 		["toℂ(sqrt(3))","sqrt(3)"],
 		["toℂ(x)+toℂ(y)","x+y"],
 		["z*toℂ((-1)^(2⁻¹))","z·(-1)^(1/2)"],
-		["ⅈ*toℂ([p])","mulC(ⅈ,[p])"]
+		["ⅈ*toℂ([p])","[p]·ⅈ"]
 	]){
 		auto input=s.parse(a,pair[0]),printed=s.format(a,input),output=s.parse(a,printed);
 		assert(printed==pair[1],pair[0]~" printed as "~printed);
