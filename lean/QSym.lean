@@ -300,3 +300,7 @@ import QSym.AutomatonRun
 import QSym.RowConcat
 import QSym.RowConstant
 import QSym.RowImage
+import QSym.NestedBounded
+import QSym.IntervalSweep
+import QSym.IntervalImage
+import QSym.FiniteImages

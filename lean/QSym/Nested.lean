@@ -128,31 +128,38 @@ theorem view_unit_scale {α : Type} (d : Option (D α)) {w : Option ℝ} (hw : w
 
 /-- Terminal checked points may expose equal inner laws. The two views
 retain the marker and the returned measure as distinct observations. -/
-theorem checkedLawPoint {α : Type} {x y : Option (D α)}
+theorem checkedViewPoint {α β : Type} {key : α → β} {x y : Option α}
     (hm : massValue (diracValue (diracValue x)) = some 1)
-    (h : x.map (lawView id) = y.map (lawView id)) :
-    ViewNormalized (lawView (lawView id)) (diracValue (diracValue x)) (withFailure (diracValue y) 0) ∧
-    ViewEq (lawView (lawView id)) (diracValue (diracValue x)) (withFailure (diracValue y) 0) := by
+    (h : x.map key = y.map key) :
+    ViewNormalized (lawView key) (diracValue (diracValue x)) (withFailure (diracValue y) 0) ∧
+    ViewEq (lawView key) (diracValue (diracValue x)) (withFailure (diracValue y) 0) := by
   cases x with
   | none => contradiction
   | some x =>
     cases y with
     | none => contradiction
     | some y =>
-      have hxy : lawView id x = lawView id y := Option.some.inj h
-      have hk : lawView (lawView id) (.dirac x) = lawView (lawView id) (.dirac y) := by
+      have hxy : key x = key y := Option.some.inj h
+      have hk : lawView key (.dirac x) = lawView key (.dirac y) := by
         funext f
         exact congrArg (fun a => some (f a)) hxy
       constructor
       · refine ⟨1, by norm_num, hm, ?_⟩
         intro f
-        change some ((1 : ℝ)⁻¹ * f (lawView (lawView id) (.dirac x))) =
-          some (f (lawView (lawView id) (.dirac y)) + 0 * f (lawView (lawView id) .zero))
+        change some ((1 : ℝ)⁻¹ * f (lawView key (.dirac x))) =
+          some (f (lawView key (.dirac y)) + 0 * f (lawView key .zero))
         simp [hk]
       · intro f
-        change some (f (lawView (lawView id) (.dirac x))) =
-          some (f (lawView (lawView id) (.dirac y)) + 0 * f (lawView (lawView id) .zero))
+        change some (f (lawView key (.dirac x))) =
+          some (f (lawView key (.dirac y)) + 0 * f (lawView key .zero))
         simp [hk]
+
+theorem checkedLawPoint {α : Type} {x y : Option (D α)}
+    (hm : massValue (diracValue (diracValue x)) = some 1)
+    (h : x.map (lawView id) = y.map (lawView id)) :
+    ViewNormalized (lawView (lawView id)) (diracValue (diracValue x)) (withFailure (diracValue y) 0) ∧
+    ViewEq (lawView (lawView id)) (diracValue (diracValue x)) (withFailure (diracValue y) 0) :=
+  checkedViewPoint hm h
 
 /-- A terminal observer of a returned function can query its law at every
 argument. A missing result stays distinct from a defined zero measure. -/
