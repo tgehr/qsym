@@ -443,6 +443,20 @@ private void checkIntegration(){
 	s.integration=IntegrationLevel.full;
 	enforce(read(discrete)=="1"&&read(continuous)=="1");
 }
+private void checkForms(){
+	auto session=Session.open(),a=session.arena;
+	FunctionSyntax s;
+	s.integration=IntegrationLevel.none;
+	auto r=s.run(a,"bindD(lebesgueD(),λ(x:ℝ).δ(x+1))");
+	auto original=s.format(a,r);
+	enforce(s.formatAt(a,r,"x")=="(∫(x1:ℝ). (δ(x1+1)[x])·(λ[x1]))");
+	enforce(s.format(a,r)==original);
+	enforce(s.formatAt(a,s.run(a,"δ(3)"),"r")=="δ(3)[r]");
+	enforce(s.formatAt(a,s.run(a,"zeroD(ℝ)"),"r")=="0");
+	enforce(s.formatAt(a,s.run(a,"undefined(Distribution(ℝ))"),"r")=="(undefined(Distribution(ℝ)))[r]");
+	assertThrown(s.formatAt(a,s.run(a,"δ(x)"),"x"));
+	assertThrown(s.formatAt(a,s.run(a,"1"),"r"));
+}
 private void checkOutcomes(){
 	auto session=Session.open(),a=session.arena;
 	FunctionSyntax s;
@@ -501,6 +515,7 @@ private void checkOutcomes(){
 }
 int main(string[] args){
 	checkIntegration();
+	checkForms();
 	checkOutcomes();
 	auto directory=args.length>1?args[1]:"build/functional"; mkdirRecurse(directory);
 	writeln(run(directory).length," functional certificates"); return 0;

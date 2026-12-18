@@ -728,6 +728,17 @@ struct FunctionSyntax{
 	string format(Arena a,FunctionResult result){
 		return formatImpl(a,result,false);
 	}
+	/// Print the form of a distribution at a coordinate bound by the caller.
+	/// The surrounding display supplies its type, even for zero or an integral
+	/// whose body alone would not determine the carrier.
+	string formatAt(Arena a,FunctionResult result,string axis){
+		auto b=result.bindings;
+		enforce(b !is null&&!result.scalarOnly&&!result.lowered&&
+			pool.view(b.type(result.reduction.output)).kind==TypeKind.distribution,"expected a distribution");
+		enforce(axis.length,"missing output coordinate");
+		result.outputAxis=null;
+		return formatImpl(a,result,false,null,axis);
+	}
 	/// Render a subterm in a surrounding display binder. Names are in
 	/// de Bruijn order, with the innermost variable first.
 	string formatScoped(Arena a,FunctionResult result,uint id,string[] names){
@@ -745,8 +756,8 @@ struct FunctionSyntax{
 	string formatOutcomes(Arena a,FunctionResult result){
 		return formatImpl(a,result,true);
 	}
-	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null){
-		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names));
+	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null,string coordinate=null){
+		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names,coordinate));
 		if(result.scalarOnly||result.lowered) return scalar.format(a,result.scalar.output);
 		auto b=result.bindings;
 		Table!(string,bool) free;
@@ -762,6 +773,10 @@ struct FunctionSyntax{
 			if(n.a!=uint.max) collectFree(b.at(n.a)); if(n.b!=uint.max) collectFree(b.at(n.b)); if(n.c!=uint.max) collectFree(b.at(n.c));
 		}
 		collectFree(result.reduction.output);
+		if(coordinate.length){
+			enforce(!free.get(coordinate,false),"output coordinate conflicts with a free variable: "~coordinate);
+			free.set(coordinate,true);
+		}
 		string fresh(string[] locals,string preferred=""){
 			if(!preferred.length) preferred="x";
 			string name=preferred; uint index;
@@ -919,7 +934,7 @@ struct FunctionSyntax{
 					}
 					case BoundOp.distributionDirac:return unaryCall("δ",render(b.at(q.a),names,depth+level+1,b.type(b.at(q.a))))~"["~axis~"]";
 					case BoundOp.conditional:return grouped("if "~value(q.a)~" then "~nested(q.b,false)~" else "~nested(q.c,false));
-					case BoundOp.bottom:return value(d.id);
+					case BoundOp.bottom:return coordinate.length?"("~value(d.id)~")["~axis~"]":value(d.id);
 					case BoundOp.apply:
 						if(b.node(b.at(q.a)).op!=BoundOp.distributionMaskedGraph)
 							return "("~value(d.id)~")["~axis~"]";
@@ -1013,6 +1028,7 @@ struct FunctionSyntax{
 					default:return "("~render(d,names,depth+level+1)~")["~axis~"]";
 				}
 			}
+			if(!depth&&coordinate.length) return form(t,coordinate,locals);
 			// A scalar times a Dirac form already reads as strict scaling.
 			// For other operands, print the product at the value level.
 			bool strictMixture(uint id){
