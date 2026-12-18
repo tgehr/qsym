@@ -135,6 +135,11 @@ theorem Expr.eval_some (e : Expr) (x y : ℕ) :
 theorem offset_eq (e : Expr) : e.eval (some 0) (some 0)=some e.offset := by
   rw [e.eval_some];simp
 
+theorem upper_comm (g : ℕ → Option ℕ) (n : ℕ) :
+    (Functions.divN.apply (Functions.addN.apply (some 1) (some n)) (some 2)).bind g =
+      (Functions.divN.apply (Functions.addN.apply (some n) (some 1)) (some 2)).bind g := by
+  simp [AffineRecurrence.addN,Value.add,Nat.add_comm]
+
 noncomputable def step (inclusive reverse : Bool) (seed : ℕ → ℕ)
     (e : ℕ → Expr) (g : ℕ → Option ℕ) (n : ℕ) :=
   let p := DivideConquer.condition 2 inclusive n
@@ -231,4 +236,104 @@ theorem solve_sum (p : Recursion.Program ℕ ℕ ℕ) (inclusive reverse : Bool)
       (Nat.le_of_lt (Nat.lt_pow_succ_log_self (by omega) n))
 
 #qsym_check_axioms solve_sum
+
+-- Before the final level all 2^j subproblems cost a·size + b and
+-- the sizes add up to n. At the final level only pairs cost anything.
+private theorem level_affine (a b n j : ℕ) (hj : 2*2^j ≤ n) :
+    level (fun k => a*k+b) n j = a*n+b*2^j := by
+  let d := (2:ℕ)^j
+  have hd : 0 < d := pow_pos (by decide) _
+  have hq : 2 ≤ n/d := (Nat.le_div_iff_mul_le hd).mpr hj
+  have hr : d-n%d+n%d = d := Nat.sub_add_cancel (Nat.mod_lt n hd).le
+  unfold level
+  rw [histogram _ _ d hd]
+  simp only [charge,if_pos hq,if_pos (Nat.le_succ_of_le hq)]
+  calc
+    _ = a*((d-n%d+n%d)*(n/d)+n%d)+b*(d-n%d+n%d) := by ring
+    _ = _ := by rw [hr,Nat.div_add_mod]
+
+private theorem last_affine (a b n h : ℕ) (hl : 2^h ≤ n) (hu : n < 2*2^h) :
+    level (fun k => a*k+b) n h = (n-2^h)*(a*2+b) := by
+  have hd : 0 < (2:ℕ)^h := pow_pos (by decide) _
+  have hq : n/2^h = 1 := by
+    have : 1 ≤ n/2^h := (Nat.le_div_iff_mul_le hd).mpr (by simpa using hl)
+    have : n/2^h < 2 := (Nat.div_lt_iff_lt_mul hd).mpr hu
+    omega
+  unfold level
+  rw [histogram _ _ _ hd,hq,Nat.mod_eq_sub_div_mul,hq]
+  simp [charge]
+
+theorem cost_affine (s a b n : ℕ) (hn : 0 < n) :
+    cost s (fun k => a*k+b) n (Nat.log 2 n+1) =
+      n*(s + a*Nat.log 2 n) + ((n-1)*b + 2*a*(n-2^Nat.log 2 n)) := by
+  let h := Nat.log 2 n
+  have hl : 2^h ≤ n := Nat.pow_log_le_self 2 hn.ne'
+  have hu : n < 2*2^h := by
+    simpa only [pow_succ'] using Nat.lt_pow_succ_log_self (by omega : 1 < 2) n
+  have before (j : ℕ) (hj : j ∈ Finset.range h) : 2*2^j ≤ n := by
+    rw [← pow_succ']
+    exact le_trans (Nat.pow_le_pow_right (by omega : 0 < 2) (Finset.mem_range.mp hj)) hl
+  have geom (m : ℕ) : (∑ j ∈ Finset.range m, (2:ℕ)^j) + 1 = 2^m := by
+    induction m with
+    | zero => simp
+    | succ m ih =>
+      rw [Finset.sum_range_succ,pow_succ]
+      omega
+  have count : (∑ j ∈ Finset.range h, (2:ℕ)^j)+(n-2^h) = n-1 := by
+    have := geom h
+    omega
+  unfold cost
+  rw [Finset.sum_range_succ,last_affine _ _ _ h hl hu,
+    Finset.sum_congr rfl (fun j hj => level_affine a b n j (before j hj)),
+    Finset.sum_add_distrib,Finset.sum_const,Finset.card_range,smul_eq_mul,← Finset.mul_sum,← count]
+  dsimp only [h]
+  ring
+
+noncomputable def resultAffine (s : Option ℕ → Option ℕ) (a b : Option ℕ) (n : ℕ) :=
+  let lit (x : ℕ) := some x
+  let h := Functions.logN.apply (lit 2) (lit n)
+  let excess := Functions.subN.apply (lit n) (Functions.powNN.apply (lit 2) h)
+  let perLeaf := Functions.addN.apply (s (lit 1)) (Functions.mulN.apply a h)
+  let toll := Functions.addN.apply (Functions.mulN.apply (Functions.subN.apply (lit n) (lit 1)) b)
+    (Functions.mulN.apply (Functions.mulN.apply (lit 2) a) excess)
+  let body := Functions.addN.apply (Functions.mulN.apply (lit n) perLeaf) toll
+  Functions.addN.apply
+    (Value.mask (Functions.leN.apply (lit n) (lit 0)) (s (lit 0)))
+    (Value.mask (Value.not (Functions.leN.apply (lit n) (lit 0))) body)
+
+theorem resultAffine_eq (seed : ℕ → ℕ) (s : Option ℕ → Option ℕ)
+    (hs : ∀ n, s (some n)=some (seed n)) (a b n : ℕ) :
+    resultAffine s (some a) (some b) n =
+      some (if n=0 then seed 0 else cost (seed 1) (fun k => a*k+b) n (Nat.log 2 n+1)) := by
+  by_cases hn : n=0
+  · simp [resultAffine,hn,hs,Functions.addN,Functions.leN,Function2.apply,Value.mask,Value.not]
+  · have ho : 1 ≤ n := by omega
+    have hlog := Nat.pow_log_le_self 2 hn
+    rw [if_neg hn,cost_affine _ _ _ _ ho]
+    simp only [resultAffine,DivideConquer.log_some 2 n (by omega),hs]
+    simp [Function2.apply,Functions.leN,Functions.subN,Functions.powNN,Functions.addN,Functions.mulN,
+      Value.mask,Value.not,hn,ho,hlog]
+
+theorem solve_sumAffine (p : Recursion.Program ℕ ℕ ℕ) (inclusive reverse : Bool)
+    (seed : ℕ → ℕ) (e : ℕ → Expr) (hl : ∀ n, (e n).low=1) (hr : ∀ n, (e n).high=1)
+    (hp : ∀ g n, p.eval g n = step inclusive reverse seed e g n)
+    (s t : Option ℕ → Option ℕ) (hs : ∀ n, s (some n)=some (seed n))
+    (ht : ∀ n, t (some n)=some ((e n).offset)) (q : AffineRecurrence.Expr ℕ)
+    (hq : ∀ n, t (some n)=q.eval Functions.addN.apply Functions.mulN.apply (some n))
+    (a b : Option ℕ) (ha : a=some q.coefficient) (hb : b=some q.offset) :
+    FixedPoint.value p.functional = fun n => resultAffine s a b n := by
+  have offset : (fun n => (e n).offset) = fun n => q.coefficient*n+q.offset := by
+    funext n
+    have eq := hq n
+    rw [ht,AffineRecurrence.addN,AffineRecurrence.mulN,AffineRecurrence.Expr.eval_some] at eq
+    exact Option.some.inj eq
+  funext n
+  rw [ha,hb,resultAffine_eq seed s hs,← offset]
+  by_cases hn : n=0
+  · subst n;rw [← p.unfold,hp,step_eq,if_pos (by omega),if_pos rfl]
+  · rw [if_neg hn]
+    exact solve_expr_height p inclusive reverse seed e hl hr hp _ n (by omega)
+      (Nat.le_of_lt (Nat.lt_pow_succ_log_self (by omega) n))
+
+#qsym_check_axioms solve_sumAffine
 end QSym.MixedDivide

@@ -7,7 +7,7 @@ import std.stdio:writeln;
 import std.string:indexOf;
 import std.conv:to;
 @safe:
-private struct Case{string name,source,vars;uint radix=2,coefficient=2;int toll=1;uint seed=0;bool seedIndex=true,solved=true,numeric=true,closed=false;}
+private struct Case{string name,source,vars;uint radix=2,coefficient=2;int toll=1;uint seed=0;bool seedIndex=true,solved=true,numeric=true,closed=false;uint cutoff;}
 private string recurrence(string step,string base="n",uint radix=2,bool inclusive=false){return "μ(f:ℕ→ℕ).λ(n:ℕ).if n"~(inclusive?"≤"~to!string(radix-1):"<"~to!string(radix))~" then "~base~" else "~step;}
 private Case[] cases(){return [
  Case("LinearToll",recurrence("2*f(divN(n,2))+n")),
@@ -22,8 +22,16 @@ private Case[] cases(){return [
  Case("QuotientToll",recurrence("2*f(divN(n,2))+divN(n,3)"),"",2,2,4),
  Case("LogarithmicToll",recurrence("2*f(divN(n,2))+logN(2,n)"),"",2,2,5),
  Case("Symbolic",recurrence("a*f(divN(n,2))+c*n","d"),"a:ℕ,c:ℕ,d:ℕ",2,2,1,0,false,true,false),
- Case("MissingBase",recurrence("2*f(divN(n,3))+n"),"",2,2,1,0,true,false,false),
- Case("Nonshrinking",recurrence("f(divN(n,1))+n"),"",2,2,1,0,true,false,false),
+ // Mismatched stopping thresholds, with both guard orientations. The
+ // denominator is common across calls, independent of the base row.
+ Case("SmallerCutoff",recurrence("2*f(divN(n,3))+n"),"",3,2,1,0,true,true,true,false,2),
+ Case("LargerCutoff",recurrence("2*f(divN(n,2))+n","n",5),"",2,2,1,0,true,true,true,false,5),
+ Case("StopsAtZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(divN(n,2))+1","",2,1,0,0,false,true,true,false,1),
+ Case("HighStrict","μ(f:ℕ→ℕ).λ(n:ℕ).if 2<n then f(divN(n,5))+1 else 7","",5,1,0,7,false,true,true,false,3),
+ Case("HighInclusive","μ(f:ℕ→ℕ).λ(n:ℕ).if 3≤n then f(divN(n,3))+1 else n","",3,1,0),
+ Case("DisagreeingDivisors",recurrence("f(divN(n,2))+f(divN(n,3))+n"),"",2,2,1,0,true,false,false),
+ Case("UnsafeRounding",recurrence("f(divN(n,2))+f(divN(n+1,2))+n","n",1),"",2,2,1,0,true,false,false),
+ Case("Nonshrinking",recurrence("f(divN(n,1))+n"),"",2,2,1,0,true,false,false,true),
  Case("Nonlinear",recurrence("f(divN(n,2))*f(divN(n,2))+n"),"",2,2,1,0,true,false,false),
  Case("ChangingCoefficient",recurrence("n*f(divN(n,2))+n"),"",2,2,1,0,true,false,false),
  Case("PartialSeed",recurrence("2*f(divN(n,2))+n","0 sub 1"),"",2,2,1,0,true,false,false,true),
@@ -42,8 +50,13 @@ int main(string[] args){
   write(buildPath(dir,c.name~".lean"),proof);++certificates;
   if(!c.numeric)continue;
   ulong[1026] expected;
-  foreach(n;0..expected.length)expected[n]=n<c.radix?(c.seedIndex?n:c.seed):c.coefficient*expected[n/c.radix]+cost(c.toll,cast(uint)n);
-  uint[] samples;foreach(n;0..17)samples~=n;foreach(n;[31u,32u,33u,63u,64u,65u,80u,81u,82u,255u,256u,257u,1023u,1024u,1025u])samples~=n;
+  auto cutoff=c.cutoff?c.cutoff:c.radix;
+  foreach(n;0..expected.length)expected[n]=n<cutoff?(c.seedIndex?n:c.seed):c.coefficient*expected[n/c.radix]+cost(c.toll,cast(uint)n);
+  uint[] samples;
+  // At and around each boundary where another subdivision is needed.
+  for(uint edge=cutoff;edge+1<expected.length;edge*=c.radix)
+   samples~=[edge-1,edge,edge+1];
+  foreach(n;0..17)samples~=n;foreach(n;[31u,32u,33u,63u,64u,65u,80u,81u,82u,255u,256u,257u,1023u,1024u,1025u])samples~=n;
   foreach(n;samples)foreach(trace;[false,true]){
    auto value=s.run(owner.arena,"("~text~")("~to!string(n)~")",[],Options(DensityMode.preserve,trace));
    enforce(!value.exhausted&&s.format(owner.arena,value)==to!string(expected[n]),c.name~" at "~to!string(n)~": "~s.format(owner.arena,value));++evaluations;
@@ -53,11 +66,14 @@ int main(string[] args){
  // in their ring, read back at an argument as the recursion is.
  struct Ring{string name,source,want;}
  foreach(c;[
+  Ring("IntegerCutoff","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤2 then (1:ℤ) else f(divN(n,5))-1","λ(n:ℕ). -(logN(5,divN(n,3))+[3≤n])+1"),
+  Ring("RationalCutoff","μ(f:ℕ→ℚ).λ(n:ℕ).if n<8 then (0:ℚ) else f(divN(n,5))+1","λ(n:ℕ). (logN(5,divN(n,8))+[8≤n]:ℚ)"),
+  Ring("RealDigits","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(divN(n,3))+1/2","λ(n:ℕ). (1/2·(logN(3,n)+[n≠0]):ℝ)"),
   Ring("RealLogarithm","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1 else f(divN(n,2))+1","λ(n:ℕ). (logN(2,n)+1:ℝ)"),
   Ring("RealHalfToll","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then (n:ℝ) else f(divN(n,2))+1/2","λ(n:ℕ). (divN(n,2^logN(2,n))+1/2·logN(2,n):ℝ)"),
   Ring("RealLinearToll","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else 2*f(divN(n,2))+n","λ(n:ℕ). ∑(x:ℕ). [x<logN(2,n)]·((2^x·divN(n,2^x):ℝ))"),
   Ring("IntegerAffine","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤1 then (1:ℤ) else 3*f(divN(n,2))-1","λ(n:ℕ). 3^logN(2,n)+floor(-1/2·3^logN(2,n)+1/2)"),
-  Ring("RationalTernary","μ(f:ℕ→ℚ).λ(n:ℕ).if n<3 then (1:ℚ) else f(divN(n,3))/2+1","λ(n:ℕ). (1/2)^logN(3,n)-2·((1/2)^logN(3,n)-1)")]){
+  Ring("RationalTernary","μ(f:ℕ→ℚ).λ(n:ℕ).if n<3 then (1:ℚ) else f(divN(n,3))/2+1","λ(n:ℕ). (1/2)^logN(3,n)-2·(1/2)^logN(3,n)+2")]){
   auto owner=Session.open();FunctionSyntax s;
   auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
   writeln(c.name,": ",text);enforce(!r.exhausted&&text==c.want,c.name~": "~text);

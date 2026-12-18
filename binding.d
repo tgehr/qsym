@@ -508,12 +508,13 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed; uint radix,seedFunction,tollFunction; DivideExpression[] divideExpressions; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed,divideZero; uint radix,divideCut,divideHigh=uint.max,seedFunction,tollFunction; DivideExpression[] divideExpressions; AffineToll mixedToll; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,polynomial,coordinate,progression,sampling,affine,delayed,register }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate,stride,start; bool scaleLeft,periodic; Term value,modulus; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
 private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; uint lag; }
-private struct DivideExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; }
+private struct AffineToll{ uint root=uint.max; Term slope,offset; }
+private struct DivideExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; bool swapped; }
 private struct DomainLeaf{ uint node; Term value; Result domain; }
 private struct DomainRank{
 	uint source,variable; Result result,lower,upper; DomainLeaf[] leaves; Result[] iterations; Sort sort; Term slope,bound,step,escape,closed,argument; Result total; bool closedFirst; uint[] applications,approximations,approximationProofs;
@@ -11880,11 +11881,30 @@ final class Bindings{
 			auto x=arena.number(arena.at(q.data)).re; if(!x.small||x.integer<0||x.integer>=uint.max)return false;value=cast(uint)x.integer;return true;
 		}
 		uint test,base,tail; bool reverse;
-		if(!recurrenceBranches(nodes[n.a].a,test,base,tail,reverse)||depends(at(base),1)||!depends(at(tail),1))return BoundTerm.init;
-		auto predicate=nodes[test]; uint threshold;
-		bool inclusive=call(test,Builtin.leN);
-		if(!(inclusive||call(test,Builtin.ltN))||!variableAt(predicate.a,0)||!literal(predicate.b,threshold))return BoundTerm.init;
-		auto radix=threshold+(inclusive?1:0);if(radix<2)return BoundTerm.init;
+		if(!recurrenceBranches(nodes[n.a].a,test,base,tail,reverse))return BoundTerm.init;
+		auto predicate=nodes[test]; uint threshold,high=uint.max;
+		bool inclusive=call(test,Builtin.leN),zeroTest=zeroBaseTest(test);
+		if(zeroTest) threshold=1;
+		else{
+			if(!inclusive&&!call(test,Builtin.ltN))return BoundTerm.init;
+			// A high-side test puts the recursive row first. Keep the
+			// original order of the two masks in the generated proof.
+			if(variableAt(predicate.b,0)){
+				if(!literal(predicate.a,threshold))return BoundTerm.init;
+				high=test; inclusive=!inclusive; reverse=!reverse;
+				auto tmp=base; base=tail; tail=tmp;
+			}else if(!variableAt(predicate.a,0)||!literal(predicate.b,threshold))return BoundTerm.init;
+			if(inclusive) ++threshold;
+		}
+		if(!threshold||depends(at(base),1)||!depends(at(tail),1))return BoundTerm.init;
+		// The stopping threshold and the common divisor are independent.
+		// Every recursive argument must shrink outside the base case.
+		uint radix;
+		bool divisor(uint id){
+			uint value;
+			if(!literal(id,value)||value<2||(radix&&value!=radix))return false;
+			radix=value;return true;
+		}
 		// Values other than natural ones are read only where the step has the
 		// shape of one, before anything is built for them.
 		bool shaped(uint id,uint level=0){
@@ -11892,7 +11912,7 @@ final class Bindings{
 			auto q=nodes[id];
 			if(!depends(at(id),1)) return true;
 			if(q.op==BoundOp.apply&&variableAt(q.a,1)&&call(q.b,Builtin.divN)){
-				uint divisor; return literal(nodes[q.b].b,divisor)&&divisor==radix&&variableAt(nodes[q.b].a,0);
+				return divisor(nodes[q.b].b)&&variableAt(nodes[q.b].a,0);
 			}
 			if(arithmetic(id,false)) return shaped(q.a,level+1)&&shaped(q.b,level+1);
 			if(arithmetic(id,true)){ bool left=nodes[q.a].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[q.a].data)); auto c=left?q.a:q.b;
@@ -11924,11 +11944,14 @@ final class Bindings{
 				if(!totalLeaf(id))return uint.max;
 				e.kind=CFiniteExprKind.force;e.coefficient=number(0);e.offset=id;
 			}else if(q.op==BoundOp.apply&&variableAt(q.a,1)&&call(q.b,Builtin.divN)){
-				uint divisor;if(!literal(nodes[q.b].b,divisor)||divisor!=radix)return uint.max;
+				if(!divisor(nodes[q.b].b))return uint.max;
 				auto arg=nodes[q.b].a;bool upper;
 				if(variableAt(arg,0))++lowerCalls;
-				else if(radix==2&&call(arg,Builtin.addN)&&variableAt(nodes[arg].a,0)){
-					uint shift;if(!literal(nodes[arg].b,shift)||shift!=1)return uint.max;upper=true;++upperCalls;
+				else if(radix==2&&call(arg,Builtin.addN)){
+					auto sum=nodes[arg];e.swapped=variableAt(sum.b,0);
+					uint shift;
+					if(!variableAt(e.swapped?sum.b:sum.a,0)||!literal(e.swapped?sum.a:sum.b,shift)||shift!=1)return uint.max;
+					upper=true;++upperCalls;
 				}else return uint.max;
 				e.kind=CFiniteExprKind.previous;e.b=upper?1:0;e.coefficient=number(1);e.offset=scalar(context(at(id)),number(0)).id;recursive=true;
 			}else if(arithmetic(id,false)){
@@ -11946,7 +11969,7 @@ final class Bindings{
 		}
 		auto root=collect(tail);if(root==uint.max||!recursive)return BoundTerm.init;
 		bool mixed=upperCalls!=0;
-		if(mixed&&(lowerCalls!=1||upperCalls!=1||weighted||sort!=Sort.natural))return BoundTerm.init;
+		if(mixed&&(threshold!=2||lowerCalls!=1||upperCalls!=1||weighted||sort!=Sort.natural))return BoundTerm.init;
 		auto outer=context(t),inner=push(outer,scalarType(Sort.natural)),sumScope=push(inner,scalarType(Sort.natural));
 		BoundTerm functionAt(uint id){
 			BoundTerm[] values=[variable(inner,0),bottom(inner,type(t))];foreach(i;0..depth(outer))values~=variable(inner,i+1);
@@ -11964,33 +11987,82 @@ final class Bindings{
 			auto f=sort==Sort.natural?Builtin.powNN:sort==Sort.integer?Builtin.powZN:sort==Sort.rational?Builtin.powQN:Builtin.powRN;
 			return sort==Sort.natural?bin(f,x,k):primitive(arena.call(f,[number(0),arena.natural_(0)]),[x,k]);
 		}
-		auto l=bin(Builtin.logN,scalar(inner,arena.natural_(radix)),variable(inner,0));
+		// Count the nonterminal levels by the number of base-b digits of
+		// floor(n/k). Zero has no digits, while logN(b,0) itself is zero.
+		auto arg=variable(inner,0),cut=scalar(inner,arena.natural_(threshold));
+		auto digits=threshold==radix||threshold==1?arg:bin(Builtin.divN,arg,cut);
+		auto l=bin(Builtin.logN,scalar(inner,arena.natural_(radix)),digits);
+		if(threshold!=radix){
+			auto nonempty=bin(Builtin.leN,cut,arg);
+			auto unit=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[nonempty,scalar(inner,arena.natural_(1))]);
+			l=bin(Builtin.addN,l,unit);
+		}
 		auto terminal=bin(Builtin.divN,variable(inner,0),bin(Builtin.powNN,scalar(inner,arena.natural_(radix)),l));
 		auto initial=times(power(scalar(inner,expressions[root].coefficient),l),apply(lifted(seedFn,inner,1),terminal));
 		auto reduced=bin(Builtin.divN,variable(sumScope,1),bin(Builtin.powNN,scalar(sumScope,arena.natural_(radix)),variable(sumScope,0)));
 		auto summand=times(power(scalar(sumScope,expressions[root].coefficient),variable(sumScope,0)),apply(lifted(tollFn,sumScope,2),reduced));
 		BoundTerm output;
+		AffineToll toll;
 		if(mixed){
-			auto d=bin(Builtin.powNN,scalar(sumScope,arena.natural_(2)),variable(sumScope,0));
-			auto q=bin(Builtin.divN,variable(sumScope,1),d);
-			auto r=bin(Builtin.subN,variable(sumScope,1),bin(Builtin.mulN,q,d));
-			BoundTerm charge(BoundTerm v){
-				auto pred=bin(Builtin.leN,scalar(sumScope,arena.natural_(2)),v);
-				return primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[pred,apply(lifted(tollFn,sumScope,2),v)]);
+			// For an affine toll all full levels cost a*n+b*2^j. The
+			// last charges exactly n-2^l pairs. Reuse the affine
+			// expression proof with the size as its independent variable.
+			AffineToll affineToll(uint id,uint level=0){
+				if(level>64||expressions.length>=512)return AffineToll.init;
+				id=peeled(id);
+				auto q=nodes[id];DivideExpression e;e.source=id;Term a,b;
+				if(variableAt(id,0)){
+					e.kind=CFiniteExprKind.previous;a=number(1);b=number(0);
+				}else if(constant(id)){
+					e.kind=CFiniteExprKind.force;e.value=arena.at(q.data);a=number(0);b=e.value;
+				}else if(arithmetic(id,false)){
+					auto x=affineToll(q.a,level+1);if(x.root==uint.max)return AffineToll.init;
+					auto y=affineToll(q.b,level+1);if(y.root==uint.max)return AffineToll.init;
+					e.kind=CFiniteExprKind.add;e.a=x.root;e.b=y.root;
+					a=arena.add(x.slope,y.slope,true);b=arena.add(x.offset,y.offset,true);
+				}else if(arithmetic(id,true)){
+					bool left=constant(q.a);auto c=left?q.a:q.b;
+					if(!constant(c))return AffineToll.init;
+					auto x=affineToll(left?q.b:q.a,level+1);
+					if(x.root==uint.max)return AffineToll.init;
+					e.kind=left?CFiniteExprKind.left:CFiniteExprKind.right;e.a=x.root;
+					e.value=arena.at(nodes[c].data);
+					a=left?arena.mul(e.value,x.slope,true):arena.mul(x.slope,e.value,true);
+					b=left?arena.mul(e.value,x.offset,true):arena.mul(x.offset,e.value,true);
+				}else return AffineToll.init;
+				expressions~=e;
+				return AffineToll(cast(uint)expressions.length-1,a,b);
 			}
-			auto level=bin(Builtin.addN,bin(Builtin.mulN,bin(Builtin.subN,d,r),charge(q)),
-				bin(Builtin.mulN,r,charge(bin(Builtin.addN,q,scalar(sumScope,arena.natural_(1))))));
-			auto costs=finiteSum(lambda(level),bin(Builtin.addN,l,scalar(inner,arena.natural_(1))));
-			auto seed=apply(lifted(seedFn,inner,1),scalar(inner,arena.natural_(1)));
-			auto body=bin(Builtin.addN,bin(Builtin.mulN,variable(inner,0),seed),costs);
+			toll=affineToll(node(tollFn).a);
+			auto perLeaf=apply(lifted(seedFn,inner,1),scalar(inner,number(1)));
+			BoundTerm costs;
+			if(toll.root!=uint.max){
+				auto one=scalar(inner,number(1)),two=scalar(inner,number(2));
+				auto excess=bin(Builtin.subN,arg,power(two,l));
+				auto slope=scalar(inner,toll.slope);
+				perLeaf=plus(perLeaf,times(slope,l));
+				costs=plus(times(bin(Builtin.subN,arg,one),scalar(inner,toll.offset)),times(times(two,slope),excess));
+			}else{
+				auto d=bin(Builtin.powNN,scalar(sumScope,arena.natural_(2)),variable(sumScope,0));
+				auto q=bin(Builtin.divN,variable(sumScope,1),d);
+				auto r=bin(Builtin.subN,variable(sumScope,1),bin(Builtin.mulN,q,d));
+				BoundTerm charge(BoundTerm v){
+					auto pred=bin(Builtin.leN,scalar(sumScope,arena.natural_(2)),v);
+					return primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[pred,apply(lifted(tollFn,sumScope,2),v)]);
+				}
+				auto level=bin(Builtin.addN,bin(Builtin.mulN,bin(Builtin.subN,d,r),charge(q)),
+					bin(Builtin.mulN,r,charge(bin(Builtin.addN,q,scalar(sumScope,arena.natural_(1))))));
+				costs=finiteSum(lambda(level),bin(Builtin.addN,l,scalar(inner,arena.natural_(1))));
+			}
+			auto body=plus(times(arg,perLeaf),costs);
 			auto atZero=bin(Builtin.leN,variable(inner,0),scalar(inner,arena.natural_(0)));
 			auto zero=apply(lifted(seedFn,inner,1),scalar(inner,arena.natural_(0)));
 			auto yes=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[atZero,zero]);
 			auto no=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[primitive(arena.not_(arena.boolean(true)),[atZero]),body]);
 			output=inheritHint(at(n.a),lambda(bin(Builtin.addN,yes,no)));
 		}else output=inheritHint(at(n.a),lambda(plus(initial,finiteSum(lambda(summand),l))));
-		solution=RecurrenceSolution(t.id,output.id,base,tail);solution.divide=true;solution.mixed=mixed;solution.radix=radix;solution.inclusive=inclusive;solution.left=reverse;
-		solution.variable=variableIndex;solution.facts=facts;solution.divideExpressions=expressions;solution.cfRoot=root;solution.seedFunction=seedFn.id;solution.tollFunction=tollFn.id;return output;
+		solution=RecurrenceSolution(t.id,output.id,base,tail);solution.divide=true;solution.mixed=mixed;solution.radix=radix;solution.divideCut=threshold;solution.divideHigh=high;solution.divideZero=zeroTest;solution.inclusive=inclusive;solution.left=reverse;
+		solution.variable=variableIndex;solution.facts=facts;solution.divideExpressions=expressions;solution.mixedToll=toll;solution.cfRoot=root;solution.seedFunction=seedFn.id;solution.tollFunction=tollFn.id;return output;
 	}
 	// A first-order recursion f(n)=R(n)·f(n-1)+S(n) from f(0), for a
 	// rational function R whose numerator and denominator have rational roots
@@ -38386,31 +38458,39 @@ final class Bindings{
 							auto bridge="(show "~name(q)~".eval ξ "~env~" = n"~to!string(f.input.id)~".eval "~eta~" from "~specialized(q)~")";
 							return "(Eq.trans "~bridge~" (DivideConquer.some_of_domain"~(elementSort(leaf)==Sort.natural?"":"_zero")~" "~domain~"))";
 						}assert(0,"missing divide proof");}
-						string divideExpression(uint k){auto e=s.divideExpressions[k];final switch(e.kind){
-							case CFiniteExprKind.force:return "(.constant "~forceValue(e.source)~")";
-							case CFiniteExprKind.previous:return s.mixed?(e.b?".upper":".lower") : ".previous";
-							case CFiniteExprKind.add:return "(.add "~divideExpression(e.a)~" "~divideExpression(e.b)~")";
-							case CFiniteExprKind.left:return "(.left "~total(e.value).value~" "~divideExpression(e.a)~")";
-							case CFiniteExprKind.right:return "(.right "~divideExpression(e.a)~" "~total(e.value).value~")";
+						string divideExpression(uint k,bool toll=false){auto e=s.divideExpressions[k];final switch(e.kind){
+							case CFiniteExprKind.force:return "(.constant "~(toll?total(e.value).value:forceValue(e.source))~")";
+							case CFiniteExprKind.previous:return s.mixed&&!toll?(e.b?".upper":".lower") : ".previous";
+							case CFiniteExprKind.add:return "(.add "~divideExpression(e.a,toll)~" "~divideExpression(e.b,toll)~")";
+							case CFiniteExprKind.left:return "(.left "~total(e.value).value~" "~divideExpression(e.a,toll)~")";
+							case CFiniteExprKind.right:return "(.right "~divideExpression(e.a,toll)~" "~total(e.value).value~")";
 						}}
 						// The operations of the values, of a ring of numbers.
 						auto valueSort=elementSort(leaf),natural=valueSort==Sort.natural;
 						auto ring=valueSort==Sort.natural?"ℕ":valueSort==Sort.integer?"ℤ":valueSort==Sort.rational?"ℚ":"ℝ";
 						auto letter=valueSort==Sort.natural?"N":valueSort==Sort.integer?"Z":valueSort==Sort.rational?"Q":"R";
 						auto addOp=valueSort==Sort.real_?"Value.add":"Functions.add"~letter~".apply",mulOp=valueSort==Sort.real_?"Value.mul":"Functions.mul"~letter~".apply";
-						string expressionProof(uint k){auto e=s.divideExpressions[k];final switch(e.kind){
-							case CFiniteExprKind.force:return forceProof(e.source);
-							case CFiniteExprKind.previous:return "rfl";
-							case CFiniteExprKind.add:return "(congrArg₂ "~addOp~" "~expressionProof(e.a)~" "~expressionProof(e.b)~")";
-							case CFiniteExprKind.left:return "(congrArg₂ "~mulOp~" "~total(e.value).proof~" "~expressionProof(e.a)~")";
-							case CFiniteExprKind.right:return "(congrArg₂ "~mulOp~" "~expressionProof(e.a)~" "~total(e.value).proof~")";
+						string expressionProof(uint k,bool toll=false,bool inStep=false){auto e=s.divideExpressions[k];final switch(e.kind){
+							case CFiniteExprKind.force:return toll?total(e.value).proof:forceProof(e.source);
+							case CFiniteExprKind.previous:return inStep&&e.swapped?"(MixedDivide.upper_comm g x)":"rfl";
+							case CFiniteExprKind.add:return "(congrArg₂ "~addOp~" "~expressionProof(e.a,toll,inStep)~" "~expressionProof(e.b,toll,inStep)~")";
+							case CFiniteExprKind.left:return "(congrArg₂ "~mulOp~" "~total(e.value).proof~" "~expressionProof(e.a,toll,inStep)~")";
+							case CFiniteExprKind.right:return "(congrArg₂ "~mulOp~" "~expressionProof(e.a,toll,inStep)~" "~total(e.value).proof~")";
 						}}
 						auto e="divideExpr"~id,seed="divideSeed"~id;
 						code~="noncomputable def "~e~args~" (x : ℕ) : "~(s.mixed?"MixedDivide.Expr":"AffineRecurrence.Expr "~ring)~" := "~divideExpression(s.cfRoot)~"\n";
 						code~="noncomputable def "~seed~args~" (x : ℕ) : "~ring~" := "~forceValue(s.base)~"\n";
 						e="("~e~dimArg~" γ ξ ρ)";seed="("~seed~dimArg~" γ ξ ρ)";
-						string bridge(uint q){if(q==s.base)return forceProof(q);if(q==s.delta)return expressionProof(s.cfRoot);
-							auto z=nodes[q];if(z.op==BoundOp.primitive&&z.b!=uint.max)return "(congrArg₂ "~valueOperation(z)~" "~bridge(z.a)~" "~bridge(z.b)~")";return "rfl";}
+						auto inclusive=s.inclusive?"true":"false",cut=to!string(s.divideCut);
+						string bridge(uint q){
+							if(q==s.base)return forceProof(q);
+							if(q==s.delta)return expressionProof(s.cfRoot,false,true);
+							auto z=nodes[q];
+							if(s.divideHigh!=uint.max&&(q==s.divideHigh||primitiveOp(q,Op.not_)&&z.a==s.divideHigh))
+								return "(DivideConquer.high_eq "~cut~" (of_decide_eq_true rfl) "~inclusive~" x)."~(q==s.divideHigh?"1":"2");
+							if(z.op==BoundOp.primitive&&z.b!=uint.max)return "(congrArg₂ "~valueOperation(z)~" "~bridge(z.a)~" "~bridge(z.b)~")";
+							return "rfl";
+						}
 						auto body=nodes[n.a].a;Total co;if(!s.mixed)co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
 						auto hp="(fun g x => Eq.trans ("~programProof(body)~").symm "~bridge(body)~")";
 						auto sfn="(fun x : Option ℕ => "~name(nodes[s.seedFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
@@ -38427,17 +38507,31 @@ final class Bindings{
 						auto offset=s.mixed?"MixedDivide.offset_eq":natural?"DivideConquer.offset_eq":"DivideConquer.offsetRing_at "~addOp~" "~mulOp~" "~ha~" "~hm~" "~zeroAt();
 						auto hs="(fun x => "~forceProof(s.base)~")",ht="(fun x => Eq.trans "~expressionProof(s.cfRoot)~" ("~offset~" ("~e~" x)))";
 						if(s.mixed){
-							code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (MixedDivide.solve_sum (rec"~id~dimArg~" γ ξ ρ) "~(s.inclusive?"true":"false")~" "~(s.left?"true":"false")~" "~seed~" "~e~" (fun _ => rfl) (fun _ => rfl) "~hp~" "~sfn~" "~tfn~" "~hs~" "~ht~"))\n";
+							auto theorem="MixedDivide.solve_sum";string extra;
+							auto toll=s.mixedToll;
+							if(toll.root!=uint.max){
+								theorem~="Affine";
+								extra=" "~divideExpression(toll.root,true)~" (fun _ => "~expressionProof(toll.root,true)~")"
+									~" (n"~to!string(toll.slope.id)~".eval ξ) (n"~to!string(toll.offset.id)~".eval ξ)"
+									~" "~total(toll.slope).proof~" "~total(toll.offset).proof;
+							}
+							code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some ("~theorem~" (rec"~id~dimArg~" γ ξ ρ) "~(s.inclusive?"true":"false")~" "~(s.left?"true":"false")~" "~seed~" "~e~" (fun _ => rfl) (fun _ => rfl) "~hp~" "~sfn~" "~tfn~" "~hs~" "~ht~extra~"))\n";
 							continue;
 						}
-						if(!natural){
-							// The coefficient as written is the one of the expression.
-							auto hc="(fun _ => rfl)";
-							auto pow="Functions.pow"~letter~"N.apply",hpow="DivideConquer.pow"~letter~"N_some";
-							code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (DivideConquer.solve_sumRing (rec"~id~dimArg~" γ ξ ρ) "~addOp~" "~mulOp~" "~ha~" "~hm~" "~pow~" "~hpow~" "~radix~" "~co.value~" (of_decide_eq_true rfl) "~(s.inclusive?"true":"false")~" "~(s.left?"true":"false")~" "~seed~" "~e~" "~hc~" "~hp~" (n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id)~".eval ξ) "~co.proof~" "~sfn~" "~tfn~" "~hs~" "~ht~"))\n";
-							continue;
+						// All four result sorts use the same affine semiring proof.
+						auto hc="(fun _ => rfl)";
+						auto pow="Functions.pow"~letter~"N.apply",hpow="DivideConquer.pow"~letter~"N_some";
+						auto theorem="DivideConquer.solve_sumRing";
+						auto decide="(of_decide_eq_true rfl)";
+						auto params=radix~" "~co.value~" "~decide~" "~inclusive;
+						if(s.divideCut!=s.radix){
+							auto bk=radix~" "~cut;
+							auto test=s.divideZero?"DivideConquer.zeroTest DivideConquer.zeroTest_eq":
+								"(DivideConquer.condition "~cut~" "~inclusive~") (DivideConquer.cut_eq "~cut~" "~decide~" "~inclusive~")";
+							theorem~="At";
+							params=bk~" "~co.value~" "~decide~" (DivideConquer.levels "~bk~") (DivideConquer.levels_eq "~bk~" "~decide~" "~decide~") "~decide~" "~test;
 						}
-						code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (DivideConquer.solve_sum (rec"~id~dimArg~" γ ξ ρ) "~radix~" "~co.value~" (of_decide_eq_true rfl) "~(s.inclusive?"true":"false")~" "~(s.left?"true":"false")~" "~seed~" "~e~" (fun _ => rfl) "~hp~" (n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id)~".eval ξ) "~co.proof~" "~sfn~" "~tfn~" "~hs~" "~ht~"))\n";
+						code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some ("~theorem~" (rec"~id~dimArg~" γ ξ ρ) "~addOp~" "~mulOp~" "~ha~" "~hm~" "~pow~" "~hpow~" "~params~" "~(s.left?"true":"false")~" "~seed~" "~e~" "~hc~" "~hp~" (n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id)~".eval ξ) "~co.proof~" "~sfn~" "~tfn~" "~hs~" "~ht~"))\n";
 						continue;
 					}
 					auto add=tensorOperation(leaf,TensorOp.add),mul=tensorOperation(leaf,TensorOp.mul),sort=elementSort(leaf);
