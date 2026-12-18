@@ -42,7 +42,7 @@ struct BoundNode{
 }
 struct BinderHint{ string name,refinement; }
 private enum BindingRule:ushort{
-	refl,congr,activeSelection,chooseN,definedChoose,popcount,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
+	refl,congr,invariantCases,activeSelection,chooseN,definedChoose,popcount,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
@@ -659,6 +659,7 @@ final class Bindings{
 	// this normalization or one that it isolates, no other is; nor one whose
 	// check failed.
 	private uint sequencesChecking;
+	private uint testingInvariantCases;
 	private Table!(uint,bool) sequencesKept;
 	private Table!(uint,string) dimensionParameters;
 	void dimensionParameter(string name,uint index){ dimensionParameters.set(index,name); }
@@ -28193,6 +28194,139 @@ final class Bindings{
 			}while(n.op==BoundOp.pair||n.op==BoundOp.vectorCons);
 			return n.op==BoundOp.unit||n.op==BoundOp.vectorNil;
 		}
+		// A decision on a captured input is shared by every visit to a
+		// recursive kernel. Split the enclosing function once and specialise
+		// all occurrences together. In particular, a repeated observation of
+		// one sample must not become a fresh independent trial on each visit.
+		Result invariantCases(BoundTerm binder,uint depth,uint leaves=1){
+			auto miss=Result(uint.max,uint.max);
+			auto body=at(node(binder).a),outer=context(body);
+			Sort sort;
+			if(!pool.scalarSort(type(variable(outer,0)),sort)) return miss;
+			auto level=this.depth(outer);
+			BoundTerm decision;
+			Table!(uint,bool) seen; uint cost;
+			bool seek(uint id){
+				if(id==uint.max||seen.get(id,false)) return false;
+				seen.set(id,true); ++cost;
+				auto n=nodes[id];
+				if(type(at(id))==scalarType(Sort.boolean)){
+					auto p=at(id),s=context(p);
+					auto offset=this.depth(s)-level;
+					bool independent=depends(p,offset);
+					foreach(i;0..offset) if(depends(p,i)){ independent=false; break; }
+					if(independent){
+						BoundTerm[] inputs;
+						foreach(i;0..offset) inputs~=bottom(outer,type(variable(s,i)));
+						foreach(i;0..level) inputs~=variable(outer,i);
+						decision=substitute(p,outer,inputs);
+						return true;
+					}
+				}
+				return seek(n.a)||seek(n.b)||seek(n.c);
+			}
+			// The same factoring applies when the recurrence has already
+			// collapsed to arithmetic on a finite collection of predicates.
+			// Only split where the input has no other influence on the value.
+			bool decisionsOnly(uint id){
+				if(id==uint.max||type(at(id))==scalarType(Sort.boolean)) return true;
+				auto n=nodes[id];
+				if(n.op==BoundOp.variable) return n.data!=this.depth(context(at(id)))-level;
+				return decisionsOnly(n.a)&&decisionsOnly(n.b)&&decisionsOnly(n.c);
+			}
+			bool candidate(uint id){
+				auto n=nodes[id];
+				if(n.op==BoundOp.conditional) return candidate(n.b)||candidate(n.c);
+				if(n.op==BoundOp.distributionDirac&&sort==Sort.real_){
+					Sort outSort;
+					if(pool.scalarSort(type(at(n.a)),outSort)&&outSort!=Sort.boolean&&decisionsOnly(n.a))
+						return seek(n.a);
+				}
+				auto fn=n.op==BoundOp.apply?n.a:id,op=nodes[fn].op;
+				return (op==BoundOp.distributionKernel||op==BoundOp.distributionFixed||op==BoundOp.fixed)&&seek(fn);
+			}
+			if(steps>=budget||!candidate(body.id)||leaves>=(budget-steps)/(cost+1)) return miss;
+			auto yes=scalar(outer,arena.boolean(true)),no=scalar(outer,arena.boolean(false));
+			auto total=checkedScalarPredicate(lambda(defined(decision)),lambda(yes),depth);
+			if(total.output==uint.max) return miss;
+
+			// Factor the decision through a fresh Boolean binder, respecting
+			// the intervening lambda, kernel and integral scopes.
+			uint[] shift;
+			foreach(i;0..level) shift~=i+1;
+			auto inner=push(outer,type(decision)),lifted=rename(body,inner,shift);
+			Table!(uint,uint) memo_,decisions;
+			BoundTerm abstractDecision(uint id){
+				auto cached=memo_.get(id,uint.max); if(cached!=uint.max) return at(cached);
+				auto n=nodes[id],t=at(id),s=context(t);
+				if(type(t)==type(decision)){
+					auto index=this.depth(s)-level;
+					auto raised=decisions.get(n.context,uint.max);
+					if(raised==uint.max){
+						uint[] indices; foreach(i;0..level) indices~=i+index;
+						raised=rename(decision,s,indices).id;
+						decisions.set(n.context,raised);
+					}
+					if(raised==id) return variable(s,index-1);
+				}
+				if(n.a==uint.max) return t;
+				BoundTerm[] children=[abstractDecision(n.a)];
+				if(n.b!=uint.max) children~=abstractDecision(n.b);
+				if(n.c!=uint.max) children~=abstractDecision(n.c);
+				auto changed=rebuild(t,s,children);
+				memo_.set(id,changed.id);
+				return changed;
+			}
+			auto abstracted=abstractDecision(lifted.id);
+			if(abstracted==lifted||substituteArgument(abstracted,decision)!=body) return miss;
+			auto fn=lambda(abstracted),before=apply(fn,decision),after=sequence(decision,body);
+			auto fact=emit(BindingRule.beta,before.id,after.id);
+			auto cases=conditional(decision,apply(fn,yes),apply(fn,no));
+			auto target=inheritHint(binder,lambda(cases));
+			auto proof=emit(BindingRule.invariantCases,binder.id,target.id,total.proof,fact);
+
+			// Expose further shared tests before a recursive application gets
+			// a chance to unroll. Bound the prospective decision tree using the
+			// remaining normalization budget and the size of the kernel.
+			Result specialize(BoundTerm choice){
+				auto redex=apply(fn,choice),value=substituteArgument(abstracted,choice),seq=sequence(choice,value);
+				auto reduced=emit(BindingRule.beta,redex.id,seq.id);
+				return Result(value.id,emit(BindingRule.trans,redex.id,value.id,reduced,
+					emit(BindingRule.seqScalar,seq.id,value.id)));
+			}
+			auto left=specialize(yes),right=specialize(no);
+			auto specialized=conditional(decision,at(left.output),at(right.output));
+			auto branch=emit(BindingRule.congr,cases.id,specialized.id,emit(BindingRule.refl,decision.id,decision.id),left.proof,right.proof);
+			auto split=inheritHint(binder,lambda(specialized));
+			auto reduced=emit(BindingRule.congr,target.id,split.id,branch);
+			proof=emit(BindingRule.trans,binder.id,split.id,proof,reduced);
+			auto further=invariantCases(split,depth,2*leaves);
+			if(further.output!=uint.max)
+				return Result(further.output,emit(BindingRule.trans,binder.id,further.output,proof,further.proof));
+			return Result(split.id,proof);
+		}
+		// A split that merely duplicates an unsolved recursion is worse
+		// than the original term. Keep such attempts out of the proof.
+		Result splitCaptured(BoundTerm binder,uint depth){
+			auto miss=Result(uint.max,uint.max);
+			if(testingInvariantCases||steps>=budget) return miss;
+			auto split=invariantCases(binder,depth);
+			if(split.output==uint.max||steps>=budget) return miss;
+			++testingInvariantCases; scope(exit) --testingInvariantCases;
+			auto trial=this.normalize(at(split.output),budget-steps,domains);
+			if(trial.exhausted||trial.output==binder) return miss;
+			// Finite-state observers can still solve a closed recursive
+			// branch once the continuous parameter has been eliminated.
+			bool independentLeaves(uint id){
+				auto n=nodes[id];
+				if(n.op==BoundOp.conditional) return independentLeaves(n.b)&&independentLeaves(n.c);
+				return !depends(at(id),0);
+			}
+			auto fn=node(trial.output);
+			if(containsFixed(trial.output.id)&&(fn.op!=BoundOp.lambda||
+				pool.view(type(at(fn.a))).kind!=TypeKind.distribution||!independentLeaves(fn.a))) return miss;
+			return split;
+		}
 		uint consumingFunctions;
 		struct RewriteFrame { uint original,rebuilt,congruence,step; }
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
@@ -28203,6 +28337,16 @@ final class Bindings{
 			if(active.get(t.id,false)){ exhausted=true; return Result(t.id,emit(BindingRule.refl,t.id,t.id)); }
 			active.set(t.id,true);
 			auto n=node(t); Result result;
+			// Try a shared decision before unfolding the recurrence at the
+			// supplied argument. Normalization may expose more such uses.
+			bool testedCases=n.op==BoundOp.lambda&&nodes[n.a].op==BoundOp.apply;
+			if(testedCases){
+				auto split=splitCaptured(t,depth);
+				if(split.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),split.proof);
+					return Result(split.output,uint.max);
+				}
+			}
 			// A missing operator operand can decide a graph or observation before
 			// its source map or distribution is normalized.
 			if(steps<budget&&((n.op==BoundOp.distributionWeight||n.op==BoundOp.distributionScale)&&nodes[n.a].op==BoundOp.bottom||
@@ -29522,6 +29666,13 @@ final class Bindings{
 			bool written;
 			auto ctx=context(at(result.output));
 
+			if(current.op==BoundOp.lambda&&(!testedCases||result.output!=t.id)){
+				auto split=splitCaptured(at(result.output),depth);
+				if(split.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,split.proof);
+					return Result(split.output,uint.max);
+				}
+			}
 			if(steps<budget&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.distributionKernel){
 				uint update;
 				auto counted=countedKernel(at(result.output),update);
@@ -40763,6 +40914,8 @@ final class Bindings{
 				case BindingRule.conditionalDefined:
 					auto q=nodes[n.a]; proof=".definedConditional "~name(q.a)~" "~name(q.b)~" "~name(q.c); break;
 				case BindingRule.trans:proof=".trans "~proofName(p.left)~" "~proofName(p.right); break;
+				case BindingRule.invariantCases:
+					proof="Binding.Reduction.invariantCases "~proofName(p.left)~" "~proofName(p.right); break;
 				case BindingRule.beta:{
 					auto body=nodes[n.a].a;
 					if(!deepVariable[body] && treeSizes[body]<=directBetaLimit && treeSizes[nodes[p.to].b]<=largeShiftLimit){

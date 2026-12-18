@@ -316,3 +316,4 @@ import QSym.ChooseSupport
 import QSym.IndexedStep
 import QSym.DensityProduct
 import QSym.BinomialLaw
+import QSym.BindingCases
