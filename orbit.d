@@ -362,15 +362,17 @@ package struct Reader{
 		shape=cast(uint)shift.integer;
 		return true;
 	}
-	struct Affine{
+	alias Affine = AffineForm!8;
+	struct AffineForm(size_t dimension){
 		Rational offset;
-		Rational[8] slope;
+		Rational[dimension] slope;
 		bool fixed() const{
 			foreach(v;slope) if(!v.zero) return false;
 			return true;
 		}
 	}
-	bool affine(uint id,uint dimensions,out Affine result,uint depth=0,bool projections=false){
+	bool affine(size_t size)(uint id,uint dimensions,out AffineForm!size result,uint depth=0,bool projections=false){
+		if(dimensions>size) return false;
 		if(depth>=32||!budget) return false;
 		--budget;
 		if(constant(id,result.offset)) return true;
@@ -393,7 +395,7 @@ package struct Reader{
 		bool add=op.op==Op.add||code==Builtin.addN||code==Builtin.addZ||code==Builtin.addQ;
 		bool mul=op.op==Op.mul||code==Builtin.mulN||code==Builtin.mulZ||code==Builtin.mulQ;
 		if(!add&&!mul) return false;
-		Affine x,y;
+		AffineForm!size x,y;
 		if(!affine(n.a,dimensions,x,depth+1,projections)||!affine(n.b,dimensions,y,depth+1,projections)) return false;
 		if(mul&&!x.fixed&&!y.fixed) return false;
 		result.offset=add?x.offset+y.offset:x.offset*y.offset;

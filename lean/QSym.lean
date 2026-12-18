@@ -101,6 +101,7 @@ import QSym.GaussianAffine
 import QSym.GaussianOrder
 import QSym.UniformSpline
 import QSym.MarkedSpline
+import QSym.SplineImage
 import QSym.UniformLaw
 import QSym.BindingIndependent
 import QSym.BindingSubstitution

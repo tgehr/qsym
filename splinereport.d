@@ -86,17 +86,50 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) 
     auto step = marked ? "qsym_marked_spline" : "qsym_spline";
     auto tactic = joined ? "qsym_affine_spline" : step;
     Interval[] boxes;
-    string[] args;
+    string[] args, beforeDraw;
+    bool composed;
     Rational mean;
     string steps = joined ? "\n  apply Distribution.Marks.projectReal" : "";
     while (true) {
         auto n = b.node(b.at(id));
         Interval x;
-        if (n.op != BoundOp.distributionBind || !interval(a,b,n.a,x)) break;
+        if (n.op != BoundOp.distributionBind) break;
         auto k = b.node(b.at(n.b));
         if (k.op != BoundOp.lambda || boxes.length >= 32) return SplineReport.init;
+        auto source = n.a;
+        auto body = b.at(k.a);
+        string[] images;
+        // Compose only through invertible images of a real density.
+        // Plain associativity would be unsound here: changing graph
+        // coordinates can change the domain of a partial continuation.
+        while (!interval(a,b,source,x)) {
+            import qsym.binding : BoundTerm;
+            auto src = b.node(b.at(source));
+            if (marked || src.op != BoundOp.distributionBind) return SplineReport.init;
+            auto h = b.node(b.at(src.b));
+            if (h.op != BoundOp.lambda) return SplineReport.init;
+            auto point = b.node(b.at(h.a));
+            if (point.op != BoundOp.distributionDirac) return SplineReport.init;
+            auto v = b.at(point.a);
+            auto ctx = b.context(v);
+            Reader.AffineForm!32 map;
+            auto reader = Reader(a,b);
+            if (ctx != b.context(body) ||
+                !reader.affine(v.id,b.depth(ctx),map) || map.slope[0].zero)
+                return SplineReport.init;
+            images ~= "\n  qsym_affine_image (" ~ map.slope[0].toString ~ ")";
+            BoundTerm[] values = [v];
+            foreach (i; 1..b.depth(ctx)) values ~= b.variable(ctx,i);
+            body = b.substitute(body,ctx,values);
+            source = src.a;
+        }
+        string proof;
+        foreach (i; 0..images.length)
+            proof ~= images[i..$].join ~ "\n  qsym_regular_uniform" ~ x.arguments;
+        beforeDraw ~= proof;
+        composed |= images.length > 0;
         boxes ~= x;
-        id = k.a;
+        id = body.id;
     }
     if (!boxes.length || boxes.length == 1 && !checked) return SplineReport.init;
 
@@ -105,7 +138,8 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) 
     // x+x-y uses two independent intervals and coefficients 2 and -1.
     const count = cast(uint)boxes.length;
     bool simple = count > 1 && returnsSum(a,b,id,count,marked);
-    Reader.Affine line;
+    Reader.AffineForm!32 line;
+    if (composed) tactic = "qsym_affine_spline";
     if (!simple) {
         if (count > line.slope.length) return SplineReport.init;
         auto reader = Reader(a,b);
@@ -119,8 +153,10 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) 
         if (!checked) tactic = "qsym_affine_spline";
     }
     foreach (i, ref x; boxes) {
+        steps ~= beforeDraw[i];
         if (simple) {
-            steps ~= "\n  " ~ step ~ "_draw" ~ x.arguments;
+            if (composed) steps ~= "\n  qsym_spline_affine_draw" ~ x.arguments ~ " (1) (0)";
+            else steps ~= "\n  " ~ step ~ "_draw" ~ x.arguments;
         } else {
             auto c = line.slope[count-i-1], d = i ? Rational(0) : line.offset;
             // Transport on the whole line requires a bijection. Even a
@@ -150,7 +186,7 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) 
         "Distribution.Convolution.law (Distribution.Uniform.Spline.density" ~ params ~ ")",
         "1","fun x => (x : ℝ)",mean.toString,"0","1");
     law.density = pdf;
-    auto done = simple ? step ~ "_done" : "qsym_spline_affine_done";
+    auto done = composed ? "qsym_composed_spline_done" : simple ? step ~ "_done" : "qsym_spline_affine_done";
     return SplineReport(law,tactic ~ params ~ steps ~ "\n  " ~ done);
 }
 
@@ -181,6 +217,19 @@ unittest {
     assert(affine.law.density == sum("2*x+z-y+1/2").law.density);
 
     FunctionSyntax syntax;
+    // A draw may be mapped several times before its value is passed on.
+    // Each intermediate map must be invertible in the newest coordinate.
+    SplineReport composed(string output) {
+        auto inner = draw("y","1","δ(" ~ output ~ ")");
+        auto middle = "bindD(" ~ inner ~ ",λ(t:ℝ).δ(t))";
+        auto body = "bindD(" ~ middle ~ ",λ(d:ℝ)." ~ draw("z","1","δ(d+z)") ~ ")";
+        return splineReport(a,syntax.run(a,draw("x","1",body)));
+    }
+    assert(composed("x+y").law.density == r.law.density);
+    assert(composed("x-2*y").law.density == sum("x-2*y+z").law.density);
+    assert(!composed("x").tactic.length);
+    assert(!composed("x*y").tactic.length);
+    assert(!composed("x+y*y").tactic.length);
     auto reflected = syntax.run(a,draw("x","1","δ(δ(2-3*x))"));
     auto single = splineReport(a,reflected,true);
     assert(single.box.lo == Rational(-1) && single.box.hi == Rational(2));
