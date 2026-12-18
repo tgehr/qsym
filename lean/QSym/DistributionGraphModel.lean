@@ -43,6 +43,30 @@ private theorem weightedRoots_of_regular {f root xs} (h : RegularRootList f root
 
 def fibre (f : ℝ → ℝ) (y : ℝ) := weightedRoots f (fun x => f x = y)
 
+/-- A translation of the image changes the requested level, but preserves
+the entire sorted fibre, including failure at nonregular values. -/
+theorem fibre_translate (f : ℝ → ℝ) (b y : ℝ) :
+    fibre (fun x => f x + b) y = fibre f (y - b) := by
+  have regular : (fun xs => RegularRootList (fun x => f x + b) (fun x => f x + b = y) xs) =
+      (fun xs => RegularRootList f (fun x => f x = y - b) xs) := by
+    funext xs
+    apply propext
+    constructor <;> intro h <;> refine ⟨h.sorted, ?_, ?_⟩
+    · intro x; rw [h.complete]; exact eq_sub_iff_add_eq.symm
+    · intro x hx
+      simpa only [deriv_add_const, hasStrictDerivAt_add_const_iff] using h.regular x hx
+    · intro x; rw [h.complete]; exact eq_sub_iff_add_eq
+    · intro x hx
+      simpa only [deriv_add_const, hasStrictDerivAt_add_const_iff] using h.regular x hx
+  have ex := congrArg Exists regular
+  unfold fibre weightedRoots
+  simp only [deriv_add_const]
+  split <;> rename_i h
+  · have h' := ex.mp h
+    have hr : RegularRootList f (fun x => f x = y - b) h.choose := (congrFun regular h.choose).mp h.choose_spec
+    rw [dif_pos h', hr.unique h'.choose_spec]
+  · rw [dif_neg (mt ex.mpr h)]
+
 /-- Select the source before computing inverse-Jacobian weights. In particular,
 a critical point outside the source cannot invalidate an empty fibre. -/
 def fibreOn (s : Set ℝ) (f : ℝ → ℝ) (y : ℝ) :=

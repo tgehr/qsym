@@ -1759,6 +1759,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.imagedensity : imageDensity;
             auto image = imageDensity(a,result,false);
             if (image.available) return image;
+            import qsym.graphreport : graphReport;
+            auto graph = graphReport(a,result,axis,false);
+            if (graph.available) return graph;
             import qsym.splinereport : splineReport;
             auto spline = splineReport(a,result);
             if (spline.tactic.length)

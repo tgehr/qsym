@@ -318,3 +318,5 @@ import QSym.DensityProduct
 import QSym.BinomialLaw
 import QSym.BindingCases
 import QSym.GeometricImage
+import QSym.DistributionGraphTranslation
+import QSym.WeightedGraph

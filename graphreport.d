@@ -3,20 +3,20 @@ module qsym.graphreport;
 import qsym.binding : BoundOp;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Rational;
+import qsym.ir : Arena, Op, Rational;
 import qsym.orbit : Reader;
 import qsym.product : productCarrier;
 import qsym.productmean : describeMoments;
 import qsym.report : Report;
 import qsym.types : TypeId, TypeKind;
-import qsym.uniformreport : Interval, interval;
+import qsym.uniformreport : Interval, intervalMask;
 
 @safe:
 
 /// Joint law supported on a line. Use the first varying output as an
 /// affine coordinate. The other coordinates are point masses conditional
 /// on that coordinate, even if they vary or repeat the same expression.
-Report graphReport(Arena a, FunctionResult result, string axis) {
+Report graphReport(Arena a, FunctionResult result, string axis, bool normalize = true) {
     import std.algorithm : min, max;
     import std.array : join, split;
     import std.conv : text;
@@ -24,33 +24,81 @@ Report graphReport(Arena a, FunctionResult result, string axis) {
     if (ty == TypeId.init) return Report.init;
     auto b = result.bindings;
     auto t = b.typePool.view(ty);
-    if (t.kind != TypeKind.vector || !t.dimension.constant || t.length < 2 || t.length > 16 ||
-        b.typePool.view(t.fields[0]).kind != TypeKind.real_) return Report.init;
+    auto scalar = t.kind == TypeKind.real_;
+    if (!scalar && (t.kind != TypeKind.vector || !t.dimension.constant || !t.length ||
+        b.typePool.view(t.fields[0]).kind != TypeKind.real_)) return Report.init;
+    auto count = scalar ? 1 : t.length;
     auto reader = Reader(a,b);
     auto n = b.node(result.reduction.output);
+    if (n.op != BoundOp.distributionBind) return Report.init;
+    auto input = reader.node(n.a), k = reader.node(n.b);
+    if (input.op != BoundOp.distributionWeight || reader.node(input.b).op != BoundOp.distributionLebesgue ||
+        reader.node(input.a).op != BoundOp.lambda || k.op != BoundOp.lambda) return Report.init;
     Interval source;
-    if (n.op != BoundOp.distributionBind || !interval(a,b,n.a,source)) return Report.init;
-    auto k = reader.node(n.b);
-    if (k.op != BoundOp.lambda || reader.node(k.a).op != BoundOp.distributionDirac) return Report.init;
-    auto v = reader.node(reader.node(k.a).a);
+    Rational height;
+    if (!intervalMask(a,b,reader.node(input.a).a,source,height)) return Report.init;
+
+    // Intersect the source interval with affine inequalities in the
+    // likelihood before picking the varying output coordinate.
+    bool restrict(uint id) {
+        if (!reader.budget) return false;
+        --reader.budget;
+        auto test = reader.node(id);
+        if (test.op != BoundOp.primitive) return false;
+        auto op = a.view(a.at(test.data)).op;
+        if (op == Op.and_) return restrict(test.a) && restrict(test.b);
+        if (op != Op.le) return false;
+        Rational l,m,r,p;
+        if (!reader.linear(test.a,l,m) || !reader.linear(test.b,r,p)) return false;
+        if (m == p) return l <= r;
+        auto cut = (r-l)/(m-p);
+        if (cut.words > 128) return false;
+        if (m > p) source.hi = min(source.hi,cut);
+        else source.lo = max(source.lo,cut);
+        return true;
+    }
+    bool weight(uint id) {
+        if (!reader.budget) return false;
+        --reader.budget;
+        Rational factor;
+        if (reader.constant(id,factor)) {
+            height = height*factor;
+            return height.words <= 128;
+        }
+        auto w = reader.node(id);
+        if (w.op != BoundOp.primitive) return false;
+        auto op = a.view(a.at(w.data)).op;
+        if (op == Op.mask) return restrict(w.a) && weight(w.b);
+        return op == Op.mul && weight(w.a) && weight(w.b);
+    }
+    auto point = reader.node(k.a);
+    while (point.op == BoundOp.distributionScale) {
+        if (!weight(point.a)) return Report.init;
+        point = reader.node(point.b);
+    }
+    if (point.op != BoundOp.distributionDirac || source.lo >= source.hi || height <= Rational(0))
+        return Report.init;
+    auto mass = source.width*height;
+    if (mass.words > 128) return Report.init;
+    auto v = reader.node(point.a);
     Rational[] offsets, slopes, means;
     size_t pivot = size_t.max;
-    foreach (i; 0 .. t.length) {
+    foreach (i; 0 .. count) {
         Rational d,c;
-        if (v.op != BoundOp.vectorCons || !reader.linear(v.a,d,c)) return Report.init;
+        if ((!scalar && v.op != BoundOp.vectorCons) || !reader.linear(scalar ? point.a : v.a,d,c)) return Report.init;
         if (!c.zero && pivot == size_t.max) pivot = i;
         offsets ~= d;
         slopes ~= c;
         means ~= d + c*(source.lo + source.hi)/Rational(2);
-        v = reader.node(v.b);
+        if (!scalar) v = reader.node(v.b);
     }
-    if (v.op != BoundOp.vectorNil || pivot == size_t.max) return Report.init;
+    if ((!scalar && v.op != BoundOp.vectorNil) || pivot == size_t.max) return Report.init;
 
     auto names = axis.split(",");
-    if (names.length != t.length) {
+    if (names.length != count) {
         if (names.length > 1) return Report.init;
         names = null;
-        foreach (i; 0 .. t.length) {
+        foreach (i; 0 .. count) {
             string suffix;
             foreach (ch; text(i+1)) suffix ~= cast(dchar)(0x2080 + ch - '0');
             names ~= "@axis@" ~ suffix;
@@ -60,7 +108,7 @@ Report graphReport(Arena a, FunctionResult result, string axis) {
     auto c = slopes[pivot], d = offsets[pivot];
     auto lo = c*source.lo+d, hi = c*source.hi+d;
     auto target = Interval(min(lo,hi),max(lo,hi));
-    auto h = target.width.inverse;
+    auto h = (normalize ? Rational(1) : mass)/target.width;
     string[] factors, terms;
     foreach (i,name; names) {
         auto m = slopes[i]/c;
@@ -79,16 +127,20 @@ Report graphReport(Arena a, FunctionResult result, string axis) {
     }
     auto field = "[" ~ target.lo.toString ~ "≤" ~ y ~ "∧" ~ y ~ "≤" ~ target.hi.toString ~ "]";
     if (!h.one) field ~= "·" ~ (h.integral ? h.toString : "(" ~ h.toString ~ ")");
-    auto g = "(fun y : ℝ => ![" ~ terms.join(", ") ~ "])";
+    auto g = scalar ? "(fun y : ℝ => y)" : "(fun y : ℝ => ![" ~ terms.join(", ") ~ "])";
     auto args = target.arguments ~ " " ~ g;
     Collected law;
     law.leanType = productCarrier(a,b,ty);
     law.literal = "some (Distribution.Uniform.graph" ~ args ~ ")";
-    law.display = "(" ~ field ~ ")·" ~ factors.join("·");
-    law.mass = law.successMass = "1";
-    describeMoments(law,b.typePool,ty,Rational(1),means);
-    auto tactic = "qsym_uniform_graph" ~ source.arguments ~ " (" ~ c.toString ~ ") (" ~ d.toString ~ ")" ~ args;
-    return Report(law,"Normalized",tactic,tactic,true);
+    law.display = (scalar && h.one ? field : "(" ~ field ~ ")") ~ "·" ~ factors.join("·");
+    law.mass = law.successMass = mass.toString;
+    if (!normalize) law.literal = text("Distribution.scaleValue (some (",mass,")) (",law.literal,")");
+    if (scalar) {
+        law.score = "fun x => (x : ℝ)";
+        law.mean = (normalize ? means[0] : mass * means[0]).toString;
+    } else describeMoments(law,b.typePool,ty,normalize ? Rational(1) : mass.inverse,means);
+    auto tactic = text("qsym_weighted_graph (",mass,") (",c,") (",d,")",args);
+    return Report(law,normalize ? "Normalized" : "TotalEq",tactic,tactic,true);
 }
 
 unittest {
