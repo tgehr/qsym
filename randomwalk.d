@@ -4,7 +4,7 @@ import std.conv : text;
 import qsym.collected : Collected;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Rational, Term;
-import qsym.randomwalkchecked : checkedWalk, fixedWalk, forwardWalk;
+import qsym.randomwalkchecked : WalkPlan, checkedWalk, fixedWalk, forwardWalk;
 import qsym.report : Report;
 
 /// A finite path is indexed by its binary digits. Coincident outcomes
@@ -21,6 +21,7 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     auto slot(uint id) { return a.view(a.at(b.node(b.at(id)).data)).value; }
     import qsym.rowproduct : lengthNames;
     WalkSource source;
+    WalkPlan plan;
     Term length;
     bool symbolic;
     import qsym.binomialrange : binomialRange;
@@ -34,8 +35,8 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
             source = symbolic ? WalkSource.checkedRange : WalkSource.markedRange;
         }
     } else {
-        if (checked ? !checkedWalk(a,b,application,count,parameter,m,seed,jump) :
-                      !fixedWalk(a,b,application,count,q,m,seed,jump,drift)) return Report.init;
+        if (checked ? !checkedWalk(a,b,application,count,parameter,m,seed,jump,plan) :
+                      !fixedWalk(a,b,application,count,q,m,seed,jump,drift,plan)) return Report.init;
         length = a.at(b.node(b.at(count)).data);
         symbolic = checked;
         source = checked ? WalkSource.checked : WalkSource.fixed;
@@ -47,17 +48,67 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     if (symbolic && slot(parameter) >= vars.length || !lengthNames(a,length,syntax,lengths,n,N)) return Report.init;
     auto report = binaryLaw(axis,n,N,q,m,seed,jump,source,
         symbolic ? vars[slot(parameter)].name : null,symbolic ? text("(ξ.real ",slot(parameter),")") : null,
-        drift,flipped);
+        drift,flipped,plan);
     report.lengths = lengths;
     return report;
 }
 
 package enum WalkSource { fixed, checked, forward, row, rowRaw, checkedForward, markedForward, checkedRange, markedRange }
 
+private string asFactor(string n) @safe {
+    import std.string : indexOf;
+    return n.indexOf('+') >= 0 || n.indexOf('·') >= 0 || n.indexOf('^') >= 0 ||
+        n.indexOf('-') >= 0 ? "(" ~ n ~ ")" : n;
+}
+
+/// Reindex both views by the number of draws. The Lean tactic receives
+/// the original argument and a proof that this is the descent height.
+/// For (n+r) div b the shifted coordinate (b−1)n−r scales by b.
+private string rankWalk(WalkPlan plan, ref string n, ref string N) @safe {
+    if (!plan.cutoff) return null;
+    auto input = N;
+    auto d = plan.stride, k = plan.cutoff, b = plan.radix, r = plan.shift;
+    string descent, equality = "rfl";
+    if (d == 1 && k == 1) return text("Distribution.BinaryWalk.unitPlan ",input," rfl ");
+    if (d) {
+        descent = text("stridePlan ",d," ",k);
+        if (d == k) {
+            n = text("divN(",n,",",d,")");
+            N = text("(",N," / ",d,")");
+            equality = text("(Countdown.exactCut ",d," ",input," (by decide))");
+        } else {
+            auto tail = d == 1 ? text(n," sub ",k-1) : text("divN(",n," sub ",k,",",d,")+1");
+            n = text("[",k,"≤",n,"]·(",tail,")");
+            N = text("(Countdown.height ",d," ",k," ",N,")");
+        }
+    } else if (!r) {
+        descent = text("floorPlan ",b," ",k);
+        if (b == k) {
+            n = text("logN(",b,",",n,")");
+            N = text("(Nat.log ",b," ",N,")");
+            equality = text("(DivideConquer.depth_radix ",b," ",input," (by decide))");
+        } else {
+            auto qn = k == 1 ? n : text("divN(",n,",",k,")");
+            n = text("logN(",b,",",qn,")+[",k,"≤",n,"]");
+            N = text("(DivideConquer.depth ",b," ",k," ",N,")");
+        }
+    } else {
+        descent = text("shiftPlan ",b," ",k," ",r);
+        ulong den = cast(ulong)(b-1)*k-r;
+        auto x = b == 2 ? n : text(b-1,"·",asFactor(n));
+        x ~= text(" sub ",r);
+        if (den != 1) x = text("divN(",x,",",den,")");
+        n = text("[",k,"≤",n,"]·(logN(",b,",",x,")+1)");
+        N = text("(DivideConquer.shiftedDepth ",b," ",k," ",r," ",N,")");
+    }
+    return text("(DivideConquer.",descent," (by decide) (by decide)) ",input," ",equality," ");
+}
+
 /// Recursing over a length, iterating a transition, and folding an
 /// independent row induce the same finite binary path measure.
 package Report binaryLaw(string axis, string n, string N, Rational q, uint m, uint seed, uint jump,
-                         WalkSource source, string p = null, string P = null, uint drift = 0, bool flipped = false) @safe {
+                         WalkSource source, string p = null, string P = null, uint drift = 0, bool flipped = false,
+                         WalkPlan plan = WalkPlan.init) @safe {
     import std.string : indexOf;
     bool asserted = source == WalkSource.checkedRange;
     auto checked = source == WalkSource.checked || source == WalkSource.checkedForward || asserted;
@@ -67,8 +118,9 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
         p = q.toString;
         P = "(" ~ p ~ ")";
     }
-    auto exponent = n.indexOf('+') >= 0 || n.indexOf('·') >= 0 || n.indexOf('^') >= 0 ||
-        n.indexOf('-') >= 0 ? "(" ~ n ~ ")" : n;
+    auto original = n, originalLean = N;
+    auto rank = rankWalk(plan,n,N);
+    auto exponent = asFactor(n);
     enum ns = "Distribution.BinaryWalk.";
     if ((source == WalkSource.fixed || source == WalkSource.markedRange) && !drift && (q.zero || q.one)) {
         // At an endpoint only one path has nonzero mass. Its state
@@ -91,7 +143,8 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
         auto literal = "some (δᵐ (" ~ point ~ "))";
         auto law = Collected("δ(" ~ outcome ~ ")[@axis@]","ℕ",literal,"1","fun x : ℕ => (x : ℝ)",outcome,"0","1");
         law.latticePMF = "[" ~ axis ~ "=" ~ outcome ~ "]";
-        auto tactic = text("qsym_point_walk ",seed," ",m," ",jump," ",P," ",N," (",lemma,")");
+        auto tactic = text(rank.length ? "qsym_rank_point " : "qsym_point_walk ",
+            rank,seed," ",m," ",jump," ",P," ",N," (",lemma,")");
         auto result = Report(law,"Normalized",tactic,null,true);
         result.symbolicLaw = true;
         result.meanFromLaw = true;
@@ -110,7 +163,9 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     auto fair = !checked && (q+q).one;
     // A draw with an explicit precondition checks p even for zero trials.
     auto valid = text("0≤",p,"∧",p,"≤1");
-    if (!asserted) valid = n ~ "=0∨(" ~ valid ~ ")";
+    auto stop = plan.cutoff > 1 ? text(original,"<",plan.cutoff) : original ~ "=0";
+    auto live = plan.cutoff > 1 ? text(plan.cutoff,"≤",original) : "0<" ~ original;
+    if (!asserted) valid = stop ~ "∨(" ~ valid ~ ")";
     auto active = checked ? "[" ~ valid ~ "]·" : "";
     string k = "k";
     // The bound can itself be a composite expression using k.
@@ -140,6 +195,8 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     auto sum = text("∑(",k,":ℕ). ",support,weight(k),"·");
     auto display = active ~ sum ~ "δ(" ~ value ~ ")[@axis@]";
     auto validLean = asserted ? text("(0 ≤ ",P," ∧ ",P," ≤ 1)") : ns ~ "valid " ~ P ~ " " ~ N;
+    if (plan.cutoff && checked)
+        validLean = text("(",originalLean," < ",plan.cutoff," ∨ 0 ≤ ",P," ∧ ",P," ≤ 1)");
     auto success = m == 1 ? "k" : "(" ~ ns ~ "ones k)";
     auto w = fair ? "(1/2 : ℝ)^" ~ N : P ~ "^" ~ success ~ "*(1-" ~ P ~ ")^(" ~ N ~ "-" ~ success ~ ")";
     if (m == 1 && !selfBounded) {
@@ -154,7 +211,7 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     auto atoms = text(ns,head,"\n    (fun k => ",w,") (fun k => ",x,"+",jump,"*",y,drift ? "))" : ")");
     auto literal = checked ? "if " ~ validLean ~ " then\n    " ~ atoms ~ "\n  else Distribution.zeroValue" : atoms;
     auto error = asserted ? text("[",p,"<0∨1<",p,"]") :
-        checked ? text("[0<",n,"∧(",p,"<0∨1<",p,")]") : "0";
+        checked ? text("[",live,"∧(",p,"<0∨1<",p,")]") : "0";
     auto law = Collected(display,"ℕ",literal,"1","fun x : ℕ => (x : ℝ)",null,error,checked ? "[" ~ valid ~ "]" : "1");
     // The point view is a singleton test, including when digit encodings
     // leave holes in the numeric range.
@@ -168,7 +225,10 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     auto scan = "qsym_row_walk" ~ (drift ? "_offset" : "") ~ (flipped ? "_flip" : "") ~
         (source == WalkSource.rowRaw && !drift && !flipped ? "_raw " : " ");
     bool forward = source == WalkSource.forward || source == WalkSource.markedForward;
-    auto tactic = row ?
+    auto tactic = rank.length ?
+        text(checked ? "qsym_rank_checked " : "qsym_rank_walk ",rank,seed," ",m," ",
+            checked ? "" : text(drift," "),jump," ",P," ",N," ",weights) :
+        row ?
         text(scan,N," (",Rational(1)-bit,") (",bit,") ",seed," ",m," ",drift ? text(drift," ") : "",jump," ",weights) :
         text(source == WalkSource.checkedForward ? "qsym_checked_forward_walk " :
             checked ? "qsym_checked_walk " : forward ? "qsym_forward_walk_using " : "qsym_walk_using ",

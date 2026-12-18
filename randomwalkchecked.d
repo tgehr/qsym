@@ -5,6 +5,12 @@ import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort, Term;
 
 @safe:
 
+/// Constant lower cutoff and a single decreasing recursive argument.
+/// The number of transitions determines the length of the path.
+package struct WalkPlan {
+    uint cutoff, stride, radix, shift;
+}
+
 package struct Walk {
     Arena a;
     Bindings b;
@@ -127,6 +133,51 @@ package struct Walk {
         return primitive(i,Op.mask) && variable(mask.a,0) && natural(mask.b,value);
     }
 
+    // Either branch can be terminal. Preserve the distinction between a
+    // strict and an inclusive bound when the comparison is reversed.
+    bool splitAt(BoundNode branch, out uint n, out uint seed, out uint step, out WalkPlan plan) {
+        if (branch.op != BoundOp.conditional) return false;
+        uint cond = branch.a;
+        bool reversed = primitive(cond,Op.not_);
+        if (reversed) cond = node(cond).a;
+        auto test = node(cond);
+        if (builtin(cond,Builtin.nonzeroN)) {
+            plan.cutoff = 1;
+            n = test.a;
+            reversed = !reversed;
+        } else {
+            bool inclusive = builtin(cond,Builtin.leN);
+            if (!inclusive && !builtin(cond,Builtin.ltN)) return false;
+            n = test.a;
+            if (!natural(test.b,plan.cutoff)) {
+                if (!natural(test.a,plan.cutoff)) return false;
+                n = test.b;
+                reversed = !reversed;
+                inclusive = !inclusive;
+            }
+            if (inclusive) ++plan.cutoff;
+            if (!plan.cutoff) return false;
+        }
+        seed = reversed ? branch.c : branch.b;
+        step = reversed ? branch.b : branch.c;
+        return true;
+    }
+
+    // Reject calls that can repeat forever or underflow on a live row.
+    bool descent(uint arg, uint n, ref WalkPlan plan) {
+        auto value = node(arg);
+        if (builtin(arg,Builtin.subN))
+            return value.a == n && natural(value.b,plan.stride) &&
+                plan.stride > 0 && plan.stride <= plan.cutoff;
+        if (!builtin(arg,Builtin.divN) || !natural(value.b,plan.radix) || plan.radix < 2) return false;
+        if (value.a == n) return true;
+        if (!builtin(value.a,Builtin.addN)) return false;
+        auto sum = node(value.a);
+        auto c = sum.a == n ? sum.b : sum.a;
+        return (sum.a == n || sum.b == n) && natural(c,plan.shift) &&
+            plan.shift < cast(ulong)(plan.radix-1)*plan.cutoff;
+    }
+
     bool predecessor(uint i, uint n) {
         uint amount;
         return builtin(i,Builtin.subN) && node(i).a == n && natural(node(i).b,amount) && amount == 1;
@@ -192,17 +243,19 @@ package struct Walk {
 /// whose digit is zero. An arbitrary pair of weights is not a Bernoulli law.
 package bool fixedWalk(Arena a, Bindings b, uint application,
     out uint count, out Rational probability, out uint multiplier, out uint seed, out uint increment,
-    out uint offset) {
+    out uint offset, out WalkPlan plan) {
     auto w = Walk(a,b);
     auto app = w.node(application);
     if (app.op != BoundOp.apply || !w.naturalTerm(app.b)) return false;
     count = app.b;
-    auto branch = w.node(w.inside(w.inside(app.a,BoundOp.fixed),BoundOp.lambda));
-    if (branch.op != BoundOp.conditional || !w.primitive(branch.a,Op.not_) ||
-        !w.natural(w.inside(branch.b,BoundOp.distributionDirac),seed)) return false;
-    auto positive = w.node(branch.a).a, n = w.node(positive).a;
-    if (!w.builtin(positive,Builtin.nonzeroN) || !w.variable(n,0)) return false;
-    auto step = w.node(branch.c);
+    auto fixed = w.node(app.a).op == BoundOp.distributionKernel ?
+        w.inside(w.inside(app.a,BoundOp.distributionKernel),BoundOp.lambda) :
+        w.inside(app.a,BoundOp.fixed);
+    auto branch = w.node(w.inside(fixed,BoundOp.lambda));
+    uint n, terminal, update;
+    if (!w.splitAt(branch,n,terminal,update,plan) || !w.variable(n,0) ||
+        !w.natural(w.inside(terminal,BoundOp.distributionDirac),seed)) return false;
+    auto step = w.node(update);
     if (step.op != BoundOp.distributionBind) return false;
     auto sum = w.node(w.inside(step.b,BoundOp.lambda));
     Rational complement;
@@ -223,7 +276,7 @@ package bool fixedWalk(Arena a, Bindings b, uint application,
         multiplier *= factor;
         call = w.node(call.a);
     }
-    return call.op == BoundOp.apply && w.variable(call.a,1) && w.predecessor(call.b,n);
+    return call.op == BoundOp.apply && w.variable(call.a,1) && w.descent(call.b,n,plan);
 }
 
 /// The same affine walk written as a tail recursion. Both alternatives
@@ -332,22 +385,21 @@ package bool forwardWalk(Arena a, Bindings b, uint application,
 /// particular the guard on the probability belongs to the step, not the
 /// initial state: the seed succeeds even for probabilities outside [0,1].
 package bool checkedWalk(Arena a, Bindings b, uint application,
-    out uint count, out uint probability, out uint multiplier, out uint seed, out uint increment) {
+    out uint count, out uint probability, out uint multiplier, out uint seed, out uint increment, out WalkPlan plan) {
     auto w = Walk(a,b);
     auto app = w.node(application);
     if (app.op != BoundOp.apply || !w.pair(app.b,count,probability) ||
         !w.naturalTerm(count) || !w.scalar(probability,Op.variable,Sort.real_)) return false;
     auto kernel = w.inside(app.a,BoundOp.distributionKernel);
     auto branch = w.node(w.inside(w.inside(kernel,BoundOp.lambda),BoundOp.lambda));
-    if (branch.op != BoundOp.conditional || !w.primitive(branch.a,Op.not_) ||
-        !w.natural(w.success(branch.b),seed)) return false;
-    auto positive = w.node(branch.a).a, n = w.node(positive).a;
-    if (!w.builtin(positive,Builtin.nonzeroN) || !w.variable(w.inside(n,BoundOp.first),0)) return false;
+    uint n, terminal, update;
+    if (!w.splitAt(branch,n,terminal,update,plan) ||
+        !w.variable(w.inside(n,BoundOp.first),0) || !w.natural(w.success(terminal),seed)) return false;
 
     // Peel the two operands of the final sum, then any separate scaling
     // maps. These maps contribute their own checks, even for finite atoms.
     uint previous, step, bits, combine;
-    if (!w.checkedBind(branch.c,previous,step) || !w.checkedBind(step,bits,combine)) return false;
+    if (!w.checkedBind(update,previous,step) || !w.checkedBind(step,bits,combine)) return false;
     auto result = w.success(combine);
     if (!w.builtin(result,Builtin.addN) || !w.variable(w.node(result).a,2)) return false;
     auto term = w.node(result).b;
@@ -358,19 +410,28 @@ package bool checkedWalk(Arena a, Bindings b, uint application,
     } else if (!w.scaledBit(term,increment)) return false;
     if (!w.bernoulli(bits)) return false;
 
+    // Total arguments can reach the call directly. A partial subtraction
+    // must pass the actual domain check before invoking the recursive kernel.
     uint source, mapped;
-    if (!w.checkedBind(previous,source,mapped)) return false;
     multiplier = 1;
-    if (w.node(mapped).op != BoundOp.apply) {
-        if (!w.product(w.success(mapped),multiplier) || !w.checkedBind(source,previous,mapped)) return false;
-        source = previous;
+    if (w.checkedBind(previous,source,mapped) && w.node(mapped).op != BoundOp.apply) {
+        if (!w.product(w.success(mapped),multiplier) || !multiplier) return false;
+        previous = source;
     }
-    auto call = w.node(mapped), guard = w.node(source);
+    auto call = w.node(previous);
+    uint next, forwarded;
+    if (call.op == BoundOp.apply)
+        return w.variable(call.a,1) && w.pair(call.b,next,forwarded) && w.parameter(forwarded,0) &&
+            w.descent(next,n,plan);
+    if (!w.checkedBind(previous,source,mapped)) return false;
+    call = w.node(mapped);
+    auto guard = w.node(source);
     if (call.op != BoundOp.apply || !w.variable(call.a,3) || !w.variable(call.b,0) ||
-        guard.op != BoundOp.guard || guard.a != positive) return false;
-    uint pred, forwarded;
-    return w.pair(w.success(guard.b),pred,forwarded) && w.parameter(forwarded,0) &&
-        w.predecessor(pred,n);
+        guard.op != BoundOp.guard || !w.pair(w.success(guard.b),next,forwarded) ||
+        !w.parameter(forwarded,0) || !w.descent(next,n,plan) || !plan.stride) return false;
+    auto check = w.node(guard.a);
+    return plan.stride == 1 && w.builtin(guard.a,Builtin.nonzeroN) && check.a == n ||
+        w.builtin(guard.a,Builtin.leN) && check.a == w.node(next).b && check.b == n;
 }
 
 unittest {
@@ -382,6 +443,7 @@ unittest {
     auto session = Session.open(), a = session.arena;
     uint n, p, m, seed, increment, offset;
     bool flipped;
+    WalkPlan plan;
     Rational weight;
     bool matches(string source, bool markers) {
         FunctionSyntax syntax;
@@ -390,8 +452,8 @@ unittest {
         auto r = syntax.run(a,source,[],Options(DensityMode.preserve,true));
         assert(!r.exhausted);
         return markers ?
-            checkedWalk(a,r.bindings,r.reduction.output.id,n,p,m,seed,increment) :
-            fixedWalk(a,r.bindings,r.reduction.output.id,n,weight,m,seed,increment,offset);
+            checkedWalk(a,r.bindings,r.reduction.output.id,n,p,m,seed,increment,plan) :
+            fixedWalk(a,r.bindings,r.reduction.output.id,n,weight,m,seed,increment,offset,plan);
     }
     enum fixed = "(μ₀(k:ℕ→Distribution(ℕ)).λ(t:ℕ).if ¬nonzeroN(t) then δ(5) else " ~
         "bindD(bindD(k(t sub 1),λ(x:ℕ).δ(3*x)),λ(y:ℕ)." ~
@@ -454,6 +516,18 @@ unittest {
         m == 3 && seed == 5 && increment == 4);
     assert(!matches(fixed.replace("2/5","1/5"),false));
     assert(!matches(fixed.replace("sub 1","sub 2"),false));
+    auto byThree = fixed.replace("¬nonzeroN(t)","t<5").replace("sub 1","sub 3");
+    assert(matches(byThree,false) && plan.cutoff == 5 && plan.stride == 3);
+    assert(!matches(byThree.replace("t<5","t<2"),false));
+    assert(!matches(byThree.replace("sub 3","sub 0"),false));
+    auto halve = byThree.replace("t sub 3","divN(t+1,2)");
+    assert(matches(halve,false) && plan.radix == 2 && plan.shift == 1);
+    assert(!matches(halve.replace("t+1","t+5"),false));
+    assert(!matches(halve.replace("divN(t+1,2)","divN(t,1)"),false));
+    auto shifted = checked.replace("¬nonzeroN(get(s,0))","get(s,0)<5")
+        .replace("guard(nonzeroN(get(s,0))","guard(3≤get(s,0)").replace("sub 1","sub 3");
+    assert(matches(shifted,true) && plan.cutoff == 5 && plan.stride == 3);
+    assert(!matches(shifted.replace("3≤get(s,0)","6≤get(s,0)"),true));
     assert(matches(fixed.replace("y+0","y+1"),false) && offset == 1 && increment == 3);
     assert(matches(fixed.replace("y+0","y+6"),false) && offset == 4 && increment == 2 &&
         weight == Rational(3)/Rational(5));

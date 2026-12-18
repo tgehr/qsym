@@ -1,4 +1,5 @@
 import QSym.WalkWeights
+import QSym.DivideConquer
 import QSym.DistributionRange
 import QSym.DistributionAtomicKernel
 import QSym.RecursionPick
@@ -100,29 +101,42 @@ def Represents (mark : ℕ → α) (d : Option (D α)) (L : (ℕ → ℝ) → �
   ∀ (T : α → Option ℝ) (t : ℕ → ℝ), (∀ x, T (mark x) = some (t x)) →
     d.bind (fun a => integrate a T) = some (L t)
 
-def Step (F : Body ι α) (σ : ℕ → ι) (mark : ℕ → ℕ → α)
+def Transition (F : Body ι α) (now previous : ι) (mark : ℕ → ℕ → α)
     (m b : ℕ) (p : ℝ) (i : ℕ) : Prop :=
   ∃ k : α → Option (D α),
-    (∀ g, (F g).bind (· (σ (i+1))) = bindValue (g (σ i)) (some k)) ∧
+    (∀ g, (F g).bind (· now) = bindValue (g previous) (some k)) ∧
     ∀ x, Represents (mark (i+1)) (k (mark i x))
       (fun t => (1-p)*t (m*x) + p*t (m*x+b))
 
-theorem stabilize (F : Body ι α) (σ : ℕ → ι) (mark : ℕ → ℕ → α)
-    (s m b : ℕ) (p : ℝ) (n : ℕ)
-    (start : ∀ g, (F g).bind (· (σ 0)) = some (.dirac (mark 0 s)))
-    (step : ∀ i, Step F σ mark m b p i) :
-    ∃ d, Represents (mark n) (some d) (moments s m b p n) ∧
-      ∀ j, n < j → Recursion.iterate F j (σ n) = some d := by
-  induction n with
-  | zero =>
-    refine ⟨.dirac (mark 0 s), fun _ _ h => h s, ?_⟩
-    rintro (_|j) hj
-    · omega
-    exact start _
-  | succ n ih =>
-    obtain ⟨d, rep, after⟩ := ih
-    obtain ⟨k, unfoldAt, points⟩ := step n
-    have next : Represents (mark (n+1)) (bind d k) (moments s m b p (n+1)) := by
+def Step (F : Body ι α) (σ : ℕ → ι) (mark : ℕ → ℕ → α)
+    (m b : ℕ) (p : ℝ) (i : ℕ) : Prop :=
+  Transition F (σ (i+1)) (σ i) mark m b p i
+
+variable {k : ℕ}
+
+/-- Reindex the walk by the number of remaining draws. This works with
+any decreasing schedule, including nonunit strides and quotient calls.
+Only the number of draws indexes the marker for a failed probability. -/
+theorem stabilizeAlong (a : DivideConquer.Descent k) (F : Body ι α) (σ : ℕ → ι)
+    (mark : ℕ → ℕ → α) (s m b : ℕ) (p : ℝ) (n : ℕ)
+    (start : ∀ i, i < k → ∀ g, (F g).bind (· (σ i)) = some (.dirac (mark 0 s)))
+    (step : ∀ i, k ≤ i → Transition F (σ i) (σ (a.next i)) mark m b p (a.height (a.next i))) :
+    ∃ d, Represents (mark (a.height n)) (some d) (moments s m b p (a.height n)) ∧
+      ∀ j, a.height n < j → Recursion.iterate F j (σ n) = some d := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    by_cases stop : n < k
+    · rw [a.stop _ stop]
+      refine ⟨.dirac (mark 0 s), fun _ _ h => h s, ?_⟩
+      rintro (_|j) hj
+      · omega
+      exact start n stop _
+    have hn := Nat.le_of_not_gt stop
+    obtain ⟨d, rep, after⟩ := ih _ (a.smaller n hn)
+    obtain ⟨k, unfoldAt, points⟩ := step n hn
+    rw [a.descend n hn]
+    let i := a.height (a.next n)
+    have next : Represents (mark (i+1)) (bind d k) (moments s m b p (i+1)) := by
       intro T t ht
       rw [integrate_bind, moments]
       exact rep _ _ (fun x => points x T t ht)
@@ -147,20 +161,60 @@ theorem normalize {d a : Option (D α)} (h : TotalEq d a)
   rw [integrate_scaleValue, inv_one, h t]
   cases a.bind (fun d => integrate d (fun x => some (t x))) <;> simp [Value.mul]
 
+theorem fixedAlong (a : DivideConquer.Descent k) (s m b : ℕ) (p : ℝ)
+    (n : ℕ) (view : ℕ → ℕ → ℕ) (count : ℕ) (hc : a.height n = count) {F : Body ℕ ℕ}
+    {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (weights : ∀ t, moments s m b p count t = ∑ k ∈ range N, w k * t (v k))
+    (start : ∀ i, i < k → ∀ g, (F g).bind (· i) = some (.dirac (view 0 s)))
+    (step : ∀ i, k ≤ i → Transition F i (a.next i) view m b p (a.height (a.next i))) :
+    Normalized ((Recursion.fixedValue (some F)).bind (fun f => (some n).bind f)) (atoms N w (fun k => view count (v k))) := by
+  subst count
+  obtain ⟨d, rep, after⟩ := stabilizeAlong a F id view s m b p n start step
+  change Normalized (Recursion.settle (fun j => Recursion.iterate F j (id n))) _
+  rw [Recursion.settle_eq_some (a.height n+1) after]
+  apply normalize
+  · intro t
+    rw [pair_atoms, rep _ (fun x => t (view (a.height n) x)) (fun _ => rfl), weights]
+  · unfold massValue
+    rw [rep _ (fun _ => 1) (fun _ => rfl), const_test]
+
+def unitPlan : DivideConquer.Descent 1 where
+  next n := n-1
+  height n := n
+  arg n j := n-j
+  smaller := by intros; omega
+  stop := by intros; omega
+  descend := by intros; omega
+  start := by intros; omega
+  advance := by intros; omega
+
+theorem stabilize (F : Body ι α) (σ : ℕ → ι) (mark : ℕ → ℕ → α)
+    (s m b : ℕ) (p : ℝ) (n : ℕ)
+    (start : ∀ g, (F g).bind (· (σ 0)) = some (.dirac (mark 0 s)))
+    (step : ∀ i, Step F σ mark m b p i) :
+    ∃ d, Represents (mark n) (some d) (moments s m b p n) ∧
+      ∀ j, n < j → Recursion.iterate F j (σ n) = some d := by
+  refine stabilizeAlong unitPlan F σ mark s m b p n ?_ ?_
+  · rintro (_|i) hi
+    · exact start
+    · omega
+  · rintro (_|i) hi
+    · omega
+    · exact step i
+
 theorem fixedView (s m b : ℕ) (p : ℝ) (n : ℕ) (view : ℕ → ℕ → ℕ) {F : Body ℕ ℕ}
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
     (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
     (start : ∀ g, (F g).bind (· 0) = some (.dirac (view 0 s)))
     (step : ∀ i, Step F id view m b p i) :
     Normalized ((Recursion.fixedValue (some F)).bind (fun f => (some n).bind f)) (atoms N w (fun k => view n (v k))) := by
-  obtain ⟨d, rep, after⟩ := stabilize F id view s m b p n start step
-  change Normalized (Recursion.settle (fun j => Recursion.iterate F j (id n))) _
-  rw [Recursion.settle_eq_some (n+1) after]
-  apply normalize
-  · intro t
-    rw [pair_atoms, rep _ (fun x => t (view n x)) (fun _ => rfl), weights]
-  · unfold massValue
-    rw [rep _ (fun _ => 1) (fun _ => rfl), const_test]
+  refine fixedAlong unitPlan s m b p n view n rfl weights ?_ ?_
+  · rintro (_|i) hi
+    · exact start
+    · omega
+  · rintro (_|i) hi
+    · omega
+    · exact step i
 
 theorem fixed (s m b : ℕ) (p : ℝ) (n : ℕ) {F : Body ℕ ℕ}
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
@@ -236,6 +290,29 @@ theorem markLaw (ok : Prop) [Decidable ok] (s m b : ℕ) (p : ℝ) (n : ℕ) (d 
       (if ok then atoms N w v else zeroValue) :=
   markLawView ok s m b p n d id weights rep
 
+theorem checkedAlong (a : DivideConquer.Descent k) (s m b : ℕ) (p : ℝ)
+    (n : ℕ) (σ : ℕ → ι) (count : ℕ) (hc : a.height n = count) {F : Body ι (D ℕ)}
+    {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (weights : ∀ t, moments s m b p count t = ∑ k ∈ range N, w k * t (v k))
+    (start : ∀ i, i < k → ∀ g, (F g).bind (· (σ i)) = some (.dirac (.dirac s)))
+    (step : ∀ i, k ≤ i → Transition F (σ i) (σ (a.next i)) (marker p) m b p (a.height (a.next i))) :
+    Marked (if n < k ∨ 0 ≤ p ∧ p ≤ 1 then 0 else 1)
+      ((Atomic.functionValue (some F)).bind (fun f => (some (σ n)).bind f))
+      (if n < k ∨ 0 ≤ p ∧ p ≤ 1 then atoms N w v else zeroValue) := by
+  subst count
+  obtain ⟨d, rep, after⟩ := stabilizeAlong a F σ (marker p) s m b p n
+    (by simpa [marker, valid] using start) step
+  change Marked _ ((Recursion.settle (fun j => Recursion.iterate F j (σ n))).orElse
+    (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ n))) _
+  rw [Recursion.settle_eq_some (a.height n+1) after]
+  change Marked _ (some d) _
+  have zero : a.height n = 0 ↔ n < k := by
+    refine ⟨fun hz => ?_, a.stop n⟩
+    by_contra! ge
+    have := a.descend n ge
+    omega
+  simpa only [valid, zero] using markLaw (valid p (a.height n)) s m b p (a.height n) d weights rep
+
 theorem checked (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ι) {F : Body ι (D ℕ)}
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
     (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
@@ -244,13 +321,17 @@ theorem checked (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ι) {F : Body ι
     Marked (if valid p n then 0 else 1)
       ((Atomic.functionValue (some F)).bind (fun f => (some (σ n)).bind f))
       (if valid p n then atoms N w v else zeroValue) := by
-  obtain ⟨d, rep, after⟩ := stabilize F σ (marker p) s m b p n
-    (by simpa [marker, valid] using start) step
-  change Marked _ ((Recursion.settle (fun j => Recursion.iterate F j (σ n))).orElse
-    (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ n))) _
-  rw [Recursion.settle_eq_some (n+1) after]
-  change Marked _ (some d) _
-  exact markLaw (valid p n) s m b p n d weights rep
+  suffices h : Marked (if n < 1 ∨ 0 ≤ p ∧ p ≤ 1 then 0 else 1)
+      ((Atomic.functionValue (some F)).bind (fun f => (some (σ n)).bind f))
+      (if n < 1 ∨ 0 ≤ p ∧ p ≤ 1 then atoms N w v else zeroValue) by
+    simpa only [valid, Nat.lt_one_iff] using h
+  refine checkedAlong unitPlan s m b p n σ n rfl weights ?_ ?_
+  · rintro (_|i) hi
+    · exact start
+    · omega
+  · rintro (_|i) hi
+    · omega
+    · exact step i
 
 theorem projectedMean {a : Option (D (D ℕ))} {e : ℝ} {law : Option (D ℕ)} {v : ℝ}
     (h : Marked e a law) (he : e = 0)
@@ -263,6 +344,8 @@ theorem projectedMean {a : Option (D (D ℕ))} {e : ℝ} {law : Option (D ℕ)} 
     simpa [massValue, integrate, Value.mul, Value.add_zero_right] using unit
   exact ⟨1, one_pos, h.2.1.mass.trans inj, by rw [one_mul]; exact (h.2.1 _).trans hm⟩
 
+#qsym_check_axioms fixedAlong
+#qsym_check_axioms checkedAlong
 #qsym_check_axioms fixed
 #qsym_check_axioms checked
 #qsym_check_axioms projectedMean
@@ -294,12 +377,8 @@ macro "qsym_walk_step " i:ident : tactic => `(tactic| (
     all_goals first | rfl | rw [bindValue_assoc], ?_⟩
 ))
 
-macro "qsym_walk_using " s:term:max m:term:max a:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+macro "qsym_walk_points " m:term:max b:term:max : tactic =>
   `(tactic| (
-    qsym_walk_eval
-    refine fixedView $s $m $b $p $n (walkValue $m $a) $weights
-      (by qsym_walk_start <;> rfl) ?_
-    qsym_walk_step i
     intro x T t h
     have hlo := h ($m*x)
     have hhi := h ($m*x+$b)
@@ -307,6 +386,31 @@ macro "qsym_walk_using " s:term:max m:term:max a:term:max b:term:max p:term:max 
     ring_nf at hlo hhi
     norm_num [walkValue_eq, shift, bindValue, Distribution.bind, Value.add, Value.mul, integrate, addValue,
       scaleValue, one_div] <;> ring_nf <;> simp [hlo, hhi, Value.add, Value.mul] <;> ring_nf
+  ))
+
+macro "qsym_checked_points " m:term:max b:term:max p:term:max i:term:max : tactic =>
+  `(tactic| (
+    intro x T t h
+    by_cases hp : 0 ≤ $p ∧ $p ≤ 1
+    · simp [marker, valid, hp, hp.1, hp.2] at h
+      simp [bindValue, Distribution.bind, marker, valid, hp, hp.1, hp.2, Value.le, Value.and,
+        integrate, addValue, scaleValue, Value.mul, Value.add, h, sub_eq_add_neg]
+    · simp [marker, valid, hp] at h
+      have same (z : ℕ) : t z = t 0 := Option.some.inj ((h z).symm.trans (h 0))
+      dsimp only
+      rw [same ($m*x), same ($m*x+$b), show (1-$p)*t 0+$p*t 0 = t 0 by ring]
+      by_cases hz : $i = 0 <;> by_cases hl : 0 ≤ $p <;>
+        simp [bindValue, Distribution.bind, marker, valid, hp, hz, hl, Value.le, Value.and,
+          integrate, zeroValue, h 0, show 0 ≤ $p → ¬ $p ≤ 1 from fun a b => hp ⟨a,b⟩]
+  ))
+
+macro "qsym_walk_using " s:term:max m:term:max a:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+  `(tactic| (
+    qsym_walk_eval
+    refine fixedView $s $m $b $p $n (walkValue $m $a) $weights
+      (by qsym_walk_start <;> rfl) ?_
+    qsym_walk_step i
+    qsym_walk_points $m $b
   ))
 
 macro "qsym_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
@@ -319,18 +423,94 @@ macro "qsym_checked_walk " s:term:max m:term:max b:term:max p:term:max n:term:ma
       (fun i => (i,Fin.cases (motive := fun _ : Fin 1 => ℝ) $p (Fin.elim0 : Fin 0 → ℝ)))
       $weights (by qsym_walk_start) ?_
     qsym_walk_step i
+    qsym_checked_points $m $b $p i
+  ))
+
+/-- A ranked walk checks the stopping predicate, the argument passed to
+the recursive call and any subtraction domain guard on the active branch.
+The two affine outcomes have the same obligations as a unit countdown. -/
+macro "qsym_rank_eval" : tactic => `(tactic| (
+  simp [Function1.apply, Function2.apply, Functions.nonzeroN,
+    Functions.leN, Functions.ltN, Functions.subN, Functions.divN, Functions.addN, Functions.mulN,
+    Value.not, Binding.conditionalValue, Tensor.getValue, Tensor.consValue, Tensor.nilValue,
+    Tensor.pairValue, point_bind, Value.nonzero, massValue, integrate, unitPlan, DivideConquer.stridePlan,
+    DivideConquer.floorPlan, DivideConquer.shiftPlan, Nat.add_comm]
+  all_goals try simp (disch := omega) only [if_pos, if_neg, Option.bind_some, Option.some_bind]
+  all_goals try simp [point_bind, integrate]
+  all_goals try (intro h; omega)
+))
+
+macro "qsym_rank_step " i:ident : tactic => `(tactic| (
+  intro $i:ident hi
+  refine ⟨_, by
+    intro g
+    qsym_rank_eval
+    all_goals first | rfl | rw [bindValue_assoc], ?_⟩
+))
+
+/-- Kernel recursion agrees with ordinary recursion once the iterates
+settle to a value of positive mass. No fallback kernel is used. -/
+theorem normalizedKernel {F : Body ℕ ℕ} {n : ℕ} {law : Option (D ℕ)}
+    (h : Normalized ((Recursion.fixedValue (some F)).bind (fun f => (some n).bind f)) law) :
+    Normalized ((Atomic.functionValue (some F)).bind (fun f => (some n).bind f)) law := by
+  change Normalized (Recursion.settle (fun j => Recursion.iterate F j n)) _ at h
+  change Normalized ((Recursion.settle (fun j => Recursion.iterate F j n)).orElse
+    (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) n)) _
+  cases hval : Recursion.settle (fun j => Recursion.iterate F j n) with
+  | none =>
+    rw [hval] at h
+    obtain ⟨_, _, mass, _⟩ := h
+    cases mass
+  | some d =>
+    rw [hval] at h
+    exact h
+
+theorem normalizedPoint {d : Option (D ℕ)} {x : ℕ}
+    (h : Normalized d (atoms 1 (fun _ => 1) (fun _ => x))) :
+    Normalized d (some (.dirac x)) := by
+  obtain ⟨z,hz,mass,e⟩ := h
+  refine ⟨z,hz,mass,?_⟩
+  intro t
+  rw [e t,pair_atoms]
+  simp [integrate]
+
+#qsym_check_axioms normalizedKernel
+#qsym_check_axioms normalizedPoint
+
+macro "qsym_rank_point " a:term:max n:term:max hc:term:max
+    s:term:max m:term:max b:term:max p:term:max count:term:max point:term:max : tactic =>
+  `(tactic| (
+    qsym_walk_eval
+    try apply normalizedKernel
+    apply normalizedPoint
+    refine fixedAlong $a $s $m $b $p $n (fun _ x => x) $count $hc
+      (v := fun _ => _) (by intro t; simp [($point)]) (by intro i hi g; qsym_rank_eval <;> rfl) ?_
+    qsym_rank_step i
     intro x T t h
-    by_cases hp : 0 ≤ $p ∧ $p ≤ 1
-    · simp [marker, valid, hp, hp.1, hp.2] at h
-      simp [bindValue, Distribution.bind, marker, valid, hp, hp.1, hp.2, Value.le, Value.and,
-        integrate, addValue, scaleValue, Value.mul, Value.add, h, sub_eq_add_neg]
-    · simp [marker, valid, hp] at h
-      have same (z : ℕ) : t z = t 0 := Option.some.inj ((h z).symm.trans (h 0))
-      dsimp only
-      rw [same ($m*x), same ($m*x+$b), show (1-$p)*t 0+$p*t 0 = t 0 by ring]
-      by_cases hz : i = 0 <;> by_cases hl : 0 ≤ $p <;>
-        simp [bindValue, Distribution.bind, marker, valid, hp, hz, hl, Value.le, Value.and,
-          integrate, zeroValue, h 0, show 0 ≤ $p → ¬ $p ≤ 1 from fun a b => hp ⟨a,b⟩]
+    norm_num [bindValue, Distribution.bind, Value.add, Value.mul, integrate, h, addValue,
+      scaleValue, one_div] <;> ring_nf <;> simp
+  ))
+
+macro "qsym_rank_walk " a:term:max n:term:max hc:term:max
+    s:term:max m:term:max r:term:max b:term:max p:term:max count:term:max weights:term:max : tactic =>
+  `(tactic| (
+    qsym_walk_eval
+    try apply normalizedKernel
+    refine fixedAlong $a $s $m $b $p $n (walkValue $m $r) $count $hc $weights
+      (by intro i hi g; qsym_rank_eval <;> rfl) ?_
+    qsym_rank_step i
+    qsym_walk_points $m $b
+  ))
+
+macro "qsym_rank_checked " a:term:max n:term:max hc:term:max
+    s:term:max m:term:max b:term:max p:term:max count:term:max weights:term:max : tactic =>
+  `(tactic| (
+    qsym_walk_eval
+    refine checkedAlong $a $s $m $b $p $n
+      (fun i => (i,Fin.cases (motive := fun _ : Fin 1 => ℝ) $p (Fin.elim0 : Fin 0 → ℝ)))
+      $count $hc $weights (by intro i hi g; qsym_rank_eval) ?_
+    qsym_rank_step i
+    qsym_checked_points $m $b $p (($a).height (($a).next i))
   ))
 
 /-- The two summands of a presentation cannot be swapped by definitional
