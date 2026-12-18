@@ -1,3 +1,5 @@
+import QSym.SummationGuard
+import QSym.Countdown
 import QSym.Summation
 import QSym.AffineRecurrence
 import QSym.AxiomCheck
@@ -353,6 +355,40 @@ def shiftPlan (b k r : ℕ) (hb : 1 < b) (hr : r < (b-1)*k) : Descent k where
   start := shiftedArg_zero b r
   advance n j := shiftedArg_step b r n j hb
 
+def stridePlan (d k : ℕ) (hd : 0 < d) (hk : d ≤ k) : Descent k where
+  next n := n-d
+  height := Countdown.height d k
+  arg n j := n-d*j
+  smaller n hn := by omega
+  stop := Countdown.stop d k
+  descend n hn := Countdown.step d k n hd hk hn
+  start n := by simp
+  advance n j := by rw [Nat.mul_succ, Nat.add_comm, Nat.sub_sub]
+
+/-- Natural subtraction can be partial. Only construct a difference on
+the active branch or at a level actually reached by the recursion. -/
+noncomputable def strideLevels (d k n : ℕ) :=
+  if d = k then Functions.divN.apply (some n) (some d)
+  else Value.mask (Functions.leN.apply (some k) (some n))
+    (Functions.addN.apply (Functions.divN.apply
+      (Functions.subN.apply (some n) (some k)) (some d)) (some 1))
+
+theorem strideLevels_eq (d k n : ℕ) (hd : 0 < d) :
+    strideLevels d k n = some (Countdown.height d k n) := by
+  by_cases h : d = k
+  · subst k
+    rw [strideLevels, if_pos rfl, Countdown.exactCut d n hd, div_some _ _ hd.ne']
+  · rw [strideLevels, if_neg h]
+    by_cases hn : k ≤ n
+    · simp [Countdown.height, hn, Functions.leN, Functions.divN, hd.ne',
+        Functions.subN, Functions.addN, Function2.apply, Value.mask]
+      rfl
+    · simp [Countdown.height, hn, Functions.leN, Function2.apply, Value.mask]
+
+noncomputable def strideAt (d n : ℕ) (j : Option ℕ) :=
+  let taken := Functions.mulN.apply (some d) j
+  Value.mask (Functions.leN.apply taken (some n)) (Functions.subN.apply (some n) taken)
+
 section Ring
 variable {R : Type} [CommSemiring R] {k : ℕ}
 
@@ -378,21 +414,22 @@ noncomputable def stepAlong (add mul : Option R → Option R → Option R) (inpu
   if reverse then add no yes else add yes no
 
 theorem stepAlong_eq (add mul : Option R → Option R → Option R) (ha : add = Value.add) (hm : mul = Value.mul)
-    (a : Descent k) (input : ℕ → Option ℕ) (hi : ∀ n, input n = some (a.next n))
+    (a : Descent k) (input : ℕ → Option ℕ) (hi : ∀ n, k ≤ n → input n = some (a.next n))
     (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
     (reverse : Bool) (seed : ℕ → R) (e : ℕ → AffineRecurrence.Expr R) (g : ℕ → Option R) (n : ℕ) :
     stepAlong add mul input test reverse seed e g n = if n<k then some (seed n)
       else (e n).eval Value.add Value.mul (g (a.next n)) := by
   subst ha hm
-  simp only [stepAlong,htest,hi,Option.some_bind]
+  simp only [stepAlong,htest]
   by_cases hn : n<k
   · cases reverse <;> simp [hn,Value.mask,Value.not,Value.add]
-  · cases he : (e n).eval Value.add Value.mul (g (a.next n)) <;>
+  · rw [hi n (by omega), Option.some_bind]
+    cases he : (e n).eval Value.add Value.mul (g (a.next n)) <;>
       cases reverse <;> simp [hn,Value.mask,Value.not,Value.add,he]
 
 theorem solve_exprAlong (p : Recursion.Program ℕ R R) (add mul : Option R → Option R → Option R)
     (ha : add = Value.add) (hm : mul = Value.mul) (a : Descent k) (c : R)
-    (input : ℕ → Option ℕ) (hi : ∀ n, input n = some (a.next n))
+    (input : ℕ → Option ℕ) (hi : ∀ n, k ≤ n → input n = some (a.next n))
     (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
     (reverse : Bool) (seed : ℕ → R) (e : ℕ → AffineRecurrence.Expr R)
     (hc : ∀ n, (e n).coefficient=c)
@@ -428,8 +465,8 @@ theorem solve_sumAlong (p : Recursion.Program ℕ R R) (add mul : Option R → O
     (ha : add = Value.add) (hm : mul = Value.mul)
     (pow : Option R → Option ℕ → Option R) (hpow : ∀ x j, pow (some x) (some j) = some (x^j))
     (a : Descent k) (c : R)
-    (input : ℕ → Option ℕ) (hi : ∀ n, input n = some (a.next n))
-    (level : ℕ → Option ℕ → Option ℕ) (hl : ∀ n j, level n (some j) = some (a.arg n j))
+    (input : ℕ → Option ℕ) (hi : ∀ n, k ≤ n → input n = some (a.next n))
+    (level : ℕ → Option ℕ → Option ℕ) (hl : ∀ n j, j ≤ a.height n → level n (some j) = some (a.arg n j))
     (count : ℕ → Option ℕ) (hcount : ∀ n, count n = some (a.height n))
     (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
     (reverse : Bool) (seed : ℕ → R) (e : ℕ → AffineRecurrence.Expr R)
@@ -440,8 +477,42 @@ theorem solve_sumAlong (p : Recursion.Program ℕ R R) (add mul : Option R → O
     FixedPoint.value p.functional = fun n => resultAlong add mul pow level count co s t n := by
   rw [hco,solve_exprAlong p add mul ha hm a c input hi test htest reverse seed e hc hp]
   funext n
-  simp only [resultAlong,hcount,hl,Option.some_bind,hs,ht,hpow]
-  simp [ha,hm,Summation.rangeValue,Summation.finite,formulaAlong,Value.add,Value.mul]
+  have htoll : Summation.finite (Finset.range (a.height n))
+      (fun j => mul (pow (some c) (some j))
+        ((level n (some j)).bind (fun x => t (some x)))) =
+      Summation.finite (Finset.range (a.height n))
+        (fun j => some (c^j * (e (a.arg n j)).offset)) := by
+    apply Summation.finite_congr_monoid
+    intro j hj
+    rw [hl n j (Finset.mem_range.mp hj).le, Option.some_bind, ht, hpow, hm]
+    rfl
+  simp only [resultAlong,hcount,Summation.rangeValue,Option.some_bind]
+  rw [htoll, hl n _ le_rfl, Option.some_bind, hs, hpow]
+  simp [ha,hm,Summation.finite,formulaAlong,Value.add,Value.mul]
+
+theorem solve_sumStride (p : Recursion.Program ℕ R R) (add mul : Option R → Option R → Option R)
+    (ha : add = Value.add) (hm : mul = Value.mul)
+    (pow : Option R → Option ℕ → Option R) (hpow : ∀ x j, pow (some x) (some j) = some (x^j))
+    (d k : ℕ) (c : R) (hd : 0 < d) (hk : d ≤ k)
+    (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
+    (reverse : Bool) (seed : ℕ → R) (e : ℕ → AffineRecurrence.Expr R)
+    (hc : ∀ n, (e n).coefficient=c)
+    (hp : ∀ g n, p.eval g n = stepAlong add mul (fun n => Functions.subN.apply (some n) (some d))
+      test reverse seed e g n)
+    (co : Option R) (hco : co=some c) (s t : Option ℕ → Option R)
+    (hs : ∀ n, s (some n)=some (seed n)) (ht : ∀ n, t (some n)=some ((e n).offset)) :
+    FixedPoint.value p.functional = fun n =>
+      resultAlong add mul pow (strideAt d) (strideLevels d k) co s t n := by
+  refine solve_sumAlong p add mul ha hm pow hpow (stridePlan d k hd hk) c _ ?_
+    (strideAt d) ?_ (strideLevels d k) (fun n => strideLevels_eq d k n hd)
+    test htest reverse seed e hc hp co hco s t hs ht
+  · intro n hn
+    simp [Function2.apply,Functions.subN,hk.trans hn,stridePlan]
+  · intro n j hj
+    have h := (Nat.mul_le_mul_left d hj).trans (Countdown.bound d k n hd hk)
+    simp [strideAt,Function2.apply,Functions.subN,Functions.mulN,Functions.leN,Value.mask,h,stridePlan]
+
+#qsym_check_axioms solve_sumStride
 
 noncomputable abbrev stepAt (add mul : Option R → Option R → Option R) (b : ℕ) :=
   stepAlong add mul (fun n => Functions.divN.apply (some n) (some b))
@@ -465,10 +536,10 @@ theorem solve_sumRingShift (p : Recursion.Program ℕ R R) (add mul : Option R �
     FixedPoint.value p.functional = fun n =>
       resultAlong add mul pow (shiftedAt b r) (shiftedLevels b k r) co s t n := by
   refine solve_sumAlong p add mul ha hm pow hpow (shiftPlan b k r hb hr) c _ ?_
-    (shiftedAt b r) (fun n j => shiftedAt_eq b r n j hb)
+    (shiftedAt b r) (fun n j _ => shiftedAt_eq b r n j hb)
     (shiftedLevels b k r) (shiftedLevels_eq b k r hb hr)
     test htest reverse seed e hc hp co hco s t hs ht
-  intro n
+  intro n _
   have hx : Functions.addN.apply (some n) (some r) = some (n+r) := by
     simp [Function2.apply,Functions.addN]
   rw [hx]; exact div_some _ _ (by omega)
@@ -488,9 +559,9 @@ theorem solve_sumRingAt (p : Recursion.Program ℕ R R) (add mul : Option R → 
     (hs : ∀ n, s (some n)=some (seed n)) (ht : ∀ n, t (some n)=some ((e n).offset)) :
     FixedPoint.value p.functional = fun n => resultAt add mul pow b count co s t n := by
   refine solve_sumAlong p add mul ha hm pow hpow (floorPlan b k hb hk) c _
-    (fun n => div_some n b (by omega)) _ ?_ count hcount
+    (fun n _ => div_some n b (by omega)) _ ?_ count hcount
     test htest reverse seed e hc hp co hco s t hs ht
-  intro n j
+  intro n j _
   have hpow : Functions.powNN.apply (some b) (some j) = some (b^j) := by
     simp [Functions.powNN,Function2.apply]
   rw [hpow]; exact div_some _ _ (pow_ne_zero _ (by omega))

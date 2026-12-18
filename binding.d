@@ -508,7 +508,7 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed,divideZero; uint radix,divideCut,divideShift,divideHigh=uint.max,seedFunction,tollFunction; DivideExpression[] divideExpressions; AffineToll mixedToll; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed,divideZero,strideDescent; uint radix,divideCut,divideShift,divideHigh=uint.max,seedFunction,tollFunction; DivideExpression[] divideExpressions; AffineToll mixedToll; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,polynomial,coordinate,progression,sampling,affine,delayed,register }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate,stride,start; bool scaleLeft,periodic; Term value,modulus; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -11604,6 +11604,9 @@ final class Bindings{
 	private BoundTerm solveScalarRecurrence(BoundTerm fn,out RecurrenceSolution solution){
 		auto answer=solveRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveAffineRecurrence(fn,solution);
+		// Prefer the depth of a single descent to a companion matrix whose
+		// dimension would grow with the lag.
+		if(answer==BoundTerm.init) answer=solveDescentRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveLinearRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveProductRecurrence(fn,solution,true);
 		if(answer==BoundTerm.init) answer=solvePrefixRecurrence(fn,solution);
@@ -11611,7 +11614,6 @@ final class Bindings{
 		if(answer==BoundTerm.init) answer=solveCoupledRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveIndexedRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveCFiniteRecurrence(fn,solution);
-		if(answer==BoundTerm.init) answer=solveDivideRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveProductRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solvePowerRecurrence(fn,solution);
 		return answer;
@@ -11876,9 +11878,9 @@ final class Bindings{
 		solution=RecurrenceSolution(t.id,output.id,yes.b,no.b); solution.indexed=true; return output;
 	}
 
-	// Exact integer subdivision. Every recursion-free leaf is certified total;
-	// nonlinear feedback and changing recursive coefficients remain unsupported.
-	private BoundTerm solveDivideRecurrence(BoundTerm t,out RecurrenceSolution solution){
+	// An affine update along a shrinking argument, by division or by
+	// subtraction. Every recursion-free leaf has a totality certificate.
+	private BoundTerm solveDescentRecurrence(BoundTerm t,out RecurrenceSolution solution){
 		auto n=node(t),ty=pool.view(type(t));
 		if(ty.fields[0]!=scalarType(Sort.natural)||nodes[n.a].op!=BoundOp.lambda) return BoundTerm.init;
 		// Values in a commutative semiring of numbers.
@@ -11911,29 +11913,30 @@ final class Bindings{
 			if(inclusive) ++threshold;
 		}
 		if(!threshold||depends(at(base),1)||!depends(at(tail),1))return BoundTerm.init;
-		// The stopping threshold and the common divisor are independent.
-		// Every recursive argument must shrink outside the base case.
+		// All recursive calls must use the same descent. Consecutive
+		// indices have specialised polynomial and exponential solvers.
 		uint radix;
-		bool divisor(uint id){
-			uint value;
-			if(!literal(id,value)||value<2||(radix&&value!=radix))return false;
-			radix=value;return true;
-		}
+		bool strideDescent;
 		bool readArgument(uint id,out uint shift,out bool swapped){
-			if(!divisor(nodes[id].b))return false;
+			auto subtract=call(id,Builtin.subN);
+			if(!subtract&&!call(id,Builtin.divN))return false;
+			uint value;
+			if(!literal(nodes[id].b,value)||value<2||
+				radix&&(radix!=value||strideDescent!=subtract))return false;
+			radix=value;strideDescent=subtract;
 			auto arg=nodes[id].a;
+			if(subtract)return radix<=threshold&&variableAt(arg,0);
 			if(variableAt(arg,0))return true;
 			if(!call(arg,Builtin.addN))return false;
 			auto sum=nodes[arg];swapped=variableAt(sum.b,0);
 			return variableAt(swapped?sum.b:sum.a,0)&&literal(swapped?sum.a:sum.b,shift)&&shift!=0;
 		}
-		// Values other than natural ones are read only where the step has the
-		// shape of one, before anything is built for them.
+		// Reject mixed arguments before running any scalar proof search.
 		bool shaped(uint id,uint level=0){
 			if(level>64) return false;
 			auto q=nodes[id];
 			if(!depends(at(id),1)) return true;
-			if(q.op==BoundOp.apply&&variableAt(q.a,1)&&call(q.b,Builtin.divN)){
+			if(q.op==BoundOp.apply&&variableAt(q.a,1)){
 				uint shift;bool swapped;return readArgument(q.b,shift,swapped);
 			}
 			if(arithmetic(id,false)) return shaped(q.a,level+1)&&shaped(q.b,level+1);
@@ -11941,7 +11944,7 @@ final class Bindings{
 				return nodes[c].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[c].data))&&shaped(left?q.b:q.a,level+1); }
 			return false;
 		}
-		if(sort!=Sort.natural&&!shaped(tail)) return BoundTerm.init;
+		if(!shaped(tail)) return BoundTerm.init;
 		uint variableIndex;
 		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){enforce(q.value<uint.max-1,"scalar variable limit exceeded");if(q.value>=variableIndex)variableIndex=cast(uint)q.value+1;} }
 		auto argument=arena.variable(Sort.natural,variableIndex);
@@ -11965,7 +11968,7 @@ final class Bindings{
 			if(!depends(at(id),1)){
 				if(!totalLeaf(id))return uint.max;
 				e.kind=CFiniteExprKind.force;e.coefficient=number(0);e.offset=id;
-			}else if(q.op==BoundOp.apply&&variableAt(q.a,1)&&call(q.b,Builtin.divN)){
+			}else if(q.op==BoundOp.apply&&variableAt(q.a,1)){
 				uint shift;
 				if(!readArgument(q.b,shift,e.swapped))return uint.max;
 				if(!shift)++lowerCalls;
@@ -12017,7 +12020,14 @@ final class Bindings{
 		auto baseN=scalar(inner,arena.natural_(radix)),unitN=scalar(inner,arena.natural_(1));
 		auto nonempty=bin(Builtin.leN,cut,arg);
 		BoundTerm l;
-		if(shift){
+		if(strideDescent){
+			if(radix==threshold) l=bin(Builtin.divN,arg,baseN);
+			else{
+				auto steps=bin(Builtin.divN,bin(Builtin.subN,arg,cut),baseN);
+				auto levels=bin(Builtin.addN,steps,unitN);
+				l=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[nonempty,levels]);
+			}
+		}else if(shift){
 			// The j-th input is above the cutoff iff
 			// ((b-1)*k-r)*b^j <= (b-1)*n-r. Only form the difference
 			// where n>=k, so the subtractions are defined.
@@ -12034,7 +12044,13 @@ final class Bindings{
 			}
 		}
 		BoundTerm atLevel(BoundTerm x,BoundTerm j){
-			auto ctx=context(j),p=bin(Builtin.powNN,scalar(ctx,arena.natural_(radix)),j);
+			auto ctx=context(j),amount=scalar(ctx,arena.natural_(radix));
+			if(strideDescent){
+				auto taken=bin(Builtin.mulN,amount,j);
+				auto delta=bin(Builtin.subN,x,taken);
+				return primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[bin(Builtin.leN,taken,x),delta]);
+			}
+			auto p=bin(Builtin.powNN,amount,j);
 			if(shift){
 				auto series=bin(Builtin.divN,bin(Builtin.subN,p,scalar(ctx,arena.natural_(1))),scalar(ctx,arena.natural_(radix-1)));
 				x=bin(Builtin.addN,x,bin(Builtin.mulN,scalar(ctx,arena.natural_(shift)),series));
@@ -12105,7 +12121,7 @@ final class Bindings{
 			auto no=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[primitive(arena.not_(arena.boolean(true)),[atZero]),body]);
 			output=inheritHint(at(n.a),lambda(bin(Builtin.addN,yes,no)));
 		}else output=inheritHint(at(n.a),lambda(plus(initial,finiteSum(lambda(summand),l))));
-		solution=RecurrenceSolution(t.id,output.id,base,tail);solution.divide=true;solution.mixed=mixed;solution.radix=radix;solution.divideCut=threshold;solution.divideShift=shift;solution.divideHigh=high;solution.divideZero=zeroTest;solution.inclusive=inclusive;solution.left=reverse;
+		solution=RecurrenceSolution(t.id,output.id,base,tail);solution.divide=true;solution.strideDescent=strideDescent;solution.mixed=mixed;solution.radix=radix;solution.divideCut=threshold;solution.divideShift=shift;solution.divideHigh=high;solution.divideZero=zeroTest;solution.inclusive=inclusive;solution.left=reverse;
 		solution.variable=variableIndex;solution.facts=facts;solution.divideExpressions=expressions;solution.mixedToll=toll;solution.cfRoot=root;solution.seedFunction=seedFn.id;solution.tollFunction=tollFn.id;return output;
 	}
 	// A first-order recursion f(n)=R(n)·f(n-1)+S(n) from f(0), for a
@@ -38625,11 +38641,14 @@ final class Bindings{
 						auto theorem="DivideConquer.solve_sumRing";
 						auto decide="(of_decide_eq_true rfl)";
 						auto params=radix~" "~co.value~" "~decide~" "~inclusive;
-						if(s.divideShift||s.divideCut!=s.radix){
+						if(s.strideDescent||s.divideShift||s.divideCut!=s.radix){
 							auto bk=radix~" "~cut;
 							auto test=s.divideZero?"DivideConquer.zeroTest DivideConquer.zeroTest_eq":
 								"(DivideConquer.condition "~cut~" "~inclusive~") (DivideConquer.cut_eq "~cut~" "~decide~" "~inclusive~")";
-							if(s.divideShift){
+							if(s.strideDescent){
+								theorem="DivideConquer.solve_sumStride";
+								params=bk~" "~co.value~" "~decide~" "~decide~" "~test;
+							}else if(s.divideShift){
 								theorem~="Shift";
 								params=bk~" "~to!string(s.divideShift)~" "~co.value~" "~decide~" "~decide~" "~test;
 							}else{
