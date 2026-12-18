@@ -31,6 +31,15 @@ theorem const_test (s m b : ℕ) (p : ℝ) (n : ℕ) (c : ℝ) :
   | succ n ih =>
     rw [moments, show (1-p)*c+p*c = c by ring, ih]
 
+/-- Peel the first transition of a walk. The defining equation for
+`moments` peels the last one, as in a recursive call followed by a draw. -/
+theorem moments_head (s m b : ℕ) (p : ℝ) (n : ℕ) (t : ℕ → ℝ) :
+    moments s m b p (n+1) t =
+      (1-p)*moments (m*s) m b p n t + p*moments (m*s+b) m b p n t := by
+  induction n generalizing t with
+  | zero => rfl
+  | succ n ih => rw [moments, ih]; rfl
+
 variable {α ι : Type}
 abbrev Body (ι α : Type) := (ι → Option (D α)) → Option (ι → Option (D α))
 
@@ -107,24 +116,16 @@ def marker (p : ℝ) (n x : ℕ) : D ℕ := if valid p n then .dirac x else .zer
 
 /-- The marked and projected observations share one error probability.
 The projection has a partial inner test, so it needs a separate argument. -/
-def Marked (e : ℝ) (a : Option (D (D ℕ))) (success : Option (D ℕ)) :=
+def Marked {α : Type} (e : ℝ) (a : Option (D (D α))) (success : Option (D α)) :=
   Normalized a (withFailure success e) ∧ TotalEq (bindValue a (some some)) success ∧
     FailureShare a (bindValue a (some some)) e
 
-theorem checked (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ι) {F : Body ι (D ℕ)}
+private theorem markResult (s m b : ℕ) (p : ℝ) (n : ℕ) (d : D (D ℕ))
     {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
     (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
-    (start : ∀ g, (F g).bind (· (σ 0)) = some (.dirac (.dirac s)))
-    (step : ∀ i, Step F σ (marker p) m b p i) :
-    Marked (if valid p n then 0 else 1)
-      ((Atomic.functionValue (some F)).bind (fun f => (some (σ n)).bind f))
+    (rep : Represents (marker p n) (some d) (moments s m b p n)) :
+    Marked (if valid p n then 0 else 1) (some d)
       (if valid p n then atoms N w v else zeroValue) := by
-  obtain ⟨d, rep, after⟩ := stabilize F σ (marker p) s m b p n
-    (by simpa [marker, valid] using start) step
-  change Marked _ ((Recursion.settle (fun j => Recursion.iterate F j (σ n))).orElse
-    (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ n))) _
-  rw [Recursion.settle_eq_some (n+1) after]
-  change Marked _ (some d) _
   have total : massValue (some d) = some 1 := by
     unfold massValue
     rw [rep _ (fun _ => 1) (fun _ => rfl), const_test]
@@ -164,6 +165,22 @@ theorem checked (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ι) {F : Body ι
       unfold massValue
       rw [pair_atoms, ← weights (fun _ => 1), const_test]
     · exact ⟨1, 0, total, rfl, by norm_num, by norm_num, by norm_num⟩
+
+theorem checked (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ι) {F : Body ι (D ℕ)}
+    {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
+    (start : ∀ g, (F g).bind (· (σ 0)) = some (.dirac (.dirac s)))
+    (step : ∀ i, Step F σ (marker p) m b p i) :
+    Marked (if valid p n then 0 else 1)
+      ((Atomic.functionValue (some F)).bind (fun f => (some (σ n)).bind f))
+      (if valid p n then atoms N w v else zeroValue) := by
+  obtain ⟨d, rep, after⟩ := stabilize F σ (marker p) s m b p n
+    (by simpa [marker, valid] using start) step
+  change Marked _ ((Recursion.settle (fun j => Recursion.iterate F j (σ n))).orElse
+    (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ n))) _
+  rw [Recursion.settle_eq_some (n+1) after]
+  change Marked _ (some d) _
+  exact markResult s m b p n d weights rep
 
 theorem projectedMean {a : Option (D (D ℕ))} {e : ℝ} {law : Option (D ℕ)} {v : ℝ}
     (h : Marked e a law) (he : e = 0)
@@ -236,4 +253,112 @@ macro "qsym_checked_walk " s:term:max m:term:max b:term:max p:term:max n:term:ma
         simp [bindValue, Distribution.bind, marker, valid, hp, hz, hl, Value.le, Value.and,
           integrate, zeroValue, h 0, show 0 ≤ $p → ¬ $p ≤ 1 from fun a b => hp ⟨a,b⟩]
   ))
+
+/-- A tail call performs the random update *before* passing the new state
+along. The index and payload can be encoded together in any state space.
+Only the rows up to the stop index need to satisfy the transition law. -/
+private theorem forwardRep (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι)
+    (mark : ℕ → α) {F : Body ι α}
+    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (mark x)))
+    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = addValue
+      (scaleValue (some (1-p)) (g (σ (i+1) (m*x))))
+      (scaleValue (some p) (g (σ (i+1) (m*x+b))))) :
+    ∃ d, ((Atomic.functionValue (some F)).bind (fun f => (some (σ 0 s)).bind f)) = some d ∧
+      Represents mark (some d) (moments s m b p n) := by
+  have stable (r i x : ℕ) (len : i+r = n) :
+      ∃ d : D α, (∀ j, r < j → Recursion.iterate F j (σ i x) = some d) ∧
+        Represents mark (some d) (moments x m b p r) := by
+    induction r generalizing i x with
+    | zero =>
+      refine ⟨.dirac (mark x), ?_, fun _ _ ht => ht x⟩
+      have : i = n := by omega
+      subst i
+      rintro (_|j) hj
+      · omega
+      exact finish _ x
+    | succ r ih =>
+      obtain ⟨u, hu, tu⟩ := ih (i+1) (m*x) (by omega)
+      obtain ⟨v, hv, tv⟩ := ih (i+1) (m*x+b) (by omega)
+      refine ⟨.add (.scale (1-p) u) (.scale p v), ?_, ?_⟩
+      · rintro (_|j) hj
+        · omega
+        simp only [Recursion.iterate]
+        rw [step _ _ _ (by omega), hu j (by omega), hv j (by omega)]
+        rfl
+      · intro T t ht
+        rw [moments_head]
+        have hu : integrate u T = _ := tu T t ht
+        have hv : integrate v T = _ := tv T t ht
+        simp [integrate, hu, hv, Value.add, Value.mul]
+  obtain ⟨d, after, rep⟩ := stable n 0 s (by simp)
+  refine ⟨d, ?_, rep⟩
+  change (Recursion.settle (fun j => Recursion.iterate F j (σ 0 s))).orElse
+    (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ 0 s)) = _
+  rw [Recursion.settle_eq_some (n+1) after]
+  rfl
+
+theorem forward (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι) {F : Body ι ℕ}
+    {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
+    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac x))
+    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = addValue
+      (scaleValue (some (1-p)) (g (σ (i+1) (m*x))))
+      (scaleValue (some p) (g (σ (i+1) (m*x+b))))) :
+    Normalized ((Atomic.functionValue (some F)).bind (fun f => (some (σ 0 s)).bind f))
+      (atoms N w v) := by
+  obtain ⟨d, eq, rep⟩ := forwardRep s m b p n σ id finish step
+  rw [eq]
+  apply normalize
+  · intro t
+    rw [pair_atoms, ← weights]
+    exact rep _ t (fun _ => rfl)
+  · unfold massValue
+    rw [rep _ (fun _ => 1) (fun _ => rfl), const_test]
+
+/-- If a transition fails its probability check, the nonempty walk fails
+at its first step. With no steps the seed is returned unconditionally. -/
+theorem checkedForward (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι) {F : Body ι (D ℕ)}
+    {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (weights : ∀ t, moments s m b p n t = ∑ k ∈ range N, w k * t (v k))
+    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (.dirac x)))
+    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) =
+      if 0 ≤ p ∧ p ≤ 1 then addValue
+        (scaleValue (some (1-p)) (g (σ (i+1) (m*x))))
+        (scaleValue (some p) (g (σ (i+1) (m*x+b))))
+      else some (.dirac .zero)) :
+    Marked (if valid p n then 0 else 1)
+      ((Atomic.functionValue (some F)).bind (fun f => (some (σ 0 s)).bind f))
+      (if valid p n then atoms N w v else zeroValue) := by
+  by_cases h : valid p n
+  · obtain ⟨d, eq, rep⟩ := forwardRep s m b p n σ (marker p n) (F := F)
+      (by simpa [marker, h] using finish)
+      (by
+        intro g i x hi
+        rw [step g i x hi, if_pos (h.resolve_left (by omega))])
+    rw [eq]
+    exact markResult s m b p n d weights rep
+  · have bad : ¬(0 ≤ p ∧ p ≤ 1) := fun hp => h (.inr hp)
+    have pos : 0 < n := Nat.pos_of_ne_zero (fun hz => h (.inl hz))
+    have after (j : ℕ) (hj : 1 ≤ j) : Recursion.iterate F j (σ 0 s) = some (.dirac .zero) := by
+      cases j with
+      | zero => omega
+      | succ j =>
+        simp only [Recursion.iterate]
+        rw [step _ _ _ pos, if_neg bad]
+    change Marked _ ((Recursion.settle (fun j => Recursion.iterate F j (σ 0 s))).orElse
+      (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ 0 s))) _
+    rw [Recursion.settle_eq_some 1 after]
+    refine markResult s m b p n (.dirac .zero) weights ?_
+    intro T t ht
+    have same : t = fun _ => t 0 := by
+      funext x
+      apply Option.some.inj
+      rw [← ht x, ← ht 0]
+      simp [marker,h]
+    rw [same, const_test]
+    simpa [marker,h,integrate] using ht 0
+
+#qsym_check_axioms forward
+#qsym_check_axioms checkedForward
+
 end QSym.Distribution.BinaryWalk

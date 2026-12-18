@@ -1,7 +1,7 @@
 module qsym.randomwalkchecked;
 
 import qsym.binding : Bindings, BoundNode, BoundOp;
-import qsym.ir : Arena, Builtin, Op, Rational, Sort;
+import qsym.ir : Arena, Builtin, Op, Rational, Sort, Term;
 
 @safe:
 
@@ -108,12 +108,16 @@ package struct Walk {
     bool product(uint i, out uint value) {
         return builtin(i,Builtin.mulN) && variable(node(i).b,0) && natural(node(i).a,value);
     }
-    bool addAtom(uint i, out Rational weight, out uint shift) {
+    bool scaleWeight(uint i, out Rational weight) {
         auto scale = node(i);
         if (scale.op != BoundOp.distributionScale || !(scalar(scale.a,Op.numberLit,Sort.real_) ||
             scalar(scale.a,Op.realLit,Sort.real_))) return false;
         weight = a.number(a.at(node(scale.a).data)).re;
-        auto outcome = inside(scale.b,BoundOp.distributionDirac);
+        return true;
+    }
+    bool addAtom(uint i, out Rational weight, out uint shift) {
+        if (!scaleWeight(i,weight)) return false;
+        auto outcome = inside(node(i).b,BoundOp.distributionDirac);
         return builtin(outcome,Builtin.addN) && variable(node(outcome).a,0) &&
             natural(node(outcome).b,shift);
     }
@@ -149,6 +153,113 @@ package bool fixedWalk(Arena a, Bindings b, uint application,
         call = w.node(call.a);
     }
     return call.op == BoundOp.apply && w.variable(call.a,1) && w.predecessor(call.b,n);
+}
+
+/// The same affine walk written as a tail recursion. Both alternatives
+/// must advance the same counter, pass the same scaled state and differ
+/// only by a constant translation. The terminal observation is the state.
+package bool forwardWalk(Arena a, Bindings b, uint application,
+    out Term count, out Rational probability, out uint multiplier, out uint seed, out uint increment,
+    bool checked, out uint parameter) {
+    auto w = Walk(a,b);
+    auto app = w.node(application);
+    bool integerIs(uint id, uint value) {
+        auto node = w.node(id);
+        if (node.op != BoundOp.scalar) return false;
+        auto term = a.at(node.data);
+        return term == a.integer(value) || term == a.call(Builtin.castNZ,[a.natural_(value)]);
+    }
+    uint start, initial;
+    if (app.op != BoundOp.apply || !w.pair(app.b,start,initial) ||
+        !integerIs(start,0) || !w.natural(initial,seed)) return false;
+    auto loop = w.inside(app.a,BoundOp.distributionKernel);
+    auto body = w.node(w.inside(w.inside(loop,BoundOp.lambda),BoundOp.lambda));
+    auto guard = w.node(body.a);
+    auto state = checked ? w.success(body.c) : w.inside(body.c,BoundOp.distributionDirac);
+    if (body.op != BoundOp.conditional || !w.builtin(body.a,Builtin.ltZ) ||
+        !w.variable(w.inside(guard.a,BoundOp.first),0) ||
+        !w.scalar(guard.b,Op.builtin,Sort.integer) || !w.parameter(state,0)) return false;
+    auto end = a.view(a.at(w.node(guard.b).data));
+    if (end.value != Builtin.castNZ) return false;
+    count = a.at(end.a);
+
+    // A checked expression elsewhere can leave a marker on a fixed
+    // walk even after proving every length and probability check.
+    parameter = Walk.absent;
+    if (checked && w.node(body.b).op == BoundOp.distributionBind) {
+        uint update, callId, choice, term;
+        if (!w.checkedBind(body.b,update,callId)) return false;
+        // Assignments may insert a checked identity between the update
+        // and the recursive call. It must preserve the failure marker.
+        while (true) {
+            if (!w.checkedBind(update,choice,term)) return false;
+            if (!w.variable(w.success(term),0)) break;
+            update = choice;
+        }
+        auto call = w.node(callId);
+        uint index, payload;
+        if (call.op != BoundOp.apply || !w.variable(call.a,3) ||
+            !w.pair(call.b,index,payload) || !w.builtin(index,Builtin.addZ) ||
+            !w.variable(w.inside(w.node(index).a,BoundOp.first),2) ||
+            !integerIs(w.node(index).b,1) || !w.variable(payload,0)) return false;
+        auto value = w.success(term);
+        if (!w.builtin(value,Builtin.addN)) return false;
+        bool payloadFactor(uint id, out uint factor) {
+            if (w.parameter(id,2)) { factor = 1; return true; }
+            if (!w.builtin(id,Builtin.mulN)) return false;
+            auto prod = w.node(id);
+            return w.parameter(prod.a,2) && w.natural(prod.b,factor) ||
+                w.parameter(prod.b,2) && w.natural(prod.a,factor);
+        }
+        auto sum = w.node(value), bit = sum.b;
+        if (!payloadFactor(sum.a,multiplier)) {
+            if (!payloadFactor(sum.b,multiplier)) return false;
+            bit = sum.a;
+        }
+        if (w.variable(bit,0)) {
+            uint source, scaled;
+            if (!w.checkedBind(choice,source,scaled)) return false;
+            choice = source;
+            bit = w.success(scaled);
+        }
+        if (!w.scaledBit(bit,increment) || !increment || !multiplier) return false;
+        auto flip = w.node(choice);
+        auto arms = w.node(flip.b), no = w.node(arms.a), yes = w.node(arms.b);
+        if (flip.op != BoundOp.conditional || !w.failure(flip.c) ||
+            arms.op != BoundOp.distributionAdd || no.op != BoundOp.distributionScale ||
+            yes.op != BoundOp.distributionScale || !w.scalar(yes.a,Op.variable,Sort.real_) ||
+            !w.boolean(w.success(no.b),false) || !w.boolean(w.success(yes.b),true) ||
+            w.node(flip.a).op != BoundOp.scalar || w.node(no.a).op != BoundOp.scalar) return false;
+        parameter = yes.a;
+        auto p = a.at(w.node(parameter).data);
+        auto valid = a.and_(a.le(a.real_(0),p),a.le(p,a.real_(1)));
+        auto q = a.add(a.real_(1),a.mul(a.real_(-1),p));
+        return a.at(w.node(flip.a).data) == valid && a.at(w.node(no.a).data) == q;
+    }
+    bool transition(uint id, out Rational weight, out uint payload) {
+        if (!w.scaleWeight(id,weight)) return false;
+        auto call = w.node(w.node(id).b);
+        uint index;
+        if (call.op != BoundOp.apply || !w.variable(call.a,1) ||
+            !w.pair(call.b,index,payload) || !w.builtin(index,Builtin.addZ)) return false;
+        auto next = w.node(index);
+        return next.a == guard.a && integerIs(next.b,1);
+    }
+    auto sum = w.node(body.b);
+    Rational complement;
+    uint base, shifted;
+    if (sum.op != BoundOp.distributionAdd || !transition(sum.a,complement,base) ||
+        !transition(sum.b,probability,shifted) || probability <= Rational(0) || complement <= Rational(0) ||
+        !(probability+complement).one) return false;
+    bool operand(uint id, Builtin op, uint value, out uint constant) {
+        if (!w.builtin(id,op)) return false;
+        auto x = w.node(id);
+        if (x.a == value) return w.natural(x.b,constant);
+        return x.b == value && w.natural(x.a,constant);
+    }
+    multiplier = 1;
+    if (base != state && !operand(base,Builtin.mulN,state,multiplier)) return false;
+    return multiplier != 0 && operand(shifted,Builtin.addN,base,increment) && increment != 0;
 }
 
 /// Recognize a checked countdown with an invariant real parameter. Work on
@@ -219,6 +330,47 @@ unittest {
     enum fixed = "(μ₀(k:ℕ→Distribution(ℕ)).λ(t:ℕ).if ¬nonzeroN(t) then δ(5) else " ~
         "bindD(bindD(k(t sub 1),λ(x:ℕ).δ(3*x)),λ(y:ℕ)." ~
         "addD(scaleD(3/5,δ(y+0)),scaleD(2/5,δ(y+4)))))(n)";
+    enum forward = "(μ(k:ℤ×ℕ→Distribution(ℕ)).λ(s:ℤ×ℕ).if get(s,0)<n then " ~
+        "addD(scaleD(3/5,k(get(s,0)+1,3*get(s,1))),scaleD(2/5,k(get(s,0)+1,3*get(s,1)+4))) " ~
+        "else δ(get(s,1)))(0:ℤ,5)";
+    bool climbs(string source, bool markers=false) {
+        FunctionSyntax syntax;
+        syntax.preserveInputOrder = true;
+        syntax.declare("n:ℕ,p:ℝ");
+        auto r = syntax.run(a,source,[],Options(DensityMode.preserve,true));
+        assert(!r.exhausted);
+        Term count;
+        return forwardWalk(a,r.bindings,r.reduction.output.id,count,weight,m,seed,increment,markers,p);
+    }
+    assert(climbs(forward) && weight == Rational(2)/Rational(5) &&
+        m == 3 && seed == 5 && increment == 4);
+    assert(climbs(forward.replace("3*get(s,1)+4","4+3*get(s,1)")));
+    assert(!climbs(forward.replace("2/5","1/5")));
+    assert(!climbs(forward.replace("3*get(s,1)+4","2*get(s,1)+4")));
+    assert(!climbs(forward.replace("get(s,0)+1","get(s,0)+2")));
+    assert(!climbs(forward.replace("0:ℤ","1:ℤ")));
+    assert(!climbs(forward.replace("δ(get(s,1))","δ(0)")));
+
+    auto marked = forward.replace("→Distribution(ℕ)","→Distribution(Distribution(ℕ))")
+        .replace("δ(get(s,1))","δ(δ(get(s,1)))");
+    assert(climbs(marked,true) && p == uint.max && weight == Rational(2)/Rational(5));
+    assert(!climbs(marked,false));
+    assert(!climbs(forward,true));
+    assert(!climbs(marked.replace("δ(δ(get(s,1)))","δ(zeroD(ℕ))"),true));
+
+    enum guarded = "(μ(k:ℤ×ℕ→Distribution(Distribution(ℕ))).λ(s:ℤ×ℕ).if get(s,0)<n then " ~
+        "bindD(bindD(if 0≤p∧p≤1 then addD(scaleD(1-p,δ(δ(false))),scaleD(p,δ(δ(true)))) " ~
+        "else δ(zeroD(𝔹)),λ(v:Distribution(𝔹)).if massD(v)=0 then δ(zeroD(ℕ)) else " ~
+        "bindD(v,λ(h:𝔹).δ(δ(get(s,1)+([h]:ℕ))))),λ(u:Distribution(ℕ))." ~
+        "if massD(u)=0 then δ(zeroD(ℕ)) else bindD(u,λ(y:ℕ).k(get(s,0)+1,y))) " ~
+        "else δ(δ(get(s,1))))(0:ℤ,5)";
+    assert(climbs(guarded,true) && m == 1 && seed == 5 && increment == 1);
+    assert(!climbs(guarded.replace("p≤1","p≤2"),true));
+    assert(!climbs(guarded.replace("1-p","1-p/2"),true));
+    assert(!climbs(guarded.replace("massD(u)=0","massD(u)=1"),true));
+    assert(!climbs(guarded.replace("0)+1,y","0)+1,0"),true));
+    assert(!climbs(guarded.replace("get(s,1)+","5+"),true));
+
     enum pending = "guard(nonzeroN(get(s,0)),δ(δ(((get(s,0) sub 1,get(s,1)):ℕ×ℝ))))";
     enum call = "bindD(" ~ pending ~ ",λ(d:Distribution(ℕ×ℝ)). if massD(d)=0 then δ(zeroD(ℕ)) " ~
         "else bindD(d,λ(q:ℕ×ℝ).k(q)))";

@@ -146,3 +146,79 @@ macro "qsym_loop_bind " n:term:max q:term:max p:term:max : tactic => `(tactic| (
 ))
 
 end QSym.Distribution.IndependentProduct
+
+namespace QSym.Distribution.BinaryWalk
+open QSym.Distribution.IndependentProduct
+
+/-- The bound may originate in a checked expression even though the
+transition weights are fixed constants. Preserve the success marker and
+discharge the probability check once, independently of the bound. -/
+theorem markedForward {ι : Type} (s m b : ℕ) (p : ℝ) (n : ℕ) (σ : ℕ → ℕ → ι)
+    {F : Body ι (D ℕ)} {N : ℕ} {w : ℕ → ℝ} {v : ℕ → ℕ}
+    (weights : ∀ t, moments s m b p n t = ∑ k ∈ Finset.range N, w k * t (v k))
+    (hp : 0 ≤ p ∧ p ≤ 1)
+    (finish : ∀ g x, (F g).bind (· (σ n x)) = some (.dirac (.dirac x)))
+    (step : ∀ g i x, i < n → (F g).bind (· (σ i x)) = addValue
+      (scaleValue (some (1-p)) (g (σ (i+1) (m*x))))
+      (scaleValue (some p) (g (σ (i+1) (m*x+b))))) :
+    Marked 0 ((Atomic.functionValue (some F)).bind (fun f => (some (σ 0 s)).bind f))
+      (atoms N w v) := by
+  have h : valid p n := Or.inr hp
+  simpa only [if_pos h] using checkedForward s m b p n σ weights finish
+    (by simpa only [if_pos hp] using step)
+
+#qsym_check_axioms markedForward
+
+macro "qsym_forward_finish" : tactic => `(tactic| (
+    intro g x
+    norm_num [Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
+        Functions.castNZ, Functions.ltZ, Function2.apply, Function1.apply, Binding.conditionalValue] <;> rfl
+))
+
+macro "qsym_forward_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+  `(tactic| (
+    qsym_loop_evaluate
+    first
+    | refine BinaryWalk.forward $s $m $b $p $n
+        (fun i x => ((i : ℤ),Fin.cases (motive := fun _ : Fin 1 => ℕ) x (Fin.elim0 : Fin 0 → ℕ)))
+        $weights ?_ ?_
+    | refine markedForward $s $m $b $p $n
+        (fun i x => ((i : ℤ),Fin.cases (motive := fun _ : Fin 1 => ℕ) x (Fin.elim0 : Fin 0 → ℕ)))
+        $weights (by norm_num) ?_ ?_
+    · qsym_forward_finish
+    · intro g i x hi
+      norm_num [Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
+        Functions.castNZ, Functions.ltZ, Functions.addZ, Functions.mulN, Functions.addN,
+        Function1.apply, Function2.apply, Binding.conditionalValue, hi, Value.mul, Value.add, Nat.mul_comm, Nat.add_comm] <;>
+        first
+        | rfl
+        | intro hn
+          have hc := (Nat.cast_lt (α := ℤ)).mpr hi
+          norm_num at hc
+          exact (not_lt.mpr hn hc).elim
+  ))
+
+macro "qsym_checked_forward_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+  `(tactic| (
+    qsym_loop_evaluate
+    refine BinaryWalk.checkedForward $s $m $b $p $n
+      (fun i x => ((i : ℤ),Fin.cases (motive := fun _ : Fin 1 => ℕ) x (Fin.elim0 : Fin 0 → ℕ)))
+      $weights ?_ ?_
+    · qsym_forward_finish
+    · intro g i x hi
+      have hc := (Nat.cast_lt (α := ℤ)).mpr hi
+      norm_num at hc
+      by_cases hp : 0 ≤ $p ∧ $p ≤ 1
+      · norm_num [Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
+          Functions.castNZ, Functions.ltZ, Functions.addZ, Functions.mulN, Functions.addN,
+          Function1.apply, Function2.apply, Binding.conditionalValue, hi, hc, Value.mul, Value.add,
+          Nat.add_comm, Nat.mul_comm, Value.le, Value.and, Value.nonzero, Value.not, Value.mask, massValue, integrate,
+          bindValue, Distribution.bind, addValue, scaleValue, hp, hp.1, hp.2, sub_eq_add_neg] <;> rfl
+      · by_cases hl : 0 ≤ $p <;>
+          norm_num [Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
+            Functions.castNZ, Functions.ltZ, Function1.apply, Function2.apply, Binding.conditionalValue,
+            hi, hc, Value.le, Value.and, Value.nonzero, Value.not, massValue, integrate, bindValue,
+            Distribution.bind, zeroValue, hp, hl, show 0 ≤ $p → ¬ $p ≤ 1 from fun a b => hp ⟨a,b⟩] <;> rfl
+  ))
+
+end QSym.Distribution.BinaryWalk
