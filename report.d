@@ -1409,7 +1409,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.geometricreport : geometricReport;
     auto series = geometricReport(a,result,axis);
     if (series.tactic.length)
-        return Report(series.law,"Normalized",series.tactic,series.tactic,true);
+        return Report(series.law,"Normalized",series.tactic,series.law.mean.length ? series.tactic : null,true);
     if (!result.bindings.integrateContinuous()) return probeReport(a,result,false);
     import qsym.intervalimage : intervalImage;
     import qsym.finiteimages : finiteImages;

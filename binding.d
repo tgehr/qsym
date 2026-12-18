@@ -3453,28 +3453,12 @@ final class Bindings{
 		auto k=arena.at(literal.data);
 		return arena.sort(k)==Sort.natural&&arena.isNumber(k)&&arena.number(k).re>Rational(0);
 	}
-	/// A point transported by a real translation. Direct fixed points
-	/// and kernel-generated ones share the same admission criterion.
-	package bool realShift(uint id){
-		auto row=nodes[id];
-		if(row.op!=BoundOp.distributionAdd) return false;
-		auto seed=nodes[row.a],tail=nodes[row.b];
-		Rational weight;
-		if(seed.op!=BoundOp.distributionScale||tail.op!=BoundOp.distributionScale||
-			!nonnegativeReal(seed.a,weight)||!nonnegativeReal(tail.a,weight)) return false;
-		auto point=nodes[seed.b],step=nodes[tail.b];
-		bool literal(uint x){
-			Number q;
-			return nodes[x].op==BoundOp.scalar&&type(at(x))==scalarType(Sort.real_)&&
-				literalNumber(arena.at(nodes[x].data),q)&&q.im.zero;
-		}
-		bool local(uint x){ return nodes[x].op==BoundOp.variable&&nodes[x].data==0; }
-		if(point.op!=BoundOp.distributionDirac||!literal(point.a)||
-			step.op!=BoundOp.distributionBind||!local(step.a)||nodes[step.b].op!=BoundOp.lambda) return false;
-		auto atom=nodes[nodes[step.b].a];
-		if(atom.op!=BoundOp.distributionDirac||!primitiveOp(atom.a,Op.add)) return false;
-		auto sum=nodes[atom.a];
-		return local(sum.a)&&literal(sum.b)||local(sum.b)&&literal(sum.a);
+	/// Share the orbit reader between direct fixed-point syntax and
+	/// normalized kernel applications.
+	private bool affineReturn(uint id){
+		import qsym.orbit : Reader;
+		Reader.ReturnMap map;
+		return Reader(arena,this).affineReturn(id,map);
 	}
 	private bool naturalShift(uint id,out NatShift shift){
 		auto root=nodes[id]; Rational factor;
@@ -3741,7 +3725,7 @@ final class Bindings{
 				RetryParts parts; NatShift shift; InvolutiveLoop cycle;
 				auto ordered=seedFirst(id);
 				auto row=ordered==BoundTerm.init?id:ordered.id;
-				ok=retrySource(id,parts)||naturalShift(row,shift)||realShift(row)||involutiveLoop(row,cycle);
+				ok=retrySource(id,parts)||naturalShift(row,shift)||affineReturn(row)||involutiveLoop(row,cycle);
 				if(!ok){
 					// Direct μ syntax admits only supported rows. Check stability
 					// here as well as replaying it in the actual rewrite below.
@@ -3759,7 +3743,7 @@ final class Bindings{
 	BoundTerm distributionFixed(BoundTerm fn){
 		auto n=node(fn);
 		enforce(n.op==BoundOp.lambda&&supportedFixedRow(n.a),
-			"a distribution fixed point requires an atomic retry, invariant emission, natural or real shift, or involution on each parameter branch");
+			"a distribution fixed point requires an atomic retry, invariant emission, affine return, or involution on each parameter branch");
 		return distribution(context(fn),BoundOp.distributionFixed,[fn]);
 	}
 	private bool strictGraph(BoundOp op){

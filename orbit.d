@@ -439,6 +439,64 @@ package struct Reader{
 		foreach(i;1..dimensions) if(value.slope[i]!=scale) return false;
 		return true;
 	}
+	/// A retry's return value can pass through any number of deterministic
+	/// affine maps. Read them outside in, composing the coefficients without
+	/// commuting the underlying distribution binds.
+	struct ReturnMap {
+		Rational start, initial, ratio, offset;
+		Rational slope=Rational(1);
+	}
+	bool weightedOrbit(uint id,out ReturnMap map,out BoundNode point,out BoundNode step) {
+		auto row=node(id);
+		if(row.op!=BoundOp.distributionAdd) return false;
+		auto seed=node(row.a), tail=node(row.b);
+		if(seed.op!=BoundOp.distributionScale||tail.op!=BoundOp.distributionScale||
+			!constant(seed.a,map.initial)||map.initial<Rational(0)||
+			!constant(tail.a,map.ratio)||map.ratio<Rational(0)) return false;
+		point=node(seed.b); step=node(tail.b);
+		return point.op==BoundOp.distributionDirac;
+	}
+	bool orbitScalar(uint id) {
+		auto k=b.typePool.view(b.type(b.at(id))).kind;
+		return k==TypeKind.natural||k==TypeKind.integer||k==TypeKind.real_;
+	}
+	bool affineReturn(uint id,out ReturnMap map) {
+		BoundNode point,step;
+		if(!weightedOrbit(id,map,point,step)||!constant(point.a,map.start)||
+			!orbitScalar(point.a)||step.op!=BoundOp.distributionBind) return false;
+		auto carrier=b.typePool.view(b.type(b.at(point.a))).kind;
+		while(step.op==BoundOp.distributionBind) {
+			auto fn=node(step.b);
+			if(fn.op!=BoundOp.lambda) return false;
+			auto arg=b.typePool.view(b.type(b.at(step.b))).fields[0];
+			if(b.typePool.view(arg).kind!=carrier) return false;
+			Rational c,r;
+			if(!this.point(fn.a,0,c,r)) return false;
+			map.offset=map.offset+map.slope*c;
+			map.slope=map.slope*r;
+			if(map.offset.words>128||map.slope.words>128) return false;
+			step=node(step.a);
+		}
+		return step.op==BoundOp.variable&&step.data==0;
+	}
+	/// A forward step x ↦ t·x+c observed through y = u·x+v
+	/// advances the observable itself by y ↦ t·y+u·c+(1-t)·v.
+	/// No inverse of the observation is needed.
+	bool affineKernel(BoundNode root,out ReturnMap map) {
+		if(root.op!=BoundOp.apply||!orbitScalar(root.b)) return false;
+		auto kernel=node(root.a);
+		if(kernel.op!=BoundOp.distributionKernel) return false;
+		auto f=node(kernel.a);
+		if(f.op!=BoundOp.lambda||node(f.a).op!=BoundOp.lambda) return false;
+		BoundNode seed,step;
+		Rational start,u,v,c;
+		if(!weightedOrbit(node(f.a).a,map,seed,step)||!orbitScalar(seed.a)||
+			step.op!=BoundOp.apply||!local(step.a,1)||!constant(root.b,start)||
+			!linear(seed.a,v,u)||!linear(step.b,c,map.slope)) return false;
+		map.start=u*start+v;
+		map.offset=u*c+(Rational(1)-map.slope)*v;
+		return map.start.words<=128&&map.offset.words<=128;
+	}
 	bool factor(uint id,out Rational weight,out uint body){
 		auto n=node(id);
 		weight=Rational(1); body=id;
