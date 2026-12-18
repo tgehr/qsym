@@ -11,6 +11,15 @@ def state (xs : List Bool) : ℤ × (Fin 1 → Row) :=
   (xs.length, Fin.cases (motive := fun _ : Fin 1 => Row) (row xs) Fin.elim0)
 def fields (n : ℕ) (xs : List Bool) := fun i : Fin n => xs[i.val]?.getD false
 
+/-- A scalar parameter may be used as a size only after proving its domain.
+    The fallback is unreachable in a certified product law. -/
+def scalarLength (ξ : Env) (t : Expr .natural) : ℕ := (t.eval ξ).getD 0
+
+theorem eval_scalarLength (ξ : Env) (t : Expr .natural) (h : t.Defined ξ) :
+    t.eval ξ = some (scalarLength ξ t) := by
+  obtain ⟨n, hn⟩ := h
+  simp [scalarLength, hn]
+
 theorem initial : Functions.castNZ.apply (some 0) = some 0 := by
   simp [Function1.apply, Functions.castNZ]
 
@@ -68,6 +77,7 @@ theorem divLength (i j : ℕ) (h : j ≠ 0) :
   rfl
 
 #qsym_check_axioms divLength
+#qsym_check_axioms eval_scalarLength
 #qsym_check_axioms addLength
 #qsym_check_axioms mulLength
 #qsym_check_axioms powLength

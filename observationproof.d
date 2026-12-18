@@ -264,6 +264,30 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         }
     }
     string linear, densityMass, checkedMean;
+    if (report.lengths.length) {
+        import qsym.domain : simplifyDomain;
+        import qsym.simplify : Options, DensityMode;
+        import qsym.proof : exportDomainLean, ScalarClaims;
+        import qsym.readable : readableScalar;
+        import std.string : indexOf, replace;
+        string rewrites;
+        foreach (i, count; report.lengths) {
+            auto resultDomain = simplifyDomain(arena,count,[],Options(DensityMode.preserve,true));
+            enforce(!resultDomain.exhausted && resultDomain.output == arena.boolean(true),
+                "uncertified product bound");
+            auto proof = exportDomainLean(arena,count,resultDomain,ScalarClaims.refinement);
+            auto start = proof.indexOf(header);
+            enforce(start >= 0,"unrecognized domain certificate header");
+            auto name = text("Length",i);
+            code ~= proof[start+header.length..$]
+                .replace("QSym.Certificate","QSym." ~ name ~ ".Certificate")
+                .replace("QSym.DomainCertificate","QSym." ~ name ~ ".DomainCertificate");
+            linear ~= text("  have h",name," := Distribution.IndependentProduct.eval_scalarLength ξ ",
+                readableScalar(arena,count.id)," ((",name,".DomainCertificate.domain_iff ξ).mpr rfl)\n");
+            rewrites ~= ", h" ~ name;
+        }
+        linear ~= "  simp only [Binding.Expr.evalDirect_eq, Binding.Expr.eval, Binding.Env.cons" ~ rewrites ~ "]\n";
+    }
     auto absent = report.relation == "NullProjection";
     if (absent) {
         linear = "    have nullProbe := " ~ replay("Probe",report.probe.trace) ~ "\n";

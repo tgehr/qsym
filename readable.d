@@ -54,6 +54,11 @@ string capturedFunction(Arena a, Bindings b, uint id, out string carrier) {
         ").evalDirect ξ (fun {_} _ => none))))";
 }
 
+/// A closed scalar subterm with the same variables as the endpoint.
+package string readableScalar(Arena arena, uint id) {
+    return Printer(arena,null).scalar(id);
+}
+
 private struct Printer {
     Arena a;
     Bindings b;

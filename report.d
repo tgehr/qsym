@@ -65,6 +65,9 @@ struct Report {
     string leanError; // symbolic failure share of a marked observation
     bool readableLaw; // the displayed law contains an embedded Binding expression
 
+    import qsym.ir : Term;
+    Term[] lengths; // arbitrary natural bounds with a scalar domain obligation
+
     bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.

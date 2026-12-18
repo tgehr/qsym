@@ -206,10 +206,10 @@ private struct Product {
 
     // The numerical bound can simplify (e.g. n+n to 2·n). Keep its
     // association in the certificate to guide the proof of each join.
-    bool names(ref FunctionSyntax syntax, out string n, out string N) {
-        if (left is null) return lengthNames(a,count,syntax,n,N);
+    bool names(ref FunctionSyntax syntax, ref Term[] lengths, out string n, out string N) {
+        if (left is null) return lengthNames(a,count,syntax,lengths,n,N);
         string l, r, L, R;
-        if (!left.names(syntax,l,L) || !right.names(syntax,r,R)) return false;
+        if (!left.names(syntax,lengths,l,L) || !right.names(syntax,lengths,r,R)) return false;
         n = syntax.scalar.format(a,count);
         N = "(" ~ L ~ " + " ~ R ~ ")";
         return true;
@@ -246,10 +246,11 @@ private struct Product {
     }
 }
 
-private bool lengthNames(Arena a, Term count, ref FunctionSyntax syntax, out string n, out string N) {
-    // Only use total natural arithmetic. A partial length (e.g. subtraction)
-    // needs its own domain proof. A typed sum denotes arithmetic at
-    // one leaf, while Product.names records a join as a sum of lengths.
+package bool lengthNames(Arena a, Term count, ref FunctionSyntax syntax, ref Term[] lengths, out string n, out string N) {
+    if (a.sort(count) != Sort.natural) return false;
+    // Keep short arithmetic bounds transparent in the displayed Lean
+    // statement. Other expressions are evaluated by qsym itself, with
+    // an independent proof that evaluation yields a natural number.
     bool hasDivision;
     uint remaining = 256;
     string length(Term t) {
@@ -278,12 +279,20 @@ private bool lengthNames(Arena a, Term count, ref FunctionSyntax syntax, out str
         return text("(",x," ",op," ",y,op == "+" ? " : ℕ)" : ")");
     }
     N = length(count);
-    if (!N.length) return false;
-    // Check all divisors together, including those inside other divisors.
-    if (hasDivision) {
+    if (!N.length || hasDivision) {
         import qsym.domain : simplifyDomain;
         auto domain = simplifyDomain(a,count);
         if (domain.exhausted || domain.output != a.boolean(true)) return false;
+        if (!N.length) {
+            import qsym.readable : readableScalar;
+            import std.algorithm : canFind;
+            foreach (id; a.viewPostorder(count)) {
+                auto v = a.view(a.at(id));
+                if (v.op == Op.variable && (v.value < 0 || v.value >= syntax.scalar.variables.length)) return false;
+            }
+            if (!lengths.canFind(count)) lengths ~= count;
+            N = text("(Distribution.IndependentProduct.scalarLength ξ ", readableScalar(a,count.id), ")");
+        }
     }
     n = syntax.scalar.format(a,count);
     return true;
@@ -291,7 +300,7 @@ private bool lengthNames(Arena a, Term count, ref FunctionSyntax syntax, out str
 
 // The same conditional law applies when a finite choice supplied the
 // pattern, the haystack law, or both. Preserve which rows share a draw.
-private BooleanEvent mixture(Walk w, uint root, ref FunctionSyntax syntax) {
+private BooleanEvent mixture(Walk w, uint root, ref FunctionSyntax syntax, ref Term[] lengths) {
     uint remaining = 128;
     BooleanEvent visit(uint i, uint depth) {
         if (!remaining || depth > 32) return BooleanEvent.init;
@@ -312,13 +321,13 @@ private BooleanEvent mixture(Walk w, uint root, ref FunctionSyntax syntax) {
         }
         auto row = Product(w);
         string n, N;
-        if (!row.read(i) || !row.names(syntax,n,N)) return BooleanEvent.init;
+        if (!row.read(i) || !row.names(syntax,lengths,n,N)) return BooleanEvent.init;
         return row.event(n,N);
     }
     return visit(root,0);
 }
 
-private BooleanEvent sampledSearch(Walk w, uint root, ref FunctionSyntax syntax) {
+private BooleanEvent sampledSearch(Walk w, uint root, ref FunctionSyntax syntax, ref Term[] lengths) {
     uint xs, body, ys, loop;
     if (!w.checkedBind(root,xs,body) || !w.checkedBind(body,ys,loop)) return BooleanEvent.init;
     auto needle = Product(w), haystack = Product(w);
@@ -332,8 +341,8 @@ private BooleanEvent sampledSearch(Walk w, uint root, ref FunctionSyntax syntax)
     auto scan = RowSearch(w);
     string m, M, n, N;
     if (!scan.read(loop,haystack.count,width) || (!scan.single && width > 8) ||
-        !needle.names(syntax,m,M) ||
-        !haystack.names(syntax,n,N)) return BooleanEvent.init;
+        !needle.names(syntax,lengths,m,M) ||
+        !haystack.names(syntax,lengths,n,N)) return BooleanEvent.init;
     return scan.randomEvent(width,M,needle.p,n,N,!w.a.isNumber(haystack.count),haystack.p);
 }
 
@@ -341,7 +350,7 @@ private BooleanEvent sampledSearch(Walk w, uint root, ref FunctionSyntax syntax)
 // is known to be a unit product and the continuation is independent of
 // both the checked marker and its value. The remaining finite law may
 // itself contain random choices, weights, or failures.
-private Report discardedProducts(Walk w, FunctionResult r, bool normalize, ref FunctionSyntax syntax) {
+private Report discardedProducts(Walk w, FunctionResult r, bool normalize, ref FunctionSyntax syntax, ref Term[] lengths) {
     import qsym.binding : BoundTerm;
     import qsym.collected : checkedCollected;
 
@@ -352,7 +361,7 @@ private Report discardedProducts(Walk w, FunctionResult r, bool normalize, ref F
         auto draw = Product(w);
         string n, N;
         if (count >= 64 || !draw.source(source) || draw.materialized ||
-            !draw.names(syntax,n,N)) return Report.init;
+            !draw.names(syntax,lengths,n,N)) return Report.init;
         proof ~= text("qsym_discard_rows ",N," (",draw.q,") (",draw.p,")\n  ");
         count += 2;
         id = body;
@@ -372,19 +381,27 @@ private Report discardedProducts(Walk w, FunctionResult r, bool normalize, ref F
 }
 
 package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize, ref FunctionSyntax syntax) {
+    Term[] lengths;
+    auto result = productReport(a,r,axis,normalize,syntax,lengths);
+    result.lengths = lengths;
+    return result;
+}
+
+private Report productReport(Arena a, FunctionResult r, string axis, bool normalize,
+                             ref FunctionSyntax syntax, ref Term[] lengths) {
     if (r.bindings is null || r.exhausted || r.scalarOnly || r.lowered ||
         !r.bindings.integrateDiscrete()) return Report.init;
     auto w = Walk(a,r.bindings);
     auto product = Product(w);
     auto root = r.reduction.output.id;
     if (w.node(root).op == BoundOp.distributionAdd)
-        return mixture(w,root,syntax).report(axis,normalize);
+        return mixture(w,root,syntax,lengths).report(axis,normalize);
     if (!product.read(root)) {
-        auto search = sampledSearch(w,root,syntax);
-        return search.proof.length ? search.report(axis,normalize) : discardedProducts(w,r,normalize,syntax);
+        auto search = sampledSearch(w,root,syntax,lengths);
+        return search.proof.length ? search.report(axis,normalize) : discardedProducts(w,r,normalize,syntax,lengths);
     }
     string n, N;
-    if (!product.names(syntax,n,N)) return Report.init;
+    if (!product.names(syntax,lengths,n,N)) return Report.init;
     bool symbolic = !a.isNumber(product.count);
     auto q = product.q.toString, p = product.p.toString;
     auto args = text(N," (",q,") (",p,")");
@@ -472,6 +489,9 @@ package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize
     assert(matches(bound("divN(n,2)")));
     assert(matches(bound("divN(n,n+1)")));
     assert(!matches(bound("divN(n,n)")));
+    assert(matches(bound("floorN(log(n+1))")));
+    assert(!matches(bound("floorN(log(n))")));
+    assert(!matches(bound("n sub 1")));
     assert(!matches(kernel.replace(load,"false")));
     assert(!matches(kernel.replace("get(s,0)+1","get(s,0)+2")));
     assert(!matches(kernel.replace("2/3","1/3")));
