@@ -13,13 +13,13 @@ noncomputable section
 namespace QSym.Distribution.Gaussian.Affine
 open MeasureTheory
 
-private def expect (m v : ℝ) (t : ℝ → Option ℝ) :=
+def expect (m v : ℝ) (t : ℝ → Option ℝ) :=
   partialIntegral volume (fun x => Value.mul (some (pdf m v x)) (t x))
 
 private def predict (m v : ℝ) (t : ℝ → Option ℝ) :=
   if v = 0 then t m else expect m v t
 
-private theorem change_axis (m b : ℝ) {v a : ℝ} (hv : 0 < v) (ha : a ≠ 0)
+theorem change_axis (m b : ℝ) {v a : ℝ} (hv : 0 < v) (ha : a ≠ 0)
     (t : ℝ → Option ℝ) :
     expect m v (fun x => t (a*x+b)) = expect (a*m+b) (a^2*v) t := by
   have density (x : ℝ) : pdf m v x = |a| * pdf (a*m+b) (a^2*v) (a*x+b) := by

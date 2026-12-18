@@ -299,3 +299,303 @@ unittest {
     assert(!check(sample ~ "δ(x^2)))").tactic.length);
     assert(!check("weightD(λ(t:ℝ).exp(-t^2)/sqrt(2*π),lebesgueD())").tactic.length);
 }
+
+/// An unbounded end has no value. The source and target intervals keep
+/// the exact ownership of each cut, including after reversing the axis.
+private struct Cut {
+    Rational value;
+    bool closed, present;
+    Cut image(Rational a, Rational b) {
+        return present ? Cut(a*value+b,closed,true) : Cut.init;
+    }
+}
+
+private struct Cell {
+    Cut lo, hi;
+
+    string lean() {
+        string arg(Cut c) { return " (" ~ c.value.toString ~ ")"; }
+        if (!lo.present) return hi.present ?
+            "(Set.Ii" ~ (hi.closed ? "c" : "o") ~ arg(hi) ~ ")" : "Set.univ";
+        if (!hi.present) return "(Set.I" ~ (lo.closed ? "c" : "o") ~ "i" ~ arg(lo) ~ ")";
+        return "(Set.I" ~ (lo.closed ? "c" : "o") ~ (hi.closed ? "c" : "o") ~
+            arg(lo) ~ arg(hi) ~ ")";
+    }
+
+    string support() {
+        auto left = lo.present ? lo.value.toString ~ (lo.closed ? "≤" : "<") : "";
+        auto right = hi.present ? (hi.closed ? "≤" : "<") ~ hi.value.toString : "";
+        return left ~ "@axis@" ~ right;
+    }
+
+    bool before(Cell other) {
+        if (!hi.present || !other.lo.present) return false;
+        return hi.value < other.lo.value ||
+            hi.value == other.lo.value && !(hi.closed && other.lo.closed);
+    }
+
+    Cell image(Rational a, Rational b) {
+        auto l = lo.image(a,b), r = hi.image(a,b);
+        return a < Rational(0) ? Cell(r,l) : Cell(l,r);
+    }
+}
+
+/// Partition a Gaussian source, not the output. Images of separate
+/// cells may overlap, or even contract to the same point. A nonlinear
+/// or partial map must not discard a branch, even on a null set.
+package auto gaussianPartition(Arena a, FunctionResult result, bool markers) {
+    import qsym.report : Report;
+    import qsym.collected : outcomeType;
+    import std.array : join;
+    auto b = result.bindings;
+    if (b is null || result.scalarOnly || result.lowered || result.exhausted ||
+        !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_))
+        return Report.init;
+    auto d = result.reduction.output;
+    uint id = d.id;
+    Gaussian g;
+    auto reader = Reader(a,b);
+    if (b.context(d) != b.empty() || !draw(a,b,id,g)) return Report.init;
+    enum prefix = "Distribution.Gaussian.Partition.";
+    string arg(Rational x) { return " (" ~ x.toString ~ ")"; }
+    auto params = arg(g.mean) ~ arg(g.variance);
+    string[] steps = ["qsym_gauss_partition" ~ params], terms;
+    struct Image {
+        Cell cell;
+        Rational mean, variance;
+    }
+    Image[] images;
+    uint budget = 64;
+
+    // On a constant branch the image is an atom. Use its actual input
+    // probability, not the width of the interval or a density value.
+    string cdf(Rational x) {
+        if (x == g.mean) return "1/2";
+        return prefix ~ "cdf" ~ params ~ arg(x);
+    }
+    string mass(Cell s) {
+        if (!s.lo.present) return cdf(s.hi.value);
+        if (!s.hi.present && s.lo.value == g.mean) return "1/2";
+        auto top = s.hi.present ? cdf(s.hi.value) : "1";
+        return top ~ "-" ~ cdf(s.lo.value);
+    }
+    string displayMass(Cell s) {
+        import qsym.budget : Budget, Limit;
+        import qsym.elementary : Elementary;
+        auto width = Rational(2)*g.variance;
+        Rational root;
+        try {
+            if (!(new Elementary(a,new Budget(100_000,8,64))).root(width,2,root))
+                root = Rational(0);
+        } catch (Limit) { root = Rational(0); }
+        string weight;
+        void add(Cut c, bool lower) {
+            if (!c.present) {
+                weight ~= (weight.length ? "+" : "") ~ "1/2";
+                return;
+            }
+            auto z = c.value-g.mean;
+            if (lower) z = -z;
+            if (z.zero) return;
+            if (z < Rational(0)) {
+                weight ~= "-";
+                z = -z;
+            } else if (weight.length) weight ~= "+";
+            auto t = root.zero ? z.toString ~ "/sqrt(" ~ width.toString ~ ")" : (z/root).toString;
+            weight ~= "1/2·erf(" ~ t ~ ")";
+        }
+        add(s.lo,true);
+        add(s.hi,false);
+        return weight == "1/2" ? weight : "(" ~ weight ~ ")";
+    }
+
+    string visit(uint i, Cell s, uint points) {
+        if (!budget) return null;
+        --budget;
+        auto n = reader.node(i);
+        if (n.op == BoundOp.distributionDirac && points)
+            return visit(n.a,s,points-1);
+        if (n.op == BoundOp.conditional) {
+            auto p = reader.node(n.a);
+            bool neg;
+            while (p.op == BoundOp.primitive && a.view(a.at(p.data)).op == Op.not_) {
+                if (!budget) return null;
+                --budget;
+                p = reader.node(p.a);
+                neg = !neg;
+            }
+            if (p.op != BoundOp.primitive) return null;
+            auto op = a.view(a.at(p.data)).op;
+            Rational r,t,u,v;
+            if ((op != Op.lt && op != Op.le) || !reader.linear(p.a,r,u) ||
+                !reader.linear(p.b,t,v) || u == v) return null;
+            auto x = (t-r)/(u-v);
+            if (x.words > 64) return null;
+            bool below = (u > v) != neg;
+            bool closed = (op == Op.le) != neg;
+            auto yes = Cut(x,closed,true), no = Cut(x,!closed,true);
+            auto test = below ? Cell(Cut.init,yes) : Cell(yes,Cut.init);
+            steps ~= "apply " ~ prefix ~ "divide " ~ test.lean;
+            if (s.lo.present && x <= s.lo.value || s.hi.present && x >= s.hi.value)
+                return null;
+            auto l = visit(n.b,below ? Cell(s.lo,yes) : Cell(yes,s.hi),points);
+            auto h = visit(n.c,below ? Cell(no,s.hi) : Cell(s.lo,no),points);
+            if (!l.length || !h.length) return null;
+            return "(.add " ~ l ~ " " ~ h ~ ")";
+        }
+        Rational offset,slope;
+        if (points || (!s.lo.present && !s.hi.present) || !reader.linear(i,offset,slope))
+            return null;
+        if (slope.zero) {
+            terms ~= displayMass(s) ~ "·δ(" ~ offset.toString ~ ")[@axis@]";
+            steps ~= "qsym_gauss_atom " ~ s.lean;
+            return "(.scale (" ~ mass(s) ~ ") (.dirac" ~ arg(offset) ~ "))";
+        }
+        auto target = s.image(slope,offset);
+        auto center = slope*g.mean+offset, variance = slope*slope*g.variance;
+        steps ~= "qsym_gauss_affine" ~ arg(slope) ~ arg(offset);
+        images ~= Image(target,center,variance);
+        return "(" ~ prefix ~ "restricted" ~ arg(center) ~ arg(variance) ~ " " ~ target.lean ~ ")";
+    }
+    auto proof = visit(id,Cell.init,markers ? 2 : 1);
+    if (!proof.length) return Report.init;
+    // Only combine indicators when the images are disjoint. A fold
+    // generally contributes two preimages throughout the overlap.
+    import std.algorithm : all, sort;
+    foreach (i,image; images) {
+        if (image.variance.zero) continue;
+        Cell[] cells = [image.cell];
+        foreach (ref other; images[i+1..$]) {
+            if (image.mean != other.mean || image.variance != other.variance ||
+                !cells.all!(c => c.before(other.cell) || other.cell.before(c))) continue;
+            cells ~= other.cell;
+            other.variance = Rational(0);
+        }
+        cells.sort!((x,y) => x.before(y));
+        string[] tests;
+        foreach (c; cells) tests ~= c.support;
+        terms ~= "([" ~ tests.join("∨") ~ "]·" ~ density(image.mean,image.variance) ~ ")·λ[@axis@]";
+    }
+    auto law = Collected(terms.join("+"),"ℝ","some " ~ proof,"1",null,null,"0","1");
+    return Report(law,markers ? "MarkedBoundedNormalized" : "BoundedNormalized",
+        steps.join("\n  "),null,true);
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    import std.string : indexOf;
+    auto session = Session.open(), a = session.arena;
+    auto image(string body) {
+        FunctionSyntax syntax;
+        auto law = "weightD(λ(t:ℝ).exp(-(t-1)^2/4)/sqrt(4*π),lebesgueD())";
+        return gaussianPartition(a,syntax.run(a,"bindD(" ~ law ~ ",λ(x:ℝ)." ~ body ~ ")"),false);
+    }
+    auto clip = image("if -1<x then if x<4 then δ(3:ℝ) else δ(x) else δ(x)");
+    assert(clip.law.display == "(1/2·erf(1)+1/2·erf(3/2))·δ(3)[@axis@]+" ~
+        "([@axis@≤-1∨4≤@axis@]·(sqrt(4·π)⁻¹·exp(-1/4·(@axis@-1)^2)))·λ[@axis@]");
+    auto fold = image("if x<1 then δ(2-x) else δ(x)");
+    assert(fold.law.display.indexOf("[1<@axis@]") >= 0);
+    assert(fold.law.display.indexOf("[1≤@axis@]") >= 0);
+    auto reflected = image("if 2*x≤3 then δ(2*x+1) else δ(2-3*x)");
+    assert(reflected.law.display.indexOf("[@axis@≤4]") >= 0);
+    assert(reflected.law.display.indexOf("[@axis@<-5/2]") >= 0);
+    assert(!image("if x<1 then δ(x*x) else δ(x)").law.literal.length);
+}
+
+/// A comparison between independent draws selects an order statistic.
+/// The two coordinates can be used directly or carried in an intervening
+/// vector. Independence is checked on the densities before the selection.
+package auto gaussianOrder(Arena a, FunctionResult result) {
+    import qsym.report : Report;
+    import qsym.collected : outcomeType;
+    auto b = result.bindings;
+    if (b is null || result.scalarOnly || result.lowered || result.exhausted ||
+        !b.integrateContinuous() || outcomeType(result,false) != b.scalarType(Sort.real_))
+        return Report.init;
+    auto d = result.reduction.output;
+    if (b.context(d) != b.empty()) return Report.init;
+    auto reader = Reader(a,b);
+    auto root = reader.node(d.id);
+    if (root.op != BoundOp.distributionBind || reader.node(root.b).op != BoundOp.lambda)
+        return Report.init;
+    bool packed = reader.node(root.a).op == BoundOp.distributionBind;
+    auto id = packed ? root.a : d.id;
+    Gaussian p,q;
+    if (!draw(a,b,id,p) || !draw(a,b,id,q)) return Report.init;
+    if (packed) {
+        auto k = reader.node(id);
+        if (k.op != BoundOp.distributionDirac) return Report.init;
+        auto pair = reader.node(k.a);
+        if (pair.op != BoundOp.vectorCons || !reader.local(pair.a,1)) return Report.init;
+        auto rest = reader.node(pair.b);
+        if (rest.op != BoundOp.vectorCons || !reader.local(rest.a,0) ||
+            reader.node(rest.b).op != BoundOp.vectorNil) return Report.init;
+        id = reader.node(root.b).a;
+    }
+    int coordinate(uint index) {
+        auto n = reader.node(index);
+        if (!packed) return reader.local(index,1) ? 0 : reader.local(index,0) ? 1 : -1;
+        Rational i;
+        if (n.op != BoundOp.get || !reader.local(n.a) || !reader.constant(n.b,i)) return -1;
+        return i.zero ? 0 : i.one ? 1 : -1;
+    }
+    auto k = reader.node(id);
+    bool point = k.op == BoundOp.distributionDirac;
+    if (point) k = reader.node(k.a);
+    if (k.op != BoundOp.conditional) return Report.init;
+    auto test = reader.node(k.a);
+    if (test.op != BoundOp.primitive) return Report.init;
+    auto op = a.view(a.at(test.data)).op;
+    if (op != Op.lt && op != Op.le) return Report.init;
+    auto l = coordinate(test.a), r = coordinate(test.b);
+    if (l < 0 || r < 0 || l == r) return Report.init;
+    int branch(uint i) {
+        if (point) return coordinate(i);
+        auto n = reader.node(i);
+        return n.op == BoundOp.distributionDirac ? coordinate(n.a) : -1;
+    }
+    auto u = branch(k.b), v = branch(k.c);
+    if (u < 0 || v < 0 || u == v) return Report.init;
+    bool upper = u == r;
+    string args(Gaussian g) {
+        return " (" ~ g.mean.toString ~ ") (" ~ g.variance.toString ~ ")";
+    }
+    string chance(Gaussian g) {
+        auto width = Rational(2)*g.variance;
+        string x = "@axis@";
+        if (!g.mean.zero)
+            x = "(" ~ x ~ (g.mean < Rational(0) ? "+" ~ (-g.mean).toString : "-" ~ g.mean.toString) ~ ")";
+        if (!width.one) x ~= "/sqrt(" ~ width.toString ~ ")";
+        return "(1/2" ~ (upper ? "+" : "-") ~ "1/2·erf(" ~ x ~ "))";
+    }
+    auto params = (upper ? "true" : "false") ~ args(p) ~ args(q);
+    auto pdf = chance(q) ~ "·" ~ density(p.mean,p.variance);
+    if (p.mean == q.mean && p.variance == q.variance) pdf = "2·" ~ pdf;
+    else pdf ~= "+" ~ chance(p) ~ "·" ~ density(q.mean,q.variance);
+    auto law = Collected("(" ~ pdf ~ ")·λ[@axis@]","ℝ",
+        "Distribution.Convolution.law (Distribution.Gaussian.Order.density " ~ params ~ ")",
+        "1",null,null,"0","1");
+    law.density = "(" ~ pdf ~ ")";
+    return Report(law,"BoundedNormalized","qsym_gauss_order " ~ params,null,true);
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    auto selection(string result, string center = "0") {
+        FunctionSyntax syntax;
+        auto draw = "weightD(λ(t:ℝ).exp(-t^2/2)/sqrt(2*π),lebesgueD())";
+        auto shifted = "weightD(λ(t:ℝ).exp(-(t-" ~ center ~ ")^2/2)/sqrt(2*π),lebesgueD())";
+        return gaussianOrder(a,syntax.run(a,"bindD(" ~ draw ~ ",λ(x:ℝ).bindD(" ~ shifted ~
+            ",λ(y:ℝ)." ~ result ~ "))"));
+    }
+    auto upper = selection("if x<y then δ(y) else δ(x)");
+    assert(upper.law.display == "(2·(1/2+1/2·erf(@axis@/sqrt(2)))·" ~
+        "(sqrt(2·π)⁻¹·exp(-1/2·@axis@^2)))·λ[@axis@]");
+    assert(selection("if y≤x then δ(y) else δ(x)","1").tactic ==
+        "qsym_gauss_order false (0) (1) (1) (1)");
+    assert(!selection("if x<y then δ(y) else δ(x)","x").law.literal.length);
+    assert(!selection("if x<y then δ(y) else δ(x+1)").law.literal.length);
+}

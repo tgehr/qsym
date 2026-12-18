@@ -142,6 +142,35 @@ private bool hasNegativeScale(Arena a, FunctionResult result) {
     return false;
 }
 
+/// A constant likelihood disappears on normalization. Keep the original
+/// evidence and require the inner report to certify unit mass.
+private Report normalizedScale(Arena a, FunctionResult result, string axis) {
+    import qsym.ir : Rational;
+    import qsym.orbit : Reader;
+    import std.string : replace;
+    auto b = result.bindings;
+    if (b is null || result.exhausted || result.lowered || result.scalarOnly ||
+        !b.integrateContinuous()) return Report.init;
+    auto n = b.node(result.reduction.output);
+    Rational q;
+    auto reader = Reader(a,b);
+    if (n.op != BoundOp.distributionScale || !reader.constant(n.a,q) || q <= Rational(0))
+        return Report.init;
+    result.reduction.output = b.at(n.b);
+    auto inner = terminalReport(a,result,false,axis);
+    if (inner.relation != "BoundedEq" || !inner.massTactic.length ||
+        !inner.law.literal.length || inner.probe !is null) return Report.init;
+    auto evidence = q.toString;
+    auto law = inner.law;
+    law.mass = law.successMass = evidence;
+    law.mean = null;
+    auto tactic = "apply Distribution.BoundedEq.normalize_scale_expr (" ~ evidence ~ ")" ~
+        "\n  · qsym_collect_casts <;> norm_num\n  · norm_num" ~
+        "\n  · " ~ inner.tactic.replace("\n","\n  ") ~
+        "\n  · " ~ inner.massTactic.replace("\n","\n  ");
+    return Report(law,"BoundedNormalized",tactic,null,inner.indexed);
+}
+
 /// Prefer a report of the entire distribution. If the caller only asks for
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
@@ -174,6 +203,17 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.meanTactic.length)
         report = Report.init;
     if (report.law.literal.length) return report;
+    if (normalize && !mean && !errorOnly) {
+        import qsym.gaussianreport : gaussianPartition, gaussianOrder;
+        auto pieces = gaussianPartition(a,result,markers);
+        if (pieces.available) return pieces;
+        if (!markers) {
+            auto order = gaussianOrder(a,result);
+            if (order.available) return order;
+            auto scaled = normalizedScale(a,result,axis);
+            if (scaled.available) return scaled;
+        }
+    }
     if (markers && syntax !is null) {
         auto choice = checkedAlternatives(a,*syntax,result,mean);
         if (choice.available) return choice;
@@ -1928,4 +1968,19 @@ unittest {
     assert(law("scaleD(p,δ(δ(5)))").relation != "CheckedChoice");
     assert(law(live,"δ(δ(42))").relation != "CheckedChoice");
     assert(law(live,"δ(zeroD(ℕ))","1/p<0").relation != "CheckedChoice");
+}
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    Report scaled(string q, string denominator = "sqrt(2*π)") {
+        FunctionSyntax syntax;
+        auto body = "weightD(λ(t:ℝ).exp(-t^2/2)/" ~ denominator ~ ",lebesgueD())";
+        return normalizedScale(a,syntax.run(a,"scaleD(" ~ q ~ "," ~ body ~ ")"),"x");
+    }
+    auto half = scaled("1/2");
+    assert(half.relation == "BoundedNormalized" && half.law.mass == "1/2");
+    assert(half.measure("x") == "(sqrt(2·π)⁻¹·exp(-1/2·x^2))·λ[x]");
+    assert(!scaled("0").available && !scaled("-1").available);
+    assert(!scaled("1/2","sqrt(π)").available);
 }
