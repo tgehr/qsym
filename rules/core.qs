@@ -1934,3 +1934,25 @@ rewrite integer_nested_offset(x:ℤ,y:ℤ,a:ℤ):x+(y+a)⇒(x+y)+a when literal(
 lemma real_nonzero_via_exp(x:ℝ):x≠0⇒exp(x)≠1;
 lemma real_lt_via_exp(x:ℝ,y:ℝ):x<y⇒exp(x)<exp(y);
 lemma real_le_via_exp(x:ℝ,y:ℝ):x≤y⇒exp(x)≤exp(y);
+
+# Natural division is strict in both arguments and partial at zero.
+rule natural_div_one(x:ℕ):divN(x,1)⇒x;
+rule natural_div_zero(y:ℕ):divN(0,y)⇒0 when y≠0;
+rewrite natural_div_self(x:ℕ):divN(x,x)⇒1 when x≠0;
+rule natural_div_mul_left(x:ℕ,y:ℕ):divN(x*y,x)⇒y when x≠0;
+rule natural_div_mul_right(x:ℕ,y:ℕ):divN(x*y,y)⇒x when y≠0;
+rewrite natural_div_nested(x:ℕ,y:ℕ,z:ℕ):divN(divN(x,y),z)⇒divN(x,y*z);
+
+# Integer log brackets a positive size between two consecutive powers.
+# At zero logN(b,0) = 0, so only the strict upper bound still holds.
+rewrite natural_log_power_le(b:ℕ,n:ℕ):powNN(b,logN(b,n))≤n⇒n≠0;
+rewrite natural_log_power_gt(b:ℕ,n:ℕ):n<powNN(b,logN(b,n))⇒n=0;
+rule natural_log_succ_power_gt(b:ℕ,n:ℕ):n<powNN(b,logN(b,n)+1)⇒true;
+rule natural_log_succ_power_le(b:ℕ,n:ℕ):powNN(b,logN(b,n)+1)≤n⇒false;
+
+# Expose the two multiples bracketing x. Keep literal factors on the left.
+rewrite natural_div_multiple(x:ℕ,y:ℕ):divN(x,y)*y⇒y*divN(x,y);
+rewrite natural_div_next(x:ℕ,y:ℕ):y+y*divN(x,y)⇒y*divN(x,y)+y;
+rule natural_div_lower(x:ℕ,y:ℕ):y*divN(x,y)≤x⇒true;
+rule natural_div_upper(x:ℕ,y:ℕ):x<y*divN(x,y)+y⇒true;
+rule natural_div_upper_le(x:ℕ,y:ℕ):x≤y*divN(x,y)+y⇒true;

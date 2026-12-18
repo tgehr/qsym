@@ -13745,4 +13745,113 @@ theorem r_real_le_via_exp (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.den
 
 #qsym_check_axioms r_real_le_via_exp
 
+theorem r_natural_div_one (v_x : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.divN.apply v_x (some ((1) : ℕ))) v_x := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_one
+
+theorem r_natural_div_zero (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.nonzeroZ.apply (Functions.castNZ.apply v_y)) (some true)) :
+    Value.Refines (Functions.divN.apply (some ((0) : ℕ)) v_y) (some ((0) : ℕ)) := qsym_cached% by
+  cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_zero
+
+theorem r_natural_div_self (v_x : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.nonzeroZ.apply (Functions.castNZ.apply v_x)) (some true)) :
+    Value.Refines (Functions.divN.apply v_x v_x) (some ((1) : ℕ)) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_self
+
+theorem r_natural_div_mul_left (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.nonzeroZ.apply (Functions.castNZ.apply v_x)) (some true)) :
+    Value.Refines (Functions.divN.apply (Functions.mulN.apply v_x v_y) v_x) v_y := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_mul_left
+
+theorem r_natural_div_mul_right (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.nonzeroZ.apply (Functions.castNZ.apply v_y)) (some true)) :
+    Value.Refines (Functions.divN.apply (Functions.mulN.apply v_x v_y) v_y) v_x := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_mul_right
+
+theorem r_natural_div_nested (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.divN.apply (Functions.divN.apply v_x v_y) v_z) (Functions.divN.apply v_x (Functions.mulN.apply v_y v_z)) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_nested
+
+theorem r_natural_log_power_le (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.powNN.apply v_b (Functions.logN.apply v_b v_n)) v_n) (Functions.nonzeroZ.apply (Functions.castNZ.apply v_n)) := qsym_cached% by
+  cases v_b <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_log_power_le
+
+theorem r_natural_log_power_gt (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply v_n (Functions.powNN.apply v_b (Functions.logN.apply v_b v_n))) (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v_n))) := qsym_cached% by
+  cases v_b <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_log_power_gt
+
+theorem r_natural_log_succ_power_gt (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply v_n (Functions.powNN.apply v_b (Functions.addN.apply (Functions.logN.apply v_b v_n) (some ((1) : ℕ))))) (some true) := qsym_cached% by
+  cases v_b <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_log_succ_power_gt
+
+theorem r_natural_log_succ_power_le (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.powNN.apply v_b (Functions.addN.apply (Functions.logN.apply v_b v_n) (some ((1) : ℕ)))) v_n) (some false) := qsym_cached% by
+  cases v_b <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_log_succ_power_le
+
+theorem r_natural_div_multiple (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.mulN.apply (Functions.divN.apply v_x v_y) v_y) (Functions.mulN.apply v_y (Functions.divN.apply v_x v_y)) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_multiple
+
+theorem r_natural_div_next (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply v_y (Functions.mulN.apply v_y (Functions.divN.apply v_x v_y))) (Functions.addN.apply (Functions.mulN.apply v_y (Functions.divN.apply v_x v_y)) v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_next
+
+theorem r_natural_div_lower (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.mulN.apply v_y (Functions.divN.apply v_x v_y)) v_x) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_lower
+
+theorem r_natural_div_upper (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply v_x (Functions.addN.apply (Functions.mulN.apply v_y (Functions.divN.apply v_x v_y)) v_y)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_upper
+
+theorem r_natural_div_upper_le (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply v_x (Functions.addN.apply (Functions.mulN.apply v_y (Functions.divN.apply v_x v_y)) v_y)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_div_upper_le
+
 end QSym.Generated
