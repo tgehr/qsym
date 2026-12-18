@@ -320,3 +320,4 @@ import QSym.BindingCases
 import QSym.GeometricImage
 import QSym.DistributionGraphTranslation
 import QSym.WeightedGraph
+import QSym.GaussianGraph

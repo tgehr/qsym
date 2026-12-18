@@ -1400,7 +1400,7 @@ final class Bindings{
 	// the right operand or not.
 	// The coefficients of a weight that is a polynomial of degree at most two
 	// in its variable, as a real: the square, the point and the constant.
-	private bool quadraticWeight(uint body,out Rational square,out Rational linear,out Rational constant){
+	package bool quadraticWeight(uint body,out Rational square,out Rational linear,out Rational constant){
 		StrictPolynomial p; if(!strictPolynomial(body,p)||p.conditions.length||p.atoms.length!=1) return false;
 		auto atom=p.atoms[0]; if(nodes[atom].op!=BoundOp.variable||nodes[atom].data!=0) return false;
 		auto x=to!string(atom);

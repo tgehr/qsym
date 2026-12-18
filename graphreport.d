@@ -3,7 +3,7 @@ module qsym.graphreport;
 import qsym.binding : BoundOp;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Op, Rational;
+import qsym.ir : Arena, Builtin, Op, Rational;
 import qsym.orbit : Reader;
 import qsym.product : productCarrier;
 import qsym.productmean : describeMoments;
@@ -12,6 +12,33 @@ import qsym.types : TypeId, TypeKind;
 import qsym.uniformreport : Interval, intervalMask;
 
 @safe:
+
+/// Accumulate the nonconstant part of the log density. The constant
+/// amplitude cancels only after its strict positivity has been checked.
+private struct LogWeight {
+    Rational linear, quadratic;
+
+    bool factor(ref Reader r, uint id) {
+        import qsym.gaussianreport : square;
+        if (!r.budget) return false;
+        --r.budget;
+        auto w = r.node(id);
+        if (w.op == BoundOp.scalar) {
+            Rational q;
+            int k;
+            return square(r.a,w.data,q,k,r.budget);
+        }
+        if (w.op != BoundOp.primitive) return false;
+        auto op = r.a.view(r.a.at(w.data));
+        if (op.op == Op.mul) return factor(r,w.a) && factor(r,w.b);
+        if (op.op != Op.builtin || op.value != Builtin.expR) return false;
+        Rational a,b,c;
+        if (!r.b.quadraticWeight(w.a,a,b,c)) return false;
+        linear = linear+b;
+        quadratic = quadratic+a;
+        return linear.words <= 128 && quadratic.words <= 128;
+    }
+}
 
 /// Joint law supported on a line. Use the first varying output as an
 /// affine coordinate. The other coordinates are point masses conditional
@@ -36,7 +63,10 @@ Report graphReport(Arena a, FunctionResult result, string axis, bool normalize =
         reader.node(input.a).op != BoundOp.lambda || k.op != BoundOp.lambda) return Report.init;
     Interval source;
     Rational height;
-    if (!intervalMask(a,b,reader.node(input.a).a,source,height)) return Report.init;
+    auto prior = reader.node(input.a).a;
+    auto gaussian = !intervalMask(a,b,prior,source,height);
+    LogWeight log;
+    if (gaussian && (!normalize || !log.factor(reader,prior))) return Report.init;
 
     // Intersect the source interval with affine inequalities in the
     // likelihood before picking the varying output coordinate.
@@ -73,13 +103,21 @@ Report graphReport(Arena a, FunctionResult result, string axis, bool normalize =
     }
     auto point = reader.node(k.a);
     while (point.op == BoundOp.distributionScale) {
-        if (!weight(point.a)) return Report.init;
+        if (!(gaussian ? log.factor(reader,point.a) : weight(point.a))) return Report.init;
         point = reader.node(point.b);
     }
-    if (point.op != BoundOp.distributionDirac || source.lo >= source.hi || height <= Rational(0))
-        return Report.init;
-    auto mass = source.width*height;
-    if (mass.words > 128) return Report.init;
+    if (point.op != BoundOp.distributionDirac) return Report.init;
+    Rational mass, center, variance;
+    if (gaussian) {
+        if (log.quadratic >= Rational(0)) return Report.init;
+        variance = Rational(-1)/(Rational(2)*log.quadratic);
+        center = log.linear*variance;
+    } else {
+        if (source.lo >= source.hi || height <= Rational(0)) return Report.init;
+        mass = source.width*height;
+        if (mass.words > 128) return Report.init;
+        center = (source.lo+source.hi)/Rational(2);
+    }
     auto v = reader.node(point.a);
     Rational[] offsets, slopes, means;
     size_t pivot = size_t.max;
@@ -89,7 +127,7 @@ Report graphReport(Arena a, FunctionResult result, string axis, bool normalize =
         if (!c.zero && pivot == size_t.max) pivot = i;
         offsets ~= d;
         slopes ~= c;
-        means ~= d + c*(source.lo + source.hi)/Rational(2);
+        means ~= d + c*center;
         if (!scalar) v = reader.node(v.b);
     }
     if ((!scalar && v.op != BoundOp.vectorNil) || pivot == size_t.max) return Report.init;
@@ -106,9 +144,6 @@ Report graphReport(Arena a, FunctionResult result, string axis, bool normalize =
     }
     auto y = names[pivot];
     auto c = slopes[pivot], d = offsets[pivot];
-    auto lo = c*source.lo+d, hi = c*source.hi+d;
-    auto target = Interval(min(lo,hi),max(lo,hi));
-    auto h = (normalize ? Rational(1) : mass)/target.width;
     string[] factors, terms;
     foreach (i,name; names) {
         auto m = slopes[i]/c;
@@ -125,21 +160,34 @@ Report graphReport(Arena a, FunctionResult result, string axis, bool normalize =
         terms ~= value("y",true);
         factors ~= (pivot == i ? "λ" : "δ(" ~ value(y,false) ~ ")") ~ "[" ~ name ~ "]";
     }
-    auto field = "[" ~ target.lo.toString ~ "≤" ~ y ~ "∧" ~ y ~ "≤" ~ target.hi.toString ~ "]";
-    if (!h.one) field ~= "·" ~ (h.integral ? h.toString : "(" ~ h.toString ~ ")");
     auto g = scalar ? "(fun y : ℝ => y)" : "(fun y : ℝ => ![" ~ terms.join(", ") ~ "])";
-    auto args = target.arguments ~ " " ~ g;
     Collected law;
     law.leanType = productCarrier(a,b,ty);
-    law.literal = "some (Distribution.Uniform.graph" ~ args ~ ")";
-    law.display = (scalar && h.one ? field : "(" ~ field ~ ")") ~ "·" ~ factors.join("·");
-    law.mass = law.successMass = mass.toString;
-    if (!normalize) law.literal = text("Distribution.scaleValue (some (",mass,")) (",law.literal,")");
+    string tactic;
+    if (gaussian) {
+        import qsym.gaussianreport : density;
+        auto m = means[pivot], v1 = variance*c*c;
+        if (m.words > 128 || v1.words > 128) return Report.init;
+        law.literal = text("some (Distribution.Gaussian.graph (",m,") (",v1,") ",g,")");
+        law.display = density(m,v1,y) ~ "·" ~ factors.join("·");
+        tactic = text("qsym_gaussian_graph (",m,") (",v1,") (",c,") (",d,") ",g);
+    } else {
+        auto lo = c*source.lo+d, hi = c*source.hi+d;
+        auto target = Interval(min(lo,hi),max(lo,hi));
+        auto h = (normalize ? Rational(1) : mass)/target.width;
+        auto field = "[" ~ target.lo.toString ~ "≤" ~ y ~ "∧" ~ y ~ "≤" ~ target.hi.toString ~ "]";
+        if (!h.one) field ~= "·" ~ (h.integral ? h.toString : "(" ~ h.toString ~ ")");
+        auto args = target.arguments ~ " " ~ g;
+        law.literal = "some (Distribution.Uniform.graph" ~ args ~ ")";
+        law.display = (scalar && h.one ? field : "(" ~ field ~ ")") ~ "·" ~ factors.join("·");
+        law.mass = law.successMass = mass.toString;
+        if (!normalize) law.literal = text("Distribution.scaleValue (some (",mass,")) (",law.literal,")");
+        tactic = text("qsym_weighted_graph (",mass,") (",c,") (",d,")",args);
+    }
     if (scalar) {
         law.score = "fun x => (x : ℝ)";
         law.mean = (normalize ? means[0] : mass * means[0]).toString;
     } else describeMoments(law,b.typePool,ty,normalize ? Rational(1) : mass.inverse,means);
-    auto tactic = text("qsym_weighted_graph (",mass,") (",c,") (",d,")",args);
     return Report(law,normalize ? "Normalized" : "TotalEq",tactic,tactic,true);
 }
 
@@ -159,4 +207,33 @@ unittest {
     assert(pair.law.display == "([0≤@axis@₁∧@axis@₁≤1])·λ[@axis@₁]·δ(-@axis@₁+1)[@axis@₂]");
     assert(!joint("(x*x,x)","p,q").law.literal.length);
     assert(!joint("((2:ℝ),1/x)","p,q").law.literal.length);
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    Report weighted(string prior, string likelihood, bool normalize = true) {
+        FunctionSyntax syntax;
+        auto expr = "bindD(weightD(λ(t:ℝ)." ~ prior ~ ",lebesgueD())," ~
+            "λ(x:ℝ).scaleD(" ~ likelihood ~ ",δ((x,1-x))))";
+        return graphReport(a,syntax.run(a,expr),"x,y",normalize);
+    }
+    enum box = "[0≤t∧t≤1]";
+    auto clip = weighted(box,"[0≤2*x∧2*x≤1]",false);
+    assert(clip.law.mass == "1/2" && clip.law.mean == "(1/8,3/8)");
+    assert(!weighted(box,"[2≤x]").law.literal.length);
+    assert(!weighted(box,"[x*x≤1/2]").law.literal.length);
+    assert(!weighted(box,"-1").law.literal.length);
+    enum bell = "exp(-t^2/2)/sqrt(2*π)";
+    auto shifted = weighted(bell,"exp(-(x-2)^2/2)");
+    assert(shifted.law.display == "(sqrt(π)⁻¹·exp(-(x-1)^2))·λ[x]·δ(-x+1)[y]");
+    assert(shifted.law.mean == "(1,0)");
+    auto constant = weighted(bell,"exp(-(x-x)^2/2)");
+    assert(constant.law.mean == "(0,1)");
+    // A positive likelihood need not give integrable evidence.
+    assert(!weighted(bell,"exp(x^2/2)").law.literal.length);
+    assert(!weighted(bell,"exp(x^2)").law.literal.length);
+    assert(!weighted(bell,"exp(-x^4)").law.literal.length);
+    assert(!weighted(bell,"-exp(-(x-2)^2/2)").law.literal.length);
 }

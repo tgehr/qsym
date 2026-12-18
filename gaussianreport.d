@@ -186,8 +186,7 @@ package bool returnsSum(Arena a, Bindings b, uint id, uint count = 2, bool check
     return n.op == BoundOp.distributionDirac && sum(n.a) && seen == (1UL << count)-1;
 }
 
-package string density(Rational mean, Rational variance) {
-    string z = "@axis@";
+package string density(Rational mean, Rational variance, string z = "@axis@") {
     if (!mean.zero)
         z = "(" ~ z ~ (mean < Rational(0) ? "+" ~ (-mean).toString : "-" ~ mean.toString) ~ ")";
     auto width = Rational(2)*variance;
