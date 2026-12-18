@@ -62,6 +62,12 @@ theorem mulLength (i j : ℕ) : Functions.mulN.apply (some i) (some j) = some (i
 theorem powLength (i j : ℕ) : Functions.powNN.apply (some i) (some j) = some (i^j) := by
   simp [Function2.apply, Functions.powNN]
 
+theorem divLength (i j : ℕ) (h : j ≠ 0) :
+    Functions.divN.apply (some i) (some j) = some (i / j) := by
+  simp [Function2.apply, Functions.divN, h]
+  rfl
+
+#qsym_check_axioms divLength
 #qsym_check_axioms addLength
 #qsym_check_axioms mulLength
 #qsym_check_axioms powLength
@@ -70,7 +76,7 @@ macro "qsym_loop_evaluate" : tactic => `(tactic| (
   simp only [Readable.vector, eval_addZ, eval_mulZ, eval_addN, eval_mulN, Binding.Expr.evalDirect_eq,
     Binding.Expr.eval, Binding.Env.cons, Expr.eval]
   try qsym_uniform_eval
-  try simp only [initial, addLength, mulLength, powLength]
+  try simp (disch := positivity) only [initial, addLength, mulLength, powLength, divLength]
 ))
 
 macro "qsym_materialize_fields " h:ident : tactic => `(tactic| (
@@ -89,6 +95,10 @@ macro "qsym_loop_transition" : tactic => `(tactic| (
     h, Value.add, Value.mul, Functions.subN, Functions.ltN, Functions.nonzeroN, appendLookup] <;>
     first
     | rfl
+    | intro hn
+      have hc := (Nat.cast_lt (α := ℤ)).mpr h
+      norm_num at hc
+      exact (not_lt.mpr hn hc).elim
     | qsym_materialize_fields h
 ))
 

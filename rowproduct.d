@@ -250,6 +250,7 @@ private bool lengthNames(Arena a, Term count, ref FunctionSyntax syntax, out str
     // Only use total natural arithmetic. A partial length (e.g. subtraction)
     // needs its own domain proof. A typed sum denotes arithmetic at
     // one leaf, while Product.names records a join as a sum of lengths.
+    bool hasDivision;
     uint remaining = 256;
     string length(Term t) {
         if (!remaining) return null;
@@ -266,6 +267,10 @@ private bool lengthNames(Arena a, Term count, ref FunctionSyntax syntax, out str
             case Builtin.addN: op = "+"; break;
             case Builtin.mulN: op = "*"; break;
             case Builtin.powNN: op = "^"; break;
+            case Builtin.divN:
+                hasDivision = true;
+                op = "/";
+                break;
             default: return null;
         }
         auto x = length(a.viewChild(t,0)), y = length(a.viewChild(t,1));
@@ -274,6 +279,12 @@ private bool lengthNames(Arena a, Term count, ref FunctionSyntax syntax, out str
     }
     N = length(count);
     if (!N.length) return false;
+    // Check all divisors together, including those inside other divisors.
+    if (hasDivision) {
+        import qsym.domain : simplifyDomain;
+        auto domain = simplifyDomain(a,count);
+        if (domain.exhausted || domain.output != a.boolean(true)) return false;
+    }
     n = syntax.scalar.format(a,count);
     return true;
 }
@@ -454,7 +465,13 @@ package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize
         auto result = syntax.run(a,source);
         return rowProduct(a,result,"r",true,syntax).available;
     }
+    string bound(string n) {
+        return kernel.replace("<n","<" ~ n).replace("=n","=" ~ n);
+    }
     assert(matches(kernel));
+    assert(matches(bound("divN(n,2)")));
+    assert(matches(bound("divN(n,n+1)")));
+    assert(!matches(bound("divN(n,n)")));
     assert(!matches(kernel.replace(load,"false")));
     assert(!matches(kernel.replace("get(s,0)+1","get(s,0)+2")));
     assert(!matches(kernel.replace("2/3","1/3")));
