@@ -295,3 +295,8 @@ import QSym.BinaryWalk
 import QSym.DegenerateWalk
 import QSym.ReverseProduct
 import QSym.AutomatonSearch
+import QSym.RandomSearch
+import QSym.AutomatonRun
+import QSym.RowConcat
+import QSym.RowConstant
+import QSym.RowImage

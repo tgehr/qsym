@@ -1,5 +1,5 @@
 import QSym.AutomatonReport
-import QSym.ReverseProduct
+import QSym.RowConcat
 
 /-! Bounded searches over the rows sampled by independent products. The
 signed upper bound is exclusive. If it is nonpositive no slice is read. -/
@@ -145,8 +145,8 @@ theorem indexNumber (i : ℕ) :
     Functions.floorN.apply (Functions.castQR.apply (Functions.castZQ.apply (some (i : ℤ)))) = some i := by
   simp [Function1.apply, Functions.floorN, Functions.castQR, Functions.castZQ]
 
-theorem addNat (i j : ℕ) : Functions.addN.apply (some i) (some j) = some (i+j) := by
-  simp [Function2.apply, Functions.addN]
+theorem addNat (i j : ℕ) : Functions.addN.apply (some i) (some j) = some (i+j) :=
+  addLength i j
 
 theorem addInt (i j : ℤ) : Functions.addZ.apply (some i) (some j) = some (i+j) := by
   simp [Function2.apply, Functions.addZ]
@@ -171,13 +171,9 @@ theorem true_ltZ (i j : ℤ) (h : i<j) : Functions.ltZ.apply (some i) (some j) =
 theorem true_leZ (i j : ℤ) (h : i≤j) : Functions.leZ.apply (some i) (some j) = some true := by
   simp [leInt,h]
 
-macro "qsym_verify_search " word:term:max : tactic => `(tactic| (
-  intro xs h
-  simp [row, Tensor.getValue, consSome, Tensor.pairValue, Tensor.nilValue, massValue,
-    integrate, Binding.conditionalValue, Value.nonzero, Value.not, BinaryWalk.point_bind]
-  first
-  | rw [← search_prefix $word _ (by decide)]
-  | rw [← search_full]
+/-- Check the index guards, comparison and continuation of a search loop
+once the word and the bounds of the search are fixed. -/
+macro "qsym_verify_search_loop" : tactic => `(tactic| (
   refine search_eq _ _ _ ?_ ?_
   · intro g i hi
     simp only [List.length_cons, List.length_nil] at hi
@@ -196,19 +192,20 @@ macro "qsym_verify_search " word:term:max : tactic => `(tactic| (
     simp [Option.map, paired, Value.nonzero, integrate, BinaryWalk.point_bind]
 ))
 
-/-- Reuse the same search calculation whichever direction the independent
-row was built. Both generators leave the identical final observation goal. -/
+macro "qsym_verify_search " word:term:max : tactic => `(tactic| (
+  intro xs h
+  simp [row, Tensor.getValue, consSome, Tensor.pairValue, Tensor.nilValue, massValue,
+    integrate, Binding.conditionalValue, Value.nonzero, Value.not, BinaryWalk.point_bind]
+  first
+  | rw [← search_prefix $word _ (by decide)]
+  | rw [← search_full]
+  qsym_verify_search_loop
+))
+
+/-- A search observes the same sampled row for either generator
+direction and for any grouping of independent factors. -/
 macro "qsym_sampled_row " n:term:max q:term:max p:term:max w:term:max : tactic =>
-  `(tactic| (
-    first
-    | qsym_countdown_steps $n $q $p $w
-    | (qsym_loop_evaluate
-       first
-       | refine forward_bind_raw $n $q $p false true state row $w ?_ ?_ ?_
-       | refine forward_bind $n $q $p false true state row $w (by norm_num) ?_ ?_ ?_
-       · qsym_loop_transition
-       · qsym_loop_transition)
-  ))
+  `(tactic| qsym_rows_steps $n $q $p $w)
 
 macro "qsym_recursive_substring " n:term:max q:term:max p:term:max word:term:max : tactic =>
   `(tactic| (
