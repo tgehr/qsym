@@ -13,6 +13,8 @@ import qsym.uniformreport : Interval, interval;
 struct SplineReport {
     Collected law;
     string tactic;
+    string massTactic = "qsym_spline_mass";
+    Interval box; // exact support for a single affine image
 }
 
 private struct Knot { Rational x, coefficient; }
@@ -96,13 +98,13 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) 
         boxes ~= x;
         id = k.a;
     }
-    if (boxes.length < 2) return SplineReport.init;
+    if (!boxes.length || boxes.length == 1 && !checked) return SplineReport.init;
 
     // The variables are indexed from the innermost draw. Collect every
     // occurrence of a sample before transforming its interval. In particular
     // x+x-y uses two independent intervals and coefficients 2 and -1.
     const count = cast(uint)boxes.length;
-    bool simple = returnsSum(a,b,id,count,marked);
+    bool simple = count > 1 && returnsSum(a,b,id,count,marked);
     Reader.Affine line;
     if (!simple) {
         if (count > line.slope.length) return SplineReport.init;
@@ -131,6 +133,15 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false) 
         }
         args ~= "(" ~ x.lo.toString ~ "," ~ x.hi.toString ~ ")";
         mean = mean + (x.lo+x.hi)/Rational(2);
+    }
+    // The one-draw case is an affine image, with no convolution.
+    // Use the same interval and change-of-variables witness as for sums.
+    if (count == 1) {
+        import qsym.uniformreport : uniformLaw;
+        auto law = uniformLaw(boxes[0]);
+        law.mean = law.score = null;
+        return SplineReport(law, "qsym_uniform_eval\n  apply Distribution.MarkedBoundedEq.uniform" ~
+            steps ~ "\n  qsym_spline_affine_done", "apply Distribution.Uniform.mass_one <;> norm_num",boxes[0]);
     }
     auto pdf = density(boxes);
     if (!pdf.length) return SplineReport.init;
@@ -170,6 +181,13 @@ unittest {
     assert(affine.law.density == sum("2*x+z-y+1/2").law.density);
 
     FunctionSyntax syntax;
+    auto reflected = syntax.run(a,draw("x","1","δ(δ(2-3*x))"));
+    auto single = splineReport(a,reflected,true);
+    assert(single.box.lo == Rational(-1) && single.box.hi == Rational(2));
+    assert(single.law.density == "([-1≤@axis@∧@axis@≤2]·(1/3))");
+    assert(!splineReport(a,reflected).tactic.length);
+    auto nonlinear = syntax.run(a,draw("x","1","δ(δ(x*x))"));
+    assert(!splineReport(a,nonlinear,true).tactic.length);
     auto marked = syntax.run(a,draw("x","1",draw("y","1",draw("z","1","δ(δ(x+y+z))"))));
     assert(!splineReport(a,marked).tactic.length);
     assert(splineReport(a,marked,true).law.density == r.law.density);

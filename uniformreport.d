@@ -95,6 +95,15 @@ private string density(Interval x) {
     return support;
 }
 
+package Collected uniformLaw(Interval x) {
+    auto pdf = density(x);
+    auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",
+        "Distribution.Convolution.law (Distribution.Uniform.pdf" ~ x.arguments ~ ")",
+        "1","fun x => (x : ℝ)",((x.lo+x.hi)/Rational(2)).toString,"0","1");
+    law.density = pdf;
+    return law;
+}
+
 private string sumDensity(Interval x, Interval y) {
     string offset(Rational t) {
         if (t.zero) return "@axis@";
@@ -121,11 +130,7 @@ UniformReport uniformReport(Arena a, FunctionResult result) {
     Interval x, y;
     Collected law;
     if (interval(a,b,d.id,x)) {
-        auto pdf = density(x);
-        law = Collected(pdf ~ "·λ[@axis@]","ℝ",
-            "Distribution.Convolution.law (Distribution.Uniform.pdf" ~ x.arguments ~ ")",
-            "1","fun x => (x : ℝ)",((x.lo+x.hi)/Rational(2)).toString,"0","1");
-        law.density = pdf;
+        law = uniformLaw(x);
         return UniformReport(law,"qsym_uniform" ~ x.arguments,"Normalized");
     }
     auto id = d.id;

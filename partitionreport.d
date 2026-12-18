@@ -16,7 +16,7 @@ private string arg(Rational q) { return " (" ~ q.toString ~ ")"; }
 /// Read every branch before partitioning. The integration semantics is
 /// strict at *every* real input, even outside the interval of positive
 /// weight. Only a total continuation may discard endpoints of cells.
-private struct Partition {
+package struct Partition {
     Reader reader;
     Interval box;
     bool bits, integer, product;
