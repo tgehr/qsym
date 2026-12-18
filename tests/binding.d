@@ -244,6 +244,27 @@ private Artifact[] run(){
 	missing("StrictMissingLe",a.le(ri,ri),r,realType);
 	missing("StrictMissingMaximum",a.call(Builtin.maxR,[ri,ri]),r,realType);
 	missing("StrictMissingNatural",a.call(Builtin.leN,[ni,ni]),nr,nat);
+	// A long homogeneous suffix is one vector, even in a mixed tuple.
+	{
+		auto entries=new BoundTerm[1000]; entries[]=one; entries[$-1]=two;
+		auto values=b.tuple(s,entries);
+		enforce(values==b.tuple(s,entries,b.typePool.vector(nat,entries.length)));
+		auto last=b.scalar(s,a.natural_(entries.length-1));
+		auto sample=b.tuple(s,entries[$-12..$]);
+		check("VectorTail",b.get(sample,b.scalar(s,a.natural_(11))),a.natural_(2),true);
+		enforce(b.normalize(b.get(values,last),4096,true).output==two,"lost vector tail");
+		auto prefix=b.scalar(s,a.real_(0));
+		auto tuple=b.tuple(s,[prefix]~entries);
+		enforce(b.node(tuple).b==values.id,"lost mixed tuple suffix");
+		enforce(b.normalize(b.get(tuple,one),16384,true).output==one,"lost mixed tuple projection");
+		// No field-count threshold on a completely mixed product either.
+		auto mixed=entries[0..300].dup;
+		foreach(i,ref field;mixed) if(i%2) field=prefix;
+		auto product=b.tuple(s,mixed);
+		enforce(b.typePool.view(b.type(product)).fields.length==mixed.length);
+		assertThrown!Exception(b.tuple(s,entries,b.typePool.vector(nat,entries.length-1)));
+		assertThrown!Exception(b.tuple(s,entries,b.typePool.vector(realType,entries.length)));
+	}
 	return artifacts;
 }
 

@@ -770,21 +770,35 @@ final class Bindings{
 	}
 	BoundTerm bottom(Scope s,TypeId t){ check(s); return intern(BoundNode(BoundOp.bottom,s.index,typeId(t))); }
 	BoundTerm tuple(Scope ctx,BoundTerm[] elements,TypeId expected=TypeId.init){
-		check(ctx); enforce(elements.length<=256,"aggregate literal size limit exceeded"); TypeId[] fields;
-		foreach(e;elements){ enforce(context(e)==ctx,"tuple context mismatch"); fields~=type(e); }
+		check(ctx);
+		auto fields=new TypeId[elements.length];
+		foreach(i,e;elements){ enforce(context(e)==ctx,"tuple context mismatch"); fields[i]=type(e); }
 		auto ty=expected==TypeId.init?pool.tuple(fields):expected,v=pool.view(ty);
 		enforce(v.kind==TypeKind.unit||v.kind==TypeKind.tuple||v.kind==TypeKind.vector,"expected a tuple or vector type");
 		if(v.kind==TypeKind.unit){ enforce(!elements.length,"unit has no elements"); return intern(BoundNode(BoundOp.unit,ctx.index,typeId(ty))); }
+		// A tuple ends in a maximal homogeneous vector. Validate once and
+		// build it from the right, without rescanning each suffix or using
+		// one frame of the host stack per entry.
+		size_t start;
 		if(v.kind==TypeKind.vector){
 			enforce(v.dimension.constant&&v.length==elements.length,"vector literal dimension mismatch");
 			foreach(f;fields) enforce(f==v.fields[0],"vector element type mismatch");
-			if(!elements.length) return intern(BoundNode(BoundOp.vectorNil,ctx.index,typeId(ty)));
-			auto tail=tuple(ctx,elements[1..$],pool.vector(v.fields[0],v.length-1));
-			return intern(BoundNode(BoundOp.vectorCons,ctx.index,typeId(ty),elements[0].id,tail.id));
+		}else{
+			enforce(fields==v.fields,"tuple element type mismatch");
+			start=fields.length-1;
+			while(start&&fields[start-1]==fields[$-1]) --start;
 		}
-		enforce(fields==v.fields,"tuple element type mismatch");
-		auto tail=tuple(ctx,elements[1..$]);
-		return intern(BoundNode(BoundOp.pair,ctx.index,typeId(ty),elements[0].id,tail.id));
+		auto element=fields.length?fields[$-1]:v.fields[0];
+		auto tail=intern(BoundNode(BoundOp.vectorNil,ctx.index,typeId(pool.vector(element,0))));
+		foreach_reverse(i;start..elements.length){
+			auto t=i?pool.vector(element,elements.length-i):ty;
+			tail=intern(BoundNode(BoundOp.vectorCons,ctx.index,typeId(t),elements[i].id,tail.id));
+		}
+		foreach_reverse(i;0..start){
+			auto t=i?pool.tuple(fields[i..$]):ty;
+			tail=intern(BoundNode(BoundOp.pair,ctx.index,typeId(t),elements[i].id,tail.id));
+		}
+		return tail;
 	}
 	BoundTerm get(BoundTerm value,BoundTerm index){
 		auto n=node(value),v=pool.view(type(value));
@@ -32311,6 +32325,27 @@ final class Bindings{
 			auto parent=tupleCall;
 			++stackDepth;
 			scope(exit){ --stackDepth; tupleCall=parent; }
+			// A flat vector is a chain of cons cells. Normalize suffixes
+			// from the end so references to the tail hit the memo table.
+			// A literal projection follows the same chain, with decreasing
+			// indices. Reuse the ordinary strict get/sequence proofs.
+			auto head=node(t);
+			bool project=head.op==BoundOp.get;
+			ulong index;
+			if(head.op==BoundOp.vectorCons||domains&&(head.op==BoundOp.defined||project&&naturalLiteral(head.b,index))&&
+					nodes[head.a].op==BoundOp.vectorCons){
+				auto suffix=head.op==BoundOp.vectorCons?t.id:head.a;
+				BoundTerm[] pending;
+				while(nodes[suffix].op==BoundOp.vectorCons&&(!project||index)){
+					suffix=nodes[suffix].b;
+					auto child=at(suffix);
+					if(project) child=get(child,scalar(context(t),arena.natural_(--index)));
+					if(head.op==BoundOp.defined) child=defined(child);
+					if(memo.get(child.id,Result(uint.max,uint.max)).output!=uint.max) break;
+					pending~=child;
+				}
+				foreach_reverse(child;pending) normalizeChain(child,depth);
+			}
 			RewriteFrame[] chain;
 			auto result=visitOnce(t,depth,chain);
 			while(result.proof==uint.max){
