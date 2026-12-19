@@ -147,7 +147,7 @@ package bool rationalShiftedSquare(Arena a,Term expression,Term x,out Rational s
  }catch(Limit e){return false;}
 }
 
-Term polynomialAntidifference(Arena a,Term input,Term index){
+Term polynomialAntidifference(Arena a,Term input,Term index,bool fallback=false){
  auto type=a.sort(input);
  if(type!=Sort.rational&&type!=Sort.real_&&type!=Sort.complex||a.sort(index)!=Sort.natural)return Term.init;
  try{
@@ -165,7 +165,7 @@ Term polynomialAntidifference(Arena a,Term input,Term index){
    if(k>degree)degree=k;
   }
   // Preserve the established compact forms and cheaper proofs of small sums.
-  if(degree<4)return Term.init;
+  if(!fallback&&degree<4)return Term.init;
   // Keep exact rational polynomials in their smallest scalar field.
   // Widening every monomial separately makes the general normalizer prove
   // the same embedding contractions again after applying the primitive.

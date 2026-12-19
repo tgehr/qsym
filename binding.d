@@ -513,7 +513,7 @@ private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate,stride,start; bool scaleLeft,periodic; Term value,modulus; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
 private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; uint lag; }
-private struct AffineToll{ uint root=uint.max; Term slope,offset; }
+private struct AffineToll{ uint root=uint.max; Term slope,offset; bool geometric,ascending; }
 private struct DivideExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; bool swapped; }
 private struct DomainLeaf{ uint node; Term value; Result domain; }
 private struct DomainRank{
@@ -11966,16 +11966,15 @@ final class Bindings{
 			return variableAt(swapped?sum.b:sum.a,0)&&literal(swapped?sum.a:sum.b,shift)&&shift!=0;
 		}
 		// Reject mixed arguments before running any scalar proof search.
-		bool shaped(uint id,uint level=0){
-			if(level>64) return false;
+		bool shaped(uint id){
 			auto q=nodes[id];
 			if(!depends(at(id),1)) return true;
 			if(q.op==BoundOp.apply&&variableAt(q.a,1)){
 				uint shift;bool swapped;return readArgument(q.b,shift,swapped);
 			}
-			if(arithmetic(id,false)) return shaped(q.a,level+1)&&shaped(q.b,level+1);
+			if(arithmetic(id,false)) return shaped(q.a)&&shaped(q.b);
 			if(arithmetic(id,true)){ bool left=nodes[q.a].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[q.a].data)); auto c=left?q.a:q.b;
-				return nodes[c].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[c].data))&&shaped(left?q.b:q.a,level+1); }
+				return nodes[c].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[c].data))&&shaped(left?q.b:q.a); }
 			return false;
 		}
 		if(!shaped(tail)) return BoundTerm.init;
@@ -11996,8 +11995,8 @@ final class Bindings{
 		if(!totalLeaf(base))return BoundTerm.init;
 		bool constant(uint id){return nodes[id].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[id].data));}
 		DivideExpression[] expressions;bool recursive,weighted;uint lowerCalls,upperCalls,offset;
-		uint collect(uint id,uint level=0){
-			if(level>64||expressions.length>=256)return uint.max;
+		bool positiveFactors=true,nonUnitFactor;
+		uint collect(uint id){
 			auto q=nodes[id];DivideExpression e;e.source=id;
 			if(!depends(at(id),1)){
 				if(!totalLeaf(id))return uint.max;
@@ -12012,13 +12011,15 @@ final class Bindings{
 				}
 				e.kind=CFiniteExprKind.previous;e.b=shift;e.coefficient=number(1);e.offset=scalar(context(at(id)),number(0)).id;recursive=true;
 			}else if(arithmetic(id,false)){
-				e.kind=CFiniteExprKind.add;e.a=collect(q.a,level+1);e.b=collect(q.b,level+1);if(e.a==uint.max||e.b==uint.max)return uint.max;
+				e.kind=CFiniteExprKind.add;e.a=collect(q.a);e.b=collect(q.b);if(e.a==uint.max||e.b==uint.max)return uint.max;
 				e.coefficient=arena.add(expressions[e.a].coefficient,expressions[e.b].coefficient,true);
 				e.offset=primitive(arena.at(q.data),[at(expressions[e.a].offset),at(expressions[e.b].offset)]).id;
 			}else if(arithmetic(id,true)){
 				weighted=true;bool left=constant(q.a);auto c=left?q.a:q.b;if(!constant(c))return uint.max;
-				e.kind=left?CFiniteExprKind.left:CFiniteExprKind.right;e.a=collect(left?q.b:q.a,level+1);if(e.a==uint.max)return uint.max;
+				e.kind=left?CFiniteExprKind.left:CFiniteExprKind.right;e.a=collect(left?q.b:q.a);if(e.a==uint.max)return uint.max;
 				e.value=arena.at(nodes[c].data);auto child=expressions[e.a];
+				if(!arena.isNumber(e.value)||arena.number(e.value).zero)positiveFactors=false;
+				else if(!arena.number(e.value).re.one)nonUnitFactor=true;
 				e.coefficient=left?arena.mul(e.value,child.coefficient,true):arena.mul(child.coefficient,e.value,true);
 				e.offset=primitive(arena.at(q.data),left?[at(c),at(child.offset)]:[at(child.offset),at(c)]).id;
 			}else return uint.max;
@@ -12097,8 +12098,7 @@ final class Bindings{
 		auto summand=times(power(scalar(sumScope,expressions[root].coefficient),variable(sumScope,0)),apply(lifted(tollFn,sumScope,2),reduced));
 		BoundTerm output;
 		AffineToll toll;
-		AffineToll affineToll(uint id,uint level=0){
-			if(level>64||expressions.length>=512)return AffineToll.init;
+		AffineToll affineToll(uint id){
 			id=peeled(id);
 			auto q=nodes[id];DivideExpression e;e.source=id;Term a,b;
 			if(variableAt(id,0)){
@@ -12106,14 +12106,14 @@ final class Bindings{
 			}else if(constant(id)){
 				e.kind=CFiniteExprKind.force;e.value=arena.at(q.data);a=number(0);b=e.value;
 			}else if(arithmetic(id,false)){
-				auto x=affineToll(q.a,level+1);if(x.root==uint.max)return AffineToll.init;
-				auto y=affineToll(q.b,level+1);if(y.root==uint.max)return AffineToll.init;
+				auto x=affineToll(q.a);if(x.root==uint.max)return AffineToll.init;
+				auto y=affineToll(q.b);if(y.root==uint.max)return AffineToll.init;
 				e.kind=CFiniteExprKind.add;e.a=x.root;e.b=y.root;
 				a=arena.add(x.slope,y.slope,true);b=arena.add(x.offset,y.offset,true);
 			}else if(arithmetic(id,true)){
 				bool left=constant(q.a);auto c=left?q.a:q.b;
 				if(!constant(c))return AffineToll.init;
-				auto x=affineToll(left?q.b:q.a,level+1);
+				auto x=affineToll(left?q.b:q.a);
 				if(x.root==uint.max)return AffineToll.init;
 				e.kind=left?CFiniteExprKind.left:CFiniteExprKind.right;e.a=x.root;
 				e.value=arena.at(nodes[c].data);
@@ -12123,8 +12123,14 @@ final class Bindings{
 			expressions~=e;
 			return AffineToll(cast(uint)expressions.length-1,a,b);
 		}
-		bool unitStrideUpdate=strideDescent&&sort==Sort.natural&&lowerCalls==1&&!weighted;
-		if(mixed||unitStrideUpdate&&depends(at(node(tollFn).a),0)) toll=affineToll(node(tollFn).a);
+		// Identify the coefficient of the recursive value through any
+		// combination of additions and multiplications by positive literals.
+		// This covers, for example, f(n-d)+f(n-d) as well as 2*f(n-d).
+		if(mixed||strideDescent&&sort==Sort.natural&&positiveFactors&&depends(at(node(tollFn).a),0)){
+			toll=affineToll(node(tollFn).a);
+			toll.geometric=!mixed&&toll.root!=uint.max&&(lowerCalls>1||nonUnitFactor);
+			toll.ascending=!mixed&&toll.root==uint.max&&lowerCalls==1&&!weighted;
+		}
 		if(mixed){
 			// For an affine toll all full levels cost a*n+b*2^j. The
 			// last charges exactly n-2^l pairs. Reuse the affine
@@ -12155,6 +12161,37 @@ final class Bindings{
 			auto yes=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[atZero,zero]);
 			auto no=primitive(arena.mask(arena.boolean(true),arena.natural_(0)),[primitive(arena.not_(arena.boolean(true)),[atZero]),body]);
 			output=inheritHint(at(n.a),lambda(bin(Builtin.addN,yes,no)));
+		}else if(toll.ascending){
+			// In increasing order the summand no longer needs a
+			// partial subtraction or a test against the initial input.
+			uint[] indices; foreach(i;0..depth(inner))indices~=i+1;
+			auto js=push(sumScope,scalarType(Sort.natural));
+			auto j=plus(variable(js,0),scalar(js,number(1)));
+			auto x=plus(variable(js,1),times(scalar(js,number(radix)),j));
+			auto term=apply(lifted(tollFn,js,3),x);
+			auto start=apply(lifted(seedFn,inner,1),terminal);
+			auto sum=finiteSum(lambda(term),rename(l,sumScope,indices));
+			output=inheritHint(at(n.a),lambda(plus(start,apply(lambda(sum),terminal))));
+		}else if(toll.geometric){
+			// With t=n-d*l the last index, the step-j cost is
+			// (a*t+b)+a*d*(l-j). The two geometric moments below
+			// are exact natural divisions for c>1, even at l=0.
+			auto c=scalar(inner,expressions[root].coefficient);
+			auto gap=bin(Builtin.subN,c,unitN);
+			auto g=bin(Builtin.divN,bin(Builtin.subN,power(c,l),unitN),gap);
+			// Use the total length of [l, c*g) for the second
+			// numerator, so its sign need not be rediscovered by
+			// each scalar consumer of the solved recurrence.
+			BoundTerm unary(Builtin op,BoundTerm x){ return primitive(arena.call(op,[arena.number(Number(0),builtinInfo(op).args[0])]),[x]); }
+			auto z=arena.integer(0);
+			auto neg=primitive(arena.mul(z,z,true),[scalar(inner,arena.integer(-1)),unary(Builtin.castNZ,l)]);
+			auto diff=primitive(arena.add(z,z,true),[unary(Builtin.castNZ,times(c,g)),neg]);
+			auto count=unary(Builtin.floorN,unary(Builtin.castQR,unary(Builtin.castZQ,diff)));
+			auto r=bin(Builtin.divN,count,gap);
+			auto a=scalar(inner,toll.slope),b=scalar(inner,toll.offset);
+			auto fixed=times(plus(times(a,terminal),b),g);
+			auto slope=times(times(a,baseN),r);
+			output=inheritHint(at(n.a),lambda(plus(initial,plus(fixed,slope))));
 		}else if(toll.root!=uint.max){
 			// For a countdown the arguments form an arithmetic progression.
 			// Its length times the sum of its endpoints is always even.
@@ -24432,7 +24469,7 @@ final class Bindings{
 			if(sort==Sort.real_) boundary=indexBuiltin(Builtin.castQR,boundary);
 			return finiteSum(inheritHint(at(fn),lambda(boundary)),scalar(context(t),arena.number(Number(gap),Sort.natural)));
 		}
-		BoundTerm solveFinite(BoundTerm t,out uint extra,bool infinite=false,bool abelOnly=false){
+		BoundTerm solveFinite(BoundTerm t,out uint extra,bool infinite=false,bool retry=false){
 			auto n=node(t),fn=nodes[n.a]; if(fn.op!=BoundOp.lambda||pool.view(type(at(n.a))).fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
 			auto sort=elementSort(types[n.type]); if(sort!=Sort.rational&&sort!=Sort.real_&&sort!=Sort.complex) return BoundTerm.init;
 			uint index; foreach(id;0..arena.length){ auto v=arena.node(arena.at(cast(uint)id)); if(v.op==Op.variable&&v.value>=index) index=cast(uint)v.value+1; }
@@ -24469,12 +24506,20 @@ final class Bindings{
 			}
 			// Use exact polynomial arithmetic for higher-degree finite sums;
 			// retain coefficient matching for small sums and infinite tails.
-			auto candidate=!infinite&&!abelOnly?polynomialAntidifference(arena,body,variable):Term.init;
+			auto candidate=!infinite&&!retry?polynomialAntidifference(arena,body,variable):Term.init;
 			auto exactPolynomial=candidate!=Term.init;
-			if(candidate==Term.init&&!abelOnly)candidate=geometricCandidate(body,tail);
-			if(candidate==Term.init&&!abelOnly){
+			if(candidate==Term.init&&!retry)candidate=geometricCandidate(body,tail);
+			if(candidate==Term.init&&!retry){
 				auto normalized=simplify(arena,body,[],search);tail=null;
 				if(!normalized.exhausted)candidate=geometricCandidate(arena.castTo(normalized.output,sort),tail);
+			}
+			// A small polynomial may still need exact coefficient
+			// arithmetic, e.g. a cubic with a symbolic offset. Retry
+			// before Abel summation if the compact candidate failed
+			// to exist or its identity could not be established.
+			if(candidate==Term.init&&!infinite){
+				candidate=polynomialAntidifference(arena,body,variable,true);
+				exactPolynomial=candidate!=Term.init;
 			}
 			bool usedAbel;
 			if(candidate==Term.init&&!infinite){ candidate=sumAbelAntidifference(arena,body,variable); usedAbel=true; }
@@ -24512,7 +24557,7 @@ final class Bindings{
 				}
 				auto domain=simplifyDomain(arena,input,[],opts),value=simplify(arena,input,[],opts);
 				if(domain.exhausted||value.exhausted||domain.output!=arena.boolean(true)||!arena.isNumber(value.output)||!arena.number(value.output).zero)
-					return !infinite&&!usedAbel?solveFinite(t,extra,false,true):BoundTerm.init;
+					return !infinite&&!usedAbel&&!retry?solveFinite(t,extra,false,true):BoundTerm.init;
 				checks~=ScalarDomain(input,domain,value,index,Sort.natural);
 			}
 			auto g=inheritHint(at(n.a),lambda(restoreBody(candidate,context(at(fn.a)),variable)));
@@ -29671,6 +29716,11 @@ final class Bindings{
 					++consumingFunctions; scope(exit) --consumingFunctions;
 					x=visit(at(n.a),depth+1);
 				}
+				// Try summation with a free scalar parameter before beta
+				// reduction. Substituting first can obscure polynomial
+				// dependence by introducing guards and partial arithmetic.
+				if(n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.lambda&&nodes[nodes[n.a].a].op==BoundOp.finiteSum&&nodes[n.b].op!=BoundOp.variable)
+					x=visit(at(n.a),depth+1);
 				if(x.output==uint.max) x=n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.fixed||n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.lambda?Result(n.a,emit(BindingRule.refl,n.a,n.a)):visit(at(n.a),depth+1);
 				BoundTerm[] args=[at(x.output)]; uint y=uint.max,z=uint.max;
 				if(n.b!=uint.max){
@@ -38822,7 +38872,7 @@ final class Bindings{
 							if(z.op==BoundOp.primitive&&z.b!=uint.max)return "(congrArg₂ "~valueOperation(z)~" "~bridge(z.a)~" "~bridge(z.b)~")";
 							return "rfl";
 						}
-						auto body=nodes[n.a].a;Total co;if(!s.mixed&&s.affineCharge.root==uint.max)co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
+						auto body=nodes[n.a].a;Total co;if(!s.mixed&&!s.affineCharge.ascending&&(s.affineCharge.root==uint.max||s.affineCharge.geometric))co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
 						auto hp="(fun g x => Eq.trans ("~programProof(body)~").symm "~bridge(body)~")";
 						auto sfn="(fun x : Option ℕ => "~name(nodes[s.seedFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
 						auto tfn="(fun x : Option ℕ => "~name(nodes[s.tollFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
@@ -38859,9 +38909,16 @@ final class Bindings{
 							auto bk=radix~" "~cut;
 							auto test=s.divideZero?"DivideConquer.zeroTest DivideConquer.zeroTest_eq":
 								"(DivideConquer.condition "~cut~" "~inclusive~") (DivideConquer.cut_eq "~cut~" "~decide~" "~inclusive~")";
-							if(s.strideDescent&&toll.root!=uint.max){
+							if(s.strideDescent&&(toll.root!=uint.max||toll.ascending)){
+								theorem=toll.ascending?"DivideConquer.solve_sumStrideReverse":"DivideConquer.solve_sumStrideAffine";
 								params=bk~" "~decide~" "~decide~" "~test;
-								code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (DivideConquer.solve_sumStrideAffine (rec"~id~dimArg~" γ ξ ρ) "~params~" "~(s.left?"true":"false")~" "~seed~" "~e~" "~hc~" "~hp~" "~sfn~" "~tfn~" "~hs~" "~ht~extra~"))\n";
+								if(toll.ascending)params=addOp~" "~mulOp~" "~ha~" "~hm~" "~params;
+								if(toll.geometric){
+									theorem="DivideConquer.solve_sumStrideWeighted";
+									params=bk~" "~co.value~" "~decide~" "~decide~" "~decide~" "~test;
+									extra~=" (n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id)~".eval ξ) "~co.proof;
+								}
+								code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some ("~theorem~" (rec"~id~dimArg~" γ ξ ρ) "~params~" "~(s.left?"true":"false")~" "~seed~" "~e~" "~hc~" "~hp~" "~sfn~" "~tfn~" "~hs~" "~ht~extra~"))\n";
 								continue;
 							}
 							if(s.strideDescent){
