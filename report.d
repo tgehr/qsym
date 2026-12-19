@@ -1342,8 +1342,10 @@ private Report window(Arena a, FunctionResult result, bool markers, bool normali
     import qsym.geometricwindow : geometricWindow;
     auto interval = geometricWindow(a,result,markers,normalize,axis);
     if (!interval.tactic.length) return Report.init;
-    return Report(interval.law,normalize ? "Normalized" : "TotalEq",
+    auto report = Report(interval.law,normalize ? "Normalized" : "TotalEq",
                   interval.tactic,interval.meanTactic,interval.law.latticePMF.length != 0);
+    report.leanMean = interval.leanMean;
+    return report;
 }
 
 private Report counting(Arena a, FunctionResult result, bool markers, string axis) {

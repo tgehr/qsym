@@ -74,9 +74,9 @@ struct LatticeLaw{
 		auto divisor=stride.integral&&stride>Rational(0)?stride.toString:"("~stride.toString~")";
 		return (origin.zero?offset:"("~offset~")")~"/"~divisor;
 	}
-	private string weight(Rational q,string exponent,bool single=false) const{
+	private string weight(Rational q,string exponent,bool single=false,string coefficient=null) const{
 		auto base="("~ratio.toString~")";
-		auto prefix=q.one?"":q.toString~"·";
+		auto prefix=coefficient.length?coefficient~"·":q.one?"":q.toString~"·";
 		bool simple=single||stride.one&&origin.zero;
 		auto n=simple?exponent:"("~exponent~")";
 		if(poisson){
@@ -87,7 +87,7 @@ struct LatticeLaw{
 			auto k=to!string(shape-1);
 			prefix~=shape==2?"("~exponent~"+1)·":"choose("~exponent~"+"~k~","~exponent~")·";
 		}
-		if(shape==1&&q==ratio) return base~"^("~exponent~"+1)";
+		if(!coefficient.length&&shape==1&&q==ratio) return base~"^("~exponent~"+1)";
 		return prefix~base~"^"~n;
 	}
 	// At the pole of q, substitute t=1-qz. The principal part is
@@ -150,9 +150,9 @@ struct LatticeLaw{
 		auto w=leanSeriesTerm();
 		return "(fun i : ℕ => "~w~")";
 	}
-	string pmf(string axis,bool normalize=false,bool scalarSyntax=false) const{
+	string pmf(string axis,bool normalize=false,bool scalarSyntax=false,string coefficient=null) const{
 		auto i=index(axis);
-		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~"["~axis~"="~origin.toString~"]";
+		if(ratio.zero||count==1) return (coefficient.length?coefficient~"·":normalize||initial.one?"":initial.toString~"·")~"["~axis~"="~origin.toString~"]";
 		// In external scalar expressions divide whole numbers exactly.
 		// Expanding (x-a)/k as x*(1/k)-a/k can put an integer point just
 		// below its index in floating-point code. The inverse coordinate
@@ -182,19 +182,19 @@ struct LatticeLaw{
 			auto factor=poisson?"exp(-"~ratio.toString~")":"tgamma("~n~"+"~shape.to!string~")/tgamma("~shape.to!string~")";
 			return "["~domain~"]·"~(q.one?"":q.toString~"·")~factor~"·"~base~"^"~n~"/tgamma(1+"~n~")";
 		}
-		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize,false):weight(q,n));
+		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize,false):weight(q,n,false,coefficient));
 	}
-	string measure(string axis,bool normalize=false,string[] parameters=null) const{
+	string measure(string axis,bool normalize=false,string[] parameters=null,string coefficient=null) const{
 		import std.algorithm : canFind;
 		string i="i";
 		while(i==axis||parameters.canFind(i)) i~="'";
-		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~"δ("~origin.toString~")["~axis~"]";
+		if(ratio.zero||count==1) return (coefficient.length?coefficient~"·":normalize||initial.one?"":initial.toString~"·")~"δ("~origin.toString~")["~axis~"]";
 		auto sign=stride<Rational(0)?"-":origin.zero?"":"+";
 		auto step=stride<Rational(0)?-stride:stride;
 		auto point=(origin.zero?"":origin.toString)~sign~(step.one?"":step.toString~"·")~i;
 		auto guard=count?"["~i~"<"~to!string(count)~"]·":"";
 		auto q=normalize?initial/mass:initial;
-		auto w=factors.length?partialFractions(i,normalize,false,true):weight(q,i,true);
+		auto w=factors.length?partialFractions(i,normalize,false,true):weight(q,i,true,coefficient);
 		return "∑("~i~":ℕ). "~guard~w~"·δ("~point~")["~axis~"]";
 	}
 	string cdf(string axis,bool normalize=false) const{

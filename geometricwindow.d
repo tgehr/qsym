@@ -18,13 +18,13 @@ private struct Interval {
     Reader r;
     long lo, hi = long.max;
 
-    bool intersect(uint id, bool complement = false, uint depth = 0) {
+    bool intersect(uint id, bool complement = false) {
         auto n = r.node(id);
-        if (depth >= 12 || n.op != BoundOp.primitive) return false;
+        if (n.op != BoundOp.primitive) return false;
         auto op = r.a.view(r.a.at(n.data));
-        if (op.op == Op.not_) return intersect(n.a,!complement,depth+1);
+        if (op.op == Op.not_) return intersect(n.a,!complement);
         if (op.op == (complement ? Op.or_ : Op.and_))
-            return intersect(n.a,complement,depth+1) && intersect(n.b,complement,depth+1);
+            return intersect(n.a,complement) && intersect(n.b,complement);
         if (op.op != Op.builtin) return false;
         auto code = cast(Builtin)op.value;
         if (code == Builtin.nonzeroZ || code == Builtin.nonzeroN) {
@@ -61,7 +61,7 @@ private struct Interval {
         } else {
             if (!cut.integral && cut > Rational(0)) ++t;
             if (t > lo) {
-                if (t > 256) return false;
+                if (t >= long.max) return false;
                 lo = t.toLong();
             }
         }
@@ -71,7 +71,7 @@ private struct Interval {
 
 struct WindowReport {
     Collected law;
-    string tactic, meanTactic;
+    string tactic, meanTactic, leanMean;
 }
 
 WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool normalize, string axis) {
@@ -86,13 +86,13 @@ WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool 
     while (bounds.r.node(id).op == BoundOp.conditional) {
         auto n = bounds.r.node(id);
         bool reverse = bounds.r.node(n.b).op == BoundOp.distributionZero;
-        if (++depth > 8 || !reverse && bounds.r.node(n.c).op != BoundOp.distributionZero ||
+        ++depth;
+        if (!reverse && bounds.r.node(n.c).op != BoundOp.distributionZero ||
             !bounds.intersect(n.a,reverse)) return WindowReport.init;
         id = reverse ? n.c : n.b;
     }
     if (!depth) return WindowReport.init;
     auto lo = bounds.lo, count = bounds.hi == long.max ? 0 : bounds.hi-lo;
-    if (count > 256 || (lo+count)*q.words > 1024) return WindowReport.init;
     auto valueId = id;
     foreach (_; 0 .. (markers ? 2 : 1)) {
         auto node = bounds.r.node(valueId);
@@ -105,12 +105,17 @@ WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool 
     if (!fixed && (ty != b.scalarType(Sort.natural) || !bounds.r.linear(valueId,origin,stride) ||
         !origin.integral || !stride.integral || stride.zero ||
         origin < Rational(0) || stride < Rational(0))) return WindowReport.init;
-    auto lattice = LatticeLaw(origin + stride*Rational(lo),stride,p*power(q,lo),q,count);
-    auto mass = lattice.mass;
-    if (mass.words > 512) return WindowReport.init;
     auto r = "(" ~ q.toString ~ ")";
-    auto z = "(" ~ mass.toString ~ ")";
     auto args = text(" (",p,") ",r," ",lo," ",count," ");
+    // Avoid constructing two enormous integers only to divide them by
+    // their common factor q^lo. The display policy controls expansion of
+    // powers, never whether a variable output has a closed form.
+    auto compact = lo+count > 128/q.words;
+    if (compact && !fixed) return compactWindow(p,q,lo,count,origin,stride,markers,normalize,axis,args);
+    auto lattice = LatticeLaw(origin + stride*Rational(lo),stride,
+        compact ? Rational(1) : p*power(q,lo),q,count);
+    auto mass = compact ? Rational(1) : lattice.mass;
+    auto z = "(" ~ mass.toString ~ ")";
     if (fixed) {
         // Remove the unused summation binder before exposing product fields
         // to callers. One geometric mass weights the entire joint point.
@@ -138,6 +143,25 @@ WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool 
         }
         auto x = "(" ~ literal ~ " : " ~ carrier ~ ")";
         if (markers) x = "(Distribution.Presentation.dirac " ~ x ~ ")";
+        if (compact) {
+            auto evidence = text("(Distribution.GeometricWindow.evidence",args,")");
+            law.mass = law.successMass = evidence;
+            string mean;
+            if (!normalize) {
+                auto factor = compactEvidence(p,q,lo,count) ~ "·";
+                law.display = law.atoms[0] = factor ~ law.display;
+                law.factors[0] = factor;
+                if (law.coordinates.length) law.coordinates[0].factor = factor;
+                law.literal = text("some (",evidence," •ᵐ δᵐ (",literal,"))");
+                if (law.mean.length) {
+                    if (!product) mean = text(evidence," * (",law.mean,")");
+                    foreach (ref m; law.componentMeans) m = text(evidence," * (",m,")");
+                    law.mean = factor ~ law.mean;
+                }
+            }
+            return WindowReport(law,"qsym_compact_point" ~ args ~ x,
+                "qsym_compact_point_mean" ~ args ~ x,mean);
+        }
         return WindowReport(law,"qsym_window_point" ~ args ~ x ~ " " ~ z,
             "qsym_window_point_mean" ~ args ~ x ~ " " ~ z);
     }
@@ -162,6 +186,59 @@ WindowReport geometricWindow(Arena a, FunctionResult result, bool markers, bool 
         "qsym_window_mean" ~ args ~ lattice.origin.toString ~ " " ~ stride.toString ~ " " ~ z);
 }
 
+private string compactEvidence(Rational p, Rational q, long lo, long n) {
+    auto scale = p/(Rational(1)-q);
+    auto r = "(" ~ q.toString ~ ")^";
+    auto z = scale.one ? "" : scale.toString;
+    if (lo) z ~= (z.length ? "·" : "") ~ text(r,lo);
+    if (n) z ~= (z.length ? "·" : "") ~ text("(1-",r,n,")");
+    return z.length ? z : "1";
+}
+
+// Reindex the ray and cancel q^lo analytically. Neither the work nor
+// the size of the resulting expression depends on the size of the window
+// beyond the cost of writing the endpoints.
+private WindowReport compactWindow(Rational p, Rational q, long lo, long n, Rational a,
+        Rational b, bool markers, bool normalize, string axis, string args) {
+    auto start = a+b*Rational(lo), stop = Rational(1)-q;
+    auto law = LatticeLaw(start,b,stop,q,n);
+    auto r = "(" ~ q.toString ~ ")";
+    auto tail = text(r,"^",n);
+    auto weight = normalize ? n ? text(stop.numerator,"/(",stop.denominator,"·(1-",tail,"))") : null :
+        text(p,lo ? "·" ~ text(r,"^",lo) : "");
+    if (normalize && n == 1) { weight = null; law.initial = Rational(1); }
+    auto mu = (start+b*q/stop).toString;
+    if (n == 1) mu = start.toString;
+    else if (n) mu ~= text("-",b*Rational(n),"·",tail,"/(1-",tail,")");
+    auto z = text("(Distribution.GeometricWindow.evidence",args,")");
+    auto mean = text("Distribution.GeometricWindow.center ",r," ",n," ",start," ",b);
+    if (!normalize) {
+        auto factor = compactEvidence(p,q,lo,n);
+        mu = text(factor,"·(",mu,")");
+        mean = text(z," * ",mean);
+    }
+    string point(Rational x) {
+        return (x.zero ? "" : x.toString ~ " + ") ~ (b.one ? "i" : b.toString ~ " * i");
+    }
+    string map(Rational x) {
+        return "(fun i : ℕ => " ~ (markers ? "Distribution.Presentation.dirac " : "") ~
+            "(" ~ point(x) ~ "))";
+    }
+    auto w = normalize ? text("(1-",r,")",n ? "/(1-"~tail~")" : "") :
+        text("(",p,")*",r,"^",lo);
+    auto term = text("(",w,") * ",r,"^i");
+    if (n) term = text("if i < ",n," then ",term," else 0");
+    auto literal = text("Distribution.seriesD (fun i => (",term,") •ᵐ δᵐ (",point(start),"))");
+    auto report = Collected(law.measure(axis,false,null,weight),"ℕ",literal,z,
+        "fun x => (x : ℝ)",mu,"0",z);
+    report.latticePMF = law.pmf(axis,false,false,weight);
+    report.scalarPMF = law.pmf(axis,false,true,weight);
+    args ~= map(a) ~ " ";
+    return WindowReport(report,
+        "qsym_compact_window" ~ args ~ map(start),
+        "qsym_compact_window_mean" ~ args ~ start.toString ~ " " ~ b.toString,mean);
+}
+
 unittest {
     import qsym.functional : FunctionSyntax;
     import qsym.ir : Session;
@@ -178,6 +255,10 @@ unittest {
     assert(observe("1≤i∧i≤3",false).law.mean == "29/16");
     auto tail = observe("3<2*i");
     assert(tail.law.mean == "7" && tail.law.mass == "1/4");
+    auto far = observe("1000000≤i");
+    assert(far.law.mean == "2000003" && far.law.display == "∑(i:ℕ). (1/2)^(i+1)·δ(2000001+2·i)[r]");
+    assert(observe("1999≤2*i∧i<1001").law.display == "δ(2001)[r]");
+    assert(observe("1000≤i∧i<1500").law.mean == "2003-1000·(1/2)^500/(1-(1/2)^500)");
     assert(!observe("i*i<10").tactic.length);
     assert(!observe("i<2∨4<i").tactic.length);
     assert(!observe("i≤99999999999999999999999999999999999999999").tactic.length);

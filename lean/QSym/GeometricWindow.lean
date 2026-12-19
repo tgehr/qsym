@@ -218,4 +218,129 @@ macro "qsym_window_point_mean " p:term:arg q:term:arg lo:term:arg n:term:arg
   · qsym_window_source
 ))
 
+/-- An absent upper endpoint has no tail. Leave powers symbolic, even
+when the number of discarded terms is far larger than the source. -/
+def tail (q : ℝ) (n : ℕ) : ℝ := if n = 0 then 0 else q^n
+
+def evidence (p q : ℝ) (lo n : ℕ) := p*q^lo/(1-q)*(1-tail q n)
+
+def center (q : ℝ) (n : ℕ) (a b : ℝ) :=
+  a+b*q/(1-q) - b*n*tail q n/(1-tail q n)
+
+theorem tail_lt {q : ℝ} (hq : 0 < q) (hc : q < 1) (n : ℕ) : tail q n < 1 := by
+  unfold tail
+  split
+  · exact zero_lt_one
+  · exact pow_lt_one₀ hq.le hc (by assumption)
+
+theorem evidence_pos {p q : ℝ} (hp : 0 < p) (hq : 0 < q) (hc : q < 1) (lo n : ℕ) :
+    0 < evidence p q lo n := by
+  have := sub_pos.mpr (tail_lt hq hc n)
+  have := sub_pos.mpr hc
+  unfold evidence
+  positivity
+
+theorem recenter (p : ℝ) {q : ℝ} (hq : 0 < q) (hc : q < 1) (lo n : ℕ) (a b : ℝ) :
+    affine (p*q^lo) q n a b = evidence p q lo n * center q n a b := by
+  have ht := (sub_pos.mpr (tail_lt hq hc n)).ne'
+  have he : affine (p*q^lo) q n a b =
+      p*q^lo/(1-q) * (a+b*(q/(1-q))) -
+        p*q^lo*tail q n/(1-q) * (a+b*n+b*(q/(1-q))) := by
+    by_cases h : n = 0 <;> simp [affine, tail, h]
+  rw [he, evidence, center]
+  have := (sub_pos.mpr hc).ne'
+  field_simp
+  ring
+
+theorem compact {d v : Option (D α)} (p q : ℝ) (lo n : ℕ) (x y : ℕ → α)
+    (hp : 0 < p) (hq : 0 < q) (hc : q < 1)
+    (hxy : ∀ i, x (lo+i) = y i)
+    (out : TotalEq (seriesD fun i => weight n ((1-q)/(1-tail q n)) q i •ᵐ δᵐ (y i)) v)
+    (src : d = selected p q lo n x) : Normalized d v := by
+  refine normalize p q lo n x y (evidence p q lo n) _ hq.le hc
+    (evidence_pos hp hq hc lo n) ?_ ?_ hxy out src
+  · rw [recenter _ hq hc]
+    simp [center]
+  · have ht := (sub_pos.mpr (tail_lt hq hc n)).ne'
+    have := (sub_pos.mpr hc).ne'
+    rw [evidence]
+    field_simp
+    ring
+
+#qsym_check_axioms compact
+
+macro "qsym_compact_window " p:term:arg q:term:arg lo:term:arg n:term:arg
+    x:term:arg y:term:arg : tactic => `(tactic| (
+  first
+  | refine compact $p $q $lo $n $x $y (by norm_num) (by norm_num) (by norm_num) ?_ ?_ ?_
+  | refine raw $p $q $lo $n $x $y _ rfl ?_ ?_ ?_
+  · intro i
+    simp <;> ring1
+  · simp only [weight, tail, if_pos, if_neg, Nat.succ_ne_zero, true_or, false_or,
+      sub_zero, div_one]
+    first | exact fun _ => rfl | apply series_marks
+  · qsym_window_source
+))
+
+macro "qsym_compact_window_mean " p:term:arg q:term:arg lo:term:arg n:term:arg
+    x:term:arg a:term:arg b:term:arg : tactic => `(tactic| (
+  have hq : 0 < ($q : ℝ) := by norm_num
+  have hc : ($q : ℝ) < 1 := by norm_num
+  first
+  | refine ⟨evidence $p $q $lo $n, evidence_pos (by norm_num) hq hc _ _, ?_, ?_⟩
+    · change probe _ (fun _ => some 1) = _
+      try rw [GeometricGrid.project]
+      refine compute $p $q $lo $n $x 1 0 hq.le hc ?_ (by simp [integrate]) (by qsym_window_source)
+      rw [recenter _ hq hc]
+      simp [center]
+  | unfold RawIntegral
+  change probe _ _ = _
+  try rw [GeometricGrid.project]
+  refine compute $p $q $lo $n $x $a $b hq.le hc ?_ ?_ ?_
+  · rw [recenter _ hq hc]
+  · intro i
+    norm_num [integrate] <;> ring1
+  · qsym_window_source
+))
+
+theorem constantEvidence {d : Option (D α)} {f : α → Option ℝ} {z : ℝ}
+    (p q : ℝ) (lo n : ℕ) (x : α) (hq : 0 < q) (hc : q < 1)
+    (hv : Value.mul (some (evidence p q lo n)) (f x) = some z)
+    (src : d = selected p q lo n (fun _ => x)) : probe d f = some z := by
+  refine constant p q lo n x hq.le hc ?_ src
+  rw [recenter _ hq hc]
+  simpa [center] using hv
+
+macro "qsym_compact_point " p:term:arg q:term:arg lo:term:arg n:term:arg
+    x:term:arg : tactic => `(tactic| (
+  have hq : 0 < ($q : ℝ) := by norm_num
+  have hc : ($q : ℝ) < 1 := by norm_num
+  have hz := evidence_pos (show 0 < ($p : ℝ) by norm_num) hq hc $lo $n
+  try refine GeometricGrid.normalize _ hz (by qsym_collect_pairing) ?_
+  intro f
+  change probe _ (fun y => some (f y)) = _
+  refine Eq.trans (constantEvidence $p $q $lo $n $x hq hc
+    (z := (evidence $p $q $lo $n) * f $x) rfl ?_) ?_
+  · qsym_window_source
+  · qsym_collect_pairing
+))
+
+macro "qsym_compact_point_mean " p:term:arg q:term:arg lo:term:arg n:term:arg
+    x:term:arg : tactic => `(tactic| (
+  have hq : 0 < ($q : ℝ) := by norm_num
+  have hc : ($q : ℝ) < 1 := by norm_num
+  have hz := evidence_pos (show 0 < ($p : ℝ) by norm_num) hq hc $lo $n
+  first
+  | refine ⟨_, hz, ?_, ?_⟩
+    · change probe _ (fun _ => some 1) = _
+      try rw [GeometricGrid.project]
+      refine constantEvidence $p $q $lo $n $x hq hc ?_ (by qsym_window_source)
+      simp [integrate, Value.mul]
+  | unfold RawIntegral
+  change probe _ _ = _
+  try rw [GeometricGrid.project]
+  refine constantEvidence $p $q $lo $n $x hq hc ?_ (by qsym_window_source)
+  qsym_collect_pairing
+))
+
 end QSym.Distribution.GeometricWindow
