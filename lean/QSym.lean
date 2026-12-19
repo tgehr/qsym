@@ -322,3 +322,4 @@ import QSym.DistributionGraphTranslation
 import QSym.WeightedGraph
 import QSym.GaussianGraph
 import QSym.StrideToll
+import QSym.RisingMoment
