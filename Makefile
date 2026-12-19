@@ -360,8 +360,9 @@ test-distributions: build/distribution-tests test-distribution-model-rules test-
 	cd lean && $(LAKE) env lean ../tests/DistributionBranchingKernel.lean
 	cd lean && $(LAKE) env lean ../tests/DistributionAtomicSeries.lean
 	cd lean && $(LAKE) env lean ../tests/DistributionBranch.lean
-	cd lean && $(LAKE) build QSym.Collected QSym.AxiomCheck
+	cd lean && $(LAKE) build QSym.Collected QSym.Statistics QSym.AxiomCheck
 	cd lean && $(LAKE) env lean ../tests/CollectedProducts.lean
+	cd lean && $(LAKE) env lean ../tests/Statistics.lean
 	python3 tools/check_distributions.py --lake $(LAKE)
 
 # Standalone semantic model and closed law/counterexample audits.

@@ -93,21 +93,34 @@ theorem eval_product_cons {α : Type} {n : ℕ} (a : α) (f : Fin n → α) (i :
 
 macro "qsym_stat " proof:term:arg eqn:term:arg value:ident : tactic => `(tactic| (
   have h := $proof
-  -- A shared constant can already be specialized to its closed context.
-  -- In that case use the reduction endpoint directly.
-  try rw [← $eqn] at h
-  try unfold $value at h
   first
-    | refine Eq.trans h ?_
-    | refine score_mass ?_ h ?_
-      · funext x
-        first
-        | exact congrFun nat_score _
-        | exact congrFun int_score _
-        | exact congrFun rat_score _
-        | exact congrFun bool_score _
-  qsym_collect_casts
-  qsym_collect_pairing
+  | (
+      -- A shared constant can already be specialized to its closed context.
+      -- In that case use the reduction endpoint directly.
+      try rw [← $eqn] at h
+      try unfold $value at h
+      first
+        | refine Eq.trans h ?_
+        | refine score_mass ?_ h ?_
+          · funext x
+            first
+            | exact congrFun nat_score _
+            | exact congrFun int_score _
+            | exact congrFun rat_score _
+            | exact congrFun bool_score _
+      qsym_collect_casts
+      qsym_collect_pairing
+    )
+  -- A reduction can specialize a closed scalar to a shared term before
+  -- the pretty-printer gives it an alias with a globals argument. In that
+  -- case rewriting by the alias fails. Definitional equality checks that
+  -- the endpoint really is the closed readable value before normalization.
+  | (change _ = Binding.Expr.evalDirect _ _ ($value Binding.Globals.choose) at h
+     unfold $value at h
+     refine Eq.trans h ?_
+     norm_num [Readable.natR, Readable.intR, Readable.fracR, Binding.Expr.evalDirect_eq,
+       Binding.Expr.eval, Expr.eval, Functions.castQR, Functions.castNZ, Functions.castZQ,
+       Function1.apply] <;> done)
 ))
 
 end QSym.Distribution
