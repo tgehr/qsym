@@ -136,16 +136,19 @@ macro "qsym_tree_spline " ws:term:max p:term:max q:term:max : tactic => `(tactic
   simp only [List.cons_append, List.nil_append]
 ))
 
-macro "qsym_tree_bind " xs:term:max c:term:max d:term:max : tactic => `(tactic| (
+macro "qsym_tree_bind_as " name:ident xs:term:max c:term:max d:term:max : tactic => `(tactic| (
   apply split $xs $c $d
   · rfl
   · simp only [List.length_cons, List.length_nil, List.drop_succ_cons, List.drop_zero]
     qsym_spline_ranges
   rotate_left
-  intro y
+  intro $name:ident
   simp only [List.length_cons, List.length_nil, List.drop_succ_cons, List.drop_zero]
   rotate_right
 ))
+
+macro "qsym_tree_bind " xs:term:max c:term:max d:term:max : tactic =>
+  `(tactic| qsym_tree_bind_as y $xs $c $d)
 
 macro "qsym_tree_draw " a:term:max b:term:max c:term:max d:term:max : tactic => `(tactic| (
   apply draw $a $b $c $d

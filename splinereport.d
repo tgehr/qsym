@@ -49,24 +49,117 @@ private string equalWidths(string n, string degree, string lower, string upper,
 }
 
 private string endpoints(string n, string degree, string origin, string widths, string factor,
-                         string used) {
+                         string used, Interval[] extra = null) {
     auto bit = fresh("b",used), i = fresh("i",used);
     auto sum = "(∑(" ~ i ~ ":ℕ). [" ~ i ~ "<" ~ n ~ "]·" ~ bit ~ "[" ~ i ~ "]";
     import std.string : replace;
     auto shift = origin == "0" ? "" : "-(" ~ origin ~ ")";
-    return "((∑(" ~ bit ~ ":𝔹^" ~ n ~ "). (-1)^" ~ sum ~ ")·max(@axis@" ~ shift ~ "-" ~
-        sum ~ "·" ~ widths.replace("@i@",i) ~ "),0)^" ~ degree ~ ")/(" ~ degree ~ "!·" ~ factor ~ "))";
+    auto z = "@axis@" ~ shift ~ "-" ~ sum ~ "·" ~ widths.replace("@i@",i) ~ ")";
+    auto body = differences(z,degree,extra,used ~ bit ~ i);
+    auto volume = Rational(1);
+    foreach (w; extra) volume = volume*w.width;
+    if (!volume.one) factor ~= "·" ~ volume.toString;
+    return "((∑(" ~ bit ~ ":𝔹^" ~ n ~ "). (-1)^" ~ sum ~ ")·" ~ body ~ ")/(" ~ degree ~ "!·" ~ factor ~ "))";
+}
+
+/// Merge a signed set of endpoints with a copy shifted by the next
+/// interval. A null result asks the caller to keep the differences factored.
+private Knot[] difference(Knot[] knots, Interval box) {
+    Knot[] next;
+    size_t l, r;
+    while (l < knots.length || r < knots.length) {
+        if (next.length > expandedBytes/16) return null;
+        if (r == knots.length || (l < knots.length && knots[l].x+box.lo < knots[r].x+box.hi)) {
+            next ~= Knot(knots[l].x+box.lo,knots[l].coefficient);
+            ++l;
+        } else if (l == knots.length || knots[r].x+box.hi < knots[l].x+box.lo) {
+            next ~= Knot(knots[r].x+box.hi,-knots[r].coefficient);
+            ++r;
+        } else {
+            auto c = knots[l].coefficient - knots[r].coefficient;
+            if (!c.zero) next ~= Knot(knots[l].x+box.lo,c);
+            ++l;
+            ++r;
+        }
+    }
+    return next;
+}
+
+/// Apply a finite collection of additional endpoint differences to a
+/// truncated power. Keep the inner polynomial small even when none of
+/// the shifts coincide. The lower endpoint is already in the argument.
+private string differences(string z, string degree, Interval[] extra, string used) {
+    import std.array : appender, join;
+    import std.conv : text;
+    if (!extra.length) return "max(" ~ z ~ ",0)^" ~ degree;
+    auto knots = [Knot(Rational(0),Rational(1))];
+    foreach (w; extra) {
+        knots = difference(knots,Interval(Rational(0),w.width));
+        if (!knots.length) break;
+    }
+    auto outp = appender!string();
+    foreach (k; knots) {
+        auto c = k.coefficient;
+        if (c < Rational(0)) { outp.put("-"); c = -c; }
+        else if (outp.data.length) outp.put("+");
+        if (!c.one) outp.put(c.toString ~ "·");
+        outp.put("max(" ~ z ~ displacement(k.x) ~ ",0)^" ~ degree);
+        if (outp.data.length > expandedBytes) break;
+    }
+    if (outp.data.length && outp.data.length <= expandedBytes)
+        return "(" ~ outp.data ~ ")";
+    string[] widths;
+    foreach (w; extra) widths ~= w.width.toString;
+    auto b = fresh("b",used), i = fresh("i",used);
+    auto sum = text("(∑(",i,":ℕ). [",i,"<",extra.length,"]·",b,"[",i,"]");
+    return text("(∑(",b,":𝔹^",extra.length,"). (-1)^",sum,")·max(",z,"-",sum,
+        "·[",widths.join(","),"][",i,"]),0)^",degree,")");
+}
+
+/// The repeated width contributes one binomial sum. Its last term
+/// vanishes at the upper endpoint only if no other widths remain.
+private string grouped(string n, string degree, string lo, string hi,
+                       Rational width, Interval[] extra, string used) {
+    if (!extra.length) return equalWidths(n,degree,lo,hi,width,used);
+    auto k = fresh("k",used);
+    auto shift = lo == "0" ? "" : "-(" ~ lo ~ ")";
+    auto step = width.one ? k : width.toString ~ "·" ~ k;
+    auto z = "@axis@" ~ shift ~ "-" ~ step;
+    auto body = differences(z,degree,extra,used ~ k);
+    auto volume = Rational(1);
+    foreach (w; extra) volume = volume*w.width;
+    auto factor = degree ~ "!";
+    if (!width.one) factor ~= "·(" ~ width.toString ~ ")^" ~ n;
+    if (!volume.one) factor ~= "·" ~ volume.toString;
+    if (factor != degree ~ "!") factor = "(" ~ factor ~ ")";
+    return "([" ~ lo ~ "≤@axis@∧@axis@≤" ~ hi ~ "]·(∑(" ~ k ~ ":ℕ). [" ~ k ~ "≤" ~ n ~
+        "]·(-1)^" ~ k ~ "·choose(" ~ n ~ "," ~ k ~ ")·" ~ body ~ ")/" ~ factor ~ ")";
 }
 
 private string factored(Interval[] boxes, Rational origin, string used) {
     import std.conv : text;
     import std.array : join;
+    // Select the largest equal-width family without expanding the
+    // polynomial. Identical widths can have different lower endpoints.
+    size_t[string] copies;
+    size_t best;
+    Rational common;
+    auto upper = origin;
     string[] widths;
     auto volume = Rational(1);
     foreach (box; boxes) {
         origin = origin + box.lo;
-        widths ~= box.width.toString;
+        upper = upper+box.hi;
+        auto name = box.width.toString;
+        widths ~= name;
+        auto copiesOfWidth = ++copies[name];
+        if (copiesOfWidth > best) { best = copiesOfWidth; common = box.width; }
         volume = volume * box.width;
+    }
+    if (best > 1) {
+        Interval[] extra;
+        foreach (box; boxes) if (box.width != common) extra ~= box;
+        return grouped(text(best),text(boxes.length-1),origin.toString,upper.toString,common,extra,used);
     }
     return endpoints(text(boxes.length),text(boxes.length-1),origin.toString,
                      "[" ~ widths.join(",") ~ "][@i@]",volume.toString,used);
@@ -90,10 +183,10 @@ private string density(Interval[] boxes, Rational origin, string used) {
         if (equal) return equalWidths(text(count),text(count-1),lower.toString,upper.toString,width,used);
         return factored(boxes,origin,used);
     }
+    if (count > expandedBytes/count) return compact();
     auto denominator = Rational(1);
     Knot[] knots;
     if (equal) {
-        if (count > expandedBytes/16) return compact();
         auto c = Rational(1), knot = lower;
         foreach (i; 0..count) {
             knots ~= Knot(knot,c);
@@ -107,24 +200,8 @@ private string density(Interval[] boxes, Rational origin, string used) {
         foreach (i, box; boxes) {
             denominator = denominator * box.width;
             if (i) denominator = denominator * Rational(cast(long)i);
-            Knot[] next;
-            size_t l, r;
-            while (l < knots.length || r < knots.length) {
-                if (next.length > expandedBytes/16) return compact();
-                if (r == knots.length || (l < knots.length && knots[l].x+box.lo < knots[r].x+box.hi)) {
-                    next ~= Knot(knots[l].x+box.lo,knots[l].coefficient);
-                    ++l;
-                } else if (l == knots.length || knots[r].x+box.hi < knots[l].x+box.lo) {
-                    next ~= Knot(knots[r].x+box.hi,-knots[r].coefficient);
-                    ++r;
-                } else {
-                    auto c = knots[l].coefficient - knots[r].coefficient;
-                    if (!c.zero) next ~= Knot(knots[l].x+box.lo,c);
-                    ++l;
-                    ++r;
-                }
-            }
-            knots = next;
+            knots = difference(knots,box);
+            if (!knots.length) return compact();
         }
         knots.length--;
     }
@@ -142,12 +219,105 @@ private string density(Interval[] boxes, Rational origin, string used) {
     return "(" ~ outp.data ~ ")";
 }
 
+/// A real computation with an affine location and independent uniform
+/// increments. Read the location backwards through bind, substituting each
+/// source exactly once, then propagate the final coefficients forwards.
+/// The optional last coordinate is the state at the stopping rank.
+private struct UniformTree {
+    Interval[] boxes;
+    string[] args;
+    string proof;
+    Rational coefficient, offset;
+
+    bool read(Arena a, FunctionResult result, uint root, bool state) {
+        import std.algorithm : min, max;
+        import std.array : join;
+        import std.conv : text;
+        import qsym.orbit : Reader;
+        import qsym.randomwalkchecked : Walk;
+        auto b = result.bindings;
+        auto reader = Reader(a,b);
+        auto w = Walk(a,b);
+        alias Form = Reader.AffineForm!0;
+        struct Row {
+            Form location;
+            Interval draw;
+            size_t source = size_t.max, body;
+        }
+        Row[] rows;
+        bool visit(uint id, uint depth, out size_t index) {
+            Row r;
+            auto n = reader.node(id);
+            if (n.op == BoundOp.distributionDirac) {
+                if (b.typePool.view(b.type(b.at(n.a))).kind != TypeKind.real_) return false;
+                uint slot(uint i) {
+                    if (state && w.parameter(i,depth)) return depth;
+                    auto t = reader.node(i);
+                    return t.op == BoundOp.variable && t.data < depth ? t.data : uint.max;
+                }
+                if (!reader.affine(n.a,depth+state,r.location,false,&slot)) return false;
+            } else if (n.op == BoundOp.distributionBind) {
+                auto k = reader.node(n.b);
+                if (k.op != BoundOp.lambda || !visit(k.a,depth+1,r.body)) return false;
+                auto inner = rows[r.body].location;
+                auto c = inner.slope[0];
+                if (c.zero || !visit(n.a,depth,r.source)) return false;
+                auto outer = rows[r.source].location;
+                r.location.offset = inner.offset + c*outer.offset;
+                r.location.slope = new Rational[depth+state];
+                foreach (i,ref v; r.location.slope) v = inner.slope[i+1]+c*outer.slope[i];
+            } else {
+                if (!interval(a,b,id,r.draw)) return false;
+                r.location.slope = new Rational[depth+state];
+            }
+            index = rows.length;
+            rows ~= r;
+            return true;
+        }
+        size_t rootRow;
+        if (!visit(root,0,rootRow)) return false;
+        auto location = rows[rootRow].location;
+        if (state) coefficient = location.slope[0];
+        offset = location.offset;
+        void emit(size_t index, Rational scale, Rational carry, out string steps) {
+            auto r = rows[index];
+            if (r.source != size_t.max) {
+                auto c = scale * rows[r.body].location.slope[0];
+                auto s = rows[r.source].location;
+                // Center the source in the continuation's coordinates.
+                // Its dependence on earlier values stays in the location.
+                auto bias = (carry-c*s.offset).toString;
+                foreach (i,q; s.slope)
+                    if (!q.zero) bias ~= text("+(",(-c*q).toString,")*u",s.slope.length-i-1);
+                string left, right;
+                auto start = args.length;
+                emit(r.source,c,carry,left);
+                auto xs = args[start..$].join(",");
+                emit(r.body,scale,Rational(0),right);
+                steps = text("\n  qsym_tree_bind_as u",s.slope.length," [",xs,"] (",c.toString,") (",bias,")",left,right);
+            } else if (r.draw.lo < r.draw.hi) {
+                auto u = scale*r.draw.lo+carry, v = scale*r.draw.hi+carry;
+                auto box = Interval(min(u,v),max(u,v));
+                boxes ~= box;
+                args ~= "(" ~ box.lo.toString ~ "," ~ box.hi.toString ~ ")";
+                steps = index == rootRow ? "\n  qsym_tree_uniform" ~ r.draw.arguments :
+                    "\n  qsym_tree_draw" ~ r.draw.arguments ~ text(" (",scale.toString,") (",carry.toString,")");
+            } else steps = "\n  qsym_tree_point";
+        }
+        string steps;
+        emit(rootRow,Rational(1),state ? Rational(0) : offset,steps);
+        proof = steps;
+        return true;
+    }
+}
+
 /// An iteration of x ↦ m·x+c·U+d. The image of U must have positive
 /// width. The stopping test, recursive argument and returned register
 /// are checked separately from the arithmetic in the update.
 private struct UniformWalk {
     import qsym.ir : Term;
     Term count;
+    UniformTree terminal;
     bool upward;
     Interval source;
     Rational seed, scale, slope = Rational(1), offset;
@@ -184,8 +354,9 @@ private struct UniformWalk {
                 !w.variable(w.inside(w.node(castId).a,BoundOp.first),0)) return false;
             count = a.at(w.node(start).data);
         }
-        if (!w.parameter(w.inside(upward ? branch.c : branch.b,BoundOp.distributionDirac),0))
-            return false;
+        auto stop = upward ? branch.c : branch.b;
+        if (!w.parameter(w.inside(stop,BoundOp.distributionDirac),0) &&
+            !terminal.read(a,result,stop,true)) return false;
         auto step = w.node(upward ? branch.b : branch.c);
         auto call = w.node(w.inside(step.b,BoundOp.lambda));
         uint next, arg;
@@ -237,7 +408,13 @@ private string walkDensity(UniformWalk walk, Interval box, Rational count, strin
     auto mag = m < Rational(0) ? -m : m;
     auto center = (box.lo+box.hi)/Rational(2);
     if (symbolic && (n.indexOf('+') >= 0 || n.indexOf('·') >= 0 || n.indexOf('^') >= 0)) n = "(" ~ n ~ ")";
-    auto degree = symbolic ? "(" ~ n ~ "-1)" : (count-Rational(1)).toString;
+    string length(long extra) {
+        if (!symbolic) return (count+Rational(extra)).toString;
+        if (!extra) return n;
+        return text("(",n,extra > 0 ? "+" : "",extra,")");
+    }
+    auto rest = walk.terminal.boxes;
+    auto degree = length(cast(long)rest.length-1);
     auto d = box.width;
     // Even the powers and their coefficients can be larger than the
     // requested presentation. Leave them factored when necessary.
@@ -266,7 +443,9 @@ private string walkDensity(UniformWalk walk, Interval box, Rational count, strin
             }
         }
         if (small) {
-            auto origin = step*walk.seed;
+            auto origin = step*walk.seed + walk.terminal.offset;
+            foreach (w; walk.terminal.boxes) average = average+(w.lo+w.hi)/Rational(2);
+            boxes ~= walk.terminal.boxes;
             mean = (average+origin).toString;
             return density(boxes,origin,used);
         }
@@ -281,12 +460,26 @@ private string walkDensity(UniformWalk walk, Interval box, Rational count, strin
         auto sign = negative ? "-" : term == "0" ? "" : "+";
         return (term == "0" ? "" : term) ~ sign ~ multiple(negative ? -c : c,x);
     }
+    auto left = walk.terminal.offset, right = left;
+    foreach (w; rest) {
+        left = left+w.lo;
+        right = right+w.hi;
+    }
+    auto shift = (left+right)/Rational(2);
+    // Equal widths, including reflected increments, share a binomial
+    // coefficient. Only the other widths act on the truncated power.
+    string binomial(string lo,string hi) {
+        Interval[] extra;
+        foreach (w; rest) if (w.width != d) extra ~= w;
+        return grouped(length(cast(long)(rest.length-extra.length)),degree,lo,hi,d,extra,used);
+    }
     if (m.one) {
-        string translate(Rational v) {
-            return symbolic ? plus(walk.seed.toString,v,n) : (walk.seed+count*v).toString;
+        string translate(Rational v, Rational bias) {
+            auto start = walk.seed+bias;
+            return symbolic ? plus(start.toString,v,n) : (start+count*v).toString;
         }
-        mean = translate(center);
-        return equalWidths(n,degree,translate(box.lo),translate(box.hi),d,used);
+        mean = translate(center,shift);
+        return binomial(translate(box.lo,left),translate(box.hi,right));
     }
 
     // A scalar affine iteration at a constant input v has fixed point
@@ -314,35 +507,35 @@ private string walkDensity(UniformWalk walk, Interval box, Rational count, strin
         }
     }
     Rational fixed(Rational v) { return v/(Rational(1)-m); }
-    string orbit(Rational v) {
+    string orbit(Rational v, Rational bias) {
         auto f = fixed(v);
-        return numeric ? (f+(walk.seed-f)*power).toString : plus(f.toString,walk.seed-f,p);
+        return numeric ? (f+bias+(walk.seed-f)*power).toString : plus((f+bias).toString,walk.seed-f,p);
     }
-    mean = orbit(center);
+    mean = orbit(center,shift);
     auto halfWidth = d/Rational(2);
     if (mag.one) {
-        string endpoint(Rational sign) {
-            if (symbolic) return plus(mean,sign*halfWidth,n);
+        string endpoint(Rational sign, Rational bias) {
+            if (symbolic) return plus(orbit(center,bias),sign*halfWidth,n);
             auto f = fixed(center);
-            return (f+(walk.seed-f)*power+sign*count*halfWidth).toString;
+            return (f+bias+(walk.seed-f)*power+sign*count*halfWidth).toString;
         }
-        return equalWidths(n,degree,endpoint(Rational(-1)),endpoint(Rational(1)),d,used);
+        return binomial(endpoint(Rational(-1),left),endpoint(Rational(1),right));
     }
     auto r = base(mag);
     string lower;
-    if (m > Rational(0)) lower = orbit(box.lo);
+    if (m > Rational(0)) lower = orbit(box.lo,left);
     else {
         auto f = fixed(center), radius = halfWidth/(mag-Rational(1));
         if (numeric) {
             auto absPower = power < Rational(0) ? -power : power;
-            lower = (f+(walk.seed-f)*power-radius*(absPower-Rational(1))).toString;
+            lower = (f+left+(walk.seed-f)*power-radius*(absPower-Rational(1))).toString;
         } else {
-            auto start = plus((f+radius).toString,walk.seed-f,p);
+            auto start = plus((f+left+radius).toString,walk.seed-f,p);
             lower = plus(start,-radius,r ~ "^" ~ n);
         }
     }
-    auto scale = (d.one ? "" : base(d) ~ "^" ~ n ~ "·") ~ r ~ "^(" ~ n ~ "·" ~ degree ~ "/2)";
-    return endpoints(n,degree,lower,multiple(d,r ~ "^@i@"),scale,used);
+    auto scale = (d.one ? "" : base(d) ~ "^" ~ n ~ "·") ~ r ~ "^(" ~ n ~ "·" ~ length(-1) ~ "/2)";
+    return endpoints(n,degree,lower,multiple(d,r ~ "^@i@"),scale,used,rest);
 }
 
 package auto countedSpline(Arena a, FunctionResult result, string axis,
@@ -370,6 +563,65 @@ package auto countedSpline(Arena a, FunctionResult result, string axis,
     auto tactic = (walk.upward ? "qsym_range_spline (" ~ N ~ " : ℤ)" : "qsym_counted_spline") ~ args ~
         walk.source.arguments ~ text(" (",walk.slope.toString,") (",walk.offset.toString,")") ~ box.arguments;
     import qsym.uniformreport : uniformLaw;
+    auto tail = walk.terminal;
+    if (tail.proof.length) {
+        import std.array : join;
+        import std.algorithm : min, max;
+        auto c = tail.coefficient, shift = tail.offset;
+        auto suffix = text(" (",c.toString,") (",shift.toString,") [",tail.args.join(","),"]");
+        auto method = walk.upward ? "qsym_terminal_range (" ~ N ~ " : ℤ)" : "qsym_terminal_spline";
+        auto steps = method ~ args ~ walk.source.arguments ~
+            text(" (",walk.slope.toString,") (",walk.offset.toString,")") ~ box.arguments ~
+            suffix ~ "\n  intro u0\n  qsym_terminal_stop" ~ tail.proof;
+        auto value = "Distribution.Uniform.Spline.terminalLaw" ~ args ~ bounds ~ suffix;
+        string pdf, mean, display;
+        // Apply the final linear map to the initial state and the
+        // innovations. Its translation only occurs once, after iteration.
+        walk.seed = walk.seed*c;
+        auto u = c*box.lo, v = c*box.hi;
+        auto scaled = Interval(min(u,v),max(u,v));
+        // Empty products and resets can leave no continuous component.
+        string atRank(bool positive, out string average, out string densityText) {
+            auto x = (positive ? walk.scale*walk.seed : walk.seed)+shift;
+            auto xs = tail.boxes;
+            if (positive && !c.zero) xs = [scaled] ~ xs;
+            auto mu = x;
+            foreach (w; xs) mu = mu+(w.lo+w.hi)/Rational(2);
+            average = mu.toString;
+            if (!xs.length) return "δ(" ~ x.toString ~ ")[@axis@]";
+            if (xs.length == 1)
+                densityText = uniformLaw(Interval(x+xs[0].lo,x+xs[0].hi)).density;
+            else densityText = density(xs,x,axis ~ n);
+            return densityText ~ "·λ[@axis@]";
+        }
+        if (walk.scale.zero || c.zero) {
+            display = atRank(true,mean,pdf);
+            if (symbolic && !c.zero) {
+                string first, unused;
+                auto zero = atRank(false,first,unused);
+                display = text("if ",n,"=0 then ",zero," else ",display);
+                if (mean != first) mean = text("if ",n,"=0 then ",first," else ",mean);
+            }
+        } else {
+            pdf = walkDensity(walk,scaled,count,n,symbolic,axis ~ n,mean);
+            display = pdf ~ "·λ[@axis@]";
+            if (symbolic && tail.boxes.length < 2) {
+                string ignored, unused;
+                if (!tail.boxes.length)
+                    display = text("if ",n,"=1 then ",atRank(true,ignored,unused)," else ",display);
+                display = text("if ",n,"=0 then ",atRank(false,ignored,unused)," else ",display);
+            }
+        }
+        auto law = Collected(display,"ℝ",value,"1","fun x => (x : ℝ)",mean,"0","1");
+        if (!symbolic) law.density = pdf;
+        auto report = Report(law,"BoundedEq",steps,steps,true,"qsym_terminal_mass");
+        report.symbolicLaw = symbolic;
+        report.lengths = lengths;
+        import std.string : indexOf;
+        if (symbolic || mean.indexOf("^") >= 0 || count > Rational(expandedBytes/16))
+            report.leanMean = "Distribution.Uniform.Spline.terminalMean" ~ args ~ bounds ~ suffix;
+        return report;
+    }
     if (walk.scale.zero) {
         // A reset forgets all previous values, but only after the
         // first draw. In particular the zero-step law is still atomic.
@@ -420,54 +672,12 @@ package auto countedSpline(Arena a, FunctionResult result, string axis,
 /// This does not use bind associativity: the observation theorem
 /// proves that averaging the remaining draws preserves the score class.
 private SplineReport treeSpline(Arena a, FunctionResult result, string axis) {
-    import std.array : join;
-    import std.algorithm : min, max;
-    import qsym.orbit : Reader;
-    auto b = result.bindings;
-    auto reader = Reader(a,b);
-    Interval[] boxes;
-    string[] args;
-    Rational mean;
-
-    bool visit(uint id, Rational scale, Rational offset, out string proof) {
-        Interval x;
-        if (interval(a,b,id,x)) {
-            auto u = scale*x.lo+offset, v = scale*x.hi+offset;
-            auto box = Interval(min(u,v),max(u,v));
-            boxes ~= box;
-            args ~= "(" ~ box.lo.toString ~ "," ~ box.hi.toString ~ ")";
-            mean = mean + (u+v)/Rational(2);
-            proof = "\n  qsym_tree_draw" ~ x.arguments ~ " (" ~ scale.toString ~ ") (" ~ offset.toString ~ ")";
-            return true;
-        }
-        uint[] sources;
-        auto n = reader.node(id);
-        while (n.op == BoundOp.distributionBind) {
-            auto k = reader.node(n.b);
-            if (k.op != BoundOp.lambda) return false;
-            sources ~= n.a;
-            n = reader.node(k.a);
-        }
-        Reader.AffineForm!0 map;
-        if (!sources.length || n.op != BoundOp.distributionDirac ||
-            !reader.affine(n.a,cast(uint)sources.length,map)) return false;
-        // No occurrence of an outer sample is allowed in this row.
-        // Every local occurrence contributes to the same slope.
-        foreach (i, source; sources) {
-            auto c = scale*map.slope[sources.length-i-1];
-            auto d = i ? Rational(0) : offset + scale*map.offset;
-            auto start = args.length;
-            string sub;
-            if (c.zero || !visit(source,c,d,sub)) return false;
-            proof ~= "\n  qsym_tree_bind [" ~ args[start..$].join(",") ~ "] (" ~ c.toString ~ ") (" ~ d.toString ~ ")" ~ sub;
-        }
-        proof ~= "\n  qsym_tree_point";
-        return true;
-    }
-    string steps;
-    if (!visit(result.reduction.output.id,Rational(1),Rational(0),steps) || boxes.length < 2)
+    UniformTree tree;
+    if (!tree.read(a,result,result.reduction.output.id,false) || tree.boxes.length < 2)
         return SplineReport.init;
-    return finishSpline(boxes,axis,mean,args,"qsym_tree_spline",steps);
+    Rational mean;
+    foreach (box; tree.boxes) mean = mean + (box.lo+box.hi)/Rational(2);
+    return finishSpline(tree.boxes,axis,mean,tree.args,"qsym_tree_spline",tree.proof);
 }
 
 private SplineReport finishSpline(Interval[] boxes, string axis, Rational mean,
@@ -693,6 +903,10 @@ unittest {
         box = i%2 ? Interval(Rational(-1),Rational(0)) : Interval(Rational(1),Rational(2));
     auto pdf = density(boxes,Rational(0),"k");
     assert(pdf.indexOf("choose(500,k')") >= 0 && pdf.indexOf("0≤@axis@∧@axis@≤500") >= 0);
+    auto half = Interval(Rational(0),Rational(1)/Rational(2));
+    auto tail = density(boxes ~ half,Rational(0),"k");
+    assert(tail.indexOf("[k'≤500]") >= 0 && tail.indexOf("choose(500,k')") >= 0);
+    assert(tail.indexOf("max(@axis@-k'-1/2,0)^500") >= 0);
     // Different widths need not have coincident subset sums.
     auto w = Rational(1);
     foreach (ref box; boxes[0..14]) {

@@ -75,17 +75,22 @@ abbrev Walk (ι : Type) := (ι → Option (D ℝ)) → Option (ι → Option (D 
 
 /-- Only the continuation at the preceding rank matters, and the update
 agrees with the affine kernel on every total test of the terminal value. -/
-structure Walks (n : ℕ) (m : ℝ) (w : Box) (F : Walk ι) (σ : ℕ → ℝ → ι) : Prop where
-  stop : ∀ g x, (F g).bind (· (σ 0 x)) = some (.dirac x)
+structure Evolution (n : ℕ) (m : ℝ) (w : Box) (F : Walk ι) (σ : ℕ → ℝ → ι)
+    (terminal : ℝ → Option (D ℝ)) : Prop where
+  stop : ∀ g x, (F g).bind (· (σ 0 x)) = terminal x
   reads : ∀ i, i < n → ∀ x g h, (∀ y, g (σ i y) = h (σ i y)) →
     (F g).bind (· (σ (i+1) x)) = (F h).bind (· (σ (i+1) x))
   row : ∀ i, i < n → ∀ x g, TotalEq ((F g).bind (· (σ (i+1) x)))
     (GraphFibre.realBindValue (Convolution.law (Uniform.pdf w.1 w.2))
       (some fun y => g (σ i (m*x + y))))
 
+abbrev Walks (n : ℕ) (m : ℝ) (w : Box) (F : Walk ι) (σ : ℕ → ℝ → ι) :=
+  Evolution n m w F σ (fun x => some (.dirac x))
+
+variable {terminal : ℝ → Option (D ℝ)}
 variable {n : ℕ} {m : ℝ} {w : Box} {F : Walk ι} {σ : ℕ → ℝ → ι}
 
-theorem Walks.stable (h : Walks n m w F σ) (i : ℕ) (hi : i ≤ n) (x : ℝ)
+theorem Evolution.stable (h : Evolution n m w F σ terminal) (i : ℕ) (hi : i ≤ n) (x : ℝ)
     (j : ℕ) (hj : i < j) :
     Recursion.iterate F j (σ i x) = Recursion.iterate F (i+1) (σ i x) := by
   induction i generalizing j x with
@@ -175,17 +180,17 @@ def lower : List Box → ℝ
   | [] => 0
   | w::ws => w.1 + lower ws
 
-/-- Regardless of where the intervals start, applying n endpoint
-differences of width d only needs n+1 binomial coefficients. -/
-theorem differences_equal_width (ws : List Box) (d : ℝ)
+/-- Group the intervals sharing a width into a binomial sum. Any
+remaining widths still act on the same truncated power. -/
+theorem differences_group (ws rest : List Box) (d : ℝ)
     (hw : ∀ w ∈ ws, w.2-w.1 = d) (degree : ℕ) (z : ℝ) :
-    differences ws degree z =
-      alternating ws.length (fun k => power degree (z-lower ws-d*k)) / d^ws.length := by
+    differences (ws ++ rest) degree z =
+      alternating ws.length (fun k => differences rest degree (z-lower ws-d*k)) / d^ws.length := by
   induction ws generalizing z with
-  | nil => simp [differences, lower, alternating]
+  | nil => simp [lower, alternating]
   | cons w ws ih =>
     obtain ⟨hw, hs⟩ := List.forall_mem_cons.mp hw
-    change diff w (differences ws degree) z = _
+    change diff w (differences (ws ++ rest) degree) z = _
     rw [diff, ih hs, ih hs, List.length_cons, alternating_succ, lower, hw, pow_succ]
     have h1 : z-w.1-lower ws = z-(w.1+lower ws) := by ring
     have h2 (k : ℕ) : z-w.2-lower ws-d*k = z-(w.1+lower ws)-d*(↑(k+1:ℕ)) := by
@@ -194,6 +199,12 @@ theorem differences_equal_width (ws : List Box) (d : ℝ)
       ring
     simp_rw [h1,h2]
     ring
+
+theorem differences_equal_width (ws : List Box) (d : ℝ)
+    (hw : ∀ w ∈ ws, w.2-w.1 = d) (degree : ℕ) (z : ℝ) :
+    differences ws degree z =
+      alternating ws.length (fun k => power degree (z-lower ws-d*k)) / d^ws.length := by
+  simpa only [List.append_nil] using differences_group ws [] d hw degree z
 
 /-- Compact clipped density. At the upper endpoint the omitted term
 (k=n) vanishes since the degree is positive. -/
@@ -283,20 +294,25 @@ theorem inspect (hm : m ≠ 0) (hw : w.1 < w.2) (n : ℕ) (s : ℝ) :
     exact translated (Uniform.pdf w.1 w.2) (m*s) f
   | k+2 => exact observe_walk hm hw (by omega) _
 
-theorem Walks.value (h : Walks n m w F σ) (s : ℝ) {d : Option (D ℝ)}
-    (unroll : TotalEq (Recursion.iterate F (n+1) (σ n s)) d) (hd : massValue d = some 1) :
-    TotalEq ((Atomic.functionValue (some F)).bind (fun f => (some (σ n s)).bind f)) d := by
-  have mass := unroll.mass.trans hd
+theorem Evolution.value (h : Evolution n m w F σ terminal) (s : ℝ)
+    (mass : massValue (Recursion.iterate F (n+1) (σ n s)) = some 1) :
+    ((Atomic.functionValue (some F)).bind (fun f => (some (σ n s)).bind f)) =
+      Recursion.iterate F (n+1) (σ n s) := by
   cases e : Recursion.iterate F (n+1) (σ n s) with
   | none => rw [e] at mass; contradiction
   | some d =>
     have stable : ∀ j, n+1 ≤ j → Recursion.iterate F j (σ n s) = some d :=
       fun j hj => (h.stable n le_rfl s j hj).trans e
-    change TotalEq ((Recursion.settle (fun j => Recursion.iterate F j (σ n s))).orElse
-      (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ n s))) _
+    change (Recursion.settle (fun j => Recursion.iterate F j (σ n s))).orElse
+      (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ n s)) = some d
     rw [Recursion.settle_eq_some (n+1) stable]
-    rw [e] at unroll
-    exact unroll
+    rfl
+
+theorem Walks.value (h : Walks n m w F σ) (s : ℝ) {d : Option (D ℝ)}
+    (unroll : TotalEq (Recursion.iterate F (n+1) (σ n s)) d) (hd : massValue d = some 1) :
+    TotalEq ((Atomic.functionValue (some F)).bind (fun f => (some (σ n s)).bind f)) d := by
+  rw [Evolution.value h s (unroll.mass.trans hd)]
+  exact unroll
 
 theorem Walks.solve (h : Walks n m w F σ) (hm : m ≠ 0) (hw : w.1 < w.2)
     (s : ℝ) :
@@ -309,7 +325,7 @@ unit mass and integrates out even if a later score is undefined. -/
 def resetLaw (n : ℕ) (s : ℝ) (w : Box) : Option (D ℝ) :=
   if n = 0 then some (.dirac s) else Convolution.law (Uniform.pdf w.1 w.2)
 
-private theorem integrate_constant (hw : w.1 < w.2) (r : Option ℝ) :
+theorem integrate_constant (hw : w.1 < w.2) (r : Option ℝ) :
     partialIntegral volume (fun z => Value.mul (some (Uniform.pdf w.1 w.2 z)) r) = r := by
   cases r with
   | none => simp [partialIntegral, Value.mul, Value.Defined]
@@ -492,9 +508,7 @@ macro "qsym_counted_simpa" : tactic => `(tactic| (
     Tensor.pairValue, Tensor.consValue, Tensor.nilValue, ← sub_sub]
 ))
 
-macro "qsym_counted_rows " a:term:max b:term:max c:term:max d:term:max u:term:max v:term:max : tactic => `(tactic| (
-  · intro g x
-    qsym_counted_simpa
+macro "qsym_counted_steps " a:term:max b:term:max c:term:max d:term:max u:term:max v:term:max : tactic => `(tactic| (
   · intro i hi x g h he
     qsym_counted_simpa
     apply congrArg (GraphFibre.realBindValue _)
@@ -514,6 +528,12 @@ macro "qsym_counted_rows " a:term:max b:term:max c:term:max d:term:max u:term:ma
     intro z
     norm_num [GraphFibre.pointOf, Functions.castQR, Functions.castZQ, Functions.castNZ,
       Function1.apply] <;> ring_nf <;> rfl
+))
+
+macro "qsym_counted_rows " a:term:max b:term:max c:term:max d:term:max u:term:max v:term:max : tactic => `(tactic| (
+  · intro g x
+    qsym_counted_simpa
+  qsym_counted_steps $a $b $c $d $u $v
 ))
 
 macro "qsym_counted_spline " n:term:max s:term:max m:term:max
