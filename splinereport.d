@@ -53,7 +53,8 @@ private string endpoints(string n, string degree, string origin, string widths, 
     auto bit = fresh("b",used), i = fresh("i",used);
     auto sum = "(∑(" ~ i ~ ":ℕ). [" ~ i ~ "<" ~ n ~ "]·" ~ bit ~ "[" ~ i ~ "]";
     import std.string : replace;
-    return "((∑(" ~ bit ~ ":𝔹^" ~ n ~ "). (-1)^" ~ sum ~ ")·max(@axis@-(" ~ origin ~ ")-" ~
+    auto shift = origin == "0" ? "" : "-(" ~ origin ~ ")";
+    return "((∑(" ~ bit ~ ":𝔹^" ~ n ~ "). (-1)^" ~ sum ~ ")·max(@axis@" ~ shift ~ "-" ~
         sum ~ "·" ~ widths.replace("@i@",i) ~ "),0)^" ~ degree ~ ")/(" ~ degree ~ "!·" ~ factor ~ "))";
 }
 
@@ -274,35 +275,74 @@ private string walkDensity(UniformWalk walk, Interval box, Rational count, strin
         if (c.zero) return "0";
         return c.one ? x : c.toString ~ "·" ~ x;
     }
-    string affine(Rational base, Rational c) {
-        if (c.zero) return base.toString;
-        if (base.zero) return multiple(c,n);
-        return base.toString ~ (c < Rational(0) ? "" : "+") ~ multiple(c,n);
+    string plus(string term, Rational c, string x) {
+        if (c.zero) return term;
+        bool negative = c < Rational(0);
+        auto sign = negative ? "-" : term == "0" ? "" : "+";
+        return (term == "0" ? "" : term) ~ sign ~ multiple(negative ? -c : c,x);
     }
-    auto p = "(" ~ m.toString ~ ")^" ~ n;
-    auto factor = m.one ? n : "(" ~ p ~ "-1)/(" ~ (m-Rational(1)).toString ~ ")";
     if (m.one) {
-        if (!symbolic) mean = (walk.seed+count*center).toString;
-        else mean = affine(walk.seed,center);
-    } else {
-        auto first = multiple(walk.seed,p);
-        mean = walk.seed.zero ? multiple(center,factor) : center.zero ? first :
-            first ~ (center < Rational(0) ? "" : "+") ~ multiple(center,factor);
-    }
-    if (mag.one) {
-        string endpoint(Rational bound) {
-            if (!symbolic && m.one) return (walk.seed+count*bound).toString;
-            if (m.one) return affine(walk.seed,bound);
-            return mean ~ (bound < center ? "-" : "+") ~ multiple(d/Rational(2),n);
+        string translate(Rational v) {
+            return symbolic ? plus(walk.seed.toString,v,n) : (walk.seed+count*v).toString;
         }
-        return equalWidths(n,degree,endpoint(box.lo),endpoint(box.hi),d,used);
+        mean = translate(center);
+        return equalWidths(n,degree,translate(box.lo),translate(box.hi),d,used);
     }
-    auto r = mag.integral ? mag.toString : "(" ~ mag.toString ~ ")";
-    auto radius = d/(Rational(2)*(mag-Rational(1)));
-    auto lo = mean ~ (radius < Rational(0) ? "+" : "-") ~
-        multiple(radius < Rational(0) ? -radius : radius,"(" ~ r ~ "^" ~ n ~ "-1)");
-    return endpoints(n,degree,lo,multiple(d,r ~ "^@i@"),
-        "(" ~ d.toString ~ ")^" ~ n ~ "·" ~ r ~ "^(" ~ n ~ "·" ~ degree ~ "/2)",used);
+
+    // A scalar affine iteration at a constant input v has fixed point
+    // v/(1-m). Evaluate the displacement from it once. For m>0 this
+    // also gives each endpoint directly, even when it stays fixed.
+    string base(Rational v) {
+        return v.integral && v > Rational(0) ? v.toString : "(" ~ v.toString ~ ")";
+    }
+    auto p = base(m) ~ "^" ~ n;
+    bool numeric = !symbolic && (mag.one || (count.small && count <= Rational(expandedBytes/16)));
+    auto power = Rational(1);
+    if (numeric) {
+        if (mag.one) {
+            if (count.numerator%2 != 0) power = m;
+        } else {
+            auto t = m;
+            for (auto k = count.integer; k > 0; k >>= 1) {
+                if (k&1) power = power*t;
+                if (power.words > expandedBytes/16 || t.words > expandedBytes/16) {
+                    numeric = false;
+                    break;
+                }
+                if (k > 1) t = t*t;
+            }
+        }
+    }
+    Rational fixed(Rational v) { return v/(Rational(1)-m); }
+    string orbit(Rational v) {
+        auto f = fixed(v);
+        return numeric ? (f+(walk.seed-f)*power).toString : plus(f.toString,walk.seed-f,p);
+    }
+    mean = orbit(center);
+    auto halfWidth = d/Rational(2);
+    if (mag.one) {
+        string endpoint(Rational sign) {
+            if (symbolic) return plus(mean,sign*halfWidth,n);
+            auto f = fixed(center);
+            return (f+(walk.seed-f)*power+sign*count*halfWidth).toString;
+        }
+        return equalWidths(n,degree,endpoint(Rational(-1)),endpoint(Rational(1)),d,used);
+    }
+    auto r = base(mag);
+    string lower;
+    if (m > Rational(0)) lower = orbit(box.lo);
+    else {
+        auto f = fixed(center), radius = halfWidth/(mag-Rational(1));
+        if (numeric) {
+            auto absPower = power < Rational(0) ? -power : power;
+            lower = (f+(walk.seed-f)*power-radius*(absPower-Rational(1))).toString;
+        } else {
+            auto start = plus((f+radius).toString,walk.seed-f,p);
+            lower = plus(start,-radius,r ~ "^" ~ n);
+        }
+    }
+    auto scale = (d.one ? "" : base(d) ~ "^" ~ n ~ "·") ~ r ~ "^(" ~ n ~ "·" ~ degree ~ "/2)";
+    return endpoints(n,degree,lower,multiple(d,r ~ "^@i@"),scale,used);
 }
 
 package auto countedSpline(Arena a, FunctionResult result, string axis,
@@ -368,7 +408,8 @@ package auto countedSpline(Arena a, FunctionResult result, string axis,
     auto report = Report(law,"BoundedEq",tactic,tactic,true,"qsym_counted_mass");
     report.symbolicLaw = symbolic;
     report.lengths = lengths;
-    if (symbolic || mean.indexOf("^") >= 0 || count > Rational(expandedBytes/16))
+    if (symbolic || mean.indexOf("^") >= 0 || count > Rational(expandedBytes/16) ||
+        (!walk.scale.one && pdf.indexOf("∑") >= 0))
         report.leanMean = text(m,"^(",N,")*",s," + Distribution.Uniform.Spline.drift (",N,") ",m,
             " * ((",box.lo.toString," + (",box.hi.toString,"))/2)");
     return report;
