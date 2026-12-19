@@ -1439,7 +1439,10 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.graphreport : graphReport;
     auto graph = graphReport(a,result,axis);
     if (graph.available) return graph;
-    auto spline = splineReport(a,result);
+    import qsym.splinereport : countedSpline;
+    auto iteration = countedSpline(a,result,axis,syntax);
+    if (iteration.available) return iteration;
+    auto spline = splineReport(a,result,false,axis);
     if (spline.tactic.length)
         return Report(spline.law,"BoundedEq",spline.tactic,spline.tactic,true,"qsym_spline_mass");
     import qsym.mixedreport : mixedReport;
@@ -1772,7 +1775,10 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto graph = graphReport(a,result,axis,false);
             if (graph.available) return graph;
             import qsym.splinereport : splineReport;
-            auto spline = splineReport(a,result);
+            import qsym.splinereport : countedSpline;
+            auto iteration = countedSpline(a,result,axis,syntax);
+            if (iteration.available) return iteration;
+            auto spline = splineReport(a,result,false,axis);
             if (spline.tactic.length)
                 return Report(spline.law,"BoundedEq",spline.tactic,null,true,"qsym_spline_mass");
             auto smooth = smoothLaw(a, result);

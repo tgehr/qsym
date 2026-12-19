@@ -323,3 +323,5 @@ import QSym.WeightedGraph
 import QSym.GaussianGraph
 import QSym.StrideToll
 import QSym.RisingMoment
+import QSym.CountedSpline
+import QSym.SplineTree

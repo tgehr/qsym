@@ -151,39 +151,43 @@ private bool draw(Arena a, Bindings b, ref uint id, out Gaussian g) {
 /// A sum can be reassociated or reordered, but every draw must occur exactly
 /// once. A strictness guard may only test the definedness of sampled values.
 package bool returnsSum(Arena a, Bindings b, uint id, uint count = 2, bool checked = false) {
-    if (count < 2 || count > 32) return false;
+    if (count < 2) return false;
     BoundNode node(uint i) { return b.node(b.at(i)); }
-    uint fuel = 256;
-    bool guard(uint i) {
-        if (!fuel) return false;
-        --fuel;
-        auto t = node(i);
-        if (t.op == BoundOp.defined)
-            return node(t.a).op == BoundOp.variable && node(t.a).data < count;
-        return t.op == BoundOp.primitive && a.view(a.at(t.data)).op == Op.and_ &&
-               guard(t.a) && guard(t.b);
-    }
-    uint seen;
-    bool sum(uint i) {
-        if (!fuel) return false;
-        --fuel;
-        auto t = node(i);
-        if (t.op == BoundOp.variable && t.data < count) {
-            auto bit = 1u << t.data;
-            if (seen & bit) return false;
-            seen |= bit;
-            return true;
-        }
-        return t.op == BoundOp.primitive && a.view(a.at(t.data)).op == Op.add &&
-               sum(t.a) && sum(t.b);
-    }
     auto n = node(id);
     if (n.op == BoundOp.guard) {
-        if (!guard(n.a)) return false;
+        bool[uint] checkedGuards;
+        uint[] guards = [n.a];
+        while (guards.length) {
+            auto i = guards[$-1];
+            guards.length--;
+            if (i in checkedGuards) continue;
+            checkedGuards[i] = true;
+            auto g = node(i);
+            if (g.op == BoundOp.defined && node(g.a).op == BoundOp.variable && node(g.a).data < count)
+                continue;
+            if (g.op != BoundOp.primitive || a.view(a.at(g.data)).op != Op.and_) return false;
+            guards ~= [g.a,g.b];
+        }
         n = node(n.b);
     }
     if (checked && n.op == BoundOp.distributionDirac) n = node(n.a);
-    return n.op == BoundOp.distributionDirac && sum(n.a) && seen == (1UL << count)-1;
+    if (n.op != BoundOp.distributionDirac) return false;
+    auto seen = new bool[count];
+    uint remaining = count;
+    uint[] pending = [n.a];
+    while (pending.length) {
+        auto t = node(pending[$-1]);
+        pending.length--;
+        if (t.op == BoundOp.variable && t.data < count) {
+            if (seen[t.data]) return false;
+            seen[t.data] = true;
+            --remaining;
+        } else {
+            if (t.op != BoundOp.primitive || a.view(a.at(t.data)).op != Op.add) return false;
+            pending ~= [t.a,t.b];
+        }
+    }
+    return !remaining;
 }
 
 package string density(Rational mean, Rational variance, string z = "@axis@") {

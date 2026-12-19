@@ -349,9 +349,9 @@ package struct Reader{
 		auto top=body.a,bottom=body.b;
 		if(inverse(top)){ top=body.b; bottom=body.a; }
 		Affine numerator, divisor;
-		if(!inverse(bottom)||!affine(node(bottom).a,1,divisor,0,true)||
+		if(!inverse(bottom)||!affine(node(bottom).a,1,divisor,true)||
 			!divisor.offset.one||!divisor.slope[0].one||
-			!affine(top,1,numerator,0,true)||!numerator.slope[0].one||
+			!affine(top,1,numerator,true)||!numerator.slope[0].one||
 			numerator.offset<=Rational(0)) return false;
 		shape=numerator.offset;
 		return true;
@@ -365,45 +365,68 @@ package struct Reader{
 	alias Affine = AffineForm!8;
 	struct AffineForm(size_t dimension){
 		Rational offset;
-		Rational[dimension] slope;
+		static if(dimension) Rational[dimension] slope;
+		else Rational[] slope;
 		bool fixed() const{
 			foreach(v;slope) if(!v.zero) return false;
 			return true;
 		}
 	}
-	bool affine(size_t size)(uint id,uint dimensions,out AffineForm!size result,uint depth=0,bool projections=false){
-		if(dimensions>size) return false;
-		if(depth>=32||!budget) return false;
-		--budget;
-		if(constant(id,result.offset)) return true;
-		auto n=node(id);
-		// Under an unevaluated product the captured parameters can still
-		// be projections. Only evaluate fully defined literal arguments.
-		if(projections&&(n.op==BoundOp.get||n.op==BoundOp.first)){
-			bool exact;
-			auto t=b.tensorEval(b.at(id),exact);
-			return t!=BoundTerm.init&&constant(t.id,result.offset);
+	bool affine(size_t size)(uint id,uint dimensions,out AffineForm!size result,bool projections=false,
+			uint delegate(uint) @safe coordinate=null){
+		static if(size) if(dimensions>size) return false;
+		// Postorder on the binding DAG. A long sum and a shared
+		// subexpression cost one visit per node, independent of the
+		// parenthesization. Callers with a dynamic number of inputs
+		// instantiate AffineForm!0 and may supply their own coordinates.
+		alias Form=AffineForm!size;
+		Form[uint] forms;
+		uint[] stack=[id];
+		while(stack.length){
+			auto i=stack[$-1];
+			if(i in forms){ stack.length--; continue; }
+			auto n=node(i);
+			Form value;
+			static if(!size) value.slope=new Rational[dimensions];
+			if(n.op==BoundOp.scalar){
+				Number x;
+				if(!b.literalNumber(a.at(n.data),x)||!x.im.zero) return false;
+				value.offset=x.re;
+			}else if(projections&&(n.op==BoundOp.get||n.op==BoundOp.first)){
+				// Only evaluate projections of fully defined literals.
+				bool exact;
+				auto t=b.tensorEval(b.at(i),exact);
+				if(t==BoundTerm.init||!constant(t.id,value.offset)) return false;
+			}else if(n.op!=BoundOp.primitive){
+				auto slot=coordinate !is null?coordinate(i):n.op==BoundOp.variable?n.data:uint.max;
+				if(slot>=dimensions) return false;
+				value.slope[slot]=Rational(1);
+			}else{
+				auto op=a.view(a.at(n.data));
+				auto code=op.op==Op.builtin?cast(Builtin)op.value:Builtin.invalid;
+				bool convert=code>=Builtin.castNZ&&code<=Builtin.castQR;
+				bool add=op.op==Op.add||code==Builtin.addN||code==Builtin.addZ||code==Builtin.addQ;
+				bool mul=op.op==Op.mul||code==Builtin.mulN||code==Builtin.mulZ||code==Builtin.mulQ;
+				if(!convert&&!add&&!mul) return false;
+				if(n.a !in forms){ stack~=n.a; continue; }
+				if(convert) value=forms[n.a];
+				else{
+					if(n.b !in forms){ stack~=n.b; continue; }
+					auto x=n.a in forms,y=n.b in forms;
+					if(mul&&!x.fixed&&!y.fixed) return false;
+					value.offset=add?x.offset+y.offset:x.offset*y.offset;
+					foreach(j;0..dimensions){
+						auto u=x.slope[j],v=y.slope[j];
+						value.slope[j]=add?(u.zero?v:v.zero?u:u+v):
+							u.zero?x.offset*v:y.offset*u;
+					}
+				}
+			}
+			forms[i]=value;
+			stack.length--;
 		}
-		if(n.op==BoundOp.variable&&n.data<dimensions){
-			result.slope[n.data]=Rational(1);
-			return true;
-		}
-		if(n.op!=BoundOp.primitive) return false;
-		auto op=a.view(a.at(n.data));
-		auto code=op.op==Op.builtin?cast(Builtin)op.value:Builtin.invalid;
-		if(code>=Builtin.castNZ&&code<=Builtin.castQR) return affine(n.a,dimensions,result,depth+1,projections);
-		bool add=op.op==Op.add||code==Builtin.addN||code==Builtin.addZ||code==Builtin.addQ;
-		bool mul=op.op==Op.mul||code==Builtin.mulN||code==Builtin.mulZ||code==Builtin.mulQ;
-		if(!add&&!mul) return false;
-		AffineForm!size x,y;
-		if(!affine(n.a,dimensions,x,depth+1,projections)||!affine(n.b,dimensions,y,depth+1,projections)) return false;
-		if(mul&&!x.fixed&&!y.fixed) return false;
-		result.offset=add?x.offset+y.offset:x.offset*y.offset;
-		foreach(i;0..dimensions){
-			result.slope[i]=add?x.slope[i]+y.slope[i]:x.offset*y.slope[i]+y.offset*x.slope[i];
-			if(result.slope[i].words>128) return false;
-		}
-		return result.offset.words<=128;
+		result=forms[id];
+		return true;
 	}
 	bool linear(uint id,out Rational offset,out Rational scale){
 		Affine value;
