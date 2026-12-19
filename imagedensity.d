@@ -176,20 +176,249 @@ private struct Analyzer {
         return true;
     }
 
-    bool mapped(uint id, bool checked, out Profile outp, uint depth = 0) {
-        if(depth>=12) return false;
-        auto d=node(id);
-        if(d.op!=BoundOp.distributionBind || node(d.b).op!=BoundOp.lambda) return false;
-        Profile p;
-        if(!source(d.a,p) && !mapped(d.a,false,p,depth+1)) return false;
-        auto k=node(node(d.b).a);
-        bool logarithm;
-        if (checked && k.op==BoundOp.conditional && prim(node(k.a),Op.lt) &&
-            zero(node(k.a).a) && local(node(k.a).b) && node(k.c).op==BoundOp.distributionDirac &&
-            node(node(k.c).a).op==BoundOp.distributionZero) {
-            logarithm=true;
-            k=node(k.b);
+    bool failure(uint i) {
+        return node(i).op==BoundOp.distributionDirac && node(node(i).a).op==BoundOp.distributionZero;
+    }
+
+    // Compose checked affine continuations from the outside in. Each
+    // continuation must propagate the zero-mass marker unchanged.
+    bool postMap(ref BoundNode row, ref Rational shift, ref Rational slope) {
+        import qsym.orbit : Reader;
+        auto reader=Reader(a,b);
+        while(row.op==BoundOp.distributionBind) {
+            auto k=node(row.b);
+            if(k.op!=BoundOp.lambda) return false;
+            auto select=node(k.a);
+            if(select.op!=BoundOp.conditional || !failure(select.b)) return false;
+            auto neg=node(select.a);
+            if(!prim(neg,Op.not_) || !prim(node(neg.a),Op.nonzero)) return false;
+            auto mass=node(node(neg.a).a), live=node(select.c);
+            if(mass.op!=BoundOp.distributionMass || !local(mass.a) ||
+                live.op!=BoundOp.distributionBind || !local(live.a) || node(live.b).op!=BoundOp.lambda)
+                return false;
+            Rational u,v;
+            if(!reader.point(node(live.b).a,1,v,u) || u.zero) return false;
+            shift=shift+slope*v;
+            slope=slope*u;
+            row=node(row.a);
         }
+        return true;
+    }
+
+    // Laurent polynomials of degree -1..1 in z=x-pole. A single DAG
+    // pass handles reciprocals before or after distributing the numerator,
+    // as well as additions of terms with differently scaled denominators.
+    bool readPole(uint root, Rational pole, out Rational centre, out Rational residue,
+                  out Rational denominator) {
+        import qsym.orbit : Reader;
+        auto reader=Reader(a,b);
+        struct Form { Rational inverse, fixed, linear; }
+        Form[uint] forms;
+        uint[] stack=[root];
+        while(stack.length) {
+            auto i=stack[$-1];
+            if(i in forms) { stack.length--; continue; }
+            auto n=node(i);
+            Form value;
+            if(prim(n,Op.inv)) {
+                Rational shift, slope;
+                if(!reader.linear(n.a,shift,slope) || slope.zero || -shift/slope!=pole) return false;
+                if(denominator.zero) denominator=slope;
+                value.inverse=slope.inverse;
+            } else if(prim(n,Op.add) || prim(n,Op.mul)) {
+                if(n.a !in forms) { stack~=n.a; continue; }
+                if(n.b !in forms) { stack~=n.b; continue; }
+                auto x=forms[n.a], y=forms[n.b];
+                if(prim(n,Op.add)) {
+                    value=Form(x.inverse+y.inverse,x.fixed+y.fixed,x.linear+y.linear);
+                } else {
+                    if((!x.inverse.zero && !y.inverse.zero) || (!x.linear.zero && !y.linear.zero))
+                        return false;
+                    value=Form(x.inverse*y.fixed+x.fixed*y.inverse,
+                        x.fixed*y.fixed+x.inverse*y.linear+x.linear*y.inverse,
+                        x.linear*y.fixed+x.fixed*y.linear);
+                }
+            } else {
+                if(!reader.linear(i,value.fixed,value.linear)) return false;
+                value.fixed=value.fixed+value.linear*pole;
+            }
+            forms[i]=value;
+            stack.length--;
+        }
+        auto f=forms[root];
+        if(!f.linear.zero || f.inverse.zero) return false;
+        centre=f.fixed;
+        residue=f.inverse;
+        return true;
+    }
+
+    // A nonconstant fractional linear map has just one excluded point.
+    // Each side of the pole is monotone, with orientation given by the
+    // determinant. If it splits the interval the two image rays are disjoint.
+    bool fraction(BoundNode k, Profile p, out Profile q) {
+        import qsym.orbit : Reader;
+        import std.conv : text;
+        Rational offset, scale=Rational(1);
+        if (!p.uniform || p.end!=Profile.End.number || !postMap(k,offset,scale) ||
+            k.op!=BoundOp.conditional || !prim(node(k.a),Op.nonzero) || !failure(k.c)) return false;
+        auto reader=Reader(a,b);
+        Rational guard,coefficient;
+        if (!reader.linear(node(k.a).a,guard,coefficient) || coefficient.zero) return false;
+        auto pole = -guard/coefficient;
+        auto outp=node(k.b);
+        if(!postMap(outp,offset,scale)) return false;
+
+        // Strict arithmetic can carry repeated definedness checks even
+        // within the nonzero branch. Only discard equivalent exclusions.
+        bool excludes(uint i) {
+            Rational g,h;
+            auto test=node(i);
+            return prim(test,Op.nonzero) && reader.linear(test.a,g,h) && !h.zero && -g/h==pole;
+        }
+        while(outp.op==BoundOp.guard || outp.op==BoundOp.conditional) {
+            if(outp.op==BoundOp.guard) {
+                if(!excludes(outp.a)) return false;
+                outp=node(outp.b);
+            } else {
+                auto neg=node(outp.a);
+                if(!failure(outp.b) || !prim(neg,Op.not_) || !prim(node(neg.a),Op.nonzero)) return false;
+                auto tested=node(node(neg.a).a);
+                Rational c;
+                if(tested.op!=BoundOp.guard || !excludes(tested.a) ||
+                    !reader.constant(tested.b,c) || c.zero) return false;
+                outp=node(outp.c);
+            }
+        }
+        if (outp.op!=BoundOp.distributionDirac || node(outp.a).op!=BoundOp.distributionDirac)
+            return false;
+        Rational centre,residue,w;
+        if (!readPole(node(outp.a).a,pole,centre,residue,w)) return false;
+        auto t=-pole*w;
+        centre=scale*centre+offset;
+        auto u=centre*w, v=centre*t+scale*residue*w;
+        auto det=u*t-v*w;
+        if (det.zero) return false;
+        auto args=text(" (",u,") (",v,") (",w,") (",t,")");
+        auto law="("~ns~"fraction_transport "~p.pdf~args~" (by norm_num) (by norm_num))";
+        q.pdf="("~ns~"fractional"~args~" "~p.pdf~")";
+        q.proof="("~ns~"checkedAt ("~pole.toString~") "~p.proof~" "~law~
+                " (by qsym_fraction_rows) (by qsym_fraction_point))";
+        q.unit="("~ns~"Transport.unit "~law~" "~p.unit~")";
+        auto increasing = det>Rational(0);
+        string bound(Rational x, bool first) {
+            if (x==pole) return null;
+            auto y=((u*x+v)/(w*x+t)).toString;
+            return first==increasing ? y~"≤"~axis : axis~"≤"~y;
+        }
+        auto lo=bound(p.lo,true), hi=bound(p.hi,false);
+        auto joint=p.lo<pole && pole<p.hi ? "∨" : "∧";
+        q.support=lo~(lo.length && hi.length ? joint : "")~hi;
+
+        // |u*t-v*w| / (u-w*y)^2, factoring the slope for an integral shift.
+        auto factor=(increasing?det:-det)/(p.hi-p.lo);
+        auto shift=u/w;
+        string z;
+        if (shift.integral) {
+            factor=factor/(w*w);
+            z=shift.zero ? axis : "("~axis~(shift<Rational(0)?"+":"")~(-shift).toString~")";
+        } else {
+            z="("~(-w).toString~"·"~axis~(u<Rational(0)?"":"+")~u.toString~")";
+        }
+        q.factor=(factor.one?"":factor.toString~"·")~"("~z~"^2)⁻¹";
+        q.selfDelimited=factor.one;
+        return true;
+    }
+
+    // Both input and output may use a different affine coordinate.
+    // Keeping the logarithm's positivity guard exact matters off the
+    // support as well: the checked row must always be a defined marker.
+    bool affineLog(BoundNode row, Profile p, out Profile q) {
+        import qsym.orbit : Reader;
+        import std.conv : text;
+        Rational shift, scale=Rational(1);
+        if (!p.uniform || p.end!=Profile.End.number || !postMap(row,shift,scale) ||
+            row.op!=BoundOp.conditional || !prim(node(row.a),Op.lt) || !failure(row.c)) return false;
+        auto test=node(row.a), live=node(row.b);
+        if (!postMap(live,shift,scale)) return false;
+        auto guarded=live.op==BoundOp.guard;
+        auto g=live;
+        if (guarded) live=node(live.b);
+        if (live.op!=BoundOp.distributionDirac || node(live.a).op!=BoundOp.distributionDirac)
+            return false;
+        auto value=node(live.a).a;
+        if (guarded && (node(g.a).op!=BoundOp.defined || node(g.a).a!=value)) return false;
+        auto f=node(value);
+        if (!call(f,Builtin.logR)) return false;
+        auto reader=Reader(a,b);
+        Rational k,r,l0,l1,u0,u1;
+        if (!reader.linear(f.a,r,k) || k.zero || !reader.linear(test.a,l0,l1) ||
+            !reader.linear(test.b,u0,u1) || (u1-l1)*k<=Rational(0) || (u1-l1)*r!=(u0-l0)*k)
+            return false;
+        auto lo=k*p.lo+r, hi=k*p.hi+r;
+        if (k<Rational(0)) { auto tmp=lo; lo=hi; hi=tmp; }
+        if (lo<Rational(0)) return false;
+
+        auto args=text(" (",k,") (",r,")"), post=text(" (",scale,") (",shift,")");
+        auto law=text("(",ns,"affine_log (",p.lo,") (",p.hi,")",args,post,
+                " (by norm_num) (by norm_num) (by norm_num) (by norm_num))");
+        q.pdf="("~ns~"affineImage"~post~" ("~ns~"logarithm ("~ns~"affineImage"~args~" "~p.pdf~")))";
+        q.proof=text("(",ns,"checkedAt (",-r/k,") ",p.proof," ",law,
+                " (by qsym_fraction_rows) (by qsym_affine_log_point))");
+        q.unit="("~ns~"Transport.unit "~law~" "~p.unit~")";
+        auto intercept=-shift/scale;
+        string arg=axis;
+        if (scale==Rational(-1)) arg="-"~axis;
+        else if (!scale.one) arg~="·("~scale.inverse.toString~")";
+        if (!intercept.zero) arg~=(intercept<Rational(0)?"":"+")~intercept.toString;
+        auto y="exp("~arg~")";
+        string bound(Rational t,bool lower) {
+            if (t.zero) return null;
+            if (t.one) return lower==(scale>Rational(0)) ? shift.toString~"≤"~axis :
+                axis~"≤"~shift.toString;
+            return lower?t.toString~"≤"~y:y~"≤"~t.toString;
+        }
+        q.support=bound(lo,true)~(lo.zero?"":"∧")~bound(hi,false);
+        auto divisor=(hi-lo)*scale;
+        if(divisor<Rational(0)) divisor=-divisor;
+        q.factor=(divisor.one?"":divisor.inverse.toString~"·")~y;
+        q.selfDelimited=divisor.one;
+        return true;
+    }
+
+    bool mapped(uint id, bool checked, out Profile outp) {
+        // Peel the bind spine iteratively. Only the terminal map may
+        // contain checked markers, all preceding steps transport total tests.
+        uint[] steps;
+        Profile p;
+        do {
+            auto d=node(id);
+            if(d.op!=BoundOp.distributionBind || node(d.b).op!=BoundOp.lambda) return false;
+            steps~=node(d.b).a;
+            id=d.a;
+        } while(!source(id,p));
+        foreach_reverse(i,step; steps) {
+            if(!transport(node(step), checked && i==0, p, outp)) return false;
+            p=outp;
+        }
+        return true;
+    }
+
+    bool directLog(BoundNode row) {
+        if (row.op!=BoundOp.conditional || !prim(node(row.a),Op.lt) ||
+            !zero(node(row.a).a) || !local(node(row.a).b) || !failure(row.c)) return false;
+        auto live=node(row.b);
+        if (live.op!=BoundOp.distributionDirac || node(live.a).op!=BoundOp.distributionDirac)
+            return false;
+        auto f=node(node(live.a).a);
+        return call(f,Builtin.logR) && local(f.a);
+    }
+
+    bool transport(BoundNode k, bool checked, Profile p, out Profile outp) {
+        // Keep direct logarithms in endpoint coordinates, so that
+        // log(exp(t)) may cancel even for a non-rational endpoint.
+        bool logarithm=checked && directLog(k);
+        if (logarithm) k=node(k.b);
+        else if (checked && (fraction(k,p,outp) || affineLog(k,p,outp))) return true;
         if(k.op!=BoundOp.distributionDirac) return false;
         if(checked) k=node(k.a);
         if(k.op!=BoundOp.distributionDirac) return false;
@@ -197,7 +426,7 @@ private struct Analyzer {
         string witness, proof;
         outp.guard=p.guard;
         if (logarithm) {
-            if(!p.uniform || p.lo<Rational(0) || !call(f,Builtin.logR) || !local(f.a)) return false;
+            if(!p.uniform || p.lo<Rational(0)) return false;
             if(p.end!=Profile.End.number && p.end!=Profile.End.exponential) return false;
             auto hi=p.end==Profile.End.exponential ? p.hi.toString :
                 p.hi.one ? "0" : "log("~p.hi.toString~")";

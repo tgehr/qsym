@@ -1761,6 +1761,13 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         if (layered.available) return layered;
         auto remainder = zeroDensityReport(a,result,markers,false);
         if (remainder.law.literal.length) return remainder;
+        // A transport preserves mass, including off-support failure
+        // markers. The same witness is valid before normalization.
+        if (markers && result.bindings !is null && result.bindings.integrateContinuous()) {
+            import qsym.imagedensity : imageDensity;
+            auto image = imageDensity(a,result,true);
+            if (image.available) return image;
+        }
         if (!markers && result.bindings !is null && result.bindings.integrateContinuous()) {
             import qsym.intervalimage : intervalImage;
             import qsym.finiteimages : finiteImages;

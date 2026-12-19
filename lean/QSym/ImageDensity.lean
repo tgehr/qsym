@@ -127,10 +127,10 @@ theorem map {s : Option (D ℝ)} {k : ℝ → Option (D ℝ)}
 
 /-- All rows must have a defined marker, including off the support.
 The successful payload may differ on a Lebesgue-null set. -/
-theorem checked {s : Option (D ℝ)} {k : ℝ → Option (D (D ℝ))}
+theorem checkedAt (z : ℝ) {s : Option (D ℝ)} {k : ℝ → Option (D (D ℝ))}
     (hs : TotalEq s (law p)) (h : Transport p f q)
     (hk : ∀ x, ∃ v, k x = some (.dirac v))
-    (good : ∀ x, x ≠ 0 → p x ≠ 0 → k x = some (.dirac (.dirac (f x)))) :
+    (good : ∀ x, x ≠ z → p x ≠ 0 → k x = some (.dirac (.dirac (f x)))) :
     MarkedBoundedEq (bindValue s (some k)) (withFailure (law q) 0) := by
   intro t _ _
   rw [Marks.with_failure_zero]
@@ -146,13 +146,20 @@ theorem checked {s : Option (D ℝ)} {k : ℝ → Option (D (D ℝ))}
       rfl
   refine step.trans ((hs (fun x => t (v x))).trans (Eq.trans ?_ (h (fun y => t (.dirac y)))))
   apply pair_ae (p := p) (q := p) (t := fun x => t (v x))
-  filter_upwards [show ∀ᵐ x : ℝ, x ≠ 0 from by simp [ae_iff]] with x hx
+  filter_upwards [show ∀ᵐ x : ℝ, x ≠ z from by simp [ae_iff]] with x hx
   by_cases hp : p x = 0
   · simp [hp]
   · have he := (hv x).symm.trans (good x hx hp)
     simp only [Option.some.injEq, Presentation.dirac.injEq] at he
     rw [he]
 
+
+theorem checked {s : Option (D ℝ)} {k : ℝ → Option (D (D ℝ))}
+    (hs : TotalEq s (law p)) (h : Transport p f q)
+    (hk : ∀ x, ∃ v, k x = some (.dirac v))
+    (good : ∀ x, x ≠ 0 → p x ≠ 0 → k x = some (.dirac (.dirac (f x)))) :
+    MarkedBoundedEq (bindValue s (some k)) (withFailure (law q) 0) :=
+  checkedAt 0 hs h hk good
 
 theorem uniform_negative {a b : ℝ} (ha : 0 ≤ a) (x : ℝ) (hx : x < 0) :
     Uniform.pdf a b x = 0 :=
