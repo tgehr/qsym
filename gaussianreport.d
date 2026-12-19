@@ -55,8 +55,8 @@ package bool square(Arena a, uint id, out Rational q, out int k, ref uint budget
     return q.words <= 64;
 }
 
-package bool kernel(Arena a, Bindings b, BoundNode exponential, out Gaussian g,
-                    uint dimensions = 1, Reader.Affine* center = null) {
+package bool kernel(Form = Reader.Affine)(Arena a, Bindings b, BoundNode exponential, out Gaussian g,
+                    uint dimensions = 1, Form* center = null) {
     BoundNode node(uint i) { return b.node(b.at(i)); }
     bool primitive(BoundNode n, Op op) {
         if (n.op != BoundOp.primitive) return false;
@@ -115,16 +115,17 @@ package bool kernel(Arena a, Bindings b, BoundNode exponential, out Gaussian g,
         return false;
     // The current axis is the first variable. The mean can also read
     // earlier draws through an affine expression.
-    Reader.Affine phase;
+    Form phase;
     auto reader = Reader(a,b);
-    if (!dimensions || dimensions > phase.slope.length ||
-        !reader.affine(power.a, dimensions, phase)) return false;
+    if (!dimensions || !reader.affine(power.a,dimensions,phase)) return false;
     auto slope = phase.slope[0];
     if (slope.zero) return false;
     c = c*slope*slope;
     g.mean = -phase.offset / slope;
     if (center !is null) {
         center.offset = g.mean;
+        // The Gaussian's own coordinate is eliminated here.
+        static if (is(Form == Reader.AffineForm!0)) center.slope = new Rational[dimensions-1];
         foreach (i; 1..dimensions) center.slope[i-1] = -phase.slope[i] / slope;
     }
     g.variance = Rational(-1) / (Rational(2)*c);

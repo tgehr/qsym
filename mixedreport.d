@@ -121,7 +121,7 @@ private struct Family {
     }
 }
 
-private alias Affine = Reader.Affine;
+private alias Affine = Reader.AffineForm!0;
 private string literal(Rational x) { return "(" ~ x.toString ~ ")"; }
 private string variable(uint depth) {
     import std.conv : to;
@@ -134,15 +134,16 @@ private string formula(Affine line, uint depth) {
     if (!line.offset.zero || !term.length) term ~= (term.length ? "+" : "") ~ literal(line.offset);
     return "(" ~ term ~ ")";
 }
-private Affine combine(Affine outer, Affine inner) {
-    outer.offset = outer.offset + inner.offset;
-    foreach (i; 0..outer.slope.length) outer.slope[i] = outer.slope[i] + inner.slope[i];
-    return outer;
+// Coordinates are in reverse binder order. Preserve the input
+// forms for printing the two proof terms independently.
+private Affine combine(Affine outer, Affine inner, Rational scale = Rational(1)) {
+    assert(outer.slope.length == inner.slope.length);
+    auto result = Affine(outer.offset + inner.offset*scale, new Rational[outer.slope.length]);
+    foreach (i, ref c; result.slope) c = outer.slope[i] + inner.slope[i]*scale;
+    return result;
 }
 private Affine drop(Affine line) {
-    foreach (i; 1..line.slope.length) line.slope[i-1] = line.slope[i];
-    line.slope[$-1] = Rational(0);
-    return line;
+    return Affine(line.offset,line.slope[1..$]);
 }
 
 private struct Derivation {
@@ -170,7 +171,7 @@ MixedReport smoothReport(Arena a, FunctionResult result) {
     enum ns = "Distribution.Smooth.";
     uint work = 64;
     bool derive(uint id, uint depth, Rational slope, Family input, out Derivation out_) {
-        if (!work || depth >= Affine.init.slope.length) return false;
+        if (!work) return false;
         --work;
         auto n = node(id);
         auto shift = !slope.zero;
@@ -187,6 +188,7 @@ MixedReport smoothReport(Arena a, FunctionResult result) {
             if (interval(a,b,id,box)) {
                 // Each averaging step doubles the endpoint count.
                 if (input.shifts.length >= 6) return false;
+                out_.location.slope = new Rational[depth];
                 out_.family.shifts ~= Shift(box,slope);
                 out_.proof = "apply " ~ ns ~ "Shifts.uniform" ~ box.arguments ~ " " ~ literal(slope) ~
                     " (by norm_num) (by norm_num)\nqsym_uniform_weight" ~ box.arguments;
@@ -263,8 +265,7 @@ package MixedReport affineGaussian(Arena a, FunctionResult result, bool checked,
     while (n.op == BoundOp.distributionBind) {
         auto x = node(n.a), k = node(n.b);
         if (x.op != BoundOp.distributionWeight || k.op != BoundOp.lambda ||
-            node(x.a).op != BoundOp.lambda || node(x.b).op != BoundOp.distributionLebesgue ||
-            draws.length >= Affine.init.slope.length) return MixedReport.init;
+            node(x.a).op != BoundOp.lambda || node(x.b).op != BoundOp.distributionLebesgue) return MixedReport.init;
         Gaussian g;
         auto center = new Affine;
         if (!kernel(a,b,node(node(x.a).a),g,cast(uint)draws.length+1,center)) return MixedReport.init;
@@ -300,10 +301,7 @@ package MixedReport affineGaussian(Arena a, FunctionResult result, bool checked,
             " (by norm_num) (by norm_num) (by ring) (by ring) ?_ ?_\n" ~
             "· intro z\n  qsym_gauss_weight\n" ~
             "· intro " ~ variable(i) ~ "\n  " ~ proof.replace("\n","\n  ");
-        auto shift = draw.center;
-        shift.offset = shift.offset * c;
-        foreach (ref q; shift.slope) q = q*c;
-        form = combine(offset,shift);
+        form = combine(offset,draw.center,c);
         variance = variance + c*c*draw.variance;
         if (variance.words > 128 || form.offset.words > 128) return MixedReport.init;
     }
@@ -370,4 +368,27 @@ unittest {
     assert(shifted.tactic.length && shifted.law.mass == "1");
     assert(!smooth("x*y").tactic.length);
     assert(!smooth("x+y", "sqrt(2*π)").tactic.length);
+}
+
+unittest {
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    import std.conv : text;
+    auto session = Session.open(), a = session.arena;
+    MixedReport regression(string phase) {
+        // Both the oldest and newest coordinates enter the conditional
+        // mean. The covariance from using x0 twice must be retained.
+        auto body = "δ(x0+x9)";
+        foreach_reverse (i; 0..10) {
+            auto mean = i == 9 ? phase : "1";
+            body = text("bindD(weightD(λ(t:ℝ).exp(-(t-(",mean,"))^2/4)/sqrt(4*π),",
+                "lebesgueD()),λ(x",i,":ℝ).",body,")");
+        }
+        FunctionSyntax syntax;
+        bool singleton;
+        return affineGaussian(a,syntax.run(a,body),false,singleton);
+    }
+    auto law = regression("2*x0-x8+3");
+    assert(law.law.literal == "Distribution.Convolution.law (Distribution.Gaussian.pdf (5) (22))");
+    assert(!regression("x0*x8").tactic.length);
 }
