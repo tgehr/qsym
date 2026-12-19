@@ -12128,8 +12128,8 @@ final class Bindings{
 		// This covers, for example, f(n-d)+f(n-d) as well as 2*f(n-d).
 		if(mixed||strideDescent&&sort==Sort.natural&&positiveFactors&&depends(at(node(tollFn).a),0)){
 			toll=affineToll(node(tollFn).a);
-			toll.geometric=!mixed&&toll.root!=uint.max&&(lowerCalls>1||nonUnitFactor);
-			toll.ascending=!mixed&&toll.root==uint.max&&lowerCalls==1&&!weighted;
+			toll.geometric=!mixed&&(lowerCalls>1||nonUnitFactor);
+			toll.ascending=!mixed&&toll.root==uint.max;
 		}
 		if(mixed){
 			// For an affine toll all full levels cost a*n+b*2^j. The
@@ -12170,8 +12170,32 @@ final class Bindings{
 			auto x=plus(variable(js,1),times(scalar(js,number(radix)),j));
 			auto term=apply(lifted(tollFn,js,3),x);
 			auto start=apply(lifted(seedFn,inner,1),terminal);
+			// A non-unit coefficient c becomes the discount 1/c in
+			// the reversed sum. Rescale by c^l once at the boundary,
+			// so the finite sum is over an unrestricted index and
+			// the existing polynomial-geometric solver can see it.
+			auto c=expressions[root].coefficient;
+			BoundTerm unary(Builtin op,BoundTerm x){
+				return primitive(arena.call(op,[arena.number(Number(0),builtinInfo(op).args[0])]),[x]);
+			}
+			BoundTerm embed(BoundTerm x){
+				return unary(Builtin.castQR,unary(Builtin.castZQ,unary(Builtin.castNZ,x)));
+			}
+			BoundTerm mulR(BoundTerm x,BoundTerm y){
+				return primitive(arena.mul(arena.real_(0),arena.real_(0),true),[x,y]);
+			}
+			if(toll.geometric){
+				auto discount=primitive(arena.inv(arena.real_(1)),[embed(scalar(js,c))]);
+				auto powers=primitive(arena.call(Builtin.powRN,[arena.real_(0),number(0)]),[discount,j]);
+				term=mulR(powers,embed(term));
+			}
 			auto sum=finiteSum(lambda(term),rename(l,sumScope,indices));
-			output=inheritHint(at(n.a),lambda(plus(start,apply(lambda(sum),terminal))));
+			auto charge=apply(lambda(sum),terminal);
+			if(toll.geometric){
+				start=initial;
+				charge=unary(Builtin.floorN,mulR(embed(power(scalar(inner,c),l)),charge));
+			}
+			output=inheritHint(at(n.a),lambda(plus(start,charge)));
 		}else if(toll.geometric){
 			// With t=n-d*l the last index, the step-j cost is
 			// (a*t+b)+a*d*(l-j). The two geometric moments below
@@ -24524,7 +24548,11 @@ final class Bindings{
 			bool usedAbel;
 			if(candidate==Term.init&&!infinite){ candidate=sumAbelAntidifference(arena,body,variable); usedAbel=true; }
 			if(candidate==Term.init)return BoundTerm.init;
-			bool symbolicRatio;foreach(p;tail)symbolicRatio|=!arena.isNumber(p.ratio);
+			bool symbolicRatio,geometricRatio;
+			foreach(p;tail){
+				if(!arena.isNumber(p.ratio))symbolicRatio=true;
+				else if(!arena.number(p.ratio).one)geometricRatio=true;
+			}
 			if(!infinite) tail=null;
 			auto zero=arena.number(Number(0),sort);
 			if(infinite){
@@ -24544,20 +24572,28 @@ final class Bindings{
 			auto opts=Options(DensityMode.preserve,true); opts.expandPowers=true; opts.expandScalarEmbeddings=true;
 			opts.maxRewrites=2048; opts.maxAlgebraWork=32768;
 			ScalarDomain[] checks;
+			bool checkRational(Term term){
+				Term[] cases;
+				if(!rationalIdentityZero(arena,term,cases))return false;
+				auto check=ScalarDomain.init;check.input=term;check.variable=index;check.sort=Sort.natural;
+				check.rational=true;check.rationalConditions=cases;
+				checks~=check;return true;
+			}
 			foreach(rawInput;infinite?[step]:[initial,step]){
 				auto input=sort==Sort.rational?arena.castTo(rawInput,Sort.real_):rawInput;
 				if(exactPolynomial&&polynomialZero(arena,input)){
 					auto check=ScalarDomain.init;check.input=input;check.variable=index;check.sort=Sort.natural;check.polynomial=true;
 					checks~=check;continue;
 				}
-				Term[] cases;
-				if(!infinite&&symbolicRatio&&rationalIdentityZero(arena,rawInput,cases)){
-					auto check=ScalarDomain.init;check.input=rawInput;check.variable=index;check.sort=Sort.natural;check.rational=true;check.rationalConditions=cases;
-					checks~=check;continue;
-				}
+				if(!infinite&&symbolicRatio&&checkRational(rawInput))continue;
 				auto domain=simplifyDomain(arena,input,[],opts),value=simplify(arena,input,[],opts);
-				if(domain.exhausted||value.exhausted||domain.output!=arena.boolean(true)||!arena.isNumber(value.output)||!arena.number(value.output).zero)
+				if(domain.exhausted||value.exhausted||domain.output!=arena.boolean(true)||!arena.isNumber(value.output)||!arena.number(value.output).zero){
+					// For q ≠ 1, a polynomial in j times q^j can have a
+					// symbolic offset which blocks scalar cancellation.
+					// For q = 1 prefer exact polynomial summation on retry.
+					if(!infinite&&!symbolicRatio&&geometricRatio&&checkRational(rawInput))continue;
 					return !infinite&&!usedAbel&&!retry?solveFinite(t,extra,false,true):BoundTerm.init;
+				}
 				checks~=ScalarDomain(input,domain,value,index,Sort.natural);
 			}
 			auto g=inheritHint(at(n.a),lambda(restoreBody(candidate,context(at(fn.a)),variable)));
@@ -38872,7 +38908,7 @@ final class Bindings{
 							if(z.op==BoundOp.primitive&&z.b!=uint.max)return "(congrArg₂ "~valueOperation(z)~" "~bridge(z.a)~" "~bridge(z.b)~")";
 							return "rfl";
 						}
-						auto body=nodes[n.a].a;Total co;if(!s.mixed&&!s.affineCharge.ascending&&(s.affineCharge.root==uint.max||s.affineCharge.geometric))co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
+						auto body=nodes[n.a].a;Total co;if(!s.mixed&&(s.affineCharge.geometric||!s.affineCharge.ascending&&s.affineCharge.root==uint.max))co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
 						auto hp="(fun g x => Eq.trans ("~programProof(body)~").symm "~bridge(body)~")";
 						auto sfn="(fun x : Option ℕ => "~name(nodes[s.seedFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
 						auto tfn="(fun x : Option ℕ => "~name(nodes[s.tollFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
@@ -38914,7 +38950,7 @@ final class Bindings{
 								params=bk~" "~decide~" "~decide~" "~test;
 								if(toll.ascending)params=addOp~" "~mulOp~" "~ha~" "~hm~" "~params;
 								if(toll.geometric){
-									theorem="DivideConquer.solve_sumStrideWeighted";
+									theorem=toll.ascending?"DivideConquer.solve_sumStrideDiscounted":"DivideConquer.solve_sumStrideWeighted";
 									params=bk~" "~co.value~" "~decide~" "~decide~" "~decide~" "~test;
 									extra~=" (n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id)~".eval ξ) "~co.proof;
 								}

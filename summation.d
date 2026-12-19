@@ -1,10 +1,11 @@
 // Untrusted antidifference candidates. binding.d checks the zero and successor
 // identities, including their domains, before using any candidate.
-// Candidate search is bounded (degree 32, 32 geometric components); failure
-// leaves the sum symbolic. Infinite results additionally need a checked
+// Charge search by the work of multiplying and matching coefficients.
+// Infinite results additionally need a checked
 // absolutely summable polynomial-geometric tail.
 module qsym.summation;
 import qsym.ir;
+import qsym.budget:Budget,Limit;
 import qsym.number;
 import qsym.simplify;
 @safe:
@@ -85,15 +86,15 @@ Term sumAbelAntidifference(Arena a,Term input,Term index,ref AbelSearchStats sta
  bool times(Term t){ return operation(t,Op.mul,Builtin.mulQ); }
  bool unknown(Term t){ foreach(e;memo) if(contains(t,e.token)) return true; return false; }
  Term shift(Term t){ return replace(t,index,a.add(index,a.natural_(1),true)); }
- uint polynomial(Term t){
-  if(t==x) return 1;
+ bool polynomial(Term t){
+  if(t==x) return true;
   auto n=a.view(t);
-  if(n.op==Op.pow&&a.viewChild(t,0)==x&&n.value>0&&n.value<=32) return cast(uint)n.value;
+  if(n.op==Op.pow&&a.viewChild(t,0)==x&&n.value>0) return true;
   if(n.op==Op.builtin&&n.value>=Builtin.powQN&&n.value<=Builtin.powCN&&a.viewChild(t,0)==x){
    auto e=a.viewChild(t,1);
-   if(a.isNumber(e)&&a.number(e).re.small&&a.number(e).re.integer>0&&a.number(e).re.integer<=32) return cast(uint)a.number(e).re.integer;
+   return a.isNumber(e)&&a.number(e).re>Rational(0);
   }
-  return 0;
+  return false;
  }
  // Structural affine extraction rejects nonlinear or shifted unknowns; it
  // does not infer linearity merely by evaluating a token at zero and one.
@@ -194,53 +195,89 @@ Term sumAbelAntidifference(Arena a,Term input,Term index,ref AbelSearchStats sta
 
 Term sumAntidifference(Arena a,Term input,Term index){ SumPrimitive[] tail; return sumAntidifference(a,input,index,tail); }
 Term sumAntidifference(Arena a,Term input,Term index,ref SumPrimitive[] tail){
+ auto length=tail.length;
+ try{ return coefficientPrimitive(a,input,index,tail); }
+ catch(Limit e){ tail.length=length; return Term.init; }
+}
+
+private Term coefficientPrimitive(Arena a,Term input,Term index,ref SumPrimitive[] tail){
  auto sort=a.sort(input); if(sort!=Sort.rational&&sort!=Sort.real_&&sort!=Sort.complex) return Term.init;
  auto zero=a.number(Number(0),sort),one=a.number(Number(1),sort);
  auto search=Options.init; search.maxRewrites=256; search.maxAlgebraWork=8192;
  Term clean(Term t){ auto r=simplify(a,t,search); return r.exhausted?t:a.isNumber(r.output)?a.number(a.number(r.output),sort):a.castTo(r.output,sort); }
- bool dependent(Term t){ foreach(id;a.viewPostorder(t)) if(id==index.id) return true; return false; }
+ // Charge for the actual coefficient tables. A sparse polynomial or
+ // a product whose geometric factors coalesce need not be rejected on
+ // account of the exponent or pre-merge component count.
+ auto work=new Budget(search.maxAlgebraWork,search.maxTerms,search.maxCoefficientWords);
  struct Part { Term ratio; Term[] p, factors; }
  Part[] plus(Part[] x,Part[] y){
-  foreach(q;y){ bool found; foreach(ref p;x) if(p.ratio==q.ratio){
+  foreach(q;y){ work.spend(x.length+1); bool found; foreach(ref p;x) if(p.ratio==q.ratio){
+   work.spend(q.p.length);
    auto old=p.p.length; if(p.p.length<q.p.length){ p.p.length=q.p.length; p.p[old..$]=zero; }
    foreach(i,c;q.p) p.p[i]=clean(a.add(p.p[i],c)); found=true; break;
   } if(!found) x~=q; } return x;
  }
  Term[] bases(Part p){return p.factors.length ? p.factors : p.ratio==one ? null : [p.ratio];}
  Part[] times(Part[] x,Part[] y){
-  Part[] result; if(x.length*y.length>32) return null;
+  Part[] result;
   foreach(p;x) foreach(q;y){
-   if(p.p.length+q.p.length>34) return null;
+   work.spend(p.p.length+q.p.length);
    auto cs=new Term[p.p.length+q.p.length-1]; cs[]=zero;
-   foreach(i,c;p.p) foreach(j,d;q.p) cs[i+j]=clean(a.add(cs[i+j],a.mul(c,d)));
+   foreach(i,c;p.p) foreach(j,d;q.p){
+    // Scalar multiplication is strict, including at zero. Only drop
+    // products whose other coefficient is a known literal.
+    if(c==zero&&a.isNumber(d)||d==zero&&a.isNumber(c))continue;
+    work.spend();
+    cs[i+j]=clean(a.add(cs[i+j],a.mul(c,d)));
+   }
    auto ratio=clean(a.mul(p.ratio,q.ratio));
    Term[] factors;
    if(sort!=Sort.complex&&p.ratio!=one&&q.ratio!=one&&a.isNumber(p.ratio)&&a.isNumber(q.ratio)){
-    auto distinct=bases(p) ~ bases(q);
-    if(distinct.length<=32)factors=distinct;
+    auto left=bases(p),right=bases(q);
+    work.spend(left.length+right.length);
+    factors=left ~ right;
    }else if(p.ratio==one)factors=q.factors;
    else if(q.ratio==one)factors=p.factors;
    result=plus(result,[Part(ratio,cs,factors)]);
   } return result;
  }
- Part[] parse(Term t,uint depth=0){
-  if(depth>64) return null;
-  if(!dependent(t)) return [Part(one,[a.castTo(t,sort)])];
+ Part[] raise(Part[] base,ulong exponent){
+  if(!base.length) return null;
+  Part[] result=[Part(one,[one])];
+  for(auto k=exponent;k;k>>=1){
+   if(k&1) result=times(result,base);
+   if(k>1) base=times(base,base);
+  }
+  return result;
+ }
+ // Visit the original DAG once. An absent entry is independent of
+ // the index; a present but empty one is dependent and unsupported.
+ size_t[uint] memo;
+ Part[][] vectors;
+ bool dependent(Term t){ return (t.id in memo)!=null; }
+ Part[] read(Term t){
+  if(auto entry=t.id in memo)return vectors[*entry];
+  return [Part(one,[a.castTo(t,sort)])];
+ }
+ Part[] parse(Term t){
+  if(!promotes(a.sort(t),sort))return null;
   if(t==index) return [Part(one,[zero,one])];
   auto n=a.view(t);
-  if(n.op==Op.builtin&&n.value>=Builtin.castNZ&&n.value<=Builtin.castRC) return parse(a.viewChild(t,0),depth+1);
+  if(n.op==Op.builtin&&n.value>=Builtin.castNZ&&n.value<=Builtin.castRC) return read(a.viewChild(t,0));
   bool add=n.op==Op.add||n.op==Op.builtin&&(n.value==Builtin.addN||n.value==Builtin.addZ||n.value==Builtin.addQ);
   bool mul=n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ);
   if(add||mul){
-   auto x=parse(a.viewChild(t,0),depth+1),y=parse(a.viewChild(t,1),depth+1);
+   auto x=read(a.viewChild(t,0)),y=read(a.viewChild(t,1));
    if(!x.length||!y.length) return null;
-   return add?plus(x,y):times(x,y);
+   if(mul)return times(x,y);
+   // plus merges into its first argument. Keep the cached children
+   // immutable even when both edges point to the same subexpression.
+   work.spend(x.length);
+   x=x.dup;
+   foreach(ref p;x){ work.spend(p.p.length); p.p=p.p.dup; }
+   return plus(x,y);
   }
-  if(n.op==Op.pow){
-   if(n.value>32) return null;
-   auto base=parse(a.viewChild(t,0),depth+1); if(!base.length) return null;
-   Part[] result=[Part(one,[one])]; foreach(i;0..n.value){ result=times(result,base); if(!result.length) break; } return result;
-  }
+  if(n.op==Op.pow) return raise(read(a.viewChild(t,0)),n.value);
   if(n.op==Op.builtin&&n.value>=Builtin.powNN&&n.value<=Builtin.powCN){
    auto base=a.viewChild(t,0),exponent=a.viewChild(t,1);
    if(exponent==index&&!dependent(base)) return [Part(clean(a.castTo(base,sort)),[one])];
@@ -254,7 +291,7 @@ Term sumAntidifference(Arena a,Term input,Term index,ref SumPrimitive[] tail){
     }
    }
    if(!dependent(base)){
-    auto ex=parse(exponent,depth+1);
+    auto ex=read(exponent);
     if(ex.length==1&&ex[0].ratio==one&&ex[0].p.length<=2){
      auto b=ex[0].p[0],c=ex[0].p.length==2?ex[0].p[1]:zero;
      if(a.isNumber(b)&&a.isNumber(c)&&a.number(b).re.integral&&a.number(c).re.integral&&a.number(b).re>=Rational(0)&&a.number(c).re>=Rational(0)){
@@ -264,20 +301,40 @@ Term sumAntidifference(Arena a,Term input,Term index,ref SumPrimitive[] tail){
      }
     }
    }
-   if(a.isNumber(exponent)&&a.number(exponent).re.small&&a.number(exponent).re.integer>=0&&a.number(exponent).re.integer<=32){
-    auto parts=parse(base,depth+1); if(!parts.length) return null;
-    Part[] result=[Part(one,[one])]; foreach(i;0..a.number(exponent).re.integer){ result=times(result,parts); if(!result.length) break; } return result;
-   }
+   if(a.isNumber(exponent)&&a.number(exponent).re.small&&a.number(exponent).re.integer>=0)
+    return raise(read(base),a.number(exponent).re.integer);
   }
   return null;
  }
- auto parts=parse(input); if(!parts.length) return Term.init;
+ foreach(id;a.viewPostorder(input)){
+  work.spend();
+  auto t=a.at(id),n=a.view(t);
+  if(t==index||n.arity>=1&&n.a in memo||n.arity==2&&n.b in memo){
+   vectors~=parse(t);
+   memo[id]=vectors.length-1;
+  }
+ }
+ auto parts=read(input); if(!parts.length) return Term.init;
  Term rat(Rational q){ return a.number(Number(q),sort); }
- Rational choose(uint n,uint k){ auto c=Rational(1); foreach(i;0..k) c=c*Rational(n-i)/Rational(i+1); return c; }
+ // Share Pascal rows across all ratios and the removable ratio=1
+ // branch; recomputing a factorial quotient per entry costs cubic work.
+ Rational[][] rows=[[Rational(1)]];
+ Rational choose(uint n,uint k){
+  while(rows.length<=n){
+   auto prev=rows[$-1];
+   work.spend(prev.length+1);
+   auto row=new Rational[prev.length+1];
+   row[0]=row[$-1]=Rational(1);
+   foreach(i;1..prev.length) row[i]=prev[i-1]+prev[i];
+   rows~=row;
+  }
+  return rows[n][k];
+ }
  auto x=a.castTo(index,sort),answer=zero;
  foreach(part;parts){
   auto cs=part.p.dup;
   while(cs.length>1&&a.isNumber(cs[$-1])&&a.number(cs[$-1]).zero) --cs.length;
+  foreach(i;0..cs.length)work.spend(i+1);
   Term[] primitive;
   if(part.ratio==one){
    primitive=new Term[cs.length+1]; primitive[]=zero;
@@ -317,4 +374,54 @@ Term sumAntidifference(Arena a,Term input,Term index,ref SumPrimitive[] tail){
   answer=clean(a.add(answer,poly));
  }
  return answer;
+}
+
+unittest {
+ import qsym.rational_identity:rationalIdentityZero;
+ import qsym.domain:simplifyDomain;
+
+ auto session=Session.open(),a=session.arena,n=a.variable(Sort.natural,0);
+ Term atIndex(Term t,Term value){
+  if(t==n)return value;
+  auto v=a.view(t);Term[] args;
+  foreach(i;0..v.arity)args~=atIndex(a.viewChild(t,i),value);
+  return args.length?a.viewRebuild(t,args,true):t;
+ }
+
+ // Shared additive parents must neither corrupt each other's
+ // coefficients nor cause exponential work at a large DAG depth.
+ auto x=a.castTo(n,Sort.real_),sharedRow=x;
+ foreach(i;0..90) sharedRow=a.add(sharedRow,sharedRow,true);
+ auto linear=sumAntidifference(a,sharedRow,n);
+ assert(linear!=Term.init);
+ auto coeff=a.pow(a.real_(2),90);
+ auto linearStep=a.sub(atIndex(linear,a.add(n,a.natural_(1),true)),a.add(linear,a.mul(coeff,x),true));
+ Term[] conditions;
+ assert(rationalIdentityZero(a,linearStep,conditions));
+
+ // An explicit zero coefficient does not make a pole total.
+ auto pole=a.inv(a.real_(0));
+ auto partial=a.mul(a.mul(x,a.real_(0),true),pole,true);
+ auto partialSum=sumAntidifference(a,partial,n);
+ if(partialSum!=Term.init){
+  // The untrusted search can simplify on a larger domain. Both
+  // verification paths must reject the original successor identity.
+  auto difference=a.sub(atIndex(partialSum,a.add(n,a.natural_(1),true)),a.add(partialSum,partial,true));
+  auto domain=simplifyDomain(a,difference);
+  assert(!domain.exhausted&&domain.output==a.boolean(false));
+  assert(!rationalIdentityZero(a,difference,conditions));
+ }
+
+ // Check the proposed primitive for all prefix lengths by its two
+ // characterizing identities. Both degrees exceed the old table limit.
+ foreach(degree;[33u,40u]){
+  auto ratio=degree==33?a.inv(a.real_(2)):a.real_(2);
+  auto row=a.mul(a.pow(a.castTo(n,Sort.real_),degree),a.call(Builtin.powRN,[ratio,n]));
+  auto sum=sumAntidifference(a,row,n);
+  assert(sum!=Term.init);
+  auto step=a.sub(atIndex(sum,a.add(n,a.natural_(1),true)),a.add(sum,row,true));
+  Term[] cases;
+  assert(rationalIdentityZero(a,atIndex(sum,a.natural_(0)),cases));
+  assert(rationalIdentityZero(a,step,cases));
+ }
 }

@@ -246,4 +246,74 @@ theorem solve_sumStrideReverse (p : Recursion.Program ℕ R R) (add mul : Option
 
 #qsym_check_axioms solve_sumStrideReverse
 end
+
+/-- Reverse the finite sum after dividing out its total geometric factor.
+The argument and the exponent now increase together, so this also works
+for a forcing term with the same growth rate as the recurrence. -/
+theorem reverse_stride_discount {K : Type} [Field K] (f : ℕ → K) {c : K} (hc : c ≠ 0)
+    (d n l : ℕ) (h : d*l ≤ n) :
+    (∑ j ∈ Finset.range l, c^j * f (n-d*j)) =
+      c^l * ∑ j ∈ Finset.range l, c⁻¹^(j+1) * f (n-d*l+d*(j+1)) := by
+  rw [← Finset.sum_range_reflect (fun j => c^j * f (n-d*j)) l, Finset.mul_sum]
+  refine Finset.sum_congr rfl ?_
+  intro j hj
+  have hj' : j+1 ≤ l := Finset.mem_range.mp hj
+  have le : d*(j+1) ≤ d*l := Nat.mul_le_mul_left d hj'
+  rw [Nat.sub_sub, Nat.add_comm 1, Nat.mul_sub, ← mul_assoc, inv_pow,
+    ← pow_sub₀ c hc hj']
+  congr 2
+  omega
+
+private noncomputable def promote (x : Option ℕ) :=
+  Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply x))
+
+noncomputable def resultStrideDiscounted (d k : ℕ) (c : Option ℕ)
+    (s t : Option ℕ → Option ℕ) (n : ℕ) :=
+  let l := strideLevels d k n
+  let last := strideAt d n l
+  let scale := Functions.powNN.apply c l
+  let cost := last.bind fun u =>
+    Summation.rangeValue (some (fun j =>
+      let i := Functions.addN.apply (some j) (some 1)
+      let v := Functions.addN.apply (some u) (Functions.mulN.apply (some d) i)
+      Value.mul (Functions.powRN.apply (Value.inv (promote c)) i)
+        (promote (v.bind fun x => t (some x))))) l
+  Functions.addN.apply (Functions.mulN.apply scale (last.bind fun x => s (some x)))
+    (Functions.floorN.apply (Value.mul (promote scale) cost))
+
+theorem solve_sumStrideDiscounted (p : Recursion.Program ℕ ℕ ℕ)
+    (d k c : ℕ) (hd : 0 < d) (hk : d ≤ k) (hgt : 0 < c)
+    (test : ℕ → Option Bool) (htest : ∀ n, test n = some (decide (n < k)))
+    (reverse : Bool) (seed : ℕ → ℕ) (e : ℕ → AffineRecurrence.Expr ℕ)
+    (hc : ∀ n, (e n).coefficient=c)
+    (hp : ∀ g n, p.eval g n = stepAlong Functions.addN.apply Functions.mulN.apply
+      (fun n => Functions.subN.apply (some n) (some d)) test reverse seed e g n)
+    (s t : Option ℕ → Option ℕ)
+    (hs : ∀ n, s (some n)=some (seed n)) (ht : ∀ n, t (some n)=some ((e n).offset))
+    (co : Option ℕ) (hco : co = some c) :
+    FixedPoint.value p.functional = fun n => resultStrideDiscounted d k co s t n := by
+  subst co
+  have hi : ∀ n, k ≤ n → Functions.subN.apply (some n) (some d) =
+      some ((stridePlan d k hd hk).next n) := by
+    intro n hn
+    simp [Function2.apply,Functions.subN,hk.trans hn,stridePlan]
+  rw [solve_exprAlong p _ _ AffineRecurrence.addN AffineRecurrence.mulN
+    (stridePlan d k hd hk) c _ hi test htest reverse seed e hc hp]
+  funext n
+  have h := Countdown.bound d k n hd hk
+  have hlast : strideAt d n (some (Countdown.height d k n)) =
+      some (n-d*Countdown.height d k n) := by
+    simp [strideAt,Function2.apply,Functions.subN,Functions.mulN,Functions.leN,Value.mask,h]
+  have pos : (c : ℝ) ≠ 0 := by positivity
+  have hdsc := reverse_stride_discount (fun i => ((e i).offset : ℝ)) pos _ _ _ h
+  simp only [resultStrideDiscounted,strideLevels_eq d k n hd,hlast,Option.some_bind,hs,
+    formulaAlong,stridePlan,Summation.rangeValue,powNN_some,
+    AffineRecurrence.addN,AffineRecurrence.mulN,Value.add,Value.mul,ht,
+    promote,Summation.castNat,Option.map_some,AffineRecurrence.inv_some _ pos,powRN_some]
+  simp [Summation.finite, Summation.floorNat, AffineRecurrence.inv_some _ pos, powRN_some]
+  have hcast : (↑(∑ j ∈ Finset.range (Countdown.height d k n),
+      c^j * (e (n-d*j)).offset) : ℝ) =
+      ∑ j ∈ Finset.range (Countdown.height d k n), (c : ℝ)^j * ↑(e (n-d*j)).offset := by simp
+  simpa only [Nat.floor_natCast,inv_pow] using congrArg Nat.floor (hcast.trans hdsc)
+#qsym_check_axioms solve_sumStrideDiscounted
 end QSym.DivideConquer
