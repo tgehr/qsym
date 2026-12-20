@@ -610,7 +610,19 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
         FunctionSyntax syntax;
         syntax.declare("n:ℕ");
         auto result = syntax.run(a,source);
-        return rowProduct(a,result,"r",true,syntax).available;
+        // Check both the general path rewrite and the stronger product
+        // theorem on the certified transition used by queryReport.
+        auto prefix = result;
+        auto lifted = prefix.bindings.beforePaths(prefix.reduction);
+        auto rows = rowProduct(a,prefix,"r",true,syntax);
+        if (source == kernel) {
+            import qsym.report : queryReport;
+            assert(lifted && result.bindings.node(result.reduction.output).op == BoundOp.distributionPathUp);
+            auto observed = queryReport(a,result,true,"r",false,false,true,&syntax);
+            assert(observed.available && observed.law.display == rows.law.display);
+            assert(result.reduction.output.id == prefix.reduction.output.id);
+        }
+        return rows.available;
     }
     string bound(string n) {
         return kernel.replace("<n","<" ~ n).replace("=n","=" ~ n);

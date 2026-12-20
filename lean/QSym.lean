@@ -327,3 +327,4 @@ import QSym.CountedSpline
 import QSym.SplineTree
 import QSym.TerminalSpline
 import QSym.FractionalImage
+import QSym.OrderedPath

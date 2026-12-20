@@ -179,6 +179,17 @@ private Report normalizedScale(Arena a, FunctionResult result, string axis) {
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
+    // The ordered product is exact in any context. A terminal observation
+    // can have a stronger analytic theorem directly on the transition
+    // operator. Use its independently certified reduction if it succeeds.
+    auto prefix = result;
+    if (result.bindings !is null && result.bindings.beforePaths(prefix.reduction)) {
+        auto analytic = queryReport(a,prefix,markers,axis,mean,errorOnly,normalize,syntax,nestedMarkers);
+        if (analytic.available && (!mean || analytic.law.mean.length)) {
+            result = prefix;
+            return analytic;
+        }
+    }
     if (syntax !is null && (markers || !mean)) {
         import qsym.rowproduct : rowProduct;
         auto rows = rowProduct(a,result,axis,normalize,*syntax,markers,mean);
@@ -207,6 +218,21 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.meanTactic.length)
         report = Report.init;
     if (report.law.literal.length) return report;
+    // Finite expansion may have consumed *all* recursive calls while
+    // leaving open integrals. Retry that failed observation on the
+    // compact operator. This covers small counts and large counts alike.
+    if (!markers && !report.available && result.bindings !is null && !result.exhausted &&
+        !result.lowered && result.bindings.integrateContinuous()) {
+        auto compact = result;
+        if (result.bindings.compactFiniteRows(compact.reduction,0,true)) {
+            auto candidate = normalize ? terminalReport(a,compact,false,axis,syntax,nestedMarkers) :
+                unnormalizedReport(a,compact,false,syntax,nestedMarkers,axis);
+            if (candidate.available && (!mean || candidate.meanTactic.length && candidate.law.mean.length)) {
+                result = compact;
+                return candidate;
+            }
+        }
+    }
     if (normalize && !markers && !errorOnly) {
         import qsym.gaussianreport : gaussianOrder;
         auto order = gaussianOrder(a,result);

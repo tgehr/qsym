@@ -263,6 +263,8 @@ private struct Printer {
             case BoundOp.distributionSum:
                 auto index = b.typePool.view(b.type(b.at(n.a))).fields[0];
                 return call(index == b.scalarType(Sort.natural) ? "sumNatD" : "sumIntD");
+            case BoundOp.distributionPathDown: return call("pathDownD");
+            case BoundOp.distributionPathUp: return call("pathUpD");
             case BoundOp.distributionKernel: return call("kernelD");
             case BoundOp.distributionFixed: return call("fixedD");
             case BoundOp.lambda: return wrap(lambda(b.leanType(domain())),0);

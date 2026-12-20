@@ -21,6 +21,12 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
     auto ty = outcomeType(result, markers);
     enforce(ty != TypeId.init, "expected a distribution for the requested projection");
     auto b = result.bindings, ctx = b.empty(), original = result.original;
+    FunctionResult finish(BoundTerm query) {
+        auto reduction = b.normalize(query,4096,true);
+        if (!reduction.exhausted && b.integrateContinuous() && b.containsFixed(reduction.output.id))
+            reduction = b.eliminatePaths(reduction);
+        return FunctionResult(b,query,reduction);
+    }
     auto zero = a.real_(0), one = a.real_(1);
     BoundTerm mass(BoundTerm d) {
         return b.distribution(b.context(d), BoundOp.distributionMass, [d]);
@@ -59,7 +65,7 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
         });
         enforce(value != BoundTerm.init, "expected real numbers or a product of real numbers");
         // Each component already has its own weighted score and divisor.
-        return FunctionResult(b, value, b.normalize(value, 4096, true));
+        return finish(value);
     }
     if (kind == Query.cdf) {
         Sort sort;
@@ -82,7 +88,7 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
                                            : b.scalar(ctx, kind == Query.error ? one : zero);
         value = b.conditional(nonzero(total), value, empty);
     }
-    return FunctionResult(b, value, b.normalize(value, 4096, true));
+    return finish(value);
 }
 
 /// Terminal scalar queries already specify the real codomain. Avoid a

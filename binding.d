@@ -31,9 +31,9 @@ struct BoundTerm{
 	@property uint id()const{ return index; }
 	bool opEquals(BoundTerm rhs)const{ return owner is rhs.owner&&index==rhs.index; }
 }
-enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange,derivative,chooseN,popcount }
+enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange,derivative,chooseN,popcount,distributionPathDown,distributionPathUp }
 private bool distributionOperation(BoundOp op) @safe {
-	return op>=BoundOp.distributionDirac&&op<=BoundOp.distributionRange;
+	return op>=BoundOp.distributionDirac&&op<=BoundOp.distributionRange||op==BoundOp.distributionPathDown||op==BoundOp.distributionPathUp;
 }
 enum TensorOp:ubyte{ add,mul,dot,matvec,matmul,power }
 struct BoundNode{
@@ -54,7 +54,7 @@ private enum BindingRule:ushort{
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
-	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate
+	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2980,6 +2980,15 @@ final class Bindings{
 			case BoundOp.distributionLebesgue:enforce(!args.length,"Lebesgue takes no arguments"); output=pool.distribution(realType); break;
 			case BoundOp.distributionDirac:enforce(args.length==1,"Dirac takes one value"); output=pool.distribution(type(args[0])); break;
 			case BoundOp.distributionAdd:enforce(args.length==2,"distribution sum takes two arguments"); distributed(args[0]); enforce(type(args[0])==type(args[1]),"distribution types differ"); output=type(args[0]); break;
+			case BoundOp.distributionPathDown,BoundOp.distributionPathUp:{
+				enforce(args.length==2,"expected a transition operator and initial state");
+				auto f=pool.view(type(args[0]));
+				enforce(f.kind==TypeKind.function_&&f.fields[0]==f.fields[1]&&pool.view(f.fields[0]).kind==TypeKind.function_,
+					"expected a kernel operator");
+				output=pool.view(f.fields[0]).fields[1];
+				enforce(pool.view(output).kind==TypeKind.distribution,"expected a distribution-valued kernel");
+				break;
+			}
 			case BoundOp.distributionKernel:{
 				enforce(args.length==1,"expected a recursive kernel body");
 				auto f=pool.view(type(args[0]));
@@ -6092,7 +6101,7 @@ final class Bindings{
 		TypeId mapped(uint id){ return dimensions is null?types[id]:pool.map(types[id],dimensions); }
 		final switch(n.op){
 			case BoundOp.distributionZero:return distribution(target,n.op,[],pool.view(mapped(n.type)).fields[0]);
-			case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionLebesgue,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:return distribution(target,n.op,args);
+			case BoundOp.distributionPathDown,BoundOp.distributionPathUp,BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionLebesgue,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:return distribution(target,n.op,args);
 			case BoundOp.unit,BoundOp.vectorNil:return tuple(target,[],mapped(n.type));
 			case BoundOp.vectorCons,BoundOp.pair:return intern(BoundNode(n.op,target.index,typeId(mapped(n.type)),args[0].id,args[1].id));
 			case BoundOp.first,BoundOp.rest:return intern(BoundNode(n.op,target.index,typeId(mapped(n.type)),args[0].id));
@@ -17431,7 +17440,7 @@ final class Bindings{
 		}
 		return false;
 	}
-	package bool compactFiniteRows(ref BindingResult result,uint budget=0){
+	package bool compactFiniteRows(ref BindingResult result,uint budget=0,bool allowExpanded=false){
 		if(!result.exhausted&&!result.finiteReturns.length) return false;
 		bool eligible;
 		foreach(ref step;result.proofs){
@@ -17440,10 +17449,79 @@ final class Bindings{
 				break;
 			}
 		}
-		if(!eligible||!result.exhausted&&!containsFixed(result.output.id)) return false;
+		if(!eligible||!allowExpanded&&!result.exhausted&&!containsFixed(result.output.id)) return false;
 		auto compact=normalizeImpl(result.input,budget?budget:inputBudget(),true,32768,true);
 		if(compact.exhausted||!result.exhausted&&compact.output==result.output) return false;
 		result=compact;
+		return true;
+	}
+	/// Replace ranked calls bottom-up. The equality is exact even for
+	/// partial measures, so it lifts through binders and observations.
+	package BindingResult eliminatePaths(BindingResult result){
+		import qsym.orderedpath : CountedPath;
+		struct Item { uint output,proof=uint.max; }
+		Table!(uint,Item) memo;
+		auto prior=cast(uint)result.proofs.length;
+		uint add(BindingStep step){
+			auto id=cast(uint)result.proofs.length;
+			result.proofs~=step;
+			return id;
+		}
+		Item visit(uint id){
+			auto hit=memo.get(id,Item(uint.max));
+			if(hit.output!=uint.max) return hit;
+			auto n=nodes[id],ids=[n.a,n.b,n.c];
+			Item[3] parts;
+			bool changed;
+			foreach(i,x;ids) if(x!=uint.max){
+				parts[i]=visit(x);
+				changed|=parts[i].output!=x;
+			}
+			Item item=Item(id);
+			if(changed){
+				foreach(i,x;ids) if(x!=uint.max&&parts[i].proof==uint.max)
+					parts[i].proof=add(BindingStep(BindingRule.refl,x,x));
+				n.a=parts[0].output;
+				if(n.b!=uint.max) n.b=parts[1].output;
+				if(n.c!=uint.max) n.c=parts[2].output;
+				item.output=inheritHint(at(id),intern(n)).id;
+				item.proof=add(BindingStep(BindingRule.congr,id,item.output,parts[0].proof,parts[1].proof,parts[2].proof));
+			}
+			CountedPath path;
+			if(n.op==BoundOp.apply&&path.readRows(arena,this,item.output)){
+				auto ctx=context(at(id)),input=at(n.b);
+				if(path.upward){
+					auto pair=nodes[n.b];
+					pair.a=path.endInput(this);
+					input=intern(pair);
+				}
+				auto target=distribution(ctx,path.upward?BoundOp.distributionPathUp:BoundOp.distributionPathDown,
+					[at(nodes[n.a].a),input]);
+				auto p=add(BindingStep(BindingRule.kernelPath,item.output,target.id));
+				if(changed) p=add(BindingStep(BindingRule.trans,id,target.id,item.proof,p));
+				item=Item(target.id,p);
+			}
+			memo.set(id,item);
+			return item;
+		}
+		auto end=visit(result.output.id);
+		if(end.proof!=uint.max){
+			result.output=at(end.output);
+			result.proof=add(BindingStep(BindingRule.pathChain,result.input.id,end.output,result.proof,end.proof,prior));
+			result.steps+=cast(uint)result.proofs.length-prior;
+		}
+		return result;
+	}
+	/// Return the independently proved prefix of the reduction for
+	/// observers which reason about the original transition operator.
+	package bool beforePaths(ref BindingResult result){
+		if(result.proof>=result.proofs.length) return false;
+		auto p=result.proofs[result.proof];
+		if(p.rule!=BindingRule.pathChain||p.to!=result.output.id) return false;
+		result.output=at(result.proofs[p.left].to);
+		result.proof=p.left;
+		result.steps-=cast(uint)result.proofs.length-p.extra;
+		result.proofs=result.proofs[0..p.extra];
 		return true;
 	}
 	package BindingResult normalizeInput(BoundTerm term){
@@ -33176,6 +33254,8 @@ final class Bindings{
 					"Distribution.GraphFibre.realPushforwardOnValue":"Distribution.pushforwardOnValue";
 			case BoundOp.distributionDirac:return "Distribution.diracValue";
 			case BoundOp.distributionAdd:return "Distribution.addValue";
+			case BoundOp.distributionPathDown:return "Distribution.OrderedPath.downValue";
+			case BoundOp.distributionPathUp:return "Distribution.OrderedPath.upValue";
 			case BoundOp.distributionKernel:return "Distribution.Atomic.functionValue";
 			case BoundOp.distributionFixed:return "Distribution.Atomic.fixedValue";
 			case BoundOp.distributionRetry:return "Distribution.Atomic.retryValue";
@@ -33355,7 +33435,7 @@ final class Bindings{
 			switch(n.op){
 				case BoundOp.distributionZero:return "Distribution.zeroValue";
 				case BoundOp.distributionLebesgue:return "Distribution.lebesgueValue";
-				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:
+				case BoundOp.distributionPathDown,BoundOp.distributionPathUp,BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass:
 					return "("~valueOperation(n)~" "~child(n.a)~(n.b==uint.max?"":" "~child(n.b))~")";
 				case BoundOp.variable:return "(some "~vars[n.data]~")";
 				case BoundOp.scalar:return "(n"~to!string(n.data)~".eval ξ)";
@@ -37174,7 +37254,7 @@ final class Bindings{
 				case BoundOp.variable:
 					expr=".here"; foreach(j;0..n.data) expr="(.there "~expr~")";
 					expr=".var "~expr; break;
-				case BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.derivative,BoundOp.chooseN,BoundOp.popcount,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
+				case BoundOp.distributionPathDown,BoundOp.distributionPathUp,BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.derivative,BoundOp.chooseN,BoundOp.popcount,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
 					// Elaborate the indexed children first. The Lean function alone
 					// does not determine its binding type indices. Passing it first triggers
 					// coercion searches through Ty.denote for each reified node.
@@ -41097,7 +41177,7 @@ final class Bindings{
 						(guarded?"":" ("~name(q.c)~".eval ξ ρ)")~")"; break;
 				case BindingRule.conditionalDefined:
 					auto q=nodes[n.a]; proof=".definedConditional "~name(q.a)~" "~name(q.b)~" "~name(q.c); break;
-				case BindingRule.trans:proof=".trans "~proofName(p.left)~" "~proofName(p.right); break;
+				case BindingRule.pathChain,BindingRule.trans:proof=".trans "~proofName(p.left)~" "~proofName(p.right); break;
 				case BindingRule.invariantCases:
 					proof="Binding.Reduction.invariantCases "~proofName(p.left)~" "~proofName(p.right); break;
 				case BindingRule.beta:{
@@ -42691,6 +42771,27 @@ final class Bindings{
 				case BindingRule.definedByMass:
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.defined_of_mass ("~name(n.a)~".eval ξ ρ) (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))";
 					break;
+				case BindingRule.kernelPath:{
+					import qsym.orderedpath : CountedPath;
+					CountedPath path;
+					enforce(path.readRows(arena,this,p.from),"lost path decomposition");
+					auto target=nodes[p.to],state=nodes[target.b];
+					auto branch=nodes[nodes[nodes[target.a].a].a],step=nodes[path.upward?branch.b:branch.c];
+					auto next=path.next;
+					auto args=path.upward?name(state.a)~" "~name(state.b):name(target.b);
+					auto suffix="";
+					if(path.upward){
+						auto z=nodes[n.b].a;
+						auto zero=arena.isNumber(arena.at(nodes[z].data))?"rfl":"(by change Functions.castNZ.apply (some 0) = some 0; simp [Functions.castNZ, Function1.apply])";
+						suffix=" (zero := ("~name(z)~".eval ξ ρ)) (hz := "~zero~")";
+					}
+					auto body=path.simple?
+						name(path.transition)~" "~name(next)~" "~valueOperation(step)~" rfl rfl rfl (fun g t => rfl)":
+						name(path.row)~" rfl (fun g t => rfl) "~path.rowProof(this,&name);
+					proof=".ofEq (fun ξ ρ => Distribution.OrderedPath."~(path.upward?"up":"down")~
+						(path.simple?"_cert":"_rows")~" ξ ρ "~name(target.a)~" "~args~" "~name(path.stop)~" "~body~suffix~")";
+					break;
+				}
 				case BindingRule.kernelCounted:{
 					auto target=nodes[p.to],iteration=nodes[target.b],state=nodes[n.b];
 					auto zero=arena.isNumber(arena.at(nodes[state.a].data))?"rfl":"(by change Functions.castNZ.apply (some 0) = some 0; simp [Functions.castNZ, Function1.apply])";

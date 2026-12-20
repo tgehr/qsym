@@ -467,6 +467,14 @@ unittest {
         syntax.declare("n:ℕ,p:ℝ");
         auto r = syntax.run(a,source,[],Options(DensityMode.preserve,true));
         assert(!r.exhausted);
+        // The matcher consumes the same certified prefix as queryReport.
+        // Also check that the exact, context-independent rewrite survives.
+        auto path = r.reduction.output;
+        bool lifted = r.bindings.beforePaths(r.reduction);
+        if (source == forward) {
+            assert(lifted && r.bindings.node(path).op == BoundOp.distributionPathUp);
+            assert(r.bindings.node(r.reduction.output).op == BoundOp.apply);
+        }
         Term count;
         return forwardWalk(a,r.bindings,r.reduction.output.id,count,weight,m,seed,increment,markers,p,offset,flipped);
     }

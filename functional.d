@@ -723,6 +723,8 @@ struct FunctionSyntax{
 			result.scalarInput=lowered; result.scalar=simplify(a,lowered,facts,options);
 			result.lowered=!b.protectPointwiseDomain(result.reduction,lowered,result.scalar,options);
 		}
+		if(!domainQuery&&!result.lowered&&!result.exhausted&&b.integrateContinuous()&&b.containsFixed(result.reduction.output.id))
+			result.reduction=b.eliminatePaths(result.reduction);
 		return result;
 	}
 	string format(Arena a,FunctionResult result){
@@ -805,6 +807,9 @@ struct FunctionSyntax{
 			string[] bindings, labels;
 		}
 		Block block;
+		// Projection names for the pair (time, state) bound by a path.
+		struct State { string time, value; bool direct; }
+		State[string] pathFields;
 		const scoped=names.length>0;
 		void count(BoundTerm t){
 			if(++block.uses[t.id]>1) return;
@@ -884,6 +889,10 @@ struct FunctionSyntax{
 			string coefficient(uint id,string[] names,uint level){
 				auto text=render(b.at(id),names,depth+level+1,scalarType(Sort.real_));
 				if(numericLiteral(text)) return text[0]=='-'?"("~text~")":text;
+				// An ordered measure product is display syntax, not a scalar
+				// parser input. Preserve the whole coefficient as a factor.
+				import std.string : indexOf;
+				if(text.indexOf("∏(")>=0) return "("~text~")";
 				auto p=Parser(text).parseRawExpression();
 				// A product in coefficient position parses on the left. A
 				// nested scaling on the right is kept grouped by mixture.
@@ -897,6 +906,34 @@ struct FunctionSyntax{
 				string nested(uint id,bool parentheses=true){ return form(b.at(id),axis,names,level+1,parentheses); }
 				string grouped(string body){ return group?"("~body~")":body; }
 				switch(q.op){
+					case BoundOp.distributionPathUp,BoundOp.distributionPathDown:{
+						import qsym.orderedpath : CountedPath;
+						CountedPath path;
+						enforce(path.readPath(a,b,d.id),"lost ordered transition");
+						auto count=path.upward?(path.symbolic?value(path.length):scalar.format(a,path.count)):value(path.bound);
+						auto s=fresh([axis]~names,"s"),i=fresh([axis,s]~names,"i");
+						auto label=fresh([s,i,axis]~names,"state");
+						auto locals=[label,"#path"]~names;
+						pathFields[label]=State(path.upward?count:"0",s~"["~count~"]",path.direct);
+						auto end=form(b.at(path.stop),axis,locals,level+1,true);
+						pathFields[label]=State(path.upward?i:"("~count~") sub "~i,s~"["~i~"]",path.direct);
+						auto dest=s~"["~i~"+1]";
+						string row;
+						if(!path.simple) row=form(b.at(path.row),dest,locals,level+1,true);
+						else if(path.direct) row=form(b.at(path.transition),dest,locals,level+1,true);
+						else{
+							auto z=fresh([s,i,axis]~locals,"z");
+							auto draw=b.at(path.transition),type=typeName(pool.view(b.type(draw)).fields[0],locals);
+							auto update=render(b.at(path.next),[z]~locals,depth+level+1,b.type(b.at(path.next)));
+							row="(∫("~z~":"~type~"). "~unaryCall("δ",update)~"["~dest~"]·"~form(draw,z,locals,level+1,true)~")";
+						}
+						pathFields.remove(label);
+						auto seed=b.at(path.direct?path.initial:path.seed);
+						auto start=unaryCall("δ",render(seed,names,depth+level+1,b.type(seed)));
+						auto ty=typeName(b.type(seed),names);
+						if(!path.direct) ty="("~ty~")";
+						return "(∫("~s~":"~ty~"^("~count~"+1)). "~end~"·(∏(0≤"~i~"<"~count~"). "~row~")·"~start~"["~s~"[0]])";
+					}
 					case BoundOp.distributionZero:return "0";
 					case BoundOp.variable,BoundOp.global:return value(d.id)~"["~axis~"]";
 					case BoundOp.distributionLebesgue:return "λ["~axis~"]";
@@ -1054,6 +1091,12 @@ struct FunctionSyntax{
 			}
 			string projection(uint base,ulong index){
 				while(b.node(b.at(base)).op==BoundOp.rest){ base=b.node(b.at(base)).a; ++index; }
+				auto obj=b.node(b.at(base));
+				if(obj.op==BoundOp.variable) if(auto state=locals[obj.data] in pathFields){
+					if(!index) return state.time;
+					if(state.direct) return state.value;
+					return "get("~state.value~","~to!string(index-1)~")";
+				}
 				return "get("~child(base)~","~to!string(index)~")";
 			}
 			switch(n.op){
@@ -1112,7 +1155,7 @@ struct FunctionSyntax{
 					if(pool.view(b.type(t)).kind!=TypeKind.distribution) return "(if "~child(n.a)~" then "~child(n.b)~" else "~child(n.c)~")";
 					goto case BoundOp.distributionZero;
 				case BoundOp.distributionRange:return "rangeD("~child(n.a)~","~child(n.b)~")";
-				case BoundOp.distributionZero,BoundOp.distributionGraphFibre,BoundOp.distributionLebesgue,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionPushforwardOn,BoundOp.distributionBind:{
+				case BoundOp.distributionPathDown,BoundOp.distributionPathUp,BoundOp.distributionZero,BoundOp.distributionGraphFibre,BoundOp.distributionLebesgue,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionPushforwardOn,BoundOp.distributionBind:{
 					if((n.op==BoundOp.distributionScale||n.op==BoundOp.distributionAdd)&&strictMixture(t.id))
 						return mixture(t.id,0,0);
 					auto axis=fresh(locals,t==result.reduction.output&&result.outputAxis.length?result.outputAxis:axisHint(t.id));
@@ -1138,7 +1181,7 @@ struct FunctionSyntax{
 				case BoundOp.first:return projection(n.a,0);
 				case BoundOp.rest:
 					auto v=pool.view(b.type(b.at(n.a))); string text="(";
-					foreach(i;1..v.fields.length){ if(i!=1) text~=","; text~="get("~child(n.a)~","~to!string(i)~")"; }
+					foreach(i;1..v.fields.length){ if(i!=1) text~=","; text~=projection(n.a,i); }
 					if(v.fields.length==2) text~=","; return text~")";
 				case BoundOp.get:
 					auto index=b.node(b.at(n.b));
@@ -1181,6 +1224,11 @@ struct FunctionSyntax{
 					return "("~operand(n.a)~"="~operand(n.b)~")";
 				case BoundOp.apply:
 					auto f=b.node(b.at(n.a));
+					if(f.op==BoundOp.variable&&locals[f.data]=="#path"){
+						import qsym.orderedpath : CountedPath;
+						auto next=b.at(CountedPath.nextOf(b,t.id));
+						return unaryCall("δ",render(next,locals,depth+1,b.type(next)));
+					}
 					if(f.op==BoundOp.distributionKernel||f.op==BoundOp.fixed){
 						import qsym.productterm : distributionFactors;
 						BoundTerm count,kernel;
@@ -1208,6 +1256,8 @@ struct FunctionSyntax{
 				case BoundOp.holds:return "holds("~child(n.a)~")";
 				case BoundOp.guard:return "guard("~child(n.a)~","~child(n.b)~")";
 				case BoundOp.variable:
+					if(auto state=locals[n.data] in pathFields)
+						return "("~state.time~","~(state.direct?"":"…")~state.value~")";
 					Sort sort; if(!scalarSort(b.type(t),sort)) return locals[n.data]; break;
 				case BoundOp.scalar,BoundOp.primitive:break;
 				default:assert(0);
@@ -1342,7 +1392,7 @@ struct FunctionSyntax{
 				auto end=closed.indexOf("). ");
 				if(end>=0){
 					auto body=closed[cast(size_t)end+3..$];
-					if(distributionOutputAxis(Parser(body).parseRawExpression()).length) return body;
+					if(body.indexOf("∏(")<0&&distributionOutputAxis(Parser(body).parseRawExpression()).length) return body;
 					return closed;
 				}
 			}
