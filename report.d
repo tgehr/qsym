@@ -1498,6 +1498,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.splinereport : countedSpline;
     auto iteration = countedSpline(a,result,axis,syntax);
     if (iteration.available) return iteration;
+    import qsym.lazywalk : countedLazy;
+    auto lazyLaw = countedLazy(a,result,axis,syntax);
+    if (lazyLaw.available) return lazyLaw;
     auto spline = splineReport(a,result,false,axis);
     if (spline.tactic.length)
         return Report(spline.law,"BoundedEq",spline.tactic,spline.tactic,true,"qsym_spline_mass");
@@ -1848,6 +1851,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.splinereport : countedSpline;
             auto iteration = countedSpline(a,result,axis,syntax);
             if (iteration.available) return iteration;
+            import qsym.lazywalk : countedLazy;
+            auto lazyLaw = countedLazy(a,result,axis,syntax);
+            if (lazyLaw.available) return lazyLaw;
             auto spline = splineReport(a,result,false,axis);
             if (spline.tactic.length)
                 return Report(spline.law,"BoundedEq",spline.tactic,null,true,"qsym_spline_mass");

@@ -345,4 +345,5 @@ import QSym.SmoothEndpoints
 import QSym.ProjectedWalk
 import QSym.OrbitInput
 import QSym.BlockWalk
+import QSym.LazyWalk
 import QSym.AtomLocation
