@@ -321,6 +321,8 @@ private struct UniformWalk {
     bool upward;
     Interval source;
     Rational seed, scale, slope = Rational(1), offset;
+    Rational seedSlope = Rational(1), seedShift;
+    bool mapped;
 
     bool read(Arena a, FunctionResult result) {
         import qsym.randomwalkchecked : Walk;
@@ -339,8 +341,14 @@ private struct UniformWalk {
         auto w = Walk(a,b);
         auto reader = Reader(a,b);
         CountedPath path;
-        if (!path.read(a,b,root) ||
-            !(draw ? w.variable(path.initial,0) : reader.constant(path.initial,seed))) return false;
+        if (!path.read(a,b,root)) return false;
+        if (draw) {
+            Reader.AffineForm!1 input;
+            if (!reader.affine(path.initial,1,input) || input.slope[0].zero) return false;
+            seedSlope = input.slope[0];
+            seedShift = input.offset;
+            mapped = !w.variable(path.initial,0);
+        } else if (!reader.constant(path.initial,seed)) return false;
         count = path.count;
         upward = path.upward;
         stop = path.stop;
@@ -586,8 +594,9 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
     auto w = Walk(a,b);
     auto root = result.reduction.output.id;
     auto recursive = b.containsFixed(root);
-    if (!recursive && w.node(root).op != BoundOp.distributionAdd) return Report.init;
-    bool symbolic, convolved;
+    auto exitTree = !recursive && w.node(root).op == BoundOp.distributionBind;
+    if (!recursive && !exitTree && w.node(root).op != BoundOp.distributionAdd) return Report.init;
+    bool symbolic, convolved, genericDraw, splitDraw;
     Term[] lengths;
     Rational mass;
     string steps;
@@ -680,7 +689,8 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
         auto bind = w.node(id).op == BoundOp.distributionBind;
         uint left, right;
         Rational c;
-        if ((bind && !exit) || !split(id,left,right,c)) return leaf(id,factor);
+        if ((bind && !exit && !b.containsFixed(id)) || !split(id,left,right,c)) return leaf(id,factor);
+        if (bind && !exit) splitDraw = true;
         auto tactic = bind ? "\n  qsym_mix_bind_" : "\n  qsym_mix_";
         if (right != uint.max) {
             steps ~= tactic ~ "add";
@@ -694,46 +704,47 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
         return "(.scale (" ~ c.toString ~ ") " ~ body ~ ")";
     }
 
+    // The same linear combination may have been unfolded. Treat each
+    // finite affine component as a tree of exits at rank zero, including
+    // choices that first become visible after crossing some binders.
+    string flat(uint id, Rational factor) {
+        import qsym.uniformreport : uniformLaw;
+        UniformTree tree;
+        if (!tree.read(a,result,id,false)) return null;
+        steps ~= "\n  qsym_mix_leaf" ~ tree.proof;
+        mass = mass+factor;
+        auto xs = tree.boxes;
+        if (!xs.length) {
+            auto x = tree.offset;
+            laws ~= Component(factor,null,"δ(" ~ x.toString ~ ")[@axis@]");
+            means.add(factor*x,"");
+            return "(.leaf 0 (" ~ x.toString ~ ") [])";
+        }
+        convolved |= xs.length > 1;
+        auto pdf = xs.length == 1 ? uniformLaw(xs[0]).density : factored(xs,Rational(0),axis);
+        laws ~= Component(factor,null,pdf ~ "·λ[@axis@]");
+        foreach (box; xs) means.add(factor*(box.lo+box.hi)/Rational(2),"");
+        return "(.leaf 0 0 [" ~ tree.args.join(",") ~ "])";
+    }
+
     string component(uint id, Rational factor) {
+        if (!b.containsFixed(id)) {
+            steps ~= "\n  qsym_mix_point";
+            auto end = linear(id,factor,&flat,true);
+            return end.length ? "(.point 0 " ~ end ~ ")" : null;
+        }
         UniformWalk walk;
         uint stop;
         Interval prefix;
         Gaussian g;
         bool drawn, uniformInput;
         auto v = w.node(id);
-        // The same linear combination may already have been unfolded.
-        // Treat a finite affine image as the exit at rank zero.
-        if (!b.containsFixed(id)) {
-            UniformTree tree;
-            if (tree.read(a,result,id,false) && tree.boxes.length) {
-                import qsym.uniformreport : uniformLaw;
-                steps ~= "\n  qsym_mix_point\n  qsym_mix_leaf" ~ tree.proof;
-                auto xs = tree.boxes;
-                convolved |= xs.length > 1;
-                auto pdf = xs.length == 1 ? uniformLaw(xs[0]).density : factored(xs,Rational(0),axis);
-                laws ~= Component(factor,null,pdf ~ "·λ[@axis@]");
-                mass = mass+factor;
-                foreach (box; xs) means.add(factor*(box.lo+box.hi)/Rational(2),"");
-                return "(.point 0 (.leaf 0 0 [" ~ tree.args.join(",") ~ "]))";
-            }
-        }
         if (v.op == BoundOp.distributionBind && w.node(v.b).op == BoundOp.lambda) {
             uniformInput = interval(a,b,v.a,prefix);
             drawn = uniformInput || weight(a,b,w.node(v.a),g);
             if (drawn) id = w.node(v.b).a;
         }
-        if (!walk.readStep(a,result,id,stop,drawn)) {
-            import qsym.orbit : Reader;
-            Rational x;
-            if (drawn || v.op != BoundOp.distributionDirac ||
-                b.typePool.view(b.type(b.at(v.a))).kind != TypeKind.real_ ||
-                !Reader(a,b).constant(v.a,x)) return null;
-            steps ~= "\n  qsym_mix_point\n  qsym_mix_leaf\n  qsym_tree_point";
-            laws ~= Component(factor,null,"δ(" ~ x.toString ~ ")[@axis@]");
-            mass = mass+factor;
-            means.add(factor*x,"");
-            return "(.point (" ~ x.toString ~ ") (.leaf 1 0 []))";
-        }
+        if (!walk.readStep(a,result,id,stop,drawn)) return null;
         string n, N;
         Rational count;
         auto unknown = !a.isNumber(walk.count);
@@ -749,9 +760,18 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
         auto seed = walk.seed, y = fresh("y",axis ~ n);
         string wrap;
         auto mergeBox = uniformInput && m.one;
+        auto original = prefix;
         if (drawn) {
+            if (walk.mapped) {
+                if (!mergeBox) return null;
+                auto lo = walk.seedSlope*prefix.lo+walk.seedShift;
+                auto hi = walk.seedSlope*prefix.hi+walk.seedShift;
+                prefix = Interval(min(lo,hi),max(lo,hi));
+            }
+            genericDraw |= !mergeBox;
             seed = uniformInput ? (prefix.lo+prefix.hi)/Rational(2) : g.mean;
-            steps ~= mergeBox ? "\n  qsym_mix_box y" ~ prefix.arguments :
+            steps ~= walk.mapped ? "\n  qsym_mix_affine y" ~ original.arguments :
+                mergeBox ? "\n  qsym_mix_box y" ~ prefix.arguments :
                 uniformInput ? "\n  qsym_mix_uniform y" ~ prefix.arguments : "\n  qsym_mix_gauss y";
             auto source = uniformInput ? "(.uniform" ~ prefix.arguments ~ ")" :
                 text("(.gauss (",g.mean.toString,") (",g.variance.toString,"))");
@@ -813,13 +833,22 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
         }
         auto e = linear(stop,factor,&exit,true);
         if (!e.length) return null;
+        if (walk.mapped)
+            return text("(.drawAffine",original.arguments," (",N,") (",walk.seedSlope.toString,") (",
+                        walk.seedShift.toString,") (",m.toString,")",bounds,e,")");
         if (mergeBox) return text("(.drawBox",prefix.arguments," (",N,")",bounds,e,")");
         return text(wrap,"(.walk (",N,") ",drawn ? "y" : "(" ~ seed.toString ~ ")",
                     " (",m.toString,")",bounds,e,")",drawn ? "))" : "");
     }
 
+    if (exitTree) {
+        uint left, right;
+        Rational c;
+        if (!split(root,left,right,c)) return Report.init;
+    }
     auto model = linear(root,Rational(1),&component);
-    if (!model.length || !mass.one || (!recursive && !convolved)) return Report.init;
+    if (!model.length || !mass.one || (!recursive && !convolved) || (splitDraw && genericDraw))
+        return Report.init;
     auto value = "Distribution.Uniform.Spline.Mixture.law " ~ model;
     auto proof = "qsym_mix_begin " ~ model ~ steps;
     auto law = Collected(collected(),"ℝ",value,"1","fun x => (x : ℝ)",means.render,"0","1");

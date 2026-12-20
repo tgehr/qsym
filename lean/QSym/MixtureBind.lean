@@ -146,13 +146,76 @@ theorem Stop.factor (h : Factored p r q) (ha : a.good) (hq : Stop q x a) :
       ⟨⟨_,rfl⟩,Exit.defined (w := (0,1)) zero_lt_one ha hf _ _ _⟩)).symm.trans ?_
   simp only [Exit.run,Exit.fold,Tree.observe,integrate_scaleValue]
 
+namespace Mixture
+
+/-- These reports have no residual parameter integrals. Their bounded
+observations exist on each branch, even for signed coefficients. -/
+@[simp] def collapsed : Mixture → Prop
+  | .walk .. | .point .. => True
+  | .add a b => collapsed a ∧ collapsed b
+  | .scale _ a => collapsed a
+  | .draw .. => False
+
+theorem bounded_defined {s : Mixture} (h : s.good ∧ s.collapsed)
+    {f : ℝ → ℝ} (hf : Measurable f) (hb : ∃ C, ∀ x, ‖f x‖ ≤ C) :
+    Value.Defined (Tree.observe s.law f) := by
+  induction s with
+  | walk n x m w a =>
+    rw [law, ← show Tree.observe (a.run n x m w) f = Tree.observe (a.model n x m w) f
+      from Exit.report h.1.1 h.1.2 n x m f hf hb]
+    exact Exit.defined h.1.1 h.1.2 (Or.inl ⟨hf,hb⟩) n x m
+  | point x a =>
+    rw [law, ← show Tree.observe (a.run 0 x 1 (0,1)) f = Tree.observe (a.model 0 x 1 (0,1)) f
+      from Exit.report (w := (0,1)) zero_lt_one h.1 0 x 1 f hf hb]
+    exact Exit.defined (w := (0,1)) zero_lt_one h.1 (Or.inl ⟨hf,hb⟩) 0 x 1
+  | add a b ih jh =>
+    rw [law,Tree.observe,integrate_addValue,Value.defined_add]
+    exact ⟨ih ⟨h.1.1,h.2.1⟩,jh ⟨h.1.2,h.2.2⟩⟩
+  | scale r a ih =>
+    rw [law,Tree.observe,integrate_scaleValue,Value.defined_mul]
+    exact ⟨⟨_,rfl⟩,ih ⟨h.1,h.2⟩⟩
+  | draw => exact False.elim h.2
+
+theorem Model.join {s t : Mixture} (h : Joined p q u)
+    (hs : s.good ∧ s.collapsed) (ht : t.good ∧ t.collapsed) (hq : Model q s) (hu : Model u t) :
+    Model p (.add s t) := by
+  constructor
+  · intro f hf hb
+    have e := h f
+    unfold Tree.observe at e
+    rw [hq.1 f hf hb,hu.1 f hf hb] at e
+    rw [law,integrate_addValue]
+    exact (e.eq_of_defined ((Value.defined_add _ _).mpr
+      ⟨bounded_defined hs hf hb,bounded_defined ht hf hb⟩)).symm
+  · have e := h id
+    rw [hq.2,hu.2] at e
+    exact e _ rfl
+
+theorem Model.factor {s : Mixture} (h : Factored p r q)
+    (hs : s.good ∧ s.collapsed) (hq : Model q s) : Model p (.scale r s) := by
+  constructor
+  · intro f hf hb
+    have e := h f
+    unfold Tree.observe at e
+    rw [hq.1 f hf hb] at e
+    rw [law,integrate_scaleValue]
+    exact (e.eq_of_defined ((Value.defined_mul _ _).mpr
+      ⟨⟨_,rfl⟩,bounded_defined hs hf hb⟩)).symm
+  · have e := h id
+    rw [hq.2] at e
+    exact e _ rfl
+end Mixture
+
+#qsym_check_axioms Mixture.Model.join
+#qsym_check_axioms Mixture.Model.factor
+
 #qsym_check_axioms Joined.bind
 #qsym_check_axioms Factored.bind
 #qsym_check_axioms Stop.join
 #qsym_check_axioms Stop.factor
 
 macro "qsym_mix_bind_add" : tactic => `(tactic| (
-  apply Stop.join
+  first | apply Stop.join | apply Mixture.Model.join
   · repeat' first
     | with_reducible apply Joined.direct
     | with_reducible apply Joined.input
@@ -162,7 +225,7 @@ macro "qsym_mix_bind_add" : tactic => `(tactic| (
 ))
 
 macro "qsym_mix_bind_scale" : tactic => `(tactic| (
-  apply Stop.factor
+  first | apply Stop.factor | apply Mixture.Model.factor
   · repeat' first
     | with_reducible apply Factored.direct
     | with_reducible apply Factored.input

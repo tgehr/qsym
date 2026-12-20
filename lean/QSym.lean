@@ -335,3 +335,4 @@ import QSym.CountingEvidence
 import QSym.ThresholdBind
 import QSym.PrefixSpline
 import QSym.MixtureBind
+import QSym.AffinePrefix
