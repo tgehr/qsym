@@ -495,7 +495,7 @@ package Report rowProduct(Arena a, FunctionResult r, string axis, bool normalize
                           bool markers = true, bool mean = false) {
     Term[] lengths;
     auto result = productReport(a,r,axis,normalize,syntax,lengths,markers,mean);
-    result.lengths = lengths;
+    result.scalarParameters = lengths;
     return result;
 }
 

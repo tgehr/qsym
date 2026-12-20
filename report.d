@@ -67,7 +67,7 @@ struct Report {
     bool readableLaw; // the displayed law contains an embedded Binding expression
 
     import qsym.ir : Term;
-    Term[] lengths; // arbitrary natural bounds with a scalar domain obligation
+    Term[] scalarParameters; // bounds or atom locations with a domain obligation
 
     import qsym.orbit : LatticeCDF;
     LatticeCDF lowerRay;

@@ -242,7 +242,7 @@ private Report counted(Arena a, Loop loop, FunctionSyntax* syntax) {
     auto report = Report(law,"BoundedEq",tactic,tactic,true,mass);
     report.symbolicLaw = symbolic;
     report.leanMean = extent ~ " / 2^" ~ count;
-    report.lengths = lengths;
+    report.scalarParameters = lengths;
     return report;
 }
 

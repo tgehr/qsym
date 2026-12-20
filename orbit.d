@@ -875,3 +875,61 @@ unittest{
 	assert(latticeLaw(a,stride.bindings,stride.reduction.output,law));
 	assert(law.mass==Rational(2)/Rational(3)&&law.moment==Rational(2)/Rational(9));
 }
+
+/// Present an affine recurrence by applying z ↦ a*z+b
+/// n times, then z ↦ c*z+d. If a power is too large to display expanded,
+/// preserve its exact factored form instead.
+package struct AffineRank {
+    import std.string : indexOf;
+    private static string paren(string x) { return "(" ~ x ~ ")"; }
+
+    string n;
+    bool symbolic;
+    Rational count;
+
+    string atom() {
+        if (n.indexOf('+') >= 0 || n.indexOf('·') >= 0 || n.indexOf('^') >= 0 ||
+            n.indexOf(' ') >= 0 || n.indexOf('-') >= 0) return paren(n);
+        return n;
+    }
+
+    string orbit(Rational seed, Rational a, Rational b, Rational c, Rational d, out Rational value) {
+        Rational k, r;
+        string t;
+        if (a.one) {
+            k = c*b;
+            r = c*seed+d;
+            t = atom();
+            if (!symbolic) {
+                value = k*count+r;
+                return null;
+            }
+        } else {
+            auto fixed = b/(Rational(1)-a);
+            k = c*(seed-fixed);
+            r = c*fixed+d;
+            if (!symbolic && count.small) {
+                auto p = Rational(1), base = a;
+                bool expand = true;
+                for (auto j=count.integer; j>0; j>>=1) {
+                    if (j&1) p = p*base;
+                    if (p.words > 2048 || base.words > 2048) { expand = false; break; }
+                    if (j > 1) base = base*base;
+                }
+                if (expand) {
+                    value = k*p+r;
+                    return null;
+                }
+            }
+            auto base = a.integral && a >= Rational(0) ? a.toString : paren(a.toString);
+            if (k == a && a > Rational(0)) {
+                k = Rational(1);
+                t = base ~ "^" ~ paren(n ~ "+1");
+            } else t = base ~ "^" ~ atom();
+        }
+        if (k.zero) { value = r; return null; }
+        auto result = (k.one ? "" : (-k).one ? "-" : k.toString ~ "·") ~ t;
+        if (!r.zero) result ~= (r > Rational(0) ? "+" : "") ~ r.toString;
+        return result;
+    }
+}

@@ -265,25 +265,28 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         }
     }
     string linear, densityMass, checkedMean;
-    if (report.lengths.length) {
+    if (report.scalarParameters.length) {
         import qsym.domain : simplifyDomain;
+        import qsym.ir : Sort;
         import qsym.simplify : Options, DensityMode;
         import qsym.proof : exportDomainLean, ScalarClaims;
         import qsym.readable : readableScalar;
         import std.string : indexOf, replace;
         string rewrites;
-        foreach (i, count; report.lengths) {
+        foreach (i, count; report.scalarParameters) {
             auto resultDomain = simplifyDomain(arena,count,[],Options(DensityMode.preserve,true));
             enforce(!resultDomain.exhausted && resultDomain.output == arena.boolean(true),
-                "uncertified product bound");
+                "uncertified scalar parameter");
             auto proof = exportDomainLean(arena,count,resultDomain,ScalarClaims.refinement);
             auto start = proof.indexOf(header);
             enforce(start >= 0,"unrecognized domain certificate header");
-            auto name = text("Length",i);
+            bool realPoint = arena.sort(count) == Sort.real_;
+            auto name = text(realPoint ? "Location" : "Length",i);
             code ~= proof[start+header.length..$]
                 .replace("QSym.Certificate","QSym." ~ name ~ ".Certificate")
                 .replace("QSym.DomainCertificate","QSym." ~ name ~ ".DomainCertificate");
-            linear ~= text("  have h",name," := Distribution.IndependentProduct.eval_scalarLength ξ ",
+            auto lemma = realPoint ? "Uniform.Spline.eval_location" : "IndependentProduct.eval_scalarLength";
+            linear ~= text("  have h",name," := Distribution.",lemma," ξ ",
                 readableScalar(arena,count.id)," ((",name,".DomainCertificate.domain_iff ξ).mpr rfl)\n");
             rewrites ~= ", h" ~ name;
         }

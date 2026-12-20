@@ -50,7 +50,7 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     auto report = binaryLaw(axis,n,N,q,m,seed,jump,source,
         symbolic ? vars[slot(parameter)].name : null,symbolic ? text("(ξ.real ",slot(parameter),")") : null,
         drift,flipped,plan,countdown);
-    report.lengths = lengths;
+    report.scalarParameters = lengths;
     return report;
 }
 

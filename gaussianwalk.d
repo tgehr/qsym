@@ -4,7 +4,7 @@ import qsym.collected : Collected;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Rational, Term;
 import qsym.mixedreport : affineBranch, GaussianPlan, gaussianDensity;
-import qsym.orbit : Reader;
+import qsym.orbit : Reader, AffineRank;
 import qsym.orderedpath : CountedPath;
 import qsym.report : Report;
 import qsym.rowproduct : lengthNames;
@@ -27,61 +27,6 @@ private string factor(string expression) {
     return expression;
 }
 
-/// Present both moments with the same scalar recurrence: apply z ↦ a*z+b
-/// n times, then z ↦ c*z+d. If a power is too large to display expanded,
-/// preserve its exact factored form instead.
-private struct Length {
-    string n;
-    bool symbolic;
-    Rational count;
-
-    string atom() {
-        if (n.indexOf('+') >= 0 || n.indexOf('·') >= 0 || n.indexOf('^') >= 0 ||
-            n.indexOf(' ') >= 0 || n.indexOf('-') >= 0) return paren(n);
-        return n;
-    }
-
-    string orbit(Rational seed, Rational a, Rational b, Rational c, Rational d, out Rational value) {
-        Rational k, r;
-        string t;
-        if (a.one) {
-            k = c*b;
-            r = c*seed+d;
-            t = atom();
-            if (!symbolic) {
-                value = k*count+r;
-                return null;
-            }
-        } else {
-            auto fixed = b/(Rational(1)-a);
-            k = c*(seed-fixed);
-            r = c*fixed+d;
-            if (!symbolic && count.small) {
-                auto p = Rational(1), base = a;
-                bool expand = true;
-                for (auto j=count.integer; j>0; j>>=1) {
-                    if (j&1) p = p*base;
-                    if (p.words > 2048 || base.words > 2048) { expand = false; break; }
-                    if (j > 1) base = base*base;
-                }
-                if (expand) {
-                    value = k*p+r;
-                    return null;
-                }
-            }
-            auto base = a.integral && a >= Rational(0) ? a.toString : paren(a.toString);
-            if (k == a && a > Rational(0)) {
-                k = Rational(1);
-                t = base ~ "^" ~ paren(n ~ "+1");
-            } else t = base ~ "^" ~ atom();
-        }
-        if (k.zero) { value = r; return null; }
-        auto result = (k.one ? "" : (-k).one ? "-" : k.toString ~ "·") ~ t;
-        if (!r.zero) result ~= (r > Rational(0) ? "+" : "") ~ r.toString;
-        return result;
-    }
-}
-
 package Report countedGaussian(Arena arena, FunctionResult result, FunctionSyntax* syntax) {
     auto terms = result.bindings;
     if (terms is null || result.lowered || result.exhausted || result.scalarOnly ||
@@ -98,7 +43,7 @@ package Report countedGaussian(Arena arena, FunctionResult result, FunctionSynta
         !affineBranch(arena,result,path.transition,false,step,true) || step.singleton ||
         !affineBranch(arena,result,path.stop,false,exit,true) || exit.singleton ||
         (!step.sampled && !exit.sampled)) return Report.init;
-    Length length;
+    AffineRank length;
     Term[] lengths;
     string N;
     length.symbolic = !arena.isNumber(path.count);
@@ -162,7 +107,7 @@ package Report countedGaussian(Arena arena, FunctionResult result, FunctionSynta
     law.density = pdf;
     auto report = Report(law,"BoundedEq",tactic,tactic,true,"qsym_walk_mass");
     report.symbolicLaw = length.symbolic;
-    report.lengths = lengths;
+    report.scalarParameters = lengths;
     report.leanMean = ns ~ "center" ~ start ~ finish;
     return report;
 }

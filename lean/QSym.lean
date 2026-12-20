@@ -342,3 +342,7 @@ import QSym.GaussianMixture
 import QSym.IntervalProduct
 import QSym.GaussianWalk
 import QSym.SmoothEndpoints
+import QSym.ProjectedWalk
+import QSym.OrbitInput
+import QSym.BlockWalk
+import QSym.AtomLocation
