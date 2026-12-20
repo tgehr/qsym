@@ -1469,6 +1469,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return Report(gaussian.law,gaussian.relation,gaussian.tactic,
                       gaussian.law.mean.length ? gaussian.tactic : null,true,
                       gaussian.relation == "BoundedEq" ? "apply Distribution.Gaussian.mass_one <;> norm_num" : null);
+    import qsym.mellin : productDensity;
+    auto mulLaw = productDensity(a,result,syntax);
+    if (mulLaw.available) return mulLaw;
     import qsym.uniformreport : uniformReport;
     auto uniform = uniformReport(a,result);
     if (uniform.tactic.length)
@@ -1794,6 +1797,11 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
     if (!law.literal.length) {
+        if (!markers) {
+            import qsym.mellin : productDensity;
+            auto product = productDensity(a,result,syntax,false);
+            if (product.available) return product;
+        }
         auto band = window(a,result,markers,false,axis);
         if (band.available) return band;
         auto counts = counting(a,result,markers,axis,false);

@@ -327,9 +327,11 @@ import QSym.CountedSpline
 import QSym.SplineTree
 import QSym.TerminalSpline
 import QSym.FractionalImage
+import QSym.CountedMellin
 import QSym.LatticeCDF
 import QSym.MixtureSpline
 import QSym.OrderedPath
 import QSym.CountingEvidence
+import QSym.ThresholdBind
 import QSym.PrefixSpline
 import QSym.MixtureBind
