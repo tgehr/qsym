@@ -733,13 +733,15 @@ struct FunctionSyntax{
 	/// Print the form of a distribution at a coordinate bound by the caller.
 	/// The surrounding display supplies its type, even for zero or an integral
 	/// whose body alone would not determine the carrier.
-	string formatAt(Arena a,FunctionResult result,string axis){
+	/// For a compound coordinate, reserve the variables that will occur
+	/// in it once the caller instantiates its output names.
+	string formatAt(Arena a,FunctionResult result,string axis,string[] reserved=null){
 		auto b=result.bindings;
 		enforce(b !is null&&!result.scalarOnly&&!result.lowered&&
 			pool.view(b.type(result.reduction.output)).kind==TypeKind.distribution,"expected a distribution");
 		enforce(axis.length,"missing output coordinate");
 		result.outputAxis=null;
-		return formatImpl(a,result,false,null,axis);
+		return formatImpl(a,result,false,null,axis,reserved);
 	}
 	/// Render a subterm in a surrounding display binder. Names are in
 	/// de Bruijn order, with the innermost variable first.
@@ -758,8 +760,8 @@ struct FunctionSyntax{
 	string formatOutcomes(Arena a,FunctionResult result){
 		return formatImpl(a,result,true);
 	}
-	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null,string coordinate=null){
-		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names,coordinate));
+	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null,string coordinate=null,string[] reserved=null){
+		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names,coordinate,reserved));
 		if(result.scalarOnly||result.lowered) return scalar.format(a,result.scalar.output);
 		auto b=result.bindings;
 		Table!(string,bool) free;
@@ -778,6 +780,7 @@ struct FunctionSyntax{
 		if(coordinate.length){
 			enforce(!free.get(coordinate,false),"output coordinate conflicts with a free variable: "~coordinate);
 			free.set(coordinate,true);
+			foreach(name;reserved) free.set(name,true);
 		}
 		string fresh(string[] locals,string preferred=""){
 			if(!preferred.length) preferred="x";

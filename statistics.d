@@ -23,6 +23,8 @@ struct Statistics {
     // its reported real value is defined.
     BindingResult division, domain;
     bool symbolic;
+    import qsym.eventlaw : GuardedEvent;
+    GuardedEvent* guardedEvent;
 }
 
 /// Real score in the scope of a single outcome, with Booleans scored as indicators.

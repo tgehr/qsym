@@ -60,11 +60,18 @@ package Report rowResidual(Walk w, FunctionResult r, ref FunctionSyntax syntax, 
                 .replace("get(" ~ access ~ ",1)",name).replace(access,name).replace(state,packed[j]);
         }
         auto product = f.display.replace("@axis@",name);
-        display = text("bindD((",product,"),λ(",name,"). ",display,")");
-        literal = text("Distribution.bindValue (",f.literal,") (some fun ",f.sample(j)," =>\n  ",literal,")");
+        auto checked = f.cell !is null && f.cell.checked;
+        display = text(checked ? "bindChecked((" : "bindD((",product,"),λ(",name,"). ",display,")");
+        literal = text(checked ? f.literal ~ " (fun " : "Distribution.bindValue (" ~ f.literal ~ ") (some fun ",
+            f.sample(j)," =>\n  ",literal,")");
     }
     auto law = Collected(display,carrier,literal);
     auto result = Report(law,"Factored",tactic ~ "all_goals rfl",null,true);
+    foreach (f; factors) if (f.cell !is null) {
+        import qsym.report : ProductProof;
+        if (result.composition is null) result.composition = new ProductProof;
+        result.composition.cells ~= f.cell;
+    }
     result.symbolicLaw = true;
     result.readableLaw = true;
     return result;

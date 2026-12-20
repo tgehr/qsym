@@ -359,3 +359,10 @@ import QSym.RowBind
 import QSym.RealMean
 import QSym.NatFill
 import QSym.RealFill
+
+import QSym.CellStep
+import QSym.Parametric
+import QSym.Symmetric
+import QSym.EventLaw
+import QSym.CellMarginal
+import QSym.CellEvents

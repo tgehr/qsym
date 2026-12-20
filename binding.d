@@ -17122,6 +17122,20 @@ final class Bindings{
 		}
 		promoted=source.id; return tuple(ctx,output,type(t));
 	}
+	// Moving a stored value in front of a lazy lookup requires a total
+	// expression. Keep the primitive domain table as the source of truth.
+	package bool totalCell(BoundTerm t){
+		if(definitionallyTotal(t)) return true;
+		auto n=node(t);
+		if(n.op==BoundOp.scalar){
+			Number value;
+			return literalNumber(arena.at(n.data),value);
+		}
+		if(n.op==BoundOp.conditional)
+			return totalCell(at(n.a))&&totalCell(at(n.b))&&totalCell(at(n.c));
+		if(n.op!=BoundOp.pair&&n.op!=BoundOp.vectorCons&&!domainStrict(n)) return false;
+		return totalCell(at(n.a))&&(n.b==uint.max||totalCell(at(n.b)));
+	}
 	private bool definitionallyTotal(BoundTerm t){
 		auto n=node(t);
 		if(n.op==BoundOp.variable||n.op==BoundOp.global||n.op==BoundOp.lambda||n.op==BoundOp.typeValue||n.op==BoundOp.unit||n.op==BoundOp.vectorNil) return true;

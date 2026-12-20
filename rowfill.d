@@ -153,8 +153,8 @@ package struct Fill {
         return true;
     }
 
-    bool read(uint root, ref FunctionSyntax syntax) {
-        if (!loop.read(root)) return false;
+    // Optional compact views of a validated transition.
+    bool compact(uint root, ref FunctionSyntax syntax) {
         auto bitSeed = boolean(initialValue,true) || boolean(initialValue,false);
         initial = boolean(initialValue,true);
         auto draw = node(transition);

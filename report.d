@@ -40,6 +40,9 @@ struct ConstantValue {
 struct ProductProof {
     string mass, erase;
     string averageType, average, claim, proof;
+    import qsym.cellkernel : Cell;
+    Cell*[] cells;
+    string[] factors;
 }
 
 /// A terminal observation is deliberately separate from an exact reduction.
@@ -211,6 +214,35 @@ private Report normalizedScale(Arena a, FunctionResult result, string axis) {
     return Report(law,"BoundedNormalized",tactic,null,inner.indexed);
 }
 
+// A terminal density can describe a marginal on bounded tests without
+// being interchangeable with the sampler under a partial continuation.
+// Preserve the intensional factors for all subsequent computations.
+private Report presentMarginals(Arena a, FunctionResult r, Report rows) {
+    import qsym.binding : BoundTerm;
+    import std.array : join;
+    auto proof = rows.composition;
+    if (proof is null || !proof.cells.length || rows.relation == "Factored") return rows;
+    foreach (c; proof.cells) {
+        // Factors discarded at the exit still contribute to the mass
+        // proof, but have no coordinate in the returned value.
+        if (!c.axis.length || c.marginal.output == BoundTerm.init) continue;
+        auto view = FunctionResult(r.bindings,c.marginal.input,c.marginal);
+        auto obs = unnormalizedReport(a,view,false,null,false,c.axis);
+        if ((obs.relation != "BoundedEq" && obs.relation != "TotalEq") ||
+            !obs.law.literal.length || !obs.tactic.length || obs.symbolicLaw ||
+            obs.probe || obs.readings || obs.support || obs.guarded || obs.constant ||
+            obs.scalarParameters.length || obs.law.coordinates.length) continue;
+        auto shown = obs.measure(c.axis,true);
+        if (!shown.length) continue;
+        c.observer = new Report;
+        *c.observer = obs;
+        proof.factors[c.part] = c.prefix ~ shown ~ ")";
+    }
+    auto parts = proof.factors;
+    rows.law.display = parts.length == 1 ? parts[0] : "(" ~ parts.join(")·(") ~ ")";
+    return rows;
+}
+
 /// Prefer a report of the entire distribution. If the caller only asks for
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
@@ -229,7 +261,8 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     if (syntax !is null) {
         import qsym.rowproduct : rowProduct;
         auto rows = rowProduct(a,result,axis,normalize,*syntax,markers,mean);
-        if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored")) return rows;
+        if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored"))
+            return presentMarginals(a,result,rows);
         // A short draw can be expanded before it joins another row.
         // Switch to the unexpanded proof only when it gives a complete
         // observation. Export must replay the same reduction we observed.
@@ -239,9 +272,14 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             rows = rowProduct(a,alternative,axis,normalize,*syntax,markers,mean);
             if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored")) {
                 result.reduction = alternative.reduction;
-                return rows;
+                return presentMarginals(a,result,rows);
             }
         }
+    }
+    if (normalize && !markers && syntax !is null) {
+        import qsym.symmetric : symmetricLaw;
+        auto symmetric = symmetricLaw(a,result,axis,*syntax);
+        if (symmetric.available) return symmetric;
     }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
@@ -293,6 +331,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     if (markers && syntax !is null) {
         auto choice = checkedAlternatives(a,*syntax,result,mean);
         if (choice.available) return choice;
+        if (normalize) {
+            import qsym.parametric : parametric;
+            auto draw = parametric(a,*syntax,result,axis);
+            if (draw.available) return draw;
+        }
     }
     if (!mean && !markers && syntax !is null) {
         auto point = guardedPoint(a,*syntax,result,normalize);
@@ -362,6 +405,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly);
     if (r is null && booleanLaw && normalize)
         r = statistics(a,result,markers,false,normalize);
+    if (r is null && !errorOnly && markers && syntax !is null && (mean || booleanLaw)) {
+        import qsym.eventlaw : guardedEvent;
+        auto event = guardedEvent(a,result,*syntax,axis);
+        if (event.available && !hasNegativeScale(a,result)) return event;
+    }
     if (r is null || normalize && mean && r.surviving.zero) return report;
     if (unitLaw && (!normalize || !r.evidence.zero)) {
         // On a singleton carrier the mass determines every total test.

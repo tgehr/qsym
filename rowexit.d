@@ -29,6 +29,8 @@ package struct Factor {
     string score, moment, mean, shown;
     string projection;
     bool bit;
+    import qsym.cellkernel : Cell;
+    Cell* cell;
 
     string sample(size_t j) { return text("sample",j); }
     string test(string x) { return score.replace("@x@",x); }
@@ -251,6 +253,10 @@ private struct Chain {
         bool hasMean = true;
         foreach (idx,j; order) {
             auto f=parts[j];
+            if (f.cell !is null) {
+                f.cell.part = idx;
+                f.cell.axis = text(names[idx],"[",f.cell.index,"]");
+            }
             displays ~= f.display.replace("@axis@",names[idx]);
             if (!f.score.length) { hasMean = false; continue; }
             means ~= f.shown;
@@ -275,6 +281,10 @@ private struct Chain {
             proofs ~= pr ~ "rfl";
         }
         auto proof = new ProductProof;
+        foreach (f; parts) {
+            if (!f.mass.length) return Report.init;
+            if (f.cell !is null) proof.cells ~= f.cell;
+        }
         string literal = "some (Distribution.Presentation.dirac " ~ pack ~ ")";
         string verify;
         proof.mass = proof.erase = "rfl";
@@ -289,6 +299,7 @@ private struct Chain {
         auto law = Collected(displays.length == 1 ? displays[0] : "(" ~ displays.join(")·(") ~ ")",
             ty,literal,"1",null,null,"0","1");
         if (hasMean) law.mean = means.length == 1 ? means[0] : "(" ~ means.join(",") ~ ")";
+        proof.factors = displays;
         proof.averageType = types.join(" × ");
         proof.average = values.length == 1 ? values[0] : "(" ~ values.join(", ") ~ ")";
         proof.claim = claims.join(" ∧\n    ");
@@ -325,15 +336,20 @@ package Report fillReport(Walk w, FunctionResult r, ref FunctionSyntax syntax, s
         auto draw = w.node(root);
         if (draw.op == BoundOp.apply) {
             f.fill = Fill(PrefixLoop(w));
-            if (!f.fill.read(root,syntax) || !lengthNames(w.a,f.fill.count,syntax,lengths,f.n,f.N)) break;
-            root = f.fill.exitId;
-            if (f.fill.continuous) f.indexedUniform(index);
+            if (!f.fill.loop.read(root) || !lengthNames(w.a,f.fill.count,syntax,lengths,f.n,f.N)) break;
+            // Existing closed forms are optional views of the same
+            // overwrite. Keep the entire coordinate kernel otherwise.
+            if (!f.fill.compact(root,syntax)) {
+                import qsym.cellkernel : cellFactor;
+                if (!cellFactor(f,r,syntax,index,axis,chain.parts.length)) break;
+            } else if (f.fill.continuous) f.indexedUniform(index);
             else if (f.fill.deterministic) f.point(index);
             else {
                 auto row = fillLaw(f.fill,syntax,axis,normalize,f.n,f.N);
-                if (!chain.parts.length && f.fill.slot(w.success(root),0,f.fill.rowLast)) return row;
+                if (!chain.parts.length && f.fill.slot(w.success(f.fill.exitId),0,f.fill.rowLast)) return row;
                 f.coins(row);
             }
+            root = f.fill.exitId;
             chain.depth += 2;
         } else if (chain.parts.length && draw.op == BoundOp.distributionBind) {
             auto c = Coordinate(w,chain.parts[0].fill.count);

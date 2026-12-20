@@ -138,6 +138,24 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         view.reduction.output=term;
         return "\nnamespace " ~ name ~ "\n" ~ readableLean(arena,view).definition ~ "end " ~ name ~ "\n";
     }
+    import qsym.binding : BoundTerm;
+    if (report.composition !is null) foreach (cell; report.composition.cells) {
+        code ~= "\nnamespace " ~ cell.name ~ "\n" ~ endpointFor("Kernel",cell.marked) ~
+            "noncomputable def draw (ξ : Env) : Option (Distribution.D (Distribution.D " ~ cell.carrier ~ ")) :=\n" ~
+            "  (Kernel.answer Binding.Globals.choose).evalDirect ξ (fun {_} _ => none)\n" ~
+            "noncomputable def live (ξ : Env) := Distribution.bindValue (draw ξ) (some some)\n";
+        if (cell.marginal.output != BoundTerm.init) {
+            code ~= endpointFor("Projected",cell.marginal.input) ~ endpointFor("Marginal",cell.marginal.output);
+            if (cell.observer !is null && report.relation != "Factored")
+                code ~= "noncomputable def factor : Option (Distribution.D " ~ cell.carrier ~ ") :=\n  " ~
+                    cell.observer.law.literal ~ "\n";
+        }
+        if (expectation && cell.score.length) {
+            if (cell.stats.symbolic) code ~= endpointFor("Mean",cell.stats.division.output);
+            code ~= "noncomputable def mean (ξ : Env) : ℝ := " ~ cell.average ~ "\n";
+        }
+        code ~= "end " ~ cell.name ~ "\n";
+    }
     if (guard !is null) {
         code ~= endpointFor("Test",guard.test) ~ endpointFor("Atom",guard.atom);
         auto active = "(Test.answer γ).evalDirect ξ ρ = some " ~ live;
@@ -149,7 +167,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     // A symbolic point carries its coordinates in qsym syntax, even
     // when there is no closed numeral for a literal Lean presentation.
     auto point = report.readings !is null && law.coordinates.length;
-    import qsym.binding : BoundOp, BoundTerm;
+    import qsym.binding : BoundOp;
     bool scaled;
     auto lifted = report.taggedPayload != BoundTerm.init;
     auto value = "((Atom.answer γ).evalDirect ξ ρ)";
@@ -221,7 +239,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
     if (report.readings !is null && report.readings.integralOnly)
         enforce(expectation && unnormalized && !checked && !failureQuery, "a raw integral cannot certify the total mass");
-    if(report.readings !is null && !report.readings.integralOnly ||
+    auto partial = report.relation == "PartialLaw";
+    auto event = report.relation == "GuardedEvent";
+    if (event) {
+        import qsym.eventlaw : eventDefinitions;
+        code ~= eventDefinitions(report.readings.guardedEvent,args,expectation,cumulative,&endpointFor);
+    } else if (partial) {
+        enforce(!checked && !unnormalized, "partial law needs unmarked normalization");
+        code ~= "noncomputable def errorProbability (ξ : Env) : Option ℝ := " ~ report.leanError ~ "\n";
+    } else if(report.readings !is null && !report.readings.integralOnly ||
        law.literal.length && report.relation != "Factored" && (checked || failureQuery || !unnormalized && law.mass=="0"))
         code ~= report.leanError.length ?
             "noncomputable def errorProbability (ξ : Env) : ℝ := " ~ report.leanError ~ "\n" :
@@ -234,16 +260,18 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("Average",checkedLaw.integral.output) ~
             "\nnoncomputable def average" ~ args ~ " : Option ℝ :=\n" ~
             "  if (Test.answer γ).evalDirect ξ ρ = some true then (Average.answer γ).evalDirect ξ ρ else some 0\n";
+    } else if (expectation && partial) {
+        code ~= "\nnoncomputable def average (ξ : Env) : Option ℝ := " ~ report.leanMean ~ "\n";
     } else if (expectation && report.composition !is null) {
         code ~= "\nnoncomputable def average (ξ : Env) : " ~ report.composition.averageType ~ " :=\n  " ~
             report.composition.average ~ "\n";
     } else if (expectation && report.rowLength.length) {
         code ~= "\nnoncomputable def average (ξ : Env) : Fin " ~ report.rowLength ~ " → ℝ :=\n" ~
             "  fun i => " ~ report.leanMean ~ " i.val\n";
-    } else if(expectation) code~=averageDefinition(law,report.leanMean);
+    } else if(expectation && !event) code~=averageDefinition(law,report.leanMean);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
-    string replay(string name, BindingResult reduction) {
+    string replay(string name, BindingResult reduction, bool direct = false) {
         import std.string : replace;
         auto proof = result.bindings.exportLean(reduction);
         enforce(proof.startsWith(header),"unrecognized observation certificate header");
@@ -258,9 +286,78 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
         code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
-        if (name == "Retained" || name == "Positive" || name == "Projection" || name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
+        if (direct || name == "Retained" || name == "Positive" || name == "Projection" || name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
+    if (report.composition !is null) foreach (cell; report.composition.cells) {
+        if (cell.marginal.output == BoundTerm.init) continue;
+        import std.string : replace;
+        auto name = cell.name;
+        auto reduced = replay(name ~ "View",cell.marginal,true);
+        code ~= "\nnamespace " ~ ns ~ "." ~ name ~ "\nset_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
+            "theorem projected" ~ args ~ " : Distribution.TotalEq (live ξ) ((Marginal.answer γ).evalDirect ξ ρ) := by\n" ~
+            "  have view : (Projected.answer γ).evalDirect ξ ρ = (Marginal.answer γ).evalDirect ξ ρ := " ~ reduced ~
+            "\n  rw [← view]\n  unfold live draw Kernel.answer Projected.answer\n  qsym_cell_marginal\n#qsym_check_axioms projected\n";
+        if (cell.observer !is null && report.relation != "Factored") {
+            auto obs = cell.observer;
+            auto bounded = obs.relation == "BoundedEq";
+            code ~= "theorem marginal (ξ : Env) : Distribution." ~ obs.relation ~ " (live ξ) factor := by\n" ~
+                "  let γ := Binding.Globals.choose\n  let ρ : Binding.Env [] := fun {_} _ => none\n" ~
+                "  have h : Distribution." ~ obs.relation ~ " ((Marginal.answer γ).evalDirect ξ ρ) factor := by\n" ~
+                "    unfold Marginal.answer factor\n    " ~ obs.tactic.replace("\n","\n  ") ~ "\n" ~
+                (bounded ? "  intro f hf hb\n  exact (projected γ ξ ρ f).trans (h f hf hb)" :
+                 "  intro f\n  exact (projected γ ξ ρ f).trans (h f)") ~ "\n#qsym_check_axioms marginal\n";
+        }
+        code ~= "end " ~ ns ~ "." ~ name ~ "\n";
+    }
+    // Factor mass and score reductions quantify over the full scalar
+    // environment, so they specialize at every index of every row.
+    if (report.composition !is null && report.relation != "Factored")
+        foreach (cell; report.composition.cells) {
+            auto stats = cell.stats;
+            auto name = cell.name, prelude = "\nnamespace " ~ ns ~ "." ~ name ~ "\n" ~
+                "set_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n";
+            auto setup = "  let γ := Binding.Globals.choose\n  let ρ : Binding.Env [] := fun {_} _ => none\n";
+            auto mass = replay(name ~ "Mass",stats.total);
+            import qsym.ir : Sort;
+            auto realCell = result.bindings.type(cell.marked) == result.bindings.typePool.distribution(
+                result.bindings.typePool.distribution(result.bindings.scalarType(Sort.real_)));
+            string proof = "\ntheorem unit (ξ : Env) : Distribution.massValue (live ξ) = some 1 := by\n" ~ setup ~
+                (realCell ? "  unfold live\n  rw [← Distribution.GraphFibre.realBind_mass]\n" : "") ~
+                "  qsym_stat " ~ mass ~ "\n#qsym_check_axioms unit\n";
+            if (cell.observer !is null && cell.observer.relation == "BoundedEq") {
+                enum ip = "Distribution.IndependentProduct.";
+                auto n = cell.length, env = cell.environment("j");
+                auto rowArgs = n ~ " " ~ cell.family();
+                proof ~= "\ntheorem events (ξ : Env) (s : ℕ → Set ℝ) (hs : ∀ j < " ~ n ~ ", MeasurableSet (s j))\n" ~
+                    "    (p : ℕ → ℝ) (hp : ∀ j < " ~ n ~ ", Distribution.RawIntegral factor\n" ~
+                    "      ((s j).indicator (fun _ => (1:ℝ))) (p j)) :\n" ~
+                    "    Distribution.RawIntegral (" ~ ip ~ "cellProduct " ~ rowArgs ~ ") (" ~ ip ~
+                    "rectangle " ~ n ~ " s) (∏ j ∈ Finset.range " ~ n ~ ", p j) :=\n  " ~
+                    ip ~ "cell_events " ~ rowArgs ~ " (fun _ => factor) (fun j _ => marginal " ~ env ~
+                    ") s hs p hp (fun j _ => unit " ~ env ~ ")\n#qsym_check_axioms events\n";
+            }
+            if (expectation && cell.score.length) {
+                auto moment = replay(name ~ "Moment",stats.integral,stats.symbolic);
+                proof ~= "\ntheorem moment (ξ : Env) : Distribution.RawIntegral (live ξ) " ~ cell.score ~
+                    " (mean ξ) := by\n" ~ setup ~ (realCell ? "  apply Distribution.IndependentProduct.cell_real_moment\n" : "") ~
+                    "  apply Distribution.rawIntegral_of_mass\n  unfold mean\n";
+                if (!realCell)
+                    proof ~= "  first | rw [Distribution.nat_score] | rw [Distribution.int_score] | rw [Distribution.rat_score] | rw [Distribution.bool_score]\n";
+                if (stats.symbolic) {
+                    auto domain = replay(name ~ "Domain",stats.domain,true);
+                    auto measureValue = replay(name ~ "Value",stats.division,true);
+                    proof ~= "  have hd : Binding.definedValue ((Mean.answer γ).evalDirect ξ ρ) = some true := " ~ domain ~
+                        "\n  obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp (Option.some.inj hd)\n" ~
+                        "  have hs : _ = (Mean.answer γ).evalDirect ξ ρ := " ~ measureValue ~
+                        "\n  change _ = some (((Mean.answer γ).evalDirect ξ ρ).getD 0)\n  rw [hv, Option.getD_some]\n" ~
+                        "  refine Distribution.measurement_unit (hs.trans hv) ?_ ?_\n  · exact " ~ moment ~
+                        "\n  · qsym_collect_casts\n    qsym_collect_pairing\n";
+                } else proof ~= "  qsym_stat " ~ moment ~ "\n";
+                proof ~= "#qsym_check_axioms moment\n";
+            }
+            code ~= prelude ~ proof ~ "end " ~ ns ~ "." ~ name ~ "\n";
+        }
     if (report.support !is null) {
         auto outside = replay("Outside",report.support.outside);
         auto positive = replay("Positive",report.support.positive);
@@ -356,7 +453,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "    qsym_score_values Probe.answer ScoreBody.answer\n";
         } else linear ~= "  qsym_probe_casts probeProof Probe.answer\n";
     }
-    auto r=report.readings;
+    string eventResult;
+    if (event) {
+        import qsym.eventlaw : eventProof;
+        eventResult = eventProof(report.readings,args,input.run,expectation,cumulative,unnormalized,&replay);
+    }
+    auto r = event ? null : report.readings;
     string evidence,surviving,moment,division,domain,other;
     string[] projections;
     if(r !is null) {
@@ -435,7 +537,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           text(result.reduction.input.id) ~ " γ).evalDirect ξ ρ := " ~ input.translationProof ~ "\n\n" ~
           "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
           "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
-          "#qsym_check_axioms sourceSound\n";
+          "#qsym_check_axioms sourceSound\n" ~ eventResult;
     if (directQuery !is null) {
         import qsym.formatquery : Query;
         auto name = directQuery.kind == Query.mean ? "expected" :
@@ -502,7 +604,34 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
     }
     auto massProjection = absent || report.relation == "BooleanProjection" || report.relation == "UnitProjection";
-    if (report.relation == "Factored") {
+    if (partial) {
+        // The partial score is an integral of the normalized law, including
+        // its empty branch. Conditioning is valid only for positive evidence.
+        code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.PartialLaw " ~ input.run ~
+            " (displayed ξ) (errorProbability ξ) := by\n" ~
+            "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed errorProbability\n  " ~
+            report.tactic ~ "\n#qsym_check_axioms reported\n" ~
+            "\ntheorem reportedError" ~ args ~ " :\n    (Distribution.massValue " ~ input.run ~
+            ").map (fun z => if z = 0 then 1 else 0) = errorProbability ξ :=\n" ~
+            "  (reported γ ξ ρ).error\n#qsym_check_axioms reportedError\n";
+        if (expectation) {
+            code ~= "\ntheorem expected" ~ args ~ " :\n    Distribution.PartialScore " ~ input.run ~
+                " (fun x => x) (average ξ) := by\n  apply (reported γ ξ ρ).score\n" ~
+                "  unfold displayed average\n  " ~ report.meanTactic ~ "\n#qsym_check_axioms expected\n" ~
+                "\ntheorem conditionalExpected" ~ args ~ " (x z : ℝ) (avg : average ξ = some x)\n" ~
+                "    (mass : Distribution.massValue " ~ input.run ~ " = some z) (hp : 0 < z) :\n" ~
+                "    Distribution.ConditionalMean " ~ input.run ~ " (fun v => v) x := by\n" ~
+                "  have h := expected γ ξ ρ\n  rw [avg] at h\n  exact h.conditional mass hp\n" ~
+                "#qsym_check_axioms conditionalExpected\n";
+        }
+        if (cumulative) {
+            auto ray = report.lowerRay;
+            code ~= "\ntheorem cumulative" ~ args ~ " (t : ℝ) :\n    Distribution.PartialScore " ~
+                input.run ~ " (fun x => if x ≤ t then 1 else 0)\n      (" ~ ray.lean ~ ") := by\n" ~
+                "  apply (reported γ ξ ρ).score\n  unfold displayed\n  " ~ ray.tactic ~
+                "\n#qsym_check_axioms cumulative\n";
+        }
+    } else if (report.relation == "Factored") {
         string project(string term) {
             auto live = "(Distribution.bindValue " ~ term ~ " (some some))";
             return unnormalized ? live : "Distribution.normalizeAgainst " ~ term ~ " " ~ live;
