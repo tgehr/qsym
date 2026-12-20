@@ -89,8 +89,7 @@ private Knot[] difference(Knot[] knots, Interval box) {
 /// truncated power. Keep the inner polynomial small even when none of
 /// the shifts coincide. The lower endpoint is already in the argument.
 private string differences(string z, string degree, Interval[] extra, string used) {
-    import std.array : appender, join;
-    import std.conv : text;
+    import std.array : appender;
     if (!extra.length) return "max(" ~ z ~ ",0)^" ~ degree;
     auto knots = [Knot(Rational(0),Rational(1))];
     foreach (w; extra) {
@@ -108,12 +107,31 @@ private string differences(string z, string degree, Interval[] extra, string use
     }
     if (outp.data.length && outp.data.length <= expandedBytes)
         return "(" ~ outp.data ~ ")";
+    return vertexSum(z,extra,used,x => "max(" ~ x ~ ",0)^" ~ degree);
+}
+
+/// Evaluate a signed difference at the upper vertices. The caller
+/// includes the lower endpoints in z and supplies the primitive.
+package string vertexSum(string z, Interval[] boxes, string used,
+                         scope string delegate(string) @safe kernel) {
+    import std.array : join;
+    import std.conv : text;
+    import std.algorithm : all;
+    auto n = boxes.length;
+    if (!n) return kernel(z);
+    auto width = boxes[0].width;
+    if (boxes.all!(w => w.width == width)) {
+        auto k = fresh("k",used);
+        auto step = width.one ? k : width.toString ~ "·" ~ k;
+        return text("(∑(",k,":ℕ). [",k,"≤",n,"]·(-1)^",k,"·choose(",n,",",k,")·",
+                    kernel(z ~ "-" ~ step),")");
+    }
     string[] widths;
-    foreach (w; extra) widths ~= w.width.toString;
+    foreach (w; boxes) widths ~= w.width.toString;
     auto b = fresh("b",used), i = fresh("i",used);
-    auto sum = text("(∑(",i,":ℕ). [",i,"<",extra.length,"]·",b,"[",i,"]");
-    return text("(∑(",b,":𝔹^",extra.length,"). (-1)^",sum,")·max(",z,"-",sum,
-        "·[",widths.join(","),"][",i,"]),0)^",degree,")");
+    auto sum = text("(∑(",i,":ℕ). [",i,"<",n,"]·",b,"[",i,"]");
+    auto delta = text(sum,"·[",widths.join(","),"][",i,"])");
+    return text("(∑(",b,":𝔹^",n,"). (-1)^",sum,")·",kernel(z ~ "-" ~ delta),")");
 }
 
 /// The repeated width contributes one binomial sum. Its last term

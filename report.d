@@ -1508,7 +1508,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
                       "apply Distribution.Mixed.sum_mass_one <;> norm_num");
     auto normal = affineNormal(a,result,false);
     if (normal.available) return normal;
-    auto smooth = smoothLaw(a, result);
+    auto smooth = smoothLaw(a,result,axis);
     return smooth.available ? smooth : probeReport(a,result,false,true,syntax);
 }
 
@@ -1567,12 +1567,11 @@ private Report rowReport(Arena a, FunctionResult result) {
                   "simp only [Distribution.ImageEq.image_mass]\n  " ~ scalar.massTactic);
 }
 
-private Report smoothLaw(Arena a, FunctionResult result) {
+private Report smoothLaw(Arena a, FunctionResult result, string axis) {
     import qsym.mixedreport : smoothReport;
-    auto smooth = smoothReport(a, result);
+    auto smooth = smoothReport(a,result,axis);
     if (!smooth.tactic.length) return rowReport(a,result);
-    return Report(smooth.law, "BoundedEq", smooth.tactic, null, true,
-                  "apply Distribution.Smooth.conserved");
+    return Report(smooth.law,"BoundedEq",smooth.tactic,null,true,smooth.massTactic);
 }
 
 private bool constantRow(FunctionResult result, out BoundTerm source, out BoundTerm row,
@@ -1852,7 +1851,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto spline = splineReport(a,result,false,axis);
             if (spline.tactic.length)
                 return Report(spline.law,"BoundedEq",spline.tactic,null,true,"qsym_spline_mass");
-            auto smooth = smoothLaw(a, result);
+            auto smooth = smoothLaw(a,result,axis);
             if (smooth.available) return smooth;
             auto rows = supportedRows(a,result,false);
             if (rows.available) return rows;

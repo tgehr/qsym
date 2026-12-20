@@ -341,3 +341,4 @@ import QSym.CountdownWalk
 import QSym.GaussianMixture
 import QSym.IntervalProduct
 import QSym.GaussianWalk
+import QSym.SmoothEndpoints

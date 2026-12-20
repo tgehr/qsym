@@ -84,9 +84,78 @@ private struct Family {
                 step.factor.toString ~ ") (by norm_num) (by norm_num))";
         return p;
     }
+    /// errorPair in DistributionErrorIntegral builds consecutive
+    /// primitives of erf. Keep its coefficients in the two bases erf(x)
+    /// and exp(-x²)/√π to avoid duplicating either previous expression.
+    private string differences(Rational location, string axis, out string grouped) {
+        import qsym.splinereport : vertexSum;
+        import std.algorithm : min, max;
+        import std.array : join;
+        import std.conv : text;
+        Interval[] boxes;
+        auto scale = Rational(1)/Rational(2);
+        foreach (s; shifts) {
+            auto a = s.factor*s.range.lo, b = s.factor*s.range.hi;
+            auto box = Interval(min(a,b),max(a,b));
+            location = location+box.lo;
+            boxes ~= box;
+            scale = scale/box.width;
+        }
+        import std.algorithm : all;
+        auto step = boxes[0].width;
+        if (boxes.all!(w => w.width == step))
+            grouped = text("Distribution.Smooth.groupLaw (",variance,") ",boxes.length,
+                           " (",step,") (",location,")");
+        auto width = Rational(2)*variance;
+        auto order = boxes.length-1;
+        foreach (i; 0..order/2) scale = scale*width;
+        string root = width.one ? "" : text("sqrt(",width,")");
+        string prefix = scale.one ? "" : text(scale,"·");
+        if ((order % 2) && root.length) prefix ~= root ~ "·";
+
+        // E₀ = erf(x), E₁ = x E₀ + exp(-x²)/√π.
+        // k Eₖ = x Eₖ₋₁ + Eₖ₋₂/2.
+        Rational[] coefficients(bool bell) {
+            Rational[] prev = [Rational(!bell)];
+            Rational[] cur = [Rational(bell),Rational(!bell)];
+            foreach (k; 2..order+1) {
+                auto next = new Rational[k+1];
+                foreach (i,q; prev) next[i] = q/Rational(2);
+                foreach (i,q; cur) next[i+1] = next[i+1]+q;
+                foreach (ref q; next) q = q/Rational(cast(long)k);
+                prev = cur;
+                cur = next;
+            }
+            return order ? cur : prev;
+        }
+        string polynomial(Rational[] cs, string x) {
+            string[] terms;
+            foreach_reverse (i,c; cs) if (!c.zero) {
+                auto power = i == 1 ? x : text(x,"^",i);
+                terms ~= !i ? c.toString : c.one ? power : text(c,"·",power);
+            }
+            if (!terms.length) return "";
+            auto sum = terms.length == 1 ? terms[0] : "(" ~ terms.join("+") ~ ")";
+            return sum == "1" ? "" : sum ~ "·";
+        }
+        auto p = coefficients(false), q = coefficients(true);
+        string primitive(string z) {
+            auto arg = root.length ? "(" ~ z ~ ")/" ~ root : z;
+            auto x = "(" ~ arg ~ ")";
+            return "(" ~ polynomial(p,x) ~ "erf" ~ x ~ "+" ~
+                polynomial(q,x) ~ "exp(-" ~ x ~ "^2)/sqrt(π))";
+        }
+        auto offset = location.zero ? "" : location < Rational(0) ?
+            "+" ~ (-location).toString : "-" ~ location.toString;
+        return prefix ~ vertexSum("@axis@" ~ offset,boxes,axis,&primitive);
+    }
+
     /// Repeated endpoint differences of the normal CDF. The scalar
     /// simplifier collects duplicate endpoints and common scale factors.
-    string density(Rational location) {
+    string density(Rational location, string used, out string grouped) {
+        // Only the two initial primitives have no recurrence. Keep the
+        // direct scalar simplifier for those, the finite sum otherwise.
+        if (shifts.length > 2) return differences(location,used,grouped);
         import qsym.ir : Builtin, Session, Sort, Term;
         import qsym.simplify : simplify;
         import qsym.spec : Parameter;
@@ -102,11 +171,6 @@ private struct Family {
             if (order == 1) return a.mul(half,prev);
             auto bell = a.div(a.call(Builtin.expR,[a.neg(a.pow(x,2))]),circle);
             auto cur = a.add(a.mul(x,prev),bell);
-            foreach (k; 2..order) {
-                auto next = a.div(a.add(a.mul(x,cur),a.mul(half,prev)),a.real_(k));
-                prev = cur;
-                cur = next;
-            }
             return a.mul(half,a.mul(a.pow(width,order-1),cur));
         }
         auto axis = a.variable(Sort.real_,0);
@@ -156,7 +220,7 @@ private struct Derivation {
 /// Read the actual bind tree without reassociating the probabilistic
 /// program. A draw either supplies the density or translates a later one.
 /// Both operations retain their own proof against the original bind.
-MixedReport smoothReport(Arena a, FunctionResult result) {
+MixedReport smoothReport(Arena a, FunctionResult result, string axis = null) {
     import std.string : replace;
     auto b = result.bindings;
     if (b is null || result.scalarOnly || result.lowered || result.exhausted)
@@ -170,10 +234,7 @@ MixedReport smoothReport(Arena a, FunctionResult result) {
     bool isReal(uint id) { return b.typePool.view(b.type(b.at(id))).kind == TypeKind.real_; }
     string nested(string body) { return body.replace("\n","\n  "); }
     enum ns = "Distribution.Smooth.";
-    uint work = 64;
     bool derive(uint id, uint depth, Rational slope, Family input, out Derivation out_) {
-        if (!work) return false;
-        --work;
         auto n = node(id);
         auto shift = !slope.zero;
         if (shift) {
@@ -187,8 +248,6 @@ MixedReport smoothReport(Arena a, FunctionResult result) {
             }
             Interval box;
             if (interval(a,b,id,box)) {
-                // Each averaging step doubles the endpoint count.
-                if (input.shifts.length >= 6) return false;
                 out_.location.slope = new Rational[depth];
                 out_.family.shifts ~= Shift(box,slope);
                 out_.proof = "apply " ~ ns ~ "Shifts.uniform" ~ box.arguments ~ " " ~ literal(slope) ~
@@ -238,12 +297,16 @@ MixedReport smoothReport(Arena a, FunctionResult result) {
     Derivation law;
     if (!derive(d.id,0,Rational(0),Family.init,law) || !law.family.shifts.length)
         return MixedReport.init;
-    auto pdf = law.family.density(law.location.offset);
+    string grouped;
+    auto pdf = law.family.density(law.location.offset,axis,grouped);
     if (!pdf.length) return MixedReport.init;
-    auto literalLaw = "Distribution.Smooth.law " ~ law.family.lean ~ " " ~ literal(law.location.offset);
+    auto profile = law.family.lean ~ " " ~ literal(law.location.offset);
+    auto literalLaw = grouped.length ? grouped : ns ~ "law " ~ profile;
+    auto expand = grouped.length ? "qsym_shift_group " ~ profile ~ "\n" : "";
     auto output = Collected("(" ~ pdf ~ ")·λ[@axis@]","ℝ",literalLaw,"1",null,null,"0","1");
     output.density = pdf;
-    return MixedReport(output,nested("qsym_uniform_eval\napply " ~ ns ~ "report\n" ~ law.proof));
+    return MixedReport(output,nested(expand ~ "qsym_uniform_eval\napply " ~ ns ~ "report\n" ~ law.proof),
+                       nested(expand ~ "apply " ~ ns ~ "conserved"));
 }
 
 /// A linear image of conditionally Gaussian draws. Start with the actual
@@ -521,6 +584,26 @@ unittest {
     assert(!sum(uniform,"exp(-(t-x)^2/4)/sqrt(4*π)").tactic.length);
     assert(!sum(normal,"[-1≤t∧t≤2]*(1/2:ℝ)").tactic.length);
     assert(!sum("exp(-(t-1)^2/4)/sqrt(2*π)",uniform).tactic.length);
+
+    // The signed sum is polynomial in the number of equal intervals.
+    // The output coordinate must stay free under the new sum.
+    import std.string : indexOf;
+    foreach (n; [7, 70]) {
+        string body, mean;
+        foreach (i; 0..n) {
+            import std.conv : text;
+            mean ~= (i ? "+" : "") ~ text("u",i);
+        }
+        body = "weightD(λ(t:ℝ).exp(-(t-(" ~ mean ~ "))^2/4)/sqrt(4*π),lebesgueD())";
+        foreach_reverse (i; 0..n) {
+            import std.conv : text;
+            body = text("bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(u",i,":ℝ).",body,")");
+        }
+        FunctionSyntax syntax;
+        auto r = smoothReport(a,syntax.run(a,body),"k");
+        assert(r.law.literal.indexOf("groupLaw") >= 0);
+        assert(r.law.density.indexOf("choose(") >= 0 && r.law.density.indexOf("k'") >= 0);
+    }
 
     // Conditional Gaussian means may refer to several earlier draws, but
     // neither nonlinear phases nor arbitrary rescalings are probability laws
