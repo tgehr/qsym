@@ -444,3 +444,130 @@ abbrev pathUpD (f : Binding.Expr Γ
     (input : Binding.Expr Γ (.pair (.scalar .integer) b)) : Binding.Expr Γ (.distribution a) :=
   .binary Distribution.OrderedPath.upValue f input
 end QSym.Readable
+
+namespace QSym.Distribution.OrderedPath
+
+/- Homogeneous tuples use vector cons rather than pair. Transport the
+kernel along the split into rank and suffix, preserving both chains. -/
+variable {ι τ α : Type}
+private abbrev Operator (ι α : Type) :=
+  (ι → Option (D α)) → Option (ι → Option (D α))
+
+private def reindex (e : ι ≃ τ) (F : Operator ι α) : Operator τ α :=
+  fun g => some (fun t => (F (g ∘ e)).bind (· (e.symm t)))
+
+private theorem reindex_eq (e : ι ≃ τ) (f : Option (Operator ι α)) (x : Option ι) :
+    (Atomic.functionValue f).bind (fun g => x.bind g) =
+    (Atomic.functionValue (f.map (reindex e))).bind (fun g => (x.map e).bind g) := by
+  cases f with
+  | none => rfl
+  | some F =>
+    cases x with
+    | none => rfl
+    | some v =>
+      have chain (s : ℕ → ι → Option (D α)) (t : ℕ → τ → Option (D α))
+          (h₀ : ∀ y, s 0 y = t 0 (e y))
+          (hs : ∀ j y, s (j+1) y = (F (s j)).bind (· y))
+          (ht : ∀ j y, t (j+1) y = (reindex e F (t j)).bind (· y))
+          (j : ℕ) (y : ι) : s j y = t j (e y) := by
+        induction j generalizing y with
+        | zero => exact h₀ y
+        | succ j ih =>
+          have hj : s j = t j ∘ e := funext ih
+          rw [hs, ht, hj]
+          simp [reindex]
+      let iterate₀ {σ : Type} (p : Operator σ α) :=
+        Atomic.iterateKernel (fun k y => (p k).bind (· y))
+      change (Recursion.settle (fun j => Recursion.iterate F j v)).orElse
+        (fun _ => Atomic.limitValue (fun j => iterate₀ F j v)) =
+        (Recursion.settle (fun j => Recursion.iterate (reindex e F) j (e v))).orElse
+        (fun _ => Atomic.limitValue (fun j => iterate₀ (reindex e F) j (e v)))
+      exact congrArg₂ Option.orElse
+        (congrArg Recursion.settle (funext fun j => chain (Recursion.iterate F)
+          (Recursion.iterate (reindex e F)) (fun _ => rfl) (fun _ _ => rfl) (fun _ _ => rfl) j v))
+        (funext fun _ => congrArg Atomic.limitValue (funext fun j => chain (iterate₀ F)
+          (iterate₀ (reindex e F)) (fun _ => rfl) (fun _ _ => rfl) (fun _ _ => rfl) j v))
+
+variable {n : ℕ}
+
+private def split : (Fin (n+1) → ℕ) ≃ ℕ × (Fin n → ℕ) where
+  toFun v := (v 0, fun i => v i.succ)
+  invFun p := Fin.cases p.1 p.2
+  left_inv v := by funext i; cases i using Fin.cases <;> rfl
+  right_inv p := rfl
+
+def vectorDownValue (f : Option (Operator (Fin (n+1) → ℕ) α))
+    (x : Option (Fin (n+1) → ℕ)) : Option (D α) :=
+  downValue (f.map (reindex split)) (x.map split)
+
+variable {Γ : List Binding.Ty} {a : Binding.Ty}
+
+private abbrev Vec (n : ℕ) := Binding.Ty.vector (.scalar .natural) n
+private abbrev VK (n : ℕ) (a : Binding.Ty) :=
+  Binding.Ty.arrow (Vec (n+1)) (.distribution a)
+private abbrev atVec (ρ : Binding.Env Γ)
+    (g : (VK n a).denote) (t : (Vec (n+1)).denote) :
+    Binding.Env (Vec (n+1) :: VK n a :: Γ) :=
+  Binding.Env.cons (some t) (Binding.Env.cons (some g) ρ)
+
+theorem Row.vectorCall {ξ : QSym.Env} {d : ℕ} {ρ θ : Binding.Env Γ}
+    (fn : Binding.Expr Γ (VK n a)) (index : Binding.Expr Γ (.scalar .natural))
+    (next : Binding.Expr Γ (Vec n))
+    {g k : (VK n a).denote} {r : Option ℕ}
+    (agrees : ∀ y : Option (Fin n → ℕ), (Tensor.consValue r y).bind g = (Tensor.consValue r y).bind k)
+    (hg : fn.eval ξ ρ = some g) (hk : fn.eval ξ θ = some k)
+    (hr : index.eval ξ ρ = r) (hi : index.reads d = false) (hn : next.reads d = false) :
+    Row ξ d ρ θ (.app fn (.binary Tensor.consValue index next)) := by
+  intro h
+  simp only [Binding.Expr.eval, hg, hk, ← h index hi, ← h next hn, hr, Option.some_bind]
+  exact agrees _
+
+theorem vectorDown_rows (ξ : QSym.Env) (ρ : Binding.Env Γ)
+    (f : Binding.Expr Γ (.arrow (VK n a) (VK n a))) (input : Binding.Expr Γ (Vec (n+1)))
+    (terminal row : Binding.Expr (Vec (n+1) :: VK n a :: Γ) (.distribution a))
+    (ht : terminal.reads 1 = false)
+    (body : ∀ g t, ((f.eval ξ ρ).bind (· g)).bind (· t) =
+      Binding.conditionalValue
+        (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (Tensor.getValue (some t) (some 0)))))
+        (terminal.eval ξ (atVec ρ g t))
+        (row.eval ξ (atVec ρ g t)))
+    (reads : ∀ t g k, (∀ y : Option (Fin n → ℕ),
+      (Tensor.consValue (Functions.subN.apply (Tensor.getValue (some t) (some 0)) (some 1)) y).bind g =
+      (Tensor.consValue (Functions.subN.apply (Tensor.getValue (some t) (some 0)) (some 1)) y).bind k) →
+      Row ξ 1 (atVec ρ g t) (atVec ρ k t) row) :
+    (Atomic.functionValue (f.eval ξ ρ)).bind (fun k => (input.eval ξ ρ).bind k) =
+      vectorDownValue (f.eval ξ ρ) (input.eval ξ ρ) := by
+  refine (reindex_eq split _ _).trans ?_
+  let k : (VK n a).denote := fun _ => none
+  have get (t : ℕ × (Fin n → ℕ)) :
+      Tensor.getValue (some (split.symm t)) (some 0) = some t.1 := by
+    simp [Tensor.getValue, split]
+  refine down_transition _ _
+    (fun t => terminal.eval ξ (atVec ρ k (split.symm t)))
+    (fun t g => row.eval ξ (atVec ρ (g ∘ split) (split.symm t))) ?_ ?_
+  · intro t g h he
+    apply reads (split.symm t) (g ∘ split) (h ∘ split) ?_
+      (fun u hu => u.eval_unused_recursion hu ξ ρ (g ∘ split) (h ∘ split) (split.symm t))
+    intro y
+    rw [get]
+    specialize he y
+    generalize Functions.subN.apply (some t.1) (some 1) = r at he ⊢
+    cases r <;> cases y <;> first | rfl | exact he
+  · intro g t
+    have hh := body (g ∘ split) (split.symm t)
+    rw [get] at hh
+    refine Eq.trans ?_ (hh.trans (Binding.conditional_congr rfl
+      (terminal.eval_unused_recursion ht ξ ρ (g ∘ split) k (split.symm t)) rfl))
+    cases f.eval ξ ρ <;> rfl
+
+#qsym_check_axioms vectorDown_rows
+end QSym.Distribution.OrderedPath
+
+namespace QSym.Readable
+abbrev pathVectorDownD {Γ : List Binding.Ty} {a : Binding.Ty} {n : ℕ}
+    (f : Binding.Expr Γ
+      (.arrow (.arrow (.vector (.scalar .natural) (n+1)) (.distribution a))
+              (.arrow (.vector (.scalar .natural) (n+1)) (.distribution a))))
+    (input : Binding.Expr Γ (.vector (.scalar .natural) (n+1))) : Binding.Expr Γ (.distribution a) :=
+  .binary Distribution.OrderedPath.vectorDownValue f input
+end QSym.Readable

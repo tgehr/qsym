@@ -2,6 +2,7 @@ module qsym.readable;
 
 import qsym.binding : Bindings, BoundOp;
 import qsym.functional : FunctionResult;
+import qsym.types : TypeKind;
 import qsym.ir : Arena, Builtin, Op, Sort, suffix;
 import qsym.proof : leanConstructor, leanRegion;
 import qsym.syntax_stack : withSyntaxStack;
@@ -263,7 +264,9 @@ private struct Printer {
             case BoundOp.distributionSum:
                 auto index = b.typePool.view(b.type(b.at(n.a))).fields[0];
                 return call(index == b.scalarType(Sort.natural) ? "sumNatD" : "sumIntD");
-            case BoundOp.distributionPathDown: return call("pathDownD");
+            case BoundOp.distributionPathDown:
+                return call(b.typePool.view(b.type(b.at(n.b))).kind == TypeKind.vector ?
+                    "pathVectorDownD" : "pathDownD");
             case BoundOp.distributionPathUp: return call("pathUpD");
             case BoundOp.distributionKernel: return call("kernelD");
             case BoundOp.distributionFixed: return call("fixedD");

@@ -12,7 +12,7 @@ import qsym.types : TypeKind;
 /// nor the transition or exit may read F.
 package struct CountedPath {
     Term count;
-    bool upward;
+    bool upward, vector;
     // A cast of an enclosing binding expression lives under both the
     // recursive function and the row binder. Scalar terms are closed
     // with respect to these binders.
@@ -76,7 +76,8 @@ package struct CountedPath {
         this = CountedPath.init;
         auto a = w.a, b = w.b;
         auto pair = w.node(input);
-        if (pair.op != BoundOp.pair) return false;
+        vector = pair.op == BoundOp.vectorCons;
+        if (vector ? !branching : pair.op != BoundOp.pair) return false;
         auto start = pair.a;
         seed = pair.b;
         auto branch = w.node(w.inside(w.inside(loop,BoundOp.lambda),BoundOp.lambda));
@@ -85,7 +86,7 @@ package struct CountedPath {
         upward = w.builtin(branch.a,Builtin.ltZ);
         bound = upward ? test.b : start;
         if (upward) {
-            if (!w.variable(w.inside(test.a,BoundOp.first),0)) return false;
+            if (vector || !first(w,test.a,0)) return false;
             symbolic = w.builtin(bound,Builtin.castNZ);
             if (symbolic) {
                 if (!broad || b.depends(b.at(bound),0) || b.depends(b.at(bound),1))
@@ -109,7 +110,7 @@ package struct CountedPath {
                 return false;
             auto castId = w.node(test.a).a;
             if (!w.builtin(castId,Builtin.castNZ) ||
-                !w.variable(w.inside(w.node(castId).a,BoundOp.first),0)) return false;
+                !first(w,w.node(castId).a,0)) return false;
             if (w.naturalTerm(start)) count = a.at(w.node(start).data);
             else if (!broad) return false;
         }
@@ -119,7 +120,7 @@ package struct CountedPath {
         if (b.depends(b.at(stop),1)) return false;
         auto step = w.node(row);
         auto callId = w.inside(step.b,BoundOp.lambda);
-        if (step.op == BoundOp.distributionBind && validCall(w,callId,2) &&
+        if (!vector && step.op == BoundOp.distributionBind && validCall(w,callId,2) &&
             !b.depends(b.at(step.a),1)) {
             simple = true;
             transition = step.a;
@@ -138,13 +139,22 @@ package struct CountedPath {
         return b.node(b.at(arg)).b;
     }
 
+    // A tuple of naturals is encoded by vector cons, including the
+    // counter. Its first projection is indexing at zero.
+    private bool first(Walk w, uint id, uint depth) {
+        if (!vector) return w.variable(w.inside(id,BoundOp.first),depth);
+        auto get = w.node(id);
+        uint i;
+        return get.op == BoundOp.get && w.variable(get.a,depth) && w.natural(get.b,i) && i == 0;
+    }
+
     private bool validCall(Walk w, uint id, uint depth) {
         auto call = w.node(id), argument = w.node(call.b);
         if (call.op != BoundOp.apply || !w.variable(call.a,depth) ||
-            argument.op != BoundOp.pair ||
+            argument.op != (vector ? BoundOp.vectorCons : BoundOp.pair) ||
             !w.builtin(argument.a,upward ? Builtin.addZ : Builtin.subN)) return false;
         auto index = w.node(argument.a);
-        return w.variable(w.inside(index.a,BoundOp.first),depth-1) &&
+        return first(w,index.a,depth-1) &&
             w.node(index.b).op == BoundOp.scalar && w.a.at(w.node(index.b).data) ==
                 (upward ? w.a.integer(1) : w.a.natural_(1)) &&
             !w.b.depends(w.b.at(argument.b),depth);
@@ -185,7 +195,7 @@ package struct CountedPath {
             switch (q.op) {
                 case BoundOp.apply:
                     auto pair = b.node(b.at(q.b));
-                    return prefix~"call "~name(q.a)~" "~name(pair.a)~" "~name(pair.b)~
+                    return prefix~(vector ? "vectorCall " : "call ")~name(q.a)~" "~name(pair.a)~" "~name(pair.b)~
                         " h rfl rfl rfl rfl rfl)";
                 case BoundOp.conditional:
                     return prefix~"branch "~name(q.a)~" "~name(q.b)~" "~name(q.c)~

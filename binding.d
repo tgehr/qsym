@@ -33254,7 +33254,8 @@ final class Bindings{
 					"Distribution.GraphFibre.realPushforwardOnValue":"Distribution.pushforwardOnValue";
 			case BoundOp.distributionDirac:return "Distribution.diracValue";
 			case BoundOp.distributionAdd:return "Distribution.addValue";
-			case BoundOp.distributionPathDown:return "Distribution.OrderedPath.downValue";
+			case BoundOp.distributionPathDown:return pool.view(type(at(n.b))).kind==TypeKind.vector?
+				"Distribution.OrderedPath.vectorDownValue":"Distribution.OrderedPath.downValue";
 			case BoundOp.distributionPathUp:return "Distribution.OrderedPath.upValue";
 			case BoundOp.distributionKernel:return "Distribution.Atomic.functionValue";
 			case BoundOp.distributionFixed:return "Distribution.Atomic.fixedValue";
@@ -42788,7 +42789,7 @@ final class Bindings{
 					auto body=path.simple?
 						name(path.transition)~" "~name(next)~" "~valueOperation(step)~" rfl rfl rfl (fun g t => rfl)":
 						name(path.row)~" rfl (fun g t => rfl) "~path.rowProof(this,&name);
-					proof=".ofEq (fun ξ ρ => Distribution.OrderedPath."~(path.upward?"up":"down")~
+					proof=".ofEq (fun ξ ρ => Distribution.OrderedPath."~(path.upward?"up":path.vector?"vectorDown":"down")~
 						(path.simple?"_cert":"_rows")~" ξ ρ "~name(target.a)~" "~args~" "~name(path.stop)~" "~body~suffix~")";
 					break;
 				}
