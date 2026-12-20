@@ -839,8 +839,8 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
     auto model = linear(root,Rational(1),&component);
     // The tree includes rank-zero atoms and single intervals after a
     // projection. Leave ordinary unsplit convolutions to splineReport.
-    if (!model.length || !mass.one || (!recursive && !projected && !(choice && convolved)) ||
-        (splitDraw && genericDraw))
+    bool finite = choice ? projected || convolved : projected && !convolved;
+    if (!model.length || !mass.one || (!recursive && !finite) || (splitDraw && genericDraw))
         return Report.init;
     auto value = "Distribution.Uniform.Spline.Mixture.law " ~ model;
     auto proof = "qsym_mix_begin " ~ model ~ steps;

@@ -88,6 +88,16 @@ theorem point {φ : ℝ → ℝ} {x t : ℝ} (hx : φ x = t) :
   intro f hf
   rfl
 
+/-- A continuation can present the same affine map in different
+    coordinates, for instance id after discarding a previous draw. -/
+theorem recenter (c b : ℝ) {d : Option (D ℝ)} {ws : List Box} {φ : ℝ → ℝ} {t : ℝ}
+    (e : ∀ x, φ x = t+(c*x+b))
+    (h : Model d ws (fun x => t+(c*x+b)) t) : Model d ws φ t := by
+  rw [funext e]
+  exact h
+
+#qsym_check_axioms recenter
+
 theorem draw (a b c d : ℝ) {u v t : ℝ} {p : ℝ → Option ℝ}
     (hp : ∀ x, p x = some (Uniform.pdf a b x)) (hc : c ≠ 0)
     (hw : (v-u)⁻¹ = |c|⁻¹ * (b-a)⁻¹)
@@ -151,7 +161,11 @@ macro "qsym_tree_bind " xs:term:max c:term:max d:term:max : tactic =>
   `(tactic| qsym_tree_bind_as y $xs $c $d)
 
 macro "qsym_tree_draw " a:term:max b:term:max c:term:max d:term:max : tactic => `(tactic| (
-  apply draw $a $b $c $d
+  first
+  | apply draw $a $b $c $d
+  | apply recenter $c $d
+    · intro y; simp [id_eq] <;> ring
+    apply draw $a $b $c $d
   · qsym_uniform_weight $a $b
   · norm_num
   · norm_num [abs_div]

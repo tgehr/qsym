@@ -17,7 +17,11 @@ theorem discard (a b : ℝ) {p : ℝ → Option ℝ} {t : ℝ} (hab : a < b)
 #qsym_check_axioms discard
 
 macro "qsym_tree_discard " a:term:max b:term:max : tactic => `(tactic| (
-  apply discard $a $b (by norm_num)
+  first
+  | apply discard $a $b (by norm_num)
+  | apply recenter 0 0
+    · intro y; simp [id_eq] <;> ring
+    apply discard $a $b (by norm_num)
   qsym_uniform_weight $a $b
 ))
 
