@@ -56,7 +56,7 @@ package bool square(Arena a, uint id, out Rational q, out int k, ref uint budget
 }
 
 package bool kernel(Form = Reader.Affine)(Arena a, Bindings b, BoundNode exponential, out Gaussian g,
-                    uint dimensions = 1, Form* center = null) {
+                    uint dimensions = 1, Form* center = null, uint delegate(uint) @safe coordinate = null) {
     BoundNode node(uint i) { return b.node(b.at(i)); }
     bool primitive(BoundNode n, Op op) {
         if (n.op != BoundOp.primitive) return false;
@@ -117,7 +117,7 @@ package bool kernel(Form = Reader.Affine)(Arena a, Bindings b, BoundNode exponen
     // earlier draws through an affine expression.
     Form phase;
     auto reader = Reader(a,b);
-    if (!dimensions || !reader.affine(power.a,dimensions,phase)) return false;
+    if (!dimensions || !reader.affine(power.a,dimensions,phase,false,coordinate)) return false;
     auto slope = phase.slope[0];
     if (slope.zero) return false;
     c = c*slope*slope;

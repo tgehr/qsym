@@ -340,3 +340,4 @@ import QSym.AffinePrefix
 import QSym.CountdownWalk
 import QSym.GaussianMixture
 import QSym.IntervalProduct
+import QSym.GaussianWalk

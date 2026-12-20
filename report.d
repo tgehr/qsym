@@ -1492,6 +1492,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.graphreport : graphReport;
     auto graph = graphReport(a,result,axis);
     if (graph.available) return graph;
+    import qsym.gaussianwalk : countedGaussian;
+    auto walk = countedGaussian(a,result,syntax);
+    if (walk.available) return walk;
     import qsym.splinereport : countedSpline;
     auto iteration = countedSpline(a,result,axis,syntax);
     if (iteration.available) return iteration;
@@ -1840,6 +1843,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto graph = graphReport(a,result,axis,false);
             if (graph.available) return graph;
             import qsym.splinereport : splineReport;
+            import qsym.gaussianwalk : countedGaussian;
+            auto walk = countedGaussian(a,result,syntax);
+            if (walk.available) return walk;
             import qsym.splinereport : countedSpline;
             auto iteration = countedSpline(a,result,axis,syntax);
             if (iteration.available) return iteration;
