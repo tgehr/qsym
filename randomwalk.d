@@ -13,7 +13,7 @@ import qsym.report : Report;
 /// not equalities of the underlying distribution presentations.
 package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, ref FunctionSyntax syntax) {
     uint count, parameter, m, seed, jump, drift;
-    bool flipped;
+    bool flipped, countdown;
     auto b = r.bindings;
     auto application = r.reduction.output.id;
     Rational q;
@@ -26,7 +26,7 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     bool symbolic;
     import qsym.binomialrange : binomialRange;
     bool kernel = checked && binomialRange(a,b,application,length,q,parameter);
-    if (kernel || forwardWalk(a,b,application,length,q,m,seed,jump,checked,parameter,drift,flipped)) {
+    if (kernel || forwardWalk(a,b,application,length,q,m,seed,jump,checked,parameter,drift,flipped,countdown)) {
         symbolic = parameter != uint.max;
         source = symbolic ? WalkSource.checkedForward : checked ? WalkSource.markedForward : WalkSource.forward;
         if (kernel) {
@@ -39,6 +39,7 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
                       !fixedWalk(a,b,application,count,q,m,seed,jump,drift,plan)) return Report.init;
         length = a.at(b.node(b.at(count)).data);
         symbolic = checked;
+        flipped = countdown = false;
         source = checked ? WalkSource.checked : WalkSource.fixed;
     }
     // A loop bound and a recursive argument have the same obligation:
@@ -48,7 +49,7 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     if (symbolic && slot(parameter) >= vars.length || !lengthNames(a,length,syntax,lengths,n,N)) return Report.init;
     auto report = binaryLaw(axis,n,N,q,m,seed,jump,source,
         symbolic ? vars[slot(parameter)].name : null,symbolic ? text("(ξ.real ",slot(parameter),")") : null,
-        drift,flipped,plan);
+        drift,flipped,plan,countdown);
     report.lengths = lengths;
     return report;
 }
@@ -108,7 +109,7 @@ private string rankWalk(WalkPlan plan, ref string n, ref string N) @safe {
 /// independent row induce the same finite binary path measure.
 package Report binaryLaw(string axis, string n, string N, Rational q, uint m, uint seed, uint jump,
                          WalkSource source, string p = null, string P = null, uint drift = 0, bool flipped = false,
-                         WalkPlan plan = WalkPlan.init) @safe {
+                         WalkPlan plan = WalkPlan.init, bool countdown = false) @safe {
     import std.string : indexOf;
     bool asserted = source == WalkSource.checkedRange;
     auto checked = source == WalkSource.checked || source == WalkSource.checkedForward || asserted;
@@ -230,9 +231,11 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
             checked ? "" : text(drift," "),jump," ",P," ",N," ",weights) :
         row ?
         text(scan,N," (",Rational(1)-bit,") (",bit,") ",seed," ",m," ",drift ? text(drift," ") : "",jump," ",weights) :
-        text(source == WalkSource.checkedForward ? "qsym_checked_forward_walk " :
-            checked ? "qsym_checked_walk " : forward ? "qsym_forward_walk_using " : "qsym_walk_using ",
-            seed," ",m," ",checked ? "" : text(drift," "),
+        text(source == WalkSource.checkedForward ?
+                (countdown ? "qsym_checked_countdown_walk " : "qsym_checked_forward_walk ") :
+            checked ? "qsym_checked_walk " : countdown ? "qsym_countdown_walk_using " :
+            forward ? "qsym_forward_walk_using " : "qsym_walk_using ",
+            seed," ",m," ",checked && source != WalkSource.checkedForward ? "" : text(drift," "),
             forward ? (flipped ? "true " : "false ") : "",jump," ",P," ",N," ",weights);
     if (asserted || source == WalkSource.markedRange)
         tactic = text("qsym_binomial_range ",asserted ? validLean : "True"," ",P," ",N," ",weights);
@@ -252,7 +255,8 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     if (marked) result.leanError = checked ? "if " ~ validLean ~ " then 0 else 1" : "0";
     auto gain = m == 1 ? exponent : text("(",m,"^",exponent,"-1)",m == 2 ? "" : text("/",m-1));
     auto rateValue = Rational(drift) + Rational(jump) * q;
-    auto stepMean = checked ? increment ~ p ~ "·" : rateValue.one ? "" : text(rateValue,"·");
+    auto stepMean = checked ? (drift ? text("(",drift,"+",increment,p,")·") : increment ~ p ~ "·") :
+        rateValue.one ? "" : text(rateValue,"·");
     result.law.mean = (checked ? "if " ~ valid ~ " then " : "") ~ start ~ stepMean ~ gain ~
         (checked ? " else ⊥" : "");
     auto rate = drift ? text("(",drift,"+",jump,"*",P,")") : text(jump,"*",P);

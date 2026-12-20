@@ -196,26 +196,37 @@ package struct Walk {
     // linearity check excludes products of two state-dependent factors.
     // Natural and signed loops have different register layouts.
     struct Form { Rational m, c; }
-    bool readForm(uint i, Sort sort, scope bool delegate(uint) @safe register,
-                  ref uint fuel, out Form result) {
-        if (!fuel || i == absent) return false;
-        --fuel;
-        if (register(i)) { result.m = Rational(1); return true; }
-        auto n = node(i);
-        if (n.op == BoundOp.scalar) {
-            auto t = a.at(n.data);
-            Number x;
-            if (a.sort(t) != sort || !b.literalNumber(t,x) || !x.im.zero || !x.re.small) return false;
-            result.c = x.re;
-            return true;
+    bool readForm(uint root, Sort sort, scope bool delegate(uint) @safe register,
+                  out Form result, scope bool delegate(uint, out Form) @safe prior = null) {
+        if (root == absent) return false;
+        // Shared terms can have exponentially many occurrences. Walk
+        // the DAG once for this register and this choice of input.
+        Form[uint] done;
+        uint[] pending = [root];
+        while (pending.length) {
+            auto i = pending[$-1], n = node(i);
+            Form value;
+            if (register(i)) value.m = Rational(1);
+            else if (n.op == BoundOp.scalar) {
+                auto t = a.at(n.data);
+                Number x;
+                if (a.sort(t) != sort || !b.literalNumber(t,x) || !x.im.zero || !x.re.small) return false;
+                value.c = x.re;
+            } else if (prior is null || !prior(i,value)) {
+                bool add = builtin(i,sort == Sort.integer ? Builtin.addZ : Builtin.addN);
+                if (!add && !builtin(i,sort == Sort.integer ? Builtin.mulZ : Builtin.mulN)) return false;
+                if (n.a !in done) { pending ~= n.a; continue; }
+                if (n.b !in done) { pending ~= n.b; continue; }
+                auto x = done[n.a], y = done[n.b];
+                if (!add && !x.m.zero && !y.m.zero) return false;
+                value = add ? Form(x.m+y.m,x.c+y.c) : Form(x.m*y.c+y.m*x.c,x.c*y.c);
+                if (!value.m.small || !value.c.small) return false;
+            }
+            done[i] = value;
+            pending.length--;
         }
-        bool add = builtin(i,sort == Sort.integer ? Builtin.addZ : Builtin.addN);
-        if (!add && !builtin(i,sort == Sort.integer ? Builtin.mulZ : Builtin.mulN)) return false;
-        Form x,y;
-        if (!readForm(n.a,sort,register,fuel,x) || !readForm(n.b,sort,register,fuel,y) ||
-            (!add && !x.m.zero && !y.m.zero)) return false;
-        result = add ? Form(x.m+y.m,x.c+y.c) : Form(x.m*y.c+y.m*x.c,x.c*y.c);
-        return result.m.small && result.c.small;
+        result = done[root];
+        return true;
     }
 
     // A bind exposes the previous value directly. A loop or row scan
@@ -223,12 +234,16 @@ package struct Walk {
     bool affine(uint[2] branches, bool direct, out uint multiplier, out uint offset,
                 out uint jump, out bool flipped, bool delegate(uint) @safe register = null) {
         Form[2] step;
-        uint fuel = 256;
         bool state(uint i) { return register !is null ? register(i) : direct ? variable(i,0) : parameter(i,0); }
-        foreach (bit, term; branches) {
-            if (!readForm(term,Sort.natural,&state,fuel,step[bit]) ||
-                cast(ulong)step[bit].m.integer > uint.max || cast(ulong)step[bit].c.integer > uint.max) return false;
-        }
+        foreach (bit, term; branches)
+            if (!readForm(term,Sort.natural,&state,step[bit])) return false;
+        return affineSteps(step,multiplier,offset,jump,flipped);
+    }
+
+    static bool affineSteps(Form[2] step, out uint multiplier, out uint offset,
+                            out uint jump, out bool flipped) {
+        foreach (f; step)
+            if (cast(ulong)f.m.integer > uint.max || cast(ulong)f.c.integer > uint.max) return false;
         if (step[0].m.zero || step[0].m != step[1].m || step[0].c == step[1].c) return false;
         multiplier = cast(uint)step[0].m.integer;
         flipped = step[0].c > step[1].c;
@@ -284,70 +299,53 @@ package bool fixedWalk(Arena a, Bindings b, uint application,
 /// only by a constant translation. The terminal observation is the state.
 package bool forwardWalk(Arena a, Bindings b, uint application,
     out Term count, out Rational probability, out uint multiplier, out uint seed, out uint increment,
-    bool checked, out uint parameter, out uint offset, out bool flipped) {
+    bool checked, out uint parameter, out uint offset, out bool flipped, out bool countdown) {
     auto w = Walk(a,b);
-    auto app = w.node(application);
-    bool integerIs(uint id, uint value) {
-        auto node = w.node(id);
-        if (node.op != BoundOp.scalar) return false;
-        auto term = a.at(node.data);
-        return term == a.integer(value) || term == a.call(Builtin.castNZ,[a.natural_(value)]);
+    import qsym.orderedpath : CountedPath;
+    CountedPath path;
+    if (!path.scalarHeader(w,application)) return false;
+    count = path.count;
+    countdown = !path.upward;
+    // A homogeneous countdown stores its payload at index 1. A signed
+    // ascending counter has a separate tuple containing the payload.
+    if (countdown != path.vector) return false;
+    bool register(uint id, uint depth) {
+        if (!path.vector) return w.parameter(id,depth);
+        auto q = w.node(id);
+        uint index;
+        return q.op == BoundOp.get && w.variable(q.a,depth) &&
+            w.natural(q.b,index) && index == 1;
     }
-    uint start, initial;
-    if (app.op != BoundOp.apply || !w.pair(app.b,start,initial) ||
-        !integerIs(start,0) || !w.natural(initial,seed)) return false;
-    auto loop = w.inside(app.a,BoundOp.distributionKernel);
-    auto body = w.node(w.inside(w.inside(loop,BoundOp.lambda),BoundOp.lambda));
-    auto guard = w.node(body.a);
-    auto state = checked ? w.success(body.c) : w.inside(body.c,BoundOp.distributionDirac);
-    if (body.op != BoundOp.conditional || !w.builtin(body.a,Builtin.ltZ) ||
-        !w.variable(w.inside(guard.a,BoundOp.first),0) ||
-        !w.scalar(guard.b,Op.builtin,Sort.integer) || !w.parameter(state,0)) return false;
-    auto end = a.view(a.at(w.node(guard.b).data));
-    if (end.value != Builtin.castNZ) return false;
-    count = a.at(end.a);
+    bool singleton(uint tail, out uint value) {
+        auto q = w.node(tail);
+        value = q.a;
+        return q.op == BoundOp.vectorCons && w.node(q.b).op == BoundOp.vectorNil;
+    }
+    uint initial;
+    auto state = checked ? w.success(path.stop) : w.inside(path.stop,BoundOp.distributionDirac);
+    if (!singleton(path.seed,initial) || !w.natural(initial,seed) || !register(state,0)) return false;
+    bool moved(uint id, uint depth, out uint payload) {
+        return path.validCall(w,id,depth) && singleton(path.nextOf(b,id),payload);
+    }
 
     // A checked expression elsewhere can leave a marker on a fixed
     // walk even after proving every length and probability check.
     parameter = Walk.absent;
-    if (checked && w.node(body.b).op == BoundOp.distributionBind) {
+    if (checked && w.node(path.row).op == BoundOp.distributionBind) {
         uint update, callId, choice, term;
-        if (!w.checkedBind(body.b,update,callId)) return false;
-        // Assignments may insert a checked identity between the update
-        // and the recursive call. It must preserve the failure marker.
-        while (true) {
-            if (!w.checkedBind(update,choice,term)) return false;
-            if (!w.variable(w.success(term),0)) break;
+        if (!w.checkedBind(path.row,update,callId)) return false;
+        uint payload;
+        if (!moved(callId,3,payload) || !w.variable(payload,0)) return false;
+        // A chain of checked binds maps a single sampled bit to a register
+        // update. Validate every failure arm and collect the success maps.
+        uint[] stages;
+        while (w.checkedBind(update,choice,term)) {
+            auto value = w.success(term);
+            if (value == Walk.absent) return false;
+            stages ~= value;
             update = choice;
         }
-        auto call = w.node(callId);
-        uint index, payload;
-        if (call.op != BoundOp.apply || !w.variable(call.a,3) ||
-            !w.pair(call.b,index,payload) || !w.builtin(index,Builtin.addZ) ||
-            !w.variable(w.inside(w.node(index).a,BoundOp.first),2) ||
-            !integerIs(w.node(index).b,1) || !w.variable(payload,0)) return false;
-        auto value = w.success(term);
-        if (!w.builtin(value,Builtin.addN)) return false;
-        bool payloadFactor(uint id, out uint factor) {
-            if (w.parameter(id,2)) { factor = 1; return true; }
-            if (!w.builtin(id,Builtin.mulN)) return false;
-            auto prod = w.node(id);
-            return w.parameter(prod.a,2) && w.natural(prod.b,factor) ||
-                w.parameter(prod.b,2) && w.natural(prod.a,factor);
-        }
-        auto sum = w.node(value), bit = sum.b;
-        if (!payloadFactor(sum.a,multiplier)) {
-            if (!payloadFactor(sum.b,multiplier)) return false;
-            bit = sum.a;
-        }
-        if (w.variable(bit,0)) {
-            uint source, scaled;
-            if (!w.checkedBind(choice,source,scaled)) return false;
-            choice = source;
-            bit = w.success(scaled);
-        }
-        if (!w.scaledBit(bit,increment) || !increment || !multiplier) return false;
-        auto flip = w.node(choice);
+        auto flip = w.node(update);
         auto arms = w.node(flip.b), no = w.node(arms.a), yes = w.node(arms.b);
         if (flip.op != BoundOp.conditional || !w.failure(flip.c) ||
             arms.op != BoundOp.distributionAdd || no.op != BoundOp.distributionScale ||
@@ -358,24 +356,45 @@ package bool forwardWalk(Arena a, Bindings b, uint application,
         auto p = a.at(w.node(parameter).data);
         auto valid = a.and_(a.le(a.real_(0),p),a.le(p,a.real_(1)));
         auto q = a.add(a.real_(1),a.mul(a.real_(-1),p));
-        return a.at(w.node(flip.a).data) == valid && a.at(w.node(no.a).data) == q;
+        if (a.at(w.node(flip.a).data) != valid || a.at(w.node(no.a).data) != q) return false;
+
+        // Evaluate each success map on both possible bits. The same
+        // affine test as an explicit pair of branches checks that their
+        // slopes agree and extracts the common translation.
+        Walk.Form[2] step;
+        bool oldState(uint id) { return register(id,2); }
+        foreach_reverse (i, value; stages) {
+            foreach (bit, ref current; step) {
+                bool prior(uint id, out Walk.Form previous) {
+                    if (i+1 == stages.length) {
+                        uint scale;
+                        if (!w.scaledBit(id,scale)) return false;
+                        if (bit) previous.c = Rational(scale);
+                        return true;
+                    }
+                    if (!w.variable(id,0)) return false;
+                    previous = current;
+                    return true;
+                }
+                Walk.Form next;
+                if (!w.readForm(value,Sort.natural,&oldState,next,&prior)) return false;
+                current = next;
+            }
+        }
+        return Walk.affineSteps(step,multiplier,offset,increment,flipped) && !flipped;
     }
     bool transition(uint id, out Rational weight, out uint payload) {
         if (!w.scaleWeight(id,weight)) return false;
-        auto call = w.node(w.node(id).b);
-        uint index;
-        if (call.op != BoundOp.apply || !w.variable(call.a,1) ||
-            !w.pair(call.b,index,payload) || !w.builtin(index,Builtin.addZ)) return false;
-        auto next = w.node(index);
-        return next.a == guard.a && integerIs(next.b,1);
+        return moved(w.node(id).b,1,payload);
     }
-    auto sum = w.node(body.b);
+    bool stateRegister(uint id) { return register(id,0); }
+    auto sum = w.node(path.row);
     Rational complement;
     uint base, shifted;
     if (sum.op != BoundOp.distributionAdd || !transition(sum.a,complement,base) ||
         !transition(sum.b,probability,shifted) || probability <= Rational(0) || complement <= Rational(0) ||
         !(probability+complement).one) return false;
-    if (!w.affine([base,shifted],false,multiplier,offset,increment,flipped)) return false;
+    if (!w.affine([base,shifted],false,multiplier,offset,increment,flipped,&stateRegister)) return false;
     if (flipped) probability = complement;
     return true;
 }
@@ -461,6 +480,9 @@ unittest {
     enum forward = "(μ(k:ℤ×ℕ→Distribution(ℕ)).λ(s:ℤ×ℕ).if get(s,0)<n then " ~
         "addD(scaleD(3/5,k(get(s,0)+1,3*get(s,1))),scaleD(2/5,k(get(s,0)+1,3*get(s,1)+4))) " ~
         "else δ(get(s,1)))(0:ℤ,5)";
+    enum descending = "(μ₀(k:ℕ^2→Distribution(ℕ)).λ(s:ℕ^2).if ¬nonzeroZ((get(s,0):ℤ)) then δ(get(s,1)) else " ~
+        "addD(scaleD(3/5,k(get(s,0) sub 1,3*get(s,1))),scaleD(2/5,k(get(s,0) sub 1,3*get(s,1)+4))))(n,5)";
+    bool countdown;
     bool climbs(string source, bool markers=false) {
         FunctionSyntax syntax;
         syntax.preserveInputOrder = true;
@@ -471,14 +493,25 @@ unittest {
         // Also check that the exact, context-independent rewrite survives.
         auto path = r.reduction.output;
         bool lifted = r.bindings.beforePaths(r.reduction);
-        if (source == forward) {
-            assert(lifted && r.bindings.node(path).op == BoundOp.distributionPathUp);
+        if (source == forward || source == descending) {
+            assert(lifted && r.bindings.node(path).op == (source == forward ?
+                BoundOp.distributionPathUp : BoundOp.distributionPathDown));
             assert(r.bindings.node(r.reduction.output).op == BoundOp.apply);
         }
         Term count;
-        return forwardWalk(a,r.bindings,r.reduction.output.id,count,weight,m,seed,increment,markers,p,offset,flipped);
+        return forwardWalk(a,r.bindings,r.reduction.output.id,count,weight,m,seed,increment,markers,p,offset,flipped,countdown);
     }
-    assert(climbs(forward) && weight == Rational(2)/Rational(5) &&
+    assert(climbs(descending) && countdown && weight == Rational(2)/Rational(5) &&
+        m == 3 && seed == 5 && increment == 4);
+    assert(!climbs(descending.replace("sub 1","sub 2")));
+    assert(!climbs(descending.replace("δ(get(s,1))","δ(get(s,0))")));
+    assert(!climbs(descending.replace("3*get(s,1)+4","3*get(s,0)+4")));
+    assert(!climbs(descending.replace("3*get(s,1)+4","get(s,1)*get(s,1)+4")));
+    assert(!climbs(descending.replace("2/5","1/5")));
+    string doubled = "get(s,1)";
+    foreach (i; 0..8) doubled = "(" ~ doubled ~ "+" ~ doubled ~ ")";
+    assert(climbs(descending.replace("3*get(s,1)",doubled)) && m == 256 && increment == 4);
+    assert(climbs(forward) && !countdown && weight == Rational(2)/Rational(5) &&
         m == 3 && seed == 5 && increment == 4);
     assert(climbs(forward.replace("3*get(s,1)+4","4+3*get(s,1)")));
     auto drift = forward.replace("3*get(s,1))","3*get(s,1)+7)");
@@ -509,6 +542,10 @@ unittest {
     assert(!climbs(guarded.replace("massD(u)=0","massD(u)=1"),true));
     assert(!climbs(guarded.replace("0)+1,y","0)+1,0"),true));
     assert(!climbs(guarded.replace("get(s,1)+","5+"),true));
+    assert(climbs(guarded.replace("get(s,1)+","3*(get(s,1)+2)+"),true) &&
+        m == 3 && offset == 6 && increment == 1);
+    assert(!climbs(guarded.replace("get(s,1)+","get(s,1)*"),true));
+    assert(!climbs(guarded.replace("get(s,1)+","get(s,1)*get(s,1)+"),true));
 
     enum pending = "guard(nonzeroN(get(s,0)),δ(δ(((get(s,0) sub 1,get(s,1)):ℕ×ℝ))))";
     enum call = "bindD(" ~ pending ~ ",λ(d:Distribution(ℕ×ℝ)). if massD(d)=0 then δ(zeroD(ℕ)) " ~

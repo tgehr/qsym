@@ -412,10 +412,9 @@ package struct RunScan {
         }
         if (!height(h.integer,initialHeight)) return false;
         bool state(uint id) { return register(id,0,1); }
-        uint fuel = 256;
         foreach (bit, branch; row.branches) {
             Walk.Form step;
-            if (!readForm(branch,Sort.integer,&state,fuel,step) || !step.m.one) return false;
+            if (!readForm(branch,Sort.integer,&state,step) || !step.m.one) return false;
             if (!bit) flipped = step.c.one;
             if (step.c.integer != ((bit != 0) != flipped ? 1 : -1)) return false;
         }
@@ -429,7 +428,7 @@ package struct RunScan {
         // Either operand may contain the register. Only exact integer
         // roots within the allowed interval are terminal states.
         Walk.Form finish;
-        if (!readForm(node(node(row.finish).a).a,Sort.integer,&state,fuel,finish) || finish.m.zero)
+        if (!readForm(node(node(row.finish).a).a,Sort.integer,&state,finish) || finish.m.zero)
             return false;
         auto level = -finish.c / finish.m;
         return level.small && height(level.integer,finalHeight);

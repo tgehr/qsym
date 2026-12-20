@@ -337,4 +337,5 @@ import QSym.ThresholdBind
 import QSym.PrefixSpline
 import QSym.MixtureBind
 import QSym.AffinePrefix
+import QSym.CountdownWalk
 import QSym.GaussianMixture

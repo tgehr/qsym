@@ -182,27 +182,39 @@ macro "qsym_forward_walk_using " s:term:max m:term:max a:term:max flip:term:max 
 macro "qsym_forward_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
   `(tactic| qsym_forward_walk_using $s $m 0 false $b $p $n $weights)
 
-macro "qsym_checked_forward_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+/-- The source may split the arithmetic over any number of checked binds.
+    On success, reduce both Boolean endpoints and normalize the polynomials.
+    On failure, every bind must preserve the failed marker. -/
+macro "qsym_checked_affine_step " p:term:max : tactic =>
+  `(tactic| (
+    by_cases hp : 0 ≤ $p ∧ $p ≤ 1
+    · norm_num [Functions.mulN, Functions.addN, Function2.apply, Value.mul, Value.add,
+        Nat.add_comm, Nat.mul_comm, Value.le, Value.and, Value.nonzero, Value.not, Value.mask, massValue, integrate,
+        bindValue, Distribution.bind, addValue, scaleValue, hp, hp.1, hp.2, sub_eq_add_neg] <;>
+        first | rfl | (ring_nf <;> rfl)
+    · by_cases hl : 0 ≤ $p <;>
+        norm_num [Value.le, Value.and, Value.nonzero, Value.not, massValue, integrate, bindValue,
+          Distribution.bind, zeroValue, hp, hl, show 0 ≤ $p → ¬ $p ≤ 1 from fun a b => hp ⟨a,b⟩] <;> rfl
+  ))
+
+macro "qsym_checked_forward_walk " s:term:max m:term:max a:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
   `(tactic| (
     qsym_loop_evaluate
     refine BinaryWalk.checkedForward $s $m $b $p $n
-      (fun i x => ((i : ℤ),Fin.cases (motive := fun _ : Fin 1 => ℕ) x (Fin.elim0 : Fin 0 → ℕ)))
-      id false $weights ?_ ?_
+      (walkState $m $a) (walkValue $m $a $n) false $weights ?_ ?_
     · qsym_forward_finish
     · intro g i x hi
       have hc := (Nat.cast_lt (α := ℤ)).mpr hi
       norm_num at hc
-      by_cases hp : 0 ≤ $p ∧ $p ≤ 1
-      · norm_num [orderedAdd, Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
-          Functions.castNZ, Functions.ltZ, Functions.addZ, Functions.mulN, Functions.addN,
-          Function1.apply, Function2.apply, Binding.conditionalValue, hi, hc, Value.mul, Value.add,
-          Nat.add_comm, Nat.mul_comm, Value.le, Value.and, Value.nonzero, Value.not, Value.mask, massValue, integrate,
-          bindValue, Distribution.bind, addValue, scaleValue, hp, hp.1, hp.2, sub_eq_add_neg] <;> rfl
-      · by_cases hl : 0 ≤ $p <;>
-          norm_num [orderedAdd, Tensor.pairValue, Tensor.getValue, consSome, Tensor.nilValue,
-            Functions.castNZ, Functions.ltZ, Function1.apply, Function2.apply, Binding.conditionalValue,
-            hi, hc, Value.le, Value.and, Value.nonzero, Value.not, massValue, integrate, bindValue,
-            Distribution.bind, zeroValue, hp, hl, show 0 ≤ $p → ¬ $p ≤ 1 from fun a b => hp ⟨a,b⟩] <;> rfl
+      norm_num [walkState, walkValue_eq, shift, shift_zero, orderedAdd, Tensor.pairValue, Tensor.getValue,
+        consSome, Tensor.nilValue, Functions.castNZ, Functions.ltZ, Functions.addZ,
+        Function1.apply, Function2.apply, Binding.conditionalValue, hi, hc]
+      qsym_checked_affine_step $p
   ))
+
+/-- Certificates emitted before the drift parameter used the same
+    transition with zero increment on the false branch. -/
+macro "qsym_checked_forward_walk " s:term:max m:term:max b:term:max p:term:max n:term:max weights:term:max : tactic =>
+  `(tactic| qsym_checked_forward_walk $s $m 0 $b $p $n $weights)
 
 end QSym.Distribution.BinaryWalk

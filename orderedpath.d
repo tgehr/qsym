@@ -71,7 +71,15 @@ package struct CountedPath {
         return b.substitute(term,ctx,values).id;
     }
 
-    private bool rows(Walk w, uint loop, uint input, bool product, bool broad, bool branching) {
+    /// Only the counter, rank and exit are checked here. A specialized
+    /// walk observer verifies its own row, including every recursive edge.
+    bool scalarHeader(Walk w, uint application) {
+        auto app = w.node(application);
+        return app.op == BoundOp.apply &&
+            header(w,w.inside(app.a,BoundOp.distributionKernel),app.b,false,false,true);
+    }
+
+    private bool header(Walk w, uint loop, uint input, bool product, bool broad, bool branching) {
         import qsym.orbit : Reader;
         this = CountedPath.init;
         auto a = w.a, b = w.b;
@@ -117,7 +125,12 @@ package struct CountedPath {
 
         stop = upward ? branch.c : branch.b;
         row = upward ? branch.b : branch.c;
-        if (b.depends(b.at(stop),1)) return false;
+        return !b.depends(b.at(stop),1);
+    }
+
+    private bool rows(Walk w, uint loop, uint input, bool product, bool broad, bool branching) {
+        if (!header(w,loop,input,product,broad,branching)) return false;
+        auto b = w.b;
         auto step = w.node(row);
         auto callId = w.inside(step.b,BoundOp.lambda);
         if (!vector && step.op == BoundOp.distributionBind && validCall(w,callId,2) &&
@@ -148,16 +161,17 @@ package struct CountedPath {
         return get.op == BoundOp.get && w.variable(get.a,depth) && w.natural(get.b,i) && i == 0;
     }
 
-    private bool validCall(Walk w, uint id, uint depth) {
+    bool validCall(Walk w, uint id, uint depth) {
         auto call = w.node(id), argument = w.node(call.b);
         if (call.op != BoundOp.apply || !w.variable(call.a,depth) ||
             argument.op != (vector ? BoundOp.vectorCons : BoundOp.pair) ||
             !w.builtin(argument.a,upward ? Builtin.addZ : Builtin.subN)) return false;
         auto index = w.node(argument.a);
-        return first(w,index.a,depth-1) &&
-            w.node(index.b).op == BoundOp.scalar && w.a.at(w.node(index.b).data) ==
-                (upward ? w.a.integer(1) : w.a.natural_(1)) &&
-            !w.b.depends(w.b.at(argument.b),depth);
+        if (!first(w,index.a,depth-1) || w.node(index.b).op != BoundOp.scalar ||
+            w.b.depends(w.b.at(argument.b),depth)) return false;
+        auto unit = w.a.at(w.node(index.b).data);
+        return upward ? unit == w.a.integer(1) || unit == w.a.call(Builtin.castNZ,[w.a.natural_(1)]) :
+            unit == w.a.natural_(1);
     }
 
     // Every nonzero branch consumes exactly one step. A nested bind
