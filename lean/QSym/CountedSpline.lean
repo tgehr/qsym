@@ -1,3 +1,4 @@
+import QSym.RankedWalk
 import QSym.SplineImage
 import QSym.RowProduct
 
@@ -92,16 +93,8 @@ variable {n : ℕ} {m : ℝ} {w : Box} {F : Walk ι} {σ : ℕ → ℝ → ι}
 
 theorem Evolution.stable (h : Evolution n m w F σ terminal) (i : ℕ) (hi : i ≤ n) (x : ℝ)
     (j : ℕ) (hj : i < j) :
-    Recursion.iterate F j (σ i x) = Recursion.iterate F (i+1) (σ i x) := by
-  induction i generalizing j x with
-  | zero =>
-    cases j with
-    | zero => omega
-    | succ j => simp only [Recursion.iterate, h.stop]
-  | succ i ih =>
-    cases j with
-    | zero => omega
-    | succ j => exact h.reads i hi x _ _ (fun y => ih (by omega) y j (by omega))
+    Recursion.iterate F j (σ i x) = Recursion.iterate F (i+1) (σ i x) :=
+  (show Ranked n F σ terminal from ⟨h.stop,h.reads⟩).stable i hi x j hj
 
 theorem Walks.unroll (h : Walks n m w F σ) (hm : m ≠ 0) (hw : w.1 < w.2)
     (i : ℕ) (hi : i ≤ n) (x : ℝ) :
@@ -299,16 +292,8 @@ It need not already be normalized. -/
 theorem Evolution.value (h : Evolution n m w F σ terminal) (s : ℝ) {k : ℝ}
     (mass : massValue (Recursion.iterate F (n+1) (σ n s)) = some k) :
     ((Atomic.functionValue (some F)).bind (fun f => (some (σ n s)).bind f)) =
-      Recursion.iterate F (n+1) (σ n s) := by
-  cases e : Recursion.iterate F (n+1) (σ n s) with
-  | none => rw [e] at mass; contradiction
-  | some d =>
-    have stable : ∀ j, n+1 ≤ j → Recursion.iterate F j (σ n s) = some d :=
-      fun j hj => (h.stable n le_rfl s j hj).trans e
-    change (Recursion.settle (fun j => Recursion.iterate F j (σ n s))).orElse
-      (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ n s)) = some d
-    rw [Recursion.settle_eq_some (n+1) stable]
-    rfl
+      Recursion.iterate F (n+1) (σ n s) :=
+  (show Ranked n F σ terminal from ⟨h.stop,h.reads⟩).value s mass
 
 theorem Walks.value (h : Walks n m w F σ) (s : ℝ) {d : Option (D ℝ)}
     (unroll : TotalEq (Recursion.iterate F (n+1) (σ n s)) d) (hd : massValue d = some 1) :
