@@ -1967,3 +1967,5 @@ rewrite rational_lt_right_scale_pos(x:ℚ,y:ℚ,z:ℚ):y<z·x⇒y/z<x when 0<z,l
 rewrite rational_le_right_scale_pos(x:ℚ,y:ℚ,z:ℚ):y≤z·x⇒y/z≤x when 0<z,literal(y),literal(z);
 rewrite rational_lt_right_scale_neg(x:ℚ,y:ℚ,z:ℚ):y<z·x⇒x<y/z when z<0,literal(y),literal(z);
 rewrite rational_le_right_scale_neg(x:ℚ,y:ℚ,z:ℚ):y≤z·x⇒x≤y/z when z<0,literal(y),literal(z);
+rewrite natural_mask_interval_join(l:ℝ,r:ℝ,d:ℝ,w:ℕ):[d=0]*w+[l<r]*w⇒[l≤r]*w when d=l-r;
+rewrite natural_mask_interval_join_opposite(l:ℝ,r:ℝ,d:ℝ,w:ℕ):[d=0]*w+[l<r]*w⇒[l≤r]*w when d=r-l;

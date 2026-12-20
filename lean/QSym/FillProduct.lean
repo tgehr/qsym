@@ -1,4 +1,5 @@
 import QSym.IndexedStep
+import QSym.KernelExit
 
 /-!
 A forward loop can write an independent row in place. Its state may also
@@ -70,6 +71,54 @@ theorem fill_true (n : ℕ) (seed : ℕ → Option Bool) (xs : List Bool) (h : x
     else none) = fillLookup n seed (xs ++ [true]) i := by
   simpa only [Bool.and_true] using fill_put n seed xs h true i
 
+/-!
+Separate the transition of a prefix-building loop from its exit. In
+particular k can read the completed prefix, fail, or start another loop.
+No hypotheses about mass or integrability are needed for the equality.
+-/
+theorem prefix_bind {α S β γ : Type} (n : ℕ) (d : ℕ → D α)
+    (σ : List α → S) (v : List α → γ)
+    {F : BinaryWalk.Body S β} {k : γ → Option (D β)}
+    (finish : ∀ g (xs : List α), xs.length = n →
+      (F g).bind (· (σ xs)) = k (v xs))
+    (step : ∀ g (xs : List α), xs.length < n →
+      (F g).bind (· (σ xs)) = bind (d xs.length) (fun x => g (σ (xs ++ [x])))) :
+    ((Atomic.functionValue (some F)).bind (fun f => (some (σ [])).bind f)) =
+      bindValue (independent n d v) (some k) := by
+  let rank (xs : List α) := n - xs.length
+  let value (xs : List α) := bindValue (extend d v (rank xs) xs) (some k)
+  suffices ∀ xs, xs.length ≤ n →
+      ((Atomic.functionValue (some F)).bind (fun f => (some (σ xs)).bind f)) = value xs by
+    simpa only [value, rank, List.length_nil, Nat.sub_zero, independent] using this [] (by simp)
+  refine ranked_kernel F σ rank (fun xs => xs.length ≤ n) value ?_
+  intro g xs live recur
+  rcases eq_or_lt_of_le live with h|h
+  · rw [finish g xs h]
+    simp only [value, rank, h, Nat.sub_self, extend]
+    rfl
+  · have recAt (b : α) : g (σ (xs ++ [b])) =
+        bindValue (extend d v (n - xs.length - 1) (xs ++ [b])) (some k) := by
+      rw [recur _ (by simp; omega) (by simp [rank]; omega)]
+      simp [value, rank, Nat.sub_sub]
+    rw [step g xs h]
+    unfold value
+    rw [show rank xs = n - xs.length - 1 + 1 by unfold rank; omega, extend]
+    change _ = (bind _ _).bind (fun e => bind e k)
+    rw [Distribution.bind_assoc]
+    exact congrArg (bind (d xs.length)) (funext recAt)
+
+theorem fill_bind {S β : Type} (n : ℕ) (p : ℕ → ℝ) (σ : List Bool → S)
+    {F : BinaryWalk.Body S β} {k : Row → Option (D β)}
+    (finish : ∀ g (xs : List Bool), xs.length = n →
+      (F g).bind (· (σ xs)) = k (row xs))
+    (step : ∀ g (xs : List Bool), xs.length < n →
+      (F g).bind (· (σ xs)) = addValue
+        (scaleValue (some (1-p xs.length)) (g (σ (xs ++ [false]))))
+        (scaleValue (some (p xs.length)) (g (σ (xs ++ [true]))))) :
+    ((Atomic.functionValue (some F)).bind (fun f => (some (σ [])).bind f)) =
+      bindValue (independent n (coins p) row) (some k) := by
+  exact prefix_bind n (coins p) σ row finish step
+
 section
 variable {S : Type} (n : ℕ) (p : ℕ → ℝ) (σ : List Bool → S)
     {F : BinaryWalk.Body S (D Row)}
@@ -94,35 +143,9 @@ of the fallback kernel for a nonterminating recursion. -/
 theorem fill_eq :
     ((Atomic.functionValue (some F)).bind (fun f => (some (σ [])).bind f)) =
       independent n (coins p) (fun xs => Presentation.dirac (row xs)) := by
-  have aux (r : ℕ) (xs : List Bool) (len : xs.length + r = n) (j : ℕ) (hj : r < j) :
-      Recursion.iterate F j (σ xs) =
-        extend (coins p) (fun ys => Presentation.dirac (row ys)) r xs := by
-    induction r generalizing xs j with
-    | zero =>
-      cases j with
-      | zero => omega
-      | succ j => exact finish _ xs len
-    | succ r ih =>
-      cases j with
-      | zero => omega
-      | succ j =>
-        simp only [Recursion.iterate]
-        rw [step _ xs (by omega),
-            ih (xs ++ [false]) (by simp; omega) j (by omega),
-            ih (xs ++ [true]) (by simp; omega) j (by omega)]
-        rfl
-  change (Recursion.settle (fun j => Recursion.iterate F j (σ []))).orElse
-    (fun _ => Atomic.kernelValueAt (fun k y => (F k).bind (· y)) (σ [])) = _
-  cases hd : independent n (coins p) (fun xs => Presentation.dirac (row xs)) with
-  | none =>
-    have one := fill_mass n p
-    rw [hd] at one
-    contradiction
-  | some d =>
-    have stable (j : ℕ) (hj : n+1 ≤ j) : Recursion.iterate F j (σ []) = some d :=
-      (aux n [] (by simp) j hj).trans hd
-    rw [Recursion.settle_eq_some (n+1) stable]
-    rfl
+  rw [← independent_bind n (coins p) row (fun xs => Presentation.dirac (row xs))
+    (fun r => some (.dirac (.dirac r))) (by intros; rfl)]
+  exact fill_bind n p σ finish step
 
 theorem fill_atomic_raw :
     TotalEq ((Atomic.functionValue (some F)).bind (fun f => (some (σ [])).bind f))
@@ -139,6 +162,8 @@ theorem fill_atomic :
 
 end
 
+#qsym_check_axioms prefix_bind
+#qsym_check_axioms fill_bind
 #qsym_check_axioms fill_start
 #qsym_check_axioms fill_start_le
 #qsym_check_axioms fill_done

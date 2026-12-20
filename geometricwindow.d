@@ -14,7 +14,7 @@ import std.conv : text;
 
 /// Intersection of half-lines in one natural index. count == 0 is reserved
 /// for an unbounded ray in LatticeLaw, so empty intersections are declined.
-private struct Interval {
+package struct Interval {
     Reader r;
     long lo, hi = long.max;
 

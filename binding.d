@@ -54,7 +54,7 @@ private enum BindingRule:ushort{
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
-	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain
+	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -8756,6 +8756,113 @@ final class Bindings{
 		evaluation=tail;
 		if(observer.op==BoundOp.distributionGraphMass) return distribution(ctx,BoundOp.distributionMass,[output]);
 		return output;
+	}
+	// A rational target of a piecewise affine map. The value at the
+	// breakpoint belongs to neither open cell. If the level hits that
+	// point we need separate regularity evidence, so leave it alone.
+	private BoundTerm affineCutObservation(BoundNode observer,uint selector,uint body,
+			out string proof,SourceCertificates cert=null){
+		auto target=at(observer.b),ctx=context(target);
+		Rational z; Term t;
+		if(!closedRational(target,z,t)||z.words>128||!gridNumerical(body)) return BoundTerm.init;
+		auto arg=arena.variable(Sort.real_,cast(uint)arena.length+1);
+		Rational[] cuts;
+		if(!gridCuts(body,arg,cuts)||!cuts.length||cuts.length>64) return BoundTerm.init;
+		auto k=cuts[0]; if(k.words>128) return BoundTerm.init;
+		foreach(c;cuts[1..$]) if(c!=k) return BoundTerm.init;
+		Term point;
+		if(!gridValue(body,k,point)||!arena.isNumber(point)) return BoundTerm.init;
+		auto m=arena.number(point).re;
+		if(m==z||m.words>128) return BoundTerm.init;
+		BoundTerm[2] root,jac;
+		Rational[2] slopes,offsets,roots;
+		BoundTerm result;
+		foreach(i;0..2){
+			Rational[] p;
+			if(!gridPolynomial(body,arg,i?k+Rational(1):k-Rational(1),p)) return BoundTerm.init;
+			while(p.length&&p[$-1].zero) --p.length;
+			if(p.length!=2||p[0].words>128||p[1].words>128) return BoundTerm.init;
+			auto a=p[1],b=p[0],r=(z-b)/a;
+			if(r.words>128) return BoundTerm.init;
+			slopes[i]=a; offsets[i]=b; roots[i]=r;
+			root[i]=scalar(ctx,arena.real_(r));
+			jac[i]=scalar(ctx,arena.real_(Rational(1)/(a<Rational(0)?-a:a)));
+			if(i?r<=k:r>=k) continue;
+			// A zero masked weight still visits the test at this point.
+			auto active=apply(at(selector),root[i]);
+			auto weight=primitive(arena.mask(arena.boolean(true),arena.real_(1)),[active,jac[i]]);
+			auto atom=distribution(ctx,BoundOp.distributionDirac,[root[i]]);
+			auto term=distribution(ctx,BoundOp.distributionScale,[weight,atom]);
+			result=result==BoundTerm.init?term:distribution(ctx,BoundOp.distributionAdd,[result,term]);
+		}
+		if(cert !is null){
+			alias q=SourceCertificates.q;
+			auto ev=(BoundTerm u)=>" ("~name(u.id)~".eval ξ ρ)";
+			auto cut=q(k),left="(.before "~cut~")",right="(.after "~cut~")";
+			string side(string region,Rational sample){
+				return cert.piece(body,"(Distribution.StepSource.Region.contains "~region~")",region,sample).proof;
+			}
+			proof="Distribution.GraphFibre.AffineCut.masked "~cert.functionAt(nodes[selector].a)~ev(target)~
+				" "~q(z)~" "~cut~" "~q(m)~" "~q(slopes[0])~" "~q(offsets[0])~" "~q(slopes[1])~" "~q(offsets[1])~
+				" "~q(roots[0])~" "~q(roots[1])~" "~cert.closedProof(target,z)~" "~cert.numericProof(body,k,q(m))~
+				" (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl) rfl rfl "~side(left,k-Rational(1))~
+				" rfl "~side(right,k+Rational(1))~" rfl"~ev(root[0])~ev(root[1])~" "~cert.closedProof(root[0],roots[0])~
+				" "~cert.closedProof(root[1],roots[1])~" "~cert.jacobian(jac[0],slopes[0])~" "~cert.jacobian(jac[1],slopes[1]);
+		}
+		return result==BoundTerm.init?distribution(ctx,BoundOp.distributionZero,[],scalarType(Sort.real_)):result;
+	}
+	// Solve a level of the total extension of a linear fraction. The
+	// assigned value at a pole must miss the requested target. The
+	// algebraic root is checked against the denominator before using
+	// the ordinary quotient derivative.
+	private BoundTerm fractionObservation(BoundNode observer,out string proof,SourceCertificates cert=null){
+		auto graph=nodes[observer.a];
+		if(graph.op!=BoundOp.distributionMaskedGraph||nodes[graph.a].op!=BoundOp.lambda||
+			nodes[graph.b].op!=BoundOp.lambda||!primitiveOp(nodes[graph.b].a,Op.add)) return BoundTerm.init;
+		auto sum=nodes[nodes[graph.b].a],hit=nodes[sum.a],miss=nodes[sum.b];
+		if(!primitiveOp(sum.a,Op.mask)||!primitiveOp(sum.b,Op.mask)||
+			!primitiveOp(hit.a,Op.nonzero)||!primitiveOp(miss.a,Op.not_)||nodes[miss.a].a!=hit.a||
+			!primitiveOp(hit.b,Op.mul)) return BoundTerm.init;
+		auto quotient=nodes[hit.b],numerator=quotient.a,denominator=nodes[hit.a].a;
+		if(!primitiveOp(quotient.b,Op.inv)||nodes[quotient.b].a!=denominator) return BoundTerm.init;
+		Rational a,b,c,d,w,z; Term t;
+		if(!closedRational(at(observer.b),z,t)||!closedRational(at(miss.b),w,t)||w==z||
+			!affineBody(denominator,c,d)) return BoundTerm.init;
+		if(!affineBody(numerator,a,b)){
+			if(!closedRational(at(numerator),b,t)) return BoundTerm.init;
+			a=Rational(0);
+		}
+		if(a.words>128||b.words>128||c.words>128||d.words>128) return BoundTerm.init;
+		auto slope=a-z*c,offset=b-z*d,ctx=context(at(observer.b));
+		auto ev=(BoundTerm u)=>" ("~name(u.id)~".eval ξ ρ)";
+		if(cert !is null){
+			alias q=SourceCertificates.q;
+			proof="Distribution.GraphFibre.Fraction."~(slope.zero?"empty ":"point ")~cert.functionAt(nodes[graph.a].a)~
+				ev(at(observer.b))~" "~q(a)~" "~q(b)~" "~q(c)~" "~q(d)~" "~q(w)~" "~q(z);
+			if(!slope.zero){
+				auto r=-offset/slope,den=c*r+d;
+				if(den.zero) return BoundTerm.init;
+				proof~=" "~q(r)~" "~q((a*den-(a*r+b)*c)/(den*den));
+			}
+			proof~=" "~cert.affineProof(numerator).proof~" "~cert.affineProof(denominator).proof~
+				" "~cert.affineProof(miss.b).proof~" "~cert.closedProof(at(observer.b),z)~" (of_decide_eq_true rfl)";
+		}
+		if(slope.zero){
+			if(offset.zero) return BoundTerm.init;
+			if(cert !is null) proof~=" rfl (of_decide_eq_true rfl)";
+			return distribution(ctx,BoundOp.distributionZero,[],scalarType(Sort.real_));
+		}
+		auto r=-offset/slope,den=c*r+d;
+		if(den.zero||r.words>128) return BoundTerm.init;
+		auto m=(a*den-(a*r+b)*c)/(den*den);
+		if(m.zero||m.words>128) return BoundTerm.init;
+		auto root=scalar(ctx,arena.real_(r)),jac=scalar(ctx,arena.real_(Rational(1)/(m<Rational(0)?-m:m)));
+		auto active=apply(at(graph.a),root);
+		auto weight=primitive(arena.mask(arena.boolean(true),arena.real_(1)),[active,jac]);
+		auto atom=distribution(ctx,BoundOp.distributionDirac,[root]);
+		if(cert !is null) proof~=" (of_decide_eq_true rfl) rfl (of_decide_eq_true rfl) rfl"~
+			ev(root)~" "~cert.closedProof(root,r)~" "~cert.jacobian(jac,m);
+		return distribution(ctx,BoundOp.distributionScale,[weight,atom]);
 	}
 	private bool graphOperands(BoundNode observer,out uint map,out uint predicate){
 		predicate=uint.max;
@@ -29538,6 +29645,15 @@ final class Bindings{
 				}
 			}
 			bool isGraphFibre=n.op==BoundOp.distributionGraphFibre||(n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.distributionMaskedGraph);
+			if(isGraphFibre&&n.op==BoundOp.apply&&steps<budget){
+				string unused; auto fraction=fractionObservation(n,unused);
+				if(fraction!=BoundTerm.init){
+					++steps;
+					auto step=emit(BindingRule.distributionFractionFibre,t.id,fraction.id);
+					chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),step);
+					return Result(fraction.id,uint.max);
+				}
+			}
 			if((n.op==BoundOp.distributionGraphMass||n.op==BoundOp.distributionDensityAt||isGraphFibre)&&steps<budget){
 				uint evidence; auto density=quadraticObservation(t,evidence);
 				if(density!=BoundTerm.init){
@@ -32501,6 +32617,11 @@ final class Bindings{
 				if(next==BoundTerm.init&&(observedPredicate==uint.max||nodes[observedPredicate].op==BoundOp.lambda)&&
 					polynomialCritical(body,observedPredicate==uint.max?uint.max:nodes[observedPredicate].a,point,root)){
 					next=bottom(ctx,type(t)); rule=BindingRule.distributionCriticalGraph; extra=arena.real_(root).id;
+				}
+				if(next==BoundTerm.init&&current.op==BoundOp.apply&&nodes[observedPredicate].op==BoundOp.lambda){
+					string unused;
+					next=affineCutObservation(current,observedPredicate,body,unused);
+					if(next!=BoundTerm.init) rule=BindingRule.distributionAffineCut;
 				}
 				PolynomialLevel level;
 				if(next==BoundTerm.init&&(observedPredicate==uint.max||nodes[observedPredicate].op==BoundOp.lambda)&&
@@ -36783,6 +36904,15 @@ final class Bindings{
 			proofRoots~=c.roots~coefficient.roots;
 		}
 		Table!(uint,string) polynomialFibres;
+		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionAffineCut||p.rule==BindingRule.distributionFractionFibre){
+			auto n=nodes[p.from],graph=nodes[n.a],body=nodes[graph.b].a;
+			auto c=new SourceCertificates("affineCut"~to!string(i)~"_",body);
+			string proof;
+			auto out_=p.rule==BindingRule.distributionAffineCut?affineCutObservation(n,graph.a,body,proof,c):fractionObservation(n,proof,c);
+			enforce(out_.id==p.to);
+			polynomialFibres.set(cast(uint)i,proof);
+			stepNumerics~=c.numericTerms; stepDeclarations~=c.declarations; proofRoots~=c.roots;
+		}
 		foreach(i,p;result.proofs) if(p.rule==BindingRule.distributionPolynomialFibre){
 			auto n=nodes[p.from]; uint map,selector; enforce(graphOperands(n,map,selector)); auto body=nodes[map].a;
 			PolynomialLevel level; enforce(polynomialLevel(body,at(n.b),level));
@@ -45101,7 +45231,7 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => "~pointMasses.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionPointSupport:
 					proof=".ofEq (fun ξ ρ => "~pointDensities.get(cast(uint)i,"")~")"; break;
-				case BindingRule.distributionPolynomialFibre:
+				case BindingRule.distributionFractionFibre,BindingRule.distributionAffineCut,BindingRule.distributionPolynomialFibre:
 					proof=".ofEq (fun ξ ρ => "~polynomialFibres.get(cast(uint)i,"")~")"; break;
 				case BindingRule.distributionCriticalGraph:
 					proof=".ofEq (fun ξ ρ => "~criticalGraphs.get(cast(uint)i,"")~")"; break;

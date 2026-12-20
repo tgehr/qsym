@@ -152,6 +152,7 @@ macro "qsym_real_indexed " n:term:max pdf:term:max : tactic => `(tactic| (
   first
   | refine independent_normalized $n (fun i => realFactor ($pdf i)) realRow realRow ?_ ?_ ?_
   | refine independent_raw $n (fun i => realFactor ($pdf i)) realRow realRow ?_ ?_
+  | refine independent_image $n (fun i => realFactor ($pdf i)) realRow realRow ?_ ?_
   swap
   · intro xs h; simp [massValue, integrate, Value.nonzero, Value.not,
        Binding.conditionalValue, BinaryWalk.point_bind] <;> rfl
@@ -164,17 +165,27 @@ macro "qsym_real_indexed " n:term:max pdf:term:max : tactic => `(tactic| (
     checked_real_step xs.length h
 ))
 
+-- Bounds matter only at visited positions. In particular i < n supplies
+-- the nonzero denominator for indexed comprehensions involving i/n.
+macro "qsym_uniform_bound_at " i:term:max hi:term:max : tactic => `(tactic| (
+  have hr := (Nat.cast_lt (α := ℝ)).mpr $hi
+  have hp := (Nat.cast_pos (α := ℝ)).mpr (Nat.zero_lt_of_lt $hi)
+  have hz : (0 : ℝ) ≤ $i := Nat.cast_nonneg _
+  norm_num [div_lt_div_iff_of_pos_right hp, add_div, div_self hp.ne'] <;>
+    first | linarith | positivity | field_simp <;> linarith
+))
+
+macro "qsym_uniform_bounds" : tactic => `(tactic| (
+  intro i hi
+  qsym_uniform_bound_at i hi
+))
+
 macro "qsym_uniform_indexed " n:term:max a:term:max b:term:max : tactic => `(tactic| (
   qsym_real_indexed $n (fun i : ℕ => Uniform.pdf ($a i) ($b i))
   · checked_uniform_step
   all_goals
     intro i hi
-    have hr := (Nat.cast_lt (α := ℝ)).mpr hi
-    have hp := (Nat.cast_pos (α := ℝ)).mpr (Nat.zero_lt_of_lt hi)
-    have hz : (0 : ℝ) ≤ i := Nat.cast_nonneg _
-    exact uniform_mass (by
-      norm_num [div_lt_div_iff_of_pos_right hp, add_div, div_self hp.ne'] <;>
-        first | linarith | field_simp <;> linarith)
+    exact uniform_mass (by qsym_uniform_bound_at i hi)
 ))
 
 end QSym.Distribution.IndependentProduct

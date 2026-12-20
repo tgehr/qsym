@@ -262,7 +262,12 @@ package struct Coordinate {
         auto bind = node(draw);
         if (!b.integrateContinuous() || bind.op != BoundOp.distributionBind ||
             !variable(success(inside(bind.b,BoundOp.lambda)),0)) return false;
-        auto density = node(bind.a);
+        return intervalFactor(bind.a,locals,lo,hi,height);
+    }
+
+    bool intervalFactor(uint source, Term[] locals, out Fraction lo, out Fraction hi, out Fraction height) {
+        if (!b.integrateContinuous()) return false;
+        auto density = node(source);
         if (density.op == BoundOp.conditional) {
             if (!test(read(density.a,locals),false)) return false;
             density = node(density.c);
@@ -280,6 +285,8 @@ package struct Coordinate {
             body = node(body).b;
         }
         if (builtin(body,Builtin.castQR)) body = node(body).a;
+        if (builtin(body,Builtin.castZQ)) body = node(body).a;
+        if (builtin(body,Builtin.castNZ)) body = node(body).a;
         auto mask = node(body);
         if (!primitive(body,Op.mask) || !primitive(mask.a,Op.and_)) return false;
         auto limits = node(mask.a);
@@ -334,7 +341,8 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
     enum ns = "Distribution.IndependentProduct.";
     auto factors = "∏(" ~ i ~ "<" ~ n ~ "). ";
     auto item = "[@axis@[" ~ i ~ "]]";
-    string display, kernel, tactic, carrier, view, pmf;
+    string display, kernel, tactic, carrier, view, pmf, element, probability;
+    string bounds, lower, upper;
     if (checked && !c.resolve(draw,locals)) return Report.init;
     auto size = w.a.isNumber(count) || w.a.view(count).arity == 0 ? n : "(" ~ n ~ ")";
     // Type arithmetic bounds before the coercion (notably Nat.div).
@@ -346,7 +354,15 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
         kernel = "(fun i : ℕ => " ~ ns ~ "realFactor (Distribution.Uniform.pdf (" ~ L ~ ") (" ~ H ~ ")))";
         carrier = ns ~ "RealRow";
         view = ns ~ "realRow";
-        tactic = "qsym_uniform_indexed " ~ N ~ " (fun i : ℕ => " ~ L ~ ") (fun i : ℕ => " ~ H ~ ")";
+        bounds = N ~ " (fun i : ℕ => " ~ L ~ ") (fun i : ℕ => " ~ H ~ ")";
+        lower = L;
+        upper = H;
+        tactic = "qsym_uniform_indexed " ~ bounds;
+        Fraction avg;
+        if (lo.plus(hi,avg)) {
+            avg.top = avg.top.scale(Rational(1)/Rational(2));
+            element = avg.render(i,size,false,c.radix);
+        } else element = "(" ~ lo.render(i,size,false,c.radix) ~ "+" ~ hi.render(i,size,false,c.radix) ~ ")/2";
         auto x = "@axis@[" ~ i ~ "]";
         auto pdf = "[" ~ lo.render(i,size,false,c.radix) ~ "≤" ~ x ~ "∧" ~ x ~ "≤" ~ hi.render(i,size,false,c.radix) ~ "]";
         if (height.top != height.bottom) pdf = "(" ~ pdf ~ "·(" ~ height.render(i,size,false,c.radix) ~ "))";
@@ -356,7 +372,8 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
         if (!c.bit(draw,locals,p)) return Report.init;
         auto P = realTerm(p);
         auto shown = p.render(i,size,false,c.radix);
-        auto probability = "(fun i : ℕ => " ~ P ~ ")";
+        probability = "(fun i : ℕ => " ~ P ~ ")";
+        element = shown;
         kernel = "(fun i : ℕ => " ~ ns ~ "two (1-(" ~ P ~ ")) (" ~ P ~ ") false true)";
         carrier = ns ~ "Row";
         view = ns ~ "row";
@@ -383,11 +400,32 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
         carrier = ns ~ "RealRow";
         view = ns ~ "realRow";
         tactic = law.tactic.replace("@N@",N);
+        import qsym.uniformreport : interval, Interval;
+        Interval x;
+        if (interval(w.a,w.b,draw,x)) {
+            lower = x.lo.toString;
+            upper = x.hi.toString;
+            element = ((x.lo+x.hi)/Rational(2)).toString;
+            bounds = text(N," (fun _ : ℕ => (",lower," : ℝ)) (fun _ : ℕ => (",upper," : ℝ))");
+        }
         display = factors ~ "(" ~ law.display.replace("@axis@","@axis@[" ~ i ~ "]") ~ ")";
     }
     auto law = Collected(display,carrier,text(ns,"independent ",N," ",kernel," ",view),"1",null,null,"0","1");
     law.latticePMF = pmf;
     auto report = Report(law,normalize ? "Normalized" : "TotalEq",tactic,null,true);
     report.symbolicLaw = !w.a.isNumber(count);
+    if (bounds.length) {
+        probability = text("(fun i : ℕ => (((",lower," : ℝ) + (",upper," : ℝ))/2))");
+        auto proof = ns ~ "real_coordinate " ~ bounds ~ " (by qsym_uniform_bounds) i";
+        if (checked) {
+            if (normalize) proof = ns ~ "moment_mean (" ~ ns ~ "real_mass " ~ bounds ~
+                " (by qsym_uniform_bounds)) (" ~ proof ~ ")";
+            report.meanTactic = "have rows : (answer γ).evalDirect ξ ρ = " ~ ns ~ "independent " ~ N ~
+                " " ~ kernel ~ "\n      (fun xs => Distribution.Presentation.dirac (" ~ ns ~ "realRow xs)) := by\n" ~
+                "    unfold answer\n    " ~ tactic ~ "\n  rw [sourceSound γ ξ ρ, " ~ ns ~
+                "real_success " ~ bounds ~ " rows]\n  exact " ~ proof;
+        } else report.meanTactic = "exact " ~ proof;
+    }
+    if (element.length) report.indexedMean(n,N,i,element,probability);
     return report;
 }

@@ -13902,4 +13902,18 @@ theorem r_rational_le_right_scale_neg (v_x : Option (Ty.denote .rational)) (v_y 
 
 #qsym_check_axioms r_rational_le_right_scale_neg
 
+theorem r_natural_mask_interval_join (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) (v_w : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_l (Value.mul (some (((-1) : Int) : ℝ)) v_r)))))) (some true)) :
+    Value.Refines (Functions.addN.apply (Value.mask (Value.not (Value.nonzero v_d)) v_w) (Value.mask (Value.lt v_l v_r) v_w)) (Value.mask (Value.le v_l v_r) v_w) := qsym_cached% by
+  exact Value.refines_natural_mask_interval_join v_l v_r v_d v_w (Or.inl hp0)
+
+#qsym_check_axioms r_natural_mask_interval_join
+
+theorem r_natural_mask_interval_join_opposite (v_l : Option (Ty.denote .real)) (v_r : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) (v_w : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_d (Value.mul (some (((-1) : Int) : ℝ)) (Value.add v_r (Value.mul (some (((-1) : Int) : ℝ)) v_l)))))) (some true)) :
+    Value.Refines (Functions.addN.apply (Value.mask (Value.not (Value.nonzero v_d)) v_w) (Value.mask (Value.lt v_l v_r) v_w)) (Value.mask (Value.le v_l v_r) v_w) := qsym_cached% by
+  exact Value.refines_natural_mask_interval_join v_l v_r v_d v_w (Or.inr hp0)
+
+#qsym_check_axioms r_natural_mask_interval_join_opposite
+
 end QSym.Generated

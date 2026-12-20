@@ -7,12 +7,15 @@ noncomputable section
 namespace QSym.Distribution.IndependentProduct
 
 macro "qsym_fill_step" n:term:max p:term:max state:term:max : tactic => `(tactic| (
-  qsym_indexed_expression
-  simp only [fill_start, fill_start_le, initial, Tensor.pairValue, Tensor.nilValue,
+  try qsym_indexed_expression
+  try simp (disch := positivity) only [addLength, mulLength, powLength, divLength]
+  try simp only [fill_start, fill_start_le, initial, Tensor.pairValue, Tensor.nilValue,
     consSome, Option.map_some, Option.some_bind]
   first
   | refine fill_atomic $n $p $state ?_ ?_
   | refine fill_atomic_raw $n $p $state ?_ ?_
+  | refine fill_eq $n $p $state ?_ ?_
+  | refine fill_bind $n $p $state ?_ ?_
   all_goals
     intro g xs h
     try
@@ -27,7 +30,10 @@ macro "qsym_fill_step" n:term:max p:term:max state:term:max : tactic => `(tactic
       Functions.nonzeroZ, Functions.nonzeroN, Functions.ltZ, Functions.leZ,
       Functions.addQ, Functions.mulQ, Functions.invQ, Functions.ltQ, Functions.leQ,
       Functions.nonzeroQ, Value.lt, Value.le, h, *, max_eq_right, Nat.cast_nonneg]
-  · simp [row, h, fill_lookup_done _ _ _ h]
+  -- A cast of a successor bound can be distributed over the addition.
+  -- Discharge its signed comparison from the natural prefix length.
+  all_goals try simp (disch := omega) only [if_pos, if_neg]
+  try swap
   · try simp (disch := positivity) only [if_neg, ne_of_gt, Option.some_bind]
     simp (disch := positivity) [add_neg_eq_zero, fill_false _ _ _ h, fill_true _ _ _ h,
       fill_put _ _ _ h, stagedAnd, two_bind, massValue, integrate, Value.nonzero,
@@ -47,6 +53,7 @@ macro "qsym_fill_step" n:term:max p:term:max state:term:max : tactic => `(tactic
       simp [two_bind, massValue, integrate, Value.nonzero, BinaryWalk.point_bind, Value.add,
         Value.mul, sub_eq_add_neg, div_eq_mul_inv]
       all_goals congr 3 <;> ring
+  all_goals try simp only [row, h, fill_lookup_done _ _ _ h]
 ))
 
 macro "qsym_fill_product " n:term:max p:term:max seed:term:max : tactic => `(tactic| (

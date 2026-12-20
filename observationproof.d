@@ -110,7 +110,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                               Report report, bool expectation, SourceEmbedding input = SourceEmbedding.init,
                               bool checked = false, bool unnormalized = false, bool failureQuery = false, ProjectedObservation* directQuery = null,
                               bool cumulative = false) {
-    enforce(!expectation || report.meanTactic.length || (report.readings !is null || report.relation == "CheckedChoice") && report.law.mean.length,"no certified conditional mean available");
+    enforce(!expectation || report.composition !is null || report.rowLength.length || report.meanTactic.length || (report.readings !is null || report.relation == "CheckedChoice") && report.law.mean.length,"no certified conditional mean available");
     auto certificate=syntax.exportCertificate(arena,result);
     auto endpoint=readableLean(arena,result);
 
@@ -213,6 +213,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("RetainedMass",report.support.evidence.output) ~
             "\nnoncomputable def displayed" ~ args ~ " : Option (Distribution.D ℝ) :=\n  " ~
             "Distribution.scaleValue ((RetainedMass.answer γ).evalDirect ξ ρ) (" ~ law.literal ~ ")\n";
+    else if (report.relation == "JointDensity")
+        code ~= "\nnoncomputable def displayed : (" ~ law.leanType ~ ") → ℝ :=\n  " ~ law.literal ~ "\n";
     else if(law.literal.length)
         code~=(report.readableLaw ? "\nopen scoped QSym.Readable in" : "") ~
             "\nnoncomputable def displayed" ~ (report.symbolicLaw ? " (ξ : Env)" : "") ~
@@ -220,7 +222,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if (report.readings !is null && report.readings.integralOnly)
         enforce(expectation && unnormalized && !checked && !failureQuery, "a raw integral cannot certify the total mass");
     if(report.readings !is null && !report.readings.integralOnly ||
-       law.literal.length && (checked || failureQuery || !unnormalized && law.mass=="0"))
+       law.literal.length && report.relation != "Factored" && (checked || failureQuery || !unnormalized && law.mass=="0"))
         code ~= report.leanError.length ?
             "noncomputable def errorProbability (ξ : Env) : ℝ := " ~ report.leanError ~ "\n" :
             "noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
@@ -232,6 +234,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("Average",checkedLaw.integral.output) ~
             "\nnoncomputable def average" ~ args ~ " : Option ℝ :=\n" ~
             "  if (Test.answer γ).evalDirect ξ ρ = some true then (Average.answer γ).evalDirect ξ ρ else some 0\n";
+    } else if (expectation && report.composition !is null) {
+        code ~= "\nnoncomputable def average (ξ : Env) : " ~ report.composition.averageType ~ " :=\n  " ~
+            report.composition.average ~ "\n";
+    } else if (expectation && report.rowLength.length) {
+        code ~= "\nnoncomputable def average (ξ : Env) : Fin " ~ report.rowLength ~ " → ℝ :=\n" ~
+            "  fun i => " ~ report.leanMean ~ " i.val\n";
     } else if(expectation) code~=averageDefinition(law,report.leanMean);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
@@ -494,7 +502,37 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
     }
     auto massProjection = absent || report.relation == "BooleanProjection" || report.relation == "UnitProjection";
-    if(law.literal.length && report.relation != "ZeroEvidence" && !massProjection) {
+    if (report.relation == "Factored") {
+        string project(string term) {
+            auto live = "(Distribution.bindValue " ~ term ~ " (some some))";
+            return unnormalized ? live : "Distribution.normalizeAgainst " ~ term ~ " " ~ live;
+        }
+        code ~= "\ntheorem factored" ~ args ~ " :\n    " ~ input.run ~ " = displayed ξ := by\n" ~
+            "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n" ~ linear ~
+            "  " ~ report.tactic ~ "\n#qsym_check_axioms factored\n" ~
+            "\ntheorem reported" ~ args ~ " :\n    " ~ project(input.run) ~ " =\n      " ~
+            project("(displayed ξ)") ~ " := by\n  rw [factored γ ξ ρ]\n#qsym_check_axioms reported\n";
+    } else if (report.composition !is null) {
+        import std.string : replace;
+        enum ip = "Distribution.IndependentProduct.";
+        auto c = report.composition;
+        code ~= "\ntheorem factored" ~ args ~ " :\n    " ~ input.run ~
+            " = Distribution.tagSuccess (displayed ξ) := by\n" ~
+            "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n" ~ linear ~
+            "  " ~ report.tactic ~ "\n#qsym_check_axioms factored\n" ~
+            "\ntheorem unitMass (ξ : Env) : Distribution.massValue (displayed ξ) = some 1 := by\n" ~
+            "  unfold displayed\n  exact " ~ c.mass ~ "\n#qsym_check_axioms unitMass\n" ~
+            "\ntheorem reported" ~ args ~ " :\n    Distribution." ~ report.relation ~ " " ~ input.run ~
+            " (Distribution.withFailure (displayed ξ) errorProbability) := by\n" ~
+            "  rw [factored γ ξ ρ]\n  exact " ~ ip ~
+            (unnormalized ? "marked_raw" : "marked_unit (unitMass ξ)") ~ "\n#qsym_check_axioms reported\n";
+        if (expectation) {
+            code ~= "\ntheorem expected" ~ args ~ " :\n    " ~ c.claim.replace("@run@",input.run) ~
+                " := by\n  have success : Distribution.bindValue " ~ input.run ~ " (some some) = displayed ξ := by\n" ~
+                "    rw [factored γ ξ ρ]\n    unfold displayed\n    exact " ~ c.erase ~ "\n" ~
+                "  rw [success]\n  " ~ c.proof ~ "\n#qsym_check_axioms expected\n";
+        }
+    } else if(law.literal.length && report.relation != "ZeroEvidence" && !massProjection) {
         bool emptyResult = !unnormalized && law.mass=="0";
         auto start = report.probe !is null && report.probe.flatInput
             ? "  rw [translation γ ξ ρ]" ~ (emptyResult ? "" : "\n  unfold")
@@ -557,7 +595,30 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             }
             code ~= "#qsym_check_axioms reportedError\n";
         }
-        if(expectation) {
+        if (expectation && report.rowLength.length) {
+            import std.string : replace;
+            enum source = "Distribution.IndependentProduct.";
+            auto N = report.rowLength, p = report.leanMean;
+            bool realRow = law.leanType == source ~ "RealRow";
+            auto success = checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run;
+            code ~= "\ntheorem expected" ~ args ~ " :\n    ∀ i : Fin " ~ N ~ ", Distribution." ~
+                (unnormalized ? "RawIntegral " : "ConditionalMean ") ~ success ~
+                "\n      (" ~ source ~ (realRow ? "realAt" : "indicatorAt") ~ " i) (average ξ i) := by\n  intro i\n";
+            if (checked && realRow) code ~= "  " ~ report.meanTactic ~ "\n";
+            else if (checked) {
+                code ~= "  have rows : (answer γ).evalDirect ξ ρ = " ~ source ~ "independent " ~ N ~
+                    " (" ~ source ~ "coins " ~ p ~ ")\n      (fun xs => Distribution.Presentation.dirac (" ~ source ~ "row xs)) := by\n" ~
+                    "    unfold answer\n" ~ (linear.length ? "  " ~ linear.replace("\n","\n  ") : "") ~
+                    "    " ~ report.tactic.replace("\n","\n  ") ~ "\n" ~
+                    "  rw [sourceSound γ ξ ρ, " ~ source ~ "success_rows " ~ N ~ " " ~ p ~ " rows]\n" ~
+                    "  exact " ~ source ~ (unnormalized ? "coordinate " : "coordinate_mean ") ~ N ~ " " ~ p ~ " i\n";
+            } else {
+                code ~= (unnormalized ? "  refine ((reported γ ξ ρ) _).trans ?_\n" :
+                    "  refine (reported γ ξ ρ).mean _ _ ?_\n") ~
+                    "  unfold displayed average\n  " ~ report.meanTactic ~ "\n";
+            }
+            code ~= "#qsym_check_axioms expected\n";
+        } else if(expectation) {
             auto successLaw=checked?"(Distribution.bindValue " ~ input.run ~ " (some some))":input.run;
             auto prepare=report.probe !is null && !checked && !unnormalized ? "  unfold average\n  " :
                          "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~ linear ~ "  ";

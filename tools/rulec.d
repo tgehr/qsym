@@ -442,6 +442,12 @@ string emitLean(Rule[] rules){
 			lean~="  exact Value.refines_"~r.name~arguments~"\n\n#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
 			continue;
 		}
+		// The endpoint can be recognized using either sign of the difference.
+		if(r.name=="natural_mask_interval_join"||r.name=="natural_mask_interval_join_opposite"){
+			auto side=r.name=="natural_mask_interval_join"?"inl":"inr";
+			lean~="  exact Value.refines_natural_mask_interval_join v_l v_r v_d v_w (Or."~side~" hp0)\n\n#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
+			continue;
+		}
 		// Masks of a natural below a literal and from its successor on: the
 		// rule tactic does not find the case split on the natural.
 		if(r.name=="real_mask_natural_le_complement"){

@@ -266,6 +266,20 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         if (!reject) retained = retained + (hi-lo)*partition.rate;
     }
     if (retained.zero || retained.words > 128) return Report.init;
+    // A filter returning its original sample can retain strict predicates
+    // in the displayed density. The bounded-integral certificate uses
+    // closed slabs, equivalent up to the finitely many cut points.
+    import std.algorithm : all;
+    bool filter = !discrete && parts.all!(t => t.reject || t.c.one && t.d.zero && !t.squared && !t.weighted);
+    string comparison(size_t j) {
+        if (filter) {
+            auto probe = partition;
+            Rational offset, slope;
+            bool excluded;
+            if (probe.read(body,ends[j],offset,slope,excluded,false) && excluded) return "<";
+        }
+        return "≤";
+    }
     auto evidence = retained/box.width;
     Rational mean;
     Points atoms;
@@ -335,7 +349,8 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
                 sheet(image.lo,image.hi,h/Rational(2),part.shift);
                 sheet(-image.hi,-image.lo,h/Rational(2),part.shift);
             } else {
-                addDensity("[" ~ image.lo.toString ~ "≤@axis@∧@axis@≤" ~ image.hi.toString ~ "]",h);
+                addDensity("[" ~ image.lo.toString ~ comparison(i) ~ "@axis@∧@axis@" ~
+                           comparison(i+1) ~ image.hi.toString ~ "]",h);
             }
             auto law = !part.squared ? "slab" : part.shift.zero ? "squared" : "shiftedSquare";
             auto shift = part.shift.zero ? "" : arg(part.shift);

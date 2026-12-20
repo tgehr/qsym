@@ -7,124 +7,105 @@ import qsym.ir : Builtin, Number, Op, Rational, Sort, Term;
 import qsym.randomwalkchecked : Walk;
 import qsym.report : Report;
 import qsym.rowkernel : Coordinate, Fraction, Linear;
-import qsym.rowproduct : lengthNames;
+import qsym.prefixloop : PrefixLoop;
 import std.conv : text;
+import qsym.types : TypeKind;
 
 @safe:
 
-// A counted kernel overwrites a preallocated row. At prefix length i the
-// state must contain i, the prefix followed by the seed, and optionally
-// a natural register determined by i. No part of the sampled prefix may
-// enter a factor or influence the next address or register.
-private struct Fill {
-    Walk w;
-    alias w this;
-    Term count;
-    bool initial, carried, rowLast;
-    uint seed, step, radix;
-    bool geometric;
+// Interpret the recovered single-site kernel. No terminal result shape
+// participates in these checks. Register values are functions of the index.
+package struct Fill {
+    PrefixLoop loop;
+    alias loop this;
+    bool initial;
+    uint radix;
     Fraction probability;
+    bool continuous, deterministic;
+    string expression, printed, directSeed;
+    string pointType;
+    TypeKind element;
 
-    bool literal(uint i, long k) {
-        auto t = node(i);
-        Number x;
-        return i != absent && t.op == BoundOp.scalar && b.literalNumber(a.at(t.data),x) && x == Number(k);
-    }
-    bool first(uint i, uint depth) {
-        return variable(inside(i,BoundOp.first),depth);
-    }
-    bool slot(uint i, uint depth, bool last) {
-        if (!carried) return parameter(i,depth);
-        if (!last) return variable(inside(inside(i,BoundOp.first),BoundOp.rest),depth);
-        auto t = node(i);
-        return t.op == BoundOp.get && literal(t.b,0) &&
-            variable(inside(inside(t.a,BoundOp.rest),BoundOp.rest),depth);
-    }
-    bool size(uint i, uint depth) {
-        return slot(inside(i,BoundOp.first),depth,rowLast);
-    }
-    bool position(uint i, uint depth) {
-        if (!builtin(i,Builtin.floorN)) return false;
-        auto r = node(i).a, q = node(r).a;
-        return builtin(r,Builtin.castQR) && builtin(q,Builtin.castZQ) && first(node(q).a,depth);
-    }
-    bool atIndex(uint i, uint depth) {
-        auto nz = node(i).a, diff = node(nz).a;
-        auto d = node(diff), neg = node(d.b);
-        return primitive(i,Op.not_) && builtin(nz,Builtin.nonzeroZ) && builtin(diff,Builtin.addZ) &&
-            builtin(d.a,Builtin.castNZ) && variable(node(d.a).a,0) && builtin(d.b,Builtin.mulZ) &&
-            literal(neg.a,-1) && builtin(neg.b,Builtin.castNZ) && position(node(neg.b).a,depth);
-    }
-
-    // Verify both arms of the lookup. A literal flip can distribute
-    // through the continuation, leaving a different Boolean expression
-    // for each branch. Otherwise the draw is a bound variable.
-    enum Draw { zero, one, bound }
-    bool write(uint i, uint depth, Draw draw) {
-        uint len, fn;
-        if (!pair(i,len,fn) || !size(len,depth)) return false;
-        auto check = node(inside(fn,BoundOp.lambda)), test = node(check.a);
-        ++depth;
-        if (check.op != BoundOp.guard || !builtin(check.a,Builtin.ltN) ||
-            !variable(test.a,0) || !size(test.b,depth)) return false;
-        auto keep = check.b;
-        uint hit = absent;
-        if (draw != Draw.zero) {
-            if (!primitive(keep,Op.or_)) return false;
-            hit = node(keep).a;
-            keep = node(keep).b;
-            if (draw == Draw.bound) {
-                if (!primitive(hit,Op.and_) || !variable(node(hit).b,1)) return false;
-                hit = node(hit).a;
+    // Reconstruct total constructor expressions over parameters and the
+    // position. In particular, no row projection can enter the value. The
+    // same tree supplies the display and the typed function in the proof.
+    private string pointValue(uint id, uint depth, ref FunctionSyntax syntax, bool lean, ref uint fuel) {
+        if (id == absent || !fuel) return null;
+        --fuel;
+        if (depth && position(id,depth)) return "@i@";
+        auto v = node(id);
+        // Constructor nodes preserve totality and do not read state. Use
+        // the checked carrier for the leaf type and the tuple packing.
+        if (v.op == BoundOp.unit) return "()";
+        // A coercion can wrap a guarded lookup inside the outer guard.
+        // This is redundant only for precisely the same seed domain.
+        if (!depth && v.op == BoundOp.guard && v.a == seedGuard)
+            return pointValue(v.b,depth,syntax,lean,fuel);
+        if (v.op == BoundOp.pair) {
+            auto x = pointValue(v.a,depth,syntax,lean,fuel);
+            auto y = pointValue(v.b,depth,syntax,lean,fuel);
+            if (!x.length || !y.length) return null;
+            if (!lean && y[0] == '(' && y[$-1] == ')') {
+                y = y[1..$-1];
+                if (y.length && y[$-1] == ',') y = y[0..$-1];
             }
+            return text("(",x,",",y,")");
         }
-        auto other = node(keep), eq = node(other.a).a;
-        if (!primitive(keep,Op.and_) || !primitive(other.a,Op.not_) ||
-            hit != absent && eq != hit || !atIndex(eq,depth)) return false;
-        auto old = node(other.b), read = node(old.a);
-        return old.op == BoundOp.apply && old.b == test.a && read.op == BoundOp.get &&
-            literal(read.b,0) && slot(inside(read.a,BoundOp.rest),depth,rowLast);
+        if (v.op == BoundOp.vectorCons || v.op == BoundOp.vectorNil) {
+            import std.array : join;
+            string[] entries;
+            while (v.op == BoundOp.vectorCons) {
+                auto x = pointValue(v.a,depth,syntax,lean,fuel);
+                if (!x.length) return null;
+                entries ~= x;
+                v = node(v.b);
+            }
+            if (v.op != BoundOp.vectorNil) return null;
+            if (lean) return "![" ~ entries.join(",") ~ "]";
+            return "(" ~ entries.join(",") ~ (entries.length == 1 ? ",)" : ")");
+        }
+        if (v.op == BoundOp.scalar) {
+            auto t = a.at(v.data), head = a.view(t);
+            if (head.op == Op.boolLit)
+                return lean ? (head.value ? "true" : "false") : (head.value ? "1" : "0");
+            Number k;
+            if (head.sort != Sort.complex && b.literalNumber(t,k)) return k.re.toString;
+            if (head.op != Op.variable || head.value < 0 || head.value >= syntax.scalar.variables.length)
+                return null;
+            auto param = syntax.scalar.variables[head.value];
+            if (param.sort != head.sort || (head.sort != Sort.natural && head.sort != Sort.integer &&
+                head.sort != Sort.rational && head.sort != Sort.real_)) return null;
+            auto accessor = head.sort == Sort.natural ? "natural" : head.sort == Sort.integer ? "integer" :
+                head.sort == Sort.rational ? "rational" : "real";
+            return lean ? text("(ξ.",accessor," ",head.value,")") : param.name;
+        }
+        if (v.op != BoundOp.primitive) return null;
+        auto x = pointValue(v.a,depth,syntax,lean,fuel);
+        if (!x.length) return null;
+        if (builtin(id,Builtin.castNZ) || builtin(id,Builtin.castZQ) || builtin(id,Builtin.castQR)) {
+            if (!lean) return x;
+            auto src = builtin(id,Builtin.castNZ) ? "ℕ" : builtin(id,Builtin.castZQ) ? "ℤ" : "ℚ";
+            auto dst = src == "ℕ" ? "ℤ" : src == "ℤ" ? "ℚ" : "ℝ";
+            return text("((",x," : ",src,") : ",dst,")");
+        }
+        auto add = primitive(id,Op.add) || builtin(id,Builtin.addN) || builtin(id,Builtin.addZ) || builtin(id,Builtin.addQ);
+        auto mul = primitive(id,Op.mul) || builtin(id,Builtin.mulN) || builtin(id,Builtin.mulZ) || builtin(id,Builtin.mulQ);
+        if (!add && !mul && !builtin(id,Builtin.powNN)) return null;
+        auto y = pointValue(v.b,depth,syntax,lean,fuel);
+        if (!y.length) return null;
+        auto op = add ? "+" : mul ? (lean ? "*" : "·") : "^";
+        return "(" ~ x ~ op ~ y ~ ")";
     }
 
-    bool advance(uint id, Draw draw) {
-        uint depth = draw == Draw.bound ? 2 : 0;
-        auto call = node(id);
-        if (call.op == BoundOp.conditional) {
-            auto guard = node(call.a);
-            if (!failure(call.c) || !builtin(call.a,Builtin.ltN) ||
-                !position(guard.a,depth) || !size(guard.b,depth)) return false;
-            call = node(call.b);
-        }
-        if (call.op != BoundOp.apply || !variable(call.a,depth+1)) return false;
-        uint counter, row;
-        if (!carried) {
-            if (!pair(call.b,counter,row)) return false;
-        } else {
-            auto args = node(call.b);
-            uint update;
-            if (args.op != BoundOp.pair || !pair(args.b,update,row)) return false;
-            counter = args.a;
-            if (!rowLast) { auto tmp = update; update = row; row = tmp; }
-            auto op = node(update);
-            geometric = builtin(update,Builtin.mulN);
-            if (!geometric && !builtin(update,Builtin.addN)) return false;
-            if (!slot(op.a,depth,!rowLast)) { auto tmp = op.a; op.a = op.b; op.b = tmp; }
-            if (!slot(op.a,depth,!rowLast)) return false;
-            if (!geometric && op.a == op.b) {
-                geometric = true;
-                step = 2;
-            } else if (!natural(op.b,step) || !step) return false;
-        }
-        return builtin(counter,Builtin.addZ) && first(node(counter).a,depth) &&
-            literal(node(counter).b,1) && write(row,depth,draw);
-    }
+    Fraction lower, upper, height;
 
-    bool branch(uint id, Draw draw, out Rational weight) {
+    bool branch(uint id, bool valueOnHit, out Rational weight) {
         auto scale = node(id);
         Number value;
+        PrefixLoop.Stored stored;
         if (scale.op != BoundOp.distributionScale || node(scale.a).op != BoundOp.scalar ||
             !b.literalNumber(a.at(node(scale.a).data),value) || value.re < Rational(0) ||
-            !advance(scale.b,draw)) return false;
+            !advance(scale.b,0,stored) || stored.value != absent || stored.unit != valueOnHit) return false;
         weight = value.re;
         return true;
     }
@@ -133,13 +114,14 @@ private struct Fill {
         auto split = node(id);
         if (split.op == BoundOp.distributionAdd && !carried) {
             Rational q,p;
-            if (!branch(split.a,Draw.zero,q) || !branch(split.b,Draw.one,p) || !(q+p).one)
+            if (!branch(split.a,false,q) || !branch(split.b,true,p) || !(q+p).one)
                 return false;
             probability = Fraction.of(Linear(p));
             return true;
         }
         uint draw, next, source, body;
-        if (!checkedBind(id,draw,next) || !advance(next,Draw.bound)) return false;
+        PrefixLoop.Stored stored;
+        if (!checkedBind(id,draw,next) || !advance(next,2,stored) || !variable(stored.value,1)) return false;
         // A checked identity bind consumes no randomness of its own.
         if (checkedBind(draw,source,body) && variable(success(body),0)) draw = source;
         auto c = Coordinate(w,count);
@@ -171,45 +153,60 @@ private struct Fill {
         return true;
     }
 
-    bool read(uint root) {
-        auto app = node(root);
-        if (app.op != BoundOp.apply) return false;
-        auto loop = node(inside(inside(inside(app.a,BoundOp.distributionKernel),BoundOp.lambda),BoundOp.lambda));
-        auto args = node(app.b), test = node(loop.a);
-        if (loop.op != BoundOp.conditional || !builtin(loop.a,Builtin.ltZ) || !first(test.a,0) ||
-            node(test.b).op != BoundOp.scalar || args.op != BoundOp.pair || !literal(args.a,0)) return false;
-        uint index, row, len, fn;
-        carried = !pair(app.b,index,row);
-        if (carried) {
-            uint start;
-            if (!pair(args.b,start,row)) return false;
-            rowLast = natural(start,seed);
-            if (!rowLast) {
-                if (!natural(row,seed)) return false;
-                row = start;
-            }
+    bool read(uint root, ref FunctionSyntax syntax) {
+        if (!loop.read(root)) return false;
+        auto bitSeed = boolean(initialValue,true) || boolean(initialValue,false);
+        initial = boolean(initialValue,true);
+        auto draw = node(transition);
+        if (bitSeed && (draw.op == BoundOp.distributionAdd || draw.op == BoundOp.distributionBind))
+            return factors(transition,root);
+        if (carried) return false;
+
+        // The overwrite invariant needs a total initializer. Recover it
+        // independently of the new value. A masked coercion in the seed
+        // uses the same guard as the outer lookup.
+        auto seedNode = node(initialValue);
+        uint fuel=512;
+        if (primitive(initialValue,Op.mask) && literal(seedNode.b,1)) {
+            auto inner = node(seedNode.a);
+            if (inner.op != BoundOp.guard || inner.a != seedGuard ||
+                (!boolean(inner.b,true) && !boolean(inner.b,false))) return false;
+            initial = boolean(inner.b,true);
+        } else {
+            directSeed = pointValue(initialValue,0,syntax,true,fuel);
+            if (!directSeed.length) return false;
         }
-        if (!slot(success(loop.c),0,rowLast) || !pair(row,len,fn) || !naturalTerm(len)) return false;
-        count = a.at(node(len).data);
-        auto end = a.at(node(test.b).data);
-        if (a.castTo(count,Sort.integer) != end &&
-            !(a.isNumber(count) && a.isNumber(end) && a.number(count) == a.number(end))) return false;
-        auto check = node(inside(fn,BoundOp.lambda)), bound = node(check.a);
-        if (check.op != BoundOp.guard || !variable(bound.a,0) || !naturalTerm(bound.b)) return false;
-        auto limit = a.at(node(bound.b).data);
-        if (!(builtin(check.a,Builtin.ltN) && limit == count) &&
-            !(builtin(check.a,Builtin.leN) && a.isNumber(limit) && a.isNumber(count) &&
-              a.number(limit).re + Rational(1) == a.number(count).re)) return false;
-        initial = boolean(check.b,true);
-        return (initial || boolean(check.b,false)) && factors(loop.b,root);
+        PrefixLoop.Stored stored;
+        if (draw.op != BoundOp.distributionBind) {
+            if (!advance(transition,0,stored)) return false;
+            auto ty = b.type(b.at(initialValue));
+            element = b.typePool.view(ty).kind;
+            pointType = "(Binding.Ty.denote " ~ b.leanType(ty) ~ ")";
+            deterministic = true;
+            if (stored.value == absent) {
+                if (element == TypeKind.boolean) expression = stored.unit ? "true" : "false";
+                else if (!stored.unit) expression = "0";
+                else return false;
+                printed = stored.unit ? "1" : "0";
+            } else {
+                expression = pointValue(stored.value,1,syntax,true,fuel);
+                printed = pointValue(stored.value,1,syntax,false,fuel);
+            }
+            return expression.length && printed.length;
+        }
+        if (!advance(inside(draw.b,BoundOp.lambda),1,stored) || !variable(stored.value,1)) return false;
+        auto c = Coordinate(w,count);
+        c.index = a.variable(Sort.natural,b.freshScalarIndex(root));
+        if (a.isNumber(count)) c.bound = a.number(count).re;
+        c.project = (uint x, uint depth) => position(x,depth) ? c.index : Term.init;
+        if (!c.intervalFactor(draw.a,null,lower,upper,height) || c.radix) return false;
+        continuous = true;
+        return true;
     }
 }
 
-package Report fillReport(Walk w, uint root, ref FunctionSyntax syntax, string axis, bool normalize,
-                          ref Term[] lengths) {
-    auto fill = Fill(w);
-    string n, N;
-    if (!fill.read(root) || !lengthNames(w.a,fill.count,syntax,lengths,n,N)) return Report.init;
+package Report fillLaw(Fill fill, ref FunctionSyntax syntax, string axis, bool normalize, string n, string N) {
+    auto w = fill.w;
     auto i = "i";
     bool taken() {
         if (i == axis) return true;
@@ -249,5 +246,6 @@ package Report fillReport(Walk w, uint root, ref FunctionSyntax syntax, string a
     }
     auto result = Report(law,normalize ? "Normalized" : "TotalEq",tactic,null,true);
     result.symbolicLaw = !w.a.isNumber(fill.count);
+    result.indexedMean(n,N,i,prob,probability);
     return result;
 }

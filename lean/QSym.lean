@@ -349,3 +349,13 @@ import QSym.BlockWalk
 import QSym.LazyWalk
 import QSym.AtomLocation
 import QSym.QuadraticDensity
+import QSym.GeoPoint
+import QSym.JointAffine
+import QSym.DistributionAffineCut
+import QSym.DistributionFractionFibre
+import QSym.RowMean
+import QSym.FillExit
+import QSym.RowBind
+import QSym.RealMean
+import QSym.NatFill
+import QSym.RealFill

@@ -55,6 +55,39 @@ string capturedFunction(Arena a, Bindings b, uint id, out string carrier) {
         ").evalDirect ξ (fun {_} _ => none))))";
 }
 
+/// Abstract a continuation over the captured values in evaluation order.
+/// An empty entry denotes a recursive call binder. No use of such a
+/// binder is allowed, even under local lambdas or other kernels.
+package string capturedExit(Arena a, Bindings b, uint id, string[] states, out string carrier) {
+    import qsym.binding : BoundTerm;
+    auto value = b.at(id), ctx = b.context(value);
+    if (b.dependent || b.telescope || b.depth(ctx) != states.length) return null;
+    auto result = b.typePool.view(b.type(value));
+    if (result.kind != TypeKind.distribution ||
+        b.typePool.view(result.fields[0]).kind != TypeKind.distribution) return null;
+    auto target = b.empty();
+    foreach (j,state; states) if (state.length)
+        target = b.push(target,b.type(b.variable(ctx,cast(uint)(states.length-j-1))));
+    BoundTerm[] substitution;
+    uint slot;
+    foreach_reverse (i,state; states) {
+        auto j = cast(uint)substitution.length;
+        if (!state.length && b.depends(value,j)) return null;
+        substitution ~= state.length ? b.variable(target,slot++) : b.bottom(target,b.type(b.variable(ctx,j)));
+    }
+    auto closed = b.substitute(value,target,substitution);
+    foreach (_; 0..slot) closed = b.lambda(closed);
+    auto printer = Printer(a,b);
+    auto body = withSyntaxStack(() => printer.render(closed.id));
+    if (printer.readsGlobals) return null;
+    carrier = "(Binding.Ty.denote " ~ b.leanType(result.fields[0]) ~ ")";
+    auto call = "((" ~ body ~ " : Binding.Expr [] " ~ b.leanType(b.type(closed)) ~
+        ").evalDirect ξ (fun {_} _ => none))";
+    foreach (state; states) if (state.length)
+        call = "(" ~ call ~ ".bind (fun finish => finish (" ~ state ~ ")))";
+    return "(open QSym.Readable in\n  " ~ call ~ ")";
+}
+
 /// A closed scalar subterm with the same variables as the endpoint.
 package string readableScalar(Arena arena, uint id) {
     return Printer(arena,null).scalar(id);

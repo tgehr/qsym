@@ -112,6 +112,7 @@ macro "qsym_indexed_product " n:term:max p:term:max : tactic => `(tactic| (
   first
   | refine indexed_normalized $n $p row ?_ ?_
   | refine indexed_raw $n $p row ?_ ?_
+  | refine independent_image $n (coins $p) row row ?_ ?_
   · qsym_stage_open
     refine staged_indexed $n $p ?_ ?_
     qsym_indexed_steps

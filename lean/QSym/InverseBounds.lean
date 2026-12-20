@@ -532,4 +532,30 @@ theorem refines_indexed_ZN_ne_one (v_x : Option (Ty.denote .integer)) (v_n : Opt
   congr 1
   exact decide_eq_decide.mpr (by rw [key]; tauto)
 
+/-- The endpoint and the open half-line are disjoint, even with a common
+partial weight. Either orientation of the endpoint difference suffices. -/
+theorem refines_natural_mask_interval_join (l r d : Option ℝ) (w : Option ℕ)
+    (hd : Refines (Value.not (nonzero (add d (mul (some ((-1 : ℤ) : ℝ)) (add l (mul (some ((-1 : ℤ) : ℝ)) r)))))) (some true) ∨
+          Refines (Value.not (nonzero (add d (mul (some ((-1 : ℤ) : ℝ)) (add r (mul (some ((-1 : ℤ) : ℝ)) l)))))) (some true)) :
+    Refines (Functions.addN.apply (mask (Value.not (nonzero d)) w) (mask (lt l r) w))
+      (mask (le l r) w) := by
+  rcases d with _ | d
+  · intro _ e
+    contradiction
+  rcases l with _ | l <;> rcases r with _ | r
+  all_goals try
+    cases w <;> by_cases h : d = 0 <;>
+      simp [Refines, Function2.apply, Functions.addN, mask, Value.not, nonzero, lt, h]
+    done
+  simp [Refines, Value.not, nonzero, add, mul] at hd
+  have he : d = 0 ↔ l = r := by
+    rcases hd with h | h <;> constructor <;> intro <;> linarith
+  rcases lt_trichotomy l r with h | h | h
+  · cases w <;> simp [Refines, Value.not, nonzero, mask, le, lt, Function2.apply, Functions.addN,
+      he, h, h.ne, h.le]
+  · subst l
+    cases w <;> simp [Refines, Value.not, nonzero, mask, le, lt, Function2.apply, Functions.addN, he]
+  · cases w <;> simp [Refines, Value.not, nonzero, mask, le, lt, Function2.apply, Functions.addN,
+      he, h.ne', not_lt.mpr h.le, not_le.mpr h]
+
 end QSym.Value

@@ -36,6 +36,12 @@ struct ConstantValue {
     BindingResult evidence, defined;
 }
 
+/// Proof obligations for a sequence of kernels with a joint output.
+struct ProductProof {
+    string mass, erase;
+    string averageType, average, claim, proof;
+}
+
 /// A terminal observation is deliberately separate from an exact reduction.
 /// For example, sorting the atoms of a measure inside a higher-order program
 /// could change its behaviour. Each report carries the precise relation that
@@ -72,6 +78,16 @@ struct Report {
     import qsym.orbit : LatticeCDF;
     LatticeCDF lowerRay;
 
+    // A symbolic row is a family of scores, one for each valid position.
+    string rowLength;
+    ProductProof* composition;
+    @safe void indexedMean(string n, string N, string index, string value, string probability) {
+        rowLength = N;
+        leanMean = probability;
+        law.mean = "[" ~ value ~ " for " ~ index ~ " in 0.." ~ n ~ "]";
+        meanFromLaw = true;
+    }
+
     bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
@@ -83,10 +99,11 @@ struct Report {
             literal.replace("true","1").replace("false","0");
     }
 
-    private string branch(string value) const {
+    private string branch(string value, bool explicitCases = false) const {
         // The checked choice has a total predicate and a finite live
         // measure with unit mass. Show its restriction on terminal tests.
         if (relation != "CheckedChoice") return value;
+        if (explicitCases) return "if " ~ probe.choice.condition ~ " then " ~ value ~ " else 0";
         auto indicator = "[" ~ probe.choice.condition ~ "]·";
         return indicator ~ (law.atoms.length > 1 ? "(" ~ value ~ ")" : value);
     }
@@ -116,8 +133,17 @@ struct Report {
         return branch(terms.join("+"));
     }
 
+    /// The named view can spell out the case split used by displayed
+    /// and average in the certificate. The scalar branch has already
+    /// been checked for totality by checkedAlternatives.
+    string conditionalMean(Arena a, ref FunctionSyntax syntax, FunctionResult result) {
+        if (relation != "CheckedChoice" || !law.mean.length) return law.mean;
+        auto value = result.bindings.node(probe.choice.integral.output);
+        return branch(syntax.scalar.format(a,a.at(value.data)),true);
+    }
+
     /// Instantiate an axis only after deciding what is being observed.
-    string measure(string axis, bool numericBits = false) const {
+    string measure(string axis, bool numericBits = false, bool explicitCases = false) const {
         import std.string : replace;
         import std.array : join;
         auto text = law.display;
@@ -126,7 +152,7 @@ struct Report {
         if (!law.atoms.length) return text;
         string[] entries;
         foreach (atom; law.atoms) entries ~= point(atom,numericBits);
-        return branch(entries.join(index ~ "+") ~ index);
+        return branch(entries.join(index ~ "+") ~ index,explicitCases);
     }
 }
 
@@ -200,10 +226,10 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             return analytic;
         }
     }
-    if (syntax !is null && (markers || !mean)) {
+    if (syntax !is null) {
         import qsym.rowproduct : rowProduct;
         auto rows = rowProduct(a,result,axis,normalize,*syntax,markers,mean);
-        if (rows.available && (!mean || rows.meanFromLaw)) return rows;
+        if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored")) return rows;
         // A short draw can be expanded before it joins another row.
         // Switch to the unexpanded proof only when it gives a complete
         // observation. Export must replay the same reduction we observed.
@@ -211,7 +237,7 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (markers && result.bindings !is null && !result.exhausted && !result.lowered &&
             result.bindings.compactFiniteRows(alternative.reduction)) {
             rows = rowProduct(a,alternative,axis,normalize,*syntax,markers,mean);
-            if (rows.available && (!mean || rows.meanFromLaw)) {
+            if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored")) {
                 result.reduction = alternative.reduction;
                 return rows;
             }
@@ -242,6 +268,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
                 return candidate;
             }
         }
+    }
+    if (!mean && !errorOnly && !markers && !report.available) {
+        import qsym.jointaffine : jointAffine;
+        auto joint = jointAffine(a,result,axis);
+        if (joint.available) return joint;
     }
     if (normalize && !markers && !errorOnly) {
         import qsym.gaussianreport : gaussianOrder;
@@ -462,6 +493,9 @@ private Report guardedPoint(Arena a, ref FunctionSyntax syntax, FunctionResult r
     report.readings = null;
     auto p = a.at(predicate.data), node = a.view(p);
     auto opposite = node.op == Op.not_ ? a.at(node.a) : a.not_(p);
+    auto reduced = b.normalize(b.scalar(b.empty(),opposite),4096,true);
+    if (!reduced.exhausted && b.node(reduced.output).op == BoundOp.scalar)
+        opposite = a.at(b.node(reduced.output).data);
     auto retain = "[" ~ syntax.scalar.format(a,live ? p : opposite) ~ "]";
     auto reject = "[" ~ syntax.scalar.format(a,live ? opposite : p) ~ "]";
     auto factor = retain ~ "·";
@@ -1415,6 +1449,11 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
             law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
     }
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
+    if (markers && syntax !is null) {
+        import qsym.geometricpoint : geometricPoint;
+        auto point = geometricPoint(a,result,axis,*syntax);
+        if (point.available) return point;
+    }
     if (syntax !is null) {
         import qsym.randomwalk : walkReport;
         auto walk = walkReport(a,result,markers,axis,*syntax);
@@ -2096,6 +2135,7 @@ unittest {
     auto report = law(live);
     assert(report.relation == "CheckedChoice",report.relation);
     assert(report.measure("r") == "[0≤p∧p≤1]·((-p+1)·δ(5)[r]+p·δ(7)[r])",report.measure("r"));
+    assert(report.measure("r",true,true) == "if 0≤p∧p≤1 then (-p+1)·δ(5)[r]+p·δ(7)[r] else 0");
     assert(report.law.error == "[p<0∨1<p]");
     assert(report.pointView("r",true) == "[0≤p∧p≤1]·((-p+1)·[5≤r]+p·[7≤r])");
     assert(report.pointView("r") == "[0≤p∧p≤1]·((-p+1)·[r=5]+p·[r=7])");

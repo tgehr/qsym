@@ -506,9 +506,9 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     auto w = Walk(a,r.bindings);
     auto product = Product(w);
     auto root = r.reduction.output.id;
-    if (markers && !mean && w.node(root).op == BoundOp.apply) {
-        import qsym.rowfill : fillReport;
-        auto filled = fillReport(w,root,syntax,axis,normalize,lengths);
+    if (markers && w.node(root).op == BoundOp.apply) {
+        import qsym.rowexit : fillReport;
+        auto filled = fillReport(w,r,syntax,axis,normalize,lengths);
         if (filled.law.literal.length) return filled;
     }
     // A first-class product may contain different marginal laws. Keep
@@ -591,6 +591,10 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     if (!markers) tactic = "qsym_staged_product";
     auto report = Report(law,normalize ? "Normalized" : "TotalEq",tactic ~ " " ~ args,null,true);
     report.symbolicLaw = symbolic;
+    if (!markers && !product.materialized) {
+        report.indexedMean(n,N,index,p,"(fun _ : ℕ => (" ~ p ~ " : ℝ))");
+        report.meanTactic = "exact Distribution.IndependentProduct.iid_coordinate " ~ args ~ " (by norm_num) i";
+    }
     return report;
 }
 
