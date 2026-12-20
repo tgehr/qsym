@@ -62,7 +62,7 @@ private GeometricReport affineOrbit(Reader r, BoundNode root, TypeKind carrier, 
         auto answer = GeometricReport(reported,"qsym_geometric_line " ~ line);
         if (map.offset > Rational(0))
             answer.cumulative = LatticeCDF(law.cdf(axis,true),law.leanCumulative,
-                "qsym_geometric_lower " ~ line ~ " t",true);
+                "qsym_geometric_lower " ~ line ~ " t",true,law.cdf(axis,true,true));
         return answer;
     }
     auto a = map.offset/(one-t), k = map.start-a;

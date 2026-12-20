@@ -91,6 +91,12 @@ struct Report {
         return indicator ~ (law.atoms.length > 1 ? "(" ~ value ~ ")" : value);
     }
 
+    /// A display can contain mathematical notation outside the
+    /// scalar language. Keep the external CDF on the same lattice.
+    string scalarCDF(string axis) const {
+        return lowerRay.scalar.length ? lowerRay.scalar : pointView(axis,true);
+    }
+
     /// Evaluate a finite measure on singleton events or lower rays.
     /// Neither operation parses a displayed formula or collects a new law.
     string pointView(string axis, bool cumulative = false, bool numericBits = true) const {

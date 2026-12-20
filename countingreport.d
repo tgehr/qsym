@@ -112,6 +112,7 @@ CountingReport countingReport(Arena a, FunctionResult result, bool markers, stri
     } else if (!law.poisson)
         answer.cumulative = LatticeCDF(law.cdf(axis),law.leanCumulative(true),
             "qsym_count_lower " ~ args ~ " " ~ law.leanPartialSum ~ " t" ~ proof);
+    if (!law.poisson) answer.cumulative.scalar = law.cdf(axis,false,true);
     return answer;
 }
 
@@ -149,7 +150,16 @@ unittest {
         }
         return countingReport(a,syntax.run(a,expression),false,"r");
     }
-    assert(many("x0+x1+x2+x3+x4+x5+x6+x7+x8").law.mean == "9");
+    auto repeated = many("x0+x1+x2+x3+x4+x5+x6+x7+x8");
+    assert(repeated.law.mean == "9");
+    import std.string : indexOf;
+    assert(repeated.cumulative.display.indexOf("choose(") >= 0);
+    assert(repeated.cumulative.scalar.indexOf("choose(") < 0);
+    assert(equal.cumulative.scalar.indexOf("divN(floorN(r-5),3)") >= 0);
+    FunctionSyntax external;
+    external.declare("r:ℝ");
+    auto curve = external.run(a,repeated.cumulative.scalar);
+    assert(!curve.exhausted && (curve.scalarOnly || curve.lowered));
     assert(!many("x0+x1+x2+x3+x4+x5+x6+x7+2*x8").tactic.length);
 
     CountingReport counts(string x, string rate="1", bool markers=true, string exp="-1") {

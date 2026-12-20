@@ -10,6 +10,7 @@ import std.conv : to;
 struct LatticeCDF{
 	string display, lean, tactic;
 	bool conditioned;
+	string scalar; // Typed input for external printers.
 }
 
 /// The coefficients of a generating function on origin + stride*n.
@@ -137,7 +138,7 @@ struct LatticeLaw{
 	// The tail of (1-qz)^(-r) starts at q^n/(1-q)^r times
 	// ∑_{j<r} choose(n+j-1,j) (1-q)^j. Accumulate the coefficients
 	// from high to low order, sharing the same power for each pole.
-	private string partialSum(string floor,bool normalize,bool lean=false) const{
+	private string partialSum(string floor,bool normalize,bool lean=false,bool scalarSyntax=false) const{
 		auto scale=normalize?initial/mass:initial;
 		string n=lean?"n":floor~"+1", result=normalize?"1":mass.toString;
 		foreach(i;0..(factors.length?factors.length:1)){
@@ -153,7 +154,18 @@ struct LatticeLaw{
 			auto neg=c[$-1]<Rational(0);
 			string polynomial, rising;
 			auto times=lean?" * ":"·";
-			foreach(j;0..f.s){
+			// External scalar targets need only arithmetic. Consecutive
+			// rising binomials differ by (floor+j)/j. Horner evaluation
+			// keeps the expression linear in the order of the pole.
+			if(scalarSyntax) foreach(k,v;c){
+				auto q=neg?-v:v;
+				if(!k) polynomial=q.toString;
+				else{
+					auto j=to!string(c.length-k);
+					auto step="("~floor~"+"~j~")"~(j=="1"?"":"/"~j);
+					polynomial=q.toString~"+"~step~"·("~polynomial~")";
+				}
+			}else foreach(j;0..f.s){
 				if(lean && j) rising~=j==1?"(n:ℝ)":" * ((n:ℝ)+"~to!string(j-1)~")/"~to!string(j);
 				auto q=c[$-1-j];
 				if(q.zero) continue;
@@ -206,31 +218,33 @@ struct LatticeLaw{
 		auto w=leanSeriesTerm();
 		return "(fun i : ℕ => "~w~")";
 	}
-	string pmf(string axis,bool normalize=false,bool scalarSyntax=false,string coefficient=null) const{
-		auto i=index(axis);
-		if(ratio.zero||count==1) return (coefficient.length?coefficient~"·":normalize||initial.one?"":initial.toString~"·")~"["~axis~"="~origin.toString~"]";
+	private string scalarIndex(string axis,out string domain) const{
 		// In external scalar expressions divide whole numbers exactly.
 		// Expanding (x-a)/k as x*(1/k)-a/k can put an integer point just
 		// below its index in floating-point code. The inverse coordinate
 		// is only a candidate. The forward equation rejects nonmembers.
+		// Clear denominators before taking the directed displacement.
+		// In particular, a descending ray still has a natural index.
+		import qsym.number : BigInt;
+		import std.numeric : lcm;
+		auto scale=Rational(lcm(origin.denominator,stride.denominator),BigInt(1));
+		auto x=scale.one?axis:scale.toString~"·"~axis;
+		auto start=origin*scale;
+		bool down=stride<Rational(0);
+		auto step=(down?-stride:stride)*scale;
+		auto delta=down?(start.zero?"":start.toString)~"-"~x:
+			start.zero?x:start<Rational(0)?x~"+"~(-start).toString:x~"-"~start.toString;
+		auto n="floorN("~delta~")";
+		if(!step.one) n="divN("~n~","~step.toString~")";
+		domain=x~"="~(start.zero?"":start.toString)~(down?"-":start.zero?"":"+")~
+			(step.one?"":step.toString~"·")~n;
+		return n;
+	}
+	string pmf(string axis,bool normalize=false,bool scalarSyntax=false,string coefficient=null) const{
+		auto i=index(axis);
+		if(ratio.zero||count==1) return (coefficient.length?coefficient~"·":normalize||initial.one?"":initial.toString~"·")~"["~axis~"="~origin.toString~"]";
 		auto n=i, domain=i~"∈ℕ";
-		if(scalarSyntax){
-			// Clear denominators before taking the directed displacement.
-			// In particular, a descending ray still has a natural index.
-			import qsym.number : BigInt;
-			import std.numeric : lcm;
-			auto scale=Rational(lcm(origin.denominator,stride.denominator),BigInt(1));
-			auto x=scale.one?axis:scale.toString~"·"~axis;
-			auto start=origin*scale;
-			bool down=stride<Rational(0);
-			auto step=(down?-stride:stride)*scale;
-			auto delta=down?(start.zero?"":start.toString)~"-"~x:
-				start.zero?x:start<Rational(0)?x~"+"~(-start).toString:x~"-"~start.toString;
-			n="floorN("~delta~")";
-			if(!step.one) n="divN("~n~","~step.toString~")";
-			domain=x~"="~(start.zero?"":start.toString)~(down?"-":start.zero?"":"+")~
-				(step.one?"":step.toString~"·")~n;
-		}
+		if(scalarSyntax) n=scalarIndex(axis,domain);
 		if(count) domain~="∧"~n~"<"~to!string(count);
 		auto q=normalize?initial/mass:initial;
 		if(scalarSyntax&&!factors.length&&(poisson||shape>1)){
@@ -253,7 +267,7 @@ struct LatticeLaw{
 		auto w=factors.length?partialFractions(i,normalize,true):weight(q,i,true,coefficient);
 		return "∑("~i~":ℕ). "~guard~w~"·δ("~point~")["~axis~"]";
 	}
-	string cdf(string axis,bool normalize=false) const{
+	string cdf(string axis,bool normalize=false,bool scalarSyntax=false) const{
 		auto guard="["~origin.toString~"≤"~axis~"]";
 		if(ratio.zero||count==1) return (normalize||initial.one?"":initial.toString~"·")~guard;
 		// For a descending ray the first included atom has index ceil(i).
@@ -275,9 +289,12 @@ struct LatticeLaw{
 			if(normalize) total=total/mass;
 			return branch~(total.one?"":total.toString~"·")~tail;
 		}
-		auto floor="⌊"~index(axis)~"⌋", k=floor~"+1";
+		// The guard excludes thresholds before the first atom. On
+		// this branch the lower integer index is a natural number.
+		string unused;
+		auto floor=scalarSyntax?scalarIndex(axis,unused):"⌊"~index(axis)~"⌋", k=floor~"+1";
 		if(factors.length||!poisson&&shape>1)
-			return "if "~axis~"<"~origin.toString~" then 0 else "~partialSum(floor,normalize);
+			return "if "~axis~"<"~origin.toString~" then 0 else "~partialSum(floor,normalize,false,scalarSyntax);
 		if(poisson)
 			return "if "~axis~"<"~origin.toString~" then 0 else "~(normalize||mass.one?"":mass.toString~"·")~
 				"gammaQ("~k~","~ratio.toString~")";
