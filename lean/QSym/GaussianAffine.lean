@@ -91,27 +91,99 @@ theorem point {d : Option (D α)} {embed : ℝ → α} {m : ℝ} (h : d = some (
   rw [predict, if_pos rfl]
   rfl
 
+/-- A conditional draw can itself be the final answer. Its location can
+depend on previous draws, just as in the bind rule below. -/
+theorem normal {p : ℝ → Option ℝ} {m v : ℝ} (hv : 0 < v)
+    (hp : ∀ x, p x = some (pdf m v x)) :
+    Represents (weightValue (some p) lebesgueValue) id m v := by
+  intro f _ _
+  rw [Convolution.weight_law hp, predict, if_neg hv.ne']
+  rfl
+
+#qsym_check_axioms normal
+
+/-- A Gaussian transition preserves bounded measurable tests. This is
+needed to substitute a whole computation for a draw, since its output is
+known only by its bounded observations. -/
+private theorem continuation (a b : ℝ) {w : ℝ} (hw : 0 ≤ w)
+    (f : ℝ → ℝ) (hf : Measurable f) (hb : ∃ C, ∀ x, ‖f x‖ ≤ C) :
+    ∃ g : ℝ → ℝ, Measurable g ∧ (∃ C, ∀ x, ‖g x‖ ≤ C) ∧
+      ∀ t, predict (a*t+b) w (some ∘ f) = some (g t) := by
+  obtain ⟨C,hC⟩ := hb
+  rcases hw.eq_or_lt with hw|hw
+  · subst w
+    exact ⟨fun t => f (a*t+b), hf.comp (by fun_prop), ⟨C,fun _ => hC _⟩,
+      fun _ => by rw [predict, if_pos rfl]; rfl⟩
+  let h (t x : ℝ) := pdf 0 w x * f (x + (a*t+b))
+  have hi (t : ℝ) : Integrable (h t) :=
+    ((integrable 0 hw).bdd_mul (hf.comp (measurable_id.add measurable_const)).aestronglyMeasurable
+      ⟨C, fun x => hC (x + (a*t+b))⟩).congr (Filter.Eventually.of_forall fun x => mul_comm _ _)
+  have hh : Measurable (Function.uncurry h) := by
+    unfold Function.uncurry h pdf
+    fun_prop
+  refine ⟨fun t => ∫ x, h t x, hh.stronglyMeasurable.integral_prod_right.measurable,
+    ⟨∫ x, ‖pdf 0 w x‖ * C, fun t => ?_⟩, fun t => ?_⟩
+  · refine (norm_integral_le_integral_norm (h t)).trans (integral_mono (hi t).norm
+      ((integrable 0 hw).norm.mul_const C) (fun x => ?_))
+    simp only [h, norm_mul]
+    exact mul_le_mul_of_nonneg_left (hC _) (norm_nonneg _)
+  · rw [predict, if_neg hw.ne']
+    have e := change_axis 0 (a*t+b) hw (one_ne_zero : (1 : ℝ) ≠ 0) (some ∘ f)
+    simp only [one_mul,one_pow,zero_add] at e
+    rw [← e]
+    exact Convolution.partial_of_integrable (hi t)
+
+theorem compose {embed : ℝ → α} {m' v' : ℝ} {d : Option (D ℝ)} {k : ℝ → Option (D α)}
+    (m v a b w : ℝ) (hv : 0 ≤ v) (hw : 0 ≤ w) (hm : a*m+b = m') (hs : a^2*v+w = v')
+    (hd : Represents d id m v)
+    (hk : ∀ x, Represents (k x) embed (a*x+b) w) :
+    Represents (bindValue d (some k)) embed m' v' := by
+  subst m' v'
+  intro f hf hb
+  obtain ⟨g,hg,bg,eg⟩ := continuation a b hw (f ∘ embed) hf hb
+  have e := hd g hg bg
+  have obs : ((bindValue d (some k)).bind fun μ => integrate μ (fun x => some (f x))) =
+      d.bind fun μ => integrate μ (fun x => some (g x)) := by
+    cases d with
+    | none => rfl
+    | some μ =>
+      change (bind μ k).bind _ = _
+      rw [integrate_bind]
+      simp_rw [fun x => hk x f hf hb, eg]
+      rfl
+  rw [obs,e]
+  rcases hv.eq_or_lt with hv|hv
+  · subst v
+    simpa only [predict, if_pos rfl, Function.comp_apply, id_eq, mul_zero, zero_add] using (eg m).symm
+  · rw [predict, if_neg hv.ne', ← fold m a b hv hw (f ∘ embed) hf hb]
+    simp_rw [eg]
+    rfl
+
+theorem realCompose {m' v' : ℝ} {d : Option (D ℝ)} {k : ℝ → Option (D ℝ)}
+    (m v a b w : ℝ) (hv : 0 ≤ v) (hw : 0 ≤ w) (hm : a*m+b = m') (hs : a^2*v+w = v')
+    (hd : Represents d id m v)
+    (hk : ∀ x, Represents (k x) id (a*x+b) w) :
+    Represents (GraphFibre.realBindValue d (some k)) id m' v' := by
+  intro f hf hb
+  rw [GraphFibre.realBind_total]
+  exact compose m v a b w hv hw hm hs hd hk f hf hb
+
+#qsym_check_axioms compose
+#qsym_check_axioms realCompose
+
 theorem step {embed : ℝ → α} {m' v' : ℝ} {p : ℝ → Option ℝ} {k : ℝ → Option (D α)}
     (m v a b w : ℝ) (hv : 0 < v) (hw : 0 ≤ w) (hm : a*m+b = m') (hs : a^2*v+w = v')
     (hp : ∀ x, p x = some (pdf m v x))
     (hk : ∀ x, Represents (k x) embed (a*x+b) w) :
-    Represents (bindValue (weightValue (some p) lebesgueValue) (some k)) embed m' v' := by
-  subst m' v'
-  intro f hf hb
-  rw [Convolution.weight_law hp]
-  change (bind _ _).bind _ = _
-  rw [integrate_bind]
-  simp_rw [fun x => hk x f hf hb]
-  exact fold m a b hv hw (f ∘ embed) hf hb
+    Represents (bindValue (weightValue (some p) lebesgueValue) (some k)) embed m' v' :=
+  compose m v a b w hv.le hw hm hs (normal hv hp) hk
 
 theorem realStep {m' v' : ℝ} {p : ℝ → Option ℝ} {k : ℝ → Option (D ℝ)}
     (m v a b w : ℝ) (hv : 0 < v) (hw : 0 ≤ w) (hm : a*m+b = m') (hs : a^2*v+w = v')
     (hp : ∀ x, p x = some (pdf m v x))
     (hk : ∀ x, Represents (k x) id (a*x+b) w) :
-    Represents (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k)) id m' v' := by
-  intro f hf hb
-  rw [GraphFibre.realBind_total]
-  exact step m v a b w hv hw hm hs hp hk f hf hb
+    Represents (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k)) id m' v' :=
+  realCompose m v a b w hv.le hw hm hs (normal hv hp) hk
 
 theorem scalar {d : Option (D ℝ)} {m v : ℝ} (hv : 0 < v) (h : Represents d id m v) :
     BoundedEq d (Convolution.law (pdf m v)) := by

@@ -1519,7 +1519,7 @@ private Report affineNormal(Arena a, FunctionResult result, bool checked) {
     if (checked) prefix = "unfold errorProbability\n  rw [Distribution.Marks.mass]\n  ";
     if (singleton) prefix = "rw [Distribution.ImageEq.image_mass]\n  ";
     return Report(g.law,relation,g.tactic,null,true,
-                  prefix ~ "apply Distribution.Gaussian.mass_one <;> norm_num");
+                  prefix ~ (g.massTactic.length ? g.massTactic : "apply Distribution.Gaussian.mass_one <;> norm_num"));
 }
 
 /// A singleton vector introduces no second coordinate. Lift an existing

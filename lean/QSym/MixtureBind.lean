@@ -214,23 +214,31 @@ end Mixture
 #qsym_check_axioms Stop.join
 #qsym_check_axioms Stop.factor
 
-macro "qsym_mix_bind_add" : tactic => `(tactic| (
-  first | apply Stop.join | apply Mixture.Model.join
-  · repeat' first
+macro "qsym_joined" : tactic => `(tactic| (
+  repeat' first
     | with_reducible apply Joined.direct
     | with_reducible apply Joined.input
     | (with_reducible apply Joined.bind; intro)
+))
+
+macro "qsym_factored" : tactic => `(tactic| (
+  repeat' first
+    | with_reducible apply Factored.direct
+    | with_reducible apply Factored.input
+    | (with_reducible apply Factored.bind; intro)
+  norm_num [Functions.castNZ, Functions.castZQ, Functions.castQR, Function1.apply]
+))
+
+macro "qsym_mix_bind_add" : tactic => `(tactic| (
+  first | apply Stop.join | apply Mixture.Model.join
+  · qsym_joined
   · qsym_mix_valid
   · qsym_mix_valid
 ))
 
 macro "qsym_mix_bind_scale" : tactic => `(tactic| (
   first | apply Stop.factor | apply Mixture.Model.factor
-  · repeat' first
-    | with_reducible apply Factored.direct
-    | with_reducible apply Factored.input
-    | (with_reducible apply Factored.bind; intro)
-    norm_num [Functions.castNZ, Functions.castZQ, Functions.castQR, Function1.apply]
+  · qsym_factored
   · qsym_mix_valid
 ))
 end Uniform.Spline
