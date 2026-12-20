@@ -15,13 +15,15 @@ import std.string : replace, startsWith;
 // Arithmetic in the coordinate and length of a product. Checking endpoints
 // of the interval 0 ≤ i ≤ n-1 is exact for an affine form. In particular
 // n ≥ 1 holds inside a step, even when the original length may be zero.
-private struct Linear {
-    Rational base, index, length;
-    bool constant() const { return index.zero && length.zero; }
+package struct Linear {
+    // An optional fourth coordinate stands for b^i with b ≥ 1. Treat
+    // it independently of the visit count when validating a guard.
+    Rational base, index, length, power;
+    bool constant() const { return index.zero && length.zero && power.zero; }
     bool unit() const { return constant && base.one; }
     bool zero() const { return constant && base.zero; }
-    Linear scale(Rational r) const { return Linear(base*r,index*r,length*r); }
-    Linear plus(Linear v) const { return Linear(base+v.base,index+v.index,length+v.length); }
+    Linear scale(Rational r) const { return Linear(base*r,index*r,length*r,power*r); }
+    Linear plus(Linear v) const { return Linear(base+v.base,index+v.index,length+v.length,power+v.power); }
     bool times(Linear v, out Linear result) {
         if (constant) result = v.scale(base);
         else if (v.constant) result = scale(v.base);
@@ -29,13 +31,14 @@ private struct Linear {
         return true;
     }
     bool nonnegative(Rational bound, bool strict=false) const {
+        if (power < Rational(0)) return false;
         auto slope = index < Rational(0) ? index : Rational(0);
         auto growth = length + slope;
         if (bound.zero && growth < Rational(0)) return false;
-        auto minimum = base - slope + growth*(bound.zero ? Rational(1) : bound);
+        auto minimum = base + power - slope + growth*(bound.zero ? Rational(1) : bound);
         return strict ? minimum > Rational(0) : minimum >= Rational(0);
     }
-    string render(string i, string n, bool lean, bool group=false) const {
+    string render(string i, string n, bool lean, bool group=false, uint radix=0) const {
         string s;
         bool sum;
         void add(Rational c,string atom) {
@@ -52,15 +55,28 @@ private struct Linear {
         }
         add(length,n);
         add(index,i);
+        bool multiple;
+        if (!power.zero) {
+            assert(radix);
+            auto r = Rational(radix);
+            auto b = lean ? text("(",radix," : ℝ)") : text(radix);
+            auto position = lean ? "i" : i;
+            // A multiplication before the draw advances the exponent.
+            bool shifted = (power/r).integral;
+            auto coefficient = shifted ? power/r : power;
+            auto exponent = shifted ? "(" ~ position ~ "+1)" : position;
+            multiple = !coefficient.one;
+            add(coefficient,b ~ "^" ~ exponent);
+        }
         add(base,null);
         if (!s.length) return "0";
-        return group && (sum || s.startsWith("-") || (!index.zero && !index.one) || (!length.zero && !length.one)) ? "(" ~ s ~ ")" : s;
+        return group && (sum || multiple || s.startsWith("-") || (!index.zero && !index.one) || (!length.zero && !length.one)) ? "(" ~ s ~ ")" : s;
     }
 }
 
 // Keep a positive denominator throughout. Refuse nonlinear products and
 // partial operations that cannot be justified on every visited coordinate.
-private struct Fraction {
+package struct Fraction {
     Linear top, bottom;
     static Fraction of(Linear x) { return Fraction(x,Linear(Rational(1))); }
     bool plus(Fraction y, out Fraction r) {
@@ -84,21 +100,24 @@ private struct Fraction {
         y.top = y.top.scale(Rational(-1));
         return plus(y,r);
     }
-    string render(string i, string n, bool lean) {
+    string render(string i, string n, bool lean, uint radix=0) {
         if (top == bottom) return "1";
         if (top.zero) return "0";
-        auto numerator = top.render(i,n,lean,!bottom.unit);
+        auto numerator = top.render(i,n,lean,!bottom.unit,radix);
         if (bottom.unit) return numerator;
-        return numerator ~ "/" ~ bottom.render(i,n,lean,true);
+        return numerator ~ "/" ~ bottom.render(i,n,lean,true,radix);
     }
 }
 
-private struct Coordinate {
+package struct Coordinate {
     Walk w;
     alias w this;
     Term count;
     Rational bound;
     uint fuel = 768;
+    Term power;
+    uint radix;
+    Term delegate(uint id, uint depth) @safe project;
 
     // Read only scalars in the local environment. In the outer callback,
     // the position projection is the only permitted use of the buffer.
@@ -107,6 +126,10 @@ private struct Coordinate {
         --fuel;
         auto v = node(id);
         if (v.op == BoundOp.scalar) return a.at(v.data);
+        if (project !is null) {
+            auto t = project(id,cast(uint)locals.length);
+            if (t != Term.init) return t;
+        }
         if (position && v.op == BoundOp.first && variable(v.a,0)) return locals[0];
         if (!position && v.op == BoundOp.variable && v.data < locals.length) return locals[v.data];
         if (v.op == BoundOp.guard && !position && guard(v.a,locals)) return read(v.b,locals);
@@ -130,9 +153,11 @@ private struct Coordinate {
             result = Fraction.of(Linear(r.re));
             return true;
         }
-        if (t == index || t == count) {
+        if (t == index || t == count || t == power) {
             Linear l;
-            if (t == index) l.index = Rational(1); else l.length = Rational(1);
+            if (t == index) l.index = Rational(1);
+            else if (t == power) l.power = Rational(1);
+            else l.length = Rational(1);
             result = Fraction.of(l);
             return true;
         }
@@ -151,6 +176,20 @@ private struct Coordinate {
             return true;
         }
         if (u.arity != 2 || !number(a.at(u.b),y)) return false;
+        // Keep one positive exponential basis. Its exponent must be
+        // the current index or its successor, even inside a checked let.
+        if (code == Builtin.powNN && x.bottom.unit && x.top.constant &&
+            x.top.base.small && x.top.base.integer > 0 && x.top.base.integer <= uint.max &&
+            y.bottom.unit && y.top.index.one && y.top.length.zero && y.top.power.zero &&
+            (y.top.base.zero || y.top.base.one)) {
+            auto base = cast(uint)x.top.base.integer;
+            if (radix && radix != base) return false;
+            radix = base;
+            Linear l;
+            l.power = y.top.base.one ? x.top.base : Rational(1);
+            result = Fraction.of(l);
+            return true;
+        }
         if (u.op == Op.add || code == Builtin.addN || code == Builtin.addZ || code == Builtin.addQ)
             return x.plus(y,result);
         if (u.op == Op.mul || code == Builtin.mulN || code == Builtin.mulZ || code == Builtin.mulQ)
@@ -300,7 +339,7 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
     auto size = w.a.isNumber(count) || w.a.view(count).arity == 0 ? n : "(" ~ n ~ ")";
     // Type arithmetic bounds before the coercion (notably Nat.div).
     auto realCount = w.a.view(count).arity ? "(" ~ N ~ " : ℕ)" : N;
-    string realTerm(Fraction x) { return x.render("(i : ℝ)","(" ~ realCount ~ " : ℝ)",true); }
+    string realTerm(Fraction x) { return x.render("(i : ℝ)","(" ~ realCount ~ " : ℝ)",true,c.radix); }
     Fraction lo, hi, height;
     if (checked && c.interval(draw,locals,lo,hi,height)) {
         auto L = realTerm(lo), H = realTerm(hi);
@@ -309,14 +348,14 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
         view = ns ~ "realRow";
         tactic = "qsym_uniform_indexed " ~ N ~ " (fun i : ℕ => " ~ L ~ ") (fun i : ℕ => " ~ H ~ ")";
         auto x = "@axis@[" ~ i ~ "]";
-        auto pdf = "[" ~ lo.render(i,size,false) ~ "≤" ~ x ~ "∧" ~ x ~ "≤" ~ hi.render(i,size,false) ~ "]";
-        if (height.top != height.bottom) pdf = "(" ~ pdf ~ "·(" ~ height.render(i,size,false) ~ "))";
+        auto pdf = "[" ~ lo.render(i,size,false,c.radix) ~ "≤" ~ x ~ "∧" ~ x ~ "≤" ~ hi.render(i,size,false,c.radix) ~ "]";
+        if (height.top != height.bottom) pdf = "(" ~ pdf ~ "·(" ~ height.render(i,size,false,c.radix) ~ "))";
         display = factors ~ "(" ~ pdf ~ "·λ[" ~ x ~ "])";
     } else if (checked) {
         Fraction p;
         if (!c.bit(draw,locals,p)) return Report.init;
         auto P = realTerm(p);
-        auto shown = p.render(i,size,false);
+        auto shown = p.render(i,size,false,c.radix);
         auto probability = "(fun i : ℕ => " ~ P ~ ")";
         kernel = "(fun i : ℕ => " ~ ns ~ "two (1-(" ~ P ~ ")) (" ~ P ~ ") false true)";
         carrier = ns ~ "Row";
@@ -330,7 +369,7 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
         }
         Fraction complement;
         if (Fraction.of(Linear(Rational(1))).difference(p,complement)) {
-            auto expanded = complement.render(i,size,false);
+            auto expanded = complement.render(i,size,false,c.radix);
             if (!complement.bottom.unit && expanded.length < miss.length) miss = expanded;
         }
         display = factors ~ "(" ~ miss ~ "·δ(0)" ~ item ~ "+" ~ shown ~ "·δ(1)" ~ item ~ ")";

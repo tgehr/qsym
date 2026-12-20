@@ -31,6 +31,20 @@ macro "qsym_indexed_evaluate" : tactic => `(tactic| (
   try simp (disch := positivity) only [initial, addLength, mulLength, powLength, divLength]
 ))
 
+/-- A product of positive reciprocal powers at most one. The base
+and coefficient are checked independently of the current position. -/
+macro "qsym_power_bounds" : tactic => `(tactic| (
+  solve
+  | ring_nf
+    try simp only [inv_pow]
+    repeat' first
+    | solve | norm_num
+    | apply mul_le_one₀
+    | apply inv_le_one_of_one_le₀
+    | apply one_le_pow₀
+    | positivity
+))
+
 /-- Check each probability guard in its own scalar type. Clearing a
 positive denominator leaves affine inequalities in the index and size. -/
 macro "qsym_index_bounds" : tactic => `(tactic| (
@@ -38,6 +52,7 @@ macro "qsym_index_bounds" : tactic => `(tactic| (
   all_goals first
   | omega
   | positivity
+  | qsym_power_bounds
   | try field_simp
     try first
       | rw [div_le_iff₀ (by first | positivity | linarith)]
@@ -58,7 +73,7 @@ macro "qsym_indexed_steps" : tactic => `(tactic| (
     norm_num [-Int.natCast_ediv, buffer, row, consSome, Tensor.getValue, Tensor.nilValue, Tensor.pairValue,
       Value.mask, Function1.apply, Function2.apply, Functions.floorN, Functions.castNZ,
       Functions.castZQ, Functions.castQR, Functions.maxR, Functions.addZ, Functions.mulZ,
-      Functions.ltN, Functions.leN, Functions.subN, Functions.addN, Functions.mulN,
+      Functions.powNN, Functions.ltN, Functions.leN, Functions.subN, Functions.addN, Functions.mulN,
       Binding.conditionalValue, Value.not, Functions.nonzeroZ, Functions.nonzeroN,
       Functions.ltZ, Functions.leZ, Functions.addQ, Functions.mulQ, Functions.invQ,
       Functions.ltQ, Functions.leQ, Functions.nonzeroQ, Value.lt, Value.le,

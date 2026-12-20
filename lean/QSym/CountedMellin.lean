@@ -41,7 +41,7 @@ structure Rows (F : Row κ) (rank : ℕ → κ) (n m u : ℕ) (c v : ℝ) : Prop
 
 variable {F : Row κ} {rank : ℕ → κ} {n m u : ℕ} {c v : ℝ}
 
-theorem Rows.ranked (r : Rows F rank n m u c v) : Ranked F rank n := by
+theorem Rows.ranked (r : Rows F rank n m u c v) : OrderedPath.Ranked F rank n := by
   have seed (xs : Fin 1 → ℝ) : ∃ x, xs = Fin.cases x Fin.elim0 := by
     refine ⟨xs 0,?_⟩
     funext i

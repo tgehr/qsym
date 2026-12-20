@@ -506,6 +506,11 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     auto w = Walk(a,r.bindings);
     auto product = Product(w);
     auto root = r.reduction.output.id;
+    if (markers && !mean && w.node(root).op == BoundOp.apply) {
+        import qsym.rowfill : fillReport;
+        auto filled = fillReport(w,root,syntax,axis,normalize,lengths);
+        if (filled.law.literal.length) return filled;
+    }
     // A first-class product may contain different marginal laws. Keep
     // the stronger IID requirement for consumers that depend on it.
     uint launch = root, continuation, draw;

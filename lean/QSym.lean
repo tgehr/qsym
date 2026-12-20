@@ -314,6 +314,7 @@ import QSym.IntervalImage
 import QSym.FiniteImages
 import QSym.ChooseSupport
 import QSym.IndexedStep
+import QSym.FillStep
 import QSym.DensityProduct
 import QSym.BinomialLaw
 import QSym.BindingCases
