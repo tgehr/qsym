@@ -1,5 +1,6 @@
 module qsym.prefixloop;
 
+import qsym.register : Register;
 import qsym.binding : BoundOp;
 import qsym.ir : Builtin, Number, Op, Rational, Sort, Term;
 import qsym.randomwalkchecked : Walk;
@@ -15,8 +16,7 @@ package struct PrefixLoop {
     alias w this;
     Term count;
     bool carried, rowLast;
-    uint seed, step;
-    bool geometric;
+    Register register;
     uint initialValue, seedGuard, transition;
     // The exit still lives under the two binders for the recursive call
     // and state. Consumers open it only after validating the transition.
@@ -40,6 +40,13 @@ package struct PrefixLoop {
         return slot(inside(i,BoundOp.first),depth,rowLast);
     }
     bool position(uint i, uint depth) {
+        // A short range can infer a Boolean index. Its injection into
+        // the naturals equals the signed counter on the reachable prefix.
+        if (primitive(i,Op.mask) && a.isNumber(count) && a.number(count).re.one) {
+            auto t = node(i);
+            return a.sort(a.at(t.data)) == Sort.natural && literal(t.b,1) &&
+                builtin(t.a,Builtin.nonzeroZ) && first(node(t.a).a,depth);
+        }
         if (!builtin(i,Builtin.floorN)) return false;
         auto r = node(i).a, q = node(r).a;
         return builtin(r,Builtin.castQR) && builtin(q,Builtin.castZQ) && first(node(q).a,depth);
@@ -123,18 +130,37 @@ package struct PrefixLoop {
             if (args.op != BoundOp.pair || !pair(args.b,update,row)) return false;
             counter = args.a;
             if (!rowLast) { auto tmp = update; update = row; row = tmp; }
-            auto op = node(update);
-            geometric = builtin(update,Builtin.mulN);
-            if (!geometric && !builtin(update,Builtin.addN)) return false;
-            if (!slot(op.a,depth,!rowLast)) { auto tmp = op.a; op.a = op.b; op.b = tmp; }
-            if (!slot(op.a,depth,!rowLast)) return false;
-            if (!geometric && op.a == op.b) {
-                geometric = true;
-                step = 2;
-            } else if (!natural(op.b,step) || !step) return false;
+            if (!register.solve(w,update,(uint x) => slot(x,depth,!rowLast))) return false;
         }
         return builtin(counter,Builtin.addZ) && first(node(counter).a,depth) &&
             literal(node(counter).b,1) && write(row,depth,stored);
+    }
+
+    // Find the recurrence before projecting any of the kernel. Every
+    // reachable tail call is rechecked by advance during extraction.
+    private bool solveRegister(uint id, uint depth, ref uint fuel) {
+        if (id == absent || !fuel) return false;
+        --fuel;
+        auto v = node(id);
+        if (v.op == BoundOp.apply) {
+            Stored stored;
+            return advance(id,depth,stored);
+        }
+        if (v.op == BoundOp.distributionBind)
+            return solveRegister(inside(v.b,BoundOp.lambda),depth+1,fuel);
+        if (v.op == BoundOp.distributionAdd)
+            return solveRegister(v.a,depth,fuel) || solveRegister(v.b,depth,fuel);
+        if (v.op == BoundOp.conditional)
+            return solveRegister(v.b,depth,fuel) || solveRegister(v.c,depth,fuel);
+        if (v.op == BoundOp.distributionScale || v.op == BoundOp.guard)
+            return solveRegister(v.b,depth,fuel);
+        return false;
+    }
+
+    Term indexed(uint id, uint depth, Term index) {
+        if (position(id,depth)) return index;
+        if (!carried) return Term.init;
+        return register.project(w,id,index,(uint x) => slot(x,depth,!rowLast));
     }
 
     bool read(uint root) {
@@ -149,9 +175,9 @@ package struct PrefixLoop {
         if (carried) {
             uint start;
             if (!pair(args.b,start,row)) return false;
-            rowLast = natural(start,seed);
+            rowLast = register.initial(w,start);
             if (!rowLast) {
-                if (!natural(row,seed)) return false;
+                if (!register.initial(w,row)) return false;
                 row = start;
             }
         }
@@ -162,19 +188,27 @@ package struct PrefixLoop {
         if (a.castTo(count,Sort.integer) != end &&
             !(a.isNumber(count) && a.isNumber(end) && a.number(count) == a.number(end))) return false;
         auto check = node(inside(fn,BoundOp.lambda)), bound = node(check.a);
-        if (check.op != BoundOp.guard || !variable(bound.a,0) || !naturalTerm(bound.b)) return false;
-        auto limit = a.at(node(bound.b).data);
-        // The initial lookup can use j ≤ m for a row of length m+1.
-        // Compare in the natural-number domain, without subtracting one
-        // from an arbitrary length (which would lose the empty case).
-        if (!(builtin(check.a,Builtin.ltN) && limit == count) &&
-            !(builtin(check.a,Builtin.leN) &&
-              (a.call(Builtin.addN,[limit,a.natural_(1)]) == count ||
-               a.isNumber(limit) && a.isNumber(count) &&
-               a.number(limit).re + Rational(1) == a.number(count).re))) return false;
+        if (check.op != BoundOp.guard) return false;
+        // At n = 1, j < n simplifies to j = 0. Treat it as the
+        // same bounded initializer as j < n or j ≤ n - 1.
+        auto singleton = primitive(check.a,Op.not_) && builtin(bound.a,Builtin.nonzeroN) &&
+            variable(node(bound.a).a,0) && a.isNumber(count) && a.number(count).re.one;
+        if (!singleton) {
+            if (!variable(bound.a,0) || !naturalTerm(bound.b)) return false;
+            auto limit = a.at(node(bound.b).data);
+            // The initial lookup can use j ≤ m for a row of length m+1.
+            // Compare in the natural-number domain, without subtracting one
+            // from an arbitrary length (which would lose the empty case).
+            if (!(builtin(check.a,Builtin.ltN) && limit == count) &&
+                !(builtin(check.a,Builtin.leN) &&
+                  (a.call(Builtin.addN,[limit,a.natural_(1)]) == count ||
+                   a.isNumber(limit) && a.isNumber(count) &&
+                   a.number(limit).re + Rational(1) == a.number(count).re))) return false;
+        }
         initialValue = check.b;
         seedGuard = check.a;
         transition = loop.b;
-        return true;
+        uint fuel = 8192;
+        return !carried || solveRegister(transition,0,fuel);
     }
 }

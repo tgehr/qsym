@@ -90,6 +90,18 @@ theorem point {u v t : ℝ → Option ℝ} (p : ℝ → Option Bool) (y : Option
     scaleValue (Value.mask (p r) j) (some (.dirac (r:ℝ)))
   cases Value.mask (p r) j <;> rfl
 
+/-- Scalar simplification can erase the unit numerator before the
+    observed level becomes known. Restore it even at an undefined inverse. -/
+theorem reciprocal {p : ℝ → Option Bool} {v t : ℝ → Option ℝ} {y : Option ℝ}
+    {answer : Option (D ℝ)}
+    (h : ((maskedKernel (some p) (some fun x => guarded (some 1) (v x) (t x))).bind
+      fun k => y.bind k) = answer) :
+    ((maskedKernel (some p) (some fun x => Value.add
+      (Value.mask (Value.nonzero (v x)) (Value.inv (v x)))
+      (Value.mask (Value.not (Value.nonzero (v x))) (t x)))).bind fun k => y.bind k) = answer := by
+  simpa only [guarded, Value.mul_one_left] using h
+
+#qsym_check_axioms reciprocal
 #qsym_check_axioms empty
 #qsym_check_axioms point
 end QSym.Distribution.GraphFibre.Fraction

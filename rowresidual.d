@@ -29,8 +29,8 @@ package Report rowResidual(Walk w, FunctionResult r, ref FunctionSyntax syntax, 
             auto shown = text("(",f.n,",",name,")");
             auto p = f.fill;
             if (p.carried) {
-                auto reg = p.geometric ? text(p.seed," * ",p.step,"^",f.N) : text(p.seed," + ",f.N," * ",p.step);
-                auto val = p.geometric ? text(p.seed,"·",p.step,"^(",f.n,")") : text(p.seed,"+(",f.n,")·",p.step);
+                auto reg = p.register.render(f.N,true);
+                auto val = p.register.render(f.n,false);
                 state = p.rowLast ? text("(",count,", ",reg,", ![",sample,"])") :
                     text("(",count,", ",sample,", ![",reg,"])");
                 shown = p.rowLast ? text("(",f.n,",",val,",",name,")") : text("(",f.n,",",name,",",val,")");

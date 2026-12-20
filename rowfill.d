@@ -6,7 +6,7 @@ import qsym.functional : FunctionSyntax;
 import qsym.ir : Builtin, Number, Op, Rational, Sort, Term;
 import qsym.randomwalkchecked : Walk;
 import qsym.report : Report;
-import qsym.rowkernel : Coordinate, Fraction, Linear;
+import qsym.rowkernel : Coordinate, Fraction, Linear, PowerBasis;
 import qsym.prefixloop : PrefixLoop;
 import std.conv : text;
 import qsym.types : TypeKind;
@@ -19,7 +19,7 @@ package struct Fill {
     PrefixLoop loop;
     alias loop this;
     bool initial;
-    uint radix;
+    PowerBasis radix;
     Fraction probability;
     bool continuous, deterministic;
     string expression, printed, directSeed;
@@ -128,25 +128,7 @@ package struct Fill {
         if (a.isNumber(count)) c.bound = a.number(count).re;
         auto fresh = b.freshScalarIndex(root);
         c.index = a.variable(Sort.natural,fresh);
-        Term register;
-        if (carried) {
-            auto start = a.natural_(seed);
-            if (geometric) {
-                c.radix = step;
-                c.power = a.variable(Sort.natural,fresh+1);
-                register = a.call(Builtin.mulN,[start,c.power]);
-            } else {
-                auto delta = a.call(Builtin.mulN,[c.index,a.natural_(step)]);
-                register = a.call(Builtin.addN,[start,delta]);
-            }
-        }
-        // Resolve checked lets and all guards in their actual scopes.
-        // The state is behind every local binder, including error markers.
-        c.project = (uint x, uint depth) {
-            if (position(x,depth)) return c.index;
-            if (carried && slot(x,depth,!rowLast)) return register;
-            return Term.init;
-        };
+        c.project = (uint x, uint depth) => indexed(x,depth,c.index);
         Term[] locals;
         if (!c.resolve(draw,locals) || !c.bit(draw,locals,probability)) return false;
         radix = c.radix;
@@ -155,6 +137,8 @@ package struct Fill {
 
     // Optional compact views of a validated transition.
     bool compact(uint root, ref FunctionSyntax syntax) {
+        // Use the generic cell proof for zero-based singleton guards.
+        if (primitive(seedGuard,Op.not_)) return false;
         auto bitSeed = boolean(initialValue,true) || boolean(initialValue,false);
         initial = boolean(initialValue,true);
         auto draw = node(transition);
@@ -199,7 +183,7 @@ package struct Fill {
         c.index = a.variable(Sort.natural,b.freshScalarIndex(root));
         if (a.isNumber(count)) c.bound = a.number(count).re;
         c.project = (uint x, uint depth) => position(x,depth) ? c.index : Term.init;
-        if (!c.intervalFactor(draw.a,null,lower,upper,height) || c.radix) return false;
+        if (!c.intervalFactor(draw.a,null,lower,upper,height) || c.radix.base) return false;
         continuous = true;
         return true;
     }
@@ -230,6 +214,7 @@ package Report fillLaw(Fill fill, ref FunctionSyntax syntax, string axis, bool n
     auto factors = "∏(" ~ i ~ "<" ~ n ~ "). ";
     auto item = "[@axis@[" ~ i ~ "]]";
     auto display = factors ~ "(" ~ miss ~ "·δ(0)" ~ item ~ "+" ~ prob ~ "·δ(1)" ~ item ~ ")";
+    if (prob == "1") display = factors ~ "δ(1)" ~ item;
     auto x = axis ~ "[" ~ i ~ "]";
     enum ns = "Distribution.IndependentProduct.";
     auto probability = "(fun i : ℕ => " ~ lean ~ ")";
@@ -241,8 +226,7 @@ package Report fillLaw(Fill fill, ref FunctionSyntax syntax, string axis, bool n
     auto tactic = (fill.carried ? "qsym_fill_register " : "qsym_fill_product ") ~ N ~ " " ~
         probability ~ text(" ",fill.initial);
     if (fill.carried) {
-        auto update = fill.geometric ? text(" * ",fill.step,"^i") : text(" + i * ",fill.step);
-        tactic ~= text(" (fun i : ℕ => ",fill.seed,update,") ",fill.rowLast);
+        tactic ~= text(" ",fill.register.family()," ",fill.rowLast);
     }
     auto result = Report(law,normalize ? "Normalized" : "TotalEq",tactic,null,true);
     result.symbolicLaw = !w.a.isNumber(fill.count);

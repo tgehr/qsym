@@ -225,6 +225,18 @@ package final class Field{
 				}
 				break;
 			case Op.pow:
+				// Keep a large literal power as a power, including when it
+				// subsequently becomes an exponent itself. A nontrivial
+				// reduced rational raised to k needs at least k+1 bits in
+				// its numerator or denominator. Do not spend the entire
+				// coefficient budget expanding one literal.
+				if(n.value>1 && v.im.zero && !v.zero && !v.one && v.re!=Rational(-1)){
+					if(cast(ulong)n.value/32>=budget.maxWords) return d.refl(t,ctx);
+					if(!budget.evaluatePowers && n.value>=Budget.compactPowerBits){
+						budget.deferredPower=true;
+						return d.refl(t,ctx);
+					}
+				}
 				if(n.sort!=Sort.real_&&n.sort!=Sort.complex){
 					auto power=Number(1),base=v; auto exponent=cast(uint)n.value;
 					while(exponent){

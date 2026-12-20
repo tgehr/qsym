@@ -121,6 +121,14 @@ macro "qsym_stat " proof:term:arg eqn:term:arg value:ident : tactic => `(tactic|
      norm_num [Readable.natR, Readable.intR, Readable.fracR, Binding.Expr.evalDirect_eq,
        Binding.Expr.eval, Expr.eval, Functions.castQR, Functions.castNZ, Functions.castZQ,
        Function1.apply] <;> done)
+  -- For a symbolic first moment the denominator proof may refer to the
+  -- very same endpoint. Check that equality directly, without evaluating
+  -- powers or casts inside the expression that computes the moment.
+  | exact h
+  | exact score_mass nat_score h rfl
+  | exact score_mass int_score h rfl
+  | exact score_mass rat_score h rfl
+  | exact score_mass bool_score h rfl
 ))
 
 end QSym.Distribution

@@ -105,4 +105,32 @@ theorem weighted_bind_affine_weighted_rule (w : ℝ → Option ℝ) (hw : ∀ x,
   intro r
   simp [hg, hf.equation, scaleValue, diracValue, atomRow, Value.mul]
 
+/-- A shift carried by the outer environment can be any defined real.
+The three row presentations use the same change of coordinates. -/
+theorem weighted_translate_rule (w : ℝ → Option ℝ) (hw : ∀ x, Value.Defined (w x))
+    (u : Option ℝ) (hu : Value.Defined u) (left integral weighted : Bool) :
+    let f := fun x : ℝ => diracValue (if left then Value.add u (some x) else Value.add (some x) u)
+    let k := some fun x => scaleValue (w x) (f x)
+    (if integral then realIntegralValue k
+     else if weighted then realBindValue (weightValue (some w) lebesgueValue) (some f)
+     else realBindValue lebesgueValue k) =
+    weightValue (some fun y => (Value.add (some y) (Value.mul (some ((-1 : ℚ) : ℝ)) u)).bind w) lebesgueValue := by
+  obtain ⟨b, rfl⟩ := hu
+  choose g hg using hw
+  have target : some (Presentation.density (fun y => some (g ((y-b)/1) * |(1 : ℝ)|⁻¹)) some) =
+      weightValue (some fun y => (Value.add (some y) (Value.mul (some ((-1 : ℚ) : ℝ)) (some b))).bind w) lebesgueValue := by
+    simp only [weightValue, lebesgueValue, densityValue, Option.some_bind, weight, Value.mul_one_left]
+    apply congrArg (fun w => some (Presentation.density w some))
+    funext y
+    simp [hg, Value.mul, Value.add, sub_eq_add_neg]
+  dsimp only
+  rw [← target]
+  split
+  · apply congrArg some
+    apply affine_rows _ g 1 b one_ne_zero
+    intro r
+    cases left <;> simp [hg, Value.add, scaleValue, diracValue, atomRow, Value.mul, add_comm]
+  · split <;> apply congrArg some <;> apply affine_rows _ g 1 b one_ne_zero <;>
+      intro r <;> cases left <;> simp [hg, Value.add, scaleValue, diracValue, atomRow, Value.mul, add_comm]
+
 end QSym.Distribution.GraphFibre

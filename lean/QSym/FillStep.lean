@@ -1,4 +1,5 @@
 import QSym.FillProduct
+import QSym.PowerRegister
 
 /-! Check a forward array write against the prefix invariant. Only the
 transition branch uses a denominator, so the empty row needs no side
@@ -6,11 +7,14 @@ condition on any of the coordinate probabilities. -/
 noncomputable section
 namespace QSym.Distribution.IndependentProduct
 
-macro "qsym_fill_step" n:term:max p:term:max state:term:max : tactic => `(tactic| (
+macro "qsym_fill_prepare" : tactic => `(tactic| (
   try qsym_indexed_expression
   try simp (disch := positivity) only [addLength, mulLength, powLength, divLength]
   try simp only [fill_start, fill_start_le, initial, Tensor.pairValue, Tensor.nilValue,
     consSome, Option.map_some, Option.some_bind]
+))
+
+macro "qsym_fill_step" n:term:max p:term:max state:term:max : tactic => `(tactic| (
   first
   | refine fill_atomic $n $p $state ?_ ?_
   | refine fill_atomic_raw $n $p $state ?_ ?_
@@ -37,7 +41,7 @@ macro "qsym_fill_step" n:term:max p:term:max state:term:max : tactic => `(tactic
   · try simp (disch := positivity) only [if_neg, ne_of_gt, Option.some_bind]
     simp (disch := positivity) [add_neg_eq_zero, fill_false _ _ _ h, fill_true _ _ _ h,
       fill_put _ _ _ h, stagedAnd, two_bind, massValue, integrate, Value.nonzero,
-      BinaryWalk.point_bind, Value.add, Value.mul, pow_succ, ← mul_two, mul_assoc, add_mul, add_assoc]
+      BinaryWalk.point_bind, Value.add, Value.mul, ← Register.step, pow_succ, sq, ← mul_two, mul_assoc, add_mul, add_assoc]
     all_goals
       rw [if_pos]
       case hc =>
@@ -57,19 +61,34 @@ macro "qsym_fill_step" n:term:max p:term:max state:term:max : tactic => `(tactic
 ))
 
 macro "qsym_fill_product " n:term:max p:term:max seed:term:max : tactic => `(tactic| (
+  qsym_fill_prepare
   qsym_fill_step $n $p (fun xs => ((xs.length : ℤ),
     Fin.cases (motive := fun _ : Fin 1 => Row) (fillRow $n (fun _ => some $seed) xs) Fin.elim0))
 ))
 
-syntax "qsym_fill_register " term:max term:max term:max term:max term:max : tactic
+syntax "qsym_fill_with " term:max term:max term:max term:max term:max : tactic
 macro_rules
-  | `(tactic| qsym_fill_register $n $p $seed $f true) => `(tactic| (
-    qsym_fill_step $n $p (fun xs => ((xs.length : ℤ), ($f xs.length : ℕ),
+  | `(tactic| qsym_fill_with $n $p $seed $f true) => `(tactic| (
+    qsym_fill_step $n $p (fun xs => ((xs.length : ℤ), $f xs.length,
       Fin.cases (motive := fun _ : Fin 1 => Row) (fillRow $n (fun _ => some $seed) xs) Fin.elim0))
   ))
-  | `(tactic| qsym_fill_register $n $p $seed $f false) => `(tactic| (
+  | `(tactic| qsym_fill_with $n $p $seed $f false) => `(tactic| (
     qsym_fill_step $n $p (fun xs => ((xs.length : ℤ), fillRow $n (fun _ => some $seed) xs,
-      Fin.cases (motive := fun _ : Fin 1 => ℕ) ($f xs.length) Fin.elim0))
+      Fin.cases (motive := fun _ : Fin 1 => _) ($f xs.length) Fin.elim0))
+  ))
+
+/-- Prove a uniform step at an abstract bound before specializing it to
+a concrete length. An auxiliary theorem prevents kernel reduction from
+evaluating a rapidly growing register in the dead transition at exit.
+When the length also occurs in a factor retain the original dependency. -/
+macro "qsym_fill_register " n:term:max p:term:max seed:term:max f:term:max last:term:max : tactic =>
+  `(tactic| (
+    qsym_fill_prepare
+    first
+    | try simp only [Nat.reduceAdd]
+      generalize ($n : ℕ) = bound
+      as_aux_lemma => qsym_fill_with bound $p $seed $f $last
+    | qsym_fill_with $n $p $seed $f $last
   ))
 
 end QSym.Distribution.IndependentProduct

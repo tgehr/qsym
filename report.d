@@ -84,6 +84,7 @@ struct Report {
     // A symbolic row is a family of scores, one for each valid position.
     string rowLength;
     ProductProof* composition;
+    string successView; // A scaled abstraction for the unnormalized measure.
     @safe void indexedMean(string n, string N, string index, string value, string probability) {
         rowLength = N;
         leanMean = probability;
@@ -243,6 +244,20 @@ private Report presentMarginals(Arena a, FunctionResult r, Report rows) {
     return rows;
 }
 
+/// A successful observation on a compact range keeps its original
+/// certificate. If the range obscures the observation, try a bounded
+/// expansion and use its proof only together with a successful report.
+Report observeFinite(ref FunctionResult input, scope Report delegate(ref FunctionResult) observe) {
+    auto alternative = input;
+    auto report = observe(input);
+    if (report.available || alternative.bindings is null || alternative.lowered || alternative.exhausted ||
+        !alternative.bindings.expandFiniteChoices(alternative.reduction)) return report;
+    auto expanded = observe(alternative);
+    if (!expanded.available) return report;
+    input = alternative;
+    return expanded;
+}
+
 /// Prefer a report of the entire distribution. If the caller only asks for
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
@@ -308,6 +323,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         }
     }
     if (!mean && !errorOnly && !markers && !report.available) {
+        import qsym.branchspline : branchSpline;
+        auto branches = branchSpline(a,result,normalize);
+        if (branches.available) return branches;
         import qsym.jointaffine : jointAffine;
         auto joint = jointAffine(a,result,axis);
         if (joint.available) return joint;
@@ -1889,6 +1907,14 @@ private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, b
             law.mean.length ? "unfold Distribution.RawIntegral\n  qsym_zero_pairing" : null);
     return Report(law,"Normalized","qsym_zero_normalize (" ~ law.mass ~ ")",
         law.mean.length ? "qsym_zero_mean (" ~ law.successMass ~ ")" : null);
+}
+
+/// A successful projection can itself be an unnormalized density.
+Report successReport(Arena a, FunctionResult result) {
+    auto report = unnormalizedReport(a,result);
+    if (report.available) return report;
+    import qsym.branchspline : branchSpline;
+    return branchSpline(a,result,false);
 }
 
 /// Projection or unnormalized observation. Retain the original mass and

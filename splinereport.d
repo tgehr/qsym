@@ -185,7 +185,7 @@ private string factored(Interval[] boxes, Rational origin, string used) {
 
 /// Translate and merge sorted lists of truncated powers. Coalesce equal
 /// widths by Pascal's identity in a single pass, even for shifted boxes.
-private string density(Interval[] boxes, Rational origin, string used) {
+package string density(Interval[] boxes, Rational origin, string used, bool expandedLinear = false) {
     import std.conv : to, text;
     import std.array : appender;
     auto lower = origin, upper = origin;
@@ -225,11 +225,25 @@ private string density(Interval[] boxes, Rational origin, string used) {
     }
     auto outp = appender!string();
     auto hi = upper.toString;
+    // A conditioned sum is commonly displayed in linear pieces. List
+    // integer breakpoints before the fractional ones, and otherwise
+    // retain the increasing order of the finite differences.
+    if (expandedLinear) {
+        import std.algorithm : sort;
+        knots.sort!((u,v) => u.x.integral != v.x.integral ? u.x.integral : u.x < v.x);
+    }
     foreach (k; knots) {
         auto c = k.coefficient / denominator;
         auto z = k.x.zero ? "@axis@" : "(@axis@" ~ displacement(k.x) ~ ")";
         auto power = count == 2 ? z : z ~ "^" ~ to!string(count-1);
-        if (!c.one) power = "(" ~ c.toString ~ "·" ~ power ~ ")";
+        if (expandedLinear && count == 2) {
+            auto d = -c*k.x;
+            auto u = c < Rational(0) ? -c : c;
+            auto term = u.one ? "@axis@" : u.integral ? u.toString ~ "·@axis@" : "@axis@·(" ~ u.toString ~ ")";
+            if (c < Rational(0)) term = "-" ~ term;
+            if (!d.zero) term ~= (d < Rational(0) ? "" : "+") ~ d.toString;
+            power = "(" ~ term ~ ")";
+        } else if (!c.one) power = "(" ~ c.toString ~ "·" ~ power ~ ")";
         if (outp.data.length) outp.put("+");
         outp.put("[" ~ k.x.toString ~ "≤@axis@∧@axis@≤" ~ hi ~ "]·" ~ power);
         if (outp.data.length > expandedBytes) return compact();

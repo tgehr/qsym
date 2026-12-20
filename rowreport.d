@@ -1,9 +1,9 @@
 module qsym.rowreport;
 
 import qsym.binding : BoundOp;
-import qsym.collected : Points, literalAtoms, outcomeType;
+import qsym.collected : Collected, Points, literalAtoms, outcomeType;
 import qsym.finite : WeightedAtom;
-import qsym.functional : FunctionResult;
+import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Number, Rational;
 import qsym.product : ProductPrinter;
 import qsym.report : Report;
@@ -27,62 +27,216 @@ Report rowReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     if (fn.kind != TypeKind.function_ || fn.fields[0] != row.fields[0]) return Report.init;
     auto printer = ProductPrinter(a,b);
     auto item = printer.carrier(fn.fields[1]);
-    if (!item.length) return Report.init;
+    // An empty row needs a carrier even if no sample of this type can be printed.
+    if (!item.length) item = "((" ~ b.leanType(fn.fields[1]) ~ " : Binding.Ty).denote)";
     auto carrier = "(ℕ × (Fin 1 → ℕ → Option " ~ item ~ "))";
     WeightedAtom[] atoms;
     Rational mass, failure;
     if (!literalAtoms(a,result,markers,atoms,mass,failure,true) || mass.zero) return Report.init;
     uint budget = 512;
     Points points;
+    bool empty = atoms.length != 0 && mass != failure;
     foreach (atom; atoms) {
-        auto pair = b.node(b.at(b.node(atom.dirac).a));
-        if (pair.op != BoundOp.pair) return Report.init;
-        auto size = b.node(b.at(pair.a)), tuple = b.node(b.at(pair.b));
-        Number n;
-        if (size.op != BoundOp.scalar || !b.literalNumber(a.at(size.data),n) ||
-            !n.re.small || n.re.integer < 0 || n.re.integer > budget || tuple.op != BoundOp.vectorCons)
-            return Report.init;
-        auto lookup = b.at(tuple.a);
-        if (b.node(lookup).op != BoundOp.lambda) return Report.init;
-        string[] shown, literal;
-        foreach (i; 0u .. cast(uint)n.re.integer) {
-            --budget;
-            auto arg = b.scalar(b.empty(),a.natural_(i));
-            auto app = b.normalize(b.apply(lookup,arg),1024,true);
-            string x, y;
-            Rational[] coords;
-            if (app.exhausted || !printer.point(app.output.id,x,y,coords)) return Report.init;
-            shown ~= x;
-            literal ~= y;
-        }
-        auto value = text("(",n.re.integer,", ![fun i : ℕ => ([",literal.join(", "),"] : List ",item,")[i]?])");
-        auto display = "(" ~ shown.join(",") ~ (shown.length == 1 ? ",)" : ")");
+        string display, value;
+        uint length;
+        if (!readRow(printer,b.node(atom.dirac).a,item,budget,length,display,value)) return Report.init;
+        empty &= length == 0;
         points.add(display,value,atom.weight);
     }
     auto key = "(fun x : " ~ carrier ~ " => (List.range x.1).map (x.2 ⟨0, by decide⟩))";
-    if (markers) key = "(Distribution.lawView " ~ key ~ ")";
     auto law = points.render(carrier,mass,failure,normalize);
     if (!law.literal.length) return Report.init;
     // Singleton tests remove one pair of delimiters belonging to δ.
     // Preserve the tuple delimiters of a row for these tests.
     foreach (ref v; law.values) v = "(" ~ v ~ ")";
+    return rowView(law,key,markers,normalize,empty);
+}
+
+private Report rowView(Collected law, string key, bool markers, bool normalize, bool empty = false) {
+    if (markers) key = "(Distribution.lawView " ~ key ~ ")";
     // Expose the pairing with the full law before reducing any lookup.
     // The lengths are now concrete, so the tests inspect exactly the
     // entries in the displayed list, including the empty list.
     auto proof = "qsym_collect_casts\n  ";
     if (normalize) proof ~= "refine ⟨(" ~ law.mass ~ "), by norm_num, ?_, ?_⟩\n  · qsym_collect_pairing\n  ";
-    proof ~= "intro f\n  unfold Distribution.lawView\n  " ~
-        "conv_lhs => whnf\n  conv_rhs => whnf\n" ~
-        "  apply congrArg Option.some\n" ~
-        "  norm_num [Distribution.integrate, Binding.Env.cons, Binding.guardValue, Functions.nonzeroN,\n" ~
-        "    Value.not, Functions.leN, Function2.apply, Value.mask] <;> first\n" ~
-        "    | rfl\n" ~
-        "    | norm_num [List.range, List.range.loop, List.map, Binding.Env.cons, Binding.guardValue,\n" ~
-        "        Binding.Expr.eval, Expr.eval, Distribution.eval_addN, Distribution.eval_mulN,\n" ~
-        "        Distribution.eval_addZ, Distribution.eval_mulZ, Functions.addN, Functions.addZ,\n" ~
-        "        Functions.mulN, Functions.mulZ, Functions.castNZ, Functions.nonzeroZ, Functions.nonzeroN,\n" ~
-        "        Function1.apply, Function2.apply, Functions.leN, Value.not, Value.mask] <;> ring!";
-    return Report(law,(normalize ? "ViewNormalized " : "ViewEq ") ~ key,proof);
+    // Factor equal tests before inspecting their bodies. Reduce Value.add
+    // and Value.mul on present arguments only until the lookup indices are
+    // concrete, keeping partial operations inside masked entries intact.
+    // The fallback also handles opaque cells by definitional equality.
+    proof ~= "intro f\n" ~
+        "  first\n" ~
+        "  | (simp only [Readable.δ, Readable.nat, Readable.int, Readable.rat, Readable.fracR,\n" ~
+        "       Readable.real, Readable.ratR, Readable.bool, Readable.unit, Readable.zeroD,\n" ~
+        "       Readable.scaleRatD, Readable.addD, Readable.scaleD, Readable.lam, Readable.useVar,\n" ~
+        "       Readable.binary, Readable.unary, Readable.maskR, Readable.maskN, Readable.negated,\n" ~
+        "       Distribution.evalProbeAdd, Distribution.evalProbeMul, Distribution.eval_addN,\n" ~
+        "       Distribution.eval_mulN, Distribution.eval_addZ, Distribution.eval_mulZ,\n" ~
+        "       Binding.Expr.evalDirect_eq, Binding.Expr.eval, Expr.eval,\n" ~
+        "       Distribution.lawView, Distribution.integrate, Distribution.scaleValue,\n" ~
+        "       Distribution.addValue, Distribution.diracValue, Distribution.zeroValue,\n" ~
+        "       Option.map_some', Option.pure_def, Option.bind_eq_bind, Option.some_bind,\n" ~
+        "       Tensor.pairValue, Tensor.consValue, Tensor.nilValue, Fin.cases_zero,\n" ~
+        "       Rat.cast_div, Rat.cast_ofNat, Rat.cast_zero, Rat.cast_one,\n" ~
+        "       Value.add.eq_1, Value.mul.eq_1, Option.some.injEq, ← add_mul]\n" ~
+        "     simp only [List.range, List.range.loop, List.map, Binding.Env.cons, Fin.mk_zero,\n" ~
+        "       Fin.cases_zero, Functions.castQR, Functions.castNZ, Functions.castZQ,\n" ~
+        "       Function1.apply, Function2.apply, Functions.leN, Functions.subN, Functions.nonzeroN,\n" ~
+        "       Functions.addN, Functions.mulN, Functions.addZ, Functions.mulZ, Functions.nonzeroZ,\n" ~
+        "       if_true, Option.some_bind, Rat.cast_div, Rat.cast_ofNat, Rat.cast_one]\n" ~
+        "     norm_num [Tensor.getValue, Fin.mk_zero, Binding.guardValue, Value.not, Value.mask,\n" ~
+        "       Value.add, Value.mul] <;> first | rfl | qsym_pairing_ring)\n" ~
+        "  | (try unfold Distribution.lawView)\n" ~
+        "    conv_lhs => whnf\n" ~
+        "    conv_rhs => whnf\n" ~
+        "    apply congrArg Option.some\n" ~
+        "    norm_num [Distribution.integrate, Binding.Env.cons, Binding.guardValue, Functions.nonzeroN,\n" ~
+        "      Value.not, Functions.leN, Function2.apply, Value.mask] <;> first\n" ~
+        "      | rfl\n" ~
+        "      | norm_num [List.range, List.range.loop, List.map, Binding.Env.cons, Binding.guardValue,\n" ~
+        "          Binding.Expr.eval, Expr.eval, Distribution.eval_addN, Distribution.eval_mulN,\n" ~
+        "          Distribution.eval_addZ, Distribution.eval_mulZ, Functions.addN, Functions.addZ,\n" ~
+        "          Functions.mulN, Functions.mulZ, Functions.castNZ, Functions.nonzeroZ, Functions.nonzeroN,\n" ~
+        "          Function1.apply, Function2.apply, Functions.leN, Value.not, Value.mask] <;> ring!";
+    auto report = Report(law,(normalize ? "ViewNormalized " : "ViewEq ") ~ key,proof);
+    // The coordinate set is empty only when every successful row is
+    // empty. No element score is required, even for a heterogeneous cell.
+    if (empty) {
+        report.rowLength = "0";
+        report.law.mean = "[]";
+        report.meanFromLaw = true;
+    }
+    return report;
+}
+
+/// Evaluate a concrete lookup only at its in-range positions. The supplied
+/// element type is needed even for the empty list, where no point is read.
+private bool readRow(ref ProductPrinter printer, uint id, string item, ref uint budget,
+                     out uint length, out string display, out string value, scope FunctionSyntax* syntax = null,
+                     FunctionResult result = FunctionResult.init) {
+    auto a = printer.a, b = printer.b;
+    auto pair = b.node(b.at(id));
+    if (pair.op != BoundOp.pair) return false;
+    auto size = b.node(b.at(pair.a)), tuple = b.node(b.at(pair.b));
+    Number n;
+    if (size.op != BoundOp.scalar || !b.literalNumber(a.at(size.data),n) ||
+        !n.re.small || n.re.integer < 0 || n.re.integer > budget || tuple.op != BoundOp.vectorCons)
+        return false;
+    auto lookup = b.at(tuple.a);
+    if (b.node(lookup).op != BoundOp.lambda) return false;
+    string[] shown, literal;
+    length = cast(uint)n.re.integer;
+    foreach (i; 0u .. length) {
+        --budget;
+        auto arg = b.scalar(b.empty(),a.natural_(i));
+        auto app = b.normalize(b.apply(lookup,arg),1024,true);
+        string x, y;
+        Rational[] coords;
+        if (app.exhausted || !printer.point(app.output.id,x,y,coords)) return false;
+        shown ~= syntax ? syntax.formatScoped(a,result,app.output.id,[]) : x;
+        literal ~= y;
+    }
+    value = text("(",n.re.integer,", ![fun i : ℕ => ([",literal.join(", "),"] : List ",item,")[i]?])");
+    display = "(" ~ shown.join(",") ~ (shown.length == 1 ? ",)" : ")");
+    return true;
+}
+
+/// A product of observations is applied jointly to each point. Keep
+/// existential witnesses in the literal law, with the key reading only
+/// the user fields. The caller identifies the actual row coordinates.
+Report rowTupleReport(Arena a, FunctionSyntax* syntax, FunctionResult result, bool markers,
+                      bool normalize, uint packs, bool[] rows, string[] names) {
+    import qsym.functional : unaryCall;
+    import std.algorithm : canFind;
+    if (names.length != rows.length || !syntax || !rows.canFind(true) || rows.length > 64 || packs > 64)
+        return Report.init;
+    auto ty = outcomeType(result,markers);
+    if (ty == TypeId.init) return Report.init;
+    auto b = result.bindings, p = b.typePool, printer = ProductPrinter(a,b);
+    auto fields = p.view(ty);
+    string root = "x";
+    foreach (i; 0 .. packs) {
+        if (fields.kind != TypeKind.tuple || fields.fields.length != 2 ||
+            p.view(fields.fields[0]).kind != TypeKind.natural) return Report.init;
+        fields = p.view(fields.fields[1]);
+        root = "(" ~ root ~ ".2 ⟨0, by decide⟩)";
+    }
+    auto homogeneous = fields.kind == TypeKind.vector;
+    if (homogeneous ? !fields.dimension.constant || fields.length != rows.length :
+        fields.kind != TypeKind.tuple || fields.fields.length != rows.length) return Report.init;
+    size_t pairs;
+    if (!homogeneous) {
+        pairs = rows.length-1;
+        while (pairs && fields.fields[pairs-1] == fields.fields[pairs]) --pairs;
+    }
+    string[] keys, items;
+    foreach (i,isRow; rows) {
+        auto field = fields.fields[homogeneous ? 0 : i];
+        auto x = i < pairs ? root ~ ".1" : text("(",root," ⟨",i-pairs,", by decide⟩)");
+        if (i < pairs) root ~= ".2";
+        string item;
+        if (isRow) {
+            auto row = p.view(field);
+            if (row.kind != TypeKind.tuple || row.fields.length != 2 ||
+                p.view(row.fields[0]).kind != TypeKind.natural) return Report.init;
+            auto fn = p.view(row.fields[1]);
+            if (fn.kind != TypeKind.function_ || fn.fields[0] != row.fields[0]) return Report.init;
+            item = printer.carrier(fn.fields[1]);
+            x = "(List.range " ~ x ~ ".1).map (" ~ x ~ ".2 ⟨0, by decide⟩)";
+        } else item = printer.carrier(field);
+        if (!item.length) return Report.init;
+        keys ~= x;
+        items ~= item;
+    }
+    WeightedAtom[] atoms;
+    Rational mass, failure;
+    if (!literalAtoms(a,result,markers,atoms,mass,failure,true) || mass.zero) return Report.init;
+    uint budget = 512;
+    Points points;
+    foreach (atom; atoms) {
+        auto n = b.node(b.at(b.node(atom.dirac).a));
+        string[] tags, visible, literals;
+        foreach (i; 0 .. packs) {
+            if (n.op != BoundOp.pair) return Report.init;
+            auto tag = b.node(b.at(n.a)), tail = b.node(b.at(n.b));
+            Number q;
+            if (tag.op != BoundOp.scalar || !b.literalNumber(a.at(tag.data),q) ||
+                !q.re.small || tail.op != BoundOp.vectorCons) return Report.init;
+            tags ~= q.re.toString;
+            n = b.node(b.at(tail.a));
+        }
+        foreach (i,isRow; rows) {
+            if (!budget || n.op != (i < pairs ? BoundOp.pair : BoundOp.vectorCons)) return Report.init;
+            --budget;
+            string x,y;
+            if (isRow) {
+                uint length;
+                if (!readRow(printer,n.a,items[i],budget,length,x,y,syntax,result)) return Report.init;
+            } else {
+                Rational[] coords;
+                if (!printer.point(n.a,x,y,coords)) return Report.init;
+                if (b.node(b.at(n.a)).op != BoundOp.scalar)
+                    x = syntax.formatScoped(a,result,n.a,[]);
+            }
+            visible ~= unaryCall("δ",x) ~ "[" ~ names[i] ~ "]";
+            literals ~= y;
+            n = b.node(b.at(n.b));
+        }
+        if (n.op != BoundOp.vectorNil) return Report.init;
+        auto v = "![" ~ literals[pairs..$].join(", ") ~ "]";
+        foreach_reverse (l; literals[0..pairs]) v = "(" ~ l ~ ", " ~ v ~ ")";
+        foreach_reverse (tag; tags) v = "(" ~ tag ~ ", ![" ~ v ~ "])";
+        points.add(visible.join("·"),"(" ~ v ~ ")",atom.weight);
+    }
+    auto carrier = "((" ~ b.leanType(ty) ~ " : Binding.Ty).denote)";
+    auto key = "(fun x : " ~ carrier ~ " => (" ~ keys.join(", ") ~ "))";
+    auto law = points.render(carrier,mass,failure,normalize);
+    if (!law.literal.length) return Report.init;
+    string[] terms;
+    foreach (i,v; law.values) terms ~= law.factors[i] ~ v;
+    if (terms.length) law.display = terms.join("+");
+    auto report = rowView(law,key,markers,normalize);
+    report.indexed = true;
+    return report;
 }
 
 @system unittest {
@@ -106,4 +260,19 @@ Report rowReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     assert(!read("scaleD(-1," ~ first ~ ")").available);
     assert(!read("δ(((1024:ℕ),λ(i:ℕ).i))").available);
     assert(!read("δ(((2:ℕ),λ(i:ℤ).i))").available);
+
+    // A joint observation must retain a shared choice. Treating the
+    // two row-valued axes as independent would produce four points.
+    FunctionSyntax syntax;
+    enum low = "((2:ℕ),λ(i:ℕ). (2:ℕ))";
+    enum high = "((2:ℕ),λ(i:ℕ). (3:ℕ))";
+    auto joint = syntax.run(a,"addD(scaleD(1/2,δ((" ~ low ~ "," ~ high ~ ")))," ~
+        "scaleD(1/2,δ((" ~ high ~ "," ~ low ~ "))))");
+    auto axes = ["a","b"];
+    auto report = rowTupleReport(a,&syntax,joint,false,true,0,[true,true],axes);
+    assert(report.measure("a,b") == "1/2·δ(2,2)[a]·δ(3,3)[b]+1/2·δ(3,3)[a]·δ(2,2)[b]");
+    // The same storage shape may represent a function-valued product.
+    // Do not discard the rest of a lookup without a row declaration.
+    assert(!rowTupleReport(a,&syntax,joint,false,true,0,[true,false],axes).available);
+    assert(!rowTupleReport(a,&syntax,joint,false,true,1,[true,true],axes).available);
 }

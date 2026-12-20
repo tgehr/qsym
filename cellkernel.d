@@ -35,7 +35,7 @@ package struct Cell {
 }
 
 // Change the context of a whole subtree, not just the arguments of
-// selected samplers. Only the counter and row length can escape. Every
+// selected samplers. Only the counter, row length and solved registers can escape. Every
 // other use of the state, the recursion variable or an enclosing draw
 // rejects independence, including uses underneath local binders.
 private struct Extract {
@@ -44,11 +44,22 @@ private struct Extract {
     Term index;
     uint fuel = 8192;
     bool plain = true;
+    // Keep primitive nodes visible to the ordinary domain checker.
+    // The projected position and register contain only total operations.
+    BoundTerm scalarAt(Scope ctx, Term value) {
+        auto v = a.view(value);
+        if (!v.arity) return b.scalar(ctx,value);
+        BoundTerm[] args;
+        foreach (i; 0..v.arity) args ~= scalarAt(ctx,a.viewChild(value,i));
+        return b.primitive(value,args);
+    }
+
     BoundTerm project(uint id, Scope ctx, uint offset=0, uint under=0) {
         if (!fuel || id == absent) return BoundTerm.init;
         --fuel;
         uint depth = b.depth(ctx);
-        if (position(id,depth+offset)) return b.scalar(ctx,index);
+        auto value = indexed(id,depth+offset,index);
+        if (value != Term.init) return scalarAt(ctx,value);
         if (first(id,depth+offset)) return b.scalar(ctx,a.castTo(index,Sort.integer));
         if (size(id,depth+offset)) return b.scalar(ctx,count);
         auto n = node(id);
@@ -176,7 +187,7 @@ private struct Extract {
 package bool cellFactor(ref Factor f, FunctionResult r, ref FunctionSyntax syntax, string index, string axis, size_t j) {
     import qsym.spec : Parameter;
     auto loop = f.fill.loop, b = loop.b, a = loop.a;
-    if (loop.carried || b.dependent || b.telescope) return false;
+    if (b.dependent || b.telescope) return false;
     auto c = new Cell;
     c.slot = cast(uint)syntax.scalar.variables.length;
     if (b.freshScalarIndex(r.reduction.output.id) > c.slot) return false;
@@ -191,7 +202,9 @@ package bool cellFactor(ref Factor f, FunctionResult r, ref FunctionSyntax synta
     f.carrier = "(" ~ ip ~ "PointRow " ~ c.carrier ~ ")";
     auto args = f.N ~ " " ~ c.family();
     f.cell = c;
-    f.step = text("qsym_cell_step ",f.N," ",c.name,".live ",c.name,".draw ",c.name,".Kernel.answer");
+    f.step = text(loop.carried ? "qsym_cell_register " : "qsym_cell_step ",
+        f.N," ",c.name,".live ",c.name,".draw ",c.name,".Kernel.answer");
+    if (loop.carried) f.step ~= text(" ",loop.register.family()," ",loop.rowLast);
     auto local = syntax;
     local.scalar.variables = syntax.scalar.variables ~ Parameter(index,Sort.natural);
     auto prefix = text("∏(",index,"<",f.n,"). (");

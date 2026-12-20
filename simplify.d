@@ -211,6 +211,24 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 			}
 		}catch(Limit e){}
 	}
+	// A large power can be a useful intermediate in an exact cancellation
+	// or comparison. Retry with the same work limits, taking the proof only
+	// if the whole expression reduces to a small literal.
+	if(!budget.exhausted && budget.deferredPower && !a.isNumber(result.output) &&
+		a.view(result.output).op!=Op.boolLit && a.view(result.output).op!=Op.pow){
+		scope(exit) budget.exhausted=false;
+		try{
+			budget.evaluatePowers=true;
+			engine.restart();
+			auto folded=engine.go(result.output,context);
+			if(!budget.exhausted && (a.view(folded.after).op==Op.boolLit ||
+				a.isNumber(folded.after) && a.number(folded.after).words <= Budget.compactPowerBits/32)){
+				auto step=(new Embeddings(a,d,budget)).lift(folded,a.sort(root),context);
+				result.certificate=d.trans(result.certificate,step,context);
+				result.output=folded.after;
+			}
+		}catch(Limit e){}
+	}
 	result.exhausted=budget.exhausted;
 	return result;
 }
@@ -248,6 +266,25 @@ unittest{
 	assert(limited.exhausted&&limited.output==a.add(x,zero));
 	auto z=a.variable(Sort.complex,0);
 	assert(simplify(a,a.conj(a.conj(z))).output==z);
+}
+
+unittest{
+	auto session=Session.open();
+	auto a=session.arena;
+	auto two=a.natural_(2);
+	Term tower(uint n){
+		auto inner=a.call(Builtin.powNN,[two,a.natural_(n)]);
+		return a.call(Builtin.powNN,[two,inner]);
+	}
+	foreach(n;[20,1000]){
+		auto r=simplify(a,tower(n),Options(DensityMode.preserve,true));
+		assert(!r.exhausted && !a.isNumber(r.output));
+		assert(simplify(a,r.output).output==r.output);
+	}
+	assert(simplify(a,tower(3)).output==a.natural_(256));
+	assert(simplify(a,a.pow(a.natural_(1),1000)).output==a.natural_(1));
+	auto ratio=a.div(a.pow(two,512),a.pow(two,513));
+	assert(simplify(a,ratio).output==a.rational(1,2));
 }
 
 // An embedding of a sum, a product or a power of a lesser sort inside a term.
@@ -360,15 +397,22 @@ private bool mergingPowers(Arena a,Term t) @safe{
 }
 // A sum containing both a power and a product with an additive
 // factor may cancel after distribution, e.g. x·(a·x+b)-a·x².
+// A two-term difference like (x+h)²-x² can also lose a leading
+// power. Keep longer polynomials factored unless the product test
+// below already gives a reason to distribute.
 private bool polynomialCancellation(Arena a,Term t) @safe{
 	bool additive(Term x){
 		auto n=a.view(x);
 		while(Embeddings.conversion(n)){ x=a.viewChild(x,0); n=a.view(x); }
 		return n.op==Op.add||n.op==Op.builtin&&(n.value==Builtin.addN||n.value==Builtin.addZ||n.value==Builtin.addQ);
 	}
-	if(!additive(t)||!powers(a,t)) return false;
+	if(!additive(t)) return false;
+	auto count=powers(a,t);
+	if(!count) return false;
 	foreach(id;a.viewPostorder(t)){
 		auto u=a.at(id),n=a.view(u);
+		if(count>1&&n.op==Op.pow&&n.value>=2&&n.value<=4&&
+			additive(a.viewChild(u,0))&&summands(a,t)==2) return true;
 		if(n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ))
 			foreach(i;0..n.arity) if(additive(a.viewChild(u,i))) return true;
 	}

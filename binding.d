@@ -48,7 +48,7 @@ private enum BindingRule:ushort{
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
 	affineTest,
 	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
-	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
+	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
@@ -508,7 +508,7 @@ private struct ScalarDomain{ Term input; Result result,value; uint variable; Sor
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
 private struct RecurrenceFact{ uint node,index; Term input; Result domain,value; bool rational; Term[] conditions; }
-private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed,divideZero,strideDescent; uint radix,divideCut,divideShift,divideHigh=uint.max,seedFunction,tollFunction; DivideExpression[] divideExpressions; AffineToll affineCharge; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; }
+private struct RecurrenceSolution{ uint source,target,base,delta; Law law,zero; bool left,cutoff; ubyte band; uint lower; bool affine,prefix; uint order,variable; Term[] seeds; RecurrenceFact[] facts; uint width; uint[] components; bool indexed,cfinite; CFiniteSequence[] cfModels; CFiniteExpression[] cfExpressions; uint cfRoot,cfSize; bool divide,inclusive,mixed,divideZero,strideDescent; uint radix,divideCut,divideShift,divideHigh=uint.max,seedFunction,tollFunction; DivideExpression[] divideExpressions; AffineToll affineCharge; bool lagged; bool product; uint productCall; Term productForm; bool ascent,indicator; ubyte regroup; uint regroupRight=uint.max,regroupCall=uint.max; bool exponential,inverted; uint exponentBase=uint.max; bool linear,scaleFirst,forcingFirst; uint linearScale=uint.max,linearForcing=uint.max,linearTail=uint.max; bool lifted,countdown,climb,factored,split,phase,decided; uint countdownIndex=uint.max; uint[] factorMap; uint splitRest=uint.max,splitScale=uint.max; bool splitCallFirst; string splitAssoc; bool accumulator; uint accRead=uint.max,accCounter=uint.max,accUpdate=uint.max,accStep=uint.max,accBase=uint.max,accCall=uint.max; bool accClimb; uint accBound=uint.max,accIndex=uint.max; bool accAffine; uint accAlpha=uint.max,accBeta=uint.max,accProduct=uint.max,accSum=uint.max; bool accVector; bool accFromFirst; uint accStartRead=uint.max,accStartCounter=uint.max; bool threshold; uint thresholdBase=uint.max,thresholdStep=uint.max,thresholdRead=uint.max,thresholdCounter=uint.max,thresholdShifted=uint.max,thresholdState=uint.max; uint registerDegree; }
 private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right,map,power,polynomial,coordinate,progression,sampling,affine,delayed,register }
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate,stride,start; bool scaleLeft,periodic; Term value,modulus; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
@@ -8821,14 +8821,20 @@ final class Bindings{
 			nodes[graph.b].op!=BoundOp.lambda||!primitiveOp(nodes[graph.b].a,Op.add)) return BoundTerm.init;
 		auto sum=nodes[nodes[graph.b].a],hit=nodes[sum.a],miss=nodes[sum.b];
 		if(!primitiveOp(sum.a,Op.mask)||!primitiveOp(sum.b,Op.mask)||
-			!primitiveOp(hit.a,Op.nonzero)||!primitiveOp(miss.a,Op.not_)||nodes[miss.a].a!=hit.a||
-			!primitiveOp(hit.b,Op.mul)) return BoundTerm.init;
+			!primitiveOp(hit.a,Op.nonzero)||!primitiveOp(miss.a,Op.not_)||nodes[miss.a].a!=hit.a)
+			return BoundTerm.init;
+		// At an open target scalar normalization can remove the factor
+		// one before a surrounding bind supplies the observation level.
+		auto unit=primitiveOp(hit.b,Op.inv);
+		if(!unit&&!primitiveOp(hit.b,Op.mul)) return BoundTerm.init;
 		auto quotient=nodes[hit.b],numerator=quotient.a,denominator=nodes[hit.a].a;
-		if(!primitiveOp(quotient.b,Op.inv)||nodes[quotient.b].a!=denominator) return BoundTerm.init;
+		auto inverse=unit?hit.b:quotient.b;
+		if(!primitiveOp(inverse,Op.inv)||nodes[inverse].a!=denominator) return BoundTerm.init;
 		Rational a,b,c,d,w,z; Term t;
 		if(!closedRational(at(observer.b),z,t)||!closedRational(at(miss.b),w,t)||w==z||
 			!affineBody(denominator,c,d)) return BoundTerm.init;
-		if(!affineBody(numerator,a,b)){
+		if(unit) b=Rational(1);
+		else if(!affineBody(numerator,a,b)){
 			if(!closedRational(at(numerator),b,t)) return BoundTerm.init;
 			a=Rational(0);
 		}
@@ -8844,12 +8850,17 @@ final class Bindings{
 				if(den.zero) return BoundTerm.init;
 				proof~=" "~q(r)~" "~q((a*den-(a*r+b)*c)/(den*den));
 			}
-			proof~=" "~cert.affineProof(numerator).proof~" "~cert.affineProof(denominator).proof~
+			auto num=unit?"(Distribution.StepSource.affine_constant (some 1) 1 (by simp))":cert.affineProof(numerator).proof;
+			proof~=" "~num~" "~cert.affineProof(denominator).proof~
 				" "~cert.affineProof(miss.b).proof~" "~cert.closedProof(at(observer.b),z)~" (of_decide_eq_true rfl)";
+		}
+		void finish(){
+			if(cert !is null&&unit) proof="Distribution.GraphFibre.Fraction.reciprocal ("~proof~")";
 		}
 		if(slope.zero){
 			if(offset.zero) return BoundTerm.init;
 			if(cert !is null) proof~=" rfl (of_decide_eq_true rfl)";
+			finish();
 			return distribution(ctx,BoundOp.distributionZero,[],scalarType(Sort.real_));
 		}
 		auto r=-offset/slope,den=c*r+d;
@@ -8862,6 +8873,7 @@ final class Bindings{
 		auto atom=distribution(ctx,BoundOp.distributionDirac,[root]);
 		if(cert !is null) proof~=" (of_decide_eq_true rfl) rfl (of_decide_eq_true rfl) rfl"~
 			ev(root)~" "~cert.closedProof(root,r)~" "~cert.jacobian(jac,m);
+		finish();
 		return distribution(ctx,BoundOp.distributionScale,[weight,atom]);
 	}
 	private bool graphOperands(BoundNode observer,out uint map,out uint predicate){
@@ -11765,6 +11777,7 @@ final class Bindings{
 		if(answer==BoundTerm.init) answer=solveIndexedRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveCFiniteRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solveProductRecurrence(fn,solution);
+		if(answer==BoundTerm.init) answer=solveRegisterRecurrence(fn,solution);
 		if(answer==BoundTerm.init) answer=solvePowerRecurrence(fn,solution);
 		return answer;
 	}
@@ -13042,6 +13055,56 @@ final class Bindings{
 		solution.productCall=call; solution.productForm=form; return output;
 	}
 
+	// A value recurrence with a constant initial state. The scalar and
+	// singleton-vector encodings differ only in how they pack the register.
+	// A pass-through step is valid for every state type, including a partial
+	// initial value. A monomial step uses the common indexed register law.
+	private BoundTerm solveRegisterRecurrence(BoundTerm t,out RecurrenceSolution solution){
+		import qsym.register : powerOf,powerOrbit;
+		auto n=node(t),ty=pool.view(type(t)),nat=scalarType(Sort.natural);
+		if(ty.fields[0]!=nat||nodes[n.a].op!=BoundOp.lambda) return BoundTerm.init;
+		auto branch=nodes[nodes[n.a].a];
+		if(branch.op!=BoundOp.conditional||!zeroBaseTest(branch.a)||depends(at(branch.b),0)||depends(at(branch.b),1)) return BoundTerm.init;
+		bool previous(uint id){
+			auto q=nodes[id]; if(!directRecursiveCall(q,1)) return false;
+			auto arg=nodes[q.b]; ulong v;
+			return primitiveOp(q.b,Op.builtin)&&arena.view(arena.at(arg.data)).value==Builtin.subN&&
+				indexOperand(arg.a,false)&&naturalLiteral(arg.b,v)&&v==1;
+		}
+		auto v=pool.view(ty.fields[1]);
+		bool packed=v.kind==TypeKind.vector&&v.dimension.constant&&v.length==1&&v.fields[0]==nat;
+		bool read(uint id){
+			if(!packed) return previous(id);
+			auto q=nodes[id]; ulong i;
+			return q.op==BoundOp.get&&previous(q.a)&&naturalLiteral(q.b,i)&&!i;
+		}
+		auto start=branch.b,update=branch.c;
+		uint degree=1;
+		if(!previous(update)){
+			if(packed){
+				if(nodes[start].op!=BoundOp.vectorCons||nodes[update].op!=BoundOp.vectorCons||
+					nodes[nodes[start].b].op!=BoundOp.vectorNil||nodes[nodes[update].b].op!=BoundOp.vectorNil) return BoundTerm.init;
+				start=nodes[start].a; update=nodes[update].a;
+			}else if(ty.fields[1]!=nat) return BoundTerm.init;
+			degree=powerOf(arena,this,update,&read);
+			if(degree<2) return BoundTerm.init;
+		}
+		auto inner=push(context(t),nat);
+		BoundTerm[] env=[variable(inner,0),bottom(inner,type(t))];
+		foreach(i;0..this.depth(context(t))) env~=variable(inner,i+1);
+		auto value=substitute(at(start),inner,env);
+		if(degree>1){
+			auto one=arena.natural_(1),form=powerOrbit(arena,one,degree,one);
+			auto exponent=primitive(arena.viewChild(form,1),[scalar(inner,arena.natural_(degree)),variable(inner,0)]);
+			value=primitive(form,[value,exponent]);
+			if(packed) value=tuple(inner,[value],ty.fields[1]);
+		}
+		auto output=inheritHint(at(n.a),lambda(value));
+		solution=RecurrenceSolution(t.id,output.id,branch.b,branch.c);
+		solution.registerDegree=degree;
+		return output;
+	}
+
 	// A recursion on ℕ whose step raises the value at n-1 to a fixed power:
 	// f(n)=f(n-1)^k from f(0)=b is b^(k^n), where the step reads the call k
 	// times through products and literal powers. The start and the step are
@@ -14153,7 +14216,8 @@ final class Bindings{
 		if(branch.op!=BoundOp.conditional) return BoundTerm.init;
 		bool builtin(uint id,Builtin fn){ return primitiveOp(id,Op.builtin)&&arena.view(arena.at(nodes[id].data)).value==fn; }
 		auto test=nodes[branch.a],call=nodes[branch.b];
-		if(!builtin(branch.a,Builtin.ltZ)||nodes[test.a].op!=BoundOp.first||
+		bool inclusive=builtin(branch.a,Builtin.leZ);
+		if((!inclusive&&!builtin(branch.a,Builtin.ltZ))||nodes[test.a].op!=BoundOp.first||
 			call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=1) return BoundTerm.init;
 		auto state=nodes[test.a].a,arg=nodes[call.b];
 		if(nodes[state].op!=BoundOp.variable||nodes[state].data||arg.op!=BoundOp.pair||!builtin(arg.a,Builtin.addZ)) return BoundTerm.init;
@@ -14161,11 +14225,18 @@ final class Bindings{
 		if(advance.a!=test.a||nodes[advance.b].op!=BoundOp.scalar||arena.at(nodes[advance.b].data)!=arena.integer(1)) return BoundTerm.init;
 		auto outer=context(t),stateTy=type(at(start.b)),nat=scalarType(Sort.natural);
 		BoundTerm bound;
-		if(builtin(test.b,Builtin.castNZ)) bound=at(nodes[test.b].a);
+		if(!inclusive&&builtin(test.b,Builtin.castNZ)) bound=at(nodes[test.b].a);
 		else if(nodes[test.b].op==BoundOp.scalar){
 			auto term=arena.at(nodes[test.b].data),cast_=arena.view(term);
-			if(cast_.op!=Op.builtin||cast_.value!=Builtin.castNZ) return BoundTerm.init;
-			bound=scalar(context(at(test.b)),arena.viewChild(term,0));
+			if(!inclusive&&cast_.op==Op.builtin&&cast_.value==Builtin.castNZ)
+				bound=scalar(context(at(test.b)),arena.viewChild(term,0));
+			else if(arena.isNumber(term)){
+				// Integer comparison normalization may already have replaced
+				// i < (n:ℤ) with i ≤ n-1, or folded the literal cast alone.
+				auto r=arena.number(term).re;
+				if(!r.small||r.denominator!=1||r.integer<0||inclusive&&r.integer==long.max) return BoundTerm.init;
+				bound=scalar(context(at(test.b)),arena.natural_(cast(ulong)r.integer+inclusive));
+			}else return BoundTerm.init;
 		}else return BoundTerm.init;
 		if(depends(bound,0)||depends(bound,1)||type(at(arg.b))!=stateTy) return BoundTerm.init;
 		// Follow the evaluation order of the option-valued primitives.
@@ -17645,15 +17716,87 @@ final class Bindings{
 		result.proofs=result.proofs[0..p.extra];
 		return true;
 	}
+	// Iterated callbacks initially keep most finite choices behind a binder.
+	// Once recursion is gone, the surviving ranges can be much smaller than
+	// the source suggested. Bound their Cartesian product before retrying the
+	// exact range expansion. Never commit to a partially expanded tree.
+	private bool smallFiniteChoices(BoundTerm root){
+		if(node(root).op!=BoundOp.distributionRange) return false;
+		uint remaining=4096, fanout=64;
+		uint[] pending=[root.id];
+		while(pending.length){
+			if(!remaining--) return false;
+			auto n=nodes[pending[$-1]]; pending.length--;
+			if(n.op==BoundOp.distributionKernel||n.op==BoundOp.distributionFixed||n.op==BoundOp.fixed)
+				return false;
+			if(n.op==BoundOp.distributionRange){
+				ulong count;
+				if(!naturalLiteral(n.a,count)||count>16||count>fanout) return false;
+				if(count) fanout/=cast(uint)count;
+			}
+			// Count shared occurrences as well. A reused continuation
+			// may be applied to different arguments at every occurrence.
+			foreach(i;[n.a,n.b,n.c]) if(i!=uint.max) pending~=i;
+		}
+		return true;
+	}
+	private bool literalChoiceTree(uint root){
+		Table!(uint,bool) seen;
+		uint[] pending=[root];
+		while(pending.length){
+			auto i=pending[$-1]; pending.length--;
+			if(seen.contains(i)) continue;
+			seen.set(i,true);
+			auto n=nodes[i];
+			switch(n.op){
+				case BoundOp.distributionZero, BoundOp.distributionDirac:break;
+				case BoundOp.distributionAdd:pending~=[n.a,n.b]; break;
+				case BoundOp.distributionScale:pending~=n.b; break;
+				default:return false;
+			}
+		}
+		return true;
+	}
 	package BindingResult normalizeInput(BoundTerm term){
 		auto budget=inputBudget();
 		auto result=normalizeImpl(term,budget,true,32768);
 		if(result.exhausted) compactFiniteRows(result,budget);
 		return result;
 	}
+
+	package bool expandFiniteChoices(ref BindingResult result){
+		if(result.exhausted||rangeExpansionLimit>=16||!smallFiniteChoices(result.output)) return false;
+		auto limit=rangeExpansionLimit; scope(exit) rangeExpansionLimit=limit;
+		rangeExpansionLimit=16;
+		auto expanded=normalizeImpl(result.input,32768,true,32768);
+		if(expanded.exhausted||!literalChoiceTree(expanded.output.id)) return false;
+		result=expanded;
+		return true;
+	}
 	private BindingResult normalizeImpl(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows=false){
 		if(!onLargeStack) return withLargeStack(()=>normalizeImpl(term,budget,domains,descentBudget,compactRows));
 		if(telescope_) return normalizeDependent(term,budget);
+		bool shifted;
+		auto answer=normalizePass(term,budget,domains,descentBudget,compactRows,true,shifted);
+		if(!shifted||answer.exhausted) return answer;
+		// Changing coordinates inside a surviving graph can copy a
+		// parameter into every bound of its weight. Keep the original
+		// coordinates when the outer map still needs an integral. Both
+		// candidates are derived independently from the same input.
+		Table!(uint,bool) seen;
+		bool pendingMap(uint id){
+			if(id==uint.max||seen.contains(id)) return false;
+			seen.set(id,true);
+			auto n=nodes[id]; uint weight,point;
+			if(realAtomRow(at(id),weight,point)&&weight!=uint.max&&nodes[point].op!=BoundOp.variable) return true;
+			return pendingMap(n.a)||pendingMap(n.b)||pendingMap(n.c);
+		}
+		if(!pendingMap(answer.output.id)) return answer;
+		auto original=normalizePass(term,budget,domains,descentBudget,compactRows,false,shifted);
+		return original.exhausted?answer:original;
+	}
+
+	private BindingResult normalizePass(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows,bool translate,ref bool shifted){
 		++normalizeNesting; scope(exit) --normalizeNesting;
 		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; AbsorptionProof[] absorptions; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs; uint[][] massReadings;
 		struct Result{ uint output,proof; }
@@ -26931,7 +27074,15 @@ final class Bindings{
 		// the step here, so administrative lambdas do not hide the binds.
 		Result concretePointMass(BoundTerm t,uint depth){
 			auto miss=Result(uint.max,uint.max),n=node(t),kernel=at(n.a),source=at(node(kernel).a);
-			auto row=nodes[node(source).a].a;
+			auto fn=at(node(source).a),row=node(fn).a;
+			// A closed argument need not select a concrete branch. A guard
+			// depending on an external parameter can remain undecided for
+			// every successor. Leave those calls to the symbolic rules.
+			if(nodes[row].op==BoundOp.conditional&&!depends(at(nodes[row].a),1)){
+				auto test=lambda(forwardTransition(fn,nodes[row].a));
+				auto tag=tryForward(apply(test,at(n.b)));
+				if(tag==uint.max||!isTrue(tag,true)&&!isTrue(tag,false)) return miss;
+			}
 			if(diracShaped(row,1)) return pointMassKernelAt(t,depth);
 			// Avoid speculative normalization of probabilistic kernels.
 			uint budget=512;
@@ -30197,6 +30348,28 @@ final class Bindings{
 							extra=cast(uint)affineCharts.length;
 							affineCharts~=chart;
 							scalarDomains~=weightDomain; rule=BindingRule.distributionWeightedAffine;
+						}else if(translate&&primitiveOp(point,Op.add)){
+							// Translation by a parameter requires no rational chart.
+							// A scalar lives in the outer environment, so it is
+							// constant along the row. Check both domains before
+							// dropping the integral, even at zero-weight points.
+							auto sum=nodes[point];
+							auto x=nodes[sum.a].op==BoundOp.scalar?sum.b:sum.a;
+							auto u=x==sum.a?sum.b:sum.a;
+							ScalarDomain shiftDomain;
+							if(nodes[x].op==BoundOp.variable&&nodes[x].data==0&&nodes[u].op==BoundOp.scalar&&
+								totalRowDomain(u,shiftDomain)&&totalRowDomain(weight,weightDomain)){
+								auto inner=context(at(point)),z=arena.real_(0);
+								auto neg=primitive(arena.mul(z,z,true),[scalar(inner,arena.real_(-1)),at(u)]);
+								auto inv=primitive(arena.add(z,z,true),[at(x),neg]);
+								uint[] shift;
+								foreach(i;0..contexts[ctx.index].length) shift~=i+1;
+								auto value=apply(rename(lambda(at(weight)),inner,shift),inv);
+								next=distribution(ctx,BoundOp.distributionWeight,[hint(lambda(value),"y"),distribution(ctx,BoundOp.distributionLebesgue)]);
+								extra=cast(uint)scalarDomains.length;
+								scalarDomains~=weightDomain; scalarDomains~=shiftDomain;
+								shifted=true; rule=BindingRule.distributionWeightedTranslate;
+							}
 						}
 					}
 				}
@@ -38863,6 +39036,36 @@ final class Bindings{
 					code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some (Summation.solve_prefix "~add~" "~ha~" (rec"~id~dimArg~" γ ξ ρ) "~(s.left?"true":"false")~" "~base~" "~forcing~" "~hp~"))\n";
 					continue;
 				}
+				if(s.registerDegree){
+					auto target=nodes[s.target].a;
+					auto rec="(rec"~id~dimArg~" γ ξ ρ)";
+					string seed(uint j){ return "("~name(j)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some 0) ρ))"; }
+					string solved;
+					if(s.registerDegree==1){
+						solved="Register.solve "~rec~" (fun _ => "~seed(target)~") id (fun _ _ => rfl) (fun _ => rfl)";
+					}else{
+						bool packed=nodes[target].op==BoundOp.vectorCons;
+						auto initial=nodes[packed?nodes[target].a:target].a;
+						string pack(string x){ return packed?"(Tensor.consValue "~x~" Tensor.nilValue)":x; }
+						string step(uint j,bool proof){
+							auto q=nodes[j];
+							if(q.op==BoundOp.get||q.op==BoundOp.apply)
+								return packed?(proof?"(Register.head x)":"(Tensor.getValue y (some 0))"):(proof?"(Register.scalar x)":"y");
+							auto l=step(q.a,proof);
+							if(arena.view(arena.at(q.data)).value==Builtin.powNN){
+								ulong k; enforce(naturalLiteral(q.b,k));
+								return proof?"(Register.pow "~to!string(k)~" "~l~")":"(Register.raised "~l~" "~to!string(k)~")";
+							}
+							return "("~(proof?"Register.mul":"Functions.mulN.apply")~" "~l~" "~step(q.b,proof)~")";
+						}
+						auto row=packed?nodes[s.delta].a:s.delta;
+						auto put="(fun z => "~pack("z")~")";
+						solved="Register.solve_power "~rec~" "~put~" "~seed(initial)~" "~to!string(s.registerDegree)~
+							" (fun y => "~pack(step(row,false))~") (fun _ _ => rfl) (fun x => congrArg "~put~" "~step(row,true)~")";
+					}
+					code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some ("~solved~"))\n";
+					continue;
+				}
 				if(s.product){
 					auto leaf=pool.view(type(at(s.source))).fields[1],sort=elementSort(leaf),body=nodes[n.a].a,form=nodes[s.target].a;
 					auto add=tensorOperation(leaf,TensorOp.add),mul=tensorOperation(leaf,TensorOp.mul);
@@ -42941,10 +43144,16 @@ final class Bindings{
 					auto target=nodes[p.to],iteration=nodes[target.b],state=nodes[n.b];
 					auto zero=arena.isNumber(arena.at(nodes[state.a].data))?"rfl":"(by change Functions.castNZ.apply (some 0) = some 0; simp [Functions.castNZ, Function1.apply])";
 					auto source=to!string(n.a)~dimArg~" γ ξ ρ",counted=to!string(iteration.a)~dimArg~" γ ξ ρ";
+					auto fn=nodes[nodes[n.a].a],branch=nodes[nodes[fn.a].a],guard_=nodes[branch.a],limit=nodes[guard_.b];
+					string hp="(fun _ _ _ => rfl)";
+					if(limit.op==BoundOp.scalar&&arena.isNumber(arena.at(limit.data))){
+						auto lemma=arena.view(arena.at(guard_.data)).value==Builtin.leZ?"le_count":"lt_count";
+						hp="(fun _ i _ => Binding.conditional_congr (Register."~lemma~" "~to!string(arena.number(arena.at(limit.data)).re.integer)~" i) rfl rfl)";
+					}
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_counted_apply (rec"~source~") (rec"~counted~") "~
 						"("~name(iteration.b)~".eval ξ ρ) ("~name(state.b)~".eval ξ ρ) "~
 						"(fun s => "~name(p.extra)~".eval ξ (ρ.cons s)) "~
-						"(fun s => "~name(nodes[target.a].a)~".eval ξ (ρ.cons (some s))) ("~name(state.a)~".eval ξ ρ) "~zero~" rfl (fun _ _ _ => rfl) (fun _ _ => rfl) "~
+						"(fun s => "~name(nodes[target.a].a)~".eval ξ (ρ.cons (some s))) ("~name(state.a)~".eval ξ ρ) "~zero~" rfl "~hp~" (fun _ _ => rfl) "~
 						"(Distribution.Atomic.functionValue_program _ _ (body"~source~")) (fixed"~counted~"))";
 					break;
 				}
@@ -45152,6 +45361,16 @@ final class Bindings{
 		}
 					auto outside=nodes[p.to].a;
 					proof=".ofEq (fun ξ ρ => Distribution.DensityProgram.mass_guard ("~name(outside)~".eval ξ ρ) (w := "~fn(nodes[nodes[n.a].a].a)~") (r := "~fn(rest.id)~") "~shape~")"; break;
+				}
+				case BindingRule.distributionWeightedTranslate:{
+					uint weight,point;
+					enforce(realAtomRow(at(p.from),weight,point)&&weight!=uint.max,"missing translated row");
+					auto sum=nodes[point],left=nodes[sum.a].op==BoundOp.scalar;
+					auto integral=n.op==BoundOp.distributionIntegral,weighted=!integral&&nodes[n.a].op==BoundOp.distributionWeight;
+					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre.weighted_translate_rule (fun x : ℝ => "~name(weight)~
+						".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ)) "~rowTotalProof(p.extra)~" ("~name(left?sum.a:sum.b)~
+						".eval ξ (Binding.Env.cons (a := .scalar .real) (some (0 : ℝ)) ρ)) ("~rowTotalProof(p.extra+1)~
+						" (0 : ℝ)) "~to!string(left)~" "~to!string(integral)~" "~to!string(weighted)~")"; break;
 				}
 				case BindingRule.distributionWeightedAffine:{
 					auto chart=result.affineCharts[p.extra];uint weight,point;

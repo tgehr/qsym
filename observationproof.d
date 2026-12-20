@@ -265,6 +265,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     } else if (expectation && report.composition !is null) {
         code ~= "\nnoncomputable def average (ξ : Env) : " ~ report.composition.averageType ~ " :=\n  " ~
             report.composition.average ~ "\n";
+    } else if (expectation && report.rowLength == "0" && !report.leanMean.length) {
+        code ~= "\nnoncomputable def average : Fin 0 → ℝ := Fin.elim0\n";
     } else if (expectation && report.rowLength.length) {
         code ~= "\nnoncomputable def average (ξ : Env) : Fin " ~ report.rowLength ~ " → ℝ :=\n" ~
             "  fun i => " ~ report.leanMean ~ " i.val\n";
@@ -724,7 +726,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             }
             code ~= "#qsym_check_axioms reportedError\n";
         }
-        if (expectation && report.rowLength.length) {
+        if (expectation && report.rowLength == "0" && !report.leanMean.length) {
+            auto success = checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run;
+            code ~= "\ntheorem expected" ~ args ~ " :\n    ∀ i : Fin 0, Distribution." ~
+                (unnormalized ? "RawIntegral " : "ConditionalMean ") ~ success ~
+                " (fun _ => Fin.elim0 i) (average i) := by\n  intro i\n  exact Fin.elim0 i\n#qsym_check_axioms expected\n";
+        } else if (expectation && report.rowLength.length) {
             import std.string : replace;
             enum source = "Distribution.IndependentProduct.";
             auto N = report.rowLength, p = report.leanMean;

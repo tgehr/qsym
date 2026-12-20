@@ -12,6 +12,13 @@ import std.string : replace, startsWith;
 
 @safe:
 
+// One positive basis can be bounded independently of the visit count.
+// Preserve a nested exponent symbolically at any observation size.
+package struct PowerBasis {
+    uint base, degree;
+    bool next;
+}
+
 // Arithmetic in the coordinate and length of a product. Checking endpoints
 // of the interval 0 ≤ i ≤ n-1 is exact for an affine form. In particular
 // n ≥ 1 holds inside a step, even when the original length may be zero.
@@ -38,7 +45,7 @@ package struct Linear {
         auto minimum = base + power - slope + growth*(bound.zero ? Rational(1) : bound);
         return strict ? minimum > Rational(0) : minimum >= Rational(0);
     }
-    string render(string i, string n, bool lean, bool group=false, uint radix=0) const {
+    string render(string i, string n, bool lean, bool group=false, PowerBasis radix=PowerBasis.init) const {
         string s;
         bool sum;
         void add(Rational c,string atom) {
@@ -57,14 +64,15 @@ package struct Linear {
         add(index,i);
         bool multiple;
         if (!power.zero) {
-            assert(radix);
-            auto r = Rational(radix);
-            auto b = lean ? text("(",radix," : ℝ)") : text(radix);
+            assert(radix.base);
+            auto r = Rational(radix.base);
+            auto b = lean ? text("(",radix.base," : ℝ)") : text(radix.base);
             auto position = lean ? "i" : i;
             // A multiplication before the draw advances the exponent.
-            bool shifted = (power/r).integral;
+            bool shifted = !radix.degree && (power/r).integral;
             auto coefficient = shifted ? power/r : power;
-            auto exponent = shifted ? "(" ~ position ~ "+1)" : position;
+            auto exponent = shifted || radix.next ? "(" ~ position ~ "+1)" : position;
+            if (radix.degree) exponent = text("(",radix.degree,"^",exponent,")");
             multiple = !coefficient.one;
             add(coefficient,b ~ "^" ~ exponent);
         }
@@ -100,7 +108,7 @@ package struct Fraction {
         y.top = y.top.scale(Rational(-1));
         return plus(y,r);
     }
-    string render(string i, string n, bool lean, uint radix=0) {
+    string render(string i, string n, bool lean, PowerBasis radix=PowerBasis.init) {
         if (top == bottom) return "1";
         if (top.zero) return "0";
         auto numerator = top.render(i,n,lean,!bottom.unit,radix);
@@ -115,8 +123,7 @@ package struct Coordinate {
     Term count;
     Rational bound;
     uint fuel = 768;
-    Term power;
-    uint radix;
+    PowerBasis radix;
     Term delegate(uint id, uint depth) @safe project;
 
     // Read only scalars in the local environment. In the outer callback,
@@ -153,10 +160,9 @@ package struct Coordinate {
             result = Fraction.of(Linear(r.re));
             return true;
         }
-        if (t == index || t == count || t == power) {
+        if (t == index || t == count) {
             Linear l;
             if (t == index) l.index = Rational(1);
-            else if (t == power) l.power = Rational(1);
             else l.length = Rational(1);
             result = Fraction.of(l);
             return true;
@@ -175,21 +181,32 @@ package struct Coordinate {
             result = Fraction(x.bottom,x.top);
             return true;
         }
-        if (u.arity != 2 || !number(a.at(u.b),y)) return false;
-        // Keep one positive exponential basis. Its exponent must be
-        // the current index or its successor, even inside a checked let.
-        if (code == Builtin.powNN && x.bottom.unit && x.top.constant &&
-            x.top.base.small && x.top.base.integer > 0 && x.top.base.integer <= uint.max &&
-            y.bottom.unit && y.top.index.one && y.top.length.zero && y.top.power.zero &&
-            (y.top.base.zero || y.top.base.one)) {
-            auto base = cast(uint)x.top.base.integer;
-            if (radix && radix != base) return false;
-            radix = base;
+        if (u.arity != 2) return false;
+        if (code == Builtin.powNN) {
+            if (!x.bottom.unit || !x.top.constant || !x.top.base.small ||
+                x.top.base.integer < 1 || x.top.base.integer > uint.max) return false;
+            auto basis = PowerBasis(cast(uint)x.top.base.integer);
+            auto exponent = a.at(u.b);
+            auto inner = a.view(exponent);
+            if (inner.op == Op.builtin && inner.value == Builtin.powNN) {
+                Fraction degree;
+                if (!number(a.at(inner.a),degree) || !degree.bottom.unit || !degree.top.constant ||
+                    !degree.top.base.small || degree.top.base.integer < 1 ||
+                    degree.top.base.integer > uint.max) return false;
+                basis.degree = cast(uint)degree.top.base.integer;
+                exponent = a.at(inner.b);
+            }
+            if (!number(exponent,y) || !y.bottom.unit || !y.top.index.one ||
+                !y.top.length.zero || !y.top.power.zero || !(y.top.base.zero || y.top.base.one)) return false;
+            basis.next = basis.degree && y.top.base.one;
+            if (radix.base && radix != basis) return false;
+            radix = basis;
             Linear l;
-            l.power = y.top.base.one ? x.top.base : Rational(1);
+            l.power = !basis.degree && y.top.base.one ? x.top.base : Rational(1);
             result = Fraction.of(l);
             return true;
         }
+        if (!number(a.at(u.b),y)) return false;
         if (u.op == Op.add || code == Builtin.addN || code == Builtin.addZ || code == Builtin.addQ)
             return x.plus(y,result);
         if (u.op == Op.mul || code == Builtin.mulN || code == Builtin.mulZ || code == Builtin.mulQ)

@@ -250,6 +250,7 @@ import QSym.CFiniteStride
 import QSym.CFiniteDifference
 import QSym.CFiniteDilation
 import QSym.ProductRecurrence
+import QSym.PowerRegister
 import QSym.Ascent
 import QSym.Indicator
 import QSym.NaturalLift
@@ -336,6 +337,7 @@ import QSym.OrderedPath
 import QSym.CountingEvidence
 import QSym.ThresholdBind
 import QSym.PrefixSpline
+import QSym.BranchSpline
 import QSym.MixtureBind
 import QSym.AffinePrefix
 import QSym.CountdownWalk

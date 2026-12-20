@@ -14,16 +14,18 @@ variable (n : ℕ) (d : ℕ → Option (D α))
 def cellProduct : Option (D (PointRow α)) :=
   independent n (fun i => (d i).getD .invalid) cellRow
 
-theorem cell_product_bind (seed : ℕ → Option α)
-    {F : BinaryWalk.Body (PointState α) β} {k : PointRow α → Option (D β)}
+/-- The transition state may contain any deterministic function of the
+prefix, including components with separately solved recurrences. -/
+theorem cell_product_bind {S : Type} (σ : List α → S)
+    {F : BinaryWalk.Body S β} {k : PointRow α → Option (D β)}
     (finish : ∀ g (xs : List α), xs.length = n →
-      (F g).bind (· (cellState n seed xs)) = k (cellRow xs))
+      (F g).bind (· (σ xs)) = k (cellRow xs))
     (step : ∀ g (xs : List α), xs.length < n →
-      (F g).bind (· (cellState n seed xs)) = bindValue (d xs.length)
-        (some fun x => g (cellState n seed (xs ++ [x])))) :
-    ((Atomic.functionValue (some F)).bind (fun f => (some (cellState n seed [])).bind f)) =
+      (F g).bind (· (σ xs)) = bindValue (d xs.length)
+        (some fun x => g (σ (xs ++ [x])))) :
+    ((Atomic.functionValue (some F)).bind (fun f => (some (σ [])).bind f)) =
       bindValue (cellProduct n d) (some k) := by
-  refine prefix_bind n (fun i => (d i).getD .invalid) (cellState n seed) cellRow finish ?_
+  refine prefix_bind n (fun i => (d i).getD .invalid) σ cellRow finish ?_
   intro g xs h
   rw [step g xs h]
   dsimp only
@@ -74,22 +76,22 @@ def checkedExtend (k : PointRow α → Option (D (D β))) : ℕ → List α → 
 def checkedRows (k : PointRow α → Option (D (D β))) : Option (D (D β)) :=
   checkedExtend d k n []
 
-theorem cell_checked_bind (seed : ℕ → Option α)
-    {F : BinaryWalk.Body (PointState α) (D β)} {k : PointRow α → Option (D (D β))}
+theorem cell_checked_bind {S : Type} (σ : List α → S)
+    {F : BinaryWalk.Body S (D β)} {k : PointRow α → Option (D (D β))}
     (finish : ∀ g (xs : List α), xs.length = n →
-      (F g).bind (· (cellState n seed xs)) = k (cellRow xs))
+      (F g).bind (· (σ xs)) = k (cellRow xs))
     (step : ∀ g (xs : List α), xs.length < n →
-      (F g).bind (· (cellState n seed xs)) = cellChecked (d xs.length)
-        (fun x => g (cellState n seed (xs ++ [x])))) :
-    ((Atomic.functionValue (some F)).bind (fun f => (some (cellState n seed [])).bind f)) =
+      (F g).bind (· (σ xs)) = cellChecked (d xs.length)
+        (fun x => g (σ (xs ++ [x])))) :
+    ((Atomic.functionValue (some F)).bind (fun f => (some (σ [])).bind f)) =
       checkedRows n d k := by
   let rank (xs : List α) := n - xs.length
   let value (xs : List α) := checkedExtend d k (rank xs) xs
   suffices ∀ xs, xs.length ≤ n →
-      ((Atomic.functionValue (some F)).bind (fun f => (some (cellState n seed xs)).bind f)) =
+      ((Atomic.functionValue (some F)).bind (fun f => (some (σ xs)).bind f)) =
         value xs by
     simpa only [value, rank, List.length_nil, Nat.sub_zero, checkedRows] using this [] (by simp)
-  refine ranked_kernel F (cellState n seed) rank (fun xs => xs.length ≤ n) value ?_
+  refine ranked_kernel F σ rank (fun xs => xs.length ≤ n) value ?_
   intro g xs live recur
   rcases eq_or_lt_of_le live with h|h
   · rw [finish g xs h]
