@@ -228,6 +228,7 @@ private struct UniformTree {
     string[] args;
     string proof;
     Rational coefficient, offset;
+    bool projected;
 
     bool read(Arena a, FunctionResult result, uint root, bool state) {
         import std.algorithm : min, max;
@@ -243,6 +244,7 @@ private struct UniformTree {
             Form location;
             Interval draw;
             size_t source = size_t.max, body;
+            bool random;
         }
         Row[] rows;
         bool visit(uint id, uint depth, out size_t index) {
@@ -261,13 +263,17 @@ private struct UniformTree {
                 if (k.op != BoundOp.lambda || !visit(k.a,depth+1,r.body)) return false;
                 auto inner = rows[r.body].location;
                 auto c = inner.slope[0];
-                if (c.zero || !visit(n.a,depth,r.source)) return false;
+                // A vanishing coefficient still needs a normalized source.
+                // In particular, never skip an unknown or failing draw.
+                if (!visit(n.a,depth,r.source)) return false;
+                r.random = (!c.zero && rows[r.source].random) || rows[r.body].random;
                 auto outer = rows[r.source].location;
                 r.location.offset = inner.offset + c*outer.offset;
                 r.location.slope = new Rational[depth+state];
                 foreach (i,ref v; r.location.slope) v = inner.slope[i+1]+c*outer.slope[i];
             } else {
                 if (!interval(a,b,id,r.draw)) return false;
+                r.random = true;
                 r.location.slope = new Rational[depth+state];
             }
             index = rows.length;
@@ -286,15 +292,22 @@ private struct UniformTree {
                 auto s = rows[r.source].location;
                 // Center the source in the continuation's coordinates.
                 // Its dependence on earlier values stays in the location.
-                auto bias = (carry-c*s.offset).toString;
+                // Only a surviving interval can absorb a translation.
+                // Otherwise carry it forward to the next active coordinate.
+                bool active = !c.zero && rows[r.source].random;
+                auto shift = active ? carry : Rational(0);
+                auto bias = (shift-c*s.offset).toString;
                 foreach (i,q; s.slope)
-                    if (!q.zero) bias ~= text("+(",(-c*q).toString,")*u",s.slope.length-i-1);
+                    if (!c.zero && !q.zero) bias ~= text("+(",(-c*q).toString,")*u",s.slope.length-i-1);
                 string left, right;
                 auto start = args.length;
-                emit(r.source,c,carry,left);
+                emit(r.source,c,shift,left);
                 auto xs = args[start..$].join(",");
-                emit(r.body,scale,Rational(0),right);
+                emit(r.body,scale,carry-shift,right);
                 steps = text("\n  qsym_tree_bind_as u",s.slope.length," [",xs,"] (",c.toString,") (",bias,")",left,right);
+            } else if (r.draw.lo < r.draw.hi && scale.zero) {
+                projected = true;
+                steps = "\n  qsym_tree_discard" ~ r.draw.arguments;
             } else if (r.draw.lo < r.draw.hi) {
                 auto u = scale*r.draw.lo+carry, v = scale*r.draw.hi+carry;
                 auto box = Interval(min(u,v),max(u,v));
@@ -596,7 +609,7 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
     auto recursive = b.containsFixed(root);
     auto exitTree = !recursive && w.node(root).op == BoundOp.distributionBind;
     if (!recursive && !exitTree && w.node(root).op != BoundOp.distributionAdd) return Report.init;
-    bool symbolic, convolved, genericDraw, splitDraw;
+    bool symbolic, convolved, genericDraw, splitDraw, projected, choice;
     Term[] lengths;
     Rational mass;
     string steps;
@@ -664,32 +677,13 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
         return output;
     }
 
-    // Move a sum or a constant scale through a spine of real binds.
-    // Only manufacture the two premise terms. The export proves the
-    // distributivity step with integrability supplied by the leaves.
-    bool split(uint id, out uint left, out uint right, out Rational scale) {
-        auto v = w.node(id);
-        right = uint.max;
-        if (v.op == BoundOp.distributionAdd) { left=v.a; right=v.b; return true; }
-        if (w.scaleWeight(id,scale)) { left=v.b; return scale>=Rational(0); }
-        if (v.op != BoundOp.distributionBind || w.node(v.b).op != BoundOp.lambda ||
-            b.typePool.view(b.typePool.view(b.type(b.at(v.b))).fields[0]).kind != TypeKind.real_) return false;
-        auto op = w.node(v.a).op;
-        bool source = op == BoundOp.distributionAdd || op == BoundOp.distributionScale;
-        if (!split(source ? v.a : w.node(v.b).a,left,right,scale)) return false;
-        uint lift(uint part) {
-            return b.distribution(b.context(b.at(id)),v.op,source ?
-                [b.at(part),b.at(v.b)] : [b.at(v.a),b.lambda(b.at(part))]).id;
-        }
-        left=lift(left);
-        if (right!=uint.max) right=lift(right);
-        return true;
-    }
+    import qsym.realchoice : splitRealChoice;
     string linear(uint id, Rational factor, string delegate(uint,Rational) @safe leaf, bool exit = false) {
         auto bind = w.node(id).op == BoundOp.distributionBind;
         uint left, right;
         Rational c;
-        if ((bind && !exit && !b.containsFixed(id)) || !split(id,left,right,c)) return leaf(id,factor);
+        if ((bind && !exit && !b.containsFixed(id)) || !splitRealChoice(a,b,id,left,right,c)) return leaf(id,factor);
+        choice = true;
         if (bind && !exit) splitDraw = true;
         auto tactic = bind ? "\n  qsym_mix_bind_" : "\n  qsym_mix_";
         if (right != uint.max) {
@@ -713,6 +707,7 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
         if (!tree.read(a,result,id,false)) return null;
         steps ~= "\n  qsym_mix_leaf" ~ tree.proof;
         mass = mass+factor;
+        projected |= tree.projected;
         auto xs = tree.boxes;
         if (!xs.length) {
             auto x = tree.offset;
@@ -841,13 +836,11 @@ private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax
                     " (",m.toString,")",bounds,e,")",drawn ? "))" : "");
     }
 
-    if (exitTree) {
-        uint left, right;
-        Rational c;
-        if (!split(root,left,right,c)) return Report.init;
-    }
     auto model = linear(root,Rational(1),&component);
-    if (!model.length || !mass.one || (!recursive && !convolved) || (splitDraw && genericDraw))
+    // The tree includes rank-zero atoms and single intervals after a
+    // projection. Leave ordinary unsplit convolutions to splineReport.
+    if (!model.length || !mass.one || (!recursive && !projected && !(choice && convolved)) ||
+        (splitDraw && genericDraw))
         return Report.init;
     auto value = "Distribution.Uniform.Spline.Mixture.law " ~ model;
     auto proof = "qsym_mix_begin " ~ model ~ steps;
@@ -1125,8 +1118,8 @@ unittest {
         "[1≤@axis@∧@axis@≤3]·(-3/2·(@axis@-1)^2)+[2≤@axis@∧@axis@≤3]·(3/2·(@axis@-2)^2))");
     assert(sum("z+(y+x)").law.density == r.law.density);
     assert(sum("x+y+z","2").law.mean == "2");
-    assert(!sum("x+z").tactic.length);
-    assert(!sum("x+x+z").tactic.length);
+    assert(sum("x+z").law.mean == "1");
+    assert(sum("x+x+z").law.mean == "3/2");
     assert(!sum("x*y+z").tactic.length);
     auto affine = sum("x+x-y+z+1/2");
     assert(affine.law.mean == "3/2" && affine.tactic.length);
@@ -1134,7 +1127,7 @@ unittest {
 
     FunctionSyntax syntax;
     // A draw may be mapped several times before its value is passed on.
-    // Each intermediate map must be invertible in the newest coordinate.
+    // A constant intermediate map projects out the newest coordinate.
     SplineReport composed(string output) {
         auto inner = draw("y","1","δ(" ~ output ~ ")");
         auto middle = "bindD(" ~ inner ~ ",λ(t:ℝ).δ(t))";
@@ -1143,7 +1136,12 @@ unittest {
     }
     assert(composed("x+y").law.density == r.law.density);
     assert(composed("x-2*y").law.density == sum("x-2*y+z").law.density);
-    assert(!composed("x").tactic.length);
+    assert(composed("x").tactic.length && composed("x").law.mean == "1");
+    // A missing variable alone cannot justify cancellation. Even a
+    // constant image has to preserve the input mass.
+    auto nonunit = syntax.run(a,"bindD(weightD(λ(t:ℝ).[0≤t∧t≤2],lebesgueD()),λ(x:ℝ)." ~
+        draw("y","1","δ(y+7)") ~ ")");
+    assert(!splineReport(a,nonunit).tactic.length);
     assert(!composed("x*y").tactic.length);
     assert(!composed("x+y*y").tactic.length);
     auto reflected = syntax.run(a,draw("x","1","δ(δ(2-3*x))"));

@@ -326,6 +326,7 @@ import QSym.RisingMoment
 import QSym.CountedSpline
 import QSym.SplineTree
 import QSym.TerminalSpline
+import QSym.SplineProjection
 import QSym.FractionalImage
 import QSym.CountedMellin
 import QSym.LatticeCDF
