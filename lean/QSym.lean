@@ -339,3 +339,4 @@ import QSym.MixtureBind
 import QSym.AffinePrefix
 import QSym.CountdownWalk
 import QSym.GaussianMixture
+import QSym.IntervalProduct

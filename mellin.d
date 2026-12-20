@@ -39,13 +39,14 @@ private struct Product {
 /// Products have a power of the logarithm as their density. The open end
 /// at zero keeps its logarithm off the singular point. Retain the outer
 /// reflection when the interval product is negative.
-private string density(Rational scale, size_t degree) {
+package string mellinDensity(Rational scale, size_t degree, Rational weight = Rational(1)) {
     enum z = "@axis@";
     bool negative = scale < Rational(0);
     auto height = (negative ? -scale : scale).inverse;
     auto arg = height.one ? (negative ? "-" ~ z : z) : scale.inverse.toString ~ "·" ~ z;
     auto support = negative ? z ~ "<0∧" ~ scale.toString ~ "≤" ~ z :
         "0<" ~ z ~ "∧" ~ z ~ "≤" ~ scale.toString;
+    height = height * weight;
     foreach (i; 2 .. degree+1) height = height / Rational(cast(long)i);
     if (degree % 2) height = -height;
     auto power = "log(" ~ arg ~ ")" ~ (degree==1 ? "" : text("^",degree));
@@ -313,7 +314,10 @@ Report productDensity(Arena a, FunctionResult result, FunctionSyntax* syntax, bo
     Loop loop;
     if (loop.read(a,result)) return counted(a,loop,syntax);
     Product p;
-    if (!product(a,b,root.id,false,p) || p.count < 2) return Report.init;
+    if (!product(a,b,root.id,false,p) || p.count < 2) {
+        import qsym.intervalproduct : intervalProduct;
+        return kind == TypeKind.real_ ? intervalProduct(a,b,root.id) : Report.init;
+    }
     if (p.cut.present) {
         if (p.scale < Rational(0) && !product(a,b,root.id,false,p,true)) return Report.init;
         return threshold(a,p,normalize);
@@ -321,7 +325,7 @@ Report productDensity(Arena a, FunctionResult result, FunctionSyntax* syntax, bo
     auto mean = p.scale;
     foreach (_; 0 .. p.count) mean = mean/Rational(2);
     auto args = text(" ",p.count-1," (",p.scale,")");
-    auto pdf = density(p.scale,p.count-1);
+    auto pdf = mellinDensity(p.scale,p.count-1);
     enum ns = "Distribution.Uniform.Mellin.";
     auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",
         "Distribution.Convolution.law (" ~ ns ~ "density" ~ args ~ ")",
@@ -344,6 +348,12 @@ unittest {
     assert(image("x*y","-1","0").law.mean == "-1/4");
     assert(!image("x*x*y").tactic.length); // a draw cannot be used twice
     assert(!image("x*x").tactic.length);
-    assert(!image("x*y","1","2").tactic.length); // neither endpoint at zero
+    assert(image("x*y","1","2").law.mean == "3/4");
     assert(!image("x+y").tactic.length);
+    auto expanded = image("x*y+x+y+1");
+    assert(expanded.law.mean == "9/4");
+    assert(expanded.law.density == image("(x+1)*(y+1)").law.density);
+    assert(image("x*(1+y)+x*y").law.mean == "1");
+    assert(!image("x*y+1").tactic.length);
+    assert(!image("x*y-x*y+y").tactic.length);
 }
