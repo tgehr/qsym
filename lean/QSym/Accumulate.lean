@@ -184,6 +184,36 @@ theorem threshold (p q : Recursion.Program α R R) (mk : ℕ → S → α) (cnt 
 
 end Semantics
 
+section StrictStep
+variable {Γ : List Binding.Ty} {a b c : Binding.Ty}
+    {ξ : Env} {ρ : Binding.Env Γ} {x : Binding.Expr Γ a} {y : Binding.Expr Γ b}
+    {op : Option a.denote → Option b.denote → Option c.denote}
+
+theorem binary_strict_left (h : ∀ v, op none v = none) (hx : x.eval ξ ρ = none) :
+    (Binding.Expr.binary op x y).eval ξ ρ = none := by
+  rw [Binding.Expr.eval, hx, h]
+
+theorem binary_strict_right (h : ∀ u, op u none = none) (hy : y.eval ξ ρ = none) :
+    (Binding.Expr.binary op x y).eval ξ ρ = none := by
+  rw [Binding.Expr.eval, hy, h]
+
+-- A match on the other operand can block reduction even for a literal
+-- coefficient. Prove strictness of the operation on the selected side
+-- before following that operand back to the missing accumulator.
+syntax "qsym_strict_step" : tactic
+macro_rules | `(tactic| qsym_strict_step) => `(tactic| (
+  first
+  | rfl
+  | apply binary_strict_left
+    · intro v; cases v <;> rfl
+    qsym_strict_step
+  | apply binary_strict_right
+    · intro v; cases v <;> rfl
+    qsym_strict_step
+))
+
+end StrictStep
+
 section States
 variable {S : Type}
 
@@ -683,6 +713,8 @@ theorem zeroQ : some ((0) / (1) : ℚ) = some (0 : ℚ) := by simp
 #qsym_check_axioms counter_step
 #qsym_check_axioms head2_moved
 #qsym_check_axioms strict_bind
+#qsym_check_axioms binary_strict_left
+#qsym_check_axioms binary_strict_right
 #qsym_check_axioms pair_state
 #qsym_check_axioms vector_state
 #qsym_check_axioms base_moved
