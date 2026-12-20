@@ -26,10 +26,19 @@ namespace Counting
 Tests for moments need be defined only on that family. -/
 structure Law (d : Option (D α)) (x : ℕ → α) (w : ℕ → ℝ) (m : ℝ) : Prop where
   summable : Summable w
-  test : ∀ f : α → ℝ, (∃ C, ∀ y, ‖f y‖ ≤ C) →
-    probe d (fun y => some (f y)) = some (∑' i, w i * f (x i))
+  testOn : ∀ (f : α → Option ℝ) (g : ℕ → ℝ), (∀ i, f (x i) = some (g i)) →
+    (∃ C, ∀ i, ‖g i‖ ≤ C) → probe d f = some (∑' i, w i * g i)
   affine : ∀ (f : α → Option ℝ) (a b : ℝ),
     (∀ i, f (x i) = some (a + b*i)) → probe d f = some (a + b*m)
+
+-- A bounded total test is a special case. Restricting the bound to
+-- the actual points also allows integrating a test of the return value
+-- through a Dirac success marker without bounding arbitrary measures.
+theorem Law.test {d : Option (D α)} {x w m} (h : Law d x w m) (f : α → ℝ)
+    (hf : ∃ C, ∀ y, ‖f y‖ ≤ C) :
+    probe d (fun y => some (f y)) = some (∑' i, w i * f (x i)) := by
+  obtain ⟨C,hC⟩ := hf
+  exact h.testOn _ (fun i => f (x i)) (fun _ => rfl) ⟨C, fun i => hC (x i)⟩
 
 private theorem bounded {u : ι → ℝ} (h : Summable u) (f : α → ℝ)
     (hf : ∃ C, ∀ y, ‖f y‖ ≤ C) (x : ι → α) : Summable fun i => u i * f (x i) := by
@@ -64,10 +73,14 @@ theorem singleton {u μ} (x : ℕ → α) (hu : AffineSums u μ) :
     Law (seriesD fun i => u i •ᵐ δᵐ (x i)) x u μ := by
   have hs := hu.summable
   refine ⟨hs, ?_, ?_⟩
-  · intro f hf
+  · intro f g hfg hg
     rw [seriesD, probe_nat_sum]
-    have h := bounded hs f hf x
-    exact Summation.of_hasSum _ _ _ _ (fun _ => rfl) h.norm h.hasSum
+    have h := bounded hs g hg id
+    refine Summation.of_hasSum _ _ _ _ ?_ h.norm h.hasSum
+    intro i
+    change Value.mul (some (u i)) (f (x i)) = _
+    rw [hfg]
+    rfl
   · intro f a b hf
     rw [seriesD, probe_nat_sum]
     have h := hu a b
@@ -116,10 +129,10 @@ theorem convolve {u μ} (w v : ℕ → ℝ) (m : ℝ) (x : ℕ → α)
     summable_mul_of_summable_norm hu.summable.norm (rest 0).summable.norm
   refine ⟨?_, ?_, ?_⟩
   · exact (diagonals hs).summable.congr (weights)
-  · intro f hf
-    let h := fun ij : ℕ × ℕ => u ij.1 * w ij.2 * f (x (ij.1 + ij.2))
-    have ht : Summable h := bounded hs f hf (fun ij => x (ij.1+ij.2))
-    have hd : HasSum (fun n => v n * f (x n)) (∑' ij, h ij) := by
+  · intro f g hfg hg
+    let h := fun ij : ℕ × ℕ => u ij.1 * w ij.2 * g (ij.1 + ij.2)
+    have ht : Summable h := bounded hs g hg (fun ij => ij.1+ij.2)
+    have hd : HasSum (fun n => v n * g n) (∑' ij, h ij) := by
       refine (diagonals ht).congr_fun ?_
       intro n
       rw [← weights n, Finset.sum_mul]
@@ -130,8 +143,10 @@ theorem convolve {u μ} (w v : ℕ → ℝ) (m : ℝ) (x : ℕ → α)
     have hh := ht.hasSum.prod_fiberwise (fun i => (ht.prod_factor i).hasSum)
     refine Summation.of_hasSum _ _ _ _ ?_ hh.summable.norm hh
     intro i
-    rw [probe_scale, (rest i).test f hf]
-    change some (u i * ∑' j, w j * f (x (i+j))) = _
+    obtain ⟨C,hC⟩ := hg
+    rw [probe_scale, (rest i).testOn f (fun j => g (i+j)) (fun j => hfg (i+j))
+      ⟨C, fun j => hC (i+j)⟩]
+    change some (u i * ∑' j, w j * g (i+j)) = _
     simp only [h, mul_assoc, tsum_mul_left]
   · intro f a b hf
     rw [probe_nat_sum, show a+b*(μ+m) = a+b*m+b*μ by ring]
@@ -246,17 +261,7 @@ theorem marked_moment {d : Option (D (D ℕ))} (a k : ℕ) (w : ℕ → ℝ) (m 
   · rw [project]
     exact h.affine _ a k (by intro i; simp [integrate])
 
-macro "qsym_count_report " a:term:arg k:term:arg w:term:arg m:term:arg : tactic =>
-  `(tactic| (
-    first
-    | refine marked _ $w $m ?_
-    | refine plain _ $w $m ?_
-    | apply Moment.mean
-      first | refine marked_moment $a $k $w $m (by norm_num) ?_
-            | refine moment $a $k $w $m (by norm_num) ?_
-    | apply Moment.raw
-      first | refine marked_moment $a $k $w $m (by norm_num) ?_
-            | refine moment $a $k $w $m (by norm_num) ?_
+macro "qsym_count_eval" : tactic => `(tactic| (
     simp only [Binding.Expr.evalDirect_eq, Readable.sumNatD, Readable.lam, Readable.app, Readable.choose, Readable.δ,
       Readable.useVar, Readable.scaleD, Readable.scaleRatD, Readable.unary, Readable.binary,
       Readable.scalar, Readable.natR, Readable.intR, Readable.fracR, Readable.ratR, Readable.real,
@@ -269,6 +274,20 @@ macro "qsym_count_report " a:term:arg k:term:arg w:term:arg m:term:arg : tactic 
       if_true, Option.some_bind, Option.bind_some, Rat.cast_div, Rat.cast_ofNat, Rat.cast_one,
       Value.mul, Option.map, Bind.bind, Pure.pure]
   ))
+
+macro "qsym_count_report " a:term:arg k:term:arg w:term:arg m:term:arg : tactic =>
+  `(tactic| (
+    first
+    | refine marked _ $w $m ?_
+    | refine plain _ $w $m ?_
+    | apply Moment.mean
+      first | refine marked_moment $a $k $w $m (by norm_num) ?_
+            | refine moment $a $k $w $m (by norm_num) ?_
+    | apply Moment.raw
+      first | refine marked_moment $a $k $w $m (by norm_num) ?_
+            | refine moment $a $k $w $m (by norm_num) ?_
+    qsym_count_eval
+))
 
 macro "qsym_count_step " p:term:arg q:term:arg w:term:arg m:term:arg : tactic =>
   `(tactic| (

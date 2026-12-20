@@ -108,7 +108,8 @@ struct ProjectedObservation {
 /// file. Without a frontend the source is the original typed qsym syntax.
 string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionResult result,
                               Report report, bool expectation, SourceEmbedding input = SourceEmbedding.init,
-                              bool checked = false, bool unnormalized = false, bool failureQuery = false, ProjectedObservation* directQuery = null) {
+                              bool checked = false, bool unnormalized = false, bool failureQuery = false, ProjectedObservation* directQuery = null,
+                              bool cumulative = false) {
     enforce(!expectation || report.meanTactic.length || (report.readings !is null || report.relation == "CheckedChoice") && report.law.mean.length,"no certified conditional mean available");
     auto certificate=syntax.exportCertificate(arena,result);
     auto endpoint=readableLean(arena,result);
@@ -509,6 +510,14 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   "\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
         }
         code~="#qsym_check_axioms reported\n";
+        if (cumulative && report.lowerRay.tactic.length) {
+            auto ray = report.lowerRay;
+            auto measure = checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run;
+            auto relation = ray.conditioned ? "ConditionalMean" : "RawIntegral";
+            code ~= "\ntheorem cumulative" ~ args ~ " (t : ℝ) :\n    Distribution." ~ relation ~
+                " " ~ measure ~ " (fun x => if (x:ℝ) ≤ t then 1 else 0)\n      (" ~ ray.lean ~ " t) := by\n" ~
+                start ~ "\n  " ~ ray.tactic ~ "\n#qsym_check_axioms cumulative\n";
+        }
         if(report.massTactic.length)
             code~="\ntheorem conserved" ~ args ~ " : Distribution.massValue (" ~ input.run ~ ") = some 1 := by\n" ~
                   "  rw [(reported γ ξ ρ).mass]\n  unfold displayed\n" ~
@@ -524,7 +533,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             code ~= "\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
                 (unnormalized ? "FailureMass " : "FailureShare ") ~
                 input.run ~ " " ~ input.run ~ " errorProbability := by\n  unfold errorProbability\n";
-            if (unnormalized) {
+            if (report.relation.startsWith("Counting.Observed ")) {
+                code ~= "  have h := (reported γ ξ ρ).source\n" ~
+                        "  exact ⟨_, _, h, h, by norm_num, le_rfl, by norm_num⟩\n";
+            } else if (unnormalized) {
                 code ~= "  have h : Distribution.massValue (" ~ input.run ~ ") = some (" ~ law.mass ~ ") := by\n" ~
                         "    rw [(reported γ ξ ρ).mass]\n    unfold displayed\n    qsym_collect_pairing\n" ~
                         "  exact ⟨_, _, h, h, by norm_num, le_rfl, by simp⟩\n";

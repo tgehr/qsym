@@ -4,7 +4,7 @@ import qsym.binding : BoundNode, BoundOp;
 import qsym.collected : Collected;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational;
-import qsym.orbit : Reader, LatticeLaw;
+import qsym.orbit : Reader, LatticeCDF, LatticeLaw;
 import qsym.types : TypeKind;
 
 @safe:
@@ -14,6 +14,7 @@ import qsym.types : TypeKind;
 struct GeometricReport {
     Collected law;
     string tactic;
+    LatticeCDF cumulative;
 }
 
 // The point at depth i is a + k·t^i when the multiplier differs
@@ -57,7 +58,12 @@ private GeometricReport affineOrbit(Reader r, BoundNode root, TypeKind carrier, 
             score,(law.moment/mass).toString,"0",mass.toString);
         reported.latticePMF = law.pmf(axis,true);
         reported.scalarPMF = law.pmf(axis,true,true);
-        return GeometricReport(reported,"qsym_geometric_line " ~ args ~ a ~ " " ~ k);
+        auto line = args ~ a ~ " " ~ k;
+        auto answer = GeometricReport(reported,"qsym_geometric_line " ~ line);
+        if (map.offset > Rational(0))
+            answer.cumulative = LatticeCDF(law.cdf(axis,true),law.leanCumulative,
+                "qsym_geometric_lower " ~ line ~ " t",true);
+        return answer;
     }
     auto a = map.offset/(one-t), k = map.start-a;
     // Stationary atoms are handled by the invariant-emission rule.

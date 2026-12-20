@@ -6,6 +6,12 @@ import qsym.types : TypeKind;
 import std.conv : to;
 @safe:
 
+/// An inclusive lower ray and the certificate of its value at any threshold.
+struct LatticeCDF{
+	string display, lean, tactic;
+	bool conditioned;
+}
+
 /// The coefficients of a generating function on origin + stride*n.
 /// Geometric and Pascal weights use initial/(1-ratio*z)^shape.
 /// Poisson weights use initial*exp(ratio*(z-1)).
@@ -95,18 +101,23 @@ struct LatticeLaw{
 	// factors. Each division by (q-r+r*t)/q uses one forward pass.
 	// These are signed coefficients *within a single weight*, never
 	// separate probability measures. For CDFs subtract the upper tails.
-	private string partialFractions(string i,bool normalize,bool cumulative,bool single=false,bool lean=false) const{
-		string result=cumulative?(normalize?"1":mass.toString):"";
+	private Rational[] principalPart(size_t j,Rational scale) const{
+		auto f=factors.length?factors[j]:Factor(ratio,shape);
+		auto c=new Rational[f.s];
+		c[0]=scale;
+		foreach(k,g;factors) if(k!=j){
+			foreach(u;0..g.s) foreach(m;0..f.s){
+				auto previous=m?c[m-1]:Rational(0);
+				c[m]=(c[m]*f.q-previous*g.q)/(f.q-g.q);
+			}
+		}
+		return c;
+	}
+	private string partialFractions(string i,bool normalize,bool single=false,bool lean=false) const{
+		string result;
 		auto scale=normalize?initial/mass:initial;
 		foreach(j,f;factors){
-			auto c=new Rational[f.s];
-			c[0]=scale;
-			foreach(k,g;factors) if(k!=j){
-				foreach(u;0..g.s) foreach(m;0..f.s){
-					auto previous=m?c[m-1]:Rational(0);
-					c[m]=(c[m]*f.q-previous*g.q)/(f.q-g.q);
-				}
-			}
+			auto c=principalPart(j,scale);
 			LatticeLaw v;
 			v.origin=origin;
 			v.stride=stride;
@@ -114,20 +125,65 @@ struct LatticeLaw{
 			foreach(m,q;c){
 				if(q.zero) continue;
 				v.shape=f.s-cast(uint)m;
-				if(cumulative) q= -q/power(Rational(1)-f.q,v.shape);
 				if(q<Rational(0)){ result~="-"; q= -q; }
 				else if(result.length) result~="+";
-				if(lean) result~=v.leanWeight(q,i);
-				else if(!cumulative) result~=v.weight(q,i,single);
-				else{
-					auto r=f.q.toString;
-					result~=(q.one?"":q.toString~"·")~(v.shape==1?"("~r~")^("~i~")":
-						"betaI("~r~","~i~","~to!string(v.shape)~")");
-				}
+				result~=lean?v.leanWeight(q,i):v.weight(q,i,single);
 			}
 		}
-		return cumulative?result:"("~result~")";
+		return "("~result~")";
 	}
+
+	// Sum the first n weights by subtracting the tail of each pole.
+	// The tail of (1-qz)^(-r) starts at q^n/(1-q)^r times
+	// ∑_{j<r} choose(n+j-1,j) (1-q)^j. Accumulate the coefficients
+	// from high to low order, sharing the same power for each pole.
+	private string partialSum(string floor,bool normalize,bool lean=false) const{
+		auto scale=normalize?initial/mass:initial;
+		string n=lean?"n":floor~"+1", result=normalize?"1":mass.toString;
+		foreach(i;0..(factors.length?factors.length:1)){
+			auto f=factors.length?factors[i]:Factor(ratio,shape);
+			auto c=principalPart(i,scale);
+			auto acc=Rational(0);
+			// c is in decreasing pole order. Overwrite each element
+			// only after using it to calculate the next tail coefficient.
+			foreach(ref x;c){
+				acc=(acc+x)/(Rational(1)-f.q);
+				x=acc;
+			}
+			auto neg=c[$-1]<Rational(0);
+			string polynomial, rising;
+			auto times=lean?" * ":"·";
+			foreach(j;0..f.s){
+				if(lean && j) rising~=j==1?"(n:ℝ)":" * ((n:ℝ)+"~to!string(j-1)~")/"~to!string(j);
+				auto q=c[$-1-j];
+				if(q.zero) continue;
+				if(neg) q= -q;
+				if(q<Rational(0)){ polynomial~="-"; q= -q; }
+				else if(polynomial.length) polynomial~="+";
+				if(!j||!q.one) polynomial~=q.toString;
+				if(!j) continue;
+				if(!q.one) polynomial~=times;
+				polynomial~=lean?rising:j==1?"("~n~")":
+					"choose("~floor~"+"~to!string(j)~","~to!string(j)~")";
+			}
+			result~=neg?"+":"-";
+			if(f.s>1) result~="("~polynomial~")"~times;
+			else if(polynomial!="1") result~=polynomial~times;
+			result~="("~f.q.toString~")^("~n~")";
+		}
+		return result;
+	}
+
+	package string leanPartialSum() const{
+		return "(fun n : ℕ => (("~partialSum("",true,true)~") : ℝ))";
+	}
+	package string leanCumulative(bool natural=false) const{
+		assert(!poisson&&!count&&stride>Rational(0));
+		auto asNat=natural?" : ℕ":"";
+		return "Distribution.Counting.lowerRay ("~origin.toString~asNat~") ("~stride.toString~asNat~
+			") "~leanPartialSum;
+	}
+
 	// Expand the binomial as a polynomial so the geometric recurrence
 	// can be checked by ring normalization at an arbitrary index.
 	private string leanWeight(Rational q,string i) const{
@@ -144,7 +200,7 @@ struct LatticeLaw{
 		return term~" * ("~ratio.toString~")^"~i;
 	}
 	package string leanSeriesTerm() const{
-		return factors.length?partialFractions("i",false,false,false,true):leanWeight(initial,"i");
+		return factors.length?partialFractions("i",false,false,true):leanWeight(initial,"i");
 	}
 	package string leanCoefficients() const{
 		auto w=leanSeriesTerm();
@@ -182,7 +238,7 @@ struct LatticeLaw{
 			auto factor=poisson?"exp(-"~ratio.toString~")":"tgamma("~n~"+"~shape.to!string~")/tgamma("~shape.to!string~")";
 			return "["~domain~"]·"~(q.one?"":q.toString~"·")~factor~"·"~base~"^"~n~"/tgamma(1+"~n~")";
 		}
-		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize,false):weight(q,n,false,coefficient));
+		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize):weight(q,n,false,coefficient));
 	}
 	string measure(string axis,bool normalize=false,string[] parameters=null,string coefficient=null) const{
 		import std.algorithm : canFind;
@@ -194,7 +250,7 @@ struct LatticeLaw{
 		auto point=(origin.zero?"":origin.toString)~sign~(step.one?"":step.toString~"·")~i;
 		auto guard=count?"["~i~"<"~to!string(count)~"]·":"";
 		auto q=normalize?initial/mass:initial;
-		auto w=factors.length?partialFractions(i,normalize,false,true):weight(q,i,true,coefficient);
+		auto w=factors.length?partialFractions(i,normalize,true):weight(q,i,true,coefficient);
 		return "∑("~i~":ℕ). "~guard~w~"·δ("~point~")["~axis~"]";
 	}
 	string cdf(string axis,bool normalize=false) const{
@@ -206,7 +262,7 @@ struct LatticeLaw{
 			auto k="⌈"~index(axis)~"⌉";
 			auto full=normalize?"1":mass.toString;
 			auto branch="if "~origin.toString~"≤"~axis~" then "~full~" else ";
-			if(factors.length) return branch~full~"-("~partialFractions(k,normalize,true)~")";
+			if(factors.length) return branch~full~"-("~partialSum(k~"-1",normalize)~")";
 			if(poisson||shape>1){
 				auto tail=poisson?"(1-gammaQ("~k~","~ratio.toString~"))":
 					"betaI("~ratio.toString~","~k~","~to!string(shape)~")";
@@ -219,14 +275,12 @@ struct LatticeLaw{
 			if(normalize) total=total/mass;
 			return branch~(total.one?"":total.toString~"·")~tail;
 		}
-		auto k="⌊"~index(axis)~"⌋+1";
-		if(factors.length)
-			return "if "~axis~"<"~origin.toString~" then 0 else "~partialFractions(k,normalize,true);
-		if(poisson||shape>1){
-			auto p=poisson?"gammaQ("~k~","~ratio.toString~")":
-				"betaI("~(Rational(1)-ratio).toString~","~to!string(shape)~","~k~")";
-			return "if "~axis~"<"~origin.toString~" then 0 else "~(normalize||mass.one?"":mass.toString~"·")~p;
-		}
+		auto floor="⌊"~index(axis)~"⌋", k=floor~"+1";
+		if(factors.length||!poisson&&shape>1)
+			return "if "~axis~"<"~origin.toString~" then 0 else "~partialSum(floor,normalize);
+		if(poisson)
+			return "if "~axis~"<"~origin.toString~" then 0 else "~(normalize||mass.one?"":mass.toString~"·")~
+				"gammaQ("~k~","~ratio.toString~")";
 		if(count) k="min("~k~","~to!string(count)~")";
 		auto total=initial/(Rational(1)-ratio);
 		if(normalize) total=total/mass;
@@ -252,12 +306,12 @@ bool latticeLaw(Arena a,Bindings b,BoundTerm root,out LatticeLaw law,uint wrappe
 	if(law.factors.length){
 		// Bound both coefficient growth and the size of the printed law.
 		import std.algorithm : sort;
-		uint degree;
+		size_t words;
 		foreach(f;law.factors){
-			if(f.q.words>8||f.q<=Rational(0)||f.q>=Rational(1)) return false;
-			degree+=f.s;
+			if(f.q<=Rational(0)||f.q>=Rational(1)) return false;
+			words+=f.q.words*f.s;
 		}
-		if(degree>16||law.count) return false;
+		if(words>4096||law.count) return false;
 		law.factors.sort!((u,v)=>u.q>v.q);
 	}
 	return (realStep?!law.stride.zero:law.stride.integral&&law.stride>Rational(0)&&law.origin.integral)&&
@@ -439,7 +493,7 @@ package struct Reader{
 	bool total(uint id,uint dimensions){
 		auto n=node(id);
 		if(n.op==BoundOp.scalar&&a.view(a.at(n.data)).op==Op.boolLit) return true;
-		Reader.Affine value;
+		AffineForm!0 value;
 		return affine(id,dimensions,value);
 	}
 	bool certain(uint id,uint dimensions,uint depth=0){
@@ -456,7 +510,7 @@ package struct Reader{
 			if(n.op!=BoundOp.distributionDirac) return false;
 			id=n.a;
 		}
-		Affine value;
+		AffineForm!0 value;
 		if(!affine(id,dimensions,value)) return false;
 		offset=value.offset; scale=value.slope[0];
 		foreach(i;1..dimensions) if(value.slope[i]!=scale) return false;
@@ -681,7 +735,7 @@ package struct Reader{
 		uint dimensions=1;
 		auto n=node(body);
 		while(n.op==BoundOp.distributionSum){
-			if(dimensions>=8||node(n.a).op!=BoundOp.lambda) return false;
+			if(node(n.a).op!=BoundOp.lambda) return false;
 			LatticeLaw term;
 			if(!draw(node(n.a).a,term,body)||!law.multiply(term)) return false;
 			n=node(body);
@@ -701,26 +755,38 @@ package struct Reader{
 		uint atom;
 		return leaf(id,dimensions,atom)&&point(atom,wrappers,law.origin,law.stride,dimensions);
 	}
-	bool read(uint id,out LatticeLaw law,uint wrappers,uint depth){
-		if(depth>24) return false;
-		auto root=node(id);
-		// An explicit rejection contributes zero. A Dirac containing
-		// the empty law is instead a tagged error and must survive.
-		if(root.op==BoundOp.distributionAdd){
-			foreach(swap;[false,true]){
+	// Strip constant scales and empty branches. A Dirac containing
+	// the empty law is instead a tagged error and must survive.
+	bool evidence(ref uint id,out Rational scale){
+		scale=Rational(1);
+		while(true){
+			auto root=node(id);
+			if(root.op==BoundOp.distributionScale){
+				Rational q;
+				if(!constant(root.a,q)) return false;
+				scale=scale*q;
+				id=root.b;
+			}else if(root.op==BoundOp.distributionAdd){
 				Rational weight;
 				uint other;
-				if(factor(swap?root.a:root.b,weight,other)&&node(other).op==BoundOp.distributionZero)
-					return read(swap?root.b:root.a,law,wrappers,depth+1);
-			}
-			return false;
+				bool empty(uint side){
+					return factor(side,weight,other)&&node(other).op==BoundOp.distributionZero;
+				}
+				if(empty(root.b)) id=root.a;
+				else if(empty(root.a)) id=root.b;
+				else return false;
+			}else return true;
 		}
-		if(root.op==BoundOp.distributionScale){
-			Rational weight;
-			if(!constant(root.a,weight)||!read(root.b,law,wrappers,depth+1)) return false;
-			law.initial=weight*law.initial;
-			return true;
-		}
+	}
+	bool read(uint id,out LatticeLaw law,uint wrappers,uint depth){
+		Rational scale;
+		if(!evidence(id,scale)||!readBody(id,law,wrappers,depth)) return false;
+		if(!scale.one) law.initial=scale*law.initial;
+		return true;
+	}
+	private bool readBody(uint id,out LatticeLaw law,uint wrappers,uint depth){
+		if(depth>24) return false;
+		auto root=node(id);
 		if(root.op==BoundOp.distributionSum&&node(root.a).op==BoundOp.lambda)
 			return row(node(root.a).a,law,wrappers);
 		if(root.op==BoundOp.distributionBind&&node(root.b).op==BoundOp.lambda){

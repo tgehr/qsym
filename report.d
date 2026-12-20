@@ -69,6 +69,9 @@ struct Report {
     import qsym.ir : Term;
     Term[] lengths; // arbitrary natural bounds with a scalar domain obligation
 
+    import qsym.orbit : LatticeCDF;
+    LatticeCDF lowerRay;
+
     bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
@@ -93,6 +96,7 @@ struct Report {
     string pointView(string axis, bool cumulative = false, bool numericBits = true) const {
         import std.array : join;
         import std.string : startsWith;
+        if (cumulative && lowerRay.display.length) return lowerRay.display;
         if (law.latticePMF.length && !cumulative) return law.latticePMF;
         if (law.display == "0") return "0";
         if (cumulative && (relation.startsWith("View") || law.coordinates.length)) return null;
@@ -1374,12 +1378,23 @@ private Report window(Arena a, FunctionResult result, bool markers, bool normali
     return report;
 }
 
-private Report counting(Arena a, FunctionResult result, bool markers, string axis) {
+private Report counting(Arena a, FunctionResult result, bool markers, string axis, bool normalize = true) {
     import qsym.countingreport : countingReport;
-    auto counts = countingReport(a,result,markers,axis);
+    auto counts = countingReport(a,result,markers,axis,normalize);
     if (!counts.tactic.length) return Report.init;
-    return Report(counts.law,"CountableEq",counts.tactic,counts.tactic,true,
-                  "exact (reported γ ξ ρ).unit");
+    auto report = counts.observed.length ?
+        Report(counts.law,counts.observed,counts.tactic,counts.meanTactic,true) :
+        Report(counts.law,"CountableEq",counts.tactic,counts.tactic,true,
+               "exact (reported γ ξ ρ).unit");
+    // With no convolution, retain the stronger proof on all total
+    // scores when available. The lower-ray proof applies in either case.
+    if (normalize && counts.single && !counts.observed.length) {
+        import qsym.powerseriesreport : powerSeriesReport;
+        auto row = powerSeriesReport(a,result,markers,axis);
+        if (row.tactic.length) report = Report(row.law,"Normalized",row.tactic,row.meanTactic,row.indexed);
+    }
+    report.lowerRay = counts.cumulative;
+    return report;
 }
 
 /// Only a checked-outcome query may treat a distribution-valued point
@@ -1436,8 +1451,11 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     }
     import qsym.geometricreport : geometricReport;
     auto series = geometricReport(a,result,axis);
-    if (series.tactic.length)
-        return Report(series.law,"Normalized",series.tactic,series.law.mean.length ? series.tactic : null,true);
+    if (series.tactic.length) {
+        auto report = Report(series.law,"Normalized",series.tactic,series.law.mean.length ? series.tactic : null,true);
+        report.lowerRay = series.cumulative;
+        return report;
+    }
     if (!result.bindings.integrateContinuous()) return probeReport(a,result,false,true,syntax);
     import qsym.intervalimage : intervalImage;
     import qsym.finiteimages : finiteImages;
@@ -1778,7 +1796,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
     if (!law.literal.length) {
         auto band = window(a,result,markers,false,axis);
         if (band.available) return band;
-        auto counts = counting(a,result,markers,axis);
+        auto counts = counting(a,result,markers,axis,false);
         if (counts.available) return counts;
         import qsym.geometricgrid : geometricGrid;
         auto grid = geometricGrid(a,result,markers,false);
