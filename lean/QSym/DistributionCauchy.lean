@@ -36,7 +36,7 @@ private theorem quadratic_kernel {a b c k : ℝ} (ha : a ≠ 0) (hk : 0 < k)
     ring
   rw [eq, kernel, mul_inv_rev, inv_div, mul_comm]
 
-private theorem quadratic_integral {a b c k : ℝ} (ha : a ≠ 0) (hk : 0 < k)
+theorem quadratic_integral {a b c k : ℝ} (ha : a ≠ 0) (hk : 0 < k)
     (he : k = a*c - b^2) :
     Integrable (fun x : ℝ => (c + 2*b*x + a*x^2)⁻¹) ∧
       (∫ x : ℝ, (c + 2*b*x + a*x^2)⁻¹) = (a/|a|) * Real.pi / √k := by

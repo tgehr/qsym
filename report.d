@@ -1440,6 +1440,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     }
     if (powers.tactic.length)
         return Report(powers.law,"Normalized",powers.tactic,powers.meanTactic,powers.indexed);
+    import qsym.quadraticdensity : quadraticDensity;
+    auto quadraticLaw = quadraticDensity(a,result,markers);
+    if (quadraticLaw.available) return quadraticLaw;
     auto remainder = zeroDensityReport(a,result,markers,true);
     if (remainder.law.literal.length) return remainder;
     import qsym.factorreport : factorReport;
@@ -1822,6 +1825,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         if (grid.tactic.length) return Report(grid.law,"TotalEq",grid.tactic,grid.meanTactic);
         auto layered = nestedReport(a,result,markers,false,syntax,nestedMarkers);
         if (layered.available) return layered;
+        import qsym.quadraticdensity : quadraticDensity;
+        auto quadraticLaw = quadraticDensity(a,result,markers);
+        if (quadraticLaw.available) return quadraticLaw;
         auto remainder = zeroDensityReport(a,result,markers,false);
         if (remainder.law.literal.length) return remainder;
         // A transport preserves mass, including off-support failure
