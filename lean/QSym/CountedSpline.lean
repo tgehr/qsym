@@ -294,8 +294,10 @@ theorem inspect (hm : m ≠ 0) (hw : w.1 < w.2) (n : ℕ) (s : ℝ) :
     exact translated (Uniform.pdf w.1 w.2) (m*s) f
   | k+2 => exact observe_walk hm hw (by omega) _
 
-theorem Evolution.value (h : Evolution n m w F σ terminal) (s : ℝ)
-    (mass : massValue (Recursion.iterate F (n+1) (σ n s)) = some 1) :
+/-- A defined mass witnesses that the stabilized approximant is present.
+It need not already be normalized. -/
+theorem Evolution.value (h : Evolution n m w F σ terminal) (s : ℝ) {k : ℝ}
+    (mass : massValue (Recursion.iterate F (n+1) (σ n s)) = some k) :
     ((Atomic.functionValue (some F)).bind (fun f => (some (σ n s)).bind f)) =
       Recursion.iterate F (n+1) (σ n s) := by
   cases e : Recursion.iterate F (n+1) (σ n s) with

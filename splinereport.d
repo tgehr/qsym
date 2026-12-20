@@ -324,53 +324,29 @@ private struct UniformWalk {
 
     bool read(Arena a, FunctionResult result) {
         import qsym.randomwalkchecked : Walk;
+        uint stop;
+        if (!readStep(a,result,result.reduction.output.id,stop)) return false;
+        auto w = Walk(a,result.bindings);
+        return w.parameter(w.inside(stop,BoundOp.distributionDirac),0) ||
+            terminal.read(a,result,stop,true);
+    }
+
+    bool readStep(Arena a, FunctionResult result, uint root, out uint stop, bool draw = false) {
+        import qsym.randomwalkchecked : Walk;
         import qsym.orbit : Reader;
-        import qsym.ir : Builtin, Op, Sort;
+        import qsym.orderedpath : CountedPath;
         auto b = result.bindings;
         auto w = Walk(a,b);
         auto reader = Reader(a,b);
-        auto app = w.node(result.reduction.output.id);
-        uint start, initial;
-        if (app.op != BoundOp.apply || !w.pair(app.b,start,initial) ||
-            !reader.constant(initial,seed)) return false;
-        auto loop = w.inside(app.a,BoundOp.distributionKernel);
-        auto branch = w.node(w.inside(w.inside(loop,BoundOp.lambda),BoundOp.lambda));
-        if (branch.op != BoundOp.conditional) return false;
-        auto test = w.node(branch.a);
-        upward = w.builtin(branch.a,Builtin.ltZ);
-        if (upward) {
-            Rational zero;
-            if (!reader.constant(start,zero) || !zero.zero ||
-                !w.variable(w.inside(test.a,BoundOp.first),0) ||
-                !w.scalar(test.b,Op.builtin,Sort.integer)) return false;
-            auto end = a.view(a.at(w.node(test.b).data));
-            if (end.value != Builtin.castNZ) return false;
-            count = a.at(end.a);
-        } else {
-            if (!w.naturalTerm(start) || !w.primitive(branch.a,Op.not_) ||
-                !w.builtin(test.a,Builtin.nonzeroZ)) return false;
-            auto castId = w.node(test.a).a;
-            if (!w.builtin(castId,Builtin.castNZ) ||
-                !w.variable(w.inside(w.node(castId).a,BoundOp.first),0)) return false;
-            count = a.at(w.node(start).data);
-        }
-        auto stop = upward ? branch.c : branch.b;
-        if (!w.parameter(w.inside(stop,BoundOp.distributionDirac),0) &&
-            !terminal.read(a,result,stop,true)) return false;
-        auto step = w.node(upward ? branch.b : branch.c);
-        auto call = w.node(w.inside(step.b,BoundOp.lambda));
-        uint next, arg;
-        if (step.op != BoundOp.distributionBind || call.op != BoundOp.apply ||
-            !w.variable(call.a,2) || !w.pair(call.b,next,arg) || !w.variable(arg,0) ||
-            !w.builtin(next,upward ? Builtin.addZ : Builtin.subN)) return false;
-        auto index = w.node(next);
-        Rational unit;
-        if (!w.variable(w.inside(index.a,BoundOp.first),1) ||
-            !reader.constant(index.b,unit) || !unit.one) return false;
-
+        CountedPath path;
+        if (!path.read(a,b,root) ||
+            !(draw ? w.variable(path.initial,0) : reader.constant(path.initial,seed))) return false;
+        count = path.count;
+        upward = path.upward;
+        stop = path.stop;
         // Compose the deterministic images from outside in. No
         // dependence on the loop index or another draw is admitted.
-        auto id = step.a;
+        auto id = path.transition;
         uint coordinate(uint i) {
             return w.variable(i,0) ? 0 : w.parameter(i,1) ? 1 : uint.max;
         }
@@ -401,7 +377,7 @@ private struct UniformWalk {
 /// With geometric widths retain a sum over subsets instead of materializing
 /// exponentially many distinct knots.
 private string walkDensity(UniformWalk walk, Interval box, Rational count, string n,
-                           bool symbolic, string used, out string mean) {
+                           bool symbolic, string used, out string mean, bool compact = false) {
     import std.conv : text;
     import std.string : indexOf;
     auto m = walk.scale;
@@ -422,7 +398,7 @@ private string walkDensity(UniformWalk walk, Interval box, Rational count, strin
     // equality would give a polynomial with coefficients 0,±1 and
     // a nonzero rational root of magnitude other than one. Use the
     // factored formula directly if the shifts alone exceed the layout.
-    bool small = !symbolic && count <= Rational(expandedBytes/16);
+    bool small = !compact && !symbolic && count <= Rational(expandedBytes/16);
     if (small && !mag.one) {
         size_t terms = 1;
         foreach (_; 0..count.integer)
@@ -538,6 +514,322 @@ private string walkDensity(UniformWalk walk, Interval box, Rational count, strin
     return endpoints(n,degree,lower,multiple(d,r ~ "^@i@"),scale,used,rest);
 }
 
+private string terminalDisplay(UniformWalk walk, Rational count, string n,
+        bool symbolic, string axis, out string mean, out string pdf, out string[] exceptions, bool compact = false, bool collect = false) {
+    import std.algorithm : min, max;
+    import std.conv : text;
+    import qsym.uniformreport : uniformLaw;
+    auto tail = walk.terminal, box = walk.innovation();
+    auto c = tail.coefficient, shift = tail.offset;
+    string display;
+    // Apply the final linear map to the initial state and the
+    // innovations. Its translation only occurs once, after iteration.
+    walk.seed = walk.seed*c;
+    auto u = c*box.lo, v = c*box.hi;
+    auto scaled = Interval(min(u,v),max(u,v));
+    // Empty products and resets can leave no continuous component.
+    string atRank(bool positive, out string average, out string densityText) {
+        auto x = (positive ? walk.scale*walk.seed : walk.seed)+shift;
+        auto xs = tail.boxes;
+        if (positive && !c.zero) xs = [scaled] ~ xs;
+        auto mu = x;
+        foreach (w; xs) mu = mu+(w.lo+w.hi)/Rational(2);
+        average = mu.toString;
+        if (!xs.length) return "δ(" ~ x.toString ~ ")[@axis@]";
+        if (xs.length == 1)
+            densityText = uniformLaw(Interval(x+xs[0].lo,x+xs[0].hi)).density;
+        else densityText = density(xs,x,axis ~ n);
+        return densityText ~ "·λ[@axis@]";
+    }
+    if (!symbolic && (count.zero || count.one))
+        return atRank(count.one,mean,pdf);
+    if (walk.scale.zero || c.zero) {
+        display = atRank(true,mean,pdf);
+        if (symbolic && !c.zero) {
+            string first, unused;
+            auto zero = atRank(false,first,unused);
+            if (collect) exceptions = [zero];
+            else display = text("if ",n,"=0 then ",zero," else ",display);
+            if (mean != first) mean = text("if ",n,"=0 then ",first," else ",mean);
+        }
+    } else {
+        pdf = walkDensity(walk,scaled,count,n,symbolic,axis ~ n,mean,compact);
+        display = pdf ~ "·λ[@axis@]";
+        if (symbolic && tail.boxes.length < 2) {
+            string ignored, unused;
+            auto zero = atRank(false,ignored,unused);
+            auto one = tail.boxes.length ? null : atRank(true,ignored,unused);
+            if (collect) exceptions = one.length ? [zero,one] : [zero];
+            else {
+                if (one.length) display = text("if ",n,"=1 then ",one," else ",display);
+                display = text("if ",n,"=0 then ",zero," else ",display);
+            }
+        }
+    }
+    return display;
+}
+
+/// Linear combination, either around a ranked application or at its
+/// exit. Preserve the tree for the proof. Only the displayed densities
+/// and moments are collected, after certifying existence at every leaf.
+private auto mixture(Arena a, FunctionResult result, string axis, FunctionSyntax* syntax) {
+    import qsym.gaussianreport : Gaussian, weight;
+    import qsym.ir : Term;
+    import qsym.randomwalkchecked : Walk;
+    import qsym.report : Report;
+    import qsym.rowproduct : lengthNames;
+    import std.algorithm : min, max;
+    import std.array : join, replace;
+    import std.conv : text;
+
+    auto b = result.bindings;
+    auto w = Walk(a,b);
+    auto root = result.reduction.output.id;
+    auto recursive = b.containsFixed(root);
+    if (!recursive && w.node(root).op != BoundOp.distributionAdd) return Report.init;
+    bool symbolic, convolved;
+    Term[] lengths;
+    Rational mass;
+    string steps;
+    struct Sum {
+        Rational[string] coefficients;
+        string[] keys;
+
+        void add(Rational c, string x) {
+            if (c.zero) return;
+            if (x !in coefficients) keys ~= x;
+            coefficients[x] = coefficients.get(x,Rational(0)) + c;
+        }
+        string render() {
+            string outp;
+            foreach (x; keys) {
+                auto c = coefficients[x];
+                if (c.zero) continue;
+                if (c < Rational(0)) { outp ~= "-"; c = -c; }
+                else if (outp.length) outp ~= "+";
+                if (!x.length) outp ~= c.toString;
+                else outp ~= (c.one ? "" : c.toString ~ "·") ~ x;
+            }
+            return outp.length ? outp : "0";
+        }
+    }
+    // Collect equal translates and factor out the common base measure.
+    // Small ranks can have atoms, so collect those separately.
+    struct Component { Rational factor; string count, body; string[] edges; }
+    Component[] laws;
+    Sum means;
+    string collected() {
+        import std.string : endsWith;
+        enum dx = "·λ[@axis@]";
+        string common;
+        bool mixed;
+        size_t ranks;
+        foreach (piece; laws) if (piece.edges.length) {
+            if (common.length && common != piece.count) mixed = true;
+            common = piece.count;
+            ranks = max(ranks,piece.edges.length);
+        }
+        string at(size_t rank) {
+            Sum sum, densities;
+            foreach (piece; laws) {
+                auto body = rank < piece.edges.length ? piece.edges[rank] : piece.body;
+                if (mixed && piece.edges.length) {
+                    body = piece.body;
+                    foreach_reverse (i,e; piece.edges)
+                        body = text("if ",piece.count,"=",i," then ",e," else ",body);
+                    body = "(" ~ body ~ ")";
+                }
+                if (body.endsWith(dx)) densities.add(piece.factor,body[0..$-dx.length]);
+                else sum.add(piece.factor,body);
+            }
+            if (densities.keys.length) {
+                auto pdf = densities.render();
+                if (densities.keys.length > 1) pdf = "(" ~ pdf ~ ")";
+                sum.add(Rational(1),pdf ~ dx);
+            }
+            return sum.render();
+        }
+        auto output = at(ranks);
+        if (!mixed) foreach_reverse (i; 0..ranks)
+            output = text("if ",common,"=",i," then ",at(i)," else ",output);
+        return output;
+    }
+
+    // Move a sum or a constant scale through a spine of real binds.
+    // Only manufacture the two premise terms. The export proves the
+    // distributivity step with integrability supplied by the leaves.
+    bool split(uint id, out uint left, out uint right, out Rational scale) {
+        auto v = w.node(id);
+        right = uint.max;
+        if (v.op == BoundOp.distributionAdd) { left=v.a; right=v.b; return true; }
+        if (w.scaleWeight(id,scale)) { left=v.b; return scale>=Rational(0); }
+        if (v.op != BoundOp.distributionBind || w.node(v.b).op != BoundOp.lambda ||
+            b.typePool.view(b.typePool.view(b.type(b.at(v.b))).fields[0]).kind != TypeKind.real_) return false;
+        auto op = w.node(v.a).op;
+        bool source = op == BoundOp.distributionAdd || op == BoundOp.distributionScale;
+        if (!split(source ? v.a : w.node(v.b).a,left,right,scale)) return false;
+        uint lift(uint part) {
+            return b.distribution(b.context(b.at(id)),v.op,source ?
+                [b.at(part),b.at(v.b)] : [b.at(v.a),b.lambda(b.at(part))]).id;
+        }
+        left=lift(left);
+        if (right!=uint.max) right=lift(right);
+        return true;
+    }
+    string linear(uint id, Rational factor, string delegate(uint,Rational) @safe leaf, bool exit = false) {
+        auto bind = w.node(id).op == BoundOp.distributionBind;
+        uint left, right;
+        Rational c;
+        if ((bind && !exit) || !split(id,left,right,c)) return leaf(id,factor);
+        auto tactic = bind ? "\n  qsym_mix_bind_" : "\n  qsym_mix_";
+        if (right != uint.max) {
+            steps ~= tactic ~ "add";
+            auto l = linear(left,factor,leaf,exit), r = linear(right,factor,leaf,exit);
+            if (!l.length || !r.length) return null;
+            return "(.add " ~ l ~ " " ~ r ~ ")";
+        }
+        steps ~= tactic ~ "scale";
+        auto body = linear(left,c*factor,leaf,exit);
+        if (!body.length) return null;
+        return "(.scale (" ~ c.toString ~ ") " ~ body ~ ")";
+    }
+
+    string component(uint id, Rational factor) {
+        UniformWalk walk;
+        uint stop;
+        Interval prefix;
+        Gaussian g;
+        bool drawn, uniformInput;
+        auto v = w.node(id);
+        // The same linear combination may already have been unfolded.
+        // Treat a finite affine image as the exit at rank zero.
+        if (!b.containsFixed(id)) {
+            UniformTree tree;
+            if (tree.read(a,result,id,false) && tree.boxes.length) {
+                import qsym.uniformreport : uniformLaw;
+                steps ~= "\n  qsym_mix_point\n  qsym_mix_leaf" ~ tree.proof;
+                auto xs = tree.boxes;
+                convolved |= xs.length > 1;
+                auto pdf = xs.length == 1 ? uniformLaw(xs[0]).density : factored(xs,Rational(0),axis);
+                laws ~= Component(factor,null,pdf ~ "·λ[@axis@]");
+                mass = mass+factor;
+                foreach (box; xs) means.add(factor*(box.lo+box.hi)/Rational(2),"");
+                return "(.point 0 (.leaf 0 0 [" ~ tree.args.join(",") ~ "]))";
+            }
+        }
+        if (v.op == BoundOp.distributionBind && w.node(v.b).op == BoundOp.lambda) {
+            uniformInput = interval(a,b,v.a,prefix);
+            drawn = uniformInput || weight(a,b,w.node(v.a),g);
+            if (drawn) id = w.node(v.b).a;
+        }
+        if (!walk.readStep(a,result,id,stop,drawn)) {
+            import qsym.orbit : Reader;
+            Rational x;
+            if (drawn || v.op != BoundOp.distributionDirac ||
+                b.typePool.view(b.type(b.at(v.a))).kind != TypeKind.real_ ||
+                !Reader(a,b).constant(v.a,x)) return null;
+            steps ~= "\n  qsym_mix_point\n  qsym_mix_leaf\n  qsym_tree_point";
+            laws ~= Component(factor,null,"δ(" ~ x.toString ~ ")[@axis@]");
+            mass = mass+factor;
+            means.add(factor*x,"");
+            return "(.point (" ~ x.toString ~ ") (.leaf 1 0 []))";
+        }
+        string n, N;
+        Rational count;
+        auto unknown = !a.isNumber(walk.count);
+        if (!unknown) {
+            count = a.number(walk.count).re;
+            n = N = count.toString;
+        } else {
+            symbolic = true;
+            if (syntax is null || !lengthNames(a,walk.count,*syntax,lengths,n,N)) return null;
+        }
+        auto box = walk.innovation(), m = walk.scale;
+        auto bounds = text(" (",box.lo.toString,",",box.hi.toString,") ");
+        auto seed = walk.seed, y = fresh("y",axis ~ n);
+        string wrap;
+        auto mergeBox = uniformInput && m.one;
+        if (drawn) {
+            seed = uniformInput ? (prefix.lo+prefix.hi)/Rational(2) : g.mean;
+            steps ~= mergeBox ? "\n  qsym_mix_box y" ~ prefix.arguments :
+                uniformInput ? "\n  qsym_mix_uniform y" ~ prefix.arguments : "\n  qsym_mix_gauss y";
+            auto source = uniformInput ? "(.uniform" ~ prefix.arguments ~ ")" :
+                text("(.gauss (",g.mean.toString,") (",g.variance.toString,"))");
+            wrap = "(.draw " ~ source ~ " (fun y => ";
+        }
+        steps ~= (walk.upward ? "\n  qsym_mix_range (" ~ N ~ " : ℤ)" : "\n  qsym_mix_loop") ~
+            walk.source.arguments ~ text(" (",walk.slope.toString,") (",walk.offset.toString,")") ~
+            "\n  intro u0\n  qsym_terminal_stop";
+
+        string exit(uint row, Rational probability) @safe {
+            UniformTree tree;
+            if (!tree.read(a,result,row,true)) return null;
+            steps ~= "\n  qsym_mix_leaf" ~ tree.proof;
+            auto c = tree.coefficient;
+            walk.terminal = tree;
+            if (mergeBox && !c.zero) {
+                auto u = c*prefix.lo, v = c*prefix.hi;
+                walk.terminal.boxes = [Interval(min(u,v),max(u,v))] ~ tree.boxes;
+            }
+            string pdf, mean;
+            string[] edges;
+            auto law = terminalDisplay(walk,count,n,unknown,axis ~ y,mean,pdf,edges,true,!drawn || mergeBox);
+            if (drawn && !mergeBox) {
+                if (syntax is null) return null;
+                // A random seed translates the density argument. At
+                // rank zero translate the point of an atom instead.
+                auto shift = (c.one ? "" : "(" ~ c.toString ~ ")·") ~
+                    (m.one ? "" : "(" ~ m.toString ~ ")^(" ~ n ~ ")·") ~ y;
+                if (!c.zero) {
+                    law = law.replace("@axis@", "(@axis@-" ~ shift ~ ")")
+                        .replace("λ[(@axis@-" ~ shift ~ ")]","λ[@axis@]");
+                    if (unknown && !tree.boxes.length) {
+                        auto point = (c.one ? "" : "(" ~ c.toString ~ ")·") ~ y ~ displacement(-tree.offset);
+                        law = law.replace("δ(" ~ tree.offset.toString ~ ")[(@axis@-" ~ shift ~ ")]",
+                                          "δ(" ~ point ~ ")[@axis@]");
+                    }
+                }
+                auto source = result;
+                source.reduction.output = b.at(v.a);
+                law = text("(∫(",y,":ℝ). (",law,")·(",syntax.formatAt(a,source,y),"))");
+            }
+            laws ~= Component(probability,n,law,edges);
+            mass = mass + probability;
+            auto center = (box.lo+box.hi)/Rational(2);
+            auto bias = tree.offset;
+            foreach (q; tree.boxes) bias = bias+(q.lo+q.hi)/Rational(2);
+            if (m.one) {
+                means.add(probability*(bias+c*seed+c*center*count),"");
+                if (unknown) {
+                    import std.string : indexOf;
+                    means.add(probability*c*center,n.indexOf("+") >= 0 ? "(" ~ n ~ ")" : n);
+                }
+            } else {
+                auto fixed = center/(Rational(1)-m);
+                means.add(probability*(bias+c*fixed),"");
+                means.add(probability*c*(seed-fixed),"(" ~ m.toString ~ ")^(" ~ n ~ ")");
+            }
+            return text("(.leaf (",c.toString,") (",tree.offset.toString,") [",tree.args.join(","),"])");
+        }
+        auto e = linear(stop,factor,&exit,true);
+        if (!e.length) return null;
+        if (mergeBox) return text("(.drawBox",prefix.arguments," (",N,")",bounds,e,")");
+        return text(wrap,"(.walk (",N,") ",drawn ? "y" : "(" ~ seed.toString ~ ")",
+                    " (",m.toString,")",bounds,e,")",drawn ? "))" : "");
+    }
+
+    auto model = linear(root,Rational(1),&component);
+    if (!model.length || !mass.one || (!recursive && !convolved)) return Report.init;
+    auto value = "Distribution.Uniform.Spline.Mixture.law " ~ model;
+    auto proof = "qsym_mix_begin " ~ model ~ steps;
+    auto law = Collected(collected(),"ℝ",value,"1","fun x => (x : ℝ)",means.render,"0","1");
+    auto report = Report(law,"BoundedEq",proof,proof,true,"qsym_mix_mass");
+    report.symbolicLaw = symbolic;
+    report.lengths = lengths;
+    report.leanMean = "Distribution.Uniform.Spline.Mixture.mean " ~ model;
+    return report;
+}
+
 package auto countedSpline(Arena a, FunctionResult result, string axis,
                            FunctionSyntax* syntax) {
     import qsym.report : Report;
@@ -546,7 +838,8 @@ package auto countedSpline(Arena a, FunctionResult result, string axis,
     import std.conv : text;
     UniformWalk walk;
     if (result.bindings is null || result.lowered || result.exhausted || result.scalarOnly ||
-        !result.bindings.integrateContinuous() || !walk.read(a,result)) return Report.init;
+        !result.bindings.integrateContinuous()) return Report.init;
+    if (!walk.read(a,result)) return mixture(a,result,axis,syntax);
     string n, N;
     Term[] lengths;
     auto symbolic = !a.isNumber(walk.count);
@@ -574,44 +867,9 @@ package auto countedSpline(Arena a, FunctionResult result, string axis,
             text(" (",walk.slope.toString,") (",walk.offset.toString,")") ~ box.arguments ~
             suffix ~ "\n  intro u0\n  qsym_terminal_stop" ~ tail.proof;
         auto value = "Distribution.Uniform.Spline.terminalLaw" ~ args ~ bounds ~ suffix;
-        string pdf, mean, display;
-        // Apply the final linear map to the initial state and the
-        // innovations. Its translation only occurs once, after iteration.
-        walk.seed = walk.seed*c;
-        auto u = c*box.lo, v = c*box.hi;
-        auto scaled = Interval(min(u,v),max(u,v));
-        // Empty products and resets can leave no continuous component.
-        string atRank(bool positive, out string average, out string densityText) {
-            auto x = (positive ? walk.scale*walk.seed : walk.seed)+shift;
-            auto xs = tail.boxes;
-            if (positive && !c.zero) xs = [scaled] ~ xs;
-            auto mu = x;
-            foreach (w; xs) mu = mu+(w.lo+w.hi)/Rational(2);
-            average = mu.toString;
-            if (!xs.length) return "δ(" ~ x.toString ~ ")[@axis@]";
-            if (xs.length == 1)
-                densityText = uniformLaw(Interval(x+xs[0].lo,x+xs[0].hi)).density;
-            else densityText = density(xs,x,axis ~ n);
-            return densityText ~ "·λ[@axis@]";
-        }
-        if (walk.scale.zero || c.zero) {
-            display = atRank(true,mean,pdf);
-            if (symbolic && !c.zero) {
-                string first, unused;
-                auto zero = atRank(false,first,unused);
-                display = text("if ",n,"=0 then ",zero," else ",display);
-                if (mean != first) mean = text("if ",n,"=0 then ",first," else ",mean);
-            }
-        } else {
-            pdf = walkDensity(walk,scaled,count,n,symbolic,axis ~ n,mean);
-            display = pdf ~ "·λ[@axis@]";
-            if (symbolic && tail.boxes.length < 2) {
-                string ignored, unused;
-                if (!tail.boxes.length)
-                    display = text("if ",n,"=1 then ",atRank(true,ignored,unused)," else ",display);
-                display = text("if ",n,"=0 then ",atRank(false,ignored,unused)," else ",display);
-            }
-        }
+        string pdf, mean;
+        string[] unused;
+        auto display = terminalDisplay(walk,count,n,symbolic,axis,mean,pdf,unused);
         auto law = Collected(display,"ℝ",value,"1","fun x => (x : ℝ)",mean,"0","1");
         if (!symbolic) law.density = pdf;
         auto report = Report(law,"BoundedEq",steps,steps,true,"qsym_terminal_mass");
