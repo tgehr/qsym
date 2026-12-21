@@ -24014,9 +24014,19 @@ final class Bindings{
 		// are strict, to a mask, to another guard or to the top of the
 		// weight. The first such guard of `body`, raised as far as it
 		// goes: `path` leads to it and `levels` is the number of
-		// operations that it leaves.
-		BoundTerm raisedGuard(uint body,out uint[] path,out uint levels) @safe {
+		// operations that it leaves. With `masks` it passes the masks too:
+		// under a mask that is off a guard is not asked, so around the
+		// mask it holds where the mask is off as well, and
+		// `[x≤1]·(guard(v≠0,b))` is `guard(¬(x≤1)∨v≠0,[x≤1]·b)`. At the
+		// top of the weight it then stands as the simplifier writes the
+		// domain of a weight: the negations of the bounds in their order
+		// and at last a condition.
+		BoundTerm raisedGuard(uint body,out uint[] path,out uint levels,bool masks=false) @safe {
 			auto inner=context(at(body)),real_=scalarType(Sort.real_); bool rising; uint fuel=256,count; uint[] found;
+			BoundTerm past(uint mask,BoundTerm condition){
+				auto truth=arena.boolean(true);
+				return primitive(arena.or_(truth,truth),[primitive(arena.not_(truth),[at(mask)]),condition]);
+			}
 			BoundTerm visit(uint id,uint[] here){
 				auto q=nodes[id];
 				if(!fuel||q.c!=uint.max||q.op!=BoundOp.primitive&&q.op!=BoundOp.guard) return BoundTerm.init;
@@ -24025,14 +24035,18 @@ final class Bindings{
 				foreach(i,child;children){
 					if(type(child)!=real_) continue;
 					bool strict=q.op==BoundOp.primitive&&type(at(id))==real_&&conditionalStrict(q,i==1);
+					bool masked=masks&&i==1&&type(at(id))==real_&&primitiveOp(id,Op.mask);
 					auto c=node(child);
-					if(strict&&c.op==BoundOp.guard&&!depends(at(c.a),0)){
+					if((strict||masked)&&c.op==BoundOp.guard&&!depends(at(c.a),0)){
 						rising=true; count=1; found=here~cast(uint)i; children[i]=at(c.b);
-						return guard(at(c.a),rebuild(at(id),inner,children));
+						return guard(masked?past(q.a,at(c.a)):at(c.a),rebuild(at(id),inner,children));
 					}
 					auto changed=visit(child.id,here~cast(uint)i);
 					if(changed!=BoundTerm.init){
-						if(rising&&strict){ auto g=node(changed); children[i]=at(g.b); ++count; return guard(at(g.a),rebuild(at(id),inner,children)); }
+						if(rising&&(strict||masked)){
+							auto g=node(changed); children[i]=at(g.b); ++count;
+							return guard(masked?past(q.a,at(g.a)):at(g.a),rebuild(at(id),inner,children));
+						}
 						rising=false; children[i]=changed; return rebuild(at(id),inner,children);
 					}
 				}
@@ -24049,16 +24063,21 @@ final class Bindings{
 		// term. Taken last, where no step applies: the observation of the
 		// weight with these guards raised, one step for each, if it can
 		// then be observed with the guards that meet taken together and
-		// as the simplifier then writes it.
+		// as the simplifier then writes it. A guard under the mask of the
+		// bounds around a value that the observations do not read as it
+		// is written, `[0≤x∧x≤1]·(guard(v≠0,(x+v⁻¹)^2))`, is not read
+		// there either. So where that fails the guards are raised past
+		// the masks, to the top of the weight, where the steps for the
+		// domain of a weight read them.
 		static struct Raised{ uint body; uint[] path; uint levels; }
-		BoundTerm raisedMass(BoundTerm t,out Raised[] steps,uint depth=0) @safe {
+		BoundTerm raisedMassTo(BoundTerm t,out Raised[] steps,uint depth,bool masks) @safe {
 			auto n=node(t); uint[] bodies;
 			if(depth>8||n.op!=BoundOp.distributionMass||nodes[n.a].op!=BoundOp.distributionWeight||nodes[nodes[n.a].b].op!=BoundOp.distributionLebesgue||
 				!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
 			auto body=bodies[0],inner=context(at(body)); if(type(variable(inner,0))!=scalarType(Sort.real_)) return BoundTerm.init;
 			Raised[] found;
 			while(found.length<8){
-				uint[] path; uint levels; auto next=raisedGuard(body,path,levels);
+				uint[] path; uint levels; auto next=raisedGuard(body,path,levels,masks);
 				if(next==BoundTerm.init) break;
 				found~=Raised(next.id,path,levels); body=next.id;
 			}
@@ -24078,9 +24097,18 @@ final class Bindings{
 			// What the simplifier makes of the new weight in its usual mode
 			// is what the steps will see.
 			auto settled=inheritHint(at(nodes[n.a].a),lambda(together(body)));
-			foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
+			// Past the masks the guards meet the one that the simplifier puts
+			// around the weight for its domain: taken together again.
+			foreach(round;0..(masks?8:4)){
+				auto again=rewritten(settled,false); if(again==BoundTerm.init) break;
+				settled=masks?inheritHint(again,lambda(together(node(again).a))):again;
+			}
 			if(!observable(distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[settled,at(nodes[n.a].b)])]),depth+1)) return BoundTerm.init;
 			steps=found; return mass(at(body));
+		}
+		BoundTerm raisedMass(BoundTerm t,out Raised[] steps,uint depth=0) @safe {
+			auto reached=raisedMassTo(t,steps,depth,false);
+			return reached!=BoundTerm.init?reached:raisedMassTo(t,steps,depth,true);
 		}
 		bool observed(BoundTerm inside,uint depth) @safe {
 			IntegralSolution trial; bool found=integrateSteps(inside,trial)!=BoundTerm.init;
@@ -40810,13 +40838,23 @@ final class Bindings{
 		// evidence, up to the depth `depth`, where the guard stands. `to`
 		// is the new term at that place, under a binder of the sort
 		// `field`; `domain` is the condition of the guard there.
-		string raisedLift(uint id,size_t depth,uint to,const(uint)[] path,string leaf,string domain,string field){
+		// Where the guard passed a mask, `condition` is its condition at
+		// that depth, the negation of the mask or what it was below.
+		string raisedLift(uint id,size_t depth,uint to,const(uint)[] path,string leaf,string domain,string field,uint condition=uint.max){
 			if(depth==path.length) return leaf;
 			string evalUnder(uint id){ return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar ."~field~") (some x) ρ))"; }
-			auto q=nodes[id],r=nodes[to],op=valueOperation(q); bool right=path[depth]==1;
-			auto inner=raisedLift(right?q.b:q.a,depth+1,right?r.b:r.a,path,leaf,domain,field),bare=evalUnder(right?r.b:r.a);
+			auto q=nodes[id],r=nodes[to],op=valueOperation(q); bool right=path[depth]==1,masked=right&&primitiveOp(id,Op.mask);
+			if(masked) enforce(condition!=uint.max&&primitiveOp(condition,Op.or_)&&primitiveOp(nodes[condition].a,Op.not_)&&nodes[nodes[condition].a].a==q.a,
+				"missing guard that passed a mask");
+			auto below=masked?nodes[condition].b:condition,domainBelow=masked?evalUnder(below):domain;
+			auto inner=raisedLift(right?q.b:q.a,depth+1,right?r.b:r.a,path,leaf,domainBelow,field,below),bare=evalUnder(right?r.b:r.a);
 			// The guard itself is the first evidence where it was there before.
 			bool first=leaf=="rfl"&&depth+1==path.length;
+			if(masked){
+				auto m=evalUnder(q.a),f="(fun z => "~op~" "~m~" z)";
+				auto law="(Distribution.StepSource.mask_guard (α := ℝ) "~m~" "~domainBelow~" "~bare~")";
+				return first?law:"(Eq.trans (congrArg "~f~" "~inner~") "~law~")";
+			}
 			if(q.b==uint.max){
 				auto law="(Binding.guard_map_strict "~op~" rfl "~domain~" "~bare~")";
 				return first?law:"(Eq.trans (congrArg "~op~" "~inner~") "~law~")";
@@ -45888,7 +45926,7 @@ final class Bindings{
 					string wrap(uint id,size_t depth,uint to){
 						if(depth==stands){
 							enforce(nodes[to].op==BoundOp.guard,"missing guard that left the strict operations of a weight");
-							return raisedLift(id,depth,nodes[to].b,path,"rfl","("~name(nodes[to].a)~".eval ξ (Binding.Env.cons (a := .scalar ."~field~") (some x) ρ))",field);
+							return raisedLift(id,depth,nodes[to].b,path,"rfl","("~name(nodes[to].a)~".eval ξ (Binding.Env.cons (a := .scalar ."~field~") (some x) ρ))",field,nodes[to].a);
 						}
 						auto q=nodes[id],r=nodes[to]; bool right=path[depth]==1;
 						if(q.b==uint.max) return "(congrArg "~valueOperation(q)~" "~wrap(q.a,depth+1,r.a)~")";

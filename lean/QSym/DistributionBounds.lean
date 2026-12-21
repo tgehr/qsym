@@ -2052,6 +2052,16 @@ theorem guard_implied {α : Type} (x : Option α) (d g : Option Bool) {t : Optio
     have hg : g = some true := h
     rw [hg]; rfl
 
+/-- A guard under a mask is one around the mask, by the condition of the
+mask as well: where the mask is off its value is not asked for, and neither
+is the guard; where the mask is on the guard is the one that was under it. -/
+theorem mask_guard {α : Type} [Zero α] (c p : Option Bool) (x : Option α) :
+    Value.mask c (Binding.guardValue p x) =
+      Binding.guardValue (Value.or (Value.not c) p) (Value.mask c x) := by
+  cases c with
+  | none => rfl
+  | some b => cases b <;> rfl
+
 /-- Under a guard an equation is asked only where the guard holds: where it
 does not, both sides are undefined whatever is under the guard. -/
 theorem guard_given {α : Type} (g : Option Bool) {x y : Option α}

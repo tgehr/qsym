@@ -3604,7 +3604,7 @@ private Case[] cases(){
 	Case("NestedPartThree","∫dz [0≤z]·[z≤1]·(∫dy [0≤y]·[y≤1]·(∫dx e^(-(x-y-z)^2/(2·v))·λ[x])·λ[y])·λ[z]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("NestedPartRate","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·exp(-x·y/(2·v))·λ[x])·λ[y]","ℝ"),
 	Case("NestedPartSum","∫dy [0≤y]·[y≤1]·(∫dx (e^(-(x-y)^2/(2·v))+e^(-(x+y)^2/(2·v)))·λ[x])·λ[y]","ℝ"),
-	Case("NestedPartMask","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·[y≤x]·(1/(2·v))·λ[x])·λ[y]","ℝ"),
+	Case("NestedPartMask","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·[y≤x]·(1/(2·v))·λ[x])·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/4))"),
 	Case("RaisedGuard","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+y)·λ[y]","ℝ","guard(v≠0,(1:ℝ))"),
 	Case("RaisedGuardTwo","∫dy [0≤y]·[y≤1]·((guard(v≠0,(1-y)/v))+(guard(w≠0,1/w)))·λ[y]","ℝ","guard(v≠0∧w≠0,w⁻¹+v⁻¹·(1/2))"),
 	Case("RaisedGuardSame","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+(guard(v≠0,y)))·λ[y]","ℝ","guard(v≠0,(1:ℝ))"),
@@ -3640,6 +3640,20 @@ private Case[] cases(){
 	Case("PartialPointFront","∫dy [0≤y]·[y≤1]·[y≠c]·(1/v)·λ[y]","ℝ"),
 	Case("PartialPointUpper","∫dy [0≤y]·[y≤1]·([y<1]·(y/v)+[1≤y]·(1/v))·λ[y]","ℝ"),
 	Case("PartialPointOffset","∫dy [0≤y]·[y≤1]·([y≠1/c]·(y/v)+[y=1/c]·(1/v))·λ[y]","ℝ"),
+	Case("PastMask","∫dx [0≤x]·[x≤1]·(x+(guard(v≠0,1/(2·v))))^2·λ[x]","ℝ","guard(v≠0,1/3+v⁻¹·(1/2)+(v^2)⁻¹·(1/4))"),
+	Case("PastMaskNested","∫dx [0≤x]·[x≤1]·(x+(∫dy [0≤y]·[y≤1]·(y/v)·λ[y]))^2·λ[x]","ℝ","guard(v≠0,1/3+v⁻¹·(1/2)+(v^2)⁻¹·(1/4))"),
+	Case("PastMaskUnder","∫dx [0≤x]·[x≤1]·(guard(v≠0,(x+1/(2·v))^2))·λ[x]","ℝ","guard(v≠0,1/3+v⁻¹·(1/2)+(v^2)⁻¹·(1/4))"),
+	Case("PastMaskOther","∫dx [0≤x]·[x≤1]·(guard(w≠0,x·(x+1/v)))·λ[x]","ℝ","guard(w≠0∧v≠0,1/3+v⁻¹·(1/2))"),
+	Case("PastMaskCube","∫dx [0≤x]·[x≤1]·(x+(guard(v≠0,1/(2·v))))^3·λ[x]","ℝ","guard(v≠0,1/4+v⁻¹·(1/2)+(v^2)⁻¹·(3/8)+(v^3)⁻¹·(1/8))"),
+	Case("PastMaskProduct","∫dx [0≤x]·[x≤1]·(x+(guard(v≠0,1/v)))·(x+(guard(w≠0,1/w)))·λ[x]","ℝ","guard(v≠0∧w≠0,1/3+w⁻¹·(1/2)+v⁻¹·(1/2)+v⁻¹·w⁻¹)"),
+	Case("PastMaskTwo","∫dx [0≤x]·[x≤1]·((x+(guard(v≠0,1/v)))^2+(x+(guard(w≠0,1/w)))^2)·λ[x]","ℝ","guard(v≠0∧w≠0,2/3+w⁻¹+v⁻¹+(w^2)⁻¹+(v^2)⁻¹)"),
+	Case("PastMaskLogarithm","∫dx [0≤x]·[x≤1]·log(x+(guard(0<v,v)))·λ[x]","ℝ","guard(0<v,-v·log(v)+(v+1)·log(v+1)-1)"),
+	Case("PastMaskInverse","∫dx [0≤x]·[x≤1]·(1/(x+(guard(0<v,v))))·λ[x]","ℝ","guard(0<v,-log(abs(v))+log(abs(v+1)))"),
+	Case("PastMaskExponential","∫dx [0≤x]·[x≤1]·exp(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ","guard(v≠0,(1/2·exp(2)-1/2)·exp(2·v⁻¹))"),
+	Case("PastMaskBounds","∫dx [a≤x]·[x≤b]·(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ","[a≤b]·(guard(v≠0,-1/3·a^3+1/3·b^3+(-a^2+b^2)·v⁻¹+(-a+b)·(v^2)⁻¹))"),
+	Case("PastMaskFunction","λ(t:ℝ).∫dx [0≤x]·[x≤t]·(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(guard(v≠0,1/3·t^3+v⁻¹·t^2+t·(v^2)⁻¹))"),
+	Case("PastMaskAxis","∫dx [0≤x]·[x≤1]·(guard(x≠v,1/(x-v)))^2·λ[x]","ℝ"),
+	Case("PastMaskPoint","∫dx [0≤x]·[x≤1]·[x≠1/2]·(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -10717,6 +10731,33 @@ private void run(string directory){
 			// The guard of the domain leaves first, where there is one.
 			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!among("Absolute","BoundSlope","Below")),c.name~" guard of the domain");
 		}
+		// A guard on a part of a weight under operations that the
+		// observations do not read as they are written. The value of an
+		// inner observation stands so in the weight of an outer one,
+		// `[0≤x]·([x≤1]·(x+(guard(v≠0,v⁻¹·(1/2))))^2)`: the guard is
+		// raised out of the strict operations to the mask of the bounds,
+		// `[0≤x]·([x≤1]·(guard(v≠0,(x+v⁻¹·(1/2))^2)))`, where the
+		// observations read a guard around a value that they read as it
+		// is written, and this power of a sum is not. Such integrals
+		// were kept. A guard passes a mask as well: where the mask is
+		// off, what is under it is not asked for, so around the mask the
+		// guard holds there too, and `[x≤1]·(guard(v≠0,b))` is
+		// `guard(¬(x≤1)∨v≠0,[x≤1]·b)`. Past all masks, at the top of the
+		// weight, it reads as the simplifier writes the domain of a
+		// weight, the negations of the bounds in their order and at
+		// last a condition, and the steps for that domain read it,
+		// whatever is under the masks. That is tried where the guards
+		// raised to the masks are not read. An excluded point between
+		// two bounds is not read in a domain: that one stays. So does a
+		// guard that mentions the axis, which is not raised.
+		if(c.name.indexOf("PastMask")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="PastMask"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Point","Axis");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			// The guard past a mask, where the step itself is taken.
+			if(among("Logarithm","Inverse")) enforce(has("Distribution.StepSource.mask_guard (α := ℝ) ")&&has(".lamPointwise (fun ξ ρ x => "),c.name~" guard past the mask of a weight");
+		}
 		// Two cases that meet at a point, in a weight that may be missing.
 		// Between the bounds `0≤y≤1` the simplifier writes the cases
 		// `[0<y]·a+[y≤0]·b` as `[y≠0]·a+[y=0]·b`, and the weight with
@@ -10789,14 +10830,16 @@ private void run(string directory){
 		// the guard leaves the real operations around the part within
 		// the same step, as far as they are strict, and stands where
 		// the simplifier would have put it. A mask is not strict in what
-		// is under it: the guard stays under the mask.
+		// is under it: the guard stays under the mask there, and the
+		// step that raises the guards of a weight takes it past the mask.
 		if(c.name.indexOf("NestedPart")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="NestedPart"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Rate","Sum","Mask");
+			bool retained=among("Rate","Sum");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has(".lamPointwise (fun ξ ρ x => ")&&has("Binding.guard_map_strict ")!=among("Mask"),c.name~" guard of a part out of the strict operations");
-			enforce(among("Mask")||text.indexOf("(guard(v≠0,v⁻¹·(1/2)))")<0,c.name~" guard in the middle of a weight");
+			enforce(has(".lamPointwise (fun ξ ρ x => ")&&has("Binding.guard_map_strict "),c.name~" guard of a part out of the strict operations");
+			enforce(!among("Mask")||has("Distribution.StepSource.mask_guard (α := ℝ) "),c.name~" guard past the mask of a weight");
+			enforce(text.indexOf("(guard(v≠0,v⁻¹·(1/2)))")<0,c.name~" guard in the middle of a weight");
 		}
 		// An observation of a sum under a guard, where summands add only
 		// given the guard. A Gaussian whose curvature is a term is
