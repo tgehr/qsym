@@ -52,6 +52,105 @@ Report rowReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     return rowView(law,key,markers,normalize,empty);
 }
 
+/// A deterministic length and guarded lookup describe a row directly.
+/// Reuse the same constructor and coordinate score as an indexed fill.
+/// Only invoke this for a row result, never an arbitrary (length, function).
+Report pointRowReport(Arena a, ref FunctionSyntax syntax, FunctionResult result, string axis,
+                      bool markers, bool normalize) {
+    import qsym.rowexit : Factor;
+    import qsym.randomwalkchecked : Walk;
+    import qsym.rowproduct : lengthNames;
+    import qsym.report : ProductProof;
+    import qsym.ir : Term;
+    if (outcomeType(result,markers) == TypeId.init) return Report.init;
+    auto b = result.bindings, w = Walk(a,b), root = result.reduction.output.id;
+    auto row = markers ? w.success(root) : w.inside(root,BoundOp.distributionDirac);
+    Factor f;
+    f.fill.loop.w = w;
+    if (!f.fill.initializer(row)) return Report.init;
+    Term[] parameters;
+    // Keep an arbitrary scalar subterm intact if it is defined on the
+    // whole parameter space. Its domain certificate justifies the
+    // extraction of a value even at length zero, without evaluating
+    // partial operations under the lookup guard.
+    string parameter(Term t, bool lean) {
+        import qsym.domain : simplifyDomain;
+        import qsym.ir : Op, Sort;
+        import qsym.readable : readableScalar;
+        import std.algorithm : canFind;
+        // A size may itself be a cell or part of a cell. Give equal
+        // expressions equal interpretations wherever they occur.
+        if (a.sort(t) == Sort.natural) {
+            string n, N;
+            if (!lengthNames(a,t,syntax,parameters,n,N)) return null;
+            return lean ? N : n;
+        }
+        if (!parameters.canFind(t)) {
+            foreach (id; a.viewPostorder(t)) {
+                auto n = a.view(a.at(id));
+                if (n.op == Op.variable && (n.value < 0 || n.value >= syntax.scalar.variables.length ||
+                    syntax.scalar.variables[n.value].sort != n.sort)) return null;
+            }
+            auto domain = simplifyDomain(a,t);
+            if (domain.exhausted || domain.output != a.boolean(true)) return null;
+            parameters ~= t;
+        }
+        if (!lean) return syntax.scalar.format(a,t);
+        auto term = readableScalar(a,t.id);
+        auto sort = a.sort(t);
+        if (sort == Sort.real_) return "(Distribution.Uniform.Spline.location ξ " ~ term ~ ")";
+        auto fallback = sort == Sort.boolean ? "false" : "0";
+        return "((Expr.eval ξ " ~ term ~ ").getD " ~ fallback ~ ")";
+    }
+
+    if (!lengthNames(a,f.fill.count,syntax,parameters,f.n,f.N)) return Report.init;
+    auto id = f.fill.initialValue, ty = b.type(b.at(id));
+    f.fill.pointType = "(Binding.Ty.denote " ~ b.leanType(ty) ~ ")";
+    f.fill.element = b.typePool.view(ty).kind;
+    uint fuel = 512;
+    f.fill.expression = f.fill.pointValue(id,0,syntax,true,fuel,true,&parameter);
+    f.fill.printed = f.fill.pointValue(id,0,syntax,false,fuel,true,&parameter);
+    if (!f.fill.expression.length || !f.fill.printed.length) return Report.init;
+    string index = "i";
+    bool taken() {
+        if (axis == index) return true;
+        foreach (v; syntax.scalar.variables) if (v.name == index) return true;
+        return false;
+    }
+    while (taken()) index ~= "'";
+    f.point(index);
+    enum ip = "Distribution.IndependentProduct.";
+    auto law = Collected(f.display,f.carrier,f.literal,"1",null,null,"0","1");
+    auto proof = new ProductProof;
+    proof.mass = proof.erase = "rfl";
+    if (f.score.length) {
+        law.mean = f.shown;
+        proof.averageType = "Fin " ~ f.N ~ " → ℝ";
+        proof.average = "(fun i => " ~ f.mean ~ ")";
+        auto source = markers ? "(Distribution.bindValue @run@ (some some))" : "@run@";
+        proof.claim = text("∀ i : Fin ",f.N,", ",
+            normalize ? "Distribution.ConditionalMean " : "Distribution.RawIntegral ",
+            source," (fun t => ",f.test("t"),") (average ξ i)");
+        proof.proof = "intro i\n  ";
+        if (normalize) proof.proof ~= "refine " ~ ip ~ "moment_mean (unitMass ξ) ?_\n  ";
+        proof.proof ~= "exact " ~ f.moment;
+    }
+    auto tactic = "try qsym_indexed_evaluate\n  " ~
+        "simp [" ~ ip ~ "pointRow, " ~ ip ~ "scalarLength, Expr.eval,\n" ~
+        "    Distribution.tagSuccess, Distribution.bindValue, Distribution.bind,\n" ~
+        "    Distribution.diracValue, Tensor.pairValue, Tensor.consValue, Tensor.nilValue, Binding.guardValue,\n" ~
+        "    Function1.apply, Function2.apply, Functions.leN, Functions.ltN, Functions.nonzeroN, Value.not,\n" ~
+        "    Functions.castNZ, Functions.castZQ, Functions.castQR, Functions.addN, Functions.mulN,\n" ~
+        "    Functions.addZ, Functions.mulZ, Functions.addQ, Functions.mulQ, Functions.powNN, Value.add,\n" ~
+        "    Value.mul, Nat.lt_succ_iff, Nat.lt_one_iff, " ~ ip ~ "point_cons, " ~ ip ~ "point_empty]";
+    auto report = Report(law,normalize ? "Normalized" : "TotalEq",tactic,null,true);
+    report.composition = proof;
+    report.scalarParameters = parameters;
+    report.symbolicLaw = true;
+    report.meanFromLaw = f.score.length != 0;
+    return report;
+}
+
 private Report rowView(Collected law, string key, bool markers, bool normalize, bool empty = false) {
     if (markers) key = "(Distribution.lawView " ~ key ~ ")";
     // Expose the pairing with the full law before reducing any lookup.

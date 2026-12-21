@@ -69,12 +69,19 @@ package struct PrefixLoop {
     }
 
     bool write(uint i, uint depth, out Stored stored) {
+        return writeAt(i,depth,stored,(uint id, uint d) => slot(id,d,rowLast));
+    }
+
+    // Only the projection used to access a row depends on the packing
+    // of the loop state. Reuse the same overwrite proof in a larger state.
+    bool writeAt(uint i, uint depth, out Stored stored,
+                 scope bool delegate(uint,uint) @safe row) {
         uint len, fn;
-        if (!pair(i,len,fn) || !size(len,depth)) return false;
+        if (!pair(i,len,fn) || !row(inside(len,BoundOp.first),depth)) return false;
         auto check = node(inside(fn,BoundOp.lambda)), test = node(check.a);
         ++depth;
         if (check.op != BoundOp.guard || !builtin(check.a,Builtin.ltN) ||
-            !variable(test.a,0) || !size(test.b,depth)) return false;
+            !variable(test.a,0) || !row(inside(test.b,BoundOp.first),depth)) return false;
 
         auto id = check.b, select = node(id);
         uint oldAt;
@@ -107,7 +114,7 @@ package struct PrefixLoop {
         }
         auto old = node(oldAt), read = node(old.a);
         return old.op == BoundOp.apply && old.b == test.a && read.op == BoundOp.get &&
-            literal(read.b,0) && slot(inside(read.a,BoundOp.rest),depth,rowLast);
+            literal(read.b,0) && row(inside(read.a,BoundOp.rest),depth);
     }
 
     // depth counts surrounding draw/marker binders. This proof obligation
@@ -163,30 +170,10 @@ package struct PrefixLoop {
         return register.project(w,id,index,(uint x) => slot(x,depth,!rowLast));
     }
 
-    bool read(uint root) {
-        auto app = node(root);
-        if (app.op != BoundOp.apply) return false;
-        auto loop = node(inside(inside(inside(app.a,BoundOp.distributionKernel),BoundOp.lambda),BoundOp.lambda));
-        auto args = node(app.b), test = node(loop.a);
-        if (loop.op != BoundOp.conditional || !builtin(loop.a,Builtin.ltZ) || !first(test.a,0) ||
-            node(test.b).op != BoundOp.scalar || args.op != BoundOp.pair || !literal(args.a,0)) return false;
-        uint index, row, len, fn;
-        carried = !pair(app.b,index,row);
-        if (carried) {
-            uint start;
-            if (!pair(args.b,start,row)) return false;
-            rowLast = register.initial(w,start);
-            if (!rowLast) {
-                if (!register.initial(w,row)) return false;
-                row = start;
-            }
-        }
+    bool initializer(uint row) {
+        uint len, fn;
         if (!pair(row,len,fn) || !naturalTerm(len)) return false;
-        exitId = loop.c;
         count = a.at(node(len).data);
-        auto end = a.at(node(test.b).data);
-        if (a.castTo(count,Sort.integer) != end &&
-            !(a.isNumber(count) && a.isNumber(end) && a.number(count) == a.number(end))) return false;
         auto check = node(inside(fn,BoundOp.lambda)), bound = node(check.a);
         if (check.op != BoundOp.guard) return false;
         // At n = 1, j < n simplifies to j = 0. Treat it as the
@@ -207,6 +194,32 @@ package struct PrefixLoop {
         }
         initialValue = check.b;
         seedGuard = check.a;
+        return true;
+    }
+
+    bool read(uint root) {
+        auto app = node(root);
+        if (app.op != BoundOp.apply) return false;
+        auto loop = node(inside(inside(inside(app.a,BoundOp.distributionKernel),BoundOp.lambda),BoundOp.lambda));
+        auto args = node(app.b), test = node(loop.a);
+        if (loop.op != BoundOp.conditional || !builtin(loop.a,Builtin.ltZ) || !first(test.a,0) ||
+            node(test.b).op != BoundOp.scalar || args.op != BoundOp.pair || !literal(args.a,0)) return false;
+        uint index, row;
+        carried = !pair(app.b,index,row);
+        if (carried) {
+            uint start;
+            if (!pair(args.b,start,row)) return false;
+            rowLast = register.initial(w,start);
+            if (!rowLast) {
+                if (!register.initial(w,row)) return false;
+                row = start;
+            }
+        }
+        if (!initializer(row)) return false;
+        exitId = loop.c;
+        auto end = a.at(node(test.b).data);
+        if (a.castTo(count,Sort.integer) != end &&
+            !(a.isNumber(count) && a.isNumber(end) && a.number(count) == a.number(end))) return false;
         transition = loop.b;
         uint fuel = 8192;
         return !carried || solveRegister(transition,0,fuel);

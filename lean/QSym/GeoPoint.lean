@@ -64,6 +64,10 @@ private theorem bad (h : AtPoint a .zero z) (hz : 0 ≤ z) : Observed 1 a zeroVa
     simp [Value.mul, withFailure, zeroValue, addValue, bindValue, Distribution.bind, integrate,
       Value.add, ← mul_assoc, hz.ne']
 
+theorem excluded (src : a = zeroValue) : Observed 1 a zeroValue := by
+  subst a
+  exact bad (z := 0) (fun _ _ _ => by simp [probe, zeroValue, integrate]) le_rfl
+
 theorem invalid (src : a = some (.dirac .zero)) : Observed 1 a zeroValue := by
   subst a
   exact bad (z := 1) (fun t y hy => by simpa [probe, integrate] using hy) zero_le_one
@@ -107,12 +111,14 @@ macro "qsym_geo_rows" : tactic => `(tactic| (
   apply congrArg Option.some
   funext i
   norm_num [bindValue, Distribution.bind, massValue, integrate, Binding.conditionalValue,
-    diracValue, Value.nonzero, Value.not, scaleValue, zeroValue]
+    diracValue, Value.nonzero, Value.not, scaleValue, zeroValue, Tensor.consValue, Tensor.nilValue, div_eq_mul_inv]
+  all_goals try rfl
   all_goals split_ifs <;> first | omega | rfl | (simp <;> field_simp <;> ring)
 ))
 
 macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| (
   try simp only [Readable.bindD, Readable.massD]
+  try simp only [Readable.vector, Readable.consV, Readable.nilV]
   qsym_grid_syntax
   try qsym_uniform_eval
   simp only [Value.lt, Value.le, GeometricGrid.and_some, GeometricGrid.or_some,
@@ -121,6 +127,7 @@ macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| 
     Binding.conditionalValue, ← sub_eq_add_neg]
   by_cases hv : 0 < $p ∧ $p ≤ 1
   · have hp := hv.1
+    have hlower := hp.le
     have hu := hv.2
     by_cases ok : ($lo : ℕ) = 0 ∨ $p < 1
     · have hq : 0 ≤ 1 - $p := by linarith
@@ -151,9 +158,12 @@ macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| 
         qsym_geo_rows
   · have hs : ¬ (0 < $p ∧ $p < 1) := fun h => hv ⟨h.1,h.2.le⟩
     simp [hv, hs]
-    apply invalid
-    norm_num [bindValue,Distribution.bind, massValue, integrate, Value.nonzero, Value.not,
-      Binding.conditionalValue, zeroValue, diracValue]
+    try split
+    all_goals first
+    | exact excluded rfl
+    | apply invalid
+      norm_num [bindValue,Distribution.bind, massValue, integrate, Value.nonzero, Value.not,
+        Binding.conditionalValue, zeroValue, diracValue]
 ))
 
 end QSym.Distribution.GeoPoint

@@ -506,6 +506,11 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     auto w = Walk(a,r.bindings);
     auto product = Product(w);
     auto root = r.reduction.output.id;
+    if (markers) {
+        import qsym.multicell : slicedProduct;
+        auto sliced = slicedProduct(w,r,axis,normalize,syntax,lengths);
+        if (sliced.law.literal.length) return sliced;
+    }
     if (markers && w.node(root).op == BoundOp.apply) {
         import qsym.rowexit : fillReport;
         auto filled = fillReport(w,r,syntax,axis,normalize,lengths);

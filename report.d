@@ -43,6 +43,8 @@ struct ProductProof {
     import qsym.cellkernel : Cell;
     Cell*[] cells;
     string[] factors;
+    // One index can bind an entire group of independent coordinates.
+    string jointPrefix;
 }
 
 /// A terminal observation is deliberately separate from an exact reduction.
@@ -240,7 +242,8 @@ private Report presentMarginals(Arena a, FunctionResult r, Report rows) {
         proof.factors[c.part] = c.prefix ~ shown ~ ")";
     }
     auto parts = proof.factors;
-    rows.law.display = parts.length == 1 ? parts[0] : "(" ~ parts.join(")·(") ~ ")";
+    rows.law.display = proof.jointPrefix.length ? proof.jointPrefix ~ parts.join("·") ~ ")" :
+        parts.length == 1 ? parts[0] : "(" ~ parts.join(")·(") ~ ")";
     return rows;
 }
 

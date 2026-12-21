@@ -38,12 +38,14 @@ package struct Cell {
 // selected samplers. Only the counter, row length and solved registers can escape. Every
 // other use of the state, the recursion variable or an enclosing draw
 // rejects independence, including uses underneath local binders.
-private struct Extract {
+package struct Extract {
     PrefixLoop loop;
     alias loop this;
     Term index;
     uint fuel = 8192;
     bool plain = true;
+    // A larger enclosing state can supply its own typed projection.
+    Term delegate(uint,uint) @safe state;
     // Keep primitive nodes visible to the ordinary domain checker.
     // The projected position and register contain only total operations.
     BoundTerm scalarAt(Scope ctx, Term value) {
@@ -58,10 +60,10 @@ private struct Extract {
         if (!fuel || id == absent) return BoundTerm.init;
         --fuel;
         uint depth = b.depth(ctx);
-        auto value = indexed(id,depth+offset,index);
+        auto value = state is null ? indexed(id,depth+offset,index) : state(id,depth+offset);
         if (value != Term.init) return scalarAt(ctx,value);
-        if (first(id,depth+offset)) return b.scalar(ctx,a.castTo(index,Sort.integer));
-        if (size(id,depth+offset)) return b.scalar(ctx,count);
+        if (state is null && first(id,depth+offset)) return b.scalar(ctx,a.castTo(index,Sort.integer));
+        if (state is null && size(id,depth+offset)) return b.scalar(ctx,count);
         auto n = node(id);
         if (n.op == BoundOp.variable) {
             if (n.data < under) return b.variable(ctx,n.data);
@@ -185,7 +187,6 @@ private struct Extract {
 }
 
 package bool cellFactor(ref Factor f, FunctionResult r, ref FunctionSyntax syntax, string index, string axis, size_t j) {
-    import qsym.spec : Parameter;
     auto loop = f.fill.loop, b = loop.b, a = loop.a;
     if (b.dependent || b.telescope) return false;
     auto c = new Cell;
@@ -193,6 +194,14 @@ package bool cellFactor(ref Factor f, FunctionResult r, ref FunctionSyntax synta
     if (b.freshScalarIndex(r.reduction.output.id) > c.slot) return false;
     auto extract = Extract(loop,a.variable(Sort.natural,c.slot));
     c.marked = extract.collect(loop.transition,b.empty());
+    return describeCell(f,syntax,index,axis,j,c,extract);
+}
+
+// Share presentation and moment extraction across all state layouts.
+package bool describeCell(ref Factor f, ref FunctionSyntax syntax, string index, string axis, size_t j,
+                          Cell* c, ref Extract extract) {
+    import qsym.spec : Parameter;
+    auto loop = f.fill.loop, b = loop.b, a = loop.a;
     if (c.marked == BoundTerm.init) return false;
     auto ty = b.type(b.at(loop.initialValue));
     if (b.type(c.marked) != b.typePool.distribution(b.typePool.distribution(ty))) return false;

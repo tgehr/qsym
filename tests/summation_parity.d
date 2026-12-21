@@ -26,6 +26,13 @@ private Case[] cases(){return [
  Case("UndefinedSelector","defined(∑(i:ℤ). [i=1/0]*i)","false"),
  Case("ZeroBaseFinite","∑(i:ℕ). [i<n]*(i:ℝ)^0*(0:ℝ)^i","[n≠0]"),
  Case("DivergentCancellation","∑(i:ℕ). (2:ℝ)^i-(2:ℝ)^i","0"),
+ // A symbolic displacement is independent of the geometric index.
+ Case("ShiftedSquare","∑(i:ℕ). ((i:ℝ)+a)^2*q^i","guard(-1<q∧q<1,((a+q·(-q+1)⁻¹)^2+q·((-q+1)^2)⁻¹)·(-q+1)⁻¹)","ShiftedMoment.series"),
+ Case("ShiftedSquareLifted","∑(i:ℕ). ((1/2:ℚ)^i:ℝ)*(a+(i:ℝ))^2","2·(a+1)^2+4","ShiftedMoment.series"),
+ Case("ShiftedSquareWeighted","∑(i:ℕ). ((i:ℝ)+a)^2*b*(1/2)^i","[b≠0]·(b·(2·(a+1)^2+4))","ShiftedMoment.present"),
+ Case("ShiftedSquareDivergent","∑(i:ℕ). b*(a⁻¹+(i:ℝ))^2*(2:ℝ)^i","guard(a≠0,[b≠0]·(undefined(ℝ)))","ShiftedMoment.present"),
+ Case("ShiftedSquareGuard","∑(i:ℕ). guard(0<a,((i:ℝ)+a)^2*(1/2)^i)","guard(0<a,2·(a+1)^2+4)","ShiftedMoment.invariant_guard"),
+ Case("IntegerGuard","∑(i:ℤ). guard(0<a,[i=1]*i)","guard(0<a,(1:ℤ))","ShiftedMoment.invariant_guard"),
  // The first moment of a symbolic ratio, where it converges.
  Case("SymbolicFirstMoment","∑(i:ℕ). (i:ℝ)*q^i","guard(-1<q∧q<1,q·((-q+1)^2)⁻¹)","SummationLinearity.first_geometricR")
 ];}

@@ -368,3 +368,6 @@ import QSym.Symmetric
 import QSym.EventLaw
 import QSym.CellMarginal
 import QSym.CellEvents
+import QSym.MultiCell
+import QSym.ShiftedMoment
+import QSym.StateProjection

@@ -29,10 +29,11 @@ package struct Fill {
     // Reconstruct total constructor expressions over parameters and the
     // position. In particular, no row projection can enter the value. The
     // same tree supplies the display and the typed function in the proof.
-    private string pointValue(uint id, uint depth, ref FunctionSyntax syntax, bool lean, ref uint fuel) {
+    package string pointValue(uint id, uint depth, ref FunctionSyntax syntax, bool lean, ref uint fuel,
+                              bool lookup = false, scope string delegate(Term,bool) @safe parameter = null) {
         if (id == absent || !fuel) return null;
         --fuel;
-        if (depth && position(id,depth)) return "@i@";
+        if (depth && position(id,depth) || lookup && !depth && variable(id,0)) return "@i@";
         auto v = node(id);
         // Constructor nodes preserve totality and do not read state. Use
         // the checked carrier for the leaf type and the tuple packing.
@@ -40,10 +41,10 @@ package struct Fill {
         // A coercion can wrap a guarded lookup inside the outer guard.
         // This is redundant only for precisely the same seed domain.
         if (!depth && v.op == BoundOp.guard && v.a == seedGuard)
-            return pointValue(v.b,depth,syntax,lean,fuel);
+            return pointValue(v.b,depth,syntax,lean,fuel,lookup,parameter);
         if (v.op == BoundOp.pair) {
-            auto x = pointValue(v.a,depth,syntax,lean,fuel);
-            auto y = pointValue(v.b,depth,syntax,lean,fuel);
+            auto x = pointValue(v.a,depth,syntax,lean,fuel,lookup,parameter);
+            auto y = pointValue(v.b,depth,syntax,lean,fuel,lookup,parameter);
             if (!x.length || !y.length) return null;
             if (!lean && y[0] == '(' && y[$-1] == ')') {
                 y = y[1..$-1];
@@ -55,7 +56,7 @@ package struct Fill {
             import std.array : join;
             string[] entries;
             while (v.op == BoundOp.vectorCons) {
-                auto x = pointValue(v.a,depth,syntax,lean,fuel);
+                auto x = pointValue(v.a,depth,syntax,lean,fuel,lookup,parameter);
                 if (!x.length) return null;
                 entries ~= x;
                 v = node(v.b);
@@ -70,17 +71,20 @@ package struct Fill {
                 return lean ? (head.value ? "true" : "false") : (head.value ? "1" : "0");
             Number k;
             if (head.sort != Sort.complex && b.literalNumber(t,k)) return k.re.toString;
-            if (head.op != Op.variable || head.value < 0 || head.value >= syntax.scalar.variables.length)
-                return null;
-            auto param = syntax.scalar.variables[head.value];
-            if (param.sort != head.sort || (head.sort != Sort.natural && head.sort != Sort.integer &&
-                head.sort != Sort.rational && head.sort != Sort.real_)) return null;
-            auto accessor = head.sort == Sort.natural ? "natural" : head.sort == Sort.integer ? "integer" :
-                head.sort == Sort.rational ? "rational" : "real";
-            return lean ? text("(ξ.",accessor," ",head.value,")") : param.name;
+            if (head.op == Op.variable) {
+                if (head.value < 0 || head.value >= syntax.scalar.variables.length) return null;
+                auto param = syntax.scalar.variables[head.value];
+                if (param.sort != head.sort) return null;
+                auto accessor = head.sort == Sort.natural ? "natural" : head.sort == Sort.integer ? "integer" :
+                    head.sort == Sort.rational ? "rational" : head.sort == Sort.real_ ? "real" :
+                    head.sort == Sort.boolean ? "bool" : head.sort == Sort.complex ? "complex" : null;
+                if (!accessor.length) return null;
+                return lean ? text("(ξ.",accessor," ",head.value,")") : param.name;
+            }
+            return parameter ? parameter(t,lean) : null;
         }
         if (v.op != BoundOp.primitive) return null;
-        auto x = pointValue(v.a,depth,syntax,lean,fuel);
+        auto x = pointValue(v.a,depth,syntax,lean,fuel,lookup,parameter);
         if (!x.length) return null;
         if (builtin(id,Builtin.castNZ) || builtin(id,Builtin.castZQ) || builtin(id,Builtin.castQR)) {
             if (!lean) return x;
@@ -91,7 +95,7 @@ package struct Fill {
         auto add = primitive(id,Op.add) || builtin(id,Builtin.addN) || builtin(id,Builtin.addZ) || builtin(id,Builtin.addQ);
         auto mul = primitive(id,Op.mul) || builtin(id,Builtin.mulN) || builtin(id,Builtin.mulZ) || builtin(id,Builtin.mulQ);
         if (!add && !mul && !builtin(id,Builtin.powNN)) return null;
-        auto y = pointValue(v.b,depth,syntax,lean,fuel);
+        auto y = pointValue(v.b,depth,syntax,lean,fuel,lookup,parameter);
         if (!y.length) return null;
         auto op = add ? "+" : mul ? (lean ? "*" : "·") : "^";
         return "(" ~ x ~ op ~ y ~ ")";

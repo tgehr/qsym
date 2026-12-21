@@ -97,4 +97,19 @@ theorem functionValue_counted_apply {α β : Type}
   rw [hf, hg, zero]
   exact functionValue_counted p q n initial S R strict hp hq
 
+/-- Local certificates for total deterministic state updates. Do not
+assume that an outer environment assigns every variable a value. -/
+theorem stateUnary {α β : Type} (x : Option α) (f : Option α → Option β)
+    (hf : ∀ a, Value.Defined (f (some a))) (hx : Value.Defined x) :
+    Value.Defined (f x) := by
+  obtain ⟨a, rfl⟩ := hx
+  exact hf a
+
+theorem stateBinary {α β γ : Type} (x : Option α) (y : Option β)
+    (f : Option α → Option β → Option γ) (hf : ∀ a b, Value.Defined (f (some a) (some b)))
+    (hx : Value.Defined x) (hy : Value.Defined y) : Value.Defined (f x y) := by
+  obtain ⟨a, rfl⟩ := hx
+  obtain ⟨b, rfl⟩ := hy
+  exact hf a b
+
 end QSym.Distribution.Atomic

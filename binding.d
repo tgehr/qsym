@@ -47,14 +47,14 @@ private enum BindingRule:ushort{
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
 	affineTest,
-	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
+	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumShiftedSquare,sumWeightedShiftedSquare,sumInvariantGuard,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
-	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre
+	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -5970,10 +5970,42 @@ final class Bindings{
 		}
 		return BoundTerm.init;
 	}
+	// A displacement can depend on outer parameters, including a previously
+	// computed mean. It need not be a rational polynomial coefficient.
+	private bool shiftedSquare(uint id,out uint shift,out bool indexFirst){
+		if(!primitiveOp(id,Op.pow)||arena.view(arena.at(nodes[id].data)).value!=2||
+			!primitiveOp(nodes[id].a,Op.add)) return false;
+		auto row=nodes[nodes[id].a],index=realIndex(variable(context(at(id)),0));
+		indexFirst=row.a==index.id;
+		shift=indexFirst?row.b:row.a;
+		return (indexFirst||row.b==index.id)&&!depends(at(shift),0);
+	}
+	private BoundTerm shiftedGeometric(BoundTerm sum,out uint form){
+		if(type(sum)!=scalarType(Sort.real_)||!naturalIndex(node(sum).a)) return BoundTerm.init;
+		auto id=nodes[node(sum).a].a;
+		if(!primitiveOp(id,Op.mul)) return BoundTerm.init;
+		auto pair=nodes[id];
+		foreach(testFirst;[true,false]){
+			uint shift; bool indexFirst,lifted;
+			if(!shiftedSquare(testFirst?pair.a:pair.b,shift,indexFirst)) continue;
+			auto ratio=geometricRatio(testFirst?pair.b:pair.a,lifted);
+			if(ratio==BoundTerm.init) continue;
+			auto r=dropIndex(ratio),d=dropIndex(at(shift)),z=arena.real_(0);
+			BoundTerm valid;
+			auto inv=geometricInverse(r,valid),mul=arena.mul(z,z,true),add=arena.add(z,z,true),sq=arena.pow(z,2);
+			auto variance=primitive(mul,[r,primitive(sq,[inv])]);
+			auto centre=primitive(add,[d,primitive(mul,[r,inv])]);
+			form=(testFirst?1:0)|(indexFirst?2:0)|(lifted?4:0);
+			return guard(valid,primitive(mul,[inv,primitive(add,[variance,primitive(sq,[centre])])]));
+		}
+		return BoundTerm.init;
+	}
 	private struct WeightedGeometric {
 		uint coefficient, sibling, remainder, test, ratio;
 		bool coefficientFirst, testFirst, lifted;
 		RowFactor[] outer;
+		uint shift=uint.max;
+		bool indexFirst;
 	}
 	// Removing a scalar from a strict product preserves its original
 	// parenthesization. The polynomial and power left behind certify exactly
@@ -6000,8 +6032,9 @@ final class Bindings{
 					bool lifted;
 					auto ratio=geometricRatio(testFirst?pair.b:pair.a,lifted);
 					MomentPolynomial polynomial;
-					if(ratio==BoundTerm.init||!momentPolynomial(test,polynomial,false)) continue;
-					d=WeightedGeometric(candidate,sibling,rest.id,test,ratio.id,left,testFirst,lifted,path.dup);
+					uint shift=uint.max; bool first;
+					if(ratio==BoundTerm.init||!momentPolynomial(test,polynomial,false)&&!shiftedSquare(test,shift,first)) continue;
+					d=WeightedGeometric(candidate,sibling,rest.id,test,ratio.id,left,testFirst,lifted,path.dup,shift,first);
 					return true;
 				}
 			}
@@ -6018,6 +6051,8 @@ final class Bindings{
 	}
 	private BoundTerm weightedGeometricValue(BoundTerm sum,WeightedGeometric d){
 		auto c=dropIndex(at(d.coefficient)),r=dropIndex(at(d.ratio)),z=arena.real_(0);
+		// Even a zero weight must retain all partial subexpressions.
+		if(d.shift!=uint.max) r=primitive(arena.add(z,z,true),[r,dropIndex(at(d.shift))]);
 		auto unweighted=summation(inheritHint(at(node(sum).a),lambda(at(d.remainder))));
 		auto product=primitive(arena.mul(z,z,true),[c,unweighted]);
 		auto nonzero=primitive(arena.nonzero(z),[c]);
@@ -14200,30 +14235,193 @@ final class Bindings{
 		solution.accAlpha=alpha.id; solution.accBeta=beta.id; solution.accProduct=product.id; solution.accSum=summed.id;
 		return output;
 	}
+	// Liveness on a pure forwarding kernel. Start at its test and
+	// continuation, plus strict fields whose evaluation can fail. A live
+	// field also needs every state slot read by its back-edge expression.
+	// Both homogeneous vectors and heterogeneous tuples are flattened by
+	// the same projection and repacked according to the surviving types.
+	private struct StateSlice{
+		uint condition,exit,call;
+		bool left;
+		bool[] keep;
+	}
+	private BoundTerm projectKernel(BoundTerm t,out StateSlice plan){
+		auto app=node(t),fn=nodes[nodes[app.a].a];
+		if(fn.op!=BoundOp.lambda||nodes[fn.a].op!=BoundOp.lambda) return BoundTerm.init;
+		auto branch=nodes[nodes[fn.a].a];
+		if(branch.op!=BoundOp.conditional) return BoundTerm.init;
+		plan.left=directRecursiveCall(nodes[branch.b],1);
+		plan.call=plan.left?branch.b:branch.c;
+		plan.exit=plan.left?branch.c:branch.b;
+		plan.condition=branch.a;
+		if(!directRecursiveCall(nodes[plan.call],1)||depends(at(plan.exit),1)||depends(at(branch.a),1)) return BoundTerm.init;
+		auto arg=nodes[plan.call].b;
+		if(depends(at(arg),1)) return BoundTerm.init;
+		auto outer=context(t),inner=context(at(arg)),state=variable(inner,0);
+		Table!(uint,uint) slots;
+		uint[] input,updates;
+		auto x=app.b,y=arg;
+		while(nodes[x].op==BoundOp.vectorCons||nodes[x].op==BoundOp.pair){
+			if(nodes[y].op!=nodes[x].op) return BoundTerm.init;
+			input~=nodes[x].a; updates~=nodes[y].a;
+			x=nodes[x].b; y=nodes[y].b;
+		}
+		if(input.length<2||nodes[x].op!=BoundOp.vectorNil||nodes[y].op!=BoundOp.vectorNil) return BoundTerm.init;
+		bool[] live=new bool[input.length];
+		uint[] pending=[branch.a,plan.exit];
+		foreach(i,id;updates) if(!totalTransition(id,state.id)||!totalTransition(input[i],uint.max)){
+			live[i]=true; pending~=id;
+		}
+		// A read inside an exit continuation can occur below further
+		// binders. Generate canonical projections at each relevant depth.
+		Table!(uint,bool) seen,scopes;
+		while(pending.length){
+			auto id=pending[$-1]; pending.length--;
+			if(id==uint.max||seen.contains(id)) continue;
+			seen.set(id,true);
+			auto q=nodes[id],ctx=context(at(id)),level=depth(ctx)-depth(inner);
+			if(q.op==BoundOp.variable&&q.data==level) return BoundTerm.init;
+			if((q.op==BoundOp.first||q.op==BoundOp.get)&&!scopes.contains(ctx.index)){
+				scopes.set(ctx.index,true);
+				auto base=variable(ctx,level);
+				foreach(i;0..cast(uint)input.length) slots.set(get(base,scalar(ctx,arena.natural_(i))).id,i);
+			}
+			auto slot=slots.get(id,uint.max);
+			if(slot!=uint.max){
+				if(!live[slot]){ live[slot]=true; pending~=updates[slot]; }
+				continue;
+			}
+			pending~=[q.a,q.b,q.c];
+		}
+		BoundTerm[] kept;
+		foreach(i,id;input) if(live[i]) kept~=at(id);
+		if(!kept.length||kept.length==input.length||!programBody(at(nodes[app.a].a))) return BoundTerm.init;
+		auto seed=tuple(outer,kept),ty=type(seed),rec=pool.function_(ty,type(t)),dest=push(push(outer,rec),ty);
+		Table!(uint,uint) memo;
+		uint[] index;
+		uint next;
+		foreach(used;live) index~=used?next++:uint.max;
+		BoundTerm move(uint id,Scope ctx){
+			auto old=memo.get(id,uint.max); if(old!=uint.max) return at(old);
+			auto k=slots.get(id,uint.max);
+			if(k!=uint.max) return get(variable(ctx,depth(ctx)-depth(dest)),scalar(ctx,arena.natural_(index[k])));
+			auto q=nodes[id];
+			if(q.op==BoundOp.variable) return variable(ctx,q.data);
+			auto below=ctx;
+			if(q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed)
+				below=push(ctx,types[contexts[nodes[q.a].context].type]);
+			BoundTerm[] children;
+			foreach(child;[q.a,q.b,q.c]) if(child!=uint.max) children~=move(child,below);
+			auto term=rebuild(at(id),ctx,children);
+			memo.set(id,term.id);
+			return term;
+		}
+		BoundTerm[] updated;
+		foreach(i,id;updates) if(live[i]) updated~=move(id,dest);
+		auto call=apply(variable(dest,1),tuple(dest,updated,ty)),stop=move(plan.exit,dest);
+		auto row=conditional(move(branch.a,dest),plan.left?call:stop,plan.left?stop:call);
+		auto body=lambda(lambda(row));
+		if(!programBody(body)) return BoundTerm.init;
+		plan.keep=live;
+		return apply(distribution(outer,BoundOp.distributionKernel,[body]),seed);
+	}
+
+	// A defined state, its projections and total operations preserve
+	// definedness. Literals, scalar variables and closures need no input.
+	private bool totalTransition(uint root,uint state){
+		Table!(uint,bool) seen;
+		bool go(uint id){
+			if(id==state||id==uint.max||seen.contains(id)) return true;
+			auto n=nodes[id];
+			switch(n.op){
+				case BoundOp.scalar:return totalScalar(at(id));
+				case BoundOp.unit,BoundOp.vectorNil,BoundOp.lambda:return true;
+				case BoundOp.first,BoundOp.rest,BoundOp.pair,BoundOp.vectorCons,BoundOp.conditional:break;
+				case BoundOp.get:{
+					auto v=pool.view(type(at(n.a))); ulong i;
+					if(v.kind!=TypeKind.vector||!v.dimension.constant||!naturalLiteral(n.b,i)||i>=v.length) return false;
+					break;
+				}
+				default:if(!domainStrict(n)) return false;
+			}
+			seen.set(id,true);
+			return go(n.a)&&go(n.b)&&go(n.c);
+		}
+		return go(root);
+	}
+
+	// Definedness is structural. Use the same primitive domain table
+	// as for ordinary guards, without unfolding the numerical values.
+	private string transitionProof(uint id,string env){
+		auto n=nodes[id];
+		if(n.op==BoundOp.scalar||n.op==BoundOp.variable||n.op==BoundOp.unit||
+			n.op==BoundOp.vectorNil||n.op==BoundOp.lambda) return "⟨_, rfl⟩";
+		string value(uint i){ return " ("~name(i)~".eval ξ "~env~")"; }
+		auto arg=value(n.a),left=transitionProof(n.a,env);
+		if(n.op==BoundOp.conditional)
+			return "(Distribution.Atomic.Slice.stateIf"~arg~value(n.b)~value(n.c)~" "~left~" "~transitionProof(n.b,env)~" "~transitionProof(n.c,env)~")";
+		if(n.op==BoundOp.get)
+			return "(Distribution.Atomic.stateUnary"~arg~" (fun x => Tensor.getValue x"~value(n.b)~") (fun _ => ⟨_, rfl⟩) "~left~")";
+		auto binary=n.b!=uint.max;
+		auto args=binary?arg~value(n.b):arg;
+		auto proofs=binary?left~" "~transitionProof(n.b,env):left;
+		if(primitiveOp(id,Op.builtin)){
+			auto op=builtinInfo(cast(Builtin)arena.view(arena.at(n.data)).value);
+			return "(Functions."~op.code~".total "~(binary?"(fun _ _ => True.intro)":"(fun _ => True.intro)")~args~" "~proofs~")";
+		}
+		return "(Distribution.Atomic.state"~(binary?"Binary":"Unary")~args~" "~valueOperation(n)~
+			(binary?" (fun _ _ => ⟨_, rfl⟩) ":" (fun _ => ⟨_, rfl⟩) ")~proofs~")";
+	}
+
 	// Counted tail calls on an integer counter and an arbitrary state.
 	// F(i,s) = if i<n then F(i+1,U(s)) else R(s) at (0,s₀)
 	// becomes R(T(n)) where T(0) = s₀ and T(k+1) = U(T(k)).
 	// Neither the step nor the return may read the counter. Keep both
 	// partial: the kernel stops propagating a state as soon as it fails.
-	private BoundTerm countedKernel(BoundTerm t,out uint update){
+	private BoundTerm countedKernel(BoundTerm t,out uint update,out BindingRule rule){
+		rule=BindingRule.kernelCounted;
 		auto app=node(t);
 		if(app.op!=BoundOp.apply||nodes[app.a].op!=BoundOp.distributionKernel) return BoundTerm.init;
 		auto start=nodes[app.b]; Number init;
-		if(start.op!=BoundOp.pair||nodes[start.a].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[start.a].data),init)||!init.zero) return BoundTerm.init;
+		bool vector=start.op==BoundOp.vectorCons;
+		if(!vector&&start.op!=BoundOp.pair) return BoundTerm.init;
 		auto source=nodes[nodes[app.a].a];
 		if(source.op!=BoundOp.lambda||nodes[source.a].op!=BoundOp.lambda) return BoundTerm.init;
 		auto branch=nodes[nodes[source.a].a];
 		if(branch.op!=BoundOp.conditional) return BoundTerm.init;
 		bool builtin(uint id,Builtin fn){ return primitiveOp(id,Op.builtin)&&arena.view(arena.at(nodes[id].data)).value==fn; }
 		auto test=nodes[branch.a],call=nodes[branch.b];
+		auto outer=context(t),stateScope=context(at(branch.a));
+		// Dropping an entire traversal requires both a certified counter
+		// and a total transition. Preserve the strict seed and bound.
+		BoundTerm unused(BoundTerm limit,uint step,uint exit){
+			auto state=variable(stateScope,0);
+			if(depends(at(exit),0)||depends(at(exit),1)||depends(at(step),1)||
+				!totalTransition(step,state.id)||!programBody(at(nodes[app.a].a))) return BoundTerm.init;
+			BoundTerm[] env=[bottom(outer,type(at(app.b))),bottom(outer,type(at(app.a)))];
+			foreach(i;0..depth(outer)) env~=variable(outer,i);
+			auto n=context(limit)==outer?limit:substitute(limit,outer,env);
+			return sequence(at(start.b),sequence(n,substitute(at(exit),outer,env)));
+		}
 		bool inclusive=builtin(branch.a,Builtin.leZ);
-		if((!inclusive&&!builtin(branch.a,Builtin.ltZ))||nodes[test.a].op!=BoundOp.first||
-			call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.variable||nodes[call.a].data!=1) return BoundTerm.init;
-		auto state=nodes[test.a].a,arg=nodes[call.b];
-		if(nodes[state].op!=BoundOp.variable||nodes[state].data||arg.op!=BoundOp.pair||!builtin(arg.a,Builtin.addZ)) return BoundTerm.init;
+		if(!inclusive&&!builtin(branch.a,Builtin.ltZ)){
+			import qsym.orderedpath : CountedPath;
+			CountedPath path;
+			if(!directRecursiveCall(nodes[branch.c],1)||!path.readRows(arena,this,t.id)||path.upward) return BoundTerm.init;
+			auto skip=unused(at(start.a),CountedPath.nextOf(this,branch.c),branch.b);
+			if(skip!=BoundTerm.init){ update=uint.max; rule=BindingRule.kernelUnused; }
+			return skip;
+		}
+		if(nodes[start.a].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[start.a].data),init)||!init.zero||
+			!directRecursiveCall(call,1)) return BoundTerm.init;
+		auto projection=nodes[test.a]; ulong index;
+		if(vector?(projection.op!=BoundOp.get||!naturalLiteral(projection.b,index)||index!=0):
+			projection.op!=BoundOp.first) return BoundTerm.init;
+		auto state=projection.a,arg=nodes[call.b];
+		if(nodes[state].op!=BoundOp.variable||nodes[state].data||arg.op!=start.op||!builtin(arg.a,Builtin.addZ)) return BoundTerm.init;
 		auto advance=nodes[arg.a];
 		if(advance.a!=test.a||nodes[advance.b].op!=BoundOp.scalar||arena.at(nodes[advance.b].data)!=arena.integer(1)) return BoundTerm.init;
-		auto outer=context(t),stateTy=type(at(start.b)),nat=scalarType(Sort.natural);
+		auto stateTy=type(at(start.b)),nat=scalarType(Sort.natural);
 		BoundTerm bound;
 		if(!inclusive&&builtin(test.b,Builtin.castNZ)) bound=at(nodes[test.b].a);
 		else if(nodes[test.b].op==BoundOp.scalar){
@@ -14239,6 +14437,9 @@ final class Bindings{
 			}else return BoundTerm.init;
 		}else return BoundTerm.init;
 		if(depends(bound,0)||depends(bound,1)||type(at(arg.b))!=stateTy) return BoundTerm.init;
+		auto skip=unused(bound,arg.b,branch.c);
+		if(skip!=BoundTerm.init){ update=uint.max; rule=BindingRule.kernelUnused; return skip; }
+		if(vector) return BoundTerm.init;
 		// Follow the evaluation order of the option-valued primitives.
 		// An undefined state must make the whole update undefined, even
 		// when a literal coefficient precedes the state in a product.
@@ -14258,25 +14459,41 @@ final class Bindings{
 			return strict(q.b);
 		}
 		if(!strict(arg.b)) return BoundTerm.init;
+		// Pull the state-dependent exit out of the kernel as a function.
+		// Its observations, further loops and samples may introduce nested
+		// binders. A read of the current counter or the recursive function
+		// anywhere under them still prevents the rewrite.
 		BoundTerm move(uint root,Scope dest,BoundTerm value,uint shift){
 			Table!(uint,uint) memo;
-			BoundTerm visit(uint x){
+			BoundTerm visit(uint x,Scope ctx,uint level){
 				auto known=memo.get(x,uint.max); if(known!=uint.max) return at(known);
-				if(reads(x)) return value;
 				auto q=nodes[x];
-				if(q.op==BoundOp.variable) return q.data<2?BoundTerm.init:variable(dest,q.data-2+shift);
-				if(q.op==BoundOp.scalar) return scalar(dest,arena.at(q.data));
-				if(q.op!=BoundOp.primitive&&q.op!=BoundOp.vectorCons&&q.op!=BoundOp.vectorNil&&q.op!=BoundOp.pair&&
+				if(q.op==BoundOp.rest&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==level)
+					return level?variable(ctx,level):value;
+				if(q.op==BoundOp.variable){
+					if(q.data<level) return variable(ctx,q.data);
+					return q.data<level+2?BoundTerm.init:variable(ctx,q.data-2+shift);
+				}
+				if(q.op==BoundOp.scalar) return scalar(ctx,arena.at(q.data));
+				if(root!=branch.c&&q.op!=BoundOp.primitive&&q.op!=BoundOp.vectorCons&&q.op!=BoundOp.vectorNil&&q.op!=BoundOp.pair&&
 					q.op!=BoundOp.get&&q.op!=BoundOp.first&&q.op!=BoundOp.rest&&q.op!=BoundOp.conditional&&
 					q.op!=BoundOp.guard&&q.op!=BoundOp.distributionDirac) return BoundTerm.init;
+				Dimension mapped(uint i){
+					if(i<level) return Dimension.bound(i);
+					enforce(i>=level+2,"dimension reads a removed loop binder");
+					return Dimension.bound(i-2+shift);
+				}
+				auto below=ctx;
+				auto bind=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed;
+				if(bind) below=push(ctx,pool.map(types[contexts[nodes[q.a].context].type],&mapped));
 				BoundTerm[] children;
 				foreach(y;[q.a,q.b,q.c]) if(y!=uint.max){
-					auto child=visit(y); if(child==BoundTerm.init) return child;
+					auto child=visit(y,below,level+bind); if(child==BoundTerm.init) return child;
 					children~=child;
 				}
-				auto term=rebuild(at(x),dest,children); memo.set(x,term.id); return term;
+				auto term=rebuild(at(x),ctx,children,&mapped); memo.set(x,term.id); return term;
 			}
-			return visit(root);
+			return visit(root,dest,0);
 		}
 		try{
 			auto scopeS=push(outer,stateTy),s=variable(scopeS,0);
@@ -30163,10 +30380,17 @@ final class Bindings{
 			}
 			if(steps<budget&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.distributionKernel){
 				uint update;
-				auto counted=countedKernel(at(result.output),update);
+				auto counted=countedKernel(at(result.output),update,rule);
+				if(rule!=BindingRule.kernelUnused){
+					StateSlice slice;
+					auto smaller=projectKernel(at(result.output),slice);
+					if(smaller!=BoundTerm.init){
+						counted=smaller; rule=BindingRule.kernelSlice; update=uint.max;
+					}
+				}
 				if(counted!=BoundTerm.init){
 					++steps;
-					auto proof=emit(BindingRule.kernelCounted,result.output,counted.id,uint.max,uint.max,update);
+					auto proof=emit(rule,result.output,counted.id,uint.max,uint.max,update);
 					chain~=RewriteFrame(t.id,result.output,result.proof,proof);
 					return Result(counted.id,uint.max);
 				}
@@ -31465,6 +31689,10 @@ final class Bindings{
 						extra=tuple(ctx,[lo,hi,scalar(ctx,arena.natural_((li?1:0)|(ri?2:0)))]).id;rule=BindingRule.sumBoundedAdd;
 					}
 				}
+				if(next==BoundTerm.init&&body.op==BoundOp.guard&&!depends(at(body.a),0)){
+					auto inner=summation(inheritHint(at(current.a),lambda(at(body.b))));
+					next=guard(dropIndex(at(body.a)),inner); rule=BindingRule.sumInvariantGuard;
+				}
 				BoundTerm geometricBase; bool rationalCast;
 				if(next==BoundTerm.init){
 					bool coefficientFirst,normalized;
@@ -31482,7 +31710,9 @@ final class Bindings{
 					WeightedGeometric weighted;
 					if(weightedGeometric(at(result.output),weighted)){
 						Complement c; NewtonMoment moment;
-						if(complementWeight(weighted.coefficient,weighted.ratio,c)&&polynomialGeometric(at(result.output),moment,weighted.remainder)){
+						if(weighted.shift!=uint.max){
+							next=weightedGeometricValue(at(result.output),weighted); rule=BindingRule.sumWeightedShiftedSquare;
+						}else if(complementWeight(weighted.coefficient,weighted.ratio,c)&&polynomialGeometric(at(result.output),moment,weighted.remainder)){
 							next=polynomialGeometricValue(at(result.output),moment,true); rule=BindingRule.sumNormalizedMoment;
 						}else{
 							next=weightedGeometricValue(at(result.output),weighted); rule=BindingRule.sumWeightedGeometric;
@@ -31499,6 +31729,10 @@ final class Bindings{
 							next=polynomialGeometricValue(at(result.output),polynomial); rule=BindingRule.sumPolynomialGeometric;
 						}
 					}
+				}
+				if(next==BoundTerm.init){
+					next=shiftedGeometric(at(result.output),extra);
+					if(next!=BoundTerm.init) rule=BindingRule.sumShiftedSquare;
 				}
 				if(next==BoundTerm.init){
 					RisingMoment moment;
@@ -37902,7 +38136,8 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedWeightDraw) drawStep[p.to]=true;
 			if(p.rule==BindingRule.fixedDrawMoment) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
 			if(p.rule==BindingRule.fixedDrawAffine||p.rule==BindingRule.fixedDrawSecond||p.rule==BindingRule.fixedDrawQuadratic) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
-			if(p.rule==BindingRule.kernelCounted) returnAt[nodes[p.from].a]=true;
+			if(p.rule==BindingRule.kernelCounted||p.rule==BindingRule.kernelUnused) returnAt[nodes[p.from].a]=true;
+			if(p.rule==BindingRule.kernelSlice) returnAt[nodes[p.from].a]=returnAt[nodes[p.to].a]=true;
 			if(p.rule==BindingRule.distributionKernelTwoRounds) returnAt[p.from]=true;
 			// A ranked kernel of point masses reads its program below its argument.
 			if(p.rule==BindingRule.kernelDiracRanked||p.rule==BindingRule.kernelRankedFunction&&programBody(at(nodes[p.to].a))) returnAt[p.from]=true;
@@ -40778,6 +41013,12 @@ final class Bindings{
 					auto lemma=p.extra==1?"product_shift ":p.extra==2?"shift_product ":"shift_shift_product ";
 					proof=".ofEq (fun ξ ρ => "~ns~lemma~mul~" "~hm~" "~operations(s)~shifts~powered(n.a)~powered(n.b)~")";break;
 				}
+				case BindingRule.sumInvariantGuard:{
+					auto out_=nodes[p.to],sort=elementSort(types[n.type]),w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm";
+					auto index=pool.view(type(at(n.a))).fields[0],kind=index==scalarType(Sort.natural)?"ℕ":"ℤ";
+					auto f="(fun (i : "~kind~") => "~name(nodes[nodes[n.a].a].b)~".eval ξ (Binding.Env.cons (a := "~leanType(index)~") (some i) ρ))";
+					proof=".ofEq (fun ξ ρ => ShiftedMoment.invariant_guard "~w~" (0 : "~kind~") ("~name(out_.a)~".eval ξ ρ) "~f~")"; break;
+				}
 				case BindingRule.sumMissingGuard:{
 					auto body=nodes[nodes[n.a].a],witness=nodes[p.extra],index=type(at(witness.a));
 					// Tuples store the remaining fields in their right child.
@@ -41102,11 +41343,19 @@ final class Bindings{
 					auto rate=at(nodes[nodes[nodes[p.to].a].a].b);
 					proof=".ofEq (fun ξ ρ => "~momentFractionProof(d,rate)~")"; break;
 				}
-				case BindingRule.sumNormalizedMoment,BindingRule.sumWeightedGeometric:{
+				case BindingRule.sumShiftedSquare:{
+					auto out_=nodes[p.to],rate=nodes[nodes[out_.a].a].a;
+					auto centre=nodes[nodes[nodes[out_.b].b].b].a;
+					auto shift="("~name(nodes[centre].a)~".eval ξ ρ)";
+					auto one="(n"~to!string(arena.real_(1).id)~".eval ξ)",minus="(n"~to!string(arena.real_(-1).id)~".eval ξ)";
+					proof=".ofEq (fun ξ ρ => ShiftedMoment.series "~geometricPowerProof((p.extra&4)!=0,at(rate))~" "~shift~
+						(p.extra&1?" true ":" false ")~(p.extra&2?"true ":"false ")~one~" "~minus~" AffineRecurrence.oneR Spectral.minusR)"; break;
+				}
+				case BindingRule.sumNormalizedMoment,BindingRule.sumWeightedGeometric,BindingRule.sumWeightedShiftedSquare:{
+					bool shifted=p.rule==BindingRule.sumWeightedShiftedSquare;
 					WeightedGeometric d; enforce(weightedGeometric(at(p.from),d));
-					MomentPolynomial poly; enforce(momentPolynomial(d.test,poly,true));
 					bool normalized=p.rule==BindingRule.sumNormalizedMoment;
-					auto out_=nodes[p.to],rate=normalized?nodes[nodes[out_.a].a].b:out_.a;
+					auto out_=nodes[p.to],rate=normalized?nodes[nodes[out_.a].a].b:shifted?nodes[out_.a].a:out_.a;
 					string outside(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					auto coefficient=normalized?"("~name(d.coefficient)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some 0) ρ))":
 						outside(nodes[nodes[out_.b].a].a);
@@ -41117,6 +41366,13 @@ final class Bindings{
 					auto h="("~ns~(d.coefficientFirst?"left ":"right ")~coefficient~" "~row(d.sibling)~")";
 					foreach_reverse(step;d.outer)
 						h="("~ns~(step.left?"mul_right ":"mul_left ")~h~" "~row(step.id)~")";
+					if(shifted){
+						auto present="(ShiftedMoment.present "~geometricPowerProof(d.lifted,at(rate))~" "~outside(nodes[out_.a].b)~
+							(d.testFirst?" true ":" false ")~(d.indexFirst?"true)":"false)");
+						proof=".ofEq (fun ξ ρ => SummationLinearity.factor_present "~outside(out_.a)~" "~coefficient~" "~h~" "~present~")";
+						break;
+					}
+					MomentPolynomial poly; enforce(momentPolynomial(d.test,poly,true));
 					auto present="(GeometricMoments.NatTest."~(d.lifted?"geometric_cast_present ":"geometric_present ")~
 						poly.proof~(d.testFirst?" true ":" false ")~outside(d.lifted?nodes[rate].a:rate)~")";
 					if(normalized){
@@ -43140,15 +43396,71 @@ final class Bindings{
 						(path.simple?"_cert":"_rows")~" ξ ρ "~name(target.a)~" "~args~" "~name(path.stop)~" "~body~suffix~")";
 					break;
 				}
-				case BindingRule.kernelCounted:{
+				case BindingRule.kernelSlice:{
+					StateSlice slice;
+					enforce(projectKernel(at(p.from),slice).id==p.to,"lost kernel slice");
+					auto target=nodes[p.to];
+					auto source=to!string(n.a)~dimArg~" γ ξ ρ",smaller=to!string(target.a)~dimArg~" γ ξ ρ";
+					auto env="(Binding.Env.cons (a := "~leanType(type(at(n.b)))~") (some s) "~
+						"(Binding.Env.cons (a := "~leanType(type(at(n.a)))~") none ρ))";
+					enum ns="Distribution.Atomic.Slice.";
+					string field(uint id){
+						auto v=nodes[id];
+						return v.op==BoundOp.pair?ns~"pair":"("~ns~"vector "~to!string(pool.view(type(at(v.b))).length)~")";
+					}
+					string value(uint id,string rho){ return " ("~name(id)~".eval ξ "~rho~")"; }
+					string nil(uint id){ return " ("~leanType(pool.view(type(at(id))).fields[0])~" : Binding.Ty).denote"; }
+					string pack(uint input,string rho){
+						auto output=target.b; string text;
+						foreach(keep;slice.keep){
+							auto x=nodes[input];
+							if(keep){
+								text~="("~ns~"keep "~field(input)~" "~field(output)~value(x.a,rho)~" ";
+								output=nodes[output].b;
+							}else text~="("~ns~"drop "~field(input)~value(x.a,rho)~" "~transitionProof(x.a,rho)~" ";
+							input=x.b;
+						}
+						text~="("~ns~"empty"~nil(input)~nil(output)~")";
+						foreach(_;slice.keep) text~=")";
+						return text;
+					}
+					auto exit="("~ns~"stop seed.fn"~value(slice.exit,env)~")";
+					auto jump="("~ns~"jump "~pack(nodes[slice.call].b,env)~")";
+					proof=".ofEq (fun ξ ρ => let seed := "~pack(n.b,"ρ")~"; "~ns~"apply (rec"~source~") (rec"~smaller~") seed "~
+						"(fun s => "~ns~"branch"~value(slice.condition,env)~" "~(slice.left?jump~" "~exit:exit~" "~jump)~") "~
+						"(Distribution.Atomic.functionValue_program _ _ (body"~source~")) "~
+						"(Distribution.Atomic.functionValue_program _ _ (body"~smaller~")))";
+					break;
+				}
+				case BindingRule.kernelCounted,BindingRule.kernelUnused:{
 					auto target=nodes[p.to],iteration=nodes[target.b],state=nodes[n.b];
-					auto zero=arena.isNumber(arena.at(nodes[state.a].data))?"rfl":"(by change Functions.castNZ.apply (some 0) = some 0; simp [Functions.castNZ, Function1.apply])";
 					auto source=to!string(n.a)~dimArg~" γ ξ ρ",counted=to!string(iteration.a)~dimArg~" γ ξ ρ";
-					auto fn=nodes[nodes[n.a].a],branch=nodes[nodes[fn.a].a],guard_=nodes[branch.a],limit=nodes[guard_.b];
-					string hp="(fun _ _ _ => rfl)";
-					if(limit.op==BoundOp.scalar&&arena.isNumber(arena.at(limit.data))){
-						auto lemma=arena.view(arena.at(guard_.data)).value==Builtin.leZ?"le_count":"lt_count";
-						hp="(fun _ i _ => Binding.conditional_congr (Register."~lemma~" "~to!string(arena.number(arena.at(limit.data)).re.integer)~" i) rfl rfl)";
+					auto fn=nodes[nodes[n.a].a],branch=nodes[nodes[fn.a].a],guard_=nodes[branch.a];
+					bool down=directRecursiveCall(nodes[branch.c],1);
+					string hp,zero;
+					if(!down){
+						zero=arena.isNumber(arena.at(nodes[state.a].data))?"rfl":"(by change Functions.castNZ.apply (some 0) = some 0; simp [Functions.castNZ, Function1.apply])";
+						auto limit=nodes[guard_.b];
+						bool slice=p.rule==BindingRule.kernelUnused;
+						hp=slice?"(fun _ _ => rfl)":"(fun _ _ _ => rfl)";
+						if(limit.op==BoundOp.scalar&&arena.isNumber(arena.at(limit.data))){
+							auto lemma=arena.view(arena.at(guard_.data)).value==Builtin.leZ?"le_count":"lt_count";
+							hp=(slice?"(fun _ s => ":"(fun _ i _ => ")~"Binding.conditional_congr (Register."~lemma~" "~to!string(arena.number(arena.at(limit.data)).re.integer)~
+								(slice?(state.op==BoundOp.pair?" s.1":" (s 0)"):" i")~") rfl rfl)";
+						}
+					}
+					if(p.rule==BindingRule.kernelUnused){
+						auto step=nodes[nodes[down?branch.c:branch.b].b].b;
+						auto env="(Binding.Env.cons (a := "~leanType(type(at(n.b)))~") (some s) "~
+							"(Binding.Env.cons (a := "~leanType(type(at(n.a)))~") none ρ))";
+						auto pack=state.op==BoundOp.pair?"Distribution.Atomic.Slice.pair":
+							"(Distribution.Atomic.Slice.vector "~to!string(pool.view(type(at(state.b))).length)~")";
+						proof=".ofEq (fun ξ ρ => Distribution.Atomic.Slice."~(down?"down":"up")~" (rec"~source~") "~pack~" "~
+							"("~name(iteration.a)~".eval ξ ρ) ("~name(state.b)~".eval ξ ρ) ("~name(iteration.b)~".eval ξ ρ) "~
+							"(fun s => "~name(step)~".eval ξ "~env~") (fun s => "~transitionProof(step,env)~") "~
+							(down?"(fun _ _ => rfl)":"("~name(state.a)~".eval ξ ρ) "~zero~" "~hp)~
+							" (Distribution.Atomic.functionValue_program _ _ (body"~source~")))";
+						break;
 					}
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_counted_apply (rec"~source~") (rec"~counted~") "~
 						"("~name(iteration.b)~".eval ξ ρ) ("~name(state.b)~".eval ξ ρ) "~

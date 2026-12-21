@@ -379,7 +379,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         import qsym.proof : exportDomainLean, ScalarClaims;
         import qsym.readable : readableScalar;
         import std.string : indexOf, replace;
-        string rewrites;
+        // Expose lookup bodies before rewriting certified parameters.
+        auto rewrites = report.composition !is null ? ", Readable.vector" : "";
         foreach (i, count; report.scalarParameters) {
             auto resultDomain = simplifyDomain(arena,count,[],Options(DensityMode.preserve,true));
             enforce(!resultDomain.exhausted && resultDomain.output == arena.boolean(true),
@@ -388,13 +389,19 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             auto start = proof.indexOf(header);
             enforce(start >= 0,"unrecognized domain certificate header");
             bool realPoint = arena.sort(count) == Sort.real_;
-            auto name = text(realPoint ? "Location" : "Length",i);
+            bool size = arena.sort(count) == Sort.natural;
+            auto name = text(realPoint ? "Location" : size ? "Length" : "Value",i);
             code ~= proof[start+header.length..$]
                 .replace("QSym.Certificate","QSym." ~ name ~ ".Certificate")
                 .replace("QSym.DomainCertificate","QSym." ~ name ~ ".DomainCertificate");
-            auto lemma = realPoint ? "Uniform.Spline.eval_location" : "IndependentProduct.eval_scalarLength";
-            linear ~= text("  have h",name," := Distribution.",lemma," ξ ",
-                readableScalar(arena,count.id)," ((",name,".DomainCertificate.domain_iff ξ).mpr rfl)\n");
+            if (realPoint || size) {
+                auto lemma = realPoint ? "Uniform.Spline.eval_location" : "IndependentProduct.eval_scalarLength";
+                linear ~= text("  have h",name," := Distribution.",lemma," ξ ",
+                    readableScalar(arena,count.id)," ((",name,".DomainCertificate.domain_iff ξ).mpr rfl)\n");
+            } else {
+                linear ~= text("  obtain ⟨_, h",name,"⟩ := (show Expr.Defined ξ ",
+                    readableScalar(arena,count.id)," from (",name,".DomainCertificate.domain_iff ξ).mpr rfl)\n");
+            }
             rewrites ~= ", h" ~ name;
         }
         linear ~= "  simp only [Binding.Expr.evalDirect_eq, Binding.Expr.eval, Binding.Env.cons" ~ rewrites ~ "]\n";
@@ -647,20 +654,24 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         import std.string : replace;
         enum ip = "Distribution.IndependentProduct.";
         auto c = report.composition;
+        auto presented = checked ? "Distribution.tagSuccess (displayed ξ)" : "displayed ξ";
+        auto marked = checked ? "(Distribution.withFailure (displayed ξ) errorProbability)" : "(displayed ξ)";
+        auto finish = checked ? ip ~ (unnormalized ? "marked_raw" : "marked_unit (unitMass ξ)") :
+            unnormalized ? "fun _ => rfl" : "Distribution.normalized_self_of_unit (unitMass ξ)";
         code ~= "\ntheorem factored" ~ args ~ " :\n    " ~ input.run ~
-            " = Distribution.tagSuccess (displayed ξ) := by\n" ~
+            " = " ~ presented ~ " := by\n" ~
             "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n" ~ linear ~
             "  " ~ report.tactic ~ "\n#qsym_check_axioms factored\n" ~
             "\ntheorem unitMass (ξ : Env) : Distribution.massValue (displayed ξ) = some 1 := by\n" ~
             "  unfold displayed\n  exact " ~ c.mass ~ "\n#qsym_check_axioms unitMass\n" ~
             "\ntheorem reported" ~ args ~ " :\n    Distribution." ~ report.relation ~ " " ~ input.run ~
-            " (Distribution.withFailure (displayed ξ) errorProbability) := by\n" ~
-            "  rw [factored γ ξ ρ]\n  exact " ~ ip ~
-            (unnormalized ? "marked_raw" : "marked_unit (unitMass ξ)") ~ "\n#qsym_check_axioms reported\n";
+            " " ~ marked ~ " := by\n" ~
+            "  rw [factored γ ξ ρ]\n  exact " ~ finish ~ "\n#qsym_check_axioms reported\n";
         if (expectation) {
             code ~= "\ntheorem expected" ~ args ~ " :\n    " ~ c.claim.replace("@run@",input.run) ~
-                " := by\n  have success : Distribution.bindValue " ~ input.run ~ " (some some) = displayed ξ := by\n" ~
-                "    rw [factored γ ξ ρ]\n    unfold displayed\n    exact " ~ c.erase ~ "\n" ~
+                " := by\n  have success : " ~ (checked ? "Distribution.bindValue " ~ input.run ~ " (some some)" : input.run) ~
+                " = displayed ξ := by\n" ~
+                "    rw [factored γ ξ ρ]\n" ~ (checked ? "    unfold displayed\n    exact " ~ c.erase ~ "\n" : "") ~
                 "  rw [success]\n  " ~ c.proof ~ "\n#qsym_check_axioms expected\n";
         }
     } else if(law.literal.length && report.relation != "ZeroEvidence" && !massProjection) {
@@ -764,7 +775,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             code~="\ntheorem expected" ~ args ~ " :\n    " ~
                   (report.leanError.length ? "errorProbability ξ = 0 →\n    " : "") ~
                   meanCertificate(law,unnormalized ? "RawIntegral" : "ConditionalMean",
-                                  successLaw,prepare,report.meanTactic,report.leanMean.length ? "(average ξ)" : "average") ~
+                                  successLaw,prepare,report.meanTactic,report.leanMean.length ? "(average ξ)" : "average",
+                                  report.leanError.length != 0) ~
                   "\n#qsym_check_axioms expected\n";
         }
     }
