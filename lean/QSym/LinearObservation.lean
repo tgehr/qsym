@@ -47,7 +47,12 @@ theorem probeMassZero : massValue (weightValue (some (fun _ => some 0)) lebesgue
 -- total score. Only unfold the two residual expressions, leaving all
 -- proofs about the original source and all integration steps opaque.
 macro "qsym_score_values " probe:ident body:ident : tactic => `(tactic| (
-    simp only [$probe:ident, $body:ident, evalProbeAdd, evalProbeMul,
+  -- If substitution only replaces scores at literal points, the two
+  -- evaluations can coincide definitionally, even under an integral.
+  -- Avoid normalizing the common integrand and its domain predicates.
+  first
+  | rfl
+  | (simp only [$probe:ident, $body:ident, evalProbeAdd, evalProbeMul,
       Readable.massD, Readable.weightD, Readable.lebesgueD, Readable.maskR, Readable.maskN,
       Readable.lam, Readable.app, Readable.useVar, Readable.δ, Readable.zeroD, Readable.scalar,
       Readable.nat, Readable.int, Readable.rat, Readable.natR, Readable.intR, Readable.fracR,
@@ -63,7 +68,7 @@ macro "qsym_score_values " probe:ident body:ident : tactic => `(tactic| (
       Functions.logR, Functions.sqrtR, Functions.expR, Value.add, Value.mul,
       Function2.apply, Functions.addN, Functions.mulN, Functions.addZ, Functions.mulZ,
       Functions.addQ, Functions.mulQ, Tensor.nilValue, Tensor.consValue, Tensor.pairValue,
-      probeMassZero, and_some, or_some, Value.lt, Value.le, mask_some] <;> rfl
+      probeMassZero, and_some, or_some, Value.lt, Value.le, mask_some] <;> rfl)
  ))
 
 def observeWith (d : Option (D α)) : Option ((α → Option ℝ) → Option ℝ) :=

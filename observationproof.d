@@ -500,7 +500,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             }
         }
     }
-    if (report.relation == "JointRegionConditional")
+    if (report.relation == "JointRegionConditional" || report.relation == "Projected.Conditional")
         linear ~= "  refine ⟨(" ~ r.evidence.toString ~ " : ℝ), by norm_num, ?_, ?_⟩\n  · qsym_stat " ~ evidence ~ "\n";
     string constantProof;
     if (constant !is null) {
@@ -779,7 +779,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             } else if (report.massTactic.length) {
                 code ~= "  have h := conserved γ ξ ρ\n  exact ⟨_, _, h, h, by norm_num, le_rfl, by norm_num⟩\n";
             } else {
-                enforce(report.relation == "Normalized" || report.relation == "BoundedNormalized" ||
+                enforce(report.relation == "Normalized" || report.relation == "Projected.Conditional" || report.relation == "BoundedNormalized" ||
                         report.relation.startsWith("ViewNormalized "),
                         "no positive mass certificate for this observation");
                 code ~= "  obtain ⟨z, hz, h, _⟩ := reported γ ξ ρ\n" ~
@@ -848,7 +848,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             input.run ~ " " ~ success ~ " errorProbability := by\n" ~
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
             (centered ? "  have hz : 0 < " ~ z ~ " := by qsym_factor_positive\n" ~
-                "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, hz.le, le_rfl, by simp [hz.ne']⟩\n" :
+                // Keep the same mass expression as in hz, including its rational factors.
+                "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, hz.le, le_rfl, by simp only [if_neg hz.ne', div_self hz.ne', sub_self]⟩\n" :
                 "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n") ~
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
         if (report.relation == "Mixture") {

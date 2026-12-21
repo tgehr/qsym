@@ -206,6 +206,19 @@ macro "qsym_rank_eval" : tactic => `(tactic| (
       all_goals exact ⟨_,rfl⟩
 ))
 
+/-- A normalized sample may leave neutral scales and a zero-weight
+fault atom outside the bind. After removing them, use the ordinary
+interval partition proof on the projected kernel. -/
+macro "qsym_marked_partition " a:term:max b:term:max z:term:max _d:term:max : tactic => `(tactic| (
+  qsym_rank_eval
+  try simp only [Value.mul]
+  refine Uniform.Partition.report $a $b $z (by norm_num) (by norm_num) ?_ ?_ ?_
+    (by qsym_partition_moment)
+  · qsym_uniform_weight $a $b
+  · qsym_partition_domain
+  intro f hf hs
+))
+
 macro "qsym_rank_gaussian_side " upper:term:max m:term:max v:term:max : tactic => `(tactic| (
   qsym_rank_eval
   apply gaussian $upper $m $v (by norm_num)

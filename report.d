@@ -251,7 +251,8 @@ private Report presentMarginals(Arena a, FunctionResult r, Report rows) {
 /// A successful observation on a compact range keeps its original
 /// certificate. If the range obscures the observation, try a bounded
 /// expansion and use its proof only together with a successful report.
-Report observeFinite(ref FunctionResult input, scope Report delegate(ref FunctionResult) observe) {
+Report observeFinite(ref FunctionResult input, scope Report delegate(ref FunctionResult) observe,
+                     bool allowPaths = true) {
     auto alternative = input;
     auto report = observe(input);
     if (report.available || alternative.bindings is null || alternative.lowered || alternative.exhausted)
@@ -270,6 +271,16 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
         auto expanded = observe(choices);
         if (expanded.available) {
             input = choices;
+            return expanded;
+        }
+    }
+    // A finite counter can determine the path even with open state.
+    // Keep compact symbolic answers ahead of speculative expansion.
+    auto paths = choices;
+    if (allowPaths && paths.bindings.expandShortPaths(paths.reduction)) {
+        auto expanded = observe(paths);
+        if (expanded.available) {
+            input = paths;
             return expanded;
         }
     }
@@ -355,6 +366,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.jointregion : jointRegion;
         auto region = jointRegion(a,result,axis,normalize);
         if (region.available) return region;
+    }
+    if (!mean && !errorOnly && !report.available) {
+        import qsym.projected : projected;
+        auto image = projected(a,result,markers,axis,normalize);
+        if (image.available) return image;
     }
     if (normalize && !markers && !errorOnly) {
         import qsym.gaussianreport : gaussianOrder;
@@ -1761,6 +1777,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto spline = splineReport(a,result,false,axis);
     if (spline.tactic.length)
         return Report(spline.law,"BoundedEq",spline.tactic,spline.tactic,true,"qsym_spline_mass");
+    import qsym.polyspline : polynomialImage;
+    auto polynomial = polynomialImage(a,result,true);
+    if (polynomial.available) return polynomial;
     import qsym.mixedreport : mixedReport;
     auto mixed = mixedReport(a,result);
     if (mixed.tactic.length)
@@ -2150,6 +2169,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto spline = splineReport(a,result,false,axis);
             if (spline.tactic.length)
                 return Report(spline.law,"BoundedEq",spline.tactic,null,true,"qsym_spline_mass");
+            import qsym.polyspline : polynomialImage;
+            auto polynomial = polynomialImage(a,result,false);
+            if (polynomial.available) return polynomial;
             auto smooth = smoothLaw(a,result,axis);
             if (smooth.available) return smooth;
             auto rows = supportedRows(a,result,false);

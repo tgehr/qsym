@@ -18090,6 +18090,69 @@ final class Bindings{
 		return true;
 	}
 
+	// For a finite trial only the components inspected by the test need
+	// be literals. In particular the rest of the state may be open,
+	// function-valued or depend on prior samples. A short interval is
+	// only a search hint. Every step, including the actual exit, must
+	// still be checked by independentReturn.
+	private enum shortPathLimit=15;
+	private bool shortCounter(uint id){
+		auto n=nodes[id];
+		if(n.op!=BoundOp.apply||nodes[n.a].op!=BoundOp.distributionKernel) return false;
+		auto kernel=nodes[n.a];
+		if(nodes[kernel.a].op!=BoundOp.lambda) return false;
+		auto fn=nodes[nodes[kernel.a].a];
+		if(fn.op!=BoundOp.lambda) return false;
+		auto body=nodes[fn.a];
+		if(body.op!=BoundOp.conditional||!primitiveOp(body.a,Op.builtin)) return false;
+		auto test=nodes[body.a],f=cast(Builtin)arena.view(arena.at(test.data)).value;
+		if(f!=Builtin.ltZ&&f!=Builtin.ltN&&f!=Builtin.leN&&f!=Builtin.leZ) return false;
+		uint projection(uint x){
+			auto q=nodes[x];
+			if(q.op==BoundOp.scalar) return x;
+			if(q.op==BoundOp.variable&&q.data==0) return n.b;
+			if(q.op!=BoundOp.first&&q.op!=BoundOp.rest&&q.op!=BoundOp.get) return uint.max;
+			auto v=projection(q.a);
+			if(v==uint.max) return uint.max;
+			if(q.op==BoundOp.get){
+				ulong i;
+				if(!naturalLiteral(q.b,i)) return uint.max;
+				while(i&&nodes[v].op==BoundOp.vectorCons){ v=nodes[v].b; --i; }
+				if(i||nodes[v].op!=BoundOp.vectorCons) return uint.max;
+			}else if(nodes[v].op!=BoundOp.pair) return uint.max;
+			return q.op==BoundOp.rest?nodes[v].b:nodes[v].a;
+		}
+		auto l=projection(test.a),r=projection(test.b);
+		if(l==uint.max||r==uint.max||nodes[l].op!=BoundOp.scalar||nodes[r].op!=BoundOp.scalar) return false;
+		auto lo=arena.at(nodes[l].data),hi=arena.at(nodes[r].data);
+		Number low,high;
+		if(!literalNumber(lo,low)||!literalNumber(hi,high)) return false;
+		auto span=high.re-low.re;
+		return span>=Rational(-shortPathLimit)&&span<=Rational(shortPathLimit);
+	}
+	private bool expandRows;
+	package bool expandShortPaths(ref BindingResult result){
+		if(expandRows||result.exhausted||result.output==BoundTerm.init||telescope_) return false;
+		Table!(uint,bool) seen;
+		uint[] pending=[result.output.id];
+		while(pending.length){
+			auto id=pending[$-1]; pending.length--;
+			if(seen.contains(id)) continue;
+			seen.set(id,true);
+			if(shortCounter(id)&&!closedFixedArgument(at(nodes[id].b))){
+				expandRows=true; scope(exit) expandRows=false;
+				bool shifted;
+				auto next=withLargeStack(()=>normalizePass(result.output,4096,true,32768,false,true,shifted,result));
+				if(next.exhausted||next.output==result.output||containsFixed(next.output.id)) return false;
+				result=next;
+				return true;
+			}
+			auto n=nodes[id];
+			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) pending~=child;
+		}
+		return false;
+	}
+
 	package bool expandFiniteChoices(ref BindingResult result){
 		if(result.exhausted||rangeExpansionLimit>=16||!smallFiniteChoices(result.output)) return false;
 		auto limit=rangeExpansionLimit; scope(exit) rangeExpansionLimit=limit;
@@ -18122,9 +18185,18 @@ final class Bindings{
 		return original.exhausted?answer:original;
 	}
 
-	private BindingResult normalizePass(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows,bool translate,ref bool shifted){
+	private BindingResult normalizePass(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows,bool translate,ref bool shifted,BindingResult prefix=BindingResult.init){
 		++normalizeNesting; scope(exit) --normalizeNesting;
-		check(term); uint steps,fixedSteps; bool exhausted; BindingStep[] proofs; ScalarDomain[] scalarDomains; RecurrenceSolution[] solutions; DomainRank[] ranks; SpectralSolution[] spectra; SummationSolution[] sums; IntegralSolution[] integrals; FibreStep[][] fibres; AffineChart[] affineCharts; CoverStep[] covers; LimitSolution[] limits; CoordinateGrid[] coordinates; QuadraticChart[] quadratics; ForwardEdgeProof[][] forwardCycles; InvariantEmission[] invariants; uint[][] emissionPaths; uint[2][] phaseRates; SampledPair[] sampledPairs; AbsorptionProof[] absorptions; ClassifiedChecks[] classifiedChecks; FiniteReturn[][] finiteReturns; uint[][] rankedLeafProofs; uint[][] massReadings;
+		check(term); uint steps,fixedSteps; bool exhausted;
+		// Appending to a prior derivation keeps all indices in its proof
+		// tables stable, and avoids normalizing the entire source again.
+		auto proofs=prefix.proofs,scalarDomains=prefix.domains,solutions=prefix.solutions,ranks=prefix.ranks,
+			spectra=prefix.spectra,sums=prefix.sums,integrals=prefix.integrals,fibres=prefix.fibres,
+			affineCharts=prefix.affineCharts,covers=prefix.covers,limits=prefix.limits,coordinates=prefix.coordinates,
+			quadratics=prefix.quadratics,forwardCycles=prefix.forwardCycles,invariants=prefix.invariants,
+			emissionPaths=prefix.emissionPaths,phaseRates=prefix.phaseRates,sampledPairs=prefix.sampledPairs,
+			absorptions=prefix.absorptions,classifiedChecks=prefix.classifiedChecks,finiteReturns=prefix.finiteReturns,
+			rankedLeafProofs=prefix.rankedLeafProofs,massReadings=prefix.massReadings;
 		struct Result{ uint output,proof; }
 		Table!(uint,Result) memo;
 		Table!(uint,bool) active;
@@ -19591,7 +19663,7 @@ final class Bindings{
 			while(candidate!=uint.max&&nodes[candidate].op==BoundOp.lambda&&depends(at(nodes[candidate].a),0)){
 				// Limit speculative expansion, including the size of repeated
 				// subtrees. A return to the original state is a cycle.
-				if(!iterate||rounds.length>=15||!smallState(candidate,fuel)||!smallState(trial.id,fuel)) return miss;
+				if(!iterate||rounds.length>=shortPathLimit||!smallState(candidate,fuel)||!smallState(trial.id,fuel)) return miss;
 				auto start=apply(variable(open,0),input).id;
 				bool cycles(uint id){
 					if(id==start) return true;
@@ -30564,6 +30636,8 @@ final class Bindings{
 					path=finiteRowsAt(at(result.output),depth);
 					if(path.output==uint.max) path=independentReturn(at(result.output),depth,true);
 				}
+				if(expandRows&&path.output==uint.max&&!compactRows&&!closedFixedArgument(at(current.b))&&shortCounter(result.output))
+					path=independentReturn(at(result.output),depth,true);
 				if(path.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,path.proof);
 					return Result(path.output,uint.max);
@@ -33517,6 +33591,12 @@ final class Bindings{
 			if(exhausted){ exhausted=false; break; }
 			if(again.output==cleaned.id) break;
 			result.proof=emit(BindingRule.trans,term.id,again.output,result.proof,again.proof); result.output=again.output;
+		}
+		if(prefix.output!=BoundTerm.init){
+			enforce(prefix.output==term,"normalization prefix must end at the current input");
+			result.proof=emit(BindingRule.trans,prefix.input.id,result.output,prefix.proof,result.proof);
+			steps+=prefix.steps;
+			term=prefix.input;
 		}
 		return BindingResult(term,at(result.output),exhausted,steps,proofs,result.proof,scalarDomains,solutions,ranks,spectra,sums,integrals,fibres,affineCharts,covers,limits,coordinates,quadratics,forwardCycles,invariants,emissionPaths,phaseRates,sampledPairs,classifiedChecks,absorptions,finiteReturns,rankedLeafProofs,massReadings);
 	}

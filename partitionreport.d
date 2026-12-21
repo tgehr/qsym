@@ -160,17 +160,56 @@ package struct Partition {
         return value.words <= 128;
     }
 
-    bool realImage(uint id, out Rational offset, out Rational slope) {
+    // Collect the cuts of all subexpressions before using a branch.
+    // Coefficients on a cell may themselves depend on comparison masks.
+    // No guard licenses discarding a partial subexpression.
+    bool affineCell(uint id, Rational x, out Rational d, out Rational c, bool collect) {
+        if (!budget) return false;
+        --budget;
+        if (reader.linear(id,d,c)) return true;
+        auto n = reader.node(id);
+        if (n.op != BoundOp.primitive) return false;
+        auto op = reader.a.view(reader.a.at(n.data));
+        if (op.op == Op.builtin && op.value >= Builtin.castNZ && op.value <= Builtin.castQR)
+            return affineCell(n.a,x,d,c,collect);
+        if (op.op == Op.mask) {
+            bool yes;
+            if (!guard(n.a,x,yes,collect) || !affineCell(n.b,x,d,c,collect)) return false;
+            if (!yes) d = c = Rational(0);
+            return true;
+        }
+        if (op.op != Op.add && op.op != Op.mul) return false;
+        Rational l,m,r,t;
+        if (!affineCell(n.a,x,l,m,collect) || !affineCell(n.b,x,r,t,collect)) return false;
+        if (op.op == Op.add) {
+            d = l+r;
+            c = m+t;
+        } else {
+            if (!m.zero && !t.zero) return false;
+            d = l*r;
+            c = l*t+m*r;
+        }
+        return d.words <= 128 && c.words <= 128;
+    }
+
+    bool realImage(uint id, Rational at, out Rational offset, out Rational slope, bool collect) {
         import qsym.affinedensity : closedCoordinate;
         import qsym.ir : Sort, Term;
         import qsym.polynomial : rationalShiftedSquare;
         squared = false;
         shift = Rational(0);
         if (reader.linear(id,offset,slope)) return true;
+        // Try the existing square recognizer independently. It reads
+        // polynomials without masks and does not need a cell decomposition.
+        auto remaining = budget;
         auto a = reader.a;
         auto x = a.variable(Sort.real_,0);
         auto y = closedCoordinate(a,reader,budget,id,x);
-        if (y == Term.init || !rationalShiftedSquare(a,y,x,slope,offset,shift)) return false;
+        if (y == Term.init || !rationalShiftedSquare(a,y,x,slope,offset,shift)) {
+            budget = remaining;
+            shift = Rational(0);
+            return affineCell(id,at,offset,slope,collect);
+        }
         squared = true;
         return true;
     }
@@ -196,7 +235,7 @@ package struct Partition {
                 return sample != BoundTerm.init;
             }
             if (integer) return rounded(n.a,x,offset,collect);
-            if (!bits) return realImage(n.a,offset,slope);
+            if (!bits) return realImage(n.a,x,offset,slope,collect);
             bool y;
             if (!guard(n.a,x,y,collect)) return false;
             offset = Rational(y ? 1 : 0);
@@ -227,6 +266,11 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
     bool discrete = bits || integer || product;
     if (!discrete && kind != TypeKind.real_) return Report.init;
     auto n = b.node(result.reduction.output);
+    bool wrapped = markers && !discrete && n.op != BoundOp.distributionBind;
+    if (wrapped) {
+        import qsym.gaussianreport : markedSample;
+        n = markedSample(Reader(a,b),result.reduction.output.id);
+    }
     Interval box;
     if (n.op != BoundOp.distributionBind || !interval(a,b,n.a,box)) return Report.init;
     auto k = b.node(b.at(n.b));
@@ -405,7 +449,7 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         law.score = bits ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
         law.mean = mean.toString;
     }
-    auto tactic = (discrete ? "qsym_partition_discrete" : "qsym_partition") ~ box.arguments ~ arg(evidence) ~ " " ~ literal ~
+    auto tactic = (discrete ? "qsym_partition_discrete" : wrapped ? "qsym_marked_partition" : "qsym_partition") ~ box.arguments ~ arg(evidence) ~ " " ~ literal ~
                   "\n  " ~ steps.join("\n  ");
     auto relation = discrete ? "Normalized" :
                     markers ? "MarkedBoundedNormalized" : "BoundedNormalized";
@@ -457,6 +501,16 @@ unittest {
     assert(signed.law.mean == "-3/2" && signed.law.error == "0");
     auto ceiling = image("δ(ceil(2*x))");
     assert(ceiling.law.display == "1/2·δ(1)+1/2·δ(2)");
+    // A bare Dirac becomes a pushforward before partitionReport runs.
+    // Exercise both a retained bind and the checked outcome wrapper.
+    foreach (marked; [false,true]) {
+        string point(string value) {
+            return marked ? "δ(δ(" ~ value ~ "))" : "bindD(δ(" ~ value ~ "),λ(y:ℝ).δ(y))";
+        }
+        auto masks = image(point("[x<1/2]*(1-x)+[1/2≤x]*x"),marked);
+        assert(masks.law.density == folded.law.density && masks.law.mean == folded.law.mean);
+        assert(!image(point("[x<0]*(1/x)+x"),marked).law.literal.length);
+    }
     auto likelihood = image("scaleD([x<1/2]*(1/3:ℝ),δ((8:ℝ)))");
     assert(likelihood.law.mass == "1/6" && likelihood.law.mean == "8");
     assert(likelihood.law.display == "δ(8)");

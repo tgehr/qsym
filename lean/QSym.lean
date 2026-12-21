@@ -375,3 +375,5 @@ import QSym.MultiCell
 import QSym.ShiftedMoment
 import QSym.StateProjection
 import QSym.PathSummary
+import QSym.PolySpline
+import QSym.Projected

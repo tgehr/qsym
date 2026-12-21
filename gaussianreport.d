@@ -687,6 +687,30 @@ package bool exponentialDensity(Arena a, Bindings b, BoundNode source,
     return true;
 }
 
+/// Peel the neutral success/error mixture around a marked, normalized
+/// draw. The matching Lean report must discharge each wrapper.
+package BoundNode markedSample(Reader r, uint id) {
+    BoundNode node(uint i) { return r.node(i); }
+    bool constant(uint i, Rational q) {
+        Rational c;
+        return r.constant(i,c) && q == c;
+    }
+    // A sample of a normalized inferred distribution can retain explicit
+    // success/failure weights. Never drop an arbitrary zero-scaled term:
+    // its argument might be undefined.
+    auto draw = node(id);
+    if (draw.op == BoundOp.distributionAdd) {
+        auto fail = node(draw.b);
+        if (fail.op != BoundOp.distributionScale || !constant(fail.a,Rational(0)) ||
+            node(fail.b).op != BoundOp.distributionDirac ||
+            node(node(fail.b).a).op != BoundOp.distributionZero) return BoundNode.init;
+        draw = node(draw.a);
+    }
+    while (draw.op == BoundOp.distributionScale && constant(draw.a,Rational(1)))
+        draw = node(draw.b);
+    return draw;
+}
+
 /// The rank of a draw in its own continuous distribution is uniform.
 /// Match both the source density and its normalized primitive. The one-sided and two-sided
 /// exponential families and the Gaussian case share the change of variables and mass obligations.
@@ -708,19 +732,7 @@ package auto continuousRank(Arena a, FunctionResult result, bool markers) {
     bool primitive(BoundNode n, Op op, Builtin code = Builtin.invalid) {
         return rankPrimitive(a,n,op,code);
     }
-    // A sample of a normalized inferred distribution can retain explicit
-    // success/failure weights. Never drop an arbitrary zero-scaled term:
-    // its argument might be undefined.
-    auto draw = node(d.id);
-    if (markers && draw.op == BoundOp.distributionAdd) {
-        auto fail = node(draw.b);
-        if (fail.op != BoundOp.distributionScale || !constant(fail.a,Rational(0)) ||
-            node(fail.b).op != BoundOp.distributionDirac ||
-            node(node(fail.b).a).op != BoundOp.distributionZero) return Report.init;
-        draw = node(draw.a);
-    }
-    while (markers && draw.op == BoundOp.distributionScale && constant(draw.a,Rational(1)))
-        draw = node(draw.b);
+    auto draw = markers ? markedSample(r,d.id) : node(d.id);
     if (draw.op != BoundOp.distributionBind || node(draw.b).op != BoundOp.lambda)
         return Report.init;
     auto point = node(node(draw.b).a);

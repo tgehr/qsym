@@ -428,6 +428,9 @@ macro "qsym_partition_leaf" : tactic => `(tactic| (
     | (simp; intros; linarith)
     | (constructor <;> linarith)
     | (left; linarith)
+    -- A false interval mask on the inside of its open cell leaves
+    -- the negation of a conjunction, not a single linear inequality.
+    | (exfalso; rename_i h; exact h ⟨by linarith, by linarith⟩)
     | (right; linarith)
 ))
 
