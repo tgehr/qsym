@@ -51,7 +51,7 @@ private enum BindingRule:ushort{
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
-	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,
+	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,distributionMassPointPartial,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice
@@ -23374,6 +23374,9 @@ final class Bindings{
 		// The mass at a line of the axis with a slope that is a term, by the
 		// sign of the slope: defined behind that one.
 		bool delegate(BoundTerm,uint) @safe sloping;
+		// Whether the observation is one without an excluded point, where
+		// the weights may be missing; set where that step is defined.
+		bool delegate(BoundTerm,uint) @safe pointing;
 		// A comparison is not solved for the axis only because the weight
 		// can then be moved: it is moved as it stands.
 		bool unmoved;
@@ -24033,7 +24036,10 @@ final class Bindings{
 			if(depth<8&&!unmoved&&sloping !is null&&sloping(inside,depth)) return true;
 			// Or the weight with its guards out of the strict operations
 			// around them can be.
-			Raised[] raised; return raisedMass(inside,raised,depth)!=BoundTerm.init;
+			Raised[] raised; if(raisedMass(inside,raised,depth)!=BoundTerm.init) return true;
+			// Or the weight without an excluded point can be, where the two
+			// weights are missing together.
+			return depth<8&&pointing !is null&&pointing(inside,depth);
 		}
 		observable=&observed;
 		// The argument of a value around a pole that is a term, or of one
@@ -26290,6 +26296,43 @@ final class Bindings{
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(guard(condition,e.to)));
 			return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
 		}
+		// An excluded point leaves a weight that may be missing, too, where
+		// the weight with the exclusion taken to hold is missing at the same
+		// points: `[0≤x∧x≤1]·([x≠0]·((-x+1)·v⁻¹)+[x=0]·v⁻¹)`, which two
+		// cases that meet at a point are written as, asks for `v⁻¹` at
+		// every point between its bounds with and without the exclusion.
+		// The two weights then exist at every point together, where they
+		// differ at one point, and where one is missing somewhere so is the
+		// other: both observations are undefined. The evidence is that the
+		// domains of the two weights have one normal form, their two
+		// certificates `checks`, and that what the term of the exclusion
+		// has beside the axis exists. The weight may be under the guard of
+		// its domain: `bare` is the observation without it, by
+		// `guardChecks`. Taken last, where no step applies, and only if the
+		// new weight can be observed as the simplifier then writes it.
+		BoundTerm excludePointPartial(BoundTerm t,out BoundTerm bare,out ScalarDomain[] guardChecks,out ScalarDomain[] checks,out uint offsetDomain,uint depth=0,bool register=true) @safe {
+			bare=unguardDomain(t,guardChecks); if(bare==BoundTerm.init){ bare=t; guardChecks=null; }
+			auto n=node(bare); uint[] bodies; PointExclusion e;
+			if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1||!pointExclusion(bodies[0],e,null,null)) return BoundTerm.init;
+			{ ScalarDomain check; if(!mapDomains.contains(e.offset.id)&&!totalRowDomain(e.offset.id,check,false)) return BoundTerm.init; }
+			auto opts=Options(DensityMode.preserve,true);
+			auto index=freshScalarIndex(bodies[0]),other=freshScalarIndex(e.to.id); if(other>index) index=other;
+			auto argument=arena.variable(Sort.real_,index);
+			auto from=scalarBody(at(bodies[0]),argument),to=scalarBody(e.to,argument); if(from==Term.init||to==Term.init) return BoundTerm.init;
+			ScalarResult first,second;
+			try{ first=simplifyDomain(arena,from,[],opts); second=simplifyDomain(arena,to,[],opts); }catch(Exception){ return BoundTerm.init; }
+			if(first.exhausted||second.exhausted||first.output!=second.output) return BoundTerm.init;
+			auto ctx=context(bare),weight=inheritHint(at(nodes[n.a].a),lambda(e.to)),settled=weight;
+			foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
+			BoundTerm mass(BoundTerm w){ return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[w,distribution(ctx,BoundOp.distributionLebesgue)])]); }
+			if(!observable(mass(settled),depth+1)) return BoundTerm.init;
+			// The certificate that the term of the exclusion exists beside the
+			// axis is written only where the step is taken.
+			if(register){ offsetDomain=totalMapDomain(e.offset.id); if(offsetDomain==uint.max) return BoundTerm.init; }
+			checks=[ScalarDomain(from,first,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar),ScalarDomain(to,second,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar)];
+			return mass(weight);
+		}
+		pointing=(BoundTerm t,uint level)@trusted{ BoundTerm bare; ScalarDomain[] guardChecks,checks; uint offsetDomain; return excludePointPartial(t,bare,guardChecks,checks,offsetDomain,level,false)!=BoundTerm.init; };
 		bool affineMap(uint id,out Rational a,out Rational b){
 			return nodes[id].op==BoundOp.lambda&&type(at(id))==pool.function_(scalarType(Sort.real_),scalarType(Sort.real_))&&
 				affineBody(nodes[id].a,a,b);
@@ -33329,6 +33372,22 @@ final class Bindings{
 						++steps; chain~=RewriteFrame(t.id,result.output,result.proof,eval.proof);
 						return Result(eval.output,uint.max);
 					}
+				}
+			}
+			// Last of all an observation is the one without an excluded
+			// point where the weights may be missing and are missing
+			// together: without the guard of its domain first, where the
+			// weight is under one.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				BoundTerm bare; ScalarDomain[] guardChecks,checks; uint offsetDomain;
+				auto excluded=excludePointPartial(at(result.output),bare,guardChecks,checks,offsetDomain);
+				if(excluded!=BoundTerm.init){
+					if(bare.id!=result.output){
+						auto guardCertificate=cast(uint)scalarDomains.length; scalarDomains~=guardChecks;
+						auto guardProof=emit(BindingRule.distributionMassDomain,result.output,bare.id,guardChecks.length==2?guardCertificate+1:uint.max,uint.max,guardCertificate);
+						++steps; result=Result(bare.id,emit(BindingRule.trans,t.id,bare.id,result.proof,guardProof)); current=node(bare);
+					}
+					next=excluded; rule=BindingRule.distributionMassPointPartial; predicateDomain=offsetDomain; extra=cast(uint)scalarDomains.length; scalarDomains~=checks;
 				}
 			}
 			if(next!=BoundTerm.init&&steps>=budget){ next=BoundTerm.init; exhausted=true; }
@@ -45843,6 +45902,23 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_null_point (w := "~fn(body)~") (v := "~fn(e.to.id)~") (f := "~fn(e.term)~
 						") (p := "~SourceCertificates.q(e.slope)~") "~e.linear~" rfl ("~rowTotalProof(p.extra)~" 0) "~rowTotalProof(p.left)~" "~rowTotalProof(p.right)~
 						" (fun x he => "~e.agree~"); h)"; break;
+				}
+				case BindingRule.distributionMassPointPartial:{
+					// The two weights are the same where the exclusion holds,
+					// and their domains have one normal form: at every point
+					// one exists where the other does.
+					string under(uint id){return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";}
+					string fixed(uint id){return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some (0 : ℝ)) ρ))";}
+					string fn(uint id){return "(fun x : ℝ => "~under(id)~")";}
+					auto body=nodes[nodes[n.a].a].a; PointExclusion e;
+					enforce(pointExclusion(body,e,&under,&fixed)&&e.to.id==nodes[nodes[nodes[p.to].a].a].a,"missing excluded point");
+					auto d=result.domains[p.extra],other=result.domains[p.extra+1];
+					enforce(d.result.output==other.result.output&&d.variable==other.variable,"domains of the weights around an excluded point differ");
+					auto env="({ ξ with real := fun i => if i = "~to!string(d.variable)~" then x else ξ.real i })";
+					string correct(uint k){ return "(QSym.BindingScalar"~to!string(k)~".DomainCertificate.domain_correct "~env~")"; }
+					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_null_point_partial (w := "~fn(body)~") (v := "~fn(e.to.id)~") (f := "~fn(e.term)~
+						") (p := "~SourceCertificates.q(e.slope)~") "~e.linear~" rfl ("~rowTotalProof(p.left)~" 0) (fun x he => "~e.agree~
+						") (fun x => Option.some.inj (Eq.trans (Eq.symm "~correct(p.extra)~") "~correct(p.extra+1)~")); h)"; break;
 				}
 				case BindingRule.distributionMassSolve:{
 					string under(uint id){return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";

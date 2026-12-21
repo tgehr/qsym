@@ -3617,6 +3617,29 @@ private Case[] cases(){
 	Case("RaisedGuardMasked","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+[y≤1/2]·(guard(w≠0,y)))·λ[y]","ℝ"),
 	Case("RaisedGuardAxis","∫dy [0≤y]·[y≤1]·((guard(y≠2,1/(y-2)))+y)·λ[y]","ℝ"),
 	Case("RaisedGuardRest","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+exp(-y^3))·λ[y]","ℝ"),
+	Case("PartialPoint","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
+	Case("PartialPointCases","∫dy [0≤y]·[y≤1]·([0<y]·((1-y)/v)+[y≤0]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
+	Case("PartialPointInside","∫dy [0≤y]·[y≤2]·([y≠1]·(y/v)+[y=1]·(3/v))·λ[y]","ℝ","guard(v≠0,2·v⁻¹)"),
+	Case("PartialPointLogarithm","∫dy [0≤y]·[y≤1]·([y≠0]·(y·log(v))+[y=0]·log(v))·λ[y]","ℝ","guard(0<v,1/2·log(v))"),
+	Case("PartialPointRoot","∫dy [0≤y]·[y≤1]·([0<y]·(y·sqrt(v))+[y≤0]·sqrt(v))·λ[y]","ℝ","guard(0≤v,1/2·sqrt(v))"),
+	Case("PartialPointGaussian","∫dy ([y≠0]·exp(-y^2)/v+[y=0]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·sqrt(π))"),
+	Case("PartialPointTerm","∫dy [0≤y]·[y≤1]·([y≠c]·(y/v)+[y=c]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
+	Case("PartialPointScaled","∫dy [0≤y]·[y≤1]·([2·y≠c]·(y/v)+[2·y=c]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
+	Case("PartialPointProduct","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/(v·w))+[y=0]·(1/(v·w)))·λ[y]","ℝ","guard(v≠0∧w≠0,v⁻¹·w⁻¹·(1/2))"),
+	Case("PartialPointSum","∫dy [0≤y]·[y≤1]·([y≠0]·(y/v)+[y=0]·(1/v)+y/w)·λ[y]","ℝ","guard(v≠0∧w≠0,w⁻¹·(1/2)+v⁻¹·(1/2))"),
+	Case("PartialPointSummand","∫dy [0≤y]·[y≤1]·([y≠c]·(y/v)+1/v)·λ[y]","ℝ","guard(v≠0,v⁻¹·(3/2))"),
+	Case("PartialPointAlone","∫dy [0≤y]·[y≤1]·([y=c]·(y/v)+1/v)·λ[y]","ℝ","guard(v≠0,v⁻¹)"),
+	Case("PartialPointAxis","∫dy [0≤y]·[y≤1]·([y≠0]·(y/(y+v))+[y=0]·(1/v))·λ[y]","ℝ","(guard(0<v∨v<-1,-v·(-log(abs(v))+log(abs(v+1)))))+1"),
+	Case("PartialPointPair","∫dy [0≤y]·[y≤1]·([y≠0]·[y≠1]·(y/v)+[y=0]·(1/v)+[y=1]·(2/v))·λ[y]","ℝ"),
+	Case("PartialPointNested","∫dx [0≤x]·[x≤1]·(∫dy [0≤y]·[y≤1]·([y≠x]·(y/v)+[y=x]·(1/v))·λ[y])·λ[x]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
+	Case("PartialPointFunction","λ(t:ℝ).∫dy [0≤y]·[y≤1]·([y≠0]·((t-y)/v)+[y=0]·(t/v))·λ[y]","ℝ→ℝ","λ(t:{t:ℝ | v≠0}). t·v⁻¹-v⁻¹·(1/2)"),
+	Case("PartialPointParameter","λ(t:ℝ).∫dy [0≤y]·[y≤1]·([y≠t]·(y/v)+[y=t]·(1/v))·λ[y]","ℝ→ℝ","λ(t:{t:ℝ | v≠0}). v⁻¹·(1/2)"),
+	Case("PartialPointDensity","λ(v:ℝ).massD(weightD(λ(y:ℝ).[0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·(1/v)),lebesgueD()))","ℝ→ℝ","λ(v:{v:ℝ | v≠0}). v⁻¹·(1/2)"),
+	Case("PartialPointOther","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·(1/w))·λ[y]","ℝ"),
+	Case("PartialPointMore","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·sqrt(v))·λ[y]","ℝ"),
+	Case("PartialPointFront","∫dy [0≤y]·[y≤1]·[y≠c]·(1/v)·λ[y]","ℝ"),
+	Case("PartialPointUpper","∫dy [0≤y]·[y≤1]·([y<1]·(y/v)+[1≤y]·(1/v))·λ[y]","ℝ"),
+	Case("PartialPointOffset","∫dy [0≤y]·[y≤1]·([y≠1/c]·(y/v)+[y=1/c]·(1/v))·λ[y]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
 	Case("HighPowerFactorial","∫dx [0≤x]*x^16*exp(-x)*λ[x]","ℝ","20922789888000"),
@@ -10693,6 +10716,38 @@ private void run(string directory){
 			enforce(has("DomainCertificate.domain_correct ξ) rfl (QSym.BindingScalar")!=retained,c.name~" constant and slope that are defined");
 			// The guard of the domain leaves first, where there is one.
 			enforce(has("Distribution.StepSource.guard_domain ")==(!retained&&!among("Absolute","BoundSlope","Below")),c.name~" guard of the domain");
+		}
+		// Two cases that meet at a point, in a weight that may be missing.
+		// Between the bounds `0≤y≤1` the simplifier writes the cases
+		// `[0<y]·a+[y≤0]·b` as `[y≠0]·a+[y=0]·b`, and the weight with
+		// the exclusion taken to hold is `a`: the two differ at one
+		// point, which an observation does not see. The step that takes
+		// an exclusion out asked for weights that exist at every point.
+		// With `a=(-y+1)·v⁻¹` and `b=v⁻¹` they may be missing, and the
+		// integral was kept. An observation is missing where its weight
+		// is missing at a point, so the two observations are the same
+		// also where the two weights are missing at the same points:
+		// where they exist at every point they differ at one, and where
+		// one is missing somewhere so is the other. The evidence is that
+		// the domains of the two weights have one normal form. That step
+		// is taken last of all, and only where the weight without the
+		// exclusion can be observed. A weight that asks at the excluded
+		// point for more than beside it stays,
+		// `[y≠0]·((-y+1)·v⁻¹)+[y=0]·w⁻¹`: for `w=0` its observation is
+		// missing and the one without the exclusion is not. Left as they
+		// are, too: an exclusion in front of the whole weight,
+		// `[y≠c]·v⁻¹`, which does not ask for `v⁻¹` at the point; cases
+		// at the upper end, which stay the comparisons `[y<1]` and
+		// `[1≤y]`; and the term of an exclusion whose slope is not a
+		// number, `c·y≠1`.
+		if(c.name.indexOf("PartialPoint")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="PartialPoint"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Other","More","Front","Upper","Offset");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.mass_null_point_partial ")!=retained,c.name~" excluded point of weights that are missing together");
+			// The domains of the two weights have one normal form.
+			enforce(has("(fun x => Option.some.inj (Eq.trans (Eq.symm (QSym.BindingScalar")!=retained,c.name~" domains of the two weights");
 		}
 		// A guard that does not mention the axis on a summand or on a
 		// factor of a weight, under the mask of the bounds. The

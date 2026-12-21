@@ -2221,6 +2221,45 @@ theorem mass_null_point {w v f : ℝ → Option ℝ} {p : ℚ} {s : Option ℝ}
   exact partialIntegral_congr_away w v [-c / p] tw tv
     (fun x hx => h x (hf.nonzero_away (of_decide_eq_true hp) hc (hx _ (by simp))))
 
+/-- The same for weights that may be missing. Where the exclusion holds they
+are the same weight, and at every point one exists where the other does. So
+where they exist at every point they differ at one point, and where one of
+them is missing somewhere so is the other. -/
+theorem mass_null_point_partial {w v f : ℝ → Option ℝ} {p : ℚ} {s : Option ℝ}
+    (hf : StepSource.Linear f p s) (hp : decide (p ≠ 0) = true) (hs : Value.Defined s)
+    (h : ∀ x, Value.nonzero (f x) = some true → w x = v x)
+    (hd : ∀ x, (w x).isSome = (v x).isSome) :
+    massValue (DensityProgram.weight w .lebesgue).presentation =
+      massValue (DensityProgram.weight v .lebesgue).presentation := by
+  rw [mass_weight, mass_weight]
+  obtain ⟨c, hc⟩ := hs
+  by_cases hw : ∀ x, Value.Defined (w x)
+  · have hv : ∀ x, Value.Defined (v x) := by
+      intro x
+      obtain ⟨a, ha⟩ := hw x
+      have hx := hd x
+      rw [ha] at hx
+      cases hvx : v x with
+      | none => rw [hvx] at hx; simp at hx
+      | some b => exact ⟨b, rfl⟩
+    exact partialIntegral_congr_away w v [-c / p] hw hv
+      (fun x hx => h x (hf.nonzero_away (of_decide_eq_true hp) hc (hx _ (by simp))))
+  · have hwx : ∃ x, w x = none := by
+      by_contra hn
+      apply hw
+      intro x
+      cases hwx : w x with
+      | none => exact absurd ⟨x, hwx⟩ hn
+      | some a => exact ⟨a, rfl⟩
+    obtain ⟨x, hx⟩ := hwx
+    have hvx : v x = none := by
+      have hk := hd x
+      rw [hx] at hk
+      cases hv : v x with
+      | none => rfl
+      | some b => rw [hv] at hk; simp at hk
+    rw [StepSource.partialIntegral_missing hx, StepSource.partialIntegral_missing hvx]
+
 /-- A point of the axis that a weight excludes, where the point may be
 missing: the term of the exclusion is of degree one in the axis, and the
 point exists where what the term has beside the axis does, which `s ≤ s`
