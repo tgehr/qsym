@@ -24020,7 +24020,9 @@ final class Bindings{
 		// `[x≤1]·(guard(v≠0,b))` is `guard(¬(x≤1)∨v≠0,[x≤1]·b)`. At the
 		// top of the weight it then stands as the simplifier writes the
 		// domain of a weight: the negations of the bounds in their order
-		// and at last a condition.
+		// and at last a condition. That condition may be one on the axis,
+		// as the domain of a weight has it around a pole: past the masks
+		// a guard is raised whatever it mentions.
 		BoundTerm raisedGuard(uint body,out uint[] path,out uint levels,bool masks=false) @safe {
 			auto inner=context(at(body)),real_=scalarType(Sort.real_); bool rising; uint fuel=256,count; uint[] found;
 			BoundTerm past(uint mask,BoundTerm condition){
@@ -24037,7 +24039,7 @@ final class Bindings{
 					bool strict=q.op==BoundOp.primitive&&type(at(id))==real_&&conditionalStrict(q,i==1);
 					bool masked=masks&&i==1&&type(at(id))==real_&&primitiveOp(id,Op.mask);
 					auto c=node(child);
-					if((strict||masked)&&c.op==BoundOp.guard&&!depends(at(c.a),0)){
+					if((strict||masked)&&c.op==BoundOp.guard&&(masks||!depends(at(c.a),0))){
 						rising=true; count=1; found=here~cast(uint)i; children[i]=at(c.b);
 						return guard(masked?past(q.a,at(c.a)):at(c.a),rebuild(at(id),inner,children));
 					}

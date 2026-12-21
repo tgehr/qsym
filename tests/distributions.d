@@ -1517,9 +1517,9 @@ private Case[] cases(){
 	Case("MaskedDomainEndpoint","densityAtD(Λx. ([0<x<1]·guard(x≠0,(2:ℝ)))·λ[x],0)","ℝ","0"),
 	Case("MaskedDomainInside","densityAtD(Λx. ([0<x<1]·guard(x≠0,(2:ℝ)))·λ[x],1/2)","ℝ","2"),
 	Case("MaskedDomainUnknownPayload","λ(f:ℝ→ℝ).∫dx ([0<x<1]·guard(x≠0,f(x)))·λ[x]","(ℝ→ℝ)→ℝ","λ(f:ℝ→ℝ). ∫dx ([0<x∧x<1]·f(x))·λ[x]"),
-	Case("MaskedDomainPartialPayload","∫dx ([0<x<1]·guard(x≠0,1/(x-1/2)))·λ[x]","ℝ","∫dx ([0<x∧x<1]·(guard(x≠0∧x≠1/2,(x-1/2)⁻¹)))·λ[x]"),
-	Case("MaskedDomainCrosses","∫dx ([-1<x<1]·guard(x≠0,(2:ℝ)))·λ[x]","ℝ","∫dx ([-1<x∧x<1]·(guard(x≠0,(2:ℝ))))·λ[x]"),
-	Case("MaskedDomainKeptEndpoint","∫dx ([0≤x≤1]·guard(x≠0,(2:ℝ)))·λ[x]","ℝ","∫dx ([0≤x∧x≤1]·(guard(x≠0,(2:ℝ))))·λ[x]"),
+	Case("MaskedDomainPartialPayload","∫dx ([0<x<1]·guard(x≠0,1/(x-1/2)))·λ[x]","ℝ","undefined(ℝ)"),
+	Case("MaskedDomainCrosses","∫dx ([-1<x<1]·guard(x≠0,(2:ℝ)))·λ[x]","ℝ","undefined(ℝ)"),
+	Case("MaskedDomainKeptEndpoint","∫dx ([0≤x≤1]·guard(x≠0,(2:ℝ)))·λ[x]","ℝ","undefined(ℝ)"),
 	Case("MaskedDomainOutsideOnly","∫dx [0<x<1]·λ[x]·guard(x≠0,(2:ℝ))","ℝ","undefined(ℝ)"),
 	Case("MaskedDomainOpaque","λ(p:ℝ→𝔹).∫dx ([0<x<1]·guard(p(x),(2:ℝ)))·λ[x]","(ℝ→𝔹)→ℝ","λ(p:ℝ→𝔹). ∫dx ([0<x∧x<1]·(guard(p(x),(2:ℝ))))·λ[x]"),
 	Case("MaskedDomainPartialPredicate","∫dx ([0<1/x]·guard(x≠0,(2:ℝ)))·λ[x]","ℝ","∫dx ([(guard(x≠0,0<x))]·(guard(x≠0,(2:ℝ))))·λ[x]"),
@@ -3615,7 +3615,7 @@ private Case[] cases(){
 	Case("RaisedGuardLogarithm","∫dy [0<y]·[y≤1]·(log(y)·(guard(v≠0,1/v))+1)·λ[y]","ℝ","guard(v≠0,1-v⁻¹)"),
 	Case("RaisedGuardDeep","∫dy [0≤y]·[y≤1]·(y·(1+2·(guard(v≠0,1-y))))·λ[y]","ℝ","guard(v≠0,(5/6:ℝ))"),
 	Case("RaisedGuardMasked","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+[y≤1/2]·(guard(w≠0,y)))·λ[y]","ℝ"),
-	Case("RaisedGuardAxis","∫dy [0≤y]·[y≤1]·((guard(y≠2,1/(y-2)))+y)·λ[y]","ℝ"),
+	Case("RaisedGuardAxis","∫dy [0≤y]·[y≤1]·((guard(y≠2,1/(y-2)))+y)·λ[y]","ℝ","-log(2)+1/2"),
 	Case("RaisedGuardRest","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+exp(-y^3))·λ[y]","ℝ"),
 	Case("PartialPoint","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
 	Case("PartialPointCases","∫dy [0≤y]·[y≤1]·([0<y]·((1-y)/v)+[y≤0]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
@@ -3652,7 +3652,9 @@ private Case[] cases(){
 	Case("PastMaskExponential","∫dx [0≤x]·[x≤1]·exp(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ","guard(v≠0,(1/2·exp(2)-1/2)·exp(2·v⁻¹))"),
 	Case("PastMaskBounds","∫dx [a≤x]·[x≤b]·(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ","[a≤b]·(guard(v≠0,-1/3·a^3+1/3·b^3+(-a^2+b^2)·v⁻¹+(-a+b)·(v^2)⁻¹))"),
 	Case("PastMaskFunction","λ(t:ℝ).∫dx [0≤x]·[x≤t]·(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(guard(v≠0,1/3·t^3+v⁻¹·t^2+t·(v^2)⁻¹))"),
-	Case("PastMaskAxis","∫dx [0≤x]·[x≤1]·(guard(x≠v,1/(x-v)))^2·λ[x]","ℝ"),
+	Case("PastMaskAxis","∫dx [0≤x]·[x≤1]·(guard(x≠v,1/(x-v)))^2·λ[x]","ℝ","guard(v<0∨1<v,-(-v+1)⁻¹-v⁻¹)"),
+	Case("PastMaskAxisSum","∫dx [0≤x]·[x≤1]·(1+(guard(x≠v,1/(x-v)))^2)·λ[x]","ℝ","guard(v<0∨1<v,1-(-v+1)⁻¹-v⁻¹)"),
+	Case("PastMaskAxisRoot","∫dx [0≤x]·[x≤1]·(x+(guard(0≤x+v,sqrt(x+v))))·λ[x]","ℝ","(guard(0≤v,-v·(2/3)·sqrt(v)+(v·(2/3)+2/3)·sqrt(v+1)))+1/2"),
 	Case("PastMaskPoint","∫dx [0≤x]·[x≤1]·[x≠1/2]·(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ"),
 	Case("HighPowerCells","∫dx [0≤x≤1]*x^16*λ[x]","ℝ","1/17"),
 	Case("HighPowerBeta","∫dx [0≤x≤1]*x^11*(1-x)^7*λ[x]","ℝ","1/604656"),
@@ -10747,16 +10749,19 @@ private void run(string directory){
 		// weight, the negations of the bounds in their order and at
 		// last a condition, and the steps for that domain read it,
 		// whatever is under the masks. That is tried where the guards
-		// raised to the masks are not read. An excluded point between
-		// two bounds is not read in a domain: that one stays. So does a
-		// guard that mentions the axis, which is not raised.
+		// raised to the masks are not read. Past the masks a guard is
+		// raised whatever it mentions: a condition on the axis is what
+		// the domain of a weight has around a pole or under a root, and
+		// a guard that fails at a point of the weight leaves no
+		// observation. An excluded point between two bounds is not read
+		// in a domain: that one stays.
 		if(c.name.indexOf("PastMask")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="PastMask"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Point","Axis");
+			bool retained=among("Point");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// The guard past a mask, where the step itself is taken.
-			if(among("Logarithm","Inverse")) enforce(has("Distribution.StepSource.mask_guard (α := ℝ) ")&&has(".lamPointwise (fun ξ ρ x => "),c.name~" guard past the mask of a weight");
+			if(among("Axis","AxisSum")) enforce(has("Distribution.StepSource.mask_guard (α := ℝ) ")&&has(".lamPointwise (fun ξ ρ x => "),c.name~" guard past the mask of a weight");
 		}
 		// Two cases that meet at a point, in a weight that may be missing.
 		// Between the bounds `0≤y≤1` the simplifier writes the cases
@@ -10777,18 +10782,21 @@ private void run(string directory){
 		// `[y≠0]·((-y+1)·v⁻¹)+[y=0]·w⁻¹`: for `w=0` its observation is
 		// missing and the one without the exclusion is not. Left as they
 		// are, too: an exclusion in front of the whole weight,
-		// `[y≠c]·v⁻¹`, which does not ask for `v⁻¹` at the point; cases
-		// at the upper end, which stay the comparisons `[y<1]` and
-		// `[1≤y]`; and the term of an exclusion whose slope is not a
-		// number, `c·y≠1`.
+		// `[y≠c]·v⁻¹`, which does not ask for `v⁻¹` at the point; and
+		// the term of an exclusion whose slope is not a number, `c·y≠1`.
+		// Cases at the upper end stay the comparisons `[y<1]` and
+		// `[1≤y]`, with no exclusion to find.
 		if(c.name.indexOf("PartialPoint")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="PartialPoint"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Other","More","Front","Upper","Offset");
+			bool retained=among("Other","More","Front","Offset");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("Distribution.DensityProgram.mass_null_point_partial ")!=retained,c.name~" excluded point of weights that are missing together");
+			// The cases at the upper end have no exclusion: their guards
+			// are raised past the masks, each to a domain that is read.
+			bool raised=among("Upper");
+			enforce(has("Distribution.DensityProgram.mass_null_point_partial ")!=(retained||raised),c.name~" excluded point of weights that are missing together");
 			// The domains of the two weights have one normal form.
-			enforce(has("(fun x => Option.some.inj (Eq.trans (Eq.symm (QSym.BindingScalar")!=retained,c.name~" domains of the two weights");
+			enforce(has("(fun x => Option.some.inj (Eq.trans (Eq.symm (QSym.BindingScalar")!=(retained||raised),c.name~" domains of the two weights");
 		}
 		// A guard that does not mention the axis on a summand or on a
 		// factor of a weight, under the mask of the bounds. The
@@ -10803,13 +10811,14 @@ private void run(string directory){
 		// leaves the real operations around it as far as they are
 		// strict, and guards that meet are one. That is done last, where
 		// no step applies, and only where the weight can then be
-		// observed. A guard under a mask of its own stays there, one
-		// that mentions the axis is not such a guard, and a weight that
-		// cannot be observed without the guard keeps its integral.
+		// observed. A guard under a mask of its own stays there, and a
+		// weight that cannot be observed without the guard keeps its
+		// integral. A guard that mentions the axis is not such a guard:
+		// that one is raised past the masks, to the domain of the weight.
 		if(c.name.indexOf("RaisedGuard")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="RaisedGuard"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Masked","Axis","Rest");
+			bool retained=among("Masked","Rest");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Binding.guard_map_strict ")!=retained,c.name~" guard out of the strict operations of a weight");
 			enforce(has(".lamPointwise (fun ξ ρ x => ")||retained,c.name~" weight that changes pointwise");
