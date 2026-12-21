@@ -20,6 +20,22 @@ theorem flat_linear {a : Option (D (D ℝ))}
   | none => rfl
   | some d => exact integrate_bind d some (fun y => some (f y))
 
+/-- For an ordinary bind the result carrier is unrestricted. The
+    probe of the outer law may be partial away from its support. -/
+theorem raw_flat_bind {α : Type} {a : Option (D (D α))} {b : Option (D α)}
+    {rhs : Option ((D α → Option ℝ) → Option ℝ)}
+    (red : observeWith a = rhs)
+    (points : ∀ f : α → ℝ,
+      rhs.bind (· (fun d => integrate d (fun y => some (f y)))) =
+      b.bind (fun d => integrate d (fun x => some (f x)))) :
+    TotalEq (bindValue a (some some)) b := by
+  intro f
+  rw [← points f, ← red]
+  simp only [observeWith, Option.some_bind, mass_weight_test]
+  cases a with
+  | none => rfl
+  | some d => exact integrate_bind d some (fun y => some (f y))
+
 theorem raw_flat_linear {a : Option (D (D ℝ))} {b : Option (D ℝ)}
     {rhs : Option ((D ℝ → Option ℝ) → Option ℝ)}
     (red : observeWith a = rhs)

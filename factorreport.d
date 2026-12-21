@@ -141,3 +141,56 @@ FactorReport factorReport(Arena a, FunctionResult result, bool markers = false) 
     return FactorReport(law,"qsym_common " ~ law.mass,
                         law.mean.length ? "qsym_common_mean " ~ law.successMass : null);
 }
+
+/// Try the structural positivity rules first. For signed exponential
+/// sums the whole expression may be positive despite negative summands.
+/// Express it as a sum of positive differences.
+/// For decreasing exponents, summation by parts uses the running sums of
+/// the coefficients. This tests an exact sufficient condition without
+/// comparing rounded transcendental values.
+package string positiveNormalizer(Arena a, Bindings b, uint id) {
+    uint size = 64;
+    if (auto structural = positive(a,b,id,size)) return structural;
+    struct Entry { Rational exponent, coefficient; }
+    Entry[] terms;
+    uint budget = 64;
+    bool collect(uint t) {
+        if (!budget) return false;
+        --budget;
+        auto n = a.view(a.at(t));
+        if (n.op == Op.add) return collect(n.a) && collect(n.b);
+        Number x;
+        if (b.literalNumber(a.at(t),x) && x.re.words <= 64) {
+            terms ~= Entry(Rational(0),x.re);
+            return true;
+        }
+        auto k = Rational(1);
+        if (n.op == Op.mul) {
+            bool left = b.literalNumber(a.at(n.a),x);
+            if ((!left && !b.literalNumber(a.at(n.b),x)) || x.re.words > 64) return false;
+            k = x.re;
+            n = a.view(a.at(left ? n.b : n.a));
+        }
+        if (n.op != Op.builtin || n.value != Builtin.expR ||
+            !b.literalNumber(a.at(n.a),x) || x.re.words > 64) return false;
+        terms ~= Entry(x.re,k);
+        return true;
+    }
+    if (!collect(id) || terms.length < 2) return null;
+    sort!((x,y) => x.exponent > y.exponent)(terms);
+    string value(Rational x) { return x.zero ? "(1 : ℝ)" : "Real.exp (" ~ x.toString ~ ")"; }
+    Rational sum;
+    string result;
+    foreach (i,t; terms) {
+        sum = sum + t.coefficient;
+        if (sum.words > 64) return null;
+        if (i+1 < terms.length && t.exponent == terms[i+1].exponent) continue;
+        if (sum < Rational(0)) return null;
+        if (sum.zero) continue;
+        auto v = value(t.exponent);
+        if (i+1 < terms.length) v = "(" ~ v ~ " - " ~ value(terms[i+1].exponent) ~ ")";
+        auto part = "((" ~ sum.toString ~ " : ℝ) * " ~ v ~ ")";
+        result = result.length ? "(" ~ result ~ " + " ~ part ~ ")" : part;
+    }
+    return result;
+}

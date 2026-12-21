@@ -353,6 +353,9 @@ import QSym.AtomLocation
 import QSym.QuadraticDensity
 import QSym.GeoPoint
 import QSym.JointAffine
+import QSym.JointRegion
+import QSym.Cumulative
+import QSym.Relative
 import QSym.DistributionAffineCut
 import QSym.DistributionFractionFibre
 import QSym.RowMean

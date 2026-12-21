@@ -59,6 +59,9 @@ macro "qsym_factor_positive" : tactic => `(tactic| (
     | positivity
     | apply root_gap_pos <;> norm_num
     | apply exp_gap_pos <;> norm_num
+    | (apply sub_pos.mpr; apply Real.exp_lt_exp.mpr; norm_num)
+    | (apply sub_pos.mpr; apply Real.exp_lt_one_iff.mpr; norm_num)
+    | (apply sub_pos.mpr; apply Real.one_lt_exp_iff.mpr; norm_num)
     | apply mul_pos
     | apply add_pos
 ))

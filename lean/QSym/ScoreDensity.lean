@@ -66,4 +66,45 @@ theorem normalize_markers {d : Option (D (D ℝ))} {b : Option (D ℝ)} {z : ℝ
   rw [mass_bind_test, mass_weight_test]
   exact hm
 
+/-- Move a proven nonzero divisor under a recovered density. The domain
+of partial integrals must be preserved even for unbounded test scores. -/
+private theorem under_weight {w : ℝ → Option ℝ} {z : ℝ} {q : Option ℝ}
+    (hz : 0 < z) (hq : q = some z⁻¹) :
+    TotalEq (scaleValue (some z⁻¹) (weightValue (some w) lebesgueValue))
+      (weightValue (some fun x => Value.mul (w x) q) lebesgueValue) := by
+  subst q
+  intro f
+  have weight_eq (g : ℝ → Option ℝ) : weightValue (some g) lebesgueValue = some (.density g some) := by
+    simp [weightValue, weight, lebesgueValue, densityValue, Value.mul_one_left]
+  rw [integrate_scaleValue, weight_eq, weight_eq]
+  simp only [Option.some_bind, integrate]
+  rw [← partialIntegral_scale_nonzero _ _ (inv_ne_zero hz.ne')]
+  apply congrArg (partialIntegral MeasureTheory.volume)
+  funext t
+  cases w t <;> simp [Value.mul, mul_comm, mul_left_comm, mul_assoc]
+
+theorem normalize_scored_weight {d : Option (D ℝ)} {w : ℝ → Option ℝ} {q : Option ℝ}
+    (z : ℝ) (hz : 0 < z) (hq : q = some z⁻¹)
+    (hm : massValue (weightValue (some w) lebesgueValue) = some z)
+    (eq : TotalEq d (weightValue (some w) lebesgueValue)) :
+    Normalized d (weightValue (some fun x => Value.mul (w x) q) lebesgueValue) := by
+  obtain ⟨m, hp, ha, h⟩ := normalize_scored hz hm eq
+  exact ⟨m, hp, ha, fun f => (h f).trans (under_weight hz hq f)⟩
+
+theorem normalize_marked_weight {d : Option (D (D ℝ))} {w : ℝ → Option ℝ} {q : Option ℝ}
+    (z : ℝ) (hz : 0 < z) (hq : q = some z⁻¹)
+    (hm : massValue (weightValue (some w) lebesgueValue) = some z)
+    (eq : TotalEq d (tagSuccess (weightValue (some w) lebesgueValue))) :
+    Normalized d (tagSuccess (weightValue (some fun x => Value.mul (w x) q) lebesgueValue)) := by
+  obtain ⟨m, hp, ha, h⟩ := normalize_markers hz hm eq
+  refine ⟨m, hp, ha, fun f => (h f).trans ?_⟩
+  have hit (b : Option (D ℝ)) :
+      ((tagSuccess b).bind fun a => integrate a (fun x => some (f x))) =
+      (b.bind fun a => integrate a (fun x => some (f (.dirac x)))) := by
+    cases b with
+    | none => rfl
+    | some b => exact integrate_bind b (fun x => some (.dirac (.dirac x))) (fun y => some (f y))
+  rw [hit, hit]
+  exact under_weight hz hq (fun x => f (.dirac x))
+
 end QSym.Distribution

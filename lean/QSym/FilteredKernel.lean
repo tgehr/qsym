@@ -151,6 +151,48 @@ theorem normalized (x : α) (z : ℝ) (hz : 0 < z) (hm : massValue a = some z) (
   change some (z⁻¹ * (z * f x)) = some (f x)
   rw [← mul_assoc, inv_mul_cancel₀ hz.ne', one_mul]
 
+/-- A common return value under any number of draws can itself be
+computed. Its definedness and the mass of the full law are separate
+premises, so this also covers partial computations and filtering. -/
+theorem common {x : Option α} {z : ℝ} (hm : massValue a = some z) (hz : 0 < z)
+    (hx : massValue (diracValue x) = some 1)
+    (hs : ∀ y, x = some y → TestsAt y a) :
+    Normalized a (diracValue x) ∧ TotalEq a (scaleValue (some z) (diracValue x)) := by
+  cases x with
+  | none => contradiction
+  | some y => exact ⟨normalized y z hz hm (hs y rfl), raw y z hm (hs y rfl)⟩
+
+/-- Zero weight erases a point for every total test. For an undefined
+    payload both sides stay undefined. This does not erase a general
+    kernel, whose integral can have a test-dependent domain. -/
+theorem zeroPoint {r : Option ℝ} (hr : r = some 0) (y : Option α) :
+    TestsAt x (scaleValue r (diracValue y)) := by
+  subst r
+  intro f g _
+  cases y with
+  | none => rfl
+  | some y =>
+    change some ((0 : ℝ) * f y) = some (0 * g y)
+    rw [zero_mul, zero_mul]
+
+/-- When every reachable marker carries the same payload, expose the
+    payload with zero error probability. The unit mass is checked across
+    all branches, including the markers whose weight vanishes. -/
+theorem checkedCommon {a : Option (D (D α))} {x : Option α}
+    (hm : massValue a = some 1) (hx : massValue (diracValue x) = some 1)
+    (hs : ∀ y, x = some y → TestsAt (.dirac y) a) :
+    Normalized a (withFailure (diracValue x) 0) ∧ TotalEq a (withFailure (diracValue x) 0) := by
+  cases x with
+  | none => contradiction
+  | some y =>
+    have eq : TotalEq a (some (.dirac (.dirac y))) := by
+      intro f
+      rw [raw (.dirac y) 1 hm (hs y rfl) f]
+      change some ((1 : ℝ) * f (.dirac y)) = some (f (.dirac y))
+      rw [one_mul]
+    have h := checkedPoint (x := some y) rfl
+    exact ⟨transfer_normalized eq h.1, transfer_raw eq h.2⟩
+
 /-- For a supported row, a finite mass is enough to pull out its single
     score. Without finiteness a zero test might conceal a divergent row. -/
 theorem supported (h : TestsAt x a) (hm : Value.Defined (massValue a)) : SupportedAt x a := by

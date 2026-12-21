@@ -17,7 +17,7 @@ private alias Row = Reader.Affine;
 
 // Gain and translation of a full-rank box image. Carry the inverse
 // affine forms through the same elementary row operations as the pivot.
-private bool invert(Row[] matrix, out Row[] inverse, out Rational factor) {
+package bool invert(Row[] matrix, out Row[] inverse, out Rational factor) {
     import std.algorithm : swap;
     auto n = matrix.length;
     inverse = new Row[n];

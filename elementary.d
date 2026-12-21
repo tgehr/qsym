@@ -55,7 +55,7 @@ package final class Elementary{
 		}
 		remainder*=x;
 	}
-	private bool extract(Rational x,uint degree,out Rational scale,out Rational radicand){
+	package bool extract(Rational x,uint degree,out Rational scale,out Rational radicand){
 		if(x<=Rational(0)||degree<2) return false;
 		BigInt nf,nr,df,dr;
 		extract(x.numerator,degree,nf,nr); extract(x.denominator,degree,df,dr);

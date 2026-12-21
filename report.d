@@ -34,6 +34,7 @@ struct ConstantValue {
     import qsym.binding : BoundTerm;
     BoundTerm source, scale, predicate;
     BindingResult evidence, defined;
+    string rows;
 }
 
 /// Proof obligations for a sequence of kernels with a joint output.
@@ -351,6 +352,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.jointaffine : jointAffine;
         auto joint = jointAffine(a,result,axis);
         if (joint.available) return joint;
+        import qsym.jointregion : jointRegion;
+        auto region = jointRegion(a,result,axis,normalize);
+        if (region.available) return region;
     }
     if (normalize && !markers && !errorOnly) {
         import qsym.gaussianreport : gaussianOrder;
@@ -398,6 +402,8 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (syntax !is null) {
             auto exact = exactPoint(a,*syntax,result,normalize,markers,nestedMarkers);
             if (exact.available) return exact;
+            auto common = commonRows(a,*syntax,result,normalize,markers);
+            if (common.available) return common;
         }
     }
     import qsym.statistics : statistics;
@@ -449,6 +455,10 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.eventlaw : guardedEvent;
         auto event = guardedEvent(a,result,*syntax,axis);
         if (event.available && !hasNegativeScale(a,result)) return event;
+    }
+    if (r is null && mean && !errorOnly && normalize && !hasNegativeScale(a,result)) {
+        auto zero = centeredMean(a,result,markers);
+        if (zero.available) return zero;
     }
     if (r is null || normalize && mean && r.surviving.zero) return report;
     if (unitLaw && (!normalize || !r.evidence.zero)) {
@@ -698,11 +708,34 @@ private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult resul
     Report report;
     if (normalize) {
         auto integral = statistics(a,result,false,false);
-        if (integral is null || integral.evidence.zero) return Report.init;
-        report.law.mass = integral.evidence.toString;
-        proof.mass = integral.total;
-        if (!integral.evidence.one)
-            shown = (Rational(1)/integral.evidence).toString ~ "·" ~ shown;
+        if (integral !is null) {
+            if (integral.evidence.zero) return Report.init;
+            report.law.mass = integral.evidence.toString;
+            proof.mass = integral.total;
+            if (!integral.evidence.one)
+                shown = (Rational(1)/integral.evidence).toString ~ "·" ~ shown;
+        } else {
+            // Normalize underneath the integral only after establishing a
+            // strictly positive normalizer. Keep the domain mask in qsym.
+            import qsym.factorreport : positiveNormalizer;
+            auto total = b.distribution(b.empty(),BoundOp.distributionMass,[proof.density]);
+            auto mass = b.normalize(total,4096,true);
+            auto z = b.node(mass.output);
+            if (mass.exhausted || z.op != BoundOp.scalar) return Report.init;
+            report.law.mass = positiveNormalizer(a,b,z.data);
+            if (!report.law.mass.length) return Report.init;
+            auto entry = b.at(b.node(proof.weight).a);
+            auto factor = b.scalar(b.context(entry),a.mask(a.nonzero(a.at(z.data)),a.inv(a.at(z.data))));
+            auto product = b.primitive(a.mul(a.real_(1),a.real_(1),true),[entry,factor]);
+            auto weighted = b.distribution(b.empty(),BoundOp.distributionWeight,
+                [b.lambda(product),b.at(b.node(proof.density).b)]);
+            auto trace = b.normalize(weighted,4096,true);
+            if (trace.exhausted || b.node(trace.output).op != BoundOp.distributionWeight) return Report.init;
+            proof.mass = mass;
+            proof.normalized = trace;
+            result.reduction = trace;
+            shown = syntax.format(a,result);
+        }
     }
     report.law.display = shown;
     report.law.leanType = "ℝ";
@@ -710,6 +743,51 @@ private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult resul
     report.probe = new ObservationProbe(proof.probe);
     report.probe.continuous = proof;
     report.density = proof.density;
+    return report;
+}
+
+/// A zero first moment needs a positive mass, but does not require
+/// the exact value of its reciprocal. The checked case must additionally
+/// prove that the total and surviving masses agree.
+private Report centeredMean(Arena a, FunctionResult result, bool markers) {
+    import qsym.collected : outcomeType;
+    import qsym.factorreport : positiveNormalizer;
+    import qsym.ir : Sort, Number;
+    auto b = result.bindings;
+    if (outcomeType(result,markers) != b.scalarType(Sort.real_) ||
+        !b.integrateContinuous() || !b.integrateDiscrete() || result.exhausted) return Report.init;
+    auto ctx = b.empty(), original = result.reduction.output;
+    auto total = b.normalize(b.distribution(ctx,BoundOp.distributionMass,[original]),4096,true);
+    auto z = b.node(total.output);
+    if (total.exhausted || z.op != BoundOp.scalar) return Report.init;
+    auto evidence = positiveNormalizer(a,b,z.data);
+    if (!evidence.length) return Report.init;
+    auto live = original, success = total;
+    if (markers) {
+        auto inner = b.push(ctx,b.typePool.distribution(b.scalarType(Sort.real_)));
+        live = b.distribution(ctx,BoundOp.distributionBind,[original,b.lambda(b.variable(inner,0))]);
+        success = b.normalize(b.distribution(ctx,BoundOp.distributionMass,[live]),4096,true);
+        if (success.exhausted || success.output != total.output) return Report.init;
+    }
+    auto axis = b.push(ctx,b.scalarType(Sort.real_));
+    auto score = b.distribution(ctx,BoundOp.distributionWeight,[b.lambda(b.variable(axis,0)),live]);
+    auto moment = b.normalize(b.distribution(ctx,BoundOp.distributionMass,[score]),4096,true);
+    Number x;
+    auto v = b.node(moment.output);
+    if (moment.exhausted || v.op != BoundOp.scalar || !b.literalNumber(a.at(v.data),x) || !x.zero)
+        return Report.init;
+    auto stats = new Statistics;
+    stats.total = total;
+    stats.success = success;
+    stats.integral = moment;
+    stats.marked = markers;
+    Report report;
+    report.readings = stats;
+    report.relation = "CenteredMean";
+    report.law.mass = evidence;
+    report.law.mean = "0";
+    report.law.error = "0";
+    report.law.score = "fun x => (x : ℝ)";
     return report;
 }
 
@@ -919,7 +997,7 @@ private Report pointSupport(Arena a, FunctionResult result, bool normalize) {
 /// witness allows intermediate binds if the caller can establish that
 /// the entire mass is finite. The stronger witness needs no such premise.
 private string rowSupport(FunctionResult result, uint root, bool testsOnly,
-                          scope string delegate(uint,uint) atom) {
+                          scope string delegate(uint,uint) atom, Arena arena = null) {
     auto b = result.bindings;
     uint budget = 256;
     string witness(uint id, uint depth) {
@@ -937,13 +1015,23 @@ private string rowSupport(FunctionResult result, uint root, bool testsOnly,
                 return left.length && right.length ?
                     (branch ? "(.branch _ " : "(.add ") ~ left ~ " " ~ right ~ ")" : null;
             case BoundOp.distributionScale:
+                if (arena !is null && testsOnly && b.node(b.at(n.b)).op == BoundOp.distributionDirac) {
+                    import qsym.ir : Number;
+                    Number q;
+                    auto w = b.node(b.at(n.a));
+                    if (w.op == BoundOp.scalar && b.literalNumber(arena.at(w.data),q) && q.re.zero)
+                        return "(.zeroPoint (by qsym_collect_casts; norm_num) _)";
+                }
                 auto row = witness(n.b,depth);
                 return row.length ? "(.scale _ " ~ row ~ ")" : null;
             case BoundOp.distributionBind:
                 auto f = b.node(b.at(n.b));
                 if (!testsOnly || f.op != BoundOp.lambda) return null;
                 auto body = witness(f.a,depth+1);
-                return body.length ? "(.realRows _ _ (fun _ => " ~ body ~ "))" : null;
+                import qsym.ir : Sort;
+                auto onReals = b.type(b.at(id)) == b.typePool.distribution(b.scalarType(Sort.real_));
+                auto bind = onReals ? ".realRows" : ".bindRows";
+                return body.length ? "(" ~ bind ~ " _ _ (fun _ => " ~ body ~ "))" : null;
             default: return null;
         }
     }
@@ -1004,6 +1092,42 @@ private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
     auto atomLaw = b.distribution(b.empty(),BoundOp.distributionDirac,[b.scalar(b.empty(),a.real_(value))]);
     report.probedTree = b.distribution(b.empty(),BoundOp.distributionScale,[mass.output,atomLaw]);
     return report;
+}
+
+/// A common payload may depend on global parameters, contain other measures,
+/// or return a tuple. Only the local binders have to disappear. Check the
+/// resulting point and the mass of the entire kernel separately. In
+/// particular, no source draw is assumed to have unit mass.
+private Report commonRows(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize, bool markers) {
+    import qsym.collected : outcomeType;
+    import qsym.types : TypeId;
+    auto b = result.bindings;
+    if (outcomeType(result,markers) == TypeId.init || b.dependent || b.telescope) return Report.init;
+    auto root = result.reduction.output, op = b.node(root).op;
+    if (op != BoundOp.distributionBind && op != BoundOp.distributionAdd &&
+        op != BoundOp.distributionScale && op != BoundOp.conditional) return Report.init;
+    auto ctx = b.empty();
+    BoundTerm point;
+    auto rows = rowSupport(result,root.id,true,(id,depth) {
+        auto value = b.at(id);
+        if (markers) {
+            auto marker = b.node(value);
+            if (marker.op != BoundOp.distributionDirac) return null;
+            value = b.at(marker.a);
+        }
+        BoundTerm[] discard;
+        foreach (i; 0 .. depth) {
+            if (b.depends(value,i)) return null;
+            discard ~= b.bottom(ctx,b.type(b.variable(b.context(value),i)));
+        }
+        auto closed = depth ? b.substitute(value,ctx,discard) : value;
+        if (point != BoundTerm.init && point != closed) return null;
+        point = closed;
+        return markers ? "(.point (congrArg Distribution.diracValue hpoint))" : "(.point hpoint)";
+    },a);
+    if (point == BoundTerm.init || !rows.length || hasNegativeScale(a,result)) return Report.init;
+    auto row = b.distribution(ctx,BoundOp.distributionDirac,[point]);
+    return pointWithMass(a,syntax,result,normalize,root,row,BoundTerm.init,rows,markers);
 }
 
 /// For a kernel returning only its input, the retained weight is the
@@ -1576,6 +1700,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto sharedLaw = factorReport(a,result,markers);
     if (sharedLaw.tactic.length)
         return Report(sharedLaw.law,"Normalized",sharedLaw.tactic,sharedLaw.meanTactic);
+    import qsym.relative : relativeWeights;
+    auto relative = relativeWeights(a,result,markers);
+    if (relative.available) return relative;
     import qsym.splinereport : splineReport;
     import qsym.partitionreport : partitionReport;
     if (markers) {
@@ -1732,27 +1859,35 @@ private bool constantRow(FunctionResult result, out BoundTerm source, out BoundT
 // parameters. Recover the source mass and the point's definedness
 // independently. Neither proof requires enumerating the source's support.
 private Report constantValue(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize) {
-    import qsym.binding : BoundTerm;
+    BoundTerm source, row, predicate;
+    if (!constantRow(result,source,row,&predicate)) return Report.init;
+    return pointWithMass(a,syntax,result,normalize,source,row,predicate);
+}
+
+private Report pointWithMass(Arena a, ref FunctionSyntax syntax, FunctionResult result, bool normalize,
+                             BoundTerm source, BoundTerm row, BoundTerm predicate,
+                             string rows = null, bool markers = false) {
     import qsym.collected : PointDisplay, outcomeType;
     import qsym.statistics : statistics;
     import qsym.types : TypeId, TypeKind;
     import qsym.ir : Number;
-    auto ty = outcomeType(result,false), b = result.bindings;
+    auto ty = outcomeType(result,markers), b = result.bindings;
     if (ty == TypeId.init) return Report.init;
-    bool nested = b.typePool.view(ty).kind == TypeKind.distribution;
-    BoundTerm source, row, scale, predicate;
-    if (!constantRow(result,source,row,&predicate)) return Report.init;
+    // Follow an inner law only for the explicit pushforward view. A
+    // common-row proof keeps its payload, including all scales, intact.
+    bool nested = !rows.length && b.typePool.view(ty).kind == TypeKind.distribution;
+    BoundTerm scale;
     auto n = b.node(row);
     if (n.op != BoundOp.distributionDirac) return Report.init;
     auto sourceView = result, rowView = result;
     sourceView.reduction.output = source;
     rowView.reduction.output = row;
     auto mass = statistics(a,sourceView,false,false);
-    if (mass is null || mass.evidence.zero) return Report.init;
+    if (mass is null || mass.evidence.zero || markers && !mass.evidence.one) return Report.init;
     auto defined = statistics(a,rowView,false,false);
     if (defined is null || !defined.evidence.one) return Report.init;
     auto point = b.at(n.a), d = b.node(point);
-    if (d.op == BoundOp.distributionScale) {
+    if (nested && d.op == BoundOp.distributionScale) {
         auto w = b.node(b.at(d.a));
         Number q;
         if (w.op == BoundOp.scalar && b.literalNumber(a.at(w.data),q) && q.re.one) {
@@ -1775,7 +1910,7 @@ private Report constantValue(Arena a, ref FunctionSyntax syntax, FunctionResult 
     auto relation = nested ? (normalize ? "ViewNormalized" : "ViewEq")
                            : (normalize ? "Normalized" : "TotalEq");
     auto report = Report(law,relation);
-    report.constant = new ConstantValue(source,scale,predicate,mass.total,defined.total);
+    report.constant = new ConstantValue(source,scale,predicate,mass.total,defined.total,rows);
     return report;
 }
 
@@ -1834,14 +1969,14 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     if (!probeSupport(a,b,law,markers,atoms,&proof.trace,flatten)) {
         if (!b.integrateContinuous() || hasNegativeScale(a,result)) return Report.init;
         if (flatten || !totalSupport(a,b,markers,proof,atoms,law)) {
-            // A real chart can be changed only under total tests. Probe
-            // the original distribution of measures before bind distributes
+            // Flattening is tested only at a total score on the final
+            // result. Probe the outer measure before bind distributes
             // over its summands. Each encountered inner measure must be
             // empty or a closed Dirac, making its integral a real value.
             import qsym.ir : Sort;
             auto input = result.reduction.input;
             if (markers || input == BoundTerm.init || b.node(input).op != BoundOp.distributionBind ||
-                b.type(law) != b.typePool.distribution(b.scalarType(Sort.real_))) return Report.init;
+                normalize && b.type(law) != b.typePool.distribution(b.scalarType(Sort.real_))) return Report.init;
             auto source = b.at(b.node(input).a), fn = b.node(b.at(b.node(input).b));
             if (fn.op != BoundOp.lambda || b.type(source) != b.typePool.distribution(b.type(law)) ||
                 b.node(b.at(fn.a)).op != BoundOp.variable || b.node(b.at(fn.a)).data != 0)
@@ -1907,7 +2042,9 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
         auto finish = "rw [scoreValues f]\n  unfold Coefficients.answer\n  qsym_collect_pairing";
         auto normalized = proof.flatInput ? "normalize_flat_linear probeProof (" ~ finite.mass ~ ")"
                                           : "normalized_of_linear (" ~ finite.mass ~ ") probeProof";
-        auto raw = proof.flatInput ? "raw_flat_linear" : "raw_of_linear";
+        import qsym.ir : Sort;
+        bool realChart = b.type(law) == b.typePool.distribution(b.scalarType(Sort.real_));
+        auto raw = proof.flatInput ? (realChart ? "raw_flat_linear" : "raw_flat_bind") : "raw_of_linear";
         report.tactic = normalize && finite.mass!="0"
             ? "refine Distribution." ~ normalized ~ " (by norm_num) ?_ ?_\n" ~
               "  · rw [scoreValues (fun _ => 1)]\n    unfold Coefficients.answer\n    qsym_collect_pairing\n  intro f\n  " ~ finish
@@ -2268,4 +2405,25 @@ unittest {
     assert(half.measure("x") == "(sqrt(2·π)⁻¹·exp(-1/2·x^2))·λ[x]");
     assert(!scaled("0").available && !scaled("-1").available);
     assert(!scaled("1/2","sqrt(π)").available);
+}
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    Report common(string term, bool marked = false, bool normalize = true) {
+        FunctionSyntax syntax;
+        auto result = syntax.run(a,term);
+        return commonRows(a,syntax,result,normalize,marked);
+    }
+    auto unit = "weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD())";
+    string draws(string x) {
+        return "bindD(" ~ unit ~ ",λ(t:ℝ).bindD(" ~ unit ~ ",λ(u:ℝ).δ(" ~ x ~ ")))";
+    }
+    assert(common(draws("17")).law.display == "δ(17)");
+    assert(!common(draws("t")).available && !common(draws("u")).available);
+    assert(!common(draws("1/0")).available);
+    auto fault = "δ(zeroD(ℕ))";
+    auto branches = "addD(δ(δ(17)),scaleD(";
+    assert(common(branches ~ "0," ~ fault ~ "))",true).law.display == "δ(17)");
+    assert(!common(branches ~ "1," ~ fault ~ "))",true).available);
 }

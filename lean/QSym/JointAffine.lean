@@ -60,14 +60,16 @@ private theorem split (F : V (n+1) → ℝ) (m : Measurable F)
   rw [← p.integral_comp' F, integral_prod _ hi]
   simp [e, MeasurableEquiv.piFinSuccAbove_symm_apply, Fin.insertNthEquiv, Fin.insertNth_zero]
 
-theorem draw (a b : ℝ) (hab : a < b)
-    {p : ℝ → Option ℝ} {k : ℝ → Option (D α)} {g : V (n+1) → α}
+theorem score_draw (a b : ℝ) (hab : a < b)
+    {p : ℝ → Option ℝ} {k : ℝ → Option (D α)} (f : α → ℝ)
+    (F : V (n+1) → ℝ) (m : Measurable F) (bd : ∃ C, ∀ x, ‖F x‖ ≤ C)
     (hp : ∀ x, p x = some (Uniform.pdf a b x))
-    (hk : ∀ x, Model (k x) (fun y => g (Fin.cons ((x-a)/(b-a)) y))) :
-    Model (bindValue (weightValue (some p) lebesgueValue) (some k)) g := by
+    (step : ∀ x, ((k x).bind fun d => integrate d (fun z => some (f z))) =
+      some (∫ y, F (Fin.cons ((x-a)/(b-a)) y) ∂cube n)) :
+    ((bindValue (weightValue (some p) lebesgueValue) (some k)).bind fun d =>
+      integrate d (fun z => some (f z))) = some (∫ x, F x ∂cube (n+1)) := by
   rw [Convolution.weight_law hp]
-  intro mg f mf bf
-  let G (x : ℝ) (y : V n) := f (g (Fin.cons ((x-a)/(b-a)) y))
+  let G (x : ℝ) (y : V n) := F (Fin.cons ((x-a)/(b-a)) y)
   let H (x : ℝ) := ∫ y, G x y ∂cube n
   have mc : Measurable (fun z : ℝ × V n => (Fin.cons ((z.1-a)/(b-a)) z.2 : V (n+1))) := by
     apply measurable_pi_lambda
@@ -75,10 +77,10 @@ theorem draw (a b : ℝ) (hab : a < b)
     cases i using Fin.cases with
     | zero => simp only [Fin.cons_zero]; fun_prop
     | succ i => simp only [Fin.cons_succ]; fun_prop
-  have mG : Measurable (Function.uncurry G) := mf.comp (mg.comp mc)
+  have mG : Measurable (Function.uncurry G) := m.comp mc
   have mH : Measurable H := mG.stronglyMeasurable.integral_prod_right.measurable
   have iH : Integrable (fun x => Uniform.pdf a b x * H x) := by
-    obtain ⟨C,hC⟩ := bf
+    obtain ⟨C,hC⟩ := bd
     have h : ∀ x, ‖H x‖ ≤ C := by
       intro x
       have t := norm_integral_le_of_norm_le_const (μ := cube n) (f := G x)
@@ -86,14 +88,13 @@ theorem draw (a b : ℝ) (hab : a < b)
       simpa [H, Measure.real, cube_mass] using t
     exact ((Uniform.integrable a b).bdd_mul mH.aestronglyMeasurable ⟨C,h⟩).congr
       (Filter.Eventually.of_forall fun x => mul_comm _ _)
-  have step (x : ℝ) : ((k x).bind fun m => integrate m (fun z => some (f z))) = some (H x) :=
-    hk x (mg.comp (mc.comp (measurable_const.prodMk measurable_id))) f mf bf
   change ((Distribution.bind (.density (fun x => some (Uniform.pdf a b x)) some) k).bind _) = _
   rw [integrate_bind]
-  simp_rw [step]
+  have eq (x : ℝ) : ((k x).bind fun d => integrate d (fun z => some (f z))) = some (H x) := step x
+  simp_rw [eq]
   change partialIntegral volume (fun x => some (Uniform.pdf a b x * H x)) = _
   rw [Convolution.partial_of_integrable iH, Uniform.pairing hab.le,
-      split (fun x => f (g x)) (mf.comp mg) (by obtain ⟨C,hC⟩ := bf; exact ⟨C,fun _ => hC _⟩)]
+      split F m bd]
   have nz := sub_ne_zero.mpr hab.ne'
   have e := intervalIntegral.integral_comp_mul_add (a:=0) (b:=1) H nz a
   simp only [mul_zero, zero_add, mul_one, sub_add_cancel, smul_eq_mul] at e
@@ -102,6 +103,23 @@ theorem draw (a b : ℝ) (hab : a < b)
   unfold H G unit
   simp only [add_sub_cancel_right, mul_div_cancel_left₀ _ nz]
 
+
+theorem draw (a b : ℝ) (hab : a < b)
+    {p : ℝ → Option ℝ} {k : ℝ → Option (D α)} {g : V (n+1) → α}
+    (hp : ∀ x, p x = some (Uniform.pdf a b x))
+    (hk : ∀ x, Model (k x) (fun y => g (Fin.cons ((x-a)/(b-a)) y))) :
+    Model (bindValue (weightValue (some p) lebesgueValue) (some k)) g := by
+  intro mg f mf bf
+  refine score_draw a b hab f (fun x => f (g x)) (mf.comp mg)
+    (by obtain ⟨C,hC⟩ := bf; exact ⟨C,fun _ => hC _⟩) hp ?_
+  have mc : Measurable (fun z : ℝ × V n => (Fin.cons ((z.1-a)/(b-a)) z.2 : V (n+1))) := by
+    apply measurable_pi_lambda
+    intro i
+    cases i using Fin.cases with
+    | zero => simp only [Fin.cons_zero]; fun_prop
+    | succ i => simp only [Fin.cons_succ]; fun_prop
+  intro x
+  exact hk x (mg.comp (mc.comp (measurable_const.prodMk measurable_id))) f mf bf
 
 /-- The certificate supplies an inverse and a determinant calculation.
 The image can be translated, reflected and sheared. -/

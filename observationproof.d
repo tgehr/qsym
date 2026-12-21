@@ -197,7 +197,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "noncomputable def errorProbability" ~ args ~ " : ℝ := if " ~ active ~ " then 0 else 1\n";
     }
     auto scored = report.relation == "ScoreDensity";
-    if (scored) {
+    auto normalizedScore = scored && report.probe.continuous.normalized.output != BoundTerm.init;
+    if (normalizedScore) {
+        code ~= endpointFor("Density",report.probe.continuous.normalized.output) ~
+            "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
+    } else if (scored) {
         auto scale = unnormalized ? "" :
             "Distribution.scaleValue (some ((" ~ law.mass ~ " : ℝ)⁻¹)) ";
         code ~= endpointFor("Density",report.density) ~
@@ -218,13 +222,22 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     auto constant = report.constant;
     auto nestedPoint = constant !is null && report.relation.startsWith("View");
-    if (directQuery !is null) code ~= endpointFor("Displayed",directQuery.query.reduction.output);
+    import qsym.cumulative : Cumulative, simplifyCDF;
+    Cumulative spline;
+    if (directQuery !is null) {
+        import qsym.formatquery : Query;
+        if (directQuery.kind == Query.cdf)
+            spline = simplifyCDF(arena,syntax,directQuery.query,directQuery.axis);
+        code ~= endpointFor("Displayed",directQuery.query.reduction.output);
+        if (spline.value.length)
+            code ~= "\nnoncomputable def cumulativeValue (ξ : Env) : ℝ :=\n  " ~ spline.value ~ "\n";
+    }
     if (constant !is null) {
         code ~= endpointFor("InputLaw",constant.source) ~ endpointFor("Atom",result.bindings.at(law.coordinates[0].value));
         if (constant.scale != BoundTerm.init) code ~= endpointFor("UnitScale",constant.scale);
         if (constant.predicate != BoundTerm.init) code ~= endpointFor("Domain",constant.predicate);
         auto output = "(Distribution.diracValue " ~ value ~ ")";
-        if (unnormalized) output = "Distribution.scaleValue (some (" ~ law.mass ~ ")) " ~ output;
+        if (unnormalized && !checked) output = "Distribution.scaleValue (some (" ~ law.mass ~ ")) " ~ output;
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~ output ~ "\n";
     }
     auto rawPoint = report.support !is null && report.support.evidence !is null;
@@ -232,7 +245,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("RetainedMass",report.support.evidence.output) ~
             "\nnoncomputable def displayed" ~ args ~ " : Option (Distribution.D ℝ) :=\n  " ~
             "Distribution.scaleValue ((RetainedMass.answer γ).evalDirect ξ ρ) (" ~ law.literal ~ ")\n";
-    else if (report.relation == "JointDensity")
+    else if (report.relation == "JointDensity" || report.relation == "JointRegionConditional" ||
+             report.relation == "JointRegionDensity 1")
         code ~= "\nnoncomputable def displayed : (" ~ law.leanType ~ ") → ℝ :=\n  " ~ law.literal ~ "\n";
     else if(law.literal.length)
         code~=(report.readableLaw ? "\nopen scoped QSym.Readable in" : "") ~
@@ -486,6 +500,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             }
         }
     }
+    if (report.relation == "JointRegionConditional")
+        linear ~= "  refine ⟨(" ~ r.evidence.toString ~ " : ℝ), by norm_num, ?_, ?_⟩\n  · qsym_stat " ~ evidence ~ "\n";
     string constantProof;
     if (constant !is null) {
         auto massProof = replay("SourceMass",constant.evidence);
@@ -508,17 +524,24 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         // A real-valued bind may use the graph representation. This bridge
         // holds for every total test, including one vanishing at the point.
         bool graph = constant.predicate != BoundTerm.init;
-        if (!graph && ty == b.scalarType(Sort.real_))
-            constantProof ~= "Distribution." ~ (unnormalized ? "transfer_raw" : "transfer_normalized") ~
-                " (Distribution.GraphFibre.realBind_total " ~ inputExpr ~
-                " (some fun _ => Distribution.diracValue " ~ value ~ ")) ";
-        auto lemma = graph ? "constantPushforward (p := (Domain.answer γ).evalDirect ξ ρ)" : "constantPoint";
-        constantProof ~= "(Distribution." ~ lemma ~ " (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
-            (nestedPoint ? "(Distribution.lawView id)" : "id") ~ " hm (by norm_num) hx " ~
-            (scaledPoint ? "(Distribution.view_unit_scale _ hw)" : "rfl");
-        if (graph) constantProof ~= ty == b.scalarType(Sort.real_) ?
-            " (Distribution.GraphFibre.realPushforward_total _ _)" : " (fun _ => rfl)";
-        constantProof ~= ")" ~ (unnormalized ? ".2" : ".1") ~ "\n";
+        if (constant.rows.length) {
+            auto rule = checked ? "checkedCommon" : "common";
+            constantProof ~= "(Distribution.TestsAt." ~ rule ~ " (a := " ~ inputExpr ~ ") (x := " ~ value ~ ") " ~
+                (checked ? "hm " : "hm (by norm_num) ") ~ "hx (fun _ hpoint => " ~ constant.rows ~ "))" ~
+                (unnormalized ? ".2" : ".1") ~ "\n";
+        } else {
+            if (!graph && ty == b.scalarType(Sort.real_))
+                constantProof ~= "Distribution." ~ (unnormalized ? "transfer_raw" : "transfer_normalized") ~
+                    " (Distribution.GraphFibre.realBind_total " ~ inputExpr ~
+                    " (some fun _ => Distribution.diracValue " ~ value ~ ")) ";
+            auto lemma = graph ? "constantPushforward (p := (Domain.answer γ).evalDirect ξ ρ)" : "constantPoint";
+            constantProof ~= "(Distribution." ~ lemma ~ " (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
+                (nestedPoint ? "(Distribution.lawView id)" : "id") ~ " hm (by norm_num) hx " ~
+                (scaledPoint ? "(Distribution.view_unit_scale _ hw)" : "rfl");
+            if (graph) constantProof ~= ty == b.scalarType(Sort.real_) ?
+                " (Distribution.GraphFibre.realPushforward_total _ _)" : " (fun _ => rfl)";
+            constantProof ~= ")" ~ (unnormalized ? ".2" : ".1") ~ "\n";
+        }
     }
 
     string guardProof;
@@ -533,6 +556,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  exact (Distribution.guarded_unit _ " ~ live ~ " _ hp hm)." ~ (unnormalized ? "2" : "1") ~ "\n";
     }
     string reweighted;
+    if (normalizedScore) reweighted = replay("Reweight",report.probe.continuous.normalized);
     if (report.restriction !is null) {
         enforce(!checked && !expectation && !failureQuery, "expected a measure query");
         reweighted = replay("Reweight",report.restriction.weighted);
@@ -557,10 +581,16 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         import qsym.formatquery : Query;
         auto name = directQuery.kind == Query.mean ? "expected" :
             directQuery.kind == Query.error ? "reportedError" : "reported";
+        auto rendered = "(Displayed.answer γ).evalDirect ξ ρ";
         code ~= "\ntheorem " ~ name ~ args ~ " :\n    (" ~
             directQuery.specification(result,input.run,checked,unnormalized) ~
-            ") = (Displayed.answer γ).evalDirect ξ ρ := by\n" ~
-            "  rw [translation γ ξ ρ]\n  exact " ~ directProof ~ "\n#qsym_check_axioms " ~ name ~ "\n";
+            ") = " ~ (spline.value.length ? "some (cumulativeValue ξ)" : rendered) ~ " := by\n" ~
+            "  rw [translation γ ξ ρ]\n";
+        if (spline.value.length)
+            code ~= "  refine Eq.trans (b := " ~ rendered ~ ") " ~ directProof ~ " ?_\n" ~
+                    "  unfold Displayed.answer cumulativeValue\n  qsym_cdf_eval\n" ~ spline.proof ~ "\n";
+        else code ~= "  exact " ~ directProof ~ "\n";
+        code ~= "#qsym_check_axioms " ~ name ~ "\n";
     }
     if (checkedLaw !is null) {
         auto relation = unnormalized ? "TotalEq" : "Normalized";
@@ -576,7 +606,18 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto relation = unnormalized ? "TotalEq" : "Normalized";
         code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~
             input.run ~ " " ~ target ~ " := by\n  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n";
-        if (!unnormalized) {
+        if (normalizedScore) {
+            auto lemma = checked ? "normalize_marked_weight" : "normalize_scored_weight";
+            code ~= "  have hw : _ = (Density.answer γ).evalDirect ξ ρ := " ~ reweighted ~ "\n" ~
+                "  rw [← hw]\n  have hz : 0 < " ~ law.mass ~ " := by qsym_factor_positive\n" ~
+                "  refine Distribution." ~ lemma ~
+                " (q := Value.mask (Value.nonzero ((DensityMass.answer γ).evalDirect ξ ρ))" ~
+                " (Value.inv ((DensityMass.answer γ).evalDirect ξ ρ))) (w := (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none))) (" ~
+                law.mass ~ ") hz ?_ ?_ ?_\n" ~
+                "  · apply Distribution.mask_inverse hz\n    change (DensityMass.answer γ).evalDirect ξ ρ = _\n" ~
+                "    unfold DensityMass.answer\n    qsym_collect_casts\n    qsym_collect_pairing\n" ~
+                "  · qsym_stat " ~ densityMass ~ "\n";
+        } else if (!unnormalized) {
             auto lemma = checked ? "normalize_markers" : "normalize_scored";
             code ~= "  refine Distribution." ~ lemma ~ " (by norm_num) ?_ ?_\n" ~
                 "  · qsym_stat " ~ densityMass ~ "\n";
@@ -606,8 +647,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     if (constant !is null) {
         auto relation = report.relation ~ (nestedPoint ? " (Distribution.lawView id)" : "");
+        auto shown = checked ? "(Distribution.withFailure (displayed γ ξ ρ) 0)" : "(displayed γ ξ ρ)";
         code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~
-            input.run ~ " (displayed γ ξ ρ) := by\n" ~ constantProof ~ "#qsym_check_axioms reported\n";
+            input.run ~ " " ~ shown ~ " := by\n" ~ constantProof ~ "#qsym_check_axioms reported\n";
     }
     if (guard !is null) {
         auto shown = "(displayed γ ξ ρ)";
@@ -799,11 +841,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "Distribution.GraphFibre.realBindValue" : "Distribution.bindValue";
         auto success=checked ? "(" ~ bind ~ " " ~ input.run ~ " (some some))" : input.run;
         auto z="(" ~ r.evidence.toString ~ ")", u="(" ~ r.surviving.toString ~ ")";
+        auto centered = report.relation == "CenteredMean";
+        if (centered) z = u = "(" ~ law.mass ~ ")";
         if (!r.integralOnly) code~="\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
             (unnormalized ? "FailureMass " : "FailureShare ") ~
             input.run ~ " " ~ success ~ " errorProbability := by\n" ~
             "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
-            "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n" ~
+            (centered ? "  have hz : 0 < " ~ z ~ " := by qsym_factor_positive\n" ~
+                "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, hz.le, le_rfl, by simp [hz.ne']⟩\n" :
+                "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n") ~
             "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
         if (report.relation == "Mixture") {
             auto lhs = unnormalized ? success : "(Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~ ")";
@@ -944,7 +990,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             code~="\ntheorem expected" ~ args ~ " :\n    Distribution.ConditionalMean " ~
                 success ~ " (" ~ law.score ~ ") average := by\n" ~
                 "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~
-                "  refine Distribution.mean_of_masses " ~ u ~ " (" ~ r.moment.toString ~ ") ?_ ?_ (by norm_num) (by norm_num)\n" ~
+                "  refine Distribution.mean_of_masses " ~ u ~ " (" ~ r.moment.toString ~ ") ?_ ?_ " ~
+                (centered ? "(by qsym_factor_positive) (by simp)\n" : "(by norm_num) (by norm_num)\n") ~
                 "  · qsym_stat " ~ surviving ~ "\n  · qsym_stat " ~ moment ~ "\n#qsym_check_axioms expected\n";
     }
     code~="end " ~ ns ~ "\n";

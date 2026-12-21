@@ -357,7 +357,7 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
 /// two reductions against each other rules out offsets, dependence on
 /// errors, nonlinear tests and loss of definedness when the score is zero.
 package struct ScoreDensity {
-    BindingResult probe, rows, product, mass;
+    BindingResult probe, rows, product, mass, normalized;
     BoundTerm weight, density;
 }
 
