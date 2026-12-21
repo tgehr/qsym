@@ -617,6 +617,7 @@ final class Bindings{
 	private Table!(uint,uint) binderHints;
 	private BinderHint[] hints;
 	private bool dependent_,telescope_;
+	private bool distributeChoices;
 	// The calls of normalize under way, the outermost first: its normal form
 	// alone is cleaned of masks inside masks that test alike.
 	private uint normalizeNesting;
@@ -17569,14 +17570,18 @@ final class Bindings{
 						if(!depends(at(fn.a),0)&&!depends(at(fn.a),1)) return 1;
 						return leaves(fn.a,limit);
 					}
-					if(branch.op!=BoundOp.conditional) return 0;
-					auto yes=leaves(branch.b,limit-1,continuation);
+					// Both arms of an additive measure will receive the same
+					// continuation. Charge them against the same leaf budget.
+					bool sum=distributeChoices&&branch.op==BoundOp.distributionAdd;
+					if(!sum&&branch.op!=BoundOp.conditional) return 0;
+					auto yes=leaves(sum?branch.a:branch.b,limit-1,continuation);
 					if(!yes) return 0;
-					auto no=leaves(branch.c,limit-yes,continuation);
+					auto no=leaves(sum?branch.b:branch.c,limit-yes,continuation);
 					return no?yes+no:0;
 				}
-				auto count=leaves(n.a,8);
-				return count!=0 && leaves(k.a,8/count,true)!=0;
+				uint splitLimit=distributeChoices?16:8;
+				auto count=leaves(n.a,splitLimit);
+				return count!=0 && leaves(k.a,splitLimit/count,true)!=0;
 			case BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionWeight:return true;
 			case BoundOp.apply,BoundOp.sequence,BoundOp.first,BoundOp.rest,BoundOp.get,
 				BoundOp.member,BoundOp.subset,BoundOp.typeEq,BoundOp.equal,BoundOp.tensor:return true;
@@ -17978,7 +17983,46 @@ final class Bindings{
 		auto budget=inputBudget();
 		auto result=normalizeImpl(term,budget,true,32768);
 		if(result.exhausted) compactFiniteRows(result,budget);
+		finishScalarChoice(result,budget);
 		return result;
+	}
+
+	// A bind can still be blocked by a guarded finite mixture, even
+	// underneath a continuous integral or another binder. Retain the
+	// compact form for the recurrence and product observers first.
+	package void finishScalarChoice(ref BindingResult result,uint budget){
+		Sort s;
+		if(distributeChoices||result.exhausted||result.output==BoundTerm.init||node(result.output).op==BoundOp.scalar||
+			!pool.scalarSort(type(result.output),s)) return;
+		auto improved=result;
+		if(exposeChoices(improved,budget)&&node(improved.output).op==BoundOp.scalar)
+			result=improved;
+	}
+	package bool exposeChoices(ref BindingResult result,uint budget=0){
+		if(distributeChoices||result.exhausted||result.output==BoundTerm.init||telescope_||dependent_) return false;
+		Table!(uint,bool) seen;
+		bool blocked;
+		uint[] pending=[result.output.id];
+		while(pending.length){
+			auto id=pending[$-1]; pending.length--;
+			if(seen.contains(id)) continue;
+			seen.set(id,true);
+			auto n=nodes[id];
+			if(n.op==BoundOp.fixed||n.op==BoundOp.distributionKernel||n.op==BoundOp.distributionFixed)
+				return false;
+			if(n.op==BoundOp.distributionBind){
+				auto source=nodes[n.a].op;
+				if(source==BoundOp.guard||source==BoundOp.conditional) blocked=true;
+			}
+			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) pending~=child;
+		}
+		if(!blocked) return false;
+		distributeChoices=true;
+		scope(exit) distributeChoices=false;
+		auto expanded=budget?normalizeImpl(result.input,budget,true,0):normalizeInput(result.input);
+		if(expanded.exhausted||expanded.output==result.output) return false;
+		result=expanded;
+		return true;
 	}
 
 	package bool expandFiniteChoices(ref BindingResult result){
@@ -32312,7 +32356,8 @@ final class Bindings{
 			// the guard of the point mass, which a function then shows on its
 			// parameter.
 			if(next==BoundTerm.init&&(current.op==BoundOp.distributionMass||current.op==BoundOp.distributionDensityAt||
-				current.op==BoundOp.distributionWeight||current.op==BoundOp.distributionDirac||returnsBoundValue(current))){
+				current.op==BoundOp.distributionWeight||current.op==BoundOp.distributionDirac||returnsBoundValue(current)||
+				distributeChoices&&current.op==BoundOp.distributionBind)){
 				bool right=nodes[current.a].op!=BoundOp.guard;
 				if(!right||current.b!=uint.max&&nodes[current.b].op==BoundOp.guard){
 					auto g=nodes[right?current.b:current.a];
@@ -36571,6 +36616,10 @@ final class Bindings{
 					// integral and of the argument, and the literals of the result.
 					enum whole="(⊤ : Filter ℝ)";bool scaled,unused;auto g=r.bell;
 					auto hv=cert.exponentialTail(id,whole,false,false,scaled,true),hG=cert.exponentialTail(r.primitive,whole,false,false,unused);
+					// The integrand and primitive can present the same exponent
+					// as a shifted power and an expanded polynomial. Check the
+					// coefficient equality independently of term elaboration.
+					hG="(Limit.EventualExp.castExponent "~hG~" (by decide +kernel))";
 					string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
 					string list="[";foreach(i,c;g.primitive)list~=(i?", ":"")~cert.q(c);list~="]";
 					auto rest="(GR := fun o : Option ℝ => "~name(r.primitive)~".eval ξ (Binding.Env.cons (a := .scalar .real) o ρ))";

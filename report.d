@@ -253,12 +253,26 @@ private Report presentMarginals(Arena a, FunctionResult r, Report rows) {
 Report observeFinite(ref FunctionResult input, scope Report delegate(ref FunctionResult) observe) {
     auto alternative = input;
     auto report = observe(input);
-    if (report.available || alternative.bindings is null || alternative.lowered || alternative.exhausted ||
-        !alternative.bindings.expandFiniteChoices(alternative.reduction)) return report;
-    auto expanded = observe(alternative);
-    if (!expanded.available) return report;
-    input = alternative;
-    return expanded;
+    if (report.available || alternative.bindings is null || alternative.lowered || alternative.exhausted)
+        return report;
+    auto choices = alternative;
+    if (alternative.bindings.expandFiniteChoices(alternative.reduction)) {
+        auto expanded = observe(alternative);
+        if (expanded.available) {
+            input = alternative;
+            return expanded;
+        }
+    }
+    // Changing a bind over a mixture can expose the outcomes needed
+    // by this observation. Only commit the new trace with its report.
+    if (choices.bindings.exposeChoices(choices.reduction)) {
+        auto expanded = observe(choices);
+        if (expanded.available) {
+            input = choices;
+            return expanded;
+        }
+    }
+    return report;
 }
 
 /// Prefer a report of the entire distribution. If the caller only asks for
@@ -275,6 +289,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             result = prefix;
             return analytic;
         }
+    }
+    if (!markers && !errorOnly) {
+        import qsym.pathsummary : pathSummary;
+        auto summary = pathSummary(a,result,normalize);
+        if (summary.available && (!mean || summary.law.mean.length)) return summary;
     }
     if (syntax !is null) {
         import qsym.rowproduct : rowProduct;
@@ -1814,7 +1833,7 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     bool flatten;
     if (!probeSupport(a,b,law,markers,atoms,&proof.trace,flatten)) {
         if (!b.integrateContinuous() || hasNegativeScale(a,result)) return Report.init;
-        if (flatten || !totalSupport(a,b,markers,proof,atoms)) {
+        if (flatten || !totalSupport(a,b,markers,proof,atoms,law)) {
             // A real chart can be changed only under total tests. Probe
             // the original distribution of measures before bind distributes
             // over its summands. Each encountered inner measure must be
@@ -1917,7 +1936,22 @@ Report successReport(Arena a, FunctionResult result) {
     auto report = unnormalizedReport(a,result);
     if (report.available) return report;
     import qsym.branchspline : branchSpline;
-    return branchSpline(a,result,false);
+    report = branchSpline(a,result,false);
+    if (report.available) return report;
+
+    // The same two total tests also determine the unnormalized
+    // successful part. Keep the reduction that was given to us.
+    import qsym.collected : outcomeType;
+    import qsym.types : TypeKind, TypeId;
+    auto carrier = outcomeType(result,false);
+    if (carrier == TypeId.init || result.bindings.typePool.view(carrier).kind != TypeKind.boolean)
+        return Report.init;
+    auto view = result;
+    report = queryReport(a,view,false,"",false,false,false);
+    if (report.relation != "BooleanProjection" || view.reduction.output != result.reduction.output)
+        return Report.init;
+    report.successView = report.measure("");
+    return report;
 }
 
 /// Projection or unnormalized observation. Retain the original mass and

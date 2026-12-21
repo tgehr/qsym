@@ -58,19 +58,19 @@ struct InspectionRow(Value) {
     }
 }
 
-enum InspectionKind { unknown, impossible, incomparable, initial }
+enum InspectionKind { unknown, impossible, incomparable, initial, second }
 
 // A lower test reports no error and an upper test reports a positive
-// error. There is no witness search. The decision below permits only
-// monotone steps whose first iterate from zero is already stable.
+// error. Compare both mass and support before choosing either row.
+// If the first row fails with positive weight, the next application
+// takes the upper arm. Its error weight cannot decrease, so it is stable.
 InspectionKind inspectRows(T)(InspectionRow!T lo, InspectionRow!T hi) {
     if(lo.canFail && !hi.canFail) return InspectionKind.impossible;
     if(!lo.below(hi)) {
         if(!lo.canFail && hi.canFail && !hi.below(lo)) return InspectionKind.incomparable;
         return InspectionKind.unknown;
     }
-    if(!lo.canFail) return InspectionKind.initial;
-    return InspectionKind.unknown;
+    return lo.canFail ? InspectionKind.second : InspectionKind.initial;
 }
 
 unittest {
@@ -84,6 +84,11 @@ unittest {
     assert(inspectRows(fail,yes)==InspectionKind.impossible);
     assert(inspectRows(reject,fail)==InspectionKind.initial);
     assert(inspectRows(fail,hi)==InspectionKind.unknown);
-    assert(inspectRows(fail,fail)==InspectionKind.unknown);
+    assert(inspectRows(fail,fail)==InspectionKind.second);
+    auto rareFailure=Row.choose(third,fail,reject);
+    assert(inspectRows(rareFailure,hi)==InspectionKind.second);
+    assert(inspectRows(hi,rareFailure)==InspectionKind.unknown);
+    auto other=Row.choose(third,fail,Row.point(Row.Atom(8)));
+    assert(inspectRows(hi,other)==InspectionKind.unknown);
     assert(Row.choose(third,yes,yes).entries.length==1);
 }

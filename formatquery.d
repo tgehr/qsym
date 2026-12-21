@@ -23,6 +23,7 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
     auto b = result.bindings, ctx = b.empty(), original = result.original;
     FunctionResult finish(BoundTerm query) {
         auto reduction = b.normalize(query,4096,true);
+        b.finishScalarChoice(reduction,4096);
         if (!reduction.exhausted && b.integrateContinuous() && b.containsFixed(reduction.output.id))
             reduction = b.eliminatePaths(reduction);
         return FunctionResult(b,query,reduction);

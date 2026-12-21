@@ -86,13 +86,59 @@ package auto parameterPoints(Arena a, Bindings b, WeightedAtom[] atoms,
     return points.render(scalarCarrier(b.typePool.view(ty).kind),total,Rational(0),normalize);
 }
 
+/// A null chart can keep a large continuation alive for a partial
+/// test. Give its score the same reduction budget as a finite sum.
+/// Reject recursive inputs before expanding their continuations.
+private bool nullChartProbe(Arena a, Bindings b, BoundTerm law, ObservationProbe* probe) {
+    import qsym.ir : Number;
+    import qsym.finite : scoreQuery;
+    if (probe.trace.output != BoundTerm.init) return true;
+    uint fuel = 2048;
+    bool[uint] seen;
+    bool nullChart(uint id, uint depth) {
+        if (!fuel || depth > 128 || id in seen) return false;
+        --fuel;
+        seen[id] = true;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionWeight && b.node(b.at(n.b)).op == BoundOp.distributionLebesgue) {
+            auto fn = b.node(b.at(n.a));
+            if (fn.op == BoundOp.lambda) {
+                auto term = b.node(b.at(fn.a));
+                Number x;
+                if (term.op == BoundOp.scalar && b.literalNumber(a.at(term.data),x) && x.zero)
+                    return true;
+            }
+        }
+        foreach (child; [n.a,n.b,n.c]) if (child != uint.max && nullChart(child,depth+1)) return true;
+        return false;
+    }
+    if (!nullChart(law.id,0) || b.containsFixed(law.id)) return false;
+    auto trace = b.normalize(b.lambda(scoreQuery(b,law)),4096,true);
+    if (trace.exhausted) return false;
+    probe.trace = trace;
+    return true;
+}
+
+/// Keep the direct abstraction when it succeeds. If a local point prevents
+/// this, specialize the domain of the residual rows to a total test.
+package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* probe,
+                          out WeightedAtom[] atoms, BoundTerm law = BoundTerm.init) {
+    if (collectSupport(a,b,markers,probe,atoms,false)) return true;
+    // If all test points were already closed, the obstruction lies in
+    // coefficient integration. Do not repeat that potentially costly work.
+    if (probe.coefficients.input != BoundTerm.init || probe.flatInput ||
+        law == BoundTerm.init || !nullChartProbe(a,b,law,probe)) return false;
+    probe.arguments = null;
+    return collectSupport(a,b,markers,probe,atoms,true);
+}
+
 /// Abstract applications of the score to values independent of local binders while retaining
 /// every integral, mask and arithmetic operation. Independent real binders
 /// make the existing scalar integration rules applicable. In the certificate
 /// they are instantiated at the actual score values, including markers that
 /// occur only on paths of zero mass.
-package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* probe,
-                          out WeightedAtom[] atoms) {
+private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe* probe,
+                            out WeightedAtom[] atoms, bool removeZeros) {
     auto root = probe.trace.output;
     bool flat = probe.flatInput;
     if (root == BoundTerm.init || !b.integrateContinuous() || b.node(root).op != BoundOp.lambda)
@@ -134,6 +180,69 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
         Rational[] values;
         return closedPoint(markers ? arg.a : n.b,literal,values);
     }
+
+    // Once a test is total, its argument may involve any defined local
+    // coordinate. A zero row can then disappear even if the tested value
+    // depends on that coordinate. Do not erase a partial inner integral.
+    enum State { unknown, defined, zero }
+    uint domainBudget = 8192;
+    State[uint] known;
+    State classify(uint id, uint depth) {
+        import qsym.ir : Number, Op;
+        if (!domainBudget || depth > 64) return State.unknown;
+        --domainBudget;
+        if (auto cached = id in known) return *cached;
+        auto n = b.node(b.at(id));
+        auto outcome = State.unknown;
+        switch (n.op) {
+            case BoundOp.scalar:
+                Number q;
+                if (b.literalNumber(a.at(n.data),q)) outcome = q.zero ? State.zero : State.defined;
+                else if (a.view(a.at(n.data)).op == Op.boolLit) outcome = State.defined;
+                break;
+            case BoundOp.variable:
+                if (n.data < depth) outcome = State.defined;
+                break;
+            case BoundOp.unit, BoundOp.vectorNil, BoundOp.distributionZero:
+                outcome = State.defined;
+                break;
+            case BoundOp.apply:
+                auto fn = b.node(b.at(n.a));
+                if (fn.op == BoundOp.variable && fn.data == depth && classify(n.b,depth) != State.unknown)
+                    outcome = State.defined;
+                break;
+            case BoundOp.distributionDirac:
+                if (classify(n.a,depth) != State.unknown) outcome = State.defined;
+                break;
+            case BoundOp.pair, BoundOp.vectorCons:
+                if (classify(n.a,depth) != State.unknown && classify(n.b,depth) != State.unknown)
+                    outcome = State.defined;
+                break;
+            case BoundOp.primitive:
+                auto op = a.view(a.at(n.data)).op;
+                if (op != Op.mul && op != Op.add && op != Op.mask && op != Op.and_ &&
+                    op != Op.or_ && op != Op.lt && op != Op.le) break;
+                auto x = classify(n.a,depth), y = classify(n.b,depth);
+                if (x == State.unknown || y == State.unknown) break;
+                outcome = State.defined;
+                if ((op == Op.mul && (x == State.zero || y == State.zero)) ||
+                    (op == Op.add && x == State.zero && y == State.zero) ||
+                    (op == Op.mask && y == State.zero)) outcome = State.zero;
+                break;
+            case BoundOp.distributionMass:
+                auto weight = b.node(b.at(n.a));
+                if (weight.op != BoundOp.distributionWeight ||
+                    b.node(b.at(weight.b)).op != BoundOp.distributionLebesgue) break;
+                auto fn = b.node(b.at(weight.a));
+                if (fn.op == BoundOp.lambda && classify(fn.a,depth+1) == State.zero)
+                    outcome = State.zero;
+                break;
+            default: break;
+        }
+        known[id] = outcome;
+        return outcome;
+    }
+    bool[uint] erased;
     bool integral, guarded;
     bool discover(uint id, uint depth) {
         if (!budget || depth > 64) return false;
@@ -175,8 +284,20 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
             case BoundOp.variable: return n.data < depth;
             case BoundOp.scalar, BoundOp.distributionLebesgue: return true;
             case BoundOp.lambda: return discover(n.a,depth+1);
-            case BoundOp.distributionMass: integral = true; break;
-            case BoundOp.distributionWeight, BoundOp.primitive: break;
+            case BoundOp.distributionMass:
+                integral = true;
+                if (removeZeros && classify(id,depth) == State.zero) {
+                    erased[id] = true;
+                    return true;
+                }
+                break;
+            case BoundOp.primitive:
+                if (removeZeros && b.type(b.at(id)) == realType && classify(id,depth) == State.zero) {
+                    erased[id] = true;
+                    return true;
+                }
+                break;
+            case BoundOp.distributionWeight: break;
             default: return false;
         }
         foreach (child; [n.a,n.b,n.c]) if (child != uint.max && !discover(child,depth)) return false;
@@ -189,6 +310,7 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
     foreach (_; 0 .. count) scope_ = b.push(scope_,realType);
     BoundTerm abstractScore(uint id, Scope target, uint depth) {
         auto n = b.node(b.at(id));
+        if (id in erased) return b.scalar(target,a.real_(0));
         if (n.op == BoundOp.guard) return abstractScore(n.b,target,depth);
         if (n.op == BoundOp.apply)
             return b.variable(target,depth+count-1-applications[id]);

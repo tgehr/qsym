@@ -64,10 +64,7 @@ Report pointRowReport(Arena a, ref FunctionSyntax syntax, FunctionResult result,
     import qsym.ir : Term;
     if (outcomeType(result,markers) == TypeId.init) return Report.init;
     auto b = result.bindings, w = Walk(a,b), root = result.reduction.output.id;
-    auto row = markers ? w.success(root) : w.inside(root,BoundOp.distributionDirac);
     Factor f;
-    f.fill.loop.w = w;
-    if (!f.fill.initializer(row)) return Report.init;
     Term[] parameters;
     // Keep an arbitrary scalar subterm intact if it is defined on the
     // whole parameter space. Its domain certificate justifies the
@@ -103,14 +100,6 @@ Report pointRowReport(Arena a, ref FunctionSyntax syntax, FunctionResult result,
         return "((Expr.eval ξ " ~ term ~ ").getD " ~ fallback ~ ")";
     }
 
-    if (!lengthNames(a,f.fill.count,syntax,parameters,f.n,f.N)) return Report.init;
-    auto id = f.fill.initialValue, ty = b.type(b.at(id));
-    f.fill.pointType = "(Binding.Ty.denote " ~ b.leanType(ty) ~ ")";
-    f.fill.element = b.typePool.view(ty).kind;
-    uint fuel = 512;
-    f.fill.expression = f.fill.pointValue(id,0,syntax,true,fuel,true,&parameter);
-    f.fill.printed = f.fill.pointValue(id,0,syntax,false,fuel,true,&parameter);
-    if (!f.fill.expression.length || !f.fill.printed.length) return Report.init;
     string index = "i";
     bool taken() {
         if (axis == index) return true;
@@ -118,11 +107,89 @@ Report pointRowReport(Arena a, ref FunctionSyntax syntax, FunctionResult result,
         return false;
     }
     while (taken()) index ~= "'";
-    f.point(index);
+    bool point(uint atom, out Factor r) {
+        r.fill.loop.w = w;
+        auto row = markers ? w.success(atom) : w.inside(atom,BoundOp.distributionDirac);
+        if (!r.fill.initializer(row)) return false;
+        if (!lengthNames(a,r.fill.count,syntax,parameters,r.n,r.N)) return false;
+        auto id = r.fill.initialValue, ty = b.type(b.at(id));
+        r.fill.pointType = "(Binding.Ty.denote " ~ b.leanType(ty) ~ ")";
+        r.fill.element = b.typePool.view(ty).kind;
+        uint fuel = 512;
+        r.fill.expression = r.fill.pointValue(id,0,syntax,true,fuel,true,&parameter);
+        r.fill.printed = r.fill.pointValue(id,0,syntax,false,fuel,true,&parameter);
+        if (!r.fill.expression.length || !r.fill.printed.length) return false;
+        r.point(index);
+        return true;
+    }
+
+    // A constructor evaluates its initializer once. A finite mixture of
+    // such rows has a single choice shared by every position. Preserve
+    // the original add/scale tree in the term, including repeated atoms,
+    // and use linearity only to report the marginal coordinate score.
+    bool mixture = w.node(root).op == BoundOp.distributionAdd ||
+        w.node(root).op == BoundOp.distributionScale;
+    if (mixture) {
+        uint remaining = 128;
+        Rational mass, moment;
+        bool numeric = true;
+        string[] terms, values, means;
+        string visit(uint id, Rational weight) {
+            if (!remaining || weight.words > 512) return null;
+            --remaining;
+            auto node = w.node(id);
+            if (node.op == BoundOp.distributionAdd) {
+                auto l = visit(node.a,weight), r = visit(node.b,weight);
+                if (!l.length || !r.length) return null;
+                return text("Distribution.addValue (",l,") (",r,")");
+            }
+            if (node.op == BoundOp.distributionScale) {
+                Rational scale;
+                if (!w.scaleWeight(id,scale) || scale < Rational(0)) return null;
+                auto v = visit(node.b,weight*scale);
+                if (!v.length) return null;
+                return text("Distribution.scaleValue (some (",scale,")) (",v,")");
+            }
+            Factor r;
+            if (!point(id,r)) return null;
+            if (!terms.length) f = r;
+            if (f.fill.count != r.fill.count || f.carrier != r.carrier) return null;
+            auto prefix = weight.one ? "" : weight.toString ~ "·";
+            terms ~= prefix ~ r.display;
+            mass = mass + weight;
+            if (mass.words > 512) return null;
+            if (r.score.length) {
+                import std.string : replace;
+                auto value = r.fill.printed.replace("@i@",index);
+                values ~= prefix ~ "(" ~ value ~ ")";
+                means ~= text("(",weight," : ℝ)*(",r.mean,")");
+                auto x = r.fill.initialValue;
+                Number n;
+                if (w.boolean(x,true) || w.boolean(x,false)) {
+                    if (w.boolean(x,true)) moment = moment + weight;
+                } else if (w.node(x).op == BoundOp.scalar && b.literalNumber(a.at(w.node(x).data),n))
+                    moment = moment + weight*n.re;
+                else numeric = false;
+                if (moment.words > 512) return null;
+            }
+            return r.literal;
+        }
+        auto literal = visit(root,Rational(1));
+        if (!literal.length || !mass.one) return Report.init;
+        f.literal = literal;
+        f.display = terms.join("+");
+        if (f.score.length) {
+            auto expression = numeric ? moment.toString : values.join("+");
+            f.shown = text("[",expression," for ",index," in 0..",f.n,"]");
+            f.mean = numeric ? moment.toString : means.join("+");
+        }
+    } else if (!point(root,f)) return Report.init;
     enum ip = "Distribution.IndependentProduct.";
     auto law = Collected(f.display,f.carrier,f.literal,"1",null,null,"0","1");
     auto proof = new ProductProof;
     proof.mass = proof.erase = "rfl";
+    enum linear = "Distribution.scaleValue, Distribution.addValue, Distribution.integrate, Value.add, Value.mul";
+    if (mixture) proof.mass = "by norm_num [Distribution.massValue, " ~ linear ~ "]";
     if (f.score.length) {
         law.mean = f.shown;
         proof.averageType = "Fin " ~ f.N ~ " → ℝ";
@@ -133,16 +200,21 @@ Report pointRowReport(Arena a, ref FunctionSyntax syntax, FunctionResult result,
             source," (fun t => ",f.test("t"),") (average ξ i)");
         proof.proof = "intro i\n  ";
         if (normalize) proof.proof ~= "refine " ~ ip ~ "moment_mean (unitMass ξ) ?_\n  ";
-        proof.proof ~= "exact " ~ f.moment;
+        if (mixture)
+            proof.proof ~= "unfold displayed average\n  norm_num [Distribution.RawIntegral, " ~ linear ~ ",\n    " ~
+                ip ~ "pointRow, " ~ ip ~ "pointAt, Fin.cases_zero, i.isLt] <;> ring";
+        else proof.proof ~= "exact " ~ f.moment;
     }
     auto tactic = "try qsym_indexed_evaluate\n  " ~
-        "simp [" ~ ip ~ "pointRow, " ~ ip ~ "scalarLength, Expr.eval,\n" ~
+        (mixture ? "norm_num [Distribution.scaleValue, Distribution.addValue, " : "simp [") ~
+        ip ~ "pointRow, " ~ ip ~ "scalarLength, Expr.eval,\n" ~
         "    Distribution.tagSuccess, Distribution.bindValue, Distribution.bind,\n" ~
         "    Distribution.diracValue, Tensor.pairValue, Tensor.consValue, Tensor.nilValue, Binding.guardValue,\n" ~
         "    Function1.apply, Function2.apply, Functions.leN, Functions.ltN, Functions.nonzeroN, Value.not,\n" ~
         "    Functions.castNZ, Functions.castZQ, Functions.castQR, Functions.addN, Functions.mulN,\n" ~
         "    Functions.addZ, Functions.mulZ, Functions.addQ, Functions.mulQ, Functions.powNN, Value.add,\n" ~
         "    Value.mul, Nat.lt_succ_iff, Nat.lt_one_iff, " ~ ip ~ "point_cons, " ~ ip ~ "point_empty]";
+    if (mixture) tactic ~= " <;> repeat' first | rfl | apply And.intro";
     auto report = Report(law,normalize ? "Normalized" : "TotalEq",tactic,null,true);
     report.composition = proof;
     report.scalarParameters = parameters;

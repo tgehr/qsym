@@ -1,3 +1,5 @@
+import QSym.DistributionIntegral
+import QSym.IntegrationLaws
 import QSym.Region
 import QSym.Collected
 import QSym.DistributionBindObservation
@@ -34,6 +36,13 @@ macro "qsym_probe_casts " h:ident value:ident : tactic => `(tactic| (
       if_true, Option.bind_some, Option.some_bind]
 ))
 
+-- A total score at any defined point yields a present value. After those
+-- local domains have been proved, an identically zero row can be removed
+-- pointwise, including inside other integrals.
+theorem probeMassZero : massValue (weightValue (some (fun _ => some 0)) lebesgueValue) = some 0 := by
+  simp [weightValue, weight, lebesgueValue, densityValue, massValue, integrate,
+    Value.mul_one_left, Value.mul_one_right, partialIntegral_zero]
+
 -- Instantiate the real parameters of an integral at the values of a
 -- total score. Only unfold the two residual expressions, leaving all
 -- proofs about the original source and all integration steps opaque.
@@ -50,10 +59,11 @@ macro "qsym_score_values " probe:ident body:ident : tactic => `(tactic| (
       Functions.castNZ, Functions.castZQ, Function1.apply, if_true, Option.bind_some, Option.some_bind,
       Option.map_some, Distribution.diracValue, Distribution.zeroValue, Binding.Env.cons,
       Distribution.integrate, Expr.sumR, Expr.productR, Region.fold, Positive.repeat, id_eq] <;>
-    norm_num [Binding.guardValue, Binding.memberValue, Binding.inputDomain, Value.and,
+    norm_num [Binding.guardValue, Binding.memberValue, Binding.inputDomain,
       Functions.logR, Functions.sqrtR, Functions.expR, Value.add, Value.mul,
       Function2.apply, Functions.addN, Functions.mulN, Functions.addZ, Functions.mulZ,
-      Functions.addQ, Functions.mulQ] <;> rfl
+      Functions.addQ, Functions.mulQ, Tensor.nilValue, Tensor.consValue, Tensor.pairValue,
+      probeMassZero, and_some, or_some, Value.lt, Value.le, mask_some] <;> rfl
  ))
 
 def observeWith (d : Option (D α)) : Option ((α → Option ℝ) → Option ℝ) :=

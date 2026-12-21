@@ -371,3 +371,4 @@ import QSym.CellEvents
 import QSym.MultiCell
 import QSym.ShiftedMoment
 import QSym.StateProjection
+import QSym.PathSummary

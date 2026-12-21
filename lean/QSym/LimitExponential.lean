@@ -124,6 +124,12 @@ polynomial. -/
 def EventualExp (l : Filter ℝ) (v : ℝ → Option ℝ) (p q : List ℚ) : Prop :=
   ∀ᶠ x in l, v x = some (polyEval p x * Real.exp (polyEval q x))
 
+/-- Two presentations of a rational exponent may have the same
+coefficients. Transport the witness by a checked coefficient equality,
+so unification need not reduce the whole polynomial computation. -/
+theorem EventualExp.castExponent {l : Filter ℝ} {v : ℝ → Option ℝ} {p q q' : List ℚ}
+    (h : EventualExp l v p q') (he : q' = q) : EventualExp l v p q := he ▸ h
+
 theorem EventualExp.polynomial {l : Filter ℝ} {v : ℝ → Option ℝ} {p : List ℚ}
     (h : PolynomialOn (fun _ => True) v p) : EventualExp l v p [] :=
   Eventually.of_forall fun x => by rw [h.equation x trivial]; simp [polyEval]

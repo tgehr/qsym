@@ -19,6 +19,7 @@ struct SourceEmbedding {
     string declarations;
     string run;
     string translationProof = "rfl";
+    bool probes;
 }
 
 /// For a residual query prove equality of partial values. This is stronger
@@ -542,10 +543,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     auto eval="(answer γ).evalDirect ξ ρ";
     code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "set_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
           "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n" ~ endpoint.witness ~ "\n" ~
-          "theorem translation" ~ args ~ " :\n    " ~ input.run ~ " = (BindingCertificate.t" ~
-          text(result.reduction.input.id) ~ " γ).evalDirect ξ ρ := " ~ input.translationProof ~ "\n\n" ~
-          "theorem sourceSound" ~ args ~ " :\n    " ~ input.run ~ " = " ~ eval ~ " := by\n" ~
-          "  rw [answer_eq]\n  exact (translation γ ξ ρ).trans ((BindingCertificate.reduction γ).soundDirect ξ ρ)\n" ~
+          "theorem translation" ~ args ~ " :\n    " ~
+          (input.probes ? "ProbeEq " ~ input.run ~ " ((" : input.run ~ " = (") ~ "BindingCertificate.t" ~
+          text(result.reduction.input.id) ~ " γ).evalDirect ξ ρ" ~ (input.probes ? ")" : "") ~
+          " := " ~ input.translationProof ~ "\n\n" ~
+          "theorem sourceSound" ~ args ~ " :\n    " ~
+          (input.probes ? "ProbeEq " ~ input.run ~ " (" ~ eval ~ ")" : input.run ~ " = " ~ eval) ~
+          " := by\n  rw [answer_eq]\n  exact (translation γ ξ ρ).trans (" ~
+          (input.probes ? "ProbeEq.of_eq (" : "") ~ "(BindingCertificate.reduction γ).soundDirect ξ ρ)" ~
+          (input.probes ? ")" : "") ~ "\n" ~
           "#qsym_check_axioms sourceSound\n" ~ eventResult;
     if (directQuery !is null) {
         import qsym.formatquery : Query;
@@ -679,6 +685,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto start = report.probe !is null && report.probe.flatInput
             ? "  rw [translation γ ξ ρ]" ~ (emptyResult ? "" : "\n  unfold")
             : "  rw [sourceSound γ ξ ρ]\n  unfold answer";
+        if(input.probes) start="  apply (sourceSound γ ξ ρ)." ~ (unnormalized ? "total" : "normalized") ~
+            "\n  unfold answer";
         code~="\ntheorem reported" ~ args ~ " :\n    ";
         if(emptyResult) {
             code~="Distribution.TotalEq " ~ input.run ~ " Distribution.zeroValue ∧\n" ~
@@ -769,6 +777,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             auto successLaw=checked?"(Distribution.bindValue " ~ input.run ~ " (some some))":input.run;
             auto prepare=report.probe !is null && !checked && !unnormalized ? "  unfold average\n  " :
                          "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~ linear ~ "  ";
+            if(input.probes) prepare="  apply ((sourceSound γ ξ ρ).sample some)." ~ (unnormalized ? "raw" : "expect") ~
+                "\n  unfold answer average\n" ~ linear ~ "  ";
             if (report.meanFromLaw) prepare = "  ";
             if(law.componentMeans.length)
                 code~="\nattribute [local simp] Distribution.eval_product_cons in";
