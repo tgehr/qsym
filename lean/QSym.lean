@@ -377,3 +377,9 @@ import QSym.StateProjection
 import QSym.PathSummary
 import QSym.PolySpline
 import QSym.Projected
+import QSym.AffineRatio
+import QSym.ContinuousOrder
+import QSym.ConditionalUniform
+import QSym.GaussianChain
+import QSym.UniformOrder
+import QSym.GaussianIntervalLaw

@@ -1969,3 +1969,7 @@ rewrite rational_lt_right_scale_neg(x:ℚ,y:ℚ,z:ℚ):y<z·x⇒x<y/z when z<0,l
 rewrite rational_le_right_scale_neg(x:ℚ,y:ℚ,z:ℚ):y≤z·x⇒x≤y/z when z<0,literal(y),literal(z);
 rewrite natural_mask_interval_join(l:ℝ,r:ℝ,d:ℝ,w:ℕ):[d=0]*w+[l<r]*w⇒[l≤r]*w when d=l-r;
 rewrite natural_mask_interval_join_opposite(l:ℝ,r:ℝ,d:ℝ,w:ℕ):[d=0]*w+[l<r]*w⇒[l≤r]*w when d=r-l;
+
+# Comparing with a literal zero must also work after f(0) was evaluated.
+rewrite real_erf_nonzero(x:ℝ):erf(x)≠0⇒x≠0 when literal(x);
+rewrite real_erfi_nonzero(x:ℝ):erfi(x)≠0⇒x≠0 when literal(x);

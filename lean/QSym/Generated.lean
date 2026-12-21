@@ -13916,4 +13916,18 @@ theorem r_natural_mask_interval_join_opposite (v_l : Option (Ty.denote .real)) (
 
 #qsym_check_axioms r_natural_mask_interval_join_opposite
 
+theorem r_real_erf_nonzero (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Value.nonzero (Functions.erfR.apply v_x)) (Value.nonzero v_x) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_erf_nonzero
+
+theorem r_real_erfi_nonzero (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Value.nonzero (Functions.erfiR.apply v_x)) (Value.nonzero v_x) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_erfi_nonzero
+
 end QSym.Generated

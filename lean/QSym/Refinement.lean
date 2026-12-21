@@ -170,6 +170,21 @@ macro "qsym_function_monotonicity" : tactic => `(tactic| (
     | exact FunctionOrder.atanh
 ))
 
+/-- The value at zero may already have been folded on the other side of
+a comparison. Partial arguments require only the forward refinement. -/
+theorem Value.refines_increasing_nonzero {f : Function1 ℝ ℝ} (x : Option ℝ)
+    (h : FunctionOrder.Increasing f) (h₀ : f.domain 0) (e : f.value 0 = 0) :
+    Value.Refines (Value.nonzero (f.apply x)) (Value.nonzero x) := by
+  classical
+  cases x with
+  | none => simp [Value.Refines, Function1.apply, Value.nonzero]
+  | some x =>
+    by_cases hx : f.domain x
+    · have he := StrictMonoOn.eq_iff_eq h hx h₀
+      rw [e] at he
+      simp [Value.Refines, Function1.apply, Value.nonzero, hx, he]
+    · simp [Value.Refines, Function1.apply, Value.nonzero, hx]
+
 macro "qsym_function_order" : tactic => `(tactic| (
   qsym_function_order_goal
   try simp only [Int.cast_neg, Int.cast_one] at *
@@ -177,6 +192,10 @@ macro "qsym_function_order" : tactic => `(tactic| (
     | (apply Value.refines_increasing_lt; qsym_function_monotonicity)
     | (apply Value.refines_increasing_le; qsym_function_monotonicity)
     | (apply Value.refines_increasing_ne; qsym_function_monotonicity)
+    | (apply Value.refines_increasing_nonzero
+       · qsym_function_monotonicity
+       · trivial
+       · simp [Functions.erfR, Functions.erfiR])
     | (apply Value.refines_decreasing_lt; qsym_function_monotonicity)
     | (apply Value.refines_decreasing_le; qsym_function_monotonicity)
     | (apply Value.refines_decreasing_ne; qsym_function_monotonicity)

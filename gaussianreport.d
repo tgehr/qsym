@@ -507,6 +507,54 @@ unittest {
     assert(!image("if x<1 then δ(x*x) else δ(x)").law.literal.length);
 }
 
+/// Read the operation independently of the laws of the two operands.
+/// A checked selector must both compare the two distinct coordinates
+/// and return one in each branch. The choice at equality is immaterial.
+package bool orderSelector(Reader reader, uint id, uint continuation, out bool upper) {
+    bool packed = continuation != uint.max;
+    if (packed) {
+        auto k = reader.node(id);
+        if (k.op != BoundOp.distributionDirac) return false;
+        auto pair = reader.node(k.a);
+        if (pair.op != BoundOp.vectorCons || !reader.local(pair.a,1)) return false;
+        auto rest = reader.node(pair.b);
+        if (rest.op != BoundOp.vectorCons || !reader.local(rest.a,0) ||
+            reader.node(rest.b).op != BoundOp.vectorNil) return false;
+        id = continuation;
+    }
+    int coordinate(uint index) {
+        auto n = reader.node(index);
+        if (!packed) return reader.local(index,1) ? 0 : reader.local(index,0) ? 1 : -1;
+        Rational i;
+        if (n.op != BoundOp.get || !reader.local(n.a) || !reader.constant(n.b,i)) return -1;
+        return i.zero ? 0 : i.one ? 1 : -1;
+    }
+    return selects(reader,id,&coordinate,upper);
+}
+
+package bool selects(Reader reader, uint id, scope int delegate(uint) @safe coordinate,
+                     out bool upper) {
+    auto k = reader.node(id);
+    bool point = k.op == BoundOp.distributionDirac;
+    if (point) k = reader.node(k.a);
+    if (k.op != BoundOp.conditional) return false;
+    auto test = reader.node(k.a);
+    if (test.op != BoundOp.primitive) return false;
+    auto op = reader.a.view(reader.a.at(test.data)).op;
+    if (op != Op.lt && op != Op.le) return false;
+    auto l = coordinate(test.a), r = coordinate(test.b);
+    if (l < 0 || r < 0 || l == r) return false;
+    int branch(uint i) {
+        if (point) return coordinate(i);
+        auto n = reader.node(i);
+        return n.op == BoundOp.distributionDirac ? coordinate(n.a) : -1;
+    }
+    auto u = branch(k.b), v = branch(k.c);
+    if (u < 0 || v < 0 || u == v) return false;
+    upper = u == r;
+    return true;
+}
+
 /// A comparison between independent draws selects an order statistic.
 /// The two coordinates can be used directly or carried in an intervening
 /// vector. Independence is checked on the densities before the selection.
@@ -527,41 +575,8 @@ package auto gaussianOrder(Arena a, FunctionResult result) {
     auto id = packed ? root.a : d.id;
     Gaussian p,q;
     if (!draw(a,b,id,p) || !draw(a,b,id,q)) return Report.init;
-    if (packed) {
-        auto k = reader.node(id);
-        if (k.op != BoundOp.distributionDirac) return Report.init;
-        auto pair = reader.node(k.a);
-        if (pair.op != BoundOp.vectorCons || !reader.local(pair.a,1)) return Report.init;
-        auto rest = reader.node(pair.b);
-        if (rest.op != BoundOp.vectorCons || !reader.local(rest.a,0) ||
-            reader.node(rest.b).op != BoundOp.vectorNil) return Report.init;
-        id = reader.node(root.b).a;
-    }
-    int coordinate(uint index) {
-        auto n = reader.node(index);
-        if (!packed) return reader.local(index,1) ? 0 : reader.local(index,0) ? 1 : -1;
-        Rational i;
-        if (n.op != BoundOp.get || !reader.local(n.a) || !reader.constant(n.b,i)) return -1;
-        return i.zero ? 0 : i.one ? 1 : -1;
-    }
-    auto k = reader.node(id);
-    bool point = k.op == BoundOp.distributionDirac;
-    if (point) k = reader.node(k.a);
-    if (k.op != BoundOp.conditional) return Report.init;
-    auto test = reader.node(k.a);
-    if (test.op != BoundOp.primitive) return Report.init;
-    auto op = a.view(a.at(test.data)).op;
-    if (op != Op.lt && op != Op.le) return Report.init;
-    auto l = coordinate(test.a), r = coordinate(test.b);
-    if (l < 0 || r < 0 || l == r) return Report.init;
-    int branch(uint i) {
-        if (point) return coordinate(i);
-        auto n = reader.node(i);
-        return n.op == BoundOp.distributionDirac ? coordinate(n.a) : -1;
-    }
-    auto u = branch(k.b), v = branch(k.c);
-    if (u < 0 || v < 0 || u == v) return Report.init;
-    bool upper = u == r;
+    bool upper;
+    if (!orderSelector(reader,id,packed ? reader.node(root.b).a : uint.max,upper)) return Report.init;
     string args(Gaussian g) {
         return " (" ~ g.mean.toString ~ ") (" ~ g.variance.toString ~ ")";
     }

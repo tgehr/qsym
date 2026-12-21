@@ -295,6 +295,192 @@ theorem square (p : ℝ → ℝ) (even : ∀ x, p (-x) = p x) (c : ℝ) (hc : 0 
 theorem gaussian_even (v : ℝ) (x : ℝ) :
     Gaussian.pdf 0 v (-x) = Gaussian.pdf 0 v x := by simp [Gaussian.pdf]
 
+/-- A normalized monomial times a decaying exponential. The value at the
+origin is specified by the actual input mask. -/
+def erlang (n : ℕ) (b : ℝ) (closed : Bool) : ℝ → ℝ :=
+  (if closed then Ici 0 else Ioi 0).indicator
+    (fun x => b / (n.factorial : ℝ) * (Real.exp (-(b*x)) * (b*x)^n))
+
+theorem erlang_mass (n : ℕ) {b : ℝ} (closed : Bool) (hb : 0 < b) :
+    massValue (law (erlang n b closed)) = some 1 := by
+  have g : (∫ x : ℝ in Ioi 0, Real.exp (-x) * x^n) = (n.factorial : ℝ) := by
+    simpa only [add_sub_cancel_right, Real.rpow_natCast] using
+      (Real.Gamma_eq_integral (show 0 < (n : ℝ) + 1 by positivity)).symm.trans
+        (Real.Gamma_nat_eq_factorial n)
+  have m : (∫ x, erlang n b closed x) = 1 := by
+    unfold erlang
+    cases closed
+    case' false => rw [if_neg (by decide), integral_indicator measurableSet_Ioi]
+    case' true => rw [if_pos rfl, integral_indicator measurableSet_Ici, integral_Ici_eq_integral_Ioi]
+    all_goals
+      rw [integral_const_mul,
+        integral_comp_mul_left_Ioi (fun x => Real.exp (-x) * x^n) 0 hb,
+        mul_zero, smul_eq_mul, g]
+      have hf : (n.factorial : ℝ) ≠ 0 := by positivity
+      field_simp
+  have hi : Integrable (erlang n b closed) := by
+    by_contra h
+    exact zero_ne_one ((integral_undef h).symm.trans m)
+  change partialIntegral volume (fun x => some (erlang n b closed x * 1)) = some 1
+  simp only [mul_one]
+  rw [partial_of_integrable hi, m]
+
+macro "qsym_erlang_weight" : tactic => `(tactic| (
+  intro x
+  by_cases h : 0 ≤ x <;> by_cases u : 0 < x <;>
+    norm_num [erlang, Set.indicator, Nat.factorial, Functions.castQR, Functions.castZQ,
+      Functions.castNZ, Function1.apply, Functions.expR, Value.mul, Value.le, Value.lt,
+      Value.mask, h, u] <;> ring_nf
+))
+
+/-- Remove neutral outer branches only after checking their value on
+every total probe. Zero scaling alone cannot establish that obligation. -/
+theorem marked_add {s z t : Option (D (D ℝ))}
+    (hz : ∀ f : D ℝ → ℝ, (z.bind fun d => integrate d (fun x => some (f x))) = some 0)
+    (h : MarkedBoundedEq s t) : MarkedBoundedEq (addValue s z) t := by
+  intro f hf hb
+  rw [integrate_addValue, hz, Value.add_zero_right]
+  exact h f hf hb
+
+theorem marked_one {s t : Option (D (D ℝ))} (h : MarkedBoundedEq s t) :
+    MarkedBoundedEq (scaleValue (some 1) s) t := by
+  intro f hf hb
+  rw [integrate_scaleValue, Value.mul_one_left]
+  exact h f hf hb
+
+macro "qsym_image_neutral" : tactic => `(tactic| (
+  try simp only [Rat.cast_one, Rat.cast_zero, Int.cast_zero, Int.cast_one, zeroValue, Option.map_some]
+  repeat' first
+    | refine marked_add (by
+        intro f
+        norm_num [integrate_scaleValue, integrate, Value.mul, Functions.castQR,
+          Functions.castZQ, Functions.castNZ, Function1.apply]) ?_
+    | apply marked_one
+))
+
+#qsym_check_axioms erlang_mass
+#qsym_check_axioms marked_add
+#qsym_check_axioms marked_one
+
+/-- A checked continuation need only be defined on legal markers. The
+failure marker is legal even if its probability is zero. The equality is
+for total tests on these rows, so it can be used under another such bind. -/
+def Through {α : Type} (valid : α → Prop) (point : ℝ → α) (s : Option (D α)) (p : ℝ → ℝ) :=
+  ∀ t : α → Option ℝ, (∀ x, valid x → ∃ r, t x = some r) →
+    (s.bind fun d => integrate d t) = pair p (fun x => (t (point x)).getD 0)
+
+def marker (d : D ℝ) : Prop := d = .zero ∨ ∃ y, d = .dirac y
+
+theorem start {s : Option (D ℝ)} (h : TotalEq s (law p)) : Through (fun _ => True) id s p := by
+  intro t ht
+  choose v hv using fun x => ht x trivial
+  rw [show t = (fun x => some (v x)) from funext hv]
+  exact h v
+
+theorem next {α : Type} {valid : α → Prop} {point : ℝ → α}
+    {s : Option (D α)} {k : α → Option (D (D ℝ))}
+    (hs : Through valid point s p) (h : Transport p f q)
+    (hk : ∀ x, valid x → ∃ d, k x = some (.dirac d) ∧ marker d)
+    (good : ∀ x, x ≠ 0 → p x ≠ 0 → k (point x) = some (.dirac (.dirac (f x)))) :
+    Through marker .dirac (bindValue s (some k)) q := by
+  intro t ht
+  let v (x : α) := (k x).bind fun d => integrate d t
+  have live : ∀ x, valid x → ∃ r, v x = some r := by
+    intro x hx
+    obtain ⟨d,hd,ok⟩ := hk x hx
+    unfold v
+    rw [hd]
+    exact ht d ok
+  have step : ((bindValue s (some k)).bind fun d => integrate d t) =
+      (s.bind fun d => integrate d v) := by
+    cases s with
+    | none => rfl
+    | some d => exact integrate_bind d k t
+  rw [step, hs v live]
+  refine Eq.trans ?_ (h (fun x => (t (.dirac x)).getD 0))
+  apply pair_ae
+  filter_upwards [show ∀ᵐ x : ℝ, x ≠ 0 from by simp [ae_iff]] with x hx
+  by_cases hp : p x = 0
+  · simp [hp]
+  · unfold v
+    rw [good x hx hp]
+    rfl
+
+theorem finish {s : Option (D (D ℝ))} (h : Through marker .dirac s p) :
+    MarkedBoundedEq s (withFailure (law p) 0) := by
+  intro f _ _
+  rw [Marks.with_failure_zero]
+  exact h (fun x => some (f x)) fun _ _ => ⟨_,rfl⟩
+
+theorem log_negative (p : ℝ → ℝ) (hp : ∀ x < 1, p x = 0) :
+    ∀ y < 0, logarithm p y = 0 := by
+  intro y hy
+  simp [logarithm, hp _ (Real.exp_lt_one_iff.mpr hy)]
+
+theorem uniform_below_one {l h : ℝ} (hl : 1 ≤ l) (x : ℝ) (hx : x < 1) :
+    Uniform.pdf l h x = 0 :=
+  indicator_of_not_mem (fun hu : x ∈ Icc l h => not_le.mpr hx (hl.trans hu.1)) _
+
+theorem positive_input {p : ℝ → ℝ} (h : ∀ x < 0, p x = 0)
+    {x : ℝ} (hn : x ≠ 0) (hp : p x ≠ 0) : 0 < x :=
+  lt_of_le_of_ne (le_of_not_gt fun hx => hp (h x hx)) hn.symm
+
+macro "qsym_image_marker" : tactic => `(tactic| (
+  norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply,
+    Functions.logR, Value.lt, Binding.conditionalValue, Value.nonzero, Value.not,
+    zeroValue, massValue, integrate, bindValue, Distribution.bind, marker] <;>
+    split_ifs <;> simp [marker]
+))
+
+macro "qsym_image_next " h:term:max : tactic => `(tactic| (
+  intro x hn hp
+  have hx := positive_input $h hn hp
+  norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply,
+    Functions.logR, Value.lt, Binding.conditionalValue, Value.nonzero, Value.not,
+    zeroValue, massValue, integrate, bindValue, Distribution.bind, id, hx]
+))
+
+theorem erlang_negative (n : ℕ) (b : ℝ) (closed : Bool) :
+    ∀ x < 0, erlang n b closed x = 0 := by
+  intro x hx
+  cases closed <;> simp [erlang, Set.indicator, not_le.mpr hx, not_lt.mpr hx.le]
+
+-- An earlier check may be inlined into the enclosing continuation. Its
+-- payload needs to be total on *every* input, including a rejected one.
+macro "qsym_image_inline_eval" : tactic => `(tactic| (
+  norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply,
+    Functions.logR, Value.lt, Binding.conditionalValue, Value.nonzero, Value.not,
+    Binding.guardValue, Binding.definedValue, zeroValue, massValue,
+    integrate, bindValue, Distribution.bind, *] <;> split_ifs <;> simp_all
+))
+
+macro "qsym_image_inline_rows" : tactic => `(tactic| (
+  intro x
+  by_cases h : 0 < x <;> qsym_image_inline_eval
+))
+
+macro "qsym_image_inline_point" : tactic => `(tactic| (
+  intro x hn hp
+  have h₁ : 1 < x :=
+    lt_of_le_of_ne (le_of_not_gt fun h => hp (uniform_below_one (by norm_num) _ h)) hn.symm
+  have h : 0 < x := zero_lt_one.trans h₁
+  have h' : 0 < Real.log x := Real.log_pos h₁
+  qsym_image_inline_eval
+))
+
+macro "qsym_image_mapped" : tactic => `(tactic| (
+  intro x
+  simp (disch := positivity) [Functions.castQR, Functions.castZQ, Functions.castNZ,
+    Function1.apply, Function2.apply, Functions.expR, Functions.powerR,
+    Real.rpow_def_of_pos, Value.mul, Binding.definedValue, Binding.guardValue,
+    GraphFibre.realBindValue, GraphFibre.realBind] <;> ring_nf
+))
+
+#qsym_check_axioms start
+#qsym_check_axioms next
+#qsym_check_axioms finish
+#qsym_check_axioms log_negative
+
 #qsym_check_axioms fold
 #qsym_check_axioms square
 #qsym_check_axioms map

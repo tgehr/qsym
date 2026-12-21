@@ -12,21 +12,19 @@ def draws (p q : ℝ → ℝ) (k : ℝ → ℝ → ℝ) (f : ℝ → ℝ) :=
   partialIntegral volume (fun x => Value.mul (some (p x))
     (partialIntegral volume (fun y => some (q y * f (k x y)))))
 
-theorem integrate {p q l r : ℝ → ℝ} {k : ℝ → ℝ → ℝ}
+theorem integrateScore {p q l r : ℝ → ℝ} {k : ℝ → ℝ → ℝ}
     (hp : Integrable p) (hq : Integrable q)
     (s : Set (ℝ × ℝ)) (hs : MeasurableSet s)
     (hk : ∀ x y, (x,y) ∈ s → k x y = x)
     (ht : ∀ x y, (x,y) ∉ s → k x y = y)
     (hl : ∀ x, (∫ y in {y | (x,y) ∈ s}, q y) = l x)
     (hr : ∀ y, (∫ x in {x | (x,y) ∉ s}, p x) = r y)
-    (f : ℝ → ℝ) (hf : Measurable f) (hb : ∃ C, ∀ x, ‖f x‖ ≤ C) :
+    (f : ℝ → ℝ)
+    (pf : Integrable (fun x => p x*f x))
+    (qf : Integrable (fun y => q y*f y)) :
     draws p q k f = partialIntegral volume (fun x => some ((p x*l x + q x*r x) * f x)) := by
   let g (x y : ℝ) := s.indicator (fun z => (p z.1*f z.1)*q z.2) (x,y)
   let h (x y : ℝ) := sᶜ.indicator (fun z => p z.1*(q z.2*f z.2)) (x,y)
-  have pf : Integrable (fun x => p x*f x) :=
-    (hp.bdd_mul hf.aestronglyMeasurable hb).congr (Filter.Eventually.of_forall fun x => mul_comm _ _)
-  have qf : Integrable (fun y => q y*f y) :=
-    (hq.bdd_mul hf.aestronglyMeasurable hb).congr (Filter.Eventually.of_forall fun y => mul_comm _ _)
   have gi : Integrable (Function.uncurry g) (volume.prod volume) := (pf.mul_prod hq).indicator hs
   have hi : Integrable (Function.uncurry h) (volume.prod volume) := (hp.mul_prod qf).indicator hs.compl
   have gl (x : ℝ) : (∫ y, g x y) = p x*l x*f x := by
@@ -83,6 +81,21 @@ theorem integrate {p q l r : ℝ → ℝ} {k : ℝ → ℝ → ℝ}
     Convolution.partial_of_integrable (u := fun x => p x*l x*f x + q x*r x*f x) (left.add right),
     integral_add G H, integral_add left right, integral_integral_swap (f := h) hi]
   simp_rw [gl,hr']
+
+theorem integrate {p q l r : ℝ → ℝ} {k : ℝ → ℝ → ℝ}
+    (hp : Integrable p) (hq : Integrable q)
+    (s : Set (ℝ × ℝ)) (hs : MeasurableSet s)
+    (hk : ∀ x y, (x,y) ∈ s → k x y = x)
+    (ht : ∀ x y, (x,y) ∉ s → k x y = y)
+    (hl : ∀ x, (∫ y in {y | (x,y) ∈ s}, q y) = l x)
+    (hr : ∀ y, (∫ x in {x | (x,y) ∉ s}, p x) = r y)
+    (f : ℝ → ℝ) (hf : Measurable f) (hb : ∃ C, ∀ x, ‖f x‖ ≤ C) :
+    draws p q k f = partialIntegral volume (fun x => some ((p x*l x + q x*r x) * f x)) := by
+  have pf : Integrable (fun x => p x*f x) :=
+    (hp.bdd_mul hf.aestronglyMeasurable hb).congr (Filter.Eventually.of_forall fun x => mul_comm _ _)
+  have qf : Integrable (fun y => q y*f y) :=
+    (hq.bdd_mul hf.aestronglyMeasurable hb).congr (Filter.Eventually.of_forall fun y => mul_comm _ _)
+  exact integrateScore hp hq s hs hk ht hl hr f pf qf
 
 end QSym.Distribution.Selector
 

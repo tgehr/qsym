@@ -17,6 +17,34 @@ import qsym.uniformreport : Interval, intervalMask;
 /// amplitude cancels only after its strict positivity has been checked.
 private struct LogWeight {
     Rational linear, quadratic;
+    bool observedImage;
+
+    // A sensor Z|x ~ N(m + n*x, v) read through a*Z + b*x + c
+    // has an affine residual at any affine observation. Its constant
+    // Jacobian and Gaussian normalizer cancel in a normalized query.
+    bool sensor(ref Reader r, uint source, uint observed) {
+        import qsym.gaussianreport : Gaussian, kernel;
+        auto draw = r.node(source);
+        if (draw.op != BoundOp.distributionBind) return false;
+        auto prior = r.node(draw.a), k = r.node(draw.b);
+        if (prior.op != BoundOp.distributionWeight || r.node(prior.b).op != BoundOp.distributionLebesgue ||
+            r.node(prior.a).op != BoundOp.lambda || k.op != BoundOp.lambda) return false;
+        auto point = r.node(k.a);
+        Reader.Affine f;
+        auto mean = new Reader.Affine;
+        Gaussian g;
+        Rational d, e;
+        if (point.op != BoundOp.distributionDirac || !r.affine(point.a,2,f) || f.slope[0].zero ||
+            !r.linear(observed,d,e) || !kernel(r.a,r.b,r.node(r.node(prior.a).a),g,2,mean)) return false;
+        auto a = f.slope[0];
+        auto offset = (d - f.offset)/a - mean.offset;
+        auto slope = (e - f.slope[1])/a - mean.slope[0];
+        if (offset.words > 128 || slope.words > 128) return false;
+        linear = linear - offset*slope/g.variance;
+        quadratic = quadratic - slope*slope/(Rational(2)*g.variance);
+        observedImage = true;
+        return linear.words <= 128 && quadratic.words <= 128;
+    }
 
     bool factor(ref Reader r, uint id) {
         import qsym.gaussianreport : square;
@@ -28,6 +56,7 @@ private struct LogWeight {
             int k;
             return square(r.a,w.data,q,k,r.budget);
         }
+        if (w.op == BoundOp.distributionDensityAt) return sensor(r,w.a,w.b);
         if (w.op != BoundOp.primitive) return false;
         auto op = r.a.view(r.a.at(w.data));
         if (op.op == Op.mul) return factor(r,w.a) && factor(r,w.b);
@@ -169,7 +198,10 @@ Report graphReport(Arena a, FunctionResult result, string axis, bool normalize =
         auto m = means[pivot], v1 = variance*c*c;
         if (m.words > 128 || v1.words > 128) return Report.init;
         law.literal = text("some (Distribution.Gaussian.graph (",m,") (",v1,") ",g,")");
-        law.display = density(m,v1,y) ~ "·" ~ factors.join("·");
+        import qsym.mixedreport : gaussianDensity;
+        import std.array : replace;
+        auto pdf = log.observedImage ? gaussianDensity(m,v1).replace("@axis@",y) : density(m,v1,y);
+        law.display = pdf ~ "·" ~ factors.join("·");
         tactic = text("qsym_gaussian_graph (",m,") (",v1,") (",c,") (",d,") ",g);
     } else {
         auto lo = c*source.lo+d, hi = c*source.hi+d;
@@ -231,6 +263,13 @@ unittest {
     assert(shifted.law.mean == "(1,0)");
     auto constant = weighted(bell,"exp(-(x-x)^2/2)");
     assert(constant.law.mean == "(0,1)");
+    string read(string f) {
+        return "densityAtD(bindD(weightD(λ(t:ℝ)." ~ bell ~ ",lebesgueD()),λ(z:ℝ).δ(" ~ f ~ ")),(4:ℝ))";
+    }
+    auto sensor = weighted(bell,read("3*x-2*z"));
+    assert(sensor.law.mean == "(12/13,1/13)",sensor.law.mean);
+    assert(!weighted(bell,read("3*x-2*z"),false).law.literal.length);
+    assert(!weighted(bell,read("x*z")).law.literal.length);
     // A positive likelihood need not give integrable evidence.
     assert(!weighted(bell,"exp(x^2/2)").law.literal.length);
     assert(!weighted(bell,"exp(x^2)").law.literal.length);

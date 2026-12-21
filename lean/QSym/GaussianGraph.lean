@@ -1,4 +1,5 @@
 import QSym.WeightedGraph
+import QSym.DistributionWeightedAffine
 import QSym.GaussianConvolution
 
 /-! Normalizing an affine graph against a quadratic exponential. We
@@ -107,18 +108,58 @@ theorem graph_real {q : Option (D ℝ)} {k : Option (ℝ → Option (D ℝ))} {l
     cases p <;> rfl
   rw [scaled, scaled, eq f]
 
+/-- An affine sensor may have an offset depending on previously sampled
+coordinates. Its density at a reading is the original density evaluated at
+the inverse image, with the absolute Jacobian. No Gaussian hypothesis is
+needed. The two probes are only candidate coefficients, checked on all rows. -/
+def reading (k : ℝ → Option (D ℝ)) (t : ℝ) : ℝ :=
+  match k t with
+  | some (.dirac z) => z
+  | _ => 0
+
+theorem affineSensor (w : ℝ → Option ℝ) (k : ℝ → Option (D ℝ)) (y : Option ℝ)
+    (hw : ∀ t, Value.Defined (w t))
+    (ha : reading k 1 - reading k 0 ≠ 0)
+    (hk : ∀ t, k t = some (.dirac ((reading k 1-reading k 0)*t+reading k 0))) :
+    densityAtValue (GraphFibre.realBindValue (weightValue (some w) lebesgueValue) (some k)) y =
+      y.bind fun z => Value.mul (w ((z-reading k 0)/(reading k 1-reading k 0)))
+        (some |reading k 1-reading k 0|⁻¹) := by
+  let a := reading k 1-reading k 0
+  let b := reading k 0
+  choose g hg using hw
+  have key : GraphFibre.realBindValue (weightValue (some w) lebesgueValue) (some k) =
+      some (.density (fun z => some (g ((z-b)/a) * |a|⁻¹)) some) := by
+    rw [← GraphFibre.affine_weighted_coordinates g a b ha]
+    apply congrArg some
+    apply GraphFibre.realIntegralRows_of_atoms
+    intro t
+    simp [hg, hk t, scaleValue, GraphFibre.atomRow, Value.mul, a, b]
+  rw [key]
+  cases y <;> simp [densityAtValue, hg, Value.mul, a, b]
+
+#qsym_check_axioms affineSensor
+
+macro "qsym_gaussian_read" : tactic => `(tactic| (
+  simp (disch := (intros; norm_num [reading, Value.Defined, Value.mul, Value.add, Functions.castQR,
+    Functions.castZQ, Functions.castNZ, Functions.sqrtR, Functions.expR, Functions.pi, Function1.apply,
+    Value.inv, Real.pi_pos.le, Real.pi_pos.ne'] <;> ring_nf <;> norm_num))
+    only [row, affineSensor]
+))
+
 macro "qsym_gaussian_graph " m:term:max v:term:max c:term:max d:term:max g:term:max : tactic => `(tactic| (
   try simp only [Readable.vector, Readable.consV, Readable.nilV]
   qsym_gauss_eval
   try refine graph_mean $m $v $g (by norm_num) ?_ (by intro x; norm_num <;> ring) (by norm_num)
   try apply graph_real
   refine graph_report $m $v $c $d $g (by norm_num) (by norm_num) ?_ ?_
-  · norm_num [row, Tensor.consValue, Tensor.nilValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
+  · qsym_gaussian_read
+    norm_num [row, reading, Tensor.consValue, Tensor.nilValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
       Functions.sqrtR, Functions.expR, Functions.pi, Function1.apply, Value.inv, Value.mul,
       Real.pi_pos.le, Real.pi_pos.ne', scaleValue, integrate]
     all_goals first | positivity | exact ⟨_, by positivity, rfl⟩
   intro f x
-  norm_num [row, pdf, Tensor.consValue, Tensor.nilValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
+  qsym_gaussian_read
+  norm_num [row, reading, pdf, Tensor.consValue, Tensor.nilValue, Functions.castQR, Functions.castZQ, Functions.castNZ,
     Functions.sqrtR, Functions.expR, Functions.pi, Function1.apply, Value.inv, Value.mul,
     Real.pi_pos.le, Real.pi_pos.ne', scaleValue, integrate]
   all_goals simp only [factor_exp, factor_left, factor_right, factor_pair, factor_flat]

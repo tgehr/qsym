@@ -291,6 +291,11 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
+    if (normalize && !markers && !errorOnly) {
+        import qsym.continuousorder : uniformOrder;
+        auto foldOrder = uniformOrder(a,result);
+        if (foldOrder.available) return foldOrder;
+    }
     // The ordered product is exact in any context. A terminal observation
     // can have a stronger analytic theorem directly on the transition
     // operator. Use its independently certified reduction if it succeeds.
@@ -360,6 +365,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.branchspline : branchSpline;
         auto branches = branchSpline(a,result,normalize);
         if (branches.available) return branches;
+        import qsym.gaussianchain : gaussianChain;
+        if (normalize) {
+            auto chain = gaussianChain(a,result,axis);
+            if (chain.available) return chain;
+        }
         import qsym.jointaffine : jointAffine;
         auto joint = jointAffine(a,result,axis);
         if (joint.available) return joint;
@@ -368,6 +378,14 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (region.available) return region;
     }
     if (!mean && !errorOnly && !report.available) {
+        if (markers) {
+            import qsym.conditionaluniform : conditionalUniform;
+            auto intervals = conditionalUniform(a,result);
+            if (intervals.available) return intervals;
+        }
+        import qsym.gaussianinterval : gaussianInterval;
+        auto restricted = gaussianInterval(a,result,markers,normalize);
+        if (restricted.available) return restricted;
         import qsym.projected : projected;
         auto image = projected(a,result,markers,axis,normalize);
         if (image.available) return image;
@@ -384,6 +402,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         auto pieces = gaussianPartition(a,result,markers);
         if (pieces.available) return pieces;
         if (!markers) {
+            import qsym.continuousorder : continuousOrder;
+            auto ranked = continuousOrder(a,result);
+            if (ranked.available) return ranked;
             auto scaled = normalizedScale(a,result,axis);
             if (scaled.available) return scaled;
         }
@@ -1723,6 +1744,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.partitionreport : partitionReport;
     if (markers) {
         if (result.bindings.integrateContinuous()) {
+            import qsym.ratios : affineRatioReport;
+            auto ratio = affineRatioReport(a,result);
+            if (ratio.available) return ratio;
             auto marked = markedDensity(a,result);
             if (marked.available) return marked;
         }
