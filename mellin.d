@@ -21,7 +21,7 @@ private struct Cut {
 /// A monomial on enclosing binders times a product of fresh unit uniforms.
 /// Each binder must occur once, including inside draws made by a nested
 /// expression. Reusing a coordinate would introduce dependence.
-private struct Product {
+package struct Product {
     size_t count;
     Rational scale;
     bool[] uses;
@@ -55,7 +55,8 @@ package string mellinDensity(Rational scale, size_t degree, Rational weight = Ra
     return "([" ~ support ~ "]·" ~ factor ~ ")";
 }
 
-private bool product(Arena a, Bindings b, uint root, bool state, out Product value, bool reflect = false) {
+package bool product(Arena a, Bindings b, uint root, bool state, out Product value,
+                     bool reflect = false, uint enclosing = 0) {
     import qsym.randomwalkchecked : Walk;
     auto w = Walk(a,b);
     auto node(uint i) { return b.node(b.at(i)); }
@@ -151,7 +152,7 @@ private bool product(Arena a, Bindings b, uint root, bool state, out Product val
         return true;
     }
 
-    return visit(root,0,value) && (!state || value.uses[0]);
+    return visit(root,enclosing,value) && (!state || value.uses[0]);
 }
 
 private struct Loop {

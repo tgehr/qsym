@@ -14,6 +14,7 @@ import QSym.DistributionPolynomialGrid
 import QSym.DistributionInterval
 import QSym.DistributionGaussian
 import QSym.DistributionCauchy
+import QSym.QuadraticKernel
 import QSym.DistributionSymbolicPolynomial
 import QSym.DistributionGaussianSymbolic
 import QSym.DistributionCoordinateDomain
@@ -383,3 +384,11 @@ import QSym.ConditionalUniform
 import QSym.GaussianChain
 import QSym.UniformOrder
 import QSym.GaussianIntervalLaw
+import QSym.MaskProduct
+import QSym.GaussianTrial
+import QSym.CubicImage
+import QSym.PowerWeight
+import QSym.ProductImage
+import QSym.ReciprocalQuadratic
+import QSym.SymbolicAtoms
+import QSym.DiscardedEvent

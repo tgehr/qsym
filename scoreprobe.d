@@ -297,6 +297,7 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
                     return true;
                 }
                 break;
+            case BoundOp.summation, BoundOp.finiteSum: integral = true; break;
             case BoundOp.distributionWeight: break;
             default: return false;
         }
@@ -324,6 +325,8 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
         foreach (child; [n.a,n.b,n.c]) if (child != uint.max)
             args ~= abstractScore(child,target,depth);
         if (n.op == BoundOp.primitive) return b.primitive(a.at(n.data),args);
+        if (n.op == BoundOp.summation) return b.summation(args[0]);
+        if (n.op == BoundOp.finiteSum) return b.finiteSum(args[0],args[1]);
         return b.distribution(target,n.op,args);
     }
     auto term = abstractScore(body,scope_,0);

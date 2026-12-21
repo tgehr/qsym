@@ -226,6 +226,105 @@ package Report symmetricLaw(Arena a, FunctionResult result, string axis, ref Fun
     return branch.render(axis,syntax);
 }
 
+/// Collect a finite checked tree even when its successful and failing
+/// leaves have different parameter-dependent likelihoods. Every weight
+/// and payload must be defined, including those below zero scales.
+package Report markedAtoms(Arena a, FunctionResult result, ref FunctionSyntax syntax) {
+    import qsym.collected : outcomeType;
+    import qsym.simplify : simplify;
+    auto b = result.bindings;
+    if (b is null || result.exhausted || result.lowered || result.scalarOnly ||
+        !b.integrateDiscrete() || !syntax.scalar.variables.length ||
+        outcomeType(result,true) != b.scalarType(Sort.real_) ||
+        b.context(result.reduction.output) != b.empty()) return Report.init;
+    auto r = FiniteBranch(a,b);
+    struct Point {
+        Term x, w;
+        string value, weight;
+    }
+    Point[] points;
+    string[] failures;
+    auto error = a.real_(0), success = error;
+    bool symbolic;
+    bool walk(uint i, Term w, string raw, bool zero) {
+        if (!r.fuel || points.length + failures.length >= 16) return false;
+        --r.fuel;
+        auto n = r.node(i);
+        switch (n.op) {
+            case BoundOp.distributionAdd:
+                return walk(n.a,w,raw,zero) && walk(n.b,w,raw,zero);
+            case BoundOp.distributionScale:
+                auto x = r.scalar(n.a);
+                if (x == Term.init) return false;
+                Number q;
+                bool literal = b.literalNumber(x,q);
+                if (literal && q.re < Rational(0)) return false;
+                auto weight = literal && q.zero ? "(0)" : r.realTerm(x,true);
+                if (!weight.length) return false;
+                symbolic |= !literal;
+                return walk(n.b,a.mul(w,x,true),raw ~ " * " ~ weight,zero || literal && q.zero);
+            case BoundOp.distributionZero: return true;
+            case BoundOp.distributionDirac:
+                auto mark = r.node(n.a);
+                if (mark.op == BoundOp.distributionZero) {
+                    if (!zero) {
+                        error = a.add(error,w,true);
+                        failures ~= "(" ~ raw ~ ")";
+                    }
+                    return true;
+                }
+                if (mark.op != BoundOp.distributionDirac) return false;
+                auto x = r.scalar(mark.a), atom = r.realTerm(x);
+                if (!atom.length) return false;
+                if (!zero) {
+                    success = a.add(success,w,true);
+                    foreach (ref p; points) if (p.x == x) {
+                        p.w = a.add(p.w,w,true);
+                        p.weight ~= " + (" ~ raw ~ ")";
+                        return true;
+                    }
+                    points ~= Point(x,w,atom,"(" ~ raw ~ ")");
+                }
+                return true;
+            default: return false;
+        }
+    }
+    if (!walk(result.reduction.output.id,a.real_(1),"1",false) ||
+        !symbolic || !points.length || !failures.length) return Report.init;
+    auto total = a.add(success,error,true);
+    string normalized(Term w) {
+        auto reduced = simplify(a,a.mul(a.inv(total),w,true));
+        if (reduced.exhausted) return null;
+        auto x = syntax.scalar.format(a,reduced.output);
+        return a.view(reduced.output).op == Op.add ? "(" ~ x ~ ")" : x;
+    }
+    Collected law;
+    law.leanType = "ℝ";
+    law.error = normalized(error);
+    if (!law.error.length) return Report.init;
+    string[] live, atoms;
+    foreach (p; points) live ~= "(" ~ p.weight ~ ")";
+    auto s = "(" ~ live.join(" + ") ~ ")", e = "(" ~ failures.join(" + ") ~ ")";
+    auto inverse = "(" ~ s ~ " + " ~ e ~ ")⁻¹";
+    foreach (j,p; points) {
+        auto k = normalized(p.w);
+        if (!k.length) return Report.init;
+        k = "(" ~ k ~ ")";
+        auto x = "(" ~ syntax.scalar.format(a,p.x) ~ ")";
+        law.values ~= x;
+        law.factors ~= k ~ "·";
+        law.atoms ~= k ~ "·δ" ~ x;
+        atoms ~= "(" ~ inverse ~ " * " ~ live[j] ~ ") •ᵐ δᵐ " ~ p.value;
+    }
+    law.display = law.atoms.join("+");
+    law.literal = "some (" ~ atoms.join(" +ᵐ ") ~ ")";
+    auto ret = Report(law,"SymbolicAtoms.Observed (errorProbability ξ)",
+        "qsym_symbolic_atoms " ~ s ~ " " ~ e);
+    ret.symbolicLaw = true;
+    ret.leanError = inverse ~ " * " ~ e;
+    return ret;
+}
+
 unittest {
     import qsym.ir : Session;
     auto session = Session.open(), a = session.arena;

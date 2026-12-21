@@ -54,7 +54,9 @@ private enum BindingRule:ushort{
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,distributionMassPointPartial,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
-	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice
+	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
+	distributionMassMaskProduct,
+	sumTailNonzero,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -358,6 +360,7 @@ private struct GaussianData{
 	bool maskScale,maskPolynomial;
 }
 private struct IntegralSolution{
+	uint kernel=uint.max;
 	uint[] from,to; Rational[] exceptions,probes; IntegralCell[] cells; bool ae,piecewise,closed,polynomial,interval,gaussian; Rational value; Rational[] values; uint output=uint.max,missingWeight=uint.max; uint[] weightFunctions; IntervalData bounds; GaussianData bell; CauchyData cauchy;
 	// The summands of a sum of observations between bounds, each with its own.
 	// A summand with several bounds on one side is the two cases of the
@@ -8278,6 +8281,87 @@ final class Bindings{
 		}
 		if(visit(fn.a)!=uint.max) return true;
 		result=null; return false;
+	}
+	// Integrals of (1 + x²/a)^(-3/2) and (1 + x²/a)^(-5/2), a > 0.
+	// The scale may be partial and depend on surrounding binders. Keep
+	// the outer test separate from the weight so a missing cut stays missing.
+	private BoundTerm quadraticKernelMass(BoundTerm t,out IntegralSolution solution,out string proof,SourceCertificates cert=null){
+		auto n=node(t);
+		if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
+		auto ctx=context(t),z=arena.real_(0);
+		BoundTerm literal(Rational q){return scalar(ctx,arena.real_(q));}
+		BoundTerm add(BoundTerm x,BoundTerm y){return primitive(arena.add(z,z,true),[x,y]);}
+		BoundTerm mul(BoundTerm x,BoundTerm y){return primitive(arena.mul(z,z,true),[x,y]);}
+		BoundTerm inv(BoundTerm x){return primitive(arena.inv(z),[x]);}
+		BoundTerm root(BoundTerm x){return primitive(arena.call(Builtin.sqrtR,[z]),[x]);}
+		uint id=solution.from[0],cut=uint.max;
+		if(primitiveOp(id,Op.mask)){
+			auto test=nodes[id].a;
+			if(!primitiveOp(test,Op.le)||!axisVariable(nodes[test].a)||depends(at(nodes[test].b),0)) return BoundTerm.init;
+			cut=nodes[test].b; id=nodes[id].b;
+		}
+		uint[] factors; bool[] right; bool moment;
+		while(primitiveOp(id,Op.mul)){
+			bool a=depends(at(nodes[id].a),0),b=depends(at(nodes[id].b),0);
+			if(factors.length>=12||(!a&&!b)) return BoundTerm.init;
+			if(a&&b){
+				if(moment||cut!=uint.max) return BoundTerm.init;
+				if(axisVariable(nodes[id].a)) a=false;
+				else if(!axisVariable(nodes[id].b)) return BoundTerm.init;
+				moment=true;
+			}
+			factors~=a?nodes[id].b:nodes[id].a; right~=a;
+			id=a?nodes[id].a:nodes[id].b;
+		}
+		if(!primitiveOp(id,Op.inv)||!primitiveOp(nodes[id].a,Op.builtin)) return BoundTerm.init;
+		auto pow=nodes[nodes[id].a]; if(arena.view(arena.at(pow.data)).value!=Builtin.powerR) return BoundTerm.init;
+		Rational e; Rational[] p;
+		if(!literalFactor(pow.b,e)||e!=(Rational(3)/Rational(2))&&e!=(Rational(5)/Rational(2))||!axisPolynomial(pow.a,p,0,true)) return BoundTerm.init;
+		while(p.length&&p[$-1].zero) p.length=p.length-1;
+		if(p.length!=3||!p[0].one||!p[1].zero||p[2]<=Rational(0)||p[2].words>64) return BoundTerm.init;
+		auto a=Rational(1)/p[2],steep=e==(Rational(5)/Rational(2)),rad=literal(a),scale=literal(Rational(1));
+		enum ns="Distribution.StepSource.QuadraticKernel.";
+		string value(BoundTerm v){cert.roots~=v.id;return " ("~name(v.id)~".eval ξ ρ)";}
+		if(cert !is null){
+			auto src=cert.piece(pow.a,cert.everywhere,"",Rational(0));
+			proof="("~ns~"bare "~cert.q(a)~" "~(steep?"true ":"false ")~src.proof~" rfl rfl "~
+				cert.closedProof(dropIndex(at(pow.b)),e)~" "~cert.closedProof(scale,Rational(1))~")";
+		}
+		foreach_reverse(i,k;factors){
+			if(axisVariable(k)){
+				if(cert !is null) proof="("~ns~"timesAxis "~(right[i]?"true ":"false ")~proof~")";
+				continue;
+			}
+			auto v=dropIndex(at(k));
+			if(cert !is null) proof="("~ns~"scaled"~value(v)~(right[i]?" true ":" false ")~proof~")";
+			scale=mul(scale,v);
+		}
+		BoundTerm answer;
+		if(moment){
+			auto zero=literal(Rational(0));
+			answer=mul(scale,zero);
+			if(cert !is null) proof=ns~"first "~proof~" "~cert.closedProof(zero,Rational(0));
+		}else{
+			auto c=steep?(Rational(4)/Rational(3)):Rational(2),constant=literal(c),pi=scalar(ctx,arena.call(Builtin.pi,[]));
+			// The square-root quotient keeps the common gamma normalizer
+			// shared with the standard density representation.
+			auto total=mul(constant,steep?root(rad):mul(root(mul(rad,pi)),inv(root(pi))));
+			if(cert !is null) proof="("~ns~"total "~proof~" "~cert.closedProof(rad,a)~" "~cert.closedProof(constant,c)~" (pi := (some Functions.pi)) rfl)";
+			if(cut==uint.max){
+				answer=mul(scale,total);
+				if(cert !is null) proof=ns~"whole "~proof;
+			}else{
+				auto end=dropIndex(at(cut)),half=literal((Rational(1)/Rational(2)));
+				auto sq=add(mul(end,end),rad),adjust=steep?add(half,mul(literal(a/Rational(4)),inv(sq))):half;
+				answer=mul(scale,mul(total,add(mul(mul(end,adjust),inv(root(sq))),half)));
+				if(cert !is null){
+					proof=ns~"upper "~proof~value(end)~" "~
+						cert.closedProof(rad,a)~" "~cert.closedProof(half,(Rational(1)/Rational(2)))~" "~cert.closedProof(literal(a/Rational(4)),a/Rational(4));
+				}
+			}
+		}
+		solution.kernel=t.id; solution.output=answer.id; solution.piecewise=true;
+		return answer;
 	}
 	// One reciprocal of a rational quadratic and, optionally, an axis-free
 	// factor. For separate weights the first one is the inner density.
@@ -26177,6 +26261,28 @@ final class Bindings{
 			mapDomains.set(body,id);
 			return id;
 		}
+		// The other factor of a strict product must exist even off the
+		// support. Once this has been certified, the interval and series
+		// solvers can work on the masked integrand in their usual form.
+		BoundTerm maskProduct(BoundTerm t,out uint domain){
+			uint[] bodies;
+			if(!densityBodies(node(t).a,bodies)||bodies.length!=1) return BoundTerm.init;
+			auto prod=nodes[bodies[0]];
+			bool isOp(BoundNode q,Op op){return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==op;}
+			if(!isOp(prod,Op.mul)) return BoundTerm.init;
+			foreach(right;[false,true]){
+				auto factor=right?prod.a:prod.b,masked=nodes[right?prod.b:prod.a];
+				if(!isOp(masked,Op.mask)) continue;
+				auto value=primitive(arena.at(prod.data),[at(masked.b),at(factor)]);
+				auto body=primitive(arena.at(masked.data),[at(masked.a),value]);
+				auto ctx=context(t),w=inheritHint(at(nodes[node(t).a].a),lambda(body));
+				auto outMass=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[w,distribution(ctx,BoundOp.distributionLebesgue)])]);
+				if(!observable(outMass,0)) continue;
+				domain=totalMapDomain(factor);
+				if(domain!=uint.max) return outMass;
+			}
+			return BoundTerm.init;
+		}
 		BoundTerm graphSourceMass(BoundTerm t,out uint domain,bool weighted){
 			domain=uint.max;
 			auto mass=node(t),source=nodes[mass.a];
@@ -30942,6 +31048,7 @@ final class Bindings{
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateInterval(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateGaussian(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateCauchy(at(result.output),solution); }
+				if(evaluated==BoundTerm.init){ string unused; evaluated=quadraticKernelMass(at(result.output),solution,unused); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integratePieces(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateDominated(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateMissingPoint(at(result.output),solution); }
@@ -31033,6 +31140,10 @@ final class Bindings{
 					}
 					++steps; result=Result(to,emit(BindingRule.trans,t.id,to,result.proof,proof)); current=node(at(to));
 				}
+			}
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				uint domain; auto covered=maskProduct(at(result.output),domain);
+				if(covered!=BoundTerm.init){ next=covered; rule=BindingRule.distributionMassMaskProduct; extra=domain; }
 			}
 			// Where no step applies, at the axis moved to a pole that is a
 			// term.
@@ -31987,6 +32098,17 @@ final class Bindings{
 				}else if(body.op==BoundOp.primitive&&arena.view(arena.at(body.data)).op==Op.mask){
 					auto pred=nodes[body.a];
 					if(boundedMask(body)) next=boundedRange(at(current.a),rule,extra);
+					// Over the naturals, excluding zero is a tail. Reindex the
+					// entire row, so parameters need no totality assumptions and
+					// the omitted term is never evaluated.
+					if(next==BoundTerm.init&&primitiveOp(body.a,Op.builtin)&&arena.view(arena.at(pred.data)).value==Builtin.nonzeroN&&
+						nodes[pred.a].op==BoundOp.variable&&nodes[pred.a].data==0){
+						auto inner=context(at(body.b)),one=scalar(inner,arena.natural_(1));
+						BoundTerm[] values=[primitive(arena.add(arena.natural_(0),arena.natural_(0),true),[variable(inner,0),one])];
+						foreach(i;0..this.depth(ctx)) values~=variable(inner,i+1);
+						auto shifted=substitute(at(body.b),inner,values);
+						next=summation(inheritHint(at(current.a),lambda(shifted))); rule=BindingRule.sumTailNonzero;
+					}
 					if(next==BoundTerm.init&&pred.op==BoundOp.primitive&&arena.view(arena.at(pred.data)).op==Op.builtin&&(arena.view(arena.at(pred.data)).value==Builtin.leN||arena.view(arena.at(pred.data)).value==Builtin.ltN)&&nodes[pred.b].op==BoundOp.variable&&nodes[pred.b].data==0&&!depends(at(pred.a),0)){
 						auto bound=dropIndex(at(pred.a)),inner=context(at(body.b)); extra=bound.id;
 						bool strict=arena.view(arena.at(pred.data)).value==Builtin.ltN;
@@ -35527,6 +35649,11 @@ final class Bindings{
 				}
 			}
 			return ns~"InDensity.mass "~proof;
+		}
+		if(s.kernel!=uint.max){
+			string proof; IntegralSolution replay;
+			enforce(quadraticKernelMass(at(s.kernel),replay,proof,cert).id==s.output,"quadratic kernel replay mismatch");
+			return proof;
 		}
 		if(s.cauchy.sign!=uint.max){
 			auto d=s.cauchy,source=piece(nodes[d.inverse].a,cert.everywhere,"",Rational(0));
@@ -41415,6 +41542,11 @@ final class Bindings{
 					auto ho=sort==Sort.rational?"(congrArg some (div_one (1 : ℚ)))":"AffineRecurrence.one"~suffix,hn=sort==Sort.rational?"(congrArg some (div_one (-1 : ℚ)))":"Spectral.minus"~suffix;
 					auto q="("~name(args.a)~".eval ξ ρ)",h="(Summation.geometric"~suffix~"_literals "~q~" "~one~" "~minus~(sort==Sort.real_?"":" "~rOne)~" "~ho~" "~hn~(sort==Sort.real_?"":" AffineRecurrence.oneR")~")";
 					proof=".ofEq (fun ξ ρ => Summation.geometric_shift_guard Functions.pow"~suffix~"N.apply Spectral.pow"~suffix~" "~mul~" "~hm~" "~q~" ("~name(nodes[args.b].a)~".eval ξ ρ) _ _ "~h~")"; break;
+				case BindingRule.sumTailNonzero:{
+					auto sourceBody=nodes[nodes[n.a].a],sort=elementSort(types[n.type]),w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm";
+					auto f="(fun (i : Option ℕ) => "~name(sourceBody.b)~".eval ξ (Binding.Env.cons (a := .scalar .natural) i ρ))";
+					proof=".ofEq (fun ξ ρ => Summation.tail_nonzero "~w~" "~(sort==Sort.natural?"Summation.nat_weight_zero":"norm_zero")~" "~f~")"; break;
+				}
 				case BindingRule.sumTailNatural,BindingRule.sumTailStrict:
 					auto sourceBody=nodes[nodes[n.a].a],sort=elementSort(types[n.type]),w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm";
 					auto f="(fun (i : Option ℕ) => "~name(sourceBody.b)~".eval ξ (Binding.Env.cons (a := .scalar .natural) i ρ))";
@@ -45396,7 +45528,7 @@ final class Bindings{
 						stepPrefix~="set_option maxHeartbeats 2000000 in\n";
 						break;
 					}
-					if(s.interval||s.gaussian||s.cauchy.sign!=uint.max||s.missingWeight!=uint.max){ proof=".ofEq (fun ξ ρ => let h := "~stepProofs[p.extra]~"; h)"; break; }
+					if(s.interval||s.gaussian||s.cauchy.sign!=uint.max||s.kernel!=uint.max||s.missingWeight!=uint.max){ proof=".ofEq (fun ξ ρ => let h := "~stepProofs[p.extra]~"; h)"; break; }
 					if(s.polynomial){ proof=".ofEq (fun ξ ρ => ("~stepProofs[p.extra]~").trans (Eq.symm "~stepOutputs[p.extra]~"))"; break; }
 					string rationalQ(Rational q){return q.denominator==1?"("~to!string(q.numerator)~" : ℚ)":"(("~to!string(q.numerator)~") / ("~to!string(q.denominator)~") : ℚ)";}
 					string tail="[";foreach(k,q;s.exceptions[1..$]){if(k)tail~=",";tail~=rationalQ(q);}tail~="]";
@@ -45792,6 +45924,16 @@ final class Bindings{
 							".DomainCertificate.domain_correct "~env~") rfl (LinearRecurrence.known ("~second~".DomainCertificate.domain_correct "~env~") ("~second~".ValueCertificate.refinement "~env~")))";
 					}
 					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_pointwise (w := "~realRow(body)~") (v := "~realRow(bare)~") (fun x => "~same~"); h)"; break;
+				}
+				case BindingRule.distributionMassMaskProduct:{
+					auto prod=nodes[nodes[nodes[n.a].a].a],mask=nodes[nodes[nodes[nodes[p.to].a].a].a];
+					auto inside=nodes[mask.b],factor=inside.b;
+					bool right=prod.a==factor;
+					string fn(uint id){
+						return "(fun x : ℝ => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";
+					}
+					proof=".ofEq (fun ξ ρ => Distribution.masked_product "~(right?"true ":"false ")~fn(mask.a)~" "~fn(inside.a)~" "~fn(factor)~" "~rowTotalProof(p.extra)~")";
+					break;
 				}
 				case BindingRule.distributionMassOrigin:{
 					string fn(uint id){return "(fun x : ℝ => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";

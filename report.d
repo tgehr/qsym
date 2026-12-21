@@ -335,6 +335,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         auto symmetric = symmetricLaw(a,result,axis,*syntax);
         if (symmetric.available) return symmetric;
     }
+    if (markers && normalize && !mean) {
+        import qsym.gaussiantrial : gaussianTrial;
+        auto trial = gaussianTrial(a,result);
+        if (trial.available) return trial;
+    }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
     // Mean queries on marked laws require tests of inner measures,
@@ -386,9 +391,17 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.gaussianinterval : gaussianInterval;
         auto restricted = gaussianInterval(a,result,markers,normalize);
         if (restricted.available) return restricted;
+        import qsym.powerweight : powerWeight;
+        auto weighted = powerWeight(a,result,markers,normalize);
+        if (weighted.available) return weighted;
         import qsym.projected : projected;
         auto image = projected(a,result,markers,axis,normalize);
         if (image.available) return image;
+        if (!markers) {
+            import qsym.productimage : productImage;
+            auto factors = productImage(a,result,axis,normalize);
+            if (factors.available) return factors;
+        }
     }
     if (normalize && !markers && !errorOnly) {
         import qsym.gaussianreport : gaussianOrder;
@@ -490,12 +503,17 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         r = statistics(a,result,markers,false,normalize);
     if (r is null && !errorOnly && markers && syntax !is null && (mean || booleanLaw)) {
         import qsym.eventlaw : guardedEvent;
-        auto event = guardedEvent(a,result,*syntax,axis);
+        auto event = guardedEvent(a,result,*syntax,axis,normalize);
         if (event.available && !hasNegativeScale(a,result)) return event;
     }
     if (r is null && mean && !errorOnly && normalize && !hasNegativeScale(a,result)) {
         auto zero = centeredMean(a,result,markers);
         if (zero.available) return zero;
+    }
+    if (r is null && normalize && !mean && !errorOnly && markers && syntax !is null) {
+        import qsym.symmetric : markedAtoms;
+        auto symbolic = markedAtoms(a,result,*syntax);
+        if (symbolic.available) return symbolic;
     }
     if (r is null || normalize && mean && r.surviving.zero) return report;
     if (unitLaw && (!normalize || !r.evidence.zero)) {
@@ -1506,6 +1524,9 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     }
     auto image = imageDensity(a,result,true);
     if (image.available) return image;
+    import qsym.reciprocalquadratic : reciprocalQuadratic;
+    auto reciprocal = reciprocalQuadratic(a,result);
+    if (reciprocal.available) return reciprocal;
     if (normalize) {
         import qsym.partitionreport : partitionReport;
         auto marked = partitionReport(a,result,true);
@@ -1784,6 +1805,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.imagedensity : imageDensity;
     auto image = imageDensity(a,result,false);
     if (image.available) return image;
+    import qsym.cubicimage : cubicImage;
+    auto cubic = cubicImage(a,result,axis);
+    if (cubic.available) return cubic;
     auto partition = partitionReport(a,result);
     if (partition.available) return partition;
     import qsym.graphreport : graphReport;
@@ -2118,6 +2142,9 @@ Report successReport(Arena a, FunctionResult result) {
     import qsym.branchspline : branchSpline;
     report = branchSpline(a,result,false);
     if (report.available) return report;
+    import qsym.powerweight : powerWeight;
+    report = powerWeight(a,result,false,false);
+    if (report.available) return report;
 
     // The same two total tests also determine the unnormalized
     // successful part. Keep the reduction that was given to us.
@@ -2166,6 +2193,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.imagedensity : imageDensity;
             auto image = imageDensity(a,result,true);
             if (image.available) return image;
+            import qsym.reciprocalquadratic : reciprocalQuadratic;
+            auto reciprocal = reciprocalQuadratic(a,result);
+            if (reciprocal.available) return reciprocal;
         }
         if (!markers && result.bindings !is null && result.bindings.integrateContinuous()) {
             import qsym.intervalimage : intervalImage;
@@ -2177,6 +2207,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.imagedensity : imageDensity;
             auto image = imageDensity(a,result,false);
             if (image.available) return image;
+            import qsym.cubicimage : cubicImage;
+            auto cubic = cubicImage(a,result,axis);
+            if (cubic.available) return cubic;
             import qsym.graphreport : graphReport;
             auto graph = graphReport(a,result,axis,false);
             if (graph.available) return graph;

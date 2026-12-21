@@ -679,6 +679,21 @@ struct FunctionSyntax{
 		}
 		return build(raw,b.empty(),[]);
 	}
+	/// Elaborate a closed expression in an existing binding arena. A
+	/// fresh syntax environment keeps construction of auxiliary terms
+	/// independent of the names used to display the caller's parameters.
+	BoundTerm closedTerm(Arena a,Bindings b,string source){
+		enforce(b.typePool is pool,"incompatible type pool");
+		if(!onSyntaxStack()&&needsSyntaxStack(source))
+			return withSyntaxStack(() => closedTerm(a,b,source));
+		FunctionSyntax local;
+		local.pool=pool;
+		local.preserveInputOrder=preserveInputOrder;
+		auto raw=distributionSyntax(Parser(source).parseRawExpression());
+		auto term=local.parseBound(a,b,raw);
+		enforce(!local.scalar.variables.length&&!local.functions.length,"expected a closed term");
+		return term;
+	}
 	FunctionAssumption analyzeAssumption(Arena a,string source){
 		auto origin=run(a,source);
 		if(!origin.scalarOnly) enforce(origin.bindings.type(origin.original)==scalarType(Sort.boolean),"assumptions must be Bool");
@@ -730,6 +745,11 @@ struct FunctionSyntax{
 	string format(Arena a,FunctionResult result){
 		return formatImpl(a,result,false);
 	}
+	/// Prefer a source-level name for an outer binder. Keep ordinary
+	/// capture avoidance, without changing any interned binder hints.
+	string formatBinder(Arena a,FunctionResult result,string name){
+		return formatImpl(a,result,false,null,null,null,name);
+	}
 	/// Print the form of a distribution at a coordinate bound by the caller.
 	/// The surrounding display supplies its type, even for zero or an integral
 	/// whose body alone would not determine the carrier.
@@ -760,8 +780,8 @@ struct FunctionSyntax{
 	string formatOutcomes(Arena a,FunctionResult result){
 		return formatImpl(a,result,true);
 	}
-	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null,string coordinate=null,string[] reserved=null){
-		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names,coordinate,reserved));
+	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null,string coordinate=null,string[] reserved=null,string binder=null){
+		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names,coordinate,reserved,binder));
 		if(result.scalarOnly||result.lowered) return scalar.format(a,result.scalar.output);
 		auto b=result.bindings;
 		Table!(string,bool) free;
@@ -1212,7 +1232,7 @@ struct FunctionSyntax{
 					auto fn=b.at(n.a),name=fresh(locals,b.binderHint(fn).name);
 					return "lim["~name~"→"~(n.data?"-∞":"∞")~"] "~render(b.at(b.node(fn).a),[name]~locals,depth+1);
 				case BoundOp.lambda,BoundOp.set:
-					auto h=b.binderHint(t),name=fresh(locals,scoped?"x":h.name),param=typeName(pool.view(b.type(t)).fields[0],locals),bodyTerm=b.at(n.a),v=b.node(bodyTerm);
+					auto h=b.binderHint(t),name=fresh(locals,!depth&&binder.length?binder:scoped?"x":h.name),param=typeName(pool.view(b.type(t)).fields[0],locals),bodyTerm=b.at(n.a),v=b.node(bodyTerm);
 					if(n.op==BoundOp.lambda&&v.op==BoundOp.guard){
 						auto bound=fresh(locals,h.refinement.length?h.refinement:name);
 						param="{"~bound~":"~param~" | "~render(b.at(v.a),[bound]~locals,depth+1)~"}"; bodyTerm=b.at(v.b);
