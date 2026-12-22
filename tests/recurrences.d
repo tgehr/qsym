@@ -237,8 +237,18 @@ private Case[] cases(){
 		// polynomial in the accumulator, with its coefficients as recursions on
 		// the counter.
 		// Two choices on one test, whose summands are not regrouped back and
-		// forth.
-		Case("ScatteredZeroTest","μ(f:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else 0)+(if n≠0 then f(n sub 1)/2 else 0)","μ(f:ℕ→ℝ). λ(n:ℕ). [¬(n=0)]·0+[n=0]·0+[n=0]+[n≠0]·(f(n sub 1)·2⁻¹)"),
+		// forth: the value at zero and the step past it.
+		Case("ScatteredZeroTest","μ(f:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else 0)+(if n≠0 then f(n sub 1)/2 else 0)","λ(n:ℕ). ((1/2)^n:ℝ)"),
+		Case("ScatteredFirstTest","μ(f:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else 0)+(if 1≤n then f(n sub 1)/2 else 0)","λ(n:ℕ). ((1/2)^n:ℝ)"),
+		// The first values of a recursion of the second order, as masks.
+		Case("ScatteredSecondOrder","μ(f:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else 0)+(if 2≤n then f(n sub 1)/2+f(n sub 2)/2 else 0)","λ(n:ℕ). (2/3·(-1/2)^n+1/3:ℝ)"),
+		Case("ScatteredSecondValue","μ(f:ℕ→ℝ).λ(n:ℕ).(if n≤1 then (n:ℝ) else 0)+(if 2≤n then f(n sub 1)/2+f(n sub 2)/2 else 0)","λ(n:ℕ). (-2/3·(-1/2)^n+2/3:ℝ)"),
+		// A factor of the call that vanishes once: the values up to there.
+		Case("VanishingFactorMean","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)*(1-1/(n:ℝ))+1","λ(n:ℕ). ([n≠0]·(1/2·n+1/2):ℝ)"),
+		Case("VanishingFactorProduct","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1-1/(n:ℝ))","λ(n:ℕ). [n=0]"),
+		Case("VanishingFactorSecond","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1-2/(n:ℝ))+1","λ(n:ℕ). ([n=0]+[2≤n]·(1/3·n+1/3):ℝ)"),
+		Case("VanishingFactorThird","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(3-(n:ℝ))","λ(n:ℕ). [n≤2]·([n=0]+[n≠0]·2)"),
+		Case("VanishingFactorRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1-1/(n:ℚ))+1","λ(n:ℕ). [n=0]+[n≠0]·(1/2·n+1/2)"),
 		Case("AccumulateScaledCall","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else 2*f((get(p,0) sub 1,get(p,1)+1))+1","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+2^(get(p,0))·((get(p,0))+1)-1"),
 		Case("AccumulateTwoCalls","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℝ). a·2^n+2^n·1/2·n"),
 		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). floorN(1/2·n·2^n)+a·2^n"),

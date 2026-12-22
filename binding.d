@@ -5037,6 +5037,55 @@ final class Bindings{
 		auto r=arena.number(x).re; if(!r.small||r.integer<0) return false;
 		strict=f==Builtin.ltN; bound=cast(ulong)r.integer; return true;
 	}
+	// Whether a body tests whether its argument, at the index 0, is zero, other
+	// than as `[n=0]·B+[¬(n=0)]·S` alone, as a sum of choices on that test does.
+	private bool scatteredZeroTests(uint id){
+		uint zero,base,step; bool flipped;
+		if(recurrenceBranches(id,zero,base,step,flipped)&&zeroBaseTest(zero)) return false;
+		Table!(uint,bool) seen;
+		bool find(uint x,uint depth){
+			if(depth>64||seen.get(x,false)) return false; seen.set(x,true);
+			auto q=nodes[x]; if(q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed) return false;
+			if(zeroBaseTest(x)) return true;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&find(c,depth+1)) return true;
+			return false;
+		}
+		return find(id,0);
+	}
+	// The largest c from 1 to 8 at which a factor of a call of the recursion,
+	// at the index 1, is zero, as 1-1/n is at 1: past it such a recursion reads
+	// no value before it, and its products do not vanish; 0 where there is none.
+	private ulong vanishingFactor(uint id){
+		ulong best; Table!(uint,bool) seen;
+		// The value of sums, products and inverses of numbers and the argument at
+		// k, computed without new terms, whose order the solutions would show.
+		bool valueAt(uint x,ulong k,out Rational v){
+			auto q=nodes[x]; Number c; if(q.op==BoundOp.scalar){ if(!literalNumber(arena.at(q.data),c)||!c.im.zero) return false; v=c.re; return true; }
+			if(q.op==BoundOp.variable){ v=Rational(cast(long)k); return q.data==0; }
+			if(q.op!=BoundOp.primitive) return false;
+			auto o=arena.view(arena.at(q.data)); Rational a,b; if(!valueAt(q.a,k,a)||q.b!=uint.max&&!valueAt(q.b,k,b)) return false;
+			bool call(Builtin f) @safe{ return o.op==Op.builtin&&o.value==f; }
+			if(call(Builtin.castNZ)||call(Builtin.castZQ)||call(Builtin.castQR)){ v=a; return true; }
+			if(o.op==Op.add||call(Builtin.addN)||call(Builtin.addZ)||call(Builtin.addQ)){ v=a+b; return true; }
+			if(o.op==Op.mul||call(Builtin.mulN)||call(Builtin.mulZ)||call(Builtin.mulQ)){ v=a*b; return true; }
+			if((o.op==Op.inv||call(Builtin.invQ))&&!a.zero){ v=Rational(1)/a; return true; }
+			return false;
+		}
+		void factor(uint x){
+			if(!depends(at(x),0)||depends(at(x),1)) return;
+			foreach_reverse(k;best+1..9){ Rational v; if(valueAt(x,k,v)&&v.zero){ best=k; return; } }
+		}
+		void scan(uint x,uint depth){
+			if(depth>64||!depends(at(x),1)||seen.get(x,false)) return; seen.set(x,true);
+			auto q=nodes[x]; if(q.op!=BoundOp.primitive&&q.op!=BoundOp.conditional&&q.op!=BoundOp.guard) return;
+			if(q.op==BoundOp.primitive&&q.b!=uint.max){
+				auto k=arena.view(arena.at(q.data));
+				if(k.op==Op.mul||k.op==Op.builtin&&(k.value==Builtin.mulN||k.value==Builtin.mulZ||k.value==Builtin.mulQ)){ factor(q.a); factor(q.b); }
+			}
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) scan(c,depth+1);
+		}
+		scan(id,0); return best;
+	}
 	// The largest c past which the tests of the argument against literals in
 	// a body, at the index 0, are decided: `n≤c`, `n<c+1`, `c<n`, `c+1≤n`,
 	// `n=c` and `n=0`, as the parser writes them, also of `n sub k`; 0 where
@@ -31210,8 +31259,11 @@ final class Bindings{
 			if(!pool.scalarSort(ty.fields[1],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_) return none;
 			PeelShape shape; if(peelShape(bodyId,shape)) return none;
 			if(!countdownReach(bodyId)||!shiftableBody(bodyId)) return none;
-			auto c=testThreshold(bodyId); if(!c||c>8) return none;
 			if(thresholdNesting||reflecting||thresholdsOff) return none;
+			// So past the zeros of a factor of a call, and past zero itself where
+			// the body tests it in several places.
+			auto c=testThreshold(bodyId),zeros=vanishingFactor(bodyId); if(zeros>c) c=zeros;
+			if(c>8||!c&&!scatteredZeroTests(bodyId)) return none;
 			auto outer=context(fn),ctx=context(at(bodyId)),valueType=type(at(bodyId)),length=contexts[ctx.index].length;
 			// Past c, the tests of the body that read the argument alone are
 			// decided: each, read at m+c+1 for every natural m, is a literal.
@@ -31281,18 +31333,26 @@ final class Bindings{
 				BoundTerm inside(uint value){ return scalar(ctx,arena.at(nodes[value].data)); }
 				auto natural0=arena.natural_(0);
 				BoundTerm upTo(ulong j){ return primitive(arena.call(Builtin.leN,[natural0,natural0]),[variable(ctx,0),scalar(ctx,arena.natural_(j))]); }
-				auto known=inside(plan.values[c]);
-				foreach_reverse(j;0..c) known=conditional(upTo(j),inside(plan.values[j]),known);
-				auto maskOp=arena.mask(arena.boolean(false),arena.number(Number(0),sort)),not_=arena.not_(arena.boolean(false));
-				auto addOp=scalarOperator(valueType,TensorOp.add),test=upTo(c);
-				auto body2=primitive(addOp,[primitive(maskOp,[test,known]),primitive(maskOp,[primitive(not_,[test]),at(plan.step)])]);
-				BoundTerm read;
-				try read=inheritHint(fn,functionFixed(inheritHint(lam,lambda(body2)),false));
-				catch(Exception) return none;
-				if(node(read).op!=BoundOp.fixed||!programBody(at(node(read).a))) return none;
-				auto trial=tryForward(read);
-				if(trial==uint.max||containsFixed(trial)||containsPower(trial)) return none;
-				plan.read=read.id;
+				// The known values as choices, or as masks, as the solvers of linear
+				// recursions read the values that these start from.
+				foreach(masks;c?[false,true]:[false]){
+					auto known=inside(plan.values[c]);
+					foreach_reverse(j;0..c){
+						known=conditional(upTo(j),inside(plan.values[j]),known);
+						if(masks) known=numericConditional(node(known),sort);
+					}
+					auto maskOp=arena.mask(arena.boolean(false),arena.number(Number(0),sort)),not_=arena.not_(arena.boolean(false));
+					auto addOp=scalarOperator(valueType,TensorOp.add),test=upTo(c);
+					auto body2=primitive(addOp,[primitive(maskOp,[test,known]),primitive(maskOp,[primitive(not_,[test]),at(plan.step)])]);
+					BoundTerm read;
+					try read=inheritHint(fn,functionFixed(inheritHint(lam,lambda(body2)),false));
+					catch(Exception) return none;
+					if(node(read).op!=BoundOp.fixed||!programBody(at(node(read).a))) return none;
+					auto trial=tryForward(read);
+					if(trial==uint.max||containsFixed(trial)||containsPower(trial)) continue;
+					plan.read=read.id; break;
+				}
+				if(plan.read==uint.max) return none;
 			}
 			if(plan.read==uint.max) return none;
 			// The values with their proofs, the decided tests and the decided
@@ -42706,10 +42766,15 @@ final class Bindings{
 							auto current="(show "~name(form)~".eval ξ "~at_("x")~" = n"~to!string(s.productForm.id)~".eval "~eta~" from "~specialized(form,1)~")";
 							return "(Eq.trans (ProductRecurrence.previous g x) (Eq.trans hg "~current~"))";
 						}
+						// A part that reads no call, at the successor.
+						string known(uint part) @safe{
+							auto p=specialized(part,uint.max);
+							return p=="rfl"?p:"(show "~name(part)~".eval ξ "~replace(env,"(some x)","(some (x+1))")~" = _ from "~p~")";
+						}
 						auto z=nodes[q];
-						auto left=depends(at(z.a),1)?tail(z.a):specialized(z.a,uint.max);
+						auto left=depends(at(z.a),1)?tail(z.a):known(z.a);
 						if(z.b==uint.max) return "(congrArg "~valueOperation(z)~" "~left~")";
-						auto right=depends(at(z.b),1)?tail(z.b):specialized(z.b,uint.max);
+						auto right=depends(at(z.b),1)?tail(z.b):known(z.b);
 						return "(congrArg₂ "~valueOperation(z)~" "~left~" "~right~")";
 					}
 					if(s.linear){
