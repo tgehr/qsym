@@ -348,6 +348,14 @@ private Case[] cases(){
 		// embedding alone and as a sum there.
 		Case("NestedScalarAlone","λ(n:ℕ).λ(a:ℝ).a*(5/3)^n+(5/3)^n*(n-2)+2","λ(n:ℕ). λ(a:ℝ). a·(5/3)^n+(5/3)^n·(n-2)+2"),
 		Case("ExpandedMultipleOfSquare","λ(x:ℝ). -2*x-1/2-1/2*(x-1)^2+1/2*x^2","λ(x:ℝ). -x-1"),
+		// A power times a sum some of whose summands carry the inverse power:
+		// these leave the product.
+		Case("PowerSplitFromSum","λ(n:ℕ).(2:ℝ)^n*(n-(1/2)^n+1)","λ(n:ℕ). (2^n·(n+1)-1:ℝ)"),
+		Case("PowerSplitTwice","λ(n:ℕ).(3:ℝ)^n*((1/3)^n*n+2*(1/3)^n+n^2+1)","λ(n:ℕ). (n+3^n·(n^2+1)+2:ℝ)"),
+		Case("PowerSplitParameter","λ(n:ℕ).λ(x:ℝ).x*(2:ℝ)^n*(n+3-x*(1/2)^n)","λ(n:ℕ). λ(x:ℝ). x·(n+3)·2^n-x^2"),
+		Case("PowerSplitOffset","λ(n:ℕ).(2:ℝ)^(n+1)*(n-(1/2)^n+1)","λ(n:ℕ). (2·2^n·(n+1)-2:ℝ)"),
+		Case("PowerSplitInverse","λ(n:ℕ).1/(1+(2:ℝ)^n*(n-(1/2)^n+1))","λ(n:ℕ). ((1/2)^n·(n+1)⁻¹:ℝ)"),
+		Case("PowerSplitKept","λ(n:ℕ).(4:ℝ)^n*(n+1-(1/2)^n)","λ(n:ℕ). ((n+1-(1/2)^n)·4^n:ℝ)"),
 		Case("ExpandedSquareKept","λ(x:ℝ). (x+1)^2+x","λ(x:ℝ). (x+1)^2+x"),
 		// A factor that does not read the index out of a series of shifted powers.
 		Case("ShiftedSeriesFactor","λ(m:ℕ→ℝ).λ(x:ℕ). ∑(i:ℕ). ((1/2:ℝ)^(i+1))*m(x)","λ(m:ℕ→ℝ). λ(x:ℕ). m(x)"),

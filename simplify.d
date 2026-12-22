@@ -291,8 +291,12 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 	// occurrences of variables cancel, with no more inverses and nodes, is
 	// taken, not one that only factors the inverse out, as (exp(b)-1)·b⁻¹
 	// would; in terms of at most 160 nodes, at most six sums. The domain is
-	// read apart.
-	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&inverses(a,result.output)&&nodes(a,result.output)<=160){
+	// read apart. So with a product of a power of a literal base and a sum
+	// some of whose summands carry the power of the inverse base, whose
+	// exponent is the same up to a literal, as 2^n·(n-(1/2)^n+1): these are
+	// split off, where the powers cancel, and the others stay in the product,
+	// 2^n·(n+1)-1, taken where it has fewer such powers and nodes.
+	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&(inverses(a,result.output)||inversePowersIn(a,result.output))&&nodes(a,result.output)<=160){
 		scope(exit) budget.exhausted=false;
 		try{
 			if(context) throw new Limit;
@@ -300,15 +304,33 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 			auto start=a.castTo(result.output,a.sort(root));
 			if(a.sort(start)!=Sort.real_) throw new Limit;
 			auto lifted=embeddings.expand(start,context),u=lifted.after;
-			struct Candidate{ Term sum; Instance instance; }
+			struct Candidate{ Term sum; Instance instance; Instance[] rest; }
 			Candidate[] candidates;
 			Term product(Operand[] factors){
 				if(!factors.length) return a.real_(1);
 				return factors.length==1&&factors[0].count==1?factors[0].term:a.region(Op.mul,Sort.real_,factors);
 			}
+			Operand[] factorsOf(Term t){ return a.view(t).op==Op.mul?a.multisetTerms(a.multiset(t,Op.mul)):[Operand(t,1)]; }
+			// Whether a summand carries the power inverse to p.
+			bool carries(Term t,Term p){
+				foreach(g;factorsOf(t)) if(indexedPower(a,g.term)&&inversePowers(a,g.term,p)) return true;
+				return false;
+			}
 			foreach(id;a.viewPostorder(u)){
 				if(candidates.length>=6) break;
 				auto t=a.at(id),n=a.view(t);
+				if(n.op==Op.mul&&a.sort(t)==Sort.real_){
+					auto factors=factorsOf(t);
+					foreach(p;factors) if(indexedPower(a,p.term)) foreach(j,s;factors) if(a.view(s.term).op==Op.add&&s.count==1&&candidates.length<6){
+						Operand[] kept,split; foreach(e;a.multisetTerms(a.multiset(s.term,Op.add))) if(carries(e.term,p.term)) split~=e; else kept~=e;
+						if(!kept.length||!split.length) continue;
+						auto others=product(factors[0..j]~factors[j+1..$]); Instance[] steps;
+						Term sum(Operand[] es){ return es.length==1&&es[0].count==1?es[0].term:a.region(Op.add,Sort.real_,es); }
+						foreach_reverse(k,e;split) steps~=instantiate(a,Law.real_distribute,[others,sum(kept~split[0..k]),sum([e])]);
+						if(steps[0].before==t) candidates~=Candidate(t,steps[0],steps[1..$]);
+					}
+					continue;
+				}
 				if(n.op!=Op.add||a.sort(t)!=Sort.real_) continue;
 				auto summands=a.multisetTerms(a.multiset(t,Op.add));
 				foreach(k,e;summands){
@@ -343,6 +365,8 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 				auto remaining=budget.remaining;
 				try{
 					auto step=replaced(u,c.sum,d.rule(c.instance,[],context),0);
+					foreach(more;c.rest) step=d.trans(step,replaced(step.after,more.before,d.rule(more,[],context),0),context);
+					bool powers_=c.instance.law==Law.real_distribute;
 					auto normalized=engine.go(step.after,context);
 					auto proof=d.trans(d.trans(lifted,step,context),normalized,context),output=normalized.after;
 					while(numeric(a.sort(output))){
@@ -354,7 +378,8 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 						output=q.after;
 					}
 					if(!budget.exhausted&&inverses(a,output)<=inverses(a,result.output)&&nodes(a,output)<=nodes(a,result.output)&&
-						allSummands(a,output)<allSummands(a,result.output)&&occurrences(a,output)<occurrences(a,result.output)){
+						(powers_?nodes(a,output)<nodes(a,result.output)&&indexedPowers(a,output)<indexedPowers(a,result.output):
+						allSummands(a,output)<allSummands(a,result.output)&&occurrences(a,output)<occurrences(a,result.output))){
 						result.certificate=d.trans(result.certificate,proof,context);
 						result.output=output;
 						break;
@@ -585,6 +610,25 @@ private bool indexedPower(Arena a,Term u) @safe{
 	auto n=a.view(u);
 	if(n.op!=Op.builtin||n.value!=Builtin.powNN&&n.value!=Builtin.powZN&&n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
 	return a.isNumber(a.viewChild(u,0))&&!a.isNumber(a.viewChild(u,1));
+}
+// Two such powers of inverse bases whose exponents differ by a literal.
+private bool inversePowers(Arena a,Term p,Term q) @safe{
+	Term stem(Term e){
+		auto v=a.view(e); if(v.op!=Op.builtin||v.value!=Builtin.addN||v.arity!=2) return e;
+		foreach(i;0..2) if(a.isNumber(a.viewChild(e,i))) return a.viewChild(e,1-i);
+		return e;
+	}
+	auto x=a.number(a.viewChild(p,0)),y=a.number(a.viewChild(q,0));
+	return x.im.zero&&y.im.zero&&(x.re*y.re).one&&stem(a.viewChild(p,1))==stem(a.viewChild(q,1));
+}
+private bool inversePowersIn(Arena a,Term t) @safe{
+	Term[] seen;
+	foreach(id;a.viewPostorder(t)){
+		auto u=a.at(id); if(!indexedPower(a,u)) continue;
+		foreach(v;seen) if(inversePowers(a,u,v)) return true;
+		seen~=u;
+	}
+	return false;
 }
 // A product with an inverse and a sum among its factors, through embeddings,
 // and no measure inside.
