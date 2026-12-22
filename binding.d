@@ -57,6 +57,7 @@ private enum BindingRule:ushort{
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
 	distributionMassMaskProduct,
 	sumTailNonzero,
+	distributionFixedKernelScale,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -3792,6 +3793,37 @@ final class Bindings{
 			return flatFixed(at(n.a));
 		return distributionFixed(fn);
 	}
+	/// A recursive distribution whose kernel scales each draw by one weight,
+	/// add(seed, bind(d, λx. scale(r, k))), with a seed that is an atom or a
+	/// scaled atom, where neither the seed, the weight nor the kernel reads
+	/// the recursive distribution, nor the weight the draw: the seed, the
+	/// weight and the kernel's body. A composition of reals reads its kernel
+	/// through another operation and is left alone.
+	private bool kernelScaled(uint id,out uint seed,out uint rate,out uint kernel){
+		auto root=nodes[id];
+		if(root.op!=BoundOp.distributionAdd) return false;
+		auto emit=nodes[root.a],draw=nodes[root.b];
+		auto point=emit.op==BoundOp.distributionScale?nodes[emit.b]:emit;
+		if(point.op!=BoundOp.distributionDirac||depends(at(root.a),0)) return false;
+		if(draw.op!=BoundOp.distributionBind||nodes[draw.a].op!=BoundOp.variable||nodes[draw.a].data!=0||
+			nodes[draw.b].op!=BoundOp.lambda) return false;
+		if(pool.view(type(at(draw.b))).fields[1]==pool.distribution(scalarType(Sort.real_))) return false;
+		auto scaled=nodes[nodes[draw.b].a];
+		if(scaled.op!=BoundOp.distributionScale||depends(at(scaled.a),0)||depends(at(scaled.a),1)||depends(at(scaled.b),1)) return false;
+		seed=root.a; rate=scaled.a; kernel=scaled.b;
+		return true;
+	}
+	/// That body with the composition scaled instead, in the scope of the body.
+	private BoundTerm kernelScaledBody(uint id){
+		uint seed,rate,kernel;
+		enforce(kernelScaled(id,seed,rate,kernel),"expected a kernel that scales its draws");
+		auto ctx=context(at(id)),inner=context(at(kernel));
+		BoundTerm[] env=[bottom(ctx,type(variable(inner,0)))];
+		foreach(i;0..contexts[ctx.index].length) env~=variable(ctx,i);
+		auto weight=substitute(at(rate),ctx,env);
+		auto draw=distribution(ctx,BoundOp.distributionBind,[variable(ctx,0),lambda(at(kernel))]);
+		return distribution(ctx,BoundOp.distributionAdd,[at(seed),distribution(ctx,BoundOp.distributionScale,[weight,draw])]);
+	}
 	private bool supportedFixedRow(uint id){
 		bool[uint] visits;
 		bool supported(uint id){
@@ -3813,6 +3845,9 @@ final class Bindings{
 						ok=!a.exhausted&&!b.exhausted&&emissionAgreement(a.output.id,b.output.id)!=uint.max;
 					}
 				}
+				// A kernel that scales its draws, read as the composition scaled.
+				uint seed,rate,kernel;
+				ok=ok||kernelScaled(id,seed,rate,kernel)&&supported(kernelScaledBody(id).id);
 			}
 			return visits[id]=ok;
 		}
@@ -30339,6 +30374,19 @@ final class Bindings{
 					chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 					return Result(target.id,uint.max);
 				}
+				// A kernel that scales each draw by one weight: the composition
+				// scaled by that weight instead, where the weight is not negative.
+				// The two unfoldings present the same weights and visits.
+				uint kernelSeed,kernelRate,kernelBody;
+				if(kernelScaled(node(fn).a,kernelSeed,kernelRate,kernelBody)){
+					auto ctx=context(t),body=kernelScaledBody(node(fn).a);
+					auto weight=substituteArgument(at(nodes[nodes[body.id].b].a),bottom(ctx,type(t)));
+					auto z=arena.real_(0),accept=primitive(arena.le(z,z),[scalar(ctx,z),weight]);
+					auto target=guard(accept,distribution(ctx,BoundOp.distributionFixed,[inheritHint(fn,lambda(body))]));
+					++steps; auto proof=emit(BindingRule.distributionFixedKernelScale,t.id,target.id);
+					chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+					return Result(target.id,uint.max);
+				}
 				RetryParts parts;
 				if(retrySource(nodes[n.a].a,parts)){
 					auto ctx=context(t); BoundTerm target; BindingRule rule;
@@ -30436,6 +30484,30 @@ final class Bindings{
 					if(nodes[head].op==BoundOp.apply&&exposesShift(head)){
 						auto solved=visit(at(head),depth+1);
 						if(nodes[solved.output].op==BoundOp.distributionFixed){
+							auto ctx=context(t);
+							foreach_reverse(id;ops){
+								auto op=nodes[id]; bool weight=op.op==BoundOp.distributionWeight;
+								auto fn=at(weight?op.a:op.b),d=at(solved.output);
+								auto rebuilt=distribution(ctx,op.op,weight?[fn,d]:[d,fn]);
+								auto unchanged=emit(BindingRule.refl,fn.id,fn.id);
+								solved=Result(rebuilt.id,emit(BindingRule.congr,id,rebuilt.id,
+									weight?unchanged:solved.proof,weight?solved.proof:unchanged));
+							}
+							auto rebuilt=distribution(ctx,n.op,[at(solved.output)]);
+							auto proof=emit(BindingRule.congr,t.id,rebuilt.id,solved.proof);
+							chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+							return Result(rebuilt.id,uint.max);
+						}
+					}
+				}
+				// A recursive distribution whose kernel scales its draws is read as
+				// the one that scales the composition, before its observers.
+				if(target==BoundTerm.init&&n.op==BoundOp.distributionMass){
+					uint[] ops; auto head=observationInput(n.a,ops); uint kernelSeed,kernelRate,kernelBody;
+					if(nodes[head].op==BoundOp.distributionFixed&&nodes[nodes[head].a].op==BoundOp.lambda&&
+						kernelScaled(nodes[nodes[head].a].a,kernelSeed,kernelRate,kernelBody)){
+						auto solved=visit(at(head),depth+1);
+						if(solved.output!=head){
 							auto ctx=context(t);
 							foreach_reverse(id;ops){
 								auto op=nodes[id]; bool weight=op.op==BoundOp.distributionWeight;
@@ -45202,6 +45274,22 @@ final class Bindings{
 					auto witness=stable?" ("~proofName(p.left)~".sound ξ "~env~")":"";
 					proof=".ofEq (fun ξ ρ => Distribution.Atomic.Transport."~law~tr~closed(stable?row.a:row.b)~closed(scaled.a)~
 						witness~" (fun _ => rfl) (fun _ => rfl))";
+					break;
+				}
+				case BindingRule.distributionFixedKernelScale:{
+					uint seed,rate,kernel;
+					enforce(kernelScaled(nodes[n.a].a,seed,rate,kernel),"expected a kernel that scales its draws");
+					auto out_=nodes[p.to],fixed=nodes[out_.b],body=nodes[nodes[fixed.a].a],scaled=nodes[body.b];
+					auto emitted=nodes[seed]; bool weighted=emitted.op==BoundOp.distributionScale;
+					auto point=weighted?nodes[emitted.b]:emitted,draw=nodes[nodes[nodes[n.a].a].b];
+					auto dTy=leanType(type(at(p.from))),xTy=leanType(pool.view(type(at(draw.b))).fields[0]);
+					auto envD="(Binding.Env.cons (a := "~dTy~") (some d) ρ)",envDX="(Binding.Env.cons (a := "~xTy~") (some x) "~envD~")";
+					string fd(uint id){ return "(fun d => "~name(id)~".eval ξ "~envD~")"; }
+					string fdx(uint id){ return "(fun d x => "~name(id)~".eval ξ "~envDX~")"; }
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic.fixed_kernel_scale "~(weighted?"true ":"false ")~
+						(weighted?fd(emitted.a):"(fun _ => none)")~" "~fd(point.a)~" "~fdx(rate)~" "~fd(scaled.a)~" ("~
+						name(nodes[out_.a].b)~".eval ξ ρ) "~fdx(kernel)~
+						" (fun _ _ => rfl) (fun _ _ => rfl) (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ => rfl))";
 					break;
 				}
 				case BindingRule.distributionFixedBranch:{

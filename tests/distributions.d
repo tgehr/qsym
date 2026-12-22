@@ -7074,6 +7074,21 @@ private Case[] cases(){
 	Case("ShiftOrbitMean","massD(weightD(λ(n:ℕ).(n:ℝ),"~counter~"))","ℝ","1"),
 	Case("ShiftOrbitAlternating","massD(weightD(λ(n:ℕ).(-1:ℝ)^n,"~counter~"))","ℝ","1/3"),
 	Case("ShiftOrbitAmplified","massD(weightD(λ(n:ℕ).(2:ℝ)^n,"~counter~"))","ℝ","undefined(ℝ)"),
+	// A kernel that scales each draw by one weight, as with probability q
+	// one more: the composition scaled by that weight.
+	Case("KernelScaleShiftSquare","λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ)^2,(μ(d:Distribution(ℕ)).addD(δ(0),bindD(d,λ(n:ℕ).scaleD(q,δ(n+1)))))))","ℝ→ℝ","λ(q:{q:ℝ | 0≤q∧q<1}). q·(q+1)·((-q+1)^3)⁻¹"),
+	Case("KernelScaleNormalizedShift","λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ)^2,(μ(d:Distribution(ℕ)).addD(scaleD(1-q,δ(0)),bindD(d,λ(n:ℕ).scaleD(q,δ(n+1)))))))","ℝ→ℝ","λ(q:{q:ℝ | 0≤q∧q≤1}). [q<1]·(q·(q+1)·((-q+1)^2)⁻¹)"),
+	Case("KernelScaleWeightedShift","λ(c:ℝ).λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ),(μ(d:Distribution(ℕ)).addD(scaleD(c,δ(0)),bindD(d,λ(n:ℕ).scaleD(q,δ(n+1)))))))","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:{q:ℝ | 0≤q∧0≤c}). [c≠0]·(c·(guard(-1<q∧q<1,q·((-q+1)^2)⁻¹)))"),
+	Case("KernelScaleStrideHalf","(λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ),(μ(d:Distribution(ℕ)).addD(δ(3),bindD(d,λ(n:ℕ).scaleD(q,δ(n+2))))))))(1/2)","ℝ","10"),
+	Case("KernelScaleGeometricMean","massD(weightD(λ(n:ℕ).(n:ℝ),μ(d:Distribution(ℕ)).addD(scaleD(1/2,δ(0)),bindD(d,λ(n:ℕ).scaleD(1/2,δ(n+1))))))","ℝ","1"),
+	Case("KernelScaleLiteralMass","massD((μ(d:Distribution(ℕ)).addD(scaleD(2,δ(0)),bindD(d,λ(n:ℕ).scaleD(1/2,δ(n+1))))))","ℝ","4"),
+	Case("KernelScaleShiftNegative","(λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ)^2,(μ(d:Distribution(ℕ)).addD(δ(0),bindD(d,λ(n:ℕ).scaleD(q,δ(n+1))))))))(-1/2)","ℝ","undefined(ℝ)"),
+	Case("KernelScaleNegativeRatio","massD((μ(d:Distribution(ℕ)).addD(δ(0),bindD(d,λ(n:ℕ).scaleD(-1,δ(n+1))))))","ℝ","undefined(ℝ)"),
+	Case("KernelScaleMissingEmission","massD((μ(d:Distribution(ℕ)).addD(scaleD(undefined(ℝ),δ(0)),bindD(d,λ(n:ℕ).scaleD(1/2,δ(n+1))))))","ℝ","undefined(ℝ)"),
+	Case("KernelScaleConditional","massD((μ(d:Distribution(ℕ)).if a<0 then addD(δ(0),bindD(d,λ(n:ℕ).scaleD(1/2,δ(n+1)))) else δ(0)))","ℝ","[a<0]·2+[0≤a]"),
+	Case("KernelScaleReemitFunction","massD(μ(d:Distribution(ℕ→ℕ)).addD(δ(λ(n:ℕ).n),bindD(d,λ(f:ℕ→ℕ).scaleD(1/2,δ(f)))))","ℝ","2"),
+	Case("KernelScaleReemitNested","massD(μ(d:Distribution(Distribution(ℕ))).addD(δ(δ((2:ℕ))),bindD(d,λ(u:Distribution(ℕ)).scaleD(1/2,δ(u)))))","ℝ","2"),
+	Case("KernelScalePointwiseMean","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). addD(scaleD(1/3,δ(0)),bindD(f(n),λ(v:ℕ).scaleD(2/3,δ(v+1)))))(0)))","ℝ","2"),
 	Case("ShiftOrbitSecond","massD(weightD(λ(n:ℕ).(n:ℝ)^2,"~counter~"))","ℝ","3"),
 	Case("ShiftOrbitCubic","massD(weightD(λ(n:ℕ).(n:ℝ)^3,"~counter~"))","ℝ","13"),
 	Case("ShiftOrbitSixth","massD(weightD(λ(n:ℕ).(n:ℝ)^6,"~counter~"))","ℝ","4683"),
@@ -8014,6 +8029,8 @@ private void run(string directory){
 			enforce(certificate.indexOf("SummationLinearity.geometricQR_literals")>=0,c.name);
 		if(c.name=="ShiftOrbitAmplified")
 			enforce(certificate.indexOf("SummationLinearity.mul_missing")>=0,c.name);
+		if(c.name.indexOf("KernelScale")==0&&c.name!="KernelScalePointwiseMean")
+			enforce(certificate.indexOf("Distribution.Atomic.fixed_kernel_scale ")>=0,c.name~" composition scaled instead of the kernel");
 		if(c.name=="ShiftOrbitPole"||c.name=="ShiftOrbitPoleAfterZero")
 			enforce(certificate.indexOf("SummationLinearity.missing_guard")>=0,c.name);
 		if(c.name=="InvolutionBare")
