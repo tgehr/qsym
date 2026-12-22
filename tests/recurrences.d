@@ -359,6 +359,21 @@ private Case[] cases(){
 		Case("PriorIntegral","(μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(x:ℝ).if n=0 then 1 else ∫dt [0≤t≤x]*f(n sub 1)(t)*λ[t])(3)","λ(x:ℝ). [0≤x]·(1/6·x^3)"),
 		Case("PriorMean","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ∑(k:ℕ).[k<n]*(f(n sub 1)*(1/n)+k*(1/n))","λ(n:ℕ). (n·(1/4·n-1/4):ℝ)"),
 		Case("PriorFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*[k=0]*f(k)","λ(n:ℕ). (1:ℝ)"),
+		// Recursions whose value is a factor times the one before.
+		Case("ProductShifted","λ(t:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(t+n)","λ(t:ℝ). λ(n:ℕ). ∏(x<n). t+x+1"),
+		Case("ProductRatio","λ(t:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(t+n-1)/n","λ(t:ℝ). λ(n:ℕ). ∏(x<n). (t+x)·(x+1)⁻¹"),
+		Case("ProductSquares","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(n^2+1)","λ(n:ℕ). ∏(x<n). ((x+1)^2+1:ℝ)"),
+		Case("ProductBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else f(n sub 1)*sin(n)","λ(n:ℕ). 2·(∏(x<n). sin(x+1))"),
+		Case("ProductPowers","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1+2^n)","λ(n:ℕ). ∏(x<n). (2^(x+1)+1:ℝ)",false),
+		Case("ProductPartial","λ(t:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/(t+n)","λ(t:ℝ). λ(n:ℕ). ∏(x<n). (t+x+1)⁻¹"),
+		Case("ProductCalls","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n)","λ(g:ℕ→ℝ). λ(n:ℕ). ∏(x<n). g(x+1)"),
+		Case("ProductNatural","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*g(n)","λ(g:ℕ→ℕ). λ(n:ℕ). 3·(∏(x<n). g(x+1))"),
+		Case("ProductInteger","λ(g:ℕ→ℤ).μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*g(n)","λ(g:ℕ→ℤ). λ(n:ℕ). 3·(∏(x<n). g(x+1))"),
+		Case("ProductRational","λ(g:ℕ→ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*g(n)","λ(g:ℕ→ℚ). λ(n:ℕ). 3·(∏(x<n). g(x+1))"),
+		Case("ProductComplex","λ(g:ℕ→ℂ).λ(c:ℂ).μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then c else g(n sub 1)*f(n sub 1)","λ(g:ℕ→ℂ). λ(c:ℂ). λ(n:ℕ). c·(∏(x<n). g(x))"),
+		Case("ProductLater","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)*g(n)","λ(g:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∏(x<n sub 1). g(x+2))+[n=0]"),
+		Case("ProductAtThree","λ(g:ℕ→ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n))(3)","λ(g:ℕ→ℝ). g(1)·g(2)·g(3)"),
+		Case("ProductAffineKept","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n)+1","λ(g:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [¬(n=0)]·(f(n sub 1)·g(n)+1)+[n=0]"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -826,6 +841,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Verified")==0) enforce(proof.indexOf("Recursion.verified_value ")>=0,c.name~" missing induction on a measure");
 		if(c.name.indexOf("Completed")==0) enforce(proof.indexOf("Recursion.fixed_completed ")>=0,c.name~" missing values beyond the base");
 		if(c.name.indexOf("Prior")==0&&c.name!="PriorFirst"&&c.name!="PriorMean") enforce(proof.indexOf("Recursion.history_unfold ")>=0,c.name~" missing values below the argument");
+		if(c.name.indexOf("Product")==0&&c.name!="ProductAffineKept") enforce(proof.indexOf("Recursion.product_value ")>=0,c.name~" missing product of the factors");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");

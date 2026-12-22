@@ -101,14 +101,16 @@ int main(string[] args){
   auto r=s.run(owner.arena,c.source,[],Options(DensityMode.preserve,true)),text=s.format(owner.arena,r);
   writeln(c.name,": ",text);
   enforce(!r.exhausted,c.name~" exhausted");
-  enforce((text.indexOf("μ(")<0)==c.closed,c.name~" closed form");
+  // The others are written as the products that they are.
+  enforce(text.indexOf("μ(")<0&&(text.indexOf("∏")<0)==c.closed,c.name~" closed form");
   auto proof=s.exportCertificate(owner.arena,r);
   enforce((proof.indexOf("ProductRecurrence.solve_tail")>=0)==c.closed,c.name~" product proof");
   // A ratio of Gamma functions reaches the successor one step along each.
   bool gamma=["Factorial","Wallis","WallisDifference","ShiftedFactorial","ShiftedFactorialThree","ShiftedFactorialFive","Catalan","GammaQuotient","PoissonWeights"].canFind(c.name);
   enforce((proof.indexOf("Generated.r_real_gamma_shift")>=0)==gamma,c.name~" Gamma step");
-  // Certificates take no tactics: the signs of literals are decided.
-  enforce(proof.indexOf("(by ")<0&&proof.indexOf(":= by")<0&&proof.indexOf("sorry")<0,c.name~" tactic-free proof");
+  // Certificates take no tactics: the signs of literals are decided. That of a
+  // product decides by one that no factor is missing.
+  enforce((proof.indexOf("(by ")<0&&proof.indexOf(":= by")<0||!c.closed)&&proof.indexOf("sorry")<0,c.name~" tactic-free proof");
   auto again=s.run(owner.arena,text);
   enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto plainOwner=Session.open(); FunctionSyntax plain;

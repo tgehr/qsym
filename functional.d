@@ -202,7 +202,7 @@ struct FunctionSyntax{
 	// P(0) = 1 and P(k+1) = P(k) · kernel(k). A zero length never
 	// visits the kernel. Every multiplication in a nonempty product
 	// remains strict, including factors after a zero.
-	private static BoundTerm numericProduct(Arena a,Bindings b,BoundTerm count,BoundTerm kernel,
+	package static BoundTerm numericProduct(Arena a,Bindings b,BoundTerm count,BoundTerm kernel,
 			BoundTerm delegate(BoundTerm,BoundTerm,BoundTerm) @safe branch=null){
 		auto ctx=b.context(count),nat=b.scalarType(Sort.natural);
 		Sort sort;

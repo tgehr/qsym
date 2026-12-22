@@ -7029,6 +7029,9 @@ private Case[] cases(){
 	Case("RandomMaskMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))) else bindD(f(n sub 1),λ(x:ℕ).bindD(f(n sub 1),λ(y:ℕ).δ([x≤y]*y))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomSumBelowQuicksortMassSwapped","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1 sub k),λ(b:ℕ).bindD(f(k),λ(a:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomSumBelowDescentMeanSwapped","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(b+(n sub 1)))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((x·(x+2)⁻¹:ℝ)))+n-1)"),
+	Case("DiracProduct","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℕ).δ(x*g(n)))","(ℕ→ℕ)→ℕ→Distribution(ℕ)","λ(g:ℕ→ℕ). λ(n:ℕ). δ(∏(x<n). g(x+1))"),
+	Case("RandomRecordsGenerating","λ(t:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/n,δ(x+1)),scaleD(1-1/n,δ(x)))))(n)))","ℝ→ℕ→ℝ","λ(t:ℝ). λ(n:ℕ). ∏(x<n). (t-1)·(x+1)⁻¹+1"),
+	Case("RandomScaledProductMass","λ(g:ℕ→ℝ).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ((1:ℕ)) else scaleD(g(n),f(n sub 1)))(n))","(ℕ→ℝ)→ℕ→ℝ","λ(g:ℕ→ℝ). λ(n:ℕ). ∏(x<n). g(x+1)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -9404,8 +9407,8 @@ private void run(string directory){
 			bool solved=c.name!="GapProductPole"&&c.name!="GapProductHitsPole"&&c.name!="GapProductHalfStep";
 			enforce((certificate.indexOf("Distribution.product_step_cross ")>=0)==solved,c.name);
 			// The pole leaves the masses at the first index only, as the recursion
-			// on masses reads them.
-			if(c.name!="GapProductHitsPole") enforce((text.indexOf("μ")<0)==(solved||c.name=="GapProductPole"),c.name);
+			// on masses reads them, which half steps leave as a finite product.
+			if(c.name!="GapProductHitsPole") enforce((text.indexOf("μ")<0)==(solved||c.name=="GapProductPole"||c.name=="GapProductHalfStep"),c.name);
 			if(c.name=="GapProductPole") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" recursion on masses");
 			if(c.name=="GapProductMillion") enforce(certificate.length<125_000,c.name~" expanded visits");
 		}
@@ -9420,7 +9423,7 @@ private void run(string directory){
 			bool solved=c.name!="ProductScalePole"&&c.name!="ProductScaleHitsPole";
 			enforce((certificate.indexOf("Distribution.observe_product_countdown ")>=0)==solved,c.name);
 			if(solved) enforce(text.indexOf("μ")<0,c.name);
-			if(c.name=="ProductScalePole") enforce(text.indexOf("μ")<0,c.name);
+			if(c.name=="ProductScalePole") enforce(text.indexOf("∏")>=0,c.name);
 			if(c.name=="ProductScaleMillion") enforce(certificate.length<75_000,c.name~" expanded countdown");
 		}
 		if(c.name.indexOf("Convolution")==0){
