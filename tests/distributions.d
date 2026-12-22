@@ -4996,6 +4996,13 @@ private Case[] cases(){
 	// its integrand, drop where the integral reads the calls.
 	Case("HeldDomainUniform","λ(f:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(u:ℝ).f(n)+(a+u)*g(n),weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD())))","(ℕ→ℝ)→(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(f:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). λ(a:ℝ). g(n)·(a+1/2)+f(n)"),
 	Case("HeldDomainUniformBelow","λ(f:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).λ(a:ℝ).[n≠0]*massD(weightD(λ(u:ℝ).f(n sub 1)+(a+u)*g(n sub 1),weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD())))","(ℕ→ℝ)→(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(f:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). λ(a:ℝ). [n≠0]·(g(n sub 1)·(a+1/2)+f(n sub 1))"),
+	// Rows that apply a function to the distribution of a call: two draws from
+	// one name are independent, as two calls are.
+	Case("DiracLetDouble","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else (λ(d:Distribution(ℕ)).bindD(d,λ(x:ℕ).δ(x+x)))(f(n sub 1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(2^n)"),
+	// The definedness of the second call, which the first draw may not read, is
+	// the one of its value.
+	Case("DiracLetFibonacci","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else (λ(x:Distribution(ℕ)).(λ(y:Distribution(ℕ)).bindD(x,λ(a:ℕ).bindD(y,λ(b:ℕ).δ(a+b))))(f(n sub 2)))(f(n sub 1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)))"),
+	Case("RandomLetTwoDrawsMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else (λ(d:Distribution(ℕ)).bindD(d,λ(x:ℕ).bindD(d,λ(y:ℕ).addD(scaleD(1/2,δ(x+y)),scaleD(1/2,δ(x))))))(f(n sub 1)))(n)))","ℕ→ℝ","λ(n:ℕ). ((3/2)^n:ℝ)"),
 	Case("DiracCurriedSum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+n)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+floorN(n·(1/2·n+1/2)))"),
 	Case("DiracCurriedZeroSeeded","μ₀(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+1)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+n)"),
 	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),

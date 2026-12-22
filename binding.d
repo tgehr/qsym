@@ -1348,6 +1348,76 @@ final class Bindings{
 		}
 		return go(root);
 	}
+	// Whether a node holds an application of a function, also of one after a
+	// value or under a guard, that reads the recursion which is the variable of
+	// the scope at `level`, as let x=f(n sub 1) in x+x is written,
+	// (λ(x). x+x)(f(n sub 1)); or any such application.
+	private bool recursionRedexIn(uint root,uint level,bool any=false){
+		Table!(uint,bool) seen;
+		bool go(uint id,uint depth_){
+			if(depth_>=256||seen.get(id,false)) return false;
+			seen.set(id,true); auto q=nodes[id];
+			if(q.op==BoundOp.scalar||q.op==BoundOp.variable) return false;
+			auto d=contexts[q.context].length; if(!any&&d>level&&!depends(at(id),d-level-1)) return false;
+			if(q.op==BoundOp.apply){
+				auto f=nodes[q.a]; while(f.op==BoundOp.sequence||f.op==BoundOp.guard) f=nodes[f.b];
+				if(f.op==BoundOp.lambda) return true;
+			}
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&go(c,depth_+1)) return true;
+			return false;
+		}
+		return go(root,0);
+	}
+	// The node with those applications reduced: the body of the function at the
+	// argument, under the test that the argument is defined, which drops where
+	// the body is undefined with it. `step` records the steps and gives their
+	// proofs, where they are asked for.
+	private BoundTerm recursionRedexesReduced(uint root,uint level,out uint proof,scope uint delegate(BindingRule,uint,uint,uint,uint,uint) @safe step=null,bool any=false){
+		Table!(uint,uint) memo,proofMemo; size_t reductions;
+		uint record(BindingRule rule,uint from,uint to,uint a=uint.max,uint b=uint.max,uint c=uint.max) @safe{ return step is null?uint.max:step(rule,from,to,a,b,c); }
+		uint go(uint x,out uint p,uint depth_) @safe{
+			auto old=memo.get(x,uint.max); if(old!=uint.max){ p=proofMemo.get(x,uint.max); return old; }
+			uint result=x; p=record(BindingRule.refl,x,x);
+			void take(BindingRule rule,BoundTerm next,uint a=uint.max,uint b=uint.max,uint c=uint.max) @safe{
+				auto s=record(rule,result,next.id,a,b,c); p=record(BindingRule.trans,x,next.id,p,s); result=next.id;
+			}
+			// A test that an argument is defined drops where the value is
+			// undefined with it.
+			void settle() @safe{
+				BoundTerm value;
+				if(nodes[result].op==BoundOp.guard&&strictGuardAt(result,value,true,true)) take(BindingRule.guardStrict,value,uint.max,uint.max,2);
+			}
+			while(depth_<256&&reductions<256&&recursionRedexIn(result,level,any)){
+				auto q=nodes[result]; BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; size_t k; bool changed;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint cp; auto r=go(c,cp,depth_+1); changed|=r!=c; children~=at(r); parts[k++]=cp; }
+				// A recursion that is not admitted with its rows reduced stays, as one
+				// whose rows are functions that would read its calls inside them.
+				if(changed&&q.op==BoundOp.fixed&&admittedFixed(children[0],false)==BoundTerm.init) break;
+				if(changed) take(BindingRule.congr,rebuild(at(result),context(at(result)),children),parts[0],parts[1],parts[2]);
+				q=nodes[result];
+				if(q.op!=BoundOp.apply){
+					// The variable of a function is there in its body.
+					if(q.op==BoundOp.lambda){
+						auto body=presentBinderBody(at(q.a));
+						if(body.id!=q.a) take(BindingRule.lambdaPresent,inheritHint(at(result),lambda(body)));
+					}
+					settle(); break;
+				}
+				auto f=nodes[q.a];
+				if(f.op==BoundOp.lambda){
+					++reductions; take(BindingRule.beta,beta(at(f.a),at(q.b)));
+					auto s=nodes[result]; take(BindingRule.seqGuard,guard(defined(at(s.a)),at(s.b)));
+					settle();
+				}else if(f.op==BoundOp.sequence){
+					auto under=guard(defined(at(f.a)),at(f.b)),inner=record(BindingRule.seqGuard,q.a,under.id);
+					take(BindingRule.congr,apply(under,at(q.b)),inner,record(BindingRule.refl,q.b,q.b));
+				}else if(f.op==BoundOp.guard) take(BindingRule.applyGuard,guard(at(f.a),apply(at(f.b),at(q.b))));
+				else break;
+			}
+			memo.set(x,result); proofMemo.set(x,p); return result;
+		}
+		return at(go(root,proof,0));
+	}
 	// Check offsets, reassembled state and redundant guards before folding a recursion.
 	private bool recursionArgumentsIn(uint root){
 		bool[uint] seen;
@@ -1444,15 +1514,17 @@ final class Bindings{
 		auto f=nodes[c.a]; if(f.op!=BoundOp.variable||f.data!=1) return false;
 		return depends(at(q.b),1);
 	}
-	private bool strictPath(uint e,uint x,ref bool[] path,uint depth=0){
+	private bool strictPath(uint e,uint x,ref bool[] path,uint depth=0,bool laws=false){
 		if(e==x) return true;
 		if(depth>=24) return false;
 		auto q=nodes[e];
 		bool via(uint child,bool right){
 			if(child==uint.max) return false;
-			path~=right; if(strictPath(child,x,path,depth+1)) return true;
+			path~=right; if(strictPath(child,x,path,depth+1,laws)) return true;
 			--path.length; return false;
 		}
+		// So through the operations on distributions, where they are read.
+		if(laws&&strictDistribution(q.op)) return via(q.a,false)||via(q.b,true);
 		switch(q.op){
 			case BoundOp.primitive:{
 				if(q.c!=uint.max) return false;
@@ -1580,7 +1652,7 @@ final class Bindings{
 	// of an open scalar or arithmetic expression visible. Within recursive
 	// rows these nodes can also be read through a strict path. In either
 	// case leave a residual recursion for its solver.
-	private bool strictGuard(uint id,out ubyte side,out bool[] path,bool open=false){
+	private bool strictGuard(uint id,out ubyte side,out bool[] path,bool open=false,bool laws=false){
 		auto g=nodes[id]; if(g.op!=BoundOp.guard) return false;
 		auto test=nodes[g.a];
 		bool settled(uint x){
@@ -1606,7 +1678,7 @@ final class Bindings{
 			return c.op==BoundOp.member&&!distributed?guardedNode(t):uint.max;
 		}
 		auto x=tested(g.a);
-		if(x!=uint.max&&(settled(x)||test.op==BoundOp.defined&&payload.op==BoundOp.apply&&payload.b==x)&&strictPath(g.b,x,path)) return true;
+		if(x!=uint.max&&(settled(x)||test.op==BoundOp.defined&&(laws||payload.op==BoundOp.apply&&payload.b==x))&&strictPath(g.b,x,path,0,laws)) return true;
 		if(!primitiveOp(g.a,Op.and_)) return false;
 		foreach(right;[false,true]){
 			auto c=tested(right?test.b:test.a); path=null;
@@ -1927,8 +1999,8 @@ final class Bindings{
 	}
 	// The guard without its test, or without the conjunct, that its value
 	// makes redundant.
-	private bool strictGuardAt(uint id,out BoundTerm next,bool open=false){
-		ubyte side; bool[] path; if(!strictGuard(id,side,path,open)) return false;
+	private bool strictGuardAt(uint id,out BoundTerm next,bool open=false,bool laws=false){
+		ubyte side; bool[] path; if(!strictGuard(id,side,path,open,laws)) return false;
 		auto g=nodes[id],test=nodes[g.a];
 		next=side==0?at(g.b):guard(at(side==1?test.b:test.a),at(g.b));
 		return true;
@@ -2836,7 +2908,10 @@ final class Bindings{
 				// as an inner recursion whose results are point masses is read.
 				return nodes[q.a].op==BoundOp.apply&&massesLambda(nodes[q.a].a)&&free(q.a)&&free(q.b);
 			case BoundOp.conditional:return free(q.a)&&diracShaped(q.b,index,depth_+1)&&diracShaped(q.c,index,depth_+1);
-			case BoundOp.guard,BoundOp.sequence:return free(q.a)&&diracShaped(q.b,index,depth_+1);
+			// The test of a guard can read the definedness of such a value too, as
+			// that of a call which has a name in the rows.
+			case BoundOp.guard,BoundOp.sequence:
+				return (free(q.a)||q.op==BoundOp.guard&&nodes[q.a].op==BoundOp.defined&&diracShaped(nodes[q.a].a,index,depth_+1))&&diracShaped(q.b,index,depth_+1);
 			case BoundOp.distributionBind:
 				return diracShaped(q.a,index,depth_+1)&&nodes[q.b].op==BoundOp.lambda&&diracShaped(nodes[q.b].a,index+1,depth_+1);
 			default:return false;
@@ -5768,6 +5843,12 @@ final class Bindings{
 		}
 		return result;
 	}
+	// A recursion where it is admitted, or nothing. Apart from the function that
+	// asks for it, as a call that a function makes of itself is not caught there.
+	private BoundTerm admittedFixed(BoundTerm body,bool selectKernel){
+		try return functionFixed(body,selectKernel);
+		catch(Exception) return BoundTerm.init;
+	}
 	private BoundTerm functionFixed(BoundTerm body,bool selectKernel){
 		auto n=node(body),v=pool.view(type(body));
 		enforce(n.op==BoundOp.lambda&&n.context!=0&&contexts[n.context].type==n.type,"fixed-point body must be a lambda of the declared type");
@@ -5781,6 +5862,20 @@ final class Bindings{
 		}
 		enforce(dataType(v.fields[0])&&dataType(v.fields[1]),
 			"unsupported fixed-point argument or result type");
+		// One whose rows apply functions that read it, as let x=f(n sub 1) in
+		// x+x does, is what it is with those applications reduced, the same
+		// function of the recursion.
+		auto level=contexts[contexts[n.context].parent].length;
+		if(recursionRedexIn(body.id,level)){
+			uint none_; auto plain=recursionRedexesReduced(body.id,level,none_);
+			if(plain!=body&&!recursionRedexIn(plain.id,level)){
+				auto reduced=admittedFixed(plain,selectKernel);
+				if(reduced!=BoundTerm.init){
+					if(node(reduced).op==BoundOp.distributionKernel) return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
+					return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
+				}
+			}
+		}
 		// A recursion that consults a call where its unfolding is not
 		// continuous, as in the kernel of a composition, has at each argument
 		// the value on which its approximants settle. One whose results are
@@ -28275,7 +28370,7 @@ final class Bindings{
 		// function, as `(λ F. λ g. F(λ m. δ(g(m))))(λ f. body)`, reduce each
 		// point-mass form to the point mass at its value V, and continue with
 		// `(λ H. λ x. δ(H(x)))(μ g. λ x. V)`.
-		BoundTerm pointMassValue(BoundTerm d,out uint proof,bool record=true){
+		BoundTerm pointMassValue(BoundTerm d,out uint proof,bool record=true) @safe{
 			auto q=node(d),ctx=context(d);
 			uint step(BindingRule rule,uint from,uint to,uint left=uint.max,uint right=uint.max,uint extra=uint.max){ return record?emit(rule,from,to,left,right,extra):uint.max; }
 			uint chain(BoundTerm[] terms,uint[] parts){
@@ -28338,11 +28433,30 @@ final class Bindings{
 					proof=chain(terms,parts); return terms[$-1];
 				}
 				case BoundOp.guard,BoundOp.sequence:{
-					uint p1; auto d1=pointMassValue(at(q.b),p1,record),kept=rebuild(d,ctx,[at(q.a),d1]),value=at(node(d1).a);
-					bool guard_=q.op==BoundOp.guard;
-					auto lifted=mass(guard_?guard(at(q.a),value):sequence(at(q.a),value));
-					proof=chain([d,kept,lifted],[step(BindingRule.congr,d.id,kept.id,step(BindingRule.refl,q.a,q.a),p1),
-						emit(guard_?BindingRule.diracGuard:BindingRule.diracSeq,kept.id,lifted.id)]);
+					bool guard_=q.op==BoundOp.guard; auto test=at(q.a); uint p0=step(BindingRule.refl,q.a,q.a),p1;
+					// A point mass is defined where its value is.
+					if(guard_&&nodes[q.a].op==BoundOp.defined&&pool.view(types[nodes[nodes[q.a].a].type]).kind==TypeKind.distribution){
+						// Through a delegate: a function that calls itself does not
+						// catch what that call throws.
+						uint tested; bool readable=true; auto inner=at(nodes[q.a].a);
+						BoundTerm delegate(BoundTerm,out uint,bool) @safe again=&pointMassValue;
+						try again(inner,tested,false); catch(Exception) readable=false;
+						if(readable){
+							auto point=pointMassValue(inner,tested,record),there=defined(point); test=defined(at(node(point).a));
+							p0=step(BindingRule.trans,q.a,test.id,step(BindingRule.congr,q.a,there.id,tested),step(BindingRule.distributionDefinedDirac,there.id,test.id));
+						}
+					}
+					auto d1=pointMassValue(at(q.b),p1,record),kept=rebuild(d,ctx,[test,d1]),value=at(node(d1).a);
+					auto lifted=mass(guard_?guard(test,value):sequence(test,value));
+					proof=chain([d,kept,lifted],[step(BindingRule.congr,d.id,kept.id,p0,p1),
+						step(guard_?BindingRule.diracGuard:BindingRule.diracSeq,kept.id,lifted.id)]);
+					// The test drops where the value is undefined with what it tests.
+					BoundTerm strict;
+					if(test.id!=q.a&&nodes[node(lifted).a].op==BoundOp.guard&&strictGuardAt(node(lifted).a,strict,true,true)){
+						auto plain=mass(strict);
+						proof=chain([d,lifted,plain],[proof,step(BindingRule.congr,lifted.id,plain.id,step(BindingRule.guardStrict,node(lifted).a,strict.id,uint.max,uint.max,2))]);
+						return plain;
+					}
 					return lifted;
 				}
 				default:throw new Exception("not a point-mass form");
@@ -30227,13 +30341,31 @@ final class Bindings{
 			auto body=at(nodes[fixed].a),v=pool.view(type(body));
 			return v.kind==TypeKind.function_&&pool.view(v.fields[1]).kind==TypeKind.distribution&&diracShaped(node(body).a,1);
 		}
+		// A recursion with the applications of functions that read it reduced,
+		// which its solvers and readers do not take.
+		BoundTerm withoutRedexes(BoundTerm t,out uint proof,bool any=false){
+			auto q=node(t),level=contexts[q.context].length;
+			if(q.op!=BoundOp.fixed&&q.op!=BoundOp.distributionKernel&&q.op!=BoundOp.distributionFixed||!recursionRedexIn(t.id,level,any)) return t;
+			return recursionRedexesReduced(t.id,level,proof,(BindingRule rule,uint from,uint to,uint a,uint b,uint c)=>emit(rule,from,to,a,b,c),any);
+		}
+		// A recursion on values that no solver takes, with the applications of
+		// other functions in its rows reduced too, where it is solved so.
+		BoundTerm withoutApplications(BoundTerm t,out uint proof){
+			auto level=contexts[node(t).context].length;
+			if(node(t).op!=BoundOp.fixed||!recursionRedexIn(t.id,level,true)) return t;
+			uint none_; auto reduced=recursionRedexesReduced(t.id,level,none_,null,true); if(reduced==t) return t;
+			auto solved=tryForward(reduced);
+			return solved==uint.max||containsFixed(solved)?t:withoutRedexes(t,proof,true);
+		}
 		// The recursions whose results are point masses, innermost first, with
 		// the congruences up to them, before any other step reads them: one
-		// that is not a program is read so only.
+		// that is not a program is read so only. So with the recursions whose
+		// rows apply functions that read them, which are reduced first.
 		Table!(uint,ubyte) pointMassSeen;
 		bool pointMassInside(uint x){
 			auto old=pointMassSeen.get(x,0); if(old) return old==2;
-			auto q=nodes[x]; bool found=q.op==BoundOp.fixed&&pointMassBody(x);
+			auto q=nodes[x]; bool found=q.op==BoundOp.fixed&&pointMassBody(x)||
+				(q.op==BoundOp.fixed||q.op==BoundOp.distributionKernel||q.op==BoundOp.distributionFixed)&&recursionRedexIn(x,contexts[q.context].length);
 			foreach(c;[q.a,q.b,q.c]) if(!found&&c!=uint.max&&pointMassInside(c)) found=true;
 			pointMassSeen.set(x,found?2:1); return found;
 		}
@@ -30243,6 +30375,8 @@ final class Bindings{
 			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint part; auto r=pointMassRecursions(at(c),part); children~=r; parts[k++]=part; changed|=r.id!=c; }
 			auto current=t; uint congruence=uint.max;
 			if(changed){ current=rebuild(t,context(t),children); congruence=emit(BindingRule.congr,t.id,current.id,parts[0],parts[1],parts[2]); }
+			uint reduced; auto plain=withoutRedexes(current,reduced);
+			if(plain!=current){ congruence=congruence==uint.max?reduced:emit(BindingRule.trans,t.id,plain.id,congruence,reduced); current=plain; }
 			if(node(current).op==BoundOp.fixed&&pointMassBody(current.id)){
 				auto step=pointMassRecursion(current);
 				if(step.output!=uint.max){
@@ -30443,6 +30577,13 @@ final class Bindings{
 				auto proof=emit(BindingRule.distributionStrict,t.id,missing.id);
 				chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 				return Result(missing.id,uint.max);
+			}
+			if(steps<budget){
+				uint proof; auto next=withoutRedexes(t,proof);
+				if(next!=t){
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+					return Result(next.id,uint.max);
+				}
 			}
 			// Normalize offsets and projections before analyzing recursive
 			// calls. Leave the other operations of the body intact.
@@ -34906,6 +35047,10 @@ final class Bindings{
 				++steps; auto step=emit(rule,written?t.id:result.output,next.id,predicateDomain,excludedZero,extra);
 				chain~=written?RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),step):RewriteFrame(t.id,result.output,result.proof,step);
 				return Result(next.id,uint.max);
+			}
+			if(current.op==BoundOp.fixed&&steps<budget){
+				uint proof; auto plain=withoutApplications(at(result.output),proof);
+				if(plain.id!=result.output){ ++steps; chain~=RewriteFrame(t.id,result.output,result.proof,proof); return Result(plain.id,uint.max); }
 			}
 			if(current.op==BoundOp.distributionInverseCover&&steps<budget){
 				auto first=nodes[current.a];
@@ -46164,7 +46309,7 @@ final class Bindings{
 					break;
 				}
 				case BindingRule.guardStrict:{
-					ubyte side; bool[] path; enforce(strictGuard(p.from,side,path,p.extra==1),"missing strict guard");
+					ubyte side; bool[] path; enforce(strictGuard(p.from,side,path,p.extra==1||p.extra==2,p.extra==2),"missing strict guard");
 					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					auto test=nodes[n.a],tested=side==0?test.a:nodes[side==1?test.a:test.b].a;
 					string undefined_(uint e,size_t k){ return undefinedAlong(e,path,k); }

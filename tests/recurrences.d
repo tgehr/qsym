@@ -196,6 +196,16 @@ private Case[] cases(){
 		// Neither a natural countdown nor an affine scalar recurrence.
 		// The absolute size of the integer tuple decreases on each call.
 		Case("IntegerPath","(μ(f:ℤ×ℤ→ℤ).λ(p:ℤ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0)+1,get(p,1)))+1)((-65,3))","68"),
+		// Rows that apply a function to a call or around one, as let x=f(n-1) in
+		// x+x is written: the application reduced.
+		Case("LetDouble","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (λ(x:ℕ).x+x)(f(n sub 1))","λ(n:ℕ). 2^n"),
+		Case("LetHalves","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (λ(x:ℝ).x+x/2)(f(n sub 1))","λ(n:ℕ). ((3/2)^n:ℝ)"),
+		Case("LetFibonacci","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else (λ(x:ℕ).(λ(y:ℕ).x+y)(f(n sub 2)))(f(n sub 1))","λ(n:ℕ). floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5))"),
+		Case("LetArgument","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (λ(m:ℕ).2*f(m))(n sub 1)","λ(n:ℕ). 2^n"),
+		Case("LetRecursion","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else (λ(g:ℕ→ℕ).g(n sub 1)+1)(f)","λ(n:ℕ). n"),
+		Case("LetPair","μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (0,1) else (λ(p:ℕ×ℕ).(get(p,1),get(p,0)+get(p,1)))(f(n sub 1))","λ(n:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n))"),
+		// The argument is not read below zero, where it is not defined.
+		Case("LetUnread","μ(f:ℕ→ℕ).λ(n:ℕ).(λ(m:ℕ).if n=0 then 1 else 2*f(m))(n sub 1)","μ(f:ℕ→ℕ). λ(n:{n:ℕ | defined(n sub 1)}). [n=0]+[¬(n=0)]·(2·f(n sub 1))"),
 		// Functions of several arguments, each bound by a λ: the recursions on
 		// the tuples of their arguments, applied to them.
 		Case("CurriedCount","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). a+n"),
@@ -667,6 +677,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
+		if(c.name.indexOf("Let")==0) enforce(proof.indexOf(".beta ")>=0,c.name~" missing reduced application");
+		if(c.name=="LetDouble"||c.name=="LetFibonacci") enforce(proof.indexOf("Ascent.guard_defined ")>=0,c.name~" missing strict test of the argument");
 		if(c.name.indexOf("Accumulator")==0||c.name=="CurriedCount"||c.name=="CurriedDoubling"||c.name=="CurriedBranches") enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
 		if(c.name.indexOf("Accumulators")==0) enforce(proof.indexOf("Accumulate.call_prod")>=0,c.name~" missing applied accumulators");
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
