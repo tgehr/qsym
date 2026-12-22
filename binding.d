@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1347,6 +1347,112 @@ final class Bindings{
 			return false;
 		}
 		return go(root);
+	}
+	// The components of a state, a tuple or a vector of literal length.
+	private TypeId[] stateFields(TypeId state){
+		auto v=pool.view(state);
+		if(v.kind==TypeKind.tuple) return v.fields.dup;
+		TypeId[] r; if(v.kind==TypeKind.vector&&v.dimension.constant&&v.length<=16) foreach(i;0..v.length) r~=v.fields[0];
+		return r;
+	}
+	// The index i of a component get(p,i) of the state p, the variable k.
+	private uint stateComponent(uint x,uint k){
+		auto q=nodes[x]; ulong i;
+		if(q.op==BoundOp.get){ if(!naturalLiteral(q.b,i)||i>=16) return uint.max; }
+		else if(q.op!=BoundOp.first) return uint.max;
+		auto p=nodes[q.a]; while(p.op==BoundOp.rest){ ++i; p=nodes[p.a]; }
+		return p.op==BoundOp.variable&&p.data==k?cast(uint)i:uint.max;
+	}
+	// The elements of a state written as a tuple.
+	private uint[] stateElements(uint x,size_t count){
+		uint[] r; auto q=nodes[x];
+		for(;q.op==BoundOp.pair||q.op==BoundOp.vectorCons;q=nodes[q.b]) r~=q.a;
+		return q.op==BoundOp.vectorNil&&r.length==count?r:null;
+	}
+	private static bool bindsVariable(BoundOp op){ return op==BoundOp.lambda||op==BoundOp.set||op==BoundOp.fixed; }
+	// The components of its state that a recursion on tuples passes to all of
+	// its calls as they are. The body reads the state by its components only,
+	// and calls the recursion at tuples only.
+	private bool keptComponents(uint fn,out bool[] kept){
+		if(nodes[fn].op!=BoundOp.lambda) return false;
+		auto fields=stateFields(pool.view(type(at(fn))).fields[0]); if(fields.length<2||fields.length>16) return false;
+		kept=new bool[fields.length]; kept[]=true; bool called; Table!(uint,bool) seen;
+		bool go(uint x,uint k){
+			auto q=nodes[x];
+			if(q.op==BoundOp.variable) return q.data!=k&&q.data!=k+1;
+			if(q.op==BoundOp.scalar||stateComponent(x,k)!=uint.max||seen.get(x,false)) return true;
+			if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1){
+				auto args=stateElements(q.b,fields.length); if(!args.length) return false;
+				called=true;
+				foreach(i,a;args){ if(stateComponent(a,k)!=i) kept[i]=false; if(!go(a,k)) return false; }
+			}else foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!go(c,bindsVariable(q.op)?k+1:k)) return false;
+			seen.set(x,true); return true;
+		}
+		return go(nodes[fn].a,0)&&called;
+	}
+	// The recursion on the components `order` of its state, for given others y:
+	// (λ K. λ p. K(the others of p)(p's components in that order)) applied to
+	// K = λ y. μ g. λ q. body', where body' reads those components through q,
+	// the others as y, and calls g where the body calls the recursion. `moved`
+	// maps the nodes of the body to those of body'.
+	private BoundTerm keptRecursion(BoundTerm t,const(uint)[] order,ref Table!(uint,uint) moved){
+		auto fn=at(node(t).a),outer=context(t),arrow=pool.view(type(fn)),fields=stateFields(arrow.fields[0]);
+		TypeId[] parts; foreach(i;order) parts~=fields[i];
+		auto state=parts.length==1?parts[0]:pool.tuple(parts),result=arrow.fields[1];
+		uint[] others; foreach(i;0..cast(uint)fields.length){ bool own_; foreach(c;order) if(c==i) own_=true; if(!own_) others~=i; }
+		auto given=outer; foreach(i;others) given=push(given,fields[i]);
+		auto extra=cast(uint)others.length;
+		BoundTerm move(uint x,Scope to,uint k) @safe{
+			auto old=moved.get(x,uint.max); if(old!=uint.max) return at(old);
+			auto q=nodes[x]; BoundTerm r;
+			auto i=stateComponent(x,k);
+			if(i!=uint.max){
+				size_t j; while(j<order.length&&order[j]!=i) ++j;
+				if(j<order.length) r=order.length==1?variable(to,k):get(variable(to,k),scalar(to,arena.natural_(j)));
+				else foreach(o,c;others) if(c==i) r=variable(to,cast(uint)(k+1+extra-o));
+			}else if(q.op==BoundOp.variable){
+				enforce(q.data!=k&&q.data!=k+1,"a state read as a whole"); r=variable(to,q.data<k?q.data:q.data+extra);
+			}else if(q.op==BoundOp.scalar) r=scalar(to,arena.at(q.data));
+			else if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1){
+				auto args=stateElements(q.b,fields.length); enforce(args.length!=0,"a call at a state read as a whole");
+				BoundTerm[] own; foreach(c;order) own~=move(args[c],to,k);
+				r=apply(variable(to,k+1),own.length==1?own[0]:tuple(to,own,state));
+			}else if(bindsVariable(q.op)){
+				auto body=move(q.a,push(to,types[contexts[nodes[q.a].context].type]),k+1);
+				r=inheritHint(at(x),q.op==BoundOp.lambda?lambda(body):q.op==BoundOp.set?set(body):functionFixed(body,false));
+			}else{
+				BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) children~=move(c,to,k);
+				r=rebuild(at(x),to,children);
+			}
+			moved.set(x,r.id); return r;
+		}
+		auto body=move(node(fn).a,push(push(given,pool.function_(state,result)),state),0);
+		auto recursion=inheritHint(t,functionFixed(inheritHint(fn,lambda(body)),false));
+		foreach(i;others) recursion=lambda(recursion);
+		auto inP=push(push(outer,type(recursion)),arrow.fields[0]),p=variable(inP,0),value=variable(inP,1); BoundTerm[] own;
+		foreach(i;others) value=apply(value,get(p,scalar(inP,arena.natural_(i))));
+		foreach(i;order) own~=get(p,scalar(inP,arena.natural_(i)));
+		return apply(lambda(inheritHint(fn,lambda(apply(value,own.length==1?own[0]:tuple(inP,own,state))))),recursion);
+	}
+	// The recursions that are read as they are while a reading in another form
+	// is tried.
+	private uint[] asTheyAre;
+	private bool readAsItIs(uint id){ foreach(x;asTheyAre) if(x==id) return true; return false; }
+	// Above zero while one is tried in another order, and is not reordered again.
+	private uint reordering;
+	// The orders in which to try the components that change: a counter first.
+	private uint[][] keptOrders(uint fn,const(bool)[] kept){
+		auto fields=stateFields(pool.view(type(at(fn))).fields[0]); uint[][] r; uint[] changed;
+		foreach(i,k;kept) if(!k) changed~=cast(uint)i;
+		if(!changed.length) return r;
+		if(changed.length==1) return [changed];
+		foreach(c;changed) if(fields[c]==scalarType(Sort.natural)){
+			uint[] order=[c]; foreach(i;changed) if(i!=c) order~=i;
+			// All of them in another order than theirs, or some of them.
+			bool all=order.length==fields.length,same=true; foreach(j,i;order) if(i!=j) same=false;
+			if(!all||!same&&!reordering) r~=order;
+		}
+		return r;
 	}
 	// Whether a node holds an application of a function, also of one after a
 	// value or under a guard, that reads the recursion which is the variable of
@@ -19091,19 +19197,23 @@ final class Bindings{
 		Table!(uint,uint) unpeeledTrials;
 		// And not read through their values up to a threshold: that one, or none.
 		Table!(uint,uint) unthresholdedTrials,offTrials;
+		// And not read in another form first: on some of the components of their
+		// states, or as a polynomial in an accumulator.
+		Table!(uint,uint) wholeTrials;
 		uint tryForward(BoundTerm query){
 			// A recursion that is asked whether the solvers take it as it is, not
 			// peeled, is tried apart: a trial that peeled it does not tell.
 			bool asItIs=peelSuppressed(query.id),plain=!asItIs&&thresholdSuppressed(query.id),off=!asItIs&&!plain&&thresholdsOff;
-			auto cached=asItIs||plain||off?Result(uint.max,uint.max):memo.get(query.id,Result(uint.max,uint.max));
+			bool whole=!asItIs&&!plain&&!off&&readAsItIs(query.id);
+			auto cached=asItIs||plain||off||whole?Result(uint.max,uint.max):memo.get(query.id,Result(uint.max,uint.max));
 			if(cached.output!=uint.max) return cached.output;
-			auto known=(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:forwardTrials).get(query.id,uint.max);
+			auto known=(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:whole?wholeTrials:forwardTrials).get(query.id,uint.max);
 			if(known!=uint.max) return known;
 			if(!forwardSearch) return uint.max;
 			auto trial=this.normalize(query,forwardSearch,domains);
 			forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
 			if(trial.exhausted) return uint.max;
-			(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:forwardTrials).set(query.id,trial.output.id);
+			(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:whole?wholeTrials:forwardTrials).set(query.id,trial.output.id);
 			return trial.output.id;
 		}
 		bool matchesForward(BoundTerm test,BoundTerm wanted){ return tryForward(test)==wanted.id; }
@@ -19379,6 +19489,9 @@ final class Bindings{
 		// through their values up to it where they are then solved: the index
 		// of the reading, or uint.max; uint.max also while it is being read.
 		Table!(uint,uint) thresholds;
+		// The recursions on tuples that read as ones on some of the components,
+		// with the order of these in massReadings, or uint.max.
+		Table!(uint,uint) keptReadings;
 		// The recursions read through the sums below their arguments, whose
 		// recursions on sums are solved through their values up to a threshold.
 		Table!(uint,uint) thresholdPrefixes;
@@ -31291,6 +31404,40 @@ final class Bindings{
 						return Result(next.id,uint.max);
 					}
 				}
+				// A recursion on tuples whose calls keep some components of the
+				// tuple reads as one on the others, with those as parameters, and
+				// one whose counter is a later component reads with it first,
+				// where it is not solved as it is and is solved so.
+				if(!unit&&v.fields[0]!=scalarType(Sort.natural)&&!readAsItIs(fn.id)){
+					auto known=keptReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						known=uint.max; bool[] kept;
+						auto orders=keptComponents(node(fn).a,kept)?keptOrders(node(fn).a,kept):null;
+						if(orders.length){
+							// The recursion as it is, and then so.
+							asTheyAre~=fn.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
+							auto direct=tryForward(fn);
+							if(direct==uint.max||containsFixed(direct)) foreach(order;orders){
+								bool all=order.length==kept.length; if(all) ++reordering;
+								scope(exit) if(all) --reordering;
+								Table!(uint,uint) moved; auto trial=tryForward(keptRecursion(fn,order,moved));
+								if(trial==uint.max||containsFixed(trial)) continue;
+								massReadings~=order; known=cast(uint)(massReadings.length-1); break;
+							}
+						}
+						keptReadings.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						Table!(uint,uint) moved; auto next=keptRecursion(fn,massReadings[known],moved);
+						auto proof=emit(BindingRule.fixedKept,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
 				// A domain that is the half-line from a base case c≥1 is the
 				// recursion shifted down to zero, read back through `n sub c`.
 				// Shift only where the shifted recursion is then solved.
@@ -42382,6 +42529,104 @@ final class Bindings{
 			auto none_=q.op==BoundOp.guard?"(Ascent.guard_none "~v(q.a)~")":binaryNone(op,v(q.a),true);
 			return "(Eq.trans (congrArg (fun "~o~" => "~op~" "~v(q.a)~" o) "~inner~") "~none_~")";
 		}
+		// That a term has in the environment S the value that its image has in
+		// D, which differ in the values of a recursion, the variable k+1 under
+		// the k functions around the term: node by node, by `call` at its calls.
+		string congruence(uint x,string S,string D,uint k,scope uint delegate(uint) @safe image,scope string delegate(uint,string,string,uint) @safe call) @safe{
+			auto q=nodes[x]; string p;
+			string of(uint y){ return congruence(y,S,D,k,image,call); }
+			if(!depends(at(x),k+1)) p="rfl";
+			else if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1) p=call(x,S,D,k);
+			else if(bindsVariable(q.op)){
+				enforce(q.op!=BoundOp.set,"a set that reads a recursion");
+				auto t=leanType(types[contexts[nodes[q.a].context].type]),z="z"~to!string(k);
+				string under(string env){ return "(Binding.Env.cons (a := "~t~") (some "~z~") "~env~")"; }
+				p="(congrArg some (funext (fun ("~z~" : ("~t~" : Binding.Ty).denote) => "~congruence(q.a,under(S),under(D),k+1,image,call)~")))";
+				if(q.op==BoundOp.fixed) p="(congrArg Recursion.fixedValue "~p~")";
+			}else if(q.op==BoundOp.conditional) p="(Binding.conditional_congr "~of(q.a)~" "~of(q.b)~" "~of(q.c)~")";
+			else{
+				auto op=valueOperation(q);
+				p=q.b==uint.max?"(congrArg "~op~" "~of(q.a)~")":"(congrArg₂ "~op~" "~of(q.a)~" "~of(q.b)~")";
+			}
+			return "("~p~" : ("~name(x)~".eval ξ "~S~") = ("~name(image(x))~".eval ξ "~D~"))";
+		}
+		// That a recursion on tuples has the values of the one on the components
+		// `order` of its state, with the others as they are there: `law` for
+		// the bodies, node by node, which call the recursion at tuples that
+		// keep the other components.
+		string keptProof(BoundTerm source,const(uint)[] order,string law){
+			Table!(uint,uint) moved; auto target=keptRecursion(source,order,moved);
+			auto fnType=types[nodes[source.id].type],state=pool.view(fnType).fields[0],fields=stateFields(state);
+			// The recursion for given others.
+			uint[] others; foreach(i;0..cast(uint)fields.length){ bool own_; foreach(c;order) if(c==i) own_=true; if(!own_) others~=i; }
+			auto inner=nodes[target.id].b; foreach(o;others) inner=nodes[inner].a;
+			auto sourceFn=nodes[source.id].a,targetFn=nodes[inner].a,targetType=types[nodes[inner].type];
+			TypeId[] parts; foreach(i;order) parts~=fields[i];
+			auto part=pool.view(targetType).fields[0]; bool single=order.length==1;
+			string denote(TypeId t){ return "("~leanType(t)~" : Binding.Ty).denote"; }
+			// A tuple ends in a vector of the fields with the type of the last.
+			size_t suffix(TypeId[] f,TypeId whole){
+				if(pool.view(whole).kind==TypeKind.vector) return 0;
+				auto start=f.length-1; while(start&&f[start-1]==f[$-1]) --start;
+				return start;
+			}
+			string projection(TypeId[] f,TypeId whole,size_t i,string x){
+				auto start=suffix(f,whole); foreach(j;0..i<start?i:start) x~=".2";
+				return i<start?x~".1":"("~x~" ⟨"~to!string(i-start)~", by decide⟩)";
+			}
+			string constructed(TypeId[] f,TypeId whole,string[] values){
+				auto start=suffix(f,whole),e=denote(f[$-1]),r="(Fin.elim0 : Fin 0 → "~e~")";
+				foreach_reverse(i;start..f.length) r="(Fin.cases (motive := fun _ => "~e~") "~values[i]~" "~r~" : Fin "~to!string(f.length-i)~" → "~e~")";
+				foreach_reverse(i;0..start) r="("~values[i]~", "~r~")";
+				return r;
+			}
+			string evaluated(TypeId[] f,TypeId whole,string[] values){
+				auto start=suffix(f,whole),r="(Tensor.nilValue : Option (Fin 0 → "~denote(f[$-1])~"))";
+				foreach_reverse(i;start..f.length) r="(Tensor.consValue "~values[i]~" "~r~")";
+				foreach_reverse(i;0..start) r="(Tensor.pairValue "~values[i]~" "~r~")";
+				return r;
+			}
+			size_t place(size_t i){ foreach(j,o;order) if(o==i) return j; return size_t.max; }
+			string own(size_t j,string i){ return single?i:projection(parts,part,j,i); }
+			string replaced(string x,string i){
+				string[] v; foreach(c;0..fields.length){ auto j=place(c); v~=j==size_t.max?projection(fields,state,c,x):own(j,i); }
+				return constructed(fields,state,v);
+			}
+			string[] read; foreach(o;order) read~=projection(fields,state,o,"x");
+			auto X="(x : "~denote(state)~")",e="(fun "~X~" => "~(single?read[0]:constructed(parts,part,read))~")",put="(fun "~X~" (i : "~denote(part)~") => "~replaced("x","i")~")";
+			// The source of a call, at the given values of the components that
+			// change, and its target there.
+			string call(string[] values){
+				string[] v; foreach(c;0..fields.length){ auto j=place(c); v~=j==size_t.max?"(some "~projection(fields,state,c,"x")~")":values[j]; }
+				return "("~evaluated(fields,state,v)~".bind k)";
+			}
+			string[] o,present; string binders,names,splits;
+			foreach(j;0..order.length){ auto v=to!string(j); o~="o"~v; present~="v"~v; names~=" o"~v; binders~=" (o"~v~" : Option "~denote(parts[j])~")"; splits~="(rcases o"~v~" with _ | v"~v~") <;> "; }
+			auto reached="(have call : ∀"~binders~", "~call(o)~" = ("~(single?o[0]:evaluated(parts,part,o))~".bind g) := by intro"~names~"; "~splits~"first | rfl | exact hk "~(single?present[0]:constructed(parts,part,present))~"
+      ";
+			uint image(uint x) @safe{ auto y=moved.get(x,uint.max); enforce(y!=uint.max,"a node of the kept recursion"); return y; }
+			string delegate(uint,string,string,uint) @safe agree;
+			string called(uint x,string S,string D,uint k) @safe{
+				string value(uint id,string env){ return "("~name(id)~".eval ξ "~env~")"; }
+				auto args=stateElements(nodes[x].b,fields.length); string[] at_; string p,values; foreach(c;order) at_~=value(args[c],S);
+				foreach(j,c;order){
+					auto before=at_.dup; before[j]="o";
+					auto step="(congrArg (fun (o : Option "~denote(parts[j])~") => "~call(before)~") "~agree(args[c],S,D,k)~")";
+					p=j?"(Eq.trans "~p~" "~step~")":step; at_[j]=value(image(args[c]),D);
+				}
+				foreach(v;at_) values~=" "~v;
+				return "(Eq.trans "~p~" (call"~values~"))";
+			}
+			agree=(uint x,string S,string D,uint k)=>congruence(x,S,D,k,&image,&called);
+			auto S="(Binding.Env.cons (a := "~leanType(state)~") (some "~replaced("x","i")~") (Binding.Env.cons (a := "~leanType(fnType)~") (some k) ρ))";
+			auto given="ρ"; foreach(c;others) given="(Binding.Env.cons (a := "~leanType(fields[c])~") (some "~projection(fields,state,c,"x")~") "~given~")";
+			auto D="(Binding.Env.cons (a := "~leanType(part)~") (some i) (Binding.Env.cons (a := "~leanType(targetType)~") (some g) "~given~"))";
+			return law~" (fun g => "~name(sourceFn)~".eval ξ (Binding.Env.cons (a := "~leanType(fnType)~") (some g) ρ))"~
+				" (fun x g => "~name(targetFn)~".eval ξ (Binding.Env.cons (a := "~leanType(targetType)~") (some g) "~given~"))"~
+				"
+    "~e~" "~put~" (by qsym_state_eta)
+    (fun x i k g hk => "~reached~agree(nodes[sourceFn].a,S,D,0)~"))";
+		}
 		// A proof that a value is the one with the node at the end of a path of
 		// operands replaced: from leaf, that the node has the value of its
 		// replacement.
@@ -43640,6 +43885,7 @@ final class Bindings{
 						" "~hF~" "~hF2~" "~hFF~" "~hbody~" "~checks~")";
 					break;
 				}
+				case BindingRule.fixedKept:proof=".ofEq (fun ξ ρ => "~keptProof(at(p.from),result.massReadings[p.extra],"Recursion.fixed_kept")~")"; break;
 				case BindingRule.fixedThreshold:{
 					// The values up to the threshold c, read at the literals, and the
 					// body past c, with its tests decided there: the recursion whose

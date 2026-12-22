@@ -182,6 +182,7 @@ import QSym.MaskOneProducts
 import QSym.NonzeroFactor
 import QSym.RecursionPickBranch
 import QSym.StrictPolynomial
+import QSym.RecursionKept
 import QSym.RecursionShift
 import QSym.RecursionGuard
 import QSym.RecursionPeel
