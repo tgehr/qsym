@@ -6492,7 +6492,7 @@ private Case[] cases(){
 	Case("ThresholdCountdownDensAtom","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(5),7)","ℝ","undefined(ℝ)"),
 	Case("ThresholdCountdownDensAway","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(5),6)","ℝ","0"),
 	Case("ThresholdCountdownSymbolic","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(m))","ℕ→ℝ","λ(m:ℕ). (1:ℝ)"),
-	Case("ThresholdCountdownShifted","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(m+2))","ℕ→ℝ","λ(m:{m:ℕ | 0≤(1/2)^(m+2-1)}). ((1/2)^(m+2-1):ℝ)"),
+	Case("ThresholdCountdownShifted","λ(m:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(m+2))","ℕ→ℝ","λ(m:{m:ℕ | 0≤(1/2)^(m+1)}). ((1/2)^(m+1):ℝ)"),
 	Case("ThresholdCountdownMissingSeed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ(undefined(ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 1))))(4))","ℝ","undefined(ℝ)"),
 	Case("ThresholdCountdownPartialSeed","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then guard(n≠0,δ((7:ℝ))) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(4))","ℝ","1/8"),
 	Case("ThresholdCountdownPartialSeedLow","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then guard(n≠0,δ((7:ℝ))) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(0))","ℝ","undefined(ℝ)"),

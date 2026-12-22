@@ -13414,15 +13414,17 @@ final class Bindings{
 	// terms and bounds of sums, not into applications or other distributions.
 	private size_t nestedScalarReads(uint id,Sort sort){
 		auto scalars=NestedScalars(this,sort,freshScalarIndex(id)); uint budget=16;
-		size_t visit(uint x,uint index,uint depth){
+		size_t visit(uint x,uint index,uint depth,bool component=false){
 			if(depth>64||!depends(at(x),index)) return 0;
 			auto q=nodes[x];
 			if(q.op==BoundOp.lambda){ scalars.enter(q.a); auto r=visit(q.a,index+1,depth+1); scalars.leave(); return r; }
 			// A guard of the definedness of this binder and of the variables of the
 			// nested functions, which holds once this binder is opened, around
 			// arithmetic of those variables that is not in normal form: the guard
-			// keeps that arithmetic from the pointwise normalization there.
+			// keeps that arithmetic from the pointwise normalization there. One
+			// around this binder itself is a projection of a tuple with it.
 			if(q.op==BoundOp.guard&&scalars.variables.length&&definesOpened(q.a,index)){
+				if(!massRows&&nodes[q.b].op==BoundOp.variable&&nodes[q.b].data==index) return 1;
 				auto t=scalars.convert(q.b,index);
 				if(t!=Term.init&&budget){
 					--budget;
@@ -13438,8 +13440,8 @@ final class Bindings{
 			// Not in the rows of a reading of masses or moments, which the
 			// solvers read as they are written.
 			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional&&q.op!=BoundOp.distributionDirac&&
-				(massRows||q.op!=BoundOp.finiteSum&&q.op!=BoundOp.summation)) return 0;
-			if(scalars.variables.length&&q.op==BoundOp.primitive){
+				(massRows||q.op!=BoundOp.finiteSum&&q.op!=BoundOp.summation&&q.op!=BoundOp.vectorCons&&q.op!=BoundOp.pair&&q.op!=BoundOp.chooseN)) return 0;
+			if((scalars.variables.length||component)&&q.op==BoundOp.primitive){
 				auto t=scalars.convert(x,index);
 				if(t!=Term.init){
 					foreach(u;arena.viewPostorder(t)) foreach(v;scalars.variables) if(v!=Term.init&&arena.at(u)==v) return 1;
@@ -13449,7 +13451,7 @@ final class Bindings{
 				}
 			}
 			size_t count;
-			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=visit(c,index,depth+1);
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=visit(c,index,depth+1,q.op==BoundOp.vectorCons||q.op==BoundOp.pair||q.op==BoundOp.chooseN);
 			return count;
 		}
 		return visit(id,0,0);
@@ -36474,12 +36476,12 @@ final class Bindings{
 					}
 				}
 			}
-			// Compose literal decrements inside expressions with binders as well
-			// as in recursive call arguments, preserving the domain at underflow.
-			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.primitive&&
-				current.b!=uint.max&&nodes[current.a].op==BoundOp.primitive){
+			// Compose literal increments and decrements inside expressions with
+			// binders as well as in recursive call arguments, preserving the domain
+			// at underflow.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.primitive&&current.b!=uint.max){
 				ubyte form; BoundTerm offset;
-				if(naturalOffsetStep(result.output,offset,form)&&form==4){
+				if(naturalOffsetStep(result.output,offset,form)){
 					next=offset; rule=BindingRule.naturalOffset; extra=form;
 				}
 			}

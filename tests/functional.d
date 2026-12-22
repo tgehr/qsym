@@ -381,6 +381,13 @@ private Case[] cases(){
 		Case("RestoredPartial","λ(n:ℕ).λ(m:ℕ).n+(m sub n)","λ(n:ℕ). λ(m:{m:ℕ | n≤m}). m"),
 		Case("RestoredLiterals","λ(n:ℕ).[n≠0]*((n sub 1)+2)","λ(n:ℕ). [n≠0]·(n+1)"),
 		Case("RestoredLiteralLess","λ(n:ℕ).[3≤n]*((n sub 3)+1)","λ(n:ℕ). [3≤n]·(n sub 2)"),
+		Case("OffsetSum","λ(n:ℕ).(n+2) sub 1","λ(n:ℕ). n+1"),
+		Case("OffsetSumBelow","λ(n:ℕ).(n+3) sub 5","λ(n:ℕ). n sub 2"),
+		Case("OffsetSumExponent","λ(n:ℕ).(1/2)^((n+2) sub 1)","λ(n:ℕ). (1/2)^(n+1)"),
+		Case("OffsetSumTuple","λ(n:ℕ).λ(k:ℕ).(((n+3) sub 1,(k+1) sub 1):ℕ×ℕ)","λ(n:ℕ). λ(k:ℕ). (n+2,k)"),
+		Case("OffsetSumCall","λ(g:ℕ×ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).g(((n+1) sub 1,k))","λ(g:ℕ^2→ℕ). λ(n:ℕ). λ(k:ℕ). g(n,k)"),
+		Case("NestedTupleArithmetic","λ(n:ℕ).λ(k:ℕ).((n+1-1,k):ℤ×ℤ)","λ(n:ℕ). λ(k:ℕ). ((n:ℤ),(k:ℤ))"),
+		Case("NestedTupleReal","λ(n:ℕ).λ(x:ℝ).((x*n-x*n+n,x):ℝ×ℝ)","λ(n:ℕ). λ(x:ℝ). ((n:ℝ),x)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
