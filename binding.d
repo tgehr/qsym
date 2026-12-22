@@ -29943,6 +29943,12 @@ final class Bindings{
 		// The recursion on masses is written as the solvers read rows, and the
 		// mass of the unfolding at point masses with given masses normalizes
 		// to what it does.
+		// A value of a type of numbers, Booleans and tuples of these: all zeros.
+		BoundTerm zeroOf(Scope c,TypeId t){
+			Sort sort; if(pool.scalarSort(t,sort)) return scalar(c,sort==Sort.boolean?arena.boolean(false):arena.number(Number(0),sort));
+			BoundTerm[] values; foreach(f;stateFields(t)){ values~=zeroOf(c,f); if(values[$-1]==BoundTerm.init) return BoundTerm.init; }
+			return values.length?tuple(c,values,t):BoundTerm.init;
+		}
 		Result fixedMassAt(BoundTerm t,uint depth,bool closedAsPicks=false){
 			auto miss=Result(uint.max,uint.max);
 			try{
@@ -29950,8 +29956,8 @@ final class Bindings{
 				auto call=nodes[n.a]; if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.fixed) return miss;
 				auto recursion=at(call.a),fn=at(node(recursion).a),fnType=type(fn),fv=pool.view(fnType);
 				if(fv.kind!=TypeKind.function_) return miss;
-				auto dv=pool.view(fv.fields[1]); Sort sort;
-				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)) return miss;
+				auto dv=pool.view(fv.fields[1]);
+				if(dv.kind!=TypeKind.distribution||zeroOf(context(recursion),dv.fields[0])==BoundTerm.init) return miss;
 				// A recursion whose kernels call it is read as a draw: its results are
 				// finite combinations of point masses, and the kernel of a composition
 				// whose source reads the recursion has masses that do not depend on
@@ -29986,7 +29992,6 @@ final class Bindings{
 				}
 				auto outer=context(recursion),source=lambda(fn),arg=fv.fields[0],reals=scalarType(Sort.real_);
 				auto massType=pool.function_(arg,reals);
-				Term point(){ return sort==Sort.boolean?arena.boolean(false):arena.number(Number(0),sort); }
 				// λ F. λ h. λ x. massD(F(S)(x)) for the function S of h that each builds.
 				BoundTerm combinator(TypeId inner,BoundTerm delegate(Scope) @safe section){
 					auto cF=push(outer,type(source)),ch=push(cF,inner),cx=push(ch,arg);
@@ -30000,7 +30005,7 @@ final class Bindings{
 					auto cy=push(cx,arg); auto value=apply(variable(cy,2),variable(cy,0));
 					if(!scaled) return lambda(value);
 					auto weight=observed?distribution(cy,BoundOp.distributionMass,[value]):value;
-					return lambda(distribution(cy,BoundOp.distributionScale,[weight,distribution(cy,BoundOp.distributionDirac,[scalar(cy,point())])]));
+					return lambda(distribution(cy,BoundOp.distributionScale,[weight,distribution(cy,BoundOp.distributionDirac,[zeroOf(cy,dv.fields[0])])]));
 				}
 				// The rows of the recursion on masses, in the context of its argument
 				// and of the masses m: the masses of the rows of the recursion,
@@ -30227,7 +30232,7 @@ final class Bindings{
 								BoundTerm[] sectioned=fr.env.dup;
 								{
 									auto cy=push(fr.ctx,arg),value=apply(variable(cy,fr.masses+1),variable(cy,0));
-									sectioned[fr.call]=lambda(distribution(cy,BoundOp.distributionScale,[value,distribution(cy,BoundOp.distributionDirac,[scalar(cy,point())])]));
+									sectioned[fr.call]=lambda(distribution(cy,BoundOp.distributionScale,[value,distribution(cy,BoundOp.distributionDirac,[zeroOf(cy,dv.fields[0])])]));
 								}
 								auto k=substitute(at(q.b),fr.ctx,sectioned),ca=push(fr.ctx,point_);
 								uint[] shift; foreach(i;0..contexts[fr.ctx.index].length) shift~=cast(uint)i+1;
@@ -44453,6 +44458,28 @@ final class Bindings{
 			}
 			return "("~p~" : ("~name(x)~".eval ξ "~S~") = ("~name(image(x))~".eval ξ "~D~"))";
 		}
+		// A tuple ends in a vector of the fields with the type of the last.
+		size_t tupleSuffix(TypeId[] f,TypeId whole){
+			if(pool.view(whole).kind==TypeKind.vector) return 0;
+			auto start=f.length-1; while(start&&f[start-1]==f[$-1]) --start;
+			return start;
+		}
+		string tupleProjection(TypeId[] f,TypeId whole,size_t i,string x){
+			auto start=tupleSuffix(f,whole); foreach(j;0..i<start?i:start) x~=".2";
+			return i<start?x~".1":"("~x~" ⟨"~to!string(i-start)~", by decide⟩)";
+		}
+		string constructedTuple(TypeId[] f,TypeId whole,string[] values){
+			auto start=tupleSuffix(f,whole),e="("~leanType(f[$-1])~" : Binding.Ty).denote",r="(Fin.elim0 : Fin 0 → "~e~")";
+			foreach_reverse(i;start..f.length) r="(Fin.cases (motive := fun _ => "~e~") "~values[i]~" "~r~" : Fin "~to!string(f.length-i)~" → "~e~")";
+			foreach_reverse(i;0..start) r="("~values[i]~", "~r~")";
+			return r;
+		}
+		string evaluatedTuple(TypeId[] f,TypeId whole,string[] values){
+			auto start=tupleSuffix(f,whole),r="(Tensor.nilValue : Option (Fin 0 → ("~leanType(f[$-1])~" : Binding.Ty).denote))";
+			foreach_reverse(i;start..f.length) r="(Tensor.consValue "~values[i]~" "~r~")";
+			foreach_reverse(i;0..start) r="(Tensor.pairValue "~values[i]~" "~r~")";
+			return r;
+		}
 		// That a recursion on tuples has the values of the one on the components
 		// `order` of its state, with the others as they are there: `law` for
 		// the bodies, node by node, which call the recursion at tuples that
@@ -44467,45 +44494,23 @@ final class Bindings{
 			TypeId[] parts; foreach(i;order) parts~=fields[i];
 			auto part=pool.view(targetType).fields[0]; bool single=order.length==1;
 			string denote(TypeId t){ return "("~leanType(t)~" : Binding.Ty).denote"; }
-			// A tuple ends in a vector of the fields with the type of the last.
-			size_t suffix(TypeId[] f,TypeId whole){
-				if(pool.view(whole).kind==TypeKind.vector) return 0;
-				auto start=f.length-1; while(start&&f[start-1]==f[$-1]) --start;
-				return start;
-			}
-			string projection(TypeId[] f,TypeId whole,size_t i,string x){
-				auto start=suffix(f,whole); foreach(j;0..i<start?i:start) x~=".2";
-				return i<start?x~".1":"("~x~" ⟨"~to!string(i-start)~", by decide⟩)";
-			}
-			string constructed(TypeId[] f,TypeId whole,string[] values){
-				auto start=suffix(f,whole),e=denote(f[$-1]),r="(Fin.elim0 : Fin 0 → "~e~")";
-				foreach_reverse(i;start..f.length) r="(Fin.cases (motive := fun _ => "~e~") "~values[i]~" "~r~" : Fin "~to!string(f.length-i)~" → "~e~")";
-				foreach_reverse(i;0..start) r="("~values[i]~", "~r~")";
-				return r;
-			}
-			string evaluated(TypeId[] f,TypeId whole,string[] values){
-				auto start=suffix(f,whole),r="(Tensor.nilValue : Option (Fin 0 → "~denote(f[$-1])~"))";
-				foreach_reverse(i;start..f.length) r="(Tensor.consValue "~values[i]~" "~r~")";
-				foreach_reverse(i;0..start) r="(Tensor.pairValue "~values[i]~" "~r~")";
-				return r;
-			}
 			size_t place(size_t i){ foreach(j,o;order) if(o==i) return j; return size_t.max; }
-			string own(size_t j,string i){ return single?i:projection(parts,part,j,i); }
+			string own(size_t j,string i){ return single?i:tupleProjection(parts,part,j,i); }
 			string replaced(string x,string i){
-				string[] v; foreach(c;0..fields.length){ auto j=place(c); v~=j==size_t.max?projection(fields,state,c,x):own(j,i); }
-				return constructed(fields,state,v);
+				string[] v; foreach(c;0..fields.length){ auto j=place(c); v~=j==size_t.max?tupleProjection(fields,state,c,x):own(j,i); }
+				return constructedTuple(fields,state,v);
 			}
-			string[] read; foreach(o;order) read~=projection(fields,state,o,"x");
-			auto X="(x : "~denote(state)~")",e="(fun "~X~" => "~(single?read[0]:constructed(parts,part,read))~")",put="(fun "~X~" (i : "~denote(part)~") => "~replaced("x","i")~")";
+			string[] read; foreach(o;order) read~=tupleProjection(fields,state,o,"x");
+			auto X="(x : "~denote(state)~")",e="(fun "~X~" => "~(single?read[0]:constructedTuple(parts,part,read))~")",put="(fun "~X~" (i : "~denote(part)~") => "~replaced("x","i")~")";
 			// The source of a call, at the given values of the components that
 			// change, and its target there.
 			string call(string[] values){
-				string[] v; foreach(c;0..fields.length){ auto j=place(c); v~=j==size_t.max?"(some "~projection(fields,state,c,"x")~")":values[j]; }
-				return "("~evaluated(fields,state,v)~".bind k)";
+				string[] v; foreach(c;0..fields.length){ auto j=place(c); v~=j==size_t.max?"(some "~tupleProjection(fields,state,c,"x")~")":values[j]; }
+				return "("~evaluatedTuple(fields,state,v)~".bind k)";
 			}
 			string[] o,present; string binders,names,splits;
 			foreach(j;0..order.length){ auto v=to!string(j); o~="o"~v; present~="v"~v; names~=" o"~v; binders~=" (o"~v~" : Option "~denote(parts[j])~")"; splits~="(rcases o"~v~" with _ | v"~v~") <;> "; }
-			auto reached="(have call : ∀"~binders~", "~call(o)~" = ("~(single?o[0]:evaluated(parts,part,o))~".bind g) := by intro"~names~"; "~splits~"first | rfl | exact hk "~(single?present[0]:constructed(parts,part,present))~"
+			auto reached="(have call : ∀"~binders~", "~call(o)~" = ("~(single?o[0]:evaluatedTuple(parts,part,o))~".bind g) := by intro"~names~"; "~splits~"first | rfl | exact hk "~(single?present[0]:constructedTuple(parts,part,present))~"
       ";
 			uint image(uint x) @safe{ auto y=moved.get(x,uint.max); enforce(y!=uint.max,"a node of the kept recursion"); return y; }
 			string delegate(uint,string,string,uint) @safe agree;
@@ -44522,7 +44527,7 @@ final class Bindings{
 			}
 			agree=(uint x,string S,string D,uint k)=>congruence(x,S,D,k,&image,&called);
 			auto S="(Binding.Env.cons (a := "~leanType(state)~") (some "~replaced("x","i")~") (Binding.Env.cons (a := "~leanType(fnType)~") (some k) ρ))";
-			auto given="ρ"; foreach(c;others) given="(Binding.Env.cons (a := "~leanType(fields[c])~") (some "~projection(fields,state,c,"x")~") "~given~")";
+			auto given="ρ"; foreach(c;others) given="(Binding.Env.cons (a := "~leanType(fields[c])~") (some "~tupleProjection(fields,state,c,"x")~") "~given~")";
 			auto D="(Binding.Env.cons (a := "~leanType(part)~") (some i) (Binding.Env.cons (a := "~leanType(targetType)~") (some g) "~given~"))";
 			return law~" (fun g => "~name(sourceFn)~".eval ξ (Binding.Env.cons (a := "~leanType(fnType)~") (some g) ρ))"~
 				" (fun x g => "~name(targetFn)~".eval ξ (Binding.Env.cons (a := "~leanType(targetType)~") (some g) "~given~"))"~
@@ -47875,18 +47880,25 @@ final class Bindings{
 					auto massType=pool.function_(fv.fields[0],scalarType(Sort.real_)),solved=nodes[nodes[p.to].a],body=nodes[solved.a].a;
 					auto rec=to!string(recursion)~dimArg~" γ ξ ρ",argTy=leanType(fv.fields[0]),fnTy=leanType(types[nodes[recursion].type]);
 					string sound(uint q,string env){ return "(Binding.Reduction.sound "~proofName(q)~" ξ "~env~")"; }
-					Sort sort; enforce(pool.scalarSort(pool.view(fv.fields[1]).fields[0],sort),"missing point of a draw");
-					string point_;
-					switch(sort){
-						case Sort.boolean:point_="false"; break;
-						case Sort.natural:point_="(0 : ℕ)"; break;
-						case Sort.integer:point_="(0 : ℤ)"; break;
-						case Sort.rational:point_="(0 : ℚ)"; break;
-						// As the literal of the point masses reads.
-						case Sort.real_:point_="((0 : ℤ) : ℝ)"; break;
-						case Sort.complex:point_="(((0 : ℤ) : ℂ) + ((0 : ℤ) : ℂ) * Complex.I)"; break;
-						default:enforce(false,"missing point of a draw");
+					// The value of the point masses, as their term reads: zeros.
+					string zeroValue(TypeId t){
+						Sort sort; if(!pool.scalarSort(t,sort)){
+							auto fields=stateFields(t); string[] zeros; foreach(f;fields) zeros~=zeroValue(f);
+							enforce(zeros.length>0,"missing point of a draw");
+							return "("~constructedTuple(fields,t,zeros)~" : ("~leanType(t)~" : Binding.Ty).denote)";
+						}
+						switch(sort){
+							case Sort.boolean:return "false";
+							case Sort.natural:return "(0 : ℕ)";
+							case Sort.integer:return "(0 : ℤ)";
+							case Sort.rational:return "(0 : ℚ)";
+							// As the literal of the point masses reads.
+							case Sort.real_:return "((0 : ℤ) : ℝ)";
+							case Sort.complex:return "(((0 : ℤ) : ℂ) + ((0 : ℤ) : ℂ) * Complex.I)";
+							default:enforce(false,"missing point of a draw"); assert(0);
+						}
 					}
+					auto point_=zeroValue(pool.view(fv.fields[1]).fields[0]);
 					// The masses of a kernel at u and at w agree, from its point tests in
 					// the environment of the kernel, or, where the tests are closed over
 					// the argument and the points around the kernel, in that of the
