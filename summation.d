@@ -57,9 +57,7 @@ Term sumAbelAntidifference(Arena a,Term input,Term index,ref AbelSearchStats sta
  auto zero=a.number(Number(0),sort),one=a.number(Number(1),sort),x=a.castTo(index,sort);
  auto options=Options.init; options.expandPowers=true; options.expandScalarEmbeddings=true;
  options.maxRewrites=256; options.maxAlgebraWork=8192;
- uint fresh; foreach(id;0..a.length){ auto n=a.node(a.at(cast(uint)id));
-  if(n.op==Op.variable){ if(n.value>=uint.max-512) return Term.init; if(n.value>=fresh) fresh=cast(uint)n.value+1; }
- }
+ uint fresh=a.freshVariable; if(fresh>=uint.max-512) return Term.init;
  struct Entry { Term input,token,result; bool active; }
  Entry[] memo;
  bool failed;

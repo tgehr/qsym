@@ -153,6 +153,7 @@ final class Arena{
 		auto found=table.get(n,uint.max);
 		if(found!=uint.max) return Term(this,found);
 		auto i=cast(uint) nodes.length;
+		if(n.op==Op.variable&&n.value>=freshIndex) freshIndex=n.value<uint.max?cast(uint)n.value+1:uint.max;
 		nodes.append(n);
 		bool normalized=n.region||n.op!=Op.add&&n.op!=Op.mul&&
 			(!n.arity||normalForms[n.a]==n.a+1)&&(n.arity<2||normalForms[n.b]==n.b+1);
@@ -196,6 +197,9 @@ final class Arena{
 	Term integer(long n){ return number(Number(n),Sort.integer); }
 	Term rational(long n,long d=1){ return number(Number(Rational(BigInt(n),BigInt(d))),Sort.rational); }
 	Term boolean(bool b){ return intern(Node(Op.boolLit,Sort.boolean,0,uint.max,uint.max,b)); }
+	// The first index above those of all variables.
+	private uint freshIndex;
+	uint freshVariable()const{ enforce(freshIndex<uint.max,"scalar variable limit exceeded"); return freshIndex; }
 	Term variable(Sort s,uint i){
 		enforce(numeric(s)||s==Sort.boolean,
 			"only scalar variables are supported in this slice");
@@ -463,6 +467,15 @@ unittest{
 	sa.close();
 	assertThrown(a.node(x));
 	assertThrown(a.real_(1));
+}
+
+unittest{
+	auto session=Session.open(); auto a=session.arena;
+	assert(a.freshVariable==0);
+	a.variable(Sort.real_,3); a.variable(Sort.natural,1);
+	assert(a.freshVariable==4);
+	a.add(a.variable(Sort.real_,a.freshVariable),a.variable(Sort.real_,0));
+	assert(a.freshVariable==5);
 }
 
 unittest{

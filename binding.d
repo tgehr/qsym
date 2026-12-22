@@ -14495,8 +14495,7 @@ final class Bindings{
 		bool mul=call(no.b,Builtin.mulN);
 		auto law=mul?(left?Law.natural_recurrence_mul_left_step:Law.natural_recurrence_mul_step):
 			(left?Law.natural_recurrence_add_left_step:Law.natural_recurrence_add_step);
-		uint index;
-		foreach(id;0..arena.length){ auto q=arena.node(arena.at(cast(uint)id)); if(q.op==Op.variable){ enforce(q.value<uint.max-1,"scalar variable limit exceeded"); if(q.value>=index) index=cast(uint)q.value+1; } }
+		uint index=arena.freshVariable;
 		auto argument=arena.variable(Sort.natural,index),instance=instantiate(arena,law,[arena.at(nodes[yes.b].data),arena.at(nodes[delta].data),argument],true);
 		auto candidate=arena.viewChild(instance.before,left?1:0),inner=push(context(t),ty.fields[0]);
 		auto output=inheritHint(at(n.a),lambda(restoreBody(candidate,inner,argument)));
@@ -14842,8 +14841,7 @@ final class Bindings{
 			return false;
 		}
 		if(!shaped(tail)) return BoundTerm.init;
-		uint variableIndex;
-		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){enforce(q.value<uint.max-1,"scalar variable limit exceeded");if(q.value>=variableIndex)variableIndex=cast(uint)q.value+1;} }
+		uint variableIndex=arena.freshVariable;
 		auto argument=arena.variable(Sort.natural,variableIndex);
 		RecurrenceFact[] facts; Table!(uint,bool) checked;
 		// A value under a guard that the argument is defined: it is there.
@@ -18255,7 +18253,7 @@ final class Bindings{
 		// Testing only a few numeric indices would miss holes or later branches.
 		// Every lag needs a seed.
 		uint order=lags>minimumOrder?lags:minimumOrder,variableIndex;
-		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){ enforce(q.value<uint.max-1,"scalar variable limit exceeded"); if(q.value>=variableIndex) variableIndex=cast(uint)q.value+1; } }
+		variableIndex=arena.freshVariable;
 		auto argument=arena.variable(Sort.natural,variableIndex);
 		RecurrenceFact[] facts; Term[] seeds;
 		bool fact(uint id,uint index,out Term output){
@@ -18568,8 +18566,7 @@ final class Bindings{
 			return arithmetic(id,true)&&((constant(q.a)&&scan(q.b))||(constant(q.b)&&scan(q.a)));
 		}
 		if(!scan(tail)||!order) return BoundTerm.init;
-		uint variableIndex;
-		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){ enforce(q.value<uint.max-1,"scalar variable limit exceeded"); if(q.value>=variableIndex) variableIndex=cast(uint)q.value+1; } }
+		uint variableIndex=arena.freshVariable;
 		auto argument=arena.variable(Sort.natural,variableIndex);
 		RecurrenceFact[] facts; Term[] seeds;
 		bool fact(uint id,uint index,out Term output){
@@ -19986,8 +19983,7 @@ final class Bindings{
 				!check(difference(difference(arena.mul(a,d,true),arena.mul(b,c,true)),arena.mul(solution.first,solution.second,true)),true)||
 				(!solution.nilpotent&&!check(arena.inv(solution.repeated?solution.first:difference(solution.first,solution.second)),false))) return BoundTerm.init;
 		}
-		uint index;
-		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){ enforce(q.value<uint.max-1,"scalar variable limit exceeded"); if(q.value>=index) index=cast(uint)q.value+1; } }
+		uint index=arena.freshVariable;
 		auto argument=arena.variable(Sort.natural,index),exponent=at(p.b);
 		BoundTerm restore(Term v){
 			if(v==argument) return exponent;
@@ -20355,8 +20351,7 @@ final class Bindings{
 		bool scalar;
 		foreach(s;[Sort.natural,Sort.integer,Sort.rational,Sort.real_,Sort.complex,Sort.boolean]) if(ty.fields[0]==scalarType(s)){ rank.sort=s; scalar=true; break; }
 		if(!scalar) return false;
-		uint index;
-		foreach(id;0..arena.length){ auto q=arena.view(arena.at(cast(uint)id)); if(q.op==Op.variable){ enforce(q.value<uint.max-1,"scalar variable limit exceeded"); if(q.value>=index) index=cast(uint)q.value+1; } }
+		uint index=arena.freshVariable;
 		auto argument=arena.variable(rank.sort,index); rank.source=fixed_.id; rank.variable=index;
 		Term leaf(uint id){
 			foreach(d;rank.leaves) if(d.node==id) return d.domain.output;
@@ -29431,7 +29426,7 @@ final class Bindings{
 		BoundTerm solveFinite(BoundTerm t,out uint extra,bool infinite=false,bool retry=false){
 			auto n=node(t),fn=nodes[n.a]; if(fn.op!=BoundOp.lambda||pool.view(type(at(n.a))).fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
 			auto sort=elementSort(types[n.type]); if(sort!=Sort.rational&&sort!=Sort.real_&&sort!=Sort.complex) return BoundTerm.init;
-			uint index; foreach(id;0..arena.length){ auto v=arena.node(arena.at(cast(uint)id)); if(v.op==Op.variable&&v.value>=index) index=cast(uint)v.value+1; }
+			uint index=arena.freshVariable;
 			auto variable=arena.variable(Sort.natural,index),body=scalarBody(at(fn.a),variable); if(body==Term.init) return BoundTerm.init;
 			// Candidate normalization is untrusted; identities below are still
 			// checked against the original summand, including its domain.
@@ -38140,7 +38135,7 @@ final class Bindings{
 				bool elementaryGeometric=summand.op==BoundOp.primitive&&bop.op==Op.builtin&&bop.value>=Builtin.powQN&&bop.value<=Builtin.powCN&&nodes[summand.b].op==BoundOp.variable&&nodes[summand.b].data==0&&!depends(at(summand.a),0)&&elementary(summand.a);
 				if(next==BoundTerm.init&&elementaryGeometric&&sort==Sort.complex){
 					auto q=dropIndex(at(summand.a)),count=at(current.b);
-					uint fresh;foreach(id;0..arena.length){auto v=arena.view(arena.at(cast(uint)id));if(v.op==Op.variable&&v.value>=fresh){enforce(v.value<uint.max-1,"scalar variable limit exceeded");fresh=cast(uint)v.value+1;}}
+					uint fresh=arena.freshVariable;
 					auto marker=arena.variable(Sort.natural,fresh),raw=scalarBody(q,marker),rawCount=scalarBody(count,marker);
 					// Structural recognition is only a candidate search. The exported
 					// theorem checks the actual ratio and count, including undefined n.
