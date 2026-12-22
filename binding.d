@@ -12039,6 +12039,11 @@ final class Bindings{
 					if(!value.exhausted&&!sameScalar(arena.castTo(value.output,arena.sort(t)),t)) return 1;
 				}
 			}
+			// The weight of an observation, a function of the points of the
+			// distribution observed, as the integral of a function against a
+			// distribution reads them: not into the distribution.
+			if(q.op==BoundOp.distributionMass&&nodes[q.a].op==BoundOp.distributionWeight&&nodes[nodes[q.a].a].op==BoundOp.lambda)
+				return visit(nodes[q.a].a,index,depth+1);
 			// Not in the rows of a reading of masses or moments, which the
 			// solvers read as they are written.
 			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional&&q.op!=BoundOp.distributionDirac&&
@@ -28140,6 +28145,22 @@ final class Bindings{
 					auto inverse=primitive(arena.call(Builtin.invQ,[rational]),[at(c.a)]);
 					return primitive(arena.call(Builtin.castQR,[rational]),[inverse]);
 				}
+				// The normal form of a term read closed over the variables of its
+				// context down to the recursion's, as a function of them, and opened
+				// again: the arithmetic that reads the argument and the points around
+				// it is then read with them, as values.
+				uint closedReading(BoundTerm term) @safe{
+					auto closed=term; uint bound;
+					while(context(closed)!=outer){ closed=lambda(closed); ++bound; }
+					auto current=tryForward(closed);
+					foreach(i;0..bound){
+						if(current==uint.max||nodes[current].op!=BoundOp.lambda) return uint.max;
+						current=nodes[current].a;
+					}
+					return current!=uint.max&&nodes[current].context==node(term).context?current:uint.max;
+				}
+				// A function of a point whose body does not read it, free of distributions.
+				bool pointFree(uint x) @safe{ return x!=uint.max&&nodes[x].op==BoundOp.lambda&&!depends(at(nodes[x].a),0)&&distributionFree(nodes[x].a); }
 				BoundTerm massOf(uint id,ref Frame fr) @safe{
 					// The mass of a composition of a source that reads no call: the sum
 					// over its points of their weights and of the masses of the kernel
@@ -28261,8 +28282,8 @@ final class Bindings{
 								uint[] shift; foreach(i;0..contexts[fr.ctx.index].length) shift~=cast(uint)i+1;
 								auto test=lambda(distribution(ca,BoundOp.distributionMass,[apply(rename(k,ca,shift),variable(ca,0))]));
 								auto w=tryForward(test);
-								enforce(w!=uint.max&&nodes[w].op==BoundOp.lambda&&!depends(at(nodes[w].a),0)&&distributionFree(nodes[w].a),
-									"a kernel mass that depends on its point");
+								if(!pointFree(w)) w=closedReading(test);
+								enforce(pointFree(w),"a kernel mass that depends on its point");
 								BoundTerm[] lower=[bottom(fr.ctx,point_)];
 								foreach(i;0..contexts[fr.ctx.index].length) lower~=variable(fr.ctx,cast(uint)i);
 								// The mass m(y) of a call at a partial argument y is missing
@@ -28292,6 +28313,12 @@ final class Bindings{
 							enforce(!depends(at(q.b),fr.call),"a kernel that reads the recursion");
 							auto test=lambda(distribution(context(at(kernel.a)),BoundOp.distributionMass,[at(kernel.a)]));
 							auto constant=tryForward(test); Number c;
+							// One whose masses read the argument or the points around it,
+							// read with them opened.
+							if(constant==uint.max||nodes[constant].op!=BoundOp.lambda||nodes[nodes[constant].a].op!=BoundOp.scalar){
+								auto closed=closedReading(test);
+								if(closed!=uint.max&&nodes[closed].op==BoundOp.lambda&&nodes[nodes[closed].a].op==BoundOp.scalar) constant=closed;
+							}
 							enforce(constant!=uint.max&&nodes[constant].op==BoundOp.lambda,"an unsolved kernel mass");
 							auto value=nodes[nodes[constant].a],weight=massOf(q.a,fr);
 							if(value.op==BoundOp.scalar&&literalNumber(arena.at(value.data),c)&&!c.re.zero)
@@ -28302,9 +28329,10 @@ final class Bindings{
 							// depend on its point.
 							auto point_=pool.view(type(at(q.b))).fields[0],ca=push(fr.ctx,point_);
 							uint[] shift; foreach(i;0..contexts[fr.ctx.index].length) shift~=cast(uint)i+1;
-							auto masses=tryForward(lambda(distribution(ca,BoundOp.distributionMass,[apply(rename(moved(q.b,fr),ca,shift),variable(ca,0))])));
-							enforce(masses!=uint.max&&nodes[masses].op==BoundOp.lambda&&!depends(at(nodes[masses].a),0)&&distributionFree(nodes[masses].a),
-								"a kernel mass that depends on its point");
+							auto massTest=lambda(distribution(ca,BoundOp.distributionMass,[apply(rename(moved(q.b,fr),ca,shift),variable(ca,0))]));
+							auto masses=tryForward(massTest);
+							if(!pointFree(masses)) masses=closedReading(massTest);
+							enforce(pointFree(masses),"a kernel mass that depends on its point");
 							BoundTerm[] lower=[bottom(fr.ctx,point_)];
 							foreach(i;0..contexts[fr.ctx.index].length) lower~=variable(fr.ctx,cast(uint)i);
 							return primitive(arena.mul(z,z,true),[weight,substitute(at(nodes[masses].a),fr.ctx,lower)]);
@@ -28314,22 +28342,35 @@ final class Bindings{
 				}
 				// λ k. λ a. λ b. massD(k(a)), or massD(k(b)), at a kernel: the masses
 				// of the kernel at two points agree where both normalize alike.
-				BoundTerm pointTest(uint kernel,bool second){
+				// The leading functions of a normal form.
+				uint leading(uint id){ uint k; for(;nodes[id].op==BoundOp.lambda;id=nodes[id].a) ++k; return k; }
+				// Closed, as a function of the argument of the recursion and of the
+				// points of the kernels around it: a kernel whose weights read them
+				// has its masses read with them opened, as values.
+				BoundTerm pointTest(uint kernel,bool second,bool closed=false){
 					auto k=at(kernel),kt=type(k),point_=pool.view(kt).fields[0];
 					auto ck=push(context(k),kt),ca=push(ck,point_),cb=push(ca,point_);
 					auto observed=distribution(cb,BoundOp.distributionMass,[apply(variable(cb,2),variable(cb,second?0:1))]);
-					return apply(lambda(lambda(lambda(observed))),k);
+					auto test=apply(lambda(lambda(lambda(observed))),k);
+					if(closed) while(context(test)!=context(fn)) test=lambda(test);
+					return test;
 				}
 				// The normal form of a point test, with its points present: each is a
 				// value wherever the kernel reads it.
-				uint pointTrial(uint kernel,bool second){
-					auto first=tryForward(pointTest(kernel,second)); if(first==uint.max) return first;
-					auto present=presentPoints(at(first),2);
+				uint pointTrial(uint kernel,bool second,bool closed=false){
+					auto first=tryForward(pointTest(kernel,second,closed)); if(first==uint.max) return first;
+					auto present=presentPoints(at(first),closed?leading(first):2);
 					return present.id==first?first:tryForward(present);
 				}
-				Result pointReplay(uint kernel,bool second){
-					auto test=pointTest(kernel,second),first=visit(test,depth+1);
-					auto present=presentPoints(at(first.output),2);
+				Result pointReplay(uint kernel,bool second,bool closed=false){
+					// A closed test is read again apart, as its trial was: a function
+					// opened elsewhere in the reading around it is opened here again.
+					import std.algorithm.mutation:swap;
+					Table!(uint,Result) apartMemo; Table!(uint,bool) apartActive,apartOpened;
+					if(closed){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); }
+					scope(exit) if(closed){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); }
+					auto test=pointTest(kernel,second,closed),first=visit(test,depth+1);
+					auto present=presentPoints(at(first.output),closed?leading(first.output):2);
 					if(present.id==first.output) return first;
 					auto step=emit(BindingRule.lambdaPresent,first.output,present.id),rest=visit(present,depth+1);
 					auto tail=emit(BindingRule.trans,first.output,rest.output,step,rest.proof);
@@ -28356,7 +28397,7 @@ final class Bindings{
 					}
 					return Result(uint.max,uint.max);
 				}
-				BoundTerm written,start,left,right; uint e,g,l,r; uint[] pointTrials; bool presentSides;
+				BoundTerm written,start,left,right; uint e,g,l,r; uint[] pointTrials; bool[] closedTests; bool presentSides;
 				{
 					++massRows; scope(exit) --massRows;
 					written=lambda(lambda(massOf(body.id,top)));
@@ -28378,9 +28419,10 @@ final class Bindings{
 						}
 					}
 					if(draws) foreach(k;kernels){
-						auto first=pointTrial(k,false),second=pointTrial(k,true);
+						auto first=pointTrial(k,false),second=pointTrial(k,true); bool closed;
+						if(first==uint.max||first!=second){ closed=true; first=pointTrial(k,false,true); second=pointTrial(k,true,true); }
 						if(first==uint.max||first!=second) return miss;
-						pointTrials~=first;
+						pointTrials~=first; closedTests~=closed;
 					}else{
 						l=tryForward(left); r=tryForward(right);
 						// Where they disagree, with the variables of the chain present
@@ -28390,8 +28432,18 @@ final class Bindings{
 						if(l!=uint.max&&r!=uint.max&&!sameRows(l,r)){ presentSides=true; l=presentTrial(l); r=presentTrial(r); }
 					}
 				}
-				if(e==uint.max||g==uint.max||!sameRows(e,g)) return miss;
-				if(!draws&&(l==uint.max||r==uint.max||!sameRows(l,r))) return miss;
+				// Rows that agree also where their scalars agree as strict polynomials,
+				// as a scale that one writes as the embedding of a rational literal
+				// and the other as the literal: their proofs compare them so.
+				bool rowsAgree(uint x,uint y){
+					if(x==uint.max||y==uint.max) return false;
+					if(sameRows(x,y)) return true;
+					auto u=nodes[x],v=nodes[y];
+					if(u.op!=BoundOp.lambda||v.op!=BoundOp.lambda||nodes[u.a].op!=BoundOp.lambda||nodes[v.a].op!=BoundOp.lambda) return false;
+					return pointwiseReordering(nodes[u.a].a,nodes[v.a].a,"ρ").length>0;
+				}
+				if(!rowsAgree(e,g)) return miss;
+				if(!draws&&!rowsAgree(l,r)) return miss;
 				// The recursion on masses of the rows of a function, and its value at
 				// the argument. The rows of a recursion that draws below its argument
 				// may be ones that no solver admits, whose masses may be one yet.
@@ -28452,7 +28504,7 @@ final class Bindings{
 					reading=[pe.proof,pg.proof];
 					if(draws) reading~=normalRows?1:0;
 					if(draws) foreach(i,k;kernels){
-						auto first=pointReplay(k,false),second=pointReplay(k,true);
+						auto first=pointReplay(k,false,closedTests[i]),second=pointReplay(k,true,closedTests[i]);
 						if(first.output!=pointTrials[i]||second.output!=pointTrials[i]) return miss;
 						reading~=[k,first.proof,second.proof];
 					}else{
@@ -31696,7 +31748,9 @@ final class Bindings{
 					// constant weight where the rows of a recursion on masses are
 					// read: their readings are compared by their normal forms.
 					Number weight;
-					if(body.op==BoundOp.scalar&&(massRows||arena.isNumber(arena.at(body.data)))&&literalNumber(arena.at(body.data),weight)){
+					// So is one under casts that is one elsewhere, as a weight whose
+					// arithmetic cancels to one normalizes.
+					if(body.op==BoundOp.scalar&&literalNumber(arena.at(body.data),weight)&&(massRows||arena.isNumber(arena.at(body.data))||weight.re.one&&weight.im.zero)){
 						auto literal=arena.at(body.data),q=weight.re;
 						if(!q.zero){
 							auto mass=distribution(ctx,BoundOp.distributionMass,[at(w.b)]);
@@ -44421,6 +44475,19 @@ final class Bindings{
 						case Sort.complex:point_="(((0 : ℤ) : ℂ) + ((0 : ℤ) : ℂ) * Complex.I)"; break;
 						default:enforce(false,"missing point of a draw");
 					}
+					// The masses of a kernel at u and at w agree, from its point tests in
+					// the environment of the kernel, or, where the tests are closed over
+					// the argument and the points around the kernel, in that of the
+					// recursion, applied to them first.
+					string kernelMasses(uint first,uint second,uint kernel,string env,string[] points){
+						auto bound=contexts[nodes[kernel].context].length-contexts[nodes[result.proofs[first].from].context].length;
+						if(!bound) return "congrFun (Option.some.inj (congrFun (Option.some.inj ("~sound(first,env)~".trans "~sound(second,env)~".symm)) u)) w";
+						enforce(bound==1+points.length,"a point test closed over other variables");
+						auto closedEnv="(Binding.Env.cons (a := "~fnTy~") (some (Recursion.sections "~point_~" m)) ρ)";
+						auto h="("~sound(first,closedEnv)~".trans "~sound(second,closedEnv)~".symm)";
+						foreach(v;["x"]~points) h="(congrFun (Option.some.inj "~h~") "~v~")";
+						return "congrFun (Option.some.inj (congrFun (Option.some.inj "~h~") u)) w";
+					}
 					string uniform(uint id,string[] points,TypeId[] pointTypes){
 						auto q=nodes[id];
 						switch(q.op){
@@ -44445,7 +44512,7 @@ final class Bindings{
 									env="(Binding.Env.cons (a := "~leanType(pointTypes[j])~") (some "~w~") "~env~")";
 									drawEnv="(Binding.Env.cons (a := "~leanType(pointTypes[j])~") (some "~w~") "~drawEnv~")";
 								}
-								auto masses="congrFun (Option.some.inj (congrFun (Option.some.inj ("~sound(first,env)~".trans "~sound(second,env)~".symm)) u)) w";
+								auto masses=kernelMasses(first,second,q.b,env,points);
 								// A kernel whose compositions have real results reads them
 								// through the charts of the real line: at the point masses
 								// they are its compositions.
@@ -44499,7 +44566,7 @@ final class Bindings{
 									enforce(first!=uint.max,"missing masses of a kernel of a draw");
 									auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~fnTy~") (some (Recursion.sections "~point_~" m)) ρ))";
 									foreach(j,w;points) env="(Binding.Env.cons (a := "~leanType(pointTypes[j])~") (some "~w~") "~env~")";
-									auto masses="congrFun (Option.some.inj (congrFun (Option.some.inj ("~sound(first,env)~".trans "~sound(second,env)~".symm)) u)) w";
+									auto masses=kernelMasses(first,second,q.b,env,points);
 									return "(Recursion.Pick.uniform_bind_call _ "~kernel~" (fun m x u w => "~masses~"))";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
