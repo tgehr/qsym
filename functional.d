@@ -802,6 +802,21 @@ struct FunctionSyntax{
 			free.set(coordinate,true);
 			foreach(name;reserved) free.set(name,true);
 		}
+		// The leading lambdas of the output keep the names of the leading lambdas
+		// of the input: the output shares its nodes, and their names, with other
+		// terms, as the body of a solved recursion whose binder another name
+		// named first, and the binders of their refinements the names that the
+		// input gives them. A refinement of a binder's type is skipped. A part of
+		// the output, in the scope of some of its binders, has none of them.
+		Table!(uint,string) leading,leadingRefinement;
+		if(!names.length){
+			auto i=result.original,o=result.reduction.output;
+			while(b.node(i).op==BoundOp.lambda&&b.node(o).op==BoundOp.lambda){
+				auto h=b.binderHint(i); if(h.name.length){ leading.set(o.id,h.name); leadingRefinement.set(o.id,h.refinement); }
+				i=b.at(b.node(i).a); o=b.at(b.node(o).a);
+				if(b.node(o).op==BoundOp.guard) o=b.at(b.node(o).b);
+			}
+		}
 		string fresh(string[] locals,string preferred=""){
 			if(!preferred.length) preferred="x";
 			string name=preferred; uint index;
@@ -1232,9 +1247,11 @@ struct FunctionSyntax{
 					auto fn=b.at(n.a),name=fresh(locals,b.binderHint(fn).name);
 					return "lim["~name~"→"~(n.data?"-∞":"∞")~"] "~render(b.at(b.node(fn).a),[name]~locals,depth+1);
 				case BoundOp.lambda,BoundOp.set:
-					auto h=b.binderHint(t),name=fresh(locals,!depth&&binder.length?binder:scoped?"x":h.name),param=typeName(pool.view(b.type(t)).fields[0],locals),bodyTerm=b.at(n.a),v=b.node(bodyTerm);
+					auto h=b.binderHint(t),kept=n.op==BoundOp.lambda?leading.get(t.id,""):"";
+					auto name=fresh(locals,!depth&&binder.length?binder:scoped?"x":kept.length?kept:h.name),param=typeName(pool.view(b.type(t)).fields[0],locals),bodyTerm=b.at(n.a),v=b.node(bodyTerm);
 					if(n.op==BoundOp.lambda&&v.op==BoundOp.guard){
-						auto bound=fresh(locals,h.refinement.length?h.refinement:name);
+						auto refinement=kept.length?leadingRefinement.get(t.id,""):h.refinement;
+						auto bound=fresh(locals,refinement.length?refinement:name);
 						param="{"~bound~":"~param~" | "~render(b.at(v.a),[bound]~locals,depth+1)~"}"; bodyTerm=b.at(v.b);
 					}
 					auto body=bodyOf(bodyTerm,name);

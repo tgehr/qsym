@@ -28,7 +28,12 @@ private Case[] cases(){
 		Case("FixedIdentity","μ(f:ℕ→ℕ).λ(n:ℕ).f(n)","λ(n:ℕ). undefined(ℕ)"),
 		Case("FixedDomain","domain(μ(f:ℕ→ℕ).λ(n:ℕ).f(n))","{n:ℕ | false}"),
 		Case("NestedTypes","λ(A:Type).λ(n:ℕ).A","λ(A:Type). λ(n:ℕ). A"),
-		Case("GlobalArgument","λ(n:ℕ).p(n)","λ(n:ℕ). p(n)","p:ℕ→𝔹")
+		Case("GlobalArgument","λ(n:ℕ).p(n)","λ(n:ℕ). p(n)","p:ℕ→𝔹"),
+		// The leading binders keep the input's names where the output shares its
+		// nodes with a sum, or a solved recursion, whose binder is named first.
+		Case("LeadingSum","λ(k:ℕ).∑(i:ℕ).[i=k]*i","λ(k:ℕ). k"),
+		Case("LeadingRefined","λ(k:ℕ).∑(i:ℕ).([i=k]*((i:ℚ)-3)⁻¹:ℚ)","λ(k:{k:ℕ | k≠3}). (k-3)⁻¹"),
+		Case("LeadingRecursion","λ(m:ℕ).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/((m:ℝ)+1))(k)","λ(m:ℕ). λ(k:ℕ). (((m+1)⁻¹)^k:ℝ)")
 	];
 }
 private void run(string directory=""){
