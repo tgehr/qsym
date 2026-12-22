@@ -35,20 +35,24 @@ build/edit-motion-tests: tests/edit_motion.d tools/edit.d tools/unicode.d Makefi
 test-edit-motion: build/edit-motion-tests
 	./build/edit-motion-tests
 
-# Compile the shared engine once per test mode; each executable keeps its own
-# main, unittest set, and certificate output directory. For example:
+# Compile the shared engine once per test mode, as a shared library that the
+# test executables load at run time, so that each of them holds only its own
+# code rather than a copy of the engine; each executable keeps its own main,
+# unittest set, and certificate output directory. For example:
 #   make -j4 build-tests    # compile only
 #   make -j4 test          # compile in parallel, then run every suite
 #   make -j4 verify        # same builds, followed by the existing Lean checks
 TEST_DFLAGS ?= -boundscheck=on
+# The engine and the executables share the runtime libraries too, and the
+# executables find the engine beside them.
+TEST_SHARED := -relocation-model=pic -link-defaultlib-shared
+TEST_RPATH := '-L-rpath=$$ORIGIN'
 
-build/libqsym-test.a: $(MODULES) $(GENERATED_D) $(UTIL_MODULES) Makefile | build
-	rm -f $@
-	$(DC) $(TEST_DFLAGS) $(IMPORTS) -lib -i $(MODULES) -od=build/test-core -of=$@
+build/libqsym-test.so: $(MODULES) $(GENERATED_D) $(UTIL_MODULES) Makefile | build
+	$(DC) $(TEST_DFLAGS) $(TEST_SHARED) $(IMPORTS) -shared -i $(MODULES) -od=build/test-core -of=$@
 
-build/libqsym-test-unit.a: $(MODULES) $(GENERATED_D) $(UTIL_MODULES) Makefile | build
-	rm -f $@
-	$(DC) $(TEST_DFLAGS) -unittest $(IMPORTS) -lib -i $(MODULES) -od=build/test-core-unit -of=$@
+build/libqsym-test-unit.so: $(MODULES) $(GENERATED_D) $(UTIL_MODULES) Makefile | build
+	$(DC) $(TEST_DFLAGS) $(TEST_SHARED) -unittest $(IMPORTS) -shared -i $(MODULES) -od=build/test-core-unit -of=$@
 
 # Syntax tests supply a different qsym.generated.rules, so they must not link
 # against the shared engine archive containing the production rules.
@@ -58,16 +62,16 @@ build/syntax.d build/Syntax.lean &: tests/syntax.qs build/rulec | build
 build/syntax-tests: tests/generated.d build/syntax.d build/Syntax.lean $(MODULES) $(UTIL_MODULES) Makefile
 	$(DC) $(TEST_DFLAGS) -unittest $(IMPORTS) -i tests/generated.d build/syntax.d -of=$@
 
-build/tests: tests/all.d tests/rules.d tools/edit.d tools/unicode.d build/libqsym-test-unit.a Makefile
-	$(DC) $(TEST_DFLAGS) -unittest $(IMPORTS) tests/all.d tests/rules.d tools/edit.d tools/unicode.d build/libqsym-test-unit.a -of=$@
+build/tests: tests/all.d tests/rules.d tools/edit.d tools/unicode.d build/libqsym-test-unit.so Makefile
+	$(DC) $(TEST_DFLAGS) $(TEST_SHARED) -unittest $(IMPORTS) tests/all.d tests/rules.d tools/edit.d tools/unicode.d build/libqsym-test-unit.so $(TEST_RPATH) -of=$@
 
 TEST_BINARIES := build/tests build/syntax-tests build/edit-motion-tests
 
 # $(1): executable name; $(2): source; $(3): optional unittest flag.
 define test_binary
 TEST_BINARIES += build/$(1)
-build/$(1): tests/$(2).d build/libqsym-test$(if $(3),-unit).a Makefile
-	$$(DC) $$(TEST_DFLAGS) $(3) $$(IMPORTS) $$< build/libqsym-test$(if $(3),-unit).a -of=$$@
+build/$(1): tests/$(2).d build/libqsym-test$(if $(3),-unit).so Makefile
+	$$(DC) $$(TEST_DFLAGS) $$(TEST_SHARED) $(3) $$(IMPORTS) $$< build/libqsym-test$(if $(3),-unit).so $$(TEST_RPATH) -of=$$@
 endef
 
 $(eval $(call test_binary,summation-tests,summation,))
