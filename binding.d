@@ -19228,6 +19228,19 @@ final class Bindings{
 		}
 	}
 
+	// Whether a term of a row is a tuple, a component of one at a literal place
+	// or a choice, which is there where its parts are.
+	private bool tupleDomain(uint id){
+		auto q=nodes[id];
+		if(q.op==BoundOp.pair||q.op==BoundOp.vectorCons) return true;
+		if(q.op==BoundOp.conditional) return !depends(at(q.a),1);
+		if(!depends(at(id),1)) return false;
+		if(q.op==BoundOp.first||q.op==BoundOp.rest) return true;
+		if(q.op!=BoundOp.get||nodes[q.b].op!=BoundOp.scalar) return false;
+		Number i; auto v=pool.view(types[nodes[q.a].type]);
+		return v.dimension.constant&&literalNumber(arena.at(nodes[q.b].data),i)&&i.im.zero&&i.re.small&&i.re.integer>=0&&cast(ulong)i.re.integer<v.length;
+	}
+	private bool lastComponent(BoundNode q){ return nodes[q.b].op==BoundOp.unit||nodes[q.b].op==BoundOp.vectorNil; }
 	private bool rankDomain(BoundTerm fixed_,out DomainRank rank,uint rounds=32,bool iterateOnly=false,Term escapeAt=Term.init,bool halfLine=false){
 		auto n=node(fixed_),ty=pool.view(type(fixed_));
 		bool scalar;
@@ -19257,6 +19270,15 @@ final class Bindings{
 		Term candidate; bool restricted;
 		Term visit(uint id){
 			auto q=nodes[id];
+			if(tupleDomain(id)){
+				if(q.op==BoundOp.conditional){
+					auto dp=leaf(q.a),p=scalarBody(at(q.a),argument),x=visit(q.b),y=visit(q.c);
+					if(dp==Term.init||p==Term.init||x==Term.init||y==Term.init) return Term.init;
+					return arena.or_(arena.and_(arena.and_(dp,p),x),arena.and_(arena.and_(dp,arena.not_(p)),y));
+				}
+				auto x=visit(q.a); if(x==Term.init||q.op!=BoundOp.pair&&q.op!=BoundOp.vectorCons||lastComponent(q)) return x;
+				auto y=visit(q.b); return y==Term.init?y:arena.and_(x,y);
+			}
 			if(!depends(at(id),1)) return leaf(id);
 			if(q.op==BoundOp.apply){
 				if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=1||depends(at(q.b),1)) return Term.init;
@@ -42184,7 +42206,12 @@ final class Bindings{
 				string leafProof(uint q){ foreach(j,l;r.leaves) if(l.node==q) return "("~prefix~".Leaf"~to!string(j)~".DomainCertificate.domain_correct "~eta~")"; assert(0,"missing rank leaf"); }
 				string value(uint q){ return "("~name(q)~".eval ξ "~env~")"; }
 				string dp(uint q){
-					auto z=nodes[q]; if(!depends(at(q),1)) return "(.pure (fun x => Value.Defined "~value(q)~"))";
+					auto z=nodes[q];
+					if(tupleDomain(q)){
+						if(z.op==BoundOp.conditional) return "(.either (.both (.pure (fun x => "~value(z.a)~" = some true)) "~dp(z.b)~") (.both (.pure (fun x => "~value(z.a)~" = some false)) "~dp(z.c)~"))";
+						return (z.op==BoundOp.pair||z.op==BoundOp.vectorCons)&&!lastComponent(z)?"(.both "~dp(z.a)~" "~dp(z.b)~")":dp(z.a);
+					}
+					if(!depends(at(q),1)) return "(.pure (fun x => Value.Defined "~value(q)~"))";
 					if(z.op==BoundOp.apply) return "(.call (fun x => "~value(z.b)~"))";
 					auto op=z.op==BoundOp.primitive?arena.view(arena.at(z.data)).op:Op.variable;
 					if(z.op==BoundOp.guard||op==Op.mask||op==Op.and_||op==Op.or_){
@@ -42193,8 +42220,20 @@ final class Bindings{
 					}
 					auto x=dp(z.a); return z.b==uint.max?x:"(.both "~x~" "~dp(z.b)~")";
 				}
+				bool closedTuple;
 				string erase(uint q){
-					auto z=nodes[q]; if(!depends(at(q),1)) return "Iff.rfl";
+					auto z=nodes[q];
+					// A tuple that reads no call is a part of the program as a whole.
+					if(tupleDomain(q)&&!depends(at(q),1)&&!closedTuple){ closedTuple=true; scope(exit) closedTuple=false; return "(show Value.Defined "~value(q)~" ↔ _ from "~erase(q)~")"; }
+					if(tupleDomain(q)){
+						if(z.op==BoundOp.conditional) return "((SetFixed.defined_choice _ _ _).trans (or_congr (and_congr Iff.rfl "~erase(z.b)~") (and_congr Iff.rfl "~erase(z.c)~")))";
+						if(z.op==BoundOp.pair||z.op==BoundOp.vectorCons){
+							auto lemma=z.op==BoundOp.pair?"SetFixed.defined_pair":"SetFixed.defined_cons";
+							return lastComponent(z)?"(("~lemma~"_last _).trans "~erase(z.a)~")":"(("~lemma~" _ _).trans (and_congr "~erase(z.a)~" "~erase(z.b)~"))";
+						}
+						return "(("~(z.op==BoundOp.first?"SetFixed.defined_first _":z.op==BoundOp.rest?"SetFixed.defined_rest _":"SetFixed.defined_get _ rfl (of_decide_eq_true rfl)")~").trans "~erase(z.a)~")";
+					}
+					if(!depends(at(q),1)) return "Iff.rfl";
 					if(z.op==BoundOp.apply) return "(SetFixed.defined_bind _ _)";
 					auto op=z.op==BoundOp.primitive?arena.view(arena.at(z.data)).op:Op.variable;
 					if(z.op==BoundOp.guard||op==Op.mask||op==Op.and_||op==Op.or_){
@@ -42219,7 +42258,12 @@ final class Bindings{
 					return z.arity==1?"(congrArg "~op~" "~x~")":"(congrArg₂ "~op~" "~x~" "~y~")";
 				}
 				string rankProof(uint q){
-					auto z=nodes[q]; if(!depends(at(q),1)) return "(SetFixed.pure_rank "~leafProof(q)~")";
+					auto z=nodes[q];
+					if(tupleDomain(q)){
+						if(z.op==BoundOp.conditional) return "(SetFixed.either_rank (SetFixed.both_rank (SetFixed.true_rank "~leafProof(z.a)~") "~rankProof(z.b)~") (SetFixed.both_rank (SetFixed.false_rank "~leafProof(z.a)~") "~rankProof(z.c)~"))";
+						return (z.op==BoundOp.pair||z.op==BoundOp.vectorCons)&&!lastComponent(z)?"(SetFixed.both_rank "~rankProof(z.a)~" "~rankProof(z.b)~")":rankProof(z.a);
+					}
+					if(!depends(at(q),1)) return "(SetFixed.pure_rank "~leafProof(q)~")";
 					if(z.op==BoundOp.apply){
 						if(r.step!=Term.init) return "(SetFixed.call_measure x "~constant(r.slope)~" "~constant(r.bound)~" "~constant(r.step)~" "~leafProof(z.b)~")";
 						if(previous==Term.init) return "(SetFixed.call_rank x "~leafProof(z.b)~")";

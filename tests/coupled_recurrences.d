@@ -8,7 +8,7 @@ import std.string:indexOf,lastIndexOf;
 import std.conv:to;
 @safe:
 private enum system="μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0,0) else (2*get(f(n sub 1),0)+get(f(n sub 1),1)+1,get(f(n sub 1),1)+1)";
-private struct Case {string name,source,vars; bool solved=true;}
+private struct Case {string name,source,vars; bool solved=true; string lemma="CoupledRecurrence.solve_matrix";}
 private Case[] cases(){ return [
  Case("User",system),
  Case("Diagonal","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (1,2) else (2*get(f(n sub 1),0),3*get(f(n sub 1),1))"),
@@ -20,9 +20,9 @@ private Case[] cases(){ return [
  Case("Real","μ(f:ℕ→ℝ^2).λ(n:ℕ).if n=0 then ((0:ℝ),0) else (2*get(f(n sub 1),0)+get(f(n sub 1),1)+1,get(f(n sub 1),1)+1)"),
  Case("Complex","μ(f:ℕ→ℂ^2).λ(n:ℕ).if n=0 then ((0:ℂ),0) else (2*get(f(n sub 1),0)+get(f(n sub 1),1)+1,get(f(n sub 1),1)+1)"),
  Case("Parameters","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (a,b) else (c*get(f(n sub 1),0)+get(f(n sub 1),1)+d,get(f(n sub 1),1)+1)","a:ℕ,b:ℕ,c:ℕ,d:ℕ"),
- Case("PartialSeed","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0 sub 1,0) else (get(f(n sub 1),0)+1,get(f(n sub 1),1)+1)","",false),
+ Case("PartialSeed","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0 sub 1,0) else (get(f(n sub 1),0)+1,get(f(n sub 1),1)+1)","",true,"SetFixed.defined_cons"),
  Case("Nonlinear","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)*get(f(n sub 1),1),get(f(n sub 1),1)+1)","",false),
- Case("WrongLag","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0,0) else (get(f(n sub 2),0)+1,get(f(n sub 1),1)+1)","",false),
+ Case("WrongLag","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0,0) else (get(f(n sub 2),0)+1,get(f(n sub 1),1)+1)","",true,"SetFixed.defined_cons"),
  Case("OutOfBounds","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0,0) else (get(f(n sub 1),2)+1,get(f(n sub 1),1)+1)","",false)
 ];}
 int main(string[] args){
@@ -36,7 +36,7 @@ int main(string[] args){
   if(c.name=="User"){
    auto expected=s.format(owner.arena,s.run(owner.arena,"λ(n:ℕ).(floorN(2*2^n-n-2),n)"));enforce(text==expected,"user closed form");
   }
-  auto proof=s.exportCertificate(owner.arena,r);if(c.solved)enforce(proof.indexOf("CoupledRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
+  auto proof=s.exportCertificate(owner.arena,r);if(c.solved)enforce(proof.indexOf(c.lemma)>=0,c.name~" missing solver proof");
   write(buildPath(directory,c.name~".lean"),proof);++certificates;
  }
  ulong x,y;

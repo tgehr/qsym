@@ -267,6 +267,10 @@ private Case[] cases(){
 		Case("TupleChoiceFibonacci","μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).(if n=0 then 0 else get(f(n sub 1),1),if n=0 then 1 else get(f(n sub 1),0)+get(f(n sub 1),1))","λ(n:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n))"),
 		Case("TupleChoiceChain","μ(v:ℕ→ℝ×ℝ).λ(n:ℕ).(if n=0 then 1 else get(v(n sub 1),0)/2+get(v(n sub 1),1)/3,if n=0 then 0 else get(v(n sub 1),0)/2+get(v(n sub 1),1)*2/3)","λ(n:ℕ). ((3/5·(1/6)^n+2/5:ℝ),(-3/5·(1/6)^n+3/5:ℝ))"),
 		Case("TupleChoiceMasks","μ(v:ℕ→ℝ×ℝ×ℝ).λ(n:ℕ).([n=0]+[¬(n=0)]·(get(v(n sub 1),0)/2),[¬(n=0)]·(get(v(n sub 1),0)/2+get(v(n sub 1),1)/2),[¬(n=0)]·(get(v(n sub 1),1)/2+get(v(n sub 1),2)))","λ(n:ℕ). (((1/2)^n:ℝ),(n·(1/2)^n:ℝ),((1/2)^n·(-n-1)+1:ℝ))"),
+		// Whether a recursion whose values are tuples is there everywhere.
+		Case("TupleTotalPair","λ(n:ℕ).defined((μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n≤1 then (n,n) else (get(f(n sub 1),0)*get(f(n sub 2),0)+1,get(f(n sub 1),1)))(n))","λ(n:ℕ). true"),
+		Case("TupleTotalMixed","λ(n:ℕ).defined((μ(f:ℕ→ℕ×ℝ).λ(n:ℕ).if n=0 then ((1,0):ℕ×ℝ) else ((2*get(f(n sub 1),0),get(f(n sub 1),1)/((n:ℝ)+1)):ℕ×ℝ))(n))","λ(n:ℕ). true"),
+		Case("TupleTotalWhole","λ(n:ℕ).defined((μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (0,1) else f(n sub 1))(n))","λ(n:ℕ). true"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -727,6 +731,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
 		if(c.name.indexOf("TupleChoice")==0) enforce(proof.indexOf("Recursion.choice_conditional ")>=0,c.name~" missing choice of tuples");
+		if(c.name.indexOf("TupleTotal")==0) enforce(proof.indexOf("SetFixed.defined_choice ")>=0,c.name~" missing domain of a choice of tuples");
 		if(c.name.indexOf("Accumulate")==0&&c.name.indexOf("Accumulator")!=0||c.name.indexOf("Polynomial")==0) enforce(proof.indexOf("Accumulate.value_of_rows ")>=0,c.name~" missing recursions on the coefficients");
 		if(c.name.indexOf("Kept")==0) enforce(proof.indexOf("Recursion.fixed_kept ")>=0,c.name~" missing recursion on some components of the state");
 		if(c.name.indexOf("Let")==0) enforce(proof.indexOf(".beta ")>=0,c.name~" missing reduced application");
