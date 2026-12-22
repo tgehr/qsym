@@ -14524,6 +14524,34 @@ final class Bindings{
 		auto ctx=context(t); foreach(i;0..contexts[ctx.index].length){ Sort s; if(pool.scalarSort(type(variable(ctx,cast(uint)i)),s)&&keptRecursions(t.id,cast(uint)i)) return true; }
 		return false;
 	}
+	// A distribution without recursions and without calls of kernels.
+	private bool plainLaw(uint id){
+		Table!(uint,bool) seen; uint count;
+		bool visit(uint x){
+			if(seen.get(x,false)) return true; seen.set(x,true); if(++count>4096) return false;
+			auto q=nodes[x];
+			with(BoundOp) if(q.op==fixed||q.op==global||q.op==distributionFixed||q.op==distributionRetry||q.op==distributionKernel||q.op==distributionPathDown||q.op==distributionPathUp||q.op==distributionRange||
+				q.op==apply&&pool.view(types[q.type]).kind==TypeKind.distribution) return false;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!visit(c)) return false;
+			return true;
+		}
+		return visit(id);
+	}
+	// Two terms that differ in their scalars only.
+	private bool sameFrame(uint x,uint y,uint depth=0){
+		if(x==y) return true; auto p=nodes[x],q=nodes[y]; Sort s; if(depth>256||p.type!=q.type) return false;
+		if(pool.scalarSort(types[p.type],s)) return true;
+		if(p.op!=q.op||p.data!=q.data) return false;
+		foreach(k,u;[p.a,p.b,p.c]){ auto w=[q.a,q.b,q.c][k]; if((u==uint.max)!=(w==uint.max)||u!=uint.max&&!sameFrame(u,w,depth+1)) return false; }
+		return true;
+	}
+	// Whether a scalar of the first is smaller in the second, of the same frame.
+	private bool smallerScalars(uint x,uint y,uint depth=0){
+		Sort s; if(x==y||depth>256) return false;
+		if(pool.scalarSort(types[nodes[x].type],s)) return scalarSize(y,null)<scalarSize(x,null);
+		auto p=nodes[x],q=nodes[y]; foreach(k,u;[p.a,p.b,p.c]) if(u!=uint.max&&smallerScalars(u,[q.a,q.b,q.c][k],depth+1)) return true;
+		return false;
+	}
 	// Count retained sums, over the naturals or up to a bound, and distribution
 	// observations that depend on this binder, including each occurrence of a
 	// shared term.
@@ -21238,7 +21266,7 @@ final class Bindings{
 		Table!(uint,bool) appliedKernels;
 		// The bodies of functions that were normalized with their variable
 		// as a scalar variable: once each.
-		Table!(uint,bool) opened;
+		Table!(uint,bool) opened,lawsRead;
 		// Independent observations can ask for the same checked scalar solution.
 		Table!(ulong,uint) solutionIndices;
 		uint recordSolution(RecurrenceSolution solution){
@@ -40233,6 +40261,51 @@ final class Bindings{
 			with(BoundOp) if(current.op==guard||current.op==lambda||current.op==conditional||current.op==finiteSum||primitiveOp(t.id,Op.mask)){
 				uint left,right,extra; auto target=underTest(t,0,true,left,right,extra);
 				if(target!=BoundTerm.init){ step=emit(BindingRule.scalarUnderTest,t.id,target.id,left,right,extra); return target; }
+			}
+			// The scalars of a distribution under a function of a scalar read as they
+			// do where its variable is a parameter, if one of them is smaller there:
+			// the weights, the points and the bounds are no terms that the pointwise
+			// normalization reads.
+			if(current.op==BoundOp.lambda&&!massRows){
+				auto body=at(current.a); Sort sort; auto ty=type(body); while(pool.view(ty).kind==TypeKind.function_) ty=pool.view(ty).fields[1];
+				bool apart=pool.view(ty).kind==TypeKind.distribution&&pool.scalarSort(type(variable(context(body),0)),sort)&&!lawsRead.get(body.id,false)&&plainLaw(body.id);
+				// With the outermost of these functions.
+				if(apart) foreach(i;0..contexts[ctx.index].length){ Sort s; if(pool.scalarSort(type(variable(ctx,cast(uint)i)),s)&&depends(t,cast(uint)i)) apart=false; }
+				if(apart){
+					lawsRead.set(body.id,true);
+					auto index=freshScalarIndex(body.id); auto argument=arena.variable(sort,index);
+					BoundTerm[] values=[scalar(ctx,argument)]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
+					auto source=substitute(body,ctx,values),inside=visitFully(source,1);
+					if(steps<budget&&inside.output!=source.id){
+						auto closed=closeOver(at(inside.output),context(body),argument);
+						if(closed!=body&&!sameNestedBody(closed.id,body.id,sort)&&(sameFrame(body.id,closed.id)?smallerScalars(body.id,closed.id):boundNodes(closed.id)<boundNodes(body.id))){
+							lawsRead.set(closed.id,true);
+							auto next=inheritHint(t,lambda(closed)); step=emit(BindingRule.lambdaOpened,t.id,next.id,inside.proof,uint.max,index); return next;
+						}
+					}
+				}
+			}
+			// So does a weight that is not there everywhere: where it has the domain
+			// of its normal form that alone, and else under its domain.
+			if(current.op==BoundOp.distributionScale&&!massRows&&nodes[current.a].op==BoundOp.scalar&&!arena.isNumber(arena.at(nodes[current.a].data))){
+				auto source=arena.at(nodes[current.a].data),opts=Options(DensityMode.preserve,true),value=simplify(arena,source,opts),y=arena.castTo(value.output,arena.sort(source));
+				auto there=simplifyDomain(arena,source,[],opts);
+				if(!value.exhausted&&!there.exhausted&&y!=source&&!sameScalar(y,source)){
+					auto within=guard(scalar(ctx,there.output),scalar(ctx,y)),form=within; scalarDomains~=ScalarDomain(source,there,value);
+					auto proof=emit(BindingRule.scalarSimplify,current.a,within.id,uint.max,uint.max,cast(uint)(scalarDomains.length-1));
+					auto same=simplifyDomain(arena,y,[],opts),again=simplify(arena,y,opts);
+					if(!same.exhausted&&!again.exhausted&&same.output==there.output&&arena.castTo(again.output,arena.sort(y))==y&&within.id!=nodes[within.id].b){
+						form=scalar(ctx,y); scalarDomains~=ScalarDomain(y,same,again);
+						proof=emit(BindingRule.trans,current.a,form.id,proof,emit(BindingRule.converse,within.id,form.id,emit(BindingRule.scalarSimplify,form.id,within.id,uint.max,uint.max,cast(uint)(scalarDomains.length-1))));
+					}
+					auto next=distribution(ctx,BoundOp.distributionScale,[form,at(current.b)]);
+					step=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,current.b,current.b)); return next;
+				}
+			}
+			// The guard of a weight, or of one of two parts, as that of the whole.
+			if((current.op==BoundOp.distributionScale||current.op==BoundOp.distributionAdd)&&!massRows&&(guarded(current.a)||guarded(current.b))){
+				bool right=!guarded(current.a); auto g=nodes[right?current.b:current.a];
+				auto next=guard(at(g.a),distribution(ctx,current.op,right?[at(current.a),at(g.b)]:[at(g.b),at(current.b)])); step=emit(BindingRule.distributionGuard,t.id,next.id,uint.max,uint.max,right?1:0); return next;
 			}
 			// Whether a literal is in the domain of a function is there.
 			if(current.op==BoundOp.holds&&nodes[current.a].op==BoundOp.member){

@@ -229,6 +229,7 @@ unittest {
     auto session = Session.open(), a = session.arena;
     Report joint(string point, string axis) {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto expr = "bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).δ(" ~ point ~ "))";
         return graphReport(a,syntax.run(a,expr),axis);
     }
@@ -247,6 +248,7 @@ unittest {
     auto session = Session.open(), a = session.arena;
     Report weighted(string prior, string likelihood, bool normalize = true) {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto expr = "bindD(weightD(λ(t:ℝ)." ~ prior ~ ",lebesgueD())," ~
             "λ(x:ℝ).scaleD(" ~ likelihood ~ ",δ((x,1-x))))";
         return graphReport(a,syntax.run(a,expr),"x,y",normalize);

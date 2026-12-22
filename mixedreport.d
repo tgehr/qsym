@@ -565,6 +565,7 @@ unittest {
     auto session = Session.open(), a = session.arena;
     MixedReport sum(string left, string right, string output = "x+y") {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         string draw(string f) { return "weightD(λ(t:ℝ)." ~ f ~ ",lebesgueD())"; }
         auto input = "bindD(" ~ draw(left) ~ ",λ(x:ℝ).bindD(" ~ draw(right) ~
             ",λ(y:ℝ).δ(" ~ output ~ ")))";
@@ -600,6 +601,7 @@ unittest {
             body = text("bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(u",i,":ℝ).",body,")");
         }
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto r = smoothReport(a,syntax.run(a,body),"k");
         assert(r.law.literal.indexOf("groupLaw") >= 0);
         assert(r.law.density.indexOf("choose(") >= 0 && r.law.density.indexOf("k'") >= 0);
@@ -610,6 +612,7 @@ unittest {
     // covered by this proof.
     MixedReport smooth(string mean, string normalizer = "sqrt(4*π)") {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto draw = "weightD(λ(t:ℝ)." ~ uniform ~ ",lebesgueD())";
         auto kernel = "weightD(λ(t:ℝ).exp(-(t-(" ~ mean ~ "))^2/4)/" ~ normalizer ~ ",lebesgueD())";
         auto input = "bindD(" ~ draw ~ ",λ(x:ℝ).bindD(" ~ draw ~ ",λ(y:ℝ)." ~ kernel ~ "))";
@@ -636,6 +639,7 @@ unittest {
                 "lebesgueD()),λ(x",i,":ℝ).",body,")");
         }
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         bool singleton;
         return affineGaussian(a,syntax.run(a,body),false,singleton);
     }
@@ -652,6 +656,7 @@ unittest {
     enum prior = "weightD(λ(t:ℝ).exp(-(t-1)^2/4)/sqrt(4*π),lebesgueD())";
     MixedReport check(string branch, string factor = "1/3") {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         bool singleton;
         auto term = "bindD(" ~ prior ~ ",λ(x:ℝ).addD(scaleD(" ~ factor ~ "," ~ branch ~
             "),scaleD(2/3,δ(x))))";

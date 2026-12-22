@@ -298,6 +298,7 @@ unittest {
     enum unit = "weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD())";
     Report image(string expression, string axis) {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto model = syntax.run(a,"bindD("~unit~",λ(x:ℝ).bindD("~unit~",λ(y:ℝ).bindD("~
             unit~",λ(z:ℝ).δ("~expression~"))))");
         return productImage(a,model,axis,true);

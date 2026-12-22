@@ -186,6 +186,7 @@ unittest {
     auto session = Session.open(), a = session.arena;
     UniformReport report(string source) {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         return uniformReport(a,syntax.run(a,source));
     }
     string uniform(string bounds, string height) {

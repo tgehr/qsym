@@ -1419,6 +1419,7 @@ unittest {
     }
     SplineReport sum(string output, string upper = "1") {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto term = draw("x","1",draw("y",upper,draw("z","1","δ(" ~ output ~ ")")));
         return splineReport(a,syntax.run(a,term));
     }
@@ -1482,6 +1483,7 @@ unittest {
     enum pair = "bindD(" ~ u ~ ",λ(x:ℝ).bindD(" ~ u ~ ",λ(y:ℝ).δ(x+y)))";
     SplineReport nested(string output) {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto input = "bindD(" ~ pair ~ ",λ(t:ℝ).bindD(" ~ u ~ ",λ(z:ℝ).δ(" ~ output ~ ")))";
         return splineReport(a,syntax.run(a,input));
     }

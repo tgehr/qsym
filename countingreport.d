@@ -122,6 +122,7 @@ unittest {
     auto session = Session.open(), a = session.arena;
     CountingReport report(string x, string ratio="2/3", string initial="1/3") {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto term = "sumD(λ(i:ℕ).scaleD(1/2*(1/2)^i,sumD(λ(j:ℕ).scaleD(" ~
             initial ~ "*(" ~ ratio ~ ")^j,δ(δ(" ~ x ~ "))))))";
         return countingReport(a,syntax.run(a,term),true,"r");
@@ -142,6 +143,7 @@ unittest {
     // coordinates beyond the former fixed-size affine representation.
     CountingReport many(string point) {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         import std.conv : to;
         string expression = "δ(" ~ point ~ ")";
         foreach_reverse (j; 0..9) {
@@ -164,6 +166,7 @@ unittest {
 
     CountingReport counts(string x, string rate="1", bool markers=true, string exp="-1") {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         auto point = markers ? "δ(δ(" ~ x ~ "))" : "δ(" ~ x ~ ")";
         auto term = "sumD(λ(i:ℕ).scaleD(exp(" ~ exp ~ ")*(" ~ rate ~ ")^i/tgamma(1+i)," ~
             "sumD(λ(j:ℕ).scaleD(exp(-3)*3^j/tgamma(1+j)," ~ point ~ "))))";

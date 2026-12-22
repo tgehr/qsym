@@ -289,11 +289,13 @@ unittest {
     auto session = Session.open(), a = session.arena;
     PowerSeriesReport report(string source, bool markers=false, string axis="i") {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         return powerSeriesReport(a,syntax.run(a,source),markers,axis);
     }
     PowerSeriesReport checked(string condition = "0≤l", string weight = "exp(-l)*l^n",
                               string point = "n", string fallback = "δ(zeroD(ℕ))") {
         auto syntax = new FunctionSyntax;
+        syntax.unfinished = true;
         syntax.declare("l:ℝ");
         syntax.declare("p:ℝ");
         auto source = "if " ~ condition ~ " then sumD(λ(n:ℕ).scaleD(" ~ weight ~
