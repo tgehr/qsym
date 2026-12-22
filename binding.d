@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,tupleChoice,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1464,6 +1464,119 @@ final class Bindings{
 		foreach(i;others) value=apply(value,get(p,scalar(inP,arena.natural_(i))));
 		foreach(i;order) own~=get(p,scalar(inP,arena.natural_(i)));
 		return apply(lambda(inheritHint(fn,lambda(apply(value,own.length==1?own[0]:tuple(inP,own,state))))),recursion);
+	}
+	// The component i of a call f(a) of the recursion that is the variable k+1
+	// under the k functions around a term of its rows, get(f(a),i), and a.
+	private uint callComponent(uint x,uint k,out uint argument){
+		auto q=nodes[x]; ulong i;
+		if(q.op==BoundOp.get){ if(!naturalLiteral(q.b,i)||i>=16) return uint.max; }
+		else if(q.op!=BoundOp.first) return uint.max;
+		auto p=nodes[q.a]; while(p.op==BoundOp.rest){ ++i; p=nodes[p.a]; }
+		if(p.op!=BoundOp.apply||nodes[p.a].op!=BoundOp.variable||nodes[p.a].data!=k+1) return uint.max;
+		argument=p.b; return cast(uint)i;
+	}
+	// The components of a recursion on tuples in groups of those that read each
+	// other, each after the groups that it reads: its rows choose between
+	// tuples and calls, and read the recursion through components of its calls
+	// at arguments that do not. No groups where all are in one.
+	private struct ComponentGroup{ uint[] own,given; }
+	private ComponentGroup[] componentGroups(uint fn){
+		if(nodes[fn].op!=BoundOp.lambda) return null;
+		auto fields=stateFields(pool.view(type(at(fn))).fields[1]); if(fields.length<2||fields.length>16) return null;
+		auto count=cast(uint)fields.length; auto reads=new uint[count]; Table!(uint,uint) known;
+		// The components that a term reads, as a set of bits.
+		bool go(uint x,uint k,ref uint read){
+			if(!depends(at(x),k+1)) return true;
+			auto old=known.get(x,uint.max); if(old!=uint.max){ read|=old; return true; }
+			uint own,a; auto i=callComponent(x,k,a); auto q=nodes[x];
+			if(i!=uint.max){ if(depends(at(a),k+1)) return false; own=1u<<i; }
+			else{
+				if(q.op==BoundOp.variable) return false;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!go(c,bindsVariable(q.op)?k+1:k,own)) return false;
+			}
+			known.set(x,own); read|=own; return true;
+		}
+		bool rows(uint x){
+			auto q=nodes[x];
+			if(q.op==BoundOp.conditional){
+				uint test; if(!go(q.a,0,test)) return false;
+				foreach(ref r;reads) r|=test;
+				return rows(q.b)&&rows(q.c);
+			}
+			if(q.op==BoundOp.apply&&directRecursiveCall(q,1)&&!depends(at(q.b),1)){ foreach(i,ref r;reads) r|=1u<<i; return true; }
+			auto parts=tupleParts(x); if(parts.length!=count) return false;
+			foreach(i,p;parts) if(!go(p,0,reads[i])) return false;
+			return true;
+		}
+		if(!rows(nodes[fn].a)) return null;
+		auto closure=reads.dup; foreach(j;0..count) foreach(i;0..count) if(closure[i]>>j&1) closure[i]|=closure[j];
+		ComponentGroup[] groups; uint done;
+		while(done!=(1u<<count)-1){
+			auto before=done;
+			foreach(i;0..count) if(!(done>>i&1)){
+				ComponentGroup g; uint own=1u<<i,given;
+				foreach(j;0..count) if(closure[i]>>j&1&&closure[j]>>i&1) own|=1u<<j;
+				foreach(j;0..count) if(own>>j&1) given|=reads[j];
+				given&=~own; if(given&~done) continue;
+				foreach(j;0..count){ if(own>>j&1) g.own~=j; if(given>>j&1) g.given~=j; }
+				groups~=g; done|=own;
+			}
+			if(done==before) return null;
+		}
+		return groups.length>1?groups:null;
+	}
+	// The recursion on the components `own` for the others that it reads:
+	// λ s. μ g. λ n. the rows of these components, with g for them and a
+	// function s for each of the others, `given`. `moved` maps the nodes of the
+	// rows to those of these.
+	private BoundTerm componentRecursion(BoundTerm t,const(uint)[] own,const(uint)[] given,ref Table!(uint,uint) moved){
+		auto fn=at(node(t).a),arrow=pool.view(type(fn)),fields=stateFields(arrow.fields[1]),inside=context(t);
+		TypeId[] parts; foreach(i;own) parts~=fields[i];
+		auto result=parts.length==1?parts[0]:pool.tuple(parts); foreach(j;given) inside=push(inside,pool.function_(arrow.fields[0],fields[j]));
+		auto extra=cast(uint)given.length;
+		BoundTerm move(uint x,Scope to,uint k) @safe{
+			auto old=moved.get(x,uint.max); if(old!=uint.max) return at(old);
+			auto q=nodes[x]; BoundTerm r; uint a; auto i=callComponent(x,k,a);
+			if(i!=uint.max){
+				auto argument=move(a,to,k); size_t j; while(j<own.length&&own[j]!=i) ++j;
+				if(j<own.length){ r=apply(variable(to,k+1),argument); if(own.length>1) r=get(r,scalar(to,arena.natural_(j))); }
+				else foreach(o,c;given) if(c==i) r=apply(variable(to,cast(uint)(k+1+extra-o)),argument);
+				enforce(r!=BoundTerm.init,"a component that is not known");
+			}else if(q.op==BoundOp.variable){
+				enforce(q.data!=k+1,"a recursion read as a whole"); r=variable(to,q.data<=k?q.data:q.data+extra);
+			}else if(q.op==BoundOp.scalar) r=scalar(to,arena.at(q.data));
+			else if(bindsVariable(q.op)){
+				auto body=move(q.a,push(to,types[contexts[nodes[q.a].context].type]),k+1);
+				r=inheritHint(at(x),q.op==BoundOp.lambda?lambda(body):q.op==BoundOp.set?set(body):functionFixed(body,false));
+			}else{
+				BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) children~=move(c,to,k);
+				r=rebuild(at(x),to,children);
+			}
+			moved.set(x,r.id); return r;
+		}
+		BoundTerm rows(uint x,Scope to){
+			auto q=nodes[x];
+			if(q.op==BoundOp.conditional){
+				auto test=move(q.a,to,0),yes=rows(q.b,to),no=rows(q.c,to); if(result!=scalarType(Sort.boolean)) return conditional(test,yes,no);
+				// As a formula, as a choice between Booleans is written.
+				BoundTerm both(BoundTerm p,BoundTerm q){ return primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[p,q]); }
+				return primitive(arena.or_(arena.boolean(false),arena.boolean(false)),[both(test,yes),both(primitive(arena.not_(arena.boolean(false)),[test]),no)]);
+			}
+			if(q.op==BoundOp.apply) return apply(variable(to,1),move(q.b,to,0));
+			auto parts_=tupleParts(x); BoundTerm[] values; foreach(i;own) values~=move(parts_[i],to,0);
+			return values.length==1?values[0]:tuple(to,values,result);
+		}
+		auto body=rows(node(fn).a,push(push(inside,pool.function_(arrow.fields[0],result)),arrow.fields[0]));
+		auto recursion=inheritHint(t,functionFixed(inheritHint(fn,lambda(body)),false));
+		foreach(_;given) recursion=lambda(recursion);
+		return recursion;
+	}
+	// The recursions on tuples that are not solved by their components.
+	private Table!(uint,bool) unsolvedComponents;
+	// λ t. λ n. get(t(n),i): a component of a function whose values are tuples.
+	private BoundTerm componentSelector(Scope outer,TypeId of,size_t i){
+		auto c=push(push(outer,of),pool.view(of).fields[0]);
+		return lambda(lambda(get(apply(variable(c,1),variable(c,0)),scalar(c,arena.natural_(i)))));
 	}
 	// The recursions that are read as they are while a reading in another form
 	// is tried.
@@ -29996,6 +30109,48 @@ final class Bindings{
 		// The recursion on masses is written as the solvers read rows, and the
 		// mass of the unfolding at point masses with given masses normalizes
 		// to what it does.
+		// A recursion on tuples as the tuple of its components, each solved for
+		// those that it reads.
+		Result componentsAt(BoundTerm t,uint depth){
+			auto miss=Result(uint.max,uint.max);
+			if(unsolvedComponents.get(t.id,false)) return miss;
+			auto fail(){ unsolvedComponents.set(t.id,true); return miss; }
+			auto groups=componentGroups(node(t).a); if(!groups.length||!programBody(at(node(t).a))) return fail();
+			{
+				asTheyAre~=t.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
+				auto direct=tryForward(t); if(direct!=uint.max&&!containsFixed(direct)) return miss;
+			}
+			auto whole=domain(t),everywhere=tryForward(whole);
+			if(everywhere==uint.max||nodes[everywhere].op!=BoundOp.set||!isTrue(nodes[everywhere].a,true)) return fail();
+			auto outer=context(t),arrow=pool.view(type(t)),fields=stateFields(arrow.fields[1]); auto values=new BoundTerm[fields.length];
+			BoundTerm[] sources; uint[] outputs;
+			foreach(g;groups){
+				Table!(uint,uint) moved; auto source=componentRecursion(t,g.own,g.given,moved);
+				foreach(j;g.given) source=apply(source,values[j]);
+				auto trial=tryForward(source); if(trial==uint.max||containsFixed(trial)||nodes[trial].op!=BoundOp.lambda) return fail();
+				auto total=tryForward(lambda(defined(at(nodes[trial].a)))); if(total==uint.max||nodes[total].op!=BoundOp.lambda||!isTrue(nodes[total].a,true)) return fail();
+				sources~=source; outputs~=trial;
+				foreach(k,i;g.own) values[i]=g.own.length==1?at(trial):apply(componentSelector(outer,types[nodes[trial].type],k),at(trial));
+			}
+			// The reading: that it is there everywhere, and for each group its
+			// components, those that it reads, its recursion for these, the solution,
+			// and that this is there everywhere.
+			auto present=visit(whole,depth+1); if(present.output!=everywhere) return fail();
+			uint[] reading=[present.proof,cast(uint)groups.length];
+			foreach(m,g;groups){
+				auto solution=visit(sources[m],depth+1); if(solution.output!=outputs[m]) return fail();
+				auto total=visit(lambda(defined(at(nodes[outputs[m]].a))),depth+1); if(!isTrue(nodes[total.output].a,true)) return fail();
+				reading~=cast(uint)g.own.length~g.own~cast(uint)g.given.length~g.given~[sources[m].id,outputs[m],solution.proof,total.proof];
+			}
+			// (λ s. λ n. (s_0(n),…)) applied to the components.
+			auto inside=outer; foreach(f;fields) inside=push(inside,pool.function_(arrow.fields[0],f));
+			auto last=push(inside,arrow.fields[0]); BoundTerm[] parts;
+			foreach(i;0..fields.length) parts~=apply(variable(last,cast(uint)(fields.length-i)),variable(last,0));
+			auto target=inheritHint(at(node(t).a),lambda(tuple(last,parts,arrow.fields[1]))); foreach(_;fields) target=lambda(target);
+			foreach(v;values) target=apply(target,v);
+			massReadings~=reading;
+			return Result(target.id,emit(BindingRule.fixedComponents,t.id,target.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
+		}
 		// A value of a type of numbers, Booleans and tuples of these: all zeros.
 		BoundTerm zeroOf(Scope c,TypeId t){
 			Sort sort; if(pool.scalarSort(t,sort)) return scalar(c,sort==Sort.boolean?arena.boolean(false):arena.number(Number(0),sort));
@@ -32433,6 +32588,16 @@ final class Bindings{
 						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 						return Result(next.id,uint.max);
 					}
+				}
+			}
+			// A recursion on tuples whose components read each other in one direction
+			// only, where it is not solved as it is and is solved component by
+			// component, or by groups of components that read each other.
+			if(domains&&steps<budget&&n.op==BoundOp.fixed&&nodes[n.a].op==BoundOp.lambda&&!readAsItIs(t.id)){
+				auto solved=componentsAt(t,depth);
+				if(solved.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),solved.proof);
+					return Result(solved.output,uint.max);
 				}
 			}
 			// Normalize offsets and projections before analyzing recursive
@@ -42088,6 +42253,16 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedShift){ rankedStep[p.from]=true; rankedStep[nodes[nodes[p.to].a].a]=true; }
 			// So does one that is a polynomial in its accumulator, and those of its
 			// coefficients.
+			if(p.rule==BindingRule.fixedComponents){
+				// The recursion and those on its components, through their bodies.
+				rankedStep[p.from]=true; auto reading=result.massReadings[p.extra]; size_t at_=2;
+				foreach(_;0..reading[1]){
+					at_+=1+reading[at_]; auto given=reading[at_]; at_+=1+given; auto source=reading[at_];
+					foreach(j;0..given) source=nodes[source].a;
+					foreach(j;0..given) source=nodes[source].a;
+					rankedStep[source]=true; at_+=4;
+				}
+			}
 			if(p.rule==BindingRule.accumulatorPolynomial){ rankedStep[p.from]=true; foreach(r;result.massReadings[p.extra][5..$]) rankedStep[r]=true; }
 			if(p.rule==BindingRule.loopPolynomial) foreach(r;result.massReadings[result.massReadings[p.extra][0]][5..$]) rankedStep[r]=true;
 			if(p.rule==BindingRule.fixedPeel){ rankedStep[p.from]=true; rankedStep[nodes[nodes[nodes[p.to].a].b].a]=true; }
@@ -44515,16 +44690,17 @@ final class Bindings{
 		// That a term has in the environment S the value that its image has in
 		// D, which differ in the values of a recursion, the variable k+1 under
 		// the k functions around the term: node by node, by `call` at its calls.
-		string congruence(uint x,string S,string D,uint k,scope uint delegate(uint) @safe image,scope string delegate(uint,string,string,uint) @safe call) @safe{
-			auto q=nodes[x]; string p;
-			string of(uint y){ return congruence(y,S,D,k,image,call); }
+		// With `components`, a call is read by its components alone.
+		string congruence(uint x,string S,string D,uint k,scope uint delegate(uint) @safe image,scope string delegate(uint,string,string,uint) @safe call,bool components=false) @safe{
+			auto q=nodes[x]; string p; uint a;
+			string of(uint y){ return congruence(y,S,D,k,image,call,components); }
 			if(!depends(at(x),k+1)) p="rfl";
-			else if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1) p=call(x,S,D,k);
+			else if(components?callComponent(x,k,a)!=uint.max:q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1) p=call(x,S,D,k);
 			else if(bindsVariable(q.op)){
 				enforce(q.op!=BoundOp.set,"a set that reads a recursion");
 				auto t=leanType(types[contexts[nodes[q.a].context].type]),z="z"~to!string(k);
 				string under(string env){ return "(Binding.Env.cons (a := "~t~") (some "~z~") "~env~")"; }
-				p="(congrArg some (funext (fun ("~z~" : ("~t~" : Binding.Ty).denote) => "~congruence(q.a,under(S),under(D),k+1,image,call)~")))";
+				p="(congrArg some (funext (fun ("~z~" : ("~t~" : Binding.Ty).denote) => "~congruence(q.a,under(S),under(D),k+1,image,call,components)~")))";
 				if(q.op==BoundOp.fixed) p="(congrArg Recursion.fixedValue "~p~")";
 			}else if(q.op==BoundOp.conditional) p="(Binding.conditional_congr "~of(q.a)~" "~of(q.b)~" "~of(q.c)~")";
 			else{
@@ -44824,6 +45000,93 @@ final class Bindings{
 			return "let reads := "~reads~"\n    Accumulate.observed_at "~O~" ((congrArg Distribution.massValue "~missing~").trans Distribution.mass_missing)\n    (Distribution.Atomic.ranked_"~(kernel?"functionValue":"fixedValue")~" reads) "~kept.target~
 				"\n    (Accumulate.observed "~K~" "~F~" (Distribution.Atomic.rankedValue_unfold reads) "~O~" "~T~" "~form.make~" "~form.counter~" "~form.accumulator~" Accumulate."~form.shape~"_state\n    "~linear~" "~
 				kept.h~"\n    "~kept.zero~"\n    "~kept.below~"\n    "~kept.step~") ("~name(call.b)~".eval ξ ρ)";
+		}
+		// That a recursion on tuples F is the tuple of its components: each group
+		// of them solves the rows of its recursion for the others, which are the
+		// rows of these components, and is its value, which is there everywhere.
+		string componentsProof(BoundTerm source,uint target,const(uint)[] reading){
+			auto arrow=pool.view(types[nodes[source.id].type]),whole=arrow.fields[1],fields=stateFields(whole),rows=nodes[nodes[source.id].a].a;
+			auto src=to!string(source.id)~dimArg~" γ ξ ρ",A="("~leanType(arrow.fields[0])~" : Binding.Ty).denote",T="("~leanType(whole)~" : Binding.Ty).denote";
+			enum application="(fun f x => f.bind (fun g => x.bind g))";
+			// A component of a tuple that may be missing.
+			string component(TypeId[] f,TypeId of,size_t i,string x){
+				auto start=tupleSuffix(f,of); foreach(j;0..i<start?i:start) x="("~x~".map Prod.snd)";
+				return i<start?"("~x~".map Prod.fst)":"(Tensor.getValue "~x~" (some "~to!string(i-start)~"))";
+			}
+			string cons(TypeId t,string v,string env){ return "(Binding.Env.cons (a := "~leanType(t)~") (some "~v~") "~env~")"; }
+			string S="(Binding.Env.cons (a := "~leanType(arrow.fields[0])~") (some n) "~cons(types[nodes[source.id].type],"F","ρ")~")";
+			string proof="let F := FixedPoint.value (rec"~src~").functional;
+    have unfold : ∀ n, F n = "~name(rows)~".eval ξ "~S~" := fun n => ((rec"~src~").unfold n).symm.trans (congrFun (Option.some.inj (body"~src~" F)) n).symm;
+    "~
+				"have total : ∀ n, Value.Defined (F n) := Recursion.total_of_domain ((congrArg Binding.inputDomain (fixed"~src~")).symm.trans (Binding.Reduction.sound "~proofName(reading[0])~" ξ ρ)) (fun _ => rfl);
+    "~
+				"have there : ∀ n, Value.Defined ("~name(rows)~".eval ξ "~S~") := fun n => Eq.subst (motive := fun v => Value.Defined v) (unfold n) (total n);
+";
+			// A component as a function of the argument.
+			string known(size_t i){ return "(fun (n : "~A~") => "~component(fields,whole,i,"(F n)")~")"; }
+			auto kinds=new string[fields.length]; size_t at_=2;
+			foreach(m;0..reading[1]){
+				auto own=reading[at_+1..at_+1+reading[at_]]; at_+=1+own.length; auto given=reading[at_+1..at_+1+reading[at_]]; at_+=1+given.length;
+				auto applied=reading[at_],solution=reading[at_+1],solutionProof=reading[at_+2],totalProof=reading[at_+3]; at_+=4;
+				Table!(uint,uint) moved; auto K=componentRecursion(source,own,given,moved);
+				auto inner=K.id; foreach(_;given) inner=nodes[inner].a;
+				TypeId[] parts; foreach(i;own) parts~=fields[i];
+				auto gType=types[nodes[inner].type],part=pool.view(gType).fields[1]; bool single=own.length==1;
+				// The group of a tuple, and its components again.
+				string group(string x){ if(single) return component(fields,whole,own[0],x); string[] v; foreach(i;own) v~=component(fields,whole,i,x); return evaluatedTuple(parts,part,v); }
+				auto q="(fun (x : Option "~T~") => "~group("x")~")",H="(fun (n : "~A~") => "~group("(F n)")~")";
+				string inEnv="ρ",e="rfl"; foreach(j;given){ inEnv=cons(pool.function_(arrow.fields[0],fields[j]),known(j),inEnv); }
+				if(given.length){ e="(@rfl _ ("~name(K.id)~".eval ξ ρ))"; foreach(j;given) e="(congrArg₂ "~application~" "~e~" known"~to!string(j)~")"; }
+				auto args=to!string(inner)~dimArg~" γ ξ "~inEnv,D="(Binding.Env.cons (a := "~leanType(arrow.fields[0])~") (some n) "~cons(gType,H,inEnv)~")";
+				string of(size_t i){ return "(fun (x : Option "~T~") => "~component(fields,whole,i,"x")~")"; }
+				string within(size_t k){ return "(fun (x : Option ("~leanType(part)~" : Binding.Ty).denote) => "~component(parts,part,k,"x")~")"; }
+				string called(uint x,string S_,string D_,uint k) @safe{
+					uint a; auto i=callComponent(x,k,a);
+					if(!single) foreach(j,c;own) if(c==i) return "(Recursion.read_group (q := "~q~") (c := "~of(i)~") (d := "~within(j)~") rfl rfl rfl (fun _ => rfl) F _)";
+					return "(Recursion.read_component (q := "~of(i)~") rfl F _)";
+				}
+				uint image(uint x) @safe{ auto y=moved.get(x,uint.max); enforce(y!=uint.max,"a node of the recursion on a component"); return y; }
+				string agree(uint x){ return congruence(x,S,D,0,&image,&called,true); }
+				string rest(uint id,size_t i){ auto of_=types[nodes[id].type]; return "(fun (x : Option ("~leanType(of_)~" : Binding.Ty).denote) => "~component(stateFields(of_),of_,i,"x")~")"; }
+				// A component of a tuple that is written as one.
+				string ofTuple(uint x,size_t i){
+					auto n=nodes[x]; bool vector=n.op==BoundOp.vectorCons;
+					if(!i) return "(Recursion.component_"~(vector?"head ":"first ")~agree(n.a)~")";
+					return "(Recursion.component_"~(vector?"tail (k := "~to!string(i-1)~") ":"rest (q := "~rest(n.b,i-1)~") ")~ofTuple(n.b,i-1)~")";
+				}
+				string tree(uint x){
+					auto n=nodes[x];
+					if(n.op==BoundOp.conditional){
+						auto choice="Recursion.component_choice (q := "~q~") rfl "~agree(n.a)~" "~tree(n.b)~" "~tree(n.c);
+						return part==scalarType(Sort.boolean)?"(fun h => ("~choice~" h).trans (Recursion.choice_formula _ _ _))":"("~choice~")";
+					}
+					if(n.op==BoundOp.apply) return "(fun _ => Recursion.read_component (q := "~q~") rfl F _)";
+					if(single) return ofTuple(x,own[0]);
+					string[] v; foreach(i;own) v~="("~ofTuple(x,i)~" h)";
+					// The tuple of these components.
+					auto start=tupleSuffix(parts,part); string r="(@rfl _ (Tensor.nilValue : Option (Fin 0 → ("~leanType(parts[$-1])~" : Binding.Ty).denote)))";
+					foreach_reverse(j,p;v) r="(congrArg₂ Tensor."~(j<start?"pair":"cons")~"Value "~p~" "~r~")";
+					return "(fun h => "~r~")";
+				}
+				auto n_=to!string(m),t=name(solution)~".eval ξ ρ";
+				proof~="    have group"~n_~" : "~t~" = some "~H~" := Recursion.value_known (rec"~args~") ((Binding.Reduction.sound "~proofName(solutionProof)~" ξ ρ).symm.trans ("~(given.length?e~".trans ":"")~"(fixed"~args~")"~")) (s := fun (n : "~A~") => "~
+					name(nodes[solution].a)~".eval ξ "~"(Binding.Env.cons (a := "~leanType(arrow.fields[0])~") (some n) ρ)) rfl (Recursion.defined_everywhere (Binding.Reduction.sound "~proofName(totalProof)~" ξ ρ)) "~
+					"(fun n => ((congrArg "~q~" (unfold n)).trans ("~tree(rows)~" (there n))).trans (congrFun (Option.some.inj (body"~args~" "~H~")) n));
+";
+				foreach(k,i;own){
+					if(single) proof~="    have known"~to!string(i)~" := group"~n_~";
+";
+					else proof~="    have known"~to!string(i)~" := (congrArg₂ "~application~" (@rfl _ ("~name(componentSelector(context(source),types[nodes[solution].type],k).id)~".eval ξ ρ)) group"~n_~").trans (congrArg some (funext (fun (n : "~A~") => "~
+						"Recursion.group_component (q := "~q~") (c := "~of(i)~") (d := "~within(k)~") rfl rfl rfl (fun _ => rfl) (F n))));
+";
+				}
+			}
+			// The tuple of the components.
+			auto K=target; foreach(_;fields) K=nodes[K].a;
+			string all="(@rfl _ ("~name(K)~".eval ξ ρ))"; foreach(i;0..fields.length) all="(congrArg₂ "~application~" "~all~" known"~to!string(i)~")";
+			string x="(F n)",again; auto start=tupleSuffix(fields,whole); string[] rests; foreach(i;0..start){ rests~=x; x="("~x~".map Prod.snd)"; }
+			again="(Tensor.vector_eta "~x~")"; foreach_reverse(r;rests) again="(Recursion.pair_again (x := "~r~") "~again~")";
+			return proof~"    (fixed"~src~").trans ("~all~".trans (congrArg some (funext (fun (n : "~A~") => "~again~")))).symm";
 		}
 		string transportReduction(uint earlier,uint step){
 			auto old=result.proofs[earlier],p=result.proofs[step],src=sharedSyntax.shapes[p.from],dst=sharedSyntax.shapes[p.to];
@@ -48755,6 +49018,7 @@ final class Bindings{
 						(rowProofs[1]!=uint.max?"("~sound(rowProofs[0])~".trans "~sound(rowProofs[1])~".symm)":sound(rowProofs[0]))~" ("~name(callNode.b)~".eval ξ ρ))";
 					break;
 				}
+				case BindingRule.fixedComponents:stepPrefix~="set_option maxHeartbeats 4000000 in\n"; proof=".ofEq (fun ξ ρ => "~componentsProof(at(p.from),p.to,result.massReadings[p.extra])~")"; break;
 				case BindingRule.tupleChoice:{
 					// A tuple of choices on one test as the choice of tuples.
 					auto chosen=nodes[p.to],on=chosen.a;

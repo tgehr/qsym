@@ -5163,6 +5163,8 @@ private Case[] cases(){
 	Case("RandomTupleLossMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n=0 then δ((0,0)) else bindD(f(n sub 1),λ(x:ℕ×ℕ).scaleD(1/2,δ((get(x,0)+1,get(x,1))))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
 	Case("RandomTupleMixtureMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n=0 then δ((0,1)) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,δ((n,n)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomTupleUniformMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n=0 then δ((0,0)) else bindD(sumD(λ(k:ℕ).if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(p:ℕ×ℕ).δ((get(p,0)+1,get(p,1)+k)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("DiracComponentFibonacci","μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n≤1 then δ((n,n)) else bindD(f(n sub 1),λ(p:ℕ×ℕ).bindD(f(n sub 2),λ(q:ℕ×ℕ).δ((get(p,0)+get(q,0),get(p,1)))))","ℕ→Distribution(ℕ^2)","λ(n:ℕ). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),[n≠0]:ℕ)"),
+	Case("DiracComponentHalves","μ(f:ℕ→Distribution(ℝ×ℝ)).λ(n:ℕ).if n=0 then δ(((1,0):ℝ×ℝ)) else bindD(f(n sub 1),λ(p:ℝ×ℝ).δ(((get(p,0)/2,get(p,0)*n+get(p,1)):ℝ×ℝ)))","ℕ→Distribution(ℝ^2)","λ(n:ℕ). δ((1/2)^n:ℝ,(-2·n-4)·(1/2)^n+4:ℝ)"),
 	Case("DiracCurriedSum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+n)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+floorN(n·(1/2·n+1/2)))"),
 	Case("DiracCurriedZeroSeeded","μ₀(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+1)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+n)"),
 	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),
