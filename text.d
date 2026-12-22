@@ -347,6 +347,20 @@ struct Syntax{
 			}
 			return sortedSum(terms);
 		}
+		// Use a subtraction for a masked correction to an unmasked term:
+		// A + [p]·(-B+C) = A - [p]·(B-C). Both partial operands stay
+		// inside the mask. Do not reverse comparisons or reorder summands.
+		Piece correction(Term t,Piece original){
+			auto guard=a.view(t);
+			if(guard.op!=Op.mask||a.view(a.at(guard.b)).op!=Op.add) return original;
+			auto parts=ordered(a.at(guard.b),Op.add);
+			if(parts.length!=2||parts[0].count!=1||parts[1].count!=1) return original;
+			auto x=memo[parts[0].term.id],y=memo[parts[1].term.id];
+			if(!x.negative||y.negative||x.iverson||y.iverson||x.precedence<70||y.precedence<70) return original;
+			auto p=Piece("["~arg(guard.a)~"]·("~render(x,61,true)~"-"~render(y,61)~")",70,true);
+			p.iverson=true;
+			return p;
+		}
 		Piece region(Term t,Op op){
 			auto es=ordered(t,op),s=a.sort(t);
 			if(op==Op.add&&es.length>=2){
@@ -360,6 +374,7 @@ struct Syntax{
 				foreach(i;0..e.count){
 					if(first){ result=p; first=false; continue; }
 					if(op==Op.add){
+						if(es.length==2&&!result.iverson&&p.iverson) p=correction(e.term,p);
 						auto tail=render(p,p.negative||conversion(a.view(e.term))?61:60,true);
 						result=Piece(render(result,60)~(p.negative?"-":tail.length&&tail[0]=='-'?"":"+")~tail,60);
 					}else if(result.iverson||p.iverson) result=Piece("mul"~suffix(s)~"("~render(result)~","~render(p)~")");

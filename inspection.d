@@ -30,6 +30,20 @@ struct InspectionRow(Value) {
         return Rational();
     }
 
+    // Inference normalizes all retained outcomes, including faults.
+    // Rejected branches carry no weight. The caller checks for a retained
+    // anchor before dividing, even at the zero approximation.
+    Rational errorProbability() {
+        import std.exception : enforce;
+        Rational total, error;
+        foreach(e;entries) {
+            total=total+e.weight;
+            if(e.marker.fault) error=error+e.weight;
+        }
+        enforce(!total.zero, "an empty inspection has no normalized law");
+        return error/total;
+    }
+
     bool canFail() {
         foreach(e;entries) if(e.marker.fault) return true;
         return false;
@@ -58,6 +72,16 @@ struct InspectionRow(Value) {
     }
 }
 
+// A finite sequence of atomic approximants is admissible only if no
+// marker is forgotten and no mass is lost. A fixed row determines every
+// future normalized test, irrespective of the shape of the previous tree.
+enum RowStep { decrease, grow, equal }
+
+RowStep rowStep(T)(InspectionRow!T from, InspectionRow!T to) {
+    if(!from.below(to)) return RowStep.decrease;
+    return to.below(from) ? RowStep.equal : RowStep.grow;
+}
+
 enum InspectionKind { unknown, impossible, incomparable, initial, second }
 
 // A lower test reports no error and an upper test reports a positive
@@ -79,6 +103,11 @@ unittest {
     auto third=Rational(1)/Rational(3);
     auto lo=Row.choose(third,yes,reject);
     auto hi=Row.choose(third,yes,fail);
+    assert(lo.errorProbability.zero);
+    assert(hi.errorProbability==Rational(1)-third);
+    assert(Row.choose(third,hi,reject).errorProbability==hi.errorProbability);
+    assert(rowStep(lo,hi)==RowStep.grow && rowStep(hi,lo)==RowStep.decrease);
+    assert(rowStep(yes,Row.choose(third,yes,yes))==RowStep.equal);
     assert(inspectRows(lo,hi)==InspectionKind.initial);
     assert(inspectRows(yes,hi)==InspectionKind.incomparable);
     assert(inspectRows(fail,yes)==InspectionKind.impossible);

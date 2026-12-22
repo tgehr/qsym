@@ -392,3 +392,9 @@ import QSym.ProductImage
 import QSym.ReciprocalQuadratic
 import QSym.SymbolicAtoms
 import QSym.DiscardedEvent
+import QSym.ArchIntegral
+import QSym.CappedIntegral
+import QSym.GaussianWeight
+import QSym.Bernstein
+import QSym.GaussianRadius
+import QSym.GaussianProjection

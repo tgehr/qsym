@@ -1,3 +1,4 @@
+import QSym.CellWrite
 import QSym.FillExit
 import QSym.UniformProduct
 import QSym.RowBind
@@ -73,7 +74,8 @@ macro "qsym_real_fill_direct " n:term:max lo:term:max hi:term:max seed:term:max 
       (realFillRow $n $seed xs) Fin.elim0)) ?_ ?_ ?_
   · refine real_fill_init $n $seed _ ?_
     intro i
-    norm_num [realFillLookup, Binding.guardValue, Function2.apply, Functions.ltN,
+    -- An earlier cell step may already have exposed this empty prefix.
+    norm_num [realFillLookup, cellLookup, Binding.guardValue, Function2.apply, Functions.ltN,
       Functions.leN, Value.mask, Function1.apply, Functions.castNZ, Functions.castZQ, Functions.castQR]
     -- A guarded integer or rational initializer exposes its cast only
     -- after the lookup has been split on the array bound.

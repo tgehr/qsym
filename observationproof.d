@@ -297,6 +297,20 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             proof = proof.replace("QSym." ~ prefix,"QSym." ~ name ~ "." ~ prefix);
         code ~= "\n/- Observation reduction: " ~ name ~ " -/\n" ~ proof;
         auto sound = "((" ~ name ~ ".BindingCertificate.reduction γ).soundDirect ξ ρ)";
+        // The statistics builder supplies a product for the scale,
+        // or a sum with a negated term for the complement. Expose just
+        // those operations. Lean should not have to unfold the closed
+        // moment to infer the arguments of Value.mul and Value.add.
+        if (name == "Divide" || name == "Complement") {
+            string value(uint id) {
+                return text("((",name,".BindingCertificate.t",id," γ).evalDirect ξ ρ)");
+            }
+            auto b = result.bindings, top = b.node(reduction.input);
+            auto factors = name == "Divide" ? top : b.node(b.at(top.b));
+            auto lhs = "Value.mul " ~ value(factors.a) ~ " " ~ value(factors.b);
+            if (name == "Complement") lhs = "Value.add " ~ value(top.a) ~ " (" ~ lhs ~ ")";
+            sound = "(show " ~ lhs ~ " = _ from " ~ sound ~ ")";
+        }
         // Expand the closed scalar syntax so the cast domains in the
         // arithmetic proof are visible without unfolding the reduction DAG.
         auto scalar = result;
@@ -459,6 +473,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "  exact Distribution.scored_density (d := (answer γ).evalDirect ξ ρ) " ~
                 "(probe := (Probe.answer γ).evalDirect ξ ρ) probeProof " ~ send ~
                 " (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none)) _ (fun _ => rfl) factors\n";
+        } else if (probe.polynomial.length) {
+            auto carrier = checked ? "Distribution.D " ~ law.leanType : law.leanType;
+            linear ~= "  have scoreValues (f : " ~ carrier ~ " → ℝ) :\n" ~
+                "      ((Probe.answer γ).evalDirect ξ ρ).bind (fun g => g (fun x => some (f x))) =\n" ~
+                "      some (Distribution.Bernstein.value " ~ probe.polynomial ~ ") := by\n" ~
+                "    qsym_bernstein Probe.answer\n";
         } else if (probe.arguments.length) {
             auto scoresView = result;
             scoresView.reduction.output = probe.coefficients.input;

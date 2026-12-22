@@ -8282,6 +8282,129 @@ final class Bindings{
 		if(visit(fn.a)!=uint.max) return true;
 		result=null; return false;
 	}
+	// Selection and certificate replay follow the same order. All kernel
+	// rules register one source mass and provide the complete equality.
+	private BoundTerm kernelMass(BoundTerm t,out IntegralSolution solution,out string proof,SourceCertificates cert=null){
+		auto v=quadraticKernelMass(t,solution,proof,cert);
+		if(v!=BoundTerm.init) return v;
+		v=semicircleMass(t,solution,proof,cert);
+		if(v!=BoundTerm.init) return v;
+		return cappedMass(t,solution,proof,cert);
+	}
+	// Integral of a capped square root. A cut at a² chooses between
+	// c·sqrt(R-x²) and the constant c·a. R may itself be partial and
+	// depend on the other axes. Keep the radical and acos inside their
+	// guards, including at the two thresholds.
+	private BoundTerm cappedMass(BoundTerm t,out IntegralSolution solution,out string proof,SourceCertificates cert=null){
+		auto n=node(t);
+		if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
+		auto body=nodes[solution.from[0]];
+		if(!primitiveOp(solution.from[0],Op.mask)||!primitiveOp(body.a,Op.and_)||!primitiveOp(body.b,Op.add)) return BoundTerm.init;
+		auto outer=nodes[body.a],sum=nodes[body.b];
+		if(!primitiveOp(outer.a,Op.le)||!axisVariable(nodes[outer.a].b)||!primitiveOp(outer.b,Op.and_)) return BoundTerm.init;
+		auto inner=nodes[outer.b];
+		if(!primitiveOp(inner.a,Op.le)||!axisVariable(nodes[inner.a].a)||!primitiveOp(inner.b,Op.le)) return BoundTerm.init;
+		auto lo=nodes[outer.a].a,hi=nodes[inner.a].b,zero=nodes[inner.b].a,s=nodes[inner.b].b;
+		if(!primitiveOp(s,Op.add)||depends(at(nodes[s].a),0)||!primitiveOp(nodes[s].b,Op.mul)) return BoundTerm.init;
+		auto neg=nodes[nodes[s].b];
+		if(!primitiveOp(neg.b,Op.pow)||arena.view(arena.at(nodes[neg.b].data)).value!=2||!axisVariable(nodes[neg.b].a)) return BoundTerm.init;
+		bool builtin(uint id,Builtin f){return primitiveOp(id,Op.builtin)&&arena.view(arena.at(nodes[id].data)).value==f;}
+		if(!primitiveOp(sum.a,Op.mask)||!builtin(sum.b,Builtin.castQR)||!primitiveOp(nodes[sum.b].a,Op.mask)) return BoundTerm.init;
+		auto active=nodes[sum.a],flat=nodes[nodes[sum.b].a];
+		if(!primitiveOp(active.a,Op.lt)||nodes[active.a].a!=s||!primitiveOp(flat.a,Op.le)||nodes[flat.a].b!=s||
+			nodes[active.a].b!=nodes[flat.a].a||!primitiveOp(active.b,Op.mul)) return BoundTerm.init;
+		auto square=nodes[active.a].b,f=nodes[active.b];
+		if(!builtin(f.b,Builtin.sqrtR)||nodes[f.b].a!=s) return BoundTerm.init;
+		Rational a,l,c;
+		bool isLiteral(uint id,Rational q){Rational v;return literalFactor(id,v)&&v==q;}
+		if(!literalFactor(hi,a)||a<=Rational(0)||!literalFactor(lo,l)||(!l.zero&&l!=-a)||
+			!literalFactor(f.a,c)||a.words+c.words>64||!isLiteral(zero,Rational(0))||!isLiteral(neg.a,Rational(-1))||
+			!isLiteral(square,a*a)||!isLiteral(flat.b,c*a)) return BoundTerm.init;
+		auto ctx=context(t),z=arena.real_(0),b=arena.boolean(true);
+		BoundTerm val(Rational q){return scalar(ctx,arena.real_(q));}
+		BoundTerm add(BoundTerm x,BoundTerm y){return primitive(arena.add(z,z,true),[x,y]);}
+		BoundTerm mul(BoundTerm x,BoundTerm y){return primitive(arena.mul(z,z,true),[x,y]);}
+		BoundTerm root(BoundTerm x){return primitive(arena.call(Builtin.sqrtR,[z]),[x]);}
+		BoundTerm lt(BoundTerm x,BoundTerm y){return primitive(arena.lt(z,z),[x,y]);}
+		BoundTerm mask(BoundTerm x,BoundTerm y){return primitive(arena.mask(b,z),[x,y]);}
+		auto R=dropIndex(at(nodes[s].a)),scale=c*Rational(l.zero?1:2),q=Rational(1)/Rational(4),upper=Rational(2)*a*a;
+		auto pi=scalar(ctx,arena.call(Builtin.pi,[])),inv=primitive(arena.inv(z),[root(R)]);
+		auto angle=primitive(arena.call(Builtin.acosR,[z]),[mul(val(a),inv)]);
+		auto cap=mask(lt(val(a*a),R),add(mul(R,angle),mul(val(-a),root(add(R,val(-a*a))))));
+		auto band=primitive(arena.and_(b,b),[lt(val(Rational(0)),R),lt(R,val(upper))]);
+		auto full=primitive(arena.le(z,z),[val(upper),R]);
+		auto area=mask(band,add(mul(mul(R,val(q)),pi),mul(val(Rational(-1)),cap)));
+		auto answer=mul(val(scale),add(area,mask(full,val(a*a))));
+		if(cert !is null){
+			string closed(uint id,Rational v){return " "~cert.closedProof(dropIndex(at(id)),v);}
+			string literal(Rational v){return " "~cert.closedProof(val(v),v);}
+			cert.roots~=R.id;
+			proof="Distribution.StepSource.Semicircle.cappedMass "~cert.q(a)~" "~cert.q(c)~
+				(l.zero?" false (":" true (")~name(R.id)~".eval ξ ρ) rfl"~closed(lo,l)~closed(hi,a)~
+				closed(zero,Rational(0))~closed(neg.a,Rational(-1))~closed(square,a*a)~closed(f.a,c)~
+				closed(flat.b,c*a)~literal(scale)~literal(q)~" (pi := (some Functions.pi)) rfl"~
+				literal(-a)~literal(-a*a)~literal(upper);
+		}
+		solution.kernel=t.id; solution.output=answer.id; solution.piecewise=true;
+		return answer;
+	}
+	// Integrate a square root over a whole arch of a concave quadratic
+	// or either half. Recover the centre from the polynomial, then read
+	// the radius from the bounds. There is no root finding or rounding.
+	private BoundTerm semicircleMass(BoundTerm t,out IntegralSolution solution,out string proof,SourceCertificates cert=null){
+		auto n=node(t);
+		if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
+		IntervalData d; AxisBounds bounds;
+		if(!intervalMask(solution.from[0],d,bounds)||d.half||bounds.around!=uint.max||d.unit!=uint.max) return BoundTerm.init;
+		auto id=d.value;
+		uint[] factors; bool[] right;
+		while(primitiveOp(id,Op.mul)){
+			auto a=nodes[id].a,b=nodes[id].b;
+			bool first=depends(at(a),0);
+			if(first==depends(at(b),0)||factors.length>=16) return BoundTerm.init;
+			factors~=first?b:a; right~=first;
+			id=first?a:b;
+		}
+		if(!primitiveOp(id,Op.builtin)||arena.view(arena.at(nodes[id].data)).value!=Builtin.sqrtR) return BoundTerm.init;
+		Rational[] p;
+		if(!axisPolynomial(nodes[id].a,p,0,true)) return BoundTerm.init;
+		while(p.length&&p[$-1].zero) p.length=p.length-1;
+		if(p.length!=3||p[2]>=Rational(0)) return BoundTerm.init;
+		auto lo=dropIndex(at(bounds.lower)),hi=dropIndex(at(bounds.upper));
+		Rational l,u; Term ignored;
+		if(!closedRational(lo,l,ignored)||!closedRational(hi,u,ignored)||l>=u||l.words+u.words>128) return BoundTerm.init;
+		auto k=-p[2],m=p[1]/(Rational(2)*k),r=l==m?u-m:m-l;
+		if(r<=Rational(0)||(u!=m&&u!=m+r)||p[0]!=k*(r*r-m*m)) return BoundTerm.init;
+		auto area=r*r/Rational(l==m||u==m?4:2);
+		if(m.words+r.words+k.words+area.words>256) return BoundTerm.init;
+		auto ctx=context(t),z=arena.real_(0);
+		BoundTerm literal(Rational q){return scalar(ctx,arena.real_(q));}
+		BoundTerm mul(BoundTerm x,BoundTerm y){return primitive(arena.mul(z,z,true),[x,y]);}
+		auto scale=literal(Rational(1)),rad=literal(k),factor=literal(area),pi=scalar(ctx,arena.call(Builtin.pi,[]));
+		enum ns="Distribution.StepSource.Semicircle.";
+		if(cert !is null){
+			auto src=cert.piece(nodes[id].a,cert.everywhere,"",Rational(0));
+			proof="("~ns~"bare "~cert.q(m)~" "~cert.q(r)~" "~cert.q(k)~" "~src.proof~" rfl "~
+				cert.closedProof(scale,Rational(1))~")";
+		}
+		foreach_reverse(i,f;factors){
+			auto v=dropIndex(at(f));
+			if(cert !is null){
+				cert.roots~=v.id;
+				proof="("~ns~"scaled ("~name(v.id)~".eval ξ ρ) "~(right[i]?"true ":"false ")~proof~")";
+			}
+			scale=mul(scale,v);
+		}
+		auto answer=mul(scale,mul(mul(primitive(arena.call(Builtin.sqrtR,[z]),[rad]),factor),pi));
+		if(cert !is null){
+			string flag(bool b){return b?"true ":"false ";}
+			proof=ns~"bounded "~flag(d.swap)~flag(d.strictLower)~flag(d.strictUpper)~flag(d.nested)~
+				cert.q(l)~" "~cert.q(u)~" "~proof~" rfl "~cert.closedProof(lo,l)~" "~cert.closedProof(hi,u)~
+				" "~cert.closedProof(rad,k)~" "~cert.closedProof(factor,area)~" (pi := (some Functions.pi)) rfl";
+		}
+		solution.kernel=t.id; solution.output=answer.id; solution.piecewise=true;
+		return answer;
+	}
 	// Integrals of (1 + x²/a)^(-3/2) and (1 + x²/a)^(-5/2), a > 0.
 	// The scale may be partial and depend on surrounding binders. Keep
 	// the outer test separate from the weight so a missing cut stays missing.
@@ -31078,7 +31201,7 @@ final class Bindings{
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateInterval(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateGaussian(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateCauchy(at(result.output),solution); }
-				if(evaluated==BoundTerm.init){ string unused; evaluated=quadraticKernelMass(at(result.output),solution,unused); }
+				if(evaluated==BoundTerm.init){ string unused; evaluated=kernelMass(at(result.output),solution,unused); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integratePieces(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateDominated(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateMissingPoint(at(result.output),solution); }
@@ -35682,7 +35805,7 @@ final class Bindings{
 		}
 		if(s.kernel!=uint.max){
 			string proof; IntegralSolution replay;
-			enforce(quadraticKernelMass(at(s.kernel),replay,proof,cert).id==s.output,"quadratic kernel replay mismatch");
+			enforce(kernelMass(at(s.kernel),replay,proof,cert).id==s.output,"integral kernel replay mismatch");
 			return proof;
 		}
 		if(s.cauchy.sign!=uint.max){

@@ -17,6 +17,7 @@ package struct ObservationProbe {
     bool flatInput;
     ScoreDensity* continuous;
     CheckedChoice* choice;
+    string polynomial;
 }
 
 /// Polynomials over scalar parameters are defined at every assignment.
@@ -86,21 +87,26 @@ package auto parameterPoints(Arena a, Bindings b, WeightedAtom[] atoms,
     return points.render(scalarCarrier(b.typePool.view(ty).kind),total,Rational(0),normalize);
 }
 
-/// A null chart can keep a large continuation alive for a partial
-/// test. Give its score the same reduction budget as a finite sum.
-/// Reject recursive inputs before expanding their continuations.
-private bool nullChartProbe(Arena a, Bindings b, BoundTerm law, ObservationProbe* probe) {
+/// A null chart or a continuous mixture can keep a large finite
+/// continuation alive for a partial test. Allow the finite-sum budget
+/// for the score, without doing an expensive scalar expansion if the
+/// extended probe does not admit a factored polynomial evaluation.
+private bool chartProbe(Arena a, Bindings b, BoundTerm law, ObservationProbe* probe,
+                        out bool polynomialOnly) {
     import qsym.ir : Number;
     import qsym.finite : scoreQuery;
     if (probe.trace.output != BoundTerm.init) return true;
     uint fuel = 2048;
     bool[uint] seen;
+    bool continuous, sum;
     bool nullChart(uint id, uint depth) {
         if (!fuel || depth > 128 || id in seen) return false;
         --fuel;
         seen[id] = true;
         auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionAdd) sum = true;
         if (n.op == BoundOp.distributionWeight && b.node(b.at(n.b)).op == BoundOp.distributionLebesgue) {
+            continuous = true;
             auto fn = b.node(b.at(n.a));
             if (fn.op == BoundOp.lambda) {
                 auto term = b.node(b.at(fn.a));
@@ -112,7 +118,11 @@ private bool nullChartProbe(Arena a, Bindings b, BoundTerm law, ObservationProbe
         foreach (child; [n.a,n.b,n.c]) if (child != uint.max && nullChart(child,depth+1)) return true;
         return false;
     }
-    if (!nullChart(law.id,0) || b.containsFixed(law.id)) return false;
+    if (!nullChart(law.id,0)) {
+        if (!continuous || !sum) return false;
+        polynomialOnly = true;
+    }
+    if (b.containsFixed(law.id)) return false;
     auto trace = b.normalize(b.lambda(scoreQuery(b,law)),4096,true);
     if (trace.exhausted) return false;
     probe.trace = trace;
@@ -126,10 +136,11 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
     if (collectSupport(a,b,markers,probe,atoms,false)) return true;
     // If all test points were already closed, the obstruction lies in
     // coefficient integration. Do not repeat that potentially costly work.
+    bool polynomialOnly;
     if (probe.coefficients.input != BoundTerm.init || probe.flatInput ||
-        law == BoundTerm.init || !nullChartProbe(a,b,law,probe)) return false;
+        law == BoundTerm.init || !chartProbe(a,b,law,probe,polynomialOnly)) return false;
     probe.arguments = null;
-    return collectSupport(a,b,markers,probe,atoms,true);
+    return collectSupport(a,b,markers,probe,atoms,true,polynomialOnly);
 }
 
 /// Abstract applications of the score to values independent of local binders while retaining
@@ -138,7 +149,7 @@ package bool totalSupport(Arena a, Bindings b, bool markers, ObservationProbe* p
 /// they are instantiated at the actual score values, including markers that
 /// occur only on paths of zero mass.
 private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe* probe,
-                            out WeightedAtom[] atoms, bool removeZeros) {
+                            out WeightedAtom[] atoms, bool removeZeros, bool polynomialOnly = false) {
     auto root = probe.trace.output;
     bool flat = probe.flatInput;
     if (root == BoundTerm.init || !b.integrateContinuous() || b.node(root).op != BoundOp.lambda)
@@ -330,6 +341,18 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
         return b.distribution(target,n.op,args);
     }
     auto term = abstractScore(body,scope_,0);
+    import std.algorithm : sort, cmp;
+    if (polynomialOnly) {
+        import qsym.bernstein : bernstein;
+        import std.range : retro;
+        Rational[] weights;
+        if (guarded || flat || !bernstein(a,b,term.id,probe.arguments,weights,probe.polynomial))
+            return false;
+        foreach (i, w; weights) if (!w.zero) atoms ~= WeightedAtom(points[i], w);
+        // Enumerate products with the first component varying fastest.
+        sort!((x,y) => cmp(coordinates[x.dirac.id].retro,coordinates[y.dirac.id].retro) < 0)(atoms);
+        return atoms.length != 0;
+    }
     foreach (_; 0 .. count) term = b.lambda(term);
     probe.coefficients = b.normalize(term,4096,true);
     if (probe.coefficients.exhausted) return false;
@@ -349,7 +372,6 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
     }) || atoms.length > 512) return false;
     // The order in which the scalar simplifier arranges products should
     // not affect the order of the displayed outcomes.
-    import std.algorithm : sort, cmp;
     sort!((x,y) => cmp(coordinates[x.dirac.id],coordinates[y.dirac.id]) < 0)(atoms);
     return true;
 }

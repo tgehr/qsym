@@ -24,9 +24,9 @@ private struct Term {
     uint s;
 }
 
-private enum Band { below, unit, above }
+package enum Band { below, unit, above }
 
-private struct Chart {
+package struct Chart {
     Reader reader;
     Band band;
     uint fuel = 2048;

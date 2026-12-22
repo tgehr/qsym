@@ -387,6 +387,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             import qsym.conditionaluniform : conditionalUniform;
             auto intervals = conditionalUniform(a,result);
             if (intervals.available) return intervals;
+            import qsym.gaussianweight : gaussianWeight;
+            auto weightedLaw = gaussianWeight(a,result,normalize);
+            if (weightedLaw.available) return weightedLaw;
         }
         import qsym.gaussianinterval : gaussianInterval;
         auto restricted = gaussianInterval(a,result,markers,normalize);
@@ -1793,6 +1796,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return Report(gaussian.law,gaussian.relation,gaussian.tactic,
                       gaussian.law.mean.length ? gaussian.tactic : null,true,
                       gaussian.relation == "BoundedEq" ? "apply Distribution.Gaussian.mass_one <;> norm_num" : null);
+    import qsym.gaussianradius : gaussianRadius;
+    auto radius = gaussianRadius(a,result);
+    if (radius.available) return radius;
     import qsym.mellin : productDensity;
     auto mulLaw = productDensity(a,result,syntax);
     if (mulLaw.available) return mulLaw;
@@ -2106,7 +2112,11 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
         if (!normalize && finite.mean.length) report.meanTactic = "qsym_flat_integral probeProof";
     }
     if (proof.arguments.length) {
-        auto finish = "rw [scoreValues f]\n  unfold Coefficients.answer\n  qsym_collect_pairing";
+        string simplify(string indent) {
+            return proof.polynomial.length ? "norm_num [Distribution.Bernstein.value, Distribution.PowerWeight.area] <;> "
+                                           : "unfold Coefficients.answer\n" ~ indent;
+        }
+        auto finish = "rw [scoreValues f]\n  " ~ simplify("  ") ~ "qsym_collect_pairing";
         auto normalized = proof.flatInput ? "normalize_flat_linear probeProof (" ~ finite.mass ~ ")"
                                           : "normalized_of_linear (" ~ finite.mass ~ ") probeProof";
         import qsym.ir : Sort;
@@ -2114,7 +2124,7 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
         auto raw = proof.flatInput ? (realChart ? "raw_flat_linear" : "raw_flat_bind") : "raw_of_linear";
         report.tactic = normalize && finite.mass!="0"
             ? "refine Distribution." ~ normalized ~ " (by norm_num) ?_ ?_\n" ~
-              "  · rw [scoreValues (fun _ => 1)]\n    unfold Coefficients.answer\n    qsym_collect_pairing\n  intro f\n  " ~ finish
+              "  · rw [scoreValues (fun _ => 1)]\n    " ~ simplify("    ") ~ "qsym_collect_pairing\n  intro f\n  " ~ finish
             : "refine Distribution." ~ raw ~ " probeProof ?_\n  intro f\n  " ~ finish;
         report.meanTactic = null;
     }

@@ -191,9 +191,10 @@ private struct Chain {
         string elem;
         while (v.op == BoundOp.vectorCons) {
             string t, x;
-            if (!tuple(v.a,text("(",proj," ",xs.length,")"),t,x,fuel-1) ||
-                elem.length && elem != t) return false;
-            elem=t;
+            // vectorCons already enforces one element type. Different
+            // observers can print definitionally equal Lean abbreviations.
+            if (!tuple(v.a,text("(",proj," ",xs.length,")"),t,x,fuel-1)) return false;
+            if (!elem.length) elem=t;
             xs~=x;
             v=node(v.b);
         }
