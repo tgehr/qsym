@@ -33976,6 +33976,18 @@ final class Bindings{
 						next=set(holds(at(current.a))); rule=BindingRule.setHolds;
 					}else if((current.op==BoundOp.lambda||current.op==BoundOp.set)&&steps<budget){
 						next=pointwise(at(result.output),extra,expandedProducts>0); rule=extra==uint.max?BindingRule.pointwiseReordered:BindingRule.pointwise;
+						// A scalar that this writes apart, as x+2 beside a·x for an
+						// embedded rational x, can read otherwise alone, as the embedding
+						// of the sum. Where this gives a function back that this visit
+						// has read already, it is the result, and the two readings do
+						// not alternate. The tests of a kernel, whose embeddings are
+						// expanded, are read as before.
+						bool read_=next==t; foreach(frame;chain) read_|=frame.original==next.id;
+						if(read_&&!expandedEmbeddings){
+							result=next==t?Result(t.id,emit(BindingRule.refl,t.id,t.id)):
+								Result(next.id,emit(BindingRule.trans,t.id,next.id,result.proof,emit(rule,result.output,next.id,uint.max,uint.max,extra)));
+							current=node(next); next=BoundTerm.init; extra=uint.max;
+						}
 						// The body of a function of a scalar is evaluated at
 						// arguments that exist only. Where it keeps an observation
 						// that mentions the variable of the function, the variable
