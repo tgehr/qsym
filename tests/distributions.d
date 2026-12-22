@@ -4704,6 +4704,11 @@ private Case[] cases(){
 	Case("IndicatorTimesOpaque","λ(E:ℕ→ℝ).λ(x:ℕ).λ(u:ℝ).(if 0≤u∧u≤1 then 1 else 0)*(E(x)*u+1)","(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(E:ℕ→ℝ). λ(x:ℕ). λ(u:{u:ℝ | (x∈domain(E))}). [0≤u∧u≤1]·(u·E(x)+1)"),
 	Case("OpaqueTimesIndicator","λ(E:ℕ→ℝ).λ(x:ℕ).λ(u:ℝ).(E(x)*u+1)*(if 0≤u∧u≤1 then 1 else 0)","(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(E:ℕ→ℝ). λ(x:ℕ). λ(u:{u:ℝ | (x∈domain(E))}). [0≤u∧u≤1]·(u·E(x)+1)"),
 	Case("IndicatorTimesOpaqueMass","λ(E:ℕ→ℝ).λ(x:ℕ).massD(weightD(λ(u:ℝ).(if 0≤u∧u≤1 then 1 else 0)*(E(x)*u+1),lebesgueD()))","(ℕ→ℝ)→ℕ→ℝ","λ(E:ℕ→ℝ). λ(x:ℕ). E(x)·(1/2)+1"),
+	// A uniform step scaled by the argument: the kernel tests integrate the step
+	// times the embedding of the argument only with the embeddings of their
+	// points kept.
+	Case("RandomUniformScaledWalkMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD("~uniform~",λ(u:ℝ).δ(a+u*(n:ℝ)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n+n^2):ℝ)"),
+	Case("RandomUniformScaledWalkSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD("~uniform~",λ(u:ℝ).δ(a+u*(n:ℝ)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n·(n·(1/16·n+11/72)+5/48)+1/72):ℝ)"),
 	// Its mass with the calls in the other order, whose rows guard the call at
 	// n-1-k inside their products, and its mean with the cost added first and
 	// the second call before the first, whose kernels read n-1 and n alike.
@@ -9104,6 +9109,8 @@ private void run(string directory){
 		if(c.name=="RandomPivotQuicksortRealDensityMass") enforce(certificate.indexOf("Recursion.PickC.uniform_rbind_call ")>=0,c.name~" masses of real compositions in the density syntax");
 		if(c.name=="RandomPivotQuicksortRealMean"||c.name=="RandomDescentRealMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rdraw ")>=0,c.name~" means of a draw of naturals with real results");
+		if(c.name=="RandomUniformScaledWalkMean") enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a uniform step scaled by the argument");
+		if(c.name=="RandomUniformScaledWalkSecond") enforce(certificate.indexOf("Recursion.fixed_pickC_second ")>=0&&certificate.indexOf("Recursion.PickC.quadratic_rbind_call ")>=0,c.name~" second moments of a uniform step scaled by the argument");
 		if(c.name=="RandomUniformThenCallRealMean"||c.name=="IndicatorTimesOpaque"||c.name=="IndicatorTimesOpaqueMass")
 			enforce(certificate.indexOf("Binding.mul_mask_one_left ")>=0&&certificate.indexOf("Binding.cast_mask_one_QR ")>=0,c.name~" an indicator times a value that reads an opaque function");
 		if(c.name=="OpaqueTimesIndicator") enforce(certificate.indexOf("Binding.mul_mask_one_right ")>=0,c.name~" a value that reads an opaque function times an indicator");

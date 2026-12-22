@@ -29094,11 +29094,16 @@ final class Bindings{
 				// Tests read with the definedness of a natural less a literal through
 				// its bound, where those read as they are written disagree.
 				bool differenceTests;
+				// Tests read with the embeddings of their points kept, where those read
+				// with them expanded disagree or miss, as a draw scaled by the argument
+				// integrates only so.
+				bool keptEmbeddingTests;
 				// The normal form of a kernel test, with the points of its chain
 				// present, again where that reads more of the kernel. The moments
 				// are compared with the embeddings of the points expanded.
 				uint kernelTrial(uint kernel,uint form){
-					expandedEmbeddings+=form>=2; scope(exit) expandedEmbeddings-=form>=2;
+					auto expand=form>=2&&!keptEmbeddingTests;
+					expandedEmbeddings+=expand; scope(exit) expandedEmbeddings-=expand;
 					auto current=tryForward(kernelTest(kernel,form));
 					foreach(round;0..4){
 						if(current==uint.max) return current;
@@ -29109,7 +29114,8 @@ final class Bindings{
 					return uint.max;
 				}
 				Result kernelReplay(uint kernel,uint form){
-					expandedEmbeddings+=form>=2; scope(exit) expandedEmbeddings-=form>=2;
+					auto expand=form>=2&&!keptEmbeddingTests;
+					expandedEmbeddings+=expand; scope(exit) expandedEmbeddings-=expand;
 					presentDifferences+=differenceTests; scope(exit) presentDifferences-=differenceTests;
 					// What was read with the embeddings kept is read again, and so is what
 					// was read apart, as the trial was: a function opened elsewhere in
@@ -29129,12 +29135,16 @@ final class Bindings{
 					return Result(uint.max,uint.max);
 				}
 				BoundTerm written; uint e,g; uint[] tests; uint forms=second?6:4;
+				// A trial that misses, and the forward search before the trials.
+				bool missedTrial; auto beforeTrials=forwardSearch;
 				{
 					++massRows; scope(exit) --massRows;
 					e=tryForward(start);
 					if(e==uint.max||nodes[e].op!=BoundOp.lambda||nodes[nodes[e].a].op!=BoundOp.lambda||!distributionFree(e)) return miss;
-					foreach(k;kernels) foreach(form;0..forms){
-						auto trial=kernelTrial(k,form); if(trial==uint.max) return miss;
+					beforeTrials=forwardSearch;
+					trials: foreach(k;kernels) foreach(form;0..forms){
+						auto trial=kernelTrial(k,form);
+						if(trial==uint.max){ missedTrial=true; break trials; }
 						tests~=trial;
 					}
 				}
@@ -29159,7 +29169,21 @@ final class Bindings{
 					}
 					return testsAgree();
 				}
-				if(!testsAgree()){
+				// The tests read with the embeddings of their points kept, also with
+				// the definedness of a natural less a literal read through its bound,
+				// each from the forward search given; else the search as it was
+				// left where the tests missed.
+				bool keptTests(uint search){
+					auto missed=forwardSearch;
+					differenceTests=false; keptEmbeddingTests=true; forwardSearch=search;
+					if(replayedTests()) return true;
+					differenceTests=true; forwardSearch=search;
+					if(replayedTests()) return true;
+					forwardSearch=missed; return false;
+				}
+				if(missedTrial){
+					if(!keptTests(beforeTrials)) return miss;
+				}else if(!testsAgree()){
 					bool agreed;
 					if(!second){
 						expandedTests=true; ++expandedProducts; scope(exit) --expandedProducts;
@@ -29171,8 +29195,10 @@ final class Bindings{
 					// another as it is written.
 					if(!agreed){
 						differenceTests=true;
-						if(!replayedTests()) return miss;
+						agreed=replayedTests();
 					}
+					// Else with the embeddings of the points kept.
+					if(!agreed&&!keptTests(beforeTrials)) return miss;
 				}
 				// The rows as the solvers read them, where the normalizer reads them
 				// back as the normal form; else the normal form itself.
@@ -45401,7 +45427,7 @@ final class Bindings{
 						}
 						auto pickAffinity=pickAffine(nodes[nodes[recursion].a].a,[],[]);
 						auto total="(Recursion.total_of_closed "~sound(reading[$-2-expandedTail])~" "~sound(reading[$-1-expandedTail])~")";
-						if(strict) stepPrefix~="set_option maxHeartbeats 4000000 in\n";
+						stepPrefix~="set_option maxHeartbeats "~(strict?"4000000":"1000000")~" in\n";
 						auto program=closed?"Recursion.fixed_pickC_moment (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") ":
 							"Recursion.fixed_pick_moment (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") ";
 						proof=".ofEq (fun ξ ρ => "~program~weight~" "~hw~" "~p0~" "~p1~" "~hp0~" "~hp1~" "~
@@ -45572,7 +45598,7 @@ final class Bindings{
 						}
 						auto pickQuadraticity=pickQuadratic(nodes[nodes[recursion].a].a,[],[]);
 						auto total="(Recursion.total_of_closed "~sound(reading[$-2-expandedTail])~" "~sound(reading[$-1-expandedTail])~")";
-						if(strict) stepPrefix~="set_option maxHeartbeats 4000000 in\n";
+						stepPrefix~="set_option maxHeartbeats "~(strict?"4000000":"1000000")~" in\n";
 						auto program=closed?"Recursion.fixed_pickC_second (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") ":
 							"Recursion.fixed_pick_second (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") ";
 						proof=".ofEq (fun ξ ρ => (Recursion.moment_weight_congr "~squared~" _).trans ("~program~
