@@ -4260,7 +4260,7 @@ private Case[] cases(){
 	Case("ParameterShiftMass","λ(q:ℝ).massD((μ(d:Distribution(ℕ)).addD(δ(0),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1))))))","ℝ→ℝ","λ(q:{q:ℝ | 0≤q∧q<1}). (-q+1)⁻¹"),
 	Case("ParameterShiftNormalized","λ(q:ℝ).massD((μ(d:Distribution(ℕ)).addD(scaleD(1-q,δ(0)),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1))))))","ℝ→ℝ","λ(q:{q:ℝ | q≤1∧0≤q}). [q<1]"),
 	Case("ParameterShiftProbe","λ(q:ℝ).λ(h:ℕ→ℝ).massD(weightD(h,(μ(d:Distribution(ℕ)).addD(δ(0),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1)))))))","ℝ→(ℕ→ℝ)→ℝ","λ(q:ℝ). λ(h:{h:ℕ→ℝ | 0≤q}). ∑(i:ℕ). h(i)·q^i"),
-	Case("ParameterShiftStride","λ(q:ℝ).λ(h:ℕ→ℝ).massD(weightD(h,(μ(d:Distribution(ℕ)).addD(scaleD(1-q,δ(3)),scaleD(q,bindD(d,λ(n:ℕ).δ(2+n)))))))","ℝ→(ℕ→ℝ)→ℝ","λ(q:ℝ). λ(h:{h:ℕ→ℝ | 0≤-q+1∧0≤q}). ∑(i:ℕ). h(3+i·2)·(-q+1)·q^i"),
+	Case("ParameterShiftStride","λ(q:ℝ).λ(h:ℕ→ℝ).massD(weightD(h,(μ(d:Distribution(ℕ)).addD(scaleD(1-q,δ(3)),scaleD(q,bindD(d,λ(n:ℕ).δ(2+n)))))))","ℝ→(ℕ→ℝ)→ℝ","λ(q:ℝ). λ(h:{h:ℕ→ℝ | q≤1∧0≤q}). ∑(i:ℕ). h(3+i·2)·(-q+1)·q^i"),
 	Case("ParameterShiftIndependent","λ(w:ℝ).λ(q:ℝ).massD((μ(d:Distribution(ℕ)).addD(scaleD(w,δ(0)),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1))))))","ℝ→ℝ→ℝ","λ(w:ℝ). λ(q:{q:ℝ | 0≤w∧0≤q}). [w≠0]·(w·(guard(-1<q∧q<1,(-q+1)⁻¹)))"),
 	Case("ParameterShiftPartialStart","λ(q:ℝ).λ(h:ℕ→ℕ).massD((μ(d:Distribution(ℕ)).addD(δ(h(0)),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1))))))","ℝ→(ℕ→ℕ)→ℝ","λ(q:ℝ). λ(h:{h:ℕ→ℕ | 0≤q∧((0∈domain(h)))}). [(guard((0∈domain(h)),(1:ℝ)))≠0]·((guard((0∈domain(h)),(1:ℝ)))·(guard(-1<q∧q<1,(-q+1)⁻¹)))"),
 	Case("ParameterShiftPartialRate","λ(h:ℕ→ℝ).massD((μ(d:Distribution(ℕ)).addD(δ(0),scaleD(h(0),bindD(d,λ(n:ℕ).δ(n+1))))))","(ℕ→ℝ)→ℝ","λ(h:{h:ℕ→ℝ | 0≤h(0)∧abs(h(0))<1}). (-h(0)+1)⁻¹"),
@@ -4590,7 +4590,7 @@ private Case[] cases(){
 	Case("RandomSecondQuadraticWeight","λ(n:ℕ).massD(weightD(λ(x:ℕ).((x*x+2*x+1):ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1+n·(1/4·n+1/4):ℝ)"),
 	// The second moment of the number of cycles of a random permutation,
 	// whose rows read its mean, an open sum, as their forcing.
-	Case("RandomSecondArgumentCycles","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(2·(∑(x1:ℕ). [x1<x+1-1]·(((x1+1)⁻¹:ℝ)))·(x+1)⁻¹+(x+1)⁻¹)"),
+	Case("RandomSecondArgumentCycles","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/(n:ℝ),δ(v+1)),scaleD(((n:ℝ)-1)/(n:ℝ),δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). ∑(x:ℕ). [x<n]·(2·(∑(x1:ℕ). [x1<x]·(((x1+1)⁻¹:ℝ)))·(x+1)⁻¹+(x+1)⁻¹)"),
 	Case("RandomSecondArgumentShift","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n·(n·(1/16·n+5/24)+3/16)+1/24):ℝ)"),
 	Case("RandomSecondVariance","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n)))-(massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(1/2,δ(v)),scaleD(1/2,δ(v+1)))))(n))))^2","ℕ→ℝ","λ(n:ℕ). (1/4·n:ℝ)"),
 	// A symbolic probability: the rows of the second moment are polynomials

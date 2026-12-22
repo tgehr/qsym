@@ -11992,21 +11992,35 @@ final class Bindings{
 		}
 		void leave(){ variables=variables[0..$-1]; }
 	}
+	// The distinct nodes of a term, with those of the scalars of its leaves.
+	private size_t boundNodes(uint id){
+		bool[uint] seen; size_t k;
+		void walk(uint x){
+			if(x in seen) return; seen[x]=true; ++k;
+			auto q=nodes[x];
+			if(q.op==BoundOp.scalar) k+=arena.viewPostorder(arena.at(q.data)).length;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) walk(c);
+		}
+		walk(id); return k;
+	}
 	// Count the arithmetic below nested functions of scalars that reads this
 	// binder and otherwise scalars and the variables of those functions only,
 	// at the outermost such terms, where it reads the variable of a nested
 	// function too or where it is not in normal form: with this binder opened
 	// as a scalar parameter, each is part of a scalar term of the pointwise
 	// normalization there. Through the bodies of the functions, their guards
-	// and their choices only, and into the values of point masses, not into
-	// sums, applications or other distributions.
+	// and their choices only, into the values of point masses and into the
+	// terms and bounds of sums, not into applications or other distributions.
 	private size_t nestedScalarReads(uint id,Sort sort){
 		auto scalars=NestedScalars(this,sort,freshScalarIndex(id)); uint budget=16;
 		size_t visit(uint x,uint index,uint depth){
 			if(depth>64||!depends(at(x),index)) return 0;
 			auto q=nodes[x];
 			if(q.op==BoundOp.lambda){ scalars.enter(q.a); auto r=visit(q.a,index+1,depth+1); scalars.leave(); return r; }
-			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional&&q.op!=BoundOp.distributionDirac) return 0;
+			// Not in the rows of a reading of masses or moments, which the
+			// solvers read as they are written.
+			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional&&q.op!=BoundOp.distributionDirac&&
+				(massRows||q.op!=BoundOp.finiteSum&&q.op!=BoundOp.summation)) return 0;
 			if(scalars.variables.length&&q.op==BoundOp.primitive){
 				auto t=scalars.convert(x,index);
 				if(t!=Term.init){
@@ -33341,6 +33355,10 @@ final class Bindings{
 								// the sum that it leaves reads the parameter.
 								auto still=keptRecursions(closed.id),observations=keptObservations(closed.id,sort==Sort.real_)+still;
 								if(still<recursive||observations<kept) return closed;
+								// So is a body that reads smaller with the parameter, keeping its
+								// observations and recursions, as the terms and bounds of its sums
+								// that read the parameter beside their index normalize there.
+								if(!massRows&&still<=recursive&&observations<=kept&&boundNodes(closed.id)<boundNodes(body.id)&&!sameNestedBody(closed.id,body.id,sort)) return closed;
 								// So is a guard that the parameter lets drop, as one of the terms of
 								// a sum that holds below its bound, which reads the parameter.
 								return observations<=kept&&guardsReading(closed.id)<guardsReading(body.id)?closed:BoundTerm.init;

@@ -329,7 +329,12 @@ private Case[] cases(){
 		// Also where the terms read a function, whose bound reads the variable
 		// of a function around the sum.
 		Case("RangeGuardCall","λ(h:ℕ→ℝ).λ(n:ℕ). ∑(k:ℕ). [k<n]·(guard(defined((n sub 1) sub k),h((n sub 1) sub k)))","λ(h:ℕ→ℝ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(h((n sub 1) sub k))"),
-		Case("RangeGuardCallScaled","λ(h:ℕ→ℝ).λ(n:ℕ). ∑(k:ℕ). [k<n]·((1/(n:ℝ))·(guard(defined((n sub 1) sub k),h((n sub 1) sub k))))","λ(h:ℕ→ℝ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(h((n sub 1) sub k)·n⁻¹)")
+		Case("RangeGuardCallScaled","λ(h:ℕ→ℝ).λ(n:ℕ). ∑(k:ℕ). [k<n]·((1/(n:ℝ))·(guard(defined((n sub 1) sub k),h((n sub 1) sub k))))","λ(h:ℕ→ℝ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(h((n sub 1) sub k)·n⁻¹)"),
+		// A sum whose bound or terms read the variable of a function around it
+		// beside the index: that variable opened as a parameter, the arithmetic
+		// reads in normal form.
+		Case("RangeBoundNeutral","λ(x:ℕ).∑(y:ℕ). [y<x+0]·((y+1)⁻¹:ℝ)","λ(x:ℕ). ∑(y:ℕ). [y<x]·(((y+1)⁻¹:ℝ))"),
+		Case("RangeTermOffset","λ(x:ℕ).∑(y:ℕ). [y<x]·((x+1 sub 1)+y:ℝ)⁻¹","λ(x:ℕ). ∑(y:ℕ). [y<x]·(((x+y)⁻¹:ℝ))")
 	];
 }
 private string[] run(string directory=""){
