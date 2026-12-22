@@ -504,6 +504,18 @@ private Case[] cases(){
 		Case("JoinedMasksPoint","λ(x:ℝ).[x=5]*7+[x<5]*7","λ(x:ℝ). [x≤5]·7"),
 		Case("JoinedMasksValue","λ(n:ℕ).[n≤4]*(n+2)+[n=5]*7","λ(n:ℕ). [n≤5]·(n+2)"),
 		Case("JoinedMasksKept","λ(n:ℕ).[n≤4]*(n+2)+[n=5]*8","λ(n:ℕ). [n≤4]·(n+2)+[n=5]·8"),
+		// Half lines with the point at their end, and without it.
+		Case("UnionNatural","λ(n:ℕ).λ(m:ℕ).n<m∨n=m","λ(n:ℕ). λ(m:ℕ). n≤m"),
+		Case("UnionNaturalSuccessor","λ(n:ℕ).λ(m:ℕ).[n≤m]*7+[n=m+1]*7","λ(n:ℕ). λ(m:ℕ). [n≤m]·7+[n=m+1]·7"),
+		Case("UnionInteger","λ(n:ℤ).λ(m:ℤ).n≤m∨n=m+1","λ(n:ℤ). λ(m:ℤ). n≤m+1"),
+		Case("UnionIntegerLiteral","λ(n:ℤ).n=0∨n≤-1","λ(n:ℤ). n≤0"),
+		Case("UnionIntegerPoints","λ(n:ℤ).(n=0∨n=1)∨2≤n","λ(n:ℤ). 0≤n"),
+		Case("UnionRational","λ(x:ℚ).λ(y:ℚ).x<y∨x=y","λ(x:ℚ). λ(y:ℚ). x≤y"),
+		Case("PunctureNatural","λ(n:ℕ).n≤5∧n≠5","λ(n:ℕ). n≤4"),
+		Case("PunctureNaturalZero","λ(n:ℕ).n≠0∧n≠1","λ(n:ℕ). 2≤n"),
+		Case("PunctureInteger","λ(n:ℤ).0≤n∧n≠0","λ(n:ℤ). 1≤n"),
+		Case("ClosedRational","λ(x:ℚ).λ(y:ℚ).x≤y∧y≤x","λ(x:ℚ). λ(y:ℚ). x=y"),
+		Case("ApartNatural","λ(n:ℕ).λ(m:ℕ).n<m∨m<n","λ(n:ℕ). λ(m:ℕ). n≠m"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

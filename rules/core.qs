@@ -1953,28 +1953,63 @@ lemma natural_equal_order_reversed(x:ℕ,y:ℕ):x≤y⇒true when toℤ(y)-toℤ
 lemma natural_order_apart(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)≠0⇒true when x<y;
 lemma natural_order_apart_reversed(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)≠0⇒true when y<x;
 lemma natural_order_asymmetric(x:ℕ,y:ℕ):x<y⇒false when y<x;
-rewrite natural_weak_apart(x:ℕ,y:ℕ):x≤y∧toℤ(x)-toℤ(y)≠0⇒x<y;
-rewrite natural_apart_weak(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)≠0∧x≤y⇒x<y;
-rewrite natural_weak_apart_reversed(x:ℕ,y:ℕ):x≤y∧toℤ(y)-toℤ(x)≠0⇒x<y;
-rewrite natural_apart_weak_reversed(x:ℕ,y:ℕ):toℤ(y)-toℤ(x)≠0∧x≤y⇒x<y;
+rewrite natural_weak_apart(x:ℕ,y:ℕ,d:ℤ):x≤y∧d≠0⇒x<y when d=toℤ(x)-toℤ(y);
+rewrite natural_apart_weak(x:ℕ,y:ℕ,d:ℤ):d≠0∧x≤y⇒x<y when d=toℤ(x)-toℤ(y),defined(x),defined(y);
+rewrite natural_weak_apart_reversed(x:ℕ,y:ℕ,d:ℤ):x≤y∧d≠0⇒x<y when d=toℤ(y)-toℤ(x);
+rewrite natural_apart_weak_reversed(x:ℕ,y:ℕ,d:ℤ):d≠0∧x≤y⇒x<y when d=toℤ(y)-toℤ(x),defined(x),defined(y);
 lemma integer_weak_order(x:ℤ,y:ℤ):x≤y⇒true when x<y;
 lemma integer_equal_order(x:ℤ,y:ℤ):x≤y⇒true when x-y=0;
 lemma integer_equal_order_reversed(x:ℤ,y:ℤ):x≤y⇒true when y-x=0;
 lemma integer_order_apart(x:ℤ,y:ℤ):x-y≠0⇒true when x<y;
 lemma integer_order_apart_reversed(x:ℤ,y:ℤ):x-y≠0⇒true when y<x;
 lemma integer_order_asymmetric(x:ℤ,y:ℤ):x<y⇒false when y<x;
-rewrite integer_weak_apart(x:ℤ,y:ℤ):x≤y∧x-y≠0⇒x<y;
-rewrite integer_apart_weak(x:ℤ,y:ℤ):x-y≠0∧x≤y⇒x<y;
-rewrite integer_weak_apart_reversed(x:ℤ,y:ℤ):x≤y∧y-x≠0⇒x<y;
-rewrite integer_apart_weak_reversed(x:ℤ,y:ℤ):y-x≠0∧x≤y⇒x<y;
+rewrite integer_weak_apart(x:ℤ,y:ℤ,d:ℤ):x≤y∧d≠0⇒x<y when d=x-y;
+rewrite integer_apart_weak(x:ℤ,y:ℤ,d:ℤ):d≠0∧x≤y⇒x<y when d=x-y,defined(x),defined(y);
+rewrite integer_weak_apart_reversed(x:ℤ,y:ℤ,d:ℤ):x≤y∧d≠0⇒x<y when d=y-x;
+rewrite integer_apart_weak_reversed(x:ℤ,y:ℤ,d:ℤ):d≠0∧x≤y⇒x<y when d=y-x,defined(x),defined(y);
 lemma rational_weak_order(x:ℚ,y:ℚ):x≤y⇒true when x<y;
 lemma rational_equal_order(x:ℚ,y:ℚ):x≤y⇒true when x-y=0;
 lemma rational_equal_order_reversed(x:ℚ,y:ℚ):x≤y⇒true when y-x=0;
 lemma rational_order_apart(x:ℚ,y:ℚ):x-y≠0⇒true when x<y;
 lemma rational_order_apart_reversed(x:ℚ,y:ℚ):x-y≠0⇒true when y<x;
 lemma rational_order_asymmetric(x:ℚ,y:ℚ):x<y⇒false when y<x;
-rewrite rational_weak_apart(x:ℚ,y:ℚ):x≤y∧x-y≠0⇒x<y;
-rewrite rational_apart_weak(x:ℚ,y:ℚ):x-y≠0∧x≤y⇒x<y;
+rewrite rational_weak_apart(x:ℚ,y:ℚ,d:ℚ):x≤y∧d≠0⇒x<y when d=x-y;
+rewrite rational_apart_weak(x:ℚ,y:ℚ,d:ℚ):d≠0∧x≤y⇒x<y when d=x-y,defined(x),defined(y);
+
+# A half line of naturals, integers or rationals joined with its end, or with
+# the next point, and without its end; and two half lines beside one point.
+rewrite natural_open_point_join(x:ℕ,y:ℕ,d:ℤ):(x<y∨d=0)⇒x≤y when d=toℤ(x)-toℤ(y);
+rewrite natural_point_open_join(x:ℕ,y:ℕ,d:ℤ):(d=0∨x<y)⇒x≤y when d=toℤ(x)-toℤ(y),defined(x),defined(y);
+rewrite natural_open_point_join_opposite(x:ℕ,y:ℕ,d:ℤ):(x<y∨d=0)⇒x≤y when d=toℤ(y)-toℤ(x);
+rewrite natural_point_open_join_opposite(x:ℕ,y:ℕ,d:ℤ):(d=0∨x<y)⇒x≤y when d=toℤ(y)-toℤ(x),defined(x),defined(y);
+rewrite natural_weak_point_join(x:ℕ,y:ℕ,d:ℤ):(x≤y∨d=0)⇒x≤y+1 when d=toℤ(x)-toℤ(y)-1;
+rewrite natural_point_weak_join(x:ℕ,y:ℕ,d:ℤ):(d=0∨x≤y)⇒x≤y+1 when d=toℤ(x)-toℤ(y)-1,defined(x),defined(y);
+rewrite natural_weak_point_join_opposite(x:ℕ,y:ℕ,d:ℤ):(x≤y∨d=0)⇒x≤y+1 when d=toℤ(y)-toℤ(x)+1;
+rewrite natural_point_weak_join_opposite(x:ℕ,y:ℕ,d:ℤ):(d=0∨x≤y)⇒x≤y+1 when d=toℤ(y)-toℤ(x)+1,defined(x),defined(y);
+rewrite natural_weak_puncture(x:ℕ,y:ℕ,z:ℕ):(x≤y∨z≤x)⇒toℤ(x)-toℤ(y)-1≠0 when z=y+2,defined(y),defined(z);
+rewrite natural_puncture_weak(x:ℕ,y:ℕ,z:ℕ):(z≤x∨x≤y)⇒toℤ(x)-toℤ(y)-1≠0 when z=y+2,defined(y),defined(z);
+rewrite natural_open_puncture(x:ℕ,y:ℕ):(x<y∨y<x)⇒toℤ(x)-toℤ(y)≠0;
+rewrite integer_open_point_join(x:ℤ,y:ℤ,d:ℤ):(x<y∨d=0)⇒x≤y when d=x-y;
+rewrite integer_point_open_join(x:ℤ,y:ℤ,d:ℤ):(d=0∨x<y)⇒x≤y when d=x-y,defined(x),defined(y);
+rewrite integer_open_point_join_opposite(x:ℤ,y:ℤ,d:ℤ):(x<y∨d=0)⇒x≤y when d=y-x;
+rewrite integer_point_open_join_opposite(x:ℤ,y:ℤ,d:ℤ):(d=0∨x<y)⇒x≤y when d=y-x,defined(x),defined(y);
+rewrite integer_weak_point_join(x:ℤ,y:ℤ,d:ℤ):(x≤y∨d=0)⇒x≤y+1 when d=x-y-1;
+rewrite integer_point_weak_join(x:ℤ,y:ℤ,d:ℤ):(d=0∨x≤y)⇒x≤y+1 when d=x-y-1,defined(x),defined(y);
+rewrite integer_weak_point_join_opposite(x:ℤ,y:ℤ,d:ℤ):(x≤y∨d=0)⇒x≤y+1 when d=y-x+1;
+rewrite integer_point_weak_join_opposite(x:ℤ,y:ℤ,d:ℤ):(d=0∨x≤y)⇒x≤y+1 when d=y-x+1,defined(x),defined(y);
+rewrite integer_weak_puncture(x:ℤ,y:ℤ,z:ℤ):(x≤y∨z≤x)⇒x-y-1≠0 when z=y+2,defined(y),defined(z);
+rewrite integer_puncture_weak(x:ℤ,y:ℤ,z:ℤ):(z≤x∨x≤y)⇒x-y-1≠0 when z=y+2,defined(y),defined(z);
+rewrite integer_open_puncture(x:ℤ,y:ℤ):(x<y∨y<x)⇒x-y≠0;
+rewrite rational_open_point_join(x:ℚ,y:ℚ,d:ℚ):(x<y∨d=0)⇒x≤y when d=x-y;
+rewrite rational_point_open_join(x:ℚ,y:ℚ,d:ℚ):(d=0∨x<y)⇒x≤y when d=x-y,defined(x),defined(y);
+rewrite rational_open_point_join_opposite(x:ℚ,y:ℚ,d:ℚ):(x<y∨d=0)⇒x≤y when d=y-x;
+rewrite rational_point_open_join_opposite(x:ℚ,y:ℚ,d:ℚ):(d=0∨x<y)⇒x≤y when d=y-x,defined(x),defined(y);
+rewrite rational_open_puncture(x:ℚ,y:ℚ):(x<y∨y<x)⇒x-y≠0;
+rewrite natural_above_one(x:ℕ,d:ℤ):(nonzeroN(x)∧d≠0)⇒2≤x when d=toℤ(x)-1;
+rewrite natural_above_one_right(x:ℕ,d:ℤ):(d≠0∧nonzeroN(x))⇒2≤x when d=toℤ(x)-1,defined(x);
+rewrite natural_not_one(x:ℕ):(x=0∨2≤x)⇒toℤ(x)-1≠0;
+rewrite natural_not_one_right(x:ℕ):(2≤x∨x=0)⇒toℤ(x)-1≠0;
+rewrite rational_closed_interval(x:ℚ,y:ℚ):(x≤y∧y≤x)⇒x=y;
 
 # A term under a test needs no test where it has, wherever that fails, the value
 # that the sum has there without it: none, or the term under the negation. The
