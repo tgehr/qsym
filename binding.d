@@ -32604,7 +32604,11 @@ final class Bindings{
 									return rebuilt==u?x:intern(rebuilt).id;
 								}
 								auto weight=at(unguarded(substitute(at(nodes[w].a),fr.ctx,lower).id));
-								return primitive(arena.mul(z,z,true),[massOf(q.a,fr),weight]);
+								// The guard of a call at a partial argument is around the product,
+								// as it is where the kernel makes that call: what the kernel
+								// guards by the same is read under it.
+								auto source=massOf(q.a,fr),s=node(source);
+								return s.op==BoundOp.guard?guard(at(s.a),primitive(arena.mul(z,z,true),[at(s.b),weight])):primitive(arena.mul(z,z,true),[source,weight]);
 							}
 							// In a program with closed draws, a source that reads no call
 							// whose kernel calls the recursion with one mass at all its
@@ -33335,7 +33339,16 @@ final class Bindings{
 				// written as sums of monomials, where the moments of the sections at
 				// the calls cancel there, and their guards, which hold below the
 				// bounds, dropped: the rows so normalize as those expanded do.
-				uint expandedSumsFrom=uint.max,strippedFrom=uint.max,absorbedFrom=uint.max; BoundTerm[] guardTests,guardHolds;
+				uint expandedSumsFrom=uint.max,strippedFrom=uint.max,absorbedFrom=uint.max; BoundTerm[] guardTests,guardHolds; bool settledRows;
+				// The normal form of rows with its last stage, read apart from the
+				// visits of the rows as they are.
+				Result settledReplay(BoundTerm rows){
+					import std.algorithm.mutation:swap;
+					Table!(uint,Result) apartMemo; Table!(uint,bool) apartActive,apartOpened;
+					swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); auto outside=massRows; massRows=0;
+					scope(exit){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); massRows=outside; }
+					return visitFully(rows,depth+1);
+				}
 				// The proof that a term is the term with the masks inside masks that
 				// test alike dropped, `dry` holding the forms of its parts without
 				// them, by the steps that drop them, as the normal form that a query
@@ -33425,6 +33438,22 @@ final class Bindings{
 					}
 					}
 				}
+				// Else the rows as the last stage leaves them, where the scalars beside
+				// the calls are read under the test of the row, as n·n⁻¹ with n≠0, and
+				// the products of the moments cancel.
+				if(!found&&!second){
+					auto outside=massRows; massRows=0; scope(exit) massRows=outside;
+					auto full=searchedFully(at(e),forwardSearch,domains); auto gf=full.exhausted?uint.max:full.output;
+					if(gf!=uint.max&&gf!=e&&nodes[gf].op==BoundOp.lambda&&nodes[nodes[gf].a].op==BoundOp.lambda){
+						auto last=writtenSums(at(nodes[nodes[gf].a].a)),choices=zeroBranchRows(last);
+						foreach(form;(choices!=BoundTerm.init?[choices]:[])~last){
+							auto lam=lambda(lambda(form)),again=searchedFully(lam,forwardSearch,domains);
+							if(!again.exhausted&&again.output==gf&&attempt(lam)){
+								found=true; normalRows=false; written=lam; g=gf; settledRows=true; expandedSumsFrom=strippedFrom=e; break;
+							}
+						}
+					}
+				}
 				if(!found) return expandedReading();
 				if(solved==uint.max||containsFixed(solved)) return miss;
 				uint[] reading;
@@ -33435,7 +33464,7 @@ final class Bindings{
 					reading=[pe.proof];
 					if(normalRows) reading~=[pe.proof,1];
 					else{
-						auto pg=visit(written,depth+1);
+						auto pg=settledRows?settledReplay(written):visit(written,depth+1);
 						if(pg.output!=g) return miss;
 						reading~=[pg.proof,expandedSumsFrom!=uint.max?2:0];
 					}
@@ -33482,7 +33511,7 @@ final class Bindings{
 					// that the guards hold, and their count.
 					{
 						++massRows; scope(exit) --massRows;
-						auto px=visit(at(strippedFrom),depth+1);
+						auto px=settledRows?settledReplay(at(strippedFrom)):visit(at(strippedFrom),depth+1);
 						if(px.output!=(absorbedFrom!=uint.max?absorbedFrom:g)) return miss;
 						auto stripped=px.proof;
 						// Then the masks that the normal form drops, where they were dropped,

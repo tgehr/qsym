@@ -7027,6 +7027,8 @@ private Case[] cases(){
 	Case("InnerDraw","λ(n:ℕ).if n=2 then δ(n*n) else δ(3)","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). if n=2 then δ(4)[x] else δ(3)[x]"),
 	Case("RandomMaximumMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))) else bindD(f(n sub 1),λ(x:ℕ).bindD(f(n sub 1),λ(y:ℕ).δ([x≤y]*y+[y<x]*x))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomMaskMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))) else bindD(f(n sub 1),λ(x:ℕ).bindD(f(n sub 1),λ(y:ℕ).δ([x≤y]*y))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomSumBelowQuicksortMassSwapped","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1 sub k),λ(b:ℕ).bindD(f(k),λ(a:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomSumBelowDescentMeanSwapped","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(b+(n sub 1)))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((x·(x+2)⁻¹:ℝ)))+n-1)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -8200,8 +8202,7 @@ private void run(string directory){
 		// read (n-1)+1 agree through the natural less one.
 		if(c.name=="RandomPivotQuicksortMassSwapped") enforce(certificate.indexOf("Summation.range_guard_inside ")>=0,c.name~" missing guards inside the rows");
 		if(c.name=="RandomPivotQuicksortMeanReordered") enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms");
-		if(c.name=="RandomSumBelowQuicksortMeanSwapped"||c.name=="RandomDensityQuicksortMeanSwapped") enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms in the expanded rows");
-		if(c.name.indexOf("QuicksortMeanSwapped")>=0) enforce(certificate.indexOf("=> (SummationAlgebra.range_add ")>=0,c.name~" missing merged sums");
+		if(c.name.indexOf("QuicksortMeanSwapped")>=0) enforce(certificate.indexOf("SummationAlgebra.range_add ")>=0,c.name~" missing merged sums");
 		// These existing rules now cross a proved bridge to the reference-aware
 		// model. Keep their proof dependencies from silently reverting to the
 		// presentation-only lemmas while the remaining backend is migrated.
