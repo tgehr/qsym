@@ -171,6 +171,12 @@ private Case[] cases(){ return [
  Case("AdditiveRecurrence","μ(f:ℕ→ℕ).λ(k:ℕ).if k=0 then 3 else f(k sub 1)+k","λ(k:ℕ). floorN(k*(1/2*k+1/2))+3","Summation.solve_prefix"),
  Case("HarmonicRecurrence","(μ(f:ℕ→ℝ).λ(k:ℕ).if k=0 then 3 else 1/k+f(k sub 1))(3)","29/6","Summation.solve_prefix"),
  Case("PartialRecurrenceBase","(μ(f:ℕ→ℝ).λ(k:ℕ).if k=0 then 3 else f(k sub 1)+1/(k-2))(0)","3"),
+ Case("ComplementLiterals","λ(n:ℕ).∑(k:ℕ).[k≤n]*(2^k*3^(n sub k))","λ(n:ℕ). (3^(n+1)-2^(n+1):ℝ)"),
+ Case("ComplementBelow","λ(n:ℕ).∑(k:ℕ).[k<n]*(2^k*3^(n sub 1 sub k))","λ(n:ℕ). (3^n-2^n:ℝ)"),
+ Case("ComplementFraction","λ(n:ℕ).∑(k:ℕ).[k<n]*((1/2:ℝ)^(n sub k))","λ(n:ℕ). (-(1/2)^n+1:ℝ)"),
+ Case("ComplementPowers","λ(a:ℝ).λ(b:ℝ).λ(n:ℕ).∑(k:ℕ).[k<n]*(a^k*b^(n sub 1 sub k))","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). [n≠0]·([a≠b]·((a^n-b^n)·(a-b)⁻¹)+[a=b]·(n·b^(n sub 1)))","Summation.range_powers"),
+ Case("ComplementReversed","λ(v:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k<n]*v(n sub k)","λ(v:ℕ→ℝ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(v(k+1))","Summation.range_reversed"),
+ Case("ComplementTelescopes","λ(n:ℕ).∑(k:ℕ).[k<n]*((n sub k)*(1:ℝ))","λ(n:ℕ). ((1/2·n+1/2)·n:ℝ)","Summation.range_reversed"),
  Case("PartialRecurrenceStep","defined((μ(f:ℕ→ℝ).λ(k:ℕ).if k=0 then 3 else f(k sub 1)+1/(k-2))(3))","false")
  ]; }
 int main(string[] args){

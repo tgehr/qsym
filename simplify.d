@@ -21,6 +21,9 @@ struct Options{
 	bool distributeLogic=true;
 	// Opt-in field identity checking; retain existing positional options.
 	bool expandScalarEmbeddings=false;
+	/// The variable that a power of a literal is split at where a difference in
+	/// its exponent takes off a term that reads it: x^(n-k) as x^n·(x⁻¹)^k.
+	uint splitExponents=uint.max;
 }
 struct Result{
 	Term input;
@@ -86,6 +89,7 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 	auto d=new Derivation(a,options.trace);
 	auto budget=new Budget(options.maxAlgebraWork,options.maxTerms,options.maxCoefficientWords);
 	auto engine=new Engine(a,d,budget,options.maxRewrites,options.expandPowers,options.distributeLogic);
+	engine.splitExponents=options.splitExponents;
 	auto context=engine.assume(facts);
 	auto initial=d.canonical(root,context);
 	if(options.expandScalarEmbeddings) try{

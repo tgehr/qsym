@@ -1144,6 +1144,17 @@ package final class Engine{
 		if(p==a.not_(q)&&point(q,y)) return agrees(of([Law.init,Law.init,Law.natural_mask_absorbed_reversed,Law.integer_mask_absorbed_reversed,Law.rational_mask_absorbed_reversed]),[q,y,x],result);
 		return false;
 	}
+	/// The variable of Options.splitExponents.
+	package uint splitExponents=uint.max;
+	private bool splitPower(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(n.op!=Op.builtin||n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
+		auto x=a.at(n.a),number=x,e=a.view(a.at(n.b));
+		for(auto v=a.view(number);v.op==Op.builtin&&v.value>=Builtin.castNZ&&v.value<=Builtin.castRC;v=a.view(number)) number=a.at(v.a);
+		if(!a.isNumber(number)||a.number(number).zero||e.op!=Op.builtin||e.value!=Builtin.subN) return false;
+		bool reads; foreach(id;a.viewPostorder(a.at(e.b))){ budget.spend(); auto v=a.view(a.at(id)); if(v.op==Op.variable&&v.value==splitExponents) reads=true; }
+		auto law=n.value==Builtin.powQN?Law.rational_power_complement:n.value==Builtin.powRN?Law.real_power_complement:Law.complex_power_complement;
+		return reads&&instanceProof(instantiate(a,law,[x,a.at(e.a),a.at(e.b)]),ctx,result);
+	}
 	private size_t guardCost(Term t){
 		size_t cost; Term[] pending=[t];
 		while(pending.length){
@@ -1499,6 +1510,9 @@ package final class Engine{
 				}
 			}
 			Proof difference;
+			if(splitExponents!=uint.max&&splitPower(t,ctx,difference)){
+				auto p=d.trans(difference,go(difference.after,ctx,probe),ctx); memoize(k,p); return p;
+			}
 			if(differenceRewrite(t,ctx,difference)){
 				auto p=d.trans(difference,go(difference.after,ctx,probe),ctx); memoize(k,p); return p;
 			}

@@ -1993,6 +1993,11 @@ lemma rational_mask_removable(p:𝔹,x:ℚ):[p]*x⇒x when p∨x=0,defined(x);
 lemma rational_mask_absorbed(p:𝔹,x:ℚ,y:ℚ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
 lemma rational_mask_absorbed_reversed(p:𝔹,x:ℚ,y:ℚ):[¬p]*y+[p]*x⇒x when p∨x=y,defined(x);
 
+# A power at a difference, for the sums over what is taken off.
+lemma rational_power_complement(x:ℚ,n:ℕ,k:ℕ):powQN(x,n sub k)⇒powQN(x,n)*powQN(x⁻¹,k) when x≠0;
+lemma real_power_complement(x:ℝ,n:ℕ,k:ℕ):powRN(x,n sub k)⇒powRN(x,n)*powRN(x⁻¹,k) when x≠0;
+lemma complex_power_complement(x:ℂ,n:ℕ,k:ℕ):powCN(x,n sub k)⇒powCN(x,n)*powCN(x⁻¹,k) when x≠0;
+
 # Narrow a signed difference only when its partial natural counterpart is defined.
 lemma embed_NZ_sub(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)⇒toℤ(x sub y) when y≤x;
 

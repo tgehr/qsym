@@ -2,6 +2,7 @@
 import QSym.Refinement
 import QSym.InverseBounds
 import QSym.InverseBoundsRational
+import QSym.PowerComplement
 import QSym.AxiomCheck
 import QSym.ProofCache
 namespace QSym.Generated
@@ -14229,6 +14230,27 @@ theorem r_rational_mask_absorbed_reversed (v_p : Option (Ty.denote .bool)) (v_x 
   all_goals qsym_rule
 
 #qsym_check_axioms r_rational_mask_absorbed_reversed
+
+theorem r_rational_power_complement (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.nonzeroQ.apply v_x) (some true)) :
+    Value.Refines (Functions.powQN.apply v_x (Functions.subN.apply v_n v_k)) (Functions.mulQ.apply (Functions.powQN.apply v_x v_n) (Functions.powQN.apply (Functions.invQ.apply v_x) v_k)) := qsym_cached% by
+  exact Value.refines_rational_power_complement v_x v_n v_k hp0
+
+#qsym_check_axioms r_rational_power_complement
+
+theorem r_real_power_complement (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.nonzero v_x) (some true)) :
+    Value.Refines (Functions.powRN.apply v_x (Functions.subN.apply v_n v_k)) (Value.mul (Functions.powRN.apply v_x v_n) (Functions.powRN.apply (Value.inv v_x) v_k)) := qsym_cached% by
+  exact Value.refines_real_power_complement v_x v_n v_k hp0
+
+#qsym_check_axioms r_real_power_complement
+
+theorem r_complex_power_complement (v_x : Option (Ty.denote .complex)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.nonzero v_x) (some true)) :
+    Value.Refines (Functions.powCN.apply v_x (Functions.subN.apply v_n v_k)) (Value.mul (Functions.powCN.apply v_x v_n) (Functions.powCN.apply (Value.inv v_x) v_k)) := qsym_cached% by
+  exact Value.refines_complex_power_complement v_x v_n v_k hp0
+
+#qsym_check_axioms r_complex_power_complement
 
 theorem r_embed_NZ_sub (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leN.apply v_y v_x) (some true)) :
