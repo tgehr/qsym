@@ -4643,9 +4643,15 @@ private Case[] cases(){
 	Case("RandomRealCoinWalkSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(addD(scaleD(1/2,δ((0:ℝ))),scaleD(1/2,δ((1:ℝ)))),λ(c:ℝ).δ(x+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/4):ℝ)"),
 	Case("RandomRealCoinGrowSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(addD(scaleD(1/2,δ((0:ℝ))),scaleD(1/2,δ((1:ℝ)))),λ(c:ℝ).δ(2*x+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/2·2^n+1/3·4^n+1/6:ℝ)"),
 	// Steps that draw a uniform point compose real results with a closed draw:
-	// not read as programs with closed draws, which compose presentations plainly.
-	Case("RandomStickBreakingMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((1:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD()),λ(u:ℝ).δ(u*x))))(n)))","ℕ→ℝ"),
-	Case("RandomUniformWalkMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD()),λ(u:ℝ).δ(x+u))))(n)))","ℕ→ℝ"),
+	// programs with closed draws whose compositions are read through the charts
+	// of the real line, as the unfolding reads them.
+	Case("RandomStickBreakingMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((1:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD()),λ(u:ℝ).δ(u*x))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
+	Case("RandomUniformWalkMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD()),λ(u:ℝ).δ(x+u))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	Case("RandomStickBreakingSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((1:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD()),λ(u:ℝ).δ(u*x))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/3)^n:ℝ)"),
+	Case("RandomUniformWalkSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD()),λ(u:ℝ).δ(x+u))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/12):ℝ)"),
+	// So with exponential and Gaussian steps.
+	Case("RandomExponentialWalkMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(weightD(λ(x:ℝ).(if 0≤x then exp(-x) else 0),lebesgueD()),λ(u:ℝ).δ(x+u))))(n)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
+	Case("RandomGaussianWalkSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(weightD(λ(x:ℝ).exp(-x*x/2)/sqrt(2*π),lebesgueD()),λ(u:ℝ).δ(x+u))))(n)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	// Real points: the second moment reads the point itself, squared.
 	Case("RandomSecondReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((17/8)^n:ℝ)"),
 	Case("RandomSecondRealShift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+5/4)+1:ℝ)"),
@@ -9061,6 +9067,10 @@ private void run(string directory){
 		if(c.name=="RandomGeometricSumKernelMass") enforce(certificate.indexOf("SummationLinearity.factor_shift")>=0,c.name~" a factor out of a series of shifted powers");
 		if(c.name=="RandomGeometricSumKernelMean"||c.name=="RandomGeometricKernelMean"||c.name=="RandomGeometricThirdKernelMean")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("SummationStrict.Linear.")>=0,c.name~" means read through a program with closed draws");
+		if(c.name=="RandomStickBreakingMean"||c.name=="RandomUniformWalkMean"||c.name=="RandomExponentialWalkMean")
+			enforce(certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a program whose compositions have results on the real line");
+		if(c.name=="RandomStickBreakingSecond"||c.name=="RandomUniformWalkSecond"||c.name=="RandomGaussianWalkSecond")
+			enforce(certificate.indexOf("Recursion.PickC.quadratic_rbind_call ")>=0,c.name~" second moments of a program whose compositions have results on the real line");
 		if(c.name=="RandomRealCoinWalkSecond"||c.name=="RandomRealCoinGrowSecond")
 			enforce(certificate.indexOf("Recursion.quadratic_congr ")>=0,c.name~" second moments of a kernel read through the charts of the real line");
 		if(c.name=="InverseNaturalBelowTwo"||c.name=="SeriesVaryingRatio"||c.name.indexOf("RandomGeometricVarying")==0)

@@ -24,11 +24,14 @@ inductive PickC (β : Type) : Type → Type 1 where
   | scale {γ : Type} : (ℕ → Option ℝ) → PickC β γ → PickC β γ
   | branch {γ : Type} : (ℕ → Option Bool) → PickC β γ → PickC β γ → PickC β γ
   | bind {γ δ : Type} : PickC β γ → (γ → PickC β δ) → PickC β δ
+  /-- A composition whose results are on the real line, read through the charts
+  of the real line, as the terms that the program unfolds read it. -/
+  | rbind {γ : Type} : PickC β γ → (γ → PickC β ℝ) → PickC β ℝ
   | draw {γ : Type} : (ℕ → ℕ → Option Bool) → (ℕ → ℕ → Option ℝ) → (ℕ → PickC β γ) → PickC β γ
   | sum {γ : Type} : (ℕ → ℕ → Option Bool) → (ℕ → PickC β γ) → PickC β γ
   | closed {γ : Type} : (ℕ → Option (D γ)) → PickC β γ
 
-def PickC.eval (g : ℕ → Option (D β)) (x : ℕ) : {γ : Type} → PickC β γ → Option (D γ)
+noncomputable def PickC.eval (g : ℕ → Option (D β)) (x : ℕ) : {γ : Type} → PickC β γ → Option (D γ)
   | _, .dirac v => diracValue (v x)
   | _, .call a => (a x).bind g
   | _, .fail => none
@@ -37,6 +40,7 @@ def PickC.eval (g : ℕ → Option (D β)) (x : ℕ) : {γ : Type} → PickC β 
   | _, .scale r p => scaleValue (r x) (p.eval g x)
   | _, .branch c p q => (c x).bind (fun b => if b then p.eval g x else q.eval g x)
   | _, .bind p k => bindValue (p.eval g x) (some fun a => (k a).eval g x)
+  | _, .rbind p k => GraphFibre.realBindValue (p.eval g x) (some fun a => (k a).eval g x)
   | _, .draw t r k => bindValue (drawSource t r x) (some fun a => (k a).eval g x)
   | _, .sum t k => sumNatValue (some fun i => (t i x).bind (fun b => if b then (k i).eval g x else zeroValue))
   | _, .closed d => d x
@@ -52,6 +56,7 @@ def PickC.Reads (x : ℕ) : {γ : Type} → PickC β γ → Prop
   | _, .scale _ p => p.Reads x
   | _, .branch c p q => (c x = some true → p.Reads x) ∧ (c x = some false → q.Reads x)
   | _, .bind p k => p.Reads x ∧ ∀ a, (k a).Reads x
+  | _, .rbind p k => p.Reads x ∧ ∀ a, (k a).Reads x
   | _, .draw t _ k => ∀ i, t i x = some true → (k i).Reads x
   | _, .sum t k => ∀ i, t i x = some true → (k i).Reads x
   | _, .closed _ => True
@@ -86,6 +91,13 @@ theorem PickC.eval_reads {g g' : ℕ → Option (D β)} {x : ℕ} (h : ∀ y, y 
   | _, .bind p k, hpk => by
     obtain ⟨hp, hk⟩ := hpk
     show bindValue (p.eval g x) _ = bindValue (p.eval g' x) _
+    rw [PickC.eval_reads h p hp]
+    congr 2
+    funext a
+    exact PickC.eval_reads h (k a) (hk a)
+  | _, .rbind p k, hpk => by
+    obtain ⟨hp, hk⟩ := hpk
+    show GraphFibre.realBindValue (p.eval g x) _ = GraphFibre.realBindValue (p.eval g' x) _
     rw [PickC.eval_reads h p hp]
     congr 2
     funext a
@@ -195,6 +207,27 @@ theorem PickC.reads_branch {x : ℕ} {t : ℕ → Option Bool} {p q : PickC β �
 
 theorem PickC.reads_bind {x : ℕ} {p : PickC β γ} {k : γ → PickC β δ} (hp : p.Reads x)
     (hk : ∀ a, (k a).Reads x) : (PickC.bind p k).Reads x := ⟨hp, hk⟩
+
+theorem PickC.reads_rbind {x : ℕ} {p : PickC β γ} {k : γ → PickC β ℝ} (hp : p.Reads x)
+    (hk : ∀ a, (k a).Reads x) : (PickC.rbind p k).Reads x := ⟨hp, hk⟩
+
+/-! ## Compositions on the real line
+
+Their masses and their moments against weights defined everywhere are those of
+the plain compositions. -/
+
+theorem PickC.realBind_mass (d : Option (D γ)) (k : Option (γ → Option (D ℝ))) :
+    massValue (GraphFibre.realBindValue d k) = massValue (bindValue d k) :=
+  GraphFibre.realBind_mass d k
+
+theorem PickC.realBind_moment {u : ℝ → Option ℝ} (hu : ∀ y, ∃ r, u y = some r)
+    (d : Option (D γ)) (k : Option (γ → Option (D ℝ))) :
+    momentValue u (GraphFibre.realBindValue d k) = momentValue u (bindValue d k) := by
+  choose t ht using hu
+  have e : u = fun y => some (t y) := funext ht
+  subst e
+  rw [moment_eq, moment_eq]
+  exact GraphFibre.realBind_total d k t
 
 theorem PickC.reads_call {x : ℕ} {a : ℕ → Option ℕ} (h : ∀ y, a x = some y → y < x) :
     (PickC.call (β := β) a).Reads x := h

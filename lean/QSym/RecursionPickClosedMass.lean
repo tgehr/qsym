@@ -37,9 +37,66 @@ def PickC.Uniform (c : β) : {γ : Type} → PickC β γ → Prop
         ((∀ m x, FinitaryValue (p.eval (sections c m) x)) ∧
           (∀ m x e, p.eval (sections c m) x = some e → Pointed e) ∧
           ∀ m x a b, massValue ((k a).eval (sections c m) x) = massValue ((k b).eval (sections c m) x)))
+  | _, .rbind p k => p.Uniform c ∧ (∀ a, (k a).Uniform c) ∧
+      ((∀ g g' x, p.eval g x = p.eval g' x) ∨
+        ((∀ m x, FinitaryValue (p.eval (sections c m) x)) ∧
+          (∀ m x e, p.eval (sections c m) x = some e → Pointed e) ∧
+          ∀ m x a b, massValue ((k a).eval (sections c m) x) = massValue ((k b).eval (sections c m) x)))
   | _, .draw _ _ k => ∀ i, (k i).Uniform c
   | _, .sum _ k => ∀ i, (k i).Uniform c
   | _, .closed _ => True
+
+/-- The step of `PickC.mass_either` at a composition, from those at its parts. -/
+theorem PickC.mass_bind_step (c : β) (g : ℕ → Option (D β)) (x : ℕ) {σ γ : Type} (p : PickC β σ)
+    (k : σ → PickC β γ)
+    (hK : ∀ a, massValue ((k a).eval g x) = massValue ((k a).eval (sections c (fun y => massValue (g y))) x) ∨
+        massValue ((k a).eval (sections c (fun y => massValue (g y))) x) = none)
+    (hP : massValue (p.eval g x) = massValue (p.eval (sections c (fun y => massValue (g y))) x) ∨
+        massValue (p.eval (sections c (fun y => massValue (g y))) x) = none)
+    (hsrc : ((∀ g g' x, p.eval g x = p.eval g' x) ∨
+      ((∀ m x, FinitaryValue (p.eval (sections c m) x)) ∧
+        (∀ m x e, p.eval (sections c m) x = some e → Pointed e) ∧
+        ∀ m x a b, massValue ((k a).eval (sections c m) x) = massValue ((k b).eval (sections c m) x)))) :
+    massValue (bindValue (p.eval g x) (some fun a => (k a).eval g x)) = massValue (bindValue (p.eval (sections c (fun y => massValue (g y))) x) (some fun a => (k a).eval (sections c (fun y => massValue (g y))) x)) ∨
+      massValue (bindValue (p.eval (sections c (fun y => massValue (g y))) x) (some fun a => (k a).eval (sections c (fun y => massValue (g y))) x)) = none := by
+  rw [mass_bindValue, mass_bindValue]
+  rcases hsrc with hfix | ⟨hfinS, hpt, hconst⟩
+  · rw [← hfix g (sections c (fun y => massValue (g y))) x]
+    exact bind_either _ _ _ hK
+  · -- A source that reads calls: the kernels have one mass at all points.
+    have hfin' := hfinS (fun y => massValue (g y)) x
+    have hpm := hP
+    rcases isEmpty_or_nonempty σ with hγ | hne
+    · -- No points: the kernels are not read, and the integrals are masses.
+      have hone : ∀ (F : σ → Option ℝ), F = fun _ => some 1 := fun F => funext fun a => (hγ.false a).elim
+      rw [hone (fun a => massValue ((k a).eval g x)), hone (fun a => massValue ((k a).eval _ x))]
+      exact hpm
+    · -- One mass of the kernels at all points.
+      obtain ⟨a₀⟩ := hne
+      have hC : ∀ a, massValue ((k a).eval (sections c (fun y => massValue (g y))) x) =
+          massValue ((k a₀).eval (sections c (fun y => massValue (g y))) x) :=
+        fun a => hconst (fun y => massValue (g y)) x a a₀
+      cases hc : massValue ((k a₀).eval (sections c (fun y => massValue (g y))) x) with
+      | none =>
+        right
+        cases hd' : p.eval (sections c (fun y => massValue (g y))) x with
+        | none => rfl
+        | some e' =>
+          show integrate e' _ = none
+          have : (fun a => massValue ((k a).eval (sections c (fun y => massValue (g y))) x)) = fun _ => none :=
+            funext fun a => (hC a).trans hc
+          rw [this]
+          exact hpt _ x e' hd'
+      | some c' =>
+        have h1 : (fun a => massValue ((k a).eval (sections c (fun y => massValue (g y))) x)) = fun _ => some c' :=
+          funext fun a => (hC a).trans hc
+        have h2 : (fun a => massValue ((k a).eval g x)) = fun _ => some c' := funext fun a => by
+          rcases hK a with e | e
+          · rw [e, hC a, hc]
+          · rw [hC a, hc] at e
+            exact Option.noConfusion e
+        rw [h1, h2, finitaryValue_const hfin' c']
+        exact either_trans (const_either _ c') (either_mul (some c') hpm)
 
 /-- The mass of a program with closed draws at any recursion is its mass at the
 point masses at one value with the masses of the recursion, where that is
@@ -75,48 +132,16 @@ theorem PickC.mass_either (c : β) (g : ℕ → Option (D β)) (x : ℕ) :
       | true => exact PickC.mass_either c g x p hu.1
   | _, .bind (γ := σ) p k, hu => by
     obtain ⟨hpu, hku, hsrc⟩ := hu
-    have hK : ∀ a, massValue ((k a).eval g x) = massValue ((k a).eval (sections c (fun y => massValue (g y))) x) ∨
-        massValue ((k a).eval (sections c (fun y => massValue (g y))) x) = none :=
-      fun a => PickC.mass_either c g x (k a) (hku a)
-    show massValue (bindValue _ _) = massValue (bindValue _ _) ∨ massValue (bindValue _ _) = none
-    rw [mass_bindValue, mass_bindValue]
-    rcases hsrc with hfix | ⟨hfinS, hpt, hconst⟩
-    · rw [← hfix g (sections c (fun y => massValue (g y))) x]
-      exact bind_either _ _ _ hK
-    · -- A source that reads calls: the kernels have one mass at all points.
-      have hfin' := hfinS (fun y => massValue (g y)) x
-      have hpm := PickC.mass_either c g x p hpu
-      rcases isEmpty_or_nonempty σ with hγ | hne
-      · -- No points: the kernels are not read, and the integrals are masses.
-        have hone : ∀ (F : σ → Option ℝ), F = fun _ => some 1 := fun F => funext fun a => (hγ.false a).elim
-        rw [hone (fun a => massValue ((k a).eval g x)), hone (fun a => massValue ((k a).eval _ x))]
-        exact hpm
-      · -- One mass of the kernels at all points.
-        obtain ⟨a₀⟩ := hne
-        have hC : ∀ a, massValue ((k a).eval (sections c (fun y => massValue (g y))) x) =
-            massValue ((k a₀).eval (sections c (fun y => massValue (g y))) x) :=
-          fun a => hconst (fun y => massValue (g y)) x a a₀
-        cases hc : massValue ((k a₀).eval (sections c (fun y => massValue (g y))) x) with
-        | none =>
-          right
-          cases hd' : p.eval (sections c (fun y => massValue (g y))) x with
-          | none => rfl
-          | some e' =>
-            show integrate e' _ = none
-            have : (fun a => massValue ((k a).eval (sections c (fun y => massValue (g y))) x)) = fun _ => none :=
-              funext fun a => (hC a).trans hc
-            rw [this]
-            exact hpt _ x e' hd'
-        | some c' =>
-          have h1 : (fun a => massValue ((k a).eval (sections c (fun y => massValue (g y))) x)) = fun _ => some c' :=
-            funext fun a => (hC a).trans hc
-          have h2 : (fun a => massValue ((k a).eval g x)) = fun _ => some c' := funext fun a => by
-            rcases hK a with e | e
-            · rw [e, hC a, hc]
-            · rw [hC a, hc] at e
-              exact Option.noConfusion e
-          rw [h1, h2, finitaryValue_const hfin' c']
-          exact either_trans (const_either _ c') (either_mul (some c') hpm)
+    exact PickC.mass_bind_step c g x p k (fun a => PickC.mass_either c g x (k a) (hku a))
+      (PickC.mass_either c g x p hpu) hsrc
+  | _, .rbind (γ := σ) p k, hu => by
+    obtain ⟨hpu, hku, hsrc⟩ := hu
+    have hb := PickC.mass_bind_step c g x p k (fun a => PickC.mass_either c g x (k a) (hku a))
+      (PickC.mass_either c g x p hpu) hsrc
+    show massValue (GraphFibre.realBindValue _ _) = massValue (GraphFibre.realBindValue _ _) ∨
+      massValue (GraphFibre.realBindValue _ _) = none
+    rw [PickC.realBind_mass, PickC.realBind_mass]
+    exact hb
   | τ, .draw t r k, hu => by
     show massValue (bindValue (drawSource t r x) _) = massValue (bindValue (drawSource t r x) _) ∨
       massValue (bindValue (drawSource t r x) _) = none
@@ -252,5 +277,14 @@ theorem PickC.uniform_draw {c : β} {t : ℕ → ℕ → Option Bool} {r : ℕ �
 
 theorem PickC.uniform_sum {c : β} {t : ℕ → ℕ → Option Bool} {k : ℕ → PickC β γ}
     (hk : ∀ i, (k i).Uniform c) : (PickC.sum t k).Uniform c := hk
+
+theorem PickC.uniform_rbind_fixed {c : β} {p : PickC β γ} {k : γ → PickC β ℝ} (hp : p.Uniform c)
+    (hk : ∀ a, (k a).Uniform c) (hs : ∀ g g' x, p.eval g x = p.eval g' x) : (PickC.rbind p k).Uniform c :=
+  ⟨hp, hk, .inl hs⟩
+
+theorem PickC.uniform_rbind_call {c : β} (arg : ℕ → Option ℕ) {k : β → PickC β ℝ} (hk : ∀ a, (k a).Uniform c)
+    (hm : ∀ m x a b, massValue ((k a).eval (sections c m) x) = massValue ((k b).eval (sections c m) x)) :
+    (PickC.rbind (PickC.call arg) k).Uniform c :=
+  ⟨trivial, hk, .inr ⟨PickC.call_finitary_sections c arg, PickC.call_pointed c arg, hm⟩⟩
 
 end QSym.Recursion

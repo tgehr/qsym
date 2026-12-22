@@ -3060,15 +3060,20 @@ final class Bindings{
 		auto f=nodes[fn]; if(f.op!=BoundOp.lambda) return false;
 		auto v=pool.view(type(at(fn))); if(v.kind!=TypeKind.function_||v.fields[0]!=scalarType(Sort.natural)) return false;
 		if(pool.view(v.fields[1]).kind!=TypeKind.distribution) return false;
-		// Its programs compose presentations plainly, which the compositions
-		// with results on the real line do through its charts: one whose
-		// compositions that read it compose real results is not read so.
+		// Its programs compose results on the real line through the charts of the
+		// real line, as the terms do, but its draws of naturals compose them
+		// plainly: one whose draws that read it compose real results is not read so.
 		if(realCalls(f.a,1)) return false;
 		pickClosedDraws=true; scope(exit) pickClosedDraws=false;
 		return pickShaped(f.a,1,0,[],0,true);
 	}
-	/// A composition that reads the recursion at `index` and composes results on
-	/// the real line, or one inside a part that reads it.
+	/// A composition whose results are on the real line.
+	private bool realComposed(uint id){
+		auto q=nodes[id];
+		return q.op==BoundOp.distributionBind&&pool.view(types[nodes[q.b].type]).fields[1]==pool.distribution(scalarType(Sort.real_));
+	}
+	/// A draw of naturals that reads the recursion at `index` and composes results
+	/// on the real line, or one inside a part that reads it.
 	private bool realCalls(uint id,uint index){
 		auto q=nodes[id];
 		if(!depends(at(id),index)) return false;
@@ -3077,7 +3082,7 @@ final class Bindings{
 			case BoundOp.distributionScale:return realCalls(q.b,index);
 			case BoundOp.conditional:return realCalls(q.b,index)||realCalls(q.c,index);
 			case BoundOp.distributionBind:
-				return pool.view(types[nodes[q.b].type]).fields[1]==pool.distribution(scalarType(Sort.real_))||
+				return drawSum(q.a)&&realComposed(id)||
 					realCalls(q.a,index)||nodes[q.b].op==BoundOp.lambda&&realCalls(nodes[q.b].a,index+1);
 			case BoundOp.distributionSum:return nodes[q.a].op==BoundOp.lambda&&realCalls(nodes[q.a].a,index+1);
 			default:return false;
@@ -39225,7 +39230,8 @@ final class Bindings{
 						return "(.draw (fun ("~v~" : ℕ) x => "~name(c.a)~".eval ξ "~inner~") (fun ("~v~" : ℕ) x => "~name(weight)~".eval ξ "~inner~
 							") (fun ("~v~" : ℕ) => "~kernel~"))";
 					}
-					return "(.bind "~pickTerm(q.a,depth_,env)~" (fun ("~v~" : ("~leanType(point_)~" : Binding.Ty).denote) => "~kernel~"))";
+					// One with results on the real line through the charts of the real line.
+					return "("~(closedPick&&realComposed(id)?".rbind ":".bind ")~pickTerm(q.a,depth_,env)~" (fun ("~v~" : ("~leanType(point_)~" : Binding.Ty).denote) => "~kernel~"))";
 				}
 				default:enforce(false,"missing program of a recursion that draws"); assert(0);
 			}
@@ -39286,7 +39292,7 @@ final class Bindings{
 						return "(Recursion.Pick.below_draw_bound"~(inclusive?"_le":"")~" _ "~b~" (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~(inclusive?" ≤ ":" < ")~b~") => "~
 							pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~"))";
 					}
-					return "(Recursion.Pick.below_bind "~pickBelow(q.a,index,argument,picked,hyps,depth_)~" (fun "~v~" => "~
+					return "(Recursion.Pick.below_"~(closedPick&&realComposed(id)?"rbind ":"bind ")~pickBelow(q.a,index,argument,picked,hyps,depth_)~" (fun "~v~" => "~
 						pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~"))";
 				}
 				default:enforce(false,"missing program of a recursion that draws"); assert(0);
@@ -45074,7 +45080,7 @@ final class Bindings{
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickUniform(nodes[q.b].a,points~v,pointTypes~point)~")";
 									if(drawSum(q.a)) return "("~pk~"uniform_draw "~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
-										return "("~pk~"uniform_bind_fixed "~pickUniform(q.a,points,pointTypes)~" "~kernel~" (fun _ _ _ => rfl))";
+										return "("~pk~(closed&&realComposed(id)?"uniform_rbind_fixed ":"uniform_bind_fixed ")~pickUniform(q.a,points,pointTypes)~" "~kernel~" (fun _ _ _ => rfl))";
 									enforce(nodes[q.a].op==BoundOp.apply,"a source that reads the recursion but is not a call");
 									uint first=uint.max,second=uint.max;
 									for(size_t j=3;j+2<kernelsEnd;j+=3) if(reading[j]==q.b){ first=reading[j+1]; second=reading[j+2]; }
@@ -45082,7 +45088,7 @@ final class Bindings{
 									auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~fnTy~") (some (Recursion.sections "~point_~" m)) ρ))";
 									foreach(j,w;points) env="(Binding.Env.cons (a := "~leanType(pointTypes[j])~") (some "~w~") "~env~")";
 									auto masses=kernelMasses(first,second,q.b,env,points);
-									return "("~pk~"uniform_bind_call _ "~kernel~" (fun m x u w => "~masses~"))";
+									return "("~pk~(closed&&realComposed(id)?"uniform_rbind_call _ ":"uniform_bind_call _ ")~kernel~" (fun m x u w => "~masses~"))";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
 							}
@@ -45286,14 +45292,14 @@ final class Bindings{
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickAffine(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
 									if(drawSum(q.a)) return "("~pk~"affine_draw "~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
-										return "("~pk~"affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
-									enforce(nodes[q.a].op==BoundOp.apply&&!realComposition(nodes[q.b].a),"a source that reads the recursion but is not a call");
+										return closed&&realComposed(id)?"("~pk~"affine_rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
+									enforce(nodes[q.a].op==BoundOp.apply&&(closed||!realComposition(nodes[q.b].a)),"a source that reads the recursion but is not a call");
 									size_t found=size_t.max;
 									for(size_t j=4;j+4<reading.length-2-expandedTail;j+=5) if(reading[j]==q.b) found=j;
 									enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 									auto t=reading[found+1..found+5];
 									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
-									return "("~pk~"affine_bind_call "~hw~" "~hp0~" "~hp1~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~"))";
+									return "("~pk~(closed&&realComposed(id)?"affine_rbind_call ":"affine_bind_call ")~hw~" "~hp0~" "~hp1~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~"))";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
 							}
@@ -45456,15 +45462,15 @@ final class Bindings{
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickQuadratic(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
 									if(drawSum(q.a)) return "("~pk~"quadratic_draw "~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
-										return "("~pk~"quadratic_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
-									enforce(nodes[q.a].op==BoundOp.apply&&!realComposition(nodes[q.b].a),"a source that reads the recursion but is not a call");
+										return closed&&realComposed(id)?"("~pk~"quadratic_rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"quadratic_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
+									enforce(nodes[q.a].op==BoundOp.apply&&(closed||!realComposition(nodes[q.b].a)),"a source that reads the recursion but is not a call");
 									size_t found=size_t.max;
 									for(size_t j=6;j+6<reading.length-2-expandedTail;j+=7) if(reading[j]==q.b) found=j;
 									enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 									auto t=reading[found+1..found+7];
 									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
 									auto seconds=at_(agree(t[4],t[5]),["P","x"]~points~["a"]);
-									return "("~pk~"quadratic_bind_call "~hw~" "~hh~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~") (fun P x a => "~seconds~"))";
+									return "("~pk~(closed&&realComposed(id)?"quadratic_rbind_call ":"quadratic_bind_call ")~hw~" "~hh~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~") (fun P x a => "~seconds~"))";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
 							}

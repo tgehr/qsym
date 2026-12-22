@@ -132,9 +132,139 @@ def PickC.Quadratic (w : β → Option ℝ) (p0 p1 p2 : β) (h : Option ℝ) :
           (∀ P x, ∃ s o, ∀ a, momentValue u ((k a).eval (triples p0 p1 p2 h P) x) = Value.add (Value.mul s (v a)) o) ∧
           (∀ P x, ∃ s2 s1 o, ∀ a, momentValue (square u) ((k a).eval (triples p0 p1 p2 h P) x) =
             Value.add (Value.mul s2 (square v a)) (Value.add (Value.mul s1 (v a)) o)))
+  | _, u, .rbind (γ := σ) p k => (∀ y, ∃ r, u y = some r) ∧ (∀ a, (k a).Quadratic w p0 p1 p2 h u) ∧
+      ((∀ g g' x, p.eval g x = p.eval g' x) ∨
+        ∃ v : σ → Option ℝ, (∀ a, ∃ r, v a = some r) ∧ p.Quadratic w p0 p1 p2 h v ∧
+          (∀ P x, FinitaryValue (p.eval (triples p0 p1 p2 h P) x)) ∧
+          (∀ P x e, p.eval (triples p0 p1 p2 h P) x = some e → Pointed e) ∧
+          (∀ P x a b, massValue ((k a).eval (triples p0 p1 p2 h P) x) = massValue ((k b).eval (triples p0 p1 p2 h P) x)) ∧
+          (∀ P x, ∃ s o, ∀ a, momentValue u ((k a).eval (triples p0 p1 p2 h P) x) = Value.add (Value.mul s (v a)) o) ∧
+          (∀ P x, ∃ s2 s1 o, ∀ a, momentValue (square u) ((k a).eval (triples p0 p1 p2 h P) x) =
+            Value.add (Value.mul s2 (square v a)) (Value.add (Value.mul s1 (v a)) o)))
   | _, u, .draw _ _ k => ∀ i, (k i).Quadratic w p0 p1 p2 h u
   | _, u, .sum _ k => ∀ i, (k i).Quadratic w p0 p1 p2 h u
   | _, _, .closed _ => True
+
+/-- The step of `PickC.observe3_either` at a composition, from those at its
+parts: the source at its weight, the kernels at all points. -/
+theorem PickC.observe3_bind_step (w : β → Option ℝ) (p0 p1 p2 : β)
+    (hp0 : w p0 = some 0) (hp1 : w p1 = some 1) (hp2 : w p2 = some 2) (h : Option ℝ) (hh : h = some (1 / 2))
+    (g : ℕ → Option (D β)) (x : ℕ)
+    {σ γ : Type} (u : γ → Option ℝ) (p : PickC β σ) (k : σ → PickC β γ)
+    (hK : ∀ a, (massValue ((k a).eval g x) = massValue ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) ∨
+        massValue ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) = none) ∧
+      (momentValue u ((k a).eval g x) = momentValue u ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) ∨
+        momentValue u ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) = none) ∧
+      (momentValue (square u) ((k a).eval g x) = momentValue (square u) ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) ∨
+        momentValue (square u) ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) = none))
+    (hP : ∀ v : σ → Option ℝ, p.Quadratic w p0 p1 p2 h v →
+      (massValue (p.eval g x) = massValue (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) ∨
+        massValue (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) = none) ∧
+      (momentValue v (p.eval g x) = momentValue v (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) ∨
+        momentValue v (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) = none) ∧
+      (momentValue (square v) (p.eval g x) = momentValue (square v) (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) ∨
+        momentValue (square v) (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) = none))
+    (hsrc : ((∀ g g' x, p.eval g x = p.eval g' x) ∨
+      ∃ v : σ → Option ℝ, (∀ a, ∃ r, v a = some r) ∧ p.Quadratic w p0 p1 p2 h v ∧
+        (∀ P x, FinitaryValue (p.eval (triples p0 p1 p2 h P) x)) ∧
+        (∀ P x e, p.eval (triples p0 p1 p2 h P) x = some e → Pointed e) ∧
+        (∀ P x a b, massValue ((k a).eval (triples p0 p1 p2 h P) x) = massValue ((k b).eval (triples p0 p1 p2 h P) x)) ∧
+        (∀ P x, ∃ s o, ∀ a, momentValue u ((k a).eval (triples p0 p1 p2 h P) x) = Value.add (Value.mul s (v a)) o) ∧
+        (∀ P x, ∃ s2 s1 o, ∀ a, momentValue (square u) ((k a).eval (triples p0 p1 p2 h P) x) =
+          Value.add (Value.mul s2 (square v a)) (Value.add (Value.mul s1 (v a)) o)))) :
+    (massValue (bindValue (p.eval g x) (some fun a => (k a).eval g x)) = massValue (bindValue (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) (some fun a => (k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) ∨ massValue (bindValue (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) (some fun a => (k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) = none) ∧
+    (momentValue u (bindValue (p.eval g x) (some fun a => (k a).eval g x)) = momentValue u (bindValue (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) (some fun a => (k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) ∨ momentValue u (bindValue (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) (some fun a => (k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) = none) ∧
+    (momentValue (square u) (bindValue (p.eval g x) (some fun a => (k a).eval g x)) = momentValue (square u) (bindValue (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) (some fun a => (k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) ∨ momentValue (square u) (bindValue (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) (some fun a => (k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) = none) := by
+  rw [mass_bindValue, mass_bindValue, moment_bindValue u, moment_bindValue u, moment_bindValue (square u),
+    moment_bindValue (square u)]
+  rcases hsrc with hfix | ⟨v, hv, hpQ, hfinP, hpt, hconst, haff, hquad⟩
+  · rw [← hfix g (triples p0 p1 p2 h (fun y => observe3 w (g y))) x]
+    exact ⟨bind_either _ _ _ (fun a => (hK a).1), bind_either _ _ _ (fun a => (hK a).2.1),
+      bind_either _ _ _ (fun a => (hK a).2.2)⟩
+  · obtain ⟨hpm, hpe, hps⟩ := hP v hpQ
+    have hfin' := hfinP (fun y => observe3 w (g y)) x
+    -- Where the kernels at the three point masses have a missing observation
+    -- everywhere, the source there integrates it to a missing value.
+    have hmissing : ∀ (obs : σ → Option ℝ), (obs = fun _ => none) →
+        (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x).bind (fun e => integrate e obs) = none := by
+      intro obs hobs
+      cases hd' : p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x with
+      | none => rfl
+      | some e' =>
+        show integrate e' obs = none
+        rw [hobs]
+        exact hpt _ x e' hd'
+    refine ⟨?_, ?_, ?_⟩
+    · -- The masses: the kernels have one mass at the three point masses.
+      rcases isEmpty_or_nonempty σ with hγ | hne
+      · have hone : ∀ (F : σ → Option ℝ), F = fun _ => some 1 := fun F => funext fun a => (hγ.false a).elim
+        rw [hone (fun a => massValue ((k a).eval g x)), hone (fun a => massValue ((k a).eval _ x))]
+        exact hpm
+      · obtain ⟨a₀⟩ := hne
+        have hC : ∀ a, massValue ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) =
+            massValue ((k a₀).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) :=
+          fun a => hconst (fun y => observe3 w (g y)) x a a₀
+        cases hc : massValue ((k a₀).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) with
+        | none =>
+          right
+          exact hmissing _ (funext fun a => (hC a).trans hc)
+        | some c' =>
+          have h1 : (fun a => massValue ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) =
+              fun _ => some c' := funext fun a => (hC a).trans hc
+          have h2 : (fun a => massValue ((k a).eval g x)) = fun _ => some c' := funext fun a => by
+            rcases (hK a).1 with e | e
+            · rw [e, hC a, hc]
+            · rw [hC a, hc] at e
+              exact Option.noConfusion e
+          rw [h1, h2, finitaryValue_const hfin' c']
+          exact either_trans (const_either _ c') (either_mul (some c') hpm)
+    · -- The moments: the kernels have moments affine in the weight of the point.
+      obtain ⟨s, o, hso⟩ := haff (fun y => observe3 w (g y)) x
+      cases s with
+      | none => right; exact hmissing _ (funext fun a => by rw [hso a]; rfl)
+      | some s =>
+        cases o with
+        | none => right; exact hmissing _ (funext fun a => by rw [hso a]; exact add_none_right _)
+        | some o =>
+          have h1 : (fun a => momentValue u ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) =
+              fun a => Value.add (Value.mul (some s) (v a)) (some o) := funext hso
+          have h2 : (fun a => momentValue u ((k a).eval g x)) = fun a => Value.add (Value.mul (some s) (v a)) (some o) :=
+            funext fun a => by
+              rcases (hK a).2.1 with e | e
+              · rw [e, hso a]
+              · rw [hso a] at e
+                obtain ⟨r, hr⟩ := hv a
+                rw [hr] at e
+                exact Option.noConfusion e
+          rw [h1, h2, finitaryValue_affine hfin' v hv s o]
+          exact either_trans (affine_either _ v s o) (either_add (either_mul (some s) hpe) (either_mul (some o) hpm))
+    · -- The second moments: the kernels have second moments quadratic in it.
+      obtain ⟨s2, s1, o, hq⟩ := hquad (fun y => observe3 w (g y)) x
+      cases s2 with
+      | none => right; exact hmissing _ (funext fun a => by rw [hq a]; rfl)
+      | some s2 =>
+        cases s1 with
+        | none => right; exact hmissing _ (funext fun a => by rw [hq a]; exact add_none_right _)
+        | some s1 =>
+          cases o with
+          | none =>
+            right
+            exact hmissing _ (funext fun a => by rw [hq a, add_none_right]; exact add_none_right _)
+          | some o =>
+            have h1 : (fun a => momentValue (square u) ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) =
+                fun a => Value.add (Value.mul (some s2) (square v a)) (Value.add (Value.mul (some s1) (v a)) (some o)) :=
+              funext hq
+            have h2 : (fun a => momentValue (square u) ((k a).eval g x)) =
+                fun a => Value.add (Value.mul (some s2) (square v a)) (Value.add (Value.mul (some s1) (v a)) (some o)) :=
+              funext fun a => by
+                rcases (hK a).2.2 with e | e
+                · rw [e, hq a]
+                · rw [hq a] at e
+                  obtain ⟨r, hr⟩ := hv a
+                  simp [square, hr, Value.add, Value.mul] at e
+            rw [h1, h2, finitaryValue_quadratic hfin' v hv s2 s1 o]
+            exact either_trans (quadratic_either _ v s2 s1 o)
+              (either_add (either_mul (some s2) hps) (either_add (either_mul (some s1) hpe) (either_mul (some o) hpm)))
 
 /-- The mass, the moment and the second moment of a program with closed draws
 at any recursion are those at three point masses with the masses, moments and
@@ -209,101 +339,26 @@ theorem PickC.observe3_either (w : β → Option ℝ) (p0 p1 p2 : β)
       | true => exact PickC.observe3_either w p0 p1 p2 hp0 hp1 hp2 h hh g x u p hu.1
   | _, u, .bind (γ := σ) p k, hu => by
     obtain ⟨hku, hsrc⟩ := hu
-    have hK := fun a => PickC.observe3_either w p0 p1 p2 hp0 hp1 hp2 h hh g x u (k a) (hku a)
-    show (massValue (bindValue _ _) = massValue (bindValue _ _) ∨ massValue (bindValue _ _) = none) ∧
-      (momentValue u (bindValue _ _) = momentValue u (bindValue _ _) ∨ momentValue u (bindValue _ _) = none) ∧
-      (momentValue (square u) (bindValue _ _) = momentValue (square u) (bindValue _ _) ∨
-        momentValue (square u) (bindValue _ _) = none)
-    rw [mass_bindValue, mass_bindValue, moment_bindValue u, moment_bindValue u, moment_bindValue (square u),
-      moment_bindValue (square u)]
-    rcases hsrc with hfix | ⟨v, hv, hpQ, hfinP, hpt, hconst, haff, hquad⟩
-    · rw [← hfix g (triples p0 p1 p2 h (fun y => observe3 w (g y))) x]
-      exact ⟨bind_either _ _ _ (fun a => (hK a).1), bind_either _ _ _ (fun a => (hK a).2.1),
-        bind_either _ _ _ (fun a => (hK a).2.2)⟩
-    · obtain ⟨hpm, hpe, hps⟩ := PickC.observe3_either w p0 p1 p2 hp0 hp1 hp2 h hh g x v p hpQ
-      have hfin' := hfinP (fun y => observe3 w (g y)) x
-      -- Where the kernels at the three point masses have a missing observation
-      -- everywhere, the source there integrates it to a missing value.
-      have hmissing : ∀ (obs : σ → Option ℝ), (obs = fun _ => none) →
-          (p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x).bind (fun e => integrate e obs) = none := by
-        intro obs hobs
-        cases hd' : p.eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x with
-        | none => rfl
-        | some e' =>
-          show integrate e' obs = none
-          rw [hobs]
-          exact hpt _ x e' hd'
-      refine ⟨?_, ?_, ?_⟩
-      · -- The masses: the kernels have one mass at the three point masses.
-        rcases isEmpty_or_nonempty σ with hγ | hne
-        · have hone : ∀ (F : σ → Option ℝ), F = fun _ => some 1 := fun F => funext fun a => (hγ.false a).elim
-          rw [hone (fun a => massValue ((k a).eval g x)), hone (fun a => massValue ((k a).eval _ x))]
-          exact hpm
-        · obtain ⟨a₀⟩ := hne
-          have hC : ∀ a, massValue ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) =
-              massValue ((k a₀).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) :=
-            fun a => hconst (fun y => observe3 w (g y)) x a a₀
-          cases hc : massValue ((k a₀).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x) with
-          | none =>
-            right
-            exact hmissing _ (funext fun a => (hC a).trans hc)
-          | some c' =>
-            have h1 : (fun a => massValue ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) =
-                fun _ => some c' := funext fun a => (hC a).trans hc
-            have h2 : (fun a => massValue ((k a).eval g x)) = fun _ => some c' := funext fun a => by
-              rcases (hK a).1 with e | e
-              · rw [e, hC a, hc]
-              · rw [hC a, hc] at e
-                exact Option.noConfusion e
-            rw [h1, h2, finitaryValue_const hfin' c']
-            exact either_trans (const_either _ c') (either_mul (some c') hpm)
-      · -- The moments: the kernels have moments affine in the weight of the point.
-        obtain ⟨s, o, hso⟩ := haff (fun y => observe3 w (g y)) x
-        cases s with
-        | none => right; exact hmissing _ (funext fun a => by rw [hso a]; rfl)
-        | some s =>
-          cases o with
-          | none => right; exact hmissing _ (funext fun a => by rw [hso a]; exact add_none_right _)
-          | some o =>
-            have h1 : (fun a => momentValue u ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) =
-                fun a => Value.add (Value.mul (some s) (v a)) (some o) := funext hso
-            have h2 : (fun a => momentValue u ((k a).eval g x)) = fun a => Value.add (Value.mul (some s) (v a)) (some o) :=
-              funext fun a => by
-                rcases (hK a).2.1 with e | e
-                · rw [e, hso a]
-                · rw [hso a] at e
-                  obtain ⟨r, hr⟩ := hv a
-                  rw [hr] at e
-                  exact Option.noConfusion e
-            rw [h1, h2, finitaryValue_affine hfin' v hv s o]
-            exact either_trans (affine_either _ v s o) (either_add (either_mul (some s) hpe) (either_mul (some o) hpm))
-      · -- The second moments: the kernels have second moments quadratic in it.
-        obtain ⟨s2, s1, o, hq⟩ := hquad (fun y => observe3 w (g y)) x
-        cases s2 with
-        | none => right; exact hmissing _ (funext fun a => by rw [hq a]; rfl)
-        | some s2 =>
-          cases s1 with
-          | none => right; exact hmissing _ (funext fun a => by rw [hq a]; exact add_none_right _)
-          | some s1 =>
-            cases o with
-            | none =>
-              right
-              exact hmissing _ (funext fun a => by rw [hq a, add_none_right]; exact add_none_right _)
-            | some o =>
-              have h1 : (fun a => momentValue (square u) ((k a).eval (triples p0 p1 p2 h (fun y => observe3 w (g y))) x)) =
-                  fun a => Value.add (Value.mul (some s2) (square v a)) (Value.add (Value.mul (some s1) (v a)) (some o)) :=
-                funext hq
-              have h2 : (fun a => momentValue (square u) ((k a).eval g x)) =
-                  fun a => Value.add (Value.mul (some s2) (square v a)) (Value.add (Value.mul (some s1) (v a)) (some o)) :=
-                funext fun a => by
-                  rcases (hK a).2.2 with e | e
-                  · rw [e, hq a]
-                  · rw [hq a] at e
-                    obtain ⟨r, hr⟩ := hv a
-                    simp [square, hr, Value.add, Value.mul] at e
-              rw [h1, h2, finitaryValue_quadratic hfin' v hv s2 s1 o]
-              exact either_trans (quadratic_either _ v s2 s1 o)
-                (either_add (either_mul (some s2) hps) (either_add (either_mul (some s1) hpe) (either_mul (some o) hpm)))
+    exact PickC.observe3_bind_step w p0 p1 p2 hp0 hp1 hp2 h hh g x u p k
+      (fun a => PickC.observe3_either w p0 p1 p2 hp0 hp1 hp2 h hh g x u (k a) (hku a))
+      (fun v hv => PickC.observe3_either w p0 p1 p2 hp0 hp1 hp2 h hh g x v p hv) hsrc
+  | _, u, .rbind (γ := σ) p k, hu => by
+    obtain ⟨htot, hku, hsrc⟩ := hu
+    have hb := PickC.observe3_bind_step w p0 p1 p2 hp0 hp1 hp2 h hh g x u p k
+      (fun a => PickC.observe3_either w p0 p1 p2 hp0 hp1 hp2 h hh g x u (k a) (hku a))
+      (fun v hv => PickC.observe3_either w p0 p1 p2 hp0 hp1 hp2 h hh g x v p hv) hsrc
+    have hsq : ∀ y, ∃ r, square u y = some r := fun y => by
+      obtain ⟨r, hr⟩ := htot y
+      exact ⟨r * r, by simp [square, hr, Value.mul]⟩
+    show (massValue (GraphFibre.realBindValue _ _) = massValue (GraphFibre.realBindValue _ _) ∨
+        massValue (GraphFibre.realBindValue _ _) = none) ∧
+      (momentValue u (GraphFibre.realBindValue _ _) = momentValue u (GraphFibre.realBindValue _ _) ∨
+        momentValue u (GraphFibre.realBindValue _ _) = none) ∧
+      (momentValue (square u) (GraphFibre.realBindValue _ _) = momentValue (square u) (GraphFibre.realBindValue _ _) ∨
+        momentValue (square u) (GraphFibre.realBindValue _ _) = none)
+    rw [PickC.realBind_mass, PickC.realBind_mass, PickC.realBind_moment htot, PickC.realBind_moment htot,
+      PickC.realBind_moment hsq, PickC.realBind_moment hsq]
+    exact hb
   | τ, u, .draw t r k, hu => by
     have e : ∀ (k' : ℕ → Option (D β)), (PickC.draw t r k).eval k' x =
         bindValue (drawSource t r x) (some fun a => (k a).eval k' x) := fun _ => rfl
@@ -517,5 +572,30 @@ theorem PickC.quadratic_bind_call {w : β → Option ℝ} {p0 p1 p2 : β} {h : O
     rw [hq P x a]
     obtain ⟨r, hr⟩ := hw a
     exact quadratic_interp _ _ _ _ r hr
+
+theorem PickC.quadratic_rbind_fixed {w : β → Option ℝ} {p0 p1 p2 : β} {h : Option ℝ} {u : ℝ → Option ℝ}
+    {p : PickC β γ} {k : γ → PickC β ℝ} (hu : ∀ y, ∃ r, u y = some r) (hk : ∀ a, (k a).Quadratic w p0 p1 p2 h u)
+    (hs : ∀ g g' x, p.eval g x = p.eval g' x) : (PickC.rbind p k).Quadratic w p0 p1 p2 h u := ⟨hu, hk, .inl hs⟩
+
+/-- The same with results on the real line, against a weight defined
+everywhere. -/
+theorem PickC.quadratic_rbind_call {w : ℝ → Option ℝ} {p0 p1 p2 : ℝ} {h : Option ℝ}
+    (hw : ∀ a, ∃ r, w a = some r) (hh : h = some (1 / 2))
+    (arg : ℕ → Option ℕ) {k : ℝ → PickC ℝ ℝ} (hk : ∀ a, (k a).Quadratic w p0 p1 p2 h w)
+    (hm : ∀ P x a b, massValue ((k a).eval (triples p0 p1 p2 h P) x) = massValue ((k b).eval (triples p0 p1 p2 h P) x))
+    (ha : ∀ P x a, momentValue w ((k a).eval (triples p0 p1 p2 h P) x) =
+      Value.add (momentValue w ((k p0).eval (triples p0 p1 p2 h P) x))
+        (Value.mul (w a) (Value.add (momentValue w ((k p1).eval (triples p0 p1 p2 h P) x))
+          (Value.mul (some ((-1 : ℤ) : ℝ)) (momentValue w ((k p0).eval (triples p0 p1 p2 h P) x))))))
+    (hq : ∀ P x a, momentValue (square w) ((k a).eval (triples p0 p1 p2 h P) x) =
+      Value.add (momentValue (square w) ((k p0).eval (triples p0 p1 p2 h P) x))
+        (Value.add (Value.mul (w a) (Value.add (momentValue (square w) ((k p1).eval (triples p0 p1 p2 h P) x))
+            (Value.mul (some ((-1 : ℤ) : ℝ)) (momentValue (square w) ((k p0).eval (triples p0 p1 p2 h P) x)))))
+          (Value.mul (Value.mul h (Value.mul (w a) (Value.add (w a) (some ((-1 : ℤ) : ℝ)))))
+            (Value.add (momentValue (square w) ((k p2).eval (triples p0 p1 p2 h P) x))
+              (Value.add (Value.mul (some ((-2 : ℤ) : ℝ)) (momentValue (square w) ((k p1).eval (triples p0 p1 p2 h P) x)))
+                (momentValue (square w) ((k p0).eval (triples p0 p1 p2 h P) x))))))) :
+    (PickC.rbind (PickC.call arg) k).Quadratic w p0 p1 p2 h w :=
+  ⟨hw, PickC.quadratic_bind_call hw hh arg hk hm ha hq⟩
 
 end QSym.Recursion
