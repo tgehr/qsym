@@ -2632,7 +2632,12 @@ private Case[] cases(){
 	Case("PositiveSumSigns","∫dx (exp(-x^2/(2·v))-exp(-x^2/(2·w)))·λ[x]","ℝ"),
 	Case("PositiveSumScaled","∫dx (p·exp(-x^2/(2·v))+q·exp(-x^2/(2·w)))·λ[x]","ℝ"),
 	Case("PositiveSumOrder","∫dx (exp(-abs(x)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,2·b+sqrt(2·v·π))"),
-	Case("PositiveSumOrderKink","∫dx (exp(-abs(x-m)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,1/2·sqrt(2·v·π)·erfc(-m·(1/2)·sqrt(2·v⁻¹))+1/2·sqrt(2·v·π)·erfc(m·(1/2)·sqrt(2·v⁻¹))+2·b)"),
+	Case("PositiveSumOrderKink","∫dx (exp(-abs(x-m)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,2·b+sqrt(2·v·π))"),
+	Case("PositiveSumOrderHalf","∫dx [0≤x]·(exp(-abs(x-1)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,-b·exp(-b⁻¹)+2·b+1/2·sqrt(2·v·π))"),
+	Case("PositiveSumBeside","∫dx (exp(-(x-m)^2/(2·v))/sqrt(2·π·v)+exp(-abs(x)/b))·λ[x]","ℝ","guard(0<v∧0<b,2·b+1)"),
+	Case("PositiveSumKinks","∫dx (exp(-abs(x-m)/b)+exp(-abs(x-n)/c))·λ[x]","ℝ","guard(0<b∧0<c,2·b+2·c)"),
+	Case("PositiveSumKinksThree","∫dx (exp(-abs(x-m)/b)+exp(-abs(x-n)/c)+exp(-abs(x)/d))·λ[x]","ℝ","guard(0<b∧(0<c∧0<d),2·b+2·c+2·d)"),
+	Case("PositiveSumKinksHalf","∫dx [0≤x]·(exp(-abs(x-1)/b)+exp(-abs(x-2)/c))·λ[x]","ℝ","guard(0<b∧0<c,-b·exp(-b⁻¹)-c·exp(-2·c⁻¹)+2·b+2·c)"),
 	Case("PositiveSumOrderThree","∫dx (exp(-abs(x)/b)+exp(-abs(x)/c)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧(0<c∧0<v),2·b+2·c+sqrt(2·v·π))"),
 	Case("GivenSpreadAbsolute","∫dx abs(x)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2)"),
 	Case("GivenSpreadKink","∫dx abs(x-t)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2·exp(-(s^2)⁻¹·(1/2)·t^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-t·(1/2)·sqrt(2·(s^2)⁻¹))-t·(1/2)·abs(s)·sqrt(2·π)·erfc(t·(1/2)·sqrt(2·(s^2)⁻¹))))"),
@@ -12438,19 +12443,38 @@ private void run(string directory){
 		// followed each other until the budget was spent. That attempt
 		// leaves them now. So an exponential on each side of a point
 		// beside a Gaussian, on a half line: `PositiveSumFront…`.
+		//
+		// A sum is split at its absolute values summand by summand, each
+		// at its own points, and a summand that has none stays whole.
+		// The weight as a whole was split at every point: a Gaussian
+		// beside `exp(-abs(x-m)/b)` came out as its two halves, with
+		// two complementary error functions for its integral, and two
+		// kernels with the points `m` and `n` had a side between the
+		// two, whose order is not known, so that their sum kept its
+		// integral. The mask of a bound in front of the sum stays in
+		// front of it. So the Gaussian is whole beside the kernel, with
+		// its kink at a term and on a half line, `PositiveSumOrderKink`,
+		// `…OrderHalf`, `…Beside`; and two and three kernels with
+		// different points add, `PositiveSumKinks…`.
 		if(c.name.indexOf("PositiveSum")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="PositiveSum"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			bool order=among("Order","OrderKink","OrderThree"),front=among("Front","FrontKink");
-			bool retained=among("Signs","Scaled"),sides=order||among("Laplace","LaplaceTwo","Absolute");
+			bool apart=among("Order","OrderKink","OrderThree","OrderHalf","Beside","Kinks","KinksThree","KinksHalf","LaplaceTwo"),under=among("OrderHalf","KinksHalf");
+			bool retained=among("Signs","Scaled"),sides=order||apart||among("Laplace","LaplaceTwo","Absolute");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Distribution.DensityProgram.presentation_mass_positive ")!=retained&&has("Distribution.StepSource.Positive.add ")!=retained,c.name~" sum of observations of weights that are nowhere negative");
 			enforce(has("Distribution.DensityProgram.positive_observed ")!=retained&&has("Distribution.StepSource.nonneg_of_abs ")!=retained,c.name~" absolute value of the weight written as the weight");
 			enforce(has("Distribution.BorelReal ")!=retained,c.name~" measurable by its form");
-			enforce(has("Value.mask_add ")==(order||front||among("HalfLine","Above","Rates","Mixed","LaplaceTwo")),c.name~" mask of the bound under the sum");
+			enforce(has("Value.mask_add ")==(under||front||among("HalfLine","Above","Rates","Mixed","LaplaceTwo","OrderThree")),c.name~" mask of the bound under the sum");
 			enforce(has("Distribution.DensityProgram.GuardedSum.sound ")==(sides||front||among("Rates","Mixed")),c.name~" guards of the values out of the sum");
 			enforce(has("Distribution.DensityProgram.mass_pointwise ")==(sides||front),c.name~" split where the absolute value changes sign, or spread under its masks");
-			enforce(has("Distribution.StepSource.Positive.of_same ")==(order||among("LaplaceTwo")),c.name~" side that is the sum of the summands under its mask");
+			enforce(has("Distribution.StepSource.Positive.of_same ")==among("LaplaceTwo","OrderThree"),c.name~" side that is the sum of the summands under its mask");
+			// The split of one summand beside another that stays whole or
+			// is split at its own point, below the mask of a bound.
+			enforce((has("(congrArg₂ Value.add (Value.split")||has("(congrArg₂ Value.add rfl (Value.split")||has("(congrArg₂ Value.add (congrArg₂ Value.add (Value.split")||
+				has("(congrArg₂ Value.add (congrArg₂ Value.add rfl (Value.split"))==apart,c.name~" sum split summand by summand");
+			enforce(has("(congrArg (Value.mask ")==under||!apart,c.name~" mask of a bound in front of a sum that is split");
 		}
 		// A weight that is spread under a guard. An absolute value beside a
 		// Gaussian whose curvature is a term, `abs(x-t)·exp(-x^2/(2·s^2))`,

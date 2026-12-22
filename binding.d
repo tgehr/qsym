@@ -384,10 +384,11 @@ private struct IntegralSolution{
 	bool own; ScalarDomain[] ownChecks; uint ownAt=uint.max;
 	// The summands of a weight with a factor under its sum: for each the
 	// certificate of its normal form, if that differs. Before that the
-	// weight may be split where its absolute values change sign. With
+	// weight may be split where its absolute values change sign: with
+	// `apart` a sum summand by summand, each at its own points. With
 	// `every` the factors are under every sum, also one that has no masked
 	// summand.
-	uint[] summands; Rational[] kinks; uint split=uint.max; bool every;
+	uint[] summands; uint split=uint.max; bool apart,every;
 	// And before that the guard of a weight may leave it, where it is the
 	// domain of the value under it: the certificate of that domain, and of
 	// the normal form of the domain where the guard is that.
@@ -426,9 +427,9 @@ private struct IntegralSolution{
 	// well; each of these may stand under the guard of its own domain,
 	// with the certificates `ownChecks`.
 	IntegralSolution[] over; bool under;
-	// Then it may be split at the points that are terms: the points, the
-	// certificates that they exist, and the weight so split.
-	uint[] points,pointDomains; uint parted=uint.max;
+	// The points of that split that are terms, and the certificates that
+	// they exist.
+	uint[] points,pointDomains;
 	// After that the casts of a sum of a lesser sort may go to its summands.
 	uint lifted=uint.max;
 	// Given the condition of a guard around the observation, the mask of a
@@ -8800,6 +8801,63 @@ final class Bindings{
 			current=sum.id;
 		}
 		return Spread(current,proof);
+	}
+	// A weight split where its absolute values change sign: at the points
+	// that are numbers, and then at those that are terms. With `apart` a
+	// sum is split summand by summand, each at its own points: a summand
+	// without an absolute value stays whole, `exp(-abs(x-m)/b)` beside a
+	// Gaussian, and two summands with different points have two sides
+	// each, where the weight as a whole has a side between the points
+	// whose order is not known. The mask of a bound in front of such a
+	// sum stays in front of it. The points that are terms are gathered in
+	// `points`, each once, with the certificates that they exist; with
+	// `under` and `total` the proof of the equation at a point of the axis
+	// is built, and `domains` are those certificates in the order of the
+	// points. `summed` says that a summand of a sum was split, which is
+	// then another weight than the sum split as a whole.
+	private bool mentionsAbsolute(uint id,uint depth=0){
+		auto q=nodes[id]; if(depth>64||q.op!=BoundOp.primitive&&q.op!=BoundOp.guard) return false;
+		if(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.abs) return true;
+		return q.a!=uint.max&&mentionsAbsolute(q.a,depth+1)||q.b!=uint.max&&mentionsAbsolute(q.b,depth+1);
+	}
+	// Whether there is a sum below the masks of bounds in front of a weight.
+	private bool sumBelowMasks(uint id,uint depth=0){
+		if(depth>16||type(at(id))!=scalarType(Sort.real_)) return false;
+		if(primitiveOp(id,Op.add)) return true;
+		return primitiveOp(id,Op.mask)&&!mentionsAbsolute(nodes[id].a)&&sumBelowMasks(nodes[id].b,depth+1);
+	}
+	private Spread splitSigns(uint body,bool apart,ref BoundTerm[] points,ref ScalarDomain[] checks,uint[] domains,
+		scope string delegate(uint) @safe under,scope string delegate(uint) @safe total,ref bool summed,uint depth=0){
+		string after(string first,string second){ return first.length&&second.length?"(Eq.trans "~first~" "~second~")":first.length?first:second; }
+		if(apart&&depth<16&&primitiveOp(body,Op.add)&&type(at(body))==scalarType(Sort.real_)){
+			auto q=nodes[body],a=splitSigns(q.a,true,points,checks,domains,under,total,summed,depth+1),b=splitSigns(q.b,true,points,checks,domains,under,total,summed,depth+1);
+			if(a.id==q.a&&b.id==q.b) return Spread(body);
+			summed=true;
+			auto sum=primitive(arena.add(arena.real_(0),arena.real_(0),true),[at(a.id),at(b.id)]);
+			if(!under) return Spread(sum.id);
+			return Spread(sum.id,"(congrArg₂ Value.add "~(a.proof.length?a.proof:"rfl")~" "~(b.proof.length?b.proof:"rfl")~")");
+		}
+		if(apart&&depth<16&&primitiveOp(body,Op.mask)&&type(at(body))==scalarType(Sort.real_)&&!mentionsAbsolute(nodes[body].a)&&sumBelowMasks(nodes[body].b)){
+			auto q=nodes[body]; bool inside; auto standing=points.length;
+			auto b=splitSigns(q.b,true,points,checks,domains,under,total,inside,depth+1);
+			if(inside){
+				summed=true;
+				auto masked=primitive(arena.at(q.data),[at(q.a),at(b.id)]);
+				return Spread(masked.id,under?"(congrArg (Value.mask "~under(q.a)~") "~b.proof~")":"");
+			}
+			points.length=standing; checks.length=standing;
+		}
+		auto kinks=absoluteKinks(body); auto cut=kinks.length?splitAt(body,kinks,under):Spread(body);
+		ScalarDomain[] own; auto found=absolutePoints(body,own);
+		if(!found.length) return cut;
+		uint[] local;
+		foreach(i,point;found){
+			auto k=points.length; foreach(j,known;points) if(known==point){ k=j; break; }
+			if(k==points.length){ points~=point; checks~=own[i]; }
+			if(domains.length) local~=domains[k];
+		}
+		auto parted=splitPoints(cut.id,found,local,under,total);
+		return Spread(parted.id,under?after(cut.proof,parted.proof):"");
 	}
 	// A sum of a lesser sort below its casts to the reals, also under masks,
 	// as a factor of a product and as the base of a power of that sort: of
@@ -25147,18 +25205,23 @@ final class Bindings{
 		// is then spread as with `every`, and nothing is asked of what the
 		// simplifier makes of the result: the weight so spread is observed
 		// under that guard in the same step, `spreadGiven`.
-		BoundTerm distributeMass(BoundTerm t,out IntegralSolution solution,bool commit,bool last=false,uint seen=uint.max,uint depth=0,bool every=false,uint given=uint.max){
+		//
+		// A sum is split at its absolute values summand by summand, each at
+		// its own points; where the weight so split is not taken, it is
+		// split as a whole, which puts what two summands have between two
+		// points together.
+		BoundTerm distributeSplit(BoundTerm t,out IntegralSolution solution,bool commit,bool last,uint seen,uint depth,bool every,uint given,bool separate,out bool differs){
 			auto n=node(t);
 			if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
 			bool bare=last&&seen==uint.max;
 			if(bare&&nodes[solution.from[0]].op!=BoundOp.guard) return BoundTerm.init;
 			if(every&&given==uint.max&&!spreadsPlain(solution.from[0])) return BoundTerm.init;
-			auto whole=solution.from[0],body=bare?nodes[whole].b:whole,kinks=absoluteKinks(body);
-			ScalarDomain[] existing; auto points=absolutePoints(body,existing);
+			auto whole=solution.from[0],body=bare?nodes[whole].b:whole;
+			ScalarDomain[] existing; BoundTerm[] points;
+			auto parted=splitSigns(body,separate,points,existing,null,null,null,differs).id;
 			bool sum=last&&primitiveOp(body,Op.add);
-			if(!every&&!kinks.length&&!points.length&&!spreadsSum(body)&&!castsSum(body)&&!sum&&disjoinMask(body,null).id==uint.max) return BoundTerm.init;
-			auto cut=kinks.length?splitAt(body,kinks,null).id:body;
-			auto parted=points.length?splitPoints(cut,points,null,null,null).id:cut,lifted=liftCasts(parted,null);
+			if(!every&&parted==body&&!spreadsSum(body)&&!castsSum(body)&&!sum&&disjoinMask(body,null).id==uint.max) return BoundTerm.init;
+			auto lifted=liftCasts(parted,null);
 			auto source=lifted.id!=uint.max?lifted.id:parted;
 			uint[] disjoined;
 			while(disjoined.length<16){ auto apart=disjoinMask(source,null); if(apart.id==uint.max) break; source=apart.id; disjoined~=source; }
@@ -25290,11 +25353,15 @@ final class Bindings{
 			}
 			if(commit) scalarDomains~=checks;
 			solution.to=[target.id]; solution.summands=summands; solution.every=every;
-			if(kinks.length){ solution.kinks=kinks; solution.split=cut; }
-			if(points.length){ foreach(point;points) solution.points~=point.id; solution.pointDomains=pointDomains; solution.parted=parted; }
+			if(parted!=body){ solution.split=parted; solution.apart=separate; foreach(point;points) solution.points~=point.id; solution.pointDomains=pointDomains; }
 			solution.lifted=lifted.id; solution.disjoined=disjoined;
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(target));
 			return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
+		}
+		BoundTerm distributeMass(BoundTerm t,out IntegralSolution solution,bool commit,bool last=false,uint seen=uint.max,uint depth=0,bool every=false,uint given=uint.max){
+			bool differs; auto spread=distributeSplit(t,solution,commit,last,seen,depth,every,given,true,differs);
+			if(spread==BoundTerm.init&&differs){ solution=IntegralSolution.init; spread=distributeSplit(t,solution,commit,last,seen,depth,every,given,false,differs); }
+			return spread;
 		}
 		// The observation `t` under a guard by `condition` around it, where
 		// its weight is none of the sums above as it stands: an absolute
@@ -40688,7 +40755,6 @@ final class Bindings{
 			}
 			// The masks of a split weight are named by its certificate.
 			if(s.split!=uint.max) stack~=s.split;
-			if(s.parted!=uint.max) stack~=s.parted;
 			// So are the summands below their casts, and the masks that a
 			// mask by a disjunction is the sum of.
 			if(s.lifted!=uint.max) stack~=s.lifted;
@@ -49053,14 +49119,15 @@ final class Bindings{
 							(s.bareGuard==uint.max?"(Value.refines_refl "~domain~")":"(QSym.BindingScalar"~to!string(s.bareGuard)~".ValueCertificate.refinement "~env~")")~")";
 						source=nodes[source].b;
 					}
-					// The split at the changes of sign, then the factors under the sums.
-					if(s.split!=uint.max){auto pieces=splitAt(source,s.kinks,&under);enforce(pieces.id==s.split,"missing split of a weight");cut=pieces.proof;source=s.split;}
-					// Then the split at the changes of sign that are terms.
-					if(s.parted!=uint.max){
-						BoundTerm[] points;foreach(id;s.points)points~=at(id);
-						auto pieces=splitPoints(source,points,s.pointDomains,&under,&rowTotalProof);
-						enforce(pieces.id==s.parted&&pieces.proof.length,"missing split of a weight at a term");
-						cut=cut.length?"(Eq.trans "~cut~" "~pieces.proof~")":pieces.proof;source=s.parted;
+					// The split at the changes of sign, at the numbers and
+					// then at the terms, of a sum summand by summand; then
+					// the factors under the sums.
+					if(s.split!=uint.max){
+						BoundTerm[] points;ScalarDomain[] unused;bool summed;
+						auto pieces=splitSigns(source,s.apart,points,unused,s.pointDomains,&under,&rowTotalProof,summed);
+						enforce(pieces.id==s.split&&pieces.proof.length&&points.length==s.points.length,"missing split of a weight");
+						foreach(k,point;points)enforce(point.id==s.points[k],"missing split of a weight at a term");
+						cut=cut.length?"(Eq.trans "~cut~" "~pieces.proof~")":pieces.proof;source=s.split;
 					}
 					// Then the casts of a sum of a lesser sort at its summands.
 					if(s.lifted!=uint.max){
