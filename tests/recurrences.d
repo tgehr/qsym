@@ -384,6 +384,9 @@ private Case[] cases(){
 		Case("UnsolvedRowsParameter","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2*(p+p-p)","λ(p:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(p·f(n sub 1)^2)+[n=0]"),
 		Case("UnsolvedRowsRepeated","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0∨n=0 then 1 else f(n sub 1)^2+1","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(f(n sub 1)^2+1)"),
 		Case("UnsolvedRowsProduct","λ(n:ℕ).∏(x<n).(x+x+1:ℝ)","λ(n:ℕ). ∏(x<n). (2·x+1:ℝ)"),
+		// A component that the state does not have.
+		Case("OutOfRangeComponent","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,2)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)))","μ(f:ℕ^2→ℕ). λ(p:ℕ^2). [(get(p,2))=0]·(get(p,1))+[(get(p,2))≠0]·f((get(p,0)) sub 1,get(p,1))"),
+		Case("OutOfRangeComponentAt","(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else get(p,9)*f((get(p,0) sub 1,get(p,1))))((3,4))","undefined(ℕ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

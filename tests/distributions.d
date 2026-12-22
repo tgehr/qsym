@@ -7055,6 +7055,7 @@ private Case[] cases(){
 	Case("DetLoopTriangleMean","λ(n:ℕ).∫(x:ℕ).((x:ℝ))·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+n)))(n))[x]","ℕ→ℝ","λ(n:ℕ). (floorN(n·(1/2·n+1/2)):ℝ)"),
 	Case("DetLoopEvenGenerating","λ(n:ℕ).∫(x:ℕ).((1/2:ℝ)^x)·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+2)))(n))[x]","ℕ→ℝ","λ(n:ℕ). ((1/2)^(2·n):ℝ)"),
 	Case("DetLoopRealMean","λ(n:ℕ).λ(y:ℝ).∫dx (x)·((μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(y) else bindD(f(n sub 1),λ(x:ℝ).δ(2*x+1)))(n))[x]","ℕ→ℝ→ℝ","λ(n:ℕ). λ(y:ℝ). (y+1)·2^n-1"),
+	Case("KernelOutOfRange","μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)=0 then δ(get(p,7)) else f((get(p,0) sub 1,get(p,1)))","ℕ^2→Distribution(ℕ)","μ(f:ℕ^2→Distribution(ℕ)). λ(p:ℕ^2). Λ(x:ℕ). if (get(p,0))=0 then δ(get(p,7))[x] else (f((get(p,0)) sub 1,get(p,1)))[x]"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),

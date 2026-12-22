@@ -1431,7 +1431,7 @@ final class Bindings{
 	private static bool bindsVariable(BoundOp op){ return op==BoundOp.lambda||op==BoundOp.set||op==BoundOp.fixed; }
 	// The components of its state that a recursion on tuples passes to all of
 	// its calls as they are. The body reads the state by its components only,
-	// and calls the recursion at tuples only.
+	// by none that it does not have, and calls the recursion at tuples only.
 	private bool keptComponents(uint fn,out bool[] kept){
 		if(nodes[fn].op!=BoundOp.lambda) return false;
 		auto fields=stateFields(pool.view(type(at(fn))).fields[0]); if(fields.length<2||fields.length>16) return false;
@@ -1439,7 +1439,8 @@ final class Bindings{
 		bool go(uint x,uint k){
 			auto q=nodes[x];
 			if(q.op==BoundOp.variable) return q.data!=k&&q.data!=k+1;
-			if(q.op==BoundOp.scalar||stateComponent(x,k)!=uint.max||seen.get(x,false)) return true;
+			if(q.op==BoundOp.scalar||seen.get(x,false)) return true;
+			auto own=stateComponent(x,k); if(own!=uint.max) return own<fields.length;
 			if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1){
 				auto args=stateElements(q.b,fields.length); if(!args.length) return false;
 				called=true;
