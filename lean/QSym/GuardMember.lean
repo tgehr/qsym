@@ -55,6 +55,49 @@ theorem guard_and_member_domain_right {α β γ : Type} (f : Option (α → Opti
         | none => rfl
         | some b => cases b <;> rfl
 
+/-! The mask by a test moves out of a product whose other factor is defined
+wherever the test is: from the condition under which the factor is defined,
+whose conjuncts test values that the test is strict in. -/
+
+theorem defined_holds {α : Type} (x : Option α) (h : x = none → False) : definedValue x = some true := by
+  cases x with
+  | none => exact (h rfl).elim
+  | some _ => rfl
+
+theorem member_holds {α β : Type} (f : Option (α → Option β)) (y : Option α)
+    (h : f.bind (fun g => y.bind g) = none → False) : memberValue (inputDomain f) y = some true := by
+  cases f with
+  | none => exact (h rfl).elim
+  | some g =>
+    cases y with
+    | none => exact (h rfl).elim
+    | some v =>
+      cases hg : g v with
+      | none => exact (h (by simp [hg])).elim
+      | some w => simp [memberValue, inputDomain, hg]
+
+theorem holds_holds {p : Option Bool} (h : p = some true) : holdsValue p = some true := by
+  subst h; rfl
+
+theorem and_holds {p q : Option Bool} (hp : p = some true) (hq : q = some true) : Value.and p q = some true := by
+  subst hp hq; rfl
+
+theorem ne_none_of_defined {α : Type} {x : Option α} {c : Option Bool} (h : definedValue x = c) (hc : c = some true) :
+    x ≠ none := by
+  rintro rfl
+  rw [hc] at h
+  simp [definedValue] at h
+
+theorem mul_mask_within (p : Option Bool) (a b : Option ℝ) (left : Bool) (h : p ≠ none → b ≠ none) :
+    (if left then Value.mul (Value.mask p a) b else Value.mul b (Value.mask p a)) =
+      Value.mask p (if left then Value.mul a b else Value.mul b a) := by
+  rcases p with _ | _ | _
+  · cases left <;> cases b <;> simp [Value.mul, Value.mask]
+  · cases b with
+    | none => exact (h (by simp) rfl).elim
+    | some v => cases left <;> simp [Value.mul, Value.mask]
+  · cases left <;> simp [Value.mul, Value.mask]
+
 /-! A conjunct repeated beside a conjunction that holds it absorbs, as the
 guards of the rows of masses repeat the tests of their calls. -/
 

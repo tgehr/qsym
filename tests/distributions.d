@@ -4988,6 +4988,10 @@ private Case[] cases(){
 	// stays one, where the sum is not known to be defined.
 	Case("IndexPointKept","λ(h:ℕ→ℝ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(h(i),δ((i:ℝ))))))","(ℕ→ℝ)→ℝ→ℝ","λ(h:ℕ→ℝ). λ(x:ℝ). ∑(x1:ℕ). mulR(h(x1),[x1=x])"),
 	Case("IndexPointOffsetKept","λ(h:ℕ→ℝ).λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(h(i),δ((k+i:ℝ))))))","(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(h:ℕ→ℝ). λ(k:ℕ). λ(x:ℝ). ∑(x1:ℕ). mulR(h(x1),[(k+x1)=x])"),
+	// The mask of a point leaves a product with a factor that is defined where
+	// its test is, also under embeddings.
+	Case("IndexPointWithinFactor","λ(h:ℕ→ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(((h(0)+i+1)/(h(0)+1):ℝ),δ((h(0)+i:ℝ))))))","(ℕ→ℕ)→ℝ→ℝ","λ(h:ℕ→ℕ). λ(x:ℝ). ([x=h(0)+floorN(x-h(0))]·((h(0)+floorN(x-h(0))+1)·(h(0)+1)⁻¹):ℝ)"),
+	Case("IndexPointWithinLiteral","λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],sumD(λ(i:ℕ).scaleD(((h(0)+i+1)/(h(0)+1):ℝ),δ((h(0)+i:ℝ))))))","(ℕ→ℕ)→ℝ","λ(h:ℕ→ℕ). ([(-(h(0)+floorN(-h(0)+3)))=-3]·((h(0)+floorN(-h(0)+3)+1)·(h(0)+1)⁻¹):ℝ)"),
 	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),
 	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
@@ -8173,6 +8177,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("Summation.match_parameter_pair ")>=0&&certificate.indexOf(".lamOpened ")>=0,c.name);
 		if(c.name=="ParameterPairSigned"||c.name=="ParameterPairOuterScale")
 			enforce(certificate.indexOf("Summation.match_parameter_pair_Q ")>=0,c.name);
+		if(c.name.indexOf("IndexPointWithin")==0) enforce(certificate.indexOf("Binding.mul_mask_within ")>=0,c.name~" missing mask of the product");
 		if(c.name=="StatePositiveStartQuery"||c.name=="StatePositiveMissingCall")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_enumerated_quotient_with true ")>=0,c.name);
 		if(c.name=="DecreasingPairStandard"||c.name=="DecreasingPairSigned"||c.name=="DecreasingPairExitMass")
