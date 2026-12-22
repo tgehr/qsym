@@ -364,7 +364,7 @@ private Case[] cases(){
 		Case("ProductRatio","λ(t:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(t+n-1)/n","λ(t:ℝ). λ(n:ℕ). ∏(x<n). (t+x)·(x+1)⁻¹"),
 		Case("ProductSquares","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(n^2+1)","λ(n:ℕ). ∏(x<n). ((x+1)^2+1:ℝ)"),
 		Case("ProductBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else f(n sub 1)*sin(n)","λ(n:ℕ). 2·(∏(x<n). sin(x+1))"),
-		Case("ProductPowers","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1+2^n)","λ(n:ℕ). ∏(x<n). (2^(x+1)+1:ℝ)",false),
+		Case("ProductPowers","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1+2^n)","λ(n:ℕ). ∏(x<n). (2^(x+1)+1:ℝ)"),
 		Case("ProductPartial","λ(t:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/(t+n)","λ(t:ℝ). λ(n:ℕ). ∏(x<n). (t+x+1)⁻¹"),
 		Case("ProductCalls","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n)","λ(g:ℕ→ℝ). λ(n:ℕ). ∏(x<n). g(x+1)"),
 		Case("ProductNatural","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*g(n)","λ(g:ℕ→ℕ). λ(n:ℕ). 3·(∏(x<n). g(x+1))"),
@@ -374,6 +374,8 @@ private Case[] cases(){
 		Case("ProductLater","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)*g(n)","λ(g:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∏(x<n sub 1). g(x+2))+[n=0]"),
 		Case("ProductAtThree","λ(g:ℕ→ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n))(3)","λ(g:ℕ→ℝ). g(1)·g(2)·g(3)"),
 		Case("ProductAffineKept","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n)+1","λ(g:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [¬(n=0)]·(f(n sub 1)·g(n)+1)+[n=0]"),
+		// Orders of a natural and a quotient, by the dividend.
+		Case("SkippedForced","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","λ(n:ℕ). (-n+2^divN(n,2)+2^divN(n,2)·(n+4-2·divN(n,2))-4:ℝ)",false),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

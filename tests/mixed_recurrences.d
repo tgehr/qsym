@@ -25,7 +25,7 @@ int main(string[] args){
  Case("ZeroToll","f(divN(n+1,2))+f(divN(n,2))","1","",6),
  Case("TernarySplit","f(divN(n,3))+f(divN(n+2,3))+n","n","",1,false,false),
  Case("ExtraFloor","f(divN(n,2))+f(divN(n,2))+f(divN(n+1,2))+n","n","",1,false,false),
- Case("NonshrinkingCeiling","f(divN(2+n,2))+f(divN(n,2))+n","n","",1,false,false),
+ Case("NonshrinkingCeiling","f(divN(2+n,2))+f(divN(n,2))+n","n","",1,false,false,false,true),
  Case("OtherSplit","f(divN(n,2))+f(divN(n+1,3))+n","n","",1,false,false),
  Case("Nonlinear","f(divN(n,2))*f(divN(n+1,2))+n","n","",1,false,false),
  Case("PartialToll","f(divN(n,2))+f(divN(n+1,2))+divN(n,0)","n","",1,false,false,false,true)

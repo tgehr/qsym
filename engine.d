@@ -1253,6 +1253,32 @@ package final class Engine{
 				case Builtin.nonzeroZ:if(!known_){ add(Law.integer_positive_difference,[x],[[x,Term.init]],-1); add(Law.integer_negative_difference,[x],[[Term.init,x]],-1); } break;
 				default:break;
 			}
+			// So does an order of a natural and a quotient by a number, of the
+			// dividend and the multiples of that number, as k<divN(n,2) says that
+			// 2·k+2≤n.
+			if(natural) foreach(first;[true,false]){
+				auto q=a.view(first?x:y),side=first?y:x; if(q.op!=Op.builtin||q.value!=Builtin.divN||!a.isNumber(a.at(q.b))||!a.number(a.at(q.b)).re.small) continue;
+				auto m=a.at(q.a),c=a.at(q.b); auto e=a.number(c).re.integer; if(e<1||e>1L<<30) continue;
+				bool strict=n.value==Builtin.ltN;
+				void quotient(Law law,bool less,long offset,bool holds){
+					Sign s; s.law=law; s.args=[side.id,m.id,c.id]; s.holds=holds; s.form.number=offset;
+					if(addLinear(m,less?-1:1,s.form)&&addLinear(side,less?e:-e,s.form)) list~=s;
+				}
+				if(!first){
+					quotient(known_?strict?Law.sign_quotient_exceeds:Law.sign_quotient_reaches:strict?Law.quotient_exceeds:Law.quotient_reaches,false,strict?-e:0,true);
+					if(!known_) quotient(strict?Law.quotient_exceeds_fails:Law.quotient_reaches_fails,true,strict?e-1:-1,false);
+				}else{
+					quotient(known_?strict?Law.sign_quotient_below:Law.sign_quotient_upto:strict?Law.quotient_below:Law.quotient_upto,true,strict?-1:e-1,true);
+					if(!known_) quotient(strict?Law.quotient_below_fails:Law.quotient_upto_fails,false,strict?0:-e,false);
+				}
+			}
+			if(n.value==Builtin.nonzeroN){
+				auto q=a.view(x);
+				if(q.op==Op.builtin&&q.value==Builtin.divN&&a.isNumber(a.at(q.b))&&a.number(a.at(q.b)).re.small&&a.number(a.at(q.b)).re.integer>=1&&a.number(a.at(q.b)).re.integer<=1L<<30){
+					Sign s; s.law=known_?Law.sign_quotient_exceeds:Law.quotient_nonzero; s.args=known_?[a.natural_(0).id,q.a,q.b]:[q.a,q.b]; s.holds=true; s.form.number=-a.number(a.at(q.b)).re.integer;
+					if(addLinear(a.at(q.a),1,s.form)) list~=s;
+				}
+			}
 		}else if(known_&&n.op==Op.not_){
 			auto z=a.view(a.at(n.a));
 			if(z.op==Op.builtin&&z.value==Builtin.nonzeroZ){ auto x=a.at(z.a); add(Law.sign_integer_zero,[x],[[x,Term.init]],0); add(Law.sign_integer_zero_negated,[x],[[Term.init,x]],0); }
@@ -1285,9 +1311,21 @@ package final class Engine{
 	// and i<j and j<k decide i<k: the linear form that is not negative where it
 	// holds, or where it fails, is the sum of theirs and of a natural.
 	private bool impliedOrder(Term t,uint ctx,out Proof result){
-		if(!ctx) return false; auto goals=signsOf(t,false); if(!goals.length) return false;
-		const(Sign)[] have;
-		foreach(f;known(ctx)) if(f.known&&f.after==a.boolean(true)&&f.before!=t&&have.length<16) foreach(ref s;signsOf(f.before,true)) have~=s;
+		auto goals=signsOf(t,false); if(!goals.length) return false;
+		const(Sign)[] have; uint[] quotients;
+		// A quotient by a number is between two multiples, wherever it is there.
+		void quotientsOf(const Linear form){
+			foreach(x;form.atoms){
+				auto q=a.view(a.at(x)); if(q.op!=Op.builtin||q.value!=Builtin.divN||!a.isNumber(a.at(q.b))||!a.number(a.at(q.b)).re.small) continue;
+				auto e=a.number(a.at(q.b)).re.integer; bool met; foreach(y;quotients) met|=x==y; if(met||e<1||e>1L<<30) continue; quotients~=x;
+				foreach(law;[Law.sign_quotient_multiple,Law.sign_quotient_remainder]){
+					Sign s; s.law=law; s.args=[q.a,q.b]; s.holds=true; bool less=law==Law.sign_quotient_multiple; s.form.number=less?0:e-1;
+					if(addLinear(a.at(q.a),less?1:-1,s.form)&&addLinear(a.at(x),less?-e:e,s.form)) have~=s;
+				}
+			}
+		}
+		foreach(ref s;goals) quotientsOf(s.form); if(!ctx&&!have.length) return false;
+		if(ctx) foreach(f;known(ctx)) if(f.known&&f.after==a.boolean(true)&&f.before!=t&&have.length<16) foreach(ref s;signsOf(f.before,true)) have~=s;
 		if(!have.length) return false;
 		Term real_(Term x){ return a.castTo(x,Sort.real_); }
 		// A sign that a known test and a natural give.
@@ -1295,6 +1333,19 @@ package final class Engine{
 		// The difference of which a known test says it.
 		Term difference(ref const Sign s){
 			auto x=real_(a.at(s.args[0])),minus=a.real_(-1);
+			if(s.law==Law.sign_quotient_multiple||s.law==Law.sign_quotient_remainder){
+				auto c=real_(a.at(s.args[1])),k=a.mul(c,real_(a.call(Builtin.divN,[a.at(s.args[0]),a.at(s.args[1])])));
+				return s.law==Law.sign_quotient_multiple?a.sub(x,k):a.add(a.sub(a.add(k,c),x),minus);
+			}
+			if(s.args.length==3){
+				auto m=real_(a.at(s.args[1])),c=real_(a.at(s.args[2])),k=a.mul(c,x);
+				switch(s.law){
+					case Law.sign_quotient_exceeds:return a.sub(a.sub(m,k),c);
+					case Law.sign_quotient_reaches:return a.sub(m,k);
+					case Law.sign_quotient_below:return a.add(a.sub(k,m),minus);
+					default:return a.add(a.sub(a.add(k,c),m),minus);
+				}
+			}
 			if(s.args.length==2){ auto e=a.sub(real_(a.at(s.args[1])),x); return s.law==Law.sign_natural_lt||s.law==Law.sign_integer_lt?a.add(e,minus):e; }
 			return s.law==Law.sign_natural_nonzero?a.add(x,minus):s.law==Law.sign_integer_zero?x:a.neg(x);
 		}

@@ -254,6 +254,7 @@ import QSym.InverseSum
 import QSym.MaskJoin
 import QSym.OrderJoin
 import QSym.OrderArithmetic
+import QSym.QuotientOrder
 import QSym.PowerComplement
 import QSym.PowerOrder
 import QSym.SummationComplement

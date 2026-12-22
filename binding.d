@@ -35011,6 +35011,17 @@ final class Bindings{
 			rule=BindingRule.functionAtTerm; same=solved.proof; exists=present.proof;
 			return condition==uint.max?value:guard(at(condition),value);
 		}
+		// A visit that is to end at the normal form that a search found: of a term
+		// that this one has met before in another place, and left there as it is,
+		// apart from it.
+		Result reaching(BoundTerm t,uint form,uint depth){
+			import std.algorithm.mutation:swap;
+			auto r=visit(t,depth); if(r.output==form||steps>=budget) return r;
+			Table!(uint,Result) apartMemo; Table!(uint,bool) apartActive,apartOpened;
+			swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened);
+			scope(exit){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); }
+			return visit(t,depth);
+		}
 		// A term with a scalar as it reads where a test above it holds, and the
 		// proofs of the two readings under that test.
 		BoundTerm underTest(BoundTerm t,uint depth,bool all,out uint left,out uint right,out uint extra){
@@ -35027,7 +35038,7 @@ final class Bindings{
 			auto form=tryForward(before),other=form==uint.max?uint.max:tryForward(after); ScalarDomain first,second;
 			auto same=form==other?BoundTerm.init:closed(form,first); if(same!=BoundTerm.init&&closed(other,second)!=same) same=BoundTerm.init;
 			if(form==uint.max||form!=other&&same==BoundTerm.init) return BoundTerm.init;
-			auto l=visit(before,depth+1),r=visit(after,depth+1); if(l.output!=form||r.output!=other||steps>=budget) return BoundTerm.init;
+			auto l=all?reaching(before,form,depth+1):visit(before,depth+1),r=all?reaching(after,other,depth+1):visit(after,depth+1); if(l.output!=form||r.output!=other||steps>=budget) return BoundTerm.init;
 			left=l.proof; right=r.proof; extra=cast(uint)massReadings.length; massReadings~=route;
 			if(same!=BoundTerm.init){
 				auto from=cast(uint)scalarDomains.length; scalarDomains~=[first,second];

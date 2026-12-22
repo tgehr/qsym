@@ -2035,6 +2035,23 @@ lemma sign_integer_zero_negated(w:ℝ,x:ℤ,r:ℕ):0≤w⇒true when x=0,w=-to�
 lemma sign_natural(w:ℝ,r:ℕ):0≤w⇒true when w=toℝ(r),defined(r);
 lemma natural_floor_difference(x:ℝ,n:ℕ,m:ℕ):floorN(x)⇒n sub m when m≤n,x=toℝ(n)-toℝ(m),defined(n),defined(m);
 rewrite natural_quotient_below(n:ℕ,d:ℕ):divN(n,d)<n⇒nonzeroN(n) when 2≤d,defined(d);
+# Orders of a natural and a quotient of naturals as signs of the differences of
+# the dividend and multiples of the divisor.
+lemma quotient_exceeds(x:ℕ,n:ℕ,d:ℕ):x<divN(n,d)⇒true when 0≤toℝ(n)-toℝ(d)*toℝ(x)-toℝ(d);
+lemma quotient_exceeds_fails(x:ℕ,n:ℕ,d:ℕ):x<divN(n,d)⇒false when 0≤toℝ(d)*toℝ(x)+toℝ(d)-toℝ(n)-1;
+lemma sign_quotient_exceeds(w:ℝ,x:ℕ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when x<divN(n,d),w=toℝ(n)-toℝ(d)*toℝ(x)-toℝ(d)+toℝ(r),defined(x),defined(n),defined(d),nonzeroN(d),defined(r);
+lemma quotient_reaches(x:ℕ,n:ℕ,d:ℕ):x≤divN(n,d)⇒true when 0≤toℝ(n)-toℝ(d)*toℝ(x);
+lemma quotient_reaches_fails(x:ℕ,n:ℕ,d:ℕ):x≤divN(n,d)⇒false when 0≤toℝ(d)*toℝ(x)-toℝ(n)-1;
+lemma sign_quotient_reaches(w:ℝ,x:ℕ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when x≤divN(n,d),w=toℝ(n)-toℝ(d)*toℝ(x)+toℝ(r),defined(x),defined(n),defined(d),nonzeroN(d),defined(r);
+lemma quotient_below(x:ℕ,n:ℕ,d:ℕ):divN(n,d)<x⇒true when 0≤toℝ(d)*toℝ(x)-toℝ(n)-1;
+lemma quotient_below_fails(x:ℕ,n:ℕ,d:ℕ):divN(n,d)<x⇒false when 0≤toℝ(n)-toℝ(d)*toℝ(x);
+lemma sign_quotient_below(w:ℝ,x:ℕ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when divN(n,d)<x,w=toℝ(d)*toℝ(x)-toℝ(n)-1+toℝ(r),defined(x),defined(n),defined(d),nonzeroN(d),defined(r);
+lemma quotient_upto(x:ℕ,n:ℕ,d:ℕ):divN(n,d)≤x⇒true when 0≤toℝ(d)*toℝ(x)+toℝ(d)-toℝ(n)-1;
+lemma quotient_upto_fails(x:ℕ,n:ℕ,d:ℕ):divN(n,d)≤x⇒false when 0≤toℝ(n)-toℝ(d)*toℝ(x)-toℝ(d);
+lemma sign_quotient_upto(w:ℝ,x:ℕ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when divN(n,d)≤x,w=toℝ(d)*toℝ(x)+toℝ(d)-toℝ(n)-1+toℝ(r),defined(x),defined(n),defined(d),nonzeroN(d),defined(r);
+lemma quotient_nonzero(n:ℕ,d:ℕ):nonzeroN(divN(n,d))⇒true when 0≤toℝ(n)-toℝ(d);
+lemma sign_quotient_multiple(w:ℝ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when w=toℝ(n)-toℝ(d)*toℝ(divN(n,d))+toℝ(r),defined(n),defined(d),nonzeroN(d),defined(r);
+lemma sign_quotient_remainder(w:ℝ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when w=toℝ(d)*toℝ(divN(n,d))+toℝ(d)-toℝ(n)-1+toℝ(r),defined(n),defined(d),nonzeroN(d),defined(r);
 lemma sign_sum(w:ℝ,x:ℝ,y:ℝ):0≤w⇒true when 0≤x,0≤y,w=x+y,defined(x),defined(y);
 
 # A term under a test needs no test where it has, wherever that fails, the value

@@ -567,6 +567,17 @@ private Case[] cases(){
 		Case("LiteralMemberBoth","λ(h:ℕ→ℝ).defined(h(0)+h(1))","λ(h:ℕ→ℝ). ((0∈domain(h)))∧((1∈domain(h)))"),
 		Case("LiteralMemberMask","λ(p:𝔹).λ(h:ℕ→ℝ).defined([p]*h(0))","λ(p:𝔹). λ(h:ℕ→ℝ). ¬p∨((0∈domain(h)))"),
 		Case("LiteralMemberKept","λ(h:ℕ→ℝ).λ(n:ℕ).defined(h(n))","λ(h:ℕ→ℝ). λ(n:ℕ). holds((n∈domain(h)))"),
+		// Orders of a natural and a quotient, by the dividend.
+		Case("StrideOrderBelow","λ(n:ℕ).λ(k:ℕ).[k<divN(n,2)]*[2*k+1<n]","λ(n:ℕ). λ(k:ℕ). [k<divN(n,2)]"),
+		Case("StrideOrderAbove","λ(n:ℕ).λ(k:ℕ).[divN(n,2)<k]*[n<2*k]","λ(n:ℕ). λ(k:ℕ). [divN(n,2)<k]"),
+		Case("StrideOrderReached","λ(n:ℕ).[6≤n]*[2≤divN(n,3)]","λ(n:ℕ). [6≤n]"),
+		Case("StrideOrderNonzero","λ(n:ℕ).[divN(n,3)≠0]*[3≤n]","λ(n:ℕ). [divN(n,3)≠0]"),
+		Case("StrideOrderEverywhere","λ(n:ℕ).2*divN(n,2)≤n+1","λ(n:ℕ). true"),
+		Case("StrideOrderMonotone","λ(n:ℕ).λ(m:ℕ).[n≤m]*[divN(n,2)≤divN(m,2)]","λ(n:ℕ). λ(m:ℕ). [n≤m]"),
+		Case("StrideOrderGreater","λ(n:ℕ).max(divN(n,2),n)","λ(n:ℕ). (n:ℝ)"),
+		Case("StrideOrderRow","λ(n:ℕ).∑(x:ℕ).[x<divN(n,2)]*([2*x≤n]*2^x)","λ(n:ℕ). (2^divN(n,2)-1:ℝ)"),
+		Case("StrideOrderDifference","λ(n:ℕ).∑(x:ℕ).[x<divN(n,2)]*(2^x*((n sub 2*x):ℝ))","λ(n:ℕ). (-n+(n+4-2·divN(n,2))·2^divN(n,2)-4:ℝ)"),
+		Case("StrideOrderKept","λ(n:ℕ).n≤3*divN(n,3)","λ(n:ℕ). n≤3·divN(n,3)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -638,6 +649,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("Inner")==0) enforce((code.indexOf("Binding.value_active ")>=0||code.indexOf("Binding.test_active ")>=0)==(c.name!="InnerKept")&&(code.indexOf("Summation.range_active ")>=0)==(c.name=="InnerRow"||c.name=="InnerRowReversed"||c.name=="InnerRowClosed"),c.name);
 		if(c.name.indexOf("DefinedMask")==0) enforce((code.indexOf("Binding.defined_mask_parts ")>=0)==(c.name!="DefinedMaskKept"),c.name);
 		if(c.name.indexOf("LiteralMember")==0) enforce((code.indexOf("Binding.holds_member_domain ")>=0)==(c.name!="LiteralMemberKept"),c.name);
+		if(c.name.indexOf("StrideOrder")==0) enforce((code.indexOf("quotient_")>=0)==(c.name!="StrideOrderKept"),c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

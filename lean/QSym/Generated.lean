@@ -6,6 +6,7 @@ import QSym.InverseSum
 import QSym.MaskJoin
 import QSym.OrderJoin
 import QSym.OrderArithmetic
+import QSym.QuotientOrder
 import QSym.PowerComplement
 import QSym.PowerOrder
 import QSym.AxiomCheck
@@ -14592,6 +14593,143 @@ theorem r_natural_quotient_below (v_n : Option (Ty.denote .natural)) (v_d : Opti
   exact Value.refines_natural_quotient_below v_n v_d hp0 hp1
 
 #qsym_check_axioms r_natural_quotient_below
+
+theorem r_quotient_exceeds (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d)))))) (some true)) :
+    Value.Refines (Functions.ltN.apply v_x (Functions.divN.apply v_n v_d)) (some true) := qsym_cached% by
+  exact Value.refines_quotient_exceeds v_x v_n v_d hp0
+
+#qsym_check_axioms r_quotient_exceeds
+
+theorem r_quotient_exceeds_fails (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Value.add (Value.add (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d)))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) (some true)) :
+    Value.Refines (Functions.ltN.apply v_x (Functions.divN.apply v_n v_d)) (some false) := qsym_cached% by
+  exact Value.refines_quotient_exceeds_fails v_x v_n v_d hp0
+
+#qsym_check_axioms r_quotient_exceeds_fails
+
+theorem r_sign_quotient_exceeds (v_w : Option (Ty.denote .real)) (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply v_x (Functions.divN.apply v_n v_d)) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_w (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_n)
+    (hp4 : Value.Defined v_d)
+    (hp5 : Value.Refines (Functions.nonzeroN.apply v_d) (some true))
+    (hp6 : Value.Defined v_r) :
+    Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_w) (some true) := qsym_cached% by
+  exact Value.refines_sign_quotient_exceeds v_w v_x v_n v_d v_r hp0 hp1 hp2 hp3 hp4 hp5 hp6
+
+#qsym_check_axioms r_sign_quotient_exceeds
+
+theorem r_quotient_reaches (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x))))))) (some true)) :
+    Value.Refines (Functions.leN.apply v_x (Functions.divN.apply v_n v_d)) (some true) := qsym_cached% by
+  exact Value.refines_quotient_reaches v_x v_n v_d hp0
+
+#qsym_check_axioms r_quotient_reaches
+
+theorem r_quotient_reaches_fails (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Value.add (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) (some true)) :
+    Value.Refines (Functions.leN.apply v_x (Functions.divN.apply v_n v_d)) (some false) := qsym_cached% by
+  exact Value.refines_quotient_reaches_fails v_x v_n v_d hp0
+
+#qsym_check_axioms r_quotient_reaches_fails
+
+theorem r_sign_quotient_reaches (v_w : Option (Ty.denote .real)) (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_x (Functions.divN.apply v_n v_d)) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_w (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_n)
+    (hp4 : Value.Defined v_d)
+    (hp5 : Value.Refines (Functions.nonzeroN.apply v_d) (some true))
+    (hp6 : Value.Defined v_r) :
+    Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_w) (some true) := qsym_cached% by
+  exact Value.refines_sign_quotient_reaches v_w v_x v_n v_d v_r hp0 hp1 hp2 hp3 hp4 hp5 hp6
+
+#qsym_check_axioms r_sign_quotient_reaches
+
+theorem r_quotient_below (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Value.add (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) (some true)) :
+    Value.Refines (Functions.ltN.apply (Functions.divN.apply v_n v_d) v_x) (some true) := qsym_cached% by
+  exact Value.refines_quotient_below v_x v_n v_d hp0
+
+#qsym_check_axioms r_quotient_below
+
+theorem r_quotient_below_fails (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x))))))) (some true)) :
+    Value.Refines (Functions.ltN.apply (Functions.divN.apply v_n v_d) v_x) (some false) := qsym_cached% by
+  exact Value.refines_quotient_below_fails v_x v_n v_d hp0
+
+#qsym_check_axioms r_quotient_below_fails
+
+theorem r_sign_quotient_below (v_w : Option (Ty.denote .real)) (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply (Functions.divN.apply v_n v_d) v_x) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_w (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Value.add (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ)))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_n)
+    (hp4 : Value.Defined v_d)
+    (hp5 : Value.Refines (Functions.nonzeroN.apply v_d) (some true))
+    (hp6 : Value.Defined v_r) :
+    Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_w) (some true) := qsym_cached% by
+  exact Value.refines_sign_quotient_below v_w v_x v_n v_d v_r hp0 hp1 hp2 hp3 hp4 hp5 hp6
+
+#qsym_check_axioms r_sign_quotient_below
+
+theorem r_quotient_upto (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Value.add (Value.add (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d)))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) (some true)) :
+    Value.Refines (Functions.leN.apply (Functions.divN.apply v_n v_d) v_x) (some true) := qsym_cached% by
+  exact Value.refines_quotient_upto v_x v_n v_d hp0
+
+#qsym_check_axioms r_quotient_upto
+
+theorem r_quotient_upto_fails (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d)))))) (some true)) :
+    Value.Refines (Functions.leN.apply (Functions.divN.apply v_n v_d) v_x) (some false) := qsym_cached% by
+  exact Value.refines_quotient_upto_fails v_x v_n v_d hp0
+
+#qsym_check_axioms r_quotient_upto_fails
+
+theorem r_sign_quotient_upto (v_w : Option (Ty.denote .real)) (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply (Functions.divN.apply v_n v_d) v_x) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_w (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Value.add (Value.add (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d)))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ)))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_n)
+    (hp4 : Value.Defined v_d)
+    (hp5 : Value.Refines (Functions.nonzeroN.apply v_d) (some true))
+    (hp6 : Value.Defined v_r) :
+    Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_w) (some true) := qsym_cached% by
+  exact Value.refines_sign_quotient_upto v_w v_x v_n v_d v_r hp0 hp1 hp2 hp3 hp4 hp5 hp6
+
+#qsym_check_axioms r_sign_quotient_upto
+
+theorem r_quotient_nonzero (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d)))))) (some true)) :
+    Value.Refines (Functions.nonzeroN.apply (Functions.divN.apply v_n v_d)) (some true) := qsym_cached% by
+  exact Value.refines_quotient_nonzero v_n v_d hp0
+
+#qsym_check_axioms r_quotient_nonzero
+
+theorem r_sign_quotient_multiple (v_w : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_w (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.divN.apply v_n v_d))))))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r)))))))) (some true))
+    (hp1 : Value.Defined v_n)
+    (hp2 : Value.Defined v_d)
+    (hp3 : Value.Refines (Functions.nonzeroN.apply v_d) (some true))
+    (hp4 : Value.Defined v_r) :
+    Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_w) (some true) := qsym_cached% by
+  exact Value.refines_sign_quotient_multiple v_w v_n v_d v_r hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_sign_quotient_multiple
+
+theorem r_sign_quotient_remainder (v_w : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_w (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Value.add (Value.add (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.divN.apply v_n v_d))))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_d)))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ)))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r)))))))) (some true))
+    (hp1 : Value.Defined v_n)
+    (hp2 : Value.Defined v_d)
+    (hp3 : Value.Refines (Functions.nonzeroN.apply v_d) (some true))
+    (hp4 : Value.Defined v_r) :
+    Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_w) (some true) := qsym_cached% by
+  exact Value.refines_sign_quotient_remainder v_w v_n v_d v_r hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_sign_quotient_remainder
 
 theorem r_sign_sum (v_w : Option (Ty.denote .real)) (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_x) (some true))
