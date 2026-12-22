@@ -352,7 +352,13 @@ private Case[] cases(){
 		// the index: each term is present at every index or at none.
 		Case("StrictRowsFactor","λ(E:ℕ→ℝ).λ(x:ℕ).∑(k:ℕ). E(x)*((k:ℝ)*((1/2:ℝ)^(k+1)))","λ(E:ℕ→ℝ). λ(x:ℕ). E(x)"),
 		Case("StrictRowsSum","λ(E:ℕ→ℝ).λ(x:ℕ).∑(k:ℕ). ((1/2:ℝ)^(k+1))*(E(x)*(k:ℝ)+(k:ℝ))","λ(E:ℕ→ℝ). λ(x:ℕ). E(x)+1"),
-		Case("StrictRowsCall","λ(E:ℕ→ℝ).λ(x:ℕ).∑(k:ℕ). ((k:ℝ)+E(x sub 1))*((1/2:ℝ)^(k+1))","λ(E:ℕ→ℝ). λ(x:ℕ). E(x sub 1)+1")
+		Case("StrictRowsCall","λ(E:ℕ→ℝ).λ(x:ℕ).∑(k:ℕ). ((k:ℝ)+E(x sub 1))*((1/2:ℝ)^(k+1))","λ(E:ℕ→ℝ). λ(x:ℕ). E(x sub 1)+1"),
+		// The test that a product is not zero, with a factor that is not zero by
+		// its form beside a call: the test of the call, which its mask drops.
+		Case("NonzeroFactorReciprocal","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(1/((x:ℝ)+1))≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:ℕ). M(x)"),
+		Case("NonzeroFactorLiteral","λ(M:ℕ→ℝ).λ(x:ℕ).[-2*M(x)≠0]*(3*M(x))","λ(M:ℕ→ℝ). λ(x:ℕ). 3·M(x)"),
+		Case("NonzeroFactorSeries","λ(M:ℕ→ℝ).λ(x:ℕ).∑(i:ℕ). (1/((x:ℝ)+1))*((1-1/((x:ℝ)+1))^i*M(x))","λ(M:ℕ→ℝ). λ(x:ℕ). M(x)"),
+		Case("NonzeroFactorUnknown","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(x:ℝ)≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:ℕ). [M(x)·x≠0]·M(x)")
 	];
 }
 private string[] run(string directory=""){

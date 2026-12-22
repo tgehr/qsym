@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -6276,6 +6276,14 @@ final class Bindings{
 		// parts o, C and T, for the scale o·C.
 		uint outer=uint.max,inner=uint.max,rest=uint.max; bool outerFirst,innerFirst; }
 	private bool strictSum(uint id){ return primitiveOp(id,Op.add)&&type(at(id))==scalarType(Sort.real_); }
+	/// Whether a value holds a part that is no scalar term, as a call does.
+	private bool opaqueValue(uint id){
+		auto q=nodes[id];
+		if(q.op==BoundOp.scalar||q.op==BoundOp.variable) return false;
+		if(q.op!=BoundOp.primitive) return true;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&opaqueValue(c)) return true;
+		return false;
+	}
 	/// A factor that does not read the index times a sum that reads it and is
 	/// not a scalar of the index: a term of the rows whose own terms are read
 	/// against the scalar again.
@@ -6301,14 +6309,7 @@ final class Bindings{
 		if(!primitiveOp(fn.a,Op.mul)) return false;
 		auto product=nodes[fn.a],index=arena.variable(Sort.natural,cast(uint)arena.length);
 		bool scalarOfIndex(uint id){ return depends(at(id),0)&&scalarBody(at(id),index)!=Term.init; }
-		bool opaque(uint id){
-			auto q=nodes[id];
-			if(q.op==BoundOp.scalar||q.op==BoundOp.variable) return false;
-			if(q.op!=BoundOp.primitive) return true;
-			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&opaque(c)) return true;
-			return false;
-		}
-		bool anyOpaque;
+		alias opaque=opaqueValue; bool anyOpaque;
 		bool leaves(uint id,ref StrictLeaf[] found){
 			if(strictSum(id)) return leaves(nodes[id].a,found)&&leaves(nodes[id].b,found);
 			if(!depends(at(id),0)){ anyOpaque|=opaque(id); found~=StrictLeaf(id,uint.max,true); return true; }
@@ -33741,6 +33742,18 @@ final class Bindings{
 						next=sequence(at(current.a),scalar(ctx,arena.boolean(true))); rule=BindingRule.positiveNonzero;
 					}
 				}
+				// A product with a factor that is not zero by its form, as (x+1)⁻¹ or
+				// a literal, is not zero where the other factor is not, a call or a
+				// value with one, which the scalar simplifier does not read.
+				if(next==BoundTerm.init&&realTest&&primitiveOp(current.a,Op.mul)){
+					auto product=nodes[current.a];
+					foreach(left;[true,false]){
+						auto factor=left?product.a:product.b,other=left?product.b:product.a;
+						if(!opaqueValue(other)||!(new CoordinateBounds(null,true,false)).nonzero(factor,0).found) continue;
+						next=sequence(at(factor),primitive(arena.at(current.data),[at(other)]));
+						rule=BindingRule.nonzeroFactor; extra=left; break;
+					}
+				}
 			}
 			if(domains&&next==BoundTerm.init&&current.op==BoundOp.primitive&&type(at(result.output))==scalarType(Sort.boolean)){
 				uint present,absent,operand;
@@ -46162,6 +46175,17 @@ final class Bindings{
 					stepPrefix~=cert.declarations;
 					auto law=type(at(n.a))==scalarType(Sort.real_)?"nonzeroAt":"rationalNonzeroAt";
 					proof=".ofEq (fun ξ ρ => "~CoordinateBounds.ns~"Lower."~law~" ("~name(n.a)~".eval ξ ρ) "~bound.proof~")";
+					break;
+				}
+				case BindingRule.nonzeroFactor:{
+					auto product=nodes[n.a]; bool left=p.extra!=0;
+					auto factor=left?product.a:product.b,other=left?product.b:product.a;
+					auto cert=new SourceCertificates("nf"~to!string(i)~"_",factor,true);
+					auto witness=(new CoordinateBounds(cert,true,false)).nonzero(factor,0);
+					enforce(witness.found,"missing nonzero factor");
+					stepPrefix~=cert.declarations;
+					proof=".ofEq (fun ξ ρ => "~CoordinateBounds.ns~"Nonzero.test_"~(left?"left":"right")~" ("~name(factor)~".eval ξ ρ) ("~
+						name(other)~".eval ξ ρ) "~witness.proof~")";
 					break;
 				}
 				case BindingRule.scalarPredicateOperand:{

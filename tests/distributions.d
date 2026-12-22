@@ -4640,6 +4640,9 @@ private Case[] cases(){
 	Case("RandomGeometricVaryingMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("RandomGeometricVaryingMean","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (1/2·k^2+3/2·k:ℝ)"),
 	Case("RandomGeometricVaryingSecond","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (1/4·k^4+11/6·k^3+13/4·k^2+2/3·k:ℝ)"),
+	// The waiting time written as a fixed point: the rows of its mean test the
+	// product of its rate and the mass of the call, whose rate drops from the test.
+	Case("RandomGeometricFixedVaryingMean","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/((k:ℝ)+1),δ(1)),scaleD(1-1/((k:ℝ)+1),bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (1/2·k^2+3/2·k:ℝ)"),
 	// Walks on the reals whose steps draw a coin: the kernel tests read the
 	// compositions through the charts of the real line, at three point masses.
 	Case("RandomRealCoinWalkSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(addD(scaleD(1/2,δ((0:ℝ))),scaleD(1/2,δ((1:ℝ)))),λ(c:ℝ).δ(x+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/4):ℝ)"),
@@ -9156,6 +9159,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("Recursion.PickC.quadratic_rbind_call ")>=0,c.name~" second moments of a program whose compositions have results on the real line");
 		if(c.name=="RandomRealCoinWalkSecond"||c.name=="RandomRealCoinGrowSecond")
 			enforce(certificate.indexOf("Recursion.quadratic_congr ")>=0,c.name~" second moments of a kernel read through the charts of the real line");
+		if(c.name=="RandomGeometricFixedVaryingMean") enforce(certificate.indexOf("Nonzero.test_")>=0,c.name~" test of a product with a rate that is not zero");
 		if(c.name=="InverseNaturalBelowTwo"||c.name=="SeriesVaryingRatio"||c.name.indexOf("RandomGeometricVarying")==0)
 			enforce(certificate.indexOf("r_rational_inverse_lt_positive_bound")>=0,c.name~" the inverse of a natural in ℚ below a literal");
 		if(c.name=="InverseNaturalAtMostOne") enforce(certificate.indexOf("r_rational_inverse_le_positive_bound")>=0,c.name~" the inverse of a natural in ℚ at most a literal");
