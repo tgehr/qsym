@@ -2319,7 +2319,7 @@ private Case[] cases(){
 	Case("AloneNormal","∫dx ([0≤x]*[x≤1]+e^(-(x-m)^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ","guard(0<v,(2:ℝ))"),
 	Case("AloneMixture","∫dx (e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+e^(-(x-n)^2/(2*w))/sqrt(2*π*w))/2*λ[x]","ℝ","guard(0<v∧0<w,(1:ℝ))"),
 	Case("AloneMixtureMean","∫dx x*(e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+e^(-(x-n)^2/(2*w))/sqrt(2*π*w))/2*λ[x]","ℝ","guard(0<v∧0<w,m·(1/2)+n·(1/2))"),
-	Case("AloneMixtureWeights","∫dx (p*e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+(1-p)*e^(-(x-n)^2/(2*w))/sqrt(2*π*w))*λ[x]","ℝ","guard(0<v∧0<w,(guard(0<v,[p≠0]·p))+(guard(0<w,[p≠1]·(-p+1))))"),
+	Case("AloneMixtureWeights","∫dx (p*e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+(1-p)*e^(-(x-n)^2/(2*w))/sqrt(2*π*w))*λ[x]","ℝ","guard(0<v∧0<w,[p≠0]·p+[p≠1]·(-p+1))"),
 	Case("AloneFronted","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-(x-m)^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ","guard(d≤0∨0<v,[0<d]·(guard(0<v,(1:ℝ)))+1)"),
 	Case("AloneFunction","λ(t:ℝ).∫dx ([0≤x]*[x≤t]+e^(-x^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0<v}). [0≤t]·t+1"),
 	Case("FrontGuardSummand","∫dx ([0≤x]·[x≤1]+guard(0<v,exp(-x^2)))·λ[x]","ℝ","(guard(0<v,sqrt(π)))+1"),
@@ -2597,7 +2597,7 @@ private Case[] cases(){
 	Case("CdfPolynomialTotal","∫dx [0≤x]*x*exp(-x^2/(t^2+1))*λ[x]","ℝ","1/2·t^2+1/2"),
 	Case("CdfPolynomialHigh","∫dx [0≤x]*x^16*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,2027025/2·s^16·abs(s)·sqrt(2·π))"),
 	Case("CdfPolynomialDegree","∫dx [0≤x]*x^17*exp(-x^2/(2*s^2))*λ[x]","ℝ"),
-	Case("CdfPolynomialTerms","∫dx [0≤x]*(x+t)*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,(guard(s≠0,[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π))))+(guard(s≠0,s^2)))"),
+	Case("CdfPolynomialTerms","∫dx [0≤x]*(x+t)*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,s^2+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)))"),
 	Case("CdfPolynomialVanishing","∫dx [0≤x]*x*exp(-a*x^2)*λ[x]","ℝ","guard(0<a,a⁻¹·(1/2))"),
 	Case("CdfPolynomialVanishingMoment","∫dx [0≤x]*x^2*exp(-a*x^2)*λ[x]","ℝ","guard(0<a,a⁻¹·(1/4)·sqrt(a⁻¹·π))"),
 	Case("CdfPolynomialVanishingBelow","∫dx [x≤0]*x^3*exp(a*x^2)*λ[x]","ℝ","guard(a<0,-(a^2)⁻¹·(1/2))"),
@@ -2881,8 +2881,8 @@ private Case[] cases(){
 	Case("AxisPowerZeroRoot","∫dx [0≤x≤1]·sqrt(x)·x^a·λ[x]","ℝ","guard(0≤a,(a+3/2)⁻¹)"),
 	Case("AxisPowerZeroTotal","∫dx [0≤x≤1]·x^a·x^3·sqrt(x)·λ[x]","ℝ","guard(0≤a,(a+9/2)⁻¹)"),
 	Case("AxisPowerZeroFunction","λ(a:ℝ).∫dx [0≤x≤1]·x^a·λ[x]","ℝ→ℝ","λ(a:{a:ℝ | 0≤a}). (a+1)⁻¹"),
-	Case("AxisPowerZeroSum","∫dx [0≤x≤1]·(x^a+x)·λ[x]","ℝ","guard(0≤a,(guard(0≤a,(a+1)⁻¹))+1/2)"),
-	Case("AxisPowerZeroDifference","∫dx [0≤x≤1]·x^a·(1-x)·λ[x]","ℝ","guard(0≤a,(guard(0≤a,(a+1)⁻¹))+(guard(0≤a,-(a+2)⁻¹)))"),
+	Case("AxisPowerZeroSum","∫dx [0≤x≤1]·(x^a+x)·λ[x]","ℝ","guard(0≤a,1/2+(a+1)⁻¹)"),
+	Case("AxisPowerZeroDifference","∫dx [0≤x≤1]·x^a·(1-x)·λ[x]","ℝ","guard(0≤a,-(a+2)⁻¹+(a+1)⁻¹)"),
 	Case("AxisPowerZeroTwo","∫dx [0≤x≤1]·(x^a+x^b)·λ[x]","ℝ","(guard(0≤a,(a+1)⁻¹))+(guard(0≤b,(b+1)⁻¹))"),
 	Case("AxisPowerZeroStrict","∫dx [0<x≤1]·x^a·λ[x]","ℝ","guard(-1<a,(a+1)⁻¹)"),
 	Case("AxisPowerZeroStrictBeta","∫dx [0<x≤1]·x^(a-1)·λ[x]","ℝ","guard(0<a,a⁻¹)"),
@@ -2974,8 +2974,8 @@ private Case[] cases(){
 	Case("AxisPowerShiftMixed","∫dx [1≤x≤2]·x^a·(x+1)^a·λ[x]","ℝ"),
 	Case("AxisPowerMoved","∫dx [0≤x≤1]·(1-x)^a·λ[x]","ℝ","guard(0≤a,(a+1)⁻¹)"),
 	Case("AxisPowerMovedStrict","∫dx [0≤x<1]·(1-x)^a·λ[x]","ℝ","guard(-1<a,(a+1)⁻¹)"),
-	Case("AxisPowerMovedAxis","∫dx [0≤x≤1]·x·(1-x)^a·λ[x]","ℝ","guard(0≤a,(guard(0≤a,(a+1)⁻¹))+(guard(0≤a,-(a+2)⁻¹)))"),
-	Case("AxisPowerMovedSquare","∫dx [0≤x≤1]·x^2·(1-x)^a·λ[x]","ℝ","guard(0≤a,(guard(0≤a,(a+1)⁻¹))+(guard(0≤a,(a+3)⁻¹))+(guard(0≤a,-2·(a+2)⁻¹)))"),
+	Case("AxisPowerMovedAxis","∫dx [0≤x≤1]·x·(1-x)^a·λ[x]","ℝ","guard(0≤a,-(a+2)⁻¹+(a+1)⁻¹)"),
+	Case("AxisPowerMovedSquare","∫dx [0≤x≤1]·x^2·(1-x)^a·λ[x]","ℝ","guard(0≤a,(a+3)⁻¹-2·(a+2)⁻¹+(a+1)⁻¹)"),
 	Case("AxisPowerMovedScale","∫dx [0≤x≤1]·c·(1-x)^a·λ[x]","ℝ","guard(0≤a,c·(a+1)⁻¹)"),
 	Case("AxisPowerMovedRoot","∫dx [0≤x≤1]·(1-x)^a·sqrt(1-x)·λ[x]","ℝ","guard(0≤a,(a+3/2)⁻¹)"),
 	Case("AxisPowerMovedFunction","λ(a:ℝ).∫dx [0≤x≤1]·(1-x)^a·λ[x]","ℝ→ℝ","λ(a:{a:ℝ | 0≤a}). (a+1)⁻¹"),
@@ -3298,9 +3298,9 @@ private Case[] cases(){
 	Case("TermDomainBetween","∫dx [0≤x]*[x≤1]*[x≤1/a]*x*λ[x]","ℝ","guard(a≠0,[1<a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2))"),
 	Case("TermDomainBetweenLower","∫dx [0≤x]*[x≤1]*[log(a)≤x]*λ[x]","ℝ","guard(0<a,[1<a∧log(a)≤1]·(-log(a)+1)+[a≤1])"),
 	Case("TermDomainBetweenStrict","∫dx [0<x]*[x<1]*[x<1/a]*λ[x]","ℝ","guard(a≠0,[1<a]·a⁻¹+[0<a∧a≤1])"),
-	Case("TermDomainSum","∫dx ([0≤x]*[x≤log(a)]+[0≤x]*[x≤1]*2)*λ[x]","ℝ","guard(0<a,(guard(0<a,[1≤a]·log(a)))+2)"),
-	Case("TermDomainSumBetween","∫dx [0≤x]*[x≤1]*x*([x≤1/a]+2)*λ[x]","ℝ","guard(a≠0,(guard(a≠0,[1<a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2)))+1)"),
-	Case("TermDomainSumValue","∫dx [0≤x]*[x≤1]*([x≤c]+2)*(1/b)*λ[x]","ℝ","guard(b≠0,(guard(b≠0,2·b⁻¹))+(guard(b≠0,[c<1∧0≤c]·(c·b⁻¹)+[1≤c]·b⁻¹)))"),
+	Case("TermDomainSum","∫dx ([0≤x]*[x≤log(a)]+[0≤x]*[x≤1]*2)*λ[x]","ℝ","guard(0<a,[1≤a]·log(a)+2)"),
+	Case("TermDomainSumBetween","∫dx [0≤x]*[x≤1]*x*([x≤1/a]+2)*λ[x]","ℝ","guard(a≠0,[1<a]·((a^2)⁻¹·(1/2))+[0<a∧a≤1]·(1/2)+1)"),
+	Case("TermDomainSumValue","∫dx [0≤x]*[x≤1]*([x≤c]+2)*(1/b)*λ[x]","ℝ","guard(b≠0,[c<1∧0≤c]·(c·b⁻¹)+[1≤c]·b⁻¹+2·b⁻¹)"),
 	Case("TermDomainSumApart","∫dx ([0≤x]*[x≤1]*[x≤1/a]+[1≤x]*[x≤2]*3)*λ[x]","ℝ","(guard(a≠0,[1<a]·a⁻¹+[0<a∧a≤1]))+3"),
 	Case("TermDomainTwo","∫dx [0≤x]*[x≤log(a)]*[x≤log(b)]*λ[x]","ℝ","guard(0<a∧a<1∨0<a∧0<b,[1≤a]·([b<a∧1≤b]·log(b)+[a≤b]·log(a)))"),
 	Case("TermDomainValue","∫dx [0≤x]*[x≤log(a)]*(1/b)*λ[x]","ℝ","guard(0<a∧a<1∨0<a∧b≠0,[1≤a]·(b⁻¹·log(a)))"),
@@ -3324,6 +3324,15 @@ private Case[] cases(){
 	Case("GuardPartOuter","λ(y:ℝ). ∫dx guard((1<x∨0≤p)∧y≠2,(0:ℝ))·λ[x]","ℝ→ℝ","λ(y:{y:ℝ | y≠2∧0≤p}). (0:ℝ)"),
 	Case("GuardPartRest","∫dx guard((1<x∨0≤p)∧c≠0,exp(x^2))·λ[x]","ℝ"),
 	Case("GuardPartSome","∫dx guard(1<x∧c≠0∨0≤p,(0:ℝ))·λ[x]","ℝ"),
+	Case("RepeatedGuard","guard(0<a,(guard(0<a,log(a)))+1)","ℝ","guard(0<a,log(a)+1)"),
+	Case("RepeatedGuardConjunct","guard(0<a∧b≠0,(guard(0<a,log(a)))+(guard(b≠0,1/b)))","ℝ","guard(0<a∧b≠0,log(a)+b⁻¹)"),
+	Case("RepeatedGuardMask","guard(0<a,[c≤1]·(guard(0<a,log(a))))","ℝ","guard(0<a,[c≤1]·log(a))"),
+	Case("RepeatedGuardFactor","guard(0<a,2·(guard(0<a,log(a)))·c)","ℝ","guard(0<a,2·c·log(a))"),
+	Case("RepeatedGuardTwice","guard(0<a,(guard(0<a,log(a)))·(guard(0<a,sqrt(a)))+1)","ℝ","guard(0<a,sqrt(a)·log(a)+1)"),
+	Case("RepeatedGuardDeep","guard(0<a,[c≤1]·((guard(0<a,log(a)))+(guard(0<a,sqrt(a)))·c))","ℝ","guard(0<a,[c≤1]·(c·sqrt(a)+log(a)))"),
+	Case("RepeatedGuardOther","guard(0<a,(guard(0<b,log(b)))+1)","ℝ","guard(0<a,(guard(0<b,log(b)))+1)"),
+	Case("RepeatedGuardWeaker","guard(0<a,(guard(a≠0,1/a))+1)","ℝ","guard(0<a,(guard(a≠0,a⁻¹))+1)"),
+	Case("RepeatedGuardTest","guard(0<a,[(guard(0<a,log(a)))<1]+1)","ℝ","guard(0<a,[(guard(0<a,log(a)))<1]+1)"),
 	Case("RoundedLevelsFloor","∫dx [x=floor(x*x)]*λ[x]","ℝ","0"),
 	Case("RoundedLevelsCeiling","∫dx [0≤x]*[x≤2]*[3*x≠ceil(x*x)]*λ[x]","ℝ","2"),
 	Case("RoundedLevelsProduct","∫dx [sin(x)=π*floor(x^2)]*λ[x]","ℝ","0"),
@@ -3426,7 +3435,7 @@ private Case[] cases(){
 	Case("TameMoved","∫dx [0≤x≤1]*(x*log(a-x)+sqrt(x))*λ[x]","ℝ","(guard(1<a,-1/2·a^2·log(a)+1/2·a^2·log(a-1)-a·log(a-1)+a·(1/2)+1/2·log(a-1)-1/4))+(guard(1<a,a·(a·log(a)-(a-1)·log(a-1)-1)))+2/3"),
 	Case("TameDomain","∫dx [a≤x]*[x≤1]*(c/x+log(x)/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1/2·log(a)^2))+[a≤1]·(guard(0<a,-c·log(abs(a))))"),
 	Case("TameDomainRoot","∫dx [a≤x]*[x≤1]*(c*sqrt(x)+log(x)/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1/2·log(a)^2))+[a≤1]·(guard(0≤a,c·(-a·(2/3)·sqrt(a)+2/3)))"),
-	Case("TameDifference","∫dx [w≤x]*[x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","[w≤1]·(guard(0<w,[w≤1]·(guard(0<w,[w≤1]·(guard(0<w,-1/2·log(w)^2))+[w≤1]·(guard(0<w,log(w)·log(abs(w))))))))"),
+	Case("TameDifference","∫dx [w≤x]*[x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","[w≤1]·(guard(0<w,[w≤1]·(-1/2·log(w)^2+log(w)·log(abs(w)))))"),
 	Case("TameQuotientStrict","∫dx [0<x]*[x≤1]*(a/x+b/x^2)*λ[x]","ℝ"),
 	Case("TameQuotientTerm","∫dx [a<x]*[x≤2]*(1/x+c/x^2)*λ[x]","ℝ"),
 	Case("OutgrownQuotient","∫dx [0<x]*[x≤1]*(log(x)/x-log(w)/x)*λ[x]","ℝ","undefined(ℝ)"),
@@ -3474,7 +3483,7 @@ private Case[] cases(){
 	Case("LogPowerOverScaleBounds","∫dx [a≤x≤b]*c*log(x)/x*λ[x]","ℝ","[a≤b]·(guard(0<a∧0<b,c·(-1/2·log(a)^2+1/2·log(b)^2)))"),
 	Case("LogPowerOverPole","∫dx [2≤x≤3]*log(x-1)^2/(x-1)*λ[x]","ℝ","1/3·log(2)^3"),
 	Case("LogPowerOverScalePole","∫dx [3<x≤4]*c*log(x-2)/(x-2)^2*λ[x]","ℝ","c·(-1/2·log(2)+1/2)"),
-	Case("LogPowerOverDifference","∫dx [1/2≤x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","guard(0<w,-1/2·log(2)^2+(guard(0<w,-log(2)·log(w))))"),
+	Case("LogPowerOverDifference","∫dx [1/2≤x≤1]*(log(x)-log(w))/x*λ[x]","ℝ","guard(0<w,-1/2·log(2)^2-log(2)·log(w))"),
 	Case("LogPowerOverScaleStrict","∫dx [a<x≤b]*c*log(x)/x*λ[x]","ℝ"),
 	Case("LogPowerOverTerms","∫dx [w≤x]*[x≤1]*(log(x)-c)/x*λ[x]","ℝ","[w≤1]·(guard(0<w,-1/2·log(w)^2))+[w≤1]·(guard(0<w,c·log(abs(w))))"),
 	Case("LogPowerTwoPoles","∫dx [1≤x≤2]*log(x)*log(x+1)*λ[x]","ℝ"),
@@ -3602,17 +3611,17 @@ private Case[] cases(){
 	Case("GivenGuardOther","∫dx (guard(0<v,exp(-x^2/v)+exp(-x^2/w)))·λ[x]","ℝ"),
 	Case("GivenGuardTerms","∫dx (guard(0<v∧0<w,exp(-x^2·(v+w))+exp(-x^2/v)))·λ[x]","ℝ"),
 	Case("GivenGuardOutside","guard(0<v,2·∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ"),
-	Case("GivenBound","∫dx [0≤x]·(x+t)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹)))))+(guard(s≠0,m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2))))"),
-	Case("GivenBoundLower","∫dx [a≤x]·(t·x+1)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,1/2·abs(s)·sqrt(2·π)·erfc((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))))+(guard(s≠0,[t≠0]·(t·(m·(1/2)·abs(s)·sqrt(2·π)·erfc((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·a^2+a·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))))))"),
-	Case("GivenBoundUpper","∫dx [x≤b]·(x^2+t·x)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,1/2·s^2·abs(s)·sqrt(2·π)·erfc(-b·(1/2)·sqrt(2·(s^2)⁻¹))-b·s^2·exp(-(s^2)⁻¹·(1/2)·b^2)))+(guard(s≠0,[t≠0]·(-t·s^2·exp(-(s^2)⁻¹·(1/2)·b^2)))))"),
-	Case("GivenBoundSquare","∫dx [0≤x]·(x+t)^2·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,1/2·s^2·abs(s)·sqrt(2·π)))+(guard(s≠0,[t≠0]·(1/2·t^2·abs(s)·sqrt(2·π))))+(guard(s≠0,[t≠0]·(t·s^2)))+(guard(s≠0,[t≠0]·(t·s^2))))"),
-	Case("GivenBoundCentred","∫dx [0≤x]·(x-m)^2·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,[m≠0]·(-m·(m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2)))))+(guard(s≠0,[m≠0]·(-m·(m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2)))))+(guard(s≠0,[m≠0]·(1/2·m^2·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹)))))+(guard(s≠0,m·s^2·exp(-(s^2)⁻¹·(1/2)·m^2)+(m^2+s^2)·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹)))))"),
-	Case("GivenBoundDensity","∫dx [0≤x]·(x+t)·exp(-(x-m)^2/(2·v))/sqrt(2·π·v)·λ[x]","ℝ","guard(0<v,(guard(0<v,(m·(1/2)·sqrt(2·v·π)·erfc(-m·(1/2)·sqrt(2·v⁻¹))+v·exp(-v⁻¹·(1/2)·m^2))·sqrt(2·v·π)⁻¹))+(guard(0<v,[t≠0]·(t·(1/2)·erfc(-m·(1/2)·sqrt(2·v⁻¹))))))"),
-	Case("GivenBoundDeviation","∫dx [0≤x]·(x+t)·exp(-x^2/(2·s^2))/(sqrt(2·π)·abs(s))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,[t≠0]·(t·(1/2))))+(guard(s≠0,abs(s)⁻¹·sqrt(2·π)⁻¹·s^2)))"),
-	Case("GivenBoundThree","∫dx [0≤x]·(x+t+u·x^2)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π))))+(guard(s≠0,[u≠0]·(u·(1/2)·s^2·abs(s)·sqrt(2·π))))+(guard(s≠0,s^2)))"),
+	Case("GivenBound","∫dx [0≤x]·(x+t)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))))"),
+	Case("GivenBoundLower","∫dx [a≤x]·(t·x+1)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,1/2·abs(s)·sqrt(2·π)·erfc((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))+[t≠0]·(t·(m·(1/2)·abs(s)·sqrt(2·π)·erfc((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·a^2+a·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))))"),
+	Case("GivenBoundUpper","∫dx [x≤b]·(x^2+t·x)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,1/2·s^2·abs(s)·sqrt(2·π)·erfc(-b·(1/2)·sqrt(2·(s^2)⁻¹))-b·s^2·exp(-(s^2)⁻¹·(1/2)·b^2)+[t≠0]·(-t·s^2·exp(-(s^2)⁻¹·(1/2)·b^2)))"),
+	Case("GivenBoundSquare","∫dx [0≤x]·(x+t)^2·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,1/2·s^2·abs(s)·sqrt(2·π)+[t≠0]·(1/2·t^2·abs(s)·sqrt(2·π)+2·t·s^2))"),
+	Case("GivenBoundCentred","∫dx [0≤x]·(x-m)^2·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,m·s^2·exp(-(s^2)⁻¹·(1/2)·m^2)+(m^2+s^2)·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+[m≠0]·(1/2·m^2·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))-2·m·(m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2))))"),
+	Case("GivenBoundDensity","∫dx [0≤x]·(x+t)·exp(-(x-m)^2/(2·v))/sqrt(2·π·v)·λ[x]","ℝ","guard(0<v,[t≠0]·(t·(1/2)·erfc(-m·(1/2)·sqrt(2·v⁻¹)))+(m·(1/2)·sqrt(2·v·π)·erfc(-m·(1/2)·sqrt(2·v⁻¹))+v·exp(-v⁻¹·(1/2)·m^2))·sqrt(2·v·π)⁻¹)"),
+	Case("GivenBoundDeviation","∫dx [0≤x]·(x+t)·exp(-x^2/(2·s^2))/(sqrt(2·π)·abs(s))·λ[x]","ℝ","guard(s≠0,[t≠0]·(t·(1/2))+abs(s)⁻¹·sqrt(2·π)⁻¹·s^2)"),
+	Case("GivenBoundThree","∫dx [0≤x]·(x+t+u·x^2)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,s^2+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π))+[u≠0]·(u·(1/2)·s^2·abs(s)·sqrt(2·π)))"),
 	Case("GivenBoundFactor","∫dx [0≤x]·(x+t)·exp(-x^2/(2·s^2))/c·λ[x]","ℝ","guard(s≠0∧c≠0,(guard(c≠0∧s≠0,[t≠0]·(t·c⁻¹·(1/2)·abs(s)·sqrt(2·π))))+(guard(c≠0∧s≠0,c⁻¹·s^2)))"),
-	Case("GivenBoundPartial","∫dx [0≤x]·(x+log(t))·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(0<t∧s≠0,(guard(0<t∧s≠0,[t≠1]·(1/2·abs(s)·sqrt(2·π)·log(t))))+(guard(s≠0,s^2)))"),
-	Case("GivenBoundGuarded","∫dx guard(0<v,[0≤x]*(1+t*x)*exp(-3·x^2/v))·λ[x]","ℝ","guard(0<v,(guard(0<v,1/6·sqrt(3·v·π)))+(guard(v≠0∧t=0∨0<v,[t≠0]·(v·t·(1/6)))))"),
+	Case("GivenBoundPartial","∫dx [0≤x]·(x+log(t))·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(0<t∧s≠0,s^2+[t≠1]·(1/2·abs(s)·sqrt(2·π)·log(t)))"),
+	Case("GivenBoundGuarded","∫dx guard(0<v,[0≤x]*(1+t*x)*exp(-3·x^2/v))·λ[x]","ℝ","guard(0<v,(guard(v≠0∧t=0∨0<v,[t≠0]·(v·t·(1/6))))+1/6·sqrt(3·v·π))"),
 	Case("GivenBoundSign","∫dx [0≤x]·(x+t)·exp(-x^2/v)·λ[x]","ℝ"),
 	Case("GivenBoundRate","∫dx [0≤x]·(x+t)·exp(-r·x)·λ[x]","ℝ"),
 	Case("GivenBoundOutside","∫dx [0≤x]·(x+t)·exp(-x^2/(2·s^2))·λ[x]/c","ℝ"),
@@ -3653,10 +3662,10 @@ private Case[] cases(){
 	Case("PartialPointScaled","∫dy [0≤y]·[y≤1]·([2·y≠c]·(y/v)+[2·y=c]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
 	Case("PartialPointProduct","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/(v·w))+[y=0]·(1/(v·w)))·λ[y]","ℝ","guard(v≠0∧w≠0,v⁻¹·w⁻¹·(1/2))"),
 	Case("PartialPointSum","∫dy [0≤y]·[y≤1]·([y≠0]·(y/v)+[y=0]·(1/v)+y/w)·λ[y]","ℝ","guard(v≠0∧w≠0,w⁻¹·(1/2)+v⁻¹·(1/2))"),
-	Case("PartialPointSummand","∫dy [0≤y]·[y≤1]·([y≠c]·(y/v)+1/v)·λ[y]","ℝ","guard(v≠0,(guard(v≠0,v⁻¹·(1/2)))+v⁻¹)"),
+	Case("PartialPointSummand","∫dy [0≤y]·[y≤1]·([y≠c]·(y/v)+1/v)·λ[y]","ℝ","guard(v≠0,v⁻¹·(3/2))"),
 	Case("PartialPointAlone","∫dy [0≤y]·[y≤1]·([y=c]·(y/v)+1/v)·λ[y]","ℝ","guard(v≠0,v⁻¹)"),
 	Case("PartialPointAxis","∫dy [0≤y]·[y≤1]·([y≠0]·(y/(y+v))+[y=0]·(1/v))·λ[y]","ℝ","(guard(0<v∨v<-1,-v·(-log(abs(v))+log(abs(v+1)))))+1"),
-	Case("PartialPointPair","∫dy [0≤y]·[y≤1]·([y≠0]·[y≠1]·(y/v)+[y=0]·(1/v)+[y=1]·(2/v))·λ[y]","ℝ"),
+	Case("PartialPointPair","∫dy [0≤y]·[y≤1]·([y≠0]·[y≠1]·(y/v)+[y=0]·(1/v)+[y=1]·(2/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
 	Case("PartialPointNested","∫dx [0≤x]·[x≤1]·(∫dy [0≤y]·[y≤1]·([y≠x]·(y/v)+[y=x]·(1/v))·λ[y])·λ[x]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
 	Case("PartialPointFunction","λ(t:ℝ).∫dy [0≤y]·[y≤1]·([y≠0]·((t-y)/v)+[y=0]·(t/v))·λ[y]","ℝ→ℝ","λ(t:{t:ℝ | v≠0}). t·v⁻¹-v⁻¹·(1/2)"),
 	Case("PartialPointParameter","λ(t:ℝ).∫dy [0≤y]·[y≤1]·([y≠t]·(y/v)+[y=t]·(1/v))·λ[y]","ℝ→ℝ","λ(t:{t:ℝ | v≠0}). v⁻¹·(1/2)"),
@@ -3664,7 +3673,7 @@ private Case[] cases(){
 	Case("PartialPointOther","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·(1/w))·λ[y]","ℝ"),
 	Case("PartialPointMore","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·sqrt(v))·λ[y]","ℝ"),
 	Case("PartialPointFront","∫dy [0≤y]·[y≤1]·[y≠c]·(1/v)·λ[y]","ℝ","guard(v≠0,v⁻¹)"),
-	Case("PartialPointUpper","∫dy [0≤y]·[y≤1]·([y<1]·(y/v)+[1≤y]·(1/v))·λ[y]","ℝ"),
+	Case("PartialPointUpper","∫dy [0≤y]·[y≤1]·([y<1]·(y/v)+[1≤y]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
 	Case("PartialPointOffset","∫dy [0≤y]·[y≤1]·([y≠1/c]·(y/v)+[y=1/c]·(1/v))·λ[y]","ℝ"),
 	Case("PastMask","∫dx [0≤x]·[x≤1]·(x+(guard(v≠0,1/(2·v))))^2·λ[x]","ℝ","guard(v≠0,1/3+v⁻¹·(1/2)+(v^2)⁻¹·(1/4))"),
 	Case("PastMaskNested","∫dx [0≤x]·[x≤1]·(x+(∫dy [0≤y]·[y≤1]·(y/v)·λ[y]))^2·λ[x]","ℝ","guard(v≠0,1/3+v⁻¹·(1/2)+(v^2)⁻¹·(1/4))"),
@@ -3838,7 +3847,7 @@ private Case[] cases(){
 	Case("SolvedSlopePositive","∫dx [0≤x]*[x≤1]*[e^a*x≤1]*λ[x]","ℝ","[0<a]·exp(-a)+[a≤0]"),
 	Case("SolvedSlopeRate","∫dx [0≤x]*[a*x≤1]*e^(-x)*λ[x]","ℝ","[0<a]·(-exp(-a⁻¹)+1)+[a=0]+[a<0]"),
 	Case("SolvedSlopeMoment","∫dx [0≤x]*[x≤1]*[a*x≤1]*x*λ[x]","ℝ","[0<a]·([1<a]·((a^2)⁻¹·(1/2))+[a≤1]·(1/2))+[a=0]·(1/2)+[a<0]·(1/2)"),
-	Case("SolvedSlopePartial","∫dx [0≤x]*[x≤1]*[log(a)*x≤1]*λ[x]","ℝ","guard(0<a,(guard(0<a,[1<a]·([1<log(a)]·log(a)⁻¹+[log(a)≤1])))+(guard(0<a,[a<1]))+(guard(0<a,[a=1])))"),
+	Case("SolvedSlopePartial","∫dx [0≤x]*[x≤1]*[log(a)*x≤1]*λ[x]","ℝ","guard(0<a,[1<a]·([1<log(a)]·log(a)⁻¹+[log(a)≤1])+[a=1]+[a<1])"),
 	Case("SolvedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[t*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·([1<t]·t⁻¹+[t≤1])+[t=0]+[t<0]"),
 	Case("SolvedSlopeBoth","∫dx [0≤x]*[x≤1]*[x≤a*x+1]*λ[x]","ℝ"),
 	Case("SolvedSlopeProduct","∫dx [0≤x]*[x≤1]*[a*b*x≤1]*λ[x]","ℝ","[0<a·b]·([a⁻¹·b⁻¹<1∧0≤a⁻¹·b⁻¹]·(a⁻¹·b⁻¹)+[1≤a⁻¹·b⁻¹])+[a·b<0]·([0<a⁻¹·b⁻¹∧a⁻¹·b⁻¹≤1]·(1-a⁻¹·b⁻¹)+[a⁻¹·b⁻¹≤0])+[a=0∨b=0]"),
@@ -10767,6 +10776,31 @@ private void run(string directory){
 			// Under a factor the guard is raised first.
 			enforce((certificate.indexOf("Binding.guard_map_strict ")>=0)==among("Factor","Factors","Between"),c.name~" guard out of a factor");
 		}
+		// A guard under a guard that says as much. The summands of an
+		// observation keep the guards of their values, and the guard that
+		// the observation left stands around their sum: the result had
+		// that condition once around the sum and once on every summand,
+		// `guard(0<a,(guard(0<a,log(a)))+1)`, and what is under a guard
+		// is not a term for the scalar simplifier, so the summands were
+		// not gathered either. Under a guard an equation is asked only
+		// where the guard holds, and there a guard by its condition, or
+		// by a conjunct of it, is what is under it. So such a guard goes,
+		// by congruence down to where it stands, and the sum is then one
+		// term. Only in a real value that is terms of the scalar
+		// simplifier under guards by such terms, along its summands, its
+		// factors and what its masks are around: a value that still
+		// holds a sum, a call or an observation is left to its own
+		// steps, which read the guards as they stand. A guard by another
+		// condition stays, and so does one that the condition implies
+		// without having it as a conjunct, and one under a test.
+		if(c.name.indexOf("RepeatedGuard")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="RepeatedGuard"~name) return true; return false; }
+			import std.algorithm.searching:count;
+			bool stays=among("Other","Weaker","Test");
+			enforce(certificate.count("Distribution.StepSource.guard_holds ")==(stays?0:among("Conjunct","Twice","Deep")?2:1),c.name~" guard under a guard that says as much");
+			enforce((certificate.indexOf("Distribution.StepSource.and_holds_left ")>=0)==among("Conjunct")&&(certificate.indexOf("Distribution.StepSource.and_holds_right ")>=0)==among("Conjunct"),c.name~" conjunct of the condition");
+			enforce((text.indexOf("(guard(")>=0)==stays,c.name~": "~text);
+		}
 		// A countable set of levels qualifies only for a draw whose
 		// fibres are countable. An undefined payload still fails at zero.
 		if(c.name.indexOf("RoundedLevels")==0){
@@ -11194,8 +11228,8 @@ private void run(string directory){
 			// are raised past the masks, each to a domain that is read.
 			// The exclusion in front is that of a front between two bounds,
 			// and so is the one in a summand, which is spread first now
-			// that the step for a front is asked for: its summands keep
-			// their guards.
+			// that the step for a front is asked for; the guards of its
+			// summands go under the guard of the sum, `RepeatedGuard…`.
 			bool raised=among("Upper","Front","Summand");
 			enforce(has("Distribution.DensityProgram.mass_null_point_partial ")!=(retained||raised),c.name~" excluded point of weights that are missing together");
 			// The domains of the two weights have one normal form.
@@ -11299,8 +11333,9 @@ private void run(string directory){
 		// would put both back in front. So the moments of a normal law
 		// above or below a bound with coefficients that are terms, which
 		// sym has for a deviation `s`; with the usual density also for a
-		// variance `v`, whose root is in the domain. The summands keep
-		// their guards. Kept: a curvature whose sign the domain does not
+		// variance `v`, whose root is in the domain. The guards of the
+		// summands go under the one that the observation left,
+		// `RepeatedGuard…`. Kept: a curvature whose sign the domain does not
 		// give, `exp(-x^2/v)`, where the summands do not add for a
 		// negative `v`; a rate; a factor outside the weight; and a guard
 		// around the observation whose weight is under its own domain.

@@ -2062,6 +2062,26 @@ theorem mask_guard {α : Type} [Zero α] (c p : Option Bool) (x : Option α) :
   | none => rfl
   | some b => cases b <;> rfl
 
+/-- A guard whose condition holds is what is under it. -/
+theorem guard_holds {α : Type} {p : Option Bool} (h : p = some true) (x : Option α) :
+    Binding.guardValue p x = x := by
+  subst h
+  rfl
+
+/-- Where a conjunction holds, so does its first conjunct. -/
+theorem and_holds_left {a b : Option Bool} (h : Value.and a b = some true) : a = some true := by
+  rcases a with _ | _ | _
+  · cases h
+  · cases h
+  · rfl
+
+/-- Where a conjunction holds, so does its second conjunct. -/
+theorem and_holds_right {a b : Option Bool} (h : Value.and a b = some true) : b = some true := by
+  rcases a with _ | _ | _
+  · cases h
+  · cases h
+  · exact h
+
 /-- Under a guard an equation is asked only where the guard holds: where it
 does not, both sides are undefined whatever is under the guard. -/
 theorem guard_given {α : Type} (g : Option Bool) {x y : Option α}

@@ -51,7 +51,7 @@ private enum BindingRule:ushort{
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
-	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,distributionMassPointPartial,distributionMassGuardPart,
+	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,distributionMassPointPartial,distributionMassGuardPart,guardRepeated,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,maskFactorWithin,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
@@ -2058,6 +2058,63 @@ final class Bindings{
 			if(search(r?q.b:q.a,0)){ right=r; return true; }
 		}
 		return false;
+	}
+	// Whether the scalar condition `outer` is the condition `inner` or has
+	// it as a conjunct; with `build`, the proof that `inner` holds from the
+	// proof `holds` that `outer` does.
+	private bool conjunctTerm(Term outer,Term inner,string holds,out string proof,bool build,uint depth=0){
+		if(outer==inner){ proof=holds; return true; }
+		auto v=arena.view(outer); if(depth>16||v.op!=Op.and_) return false;
+		string value(uint t){ return "(n"~to!string(t)~".eval ξ)"; }
+		string side(string name){ return build?"(Distribution.StepSource.and_holds_"~name~" (a := "~value(v.a)~") (b := "~value(v.b)~") "~holds~")":""; }
+		return conjunctTerm(arena.at(v.a),inner,side("left"),proof,build,depth+1)||conjunctTerm(arena.at(v.b),inner,side("right"),proof,build,depth+1);
+	}
+	// The same for two conditions that are nodes; `ev` evaluates a node.
+	private bool conjunctOf(uint outer,uint inner,string holds,out string proof,scope string delegate(uint) @safe ev,uint depth=0){
+		if(outer==inner){ proof=holds; return true; }
+		if(depth>16) return false;
+		auto o=nodes[outer];
+		if(o.op==BoundOp.scalar) return nodes[inner].op==BoundOp.scalar&&conjunctTerm(arena.at(o.data),arena.at(nodes[inner].data),holds,proof,ev !is null);
+		if(!primitiveOp(outer,Op.and_)) return false;
+		string side(string name){ return ev?"(Distribution.StepSource.and_holds_"~name~" (a := "~ev(o.a)~") (b := "~ev(o.b)~") "~holds~")":""; }
+		return conjunctOf(o.a,inner,side("left"),proof,ev,depth+1)||conjunctOf(o.b,inner,side("right"),proof,ev,depth+1);
+	}
+	// A guard under the guard `id`, along operands down to it, by the
+	// condition of that guard or by a conjunct of it. Under a guard an
+	// equation is asked only where the guard holds, and there the inner
+	// guard is what is under it: it says nothing. For a real value that
+	// is terms of the scalar simplifier under guards by such terms, and
+	// along its summands, its factors and what its masks and guards are
+	// around: the values of the summands of an observation, which keep
+	// their guards. Guards of other kinds, by a test of definedness or
+	// around an argument, and values that still hold a sum, a call or an
+	// observation, have their own readings.
+	private bool guardedValue(uint id,uint depth=0){
+		if(depth>64) return false;
+		auto n=nodes[id];
+		if(n.op==BoundOp.scalar||n.op==BoundOp.variable) return true;
+		if(n.op==BoundOp.guard) return scalarTree(n.a)&&guardedValue(n.b,depth+1);
+		return n.op==BoundOp.primitive&&n.c==uint.max&&guardedValue(n.a,depth+1)&&(n.b==uint.max||guardedValue(n.b,depth+1));
+	}
+	private bool repeatedGuard(uint id,out bool[] path,out uint inner){
+		auto g=nodes[id],real_=scalarType(Sort.real_);
+		if(g.op!=BoundOp.guard||type(at(id))!=real_||!scalarTree(g.a)||!guardedValue(g.b)) return false;
+		uint found=uint.max; bool[] way;
+		bool search(uint e,uint depth) @safe{
+			if(depth>=32||type(at(e))!=real_) return false;
+			auto n=nodes[e]; string unused;
+			if(n.op==BoundOp.guard&&conjunctOf(g.a,n.a,"",unused,null)){ found=e; return true; }
+			bool via(uint child,bool side) @safe{
+				if(child==uint.max) return false;
+				way~=side; if(search(child,depth+1)) return true;
+				--way.length; return false;
+			}
+			if(n.op==BoundOp.guard) return via(n.b,true);
+			if(n.op!=BoundOp.primitive||n.c!=uint.max) return false;
+			return via(n.a,false)||via(n.b,true);
+		}
+		if(!search(g.b,0)) return false;
+		path=way; inner=found; return true;
 	}
 	// A node with the node at the end of a path of operands replaced.
 	private uint replacedAlong(uint e,const(bool)[] path,size_t k,uint replacement){
@@ -35635,6 +35692,15 @@ final class Bindings{
 				next=activeSelection(result.output); rule=BindingRule.activeSelection;
 			}
 
+			// A guard under a guard that says as much is what is under it:
+			// the summands of an observation keep the guards of their
+			// values, also under the guard that the observation left.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.guard){
+				bool[] path; uint inner;
+				if(repeatedGuard(result.output,path,inner)){
+					next=guard(at(current.a),at(replacedAlong(current.b,path,0,nodes[inner].b))); rule=BindingRule.guardRepeated;
+				}
+			}
 			// A mask under a guard that rules it out is zero under the guard.
 			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.guard){
 				ScalarDomain check; next=refutedMask(result.output,check);
@@ -44742,6 +44808,22 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Binding."~law~val(closed.a)~val(closed.b)~val(payload);
 					if(zero) proof~=" (Numeric.calculate_real_zero ξ n"~to!string(nodes[payload].data)~" rfl)";
 					proof~=")"; break;
+				}
+				case BindingRule.guardRepeated:{
+					// Where the guard holds, so does the condition of the guard
+					// under it, the same or a conjunct: congruence down to it.
+					bool[] path; uint inner;
+					enforce(n.op==BoundOp.guard&&repeatedGuard(p.from,path,inner)&&nodes[p.to].op==BoundOp.guard,"missing guard under a guard that says as much");
+					string ev(uint id){return "("~name(id)~".eval ξ ρ)";}
+					string holds; enforce(conjunctOf(n.a,nodes[inner].a,"hg",holds,&ev),"missing conjunct of the condition of a guard");
+					string wrap(uint id,size_t k){
+						auto q=nodes[id];
+						if(k==path.length) return "(Distribution.StepSource.guard_holds "~holds~" "~ev(q.b)~")";
+						if(q.op==BoundOp.guard) return "(congrArg (Binding.guardValue "~ev(q.a)~") "~wrap(q.b,k+1)~")";
+						if(q.b==uint.max) return "(congrArg "~valueOperation(q)~" "~wrap(q.a,k+1)~")";
+						return "(congrArg₂ "~valueOperation(q)~" "~(path[k]?"rfl":wrap(q.a,k+1))~" "~(path[k]?wrap(q.b,k+1):"rfl")~")";
+					}
+					proof=".ofEq (fun ξ ρ => Distribution.StepSource.guard_given "~ev(n.a)~" (x := "~ev(n.b)~") (y := "~ev(nodes[p.to].b)~") (fun hg => "~wrap(n.b,0)~"))"; break;
 				}
 				case BindingRule.guardRefutedMask:{
 					// The guard, the condition of the mask and what is under
