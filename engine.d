@@ -1227,6 +1227,38 @@ package final class Engine{
 		if(go(a.call(Builtin.leN,[less,more]),ctx).after!=a.boolean(true)) return false;
 		return premised(Law.natural_floor_difference,[x,more,less],ctx,result);
 	}
+	// A power of -1 reads the parity of its exponent only: the terms with odd
+	// multiples in it, also in differences of naturals, where that is smaller.
+	private bool unitPower(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(n.op!=Op.builtin||n.value!=Builtin.powZN&&n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
+		auto base=a.at(n.a); if(!a.isNumber(base)||!a.number(base).im.zero||a.number(base).re!=Rational(-1)) return false;
+		Linear form; enum limit=1L<<30;
+		bool add(Term e,long factor){
+			budget.spend(); auto v=a.view(e);
+			if(v.op==Op.builtin&&(v.value==Builtin.addN||v.value==Builtin.subN)) return add(a.at(v.a),factor)&&add(a.at(v.b),v.value==Builtin.subN?-factor:factor);
+			if(v.op==Op.builtin&&v.value==Builtin.mulN) foreach(turned;[false,true]){
+				auto c=a.at(turned?v.b:v.a); if(!a.isNumber(c)||!a.number(c).re.small) continue;
+				auto m=a.number(c).re.integer; return m<=limit&&(factor<0?-factor:factor)<=limit/(m?m:1)&&add(a.at(turned?v.a:v.b),factor*m);
+			}
+			return addLinear(e,factor,form);
+		}
+		auto e=a.at(n.b); if(a.isNumber(e)||!add(e,1)) return false;
+		Term sum(scope Term[] parts){ if(!parts.length) return a.natural_(0); auto r=parts[0]; foreach(p;parts[1..$]) r=a.call(Builtin.addN,[r,p]); return r; }
+		Term times(ulong c,Term x){ return c==1?x:a.call(Builtin.mulN,[a.natural_(c),x]); }
+		Term[] odd,more,less;
+		foreach(i,x;form.atoms){
+			auto c=form.counts[i]; bool one=(c&1)!=0; if(one) odd~=a.at(x);
+			auto rest=(c-(one?1:0))/2; if(rest>0) more~=times(rest,a.at(x)); if(rest<0) less~=times(-rest,a.at(x));
+		}
+		bool one=(form.number&1)!=0; auto rest=(form.number-(one?1:0))/2; if(one) odd~=a.natural_(1); if(rest>0) more~=a.natural_(rest); if(rest<0) less~=a.natural_(-rest);
+		auto f=sum(odd); if(a.viewPostorder(f).length>=a.viewPostorder(e).length) return false;
+		auto law=n.value==Builtin.powZN?Law.integer_unit_power_parity:n.value==Builtin.powQN?Law.rational_unit_power_parity:n.value==Builtin.powRN?Law.real_unit_power_parity:Law.complex_unit_power_parity;
+		auto i=instantiate(a,law,[e,f,sum(less),sum(more)]); if(i.before!=t||i.conditions.length!=4) return false;
+		auto asked=i.conditions[0].term,wide=embeddings.expand(asked,ctx),equal=d.trans(wide,go(wide.after,ctx),ctx); if(equal.after!=a.boolean(true)) return false;
+		foreach(c;i.conditions[1..$]) if(!d.domain(i.before,c.term,ctx).found) return false;
+		if(!rewritesLeft) throw new Limit;
+		--rewritesLeft; result=d.rule(i,[equal],ctx); return true;
+	}
 	// The signs of linear forms by which a test holds, or fails, or that it says
 	// where it is known.
 	private Table!(uint,uint) signPlace; private Sign[][] signLists;
@@ -1979,6 +2011,9 @@ package final class Engine{
 				if(taken){ p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p; }
 			}
 			Proof across;
+			if(unitPower(current,ctx,across)){
+				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
+			}
 			if(!probe&&floorDifference(current,ctx,across)){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}

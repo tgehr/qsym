@@ -2052,6 +2052,12 @@ lemma sign_quotient_upto(w:ℝ,x:ℕ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when divN(n
 lemma quotient_nonzero(n:ℕ,d:ℕ):nonzeroN(divN(n,d))⇒true when 0≤toℝ(n)-toℝ(d);
 lemma sign_quotient_multiple(w:ℝ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when w=toℝ(n)-toℝ(d)*toℝ(divN(n,d))+toℝ(r),defined(n),defined(d),nonzeroN(d),defined(r);
 lemma sign_quotient_remainder(w:ℝ,n:ℕ,d:ℕ,r:ℕ):0≤w⇒true when w=toℝ(d)*toℝ(divN(n,d))+toℝ(d)-toℝ(n)-1+toℝ(r),defined(n),defined(d),nonzeroN(d),defined(r);
+# Powers of -1 at exponents that differ by an even number, only asked for with
+# the halves of what is added to the two.
+lemma integer_unit_power_parity(u:ℕ,v:ℕ,k:ℕ,l:ℕ):powZN(int(-1),u)⇒powZN(int(-1),v) when toℝ(u)+2*toℝ(k)=toℝ(v)+2*toℝ(l),defined(v),defined(k),defined(l);
+lemma rational_unit_power_parity(u:ℕ,v:ℕ,k:ℕ,l:ℕ):powQN(rat(-1,1),u)⇒powQN(rat(-1,1),v) when toℝ(u)+2*toℝ(k)=toℝ(v)+2*toℝ(l),defined(v),defined(k),defined(l);
+lemma real_unit_power_parity(u:ℕ,v:ℕ,k:ℕ,l:ℕ):powRN(-1,u)⇒powRN(-1,v) when toℝ(u)+2*toℝ(k)=toℝ(v)+2*toℝ(l),defined(v),defined(k),defined(l);
+lemma complex_unit_power_parity(u:ℕ,v:ℕ,k:ℕ,l:ℕ):powCN(complex(-1,0),u)⇒powCN(complex(-1,0),v) when toℝ(u)+2*toℝ(k)=toℝ(v)+2*toℝ(l),defined(v),defined(k),defined(l);
 lemma sign_sum(w:ℝ,x:ℝ,y:ℝ):0≤w⇒true when 0≤x,0≤y,w=x+y,defined(x),defined(y);
 
 # A term under a test needs no test where it has, wherever that fails, the value

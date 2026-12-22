@@ -7,6 +7,7 @@ import QSym.MaskJoin
 import QSym.OrderJoin
 import QSym.OrderArithmetic
 import QSym.QuotientOrder
+import QSym.UnitPower
 import QSym.PowerComplement
 import QSym.PowerOrder
 import QSym.AxiomCheck
@@ -14730,6 +14731,46 @@ theorem r_sign_quotient_remainder (v_w : Option (Ty.denote .real)) (v_n : Option
   exact Value.refines_sign_quotient_remainder v_w v_n v_d v_r hp0 hp1 hp2 hp3 hp4
 
 #qsym_check_axioms r_sign_quotient_remainder
+
+theorem r_integer_unit_power_parity (v_u : Option (Ty.denote .natural)) (v_v : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) (v_l : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_u))) (Value.mul (some (((2) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_v))) (Value.mul (some (((2) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_l))))))))) (some true))
+    (hp1 : Value.Defined v_v)
+    (hp2 : Value.Defined v_k)
+    (hp3 : Value.Defined v_l) :
+    Value.Refines (Functions.powZN.apply (some ((-1) : ℤ)) v_u) (Functions.powZN.apply (some ((-1) : ℤ)) v_v) := qsym_cached% by
+  exact Value.refines_integer_unit_power_parity v_u v_v v_k v_l hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_integer_unit_power_parity
+
+theorem r_rational_unit_power_parity (v_u : Option (Ty.denote .natural)) (v_v : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) (v_l : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_u))) (Value.mul (some (((2) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_v))) (Value.mul (some (((2) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_l))))))))) (some true))
+    (hp1 : Value.Defined v_v)
+    (hp2 : Value.Defined v_k)
+    (hp3 : Value.Defined v_l) :
+    Value.Refines (Functions.powQN.apply (some (((-1) : ℚ) / (1))) v_u) (Functions.powQN.apply (some (((-1) : ℚ) / (1))) v_v) := qsym_cached% by
+  exact Value.refines_rational_unit_power_parity v_u v_v v_k v_l hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_rational_unit_power_parity
+
+theorem r_real_unit_power_parity (v_u : Option (Ty.denote .natural)) (v_v : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) (v_l : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_u))) (Value.mul (some (((2) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_v))) (Value.mul (some (((2) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_l))))))))) (some true))
+    (hp1 : Value.Defined v_v)
+    (hp2 : Value.Defined v_k)
+    (hp3 : Value.Defined v_l) :
+    Value.Refines (Functions.powRN.apply (some (((-1) : Int) : ℝ)) v_u) (Functions.powRN.apply (some (((-1) : Int) : ℝ)) v_v) := qsym_cached% by
+  exact Value.refines_real_unit_power_parity v_u v_v v_k v_l hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_real_unit_power_parity
+
+theorem r_complex_unit_power_parity (v_u : Option (Ty.denote .natural)) (v_v : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) (v_l : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_u))) (Value.mul (some (((2) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_v))) (Value.mul (some (((2) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_l))))))))) (some true))
+    (hp1 : Value.Defined v_v)
+    (hp2 : Value.Defined v_k)
+    (hp3 : Value.Defined v_l) :
+    Value.Refines (Functions.powCN.apply (some ((((-1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I)) v_u) (Functions.powCN.apply (some ((((-1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I)) v_v) := qsym_cached% by
+  exact Value.refines_complex_unit_power_parity v_u v_v v_k v_l hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_complex_unit_power_parity
 
 theorem r_sign_sum (v_w : Option (Ty.denote .real)) (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_x) (some true))

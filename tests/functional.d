@@ -578,6 +578,13 @@ private Case[] cases(){
 		Case("StrideOrderRow","λ(n:ℕ).∑(x:ℕ).[x<divN(n,2)]*([2*x≤n]*2^x)","λ(n:ℕ). (2^divN(n,2)-1:ℝ)"),
 		Case("StrideOrderDifference","λ(n:ℕ).∑(x:ℕ).[x<divN(n,2)]*(2^x*((n sub 2*x):ℝ))","λ(n:ℕ). (-n+(n+4-2·divN(n,2))·2^divN(n,2)-4:ℝ)"),
 		Case("StrideOrderKept","λ(n:ℕ).n≤3*divN(n,3)","λ(n:ℕ). n≤3·divN(n,3)"),
+		// Powers of -1 by the parity of the exponent.
+		Case("ParityMultiple","λ(n:ℕ).((-1)^(3*n):ℝ)","λ(n:ℕ). ((-1)^n:ℝ)"),
+		Case("ParityEven","λ(n:ℕ).((-1)^(2*n):ℝ)","λ(n:ℕ). (1:ℝ)"),
+		Case("ParitySum","λ(n:ℕ).λ(x:ℕ).((-1)^(n+3*x+2):ℚ)","λ(n:ℕ). λ(x:ℕ). ((-1)^(n+x):ℚ)"),
+		Case("ParityDifference","λ(n:ℕ).λ(x:ℕ).[3*x≤n]*((-1)^(n sub 3*x):ℤ)","λ(n:ℕ). λ(x:ℕ). ([3·x≤n]·(-1)^(n+x):ℤ)"),
+		Case("ParityComplex","λ(z:ℂ).λ(n:ℕ).z*(-1:ℂ)^(2*n+1)","λ(z:ℂ). λ(n:ℕ). -z"),
+		Case("ParityKept","λ(n:ℕ).((-1)^(n+1):ℝ)","λ(n:ℕ). ((-1)^(n+1):ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -650,6 +657,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("DefinedMask")==0) enforce((code.indexOf("Binding.defined_mask_parts ")>=0)==(c.name!="DefinedMaskKept"),c.name);
 		if(c.name.indexOf("LiteralMember")==0) enforce((code.indexOf("Binding.holds_member_domain ")>=0)==(c.name!="LiteralMemberKept"),c.name);
 		if(c.name.indexOf("StrideOrder")==0) enforce((code.indexOf("quotient_")>=0)==(c.name!="StrideOrderKept"),c.name);
+		if(c.name.indexOf("Parity")==0) enforce((code.indexOf("_unit_power_parity")>=0)==(c.name!="ParityKept"),c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;
