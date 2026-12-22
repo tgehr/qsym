@@ -1645,11 +1645,20 @@ final class Bindings{
 	}
 	// A guard of a call along the operands of operations of a value, past its
 	// top, the nearest first, as the rows of masses guard the calls at their
-	// arguments: the path of operands down to it.
+	// arguments, or of a constant, as those rows do where they read the masses
+	// one: the path of operands down to it.
 	private uint insideGuard(uint id,ref bool[] path,uint depth=0){
 		if(depth>=8) return uint.max;
 		auto q=nodes[id];
-		if(depth>0&&q.op==BoundOp.guard) return nodes[q.b].op==BoundOp.apply?id:uint.max;
+		if(depth>0&&q.op==BoundOp.guard){
+			auto g=nodes[q.b];
+			bool constant(){
+				if(g.op!=BoundOp.scalar) return false;
+				foreach(t;arena.viewPostorder(arena.at(g.data))) if(arena.view(arena.at(t)).op==Op.variable) return false;
+				return true;
+			}
+			return g.op==BoundOp.apply||constant()?id:uint.max;
+		}
 		if(q.op!=BoundOp.primitive||q.c!=uint.max) return uint.max;
 		auto k=arena.view(arena.at(q.data)).op;
 		if(k==Op.mask||k==Op.and_||k==Op.or_) return uint.max;

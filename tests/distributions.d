@@ -4724,6 +4724,11 @@ private Case[] cases(){
 	// its masses are one.
 	Case("RandomLargerPartMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(if k<n sub 1 sub k then n sub 1 sub k else k),λ(a:ℕ).δ(a+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomSmallerPartMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(if k<n sub 1 sub k then k else n sub 1 sub k),λ(a:ℕ).δ(a+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// The side by a fair coin: the rows at the masses one guard the half of the
+	// coin that reads n-1-k by k<n, which holds below the bound of their sum.
+	// Its masses are one, and its means the harmonic numbers.
+	Case("RandomCoinSideMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(addD(scaleD(1/2,δ(true)),scaleD(1/2,δ(false))),λ(b:𝔹).bindD(f(if b then k else n sub 1 sub k),λ(a:ℕ).δ(a+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomCoinSideMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(addD(scaleD(1/2,δ(true)),scaleD(1/2,δ(false))),λ(b:𝔹).bindD(f(if b then k else n sub 1 sub k),λ(a:ℕ).δ(a+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	Case("RandomUniformScaledWalkSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD("~uniform~",λ(u:ℝ).δ(a+u*(n:ℝ)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n·(n·(1/16·n+11/72)+5/48)+1/72):ℝ)"),
 	// Its mass with the calls in the other order, whose rows guard the call at
 	// n-1-k inside their products, and its mean with the cost added first and
@@ -9125,6 +9130,7 @@ private void run(string directory){
 		if(c.name=="RandomPivotQuicksortRealDensityMass") enforce(certificate.indexOf("Recursion.PickC.uniform_rbind_call ")>=0,c.name~" masses of real compositions in the density syntax");
 		if(c.name=="RandomPivotQuicksortRealMean"||c.name=="RandomDescentRealMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rdraw ")>=0,c.name~" means of a draw of naturals with real results");
+		if(c.name=="RandomCoinSideMass") enforce(certificate.indexOf("Summation.range_guard_inside ")>=0,c.name~" a guard of a scalar inside the terms of a finite sum, below its bound");
 		if(c.name=="RandomLargerPartMass"||c.name=="RandomSmallerPartMass") enforce(certificate.indexOf("Recursion.choice_below ")>=0,c.name~" a call at a choice between arguments below the argument");
 		if(c.name=="RandomParameterCoinMass"||c.name=="RandomParameterWeightMean") enforce(certificate.indexOf(".lamOpened ")>=0,c.name~" a function of a parameter read by the weights of a recursion, opened");
 		if(c.name=="RandomUniformScaledWalkMean") enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a uniform step scaled by the argument");
