@@ -23,6 +23,19 @@ theorem guard_member_domain {α β γ : Type} (f : Option (α → Option β)) (y
       | none => rw [h (by simp [hg]), guard_none']
       | some w => simp [guardValue, memberValue, inputDomain, hg]
 
+/-- A guard asks that its test holds: a test that is held to be true, as the
+conjuncts of a domain are, is that test there. -/
+theorem guard_holds {γ : Type} (p : Option Bool) (e : Option γ) : guardValue (holdsValue p) e = guardValue p e := by
+  rcases p with _ | (_ | _) <;> simp [guardValue, holdsValue]
+
+theorem guard_and_holds_left {γ : Type} (p q : Option Bool) (e : Option γ) :
+    guardValue (Value.and (holdsValue p) q) e = guardValue (Value.and p q) e := by
+  rcases p with _ | (_ | _) <;> rcases q with _ | (_ | _) <;> simp [guardValue, holdsValue, Value.and]
+
+theorem guard_and_holds_right {γ : Type} (p q : Option Bool) (e : Option γ) :
+    guardValue (Value.and q (holdsValue p)) e = guardValue (Value.and q p) e := by
+  rcases p with _ | (_ | _) <;> rcases q with _ | (_ | _) <;> simp [guardValue, holdsValue, Value.and]
+
 theorem guard_and_member_domain_left {α β γ : Type} (f : Option (α → Option β)) (y : Option α) (q : Option Bool)
     (e : Option γ) (h : f.bind (fun g => y.bind g) = none → e = none) :
     guardValue (Value.and (memberValue (inputDomain f) y) q) e = guardValue q e := by

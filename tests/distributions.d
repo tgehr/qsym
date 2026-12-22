@@ -4992,6 +4992,10 @@ private Case[] cases(){
 	// its test is, also under embeddings.
 	Case("IndexPointWithinFactor","λ(h:ℕ→ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(((h(0)+i+1)/(h(0)+1):ℝ),δ((h(0)+i:ℝ))))))","(ℕ→ℕ)→ℝ→ℝ","λ(h:ℕ→ℕ). λ(x:ℝ). ([x=h(0)+floorN(x-h(0))]·((h(0)+floorN(x-h(0))+1)·(h(0)+1)⁻¹):ℝ)"),
 	Case("IndexPointWithinLiteral","λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],sumD(λ(i:ℕ).scaleD(((h(0)+i+1)/(h(0)+1):ℝ),δ((h(0)+i:ℝ))))))","(ℕ→ℕ)→ℝ","λ(h:ℕ→ℕ). ([(-(h(0)+floorN(-h(0)+3)))=-3]·((h(0)+floorN(-h(0)+3)+1)·(h(0)+1)⁻¹):ℝ)"),
+	// The tests that calls are defined, which a uniform integral takes out of
+	// its integrand, drop where the integral reads the calls.
+	Case("HeldDomainUniform","λ(f:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(u:ℝ).f(n)+(a+u)*g(n),weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD())))","(ℕ→ℝ)→(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(f:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). λ(a:ℝ). g(n)·(a+1/2)+f(n)"),
+	Case("HeldDomainUniformBelow","λ(f:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).λ(a:ℝ).[n≠0]*massD(weightD(λ(u:ℝ).f(n sub 1)+(a+u)*g(n sub 1),weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD())))","(ℕ→ℝ)→(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(f:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). λ(a:ℝ). [n≠0]·(g(n sub 1)·(a+1/2)+f(n sub 1))"),
 	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),
 	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
@@ -5766,7 +5770,7 @@ private Case[] cases(){
 	Case("StatePositiveExitMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("StatePositiveStartOrigin","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=(k:ℝ)],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("StatePositiveRealStart","λ(s:ℝ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(((n+1)^2+1)*(n^2+1)⁻¹,f(n+1))))(s)))","ℝ→ℝ","λ(s:{s:ℝ | s+floorN(-s+3)≠3∨(-floorN(-s+3)+3)^2≠-1}). ([s+floorN(-s+3)=3]·(10·((-floorN(-s+3)+3)^2+1)⁻¹):ℝ)"),
-	Case("StatePositiveMissingCall","λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0))))","(ℕ→ℕ)→ℝ","λ(h:{h:ℕ→ℕ | (0∈domain(h))}). ∑(i:ℕ). (guard((0∈domain(h)),(guard((0∈domain(h)),(1:ℝ)))·(guard((0∈domain(h)),[(h(0)+i)=3]))))·(guard((0∈domain(h)),(h(0)+i+1:ℝ)))·(guard((0∈domain(h)),(h(0)+1:ℝ)))⁻¹"),
+	Case("StatePositiveMissingCall","λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0))))","(ℕ→ℕ)→ℝ","λ(h:ℕ→ℕ). ([(-(h(0)+floorN(-h(0)+3)))=-3]·((h(0)+1)⁻¹·(h(0)+floorN(-h(0)+3)+1)):ℝ)"),
 	Case("StatePositiveMissingApplied","(λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0)))))(λ(j:ℕ).undefined(ℕ))","ℝ","undefined(ℝ)"),
 	Case("StatePositivePresentApplied","(λ(h:ℕ→ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(h(0)))))(λ(j:ℕ).2)","ℝ","4/3"),
 	Case("StatePositiveStartBeyond","(λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k))))(4)","ℝ","0"),

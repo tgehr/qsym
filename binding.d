@@ -1601,6 +1601,8 @@ final class Bindings{
 		uint tested(uint t){
 			auto c=nodes[t];
 			if(c.op==BoundOp.defined) return c.a;
+			// So a conjunct that such a test holds.
+			if(c.op==BoundOp.holds&&nodes[c.a].op==BoundOp.member){ t=c.a; c=nodes[t]; }
 			return c.op==BoundOp.member&&!distributed?guardedNode(t):uint.max;
 		}
 		auto x=tested(g.a);
@@ -46067,11 +46069,13 @@ final class Bindings{
 					auto strict="(fun hx => "~undefined_(n.b,0)~")";
 					// A test that an argument is in the domain of a function: the
 					// call there is the node.
-					auto member=nodes[side==0?n.a:side==1?test.a:test.b];
+					auto conjunct=side==0?n.a:side==1?test.a:test.b,member=nodes[conjunct]; bool held=member.op==BoundOp.holds; if(held) member=nodes[member.a];
 					if(member.op==BoundOp.member){
 						auto call=v(nodes[member.a].a)~" "~v(member.b);
-						if(side==0) proof=".ofEq (fun ξ ρ => Binding.guard_member_domain "~call~" "~v(n.b)~" "~strict~")";
-						else proof=".ofEq (fun ξ ρ => Binding.guard_and_member_domain_"~(side==1?"left ":"right ")~call~" "~v(side==1?test.b:test.a)~" "~v(n.b)~" "~strict~")";
+						if(side==0) proof="(Binding.guard_member_domain "~call~" "~v(n.b)~" "~strict~")";
+						else proof="(Binding.guard_and_member_domain_"~(side==1?"left ":"right ")~call~" "~v(side==1?test.b:test.a)~" "~v(n.b)~" "~strict~")";
+						if(held) proof="(Binding.guard_"~(side==0?"holds ":side==1?"and_holds_left ":"and_holds_right ")~v(nodes[conjunct].a)~(side==0?"":" "~v(side==1?test.b:test.a))~" "~v(n.b)~").trans "~proof;
+						proof=".ofEq (fun ξ ρ => "~proof~")";
 						break;
 					}
 					if(side==0) proof=".ofEq (fun ξ ρ => Ascent.guard_defined "~v(tested)~" "~v(n.b)~" "~strict~")";
