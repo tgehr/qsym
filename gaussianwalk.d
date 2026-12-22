@@ -118,7 +118,7 @@ unittest {
     auto session = Session.open(), a = session.arena;
     Report check(string source) {
         auto syntax = new FunctionSyntax;
-        syntax.preserveInputOrder = true;
+        syntax.preserveInputOrder = syntax.unfinished = true;
         syntax.declare("n:ℕ");
         auto r = syntax.run(a,source);
         assert(!r.exhausted);

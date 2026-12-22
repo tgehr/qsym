@@ -56,7 +56,7 @@ private Case[] cases(){
 		Case("AffineIntegerCast","toℤ(get(v,0))+j<j-1","false","v:ℕ^2,j:ℤ"),
 		Case("AffineDisequality","get(v,0)+get(v,1)+1≠get(v,1)+get(v,0)","true","v:ℕ^2"),
 		Case("AffinePartial","λ(h:ℕ→ℕ). h(1)+2<h(1)+1","λ(h:{h:ℕ→ℕ | (1∈domain(h))}). false"),
-		Case("AffineUnordered","get(v,0)<get(v,1)+get(v,0)","(get(v,0))<(get(v,1))+(get(v,0))","v:ℕ^2"),
+		Case("AffineUnordered","get(v,0)<get(v,1)+get(v,0)","(get(v,1))≠0","v:ℕ^2"),
 		Case("AffineSigned","0≤get(v,0)+get(v,1)","0≤(get(v,0))+(get(v,1))","v:ℤ^2"),
 		Case("ProjectPairFirst","λ(n:ℕ).get((n,true),0)","λ(n:ℕ). n"),
 		Case("ProjectPairMissingTail","λ(n:ℕ).get((n,undefined(𝔹)),0)","λ(n:ℕ). undefined(ℕ)"),
@@ -64,8 +64,8 @@ private Case[] cases(){
 		Case("ProjectPairCaptured","λ(h:ℕ→𝔹).get((7,h(2)),0)","λ(h:{h:ℕ→𝔹 | (2∈domain(h))}). 7"),
 		Case("ProjectPairSourceDomain","λ(h:ℕ→ℕ×𝔹).defined(get(h(1),0))","λ(h:ℕ→ℕ×𝔹). holds((1∈domain(h)))"),
 		Case("PartialApplication","(λ(a:ℕ). λ(b:ℕ). a+b)(1)"),
-		Case("RepeatedFactorSign","λ(h:ℕ→ℝ). λ(b:ℝ). -(h(0)·h(0))","λ(h:ℕ→ℝ). λ(b:ℝ). -h(0)·h(0)"),
-		Case("RepeatedFactorSignEven","λ(h:ℕ→ℝ). λ(b:ℝ). b-h(0)·h(0)·h(0)·h(0)","λ(h:ℕ→ℝ). λ(b:ℝ). -h(0)·h(0)·h(0)·h(0)+b"),
+		Case("RepeatedFactorSign","λ(h:ℕ→ℝ). λ(b:ℝ). -(h(0)·h(0))","λ(h:ℕ→ℝ). λ(b:ℝ). -h(0)^2"),
+		Case("RepeatedFactorSignEven","λ(h:ℕ→ℝ). λ(b:ℝ). b-h(0)·h(0)·h(0)·h(0)","λ(h:ℕ→ℝ). λ(b:ℝ). -h(0)^4+b"),
 		// The arithmetic of a nested function that reads an outer scalar.
 		Case("NestedSquare","λ(a:ℝ). λ(b:ℝ). -(a·a)","λ(a:ℝ). λ(b:ℝ). -a^2"),
 		Case("NestedPower","λ(a:ℝ). λ(b:ℝ). b-a·a·a·a","λ(a:ℝ). λ(b:ℝ). -a^4+b"),
@@ -485,6 +485,19 @@ private Case[] cases(){
 		Case("PowerOrderSigned","λ(k:ℤ).0<(2:ℝ)^k","λ(k:ℤ). true"),
 		Case("PowerOrderLogarithm","λ(n:ℕ).log(2^n)","λ(n:ℕ). n·log(2)"),
 		Case("PowerOrderRoot","λ(n:ℕ).sqrt((1/4)^n)","λ(n:ℕ). ((1/2)^n:ℝ)"),
+		// Scalar expressions around calls as functions of these.
+		Case("CallsCancelled","λ(f:ℝ→ℝ).λ(x:ℝ).x*f(x)-f(x)*x","λ(f:ℝ→ℝ). λ(x:{x:ℝ | (x∈domain(f))}). (0:ℝ)"),
+		Case("CallsSquared","λ(f:ℝ→ℝ).λ(x:ℝ).f(x)*f(x)","λ(f:ℝ→ℝ). λ(x:ℝ). f(x)^2"),
+		Case("CallsCollected","λ(f:ℝ→ℝ).λ(x:ℝ).(x+1)*f(x)-x*f(x)","λ(f:ℝ→ℝ). λ(x:ℝ). f(x)"),
+		Case("CallsNested","λ(f:ℝ→ℝ).λ(x:ℝ).f(f(x))*2+f(f(x))","λ(f:ℝ→ℝ). λ(x:ℝ). 3·f(f(x))"),
+		Case("CallsTwo","λ(f:ℝ→ℝ).λ(g:ℝ→ℝ).λ(x:ℝ).(f(x)+g(x))^2-f(x)^2-g(x)^2","λ(f:ℝ→ℝ). λ(g:ℝ→ℝ). λ(x:ℝ). 2·f(x)·g(x)"),
+		Case("CallsPair","λ(p:ℝ×ℝ).get(p,0)*get(p,1)-get(p,1)*get(p,0)","λ(p:ℝ^2). (0:ℝ)"),
+		Case("CallsRational","λ(f:ℕ→ℚ).λ(n:ℕ).f(n)/2+f(n)/2","λ(f:ℕ→ℚ). λ(n:ℕ). f(n)"),
+		Case("CallsNatural","λ(f:ℕ→ℕ).λ(n:ℕ).[f(n)≠0]*[1≤f(n)]","λ(f:ℕ→ℕ). λ(n:ℕ). [f(n)≠0]"),
+		Case("CallsEqual","λ(h:ℕ→ℝ).h(0)≤h(1)∧h(1)≤h(0)","λ(h:ℕ→ℝ). h(0)=h(1)"),
+		Case("CallsChoice","λ(h:ℕ→ℝ).[h(1)<h(0)]*3+[h(0)≤h(1)]*3","λ(h:{h:ℕ→ℝ | ((0∈domain(h)))∧((1∈domain(h)))}). (3:ℝ)"),
+		Case("CallsRoot","λ(f:ℝ→ℝ).λ(x:ℝ).[0≤f(x)]*sqrt(f(x)^2)","λ(f:ℝ→ℝ). λ(x:ℝ). [0≤f(x)]·f(x)"),
+		Case("CallsUnderTest","λ(p:𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).[p]*f(n)-[p]*f(n)","λ(p:𝔹). λ(f:ℕ→ℝ). λ(n:{n:ℕ | defined([p]·f(n))}). (0:ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -549,6 +562,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("MissingChoice")==0&&c.name!="MissingChoiceNowhere")
 			enforce((code.indexOf("Binding.mask_choice_missing ")>=0)==(c.name!="MissingChoiceOneSided"),c.name);
 		if(c.name=="MissingChoiceNowhere") enforce(code.indexOf(".appNowhere ")>=0,c.name);
+		if(c.name.indexOf("Calls")==0) enforce(code.indexOf("Binding.there_or_missing ")>=0,c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

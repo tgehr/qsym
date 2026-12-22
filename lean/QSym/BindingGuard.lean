@@ -173,6 +173,12 @@ theorem test_active {p u v : Option Bool}
     (h : Value.and p u = Value.and p v) (active : p = some true) : u = v := by
   subst active; simpa [Value.and] using h
 
+/-- What holds of a value that is missing and of one that is there holds. -/
+theorem there_or_missing {α : Type} (o : Option α) {P : Prop} (missing : o = none → P) (there : ∀ x, o = some x → P) : P := by
+  rcases o with _ | x
+  · exact missing rfl
+  · exact there x rfl
+
 /-- A strict operation of two values with the same guard is the guard of the
 operation. -/
 theorem guard_binary_same {α β γ : Type} (f : Option α → Option β → Option γ)

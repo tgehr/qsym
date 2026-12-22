@@ -652,6 +652,7 @@ package struct RunScan {
     RunScan scan;
     bool matches(string source, long size = -1) {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         syntax.declare("n:ℕ");
         auto r = syntax.run(a,source);
         scan = RunScan(Walk(a,r.bindings));

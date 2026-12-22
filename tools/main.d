@@ -131,7 +131,7 @@ private int observe(string[] args){
 	enforce(source.length,"usage: "~observeUsage);
 	auto session=Session.open();
 	auto a=session.arena;
-	FunctionSyntax syntax;
+	FunctionSyntax syntax; syntax.unfinished=true;
 	auto result=syntax.run(a,source,[],Options(DensityMode.preserve,true));
 	enforce(!syntax.scalar.variables.length&&!syntax.functions.length,"observe requires a closed expression without free variables");
 	auto prefix=openKernel(a,syntax,result);

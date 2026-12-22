@@ -632,6 +632,7 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
         "(((((0:ℕ):ℤ),(0,λ(i:ℕ).undefined(𝔹))):" ~ state ~ "))";
     bool matches(string source) {
         FunctionSyntax syntax;
+        syntax.unfinished = true;
         syntax.declare("n:ℕ");
         auto result = syntax.run(a,source);
         // Check both the general path rewrite and the stronger product

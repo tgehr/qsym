@@ -65,6 +65,9 @@ struct FunctionSyntax{
 	/// input. This lets a frontend prove a direct interpretation lemma before
 	/// applying the ordinary simplifier, even when the arena is shared.
 	bool preserveInputOrder;
+	/// Leave out the rules of the last stage, which write a normal form shorter
+	/// in ways that the observations of laws and of loops do not read.
+	bool unfinished;
 	private void init(){ if(pool is null) pool=new TypePool; }
 	private TypeId scalarType(Sort sort){
 		init();
@@ -731,7 +734,7 @@ struct FunctionSyntax{
 			result.scalar=domainQuery?simplifyDomain(a,result.scalarInput,facts,options):simplify(a,result.scalarInput,facts,options);
 			return result;
 		}
-		auto b=new Bindings(a,pool,integration); result.bindings=b; result.original=parseBound(a,b,raw);
+		auto b=new Bindings(a,pool,integration); b.unfinished=unfinished; result.bindings=b; result.original=parseBound(a,b,raw);
 		auto query=domainQuery?((pool.view(b.type(result.original)).kind==TypeKind.function_||pool.view(b.type(result.original)).kind==TypeKind.pi)?b.domain(result.original):b.defined(result.original)):result.original;
 		result.reduction=b.normalizeInput(query);
 		if(b.telescope) return result;

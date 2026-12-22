@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,scalarUnderTest,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -658,6 +658,12 @@ final class Bindings{
 	// The calls of normalize under way, the outermost first: its normal form
 	// alone is cleaned of masks inside masks that test alike.
 	private uint normalizeNesting;
+	// Whether the next normal form is one with the rules of the last stage, as
+	// that which a query reaches is.
+	private bool fullForm;
+	// Whether results are for the observations of laws and of loops, which know
+	// the normal form as it is before the last stage.
+	package bool unfinished;
 	// The recursions whose isolated normalization asks whether the solvers
 	// take them as they are: they are not peeled inside it.
 	private uint[] unpeeled;
@@ -3033,6 +3039,68 @@ final class Bindings{
 		if(cmp.a==test.a&&naturalLiteral(cmp.b,i)&&naturalLiteral(test.b,j)&&i<=j){ fact=GuardFact.upperNatural; return true; }
 		if(cmp.b==test.b&&naturalLiteral(cmp.a,i)&&naturalLiteral(test.a,j)&&j<=i){ fact=GuardFact.lowerNatural; return true; }
 		return false;
+	}
+	// The leaves of a scalar expression that are no closed scalars, as its calls
+	// and its variables, each once: those that it is strict in, along its
+	// operations and the tests of its masks and formulas. What is only read
+	// where a test holds must read these too, or the mask or formula around it
+	// is such a leaf itself.
+	private uint[] scalarLeaves(uint root){
+		import std.algorithm.searching:canFind;
+		uint[] strict; uint visits; bool[uint] opaque;
+		bool inside(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.c!=uint.max||id in opaque) return false;
+			Sort s; foreach(c;[q.a,q.b]) if(c!=uint.max&&!pool.scalarSort(types[nodes[c].type],s)) return false;
+			return true;
+		}
+		bool lazy_(uint id){ return primitiveOp(id,Op.mask)||primitiveOp(id,Op.and_)||primitiveOp(id,Op.or_); }
+		void along(uint id){
+			if(nodes[id].op==BoundOp.scalar||++visits>512) return;
+			if(!inside(id)){ if(!strict.canFind(id)) strict~=id; return; }
+			auto q=nodes[id]; along(q.a); if(q.b!=uint.max&&!lazy_(id)) along(q.b);
+		}
+		bool reads(uint id){
+			if(nodes[id].op==BoundOp.scalar) return true;
+			if(!inside(id)) return strict.canFind(id);
+			auto q=nodes[id]; return ++visits<=512&&reads(q.a)&&(q.b==uint.max||reads(q.b));
+		}
+		bool close(uint id){
+			if(!inside(id)||++visits>512) return true;
+			auto q=nodes[id]; if(lazy_(id)&&!reads(q.b)){ opaque[id]=true; return false; }
+			return close(q.a)&&(q.b==uint.max||close(q.b));
+		}
+		foreach(round;0..8){ strict=null; along(root); if(close(root)) return visits<=512?strict:null; }
+		return null;
+	}
+	// The size of a scalar expression down to these leaves and its variables,
+	// with its embeddings or without. What reads none of the calls in it counts
+	// as the scalar simplifier writes it, if that is smaller.
+	private size_t scalarSize(uint id,const(uint)[] leaves,bool embeddings=false){
+		import std.algorithm.comparison:min; import std.algorithm.searching:canFind;
+		bool embedding(Node v){ return !embeddings&&v.op==Op.builtin&&(v.value==Builtin.castNZ||v.value==Builtin.castZQ||v.value==Builtin.castQR||v.value==Builtin.castRC); }
+		size_t size(Term t){ size_t n; foreach(k;arena.viewPostorder(t)) n+=!embedding(arena.view(arena.at(k)))*(arena.view(arena.at(k)).op==Op.variable?3:1); return n; }
+		auto q=nodes[id]; if(q.op==BoundOp.scalar) return size(arena.at(q.data));
+		if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard||leaves.canFind(id)) return 3;
+		size_t n=q.op==BoundOp.guard||!embedding(arena.view(arena.at(q.data)));
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) n+=scalarSize(c,leaves,embeddings);
+		if(leaves.length&&n>1&&scalarTree(id)){
+			auto ctx=context(at(id)),fresh=freshScalarIndex(id); Term[] variables;
+			foreach(i;0..contexts[ctx.index].length){ Sort s; variables~=pool.scalarSort(type(variable(ctx,i)),s)?arena.variable(s,fresh+i):Term.init; }
+			auto t=variables.length?scalarBody(at(id),variables[0],variables[1..$]):Term.init;
+			if(t!=Term.init) try{ auto r=simplify(arena,t,Options(DensityMode.preserve,false)); if(!r.exhausted) n=min(n,size(r.output)); }catch(Exception){}
+		}
+		return n;
+	}
+	// A scalar expression as a function of these leaves.
+	private BoundTerm ofLeaves(uint id,const(uint)[] leaves){
+		auto inner=context(at(id)); foreach(x;leaves) inner=push(inner,types[nodes[x].type]);
+		BoundTerm go(uint x){
+			foreach(i,l;leaves) if(l==x) return variable(inner,cast(uint)(leaves.length-1-i));
+			auto q=nodes[x]; if(q.op==BoundOp.scalar) return scalar(inner,arena.at(q.data));
+			return primitive(arena.at(q.data),q.b==uint.max?[go(q.a)]:[go(q.a),go(q.b)]);
+		}
+		auto r=go(id); foreach(_;leaves) r=lambda(r);
+		return r;
 	}
 	// A scalar as the scalar simplifier reads it where a test holds, if that is
 	// smaller, not counting embeddings, and none if not: with the test as a fact,
@@ -20628,7 +20696,7 @@ final class Bindings{
 	private uint searchesCut;
 	private uint searchState(bool domains){
 		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,openGuards>0,
-			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit];
+			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm];
 		auto key=s.idup,known=key in searchStates; if(known) return *known;
 		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
 	}
@@ -20663,6 +20731,7 @@ final class Bindings{
 		if(outcome.exhausted) ++searchesCut;
 		searches[key]=searches.get(key,null)~outcome; return outcome;
 	}
+	private SearchOutcome searchedFully(BoundTerm query,uint budget,bool domains){ fullForm=true; scope(exit) fullForm=false; return searched(query,budget,domains); }
 	// A finite kernel can expand into a tree that leaves no budget for
 	// its continuation, or distribute a residual recursion across many
 	// branches. Try keeping the rows intact for the outer observation.
@@ -20978,6 +21047,7 @@ final class Bindings{
 
 	private BindingResult normalizePass(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows,bool translate,ref bool shifted,BindingResult prefix=BindingResult.init){
 		++normalizeNesting; scope(exit) --normalizeNesting;
+		bool full=normalizeNesting==1&&!unfinished||fullForm; fullForm=false;
 		check(term); uint steps,fixedSteps; bool exhausted;
 		// Appending to a prior derivation keeps all indices in its proof
 		// tables stable, and avoids normalizing the entire source again.
@@ -21030,7 +21100,7 @@ final class Bindings{
 			enforce(proofs.length<1_000_000,"binding proof limit exceeded");
 			proofs~=BindingStep(rule,from,to,left,right,extra); return cast(uint)proofs.length-1;
 		}
-		Result delegate(BoundTerm,uint) @safe visit;
+		Result delegate(BoundTerm,uint) @safe visit,visitFully;
 		// A failed domain test has no role in the exported proof. Search in
 		// an isolated normalization and replay only a successful reduction.
 		uint forwardSearch=budget;
@@ -39710,6 +39780,91 @@ final class Bindings{
 			return result;
 		}
 		visit=&normalizeChain;
+		// The rules of the last stage, on the normal form that a query reaches:
+		// those that write it shorter in a way that the solvers do not read. A
+		// step at a term whose parts are written so, `weight` in the weight of
+		// an integral.
+		BoundTerm lastRule(BoundTerm t,bool weight,out uint step){
+			auto ctx=context(t),current=node(t);
+			// A mask, a conjunction and a disjunction by a literal, in the rows of a
+			// recursion that no solver has read.
+			if(current.op==BoundOp.primitive&&current.b!=uint.max&&(isTrue(current.a,false)||isTrue(current.a,true))){
+				auto op=arena.view(arena.at(current.data)).op; bool holds=isTrue(current.a,true);
+				if(op==Op.mask||op==Op.and_||op==Op.or_){
+					auto next=holds==(op!=Op.or_)?at(current.b):scalar(ctx,op==Op.mask?arena.number(Number(0),arena.sort(arena.at(current.data))):arena.boolean(op==Op.or_));
+					step=emit(BindingRule.shortCircuit,t.id,next.id); return next;
+				}
+			}
+			// A scalar expression around calls as the normal form of the function
+			// that it is of these, where that is smaller, under guards that the
+			// calls are there that it reads no more: x·f(x)-f(x)·x is zero there.
+			if(current.op==BoundOp.primitive){
+				auto leaves=scalarLeaves(t.id); Sort s; bool calls;
+				foreach(x;leaves){ calls|=nodes[x].op!=BoundOp.variable; if(!pool.scalarSort(types[nodes[x].type],s)){ calls=false; break; } }
+				if(calls&&leaves.length<=6){
+					auto fn=ofLeaves(t.id,leaves),form=tryForward(fn),body=form;
+					foreach(_;leaves) if(body!=uint.max) body=nodes[body].op==BoundOp.lambda?nodes[body].a:uint.max;
+					bool plain(uint id){
+						auto q=nodes[id]; if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard) return q.op==BoundOp.scalar||q.op==BoundOp.variable;
+						foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!plain(c)) return false;
+						return true;
+					}
+					// One of the same size where it has fewer embeddings, as f(n)=0 has
+					// in ℕ, or for a mask of a number, which is one of the least sort.
+					auto before=scalarSize(t.id,leaves),after=body==uint.max?0:scalarSize(body,null);
+					if(body!=uint.max&&form!=fn.id&&plain(body)&&(after<before||after==before&&(primitiveOp(t.id,Op.mask)&&nodes[current.b].op==BoundOp.scalar||
+						scalarSize(body,null,true)<scalarSize(t.id,leaves,true)))){
+						BoundTerm[] values; foreach_reverse(x;leaves) values~=at(x);
+						foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
+						auto target=substitute(at(body),ctx,values),within=at(body); uint[] missing; bool covered=true;
+						// A variable is there where a call at it is; one that no call left
+						// reads is left to the rules that know that it is.
+						foreach(variables;[false,true]) foreach(i,x;leaves){
+							bool[] path; if((nodes[x].op==BoundOp.variable)!=variables||strictPath(target.id,x,path)) continue;
+							if(variables){ bool by; foreach(m;missing){ bool[] inside; by|=strictPath(m,x,inside); } covered&=by; continue; }
+							missing~=x; target=guard(defined(at(x)),target); within=guard(defined(variable(context(within),cast(uint)(leaves.length-1-i))),within);
+						}
+						if(covered&&target!=t&&after+3*missing.length<=before-(after<before)){
+							auto read_=visit(fn,1);
+							if(read_.output==form&&steps<budget){
+								massReadings~=[within.id,cast(uint)missing.length]~missing~leaves;
+								step=emit(BindingRule.scalarCalls,t.id,target.id,read_.proof,uint.max,cast(uint)massReadings.length-1); return target;
+							}
+						}
+					}
+				}
+			}
+			return BoundTerm.init;
+		}
+		// A term with the rules of the last stage applied throughout.
+		Result finish(BoundTerm t,bool weight,uint depth,ref Table!(ulong,Result) known){
+			auto key=t.id*2UL+weight,before=known.get(key,Result(uint.max,uint.max)); if(before.output!=uint.max) return before;
+			auto q=node(t); auto result=Result(t.id,emit(BindingRule.refl,t.id,t.id)); BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; bool any;
+			// The rows of a loop stay as those know them who read its paths.
+			if(depth<128&&q.op!=BoundOp.distributionKernel) foreach(i,c;[q.a,q.b,q.c]) if(c!=uint.max){
+				auto r=finish(at(c),weight||q.op==BoundOp.distributionWeight&&i==0,depth+1,known); parts[children.length]=r.proof; children~=at(r.output); any|=r.output!=c;
+			}
+			// A recursion whose rows are not admitted so stays as it is.
+			if(any) try{ auto c=rebuild(t,context(t),children); result=Result(c.id,emit(BindingRule.congr,t.id,c.id,parts[0],parts[1],parts[2])); }catch(Exception){}
+			uint step; auto next=steps<budget&&depth<128?lastRule(at(result.output),weight,step):BoundTerm.init;
+			if(next!=BoundTerm.init){
+				++steps; auto rest=finish(next,weight,depth+1,known);
+				result=Result(rest.output,emit(BindingRule.trans,t.id,rest.output,result.proof,emit(BindingRule.trans,result.output,rest.output,step,rest.proof)));
+			}
+			known.set(key,result); return result;
+		}
+		// The rules of the last stage, and the normal form of what they expose.
+		Result finished(Result result,uint from,uint depth){
+			if(!exhausted) foreach(round;0..8){
+				Table!(ulong,Result) known; auto last=finish(at(result.output),false,0,known); if(last.output==result.output) break;
+				result=Result(last.output,emit(BindingRule.trans,from,last.output,result.proof,last.proof));
+				auto again=visit(at(result.output),depth); if(exhausted){ exhausted=false; break; }
+				if(again.output==result.output) break;
+				result=Result(again.output,emit(BindingRule.trans,from,again.output,result.proof,again.proof));
+			}
+			return result;
+		}
+		visitFully=(BoundTerm t,uint depth)=>finished(visit(t,depth),t.id,depth);
 		// Nothing is recorded for a term without such recursions.
 		uint settled; auto prepared=pointMassInside(term.id)?pointMassRecursions(term,settled):term;
 		Result result;
@@ -39756,6 +39911,7 @@ final class Bindings{
 			if(again.output==cleaned.id) break;
 			result.proof=emit(BindingRule.trans,term.id,again.output,result.proof,again.proof); result.output=again.output;
 		}
+		if(full) result=finished(result,term.id,0);
 		if(prefix.output!=BoundTerm.init){
 			enforce(prefix.output==term,"normalization prefix must end at the current input");
 			result.proof=emit(BindingRule.trans,prefix.input.id,result.output,prefix.proof,result.proof);
@@ -44058,6 +44214,7 @@ final class Bindings{
 		foreach(p;result.proofs){
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.kernelCheckedAt) stack~=p.extra;
+			if(p.rule==BindingRule.scalarCalls) stack~=result.massReadings[p.extra][0];
 			// The terms where the test holds, and with a variable for the test.
 			if(p.rule==BindingRule.sumPoint){ auto r=result.massReadings[p.extra]; stack~=r[3]; if(!r[2]) stack~=r[10]; }
 			if(p.rule==BindingRule.distributionSampledClass){
@@ -49081,6 +49238,45 @@ final class Bindings{
 						}
 					}
 					proof=bound?".ofEq (fun ξ ρ => congrArg some (funext (fun x => "~eq~")))":".ofEq (fun ξ ρ => "~eq~")"; break;
+				}
+				case BindingRule.scalarCalls:{
+					// Case by case, whether each leaf is there: the expression and what it
+					// reads are missing where one is not, and where all are, both are what
+					// the function and its normal form are at their values.
+					auto reading=result.massReadings[p.extra]; auto missing=reading[2..2+reading[1]],leaves=reading[2+reading[1]..$],within=reading[0];
+					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					string at_(uint id,const(string)[] values){
+						string env="ρ"; foreach(j,x;leaves) env="(Binding.Env.cons (a := "~leanType(types[nodes[x].type])~") "~values[j]~" "~env~")";
+						return name(id)~".eval ξ "~env;
+					}
+					// From the values of the leaves to those that they are, one after another.
+					string steps_(uint id){
+						string[] values; foreach(x;leaves) values~=v(x);
+						string r="(Eq.refl _)";
+						foreach(j,x;leaves){
+							auto o=values.dup; o[j]="o"; r="("~r~".trans (congrArg (fun o => "~at_(id,o)~") h"~to!string(j)~"))"; values[j]="(some x"~to!string(j)~")";
+						}
+						return r;
+					}
+					string[] there; foreach(j;0..leaves.length) there~="(some x"~to!string(j)~")";
+					uint source=result.proofs[p.left].from,form=result.proofs[p.left].to; auto same="("~proofName(p.left)~".sound ξ ρ)";
+					foreach(j;0..leaves.length){ same="(congrFun (Option.some.inj "~same~") x"~to!string(j)~")"; source=nodes[source].a; form=nodes[form].a; }
+					auto proof_="(("~steps_(source)~" : "~v(p.from)~" = "~at_(source,there)~").trans (("~same~" : "~at_(source,there)~" = "~at_(within,there)~").trans ("~steps_(within)~" : "~v(p.to)~" = "~at_(within,there)~").symm))";
+					foreach_reverse(j,x;leaves){
+						// The guards outside of the one that asks for this leaf, or all.
+						import std.algorithm.searching:countUntil;
+						auto place=missing.countUntil(x); bool[] path; string gone,leaf="hx";
+						if(place<0&&strictPath(p.to,x,path)) gone=undefinedAlong(p.to,path,0);
+						else{
+							if(place<0) foreach(k,m;missing){ bool[] inside; if(strictPath(m,x,inside)){ place=k; leaf=undefinedAlong(m,inside,0); break; } }
+							enforce(place>=0,"missing strict leaf"); path=null;
+							auto g=p.to; foreach(k;place+1..missing.length){ g=nodes[g].b; path~=true; }
+							gone=undefinedAlong(p.to,path,0,"((congrArg (fun o => Binding.guardValue (Binding.definedValue o) "~v(nodes[g].b)~") "~leaf~").trans rfl)");
+						}
+						bool[] from; enforce(strictPath(p.from,x,from),"missing strict leaf of an expression");
+						proof_="(Binding.there_or_missing "~v(x)~" (fun hx => ("~undefinedAlong(p.from,from,0)~").trans ("~gone~").symm) (fun x"~to!string(j)~" h"~to!string(j)~" => "~proof_~"))";
+					}
+					proof=".ofEq (fun ξ ρ => "~proof_~")"; break;
 				}
 				case BindingRule.maskWeightImplication:{
 					auto shape=p.extra,body=nodes[n.a],tbody=nodes[nodes[p.to].a];
