@@ -326,7 +326,10 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 	// turn, the term normalized around it, and the first where summands and
 	// occurrences of variables cancel, with no more inverses and nodes, is
 	// taken, not one that only factors the inverse out, as (exp(b)-1)·b⁻¹
-	// would; in terms of at most 160 nodes, at most six sums. The domain is
+	// would; in terms of at most 160 nodes, at most six sums, each with little
+	// of the work that is left: where summands cancel it takes little, and
+	// where they do not, under a mask by an order, the search for the zeros of
+	// what comes out could take all of it. The domain is
 	// read apart. So with a product of a power of a literal base and a sum
 	// some of whose summands carry the power of the inverse base, whose
 	// exponent is the same up to a literal, as 2^n·(n-(1/2)^n+1): these are
@@ -398,7 +401,8 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 				return any?d.congr(t,children,context):d.refl(t,context);
 			}
 			foreach(c;candidates){
-				auto remaining=budget.remaining;
+				enum size_t allowed=1<<14;
+				auto remaining=budget.remaining,work=remaining<allowed?remaining:allowed; budget.remaining=work;
 				try{
 					auto step=replaced(u,c.sum,d.rule(c.instance,[],context),0);
 					foreach(more;c.rest) step=d.trans(step,replaced(step.after,more.before,d.rule(more,[],context),0),context);
@@ -418,6 +422,7 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 						allSummands(a,output)<allSummands(a,result.output)&&occurrences(a,output)<occurrences(a,result.output))){
 						result.certificate=d.trans(result.certificate,proof,context);
 						result.output=output;
+						budget.remaining=remaining-(work-budget.remaining);
 						break;
 					}
 				}catch(Limit e){}

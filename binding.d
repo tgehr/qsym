@@ -3192,7 +3192,7 @@ final class Bindings{
 		if(arena.isNumber(x)||arena.view(x).op==Op.boolLit||arena.view(x).op==Op.variable&&(!alone||!equated(test))) return Term.init;
 		auto sort=arena.sort(x),opts=Options(DensityMode.preserve,false); if(sort==Sort.density) return Term.init;
 		// Not where that is much work: these scalars are in their normal form.
-		if(all||lastVisits){ opts.maxRewrites=8192; opts.maxAlgebraWork=1<<16; }
+		if(all||lastVisits) opts.maxRewrites=8192; opts.maxAlgebraWork=all||lastVisits?1<<16:1<<17;
 		Term read(Term y,Term[] facts){
 			ScalarResult r; try r=simplify(arena,y,facts,opts); catch(Exception) return Term.init;
 			return r.exhausted?Term.init:arena.castTo(r.output,arena.sort(y));

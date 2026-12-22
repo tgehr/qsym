@@ -602,6 +602,9 @@ private Case[] cases(){
 		Case("BinomialMean","λ(n:ℕ).λ(p:ℝ).∑(k:ℕ).if k≤n then (k:ℝ)*choose(n,k)*p^k*(1-p)^(n sub k) else 0","λ(n:ℕ). λ(p:ℝ). ∑(k:ℕ). [k<n+1]·(k·choose(n,k)·p^k·(-p+1)^(n sub k))"),
 		Case("BinomialTwoVariables","λ(n:ℕ).λ(x:ℝ).λ(y:ℝ).∑(k:ℕ).if k≤n then choose(n,k)*x^k*y^(n sub k) else 0","λ(n:ℕ). λ(x:ℝ). λ(y:ℝ). ∑(k:ℕ). [k<n+1]·(choose(n,k)·x^k·y^(n sub k))"),
 		Case("QuotientsBackwards","λ(n:ℕ).λ(x:ℝ).∑(k:ℕ).if k<n then x^k*tgamma(n sub k)⁻¹ else 0","λ(n:ℕ). λ(x:ℝ). ∑(k:ℕ). [k<n]·(tgamma(n sub k)⁻¹·x^k)"),
+		// Quotients under a mask by orders, whose sums over one another cancel nothing.
+		Case("MaskedQuotients","λ(n:ℕ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^(n+1)+(q^n-1)·(q-1)⁻¹)","λ(n:ℕ). λ(q:ℝ). [-1<q∧q<1]·((-q+1)⁻¹·q^(n+1)+(q^n-1)·(q-1)⁻¹)"),
+		Case("MaskedQuotientsFloor","λ(a:ℤ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^floorN(a+1)+(q^floorN(a)-1)·(q-1)⁻¹)","λ(a:ℤ). λ(q:ℝ). [-1<q∧q<1]·((-q+1)⁻¹·q^floorN(a+1)+(q^floorN(a)-1)·(q-1)⁻¹)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
