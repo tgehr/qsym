@@ -2076,6 +2076,81 @@ end QSym.Distribution.StepSource
 namespace QSym.Distribution.DensityProgram
 open MeasureTheory
 
+/-- The first condition is the second where `c` holds, and where the first
+holds so does `c`: `A∧c∨B∧c` and `A∨B`. The conditions are evaluated from
+the left, and a conjunct behind one that is missing is not asked for; that
+is why this is said of what holds only. -/
+def Split (c p q : Option Bool) : Prop :=
+  (c = some true → p = q) ∧ (p = some true → c = some true)
+
+theorem Split.andRight (c a : Option Bool) : Split c (Value.and a c) a := by
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · subst h
+    rcases a with _ | _ | _ <;> rfl
+  · rcases a with _ | _ | _
+    · cases h
+    · cases h
+    · exact h
+
+theorem Split.andLeft (c a : Option Bool) : Split c (Value.and c a) a := by
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · subst h
+    rfl
+  · rcases c with _ | _ | _
+    · cases h
+    · cases h
+    · rfl
+
+theorem Split.inLeft {c p q : Option Bool} (r : Option Bool) (h : Split c p q) :
+    Split c (Value.and p r) (Value.and q r) := by
+  refine ⟨fun hc => ?_, fun hp => h.2 ?_⟩
+  · rw [h.1 hc]
+  · rcases p with _ | _ | _
+    · cases hp
+    · cases hp
+    · rfl
+
+theorem Split.inRight {c p q : Option Bool} (r : Option Bool) (h : Split c p q) :
+    Split c (Value.and r p) (Value.and r q) := by
+  refine ⟨fun hc => ?_, fun hp => h.2 ?_⟩
+  · rw [h.1 hc]
+  · rcases r with _ | _ | _
+    · cases hp
+    · cases hp
+    · exact hp
+
+theorem Split.or {c p q p' q' : Option Bool} (h : Split c p q) (h' : Split c p' q') :
+    Split c (Value.or p p') (Value.or q q') := by
+  refine ⟨fun hc => ?_, fun hp => ?_⟩
+  · rw [h.1 hc, h'.1 hc]
+  · rcases p with _ | _ | _
+    · cases hp
+    · exact h'.2 hp
+    · exact h.2 rfl
+
+/-- A guard is the guard by a part of its condition around the guard by the
+rest: where the part does not hold, neither does the condition. With
+`mass_strict_guard` the part leaves an observation where it does not mention
+the axis. -/
+theorem Hoists.split {g : Option Bool} {p q : ℝ → Option Bool} (f : ℝ → Option ℝ)
+    (h : ∀ x, Split g (p x) (q x)) :
+    Hoists g (fun x => Binding.guardValue (p x) (f x)) (fun x => Binding.guardValue (q x) (f x)) := by
+  intro x
+  show Binding.guardValue (p x) (f x) = Binding.guardValue g (Binding.guardValue (q x) (f x))
+  by_cases hg : g = some true
+  · rw [(h x).1 hg, hg]
+    rfl
+  · have hp : p x ≠ some true := fun hp => hg ((h x).2 hp)
+    have left : Binding.guardValue (p x) (f x) = none := by
+      unfold Binding.guardValue
+      rw [if_neg]
+      simpa using hp
+    have right : Binding.guardValue g (Binding.guardValue (q x) (f x)) = none := by
+      unfold Binding.guardValue
+      rw [if_neg]
+      simpa using hg
+    rw [left, right]
+
 /-- The mass of a single weight of the line is its observation. -/
 theorem mass_weight (w : ℝ → Option ℝ) :
     massValue (DensityProgram.weight w .lebesgue).presentation = partialIntegral volume w := by

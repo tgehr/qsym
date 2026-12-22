@@ -3313,8 +3313,17 @@ private Case[] cases(){
 	Case("EndGuardBetweenStrict","∫dx [a<x]*[x<b]*[b+1+sqrt(p)<x]*λ[x]","ℝ","guard(b≤a∨0≤p,(0:ℝ))"),
 	Case("EndGuardBetweenUpper","∫dx [x≤b]*[a≤x]*[x+1+sqrt(p)<a]*exp(x)*λ[x]","ℝ","guard(b<a∨0≤p,(0:ℝ))"),
 	Case("EndGuardBetweenClosed","∫dx [0≤x]*[x≤1]*[2+sqrt(p)<x]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
-	Case("EndGuardFactor","∫dx [x≤1]*[1+sqrt(p)<x]*λ[x]/c","ℝ"),
-	Case("EndGuardTerm","∫dx [x≤log(a)]*[log(a)+1+sqrt(p)<x]*λ[x]","ℝ"),
+	Case("EndGuardFactor","∫dx [x≤1]*[1+sqrt(p)<x]*λ[x]/c","ℝ","guard(c≠0∧0≤p,(0:ℝ))"),
+	Case("EndGuardTerm","∫dx [x≤log(a)]*[log(a)+1+sqrt(p)<x]*λ[x]","ℝ","guard(0<a∧0≤p,(0:ℝ))"),
+	Case("GuardPart","∫dx guard((1<x∨0≤p)∧c≠0,(0:ℝ))·λ[x]","ℝ","guard(c≠0∧0≤p,(0:ℝ))"),
+	Case("GuardPartFirst","∫dx guard(c≠0∧(1<x∨0≤p),(0:ℝ))·λ[x]","ℝ","guard(c≠0∧0≤p,(0:ℝ))"),
+	Case("GuardPartTwo","∫dx guard((1<x∨0≤p)∧c≠0∧d≠0,(0:ℝ))·λ[x]","ℝ","guard(c≠0∧(d≠0∧0≤p),(0:ℝ))"),
+	Case("GuardPartFactor","∫dx [x≤1]·[sqrt(p)<x]·x·λ[x]/c","ℝ","guard(c≠0∧0≤p,[p<1]·((-p·(1/2)+1/2)·c⁻¹))"),
+	Case("GuardPartFactors","∫dx [x≤1]·[sqrt(p)<x]·exp(x)·λ[x]/c/d","ℝ","guard(c≠0∧(d≠0∧0≤p),[p<1]·((e-exp(sqrt(p)))·d⁻¹·c⁻¹))"),
+	Case("GuardPartBetween","∫dx [0≤x]·[x≤1]·sqrt(p)·λ[x]/c","ℝ","guard(c≠0∧0≤p,c⁻¹·sqrt(p))"),
+	Case("GuardPartOuter","λ(y:ℝ). ∫dx guard((1<x∨0≤p)∧y≠2,(0:ℝ))·λ[x]","ℝ→ℝ","λ(y:{y:ℝ | y≠2∧0≤p}). (0:ℝ)"),
+	Case("GuardPartRest","∫dx guard((1<x∨0≤p)∧c≠0,exp(x^2))·λ[x]","ℝ"),
+	Case("GuardPartSome","∫dx guard(1<x∧c≠0∨0≤p,(0:ℝ))·λ[x]","ℝ"),
 	Case("RoundedLevelsFloor","∫dx [x=floor(x*x)]*λ[x]","ℝ","0"),
 	Case("RoundedLevelsCeiling","∫dx [0≤x]*[x≤2]*[3*x≠ceil(x*x)]*λ[x]","ℝ","2"),
 	Case("RoundedLevelsProduct","∫dx [sin(x)=π*floor(x^2)]*λ[x]","ℝ","0"),
@@ -3565,7 +3574,7 @@ private Case[] cases(){
 	Case("ReorderedGuardLogSquare","∫dx [0≤x≤1]·x·log(a·x+b)^2·λ[x]","ℝ","[a=0]·(1/2·log(b)^2)+[0<a]·(([0≤a]·(guard(a≠0∧(0<b∧0<a+b),(-b·((b·(1/2)·log(b)-b·(1/2))·log(b)+b·(1/4))+(a+b)·(((a·(1/2)+b·(1/2))·log(a+b)-a·(1/2)-b·(1/2))·log(a+b)+a·(1/4)+b·(1/4)))·a⁻¹))+[0≤a]·(guard(a≠0∧(0<b∧0<a+b),-b·(-b·((log(b)-2)·log(b)+2)+((log(a+b)-2)·log(a+b)+2)·(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0<a+b∧0<b),(b·((b·(1/2)·log(b)-b·(1/2))·log(b)+b·(1/4))-(a+b)·(((a·(1/2)+b·(1/2))·log(a+b)-a·(1/2)-b·(1/2))·log(a+b)+a·(1/4)+b·(1/4)))·a⁻¹))+[a≤0]·(guard(a≠0∧(0<a+b∧0<b),-b·(b·((log(b)-2)·log(b)+2)-((log(a+b)-2)·log(a+b)+2)·(a+b))·a⁻¹)))·(-a)⁻¹)"),
 	Case("ReorderedGuardBounds","∫dx [c≤x≤d]·x/(a·x+b)·λ[x]","ℝ","[a=0]·([c≤d]·((-1/2·c^2+1/2·d^2)·b⁻¹))+[0<a]·mulR(a⁻¹,[a≤0∧0≤c-d∨0≤a∧c-d≤0]·((guard(0<c·a+b∧(a≠0∧d·a+b≠0)∨d·a+b<0∧(a≠0∧c·a+b≠0),-b·(-log(abs(c·a+b))+log(abs(d·a+b)))·a⁻¹))+(-c·a+d·a)·a⁻¹))+[a<0]·mulR((-a)⁻¹,[a≤0∧0≤-c+d∨0≤a∧-c+d≤0]·((guard(0<d·a+b∧(a≠0∧c·a+b≠0)∨c·a+b<0∧(a≠0∧d·a+b≠0),-b·(log(abs(c·a+b))-log(abs(d·a+b)))·a⁻¹))+(c·a-d·a)·a⁻¹))"),
 	Case("ReorderedGuardSum","∫dx [0≤x≤1]·(x·sqrt(a·x+b)+1)·λ[x]","ℝ","[a=0]·(1/2·sqrt(b))+[0<a]·(([0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),(-2/5·b^2·sqrt(b)+2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[0≤a]·(guard(a≠0∧(0≤b∧0≤a+b),-b·(-b·(2/3)·sqrt(b)+(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·a⁻¹)+[a<0]·(([a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),(2/5·b^2·sqrt(b)-2/5·(a+b)^2·sqrt(a+b))·a⁻¹))+[a≤0]·(guard(a≠0∧(0≤a+b∧0≤b),-b·(b·(2/3)·sqrt(b)-(a·(2/3)+b·(2/3))·sqrt(a+b))·a⁻¹)))·(-a)⁻¹)+1"),
-	Case("ReorderedGuardStronger","∫dx (guard(a≠0∧0<x,log(x)·a⁻¹·[0<x≤1]))·λ[x]","ℝ"),
+	Case("ReorderedGuardStronger","∫dx (guard(a≠0∧0<x,log(x)·a⁻¹·[0<x≤1]))·λ[x]","ℝ","undefined(ℝ)"),
 	Case("GivenGuard","∫dx (guard(0<v,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ","guard(0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
 	Case("GivenGuardAround","guard(0<v,∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ","guard(0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
 	Case("GivenGuardThree","∫dx (guard(0<v,exp(-x^2/v)+exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ","guard(0<v,sqrt(v·π)+1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
@@ -10684,14 +10693,19 @@ private void run(string directory){
 		// what is under the guard is observed: a guard that is the domain of
 		// what is under it has left before, as above. The guard is read at
 		// the top of the weight, and with bounds whose terms are there as they
-		// are: one under a factor and one whose terms have a domain of their
-		// own keep their integral. An excluded point among the bounds leaves
-		// first, below.
+		// are. One under a factor, `(guard(1<x∨0≤p,(0:ℝ)))·c⁻¹`, is raised
+		// out of the product, and it then has the domain of the factor as
+		// well, in each of its cases: `1<x∧c≠0∨0≤p∧c≠0`. So has one whose
+		// terms have a domain of their own, `0<a∧log(a)<x∨0<a∧0≤p`. Such a
+		// part does not mention the axis, and it leaves the observation
+		// first, `GuardPart…` below. An excluded point among the bounds
+		// leaves first, below.
 		if(c.name.indexOf("EndGuard")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="EndGuard"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Factor","Term"),between=c.name.indexOf("EndGuardBetween")==0;
+			bool retained=false,between=c.name.indexOf("EndGuardBetween")==0;
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.Hoists.split ")==among("Factor","Term"),c.name~" part of the guard that does not mention the axis");
 			enforce(has("Distribution.DensityProgram.mass_guard_recedes ")==(!retained&&!between),c.name~" guard that fails towards one end");
 			enforce(has("Distribution.DensityProgram.mass_guard_covers ")==between,c.name~" guard that fails between two bounds");
 			// Upper bounds in front fail towards the lower end as the
@@ -10704,6 +10718,39 @@ private void run(string directory){
 			// After the domain of the term has left from behind its bound,
 			// the comparison is solved for the axis and contradicts the bound.
 			enforce(has("Distribution.DensityProgram.mass_beyond_domain ")==among("Solved"),c.name~" after the domain of the term");
+		}
+		// A part of the condition of a guard that does not mention the
+		// axis. A strict guard that does not mention the axis leaves an
+		// observation whatever is under it: where it does not hold the
+		// weight is missing at every point. A guard and the domain of a
+		// factor beside it, or of a term of a bound, are one condition
+		// that mentions the axis, which the simplifier writes case by
+		// case: `1<x∧c≠0∨0≤p∧c≠0`. No step read that. Every case has the
+		// conjunct `c≠0`, beside others: where it holds the condition is
+		// the one without it, `1<x∨0≤p`, and where the condition holds so
+		// does the conjunct. So the guard is the guard by `c≠0` around the
+		// guard by the rest at every point, and `c≠0` leaves as a strict
+		// guard does. The conditions are evaluated from the left, which is
+		// why this is said of what holds: `A∧C∨B∧C` and `(A∨B)∧C` are not
+		// one value where `C` fails and `B` is missing. The certificate
+		// goes through the condition case by case. The step is the last
+		// one, taken only where the rest can then be observed, and the
+		// steps before it ask whether it can be taken. The conjunct may
+		// mention a variable that is bound around the integral; the
+		// condition then stays a conjunction. Kept: a rest that is not
+		// observed, and a conjunct that not every case has.
+		if(c.name.indexOf("GuardPart")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="GuardPart"~name) return true; return false; }
+			import std.algorithm.searching:count;
+			bool retained=among("Rest","Some");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(certificate.count("Distribution.DensityProgram.Hoists.split ")==(retained?0:among("Two","Factors")?2:1),c.name~" part of the guard that does not mention the axis");
+			enforce((certificate.indexOf("Distribution.DensityProgram.Split.or ")>=0)==(!retained&&!among("Outer")),c.name~" the condition case by case");
+			// The part is the conjunct in front or the one behind.
+			enforce((certificate.indexOf("Distribution.DensityProgram.Split.andLeft ")>=0)==among("First","Two","Factors"),c.name~" conjunct in front");
+			enforce((certificate.indexOf("Distribution.DensityProgram.Split.andRight ")>=0)==(!retained&&!among("First")),c.name~" conjunct behind");
+			// Under a factor the guard is raised first.
+			enforce((certificate.indexOf("Binding.guard_map_strict ")>=0)==among("Factor","Factors","Between"),c.name~" guard out of a factor");
 		}
 		// A countable set of levels qualifies only for a draw whose
 		// fibres are countable. An undefined payload still fails at zero.
@@ -11232,12 +11279,16 @@ private void run(string directory){
 		// the evidence. The parts of a line whose slope and constant are
 		// terms are such weights where the axis stands beside the line,
 		// `x·sqrt(a·x+b)`: the old axis is `(y-b)·a⁻¹` there. A guard
-		// that says more than the domain stays.
+		// that says more than the domain does not leave so. Of
+		// `a≠0∧0<x` the part `a≠0` leaves, `GuardPart…`, and `0<x`
+		// fails below zero, where the weight is then missing: such a
+		// weight has no observation.
 		if(c.name.indexOf("ReorderedGuard")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="ReorderedGuard"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			bool retained=among("Stronger");
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(text.indexOf("∫")<0&&(text=="undefined(ℝ)")==retained,c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.Hoists.split ")==retained,c.name~" part of a guard that says more");
 			enforce(has("Distribution.StepSource.guard_implied ")!=retained,c.name~" guard that the domain implies");
 			enforce(has(") rfl (LinearRecurrence.known (QSym.BindingScalar")!=retained,c.name~" the domain fails or the guard holds");
 			enforce(has("Distribution.DensityProgram.mass_sloped ")!=retained,c.name~" by the sign of the slope");
@@ -11946,16 +11997,22 @@ private void run(string directory){
 		// the axis the simplifier leaves the weight under a guard that does not.
 		// That guard leaves
 		// the observation whatever is under it, so a step that is tried
-		// looks under it for what can be observed.
+		// looks under it for what can be observed. Where the guard of a
+		// summand is first raised out of its factor, `SpreadAxisDomain`,
+		// the domain is one condition that mentions the axis,
+		// `x<1∧a≠0∨0≤b∧a≠0`: its part `a≠0` leaves the observation,
+		// `GuardPart…`, the rest fails towards one end, and the summands
+		// are observed as they stand.
 		if(c.name.indexOf("Spread")==0){
-			bool retained=c.name=="SpreadGrowing";
-			bool mask=c.name.indexOf("SpreadMask")==0||c.name=="SpreadSymbolicBound"||c.name=="SpreadPower",guarded=c.name=="SpreadDomain"||c.name=="SpreadRoot"||c.name=="SpreadAxisDomain";
-			enforce((certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0)!=retained,c.name~" certificate");
+			bool retained=c.name=="SpreadGrowing",parted=c.name=="SpreadAxisDomain";
+			bool mask=c.name.indexOf("SpreadMask")==0||c.name=="SpreadSymbolicBound"||c.name=="SpreadPower",guarded=c.name=="SpreadDomain"||c.name=="SpreadRoot";
+			enforce((certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0)!=(retained||parted),c.name~" certificate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			if(!retained){
 				enforce((certificate.indexOf("Value.mask_add")>=0)==mask,c.name~" mask of a sum");
-				enforce(certificate.indexOf("Value.add_mul")>=0||certificate.indexOf("Value.mul_add")>=0||mask,c.name~" factor of a sum");
+				enforce(certificate.indexOf("Value.add_mul")>=0||certificate.indexOf("Value.mul_add")>=0||mask||parted,c.name~" factor of a sum");
 				enforce((certificate.indexOf("Distribution.DensityProgram.GuardedSum.sound")>=0)==guarded,c.name~" domains");
+				enforce((certificate.indexOf("Distribution.DensityProgram.Hoists.split ")>=0)==parted&&(certificate.indexOf("Distribution.DensityProgram.mass_guard_recedes ")>=0)==parted,c.name~" part of a domain that mentions the axis");
 				enforce(certificate.indexOf("Binding.preserveDomain")>=0,c.name~" normal forms");
 				enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0,c.name~" observations");
 			}

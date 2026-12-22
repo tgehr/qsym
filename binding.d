@@ -51,7 +51,7 @@ private enum BindingRule:ushort{
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
-	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,distributionMassPointPartial,
+	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,distributionMassPointPartial,distributionMassGuardPart,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,maskFactorWithin,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
@@ -8502,6 +8502,71 @@ final class Bindings{
 		if(axisFreeStrictGuard(n.a,condition,inner,depth+1)){ rest=primitive(arena.at(n.data),[inner,at(n.b)]); return true; }
 		if(!axisFreeStrictGuard(n.b,condition,inner,depth+1)) return false;
 		rest=primitive(arena.at(n.data),[at(n.a),inner]); return true;
+	}
+	// A part of a condition: a conjunct that is a term, or one that is a
+	// node where it mentions a bound variable.
+	private static struct GuardPart{ uint node=uint.max; Term term; }
+	// The scalar condition `t` without its conjunct `part`, which every one
+	// of its disjuncts has beside others, also under further conjuncts.
+	private bool sharedTerm(Term t,Term part,out Term without,uint depth=0){
+		if(depth>32) return false;
+		auto v=arena.view(t); Term a,b;
+		if(v.op==Op.or_){
+			if(!sharedTerm(arena.at(v.a),part,a,depth+1)||!sharedTerm(arena.at(v.b),part,b,depth+1)) return false;
+			without=arena.or_(a,b); return true;
+		}
+		if(v.op!=Op.and_) return false;
+		if(v.b==part.id){ without=arena.at(v.a); return true; }
+		if(v.a==part.id){ without=arena.at(v.b); return true; }
+		if(sharedTerm(arena.at(v.a),part,a,depth+1)){ without=arena.and_(a,arena.at(v.b)); return true; }
+		if(!sharedTerm(arena.at(v.b),part,b,depth+1)) return false;
+		without=arena.and_(arena.at(v.a),b); return true;
+	}
+	// The condition `id` without its conjunct `part`, likewise: `A∧C∨B∧C`
+	// without `C` is `A∨B`. Where `C` holds the two are the same, and where
+	// the first holds so does `C`: a guard by the first is the guard by `C`
+	// around the guard by the second. What does not mention a bound
+	// variable is one scalar term, with its conjuncts inside.
+	private bool isPart(uint id,GuardPart part){
+		return id==part.node||part.term!=Term.init&&nodes[id].op==BoundOp.scalar&&nodes[id].data==part.term.id;
+	}
+	private bool sharedConjunct(uint id,GuardPart part,out BoundTerm without,uint depth=0){
+		if(depth>32) return false;
+		auto n=nodes[id]; BoundTerm a,b;
+		if(n.op==BoundOp.scalar){
+			Term rest; if(part.term==Term.init||!sharedTerm(arena.at(n.data),part.term,rest)) return false;
+			without=scalar(context(at(id)),rest); return true;
+		}
+		if(primitiveOp(id,Op.or_)){
+			if(!sharedConjunct(n.a,part,a,depth+1)||!sharedConjunct(n.b,part,b,depth+1)) return false;
+			without=primitive(arena.at(n.data),[a,b]); return true;
+		}
+		if(!primitiveOp(id,Op.and_)) return false;
+		if(isPart(n.b,part)){ without=at(n.a); return true; }
+		if(isPart(n.a,part)){ without=at(n.b); return true; }
+		if(sharedConjunct(n.a,part,a,depth+1)){ without=primitive(arena.at(n.data),[a,at(n.b)]); return true; }
+		if(!sharedConjunct(n.b,part,b,depth+1)) return false;
+		without=primitive(arena.at(n.data),[at(n.a),b]); return true;
+	}
+	// Such a conjunct that does not mention the innermost variable: one of
+	// the conjuncts of the first disjunct.
+	private bool partedCondition(uint id,out GuardPart part,out BoundTerm without){
+		auto first=id;
+		foreach(level;0..32) if(primitiveOp(first,Op.or_)) first=nodes[first].a;
+		GuardPart[] parts;
+		void terms(Term t,uint level){
+			auto v=arena.view(t);
+			if(level<32&&v.op==Op.and_){ terms(arena.at(v.a),level+1); terms(arena.at(v.b),level+1); }
+			else parts~=GuardPart(uint.max,t);
+		}
+		void conjuncts(uint c,uint level){
+			if(level<32&&primitiveOp(c,Op.and_)){ conjuncts(nodes[c].a,level+1); conjuncts(nodes[c].b,level+1); }
+			else if(nodes[c].op==BoundOp.scalar) terms(arena.at(nodes[c].data),level);
+			else if(!depends(at(c),0)) parts~=GuardPart(c);
+		}
+		conjuncts(first,0);
+		foreach(candidate;parts) if(sharedConjunct(id,candidate,without)){ part=candidate; return true; }
+		return false;
 	}
 	// The weights of a Lebesgue observation from the measure outward, and
 	// the first with such a guard in its body.
@@ -24872,6 +24937,26 @@ final class Bindings{
 			if(!observable(inside,depth+1)) return BoundTerm.init;
 			return primitive(arena.mask(arena.boolean(true),arena.real_(1)),[dropIndex(at(guard)),inside]);
 		}
+		// A part of the condition of a guard that does not mention the axis
+		// leaves the observation where every case of the condition has it:
+		// `guard(1<x∧c≠0∨0≤p∧c≠0,f)` is `guard(c≠0,guard(1<x∨0≤p,f))` at
+		// every point, and a strict guard that does not mention the axis
+		// leaves the observation whatever is under it. A guard and the
+		// domain of a factor beside it make such a condition. Used only if
+		// the rest can then be observed, also as a guard that fails towards
+		// one end, which is the last step for it.
+		BoundTerm unguardPart(BoundTerm t,uint depth=0) @safe {
+			auto n=node(t); uint[] bodies;
+			if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
+			auto g=nodes[bodies[0]]; GuardPart part; BoundTerm without;
+			if(g.op!=BoundOp.guard||!partedCondition(g.a,part,without)) return BoundTerm.init;
+			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(guard(without,at(g.b))));
+			auto inside=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
+			if(!observable(inside,depth+1)){
+				BoundTerm under; if(unguardReceding(inside,under)==BoundTerm.init||!observable(under,depth+1)) return BoundTerm.init;
+			}
+			return guard(part.term!=Term.init?scalar(ctx,part.term):dropIndex(at(part.node)),inside);
+		}
 		// Several bounds of the axis on one side: a bound leaves the guard by a
 		// case distinction on the order of two terms. Two bounds on one side at
 		// the front: the observation is that with the first under the test
@@ -25380,7 +25465,10 @@ final class Bindings{
 			// weights are missing together,
 			if(depth<8&&pointing !is null&&pointing(inside,depth)) return true;
 			// or where it is under the guard of its domain, a front.
-			return depth<8&&guarding !is null&&guarding(inside,depth);
+			if(depth<8&&guarding !is null&&guarding(inside,depth)) return true;
+			// Or the weight under its guard without a part that does not
+			// mention the axis can be.
+			return unguardPart(inside,depth)!=BoundTerm.init;
 		}
 		observable=&observed;
 		// The argument of a value around a pole that is a term, or of one
@@ -35479,6 +35567,13 @@ final class Bindings{
 					}
 					next=excluded; rule=BindingRule.distributionMassPointPartial; predicateDomain=offsetDomain; extra=cast(uint)scalarDomains.length; scalarDomains~=checks;
 				}
+			}
+			// And one under a guard with a part that does not mention the
+			// axis, in every case of its condition, is the one without that
+			// part under the guard by it.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				auto parted=unguardPart(at(result.output));
+				if(parted!=BoundTerm.init){ next=parted; rule=BindingRule.distributionMassGuardPart; }
 			}
 			if(next!=BoundTerm.init&&steps>=budget){ next=BoundTerm.init; exhausted=true; }
 			if(next==BoundTerm.init&&primitiveOp(result.output,Op.mask)&&primitiveOp(current.b,Op.mask)){
@@ -48340,6 +48435,37 @@ final class Bindings{
 					auto evidence="("~program_~"Guarded.here "~hoist(nodes[weights[position]].a)~" "~program~")";
 					foreach(w;weights[position+1..$])evidence="("~program_~"Guarded.there "~fn(nodes[w].a)~" "~evidence~")";
 					proof=".ofEq (fun ξ ρ => "~program_~"mass_strict_guard "~evidence~")"; break;
+				}
+				case BindingRule.distributionMassGuardPart:{
+					// The condition case by case down to the part, and the
+					// strict guard by it out of the observation.
+					enum program_="Distribution.DensityProgram.";
+					string under(uint id){return "("~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";}
+					string fn(uint id){return "(fun x : ℝ => "~under(id)~")";}
+					auto g=nodes[nodes[nodes[n.a].a].a]; GuardPart part; BoundTerm without;
+					enforce(g.op==BoundOp.guard&&partedCondition(g.a,part,without)&&nodes[p.to].op==BoundOp.guard&&
+						without.id==nodes[nodes[nodes[nodes[nodes[p.to].b].a].a].a].a,"missing part of a guard free of the axis");
+					auto outer="("~name(nodes[p.to].a)~".eval ξ ρ)";
+					string value(uint term){return "(n"~to!string(term)~".eval ξ)";}
+					string splitTerm(Term t){
+						auto v=arena.view(t); Term unused;
+						if(v.op==Op.or_) return "("~program_~"Split.or "~splitTerm(arena.at(v.a))~" "~splitTerm(arena.at(v.b))~")";
+						if(v.b==part.term.id) return "("~program_~"Split.andRight "~outer~" "~value(v.a)~")";
+						if(v.a==part.term.id) return "("~program_~"Split.andLeft "~outer~" "~value(v.b)~")";
+						if(sharedTerm(arena.at(v.a),part.term,unused)) return "("~program_~"Split.inLeft "~value(v.b)~" "~splitTerm(arena.at(v.a))~")";
+						return "("~program_~"Split.inRight "~value(v.a)~" "~splitTerm(arena.at(v.b))~")";
+					}
+					string split(uint id){
+						auto q=nodes[id]; BoundTerm unused;
+						if(q.op==BoundOp.scalar) return splitTerm(arena.at(q.data));
+						if(primitiveOp(id,Op.or_)) return "("~program_~"Split.or "~split(q.a)~" "~split(q.b)~")";
+						if(isPart(q.b,part)) return "("~program_~"Split.andRight "~outer~" "~under(q.a)~")";
+						if(isPart(q.a,part)) return "("~program_~"Split.andLeft "~outer~" "~under(q.b)~")";
+						if(sharedConjunct(q.a,part,unused)) return "("~program_~"Split.inLeft "~under(q.b)~" "~split(q.a)~")";
+						return "("~program_~"Split.inRight "~under(q.a)~" "~split(q.b)~")";
+					}
+					proof=".ofEq (fun ξ ρ => "~program_~"mass_strict_guard ("~program_~"Guarded.here ("~program_~"Hoists.split (g := "~outer~") (p := "~fn(g.a)~") (q := "~fn(without.id)~") "~fn(g.b)~
+						" (fun x => "~split(g.a)~")) "~program_~"lebesgue))"; break;
 				}
 				case BindingRule.distributionMassCombine:{
 					uint[] bodies; enforce(densityBodies(n.a,bodies)&&bodies.length>=2,"missing weights to combine");
