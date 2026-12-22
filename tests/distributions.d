@@ -1153,7 +1153,7 @@ private Case[] cases(){
 	Case("RepeatedIversonNatural","λ(p:𝔹).λ(q:𝔹).λ(h:ℕ→ℕ).[p]·([q]·([p]·h(0)))","𝔹→𝔹→(ℕ→ℕ)→ℕ","λ(p:𝔹). λ(q:𝔹). λ(h:ℕ→ℕ). [p]·([q]·h(0))"),
 	Case("RepeatedIversonOpaquePredicate","λ(h:ℕ→𝔹).λ(k:ℕ).λ(f:ℕ→ℝ).[h(k)]·([h(k)]·f(k))","(ℕ→𝔹)→ℕ→(ℕ→ℝ)→ℝ","λ(h:ℕ→𝔹). λ(k:ℕ). λ(f:ℕ→ℝ). [h(k)]·f(k)"),
 	Case("RepeatedIversonDistinct","λ(p:𝔹).λ(q:𝔹).λ(h:ℕ→ℝ).[p]·([q]·h(0))","𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(h:ℕ→ℝ). [p]·([q]·h(0))"),
-	Case("RepeatedIversonDifferentOrder","λ(p:𝔹).λ(q:𝔹).λ(h:ℕ→ℝ).[p∨q]·([q∨p]·h(0))","𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(h:ℕ→ℝ). [p∨q]·([q∨p]·h(0))"),
+	Case("RepeatedIversonDifferentOrder","λ(p:𝔹).λ(q:𝔹).λ(h:ℕ→ℝ).[p∨q]·([q∨p]·h(0))","𝔹→𝔹→(ℕ→ℝ)→ℝ","λ(p:𝔹). λ(q:𝔹). λ(h:ℕ→ℝ). [p∨q]·h(0)"),
 	Case("RepeatedIversonMissing","defined([undefined(𝔹)]·([undefined(𝔹)]·(1:ℝ)))","𝔹","false"),
 	Case("RepeatedIversonHidden","defined([false]·([undefined(𝔹)]·([false]·undefined(ℝ))))","𝔹","true"),
 	Case("RepeatedIversonCoordinate","λ(l:ℝ).λ(u:ℝ).∫dx [l≤x<u]·[x≠a]·λ[sinh(exp(x))]","ℝ→ℝ→ℝ","λ(l:ℝ). λ(u:ℝ). [l<u]·(-sinh(exp(l))+sinh(exp(u)))"),
@@ -3640,7 +3640,7 @@ private Case[] cases(){
 	Case("SlopedAxisSum","∫dx [0≤x≤1]·(sqrt(a·x+1)+x)·λ[x]","ℝ","[0<a]·(((a·(2/3)+2/3)·sqrt(a+1)-2/3)·a⁻¹)+[a<0]·(guard(-1≤a,-(-(a·(2/3)+2/3)·sqrt(a+1)+2/3)·a⁻¹))+[a=0]+1/2"),
 	Case("SlopedAxisFactor","∫dx [0≤x≤1]·c·log(a·x+1)·λ[x]","ℝ","[0<a]·(c·((a+1)·log(a+1)-a)·a⁻¹)+[a<0]·(guard(-1<a,-c·(-(a+1)·log(a+1)+a)·a⁻¹))"),
 	Case("SlopedAxisSlopeSum","∫dx [0≤x≤1]·sqrt((a+b)·x+1)·λ[x]","ℝ","[0<a+b]·(((a·(2/3)+b·(2/3)+2/3)·sqrt(a+b+1)-2/3)·(a+b)⁻¹)+[a+b<0]·(guard(-1≤a+b,(-(a·(2/3)+b·(2/3)+2/3)·sqrt(a+b+1)+2/3)·(-a-b)⁻¹))+[a+b=0]"),
-	Case("SlopedAxisSlopeProduct","∫dx [0≤x≤1]·1/(a·b·x+1)·λ[x]","ℝ","[0<a·b]·(a⁻¹·b⁻¹·log(a·b+1))+[a·b<0]·(guard(-1<a·b∧(a≠0∧b≠0),a⁻¹·b⁻¹·log(a·b+1)))+[a=0∨b=0]"),
+	Case("SlopedAxisSlopeProduct","∫dx [0≤x≤1]·1/(a·b·x+1)·λ[x]","ℝ","[0<a·b]·(a⁻¹·b⁻¹·log(a·b+1))+[a·b<0]·(guard(-1<a·b,a⁻¹·b⁻¹·log(a·b+1)))+[a=0∨b=0]"),
 	Case("SlopedAxisSlopeMultiple","∫dx [0≤x≤1]·1/(2·a·x+1)·λ[x]","ℝ","[0<a]·(a⁻¹·(1/2)·log(2·a+1))+[a<0]·(guard(-1/2<a,a⁻¹·(1/2)·log(2·a+1)))+[a=0]"),
 	Case("SlopedAxisTimes","∫dx [0≤x≤1]·x·sqrt(a·x+1)·λ[x]","ℝ","[0<a]·(((2/5·a^2+a·(2/15)-4/15)·sqrt(a+1)+4/15)·(a^2)⁻¹)+[a<0]·(guard(-1≤a,-(-(2/5·a^2+a·(2/15)-4/15)·sqrt(a+1)-4/15)·(a^2)⁻¹))+[a=0]·(1/2)"),
 	Case("SlopedAxisOver","∫dx [0≤x≤1]·x/(a·x+1)·λ[x]","ℝ","[0<a]·((a-log(a+1))·(a^2)⁻¹)+[a<0]·(guard(-1<a,-(-a+log(a+1))·(a^2)⁻¹))+[a=0]·(1/2)"),
@@ -5338,7 +5338,7 @@ private Case[] cases(){
 	Case("KernelResetDistState","(μ(f:Distribution(ℝ)→Distribution(ℝ)).λ(z:Distribution(ℝ)).if 1≤massD(z) then z else f(δ(4)))(zeroD(ℝ))","Distribution(ℝ)","δ(4:ℝ)"),
 	Case("KernelResetNested","(μ(f:𝔹→Distribution(Distribution(ℝ))).λ(z:𝔹).if z then δ(δ((4:ℝ))) else f(true))(false)","Distribution(Distribution(ℝ))","δ(δ(4:ℝ))"),
 	Case("KernelResetInfiniteCap","massD((μ(f:ℕ→Distribution(ℝ)).λ(z:ℕ).if z=1 then δ(3) else f(1000000000))(0))","ℝ","0"),
-	Case("KernelRetractAbs","μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(abs(z))","ℝ→Distribution(ℝ)","λ(z:ℝ). Λ(x:ℝ). if 1≤z then δ(z)[x] else if z≤-1∨1≤z then δ(abs(z))[x] else 0"),
+	Case("KernelRetractAbs","μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(abs(z))","ℝ→Distribution(ℝ)","λ(z:ℝ). Λ(x:ℝ). if 1≤z then δ(z)[x] else if z≤-1 then δ(abs(z))[x] else 0"),
 	Case("KernelRetractAbsLanding","(μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(abs(z)))(-2)","Distribution(ℝ)","δ(2:ℝ)"),
 	Case("KernelRetractAbsSilent","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 1≤z then δ(z) else f(abs(z)))(1/2))","ℝ","0"),
 	Case("KernelRetractAbsZero","massD((μ(f:ℝ→Distribution(ℝ)).λ(z:ℝ).if 0<z then δ(z) else f(abs(z)))(0))","ℝ","0"),
@@ -7024,6 +7024,7 @@ private Case[] cases(){
 	Case("TerminalFilterOpenNested","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(seq((n+a)⁻¹,guard(b<n,-n)))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","1/2·guard(a≠-3∧b<3,δ(-3:ℝ))+1/4·δ(0:ℝ)"),
 	Case("CompletedDrawEven","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(3) else bindD(f(n sub 2),λ(x:ℕ).δ(x+2))","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n=2·divN(n,2)}). δ(2·divN(n,2)+3)"),
 	Case("GuardOfDraw","λ(p:𝔹).λ(q:𝔹).λ(d:Distribution(ℕ)).if guard(p,q) then d else zeroD(ℕ)","𝔹→𝔹→Distribution(ℕ)→Distribution(ℕ)","λ(p:𝔹). λ(q:𝔹). λ(d:{d:Distribution(ℕ) | p}). Λ(x:ℕ). if q then d[x] else 0"),
+	Case("InnerDraw","λ(n:ℕ).if n=2 then δ(n*n) else δ(3)","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). if n=2 then δ(4)[x] else δ(3)[x]"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -9297,8 +9298,7 @@ private void run(string directory){
 			enforce((text.indexOf("∫")>=0)==residual,c.name);
 		}
 		if(c.name.indexOf("RepeatedIverson")==0){
-			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonDifferentOrder"&&
-				c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
+			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);
 			if(c.name=="RepeatedIversonThreeGuards") enforce(certificate.indexOf("Value.UnderMask.nested ")>=0,c.name);
 		}
@@ -9416,7 +9416,7 @@ private void run(string directory){
 			bool solved=c.name!="ProductScalePole"&&c.name!="ProductScaleHitsPole";
 			enforce((certificate.indexOf("Distribution.observe_product_countdown ")>=0)==solved,c.name);
 			if(solved) enforce(text.indexOf("μ")<0,c.name);
-			if(c.name=="ProductScalePole") enforce(text.indexOf("μ")>=0,c.name);
+			if(c.name=="ProductScalePole") enforce(text.indexOf("μ")<0,c.name);
 			if(c.name=="ProductScaleMillion") enforce(certificate.length<75_000,c.name~" expanded countdown");
 		}
 		if(c.name.indexOf("Convolution")==0){

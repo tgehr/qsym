@@ -167,6 +167,21 @@ theorem mask_guard_moved {α : Type} [Zero α] (p q : Option Bool) (v : Option �
     Value.mask p (guardValue q v) = guardValue (Value.or (Value.not p) q) (Value.mask p v) := by
   rcases p with _ | _ | _ <;> rfl
 
+/-- A side of a choice is only read where its test holds, or fails. -/
+theorem conditional_active_left {α : Type} {p : Option Bool} {u v y : Option α} (h : p = some true → u = v) :
+    conditionalValue p u y = conditionalValue p v y := by
+  rcases p with _ | _ | _
+  · rfl
+  · rfl
+  · rw [h rfl]
+
+theorem conditional_active_right {α : Type} {p : Option Bool} {x u v : Option α} (h : Value.not p = some true → u = v) :
+    conditionalValue p x u = conditionalValue p x v := by
+  rcases p with _ | _ | _
+  · rfl
+  · rw [h rfl]
+  · rfl
+
 /-- Two values that a mask does not tell apart are the same where its test
 holds. -/
 theorem value_active {α : Type} [Zero α] {p : Option Bool} {u v : Option α}

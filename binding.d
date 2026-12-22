@@ -3104,10 +3104,19 @@ final class Bindings{
 	}
 	// A scalar as the scalar simplifier reads it where a test holds, if that is
 	// smaller, not counting embeddings, and none if not: with the test as a fact,
-	// or in the mask by it or the conjunction with it.
-	private Term readUnder(Term test,Term x){
-		if(arena.isNumber(x)||arena.view(x).op==Op.boolLit||arena.view(x).op==Op.variable) return Term.init;
+	// or in the mask by it or the conjunction with it. A variable is read where the
+	// test equates it, for the number that it is there.
+	private bool lastVisits;
+	private Term readUnder(Term test,Term x,bool all=false){
+		bool alone=all&&arena.view(x).op==Op.variable;
+		bool equated(Term t){
+			auto v=arena.view(t); if(v.op==Op.and_) return equated(arena.at(v.a))||equated(arena.at(v.b));
+			return v.op==Op.not_&&mentions(arena.at(v.a),x);
+		}
+		if(arena.isNumber(x)||arena.view(x).op==Op.boolLit||arena.view(x).op==Op.variable&&(!alone||!equated(test))) return Term.init;
 		auto sort=arena.sort(x),opts=Options(DensityMode.preserve,false); if(sort==Sort.density) return Term.init;
+		// Not where that is much work: these scalars are in their normal form.
+		if(all||lastVisits){ opts.maxRewrites=8192; opts.maxAlgebraWork=1<<16; }
 		Term read(Term y,Term[] facts){
 			ScalarResult r; try r=simplify(arena,y,facts,opts); catch(Exception) return Term.init;
 			return r.exhausted?Term.init:arena.castTo(r.output,arena.sort(y));
@@ -3126,62 +3135,85 @@ final class Bindings{
 		if(y==x) return Term.init;
 		auto z=read(y,[]); if(z==Term.init) return Term.init;
 		if(arena.isNumber(z)) z=arena.number(arena.number(z),sort);
-		return size(z)<size(x)?z:Term.init;
+		return size(z)<size(x)||alone&&arena.isNumber(z)?z:Term.init;
 	}
+	private bool mentions(Term t,Term x){ foreach(k;arena.viewPostorder(t)) if(arena.at(k)==x) return true; return false; }
 	// The first of the largest scalars in the payload of a mask or a guard, or
 	// in those that are in the body of a function of a scalar, that reads smaller
 	// where the test holds, under operations in one scope. And the two scalars
 	// under a mask by the test, or in a conjunction with it, in the same function:
-	// that their normal forms agree is the evidence. The code holds the length of
-	// the path to the scalar, the place on it of the mask or the guard, and its
-	// turns, 1 right.
-	private BoundTerm scalarUnderTest(uint id,out BoundTerm before,out BoundTerm after,out uint code){
-		bool bound=nodes[id].op==BoundOp.lambda; auto top=bound?nodes[id].a:id; auto ctx=context(at(top)); Term axis; Sort s;
-		if(bound){
-			if(!pool.scalarSort(type(variable(ctx,0)),s)) return BoundTerm.init;
-			axis=arena.variable(s,freshScalarIndex(top));
+	// that their normal forms agree is the evidence. With `all`, also on the sides
+	// of a choice and in the rows of a finite sum, which are read below the number
+	// of them, and inside of the functions, sums and tuples around the test and
+	// below it. The route holds the place of the mask or the guard on the way to
+	// the scalar, and the turns: 0 left, 1 right, 2 into a function, 3 to the
+	// other side of a choice, where its test does not hold.
+	private uint turned(uint id,uint turn){ return turn==1?nodes[id].b:turn==3?nodes[id].c:nodes[id].a; }
+	private Table!(uint,bool) testsRead,allTestsRead;
+	private BoundTerm scalarUnderTest(uint id,bool all,out BoundTerm before,out BoundTerm after,out uint[] route){
+		if((all?allTestsRead:testsRead).get(id,false)) return BoundTerm.init;
+		bool bound=nodes[id].op==BoundOp.lambda; auto fresh=freshScalarIndex(id);
+		Term[] axes; uint[] tested,path; Term smaller,holds_; uint found=uint.max,place,visits; Table!(uint,bool) seen;
+		// A term below that many of these functions as a scalar of their variables.
+		Term read(uint cur,size_t depth_){
+			Term[] outer; foreach_reverse(a;axes[0..depth_]) outer~=a;
+			return outer.length?scalarBody(at(cur),outer[0],outer[1..$]):scalarBody(at(cur),Term.init);
 		}
-		uint[] tested; bool[] path; Term smaller; uint found=uint.max,place,visits; Table!(uint,bool) seen;
 		bool search(uint cur){
-			auto q=nodes[cur]; if(q.op==BoundOp.variable||q.op==BoundOp.scalar&&(!path.length||arena.isNumber(arena.at(q.data)))) return false;
+			auto q=nodes[cur]; if(q.op==BoundOp.scalar&&(!path.length||arena.isNumber(arena.at(q.data)))||!all&&q.op==BoundOp.variable) return false;
 			if(!tested.length&&seen.get(cur,false)||++visits>256) return false;
-			if(tested.length){
-				auto x=scalarBody(at(cur),axis);
-				if(x!=Term.init){
-					foreach_reverse(k;tested){
-						// The test at that place of the path.
-						auto m=top; foreach(right;path[0..k]) m=right?nodes[m].b:nodes[m].a;
-						auto test=scalarBody(at(nodes[m].a),axis); if(test==Term.init) continue;
-						smaller=readUnder(test,x); if(smaller!=Term.init){ found=cur; place=k; before=at(nodes[m].a); return true; }
-					}
-					return false;
+			auto x=read(cur,axes.length);
+			if(x!=Term.init){
+				foreach_reverse(k;tested){
+					// The test at that place of the path. What does not depend on the
+					// variable of the function itself was read inside of it.
+					auto m=id; size_t around; foreach(turn;path[0..k]){ around+=turn==2; m=turned(m,turn); }
+					bool row=nodes[m].op==BoundOp.finiteSum; auto test=read(row?nodes[m].b:nodes[m].a,around);
+					if(test!=Term.init) test=row?arena.call(Builtin.ltN,[axes[around],test]):path[k]==3?arena.not_(test):test;
+					if(test==Term.init||all&&bound&&!mentions(test,axes[0])&&!mentions(x,axes[0])) continue;
+					smaller=readUnder(test,x,all); if(smaller!=Term.init){ found=cur; place=k; holds_=test; return true; }
 				}
-			}else{
-				if(!bound&&path.length) return false;
-				seen.set(cur,true); if(q.op!=BoundOp.guard&&scalarBody(at(cur),axis)!=Term.init) return false;
+				return false;
 			}
-			if(!operand(q.op)||q.c!=uint.max||path.length>=15) return false;
-			bool test=q.op==BoundOp.guard||primitiveOp(cur,Op.mask);
-			foreach(right;[false,true]){
-				auto child=right?q.b:q.a; if(child==uint.max) continue;
-				if(test&&right) tested~=cast(uint)path.length;
-				path~=right; if(search(child)) return true; --path.length;
-				if(test&&right) --tested.length;
+			if(!tested.length){ if(!bound&&path.length) return false; seen.set(cur,true); }
+			if(path.length>=24) return false;
+			if(q.op==BoundOp.lambda){
+				if(!all&&path.length) return false;
+				Sort s; axes~=pool.scalarSort(type(variable(context(at(q.a)),0)),s)?arena.variable(s,cast(uint)(fresh+axes.length)):Term.init;
+				path~=2; if(search(q.a)) return true; --path.length; --axes.length; return false;
+			}
+			bool choice=q.op==BoundOp.conditional,inside=operand(q.op);
+			if(!all&&choice) return false;
+			with(BoundOp) if(all) inside|=q.op==finiteSum||q.op==vectorCons||q.op==pair||q.op==chooseN||q.op==popcount||q.op==distributionDirac||q.op==distributionScale;
+			if(!choice&&(!inside||q.c!=uint.max)) return false;
+			bool test=choice||q.op==BoundOp.guard||primitiveOp(cur,Op.mask),rows=q.op==BoundOp.finiteSum&&nodes[q.a].op==BoundOp.lambda;
+			foreach(uint turn;[0,1,3]){
+				if(turn==3&&!choice) break;
+				auto child=turned(cur,turn); if(child==uint.max) continue;
+				bool under=turn?test:rows; if(under) tested~=cast(uint)path.length;
+				path~=turn; if(search(child)) return true; --path.length;
+				if(under) --tested.length;
 			}
 			return false;
 		}
-		if(!search(top)) return BoundTerm.init;
-		auto yes=arena.boolean(true),sort=arena.sort(smaller),around=sort==Sort.boolean?arena.and_(yes,yes):arena.mask(yes,arena.number(Number(0),sort));
-		auto payload=bound?restoreBody(smaller,ctx,axis):scalar(ctx,smaller),test=before;
+		if(!search(id)){ (all?allTestsRead:testsRead).set(id,true); return BoundTerm.init; }
+		BoundTerm restored(Term t,Scope ctx){
+			foreach(i,a;axes) if(t==a) return variable(ctx,cast(uint)(axes.length-1-i));
+			auto n=arena.view(t); if(!n.arity) return scalar(ctx,t);
+			BoundTerm[] args; bool plain=true;
+			foreach(i;0..n.arity){ auto child=restored(arena.viewChild(t,i),ctx); args~=child; plain&=node(child).op==BoundOp.scalar; }
+			return plain?scalar(ctx,t):primitive(t,args);
+		}
+		auto yes=arena.boolean(true),sort=arena.sort(smaller),around=sort==Sort.boolean?arena.and_(yes,yes):arena.mask(yes,arena.number(Number(0),sort)),inner=context(at(found));
+		auto payload=restored(smaller,inner),test=restored(holds_,inner);
 		BoundTerm rebuilt(uint cur,size_t k){
 			if(k==path.length) return payload;
-			auto q=nodes[cur]; auto inner=rebuilt(path[k]?q.b:q.a,k+1);
-			return rebuild(at(cur),context(at(cur)),q.b==uint.max?[inner]:path[k]?[at(q.a),inner]:[inner,at(q.b)]);
+			auto q=nodes[cur]; auto part=rebuilt(turned(cur,path[k]),k+1); if(path[k]==2) return inheritHint(at(cur),lambda(part));
+			if(q.op==BoundOp.conditional) return conditional(path[k]==0?part:at(q.a),path[k]==1?part:at(q.b),path[k]==3?part:at(q.c));
+			return rebuild(at(cur),context(at(cur)),q.b==uint.max?[part]:path[k]?[at(q.a),part]:[part,at(q.b)]);
 		}
-		before=primitive(around,[test,at(found)]); after=primitive(around,[test,payload]); auto result=rebuilt(top,0);
-		if(bound){ before=lambda(before); after=lambda(after); result=inheritHint(at(id),lambda(result)); }
-		code=cast(uint)path.length|place<<4; foreach(k,right;path) if(right) code|=1u<<(8+k);
-		return result;
+		before=primitive(around,[test,at(found)]); after=primitive(around,[test,payload]); foreach(_;axes){ before=lambda(before); after=lambda(after); }
+		route=place~path; return rebuilt(id,0);
 	}
 	// A guard only asks whether its test succeeds. A conjunction
 	// succeeds iff both operands do, even for partial predicates.
@@ -34791,6 +34823,31 @@ final class Bindings{
 			rule=BindingRule.functionAtTerm; same=solved.proof; exists=present.proof;
 			return condition==uint.max?value:guard(at(condition),value);
 		}
+		// A term with a scalar as it reads where a test above it holds, and the
+		// proofs of the two readings under that test.
+		BoundTerm underTest(BoundTerm t,uint depth,bool all,out uint left,out uint right,out uint extra){
+			BoundTerm before,after; uint[] route; auto target=scalarUnderTest(t.id,all,before,after,route),ctx=context(t);
+			if(target==BoundTerm.init||active.get(target.id,false)) return BoundTerm.init;
+			// A closed scalar whose domain is not everything is its own normal
+			// form: the two are compared as the value under that domain.
+			BoundTerm closed(uint form,out ScalarDomain check){
+				if(form==uint.max||nodes[form].op!=BoundOp.scalar) return BoundTerm.init;
+				auto source=arena.at(nodes[form].data),opts=Options(DensityMode.preserve,true); check=ScalarDomain(source,simplifyDomain(arena,source,[],opts),simplify(arena,source,opts));
+				if(check.result.exhausted||check.value.exhausted) return BoundTerm.init;
+				return guard(scalar(ctx,check.result.output),scalar(ctx,arena.castTo(check.value.output,arena.sort(source))));
+			}
+			auto form=tryForward(before),other=form==uint.max?uint.max:tryForward(after); ScalarDomain first,second;
+			auto same=form==other?BoundTerm.init:closed(form,first); if(same!=BoundTerm.init&&closed(other,second)!=same) same=BoundTerm.init;
+			if(form==uint.max||form!=other&&same==BoundTerm.init) return BoundTerm.init;
+			auto l=visit(before,depth+1),r=visit(after,depth+1); if(l.output!=form||r.output!=other||steps>=budget) return BoundTerm.init;
+			left=l.proof; right=r.proof; extra=cast(uint)massReadings.length; massReadings~=route;
+			if(same!=BoundTerm.init){
+				auto from=cast(uint)scalarDomains.length; scalarDomains~=[first,second];
+				left=emit(BindingRule.trans,before.id,same.id,l.proof,emit(BindingRule.scalarSimplify,form,same.id,uint.max,uint.max,from));
+				right=emit(BindingRule.trans,after.id,same.id,r.proof,emit(BindingRule.scalarSimplify,other,same.id,uint.max,uint.max,from+1));
+			}
+			return target;
+		}
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
 			if(preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
 				return Result(t.id,emit(BindingRule.refl,t.id,t.id));
@@ -39718,30 +39775,8 @@ final class Bindings{
 			// scalars are written in another form, with their products or their
 			// embeddings spread, as the two would alternate.
 			if(next==BoundTerm.init&&steps<budget&&!expandedProducts&&!expandedEmbeddings&&(current.op==BoundOp.guard||current.op==BoundOp.lambda||primitiveOp(result.output,Op.mask))){
-				BoundTerm before,after; uint code; auto target=scalarUnderTest(result.output,before,after,code);
-				if(target!=BoundTerm.init&&!active.get(target.id,false)){
-					// A closed scalar whose domain is not everything is its own normal
-					// form: the two are compared as the value under that domain.
-					BoundTerm closed(uint form,out ScalarDomain check){
-						if(form==uint.max||nodes[form].op!=BoundOp.scalar) return BoundTerm.init;
-						auto source=arena.at(nodes[form].data),opts=Options(DensityMode.preserve,true); check=ScalarDomain(source,simplifyDomain(arena,source,[],opts),simplify(arena,source,opts));
-						if(check.result.exhausted||check.value.exhausted) return BoundTerm.init;
-						return guard(scalar(ctx,check.result.output),scalar(ctx,arena.castTo(check.value.output,arena.sort(source))));
-					}
-					auto form=tryForward(before),other=form==uint.max?uint.max:tryForward(after); ScalarDomain first,second;
-					auto same=form==other?BoundTerm.init:closed(form,first); if(same!=BoundTerm.init&&closed(other,second)!=same) same=BoundTerm.init;
-					if(form!=uint.max&&(form==other||same!=BoundTerm.init)){
-						auto l=visit(before,depth+1),r=visit(after,depth+1);
-						if(l.output==form&&r.output==other&&steps<budget){
-							next=target; rule=BindingRule.scalarUnderTest; predicateDomain=l.proof; excludedZero=r.proof; extra=code;
-							if(same!=BoundTerm.init){
-								auto from=cast(uint)scalarDomains.length; scalarDomains~=[first,second];
-								predicateDomain=emit(BindingRule.trans,before.id,same.id,l.proof,emit(BindingRule.scalarSimplify,form,same.id,uint.max,uint.max,from));
-								excludedZero=emit(BindingRule.trans,after.id,same.id,r.proof,emit(BindingRule.scalarSimplify,other,same.id,uint.max,uint.max,from+1));
-							}
-						}
-					}
-				}
+				auto target=underTest(at(result.output),depth,false,predicateDomain,excludedZero,extra);
+				if(target!=BoundTerm.init){ next=target; rule=BindingRule.scalarUnderTest; }
 			}
 			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.lambda){
 				BoundTerm condition; bool other;
@@ -39948,6 +39983,10 @@ final class Bindings{
 				if(!apart&&current.b!=uint.max&&guarded(current.a)) return move(BindingRule.guardLeft,current.a,x=>rebuild(t,ctx,[x,at(current.b)]));
 				if(!apart&&!lazy_&&guarded(current.b)) return move(BindingRule.guardRight,current.b,x=>rebuild(t,ctx,[at(current.a),x]));
 			}
+			with(BoundOp) if(current.op==guard||current.op==lambda||current.op==conditional||current.op==finiteSum||primitiveOp(t.id,Op.mask)){
+				uint left,right,extra; auto target=underTest(t,0,true,left,right,extra);
+				if(target!=BoundTerm.init){ step=emit(BindingRule.scalarUnderTest,t.id,target.id,left,right,extra); return target; }
+			}
 			// A scalar expression around calls as the normal form of the function
 			// that it is of these, where that is smaller, under guards that the
 			// calls are there that it reads no more: x·f(x)-f(x)·x is zero there.
@@ -40011,7 +40050,7 @@ final class Bindings{
 			if(!exhausted) foreach(round;0..8){
 				Table!(ulong,Result) known; auto last=finish(at(result.output),false,0,known); if(last.output==result.output) break;
 				result=Result(last.output,emit(BindingRule.trans,from,last.output,result.proof,last.proof));
-				auto again=visit(at(result.output),depth); if(exhausted){ exhausted=false; break; }
+				auto before=lastVisits; lastVisits=true; auto again=visit(at(result.output),depth); lastVisits=before; if(exhausted){ exhausted=false; break; }
 				if(again.output==result.output) break;
 				result=Result(again.output,emit(BindingRule.trans,from,again.output,result.proof,again.proof));
 			}
@@ -49375,25 +49414,35 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Distribution.StepSource.guard_given "~ev(n.a)~" (x := "~ev(n.b)~") (y := "~ev(nodes[p.to].b)~") (fun hg => "~wrap(n.b,0)~"))"; break;
 				}
 				case BindingRule.scalarUnderTest:{
-					// The parents on the path to the scalar, and the mask or guard among
+					// The parents on the way to the scalar, and the mask or guard among
 					// them where the two readings agree.
-					bool bound=n.op==BoundOp.lambda; auto length=p.extra&15,place=(p.extra>>4)&15; bool[] path; foreach(k;0..length) path~=((p.extra>>(8+k))&1)!=0;
-					auto arg=bound?leanType(pool.view(types[n.type]).fields[0]):null,env=bound?"(Binding.Env.cons (a := "~arg~") (some x) ρ)":"ρ";
-					string val(uint id){ return "("~name(id)~".eval ξ "~env~")"; }
-					uint[] parents,targets; auto id=bound?n.a:p.from,to=bound?nodes[p.to].a:p.to;
-					foreach(right;path){ parents~=id; targets~=to; id=right?nodes[id].b:nodes[id].a; to=right?nodes[to].b:nodes[to].a; }
-					auto same="(("~proofName(p.left)~".sound ξ ρ).trans ("~proofName(p.right)~".sound ξ ρ).symm)"; if(bound) same="(congrFun (Option.some.inj "~same~") x)";
+					auto route=result.massReadings[p.extra],path=route[1..$]; uint[] parents,targets; string[] envs=["ρ"]; size_t[] depths; auto id=p.from,goal=p.to;
+					foreach(turn;path){
+						parents~=id; targets~=goal; depths~=envs.length-1;
+						if(turn==2) envs~="(Binding.Env.cons (a := "~leanType(pool.view(types[nodes[id].type]).fields[0])~") (some x"~to!string(envs.length-1)~") "~envs[$-1]~")";
+						id=turned(id,turn); goal=turned(goal,turn);
+					}
+					string val(uint id,size_t depth_){ return "("~name(id)~".eval ξ "~envs[depth_]~")"; }
+					auto same="(("~proofName(p.left)~".sound ξ ρ).trans ("~proofName(p.right)~".sound ξ ρ).symm)"; foreach(j;1..envs.length) same="(congrFun (Option.some.inj "~same~") x"~to!string(j-1)~")";
 					auto eq="(Binding."~(type(at(id))==scalarType(Sort.boolean)?"test_active ":"value_active ")~same~" active)";
 					foreach_reverse(k,parent;parents){
-						auto node_=nodes[parent];
-						if(k==place) eq="("~(node_.op==BoundOp.guard?"Binding.guard_active":"Value.UnderMask.sound")~" (p := "~val(node_.a)~") (u := "~val(node_.b)~") (v := "~val(nodes[targets[k]].b)~") (fun active => "~eq~"))";
+						auto node_=nodes[parent]; auto d=depths[k];
+						if(nodes[parents[route[0]]].op==BoundOp.finiteSum&&k<=route[0]+1&&k>=route[0]){
+							eq=k>route[0]?"(fun x"~to!string(d)~" active => "~eq~")":"(Summation.range_active (n := "~val(node_.b,d)~") "~eq~")"; continue;
+						}
+						if(path[k]==2) eq="(congrArg some (funext (fun x"~to!string(d)~" => "~eq~")))";
+						else if(node_.op==BoundOp.conditional){
+							string part(uint c){ return "(Eq.refl "~val(c,d)~")"; }
+							if(k==route[0]) eq="(Binding.conditional_active_"~(path[k]==3?"right":"left")~" (p := "~val(node_.a,d)~") (u := "~val(turned(parent,path[k]),d)~") (v := "~val(turned(targets[k],path[k]),d)~") (fun active => "~eq~"))";
+							else eq="(Binding.conditional_congr "~(path[k]==0?eq:part(node_.a))~" "~(path[k]==1?eq:part(node_.b))~" "~(path[k]==3?eq:part(node_.c))~")";
+						}else if(k==route[0]) eq="("~(node_.op==BoundOp.guard?"Binding.guard_active":"Value.UnderMask.sound")~" (p := "~val(node_.a,d)~") (u := "~val(node_.b,d)~") (v := "~val(nodes[targets[k]].b,d)~") (fun active => "~eq~"))";
 						else if(node_.b==uint.max) eq="(congrArg "~valueOperation(node_)~" "~eq~")";
 						else{
-							auto fixed="(Eq.refl "~val(path[k]?node_.a:node_.b)~")";
+							auto fixed="(Eq.refl "~val(path[k]?node_.a:node_.b,d)~")";
 							eq="(congrArg₂ "~valueOperation(node_)~" "~(path[k]?fixed~" "~eq:eq~" "~fixed)~")";
 						}
 					}
-					proof=bound?".ofEq (fun ξ ρ => congrArg some (funext (fun x => "~eq~")))":".ofEq (fun ξ ρ => "~eq~")"; break;
+					proof=".ofEq (fun ξ ρ => "~eq~")"; break;
 				}
 				case BindingRule.scalarCalls:{
 					// Case by case, whether each leaf is there: the expression and what it

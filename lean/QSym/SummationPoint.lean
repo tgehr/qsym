@@ -1,4 +1,5 @@
 import QSym.Summation
+import QSym.Functions
 
 /-! Series whose terms vanish unless a test holds that a single index
 satisfies: a·i + c = t for naturals has the solution (t-c)/a where c is at
@@ -9,6 +10,20 @@ compares with zero, a sum of multiples of the index and of terms without it. -/
 
 set_option linter.unusedSectionVars false
 namespace QSym.Summation
+
+/-- The rows of a finite sum are only read below the number of them. -/
+theorem range_active {α : Type} [AddCommMonoid α] {f g : ℕ → Option α} {n : Option ℕ}
+    (h : ∀ k, Functions.ltN.apply (some k) n = some true → f k = g k) :
+    rangeValue (some f) n = rangeValue (some g) n := by
+  rcases n with _ | n
+  · rfl
+  have e : ∀ i ∈ Finset.range n, f i = g i := fun i hi =>
+    h i (by simp [Function2.apply, Functions.ltN, Finset.mem_range.mp hi])
+  show finite _ f = finite _ g
+  unfold finite
+  have d : (∀ i ∈ Finset.range n, (f i).isSome) ↔ ∀ i ∈ Finset.range n, (g i).isSome :=
+    forall₂_congr (fun i hi => by rw [e i hi])
+  simp only [d, Finset.sum_congr rfl (fun i hi => congrArg (Option.getD · 0) (e i hi))]
 
 /-- The integer term is p·i + c less q·i + t. -/
 def Split (E : ℕ → Option ℤ) (p q : ℕ) (c t : Option ℕ) : Prop := ∀ i : ℕ,

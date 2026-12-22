@@ -539,6 +539,21 @@ private Case[] cases(){
 		Case("GuardOfConjunctionKept","λ(p:𝔹).λ(f:ℕ→𝔹).λ(n:ℕ).f(n)∧guard(p,f(n))","λ(p:𝔹). λ(f:ℕ→𝔹). λ(n:ℕ). f(n)∧(guard(p,f(n)))"),
 		Case("GuardOfArgument","λ(p:𝔹).λ(f:ℕ→ℕ).λ(n:ℕ).f(guard(p,f(guard(1≤n,n sub 1))))","λ(p:𝔹). λ(f:ℕ→ℕ). λ(n:{n:ℕ | p∧n≠0}). f(f(n sub 1))"),
 		Case("GuardOfCall","λ(f:ℕ→ℕ).λ(g:ℕ→ℝ).λ(n:ℕ).[guard(defined(f(n)),n≤3)]*g(n)","λ(f:ℕ→ℕ). λ(g:ℕ→ℝ). λ(n:{n:ℕ | (n∈domain(f))}). [n≤3]·g(n)"),
+		// Scalars under a test inside the functions, sums and tuples below it.
+		Case("InnerCount","λ(f:ℕ→ℝ).λ(n:ℕ).[n=3]*(∑(k:ℕ).[k<n]*f(k))","λ(f:ℕ→ℝ). λ(n:ℕ). [n=3]·(f(0)+f(1)+f(2))"),
+		Case("InnerCountZero","λ(f:ℕ→ℝ).λ(n:ℕ).[n=0]*(∑(k:ℕ).[k<n]*f(k))","λ(f:ℕ→ℝ). λ(n:ℕ). (0:ℝ)"),
+		Case("InnerCountGuard","λ(f:ℕ→ℝ).λ(n:ℕ).guard(n=2,∑(k:ℕ).[k<n]*f(k))","λ(f:ℕ→ℝ). λ(n:{n:ℕ | n=2}). f(0)+f(1)"),
+		Case("InnerPair","λ(f:ℕ×ℕ→ℝ).λ(n:ℕ).[n=2]*f((n,n+1))","λ(f:ℕ^2→ℝ). λ(n:ℕ). [n=2]·f(2,3)"),
+		Case("InnerVariable","λ(f:ℕ→ℝ).λ(n:ℕ).if n≤0 then f(n) else f(n sub 1)","λ(f:ℕ→ℝ). λ(n:ℕ). [n=0]·f(0)+[n≠0]·f(n sub 1)"),
+		Case("InnerFunction","λ(n:ℕ).λ(f:ℕ→ℝ).[n=2]*f(n+1)","λ(n:ℕ). λ(f:ℕ→ℝ). [n=2]·f(3)"),
+		Case("InnerFunctionTwo","λ(n:ℕ).λ(k:ℕ).λ(f:ℕ→ℝ).[k<n]*f(floorN((n:ℝ)-k))","λ(n:ℕ). λ(k:ℕ). λ(f:ℕ→ℝ). [k<n]·f(n sub k)"),
+		Case("InnerRow","λ(n:ℕ).λ(f:ℕ→ℝ).∑(k:ℕ).[k<n]*f(floorN(min(k,n)))","λ(n:ℕ). λ(f:ℕ→ℝ). ∑(k:ℕ). [k<n]·(f(k))"),
+		Case("InnerRowReversed","λ(n:ℕ).λ(f:ℕ→ℝ).∑(k:ℕ).[k<n]*f(floorN((n:ℝ)-1-k))","λ(n:ℕ). λ(f:ℕ→ℝ). ∑(k:ℕ). [k<n]·(f(k))"),
+		Case("InnerRowOutside","λ(f:ℕ→ℝ).λ(n:ℕ).[n=2]*(∑(k:ℕ).[k<n+1]*f(n+k))","λ(f:ℕ→ℝ). λ(n:ℕ). [n=2]·(f(2)+f(3)+f(4))"),
+		Case("InnerRowClosed","λ(f:ℕ→ℝ).∑(k:ℕ).[k<100]*f(floorN(min(k,120)))","λ(f:ℕ→ℝ). ∑(k:ℕ). [k<100]·(f(k))"),
+		Case("InnerChoose","λ(n:ℕ).[n=2]*(∑(k:ℕ).[k<7]*choose(n,k))","λ(n:ℕ). ([n=2]·4:ℕ)"),
+		Case("InnerChoice","λ(f:ℕ→ℕ→ℕ).λ(n:ℕ).if n=0 then f(n) else f(n+1)","λ(f:ℕ→ℕ→ℕ). λ(n:ℕ). (if n=0 then f(0) else f(n+1))"),
+		Case("InnerKept","λ(f:ℕ→ℝ).λ(n:ℕ).[n≤3]*f(n)","λ(f:ℕ→ℝ). λ(n:ℕ). [n≤3]·f(n)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -607,6 +622,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("JoinedMasks")==0&&c.name!="JoinedMasksKept") enforce(code.indexOf("_mask_disjoint ")>=0||code.indexOf("_mask_extended")>=0,c.name);
 		if(c.name.indexOf("FloorDifference")==0) enforce((code.indexOf("natural_floor_difference")>=0)==(c.name!="FloorDifferenceKept"),c.name);
 		if(c.name.indexOf("GuardOf")==0) enforce((code.indexOf("Binding.guard_")>=0||code.indexOf("Binding.apply_guarded ")>=0)==(c.name!="GuardOfMaskKept"&&c.name!="GuardOfConjunctionKept"),c.name);
+		if(c.name.indexOf("Inner")==0) enforce((code.indexOf("Binding.value_active ")>=0||code.indexOf("Binding.test_active ")>=0)==(c.name!="InnerKept")&&(code.indexOf("Summation.range_active ")>=0)==(c.name=="InnerRow"||c.name=="InnerRowReversed"||c.name=="InnerRowClosed"),c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;
