@@ -59,7 +59,7 @@ private void run(string directory=""){
 		// A shifted recursion keeps its base test at the offset, which the
 		// linear solver reads as an order-one recurrence.
 		bool shifted=c.name.indexOf("Shifted")==0;
-		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput") enforce(proof.indexOf("AffineRecurrence.solve")>=0||shifted&&proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
+		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput") enforce(proof.indexOf("AffineRecurrence.solve")>=0||proof.indexOf("Recursion.affine_value ")>=0||shifted&&proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
 		if(shifted) enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}

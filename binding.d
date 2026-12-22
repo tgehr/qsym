@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,scalarUnderTest,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,scalarUnderTest,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1831,6 +1831,41 @@ final class Bindings{
 			else if(lf==of) law="same "; else{ law=lf?"pair ":"swap "; with_=lf?null:names?names.ha~" ":null; }
 			s.first=turned&&lb?sum(o.first,l.first):sum(l.first,o.first); s.second=turned&&ob?sum(o.second,l.second):sum(l.second,o.second);
 			state(t,s,names?"Recursion.join_"~law~with_~l.proof~" "~o.proof:null);
+			return true;
+		}
+		return read(id,r);
+	}
+	// A term of a recursion that is a·x+r for a value x, by its sums and its
+	// products with terms that do not read the recursion, the variable of that
+	// index: a, as a term of the scope around by `lower`, and r. With names for
+	// the terms and for x, the products and the sums, the proof that it is this.
+	private static struct AffineSplit { BoundTerm factor,rest; string proof; }
+	private static struct AffineNames { string delegate(uint) @safe value,factor; string call,add,mul,ha,hm,one; }
+	private bool affineSplit(uint id,uint x,uint recursion,Scope home,TypeId field,scope BoundTerm delegate(uint) @safe lower,out AffineSplit r,const(AffineNames)* names=null){
+		auto product=scalarOperator(field,TensorOp.mul),plus=scalarOperator(field,TensorOp.add),one=scalar(home,arena.number(Number(1),elementSort(field)));
+		void state(uint t,ref AffineSplit s,string proof){
+			if(!names) return; string f=s.factor==BoundTerm.init?null:"("~names.mul~" "~names.factor(s.factor.id)~" "~names.call~")",o=s.rest==BoundTerm.init?null:names.value(s.rest.id);
+			s.proof="("~proof~" : "~names.value(t)~" = "~(!f.length?o:!o.length?f:"("~names.add~" "~f~" "~o~")")~")";
+		}
+		bool read(uint t,out AffineSplit s){
+			if(t==x){ s.factor=one; state(t,s,names?"Recursion.unit_factor "~names.hm~" "~names.one~" rfl":null); return true; }
+			if(!depends(at(t),recursion)){ s.rest=at(t); state(t,s,"rfl"); return true; }
+			auto q=nodes[t]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
+			auto v=arena.view(arena.at(q.data)),m=arena.view(product),a=arena.view(plus); string both=names?names.ha~" "~names.hm~" ":null; AffineSplit l,o;
+			if(v.op==a.op&&v.value==a.value){
+				if(!read(q.a,l)||!read(q.b,o)) return false;
+				bool lf=l.factor!=BoundTerm.init,lr=l.rest!=BoundTerm.init,of=o.factor!=BoundTerm.init,or=o.rest!=BoundTerm.init;
+				BoundTerm sum(BoundTerm y,BoundTerm z){ return y==BoundTerm.init?z:z==BoundTerm.init?y:primitive(plus,[y,z]); }
+				s.factor=sum(l.factor,o.factor); s.rest=sum(l.rest,o.rest); if(!names){ return true; }
+				auto law=!lf?or?"split_rest_both "~names.ha:"split_last "~names.ha:!of?lr?"split_both_rest "~names.ha:"split_first":
+					lr&&or?"split_both "~both:lr?"split_both_first "~both:or?"split_first_both "~both:"join_same "~both;
+				state(t,s,"Recursion."~law~" "~l.proof~" "~o.proof); return true;
+			}
+			if(v.op!=m.op||v.value!=m.value) return false;
+			bool after=depends(at(q.a),recursion); auto k=after?q.b:q.a; if(depends(at(k),recursion)) return false;
+			auto c=lower(k); if(c==BoundTerm.init||!read(after?q.a:q.b,l)) return false;
+			s.factor=primitive(product,[c,l.factor]); if(l.rest!=BoundTerm.init) s.rest=primitive(product,after?[l.rest,at(k)]:[at(k),l.rest]);
+			state(t,s,!names?null:"Recursion."~(l.rest!=BoundTerm.init?"split_scale_":"scale_")~(after?"after ":"before ")~(l.rest!=BoundTerm.init?both:names.hm~" ")~names.factor(c.id)~" "~l.proof);
 			return true;
 		}
 		return read(id,r);
@@ -20906,6 +20941,96 @@ final class Bindings{
 			}
 			return Result(uint.max,uint.max);
 		}
+		// The readings of recursions with an affine step, in massReadings, or
+		// uint.max.
+		Table!(uint,uint) affineReadings;
+		// Whether a recursion on the naturals calls itself only at n-1, in sums
+		// and products and under tests, somewhere times a parameter, whose binder
+		// is opened.
+		bool parameterStep(uint fn){
+			auto lam=nodes[nodes[fn].a],field=pool.view(types[nodes[fn].type]).fields[1]; Sort sort;
+			if(lam.op!=BoundOp.lambda||!pool.scalarSort(field,sort)||!numeric(sort)) return false;
+			auto product=arena.view(scalarOperator(field,TensorOp.mul)),plus=arena.view(scalarOperator(field,TensorOp.add)); bool plain=true,scaled;
+			void parameter(uint x,ref bool found){
+				if(nodes[x].op==BoundOp.scalar&&arena.isNumber(arena.at(nodes[x].data))) return;
+				auto ctx=context(at(x)); Sort s;
+				foreach(i;0..contexts[ctx.index].length) if(depends(at(x),cast(uint)i)&&(i<2||pool.scalarSort(type(variable(ctx,cast(uint)i)),s))) plain=false;
+				found=true;
+			}
+			void walk(uint x,bool found){
+				if(!plain||!depends(at(x),1)) return;
+				auto q=nodes[x]; ulong k;
+				if(q.op==BoundOp.apply){
+					if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=1||!countdownArgument(q.b,k)||k!=1) plain=false; else scaled|=found;
+					return;
+				}
+				if(q.op==BoundOp.conditional||q.op==BoundOp.guard||primitiveOp(x,Op.mask)){
+					if(depends(at(q.a),1)){ plain=false; return; }
+					walk(q.b,found); if(q.op==BoundOp.conditional) walk(q.c,found); return;
+				}
+				if(q.op!=BoundOp.primitive||q.b==uint.max){ plain=false; return; }
+				auto v=arena.view(arena.at(q.data));
+				if(v.op==plus.op&&v.value==plus.value){ walk(q.a,found); walk(q.b,found); return; }
+				bool left=depends(at(q.a),1); if(v.op!=product.op||v.value!=product.value||left&&depends(at(q.b),1)){ plain=false; return; }
+				parameter(left?q.b:q.a,found); walk(left?q.a:q.b,found);
+			}
+			walk(lam.a,false); return plain&&scaled;
+		}
+		// For the rows `fn` of a recursion on the naturals that has at n+1 the value
+		// a·f(n)+h(n+1), and c at 0: the value c·a^n+∑ k<n, a^k·h(n-k), closed
+		// where `closed` asks for it. Its term, a, c and h as a term on one more
+		// variable, the factor of f(n) and the rest of the row at n+1, and the
+		// proofs that a is there, that the row at 0 is c, of the normal form of the
+		// one at n+1, that the factor is a and that the rest and h(n+1) have one
+		// normal form.
+		uint[] affineReading(BoundTerm fn,Scope ctx,bool closed,uint depth){
+			uint[] none; auto field=pool.view(type(fn)).fields[1],nat=scalarType(Sort.natural); Sort sort;
+			if(!pool.scalarSort(field,sort)||sort==Sort.complex||!programBody(fn)) return none;
+			auto product=scalarOperator(field,TensorOp.mul),plus=scalarOperator(field,TensorOp.add),outer=contexts[ctx.index].length;
+			auto cg=push(ctx,type(fn)),cm=push(cg,nat),cx=push(ctx,nat),cs=push(cx,nat),source=lambda(fn);
+			BoundTerm raised(BoundTerm x,Scope c){
+				uint[] shift; auto extra=contexts[c.index].length-contexts[context(x).index].length;
+				foreach(i;0..contexts[context(x).index].length) shift~=cast(uint)(i+extra); return rename(x,c,shift);
+			}
+			BoundTerm natural(Scope c,ulong k){ return scalar(c,arena.natural_(k)); }
+			BoundTerm successor(BoundTerm i){ return primitive(arena.call(Builtin.addN,[arena.natural_(0),arena.natural_(0)]),[i,natural(context(i),1)]); }
+			BoundTerm less(BoundTerm i,BoundTerm j){ return primitive(arena.call(Builtin.subN,[arena.natural_(0),arena.natural_(0)]),[i,j]); }
+			BoundTerm powered(BoundTerm x,BoundTerm n){
+				auto f=sort==Sort.natural?Builtin.powNN:sort==Sort.integer?Builtin.powZN:sort==Sort.rational?Builtin.powQN:Builtin.powRN;
+				return primitive(arena.call(f,[arena.number(Number(0),sort),arena.natural_(0)]),[x,n]);
+			}
+			auto zero=lambda(apply(apply(raised(source,cg),variable(cg,0)),natural(cg,0))),step=lambda(lambda(apply(apply(raised(source,cm),variable(cm,1)),successor(variable(cm,0)))));
+			auto base=tryForward(zero),row=tryForward(step);
+			if(base==uint.max||row==uint.max||nodes[base].op!=BoundOp.lambda||nodes[row].op!=BoundOp.lambda||nodes[nodes[row].a].op!=BoundOp.lambda) return none;
+			auto c=outside(nodes[base].a,1,ctx); if(c==BoundTerm.init) return none;
+			auto body=nodes[nodes[row].a].a,ct=context(at(body)); AffineSplit split;
+			if(!affineSplit(body,apply(variable(ct,1),variable(ct,0)).id,1,ctx,field,(uint id)=>outside(id,2,ctx),split)||split.factor==BoundTerm.init||split.rest==BoundTerm.init) return none;
+			auto a=tryForward(split.factor); if(a==uint.max||containsFixed(a)||!isTrue(tryForward(defined(at(a))),true)) return none;
+			// The rest at n as a term h(x) of x=n+1, which it may read as that sum.
+			BoundTerm[] kept=[variable(cx,0),bottom(cx,type(fn))]; foreach(i;0..outer) kept~=variable(cx,cast(uint)(i+1));
+			auto rest=substitute(split.rest,cx,kept),before=less(variable(cx,0),natural(cx,1));
+			BoundTerm later(uint id) @safe{
+				auto q=nodes[id]; ulong k;
+				if(!depends(at(id),0)) return at(id);
+				if(primitiveOp(id,Op.builtin)&&arena.view(arena.at(q.data)).value==Builtin.addN&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==0&&naturalLiteral(q.b,k)&&k==1) return variable(cx,0);
+				if(q.op==BoundOp.variable||bindsVariable(q.op)){ BoundTerm[] v=[before]; foreach(i;0..outer) v~=variable(cx,cast(uint)(i+1)); return substitute(at(id),cx,v); }
+				BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) children~=later(c);
+				return rebuild(at(id),cx,children);
+			}
+			auto shifted=tryForward(lambda(later(rest.id))); if(shifted==uint.max||nodes[shifted].op!=BoundOp.lambda||containsFixed(shifted)) return none;
+			auto h=nodes[shifted].a; while(nodes[h].op==BoundOp.guard) h=nodes[h].b;
+			BoundTerm termAt(BoundTerm x){
+				auto to=context(x); auto extra=contexts[to.index].length-outer; BoundTerm[] v=[x]; foreach(i;0..outer) v~=variable(to,cast(uint)(i+extra)); return substitute(at(h),to,v);
+			}
+			auto alone=lambda(rest),stepped=lambda(termAt(successor(variable(cx,0)))),common=tryForward(alone); if(common==uint.max||tryForward(stepped)!=common) return none;
+			auto summand=primitive(product,[powered(raised(at(a),cs),variable(cs,0)),termAt(less(variable(cs,1),variable(cs,0)))]);
+			auto target=inheritHint(fn,lambda(primitive(plus,[primitive(product,[raised(c,cx),powered(raised(at(a),cx),variable(cx,0))]),finiteSum(lambda(summand),variable(cx,0))]))),solved=tryForward(target);
+			if(solved==uint.max||containsFixed(solved)||containsPower(solved)||closed&&holdsSum(solved)) return none;
+			uint[] reading=[target.id,a,c.id,h,split.factor.id,split.rest.id]; bool replayed=true;
+			void keep(BoundTerm x,uint output){ auto r=visit(x,depth+1); replayed&=r.output==output; reading~=r.proof; }
+			keep(defined(at(a)),scalar(ctx,arena.boolean(true)).id); keep(zero,base); keep(step,row); keep(split.factor,a); keep(alone,common); keep(stepped,common);
+			return replayed?reading:none;
+		}
 		// The readings of recursions with the rows of Pascal's triangle, in
 		// massReadings, or uint.max.
 		Table!(uint,uint) pascalReadings;
@@ -34465,6 +34590,35 @@ final class Bindings{
 						return Result(next.id,uint.max);
 					}
 				}
+				// A recursion whose value at n+1 is a times the value at n and a
+				// term h(n+1), for a parameter a, is a power of a and the sum of
+				// a^k·h(n-k), where the solvers leave it or read a power of a
+				// matrix and that sum is closed.
+				if(!unit&&domains&&v.fields[0]==scalarType(Sort.natural)&&!readAsItIs(fn.id)){
+					auto known=affineReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						known=uint.max;
+						if(parameterStep(fn.id)){
+							// The recursion as it is, and then so.
+							asTheyAre~=fn.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
+							auto direct=tryForward(fn); bool open=direct==uint.max||containsFixed(direct);
+							if(open||containsPower(direct)){
+								auto reading=affineReading(at(node(fn).a),context(fn),!open,depth);
+								if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+							}
+						}
+						affineReadings.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedAffine,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
 				// A recursion on two naturals whose rows are those of Pascal's
 				// triangle, with a factor for each of its two calls, is a binomial
 				// coefficient times powers of these.
@@ -43205,6 +43359,12 @@ final class Bindings{
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedGiven) foreach(k,x;result.massReadings[p.extra][1..6]) if(k!=2&&x!=uint.max) stack~=x;
 		// The rows along a difference name their steps in terms of the call.
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedDiagonal) stack~=result.massReadings[p.extra][1..6];
+		// An affine step names its ratio, the value at zero and its term, and the
+		// factor and the rest of its row with the unit and the call.
+		foreach(p;result.proofs) if(p.rule==BindingRule.fixedAffine){
+			auto reading=result.massReadings[p.extra],row=nodes[nodes[result.proofs[reading[8]].to].a].a,ct=context(at(row));
+			stack~=reading[1..6]; stack~=[apply(variable(ct,1),variable(ct,0)).id,scalar(context(at(p.from)),arena.number(Number(1),elementSort(pool.view(types[nodes[p.from].type]).fields[1]))).id];
+		}
 		// The rows of Pascal's triangle name the calls, the factors and the unit.
 		foreach(p;result.proofs) if(p.rule==BindingRule.pascalTriangle){
 			foreach(x;result.massReadings[p.extra][4..17]) if(x!=uint.max) stack~=x;
@@ -43746,7 +43906,7 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedShift){ rankedStep[p.from]=true; rankedStep[nodes[nodes[p.to].a].a]=true; }
 			// So does one that is a polynomial in its accumulator, and those of its
 			// coefficients.
-			if(p.rule==BindingRule.pascalTriangle) rankedStep[p.from]=true;
+			if(p.rule==BindingRule.pascalTriangle||p.rule==BindingRule.fixedAffine) rankedStep[p.from]=true;
 			if(p.rule==BindingRule.fixedComponents){
 				// The recursion and those on its components, through their bodies.
 				rankedStep[p.from]=true; auto reading=result.massReadings[p.extra]; size_t at_=2;
@@ -50748,6 +50908,31 @@ final class Bindings{
 					string solved(uint side){ return "(congrFun (Option.some.inj "~sound(proofs_[4+side])~"))"; }
 					stepPrefix~="set_option maxHeartbeats 2000000 in\n";
 					proof=".ofEq (fun ξ ρ => Recursion.fixed_diagonal "~picks~"\n    "~along(0)~"\n    "~along(1)~"\n    "~solved(0)~" "~solved(1)~")"; break;
+				}
+				case BindingRule.fixedAffine:{
+					// The rows at 0 and at n+1, for any function, as c and as the sum of
+					// a times the value at n and the term at n+1.
+					auto reading=result.massReadings[p.extra],fnType=types[nodes[p.from].type],field=pool.view(fnType).fields[1],sort=elementSort(field);
+					auto src=to!string(p.from)~dimArg~" γ ξ ρ",add=tensorOperation(field,TensorOp.add),mul=tensorOperation(field,TensorOp.mul),lam=nodes[nodes[p.from].a],home=context(at(p.from));
+					string sound(uint q){ return "(Option.some.inj (Binding.Reduction.sound "~proofName(q)~" ξ ρ))"; }
+					string at_(uint q){ return "(congrFun "~sound(q)~" n)"; }
+					auto letter=sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q",suffix=sort==Sort.natural?"natural":sort==Sort.integer?"integer":sort==Sort.rational?"rational":"real";
+					auto pow_=sort==Sort.natural?"NN":sort==Sort.integer?"ZN":sort==Sort.rational?"QN":"RN";
+					auto ha="("~(sort==Sort.real_?"rfl":"AffineRecurrence.add"~letter)~" : "~add~" = Value.add)",hm="("~(sort==Sort.real_?"rfl":"AffineRecurrence.mul"~letter)~" : "~mul~" = Value.mul)";
+					enum Nt="Binding.Env.cons (a := .scalar .natural)"; auto given="(Binding.Env.cons (a := "~leanType(fnType)~") (some g) ρ)",env="("~Nt~" (some n) "~given~")";
+					string value(uint id){ return "("~name(id)~".eval ξ "~env~")"; }
+					string factor(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					auto row=nodes[nodes[result.proofs[reading[8]].to].a].a,ct=context(at(row)),one=scalar(home,arena.number(Number(1),sort)); AffineSplit split;
+					auto names=new AffineNames(&value,&factor,value(apply(variable(ct,1),variable(ct,0)).id),add,mul,ha,hm,"((Numeric.calculate_sound ξ n"~to!string(nodes[one.id].data)~" 1 rfl)"~(sort==Sort.real_?".trans (congrArg some Rat.cast_one)":"")~")");
+					enforce(affineSplit(row,apply(variable(ct,1),variable(ct,0)).id,1,home,field,(uint id)=>outside(id,2,home),split,names)&&split.factor.id==reading[4]&&split.rest.id==reading[5],"missing affine step");
+					auto next="(((congrFun (Option.some.inj (body"~src~" g)) (n+1)).symm.trans (Recursion.one_at (Recursion.nat_successor n) (fun x => "~name(lam.a)~".eval ξ ("~Nt~" (some x) "~given~"))).symm).trans
+      ((congrFun (Option.some.inj (congrFun "~sound(reading[8])~" g)) n).trans "~split.proof~
+						")).trans
+      (congrArg₂ "~add~" (congrArg₂ "~mul~" (Binding.Reduction.sound "~proofName(reading[9])~" ξ ρ) rfl) ("~at_(reading[10])~".trans "~at_(reading[11])~".symm))";
+					stepPrefix~="set_option maxHeartbeats 1000000 in\n";
+					proof=".ofEq (fun ξ ρ => (fixed"~src~").trans (congrArg some (funext (Recursion.affine_value (pow := Functions.pow"~pow_~".apply) (A := "~name(reading[1])~".eval ξ ρ) (C := "~name(reading[2])~".eval ξ ρ)\n"~
+						"    (h := fun x => "~name(reading[3])~".eval ξ ("~Nt~" x ρ)) "~ha~" "~hm~" Recursion.power_"~suffix~" (Binding.Reduction.sound "~proofName(reading[6])~" ξ ρ)\n"~
+						"    (fun g => (congrFun (Option.some.inj (body"~src~" g)) 0).symm.trans (congrFun "~sound(reading[7])~" g)) (fun g n => "~next~")))))"; break;
 				}
 				case BindingRule.pascalTriangle:{
 					// The rows as those of Pascal's triangle, for any function at any two

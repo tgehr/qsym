@@ -180,6 +180,7 @@ import QSym.RecursionMoment
 import QSym.RecursionWeight
 import QSym.RecursionLinear
 import QSym.RecursionSpan
+import QSym.RecursionAffine
 import QSym.RecursionPascal
 import QSym.RecursionDiagonal
 import QSym.RecursionGiven

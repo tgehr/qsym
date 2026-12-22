@@ -124,7 +124,7 @@ private Case[] cases(){
 		Case("RootRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else sqrt(2)*f(n sub 1)","λ(n:ℕ). sqrt(2)^n"),
 		Case("RootRatioScaled","λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else sqrt(2)*f(n sub 1))(k)","λ(k:ℕ). 3·sqrt(2)^k"),
 		Case("RootRatioInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/sqrt(2)","λ(n:ℕ). (1/2·sqrt(2))^n"),
-		Case("RootAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/sqrt(2)+1","λ(n:ℕ). get(((((1/2·sqrt(2),(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ))),0)"),
+		Case("RootAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/sqrt(2)+1","λ(n:ℕ). (-sqrt(2)-2)·(1/2·sqrt(2))^n+(1/2·sqrt(2))^n+sqrt(2)+2"),
 		Case("LogRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else log(2)*f(n sub 1)","λ(n:ℕ). log(2)^n"),
 		Case("LogRatioInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(2)","λ(n:ℕ). (log(2)⁻¹)^n"),
 		Case("LogRatioRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(3/2)","λ(n:ℕ). ((-log(2)+log(3))⁻¹)^n"),
@@ -319,6 +319,12 @@ private Case[] cases(){
 		Case("GivenRatio","λ(x:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else g(n sub 1)/x","λ(x:ℝ). λ(n:{n:ℕ | n=0∨x≠0}). [n≠0]·(x⁻¹)^n+[n=0]"),
 		Case("GivenDifference","λ(p:ℝ).λ(m:ℕ).λ(k:ℕ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then (k sub m:ℝ) else p*g(n sub 1)","λ(p:ℝ). λ(m:ℕ). λ(k:ℕ). λ(n:{n:ℕ | m≤k}). (k-m)·p^n"),
 		Case("GivenKept","λ(v:ℕ→ℝ).μ(g:ℕ→ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).if n=0 then v(a) else 2*g(n sub 1)(a)","λ(v:ℕ→ℝ). λ(n:ℕ). λ(a:ℕ). v(a)·2^n"),
+		// Affine steps with a parameter as their factor.
+		Case("AffineComplement","λ(p:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*g(n sub 1)+(1-p)","λ(p:ℝ). λ(n:ℕ). -p^n+1"),
+		Case("AffineGeometric","λ(q:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else q*g(n sub 1)+1","λ(q:ℝ). λ(n:ℕ). [q≠1]·((q^n-1)·(q-1)⁻¹)+[q=1]·n"),
+		Case("AffineForcing","λ(p:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1-p)*g(n sub 1)+p*2^n","λ(p:ℝ). λ(n:ℕ). p·([p≠-1]·((-2·2^n+2·(-p+1)^n)·(-p-1)⁻¹)+[p=-1]·(2^n·n))+(-p+1)^n"),
+		Case("AffineIndexed","λ(p:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*g(n sub 1)+n","λ(p:ℝ). λ(n:ℕ). [p≠1]·((p·p^n-(p-1)·n-p)·((p-1)^2)⁻¹)+[p=1]·(n·(1/2·n+1/2))"),
+		Case("AffineUnknown","λ(a:ℝ).λ(v:ℕ→ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else a*g(n sub 1)+v(n)","λ(a:ℝ). λ(v:ℕ→ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(v(n sub x)·a^x)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -628,7 +634,7 @@ private Case[] cases(){
 		Case("BoundBase","λ(u:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then u else 2*f(n sub 1)","λ(u:ℕ). λ(n:ℕ). u·2^n"),
 		Case("BoundRatio","λ(q:ℝ).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(k)","λ(q:ℝ). λ(k:ℕ). q^k"),
 		Case("BoundAtFive","λ(q:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else q*f(n sub 1))(5)","λ(q:ℝ). q^5"),
-		Case("BoundAffine","λ(q:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else q*f(n sub 1)+1","λ(q:ℝ). λ(n:ℕ). get(((((q,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+		Case("BoundAffine","λ(q:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else q*f(n sub 1)+1","λ(q:ℝ). λ(n:ℕ). [q≠1]·((q^n-1)·(q-1)⁻¹)+[q=1]·n"),
 		// The components of a vector parameter are opened the same way.
 		Case("BoundComponents","λ(p:ℕ^2).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then get(p,1) else get(p,0)*f(n sub 1)","λ(p:ℕ^2). λ(n:ℕ). (get(p,1))·(get(p,0))^n"),
 		Case("BoundComponentRatio","λ(p:ℝ^2).λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else get(p,0)*f(n sub 1))(k)","λ(p:ℝ^2). λ(k:ℕ). (get(p,0))^k"),
@@ -637,11 +643,11 @@ private Case[] cases(){
 		// Opened, a parameter that a coefficient computes with leaves a
 		// primitive over scalars in the body, and so does an argument put in
 		// for it: each is the scalar that it computes.
-		Case("BoundCompound","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). get(((((c+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
-		Case("BoundComplement","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else c+(1-c)*f(n sub 1)","λ(c:ℝ). λ(n:ℕ). get(((((-c+1,c),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
-		Case("BoundScaled","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (2*c)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). get(((((2·c,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
-		Case("BoundForcing","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1-p)*f(n sub 1)+p*2^n","λ(p:ℝ). λ(n:ℕ). get(((((-p+1,(2:ℝ)),((0:ℝ),(2:ℝ)))^n)@((1:ℝ),p)),0)"),
-		Case("BoundIndexed","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*f(n sub 1)+(1-p)*n","λ(p:ℝ). λ(n:ℕ). get(((((p,-p+1,-p+1),((0:ℝ),(1:ℝ),(1:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)))^n)@((0:ℝ),(0:ℝ),(1:ℝ))),0)"),
+		Case("BoundCompound","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [c≠0]·(c⁻¹·(c+1)^n-c⁻¹)+[c=0]·n"),
+		Case("BoundComplement","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else c+(1-c)*f(n sub 1)","λ(c:ℝ). λ(n:ℕ). -(-c+1)^n+1"),
+		Case("BoundScaled","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (2*c)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [c≠1/2]·(((2·c)^n-1)·(2·c-1)⁻¹)+[c=1/2]·n"),
+		Case("BoundForcing","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1-p)*f(n sub 1)+p*2^n","λ(p:ℝ). λ(n:ℕ). p·([p≠-1]·((-2·2^n+2·(-p+1)^n)·(-p-1)⁻¹)+[p=-1]·(2^n·n))+(-p+1)^n"),
+		Case("BoundIndexed","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*f(n sub 1)+(1-p)*n","λ(p:ℝ). λ(n:ℕ). [p≠1]·((-p·p^n-(-p+1)·n+p)·(p-1)⁻¹)"),
 		// Parameters in the arithmetic around the call and at the start.
 		Case("BoundDrift","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+2*p-p","λ(p:ℝ). λ(n:ℕ). p·n"),
 		Case("BoundStart","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then p else f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·n+p"),
@@ -683,7 +689,7 @@ private Case[] cases(){
 		Case("BoundOrderAffine","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if c>0 then 2 else 3)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). get((((([0<c]·2+[c≤0]·3,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ))),0)"),
 		Case("BoundOrderLinear","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+(if c>0 then 2 else 1)*f(n sub 2)","λ(c:ℝ). λ(n:ℕ). get((((((0:ℝ),(1:ℝ),(0:ℝ)),([0<c]·2+[c≤0],(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ),(1:ℝ))),0)"),
 		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),
-		Case("AppliedTerm","λ(u:ℝ).(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(2*u)","λ(u:ℝ). λ(n:ℕ). get(((((2·u+1,(1:ℝ)),((0:ℝ),(1:ℝ)))^n)@((0:ℝ),(1:ℝ))),0)"),
+		Case("AppliedTerm","λ(u:ℝ).(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(2*u)","λ(u:ℝ). λ(n:ℕ). [u≠0]·(u⁻¹·(1/2)·(2·u+1)^n-u⁻¹·(1/2))+[u=0]·n"),
 		// A recursion that reads its values only through their sum below the
 		// argument, through the recursion on those sums, read at the
 		// predecessor or up to the argument.
@@ -782,6 +788,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("TupleTotal")==0) enforce(proof.indexOf("SetFixed.defined_choice ")>=0,c.name~" missing domain of a choice of tuples");
 		if(c.name.indexOf("Given")==0) enforce(proof.indexOf("Recursion.given ")>=0,c.name~" missing solution for a given value");
 		if(c.name.indexOf("Diagonal")==0) enforce(proof.indexOf("Recursion.fixed_diagonal ")>=0,c.name~" missing recursions along the differences");
+		if(c.name.indexOf("Affine")==0) enforce(proof.indexOf("Recursion.affine_value ")>=0,c.name~" missing power of the factor");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");
