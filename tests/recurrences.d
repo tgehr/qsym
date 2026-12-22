@@ -124,7 +124,7 @@ private Case[] cases(){
 		Case("RootRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else sqrt(2)*f(n sub 1)","λ(n:ℕ). sqrt(2)^n"),
 		Case("RootRatioScaled","λ(k:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else sqrt(2)*f(n sub 1))(k)","λ(k:ℕ). 3·sqrt(2)^k"),
 		Case("RootRatioInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/sqrt(2)","λ(n:ℕ). (1/2·sqrt(2))^n"),
-		Case("RootAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/sqrt(2)+1","λ(n:ℕ). (-sqrt(2)-2)·(1/2·sqrt(2))^n+(1/2·sqrt(2))^n+sqrt(2)+2"),
+		Case("RootAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/sqrt(2)+1","λ(n:ℕ). (-sqrt(2)-1)·(1/2·sqrt(2))^n+sqrt(2)+2"),
 		Case("LogRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else log(2)*f(n sub 1)","λ(n:ℕ). log(2)^n"),
 		Case("LogRatioInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(2)","λ(n:ℕ). (log(2)⁻¹)^n"),
 		Case("LogRatioRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(3/2)","λ(n:ℕ). ((-log(2)+log(3))⁻¹)^n"),
@@ -375,7 +375,7 @@ private Case[] cases(){
 		Case("ProductAtThree","λ(g:ℕ→ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n))(3)","λ(g:ℕ→ℝ). g(1)·g(2)·g(3)"),
 		Case("ProductAffineKept","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n)+1","λ(g:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(f(n sub 1)·g(n)+1)+[n=0]"),
 		// Orders of a natural and a quotient, by the dividend.
-		Case("SkippedForced","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","λ(n:ℕ). (-n+2^divN(n,2)+2^divN(n,2)·(n+4-2·divN(n,2))-4:ℝ)"),
+		Case("SkippedForced","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","λ(n:ℕ). (-n+2^divN(n,2)·(n-2·divN(n,2)+5)-4:ℝ)"),
 		// Powers of -1 by the parity of the exponent.
 		Case("SkippedSigns","μ(f:ℕ→ℤ).λ(n:ℕ).if n<4 then 1 else f(n sub 4)+(-1)^n","λ(n:ℕ). (-1)^n·divN(n,4)+1"),
 		// The scalars in the rows of recursions that stay.
@@ -453,7 +453,7 @@ private Case[] cases(){
 		Case("DescendingComplex","μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,ⅈ*get(p,1)+get(p,0)))","λ(p:ℕ×ℂ). (get(p,1))·ⅈ^(get(p,0))+(-(1/2+1/2·ⅈ)·(get(p,0))-1/2·ⅈ)·ⅈ^(get(p,0))+1/2·ⅈ"),
 		Case("DescendingStepTest","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≠0 then f((get(p,0) sub 1,get(p,1)+get(p,0))) else get(p,1)","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))·(1/2·(get(p,0))+1/2)"),
 		Case("DescendingBaseRow","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then 2*get(p,1)+1 else f((get(p,0) sub 1,get(p,1)*get(p,0)))","λ(p:ℕ×ℝ). 2·(get(p,1))·tgamma((get(p,0))+1)+1"),
-		Case("DescendingParameter","λ(x:ℝ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,x*get(p,1)+get(p,0)))","λ(x:ℝ). λ(p:ℕ×ℝ). (get(p,1))·x^(get(p,0))+[x≠1]·(((x-1)⁻¹·(get(p,0))-((x-1)^2)⁻¹)·x^(get(p,0))+((x-1)^2)⁻¹)+[x=1]·((get(p,0))·(1/2·(get(p,0))+1/2))"),
+		Case("DescendingParameter","λ(x:ℝ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,x*get(p,1)+get(p,0)))","λ(x:ℝ). λ(p:ℕ×ℝ). (get(p,1))·x^(get(p,0))+[x≠1]·((((get(p,0))-(x-1)⁻¹)·x^(get(p,0))+(x-1)⁻¹)·(x-1)⁻¹)+[x=1]·((get(p,0))·(1/2·(get(p,0))+1/2))"),
 		Case("DescendingMaskForce","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+(if get(p,0)>2 then 1 else 0)))","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+4·2^floorN((get(p,0))-2)-4"),
 		Case("DescendingHarmonic","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
 		Case("DescendingApplied","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((n,1))","λ(n:ℕ). tgamma(n+1)"),

@@ -76,7 +76,7 @@ private Case[] cases(){
 		// parts are not taken apart, so the summand is not gathered again.
 		Case("RangeSumReciprocalConstant","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))"),
 		Case("RangeSumReciprocalLinear","λ(n:ℕ). ∑(x:ℕ). [x<n]·(x+1+(x+1)⁻¹)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(x+1+(x+1)⁻¹)"),
-		Case("RangeSumReciprocalDifference","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹-(x+2)⁻¹:ℝ))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹-(x+2)⁻¹:ℝ))"),
+		Case("RangeSumReciprocalDifference","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹-(x+2)⁻¹:ℝ))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹·(x+2)⁻¹:ℝ))"),
 		Case("NestedRangeSum","λ(c:ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(c·x)","λ(c:ℝ). λ(n:ℕ). (c·(1/2)·n-c·(1/2))·n"),
 		Case("NestedDeep","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). a·c-c·a+b","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). b"),
 		Case("LimitAscii","lim[x->inf] exp(-x)","0"),
@@ -585,6 +585,18 @@ private Case[] cases(){
 		Case("ParityDifference","λ(n:ℕ).λ(x:ℕ).[3*x≤n]*((-1)^(n sub 3*x):ℤ)","λ(n:ℕ). λ(x:ℕ). ([3·x≤n]·(-1)^(n+x):ℤ)"),
 		Case("ParityComplex","λ(z:ℂ).λ(n:ℕ).z*(-1:ℂ)^(2*n+1)","λ(z:ℂ). λ(n:ℕ). -z"),
 		Case("ParityKept","λ(n:ℕ).((-1)^(n+1):ℝ)","λ(n:ℕ). ((-1)^(n+1):ℝ)"),
+		// Two summands together, where that is smaller.
+		Case("SmallerSumLike","λ(x:ℝ).λ(y:ℝ).(x+1)*y+y","λ(x:ℝ). λ(y:ℝ). y·(x+2)"),
+		Case("SmallerSumBeside","λ(x:ℝ).λ(y:ℝ).(x+1)*y+y+x^2","λ(x:ℝ). λ(y:ℝ). x^2+y·(x+2)"),
+		Case("SmallerSumExponential","λ(x:ℝ).exp(x)*(x+1)+exp(x)","λ(x:ℝ). (x+2)·exp(x)"),
+		Case("SmallerSumPartial","λ(x:ℝ).(x+1)*log(x)+log(x)","λ(x:{x:ℝ | 0<x}). (x+2)·log(x)"),
+		Case("SmallerSumReciprocals","λ(x:ℝ).1/(x^2+1)-1/(x^2+2)","λ(x:ℝ). (x^2+1)⁻¹·(x^2+2)⁻¹"),
+		Case("SmallerSumPoles","λ(x:ℝ).x/(x+1)-x/(x+2)","λ(x:{x:ℝ | x≠-1∧x≠-2}). x·(x+1)⁻¹·(x+2)⁻¹"),
+		Case("SmallerSumNatural","λ(n:ℕ).(1/(n+1)-1/(n+2):ℝ)","λ(n:ℕ). ((n+1)⁻¹·(n+2)⁻¹:ℝ)"),
+		Case("SmallerSumComplex","λ(z:ℂ).λ(w:ℂ).(z+1)*w+w","λ(z:ℂ). λ(w:ℂ). w·(z+2)"),
+		Case("SmallerSumArgument","λ(f:ℝ→ℝ).λ(x:ℝ).f((x+1)*exp(x)+exp(x))","λ(f:ℝ→ℝ). λ(x:ℝ). f((x+2)·exp(x))"),
+		Case("SmallerSumTest","λ(x:ℝ).[(x+1)*exp(x)+exp(x)≤2]","λ(x:ℝ). [(x+2)·exp(x)≤2]"),
+		Case("SmallerSumKept","λ(x:ℝ).λ(y:ℝ).x*y+y","λ(x:ℝ). λ(y:ℝ). x·y+y"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -658,6 +670,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("LiteralMember")==0) enforce((code.indexOf("Binding.holds_member_domain ")>=0)==(c.name!="LiteralMemberKept"),c.name);
 		if(c.name.indexOf("StrideOrder")==0) enforce((code.indexOf("quotient_")>=0)==(c.name!="StrideOrderKept"),c.name);
 		if(c.name.indexOf("Parity")==0) enforce((code.indexOf("_unit_power_parity")>=0)==(c.name!="ParityKept"),c.name);
+		if(c.name.indexOf("SmallerSum")==0&&c.name!="SmallerSumKept") enforce(code.indexOf("_collect_one")>=0||code.indexOf("_common_inverse")>=0,c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

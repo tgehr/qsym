@@ -1528,6 +1528,9 @@ final class Bindings{
 	// Above zero while it is asked whether a recursion that is a product has a
 	// closed form otherwise.
 	private uint withoutProducts;
+	// While the rules of the last stage read a result: scalars take like parts
+	// of their sums together, which the solvers can read apart.
+	private bool compactForms;
 	// Above zero while a recursion is tried with its rows normalized.
 	private uint normalizedRows;
 	// The rows that such recursions are solved in, or uint.max.
@@ -20894,7 +20897,7 @@ final class Bindings{
 	private uint searchesCut;
 	private uint searchState(bool domains){
 		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,openGuards>0,
-			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm,observing>0,withoutProducts>0];
+			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm,observing>0,withoutProducts>0,compactForms];
 		auto key=s.idup,known=key in searchStates; if(known) return *known;
 		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
 	}
@@ -21284,7 +21287,7 @@ final class Bindings{
 		Table!(uint,bool) appliedKernels;
 		// The bodies of functions that were normalized with their variable
 		// as a scalar variable: once each.
-		Table!(uint,bool) opened,lawsRead;
+		Table!(uint,bool) opened,lawsRead,compacted_;
 		// Independent observations can ask for the same checked scalar solution.
 		Table!(ulong,uint) solutionIndices;
 		uint recordSolution(RecurrenceSolution solution){
@@ -30318,6 +30321,7 @@ final class Bindings{
 						if(arena.isNumber(source)) return BoundTerm.init;
 						auto options=Options(DensityMode.preserve,commit); options.expandPowers=expand; options.expandScalarEmbeddings=expandedEmbeddings>0;
 						if(splitExponents) options.splitExponents=index;
+						options.compact=compactForms;
 						value=simplify(arena,source,options);
 						// A pointwise rewrite is speculative. Discard the whole
 						// trial on exhaustion, including any partial simplification.
@@ -40280,6 +40284,33 @@ final class Bindings{
 				uint left,right,extra; auto target=underTest(t,0,true,left,right,extra);
 				if(target!=BoundTerm.init){ step=emit(BindingRule.scalarUnderTest,t.id,target.id,left,right,extra); return target; }
 			}
+			// Like parts of the sums in a function of a scalar, and in a scalar of
+			// parameters, are taken together where that is smaller.
+			if(current.op==BoundOp.lambda&&!massRows&&!compacted_.get(t.id,false)){
+				Sort s; if(pool.scalarSort(types[nodes[current.a].type],s)&&s!=Sort.boolean&&s!=Sort.natural){
+					compacted_.set(t.id,true); uint certificate=uint.max; auto smaller=pointwise(t,certificate);
+					// The guard of its domain does not count under the same guard.
+					size_t size=smaller==BoundTerm.init||certificate==uint.max?size_t.max:scalarSize(node(smaller).a,null);
+					if(size!=size_t.max&&nodes[current.a].op==BoundOp.guard){
+						auto g=nodes[node(smaller).a]; if(g.op==BoundOp.guard&&g.a==nodes[current.a].a&&nodes[g.b].op==BoundOp.guard&&nodes[g.b].a==g.a) size=scalarSize(g.a,null)+scalarSize(nodes[g.b].b,null)+1;
+					}
+					if(smaller!=t&&size<scalarSize(current.a,null)){
+						step=emit(BindingRule.pointwise,t.id,smaller.id,uint.max,uint.max,certificate); return inheritHint(t,smaller);
+					}
+				}
+			}
+			if(current.op==BoundOp.scalar&&!massRows&&!inner&&!arena.isNumber(arena.at(current.data))&&arena.sort(arena.at(current.data))!=Sort.boolean){
+				auto source=arena.at(current.data),opts=Options(DensityMode.preserve,true); opts.compact=true;
+				auto value=simplify(arena,source,opts),y=arena.castTo(value.output,arena.sort(source));
+				if(!value.exhausted&&y!=source&&scalarSize(scalar(ctx,y).id,null)<scalarSize(t.id,null)){
+					auto there=simplifyDomain(arena,source,[],opts),same=simplifyDomain(arena,y,[],opts),again=simplify(arena,y,opts);
+					if(!there.exhausted&&!same.exhausted&&!again.exhausted&&same.output==there.output&&arena.castTo(again.output,arena.sort(y))==y){
+						auto form=scalar(ctx,y),within=guard(scalar(ctx,there.output),form); auto from=cast(uint)scalarDomains.length; scalarDomains~=[ScalarDomain(source,there,value),ScalarDomain(y,same,again)];
+						step=emit(BindingRule.trans,t.id,form.id,emit(BindingRule.scalarSimplify,t.id,within.id,uint.max,uint.max,from),emit(BindingRule.converse,within.id,form.id,emit(BindingRule.scalarSimplify,form.id,within.id,uint.max,uint.max,from+1)));
+						return form;
+					}
+				}
+			}
 			// The scalars of a distribution under a function of a scalar read as they
 			// do where its variable is a parameter, if one of them is smaller there:
 			// the weights, the points and the bounds are no terms that the pointwise
@@ -40412,6 +40443,7 @@ final class Bindings{
 			// The solvers can have used up the searches of the visits, as where they
 			// left a recursion.
 			auto search=forwardSearch; forwardSearch=budget; scope(exit) forwardSearch=search;
+			auto apart=compactForms; compactForms=true; scope(exit) compactForms=apart;
 			if(!exhausted) foreach(round;0..8){
 				Table!(ulong,Result) known; auto last=finish(at(result.output),false,0,known); if(last.output==result.output) break;
 				result=Result(last.output,emit(BindingRule.trans,from,last.output,result.proof,last.proof));

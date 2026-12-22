@@ -1540,6 +1540,59 @@ package final class Engine{
 	}
 	/// The variable of Options.splitExponents.
 	package uint splitExponents=uint.max;
+	/// Options.compact.
+	package bool compact;
+	// Two summands of a sum as one with fewer summands inside, where that is the
+	// smallest reading: with the factors that both have in front, whose
+	// coefficients take like terms together, or over the denominator of one.
+	private bool compacted(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); auto sort=n.sort; if(n.op!=Op.add||sort!=Sort.real_&&sort!=Sort.complex) return false;
+		static struct Parts{ Term whole; Term[] factors; Number number=Number(1); }
+		Parts[] terms;
+		foreach(e;d.regions.terms(t,Op.add,budget)){
+			if(e.count!=1||terms.length>=8) return false;
+			Parts r; r.whole=e.term;
+			foreach(f;d.regions.terms(e.term,Op.mul,budget)) foreach(_;0..e.count==1?f.count:0){ if(a.isNumber(f.term)) r.number=r.number*a.number(f.term); else r.factors~=f.term; }
+			terms~=r;
+		}
+		if(terms.length<2) return false;
+		// A product of factors and a number, the number one where there are none.
+		Term product(Number c,Term[] fs){ Term r; bool any=!c.one||!fs.length; if(any) r=a.number(c,sort); foreach(f;fs){ r=any?a.mul(r,f):f; any=true; } return r; }
+		bool real_=sort==Sort.real_; size_t saved; size_t left_,right_; Law law; Term[] bindings; Term coefficients_,behind_;
+		void offer(size_t i,size_t j,Law l,Term[] args,Term coefficients,Term behind,size_t apart){
+			auto q=go(coefficients,ctx); if(summands(q.after)>=apart) return;
+			auto size=(a.isNumber(q.after)&&a.number(q.after).one?0:writtenSize(q.after)+1)+writtenSize(behind),was=writtenSize(terms[i].whole)+writtenSize(terms[j].whole)+1;
+			if(a.isNumber(q.after)&&a.number(q.after).zero) size=0;
+			if(size>=was||was-size<=saved) return;
+			saved=was-size; left_=i; right_=j; law=l; bindings=args; coefficients_=coefficients; behind_=behind;
+		}
+		foreach(i,ref x;terms) foreach(j,ref y;terms){
+			if(i==j) continue;
+			Term[] common,p=x.factors.dup,q; foreach(f;y.factors){ size_t k; while(k<p.length&&p[k]!=f) ++k; if(k<p.length){ common~=f; p=p[0..k]~p[k+1..$]; } else q~=f; }
+			if(common.length){
+				// Either of the two can be the common factors alone, the second then.
+				auto one=y.number.one&&!q.length; if(i>j&&!one||x.number.one&&!p.length) continue;
+				auto b=product(Number(1),common),u=product(x.number,p),v=product(y.number,q);
+				if(one) offer(i,j,real_?Law.real_collect_one:Law.complex_collect_one,[u,b],a.add(u,v),b,summands(u)+1);
+				else offer(i,j,real_?Law.real_collect:Law.complex_collect,[u,v,b],a.add(u,v),b,summands(u)+summands(v));
+				continue;
+			}
+			// Over a denominator that is a sum, which the other does not have.
+			foreach(k,f;x.factors){
+				auto s=a.view(f); if(s.op!=Op.inv||a.view(a.at(s.a)).op!=Op.add) continue;
+				auto rest=x.factors[0..k]~x.factors[k+1..$],u=product(x.number,rest),w=a.at(s.a); bool one=x.number.one&&!rest.length;
+				offer(i,j,one?real_?Law.real_common_inverse_one:Law.complex_common_inverse_one:real_?Law.real_common_inverse:Law.complex_common_inverse,one?[y.whole,w]:[y.whole,u,w],a.add(u,a.mul(y.whole,w)),f,summands(u)+summands(w));
+			}
+		}
+		if(!saved) return false;
+		auto i=instantiate(a,law,bindings); if(a.sort(i.before)!=sort||i.conditions.length||i.before!=a.add(terms[left_].whole,terms[right_].whole)) return false;
+		if(!rewritesLeft) throw new Limit;
+		--rewritesLeft; auto p=d.rule(i,[],ctx),inside=go(coefficients_,ctx);
+		p=d.trans(p,d.congr(p.after,[inside,d.refl(behind_,ctx)],ctx),ctx);
+		// The other summands are beside the two.
+		bool others; Term beside; foreach(k,ref r;terms) if(k!=left_&&k!=right_){ beside=others?a.add(beside,r.whole):r.whole; others=true; }
+		result=others?d.congr(t,[p,d.refl(beside,ctx)],ctx):p; return true;
+	}
 	private bool splitPower(Term t,uint ctx,out Proof result){
 		auto n=a.view(t); if(n.op!=Op.builtin||n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
 		auto x=a.at(n.a),number=x,e=a.view(a.at(n.b));
@@ -2113,6 +2166,8 @@ package final class Engine{
 				}catch(Limit e){ if(taken) throw e; }
 				if(!taken){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; }
 			}
+			Proof smaller;
+			if(compact&&!probe&&!premiseDepth&&!field.expandPowers&&compacted(p.after,ctx,smaller)){ p=d.trans(p,smaller,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); }
 			memoize(k,p); return p;
 		}catch(Limit e){ budget.exhausted=true; return d.refl(t,ctx); }
 	}

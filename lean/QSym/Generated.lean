@@ -307,12 +307,26 @@ theorem r_real_collect (v_a : Option (Ty.denote .real)) (v_b : Option (Ty.denote
 
 #qsym_check_axioms r_real_collect
 
+theorem r_real_collect_one (v_a : Option (Ty.denote .real)) (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Value.add (Value.mul v_a v_x) v_x) (Value.mul (Value.add v_a (some (((1) : Int) : ℝ))) v_x) := qsym_cached% by
+  cases v_a <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_collect_one
+
 theorem r_real_common_inverse (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) :
     Value.Refines (Value.add v_x (Value.mul v_y (Value.inv v_d))) (Value.mul (Value.add (Value.mul v_x v_d) v_y) (Value.inv v_d)) := qsym_cached% by
   cases v_x <;> cases v_y <;> cases v_d
   all_goals qsym_rule
 
 #qsym_check_axioms r_real_common_inverse
+
+theorem r_real_common_inverse_one (v_x : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) :
+    Value.Refines (Value.add v_x (Value.inv v_d)) (Value.mul (Value.add (Value.mul v_x v_d) (some (((1) : Int) : ℝ))) (Value.inv v_d)) := qsym_cached% by
+  cases v_x <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_common_inverse_one
 
 theorem r_real_inv_mul (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
     Value.Refines (Value.inv (Value.mul v_x v_y)) (Value.mul (Value.inv v_x) (Value.inv v_y)) := qsym_cached% by
@@ -545,6 +559,27 @@ theorem r_complex_collect (v_a : Option (Ty.denote .complex)) (v_b : Option (Ty.
   all_goals qsym_rule
 
 #qsym_check_axioms r_complex_collect
+
+theorem r_complex_collect_one (v_a : Option (Ty.denote .complex)) (v_x : Option (Ty.denote .complex)) :
+    Value.Refines (Value.add (Value.mul v_a v_x) v_x) (Value.mul (Value.add v_a (some ((((1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I))) v_x) := qsym_cached% by
+  cases v_a <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_complex_collect_one
+
+theorem r_complex_common_inverse (v_x : Option (Ty.denote .complex)) (v_y : Option (Ty.denote .complex)) (v_d : Option (Ty.denote .complex)) :
+    Value.Refines (Value.add v_x (Value.mul v_y (Value.inv v_d))) (Value.mul (Value.add (Value.mul v_x v_d) v_y) (Value.inv v_d)) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_complex_common_inverse
+
+theorem r_complex_common_inverse_one (v_x : Option (Ty.denote .complex)) (v_d : Option (Ty.denote .complex)) :
+    Value.Refines (Value.add v_x (Value.inv v_d)) (Value.mul (Value.add (Value.mul v_x v_d) (some ((((1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I))) (Value.inv v_d)) := qsym_cached% by
+  cases v_x <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_complex_common_inverse_one
 
 theorem r_complex_inv_mul (v_x : Option (Ty.denote .complex)) (v_y : Option (Ty.denote .complex)) :
     Value.Refines (Value.inv (Value.mul v_x v_y)) (Value.mul (Value.inv v_x) (Value.inv v_y)) := qsym_cached% by
