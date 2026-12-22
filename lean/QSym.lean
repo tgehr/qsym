@@ -249,6 +249,7 @@ import QSym.SummationGuard
 import QSym.SummationBounds
 import QSym.SummationAlgebra
 import QSym.InverseSum
+import QSym.MaskJoin
 import QSym.PowerComplement
 import QSym.PowerOrder
 import QSym.SummationComplement

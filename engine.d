@@ -1116,6 +1116,65 @@ package final class Engine{
 		}
 		return false;
 	}
+	// A law with its premises read by the simplifier, its work given back where
+	// one does not hold. Also with the embeddings spread, as of 2^n in ℝ.
+	private bool premised(Law law,Term[] bindings,uint ctx,out Proof q){
+		auto i=instantiate(a,law,bindings);
+		foreach(c;i.conditions) if(c.defined&&!d.domain(i.before,c.term,ctx).found) return false;
+		auto before=budget.remaining,rewrites=rewritesLeft; auto exhausted=budget.exhausted;
+		Proof[] premises; bool holds=true;
+		foreach(c;i.conditions) if(!c.defined&&!c.literal){
+			auto one=go(c.term,ctx);
+			if(one.after!=a.boolean(true)){ auto wide=embeddings.expand(c.term,ctx); if(wide.after!=c.term) one=d.trans(wide,go(wide.after,ctx),ctx); }
+			premises~=one; if(one.after!=a.boolean(true)){ holds=false; break; }
+		}
+		if(!holds||budget.exhausted&&!exhausted){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; return false; }
+		q=d.rule(i,premises,ctx); return true;
+	}
+	// Two terms of a sum under tests that rule each other out and that are one
+	// test together, as n≤4 and n=5 or 5≤n, are one term under that test: where
+	// they are the same, or where the second test holds at one point only, at
+	// which the first has the value of the second.
+	private bool joinable(Term t,uint ctx,out Proof result){
+		auto n=a.view(t),s=n.sort; if(!numeric(s)) return false;
+		auto real_=n.op==Op.add; if(!real_&&(n.op!=Op.builtin||n.value!=Builtin.addN&&n.value!=Builtin.addZ&&n.value!=Builtin.addQ)) return false;
+		auto operands=real_?d.regions.terms(t,Op.add,budget):[Operand(a.at(n.a),1),Operand(a.at(n.b),1)]; if(operands.length<2||operands.length>8) return false;
+		Law of(Law[5] laws){ return laws[s==Sort.real_?0:s==Sort.complex?1:s==Sort.natural?2:s==Sort.integer?3:4]; }
+		// A test by an order or an equation, and a variable of it.
+		bool equation(Term p){
+			auto v=a.view(p); if(v.op!=Op.not_) return false; v=a.view(a.at(v.a));
+			return v.op==Op.nonzero||v.op==Op.builtin&&(v.value==Builtin.nonzeroN||v.value==Builtin.nonzeroZ||v.value==Builtin.nonzeroQ);
+		}
+		bool ordered(Term p){
+			auto v=a.view(p); return v.op==Op.le||v.op==Op.lt||v.op==Op.builtin&&(v.value==Builtin.leN||v.value==Builtin.ltN||v.value==Builtin.leZ||v.value==Builtin.ltZ||v.value==Builtin.leQ||v.value==Builtin.ltQ)||
+				v.op==Op.nonzero||v.op==Op.builtin&&(v.value==Builtin.nonzeroN||v.value==Builtin.nonzeroZ||v.value==Builtin.nonzeroQ);
+		}
+		bool shared_(Term p,Term q){
+			Table!(uint,bool) read_; foreach(id;a.viewPostorder(p)){ budget.spend(); if(a.view(a.at(id)).op==Op.variable) read_.set(id,true); }
+			foreach(id;a.viewPostorder(q)){ budget.spend(); if(read_.get(id,false)) return true; }
+			return false;
+		}
+		foreach(i,u;operands) foreach(j,v;operands){
+			if(i==j||u.count!=1||v.count!=1) continue;
+			auto l=a.view(u.term),r=a.view(v.term); if(l.op!=Op.mask||r.op!=Op.mask) continue;
+			auto p=a.at(l.a),q=a.at(r.a),x=a.at(l.b),y=a.at(r.b); bool same=x==y;
+			if(same&&j<i||!ordered(p)&&!equation(p)||!equation(q)&&(!same||!ordered(q))||!shared_(p,q)) continue;
+			// One test together.
+			auto before=budget.remaining,rewrites=rewritesLeft; auto either=go(a.or_(p,q),ctx).after;
+			if(a.view(either).op!=Op.boolLit&&!ordered(either)&&!equation(either)){ budget.remaining=before; rewritesLeft=rewrites; continue; }
+			Proof one; bool found;
+			if(same) found=premised(of([Law.real_mask_disjoint,Law.complex_mask_disjoint,Law.natural_mask_disjoint,Law.integer_mask_disjoint,Law.rational_mask_disjoint]),[p,q,x],ctx,one);
+			else found=premised(real_||i<j?of([Law.real_mask_extended,Law.complex_mask_extended,Law.natural_mask_extended,Law.integer_mask_extended,Law.rational_mask_extended]):
+				of([Law.init,Law.init,Law.natural_mask_extended_reversed,Law.integer_mask_extended_reversed,Law.rational_mask_extended_reversed]),[p,q,x,y],ctx,one);
+			if(!found){ budget.remaining=before; rewritesLeft=rewrites; continue; }
+			if(!real_){ result=one; return true; }
+			Operand[] rest; foreach(k,e;operands) if(k!=i&&k!=j) rest~=e;
+			if(!rest.length){ result=d.trans(d.ac(t,one.before,Op.add,ctx),one,ctx); return true; }
+			auto region=a.region(Op.add,s,rest),grouped=a.add(one.before,region);
+			result=d.trans(d.ac(t,grouped,Op.add,ctx),d.congr(grouped,[one,d.refl(region,ctx)],ctx),ctx); return true;
+		}
+		return false;
+	}
 	// A term under a test that fails at one point, as x≠c, needs no test where
 	// it has there the value that the sum has without it: [x≠c]·E+[x=c]·F
 	// reads E where E and F agree at c, and [x≠c]·E where E is zero there.
@@ -1789,6 +1848,7 @@ package final class Engine{
 			}
 			auto q=pairs(current,ctx);
 			if(q.after==current&&!probe&&!premiseDepth&&removable(current,ctx,ordered)) q=ordered;
+			if(q.after==current&&!probe&&!premiseDepth&&joinable(current,ctx,ordered)) q=ordered;
 			if(q.after==current) q=errorBasis(current,ctx);
 			if(q.after==current&&!probe) q=rootBasis(current,ctx);
 			if(q.after==current) q=field.run(current,ctx);

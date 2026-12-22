@@ -2101,6 +2101,23 @@ lemma rational_power_complement(x:ℚ,n:ℕ,k:ℕ):powQN(x,n sub k)⇒powQN(x,n)
 lemma real_power_complement(x:ℝ,n:ℕ,k:ℕ):powRN(x,n sub k)⇒powRN(x,n)*powRN(x⁻¹,k) when x≠0;
 lemma complex_power_complement(x:ℂ,n:ℕ,k:ℕ):powCN(x,n sub k)⇒powCN(x,n)*powCN(x⁻¹,k) when x≠0;
 
+# Two terms under tests that rule each other out are one under either test where
+# they are the same, or where the second test holds. The lemmas are only asked
+# for where both tests together are one test.
+lemma real_mask_disjoint(p:𝔹,q:𝔹,x:ℝ):[p]*x+[q]*x⇒[p∨q]*x when ¬(p∧q);
+lemma real_mask_extended(p:𝔹,q:𝔹,x:ℝ,y:ℝ):[p]*x+[q]*y⇒[p∨q]*x when ¬(p∧q),¬q∨x=y,defined(x);
+lemma complex_mask_disjoint(p:𝔹,q:𝔹,x:ℂ):[p]*x+[q]*x⇒[p∨q]*x when ¬(p∧q);
+lemma complex_mask_extended(p:𝔹,q:𝔹,x:ℂ,y:ℂ):[p]*x+[q]*y⇒[p∨q]*x when ¬(p∧q),¬q∨x=y,defined(x);
+lemma natural_mask_disjoint(p:𝔹,q:𝔹,x:ℕ):[p]*x+[q]*x⇒[p∨q]*x when ¬(p∧q);
+lemma natural_mask_extended(p:𝔹,q:𝔹,x:ℕ,y:ℕ):[p]*x+[q]*y⇒[p∨q]*x when ¬(p∧q),¬q∨x=y,defined(x);
+lemma natural_mask_extended_reversed(p:𝔹,q:𝔹,x:ℕ,y:ℕ):[q]*y+[p]*x⇒[p∨q]*x when ¬(p∧q),¬q∨x=y,defined(x);
+lemma integer_mask_disjoint(p:𝔹,q:𝔹,x:ℤ):[p]*x+[q]*x⇒[p∨q]*x when ¬(p∧q);
+lemma integer_mask_extended(p:𝔹,q:𝔹,x:ℤ,y:ℤ):[p]*x+[q]*y⇒[p∨q]*x when ¬(p∧q),¬q∨x=y,defined(x);
+lemma integer_mask_extended_reversed(p:𝔹,q:𝔹,x:ℤ,y:ℤ):[q]*y+[p]*x⇒[p∨q]*x when ¬(p∧q),¬q∨x=y,defined(x);
+lemma rational_mask_disjoint(p:𝔹,q:𝔹,x:ℚ):[p]*x+[q]*x⇒[p∨q]*x when ¬(p∧q);
+lemma rational_mask_extended(p:𝔹,q:𝔹,x:ℚ,y:ℚ):[p]*x+[q]*y⇒[p∨q]*x when ¬(p∧q),¬q∨x=y,defined(x);
+lemma rational_mask_extended_reversed(p:𝔹,q:𝔹,x:ℚ,y:ℚ):[q]*y+[p]*x⇒[p∨q]*x when ¬(p∧q),¬q∨x=y,defined(x);
+
 # Narrow a signed difference only when its partial natural counterpart is defined.
 lemma embed_NZ_sub(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)⇒toℤ(x sub y) when y≤x;
 

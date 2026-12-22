@@ -498,6 +498,12 @@ private Case[] cases(){
 		Case("CallsChoice","λ(h:ℕ→ℝ).[h(1)<h(0)]*3+[h(0)≤h(1)]*3","λ(h:{h:ℕ→ℝ | ((0∈domain(h)))∧((1∈domain(h)))}). (3:ℝ)"),
 		Case("CallsRoot","λ(f:ℝ→ℝ).λ(x:ℝ).[0≤f(x)]*sqrt(f(x)^2)","λ(f:ℝ→ℝ). λ(x:ℝ). [0≤f(x)]·f(x)"),
 		Case("CallsUnderTest","λ(p:𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).[p]*f(n)-[p]*f(n)","λ(p:𝔹). λ(f:ℕ→ℝ). λ(n:{n:ℕ | defined([p]·f(n))}). (0:ℝ)"),
+		// Masks by tests that are one test together.
+		Case("JoinedMasks","λ(n:ℤ).([5≤n]*7+[n≤4]*7:ℤ)","λ(n:ℤ). (7:ℤ)"),
+		Case("JoinedMasksNatural","λ(n:ℕ).([5≤n]*7+[n≤4]*7:ℕ)","λ(n:ℕ). 7"),
+		Case("JoinedMasksPoint","λ(x:ℝ).[x=5]*7+[x<5]*7","λ(x:ℝ). [x≤5]·7"),
+		Case("JoinedMasksValue","λ(n:ℕ).[n≤4]*(n+2)+[n=5]*7","λ(n:ℕ). [n≤5]·(n+2)"),
+		Case("JoinedMasksKept","λ(n:ℕ).[n≤4]*(n+2)+[n=5]*8","λ(n:ℕ). [n≤4]·(n+2)+[n=5]·8"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -563,6 +569,7 @@ private string[] run(string directory=""){
 			enforce((code.indexOf("Binding.mask_choice_missing ")>=0)==(c.name!="MissingChoiceOneSided"),c.name);
 		if(c.name=="MissingChoiceNowhere") enforce(code.indexOf(".appNowhere ")>=0,c.name);
 		if(c.name.indexOf("Calls")==0) enforce(code.indexOf("Binding.there_or_missing ")>=0,c.name);
+		if(c.name.indexOf("JoinedMasks")==0&&c.name!="JoinedMasksKept") enforce(code.indexOf("_mask_disjoint ")>=0||code.indexOf("_mask_extended")>=0,c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;
