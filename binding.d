@@ -2698,8 +2698,8 @@ final class Bindings{
 		check=ScalarDomain(input,domain,written,freshScalarIndex(id),Sort.real_,[],BoundOp.scalar);
 		return guard(at(g.a),scalar(context(at(id)),arena.real_(0)));
 	}
-	// In the active branch of an Iverson bracket, its predicate and each
-	// conjunct are true. Search only within operations in the same scope. A
+	// In the active branch of an Iverson bracket, or on the right side of a
+	// conjunction, its predicate and each conjunct are true. Search only within operations in the same scope. A
 	// guard by a conjunction loses the conjunct that is implied: `side` is 1
 	// for the left one and 2 for the right one, and 0 where the guard goes.
 	private BoundTerm clearActiveGuard(uint id,out bool[] path,out bool[] conjuncts,out GuardFact fact,out ubyte side,
@@ -37897,7 +37897,8 @@ final class Bindings{
 				uint[] path; uint matched;
 				next=repeatedMask(result.output,path,matched); rule=BindingRule.maskRepeated;
 			}
-			if(next==BoundTerm.init&&steps<budget&&primitiveOp(result.output,Op.mask)){
+			// So is the right side of a conjunction only read where the left holds.
+			if(next==BoundTerm.init&&steps<budget&&(primitiveOp(result.output,Op.mask)||primitiveOp(result.output,Op.and_))){
 				bool[] path,conjuncts; GuardFact fact; ubyte side;
 				// Scalar normalization can hide the comparisons inside either
 				// predicate. Ask for a total implication in the same scope and
@@ -37913,7 +37914,7 @@ final class Bindings{
 					return true;
 				}
 				next=clearActiveGuard(result.output,path,conjuncts,fact,side,&entails); rule=BindingRule.maskActiveGuard;
-				if(next==BoundTerm.init){ next=openBoundaryMask(result.output); rule=BindingRule.maskOpenBoundary; }
+				if(next==BoundTerm.init&&primitiveOp(result.output,Op.mask)){ next=openBoundaryMask(result.output); rule=BindingRule.maskOpenBoundary; }
 			}
 
 			if(next==BoundTerm.init&&steps<budget&&(current.op==BoundOp.conditional||primitiveOp(result.output,Op.mask))){
@@ -47598,7 +47599,7 @@ final class Bindings{
 							eq="(congrArg₂ "~op~" "~(path[k]?fixed~" "~eq:eq~" "~fixed)~")";
 						}
 					}
-					proof=".ofEq (fun ξ ρ => Value.UnderMask.sound (p := "~val(n.a)~") (u := "~val(n.b)~
+					proof=".ofEq (fun ξ ρ => "~(primitiveOp(p.from,Op.and_)?"Binding.and_active":"Value.UnderMask.sound")~" (p := "~val(n.a)~") (u := "~val(n.b)~
 						") (v := "~val(nodes[p.to].b)~") (fun active => "~eq~"))"; break;
 				}
 				case BindingRule.maskAbsorbed:{

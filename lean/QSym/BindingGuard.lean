@@ -62,6 +62,13 @@ theorem ZeroWhenFalse.add {α : Type} [AddZeroClass α] {p : Option Bool} {u v :
     (l : ZeroWhenFalse p u) (r : ZeroWhenFalse p v) : ZeroWhenFalse p (Value.add u v) :=
   fun hp => by simp [l hp,r hp,Value.add]
 
+/-- The right side of a conjunction is only read where the left one holds. -/
+theorem and_active {p u v : Option Bool} (h : p = some true → u = v) : Value.and p u = Value.and p v := by
+  rcases p with _ | _ | _
+  · rfl
+  · rfl
+  · rw [h rfl]
+
 /-- A masked missing term absorbs a summand that is zero wherever the mask is false. -/
 theorem mask_missing_absorb {α : Type} [AddZeroClass α] (add : Option α → Option α → Option α)
     (op : add = Value.add) (p : Option Bool) (v : Option α) (missingFirst : Bool) (off : ZeroWhenFalse p v) :

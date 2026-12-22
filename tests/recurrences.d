@@ -306,6 +306,7 @@ private Case[] cases(){
 		Case("DiagonalMinimum","μ(g:ℕ→ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).if n=0∨k=0 then 0 else g(n sub 1)(k sub 1)+1","λ(n:ℕ). λ(k:ℕ). [n≤k]·n+[k<n]·k"),
 		Case("DiagonalDifference","μ(g:ℕ→ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).if k=0 then n else if n=0 then 0 else g(n sub 1)(k sub 1)","λ(n:ℕ). λ(k:ℕ). [k<n]·(n sub k)"),
 		Case("DiagonalEqual","μ(g:ℕ→ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).if n=0 then (if k=0 then 1 else 0) else if k=0 then 0 else g(n sub 1)(k sub 1)","λ(n:ℕ). λ(k:ℕ). ([k=n]:ℕ)"),
+		Case("DiagonalEqualTest","μ(g:ℕ→ℕ→Bool).λ(n:ℕ).λ(k:ℕ).if n=0 then k=0 else if k=0 then false else g(n sub 1)(k sub 1)","λ(n:ℕ). λ(k:ℕ). k=n"),
 		Case("DiagonalDistance","μ(g:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0∨get(p,1)=0 then get(p,0)+get(p,1) else g((get(p,0) sub 1,get(p,1) sub 1))","λ(p:ℕ^2). [(get(p,0))≤(get(p,1))]·((get(p,1)) sub (get(p,0)))+[(get(p,1))<(get(p,0))]·((get(p,0)) sub (get(p,1)))"),
 		Case("DiagonalOffsets","μ(g:ℕ→ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).if n=0 then k else if k=0 then n else g(n sub 1)(k sub 1)+2","λ(n:ℕ). λ(k:ℕ). [n≤k]·((k sub n)+2·n)+[k<n]·((n sub k)+2·k)"),
 		Case("DiagonalParameter","λ(p:ℝ).μ(g:ℕ→ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).if n=0 then (if k=0 then 1 else 0) else if k=0 then 1-p else p*g(n sub 1)(k sub 1)","λ(p:ℝ). λ(n:ℕ). λ(k:ℕ). [k=n]·p^n+[k<n]·((-p+1)·p^k)"),

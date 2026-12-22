@@ -410,6 +410,7 @@ private Case[] cases(){
 		Case("NaturalOrderBranch","λ(n:ℕ).λ(k:ℕ).if k<n then (if n=k then 1 else 2) else 3","λ(n:ℕ). λ(k:ℕ). ([k<n]·2+[n≤k]·3:ℕ)"),
 		Case("IntegerOrderAsymmetric","λ(i:ℤ).λ(j:ℤ).[i<j]*[j<i]","λ(i:ℤ). λ(j:ℤ). (0:ℝ)"),
 		Case("IntegerOrderApart","λ(i:ℤ).λ(j:ℤ).¬(i=j)∧i≤j","λ(i:ℤ). λ(j:ℤ). i<j"),
+		Case("GuardedConjunct","λ(n:ℕ).λ(k:ℕ).n≤k∧guard(n≤k,k≤n)","λ(n:ℕ). λ(k:ℕ). k=n"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

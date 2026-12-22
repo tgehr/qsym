@@ -6910,6 +6910,9 @@ private Case[] cases(){
 	Case("TerminalFilterOuterMissing","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(seq((n+1)⁻¹,guard(n≠-2,n^2)))),scaleD(1/4,f(0))))((-1:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("TerminalFilterHole","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then Λy. [y≠n]·λ[y] else addD(scaleD(1/2,f(guard(n<-1,n^2))),scaleD(1/4,f(0))))((-3:ℝ)),9)","ℝ","1/4"),
 	Case("TerminalFilterCrosses","massD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(guard(n≠-2,n+1))),scaleD(1/4,f(0))))((-3:ℝ)))","ℝ","undefined(ℝ)"),
+	Case("TerminalFilterOpenGuard","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(a<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","1/2·guard(a<3,δ(-3:ℝ))+1/4·δ(0:ℝ)"),
+	Case("TerminalFilterOpenSeq","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(seq((n+a)⁻¹,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","1/2·guard(a≠-3,δ(-3:ℝ))+1/4·δ(0:ℝ)"),
+	Case("TerminalFilterOpenNested","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(seq((n+a)⁻¹,guard(b<n,-n)))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","1/2·guard(a≠-3∧b<3,δ(-3:ℝ))+1/4·δ(0:ℝ)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -8289,9 +8292,9 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")>=0,c.name~" optional captured terminal");
 		if(c.name=="OptionalExitWrongClass")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")<0,c.name~" live captured destination");
-		if(c.name=="TerminalFilterGuardPresent"||c.name=="TerminalFilterHole"||c.name=="TerminalFilterReflection")
+		if(c.name=="TerminalFilterOpenGuard"||c.name=="TerminalFilterOpenNested")
 			enforce(certificate.indexOf("Distribution.Atomic.terminal_class_guard ")>=0,c.name~" partial guarded argument");
-		if(c.name=="TerminalFilterSeqPresent"||c.name=="TerminalFilterNestedPresent")
+		if(c.name=="TerminalFilterOpenSeq"||c.name=="TerminalFilterOpenNested")
 			enforce(certificate.indexOf("Distribution.Atomic.terminal_class_seq ")>=0,c.name~" sequenced argument");
 		if(c.name=="TerminalFilterCrosses")
 			enforce(certificate.indexOf("Distribution.Atomic.functionValue_terminal_transitions ")<0,c.name~" uncertified destination");
@@ -8320,8 +8323,11 @@ private void run(string directory){
 			enforce(checked==(c.name!="StateReturnBadExit"),c.name~" state-specific terminal return");
 		}
 		if(c.name.indexOf("ClassGuard")==0){
+			// A guard that the row implies is gone before, and one that may be
+			// missing is not.
 			bool certified=certificate.indexOf("Distribution.Atomic.classify_guard_on_retry ")>=0;
-			enforce(certified==(c.name!="ClassGuardCrosses"),c.name~" guard on the live retry");
+			if(c.name=="ClassGuardPartial"||c.name=="ClassGuardMissing"||c.name=="ClassGuardCrosses")
+				enforce(certified==(c.name!="ClassGuardCrosses"),c.name~" guard on the live retry");
 		}
 		if(c.name.indexOf("ClassTransition")==0){
 			bool rejected=c.name=="ClassTransitionLosesClass"||c.name=="ClassTransitionMissingStep";
