@@ -30,6 +30,11 @@ theorem apply_guard {α β : Type} (p : Option Bool) (f : Option (α → Option 
     (guardValue p f).bind (fun g => x.bind g) = guardValue p (f.bind (fun g => x.bind g)) := by
   unfold guardValue; split <;> rfl
 
+/-- A function at a guarded argument is the guard of its value there. -/
+theorem apply_guarded {α β : Type} (f : Option (α → Option β)) (p : Option Bool) (x : Option α) :
+    f.bind (fun g => (guardValue p x).bind g) = guardValue p (f.bind (fun g => x.bind g)) := by
+  rcases p with _ | _ | _ <;> rcases f with _ | g <;> rfl
+
 theorem truth_of_holds {p : Option Bool} (h : holdsValue p = some true) : p = some true := by
   rcases p with _ | _ | _ <;> simp_all [holdsValue]
 

@@ -196,7 +196,7 @@ private Case[] cases(){
 		Case("ActiveGuardConjRight","λ(p:𝔹).λ(q:𝔹).λ(z:ℝ).[p∧q]·(guard(q,z)+1)","λ(p:𝔹). λ(q:𝔹). λ(z:ℝ). [p∧q]·(z+1)"),
 		Case("ActiveGuardRepeated","λ(p:𝔹).λ(q:𝔹).λ(z:ℝ).[p]·(guard(p,z)*guard(p,z)+guard(p,z))","λ(p:𝔹). λ(q:𝔹). λ(z:ℝ). [p]·(z^2+z)"),
 		Case("ActiveGuardPartialTest","λ(h:ℕ→𝔹).λ(z:ℝ).[h(0)]·([guard(h(0),h(1))]·z)","λ(h:ℕ→𝔹). λ(z:ℝ). [h(0)]·([h(1)]·z)"),
-		Case("ActiveGuardDifferent","λ(p:𝔹).λ(q:𝔹).λ(z:ℝ).[p]·([guard(q,false)]·z)","λ(p:𝔹). λ(q:𝔹). λ(z:ℝ). [p]·([(guard(q,false))]·z)"),
+		Case("ActiveGuardDifferent","λ(p:𝔹).λ(q:𝔹).λ(z:ℝ).[p]·([guard(q,false)]·z)","λ(p:𝔹). λ(q:𝔹). λ(z:{z:ℝ | ¬p∨q}). (0:ℝ)"),
 		Case("ActiveGuardDisjunction","λ(p:𝔹).λ(q:𝔹).λ(z:ℝ).[p∨q]·guard(p,z)","λ(p:𝔹). λ(q:𝔹). λ(z:ℝ). [p∨q]·(guard(p,z))"),
 		Case("ActiveGuardMaskedMissing","λ(h:ℕ→𝔹).λ(z:ℝ).[h(0)]·([guard(h(0),h(1))]·guard(h(1),z))","λ(h:ℕ→𝔹). λ(z:ℝ). [h(0)]·([h(1)]·z)"),
 		// A comparison of naturals that holds makes either side defined, and a
@@ -252,9 +252,8 @@ private Case[] cases(){
 		// test of the mask implies as the scalar rules decide.
 		Case("MaskGuardPath","λ(g:ℕ→ℝ).λ(n:ℕ).[2≤n]·(g(n sub 1)+(1/2)·guard((n:ℝ)+(-1)≠0,g(n sub 2)))","λ(g:ℕ→ℝ). λ(n:ℕ). [2≤n]·(g(n sub 1)+g(n sub 2)·(1/2))"),
 		// Not beside another call, nor beside a branch that need not read it.
-		Case("GuardAbsorbedOtherCall","λ(g:ℕ→ℝ).λ(n:ℕ).get(((2:ℝ),g(n sub 1)),0)*g(n sub 2)","λ(g:ℕ→ℝ). λ(n:ℕ). (guard((n sub 1∈domain(g)),(2:ℝ)))·g(n sub 2)"),
-		Case("GuardAbsorbedBranch","λ(g:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else g(n sub 1))+get(((2:ℝ),g(n sub 1)),0)",
-			"λ(g:ℕ→ℝ). λ(n:ℕ). (guard((n sub 1∈domain(g)),(2:ℝ)))+[n≠0]·g(n sub 1)+[n=0]"),
+		Case("GuardAbsorbedOtherCall","λ(g:ℕ→ℝ).λ(n:ℕ).get(((2:ℝ),g(n sub 1)),0)*g(n sub 2)","λ(g:ℕ→ℝ). λ(n:{n:ℕ | (n sub 1∈domain(g))}). 2·g(n sub 2)"),
+		Case("GuardAbsorbedBranch","λ(g:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else g(n sub 1))+get(((2:ℝ),g(n sub 1)),0)","λ(g:ℕ→ℝ). λ(n:{n:ℕ | (n sub 1∈domain(g))}). [n≠0]·g(n sub 1)+[n=0]+2"),
 		Case("GuardStrictSum","λ(p:ℕ×ℝ).(λ(q:ℕ×ℝ).get(q,1))((0,get(p,1)+(∑(x:ℕ).[x<get(p,0)]·((x+1)⁻¹:ℝ))))","λ(p:ℕ×ℝ). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
 		Case("GuardVectorBoundary","defined((λ(n:ℕ).(guard(n≠0,1),2))(0))","false"),
 		Case("GuardPairBoundary","defined((λ(n:ℕ).(true,guard(n≠0,2)))(0))","false"),
@@ -528,6 +527,18 @@ private Case[] cases(){
 		Case("FloorDifference","λ(n:ℕ).λ(m:ℕ).[m≤n]*floorN((n:ℝ)-m)","λ(n:ℕ). λ(m:ℕ). [m≤n]·(n sub m)"),
 		Case("FloorDifferenceOne","λ(n:ℕ).[2≤n]*floorN((n:ℝ)-1)","λ(n:ℕ). [2≤n]·(n sub 1)"),
 		Case("FloorDifferenceKept","λ(n:ℕ).floorN((n:ℝ)-1)","λ(n:ℕ). floorN(n-1)"),
+		// Guards of the operands of strict operations.
+		Case("GuardOfGuard","λ(p:𝔹).λ(q:𝔹).λ(f:ℕ→ℕ).λ(n:ℕ).guard(guard(p,q),f(n))","λ(p:𝔹). λ(q:𝔹). λ(f:ℕ→ℕ). λ(n:{n:ℕ | p∧q}). f(n)"),
+		Case("GuardOfEmbedding","λ(p:𝔹).λ(f:ℕ→ℕ).λ(n:ℕ).(guard(p,f(n)):ℝ)+1/2","λ(p:𝔹). λ(f:ℕ→ℕ). λ(n:{n:ℕ | p}). (f(n)+1/2:ℝ)"),
+		Case("GuardOfSum","λ(p:𝔹).λ(q:𝔹).λ(f:ℕ→ℕ).λ(n:ℕ).guard(p,f(n))+guard(q,f(n))","λ(p:𝔹). λ(q:𝔹). λ(f:ℕ→ℕ). λ(n:{n:ℕ | p∧q}). 2·f(n)"),
+		Case("GuardOfRoot","λ(f:ℕ→ℝ).λ(x:ℝ).sqrt(guard(0≤x,f(1)))","λ(f:ℕ→ℝ). λ(x:{x:ℝ | 0≤x}). sqrt(f(1))"),
+		Case("GuardOfMask","λ(p:𝔹).λ(q:𝔹).λ(f:ℝ→ℝ).λ(x:ℝ).[guard(p,q)]*f(x)","λ(p:𝔹). λ(q:𝔹). λ(f:ℝ→ℝ). λ(x:{x:ℝ | p}). [q]·f(x)"),
+		Case("GuardOfMaskKept","λ(p:𝔹).λ(f:ℕ→ℕ).λ(n:ℕ).[n≤2]*guard(p,f(n))+1","λ(p:𝔹). λ(f:ℕ→ℕ). λ(n:ℕ). [n≤2]·(guard(p,f(n)))+1"),
+		Case("GuardOfChoice","λ(p:𝔹).λ(q:𝔹).λ(f:ℝ→ℝ).λ(x:ℝ).if guard(p,q) then f(x) else 1","λ(p:𝔹). λ(q:𝔹). λ(f:ℝ→ℝ). λ(x:{x:ℝ | p}). [q]·f(x)+[¬q]"),
+		Case("GuardOfConjunction","λ(p:𝔹).λ(q:𝔹).λ(f:ℕ→𝔹).λ(n:ℕ).guard(p,q)∧f(n)","λ(p:𝔹). λ(q:𝔹). λ(f:ℕ→𝔹). λ(n:{n:ℕ | p}). q∧f(n)"),
+		Case("GuardOfConjunctionKept","λ(p:𝔹).λ(f:ℕ→𝔹).λ(n:ℕ).f(n)∧guard(p,f(n))","λ(p:𝔹). λ(f:ℕ→𝔹). λ(n:ℕ). f(n)∧(guard(p,f(n)))"),
+		Case("GuardOfArgument","λ(p:𝔹).λ(f:ℕ→ℕ).λ(n:ℕ).f(guard(p,f(guard(1≤n,n sub 1))))","λ(p:𝔹). λ(f:ℕ→ℕ). λ(n:{n:ℕ | p∧n≠0}). f(f(n sub 1))"),
+		Case("GuardOfCall","λ(f:ℕ→ℕ).λ(g:ℕ→ℝ).λ(n:ℕ).[guard(defined(f(n)),n≤3)]*g(n)","λ(f:ℕ→ℕ). λ(g:ℕ→ℝ). λ(n:{n:ℕ | (n∈domain(f))}). [n≤3]·g(n)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -595,6 +606,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("Calls")==0) enforce(code.indexOf("Binding.there_or_missing ")>=0,c.name);
 		if(c.name.indexOf("JoinedMasks")==0&&c.name!="JoinedMasksKept") enforce(code.indexOf("_mask_disjoint ")>=0||code.indexOf("_mask_extended")>=0,c.name);
 		if(c.name.indexOf("FloorDifference")==0) enforce((code.indexOf("natural_floor_difference")>=0)==(c.name!="FloorDifferenceKept"),c.name);
+		if(c.name.indexOf("GuardOf")==0) enforce((code.indexOf("Binding.guard_")>=0||code.indexOf("Binding.apply_guarded ")>=0)==(c.name!="GuardOfMaskKept"&&c.name!="GuardOfConjunctionKept"),c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

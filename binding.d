@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,guardGuard,guardTest,guardArgument,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -39920,6 +39920,34 @@ final class Bindings{
 					step=emit(BindingRule.shortCircuit,t.id,next.id); return next;
 				}
 			}
+			BoundTerm move(BindingRule rule,uint guard_,scope BoundTerm delegate(BoundTerm) @safe around){
+				auto g=nodes[guard_],next=guard(at(g.a),around(at(g.b))); step=emit(rule,t.id,next.id); return next;
+			}
+			bool guarded(uint id){ return id!=uint.max&&nodes[id].op==BoundOp.guard; }
+			// The guard of a test, of an argument and of an operand that is always
+			// read, as the guard of what reads it. A sum or a product of scalars in
+			// the weight of an integral keeps the domains of its parts apart, by
+			// which it is spread.
+			bool scalarParts(uint id){
+				auto q=nodes[id]; if(q.op!=BoundOp.guard&&q.op!=BoundOp.primitive) return q.op==BoundOp.scalar||q.op==BoundOp.variable;
+				return scalarParts(q.a)&&(q.b==uint.max||scalarParts(q.b));
+			}
+			if(current.op==BoundOp.guard&&guarded(current.a)) return move(BindingRule.guardGuard,current.a,x=>guard(x,at(current.b)));
+			if(current.op==BoundOp.conditional&&guarded(current.a)) return move(BindingRule.guardTest,current.a,x=>conditional(x,at(current.b),at(current.c)));
+			// A kernel whose own call has a guarded argument is one of those that
+			// the reader takes as a kernel by itself; its calls stay as they are.
+			bool drawn(){
+				if(nodes[current.a].op!=BoundOp.variable&&nodes[current.a].op!=BoundOp.apply) return false;
+				auto v=pool.view(type(t)); while(v.kind==TypeKind.function_) v=pool.view(v.fields[1]);
+				return v.kind==TypeKind.distribution;
+			}
+			if(current.op==BoundOp.apply&&guarded(current.b)&&!drawn()) return move(BindingRule.guardArgument,current.b,x=>apply(at(current.a),x));
+			if(current.op==BoundOp.vectorCons||current.op==BoundOp.pair||current.op==BoundOp.get||current.op==BoundOp.primitive&&current.c==uint.max){
+				bool lazy_=primitiveOp(t.id,Op.mask)||primitiveOp(t.id,Op.and_)||primitiveOp(t.id,Op.or_); bool apart=weight&&current.op==BoundOp.primitive&&!lazy_&&scalarParts(t.id);
+				if(!apart&&current.b==uint.max&&guarded(current.a)) return move(BindingRule.guardMap,current.a,x=>rebuild(t,ctx,[x]));
+				if(!apart&&current.b!=uint.max&&guarded(current.a)) return move(BindingRule.guardLeft,current.a,x=>rebuild(t,ctx,[x,at(current.b)]));
+				if(!apart&&!lazy_&&guarded(current.b)) return move(BindingRule.guardRight,current.b,x=>rebuild(t,ctx,[at(current.a),x]));
+			}
 			// A scalar expression around calls as the normal form of the function
 			// that it is of these, where that is smaller, under guards that the
 			// calls are there that it reads no more: x·f(x)-f(x)·x is zero there.
@@ -52534,8 +52562,20 @@ final class Bindings{
 					}
 					proof=".ofEq (fun ξ ρ => Tensor.guard_"~(n.op==BoundOp.pair?"pair":n.op==BoundOp.get?"get":"cons")~(left?"_left":"_right")~
 						" ("~name(g.a)~".eval ξ ρ) ("~name(left?g.b:n.a)~".eval ξ ρ) ("~name(left?n.b:g.b)~".eval ξ ρ))"; break;
+				case BindingRule.guardGuard:
+					auto tested=nodes[n.a]; string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					proof=".ofEq (fun ξ ρ => Binding.guard_map_strict (fun o => Binding.guardValue o "~v(n.b)~") rfl "~v(tested.a)~" "~v(tested.b)~")"; break;
+				case BindingRule.guardTest:
+					auto choice=nodes[n.a]; string at_(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					proof=".ofEq (fun ξ ρ => Binding.guard_map_strict (fun o => Binding.conditionalValue o "~at_(n.b)~" "~at_(n.c)~") rfl "~at_(choice.a)~" "~at_(choice.b)~")"; break;
+				case BindingRule.guardArgument:
+					proof=".ofEq (fun ξ ρ => Binding.apply_guarded ("~name(n.a)~".eval ξ ρ) ("~name(nodes[n.b].a)~".eval ξ ρ) ("~name(nodes[n.b].b)~".eval ξ ρ))"; break;
 				case BindingRule.guardMap:
 					auto g=nodes[n.a];
+					if(n.op==BoundOp.primitive&&!primitiveOp(p.from,Op.not_)){
+						proof=".ofEq (fun ξ ρ => Binding.guard_map_strict "~valueOperation(n)~" rfl ("~name(g.a)~".eval ξ ρ) ("~name(g.b)~".eval ξ ρ))";
+						break;
+					}
 					if(n.op==BoundOp.primitive){
 						proof=".ofDirect (fun ξ ρ => Binding.guard_map_strict Value.not rfl ("~name(g.a)~".evalDirect ξ ρ) ("~name(g.b)~".evalDirect ξ ρ))";
 						break;
