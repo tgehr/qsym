@@ -45,10 +45,35 @@ Result simplify(Arena a,Term input,Options options=Options.init){
 	return simplify(a,input,[],options);
 }
 
+// The results of simplifications in an arena, which the binder normalizer asks
+// for again in most of the searches that it tries, up to a number of recorded
+// deductions.
+private final class Answers{
+	struct Question{ uint input; Options options; uint[] facts; }
+	private enum size_t limit=1<<18;
+	private Result[Question] results;
+	private size_t size;
+	Result* opIndex(Question q){ return q in results; }
+	void keep(Question q,Result r){
+		size+=1+(r.derivation is null?0:r.derivation.deductions.length);
+		if(size>limit){ results=null; size=0; return; }
+		results[q]=r;
+	}
+}
+
 /// Facts are defined, true Boolean expressions. Certificates retain them as hypotheses.
 Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 	a.check(input);
 	foreach(f;facts) enforce(a.sort(f)==Sort.boolean,"simplification facts must be Bool");
+	auto answers=cast(Answers)a.answers; if(answers is null) a.answers=answers=new Answers;
+	auto question=Answers.Question(input.id,options); foreach(f;facts) question.facts~=f.id;
+	if(auto known=answers[question]) return *known;
+	auto result=search(a,input,facts,options);
+	answers.keep(question,result);
+	return result;
+}
+
+private Result search(Arena a,Term input,Term[] facts,Options options){
 	auto root=input;
 	if(options.densityMode==DensityMode.distributionOnly){
 		enforce(a.sort(input)==Sort.density,
@@ -465,6 +490,11 @@ unittest{
 	assert(limited.exhausted&&limited.output==a.add(x,zero));
 	auto z=a.variable(Sort.complex,0);
 	assert(simplify(a,a.conj(a.conj(z))).output==z);
+	// Asked again, the same question has the same answer.
+	auto positive=a.lt(zero,x),size=a.abs(x),options=Options(DensityMode.preserve,true);
+	auto once=simplify(a,size,[positive],options);
+	assert(once.output==x&&simplify(a,size,[positive],options).derivation is once.derivation);
+	assert(simplify(a,size,options).output==size&&!simplify(a,size,[positive]).traced);
 }
 
 unittest{

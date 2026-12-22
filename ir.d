@@ -56,6 +56,8 @@ final class Arena{
 	private struct RegionKey{ Op op; Sort sort; uint operands; }
 	private Table!(RegionKey,uint) regions;
 	private Buffer!uint normalForms;
+	/// The results of the simplifications in this arena, see simplify.d.
+	package Object answers;
 
 	private static size_t hash(Node n)pure nothrow @nogc{
 		ulong h=14695981039346656037UL;
@@ -398,6 +400,7 @@ struct Session{
 		handle.regions=typeof(handle.regions).init;
 		handle.rawRegions=typeof(handle.rawRegions).init;
 		handle.normalForms=typeof(handle.normalForms).init;
+		handle.answers=null;
 		handle=null;
 	}
 	~this()nothrow{ close(); }
