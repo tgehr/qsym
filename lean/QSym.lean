@@ -181,6 +181,7 @@ import QSym.RecursionWeight
 import QSym.RecursionLinear
 import QSym.RecursionSpan
 import QSym.RecursionPascal
+import QSym.RecursionDiagonal
 import QSym.RecursionTensor
 import QSym.RecursionTuple
 import QSym.RecursionVariance

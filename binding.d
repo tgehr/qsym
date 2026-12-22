@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,pascalTriangle,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,pascalTriangle,fixedDiagonal,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -20732,6 +20732,97 @@ final class Bindings{
 			}
 			opened=open(node(fn).a); return plain;
 		}
+		// The scalar x where the test holds and y where it does not.
+		BoundTerm scalarChoice(BoundTerm test,BoundTerm x,BoundTerm y){
+			auto field=type(x),no=arena.boolean(false),other=primitive(arena.not_(no),[test]); Sort sort; enforce(pool.scalarSort(field,sort),"choice between scalars");
+			if(sort==Sort.boolean) return primitive(arena.or_(no,no),[primitive(arena.and_(no,no),[test,x]),primitive(arena.and_(no,no),[other,y])]);
+			auto mask=arena.mask(no,arena.number(Number(0),sort));
+			return primitive(scalarOperator(field,TensorOp.add),[primitive(mask,[test,x]),primitive(mask,[other,y])]);
+		}
+		// The test whether a natural is zero, as rows write it.
+		BoundTerm zeroTest(BoundTerm i){
+			return primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[i])])]);
+		}
+		// The readings of recursions on two naturals that fall together, in
+		// massReadings, or uint.max.
+		Table!(uint,uint) diagonalReadings;
+		// For the rows `fn` of a recursion on two naturals whose calls are all at
+		// both of them less one: the recursions on the lesser one, for a given
+		// excess of the second and of the first, from the rows where it is zero,
+		// which make no call, and those at its successors, in terms of the value
+		// of the call. The term that chooses between them, the rows as a function
+		// of the two, the families of these recursions, the rows at a successor in
+		// terms of the call, the counter and the difference, and the proofs that
+		// the rows are those: at zero and at a successor, for each.
+		uint[] diagonalReading(BoundTerm fn,Scope ctx,uint depth){
+			uint[] none; auto fnType=type(fn),arrow=pool.view(fnType),field=arrow.fields[1],nat=scalarType(Sort.natural); Sort sort;
+			if(!pool.scalarSort(field,sort)||sort==Sort.density||sort==Sort.measure||!programBody(fn)) return none;
+			// Every call is at both components less one.
+			uint calls; bool plain=true;
+			void scan(uint x){
+				auto q=nodes[x]; if(!plain||!depends(at(x),1)) return;
+				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1){
+					auto arg=q.b; ulong k; ++calls;
+					foreach(i;0..2){
+						auto cons=nodes[arg]; if(cons.op!=BoundOp.vectorCons){ plain=false; return; }
+						auto less=nodes[cons.a]; arg=cons.b;
+						plain&=primitiveOp(cons.a,Op.builtin)&&arena.view(arena.at(less.data)).value==Builtin.subN&&naturalLiteral(less.b,k)&&k==1;
+						if(!plain) return;
+						auto own=nodes[less.a]; plain&=own.op==BoundOp.get&&nodes[own.a].op==BoundOp.variable&&nodes[own.a].data==0&&naturalLiteral(own.b,k)&&k==i;
+						if(!plain) return;
+					}
+					return;
+				}
+				if(bindsVariable(q.op)||q.op==BoundOp.variable){ plain=false; return; }
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) scan(c);
+			}
+			scan(node(fn).a); if(!plain||!calls) return none;
+			BoundTerm opened; if(!pairRows(fn,ctx,false,opened)) return none;
+			auto source=lambda(lambda(lambda(opened)));
+			BoundTerm natural(Scope c,ulong k){ return scalar(c,arena.natural_(k)); }
+			BoundTerm call(Builtin f,BoundTerm x,BoundTerm y){ auto z=arena.natural_(0); return primitive(arena.call(f,[z,z]),[x,y]); }
+			auto outer=contexts[ctx.index].length; uint[2] families,solved,steps_; BoundTerm[] sides; uint[] forms;
+			foreach(side;0..2){
+				auto c0=push(push(push(ctx,type(source)),fnType),nat),c1=push(c0,nat),b=variable(c0,0);
+				BoundTerm close(BoundTerm x,uint n){ foreach(_;0..n) x=lambda(x); return apply(x,source); }
+				// The lesser one zero: no call.
+				auto start=close(apply(apply(apply(variable(c0,2),variable(c0,1)),side?b:natural(c0,0)),side?natural(c0,0):b),3),x=tryForward(start); if(x==uint.max) return none;
+				sides~=start; forms~=x; foreach(_;0..2){ if(nodes[x].op!=BoundOp.lambda) return none; x=nodes[x].a; }
+				if(depends(at(x),1)) return none;
+				// And at the successor of j.
+				auto j=variable(c1,0),sum=call(Builtin.addN,j,variable(c1,1)),small=call(Builtin.addN,j,natural(c1,1)),large=call(Builtin.addN,sum,natural(c1,1));
+				auto further=close(apply(apply(apply(variable(c1,3),variable(c1,2)),side?large:small),side?small:large),4),y=tryForward(further); if(y==uint.max) return none;
+				sides~=further; forms~=y; foreach(_;0..3){ if(nodes[y].op!=BoundOp.lambda) return none; y=nodes[y].a; }
+				// In terms of the value c of the call, j and the difference.
+				auto cy=context(at(y)),jy=variable(cy,0),sy=call(Builtin.addN,jy,variable(cy,1)),called=apply(variable(cy,2),tuple(cy,side?[sy,jy]:[jy,sy],arrow.fields[0]));
+				auto ct=push(push(push(ctx,nat),nat),field); bool only=true;
+				BoundTerm[] moved=[variable(ct,1),variable(ct,2),bottom(ct,fnType)]; foreach(i;0..outer) moved~=variable(ct,cast(uint)(i+3));
+				BoundTerm valued(uint id){
+					if(id==called.id) return variable(ct,0);
+					if(!depends(at(id),2)) return substitute(at(id),ct,moved);
+					auto q=nodes[id]; if(q.op==BoundOp.variable||bindsVariable(q.op)){ only=false; return variable(ct,0); }
+					BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ children~=valued(c); if(!only) return variable(ct,0); }
+					return rebuild(at(id),ct,children);
+				}
+				auto step=valued(y); if(!only) return none; steps_[side]=step.id;
+				// The recursion for each difference.
+				auto cb=push(ctx,nat),ch=push(cb,pool.function_(nat,field)),ci=push(ch,nat),i=variable(ci,0),before=call(Builtin.subN,i,natural(ci,1));
+				BoundTerm[] at0=[variable(ci,2),bottom(ci,fnType)],at1=[apply(variable(ci,1),before),before,variable(ci,2)];
+				foreach(k;0..outer){ at0~=variable(ci,cast(uint)(k+3)); at1~=variable(ci,cast(uint)(k+3)); }
+				families[side]=lambda(functionFixed(inheritHint(fn,lambda(scalarChoice(zeroTest(i),substitute(at(x),ci,at0),substitute(step,ci,at1)))),false)).id;
+				// Solved for any difference, before one is put in.
+				auto answer=tryForward(at(families[side])); if(answer==uint.max||containsFixed(answer)||nodes[answer].op!=BoundOp.lambda) return none;
+				solved[side]=answer;
+			}
+			auto cp=push(ctx,arrow.fields[0]); uint[] shift; foreach(i;0..outer) shift~=cast(uint)(i+1);
+			auto p=variable(cp,0),first=get(p,natural(cp,0)),second=get(p,natural(cp,1));
+			BoundTerm read(uint family,BoundTerm x,BoundTerm y){ return apply(apply(rename(at(family),cp,shift),call(Builtin.subN,x,y)),y); }
+			auto target=inheritHint(fn,lambda(scalarChoice(call(Builtin.leN,first,second),read(solved[0],second,first),read(solved[1],first,second))));
+			uint[] reading=[target.id,opened.id,families[0],families[1],steps_[0],steps_[1]];
+			foreach(side;0..2){ sides~=at(families[side]); forms~=solved[side]; }
+			foreach(k,x;sides){ auto r=visit(x,depth+1); if(r.output!=forms[k]) return none; reading~=r.proof; }
+			return reading;
+		}
 		// For the rows `fn` of a recursion on the states (n,k) of two naturals, or
 		// (k,n): with c at (0,0), 0 at (0,k+1), b times the value at (n,0) at
 		// (n+1,0), or c where b is 1, and a times the value at (n,k) and b times
@@ -33910,6 +34001,25 @@ final class Bindings{
 						return Result(next.id,uint.max);
 					}
 				}
+				// A recursion on two naturals that both fall by one in its calls is
+				// one on the lesser of them for each difference.
+				if(!unit&&domains&&stateFields(v.fields[0])==[scalarType(Sort.natural),scalarType(Sort.natural)]&&!readAsItIs(fn.id)){
+					auto known=diagonalReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						auto reading=diagonalReading(at(node(fn).a),context(fn),depth); known=uint.max;
+						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+						diagonalReadings.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedDiagonal,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
 				// A recursion on tuples whose calls keep some components of the
 				// tuple reads as one on the others, with those as parameters, and
 				// one whose counter is a later component reads with it first,
@@ -38367,6 +38477,14 @@ final class Bindings{
 			default:return ns~primitiveCongruence(n)~" "~left;
 		}
 	}
+	// The law of a choice between two scalars of a sort, as scalarChoice
+	// writes it.
+	private string choicePicks(TypeId field){
+		if(field==scalarType(Sort.boolean)) return "(Recursion.picks_boolean : Recursion.Picks (fun t x y => Value.or (Value.and t x) (Value.and (Value.not t) y)))";
+		auto sort=elementSort(field);
+		auto law=sort==Sort.real_||sort==Sort.complex?"rfl":"AffineRecurrence.add"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q");
+		return "(Recursion.picks_sum "~law~" : Recursion.Picks (fun t x y => "~tensorOperation(field,TensorOp.add)~" (Value.mask t x) (Value.mask (Value.not t) y)))";
+	}
 	package string valueOperation(BoundNode n){
 		final switch(n.op){
 			case BoundOp.sequence:
@@ -42397,6 +42515,8 @@ final class Bindings{
 			if(s.accAffine) stack~=[s.accAlpha,s.accBeta,s.accRead,s.accCounter];
 		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.kernelCounted) stack~=p.extra;
+		// The rows along a difference name their steps in terms of the call.
+		foreach(p;result.proofs) if(p.rule==BindingRule.fixedDiagonal) stack~=result.massReadings[p.extra][1..6];
 		// The rows of Pascal's triangle name the calls, the factors and the unit.
 		foreach(p;result.proofs) if(p.rule==BindingRule.pascalTriangle){
 			foreach(x;result.massReadings[p.extra][4..17]) if(x!=uint.max) stack~=x;
@@ -49816,6 +49936,28 @@ final class Bindings{
 					string of(string x,TypeId t){ return "("~x~" : Option ("~leanType(t)~" : Binding.Ty).denote)"; }
 					proof=".ofEq (fun ξ ρ => Recursion.tensor_cases (P := fun "~of("x",X)~" "~of("y",Y)~" => "~valueOperation(q)~" x y = "~value~") (fun _ => rfl) (fun _ => rfl) (fun _ _ => rfl) ("~
 						name(q.a)~".eval ξ ρ) ("~name(q.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.fixedDiagonal:{
+					// The rows along the states of one difference, at zero and at a
+					// successor, for any function.
+					auto reading=result.massReadings[p.extra]; auto opened=reading[1],proofs_=reading[6..$];
+					auto fnType=types[nodes[p.from].type],field=pool.view(fnType).fields[1];
+					auto Fn=leanType(fnType),Ty=leanType(field),Nt="Binding.Env.cons (a := .scalar .natural)",one=leanType(pool.function_(scalarType(Sort.natural),field)),picks=choicePicks(field);
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
+					string along(uint side){
+						auto rows=nodes[nodes[reading[2+side]].a].a,step=reading[4+side];
+						auto open_="(fun x y => "~name(opened)~".eval ξ ("~Nt~" (some y) ("~Nt~" (some x) (Binding.Env.cons (a := "~Fn~") (some k) ρ))))";
+						string inOrder(string small,string large){ return side?large~" "~small:small~" "~large; }
+						auto zero="fun b k g => ((Recursion.two_at "~inOrder("rfl","(Recursion.nat_zero_sum b)")~" "~open_~").symm.trans (congrFun (Option.some.inj (congrFun (Option.some.inj "~sound(proofs_[2*side])~") k)) b)).trans (Recursion.pick_zero "~picks~" _ _).symm";
+						auto called="((Recursion.state_at "~inOrder("rfl","(Recursion.nat_sum j b)")~" k).trans ((hk j).trans (Recursion.before_at g j).symm))";
+						auto after="fun b k g hk j => (((Recursion.two_at "~inOrder("(Recursion.nat_successor j)","(Recursion.nat_sum_successor j b)")~" "~open_~").symm.trans (congrFun (Option.some.inj (congrFun (Option.some.inj (congrFun (Option.some.inj "~
+							sound(proofs_[2*side+1])~") k)) b)) j)).trans (Recursion.read_at (fun C J => "~name(step)~".eval ξ (Binding.Env.cons (a := "~Ty~") C ("~Nt~" J ("~Nt~" (some b) ρ)))) "~called~" (Recursion.nat_before j).symm)).trans (Recursion.pick_successor "~picks~" j _ _).symm";
+						return "(⟨"~zero~",\n      "~after~"⟩ : Recursion.Along (fun g => "~name(nodes[p.from].a)~".eval ξ (Binding.Env.cons (a := "~Fn~") (some g) ρ)) Recursion."~(side?"below":"above")~
+							" (fun b g => "~name(rows)~".eval ξ (Binding.Env.cons (a := "~one~") (some g) ("~Nt~" (some b) ρ))))";
+					}
+					string solved(uint side){ return "(congrFun (Option.some.inj "~sound(proofs_[4+side])~"))"; }
+					stepPrefix~="set_option maxHeartbeats 2000000 in\n";
+					proof=".ofEq (fun ξ ρ => Recursion.fixed_diagonal "~picks~"\n    "~along(0)~"\n    "~along(1)~"\n    "~solved(0)~" "~solved(1)~")"; break;
 				}
 				case BindingRule.pascalTriangle:{
 					// The rows as those of Pascal's triangle, for any function at any two
