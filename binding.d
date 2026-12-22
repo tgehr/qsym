@@ -356,6 +356,11 @@ private struct GaussianData{
 	// polynomial whose coefficients are terms there is a table of rows for
 	// each of them, and one of them cannot vanish.
 	bool curved; uint nonzero=uint.max;
+	// A curvature that cannot vanish by the scalar simplifier, which writes
+	// its test for being other than zero as true, 1, or that of its
+	// opposite as it writes that opposite, 2: the certificates of that are
+	// those of the term.
+	ubyte decided;
 	Rational[][][] tables; uint[][][] tableLiterals; uint witness=uint.max;
 	// A scale that may vanish, and a polynomial whose coefficients may all
 	// vanish: the result is under their mask.
@@ -23660,8 +23665,39 @@ final class Bindings{
 				// A curvature that may vanish, only without a linear coefficient:
 				// then the integrand is a polynomial times a constant where it
 				// does, which is not integrable beyond a bound, and the closed
-				// form has the inverse of the curvature.
-				if(!nonvanishing(curvature.id)&&built.c[1].present) return BoundTerm.init;
+				// form has the inverse of the curvature. A curvature cannot
+				// vanish by its form, an inverse, or because the scalar
+				// simplifier knows so: `-1/2·k^2-1/2`, that of a product of
+				// two Gaussians one of which has the axis times `k`. Its test
+				// for being other than zero is the literal true then, for
+				// every value of its terms, and the two certificates of that
+				// are the evidence. The simplifier may know it of the opposite
+				// only, a sum of squares and a positive number, and then only
+				// as it writes that opposite itself; that is as good, with the
+				// certificates that the opposite is what it writes.
+				bool steady=nonvanishing(curvature.id);
+				if(!steady&&built.c[1].present){
+					auto opts=Options(DensityMode.preserve,true);
+					auto index=freshScalarIndex(curvature.id); auto term=scalarBody(curvature,arena.variable(Sort.real_,index));
+					if(term==Term.init) return BoundTerm.init;
+					bool known(Term input,out ScalarDomain check){
+						ScalarResult value,domain;
+						try{ value=simplify(arena,input,opts); domain=simplifyDomain(arena,input,[],opts); }catch(Exception){ return false; }
+						if(value.exhausted||domain.exhausted||!value.traced||value.output!=arena.boolean(true)||domain.output!=arena.boolean(true)) return false;
+						check=ScalarDomain(input,domain,value,index,Sort.real_,[],BoundOp.scalar); return true;
+					}
+					ScalarDomain check;
+					if(known(arena.nonzero(term),check)){ r.errorChecks=[check]; r.bell.decided=1; }
+					else{
+						auto opposite=arena.mul(arena.real_(Rational(-1)),term,true); ScalarResult written,total;
+						try{ written=simplify(arena,opposite,opts); total=simplifyDomain(arena,opposite,[],opts); }catch(Exception){ return BoundTerm.init; }
+						if(written.exhausted||total.exhausted||!written.traced||total.output!=arena.boolean(true)) return BoundTerm.init;
+						if(!known(arena.nonzero(written.output),check)) return BoundTerm.init;
+						r.errorChecks=[ScalarDomain(opposite,total,written,index,Sort.real_,[],BoundOp.scalar),check]; r.bell.decided=2;
+					}
+					r.errorAt=cast(uint)solution.errorChecks.length; solution.errorChecks~=r.errorChecks;
+					steady=true;
+				}
 				BoundTerm coefficient(size_t i,ref uint zero){
 					if(built.c[i].present) return built.c[i].term;
 					auto filled=scalar(ctx,arena.real_(0)); zero=filled.id; return filled;
@@ -23735,7 +23771,7 @@ final class Bindings{
 				// So the guard is written, with the zero that stands for the
 				// linear coefficient; behind the mask of a scale that may
 				// vanish, where the observation is zero whatever the sign is.
-				if(!nonvanishing(curvature.id)) value=guard(primitive(arena.lt(literal,literal),[curvature,linear]),value);
+				if(!steady) value=guard(primitive(arena.lt(literal,literal),[curvature,linear]),value);
 				if(r.bell.maskScale){
 					value=primitive(arena.mask(truth,arena.real_(1)),[primitive(arena.nonzero(arena.real_(1)),[built.scale]),value]);
 					foreach_reverse(x;[built.scale,bound,constant,linear,curvature]) value=sequence(x,value);
@@ -38742,7 +38778,18 @@ final class Bindings{
 				// A curvature cannot vanish, by its form, or the quadratic has no
 				// linear coefficient: its place holds a literal zero.
 				string steadyCurvature;
-				if(r.curvatureTerm) steadyCurvature=nonvanishing(g.curvature)?"(Or.inl "~nonzeroEvidence(g.curvature)~")":"(Or.inr "~literal(g.zero1,Rational(0))~")";
+				if(r.curvatureTerm&&g.decided){
+					// By the two certificates that its test is true.
+					enforce(r.errorChecks.length==g.decided&&r.errorAt!=uint.max&&q.errorAt!=uint.max,"missing certificates of a curvature that cannot vanish");
+					string known(size_t k){
+						auto prefix="QSym.BindingScalar"~to!string(q.errorAt+r.errorAt+k);
+						return "(LinearRecurrence.known ("~prefix~".DomainCertificate.domain_correct ξ) ("~prefix~".ValueCertificate.refinement ξ))";
+					}
+					// The test holds of the opposite as the simplifier writes it,
+					// and that is the opposite.
+					auto holds=g.decided==2?"(Eq.trans (congrArg Value.nonzero "~known(0)~") "~known(1)~")":known(0);
+					steadyCurvature="(Or.inl (Distribution.StepSource.Nonvanishing.of_holds"~(g.decided==1?"":"_scaled")~" (c := "~name(g.curvature)~".eval ξ ρ) "~holds~"))";
+				}else if(r.curvatureTerm) steadyCurvature=nonvanishing(g.curvature)?"(Or.inl "~nonzeroEvidence(g.curvature)~")":"(Or.inr "~literal(g.zero1,Rational(0))~")";
 				string direct;
 				if(r.rateTerm){
 					// The rows of the antiderivative at the bound: the first is
@@ -38781,7 +38828,7 @@ final class Bindings{
 					// The statement evaluates the tables, which are elaborated
 					// to their end first.
 					enum src="Distribution.StepSource.";
-					enforce(nonvanishing(g.curvature)||g.zero1!=uint.max,"curvature may vanish");
+					enforce(nonvanishing(g.curvature)||g.decided||g.zero1!=uint.max,"curvature may vanish");
 					enforce(g.rows.length==g.rowLiterals.length&&g.tables.length==g.tableLiterals.length,"bad tables of a curvature");
 					auto central=g.zero1!=uint.max;
 					auto vanish=r.boundZero?cert.closedProof(at(d.below?d.upper:d.lower),Rational(0)):"";
@@ -38826,14 +38873,14 @@ final class Bindings{
 					// The curvature cannot vanish, by its form, or the quadratic
 					// has no linear coefficient; the literals are half the
 					// constant and those of the vertex.
-					enforce(nonvanishing(g.curvature)||g.zero1!=uint.max,"curvature may vanish");
+					enforce(nonvanishing(g.curvature)||g.decided||g.zero1!=uint.max,"curvature may vanish");
 					direct="(Distribution.StepSource.curvature_"~side~(g.maskScale?"_masked ":" ")~strictness~" "~cert.q(g.constant)~" "~cert.q(r.half)~" "~hv~" "~exponent~" rfl "~
 						steady~steadyCurvature~" "~literal(g.factor,r.half)~" "~literal(g.exponent,Rational(-1)/Rational(4))~" "~literal(g.scale,Rational(-1))~" "~
 						literal(r.side,Rational(d.below?-1:1)/Rational(2))~" rfl)";
 				}
 				// A curvature that may vanish: the closed form is under the guard
 				// that the curvature is negative, where alone it exists.
-				if(r.curvatureTerm&&!nonvanishing(g.curvature)){
+				if(r.curvatureTerm&&!nonvanishing(g.curvature)&&!g.decided){
 					enum src="Distribution.StepSource.";
 					auto inside=g.maskScale?"("~src~"defined_scaled hX)":"("~src~"defined_scaleBy _ hX)";
 					auto constant=g.tables.length?"("~src~"curvature"~(d.below?"Below":"Above")~"_defined "~inside~")":"("~src~"defined_factor "~inside~")";

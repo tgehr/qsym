@@ -2062,6 +2062,22 @@ theorem mask_guard {α : Type} [Zero α] (c p : Option Bool) (x : Option α) :
   | none => rfl
   | some b => cases b <;> rfl
 
+/-- A partial value whose test for being other than zero holds cannot
+vanish. -/
+theorem Nonvanishing.of_holds {c : Option ℝ} (h : Value.nonzero c = some true) :
+    Nonvanishing c := by
+  rintro s rfl
+  simpa [Value.nonzero] using h
+
+/-- Nor can one a multiple of which passes that test. -/
+theorem Nonvanishing.of_holds_scaled {k c : Option ℝ}
+    (h : Value.nonzero (Value.mul k c) = some true) : Nonvanishing c := by
+  rintro s rfl hs
+  subst hs
+  rcases k with _ | k
+  · cases h
+  · simp [Value.mul, Value.nonzero] at h
+
 /-- A guard whose condition holds is what is under it. -/
 theorem guard_holds {α : Type} {p : Option Bool} (h : p = some true) (x : Option α) :
     Binding.guardValue p x = x := by

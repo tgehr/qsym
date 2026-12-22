@@ -2603,6 +2603,17 @@ private Case[] cases(){
 	Case("CdfPolynomialVanishingBelow","∫dx [x≤0]*x^3*exp(a*x^2)*λ[x]","ℝ","guard(a<0,-(a^2)⁻¹·(1/2))"),
 	Case("CdfPolynomialVanishingScale","∫dx [x<b]*c*x*exp(-a*x^2)*λ[x]","ℝ","[c≠0]·(guard(0<a,-c·a⁻¹·(1/2)·exp(-a·b^2)))"),
 	Case("CdfPolynomialVanishingLinear","∫dx [0≤x]*x*exp(-a*x^2-x)*λ[x]","ℝ"),
+	Case("SteadyCurvature","∫dx [0≤x]·exp(-(y-k·x)^2/2)·exp(-x^2/2)·λ[x]","ℝ","1/2·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp(-(-1/2·k^2-1/2)⁻¹·(1/4)·y^2·k^2-1/2·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2))"),
+	Case("SteadyCurvatureMoment","∫dx [0≤x]·x·exp(-(y-k·x)^2/2)·exp(-x^2/2)·λ[x]","ℝ","-y·k·(-1/2·k^2-1/2)⁻¹·(1/4)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp(-(-1/2·k^2-1/2)⁻¹·(1/4)·y^2·k^2-1/2·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2))-(-1/2·k^2-1/2)⁻¹·(1/2)·exp(-1/2·y^2)"),
+	Case("SteadyCurvatureLower","∫dx [a≤x]·exp(-(y-k·x)^2/2)·exp(-x^2/2)·λ[x]","ℝ","1/2·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp(-(-1/2·k^2-1/2)⁻¹·(1/4)·y^2·k^2-1/2·y^2)·erfc((a+y·k·(-1/2·k^2-1/2)⁻¹·(1/2))·sqrt(1/2·k^2+1/2))"),
+	Case("SteadyCurvatureBelow","∫dx [x≤b]·x·exp(-(y-k·x)^2/2)·exp(-x^2/2)·λ[x]","ℝ","-y·k·(-1/2·k^2-1/2)⁻¹·(1/4)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp(-(-1/2·k^2-1/2)⁻¹·(1/4)·y^2·k^2-1/2·y^2)·erfc((-b-y·k·(-1/2·k^2-1/2)⁻¹·(1/2))·sqrt(1/2·k^2+1/2))+(-1/2·k^2-1/2)⁻¹·(1/2)·exp((-1/2·k^2-1/2)·b^2+b·y·k-1/2·y^2)"),
+	Case("SteadyCurvatureWritten","∫dx [0≤x]·exp(-(k^2+1)·x^2/2+k·y·x)·λ[x]","ℝ","1/2·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp(-(-1/2·k^2-1/2)⁻¹·(1/4)·k^2·y^2)·erfc(k·y·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2))"),
+	Case("SteadyCurvatureDensity","∫dx [0≤x]·exp(-x^2/2)/sqrt(2·π)·exp(-(y-k·x)^2/2)/sqrt(2·π)·λ[x]","ℝ","π⁻¹·(1/4)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp(-(-1/2·k^2-1/2)⁻¹·(1/4)·y^2·k^2-1/2·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2))"),
+	Case("SteadyCurvatureTerms","∫dx [0≤x]·(x+t)·exp(-(y-k·x)^2/2)·exp(-x^2/2)·λ[x]","ℝ","-y·k·(-1/2·k^2-1/2)⁻¹·(1/4)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp(-(-1/2·k^2-1/2)⁻¹·(1/4)·y^2·k^2-1/2·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2))+[t≠0]·(t·(1/2)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp(-(-1/2·k^2-1/2)⁻¹·(1/4)·y^2·k^2-1/2·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2)))-(-1/2·k^2-1/2)⁻¹·(1/2)·exp(-1/2·y^2)"),
+	Case("SteadyCurvatureTwo","∫dx [0≤x]·exp(-(k^2+j^2+1)·x^2+c·x)·λ[x]","ℝ","1/2·sqrt(-(-k^2-j^2-1)⁻¹·π)·exp(-(-k^2-j^2-1)⁻¹·(1/4)·c^2)·erfc(c·(-k^2-j^2-1)⁻¹·(1/2)·sqrt(k^2+j^2+1))"),
+	Case("SteadyCurvatureVanishing","∫dx [0≤x]·exp(-a·x^2+b·x)·λ[x]","ℝ"),
+	Case("SteadyCurvatureVariances","∫dx [0≤x]·exp(-(y-k·x)^2/(2·w))·exp(-x^2/(2·v))·λ[x]","ℝ"),
+	Case("SteadyCurvatureSquare","∫dx [0≤x]·exp(-k^2·x^2+c·x)·λ[x]","ℝ"),
 	Case("RateAbove","∫dx [0≤x]*exp(-r*x)*λ[x]","ℝ","guard(0<r,r⁻¹)"),
 	Case("RateDensity","∫dx [0≤x]*r*exp(-r*x)*λ[x]","ℝ","guard(0≤r,[r≠0])"),
 	Case("RateBound","∫dx [a≤x]*exp(-r*x)*λ[x]","ℝ","guard(0<r,r⁻¹·exp(-a·r))"),
@@ -12285,6 +12296,33 @@ private void run(string directory){
 					enforce((certificate.indexOf("Distribution.StepSource.MomentTerms.bare")>=0)==(c.name=="CdfPolynomialBound"),c.name~" constant of the moments");
 				}
 			}
+		}
+		// A curvature that the scalar simplifier knows not to vanish. Beyond
+		// a bound, a curvature that is a term has the closed form where it
+		// cannot vanish by its form, an inverse, or where the exponent has
+		// no linear coefficient; with one, a curvature that may be zero
+		// leaves a linear exponent there, and the integral is kept. The
+		// product of two Gaussians one of which has the axis times a term,
+		// `exp(-(y-k·x)^2/2)·exp(-x^2/2)`, has the curvature `-1/2·k^2-1/2`
+		// and the linear coefficient `k·y`: no inverse, and it cannot
+		// vanish. The simplifier knows that: it writes the test `c≠0` as
+		// the literal true, for every value of the terms, and the two
+		// certificates of that are the evidence where the form was. Of a
+		// sum of two squares and a number it knows it only as it writes the
+		// opposite of the curvature, `k^2+j^2+1`; then the certificates are
+		// that the opposite is that and that its test is true. So a normal
+		// variable above a bound under a normal observation with a slope,
+		// which sym has. Kept: a curvature that may vanish, `-a` and `-k^2`,
+		// and one whose sign depends on variances that are terms.
+		if(c.name.indexOf("SteadyCurvature")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="SteadyCurvature"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Vanishing","Variances","Square"),opposite=among("Two");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.StepSource.Nonvanishing.of_holds ")==(!retained&&!opposite),c.name~" curvature that cannot vanish by its test");
+			enforce(has("Distribution.StepSource.Nonvanishing.of_holds_scaled ")==opposite&&has("(congrArg Value.nonzero (LinearRecurrence.known ")==opposite,c.name~" by the test of its opposite");
+			enforce(has("(Or.inl (Distribution.StepSource.Nonvanishing.of_holds")!=retained,c.name~" in place of the form of the curvature");
+			enforce(has("Distribution.StepSource.curvature_"~(among("Below")?"below":"above")~(among("Moment","Below","Terms")?"_polynomial ":" "))!=retained,c.name~" closed form beyond the bound");
 		}
 		// Beyond a single bound, a rational polynomial times the exponential of
 		// a linear exponent whose rate is a term that does not mention the
