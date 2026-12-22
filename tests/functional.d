@@ -347,7 +347,12 @@ private Case[] cases(){
 		Case("ExpandedSquareKept","λ(x:ℝ). (x+1)^2+x","λ(x:ℝ). (x+1)^2+x"),
 		// A factor that does not read the index out of a series of shifted powers.
 		Case("ShiftedSeriesFactor","λ(m:ℕ→ℝ).λ(x:ℕ). ∑(i:ℕ). ((1/2:ℝ)^(i+1))*m(x)","λ(m:ℕ→ℝ). λ(x:ℕ). m(x)"),
-		Case("ShiftedSeriesFactorCall","λ(m:ℕ→ℝ).λ(x:ℕ). ∑(i:ℕ). ((1/2:ℝ)^(i+1))*m(x sub 1)","λ(m:ℕ→ℝ). λ(x:ℕ). m(x sub 1)")
+		Case("ShiftedSeriesFactorCall","λ(m:ℕ→ℝ).λ(x:ℕ). ∑(i:ℕ). ((1/2:ℝ)^(i+1))*m(x sub 1)","λ(m:ℕ→ℝ). λ(x:ℕ). m(x sub 1)"),
+		// A scalar of the index times a sum of terms with factors that do not read
+		// the index: each term is present at every index or at none.
+		Case("StrictRowsFactor","λ(E:ℕ→ℝ).λ(x:ℕ).∑(k:ℕ). E(x)*((k:ℝ)*((1/2:ℝ)^(k+1)))","λ(E:ℕ→ℝ). λ(x:ℕ). E(x)"),
+		Case("StrictRowsSum","λ(E:ℕ→ℝ).λ(x:ℕ).∑(k:ℕ). ((1/2:ℝ)^(k+1))*(E(x)*(k:ℝ)+(k:ℝ))","λ(E:ℕ→ℝ). λ(x:ℕ). E(x)+1"),
+		Case("StrictRowsCall","λ(E:ℕ→ℝ).λ(x:ℕ).∑(k:ℕ). ((k:ℝ)+E(x sub 1))*((1/2:ℝ)^(k+1))","λ(E:ℕ→ℝ). λ(x:ℕ). E(x sub 1)+1")
 	];
 }
 private string[] run(string directory=""){

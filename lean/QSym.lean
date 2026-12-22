@@ -170,6 +170,8 @@ import QSym.RecursionVariance
 import QSym.RecursionPickVariance
 import QSym.RecursionPickClosed
 import QSym.SummationShift
+import QSym.SummationStrict
+import QSym.RecursionPickClosedMoment
 import QSym.StrictPolynomial
 import QSym.RecursionShift
 import QSym.RecursionGuard

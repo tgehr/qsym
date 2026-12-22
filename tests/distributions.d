@@ -4605,6 +4605,14 @@ private Case[] cases(){
 	// the draw times that of the call.
 	Case("RandomGeometricKernelMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/2,δ(1)),scaleD(1/2,bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+t))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomGeometricSumKernelMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ).scaleD((1/2)^(k+1),δ(k))),λ(t:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+t))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Their means, read through their programs at two point masses with the
+	// masses of the recursion and given means: the rows sum the waiting time
+	// against the means of the calls, which do not read its index.
+	Case("RandomGeometricSumKernelMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ).scaleD((1/2)^(k+1),δ(k))),λ(t:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+t))))(n)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
+	Case("RandomGeometricKernelMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/2,δ(1)),scaleD(1/2,bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+t))))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
+	Case("RandomGeometricThirdKernelMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ).scaleD(2/3*(1/3)^k,δ(k))),λ(t:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+t))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	// Drawn after the call, in the kernel of a program.
+	Case("RandomGeometricAfterCallMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).bindD(sumD(λ(k:ℕ).scaleD((1/2)^(k+1),δ(k))),λ(t:ℕ).δ(v+t))))(n)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	// Real points: the second moment reads the point itself, squared.
 	Case("RandomSecondReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((17/8)^n:ℝ)"),
 	Case("RandomSecondRealShift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+5/4)+1:ℝ)"),
@@ -7327,7 +7335,7 @@ private Case[] cases(){
 	Case("ConvolutionMissingIndex","defined(massD(weightD(λ(x:ℝ).x,"~discountedAtoms("0 sub 1","undefined(ℝ)","δ((3:ℝ))")~")))","𝔹","false"),
 	Case("ConvolutionHigher","λ(h:ℝ→ℝ).λ(k:ℕ).massD("~discountedAtoms("k","h((1:ℝ))","δ((3:ℝ))",true)~")","(ℝ→ℝ)→ℕ→ℝ"),
 	Case("ConvolutionReciprocal","λ(r:ℝ).massD(weightD(λ(x:ℝ).x,"~discountedAtoms("2","r⁻¹","δ((3:ℝ))")~"))","ℝ→ℝ","λ(r:{r:ℝ | r≠0}). 2+r⁻¹+3·(r^2)⁻¹"),
-	Case("DiscountVisitFirst","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,"~discountedAtoms("k")~"))","ℕ→ℝ","λ(k:ℕ). (2·k+2·(1/2)^k-2:ℝ)"),
+	Case("DiscountVisitFirst","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,"~discountedAtoms("k")~"))","ℕ→ℝ","λ(k:ℕ). (2·k-2+2·(1/2)^k:ℝ)"),
 	Case("DiscountVisitFour","massD(weightD(λ(x:ℝ).x,"~discountedAtoms("4")~"))","ℝ","49/8"),
 	Case("DiscountVisitSquares","massD(weightD(λ(x:ℝ).x^2,"~discountedAtoms("4")~"))","ℝ","173/8"),
 	Case("DiscountVisitSigned","massD(weightD(λ(x:ℝ).x,"~discountedAtoms("4","-2/3","δ((3:ℝ))",true)~"))","ℝ","86/27"),
@@ -9012,6 +9020,9 @@ private void run(string directory){
 		if(c.name=="RandomGeometricKernelMass"||c.name=="RandomGeometricSumKernelMass")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_mass_at ")>=0,c.name~" masses read through a program with closed draws");
 		if(c.name=="RandomGeometricSumKernelMass") enforce(certificate.indexOf("SummationLinearity.factor_shift")>=0,c.name~" a factor out of a series of shifted powers");
+		if(c.name=="RandomGeometricSumKernelMean"||c.name=="RandomGeometricKernelMean"||c.name=="RandomGeometricThirdKernelMean")
+			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("SummationStrict.Linear.")>=0,c.name~" means read through a program with closed draws");
+		if(c.name=="RandomGeometricAfterCallMean") enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0,c.name~" means of a program with closed draws in the kernels of its calls");
 		if(c.name=="RandomInsertionDoubledMean") enforce(certificate.indexOf("SummationCast.range_castQR ")>=0,c.name~" sums of embeddings read in ℚ");
 		if(c.name=="RandomInsertionInversionsSecond"||c.name=="RandomInsertionComparisonsSecond")
 			enforce(certificate.indexOf("Recursion.fixed_pick_second ")>=0&&certificate.indexOf("UnderMask.same")>=0,c.name~" second moments through the rows inside their finite sums");
