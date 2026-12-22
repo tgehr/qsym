@@ -3144,7 +3144,42 @@ final class Bindings{
 	// or in the mask by it or the conjunction with it. A variable is read where the
 	// test equates it, for the number that it is there.
 	private bool lastVisits;
+	// The scalars that were read under tests, by both and by how much work was
+	// allowed.
+	private Table!(ulong,uint)[2] readings;
+	// Whether a scalar may read otherwise where a test holds that equates
+	// nothing: with comparisons, masks and operations that depend on the sign or
+	// the size of an operand in it, or a root, a logarithm or a real power of
+	// more than a sum.
+	private bool readsTest(Term x){
+		foreach(k;arena.viewPostorder(x)){
+			auto v=arena.view(arena.at(k));
+			with(Op) switch(v.op){
+				case add,mul,pow,inv,variable,numberLit,realLit,complexLit: break;
+				case builtin:
+					with(Builtin) switch(v.value){
+						case castNZ,castZQ,castQR,castRC,addN,mulN,addZ,mulZ,addQ,mulQ,invQ,expR,expC,sinR,cosR,pi,e,powRN,powQN,powCN,powNN,powZN: break;
+						case sqrtR,logR:
+							auto inside=arena.view(arena.viewChild(arena.at(k),0)).op; if(inside!=add&&inside!=variable) return true;
+							break;
+						default: return true;
+					}
+					break;
+				default: return true;
+			}
+		}
+		return false;
+	}
+	private bool equates(Term test){
+		auto v=arena.view(test); if(v.op==Op.and_) return equates(arena.at(v.a))||equates(arena.at(v.b));
+		return v.op!=Op.le&&v.op!=Op.lt&&v.op!=Op.nonzero&&v.op!=Op.or_;
+	}
 	private Term readUnder(Term test,Term x,bool all=false){
+		auto key=cast(ulong)test.id<<32|x.id; auto place=all||lastVisits,old=readings[place].get(key,uint.max);
+		if(old==uint.max){ auto r=readingUnder(test,x,all); old=r==Term.init?x.id:r.id; readings[place].set(key,old); }
+		return old==x.id?Term.init:arena.at(old);
+	}
+	private Term readingUnder(Term test,Term x,bool all){
 		bool alone=all&&arena.view(x).op==Op.variable;
 		bool equated(Term t){
 			auto v=arena.view(t); if(v.op==Op.and_) return equated(arena.at(v.a))||equated(arena.at(v.b));
@@ -3160,6 +3195,7 @@ final class Bindings{
 		}
 		bool embedding(Node v){ return v.op==Op.builtin&&(v.value==Builtin.castNZ||v.value==Builtin.castZQ||v.value==Builtin.castQR||v.value==Builtin.castRC); }
 		size_t size(Term t){ size_t n; foreach(k;arena.viewPostorder(t)) n+=!embedding(arena.view(arena.at(k))); return n; }
+		if(!equates(test)&&!readsTest(x)){ auto z=read(x,[]); return z!=Term.init&&size(z)<size(x)?z:Term.init; }
 		auto y=read(x,[test]),condition=read(test,[]); if(y==Term.init) y=x;
 		auto m=read(sort==Sort.boolean?arena.and_(test,y):arena.mask(test,y),[]);
 		if(m!=Term.init&&condition!=Term.init){
