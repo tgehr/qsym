@@ -11300,6 +11300,180 @@ theorem r_natural_add_sub_cancel (v_x : Option (Ty.denote .natural)) (v_y : Opti
 
 #qsym_check_axioms r_natural_add_sub_cancel
 
+theorem r_natural_add_sub_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply v_y (Functions.subN.apply v_x v_y)) v_x := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_add_sub_restored
+
+theorem r_natural_sum_left_sub_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.addN.apply v_y v_z) (Functions.subN.apply v_x v_y)) (Functions.addN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sum_left_sub_restored
+
+theorem r_natural_sum_right_sub_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.addN.apply v_z v_y) (Functions.subN.apply v_x v_y)) (Functions.addN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sum_right_sub_restored
+
+theorem r_natural_sub_sum_left_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.subN.apply v_x v_y) (Functions.addN.apply v_y v_z)) (Functions.addN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_sum_left_restored
+
+theorem r_natural_sub_sum_right_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.subN.apply v_x v_y) (Functions.addN.apply v_z v_y)) (Functions.addN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_sum_right_restored
+
+theorem r_natural_sub_left_add_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.addN.apply (Functions.subN.apply v_x v_y) v_z) v_y) (Functions.addN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_left_add_restored
+
+theorem r_natural_sub_right_add_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.addN.apply v_z (Functions.subN.apply v_x v_y)) v_y) (Functions.addN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_right_add_restored
+
+theorem r_natural_add_sub_left_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply v_y (Functions.addN.apply (Functions.subN.apply v_x v_y) v_z)) (Functions.addN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_add_sub_left_restored
+
+theorem r_natural_add_sub_right_restored (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply v_y (Functions.addN.apply v_z (Functions.subN.apply v_x v_y))) (Functions.addN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_add_sub_right_restored
+
+theorem r_natural_add_sub_sum_left (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply v_y (Functions.subN.apply v_x (Functions.addN.apply v_y v_z))) (Functions.subN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_add_sub_sum_left
+
+theorem r_natural_add_sub_sum_right (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply v_y (Functions.subN.apply v_x (Functions.addN.apply v_z v_y))) (Functions.subN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_add_sub_sum_right
+
+theorem r_natural_sub_sum_left_add (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.subN.apply v_x (Functions.addN.apply v_y v_z)) v_y) (Functions.subN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_sum_left_add
+
+theorem r_natural_sub_sum_right_add (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Functions.subN.apply v_x (Functions.addN.apply v_z v_y)) v_y) (Functions.subN.apply v_x v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_sum_right_add
+
+theorem r_natural_sub_add_literal (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.leN.apply v_a v_b) (some true)) :
+    Value.Refines (Functions.addN.apply (Functions.subN.apply v_x v_a) v_b) (Functions.addN.apply v_x (Functions.subN.apply v_b v_a)) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_add_literal
+
+theorem r_natural_sub_add_smaller_literal (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.ltN.apply v_b v_a) (some true)) :
+    Value.Refines (Functions.addN.apply (Functions.subN.apply v_x v_a) v_b) (Functions.subN.apply v_x (Functions.subN.apply v_a v_b)) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_add_smaller_literal
+
+theorem r_natural_sub_left_add_literal (v_x : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.leN.apply v_a v_b) (some true)) :
+    Value.Refines (Functions.addN.apply (Functions.addN.apply (Functions.subN.apply v_x v_a) v_z) v_b) (Functions.addN.apply (Functions.addN.apply v_x v_z) (Functions.subN.apply v_b v_a)) := qsym_cached% by
+  cases v_x <;> cases v_z <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_left_add_literal
+
+theorem r_natural_sub_right_add_literal (v_x : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.leN.apply v_a v_b) (some true)) :
+    Value.Refines (Functions.addN.apply (Functions.addN.apply v_z (Functions.subN.apply v_x v_a)) v_b) (Functions.addN.apply (Functions.addN.apply v_z v_x) (Functions.subN.apply v_b v_a)) := qsym_cached% by
+  cases v_x <;> cases v_z <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_right_add_literal
+
+theorem r_natural_sub_sum_add_literal (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.leN.apply v_a v_b) (some true)) :
+    Value.Refines (Functions.addN.apply (Functions.subN.apply v_x (Functions.addN.apply v_y v_a)) v_b) (Functions.addN.apply (Functions.subN.apply v_x v_y) (Functions.subN.apply v_b v_a)) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_sum_add_literal
+
+theorem r_natural_sub_sum_add_smaller_literal (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.ltN.apply v_b v_a) (some true)) :
+    Value.Refines (Functions.addN.apply (Functions.subN.apply v_x (Functions.addN.apply v_y v_a)) v_b) (Functions.subN.apply v_x (Functions.addN.apply v_y (Functions.subN.apply v_a v_b))) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_sum_add_smaller_literal
+
+theorem r_natural_sub_sub_self (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.subN.apply v_x (Functions.subN.apply v_x v_y)) v_y := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals (qsym_rule <;> exact (Nat.sub_sub_self (by assumption)).symm)
+
+#qsym_check_axioms r_natural_sub_sub_self
+
+theorem r_natural_sum_left_sub_sub (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.subN.apply (Functions.addN.apply v_x v_z) (Functions.subN.apply v_x v_y)) (Functions.addN.apply v_y v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sum_left_sub_sub
+
+theorem r_natural_sum_right_sub_sub (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.subN.apply (Functions.addN.apply v_z v_x) (Functions.subN.apply v_x v_y)) (Functions.addN.apply v_y v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sum_right_sub_sub
+
+theorem r_natural_sub_sub_left_sum (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.subN.apply v_x (Functions.addN.apply (Functions.subN.apply v_x v_y) v_z)) (Functions.subN.apply v_y v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_sub_left_sum
+
+theorem r_natural_sub_sub_right_sum (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.subN.apply v_x (Functions.addN.apply v_z (Functions.subN.apply v_x v_y))) (Functions.subN.apply v_y v_z) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_z
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sub_sub_right_sum
+
 theorem r_natural_sub_nested (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .natural)) :
     Value.Refines (Functions.subN.apply (Functions.subN.apply v_x v_y) v_z) (Functions.subN.apply v_x (Functions.addN.apply v_y v_z)) := qsym_cached% by
   cases v_x <;> cases v_y <;> cases v_z

@@ -470,7 +470,8 @@ string emitLean(Rule[] rules){
 		foreach(v;r.parameters) if(!v.natural) cases~="cases "~parameterCode(v.name);
 		if(cases.length) lean~="  "~cases.join(" <;> ")~"\n";
 		if(r.equality) lean~="  all_goals apply Value.Refines.antisymm\n";
-		lean~="  all_goals qsym_rule\n\n";
+		// What is left there are differences of naturals.
+		lean~=r.name=="natural_sub_sub_self"?"  all_goals (qsym_rule <;> exact (Nat.sub_sub_self (by assumption)).symm)\n\n":"  all_goals qsym_rule\n\n";
 		lean~="#qsym_check_axioms "~ruleCode(r.name)~"\n\n";
 	}
 	return lean~"end QSym.Generated\n";

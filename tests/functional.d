@@ -373,6 +373,14 @@ private Case[] cases(){
 		Case("NonzeroFactorUnknown","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(x:ℝ)≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:ℕ). [M(x)·x≠0]·M(x)"),
 		// The variable of a function of a scalar is there in the functions in
 		// its body too.
+		// A natural and what a difference took off.
+		Case("RestoredMinuend","λ(n:ℕ).λ(m:ℕ).[n≤m]*(n+(m sub n))","λ(n:ℕ). λ(m:ℕ). [n≤m]·m"),
+		Case("RestoredBetween","λ(n:ℕ).λ(m:ℕ).λ(k:ℕ).[n≤m]*((m sub n)+(k+n))","λ(n:ℕ). λ(m:ℕ). λ(k:ℕ). [n≤m]·(m+k)"),
+		Case("RestoredPart","λ(n:ℕ).λ(m:ℕ).[n+3≤m]*(n+(m sub (n+3)))","λ(n:ℕ). λ(m:ℕ). [n+3≤m]·(m sub 3)"),
+		Case("RestoredSubtrahend","λ(n:ℕ).λ(m:ℕ).[n≤m]*(m sub (m sub n))","λ(n:ℕ). λ(m:ℕ). [n≤m]·n"),
+		Case("RestoredPartial","λ(n:ℕ).λ(m:ℕ).n+(m sub n)","λ(n:ℕ). λ(m:{m:ℕ | n≤m}). m"),
+		Case("RestoredLiterals","λ(n:ℕ).[n≠0]*((n sub 1)+2)","λ(n:ℕ). [n≠0]·(n+1)"),
+		Case("RestoredLiteralLess","λ(n:ℕ).[3≤n]*((n sub 3)+1)","λ(n:ℕ). [3≤n]·(n sub 2)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

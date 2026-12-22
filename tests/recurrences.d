@@ -585,7 +585,7 @@ private Case[] cases(){
 		Case("PeeledReversed","μ(f:ℕ→ℕ).λ(n:ℕ).if 3≤n then f(n sub 1)+2 else 1","λ(n:ℕ). [2≤n]·(2·(n sub 2)+1)+[n≤1]"),
 		Case("PeeledAbove","μ(f:ℕ→ℝ).λ(n:ℕ).if n>2 then f(n sub 1)/3 else n","λ(n:ℕ). ([2≤n]·(2·(1/3)^(n sub 2))+[n≤1]·n:ℝ)"),
 		// Base values that call other functions, at the shifted argument.
-		Case("PeeledCallBeta","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then (λ(x:ℝ).x)(5) else f(n sub 1)+1","λ(n:ℕ). ([n≠0]·((n sub 1)+5)+[n=0]·5:ℝ)"),
+		Case("PeeledCallBeta","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then (λ(x:ℝ).x)(5) else f(n sub 1)+1","λ(n:ℕ). ([n≠0]·(n+4)+[n=0]·5:ℝ)"),
 		Case("PeeledCallRecursion","μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then (μ(g:ℕ→ℝ).λ(k:ℕ).if k=0 then 1 else 3*g(k sub 1))(n) else 2*f(n sub 1)","λ(n:ℕ). [2≤n]·(9·2^(n sub 2))+[n≤1]·3^n"),
 		Case("PeeledCallArgument","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤2 then (λ(x:ℕ).x*x)(n) else f(n sub 1)+n","λ(n:ℕ). ([n≤1]·n^2+[2≤n]·(1/2·(n+n^2)+1):ℝ)"),
 		Case("PeeledAtFive","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then 1 else f(n sub 1)+2)(5)","7"),
@@ -672,7 +672,7 @@ private Case[] cases(){
 		Case("HistoryHalved","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (∑(k:ℕ). [k<n]·(f(k)))/2","λ(n:ℕ). [n=0]+[n≠0]·(1/2·(3/2)^(n sub 1))"),
 		// The comparisons of quicksort on average, whose sums up to the
 		// argument scale by (m+2)/m.
-		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·((n sub 1)+2)+n-1)",false),
+		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
 		// Sums that weigh the values below the argument, by weights that do not
 		// read the index, with a rest that does not read the recursion, and with
 		// the values also read in the reverse order: the rows at the plain sum,
@@ -702,7 +702,7 @@ private Case[] cases(){
 		// which the peel shifts down. So a base value inside the step, and the
 		// sums of a recursion whose base cases n≤1 its step does not give, also
 		// the mean of random descent so, written with distributions.
-		Case("KnownInnerBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+1)","λ(n:ℕ). ([2≤n]·((n sub 2)+1)+[n=1]:ℝ)",false),
+		Case("KnownInnerBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+1)","λ(n:ℕ). ([2≤n]·(n-1)+[n=1]:ℝ)",false),
 		Case("KnownInnerQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+(n:ℝ))","λ(n:ℕ). ([n=1]+[2≤n]·(1/2·(n+n^2)-2):ℝ)",false),
 		Case("KnownInnerNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+n)","λ(n:ℕ). [2≤n]·(floorN((n-2)·(1/2·(n-2)+5/2))+1)+[n=1]",false),
 		Case("KnownSumsBelow","μ(P:ℕ→ℝ).λ(m:ℕ). if m=0 then 0 else P(m sub 1)+(if (m sub 1)≤1 then 0 else (1/((m sub 1):ℝ))*P(m sub 1)+1)","λ(m:ℕ). [2≤m]·((∑(x:ℕ). [x<m sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·m))",false),

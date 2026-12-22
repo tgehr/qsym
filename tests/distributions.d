@@ -4774,7 +4774,7 @@ private Case[] cases(){
 	// With costs on the real line: its draws compose real results, read through
 	// the charts of the real line, which no certificate of continuity covered.
 	Case("RandomPivotQuicksortRealMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℝ).bindD(f(n sub 1 sub k),λ(b:ℝ).δ(a+b+((n:ℝ)-1))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("RandomPivotQuicksortRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℝ).bindD(f(n sub 1 sub k),λ(b:ℝ).δ(a+b+((n:ℝ)-1))))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·((n sub 1)+2)+n-1)"),
+	Case("RandomPivotQuicksortRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℝ).bindD(f(n sub 1 sub k),λ(b:ℝ).δ(a+b+((n:ℝ)-1))))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 	// The same in the density syntax, as the user writes it: stick breaking and
 	// quicksort with real costs.
 	Case("RandomStickBreakingDensityMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((1:ℝ)) else Λ(r:ℝ).∫(x:ℝ).∫(u:ℝ).f(n sub 1)[x]·[0≤u∧u≤1]·λ[u]·δ(u*x)[r])(n)))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
@@ -8072,7 +8072,6 @@ private void run(string directory){
 		// read (n-1)+1 agree through the natural less one.
 		if(c.name=="RandomPivotQuicksortMassSwapped") enforce(certificate.indexOf("Summation.range_guard_inside ")>=0,c.name~" missing guards inside the rows");
 		if(c.name=="RandomPivotQuicksortMeanReordered") enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms");
-		if(c.name.indexOf("RandomPivotQuicksortMeanSwapped")==0) enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms in the expanded rows");
 		if(c.name=="RandomSumBelowQuicksortMeanSwapped"||c.name=="RandomDensityQuicksortMeanSwapped") enforce(certificate.indexOf("StrictPolynomial.agreeD ")>=0,c.name~" missing derived atoms in the expanded rows");
 		if(c.name.indexOf("QuicksortMeanSwapped")>=0) enforce(certificate.indexOf("=> (SummationAlgebra.range_add ")>=0,c.name~" missing merged sums");
 		// These existing rules now cross a proved bridge to the reference-aware
