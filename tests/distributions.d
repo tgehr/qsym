@@ -4633,6 +4633,11 @@ private Case[] cases(){
 	// its moments open the argument and as a definedness at the points.
 	Case("RandomGeometricFixedBetweenFibonacciMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/2,δ(1)),scaleD(1/2,bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b+t)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/5·sqrt(5)+1)·(-1/2·sqrt(5)+1/2)^n+(1/5·sqrt(5)+1)·(1/2·sqrt(5)+1/2)^n-2"),
 	Case("RandomGeometricBetweenFibonacciMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).bindD(sumD(λ(k:ℕ).scaleD((1/2)^(k+1),δ(k))),λ(t:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b+t)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n-1"),
+	// A waiting time whose success probability 1/(k+1) reads the argument: its
+	// series converges as its ratio is below one at every natural.
+	Case("RandomGeometricVaryingMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
+	Case("RandomGeometricVaryingMean","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (1/2·k^2+3/2·k:ℝ)"),
+	Case("RandomGeometricVaryingSecond","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (1/4·k^4+11/6·k^3+13/4·k^2+2/3·k:ℝ)"),
 	// Real points: the second moment reads the point itself, squared.
 	Case("RandomSecondReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((17/8)^n:ℝ)"),
 	Case("RandomSecondRealShift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+5/4)+1:ℝ)"),
@@ -5681,6 +5686,12 @@ private Case[] cases(){
 	Case("StatePositiveRealHistory","massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD((n+2)*(n+1)⁻¹,f(n+1))))(0)))","ℝ","4"),
 	Case("PositiveBoundHalf","λ(i:ℕ).nonzeroQ((i:ℚ)+1/2)","ℕ→𝔹","λ(i:ℕ). true"),
 	Case("PositiveBoundCast","λ(i:ℕ).nonzeroR((i:ℝ)+3/2)","ℕ→𝔹","λ(i:ℕ). true"),
+	// The inverse of a natural moved to ℚ against a literal, and a quotient: as
+	// comparisons of the natural, as the reals read them.
+	Case("InverseNaturalBelowTwo","λ(k:ℕ).((k:ℝ)+1)⁻¹<2","ℕ→𝔹","λ(k:ℕ). true"),
+	Case("InverseNaturalAtMostOne","λ(k:ℕ).((k:ℝ)+1)⁻¹≤1","ℕ→𝔹","λ(k:ℕ). true"),
+	Case("NaturalQuotientBelowOne","λ(k:ℕ).(k:ℝ)/((k:ℝ)+1)<1","ℕ→𝔹","λ(k:ℕ). true"),
+	Case("SeriesVaryingRatio","λ(k:ℕ).∑(t:ℕ).(((k:ℝ)+1)⁻¹*(1-((k:ℝ)+1)⁻¹)^t)","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
 	Case("PositiveBoundRationalTest","λ(i:ℕ).i≠-17/3","ℕ→𝔹","λ(i:ℕ). true"),
 	Case("PositiveBoundPartial","λ(h:ℕ→ℕ).nonzeroQ((h(0):ℚ)+1/2)","(ℕ→ℕ)→𝔹","λ(h:{h:ℕ→ℕ | (0∈domain(h))}). true"),
 	Case("PositiveBoundMissing","(λ(h:ℕ→ℕ).nonzeroQ((h(0):ℚ)+1/2))(λ(n:ℕ).undefined(ℕ))","𝔹","undefined(𝔹)"),
@@ -9042,6 +9053,10 @@ private void run(string directory){
 		if(c.name=="RandomGeometricSumKernelMass") enforce(certificate.indexOf("SummationLinearity.factor_shift")>=0,c.name~" a factor out of a series of shifted powers");
 		if(c.name=="RandomGeometricSumKernelMean"||c.name=="RandomGeometricKernelMean"||c.name=="RandomGeometricThirdKernelMean")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("SummationStrict.Linear.")>=0,c.name~" means read through a program with closed draws");
+		if(c.name=="InverseNaturalBelowTwo"||c.name=="SeriesVaryingRatio"||c.name.indexOf("RandomGeometricVarying")==0)
+			enforce(certificate.indexOf("r_rational_inverse_lt_positive_bound")>=0,c.name~" the inverse of a natural in ℚ below a literal");
+		if(c.name=="InverseNaturalAtMostOne") enforce(certificate.indexOf("r_rational_inverse_le_positive_bound")>=0,c.name~" the inverse of a natural in ℚ at most a literal");
+		if(c.name=="NaturalQuotientBelowOne") enforce(certificate.indexOf("r_rational_quotient_lt_bound")>=0,c.name~" a quotient of naturals in ℚ below a literal");
 		if(c.name=="RandomGeometricFixedBetweenFibonacciMean"||c.name=="RandomGeometricBetweenFibonacciMean")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("Binding.defined_sub_literal ")>=0,c.name~" kernel tests that read the argument less a literal through its bound");
 		if(c.name=="RandomGeometricFixedFibonacciMass") enforce(certificate.indexOf("Recursion.fixed_pickC_mass ")>=0,c.name~" masses of a program with closed draws whose waiting time is a fixed point");
