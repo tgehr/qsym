@@ -472,7 +472,7 @@ private Case[] cases(){
 	Case("DirectedRayScaled","∫dx [0≤x]·λ[2*atan(exp(x))]","ℝ","1/2·π"),
 	Case("DirectedRayLogPath","∫dx [x≤0]·λ[log(1+exp(x))]","ℝ","log(2)"),
 	Case("DirectedRayComposite","∫dx [x≤0]·λ[atan((1+exp(-x))⁻¹)]","ℝ","atan(1/2)"),
-	Case("DirectedRayPartial","λ(h:ℝ→ℝ).λ(t:ℝ).∫dx [x<h(t)]·λ[(1+exp(-x))⁻¹]","(ℝ→ℝ)→ℝ→ℝ","λ(h:ℝ→ℝ). λ(t:{t:ℝ | (t∈domain(h))}). (exp(-h(t))+1)⁻¹"),
+	Case("DirectedRayPartial","λ(h:ℝ→ℝ).λ(t:ℝ).∫dx [x<h(t)]·λ[(1+exp(-x))⁻¹]","(ℝ→ℝ)→ℝ→ℝ","λ(h:ℝ→ℝ). λ(t:ℝ). (exp(-h(t))+1)⁻¹"),
 	Case("DirectedRayMissingUpper","defined(∫dx [x≤undefined(ℝ)]·λ[(1+exp(-x))⁻¹])","𝔹","false"),
 	Case("DirectedRayMissingLower","defined(∫dx [undefined(ℝ)<x]·λ[(exp(x)+1)⁻¹])","𝔹","false"),
 	Case("DirectedRayPole","∫dx [x<1]·λ[x⁻¹]","ℝ","∫dx [x<1]·λ[(x⁻¹)]"),
@@ -1262,7 +1262,7 @@ private Case[] cases(){
 	Case("TurningRayDecay","∫dx [x≤0]·λ[cosh(exp(x))]","ℝ","cosh(1)-1"),
 	Case("TurningRayPartial","λ(u:ℝ). ∫dx [x≤u⁻¹]·λ[tanh(x)^2]","ℝ→ℝ","λ(u:ℝ). (guard(u≠0,tanh(u⁻¹)·tanh(abs(u)⁻¹)))+1"),
 	Case("TurningRayMissing","∫dx [x<undefined(ℝ)]·λ[tanh(x)^2]","ℝ","undefined(ℝ)"),
-	Case("TurningRayHigher","λ(h:ℕ→ℝ). λ(n:ℕ). ∫dx [h(n)≤x]·λ[tanh(x)^2]","(ℕ→ℝ)→ℕ→ℝ","λ(h:ℕ→ℝ). λ(n:ℕ). -(guard((n∈domain(h)),abs(tanh(h(n)))·tanh(h(n))))+1"),
+	Case("TurningRayHigher","λ(h:ℕ→ℝ). λ(n:ℕ). ∫dx [h(n)≤x]·λ[tanh(x)^2]","(ℕ→ℝ)→ℕ→ℝ","λ(h:ℕ→ℝ). λ(n:ℕ). -abs(tanh(h(n)))·tanh(h(n))+1"),
 	Case("TurningControlOpaque","λ(h:ℝ→ℝ). ∫dx λ[cosh(h(x))]","(ℝ→ℝ)→ℝ","λ(h:ℝ→ℝ). ∫dx λ[(cosh(h(x)))]"),
 	Case("TurningControlInfinite","∫dx λ[x^2]","ℝ","∫dx (2·abs(x))·λ[x]"),
 	Case("TurningControlOscillating","∫dx λ[cosh(sin(x))]","ℝ","∫dx (abs(cos(x))·sinh(abs(sin(x))))·λ[x]"),
@@ -1562,7 +1562,7 @@ private Case[] cases(){
 	Case("PullbackMomentType","massD(weightD(λ(T:Type).if T=ℝ then (5:ℝ) else 0,pushforwardOnD(λ(x:ℝ).0<x<1,λ(x:ℝ).ℝ)))","ℝ","5"),
 	Case("PullbackMomentSubset","massD(weightD(λ(S:Set(ℝ)).if 0∈S then (2:ℝ) else 0,pushforwardOnD(λ(x:ℝ).0<x<1,λ(x:ℝ).{z:ℝ|z<x})))","ℝ","2"),
 	Case("PullbackMomentSelectedPredicate","λ(h:ℕ→(ℝ→𝔹)).massD(weightD(λ(n:ℕ).(n:ℝ),pushforwardOnD(h(0),λ(x:ℝ).(3:ℕ))))","(ℕ→ℝ→𝔹)→ℝ","λ(h:{h:ℕ→ℝ→𝔹 | (0∈domain(h))}). ∫dx (mulR(3,[(h(0))(x)]))·λ[x]"),
-	Case("PullbackMomentSelectedMap","λ(h:ℕ→(ℝ→ℕ)).massD(weightD(λ(n:ℕ).(n:ℝ),pushforwardOnD(λ(x:ℝ).0<x<1,h(0))))","(ℕ→ℝ→ℕ)→ℝ","λ(h:{h:ℕ→ℝ→ℕ | (0∈domain(h))}). ∫dx (mulR((guard((x∈domain(h(0))),((h(0))(x):ℝ))),[0<x∧x<1]))·λ[x]"),
+	Case("PullbackMomentSelectedMap","λ(h:ℕ→(ℝ→ℕ)).massD(weightD(λ(n:ℕ).(n:ℝ),pushforwardOnD(λ(x:ℝ).0<x<1,h(0))))","(ℕ→ℝ→ℕ)→ℝ","λ(h:{h:ℕ→ℝ→ℕ | (0∈domain(h))}). ∫dx (mulR((h(0))(x),[0<x∧x<1]))·λ[x]"),
 	Case("PullbackMomentMissingMapValue","massD(weightD(λ(n:ℕ).(n:ℝ),pushforwardOnD(λ(x:ℝ).false,undefined(ℝ→ℕ))))","ℝ","undefined(ℝ)"),
 	Case("PullbackMomentMissingPredicateValue","massD(weightD(λ(n:ℕ).(n:ℝ),pushforwardOnD(undefined(ℝ→𝔹),λ(x:ℝ).(3:ℕ))))","ℝ","undefined(ℝ)"),
 	Case("PullbackMomentMissingRealMapValue","massD(weightD(λ(y:ℝ).y,pushforwardOnD(λ(x:ℝ).false,undefined(ℝ→ℝ))))","ℝ","undefined(ℝ)"),
@@ -2926,7 +2926,7 @@ private Case[] cases(){
 	Case("AxisPowerAboveNormal","∫dx [1≤x]·2·x^a/sqrt(2·π)·λ[x]","ℝ","guard(a<-1,-2·(a+1)⁻¹·sqrt(2·π)⁻¹)"),
 	Case("AxisPowerAboveOverTerm","∫dx [1≤x]·x^a/c·λ[x]","ℝ","guard(c≠0∧a<-1,-c⁻¹·(a+1)⁻¹)"),
 	Case("AxisPowerAboveScale","∫dx [1≤x]·c·x^a·λ[x]","ℝ","guard(c=0∨a<-1,[c≠0]·(-c·(a+1)⁻¹))"),
-	Case("AxisPowerAboveScaleRight","λ(f:ℝ→ℝ).λ(t:ℝ).∫dx [1≤x]·x^a·f(t)·λ[x]","(ℝ→ℝ)→ℝ→ℝ","λ(f:ℝ→ℝ). λ(t:{t:ℝ | ((t∈domain(f)))∧(f(t)=0∨a<-1)}). [f(t)≠0]·(guard(a≠-1,-f(t)·(a+1)⁻¹))"),
+	Case("AxisPowerAboveScaleRight","λ(f:ℝ→ℝ).λ(t:ℝ).∫dx [1≤x]·x^a·f(t)·λ[x]","(ℝ→ℝ)→ℝ→ℝ","λ(f:ℝ→ℝ). λ(t:{t:ℝ | f(t)=0∨a<-1}). [f(t)≠0]·(guard(a≠-1,-f(t)·(a+1)⁻¹))"),
 	Case("AxisPowerAbovePareto","∫dx [1≤x]·a·x^(-a-1)·λ[x]","ℝ","guard(0≤a,[a≠0])"),
 	Case("AxisPowerMaskedProduct","∫dx [1≤x]·c·d·x^a·λ[x]","ℝ","guard(c=0∨(d=0∨a<-1),[c≠0∧d≠0]·(-c·d·(a+1)⁻¹))"),
 	Case("AxisPowerMaskedQuotient","∫dx [1≤x]·c/d·x^a·λ[x]","ℝ","guard(d≠0∧c=0∨d≠0∧a<-1,[c≠0]·(-c·d⁻¹·(a+1)⁻¹))"),
@@ -4688,6 +4688,15 @@ private Case[] cases(){
 	// and are integrated against the draw.
 	Case("RandomUniformCoinMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~uniform~",λ(u:ℝ).if u<1/2 then bindD(f(n sub 1),λ(a:ℕ).δ(a+1)) else δ(0)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomUniformCoinRealMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~uniform~",λ(u:ℝ).if u<1/2 then bindD(f(n sub 1),λ(a:ℝ).δ(a+1)) else δ((0:ℝ))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Their means: the rows guard the call that they read by the test that its
+	// argument is in the domain of the recursion, which the call implies.
+	Case("RandomUniformCoinMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~uniform~",λ(u:ℝ).if u<1/2 then bindD(f(n sub 1),λ(a:ℕ).δ(a+1)) else δ(0)))(n)))","ℕ→ℝ","λ(n:ℕ). (-(1/2)^n+1:ℝ)"),
+	Case("RandomUniformCoinRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~uniform~",λ(u:ℝ).if u<1/2 then bindD(f(n sub 1),λ(a:ℝ).δ(a+1)) else δ((0:ℝ))))(n)))","ℕ→ℝ","λ(n:ℕ). (-(1/2)^n+1:ℝ)"),
+	// A uniform draw before an unconditional call: the guards of the rows of its
+	// masses repeat the test of the call, which absorbs and then drops.
+	Case("RandomUniformThenCallMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~uniform~",λ(u:ℝ).bindD(f(n sub 1),λ(a:ℕ).δ(a+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomUniformThenCallMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~uniform~",λ(u:ℝ).bindD(f(n sub 1),λ(a:ℕ).δ(a+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
+	Case("RandomUniformThenCallRealMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~uniform~",λ(u:ℝ).bindD(f(n sub 1),λ(a:ℝ).δ(a+u))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	// Its mass with the calls in the other order, whose rows guard the call at
 	// n-1-k inside their products, and its mean with the cost added first and
 	// the second call before the first, whose kernels read n-1 and n alike.
@@ -6096,7 +6105,7 @@ private Case[] cases(){
 	Case("ParameterMaskMassNegative","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((-a∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterMaskMassAlgebraic","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=sqrt(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (sqrt(2)∈domain(f))}). (0:ℝ)"),
 	Case("ParameterMaskMassComposition","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=sin(a)]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (defined(a))∧(holds((sin(a)∈domain(f))))}). (0:ℝ)"),
-	Case("ParameterMaskMassSourceFunction","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=g(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | (holds(((2:ℝ)∈domain(g))))∧(holds((g(2)∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassSourceFunction","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=g(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | (g(2)∈domain(f))}). (0:ℝ)"),
 	Case("ParameterMaskMassMissingParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=1/a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (holds(a≠0))∧(holds((a⁻¹∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterMaskMassSelected","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∧p(x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([p(a)]·f(a)))}). (0:ℝ)"),
 	Case("ParameterMaskMassReverse","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[p(x)∧x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧x=a]·f(x))·λ[x]"),
@@ -6171,7 +6180,7 @@ private Case[] cases(){
 	Case("SelectedUnionMassTail","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∨x=2)∧p(x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([p(a)]·f(a)))∧(defined([p(2)]·f(2)))}). (0:ℝ)"),
 	Case("SelectedUnionMassTwoTails","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∨x=2)∧p(x)∧p(-x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([p(a)∧p(-a)]·f(a)))∧(defined([p(2)∧p(-2)]·f(2)))}). (0:ℝ)"),
 	Case("SelectedUnionMassMissing","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=1/a∨x=-1]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (holds(a≠0))∧(holds((a⁻¹∈domain(f))))∧(((-1:ℝ)∈domain(f)))}). (0:ℝ)"),
-	Case("SelectedUnionMassTwoFunctions","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=g(2)∨x=g(3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | (holds(((2:ℝ)∈domain(g))))∧(holds((g(2)∈domain(f))))∧((holds(((3:ℝ)∈domain(g))))∧(holds((g(3)∈domain(f)))))}). (0:ℝ)"),
+	Case("SelectedUnionMassTwoFunctions","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=g(2)∨x=g(3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | ((g(2)∈domain(f)))∧((g(3)∈domain(f)))}). (0:ℝ)"),
 	Case("SelectedUnionMassInterior","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∧p(x))∨x=2]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined(a))∧(defined([(guard(defined(a),true))∧p(a)∨a=2]·f(a)))∧(defined([(guard(defined(-a=-2∧p(2)),true))]·f(2)))}). (0:ℝ)"),
 	Case("SelectedUnionMassOtherFirst","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[p(x)∧(x=a∨x=2)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧(x=a∨x=2)]·f(x))·λ[x]"),
 	Case("SelectedUnionMassOpen","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨x<2]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x=a∨x<2]·f(x))·λ[x]"),
@@ -9088,8 +9097,13 @@ private void run(string directory){
 		if(c.name=="RandomPivotQuicksortRealDensityMass") enforce(certificate.indexOf("Recursion.PickC.uniform_rbind_call ")>=0,c.name~" masses of real compositions in the density syntax");
 		if(c.name=="RandomPivotQuicksortRealMean"||c.name=="RandomDescentRealMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rdraw ")>=0,c.name~" means of a draw of naturals with real results");
+		if(c.name=="RandomUniformThenCallMass"||c.name=="RandomUniformThenCallRealMass"||c.name=="RandomUniformThenCallMean")
+			enforce(certificate.indexOf("Binding.guard_member_domain ")>=0,c.name~" rows that lose the guards of their calls");
+		if(c.name=="RandomUniformThenCallMean") enforce(certificate.indexOf("Binding.and_absorb_right ")>=0,c.name~" rows whose repeated guards absorb");
+		if(c.name=="RandomUniformCoinMean"||c.name=="RandomUniformCoinRealMean")
+			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("Binding.guard_member_domain ")>=0,c.name~" means whose rows lose the guards of their calls");
 		if(c.name=="RandomUniformCoinMass"||c.name=="RandomUniformCoinRealMass")
-			enforce(certificate.indexOf("Recursion.fixed_pickC_mass_solution ")>=0&&certificate.indexOf("Recursion.PickC.uniform_branch ")>=0,c.name~" masses of a kernel that depend on the point of a uniform draw");
+			enforce(certificate.indexOf("Recursion.fixed_pickC_mass_at ")>=0&&certificate.indexOf("Binding.guard_member_domain ")>=0,c.name~" masses whose rows lose the guards of their calls");
 		if(c.name=="RandomStickBreakingMean"||c.name=="RandomUniformWalkMean"||c.name=="RandomExponentialWalkMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a program whose compositions have results on the real line");
 		if(c.name=="RandomStickBreakingSecond"||c.name=="RandomUniformWalkSecond"||c.name=="RandomGaussianWalkSecond")

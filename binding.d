@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1592,11 +1592,23 @@ final class Bindings{
 		// arithmetic expression. A guard introduced by beta reduction
 		// around the same argument obscures recursive calls on values.
 		auto payload=nodes[g.b];
-		if(test.op==BoundOp.defined&&(settled(test.a)||payload.op==BoundOp.apply&&payload.b==test.a)&&strictPath(g.b,test.a,path)) return true;
+		// The node whose definedness a test reads: the value of a test of
+		// definedness, or the call at the argument of a test that it is in the
+		// domain of a function, as the definedness of a call is written. Around
+		// a distribution, as in a checked program, such a test of a call stays,
+		// where the readers of these programs look for it.
+		bool distributed=pool.view(types[g.type]).kind==TypeKind.distribution;
+		uint tested(uint t){
+			auto c=nodes[t];
+			if(c.op==BoundOp.defined) return c.a;
+			return c.op==BoundOp.member&&!distributed?guardedNode(t):uint.max;
+		}
+		auto x=tested(g.a);
+		if(x!=uint.max&&(settled(x)||test.op==BoundOp.defined&&payload.op==BoundOp.apply&&payload.b==x)&&strictPath(g.b,x,path)) return true;
 		if(!primitiveOp(g.a,Op.and_)) return false;
 		foreach(right;[false,true]){
-			auto c=nodes[right?test.b:test.a]; path=null;
-			if(c.op==BoundOp.defined&&settled(c.a)&&strictPath(g.b,c.a,path)){ side=right?2:1; return true; }
+			auto c=tested(right?test.b:test.a); path=null;
+			if(c!=uint.max&&settled(c)&&strictPath(g.b,c,path)){ side=right?2:1; return true; }
 		}
 		return false;
 	}
@@ -6540,6 +6552,21 @@ final class Bindings{
 	// whole: a guard, a value after another, and a mask and a sum with such
 	// a node under them.
 	private enum ValueNode:ubyte{ none,guard,after,mask,sum }
+	// p∧(p∧q), p∧(q∧p), (p∧q)∧p and (p∧q)∧q: p∧q.
+	private bool absorbedConjunct(uint id,out BoundTerm next){
+		if(!primitiveOp(id,Op.and_)) return false;
+		auto q=nodes[id];
+		if(primitiveOp(q.b,Op.and_)){
+			auto r=nodes[q.b];
+			if(r.a==q.a){ next=at(q.b); return true; }
+			if(r.b==q.a){ next=primitive(arena.at(q.data),[at(q.a),at(r.a)]); return true; }
+		}
+		if(primitiveOp(q.a,Op.and_)){
+			auto l=nodes[q.a];
+			if(l.a==q.b||l.b==q.b){ next=at(q.a); return true; }
+		}
+		return false;
+	}
 	// A value that is one term for the scalar simplifier.
 	private bool scalarTree(uint id){
 		auto n=nodes[id];
@@ -30042,6 +30069,14 @@ final class Bindings{
 			return split;
 		}
 		uint consumingFunctions;
+		// The scopes of the summands of series. A test there that an argument is
+		// in the domain of a function and does not read the index stays, as its
+		// guard is one of the series, whose rules read the value under it.
+		Table!(uint,bool) summandScopes;
+		bool seriesGuard(uint id){
+			auto g=nodes[id];
+			return summandScopes.get(g.context,false)&&nodes[g.a].op==BoundOp.member&&!depends(at(g.a),0);
+		}
 		struct RewriteFrame { uint original,rebuilt,congruence,step; }
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
 			if(preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
@@ -30051,6 +30086,7 @@ final class Bindings{
 			if(active.get(t.id,false)){ exhausted=true; return Result(t.id,emit(BindingRule.refl,t.id,t.id)); }
 			active.set(t.id,true);
 			auto n=node(t); Result result;
+			if(n.op==BoundOp.summation&&nodes[n.a].op==BoundOp.lambda) summandScopes.set(nodes[nodes[n.a].a].context,true);
 			// Try a shared decision before unfolding the recurrence at the
 			// supplied argument. Normalization may expose more such uses.
 			bool testedCases=n.op==BoundOp.lambda&&nodes[n.a].op==BoundOp.apply;
@@ -33508,6 +33544,9 @@ final class Bindings{
 					bool disjoin=op==Op.or_;
 					// The scalar simplifier takes a predicate that is one term for it.
 					if(current.a==current.b&&!scalarTree(current.a)){ next=at(current.a); rule=BindingRule.boolSelf; }
+					// A conjunct repeated beside a conjunction that holds it absorbs,
+					// as the guards of the rows of masses repeat the tests of their calls.
+					else if(!disjoin&&!scalarTree(cast(uint)result.output)&&absorbedConjunct(cast(uint)result.output,next)) rule=BindingRule.andAbsorb;
 					else if(isTrue(current.b,!disjoin)){ next=at(current.a); rule=BindingRule.boolRight; }
 					else if(isTrue(current.b,disjoin)){ next=sequence(at(current.a),at(current.b)); rule=BindingRule.boolRight; }
 					else if(nodes[current.b].op==BoundOp.bottom){
@@ -33967,7 +34006,7 @@ final class Bindings{
 							next=guard(at(current.a),at(same?child.b:child.c));
 							rule=BindingRule.guardConditional;
 						}
-					}else if(current.op==BoundOp.guard&&nodes[current.a].op!=BoundOp.scalar&&strictGuardAt(cast(uint)result.output,next,openGuards>0)){
+					}else if(current.op==BoundOp.guard&&nodes[current.a].op!=BoundOp.scalar&&!seriesGuard(cast(uint)result.output)&&strictGuardAt(cast(uint)result.output,next,openGuards>0)){
 						rule=BindingRule.guardStrict; extra=openGuards>0;
 					}else if(current.op==BoundOp.guard&&{ uint r; bool inReals; bool[] path; return reciprocalGuard(cast(uint)result.output,r,inReals,path); }()){
 						next=at(current.b); rule=BindingRule.guardReciprocal;
@@ -45669,6 +45708,15 @@ final class Bindings{
 					auto test=nodes[n.a],tested=side==0?test.a:nodes[side==1?test.a:test.b].a;
 					string undefined_(uint e,size_t k){ return undefinedAlong(e,path,k); }
 					auto strict="(fun hx => "~undefined_(n.b,0)~")";
+					// A test that an argument is in the domain of a function: the
+					// call there is the node.
+					auto member=nodes[side==0?n.a:side==1?test.a:test.b];
+					if(member.op==BoundOp.member){
+						auto call=v(nodes[member.a].a)~" "~v(member.b);
+						if(side==0) proof=".ofEq (fun ξ ρ => Binding.guard_member_domain "~call~" "~v(n.b)~" "~strict~")";
+						else proof=".ofEq (fun ξ ρ => Binding.guard_and_member_domain_"~(side==1?"left ":"right ")~call~" "~v(side==1?test.b:test.a)~" "~v(n.b)~" "~strict~")";
+						break;
+					}
 					if(side==0) proof=".ofEq (fun ξ ρ => Ascent.guard_defined "~v(tested)~" "~v(n.b)~" "~strict~")";
 					else proof=".ofEq (fun ξ ρ => Ascent.guard_and_defined_"~(side==1?"left ":"right ")~v(tested)~" "~v(side==1?test.b:test.a)~" "~v(n.b)~" "~strict~")";
 					break;
@@ -45676,6 +45724,19 @@ final class Bindings{
 				case BindingRule.boolEquality:
 					proof=".ofEq (fun ξ ρ => Binding.eqB_self ("~name(n.a)~".eval ξ ρ))";
 					break;
+				case BindingRule.andAbsorb:{
+					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					string law;
+					if(primitiveOp(n.b,Op.and_)&&nodes[n.b].a==n.a) law="Binding.and_absorb_left "~v(n.a)~" "~v(nodes[n.b].b);
+					else if(primitiveOp(n.b,Op.and_)&&nodes[n.b].b==n.a) law="Binding.and_absorb_left_swap "~v(n.a)~" "~v(nodes[n.b].a);
+					else if(primitiveOp(n.a,Op.and_)&&nodes[n.a].a==n.b) law="Binding.and_absorb_right "~v(n.b)~" "~v(nodes[n.a].b);
+					else{
+						enforce(primitiveOp(n.a,Op.and_)&&nodes[n.a].b==n.b,"missing absorbed conjunct");
+						law="Binding.and_absorb_right_self "~v(nodes[n.a].a)~" "~v(n.b);
+					}
+					proof=".ofEq (fun ξ ρ => "~law~")";
+					break;
+				}
 				case BindingRule.boolSelf:proof=".ofEq (fun ξ ρ => Ascent."~(arena.view(arena.at(n.data)).op==Op.and_?"and_self":"or_self")~" ("~name(n.a)~".eval ξ ρ))"; break;
 				case BindingRule.guardAnd:proof=".guardAnd "~name(n.a)~" "~name(nodes[n.b].a)~" "~name(nodes[n.b].b); break;
 				case BindingRule.guardBoth:{
