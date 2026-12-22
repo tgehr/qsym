@@ -8393,9 +8393,16 @@ final class Bindings{
 	// one direction: to the left, those that hold towards the left are not
 	// strict, which is to say that the bounds of the weight from below are;
 	// or to the right those from above. A domain that does not mention the
-	// axis is a front with nothing in it.
+	// axis is a front with nothing in it. A weight between two bounds that
+	// it includes has a domain with no one direction, `x<0∨(1<x∨0≤p)`:
+	// `x<0` fails further on to the right and `1<x` to the left. Where the
+	// strict comparisons are of the axis with numbers, and the largest of
+	// those from below, `lower`, is less than the smallest of those from
+	// above, `upper`, they all fail at a number between the two, and so
+	// between that number and any point where they fail: `between` says
+	// that this is such a front.
 	private static struct FrontItem{ bool point,strict; uint a=uint.max,b=uint.max; Rational p,q; }
-	private static struct GuardFront{ bool left; FrontItem[] items; uint condition; }
+	private static struct GuardFront{ bool left; FrontItem[] items; uint condition; bool between; Rational lower,upper; }
 	private bool guardFront(uint d,out GuardFront g){
 		auto real_=scalarType(Sort.real_);
 		while(depends(at(d),0)&&primitiveOp(d,Op.or_)&&g.items.length<16){
@@ -8416,7 +8423,18 @@ final class Bindings{
 			foreach(item;g.items) if(!item.point&&item.strict&&(item.p<item.q)!=left) return false;
 			return true;
 		}
-		if(stays(true)) g.left=true; else if(!stays(false)) return false;
+		if(stays(true)) g.left=true;
+		else if(!stays(false)){
+			bool below,above;
+			foreach(item;g.items) if(!item.point&&item.strict){
+				Rational r; bool low=axisVariable(item.a);
+				if(!(low?literalFactor(item.b,r):axisVariable(item.b)&&literalFactor(item.a,r))) return false;
+				if(low){ if(!below||g.lower<r) g.lower=r; below=true; }
+				else{ if(!above||r<g.upper) g.upper=r; above=true; }
+			}
+			if(!below||!above||!(g.lower<g.upper)) return false;
+			g.between=true;
+		}
 		g.condition=d; return true;
 	}
 	// The evidence that a term is of degree one in the axis, with `fixed`,
@@ -8442,12 +8460,36 @@ final class Bindings{
 		enum src="Distribution.StepSource.Front.";
 		string flag(bool b){ return b?"true":"false"; }
 		string fn(uint id){ return "(fun x : ℝ => "~under(id)~")"; }
+		if(g.between){
+			// Between two numbers: the axis against a number, with the
+			// evidence that the number is that one and that it is on its
+			// side of the two.
+			enum around="Distribution.StepSource.Enclosed.";
+			auto zero=literalProof(Rational(0));
+			auto links="("~around~"nil (l := "~SourceCertificates.q(g.lower)~") (u := "~SourceCertificates.q(g.upper)~") (d := "~fixed(g.condition)~"))";
+			foreach_reverse(item;g.items){
+				if(item.point) links="("~around~"point (f := "~fn(item.a)~") (p := "~SourceCertificates.q(item.p)~") "~axisLinear(item.a,fixed)~" rfl "~links~")";
+				else if(!item.strict) links="("~around~"loose (a := "~fn(item.a)~") (b := "~fn(item.b)~") (p := "~SourceCertificates.q(item.p)~") (q := "~SourceCertificates.q(item.q)~") "~
+					axisLinear(item.a,fixed)~" "~axisLinear(item.b,fixed)~" rfl "~links~")";
+				else{
+					bool low=axisVariable(item.a); Rational r; literalFactor(low?item.b:item.a,r);
+					auto number="(Numeric.calculate_sound ξ n"~to!string(nodes[low?item.b:item.a].data)~" "~SourceCertificates.q(r)~" rfl)";
+					links="("~around~(low?"lower":"upper")~" (a := "~fn(item.a)~") (b := "~fn(item.b)~") (r := "~SourceCertificates.q(r)~") "~
+						axisLinear(item.a,fixed)~" "~axisLinear(item.b,fixed)~" "~(low?zero~" "~number:number~" "~zero)~" rfl "~links~")";
+				}
+			}
+			return links;
+		}
 		auto chain="("~src~"nil (left := "~flag(g.left)~") (d := "~fixed(g.condition)~"))";
 		foreach_reverse(item;g.items)
 			chain=item.point?"("~src~"point (f := "~fn(item.a)~") (p := "~SourceCertificates.q(item.p)~") "~axisLinear(item.a,fixed)~" rfl "~chain~")":
 				"("~src~"ray "~flag(item.strict)~" (a := "~fn(item.a)~") (b := "~fn(item.b)~") (p := "~SourceCertificates.q(item.p)~") (q := "~SourceCertificates.q(item.q)~") "~
 					axisLinear(item.a,fixed)~" "~axisLinear(item.b,fixed)~" rfl "~chain~")";
 		return chain;
+	}
+	// That a front holds at a point where it holds at every other point.
+	private string frontCloses(GuardFront g,scope string delegate(uint) @safe under,scope string delegate(uint) @safe fixed){
+		return g.between?"Distribution.StepSource.Enclosed.closes "~frontEvidence(g,under,fixed)~" rfl":"Distribution.StepSource.Front.closes "~frontEvidence(g,under,fixed);
 	}
 	// The first strict guard that does not mention the innermost variable, at
 	// the top of a term or of a factor of it: its condition, and the term
@@ -48471,8 +48513,7 @@ final class Bindings{
 						pointExclusion(nodes[body].b,e,&under,&fixed,false,true)&&e.to.id==nodes[without].b,"missing excluded point under the guard of a domain");
 					string env(uint k){return "({ ξ with real := fun i => if i = "~to!string(result.domains[k].variable)~" then x else ξ.real i })";}
 					string correct(uint k){return "(QSym.BindingScalar"~to!string(k)~".DomainCertificate.domain_correct "~env(k)~")";}
-					enum src="Distribution.StepSource.Front.closes ";
-					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_guarded_point ("~src~frontEvidence(front,&under,&fixed)~") ("~src~frontEvidence(behind,&under,&fixed)~
+					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_guarded_point ("~frontCloses(front,&under,&fixed)~") ("~frontCloses(behind,&under,&fixed)~
 						") (f := "~fn(e.term)~") (p := "~SourceCertificates.q(e.slope)~") "~e.linear~" rfl ("~rowTotalProof(p.extra)~" 0) (w := "~fn(body)~") (m := "~fn(nodes[body].b)~
 						") (u := "~fn(without)~") (v := "~fn(nodes[without].b)~") (fun _ => rfl) (fun _ => rfl) (fun x => "~correct(p.left)~") (fun x => "~correct(p.right)~") (fun x he => "~e.agree~"); h)"; break;
 				}

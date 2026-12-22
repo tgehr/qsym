@@ -198,6 +198,210 @@ theorem Front.closes {left : Bool} {d : Option Bool} {G : ℝ → Option Bool} (
   obtain ⟨x, hx, hxa⟩ := ((h.fails a hne).and (besides_ne left a)).exists
   exact hx (ha x hxa)
 
+/-- A strict comparison of two terms of degree one in the axis, with numbers
+beside the axis, fails at the number `m` and not only just: the slopes differ
+and the right side is below the left one there. -/
+def failsAt (m p q c e : ℚ) : Bool := decide (p ≠ q) && decide (q * m + e < p * m + c)
+
+/-- A front around a number. The domain of a weight between two bounds that
+it includes, `x<0 ∨ (1<x ∨ d)`, has no one direction: `x<0` keeps failing to
+the right only and `1<x` to the left only. But both fail at a number between
+the bounds, and so does every strict comparison of such a guard at `m`. One
+that fails at `m` and at a point fails between the two: below `m` these
+comparisons keep failing a little to the right, and above `m` to the left.
+A comparison that is not strict fails on an open set, and a point is one
+point. -/
+inductive Around (m : ℚ) (d : Option Bool) : (ℝ → Option Bool) → Prop
+  | nil : Around m d (fun _ => d)
+  | ray {a b : ℝ → Option ℝ} {p q c e : ℚ} {s t : Option ℝ} (ha : Linear a p s)
+      (hb : Linear b q t) (hs : s = some (Numeric.denote (s := .real) c))
+      (ht : t = some (Numeric.denote (s := .real) e)) (hm : failsAt m p q c e = true)
+      {G : ℝ → Option Bool} (h : Around m d G) :
+      Around m d (fun x => Value.or (compare true (a x) (b x)) (G x))
+  | loose {a b : ℝ → Option ℝ} {p q : ℚ} {s t : Option ℝ} (ha : Linear a p s)
+      (hb : Linear b q t) (hpq : decide (p ≠ q) = true) {G : ℝ → Option Bool}
+      (h : Around m d G) :
+      Around m d (fun x => Value.or (compare false (a x) (b x)) (G x))
+  | point {f : ℝ → Option ℝ} {p : ℚ} {s : Option ℝ} (hf : Linear f p s)
+      (hp : decide (p ≠ 0) = true) {G : ℝ → Option Bool} (h : Around m d G) :
+      Around m d (fun x => Value.or (Value.not (Value.nonzero (f x))) (G x))
+
+/-- Where such a front fails at a point it fails a little to the side of the
+point that `m` is on. -/
+theorem Around.fails {m : ℚ} {d : Option Bool} {G : ℝ → Option Bool} (h : Around m d G)
+    (left : Bool) (a : ℝ) (hside : if left then (m : ℝ) ≤ a else a ≤ (m : ℝ))
+    (ha : G a ≠ some true) : ∀ᶠ x in besides left a, G x ≠ some true := by
+  induction h with
+  | nil => exact Filter.Eventually.of_forall fun _ => ha
+  | @ray f g p q c e s t hf hg hs ht hm G _ ih =>
+    subst hs ht
+    have hfa : ∀ x, f x = some ((p : ℝ) * x + (c : ℝ)) := fun x => by
+      rw [hf.equation]; simp [Value.add, Numeric.denote]
+    have hga : ∀ x, g x = some ((q : ℝ) * x + (e : ℝ)) := fun x => by
+      rw [hg.equation]; simp [Value.add, Numeric.denote]
+    beta_reduce at ha
+    rw [hfa, hga] at ha
+    rcases compare_value true ((p : ℝ) * a + c) ((q : ℝ) * a + e) with hc | hc
+    · rw [hc] at ha
+      exact absurd rfl ha
+    · rw [hc] at ha
+      have hfail : (q : ℝ) * a + e ≤ (p : ℝ) * a + c := by
+        simpa using (compare_false true _ _).1 hc
+      have hmid : (q : ℝ) * m + e < (p : ℝ) * m + c := by
+        have hm' : q * m + e < p * m + c := by
+          have := hm
+          simp only [failsAt, Bool.and_eq_true, decide_eq_true_eq] at this
+          exact this.2
+        exact_mod_cast hm'
+      have near : (q : ℝ) * a + e < (p : ℝ) * a + c →
+          ∀ᶠ x in besides left a,
+            compare true (some ((p : ℝ) * x + c)) (some ((q : ℝ) * x + e)) = some false :=
+        fun hlt => (((((continuous_const.mul continuous_id).add
+            continuous_const).continuousAt.eventually_lt
+            ((continuous_const.mul continuous_id).add continuous_const).continuousAt
+            hlt).filter_mono (besides_le left a))).mono
+          fun x hx => (compare_false true _ _).2 (by simpa using le_of_lt hx)
+      have stays : ∀ᶠ x in besides left a,
+          compare true (some ((p : ℝ) * x + c)) (some ((q : ℝ) * x + e)) = some false := by
+        cases left
+        · -- to the right of a point that is not above `m`
+          have hle : a ≤ (m : ℝ) := by simpa using hside
+          by_cases hqp : (q : ℝ) ≤ p
+          · have hr : ∀ᶠ x in besides false a, a < x := eventually_mem_nhdsWithin
+            refine hr.mono fun x hx => (compare_false true _ _).2 ?_
+            have := mul_nonneg (sub_nonneg.2 hqp) (sub_nonneg.2 hx.le)
+            simp only [if_true]
+            nlinarith
+          · have hpq : (p : ℝ) < q := lt_of_not_ge hqp
+            have := mul_le_mul_of_nonneg_left hle (sub_nonneg.2 hpq.le)
+            exact near (by nlinarith)
+        · -- to the left of a point that is not below `m`
+          have hge : (m : ℝ) ≤ a := by simpa using hside
+          by_cases hpq : (p : ℝ) ≤ q
+          · have hl : ∀ᶠ x in besides true a, x < a := eventually_mem_nhdsWithin
+            refine hl.mono fun x hx => (compare_false true _ _).2 ?_
+            have := mul_nonneg (sub_nonneg.2 hpq) (sub_nonneg.2 hx.le)
+            simp only [if_true]
+            nlinarith
+          · have hqp : (q : ℝ) < p := lt_of_not_ge hpq
+            have := mul_le_mul_of_nonneg_left hge (sub_nonneg.2 hqp.le)
+            exact near (by nlinarith)
+      refine (stays.and (ih ha)).mono fun x hx => ?_
+      beta_reduce
+      rw [hfa, hga, hx.1]
+      exact hx.2
+  | @loose f g p q s t hf hg hpq G _ ih =>
+    have hst : staysFailing left false p q = true := by
+      have hne : p ≠ q := of_decide_eq_true hpq
+      rcases lt_or_gt_of_ne hne with h | h <;> cases left <;> simp [staysFailing, h, h.le, not_lt.2 h.le]
+    rcases s with _ | c
+    · refine Filter.Eventually.of_forall fun x => ?_
+      beta_reduce
+      rw [hf.equation]
+      show Value.or (compare false none (g x)) (G x) ≠ some true
+      rw [compare_none_left]
+      exact fun hx => by cases hx
+    rcases t with _ | e
+    · refine Filter.Eventually.of_forall fun x => ?_
+      beta_reduce
+      rw [hg.equation]
+      show Value.or (compare false (f x) none) (G x) ≠ some true
+      rw [compare_none_right]
+      exact fun hx => by cases hx
+    · have hfa : ∀ x, f x = some ((p : ℝ) * x + c) := fun x => by rw [hf.equation]; rfl
+      have hga : ∀ x, g x = some ((q : ℝ) * x + e) := fun x => by rw [hg.equation]; rfl
+      beta_reduce at ha
+      rw [hfa, hga] at ha
+      rcases compare_value false ((p : ℝ) * a + c) ((q : ℝ) * a + e) with hc | hc
+      · rw [hc] at ha
+        exact absurd rfl ha
+      · rw [hc] at ha
+        refine ((ray_stays left false hst c e a hc).and (ih ha)).mono fun x hx => ?_
+        beta_reduce
+        rw [hfa, hga, hx.1]
+        exact hx.2
+  | @point f p s hf hp G _ ih =>
+    rcases s with _ | c
+    · refine Filter.Eventually.of_forall fun x => ?_
+      beta_reduce
+      rw [hf.missing x]
+      exact fun hx => by cases hx
+    · have hp' := of_decide_eq_true hp
+      beta_reduce at ha
+      by_cases hat : a = -c / p
+      · rw [hat, hf.zero_at hp' rfl] at ha
+        exact absurd rfl ha
+      · rw [hf.nonzero_away hp' rfl hat] at ha
+        have haway : ∀ᶠ x in besides left a, x ≠ -c / p :=
+          (besides_le left a) (isOpen_ne.eventually_mem hat)
+        refine (haway.and (ih ha)).mono fun x hx => ?_
+        beta_reduce
+        rw [hf.nonzero_away hp' rfl hx.1]
+        exact hx.2
+
+/-- So a front around a number holds at a point where it holds at every other
+point. -/
+theorem Around.closes {m : ℚ} {d : Option Bool} {G : ℝ → Option Bool} (h : Around m d G)
+    (a : ℝ) (ha : ∀ x, x ≠ a → G x = some true) : G a = some true := by
+  by_contra hne
+  rcases le_total a (m : ℝ) with hle | hge
+  · obtain ⟨x, hx, hxa⟩ :=
+      ((h.fails false a (by simpa using hle) hne).and (besides_ne false a)).exists
+    exact hx (ha x hxa)
+  · obtain ⟨x, hx, hxa⟩ :=
+      ((h.fails true a (by simpa using hge) hne).and (besides_ne true a)).exists
+    exact hx (ha x hxa)
+
+/-- The front of a weight between two numbers: the axis below a number that
+is not above `l`, `x<0`, and above a number that is not below `u`, `1<x`,
+with the comparisons that are not strict and the points among them, in front
+of a condition that does not mention the axis. Where `l` is below `u` these
+all fail at the number halfway between the two. A certificate compares the
+numbers as they are written. -/
+inductive Enclosed (l u : ℚ) (d : Option Bool) : (ℝ → Option Bool) → Prop
+  | nil : Enclosed l u d (fun _ => d)
+  | lower {a b : ℝ → Option ℝ} {r : ℚ} {s t : Option ℝ} (ha : Linear a 1 s)
+      (hb : Linear b 0 t) (hs : s = some (Numeric.denote (s := .real) (0 : ℚ)))
+      (ht : t = some (Numeric.denote (s := .real) r)) (hr : decide (r ≤ l) = true)
+      {G : ℝ → Option Bool} (h : Enclosed l u d G) :
+      Enclosed l u d (fun x => Value.or (compare true (a x) (b x)) (G x))
+  | upper {a b : ℝ → Option ℝ} {r : ℚ} {s t : Option ℝ} (ha : Linear a 0 s)
+      (hb : Linear b 1 t) (hs : s = some (Numeric.denote (s := .real) r))
+      (ht : t = some (Numeric.denote (s := .real) (0 : ℚ))) (hr : decide (u ≤ r) = true)
+      {G : ℝ → Option Bool} (h : Enclosed l u d G) :
+      Enclosed l u d (fun x => Value.or (compare true (a x) (b x)) (G x))
+  | loose {a b : ℝ → Option ℝ} {p q : ℚ} {s t : Option ℝ} (ha : Linear a p s)
+      (hb : Linear b q t) (hpq : decide (p ≠ q) = true) {G : ℝ → Option Bool}
+      (h : Enclosed l u d G) :
+      Enclosed l u d (fun x => Value.or (compare false (a x) (b x)) (G x))
+  | point {f : ℝ → Option ℝ} {p : ℚ} {s : Option ℝ} (hf : Linear f p s)
+      (hp : decide (p ≠ 0) = true) {G : ℝ → Option Bool} (h : Enclosed l u d G) :
+      Enclosed l u d (fun x => Value.or (Value.not (Value.nonzero (f x))) (G x))
+
+theorem Enclosed.around {l u : ℚ} {d : Option Bool} {G : ℝ → Option Bool} (h : Enclosed l u d G)
+    (hlu : l < u) : Around ((l + u) / 2) d G := by
+  induction h with
+  | nil => exact .nil
+  | lower ha hb hs ht hr _ ih =>
+    have hr' := of_decide_eq_true hr
+    refine .ray ha hb hs ht ?_ ih
+    simp only [failsAt, Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨by norm_num, by linarith⟩
+  | upper ha hb hs ht hr _ ih =>
+    have hr' := of_decide_eq_true hr
+    refine .ray ha hb hs ht ?_ ih
+    simp only [failsAt, Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨by norm_num, by linarith⟩
+  | loose ha hb hpq _ ih => exact .loose ha hb hpq ih
+  | point hf hp _ ih => exact .point hf hp ih
+
+/-- So the front of a weight between two numbers holds at a point where it
+holds at every other point. -/
+theorem Enclosed.closes {l u : ℚ} {d : Option Bool} {G : ℝ → Option Bool} (h : Enclosed l u d G)
+    (hlu : decide (l < u) = true) (a : ℝ) (ha : ∀ x, x ≠ a → G x = some true) :
+    G a = some true :=
+  (h.around (of_decide_eq_true hlu)).closes a ha
+
 end QSym.Distribution.StepSource
 
 namespace QSym.Distribution.DensityProgram
