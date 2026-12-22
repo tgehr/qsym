@@ -384,6 +384,8 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
 package struct ScoreDensity {
     BindingResult probe, rows, product, mass, normalized;
     BoundTerm weight, density;
+    BoundTerm originalRows, offset, markerWeight;
+    BindingResult exceptional, marker;
 }
 
 package ScoreDensity* scoreDensity(Arena a, Bindings b, BoundTerm law, bool markers) {
@@ -403,7 +405,8 @@ package ScoreDensity* scoreDensity(Arena a, Bindings b, BoundTerm law, bool mark
     if (f.op != BoundOp.lambda) return null;
     auto point = b.push(ctx,realType), target = b.push(b.push(point,realType),realType);
     uint budget = 4096;
-    bool seen;
+    bool seen, failure;
+    uint[] tests;
     BoundTerm abstractRow(uint id, uint depth) {
         if (!budget || depth > 128) return BoundTerm.init;
         --budget;
@@ -412,7 +415,10 @@ package ScoreDensity* scoreDensity(Arena a, Bindings b, BoundTerm law, bool mark
             auto score = b.node(b.at(n.a)), arg = b.node(b.at(n.b));
             if (score.op != BoundOp.variable || score.data != 1) return BoundTerm.init;
             if (markers) {
-                if (arg.op == BoundOp.distributionZero) return b.variable(target,0);
+                if (arg.op == BoundOp.distributionZero) {
+                    failure = true;
+                    return b.variable(target,0);
+                }
                 if (arg.op != BoundOp.distributionDirac) return BoundTerm.init;
                 arg = b.node(b.at(arg.a));
             }
@@ -423,6 +429,8 @@ package ScoreDensity* scoreDensity(Arena a, Bindings b, BoundTerm law, bool mark
         if (n.op == BoundOp.variable && n.data == 0) return b.variable(target,2);
         if (n.op == BoundOp.scalar) return b.scalar(target,a.at(n.data));
         if (n.op != BoundOp.primitive) return BoundTerm.init;
+        import qsym.ir : Op;
+        if (a.view(a.at(n.data)).op == Op.nonzero && tests.length < 8) tests ~= n.a;
         BoundTerm[] args;
         foreach (child; [n.a,n.b,n.c]) if (child != uint.max) {
             auto arg = abstractRow(child,depth+1);
@@ -448,7 +456,53 @@ package ScoreDensity* scoreDensity(Arena a, Bindings b, BoundTerm law, bool mark
     auto weight = b.at(b.node(proof.weight).a);
     auto product = b.primitive(a.mul(one,one,true),[b.rename(weight,target,[2]),b.variable(target,1)]);
     proof.product = b.normalize(close(product),4096,true);
-    if (proof.product.exhausted || proof.rows.output != proof.product.output) return null;
+    if (proof.product.exhausted) return null;
+    if (proof.rows.output != proof.product.output) {
+        // A checked operation may return the failure marker on a single
+        // input. Candidate roots come from affine tests. Replay the full
+        // row both away from a candidate and at it. The latter check
+        // prevents a missing value from hiding in a null set.
+        if (!failure) return null;
+        import qsym.orbit : Reader;
+        auto reader = Reader(a,b);
+        foreach (id; tests) {
+            Rational u,v;
+            if (!reader.linear(id,u,v) || v.zero || u.words + v.words > 64) continue;
+            auto c = a.real_(u/v);
+            auto x = b.primitive(a.add(one,one,true),[b.variable(target,2),b.scalar(target,c)]);
+            auto away = b.primitive(a.nonzero(one),[x]);
+            auto at = b.primitive(a.not_(a.boolean(true)),[away]);
+            BindingResult part(BoundTerm predicate, BoundTerm value) {
+                auto masked = b.primitive(a.mask(a.boolean(true),one),[predicate,value]);
+                return b.normalize(close(masked),4096,true);
+            }
+            auto main = part(away,row);
+            if (main.exhausted || main.output != proof.product.output) continue;
+            // Evaluate the failure score at the root only to suggest
+            // its coefficient. Verify that coefficient for every pair
+            // of scores, even if the candidate happens to be zero.
+            import qsym.ir : Number;
+            auto sampleAt = b.substitute(row,ctx,[b.scalar(ctx,one),b.scalar(ctx,a.real_(0)),
+                b.scalar(ctx,a.real_(-(u/v)))]);
+            auto coefficient = b.normalize(sampleAt,4096,true);
+            if (coefficient.exhausted) continue;
+            auto q = b.node(coefficient.output);
+            Number scale;
+            if (q.op != BoundOp.scalar || !b.literalNumber(a.at(q.data),scale) || scale.re.words > 64) continue;
+            auto w = a.real_(scale.re);
+            auto weighted = b.primitive(a.mul(one,one,true),[b.scalar(target,w),b.variable(target,0)]);
+            auto pole = part(at,row), marker = part(at,weighted);
+            if (pole.exhausted || marker.exhausted || pole.output != marker.output) continue;
+            proof.offset = b.scalar(ctx,c);
+            proof.markerWeight = b.scalar(ctx,w);
+            proof.originalRows = close(row);
+            proof.rows = main;
+            proof.exceptional = pole;
+            proof.marker = marker;
+            break;
+        }
+        if (proof.offset == BoundTerm.init) return null;
+    }
     proof.density = b.distribution(ctx,BoundOp.distributionWeight,
         [proof.weight,b.distribution(ctx,BoundOp.distributionLebesgue,[])]);
     return proof;

@@ -1,6 +1,6 @@
 module qsym.continuousorder;
 
-import qsym.binding : BoundOp;
+import qsym.binding : BoundOp, Bindings;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.gaussianreport : Gaussian, density, orderSelector;
@@ -177,7 +177,7 @@ unittest {
 /// The selector reads the running state and a fresh draw. The ordered
 /// path decomposition already checks the clock and the recursive call.
 /// This rule additionally checks the seed and the singleton exit.
-package Report uniformOrder(Arena a, ref FunctionResult result) {
+package Report countedOrder(Arena a, ref FunctionResult result, bool normalize) {
     import qsym.gaussianreport : selects;
     import qsym.orderedpath : CountedPath;
     import qsym.randomwalkchecked : Walk;
@@ -190,33 +190,109 @@ package Report uniformOrder(Arena a, ref FunctionResult result) {
     // Recover the same ranked path, including its proof, before matching
     // rows. Commit to this reduction only for a complete observation.
     auto trace = result.reduction;
-    if (b.node(trace.output).op == BoundOp.distributionBind) {
-        auto first = b.node(b.at(b.node(trace.output).a));
-        if (first.op != BoundOp.distributionBind || !b.compactFiniteRows(trace,0,true))
-            return Report.init;
-        trace = b.eliminatePaths(trace);
+    auto start = b.node(trace.output);
+    if (start.op == BoundOp.distributionBind) {
+        auto first = b.node(b.at(start.a));
+        auto rest = b.node(b.at(start.b));
+        if (first.op == BoundOp.distributionWeight && rest.op == BoundOp.lambda &&
+            b.node(b.at(rest.a)).op == BoundOp.distributionBind)
+            return expandedOrder(a,b,start.a,rest.a,normalize);
+        if (first.op == BoundOp.distributionBind) {
+            if (!normalize) return Report.init;
+            if (!b.compactFiniteRows(trace,0,true)) return Report.init;
+            trace = b.eliminatePaths(trace);
+        }
     }
     auto d = trace.output;
     CountedPath path;
-    if (b.context(d) != b.empty() || !path.readPath(a,b,d.id) ||
+    if (b.context(d) != b.empty()) return Report.init;
+    auto root = b.node(d);
+    auto random = root.op == BoundOp.distributionBind;
+    if (!random && !normalize) return Report.init;
+    auto product = d.id;
+    if (random) {
+        auto kernel = b.node(b.at(root.b));
+        if (kernel.op != BoundOp.lambda) return Report.init;
+        product = kernel.a;
+    }
+    if (!path.readPath(a,b,product) ||
         !path.direct || path.count == Term.init || !a.isNumber(path.count)) return Report.init;
     auto count = a.number(path.count).re;
     if (count <= Rational(0)) return Report.init;
     auto w = Walk(a,b);
     if (!w.parameter(w.inside(path.stop,BoundOp.distributionDirac),0)) return Report.init;
     auto step = w.node(path.transition);
-    Interval box;
-    if (step.op != BoundOp.distributionBind || w.node(step.b).op != BoundOp.lambda ||
-        !interval(a,b,step.a,box)) return Report.init;
+    if (step.op != BoundOp.distributionBind || w.node(step.b).op != BoundOp.lambda)
+        return Report.init;
     int index(uint i) {
         return w.variable(i,0) ? 0 : w.parameter(i,1) ? 1 : -1;
     }
     auto r = Reader(a,b);
-    Rational seed;
     bool upper;
-    if (!selects(r,w.node(step.b).a,&index,upper) || !r.constant(path.initial,seed) ||
+    if (!selects(r,w.node(step.b).a,&index,upper)) return Report.init;
+    // A random seed contributes one more draw only if the step is
+    // independent of both the seed and state and uses the same law.
+    Rational seed;
+    Interval box;
+    if (random) {
+        if (!w.variable(path.initial,0)) return Report.init;
+        import qsym.gaussianreport : weight;
+        Gaussian p,q;
+        if (weight(a,b,w.node(root.a),p) && weight(a,b,w.node(step.a),q) && p == q) {
+            result.reduction = trace;
+            return normalFold(p,upper,count,normalize);
+        }
+        Interval other;
+        if (!interval(a,b,root.a,box) || !interval(a,b,step.a,other) ||
+            box.lo != other.lo || box.hi != other.hi) return Report.init;
+        count = count + Rational(1);
+    } else if (!interval(a,b,step.a,box) || !r.constant(path.initial,seed) ||
         (upper ? seed > box.lo : seed < box.hi)) return Report.init;
 
+    result.reduction = trace;
+    return boxFold(box,upper,count,normalize,random,seed);
+}
+
+// A short fold may already have become a sequence of binds. Read the
+// same invariant at each continuation, without guessing the old clock
+// or requiring a particular source construct.
+private Report expandedOrder(Arena a, Bindings b, uint seed, uint rest, bool normalize) {
+    import qsym.gaussianreport : selects, weight;
+    auto r = Reader(a,b);
+    Gaussian bell;
+    Interval box;
+    bool uniform = interval(a,b,seed,box);
+    if (!uniform && !weight(a,b,r.node(seed),bell)) return Report.init;
+    int index(uint id) {
+        return r.local(id) ? 0 : r.local(id,1) ? 1 : -1;
+    }
+    bool upper;
+    uint count;
+    auto row = r.node(rest);
+    while (row.op == BoundOp.distributionBind) {
+        auto step = r.node(row.a);
+        if (step.op != BoundOp.distributionBind || r.node(step.b).op != BoundOp.lambda ||
+            r.node(row.b).op != BoundOp.lambda || count >= 32) return Report.init;
+        bool top;
+        if (!selects(r,r.node(step.b).a,&index,top) || (count && top != upper)) return Report.init;
+        if (uniform) {
+            Interval term;
+            if (!interval(a,b,step.a,term) || term.hi != box.hi || term.lo != box.lo)
+                return Report.init;
+        } else {
+            Gaussian g;
+            if (!weight(a,b,r.node(step.a),g) || g != bell) return Report.init;
+        }
+        upper = top;
+        count++;
+        row = r.node(r.node(row.b).a);
+    }
+    if (!count || row.op != BoundOp.distributionDirac || !r.local(row.a)) return Report.init;
+    return uniform ? boxFold(box,upper,Rational(count+1),normalize,true,Rational(0)) :
+        normalFold(bell,upper,Rational(count),normalize);
+}
+
+private Report boxFold(Interval box, bool upper, Rational count, bool normalize, bool random, Rational seed) {
     auto n = count - Rational(1);
     auto scale = count / box.width;
     auto gap = box.width / (count + Rational(1));
@@ -227,11 +303,42 @@ package Report uniformOrder(Arena a, ref FunctionResult result) {
         (scale.one ? "" : scale.toString ~ "·") ~ cdf ~ (n.one ? "" : "^" ~ n.toString);
     auto pdf = "(" ~ support(box) ~ "·(" ~ body ~ "))";
     auto shape = (upper ? "true" : "false") ~ box.arguments;
-    auto literal = "Distribution.Convolution.law (Distribution.Uniform.Order.density " ~
-        shape ~ " " ~ n.toString ~ ")";
+    auto folded = random ? "OrderFold.pdf " ~ (upper ? "true" : "false") ~
+        " (Distribution.Selector.box" ~ box.arguments ~ ")" : "Uniform.Order.density " ~ shape;
+    auto literal = "Distribution.Convolution.law (Distribution." ~ folded ~ " " ~ n.toString ~ ")";
     auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",literal,"1","fun x => (x : ℝ)",mean.toString,"0","1");
     law.density = pdf;
-    auto proof = "qsym_uniform_order " ~ shape ~ " (" ~ seed.toString ~ ") " ~ n.toString;
-    result.reduction = trace;
-    return Report(law,"BoundedNormalized",proof,proof,true);
+    auto proof = random ? "qsym_box_fold " ~ shape ~ " " ~ (n-Rational(1)).toString :
+        "qsym_uniform_order " ~ shape ~ " (" ~ seed.toString ~ ") " ~ n.toString;
+    return Report(law,normalize ? "BoundedNormalized" : "BoundedEq",proof,proof,true);
+}
+
+// For k fresh draws after the seed, the density is (k+1) p F^k
+// (using the survival function for minima). Only the moment needs
+// a further integration, and its availability never limits the law.
+private Report normalFold(Gaussian p, bool upper, Rational k, bool normalize) {
+    import std.conv : text;
+    auto dir = upper ? "true" : "false";
+    auto params = text(" (",p.mean,") (",p.variance,")");
+    auto args = dir ~ params ~ " " ~ (k-Rational(1)).toString;
+    auto cdf = normalChance(p,upper);
+    auto power = cdf ~ (k.one ? "" : "^" ~ k.toString);
+    auto pdf = density(p.mean,p.variance,x,(k+Rational(1)).toString,power);
+    auto literal = text("Distribution.Convolution.law (Distribution.OrderFold.pdf ",dir,
+        " (Distribution.Selector.bell",params,") ",k,")");
+    auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",literal,"1",null,null,"0","1");
+    law.density = pdf;
+    auto proof = "qsym_bell_fold " ~ args;
+    auto report = Report(law,normalize ? "BoundedNormalized" : "BoundedEq",proof,null,true);
+    if (k.one || k == Rational(2)) {
+        auto sign = upper ? "+" : "-";
+        auto offset = p.mean.zero ? (upper ? "" : "-") : p.mean.toString ~ sign;
+        report.law.score = "fun x => (x : ℝ)";
+        report.law.mean = offset ~ (k.one ? "" : "3/2·") ~ "sqrt(" ~
+            (p.variance.one ? "" : p.variance.toString ~ "·") ~ "π⁻¹)";
+        report.leanMean = text("(",p.mean,")",sign,k.one ? "" : "(3/2)*",
+            "Real.sqrt ((",p.variance,") / Real.pi)");
+        report.meanTactic = proof;
+    }
+    return report;
 }

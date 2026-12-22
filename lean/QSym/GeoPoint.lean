@@ -2,7 +2,7 @@ import QSym.DistributionSum
 import QSym.UniformLaw
 import QSym.GeometricWindow
 import QSym.DistributionBindObservation
-import QSym.Statistics
+import QSym.RawObservation
 
 /-! A geometric observation may retain a whole interval of indices, yet
 return a constant computed from a conditional moment.  Verify both the
@@ -99,12 +99,74 @@ theorem empty (lo n : ℕ) (hl : lo ≠ 0)
   exact constant 1 (1-1) lo n _ (by norm_num) (by norm_num)
     (by simp [affine, hl, zero_pow, Value.mul, hy]) src
 
+/-- Before normalization we retain the marked law, its projection and
+the mass of unsuccessful results. Rejection contributes to none of them. -/
+def Raw {α : Type} (e : ℝ) (a : Option (D (D α))) (out : Option (D α)) :=
+  TotalEq a (withFailure out e) ∧ TotalEq (bindValue a (some some)) out ∧
+  FailureMass a (bindValue a (some some)) e
+
+private theorem rawPoint {x : α} (h : AtPoint a (.dirac x) z) (hz : 0 ≤ z) :
+    Raw 0 a (some (z •ᵐ δᵐ x)) := by
+  have m : massValue (bindValue a (some some)) = some z := by
+    simpa only [mul_one] using project h (fun _ => some 1) 1 rfl
+  refine ⟨?_, ?_, z,z,mass h,m,hz,le_rfl,by simp⟩
+  · intro t
+    change probe _ _ = _
+    rw [h _ (t (.dirac x)) rfl]
+    simp [withFailure, addValue, bindValue, Distribution.bind, scaleValue, integrate, Value.mul, Value.add]
+  · intro t
+    exact project h _ (t x) rfl
+
+private theorem rawFault (h : AtPoint a .zero z) (hz : 0 ≤ z) :
+    Raw z a zeroValue := by
+  have success : TotalEq (bindValue a (some some)) zeroValue := by
+    intro t
+    simpa [zeroValue, integrate] using project h (fun x => some (t x)) 0 rfl
+  refine ⟨?_,success,z,0,mass h,success.mass,le_rfl,hz,by simp⟩
+  intro t
+  change probe _ _ = _
+  rw [h _ (t .zero) rfl]
+  simp [withFailure, addValue, bindValue, Distribution.bind, zeroValue, integrate, Value.mul, Value.add]
+
+theorem rawExcluded (src : a = zeroValue) : Raw 0 a zeroValue := by
+  subst a
+  exact rawFault (z := 0) (fun _ _ _ => by simp [probe, zeroValue, integrate]) le_rfl
+
+theorem rawInvalid (src : a = some (.dirac .zero)) : Raw 1 a zeroValue := by
+  subst a
+  exact rawFault (z := 1) (fun t y hy => by simpa [probe, integrate] using hy) zero_le_one
+
+theorem rawWindow (p : ℝ) (lo n : ℕ) {x : α} (hp : 0 < p) (hu : p ≤ 1)
+    (hz : z = (1-p)^lo * (1-tail (1-p) n))
+    (src : a = selected p (1-p) lo n (fun _ => .dirac x)) :
+    Raw 0 a (some (z •ᵐ δᵐ x)) := by
+  subst z
+  have hq : 0 ≤ 1-p := by linarith
+  have hc : 1-p < 1 := by linarith
+  have eq : affine (p*(1-p)^lo) (1-p) n 1 0 = (1-p)^lo * (1-tail (1-p) n) := by
+    simp only [affine, tail, sub_sub_cancel]
+    split_ifs <;> field_simp
+    all_goals ring
+  apply rawPoint
+  · intro t y hy
+    rw [← eq]
+    exact constant p (1-p) lo n _ hq hc (by rw [hy];rfl) src
+  · apply mul_nonneg (pow_nonneg hq _)
+    exact sub_nonneg.mpr (by unfold tail; split; exact zero_le_one; exact pow_le_one₀ hq hc.le)
+
+theorem rawEmpty (lo n : ℕ) (hl : lo ≠ 0)
+    (src : a = selected 1 (1-1) lo n (fun _ => .zero)) : Raw 0 a zeroValue := by
+  apply rawFault _ le_rfl
+  intro t y hy
+  exact constant 1 (1-1) lo n _ (by norm_num) (by norm_num)
+    (by simp [affine, hl, zero_pow, Value.mul, hy]) src
+
 theorem bindSum {β : Type} (k : ℕ → Option (D α)) (g : α → Option (D β)) :
     bindValue (sumNatValue (some k)) (some g) =
     sumNatValue (some (fun i => bindValue (k i) (some g))) :=
   bind_sumNatValue k (some g) (fun _ => some g) (fun _ => rfl)
 
-macro "qsym_geo_rows" : tactic => `(tactic| (
+macro "qsym_geo_rows " p:term:arg n:term:arg : tactic => `(tactic| (
   unfold selected
   try rw [bindSum]
   apply congrArg sumNatValue
@@ -113,7 +175,21 @@ macro "qsym_geo_rows" : tactic => `(tactic| (
   norm_num [bindValue, Distribution.bind, massValue, integrate, Binding.conditionalValue,
     diracValue, Value.nonzero, Value.not, scaleValue, zeroValue, Tensor.consValue, Tensor.nilValue, div_eq_mul_inv]
   all_goals try rfl
-  all_goals split_ifs <;> first | omega | rfl | (simp <;> field_simp <;> ring)
+  all_goals split_ifs <;> first
+  | omega
+  | rfl
+  | solve | (simp <;> field_simp <;> ring)
+  | -- A denominator zero test may survive under the index guard.
+    -- Its polynomial, possibly multiplied by p, equals ±(1−q^n).
+    exfalso
+    have nonzero : 1 - (1 - $p)^($n : ℕ) ≠ 0 := by assumption
+    apply nonzero
+    rename_i _ zero _
+    first
+    | linear_combination zero
+    | linear_combination -zero
+    | linear_combination ($p) * zero
+    | linear_combination -(($p) * zero)
 ))
 
 macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| (
@@ -146,22 +222,25 @@ macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| 
       have hn := hp.ne'
       simp (disch := positivity) [*, if_neg, Value.mask, Value.inv,
         Value.mul, Value.add, diracValue, Binding.guardValue, ← sub_eq_add_neg]
-      refine window $p $lo $n hp hu ok ?_
-      qsym_geo_rows
+      first
+      | refine window $p $lo $n hp hu ok ?_
+      | refine rawWindow $p $lo $n hp hu (by norm_num [tail]) ?_
+      qsym_geo_rows $p $n
     · have hn : ($lo : ℕ) ≠ 0 := fun h => ok (.inl h)
       have hn' : ¬$p < 1 := fun h => ok (.inr h)
       have e : $p = 1 := le_antisymm hu (le_of_not_gt hn')
       first
       | exact (hn rfl).elim
       | norm_num [e, Value.mask, Value.inv, Value.mul, Value.add, diracValue, Binding.guardValue]
-        refine empty $lo $n hn ?_
-        qsym_geo_rows
+        first | refine empty $lo $n hn ?_ | refine rawEmpty $lo $n hn ?_
+        qsym_geo_rows $p $n
   · have hs : ¬ (0 < $p ∧ $p < 1) := fun h => hv ⟨h.1,h.2.le⟩
     simp [hv, hs]
     try split
     all_goals first
     | exact excluded rfl
-    | apply invalid
+    | exact rawExcluded rfl
+    | first | apply invalid | apply rawInvalid
       norm_num [bindValue,Distribution.bind, massValue, integrate, Value.nonzero, Value.not,
         Binding.conditionalValue, zeroValue, diracValue]
 ))

@@ -191,13 +191,15 @@ package bool returnsSum(Arena a, Bindings b, uint id, uint count = 2, bool check
     return !remaining;
 }
 
-package string density(Rational mean, Rational variance, string z = "@axis@") {
+package string density(Rational mean, Rational variance, string z = "@axis@",
+                       string scale = "", string weight = "") {
     if (!mean.zero)
         z = "(" ~ z ~ (mean < Rational(0) ? "+" ~ (-mean).toString : "-" ~ mean.toString) ~ ")";
     auto width = Rational(2)*variance;
     string factor = width.one ? "" : width.toString ~ "·";
     string coefficient = width.one ? "-" : "-" ~ width.inverse.toString ~ "·";
-    return "(sqrt(" ~ factor ~ "π)⁻¹·exp(" ~ coefficient ~ z ~ "^2))";
+    return "(" ~ (scale.length ? scale ~ "·" : "") ~ "sqrt(" ~ factor ~ "π)⁻¹·" ~
+        (weight.length ? weight ~ "·" : "") ~ "exp(" ~ coefficient ~ z ~ "^2))";
 }
 
 /// Terminal bounded-measurable observation. Keep the original presentation

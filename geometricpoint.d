@@ -21,7 +21,7 @@ import std.array : join, split;
 /// In particular, do not cancel a pole in the reduced program.
 private struct Fraction {
     Polynomial num, den;
-    bool positive;
+    bool positive, nonnegative;
 }
 
 private struct Moments {
@@ -36,32 +36,59 @@ private struct Moments {
         auto one = ar.constant(Number(1));
         if (a.isNumber(t)) {
             auto c = a.number(t);
-            f = Fraction(ar.constant(c),one,c.re > Rational(0));
+            f = Fraction(ar.constant(c),one,c.re > Rational(0),c.re >= Rational(0));
             return true;
         }
         if (t == p || t == q) {
             Polynomial x;
             ar.put(x,[q.id,1].idup,Number(t == q ? 1 : -1));
-            f = Fraction(t == q ? x : ar.add(one,x),one,t == p || strict);
+            f = Fraction(t == q ? x : ar.add(one,x),one,t == p || strict,true);
             return true;
         }
         auto n = a.view(t);
         Fraction l,r;
         if (!n.arity || !parse(a.at(n.a),l,depth+1)) return false;
         if (n.op == Op.inv) {
-            f = Fraction(l.den,l.num,l.positive);
+            f = Fraction(l.den,l.num,l.positive,true);
             return l.positive;
         }
         if (n.op == Op.pow) {
             auto k = cast(uint)n.value;
-            f = Fraction(ar.power(l.num,k),ar.power(l.den,k),!k || l.positive);
+            f = Fraction(ar.power(l.num,k),ar.power(l.den,k),!k || l.positive,!(k & 1) || l.nonnegative);
             return true;
         }
         if ((n.op != Op.mul && n.op != Op.add) || !parse(a.at(n.b),r,depth+1)) return false;
         auto num = n.op == Op.mul ? ar.mul(l.num,r.num) :
             ar.add(ar.mul(l.num,r.den),ar.mul(l.den,r.num));
-        f = Fraction(num,ar.mul(l.den,r.den),t == gap || l.positive && r.positive);
+        // On a window containing zero, q = 0 is allowed. One strictly
+        // positive term suffices for a sum of nonnegative terms, even
+        // when the other terms vanish at that endpoint.
+        bool positive = t == gap || (n.op == Op.mul ? l.positive && r.positive :
+            l.positive && r.nonnegative || l.nonnegative && r.positive);
+        f = Fraction(num,ar.mul(l.den,r.den),positive,positive || l.nonnegative && r.nonnegative);
         return true;
+    }
+
+    // The normalizer can test either the entire geometric evidence
+    // or the polynomial remaining after cancelling the positive p.
+    // Keep the original zero test unless it agrees as a polynomial.
+    bool evidenceCut(Term predicate, bool negate, long count) {
+        if (count <= 0 || count > 64 || predicate == Term.init) return false;
+        auto n = a.view(predicate);
+        if (negate) {
+            if (n.op != Op.not_) return false;
+            n = a.view(a.at(n.a));
+        }
+        if (n.op != Op.nonzero) return false;
+        auto delta = a.sub(a.real_(1),a.pow(q,cast(uint)count));
+        ar = new Arithmetic(a);
+        try {
+            Polynomial test, rate, cut;
+            if (!ar.parse(a.at(n.a),test) || !ar.parse(p,rate) || !ar.parse(delta,cut)) return false;
+            foreach (x; [test,ar.mul(rate,test)])
+                if (x == cut || !ar.add(x,cut).length) return true;
+        } catch (Limit e) {}
+        return false;
     }
 
     bool matches(Term expression, long lo, long count) {
@@ -86,6 +113,8 @@ private struct Moments {
 private struct Point {
     Term[] coordinates;
     bool vector, conditionalMean;
+    enum Gate { unrestricted, closed, valid }
+    Gate gate;
 
     string coordinate(Arena a, Term x, Term p, Term q, string variable, bool lean) {
         if (x == p) return variable;
@@ -142,6 +171,8 @@ private struct Series {
         auto valid = a.and_(a.lt(zero,p),a.le(p,one));
         if (observation != Term.init && observation != valid &&
             observation != a.and_(a.le(zero,p),a.le(p,one))) return false;
+        if (observation != Term.init)
+            point.gate = observation == valid ? Point.Gate.valid : Point.Gate.closed;
         auto ratio = node(factor.b);
         if (constant(outer.a) != valid || constant(ratio.a) != q || !variable(ratio.b,0)) return false;
         if (bound && !variable(success(scale.b),0)) return false;
@@ -159,10 +190,23 @@ private struct Series {
         count = bounds.hi == long.max ? 0 : bounds.hi-lo;
         auto ok = lo ? a.and_(a.lt(zero,p),a.lt(p,one)) : valid;
         auto bad = a.or_(a.le(p,zero),lo ? a.le(one,p) : a.lt(one,p));
-        if (row.op != BoundOp.conditional || constant(row.a) != bad || !failure(row.b)) return false;
+        auto moments = Moments(a,p,q,Term.init,lo != 0);
+        bool implied(Term test, bool negative, uint depth = 0) {
+            if (test == Term.init || depth > 6) return false;
+            auto reference = negative ? bad : ok;
+            if (test == reference) return true;
+            if (lo) return false; // p = 1 needs a separate empty-window proof.
+            auto r = a.view(reference);
+            if (test.id == r.a || test.id == r.b) return true;
+            auto t = a.view(test);
+            if (t.op == r.op)
+                return implied(a.at(t.a),negative,depth+1) && implied(a.at(t.b),negative,depth+1);
+            return moments.evidenceCut(test,negative,count);
+        }
+        if (row.op != BoundOp.conditional || !implied(constant(row.a),true) || !failure(row.b)) return false;
         id = row.c;
         if (node(id).op == BoundOp.guard) {
-            if (constant(node(id).a) != ok) return false;
+            if (!implied(constant(node(id).a),false)) return false;
             id = node(id).b;
         }
         auto result = success(id);
@@ -171,7 +215,7 @@ private struct Series {
             if (value == Term.init || a.sort(value) != Sort.real_) return false;
             auto mask = a.view(value);
             if (mask.op == Op.mask) {
-                if (a.at(mask.a) != ok && a.at(mask.a) != valid) return false;
+                if (!implied(a.at(mask.a),false) && a.at(mask.a) != valid) return false;
                 value = a.at(mask.b);
             }
             point.coordinates ~= value;
@@ -186,13 +230,15 @@ private struct Series {
             if (node(result).op != BoundOp.vectorNil) return false;
         } else if (!collect(result)) return false;
 
-        auto moments = Moments(a,p,q,Term.init,lo != 0);
         if (!point.vector && moments.matches(point.coordinates[0],lo,count)) {
             point.conditionalMean = true;
             return true;
         }
-        if (lo || count) return false;
-        moments = Moments(a,p,q,Term.init,false,new Arithmetic(a));
+        // A common terminal point may retain any tuple of defined
+        // scores. The mass of the window is independent of those scores.
+        if (count > uint.max) return false;
+        auto gap = count ? a.sub(one,a.pow(q,cast(uint)count)) : Term.init;
+        moments = Moments(a,p,q,gap,lo != 0,new Arithmetic(a));
         try {
             foreach (t; point.coordinates) {
                 Fraction f;
@@ -206,7 +252,7 @@ private struct Series {
 /// A checked call returns one common point on the selected window.
 /// At p = 1 a positive lower endpoint removes the entire series, whereas
 /// an interval starting at zero still has mass one.
-Report geometricPoint(Arena a, FunctionResult result, string axis, FunctionSyntax syntax) {
+Report geometricPoint(Arena a, FunctionResult result, string axis, FunctionSyntax syntax, bool normalize = true) {
     auto b = result.bindings;
     Point point;
     Term parameter;
@@ -237,9 +283,38 @@ Report geometricPoint(Arena a, FunctionResult result, string axis, FunctionSynta
         }
         x = values[0]; X = terms[0];
     }
-    auto display = "if " ~ ok ~ " then δ(" ~ x ~ ")[@axis@] else 0";
-    auto literal = "if " ~ good ~ " then some (δᵐ (" ~ X ~ ")) else Distribution.zeroValue";
-    auto mean = "if " ~ ok ~ " then " ~ x ~ " else 0";
+    // In the raw observation the rejected part disappears and failures
+    // survive only on parameter values admitted by the original gate.
+    string z, Z, fault;
+    if (!normalize) {
+        if (lo) {
+            z = text(q,"^",lo);
+            Z = text(Q,"^",lo);
+        }
+        if (count) {
+            z ~= (lo ? "·" : "") ~ text("(1-",q,"^",count,")");
+            Z ~= (lo ? " * " : "") ~ text("(1 - ",Q,"^",count,")");
+        }
+        auto valid = "0 < " ~ P ~ " ∧ " ~ P ~ " ≤ 1";
+        error = "[" ~ p ~ "≤0∨1<" ~ p ~ "]";
+        fault = "if " ~ valid ~ " then 0 else 1";
+        if (point.gate == Point.Gate.closed) {
+            error = "[" ~ p ~ "=0]";
+            fault = "if 0 ≤ " ~ P ~ " ∧ " ~ P ~ " ≤ 1 then " ~ fault ~ " else 0";
+        } else if (point.gate == Point.Gate.valid) {
+            error = "0";
+            fault = "0";
+        }
+    }
+    auto weight = z.length ? z ~ "·" : "";
+    auto scale = normalize ? "" : (Z.length ? "(" ~ Z ~ ")" : "1") ~ " •ᵐ ";
+    string averageOf(string expr, bool lean = false) {
+        if (!z.length) return expr;
+        return (lean ? "(" ~ Z ~ ") * " : weight) ~ "(" ~ expr ~ ")";
+    }
+    auto display = "if " ~ ok ~ " then " ~ weight ~ "δ(" ~ x ~ ")[@axis@] else 0";
+    auto literal = "if " ~ good ~ " then some (" ~ scale ~ "δᵐ (" ~ X ~ ")) else Distribution.zeroValue";
+    auto mean = "if " ~ ok ~ " then " ~ averageOf(x) ~ " else 0";
     auto law = Collected(display,"ℝ",literal,"1","fun x : ℝ => x",mean,error,"[" ~ ok ~ "]");
     if (point.vector) {
         auto names = axis.split(",");
@@ -247,10 +322,15 @@ Report geometricPoint(Arena a, FunctionResult result, string axis, FunctionSynta
         if (names.length == values.length) {
             foreach (i,v; values) factors ~= "δ(" ~ v ~ ")[" ~ names[i] ~ "]";
         } else factors ~= "δ(" ~ values.join(",") ~ ")[@axis@]";
-        law.display = "if " ~ ok ~ " then " ~ factors.join("·") ~ " else 0";
+        law.display = "if " ~ ok ~ " then " ~ weight ~ factors.join("·") ~ " else 0";
         law.leanType = text("(Fin ",terms.length," → ℝ)");
         X = "![" ~ terms.join(", ") ~ "]";
-        law.literal = "if " ~ good ~ " then some (δᵐ (" ~ X ~ ")) else Distribution.zeroValue";
+        law.literal = "if " ~ good ~ " then some (" ~ scale ~ "δᵐ (" ~ X ~ ")) else Distribution.zeroValue";
+        if (z.length) {
+            foreach (ref v; values) v = averageOf(v);
+            foreach (ref t; terms) t = averageOf(t,true);
+            X = "![" ~ terms.join(", ") ~ "]";
+        }
         law.mean = "if " ~ ok ~ " then (" ~ values.join(",") ~ ") else (" ~ zeros.join(",") ~ ")";
         law.score = "fun x => x";
         law.componentMeans = terms;
@@ -259,9 +339,12 @@ Report geometricPoint(Arena a, FunctionResult result, string axis, FunctionSynta
     auto average = (point.vector ? "" : "intro h\n  ") ~ "refine ((reported γ ξ ρ).2.1 h).mean _ _ ?_\n" ~
         "  unfold displayed average\n  unfold errorProbability at h\n" ~
         "  split_ifs at * <;> first | rfl | norm_num at h";
-    auto report = Report(law,"GeoPoint.Observed (errorProbability ξ)",tactic,average,true);
+    if (!normalize) average =
+        "refine ((reported γ ξ ρ).2.1 _).trans ?_\n  unfold displayed average\n  split <;> rfl";
+    auto relation = normalize ? "GeoPoint.Observed" : "GeoPoint.Raw";
+    auto report = Report(law,relation ~ " (errorProbability ξ)",tactic,average,true);
     report.meanFromLaw = report.symbolicLaw = true;
-    report.leanError = "if " ~ good ~ " then 0 else 1";
-    report.leanMean = "if " ~ good ~ " then " ~ X ~ " else 0";
+    report.leanError = normalize ? "if " ~ good ~ " then 0 else 1" : fault;
+    report.leanMean = "if " ~ good ~ " then " ~ (point.vector ? X : averageOf(X,true)) ~ " else 0";
     return report;
 }

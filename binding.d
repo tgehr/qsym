@@ -55,6 +55,7 @@ private enum BindingRule:ushort{
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
 	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,guardRefutedMask,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
+	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	distributionFixedKernelScale,
@@ -32005,6 +32006,24 @@ final class Bindings{
 					}
 					extra=cast(uint)affineCharts.length;
 					affineCharts~=chart;
+				}else if(maskedGraph&&nodes[graphMap].op==BoundOp.lambda&&primitiveOp(nodes[graphMap].a,Op.mul)){
+					// Inverting x/u at y gives y*u. The source predicate is
+					// tested there even if the inverse point is excluded.
+					// Preserve the original division's definedness separately.
+					auto prod=nodes[nodes[graphMap].a];
+					bool left=primitiveOp(prod.a,Op.inv);
+					auto x=nodes[left?prod.b:prod.a],factor=left?prod.a:prod.b;
+					if(x.op==BoundOp.variable&&x.data==0&&primitiveOp(factor,Op.inv)&&!depends(at(nodes[factor].a),0)){
+						auto u=dropIndex(at(nodes[factor].a)),zero=arena.real_(0);
+						auto point=primitive(arena.at(prod.data),[at(current.b),u]);
+						auto active=apply(at(nodes[current.a].a),point);
+						auto jac=primitive(arena.abs(zero),[u]);
+						auto weight=primitive(arena.mask(arena.boolean(true),zero),[active,jac]);
+						auto atom=distribution(ctx,BoundOp.distributionDirac,[point]);
+						next=guard(primitive(arena.nonzero(zero),[u]),distribution(ctx,BoundOp.distributionScale,[weight,atom]));
+						rule=BindingRule.distributionMaskedQuotient;
+						extra=left;
+					}
 				}else if(nodes[graphMap].op==BoundOp.lambda&&primitiveOp(nodes[graphMap].a,Op.add)){
 					// A translation in the image moves to the query. The
 					// source predicate and every inverse Jacobian stay put.
@@ -46519,6 +46538,11 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre."~lemma~"_translate "~
 						(masked?"("~name(nodes[n.a].a)~".eval ξ ρ) ":"")~realBody(map)~" ("~name(shift)~
 						".eval ξ ρ) ("~name(n.b)~".eval ξ ρ) "~(p.extra?"true":"false")~")"; break;
+				}
+				case BindingRule.distributionMaskedQuotient:{
+					auto denom=nodes[nodes[p.to].a].a;
+					proof=".ofEq (fun ξ ρ => Distribution.GraphFibre.masked_quotient ("~name(nodes[n.a].a)~
+						".eval ξ ρ) ("~name(denom)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ) "~(p.extra?"true":"false")~")"; break;
 				}
 				case BindingRule.distributionMaskedAffine:{
 					proof=".ofEq (fun ξ ρ => let h := Distribution.GraphFibre.masked_affine_rule ("~name(nodes[n.a].a)~

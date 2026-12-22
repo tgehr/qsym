@@ -468,11 +468,23 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             auto rows = replay("Rows",proof.rows);
             auto product = replay("Product",proof.product);
             auto send = checked ? "Distribution.Presentation.dirac Distribution.Presentation.zero" : "id (0 : ℝ)";
+            auto lemma = "scored_density";
+            auto scoreArgs = "_ (fun _ => rfl) factors";
+            if (proof.offset != BoundTerm.init) {
+                auto pole = replay("Pole",proof.exceptional,true);
+                auto marker = replay("Marker",proof.marker,true);
+                code ~= endpointFor("QSym.RawRows",proof.originalRows) ~ endpointFor("QSym.PoleOffset",proof.offset) ~
+                    endpointFor("QSym.PoleWeight",proof.markerWeight);
+                linear ~= "  have exceptional := (" ~ pole ~ ").trans (" ~ marker ~ ").symm\n";
+                lemma = "scored_except";
+                scoreArgs = "((RawRows.answer γ).evalDirect ξ ρ) ((PoleOffset.answer γ).evalDirect ξ ρ) " ~
+                    "⟨_,rfl⟩ ((PoleWeight.answer γ).evalDirect ξ ρ) ⟨_,rfl⟩ (fun _ => rfl) factors exceptional";
+            }
             linear ~= "  have factors := (" ~ rows ~ ").trans (" ~ product ~ ").symm\n" ~
                 (checked ? "  apply Distribution.scored_markers\n" : "") ~
-                "  exact Distribution.scored_density (d := (answer γ).evalDirect ξ ρ) " ~
+                "  exact Distribution." ~ lemma ~ " (d := (answer γ).evalDirect ξ ρ) " ~
                 "(probe := (Probe.answer γ).evalDirect ξ ρ) probeProof " ~ send ~
-                " (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none)) _ (fun _ => rfl) factors\n";
+                " (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none)) " ~ scoreArgs ~ "\n";
         } else if (probe.polynomial.length) {
             auto carrier = checked ? "Distribution.D " ~ law.leanType : law.leanType;
             linear ~= "  have scoreValues (f : " ~ carrier ~ " → ℝ) :\n" ~
@@ -776,7 +788,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   "  rw [(reported γ ξ ρ).mass]\n  unfold displayed\n" ~
                   "  " ~ report.massTactic ~ "\n#qsym_check_axioms conserved\n";
         if (report.leanError.length) {
-            code ~= "\ntheorem reportedError" ~ args ~ " :\n    Distribution.FailureShare " ~ input.run ~
+            code ~= "\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
+                (unnormalized ? "FailureMass " : "FailureShare ") ~ input.run ~
                 " (Distribution.bindValue " ~ input.run ~ " (some some)) (errorProbability ξ) :=\n" ~
                 "  (reported γ ξ ρ).2.2\n#qsym_check_axioms reportedError\n";
         }
@@ -845,10 +858,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             if(law.componentMeans.length)
                 code~="\nattribute [local simp] Distribution.eval_product_cons in";
             code~="\ntheorem expected" ~ args ~ " :\n    " ~
-                  (report.leanError.length ? "errorProbability ξ = 0 →\n    " : "") ~
+                  (!unnormalized && report.leanError.length ? "errorProbability ξ = 0 →\n    " : "") ~
                   meanCertificate(law,unnormalized ? "RawIntegral" : "ConditionalMean",
                                   successLaw,prepare,report.meanTactic,report.leanMean.length ? "(average ξ)" : "average",
-                                  report.leanError.length != 0) ~
+                                  !unnormalized && report.leanError.length != 0) ~
                   "\n#qsym_check_axioms expected\n";
         }
     }

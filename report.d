@@ -291,10 +291,14 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
-    if (normalize && !markers && !errorOnly) {
-        import qsym.continuousorder : uniformOrder;
-        auto foldOrder = uniformOrder(a,result);
-        if (foldOrder.available) return foldOrder;
+    if (!markers && !errorOnly) {
+        import qsym.continuousorder : countedOrder;
+        auto candidate = result;
+        auto foldOrder = countedOrder(a,candidate,normalize);
+        if (foldOrder.available && (!mean || foldOrder.law.mean.length)) {
+            result = candidate;
+            return foldOrder;
+        }
     }
     // The ordered product is exact in any context. A terminal observation
     // can have a stronger analytic theorem directly on the transition
@@ -765,7 +769,9 @@ private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult resul
     if (!shown.length) return Report.init;
     Report report;
     if (normalize) {
-        auto integral = statistics(a,result,false,false);
+        // Keep the normalized weight of a punctured row under its
+        // support mask, using the same positive-mass proof as below.
+        auto integral = proof.offset == BoundTerm.init ? statistics(a,result,false,false) : null;
         if (integral !is null) {
             if (integral.evidence.zero) return Report.init;
             report.law.mass = integral.evidence.toString;
@@ -2178,6 +2184,11 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
     if (!law.literal.length) {
+        if (markers && syntax !is null && result.bindings !is null && result.bindings.integrateDiscrete()) {
+            import qsym.geometricpoint : geometricPoint;
+            auto point = geometricPoint(a,result,axis,*syntax,false);
+            if (point.available) return point;
+        }
         if (!markers) {
             import qsym.mellin : productDensity;
             auto product = productDensity(a,result,syntax,false);

@@ -401,3 +401,6 @@ import QSym.GaussianWeight
 import QSym.Bernstein
 import QSym.GaussianRadius
 import QSym.GaussianProjection
+import QSym.Extrema
+import QSym.DistributionGraphQuotient
+import QSym.ScoreException
