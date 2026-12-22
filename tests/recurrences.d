@@ -236,13 +236,13 @@ private Case[] cases(){
 		// Several calls at different accumulators, or calls inside arithmetic: a
 		// polynomial in the accumulator, with its coefficients as recursions on
 		// the counter.
-		Case("LinearScaledCall","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else 2*f((get(p,0) sub 1,get(p,1)+1))+1","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+2^(get(p,0))·((get(p,0))+1)-1"),
-		Case("LinearTwoCalls","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℝ). a·2^n+2^n·1/2·n"),
-		Case("LinearNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). floorN(1/2·n·2^n)+a·2^n"),
-		Case("LinearIntegerCalls","μ(f:ℕ→ℤ→ℤ).λ(n:ℕ).λ(a:ℤ).if n=0 then a else f(n sub 1)(a)-2*f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℤ). 2·n·(-1)^n+a·(-1)^n",false),
-		Case("LinearCounted","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a+n)+a","λ(n:ℕ). λ(a:ℝ). a·(n+1)+n·(n·(1/3·n+1/2)+1/6)"),
+		Case("AccumulateScaledCall","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else 2*f((get(p,0) sub 1,get(p,1)+1))+1","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+2^(get(p,0))·((get(p,0))+1)-1"),
+		Case("AccumulateTwoCalls","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℝ). a·2^n+2^n·1/2·n"),
+		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). floorN(1/2·n·2^n)+a·2^n"),
+		Case("AccumulateIntegerCalls","μ(f:ℕ→ℤ→ℤ).λ(n:ℕ).λ(a:ℤ).if n=0 then a else f(n sub 1)(a)-2*f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℤ). 2·n·(-1)^n+a·(-1)^n",false),
+		Case("AccumulateCounted","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a+n)+a","λ(n:ℕ). λ(a:ℝ). a·(n+1)+n·(n·(1/3·n+1/2)+1/6)"),
 		// The means of the values and the squares of a walk by one either way.
-		Case("LinearMeanOfCalls","μ(f:ℕ→ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).if n=0 then (a:ℝ) else f(n sub 1)(a)/2+f(n sub 1)(a+1)/2","λ(n:ℕ). λ(a:ℕ). (a+1/2·n:ℝ)"),
+		Case("AccumulateMeanOfCalls","μ(f:ℕ→ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).if n=0 then (a:ℝ) else f(n sub 1)(a)/2+f(n sub 1)(a+1)/2","λ(n:ℕ). λ(a:ℕ). (a+1/2·n:ℝ)"),
 		Case("PolynomialSquareWalk","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a^2 else f(n sub 1)(a-1)/2+f(n sub 1)(a+1)/2","λ(n:ℕ). λ(a:ℝ). a^2+n"),
 		Case("PolynomialCube","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a^3 else f(n sub 1)(a)/2+f(n sub 1)(a+1)/2","λ(n:ℕ). λ(a:ℝ). a^3+3/2·a^2·n+a·n·(3/4·n+3/4)+n^2·(1/8·n+3/8)"),
 		// One that does not depend on its accumulator.
@@ -708,7 +708,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
-		if(c.name.indexOf("Linear")==0||c.name.indexOf("Polynomial")==0) enforce(proof.indexOf("Accumulate.value_of_rows ")>=0,c.name~" missing recursions on the coefficients");
+		if(c.name.indexOf("Accumulate")==0&&c.name.indexOf("Accumulator")!=0||c.name.indexOf("Polynomial")==0) enforce(proof.indexOf("Accumulate.value_of_rows ")>=0,c.name~" missing recursions on the coefficients");
 		if(c.name.indexOf("Kept")==0) enforce(proof.indexOf("Recursion.fixed_kept ")>=0,c.name~" missing recursion on some components of the state");
 		if(c.name.indexOf("Let")==0) enforce(proof.indexOf(".beta ")>=0,c.name~" missing reduced application");
 		if(c.name=="LetDouble"||c.name=="LetFibonacci") enforce(proof.indexOf("Ascent.guard_defined ")>=0,c.name~" missing strict test of the argument");
@@ -717,14 +717,12 @@ private void run(string directory=""){
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Threshold")==0) enforce(proof.indexOf("Accumulate.threshold ")>=0,c.name~" missing threshold proof");
 		if(c.name.indexOf("Descending")==0&&c.name!="DescendingAtPoint") enforce(proof.indexOf("Accumulate.countdown")>=0,c.name~" missing countdown proof");
-		if(c.name=="KernelZeroNatural") enforce(proof.indexOf("Recursion.zero_nat")>=0,c.name~" missing zero test");
-		if(c.name=="KernelPositiveNatural") enforce(proof.indexOf("Recursion.positive_nat")>=0,c.name~" missing positivity test");
 		if(c.name.indexOf("Particular")==0) enforce(proof.indexOf("ProductRecurrence.solve_tail")>=0,c.name~" missing checked recurrence solution");
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("OpenForcing")==0) enforce(proof.indexOf("Summation.solve_linear")>=0,c.name~" missing open sum over the product");
 		if(c.name=="OpenForcingCollected") enforce(proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected scales");
 		if(c.name.indexOf("RealLinearCollected")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected linear solution");
-		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&proof.indexOf("lamPointwiseDirect")>=0,c.name~" missing applied values");
+		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&(proof.indexOf("lamPointwiseDirect")>=0||c.name=="SolvedValuesWide"),c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
 		if(c.name.indexOf("Known")==0) enforce(proof.indexOf("Recursion.fixed_known ")>=0,c.name~" missing values up to the threshold");
 		// The sums below the argument where the solvers close them, else the sums

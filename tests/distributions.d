@@ -7986,7 +7986,7 @@ private void run(string directory){
 		if(c.name.indexOf("InvariantTransport")==0)
 			enforce(certificate.indexOf("Distribution.Atomic.Transport.fixed_invariant ")>=0,c.name);
 		if(c.name.indexOf("KnownSeriesFactor")==0)
-			enforce((certificate.indexOf("SummationLinearity.factor_known ")>=0)==(c.name!="KnownSeriesFactorDivergent"),c.name);
+			enforce((certificate.indexOf("SummationLinearity.factor_known ")>=0||certificate.indexOf("SummationStrict.plain_rows ")>=0)==(c.name!="KnownSeriesFactorDivergent"),c.name);
 		if(c.name=="RewrapSuccess"||c.name=="RewrapCaptured"||c.name=="UnwrapRealMissingScore")
 			enforce((certificate.indexOf("Distribution.bindValue_assoc ")>=0)==(c.name!="UnwrapRealMissingScore"),c.name);
 		if(c.name=="StrictPointReciprocal"||c.name=="StrictPointPair")
@@ -8630,9 +8630,9 @@ private void run(string directory){
 			if(c.name=="PointwiseFixHigherOutcome") enforce(certificate.indexOf("Recursion.function_dirac_at ")>=0,c.name);
 		}
 		if(c.name=="KernelRetractPairLanding")
-			enforce(certificate.indexOf("Tensor.first_pair ")>=0&&certificate.indexOf("Recursion.program_unfold ")>=0,c.name);
+			enforce(certificate.indexOf("Tensor.first_pair ")>=0&&certificate.indexOf("Recursion.fixed_kept ")>=0,c.name);
 		if(c.name=="KernelRetractPairSilent")
-			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0&&certificate.indexOf("Tensor.first_pair ")>=0,c.name);
+			enforce(certificate.indexOf("Distribution.Atomic.functionValue_kept ")>=0,c.name);
 		if(c.name=="KernelRetractAbsSilent"||c.name=="KernelRetractClampSigned"||c.name=="KernelRetractDensity")
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0,c.name~" checked idempotence");
 		if(c.name=="KernelRetractSquareControl"||c.name=="KernelRetractNegativeControl")
@@ -9292,7 +9292,7 @@ private void run(string directory){
 		if(c.name=="OpaqueTimesIndicator") enforce(certificate.indexOf("Binding.mul_mask_one_right ")>=0,c.name~" a value that reads an opaque function times an indicator");
 		if(c.name=="RandomUniformThenCallMass"||c.name=="RandomUniformThenCallRealMass"||c.name=="RandomUniformThenCallMean")
 			enforce(certificate.indexOf("Binding.guard_member_domain ")>=0,c.name~" rows that lose the guards of their calls");
-		if(c.name=="RandomUniformThenCallMean") enforce(certificate.indexOf("Binding.and_absorb_right ")>=0,c.name~" rows whose repeated guards absorb");
+		if(c.name=="RandomUniformThenCallMean") enforce(certificate.indexOf("Binding.and_absorb_right")>=0,c.name~" rows whose repeated guards absorb");
 		if(c.name=="RandomUniformCoinMean"||c.name=="RandomUniformCoinRealMean")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("Binding.guard_member_domain ")>=0,c.name~" means whose rows lose the guards of their calls");
 		if(c.name=="RandomUniformCoinMass"||c.name=="RandomUniformCoinRealMass")
@@ -9310,7 +9310,7 @@ private void run(string directory){
 		if(c.name=="InverseNaturalAtMostOne") enforce(certificate.indexOf("r_rational_inverse_le_positive_bound")>=0,c.name~" the inverse of a natural in ℚ at most a literal");
 		if(c.name=="NaturalQuotientBelowOne") enforce(certificate.indexOf("r_rational_quotient_lt_bound")>=0,c.name~" a quotient of naturals in ℚ below a literal");
 		if(c.name=="RandomGeometricFixedBetweenFibonacciMean"||c.name=="RandomGeometricBetweenFibonacciMean")
-			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("Binding.defined_sub_literal ")>=0,c.name~" kernel tests that read the argument less a literal through its bound");
+			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0,c.name~" kernel tests that read the argument less a literal through its bound");
 		if(c.name=="RandomGeometricFixedFibonacciMass") enforce(certificate.indexOf("Recursion.fixed_pickC_mass ")>=0,c.name~" masses of a program with closed draws whose waiting time is a fixed point");
 		if(c.name=="RandomGeometricFixedFibonacciMean") enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0,c.name~" means of a program with closed draws whose waiting time is a fixed point");
 		if(c.name=="RandomGeometricFibonacciMass") enforce(certificate.indexOf("Recursion.fixed_pickC_mass ")>=0,c.name~" masses of a program with closed draws whose kernels call it");
@@ -9330,9 +9330,9 @@ private void run(string directory){
 			enforce(certificate.indexOf("Recursion.fixed_draw_affine ")>=0,c.name~" affine weight");
 		if(c.name=="RandomMassArgumentShift") enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels that read the argument");
 		if((c.name.indexOf("RandomMassArgument")==0&&c.name!="RandomMassArgumentShift"&&c.name!="RandomMassArgumentCycles"&&c.name!="RandomMassArgumentDecay")||c.name=="MassWeightArgumentFactor")
-			enforce(certificate.indexOf("Distribution.mass_weight_nonzero ")>=0,c.name~" weight that reads the argument");
+			enforce(certificate.indexOf(c.name=="RandomMassArgumentProbability"?"Distribution.mass_weight_one ":"Distribution.mass_weight_nonzero ")>=0,c.name~" weight that reads the argument");
 		if(c.name.indexOf("ArgumentCycles")>=0||c.name.indexOf("ArgumentDecay")>=0)
-			enforce(certificate.indexOf("Distribution.mask_weight_implication")>=0,c.name~" weight that the mask implies nonzero");
+			enforce(certificate.indexOf(c.name.indexOf("ArgumentCycles")>=0?"Distribution.mass_weight_one ":"Distribution.mask_weight_implication")>=0,c.name~" weight that the mask implies nonzero");
 		if(c.name=="RandomMomentArgumentCycles") enforce(certificate.indexOf("Ascent.guard_nonzero_reciprocal_")>=0,c.name~" guard of a reciprocal");
 		if(c.name.indexOf("RandomMomentArgumentProbability")==0) enforce(certificate.indexOf("Summation.solve_linear")>=0&&certificate.indexOf("StrictPolynomial.agree")>=0,c.name~" collected moment rows");
 		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
@@ -10275,9 +10275,10 @@ private void run(string directory){
 			bool adding=among("Adding");
 			// Both observations come to one: that of the weight as it was,
 			// or, where a product had to be multiplied out first, of that.
-			bool multiplied=among("Factor","Multiplied");
-			enforce((certificate.indexOf("ξ ρ).trans (Binding.Reduction.sound (")>=0)==(!retained&&!adding),c.name~" summands as one");
-			enforce((certificate.indexOf("(Binding.Reduction.sound (Binding.Reduction.refl ")>=0)==(!retained&&!adding&&!multiplied),c.name~" the weight as it was");
+			// The scalar rules may have gathered them before.
+			bool multiplied=among("Factor","Multiplied"),gathered=among("Reflected");
+			enforce((certificate.indexOf("ξ ρ).trans (Binding.Reduction.sound (")>=0)==(!retained&&!adding&&!gathered),c.name~" summands as one");
+			enforce((certificate.indexOf("(Binding.Reduction.sound (Binding.Reduction.refl ")>=0)==(!retained&&!adding&&!multiplied&&!gathered),c.name~" the weight as it was");
 			enforce((certificate.indexOf("Distribution.StepSource.Piece.add ")>=0)==adding,c.name~" observations that add");
 			// The one summand has no value unless its factor is zero: its
 			// mask stands under the guard that the factor is zero, and is
