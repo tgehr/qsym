@@ -223,6 +223,9 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 		commonDenominator(a,result.output))){
 		scope(exit) budget.exhausted=false;
 		try{
+			// Without assumptions: the engine that spreads the products holds
+			// no context of the facts.
+			if(context) throw new Limit;
 			// In the sort of the root, where the embeddings of lesser sorts are
 			// spread first, so that the algebra of that sort reads the powers.
 			auto embeddings=new Embeddings(a,d,budget);

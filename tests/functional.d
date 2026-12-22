@@ -398,7 +398,7 @@ private Case[] cases(){
 		Case("NotOrderChoice","λ(h:ℕ→ℝ).if h(0)≤h(1) then h(2) else h(3)","λ(h:ℕ→ℝ). [h(1)<h(0)]·h(3)+[h(0)≤h(1)]·h(2)"),
 		Case("NotOrderGuard","λ(h:ℕ→ℝ).guard(¬(h(0)<0),h(1))","λ(h:{h:ℕ→ℝ | 0≤h(0)}). h(1)"),
 		Case("NotOrderVariables","λ(f:ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).if k<n then f(k) else f(n)","λ(f:ℕ→ℕ). λ(n:ℕ). λ(k:ℕ). [k<n]·f(k)+[n≤k]·f(n)"),
-		Case("PointSumCall","λ(g:ℕ→ℝ).λ(k:ℕ).∑(x:ℕ).if x+1=k then g(x) else 0","λ(g:ℕ→ℝ). λ(k:ℕ). [k≠0]·g(1·k sub 1)"),
+		Case("PointSumCall","λ(g:ℕ→ℝ).λ(k:ℕ).∑(x:ℕ).if x+1=k then g(x) else 0","λ(g:ℕ→ℝ). λ(k:ℕ). [k≠0]·g(k sub 1)"),
 		Case("PointSumBelow","λ(n:ℕ).λ(k:ℕ).∑(x:ℕ).if x<n then (if x=k then (x:ℝ) else 0) else 0","λ(n:ℕ). λ(k:ℕ). ([k<n]·k:ℝ)"),
 		Case("PointSumNested","λ(n:ℕ).∑(x:ℕ).∑(y:ℕ).[x+y=n]","λ(n:ℕ). (n+1:ℝ)"),
 		Case("PointSumTwo","λ(q:ℝ).λ(n:ℕ).∑(i:ℕ).([i+1=n]·q^i+[i+2=n]·q^i)","λ(q:ℝ). λ(n:ℕ). [2≤n]·q^(n sub 2)+[n≠0]·q^(n sub 1)"),
@@ -411,6 +411,24 @@ private Case[] cases(){
 		Case("IntegerOrderAsymmetric","λ(i:ℤ).λ(j:ℤ).[i<j]*[j<i]","λ(i:ℤ). λ(j:ℤ). (0:ℝ)"),
 		Case("IntegerOrderApart","λ(i:ℤ).λ(j:ℤ).¬(i=j)∧i≤j","λ(i:ℤ). λ(j:ℤ). i<j"),
 		Case("GuardedConjunct","λ(n:ℕ).λ(k:ℕ).n≤k∧guard(n≤k,k≤n)","λ(n:ℕ). λ(k:ℕ). k=n"),
+		// Guards and masks that a test around them implies.
+		Case("GuardWithinDefined","λ(n:ℕ).[n≠0]*(guard(defined(n sub (guard(n≠0,n))),0))","λ(n:ℕ). 0"),
+		Case("GuardWithinDisjunction","λ(n:ℕ).λ(p:ℕ→Bool).¬(n≠0)∨guard(n≠0,p(n))","λ(n:ℕ). λ(p:ℕ→𝔹). n=0∨p(n)"),
+		Case("GuardWithinGuard","λ(f:ℕ→ℝ).λ(n:ℕ).guard(n≠0,f(guard(n≠0,n)))","λ(f:ℕ→ℝ). λ(n:{n:ℕ | n≠0}). f(n)"),
+		Case("GuardWithinGuardMask","λ(f:ℕ→ℝ).λ(n:ℕ).guard(n≠0,[n≠0]*f(n)+1)","λ(f:ℕ→ℝ). λ(n:{n:ℕ | n≠0}). f(n)+1"),
+		// Scalars under a test, read where it holds.
+		Case("UnderTestMask","λ(w:ℝ).guard(0<w,[0<w∧w≤1]*w)","λ(w:{w:ℝ | 0<w}). [w≤1]·w"),
+		Case("UnderTestExcluded","λ(x:ℝ).guard(x≠7,[x=7]*2+x)","λ(x:{x:ℝ | x≠7}). x"),
+		Case("UnderTestEqual","λ(c:ℝ).guard(c=0,c^2+1)","λ(c:{c:ℝ | c=0}). (1:ℝ)"),
+		Case("UnderTestSign","λ(x:ℝ).guard(0≤x,abs(x)+[x<0]*x)","λ(x:{x:ℝ | 0≤x}). x"),
+		Case("UnderTestOrder","λ(x:ℝ).λ(y:ℝ).guard(x<y,min(x,y))","λ(x:ℝ). λ(y:{y:ℝ | x<y}). x"),
+		Case("UnderTestLogarithm","λ(x:ℝ).guard(0<x,log(x^2))","λ(x:{x:ℝ | 0<x}). 2·log(x)"),
+		Case("UnderTestBoolean","λ(x:ℝ).guard(0<x,x≠0∧x≤9)","λ(x:{x:ℝ | 0<x}). x≤9"),
+		Case("UnderTestKept","λ(x:ℝ).guard(0<x,x+1)","λ(x:{x:ℝ | 0<x}). x+1"),
+		Case("UnderTestCall","λ(f:ℕ→ℕ).λ(n:ℕ).[n=101]*([n≤100]*f(n)+n)","λ(f:ℕ→ℕ). λ(n:ℕ). ([n=101]·101:ℕ)"),
+		Case("UnderTestCallImplied","λ(f:ℕ→ℕ).λ(n:ℕ).[n≤89]*([n≤100]*f(n)+n)","λ(f:ℕ→ℕ). λ(n:ℕ). [n≤89]·(f(n)+n)"),
+		Case("UnderTestCallFactor","λ(f:ℕ→ℝ).λ(n:ℕ).[n≠0]*(f(n)*((n sub 1)+2))","λ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(f(n)·(n+1))"),
+		Case("UnderTestCallSummand","λ(f:ℕ→ℕ).λ(n:ℕ).f(n)+[n≠0]*f((n sub 1)+1)","λ(f:ℕ→ℕ). λ(n:ℕ). f(n)+[n≠0]·f(n)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -452,6 +470,9 @@ private string[] run(string directory=""){
 			enforce((code.indexOf("Ascent.absorb_")>=0)==(c.name!="GuardAbsorbedOtherCall"&&c.name!="GuardAbsorbedBranch"),c.name);
 		if(c.name.indexOf("NotNot")==0) enforce(code.indexOf("Binding.not_not_value ")>=0,c.name);
 		if(c.name.indexOf("NotOrder")==0&&c.name!="NotOrderVariables") enforce(code.indexOf("Binding.not_l")>=0,c.name);
+		if(c.name=="GuardWithinDisjunction") enforce(code.indexOf("Binding.or_active ")>=0,c.name);
+		if(c.name.indexOf("GuardWithinGuard")==0) enforce(code.indexOf("Binding.guard_active ")>=0,c.name);
+		if(c.name.indexOf("UnderTest")==0&&c.name!="UnderTestCallImplied"&&c.name!="UnderTestCallFactor") enforce((code.indexOf("Binding.value_active ")>=0||code.indexOf("Binding.test_active ")>=0)==(c.name!="UnderTestKept"),c.name);
 		if(c.name=="MaskGuardPath") enforce(code.indexOf("Binding.implied_at ")>=0,c.name);
 		if(c.name=="CallOffsetNormal") enforce(code.indexOf("NaturalArguments.sub_sub ")>=0&&code.indexOf("NaturalArguments.add_sub_le ")>=0,c.name);
 		if(c.name=="GuardStrictSum") enforce(code.indexOf("Ascent.guard_and_defined_")>=0||code.indexOf("Ascent.guard_defined")>=0,c.name);

@@ -69,6 +69,23 @@ theorem and_active {p u v : Option Bool} (h : p = some true → u = v) : Value.a
   · rfl
   · rw [h rfl]
 
+/-- The right side of a disjunction with a negation is only read where the negated test holds. -/
+theorem or_active {p u v : Option Bool} (h : p = some true → u = v) : Value.or (Value.not p) u = Value.or (Value.not p) v := by
+  rcases p with _ | _ | _
+  · rfl
+  · rfl
+  · rw [h rfl]
+
+/-- The payload of a guard is only read where its test holds. -/
+theorem guard_active {α : Type} {p : Option Bool} {u v : Option α} (h : p = some true → u = v) : guardValue p u = guardValue p v := by
+  rcases p with _ | _ | _
+  · rfl
+  · rfl
+  · rw [h rfl]
+
+theorem mask_of_true {α : Type} [Zero α] {p : Option Bool} (v : Option α) (h : p = some true) : Value.mask p v = v := by
+  subst h; rfl
+
 /-- A masked missing term absorbs a summand that is zero wherever the mask is false. -/
 theorem mask_missing_absorb {α : Type} [AddZeroClass α] (add : Option α → Option α → Option α)
     (op : add = Value.add) (p : Option Bool) (v : Option α) (missingFirst : Bool) (off : ZeroWhenFalse p v) :
@@ -115,22 +132,16 @@ theorem not_leQ (x y : Option ℚ) : Value.not (Functions.leQ.apply x y) = Funct
 theorem not_ltQ (x y : Option ℚ) : Value.not (Functions.ltQ.apply x y) = Functions.leQ.apply y x := by
   rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | (simp only [Function2.apply, Functions.ltQ, Functions.leQ, Option.bind_some, if_true]; exact congrArg some (lt_fails x y))
 
-/-- A mask under a guard that rules it out is zero under that guard,
-`guard(c=0,[c≠0]·x)`: where the guard holds the mask does not, whatever is
-under it. The evidence is the mask of the two conditions together around the
-literal one, which is the literal zero. -/
-theorem guard_mask_refuted {g m : Option Bool} {v e o z : Option ℝ}
-    (he : e = some 1) (ho : o = some 0) (hz : z = some 0)
-    (h : Value.mask (Value.and g m) e = o) :
-    guardValue g (Value.mask m v) = guardValue g z := by
-  subst he ho hz
-  rcases g with _ | _ | _
-  · rfl
-  · rfl
-  · rcases m with _ | _ | _
-    · exact absurd h (by simp [Value.and, Value.mask])
-    · rfl
-    · exact absurd h (by simp [Value.and, Value.mask])
+/-- Two values that a mask does not tell apart are the same where its test
+holds. -/
+theorem value_active {α : Type} [Zero α] {p : Option Bool} {u v : Option α}
+    (h : Value.mask p u = Value.mask p v) (active : p = some true) : u = v := by
+  subst active; simpa [Value.mask] using h
+
+/-- So are two tests that a conjunction with it does not tell apart. -/
+theorem test_active {p u v : Option Bool}
+    (h : Value.and p u = Value.and p v) (active : p = some true) : u = v := by
+  subst active; simpa [Value.and] using h
 
 /-- A strict operation of two values with the same guard is the guard of the
 operation. -/

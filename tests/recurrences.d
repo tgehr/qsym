@@ -733,7 +733,7 @@ private Case[] cases(){
 		Case("KnownInnerNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+n)","λ(n:ℕ). [2≤n]·(floorN((n-2)·(1/2·(n-2)+5/2))+1)+[n=1]",false),
 		Case("KnownSumsBelow","μ(P:ℕ→ℝ).λ(m:ℕ). if m=0 then 0 else P(m sub 1)+(if (m sub 1)≤1 then 0 else (1/((m sub 1):ℝ))*P(m sub 1)+1)","λ(m:ℕ). [2≤m]·((∑(x:ℕ). [x<m sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·m))",false),
 		Case("KnownDescentBaseOne","μ(h:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else 1+∑(k:ℕ). [k<n]·((1/(n:ℝ))·h(k))","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1)"),
-		Case("KnownDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))(n)))","λ(n:ℕ). [2≤n]·([n≠0]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1))"),
+		Case("KnownDescentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))(n)))","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1)"),
 		// The values read in the reverse order alone, f(n-1-k), are the values
 		// below the argument as well: the rows at the plain sum, weighed.
 		Case("HistoryReversedOnly","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·f(n sub 1 sub k)","λ(n:ℕ). (2^n:ℝ)"),
