@@ -183,7 +183,8 @@ private struct Value{ bool defined; Number number; bool boolean; }
 	checkValues(a,guarded,exhausted.output);
 	auto enormous=a.pow(a.real_(2),uint.max);
 	auto bounded=simplify(a,enormous);
-	assert(bounded.exhausted&&bounded.output==enormous);
+	// It is not multiplied out, and its base is the natural 2.
+	assert(!bounded.exhausted&&bounded.output==a.pow(a.natural_(2),uint.max));
 	auto exponentOverflow=a.pow(a.pow(x,uint.max),2);
 	assert(simplify(a,exponentOverflow).exhausted);
 	auto product=x;

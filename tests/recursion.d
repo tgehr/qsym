@@ -100,9 +100,14 @@ private void run(string directory=""){
 unittest{
 	run(); auto owner=Session.open(),a=owner.arena; FunctionSyntax s;
 	foreach(source;["μ(f:ℕ→ℕ).0","μ(f:ℕ→ℕ).λ(n:ℕ).if defined(f(n)) then 0 else 1",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n∈domain(f) then 0 else 1","μ(f:(ℕ→ℕ)→ℕ).λ(g:ℕ→ℕ).0",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).(λ(x:ℕ).x)(f(n))"])
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n∈domain(f) then 0 else 1"])
 		assertThrown(s.run(a,source));
+	// Rows that read no value, on functions too, and rows that are a value at
+	// the same argument once their functions are applied.
+	foreach(pair;[["μ(f:(ℕ→ℕ)→ℕ).λ(g:ℕ→ℕ).0","λ(g:ℕ→ℕ). 0"],
+		["μ(f:ℕ→ℕ).λ(n:ℕ).(λ(x:ℕ).x)(f(n))","λ(n:ℕ). undefined(ℕ)"]]){
+		auto r=s.run(a,pair[0]),text=s.format(a,r); enforce(!r.exhausted&&text==pair[1],pair[0]~": "~text);
+	}
 }
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/recursion"; mkdirRecurse(directory); run(directory);

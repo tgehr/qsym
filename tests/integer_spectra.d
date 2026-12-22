@@ -21,6 +21,8 @@ private Case[] cases(){ return [
 	Case("NaturalDirectSum","λ(n:ℕ).((0,1,0,0),(1,1,0,0),(0,0,1,1),(0,0,0,1))^n@(0,1,0,1)","","",true),
 	Case("FreeExponent","((0,1),(1,1))^n@(0,1)","","n:ℕ",true),
 	Case("ZeroEigenvalue","λ(n:ℕ).((0,1),(0,2))^n@(3,4)","","",true),
+	Case("NaturalVector","λ(n:ℕ).((0,1),(1,1))^n@(a,b)","","a:ℕ,b:ℕ",true),
+	Case("IntegerVector","λ(n:ℕ).(((0:ℤ),-1),(1,0))^n@(i,j)","","i:ℤ,j:ℤ",true),
 	// A real matrix with complex roots is the real part of its lift to ℂ.
 	Case("RealRotation","λ(n:ℕ).(((0:ℝ),-1),(1,0))^n@(1,0)","","",true),
 	Case("RealBlock","λ(n:ℕ).(((0:ℝ),1,0),(-1,1,0),(0,0,1))^n@(0,1,1)","","",true),
@@ -65,12 +67,10 @@ int main(string[] args){
 		"defined(((0,1),(1,1))^0@(0 sub 1,1))",
 		"defined(((0 sub 1,1),(1,1))^0@(0,1))",
 		"λ(n:ℕ).((0,1),(1,1))^(n sub 1)@(0,1)",
-		"λ(n:ℕ).((0,1),(1,1))^n@(a,b)",
-		"λ(n:ℕ).(((0:ℤ),-1),(1,0))^n@(i,j)",
 		"λ(n:ℕ).((0,1,0),(0,0,1),(1,1,1))^n@(0,1,2)",
 		"λ(n:ℕ).((x,-1),(1,0))^n@(1,(0:ℝ))"]){
-		auto owner=Session.open(); FunctionSyntax s; s.declare("a:ℕ,b:ℕ,i:ℤ,j:ℤ,x:ℝ"); auto r=s.run(owner.arena,source,[],Options(DensityMode.preserve,true));
+		auto owner=Session.open(); FunctionSyntax s; s.declare("x:ℝ"); auto r=s.run(owner.arena,source,[],Options(DensityMode.preserve,true));
 		enforce(!r.exhausted&&s.exportCertificate(owner.arena,r).indexOf("IntegerSpectra.lift")<0,"unsupported spectrum replaced: "~source);
 	}
-	writeln(cases().length," integer spectral certificates; 7 unsupported cases retained"); return 0;
+	writeln(cases().length," integer spectral certificates; 5 unsupported cases retained"); return 0;
 }

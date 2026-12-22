@@ -27,8 +27,9 @@ private Case[] cases(){ return [
  Case("Triangular","λ(n:ℕ).(((1:ℚ),1,0,0),(0,1,1,0),(0,0,2,1),(0,0,0,3))^n@(1,1,1,1)","ℚ"),
  // Equal rows: the root 0 keeps its part at n=0 only.
  Case("SingularDense","λ(n:ℕ).(((1:ℝ),1,0,1),(1,1,0,1),(0,1,2,0),(1,0,0,3))^n@(1,2,3,4)","ℝ"),
- // A pair of complex roots cannot be split over the reals.
- Case("ComplexPair","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then 1 else f(n sub 3)+(-1)^n","ℤ",6,false),
+ // One that reads a single value, some steps below, is a sum over these steps,
+ // as here, where a pair of complex roots cannot be split over the reals.
+ Case("ComplexPair","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then 1 else f(n sub 3)+(-1)^n","ℤ",6),
  // Repeated roots of the scalar recurrence and the polynomial forcing
  // combine into a longer chain. A nonunit root gives a scaled polynomial.
  Case("NegativeChain","λ(n:ℕ).(((-2:ℚ),1,0,0),(0,-2,1,0),(0,0,-2,1),(0,0,0,-2))^n@(1,0,2,1)","ℚ"),
@@ -70,7 +71,9 @@ int main(string[] args){
   enforce(!r.exhausted,c.name~" exhausted");
   enforce((text.indexOf("@")<0&&text.indexOf("μ(")<0&&text.indexOf("get(")<0)==c.closed,c.name~" closed form");
   auto proof=s.exportCertificate(owner.arena,r);
-  enforce((proof.indexOf("ChainSpectra.value")>=0)==c.closed,c.name~" chain proof");
+  bool strided=c.name=="SkippedLag"||c.name=="ComplexPair";
+  enforce((proof.indexOf("ChainSpectra.value")>=0)==(c.closed&&!strided),c.name~" chain proof");
+  if(strided) enforce(proof.indexOf("DivideConquer.solve_sumStride")>=0,c.name~" sum over the steps");
   if(c.oracle>=7||c.name=="NegativeChain")
    enforce(proof.indexOf("ChainSpectra.value_polynomial")>=0,c.name~" polynomial intertwining");
   auto again=s.run(owner.arena,text);

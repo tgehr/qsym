@@ -124,7 +124,7 @@ private LagCase[] lagCases(){ return [
  LagCase("LagGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+2^n","ℝ",1,true,true),
  LagCase("LagWeightedGeometric","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+2*f(n sub 2)+3^n","ℕ",2,true,true),
  LagCase("SkippedLag","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","ℝ",3,true,true),
- LagCase("ThirdLag","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then 1 else f(n sub 3)+(-1)^n","ℤ",4),
+ LagCase("ThirdLag","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then 1 else f(n sub 3)+(-1)^n","ℤ",4,true,true),
  // A third seed beyond the two lags.
  LagCase("LagPrefix","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else f(n sub 1)+f(n sub 2)+n","ℕ",5,true,true),
  LagCase("LagVariableCoefficient","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else n*f(n sub 2)+n","ℕ",-1,false),
@@ -295,7 +295,9 @@ int main(string[] args){
   if(c.solved) enforce((text.indexOf("get(")<0)==c.closed,c.name~" closed form");
   auto again=s.run(owner.arena,text);enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
-  if(c.solved) enforce(proof.indexOf("CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
+  // One that reads a single value, some steps below, is a sum over these steps.
+  bool strided=c.name=="SkippedLag"||c.name=="ThirdLag";
+  if(c.solved) enforce(proof.indexOf(strided?"DivideConquer.solve_sumStride":"CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
   if(c.name=="LagProduct"||c.name=="LagRealProduct"||c.name=="LagRealPower")
    enforce(proof.indexOf("CFinite.polynomial_eq ")>=0&&proof.indexOf("CFinite.Coefficients.map_eq ")>=0,c.name~" promoted polynomial");
   if(c.name=="LagShifted"||c.name=="LagStrided") enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
