@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,tupleChoice,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,tupleChoice,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -31159,6 +31159,333 @@ final class Bindings{
 				return Result(target.id,emit(second?BindingRule.fixedDrawSecond:BindingRule.fixedDrawMoment,t.id,target.id,weightReading,uint.max,cast(uint)(massReadings.length-1)));
 			}catch(Exception) return miss;
 		}
+		// Several weights with a finite combination of point masses each, whose
+		// moment is one for it and zero for the others. With `first`, the tests
+		// that a natural is one of 0, …, t-1 and that it is not below t, with the
+		// point masses at 0, …, t: values that are there at all these, or at none,
+		// are read at the naturals y+t.
+		struct WeightSpan{ BoundTerm[] weights,marks; bool first; }
+		// The tests that a natural is 0, …, t-1 and that it is at least t.
+		WeightSpan naturalSpan(Scope outer,ulong t){
+			WeightSpan r; r.first=true; auto natural0=arena.natural_(0),yes=arena.boolean(true);
+			foreach(j;0..t+1){
+				auto c=push(outer,scalarType(Sort.natural)),x=variable(c,0),k=scalar(c,arena.natural_(j));
+				auto test=primitive(arena.call(Builtin.leN,[natural0,natural0]),[k,x]);
+				if(j<t) test=primitive(arena.and_(yes,yes),[test,primitive(arena.call(Builtin.leN,[natural0,natural0]),[x,k])]);
+				r.marks~=distribution(outer,BoundOp.distributionDirac,[scalar(outer,arena.natural_(j))]);
+				r.weights~=lambda(primitive(arena.mask(arena.boolean(false),arena.real_(0)),[test,scalar(c,arena.real_(1))]));
+			}
+			return r;
+		}
+		// The polynomials up to a degree in a number or in the components of a
+		// tuple of numbers and Booleans, these as 0 and 1: the products of the
+		// binomial coefficients of the components over naturals, with the finite
+		// differences at zero that these are dual to.
+		WeightSpan polynomialSpan(Scope outer,TypeId element,uint degree){
+			WeightSpan none,r; auto v=pool.view(element); TypeId[] fields; Sort single; bool scalarPoint=pool.scalarSort(element,single);
+			if(scalarPoint) fields=[element];
+			else if(v.kind==TypeKind.vector){
+				if(!v.dimension.constant||v.length>6) return none;
+				foreach(i;0..v.length) fields~=v.fields[0];
+			}else if(v.kind==TypeKind.tuple) fields=v.fields.dup;
+			if(!fields.length||fields.length>6) return none;
+			Sort[] sorts; foreach(f;fields){ Sort s; if(!pool.scalarSort(f,s)||s!=Sort.natural&&s!=Sort.integer&&s!=Sort.real_&&s!=Sort.boolean) return none; sorts~=s; }
+			uint[][] orders; auto current=new uint[sorts.length];
+			void choose(size_t i,uint left){
+				if(i==sorts.length){ if(!left) orders~=current.dup; return; }
+				foreach(k;0..(sorts[i]==Sort.boolean&&left>1?1:left)+1){ current[i]=cast(uint)k; choose(i+1,left-cast(uint)k); }
+			}
+			foreach(total;0..degree+1) choose(0,cast(uint)total);
+			if(orders.length<2||orders.length>8) return none;
+			auto z=arena.real_(0),c=push(outer,element),x=variable(c,0),one=scalar(c,arena.real_(1));
+			BoundTerm[] parts;
+			foreach(i,s;sorts){
+				auto part=scalarPoint?x:get(x,scalar(c,arena.natural_(i)));
+				parts~=s==Sort.boolean?primitive(arena.mask(arena.boolean(false),z),[part,one]):s==Sort.real_?part:realIndex(part);
+			}
+			foreach(order;orders){
+				BoundTerm value=one; auto coefficient=Rational(1);
+				void times(BoundTerm f){ value=value==one?f:primitive(arena.mul(z,z,true),[value,f]); }
+				foreach(i,k;order) foreach(j;0..k){
+					times(j?primitive(arena.add(z,z,true),[parts[i],scalar(c,arena.real_(Rational(-cast(long)j)))]):parts[i]); coefficient=coefficient/Rational(cast(long)j+1);
+				}
+				if(!coefficient.one) value=primitive(arena.mul(z,z,true),[scalar(c,arena.real_(coefficient)),value]);
+				r.weights~=lambda(value);
+				// ∑_{j≤k} (-1)^(|k|-|j|)·C(k,j)·δ(j).
+				BoundTerm mark; auto below=new uint[order.length];
+				void differences(size_t i,Rational weight){
+					if(i==order.length){
+						BoundTerm[] values; foreach(m,k;below) values~=scalar(outer,sorts[m]==Sort.boolean?arena.boolean(k!=0):arena.number(Number(cast(long)k),sorts[m]));
+						auto part=distribution(outer,BoundOp.distributionDirac,[scalarPoint?values[0]:tuple(outer,values,element)]);
+						if(!weight.one) part=distribution(outer,BoundOp.distributionScale,[scalar(outer,arena.real_(weight)),part]);
+						mark=mark==BoundTerm.init?part:distribution(outer,BoundOp.distributionAdd,[part,mark]); return;
+					}
+					auto choices=Rational(1);
+					foreach(j;0..order[i]+1){
+						below[i]=cast(uint)j; differences(i+1,((order[i]-j)&1)?Rational(0)-weight*choices:weight*choices);
+						choices=choices*Rational(cast(long)order[i]-cast(long)j)/Rational(cast(long)j+1);
+					}
+				}
+				differences(0,Rational(1)); r.marks~=mark;
+			}
+			return r;
+		}
+		// The moment at an argument of a recursion on the naturals that draws,
+		// for a weight that several weights span: the recursion on the tuples of
+		// their moments, whose rows are those of its unfolding at the combinations
+		// of their marks with given moments, where each kernel of a composition
+		// that draws from a call has at every point the combination of its moments
+		// at these marks by the weights of the point.
+		Result fixedSpanAt(BoundTerm t,uint depth){
+			auto miss=Result(uint.max,uint.max);
+			try{
+				auto n=node(t); if(n.op!=BoundOp.distributionMass) return miss;
+				auto weighted=nodes[n.a]; if(weighted.op!=BoundOp.distributionWeight||nodes[weighted.a].op!=BoundOp.lambda) return miss;
+				auto call=nodes[weighted.b]; if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.fixed) return miss;
+				auto recursion=at(call.a),fn=at(node(recursion).a),fv=pool.view(type(fn));
+				if(fv.kind!=TypeKind.function_||fv.fields[0]!=scalarType(Sort.natural)) return miss;
+				auto dv=pool.view(fv.fields[1]); if(dv.kind!=TypeKind.distribution) return miss;
+				if(smallArgument(call.b)) return miss;
+				auto element=dv.fields[0],outer=context(recursion),w=at(weighted.a),reals=scalarType(Sort.real_),arg=fv.fields[0],z=arena.real_(0);
+				WeightSpan[] candidates;
+				Sort single; bool scalarPoint=pool.scalarSort(element,single);
+				if(element==scalarType(Sort.natural)){
+					// A weight that is constant from some point on.
+					uint[] values; foreach(k;0..10) values~=tryForward(apply(w,scalar(outer,arena.natural_(k))));
+					foreach(t_;1..8) if(values[t_]!=uint.max&&values[t_]==values[t_+1]&&values[t_]==values[t_+2]) candidates~=naturalSpan(outer,t_);
+				}
+				// Polynomials, those of one number of a degree up to two through its own
+				// moments.
+				if(!candidates.length) foreach(degree;scalarPoint?3:1..scalarPoint?7:4){
+					auto span=polynomialSpan(outer,element,degree); if(span.weights.length) candidates~=span;
+				}
+				if(!candidates.length||pickRecursion(fn.id)||closedMomentFixed(fn.id)||!drawShaped(node(fn).a,1,0,false,true)) return miss;
+				// The kernels of the compositions that draw from calls.
+				uint[] kernels;
+				void collect(uint id,uint index) @safe{
+					auto q=nodes[id];
+					switch(q.op){
+						case BoundOp.distributionAdd:collect(q.a,index); collect(q.b,index); break;
+						case BoundOp.distributionScale:collect(q.b,index); break;
+						case BoundOp.conditional:collect(q.b,index); collect(q.c,index); break;
+						case BoundOp.distributionBind:
+							if(depends(at(q.a),index)){
+								enforce(nodes[q.a].op==BoundOp.apply,"a source that reads calls through more than one");
+								kernels~=q.b;
+							}
+							collect(nodes[q.b].a,index+1); break;
+						default:break;
+					}
+				}
+				collect(node(fn).a,1);
+				if(!kernels.length||!forwardSearch) return miss;
+				{
+					// Read last, as the masses are.
+					auto rowsOutside=massRows; massRows=0; ++standardMasses;
+					scope(exit){ --standardMasses; massRows=rowsOutside; }
+					auto trial=this.normalize(t,forwardSearch,domains);
+					forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
+					if(!trial.exhausted&&!containsFixed(trial.output.id)) return miss;
+				}
+				BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
+				BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(z,z,true),[x,y]); }
+				BoundTerm sum(BoundTerm[] terms){ auto r=terms[$-1]; foreach_reverse(x;terms[0..$-1]) r=add(x,r); return r; }
+				// A term of the context of the recursion, in one below it.
+				BoundTerm lifted(BoundTerm term,Scope c){
+					uint[] shift; auto levels=contexts[c.index].length-contexts[outer.index].length;
+					foreach(i;0..contexts[outer.index].length) shift~=cast(uint)(i+levels);
+					return rename(term,c,shift);
+				}
+				bool distributionFree(uint id){
+					auto q=nodes[id];
+					if(pool.view(types[q.type]).kind==TypeKind.distribution||distributionOperation(q.op)) return false;
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!distributionFree(c)) return false;
+					return true;
+				}
+				bool agree(uint x,uint y){ return x!=uint.max&&y!=uint.max&&(x==y||strictPolynomialsAgree(x,y)); }
+				uint trialOf(BoundTerm term,bool expanded){
+					expandedEmbeddings+=expanded; scope(exit) expandedEmbeddings-=expanded;
+					auto trial=presentTrial(tryForward(term)); uint unused;
+					return trial!=uint.max?unitMasks(trial,unused):trial;
+				}
+				Result replayOf(BoundTerm term,bool expanded){
+					expandedEmbeddings+=expanded; scope(exit) expandedEmbeddings-=expanded;
+					import std.algorithm.mutation:swap;
+					Table!(uint,Result) expandedMemo; Table!(uint,bool) expandedActive,expandedOpened;
+					swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened);
+					scope(exit){ swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened); }
+					auto replay=presentReplay(term.id,visit(term,depth+1),depth); uint masks;
+					auto read_=replay.output!=uint.max?unitMasks(replay.output,masks):replay.output;
+					return read_==replay.output?replay:Result(read_,emit(BindingRule.trans,term.id,read_,replay.proof,masks));
+				}
+				// Whether two terms agree, read with the embeddings of their sums as
+				// they are, or else expanded, as is recorded then.
+				bool[ulong] expandedPairs;
+				bool same(BoundTerm x,BoundTerm y){
+					foreach(expanded;[false,true]) if(agree(trialOf(x,expanded),trialOf(y,expanded))){ expandedPairs[cast(ulong)x.id<<32|y.id]=expanded; return true; }
+					return false;
+				}
+				// Whether a span was closed under the kernels, so that a larger one reads
+				// no more, or does not need its last weight, as a polynomial of a lower
+				// degree does not.
+				bool settled;
+				Result readSpan(ref WeightSpan span){
+					auto count=span.weights.length,beforehand=forwardSearch; uint[] components; if(!scalarPoint) components=tupleParts(node(span.marks[0]).a);
+					TypeId[] fields; foreach(i;0..count) fields~=reals;
+					auto tupleType=pool.tuple(fields),tablesType=pool.function_(arg,tupleType);
+					BoundTerm momentOf(Scope c,size_t i,BoundTerm d){ return distribution(c,BoundOp.distributionMass,[distribution(c,BoundOp.distributionWeight,[lifted(span.weights[i],c),d])]); }
+					// The combination of values at the marks by the weights of a point.
+					BoundTerm combination(Scope c,BoundTerm point,BoundTerm[] values){
+						BoundTerm[] terms; foreach(j,v;values) terms~=mul(apply(lifted(span.weights[j],c),point),v);
+						return sum(terms);
+					}
+					// A point with the variables that it reads, below a context: any
+					// natural from the last point on, or a tuple of any numbers, in the case
+					// of each value of its Booleans.
+					uint booleans; foreach(p;components) booleans+=types[nodes[p].type]==scalarType(Sort.boolean);
+					auto cases=1u<<booleans;
+					BoundTerm pointOf(ref Scope c,uint which,out uint binders){
+						if(span.first||scalarPoint){ c=push(c,element); binders=1; return variable(c,0); }
+						foreach(p;components) if(types[nodes[p].type]!=scalarType(Sort.boolean)){ c=push(c,type(at(p))); ++binders; }
+						BoundTerm[] values; uint number,flag;
+						foreach(p;components) values~=types[nodes[p].type]==scalarType(Sort.boolean)?scalar(c,arena.boolean(((which>>flag++)&1)!=0)):variable(c,binders-1-number++);
+						return tuple(c,values,element);
+					}
+					// The value at a point as a function of its variables: for a natural
+					// from the last point t on, λ y. (λ x. value)(y+t).
+					BoundTerm closedOver(BoundTerm value,uint binders){
+						if(!span.first){ foreach(j;0..binders) value=lambda(value); return value; }
+						auto of=lambda(value),cy=push(context(of),element),natural0=arena.natural_(0);
+						uint[] shift; foreach(i;0..contexts[context(of).index].length) shift~=cast(uint)i+1;
+						auto sum=primitive(arena.call(Builtin.addN,[natural0,natural0]),[variable(cy,0),scalar(cy,arena.natural_(count-1))]);
+						return lambda(apply(rename(of,cy,shift),sum));
+					}
+					// λ y. ∑_j V(y)_j·μ_j, for the marks μ_j.
+					BoundTerm sectionsOf(Scope c,uint tables){
+						auto cy=push(c,arg),row=apply(variable(cy,tables+1),variable(cy,0)); BoundTerm all;
+						foreach_reverse(j,mark;span.marks){
+							auto part=distribution(cy,BoundOp.distributionScale,[get(row,scalar(cy,arena.natural_(j))),lifted(mark,cy)]);
+							all=all==BoundTerm.init?part:distribution(cy,BoundOp.distributionAdd,[part,all]);
+						}
+						return lambda(all);
+					}
+					// The weight and the combination of its moments at the marks.
+					BoundTerm atMark(Scope c,BoundTerm mark){ return distribution(c,BoundOp.distributionMass,[distribution(c,BoundOp.distributionWeight,[lifted(w,c),lifted(mark,c)])]); }
+					BoundTerm weightTest(uint which,bool combined){
+						auto c=outer; uint binders; auto x=pointOf(c,which,binders); BoundTerm[] values;
+						foreach(mark;span.marks) values~=atMark(c,mark);
+						auto value=combined?combination(c,x,values):apply(lifted(w,c),x);
+						return closedOver(value,binders);
+					}
+					if(scalarPoint&&!span.first){
+						auto last=tryForward(atMark(outer,span.marks[$-1])); Number v; if(last==uint.max) return miss;
+						if(nodes[last].op==BoundOp.scalar&&literalNumber(arena.at(nodes[last].data),v)&&v.re.zero&&v.im.zero){ settled=true; return miss; }
+					}
+					foreach(which;0..cases) if(!same(weightTest(which,false),weightTest(which,true))) return miss;
+					// That it is there at every point.
+					auto inside=at(node(w).a),everywhere=lambda(defined(inside)),holds=lambda(scalar(context(inside),arena.boolean(true)));
+					if(span.first&&tryForward(everywhere)!=holds.id) return miss;
+					// λ F. λ V. λ x. the tuple of the moments of F(S)(x) at the sections S
+					// of the tuples V.
+					auto source=lambda(fn),cF=push(outer,type(source)),cV=push(cF,tablesType),cs=push(cV,arg); BoundTerm[] rowsOf;
+					foreach(i;0..count) rowsOf~=momentOf(cs,i,apply(apply(variable(cs,2),sectionsOf(cs,1)),variable(cs,0)));
+					auto start=apply(lambda(lambda(lambda(tuple(cs,rowsOf,tupleType)))),source);
+					// The moment of a kernel for a weight at any point, and the combination
+					// of those of its compositions with the marks, for any table of tuples;
+					// or that the kernel is there at one of the first naturals.
+					BoundTerm kernelTest(uint kernel,size_t i,uint which,bool combined,bool present=false){
+						auto abstracted=at(kernel); uint around;
+						while(context(abstracted)!=outer){ abstracted=lambda(abstracted); ++around; }
+						around-=2;
+						TypeId[] pointTypes; foreach(j;0..around) pointTypes~=type(variable(context(at(kernel)),cast(uint)(around-1-j)));
+						auto c=push(push(push(outer,type(abstracted)),tablesType),arg);
+						foreach(pt;pointTypes) c=push(c,pt);
+						uint binders; BoundTerm x; if(present) x=scalar(c,arena.natural_(i)); else x=pointOf(c,which,binders);
+						auto tables=1+around+binders;
+						auto applied=apply(apply(variable(c,tables+1),sectionsOf(c,tables)),variable(c,tables-1));
+						foreach(j;0..around) applied=apply(applied,variable(c,cast(uint)(tables-2-j)));
+						BoundTerm value;
+						if(combined){
+							BoundTerm[] values; foreach(mark;span.marks) values~=momentOf(c,i,distribution(c,BoundOp.distributionBind,[lifted(mark,c),applied]));
+							value=combination(c,x,values);
+						}else value=present?defined(apply(applied,x)):momentOf(c,i,apply(applied,x));
+						if(!present) value=closedOver(value,binders);
+						foreach(j;0..tables+2-binders) value=lambda(value);
+						return apply(value,abstracted);
+					}
+					uint e; uint[] there;
+					{
+						++massRows; scope(exit) --massRows;
+						foreach(k;kernels) foreach(i;0..count) foreach(which;0..cases) if(!same(kernelTest(k,i,which,false),kernelTest(k,i,which,true))) return miss;
+						if(span.first) foreach(k;kernels){
+							foreach(i;0..count) there~=tryForward(kernelTest(k,i,0,false,true));
+							foreach(x;there[$-count..$]) if(x==uint.max||x!=there[$-count]) return miss;
+						}
+						settled=true; forwardSearch=beforehand; e=tryForward(start);
+						if(e==uint.max||nodes[e].op!=BoundOp.lambda||nodes[nodes[e].a].op!=BoundOp.lambda||!distributionFree(e)) return miss;
+					}
+					// The rows as the solvers read them, where they normalize back.
+					auto normalRows=at(nodes[nodes[e].a].a),parts=tupleParts(normalRows.id); if(parts.length!=count) return miss;
+					BoundTerm[] friendly; foreach(p;parts) friendly~=solverRows(at(p));
+					auto rows=lambda(lambda(tuple(context(normalRows),friendly,tupleType)));
+					bool written=rows.id!=e;
+					if(written){ ++massRows; scope(exit) --massRows; if(tryForward(rows)!=e){ rows=at(e); written=false; } }
+					auto moments=inheritHint(recursion,functionFixed(inheritHint(fn,at(nodes[rows.id].a)),false)),solution=apply(moments,at(call.b));
+					BoundTerm[] terms; auto ctx=context(t);
+					foreach(j,mark;span.marks) terms~=mul(get(solution,scalar(ctx,arena.natural_(j))),atMark(ctx,mark));
+					auto target=sum(terms); forwardSearch=beforehand; auto solved=tryForward(target);
+					if(solved==uint.max||containsFixed(solved)) return miss;
+					// The replays of what the trials have paid for, each of which had the
+					// whole budget.
+					auto paid=steps; steps=0; forwardSearch=beforehand; scope(exit) steps=paid;
+					// The reading: the number of weights and whether they test the first
+					// naturals, the weights, the marks, that the weights are there
+					// everywhere, their moments at the marks, the tests of the weight read,
+					// the rows, and for each kernel that it is there at the first naturals
+					// and its moments.
+					uint[] reading=[cast(uint)count,span.first?1:0,cases];
+					foreach(x;span.weights) reading~=x.id;
+					foreach(mark;span.marks) reading~=mark.id;
+					foreach(x;span.weights){
+						auto part=at(node(x).a),total=visit(lambda(defined(part)),depth+1);
+						if(total.output!=lambda(scalar(context(part),arena.boolean(true))).id) return miss;
+						reading~=total.proof;
+					}
+					foreach(i,x;span.weights) foreach(j,mark;span.marks){
+						auto value=visit(momentOf(outer,i,mark),depth+1); Number v;
+						if(nodes[value.output].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[value.output].data),v)||!v.im.zero||!(i==j?v.re.one:v.re.zero)) return miss;
+						reading~=value.proof;
+					}
+					bool pairOf(BoundTerm x,BoundTerm y){
+						auto expanded=expandedPairs[cast(ulong)x.id<<32|y.id];
+						steps=0; auto a=replayOf(x,expanded); steps=0; auto b=replayOf(y,expanded); if(!agree(a.output,b.output)) return false;
+						reading~=[a.proof,b.proof]; return true;
+					}
+					if(span.first){ auto total=visit(everywhere,depth+1); if(total.output!=holds.id) return miss; reading~=total.proof; }
+					foreach(which;0..cases) if(!pairOf(weightTest(which,false),weightTest(which,true))) return miss;
+					{
+						++massRows; scope(exit) --massRows;
+						steps=0; auto pe=visit(start,depth+1); if(pe.output!=e) return miss;
+						steps=0; auto pg=written?visit(rows,depth+1):Result(e,uint.max); if(pg.output!=e) return miss;
+						reading~=[pe.proof,pg.proof];
+						foreach(m,k;kernels){
+							reading~=k;
+							if(span.first) foreach(i;0..count){
+								steps=0; auto present=visit(kernelTest(k,i,0,false,true),depth+1); if(present.output!=there[m*count]) return miss;
+								reading~=present.proof;
+							}
+							foreach(i;0..count) foreach(which;0..cases) if(!pairOf(kernelTest(k,i,which,false),kernelTest(k,i,which,true))) return miss;
+						}
+					}
+					massReadings~=reading;
+					return Result(target.id,emit(BindingRule.fixedDrawSpan,t.id,target.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
+				}
+				auto search=forwardSearch;
+				foreach(ref span;candidates){ forwardSearch=search; auto r=readSpan(span); if(r.output!=uint.max) return r; if(settled) break; }
+				forwardSearch=search;
+				return miss;
+			}catch(Exception) return miss;
+		}
 		// The source of an observation can become an ordinary recursion
 		// only after normalizing its children (for instance a ranked kernel).
 		// Whether a normal form holds no distribution any more.
@@ -31277,6 +31604,7 @@ final class Bindings{
 			if(observed.output==uint.max) observed=fixedMassAt(t,depth,true);
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth);
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth,true);
+			if(observed.output==uint.max) observed=fixedSpanAt(t,depth);
 			if(observed.output==uint.max) observed=fixedAffineAt(t);
 			if(observed.output==uint.max) observed=closedKernelMass(t);
 			if(observed.output==uint.max) observed=keptMass(t);
@@ -41673,6 +42001,7 @@ final class Bindings{
 				auto r=nodes[nodes[nodes[p.from].a].b].a;
 				if(closedMomentFixed(nodes[r].a)) closedMass[r]=true; else drawStep[r]=true;
 			}
+			if(p.rule==BindingRule.fixedDrawSpan) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
 			if(p.rule==BindingRule.fixedDrawSecond){
 				// One with closed draws reads them through its program, as its moments.
 				auto r=nodes[nodes[nodes[p.from].a].b].a;
@@ -48235,6 +48564,108 @@ final class Bindings{
 					}
 					proof=".ofEq (fun ξ ρ => Binding.mul_mask_within "~v(masked.a)~" "~v(masked.b)~" "~v(factor)~" "~(left?"true":"false")~
 						" (fun hc => Binding.ne_none_of_defined (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ) "~holds(result.proofs[p.left].to)~"))";
+					break;
+				}
+				case BindingRule.fixedDrawSpan:{
+					// The recursion on the tuples of moments for several weights, through
+					// the draw of the recursion.
+					auto weighted=nodes[n.a],callNode=nodes[weighted.b],recursion=callNode.a,fv=pool.view(types[nodes[recursion].type]),reading=result.massReadings[p.extra];
+					bool first=reading[1]!=0; size_t count=reading[0],pairs=2*reading[2],ahead=(first?1:0)+pairs;
+					auto weights=reading[3..3+count],marked=reading[3+count..3+2*count],there=reading[3+2*count..3+3*count];
+					auto values=reading[3+3*count..3+3*count+count*count],rest=reading[3+3*count+count*count..$];
+					auto weightTests=rest[ahead-pairs..ahead],rowProofs=rest[ahead..ahead+2],kernelProofs=rest[ahead+2..$];
+					// The fixed point in the target: the first of its terms.
+					uint solvedCall=p.to; while(nodes[solvedCall].op!=BoundOp.get) solvedCall=nodes[solvedCall].a;
+					auto solved=nodes[nodes[nodes[solvedCall].a].a],body=nodes[solved.a].a,tablesType=types[solved.type];
+					auto element=pool.view(fv.fields[1]).fields[0],rec=to!string(recursion)~dimArg~" γ ξ ρ",argTy=leanType(fv.fields[0]);
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
+					string weightOf(uint lam){ return "(fun v => "~name(nodes[lam].a)~".eval ξ (Binding.Env.cons (a := "~leanType(element)~") (some v) ρ))"; }
+					// That a mark is a finite combination of point masses that is there.
+					string combined(uint id){
+						auto q=nodes[id];
+						if(q.op==BoundOp.distributionAdd) return "(Recursion.points_add "~combined(q.a)~" "~combined(q.b)~")";
+						if(q.op==BoundOp.distributionScale){
+							Number v; enforce(literalNumber(arena.at(nodes[q.a].data),v),"missing multiple of a mark");
+							return "(Recursion.points_scale (Numeric.calculate_sound ξ n"~to!string(nodes[q.a].data)~" "~SourceCertificates.q(v.re)~" rfl) "~combined(q.b)~")";
+						}
+						enforce(q.op==BoundOp.distributionDirac,"missing mark of a weight"); return "(Recursion.points_dirac _)";
+					}
+					string every(string[] facts){ auto r="Recursion.every_nil"; foreach_reverse(f;facts) r="(Recursion.every_cons "~f~" "~r~")"; return r; }
+					string marks="["; foreach(k;0..count) marks~=(k?", ":"")~"("~weightOf(weights[k])~", "~name(marked[k])~".eval ξ ρ)"; marks~="]";
+					string[] totals,facts; foreach(k,q;there){ totals~="(Recursion.weight_total "~sound(q)~")"; facts~="⟨"~totals[$-1]~", "~combined(marked[k])~"⟩"; }
+					// The moments of the weights at the marks.
+					string dual="Recursion.rows_nil";
+					foreach_reverse(k;0..count){
+						string row="Recursion.row_nil";
+						foreach_reverse(j;0..count){
+							auto q=values[k*count+j]; auto fact="("~sound(q)~".trans ((Numeric.calculate_sound ξ n"~to!string(nodes[result.proofs[q].to].data)~
+								(k==j?" (1 : ℚ) rfl).trans (congrArg some Rat.cast_one)))":" (0 : ℚ) rfl).trans (congrArg some Rat.cast_zero)))");
+							row="(Recursion.row_"~(k==j?"one ":"zero ")~fact~" "~(k==j?"rfl":"(of_decide_eq_true rfl)")~" "~row~")";
+						}
+						dual="(Recursion.rows_cons "~row~" "~dual~")";
+					}
+					string at_(string fact,string[] variables){
+						foreach(v;variables) fact="(congrFun (Option.some.inj "~fact~") "~v~")";
+						return fact;
+					}
+					bool strict;
+					string agree(uint first,uint second){
+						auto x=result.proofs[first].to,y=result.proofs[second].to;
+						if(x==y) return "("~sound(first)~".trans "~sound(second)~".symm)";
+						strict=true;
+						return "("~sound(first)~".trans ("~strictPolynomialProof(x,y)~".trans "~sound(second)~".symm))";
+					}
+					// That two values agree at any point.
+					string atTuples(const(uint)[] pair,string[] variables){
+						string[] numbers; uint which,flags;
+						auto shape=nodes[marked[0]].a; if(nodes[shape].op==BoundOp.scalar) return "(fun a => "~at_(agree(pair[0],pair[1]),variables~"a")~")";
+						string all(uint id){
+							auto q=nodes[id]; bool vector=q.op==BoundOp.vectorCons;
+							if(q.op!=BoundOp.pair&&!vector) return "(Recursion."~(q.op==BoundOp.unit?"unit":"vector")~"_none "~at_(agree(pair[2*which],pair[2*which+1]),variables~numbers)~")";
+							auto below="(Recursion."~(vector?"vector":"pair")~"_all ";
+							if(types[nodes[q.a].type]==scalarType(Sort.boolean)){
+								// Each value of a Boolean has its own test.
+								auto flag=1u<<flags++; auto no=all(q.b); which|=flag; auto yes=all(q.b); which&=~flag; --flags;
+								return below~"(Recursion.boolean_all "~no~" "~yes~"))";
+							}
+							auto x="x"~to!string(numbers.length); numbers~=x; auto rest_=all(q.b); numbers=numbers[0..$-1];
+							return below~"(fun "~x~" => "~rest_~"))";
+						}
+						return all(shape);
+					}
+					auto last=to!string(count-1);
+					string spanOf(uint id,size_t k,string[] around){
+						auto q=nodes[id]; enum ns="Recursion.Draw.Span.";
+						switch(q.op){
+							case BoundOp.distributionDirac:return "("~ns~"dirac _)";
+							case BoundOp.bottom:return ns~"fail";
+							case BoundOp.apply:return nodes[q.a].op==BoundOp.fixed?"("~ns~"const _ _)":"("~ns~"call _ (Recursion.mark_mem marks "~to!string(k)~" (of_decide_eq_true rfl)))";
+							case BoundOp.distributionAdd:return "("~ns~"add "~spanOf(q.a,k,around)~" "~spanOf(q.b,k,around)~")";
+							case BoundOp.distributionScale:return "("~ns~"scale "~spanOf(q.b,k,around)~")";
+							case BoundOp.conditional:return "("~ns~"branch "~spanOf(q.b,k,around)~" "~spanOf(q.c,k,around)~")";
+							case BoundOp.distributionBind:{
+								auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(around.length);
+								auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~spanOf(nodes[q.b].a,k,around~v)~")";
+								if(!depends(at(q.a),1+cast(uint)around.length)) return "("~ns~"bind_fixed "~kernel~" (fun _ _ _ => rfl))";
+								auto stride=1+(first?count:0)+pairs*count; size_t found=size_t.max;
+								for(size_t j=0;j<kernelProofs.length;j+=stride) if(kernelProofs[j]==q.b) found=j;
+								enforce(found!=size_t.max,"missing moments of a kernel of a draw");
+								auto from=found+1+(first?count:0)+pairs*k; auto pair=kernelProofs[from..from+pairs];
+								if(!first) return "("~ns~"bind_call "~kernel~" (fun P x => "~atTuples(pair,["P","x"]~around)~"))";
+								string[] present; foreach(j;0..count) present~="("~at_(sound(kernelProofs[found+1+j]),["P","x"]~around)~".trans "~at_(sound(kernelProofs[found+1]),["P","x"]~around)~".symm)";
+								return "("~ns~"bind_first "~kernel~" (List.cons_ne_nil _ _) marked dual "~totals[k]~" "~last~" rfl (fun P x => "~every(present)~") (fun P x y => (Recursion.bind_sum y "~last~" "~at_(agree(pair[0],pair[1]),["P","x"]~around~["y"])~" :)))";
+							}
+							default:enforce(false,"missing draw of a recursion"); assert(0);
+						}
+					}
+					string[] spans; foreach(k;0..count) spans~=spanOf(nodes[nodes[recursion].a].a,k,[]);
+					auto weighed=first?"(Recursion.weight_first (List.cons_ne_nil _ _) marked dual "~last~" rfl (Recursion.weight_total "~sound(rest[0])~") (fun y => (Recursion.bind_sum y "~last~" "~at_(agree(weightTests[0],weightTests[1]),["y"])~" :)))":
+						atTuples(weightTests,[]);
+					stepPrefix~="set_option maxHeartbeats 4000000 in\n";
+					proof=".ofEq (fun ξ ρ => let marks : List (Recursion.Mark ("~leanType(element)~" : Binding.Ty).denote) := "~marks~";\n    have marked : Recursion.Marks marks := "~every(facts)~";\n    have dual : Recursion.Rows marks marks 0 := "~dual~
+						";\n    Recursion.fixed_draw_span (draw"~rec~") _ (drawBody"~rec~") "~weightOf(weighted.a)~" marks (List.cons_ne_nil _ _) marked dual "~weighed~"\n      "~every(spans)~" (fun E x => "~
+						name(body)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(tablesType)~") (some E) ρ))) "~
+						(rowProofs[1]!=uint.max?"("~sound(rowProofs[0])~".trans "~sound(rowProofs[1])~".symm)":sound(rowProofs[0]))~" ("~name(callNode.b)~".eval ξ ρ))";
 					break;
 				}
 				case BindingRule.tupleChoice:{
