@@ -273,6 +273,11 @@ private Case[] cases(){
 		Case("TupleTotalWhole","λ(n:ℕ).defined((μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (0,1) else f(n sub 1))(n))","λ(n:ℕ). true"),
 		// Tuples whose components read each other in one direction only, one after
 		// another or in groups.
+		// Tuples with a component that calls a function or divides: not
+		// everywhere there, as far as their rows tell, they stay.
+		Case("TupleUnknownFactor","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)*g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℝ). μ(f:ℕ→ℝ^2). λ(n:ℕ). (if n=0 then ((1:ℝ),(1:ℝ)) else ((get(f(n sub 1),0))·g(n),2·(get(f(n sub 1),1))))"),
+		Case("TupleUnknownSummand","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)+g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℕ). μ(f:ℕ→ℕ^2). λ(n:ℕ). (if n=0 then (1,1) else ((get(f(n sub 1),0))+g(n),(get(f(n sub 1),1))·2))"),
+		Case("TuplePartialFactor","μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)/(n-3),get(f(n sub 1),1)*2)","μ(f:ℕ→ℝ^2). λ(n:ℕ). (if n=0 then ((1:ℝ),(1:ℝ)) else ((get(f(n sub 1),0))·(n-3)⁻¹,2·(get(f(n sub 1),1))))"),
 		Case("ComponentFibonacci","μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n≤1 then (n,n) else (get(f(n sub 1),0)+get(f(n sub 2),0),get(f(n sub 1),1))","λ(n:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),([n≠0]:ℕ))"),
 		Case("ComponentHalves","μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,0) else (get(f(n sub 1),0)/2,get(f(n sub 1),0)*n+get(f(n sub 1),1))","λ(n:ℕ). (((1/2)^n:ℝ),((-2·n-4)·(1/2)^n+4:ℝ))"),
 		Case("ComponentMixed","μ(f:ℕ→ℕ×ℝ).λ(n:ℕ).if n=0 then ((1,0):ℕ×ℝ) else ((2*get(f(n sub 1),0),get(f(n sub 1),1)+get(f(n sub 1),0)):ℕ×ℝ)","λ(n:ℕ). ((2^n,(2^n-1:ℝ)):ℕ×ℝ)"),
