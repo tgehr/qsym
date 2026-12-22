@@ -658,6 +658,9 @@ final class Bindings{
 	// The calls of normalize under way, the outermost first: its normal form
 	// alone is cleaned of masks inside masks that test alike.
 	private uint normalizeNesting;
+	// How many trials of finite sums read from their other end are under way:
+	// there a sum is not read back from the end that it was read from.
+	private uint reversedTrials;
 	// Whether the next normal form is one with the rules of the last stage, as
 	// that which a query reaches is.
 	private bool fullForm;
@@ -21359,6 +21362,8 @@ final class Bindings{
 			auto known=(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:whole?wholeTrials:forwardTrials).get(query.id,uint.max);
 			if(known!=uint.max) return known;
 			if(!forwardSearch){ ++searchesCut; return uint.max; }
+			// Trials within trials end, also where each of them asks for another.
+			if(normalizeNesting>=64) return uint.max;
 			auto trial=searched(query,forwardSearch,domains);
 			forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
 			if(trial.exhausted) return uint.max;
@@ -39643,7 +39648,10 @@ final class Bindings{
 						excludedZero=emit(BindingRule.refl,current.b,current.b);
 					}
 				}
-				if(next==BoundTerm.init&&left.symbolic&&left.index&&taken(reversed())) reverse(reversed());
+				if(next==BoundTerm.init&&left.symbolic&&left.index&&!reversedTrials){
+					bool shorter; { ++reversedTrials; scope(exit) --reversedTrials; shorter=taken(reversed()); }
+					if(shorter) reverse(reversed());
+				}
 			}
 			// A scalar under a guard is simplified there: its own domain joins
 			// the guard, so both sides are defined together. A total scalar was

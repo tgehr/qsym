@@ -597,6 +597,11 @@ private Case[] cases(){
 		Case("SmallerSumArgument","λ(f:ℝ→ℝ).λ(x:ℝ).f((x+1)*exp(x)+exp(x))","λ(f:ℝ→ℝ). λ(x:ℝ). f((x+2)·exp(x))"),
 		Case("SmallerSumTest","λ(x:ℝ).[(x+1)*exp(x)+exp(x)≤2]","λ(x:ℝ). [(x+2)·exp(x)≤2]"),
 		Case("SmallerSumKept","λ(x:ℝ).λ(y:ℝ).x*y+y","λ(x:ℝ). λ(y:ℝ). x·y+y"),
+		// Sums whose terms read the index and what it leaves of the bound.
+		Case("BinomialWeights","λ(n:ℕ).λ(p:ℝ).∑(k:ℕ).if k≤n then choose(n,k)*p^k*(1-p)^(n sub k) else 0","λ(n:ℕ). λ(p:ℝ). ∑(k:ℕ). [k<n+1]·(choose(n,k)·p^k·(-p+1)^(n sub k))"),
+		Case("BinomialMean","λ(n:ℕ).λ(p:ℝ).∑(k:ℕ).if k≤n then (k:ℝ)*choose(n,k)*p^k*(1-p)^(n sub k) else 0","λ(n:ℕ). λ(p:ℝ). ∑(k:ℕ). [k<n+1]·(k·choose(n,k)·p^k·(-p+1)^(n sub k))"),
+		Case("BinomialTwoVariables","λ(n:ℕ).λ(x:ℝ).λ(y:ℝ).∑(k:ℕ).if k≤n then choose(n,k)*x^k*y^(n sub k) else 0","λ(n:ℕ). λ(x:ℝ). λ(y:ℝ). ∑(k:ℕ). [k<n+1]·(choose(n,k)·x^k·y^(n sub k))"),
+		Case("QuotientsBackwards","λ(n:ℕ).λ(x:ℝ).∑(k:ℕ).if k<n then x^k*tgamma(n sub k)⁻¹ else 0","λ(n:ℕ). λ(x:ℝ). ∑(k:ℕ). [k<n]·(tgamma(n sub k)⁻¹·x^k)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
