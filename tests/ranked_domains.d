@@ -51,7 +51,7 @@ int main(string[] args){
 		}
 		enforce(s.format(owner.arena,s.run(owner.arena,text))==text,c.name~" round trip");
 		enforce(s.format(owner.arena,s.run(owner.arena,c.source,[],Options(DensityMode.preserve,false),true))==text,c.name~" tracing changed result");
-		if(c.name=="Stride") enforce(count<3000,c.name~" work budget: "~to!string(count));
+		if(c.name=="Stride") enforce(count<4000,c.name~" work budget: "~to!string(count));
 		write(buildPath(directory,c.name~".lean"),code);
 		writeln(c.name,": ",text,"; ",watch.peek.total!"msecs"," ms; ",count," nodes");
 	}

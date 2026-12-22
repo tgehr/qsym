@@ -216,15 +216,17 @@ int main(string[] args){
   enforce(rejected,"invalid summation accepted: "~source);
  }
  // A step at the argument itself, or above it, never returns: the recursion
- // is its base alone. A step that multiplies by the argument is a factorial.
+ // is its base alone. A step that multiplies by the argument is a factorial,
+ // and one that passes the base at some arguments is there at the others.
  foreach(c;[
   ["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n)+n","λ(n:{n:ℕ | n=0}). 3"],
   ["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n+1)+n","λ(n:{n:ℕ | n=0}). 3"],
-  ["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*n","λ(n:ℕ). floorN(3·tgamma(n+1))"]]){
+  ["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*n","λ(n:ℕ). floorN(3·tgamma(n+1))"],
+  ["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+n","λ(n:{n:ℕ | n=2·divN(n,2)}). divN(divN(n,2)·(n+(n sub 2·divN(n,2))+2),2)+3"]]){
   auto session=Session.open();FunctionSyntax s;auto r=s.run(session.arena,c[0]);
   enforce(!r.exhausted&&s.format(session.arena,r)==c[1],"recurrence read otherwise: "~s.format(session.arena,r));
  }
- foreach(source;["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+n"]){
+ foreach(source;["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*f(n sub 1)+n"]){
   auto session=Session.open();FunctionSyntax s;auto r=s.run(session.arena,source);
   enforce(!r.exhausted&&s.format(session.arena,r).indexOf("μ(")>=0,"unsupported recurrence rewritten");
  }

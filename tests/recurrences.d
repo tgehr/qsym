@@ -340,6 +340,15 @@ private Case[] cases(){
 		Case("VerifiedReciprocal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/(1+f(n sub 1))","λ(n:ℕ). ((n+1)⁻¹:ℝ)"),
 		Case("VerifiedRoot","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else sqrt(f(n sub 1)^2+1)","λ(n:ℕ). sqrt(n)"),
 		Case("VerifiedLogarithm","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else log(exp(f(n sub 1))+1)","λ(n:ℕ). log(n+1)"),
+		// Recursions that step past their only base are missing there.
+		Case("CompletedConstant","μ(f:ℕ→ℕ).λ(n:ℕ).if n=5 then 7 else f(n+1)","λ(n:{n:ℕ | ([n=5]+[n≤4])=1}). 7"),
+		Case("CompletedPast","(μ(f:ℕ→ℕ).λ(n:ℕ).if n=5 then 7 else f(n+1))(6)","undefined(ℕ)"),
+		Case("CompletedSum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=5 then 7 else f(n+1)+n","λ(n:{n:ℕ | ([n=5]+[n≤4])=1}). floorN([5≤n]·7+[n≤4]·(1/2·n-1/2·n^2+17))"),
+		Case("CompletedEven","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 2)+2","λ(n:{n:ℕ | n=2·divN(n,2)}). 2·divN(n,2)+3"),
+		Case("CompletedOdd","μ(f:ℕ→ℕ).λ(n:ℕ).if n=1 then 4 else f(n sub 2)+2","λ(n:{n:ℕ | n=2·divN(n,2)+1}). 2·divN(n,2)+4"),
+		Case("CompletedInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n=5 then 7 else f(n+1)","λ(n:{n:ℤ | ([n=5]+[n≤4])=1}). ([5≤n]·7+[n≤4]·7:ℤ)"),
+		Case("CompletedDescending","μ(f:ℤ→ℤ).λ(n:ℤ).if n=0 then 7 else f(n-1)+n","λ(n:{n:ℤ | ([n=0]+[1≤n])=1}). [n≤0]·7+[1≤n]·(floor(floorN(n)·(1/2·floorN(n)+1/2))+7)"),
+		Case("CompletedAffine","μ(f:ℤ→ℝ).λ(n:ℤ).if n=0 then 1 else 2*f(n-1)","λ(n:{n:ℤ | ([n=0]+[1≤n])=1}). [n≤0]+[1≤n]·2^floorN(n)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -805,6 +814,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Diagonal")==0) enforce(proof.indexOf("Recursion.fixed_diagonal ")>=0,c.name~" missing recursions along the differences");
 		if(c.name.indexOf("Affine")==0) enforce(proof.indexOf("Recursion.affine_value ")>=0,c.name~" missing power of the factor");
 		if(c.name.indexOf("Verified")==0) enforce(proof.indexOf("Recursion.verified_value ")>=0,c.name~" missing induction on a measure");
+		if(c.name.indexOf("Completed")==0) enforce(proof.indexOf("Recursion.fixed_completed ")>=0,c.name~" missing values beyond the base");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");

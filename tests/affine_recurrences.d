@@ -68,9 +68,14 @@ unittest{
 	run();
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*f(n sub 1)+2",
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 2)+1"]){
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*f(n sub 1)+n"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence replaced: "~source);
+	}
+	// Calls that pass the base case at the odd arguments are missing there.
+	{
+		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else 2*f(n sub 2)+1"),text=s.format(owner.arena,r);
+		enforce(!r.exhausted&&text=="λ(n:{n:ℕ | n=2·divN(n,2)}). 2^divN(n,2)+2^divN(n,2)-1","recurrence with a step of two: "~text);
 	}
 	// Calls at the same input or beyond the base case never complete beyond it.
 	foreach(source;["μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else 2*f(n)+1","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else 2*f(n+1)+1"]){

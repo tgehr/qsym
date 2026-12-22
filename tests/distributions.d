@@ -7022,6 +7022,7 @@ private Case[] cases(){
 	Case("TerminalFilterOpenGuard","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(a<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","1/2·guard(a<3,δ(-3:ℝ))+1/4·δ(0:ℝ)"),
 	Case("TerminalFilterOpenSeq","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(seq((n+a)⁻¹,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","1/2·guard(a≠-3,δ(-3:ℝ))+1/4·δ(0:ℝ)"),
 	Case("TerminalFilterOpenNested","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(seq((n+a)⁻¹,guard(b<n,-n)))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","1/2·guard(a≠-3∧b<3,δ(-3:ℝ))+1/4·δ(0:ℝ)"),
+	Case("CompletedDrawEven","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(3) else bindD(f(n sub 2),λ(x:ℕ).δ(x+2))","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n=2·divN(n,2)}). δ(2·divN(n,2)+3)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),

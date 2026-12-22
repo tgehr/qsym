@@ -93,7 +93,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("Escape")==0||c.name.indexOf("ClosedFirst")==0) enforce(code.indexOf("SetFixed.fixed_first_closed")>=0,c.name);
 		if(c.name.indexOf("Outside")==0) enforce(code.indexOf(" := .undefined (p")>=0,c.name);
 		if(c.name.indexOf("Settled")==0) enforce(code.indexOf("SetFixed.fixed_below_closed")>=0,c.name);
-		if(c.name.indexOf("HalfLine")==0) enforce((code.indexOf("SetFixed.app_outside")>=0)==(c.name!="HalfLineInside"),c.name);
+		if(c.name.indexOf("HalfLine")==0) enforce((code.indexOf("SetFixed.app_outside")>=0)==(c.name=="HalfLineReal"),c.name);
+		if(c.name=="HalfLineInteger"||c.name=="HalfLineSkipped") enforce(code.indexOf("Recursion.fixed_completed ")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 	}
 }

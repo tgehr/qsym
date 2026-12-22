@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -14686,6 +14686,22 @@ final class Bindings{
 			return primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[at(nodes[test].a)])]).id;
 		return test;
 	}
+	// A row that chooses on a test, also as a formula of truth values does, and
+	// such a row.
+	private bool rowChoice(uint id,out uint test,out uint yes,out uint no){
+		if(choiceOf(id,test,yes,no)) return true;
+		if(!primitiveOp(id,Op.or_)) return false;
+		auto l=nodes[nodes[id].a],r=nodes[nodes[id].b];
+		if(!primitiveOp(nodes[id].a,Op.and_)||!primitiveOp(nodes[id].b,Op.and_)||!primitiveOp(r.a,Op.not_)||nodes[r.a].a!=l.a) return false;
+		test=l.a; yes=l.b; no=r.b; return true;
+	}
+	private BoundTerm rowOf(BoundTerm test,BoundTerm yes,BoundTerm no){
+		auto ty=type(yes); auto branch=conditional(test,yes,no); Sort s;
+		if(numericScalar(ty)) return numericConditional(node(branch),elementSort(ty));
+		if(ty!=scalarType(Sort.boolean)) return branch;
+		BoundTerm both(BoundTerm p,BoundTerm q){ return primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[p,q]); }
+		return primitive(arena.or_(arena.boolean(false),arena.boolean(false)),[both(test,yes),both(primitive(arena.not_(arena.boolean(false)),[test]),no)]);
+	}
 	// The same on the test `on`, which may be the negation of the one that it is
 	// written with.
 	private bool choiceOn(uint id,uint on,out uint yes,out uint no){
@@ -21644,7 +21660,7 @@ final class Bindings{
 		}
 		// The solutions of recursions that read an outer value which may be
 		// missing, in massReadings, or uint.max.
-		Table!(uint,uint) givenReadings;
+		Table!(uint,uint) givenReadings,completedReadings;
 		// The first outer scalar that the rows of a recursion `fn` read and that
 		// total operations on variables and literals do not give, as large as it
 		// is, as a term of the scope of the recursion, or uint.max.
@@ -22050,6 +22066,93 @@ final class Bindings{
 				if(rows[0].output!=rows[1].output&&!strictPolynomialsAgree(rows[0].output,rows[1].output)) return none;
 			}
 			uint[] reading=[target.id]~proofs_; foreach(r;coefficients) reading~=r.id;
+			return reading;
+		}
+		// A recursion on the naturals or the integers whose rows call it at one
+		// argument, above theirs or below it by a literal, and whose base cases, a
+		// test of the argument, end before the calls do, as n=5 does going up, or
+		// n=0 going down by two: the one that has its base value beyond them too,
+		// under the guard that the calls end at a base case, which is a recursion
+		// on truth values, where both are solved. The reading holds this, the test
+		// of the base cases, that of the arguments up to where these rows choose
+		// the base value, the arguments beyond, a call with its argument, and both
+		// recursions; then the evidence that a call from beyond stays there.
+		uint[] completedReading(BoundTerm fn,uint depth){
+			uint[] none; auto lam=nodes[node(fn).a]; Sort result_;
+			bool natural_=pool.view(type(fn)).fields[0]==scalarType(Sort.natural);
+			if(lam.op!=BoundOp.lambda||!pool.scalarSort(pool.view(type(fn)).fields[1],result_)) return none;
+			auto row=at(lam.a); uint test,yes,no; if(!rowChoice(row.id,test,yes,no)) return none;
+			auto rows=context(row),home=context(fn),sort=natural_?Sort.natural:Sort.integer,base=at(test),step=at(no),value=at(yes); auto not_=arena.not_(arena.boolean(false));
+			if(depends(step,1)==depends(value,1)||depends(base,1)) return none;
+			bool swapped=depends(value,1); if(swapped){ base=primitive(not_,[base]); auto x=step; step=value; value=x; }
+			// The calls, and their literal differences to the argument.
+			uint[] calls; uint visits;
+			bool collect(uint id){
+				if(!depends(at(id),1)) return true;
+				if(++visits>256) return false;
+				auto q=nodes[id]; if(q.op==BoundOp.variable||bindsVariable(q.op)) return false;
+				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1){ calls~=id; return !depends(at(q.b),1); }
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!collect(c)) return false;
+				return true;
+			}
+			if(!collect(step.id)||!calls.length) return none;
+			foreach(c;calls) if(nodes[c].b!=nodes[calls[0]].b) return none;
+			// These terms without the recursion, as functions of the argument.
+			auto alone=push(home,scalarType(sort));
+			BoundTerm withoutCalls(BoundTerm x){
+				BoundTerm[] values=[variable(alone,0),bottom(alone,type(variable(rows,1)))]; foreach(i;0..contexts[home.index].length) values~=variable(alone,cast(uint)i+1);
+				return substitute(x,alone,values);
+			}
+			BoundTerm literal(Scope c,long k){ return scalar(c,arena.number(Number(k),sort)); }
+			bool numberAt(BoundTerm x,long k,out long r){
+				auto o=tryForward(apply(lambda(x),literal(home,k))); Number q;
+				if(o==uint.max||nodes[o].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[o].data),q)||!q.im.zero||!q.re.small) return false;
+				r=q.re.integer; return true;
+			}
+			long stride;
+			foreach(c;calls){
+				long a,b; auto u=withoutCalls(at(nodes[c].b)); if(!numberAt(u,40,a)||!numberAt(u,53,b)||a-40!=b-53||a==40) return none;
+				if(stride&&stride!=a-40&&(natural_||(stride>0)!=(a>40))) return none;
+				stride=a-40;
+			}
+			if(natural_&&stride==-1||stride>16||stride<-16) return none;
+			auto stops=withoutCalls(base);
+			bool holds(long k,out bool r){
+				auto o=tryForward(apply(lambda(stops),literal(home,k)));
+				if(o!=uint.max&&isTrue(o,true)){ r=true; return true; }
+				return o!=uint.max&&isTrue(o,false);
+			}
+			enum long reach=24; long last; bool any,all=true;
+			BoundTerm less(bool strict,BoundTerm x,BoundTerm y){ auto z=arena.number(Number(0),sort); return primitive(arena.call(natural_?(strict?Builtin.ltN:Builtin.leN):strict?Builtin.ltZ:Builtin.leZ,[z,z]),[x,y]); }
+			// The arguments where the rows choose by the base cases.
+			BoundTerm upTo(Scope c){ auto n=variable(c,0); return stride>0?less(false,literal(c,last),n):natural_?less(true,n,literal(c,-stride)):less(false,n,literal(c,last)); }
+			if(stride>0||!natural_){
+				foreach(i;0..reach+1){ auto k=stride>0?reach-i:i-reach/2; bool r; if(!holds(k,r)) return none; if(r){ if(!i) return none; last=k; any=true; break; } }
+				if(!any) return none;
+			}else{
+				foreach(k;0..-stride){ bool r; if(!holds(k,r)) return none; any|=r; all&=r; }
+				foreach(k;[-stride,1-stride,reach]){ bool r; if(!holds(k,r)||r) return none; }
+				if(!any||all) return none;
+			}
+			// The rows of the test that the calls end, and those with a base value
+			// beyond the base cases.
+			auto limit=upTo(alone),argument=withoutCalls(at(nodes[calls[0]].b)),truth=scalarType(Sort.boolean);
+			auto tests=push(push(home,pool.function_(scalarType(sort),truth)),scalarType(sort));
+			BoundTerm among(BoundTerm x){ BoundTerm[] values=[variable(tests,0)]; foreach(i;0..contexts[home.index].length) values~=variable(tests,cast(uint)i+2); return substitute(x,tests,values); }
+			auto ends=functionFixed(lambda(rowOf(among(limit),among(stops),apply(variable(tests,1),among(argument)))),false);
+			auto further=inheritHint(fn,functionFixed(inheritHint(at(node(fn).a),lambda(rowOf(upTo(rows),value,step))),false)),here=variable(alone,0);
+			auto next=inheritHint(at(node(fn).a),lambda(guard(apply(raised(ends,alone,1),here),apply(raised(further,alone,1),here))));
+			auto solved=tryForward(next); if(solved==uint.max||containsFixed(solved)) return none;
+			auto true_=arena.boolean(true),both=arena.and_(true_,true_),either=arena.or_(true_,true_),beyond=primitive(both,[limit,primitive(not_,[stops])]),holds_=lambda(scalar(alone,true_));
+			BoundTerm implies(BoundTerm p,BoundTerm q){ return primitive(either,[primitive(not_,[p]),q]); }
+			auto facts=[lambda(defined(stops)),lambda(defined(limit)),lambda(implies(stops,limit))];
+			foreach(f;facts) if(tryForward(f)!=holds_.id) return none;
+			bool[] path; if(!strictPath(step.id,calls[0],path)) return none;
+			BoundTerm[] there=[argument]; foreach(i;0..contexts[home.index].length) there~=variable(alone,cast(uint)i+1);
+			facts~=lambda(implies(beyond,implies(defined(argument),substitute(beyond,alone,there))));
+			if(tryForward(facts[$-1])!=holds_.id) return none;
+			auto reading=[next.id,stops.id,limit.id,beyond.id,calls[0],argument.id,ends.id,further.id,cast(uint)swapped];
+			foreach(f;facts){ auto r=visit(f,depth+1); if(r.output!=holds_.id) return none; reading~=r.proof; }
 			return reading;
 		}
 		// The recursions on tuples that read as ones on some of the components,
@@ -35593,6 +35696,28 @@ final class Bindings{
 						return Result(next.id,uint.max);
 					}
 				}
+				// A recursion whose calls leave its base cases behind is missing
+				// beyond these: solved with rows that say so, where it is not as it is.
+				if(!unit&&domains&&(v.fields[0]==scalarType(Sort.natural)||v.fields[0]==scalarType(Sort.integer))&&!readAsItIs(fn.id)){
+					auto known=completedReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						known=uint.max; auto kind=pool.view(v.fields[1]).kind;
+						if(kind!=TypeKind.distribution&&kind!=TypeKind.function_){
+							auto search=forwardSearch,reading=completedReading(fn,depth); forwardSearch=search;
+							if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+						}
+						completedReadings.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedCompleted,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
 				// A recursion that reads an outer value which may be missing, as a
 				// call of an unknown function or a quotient, is solved for any given
 				// value of it and where there is none, where it is not as it is.
@@ -44432,6 +44557,9 @@ final class Bindings{
 		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedDrawPoints){ auto reading=result.massReadings[p.extra]; stack~=reading[0..4]~reading[7..7+reading[6]]; }
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedGiven) foreach(k,x;result.massReadings[p.extra][1..6]) if(k!=2&&x!=uint.max) stack~=x;
+		// A completed recursion names the tests of the arguments that it is missing
+		// at, a call, and the two recursions that it is.
+		foreach(p;result.proofs) if(p.rule==BindingRule.fixedCompleted) stack~=result.massReadings[p.extra][1..8];
 		// The rows along a difference name their steps in terms of the call.
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedDiagonal) stack~=result.massReadings[p.extra][1..6];
 		// A verified function names its measure and its values.
@@ -52020,6 +52148,43 @@ final class Bindings{
 					string of(string x,TypeId t){ return "("~x~" : Option ("~leanType(t)~" : Binding.Ty).denote)"; }
 					proof=".ofEq (fun ξ ρ => Recursion.tensor_cases (P := fun "~of("x",X)~" "~of("y",Y)~" => "~valueOperation(q)~" x y = "~value~") (fun _ => rfl) (fun _ => rfl) (fun _ _ => rfl) ("~
 						name(q.a)~".eval ξ ρ) ("~name(q.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.fixedCompleted:{
+					auto reading=result.massReadings[p.extra]; auto evidence=reading[9..$]; bool swapped=reading[8]!=0;
+					auto fnType=types[nodes[p.from].type],arrow=pool.view(fnType),truth=scalarType(Sort.boolean),N=leanType(arrow.fields[0]);
+					auto picks=choicePicks(arrow.fields[1]),formulas=choicePicks(truth);
+					uint row(uint id){ return nodes[nodes[id].a].a; }
+					uint test,yes,no; enforce(rowChoice(row(p.from),test,yes,no),"missing choice of a row"); if(swapped){ auto x=yes; yes=no; no=x; }
+					string own(string o){ return "(Binding.Env.cons (a := "~N~") "~o~" ρ)"; }
+					string env(string k,TypeId of){ return "(Binding.Env.cons (a := "~N~") (some s) (Binding.Env.cons (a := "~leanType(of)~") (some "~k~") ρ))"; }
+					string part(string name_,uint id,TypeId of){ return "("~name_~" := (fun k s => "~name(id)~".eval ξ "~env("k",of)~"))"; }
+					string test_(string name_,uint id){ return "("~name_~" := (fun s => "~name(id)~".eval ξ "~own("(some s)")~"))"; }
+					string alone(uint q){ return "(fun s => congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(q)~" ξ ρ)) s)"; }
+					string on(string of,string h){ return "(Recursion.pick_on "~of~" "~h~" _ _)"; }
+					string off(string of,string h){ return "(Recursion.pick_off "~of~" "~h~" _ _)"; }
+					bool[] path; enforce(strictPath(no,reading[4],path),"missing strict call");
+					auto same=congruence(no,env("k",fnType),env("k'",fnType),0,x=>x,(x,S,D,k)=>"h");
+					proof=".ofEq (fun ξ ρ => Recursion.fixed_completed (f := (fun k => "~name(nodes[p.from].a)~".eval ξ (Binding.Env.cons (a := "~leanType(fnType)~") (some k) ρ))) (g := (fun k => "~name(nodes[reading[7]].a)~
+						".eval ξ (Binding.Env.cons (a := "~leanType(fnType)~") (some k) ρ))) (h := (fun k => "~name(nodes[reading[6]].a)~".eval ξ (Binding.Env.cons (a := "~leanType(types[nodes[reading[6]].type])~") (some k) ρ)))
+    "~
+						part("F",row(p.from),fnType)~" "~part("G",row(reading[7]),fnType)~" "~part("B",yes,fnType)~" "~part("E",no,fnType)~" "~part("H",row(reading[6]),types[nodes[reading[6]].type])~" "~
+						test_("C",reading[1])~" "~test_("T",reading[2])~" "~test_("U",reading[5])~"
+    (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
+    (fun k s h => "~
+						(swapped?off(picks,"(Recursion.negated_on h)"):on(picks,"h"))~")
+    (fun k s h => "~(swapped?on(picks,"(Recursion.negated_off h)"):off(picks,"h"))~
+						")
+    (fun k s h => "~on(picks,"h")~")
+    (fun k s h => "~off(picks,"h")~")
+    (fun j s h => "~on(formulas,"h")~")
+    (fun j s h => "~off(formulas,"h")~")
+    (fun _ _ _ => rfl)
+    "~
+						alone(evidence[0])~" "~alone(evidence[1])~" "~alone(evidence[2])~"
+    (fun s hs => Recursion.stays_in "~test_("S",reading[3])~" (u := "~name(reading[5])~".eval ξ "~own("(some s)")~") ("~
+						alone(evidence[3])~" s) (fun t e => congrArg (fun o => "~name(reading[3])~".eval ξ "~own("o")~") e) hs)
+    (fun k k' s h => "~same~")
+    (fun k s h => "~undefinedAlong(no,path,0,"h",env("k",fnType))~"))"; break;
 				}
 				case BindingRule.fixedGiven:{
 					// The recursion and the term that it is, in terms of the value.
