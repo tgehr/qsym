@@ -10,7 +10,7 @@ import qsym.predicates:Predicates;
 import std.algorithm:sort;
 import qsym.generated.rules;
 import qsym.table:Table;
-import qsym.number:Rational;
+import qsym.number:Rational,Number;
 import qsym.builtins:Builtin;
 @safe:
 
@@ -231,6 +231,145 @@ package final class Engine{
 		if(!a.isNumber(q.after)||!a.number(q.after).zero) return d.refl(t,ctx);
 		auto p=d.congr(t,[d.congr(test,[q],ctx)],ctx);
 		return d.trans(p,go(p.after,ctx,true),ctx);
+	}
+	// Whether distributing the products of sums of a term, and small powers
+	// of its sums, takes some of its monomials together, as x·(x+1)-x² does,
+	// an atom and its inverse cancelling, as exp(x) and exp(-x) do, and
+	// reads smaller written out, as
+	// far as a count in memory tells: no term is made for it, and none where
+	// the monomials are many. The monomials a power of a sum gives are
+	// counted taken together already, so that (x+1)²+x is not read as
+	// taking any together. The count before any is taken together is given.
+	private bool promising(Term t,out size_t distributed){
+		static struct Factor{ uint atom; int exponent; }
+		static struct Monomial{ Number coefficient; Factor[] factors; }
+		static Factor[] merge(const(Factor)[] x,const(Factor)[] y){
+			Factor[] r; size_t i,j;
+			while(i<x.length||j<y.length){
+				if(j>=y.length||i<x.length&&x[i].atom<y[j].atom) r~=x[i++];
+				else if(i>=x.length||y[j].atom<x[i].atom) r~=y[j++];
+				else{ auto e=x[i].exponent+y[j].exponent; if(e) r~=Factor(x[i].atom,e); ++i; ++j; }
+			}
+			return r;
+		}
+		static bool before(const ref Monomial x,const ref Monomial y){
+			foreach(i;0..(x.factors.length<y.factors.length?x.factors.length:y.factors.length)){
+				if(x.factors[i].atom!=y.factors[i].atom) return x.factors[i].atom<y.factors[i].atom;
+				if(x.factors[i].exponent!=y.factors[i].exponent) return x.factors[i].exponent<y.factors[i].exponent;
+			}
+			return x.factors.length<y.factors.length;
+		}
+		// Like monomials taken together, those that cancel dropped.
+		static Monomial[] collect(Monomial[] all){
+			import std.algorithm:sort;
+			sort!((x,y)=>before(x,y))(all);
+			Monomial[] r;
+			foreach(m;all){
+				if(r.length&&r[$-1].factors==m.factors) r[$-1].coefficient=r[$-1].coefficient+m.coefficient;
+				else r~=m;
+			}
+			Monomial[] kept; foreach(m;r) if(!m.coefficient.zero) kept~=m;
+			return kept;
+		}
+		enum limit=64,exponential=1u<<31; bool ok=true;
+		Monomial[] product(Monomial[] x,Monomial[] y){
+			if(x.length*y.length>limit){ ok=false; return null; }
+			Monomial[] r;
+			foreach(m;x) foreach(n;y) r~=Monomial(m.coefficient*n.coefficient,merge(m.factors,n.factors));
+			return r;
+		}
+		Monomial[] spread(Term u){
+			if(!ok) return null;
+			budget.spend();
+			auto v=a.view(u);
+			if(a.isNumber(u)) return [Monomial(a.number(u))];
+			if(v.op==Op.add||v.op==Op.mul){
+				auto x=spread(a.viewChild(u,0)),y=spread(a.viewChild(u,1));
+				if(!ok) return null;
+				if(v.op==Op.mul) return product(x,y);
+				if(x.length+y.length>limit){ ok=false; return null; }
+				return x~y;
+			}
+			if(v.op==Op.inv) return [Monomial(Number(1),[Factor(a.viewChild(u,0).id,-1)])];
+			// The exponential of a negation is the inverse of the exponential.
+			if(v.op==Op.builtin&&v.value==Builtin.expR){
+				auto x=a.viewChild(u,0),w=a.view(x);
+				if(w.op==Op.mul&&a.isNumber(a.viewChild(x,0))&&a.number(a.viewChild(x,0))==Number(-1))
+					return [Monomial(Number(1),[Factor(a.viewChild(x,1).id|exponential,-1)])];
+				return [Monomial(Number(1),[Factor(x.id|exponential,1)])];
+			}
+			if(v.op==Op.pow&&v.value>0&&v.value<=64){
+				auto x=spread(a.viewChild(u,0));
+				if(!ok) return null;
+				// A power of a monomial raises its factors.
+				if(x.length==1&&(x[0].coefficient.one||v.value<=8)){
+					auto m=Monomial(Number(1),x[0].factors.dup);
+					foreach(i;0..v.value) m.coefficient=m.coefficient*x[0].coefficient;
+					foreach(ref f;m.factors) f.exponent*=cast(int)v.value;
+					return [m];
+				}
+				// A small power of a sum, its own like monomials taken together.
+				if(x.length>1&&v.value<=4){
+					auto r=x;
+					foreach(i;1..v.value){ r=product(r,x); if(!ok) return null; r=collect(r); }
+					return r;
+				}
+			}
+			return [Monomial(Number(1),[Factor(u.id,1)])];
+		}
+		auto all=spread(t);
+		if(!ok||all.length<2) return false;
+		distributed=all.length;
+		auto kept=collect(all);
+		if(kept.length>=all.length) return false;
+		// The size the taken monomials read in, as the engine writes them:
+		// a number other than one, each atom with its power or inverse, the
+		// products and the sums between them.
+		size_t size(Term u){
+			budget.spend(); auto w=a.view(u); size_t k=1;
+			foreach(i;0..w.arity) k+=size(a.viewChild(u,i));
+			return k;
+		}
+		size_t estimate=kept.length?kept.length-1:1;
+		foreach(m;kept){
+			size_t parts=m.factors.length;
+			if(!m.coefficient.one||!parts){ ++parts; ++estimate; }
+			if(parts>1) estimate+=parts-1;
+			foreach(f;m.factors){
+				if(f.atom&exponential) estimate+=1+size(a.at(f.atom&~exponential))+(f.exponent<0?2:0);
+				else{ estimate+=size(a.at(f.atom)); if(f.exponent<0) ++estimate; }
+				if(f.exponent!=1&&f.exponent!=-1) ++estimate;
+			}
+		}
+		return estimate<size(t);
+	}
+	// The summands of a sum.
+	private size_t summands(Term t){
+		auto v=a.view(t);
+		return v.op==Op.add?summands(a.viewChild(t,0))+summands(a.viewChild(t,1)):1;
+	}
+	// The size of a term written out, a shared term counted where it occurs.
+	private size_t writtenSize(Term t){
+		size_t size(Term u){
+			budget.spend(); auto v=a.view(u); size_t k=1;
+			foreach(i;0..v.arity) k+=size(a.viewChild(u,i));
+			return k;
+		}
+		return size(t);
+	}
+	// A sum some term of which multiplies a sum, which an expansion distributes.
+	private bool productOfSum(Term t){
+		bool found;
+		void visit(Term u){
+			auto v=a.view(u);
+			if(v.op==Op.add){ visit(a.viewChild(u,0)); visit(a.viewChild(u,1)); return; }
+			if(v.op==Op.mul&&(a.view(a.viewChild(u,0)).op==Op.add||a.view(a.viewChild(u,1)).op==Op.add||
+				a.view(a.viewChild(u,0)).op==Op.mul||a.view(a.viewChild(u,1)).op==Op.mul)){
+				foreach(id;a.viewPostorder(u)) if(a.view(a.at(id)).op==Op.add){ found=true; return; }
+			}
+			if(v.op==Op.pow&&a.view(a.viewChild(u,0)).op==Op.add) found=true;
+		}
+		visit(t); return found;
 	}
 	private bool closed(Term t){
 		foreach(id;a.viewPostorder(t)){
@@ -1301,6 +1440,27 @@ package final class Engine{
 				q=expanded(p.after,0);
 				if((algebraic&&q.after!=p.after)||a.viewPostorder(q.after).length<a.viewPostorder(p.after).length)
 					p=d.trans(p,d.trans(q,go(q.after,ctx,probe),ctx),ctx);
+			}
+			// So can a sum with a product of a sum among its terms whose
+			// expansion takes like monomials together, as x·(x+1)-x²: taken
+			// where the expansion has fewer summands than the products
+			// distributed and is smaller written out, its shared terms counted
+			// as often as they occur, so that a product that only distributes
+			// is kept. The trial is made where a count in memory finds such
+			// monomials and a smaller reading, and the work it takes is given
+			// back where it is not taken.
+			else if(!field.expandPowers&&n.op==Op.add&&productOfSum(p.after)){
+				auto before=budget.remaining,rewrites=rewritesLeft; auto exhausted=budget.exhausted; bool taken; size_t distributed;
+				try{
+					if(promising(p.after,distributed)&&field.expandable(p.after)){
+						q=expanded(p.after,0);
+						if(summands(q.after)<distributed&&writtenSize(q.after)<writtenSize(p.after)){
+							taken=true;
+							p=d.trans(p,d.trans(q,go(q.after,ctx,probe),ctx),ctx);
+						}
+					}
+				}catch(Limit e){ if(taken) throw e; }
+				if(!taken){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; }
 			}
 			memoize(k,p); return p;
 		}catch(Limit e){ budget.exhausted=true; return d.refl(t,ctx); }

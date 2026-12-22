@@ -336,7 +336,15 @@ private Case[] cases(){
 		Case("RangeBoundNeutral","λ(x:ℕ).∑(y:ℕ). [y<x+0]·((y+1)⁻¹:ℝ)","λ(x:ℕ). ∑(y:ℕ). [y<x]·(((y+1)⁻¹:ℝ))"),
 		Case("RangeTermOffset","λ(x:ℕ).∑(y:ℕ). [y<x]·((x+1 sub 1)+y:ℝ)⁻¹","λ(x:ℕ). ∑(y:ℕ). [y<x]·(((x+y)⁻¹:ℝ))"),
 		Case("RangeScaledCallBeside","λ(h:ℕ→ℝ).λ(n:ℕ). h(n sub 1)+∑(k:ℕ). [k<n]·(3·(k:ℝ)·((n:ℝ))⁻¹)","λ(h:ℕ→ℝ). λ(n:ℕ). h(n sub 1)+[n≠0]·(3/2·n-3/2)"),
-		Case("RangeScaledCallInside","λ(h:ℕ→ℝ).λ(n:ℕ). ∑(k:ℕ). [k<n]·(h(n sub 1)·((n:ℝ))⁻¹+2·(k:ℝ)·((n:ℝ))⁻¹)","λ(h:ℕ→ℝ). λ(n:ℕ). [n≠0]·h(n sub 1)+[n≠0]·(n-1)")
+		Case("RangeScaledCallInside","λ(h:ℕ→ℝ).λ(n:ℕ). ∑(k:ℕ). [k<n]·(h(n sub 1)·((n:ℝ))⁻¹+2·(k:ℝ)·((n:ℝ))⁻¹)","λ(h:ℕ→ℝ). λ(n:ℕ). [n≠0]·h(n sub 1)+[n≠0]·(n-1)"),
+		// A sum with a product of a sum among its terms: distributed where like
+		// monomials are taken together and the reading is smaller, kept where
+		// the product only distributes.
+		Case("ExpandedCancel","λ(x:ℝ). x*(x+1)-x^2","λ(x:ℝ). x"),
+		Case("ExpandedDifferenceOfSquares","λ(x:ℝ).λ(y:ℝ). (x+y)*(x-y)+y^2","λ(x:ℝ). λ(y:ℝ). x^2"),
+		Case("ExpandedConstants","λ(a:ℝ). -(a/4-1/4)*(a/2-1/2)+1/2","λ(a:ℝ). -1/8·a^2+a·(1/4)+3/8"),
+		Case("ExpandedKept","λ(x:ℝ).λ(y:ℝ). x*(y+1)+y","λ(x:ℝ). λ(y:ℝ). x·(y+1)+y"),
+		Case("ExpandedSquareKept","λ(x:ℝ). (x+1)^2+x","λ(x:ℝ). (x+1)^2+x")
 	];
 }
 private string[] run(string directory=""){
