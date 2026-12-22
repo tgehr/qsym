@@ -132,6 +132,22 @@ package final class Embeddings{
 		if(!conversion(u)) return p;
 		auto child=a.viewChild(p.after,0),v=a.view(child);
 		if(a.isNumber(child)) return d.trans(p,d.numeric(p.after,a.number(a.number(child),u.sort),ctx),ctx);
+		// The embedding of a mask is the mask of the embedding, so that the
+		// embedding goes on into the masked value, as into the summands of
+		// [n≠0]·(n+2·2^(n sub 1)-(n sub 1)-2).
+		if(v.op==Op.mask){
+			Law masked;
+			switch(cast(Builtin)u.value){
+				case Builtin.castNZ:masked=Law.natural_cast_mask; break;
+				case Builtin.castZQ:masked=Law.integer_cast_mask; break;
+				case Builtin.castQR:masked=Law.rational_cast_mask; break;
+				case Builtin.castRC:masked=Law.real_cast_mask; break;
+				default:return p;
+			}
+			auto step=d.rule(instantiate(a,masked,[a.viewChild(child,0),a.viewChild(child,1)]),[],ctx);
+			if(step.before!=p.after) return p;
+			return d.trans(p,d.trans(step,expand(step.after,ctx,depth+1),ctx),ctx);
+		}
 		string op;
 		if(v.op==Op.add||v.op==Op.builtin&&(v.value==Builtin.addN||v.value==Builtin.addZ||v.value==Builtin.addQ)) op="add";
 		if(v.op==Op.mul||v.op==Op.builtin&&(v.value==Builtin.mulN||v.value==Builtin.mulZ||v.value==Builtin.mulQ)) op="mul";

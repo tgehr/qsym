@@ -225,7 +225,7 @@ private Case[] cases(){
 		Case("AscendingRational","λ(m:ℕ).(μ(f:ℕ×ℚ→ℚ).λ(p:ℕ×ℚ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)/2)))((0,1))","λ(m:ℕ). ([m=0]+[m≠0]·(1/2)^m:ℚ)"),
 		Case("AscendingComplex","λ(m:ℕ).(μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,ⅈ*get(p,1))))((0,1))","λ(m:ℕ). [m≠0]·ⅈ^m+[m=0]"),
 		Case("AscendingBaseRow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1)+get(p,0) else f((get(p,0)+1,get(p,1)+1)))((0,0))","λ(m:ℕ). (2·m:ℝ)"),
-		Case("AscendingStart","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((2,0))","λ(m:ℕ). ([3≤m]·(2·(m sub 2)+(m-2)·(1/2·(m-2)-1/2)):ℝ)"),
+		Case("AscendingStart","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((2,0))","λ(m:ℕ). ([3≤m]·((m-2)·(1/2·m+1/2)):ℝ)"),
 		Case("AscendingOffset","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m+1 then get(p,1) else f((get(p,0)+1,get(p,1)+1)))((0,0))","λ(m:ℕ). (m+1:ℝ)"),
 		Case("AscendingOpen","λ(m:ℕ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+1))","λ(m:ℕ). λ(p:ℕ×ℝ). [¬(m≤(get(p,0)))]·((get(p,1))+(m sub (get(p,0))))+[m≤(get(p,0))]·(get(p,1))"),
 		Case("AscendingFree","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)*3))","λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·((get(p,1))·3^(n sub (get(p,0))))+[n≤(get(p,0))]·(get(p,1))"),
@@ -341,8 +341,8 @@ private Case[] cases(){
 		Case("ClimbFlippedSum","μ(f:ℤ→ℤ).λ(n:ℤ).if n<5 then (if n=2 then f(n+1) else f(n+1)+3) else 1","λ(n:ℤ). ([n≤4]·(3·(floorN(floorN(-n+5)-3)+floorN(min(floorN(-n+5),2)))+1)+[5≤n]:ℤ)"),
 		Case("ClimbPhaseAffine","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥10 then 1 else (if n≥5 then 2*f(n+1)+1 else 3*f(n+1))","λ(n:ℤ). [10≤n]+[n≤9]·([5≤floorN(-n+10)]·(63·3^(floorN(-n+10) sub 5))+[floorN(-n+10)≤4]·(2·2^floorN(-n+10)-1))"),
 		Case("ClimbPhaseStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥10 then 1 else (if 5<n then 2*f(n+1)+1 else 3*f(n+1))","λ(n:ℤ). [10≤n]+[n≤9]·([4≤floorN(-n+10)]·(31·3^(floorN(-n+10) sub 4))+[floorN(-n+10)≤3]·(2·2^floorN(-n+10)-1))"),
-		Case("ClimbPhaseBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n<5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([5≤floorN(-n+10)]·((floorN(-n+10)-5)·(-1/2·(floorN(-n+10)-5)+9/2)+32)+[floorN(-n+10)≤4]·2^floorN(-n+10)):ℝ)"),
-		Case("ClimbPhaseAtMost","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n≤5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([4≤floorN(-n+10)]·((floorN(-n+10)-4)·(-1/2·(floorN(-n+10)-4)+11/2)+16)+[floorN(-n+10)≤3]·2^floorN(-n+10)):ℝ)"),
+		Case("ClimbPhaseBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n<5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([floorN(-n+10)≤4]·2^floorN(-n+10)+[5≤floorN(-n+10)]·((floorN(-n+10)-5)·(-1/2·floorN(-n+10)+7)+32)):ℝ)"),
+		Case("ClimbPhaseAtMost","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n≤5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([floorN(-n+10)≤3]·2^floorN(-n+10)+[4≤floorN(-n+10)]·((-1/2·floorN(-n+10)+15/2)·(floorN(-n+10)-4)+16)):ℝ)"),
 		// A threshold of the index that every index of the step passes or fails
 		// takes its row there, in countdowns and in climbs: the low phase is
 		// empty.
@@ -396,7 +396,7 @@ private Case[] cases(){
 		// A choice that the sum splits around another summand is regrouped.
 		Case("FactoredSplitChoice","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+1","λ(n:ℕ). [n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0]"),
 		Case("FactoredSplitSum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤2 then f(n sub 1)+n else f(n sub 1)+n*n)+1","λ(n:ℕ). (floorN(min(n,2))·(1/2·floorN(min(n,2))+1/2)+floorN(n-2)·(floorN(n-2)·(1/3·floorN(n-2)+5/2)+37/6)+(n+3):ℝ)"),
-		Case("FactoredSplitBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+n+1","λ(n:ℕ). ([n≠0]·(23/4·3^(n sub 1)-1/2·(n-1)-7/4)+[n=0]:ℝ)"),
+		Case("FactoredSplitBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+n+1","λ(n:ℕ). ([n=0]+[n≠0]·(-1/2·n+23/4·3^(n sub 1)-5/4):ℝ)"),
 		// A choice in the step that its test decides above zero takes its row.
 		Case("DecidedFromOne","μ(f:ℕ→ℝ).λ(n:ℕ).if n<1 then 1 else (if 1≤n then f(n sub 1)/4 else f(n sub 1)+n)","λ(n:ℕ). ((1/4)^n:ℝ)"),
 		Case("DecidedPositive","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 3 else 2*(if 0<n then f(n sub 1)+0 else 2*f(n sub 1))","λ(n:ℕ). (3·2^n:ℤ)"),
@@ -418,7 +418,7 @@ private Case[] cases(){
 		Case("PhaseStrict","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n<5 then f(n sub 1)+2 else f(n sub 1)/2)","λ(n:ℕ). ([4≤n]·(9·(1/2)^(n sub 4))+[n≤3]·(2·n+1):ℝ)"),
 		Case("PhaseLower","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if 3<n then 2*f(n sub 1) else f(n sub 1)+2)","λ(n:ℕ). [3≤n]·(7·2^(n sub 3))+[n≤2]·(2·n+1)"),
 		Case("PhaseLowerWeak","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (if 5≤n then f(n sub 1)-1 else 2*f(n sub 1))","λ(n:ℕ). ([4≤n]·(-n+36)+[n≤3]·(2·2^n):ℝ)"),
-		Case("PhaseInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤3 then 2*f(n sub 1) else 3*f(n sub 1)+n)+1","λ(n:ℕ). ([3≤n]·(71/4·3^(n sub 3)-1/2·(n-3)-11/4)+[n≤2]·(2·2^n-1):ℝ)"),
+		Case("PhaseInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤3 then 2*f(n sub 1) else 3*f(n sub 1)+n)+1","λ(n:ℕ). ([n≤2]·(2·2^n-1)+[3≤n]·(-1/2·n+71/4·3^(n sub 3)-5/4):ℝ)"),
 		Case("PhaseNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤3 then 2*f(n sub 1)+1 else (if n≤6 then 3*f(n sub 1) else f(n sub 1)+5))","λ(n:ℕ). ([3≤n]·([6≤n]·(5·(n sub 6)+405)+[n≤5]·(15·3^(n sub 3)))+[n≤2]·(2·2^n-1):ℝ)"),
 		Case("PhaseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else f(n sub 1)+1/3)","λ(n:ℕ). [2≤n]·(1/3·(n-2)+1/4)+[n≤1]·(1/2)^n"),
 		Case("PhaseInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then -1 else (if n≤2 then 2*f(n sub 1) else f(n sub 1)-3)","λ(n:ℕ). [2≤n]·(-3·(n-2)-4)+[n≤1]·-2^n"),
@@ -485,7 +485,7 @@ private Case[] cases(){
 		// Base values that call other functions, at the shifted argument.
 		Case("PeeledCallBeta","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then (λ(x:ℝ).x)(5) else f(n sub 1)+1","λ(n:ℕ). ([n≠0]·((n sub 1)+5)+[n=0]·5:ℝ)"),
 		Case("PeeledCallRecursion","μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then (μ(g:ℕ→ℝ).λ(k:ℕ).if k=0 then 1 else 3*g(k sub 1))(n) else 2*f(n sub 1)","λ(n:ℕ). [2≤n]·(9·2^(n sub 2))+[n≤1]·3^n"),
-		Case("PeeledCallArgument","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤2 then (λ(x:ℕ).x*x)(n) else f(n sub 1)+n","λ(n:ℕ). ([2≤n]·((n-2)·(1/2·(n-2)+5/2)+4)+[n≤1]·n^2:ℝ)"),
+		Case("PeeledCallArgument","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤2 then (λ(x:ℕ).x*x)(n) else f(n sub 1)+n","λ(n:ℕ). ([n≤1]·n^2+[2≤n]·((1/2·n+3/2)·(n-2)+4):ℝ)"),
 		Case("PeeledAtFive","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then 1 else f(n sub 1)+2)(5)","7"),
 		// A guard that the countdowns preserve leaves the recursion below it
 		// as it is: the recursion is solved without the guard, under the guard.
@@ -580,10 +580,10 @@ private Case[] cases(){
 		// A rest beside the calls under a base case: the rows at the plain sum
 		// read the definedness of the argument, which their rest is strict in.
 		Case("HistoryWeightedRestBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). [n≠0]·(2·2^(n sub 1)-1)"),
-		Case("HistoryWeightedRestShifted","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+2)","λ(n:ℕ). ([n=0]+[n≠0]·(2·n+5·2^(n sub 1)-2·(n-1)-4):ℝ)"),
+		Case("HistoryWeightedRestShifted","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+2)","λ(n:ℕ). [n=0]+[n≠0]·(5·2^(n sub 1)-2)"),
 		Case("HistoryWeightedRestIndexBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). ([n≠0]·(n·(1/2·n-1/2)+2·2^(n sub 1)-1/2·(n sub 1)^2-3/2·(n-1)-2):ℝ)"),
-		Case("HistoryWeightedRestScaled","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(2*f(k)+1)","λ(n:ℕ). ([n≠0]·(n+2·(3/4·3^(n sub 1)-1/2·(n-1)-3/4)):ℝ)"),
-		Case("HistoryWeightedRestReflected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+1)","λ(n:ℕ). ([n=0]+[n≠0]·(n+2·(7/4·3^(n sub 1)-1/2·(n-1)-3/4)):ℝ)"),
+		Case("HistoryWeightedRestScaled","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(2*f(k)+1)","λ(n:ℕ). [n≠0]·(3/2·3^(n sub 1)-1/2)"),
+		Case("HistoryWeightedRestReflected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+1)","λ(n:ℕ). [n=0]+[n≠0]·(7/2·3^(n sub 1)-1/2)"),
 		// With the weight outside the sum, as the cost of quicksort inside it.
 		Case("HistoryWeightedRestAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). [n≠0]·(((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n+n)·n⁻¹)"),
 		Case("HistoryWeightedRestQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+n-1)","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
@@ -601,7 +601,7 @@ private Case[] cases(){
 		// sums of a recursion whose base cases n≤1 its step does not give, also
 		// the mean of random descent so, written with distributions.
 		Case("KnownInnerBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+1)","λ(n:ℕ). ([2≤n]·((n sub 2)+1)+[n=1]:ℝ)",false),
-		Case("KnownInnerQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+(n:ℝ))","λ(n:ℕ). ([2≤n]·((n-2)·(1/2·(n-2)+5/2)+1)+[n=1]:ℝ)",false),
+		Case("KnownInnerQuadratic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+(n:ℝ))","λ(n:ℕ). ([n=1]+[2≤n]·((1/2·n+3/2)·(n-2)+1):ℝ)",false),
 		Case("KnownInnerNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then 1 else f(n sub 1)+n)","λ(n:ℕ). [2≤n]·(floorN((n-2)·(1/2·(n-2)+5/2))+1)+[n=1]",false),
 		Case("KnownSumsBelow","μ(P:ℕ→ℝ).λ(m:ℕ). if m=0 then 0 else P(m sub 1)+(if (m sub 1)≤1 then 0 else (1/((m sub 1):ℝ))*P(m sub 1)+1)","λ(m:ℕ). [2≤m]·((∑(x:ℕ). [x<m sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·m))",false),
 		Case("KnownDescentBaseOne","μ(h:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else 1+∑(k:ℕ). [k<n]·((1/(n:ℝ))·h(k))","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2)+1)"),
