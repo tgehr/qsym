@@ -205,7 +205,7 @@ private Case[] cases(){
 		Case("LetRecursion","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else (λ(g:ℕ→ℕ).g(n sub 1)+1)(f)","λ(n:ℕ). n"),
 		Case("LetPair","μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (0,1) else (λ(p:ℕ×ℕ).(get(p,1),get(p,0)+get(p,1)))(f(n sub 1))","λ(n:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n))"),
 		// The argument is not read below zero, where it is not defined.
-		Case("LetUnread","μ(f:ℕ→ℕ).λ(n:ℕ).(λ(m:ℕ).if n=0 then 1 else 2*f(m))(n sub 1)","μ(f:ℕ→ℕ). λ(n:{n:ℕ | defined(n sub 1)}). [n=0]+[¬(n=0)]·(2·f(n sub 1))"),
+		Case("LetUnread","μ(f:ℕ→ℕ).λ(n:ℕ).(λ(m:ℕ).if n=0 then 1 else 2*f(m))(n sub 1)","λ(n:ℕ). undefined(ℕ)"),
 		// Functions of several arguments, each bound by a λ: the recursions on
 		// the tuples of their arguments, applied to them.
 		Case("CurriedCount","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). a+n"),
@@ -278,6 +278,11 @@ private Case[] cases(){
 		Case("ComponentMixed","μ(f:ℕ→ℕ×ℝ).λ(n:ℕ).if n=0 then ((1,0):ℕ×ℝ) else ((2*get(f(n sub 1),0),get(f(n sub 1),1)+get(f(n sub 1),0)):ℕ×ℝ)","λ(n:ℕ). ((2^n,(2^n-1:ℝ)):ℕ×ℝ)"),
 		Case("ComponentToggle","μ(f:ℕ→ℕ×𝔹).λ(n:ℕ).if n=0 then ((0,true):ℕ×𝔹) else ((get(f(n sub 1),0)+n,¬get(f(n sub 1),1)):ℕ×𝔹)","λ(n:ℕ). ((floorN(n·(1/2·n+1/2)),n=0∨denominator(1/2·n)=1):ℕ×𝔹)"),
 		Case("ComponentGroups","μ(f:ℕ→ℝ×ℝ×ℝ).λ(n:ℕ).if n=0 then (1,0,0) else (get(f(n sub 1),0)/2+get(f(n sub 1),1)/2,get(f(n sub 1),0)/2+get(f(n sub 1),1)/2,get(f(n sub 1),2)+get(f(n sub 1),0)*n)","λ(n:ℕ). ([n=0]·(1/2)+1/2,[n=0]·(-1/2)+1/2,(n·(1/4·n+1/4)+[n≠0]·(1/2):ℝ))"),
+		// Factors that read the argument less one, which is where it is not zero.
+		Case("PredecessorProduct","μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else g(n sub 1)*((n sub 1:ℝ)+1)","λ(n:ℕ). tgamma(n+1)"),
+		Case("PredecessorNatural","μ(g:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else g(n sub 1)*((n sub 1)+1)","λ(n:ℕ). floorN(tgamma(n+1))"),
+		Case("PredecessorOdd","μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else g(n sub 1)*(2*(n sub 1:ℝ)+1)","λ(n:ℕ). tgamma(1/2)⁻¹·2^n·tgamma(n+1/2)"),
+		Case("PredecessorPair","μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (0,1) else (get(f(n sub 1),0)+1,get(f(n sub 1),1)*(get(f(n sub 1),0)+1))","λ(n:ℕ). (n,floorN(tgamma(n+1)))"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -317,8 +322,8 @@ private Case[] cases(){
 		Case("AscendingOpen","λ(m:ℕ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+1))","λ(m:ℕ). λ(p:ℕ×ℝ). [¬(m≤(get(p,0)))]·((get(p,1))+(m sub (get(p,0))))+[m≤(get(p,0))]·(get(p,1))"),
 		Case("AscendingFree","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)*3))","λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·((get(p,1))·3^(n sub (get(p,0))))+[n≤(get(p,0))]·(get(p,1))"),
 		Case("AscendingParameter","λ(m:ℕ).λ(c:ℝ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,c*get(p,1))))((0,1))","λ(m:ℕ). λ(c:ℝ). [m≠0]·([m≤1]·c+[2≤m]·(c·c^(m sub 1)))+[m=0]"),
-		Case("AscendingFactorial","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m≠0]·(m·tgamma(m))+[m=0]"),
-		Case("AscendingFactorialNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·floorN(m·tgamma(m))"),
+		Case("AscendingFactorial","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m≠0]·tgamma(m+1)+[m=0]"),
+		Case("AscendingFactorialNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·floorN(tgamma(m+1))"),
 		Case("NestedAscending","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)+(μ(g:ℕ×ℝ→ℝ).λ(q:ℕ×ℝ).if get(q,0)≥get(p,0) then get(q,1) else g((get(q,0)+1,get(q,1)+1)))((0,0)))))((0,0))","λ(n:ℕ). (n·(1/2·n-1/2):ℝ)"),
 		Case("NestedDescending","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+(μ(g:ℕ×ℝ→ℝ).λ(q:ℕ×ℝ).if get(q,0)=0 then get(q,1) else g((get(q,0) sub 1,get(q,1)+1)))((get(p,0),0)))))((n,0))","λ(n:ℕ). (n·(1/2·n+1/2):ℝ)"),
 		Case("ThresholdFactorial","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((m,1))","λ(m:ℕ). [2≤m]·(m·tgamma(m))+[m≤1]"),
@@ -740,6 +745,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("TupleChoice")==0) enforce(proof.indexOf("Recursion.choice_conditional ")>=0,c.name~" missing choice of tuples");
 		if(c.name.indexOf("TupleTotal")==0) enforce(proof.indexOf("SetFixed.defined_choice ")>=0,c.name~" missing domain of a choice of tuples");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
+		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");
 		if(c.name.indexOf("Accumulate")==0&&c.name.indexOf("Accumulator")!=0||c.name.indexOf("Polynomial")==0) enforce(proof.indexOf("Accumulate.value_of_rows ")>=0,c.name~" missing recursions on the coefficients");
 		if(c.name.indexOf("Kept")==0) enforce(proof.indexOf("Recursion.fixed_kept ")>=0,c.name~" missing recursion on some components of the state");
 		if(c.name.indexOf("Let")==0) enforce(proof.indexOf(".beta ")>=0,c.name~" missing reduced application");

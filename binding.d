@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1475,6 +1475,31 @@ final class Bindings{
 		if(p.op!=BoundOp.apply||nodes[p.a].op!=BoundOp.variable||nodes[p.a].data!=k+1) return uint.max;
 		argument=p.b; return cast(uint)i;
 	}
+	// Whether the rows λ n. … of a recursion are those of a product ∏(i<n). x, a
+	// choice between numbers that is not written with masks.
+	private bool indexedProduct(uint rows){
+		Sort sort; auto body=nodes[rows].op==BoundOp.lambda?nodes[rows].a:uint.max;
+		return body!=uint.max&&nodes[body].op==BoundOp.conditional&&pool.scalarSort(type(at(body)),sort)&&sort!=Sort.boolean;
+	}
+	// Whether the rows λ n. … of a recursion on the naturals read n sub c, for a
+	// literal c, elsewhere than in an argument of a call.
+	private bool readsPredecessor(uint rows){
+		if(nodes[rows].op!=BoundOp.lambda||pool.view(types[nodes[rows].type]).fields[0]!=scalarType(Sort.natural)) return false;
+		Table!(uint,bool) seen;
+		bool go(uint x,uint k){
+			if(seen.get(x,false)||!depends(at(x),k)) return false;
+			seen.set(x,true); auto q=nodes[x]; ulong c;
+			if(primitiveOp(x,Op.builtin)&&arena.view(arena.at(q.data)).value==Builtin.subN&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k&&naturalLiteral(q.b,c)) return true;
+			if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1) return false;
+			foreach(y;[q.a,q.b,q.c]) if(y!=uint.max&&go(y,bindsVariable(q.op)?k+1:k)) return true;
+			return false;
+		}
+		return go(nodes[rows].a,0);
+	}
+	// Above zero while a recursion is tried with its rows normalized.
+	private uint normalizedRows;
+	// The rows that such recursions are solved in, or uint.max.
+	private Table!(uint,uint) normalizedForms;
 	// The components of a recursion on tuples in groups of those that read each
 	// other, each after the groups that it reads: its rows choose between
 	// tuples and calls, and read the recursion through components of its calls
@@ -19604,7 +19629,7 @@ final class Bindings{
 	private uint searchesCut;
 	private uint searchState(bool domains){
 		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,openGuards>0,
-			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,rangeExpansionLimit];
+			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit];
 		foreach(list;[unpeeled,unthresholded,asTheyAre,reflected]) s~=cast(uint)list.length~list;
 		auto key=s.idup,known=key in searchStates; if(known) return *known;
 		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
@@ -37192,6 +37217,41 @@ final class Bindings{
 			if(current.op==BoundOp.fixed&&steps<budget){
 				uint proof; auto plain=withoutApplications(at(result.output),proof);
 				if(plain.id!=result.output){ ++steps; chain~=RewriteFrame(t.id,result.output,result.proof,proof); return Result(plain.id,uint.max); }
+				// One that is not solved as it is written, whose rows read its argument
+				// less a number otherwise than in calls, as (n sub 1)+1 does, reads
+				// them normalized, where n sub 1 is n-1 wherever n is not zero, for any
+				// values of the recursion, where it is solved so.
+				// An indexed product keeps the binder that it is written with.
+				if(domains&&forwardSearch&&!normalizedRows&&!indexedProduct(current.a)&&readsPredecessor(current.a)&&programBody(at(current.a))){
+					// The form of the rows that it is solved in, or none, kept for the
+					// searches that ask again.
+					auto known=normalizedForms.get(result.output,uint.max-1),rows=at(current.a);
+					if(known==uint.max-1){
+						++normalizedRows; scope(exit) --normalizedRows; known=uint.max;
+						// Whether the other rules solve it, where this one is not tried.
+						auto direct=searched(at(result.output),forwardSearch,domains);
+						auto normal=!direct.exhausted&&!containsFixed(direct.output)?uint.max:tryForward(rows);
+						if(normal!=uint.max&&normal!=rows.id&&nodes[normal].op==BoundOp.lambda&&!readsPredecessor(normal)){
+							// As the solvers read them, or as they are normal.
+							auto body=at(nodes[normal].a),friendly=inheritHint(rows,type(body)==scalarType(Sort.real_)?lambda(solverRows(body)):at(normal));
+							foreach(form;friendly.id==normal||tryForward(friendly)!=normal?[at(normal)]:[friendly,at(normal)]){
+								auto normalized=admittedFixed(inheritHint(rows,form),false); if(normalized==BoundTerm.init) continue;
+								auto solved=tryForward(inheritHint(at(result.output),normalized));
+								if(solved!=uint.max&&!containsFixed(solved)){ known=form.id; break; }
+							}
+						}
+						normalizedForms.set(result.output,known);
+					}
+					if(known!=uint.max){
+						auto forth=visit(rows,depth+1),back=forth.output==known?Result(known,uint.max):visit(at(known),depth+1);
+						if(forth.output==back.output){
+							auto normalized=inheritHint(at(result.output),functionFixed(inheritHint(rows,at(known)),false));
+							proof=forth.output==known?forth.proof:emit(BindingRule.trans,rows.id,known,forth.proof,emit(BindingRule.converse,forth.output,known,back.proof));
+							++steps; chain~=RewriteFrame(t.id,result.output,result.proof,emit(BindingRule.congr,result.output,normalized.id,proof));
+							return Result(normalized.id,uint.max);
+						}
+					}
+				}
 			}
 			if(current.op==BoundOp.distributionInverseCover&&steps<budget){
 				auto first=nodes[current.a];
@@ -49019,6 +49079,7 @@ final class Bindings{
 					break;
 				}
 				case BindingRule.fixedComponents:stepPrefix~="set_option maxHeartbeats 4000000 in\n"; proof=".ofEq (fun ξ ρ => "~componentsProof(at(p.from),p.to,result.massReadings[p.extra])~")"; break;
+				case BindingRule.converse:proof=".ofEq (fun ξ ρ => (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ).symm)"; break;
 				case BindingRule.tupleChoice:{
 					// A tuple of choices on one test as the choice of tuples.
 					auto chosen=nodes[p.to],on=chosen.a;

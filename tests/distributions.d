@@ -4543,7 +4543,7 @@ private Case[] cases(){
 	Case("DiracRecursionLoop","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((m,0,1))","ℕ→Distribution(ℝ)","λ(m:ℕ). δ(-1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5))"),
 	Case("DiracRecursionLoopAt","(μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,2*get(p,1)+1)))((3,1))","Distribution(ℝ)","δ(15:ℝ)"),
 	Case("DiracRecursionLoopFunction","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,2*get(p,1)+1))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ(((get(p,1))+1)·2^(get(p,0))-1)"),
-	Case("DiracRecursionClimb","λ(m:ℕ).(μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)≥m then δ(get(p,1)) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","ℕ→Distribution(ℕ)","λ(m:ℕ). δ([m=0]+[m≠0]·floorN(m·tgamma(m)))"),
+	Case("DiracRecursionClimb","λ(m:ℕ).(μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)≥m then δ(get(p,1)) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","ℕ→Distribution(ℕ)","λ(m:ℕ). δ([m=0]+[m≠0]·floorN(tgamma(m+1)))"),
 	Case("DiracRecursionCountdown","λ(m:ℕ).(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(7) else f(n sub 1))(m)","ℕ→Distribution(ℕ)","λ(m:ℕ). δ(7)"),
 	Case("DiracRecursionDivergent","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).if x=0 then δ((1:ℝ)) else f(x+1))(n))","ℕ→ℝ","λ(n:ℕ). [n=0]"),
 	Case("DiracRecursionChoice","λ(b:𝔹).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).δ(if b then 2*v else 3*v))","𝔹→ℕ→Distribution(ℝ)","λ(b:𝔹). λ(n:ℕ). δ(([b]·2+[¬b]·3:ℕ)^n:ℝ)"),

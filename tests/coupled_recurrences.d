@@ -21,7 +21,7 @@ private Case[] cases(){ return [
  Case("Complex","μ(f:ℕ→ℂ^2).λ(n:ℕ).if n=0 then ((0:ℂ),0) else (2*get(f(n sub 1),0)+get(f(n sub 1),1)+1,get(f(n sub 1),1)+1)"),
  Case("Parameters","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (a,b) else (c*get(f(n sub 1),0)+get(f(n sub 1),1)+d,get(f(n sub 1),1)+1)","a:ℕ,b:ℕ,c:ℕ,d:ℕ"),
  Case("PartialSeed","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0 sub 1,0) else (get(f(n sub 1),0)+1,get(f(n sub 1),1)+1)","",true,"SetFixed.defined_cons"),
- Case("Nonlinear","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)*get(f(n sub 1),1),get(f(n sub 1),1)+1)","",false),
+ Case("Nonlinear","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)*get(f(n sub 1),1),get(f(n sub 1),1)+1)","",true,"Recursion.read_component"),
  Case("WrongLag","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0,0) else (get(f(n sub 2),0)+1,get(f(n sub 1),1)+1)","",true,"SetFixed.defined_cons"),
  Case("OutOfBounds","μ(f:ℕ→ℕ^2).λ(n:ℕ).if n=0 then (0,0) else (get(f(n sub 1),2)+1,get(f(n sub 1),1)+1)","",false)
 ];}
