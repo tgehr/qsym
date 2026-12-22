@@ -238,6 +238,7 @@ import QSym.SummationDefined
 import QSym.SummationGuard
 import QSym.SummationBounds
 import QSym.SummationAlgebra
+import QSym.SummationPoint
 import QSym.SummationRangeWeight
 import QSym.SummationShiftedTail
 import QSym.SummationNaturalParameterTail

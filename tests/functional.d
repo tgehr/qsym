@@ -398,6 +398,10 @@ private Case[] cases(){
 		Case("NotOrderChoice","λ(h:ℕ→ℝ).if h(0)≤h(1) then h(2) else h(3)","λ(h:ℕ→ℝ). [h(1)<h(0)]·h(3)+[h(0)≤h(1)]·h(2)"),
 		Case("NotOrderGuard","λ(h:ℕ→ℝ).guard(¬(h(0)<0),h(1))","λ(h:{h:ℕ→ℝ | 0≤h(0)}). h(1)"),
 		Case("NotOrderVariables","λ(f:ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).if k<n then f(k) else f(n)","λ(f:ℕ→ℕ). λ(n:ℕ). λ(k:ℕ). [k<n]·f(k)+[n≤k]·f(n)"),
+		Case("PointSumCall","λ(g:ℕ→ℝ).λ(k:ℕ).∑(x:ℕ).if x+1=k then g(x) else 0","λ(g:ℕ→ℝ). λ(k:ℕ). [k≠0]·g(1·k sub 1)"),
+		Case("PointSumBelow","λ(n:ℕ).λ(k:ℕ).∑(x:ℕ).if x<n then (if x=k then (x:ℝ) else 0) else 0","λ(n:ℕ). λ(k:ℕ). ([k<n]·k:ℝ)"),
+		Case("PointSumNested","λ(n:ℕ).∑(x:ℕ).∑(y:ℕ).[x+y=n]","λ(n:ℕ). (n+1:ℝ)"),
+		Case("PointSumTwo","λ(q:ℝ).λ(n:ℕ).∑(i:ℕ).([i+1=n]·q^i+[i+2=n]·q^i)","λ(q:ℝ). λ(n:ℕ). [2≤n]·q^(n sub 2)+[n≠0]·q^(n sub 1)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

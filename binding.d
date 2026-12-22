@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1611,6 +1611,103 @@ final class Bindings{
 	private BoundTerm componentSelector(Scope outer,TypeId of,size_t i){
 		auto c=push(push(outer,of),pool.view(of).fields[0]);
 		return lambda(lambda(get(apply(variable(c,1),variable(c,0)),scalar(c,arena.natural_(i)))));
+	}
+	// The multiples of the index of a series in an integer term, or in a
+	// natural one that is embedded, and what is left of it: the term is
+	// plus·i + first less minus·i + second for naturals, or plus·i + first.
+	// With names for the terms, the proof of this.
+	private static struct IndexSides { long plus,minus; BoundTerm first,second; string proof; }
+	private bool indexSides(uint id,bool natural,Scope ctx,ref IndexSides r,string delegate(uint,bool) @safe named){
+		auto q=nodes[id]; Number v; enum long bound=1L<<20;
+		BoundTerm number(long k){ return scalar(ctx,arena.natural_(k)); }
+		BoundTerm call(Builtin f,BoundTerm x,BoundTerm y){ auto z=arena.natural_(0); return primitive(arena.call(f,[z,z]),[x,y]); }
+		bool literal(uint x,out long value){
+			if(nodes[x].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[x].data),v)||!v.im.zero||!v.re.small) return false;
+			value=v.re.integer; return value<=bound&&value>=-bound;
+		}
+		// The function of the index that a part is.
+		string part(uint x){ return named(x,natural); }
+		long c; import std.conv:to;
+		if(q.op==BoundOp.variable&&q.data==0){
+			if(!natural) return false;
+			r=IndexSides(1,0,number(0),number(0),"Summation.split_index"); return true;
+		}
+		if(!natural&&literal(id,c)){
+			r=IndexSides(0,0,number(c>0?c:0),number(c<0?-c:0),"(Summation.split_"~(c<0?"negative ":"positive ")~to!string(c<0?-c:c)~" rfl)"); return true;
+		}
+		// A scalar without the index, along its sums and multiples of naturals.
+		if(!natural&&q.op==BoundOp.scalar){
+			bool open(Term t,ref IndexSides r){
+				auto n=arena.view(t); long c;
+				if(arena.isNumber(t)){
+					if(!literalNumber(t,v)||!v.im.zero||!v.re.small||v.re.integer>bound||v.re.integer<-bound) return false;
+					c=v.re.integer; r=IndexSides(0,0,number(c>0?c:0),number(c<0?-c:0),"(Summation.split_"~(c<0?"negative ":"positive ")~to!string(c<0?-c:c)~" rfl)"); return true;
+				}
+				if(n.op!=Op.builtin) return false;
+				if(n.value==Builtin.castNZ){
+					auto rest=scalar(ctx,arena.viewChild(t,0)); r=IndexSides(0,0,rest,number(0),named is null?null:"(Summation.split_natural "~named(rest.id,false)~")"); return true;
+				}
+				if(n.value==Builtin.addZ){
+					IndexSides x,y; if(!open(arena.viewChild(t,0),x)||!open(arena.viewChild(t,1),y)) return false;
+					r=IndexSides(0,0,call(Builtin.addN,x.first,y.first),call(Builtin.addN,x.second,y.second),"(Summation.split_add "~x.proof~" "~y.proof~")"); return true;
+				}
+				if(n.value==Builtin.mulZ&&literalNumber(arena.viewChild(t,0),v)&&v.im.zero&&v.re.small&&v.re.integer<=bound&&v.re.integer>=-bound){
+					c=v.re.integer; IndexSides x; if(!open(arena.viewChild(t,1),x)) return false;
+					auto m=c<0?-c:c,first=call(Builtin.mulN,number(m),x.first),second=call(Builtin.mulN,number(m),x.second);
+					r=c<0?IndexSides(0,0,second,first):IndexSides(0,0,first,second);
+					r.proof="(Summation.split_"~(c<0?"opposite ":"multiple ")~to!string(m)~" rfl "~x.proof~")"; return true;
+				}
+				return false;
+			}
+			return open(arena.at(q.data),r);
+		}
+		if(natural&&!depends(at(id),0)){
+			auto rest=dropIndex(at(id)); r=IndexSides(0,0,rest,number(0),named is null?null:"(Summation.split_natural "~named(rest.id,false)~")"); return true;
+		}
+		if(!primitiveOp(id,Op.builtin)) return false;
+		auto f=arena.view(arena.at(q.data)).value;
+		if(!natural&&f==Builtin.castNZ) return indexSides(q.a,true,ctx,r,named);
+		if(f==(natural?Builtin.addN:Builtin.addZ)){
+			IndexSides x,y; if(!indexSides(q.a,natural,ctx,x,named)||!indexSides(q.b,natural,ctx,y,named)||x.plus+y.plus>bound||x.minus+y.minus>bound) return false;
+			r=IndexSides(x.plus+y.plus,x.minus+y.minus,call(Builtin.addN,x.first,y.first),call(Builtin.addN,x.second,y.second),
+				named is null?null:"(Summation.split_"~(natural?"sum":"add")~" (E := "~part(q.a)~") (F := "~part(q.b)~") "~x.proof~" "~y.proof~")"); return true;
+		}
+		if(f==(natural?Builtin.mulN:Builtin.mulZ)&&literal(q.a,c)){
+			IndexSides x; if(!indexSides(q.b,natural,ctx,x,named)) return false;
+			auto m=c<0?-c:c; if((x.plus|x.minus)&&m>bound/(x.plus|x.minus)) return false;
+			auto first=call(Builtin.mulN,number(m),x.first),second=call(Builtin.mulN,number(m),x.second);
+			r=c<0?IndexSides(m*x.minus,m*x.plus,second,first):IndexSides(m*x.plus,m*x.minus,first,second);
+			if(named !is null) r.proof="(Summation.split_"~(natural?"times":c<0?"opposite":"multiple")~" (E := "~part(q.b)~") "~to!string(m)~(natural?" ":" rfl ")~x.proof~")";
+			return true;
+		}
+		return false;
+	}
+	private bool indexLine(uint id,bool natural,bool embedded_,Scope ctx,ref IndexSides r,string delegate(uint,bool) @safe named){
+		auto q=nodes[id]; Number v; enum long bound=1L<<20; import std.conv:to;
+		BoundTerm call(Builtin f,BoundTerm[] x...){ Term[] s; foreach(a;builtinInfo(f).args) s~=arena.number(Number(0),a); return primitive(arena.call(f,s),x.dup); }
+		auto there=embedded_?"Summation.natural_there ":"Summation.integer_there ";
+		if(q.op==BoundOp.variable&&q.data==0){
+			if(natural!=embedded_) return false;
+			r=IndexSides(1,0,scalar(ctx,arena.integer(0)),BoundTerm.init,"(Summation.line_index "~there~")"); return true;
+		}
+		if(!depends(at(id),0)){
+			auto rest=dropIndex(at(id)); if(natural) rest=call(Builtin.castNZ,rest);
+			r=IndexSides(0,0,rest,BoundTerm.init,named is null?null:"(Summation.line_constant "~there~named(rest.id,false)~")"); return true;
+		}
+		if(!primitiveOp(id,Op.builtin)) return false;
+		auto f=arena.view(arena.at(q.data)).value;
+		if(!natural&&f==Builtin.castNZ) return indexLine(q.a,true,embedded_,ctx,r,named);
+		if(f==(natural?Builtin.addN:Builtin.addZ)){
+			IndexSides x,y; if(!indexLine(q.a,natural,embedded_,ctx,x,named)||!indexLine(q.b,natural,embedded_,ctx,y,named)||x.plus+y.plus>bound||x.plus+y.plus<-bound) return false;
+			r=IndexSides(x.plus+y.plus,0,call(Builtin.addZ,x.first,y.first),BoundTerm.init,
+				named is null?null:"(Summation.line_"~(natural?"sum ":"add ")~there~" (E := "~named(q.a,natural)~") (F := "~named(q.b,natural)~") "~x.proof~" "~y.proof~")"); return true;
+		}
+		if(f==(natural?Builtin.mulN:Builtin.mulZ)&&nodes[q.a].op==BoundOp.scalar&&literalNumber(arena.at(nodes[q.a].data),v)&&v.im.zero&&v.re.small&&v.re.integer<=bound&&v.re.integer>=-bound){
+			auto c=v.re.integer; IndexSides x; if(!indexLine(q.b,natural,embedded_,ctx,x,named)||x.plus>1024||x.plus<-1024) return false;
+			r=IndexSides(c*x.plus,0,call(Builtin.mulZ,scalar(ctx,arena.integer(c)),x.first),BoundTerm.init,
+				named is null?null:"(Summation.line_"~(natural?"times ":"multiple ")~there~" (E := "~named(q.b,natural)~") ("~to!string(c)~") "~x.proof~")"); return true;
+		}
+		return false;
 	}
 	// The recursions that are read as they are while a reading in another form
 	// is tried.
@@ -27390,6 +27487,71 @@ final class Bindings{
 			}
 			return witness;
 		}
+		// The tests that an integer term of the index of a sum vanishes which its
+		// terms stand under, in their masks, conjunctions, products and embeddings.
+		bool indexTest(uint id){ return primitiveOp(id,Op.not_)&&primitiveOp(nodes[id].a,Op.builtin)&&arena.view(arena.at(nodes[nodes[id].a].data)).value==Builtin.nonzeroZ&&depends(at(id),0); }
+		bool maskedByTest(uint body){ return primitiveOp(body,Op.mask)&&indexTest(nodes[body].a); }
+		uint[] indexTests(BoundTerm body){
+			uint[] tests;
+			void find(uint id){
+				auto q=nodes[id]; if(q.op!=BoundOp.primitive||!depends(at(id),0)||tests.length>=4) return;
+				if(indexTest(id)){ foreach(x;tests) if(x==id) return; tests~=id; return; }
+				auto f=arena.view(arena.at(q.data)); Sort sort;
+				if(q.b==uint.max){ if(f.op!=Op.not_) find(q.a); }
+				else if(f.op==Op.and_||f.op==Op.mask){ find(q.a); find(q.b); }
+				else if(pool.scalarSort(type(at(id)),sort)&&sort!=Sort.boolean){
+					auto product=arena.view(scalarOperator(type(at(id)),TensorOp.mul));
+					if(f.op==product.op&&f.value==product.value){ find(q.a); find(q.b); }
+				}
+			}
+			find(body.id); return tests;
+		}
+		// For a series whose terms vanish unless a·i+c=t for the index i, with
+		// naturals c and t, or i=t for an integer t: the term at the solution
+		// where there is one, which of these forms the test has, whether it is the
+		// mask of all the terms, the function of the terms where it holds, c, t,
+		// a, the test, and otherwise the proof that the terms vanish where it does
+		// not hold, the zero there, and the terms with a variable for the test.
+		uint[] pointReading(BoundTerm sum,uint depth){
+			uint[] none; auto fn=node(at(node(sum).a)); if(fn.op!=BoundOp.lambda) return none;
+			auto body=at(fn.a),row=context(body),ctx=context(sum),index=type(variable(row,0)),field=type(sum); Sort sort;
+			bool natural=index==scalarType(Sort.natural); if(!natural&&index!=scalarType(Sort.integer)||!pool.scalarSort(field,sort)) return none;
+			bool direct=maskedByTest(body.id);
+			foreach(test;direct?[node(body).a]:indexTests(body)){
+				IndexSides sides; auto side=nodes[nodes[test].a].a;
+				BoundTerm call(Builtin f,BoundTerm[] x...){ Term[] s; foreach(a;builtinInfo(f).args) s~=arena.number(Number(0),a); return primitive(arena.call(f,s),x.dup); }
+				BoundTerm c,t,point,condition; uint kind,a=1;
+				if(natural&&indexSides(side,false,ctx,sides,null)&&(sides.plus==0)!=(sides.minus==0)){
+					bool opposite=sides.plus==0; a=cast(uint)(opposite?sides.minus:sides.plus); c=opposite?sides.second:sides.first; t=opposite?sides.first:sides.second;
+					kind=a==1?0:1; condition=call(Builtin.leN,c,t); point=call(Builtin.subN,t,c);
+					if(kind) point=call(Builtin.divN,point,scalar(ctx,arena.natural_(a)));
+				}else{
+					sides=IndexSides.init; if(!indexLine(side,false,natural,ctx,sides,null)||sides.plus!=1&&sides.plus!=-1) continue;
+					kind=natural?2:3; t=sides.plus==1?call(Builtin.mulZ,scalar(ctx,arena.integer(-1)),sides.first):sides.first; point=t; a=sides.plus==1?0:1;
+					if(natural){ condition=call(Builtin.leZ,scalar(ctx,arena.integer(0)),t); point=call(Builtin.floorN,call(Builtin.castQR,call(Builtin.castZQ,t))); }
+				}
+				// The terms with the test true, and with a variable for it.
+				auto open=push(row,scalarType(Sort.boolean)); uint[] outer; foreach(i;0..contexts[row.index].length) outer~=cast(uint)(i+1);
+				BoundTerm tested(uint id,bool holds){
+					if(id==test) return holds?scalar(row,arena.boolean(true)):variable(open,0);
+					auto q=nodes[id]; if(q.op!=BoundOp.primitive||!depends(at(id),0)) return holds?at(id):rename(at(id),open,outer);
+					auto x=tested(q.a,holds); return primitive(arena.at(q.data),q.b==uint.max?[x]:[x,tested(q.b,holds)]);
+				}
+				auto zero=arena.number(Number(0),sort),mask=arena.mask(arena.boolean(false),zero),terms=inheritHint(at(node(sum).a),lambda(direct?at(node(body).b):tested(body.id,true)));
+				uint[] away;
+				if(!direct){
+					auto off=visit(lambda(primitive(mask,[primitive(arena.not_(arena.boolean(false)),[at(test)]),body])),depth+1);
+					if(nodes[off.output].op!=BoundOp.lambda||nodes[nodes[off.output].a].op!=BoundOp.scalar) continue;
+					// Zero, also as the embedding of one.
+					auto nothing=arena.at(nodes[nodes[off.output].a].data),v=simplify(arena,nothing,Options(DensityMode.preserve,false));
+					if(v.exhausted||!arena.isNumber(v.output)||!arena.number(v.output).zero||sort==Sort.complex&&nothing!=zero) continue;
+					away=[off.proof,nothing.id,tested(body.id,false).id];
+				}
+				auto read=kind==1?inheritHint(terms,lambda(primitive(mask,[at(test),at(node(terms).a)]))):terms,value=apply(read,point); if(condition!=BoundTerm.init) value=primitive(mask,[condition,value]);
+				return [value.id,kind,direct,terms.id,c==BoundTerm.init?uint.max:c.id,t.id,a,test]~away;
+			}
+			return none;
+		}
 		bool boundedMask(BoundNode x){
 			if(x.op!=BoundOp.primitive||arena.view(arena.at(x.data)).op!=Op.mask) return false;
 			auto p=nodes[x.a]; if(p.op!=BoundOp.primitive) return false;
@@ -35476,6 +35638,26 @@ final class Bindings{
 					extra=cast(uint)limits.length; limits~=LimitSolution(body,next.id,bottom);
 				}
 			}
+			// Terms that vanish unless a linear test on the index holds, under other
+			// tests and factors or below a bound, leave the one at its solution.
+			if(steps<budget&&(current.op==BoundOp.summation||current.op==BoundOp.finiteSum)&&nodes[current.a].op==BoundOp.lambda){
+				Sort sort; auto whole=at(result.output),terms=at(nodes[current.a].a); bool finite=current.op==BoundOp.finiteSum;
+				if(pool.scalarSort(types[current.type],sort)&&(finite||!maskedByTest(terms.id))&&indexTests(terms).length){
+					if(finite){
+						auto row=context(terms); uint[] outer; foreach(i;0..contexts[ctx.index].length) outer~=cast(uint)(i+1);
+						auto zero=arena.natural_(0),below=primitive(arena.call(Builtin.ltN,[zero,zero]),[variable(row,0),rename(at(current.b),row,outer)]);
+						whole=summation(inheritHint(at(current.a),lambda(primitive(arena.mask(arena.boolean(false),arena.number(Number(0),sort)),[below,terms]))));
+					}
+					auto reading=pointReading(whole,depth);
+					if(reading.length){
+						massReadings~=reading; ++steps;
+						auto sp=emit(BindingRule.sumPoint,whole.id,reading[0],uint.max,uint.max,cast(uint)(massReadings.length-1));
+						if(finite) sp=emit(BindingRule.trans,result.output,reading[0],emit(BindingRule.converse,result.output,whole.id,emit(BindingRule.sumRange,whole.id,result.output,uint.max,uint.max,current.b)),sp);
+						chain~=RewriteFrame(t.id,result.output,result.proof,sp);
+						return Result(reading[0],uint.max);
+					}
+				}
+			}
 			if(steps<budget&&(current.op==BoundOp.summation||current.op==BoundOp.finiteSum)&&nodes[current.a].op==BoundOp.lambda){
 				bool swap,finite=current.op==BoundOp.finiteSum;
 				next=selectRealIndex(at(current.a),finite?at(current.b):BoundTerm.init,swap);
@@ -35843,6 +36025,17 @@ final class Bindings{
 						}
 						auto bound=predicate==Term.init?BoundTerm.init:find(body.a);
 						if(bound!=BoundTerm.init){ next=apply(inheritHint(at(current.a),lambda(at(body.b))),dropIndex(bound)); rule=BindingRule.sumDelta; }
+					}
+				}
+				// So do terms masked by the test alone.
+				if(next==BoundTerm.init&&steps<budget&&maskedByTest(nodes[current.a].a)){
+					auto reading=pointReading(at(result.output),depth);
+					if(reading.length){
+						massReadings~=reading; ++steps;
+						auto sp=emit(BindingRule.sumPoint,result.output,reading[0],uint.max,uint.max,cast(uint)(massReadings.length-1));
+						auto tail=visit(at(reading[0]),depth+1),rest=emit(BindingRule.trans,result.output,tail.output,sp,tail.proof);
+						result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
+						active.set(t.id,false);memo.set(t.id,result);return result;
 					}
 				}
 				// A series of a scalar of the index times a sum whose terms are scalars
@@ -41792,6 +41985,8 @@ final class Bindings{
 		foreach(p;result.proofs){
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.kernelCheckedAt) stack~=p.extra;
+			// The terms where the test holds, and with a variable for the test.
+			if(p.rule==BindingRule.sumPoint){ auto r=result.massReadings[p.extra]; stack~=r[3]; if(!r[2]) stack~=r[10]; }
 			if(p.rule==BindingRule.distributionSampledClass){
 				auto fn=at(nodes[nodes[p.from].a].a),checks=result.classifiedChecks[p.extra]; ClassifiedRetry row;
 				enforce(branchingCalls(fn,row,checks.reversed));
@@ -46182,6 +46377,31 @@ final class Bindings{
 						law="Eq.trans (congrArg (fun v => "~observe~") "~eq~") ("~law~")";
 					}
 					proof=".ofEq (fun ξ ρ => "~law~")"; break;
+				}
+				case BindingRule.sumPoint:{
+					auto reading=result.massReadings[p.extra]; auto kind=reading[1]; bool direct=reading[2]!=0; auto a=reading[6],test=reading[7],side=nodes[nodes[test].a].a;
+					auto sort=elementSort(types[n.type]),index=kind==3?"ℤ":"ℕ",ty=leanType(pool.view(type(at(n.a))).fields[0]);
+					auto w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ)) Summation.nat_weight_zero":"norm norm_zero";
+					string of(uint id){ return "(fun (i : "~index~") => "~name(id)~".eval ξ (Binding.Env.cons (a := "~ty~") (some i) ρ))"; }
+					// A part of the test as a function of the index, or a term without it.
+					string named(uint id,bool natural){ return context(at(id))==context(at(side))?of(id):"("~name(id)~".eval ξ ρ)"; }
+					IndexSides sides; auto ctx=context(at(p.from)); string fact;
+					if(kind<=1){
+						enforce(indexSides(side,false,ctx,sides,&named));
+						fact="("~(sides.plus?".inl ":".inr ")~sides.proof~" : Summation.Linear "~of(side)~" "~to!string(a)~" ("~name(reading[4])~".eval ξ ρ) ("~name(reading[5])~".eval ξ ρ))";
+					}else{
+						enforce(indexLine(side,false,kind==2,ctx,sides,&named));
+						fact="("~(sides.plus==1?"Summation.solved_plain ":"Summation.solved_opposite ")~sides.proof~" : Summation.Solved "~(kind==2?"(fun i : ℕ => Functions.castNZ.apply (some i))":"(fun i : ℤ => some i)")~" "~of(side)~" ("~name(reading[5])~".eval ξ ρ))";
+					}
+					auto law=["shifted","multiple","natural","integer"][kind],holds=nodes[reading[3]].a; string facts;
+					if(direct) facts=" (Summation.tested_mask _ "~of(holds)~") (Summation.freed_mask _ "~of(holds)~")";
+					else{
+						auto zero=sort==Sort.complex?"AffineRecurrence.zeroC":"((Numeric.calculate_sound ξ n"~to!string(reading[9])~" 0 rfl)"~(sort==Sort.real_?".trans (congrArg some Rat.cast_zero)":"")~")";
+						facts=" (Or.inl (fun i => (congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(reading[8])~" ξ ρ)) i).trans "~zero~"))"~
+							" (fun i h => congrArg (fun b => "~name(reading[10])~".eval ξ (Binding.Env.cons (a := .scalar .bool) b (Binding.Env.cons (a := "~ty~") (some i) ρ))) h)";
+					}
+					proof=".ofEq (fun ξ ρ => Summation."~law~"_point "~w~" "~of(nodes[n.a].a)~" "~of(holds)~" (E := "~of(side)~")"~facts~(kind==1?" "~to!string(a)~" (of_decide_eq_true rfl)":"")~
+						(kind<=1?" ("~name(reading[4])~".eval ξ ρ)":"")~" ("~name(reading[5])~".eval ξ ρ) "~fact~")"; break;
 				}
 				case BindingRule.sumDelta,BindingRule.sumDeltaOffset:
 					auto out_=nodes[p.to],sort=elementSort(types[n.type]),w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm",index=pool.view(type(at(n.a))).fields[0];

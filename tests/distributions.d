@@ -5123,6 +5123,7 @@ private Case[] cases(){
 	Case("RandomLoopGaussianSecond","λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else bindD(weightD(λ(x:ℝ).exp(-x*x/2)/sqrt(2*π),lebesgueD()),λ(u:ℝ).f(n sub 1)(a+u)))(n)(a)))","ℕ→ℝ→ℝ","λ(n:ℕ). λ(a:ℝ). a^2+n"),
 	// The probability of an event of the last point, a weight that is 0 at one
 	// point and 1 at another.
+	Case("GeometricPointShifted","λ(k:ℕ).massD(weightD(λ(v:ℕ).[v=k],sumD(λ(t:ℕ).scaleD((1/2)^(t+1),δ(t+1)))))","ℕ→ℝ","λ(k:ℕ). [k≠0]·(1/2)^k"),
 	Case("RandomEventZero","λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
 	Case("RandomEventPresent","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x≠0],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-(1/2)^n+1:ℝ)"),
 	Case("RandomEventParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (-p+1)^n"),
@@ -5937,7 +5938,7 @@ private Case[] cases(){
 	Case("DecreasingPairSameSamples","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹:ℝ)+[i=4]·1","ℝ","2"),
 	Case("DecreasingPairMisleadingPrefix","∑(i:ℕ).((i+1)⁻¹*(i+2)⁻¹*(if i=2 then 7 else 1):ℝ)","ℝ","3/2"),
 	Case("DecreasingPairLatePole","(λ(a:ℝ).∑(i:ℕ).(a+(i:ℝ))⁻¹*(a+1+(i:ℝ))⁻¹)(-2)","ℝ","undefined(ℝ)"),
-	Case("StatePositiveStartAtom","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ∑(i:ℕ). ([(k+i)=3]·(4·(k+1)⁻¹):ℝ)"),
+	Case("StatePositiveStartAtom","λ(k:ℕ).massD(weightD(λ(z:ℝ).[z=3],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ","λ(k:ℕ). ([k≤3]·(4·(k+1)⁻¹):ℝ)"),
 	Case("StatePositiveStartQuery","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(δ((n:ℝ)),scaleD(((n+2)/(n+1):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:ℝ). ([x=k+floorN(x-k)]·((k+1)⁻¹·(k+floorN(x-k)+1)):ℝ)"),
 	Case("StatePositiveExitAtom","λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k)))","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:ℝ). ([x=k+floorN(x-k)]·((k+floorN(x-k)+1)⁻¹·(k+floorN(x-k)+2)⁻¹·(k+1)):ℝ)"),
 	Case("StatePositiveExitMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).addD(scaleD((1/(n+2):ℝ),δ((n:ℝ))),scaleD(((n+1)/(n+2):ℝ),f(n+1))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
@@ -8081,7 +8082,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("Summation.undefined_term ")>=0&&certificate.indexOf("SummationLinearity.missing_at_application ")>=0,c.name);
 		if(c.name=="GapPairNatural"||c.name=="GapPairBillion")
 			enforce(certificate.indexOf(c.name=="GapPairNatural"?"Summation.match_rational_shift ":"Summation.match_rational_shift_Q ")>=0,c.name);
-		if(c.name=="PositiveBoundFractionSum"||c.name=="PositiveBoundSignedSum")
+		if(c.name=="PositiveBoundFractionSum"||c.name=="PositiveBoundShiftSum")
 			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
