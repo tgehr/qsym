@@ -54,6 +54,11 @@ package struct Walk {
     bool boolean(uint i, bool value) {
         return scalar(i,Op.boolLit,Sort.boolean) && a.view(a.at(node(i).data)).value == value;
     }
+    // The negation of a test, as it is or as the opposite order.
+    bool negation(uint i, uint test) {
+        if (i == absent || test == absent) return false;
+        return primitive(i,Op.not_) && node(i).a == test || b.opposite(test) == b.at(i);
+    }
     bool pair(uint i, out uint left, out uint right) {
         auto p = node(i), tail = node(p.b);
         if (p.op != BoundOp.pair || tail.op != BoundOp.vectorCons ||

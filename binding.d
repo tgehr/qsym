@@ -45,7 +45,7 @@ private enum BindingRule:ushort{
 	refl,congr,invariantCases,activeSelection,chooseN,definedChoose,popcount,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
-	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,appScalarUndefined,memberDomain,
+	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,notNot,notOrder,appScalarUndefined,memberDomain,
 	affineTest,
 	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumShiftedSquare,sumWeightedShiftedSquare,sumInvariantGuard,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
@@ -1090,13 +1090,15 @@ final class Bindings{
 		bool changed; return walk(outer.b,0,changed);
 	}
 	// The term with the masks of the same test as a mask around them dropped
-	// throughout, without proofs: the same term where there are none.
-	private BoundTerm absorbedThroughout(BoundTerm t,ref Table!(uint,uint) memo){
+	// throughout, without proofs: the same term where there are none. With
+	// `orders`, also with the negations of orders as the opposite orders.
+	private BoundTerm absorbedThroughout(BoundTerm t,ref Table!(uint,uint) memo,bool orders=false){
 		auto old=memo.get(t.id,uint.max); if(old!=uint.max) return at(old);
 		auto q=node(t); BoundTerm[] children; bool changed;
-		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=absorbedThroughout(at(c),memo); children~=r; changed|=r.id!=c; }
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=absorbedThroughout(at(c),memo,orders); children~=r; changed|=r.id!=c; }
 		auto current=changed?rebuild(t,context(t),children):t;
 		if(primitiveOp(current.id,Op.mask)){ auto next=absorbedMasks(current.id); if(next!=BoundTerm.init) current=next; }
+		if(orders&&primitiveOp(current.id,Op.not_)){ auto next=oppositeOrder(current.id); if(next!=BoundTerm.init) current=next; }
 		memo.set(t.id,current.id); return current;
 	}
 	// A closed bracket around an open guard leaves the common boundary
@@ -2586,6 +2588,25 @@ final class Bindings{
 		mask.b=payload.id;
 		return intern(mask);
 	}
+	// The name of an order with the one of its sort that holds where it fails.
+	private string orderTest(Term op,out Term opposite){
+		auto v=arena.view(op),x=arena.real_(0);
+		if(v.op==Op.le||v.op==Op.lt){ opposite=v.op==Op.le?arena.lt(x,x):arena.le(x,x); return v.op==Op.le?"leR":"ltR"; }
+		if(v.op!=Op.builtin) return null;
+		static immutable Builtin[2][3] pairs=[[Builtin.leN,Builtin.ltN],[Builtin.leZ,Builtin.ltZ],[Builtin.leQ,Builtin.ltQ]];
+		foreach(i,pair;pairs) foreach(j;0..2) if(v.value==pair[j]){
+			auto z=arena.number(Number(0),i==0?Sort.natural:i==1?Sort.integer:Sort.rational); opposite=arena.call(pair[1-j],[z,z]);
+			return (j?"lt":"le")~"NZQ"[i];
+		}
+		return null;
+	}
+	// The opposite of an order, and of the one that a term negates.
+	package BoundTerm opposite(uint id){
+		auto test=nodes[id]; Term order;
+		if(test.op!=BoundOp.primitive||!orderTest(arena.at(test.data),order).length) return BoundTerm.init;
+		return primitive(order,[at(test.b),at(test.a)]);
+	}
+	private BoundTerm oppositeOrder(uint id){ return opposite(nodes[id].a); }
 	private bool isTrue(uint id,bool value){
 		auto n=nodes[id]; if(n.op!=BoundOp.scalar) return false;
 		auto v=arena.view(arena.at(n.data)); return v.op==Op.boolLit&&v.value==value;
@@ -36296,6 +36317,9 @@ final class Bindings{
 				next=missingAlternative(at(result.output),extra);
 				if(next!=BoundTerm.init) rule=BindingRule.maskChoiceMissing;
 			}
+			// A test of what is no scalar negated twice, as the scalar simplifier
+			// reads that of a scalar.
+			if(next==BoundTerm.init&&primitiveOp(result.output,Op.not_)&&primitiveOp(current.a,Op.not_)){ next=at(nodes[current.a].a); rule=BindingRule.notNot; }
 			if(next==BoundTerm.init&&additive(current)){
 				string unused; next=maskedMissingSum(at(result.output),unused);
 				if(next!=BoundTerm.init) rule=BindingRule.maskMissingAbsorb;
@@ -37514,11 +37538,12 @@ final class Bindings{
 		}
 		if(prepared!=term) result.proof=emit(BindingRule.trans,term.id,result.output,settled,result.proof);
 		// In the normal form that a query reaches, not in the trials that the
-		// solvers make: the masks inside a mask that tests alike dropped.
+		// solvers make: the masks inside a mask that tests alike dropped, and the
+		// negations of orders written as orders.
 		// The normal form of what they expose is reached again, as of factors
 		// that a mask held apart.
 		if(normalizeNesting==1) foreach(round;0..3){
-			Table!(uint,uint) dry; auto cleaned=absorbedThroughout(at(result.output),dry);
+			Table!(uint,uint) dry; auto cleaned=absorbedThroughout(at(result.output),dry,true);
 			if(cleaned.id==result.output) break;
 			{
 				uint absorbedProof(BoundTerm t,out BoundTerm next){
@@ -37530,7 +37555,7 @@ final class Bindings{
 					bool any; foreach(i,c;children) any|=c.id!=[q.a,q.b,q.c][i];
 					if(any){ current=rebuild(t,context(t),children); congruence=emit(BindingRule.congr,t.id,current.id,parts[0],parts[1],parts[2]); }
 					if(current!=next){
-						auto step=emit(BindingRule.maskAbsorbed,current.id,next.id);
+						auto step=emit(primitiveOp(current.id,Op.not_)?BindingRule.notOrder:BindingRule.maskAbsorbed,current.id,next.id);
 						return congruence==uint.max?step:emit(BindingRule.trans,t.id,next.id,congruence,step);
 					}
 					return congruence;
@@ -46925,6 +46950,12 @@ final class Bindings{
 				case BindingRule.maskMissingAbsorb:{
 					string h; enforce(maskedMissingSum(at(p.from),h,true).id==p.to);
 					proof=".ofEq (fun ξ ρ => "~h~")"; break;
+				}
+				case BindingRule.notNot:
+					proof=".ofEq (fun ξ ρ => Binding.not_not_value ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
+				case BindingRule.notOrder:{
+					Term opposite; auto test=nodes[n.a];
+					proof=".ofEq (fun ξ ρ => Binding.not_"~orderTest(arena.at(test.data),opposite)~" ("~name(test.a)~".eval ξ ρ) ("~name(test.b)~".eval ξ ρ))"; break;
 				}
 				case BindingRule.maskChoiceZero:{
 					bool swap=(p.extra&1)!=0,neg=(p.extra&2)!=0;

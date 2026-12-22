@@ -75,6 +75,39 @@ theorem mask_missing_absorb {α : Type} [AddZeroClass α] (add : Option α → O
     | false => rw [off rfl]; cases missingFirst <;> simp [Value.mask,Value.add]
     | true => cases missingFirst <;> cases v <;> rfl
 
+theorem not_not_value (p : Option Bool) : Value.not (Value.not p) = p := by
+  rcases p with _ | _ | _ <;> rfl
+
+private theorem le_fails {α : Type} [LinearOrder α] (a b : α) {d : Decidable (a ≤ b)} {e : Decidable (b < a)} :
+    (!(@decide (a ≤ b) d)) = @decide (b < a) e := by
+  by_cases h : a ≤ b
+  · simp [h, not_lt.2 h]
+  · simp [h, not_le.1 h]
+private theorem lt_fails {α : Type} [LinearOrder α] (a b : α) {d : Decidable (a < b)} {e : Decidable (b ≤ a)} :
+    (!(@decide (a < b) d)) = @decide (b ≤ a) e := by
+  by_cases h : a < b
+  · simp [h, not_le.2 h]
+  · simp [h, not_lt.1 h]
+
+/-- An order fails where the opposite one holds, and both are missing where
+one of the two values is. -/
+theorem not_leR (x y : Option ℝ) : Value.not (Value.le x y) = Value.lt y x := by
+  rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | exact congrArg some (le_fails x y)
+theorem not_ltR (x y : Option ℝ) : Value.not (Value.lt x y) = Value.le y x := by
+  rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | exact congrArg some (lt_fails x y)
+theorem not_leN (x y : Option ℕ) : Value.not (Functions.leN.apply x y) = Functions.ltN.apply y x := by
+  rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | (simp only [Function2.apply, Functions.leN, Functions.ltN, Option.bind_some, if_true]; exact congrArg some (le_fails x y))
+theorem not_ltN (x y : Option ℕ) : Value.not (Functions.ltN.apply x y) = Functions.leN.apply y x := by
+  rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | (simp only [Function2.apply, Functions.ltN, Functions.leN, Option.bind_some, if_true]; exact congrArg some (lt_fails x y))
+theorem not_leZ (x y : Option ℤ) : Value.not (Functions.leZ.apply x y) = Functions.ltZ.apply y x := by
+  rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | (simp only [Function2.apply, Functions.leZ, Functions.ltZ, Option.bind_some, if_true]; exact congrArg some (le_fails x y))
+theorem not_ltZ (x y : Option ℤ) : Value.not (Functions.ltZ.apply x y) = Functions.leZ.apply y x := by
+  rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | (simp only [Function2.apply, Functions.ltZ, Functions.leZ, Option.bind_some, if_true]; exact congrArg some (lt_fails x y))
+theorem not_leQ (x y : Option ℚ) : Value.not (Functions.leQ.apply x y) = Functions.ltQ.apply y x := by
+  rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | (simp only [Function2.apply, Functions.leQ, Functions.ltQ, Option.bind_some, if_true]; exact congrArg some (le_fails x y))
+theorem not_ltQ (x y : Option ℚ) : Value.not (Functions.ltQ.apply x y) = Functions.leQ.apply y x := by
+  rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | (simp only [Function2.apply, Functions.ltQ, Functions.leQ, Option.bind_some, if_true]; exact congrArg some (lt_fails x y))
+
 /-- A mask under a guard that rules it out is zero under that guard,
 `guard(c=0,[c≠0]·x)`: where the guard holds the mask does not, whatever is
 under it. The evidence is the mask of the two conditions together around the

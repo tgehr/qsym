@@ -317,7 +317,7 @@ private Case[] cases(){
 		// accumulator that the recursion on one index reaches from the state
 		// in as many steps as the counter is short of the bound. The update
 		// may read the counter.
-		Case("AscendingLiteral","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥5 then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). [¬(5≤(get(p,0)))]·((get(p,1))+(5 sub (get(p,0)))·(1/2·(5 sub (get(p,0)))-1/2)+(get(p,0))·(5 sub (get(p,0))))+[5≤(get(p,0))]·(get(p,1))"),
+		Case("AscendingLiteral","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥5 then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). [(get(p,0))<5]·((get(p,1))+(5 sub (get(p,0)))·(1/2·(5 sub (get(p,0)))-1/2)+(get(p,0))·(5 sub (get(p,0))))+[5≤(get(p,0))]·(get(p,1))"),
 		Case("AscendingSum","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((0,0))","λ(m:ℕ). (m·(1/2·m-1/2):ℝ)"),
 		Case("AscendingSquares","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0)*get(p,0))))((0,0))","λ(m:ℕ). (m·(m·(1/3·m-1/2)+1/6):ℝ)"),
 		Case("AscendingBelow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)<m then f((get(p,0)+1,get(p,1)*2)) else get(p,1))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·2^m"),
@@ -329,8 +329,8 @@ private Case[] cases(){
 		Case("AscendingBaseRow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1)+get(p,0) else f((get(p,0)+1,get(p,1)+1)))((0,0))","λ(m:ℕ). (2·m:ℝ)"),
 		Case("AscendingStart","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((2,0))","λ(m:ℕ). ([3≤m]·((m-2)·(1/2·m+1/2)):ℝ)"),
 		Case("AscendingOffset","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m+1 then get(p,1) else f((get(p,0)+1,get(p,1)+1)))((0,0))","λ(m:ℕ). (m+1:ℝ)"),
-		Case("AscendingOpen","λ(m:ℕ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+1))","λ(m:ℕ). λ(p:ℕ×ℝ). [¬(m≤(get(p,0)))]·((get(p,1))+(m sub (get(p,0))))+[m≤(get(p,0))]·(get(p,1))"),
-		Case("AscendingFree","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)*3))","λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·((get(p,1))·3^(n sub (get(p,0))))+[n≤(get(p,0))]·(get(p,1))"),
+		Case("AscendingOpen","λ(m:ℕ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+1))","λ(m:ℕ). λ(p:ℕ×ℝ). [(get(p,0))<m]·((get(p,1))+(m sub (get(p,0))))+[m≤(get(p,0))]·(get(p,1))"),
+		Case("AscendingFree","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥n then get(p,1) else f((get(p,0)+1,get(p,1)*3))","λ(p:ℕ×ℝ). [(get(p,0))<n]·((get(p,1))·3^(n sub (get(p,0))))+[n≤(get(p,0))]·(get(p,1))"),
 		Case("AscendingParameter","λ(m:ℕ).λ(c:ℝ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,c*get(p,1))))((0,1))","λ(m:ℕ). λ(c:ℝ). [m≠0]·([m≤1]·c+[2≤m]·(c·c^(m sub 1)))+[m=0]"),
 		Case("AscendingFactorial","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m≠0]·tgamma(m+1)+[m=0]"),
 		Case("AscendingFactorialNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)*(get(p,0)+1))))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·floorN(tgamma(m+1))"),
@@ -340,10 +340,10 @@ private Case[] cases(){
 		Case("ThresholdBelowTwo","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)<2 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((m,1))","λ(m:ℕ). [2≤m]·(m·tgamma(m))+[m≤1]"),
 		Case("ThresholdAboveOne","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)>1 then f((get(p,0) sub 1,get(p,1)*get(p,0))) else get(p,1))((m,1))","λ(m:ℕ). [2≤m]·(m·tgamma(m))+[m≤1]"),
 		Case("ThresholdFromTwo","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if 2≤get(p,0) then f((get(p,0) sub 1,get(p,1)*get(p,0))) else get(p,1))((m,1))","λ(m:ℕ). [2≤m]·(m·tgamma(m))+[m≤1]"),
-		Case("ThresholdSum","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). [¬((get(p,0))≤1)]·((get(p,1))+((get(p,0)) sub 1)·(1/2·((get(p,0)) sub 1)+3/2))+[(get(p,0))≤1]·(get(p,1))"),
-		Case("ThresholdBaseRow","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤2 then get(p,1)+get(p,0) else f((get(p,0) sub 1,2*get(p,1)))","λ(p:ℕ×ℝ). [¬((get(p,0))≤2)]·((get(p,1))·2^((get(p,0)) sub 2)+2)+[(get(p,0))≤2]·((get(p,1))+(get(p,0)))"),
+		Case("ThresholdSum","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). [1<(get(p,0))]·((get(p,1))+((get(p,0)) sub 1)·(1/2·((get(p,0)) sub 1)+3/2))+[(get(p,0))≤1]·(get(p,1))"),
+		Case("ThresholdBaseRow","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤2 then get(p,1)+get(p,0) else f((get(p,0) sub 1,2*get(p,1)))","λ(p:ℕ×ℝ). [2<(get(p,0))]·((get(p,1))·2^((get(p,0)) sub 2)+2)+[(get(p,0))≤2]·((get(p,1))+(get(p,0)))"),
 		Case("ThresholdNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((m,1))","λ(m:ℕ). [m≤1]+[2≤m]·floorN(m·tgamma(m))"),
-		Case("ThresholdInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)≤3 then get(p,1) else f((get(p,0) sub 1,get(p,1)-get(p,0)))","λ(p:ℕ×ℤ). [(get(p,0))≤3]·(get(p,1))+[¬((get(p,0))≤3)]·((get(p,1))+floor(((get(p,0)) sub 3)·(-1/2·((get(p,0)) sub 3)-7/2)))"),
+		Case("ThresholdInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)≤3 then get(p,1) else f((get(p,0) sub 1,get(p,1)-get(p,0)))","λ(p:ℕ×ℤ). [(get(p,0))≤3]·(get(p,1))+[3<(get(p,0))]·((get(p,1))+floor(((get(p,0)) sub 3)·(-1/2·((get(p,0)) sub 3)-7/2)))"),
 		Case("ThresholdAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((5,1))","120"),
 		Case("AscendingAtPoint","(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥4 then get(p,1) else f((get(p,0)+1,get(p,1)*2+get(p,0))))((0,1))","27"),
 		// A countdown whose update reads the counter and is affine in the

@@ -194,9 +194,9 @@ private Case[] cases(){
 		Case("ActiveGuardMaskedMissing","λ(h:ℕ→𝔹).λ(z:ℝ).[h(0)]·([guard(h(0),h(1))]·guard(h(1),z))","λ(h:ℕ→𝔹). λ(z:ℝ). [h(0)]·([h(1)]·z)"),
 		// A comparison of naturals that holds makes either side defined, and a
 		// guard by a conjunction loses the conjuncts that the mask implies.
-		Case("ActiveGuardNaturalBound","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n),get(p,1)+(n sub get(p,0)))","λ(n:ℕ). λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·((get(p,1))+(n sub (get(p,0))))"),
-		Case("ActiveGuardConjunct","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n)∧defined(n sub get(p,0)),get(p,1))","λ(n:ℕ). λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·(get(p,1))"),
-		Case("ActiveGuardConjunctKept","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n)∧get(p,1)>0,get(p,1))","λ(n:ℕ). λ(p:ℕ×ℝ). [¬(n≤(get(p,0)))]·(guard(0<(get(p,1)),get(p,1)))"),
+		Case("ActiveGuardNaturalBound","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n),get(p,1)+(n sub get(p,0)))","λ(n:ℕ). λ(p:ℕ×ℝ). [(get(p,0))<n]·((get(p,1))+(n sub (get(p,0))))"),
+		Case("ActiveGuardConjunct","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n)∧defined(n sub get(p,0)),get(p,1))","λ(n:ℕ). λ(p:ℕ×ℝ). [(get(p,0))<n]·(get(p,1))"),
+		Case("ActiveGuardConjunctKept","λ(n:ℕ).λ(p:ℕ×ℝ).[¬(n≤get(p,0))]·guard(defined(n)∧get(p,1)>0,get(p,1))","λ(n:ℕ). λ(p:ℕ×ℝ). [(get(p,0))<n]·(guard(0<(get(p,1)),get(p,1)))"),
 		Case("ActiveGuardFalseUndefined","(λ(p:𝔹). [p]·guard(p,undefined(ℝ)))(false)","0"),
 		Case("ActiveGuardTrueUndefined","(λ(p:𝔹). [p]·guard(p,undefined(ℝ)))(true)","undefined(ℝ)"),
 		Case("ActiveGuardMissingPredicate","(λ(p:𝔹). [p]·guard(p,(3:ℝ)))(undefined(𝔹))","undefined(ℝ)"),
@@ -388,6 +388,16 @@ private Case[] cases(){
 		Case("OffsetSumCall","λ(g:ℕ×ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).g(((n+1) sub 1,k))","λ(g:ℕ^2→ℕ). λ(n:ℕ). λ(k:ℕ). g(n,k)"),
 		Case("NestedTupleArithmetic","λ(n:ℕ).λ(k:ℕ).((n+1-1,k):ℤ×ℤ)","λ(n:ℕ). λ(k:ℕ). ((n:ℤ),(k:ℤ))"),
 		Case("NestedTupleReal","λ(n:ℕ).λ(x:ℝ).((x*n-x*n+n,x):ℝ×ℝ)","λ(n:ℕ). λ(x:ℝ). ((n:ℝ),x)"),
+		// Negations of negations and of orders of calls.
+		Case("NotNotCall","λ(p:ℕ→Bool).¬¬p(0)","λ(p:ℕ→𝔹). p(0)"),
+		Case("NotNotDisjunction","λ(p:ℕ→Bool).λ(n:ℕ).¬(¬p(n))∨n=0","λ(p:ℕ→𝔹). λ(n:ℕ). p(n)∨n=0"),
+		Case("NotOrderCall","λ(h:ℕ→ℝ).¬(h(0)≤h(1))","λ(h:ℕ→ℝ). h(1)<h(0)"),
+		Case("NotOrderNatural","λ(h:ℕ→ℕ).¬(h(0)<h(1))","λ(h:ℕ→ℕ). h(1)≤h(0)"),
+		Case("NotOrderInteger","λ(h:ℕ→ℤ).¬(h(0)<0)∧¬(h(1)≤h(0))","λ(h:ℕ→ℤ). 0≤h(0)∧h(0)<h(1)"),
+		Case("NotOrderRational","λ(h:ℕ→ℚ).¬(h(0)≤h(1))","λ(h:ℕ→ℚ). h(1)<h(0)"),
+		Case("NotOrderChoice","λ(h:ℕ→ℝ).if h(0)≤h(1) then h(2) else h(3)","λ(h:ℕ→ℝ). [h(1)<h(0)]·h(3)+[h(0)≤h(1)]·h(2)"),
+		Case("NotOrderGuard","λ(h:ℕ→ℝ).guard(¬(h(0)<0),h(1))","λ(h:{h:ℕ→ℝ | 0≤h(0)}). h(1)"),
+		Case("NotOrderVariables","λ(f:ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).if k<n then f(k) else f(n)","λ(f:ℕ→ℕ). λ(n:ℕ). λ(k:ℕ). [k<n]·f(k)+[n≤k]·f(n)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -427,6 +437,8 @@ private string[] run(string directory=""){
 		if(c.name=="GuardOperandNatural") enforce(code.indexOf("Ascent.guard_operand_left")>=0,c.name);
 		if(c.name.indexOf("GuardAbsorbed")==0)
 			enforce((code.indexOf("Ascent.absorb_")>=0)==(c.name!="GuardAbsorbedOtherCall"&&c.name!="GuardAbsorbedBranch"),c.name);
+		if(c.name.indexOf("NotNot")==0) enforce(code.indexOf("Binding.not_not_value ")>=0,c.name);
+		if(c.name.indexOf("NotOrder")==0&&c.name!="NotOrderVariables") enforce(code.indexOf("Binding.not_l")>=0,c.name);
 		if(c.name=="MaskGuardPath") enforce(code.indexOf("Binding.implied_at ")>=0,c.name);
 		if(c.name=="CallOffsetNormal") enforce(code.indexOf("NaturalArguments.sub_sub ")>=0&&code.indexOf("NaturalArguments.add_sub_le ")>=0,c.name);
 		if(c.name=="GuardStrictSum") enforce(code.indexOf("Ascent.guard_and_defined_")>=0||code.indexOf("Ascent.guard_defined")>=0,c.name);

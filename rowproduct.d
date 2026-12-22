@@ -58,7 +58,7 @@ private struct Product {
         auto sum = node(guard.b), left = node(sum.a), right = node(sum.b);
         auto test = node(left.a), xs = inside(test.b,BoundOp.first);
         if (!primitive(sum.a,Op.and_) || !primitive(sum.b,Op.and_) || !builtin(left.a,Builtin.ltN) ||
-            test.a != bound.a || !rowAt(xs,1) || !primitive(right.a,Op.not_) || node(right.a).a != left.a)
+            test.a != bound.a || !rowAt(xs,1) || !negation(right.a,left.a))
             return false;
         auto old = node(left.b), read = node(old.b);
         if (old.op != BoundOp.guard || old.a != left.a || read.op != BoundOp.apply ||
@@ -146,10 +146,10 @@ private struct Product {
         auto left = node(c.a), right = node(c.b);
         if (primitive(i,Op.or_) && primitive(c.a,Op.and_) && primitive(c.b,Op.and_) ||
             primitive(i,Op.add) && primitive(c.a,Op.mask) && primitive(c.b,Op.mask)) {
-            if (primitive(left.a,Op.not_) && node(left.a).a == right.a) {
+            if (negation(left.a,right.a) && !builtin(left.a,Builtin.ltN)) {
                 test = right.a; yes = right.b; no = left.b;
             } else {
-                if (!primitive(right.a,Op.not_) || node(right.a).a != left.a) return false;
+                if (!negation(right.a,left.a)) return false;
                 test = left.a; yes = left.b; no = right.b;
             }
             return true;
@@ -275,7 +275,7 @@ private struct Product {
         auto test = node(first.a), old = node(first.b), next = node(second.b);
         if (!primitive(split.a,Op.and_) || !primitive(split.b,Op.and_) ||
             !builtin(first.a,Builtin.ltN) || test.a != bound.a || test.b != total.a ||
-            !primitive(second.a,Op.not_) || node(second.a).a != first.a ||
+            !negation(second.a,first.a) ||
             old.op != BoundOp.guard || old.a != first.a || next.op != BoundOp.guard ||
             !primitive(next.a,Op.and_)) return false;
         auto l = node(old.b), r = node(next.b), guard = node(next.a);

@@ -4539,7 +4539,7 @@ private Case[] cases(){
 	Case("DiracRecursionFactorial","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).δ(n*a))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(tgamma(n+1)))"),
 	Case("DiracRecursionParity","μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(b:𝔹).δ(¬b))","ℕ→Distribution(𝔹)","λ(n:ℕ). δ(n=0∨denominator(1/2·n)=1)"),
 	Case("DiracRecursionTribonacci","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).δ(a+b+c))))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(get(((((0,1,0),(0,0,1),(1,1,1))^n)@(1,1,1)),0))"),
-	Case("DiracRecursionKernelBranch","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).if a=0 then δ(0) else f(n sub 2))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ((μ(f:ℕ→ℕ). λ(n1:ℕ). [n1≤1]+[¬(n1≤1)]·([f(n1 sub 1)=0]·0+[¬(f(n1 sub 1)=0)]·f(n1 sub 2)))(n))"),
+	Case("DiracRecursionKernelBranch","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).if a=0 then δ(0) else f(n sub 2))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ((μ(f:ℕ→ℕ). λ(n1:ℕ). [n1≤1]+[1<n1]·([f(n1 sub 1)=0]·0+[¬(f(n1 sub 1)=0)]·f(n1 sub 2)))(n))"),
 	Case("DiracRecursionLoop","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((m,0,1))","ℕ→Distribution(ℝ)","λ(m:ℕ). δ(-1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5))"),
 	Case("DiracRecursionLoopAt","(μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,2*get(p,1)+1)))((3,1))","Distribution(ℝ)","δ(15:ℝ)"),
 	Case("DiracRecursionLoopFunction","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,2*get(p,1)+1))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ(((get(p,1))+1)·2^(get(p,0))-1)"),
@@ -5072,8 +5072,8 @@ private Case[] cases(){
 	// Recursions on a counter and an accumulator: their recursions on values
 	// are defined everywhere, as the components of the tuple read.
 	Case("DiracTupleFactorial","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))·tgamma((get(p,0))+1))"),
-	Case("DiracTupleAscending","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if 5≤get(p,0) then δ(get(p,1)) else f((get(p,0)+1,get(p,1)+get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ([¬(5≤(get(p,0)))]·((get(p,1))+(5 sub (get(p,0)))·(1/2·(5 sub (get(p,0)))-1/2)+(5 sub (get(p,0)))·(get(p,0)))+[5≤(get(p,0))]·(get(p,1)))"),
-	Case("DiracTupleInteger","μ(f:ℕ×ℤ→Distribution(ℤ)).λ(p:ℕ×ℤ).if get(p,0)≤3 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)-get(p,0)))","ℕ×ℤ→Distribution(ℤ)","λ(p:ℕ×ℤ). δ([(get(p,0))≤3]·(get(p,1))+[¬((get(p,0))≤3)]·((get(p,1))+floor(((get(p,0)) sub 3)·(-1/2·((get(p,0)) sub 3)-7/2))))"),
+	Case("DiracTupleAscending","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if 5≤get(p,0) then δ(get(p,1)) else f((get(p,0)+1,get(p,1)+get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ([(get(p,0))<5]·((get(p,1))+(5 sub (get(p,0)))·(1/2·(5 sub (get(p,0)))-1/2)+(5 sub (get(p,0)))·(get(p,0)))+[5≤(get(p,0))]·(get(p,1)))"),
+	Case("DiracTupleInteger","μ(f:ℕ×ℤ→Distribution(ℤ)).λ(p:ℕ×ℤ).if get(p,0)≤3 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)-get(p,0)))","ℕ×ℤ→Distribution(ℤ)","λ(p:ℕ×ℤ). δ([(get(p,0))≤3]·(get(p,1))+[3<(get(p,0))]·((get(p,1))+floor(((get(p,0)) sub 3)·(-1/2·((get(p,0)) sub 3)-7/2))))"),
 	Case("DiracVectorFactorial","μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)*get(p,0)))","ℕ^2→Distribution(ℕ)","λ(p:ℕ^2). δ(floorN(tgamma((get(p,0))+1))·(get(p,1)))"),
 	// An accumulator that sums the reciprocals of the counter: its recursion
 	// on values is defined where the finite sum of them is, which is where
@@ -5698,7 +5698,7 @@ private Case[] cases(){
 	Case("KernelInvalidRateExternal","λ(h:ℝ→Distribution(ℝ)).(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(h(n),scaleD(3-n,f(n+1))))(0)","(ℝ→Distribution(ℝ))→Distribution(ℝ)","λ(h:ℝ→Distribution(ℝ)). undefined(Distribution(ℝ))"),
 	Case("KernelInvalidRatePartialUpdate","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(lebesgueD(),scaleD(abs(n),f((n-1)⁻¹))))(1)","Distribution(ℝ)","undefined(Distribution(ℝ))"),
 	Case("KernelInvalidRateStillValid","defined((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(n²,f(n+1))))(0))","𝔹","true"),
-	Case("KernelInvalidRateOutside","defined((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n<0 then -1 else 2,f(n+1))))(0))","𝔹","holds(((0:ℝ)∈domain(μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). δ(n)+([¬(n<0)]·2+[n<0]·-1)·f(n+1))))"),
+	Case("KernelInvalidRateOutside","defined((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(if n<0 then -1 else 2,f(n+1))))(0))","𝔹","holds(((0:ℝ)∈domain(μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). δ(n)+([n<0]·-1+[0≤n]·2)·f(n+1))))"),
 	Case("StrictPowerInitial","λ(q:ℝ).∑(i:ℕ).mulR([i=0],powRN(q,i))","ℝ→ℝ","λ(q:ℝ). (1:ℝ)"),
 	Case("StrictPowerThird","λ(q:ℝ).∑(i:ℕ).mulR([i=3],powRN(q,i))","ℝ→ℝ","λ(q:ℝ). q^3"),
 	Case("StrictPowerReordered","λ(q:ℝ).∑(i:ℕ).mulR(powRN(q,i),[0=i])","ℝ→ℝ","λ(q:ℝ). (1:ℝ)"),
@@ -6471,7 +6471,7 @@ private Case[] cases(){
 	Case("StrideRetryCountdownVaryingSeed","massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(toℝ(n)+3) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(4)))","ℝ","3"),
 	Case("StrideRetryCountdownAt","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(6),7)","ℝ","undefined(ℝ)"),
 	Case("StrideRetryCountdownAway","densityAtD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(6),5)","ℝ","0"),
-	Case("StrideRetryCountdownSymbolic","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(n))","ℕ→ℝ","λ(n:{n:ℕ | n≤2·divN(n,2)}). [¬((guard(n≤2·divN(n,2),divN(n,2)))=0)]·abs((1:ℝ)^(guard(n≤2·divN(n,2),divN(n,2))))+[(guard(n≤2·divN(n,2),divN(n,2)))=0]"),
+	Case("StrideRetryCountdownSymbolic","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(n))","ℕ→ℝ","λ(n:{n:ℕ | n≤2·divN(n,2)}). [(guard(n≤2·divN(n,2),divN(n,2)))=0]+[(guard(n≤2·divN(n,2),divN(n,2)))≠0]·abs((1:ℝ)^(guard(n≤2·divN(n,2),divN(n,2))))"),
 	Case("StrideRetryCountdownCaptured","λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(a) else addD(scaleD(1/2,f(n)),scaleD(1/2,f(n sub 2))))(4)))","ℝ→ℝ","λ(a:ℝ). a"),
 	Case("StrideRetryCountdownDivergentGap","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1,f(n)),scaleD(1/2,f(n sub 2))))(3))","ℝ","undefined(ℝ)"),
 	Case("StrideRetryCountdownMissingRateGap","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(undefined(ℝ),f(n)),scaleD(1/2,f(n sub 2))))(3))","ℝ","undefined(ℝ)"),
