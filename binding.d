@@ -7151,6 +7151,68 @@ final class Bindings{
 	}
 	// A recursion where it is admitted, or nothing. Apart from the function that
 	// asks for it, as a call that a function makes of itself is not caught there.
+	// The rows of a recursion as they read a function g of its type at a state s,
+	// and with it cut off at states of no lesser measure than s, for a measure m
+	// of a state: λ g. λ s. F(λ t. guard(m(t)<m(s),g(t)))(s) for the function F
+	// of the body.
+	private BoundTerm historyRows(BoundTerm body,uint measure,bool cut){
+		auto fn=lambda(body),value=type(body),state=pool.view(value).fields[0],outer=context(fn);
+		auto c=push(push(push(outer,type(fn)),value),state),g=variable(c,1);
+		if(cut){
+			auto inner=push(c,state),natural0=arena.natural_(0);
+			BoundTerm measured(uint i){ uint[] indices=[i]; foreach(j;0..contexts[outer.index].length) indices~=cast(uint)(j+4); return rename(at(measure),inner,indices); }
+			g=lambda(guard(primitive(arena.call(Builtin.ltN,[natural0,natural0]),[measured(0),measured(1)]),apply(variable(inner,2),variable(inner,0))));
+		}
+		return apply(lambda(lambda(lambda(apply(apply(variable(c,2),g),variable(c,0))))),fn);
+	}
+	// The measure of its states, a natural argument or a natural component of
+	// one, below which a recursion only reads its values, or none: its rows are
+	// the same where these are cut off there. So its approximations settle at
+	// each state on the solution of its equation, whatever operations it reads
+	// them through, as sums over all the arguments below.
+	private Table!(uint,uint) histories,historyPlaces;
+	// Whether the mass or a moment of a random recursion is under way, which
+	// reads those of the other shapes only.
+	private uint observing;
+	private uint historyMeasure(BoundTerm body){
+		auto n=node(body),v=pool.view(type(body)); if(n.op!=BoundOp.lambda||v.kind!=TypeKind.function_) return uint.max;
+		auto known=histories.get(body.id,uint.max-1); if(known!=uint.max-1) return known;
+		histories.set(body.id,uint.max);
+		// Only its values are read.
+		bool called(uint id,uint index) @safe{
+			auto q=nodes[id]; if(!depends(at(id),index)) return true;
+			if(q.op==BoundOp.variable) return false;
+			if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==index) return called(q.b,index);
+			bool binds=q.op==BoundOp.lambda||q.op==BoundOp.fixed||q.op==BoundOp.set;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!called(c,index+binds)) return false;
+			return true;
+		}
+		if(!called(n.a,1)) return uint.max;
+		// The rows of a large one, as those of the moments of a random recursion
+		// are, take long to compare.
+		{ Table!(uint,bool) seen; uint[] pending=[n.a]; uint count; while(pending.length){ auto x=pending[$-1]; --pending.length; if(x==uint.max||seen.get(x,false)) continue; if(++count>160) return uint.max; seen.set(x,true); pending~=[nodes[x].a,nodes[x].b,nodes[x].c]; } }
+		auto state=push(Scope(this,contexts[n.context].parent),v.fields[0]); uint[] measures,places; auto natural=scalarType(Sort.natural),shape=pool.view(v.fields[0]);
+		if(v.fields[0]==natural) measures~=variable(state,0).id;
+		else{
+			TypeId[] fields=shape.kind==TypeKind.tuple?shape.fields.dup:null;
+			if(shape.kind==TypeKind.vector&&shape.dimension.constant) foreach(_;0..shape.length<4?shape.length:4) fields~=shape.fields[0];
+			foreach(i,field;fields) if(field==natural&&measures.length<4){ measures~=get(variable(state,0),scalar(state,arena.natural_(i))).id; places~=cast(uint)i; }
+		}
+		enum work=512;
+		foreach(j,m;measures){
+			auto whole=searchedFully(historyRows(body,m,false),work,true); if(whole.exhausted) return uint.max;
+			auto cut=searchedFully(historyRows(body,m,true),work,true);
+			if(!cut.exhausted&&whole.output==cut.output){ histories.set(body.id,m); if(places.length) historyPlaces.set(body.id,places[j]); return m; }
+		}
+		return uint.max;
+	}
+	// A call of such a recursion at a tuple whose measured component is a literal.
+	private bool measuredState(BoundNode call){
+		auto place=historyPlaces.get(nodes[call.a].a,uint.max),id=call.b; if(place==uint.max) return false;
+		bool tuple_(uint x){ return nodes[x].op==BoundOp.vectorCons||nodes[x].op==BoundOp.pair; }
+		foreach(_;0..place){ if(!tuple_(id)) return false; id=nodes[id].b; }
+		ulong c; return tuple_(id)&&naturalLiteral(nodes[id].a,c)&&c<=64;
+	}
 	private BoundTerm admittedFixed(BoundTerm body,bool selectKernel){
 		try return functionFixed(body,selectKernel);
 		catch(Exception) return BoundTerm.init;
@@ -7234,6 +7296,8 @@ final class Bindings{
 		// its equation.
 		if(continuity(at(n.a))==Continuity.unsupported&&!programBody(body)&&closedPickRecursion(body.id))
 			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
+		// So is one that reads its values only at states of a lesser measure.
+		if(!observing&&continuity(at(n.a))==Continuity.unsupported&&historyMeasure(body)!=uint.max) return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		enforce(continuity(at(n.a))!=Continuity.unsupported,"recursive dependency crosses an operation without a continuity certificate");
 		checkProgram(at(n.a));
 		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
@@ -20750,7 +20814,7 @@ final class Bindings{
 	private uint searchesCut;
 	private uint searchState(bool domains){
 		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,openGuards>0,
-			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm];
+			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm,observing>0];
 		auto key=s.idup,known=key in searchStates; if(known) return *known;
 		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
 	}
@@ -21698,7 +21762,7 @@ final class Bindings{
 		}
 		// The solutions of recursions that read an outer value which may be
 		// missing, in massReadings, or uint.max.
-		Table!(uint,uint) givenReadings,completedReadings;
+		Table!(uint,uint) givenReadings,completedReadings,historyReadings;
 		// The first outer scalar that the rows of a recursion `fn` read and that
 		// total operations on variables and literals do not give, as large as it
 		// is, as a term of the scope of the recursion, or uint.max.
@@ -34049,6 +34113,7 @@ final class Bindings{
 		Result recursiveMass(BoundTerm t,uint depth){
 			auto observed=Result(uint.max,uint.max);
 			if(standardMasses) return observed;
+			++observing; scope(exit) --observing;
 			observed=fixedMassAt(t,depth);
 			if(observed.output==uint.max) observed=fixedMassAt(t,depth,true);
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth);
@@ -38489,7 +38554,7 @@ final class Bindings{
 				next=guard(at(g.a),apply(at(g.b),at(current.b))); rule=BindingRule.applyGuard;
 			}else if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&steps<budget&&(appliedAccumulators(current,next,predicateDomain,excludedZero)||appliedClimb(current,next,predicateDomain,excludedZero))){
 				rule=BindingRule.trans;
-			}else if(domains&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&closedFixedArgument(at(current.b))&&
+			}else if(domains&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&(closedFixedArgument(at(current.b))||measuredState(current))&&
 					!(callbackIteration(result.output)&&(compactRows||expensiveCallback(result.output,budget)))){
 				if(nodes[current.b].op==BoundOp.scalar){
 					auto source=arena.at(nodes[current.b].data),d=simplifyDomain(arena,source,[],Options(DensityMode.preserve,true)); exhausted|=d.exhausted;
@@ -38546,6 +38611,18 @@ final class Bindings{
 							if(descentBudget>budget) budget=descentBudget;
 						}else ++fixedSteps;
 						next=beta(at(node(fn).a),at(current.b)); rule=BindingRule.fixedApp;
+						// One that is no program unfolds where it reads its values only at
+						// states of a lesser measure: with the proofs that its rows are the
+						// same where they are cut off elsewhere.
+						auto measure=histories.get(node(f).a,uint.max);
+						if(measure<uint.max-1){
+							auto known=historyReadings.get(current.a,uint.max);
+							if(known==uint.max){
+								auto rows=at(node(f).a),whole=historyRows(rows,measure,false),cut=historyRows(rows,measure,true); auto p=visitFully(cut,depth+1),q=visitFully(whole,depth+1);
+								if(p.output==q.output){ known=cast(uint)massReadings.length; massReadings~=[cut.id,whole.id,p.proof,q.proof,measure]; historyReadings.set(current.a,known); }
+							}
+							if(known!=uint.max) extra=known; else{ next=BoundTerm.init; exhausted=true; }
+						}
 					}else exhausted=true;
 				}
 			}else if(current.op==BoundOp.sequence){
@@ -39862,7 +39939,11 @@ final class Bindings{
 				// them normalized, where n sub 1 is n-1 wherever n is not zero, for any
 				// values of the recursion, where it is solved so.
 				// An indexed product keeps the binder that it is written with.
-				if(domains&&forwardSearch&&!normalizedRows&&!indexedProduct(current.a)&&readsPredecessor(current.a)&&programBody(at(current.a))){
+				// So does one that is no program and reads its values at states of a
+				// lesser measure, as a sum whose terms read one value alike is a
+				// multiple of it.
+				bool past=histories.get(current.a,uint.max)<uint.max-1;
+				if(domains&&forwardSearch&&!normalizedRows&&!indexedProduct(current.a)&&(past||readsPredecessor(current.a)&&programBody(at(current.a)))){
 					// The form of the rows that it is solved in, or none, kept for the
 					// searches that ask again.
 					auto known=normalizedForms.get(result.output,uint.max-1),rows=at(current.a);
@@ -39870,8 +39951,8 @@ final class Bindings{
 						++normalizedRows; scope(exit) --normalizedRows; known=uint.max;
 						// Whether the other rules solve it, where this one is not tried.
 						auto direct=searched(at(result.output),forwardSearch,domains);
-						auto normal=!direct.exhausted&&!containsFixed(direct.output)?uint.max:tryForward(rows);
-						if(normal!=uint.max&&normal!=rows.id&&nodes[normal].op==BoundOp.lambda&&!readsPredecessor(normal)){
+						auto normal=!direct.exhausted&&!containsFixed(direct.output)?uint.max:past?searchedFully(rows,forwardSearch,domains).output:tryForward(rows);
+						if(normal!=uint.max&&normal!=rows.id&&nodes[normal].op==BoundOp.lambda&&(past||!readsPredecessor(normal))){
 							// As the solvers read them, or as they are normal.
 							auto body=at(nodes[normal].a),friendly=inheritHint(rows,type(body)==scalarType(Sort.real_)?lambda(solverRows(body)):at(normal));
 							foreach(form;friendly.id==normal||tryForward(friendly)!=normal?[at(normal)]:[friendly,at(normal)]){
@@ -39883,7 +39964,13 @@ final class Bindings{
 						normalizedForms.set(result.output,known);
 					}
 					if(known!=uint.max){
-						auto forth=visit(rows,depth+1),back=forth.output==known?Result(known,uint.max):visit(at(known),depth+1);
+						auto forth=past?visitFully(rows,depth+1):visit(rows,depth+1),back=forth.output==known?Result(known,uint.max):visit(at(known),depth+1);
+						// The rows that the pass leaves may be written otherwise than those
+						// that a search ends at.
+						if(past&&forth.output!=back.output){
+							auto other=admittedFixed(inheritHint(rows,at(forth.output)),false),solved=other==BoundTerm.init?uint.max:tryForward(inheritHint(at(result.output),other));
+							if(solved!=uint.max&&!containsFixed(solved)){ known=forth.output; back=Result(known,uint.max); }
+						}
 						if(forth.output==back.output){
 							auto normalized=inheritHint(at(result.output),functionFixed(inheritHint(rows,at(known)),false));
 							proof=forth.output==known?forth.proof:emit(BindingRule.trans,rows.id,known,forth.proof,emit(BindingRule.converse,forth.output,known,back.proof));
@@ -44433,6 +44520,7 @@ final class Bindings{
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.kernelCheckedAt) stack~=p.extra;
 			if(p.rule==BindingRule.scalarCalls) stack~=result.massReadings[p.extra][0];
+			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max) stack~=result.massReadings[p.extra][4];
 			// The terms where the test holds, and with a variable for the test.
 			if(p.rule==BindingRule.sumPoint){ auto r=result.massReadings[p.extra]; stack~=r[3]; if(!r[2]) stack~=r[10]; }
 			if(p.rule==BindingRule.distributionSampledClass){
@@ -45191,7 +45279,7 @@ final class Bindings{
 				uint[] ops; auto obs=nodes[p.from];
 				returnAt[nodes[obs.op==BoundOp.distributionMass?observationInput(obs.a,ops):obs.a].a]=true;
 			}
-			if(p.rule==BindingRule.fixedApp) unrolled[nodes[p.from].a]=true;
+			if(p.rule==BindingRule.fixedApp&&p.extra==uint.max) unrolled[nodes[p.from].a]=true;
 			// The masses of a recursion read its program.
 			if(p.rule==BindingRule.fixedMassAt){
 				auto r=nodes[nodes[p.from].a].a;
@@ -49799,6 +49887,15 @@ final class Bindings{
 					string check;
 					if(large) check=" "~substitution(body,nodes[p.to].b,"(Binding.Substitution.unroll "~name(n.b)~" "~name(n.a)~")");
 					auto law=large?"Binding.Substitutes.unroll":"Binding.Expr.eval_unroll_app";
+					if(p.extra!=uint.max){
+						auto reading=result.massReadings[p.extra],rows=nodes[n.a].a,own=leanType(types[nodes[n.a].type]);
+						auto g="(Binding.Env.cons (a := "~own~") (some g) ρ)",value=name(n.a)~".eval ξ ρ",state=leanType(pool.view(types[nodes[n.a].type]).fields[0]);
+						auto same="(("~proofName(reading[2])~".sound ξ ρ).trans ("~proofName(reading[3])~".sound ξ ρ).symm)";
+						auto fixed_="(Eq.refl _ : "~value~" = some (fun x => Recursion.settle (fun n => Recursion.iterate (fun g => "~name(rows)~".eval ξ "~g~") n x)))";
+						auto unfolds="(Recursion.history_unfold (fun s => "~name(reading[4])~".eval ξ (Binding.Env.cons (a := "~state~") (some s) ρ)) (fun g s => "~name(body)~".eval ξ (Binding.Env.cons (a := "~state~") (some s) "~g~")) (fun g => "~name(rows)~".eval ξ "~g~") (fun _ => rfl) "~
+							"(fun g s => congrFun (Option.some.inj (congrFun (Option.some.inj "~same~") g)) s))";
+						proof=".ofEq (fun ξ ρ => "~law~" "~name(n.a)~" "~name(body)~" "~name(n.b)~check~" ξ ρ "~fixed_~" "~unfolds~")"; break;
+					}
 					proof=".ofEq (fun ξ ρ => "~law~" "~name(n.a)~" "~name(body)~" "~name(n.b)~check~
 						" ξ ρ (fixed"~to!string(n.a)~dimArg~" γ ξ ρ) (unroll"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
 				}

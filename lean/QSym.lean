@@ -175,6 +175,7 @@ import QSym.RecursionPrefix
 import QSym.RecursionPrefixWeighted
 import QSym.RecursionPick
 import QSym.RecursionLowerBase
+import QSym.RecursionHistory
 import QSym.RecursionExtend
 import QSym.RecursionObserve
 import QSym.RecursionDraw
