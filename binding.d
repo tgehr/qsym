@@ -611,7 +611,7 @@ final class Bindings{
 	private Table!(uint,bool) continuous;
 	// In delta-only mode leave a mixed observation intact if any branch
 	// includes Lebesgue measure. This also covers nested weightD and bindD.
-	private bool hasContinuous(uint id){
+	package bool hasContinuous(uint id){
 		if(id==uint.max) return false;
 		if(continuous.contains(id)) return continuous.get(id,false);
 		auto n=nodes[id];

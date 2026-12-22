@@ -417,6 +417,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             import qsym.productimage : productImage;
             auto factors = productImage(a,result,axis,normalize);
             if (factors.available) return factors;
+            import qsym.uniformproductspline : productSpline;
+            auto tri = productSpline(a,result);
+            if (tri.available) return tri;
         }
     }
     if (normalize && !markers && !errorOnly) {
@@ -2078,6 +2081,26 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
             if (proof.trace.exhausted || !totalSupport(a,b,true,proof,atoms)) return Report.init;
         }
     }
+    // The order of summands in the reduced linear form is unrelated
+    // to the order of its support. Use the same coordinate ordering
+    // as the total-score path when every point is concrete.
+    if (!markers && !flatten && !proof.arguments.length && atoms.length > 1 && b.hasContinuous(law.id)) {
+        import qsym.product : ProductPrinter;
+        import std.algorithm : cmp, sort;
+        auto printer = ProductPrinter(a,b);
+        Rational[][uint] coordinates;
+        bool known = true;
+        foreach (atom; atoms) {
+            string shown, literal;
+            Rational[] values;
+            if (!printer.point(b.node(atom.dirac).a,shown,literal,values)) {
+                known = false;
+                break;
+            }
+            coordinates[atom.dirac.id] = values;
+        }
+        if (known) sort!((x,y) => cmp(coordinates[x.dirac.id],coordinates[y.dirac.id]) < 0)(atoms);
+    }
     // Coalesce identical test applications before building the display
     // tree. Its size should reflect the number of points, not the number
     // of paths to each point. Retain a zero coefficient and the first
@@ -2105,7 +2128,7 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     auto finite = markers ? checkedCollected(a,result,normalize) : collected(a,result,normalize);
     if (!finite.literal.length) finite = productCollected(a,result,markers,normalize);
     bool parameters;
-    if (!finite.literal.length && !markers && syntax !is null && proof.arguments.length) {
+    if (!finite.literal.length && !markers && syntax !is null && !flatten && proof.trace.output != BoundTerm.init) {
         import qsym.scoreprobe : parameterPoints;
         finite = parameterPoints(a,b,atoms[0..count],*syntax,normalize);
         parameters = true;

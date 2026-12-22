@@ -423,3 +423,4 @@ import QSym.DistributionGraphQuotient
 import QSym.ScoreException
 import QSym.PartitionMixture
 import QSym.JointCDF
+import QSym.UniformProductSpline

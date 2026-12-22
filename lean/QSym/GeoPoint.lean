@@ -179,6 +179,9 @@ macro "qsym_geo_rows " p:term:arg n:term:arg : tactic => `(tactic| (
   | omega
   | rfl
   | solve | (simp <;> field_simp <;> ring)
+  | -- Coordinates can contain polynomially identical denominators
+    -- below vector constructors, even when the point is not a scalar.
+    solve | (ring_nf <;> rfl)
   | -- A denominator zero test may survive under the index guard.
     -- Its polynomial, possibly multiplied by p, equals ±(1−q^n).
     exfalso

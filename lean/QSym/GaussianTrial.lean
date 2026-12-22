@@ -241,6 +241,12 @@ macro "qsym_gaussian_trial " m:term:max v:term:max l:term:max u:term:max a:term:
   · intro x
     first | rfl | qsym_gauss_weight
   intro x f z y hz hy
+  -- An inverse change of coordinate can leave the same affine expression
+  -- in every test and weight of a finite law. Cancel it before splitting
+  -- into cells, while the comparisons are still scalar expressions.
+  norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply,
+    Value.add, Value.mul]
+  try ring_nf
   -- Compare first on each cell. This also exposes constants hidden
   -- in guarded masses before a finite weight or an inverse is reduced.
   by_cases hlo : $l ≤ x <;> by_cases hhi : x ≤ $u

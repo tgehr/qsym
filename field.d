@@ -405,6 +405,36 @@ package final class Field{
 		p=then(p,d.join(changes,Op.add,s,ctx),ctx);
 		return then(prefix,then(p,d.ac(p.after,balanced(output,Op.add,s),Op.add,ctx),ctx),ctx);
 	}
+	// Clear mixed denominators in an additive factor without distributing the
+	// other factors. For example 2·u·(3/2·x+2) becomes u·(3·x+4).
+	// Leave a uniformly scaled sum such as 1/2-x/2 alone. Require both an
+	// integral and a fractional coefficient before scaling and no fresh
+	// multiplication afterwards. Use the ordinary two-factor proof.
+	private Proof clearCoefficients(Term t,Term[] fs,uint ctx){
+		size_t at=fs.length;
+		foreach(i,f;fs) if(a.isNumber(f)){ at=i; break; }
+		if(at==fs.length) return d.refl(t,ctx);
+		auto c=a.number(fs[at]);
+		if(!c.re.integral||!c.im.zero) return d.refl(t,ctx);
+		candidate: foreach(i,f;fs) if(a.view(f).op==Op.add){
+			bool integral,fractional;
+			foreach(m;polynomial(f)){
+				if(m.coefficient.one&&m.factors.length) continue candidate;
+				if(m.coefficient.re.integral&&m.coefficient.im.integral){ integral=true; continue; }
+				auto r=budget.calc!"*"(c,m.coefficient);
+				if(!r.re.integral||!r.im.integral) continue candidate;
+				fractional=true;
+			}
+			if(!integral||!fractional) continue;
+			Term[] outside;
+			foreach(j,g;fs) if(j!=at&&j!=i) outside~=g;
+			auto x=a.mul(fs[at],f),y=balanced(outside,Op.mul,a.sort(t));
+			auto grouped=a.mul(x,y);
+			return then(d.ac(t,grouped,Op.mul,ctx),
+				d.congr(grouped,[multiply(x,ctx),d.refl(y,ctx)],ctx),ctx);
+		}
+		return d.refl(t,ctx);
+	}
 	private Proof multiply(Term t,uint ctx){
 		auto p=expandPowers?d.refl(t,ctx):product(t,ctx); t=p.after;
 		if(a.view(t).op!=Op.mul) return p;
@@ -414,7 +444,7 @@ package final class Field{
 		if(at==fs.length) return expandPowers?product(t,ctx):p;
 		Term[] rest;
 		foreach(i,f;fs) if(i!=at){
-			if(!expandPowers&&!a.isNumber(f)) return p;
+			if(!expandPowers&&!a.isNumber(f)) return then(p,clearCoefficients(t,fs,ctx),ctx);
 			rest~=f;
 		}
 		auto s=a.sort(t),x=balanced(rest,Op.mul,s),y=fs[at],v=a.view(y);

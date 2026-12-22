@@ -238,7 +238,20 @@ package bool describeCell(ref Factor f, ref FunctionSyntax syntax, string index,
         view.reduction.output = live;
     }
     import std.string : split;
-    f.display = prefix ~ local.formatAt(a,view,text("@axis@[",index,"]"),axis.split(",") ~ index) ~ ")";
+    // A projected kernel can expose the same two-point law as a direct
+    // row draw. Read it before scalar normalization expands the reciprocal.
+    // The marginal and moment certificates still use the full cell kernel.
+    import qsym.rowkernel : Coordinate, Fraction;
+    auto position = Coordinate(loop.w,loop.count);
+    if (a.isNumber(loop.count)) position.bound = a.number(loop.count).re;
+    position.index = extract.index;
+    Fraction p;
+    if (position.bit(c.marked.id,null,p)) {
+        auto size = a.view(loop.count).arity ? "(" ~ f.n ~ ")" : f.n;
+        string prob, miss;
+        f.display = text("∏(",index,"<",f.n,"). ",p.coin(index,size,position.radix,prob,miss));
+    } else
+        f.display = prefix ~ local.formatAt(a,view,text("@axis@[",index,"]"),axis.split(",") ~ index) ~ ")";
     // Ask the ordinary scalar observer for the mass and moment of ONE
     // factor. A failed integration cannot invalidate the product law.
     cell.original = cell.reduction.input = cell.reduction.output = live;

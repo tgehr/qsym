@@ -30,6 +30,31 @@ private struct Moments {
     bool strict;
     Arithmetic ar;
 
+    // Reassociate a finite geometric denominator after polynomial
+    // normalization. The finite sum exhibits positivity even at p = 1.
+    // Only total polynomials can be replaced here, so no pole is hidden.
+    Term factors(Term t, long count, uint depth = 0) {
+        if (count <= 0 || count > 64 || depth > 128) return t;
+        ar.budget.spend();
+        auto n = a.view(t);
+        if (n.op == Op.inv) {
+            auto denom = a.at(n.a);
+            Polynomial lhs, rhs;
+            if (denom != gap && ar.parse(denom,lhs) && ar.parse(gap,rhs) && lhs == rhs) {
+                auto sum = p;
+                foreach (i; 1 .. cast(uint)count)
+                    sum = a.add(sum,a.mul(p,i == 1 ? q : a.pow(q,i)));
+                return a.inv(sum);
+            }
+        }
+        if (n.op != Op.add && n.op != Op.mul && n.op != Op.pow && n.op != Op.inv) return t;
+        auto l = factors(a.at(n.a),count,depth+1);
+        if (n.op == Op.pow) return a.pow(l,cast(uint)n.value);
+        if (n.op == Op.inv) return a.inv(l);
+        auto r = factors(a.at(n.b),count,depth+1);
+        return n.op == Op.add ? a.add(l,r) : a.mul(l,r);
+    }
+
     bool parse(Term t, out Fraction f, uint depth = 0) {
         if (depth > 128) return false;
         ar.budget.spend();
@@ -205,9 +230,23 @@ private struct Series {
         }
         if (row.op != BoundOp.conditional || !implied(constant(row.a),true) || !failure(row.b)) return false;
         id = row.c;
-        if (node(id).op == BoundOp.guard) {
-            if (!implied(constant(node(id).a),false)) return false;
-            id = node(id).b;
+        // A checked continuation can add another guard or test the
+        // nonzero mass of an earlier guard. Follow only established facts.
+        while (true) {
+            auto n = node(id);
+            if (n.op == BoundOp.guard && implied(constant(n.a),false)) {
+                id = n.b;
+                continue;
+            }
+            if (n.op != BoundOp.conditional || !failure(n.b) || !primitive(n.a,Op.not_)) break;
+            auto nz = node(n.a).a;
+            if (!primitive(nz,Op.nonzero)) return false;
+            auto weight = node(nz).a;
+            while (node(weight).op == BoundOp.guard && implied(constant(node(weight).a),false))
+                weight = node(weight).b;
+            auto c = constant(weight);
+            if (c == Term.init || !a.isNumber(c) || a.number(c).zero) return false;
+            id = n.c;
         }
         auto result = success(id);
         bool collect(uint expression) {
@@ -230,6 +269,13 @@ private struct Series {
             if (node(result).op != BoundOp.vectorNil) return false;
         } else if (!collect(result)) return false;
 
+        if (count > 0 && count <= 64) {
+            moments.gap = a.sub(one,a.pow(q,cast(uint)count));
+            moments.ar = new Arithmetic(a);
+            try {
+                foreach (ref v; point.coordinates) v = moments.factors(v,count);
+            } catch (Limit e) { return false; }
+        }
         if (!point.vector && moments.matches(point.coordinates[0],lo,count)) {
             point.conditionalMean = true;
             return true;

@@ -40,6 +40,17 @@ macro "qsym_test_probability " h:term:arg : tactic => `(tactic| (
 macro "qsym_linear_probability " h:term:arg : tactic => `(tactic| (
   first
   | solve | qsym_test_probability $h
+  | -- A total test applied to a parameter expression may be hidden under
+    -- environment lookup and strict arithmetic. Reduce just the probe.
+    -- Leave the original equality intact for the guarded collector.
+    solve
+    | have expanded := $h
+      conv_rhs at expanded =>
+        simp only [Binding.Env.cons, Function2.apply, Functions.addN, Functions.mulN,
+          Functions.subN, Functions.addZ, Functions.mulZ, Functions.addQ, Functions.mulQ,
+          Functions.powNN, Functions.powZN, Functions.powQN, Functions.powRN,
+          Option.some_bind, if_true]
+      qsym_test_probability expanded
   | qsym_linear (1) $h
 ))
 

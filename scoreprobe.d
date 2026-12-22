@@ -254,7 +254,10 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
         return outcome;
     }
     bool[uint] erased;
-    bool integral, guarded;
+    // Even after integration is complete, masks can still refer to a
+    // score. Normalize them on independent total-score variables before
+    // testing linearity. Partial scores keep the original reduction.
+    bool integral, guarded, arithmetic;
     bool discover(uint id, uint depth) {
         if (!budget || depth > 64) return false;
         --budget;
@@ -303,6 +306,7 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
                 }
                 break;
             case BoundOp.primitive:
+                arithmetic = true;
                 if (removeZeros && b.type(b.at(id)) == realType && classify(id,depth) == State.zero) {
                     erased[id] = true;
                     return true;
@@ -316,7 +320,7 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
         return true;
     }
     auto body = b.node(root).a;
-    if (!discover(body,0) || (!integral && !guarded) || !points.length) return false;
+    if (!discover(body,0) || (!integral && !guarded && !arithmetic) || !points.length) return false;
     auto count = cast(uint)points.length;
     auto scope_ = ctx;
     foreach (_; 0 .. count) scope_ = b.push(scope_,realType);

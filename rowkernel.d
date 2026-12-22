@@ -115,6 +115,23 @@ package struct Fraction {
         if (bottom.unit) return numerator;
         return numerator ~ "/" ~ bottom.render(i,n,lean,true,radix);
     }
+
+    // Shared observation of a complementary pair of point weights.
+    string coin(string i, string size, PowerBasis radix, out string prob, out string miss) {
+        prob = render(i,size,false,radix);
+        miss = "(1-" ~ prob ~ ")";
+        if (top.constant && bottom.constant) {
+            auto value = top.base/bottom.base;
+            prob = value.toString;
+            miss = (Rational(1)-value).toString;
+        } else if (bottom.unit && !top.index.zero && (!top.base.zero || !top.length.zero)) {
+            prob = "(" ~ prob ~ ")";
+            miss = "(1-" ~ prob ~ ")";
+        }
+        auto item = "[@axis@[" ~ i ~ "]]";
+        if (prob == "1") return "δ(1)" ~ item;
+        return "(" ~ miss ~ "·δ(0)" ~ item ~ "+" ~ prob ~ "·δ(1)" ~ item ~ ")";
+    }
 }
 
 package struct Coordinate {

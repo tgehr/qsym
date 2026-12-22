@@ -204,21 +204,10 @@ package Report fillLaw(Fill fill, ref FunctionSyntax syntax, string axis, bool n
     while (taken()) i = i == "i" ? "j" : i ~ "_";
     auto p = fill.probability, radix = fill.radix;
     auto size = w.a.view(fill.count).arity ? "(" ~ n ~ ")" : n;
-    auto prob = p.render(i,size,false,radix);
     auto lean = p.render("(i : ℝ)","((" ~ N ~ " : ℕ) : ℝ)",true,radix);
-    auto miss = "(1-" ~ prob ~ ")";
-    if (p.top.constant && p.bottom.constant) {
-        auto value = p.top.base/p.bottom.base;
-        prob = value.toString;
-        miss = (Rational(1)-value).toString;
-    } else if (p.bottom.unit && !p.top.index.zero && (!p.top.base.zero || !p.top.length.zero)) {
-        prob = "(" ~ prob ~ ")";
-        miss = "(1-" ~ prob ~ ")";
-    }
     auto factors = "∏(" ~ i ~ "<" ~ n ~ "). ";
-    auto item = "[@axis@[" ~ i ~ "]]";
-    auto display = factors ~ "(" ~ miss ~ "·δ(0)" ~ item ~ "+" ~ prob ~ "·δ(1)" ~ item ~ ")";
-    if (prob == "1") display = factors ~ "δ(1)" ~ item;
+    string prob, miss;
+    auto display = factors ~ p.coin(i,size,radix,prob,miss);
     auto x = axis ~ "[" ~ i ~ "]";
     enum ns = "Distribution.IndependentProduct.";
     auto probability = "(fun i : ℕ => " ~ lean ~ ")";

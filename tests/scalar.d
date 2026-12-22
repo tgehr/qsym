@@ -20,6 +20,11 @@ struct Case{ string name; Term input,expected; bool expand; }
 	return [
 		Case("Polynomial",a.sub(a.pow(sum,2),expanded),zero,true),
 		Case("Collect",a.add(a.mul(two,x),a.mul(a.real_(3),x)),a.mul(a.real_(5),x)),
+		Case("ClearInnerFraction",a.mul(a.mul(two,y),a.add(a.mul(a.real_(half),x),one)),
+			a.mul(y,a.add(x,two))),
+		Case("ClearInnerFractionInverse",a.mul(a.mul(a.real_(6),a.inv(y)),
+			a.add(a.mul(a.real_(Rational(BigInt(5),BigInt(6))),x),two)),
+			a.mul(a.inv(y),a.add(a.mul(a.real_(5),x),a.real_(12)))),
 		Case("Rational",a.add(a.inv(two),a.inv(a.real_(3))),a.real_(Rational(BigInt(5),BigInt(6)))),
 		Case("Large",a.pow(a.real_(long.max),2),a.real_(Rational("85070591730234615847396907784232501249"))),
 		Case("Cancel",a.div(x,x),one),
@@ -161,6 +166,14 @@ private struct Value{ bool defined; Number number; bool boolean; }
 		checkValues(a,c.input,fast.output);
 	}
 	auto x=a.variable(Sort.real_,0),y=a.variable(Sort.real_,1);
+	// A common scale in the summands need not move through an unrelated
+	// factor, whether the coefficients are all integral or all fractional.
+	foreach(scale;[a.real_(Rational(BigInt(1),BigInt(2))),a.real_(3)]){
+		auto input=a.mul(a.mul(a.real_(2),y),a.sub(scale,a.mul(scale,x)));
+		auto result=simplify(a,input).output;
+		assert(a.node(result).op==Op.mul&&a.operands(result).length==3,dump(a,result));
+		checkValues(a,input,result);
+	}
 	auto expansion=Options(DensityMode.preserve,true,100_000,8,1000); expansion.expandPowers=true;
 	auto limited=simplify(a,a.pow(a.add(x,y),100),expansion);
 	assert(limited.exhausted);
