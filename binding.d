@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,tupleChoice,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -13531,6 +13531,54 @@ final class Bindings{
 	private bool smallArgument(uint id){
 		while(primitiveOp(id,Op.builtin)&&arena.view(arena.at(nodes[id].data)).value==Builtin.subN) id=nodes[id].a;
 		ulong value; return naturalLiteral(id,value)&&value<=16;
+	}
+	// The components of a tuple that is written as one.
+	private uint[] tupleParts(uint id){
+		uint[] parts;
+		while(nodes[id].op==BoundOp.vectorCons||nodes[id].op==BoundOp.pair){ parts~=nodes[id].a; id=nodes[id].b; if(parts.length>16) return null; }
+		return nodes[id].op==BoundOp.vectorNil||nodes[id].op==BoundOp.unit?parts:null;
+	}
+	// A value that chooses on a test, as a branch or as the sum of the masks of
+	// a test and of its negation, or as one mask, whose other value is zero:
+	// the test and the two values.
+	private bool choiceOf(uint id,out uint test,out uint yes,out uint no){
+		auto q=nodes[id]; if(q.op==BoundOp.conditional){ test=q.a; yes=q.b; no=q.c; return true; }
+		if(numericScalar(types[q.type])&&primitiveOp(id,Op.mask)){
+			test=q.a; yes=q.b; no=scalar(context(at(id)),arena.number(Number(0),elementSort(types[q.type]))).id; return true;
+		}
+		bool reverse; return recurrenceBranches(id,test,yes,no,reverse);
+	}
+	// A test below its negations, and their number. That a natural is nonzero
+	// is read as that its integer is.
+	private uint testCore(uint test,out uint negations){
+		while(primitiveOp(test,Op.not_)){ test=nodes[test].a; ++negations; }
+		if(primitiveOp(test,Op.builtin)&&arena.view(arena.at(nodes[test].data)).value==Builtin.nonzeroN)
+			return primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[at(nodes[test].a)])]).id;
+		return test;
+	}
+	// The same on the test `on`, which may be the negation of the one that it is
+	// written with.
+	private bool choiceOn(uint id,uint on,out uint yes,out uint no){
+		uint test,y,n,a,b; if(!choiceOf(id,test,y,n)||testCore(test,a)!=testCore(on,b)) return false;
+		if((a^b)&1){ yes=n; no=y; }else{ yes=y; no=n; }
+		return true;
+	}
+	// Rows of a recursion on the naturals that are tuples whose components
+	// choose on one test of the argument, as (if n=0 then a else b, if n=0 then
+	// c else d) does, as the choice of tuples, if n=0 then (a,c) else (b,d).
+	private BoundTerm tupleChoice(BoundTerm rows){
+		auto parts=tupleParts(rows.id); if(parts.length<2) return BoundTerm.init;
+		uint on=uint.max;
+		foreach(p;parts){
+			uint test,yes,no; if(!choiceOf(p,test,yes,no)||!depends(at(test),0)||depends(at(test),1)) continue;
+			// The test of the base, as the solvers read it.
+			uint negations; auto negated=primitive(arena.not_(arena.boolean(false)),[at(testCore(test,negations))]);
+			on=zeroBaseTest(negated.id)?negated.id:test; break;
+		}
+		if(on==uint.max) return BoundTerm.init;
+		BoundTerm[] holds,fails;
+		foreach(p;parts){ uint yes,no; if(!choiceOn(p,on,yes,no)) yes=no=p; holds~=at(yes); fails~=at(no); }
+		return conditional(at(on),tuple(context(rows),holds,type(rows)),tuple(context(rows),fails,type(rows)));
 	}
 	private bool recurrenceBranches(uint id,out uint test,out uint yes,out uint no,out bool reverse){
 		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return false;
@@ -31988,6 +32036,19 @@ final class Bindings{
 					return Result(next.id,uint.max);
 				}
 			}
+			// The rows of a recursion on tuples whose components choose on one test,
+			// as the choice of tuples, where it is solved so.
+			if(steps<budget&&n.op==BoundOp.fixed&&nodes[n.a].op==BoundOp.lambda&&pool.view(types[nodes[n.a].type]).fields[0]==scalarType(Sort.natural)){
+				auto rows=at(nodes[n.a].a),chosen=tupleChoice(rows);
+				if(chosen!=BoundTerm.init){
+					auto lam=inheritHint(at(n.a),lambda(chosen)),next=inheritHint(t,functionFixed(lam,false)); auto solved=tryForward(next);
+					if(solved!=uint.max&&!containsFixed(solved)){
+						auto proof=emit(BindingRule.congr,t.id,next.id,emit(BindingRule.congr,n.a,lam.id,emit(BindingRule.tupleChoice,rows.id,chosen.id)));
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
+			}
 			// Normalize offsets and projections before analyzing recursive
 			// calls. Leave the other operations of the body intact.
 			if(steps<budget&&(n.op==BoundOp.fixed||n.op==BoundOp.distributionKernel||n.op==BoundOp.distributionFixed)&&recursionArgumentsIn(n.a)){
@@ -48175,6 +48236,66 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Binding.mul_mask_within "~v(masked.a)~" "~v(masked.b)~" "~v(factor)~" "~(left?"true":"false")~
 						" (fun hc => Binding.ne_none_of_defined (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ) "~holds(result.proofs[p.left].to)~"))";
 					break;
+				}
+				case BindingRule.tupleChoice:{
+					// A tuple of choices on one test as the choice of tuples.
+					auto chosen=nodes[p.to],on=chosen.a;
+					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					// That a test is the one, or its negation: both as so many negations
+					// of what they test.
+					string testIs(uint test,bool negated){
+						uint x=test,y=on,ax,by; while(primitiveOp(x,Op.not_)){ x=nodes[x].a; ++ax; } while(primitiveOp(y,Op.not_)){ y=nodes[y].a; ++by; }
+						if(negated) ++by;
+						enforce(((ax^by)&1)==0,"missing test of a tuple");
+						string core="rfl";
+						if(x!=y){
+							bool natural=arena.view(arena.at(nodes[x].data)).value==Builtin.nonzeroN;
+							core=natural?"(Recursion.nonzero_cast _)":"(Recursion.nonzero_cast _).symm";
+						}
+						string nots(uint k,string of){ foreach(j;0..k) of="(Value.not "~of~")"; return of; }
+						auto lifted=ax?"(congrArg (fun c => "~nots(ax,"c")~") "~core~")":core;
+						if(ax==by) return lifted;
+						auto low=ax<by?ax:by; string change="(Recursion.not_not_test _)";
+						// c = ¬¬c, so many negations and two more of them.
+						foreach(j;0..((ax>by?ax-by:by-ax)-2)/2) change="("~change~".trans (Recursion.not_not_test _))";
+						if(low) change="(congrArg (fun c => "~nots(low,"c")~") "~change~")";
+						return "("~lifted~".trans "~change~(ax>by?".symm":"")~")";
+					}
+					string same(uint test){ return testIs(test,false); }
+					string opposite(uint test){ return testIs(test,true); }
+					bool isOn(uint test){ uint ax,by; return testCore(test,ax)==testCore(on,by)&&((ax^by)&1)==0; }
+					// The choice of a component, and that it is missing where the test is.
+					string component(uint id,out string missing){
+						uint yes,no; if(!choiceOn(id,on,yes,no)) return "(Recursion.choice_same _ _)";
+						auto q=nodes[id];
+						if(q.op==BoundOp.conditional){
+							bool direct=isOn(q.a); auto test=direct?same(q.a):opposite(q.a);
+							missing="(Recursion.missing_if"~(direct?"":"_not")~" "~test~" _ _)";
+							return "(Recursion.choice_if"~(direct?"":"_not")~" "~test~" _ _)";
+						}
+						auto sort=elementSort(types[q.type]);
+						if(primitiveOp(id,Op.mask)){
+							bool direct=isOn(q.a); auto test=direct?same(q.a):opposite(q.a);
+							missing="(Recursion.missing_mask"~(direct?"":"_not")~" "~test~" _)";
+							auto hz=sort==Sort.natural||sort==Sort.integer?"rfl":sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":"AffineRecurrence.zero"~(sort==Sort.real_?"R":"C");
+							return "(Recursion.choice_mask"~(direct?"":"_not")~" "~test~" _ "~hz~")";
+						}
+						auto x=nodes[q.a],y=nodes[q.b];
+						auto ha=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
+						bool direct=isOn(x.a); auto first=direct?same(x.a):opposite(x.a),second=direct?opposite(y.a):same(y.a);
+						missing="(Recursion.missing_masks"~(direct?"":"_not")~" "~ha~" "~first~" _ _)";
+						return "(Recursion.choice_masks"~(direct?"":"_swap")~" "~ha~" "~first~" "~second~" _ _)";
+					}
+					string absent;
+					string all(uint id){
+						auto q=nodes[id]; if(q.op!=BoundOp.vectorCons&&q.op!=BoundOp.pair) return "(Recursion.choice_same _ _)";
+						auto kind=q.op==BoundOp.pair?"pair":"cons"; string missing; auto first=component(q.a,missing),rest=all(q.b);
+						if(missing.length) absent="(Recursion.missing_"~kind~" _ "~missing~")";
+						else if(absent.length) absent="(Recursion.missing_"~kind~"_rest _ "~absent~")";
+						return "(Recursion.choice_"~kind~" "~first~" "~rest~")";
+					}
+					auto choice=all(p.from); enforce(absent.length>0,"missing choice of a tuple");
+					proof=".ofEq (fun ξ ρ => Recursion.choice_conditional (t := "~v(on)~") "~choice~" "~absent~")"; break;
 				}
 				case BindingRule.maskUnit:{
 					auto m=nodes[p.from]; Number v; enforce(literalNumber(arena.at(nodes[m.b].data),v),"missing masked literal");
