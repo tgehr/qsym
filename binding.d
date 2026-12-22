@@ -21345,6 +21345,21 @@ final class Bindings{
 		// A failed domain test has no role in the exported proof. Search in
 		// an isolated normalization and replay only a successful reduction.
 		uint forwardSearch=budget;
+		// The normal form that a trial read, read again with its proof: apart from
+		// what was read before, as the trial was, and with the searches and steps
+		// that others have used up since, where that leads to another.
+		Result formReplay(BoundTerm t,uint form,uint depth){
+			auto r=visit(t,depth); if(r.output==form||exhausted) return r;
+			import std.algorithm.mutation:swap;
+			Table!(uint,Result) apartMemo; Table!(uint,bool) apartActive,apartOpened;
+			swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened);
+			auto search=forwardSearch,spent=steps; forwardSearch=budget; steps=0;
+			scope(exit){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); forwardSearch=search; steps=spent; }
+			return visit(t,depth);
+		}
+		// What a reading of a recursion found, or that it found nothing: that not
+		// where the searches were used up.
+		void found(ref Table!(uint,uint) readings,uint id,uint known){ readings.set(id,known!=uint.max||forwardSearch?known:uint.max-1); }
 		Table!(uint,uint) forwardTrials;
 		// The trials of recursions as they are, not peeled.
 		Table!(uint,uint) unpeeledTrials;
@@ -32984,7 +32999,7 @@ final class Bindings{
 				Result pe,pg,pl,pr; uint[] reading;
 				{
 					++massRows; scope(exit) --massRows;
-					pe=visit(start,depth+1); pg=visit(rowsRead,depth+1);
+					pe=formReplay(start,e,depth+1); pg=formReplay(rowsRead,g,depth+1);
 					if(pe.output!=e||pg.output!=g) return miss;
 					reading=[pe.proof,pg.proof];
 					if(draws) reading~=normalRows?1:0;
@@ -33016,7 +33031,7 @@ final class Bindings{
 					if(closed==uint.max||nodes[closed].op!=BoundOp.lambda||containsOpen(closed)) return miss;
 					auto inner=at(nodes[closed].a),everywhere=lambda(defined(inner)),yes=lambda(scalar(context(inner),arena.boolean(true)));
 					if(tryForward(everywhere)!=yes.id) return miss;
-					auto pc=visit(masses_,depth+1),pd=visit(everywhere,depth+1);
+					auto pc=formReplay(masses_,closed,depth+1),pd=formReplay(everywhere,yes.id,depth+1);
 					if(pc.output!=closed||pd.output!=yes.id) return miss;
 					reading~=[pc.proof,pd.proof];
 				}
@@ -33639,12 +33654,12 @@ final class Bindings{
 				uint[] reading;
 				{
 					++massRows; scope(exit) --massRows;
-					auto pe=visit(start,depth+1);
+					auto pe=formReplay(start,e,depth+1);
 					if(pe.output!=e) return miss;
 					reading=[pe.proof];
 					if(normalRows) reading~=[pe.proof,1];
 					else{
-						auto pg=settledRows?settledReplay(written):visit(written,depth+1);
+						auto pg=settledRows?settledReplay(written):formReplay(written,g,depth+1);
 						if(pg.output!=g) return miss;
 						reading~=[pg.proof,expandedSumsFrom!=uint.max?2:0];
 					}
@@ -33652,11 +33667,11 @@ final class Bindings{
 					if(second){
 						uint settledProof=uint.max,friendlyProof=uint.max;
 						if(settledFrom!=uint.max){
-							auto ps=visit(at(settledFrom),depth+1);
+							auto ps=formReplay(at(settledFrom),settledTo,depth+1);
 							if(ps.output!=settledTo) return miss;
 							settledProof=ps.proof;
 							if(friendlyFrom!=uint.max){
-								auto pf=visit(at(friendlyFrom),depth+1);
+								auto pf=formReplay(at(friendlyFrom),settledTo,depth+1);
 								if(pf.output!=settledTo) return miss;
 								friendlyProof=pf.proof;
 							}
@@ -33679,7 +33694,9 @@ final class Bindings{
 					// the proofs that the function is closed and total directly:
 					// repeating the search can leave too little of its budget for
 					// the other moment of the same recursion, as in a variance.
-					auto pc=visit(moments,depth+1),closed=pc.output;
+					auto pc=visit(moments,depth+1);
+					if(pc.output==uint.max||containsOpen(pc.output)) pc=formReplay(moments,uint.max,depth+1);
+					auto closed=pc.output;
 					if(closed==uint.max||nodes[closed].op!=BoundOp.lambda||containsOpen(closed)) return miss;
 					auto inner=at(nodes[closed].a),everywhere=lambda(defined(inner)),yes=lambda(scalar(context(inner),arena.boolean(true)));
 					auto pd=visit(everywhere,depth+1);
@@ -33691,7 +33708,7 @@ final class Bindings{
 					// that the guards hold, and their count.
 					{
 						++massRows; scope(exit) --massRows;
-						auto px=settledRows?settledReplay(at(strippedFrom)):visit(at(strippedFrom),depth+1);
+						auto px=settledRows?settledReplay(at(strippedFrom)):formReplay(at(strippedFrom),absorbedFrom!=uint.max?absorbedFrom:g,depth+1);
 						if(px.output!=(absorbedFrom!=uint.max?absorbedFrom:g)) return miss;
 						auto stripped=px.proof;
 						// Then the masks that the normal form drops, where they were dropped,
@@ -33700,7 +33717,7 @@ final class Bindings{
 							Table!(uint,uint) dry; BoundTerm reached;
 							absorbedThroughout(at(absorbedFrom),dry);
 							auto cleanup=absorbedProofOf(at(absorbedFrom),dry,reached);
-							auto pa=visit(reached,depth+1);
+							auto pa=formReplay(reached,g,depth+1);
 							if(pa.output!=g) return miss;
 							auto settle=emit(BindingRule.trans,absorbedFrom,g,cleanup,pa.proof);
 							stripped=emit(BindingRule.trans,strippedFrom,g,stripped,settle);
@@ -33711,7 +33728,7 @@ final class Bindings{
 					uint[uint] testProofs;
 					foreach(i,test;guardTests){
 						if(auto known=test.id in testProofs){ reading~=*known; continue; }
-						auto pt=visit(test,depth+1);
+						auto pt=formReplay(test,guardHolds[i].id,depth+1);
 						if(pt.output!=guardHolds[i].id) return miss;
 						testProofs[test.id]=pt.proof; reading~=pt.proof;
 					}
@@ -34041,8 +34058,8 @@ final class Bindings{
 					foreach(which;0..cases) if(!pairOf(weightTest(which,false),weightTest(which,true))) return miss;
 					{
 						++massRows; scope(exit) --massRows;
-						steps=0; auto pe=visit(start,depth+1); if(pe.output!=e) return miss;
-						steps=0; auto pg=written?visit(rows,depth+1):Result(e,uint.max); if(pg.output!=e) return miss;
+						steps=0; auto pe=formReplay(start,e,depth+1); if(pe.output!=e) return miss;
+						steps=0; auto pg=written?formReplay(rows,e,depth+1):Result(e,uint.max); if(pg.output!=e) return miss;
 						reading~=[pe.proof,pg.proof];
 						foreach(m,k;kernels){
 							reading~=k;
@@ -34200,8 +34217,8 @@ final class Bindings{
 				uint[] reading=[nodes[unit(variable(cV,0)).id].a,inside.id,nodes[nodes[rows.id].a].a,probabilities.id];
 				{
 					++massRows; scope(exit) --massRows;
-					auto pe=visit(start,depth+1); if(pe.output!=e) return miss;
-					auto pg=written?visit(rows,depth+1):Result(e,uint.max); if(pg.output!=e) return miss;
+					auto pe=formReplay(start,e,depth+1); if(pe.output!=e) return miss;
+					auto pg=written?formReplay(rows,e,depth+1):Result(e,uint.max); if(pg.output!=e) return miss;
 					reading~=[pe.proof,pg.proof];
 				}
 				massReadings~=reading~cast(uint)named.length~named~data;
@@ -35569,7 +35586,7 @@ final class Bindings{
 							auto trial=tryForward(rewritten);
 							if(trial!=uint.max&&!containsFixed(trial)) known=rewritten.id;
 						}
-						innerSolved.set(fn.id,known);
+						found(innerSolved,fn.id,known);
 					}
 					auto lam=at(node(fn).a),inner=known!=uint.max?innerRecursion(node(lam).a):uint.max;
 					auto folded=inner!=uint.max?visit(at(inner),depth+1):Result(uint.max,uint.max);
@@ -35603,7 +35620,7 @@ final class Bindings{
 							auto trial=flip?uint.max:tryForward(rewritten);
 							if(flip||trial!=uint.max&&!containsFixed(trial)) known=rewritten.id;
 						}
-						zeroTests.set(fn.id,known);
+						found(zeroTests,fn.id,known);
 					}
 					// A tail recursion that is solved at its argument only, as one on
 					// several accumulators at literal ones.
@@ -35651,7 +35668,7 @@ final class Bindings{
 							auto trial=tryForward(rewritten);
 							if(trial!=uint.max&&!containsFixed(trial)) known=rewritten.id;
 						}
-						zeroBases.set(fn.id,known);
+						found(zeroBases,fn.id,known);
 					}
 					if(known!=uint.max){
 						uint zero; auto lam=at(node(fn).a),sum=nodes[node(lam).a];
@@ -35712,7 +35729,7 @@ final class Bindings{
 								break;
 							}
 						}
-						prefixes.set(fn.id,known);
+						found(prefixes,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedPrefix,fn.id,next.id,uint.max,uint.max,known);
@@ -35736,7 +35753,7 @@ final class Bindings{
 						known=uint.max;
 						auto reading=loweredBase(fn,depth);
 						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
-						lowerBases.set(fn.id,known);
+						found(lowerBases,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedLowerBase,fn.id,next.id,uint.max,uint.max,known);
@@ -35778,7 +35795,7 @@ final class Bindings{
 								break;
 							}
 						}
-						thresholdPrefixes.set(fn.id,known);
+						found(thresholdPrefixes,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedPrefix,fn.id,next.id,uint.max,uint.max,known);
@@ -35802,7 +35819,7 @@ final class Bindings{
 							auto trial=tryForward(unguarded);
 							if(trial!=uint.max&&!containsFixed(trial)) known=unguarded.id;
 						}
-						guards.set(fn.id,known);
+						found(guards,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(known),proof=emit(BindingRule.fixedGuard,fn.id,next.id);
@@ -35841,7 +35858,7 @@ final class Bindings{
 								}
 							}
 						}
-						peels.set(fn.id,known);
+						found(peels,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(known),proof=emit(BindingRule.fixedPeel,fn.id,next.id);
@@ -35863,7 +35880,7 @@ final class Bindings{
 						thresholds.set(fn.id,uint.max); known=uint.max;
 						auto reading=thresholdReading(fn,depth);
 						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
-						thresholds.set(fn.id,known);
+						found(thresholds,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedThreshold,fn.id,next.id,uint.max,uint.max,known);
@@ -35883,7 +35900,7 @@ final class Bindings{
 					if(known==uint.max-1){
 						DomainRank rank; known=uint.max;
 						if(rankDomain(fn,rank,escapingCall(body)?4:2,true)){ rank.closedFirst=rank.iterations.length<=2; known=cast(uint)ranks.length; ranks~=rank; }
-						closedFirst.set(fn.id,known);
+						found(closedFirst,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto inner=push(context(fn),v.fields[0]),absent=lambda(bottom(inner,v.fields[1]));
@@ -35930,7 +35947,7 @@ final class Bindings{
 								if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
 							}
 						}
-						affineReadings.set(fn.id,known);
+						found(affineReadings,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedAffine,fn.id,next.id,uint.max,uint.max,known);
@@ -35950,7 +35967,7 @@ final class Bindings{
 					if(known==uint.max-1){
 						auto reading=pascalReading(at(node(fn).a),context(fn),depth); known=uint.max;
 						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
-						pascalReadings.set(fn.id,known);
+						found(pascalReadings,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.pascalTriangle,fn.id,next.id,uint.max,uint.max,known);
@@ -35969,7 +35986,7 @@ final class Bindings{
 					if(known==uint.max-1){
 						auto reading=diagonalReading(at(node(fn).a),context(fn),depth); known=uint.max;
 						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
-						diagonalReadings.set(fn.id,known);
+						found(diagonalReadings,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedDiagonal,fn.id,next.id,uint.max,uint.max,known);
@@ -36002,7 +36019,7 @@ final class Bindings{
 								massReadings~=order; known=cast(uint)(massReadings.length-1); break;
 							}
 						}
-						keptReadings.set(fn.id,known);
+						found(keptReadings,fn.id,known);
 					}
 					if(known!=uint.max){
 						Table!(uint,uint) moved; auto next=keptRecursion(fn,massReadings[known],moved);
@@ -36033,7 +36050,7 @@ final class Bindings{
 								massReadings~=reading; known=cast(uint)(massReadings.length-1); break;
 							}
 						}
-						accumulatorReadings.set(fn.id,known);
+						found(accumulatorReadings,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.accumulatorPolynomial,fn.id,next.id,uint.max,uint.max,known);
@@ -36055,7 +36072,7 @@ final class Bindings{
 							auto search=forwardSearch,reading=completedReading(fn,depth); forwardSearch=search;
 							if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
 						}
-						completedReadings.set(fn.id,known);
+						found(completedReadings,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedCompleted,fn.id,next.id,uint.max,uint.max,known);
@@ -36083,7 +36100,7 @@ final class Bindings{
 								if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
 							}
 						}
-						givenReadings.set(fn.id,known);
+						found(givenReadings,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedGiven,fn.id,next.id,uint.max,uint.max,known);
@@ -36115,7 +36132,7 @@ final class Bindings{
 								if(trial!=uint.max&&!containsOpen(trial)){ rank.shifted=shifted.id; known=cast(uint)ranks.length; ranks~=rank; }
 							}
 						}
-						shifts.set(fn.id,known);
+						found(shifts,fn.id,known);
 					}
 					if(known!=uint.max){
 						auto next=at(ranks[known].shifted),proof=emit(BindingRule.fixedShift,fn.id,next.id,uint.max,uint.max,known);
