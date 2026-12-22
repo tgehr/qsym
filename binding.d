@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -32219,6 +32219,44 @@ final class Bindings{
 			rows=inheritHint(fn,lambda(at(node(at(node(x4).a)).a)));
 			return true;
 		}
+		// The domain of a finite product over the numbers below its argument, the
+		// recursion that multiplies by a factor at n-1: every number where all the
+		// factors are there, and else those up to the first that is missing.
+		Result productDomainAt(BoundTerm t){
+			auto miss=Result(uint.max,uint.max),recursion=nodes[node(t).a]; if(recursion.op!=BoundOp.fixed||!indexedProduct(recursion.a)) return miss;
+			auto body=nodes[nodes[recursion.a].a],outer=context(t),nat=scalarType(Sort.natural),inner=push(outer,nat); Number v;
+			if(!primitiveOp(body.a,Op.builtin)||arena.view(arena.at(nodes[body.a].data)).value!=Builtin.nonzeroN||nodes[nodes[body.a].a].op!=BoundOp.variable||nodes[nodes[body.a].a].data!=0||
+				!literalValue(body.c,v)||!v.one||nodes[body.b].op!=BoundOp.primitive||nodes[body.b].b==uint.max) return miss;
+			auto product=nodes[body.b],op=arena.view(arena.at(product.data));
+			if(op.op!=Op.mul&&!(op.op==Op.builtin&&(op.value==Builtin.mulN||op.value==Builtin.mulZ||op.value==Builtin.mulQ))) return miss;
+			bool previous(uint x){
+				auto q=nodes[x]; ulong one; if(q.op!=BoundOp.apply||nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=1||!primitiveOp(q.b,Op.builtin)) return false;
+				auto d=nodes[q.b]; return arena.view(arena.at(d.data)).value==Builtin.subN&&nodes[d.a].op==BoundOp.variable&&nodes[d.a].data==0&&naturalLiteral(d.b,one)&&one==1;
+			}
+			bool last=previous(product.b); if(!last&&!previous(product.a)) return miss;
+			auto factor=last?product.a:product.b; if(depends(at(factor),1)) return miss;
+			BoundTerm[] env=[variable(inner,0),bottom(inner,type(at(nodes[t.id].a)))]; foreach(i;0..this.depth(outer)) env~=variable(inner,i+1);
+			auto there=substitute(at(factor),inner,env),nat0=arena.natural_(0),no=arena.boolean(false),yes=lambda(scalar(inner,arena.boolean(true))),n=variable(inner,0);
+			BoundTerm either(BoundTerm x,BoundTerm y){ return primitive(arena.or_(no,no),[primitive(arena.not_(no),[x]),y]); }
+			auto positive=primitive(arena.call(Builtin.nonzeroN,[nat0]),[n]),test=lambda(either(positive,defined(there)));
+			if(tryForward(test)==yes.id){
+				auto checked=visit(test,1); if(checked.output!=yes.id) return miss;
+				auto all=set(scalar(inner,arena.boolean(true))); massReadings~=[lambda(there).id,checked.proof,uint.max,0];
+				return Result(all.id,emit(BindingRule.productDomain,t.id,all.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
+			}
+			// The first factor that is missing, a small number, with those before it.
+			uint[] before;
+			foreach(k;1..13){
+				auto c=arena.natural_(k),at_=defined(apply(lambda(there),scalar(outer,c))),value=tryForward(at_);
+				if(value==uint.max||nodes[value].op!=BoundOp.scalar) return miss;
+				bool held=arena.at(nodes[value].data)==arena.boolean(true); if(!held&&arena.at(nodes[value].data)!=no) return miss;
+				auto checked=visit(at_,1); if(checked.output!=value) return miss;
+				if(held){ before~=checked.proof; continue; }
+				auto some=set(primitive(arena.call(Builtin.ltN,[nat0,nat0]),[n,scalar(inner,c)])); massReadings~=[lambda(there).id,uint.max,checked.proof,k]~before;
+				return Result(some.id,emit(BindingRule.productDomain,t.id,some.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
+			}
+			return miss;
+		}
 		// The recursion on values, and the point masses at its values.
 		Result pointMassRecursion(BoundTerm t){
 			try{
@@ -36635,6 +36673,14 @@ final class Bindings{
 				++steps; auto proof=emit(rule,t.id,next.id),tail=visit(next,depth+1);
 				result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,proof,tail.proof));
 				active.set(t.id,false); memo.set(t.id,result); return result;
+			}
+			if(domains&&n.op==BoundOp.domain&&nodes[n.a].op==BoundOp.fixed&&steps<budget&&forwardSearch){
+				auto known=productDomainAt(t);
+				if(known.output!=uint.max){
+					++steps; auto tail=visit(at(known.output),depth+1);
+					result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,known.proof,tail.proof));
+					active.set(t.id,false); memo.set(t.id,result); return result;
+				}
 			}
 			if(domains&&n.op==BoundOp.domain&&nodes[n.a].op==BoundOp.fixed&&steps<budget){
 				// Shifted intervals can enumerate every seed during domain inference.
@@ -52810,6 +52856,17 @@ final class Bindings{
 						"    (Recursion.cut_off "~ha~" "~hm~" (cast := "~cast_~") rfl "~zeroProof~" rfl (M := "~under(reading[2])~") (fun s => "~at_(proofs_[1])~") (F := "~under(reading[1])~"))
 "~
 						"    (fun s => (congrFun (Option.some.inj (body"~src~" (fun t => "~name(nodes[reading[3]].a)~".eval ξ ("~Nt~" (some t) ("~Nt~" (some s) ρ))))) s).symm.trans "~runs(0)~"))))"; break;
+				}
+				case BindingRule.productDomain:{
+					// The rows of the product, and the definedness of its factors.
+					auto reading=result.massReadings[p.extra],fnType=types[nodes[n.a].type],field=pool.view(fnType).fields[1],sort=elementSort(field),body=nodes[nodes[nodes[n.a].a].a],product=nodes[body.b];
+					auto mul=tensorOperation(field,TensorOp.mul); bool plain=sort==Sort.real_||sort==Sort.complex,last=nodes[product.b].op==BoundOp.apply&&nodes[nodes[product.b].a].op==BoundOp.variable&&nodes[nodes[product.b].a].data==1;
+					auto hm="("~(plain?"rfl":"AffineRecurrence.mul"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q"))~" : "~mul~" = Value.mul)"; enum Nt="Binding.Env.cons (a := .scalar .natural)";
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
+					string all(uint q){ return "(fun n => congrFun (Option.some.inj "~sound(q)~") n)"; }
+					auto shared_=" (op := "~(last?mul:"(fun a b => "~mul~" b a)")~") (Recursion.mul_there"~(last?"":"_swapped")~" "~hm~") rfl rfl (fun n => "~name(nodes[reading[0]].a)~".eval ξ ("~Nt~" (some n) ρ)) _ (fun _ => rfl)\n    ";
+					string below="(Recursion.all_below_zero _)"; foreach(q;reading[4..$]) below="(Recursion.all_below_succ "~below~" "~sound(q)~")";
+					proof=".ofEq (fun ξ ρ => (Recursion.product_domain"~(reading[2]==uint.max?shared_~all(reading[1]):"_below"~shared_~to!string(reading[3]-1)~" rfl "~below~" "~sound(reading[2]))~"))"; break;
 				}
 				case BindingRule.fixedProduct:{
 					// The rows of both recursions at 0 and at n+1, for any function: c

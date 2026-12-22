@@ -387,6 +387,9 @@ private Case[] cases(){
 		// A component that the state does not have.
 		Case("OutOfRangeComponent","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,2)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)))","μ(f:ℕ^2→ℕ). λ(p:ℕ^2). [(get(p,2))=0]·(get(p,1))+[(get(p,2))≠0]·f((get(p,0)) sub 1,get(p,1))"),
 		Case("OutOfRangeComponentAt","(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else get(p,9)*f((get(p,0) sub 1,get(p,1))))((3,4))","undefined(ℕ)"),
+		// The domain of a finite product.
+		Case("DomainOfProduct","domain(λ(n:ℕ).∏(k<n).((k^2+1:ℝ)))","{n:ℕ | true}"),
+		Case("DomainOfProductMissing","domain(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(n^2-4)⁻¹)","{n:ℕ | n≤1}"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -855,6 +858,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Completed")==0) enforce(proof.indexOf("Recursion.fixed_completed ")>=0,c.name~" missing values beyond the base");
 		if(c.name.indexOf("Prior")==0&&c.name!="PriorFirst"&&c.name!="PriorMean") enforce(proof.indexOf("Recursion.history_unfold ")>=0,c.name~" missing values below the argument");
 		if(c.name.indexOf("Product")==0&&c.name!="ProductAffineKept") enforce(proof.indexOf("Recursion.product_value ")>=0,c.name~" missing product of the factors");
+		if(c.name.indexOf("DomainOfProduct")==0) enforce(proof.indexOf(c.name=="DomainOfProduct"?"Recursion.product_domain ":"Recursion.product_domain_below ")>=0,c.name~" missing domain of the product");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");

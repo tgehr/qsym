@@ -7060,6 +7060,9 @@ private Case[] cases(){
 	Case("PairStepShiftSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℝ).bindD(f(n sub 1),λ(y:ℝ).addD(scaleD(1/2,δ(x+y)),scaleD(1/2,δ(x+1))))))(n)))","ℕ→ℝ","λ(n:ℕ). (16/3·(9/4)^n+(3/2)^n·(-4/3·n-10/3)-1:ℝ)"),
 	Case("PairOfCountsSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℕ).bindD(f(n sub 1),λ(y:ℕ).addD(scaleD(1/2,δ(x+y)),scaleD(1/2,δ(x))))))(n)))","ℕ→ℝ","λ(n:ℕ). (4/3·(9/4)^n-1/3·(3/2)^n:ℝ)"),
 	Case("UniformPickSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ).if k<n then scaleD(1/n,f(k)) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (0:ℝ)"),
+	Case("ProductSquaresMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℝ).δ(x*(n^2+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("ProductSinesMass","λ(n:ℕ).massD((μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(2) else bindD(f(n sub 1),λ(x:ℝ).δ(x*sin(n))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("ProductMissingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℝ).δ(x*(n^2-4)⁻¹)))(n))","ℕ→ℝ","λ(n:{n:ℕ | n≤1}). (1:ℝ)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -9333,6 +9336,7 @@ private void run(string directory){
 			enforce((text.indexOf("∫")>=0)==residual,c.name);
 		}
 		if(c.name.indexOf("DetLoop")==0) enforce(certificate.indexOf(c.name=="DetLoopRealMean"?"Recursion.fixed_dirac ":"Recursion.function_dirac ")>=0,c.name~" missing recursion on values");
+		if(c.name=="ProductSquaresMass"||c.name=="ProductSinesMass"||c.name=="ProductMissingMass") enforce(certificate.indexOf("Recursion.product_domain")>=0,c.name~" missing domain of the product");
 		if(c.name.indexOf("RepeatedIverson")==0){
 			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);
