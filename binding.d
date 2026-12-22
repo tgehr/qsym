@@ -34087,10 +34087,13 @@ final class Bindings{
 						// those under a mass. An opaque distribution alone supplies no chart.
 						auto binder=at(result.output),body=at(current.a); Sort sort;
 						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&
-							(pool.view(type(body)).kind==TypeKind.distribution||!pool.scalarSort(type(variable(context(body),0)),sort))){
+							(pool.view(type(body)).kind==TypeKind.distribution||pool.view(type(body)).kind==TypeKind.function_||
+								!pool.scalarSort(type(variable(context(body),0)),sort))){
 							// A present parameter stays present under a sum, integral or
-							// inner lambda. In particular a zero row of a weighted sum
-							// does not need a guard on the outer test function.
+							// inner lambda, as the first argument of a function of two
+							// does in the rows of the second. In particular a zero row
+							// of a weighted sum does not need a guard on the outer test
+							// function.
 							auto present=presentPoints(binder,1);
 							if(present!=binder){ next=inheritHint(binder,present); rule=BindingRule.lambdaPresent; }
 						}

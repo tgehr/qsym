@@ -221,9 +221,9 @@ private Case[] cases(){
 		Case("GuardProjectionIndex","λ(n:ℕ).get((1,2),guard(n≠0,0))","λ(n:{n:ℕ | n≠0}). 1"),
 		Case("TupleComponentsDefined","λ(p:ℕ×ℝ).defined((get(p,1))*tgamma(get(p,0)+1))","λ(p:ℕ×ℝ). true"),
 		Case("VectorComponentsDefined","λ(p:ℕ×ℕ).defined((get(p,0)+1) sub 1)","λ(p:ℕ^2). true"),
-		Case("GuardProjectionConstructor","λ(n:ℕ).λ(a:ℝ).get(guard(defined(n),(a,)),0)","λ(n:ℕ). λ(a:{a:ℝ | defined(n)}). a"),
-		Case("GuardSelfConjunction","λ(n:ℕ).λ(p:ℕ×ℝ).guard(defined(n)∧defined(n),get(p,1))","λ(n:ℕ). λ(p:{p:ℕ×ℝ | defined(n)}). get(p,1)"),
-		Case("GuardSelfDisjunction","λ(n:ℕ).λ(p:ℕ×ℝ).[defined(n)∨defined(n)]·get(p,1)","λ(n:ℕ). λ(p:ℕ×ℝ). [(defined(n))]·(get(p,1))"),
+		Case("GuardProjectionConstructor","λ(h:ℕ→ℕ).λ(a:ℝ).get(guard(defined(h(0)),(a,)),0)","λ(h:ℕ→ℕ). λ(a:{a:ℝ | (0∈domain(h))}). a"),
+		Case("GuardSelfConjunction","λ(h:ℕ→ℕ).λ(p:ℕ×ℝ).guard(defined(h(0))∧defined(h(0)),get(p,1))","λ(h:ℕ→ℕ). λ(p:{p:ℕ×ℝ | (0∈domain(h))}). get(p,1)"),
+		Case("GuardSelfDisjunction","λ(h:ℕ→ℕ).λ(p:ℕ×ℝ).[defined(h(0))∨defined(h(0))]·get(p,1)","λ(h:ℕ→ℕ). λ(p:ℕ×ℝ). [(holds((0∈domain(h))))]·(get(p,1))"),
 		// A guard by the definedness of a value that the guarded value is
 		// undefined without is redundant, as after a projection of a pair.
 		// So is one on a constant beside a value that is undefined without the
@@ -370,7 +370,12 @@ private Case[] cases(){
 		Case("NonzeroFactorReciprocal","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(1/((x:ℝ)+1))≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:ℕ). M(x)"),
 		Case("NonzeroFactorLiteral","λ(M:ℕ→ℝ).λ(x:ℕ).[-2*M(x)≠0]*(3*M(x))","λ(M:ℕ→ℝ). λ(x:ℕ). 3·M(x)"),
 		Case("NonzeroFactorSeries","λ(M:ℕ→ℝ).λ(x:ℕ).∑(i:ℕ). (1/((x:ℝ)+1))*((1-1/((x:ℝ)+1))^i*M(x))","λ(M:ℕ→ℝ). λ(x:ℕ). M(x)"),
-		Case("NonzeroFactorUnknown","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(x:ℝ)≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:ℕ). [M(x)·x≠0]·M(x)")
+		Case("NonzeroFactorUnknown","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(x:ℝ)≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:ℕ). [M(x)·x≠0]·M(x)"),
+		// The variable of a function of a scalar is there in the functions in
+		// its body too.
+		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
+		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
+		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
 	];
 }
 private string[] run(string directory=""){
