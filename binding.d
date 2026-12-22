@@ -420,6 +420,9 @@ private struct IntegralSolution{
 	uint[] points,pointDomains; uint parted=uint.max;
 	// After that the casts of a sum of a lesser sort may go to its summands.
 	uint lifted=uint.max;
+	// Given the condition of a guard around the observation, the mask of a
+	// bound and the factors beside a sum go under it: the weight then.
+	uint spread=uint.max;
 	// A summand of a sum of observations with a hyperbolic factor that is
 	// the sum of its two halves, each a summand in its turn: these splits
 	// in the order of the walk through the sum.
@@ -24561,6 +24564,13 @@ final class Bindings{
 				if(givenAlone(id)){ ++count; ++needing; return true; }
 				return halves(id)&&++halvings<=7&&admissible(halved[id].halvesFirst)&&admissible(halved[id].halvesSecond);
 			}
+			// Given a condition, the mask of a bound and the factors beside
+			// a sum go under it: `[g]·(a+b) = [g]·a+[g]·b` and
+			// `(a+b)·c = a·c+b·c` for all partial values.
+			if(given!=uint.max&&!sum(whole)&&primitiveOp(whole,Op.mask)&&!halves(whole)){
+				auto spread=spreadProducts(whole,32,null,true);
+				if(spread.id!=uint.max&&spread.id!=whole&&sum(spread.id)){ solution.spread=spread.id; whole=spread.id; }
+			}
 			if(!sum(whole)&&!halves(whole)||!admissible(whole)||count<2) return BoundTerm.init;
 			// Where no summand needs the condition the sum is one without it.
 			if(given!=uint.max&&!needing) return BoundTerm.init;
@@ -24653,7 +24663,19 @@ final class Bindings{
 				trial=IntegralSolution.init; if(integrateInterval(t,trial,id,false,true)!=BoundTerm.init) return true;
 				trial=IntegralSolution.init; return integrateGaussian(t,trial,id,false,true)!=BoundTerm.init;
 			}
-			if(!sum(bodies[0])||!readable(bodies[0],0)||!needs||count<2) return BoundTerm.init;
+			// Under the mask of a bound the weight is no sum: the simplifier
+			// keeps a mask that the summands share in front of them, and a
+			// polynomial beside the exponential. The mask and the factors go
+			// under the sum for this, and none of the summands is then an
+			// observation that adds without the condition. Without a mask a
+			// product is multiplied out by the simplifier, as before.
+			auto whole=bodies[0];
+			if(!sum(whole)){
+				if(!primitiveOp(whole,Op.mask)) return BoundTerm.init;
+				auto spread=spreadProducts(whole,32,null,true); if(spread.id==uint.max) return BoundTerm.init;
+				whole=spread.id;
+			}
+			if(!sum(whole)||!readable(whole,0)||!needs||count<2) return BoundTerm.init;
 			// The condition at a point of the axis.
 			auto condition=conditions.length==1?at(conditions[0]):primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[at(conditions[0]),at(conditions[1])]);
 			auto inner=context(at(bodies[0])); uint[] shift; foreach(i;0..contexts[context(t).index].length) shift~=cast(uint)(i+1);
@@ -33102,9 +33124,19 @@ final class Bindings{
 			// Last, out of a guard that fails towards one end, where what is
 			// under it can be observed. A guard that is the domain of what is
 			// under it has left before, with that weight observed as it is.
+			// Or where what is under it is a sum of observations given the
+			// condition that the guard leaves: `[0≤x]·((t+x)·exp(-x^2/(2·s^2)))`
+			// under `x<0∨s≠0`, whose summands add given `s≠0` and not
+			// without it.
 			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
 				BoundTerm under; auto receding=unguardReceding(at(result.output),under);
-				if(receding!=BoundTerm.init&&observable(under,0)){ next=receding; rule=BindingRule.distributionMassReceding; }
+				bool given(){
+					auto g=receding; while(node(g).op==BoundOp.sequence) g=at(node(g).b);
+					if(node(g).op!=BoundOp.guard||node(g).b!=under.id) return false;
+					IntegralSolution trial;
+					return integrateGiven([node(g).a],under,trial)!=BoundTerm.init||multipliedGiven(node(g).a,under)!=BoundTerm.init;
+				}
+				if(receding!=BoundTerm.init&&(observable(under,0)||given())){ next=receding; rule=BindingRule.distributionMassReceding; }
 			}
 			// Or with the summands of a sum that have the same factors of the
 			// axis as one. The new weight multiplied out is the old one, or
@@ -39191,6 +39223,13 @@ final class Bindings{
 				auto casts=liftCasts(whole,&under);enforce(casts.id==s.lifted&&casts.proof.length,"missing casts of a sum of observations");
 				whole=s.lifted;shape="(fun x => "~casts.proof~")";
 			}
+			if(s.spread!=uint.max){
+				// A sum under a mask and beside its factors is the sum of the
+				// summands under them.
+				auto spreading=spreadProducts(whole,32,&under,true);enforce(spreading.id==s.spread&&spreading.proof.length,"missing sum under the masks of an observation");
+				shape=s.lifted!=uint.max?"(fun x => Eq.trans ("~shape~" x) "~spreading.proof~")":"(fun x => "~spreading.proof~")";
+				whole=s.spread;
+			}
 			if(s.over.length){
 				// The value that outgrows the quotients, by itself; the other
 				// summands, each small against it or one that adds; and where
@@ -40145,6 +40184,7 @@ final class Bindings{
 			// So are the summands below their casts, and the masks that a
 			// mask by a disjunction is the sum of.
 			if(s.lifted!=uint.max) stack~=s.lifted;
+			if(s.spread!=uint.max) stack~=s.spread;
 			stack~=s.disjoined;
 			// So is the literal of `h` under a curvature that is a term, also
 			// where no row of the moments has a power of it.

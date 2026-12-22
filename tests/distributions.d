@@ -2597,7 +2597,7 @@ private Case[] cases(){
 	Case("CdfPolynomialTotal","∫dx [0≤x]*x*exp(-x^2/(t^2+1))*λ[x]","ℝ","1/2·t^2+1/2"),
 	Case("CdfPolynomialHigh","∫dx [0≤x]*x^16*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,2027025/2·s^16·abs(s)·sqrt(2·π))"),
 	Case("CdfPolynomialDegree","∫dx [0≤x]*x^17*exp(-x^2/(2*s^2))*λ[x]","ℝ"),
-	Case("CdfPolynomialTerms","∫dx [0≤x]*(x+t)*exp(-x^2/(2*s^2))*λ[x]","ℝ"),
+	Case("CdfPolynomialTerms","∫dx [0≤x]*(x+t)*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,(guard(s≠0,[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π))))+(guard(s≠0,s^2)))"),
 	Case("CdfPolynomialVanishing","∫dx [0≤x]*x*exp(-a*x^2)*λ[x]","ℝ","guard(0<a,a⁻¹·(1/2))"),
 	Case("CdfPolynomialVanishingMoment","∫dx [0≤x]*x^2*exp(-a*x^2)*λ[x]","ℝ","guard(0<a,a⁻¹·(1/4)·sqrt(a⁻¹·π))"),
 	Case("CdfPolynomialVanishingBelow","∫dx [x≤0]*x^3*exp(a*x^2)*λ[x]","ℝ","guard(a<0,-(a^2)⁻¹·(1/2))"),
@@ -3602,6 +3602,21 @@ private Case[] cases(){
 	Case("GivenGuardOther","∫dx (guard(0<v,exp(-x^2/v)+exp(-x^2/w)))·λ[x]","ℝ"),
 	Case("GivenGuardTerms","∫dx (guard(0<v∧0<w,exp(-x^2·(v+w))+exp(-x^2/v)))·λ[x]","ℝ"),
 	Case("GivenGuardOutside","guard(0<v,2·∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ"),
+	Case("GivenBound","∫dx [0≤x]·(x+t)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹)))))+(guard(s≠0,m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2))))"),
+	Case("GivenBoundLower","∫dx [a≤x]·(t·x+1)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,1/2·abs(s)·sqrt(2·π)·erfc((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))))+(guard(s≠0,[t≠0]·(t·(m·(1/2)·abs(s)·sqrt(2·π)·erfc((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·a^2+a·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))))))"),
+	Case("GivenBoundUpper","∫dx [x≤b]·(x^2+t·x)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,1/2·s^2·abs(s)·sqrt(2·π)·erfc(-b·(1/2)·sqrt(2·(s^2)⁻¹))-b·s^2·exp(-(s^2)⁻¹·(1/2)·b^2)))+(guard(s≠0,[t≠0]·(-t·s^2·exp(-(s^2)⁻¹·(1/2)·b^2)))))"),
+	Case("GivenBoundSquare","∫dx [0≤x]·(x+t)^2·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,1/2·s^2·abs(s)·sqrt(2·π)))+(guard(s≠0,[t≠0]·(1/2·t^2·abs(s)·sqrt(2·π))))+(guard(s≠0,[t≠0]·(t·s^2)))+(guard(s≠0,[t≠0]·(t·s^2))))"),
+	Case("GivenBoundCentred","∫dx [0≤x]·(x-m)^2·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,[m≠0]·(-m·(m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2)))))+(guard(s≠0,[m≠0]·(-m·(m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2)))))+(guard(s≠0,[m≠0]·(1/2·m^2·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹)))))+(guard(s≠0,m·s^2·exp(-(s^2)⁻¹·(1/2)·m^2)+(m^2+s^2)·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹)))))"),
+	Case("GivenBoundDensity","∫dx [0≤x]·(x+t)·exp(-(x-m)^2/(2·v))/sqrt(2·π·v)·λ[x]","ℝ","guard(0<v,(guard(0<v,(m·(1/2)·sqrt(2·v·π)·erfc(-m·(1/2)·sqrt(2·v⁻¹))+v·exp(-v⁻¹·(1/2)·m^2))·sqrt(2·v·π)⁻¹))+(guard(0<v,[t≠0]·(t·(1/2)·erfc(-m·(1/2)·sqrt(2·v⁻¹))))))"),
+	Case("GivenBoundDeviation","∫dx [0≤x]·(x+t)·exp(-x^2/(2·s^2))/(sqrt(2·π)·abs(s))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,[t≠0]·(t·(1/2))))+(guard(s≠0,abs(s)⁻¹·sqrt(2·π)⁻¹·s^2)))"),
+	Case("GivenBoundThree","∫dx [0≤x]·(x+t+u·x^2)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(guard(s≠0,[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π))))+(guard(s≠0,[u≠0]·(u·(1/2)·s^2·abs(s)·sqrt(2·π))))+(guard(s≠0,s^2)))"),
+	Case("GivenBoundFactor","∫dx [0≤x]·(x+t)·exp(-x^2/(2·s^2))/c·λ[x]","ℝ","guard(s≠0∧c≠0,(guard(c≠0∧s≠0,[t≠0]·(t·c⁻¹·(1/2)·abs(s)·sqrt(2·π))))+(guard(c≠0∧s≠0,c⁻¹·s^2)))"),
+	Case("GivenBoundPartial","∫dx [0≤x]·(x+log(t))·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(0<t∧s≠0,(guard(0<t∧s≠0,[t≠1]·(1/2·abs(s)·sqrt(2·π)·log(t))))+(guard(s≠0,s^2)))"),
+	Case("GivenBoundGuarded","∫dx guard(0<v,[0≤x]*(1+t*x)*exp(-3·x^2/v))·λ[x]","ℝ","guard(0<v,(guard(0<v,1/6·sqrt(3·v·π)))+(guard(v≠0∧t=0∨0<v,[t≠0]·(v·t·(1/6)))))"),
+	Case("GivenBoundSign","∫dx [0≤x]·(x+t)·exp(-x^2/v)·λ[x]","ℝ"),
+	Case("GivenBoundRate","∫dx [0≤x]·(x+t)·exp(-r·x)·λ[x]","ℝ"),
+	Case("GivenBoundOutside","∫dx [0≤x]·(x+t)·exp(-x^2/(2·s^2))·λ[x]/c","ℝ"),
+	Case("GivenBoundAround","guard(0<v,∫dx [0≤x]·(exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ"),
 	Case("NestedPart","∫dy [0≤y]·[y≤1]·(∫dx e^(-(x-y)^2/(2·v))·λ[x])·λ[y]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("NestedPartExponential","∫dy [0≤y]·[y≤1]·(∫dx exp(-(x-y)^2/(2·v))·λ[x])·λ[y]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("NestedPartDensity","∫dy [0≤y]·[y≤1]·(∫dx exp(-(x-y)^2/(2·v))/sqrt(2·π·v)·λ[x])·λ[y]","ℝ","guard(0<v,(1:ℝ))"),
@@ -11266,6 +11281,44 @@ private void run(string directory){
 			enforce(has("observed_piece_given")!=retained,c.name~" summand that adds given the guard");
 			enforce(has(") hg (")!=retained,c.name~" the guard holds where the summand is asked");
 		}
+		// The same under the mask of a bound. Above a bound a polynomial
+		// with a coefficient that is a term beside a Gaussian whose
+		// curvature is one, `[0≤x]·((t+x)·exp(-x^2/(2·s^2)))`, is none of
+		// the observations above. It is the sum of two that are, `t·exp(…)`
+		// and `x·exp(…)` under the mask; but neither adds as it stands,
+		// since for `s=0` it is missing on the half line and exists below
+		// it, where the mask hides the value: the test of a summand by
+		// itself is made at every point. The weight is under the guard of
+		// its domain, `x<0∨s≠0`, which fails towards one end unless `s≠0`.
+		// That guard left only where what is under it is observed. Now it
+		// leaves as well where what is under it is a sum of observations
+		// given its condition; and given `s≠0` each summand adds, as
+		// above. For that the mask of the bound and the factor beside the
+		// sum go under the sum: `[g]·(a+b) = [g]·a+[g]·b` and
+		// `(a+b)·c = a·c+b·c` for all partial values, and the simplifier
+		// would put both back in front. So the moments of a normal law
+		// above or below a bound with coefficients that are terms, which
+		// sym has for a deviation `s`; with the usual density also for a
+		// variance `v`, whose root is in the domain. The summands keep
+		// their guards. Kept: a curvature whose sign the domain does not
+		// give, `exp(-x^2/v)`, where the summands do not add for a
+		// negative `v`; a rate; a factor outside the weight; and a guard
+		// around the observation whose weight is under its own domain.
+		if(c.name.indexOf("GivenBound")==0||c.name=="CdfPolynomialTerms"){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="GivenBound"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Sign","Rate","Outside","Around");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.StepSource.guard_given ")!=retained,c.name~" equation under a guard");
+			enforce(has("observed_piece_given")!=retained,c.name~" summand that adds given the guard");
+			enforce(has("Value.mask_add ")!=retained,c.name~" mask of the bound under the sum");
+			enforce(has("Value.add_mul ")!=retained,c.name~" factor under the sum");
+			// The guard of the domain fails towards one end; one that is
+			// written in the weight leaves as a strict guard does.
+			enforce(has("Distribution.DensityProgram.mass_guard_recedes ")==(!retained&&!among("Guarded")),c.name~" guard that fails towards one end");
+			enforce(has("Distribution.DensityProgram.mass_strict_guard ")==among("Guarded"),c.name~" strict guard");
+			enforce(has("Distribution.StepSource.power_two ")==among("Square","Centred"),c.name~" square of a sum");
+		}
 		// A weight under a guard that is its domain with the conditions in
 		// another order. The simplifier puts a weight under the guard of
 		// the domain that it had before it was written anew, `a≠0∧0≤x`,
@@ -12154,12 +12207,13 @@ private void run(string directory){
 		// of `R` is skipped at a bound that is a closed zero, one of `κ` where
 		// the exponent has no linear part; there only the first row of each
 		// table of `R` is met, the one without the linear coefficient. A
-		// polynomial of too high a degree, or one with coefficients that are
-		// terms, keeps its integral.
-		if(c.name.indexOf("Cdf")==0){
+		// polynomial of too high a degree keeps its integral. One with
+		// coefficients that are terms is no such observation; it is a sum
+		// of them given the guard of its domain, `GivenBound…` below.
+		if(c.name.indexOf("Cdf")==0&&c.name!="CdfPolynomialTerms"){
 			bool polynomial=c.name.indexOf("CdfPolynomial")==0;
 			bool vanishing=c.name.indexOf("Vanishing")>=0;
-			bool retained=c.name=="CdfVanishingLinear"||c.name=="CdfPolynomialDegree"||c.name=="CdfPolynomialTerms"||c.name=="CdfPolynomialVanishingLinear";
+			bool retained=c.name=="CdfVanishingLinear"||c.name=="CdfPolynomialDegree"||c.name=="CdfPolynomialVanishingLinear";
 			bool below=c.name=="CdfNormal"||c.name=="CdfDeviation"||c.name=="CdfFunction"||c.name=="CdfBelowScale"||
 				c.name=="CdfPolynomialBelow"||c.name=="CdfPolynomialLinear"||c.name=="CdfPolynomialBelowScale"||
 				c.name=="CdfVanishingBelow"||c.name=="CdfPolynomialVanishingBelow"||c.name=="CdfPolynomialVanishingScale";
