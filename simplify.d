@@ -100,10 +100,9 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 	// leaves apart, as x-(x-1) or (n/2+1/2)-(n/2-1/2): read in ℝ, where
 	// products by literals spread over sums and summands cancel, and read
 	// back in its sort, the embeddings being one to one. Taken where it reads
-	// in fewer nodes. The term as it came counts too: the rules of its sort
-	// spread a negated sum with an offset, and leave a sum of sums.
+	// in fewer nodes.
 	if(!options.expandScalarEmbeddings&&!budget.exhausted&&(a.sort(root)==Sort.integer||a.sort(root)==Sort.rational)&&
-		(discreteSpread(a,result.output)||discreteSpread(a,root))){
+		(discreteSpread(a,result.output)||discreteNested(a,result.output))){
 		scope(exit) budget.exhausted=false;
 		try{
 			auto s=a.sort(root);
@@ -436,6 +435,21 @@ private bool discreteSpread(Arena a,Term t) @safe{
 	foreach(id;a.viewPostorder(t)){
 		auto u=a.at(id),n=a.view(u);
 		if(!(n.op==Op.builtin&&(n.value==Builtin.mulZ||n.value==Builtin.mulQ))) continue;
+		foreach(i;0..n.arity){
+			auto c=a.view(inner(a.viewChild(u,i)));
+			if(c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ)) return true;
+		}
+	}
+	return false;
+}
+// A sum of integers or rationals with a sum among its operands, through
+// embeddings, as a/10+(-a/10+1), whose like summands the algebra of its sort
+// leaves apart.
+private bool discreteNested(Arena a,Term t) @safe{
+	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
+	foreach(id;a.viewPostorder(t)){
+		auto u=a.at(id),n=a.view(u);
+		if(!(n.op==Op.builtin&&(n.value==Builtin.addZ||n.value==Builtin.addQ))) continue;
 		foreach(i;0..n.arity){
 			auto c=a.view(inner(a.viewChild(u,i)));
 			if(c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ)) return true;
