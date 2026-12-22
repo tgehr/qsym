@@ -420,8 +420,8 @@ private Case[] cases(){
 		Case("PhaseLowerWeak","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (if 5≤n then f(n sub 1)-1 else 2*f(n sub 1))","λ(n:ℕ). ([4≤n]·(-n+36)+[n≤3]·(2·2^n):ℝ)"),
 		Case("PhaseInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤3 then 2*f(n sub 1) else 3*f(n sub 1)+n)+1","λ(n:ℕ). ([n≤2]·(2·2^n-1)+[3≤n]·(-1/2·n+71/4·3^(n sub 3)-5/4):ℝ)"),
 		Case("PhaseNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤3 then 2*f(n sub 1)+1 else (if n≤6 then 3*f(n sub 1) else f(n sub 1)+5))","λ(n:ℕ). ([3≤n]·([6≤n]·(5·(n sub 6)+405)+[n≤5]·(15·3^(n sub 3)))+[n≤2]·(2·2^n-1):ℝ)"),
-		Case("PhaseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else f(n sub 1)+1/3)","λ(n:ℕ). [2≤n]·(1/3·(n-2)+1/4)+[n≤1]·(1/2)^n"),
-		Case("PhaseInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then -1 else (if n≤2 then 2*f(n sub 1) else f(n sub 1)-3)","λ(n:ℕ). [2≤n]·(-3·(n-2)-4)+[n≤1]·-2^n"),
+		Case("PhaseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else f(n sub 1)+1/3)","λ(n:ℕ). [n≤1]·(1/2)^n+[2≤n]·(1/3·n-5/12)"),
+		Case("PhaseInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then -1 else (if n≤2 then 2*f(n sub 1) else f(n sub 1)-3)","λ(n:ℕ). [n≤1]·-2^n+[2≤n]·(-3·n+2)"),
 		Case("PhaseParameters","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then a else (if n≤3 then f(n sub 1)+d else 2*f(n sub 1))","λ(n:ℕ). [3≤n]·(2^(n sub 3)·(a+3·d))+[n≤2]·(a+n·d)"),
 		// Of order K under the base test n<K, the phases read the K values
 		// before: above the threshold the recursion that reads the values below
@@ -563,7 +563,7 @@ private Case[] cases(){
 		Case("HistoryBase","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n=0]+[n≠0]·2^(n sub 1)"),
 		Case("HistoryAverage","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+1/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 		Case("HistoryNatural","μ(f:ℕ→ℕ).λ(n:ℕ).1+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). 2^n"),
-		Case("HistoryRational","μ(f:ℕ→ℚ).λ(n:ℕ).2+3*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). 3·(2/3·4^n-2/3)+2"),
+		Case("HistoryRational","μ(f:ℕ→ℚ).λ(n:ℕ).2+3*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (2·4^n:ℚ)"),
 		Case("HistoryInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else 2*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). ([n=0]+[n≠0]·(2·3^(n sub 1)):ℤ)"),
 		Case("HistoryLinear","μ(f:ℕ→ℝ).λ(n:ℕ).n+∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (2^n-1:ℝ)"),
 		Case("HistoryParameter","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).c+∑(k:ℕ). [k<n]·(f(k))","λ(c:ℝ). λ(n:ℕ). c·2^n"),
@@ -594,7 +594,7 @@ private Case[] cases(){
 		Case("PeeledCountdownScale","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤2 then 0 else f(n sub 1)*(n:ℝ)/((n sub 1):ℝ)+1","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n))",false),
 		Case("PeeledCountdownSum","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤2 then 0 else f(n sub 1)+1+f(n sub 1)/((n sub 1):ℝ)","λ(n:ℕ). [2≤n]·((∑(x:ℕ). [x<n sub 2]·(((1/2·x+3/2)⁻¹:ℝ)))·(1/2·n))",false),
 		Case("PeeledCountdownRational","μ(f:ℕ→ℚ).λ(n:ℕ). if n≤1 then 0 else f(n sub 1)+1/((n sub 1):ℚ)","λ(n:ℕ). [n≠0]·(∑(x:ℕ). [x<n sub 1]·((x+1)⁻¹))",false),
-		Case("PeeledCountdownInteger","μ(f:ℕ→ℤ).λ(n:ℕ). if n≤3 then 1 else f(n sub 1)+((n sub 2):ℤ)","λ(n:ℕ). [3≤n]·(floor((n-3)·(1/2·(n-3)+3/2))+1)+[n≤2]",false),
+		Case("PeeledCountdownInteger","μ(f:ℕ→ℤ).λ(n:ℕ). if n≤3 then 1 else f(n sub 1)+((n sub 2):ℤ)","λ(n:ℕ). [n≤2]+[3≤n]·(floor(1/2·n·(n-3))+1)",false),
 		// Tests of the argument decided past a threshold: the values up to it,
 		// read at the literals, and the body past it with its tests decided,
 		// which the peel shifts down. So a base value inside the step, and the

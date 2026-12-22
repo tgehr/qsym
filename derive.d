@@ -8,7 +8,7 @@ import std.exception:enforce;
 
 struct Proof{ Term before,after; uint id=uint.max,context; bool known; }
 struct Context{ uint parent; Term guard; bool value; }
-enum Evidence{ rule,trans,congr,scoped,assumption,transport,numeric,ac,repeated,join,growth,reflect,complement }
+enum Evidence{ rule,trans,congr,scoped,assumption,transport,numeric,ac,repeated,join,growth,reflect,complement,unembed }
 struct DomainProof{ Term term; uint[] path; DomainProof[] children; bool found,total; uint assumption; uint fact=uint.max; }
 struct Deduction{
 	Evidence kind;
@@ -207,6 +207,14 @@ final class Derivation{
 		if(tracing) result=record(Deduction(Evidence.transport,result,[known,change]));
 		domainFacts~=result;
 		return result;
+	}
+	/// The refinement of two terms from that of their embeddings into a greater
+	/// sort: the embeddings of the naturals, integers and rationals are one to one.
+	Proof unembed(Proof lifted,Term before,Term after,uint context){
+		auto target=arena.sort(lifted.before);
+		enforce(lifted.before==arena.castTo(before,target)&&lifted.after==arena.castTo(after,target)&&
+			arena.sort(before)==arena.sort(after)&&arena.sort(before)!=target,"embeddings of the endpoints required");
+		return record(Deduction(Evidence.unembed,Proof(before,after,uint.max,context),[lifted]));
 	}
 	Proof project(Proof source,uint[] path,uint context){
 		enforce(source.known&&visible(source.context,context),"known value required");

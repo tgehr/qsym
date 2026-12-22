@@ -183,6 +183,7 @@ import QSym.ReciprocalGuards
 import QSym.StrictPolynomialDerived
 import QSym.ProductSplit
 import QSym.DistributionKernelScale
+import QSym.EmbeddingCancel
 import QSym.RecursionBase
 import QSym.CoupledRecurrence
 import QSym.LinearRecurrence

@@ -22,6 +22,12 @@ private Case[] cases(){
 		Case("DomainPartial","domain(λ(x:ℝ).1/x)","{x:ℝ | x≠0}"),
 		Case("BooleanPointwise","λ(p:𝔹).p∧true","λ(p:𝔹). p"),
 		Case("NaturalPointwise","λ(n:ℕ).n+0","λ(n:ℕ). n"),
+		// Sums of integers and rationals read in ℝ, where products by literals
+		// spread over sums, and back.
+		Case("IntegerNestedDifference","λ(x:ℤ).x-(x-1)","λ(x:ℤ). (1:ℤ)"),
+		Case("IntegerNegatedSum","λ(x:ℤ).-(x+1)+x","λ(x:ℤ). -1"),
+		Case("RationalNestedDifference","λ(x:ℚ).(1/2*x+1/2)-(1/2*x-1/2)","λ(x:ℚ). (1:ℚ)"),
+		Case("NaturalMaskedDifference","λ(n:ℕ).[n≠0]·((n:ℤ)-((n sub 1):ℤ))","λ(n:ℕ). ([n≠0]:ℤ)"),
 		Case("ComplexPointwise","λ(z:ℂ).z/z","λ(z:{z:ℂ | z≠0}). (1:ℂ)"),
 		Case("FreeVariable","λ(t:ℝ).x/(2*t-1)"),
 		Case("FreeParameterDomain","domain(λ(t:ℝ).x/(2*t-1))","{t:ℝ | t≠1/2}"),

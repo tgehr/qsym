@@ -728,6 +728,22 @@ package string exportLean(Arena a,Result result,ScalarClaims claims,ScalarReplay
 				s~="  Eq.mp (congrArg₂ Value.Refines "~evalEq(p.before.id)~" "~evalEq(p.after.id)~") (Numeric.sound ρ "~name(p.before.id)~" "~name(p.after.id)~" rfl)\n";
 				break;
 			case Evidence.ac:s~=ac.proof; break;
+			case Evidence.unembed:{
+				// One embedding at a time, the outermost first.
+				auto lifted=e.premises[0];
+				string[] steps;
+				for(auto sort=a.sort(p.before);sort!=a.sort(lifted.before);){
+					switch(sort){
+						case Sort.natural:steps~="NZ"; sort=Sort.integer; break;
+						case Sort.integer:steps~="ZQ"; sort=Sort.rational; break;
+						case Sort.rational:steps~="QR"; sort=Sort.real_; break;
+						default:enforce(0,"invalid chain of embeddings"); break;
+					}
+				}
+				auto proof=ref_(lifted);
+				foreach_reverse(step;steps) proof="(Value.refines_of_embed_"~step~" "~proof~")";
+				s~="  "~proof~"\n"; break;
+			}
 		}
 		s~="\n";
 	}

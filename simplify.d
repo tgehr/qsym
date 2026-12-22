@@ -96,6 +96,40 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 		if(result.output.id in seen){ budget.exhausted=true; break; }
 		engine.restart();
 	}
+	// A sum of integers or rationals whose summands the algebra of its sort
+	// leaves apart, as x-(x-1) or (n/2+1/2)-(n/2-1/2): read in ℝ, where
+	// products by literals spread over sums and summands cancel, and read
+	// back in its sort, the embeddings being one to one. Taken where it reads
+	// in fewer nodes. The term as it came counts too: the rules of its sort
+	// spread a negated sum with an offset, and leave a sum of sums.
+	if(!options.expandScalarEmbeddings&&!budget.exhausted&&(a.sort(root)==Sort.integer||a.sort(root)==Sort.rational)&&
+		(discreteSpread(a,result.output)||discreteSpread(a,root))){
+		scope(exit) budget.exhausted=false;
+		try{
+			auto s=a.sort(root);
+			auto embeddings=new Embeddings(a,d,budget);
+			auto x=a.castTo(result.output,s),start=a.castTo(x,Sort.real_);
+			auto wide=embeddings.expand(start,context);
+			auto normalized=engine.go(wide.after,context);
+			auto step=d.trans(wide,normalized,context),output=normalized.after;
+			while(numeric(a.sort(output))){
+				auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
+				if(a.sort(lower)==a.sort(output)) break;
+				auto q=engine.go(lower,context);
+				auto down=d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context);
+				step=d.trans(step,embeddings.lift(down,Sort.real_,context),context);
+				output=q.after;
+			}
+			if(!promotes(a.sort(output),s)) throw new Limit;
+			auto y=a.castTo(output,s);
+			// Taken where summands cancel, not where the sum is only rebuilt,
+			// whose summands then read in the order that the arena met them.
+			if(!budget.exhausted&&step.after==a.castTo(y,Sort.real_)&&nodes(a,y)<nodes(a,x)&&allSummands(a,y)<allSummands(a,x)){
+				result.certificate=d.trans(result.certificate,d.unembed(step,x,y,context),context);
+				result.output=output;
+			}
+		}catch(Limit e){}
+	}
 	// An embedding of a sum keeps its sum in the normal form, as the
 	// embedding of a successor does. Where the summands cancel with others
 	// once the embeddings are spread over them, the reading so is smaller:
@@ -394,6 +428,20 @@ private size_t inverses(Arena a,Term t) @safe{
 		if(n.op==Op.inv||n.op==Op.builtin&&n.value==Builtin.invQ) ++k;
 	}
 	return k;
+}
+// A product of integers or rationals with a sum among its factors, through
+// embeddings, as a literal or -1 times a sum is.
+private bool discreteSpread(Arena a,Term t) @safe{
+	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
+	foreach(id;a.viewPostorder(t)){
+		auto u=a.at(id),n=a.view(u);
+		if(!(n.op==Op.builtin&&(n.value==Builtin.mulZ||n.value==Builtin.mulQ))) continue;
+		foreach(i;0..n.arity){
+			auto c=a.view(inner(a.viewChild(u,i)));
+			if(c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ)) return true;
+		}
+	}
+	return false;
 }
 // The summands of all the sums inside a term, each as often as it occurs.
 private size_t allSummands(Arena a,Term t) @safe{
