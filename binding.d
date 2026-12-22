@@ -9465,7 +9465,10 @@ final class Bindings{
 	private bool rangeSplit(uint id){
 		if(!additive(nodes[id])) return false;
 		auto s=nodes[id];
-		return hasMask(id)||elementarySummand(id)||needsBindingScalar(id)&&(!depends(at(s.a),0)||!depends(at(s.b),0));
+		// Or where it needs the binding layer and a term of the sum, as it is
+		// written, does not read the index: the terms are taken apart in turn.
+		bool someTermFree(uint x){ auto q=nodes[x]; if(additive(q)) return someTermFree(q.a)||someTermFree(q.b); return !depends(at(x),0); }
+		return hasMask(id)||elementarySummand(id)||needsBindingScalar(id)&&(someTermFree(s.a)||someTermFree(s.b));
 	}
 	private CoordinateChange gridChange(uint id){
 		auto n=nodes[id];
@@ -28925,8 +28928,8 @@ final class Bindings{
 					}
 					return congruence;
 				}
-				// Not for second moments, whose readings do not hold those proofs.
-				if(!found&&!second){
+				// For second moments too, whose readings hold those proofs last.
+				if(!found){
 					// Also with a natural less a literal read as its base less the
 					// literal, where the plain reading leaves products of moments that
 					// the cost cancels, as n-1 written as (n sub 1) beside n does.
@@ -44859,6 +44862,8 @@ final class Bindings{
 					// do not depend on its point, moments affine in it and second
 					// moments quadratic in it.
 					auto weighted=nodes[n.a],callNode=nodes[weighted.b],recursion=callNode.a,fv=pool.view(types[nodes[recursion].type]),reading=result.massReadings[p.extra];
+					// Rows read inside their finite sums carry their proofs last.
+					size_t expandedTail=reading[2]==2?reading[$-1]+2:0;
 					auto momentType=pool.function_(fv.fields[0],scalarType(Sort.real_)),solved=nodes[nodes[p.to].a],body=nodes[solved.a].a;
 					auto element=pool.view(fv.fields[1]).fields[0];
 					auto rec=to!string(recursion)~dimArg~" γ ξ ρ",argTy=leanType(fv.fields[0]);
@@ -44906,7 +44911,7 @@ final class Bindings{
 								if(!depends(at(q.a),1+cast(uint)points.length))
 									return "(Recursion.Draw.quadratic_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
 								size_t found=size_t.max;
-								for(size_t j=6;j+6<reading.length;j+=7) if(reading[j]==q.b) found=j;
+								for(size_t j=6;j+6<reading.length-expandedTail;j+=7) if(reading[j]==q.b) found=j;
 								enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 								auto t=reading[found+1..found+7];
 								auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
@@ -44939,10 +44944,22 @@ final class Bindings{
 					auto x=result.proofs[reading[0]].to,y=result.proofs[reading[1]].to;
 					// The rows as written, or as they normalize where the recursion on
 					// moments reads them so.
-					auto rows=reading[2]?"("~sound(reading[0])~".trans "~sameRowsProof(x,y)~")":
-						"("~sound(reading[0])~".trans ("~sameRowsProof(x,y)~".trans "~sound(reading[1])~".symm))";
-					// Then the strict polynomials of the rows as sums of monomials.
-					if(reading[3]!=uint.max) rows="("~rows~".trans "~sameRowsProof(reading[2]?x:result.proofs[reading[1]].from,reading[3])~")";
+					string rows;
+					// Or those inside its finite sums, with the guards of their terms
+					// dropped where they hold below the bounds, which normalize as the rows
+					// written do: the proofs of the rows without the guards and of the tests
+					// that they hold come last, with the count of the tests.
+					if(reading[2]==2){
+						auto tests=reading[$-1],stripped=reading[$-2-tests];
+						string[] testProofs; foreach(t;reading[$-1-tests..$-1]) testProofs~=sound(t);
+						rows="("~sound(reading[0])~".trans ("~sameRowsProof(x,reading[3])~".trans ("~strippedRowsProof(reading[3],result.proofs[stripped].from,testProofs)~
+							".trans ("~sound(stripped)~".trans "~sound(reading[1])~".symm))))";
+					}else{
+						rows=reading[2]?"("~sound(reading[0])~".trans "~sameRowsProof(x,y)~")":
+							"("~sound(reading[0])~".trans ("~sameRowsProof(x,y)~".trans "~sound(reading[1])~".symm))";
+						// Then the strict polynomials of the rows as sums of monomials.
+						if(reading[3]!=uint.max) rows="("~rows~".trans "~sameRowsProof(reading[2]?x:result.proofs[reading[1]].from,reading[3])~")";
+					}
 					// Then the rows as the normalizer leaves them, as the solvers read them.
 					if(reading[4]!=uint.max) rows="("~rows~".trans "~sound(reading[4])~")";
 					if(reading[5]!=uint.max) rows="("~rows~".trans "~sound(reading[5])~".symm)";
@@ -44974,7 +44991,7 @@ final class Bindings{
 										return "(Recursion.Pick.quadratic_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
 									enforce(nodes[q.a].op==BoundOp.apply&&!realComposition(nodes[q.b].a),"a source that reads the recursion but is not a call");
 									size_t found=size_t.max;
-									for(size_t j=6;j+6<reading.length-2;j+=7) if(reading[j]==q.b) found=j;
+									for(size_t j=6;j+6<reading.length-2-expandedTail;j+=7) if(reading[j]==q.b) found=j;
 									enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 									auto t=reading[found+1..found+7];
 									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
@@ -44985,7 +45002,7 @@ final class Bindings{
 							}
 						}
 						auto pickQuadraticity=pickQuadratic(nodes[nodes[recursion].a].a,[],[]);
-						auto total="(Recursion.total_of_closed "~sound(reading[$-2])~" "~sound(reading[$-1])~")";
+						auto total="(Recursion.total_of_closed "~sound(reading[$-2-expandedTail])~" "~sound(reading[$-1-expandedTail])~")";
 						if(strict) stepPrefix~="set_option maxHeartbeats 4000000 in\n";
 						proof=".ofEq (fun ξ ρ => (Recursion.moment_weight_congr "~squared~" _).trans (Recursion.fixed_pick_second (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") "~
 							w~" "~hw~" "~p0~" "~p1~" "~p2~" "~hp0~" "~hp1~" "~hp2~" "~h~" "~hh~" "~pickQuadraticity~" (fun E x => "~
