@@ -566,6 +566,7 @@ package final class Engine{
 			remember(truths,k,result); return true;
 		}
 		if(naturalGrowth(t,ctx,result)||productBound(t,ctx,result)){ remember(truths,k,result); return true; }
+		if(powerBetween(t,ctx,result)&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
 		if(naturalOrder(t,ctx,result)||(knownDiscrete(t,ctx,result)||literalBound(t,ctx,result))&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
 		auto p=go(t,ctx,true);
 		if(p.after==a.boolean(true)){ result=p; remember(truths,k,result); return true; }
@@ -1144,6 +1145,43 @@ package final class Engine{
 		if(p==a.not_(q)&&point(q,y)) return agrees(of([Law.init,Law.init,Law.natural_mask_absorbed_reversed,Law.integer_mask_absorbed_reversed,Law.rational_mask_absorbed_reversed]),[q,y,x],result);
 		return false;
 	}
+	// The comparison of a power of a literal base, whose exponent is none, with
+	// a literal: a bound of the exponent, by the two consecutive powers that the
+	// literal is between, or a truth value where it is between none.
+	private bool powerBetween(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(n.op!=Op.builtin) return false;
+		bool natural=n.value==Builtin.leN,strict=n.value==Builtin.ltQ; if(!natural&&!strict&&n.value!=Builtin.leQ) return false;
+		bool number(Term u,out Rational q){ if(!a.isNumber(u)||!a.number(u).im.zero) return false; q=a.number(u).re; return true; }
+		Rational x,c; Term base,exponent,literal; bool left;
+		foreach(way;[true,false]){
+			auto m=a.view(a.at(way?n.a:n.b)); literal=a.at(way?n.b:n.a);
+			if(m.op!=Op.builtin||m.value!=(natural?Builtin.powNN:Builtin.powQN)||!number(a.at(m.a),x)||!number(literal,c)||a.isNumber(a.at(m.b))) continue;
+			base=a.at(m.a); exponent=a.at(m.b); left=way; break;
+		}
+		auto zero=Rational(0),one=Rational(1); if(base==Term.init||x<=zero||x==one) return false;
+		bool above=x>one,settled=true,lower=left!=strict; Law law;
+		// At c, the nearest powers are x^k≤c<x^(k+1) where `lower`, and else
+		// x^k<c≤x^(k+1), or the other way round for a base below one.
+		if(natural){
+			if(c<one||!left&&c<=one) return false;
+			settled=false; law=left?Law.natural_indexed_le_literal:Law.natural_literal_le_indexed;
+		}else if(above){
+			if(lower?c<one:c<=one) law=left?strict?Law.rational_indexed_lt_small:Law.rational_indexed_le_small:strict?Law.rational_small_lt_indexed:Law.rational_small_le_indexed;
+			else{ settled=false; law=left?strict?Law.rational_indexed_lt_literal:Law.rational_indexed_le_literal:strict?Law.rational_literal_lt_indexed:Law.rational_literal_le_indexed; }
+		}else if(c<=zero) law=left?strict?Law.rational_indexed_lt_nonpositive:Law.rational_indexed_le_nonpositive:strict?Law.rational_nonpositive_lt_indexed:Law.rational_nonpositive_le_indexed;
+		else if(lower?c>=one:c>one) law=left?strict?Law.rational_indexed_lt_large:Law.rational_indexed_le_large:strict?Law.rational_large_lt_indexed:Law.rational_large_le_indexed;
+		else{ settled=false; law=left?strict?Law.rational_indexed_lt_literal_below:Law.rational_indexed_le_literal_below:strict?Law.rational_literal_lt_indexed_below:Law.rational_literal_le_indexed_below; }
+		Term[] bindings=[base,exponent,literal];
+		if(!settled){
+			uint k; auto power=one;
+			for(;;){
+				auto next=power*x; if(above?(lower?next>c:next>=c):(lower?next<=c:next<c)) break;
+				if(++k>1024) return false; power=next; budget.spend();
+			}
+			bindings~=a.real_(Rational(k));
+		}
+		auto i=instantiate(a,law,bindings); return i.before==t&&instanceProof(i,ctx,result);
+	}
 	// A test of a natural, an integer or a rational against a literal that a
 	// known bound of it by a literal decides: one that is weaker or excluded, or
 	// whether it is a literal beyond the bound.
@@ -1680,6 +1718,8 @@ package final class Engine{
 					p=d.trans(p,proposed,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 				}
 			}
+			Proof bounded;
+			if(powerBetween(current,ctx,bounded)){ p=d.trans(p,bounded,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p; }
 			// What nothing else decides may follow from a known bound that is
 			// written with other sides.
 			Proof ordered;

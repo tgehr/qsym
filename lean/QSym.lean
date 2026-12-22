@@ -245,6 +245,7 @@ import QSym.SummationBounds
 import QSym.SummationAlgebra
 import QSym.InverseSum
 import QSym.PowerComplement
+import QSym.PowerOrder
 import QSym.SummationComplement
 import QSym.SummationPoint
 import QSym.SummationRangeWeight

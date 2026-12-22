@@ -1993,6 +1993,58 @@ lemma rational_mask_removable(p:𝔹,x:ℚ):[p]*x⇒x when p∨x=0,defined(x);
 lemma rational_mask_absorbed(p:𝔹,x:ℚ,y:ℚ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
 lemma rational_mask_absorbed_reversed(p:𝔹,x:ℚ,y:ℚ):[¬p]*y+[p]*x⇒x when p∨x=y,defined(x);
 
+# Powers with natural exponents: their signs, against one, against each other
+# at one base, and against a literal between two consecutive powers, which are
+# only asked for where the base is a literal too.
+fact integer_indexed_nonnegative(x:ℤ,n:ℕ):0≤powZN(x,n) when 0≤x,defined(n);
+fact integer_indexed_positive(x:ℤ,n:ℕ):0<powZN(x,n) when 0<x,defined(n);
+fact rational_indexed_nonnegative(x:ℚ,n:ℕ):0≤powQN(x,n) when 0≤x,defined(n);
+fact rational_indexed_positive(x:ℚ,n:ℕ):0<powQN(x,n) when 0<x,defined(n);
+fact real_indexed_nonnegative(x:ℝ,n:ℕ):0≤powRN(x,n) when 0≤x,defined(n);
+fact real_indexed_positive(x:ℝ,n:ℕ):0<powRN(x,n) when 0<x,defined(n);
+fact rational_signed_indexed_positive(x:ℚ,k:ℤ):0<powQZ(x,k) when 0<x,defined(k);
+fact real_signed_indexed_positive(x:ℝ,k:ℤ):0<powRZ(x,k) when 0<x,defined(k);
+fact rational_indexed_at_most_one(x:ℚ,n:ℕ):powQN(x,n)≤1 when 0≤x,x≤1,defined(n);
+fact rational_indexed_at_least_one(x:ℚ,n:ℕ):1≤powQN(x,n) when 1≤x,defined(n);
+fact real_indexed_at_most_one(x:ℝ,n:ℕ):powRN(x,n)≤1 when 0≤x,x≤1,defined(n);
+fact real_indexed_at_least_one(x:ℝ,n:ℕ):1≤powRN(x,n) when 1≤x,defined(n);
+rewrite natural_indexed_le_same(x:ℕ,n:ℕ,m:ℕ):powNN(x,n)≤powNN(x,m)⇒n≤m when 1<x;
+rewrite natural_indexed_lt_same(x:ℕ,n:ℕ,m:ℕ):powNN(x,n)<powNN(x,m)⇒n<m when 1<x;
+rewrite integer_indexed_le_same(x:ℤ,n:ℕ,m:ℕ):powZN(x,n)≤powZN(x,m)⇒n≤m when 1<x;
+rewrite integer_indexed_lt_same(x:ℤ,n:ℕ,m:ℕ):powZN(x,n)<powZN(x,m)⇒n<m when 1<x;
+rewrite rational_indexed_le_same(x:ℚ,n:ℕ,m:ℕ):powQN(x,n)≤powQN(x,m)⇒n≤m when 1<x;
+rewrite rational_indexed_lt_same(x:ℚ,n:ℕ,m:ℕ):powQN(x,n)<powQN(x,m)⇒n<m when 1<x;
+rewrite rational_indexed_le_same_below(x:ℚ,n:ℕ,m:ℕ):powQN(x,n)≤powQN(x,m)⇒m≤n when 0<x,x<1;
+rewrite rational_indexed_lt_same_below(x:ℚ,n:ℕ,m:ℕ):powQN(x,n)<powQN(x,m)⇒m<n when 0<x,x<1;
+rewrite real_indexed_le_same(x:ℝ,n:ℕ,m:ℕ):powRN(x,n)≤powRN(x,m)⇒n≤m when 1<x;
+rewrite real_indexed_lt_same(x:ℝ,n:ℕ,m:ℕ):powRN(x,n)<powRN(x,m)⇒n<m when 1<x;
+rewrite real_indexed_le_same_below(x:ℝ,n:ℕ,m:ℕ):powRN(x,n)≤powRN(x,m)⇒m≤n when 0<x,x<1;
+rewrite real_indexed_lt_same_below(x:ℝ,n:ℕ,m:ℕ):powRN(x,n)<powRN(x,m)⇒m<n when 0<x,x<1;
+lemma natural_indexed_le_literal(x:ℕ,n:ℕ,c:ℕ,k:NatParam):powNN(x,n)≤c⇒n≤nat(k) when 1<x,x^k≤c,c<x^(k+1);
+lemma natural_literal_le_indexed(x:ℕ,n:ℕ,c:ℕ,k:NatParam):c≤powNN(x,n)⇒nat(k)<n when 1<x,x^k<c,c≤x^(k+1);
+lemma rational_indexed_le_literal(x:ℚ,n:ℕ,c:ℚ,k:NatParam):powQN(x,n)≤c⇒n≤nat(k) when 1<x,x^k≤c,c<x^(k+1);
+lemma rational_literal_le_indexed(x:ℚ,n:ℕ,c:ℚ,k:NatParam):c≤powQN(x,n)⇒nat(k)<n when 1<x,x^k<c,c≤x^(k+1);
+lemma rational_indexed_lt_literal(x:ℚ,n:ℕ,c:ℚ,k:NatParam):powQN(x,n)<c⇒n≤nat(k) when 1<x,x^k<c,c≤x^(k+1);
+lemma rational_literal_lt_indexed(x:ℚ,n:ℕ,c:ℚ,k:NatParam):c<powQN(x,n)⇒nat(k)<n when 1<x,x^k≤c,c<x^(k+1);
+lemma rational_indexed_le_literal_below(x:ℚ,n:ℕ,c:ℚ,k:NatParam):powQN(x,n)≤c⇒nat(k)<n when 0<x,x<1,x^(k+1)≤c,c<x^k;
+lemma rational_indexed_lt_literal_below(x:ℚ,n:ℕ,c:ℚ,k:NatParam):powQN(x,n)<c⇒nat(k)<n when 0<x,x<1,x^(k+1)<c,c≤x^k;
+lemma rational_literal_le_indexed_below(x:ℚ,n:ℕ,c:ℚ,k:NatParam):c≤powQN(x,n)⇒n≤nat(k) when 0<x,x<1,x^(k+1)<c,c≤x^k;
+lemma rational_literal_lt_indexed_below(x:ℚ,n:ℕ,c:ℚ,k:NatParam):c<powQN(x,n)⇒n≤nat(k) when 0<x,x<1,x^(k+1)≤c,c<x^k;
+lemma rational_indexed_le_small(x:ℚ,n:ℕ,c:ℚ):powQN(x,n)≤c⇒false when 1≤x,c<1;
+lemma rational_indexed_lt_small(x:ℚ,n:ℕ,c:ℚ):powQN(x,n)<c⇒false when 1≤x,c≤1;
+lemma rational_small_le_indexed(x:ℚ,n:ℕ,c:ℚ):c≤powQN(x,n)⇒true when 1≤x,c≤1,defined(n);
+lemma rational_small_lt_indexed(x:ℚ,n:ℕ,c:ℚ):c<powQN(x,n)⇒true when 1≤x,c<1,defined(n);
+lemma rational_indexed_le_large(x:ℚ,n:ℕ,c:ℚ):powQN(x,n)≤c⇒true when 0≤x,x≤1,1≤c,defined(n);
+lemma rational_indexed_lt_large(x:ℚ,n:ℕ,c:ℚ):powQN(x,n)<c⇒true when 0≤x,x≤1,1<c,defined(n);
+lemma rational_large_le_indexed(x:ℚ,n:ℕ,c:ℚ):c≤powQN(x,n)⇒false when 0≤x,x≤1,1<c;
+lemma rational_large_lt_indexed(x:ℚ,n:ℕ,c:ℚ):c<powQN(x,n)⇒false when 0≤x,x≤1,1≤c;
+lemma rational_indexed_le_nonpositive(x:ℚ,n:ℕ,c:ℚ):powQN(x,n)≤c⇒false when 0<x,c≤0;
+lemma rational_indexed_lt_nonpositive(x:ℚ,n:ℕ,c:ℚ):powQN(x,n)<c⇒false when 0≤x,c≤0;
+lemma rational_nonpositive_le_indexed(x:ℚ,n:ℕ,c:ℚ):c≤powQN(x,n)⇒true when 0≤x,c≤0,defined(n);
+lemma rational_nonpositive_lt_indexed(x:ℚ,n:ℕ,c:ℚ):c<powQN(x,n)⇒true when 0<x,c≤0,defined(n);
+rewrite real_log_indexed_power(x:ℝ,n:ℕ):log(powRN(x,n))⇒toℝ(n)·log(x) when 0<x;
+rewrite real_log_signed_indexed_power(x:ℝ,k:ℤ):log(powRZ(x,k))⇒toℝ(k)·log(x) when 0<x;
+rewrite real_sqrt_indexed_power(x:ℝ,n:ℕ):sqrt(powRN(x,n))⇒powRN(sqrt(x),n) when 0≤x;
 # A known bound of a term by a literal decides its tests against others. The
 # lemmas are only asked for with such a bound.
 lemma natural_capped_weaker(x:ℕ,a:ℕ,b:ℕ):x≤a⇒true when x≤b,b≤a,defined(b);

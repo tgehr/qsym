@@ -4,6 +4,7 @@ import QSym.InverseBounds
 import QSym.InverseBoundsRational
 import QSym.InverseSum
 import QSym.PowerComplement
+import QSym.PowerOrder
 import QSym.AxiomCheck
 import QSym.ProofCache
 namespace QSym.Generated
@@ -14231,6 +14232,413 @@ theorem r_rational_mask_absorbed_reversed (v_p : Option (Ty.denote .bool)) (v_x 
   all_goals qsym_rule
 
 #qsym_check_axioms r_rational_mask_absorbed_reversed
+
+theorem r_integer_indexed_nonnegative (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leZ.apply (some ((0) : ℤ)) v_x) (some true))
+    (hp1 : Value.Defined v_n) :
+    Value.Refines (Functions.leZ.apply (some ((0) : ℤ)) (Functions.powZN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_integer_indexed_nonnegative v_x v_n hp0 hp1
+
+#qsym_check_axioms r_integer_indexed_nonnegative
+
+theorem r_integer_indexed_positive (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) v_x) (some true))
+    (hp1 : Value.Defined v_n) :
+    Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) (Functions.powZN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_integer_indexed_positive v_x v_n hp0 hp1
+
+#qsym_check_axioms r_integer_indexed_positive
+
+theorem r_rational_indexed_nonnegative (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Defined v_n) :
+    Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) (Functions.powQN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_rational_indexed_nonnegative v_x v_n hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_nonnegative
+
+theorem r_rational_indexed_positive (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Defined v_n) :
+    Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) (Functions.powQN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_rational_indexed_positive v_x v_n hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_positive
+
+theorem r_real_indexed_nonnegative (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_x) (some true))
+    (hp1 : Value.Defined v_n) :
+    Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Functions.powRN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_real_indexed_nonnegative v_x v_n hp0 hp1
+
+#qsym_check_axioms r_real_indexed_nonnegative
+
+theorem r_real_indexed_positive (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_x) (some true))
+    (hp1 : Value.Defined v_n) :
+    Value.Refines (Value.lt (some (((0) : Int) : ℝ)) (Functions.powRN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_real_indexed_positive v_x v_n hp0 hp1
+
+#qsym_check_axioms r_real_indexed_positive
+
+theorem r_rational_signed_indexed_positive (v_x : Option (Ty.denote .rational)) (v_k : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Defined v_k) :
+    Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) (Functions.powQZ.apply v_x v_k)) (some true) := qsym_cached% by
+  exact Value.refines_rational_signed_indexed_positive v_x v_k hp0 hp1
+
+#qsym_check_axioms r_rational_signed_indexed_positive
+
+theorem r_real_signed_indexed_positive (v_x : Option (Ty.denote .real)) (v_k : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_x) (some true))
+    (hp1 : Value.Defined v_k) :
+    Value.Refines (Value.lt (some (((0) : Int) : ℝ)) (Functions.powRZ.apply v_x v_k)) (some true) := qsym_cached% by
+  exact Value.refines_real_signed_indexed_positive v_x v_k hp0 hp1
+
+#qsym_check_axioms r_real_signed_indexed_positive
+
+theorem r_rational_indexed_at_most_one (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Defined v_n) :
+    Value.Refines (Functions.leQ.apply (Functions.powQN.apply v_x v_n) (some (((1) : ℚ) / (1)))) (some true) := qsym_cached% by
+  exact Value.refines_rational_indexed_at_most_one v_x v_n hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_indexed_at_most_one
+
+theorem r_rational_indexed_at_least_one (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Defined v_n) :
+    Value.Refines (Functions.leQ.apply (some (((1) : ℚ) / (1))) (Functions.powQN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_rational_indexed_at_least_one v_x v_n hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_at_least_one
+
+theorem r_real_indexed_at_most_one (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_x) (some true))
+    (hp1 : Value.Refines (Value.le v_x (some (((1) : Int) : ℝ))) (some true))
+    (hp2 : Value.Defined v_n) :
+    Value.Refines (Value.le (Functions.powRN.apply v_x v_n) (some (((1) : Int) : ℝ))) (some true) := qsym_cached% by
+  exact Value.refines_real_indexed_at_most_one v_x v_n hp0 hp1 hp2
+
+#qsym_check_axioms r_real_indexed_at_most_one
+
+theorem r_real_indexed_at_least_one (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((1) : Int) : ℝ)) v_x) (some true))
+    (hp1 : Value.Defined v_n) :
+    Value.Refines (Value.le (some (((1) : Int) : ℝ)) (Functions.powRN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_real_indexed_at_least_one v_x v_n hp0 hp1
+
+#qsym_check_axioms r_real_indexed_at_least_one
+
+theorem r_natural_indexed_le_same (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply (some ((1) : ℕ)) v_x) (some true)) :
+    Value.Refines (Functions.leN.apply (Functions.powNN.apply v_x v_n) (Functions.powNN.apply v_x v_m)) (Functions.leN.apply v_n v_m) := qsym_cached% by
+  exact Value.refines_natural_indexed_le_same v_x v_n v_m hp0
+
+#qsym_check_axioms r_natural_indexed_le_same
+
+theorem r_natural_indexed_lt_same (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply (some ((1) : ℕ)) v_x) (some true)) :
+    Value.Refines (Functions.ltN.apply (Functions.powNN.apply v_x v_n) (Functions.powNN.apply v_x v_m)) (Functions.ltN.apply v_n v_m) := qsym_cached% by
+  exact Value.refines_natural_indexed_lt_same v_x v_n v_m hp0
+
+#qsym_check_axioms r_natural_indexed_lt_same
+
+theorem r_integer_indexed_le_same (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((1) : ℤ)) v_x) (some true)) :
+    Value.Refines (Functions.leZ.apply (Functions.powZN.apply v_x v_n) (Functions.powZN.apply v_x v_m)) (Functions.leN.apply v_n v_m) := qsym_cached% by
+  exact Value.refines_integer_indexed_le_same v_x v_n v_m hp0
+
+#qsym_check_axioms r_integer_indexed_le_same
+
+theorem r_integer_indexed_lt_same (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltZ.apply (some ((1) : ℤ)) v_x) (some true)) :
+    Value.Refines (Functions.ltZ.apply (Functions.powZN.apply v_x v_n) (Functions.powZN.apply v_x v_m)) (Functions.ltN.apply v_n v_m) := qsym_cached% by
+  exact Value.refines_integer_indexed_lt_same v_x v_n v_m hp0
+
+#qsym_check_axioms r_integer_indexed_lt_same
+
+theorem r_rational_indexed_le_same (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((1) : ℚ) / (1))) v_x) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.powQN.apply v_x v_n) (Functions.powQN.apply v_x v_m)) (Functions.leN.apply v_n v_m) := qsym_cached% by
+  exact Value.refines_rational_indexed_le_same v_x v_n v_m hp0
+
+#qsym_check_axioms r_rational_indexed_le_same
+
+theorem r_rational_indexed_lt_same (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((1) : ℚ) / (1))) v_x) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.powQN.apply v_x v_n) (Functions.powQN.apply v_x v_m)) (Functions.ltN.apply v_n v_m) := qsym_cached% by
+  exact Value.refines_rational_indexed_lt_same v_x v_n v_m hp0
+
+#qsym_check_axioms r_rational_indexed_lt_same
+
+theorem r_rational_indexed_le_same_below (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_x (some (((1) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.powQN.apply v_x v_n) (Functions.powQN.apply v_x v_m)) (Functions.leN.apply v_m v_n) := qsym_cached% by
+  exact Value.refines_rational_indexed_le_same_below v_x v_n v_m hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_le_same_below
+
+theorem r_rational_indexed_lt_same_below (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_x (some (((1) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.powQN.apply v_x v_n) (Functions.powQN.apply v_x v_m)) (Functions.ltN.apply v_m v_n) := qsym_cached% by
+  exact Value.refines_rational_indexed_lt_same_below v_x v_n v_m hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_lt_same_below
+
+theorem r_real_indexed_le_same (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.lt (some (((1) : Int) : ℝ)) v_x) (some true)) :
+    Value.Refines (Value.le (Functions.powRN.apply v_x v_n) (Functions.powRN.apply v_x v_m)) (Functions.leN.apply v_n v_m) := qsym_cached% by
+  exact Value.refines_real_indexed_le_same v_x v_n v_m hp0
+
+#qsym_check_axioms r_real_indexed_le_same
+
+theorem r_real_indexed_lt_same (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.lt (some (((1) : Int) : ℝ)) v_x) (some true)) :
+    Value.Refines (Value.lt (Functions.powRN.apply v_x v_n) (Functions.powRN.apply v_x v_m)) (Functions.ltN.apply v_n v_m) := qsym_cached% by
+  exact Value.refines_real_indexed_lt_same v_x v_n v_m hp0
+
+#qsym_check_axioms r_real_indexed_lt_same
+
+theorem r_real_indexed_le_same_below (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_x) (some true))
+    (hp1 : Value.Refines (Value.lt v_x (some (((1) : Int) : ℝ))) (some true)) :
+    Value.Refines (Value.le (Functions.powRN.apply v_x v_n) (Functions.powRN.apply v_x v_m)) (Functions.leN.apply v_m v_n) := qsym_cached% by
+  exact Value.refines_real_indexed_le_same_below v_x v_n v_m hp0 hp1
+
+#qsym_check_axioms r_real_indexed_le_same_below
+
+theorem r_real_indexed_lt_same_below (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_x) (some true))
+    (hp1 : Value.Refines (Value.lt v_x (some (((1) : Int) : ℝ))) (some true)) :
+    Value.Refines (Value.lt (Functions.powRN.apply v_x v_n) (Functions.powRN.apply v_x v_m)) (Functions.ltN.apply v_m v_n) := qsym_cached% by
+  exact Value.refines_real_indexed_lt_same_below v_x v_n v_m hp0 hp1
+
+#qsym_check_axioms r_real_indexed_lt_same_below
+
+theorem r_natural_indexed_le_literal (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltN.apply (some ((1) : ℕ)) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leN.apply (v_x.map (fun x => x ^ v_k)) v_c) (some true))
+    (hp2 : Value.Refines (Functions.ltN.apply v_c (v_x.map (fun x => x ^ (v_k + (1))))) (some true)) :
+    Value.Refines (Functions.leN.apply (Functions.powNN.apply v_x v_n) v_c) (Functions.leN.apply v_n (some (v_k : ℕ))) := qsym_cached% by
+  exact Value.refines_natural_indexed_le_literal v_x v_n v_c v_k hp0 hp1 hp2
+
+#qsym_check_axioms r_natural_indexed_le_literal
+
+theorem r_natural_literal_le_indexed (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltN.apply (some ((1) : ℕ)) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltN.apply (v_x.map (fun x => x ^ v_k)) v_c) (some true))
+    (hp2 : Value.Refines (Functions.leN.apply v_c (v_x.map (fun x => x ^ (v_k + (1))))) (some true)) :
+    Value.Refines (Functions.leN.apply v_c (Functions.powNN.apply v_x v_n)) (Functions.ltN.apply (some (v_k : ℕ)) v_n) := qsym_cached% by
+  exact Value.refines_natural_literal_le_indexed v_x v_n v_c v_k hp0 hp1 hp2
+
+#qsym_check_axioms r_natural_literal_le_indexed
+
+theorem r_rational_indexed_le_literal (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply (v_x.map (fun x => x ^ v_k)) v_c) (some true))
+    (hp2 : Value.Refines (Functions.ltQ.apply v_c (v_x.map (fun x => x ^ (v_k + (1))))) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.powQN.apply v_x v_n) v_c) (Functions.leN.apply v_n (some (v_k : ℕ))) := qsym_cached% by
+  exact Value.refines_rational_indexed_le_literal v_x v_n v_c v_k hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_indexed_le_literal
+
+theorem r_rational_literal_le_indexed (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply (v_x.map (fun x => x ^ v_k)) v_c) (some true))
+    (hp2 : Value.Refines (Functions.leQ.apply v_c (v_x.map (fun x => x ^ (v_k + (1))))) (some true)) :
+    Value.Refines (Functions.leQ.apply v_c (Functions.powQN.apply v_x v_n)) (Functions.ltN.apply (some (v_k : ℕ)) v_n) := qsym_cached% by
+  exact Value.refines_rational_literal_le_indexed v_x v_n v_c v_k hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_literal_le_indexed
+
+theorem r_rational_indexed_lt_literal (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply (v_x.map (fun x => x ^ v_k)) v_c) (some true))
+    (hp2 : Value.Refines (Functions.leQ.apply v_c (v_x.map (fun x => x ^ (v_k + (1))))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.powQN.apply v_x v_n) v_c) (Functions.leN.apply v_n (some (v_k : ℕ))) := qsym_cached% by
+  exact Value.refines_rational_indexed_lt_literal v_x v_n v_c v_k hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_indexed_lt_literal
+
+theorem r_rational_literal_lt_indexed (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply (v_x.map (fun x => x ^ v_k)) v_c) (some true))
+    (hp2 : Value.Refines (Functions.ltQ.apply v_c (v_x.map (fun x => x ^ (v_k + (1))))) (some true)) :
+    Value.Refines (Functions.ltQ.apply v_c (Functions.powQN.apply v_x v_n)) (Functions.ltN.apply (some (v_k : ℕ)) v_n) := qsym_cached% by
+  exact Value.refines_rational_literal_lt_indexed v_x v_n v_c v_k hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_literal_lt_indexed
+
+theorem r_rational_indexed_le_literal_below (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Refines (Functions.leQ.apply (v_x.map (fun x => x ^ (v_k + (1)))) v_c) (some true))
+    (hp3 : Value.Refines (Functions.ltQ.apply v_c (v_x.map (fun x => x ^ v_k))) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.powQN.apply v_x v_n) v_c) (Functions.ltN.apply (some (v_k : ℕ)) v_n) := qsym_cached% by
+  exact Value.refines_rational_indexed_le_literal_below v_x v_n v_c v_k hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_rational_indexed_le_literal_below
+
+theorem r_rational_indexed_lt_literal_below (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Refines (Functions.ltQ.apply (v_x.map (fun x => x ^ (v_k + (1)))) v_c) (some true))
+    (hp3 : Value.Refines (Functions.leQ.apply v_c (v_x.map (fun x => x ^ v_k))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.powQN.apply v_x v_n) v_c) (Functions.ltN.apply (some (v_k : ℕ)) v_n) := qsym_cached% by
+  exact Value.refines_rational_indexed_lt_literal_below v_x v_n v_c v_k hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_rational_indexed_lt_literal_below
+
+theorem r_rational_literal_le_indexed_below (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Refines (Functions.ltQ.apply (v_x.map (fun x => x ^ (v_k + (1)))) v_c) (some true))
+    (hp3 : Value.Refines (Functions.leQ.apply v_c (v_x.map (fun x => x ^ v_k))) (some true)) :
+    Value.Refines (Functions.leQ.apply v_c (Functions.powQN.apply v_x v_n)) (Functions.leN.apply v_n (some (v_k : ℕ))) := qsym_cached% by
+  exact Value.refines_rational_literal_le_indexed_below v_x v_n v_c v_k hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_rational_literal_le_indexed_below
+
+theorem r_rational_literal_lt_indexed_below (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational)) (v_k : Nat)
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Refines (Functions.leQ.apply (v_x.map (fun x => x ^ (v_k + (1)))) v_c) (some true))
+    (hp3 : Value.Refines (Functions.ltQ.apply v_c (v_x.map (fun x => x ^ v_k))) (some true)) :
+    Value.Refines (Functions.ltQ.apply v_c (Functions.powQN.apply v_x v_n)) (Functions.leN.apply v_n (some (v_k : ℕ))) := qsym_cached% by
+  exact Value.refines_rational_literal_lt_indexed_below v_x v_n v_c v_k hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_rational_literal_lt_indexed_below
+
+theorem r_rational_indexed_le_small (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_c (some (((1) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.powQN.apply v_x v_n) v_c) (some false) := qsym_cached% by
+  exact Value.refines_rational_indexed_le_small v_x v_n v_c hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_le_small
+
+theorem r_rational_indexed_lt_small (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_c (some (((1) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.powQN.apply v_x v_n) v_c) (some false) := qsym_cached% by
+  exact Value.refines_rational_indexed_lt_small v_x v_n v_c hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_lt_small
+
+theorem r_rational_small_le_indexed (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_c (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Defined v_n) :
+    Value.Refines (Functions.leQ.apply v_c (Functions.powQN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_rational_small_le_indexed v_x v_n v_c hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_small_le_indexed
+
+theorem r_rational_small_lt_indexed (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((1) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_c (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Defined v_n) :
+    Value.Refines (Functions.ltQ.apply v_c (Functions.powQN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_rational_small_lt_indexed v_x v_n v_c hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_small_lt_indexed
+
+theorem r_rational_indexed_le_large (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Refines (Functions.leQ.apply (some (((1) : ℚ) / (1))) v_c) (some true))
+    (hp3 : Value.Defined v_n) :
+    Value.Refines (Functions.leQ.apply (Functions.powQN.apply v_x v_n) v_c) (some true) := qsym_cached% by
+  exact Value.refines_rational_indexed_le_large v_x v_n v_c hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_rational_indexed_le_large
+
+theorem r_rational_indexed_lt_large (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Refines (Functions.ltQ.apply (some (((1) : ℚ) / (1))) v_c) (some true))
+    (hp3 : Value.Defined v_n) :
+    Value.Refines (Functions.ltQ.apply (Functions.powQN.apply v_x v_n) v_c) (some true) := qsym_cached% by
+  exact Value.refines_rational_indexed_lt_large v_x v_n v_c hp0 hp1 hp2 hp3
+
+#qsym_check_axioms r_rational_indexed_lt_large
+
+theorem r_rational_large_le_indexed (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Refines (Functions.ltQ.apply (some (((1) : ℚ) / (1))) v_c) (some true)) :
+    Value.Refines (Functions.leQ.apply v_c (Functions.powQN.apply v_x v_n)) (some false) := qsym_cached% by
+  exact Value.refines_rational_large_le_indexed v_x v_n v_c hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_large_le_indexed
+
+theorem r_rational_large_lt_indexed (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_x (some (((1) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Refines (Functions.leQ.apply (some (((1) : ℚ) / (1))) v_c) (some true)) :
+    Value.Refines (Functions.ltQ.apply v_c (Functions.powQN.apply v_x v_n)) (some false) := qsym_cached% by
+  exact Value.refines_rational_large_lt_indexed v_x v_n v_c hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_large_lt_indexed
+
+theorem r_rational_indexed_le_nonpositive (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_c (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.leQ.apply (Functions.powQN.apply v_x v_n) v_c) (some false) := qsym_cached% by
+  exact Value.refines_rational_indexed_le_nonpositive v_x v_n v_c hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_le_nonpositive
+
+theorem r_rational_indexed_lt_nonpositive (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_c (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.ltQ.apply (Functions.powQN.apply v_x v_n) v_c) (some false) := qsym_cached% by
+  exact Value.refines_rational_indexed_lt_nonpositive v_x v_n v_c hp0 hp1
+
+#qsym_check_axioms r_rational_indexed_lt_nonpositive
+
+theorem r_rational_nonpositive_le_indexed (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_c (some (((0) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Defined v_n) :
+    Value.Refines (Functions.leQ.apply v_c (Functions.powQN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_rational_nonpositive_le_indexed v_x v_n v_c hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_nonpositive_le_indexed
+
+theorem r_rational_nonpositive_lt_indexed (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_c (some (((0) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Defined v_n) :
+    Value.Refines (Functions.ltQ.apply v_c (Functions.powQN.apply v_x v_n)) (some true) := qsym_cached% by
+  exact Value.refines_rational_nonpositive_lt_indexed v_x v_n v_c hp0 hp1 hp2
+
+#qsym_check_axioms r_rational_nonpositive_lt_indexed
+
+theorem r_real_log_indexed_power (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_x) (some true)) :
+    Value.Refines (Functions.logR.apply (Functions.powRN.apply v_x v_n)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Functions.logR.apply v_x)) := qsym_cached% by
+  exact Value.refines_real_log_indexed_power v_x v_n hp0
+
+#qsym_check_axioms r_real_log_indexed_power
+
+theorem r_real_log_signed_indexed_power (v_x : Option (Ty.denote .real)) (v_k : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.lt (some (((0) : Int) : ℝ)) v_x) (some true)) :
+    Value.Refines (Functions.logR.apply (Functions.powRZ.apply v_x v_k)) (Value.mul (Functions.castQR.apply (Functions.castZQ.apply v_k)) (Functions.logR.apply v_x)) := qsym_cached% by
+  exact Value.refines_real_log_signed_indexed_power v_x v_k hp0
+
+#qsym_check_axioms r_real_log_signed_indexed_power
+
+theorem r_real_sqrt_indexed_power (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_x) (some true)) :
+    Value.Refines (Functions.sqrtR.apply (Functions.powRN.apply v_x v_n)) (Functions.powRN.apply (Functions.sqrtR.apply v_x) v_n) := qsym_cached% by
+  exact Value.refines_real_sqrt_indexed_power v_x v_n hp0
+
+#qsym_check_axioms r_real_sqrt_indexed_power
 
 theorem r_natural_capped_weaker (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leN.apply v_x v_b) (some true))
