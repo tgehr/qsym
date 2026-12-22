@@ -33,6 +33,7 @@ private Case[] cases(){
 		Case("IntegerRightNestedSum","λ(x:ℤ).x+((-1)*x+1)","λ(x:ℤ). (1:ℤ)"),
 		Case("RationalRightNestedSum","λ(a:ℚ).a/10+(-a/10+1)","λ(a:ℚ). (1:ℚ)"),
 		Case("RationalNestedCollect","λ(a:ℚ).λ(b:ℚ).(a+b)+(b-a)","λ(a:ℚ). λ(b:ℚ). 2·b"),
+		Case("RealRationalNestedSum","λ(a:ℕ).((a:ℚ)/10+(-(a:ℚ)/10+1):ℝ)","λ(a:ℕ). (1:ℝ)"),
 		Case("ComplexPointwise","λ(z:ℂ).z/z","λ(z:{z:ℂ | z≠0}). (1:ℂ)"),
 		Case("FreeVariable","λ(t:ℝ).x/(2*t-1)"),
 		Case("FreeParameterDomain","domain(λ(t:ℝ).x/(2*t-1))","{t:ℝ | t≠1/2}"),

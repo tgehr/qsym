@@ -100,9 +100,12 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 	// leaves apart, as x-(x-1) or (n/2+1/2)-(n/2-1/2): read in ℝ, where
 	// products by literals spread over sums and summands cancel, and read
 	// back in its sort, the embeddings being one to one. Taken where it reads
-	// in fewer nodes.
-	if(!options.expandScalarEmbeddings&&!budget.exhausted&&(a.sort(root)==Sort.integer||a.sort(root)==Sort.rational)&&
-		(discreteSpread(a,result.output)||discreteNested(a,result.output))){
+	// in fewer nodes. So is a real whose normal form is the embedding of a sum
+	// with a sum among its operands, read in ℝ as it stands; a product of a
+	// sum there keeps its form.
+	if(!options.expandScalarEmbeddings&&!budget.exhausted&&
+		((a.sort(root)==Sort.integer||a.sort(root)==Sort.rational)&&(discreteSpread(a,result.output)||discreteNested(a,result.output))||
+			a.sort(root)==Sort.real_&&(a.sort(result.output)==Sort.integer||a.sort(result.output)==Sort.rational)&&discreteNested(a,result.output))){
 		scope(exit) budget.exhausted=false;
 		try{
 			auto s=a.sort(root);
@@ -124,7 +127,7 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 			// Taken where summands cancel, not where the sum is only rebuilt,
 			// whose summands then read in the order that the arena met them.
 			if(!budget.exhausted&&step.after==a.castTo(y,Sort.real_)&&nodes(a,y)<nodes(a,x)&&allSummands(a,y)<allSummands(a,x)){
-				result.certificate=d.trans(result.certificate,d.unembed(step,x,y,context),context);
+				result.certificate=d.trans(result.certificate,s==Sort.real_?step:d.unembed(step,x,y,context),context);
 				result.output=output;
 			}
 		}catch(Limit e){}

@@ -4651,6 +4651,12 @@ private Case[] cases(){
 	Case("RandomInsertionInversionsMeanOutside","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),bindD(f(n sub 1),λ(v:ℕ).δ(v+k))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n-1/4):ℝ)"),
 	Case("RandomInsertionComparisonsMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+k+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+3/4):ℝ)"),
 	Case("RandomInsertionInversionsMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+k))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Chains whose weights read the point, as an urn of ten balls: the masses
+	// of their kernels at two points agree once the arithmetic of the point
+	// is normalized beside the test that the argument is defined, and their
+	// moments are affine in it.
+	Case("RandomStateWeightedStep","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(r:ℕ).addD(scaleD((r:ℝ)/10,δ(r+2)),scaleD(1-(r:ℝ)/10,δ(r+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (10·(11/10)^n-10:ℝ)"),
+	Case("RandomStateWeightedJump","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(r:ℕ).addD(scaleD((r:ℝ)/4,δ(r+3)),scaleD(1-(r:ℝ)/4,δ(r)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((7/4)^n:ℝ)"),
 	// Quicksort so written: its mean, whose rows read the guards of the reciprocal
 	// of the argument, which its terms are strict in, once.
 	Case("RandomSumBelowQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),

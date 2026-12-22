@@ -11992,6 +11992,15 @@ final class Bindings{
 		}
 		void leave(){ variables=variables[0..$-1]; }
 	}
+	// A test that is the definedness of the variable at `index` or of the
+	// variables below it, or a conjunction of such tests, which holds where
+	// these are values.
+	private bool definesOpened(uint id,uint index){
+		auto q=nodes[id];
+		if(q.op==BoundOp.defined) return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data<=index;
+		if(q.op==BoundOp.primitive&&q.b!=uint.max&&arena.view(arena.at(q.data)).op==Op.and_) return definesOpened(q.a,index)&&definesOpened(q.b,index);
+		return false;
+	}
 	// The distinct nodes of a term, with those of the scalars of its leaves.
 	private size_t boundNodes(uint id){
 		bool[uint] seen; size_t k;
@@ -12017,6 +12026,18 @@ final class Bindings{
 			if(depth>64||!depends(at(x),index)) return 0;
 			auto q=nodes[x];
 			if(q.op==BoundOp.lambda){ scalars.enter(q.a); auto r=visit(q.a,index+1,depth+1); scalars.leave(); return r; }
+			// A guard of the definedness of this binder and of the variables of the
+			// nested functions, which holds once this binder is opened, around
+			// arithmetic of those variables that is not in normal form: the guard
+			// keeps that arithmetic from the pointwise normalization there.
+			if(q.op==BoundOp.guard&&scalars.variables.length&&definesOpened(q.a,index)){
+				auto t=scalars.convert(q.b,index);
+				if(t!=Term.init&&budget){
+					--budget;
+					auto value=simplify(arena,t,Options(DensityMode.preserve,true));
+					if(!value.exhausted&&!sameScalar(arena.castTo(value.output,arena.sort(t)),t)) return 1;
+				}
+			}
 			// Not in the rows of a reading of masses or moments, which the
 			// solvers read as they are written.
 			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional&&q.op!=BoundOp.distributionDirac&&
