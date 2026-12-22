@@ -170,6 +170,7 @@ moments are affine in the weight of its point, at two point masses with any
 masses and moments. Its calls are read with the weight `w` of the recursion. -/
 def Draw.Affine (w : β → Option ℝ) (p0 p1 : β) : {γ : Type} → (γ → Option ℝ) → Draw α β γ → Prop
   | _, _, .dirac _ => True
+  | _, _, .const _ _ => True
   | _, u, .call _ => u = w
   | _, _, .fail => True
   | _, u, .add p q => p.Affine w p0 p1 u ∧ q.Affine w p0 p1 u
@@ -244,6 +245,7 @@ theorem moment_local (w : β → Option ℝ) (hw : ∀ x, ∃ r, w x = some r) (
     (x : α) : ∀ {γ : Type} (u : γ → Option ℝ) (p : Draw α β γ), p.Affine w p0 p1 u →
       massValue (p.eval g x) = massValue (p.eval g' x) ∧ momentValue u (p.eval g x) = momentValue u (p.eval g' x)
   | _, _, .dirac _, _ => ⟨rfl, rfl⟩
+  | _, _, .const _ _, _ => ⟨rfl, rfl⟩
   | _, u, .call a, hu => by
     have hu : u = w := hu
     subst hu

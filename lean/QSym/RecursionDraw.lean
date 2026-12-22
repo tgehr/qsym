@@ -39,6 +39,9 @@ inductive Draw (α β : Type) : Type → Type 1 where
   | scale {γ : Type} : (α → Option ℝ) → Draw α β γ → Draw α β γ
   | branch {γ : Type} : (α → Option Bool) → Draw α β γ → Draw α β γ → Draw α β γ
   | bind {γ δ : Type} : Draw α β γ → (γ → Draw α β δ) → Draw α β δ
+  /-- A distribution that reads no calls and is a finite combination of point
+  masses wherever it is there, as the value of another recursion that draws. -/
+  | const {γ : Type} (d : α → Option (D γ)) : (∀ x, AtomsValue (d x)) → Draw α β γ
 
 variable {α β γ δ : Type}
 
@@ -50,6 +53,7 @@ def Draw.eval (g : α → Option (D β)) (x : α) : {γ : Type} → Draw α β �
   | _, .scale r p => scaleValue (r x) (p.eval g x)
   | _, .branch c p q => (c x).bind (fun b => if b then p.eval g x else q.eval g x)
   | _, .bind p k => bindValue (p.eval g x) (some fun a => (k a).eval g x)
+  | _, .const d _ => d x
 
 theorem atoms_bind {d : D γ} (hd : Atoms d) {k : γ → Option (D δ)} (hk : ∀ a, AtomsValue (k a)) :
     AtomsValue (Distribution.bind d k) := by
@@ -133,6 +137,7 @@ theorem atoms_eval (g : α → Option (D β)) (hg : ∀ y, AtomsValue (g y)) (x 
     | some u =>
       rw [h1] at he
       exact atoms_bind (atoms_eval g hg x p u h1) (fun a => atoms_eval g hg x (k a)) e he
+  | _, .const _ hd => hd x
 
 /-- One function is defined wherever another is, with the same value. -/
 def Below (g g' : α → Option γ) : Prop := ∀ y e, g y = some e → g' y = some e
@@ -213,6 +218,7 @@ theorem eval_keeps {g g' : α → Option (D β)} (hg : ∀ y, AtomsValue (g y)) 
       rw [h1] at he
       rw [eval_keeps hg h x p u h1]
       exact bind_keeps (atoms_eval g hg x p u h1) (fun a => eval_keeps hg h x (k a)) e he
+  | _, .const _ _ => fun _ he => he
 
 theorem atoms_mass {d : D γ} (hd : Atoms d) : ∃ w, massValue (some d) = some w := by
   induction hd with
@@ -291,6 +297,7 @@ def Draw.Uniform (c : β) : {γ : Type} → Draw α β γ → Prop
   | _, .bind p k => p.Uniform c ∧ (∀ a, (k a).Uniform c) ∧
       ((∀ g g' x, p.eval g x = p.eval g' x) ∨
         ∀ m x a b, massValue ((k a).eval (sections c m) x) = massValue ((k b).eval (sections c m) x))
+  | _, .const _ _ => True
 
 theorem Draw.uniform_add {c : β} {p q : Draw α β γ} (hp : p.Uniform c) (hq : q.Uniform c) :
     (Draw.add p q).Uniform c := by
@@ -338,6 +345,7 @@ theorem mass_local (c : β) {g g' : α → Option (D β)} (hg : ∀ y, AtomsValu
     (hg' : ∀ y, AtomsValue (g' y)) (hm : ∀ y, massValue (g y) = massValue (g' y)) (x : α) :
     ∀ {γ : Type} (p : Draw α β γ), p.Uniform c → massValue (p.eval g x) = massValue (p.eval g' x)
   | _, .dirac _, _ => rfl
+  | _, .const _ _, _ => rfl
   | _, .call a, _ => by
     show massValue ((a x).bind g) = massValue ((a x).bind g')
     cases a x with
@@ -542,6 +550,7 @@ theorem eval_stage (gs : ℕ → α → Option (D β)) (H : α → Option (D β)
     (hH : ∀ y e, H y = some e → ∃ N, gs N y = some e) (x : α) :
     ∀ {γ : Type} (p : Draw α β γ) (v : D γ), p.eval H x = some v → ∃ N, p.eval (gs N) x = some v
   | _, .dirac _, _, hv => ⟨0, hv⟩
+  | _, .const _ _, _, hv => ⟨0, hv⟩
   | _, .call a, v, hv => by
     cases hx : a x with
     | none => simp [Draw.eval, hx] at hv

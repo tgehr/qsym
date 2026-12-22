@@ -2807,25 +2807,36 @@ final class Bindings{
 	/// a sum, a scaling by a weight, a branch on a test, and a composition
 	/// whose kernel is of this form and may call the recursion itself, none
 	/// of the values, arguments, weights and tests reading the recursion.
-	private bool drawShaped(uint id,uint index,uint depth_=0,bool weights=false){
+	private bool drawShaped(uint id,uint index,uint depth_=0,bool weights=false,bool leaves=false){
 		if(depth_>=256) return false;
 		auto q=nodes[id];
 		bool free(uint x){ return !depends(at(x),index); }
 		switch(q.op){
 			case BoundOp.distributionDirac:return free(q.a);
-			case BoundOp.apply:return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==index&&free(q.b);
+			// With `leaves`, also the value of another recursion that draws.
+			case BoundOp.apply:return nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==index&&free(q.b)||leaves&&drawLeaf(id,index);
 			case BoundOp.bottom:return pool.view(types[q.type]).kind==TypeKind.distribution;
-			case BoundOp.distributionAdd:return drawShaped(q.a,index,depth_+1,weights)&&drawShaped(q.b,index,depth_+1,weights);
-			case BoundOp.distributionScale:return free(q.a)&&drawShaped(q.b,index,depth_+1,weights);
-			case BoundOp.conditional:return free(q.a)&&drawShaped(q.b,index,depth_+1,weights)&&drawShaped(q.c,index,depth_+1,weights);
+			case BoundOp.distributionAdd:return drawShaped(q.a,index,depth_+1,weights,leaves)&&drawShaped(q.b,index,depth_+1,weights,leaves);
+			case BoundOp.distributionScale:return free(q.a)&&drawShaped(q.b,index,depth_+1,weights,leaves);
+			case BoundOp.conditional:return free(q.a)&&drawShaped(q.b,index,depth_+1,weights,leaves)&&drawShaped(q.c,index,depth_+1,weights,leaves);
 			case BoundOp.distributionBind:
-				return drawShaped(q.a,index,depth_+1,weights)&&nodes[q.b].op==BoundOp.lambda&&drawShaped(nodes[q.b].a,index+1,depth_+1,weights);
+				return drawShaped(q.a,index,depth_+1,weights,leaves)&&nodes[q.b].op==BoundOp.lambda&&drawShaped(nodes[q.b].a,index+1,depth_+1,weights,leaves);
 			// With `weights`, a weighting by a function that does not read the
 			// recursion, which on a finite combination of point masses is its
 			// composition with the point masses scaled by the weight.
-			case BoundOp.distributionWeight:return weights&&nodes[q.a].op==BoundOp.lambda&&free(q.a)&&drawShaped(q.b,index,depth_+1,weights);
+			case BoundOp.distributionWeight:return weights&&nodes[q.a].op==BoundOp.lambda&&free(q.a)&&drawShaped(q.b,index,depth_+1,weights,leaves);
 			default:return false;
 		}
+	}
+	/// The value of another recursion that draws, at an argument that reads no
+	/// call of the recursion at `index`: a distribution that reads no calls,
+	/// whose values are finite combinations of point masses, as the offspring of
+	/// a branching process summed over its individuals is.
+	private bool drawLeaf(uint id,uint index){
+		auto q=nodes[id];
+		if(q.op!=BoundOp.apply||nodes[q.a].op!=BoundOp.fixed||depends(at(id),index)) return false;
+		auto lam=nodes[nodes[q.a].a];
+		return lam.op==BoundOp.lambda&&drawShaped(lam.a,1);
 	}
 	/// A draw of a natural below the argument, the variable at `argument`, with
 	/// weights that do not read the recursion, the variable at `index`: the sum
@@ -28561,7 +28572,7 @@ final class Bindings{
 				if(fv.kind!=TypeKind.function_) return miss;
 				auto dv=pool.view(fv.fields[1]); Sort sort;
 				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.real_) return miss;
-				if(!drawShaped(node(fn).a,1)) return miss;
+				if(!drawShaped(node(fn).a,1,0,false,true)) return miss;
 				auto element=dv.fields[0],ctx=context(t);
 				BoundTerm weightIn(Scope c){ auto cw=push(c,element),v=variable(cw,0); return lambda(sort==Sort.real_?v:realIndex(v)); }
 				auto identity=weightIn(ctx);
@@ -28609,7 +28620,7 @@ final class Bindings{
 				// draw is, through the moments of its calls below the argument,
 				// also where its body is a program.
 				bool picks=pickRecursion(fn.id);
-				if(!picks&&!drawShaped(node(fn).a,1)) return miss;
+				if(!picks&&!drawShaped(node(fn).a,1,0,false,true)) return miss;
 				auto element=dv.fields[0],outer=context(recursion),reals=scalarType(Sort.real_);
 				// Check that mass is constant and the requested moment is
 				// affine in the score of the sampled point.
@@ -38724,7 +38735,16 @@ final class Bindings{
 			string at_(uint c){ return "(fun x => "~name(c)~".eval ξ "~env~")"; }
 			switch(q.op){
 				case BoundOp.distributionDirac:return "(.dirac "~at_(q.a)~")";
-				case BoundOp.apply:return "(.call "~at_(q.b)~")";
+				case BoundOp.apply:
+					// The value of another recursion that draws: its values are finite
+					// combinations of point masses, as those of its draw are.
+					if(nodes[q.a].op==BoundOp.fixed){
+						auto other=to!string(q.a),lam=nodes[q.a].a;
+						auto atoms="(fun x => Recursion.fixed_draw_atoms (draw"~other~dimArg~" γ ξ "~env~") (fun gc => "~name(lam)~".eval ξ (Binding.Env.cons (a := "~leanType(types[nodes[q.a].type])~") (some gc) "~env~")) "~
+							"(fun gc hgc => drawBody"~other~dimArg~" γ ξ "~env~" gc hgc) ("~name(q.b)~".eval ξ "~env~"))";
+						return "(.const "~at_(id)~" "~atoms~")";
+					}
+					return "(.call "~at_(q.b)~")";
 				case BoundOp.bottom:return ".fail";
 				case BoundOp.distributionAdd:return "(.add "~drawTerm(q.a,depth_,env)~" "~drawTerm(q.b,depth_,env)~")";
 				case BoundOp.distributionScale:return "(.scale "~at_(q.a)~" "~drawTerm(q.b,depth_,env)~")";
@@ -38783,7 +38803,24 @@ final class Bindings{
 			auto a="("~leanType(v.fields[0])~" : Binding.Ty).denote",b="("~leanType(v.fields[1])~" : Binding.Ty).denote";
 			return "(Binding.Env.cons (a := "~leanType(v.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(types[n.type])~") (some (fun (_ : "~a~") => (none : Option "~b~"))) ρ))";
 		}
-		string drawDeclarations(uint i){
+		// The recursions whose values are leaves of the draws are declared, each
+		// once, before the draws that read them.
+		Table!(uint,bool) drawsDeclared;
+		string drawDeclarations(uint i) @safe{
+			if(drawsDeclared.get(i,false)) return null;
+			drawsDeclared.set(i,true);
+			string leafDeclarations(uint id) @safe{
+				auto q=nodes[id];
+				switch(q.op){
+					case BoundOp.apply:return nodes[q.a].op==BoundOp.fixed?drawDeclarations(q.a):null;
+					case BoundOp.distributionAdd:return leafDeclarations(q.a)~leafDeclarations(q.b);
+					case BoundOp.distributionScale:return leafDeclarations(q.b);
+					case BoundOp.conditional:return leafDeclarations(q.b)~leafDeclarations(q.c);
+					case BoundOp.distributionBind:return leafDeclarations(q.a)~leafDeclarations(nodes[q.b].a);
+					default:return null;
+				}
+			}
+			auto leaves=leafDeclarations(nodes[nodes[i].a].a);
 			auto n=nodes[i],v=pool.view(types[n.type]);
 			auto a="("~leanType(v.fields[0])~" : Binding.Ty).denote",b="("~leanType(v.fields[1])~" : Binding.Ty).denote";
 			auto e="("~leanType(pool.view(v.fields[1]).fields[0])~" : Binding.Ty).denote";
@@ -38793,7 +38830,7 @@ final class Bindings{
 			// combinations of point masses: so does a composition whose results
 			// are reals, which reads the real line through its charts.
 			auto body=nodes[n.a].a,bodyEnv="(Binding.Env.cons (a := "~leanType(v.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(types[n.type])~") (some g) ρ))";
-			return "noncomputable def draw"~id~args~" : Recursion.Draw "~a~" "~e~" "~e~" := "~drawTerm(body,0,env)~"\n"~
+			return leaves~"noncomputable def draw"~id~args~" : Recursion.Draw "~a~" "~e~" "~e~" := "~drawTerm(body,0,env)~"\n"~
 				"theorem drawBody"~id~args~" (g : "~a~" → Option "~b~") (hg : ∀ y, Recursion.AtomsValue (g y)) : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
 				" = some (fun x => (draw"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => "~drawEquation(body,0,bodyEnv,env)~"))\n";
 		}
@@ -44687,7 +44724,7 @@ final class Bindings{
 						auto q=nodes[id];
 						switch(q.op){
 							case BoundOp.distributionDirac,BoundOp.bottom:return "trivial";
-							case BoundOp.apply:return "rfl";
+							case BoundOp.apply:return nodes[q.a].op==BoundOp.fixed?"trivial":"rfl";
 							case BoundOp.distributionAdd:return "(Recursion.Draw.affine_add "~affine(q.a,points,pointTypes)~" "~affine(q.b,points,pointTypes)~")";
 							case BoundOp.distributionScale:return "(Recursion.Draw.affine_scale "~affine(q.b,points,pointTypes)~")";
 							case BoundOp.conditional:return "(Recursion.Draw.affine_branch "~affine(q.b,points,pointTypes)~" "~affine(q.c,points,pointTypes)~")";
@@ -44838,7 +44875,7 @@ final class Bindings{
 						auto q=nodes[id];
 						switch(q.op){
 							case BoundOp.distributionDirac,BoundOp.bottom:return "trivial";
-							case BoundOp.apply:return "rfl";
+							case BoundOp.apply:return nodes[q.a].op==BoundOp.fixed?"trivial":"rfl";
 							case BoundOp.distributionAdd:return "(Recursion.Draw.quadratic_add "~quadratic(q.a,points,pointTypes)~" "~quadratic(q.b,points,pointTypes)~")";
 							case BoundOp.distributionScale:return "(Recursion.Draw.quadratic_scale "~quadratic(q.b,points,pointTypes)~")";
 							case BoundOp.conditional:return "(Recursion.Draw.quadratic_branch "~quadratic(q.b,points,pointTypes)~" "~quadratic(q.c,points,pointTypes)~")";

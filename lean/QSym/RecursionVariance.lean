@@ -152,6 +152,7 @@ are quadratic in it, at three point masses with any masses, moments and second
 moments. Its calls are read with the weight `w` of the recursion. -/
 def Draw.Quadratic (w : β → Option ℝ) (p0 p1 p2 : β) (h : Option ℝ) : {γ : Type} → (γ → Option ℝ) → Draw α β γ → Prop
   | _, _, .dirac _ => True
+  | _, _, .const _ _ => True
   | _, u, .call _ => u = w
   | _, _, .fail => True
   | _, u, .add p q => p.Quadratic w p0 p1 p2 h u ∧ q.Quadratic w p0 p1 p2 h u
@@ -251,6 +252,7 @@ theorem moment_local3 (w : β → Option ℝ) (hw : ∀ x, ∃ r, w x = some r) 
       massValue (p.eval g x) = massValue (p.eval g' x) ∧ momentValue u (p.eval g x) = momentValue u (p.eval g' x) ∧
         momentValue (square u) (p.eval g x) = momentValue (square u) (p.eval g' x)
   | _, _, .dirac _, _ => ⟨rfl, rfl, rfl⟩
+  | _, _, .const _ _, _ => ⟨rfl, rfl, rfl⟩
   | _, u, .call a, hu => by
     have hu : u = w := hu
     subst hu
