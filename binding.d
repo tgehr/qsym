@@ -1390,13 +1390,16 @@ final class Bindings{
 		}
 		return go(nodes[fn].a,0)&&called;
 	}
+	// The rows λ p. x of a recursive function or kernel.
+	private uint recursionRows(uint id){ return nodes[id].op==BoundOp.distributionKernel?nodes[nodes[id].a].a:nodes[id].a; }
 	// The recursion on the components `order` of its state, for given others y:
 	// (λ K. λ p. K(the others of p)(p's components in that order)) applied to
 	// K = λ y. μ g. λ q. body', where body' reads those components through q,
 	// the others as y, and calls g where the body calls the recursion. `moved`
-	// maps the nodes of the body to those of body'.
+	// maps the nodes of the body to those of body'. So for a recursive kernel.
 	private BoundTerm keptRecursion(BoundTerm t,const(uint)[] order,ref Table!(uint,uint) moved){
-		auto fn=at(node(t).a),outer=context(t),arrow=pool.view(type(fn)),fields=stateFields(arrow.fields[0]);
+		bool kernel=node(t).op==BoundOp.distributionKernel;
+		auto fn=at(recursionRows(t.id)),outer=context(t),arrow=pool.view(type(fn)),fields=stateFields(arrow.fields[0]);
 		TypeId[] parts; foreach(i;order) parts~=fields[i];
 		auto state=parts.length==1?parts[0]:pool.tuple(parts),result=arrow.fields[1];
 		uint[] others; foreach(i;0..cast(uint)fields.length){ bool own_; foreach(c;order) if(c==i) own_=true; if(!own_) others~=i; }
@@ -1427,7 +1430,8 @@ final class Bindings{
 			moved.set(x,r.id); return r;
 		}
 		auto body=move(node(fn).a,push(push(given,pool.function_(state,result)),state),0);
-		auto recursion=inheritHint(t,functionFixed(inheritHint(fn,lambda(body)),false));
+		auto rows=inheritHint(fn,lambda(body));
+		auto recursion=kernel?distribution(given,BoundOp.distributionKernel,[inheritHint(at(node(t).a),lambda(rows))]):inheritHint(t,functionFixed(rows,false));
 		foreach(i;others) recursion=lambda(recursion);
 		auto inP=push(push(outer,type(recursion)),arrow.fields[0]),p=variable(inP,0),value=variable(inP,1); BoundTerm[] own;
 		foreach(i;others) value=apply(value,get(p,scalar(inP,arena.natural_(i))));
@@ -19489,6 +19493,56 @@ final class Bindings{
 		// through their values up to it where they are then solved: the index
 		// of the reading, or uint.max; uint.max also while it is being read.
 		Table!(uint,uint) thresholds;
+		// The leading functions of a normal form.
+		uint leadingFunctions(uint id){ uint k; for(;nodes[id].op==BoundOp.lambda;id=nodes[id].a) ++k; return k; }
+		// A term with the variables of the functions in it present, as those of
+		// the integrands of its integrals are, and the proof where it is asked for.
+		uint presentWithin(uint root,bool prove,out uint proof){
+			Table!(uint,uint) seen,proofs_;
+			uint walk(uint x,out uint p){
+				p=uint.max; auto old=seen.get(x,uint.max); if(old!=uint.max){ p=proofs_.get(x,uint.max); return old; }
+				auto q=nodes[x]; uint result=x; uint[3] parts=[uint.max,uint.max,uint.max]; BoundTerm[] children; bool changed; size_t k;
+				if(q.op!=BoundOp.scalar&&q.op!=BoundOp.variable) foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){
+					auto r=walk(c,parts[k]); changed|=r!=c; if(prove&&parts[k]==uint.max) parts[k]=emit(BindingRule.refl,c,c); children~=at(r); ++k;
+				}
+				if(changed){
+					result=inheritHint(at(x),rebuild(at(x),context(at(x)),children)).id;
+					if(prove) p=emit(BindingRule.congr,x,result,parts[0],parts[1],parts[2]);
+				}
+				if(nodes[result].op==BoundOp.lambda){
+					auto present=presentPoints(at(result),1);
+					if(present.id!=result){
+						if(prove){ auto step=emit(BindingRule.lambdaPresent,result,present.id); p=p==uint.max?step:emit(BindingRule.trans,x,present.id,p,step); }
+						result=present.id;
+					}
+				}
+				seen.set(x,result); proofs_.set(x,p); return result;
+			}
+			return walk(root,proof);
+		}
+		// A trial, and its replay from a term, with the variables of the leading
+		// functions of the normal form present, and with `inside` those of all
+		// functions in it, again where that reads more.
+		uint presentTrial(uint current,bool inside=false){
+			foreach(round;0..4){
+				if(current==uint.max) return current;
+				uint none_; auto present=inside?presentWithin(current,false,none_):presentPoints(at(current),leadingFunctions(current)).id;
+				if(present==current) return current;
+				current=tryForward(at(present));
+			}
+			return uint.max;
+		}
+		Result presentReplay(uint from,Result current,uint depth,bool inside=false){
+			foreach(round;0..4){
+				uint step; auto present=at(inside?presentWithin(current.output,true,step):presentPoints(at(current.output),leadingFunctions(current.output)).id);
+				if(present.id==current.output) return current;
+				if(!inside) step=emit(BindingRule.lambdaPresent,current.output,present.id);
+				auto rest=visit(present,depth+1);
+				auto tail=emit(BindingRule.trans,current.output,rest.output,step,rest.proof);
+				current=Result(rest.output,emit(BindingRule.trans,from,rest.output,current.proof,tail));
+			}
+			return Result(uint.max,uint.max);
+		}
 		// The recursions on tuples that read as ones on some of the components,
 		// with the order of these in massReadings, or uint.max.
 		Table!(uint,uint) keptReadings;
@@ -29157,7 +29211,6 @@ final class Bindings{
 				// λ k. λ a. λ b. massD(k(a)), or massD(k(b)), at a kernel: the masses
 				// of the kernel at two points agree where both normalize alike.
 				// The leading functions of a normal form.
-				uint leading(uint id){ uint k; for(;nodes[id].op==BoundOp.lambda;id=nodes[id].a) ++k; return k; }
 				// Closed, as a function of the argument of the recursion and of the
 				// points of the kernels around it: a kernel whose weights read them
 				// has its masses read with them opened, as values.
@@ -29173,7 +29226,7 @@ final class Bindings{
 				// value wherever the kernel reads it.
 				uint pointTrial(uint kernel,bool second,bool closed=false){
 					auto first=tryForward(pointTest(kernel,second,closed)); if(first==uint.max) return first;
-					auto present=presentPoints(at(first),closed?leading(first):2);
+					auto present=presentPoints(at(first),closed?leadingFunctions(first):2);
 					return present.id==first?first:tryForward(present);
 				}
 				Result pointReplay(uint kernel,bool second,bool closed=false){
@@ -29184,32 +29237,11 @@ final class Bindings{
 					if(closed){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); }
 					scope(exit) if(closed){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); }
 					auto test=pointTest(kernel,second,closed),first=visit(test,depth+1);
-					auto present=presentPoints(at(first.output),closed?leading(first.output):2);
+					auto present=presentPoints(at(first.output),closed?leadingFunctions(first.output):2);
 					if(present.id==first.output) return first;
 					auto step=emit(BindingRule.lambdaPresent,first.output,present.id),rest=visit(present,depth+1);
 					auto tail=emit(BindingRule.trans,first.output,rest.output,step,rest.proof);
 					return Result(rest.output,emit(BindingRule.trans,test.id,rest.output,first.proof,tail));
-				}
-				// The leading functions of a normal form.
-				uint chain(uint id){ uint k; for(;nodes[id].op==BoundOp.lambda;id=nodes[id].a) ++k; return k; }
-				uint presentTrial(uint current){
-					foreach(round;0..4){
-						if(current==uint.max) return current;
-						auto present=presentPoints(at(current),chain(current));
-						if(present.id==current) return current;
-						current=tryForward(present);
-					}
-					return uint.max;
-				}
-				Result presentReplay(uint from,Result current){
-					foreach(round;0..4){
-						auto present=presentPoints(at(current.output),chain(current.output));
-						if(present.id==current.output) return current;
-						auto step=emit(BindingRule.lambdaPresent,current.output,present.id),rest=visit(present,depth+1);
-						auto tail=emit(BindingRule.trans,current.output,rest.output,step,rest.proof);
-						current=Result(rest.output,emit(BindingRule.trans,from,rest.output,current.proof,tail));
-					}
-					return Result(uint.max,uint.max);
 				}
 				BoundTerm written,start,left,right; uint e,g,l,r; uint[] pointTrials; bool[] closedTests; bool presentSides;
 				{
@@ -29323,7 +29355,7 @@ final class Bindings{
 						reading~=[k,first.proof,second.proof];
 					}else{
 						pl=visit(left,depth+1); pr=visit(right,depth+1);
-						if(presentSides){ pl=presentReplay(left.id,pl); pr=presentReplay(right.id,pr); }
+						if(presentSides){ pl=presentReplay(left.id,pl,depth); pr=presentReplay(right.id,pr,depth); }
 						if(pl.output!=l||pr.output!=r) return miss;
 						reading~=[pl.proof,pr.proof];
 					}
@@ -29531,7 +29563,6 @@ final class Bindings{
 					return true;
 				}
 				// The present chain of functions at the top of a normal form.
-				uint chain(uint id){ uint k; for(;nodes[id].op==BoundOp.lambda;id=nodes[id].a) ++k; return k; }
 				// The tests of the kernels of the compositions that draw from calls,
 				// at two point masses with any pairs P: λ KA. λ P. λ x. λ ⋯. λ a. a
 				// body applied to the kernel abstracted from its context, KA. Forms 0
@@ -29585,14 +29616,7 @@ final class Bindings{
 				uint kernelTrial(uint kernel,uint form){
 					auto expand=form>=2&&!keptEmbeddingTests;
 					expandedEmbeddings+=expand; scope(exit) expandedEmbeddings-=expand;
-					auto current=tryForward(kernelTest(kernel,form));
-					foreach(round;0..4){
-						if(current==uint.max) return current;
-						auto present=presentPoints(at(current),chain(current));
-						if(present.id==current) return current;
-						current=tryForward(present);
-					}
-					return uint.max;
+					return presentTrial(tryForward(kernelTest(kernel,form)));
 				}
 				Result kernelReplay(uint kernel,uint form){
 					auto expand=form>=2&&!keptEmbeddingTests;
@@ -29605,15 +29629,7 @@ final class Bindings{
 					Table!(uint,Result) expandedMemo; Table!(uint,bool) expandedActive,expandedOpened;
 					swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened);
 					scope(exit){ swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened); }
-					auto test=kernelTest(kernel,form),current=visit(test,depth+1);
-					foreach(round;0..4){
-						auto present=presentPoints(at(current.output),chain(current.output));
-						if(present.id==current.output) return current;
-						auto step=emit(BindingRule.lambdaPresent,current.output,present.id),rest=visit(present,depth+1);
-						auto tail=emit(BindingRule.trans,current.output,rest.output,step,rest.proof);
-						current=Result(rest.output,emit(BindingRule.trans,test.id,rest.output,current.proof,tail));
-					}
-					return Result(uint.max,uint.max);
+					auto test=kernelTest(kernel,form); return presentReplay(test.id,visit(test,depth+1),depth);
 				}
 				BoundTerm written; uint e,g; uint[] tests; uint forms=second?6:4;
 				// A trial that misses, and the forward search before the trials.
@@ -29955,13 +29971,14 @@ final class Bindings{
 		// points, which agree. A mass or a moment of the kernel is that of the
 		// function where the readers of recursions then solve it; it stays as
 		// it is otherwise, and at a closed argument, whose finite path the
-		// readings of the application follow.
+		// readings of the application follow. So is a kernel whose rows are a
+		// program that calls it below its argument.
 		Result closedKernelMass(BoundTerm t){
 			auto miss=Result(uint.max,uint.max); uint[] ops;
 			auto call=nodes[observationInput(node(t).a,ops)];
 			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel||closedFixedArgument(at(call.b))) return miss;
 			auto fn=at(nodes[nodes[call.a].a].a);
-			if(!depends(at(node(fn).a),1)||rankedBranches(fn)||!closedPickFixed(fn.id)) return miss;
+			if(!depends(at(node(fn).a),1)||rankedBranches(fn)||!closedPickFixed(fn.id)&&!(programBody(fn)&&rankedCalls(node(fn).a))) return miss;
 			auto function_=inheritHint(at(call.a),functionFixed(fn,false));
 			if(node(function_).op!=BoundOp.fixed) return miss;
 			auto search=forwardSearch; uint lifted;
@@ -29972,6 +29989,39 @@ final class Bindings{
 			auto target=replacedWithin(t.id,call.a,function_,emit(BindingRule.kernelRankedFunction,call.a,function_.id),lifted);
 			return Result(target.id,lifted);
 		}
+		// The mass or a moment of a recursion on tuples whose calls keep some
+		// components of the tuple, or whose counter is a later component: that of
+		// the recursion on the others, with those as parameters, where the
+		// readers of recursions then solve it. Not at literals, where the
+		// recursion unfolds.
+		bool literalState(uint id){
+			auto q=nodes[id];
+			if(q.op==BoundOp.pair||q.op==BoundOp.vectorCons) return literalState(q.a)&&literalState(q.b);
+			return q.op==BoundOp.unit||q.op==BoundOp.vectorNil||q.op==BoundOp.scalar&&arena.isNumber(arena.at(q.data));
+		}
+		Result keptMass(BoundTerm t){
+			auto miss=Result(uint.max,uint.max); uint[] ops; bool[] kept;
+			auto call=nodes[observationInput(node(t).a,ops)]; if(call.op!=BoundOp.apply||literalState(call.b)) return miss;
+			auto recursion=at(call.a),op=node(recursion).op;
+			if(op!=BoundOp.distributionKernel&&op!=BoundOp.fixed||readAsItIs(recursion.id)||!keptComponents(recursionRows(recursion.id),kept)) return miss;
+			auto search=forwardSearch;
+			foreach(order;keptOrders(recursionRows(recursion.id),kept)){
+				asTheyAre~=recursion.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
+				bool all=order.length==kept.length; if(all) ++reordering;
+				scope(exit) if(all) --reordering;
+				Table!(uint,uint) moved; uint lifted; auto read=keptRecursion(recursion,order,moved);
+				// Tried as a function of the variables around it, which are present
+				// there, as the later passes read it.
+				auto closed=replacedWithin(t.id,call.a,read,uint.max,lifted); while(context(closed).index) closed=lambda(closed);
+				auto trial=presentTrial(tryForward(closed));
+				if(trial==uint.max||!withoutDistributions(trial)) continue;
+				// What the trial spent is needed again for its proof.
+				forwardSearch=search; massReadings~=order;
+				auto target=replacedWithin(t.id,call.a,read,emit(BindingRule.fixedKept,call.a,read.id,uint.max,uint.max,cast(uint)(massReadings.length-1)),lifted);
+				return Result(target.id,lifted);
+			}
+			return miss;
+		}
 		Result recursiveMass(BoundTerm t,uint depth){
 			auto observed=Result(uint.max,uint.max);
 			if(standardMasses) return observed;
@@ -29981,6 +30031,7 @@ final class Bindings{
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth,true);
 			if(observed.output==uint.max) observed=fixedAffineAt(t);
 			if(observed.output==uint.max) observed=closedKernelMass(t);
+			if(observed.output==uint.max) observed=keptMass(t);
 			return observed;
 		}
 
@@ -42560,7 +42611,7 @@ final class Bindings{
 			// The recursion for given others.
 			uint[] others; foreach(i;0..cast(uint)fields.length){ bool own_; foreach(c;order) if(c==i) own_=true; if(!own_) others~=i; }
 			auto inner=nodes[target.id].b; foreach(o;others) inner=nodes[inner].a;
-			auto sourceFn=nodes[source.id].a,targetFn=nodes[inner].a,targetType=types[nodes[inner].type];
+			auto sourceFn=recursionRows(source.id),targetFn=recursionRows(inner),targetType=types[nodes[inner].type];
 			TypeId[] parts; foreach(i;order) parts~=fields[i];
 			auto part=pool.view(targetType).fields[0]; bool single=order.length==1;
 			string denote(TypeId t){ return "("~leanType(t)~" : Binding.Ty).denote"; }
@@ -43885,7 +43936,7 @@ final class Bindings{
 						" "~hF~" "~hF2~" "~hFF~" "~hbody~" "~checks~")";
 					break;
 				}
-				case BindingRule.fixedKept:proof=".ofEq (fun ξ ρ => "~keptProof(at(p.from),result.massReadings[p.extra],"Recursion.fixed_kept")~")"; break;
+				case BindingRule.fixedKept:proof=".ofEq (fun ξ ρ => "~keptProof(at(p.from),result.massReadings[p.extra],n.op==BoundOp.distributionKernel?"Distribution.Atomic.functionValue_kept":"Recursion.fixed_kept")~")"; break;
 				case BindingRule.fixedThreshold:{
 					// The values up to the threshold c, read at the literals, and the
 					// body past c, with its tests decided there: the recursion whose
