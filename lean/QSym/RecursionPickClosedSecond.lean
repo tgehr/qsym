@@ -142,6 +142,7 @@ def PickC.Quadratic (w : β → Option ℝ) (p0 p1 p2 : β) (h : Option ℝ) :
           (∀ P x, ∃ s2 s1 o, ∀ a, momentValue (square u) ((k a).eval (triples p0 p1 p2 h P) x) =
             Value.add (Value.mul s2 (square v a)) (Value.add (Value.mul s1 (v a)) o)))
   | _, u, .draw _ _ k => ∀ i, (k i).Quadratic w p0 p1 p2 h u
+  | _, u, .rdraw _ _ k => ∀ i, (k i).Quadratic w p0 p1 p2 h u
   | _, u, .sum _ k => ∀ i, (k i).Quadratic w p0 p1 p2 h u
   | _, _, .closed _ => True
 
@@ -394,6 +395,41 @@ theorem PickC.observe3_either (w : β → Option ℝ) (p0 p1 p2 : β)
             momentValue (square u) (scaleValue _ _) = none
           rw [moment_scale, moment_scale]
           exact either_mul (r n x) (hn n).2.2
+  | _, u, .rdraw t r k, hu => by
+    have e : ∀ (k' : ℕ → Option (D β)), (PickC.rdraw t r k).eval k' x =
+        GraphFibre.realBindValue (drawSource t r x) (some fun a => (k a).eval k' x) := fun _ => rfl
+    rw [e, e, PickC.realDraw_terms, PickC.realDraw_terms, mass_sumNatValue, mass_sumNatValue, moment_sumNatValue, moment_sumNatValue,
+      moment_sumNatValue, moment_sumNatValue]
+    have hn := fun n => PickC.observe3_either w p0 p1 p2 hp0 hp1 hp2 h hh g x u (k n) (hu n)
+    refine ⟨value_either _ _ (fun n => ?_), value_either _ _ (fun n => ?_), value_either _ _ (fun n => ?_)⟩
+    · cases ht : t n x with
+      | none => exact .inl rfl
+      | some b =>
+        cases b with
+        | false => exact .inl rfl
+        | true =>
+          show massValue (scaleValue _ _) = massValue (scaleValue _ _) ∨ massValue (scaleValue _ _) = none
+          rw [mass_scaleValue, mass_scaleValue]
+          exact either_mul (r n x) (hn n).1
+    · cases ht : t n x with
+      | none => exact .inl rfl
+      | some b =>
+        cases b with
+        | false => exact .inl rfl
+        | true =>
+          show momentValue u (scaleValue _ _) = momentValue u (scaleValue _ _) ∨ momentValue u (scaleValue _ _) = none
+          rw [moment_scale, moment_scale]
+          exact either_mul (r n x) (hn n).2.1
+    · cases ht : t n x with
+      | none => exact .inl rfl
+      | some b =>
+        cases b with
+        | false => exact .inl rfl
+        | true =>
+          show momentValue (square u) (scaleValue _ _) = momentValue (square u) (scaleValue _ _) ∨
+            momentValue (square u) (scaleValue _ _) = none
+          rw [moment_scale, moment_scale]
+          exact either_mul (r n x) (hn n).2.2
   | τ, u, .sum t k, hu => by
     have e : ∀ (k' : ℕ → Option (D β)), (PickC.sum t k).eval k' x =
         sumNatValue (some fun i => (t i x).bind (fun b => if b then (k i).eval k' x else zeroValue)) := fun _ => rfl
@@ -597,5 +633,9 @@ theorem PickC.quadratic_rbind_call {w : ℝ → Option ℝ} {p0 p1 p2 : ℝ} {h 
                 (momentValue (square w) ((k p0).eval (triples p0 p1 p2 h P) x))))))) :
     (PickC.rbind (PickC.call arg) k).Quadratic w p0 p1 p2 h w :=
   ⟨hw, PickC.quadratic_bind_call hw hh arg hk hm ha hq⟩
+
+theorem PickC.quadratic_rdraw {w : β → Option ℝ} {p0 p1 p2 : β} {h : Option ℝ} {u : ℝ → Option ℝ}
+    {t : ℕ → ℕ → Option Bool} {r : ℕ → ℕ → Option ℝ} {k : ℕ → PickC β ℝ} (hk : ∀ i, (k i).Quadratic w p0 p1 p2 h u) :
+    (PickC.rdraw t r k).Quadratic w p0 p1 p2 h u := hk
 
 end QSym.Recursion

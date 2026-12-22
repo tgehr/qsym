@@ -4672,6 +4672,15 @@ private Case[] cases(){
 	Case("RandomPivotMassTwoCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(k),λ(b:ℕ).δ(a+b+1)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotMassMixture","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).addD(scaleD(1/2,f(k)),scaleD(1/2,δ(k)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotQuicksortMass","λ(n:ℕ).massD("~quicksort~"(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// With costs on the real line: its draws compose real results, read through
+	// the charts of the real line, which no certificate of continuity covered.
+	Case("RandomPivotQuicksortRealMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℝ).bindD(f(n sub 1 sub k),λ(b:ℝ).δ(a+b+((n:ℝ)-1))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomPivotQuicksortRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℝ).bindD(f(n sub 1 sub k),λ(b:ℝ).δ(a+b+((n:ℝ)-1))))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·((n sub 1)+2)+n-1)"),
+	// The same in the density syntax, as the user writes it: stick breaking and
+	// quicksort with real costs.
+	Case("RandomStickBreakingDensityMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((1:ℝ)) else Λ(r:ℝ).∫(x:ℝ).∫(u:ℝ).f(n sub 1)[x]·[0≤u∧u≤1]·λ[u]·δ(u*x)[r])(n)))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
+	Case("RandomPivotQuicksortRealDensityMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else Λ(r:ℝ).∑(k:ℕ).[k<n]·(1/(n:ℝ))·∫(a:ℝ).∫(b:ℝ).f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+((n:ℝ)-1))[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomDescentRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℝ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 	// Its mass with the calls in the other order, whose rows guard the call at
 	// n-1-k inside their products, and its mean with the cost added first and
 	// the second call before the first, whose kernels read n-1 and n alike.
@@ -9067,6 +9076,11 @@ private void run(string directory){
 		if(c.name=="RandomGeometricSumKernelMass") enforce(certificate.indexOf("SummationLinearity.factor_shift")>=0,c.name~" a factor out of a series of shifted powers");
 		if(c.name=="RandomGeometricSumKernelMean"||c.name=="RandomGeometricKernelMean"||c.name=="RandomGeometricThirdKernelMean")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("SummationStrict.Linear.")>=0,c.name~" means read through a program with closed draws");
+		if(c.name=="RandomPivotQuicksortRealMass") enforce(certificate.indexOf("Recursion.PickC.uniform_rdraw ")>=0,c.name~" masses of a draw of naturals with real results");
+		if(c.name=="RandomStickBreakingDensityMean") enforce(certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of real compositions in the density syntax");
+		if(c.name=="RandomPivotQuicksortRealDensityMass") enforce(certificate.indexOf("Recursion.PickC.uniform_rbind_call ")>=0,c.name~" masses of real compositions in the density syntax");
+		if(c.name=="RandomPivotQuicksortRealMean"||c.name=="RandomDescentRealMean")
+			enforce(certificate.indexOf("Recursion.PickC.affine_rdraw ")>=0,c.name~" means of a draw of naturals with real results");
 		if(c.name=="RandomStickBreakingMean"||c.name=="RandomUniformWalkMean"||c.name=="RandomExponentialWalkMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a program whose compositions have results on the real line");
 		if(c.name=="RandomStickBreakingSecond"||c.name=="RandomUniformWalkSecond"||c.name=="RandomGaussianWalkSecond")

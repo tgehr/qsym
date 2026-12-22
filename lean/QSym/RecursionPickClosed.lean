@@ -28,6 +28,9 @@ inductive PickC (β : Type) : Type → Type 1 where
   of the real line, as the terms that the program unfolds read it. -/
   | rbind {γ : Type} : PickC β γ → (γ → PickC β ℝ) → PickC β ℝ
   | draw {γ : Type} : (ℕ → ℕ → Option Bool) → (ℕ → ℕ → Option ℝ) → (ℕ → PickC β γ) → PickC β γ
+  /-- A draw of a natural whose kernels have results on the real line, read
+  through the charts of the real line. -/
+  | rdraw : (ℕ → ℕ → Option Bool) → (ℕ → ℕ → Option ℝ) → (ℕ → PickC β ℝ) → PickC β ℝ
   | sum {γ : Type} : (ℕ → ℕ → Option Bool) → (ℕ → PickC β γ) → PickC β γ
   | closed {γ : Type} : (ℕ → Option (D γ)) → PickC β γ
 
@@ -42,6 +45,7 @@ noncomputable def PickC.eval (g : ℕ → Option (D β)) (x : ℕ) : {γ : Type}
   | _, .bind p k => bindValue (p.eval g x) (some fun a => (k a).eval g x)
   | _, .rbind p k => GraphFibre.realBindValue (p.eval g x) (some fun a => (k a).eval g x)
   | _, .draw t r k => bindValue (drawSource t r x) (some fun a => (k a).eval g x)
+  | _, .rdraw t r k => GraphFibre.realBindValue (drawSource t r x) (some fun a => (k a).eval g x)
   | _, .sum t k => sumNatValue (some fun i => (t i x).bind (fun b => if b then (k i).eval g x else zeroValue))
   | _, .closed d => d x
 
@@ -58,8 +62,28 @@ def PickC.Reads (x : ℕ) : {γ : Type} → PickC β γ → Prop
   | _, .bind p k => p.Reads x ∧ ∀ a, (k a).Reads x
   | _, .rbind p k => p.Reads x ∧ ∀ a, (k a).Reads x
   | _, .draw t _ k => ∀ i, t i x = some true → (k i).Reads x
+  | _, .rdraw t _ k => ∀ i, t i x = some true → (k i).Reads x
   | _, .sum t k => ∀ i, t i x = some true → (k i).Reads x
   | _, .closed _ => True
+
+/-- The terms of a draw of a natural whose kernels have results on the real
+line, as those of the plain draw. -/
+theorem PickC.realDraw_terms (t : ℕ → ℕ → Option Bool) (r : ℕ → ℕ → Option ℝ) (x : ℕ) (K : ℕ → Option (D ℝ)) :
+    GraphFibre.realBindValue (drawSource t r x) (some K) =
+      sumNatValue (some fun i => (t i x).bind (fun b => if b then scaleValue (r i x) (K i) else zeroValue)) := by
+  unfold drawSource
+  rw [GraphFibre.realBind_sumNatValue _ (some K) (fun _ => some K) (fun _ => rfl)]
+  show sumNatValue _ = sumNatValue _
+  congr 2
+  funext i
+  cases t i x with
+  | none => rfl
+  | some b =>
+    cases b with
+    | false => rfl
+    | true =>
+      show GraphFibre.realBindValue (scaleValue (r i x) (diracValue (some i))) (some K) = scaleValue (r i x) (K i)
+      cases r i x <;> rfl
 
 /-- A program that reads the recursion below `x` reads it there alike. -/
 theorem PickC.eval_reads {g g' : ℕ → Option (D β)} {x : ℕ} (h : ∀ y, y < x → g y = g' y) :
@@ -105,6 +129,19 @@ theorem PickC.eval_reads {g g' : ℕ → Option (D β)} {x : ℕ} (h : ∀ y, y 
   | _, .draw t r k, hk => by
     show bindValue (drawSource t r x) _ = bindValue (drawSource t r x) _
     rw [draw_terms, draw_terms]
+    congr 2
+    funext i
+    cases ht : t i x with
+    | none => rfl
+    | some b =>
+      cases b with
+      | false => rfl
+      | true =>
+        show scaleValue (r i x) ((k i).eval g x) = scaleValue (r i x) ((k i).eval g' x)
+        rw [PickC.eval_reads h (k i) (hk i ht)]
+  | _, .rdraw t r k, hk => by
+    show GraphFibre.realBindValue (drawSource t r x) _ = GraphFibre.realBindValue (drawSource t r x) _
+    rw [PickC.realDraw_terms, PickC.realDraw_terms]
     congr 2
     funext i
     cases ht : t i x with
@@ -239,6 +276,13 @@ theorem PickC.reads_draw_lt {x : ℕ} {r : ℕ → ℕ → Option ℝ} {k : ℕ 
     (PickC.draw t r k).Reads x := fun i hi => hk i (by
   rw [ht] at hi; simpa [Function2.apply, Functions.ltN] using hi)
 
+/-- A draw of a natural below the argument, whose kernels read the recursion
+below the argument at the naturals drawn. -/
+theorem PickC.reads_rdraw_lt {x : ℕ} {r : ℕ → ℕ → Option ℝ} {k : ℕ → PickC β ℝ} (t : ℕ → ℕ → Option Bool)
+    (ht : ∀ i x, t i x = Functions.ltN.apply (some i) (some x)) (hk : ∀ i, i < x → (k i).Reads x) :
+    (PickC.rdraw t r k).Reads x := fun i hi => hk i (by
+  rw [ht] at hi; simpa [Function2.apply, Functions.ltN] using hi)
+
 /-- A sum of the kernels at the naturals below the argument. -/
 theorem PickC.reads_sum_lt {x : ℕ} {k : ℕ → PickC β γ} (t : ℕ → ℕ → Option Bool)
     (ht : ∀ i x, t i x = Functions.ltN.apply (some i) (some x)) (hk : ∀ i, i < x → (k i).Reads x) :
@@ -251,6 +295,12 @@ theorem PickC.reads_draw_bound {x : ℕ} {r : ℕ → ℕ → Option ℝ} {k : �
     (PickC.draw t r k).Reads x := fun i hi => hk i (by
   rw [ht] at hi; simpa [Function2.apply, Functions.ltN] using hi)
 
+/-- A draw of a natural below a literal. -/
+theorem PickC.reads_rdraw_bound {x : ℕ} {r : ℕ → ℕ → Option ℝ} {k : ℕ → PickC β ℝ} (t : ℕ → ℕ → Option Bool) (c : ℕ)
+    (ht : ∀ i x, t i x = Functions.ltN.apply (some i) (some c)) (hk : ∀ i, i < c → (k i).Reads x) :
+    (PickC.rdraw t r k).Reads x := fun i hi => hk i (by
+  rw [ht] at hi; simpa [Function2.apply, Functions.ltN] using hi)
+
 /-- A sum of the kernels at the naturals below a literal. -/
 theorem PickC.reads_sum_bound {x : ℕ} {k : ℕ → PickC β γ} (t : ℕ → ℕ → Option Bool) (c : ℕ)
     (ht : ∀ i x, t i x = Functions.ltN.apply (some i) (some c)) (hk : ∀ i, i < c → (k i).Reads x) :
@@ -261,6 +311,12 @@ theorem PickC.reads_sum_bound {x : ℕ} {k : ℕ → PickC β γ} (t : ℕ → �
 theorem PickC.reads_draw_bound_le {x : ℕ} {r : ℕ → ℕ → Option ℝ} {k : ℕ → PickC β γ} (t : ℕ → ℕ → Option Bool) (c : ℕ)
     (ht : ∀ i x, t i x = Functions.leN.apply (some i) (some c)) (hk : ∀ i, i ≤ c → (k i).Reads x) :
     (PickC.draw t r k).Reads x := fun i hi => hk i (by
+  rw [ht] at hi; simpa [Function2.apply, Functions.leN] using hi)
+
+/-- A draw of a natural up to a bound. -/
+theorem PickC.reads_rdraw_bound_le {x : ℕ} {r : ℕ → ℕ → Option ℝ} {k : ℕ → PickC β ℝ} (t : ℕ → ℕ → Option Bool) (c : ℕ)
+    (ht : ∀ i x, t i x = Functions.leN.apply (some i) (some c)) (hk : ∀ i, i ≤ c → (k i).Reads x) :
+    (PickC.rdraw t r k).Reads x := fun i hi => hk i (by
   rw [ht] at hi; simpa [Function2.apply, Functions.leN] using hi)
 
 /-- A sum of the kernels at the naturals up to a bound. -/

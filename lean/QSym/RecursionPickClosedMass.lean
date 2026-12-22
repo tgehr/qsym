@@ -43,6 +43,7 @@ def PickC.Uniform (c : β) : {γ : Type} → PickC β γ → Prop
           (∀ m x e, p.eval (sections c m) x = some e → Pointed e) ∧
           ∀ m x a b, massValue ((k a).eval (sections c m) x) = massValue ((k b).eval (sections c m) x)))
   | _, .draw _ _ k => ∀ i, (k i).Uniform c
+  | _, .rdraw _ _ k => ∀ i, (k i).Uniform c
   | _, .sum _ k => ∀ i, (k i).Uniform c
   | _, .closed _ => True
 
@@ -146,6 +147,20 @@ theorem PickC.mass_either (c : β) (g : ℕ → Option (D β)) (x : ℕ) :
     show massValue (bindValue (drawSource t r x) _) = massValue (bindValue (drawSource t r x) _) ∨
       massValue (bindValue (drawSource t r x) _) = none
     rw [draw_terms, draw_terms, mass_sumNatValue, mass_sumNatValue]
+    refine value_either _ _ (fun n => ?_)
+    cases ht : t n x with
+    | none => exact .inl rfl
+    | some b =>
+      cases b with
+      | false => exact .inl rfl
+      | true =>
+        show massValue (scaleValue _ _) = massValue (scaleValue _ _) ∨ massValue (scaleValue _ _) = none
+        rw [mass_scaleValue, mass_scaleValue]
+        exact either_mul (r n x) (PickC.mass_either c g x (k n) (hu n))
+  | _, .rdraw t r k, hu => by
+    show massValue (GraphFibre.realBindValue (drawSource t r x) _) = massValue (GraphFibre.realBindValue (drawSource t r x) _) ∨
+      massValue (GraphFibre.realBindValue (drawSource t r x) _) = none
+    rw [PickC.realDraw_terms, PickC.realDraw_terms, mass_sumNatValue, mass_sumNatValue]
     refine value_either _ _ (fun n => ?_)
     cases ht : t n x with
     | none => exact .inl rfl
@@ -286,5 +301,8 @@ theorem PickC.uniform_rbind_call {c : β} (arg : ℕ → Option ℕ) {k : β →
     (hm : ∀ m x a b, massValue ((k a).eval (sections c m) x) = massValue ((k b).eval (sections c m) x)) :
     (PickC.rbind (PickC.call arg) k).Uniform c :=
   ⟨trivial, hk, .inr ⟨PickC.call_finitary_sections c arg, PickC.call_pointed c arg, hm⟩⟩
+
+theorem PickC.uniform_rdraw {c : β} {t : ℕ → ℕ → Option Bool} {r : ℕ → ℕ → Option ℝ} {k : ℕ → PickC β ℝ}
+    (hk : ∀ i, (k i).Uniform c) : (PickC.rdraw t r k).Uniform c := hk
 
 end QSym.Recursion

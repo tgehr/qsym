@@ -363,6 +363,7 @@ def PickC.Affine (w : β → Option ℝ) (p0 p1 : β) : {γ : Type} → (γ → 
           (∀ P x a b, massValue ((k a).eval (pairs p0 p1 P) x) = massValue ((k b).eval (pairs p0 p1 P) x)) ∧
           (∀ P x, ∃ s o, ∀ a, momentValue u ((k a).eval (pairs p0 p1 P) x) = Value.add (Value.mul s (v a)) o))
   | _, u, .draw _ _ k => ∀ i, (k i).Affine w p0 p1 u
+  | _, u, .rdraw _ _ k => ∀ i, (k i).Affine w p0 p1 u
   | _, u, .sum _ k => ∀ i, (k i).Affine w p0 p1 u
   | _, _, .closed _ => True
 
@@ -559,6 +560,29 @@ theorem PickC.observe_either (w : β → Option ℝ) (p0 p1 : β)
           show momentValue u (scaleValue _ _) = momentValue u (scaleValue _ _) ∨ momentValue u (scaleValue _ _) = none
           rw [moment_scale, moment_scale]
           exact either_mul (r n x) (PickC.observe_either w p0 p1 hp0 hp1 g x u (k n) (hu n)).2
+  | _, u, .rdraw t r k, hu => by
+    have e : ∀ (h : ℕ → Option (D β)), (PickC.rdraw t r k).eval h x =
+        GraphFibre.realBindValue (drawSource t r x) (some fun a => (k a).eval h x) := fun _ => rfl
+    rw [e, e, PickC.realDraw_terms, PickC.realDraw_terms, mass_sumNatValue, mass_sumNatValue, moment_sumNatValue, moment_sumNatValue]
+    refine ⟨value_either _ _ (fun n => ?_), value_either _ _ (fun n => ?_)⟩
+    · cases ht : t n x with
+      | none => exact .inl rfl
+      | some b =>
+        cases b with
+        | false => exact .inl rfl
+        | true =>
+          show massValue (scaleValue _ _) = massValue (scaleValue _ _) ∨ massValue (scaleValue _ _) = none
+          rw [mass_scaleValue, mass_scaleValue]
+          exact either_mul (r n x) (PickC.observe_either w p0 p1 hp0 hp1 g x u (k n) (hu n)).1
+    · cases ht : t n x with
+      | none => exact .inl rfl
+      | some b =>
+        cases b with
+        | false => exact .inl rfl
+        | true =>
+          show momentValue u (scaleValue _ _) = momentValue u (scaleValue _ _) ∨ momentValue u (scaleValue _ _) = none
+          rw [moment_scale, moment_scale]
+          exact either_mul (r n x) (PickC.observe_either w p0 p1 hp0 hp1 g x u (k n) (hu n)).2
   | τ, u, .sum t k, hu => by
     have e : ∀ (h : ℕ → Option (D β)), (PickC.sum t k).eval h x =
         sumNatValue (some fun i => (t i x).bind (fun b => if b then (k i).eval h x else zeroValue)) := fun _ => rfl
@@ -718,5 +742,9 @@ theorem PickC.affine_rbind_call {w : ℝ → Option ℝ} {p0 p1 : ℝ}
           (Value.mul (some ((-1 : ℤ) : ℝ)) (momentValue w ((k p0).eval (pairs p0 p1 P) x)))))) :
     (PickC.rbind (PickC.call arg) k).Affine w p0 p1 w :=
   ⟨hw, PickC.affine_bind_call hw hp0 hp1 arg hk hm ha⟩
+
+theorem PickC.affine_rdraw {w : β → Option ℝ} {p0 p1 : β} {u : ℝ → Option ℝ} {t : ℕ → ℕ → Option Bool}
+    {r : ℕ → ℕ → Option ℝ} {k : ℕ → PickC β ℝ} (hk : ∀ i, (k i).Affine w p0 p1 u) :
+    (PickC.rdraw t r k).Affine w p0 p1 u := hk
 
 end QSym.Recursion
