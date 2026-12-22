@@ -28473,7 +28473,15 @@ final class Bindings{
 											auto read=tryForward(presentPoints(lambda(w),1));
 											if(pointFree(read)) w=at(nodes[read].a);
 										}
-										enforce(!depends(w,0),"a kernel mass that depends on its point");
+										// One whose mass depends on its point, as a branch on a uniform draw
+										// that calls the recursion on one side: the integral of that mass
+										// against the source, which the source weighs as it weighs its points.
+										if(depends(w,0)){
+											auto integral=distribution(fr.ctx,BoundOp.distributionMass,[distribution(fr.ctx,BoundOp.distributionWeight,[lambda(w),moved(q.a,fr)])]);
+											auto value=tryForward(integral);
+											enforce(value!=uint.max&&distributionFree(value),"an unsolved integral of the masses of a kernel");
+											return at(value);
+										}
 										BoundTerm[] lower=[bottom(fr.ctx,point_)];
 										foreach(i;0..contexts[fr.ctx.index].length) lower~=variable(fr.ctx,cast(uint)i);
 										auto sourceMass=tryForward(distribution(fr.ctx,BoundOp.distributionMass,[moved(q.a,fr)]));
@@ -28534,7 +28542,15 @@ final class Bindings{
 								foreach(e;fr.env) kernelEnv~=rename(e,cp,shift);
 								auto inner=Frame(cp,kernelEnv,fr.call+1,fr.masses+1);
 								auto w=massOf(kernel.a,inner);
-								enforce(!depends(w,0),"a kernel mass that depends on its point");
+								// One whose mass depends on its point, as a branch on a uniform draw
+								// that calls the recursion on one side: the integral of that mass
+								// against the source, which the source weighs as it weighs its points.
+								if(depends(w,0)){
+									auto integral=distribution(fr.ctx,BoundOp.distributionMass,[distribution(fr.ctx,BoundOp.distributionWeight,[lambda(w),moved(q.a,fr)])]);
+									auto value=tryForward(integral);
+									enforce(value!=uint.max&&distributionFree(value),"an unsolved integral of the masses of a kernel");
+									return at(value);
+								}
 								BoundTerm[] lower=[bottom(fr.ctx,point_)];
 								foreach(i;0..contexts[fr.ctx.index].length) lower~=variable(fr.ctx,cast(uint)i);
 								auto sourceMass=tryForward(distribution(fr.ctx,BoundOp.distributionMass,[moved(q.a,fr)]));

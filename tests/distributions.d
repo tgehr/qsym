@@ -11,6 +11,8 @@ private Case[] cases(){
 	enum retryHalf="addD(δ((1:ℝ)),scaleD(1/2,d))",retryQuarter="addD(δ((2:ℝ)),scaleD(1/4,d))";
 	// A natural drawn uniformly below the argument n, as a pivot.
 	enum pivot="sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ))";
+	// A real drawn uniformly from the unit interval.
+	enum uniform="weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD())";
 	enum descent="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+1))))";
 	// Quicksort with a pivot drawn uniformly: the comparisons of its two calls.
 	enum quicksort="(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))";
@@ -4681,6 +4683,11 @@ private Case[] cases(){
 	Case("RandomStickBreakingDensityMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((1:ℝ)) else Λ(r:ℝ).∫(x:ℝ).∫(u:ℝ).f(n sub 1)[x]·[0≤u∧u≤1]·λ[u]·δ(u*x)[r])(n)))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
 	Case("RandomPivotQuicksortRealDensityMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else Λ(r:ℝ).∑(k:ℕ).[k<n]·(1/(n:ℝ))·∫(a:ℝ).∫(b:ℝ).f(k)[a]·f(n sub 1 sub k)[b]·δ(a+b+((n:ℝ)-1))[r])(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomDescentRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~pivot~",λ(k:ℕ).bindD(f(k),λ(v:ℝ).δ(v+1))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
+	// A coin by a uniform draw whose kernel calls the recursion on one side of
+	// the test of the draw only: the masses of the kernel depend on the point,
+	// and are integrated against the draw.
+	Case("RandomUniformCoinMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~uniform~",λ(u:ℝ).if u<1/2 then bindD(f(n sub 1),λ(a:ℕ).δ(a+1)) else δ(0)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomUniformCoinRealMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~uniform~",λ(u:ℝ).if u<1/2 then bindD(f(n sub 1),λ(a:ℝ).δ(a+1)) else δ((0:ℝ))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	// Its mass with the calls in the other order, whose rows guard the call at
 	// n-1-k inside their products, and its mean with the cost added first and
 	// the second call before the first, whose kernels read n-1 and n alike.
@@ -9081,6 +9088,8 @@ private void run(string directory){
 		if(c.name=="RandomPivotQuicksortRealDensityMass") enforce(certificate.indexOf("Recursion.PickC.uniform_rbind_call ")>=0,c.name~" masses of real compositions in the density syntax");
 		if(c.name=="RandomPivotQuicksortRealMean"||c.name=="RandomDescentRealMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rdraw ")>=0,c.name~" means of a draw of naturals with real results");
+		if(c.name=="RandomUniformCoinMass"||c.name=="RandomUniformCoinRealMass")
+			enforce(certificate.indexOf("Recursion.fixed_pickC_mass_solution ")>=0&&certificate.indexOf("Recursion.PickC.uniform_branch ")>=0,c.name~" masses of a kernel that depend on the point of a uniform draw");
 		if(c.name=="RandomStickBreakingMean"||c.name=="RandomUniformWalkMean"||c.name=="RandomExponentialWalkMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a program whose compositions have results on the real line");
 		if(c.name=="RandomStickBreakingSecond"||c.name=="RandomUniformWalkSecond"||c.name=="RandomGaussianWalkSecond")
