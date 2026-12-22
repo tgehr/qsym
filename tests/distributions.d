@@ -2414,7 +2414,7 @@ private Case[] cases(){
 	Case("AbsoluteTermPartial","∫dx [0≤x]*[x≤1]*abs(x-log(a))*λ[x]","ℝ"),
 	Case("AbsoluteTermThree","∫dx exp(-abs(x-a)-abs(x-b)-abs(x-c))*λ[x]","ℝ"),
 	Case("AbsoluteTermInner","∫dx [0≤x]*[x≤1]*abs(abs(x-a)-b)*λ[x]","ℝ"),
-	Case("AbsoluteTermRateTerm","∫dx exp(-abs(a-x)/b)*λ[x]","ℝ"),
+	Case("AbsoluteTermRateTerm","∫dx exp(-abs(a-x)/b)*λ[x]","ℝ","guard(0<b,2·b)"),
 	Case("GaussianSymbolic","∫dx exp(-(x-m)^2)*λ[x]","ℝ","sqrt(π)"),
 	Case("GaussianSymbolicOffset","∫dx exp(-x^2+a)*λ[x]","ℝ","sqrt(π)·exp(a)"),
 	Case("GaussianSymbolicMean","∫dx x*exp(-(x-m)^2/2)/sqrt(2*π)*λ[x]","ℝ","m"),
@@ -2614,6 +2614,22 @@ private Case[] cases(){
 	Case("SteadyCurvatureVanishing","∫dx [0≤x]·exp(-a·x^2+b·x)·λ[x]","ℝ"),
 	Case("SteadyCurvatureVariances","∫dx [0≤x]·exp(-(y-k·x)^2/(2·w))·exp(-x^2/(2·v))·λ[x]","ℝ"),
 	Case("SteadyCurvatureSquare","∫dx [0≤x]·exp(-k^2·x^2+c·x)·λ[x]","ℝ"),
+	Case("PositiveSumGaussians","∫dx (exp(-x^2/(2·v))+exp(-x^2/(2·w)))·λ[x]","ℝ","guard(0<v∧0<w,sqrt(2·v·π)+sqrt(2·w·π))"),
+	Case("PositiveSumMeans","∫dx (exp(-(x-m)^2/(2·v))+exp(-(x-n)^2/(2·v)))·λ[x]","ℝ","guard(0<v,2·sqrt(2·v·π))"),
+	Case("PositiveSumHalfLine","∫dx [0≤x]·(exp(-x^2/(2·v))+exp(-x^2/(2·w)))·λ[x]","ℝ","guard(0<v∧0<w,1/2·sqrt(2·v·π)+1/2·sqrt(2·w·π))"),
+	Case("PositiveSumAbove","∫dx [a≤x]·(exp(-(x-m)^2/(2·v))+exp(-(x-n)^2/(2·v)))·λ[x]","ℝ","guard(0<v,1/2·sqrt(2·v·π)·erfc((a-m)·(1/2)·sqrt(2·v⁻¹))+1/2·sqrt(2·v·π)·erfc((a-n)·(1/2)·sqrt(2·v⁻¹)))"),
+	Case("PositiveSumRates","∫dx [0≤x]·(exp(-r·x)+exp(-q·x))·λ[x]","ℝ","guard(0<r∧0<q,q⁻¹+r⁻¹)"),
+	Case("PositiveSumThree","∫dx (exp(-x^2/(2·u))+exp(-x^2/(2·v))+exp(-x^2/(2·w)))·λ[x]","ℝ","guard(0<u∧(0<v∧0<w),sqrt(2·u·π)+sqrt(2·v·π)+sqrt(2·w·π))"),
+	Case("PositiveSumWeights","∫dx (1/3·exp(-x^2/(2·v))+2/3·exp(-x^2/(2·w)))·λ[x]","ℝ","guard(0<v∧0<w,1/3·sqrt(2·v·π)+2/3·sqrt(2·w·π))"),
+	Case("PositiveSumMoment","∫dx (x^2·exp(-x^2/(2·v))+exp(-x^2/(2·w)))·λ[x]","ℝ","guard(0<v∧0<w,v·sqrt(2·v·π)+sqrt(2·w·π))"),
+	Case("PositiveSumMixed","∫dx [0≤x]·(exp(-x^2/(2·v))+exp(-r·x))·λ[x]","ℝ","guard(0<r∧0<v,1/2·sqrt(2·v·π)+r⁻¹)"),
+	Case("PositiveSumCurvatures","∫dx (exp(-k·x^2)+exp(-j·x^2))·λ[x]","ℝ","sqrt(k⁻¹·π)+sqrt(j⁻¹·π)"),
+	Case("PositiveSumLaplace","∫dx exp(-abs(x)/b)·λ[x]","ℝ","guard(0<b,2·b)"),
+	Case("PositiveSumLaplaceTwo","∫dx (exp(-abs(x)/b)+exp(-abs(x)/c))·λ[x]","ℝ","guard(0<b∧0<c,2·b+2·c)"),
+	Case("PositiveSumAbsolute","∫dx abs(x)·exp(-k·x^2)·λ[x]","ℝ","guard(0<k,k⁻¹)"),
+	Case("PositiveSumSigns","∫dx (exp(-x^2/(2·v))-exp(-x^2/(2·w)))·λ[x]","ℝ"),
+	Case("PositiveSumScaled","∫dx (p·exp(-x^2/(2·v))+q·exp(-x^2/(2·w)))·λ[x]","ℝ"),
+	Case("PositiveSumOrder","∫dx (exp(-abs(x)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ"),
 	Case("GivenSpreadAbsolute","∫dx abs(x)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2)"),
 	Case("GivenSpreadKink","∫dx abs(x-t)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2·exp(-(s^2)⁻¹·(1/2)·t^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-t·(1/2)·sqrt(2·(s^2)⁻¹))-t·(1/2)·abs(s)·sqrt(2·π)·erfc(t·(1/2)·sqrt(2·(s^2)⁻¹))))"),
 	Case("GivenSpreadShifted","∫dx abs(x-1)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,-m·(1/2)·abs(s)·sqrt(2·π)·erfc((m-1)·(1/2)·sqrt(2·(s^2)⁻¹))+m·(1/2)·abs(s)·sqrt(2·π)·erfc((-m+1)·(1/2)·sqrt(2·(s^2)⁻¹))+2·s^2·exp(-(s^2)⁻¹·(1/2)·m^2+m·(s^2)⁻¹-(s^2)⁻¹·(1/2))+1/2·abs(s)·sqrt(2·π)·erfc((m-1)·(1/2)·sqrt(2·(s^2)⁻¹))-1/2·abs(s)·sqrt(2·π)·erfc((-m+1)·(1/2)·sqrt(2·(s^2)⁻¹)))"),
@@ -3630,11 +3646,11 @@ private Case[] cases(){
 	Case("GivenGuardAroundProduct","guard(0<v,∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·exp(-x^2/v)·λ[x])","ℝ","guard(0<v,1/2·sqrt(v·π)+1/3·sqrt(3·v·π))"),
 	Case("GivenGuardAroundSquare","guard(0<v,∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))^2·λ[x])","ℝ","guard(0<v,1/2·sqrt(v·π)+2/5·sqrt(5·v·π)+1/6·sqrt(6·v·π))"),
 	Case("GivenGuardInner","∫dy [0≤y]·[y≤1]·(∫dx (guard(0<v,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x])·λ[y]","ℝ","guard(0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
-	Case("GivenGuardNone","∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x]","ℝ"),
-	Case("GivenGuardWeaker","∫dx (guard(v≠0∧0<w,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ"),
-	Case("GivenGuardOther","∫dx (guard(0<v,exp(-x^2/v)+exp(-x^2/w)))·λ[x]","ℝ"),
-	Case("GivenGuardTerms","∫dx (guard(0<v∧0<w,exp(-x^2·(v+w))+exp(-x^2/v)))·λ[x]","ℝ"),
-	Case("GivenGuardOutside","guard(0<v,2·∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ"),
+	Case("GivenGuardNone","∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x]","ℝ","guard(0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardWeaker","∫dx (guard(v≠0∧0<w,exp(-2·x^2/v)+exp(-3·x^2/v)))·λ[x]","ℝ","guard(0<w∧0<v,1/2·sqrt(2·v·π)+1/3·sqrt(3·v·π))"),
+	Case("GivenGuardOther","∫dx (guard(0<v,exp(-x^2/v)+exp(-x^2/w)))·λ[x]","ℝ","guard(0<v∧0<w,sqrt(v·π)+sqrt(w·π))"),
+	Case("GivenGuardTerms","∫dx (guard(0<v∧0<w,exp(-x^2·(v+w))+exp(-x^2/v)))·λ[x]","ℝ","guard(0<v∧(0<w∧-v-w<0),sqrt(v·π)+sqrt(-(-v-w)⁻¹·π))"),
+	Case("GivenGuardOutside","guard(0<v,2·∫dx (exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ","guard(0<v,sqrt(2·v·π)+2/3·sqrt(3·v·π))"),
 	Case("GivenBound","∫dx [0≤x]·(x+t)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))))"),
 	Case("GivenBoundLower","∫dx [a≤x]·(t·x+1)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,1/2·abs(s)·sqrt(2·π)·erfc((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))+[t≠0]·(t·(m·(1/2)·abs(s)·sqrt(2·π)·erfc((a-m)·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·a^2+a·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))))"),
 	Case("GivenBoundUpper","∫dx [x≤b]·(x^2+t·x)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,1/2·s^2·abs(s)·sqrt(2·π)·erfc(-b·(1/2)·sqrt(2·(s^2)⁻¹))-b·s^2·exp(-(s^2)⁻¹·(1/2)·b^2)+[t≠0]·(-t·s^2·exp(-(s^2)⁻¹·(1/2)·b^2)))"),
@@ -3649,7 +3665,7 @@ private Case[] cases(){
 	Case("GivenBoundSign","∫dx [0≤x]·(x+t)·exp(-x^2/v)·λ[x]","ℝ"),
 	Case("GivenBoundRate","∫dx [0≤x]·(x+t)·exp(-r·x)·λ[x]","ℝ"),
 	Case("GivenBoundOutside","∫dx [0≤x]·(x+t)·exp(-x^2/(2·s^2))·λ[x]/c","ℝ"),
-	Case("GivenBoundAround","guard(0<v,∫dx [0≤x]·(exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ"),
+	Case("GivenBoundAround","guard(0<v,∫dx [0≤x]·(exp(-2·x^2/v)+exp(-3·x^2/v))·λ[x])","ℝ","guard(0<v,1/4·sqrt(2·v·π)+1/6·sqrt(3·v·π))"),
 	Case("NestedPart","∫dy [0≤y]·[y≤1]·(∫dx e^(-(x-y)^2/(2·v))·λ[x])·λ[y]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("NestedPartExponential","∫dy [0≤y]·[y≤1]·(∫dx exp(-(x-y)^2/(2·v))·λ[x])·λ[y]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("NestedPartDensity","∫dy [0≤y]·[y≤1]·(∫dx exp(-(x-y)^2/(2·v))/sqrt(2·π·v)·λ[x])·λ[y]","ℝ","guard(0<v,(1:ℝ))"),
@@ -3662,7 +3678,7 @@ private Case[] cases(){
 	Case("NestedPartFunctionGaussian","λ(t:ℝ).∫dx e^(-(x-t)^2/(2·v))·λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0<v}). sqrt(2·v·π)"),
 	Case("NestedPartThree","∫dz [0≤z]·[z≤1]·(∫dy [0≤y]·[y≤1]·(∫dx e^(-(x-y-z)^2/(2·v))·λ[x])·λ[y])·λ[z]","ℝ","guard(0<v,sqrt(2·v·π))"),
 	Case("NestedPartRate","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·exp(-x·y/(2·v))·λ[x])·λ[y]","ℝ"),
-	Case("NestedPartSum","∫dy [0≤y]·[y≤1]·(∫dx (e^(-(x-y)^2/(2·v))+e^(-(x+y)^2/(2·v)))·λ[x])·λ[y]","ℝ"),
+	Case("NestedPartSum","∫dy [0≤y]·[y≤1]·(∫dx (e^(-(x-y)^2/(2·v))+e^(-(x+y)^2/(2·v)))·λ[x])·λ[y]","ℝ","guard(0<v,2·sqrt(2·v·π))"),
 	Case("NestedPartMask","∫dy [0≤y]·[y≤1]·(∫dx [0≤x]·[x≤1]·[y≤x]·(1/(2·v))·λ[x])·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/4))"),
 	Case("RaisedGuard","∫dy [0≤y]·[y≤1]·((guard(v≠0,1-y))+y)·λ[y]","ℝ","guard(v≠0,(1:ℝ))"),
 	Case("RaisedGuardTwo","∫dy [0≤y]·[y≤1]·((guard(v≠0,(1-y)/v))+(guard(w≠0,1/w)))·λ[y]","ℝ","guard(v≠0∧w≠0,w⁻¹+v⁻¹·(1/2))"),
@@ -11305,7 +11321,7 @@ private void run(string directory){
 		if(c.name.indexOf("NestedPart")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="NestedPart"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Rate","Sum");
+			bool retained=among("Rate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has(".lamPointwise (fun ξ ρ x => ")&&has("Binding.guard_map_strict "),c.name~" guard of a part out of the strict operations");
 			enforce(!among("Mask")||has("Distribution.StepSource.mask_guard (α := ℝ) "),c.name~" guard past the mask of a weight");
@@ -11328,16 +11344,25 @@ private void run(string directory){
 		// observation stays as it is under the guard, also for a product
 		// of sums, whose weight is multiplied out under the guard first.
 		// Without a guard that gives the sign, or with a summand that
-		// needs more than the guard says, the integral stays; so it does
-		// where the observation is not what is under the guard.
+		// needs more than the guard says, or where the observation is not
+		// what is under the guard, that integral stayed. It is the sum
+		// of two weights that are nowhere negative, and observations of
+		// such weights add whatever the guard says, `PositiveSum…`: so
+		// these have their values now, and the sums under a guard that
+		// gives the sign have them that way as well, the observation
+		// under the guard being observed first. The guard is what makes
+		// the summands add where one of them may be negative: an odd
+		// factor, a coefficient that is a term, a mask between numbers
+		// beside the Gaussians.
 		if(c.name.indexOf("GivenGuard")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="GivenGuard"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("None","Weaker","Other","Terms","Outside");
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("Distribution.StepSource.guard_given ")!=retained,c.name~" equation under a guard");
-			enforce(has("observed_piece_given")!=retained,c.name~" summand that adds given the guard");
-			enforce(has(") hg (")!=retained,c.name~" the guard holds where the summand is asked");
+			bool given=among("Odd","Scaled","Uniform","Mixture");
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			enforce(has("Distribution.StepSource.guard_given ")||!given,c.name~" equation under a guard");
+			enforce(has("observed_piece_given")==given,c.name~" summand that adds given the guard");
+			enforce(has(") hg (")==given,c.name~" the guard holds where the summand is asked");
+			enforce(has("Distribution.StepSource.Positive.add ")!=given&&has("Distribution.DensityProgram.positive_observed ")!=given,c.name~" summands that are nowhere negative");
 		}
 		// The same under the mask of a bound. Above a bound a polynomial
 		// with a coefficient that is a term beside a Gaussian whose
@@ -11361,20 +11386,23 @@ private void run(string directory){
 		// summands go under the one that the observation left,
 		// `RepeatedGuard…`. Kept: a curvature whose sign the domain does not
 		// give, `exp(-x^2/v)`, where the summands do not add for a
-		// negative `v`; a rate; a factor outside the weight; and a guard
-		// around the observation whose weight is under its own domain.
+		// negative `v`; a rate; and a factor outside the weight. Under a
+		// guard around the observation the weight is under its own
+		// domain and no such sum; two Gaussians under the mask are
+		// nowhere negative there, and add as such, `PositiveSum…`.
 		if(c.name.indexOf("GivenBound")==0||c.name=="CdfPolynomialTerms"){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="GivenBound"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Sign","Rate","Outside","Around");
+			bool retained=among("Sign","Rate","Outside"),positive=among("Around"),given=!retained&&!positive;
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("Distribution.StepSource.guard_given ")!=retained,c.name~" equation under a guard");
-			enforce(has("observed_piece_given")!=retained,c.name~" summand that adds given the guard");
+			enforce(has("Distribution.StepSource.guard_given ")==given,c.name~" equation under a guard");
+			enforce(has("observed_piece_given")==given,c.name~" summand that adds given the guard");
+			enforce(has("Distribution.StepSource.Positive.add ")==positive,c.name~" summands that are nowhere negative");
 			enforce(has("Value.mask_add ")!=retained,c.name~" mask of the bound under the sum");
-			enforce(has("Value.add_mul ")!=retained,c.name~" factor under the sum");
+			enforce(has("Value.add_mul ")==given,c.name~" factor under the sum");
 			// The guard of the domain fails towards one end; one that is
 			// written in the weight leaves as a strict guard does.
-			enforce(has("Distribution.DensityProgram.mass_guard_recedes ")==(!retained&&!among("Guarded")),c.name~" guard that fails towards one end");
+			enforce(has("Distribution.DensityProgram.mass_guard_recedes ")==(given&&!among("Guarded")),c.name~" guard that fails towards one end");
 			enforce(has("Distribution.DensityProgram.mass_strict_guard ")==among("Guarded"),c.name~" strict guard");
 			enforce(has("Distribution.StepSource.power_two ")==among("Square","Centred"),c.name~" square of a sum");
 		}
@@ -12145,21 +12173,24 @@ private void run(string directory){
 		// pieces. A piece whose value is a product of sums is multiplied out.
 		// A remaining piece may split again at another numeric point.
 		// Nonlinear arguments, more than two symbolic points, a point
-		// that may be missing, an absolute value inside another, a rate that
-		// is a term and a piece that is not observed keep the integral.
+		// that may be missing, an absolute value inside another and a piece
+		// that is not observed keep the integral. With a rate that is a
+		// term the pieces do not add by themselves; they are observations
+		// of weights that are nowhere negative, and add as such:
+		// `PositiveSum…`.
 		if(c.name.indexOf("Absolute")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool term=c.name.indexOf("AbsoluteTerm")==0||c.name=="AbsoluteSymbolic";
-			bool retained=among("AbsoluteSquare","AbsoluteGrowing","AbsoluteTermPartial","AbsoluteTermThree","AbsoluteTermInner","AbsoluteTermRateTerm");
+			bool retained=among("AbsoluteSquare","AbsoluteGrowing","AbsoluteTermPartial","AbsoluteTermThree","AbsoluteTermInner"),positive=among("AbsoluteTermRateTerm");
 			bool number=!term||among("AbsoluteTermMixed","AbsoluteTermFunction");
-			bool several=among("AbsoluteTwo","AbsoluteThree","AbsoluteMany","AbsoluteProduct"),domain=among("AbsoluteDomain","AbsoluteRoot","AbsoluteTermDomain");
+			bool several=among("AbsoluteTwo","AbsoluteThree","AbsoluteMany","AbsoluteProduct"),domain=among("AbsoluteDomain","AbsoluteRoot","AbsoluteTermDomain","AbsoluteTermRateTerm");
 			enforce((certificate.indexOf("Value.split ")>=0)==(number&&!retained),c.name~" split at a number");
 			enforce((certificate.indexOf("Value.split_at ")>=0)==(term&&!retained),c.name~" split at a term");
 			enforce((certificate.indexOf("Distribution.DensityProgram.mass_pointwise")>=0)!=retained,c.name~" certificate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			if(!retained){
 				enforce((certificate.indexOf("Value.split_between")>=0)==several,c.name~" pieces between two points");
-				enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0,c.name~" observations");
+				enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_"~(positive?"positive ":"pieces"))>=0,c.name~" observations");
 				enforce((certificate.indexOf("Distribution.DensityProgram.GuardedSum.sound")>=0)==domain,c.name~" domains");
 			}
 			// The second split is of a sum already: its masks go under that sum.
@@ -12337,6 +12368,41 @@ private void run(string directory){
 			enforce(has("(Or.inl (Distribution.StepSource.Nonvanishing.of_holds")!=retained,c.name~" in place of the form of the curvature");
 			enforce(has("Distribution.StepSource.curvature_"~(among("Below")?"below":"above")~(among("Moment","Below","Terms")?"_polynomial ":" "))!=retained,c.name~" closed form beyond the bound");
 		}
+		// Observations of weights that are nowhere negative add. A summand
+		// of a sum of observations has to be one whose value is missing only
+		// where its weight is undefined at a point: a weight that is defined
+		// and not integrable, as a Gaussian whose variance is negative, may
+		// have an integrable sum with another such weight. Not where neither
+		// is negative: the sum is then at least each of them, and where one
+		// is not integrable the sum is not. So such observations add
+		// whatever they are missing for, each with the value that it has
+		// by itself. The simplifier says that a weight is nowhere negative:
+		// at a point of the axis that is a variable it writes the absolute
+		// value of the weight as it writes the weight, and the two
+		// certificates of that are the evidence; the weight is measurable by
+		// its form. This is the last of the steps: a sum that is observed
+		// otherwise is observed so. So the sum of two Gaussians whose
+		// variances are terms, on the line and beyond a bound, which sym
+		// has; of exponentials whose rates are terms; and the sides of an
+		// absolute value beside a rate or a curvature that is a term, which
+		// are taken where they are such observations. The mask of a bound
+		// in front of the sum goes under it, and the guards of the values
+		// leave the sum. Kept: a difference, and coefficients that are
+		// terms, where a summand may be negative; and a summand under the
+		// guard of its domain with the conditions in another order.
+		if(c.name.indexOf("PositiveSum")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="PositiveSum"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Signs","Scaled","Order"),sides=among("Laplace","LaplaceTwo","Absolute");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.presentation_mass_positive ")!=retained&&has("Distribution.StepSource.Positive.add ")!=retained,c.name~" sum of observations of weights that are nowhere negative");
+			enforce(has("Distribution.DensityProgram.positive_observed ")!=retained&&has("Distribution.StepSource.nonneg_of_abs ")!=retained,c.name~" absolute value of the weight written as the weight");
+			enforce(has("Distribution.BorelReal ")!=retained,c.name~" measurable by its form");
+			enforce(has("Value.mask_add ")==among("HalfLine","Above","Rates","Mixed","LaplaceTwo"),c.name~" mask of the bound under the sum");
+			enforce(has("Distribution.DensityProgram.GuardedSum.sound ")==(sides||among("Rates","Mixed")),c.name~" guards of the values out of the sum");
+			enforce(has("Distribution.DensityProgram.mass_pointwise ")==sides,c.name~" split where the absolute value changes sign");
+			enforce(has("Distribution.StepSource.Positive.of_same ")==among("LaplaceTwo"),c.name~" side that is the sum of the summands under its mask");
+		}
 		// A weight that is spread under a guard. An absolute value beside a
 		// Gaussian whose curvature is a term, `abs(x-t)·exp(-x^2/(2·s^2))`,
 		// is split where its argument changes sign, and each side is a
@@ -12362,8 +12428,12 @@ private void run(string directory){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="GivenSpread"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			bool retained=among("Signless","Scale","Unguarded"),beyond=among("HalfLine","Upper","Competing"),stands=among("Masks","Competing");
+			// The sides of `abs(x)` are nowhere negative, and add as such
+			// before the guard is asked: `PositiveSum…`.
+			bool given=!retained&&!among("Absolute");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has("Distribution.StepSource.guard_given ")!=retained&&has("Distribution.DensityProgram.observed_piece_given")!=retained,c.name~" summands that add given the guard");
+			enforce(has("Distribution.StepSource.guard_given ")==given&&has("Distribution.DensityProgram.observed_piece_given")==given,c.name~" summands that add given the guard");
+			enforce(has("Distribution.StepSource.Positive.add ")==among("Absolute"),c.name~" sides that are nowhere negative");
 			enforce(has("Distribution.DensityProgram.mass_pointwise ")==(!retained&&!stands),c.name~" weight spread under the guard");
 			enforce(has("Distribution.StepSource.Piece.of_domain ")==(!retained&&!among("Absolute","Competing")),c.name~" summand that is another at every point");
 			enforce(has("Distribution.DensityProgram.mass_guard_recedes ")==beyond&&has("Distribution.StepSource.same_side_piece ")==beyond,c.name~" two bounds on one side under a guard that recedes");

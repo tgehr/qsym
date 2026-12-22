@@ -2098,6 +2098,128 @@ theorem and_holds_right {a b : Option Bool} (h : Value.and a b = some true) : b 
   · cases h
   · exact h
 
+/-- A value whose absolute value has the normal form that the value has is
+not negative. So the scalar simplifier says that a weight is nowhere
+negative: it writes the absolute value of the weight as it writes the
+weight. -/
+theorem nonneg_of_abs {x y : Option ℝ} (h : Value.Refines x y)
+    (ha : Value.Refines (Value.abs x) y) : ∀ v, x = some v → 0 ≤ v := by
+  intro v hv
+  have h1 := h v hv
+  have h2 := ha |v| (by rw [hv]; rfl)
+  rw [h1] at h2
+  have he : v = |v| := Option.some.inj h2
+  rw [he]
+  exact abs_nonneg v
+
+/-- An observation of a weight that is nowhere negative, in a form that adds
+whether the weight is integrable or not. A weight that is defined and not
+integrable is no `Piece`: beside another such weight the sum may be
+integrable. Not so where neither is negative: the sum is then at least each
+of them. -/
+def Positive (f : ℝ → Option ℝ) (out : Option ℝ) : Prop :=
+  (∀ x v, f x = some v → 0 ≤ v) ∧ BorelReal f ∧ partialIntegral volume f = out
+
+/-- The sum of two such observations is one, for every definedness pattern
+and whether the weights are integrable or not. -/
+theorem Positive.add {f g : ℝ → Option ℝ} {s t : Option ℝ} (hf : Positive f s)
+    (hg : Positive g t) : Positive (fun x => Value.add (f x) (g x)) (Value.add s t) := by
+  obtain ⟨hf0, hfm, hfs⟩ := hf
+  obtain ⟨hg0, hgm, hgt⟩ := hg
+  refine ⟨?_, hfm.add hgm, ?_⟩
+  · intro x v hv
+    have hs : Value.add (f x) (g x) = some v := hv
+    cases ha : f x with
+    | none => rw [ha] at hs; cases hs
+    | some a =>
+      cases hb : g x with
+      | none => rw [ha, hb] at hs; cases hs
+      | some b =>
+        rw [ha, hb] at hs
+        have he : a + b = v := Option.some.inj hs
+        rw [← he]
+        exact add_nonneg (hf0 x a ha) (hg0 x b hb)
+  · rw [← hfs, ← hgt]
+    by_cases hfd : ∀ x, Value.Defined (f x)
+    · by_cases hgd : ∀ x, Value.Defined (g x)
+      · have he : (fun x => (Value.add (f x) (g x)).getD 0) =
+            fun x => (f x).getD 0 + (g x).getD 0 := by
+          funext x
+          obtain ⟨a, ha⟩ := hfd x
+          obtain ⟨b, hb⟩ := hgd x
+          rw [ha, hb]
+          rfl
+        have hsd : ∀ x, Value.Defined (Value.add (f x) (g x)) := fun x => by
+          obtain ⟨a, ha⟩ := hfd x
+          obtain ⟨b, hb⟩ := hgd x
+          exact ⟨a + b, by rw [ha, hb]; rfl⟩
+        have hf' : ∀ x, 0 ≤ (f x).getD 0 := fun x => by
+          obtain ⟨a, ha⟩ := hfd x
+          rw [ha]
+          exact hf0 x a ha
+        have hg' : ∀ x, 0 ≤ (g x).getD 0 := fun x => by
+          obtain ⟨b, hb⟩ := hgd x
+          rw [hb]
+          exact hg0 x b hb
+        by_cases hfi : Integrable (fun x => (f x).getD 0) volume
+        · by_cases hgi : Integrable (fun x => (g x).getD 0) volume
+          · have hsi : Integrable (fun x => (Value.add (f x) (g x)).getD 0) volume := by
+              rw [he]
+              exact hfi.add hgi
+            rw [partialIntegral_valid volume f hfd hfi, partialIntegral_valid volume g hgd hgi,
+              partialIntegral_valid volume (fun x => Value.add (f x) (g x)) hsd hsi, he,
+              integral_add hfi hgi]
+            rfl
+          · have hn : ¬ Integrable (fun x => (Value.add (f x) (g x)).getD 0) volume := by
+              rw [he]
+              intro hs
+              refine hgi (hs.mono' hgm.val.aestronglyMeasurable
+                (Filter.Eventually.of_forall fun x => ?_))
+              rw [Real.norm_of_nonneg (hg' x)]
+              linarith [hf' x]
+            rw [partialIntegral_invalid volume (fun x => Value.add (f x) (g x)) hn,
+              partialIntegral_invalid volume g hgi]
+            cases partialIntegral volume f <;> rfl
+        · have hn : ¬ Integrable (fun x => (Value.add (f x) (g x)).getD 0) volume := by
+            rw [he]
+            intro hs
+            refine hfi (hs.mono' hfm.val.aestronglyMeasurable
+              (Filter.Eventually.of_forall fun x => ?_))
+            rw [Real.norm_of_nonneg (hf' x)]
+            linarith [hg' x]
+          rw [partialIntegral_invalid volume (fun x => Value.add (f x) (g x)) hn,
+            partialIntegral_invalid volume f hfi]
+          rfl
+      · obtain ⟨x, hx⟩ := not_forall.mp hgd
+        have hgx : g x = none := by
+          cases h : g x with
+          | none => rfl
+          | some b => exact absurd ⟨b, h⟩ hx
+        have hsx : Value.add (f x) (g x) = none := by
+          rw [hgx]
+          cases f x <;> rfl
+        rw [partialIntegral_missing (f := fun x => Value.add (f x) (g x)) (x := x) hsx,
+          partialIntegral_missing hgx]
+        cases partialIntegral volume f <;> rfl
+    · obtain ⟨x, hx⟩ := not_forall.mp hfd
+      have hfx : f x = none := by
+        cases h : f x with
+        | none => rfl
+        | some a => exact absurd ⟨a, h⟩ hx
+      have hsx : Value.add (f x) (g x) = none := by
+        rw [hfx]
+        rfl
+      rw [partialIntegral_missing (f := fun x => Value.add (f x) (g x)) (x := x) hsx,
+        partialIntegral_missing hfx]
+      rfl
+
+/-- Another weight at every point is such an observation as that one is. -/
+theorem Positive.of_same {f v : ℝ → Option ℝ} {out : Option ℝ} (h : Positive v out)
+    (hf : ∀ x, f x = v x) : Positive f out := by
+  have he : f = v := funext hf
+  rw [he]
+  exact h
+
 /-- Under a guard an equation is asked only where the guard holds: where it
 does not, both sides are undefined whatever is under the guard. -/
 theorem guard_given {α : Type} (g : Option Bool) {x y : Option α}
@@ -2195,6 +2317,21 @@ theorem mass_weight (w : ℝ → Option ℝ) :
     funext x; simp only [density, Value.mul_one_left]
   rw [hw]
   rfl
+
+/-- An observation of any kind, of a weight that is nowhere negative and
+measurable, is one that adds as such. -/
+theorem positive_observed {f : ℝ → Option ℝ} {out : Option ℝ}
+    (h : massValue (DensityProgram.weight f .lebesgue).presentation = out)
+    (h0 : ∀ x v, f x = some v → 0 ≤ v) (hm : BorelReal f) : StepSource.Positive f out :=
+  ⟨h0, hm, by rw [← h, mass_weight]⟩
+
+/-- The mass of a weight that is such an observation, as of a sum of them. -/
+theorem presentation_mass_positive {w f : ℝ → Option ℝ} {out : Option ℝ}
+    (h : StepSource.Positive f out) (hw : ∀ x, w x = f x) :
+    massValue (DensityProgram.weight w .lebesgue).presentation = out := by
+  have he : w = f := funext hw
+  rw [he, mass_weight]
+  exact h.2.2
 
 theorem mass_same_side (lower s₁ s₂ : Bool) (t₁ t₂ : Option ℝ) {w w₁ w₂ : ℝ → Option ℝ}
     (r : ℝ → Option ℝ)
