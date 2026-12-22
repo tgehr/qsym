@@ -12165,6 +12165,10 @@ final class Bindings{
 		if(q.op==BoundOp.fixed){
 			auto v=pool.view(type(at(id))); Sort sort;
 			if(pool.scalarSort(v.fields[0],sort)&&pool.scalarSort(v.fields[1],sort)) return 1;
+			// So does a recursion on distributions of a scalar argument whose
+			// weights or points read the binder: opened, the binder is a scalar
+			// parameter there, as the probability of a coin that reads it is.
+			if(pool.scalarSort(v.fields[0],sort)&&pool.view(v.fields[1]).kind==TypeKind.distribution) return 1;
 			// So does a recursion on a counter and an accumulator, also under
 			// a test of its counter that reads as the test of zero.
 			foreach(rows;[at(q.a),canonicalCounterRows(at(q.a))]){

@@ -4708,6 +4708,10 @@ private Case[] cases(){
 	// times the embedding of the argument only with the embeddings of their
 	// points kept.
 	Case("RandomUniformScaledWalkMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD("~uniform~",λ(u:ℝ).δ(a+u*(n:ℝ)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/4·(n+n^2):ℝ)"),
+	// A coin whose weights read a natural parameter through its embedding: the
+	// function of the parameter is opened, and the weights are scalar terms of it.
+	Case("RandomParameterCoinMass","λ(m:ℕ).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD(1/((m:ℝ)+2),δ(a+1)),scaleD(1-1/((m:ℝ)+2),δ(a)))))(n))","ℕ→ℕ→ℝ","λ(m:ℕ). λ(n:ℕ). (1:ℝ)"),
+	Case("RandomParameterWeightMean","λ(m:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD((m:ℝ),δ(a+1)),scaleD(1-(m:ℝ),δ(a)))))(n)))","ℕ→ℕ→ℝ","λ(m:ℕ). λ(n:ℕ). (m·n:ℝ)"),
 	Case("RandomUniformScaledWalkSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(a:ℝ).bindD("~uniform~",λ(u:ℝ).δ(a+u*(n:ℝ)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n·(n·(1/16·n+11/72)+5/48)+1/72):ℝ)"),
 	// Its mass with the calls in the other order, whose rows guard the call at
 	// n-1-k inside their products, and its mean with the cost added first and
@@ -9109,6 +9113,7 @@ private void run(string directory){
 		if(c.name=="RandomPivotQuicksortRealDensityMass") enforce(certificate.indexOf("Recursion.PickC.uniform_rbind_call ")>=0,c.name~" masses of real compositions in the density syntax");
 		if(c.name=="RandomPivotQuicksortRealMean"||c.name=="RandomDescentRealMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rdraw ")>=0,c.name~" means of a draw of naturals with real results");
+		if(c.name=="RandomParameterCoinMass"||c.name=="RandomParameterWeightMean") enforce(certificate.indexOf(".lamOpened ")>=0,c.name~" a function of a parameter read by the weights of a recursion, opened");
 		if(c.name=="RandomUniformScaledWalkMean") enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a uniform step scaled by the argument");
 		if(c.name=="RandomUniformScaledWalkSecond") enforce(certificate.indexOf("Recursion.fixed_pickC_second ")>=0&&certificate.indexOf("Recursion.PickC.quadratic_rbind_call ")>=0,c.name~" second moments of a uniform step scaled by the argument");
 		if(c.name=="RandomUniformThenCallRealMean"||c.name=="IndicatorTimesOpaque"||c.name=="IndicatorTimesOpaqueMass")
