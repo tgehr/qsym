@@ -4697,6 +4697,13 @@ private Case[] cases(){
 	Case("RandomUniformThenCallMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~uniform~",λ(u:ℝ).bindD(f(n sub 1),λ(a:ℕ).δ(a+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomUniformThenCallMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD("~uniform~",λ(u:ℝ).bindD(f(n sub 1),λ(a:ℕ).δ(a+1))))(n)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	Case("RandomUniformThenCallRealMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~uniform~",λ(u:ℝ).bindD(f(n sub 1),λ(a:ℝ).δ(a+u))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	// Its mean: the rows integrate the density of the draw times the moment of
+	// the kernel, which reads the call; the product of an indicator by a value
+	// that reads an opaque function is the mask of the value where it is defined.
+	Case("RandomUniformThenCallRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD("~uniform~",λ(u:ℝ).bindD(f(n sub 1),λ(a:ℝ).δ(a+u))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
+	Case("IndicatorTimesOpaque","λ(E:ℕ→ℝ).λ(x:ℕ).λ(u:ℝ).(if 0≤u∧u≤1 then 1 else 0)*(E(x)*u+1)","(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(E:ℕ→ℝ). λ(x:ℕ). λ(u:{u:ℝ | (x∈domain(E))}). [0≤u∧u≤1]·(u·E(x)+1)"),
+	Case("OpaqueTimesIndicator","λ(E:ℕ→ℝ).λ(x:ℕ).λ(u:ℝ).(E(x)*u+1)*(if 0≤u∧u≤1 then 1 else 0)","(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(E:ℕ→ℝ). λ(x:ℕ). λ(u:{u:ℝ | (x∈domain(E))}). [0≤u∧u≤1]·(u·E(x)+1)"),
+	Case("IndicatorTimesOpaqueMass","λ(E:ℕ→ℝ).λ(x:ℕ).massD(weightD(λ(u:ℝ).(if 0≤u∧u≤1 then 1 else 0)*(E(x)*u+1),lebesgueD()))","(ℕ→ℝ)→ℕ→ℝ","λ(E:ℕ→ℝ). λ(x:ℕ). E(x)·(1/2)+1"),
 	// Its mass with the calls in the other order, whose rows guard the call at
 	// n-1-k inside their products, and its mean with the cost added first and
 	// the second call before the first, whose kernels read n-1 and n alike.
@@ -9097,6 +9104,9 @@ private void run(string directory){
 		if(c.name=="RandomPivotQuicksortRealDensityMass") enforce(certificate.indexOf("Recursion.PickC.uniform_rbind_call ")>=0,c.name~" masses of real compositions in the density syntax");
 		if(c.name=="RandomPivotQuicksortRealMean"||c.name=="RandomDescentRealMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rdraw ")>=0,c.name~" means of a draw of naturals with real results");
+		if(c.name=="RandomUniformThenCallRealMean"||c.name=="IndicatorTimesOpaque"||c.name=="IndicatorTimesOpaqueMass")
+			enforce(certificate.indexOf("Binding.mul_mask_one_left ")>=0&&certificate.indexOf("Binding.cast_mask_one_QR ")>=0,c.name~" an indicator times a value that reads an opaque function");
+		if(c.name=="OpaqueTimesIndicator") enforce(certificate.indexOf("Binding.mul_mask_one_right ")>=0,c.name~" a value that reads an opaque function times an indicator");
 		if(c.name=="RandomUniformThenCallMass"||c.name=="RandomUniformThenCallRealMass"||c.name=="RandomUniformThenCallMean")
 			enforce(certificate.indexOf("Binding.guard_member_domain ")>=0,c.name~" rows that lose the guards of their calls");
 		if(c.name=="RandomUniformThenCallMean") enforce(certificate.indexOf("Binding.and_absorb_right ")>=0,c.name~" rows whose repeated guards absorb");

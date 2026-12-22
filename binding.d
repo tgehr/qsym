@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -6552,6 +6552,64 @@ final class Bindings{
 	// whole: a guard, a value after another, and a mask and a sum with such
 	// a node under them.
 	private enum ValueNode:ubyte{ none,guard,after,mask,sum }
+	// An embedding of the naturals, the integers or the rationals in the next
+	// of them.
+	private bool embeddingStep(uint id){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b!=uint.max) return false;
+		auto v=arena.view(arena.at(q.data));
+		return v.op==Op.builtin&&(v.value==Builtin.castNZ||v.value==Builtin.castZQ||v.value==Builtin.castQR);
+	}
+	// A mask of the literal one under embeddings, whose test is a scalar term,
+	// as an indicator of an interval of a variable is: its test, and the mask.
+	// One whose test reads an observation stays a product.
+	private bool maskOfOne(uint id,out uint test,out uint mask){
+		while(embeddingStep(id)) id=nodes[id].a;
+		if(!primitiveOp(id,Op.mask)) return false;
+		auto q=nodes[id]; if(q.b==uint.max||nodes[q.b].op!=BoundOp.scalar||!scalarTree(q.a)) return false;
+		auto one=arena.at(nodes[q.b].data);
+		if(!arena.isNumber(one)||!arena.number(one).one) return false;
+		test=q.a; mask=id; return true;
+	}
+	// A product of a mask of one by a value that is not a scalar term, as an
+	// indicator times the moment of a kernel that reads a call: the mask of the
+	// value where the value is defined. The value is a polynomial in the
+	// variables that the test reads, as in the point of a draw, with
+	// coefficients that do not read them, as the moments of calls and the
+	// values of opaque functions elsewhere do; other products stay as they are.
+	private bool maskOneProduct(uint id,out BoundTerm next){
+		if(!primitiveOp(id,Op.mul)) return false;
+		auto q=nodes[id]; if(q.b==uint.max||q.c!=uint.max) return false;
+		foreach(right;[false,true]){
+			auto m=right?q.b:q.a,x=right?q.a:q.b; uint test,mask;
+			if(!maskedPolynomial(m,x,test,mask)) continue;
+			auto masked=primitive(arena.mask(arena.boolean(false),arena.number(Number(0),elementSort(types[q.type]))),[at(test),at(x)]);
+			next=guard(defined(at(x)),masked); return true;
+		}
+		return false;
+	}
+	// A mask of one and a value that is not a scalar term, which the value
+	// reads as a polynomial in the variables of the test, whose coefficients do
+	// not read them.
+	private bool maskedPolynomial(uint m,uint x,out uint test,out uint mask){
+		if(scalarTree(x)||!maskOfOne(m,test,mask)) return false;
+		uint[] tested;
+		void collect(uint id){
+			auto n=nodes[id];
+			if(n.op==BoundOp.variable){ foreach(v;tested) if(v==n.data) return; tested~=n.data; return; }
+			if(n.op!=BoundOp.primitive) return;
+			collect(n.a); if(n.b!=uint.max) collect(n.b);
+		}
+		collect(test);
+		bool reads(uint id){ foreach(v;tested) if(depends(at(id),v)) return true; return false; }
+		bool polynomial(uint id){
+			if(!reads(id)) return true;
+			auto n=nodes[id];
+			if(n.op==BoundOp.variable) return true;
+			if(embeddingStep(id)) return polynomial(n.a);
+			return (primitiveOp(id,Op.add)||primitiveOp(id,Op.mul)||primitiveOp(id,Op.pow))&&polynomial(n.a)&&(n.b==uint.max||polynomial(n.b));
+		}
+		return reads(x)&&polynomial(x);
+	}
 	// p∧(p∧q), p∧(q∧p), (p∧q)∧p and (p∧q)∧q: p∧q.
 	private bool absorbedConjunct(uint id,out BoundTerm next){
 		if(!primitiveOp(id,Op.and_)) return false;
@@ -34018,6 +34076,8 @@ final class Bindings{
 						rule=BindingRule.guardAbsorbed;
 					}else if(current.op==BoundOp.primitive&&current.b!=uint.max&&absorbedReciprocalAt(cast(uint)result.output,next)){
 						rule=BindingRule.guardReciprocalAbsorbed;
+					}else if(current.op==BoundOp.primitive&&current.b!=uint.max&&maskOneProduct(cast(uint)result.output,next)){
+						rule=BindingRule.maskOneProduct;
 					// Guards of a sum or a product that test alike are merged in the
 					// rows of masses and moments, which compare them as written.
 					}else if(sameGuardSide(cast(uint)result.output)!=ubyte.max&&(massRows>0||!alikeGuards(cast(uint)result.output))){
@@ -45724,6 +45784,25 @@ final class Bindings{
 				case BindingRule.boolEquality:
 					proof=".ofEq (fun ξ ρ => Binding.eqB_self ("~name(n.a)~".eval ξ ρ))";
 					break;
+				case BindingRule.maskOneProduct:{
+					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					uint test,mask; uint m=n.a,x=n.b; bool right;
+					if(!maskedPolynomial(m,x,test,mask)){
+						right=true; m=n.b; x=n.a;
+						enforce(maskedPolynomial(m,x,test,mask),"missing mask of one");
+					}
+					// That the operand is the mask of one, through the embeddings around it.
+					string ofOne(uint id){
+						if(id==mask) return "rfl";
+						auto k=arena.view(arena.at(nodes[id].data)).value;
+						auto step=k==Builtin.castNZ?"NZ":k==Builtin.castZQ?"ZQ":"QR";
+						return "(Eq.trans (congrArg Functions.cast"~step~".apply "~ofOne(nodes[id].a)~") (Binding.cast_mask_one_"~step~" "~v(test)~"))";
+					}
+					auto o="(o : Option ("~leanType(types[nodes[m].type])~" : Binding.Ty).denote)";
+					auto product=right?"(fun "~o~" => Value.mul "~v(x)~" o)":"(fun "~o~" => Value.mul o "~v(x)~")";
+					proof=".ofEq (fun ξ ρ => Eq.trans (congrArg "~product~" "~ofOne(m)~") (Binding.mul_mask_one_"~(right?"right ":"left ")~v(test)~" "~v(x)~"))";
+					break;
+				}
 				case BindingRule.andAbsorb:{
 					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					string law;
