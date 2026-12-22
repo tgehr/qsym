@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -3210,11 +3210,55 @@ final class Bindings{
 		return n.op==BoundOp.apply && nodes[n.a].op==BoundOp.variable && nodes[n.a].data==index;
 	}
 
+	// The length of a tuple or of the rows of a matrix, a literal, or 0.
+	private size_t literalLength(TypeId t){ auto v=pool.view(t); return v.kind==TypeKind.vector&&v.dimension.constant&&v.length<=16?cast(size_t)v.length:0; }
+	// A sum or a product of tuples or matrices of literal sizes, which is
+	// missing where an operand is, and which its components give.
+	private bool literalTensor(uint id){
+		auto q=nodes[id]; if(q.op!=BoundOp.tensor) return false;
+		auto x=types[nodes[q.a].type],y=types[nodes[q.b].type]; if(!literalLength(x)||typeLeaf(x)==scalarType(Sort.complex)&&q.data==TensorOp.dot) return false;
+		if(q.data==TensorOp.power) return literalLength(pool.view(x).fields[0])>0;
+		return literalLength(y)&&(q.data!=TensorOp.matmul||literalLength(pool.view(y).fields[0]));
+	}
+	// Such an operation as the tuple of its components: sums of products of the
+	// components of its operands, each from zero on.
+	private BoundTerm tensorComponents(uint id){
+		auto q=nodes[id]; if(!literalTensor(id)||q.data==TensorOp.power) return BoundTerm.init;
+		auto op=cast(TensorOp)q.data; auto x=at(q.a),y=at(q.b),c=context(x); auto leaf=typeLeaf(type(x)); uint work;
+		BoundTerm part(BoundTerm v,size_t i) @safe{ return get(v,scalar(c,arena.natural_(i))); }
+		BoundTerm zip(BoundTerm a,BoundTerm b) @safe{
+			auto t=type(a); if(pool.view(t).kind!=TypeKind.vector){ enforce(++work<=64,"too many components"); return primitive(scalarOperator(t,op),[a,b]); }
+			auto n=literalLength(t); enforce(n>0,"a tuple of no literal length"); BoundTerm[] r; foreach(i;0..n) r~=zip(part(a,i),part(b,i)); return tuple(c,r,t);
+		}
+		BoundTerm products(size_t n,scope BoundTerm delegate(size_t) @safe a,scope BoundTerm delegate(size_t) @safe b) @safe{
+			auto r=scalar(c,arena.number(Number(0),elementSort(leaf))); enforce((work+=n)<=64,"too many components");
+			foreach_reverse(k;0..n) r=primitive(scalarOperator(leaf,TensorOp.add),[primitive(scalarOperator(leaf,TensorOp.mul),[a(k),b(k)]),r]);
+			return r;
+		}
+		BoundTerm dot(BoundTerm a,BoundTerm b) @safe{ return products(literalLength(type(a)),(size_t k)=>part(a,k),(size_t k)=>part(b,k)); }
+		if(op==TensorOp.add||op==TensorOp.mul) return zip(x,y);
+		if(op==TensorOp.dot) return dot(x,y);
+		BoundTerm[] rows; auto t=type(at(id));
+		foreach(i;0..literalLength(type(x))){
+			auto row=part(x,i); if(op==TensorOp.matvec){ rows~=dot(row,y); continue; }
+			auto rt=pool.view(t).fields[0]; BoundTerm[] r;
+			foreach(j;0..literalLength(rt)) r~=products(literalLength(type(y)),(size_t k)=>part(row,k),(size_t k)=>part(part(y,k),j));
+			rows~=tuple(c,r,rt);
+		}
+		return tuple(c,rows,t);
+	}
+	// Whether the rows of a recursion read it through such operations.
+	private bool tensorsRead(uint x,uint index=1){
+		if(!depends(at(x),index)) return false;
+		auto q=nodes[x]; if(q.op==BoundOp.tensor) return literalTensor(x)&&q.data!=TensorOp.power;
+		foreach(y;[q.a,q.b,q.c]) if(y!=uint.max&&tensorsRead(y,bindsVariable(q.op)?index+1:index)) return true;
+		return false;
+	}
 	private void checkProgram(BoundTerm t){
 		if(!depends(t,1)) return;
 		auto n=node(t);
 		if(strictDistribution(n.op)||n.op==BoundOp.conditional||n.op==BoundOp.primitive||n.op==BoundOp.guard||n.op==BoundOp.sequence||
-			n.op==BoundOp.vectorCons||n.op==BoundOp.pair||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.get){
+			n.op==BoundOp.vectorCons||n.op==BoundOp.pair||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.get||literalTensor(t.id)){
 			checkProgram(at(n.a)); if(n.b!=uint.max) checkProgram(at(n.b)); if(n.c!=uint.max) checkProgram(at(n.c)); return;
 		}
 		if(n.op==BoundOp.apply){
@@ -3675,7 +3719,7 @@ final class Bindings{
 			return continuity(at(n.b),recursiveIndex)==Continuity.unsupported?Continuity.unsupported:Continuity.continuous;
 		}
 		if(!strictDistribution(n.op)&&n.op!=BoundOp.conditional&&n.op!=BoundOp.primitive&&n.op!=BoundOp.guard&&n.op!=BoundOp.sequence&&
-			n.op!=BoundOp.vectorCons&&n.op!=BoundOp.pair&&n.op!=BoundOp.first&&n.op!=BoundOp.rest&&n.op!=BoundOp.get)
+			n.op!=BoundOp.vectorCons&&n.op!=BoundOp.pair&&n.op!=BoundOp.first&&n.op!=BoundOp.rest&&n.op!=BoundOp.get&&!literalTensor(t.id))
 			return Continuity.unsupported;
 		foreach(id;[n.a,n.b,n.c]) if(id!=uint.max&&continuity(at(id),recursiveIndex)==Continuity.unsupported) return Continuity.unsupported;
 		return Continuity.continuous;
@@ -30159,6 +30203,42 @@ final class Bindings{
 		// The recursion on masses is written as the solvers read rows, and the
 		// mass of the unfolding at point masses with given masses normalizes
 		// to what it does.
+		// A recursion that reads its values through sums and products of tuples and
+		// matrices with these by their components, each normalized on its own.
+		Result tensorsAt(BoundTerm t,uint depth){
+			auto miss=Result(uint.max,uint.max);
+			if(unsolvedComponents.get(t.id,false)) return miss;
+			Table!(uint,uint) memo_,proofMemo; bool proved;
+			uint go(uint x,out uint p,uint index) @safe{
+				auto old=memo_.get(x,uint.max); if(old!=uint.max){ p=proofMemo.get(x,uint.max); return old; }
+				auto q=nodes[x]; uint r=x; p=proved?emit(BindingRule.refl,x,x):uint.max;
+				if(depends(at(x),index)&&q.op!=BoundOp.variable){
+					BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; size_t k; bool changed;
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint cp; auto y=go(c,cp,bindsVariable(q.op)?index+1:index); changed|=y!=c; children~=at(y); parts[k++]=cp; }
+					if(changed){ r=rebuild(at(x),context(at(x)),children).id; if(proved) p=emit(BindingRule.congr,x,r,parts[0],parts[1],parts[2]); }
+					if(q.op==BoundOp.tensor){
+						auto components=tensorComponents(r);
+						if(components!=BoundTerm.init){
+							auto normal=tryForward(components); enforce(normal!=uint.max,"components without a normal form");
+							if(proved){
+								auto read_=visit(components,depth+1); enforce(read_.output==normal,"another normal form of components");
+								p=emit(BindingRule.trans,x,normal,p,emit(BindingRule.trans,r,normal,emit(BindingRule.tensorComponents,r,components.id),read_.proof));
+							}
+							r=normal;
+						}
+					}
+				}
+				memo_.set(x,r); proofMemo.set(x,p); return r;
+			}
+			try{
+				auto rows=node(t).a; uint p; auto open=go(rows,p,0); if(open==rows) return miss;
+				auto next=admittedFixed(inheritHint(at(rows),at(open)),false),solved=next==BoundTerm.init?uint.max:tryForward(inheritHint(t,next));
+				if(solved==uint.max||containsFixed(solved)){ unsolvedComponents.set(t.id,true); return miss; }
+				proved=true; memo_=typeof(memo_).init; proofMemo=typeof(proofMemo).init;
+				if(go(rows,p,0)!=open) return miss;
+				return Result(next.id,emit(BindingRule.congr,t.id,next.id,p));
+			}catch(Exception) return miss;
+		}
 		// A recursion on tuples as the tuple of its components, each solved for
 		// those that it reads.
 		Result componentsAt(BoundTerm t,uint depth){
@@ -32638,6 +32718,15 @@ final class Bindings{
 						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 						return Result(next.id,uint.max);
 					}
+				}
+			}
+			// A recursion that reads its values through sums and products of tuples
+			// and matrices, where it is solved with these by their components.
+			if(domains&&steps<budget&&n.op==BoundOp.fixed&&nodes[n.a].op==BoundOp.lambda&&!readAsItIs(t.id)&&tensorsRead(nodes[n.a].a)){
+				auto solved=tensorsAt(t,depth);
+				if(solved.output!=uint.max){
+					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),solved.proof);
+					return Result(solved.output,uint.max);
 				}
 			}
 			// A recursion on tuples whose components read each other in one direction
@@ -49132,6 +49221,35 @@ final class Bindings{
 					break;
 				}
 				case BindingRule.fixedComponents:stepPrefix~="set_option maxHeartbeats 4000000 in\n"; proof=".ofEq (fun ξ ρ => "~componentsProof(at(p.from),p.to,result.massReadings[p.extra])~")"; break;
+				case BindingRule.tensorComponents:{
+					// By cases on whether the operands are there.
+					auto q=nodes[p.from],op=cast(TensorOp)q.data; auto X=types[nodes[q.a].type],Y=types[nodes[q.b].type],leaf=typeLeaf(X);
+					auto add=tensorOperation(leaf,TensorOp.add),mul=tensorOperation(leaf,TensorOp.mul);
+					string part(string v,size_t i){ return "(Tensor.getValue "~v~" (some "~to!string(i)~"))"; }
+					string cells(string[] r){ string s="Tensor.nilValue"; foreach_reverse(x;r) s="(Tensor.consValue "~x~" "~s~")"; return s; }
+					string zip(TypeId t,string a,string b){
+						if(pool.view(t).kind!=TypeKind.vector) return "("~tensorOperation(t,op)~" "~a~" "~b~")";
+						string[] r; foreach(e;0..literalLength(t)) r~=zip(pool.view(t).fields[0],part(a,e),part(b,e)); return cells(r);
+					}
+					string products(size_t n,scope string delegate(size_t) @safe a,scope string delegate(size_t) @safe b){
+						string r="(some "~tensorLiteral(leaf,0)~")"; foreach_reverse(k;0..n) r="("~add~" ("~mul~" "~a(k)~" "~b(k)~") "~r~")"; return r;
+					}
+					string value;
+					if(op==TensorOp.add||op==TensorOp.mul) value=zip(X,"x","y");
+					else if(op==TensorOp.dot) value=products(literalLength(X),(size_t k)=>part("x",k),(size_t k)=>part("y",k));
+					else{
+						string[] rows;
+						foreach(e;0..literalLength(X)){
+							auto row=part("x",e); if(op==TensorOp.matvec){ rows~=products(literalLength(Y),(size_t k)=>part(row,k),(size_t k)=>part("y",k)); continue; }
+							string[] r; foreach(j;0..literalLength(pool.view(Y).fields[0])) r~=products(literalLength(Y),(size_t k)=>part(row,k),(size_t k)=>part(part("y",k),j));
+							rows~=cells(r);
+						}
+						value=cells(rows);
+					}
+					string of(string x,TypeId t){ return "("~x~" : Option ("~leanType(t)~" : Binding.Ty).denote)"; }
+					proof=".ofEq (fun ξ ρ => Recursion.tensor_cases (P := fun "~of("x",X)~" "~of("y",Y)~" => "~valueOperation(q)~" x y = "~value~") (fun _ => rfl) (fun _ => rfl) (fun _ _ => rfl) ("~
+						name(q.a)~".eval ξ ρ) ("~name(q.b)~".eval ξ ρ))"; break;
+				}
 				case BindingRule.converse:proof=".ofEq (fun ξ ρ => (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ).symm)"; break;
 				case BindingRule.tupleChoice:{
 					// A tuple of choices on one test as the choice of tuples.

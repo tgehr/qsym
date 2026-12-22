@@ -172,6 +172,7 @@ import QSym.RecursionMoment
 import QSym.RecursionWeight
 import QSym.RecursionLinear
 import QSym.RecursionSpan
+import QSym.RecursionTensor
 import QSym.RecursionTuple
 import QSym.RecursionVariance
 import QSym.RecursionPickVariance
