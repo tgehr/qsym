@@ -2627,6 +2627,8 @@ private Case[] cases(){
 	Case("PositiveSumLaplace","∫dx exp(-abs(x)/b)·λ[x]","ℝ","guard(0<b,2·b)"),
 	Case("PositiveSumLaplaceTwo","∫dx (exp(-abs(x)/b)+exp(-abs(x)/c))·λ[x]","ℝ","guard(0<b∧0<c,2·b+2·c)"),
 	Case("PositiveSumAbsolute","∫dx abs(x)·exp(-k·x^2)·λ[x]","ℝ","guard(0<k,k⁻¹)"),
+	Case("PositiveSumFront","∫dx [0≤x]·([x<1]·exp(x/b)+[1≤x]·exp(-x/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,b·exp(-b⁻¹)+b·exp(b⁻¹)-b+1/2·sqrt(2·v·π))"),
+	Case("PositiveSumFrontKink","∫dx [0≤x]·([x<1]·exp(-(1-x)/b)+[1≤x]·exp(-(x-1)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,-b·exp(-b⁻¹)+2·b+1/2·sqrt(2·v·π))"),
 	Case("PositiveSumSigns","∫dx (exp(-x^2/(2·v))-exp(-x^2/(2·w)))·λ[x]","ℝ"),
 	Case("PositiveSumScaled","∫dx (p·exp(-x^2/(2·v))+q·exp(-x^2/(2·w)))·λ[x]","ℝ"),
 	Case("PositiveSumOrder","∫dx (exp(-abs(x)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,2·b+sqrt(2·v·π))"),
@@ -12427,18 +12429,27 @@ private void run(string directory){
 		// is true, as around a whole weight. So a Laplace kernel beside
 		// a Gaussian, with its kink at zero or at a term, and two of
 		// them: `PositiveSumOrder…`.
+		//
+		// A sum of such summands under masks that the simplifier puts
+		// in front together is read as it writes it. The last attempt
+		// to spread a weight, for the weight as it came, took such
+		// summands as well: the spread weight is written with the mask
+		// in front again, where it was spread again, and the two steps
+		// followed each other until the budget was spent. That attempt
+		// leaves them now. So an exponential on each side of a point
+		// beside a Gaussian, on a half line: `PositiveSumFront…`.
 		if(c.name.indexOf("PositiveSum")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="PositiveSum"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool order=among("Order","OrderKink","OrderThree");
+			bool order=among("Order","OrderKink","OrderThree"),front=among("Front","FrontKink");
 			bool retained=among("Signs","Scaled"),sides=order||among("Laplace","LaplaceTwo","Absolute");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Distribution.DensityProgram.presentation_mass_positive ")!=retained&&has("Distribution.StepSource.Positive.add ")!=retained,c.name~" sum of observations of weights that are nowhere negative");
 			enforce(has("Distribution.DensityProgram.positive_observed ")!=retained&&has("Distribution.StepSource.nonneg_of_abs ")!=retained,c.name~" absolute value of the weight written as the weight");
 			enforce(has("Distribution.BorelReal ")!=retained,c.name~" measurable by its form");
-			enforce(has("Value.mask_add ")==(order||among("HalfLine","Above","Rates","Mixed","LaplaceTwo")),c.name~" mask of the bound under the sum");
-			enforce(has("Distribution.DensityProgram.GuardedSum.sound ")==(sides||among("Rates","Mixed")),c.name~" guards of the values out of the sum");
-			enforce(has("Distribution.DensityProgram.mass_pointwise ")==sides,c.name~" split where the absolute value changes sign");
+			enforce(has("Value.mask_add ")==(order||front||among("HalfLine","Above","Rates","Mixed","LaplaceTwo")),c.name~" mask of the bound under the sum");
+			enforce(has("Distribution.DensityProgram.GuardedSum.sound ")==(sides||front||among("Rates","Mixed")),c.name~" guards of the values out of the sum");
+			enforce(has("Distribution.DensityProgram.mass_pointwise ")==(sides||front),c.name~" split where the absolute value changes sign, or spread under its masks");
 			enforce(has("Distribution.StepSource.Positive.of_same ")==(order||among("LaplaceTwo")),c.name~" side that is the sum of the summands under its mask");
 		}
 		// A weight that is spread under a guard. An absolute value beside a

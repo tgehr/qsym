@@ -25195,8 +25195,12 @@ final class Bindings{
 				if(given!=uint.max&&addsGiven(t,x.id,given,0)){ hasPiece=true; return true; }
 				// Or an observation of a weight that is nowhere negative:
 				// such summands add among themselves only, so the weight
-				// with them has then to be observed as it stands.
-				if(given==uint.max&&addsPositive(t,x.id,0)){ hasPositive=true; return true; }
+				// with them has then to be observed as it stands. Not at
+				// the last attempt, for the weight as it came: a sum of
+				// such summands is read as the simplifier writes it, with
+				// the mask that they share in front, and spread from there
+				// it would be written so again, without end.
+				if(given==uint.max&&!last&&addsPositive(t,x.id,0)){ hasPositive=true; return true; }
 				// Under every sum also the summands of a sum with a value that
 				// outgrows quotients next to zero; that sum is then observed
 				// as it stands, or the weight is left.
