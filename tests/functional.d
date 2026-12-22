@@ -62,7 +62,7 @@ private Case[] cases(){
 		Case("ProjectPairMissingTail","λ(n:ℕ).get((n,undefined(𝔹)),0)","λ(n:ℕ). undefined(ℕ)"),
 		Case("ProjectPairMissingHead","λ(p:𝔹).get((undefined(ℕ),p),1)","λ(p:𝔹). undefined(𝔹)"),
 		Case("ProjectPairCaptured","λ(h:ℕ→𝔹).get((7,h(2)),0)","λ(h:{h:ℕ→𝔹 | (2∈domain(h))}). 7"),
-		Case("ProjectPairSourceDomain","λ(h:ℕ→ℕ×𝔹).defined(get(h(1),0))","λ(h:ℕ→ℕ×𝔹). holds((1∈domain(h)))"),
+		Case("ProjectPairSourceDomain","λ(h:ℕ→ℕ×𝔹).defined(get(h(1),0))","λ(h:ℕ→ℕ×𝔹). (1∈domain(h))"),
 		Case("PartialApplication","(λ(a:ℕ). λ(b:ℕ). a+b)(1)"),
 		Case("RepeatedFactorSign","λ(h:ℕ→ℝ). λ(b:ℝ). -(h(0)·h(0))","λ(h:ℕ→ℝ). λ(b:ℝ). -h(0)^2"),
 		Case("RepeatedFactorSignEven","λ(h:ℕ→ℝ). λ(b:ℝ). b-h(0)·h(0)·h(0)·h(0)","λ(h:ℕ→ℝ). λ(b:ℝ). -h(0)^4+b"),
@@ -230,7 +230,7 @@ private Case[] cases(){
 		Case("VectorComponentsDefined","λ(p:ℕ×ℕ).defined((get(p,0)+1) sub 1)","λ(p:ℕ^2). true"),
 		Case("GuardProjectionConstructor","λ(h:ℕ→ℕ).λ(a:ℝ).get(guard(defined(h(0)),(a,)),0)","λ(h:ℕ→ℕ). λ(a:{a:ℝ | (0∈domain(h))}). a"),
 		Case("GuardSelfConjunction","λ(h:ℕ→ℕ).λ(p:ℕ×ℝ).guard(defined(h(0))∧defined(h(0)),get(p,1))","λ(h:ℕ→ℕ). λ(p:{p:ℕ×ℝ | (0∈domain(h))}). get(p,1)"),
-		Case("GuardSelfDisjunction","λ(h:ℕ→ℕ).λ(p:ℕ×ℝ).[defined(h(0))∨defined(h(0))]·get(p,1)","λ(h:ℕ→ℕ). λ(p:ℕ×ℝ). [(holds((0∈domain(h))))]·(get(p,1))"),
+		Case("GuardSelfDisjunction","λ(h:ℕ→ℕ).λ(p:ℕ×ℝ).[defined(h(0))∨defined(h(0))]·get(p,1)","λ(h:ℕ→ℕ). λ(p:ℕ×ℝ). [((0∈domain(h)))]·(get(p,1))"),
 		// A guard by the definedness of a value that the guarded value is
 		// undefined without is redundant, as after a projection of a pair.
 		// So is one on a constant beside a value that is undefined without the
@@ -559,6 +559,14 @@ private Case[] cases(){
 		Case("DefinedMaskKept","λ(p:ℕ→𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).defined([p(n)]*f(n))","λ(p:ℕ→𝔹). λ(f:ℕ→ℝ). λ(n:ℕ). defined([p(n)]·f(n))"),
 		Case("DefinedMaskOrder","λ(x:ℝ).λ(y:ℝ).defined([x≤y]*y⁻¹)","λ(x:ℝ). λ(y:ℝ). y<x∨y≠0"),
 		Case("DefinedMaskDomain","λ(f:ℕ→ℝ).λ(n:ℕ).[n≤3]*f(n)-[n≤3]*f(n)","λ(f:ℕ→ℝ). λ(n:{n:ℕ | 4≤n∨(holds((n∈domain(f))))}). (0:ℝ)"),
+		// Whether a literal is in the domain of a function.
+		Case("LiteralMember","λ(h:ℕ→ℝ).defined(h(0))","λ(h:ℕ→ℝ). (0∈domain(h))"),
+		Case("LiteralMemberInteger","λ(h:ℤ→ℝ).defined(h(-2))","λ(h:ℤ→ℝ). (-2∈domain(h))"),
+		Case("LiteralMemberReal","λ(h:ℝ→ℝ).defined(h(1/2))","λ(h:ℝ→ℝ). ((1/2:ℝ)∈domain(h))"),
+		Case("LiteralMemberRational","λ(h:ℚ→ℕ).defined(h(3))","λ(h:ℚ→ℕ). ((3:ℚ)∈domain(h))"),
+		Case("LiteralMemberBoth","λ(h:ℕ→ℝ).defined(h(0)+h(1))","λ(h:ℕ→ℝ). ((0∈domain(h)))∧((1∈domain(h)))"),
+		Case("LiteralMemberMask","λ(p:𝔹).λ(h:ℕ→ℝ).defined([p]*h(0))","λ(p:𝔹). λ(h:ℕ→ℝ). ¬p∨((0∈domain(h)))"),
+		Case("LiteralMemberKept","λ(h:ℕ→ℝ).λ(n:ℕ).defined(h(n))","λ(h:ℕ→ℝ). λ(n:ℕ). holds((n∈domain(h)))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -629,6 +637,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("GuardOf")==0) enforce((code.indexOf("Binding.guard_")>=0||code.indexOf("Binding.apply_guarded ")>=0)==(c.name!="GuardOfMaskKept"&&c.name!="GuardOfConjunctionKept"),c.name);
 		if(c.name.indexOf("Inner")==0) enforce((code.indexOf("Binding.value_active ")>=0||code.indexOf("Binding.test_active ")>=0)==(c.name!="InnerKept")&&(code.indexOf("Summation.range_active ")>=0)==(c.name=="InnerRow"||c.name=="InnerRowReversed"||c.name=="InnerRowClosed"),c.name);
 		if(c.name.indexOf("DefinedMask")==0) enforce((code.indexOf("Binding.defined_mask_parts ")>=0)==(c.name!="DefinedMaskKept"),c.name);
+		if(c.name.indexOf("LiteralMember")==0) enforce((code.indexOf("Binding.holds_member_domain ")>=0)==(c.name!="LiteralMemberKept"),c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

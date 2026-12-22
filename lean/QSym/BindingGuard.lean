@@ -41,6 +41,14 @@ theorem truth_of_holds {p : Option Bool} (h : holdsValue p = some true) : p = so
 theorem holds_idempotent (p : Option Bool) : holdsValue (holdsValue p) = holdsValue p := by
   rcases p with _ | _ | _ <;> rfl
 
+theorem holds_there {p : Option Bool} (h : p ≠ none) : holdsValue p = p := by
+  rcases p with _ | _ | _ <;> first | rfl | exact absurd rfl h
+
+/-- Whether a value is in the domain of a function is there. -/
+theorem holds_member_domain {α β : Type} (f : Option (α → Option β)) (x : Option α) (v : α) (hx : x = some v) :
+    holdsValue (memberValue (inputDomain f) x) = memberValue (inputDomain f) x := by
+  subst hx; exact holds_there (by simp [memberValue, inputDomain])
+
 theorem holds_defined_value (x : Option α) : holdsValue (definedValue x) = definedValue x := by
   cases x <;> rfl
 

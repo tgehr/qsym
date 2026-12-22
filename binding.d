@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -39996,6 +39996,13 @@ final class Bindings{
 				uint left,right,extra; auto target=underTest(t,0,true,left,right,extra);
 				if(target!=BoundTerm.init){ step=emit(BindingRule.scalarUnderTest,t.id,target.id,left,right,extra); return target; }
 			}
+			// Whether a literal is in the domain of a function is there.
+			if(current.op==BoundOp.holds&&nodes[current.a].op==BoundOp.member){
+				auto m=nodes[current.a]; Number x;
+				if(nodes[m.a].op==BoundOp.domain&&nodes[m.b].op==BoundOp.scalar&&literalNumber(arena.at(nodes[m.b].data),x)&&x.im.zero){
+					auto next=at(current.a); step=emit(BindingRule.holdsMember,t.id,next.id); return next;
+				}
+			}
 			// Whether a mask is there by its test, which may be missing, where its
 			// term is there wherever its variables are, or where the test is.
 			bool thereWithVariables(uint id){
@@ -49342,6 +49349,11 @@ final class Bindings{
 				}
 				case BindingRule.applyGuard:
 					proof=".ofEq (fun ξ ρ => Binding.apply_guard ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(nodes[n.a].b)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
+				case BindingRule.holdsMember:{
+					auto m=nodes[n.a],x=arena.at(nodes[m.b].data); auto s=arena.sort(x); Number literal; enforce(literalNumber(x,literal),"missing literal of a domain"); auto v=literal.re;
+					auto data=s==Sort.natural||s==Sort.integer?"("~v.toString~(s==Sort.natural?" : ℕ)":" : ℤ)"):SourceCertificates.q(v);
+					proof=".ofEq (fun ξ ρ => Binding.holds_member_domain ("~name(nodes[m.a].a)~".eval ξ ρ) ("~name(m.b)~".eval ξ ρ) _ (Numeric.calculate_sound ξ n"~to!string(x.id)~" "~data~" rfl))"; break;
+				}
 				case BindingRule.holdsTotal:
 					proof=".ofEq (fun ξ ρ => Binding."~(nodes[n.a].op==BoundOp.defined?"holds_defined_value":"holds_idempotent")~" ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
 				case BindingRule.definedDifference:{
