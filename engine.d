@@ -566,7 +566,7 @@ package final class Engine{
 			remember(truths,k,result); return true;
 		}
 		if(naturalGrowth(t,ctx,result)||productBound(t,ctx,result)){ remember(truths,k,result); return true; }
-		if(naturalOrder(t,ctx,result)){ remember(truths,k,result); return true; }
+		if(naturalOrder(t,ctx,result)||knownDiscrete(t,ctx,result)&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
 		auto p=go(t,ctx,true);
 		if(p.after==a.boolean(true)){ result=p; remember(truths,k,result); return true; }
 		if(p.after!=t){
@@ -1046,6 +1046,51 @@ package final class Engine{
 		}
 		return false;
 	}
+	// A comparison of naturals, integers or rationals, or a test whether two of
+	// them differ, that one known fact decides: a strict order the weak one, the
+	// reverse one and that they differ, and an equality the weak order.
+	private bool knownDiscrete(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(!ctx||n.op!=Op.builtin) return false;
+		// Whether d is x-y as it is written, with naturals embedded.
+		bool difference(Term d,Term x,Term y){
+			auto m=a.view(d); if(m.op!=Op.builtin||m.value!=Builtin.addZ&&m.value!=Builtin.addQ) return false;
+			bool natural=a.sort(x)==Sort.natural;
+			bool same(Term u,Term v){
+				if(!natural) return u==v; auto c=a.view(u); return c.op==Op.builtin&&c.value==Builtin.castNZ&&a.at(c.a)==v;
+			}
+			foreach(turned;[false,true]){
+				auto first=a.at(turned?m.b:m.a),second=a.view(a.at(turned?m.a:m.b));
+				if(second.op==Op.builtin&&(second.value==Builtin.mulZ||second.value==Builtin.mulQ)&&a.isNumber(a.at(second.a))&&
+					a.number(a.at(second.a)).re==Rational(-1)&&same(first,x)&&same(a.at(second.b),y)) return true;
+			}
+			return false;
+		}
+		bool weak=n.value==Builtin.leN||n.value==Builtin.leZ||n.value==Builtin.leQ,strict=n.value==Builtin.ltN||n.value==Builtin.ltZ||n.value==Builtin.ltQ;
+		if(!weak&&!strict&&n.value!=Builtin.nonzeroZ&&n.value!=Builtin.nonzeroQ) return false;
+		Law of(Sort s,Law natural,Law integer,Law rational){ return s==Sort.natural?natural:s==Sort.integer?integer:rational; }
+		foreach(f;known(ctx)){
+			if(!f.known||f.after!=a.boolean(true)) continue;
+			budget.spend(); auto m=a.view(f.before); Term x,y; Law law; bool found;
+			if(m.op==Op.builtin&&(m.value==Builtin.ltN||m.value==Builtin.ltZ||m.value==Builtin.ltQ)){
+				auto u=a.at(m.a),v=a.at(m.b),s=a.sort(u);
+				if(weak){ x=a.at(n.a); y=a.at(n.b); found=x==u&&y==v; law=of(s,Law.natural_weak_order,Law.integer_weak_order,Law.rational_weak_order); }
+				else if(strict){ x=a.at(n.a); y=a.at(n.b); found=x==v&&y==u; law=of(s,Law.natural_order_asymmetric,Law.integer_order_asymmetric,Law.rational_order_asymmetric); }
+				else if(difference(a.at(n.a),u,v)){ x=u; y=v; found=true; law=of(s,Law.natural_order_apart,Law.integer_order_apart,Law.rational_order_apart); }
+				else if(difference(a.at(n.a),v,u)){ x=v; y=u; found=true; law=of(s,Law.natural_order_apart_reversed,Law.integer_order_apart_reversed,Law.rational_order_apart_reversed); }
+			}else if(weak&&m.op==Op.not_){
+				auto z=a.view(a.at(m.a)); if(z.op!=Op.builtin||z.value!=Builtin.nonzeroZ&&z.value!=Builtin.nonzeroQ) continue;
+				x=a.at(n.a); y=a.at(n.b); auto s=a.sort(x);
+				if(difference(a.at(z.a),x,y)){ found=true; law=of(s,Law.natural_equal_order,Law.integer_equal_order,Law.rational_equal_order); }
+				else if(difference(a.at(z.a),y,x)){ found=true; law=of(s,Law.natural_equal_order_reversed,Law.integer_equal_order_reversed,Law.rational_equal_order_reversed); }
+			}
+			if(!found) continue;
+			auto i=instantiate(a,law,[x,y]);
+			if(i.before==t){ if(instanceProof(i,ctx,result)) return true; continue; }
+			// The difference with its summands in the other order.
+			if(a.canonical(i.before)==t&&instanceProof(i,ctx,result)){ result=d.trans(d.canonical(i.before,ctx,true),result,ctx); return true; }
+		}
+		return false;
+	}
 	private size_t guardCost(Term t){
 		size_t cost; Term[] pending=[t];
 		while(pending.length){
@@ -1522,7 +1567,7 @@ package final class Engine{
 			// What nothing else decides may follow from a known bound that is
 			// written with other sides.
 			Proof ordered;
-			if(!probe&&knownOrder(current,ctx,ordered)){ p=d.trans(p,ordered,ctx); memoize(k,p); return p; }
+			if(!probe&&(knownOrder(current,ctx,ordered)||knownDiscrete(current,ctx,ordered))){ p=d.trans(p,ordered,ctx); memoize(k,p); return p; }
 			// Premise normalization must not start another guarded search.
 			if(!probe&&(n.op==Op.mask||n.op==Op.and_||n.op==Op.or_)){
 				auto c=enter(ctx,a.at(n.a),n.op!=Op.or_);

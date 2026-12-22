@@ -1943,6 +1943,39 @@ rewrite sum_multiple_exponent_CZ(x:ℂ,k:ℤ,n:ℤ):powCZ(x,k*n)⇒powCZ(powCZ(x
 # The complement of the error function is strictly positive on all of ℝ.
 fact real_positive_erfc(x:ℝ):0<erfc(x);
 
+# Between discrete numbers and rationals a strict order implies the weak one and
+# that the sides differ, an equality the weak one, and the weak one between
+# sides that differ is the strict one. The lemmas are only asked for with
+# premises that are known, as a bound by a literal has endless stronger ones.
+lemma natural_weak_order(x:ℕ,y:ℕ):x≤y⇒true when x<y;
+lemma natural_equal_order(x:ℕ,y:ℕ):x≤y⇒true when toℤ(x)-toℤ(y)=0;
+lemma natural_equal_order_reversed(x:ℕ,y:ℕ):x≤y⇒true when toℤ(y)-toℤ(x)=0;
+lemma natural_order_apart(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)≠0⇒true when x<y;
+lemma natural_order_apart_reversed(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)≠0⇒true when y<x;
+lemma natural_order_asymmetric(x:ℕ,y:ℕ):x<y⇒false when y<x;
+rewrite natural_weak_apart(x:ℕ,y:ℕ):x≤y∧toℤ(x)-toℤ(y)≠0⇒x<y;
+rewrite natural_apart_weak(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)≠0∧x≤y⇒x<y;
+rewrite natural_weak_apart_reversed(x:ℕ,y:ℕ):x≤y∧toℤ(y)-toℤ(x)≠0⇒x<y;
+rewrite natural_apart_weak_reversed(x:ℕ,y:ℕ):toℤ(y)-toℤ(x)≠0∧x≤y⇒x<y;
+lemma integer_weak_order(x:ℤ,y:ℤ):x≤y⇒true when x<y;
+lemma integer_equal_order(x:ℤ,y:ℤ):x≤y⇒true when x-y=0;
+lemma integer_equal_order_reversed(x:ℤ,y:ℤ):x≤y⇒true when y-x=0;
+lemma integer_order_apart(x:ℤ,y:ℤ):x-y≠0⇒true when x<y;
+lemma integer_order_apart_reversed(x:ℤ,y:ℤ):x-y≠0⇒true when y<x;
+lemma integer_order_asymmetric(x:ℤ,y:ℤ):x<y⇒false when y<x;
+rewrite integer_weak_apart(x:ℤ,y:ℤ):x≤y∧x-y≠0⇒x<y;
+rewrite integer_apart_weak(x:ℤ,y:ℤ):x-y≠0∧x≤y⇒x<y;
+rewrite integer_weak_apart_reversed(x:ℤ,y:ℤ):x≤y∧y-x≠0⇒x<y;
+rewrite integer_apart_weak_reversed(x:ℤ,y:ℤ):y-x≠0∧x≤y⇒x<y;
+lemma rational_weak_order(x:ℚ,y:ℚ):x≤y⇒true when x<y;
+lemma rational_equal_order(x:ℚ,y:ℚ):x≤y⇒true when x-y=0;
+lemma rational_equal_order_reversed(x:ℚ,y:ℚ):x≤y⇒true when y-x=0;
+lemma rational_order_apart(x:ℚ,y:ℚ):x-y≠0⇒true when x<y;
+lemma rational_order_apart_reversed(x:ℚ,y:ℚ):x-y≠0⇒true when y<x;
+lemma rational_order_asymmetric(x:ℚ,y:ℚ):x<y⇒false when y<x;
+rewrite rational_weak_apart(x:ℚ,y:ℚ):x≤y∧x-y≠0⇒x<y;
+rewrite rational_apart_weak(x:ℚ,y:ℚ):x-y≠0∧x≤y⇒x<y;
+
 # Narrow a signed difference only when its partial natural counterpart is defined.
 lemma embed_NZ_sub(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)⇒toℤ(x sub y) when y≤x;
 

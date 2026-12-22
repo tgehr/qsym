@@ -13899,6 +13899,220 @@ theorem r_real_positive_erfc (v_x : Option (Ty.denote .real)) :
 
 #qsym_check_axioms r_real_positive_erfc
 
+theorem r_natural_weak_order (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply v_x v_y) (some true)) :
+    Value.Refines (Functions.leN.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_weak_order
+
+theorem r_natural_equal_order (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y))))) (some true)) :
+    Value.Refines (Functions.leN.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_equal_order
+
+theorem r_natural_equal_order_reversed (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_y) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_x))))) (some true)) :
+    Value.Refines (Functions.leN.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_equal_order_reversed
+
+theorem r_natural_order_apart (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply v_x v_y) (some true)) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y)))) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_order_apart
+
+theorem r_natural_order_apart_reversed (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply v_y v_x) (some true)) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y)))) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_order_apart_reversed
+
+theorem r_natural_order_asymmetric (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply v_y v_x) (some true)) :
+    Value.Refines (Functions.ltN.apply v_x v_y) (some false) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_order_asymmetric
+
+theorem r_natural_weak_apart (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Value.and (Functions.leN.apply v_x v_y) (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y))))) (Functions.ltN.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_weak_apart
+
+theorem r_natural_apart_weak (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Value.and (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y)))) (Functions.leN.apply v_x v_y)) (Functions.ltN.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_apart_weak
+
+theorem r_natural_weak_apart_reversed (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Value.and (Functions.leN.apply v_x v_y) (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_y) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_x))))) (Functions.ltN.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_weak_apart_reversed
+
+theorem r_natural_apart_weak_reversed (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Value.and (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_y) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_x)))) (Functions.leN.apply v_x v_y)) (Functions.ltN.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_apart_weak_reversed
+
+theorem r_integer_weak_order (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_x v_y) (some true)) :
+    Value.Refines (Functions.leZ.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_weak_order
+
+theorem r_integer_equal_order (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_y)))) (some true)) :
+    Value.Refines (Functions.leZ.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_equal_order
+
+theorem r_integer_equal_order_reversed (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_y (Functions.mulZ.apply (some ((-1) : ℤ)) v_x)))) (some true)) :
+    Value.Refines (Functions.leZ.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_equal_order_reversed
+
+theorem r_integer_order_apart (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_x v_y) (some true)) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_y))) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_order_apart
+
+theorem r_integer_order_apart_reversed (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_y v_x) (some true)) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_y))) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_order_apart_reversed
+
+theorem r_integer_order_asymmetric (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.ltZ.apply v_y v_x) (some true)) :
+    Value.Refines (Functions.ltZ.apply v_x v_y) (some false) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_order_asymmetric
+
+theorem r_integer_weak_apart (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer)) :
+    Value.Refines (Value.and (Functions.leZ.apply v_x v_y) (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_y)))) (Functions.ltZ.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_weak_apart
+
+theorem r_integer_apart_weak (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer)) :
+    Value.Refines (Value.and (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_y))) (Functions.leZ.apply v_x v_y)) (Functions.ltZ.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_apart_weak
+
+theorem r_integer_weak_apart_reversed (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer)) :
+    Value.Refines (Value.and (Functions.leZ.apply v_x v_y) (Functions.nonzeroZ.apply (Functions.addZ.apply v_y (Functions.mulZ.apply (some ((-1) : ℤ)) v_x)))) (Functions.ltZ.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_weak_apart_reversed
+
+theorem r_integer_apart_weak_reversed (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer)) :
+    Value.Refines (Value.and (Functions.nonzeroZ.apply (Functions.addZ.apply v_y (Functions.mulZ.apply (some ((-1) : ℤ)) v_x))) (Functions.leZ.apply v_x v_y)) (Functions.ltZ.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_apart_weak_reversed
+
+theorem r_rational_weak_order (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_x v_y) (some true)) :
+    Value.Refines (Functions.leQ.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_weak_order
+
+theorem r_rational_equal_order (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y)))) (some true)) :
+    Value.Refines (Functions.leQ.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_equal_order
+
+theorem r_rational_equal_order_reversed (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroQ.apply (Functions.addQ.apply v_y (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_x)))) (some true)) :
+    Value.Refines (Functions.leQ.apply v_x v_y) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_equal_order_reversed
+
+theorem r_rational_order_apart (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_x v_y) (some true)) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y))) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_order_apart
+
+theorem r_rational_order_apart_reversed (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_y v_x) (some true)) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y))) (some true) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_order_apart_reversed
+
+theorem r_rational_order_asymmetric (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_y v_x) (some true)) :
+    Value.Refines (Functions.ltQ.apply v_x v_y) (some false) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_order_asymmetric
+
+theorem r_rational_weak_apart (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) :
+    Value.Refines (Value.and (Functions.leQ.apply v_x v_y) (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y)))) (Functions.ltQ.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_weak_apart
+
+theorem r_rational_apart_weak (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) :
+    Value.Refines (Value.and (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y))) (Functions.leQ.apply v_x v_y)) (Functions.ltQ.apply v_x v_y) := qsym_cached% by
+  cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_apart_weak
+
 theorem r_embed_NZ_sub (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leN.apply v_y v_x) (some true)) :
     Value.Refines (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y))) (Functions.castNZ.apply (Functions.subN.apply v_x v_y)) := qsym_cached% by
