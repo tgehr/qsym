@@ -4669,6 +4669,7 @@ private Case[] cases(){
 	Case("RandomBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).(μ(g:ℕ→Distribution(ℕ)).λ(z:ℕ).if z=0 then δ(0) else bindD(g(z sub 1),λ(a:ℕ).addD(scaleD(1/4,δ(a)),addD(scaleD(1/4,δ(a+1)),scaleD(1/2,δ(a+2))))))(z)))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/4)^n:ℝ)"),
 	Case("RandomBranchingDensityMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else Λ(s:ℕ). ∫(z:ℕ). f(n sub 1)[z]·((μ(g:ℕ→Distribution(ℕ)).λ(z:ℕ).if z=0 then δ(0) else Λ(t:ℕ). ∫(a:ℕ). g(z sub 1)[a]·(1/4·δ(a)[t]+1/4·δ(a+1)[t]+1/2·δ(a+2)[t]))(z))[s])(n)))","ℕ→ℝ","λ(n:ℕ). ((5/4)^n:ℝ)"),
 	Case("RandomOffspringSumMean","λ(z:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(g:ℕ→Distribution(ℕ)).λ(z:ℕ).if z=0 then δ(0) else bindD(g(z sub 1),λ(a:ℕ).addD(scaleD(1/4,δ(a)),addD(scaleD(1/4,δ(a+1)),scaleD(1/2,δ(a+2))))))(z)))","ℕ→ℝ","λ(z:ℕ). (5/4·z:ℝ)"),
+	Case("RandomInsertionDoubledMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+2*k))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/2·n-1/2):ℝ)"),
 	Case("MassWeightReadsArgumentAndPoint","λ(h:ℕ→Distribution(ℕ)).λ(x:ℕ).∫(r:ℕ). h(x)[r]·((r:ℝ)/((x:ℝ)+1)+(1-(r:ℝ)/((x:ℝ)+1)))","(ℕ→Distribution(ℕ))→ℕ→ℝ","λ(h:ℕ→Distribution(ℕ)). λ(x:ℕ). ∫(x1:ℕ). (h(x))[x1]"),
 	Case("MassWeightCancelsToOne","λ(h:ℕ→Distribution(ℕ)).λ(x:ℕ).∫(r:ℕ). h(x)[r]·((r:ℝ)-(r:ℝ)+1)","(ℕ→Distribution(ℕ))→ℕ→ℝ","λ(h:ℕ→Distribution(ℕ)). λ(x:ℕ). ∫(x1:ℕ). (h(x))[x1]"),
 	// Quicksort so written: its mean, whose rows read the guards of the reciprocal
@@ -8994,6 +8995,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("UnderMask.same")>=0,c.name~" rows with the masks inside the mask of the row dropped");
 		if(c.name.indexOf("RandomUrn")==0) enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels whose weights read the argument and the point");
 		if(c.name.indexOf("RandomCoinUrn")==0) enforce(certificate.indexOf("Recursion.fixed_draw_mass ")>=0,c.name~" masses of a draw whose kernels read the argument");
+		if(c.name=="RandomInsertionDoubledMean") enforce(certificate.indexOf("SummationCast.range_castQR ")>=0,c.name~" sums of embeddings read in ℚ");
 		if(c.name=="RandomBranchingMean"||c.name=="RandomBranchingDensityMean")
 			enforce(certificate.indexOf("(.const ")>=0&&certificate.indexOf("Recursion.fixed_draw_atoms ")>=0&&certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" kernels that are the values of another draw");
 		if(c.name.indexOf("RandomMoment")==0&&c.name!="RandomMomentAt") enforce(certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" moment");

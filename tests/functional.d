@@ -334,7 +334,9 @@ private Case[] cases(){
 		// beside the index: that variable opened as a parameter, the arithmetic
 		// reads in normal form.
 		Case("RangeBoundNeutral","λ(x:ℕ).∑(y:ℕ). [y<x+0]·((y+1)⁻¹:ℝ)","λ(x:ℕ). ∑(y:ℕ). [y<x]·(((y+1)⁻¹:ℝ))"),
-		Case("RangeTermOffset","λ(x:ℕ).∑(y:ℕ). [y<x]·((x+1 sub 1)+y:ℝ)⁻¹","λ(x:ℕ). ∑(y:ℕ). [y<x]·(((x+y)⁻¹:ℝ))")
+		Case("RangeTermOffset","λ(x:ℕ).∑(y:ℕ). [y<x]·((x+1 sub 1)+y:ℝ)⁻¹","λ(x:ℕ). ∑(y:ℕ). [y<x]·(((x+y)⁻¹:ℝ))"),
+		Case("RangeScaledCallBeside","λ(h:ℕ→ℝ).λ(n:ℕ). h(n sub 1)+∑(k:ℕ). [k<n]·(3·(k:ℝ)·((n:ℝ))⁻¹)","λ(h:ℕ→ℝ). λ(n:ℕ). h(n sub 1)+[n≠0]·(3/2·n-3/2)"),
+		Case("RangeScaledCallInside","λ(h:ℕ→ℝ).λ(n:ℕ). ∑(k:ℕ). [k<n]·(h(n sub 1)·((n:ℝ))⁻¹+2·(k:ℝ)·((n:ℝ))⁻¹)","λ(h:ℕ→ℝ). λ(n:ℕ). [n≠0]·h(n sub 1)+[n≠0]·(n-1)")
 	];
 }
 private string[] run(string directory=""){

@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,
+	distributionFixedKernelScale,rangeCast,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -33748,6 +33748,20 @@ final class Bindings{
 					}
 				}
 			}
+			// A finite sum of embeddings of rationals in the reals that no rule
+			// reads otherwise, as the pointwise normalization writes a scalar term
+			// of the index and of a parameter, is the embedding of the sum of the
+			// rationals, where that sum is taken.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.finiteSum&&nodes[current.a].op==BoundOp.lambda){
+				auto summand=nodes[nodes[current.a].a];
+				if(summand.op==BoundOp.primitive&&summand.b==uint.max){
+					auto embedding=arena.view(arena.at(summand.data));
+					if(embedding.op==Op.builtin&&embedding.value==Builtin.castQR){
+						auto inner=finiteSum(inheritHint(at(current.a),lambda(at(summand.a))),at(current.b)),closed=tryForward(inner);
+						if(closed!=uint.max&&!holdsSum(closed)){ next=primitive(arena.at(summand.data),[inner]); rule=BindingRule.rangeCast; }
+					}
+				}
+			}
 			// A scalar under a guard is simplified there: its own domain joins
 			// the guard, so both sides are defined together. A total scalar was
 			// simplified as a leaf; this one is partial.
@@ -41844,6 +41858,12 @@ final class Bindings{
 					auto reverse=arena.number(arena.at(nodes[nodes[nodes[args.b].b].a].data)).re.integer;
 					auto f="(fun (i : ℕ) => "~name(nodes[fn].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))";
 					proof=".ofEq (fun ξ ρ => SummationElementary.scale"~(reverse?"_rev":"")~" "~mul~" "~hm~" ("~name(args.a)~".eval ξ ρ) "~f~" ("~name(n.b)~".eval ξ ρ))";break;
+				case BindingRule.rangeCast:{
+					// The finite sum of the embeddings is the embedding of the sum.
+					auto inner=nodes[nodes[p.to].a],fn=nodes[inner.a].a;
+					auto f="(fun (i : ℕ) => "~name(fn)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))";
+					proof=".ofEq (fun ξ ρ => SummationCast.range_castQR "~f~" ("~name(inner.b)~".eval ξ ρ))";break;
+				}
 				case BindingRule.rangeConstant:
 					auto sort=elementSort(types[n.type]),suffix=sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C";
 					proof=".ofEq (fun ξ ρ => SummationElementary.constant"~suffix~" ("~name(p.extra)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))";break;
