@@ -7045,6 +7045,7 @@ private Case[] cases(){
 	Case("LawScalarsKept","λ(y:ℝ).addD(scaleD(1/2,δ(y)),scaleD(y^2,δ(2*y)))","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). 1/2·δ(y)[x]+y^2·δ(2·y)[x]"),
 	Case("LawPartialWeight","scaleD((y+1-1)⁻¹,δ(y))","Distribution(ℝ)","Λ(x:ℝ). y⁻¹·δ(y)[x]"),
 	Case("LawPartialWeightGuarded","scaleD(1/(y+1-1)*y,δ(y))","Distribution(ℝ)","guard(y≠0,Λ(x:ℝ). 1·δ(y)[x])"),
+	Case("RandomCoinGenerating","λ(t:ℝ).λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x)))))(n)))","ℝ→ℝ→ℕ→ℝ","λ(t:ℝ). λ(p:ℝ). λ(n:ℕ). (t·p-p+1)^n"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),

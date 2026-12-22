@@ -2462,6 +2462,24 @@ final class Bindings{
 		}
 		return true;
 	}
+	// Whether a body is written as a polynomial of its variable, a number, with
+	// terms that do not read it as coefficients: t^x is none, whose moments
+	// would be compared with those of all degrees.
+	private bool polynomialOf(uint id,uint depth=0){
+		if(!depends(at(id),0)) return true; if(depth>64) return false;
+		auto q=nodes[id];
+		switch(q.op){
+			case BoundOp.variable:return true;
+			case BoundOp.primitive:
+				auto v=arena.view(arena.at(q.data)); bool plain=v.op==Op.add||v.op==Op.mul||v.op==Op.pow&&v.value>=0;
+				if(v.op==Op.builtin) switch(cast(Builtin)v.value){
+					case Builtin.castNZ,Builtin.castZQ,Builtin.castQR,Builtin.addN,Builtin.addZ,Builtin.addQ,Builtin.mulN,Builtin.mulZ,Builtin.mulQ:plain=true; break;
+					default:break;
+				}
+				return plain&&polynomialOf(q.a,depth+1)&&(q.b==uint.max||polynomialOf(q.b,depth+1));
+			default:return false;
+		}
+	}
 	// An exact power before promotion. The same two points, 0 and 1,
 	// interpolate an affine function of x^k for every positive k.
 	private uint powerWeight(uint id){
@@ -33768,7 +33786,7 @@ final class Bindings{
 				}
 				// Polynomials, those of one number of a degree up to two through its own
 				// moments.
-				if(!candidates.length) foreach(degree;scalarPoint?3:1..scalarPoint?7:4){
+				if(!candidates.length&&(!scalarPoint||polynomialOf(nodes[w.id].a))) foreach(degree;scalarPoint?3:1..scalarPoint?7:4){
 					auto span=polynomialSpan(outer,element,degree); if(span.weights.length) candidates~=span;
 				}
 				if(!candidates.length||pickRecursion(fn.id)||closedMomentFixed(fn.id)||!drawShaped(node(fn).a,1,0,false,true)) return miss;
