@@ -357,14 +357,15 @@ package final class Engine{
 		}
 		return size(t);
 	}
-	// A sum some term of which multiplies a sum, which an expansion distributes.
+	// A sum some term of which multiplies a sum or a power of one, as
+	// -(x-1)²/2 does, which an expansion distributes.
 	private bool productOfSum(Term t){
 		bool found;
 		void visit(Term u){
 			auto v=a.view(u);
 			if(v.op==Op.add){ visit(a.viewChild(u,0)); visit(a.viewChild(u,1)); return; }
-			if(v.op==Op.mul&&(a.view(a.viewChild(u,0)).op==Op.add||a.view(a.viewChild(u,1)).op==Op.add||
-				a.view(a.viewChild(u,0)).op==Op.mul||a.view(a.viewChild(u,1)).op==Op.mul)){
+			bool factor(uint i){ auto op=a.view(a.viewChild(u,i)).op; return op==Op.add||op==Op.mul||op==Op.pow; }
+			if(v.op==Op.mul&&(factor(0)||factor(1))){
 				foreach(id;a.viewPostorder(u)) if(a.view(a.at(id)).op==Op.add){ found=true; return; }
 			}
 			if(v.op==Op.pow&&a.view(a.viewChild(u,0)).op==Op.add) found=true;

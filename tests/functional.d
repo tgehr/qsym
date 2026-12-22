@@ -347,6 +347,7 @@ private Case[] cases(){
 		// A scalar beside the variable of a nested function that reads as an
 		// embedding alone and as a sum there.
 		Case("NestedScalarAlone","λ(n:ℕ).λ(a:ℝ).a*(5/3)^n+(5/3)^n*(n-2)+2","λ(n:ℕ). λ(a:ℝ). a·(5/3)^n+(5/3)^n·(n-2)+2"),
+		Case("ExpandedMultipleOfSquare","λ(x:ℝ). -2*x-1/2-1/2*(x-1)^2+1/2*x^2","λ(x:ℝ). -x-1"),
 		Case("ExpandedSquareKept","λ(x:ℝ). (x+1)^2+x","λ(x:ℝ). (x+1)^2+x"),
 		// A factor that does not read the index out of a series of shifted powers.
 		Case("ShiftedSeriesFactor","λ(m:ℕ→ℝ).λ(x:ℕ). ∑(i:ℕ). ((1/2:ℝ)^(i+1))*m(x)","λ(m:ℕ→ℝ). λ(x:ℕ). m(x)"),
