@@ -176,6 +176,7 @@ import QSym.RecursionPickClosedSecond
 import QSym.RecursionPickClosedMass
 import QSym.SummationStrictNested
 import QSym.DefinedDifference
+import QSym.RecursionVarianceReal
 import QSym.StrictPolynomial
 import QSym.RecursionShift
 import QSym.RecursionGuard

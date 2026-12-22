@@ -3060,8 +3060,28 @@ final class Bindings{
 		auto f=nodes[fn]; if(f.op!=BoundOp.lambda) return false;
 		auto v=pool.view(type(at(fn))); if(v.kind!=TypeKind.function_||v.fields[0]!=scalarType(Sort.natural)) return false;
 		if(pool.view(v.fields[1]).kind!=TypeKind.distribution) return false;
+		// Its programs compose presentations plainly, which the compositions
+		// with results on the real line do through its charts: one whose
+		// compositions that read it compose real results is not read so.
+		if(realCalls(f.a,1)) return false;
 		pickClosedDraws=true; scope(exit) pickClosedDraws=false;
 		return pickShaped(f.a,1,0,[],0,true);
+	}
+	/// A composition that reads the recursion at `index` and composes results on
+	/// the real line, or one inside a part that reads it.
+	private bool realCalls(uint id,uint index){
+		auto q=nodes[id];
+		if(!depends(at(id),index)) return false;
+		switch(q.op){
+			case BoundOp.distributionAdd:return realCalls(q.a,index)||realCalls(q.b,index);
+			case BoundOp.distributionScale:return realCalls(q.b,index);
+			case BoundOp.conditional:return realCalls(q.b,index)||realCalls(q.c,index);
+			case BoundOp.distributionBind:
+				return pool.view(types[nodes[q.b].type]).fields[1]==pool.distribution(scalarType(Sort.real_))||
+					realCalls(q.a,index)||nodes[q.b].op==BoundOp.lambda&&realCalls(nodes[q.b].a,index+1);
+			case BoundOp.distributionSum:return nodes[q.a].op==BoundOp.lambda&&realCalls(nodes[q.a].a,index+1);
+			default:return false;
+		}
 	}
 	/// A source-level continuity capability, relative to one recursion variable.
 	enum Continuity:ubyte { constant, continuous, unsupported }
@@ -45359,23 +45379,24 @@ final class Bindings{
 								auto t=reading[found+1..found+7];
 								auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
 								auto seconds=at_(agree(t[4],t[5]),["P","x"]~points~["a"]);
-								enforce(!realComposition(nodes[q.b].a),"second moments of real compositions");
 								// A kernel whose compositions have real results reads them
-								// through the charts of the real line: at two point masses
+								// through the charts of the real line: at three point masses
 								// they are its compositions.
 								if(realComposition(nodes[q.b].a)){
-									auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(types[nodes[recursion].type])~") (some (Recursion.pairs "~p0~" "~p1~" P)) ρ))";
+									auto sections="(Recursion.triples "~p0~" "~p1~" "~p2~" "~h~" P)",atoms="(Recursion.triples_atoms "~p0~" "~p1~" "~p2~" "~h~" "~hh~" P)";
+									auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(types[nodes[recursion].type])~") (some "~sections~") ρ))";
 									auto drawEnv=drawEnvironment(recursion);
-									foreach(j,w;points){
-										env="(Binding.Env.cons (a := "~pointTypes[j]~") (some "~w~") "~env~")";
-										drawEnv="(Binding.Env.cons (a := "~pointTypes[j]~") (some "~w~") "~drawEnv~")";
+									foreach(j,pointValue;points){
+										env="(Binding.Env.cons (a := "~pointTypes[j]~") (some "~pointValue~") "~env~")";
+										drawEnv="(Binding.Env.cons (a := "~pointTypes[j]~") (some "~pointValue~") "~drawEnv~")";
 									}
 									string bridge(string a){
 										auto pointed(string e){ return "(Binding.Env.cons (a := "~leanType(point)~") (some "~a~") "~e~")"; }
-										return drawEquation(nodes[q.b].a,cast(uint)points.length+1,pointed(env),pointed(drawEnv),"(Recursion.pairs "~p0~" "~p1~" P)","(Recursion.pairs_atoms "~p0~" "~p1~" P)");
+										return drawEquation(nodes[q.b].a,cast(uint)points.length+1,pointed(env),pointed(drawEnv),sections,atoms);
 									}
 									masses="(Recursion.mass_congr "~bridge("a")~" "~bridge("b")~" "~masses~")";
 									moments="(Recursion.affine_congr "~bridge("a")~" "~bridge(p0)~" "~bridge(p1)~" "~moments~")";
+									seconds="(Recursion.quadratic_congr "~bridge("a")~" "~bridge(p0)~" "~bridge(p1)~" "~bridge(p2)~" "~seconds~")";
 								}
 								auto hm="(fun P x a b => "~masses~")";
 								auto ha="(fun P x a => "~moments~")",hq="(fun P x a => "~seconds~")";
