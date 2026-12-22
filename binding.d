@@ -1613,7 +1613,7 @@ final class Bindings{
 	// The recursions that are read as they are while a reading in another form
 	// is tried.
 	private uint[] asTheyAre;
-	private bool readAsItIs(uint id){ foreach(x;asTheyAre) if(x==id) return true; return false; }
+	private bool readAsItIs(uint id){ return holds(Held.form,id); }
 	// A recursion on a counter c = get(p,0) and an accumulator a = get(p,1), with
 	// state ℕ×S, whose rows under the base test c = 0 call it one below the
 	// counter only, at any accumulators, also inside them.
@@ -5503,14 +5503,8 @@ final class Bindings{
 		else return false;
 		return !depends(at(s.base),1)&&depends(at(s.step),1);
 	}
-	private bool peelSuppressed(uint id){
-		foreach(x;unpeeled) if(x==id) return true;
-		return false;
-	}
-	private bool thresholdSuppressed(uint id){
-		foreach(x;unthresholded) if(x==id) return true;
-		return false;
-	}
+	private bool peelSuppressed(uint id){ return holds(Held.whole,id); }
+	private bool thresholdSuppressed(uint id){ return holds(Held.values,id); }
 	// Countdowns in the step that reach back k<c steps at most: from c-k on,
 	// the calls stay at c-k or above.
 	private bool peelOffset(BoundTerm fn,out ulong offset){
@@ -19731,18 +19725,40 @@ final class Bindings{
 	}
 	// What an isolated search for the normal form of a term found within a
 	// budget, and whether a search inside it ended for lack of one.
-	private struct SearchOutcome{ uint output=uint.max,steps,budget; bool exhausted,cut; }
+	// The recursions that it looked up among those held from a reading are the
+	// others that it depends on, each with whether it was held.
+	private struct SearchOutcome{ uint output=uint.max,steps,budget; bool exhausted,cut; ulong[] held,free; }
+	// The recursions held from a reading while it is tried on something that
+	// they occur in: not peeled, not read through their values up to a
+	// threshold, not read in another form, and not reflected again.
+	private enum Held:ubyte{ whole,values,form,reflection }
+	private bool isHeld(Held list,uint id){
+		foreach(x;list==Held.whole?unpeeled:list==Held.values?unthresholded:list==Held.form?asTheyAre:reflected) if(x==id) return true;
+		return false;
+	}
+	// Those that the searches under way looked up, each once in the innermost of
+	// them, which begins at lookupStart, and where each stands.
+	private ulong[] lookups;
+	private Table!(ulong,uint) lookupPlaces;
+	private uint lookupStart,searchDepth;
+	private void lookUp(ulong key){
+		if(!searchDepth) return;
+		auto place=lookupPlaces.get(key,uint.max);
+		if(place!=uint.max&&place>=lookupStart&&place<lookups.length&&lookups[place]==key) return;
+		lookupPlaces.set(key,cast(uint)lookups.length); lookups~=key;
+	}
+	private bool holds(Held list,uint id){ lookUp(cast(ulong)list<<32|id); return isHeld(list,id); }
+	private bool isHeld(ulong key){ return isHeld(cast(Held)(key>>32),cast(uint)key); }
 	// The outcomes so far, for the term and the state of the readings that were
 	// under way, and the numbers of these states. A search asks many others,
 	// which ask the same ones again and again.
-	private SearchOutcome[ulong] searches;
+	private SearchOutcome[][ulong] searches;
 	private uint[immutable(uint)[]] searchStates;
 	// The number of searches that ended for lack of budget.
 	private uint searchesCut;
 	private uint searchState(bool domains){
 		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,openGuards>0,
 			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit];
-		foreach(list;[unpeeled,unthresholded,asTheyAre,reflected]) s~=cast(uint)list.length~list;
 		auto key=s.idup,known=key in searchStates; if(known) return *known;
 		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
 	}
@@ -19751,14 +19767,31 @@ final class Bindings{
 	// now.
 	private SearchOutcome searched(BoundTerm query,uint budget,bool domains){
 		auto key=cast(ulong)searchState(domains)<<32|query.id;
-		if(auto known=key in searches) if(known.exhausted?budget<=known.budget:known.steps<budget&&(!known.cut||budget<=known.budget)){
-			if(known.exhausted||known.cut) ++searchesCut;
-			return *known;
+		if(auto known=key in searches) foreach(ref outcome;*known){
+			if(!(outcome.exhausted?budget<=outcome.budget:outcome.steps<budget&&(!outcome.cut||budget<=outcome.budget))) continue;
+			bool same=true;
+			foreach(x;outcome.held) if(!isHeld(x)){ same=false; break; }
+			if(same) foreach(x;outcome.free) if(isHeld(x)){ same=false; break; }
+			if(!same) continue;
+			foreach(x;outcome.held) lookUp(x);
+			foreach(x;outcome.free) lookUp(x);
+			if(outcome.exhausted||outcome.cut) ++searchesCut;
+			return outcome;
 		}
-		auto before=searchesCut,trial=this.normalize(query,budget,domains);
-		auto outcome=SearchOutcome(trial.output.id,trial.steps,budget,trial.exhausted,searchesCut!=before);
-		if(trial.exhausted) ++searchesCut;
-		searches[key]=outcome; return outcome;
+		SearchOutcome outcome;
+		{
+			auto start=lookupStart; lookupStart=cast(uint)lookups.length; ++searchDepth;
+			// What it looked up counts for the search around it too.
+			scope(exit){
+				--searchDepth; auto found=lookups[lookupStart..$].dup; lookups.length=lookupStart; lookupStart=start;
+				foreach(x;found) lookUp(x);
+			}
+			auto before=searchesCut,trial=this.normalize(query,budget,domains);
+			outcome=SearchOutcome(trial.output.id,trial.steps,budget,trial.exhausted,searchesCut!=before);
+			foreach(x;lookups[lookupStart..$]) if(isHeld(x)) outcome.held~=x; else outcome.free~=x;
+		}
+		if(outcome.exhausted) ++searchesCut;
+		searches[key]=searches.get(key,null)~outcome; return outcome;
 	}
 	// A finite kernel can expand into a tree that leaves no budget for
 	// its continuation, or distribute a residual recursion across many
@@ -36541,7 +36574,7 @@ final class Bindings{
 							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit,&choicePowers,&phaseSplit,&decidedChoice,&accumulatorRecursion,&climbAccumulator,&affineCountdown,&thresholdCountdown]){
 								next=reflect(at(result.output),solution);
 								if(next==BoundTerm.init) continue;
-								bool again=node(next).b==result.output; foreach(x;reflected) again|=x==node(next).b;
+								bool again=node(next).b==result.output||holds(Held.reflection,node(next).b);
 								if(again){ next=BoundTerm.init; continue; }
 								reflected~=result.output; ++reflecting; scope(exit){ --reflecting; reflected=reflected[0..$-1]; }
 								auto solved=tryForward(at(node(next).b));
