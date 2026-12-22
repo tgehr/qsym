@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,pascalTriangle,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1709,6 +1709,85 @@ final class Bindings{
 		}
 		return false;
 	}
+	// A term that reads none of the innermost n variables, in the scope around
+	// these.
+	private BoundTerm outside(uint id,uint n,Scope home){
+		foreach(i;0..n) if(depends(at(id),i)) return BoundTerm.init;
+		BoundTerm[] values; auto inner=context(at(id));
+		foreach(i;0..n) values~=bottom(home,type(variable(inner,i)));
+		foreach(i;0..contexts[home.index].length) values~=variable(home,cast(uint)i);
+		return substitute(at(id),home,values);
+	}
+	// The factors of two values in a term that is linear in these, by its sums
+	// and its products with terms that read neither: those of the scope around
+	// both, by `lower`. With names for the terms, for the values there and for
+	// the products and sums, the proof that it is the sum of the products.
+	private static struct CallSum { BoundTerm first,second; bool unit; string proof; }
+	private static struct CallNames { string delegate(uint) @safe value,factor; string[2] calls; string add,mul,ha,hm,one; }
+	private bool callSum(uint id,uint x,uint y,Scope home,TypeId field,scope BoundTerm delegate(uint) @safe lower,out CallSum r,const(CallNames)* names=null){
+		auto product=scalarOperator(field,TensorOp.mul),plus=scalarOperator(field,TensorOp.add),one=scalar(home,arena.number(Number(1),elementSort(field)));
+		// The value as it is written, by its factors.
+		string written(ref CallSum s){
+			string term(BoundTerm c,uint k){ return "("~names.mul~" "~names.factor(c.id)~" "~names.calls[k]~")"; }
+			if(s.unit) return names.calls[s.first==BoundTerm.init];
+			if(s.second==BoundTerm.init) return term(s.first,0);
+			if(s.first==BoundTerm.init) return term(s.second,1);
+			return "("~names.add~" "~term(s.first,0)~" "~term(s.second,1)~")";
+		}
+		void state(uint t,ref CallSum s,string proof){ if(names) s.proof="("~proof~" : "~names.value(t)~" = "~written(s)~")"; }
+		void scaled(uint t,ref CallSum s){
+			if(!s.unit) return; s.unit=false; auto was=s.proof;
+			state(t,s,names?"Recursion.unit_factor "~names.hm~" "~names.one~" "~was:null);
+		}
+		bool both(ref CallSum s){ return s.first!=BoundTerm.init&&s.second!=BoundTerm.init; }
+		bool read(uint t,out CallSum s){
+			if(t==x||t==y){ (t==x?s.first:s.second)=one; s.unit=true; state(t,s,"rfl"); return true; }
+			auto q=nodes[t]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
+			auto f=arena.at(q.data),v=arena.view(f),m=arena.view(product),a=arena.view(plus);
+			if(v.op==m.op&&v.value==m.value) foreach(after;0..2){
+				auto c=lower(after?q.b:q.a); if(c==BoundTerm.init) continue;
+				CallSum inner; auto rest=after?q.a:q.b; if(!read(rest,inner)) return false;
+				auto h=inner.proof; bool two=both(inner),unit=inner.unit; s=inner; s.unit=false;
+				if(unit) (s.first!=BoundTerm.init?s.first:s.second)=c;
+				else{
+					if(s.first!=BoundTerm.init) s.first=primitive(product,[c,s.first]);
+					if(s.second!=BoundTerm.init) s.second=primitive(product,[c,s.second]);
+				}
+				state(t,s,!names?null:unit?after?"Recursion.mul_order "~names.hm~" _ _":"rfl":
+					"Recursion.scale_"~(two?"both_":"")~(after?"after ":"before ")~(two?names.ha~" ":"")~names.hm~" "~names.factor(c.id)~" "~h);
+				return true;
+			}
+			if(v.op!=a.op||v.value!=a.value) return false;
+			CallSum l,o; if(!read(q.a,l)||!read(q.b,o)) return false;
+			scaled(q.a,l); scaled(q.b,o);
+			BoundTerm sum(BoundTerm p,BoundTerm q){ return p==BoundTerm.init?q:q==BoundTerm.init?p:primitive(plus,[p,q]); }
+			bool lb=both(l),ob=both(o),lf=l.first!=BoundTerm.init,of=o.first!=BoundTerm.init; string law,with_=names?names.ha~" "~names.hm~" ":null;
+			// The factors in the order in which the law adds them.
+			bool turned;
+			if(lb&&ob) law="both_both "; else if(lb){ law=of?"both_first ":"both_second "; turned=of; }
+			else if(ob){ law=lf?"first_both ":"second_both "; turned=!lf; }
+			else if(lf==of) law="same "; else{ law=lf?"pair ":"swap "; with_=lf?null:names?names.ha~" ":null; }
+			s.first=turned&&lb?sum(o.first,l.first):sum(l.first,o.first); s.second=turned&&ob?sum(o.second,l.second):sum(l.second,o.second);
+			state(t,s,names?"Recursion.join_"~law~with_~l.proof~" "~o.proof:null);
+			return true;
+		}
+		return read(id,r);
+	}
+	// Whether a binomial coefficient or a count of bits reads this binder.
+	private bool binomialReading(uint id,uint index=0,uint depth=0){
+		auto q=nodes[id]; if(depth>64||!depends(at(id),index)) return false;
+		if(q.op==BoundOp.chooseN||q.op==BoundOp.popcount) return true;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&binomialReading(c,bindsVariable(q.op)?index+1:index,depth+1)) return true;
+		return false;
+	}
+	// The number that a scalar is, also as the embedding of one.
+	private bool literalValue(uint id,out Number value){
+		if(nodes[id].op!=BoundOp.scalar) return false;
+		auto v=simplify(arena,arena.at(nodes[id].data),Options(DensityMode.preserve,false));
+		if(v.exhausted||!arena.isNumber(v.output)) return false;
+		value=arena.number(v.output); return true;
+	}
+	private bool literalIs(uint id,long k){ Number v; return literalValue(id,v)&&v==Number(k); }
 	// The recursions that are read as they are while a reading in another form
 	// is tried.
 	private uint[] asTheyAre;
@@ -13418,6 +13497,8 @@ final class Bindings{
 			// weights or points read the binder: opened, the binder is a scalar
 			// parameter there, as the probability of a coin that reads it is.
 			if(pool.scalarSort(v.fields[0],sort)&&pool.view(v.fields[1]).kind==TypeKind.distribution) return 1;
+			// So does a recursion on two naturals.
+			if(stateFields(v.fields[0])==[scalarType(Sort.natural),scalarType(Sort.natural)]&&pool.scalarSort(v.fields[1],sort)) return 1;
 			// So does a recursion on a counter and an accumulator, also under
 			// a test of its counter that reads as the test of zero.
 			foreach(rows;[at(q.a),canonicalCounterRows(at(q.a))]){
@@ -20630,6 +20711,109 @@ final class Bindings{
 				current=Result(rest.output,emit(BindingRule.trans,from,rest.output,current.proof,tail));
 			}
 			return Result(uint.max,uint.max);
+		}
+		// The readings of recursions with the rows of Pascal's triangle, in
+		// massReadings, or uint.max.
+		Table!(uint,uint) pascalReadings;
+		// The rows `fn` of a recursion on the states of two naturals under the
+		// function f, the first and the second of these, or the second and the
+		// first; not where they read the state otherwise.
+		bool pairRows(BoundTerm fn,Scope ctx,bool swapped,out BoundTerm opened){
+			auto nat=scalarType(Sort.natural),state=pool.view(type(fn)).fields[0],inner=push(push(push(ctx,type(fn)),nat),nat); bool plain=true;
+			auto zero=scalar(inner,arena.natural_(0));
+			BoundTerm[] moved=[tuple(inner,[zero,zero],state),variable(inner,2)]; foreach(i;0..contexts[ctx.index].length) moved~=variable(inner,cast(uint)(i+3));
+			BoundTerm open(uint id){
+				auto q=nodes[id]; ulong i;
+				if(!depends(at(id),0)) return substitute(at(id),inner,moved);
+				if(q.op==BoundOp.get&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==0&&naturalLiteral(q.b,i)&&i<2) return variable(inner,(i==0)==!swapped?1:0);
+				if(q.op==BoundOp.variable||bindsVariable(q.op)){ plain=false; return zero; }
+				BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ children~=open(c); if(!plain) return zero; }
+				return rebuild(at(id),inner,children);
+			}
+			opened=open(node(fn).a); return plain;
+		}
+		// For the rows `fn` of a recursion on the states (n,k) of two naturals, or
+		// (k,n): with c at (0,0), 0 at (0,k+1), b times the value at (n,0) at
+		// (n+1,0), or c where b is 1, and a times the value at (n,k) and b times
+		// that at (n,k+1) at (n+1,k+1), the value c·choose(n,k)·a^k·b^(n-k): its
+		// term, whether the state is (k,n), its form, whether the edge is c, the
+		// terms a, b, c and r with a=r·b, the rows as a function of f, n and k,
+		// their values at these states and there the terms that a, b and c come
+		// from, the proofs that a, b and c are there, that the rows have these
+		// values, that the terms are a, b and c, and those on r.
+		uint[] pascalReading(BoundTerm fn,Scope ctx,uint depth){
+			uint[] none; auto arrow=pool.view(type(fn)),state=arrow.fields[0],field=arrow.fields[1],nat=scalarType(Sort.natural); Sort sort;
+			if(!pool.scalarSort(field,sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_||!programBody(fn)) return none;
+			auto mask=arena.mask(arena.boolean(false),arena.number(Number(0),sort));
+			BoundTerm natural(Scope c,ulong k){ return scalar(c,arena.natural_(k)); }
+			BoundTerm successor(BoundTerm i){ return primitive(arena.call(Builtin.addN,[arena.natural_(0),arena.natural_(0)]),[i,natural(context(i),1)]); }
+			BoundTerm times(BoundTerm x,BoundTerm y){ return primitive(scalarOperator(field,TensorOp.mul),[x,y]); }
+			BoundTerm powered(BoundTerm x,BoundTerm n){
+				auto f=sort==Sort.natural?Builtin.powNN:sort==Sort.integer?Builtin.powZN:sort==Sort.rational?Builtin.powQN:Builtin.powRN;
+				return primitive(arena.call(f,[arena.number(Number(0),sort),arena.natural_(0)]),[x,n]);
+			}
+			foreach(swapped;0..2){
+				// The rows as a function of the recursion, n and k.
+				BoundTerm opened; if(!pairRows(fn,ctx,swapped!=0,opened)) return none;
+				auto source=lambda(lambda(lambda(opened)));
+				BoundTerm[4] sides; uint[4] forms,values; BoundTerm[4] terms; CallSum inside,edge; bool constantEdge,there=true;
+				foreach(e;[3,2,1,0]){
+					auto cx=push(push(ctx,type(source)),type(fn)); if(e==2||e==3) cx=push(cx,nat); if(e==1||e==3) cx=push(cx,nat);
+					auto extra=e==3?2:e?1:0,n=e==2?variable(cx,0):e==3?variable(cx,1):natural(cx,0),k=e==1||e==3?variable(cx,0):natural(cx,0);
+					auto row=apply(apply(apply(variable(cx,extra+1),variable(cx,extra)),e>=2?successor(n):n),e&1?successor(k):k);
+					foreach(_;0..extra+2) row=lambda(row);
+					sides[e]=apply(row,source); forms[e]=tryForward(sides[e]); auto t=forms[e]; there=t!=uint.max;
+					foreach(_;0..extra+1) if(there){ there=nodes[t].op==BoundOp.lambda; t=nodes[t].a; }
+					if(!there) break;
+					values[e]=t; auto ct=context(at(t)); BoundTerm f=variable(ct,extra);
+					BoundTerm lower(uint id){ return outside(id,extra+1,ctx); }
+					if(e>=2){
+						auto m=variable(ct,e==3?1:0),l=e==3?variable(ct,0):natural(ct,0);
+						uint called(BoundTerm k_){ return apply(f,tuple(ct,swapped?[k_,m]:[m,k_],state)).id; }
+						if(e==3) there=callSum(t,called(l),called(successor(l)),ctx,field,&lower,inside)&&inside.first!=BoundTerm.init&&inside.second!=BoundTerm.init;
+						else if(!callSum(t,uint.max,called(l),ctx,field,&lower,edge)){ terms[e]=lower(t); constantEdge=true; there=terms[e]!=BoundTerm.init; }
+					}else if(e==1) there=literalIs(t,0);
+					else{ terms[e]=lower(t); there=terms[e]!=BoundTerm.init; }
+					if(!there) break;
+				}
+				if(!there) continue;
+				auto a=tryForward(inside.first),b=tryForward(inside.second),c=tryForward(terms[0]);
+				if(a==uint.max||b==uint.max||c==uint.max||containsFixed(a)||containsFixed(b)||containsFixed(c)) continue;
+				if(constantEdge?!literalIs(b,1)||tryForward(terms[2])!=c:tryForward(edge.second)!=b) continue;
+				foreach(x;[a,b,c]) there&=isTrue(tryForward(defined(at(x))),true);
+				if(!there) continue;
+				// The powers: of n where a is b, of n and k where a is a multiple of b,
+				// and otherwise those of k and n-k, where k is at most n.
+				uint form=2; BoundTerm ratio; Number va,vb;
+				if(a==b) form=literalIs(a,1)?3:0;
+				else if(literalValue(a,va)&&literalValue(b,vb)&&va.im.zero&&vb.im.zero&&!vb.re.zero){
+					auto r=va.re/vb.re;
+					if(sort==Sort.rational||sort==Sort.real_||r.denominator==1){ form=1; ratio=scalar(ctx,arena.number(Number(r),sort)); }
+				}
+				auto cp=push(ctx,state); uint[] shift; foreach(i;0..contexts[ctx.index].length) shift~=cast(uint)(i+1);
+				BoundTerm under(uint x){ return rename(at(x),cp,shift); }
+				auto p=variable(cp,0),n=get(p,natural(cp,swapped?1:0)),k=get(p,natural(cp,swapped?0:1)),binomial=embedded(chooseN(n,k),sort); BoundTerm powers;
+				if(form==0) powers=powered(under(a),n);
+				else if(form==1) powers=times(powered(under(ratio.id),k),powered(under(b),n));
+				else if(form==2) powers=times(powered(under(a),k),powered(under(b),primitive(arena.call(Builtin.subN,[arena.natural_(0),arena.natural_(0)]),[n,k])));
+				auto body=times(under(c),form==3?binomial:times(binomial,powers));
+				if(form==2) body=primitive(mask,[primitive(arena.call(Builtin.leN,[arena.natural_(0),arena.natural_(0)]),[k,n]),body]);
+				auto target=inheritHint(fn,lambda(body)),solved=tryForward(target); if(solved==uint.max||containsFixed(solved)) continue;
+				uint[] reading=[target.id,swapped,form,constantEdge,a,b,c,form==1?ratio.id:uint.max,opened.id]~values~[inside.first.id,inside.second.id,constantEdge?terms[2].id:edge.second.id,terms[0].id]; bool replayed=true;
+				void keep(BoundTerm x,uint output){ auto r=visit(x,depth+1); replayed&=r.output==output; reading~=r.proof; }
+				auto yes=scalar(ctx,arena.boolean(true)).id;
+				foreach(x;[a,b,c]) keep(defined(at(x)),yes);
+				foreach(e;0..4) keep(sides[e],forms[e]);
+				keep(inside.first,a); keep(inside.second,b); keep(constantEdge?terms[2]:edge.second,constantEdge?c:b); keep(terms[0],c);
+				if(form==1){
+					// The literal a as that product, also where it is written otherwise.
+					keep(defined(ratio),yes); auto product=times(ratio,at(b)),written=tryForward(product); Number v;
+					if(written==uint.max||written!=a&&(sort!=Sort.rational&&sort!=Sort.real_||!literalValue(written,v)||v!=va)) continue;
+					keep(product,written); reading~=written;
+				}
+				if(replayed) return reading;
+			}
+			return none;
 		}
 		// The readings of recursions on a counter and an accumulator as
 		// polynomials in the accumulator, in massReadings, or uint.max.
@@ -33706,6 +33890,26 @@ final class Bindings{
 						return Result(next.id,uint.max);
 					}
 				}
+				// A recursion on two naturals whose rows are those of Pascal's
+				// triangle, with a factor for each of its two calls, is a binomial
+				// coefficient times powers of these.
+				if(!unit&&domains&&stateFields(v.fields[0])==[scalarType(Sort.natural),scalarType(Sort.natural)]&&!readAsItIs(fn.id)){
+					auto known=pascalReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						auto reading=pascalReading(at(node(fn).a),context(fn),depth); known=uint.max;
+						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+						pascalReadings.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.pascalTriangle,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
 				// A recursion on tuples whose calls keep some components of the
 				// tuple reads as one on the others, with those as parameters, and
 				// one whose counter is a later component reads with it first,
@@ -36854,7 +37058,7 @@ final class Bindings{
 						auto binder=at(result.output),body=at(current.a); Sort sort;
 						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&
 							(pool.view(type(body)).kind==TypeKind.distribution||pool.view(type(body)).kind==TypeKind.function_||
-								!pool.scalarSort(type(variable(context(body),0)),sort))){
+								!pool.scalarSort(type(variable(context(body),0)),sort)||binomialReading(body.id))){
 							// A present parameter stays present under a sum, integral or
 							// inner lambda, as the first argument of a function of two
 							// does in the rows of the second. In particular a zero row
@@ -42193,6 +42397,11 @@ final class Bindings{
 			if(s.accAffine) stack~=[s.accAlpha,s.accBeta,s.accRead,s.accCounter];
 		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.kernelCounted) stack~=p.extra;
+		// The rows of Pascal's triangle name the calls, the factors and the unit.
+		foreach(p;result.proofs) if(p.rule==BindingRule.pascalTriangle){
+			foreach(x;result.massReadings[p.extra][4..17]) if(x!=uint.max) stack~=x;
+			stack~=scalar(context(at(p.from)),arena.number(Number(1),elementSort(pool.view(types[nodes[p.from].type]).fields[1]))).id;
+		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedPrefix){
 			auto reading=result.massReadings[p.extra];
 			stack~=reading.length==16||reading.length==20?reading[1..$-1]:reading[1..$];
@@ -42729,6 +42938,7 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedShift){ rankedStep[p.from]=true; rankedStep[nodes[nodes[p.to].a].a]=true; }
 			// So does one that is a polynomial in its accumulator, and those of its
 			// coefficients.
+			if(p.rule==BindingRule.pascalTriangle) rankedStep[p.from]=true;
 			if(p.rule==BindingRule.fixedComponents){
 				// The recursion and those on its components, through their bodies.
 				rankedStep[p.from]=true; auto reading=result.massReadings[p.extra]; size_t at_=2;
@@ -49606,6 +49816,59 @@ final class Bindings{
 					string of(string x,TypeId t){ return "("~x~" : Option ("~leanType(t)~" : Binding.Ty).denote)"; }
 					proof=".ofEq (fun ξ ρ => Recursion.tensor_cases (P := fun "~of("x",X)~" "~of("y",Y)~" => "~valueOperation(q)~" x y = "~value~") (fun _ => rfl) (fun _ => rfl) (fun _ _ => rfl) ("~
 						name(q.a)~".eval ξ ρ) ("~name(q.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.pascalTriangle:{
+					// The rows as those of Pascal's triangle, for any function at any two
+					// naturals, and the value that these have.
+					auto reading=result.massReadings[p.extra]; bool swapped=reading[1]!=0; auto form=reading[2],a=reading[4],b=reading[5],c=reading[6],ratio=reading[7],opened=reading[8],values=reading[9..13],terms=reading[13..17],proofs_=reading[17..$];
+					auto fnType=types[nodes[p.from].type],arrow=pool.view(fnType),field=arrow.fields[1],sort=elementSort(field),home=context(at(p.from));
+					auto src=to!string(p.from)~dimArg~" γ ξ ρ",dom="("~leanType(field)~" : Binding.Ty).denote",add=tensorOperation(field,TensorOp.add),mul=tensorOperation(field,TensorOp.mul);
+					string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
+					string S(string n,string k){ return "(Accumulate.vectorState "~(swapped?k~" "~n:n~" "~k)~")"; }
+					string number(uint data,int k){ return "((Numeric.calculate_sound ξ n"~to!string(data)~" "~to!string(k)~" rfl)"~(sort==Sort.real_?k?".trans (congrArg some Rat.cast_one)":".trans (congrArg some Rat.cast_zero)":"")~")"; }
+					auto letter=sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q",suffix=sort==Sort.natural?"natural":sort==Sort.integer?"integer":sort==Sort.rational?"rational":"real",pow_=sort==Sort.natural?"NN":sort==Sort.integer?"ZN":sort==Sort.rational?"QN":"RN";
+					auto cast_=sort==Sort.natural?"(fun x : Option ℕ => x)":sort==Sort.integer?"Functions.castNZ.apply":sort==Sort.rational?"(fun x => Functions.castZQ.apply (Functions.castNZ.apply x))":"(fun x => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply x)))";
+					auto ha="("~(sort==Sort.real_?"rfl":"AffineRecurrence.add"~letter)~" : "~add~" = Value.add)",hm="("~(sort==Sort.real_?"rfl":"AffineRecurrence.mul"~letter)~" : "~mul~" = Value.mul)";
+					enum up="(Recursion.nat_successor n)",over="(Recursion.nat_successor k)",Nt="Binding.Env.cons (a := .scalar .natural)";
+					// The value of the rows at the state of an equation, at a function g.
+					string valued(size_t e){
+						string h=sound(proofs_[3+e]); foreach(x;["g"]~(e==3?["n","k"]:e==2?["n"]:e==1?["k"]:[])) h="(congrFun (Option.some.inj "~h~") "~x~")";
+						auto n=e>=2?"(n+1)":"0",k=e&1?"(k+1)":"0";
+						return "((congrFun (Option.some.inj (body"~src~" g)) "~S(n,k)~").symm.trans ((Recursion.two_at "~(e>=2?up:"rfl")~" "~(e&1?over:"rfl")~" (fun x y => "~name(opened)~
+							".eval ξ ("~Nt~" (some y) ("~Nt~" (some x) (Binding.Env.cons (a := "~leanType(fnType)~") (some g) ρ))))).symm.trans "~h~"))";
+					}
+					// And the sum of the products of the calls there.
+					string summed(size_t e){
+						auto t=values[e],ct=context(at(t)); auto extra=e==3?2u:1u,f=variable(ct,extra),m=variable(ct,e==3?1:0),l=e==3?variable(ct,0):scalar(ct,arena.natural_(0));
+						auto env="(Binding.Env.cons (a := "~leanType(fnType)~") (some g) ρ)"; foreach(x;e==3?["n","k"]:["n"]) env="("~Nt~" (some "~x~") "~env~")";
+						uint called(BoundTerm k_){ return apply(f,tuple(ct,swapped?[k_,m]:[m,k_],arrow.fields[0])).id; }
+						string value(uint id){ return "("~name(id)~".eval ξ "~env~")"; }
+						auto natural0=arena.natural_(0),x=e==3?called(l):uint.max,y=called(e==3?primitive(arena.call(Builtin.addN,[natural0,natural0]),[l,scalar(ct,arena.natural_(1))]):l);
+						auto one=scalar(home,arena.number(Number(1),sort));
+						CallSum r; auto names=new CallNames(&value,&v,[x==uint.max?null:value(x),value(y)],add,mul,ha,hm,number(nodes[one.id].data,1));
+						enforce(callSum(t,x,y,home,field,(uint id)=>outside(id,extra+1,home),r,names));
+						if(r.unit) r.proof="(Recursion.unit_factor "~hm~" "~names.one~" "~r.proof~")";
+						return r.proof;
+					}
+					string next="(Recursion.state_at "~(swapped?over~" rfl":"rfl "~over)~" g)";
+					auto edge=reading[3]?"Or.inr ⟨"~number(nodes[b].data,1)~", fun g n => "~valued(2)~".trans "~sound(proofs_[9])~"⟩":
+						"Or.inl (fun g n => ("~valued(2)~".trans "~summed(2)~").trans (Recursion.coefficient_eq "~sound(proofs_[9])~" rfl))";
+					auto pascal="(⟨"~ha~", "~hm~", "~sound(proofs_[0])~", "~sound(proofs_[1])~", "~sound(proofs_[2])~",
+      fun g => "~valued(0)~".trans "~sound(proofs_[10])~
+						",
+      fun g k => "~valued(1)~".trans "~number(nodes[values[1]].data,0)~",
+      "~edge~
+						",
+      fun g n k => ("~valued(3)~".trans "~summed(3)~").trans (Recursion.coefficients_eq "~sound(proofs_[7])~" "~sound(proofs_[8])~" rfl "~next~")⟩ : Recursion.PascalRows (rec"~src~") (fun n k => "~S("n","k")~") "~add~" "~mul~" "~v(a)~" "~v(b)~" "~v(c)~")";
+					auto powers=" (cast := "~cast_~")"~(form==3?"":" (pow := Functions.pow"~pow_~".apply)")~" h ";
+					string literal(uint x){ Number q; enforce(literalValue(x,q)); return "(Numeric.calculate_sound ξ n"~to!string(nodes[x].data)~" "~SourceCertificates.q(q.re)~" rfl)"; }
+					string product(){ auto h=sound(proofs_[12]); return proofs_[13]==a?h~".symm":"("~h~".trans ("~literal(proofs_[13])~".trans "~literal(a)~".symm)).symm"; }
+					auto law=form==3?"Recursion.pascal_unit"~powers~number(nodes[b].data,1)~" rfl":form==0?"Recursion.pascal_same"~powers~"rfl":form==1?"Recursion.pascal_ratio (R := "~v(ratio)~")"~powers~sound(proofs_[11])~" "~product():"Recursion.pascal_masked"~powers;
+					stepPrefix~="set_option maxHeartbeats 1000000 in
+";
+					proof=".ofEq (fun ξ ρ => let h := "~pascal~";
+    (fixed"~src~").trans (congrArg some (Recursion.by_state (fun "~(swapped?"k n":"n k")~" => "~law~" Recursion.choose_"~suffix~(form==3?"":" Recursion.power_"~suffix)~" n k))))"; break;
 				}
 				case BindingRule.converse:proof=".ofEq (fun ξ ρ => (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ).symm)"; break;
 				case BindingRule.tupleChoice:{
