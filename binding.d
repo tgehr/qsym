@@ -45,7 +45,7 @@ private enum BindingRule:ushort{
 	refl,congr,invariantCases,activeSelection,chooseN,definedChoose,popcount,conditionalTrue,conditionalFalse,conditionalBottom,conditionalSame,conditionalDecided,conditionalDefined,conditionalBool,conditionalNumeric,conditionalMissing,definedScalarPrimitive,distributionGuard,conditionalMap,conditionalLeft,conditionalRight,beta,closedRationalValue,seqScalar,seqLam,seqSelf,trans,fold,seqTotal,seqGuard,domainLam,memberSet,
 	definedTotal,definedGuardFalse,guardTrue,guardHolds,holdsTotal,definedReciprocal,scalarDomain,scalarHolds,scalarSimplify,
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
-	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,notNot,notOrder,appScalarUndefined,memberDomain,
+	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,maskMissingGuard,maskGuardZero,notNot,notOrder,appScalarUndefined,memberDomain,
 	affineTest,
 	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumShiftedSquare,sumWeightedShiftedSquare,sumInvariantGuard,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
@@ -25323,6 +25323,30 @@ final class Bindings{
 			solution.bounds=d; solution.interval=true; solution.piecewise=true; solution.output=result.id;
 			return result;
 		}
+		// The integral of a function that is zero under a guard, as that of a
+		// missing term under the mask that the guard fails, where the bounds in
+		// that mask are read, and the proof that they are the same.
+		BoundTerm missingMasked(BoundTerm t,uint depth,out uint proof){
+			auto mass=node(t); if(mass.op!=BoundOp.distributionMass) return BoundTerm.init;
+			auto weighted=nodes[mass.a]; if(weighted.op!=BoundOp.distributionWeight||nodes[weighted.a].op!=BoundOp.lambda) return BoundTerm.init;
+			auto body=at(nodes[weighted.a].a),g=node(body),inner=context(body);
+			if(g.op!=BoundOp.guard||!literalIs(g.b,0)||type(variable(inner,0))!=scalarType(Sort.real_)) return BoundTerm.init;
+			auto axis=arena.variable(Sort.real_,freshScalarIndex(body.id)),test=scalarBody(at(g.a),axis); if(test==Term.init) return BoundTerm.init;
+			auto fails=simplify(arena,arena.not_(test),Options(DensityMode.preserve,false)); if(fails.exhausted) return BoundTerm.init;
+			auto weight=inheritHint(at(weighted.a),lambda(primitive(arena.mask(arena.boolean(false),arena.real_(0)),[restoreBody(fails.output,inner,axis),bottom(inner,type(at(g.b)))])));
+			auto whole=distribution(context(t),BoundOp.distributionMass,[distribution(context(t),BoundOp.distributionWeight,[weight,at(weighted.b)])]);
+			IntegralSolution trial; if(integrateInterval(whole,trial,uint.max,false)==BoundTerm.init) return BoundTerm.init;
+			auto back=visit(weight,depth+1);
+			if(back.output!=weighted.a){
+				// The two may write zero with other embeddings.
+				auto l=nodes[back.output]; if(l.op!=BoundOp.lambda) return BoundTerm.init;
+				auto h=nodes[l.a]; if(h.op!=BoundOp.guard||h.a!=g.a||!literalIs(h.b,0)) return BoundTerm.init;
+				auto same=emit(BindingRule.congr,l.a,body.id,emit(BindingRule.refl,g.a,g.a),emit(BindingRule.scalarCalculation,h.b,g.b));
+				back=Result(weighted.a,emit(BindingRule.trans,weight.id,weighted.a,back.proof,emit(BindingRule.congr,back.output,weighted.a,same)));
+			}
+			proof=emit(BindingRule.congr,t.id,whole.id,emit(BindingRule.congr,mass.a,nodes[whole.id].a,emit(BindingRule.converse,weighted.a,weight.id,back.proof),emit(BindingRule.refl,weighted.b,weighted.b)));
+			return whole;
+		}
 		BoundTerm integrateMissingPoint(BoundTerm t,out IntegralSolution solution){
 			auto n=node(t);
 			if(n.op!=BoundOp.distributionMass) return BoundTerm.init;
@@ -35301,6 +35325,13 @@ final class Bindings{
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integratePieces(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateDominated(at(result.output),solution); }
 				if(evaluated==BoundTerm.init){ solution=IntegralSolution.init; evaluated=integrateMissingPoint(at(result.output),solution); }
+				// An integrand that is zero under a guard is a missing term under the
+				// mask that the guard fails, as the integrals over intervals read it.
+				if(evaluated==BoundTerm.init){
+					uint there; auto masked=missingMasked(at(result.output),depth,there); solution=IntegralSolution.init;
+					if(masked!=BoundTerm.init) evaluated=integrateInterval(masked,solution);
+					if(evaluated!=BoundTerm.init){ result=Result(masked.id,emit(BindingRule.trans,t.id,masked.id,result.proof,there)); current=node(masked); }
+				}
 				if(evaluated==BoundTerm.init){
 					auto strict=unguardMass(at(result.output)); auto origin=strict==BoundTerm.init?unguardOrigin(at(result.output)):BoundTerm.init;
 					if(origin!=BoundTerm.init) strict=origin;
@@ -37038,6 +37069,17 @@ final class Bindings{
 				string unused; next=maskedMissingSum(at(result.output),unused);
 				if(next!=BoundTerm.init) rule=BindingRule.maskMissingAbsorb;
 			}
+			// A mask of a missing term is zero where its test does not hold, and
+			// missing where it does: zero under a guard, which leaves the masks
+			// and the sums around it.
+			if(next==BoundTerm.init&&domains&&primitiveOp(result.output,Op.mask)&&nodes[current.b].op==BoundOp.bottom&&!isTrue(current.a,false)&&!isTrue(current.a,true)){
+				auto no=arena.boolean(false);
+				next=guard(primitive(arena.not_(no),[at(current.a)]),primitive(arena.at(current.data),[scalar(ctx,no),at(current.b)])); rule=BindingRule.maskMissingGuard;
+			}
+			if(next==BoundTerm.init&&domains&&additive(current)) foreach(second;[false,true]){
+				auto g=nodes[second?current.b:current.a]; if(g.op!=BoundOp.guard||!literalIs(g.b,0)) continue;
+				next=guard(at(g.a),rebuild(at(result.output),ctx,second?[at(current.a),at(g.b)]:[at(g.b),at(current.b)])); rule=second?BindingRule.guardRight:BindingRule.guardLeft; break;
+			}
 			if(next==BoundTerm.init&&(additive(current)||multiplicative(current))&&
 				(nodes[current.a].op==BoundOp.bottom||nodes[current.b].op==BoundOp.bottom)){
 				next=bottom(ctx,types[current.type]);rule=additive(current)?BindingRule.addBottom:BindingRule.mulBottom;
@@ -37986,6 +38028,10 @@ final class Bindings{
 
 			if(next==BoundTerm.init&&steps<budget&&(current.op==BoundOp.conditional||primitiveOp(result.output,Op.mask))){
 				next=activeSelection(result.output); rule=BindingRule.activeSelection;
+			}
+			if(next==BoundTerm.init&&domains&&primitiveOp(result.output,Op.mask)&&nodes[current.b].op==BoundOp.guard&&literalIs(nodes[current.b].b,0)){
+				auto no=arena.boolean(false),payload=nodes[current.b];
+				next=guard(primitive(arena.or_(no,no),[primitive(arena.not_(no),[at(current.a)]),at(payload.a)]),primitive(arena.at(current.data),[at(current.a),at(payload.b)])); rule=BindingRule.maskGuardZero;
 			}
 
 			// A guard under a guard that says as much is what is under it:
@@ -47752,6 +47798,10 @@ final class Bindings{
 					Term opposite; auto test=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => Binding.not_"~orderTest(arena.at(test.data),opposite)~" ("~name(test.a)~".eval ξ ρ) ("~name(test.b)~".eval ξ ρ))"; break;
 				}
+				case BindingRule.maskMissingGuard:
+					proof=".ofEq (fun ξ ρ => Binding.mask_missing_guard ("~name(n.a)~".eval ξ ρ))"; break;
+				case BindingRule.maskGuardZero:
+					proof=".ofEq (fun ξ ρ => Binding.mask_guard_moved ("~name(n.a)~".eval ξ ρ) ("~name(nodes[n.b].a)~".eval ξ ρ) ("~name(nodes[n.b].b)~".eval ξ ρ))"; break;
 				case BindingRule.maskChoiceZero:{
 					bool swap=(p.extra&1)!=0,neg=(p.extra&2)!=0;
 					auto live=nodes[swap?n.b:n.a],zero=nodes[swap?n.a:n.b],atom=neg?zero.a:live.a,sort=elementSort(types[n.type]);
@@ -50458,6 +50508,10 @@ final class Bindings{
 				}
 				case BindingRule.guardLeft,BindingRule.guardRight:
 					auto left=p.rule==BindingRule.guardLeft,g=nodes[left?n.a:n.b];
+					if(n.op==BoundOp.primitive){
+						auto op=valueOperation(n); string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+						proof=".ofEq (fun ξ ρ => Binding.guard_binary_"~(left?"left ":"right ")~op~" (fun c => "~binaryNone(op,"c",!left)~") "~v(g.a)~" "~v(left?g.b:n.a)~" "~v(left?n.b:g.b)~")"; break;
+					}
 					proof=".ofEq (fun ξ ρ => Tensor.guard_"~(n.op==BoundOp.pair?"pair":n.op==BoundOp.get?"get":"cons")~(left?"_left":"_right")~
 						" ("~name(g.a)~".eval ξ ρ) ("~name(left?g.b:n.a)~".eval ξ ρ) ("~name(left?n.b:g.b)~".eval ξ ρ))"; break;
 				case BindingRule.guardMap:

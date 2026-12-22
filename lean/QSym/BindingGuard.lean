@@ -132,6 +132,18 @@ theorem not_leQ (x y : Option ℚ) : Value.not (Functions.leQ.apply x y) = Funct
 theorem not_ltQ (x y : Option ℚ) : Value.not (Functions.ltQ.apply x y) = Functions.leQ.apply y x := by
   rcases x with _ | x <;> rcases y with _ | y <;> first | rfl | (simp only [Function2.apply, Functions.ltQ, Functions.leQ, Option.bind_some, if_true]; exact congrArg some (lt_fails x y))
 
+/-- A mask of a missing term is the one by a test that fails, which is zero,
+where its own test does not hold. -/
+theorem mask_missing_guard {α : Type} [Zero α] (p : Option Bool) :
+    Value.mask p (none : Option α) = guardValue (Value.not p) (Value.mask (some false) none) := by
+  rcases p with _ | _ | _ <;> rfl
+
+/-- A mask of a guard is the mask under the guard that its test fails or that
+of the guard holds. -/
+theorem mask_guard_moved {α : Type} [Zero α] (p q : Option Bool) (v : Option α) :
+    Value.mask p (guardValue q v) = guardValue (Value.or (Value.not p) q) (Value.mask p v) := by
+  rcases p with _ | _ | _ <;> rfl
+
 /-- Two values that a mask does not tell apart are the same where its test
 holds. -/
 theorem value_active {α : Type} [Zero α] {p : Option Bool} {u v : Option α}
