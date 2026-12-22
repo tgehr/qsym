@@ -5121,6 +5121,18 @@ private Case[] cases(){
 	Case("RandomLoopFairBetsMean","λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else if a≤0 then f(n sub 1)(a) else addD(scaleD(1/3,f(n sub 1)(2*a)),scaleD(2/3,f(n sub 1)(a/2))))(n)(a)))","ℕ→ℝ→ℝ","λ(n:ℕ). λ(a:ℝ). a"),
 	Case("RandomLoopLastCounterMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→ℕ→Distribution(ℕ)).λ(a:ℕ).λ(n:ℕ).if n=0 then δ(a) else addD(scaleD(1/2,f(a)(n sub 1)),scaleD(1/2,f(a+1)(n sub 1))))(a)(n)))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+1/2·n:ℝ)"),
 	Case("RandomLoopGaussianSecond","λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else bindD(weightD(λ(x:ℝ).exp(-x*x/2)/sqrt(2*π),lebesgueD()),λ(u:ℝ).f(n sub 1)(a+u)))(n)(a)))","ℕ→ℝ→ℝ","λ(n:ℕ). λ(a:ℝ). a^2+n"),
+	// The probability of an event of the last point, a weight that is 0 at one
+	// point and 1 at another.
+	Case("RandomEventZero","λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
+	Case("RandomEventPresent","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x≠0],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-(1/2)^n+1:ℝ)"),
+	Case("RandomEventParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (-p+1)^n"),
+	Case("RandomEventStreak","λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(x+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). [n=0]·(1/2)+1/2"),
+	Case("RandomEventChain","λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).if x=0 then addD(scaleD(1/3,δ(0)),scaleD(2/3,δ(1))) else addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (4/7·(-1/6)^n+3/7:ℝ)"),
+	Case("RandomEventInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(x:ℤ).if x=0 then addD(scaleD(1/2,δ((1:ℤ))),scaleD(1/2,δ((-1:ℤ)))) else addD(scaleD(1/4,δ((0:ℤ))),scaleD(3/4,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (4/5·(-1/4)^n+1/5:ℝ)"),
+	Case("RandomEventGeometricSum","λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/3)*(2/3)^t,δ(t))),λ(t:ℕ).bindD(f(n sub 1),λ(x:ℕ).δ(x+t))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/3)^n:ℝ)"),
+	Case("RandomEventTwoCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(x:ℕ).bindD(f(n sub 2),λ(y:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(y))))))(n)))","ℕ→ℝ","λ(n:ℕ). (2/3·(-1/2)^n+1/3:ℝ)"),
+	Case("RandomEventParity","λ(n:ℕ).massD(weightD(λ(x:𝔹).if x then 1 else 0,(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(x:𝔹).addD(scaleD(1/3,δ(¬x)),scaleD(2/3,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·(1/3)^n+1/2:ℝ)"),
+	Case("RandomEventEvery","λ(n:ℕ).massD(weightD(λ(x:𝔹).if x then 1 else 0,(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(x:𝔹).bindD(addD(scaleD(1/3,δ(true)),scaleD(2/3,δ(false))),λ(c:𝔹).δ(x∧c))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/3)^n:ℝ)"),
 	Case("DiracCurriedSum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+n)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+floorN(n·(1/2·n+1/2)))"),
 	Case("DiracCurriedZeroSeeded","μ₀(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+1)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+n)"),
 	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),
@@ -9298,6 +9310,7 @@ private void run(string directory){
 		if(c.name=="RandomUniformCoinMass"||c.name=="RandomUniformCoinRealMass")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_mass_at ")>=0&&certificate.indexOf("Binding.guard_member_domain ")>=0,c.name~" masses whose rows lose the guards of their calls");
 		if(c.name.indexOf("RandomLoop")==0) enforce(certificate.indexOf("Accumulate.observed_at ")>=0,c.name~" missing rows of observations");
+		if(c.name.indexOf("RandomEvent")==0) enforce(certificate.indexOf("Recursion.weight_total ")>=0,c.name~" missing weight with values at every point");
 		if(c.name=="RandomStickBreakingMean"||c.name=="RandomUniformWalkMean"||c.name=="RandomExponentialWalkMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a program whose compositions have results on the real line");
 		if(c.name=="RandomStickBreakingSecond"||c.name=="RandomUniformWalkSecond"||c.name=="RandomGaussianWalkSecond")

@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -13526,6 +13526,11 @@ final class Bindings{
 		if(v.op!=Op.add&&v.op!=Op.mul&&v.op!=Op.abs&&v.op!=Op.conj&&!(v.op==Op.builtin&&builtinInfo(cast(Builtin)v.value).total)) return false;
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!totalFactor(c)) return false;
 		return true;
+	}
+	// An argument that is a literal up to 16, also less another natural.
+	private bool smallArgument(uint id){
+		while(primitiveOp(id,Op.builtin)&&arena.view(arena.at(nodes[id].data)).value==Builtin.subN) id=nodes[id].a;
+		ulong value; return naturalLiteral(id,value)&&value<=16;
 	}
 	private bool recurrenceBranches(uint id,out uint test,out uint yes,out uint no,out bool reverse){
 		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return false;
@@ -30450,6 +30455,33 @@ final class Bindings{
 		// their kernels have masses that do not depend on their points and
 		// moments that are affine in them, at two point masses with any masses
 		// and moments.
+		// A term with the masks of literals written as these multiples of the masks
+		// of one, and the proof, or uint.max where it has none: a polynomial in the
+		// masks by the tests that it reads, as such terms are compared.
+		uint unitMasks(uint root,out uint proof){
+			Table!(uint,uint) seen,shown; auto zero=arena.real_(0),product=arena.mul(zero,zero,true);
+			uint go(uint id,out uint p,uint depth_){
+				auto old=seen.get(id,uint.max); if(old!=uint.max){ p=shown.get(id,uint.max); return old; }
+				auto q=nodes[id]; uint result=id; p=uint.max;
+				if(depth_<256&&q.op!=BoundOp.scalar&&q.op!=BoundOp.variable){
+					BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; size_t k; bool changed;
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){
+						uint cp; auto r=go(c,cp,depth_+1); changed|=r!=c; children~=at(r);
+						parts[k++]=cp!=uint.max?cp:emit(BindingRule.refl,c,c);
+					}
+					if(changed){ result=rebuild(at(id),context(at(id)),children).id; p=emit(BindingRule.congr,id,result,parts[0],parts[1],parts[2]); }
+					auto m=nodes[result]; Number v;
+					if(primitiveOp(result,Op.mask)&&types[m.type]==scalarType(Sort.real_)&&nodes[m.b].op==BoundOp.scalar&&
+						literalNumber(arena.at(nodes[m.b].data),v)&&v.im.zero&&!v.re.one){
+						auto unit=primitive(arena.at(m.data),[at(m.a),scalar(context(at(result)),arena.real_(1))]);
+						auto next=primitive(product,[unit,at(m.b)]).id,step=emit(BindingRule.maskUnit,result,next);
+						p=p==uint.max?step:emit(BindingRule.trans,id,next,p,step); result=next;
+					}
+				}
+				seen.set(id,result); shown.set(id,p); return result;
+			}
+			return go(root,proof,0);
+		}
 		// The moment of a randomized recursion at a weight affine in its points,
 		// c·x+d: c times its moment at the points and d times its mass, as its
 		// results are finite combinations of point masses.
@@ -30506,7 +30538,7 @@ final class Bindings{
 				auto recursion=at(call.a),fn=at(node(recursion).a),fnType=type(fn),fv=pool.view(fnType);
 				if(fv.kind!=TypeKind.function_) return miss;
 				auto dv=pool.view(fv.fields[1]); Sort sort;
-				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.real_) return miss;
+				if(dv.kind!=TypeKind.distribution||!pool.scalarSort(dv.fields[0],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.real_&&sort!=Sort.boolean) return miss;
 				// A recursion that draws naturals below its argument is read as a
 				// draw is, through the moments of its calls below the argument,
 				// also where its body is a program.
@@ -30521,7 +30553,16 @@ final class Bindings{
 				// Check that mass is constant and the requested moment is
 				// affine in the score of the sampled point.
 				auto exponent=second?0:powerWeight(weighted.a);
+				// Any other weight that is there at every point, 0 at one and 1 at
+				// another, as the test that the point is zero is at 1 and at 0: the
+				// affine functions of it are read at these two points.
+				bool given; Term[2] ends;
 				BoundTerm weightIn(Scope c){
+					if(given){
+						uint[] shift; auto levels=contexts[c.index].length-contexts[outer.index].length;
+						foreach(i;0..contexts[outer.index].length) shift~=cast(uint)(i+levels);
+						return rename(at(weighted.a),c,shift);
+					}
 					auto cw=push(c,element),v=variable(cw,0);
 					if(exponent) v=primitive(arena.pow(arena.number(Number(0),sort),exponent),[v]);
 					return lambda(sort==Sort.real_?v:realIndex(v));
@@ -30531,7 +30572,26 @@ final class Bindings{
 					auto cw=push(c,element),v=sort==Sort.real_?variable(cw,0):realIndex(variable(cw,0)),z_=arena.real_(0);
 					return lambda(primitive(arena.mul(z_,z_,true),[v,v]));
 				}
-				if(!second&&weighted.a!=weightIn(outer).id) return miss;
+				if(!second&&(sort==Sort.boolean||weighted.a!=weightIn(outer).id)){
+					// The polynomials of the point are read through its own moments.
+					Rational square,linear,constant;
+					if(nodes[weighted.a].op!=BoundOp.lambda||quadraticWeight(nodes[weighted.a].a,square,linear,constant)) return miss;
+					Term[] points;
+					if(sort==Sort.boolean) points=[arena.boolean(false),arena.boolean(true)];
+					else foreach(k;sort==Sort.natural?[0L,1,2]:[0L,1,-1]) points~=arena.number(Number(k),sort);
+					bool zero,one;
+					foreach(p;points){
+						auto value=tryForward(apply(at(weighted.a),scalar(outer,p))); Number v;
+						if(value==uint.max||nodes[value].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[value].data),v)||!v.im.zero) continue;
+						if(!zero&&v.re.zero){ ends[0]=p; zero=true; }
+						if(!one&&v.re.one){ ends[1]=p; one=true; }
+					}
+					auto inside=at(nodes[weighted.a].a);
+					if(!zero||!one||tryForward(lambda(defined(inside)))!=lambda(scalar(context(inside),arena.boolean(true))).id) return miss;
+					given=true;
+					// At a small number the unfolding ends, and gives the value.
+					if(smallArgument(call.b)) return miss;
+				}
 				if(second&&(nodes[weighted.a].op!=BoundOp.lambda||!squareWeight(nodes[weighted.a].a))) return miss;
 				// The compositions that draw from calls: each reads one call.
 				auto body=at(node(fn).a);
@@ -30565,7 +30625,7 @@ final class Bindings{
 				auto source=lambda(fn),arg=fv.fields[0],pairType=pool.tuple(second?[reals,reals,reals]:[reals,reals]);
 				auto pairsType=pool.function_(arg,pairType),momentType=pool.function_(arg,reals);
 				auto z=arena.real_(0);
-				Term pointAt(long k){ return arena.number(Number(k),sort); }
+				Term pointAt(long k){ return given?ends[k]:arena.number(Number(k),sort); }
 				BoundTerm natural(Scope c,ulong k){ return scalar(c,arena.natural_(k)); }
 				BoundTerm minusOne(Scope c){ return scalar(c,arena.number(Number(-1),Sort.real_)); }
 				BoundTerm literal(Scope c,long k){ return scalar(c,arena.number(Number(k),Sort.real_)); }
@@ -30623,8 +30683,13 @@ final class Bindings{
 				// at two point masses with any pairs P: λ KA. λ P. λ x. λ ⋯. λ a. a
 				// body applied to the kernel abstracted from its context, KA. Forms 0
 				// and 1 are the masses at a and at b, under λ b too, 2 and 3 the
-				// moment at a and the affine one through the moments at 0 and 1.
-				BoundTerm kernelTest(uint kernel,uint form){
+				// moment at a and the affine one through the moments at 0 and 1. Under
+				// a given weight these two are also read apart, where the weight of a is
+				// not zero, forms 2 and 3, and where it is, forms 4 and 5, as a kernel
+				// that branches on the test that the weight reads needs.
+				bool splitTests;
+				BoundTerm kernelTest(uint kernel,uint kind){
+					auto form=splitTests&&kind>=2?2+(kind&1):kind;
 					auto abstracted=at(kernel); uint points;
 					while(context(abstracted)!=outer){ abstracted=lambda(abstracted); ++points; }
 					points-=2;
@@ -30655,6 +30720,11 @@ final class Bindings{
 						auto wa=apply(weightIn(cb),variable(cb,0));
 						inner=add(q0,add(mul(wa,add(q1,mul(minusOne(cb),q0))),mul(mul(half(cb),mul(wa,add(wa,minusOne(cb)))),add(q2,add(mul(literal(cb,-2),q1),q0)))));
 					}
+					if(splitTests&&kind>=2){
+						auto test=primitive(arena.nonzero(z),[apply(weightIn(cb),variable(cb,0))]);
+						if(kind>=4) test=primitive(arena.not_(arena.boolean(false)),[test]);
+						inner=primitive(arena.mask(arena.boolean(false),z),[test,inner]);
+					}
 					auto lam=inner;
 					foreach(i;0..pairsAt+2) lam=lambda(lam);
 					return apply(lam,abstracted);
@@ -30672,7 +30742,8 @@ final class Bindings{
 				uint kernelTrial(uint kernel,uint form){
 					auto expand=form>=2&&!keptEmbeddingTests;
 					expandedEmbeddings+=expand; scope(exit) expandedEmbeddings-=expand;
-					return presentTrial(tryForward(kernelTest(kernel,form)));
+					auto trial=presentTrial(tryForward(kernelTest(kernel,form))); uint unused;
+					return given&&trial!=uint.max?unitMasks(trial,unused):trial;
 				}
 				Result kernelReplay(uint kernel,uint form){
 					auto expand=form>=2&&!keptEmbeddingTests;
@@ -30685,7 +30756,10 @@ final class Bindings{
 					Table!(uint,Result) expandedMemo; Table!(uint,bool) expandedActive,expandedOpened;
 					swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened);
 					scope(exit){ swap(memo,expandedMemo); swap(active,expandedActive); swap(opened,expandedOpened); }
-					auto test=kernelTest(kernel,form); return presentReplay(test.id,visit(test,depth+1),depth);
+					auto test=kernelTest(kernel,form); auto replay=presentReplay(test.id,visit(test,depth+1),depth); uint masks;
+					// Under a given weight, as polynomials in the masks that it reads.
+					auto read_=given&&replay.output!=uint.max?unitMasks(replay.output,masks):replay.output;
+					return read_==replay.output?replay:Result(read_,emit(BindingRule.trans,test.id,read_,replay.proof,masks));
 				}
 				BoundTerm written; uint e,g; uint[] tests; uint forms=second?6:4;
 				// A trial that misses, and the forward search before the trials.
@@ -30734,7 +30808,14 @@ final class Bindings{
 					if(replayedTests()) return true;
 					forwardSearch=missed; return false;
 				}
-				if(missedTrial){
+				bool split;
+				if(given&&(missedTrial||!testsAgree())){
+					auto once=tests,search=forwardSearch;
+					splitTests=true; forms=6; forwardSearch=beforeTrials; split=replayedTests();
+					if(!split){ splitTests=false; forms=4; tests=once; forwardSearch=search; }
+				}
+				if(split){}
+				else if(missedTrial){
 					if(!keptTests(beforeTrials)) return miss;
 				}else if(!testsAgree()){
 					bool agreed;
@@ -31003,8 +31084,22 @@ final class Bindings{
 					}
 					reading~=cast(uint)guardTests.length;
 				}
+				// A given weight: its two points, whether the tests are read apart, and
+				// the proofs of its values there and that it is there at every point.
+				uint weightReading=uint.max;
+				if(given){
+					uint[] shown;
+					foreach(k;0..2){
+						auto point=scalar(outer,ends[k]),value=visit(apply(at(weighted.a),point),depth+1); Number v;
+						if(nodes[value.output].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[value.output].data),v)||(k?!v.re.one:!v.re.zero)) return miss;
+						shown~=[point.id,value.proof];
+					}
+					auto inside=at(nodes[weighted.a].a),everywhere=visit(lambda(defined(inside)),depth+1);
+					if(everywhere.output!=lambda(scalar(context(inside),arena.boolean(true))).id) return miss;
+					massReadings~=shown~[everywhere.proof,splitTests?1:0]; weightReading=cast(uint)(massReadings.length-1);
+				}
 				massReadings~=reading;
-				return Result(target.id,emit(second?BindingRule.fixedDrawSecond:BindingRule.fixedDrawMoment,t.id,target.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
+				return Result(target.id,emit(second?BindingRule.fixedDrawSecond:BindingRule.fixedDrawMoment,t.id,target.id,weightReading,uint.max,cast(uint)(massReadings.length-1)));
 			}catch(Exception) return miss;
 		}
 		// The source of an observation can become an ordinary recursion
@@ -47573,7 +47668,25 @@ final class Bindings{
 					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
 					Sort sort; enforce(pool.scalarSort(element,sort),"missing point of a draw");
 					string p0,p1,hw,hp0,hp1;
-					switch(sort){
+					auto weight="(fun v => "~name(nodes[weighted.a].a)~".eval ξ (Binding.Env.cons (a := "~leanType(element)~") (some v) ρ))";
+					// A given weight: its points, and the proofs of its values there and
+					// that it is there everywhere.
+					uint[] given; if(p.left!=uint.max) given=result.massReadings[p.left];
+					bool splitTests=given.length&&given[5]; size_t stride=splitTests?7:5;
+					if(given.length){
+						string literal(uint id){
+							auto value=arena.at(nodes[id].data);
+							if(sort==Sort.boolean) return value==arena.boolean(true)?"true":"false";
+							Number v; enforce(literalNumber(value,v)&&v.re.integral,"missing point of a weight");
+							auto k=to!string(v.re.integer);
+							return sort==Sort.natural?"("~k~" : ℕ)":sort==Sort.integer?"(("~k~" : ℤ))":"((("~k~" : ℤ)) : ℝ)";
+						}
+						p0=literal(given[0]); p1=literal(given[2]);
+						hw="(Recursion.weight_total "~sound(given[4])~")";
+						// The value of a weight at a point, a literal that may be embedded.
+						string valueAt(uint q,string v,string cast_){ return "("~sound(q)~".trans ((Numeric.calculate_sound ξ n"~to!string(nodes[result.proofs[q].to].data)~" ("~v~" : ℚ) rfl).trans (congrArg some Rat.cast_"~cast_~")))"; }
+						hp0=valueAt(given[1],"0","zero"); hp1=valueAt(given[3],"1","one");
+					}else switch(sort){
 						case Sort.natural:p0="(0 : ℕ)"; p1="(1 : ℕ)"; hw="Recursion.weight_natural"; hp0="Recursion.weight_natural_zero"; hp1="Recursion.weight_natural_one"; break;
 						case Sort.integer:p0="(0 : ℤ)"; p1="(1 : ℤ)"; hw="Recursion.weight_integer"; hp0="Recursion.weight_integer_zero"; hp1="Recursion.weight_integer_one"; break;
 						case Sort.real_:p0="((0 : ℤ) : ℝ)"; p1="((1 : ℤ) : ℝ)"; hw="(fun x => ⟨x, rfl⟩)"; hp0="(congrArg some Int.cast_zero)"; hp1="(congrArg some Int.cast_one)"; break;
@@ -47607,6 +47720,12 @@ final class Bindings{
 						strict=true;
 						return "("~sound(first)~".trans ("~strictPolynomialProof(x,y)~".trans "~sound(second)~".symm))";
 					}
+					// The moments of a kernel at a point and the affine ones, also from the
+					// tests where the weight of the point is not zero and where it is.
+					string momentsAt(const(uint)[] t,string[] variables){
+						if(!splitTests) return at_(agree(t[2],t[3]),variables);
+						return "(Recursion.split_weight ("~hw~" a) "~at_(agree(t[2],t[3]),variables)~" "~at_(agree(t[4],t[5]),variables)~")";
+					}
 					string affine(uint id,string[] points,string[] pointTypes){
 						auto q=nodes[id];
 						switch(q.op){
@@ -47622,10 +47741,10 @@ final class Bindings{
 								if(!depends(at(q.a),1+cast(uint)points.length))
 									return "(Recursion.Draw.affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
 								size_t found=size_t.max;
-								for(size_t j=4;j+4<reading.length-expandedTail;j+=5) if(reading[j]==q.b) found=j;
+								for(size_t j=4;j+stride-1<reading.length-expandedTail;j+=stride) if(reading[j]==q.b) found=j;
 								enforce(found!=size_t.max,"missing moments of a kernel of a draw");
-								auto t=reading[found+1..found+5];
-								auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
+								auto t=reading[found+1..found+stride];
+								auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=momentsAt(t,["P","x"]~points~["a"]);
 								// A kernel whose compositions have real results reads them
 								// through the charts of the real line: at two point masses
 								// they are its compositions.
@@ -47645,7 +47764,7 @@ final class Bindings{
 								}
 								auto hm="(fun P x a b => "~masses~")";
 								auto ha="(fun P x a => "~moments~")";
-								return "(Recursion.Draw.affine_bind_call "~hw~" "~hp0~" "~hp1~" "~kernel~" "~hm~" "~ha~")";
+								return "(Recursion.Draw.affine_bind_call (p0 := "~p0~") (p1 := "~p1~") "~hw~" "~hp0~" "~hp1~" "~kernel~" "~hm~" "~ha~")";
 							}
 							default:enforce(false,"missing draw of a recursion"); assert(0);
 						}
@@ -47668,7 +47787,6 @@ final class Bindings{
 						rows="("~sound(reading[0])~".trans ("~sameRowsProof(x,reading[3])~".trans ("~strippedRowsProof(reading[3],result.proofs[stripped].from,testProofs)~
 							".trans ("~sound(stripped)~".trans "~sound(reading[1])~".symm))))";
 					}
-					auto weight="(fun v => "~name(nodes[weighted.a].a)~".eval ξ (Binding.Env.cons (a := "~leanType(element)~") (some v) ρ))";
 					if(pickRecursion(nodes[recursion].a)||closedMomentFixed(nodes[recursion].a)){
 						// A recursion that draws naturals below its argument: its draws read
 						// no calls, and its compositions whose sources call it are calls.
@@ -47696,11 +47814,11 @@ final class Bindings{
 										return closed&&realComposed(id)?"("~pk~"affine_rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
 									enforce(nodes[q.a].op==BoundOp.apply&&(closed||!realComposition(nodes[q.b].a)),"a source that reads the recursion but is not a call");
 									size_t found=size_t.max;
-									for(size_t j=4;j+4<reading.length-2-expandedTail;j+=5) if(reading[j]==q.b) found=j;
+									for(size_t j=4;j+stride-1<reading.length-2-expandedTail;j+=stride) if(reading[j]==q.b) found=j;
 									enforce(found!=size_t.max,"missing moments of a kernel of a draw");
-									auto t=reading[found+1..found+5];
-									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
-									return "("~pk~(closed&&realComposed(id)?"affine_rbind_call ":"affine_bind_call ")~hw~" "~hp0~" "~hp1~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~"))";
+									auto t=reading[found+1..found+stride];
+									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=momentsAt(t,["P","x"]~points~["a"]);
+									return "("~pk~(closed&&realComposed(id)?"affine_rbind_call":"affine_bind_call")~" (p0 := "~p0~") (p1 := "~p1~") "~hw~" "~hp0~" "~hp1~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~"))";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
 							}
@@ -48041,6 +48159,12 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Binding.mul_mask_within "~v(masked.a)~" "~v(masked.b)~" "~v(factor)~" "~(left?"true":"false")~
 						" (fun hc => Binding.ne_none_of_defined (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ) "~holds(result.proofs[p.left].to)~"))";
 					break;
+				}
+				case BindingRule.maskUnit:{
+					auto m=nodes[p.from]; Number v; enforce(literalNumber(arena.at(nodes[m.b].data),v),"missing masked literal");
+					auto unit=nodes[nodes[p.to].a].b;
+					proof=".ofEq (fun ξ ρ => Recursion.mask_unit ("~name(m.a)~".eval ξ ρ) (Numeric.calculate_sound ξ n"~to!string(nodes[m.b].data)~" "~SourceCertificates.q(v.re)~" rfl)"~
+						" ((Numeric.calculate_sound ξ n"~to!string(nodes[unit].data)~" (1 : ℚ) rfl).trans (congrArg some Rat.cast_one)))"; break;
 				}
 				case BindingRule.guardAbsorbed:{
 					bool right; bool[] guardPath,strictOperands; uint guarded;
