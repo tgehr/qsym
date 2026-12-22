@@ -7216,6 +7216,27 @@ final class Bindings{
 		}
 		return true;
 	}
+	// The same for two conditions that are terms, as those of a guard
+	// around a summand are at a point of the axis that is a variable:
+	// there the conditions that do not mention the axis stand together in
+	// one term.
+	private bool reorderedTerm(Term a,Term b,uint depth=0){
+		if(a==b) return true;
+		if(depth>16) return false;
+		auto op=arena.view(a).op==Op.and_?Op.and_:Op.or_;
+		if(arena.view(a).op!=op||arena.view(b).op!=op) return false;
+		Term[] left,right;
+		void operands(Term t,ref Term[] parts){ auto v=arena.view(t); if(v.op==op){ operands(arena.at(v.a),parts); operands(arena.at(v.b),parts); }else parts~=t; }
+		operands(a,left); operands(b,right);
+		if(left.length!=right.length||left.length>16) return false;
+		auto used=new bool[right.length];
+		foreach(l;left){
+			bool found;
+			foreach(i,r;right) if(!used[i]&&reorderedTerm(l,r,depth+1)){ used[i]=found=true; break; }
+			if(!found) return false;
+		}
+		return true;
+	}
 	private Term scalarBody(BoundTerm term,Term argument,Term[] outer=null){
 		auto n=node(term);
 		if(n.op==BoundOp.scalar) return arena.at(n.data);
@@ -24542,6 +24563,16 @@ final class Bindings{
 		// such a guard; the observations read it where it has the negations
 		// of the bounds in their order, and it has not where one of them
 		// implies the rest, `x<a∨x≠0` around `[a≤x∧x≤1]·x⁻¹`.
+		// A guard that is neither may be the domain with its conditions in
+		// another order, as around a whole weight: `0≤x∨b≠0∧v≠0` around
+		// a summand whose domain is written `0≤x∨v≠0∧b≠0`, the side of
+		// an absolute value beside another summand, and
+		// `1<y∨(y≤0∨v≠0)` for `y≤0∨(1<y∨v≠0)`, an interval beside a
+		// point. It says nothing either where the domain implies it: the
+		// second certificate is then that `¬domain∨guard` is the literal
+		// true, and it is marked `implied`. The two are compared as terms
+		// at a point of the axis that is a variable, where the conditions
+		// that do not mention the axis stand together in one term.
 		static struct OwnDomain{ bool holds; ScalarDomain[] checks; }
 		OwnDomain[] ownDomains; Table!(uint,uint) ownDomainAt;
 		bool ownDomain(uint id,out ScalarDomain[] checks){
@@ -24558,8 +24589,17 @@ final class Bindings{
 			found=[ScalarDomain(value,domain,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar)];
 			if(restoreBody(domain.output,inner,argument).id!=top.a){
 				try{ written=simplify(arena,domain.output,opts); total=simplifyDomain(arena,domain.output,[],opts); }catch(Exception){ return false; }
-				if(written.exhausted||total.exhausted||restoreBody(written.output,inner,argument).id!=top.a) return false;
-				found~=ScalarDomain(domain.output,total,written,index,Sort.real_,[],BoundOp.scalar);
+				if(written.exhausted||total.exhausted) return false;
+				if(restoreBody(written.output,inner,argument).id==top.a) found~=ScalarDomain(domain.output,total,written,index,Sort.real_,[],BoundOp.scalar);
+				else{
+					auto standing=scalarBody(at(top.a),argument); if(standing==Term.init) return false;
+					if(!reorderedTerm(standing,domain.output)&&!reorderedTerm(standing,written.output)) return false;
+					auto either=arena.or_(arena.not_(domain.output),standing); ScalarResult holds,everywhere;
+					try{ holds=simplify(arena,either,opts); everywhere=simplifyDomain(arena,either,[],opts); }catch(Exception){ return false; }
+					if(holds.exhausted||everywhere.exhausted||!holds.traced||holds.output!=arena.boolean(true)||everywhere.output!=arena.boolean(true)) return false;
+					auto implication=ScalarDomain(either,everywhere,holds,index,Sort.real_,[],BoundOp.scalar); implication.implied=true;
+					found~=implication;
+				}
 			}
 			ownDomains[ownDomainAt.get(id,uint.max)]=OwnDomain(true,found); checks=found; return true;
 		}
@@ -39508,6 +39548,25 @@ final class Bindings{
 		if(s.pieces.length){
 			// A summand between bounds of its own, or the two cases of bounds
 			// that compete, each such a summand.
+			// A value under the guard of its own domain is the value at the
+			// point `x`: the guard is the domain as the simplifier writes
+			// it, or the normal form of that domain, or it is implied by
+			// the domain. The certificates are those from `first` on.
+			string ownEquation(ScalarDomain[] checks,uint first){
+				enforce(first!=uint.max&&checks.length,"missing guard that is the domain of a summand");
+				auto check=checks[0];bool written=checks.length==2;
+				auto env="({ ξ with real := fun i => if i = "~to!string(check.variable)~" then x else ξ.real i })";
+				string at_(Term t){return "(n"~to!string(t.id)~".eval "~env~")";}
+				auto domain=at_(check.result.output);
+				if(written&&checks[1].implied){
+					auto second="QSym.BindingScalar"~to!string(first+1);
+					return "(Distribution.StepSource.guard_implied "~at_(check.input)~" "~domain~" "~at_(arena.at(arena.view(checks[1].input).b))~" (QSym.BindingScalar"~to!string(first)~
+						".DomainCertificate.domain_correct "~env~") rfl (LinearRecurrence.known ("~second~".DomainCertificate.domain_correct "~env~") ("~second~".ValueCertificate.refinement "~env~")))";
+				}
+				auto as=written?at_(checks[1].value.output):domain;
+				return "(Distribution.StepSource.guard_domain "~at_(check.input)~" "~domain~" "~as~" (QSym.BindingScalar"~to!string(first)~".DomainCertificate.domain_correct "~env~") "~
+					(written?"(QSym.BindingScalar"~to!string(first+1)~".ValueCertificate.refinement "~env~")":"(Value.refines_refl "~domain~")")~")";
+			}
 			string summand_(IntegralSolution piece){
 				if(piece.existing.length){
 					// An observation by itself, with the certificates that its
@@ -39552,12 +39611,7 @@ final class Bindings{
 					auto q=nodes[piece.from[0]];
 					enforce(q.op==BoundOp.guard&&piece.pieces.length==1&&piece.pieces[0].from[0]==q.b&&piece.ownAt!=uint.max&&piece.ownChecks.length,
 						"missing guard that is the domain of a summand");
-					auto check=piece.ownChecks[0];bool written=piece.ownChecks.length==2;
-					auto env="({ ξ with real := fun i => if i = "~to!string(check.variable)~" then x else ξ.real i })";
-					string at_(Term t){return "(n"~to!string(t.id)~".eval "~env~")";}
-					auto domain=at_(check.result.output),as=written?at_(piece.ownChecks[1].value.output):domain;
-					auto same="(Distribution.StepSource.guard_domain "~at_(check.input)~" "~domain~" "~as~" (QSym.BindingScalar"~to!string(piece.ownAt)~".DomainCertificate.domain_correct "~env~") "~
-						(written?"(QSym.BindingScalar"~to!string(piece.ownAt+1)~".ValueCertificate.refinement "~env~")":"(Value.refines_refl "~domain~")")~")";
+					auto same=ownEquation(piece.ownChecks,piece.ownAt);
 					return "(Distribution.StepSource.Piece.of_domain (f := "~functionAt(piece.from[0])~") (v := "~functionAt(q.b)~") "~summand_(piece.pieces[0])~" (fun x => "~same~"))";
 				}
 				if(piece.guarded){
@@ -39596,12 +39650,7 @@ final class Bindings{
 					return spreading.proof;
 				}
 				auto q=nodes[id];enforce(q.op==BoundOp.guard&&q.b==r.to&&r.at!=uint.max&&r.checks.length,"missing guard that is the domain of a summand");
-				auto check=r.checks[0];bool written=r.checks.length==2;
-				auto env="({ ξ with real := fun i => if i = "~to!string(check.variable)~" then x else ξ.real i })";
-				string at_(Term t){return "(n"~to!string(t.id)~".eval "~env~")";}
-				auto domain=at_(check.result.output),as=written?at_(r.checks[1].value.output):domain;
-				return "(Distribution.StepSource.guard_domain "~at_(check.input)~" "~domain~" "~as~" (QSym.BindingScalar"~to!string(r.at)~".DomainCertificate.domain_correct "~env~") "~
-					(written?"(QSym.BindingScalar"~to!string(r.at+1)~".ValueCertificate.refinement "~env~")":"(Value.refines_refl "~domain~")")~")";
+				return ownEquation(r.checks,r.at);
 			}
 			// The summands in the order of the rule, with the sum around them.
 			size_t next,split,another;bool guarded;
@@ -39701,12 +39750,7 @@ final class Bindings{
 					auto q=nodes[piece.from[0]];
 					enforce(q.op==BoundOp.guard&&piece.pieces.length==1&&piece.pieces[0].from[0]==q.b&&piece.ownAt!=uint.max&&piece.ownChecks.length,
 						"missing guard that is the domain of a summand");
-					auto check=piece.ownChecks[0];bool written=piece.ownChecks.length==2;
-					auto env="({ ξ with real := fun i => if i = "~to!string(check.variable)~" then x else ξ.real i })";
-					string at_(Term t){return "(n"~to!string(t.id)~".eval "~env~")";}
-					auto domain=at_(check.result.output),as=written?at_(piece.ownChecks[1].value.output):domain;
-					return "("~src~"guard_domain "~at_(check.input)~" "~domain~" "~as~" (QSym.BindingScalar"~to!string(piece.ownAt)~".DomainCertificate.domain_correct "~env~") "~
-						(written?"(QSym.BindingScalar"~to!string(piece.ownAt+1)~".ValueCertificate.refinement "~env~")":"(Value.refines_refl "~domain~")")~")";
+					return ownEquation(piece.ownChecks,piece.ownAt);
 				}
 				auto top=s.over[0];
 				parts=Parts.init;between(top.own?top.pieces[0]:top,true,true);auto f=parts;

@@ -2629,7 +2629,9 @@ private Case[] cases(){
 	Case("PositiveSumAbsolute","∫dx abs(x)·exp(-k·x^2)·λ[x]","ℝ","guard(0<k,k⁻¹)"),
 	Case("PositiveSumSigns","∫dx (exp(-x^2/(2·v))-exp(-x^2/(2·w)))·λ[x]","ℝ"),
 	Case("PositiveSumScaled","∫dx (p·exp(-x^2/(2·v))+q·exp(-x^2/(2·w)))·λ[x]","ℝ"),
-	Case("PositiveSumOrder","∫dx (exp(-abs(x)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ"),
+	Case("PositiveSumOrder","∫dx (exp(-abs(x)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,2·b+sqrt(2·v·π))"),
+	Case("PositiveSumOrderKink","∫dx (exp(-abs(x-m)/b)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧0<v,1/2·sqrt(2·v·π)·erfc(-m·(1/2)·sqrt(2·v⁻¹))+1/2·sqrt(2·v·π)·erfc(m·(1/2)·sqrt(2·v⁻¹))+2·b)"),
+	Case("PositiveSumOrderThree","∫dx (exp(-abs(x)/b)+exp(-abs(x)/c)+exp(-x^2/(2·v)))·λ[x]","ℝ","guard(0<b∧(0<c∧0<v),2·b+2·c+sqrt(2·v·π))"),
 	Case("GivenSpreadAbsolute","∫dx abs(x)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2)"),
 	Case("GivenSpreadKink","∫dx abs(x-t)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2·exp(-(s^2)⁻¹·(1/2)·t^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-t·(1/2)·sqrt(2·(s^2)⁻¹))-t·(1/2)·abs(s)·sqrt(2·π)·erfc(t·(1/2)·sqrt(2·(s^2)⁻¹))))"),
 	Case("GivenSpreadShifted","∫dx abs(x-1)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,-m·(1/2)·abs(s)·sqrt(2·π)·erfc((m-1)·(1/2)·sqrt(2·(s^2)⁻¹))+m·(1/2)·abs(s)·sqrt(2·π)·erfc((-m+1)·(1/2)·sqrt(2·(s^2)⁻¹))+2·s^2·exp(-(s^2)⁻¹·(1/2)·m^2+m·(s^2)⁻¹-(s^2)⁻¹·(1/2))+1/2·abs(s)·sqrt(2·π)·erfc((m-1)·(1/2)·sqrt(2·(s^2)⁻¹))-1/2·abs(s)·sqrt(2·π)·erfc((-m+1)·(1/2)·sqrt(2·(s^2)⁻¹)))"),
@@ -3710,8 +3712,8 @@ private Case[] cases(){
 	Case("PartialPointFunction","λ(t:ℝ).∫dy [0≤y]·[y≤1]·([y≠0]·((t-y)/v)+[y=0]·(t/v))·λ[y]","ℝ→ℝ","λ(t:{t:ℝ | v≠0}). t·v⁻¹-v⁻¹·(1/2)"),
 	Case("PartialPointParameter","λ(t:ℝ).∫dy [0≤y]·[y≤1]·([y≠t]·(y/v)+[y=t]·(1/v))·λ[y]","ℝ→ℝ","λ(t:{t:ℝ | v≠0}). v⁻¹·(1/2)"),
 	Case("PartialPointDensity","λ(v:ℝ).massD(weightD(λ(y:ℝ).[0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·(1/v)),lebesgueD()))","ℝ→ℝ","λ(v:{v:ℝ | v≠0}). v⁻¹·(1/2)"),
-	Case("PartialPointOther","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·(1/w))·λ[y]","ℝ"),
-	Case("PartialPointMore","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·sqrt(v))·λ[y]","ℝ"),
+	Case("PartialPointOther","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·(1/w))·λ[y]","ℝ","(guard(w≠0,(0:ℝ)))-v⁻¹·(1/2)+v⁻¹"),
+	Case("PartialPointMore","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/v)+[y=0]·sqrt(v))·λ[y]","ℝ","(guard(0≤v,(0:ℝ)))-v⁻¹·(1/2)+v⁻¹"),
 	Case("PartialPointFront","∫dy [0≤y]·[y≤1]·[y≠c]·(1/v)·λ[y]","ℝ","guard(v≠0,v⁻¹)"),
 	Case("PartialPointUpper","∫dy [0≤y]·[y≤1]·([y<1]·(y/v)+[1≤y]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
 	Case("PartialPointOffset","∫dy [0≤y]·[y≤1]·([y≠1/c]·(y/v)+[y=1/c]·(1/v))·λ[y]","ℝ"),
@@ -11249,20 +11251,37 @@ private void run(string directory){
 		// the domains of the two weights have one normal form. That step
 		// is taken last of all, and only where the weight without the
 		// exclusion can be observed. A weight that asks at the excluded
-		// point for more than beside it stays,
+		// point for more than beside it is no such weight,
 		// `[y≠0]·((-y+1)·v⁻¹)+[y=0]·w⁻¹`: for `w=0` its observation is
 		// missing and the one without the exclusion is not. Left as it
-		// is, too: the term of an exclusion whose slope is not a number,
+		// is: the term of an exclusion whose slope is not a number,
 		// `c·y≠1`. An exclusion in front of the whole weight,
 		// `[y≠c]·v⁻¹`, does not ask for `v⁻¹` at the point: the two
 		// domains differ there, and both are fronts between the bounds,
 		// which the step for the guard of a domain reads. Cases at the
 		// upper end stay the comparisons `[y<1]` and `[1≤y]`, with no
 		// exclusion to find.
+		//
+		// Where the point is the lower end of the bounds the two cases
+		// are an interval and a point, `[0<y∧y≤1]·a` and `[y=0]·b`, as
+		// those at the upper end are. The spread weight has the interval
+		// under the guard of its domain with the conditions in another
+		// order than the simplifier writes that domain in,
+		// `1<y∨(y≤0∨v≠0)` for `y≤0∨(1<y∨v≠0)`, and no observation
+		// read such a summand.
+		// It is read now, where the domain implies the guard: by the
+		// certificate that `¬domain∨guard` is true, as around a whole
+		// weight. So the weight is spread before the step for an
+		// excluded point is asked, and its summands are observed each
+		// by itself, given the guard that left the weight where there
+		// is one. The point is a summand that is zero wherever it
+		// exists: the weight that asks there for more than beside it
+		// has its closed form too, with the guard of `w⁻¹` or of
+		// `sqrt(v)` around that zero.
 		if(c.name.indexOf("PartialPoint")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="PartialPoint"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Other","More","Offset");
+			bool retained=among("Offset");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// The cases at the upper end have no exclusion: their guards
 			// are raised past the masks, each to a domain that is read.
@@ -11271,9 +11290,16 @@ private void run(string directory){
 			// that the step for a front is asked for; the guards of its
 			// summands go under the guard of the sum, `RepeatedGuard…`.
 			bool raised=among("Upper","Front","Summand");
-			enforce(has("Distribution.DensityProgram.mass_null_point_partial ")!=(retained||raised),c.name~" excluded point of weights that are missing together");
+			// The cases at the lower end are an interval and a point,
+			// the interval under the guard of its domain in another
+			// order.
+			bool ends=among("","Cases","Logarithm","Root","Product","Sum","Function","Density","Other","More");
+			enforce(has("Distribution.DensityProgram.mass_null_point_partial ")!=(retained||raised||ends),c.name~" excluded point of weights that are missing together");
 			// The domains of the two weights have one normal form.
-			enforce(has("(fun x => Option.some.inj (Eq.trans (Eq.symm (QSym.BindingScalar")!=(retained||raised),c.name~" domains of the two weights");
+			enforce(has("(fun x => Option.some.inj (Eq.trans (Eq.symm (QSym.BindingScalar")!=(retained||raised||ends),c.name~" domains of the two weights");
+			enforce(has("Distribution.StepSource.guard_implied ")==ends&&(!ends||has("Distribution.StepSource.Piece.of_domain ")),c.name~" summand under the guard of its domain in another order");
+			enforce(!ends||has("Distribution.DensityProgram.mass_pointwise ")&&has("Distribution.DensityProgram.presentation_mass_rest "),c.name~" interval and point observed each by itself");
+			enforce(!ends||has("Distribution.StepSource.guard_given ")!=among("Other","More"),c.name~" summands that add given the guard");
 		}
 		// A guard that does not mention the axis on a summand or on a
 		// factor of a weight, under the mask of the bounds. The
@@ -12388,20 +12414,32 @@ private void run(string directory){
 		// are taken where they are such observations. The mask of a bound
 		// in front of the sum goes under it, and the guards of the values
 		// leave the sum. Kept: a difference, and coefficients that are
-		// terms, where a summand may be negative; and a summand under the
-		// guard of its domain with the conditions in another order.
+		// terms, where a summand may be negative.
+		//
+		// A weight is split at its absolute values only where its sides
+		// are such summands. Beside a summand with a condition of its
+		// own, `exp(-abs(x)/b)+exp(-x^2/(2·v))`, a side stands under the
+		// guard of its domain with the conditions in another order,
+		// `0≤x∨b≠0∧v≠0` where the simplifier writes that domain
+		// `0≤x∨v≠0∧b≠0`, and the weight kept its integral. A summand
+		// under such a guard is the summand where the domain implies
+		// the guard, which is one certificate more: that `¬domain∨guard`
+		// is true, as around a whole weight. So a Laplace kernel beside
+		// a Gaussian, with its kink at zero or at a term, and two of
+		// them: `PositiveSumOrder…`.
 		if(c.name.indexOf("PositiveSum")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="PositiveSum"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Signs","Scaled","Order"),sides=among("Laplace","LaplaceTwo","Absolute");
+			bool order=among("Order","OrderKink","OrderThree");
+			bool retained=among("Signs","Scaled"),sides=order||among("Laplace","LaplaceTwo","Absolute");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("Distribution.DensityProgram.presentation_mass_positive ")!=retained&&has("Distribution.StepSource.Positive.add ")!=retained,c.name~" sum of observations of weights that are nowhere negative");
 			enforce(has("Distribution.DensityProgram.positive_observed ")!=retained&&has("Distribution.StepSource.nonneg_of_abs ")!=retained,c.name~" absolute value of the weight written as the weight");
 			enforce(has("Distribution.BorelReal ")!=retained,c.name~" measurable by its form");
-			enforce(has("Value.mask_add ")==among("HalfLine","Above","Rates","Mixed","LaplaceTwo"),c.name~" mask of the bound under the sum");
+			enforce(has("Value.mask_add ")==(order||among("HalfLine","Above","Rates","Mixed","LaplaceTwo")),c.name~" mask of the bound under the sum");
 			enforce(has("Distribution.DensityProgram.GuardedSum.sound ")==(sides||among("Rates","Mixed")),c.name~" guards of the values out of the sum");
 			enforce(has("Distribution.DensityProgram.mass_pointwise ")==sides,c.name~" split where the absolute value changes sign");
-			enforce(has("Distribution.StepSource.Positive.of_same ")==among("LaplaceTwo"),c.name~" side that is the sum of the summands under its mask");
+			enforce(has("Distribution.StepSource.Positive.of_same ")==(order||among("LaplaceTwo")),c.name~" side that is the sum of the summands under its mask");
 		}
 		// A weight that is spread under a guard. An absolute value beside a
 		// Gaussian whose curvature is a term, `abs(x-t)·exp(-x^2/(2·s^2))`,
