@@ -2322,7 +2322,7 @@ private Case[] cases(){
 	Case("AloneNormal","∫dx ([0≤x]*[x≤1]+e^(-(x-m)^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ","guard(0<v,(2:ℝ))"),
 	Case("AloneMixture","∫dx (e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+e^(-(x-n)^2/(2*w))/sqrt(2*π*w))/2*λ[x]","ℝ","guard(0<v∧0<w,(1:ℝ))"),
 	Case("AloneMixtureMean","∫dx x*(e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+e^(-(x-n)^2/(2*w))/sqrt(2*π*w))/2*λ[x]","ℝ","guard(0<v∧0<w,m·(1/2)+n·(1/2))"),
-	Case("AloneMixtureWeights","∫dx (p*e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+(1-p)*e^(-(x-n)^2/(2*w))/sqrt(2*π*w))*λ[x]","ℝ","guard(0<v∧0<w,[p≠0]·p+[p≠1]·(-p+1))"),
+	Case("AloneMixtureWeights","∫dx (p*e^(-(x-m)^2/(2*v))/sqrt(2*π*v)+(1-p)*e^(-(x-n)^2/(2*w))/sqrt(2*π*w))*λ[x]","ℝ","guard(0<v∧0<w,(1:ℝ))"),
 	Case("AloneFronted","∫dx ([0≤x]*[x≤1]+[0<d]*e^(-(x-m)^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ","guard(d≤0∨0<v,[0<d]·(guard(0<v,(1:ℝ)))+1)"),
 	Case("AloneFunction","λ(t:ℝ).∫dx ([0≤x]*[x≤t]+e^(-x^2/(2*v))/sqrt(2*π*v))*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | 0<v}). [0≤t]·t+1"),
 	Case("FrontGuardSummand","∫dx ([0≤x]·[x≤1]+guard(0<v,exp(-x^2)))·λ[x]","ℝ","(guard(0<v,sqrt(π)))+1"),
@@ -2518,7 +2518,7 @@ private Case[] cases(){
 	Case("CurvatureScale","∫dx c*exp(-a*x^2)*λ[x]","ℝ","[c≠0]·(c·sqrt(a⁻¹·π))"),
 	Case("CurvatureRoot","∫dx sqrt(c)*exp(-a*x^2)*λ[x]","ℝ","guard(c=0∨0<c∧0<a,[c≠0]·sqrt(c·a⁻¹·π))"),
 	Case("CurvatureScaleFunction","λ(a:ℝ).∫dx c*exp(-a*x^2)*λ[x]","ℝ→ℝ","λ(a:{a:ℝ | c=0∨0<a}). [c≠0]·(c·sqrt(a⁻¹·π))"),
-	Case("CurvatureScaleNormal","∫dx c*exp(-x^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ","guard(0<v,[c≠0]·c)"),
+	Case("CurvatureScaleNormal","∫dx c*exp(-x^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ","guard(0<v,c)"),
 	Case("CurvaturePolynomial","∫dx x^2*exp(-a*x^2)*λ[x]","ℝ","a⁻¹·(1/2)·sqrt(a⁻¹·π)"),
 	Case("CurvatureMean","∫dx x*exp(-(x-m)^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ","guard(0<v,m)"),
 	Case("CurvatureSecond","∫dx x^2*exp(-(x-m)^2/(2*v))/sqrt(2*π*v)*λ[x]","ℝ","guard(0<v,m^2+v)"),
@@ -2593,7 +2593,7 @@ private Case[] cases(){
 		"guard(s≠0,(-s^6-3·s^4+s^2)·(1/2)·abs(s)·sqrt(2·π)·exp(1/2·s^2)·erfc((-s^2-1)·(1/2)·sqrt(2·(s^2)⁻¹))+(-s^6-s^4)·exp(-1-(s^2)⁻¹·(1/2)))"),
 	Case("CdfPolynomialOrigin","∫dx [0≤x]*x^2*exp(x-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,(s^4+s^2)·(1/2)·abs(s)·sqrt(2·π)·exp(1/2·s^2)·erfc(-1/2·s^2·sqrt(2·(s^2)⁻¹))+s^4)"),
 	Case("CdfPolynomialStrict","∫dx [1<x]*x*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,s^2·exp(-(s^2)⁻¹·(1/2)))"),
-	Case("CdfPolynomialScale","∫dx [0≤x]*t*x*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,[t≠0]·(t·s^2))"),
+	Case("CdfPolynomialScale","∫dx [0≤x]*t*x*exp(-x^2/(2*s^2))*λ[x]","ℝ","guard(s≠0,t·s^2)"),
 	Case("CdfPolynomialBelowScale","∫dx [x<b]*c*x*exp(m*x-x^2/v)*λ[x]","ℝ",
 		"guard(v≠0∧c=0∨0<v,[c≠0]·(c·(m·v·(1/4)·sqrt(v·π)·exp(v·(1/4)·m^2)·erfc((m·v·(1/2)-b)·sqrt(v⁻¹))-v·(1/2)·exp(b·m-v⁻¹·b^2))))"),
 	Case("CdfPolynomialFunction","λ(a:ℝ).∫dx [a≤x]*x*exp(-x^2/(2*s^2))*λ[x]","ℝ→ℝ","λ(a:{a:ℝ | s≠0}). s^2·exp(-(s^2)⁻¹·(1/2)·a^2)"),
@@ -3318,7 +3318,7 @@ private Case[] cases(){
 	Case("SumFactorsRealSquare","∫dx [0≤x]*[x≤1]*([x≤a]*x+[a<x]*2)^2*λ[x]","ℝ","[a<1∧0≤a]·(1/3·a^3)+[0≤a∧a<1]·(-4·a+4)+[1≤a]·(1/3)+[a<0]·4"),
 	Case("SumFactorsRealCube","∫dx [0≤x]*[x≤1]*([x≤a]*x+[a<x]*2)^3*λ[x]","ℝ","[a<1∧0≤a]·(1/4·a^4)+[0≤a∧a<1]·(-8·a+8)+[1≤a]·(1/4)+[a<0]·8"),
 	Case("SumFactorsMasked","∫dx [0≤x]*[x≤1]*([x≤a]*x)^2*λ[x]","ℝ","[a<1∧0≤a]·(1/3·a^3)+[1≤a]·(1/3)"),
-	Case("BehindBetween","∫dx [0≤x]*[x≤a]*[0<a]*λ[x]","ℝ","[0<a]·a"),
+	Case("BehindBetween","∫dx [0≤x]*[x≤a]*[0<a]*λ[x]","ℝ","[0≤a]·a"),
 	Case("BehindBetweenUniform","∫dx [0≤x]*[x≤a]*[0<a]*(1/a)*λ[x]","ℝ","[0<a]"),
 	Case("BehindBetweenUniformTerms","∫dx [a≤x]*[x≤b]*[a<b]*(1/(b-a))*λ[x]","ℝ","[a<b]"),
 	Case("BehindBetweenOther","∫dx [0≤x]*[x≤a]*[b≠0]*λ[x]","ℝ","[0≤a∧b≠0]·a"),
@@ -3410,7 +3410,7 @@ private Case[] cases(){
 	Case("Exclusion","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p=0])"),
 	Case("ExclusionDistance","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[128*x+sqrt(p)≤128]*[-r-x<-1]*[r≠x-1]*[0<x]*λ[x]","ℝ","guard(0≤p,[0<r]·([p≠0∧-r<-1/128·sqrt(p)]·([1<r∧p<16384]·(-1/128·sqrt(p)+1)+[r≤1]·(r-1/128·sqrt(p)))+[p≤0]·([r≤1]·r+[1<r])))"),
 	Case("ExclusionDistanceBeyond","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)<-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
-	Case("ExclusionDistanceEdge","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)≤-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,[r≤0∧(1/128·sqrt(p)≤r∧r≠0)]·(2·r))"),
+	Case("ExclusionDistanceEdge","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)≤-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,[r≤0∧1/128·sqrt(p)≤r]·(2·r))"),
 	Case("ExclusionAlone","∫dx [x≠c]*[x≤sqrt(p)]*[0≤x]*λ[x]","ℝ","guard(0≤p,sqrt(p))"),
 	Case("ExclusionTwo","∫dx [x≤1]*[x≠c]*[x≠d]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p=0])"),
 	Case("ExclusionSlope","∫dx [x≤1]*[2*x≠c+1]*[x+sqrt(p)≤1]*[0<x]*x*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(1/2·(-sqrt(p)+1)^2)+[p=0]·(1/2))"),
@@ -5055,7 +5055,7 @@ private Case[] cases(){
 	// A composition whose point mass reads its value through nested
 	// branches, or through a branch beside other addends, is strict in it.
 	Case("DiracSplitChoice","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ((if n≤1 then 2*v1 else 3*v1)+1))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
-	Case("DiracSplitNested","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(if n≤1 then v1+1 else if n≤3 then v1+2 else v1+3))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]+[floorN(n-1)≠0]·(2·floorN(min(floorN(n-1),2))+3·floorN(floorN(n-1)-2))+1:ℝ)"),
+	Case("DiracSplitNested","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(if n≤1 then v1+1 else if n≤3 then v1+2 else v1+3))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ(2·floorN(min(floorN(n-1),2))+3·floorN(floorN(n-1)-2)+[n≠0]+1:ℝ)"),
 	Case("DiracSplitDensity","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℝ).∫(r₁:ℝ).f(n sub 1)[r₁]·δ((if n≤1 then 2*r₁ else 3*r₁)+1)[r]","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
 	// A call that a branch of the value does not read is still drawn: a
 	// recursion on values that is defined everywhere reads it as defined.
@@ -5111,7 +5111,7 @@ private Case[] cases(){
 	Case("RandomLoopTupleMean","λ(p:ℕ×ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)=0 then δ(get(p,1)) else addD(scaleD(1/2,f((get(p,0) sub 1,get(p,1)))),scaleD(1/2,f((get(p,0) sub 1,get(p,1)+1)))))(p)))","ℕ^2→ℝ","λ(p:ℕ^2). ((get(p,1))+1/2·(get(p,0)):ℝ)"),
 	Case("RandomLoopThenMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),bindD((μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else addD(scaleD(1/2,f(n sub 1)(a)),scaleD(1/2,f(n sub 1)(a+1))))(n)(a),λ(x:ℕ).δ(2*x+1))))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (2·a+n+1:ℝ)"),
 	Case("RandomLoopWalkMean","λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else addD(scaleD(1/3,f(n sub 1)(a-1)),scaleD(2/3,f(n sub 1)(2*a+n))))(n)(a)))","ℕ→ℝ→ℝ","λ(n:ℕ). λ(a:ℝ). a·(5/3)^n+(5/3)^n·(n-2)+2"),
-	Case("RandomLoopParameterMean","λ(p:ℝ).λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else addD(scaleD(p,f(n sub 1)(a+1)),scaleD(1-p,f(n sub 1)(a))))(n)(a)))","ℝ→ℕ→ℝ→ℝ","λ(p:ℝ). λ(n:ℕ). λ(a:ℝ). a+[n≠0]·(p·n)"),
+	Case("RandomLoopParameterMean","λ(p:ℝ).λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else addD(scaleD(p,f(n sub 1)(a+1)),scaleD(1-p,f(n sub 1)(a))))(n)(a)))","ℝ→ℕ→ℝ→ℝ","λ(p:ℝ). λ(n:ℕ). λ(a:ℝ). p·n+a"),
 	Case("RandomLoopDieMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else bindD(sumD(λ(k:ℕ).if k<6 then scaleD(1/6,δ(k+1)) else zeroD(ℕ)),λ(t:ℕ).f(n sub 1)(a+t)))(n)(a)))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+7/2·n:ℝ)"),
 	Case("RandomLoopGeometricMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else bindD(sumD(λ(t:ℕ).scaleD((1/3)*(2/3)^t,δ(t))),λ(t:ℕ).f(n sub 1)(a+t)))(n)(a)))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+2·n:ℝ)"),
 	Case("RandomLoopUniformMean","λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else bindD(weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD()),λ(u:ℝ).f(n sub 1)(a+u)))(n)(a)))","ℕ→ℝ→ℝ","λ(n:ℕ). λ(a:ℝ). a+1/2·n"),
@@ -7555,7 +7555,7 @@ private Case[] cases(){
 	Case("UnitEmissionMissing","defined(massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else addD(f(n sub 1),undefined(Distribution(ℝ))))(1)))","𝔹","false"),
 	Case("UnitEmissionHigher","λ(h:ℝ→ℝ).λ(k:ℕ).massD(weightD(h,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((5:ℝ)) else addD(δ((2:ℝ)),f(n sub 1)))(k)))","(ℝ→ℝ)→ℕ→ℝ","λ(h:ℝ→ℝ). λ(k:ℕ). h(5)+[k≠0]·(h(2)·k)"),
 	Case("EmittingSeries","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then zeroD(ℝ) else addD(δ((3:ℝ)),scaleD(1/2,f(n sub 1))))(k))","ℕ→ℝ","λ(k:ℕ). (-2·(1/2)^k+2:ℝ)"),
-	Case("EmittingWeighted","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((5:ℝ)) else addD(scaleD(1/2,f(n sub 1)),δ((2:ℝ))))(k)))","ℕ→ℝ","λ(k:ℕ). [k=0]·5+[k≠0]·((1/2)^k+4)"),
+	Case("EmittingWeighted","λ(k:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((5:ℝ)) else addD(scaleD(1/2,f(n sub 1)),δ((2:ℝ))))(k)))","ℕ→ℝ","λ(k:ℕ). ((1/2)^k+4:ℝ)"),
 	Case("EmittingThousand","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else addD(δ((2:ℝ)),scaleD(1,f(n sub 1))))(1000))","ℝ","1001"),
 	Case("EmittingSigned","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then zeroD(ℝ) else addD(δ((3:ℝ)),scaleD(-1,f(n sub 1))))(k))","ℕ→ℝ","λ(k:ℕ). (-1/2·(-1)^k+1/2:ℝ)"),
 	Case("EmittingUnused","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else addD(undefined(Distribution(ℝ)),scaleD(undefined(ℝ),f(n sub 1))))(0))","ℝ","1"),
@@ -7655,7 +7655,7 @@ private Case[] cases(){
 	Case("DiscountVisitHole","defined(massD(weightD(λ(x:ℝ).(x-2)⁻¹,"~discountedAtoms("4")~")))","𝔹","false"),
 	Case("DiscountVisitHigher","λ(h:ℝ→ℝ).λ(k:ℕ).massD(weightD(h,"~discountedAtoms("k","1/2","δ((0:ℝ))")~"))","(ℝ→ℝ)→ℕ→ℝ"),
 	Case("DiscountVisitMissingIndex","defined(massD("~discountedAtoms("0 sub 1","-1")~"))","𝔹","false"),
-	Case("CapturedScale","λ(r:ℝ).λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD(r,f(n sub 1)))(k))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(k:ℕ). [k≠0]·r^k+[k=0]"),
+	Case("CapturedScale","λ(r:ℝ).λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD(r,f(n sub 1)))(k))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(k:ℕ). r^k"),
 	Case("CapturedScaleMoment","λ(r:ℝ).λ(k:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD(r⁻¹,f(n sub 1)))(k)))","ℝ→ℕ→ℝ","λ(r:ℝ). λ(k:{k:ℕ | k=0∨r≠0}). [k≠0]·(9·(r⁻¹)^k)+[k=0]·9"),
 	Case("CapturedScaleHundred","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD(undefined(ℝ),f(n sub 1)))(100))","ℝ","undefined(ℝ)"),
 	Case("CapturedScaleMissingIndex","λ(r:ℝ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((3:ℝ)) else scaleD(r,f(n sub 1)))(0 sub 1))","ℝ→ℝ","λ(r:ℝ). undefined(ℝ)"),
@@ -7795,7 +7795,7 @@ private Case[] cases(){
 	Case("FibreWeightsAfter","densityAtD("~emittedSteps("addD(scaleD(3,δ((0:ℝ))),lebesgueD())","scaleD(-(n:ℝ),δ((0:ℝ)))","","3")~",0)","ℝ","undefined(ℝ)"),
 	Case("FibreWeightsSymbolic","λ(k:ℕ).densityAtD("~emittedSteps("addD(scaleD(3,δ((0:ℝ))),lebesgueD())","scaleD(-(n:ℝ),δ((0:ℝ)))","","k")~",0)","ℕ→ℝ","λ(k:{k:ℕ | k≠0∧k·(-1/2·k-1/2)=-3}). (1:ℝ)"),
 	Case("FibreWeightsMillion","densityAtD("~emittedSteps("lebesgueD()","scaleD((n:ℝ),lebesgueD())","","1000000",true)~",2)","ℝ","500000500001"),
-	Case("FibreWeightsPolynomial","λ(k:ℕ).densityAtD("~emittedSteps("lebesgueD()","scaleD((n:ℝ)^2,lebesgueD())","","k")~",0)","ℕ→ℝ","λ(k:ℕ). ([k=0]+[k≠0]·(k·(k·(1/3·k+1/2)+1/6)+1):ℝ)"),
+	Case("FibreWeightsPolynomial","λ(k:ℕ).densityAtD("~emittedSteps("lebesgueD()","scaleD((n:ℝ)^2,lebesgueD())","","k")~",0)","ℕ→ℝ","λ(k:ℕ). (k·(k·(1/3·k+1/2)+1/6)+1:ℝ)"),
 	Case("FibreWeightsZero","densityAtD("~emittedSteps("lebesgueD()","scaleD((n:ℝ),undefined(Distribution(ℝ)))","","0")~",0)","ℝ","1"),
 	Case("FibreWeightsMissing","defined(densityAtD("~emittedSteps("lebesgueD()","scaleD((n:ℝ),undefined(Distribution(ℝ)))","","1")~",0))","𝔹","false"),
 	Case("FibreWeightsDefinedPrefix","densityAtD("~emittedSteps("lebesgueD()","scaleD(((n:ℝ)-3)⁻¹,lebesgueD())","","2")~",0)","ℝ","-1/2"),
@@ -9259,10 +9259,10 @@ private void run(string directory){
 				certificate.indexOf("Distribution.StepSource.mask_mask ")>=0,c.name);
 		if(c.name=="MaskRootCoordinate"||c.name=="MaskRootFraction"||c.name=="MaskRootPolynomial"||
 			c.name=="MaskRootThree"||c.name=="MaskRootOneKept"||c.name=="MaskRootAfterPartial")
-			enforce(certificate.indexOf("Distribution.StepSource.affine_mask_of_zero ")>=0,c.name);
+			enforce(certificate.indexOf("Distribution.StepSource.affine_mask_of_zero ")>=0||certificate.indexOf("_mask_removable ")>=0,c.name);
 		if(c.name=="MaskRootThree") enforce(certificate.indexOf("Value.mask_and_congr_right ")>=0,c.name);
 		if(c.name.indexOf("EraseMask")==0||c.name.indexOf("KeepMask")==0)
-			enforce((certificate.indexOf("Value.mask_nonzero_of_zero ")>=0)==(c.name.indexOf("EraseMask")==0),c.name);
+			enforce((certificate.indexOf("Value.mask_nonzero_of_zero ")>=0||certificate.indexOf("_mask_removable ")>=0)==(c.name.indexOf("EraseMask")==0),c.name);
 		if(c.name.indexOf("UnitEmission")==0||c.name=="EmittingThousand"){
 			enforce(certificate.indexOf("Distribution.observe_unit_countdown ")>=0,c.name~" accumulated emission");
 			if(c.name=="UnitEmissionMillion") enforce(certificate.length<60_000,c.name~" expanded recursive visits");
@@ -11981,7 +11981,8 @@ private void run(string directory){
 			enforce((certificate.indexOf("Distribution.StepSource.VanishMask.polynomial")>=0)==(maskPolynomial&&!maskScale),c.name~" mask of the coefficients");
 			enforce((certificate.indexOf("Distribution.StepSource.VanishMask.both")>=0)==(maskPolynomial&&maskScale),c.name~" mask of both");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce((text.indexOf("≠0]")>=0)==(maskScale||maskPolynomial),c.name~": "~text);
+			// A scale alone needs no test where it is not zero.
+			enforce((text.indexOf("≠0]")>=0)==(maskScale&&c.name!="CurvatureScaleNormal"||maskPolynomial),c.name~": "~text);
 			// The coefficient that cannot vanish is the first or a later one.
 			bool witness=terms&&!maskPolynomial;
 			enforce((certificate.indexOf("Distribution.StepSource.SomeNonvanishing.here")>=0)==witness,c.name~" coefficient that cannot vanish");

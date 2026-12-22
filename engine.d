@@ -1091,6 +1091,59 @@ package final class Engine{
 		}
 		return false;
 	}
+	// A term under a test that fails at one point, as x≠c, needs no test where
+	// it has there the value that the sum has without it: [x≠c]·E+[x=c]·F
+	// reads E where E and F agree at c, and [x≠c]·E where E is zero there.
+	// The premise is read under the equation of the point, by which the
+	// facts replace the variable.
+	private bool removable(Term t,uint ctx,out Proof result){
+		auto n=a.view(t),s=n.sort; if(!numeric(s)) return false;
+		bool masked(Term u,out Term p,out Term x){
+			auto v=a.view(u); if(v.op!=Op.mask) return false; p=a.at(v.a); x=a.at(v.b); return true;
+		}
+		// Whether the test is x≠c, and the masked term reads a variable of it.
+		bool point(Term p,Term x){
+			auto v=a.view(p); if(v.op!=Op.nonzero&&!(v.op==Op.builtin&&(v.value==Builtin.nonzeroN||v.value==Builtin.nonzeroZ||v.value==Builtin.nonzeroQ))) return false;
+			Table!(uint,bool) tested;
+			foreach(id;a.viewPostorder(p)){ budget.spend(); if(a.view(a.at(id)).op==Op.variable) tested.set(id,true); }
+			foreach(id;a.viewPostorder(x)){ budget.spend(); if(tested.get(id,false)) return true; }
+			return false;
+		}
+		// The premise p∨x=y, its work given back where it does not hold.
+		bool agrees(Law law,Term[] bindings,out Proof q){
+			auto i=instantiate(a,law,bindings);
+			foreach(c;i.conditions) if(c.defined&&!d.domain(i.before,c.term,ctx).found) return false;
+			auto before=budget.remaining,rewrites=rewritesLeft; auto exhausted=budget.exhausted;
+			Proof[] premises; bool holds=true;
+			foreach(c;i.conditions) if(!c.defined&&!c.literal){
+				auto one=go(c.term,ctx);
+				// Also with the embeddings spread, as of 2^n in ℝ.
+				if(one.after!=a.boolean(true)){ auto wide=embeddings.expand(c.term,ctx); if(wide.after!=c.term) one=d.trans(wide,go(wide.after,ctx),ctx); }
+				premises~=one; if(one.after!=a.boolean(true)){ holds=false; break; }
+			}
+			if(!holds||budget.exhausted&&!exhausted){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; return false; }
+			q=d.rule(i,premises,ctx); return true;
+		}
+		Law of(Law[5] laws){ return laws[s==Sort.real_?0:s==Sort.complex?1:s==Sort.natural?2:s==Sort.integer?3:4]; }
+		Term p,x,q,y;
+		if(masked(t,p,x)) return point(p,x)&&agrees(of([Law.real_mask_removable,Law.complex_mask_removable,Law.natural_mask_removable,Law.integer_mask_removable,Law.rational_mask_removable]),[p,x],result);
+		if(n.op==Op.add){
+			auto operands=d.regions.terms(t,Op.add,budget); if(operands.length<2) return false;
+			foreach(i,u;operands) if(u.count==1&&masked(u.term,p,x)&&point(p,x)) foreach(j,v;operands){
+				if(i==j||v.count!=1||!masked(v.term,q,y)||q!=a.not_(p)) continue;
+				Proof one; if(!agrees(of([Law.real_mask_absorbed,Law.complex_mask_absorbed,Law.init,Law.init,Law.init]),[p,x,y],one)) continue;
+				Operand[] rest; foreach(k,e;operands) if(k!=i&&k!=j) rest~=e;
+				if(!rest.length){ result=d.trans(d.ac(t,one.before,Op.add,ctx),one,ctx); return true; }
+				auto r=a.region(Op.add,s,rest),grouped=a.add(one.before,r);
+				result=d.trans(d.ac(t,grouped,Op.add,ctx),d.congr(grouped,[one,d.refl(r,ctx)],ctx),ctx); return true;
+			}
+			return false;
+		}
+		if(n.op!=Op.builtin||n.value!=Builtin.addN&&n.value!=Builtin.addZ&&n.value!=Builtin.addQ||!masked(a.at(n.a),p,x)||!masked(a.at(n.b),q,y)) return false;
+		if(q==a.not_(p)&&point(p,x)) return agrees(of([Law.init,Law.init,Law.natural_mask_absorbed,Law.integer_mask_absorbed,Law.rational_mask_absorbed]),[p,x,y],result);
+		if(p==a.not_(q)&&point(q,y)) return agrees(of([Law.init,Law.init,Law.natural_mask_absorbed_reversed,Law.integer_mask_absorbed_reversed,Law.rational_mask_absorbed_reversed]),[q,y,x],result);
+		return false;
+	}
 	private size_t guardCost(Term t){
 		size_t cost; Term[] pending=[t];
 		while(pending.length){
@@ -1592,6 +1645,7 @@ package final class Engine{
 				}
 			}
 			auto q=pairs(current,ctx);
+			if(q.after==current&&!probe&&!premiseDepth&&removable(current,ctx,ordered)) q=ordered;
 			if(q.after==current) q=errorBasis(current,ctx);
 			if(q.after==current&&!probe) q=rootBasis(current,ctx);
 			if(q.after==current) q=field.run(current,ctx);

@@ -442,6 +442,14 @@ private Case[] cases(){
 		Case("ArgumentPresentGuard","λ(v:ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).v(a+guard(defined(a),n))","λ(v:ℕ→ℝ). λ(n:ℕ). λ(a:ℕ). v(a+n)"),
 		Case("ArgumentPair","λ(v:ℕ×ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).v((a,guard(defined(a),n)))","λ(v:ℕ^2→ℝ). λ(n:ℕ). λ(a:ℕ). v(a,n)"),
 		Case("ArgumentAsWritten","λ(v:ℝ→ℝ).λ(x:ℝ).λ(y:ℝ).v(y*x*2)","λ(v:ℝ→ℝ). λ(x:ℝ). λ(y:ℝ). v(2·x·y)"),
+		// Values at one point that the term beside it has there.
+		Case("RemovableSquare","λ(a:ℝ).[a≠1]·(a^2+1)+[a=1]·2","λ(a:ℝ). a^2+1"),
+		Case("RemovableBranch","λ(a:ℝ).if a=1 then 2 else a+1","λ(a:ℝ). a+1"),
+		Case("RemovablePower","λ(a:ℝ).λ(b:ℝ).λ(n:ℕ).[a≠b]·(b^n-a^n)","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). -a^n+b^n"),
+		Case("RemovableNatural","λ(n:ℕ).[n≠1]·(2^n)+[n=1]·2","λ(n:ℕ). (2^n:ℝ)"),
+		Case("RemovableExponential","λ(a:ℝ).if a=0 then 1 else exp(a)","λ(a:ℝ). exp(a)"),
+		Case("RemovableNot","λ(a:ℝ).[a≠1]·(a^2+1)+[a=1]·3","λ(a:ℝ). [a≠1]·(a^2+1)+[a=1]·3"),
+		Case("RemovablePartial","λ(a:ℝ).[a≠0]·(1/a)","λ(a:ℝ). [a≠0]·a⁻¹"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

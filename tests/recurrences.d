@@ -96,8 +96,8 @@ private Case[] cases(){
 		// A forcing that changes with the index sums piece by piece.
 		Case("PiecewiseForcing","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n<3 then 1 else 2)","λ(n:ℕ). floorN(min(n,2))+2·floorN(n-2)"),
 		// Tests of zero and of nonzero bound the index of the sum too.
-		Case("PiecewiseZeroForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else f(n sub 1)+(if n=1 then 3 else 4)","λ(n:ℕ). ([n≠0]·(4·floorN(n-1)+3)+2:ℝ)"),
-		Case("PiecewiseZeroBelow","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤0 then 2 else f(n sub 1)+(if n≤1 then 3 else 4)","λ(n:ℕ). ([n≠0]·(4·floorN(n-1)+3)+2:ℝ)"),
+		Case("PiecewiseZeroForcing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else f(n sub 1)+(if n=1 then 3 else 4)","λ(n:ℕ). (4·floorN(n-1)+[n≠0]·3+2:ℝ)"),
+		Case("PiecewiseZeroBelow","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤0 then 2 else f(n sub 1)+(if n≤1 then 3 else 4)","λ(n:ℕ). (4·floorN(n-1)+[n≠0]·3+2:ℝ)"),
 		Case("PiecewiseInclusive","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(if n≤2 then 3 else 1)","λ(n:ℕ). 3·floorN(min(n,2))+floorN(n-2)"),
 		// A prefix sum from zero is the sum alone.
 		Case("PrefixFromZero","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+2)⁻¹)"),
@@ -346,12 +346,12 @@ private Case[] cases(){
 		Case("AscendingLiteral","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥5 then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0)))","λ(p:ℕ×ℝ). [(get(p,0))<5]·((get(p,1))+(5 sub (get(p,0)))·(1/2·(5 sub (get(p,0)))-1/2)+(get(p,0))·(5 sub (get(p,0))))+[5≤(get(p,0))]·(get(p,1))"),
 		Case("AscendingSum","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((0,0))","λ(m:ℕ). (m·(1/2·m-1/2):ℝ)"),
 		Case("AscendingSquares","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0)*get(p,0))))((0,0))","λ(m:ℕ). (m·(m·(1/3·m-1/2)+1/6):ℝ)"),
-		Case("AscendingBelow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)<m then f((get(p,0)+1,get(p,1)*2)) else get(p,1))((0,1))","λ(m:ℕ). [m=0]+[m≠0]·2^m"),
+		Case("AscendingBelow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)<m then f((get(p,0)+1,get(p,1)*2)) else get(p,1))((0,1))","λ(m:ℕ). (2^m:ℝ)"),
 		Case("AscendingNatural","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((0,0))","λ(m:ℕ). floorN(m·(1/2·m-1/2))"),
 		Case("AscendingNaturalBelow","λ(m:ℕ).(μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)<m then f((get(p,0)+1,2*get(p,1)+1)) else get(p,1))((0,0))","λ(m:ℕ). 2^m-1"),
 		Case("AscendingInteger","λ(m:ℕ).(μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)-get(p,0))))((0,0))","λ(m:ℕ). floor(m·(-1/2·m+1/2))"),
-		Case("AscendingRational","λ(m:ℕ).(μ(f:ℕ×ℚ→ℚ).λ(p:ℕ×ℚ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)/2)))((0,1))","λ(m:ℕ). ([m=0]+[m≠0]·(1/2)^m:ℚ)"),
-		Case("AscendingComplex","λ(m:ℕ).(μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,ⅈ*get(p,1))))((0,1))","λ(m:ℕ). [m≠0]·ⅈ^m+[m=0]"),
+		Case("AscendingRational","λ(m:ℕ).(μ(f:ℕ×ℚ→ℚ).λ(p:ℕ×ℚ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)/2)))((0,1))","λ(m:ℕ). (1/2)^m"),
+		Case("AscendingComplex","λ(m:ℕ).(μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,ⅈ*get(p,1))))((0,1))","λ(m:ℕ). ⅈ^m"),
 		Case("AscendingBaseRow","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1)+get(p,0) else f((get(p,0)+1,get(p,1)+1)))((0,0))","λ(m:ℕ). (2·m:ℝ)"),
 		Case("AscendingStart","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m then get(p,1) else f((get(p,0)+1,get(p,1)+get(p,0))))((2,0))","λ(m:ℕ). ([3≤m]·((m-2)·(1/2·m+1/2)):ℝ)"),
 		Case("AscendingOffset","λ(m:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≥m+1 then get(p,1) else f((get(p,0)+1,get(p,1)+1)))((0,0))","λ(m:ℕ). (m+1:ℝ)"),
@@ -488,7 +488,7 @@ private Case[] cases(){
 		Case("FactoredSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n=5 then f(n sub 1) else f(n sub 1)+1)","λ(n:ℕ). (floorN(min(n,4))+floorN(n-5):ℝ)"),
 		Case("FactoredRight","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤3 then 1+f(n sub 1) else f(n sub 1)+n)","λ(n:ℕ). (floorN(min(n,3))+floorN(n-3)·(1/2·floorN(n-3)+7/2):ℝ)"),
 		Case("FactoredInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else (if n≤3 then f(n sub 1)+2 else f(n sub 1)-1)","λ(n:ℕ). 2·floorN(min(n,3))-floorN(n-3)"),
-		Case("FactoredNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then f(n sub 1)+1 else (if n≤4 then f(n sub 1)+2 else f(n sub 1)+3))","λ(n:ℕ). (floorN(min(n,2))+[floorN(n-2)≠0]·(2·floorN(min(floorN(n-2),2))+3·floorN(floorN(n-2)-2)):ℝ)"),
+		Case("FactoredNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (if n≤2 then f(n sub 1)+1 else (if n≤4 then f(n sub 1)+2 else f(n sub 1)+3))","λ(n:ℕ). (3·floorN(floorN(n-2)-2)+floorN(min(n,2))+2·floorN(min(floorN(n-2),2)):ℝ)"),
 		Case("FactoredLast","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)+n else f(n sub 1))","λ(n:ℕ). (floorN(min(n,4))·(1/2·floorN(min(n,4))+1/2)+1:ℝ)"),
 		// Both branches multiply the call by a factor, or one is the call alone:
 		// the call times the choice of the factors.
@@ -512,15 +512,15 @@ private Case[] cases(){
 		Case("FactoredPowersInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else 3*f(n sub 1))","λ(n:ℕ). ((1/2)^floorN(min(n,4))·3^floorN(n-4):ℝ)"),
 		Case("FactoredPowersInverseBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else f(n sub 1)/3)","λ(n:ℕ). ((1/2)^floorN(min(n,4))·(1/3)^floorN(n-4):ℝ)"),
 		Case("FactoredPowersInverseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else 3*f(n sub 1))","λ(n:ℕ). (1/2)^floorN(min(n,4))·3^floorN(n-4)"),
-		Case("FactoredPowersInverseSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 8 else (if n=2 then f(n sub 1) else f(n sub 1)/2)","λ(n:ℕ). (8·(1/2:ℚ)^([n≠0]·(floorN(n-2)+1)):ℝ)"),
+		Case("FactoredPowersInverseSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 8 else (if n=2 then f(n sub 1) else f(n sub 1)/2)","λ(n:ℕ). (8·(1/2:ℚ)^([n≠0]+floorN(n-2)):ℝ)"),
 		Case("FactoredPowersInverseFraction","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if 2<n then f(n sub 1)/(3/2) else 2*f(n sub 1))","λ(n:ℕ). ((2/3)^floorN(n-2)·2^floorN(min(n,2)):ℝ)"),
 		// A choice of choices of literal factors: the product of the powers of
 		// the factors at the conjunctions of the tests that choose them.
-		Case("FactoredPowersNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then 2*f(n sub 1) else (if n≤4 then 3*f(n sub 1) else 5*f(n sub 1)))","λ(n:ℕ). ((3:ℕ)^([floorN(n-2)≠0]·floorN(min(floorN(n-2),2)))·5^floorN(n-4)·2^floorN(min(n,2)):ℝ)"),
-		Case("FactoredPowersNestedFactor","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(if n≤2 then 2 else if n≤4 then 3 else 5)","λ(n:ℕ). ((3:ℕ)^([floorN(n-2)≠0]·floorN(min(floorN(n-2),2)))·5^floorN(n-4)·2^floorN(min(n,2)):ℝ)"),
-		Case("FactoredPowersNestedInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then (if n≤2 then 2 else 3) else 5)*f(n sub 1)","λ(n:ℕ). (2^floorN(min(n,2))·(3:ℕ)^([floorN(min(n,4))≠0]·floorN(floorN(min(n,4))-2))·5^floorN(n-4):ℝ)"),
-		Case("FactoredPowersNestedInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else if n≤4 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). ((3:ℕ)^([floorN(n-2)≠0]·floorN(min(floorN(n-2),2)))·(1/2)^floorN(min(n,2)):ℝ)"),
-		Case("FactoredPowersNestedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else if n≤3 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). (3:ℕ)^([floorN(n-1)≠0]·floorN(min(floorN(n-1),2)))·powNN(2,[n≠0])"),
+		Case("FactoredPowersNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then 2*f(n sub 1) else (if n≤4 then 3*f(n sub 1) else 5*f(n sub 1)))","λ(n:ℕ). (3^floorN(min(floorN(n-2),2))·5^floorN(n-4)·2^floorN(min(n,2)):ℝ)"),
+		Case("FactoredPowersNestedFactor","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(if n≤2 then 2 else if n≤4 then 3 else 5)","λ(n:ℕ). (3^floorN(min(floorN(n-2),2))·5^floorN(n-4)·2^floorN(min(n,2)):ℝ)"),
+		Case("FactoredPowersNestedInner","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then (if n≤2 then 2 else 3) else 5)*f(n sub 1)","λ(n:ℕ). (2^floorN(min(n,2))·3^floorN(floorN(min(n,4))-2)·5^floorN(n-4):ℝ)"),
+		Case("FactoredPowersNestedInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤2 then f(n sub 1)/2 else if n≤4 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). (3^floorN(min(floorN(n-2),2))·(1/2)^floorN(min(n,2)):ℝ)"),
+		Case("FactoredPowersNestedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else if n≤3 then 3*f(n sub 1) else f(n sub 1))","λ(n:ℕ). 3^floorN(min(floorN(n-1),2))·powNN(2,[n≠0])"),
 		// A choice that the sum splits around another summand is regrouped.
 		Case("FactoredSplitChoice","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤1 then 2*f(n sub 1) else 3*f(n sub 1))+1","λ(n:ℕ). [n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0]"),
 		Case("FactoredSplitSum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤2 then f(n sub 1)+n else f(n sub 1)+n*n)+1","λ(n:ℕ). (floorN(min(n,2))·(1/2·floorN(min(n,2))+1/2)+floorN(n-2)·(floorN(n-2)·(1/3·floorN(n-2)+5/2)+37/6)+(n+3):ℝ)"),

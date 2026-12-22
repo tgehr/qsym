@@ -1976,6 +1976,23 @@ lemma rational_order_asymmetric(x:ℚ,y:ℚ):x<y⇒false when y<x;
 rewrite rational_weak_apart(x:ℚ,y:ℚ):x≤y∧x-y≠0⇒x<y;
 rewrite rational_apart_weak(x:ℚ,y:ℚ):x-y≠0∧x≤y⇒x<y;
 
+# A term under a test needs no test where it has, wherever that fails, the value
+# that the sum has there without it: none, or the term under the negation. The
+# lemmas are only asked for by tests that fail at one point.
+lemma real_mask_removable(p:𝔹,x:ℝ):[p]*x⇒x when p∨x=0,defined(x);
+lemma real_mask_absorbed(p:𝔹,x:ℝ,y:ℝ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
+lemma complex_mask_removable(p:𝔹,x:ℂ):[p]*x⇒x when p∨x=0,defined(x);
+lemma complex_mask_absorbed(p:𝔹,x:ℂ,y:ℂ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
+lemma natural_mask_removable(p:𝔹,x:ℕ):[p]*x⇒x when p∨x=0,defined(x);
+lemma natural_mask_absorbed(p:𝔹,x:ℕ,y:ℕ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
+lemma natural_mask_absorbed_reversed(p:𝔹,x:ℕ,y:ℕ):[¬p]*y+[p]*x⇒x when p∨x=y,defined(x);
+lemma integer_mask_removable(p:𝔹,x:ℤ):[p]*x⇒x when p∨x=0,defined(x);
+lemma integer_mask_absorbed(p:𝔹,x:ℤ,y:ℤ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
+lemma integer_mask_absorbed_reversed(p:𝔹,x:ℤ,y:ℤ):[¬p]*y+[p]*x⇒x when p∨x=y,defined(x);
+lemma rational_mask_removable(p:𝔹,x:ℚ):[p]*x⇒x when p∨x=0,defined(x);
+lemma rational_mask_absorbed(p:𝔹,x:ℚ,y:ℚ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
+lemma rational_mask_absorbed_reversed(p:𝔹,x:ℚ,y:ℚ):[¬p]*y+[p]*x⇒x when p∨x=y,defined(x);
+
 # Narrow a signed difference only when its partial natural counterpart is defined.
 lemma embed_NZ_sub(x:ℕ,y:ℕ):toℤ(x)-toℤ(y)⇒toℤ(x sub y) when y≤x;
 

@@ -14113,6 +14113,123 @@ theorem r_rational_apart_weak (v_x : Option (Ty.denote .rational)) (v_y : Option
 
 #qsym_check_axioms r_rational_apart_weak
 
+theorem r_real_mask_removable (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Value.nonzero v_x))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Value.mask v_p v_x) v_x := qsym_cached% by
+  cases v_p <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_mask_removable
+
+theorem r_real_mask_absorbed (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) v_y))))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Value.add (Value.mask v_p v_x) (Value.mask (Value.not v_p) v_y)) v_x := qsym_cached% by
+  cases v_p <;> cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_mask_absorbed
+
+theorem r_complex_mask_removable (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .complex))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Value.nonzero v_x))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Value.mask v_p v_x) v_x := qsym_cached% by
+  cases v_p <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_complex_mask_removable
+
+theorem r_complex_mask_absorbed (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .complex)) (v_y : Option (Ty.denote .complex))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Value.nonzero (Value.add v_x (Value.mul (some ((((-1) : Int) : ℂ) + (((0) : Int) : ℂ) * Complex.I)) v_y))))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Value.add (Value.mask v_p v_x) (Value.mask (Value.not v_p) v_y)) v_x := qsym_cached% by
+  cases v_p <;> cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_complex_mask_absorbed
+
+theorem r_natural_mask_removable (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v_x)))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Value.mask v_p v_x) v_x := qsym_cached% by
+  cases v_p <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_mask_removable
+
+theorem r_natural_mask_absorbed (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y)))))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Functions.addN.apply (Value.mask v_p v_x) (Value.mask (Value.not v_p) v_y)) v_x := qsym_cached% by
+  cases v_p <;> cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_mask_absorbed
+
+theorem r_natural_mask_absorbed_reversed (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y)))))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Functions.addN.apply (Value.mask (Value.not v_p) v_y) (Value.mask v_p v_x)) v_x := qsym_cached% by
+  cases v_p <;> cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_mask_absorbed_reversed
+
+theorem r_integer_mask_removable (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroZ.apply v_x))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Value.mask v_p v_x) v_x := qsym_cached% by
+  cases v_p <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_mask_removable
+
+theorem r_integer_mask_absorbed (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_y))))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Functions.addZ.apply (Value.mask v_p v_x) (Value.mask (Value.not v_p) v_y)) v_x := qsym_cached% by
+  cases v_p <;> cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_mask_absorbed
+
+theorem r_integer_mask_absorbed_reversed (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_y))))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Value.not v_p) v_y) (Value.mask v_p v_x)) v_x := qsym_cached% by
+  cases v_p <;> cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_mask_absorbed_reversed
+
+theorem r_rational_mask_removable (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroQ.apply v_x))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Value.mask v_p v_x) v_x := qsym_cached% by
+  cases v_p <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_mask_removable
+
+theorem r_rational_mask_absorbed (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y))))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Functions.addQ.apply (Value.mask v_p v_x) (Value.mask (Value.not v_p) v_y)) v_x := qsym_cached% by
+  cases v_p <;> cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_mask_absorbed
+
+theorem r_rational_mask_absorbed_reversed (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Value.or v_p (Value.not (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y))))) (some true))
+    (hp1 : Value.Defined v_x) :
+    Value.Refines (Functions.addQ.apply (Value.mask (Value.not v_p) v_y) (Value.mask v_p v_x)) v_x := qsym_cached% by
+  cases v_p <;> cases v_x <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_mask_absorbed_reversed
+
 theorem r_embed_NZ_sub (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leN.apply v_y v_x) (some true)) :
     Value.Refines (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y))) (Functions.castNZ.apply (Functions.subN.apply v_x v_y)) := qsym_cached% by
