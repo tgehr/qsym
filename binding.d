@@ -28793,7 +28793,25 @@ final class Bindings{
 				// written as sums of monomials, where the moments of the sections at
 				// the calls cancel there, and their guards, which hold below the
 				// bounds, dropped: the rows so normalize as those expanded do.
-				uint expandedSumsFrom=uint.max,strippedFrom=uint.max; BoundTerm[] guardTests,guardHolds;
+				uint expandedSumsFrom=uint.max,strippedFrom=uint.max,absorbedFrom=uint.max; BoundTerm[] guardTests,guardHolds;
+				// The proof that a term is the term with the masks inside masks that
+				// test alike dropped, `dry` holding the forms of its parts without
+				// them, by the steps that drop them, as the normal form that a query
+				// reaches is cleaned.
+				uint absorbedProofOf(BoundTerm u,ref Table!(uint,uint) dry,out BoundTerm next){
+					next=at(dry.get(u.id,u.id));
+					if(next==u) return emit(BindingRule.refl,u.id,u.id);
+					auto q=node(u); BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; size_t k;
+					foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ BoundTerm r; parts[k++]=absorbedProofOf(at(c),dry,r); children~=r; }
+					auto current=u; uint congruence=uint.max;
+					bool any; foreach(i,c;children) any|=c.id!=[q.a,q.b,q.c][i];
+					if(any){ current=rebuild(u,context(u),children); congruence=emit(BindingRule.congr,u.id,current.id,parts[0],parts[1],parts[2]); }
+					if(current!=next){
+						auto step=emit(BindingRule.maskAbsorbed,current.id,next.id);
+						return congruence==uint.max?step:emit(BindingRule.trans,u.id,next.id,congruence,step);
+					}
+					return congruence;
+				}
 				// Not for second moments, whose readings do not hold those proofs.
 				if(!found&&!second){
 					// Also with a natural less a literal read as its base less the
@@ -28840,6 +28858,26 @@ final class Bindings{
 								++massRows; scope(exit) --massRows;
 								auto lam=lambda(lambda(form));
 								if(tryForward(lam)==gx&&attempt(lam)){ found=true; normalRows=false; written=lam; g=gx; expandedSumsFrom=lambda(lambda(xr)).id; strippedFrom=strippedRows.id; break; }
+							}
+							// Also their normal form, where its sums are taken and the rows read
+							// the calls outside them, with the masks inside the mask of the row
+							// that test alike dropped, as in the normal form that a query
+							// reaches, written as the choice on whether the argument is zero that
+							// the solvers read.
+							if(!found&&nodes[gx].op==BoundOp.lambda&&nodes[nodes[gx].a].op==BoundOp.lambda&&!holdsSum(nodes[nodes[gx].a].a)){
+								++massRows; scope(exit) --massRows;
+								Table!(uint,uint) dry; auto absorbed=absorbedThroughout(at(gx),dry);
+								auto ga=absorbed.id==gx?uint.max:tryForward(absorbed);
+								if(ga!=uint.max&&nodes[ga].op==BoundOp.lambda&&nodes[nodes[ga].a].op==BoundOp.lambda){
+									auto settled=zeroBranchRows(at(nodes[nodes[ga].a].a));
+									if(settled!=BoundTerm.init){
+										auto lam=lambda(lambda(settled));
+										if(tryForward(lam)==ga&&attempt(lam)){
+											found=true; normalRows=false; written=lam; g=ga; absorbedFrom=gx;
+											expandedSumsFrom=lambda(lambda(xr)).id; strippedFrom=strippedRows.id;
+										}
+									}
+								}
 							}
 						}
 					}
@@ -28903,8 +28941,20 @@ final class Bindings{
 					{
 						++massRows; scope(exit) --massRows;
 						auto px=visit(at(strippedFrom),depth+1);
-						if(px.output!=g) return miss;
-						reading~=px.proof;
+						if(px.output!=(absorbedFrom!=uint.max?absorbedFrom:g)) return miss;
+						auto stripped=px.proof;
+						// Then the masks that the normal form drops, where they were dropped,
+						// and the normal form of the rows without them.
+						if(absorbedFrom!=uint.max){
+							Table!(uint,uint) dry; BoundTerm reached;
+							absorbedThroughout(at(absorbedFrom),dry);
+							auto cleanup=absorbedProofOf(at(absorbedFrom),dry,reached);
+							auto pa=visit(reached,depth+1);
+							if(pa.output!=g) return miss;
+							auto settle=emit(BindingRule.trans,absorbedFrom,g,cleanup,pa.proof);
+							stripped=emit(BindingRule.trans,strippedFrom,g,stripped,settle);
+						}
+						reading~=stripped;
 					}
 					// A test that repeats, as for two guards alike, is read once.
 					uint[uint] testProofs;

@@ -4643,6 +4643,14 @@ private Case[] cases(){
 	// source is the counting measure there.
 	Case("RandomSumBelowMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomSumBelowMoment","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
+	// The inversions of insertion sort: those that the last element adds,
+	// drawn below n, beside those of the first n-1, whose moments read the
+	// call once the finite sum of the draw is taken, with the masks of the
+	// test of the row inside it dropped: the mean n(n-1)/4.
+	Case("RandomInsertionInversionsMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+k))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n-1/4):ℝ)"),
+	Case("RandomInsertionInversionsMeanOutside","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),bindD(f(n sub 1),λ(v:ℕ).δ(v+k))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n-1/4):ℝ)"),
+	Case("RandomInsertionComparisonsMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+k+1))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+3/4):ℝ)"),
+	Case("RandomInsertionInversionsMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+k))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	// Quicksort so written: its mean, whose rows read the guards of the reciprocal
 	// of the argument, which its terms are strict in, once.
 	Case("RandomSumBelowQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).scaleD(1/(n:ℝ),δ(a+b+(n sub 1))))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
@@ -8962,6 +8970,8 @@ private void run(string directory){
 		if(c.name=="RandomPivotSumComposed") enforce(certificate.indexOf("Distribution.bindValue_assoc ")>=0,c.name~" composition reassociated");
 		if(c.name.indexOf("RandomSumBelow")==0||c.name.indexOf("RandomDensity")==0) enforce(certificate.indexOf("Recursion.Pick.below_sum_lt ")>=0,c.name~" sums below the argument");
 		if(c.name=="RandomSumBelowMoment"||c.name=="RandomDensityDescentMoment") enforce(certificate.indexOf("Recursion.Pick.affine_sum ")>=0,c.name~" moments of sums below the argument");
+		if(c.name=="RandomInsertionInversionsMean"||c.name=="RandomInsertionInversionsMeanOutside"||c.name=="RandomInsertionComparisonsMean")
+			enforce(certificate.indexOf("UnderMask.same")>=0,c.name~" rows with the masks inside the mask of the row dropped");
 		if(c.name.indexOf("RandomMoment")==0&&c.name!="RandomMomentAt") enforce(certificate.indexOf("Recursion.fixed_draw_moment ")>=0,c.name~" moment");
 		if(c.name.indexOf("RandomUnfold")==0) enforce(certificate.indexOf("Recursion.draw_unfold ")>=0,c.name~" unfolded draw");
 		if(c.name.indexOf("Weight")>=0&&(c.name.indexOf("RandomMoment")==0||c.name=="AffineWeightAt"))
