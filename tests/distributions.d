@@ -4984,6 +4984,10 @@ private Case[] cases(){
 	// An accumulator that sums the reciprocals of the counter: its recursion
 	// on values is defined where the finite sum of them is, which is where
 	// its bound is, as each of its addends is defined.
+	// The equality of the index of a sum with a point that is bound around it
+	// stays one, where the sum is not known to be defined.
+	Case("IndexPointKept","λ(h:ℕ→ℝ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(h(i),δ((i:ℝ))))))","(ℕ→ℝ)→ℝ→ℝ","λ(h:ℕ→ℝ). λ(x:ℝ). ∑(x1:ℕ). mulR(h(x1),[x1=x])"),
+	Case("IndexPointOffsetKept","λ(h:ℕ→ℝ).λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(h(i),δ((k+i:ℝ))))))","(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(h:ℕ→ℝ). λ(k:ℕ). λ(x:ℝ). ∑(x1:ℕ). mulR(h(x1),[(k+x1)=x])"),
 	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),
 	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),
@@ -5678,7 +5682,7 @@ private Case[] cases(){
 	Case("TotalFactorSelectionPole","(λ(x:ℝ).∑(i:ℕ).mulR([(i:ℝ)=x],((i:ℝ)-1)⁻¹))(3)","ℝ","undefined(ℝ)"),
 	Case("TotalFactorSelectionMissingTest","(λ(x:ℝ).∑(i:ℕ).mulR([(i:ℝ)=x],((i:ℝ)+1)))(undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("TotalFactorSelectionPartialPayload","λ(x:ℝ).λ(h:ℕ→ℝ).∑(i:ℕ).mulR((i:ℝ)+1,[(i:ℝ)=x]·h(i))","ℝ→(ℕ→ℝ)→ℝ","λ(x:ℝ). λ(h:ℕ→ℝ). [x=floorN(x)]·(h(floorN(x))·(floorN(x)+1))"),
-	Case("TotalFactorSelectionOpaque","λ(x:ℝ).λ(h:ℕ→ℝ).∑(i:ℕ).mulR([(i:ℝ)=x],h(i))","ℝ→(ℕ→ℝ)→ℝ","λ(x:ℝ). λ(h:ℕ→ℝ). ∑(i:ℕ). mulR(h(i),[floorN(ceil(x))≤i∧i<floorN(floor(x)+1)])"),
+	Case("TotalFactorSelectionOpaque","λ(x:ℝ).λ(h:ℕ→ℝ).∑(i:ℕ).mulR([(i:ℝ)=x],h(i))","ℝ→(ℕ→ℝ)→ℝ","λ(x:ℝ). λ(h:ℕ→ℝ). ∑(i:ℕ). mulR(h(i),[i=x])"),
 	Case("UnboundedOffsetLinear","λ(x:ℝ).∑(i:ℕ).[(i+3:ℝ)=x]·((i:ℝ)+1)","ℝ→ℝ","λ(x:ℝ). ([x=floorN(x-3)+3]·(floorN(x-3)+1):ℝ)"),
 	Case("UnboundedOffsetReverseStrict","λ(x:ℝ).∑(i:ℕ).mulR((i:ℝ)+1,[x=(3+i:ℝ)])","ℝ→ℝ","λ(x:ℝ). ([x=floorN(x-3)+3]·(floorN(x-3)+1):ℝ)"),
 	Case("UnboundedOffsetAtStart","(λ(x:ℝ).∑(i:ℕ).[(i+3:ℝ)=x]·((i:ℝ)+1))(3)","ℝ","1"),

@@ -25114,6 +25114,22 @@ final class Bindings{
 			}
 			return Result(out_.id,proof);
 		}
+		// Whether the equality of the index of a sum with a point stays one: where
+		// it reads a variable of a scalar that is bound around the sum, or the
+		// index behind an offset that is not a scalar, as h(0) is.
+		bool pointKept(uint id){
+			auto c=nodes[id].context; Sort sort;
+			foreach(i;1..contexts[c].length) if(depends(at(id),cast(uint)i)&&pool.scalarSort(type(variable(context(at(id)),cast(uint)i)),sort)) return true;
+			auto axis=nodes[id].a;
+			foreach(op;[Builtin.castQR,Builtin.castZQ,Builtin.castNZ]){
+				if(!primitiveOp(axis,Op.builtin)||arena.view(arena.at(nodes[axis].data)).value!=op) return false;
+				axis=nodes[axis].a;
+			}
+			auto sum=nodes[axis];
+			if(!primitiveOp(axis,Op.builtin)||arena.view(arena.at(sum.data)).value!=Builtin.addN) return false;
+			auto offset=nodes[sum.a].op==BoundOp.variable&&nodes[sum.a].data==0?sum.b:sum.a;
+			return !depends(at(offset),0)&&nodes[offset].op!=BoundOp.scalar;
+		}
 		// Round real comparisons only in a summand. These are equalities on
 		// partial values, including negative and undefined bounds.
 		Result roundSumBounds(BoundTerm t,bool splitMasks=false,bool expandExponent=false){
@@ -25321,7 +25337,11 @@ final class Bindings{
 				}
 				if(op==Op.not_){
 					auto nz=nodes[n.a];
-					if(nz.op==BoundOp.primitive&&arena.view(arena.at(nz.data)).op==Op.nonzero){
+					// An equality that reads a variable bound around the sum waits for
+					// that variable to be opened, where the point at which it holds is
+					// read: as two bounds it would not be read as one again. So does one
+					// whose index has an offset that no bound is rounded by.
+					if(nz.op==BoundOp.primitive&&arena.view(arena.at(nz.data)).op==Op.nonzero&&!pointKept(nz.a)){
 						auto add=nodes[nz.a];
 						if(add.op==BoundOp.primitive&&arena.view(arena.at(add.data)).op==Op.add&&!depends(at(add.b),0)){
 							auto z=arena.real_(0),minus=scalar(context(t),arena.real_(-1));
