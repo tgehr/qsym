@@ -179,6 +179,7 @@ import QSym.DefinedDifference
 import QSym.RecursionVarianceReal
 import QSym.GuardMember
 import QSym.MaskOneProducts
+import QSym.RecursionPickBranch
 import QSym.StrictPolynomial
 import QSym.RecursionShift
 import QSym.RecursionGuard

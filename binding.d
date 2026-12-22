@@ -2972,12 +2972,32 @@ final class Bindings{
 			default:return false;
 		}
 	}
+	/// A choice between two naturals by a test: the sum of their masks by the
+	/// test and by its negation, as `if t then a else b` is written. The
+	/// branches, and whether the mask by the negation comes first.
+	private bool naturalChoice(uint id,out uint yes,out uint no,out bool reverse){
+		auto q=nodes[id];
+		if(q.op!=BoundOp.primitive||q.b==uint.max) return false;
+		auto v=arena.view(arena.at(q.data));
+		if(v.op!=Op.builtin||v.value!=Builtin.addN||!primitiveOp(q.a,Op.mask)||!primitiveOp(q.b,Op.mask)) return false;
+		auto x=nodes[q.a],y=nodes[q.b];
+		if(primitiveOp(y.a,Op.not_)&&nodes[y.a].a==x.a){ yes=x.b; no=y.b; return true; }
+		if(primitiveOp(x.a,Op.not_)&&nodes[x.a].a==y.a){ yes=y.b; no=x.b; reverse=true; return true; }
+		return false;
+	}
 	/// The arguments of the calls of a program that draws naturals below its
 	/// argument: the argument less a positive literal c, a natural picked, or
 	/// the argument less c and a natural that a variable holds, in either
-	/// order, which is below the argument whatever the natural is.
-	enum PickArgument:ubyte{ none,offset,picked,offsetPicked,pickedOffset }
+	/// order, which is below the argument whatever the natural is; or a choice
+	/// between such arguments, as the larger part max(k,n-1-k) of a split at a
+	/// natural picked is.
+	enum PickArgument:ubyte{ none,offset,picked,offsetPicked,pickedOffset,choice }
 	private PickArgument pickArgument(uint id,uint argument,uint[] picked,out ulong offset,out uint variable_){
+		{
+			uint yes,no; bool reverse;
+			if(naturalChoice(id,yes,no,reverse))
+				return pickArgument(yes,argument,picked)!=PickArgument.none&&pickArgument(no,argument,picked)!=PickArgument.none?PickArgument.choice:PickArgument.none;
+		}
 		bool variableAt(uint x,uint i){ return nodes[x].op==BoundOp.variable&&nodes[x].data==i; }
 		bool pickedVariable(uint x){ foreach(i;picked) if(variableAt(x,i)){ variable_=i; return true; } return false; }
 		bool positive(uint x){ ulong c; if(!naturalLiteral(x,c)||c<1) return false; offset=c; return true; }
@@ -39370,6 +39390,25 @@ final class Bindings{
 			enforce(nodes[bound].op==BoundOp.variable&&j>=1&&j<=depth_+1,"missing bound of a sum");
 			return j==depth_+1?"x":"a"~to!string(depth_-j);
 		}
+		// A proof that the argument of a call of such a program, of value a, is
+		// below x: `∀ y, a = some y → y < x`; for a choice, from those of the
+		// arguments it chooses between.
+		string argumentBelow(uint id,uint argument,uint[] picked,string[] hyps){
+			ulong c; uint v; auto shape=pickArgument(id,argument,picked,c,v);
+			string hyp(){ foreach(j,i;picked) if(i==v) return hyps[j]; enforce(false,"missing natural drawn"); assert(0); }
+			auto pos="(c := "~to!string(c)~") (Nat.succ_pos "~to!string(c-1)~")";
+			final switch(shape){
+				case PickArgument.offset:return "(fun y h => Recursion.sub_below "~pos~" h)";
+				case PickArgument.picked:return "(fun y h => Recursion.index_below "~hyp()~" h)";
+				case PickArgument.offsetPicked:return "(fun y h => Recursion.sub_sub_below "~pos~" h)";
+				case PickArgument.pickedOffset:return "(fun y h => Recursion.sub_sub_below' "~pos~" h)";
+				case PickArgument.choice:{
+					uint yes,no; bool reverse; naturalChoice(id,yes,no,reverse);
+					return "(fun y h => Recursion.choice_below"~(reverse?"'":"")~" h "~argumentBelow(yes,argument,picked,hyps)~" "~argumentBelow(no,argument,picked,hyps)~")";
+				}
+				case PickArgument.none:enforce(false,"a call that does not read below the argument"); assert(0);
+			}
+		}
 		// A proof that such a program reads the recursion below its argument x:
 		// `argument` and `index` are the variables of the argument and of the
 		// recursion, `picked` those of the naturals drawn, below x by `hyps`.
@@ -39378,18 +39417,7 @@ final class Bindings{
 			if(closedPick&&!depends(at(id),index)) return "trivial";
 			switch(q.op){
 				case BoundOp.distributionDirac,BoundOp.bottom,BoundOp.distributionZero:return "trivial";
-				case BoundOp.apply:{
-					ulong c; uint v; auto shape=pickArgument(q.b,argument,picked,c,v);
-					string hyp(){ foreach(j,i;picked) if(i==v) return hyps[j]; enforce(false,"missing natural drawn"); assert(0); }
-					auto pos="(c := "~to!string(c)~") (Nat.succ_pos "~to!string(c-1)~")";
-					final switch(shape){
-						case PickArgument.offset:return "(Recursion.Pick.below_call (fun y h => Recursion.sub_below "~pos~" h))";
-						case PickArgument.picked:return "(Recursion.Pick.below_call (fun y h => Recursion.index_below "~hyp()~" h))";
-						case PickArgument.offsetPicked:return "(Recursion.Pick.below_call (fun y h => Recursion.sub_sub_below "~pos~" h))";
-						case PickArgument.pickedOffset:return "(Recursion.Pick.below_call (fun y h => Recursion.sub_sub_below' "~pos~" h))";
-						case PickArgument.none:enforce(false,"a call that does not read below the argument"); assert(0);
-					}
-				}
+				case BoundOp.apply:return "(Recursion.Pick.below_call "~argumentBelow(q.b,argument,picked,hyps)~")";
 				case BoundOp.distributionAdd:return "(Recursion.Pick.below_add "~pickBelow(q.a,index,argument,picked,hyps,depth_)~" "~pickBelow(q.b,index,argument,picked,hyps,depth_)~")";
 				case BoundOp.distributionScale:return "(Recursion.Pick.below_scale "~pickBelow(q.b,index,argument,picked,hyps,depth_)~")";
 				case BoundOp.conditional:return "(Recursion.Pick.below_branch "~pickBelow(q.b,index,argument,picked,hyps,depth_)~" "~pickBelow(q.c,index,argument,picked,hyps,depth_)~")";
