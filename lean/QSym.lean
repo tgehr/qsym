@@ -274,6 +274,7 @@ import QSym.Ascent
 import QSym.Indicator
 import QSym.NaturalLift
 import QSym.Accumulate
+import QSym.AccumulateRows
 import QSym.IntegerCountdown
 import QSym.IntegerClimb
 import QSym.IntegerOrder

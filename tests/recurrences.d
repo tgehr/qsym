@@ -233,6 +233,22 @@ private Case[] cases(){
 		Case("KeptFunction","μ(f:ℕ→(ℕ→ℝ)→ℝ).λ(n:ℕ).λ(g:ℕ→ℝ).if n=0 then (0:ℝ) else f(n sub 1)(g)+g(n)","λ(n:ℕ). λ(g:ℕ→ℝ). ∑(x:ℕ). [x<n]·(g(x+1))"),
 		// The counter first where another component changes with it.
 		Case("KeptReordered","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,1)=0 then get(p,0) else f((get(p,0)+get(p,1),get(p,1) sub 1))","λ(p:ℕ^2). (get(p,0))+floorN((get(p,1))·(1/2·(get(p,1))+1/2))"),
+		// Several calls at different accumulators, or calls inside arithmetic: a
+		// polynomial in the accumulator, with its coefficients as recursions on
+		// the counter.
+		Case("LinearScaledCall","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else 2*f((get(p,0) sub 1,get(p,1)+1))+1","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+2^(get(p,0))·((get(p,0))+1)-1"),
+		Case("LinearTwoCalls","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℝ). a·2^n+2^n·1/2·n"),
+		Case("LinearNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). floorN(1/2·n·2^n)+a·2^n"),
+		Case("LinearIntegerCalls","μ(f:ℕ→ℤ→ℤ).λ(n:ℕ).λ(a:ℤ).if n=0 then a else f(n sub 1)(a)-2*f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℤ). 2·n·(-1)^n+a·(-1)^n",false),
+		Case("LinearCounted","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a+n)+a","λ(n:ℕ). λ(a:ℝ). a·(n+1)+n·(n·(1/3·n+1/2)+1/6)"),
+		// The means of the values and the squares of a walk by one either way.
+		Case("LinearMeanOfCalls","μ(f:ℕ→ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).if n=0 then (a:ℝ) else f(n sub 1)(a)/2+f(n sub 1)(a+1)/2","λ(n:ℕ). λ(a:ℕ). (a+1/2·n:ℝ)"),
+		Case("PolynomialSquareWalk","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a^2 else f(n sub 1)(a-1)/2+f(n sub 1)(a+1)/2","λ(n:ℕ). λ(a:ℝ). a^2+n"),
+		Case("PolynomialCube","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a^3 else f(n sub 1)(a)/2+f(n sub 1)(a+1)/2","λ(n:ℕ). λ(a:ℝ). a^3+3/2·a^2·n+a·n·(3/4·n+3/4)+n^2·(1/8·n+3/8)"),
+		// One that does not depend on its accumulator.
+		Case("PolynomialConstant","μ(f:ℕ→ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).if n=0 then 1 else f(n sub 1)(a)/2+f(n sub 1)(a+1)/2","λ(n:ℕ). λ(a:ℕ). (1:ℝ)"),
+		// One that each step preserves, wherever the accumulator goes.
+		Case("PolynomialPreserved","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a^2 else if a≤0 then f(n sub 1)(-a) else f(n sub 1)(a)/2+f(n sub 1)(-a)/2","λ(n:ℕ). λ(a:ℝ). a^2"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -692,6 +708,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
+		if(c.name.indexOf("Linear")==0||c.name.indexOf("Polynomial")==0) enforce(proof.indexOf("Accumulate.value_of_rows ")>=0,c.name~" missing recursions on the coefficients");
 		if(c.name.indexOf("Kept")==0) enforce(proof.indexOf("Recursion.fixed_kept ")>=0,c.name~" missing recursion on some components of the state");
 		if(c.name.indexOf("Let")==0) enforce(proof.indexOf(".beta ")>=0,c.name~" missing reduced application");
 		if(c.name=="LetDouble"||c.name=="LetFibonacci") enforce(proof.indexOf("Ascent.guard_defined ")>=0,c.name~" missing strict test of the argument");
