@@ -506,7 +506,7 @@ private Case[] cases(){
 		Case("JoinedMasksKept","λ(n:ℕ).[n≤4]*(n+2)+[n=5]*8","λ(n:ℕ). [n≤4]·(n+2)+[n=5]·8"),
 		// Half lines with the point at their end, and without it.
 		Case("UnionNatural","λ(n:ℕ).λ(m:ℕ).n<m∨n=m","λ(n:ℕ). λ(m:ℕ). n≤m"),
-		Case("UnionNaturalSuccessor","λ(n:ℕ).λ(m:ℕ).[n≤m]*7+[n=m+1]*7","λ(n:ℕ). λ(m:ℕ). [n≤m]·7+[n=m+1]·7"),
+		Case("UnionNaturalSuccessor","λ(n:ℕ).λ(m:ℕ).[n≤m]*7+[n=m+1]*7","λ(n:ℕ). λ(m:ℕ). [n≤m+1]·7"),
 		Case("UnionInteger","λ(n:ℤ).λ(m:ℤ).n≤m∨n=m+1","λ(n:ℤ). λ(m:ℤ). n≤m+1"),
 		Case("UnionIntegerLiteral","λ(n:ℤ).n=0∨n≤-1","λ(n:ℤ). n≤0"),
 		Case("UnionIntegerPoints","λ(n:ℤ).(n=0∨n=1)∨2≤n","λ(n:ℤ). 0≤n"),
@@ -516,6 +516,18 @@ private Case[] cases(){
 		Case("PunctureInteger","λ(n:ℤ).0≤n∧n≠0","λ(n:ℤ). 1≤n"),
 		Case("ClosedRational","λ(x:ℚ).λ(y:ℚ).x≤y∧y≤x","λ(x:ℚ). λ(y:ℚ). x=y"),
 		Case("ApartNatural","λ(n:ℕ).λ(m:ℕ).n<m∨m<n","λ(n:ℕ). λ(m:ℕ). n≠m"),
+		// Orders that known ones imply by linear arithmetic.
+		Case("ImpliedNatural","λ(k:ℕ).λ(n:ℕ).[k+1<n]*[k<n]","λ(k:ℕ). λ(n:ℕ). [k+1<n]"),
+		Case("ImpliedNaturalSuccessor","λ(k:ℕ).λ(n:ℕ).[k<n]*[k≤n+1]","λ(k:ℕ). λ(n:ℕ). [k<n]"),
+		Case("ImpliedNaturalNonzero","λ(k:ℕ).λ(n:ℕ).[k<n]*[n≠0]","λ(k:ℕ). λ(n:ℕ). [k<n]"),
+		Case("ImpliedNaturalPoint","λ(k:ℕ).λ(n:ℕ).[k<n]*[k+1=n]","λ(k:ℕ). λ(n:ℕ). [(k+1)=n]"),
+		Case("ImpliedNaturalTwo","λ(k:ℕ).λ(n:ℕ).λ(m:ℕ).[k<n∧n<m]*[k<m]","λ(k:ℕ). λ(n:ℕ). λ(m:ℕ). [k<n∧n<m]"),
+		Case("ImpliedNaturalHalf","λ(n:ℕ).[n≠0]*[divN(n,2)<n]","λ(n:ℕ). [n≠0]"),
+		Case("ImpliedInteger","λ(k:ℤ).λ(n:ℤ).[k<n]*[k≤n-1]","λ(k:ℤ). λ(n:ℤ). [k<n]"),
+		Case("ImpliedKept","λ(k:ℕ).λ(n:ℕ).[k<n]*[k+1<n]","λ(k:ℕ). λ(n:ℕ). [k+1<n]"),
+		Case("FloorDifference","λ(n:ℕ).λ(m:ℕ).[m≤n]*floorN((n:ℝ)-m)","λ(n:ℕ). λ(m:ℕ). [m≤n]·(n sub m)"),
+		Case("FloorDifferenceOne","λ(n:ℕ).[2≤n]*floorN((n:ℝ)-1)","λ(n:ℕ). [2≤n]·(n sub 1)"),
+		Case("FloorDifferenceKept","λ(n:ℕ).floorN((n:ℝ)-1)","λ(n:ℕ). floorN(n-1)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -582,6 +594,7 @@ private string[] run(string directory=""){
 		if(c.name=="MissingChoiceNowhere") enforce(code.indexOf(".appNowhere ")>=0,c.name);
 		if(c.name.indexOf("Calls")==0) enforce(code.indexOf("Binding.there_or_missing ")>=0,c.name);
 		if(c.name.indexOf("JoinedMasks")==0&&c.name!="JoinedMasksKept") enforce(code.indexOf("_mask_disjoint ")>=0||code.indexOf("_mask_extended")>=0,c.name);
+		if(c.name.indexOf("FloorDifference")==0) enforce((code.indexOf("natural_floor_difference")>=0)==(c.name!="FloorDifferenceKept"),c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

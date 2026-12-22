@@ -1175,6 +1175,147 @@ package final class Engine{
 		}
 		return false;
 	}
+	// What an order, or an equation, of naturals and integers says of a linear
+	// form of the terms in it that are no sums: that it is not negative.
+	private struct Linear{ long number; uint[] atoms; long[] counts; }
+	private struct Sign{ Linear form; Law law; uint[] args; bool holds; }
+	private bool addLinear(Term t,long factor,ref Linear r){
+		budget.spend(); enum limit=1L<<30; auto n=a.view(t);
+		if(factor>limit||factor<-limit||r.atoms.length>16) return false;
+		if(a.isNumber(t)){
+			auto v=a.number(t); if(!v.im.zero||!v.re.small) return false;
+			auto c=v.re.integer; if(c>limit||c<-limit) return false;
+			r.number+=factor*c; return r.number<limit*limit&&r.number>-limit*limit;
+		}
+		if(n.op==Op.builtin) switch(cast(Builtin)n.value){
+			case Builtin.castNZ,Builtin.castZQ,Builtin.castQR:return addLinear(a.at(n.a),factor,r);
+			case Builtin.addN,Builtin.addZ,Builtin.addQ:return addLinear(a.at(n.a),factor,r)&&addLinear(a.at(n.b),factor,r);
+			case Builtin.mulN,Builtin.mulZ,Builtin.mulQ:
+				foreach(turned;[false,true]){
+					auto c=a.at(turned?n.b:n.a); if(!a.isNumber(c)||!a.number(c).re.small) continue;
+					auto m=a.number(c).re.integer; return m<=limit&&m>=-limit&&(factor==0||(m<0?-m:m)<=limit/(factor<0?-factor:factor))&&addLinear(a.at(turned?n.a:n.b),factor*m,r);
+				}
+				break;
+			default:break;
+		}
+		if(n.op==Op.add&&n.sort==Sort.real_){
+			foreach(e;d.regions.terms(t,Op.add,budget)) if(e.count>limit||!addLinear(e.term,factor*cast(long)e.count,r)) return false;
+			return true;
+		}
+		if(n.op==Op.mul&&n.sort==Sort.real_&&n.arity==2&&a.isNumber(a.at(n.a))&&a.number(a.at(n.a)).re.small){
+			auto m=a.number(a.at(n.a)).re.integer; return m<=limit&&m>=-limit&&(m<0?-m:m)<=limit/(factor<0?-factor:factor==0?1:factor)&&addLinear(a.at(n.b),factor*m,r);
+		}
+		foreach(i,x;r.atoms) if(x==t.id){ r.counts[i]+=factor; return true; }
+		r.atoms~=t.id; r.counts~=factor; return true;
+	}
+	// The floor of a difference of naturals in ℕ, of which the lesser is known,
+	// is their difference there, as that of n-1 where n is not zero.
+	private bool floorDifference(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(!ctx||n.op!=Op.builtin||n.value!=Builtin.floorN) return false;
+		Linear form; auto x=a.at(n.a); if(!addLinear(x,1,form)) return false;
+		foreach(i,y;form.atoms) if(form.counts[i]&&a.sort(a.at(y))!=Sort.natural) return false;
+		Term side(long sign){
+			Term r; bool any;
+			foreach(i,y;form.atoms) if(form.counts[i]*sign>0){
+				auto c=form.counts[i]*sign,term=c==1?a.at(y):a.call(Builtin.mulN,[a.natural_(c),a.at(y)]);
+				r=any?a.call(Builtin.addN,[r,term]):term; any=true;
+			}
+			if(form.number*sign>0||!any){ auto c=a.natural_(form.number*sign>0?form.number*sign:0); r=any?a.call(Builtin.addN,[r,c]):c; }
+			return r;
+		}
+		auto more=side(1),less=side(-1); if(a.isNumber(less)&&a.number(less).re.zero||a.isNumber(more)) return false;
+		if(go(a.call(Builtin.leN,[less,more]),ctx).after!=a.boolean(true)) return false;
+		return premised(Law.natural_floor_difference,[x,more,less],ctx,result);
+	}
+	// The signs of linear forms by which a test holds, or fails, or that it says
+	// where it is known.
+	private Table!(uint,uint) signPlace; private Sign[][] signLists;
+	private const(Sign)[] signsOf(Term t,bool known_){
+		auto k=t.id*2+known_,place=signPlace.get(k,uint.max); if(place!=uint.max) return signLists[place];
+		Sign[] list; auto n=a.view(t);
+		void add(Law law,Term[] args,Term[2][] parts,long offset,bool holds=true){
+			Sign s; s.law=law; foreach(x;args) s.args~=x.id; s.holds=holds; s.form.number=offset;
+			foreach(p;parts) if(p[0].id!=uint.max&&!addLinear(p[0],1,s.form)||p[1].id!=uint.max&&!addLinear(p[1],-1,s.form)) return;
+			list~=s;
+		}
+		if(n.op==Op.builtin&&n.arity){
+			auto x=a.at(n.a),y=n.arity==2?a.at(n.b):Term.init; bool natural=n.value==Builtin.leN||n.value==Builtin.ltN;
+			switch(cast(Builtin)n.value){
+				case Builtin.leN,Builtin.leZ:
+					if(known_) add(natural?Law.sign_natural_le:Law.sign_integer_le,[x,y],[[y,x]],0);
+					else{ add(natural?Law.natural_le_difference:Law.integer_le_difference,[x,y],[[y,x]],0); add(natural?Law.natural_le_difference_fails:Law.integer_le_difference_fails,[x,y],[[x,y]],-1,false); }
+					break;
+				case Builtin.ltN,Builtin.ltZ:
+					if(known_) add(natural?Law.sign_natural_lt:Law.sign_integer_lt,[x,y],[[y,x]],-1);
+					else{ add(natural?Law.natural_lt_difference:Law.integer_lt_difference,[x,y],[[y,x]],-1); add(natural?Law.natural_lt_difference_fails:Law.integer_lt_difference_fails,[x,y],[[x,y]],0,false); }
+					break;
+				case Builtin.nonzeroN:add(known_?Law.sign_natural_nonzero:Law.natural_nonzero_difference,[x],[[x,Term.init]],-1); break;
+				case Builtin.nonzeroZ:if(!known_){ add(Law.integer_positive_difference,[x],[[x,Term.init]],-1); add(Law.integer_negative_difference,[x],[[Term.init,x]],-1); } break;
+				default:break;
+			}
+		}else if(known_&&n.op==Op.not_){
+			auto z=a.view(a.at(n.a));
+			if(z.op==Op.builtin&&z.value==Builtin.nonzeroZ){ auto x=a.at(z.a); add(Law.sign_integer_zero,[x],[[x,Term.init]],0); add(Law.sign_integer_zero_negated,[x],[[Term.init,x]],0); }
+		}
+		signPlace.set(k,cast(uint)signLists.length); signLists~=list; return list;
+	}
+	// A linear form less some others, where what is left is a natural: a number
+	// and naturals. It is that natural as a term.
+	private bool naturalRest(const Linear form,const(Linear)*[] less,out Term rest){
+		long number=form.number; uint[] atoms=form.atoms.dup; long[] counts=form.counts.dup;
+		foreach(l;less){
+			number-=l.number;
+			foreach(i,x;l.atoms){
+				bool found; foreach(j,y;atoms) if(x==y){ counts[j]-=l.counts[i]; found=true; break; }
+				if(!found){ if(l.counts[i]) atoms~=x; if(l.counts[i]) counts~=-l.counts[i]; }
+			}
+		}
+		if(number<0) return false;
+		foreach(i,x;atoms) if(counts[i]<0||counts[i]>0&&a.sort(a.at(x))!=Sort.natural) return false;
+		bool any;
+		foreach(i,x;atoms) if(counts[i]>0){
+			auto term=counts[i]==1?a.at(x):a.call(Builtin.mulN,[a.natural_(counts[i]),a.at(x)]);
+			rest=any?a.call(Builtin.addN,[rest,term]):term; any=true;
+		}
+		if(number>0||!any) rest=any?a.call(Builtin.addN,[rest,a.natural_(number)]):a.natural_(number);
+		return true;
+	}
+	// An order or an inequality of naturals or integers that one known test or
+	// two decide by linear arithmetic, as k+1<n decides k<n, k<n decides n≠0
+	// and i<j and j<k decide i<k: the linear form that is not negative where it
+	// holds, or where it fails, is the sum of theirs and of a natural.
+	private bool impliedOrder(Term t,uint ctx,out Proof result){
+		if(!ctx) return false; auto goals=signsOf(t,false); if(!goals.length) return false;
+		const(Sign)[] have;
+		foreach(f;known(ctx)) if(f.known&&f.after==a.boolean(true)&&f.before!=t&&have.length<16) foreach(ref s;signsOf(f.before,true)) have~=s;
+		if(!have.length) return false;
+		Term real_(Term x){ return a.castTo(x,Sort.real_); }
+		// A sign that a known test and a natural give.
+		bool from(Term e,ref const Sign s,Term rest,out Proof q){ Term[] bindings=[e]; foreach(x;s.args) bindings~=a.at(x); return premised(s.law,bindings~rest,ctx,q); }
+		// The difference of which a known test says it.
+		Term difference(ref const Sign s){
+			auto x=real_(a.at(s.args[0])),minus=a.real_(-1);
+			if(s.args.length==2){ auto e=a.sub(real_(a.at(s.args[1])),x); return s.law==Law.sign_natural_lt||s.law==Law.sign_integer_lt?a.add(e,minus):e; }
+			return s.law==Law.sign_natural_nonzero?a.add(x,minus):s.law==Law.sign_integer_zero?x:a.neg(x);
+		}
+		foreach(ref goal;goals){
+			Term[] sides; foreach(x;goal.args) sides~=a.at(x); auto i=instantiate(a,goal.law,sides); if(i.before!=t||i.conditions.length!=1) continue;
+			auto e=a.viewChild(i.conditions[0].term,1); Proof sign; Term rest; bool found;
+			foreach(ref s;have) if(naturalRest(goal.form,[&s.form],rest)&&from(e,s,rest,sign)){ found=true; break; }
+			if(!found) search:foreach(j,ref s;have) foreach(ref u;have[j+1..$]) if(naturalRest(goal.form,[&s.form,&u.form],rest)){
+				auto x=difference(s),y=a.add(difference(u),real_(rest)); Proof p,q,sum; auto k=instantiate(a,Law.sign_sum,[e,x,y]);
+				if(!from(x,s,a.natural_(0),p)||!from(y,u,rest,q)) continue;
+				bool there=true; foreach(c;k.conditions) if(c.defined&&!d.domain(k.before,c.term,ctx).found) there=false;
+				if(!there||p.before!=k.conditions[0].term||q.before!=k.conditions[1].term) continue;
+				auto wide=embeddings.expand(k.conditions[2].term,ctx),equal=d.trans(wide,go(wide.after,ctx),ctx); if(equal.after!=a.boolean(true)) continue;
+				sign=d.rule(k,[p,q,equal],ctx); found=true; break search;
+			}
+			if(!found||sign.before!=i.conditions[0].term) continue;
+			if(!rewritesLeft) throw new Limit;
+			--rewritesLeft; result=d.rule(i,[sign],ctx); return true;
+		}
+		return false;
+	}
 	// A term under a test that fails at one point, as x≠c, needs no test where
 	// it has there the value that the sum has without it: [x≠c]·E+[x=c]·F
 	// reads E where E and F agree at c, and [x≠c]·E where E is zero there.
@@ -1787,6 +1928,9 @@ package final class Engine{
 				if(taken){ p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p; }
 			}
 			Proof across;
+			if(!probe&&floorDifference(current,ctx,across)){
+				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
+			}
 			if(!probe&&joinAcross(current,ctx,across)){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
@@ -1822,7 +1966,7 @@ package final class Engine{
 			// What nothing else decides may follow from a known bound that is
 			// written with other sides.
 			Proof ordered;
-			if(!probe&&(knownOrder(current,ctx,ordered)||knownDiscrete(current,ctx,ordered)||literalBound(current,ctx,ordered))){ p=d.trans(p,ordered,ctx); memoize(k,p); return p; }
+			if(!probe&&(knownOrder(current,ctx,ordered)||knownDiscrete(current,ctx,ordered)||literalBound(current,ctx,ordered)||impliedOrder(current,ctx,ordered))){ p=d.trans(p,ordered,ctx); memoize(k,p); return p; }
 			// Premise normalization must not start another guarded search.
 			if(!probe&&(n.op==Op.mask||n.op==Op.and_||n.op==Op.or_)){
 				auto c=enter(ctx,a.at(n.a),n.op!=Op.or_);

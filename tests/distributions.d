@@ -5155,7 +5155,7 @@ private Case[] cases(){
 	// A composition whose point mass reads its value through nested
 	// branches, or through a branch beside other addends, is strict in it.
 	Case("DiracSplitChoice","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ((if n≤1 then 2*v1 else 3*v1)+1))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
-	Case("DiracSplitNested","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(if n≤1 then v1+1 else if n≤3 then v1+2 else v1+3))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ(2·floorN(min(floorN(n-1),2))+3·floorN(floorN(n-1)-2)+[n≠0]+1:ℝ)"),
+	Case("DiracSplitNested","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(if n≤1 then v1+1 else if n≤3 then v1+2 else v1+3))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(2·floorN(min(n-1,2))+[2≤n]·(3·floorN(n-3))+1)+1:ℝ)"),
 	Case("DiracSplitDensity","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℝ).∫(r₁:ℝ).f(n sub 1)[r₁]·δ((if n≤1 then 2*r₁ else 3*r₁)+1)[r]","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
 	// A call that a branch of the value does not read is still drawn: a
 	// recursion on values that is defined everywhere reads it as defined.
@@ -7862,9 +7862,9 @@ private Case[] cases(){
 	Case("IndexAddendUnbounded","∑(i:ℤ). [(i:ℝ)=-7]·(i:ℝ)","ℝ","-7"),
 	Case("IndexAddendUnboundedNat","∑(i:ℕ). [(i:ℝ)=17]·(i:ℝ)","ℝ","17"),
 	Case("IndexAddendFunction","λ(f:ℕ→ℝ). ∑(i:ℕ). [i<1000000]·([((i+3):ℝ)=1000002]·f(i))","(ℕ→ℝ)→ℝ","λ(f:ℕ→ℝ). f(999999)"),
-	Case("RangeProbeBare","λ(n:ℕ). λ(x:ℝ). ∑(i:ℕ). [i<n]·([x=(i:ℝ)]·1)","ℕ→ℝ→ℝ","λ(n:ℕ). λ(x:ℝ). [n≠0∧(floorN(x)<n∧x=floorN(x))]"),
-	Case("RangeProbeShift","λ(n:ℕ). λ(x:ℝ). ∑(i:ℕ). [i<n]·([x=(i+3:ℝ)]·1)","ℕ→ℝ→ℝ","λ(n:ℕ). λ(x:ℝ). [n≠0∧(floorN(x-3)<n∧x=floorN(x-3)+3)]"),
-	Case("RangeProbeFlipped","λ(n:ℕ). λ(x:ℝ). ∑(i:ℕ). [i<n]·([(3+i:ℝ)=x]·1)","ℕ→ℝ→ℝ","λ(n:ℕ). λ(x:ℝ). [n≠0∧(floorN(x-3)<n∧x=floorN(x-3)+3)]"),
+	Case("RangeProbeBare","λ(n:ℕ). λ(x:ℝ). ∑(i:ℕ). [i<n]·([x=(i:ℝ)]·1)","ℕ→ℝ→ℝ","λ(n:ℕ). λ(x:ℝ). [floorN(x)<n∧x=floorN(x)]"),
+	Case("RangeProbeShift","λ(n:ℕ). λ(x:ℝ). ∑(i:ℕ). [i<n]·([x=(i+3:ℝ)]·1)","ℕ→ℝ→ℝ","λ(n:ℕ). λ(x:ℝ). [floorN(x-3)<n∧x=floorN(x-3)+3]"),
+	Case("RangeProbeFlipped","λ(n:ℕ). λ(x:ℝ). ∑(i:ℕ). [i<n]·([(3+i:ℝ)=x]·1)","ℕ→ℝ→ℝ","λ(n:ℕ). λ(x:ℝ). [floorN(x-3)<n∧x=floorN(x-3)+3]"),
 	Case("RangeProbeCaptured","λ(o:ℕ). λ(x:ℝ). ∑(i:ℕ). [i<1000000]·([x=(o+i:ℝ)]·(i:ℝ))","ℕ→ℝ→ℝ","λ(o:ℕ). λ(x:ℝ). ([floorN(x-o)≤999999∧x=o+floorN(x-o)]·floorN(x-o):ℝ)"),
 	Case("RangeProbeLazy","∑(i:ℕ). [i<1000000]·([1/2=(i+3:ℝ)]·undefined(ℝ))","ℝ","0"),
 	Case("RangeProbeRight","∑(i:ℕ). [i<1000000]·([1000003=(i+3:ℝ)]·undefined(ℝ))","ℝ","0"),
@@ -7877,7 +7877,7 @@ private Case[] cases(){
 	Case("VisitFibreEnd","densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","1","5",true)~",5)","ℝ","undefined(ℝ)"),
 	Case("VisitFibreBetween","densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","5")~",3/2)","ℝ","1"),
 	Case("VisitFibreBeyond","densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","5")~",6)","ℝ","1"),
-	Case("VisitFibreQuery","λ(k:ℕ).λ(x:ℝ).densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","k")~",x)","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:{x:ℝ | k=0∨(k≤floorN(x-1)∨x≠floorN(x-1)+1)}). (1:ℝ)"),
+	Case("VisitFibreQuery","λ(k:ℕ).λ(x:ℝ).densityAtD("~emittedSteps("lebesgueD()","δ((n:ℝ))","","k")~",x)","ℕ→ℝ→ℝ","λ(k:ℕ). λ(x:{x:ℝ | k≤floorN(x-1)∨x≠floorN(x-1)+1}). (1:ℝ)"),
 	Case("VisitFibreSigned","densityAtD("~emittedSteps("addD(δ((2:ℝ)),lebesgueD())","scaleD(-1,δ((n:ℝ)))","","5")~",2)","ℝ","1"),
 	Case("VisitFibreBefore","densityAtD("~emittedSteps("addD(δ((2:ℝ)),lebesgueD())","scaleD(-1,δ((n:ℝ)))","","1")~",2)","ℝ","undefined(ℝ)"),
 	Case("VisitFibreRegular","densityAtD("~emittedSteps("lebesgueD()","(Λx. ((n:ℝ)+x)·λ[x])","","4")~",2)","ℝ","19"),

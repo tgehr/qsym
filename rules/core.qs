@@ -2011,6 +2011,32 @@ rewrite natural_not_one(x:ℕ):(x=0∨2≤x)⇒toℤ(x)-1≠0;
 rewrite natural_not_one_right(x:ℕ):(2≤x∨x=0)⇒toℤ(x)-1≠0;
 rewrite rational_closed_interval(x:ℚ,y:ℚ):(x≤y∧y≤x)⇒x=y;
 
+# Orders of naturals and integers as signs of the differences of their sides,
+# and such signs from known tests, whose differences they exceed by a natural.
+# The lemmas are only asked for with the natural that remains.
+lemma natural_le_difference(u:ℕ,v:ℕ):u≤v⇒true when 0≤toℝ(v)-toℝ(u);
+lemma natural_lt_difference(u:ℕ,v:ℕ):u<v⇒true when 0≤toℝ(v)-toℝ(u)-1;
+lemma natural_le_difference_fails(u:ℕ,v:ℕ):u≤v⇒false when 0≤toℝ(u)-toℝ(v)-1;
+lemma natural_lt_difference_fails(u:ℕ,v:ℕ):u<v⇒false when 0≤toℝ(u)-toℝ(v);
+lemma sign_natural_le(w:ℝ,x:ℕ,y:ℕ,r:ℕ):0≤w⇒true when x≤y,w=toℝ(y)-toℝ(x)+toℝ(r),defined(x),defined(y),defined(r);
+lemma sign_natural_lt(w:ℝ,x:ℕ,y:ℕ,r:ℕ):0≤w⇒true when x<y,w=toℝ(y)-toℝ(x)-1+toℝ(r),defined(x),defined(y),defined(r);
+lemma integer_le_difference(u:ℤ,v:ℤ):u≤v⇒true when 0≤toℝ(v)-toℝ(u);
+lemma integer_lt_difference(u:ℤ,v:ℤ):u<v⇒true when 0≤toℝ(v)-toℝ(u)-1;
+lemma integer_le_difference_fails(u:ℤ,v:ℤ):u≤v⇒false when 0≤toℝ(u)-toℝ(v)-1;
+lemma integer_lt_difference_fails(u:ℤ,v:ℤ):u<v⇒false when 0≤toℝ(u)-toℝ(v);
+lemma sign_integer_le(w:ℝ,x:ℤ,y:ℤ,r:ℕ):0≤w⇒true when x≤y,w=toℝ(y)-toℝ(x)+toℝ(r),defined(x),defined(y),defined(r);
+lemma sign_integer_lt(w:ℝ,x:ℤ,y:ℤ,r:ℕ):0≤w⇒true when x<y,w=toℝ(y)-toℝ(x)-1+toℝ(r),defined(x),defined(y),defined(r);
+lemma natural_nonzero_difference(u:ℕ):nonzeroN(u)⇒true when 0≤toℝ(u)-1;
+lemma integer_positive_difference(u:ℤ):u≠0⇒true when 0≤toℝ(u)-1;
+lemma integer_negative_difference(u:ℤ):u≠0⇒true when 0≤-toℝ(u)-1;
+lemma sign_natural_nonzero(w:ℝ,x:ℕ,r:ℕ):0≤w⇒true when nonzeroN(x),w=toℝ(x)-1+toℝ(r),defined(x),defined(r);
+lemma sign_integer_zero(w:ℝ,x:ℤ,r:ℕ):0≤w⇒true when x=0,w=toℝ(x)+toℝ(r),defined(x),defined(r);
+lemma sign_integer_zero_negated(w:ℝ,x:ℤ,r:ℕ):0≤w⇒true when x=0,w=-toℝ(x)+toℝ(r),defined(x),defined(r);
+lemma sign_natural(w:ℝ,r:ℕ):0≤w⇒true when w=toℝ(r),defined(r);
+lemma natural_floor_difference(x:ℝ,n:ℕ,m:ℕ):floorN(x)⇒n sub m when m≤n,x=toℝ(n)-toℝ(m),defined(n),defined(m);
+rewrite natural_quotient_below(n:ℕ,d:ℕ):divN(n,d)<n⇒nonzeroN(n) when 2≤d,defined(d);
+lemma sign_sum(w:ℝ,x:ℝ,y:ℝ):0≤w⇒true when 0≤x,0≤y,w=x+y,defined(x),defined(y);
+
 # A term under a test needs no test where it has, wherever that fails, the value
 # that the sum has there without it: none, or the term under the negation. The
 # lemmas are only asked for by tests that fail at one point.
