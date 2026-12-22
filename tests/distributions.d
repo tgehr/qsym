@@ -5169,6 +5169,7 @@ private Case[] cases(){
 	Case("DiracTensorMatrix","μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n=0 then δ((0,1)) else bindD(f(n sub 1),λ(p:ℕ×ℕ).δ(((0,1),(1,1))@p))","ℕ→Distribution(ℕ^2)","λ(n:ℕ). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n))"),
 	Case("DiracTensorShift","μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n=0 then δ((0,1)) else bindD(f(n sub 1),λ(p:ℕ×ℕ).δ(p+(n,1)))","ℕ→Distribution(ℕ^2)","λ(n:ℕ). δ(floorN(n·(1/2·n+1/2)),n+1)"),
 	Case("DiracDiagonalMinimum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(k:ℕ).if n=0∨k=0 then δ(0) else bindD(f(n sub 1)(k sub 1),λ(x:ℕ).δ(x+1))","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(k:ℕ). δ([n≤k]·n+[k<n]·k)"),
+	Case("DiracGivenStart","λ(b:ℕ→ℝ).λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(b(k)) else bindD(f(n sub 1),λ(x:ℝ).δ(2*x))","(ℕ→ℝ)→ℕ→ℕ→Distribution(ℝ)","λ(b:ℕ→ℝ). λ(k:ℕ). λ(n:ℕ). δ(b(k)·2^n)"),
 	Case("DiracPascal","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(k:ℕ).if k=0 then δ(1) else if n=0 then δ(0) else bindD(f(n sub 1)(k sub 1),λ(x:ℕ).bindD(f(n sub 1)(k),λ(y:ℕ).δ(x+y)))","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(k:ℕ). δ(choose(n,k))"),
 	Case("DiracCurriedSum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+n)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+floorN(n·(1/2·n+1/2)))"),
 	Case("DiracCurriedZeroSeeded","μ₀(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+1)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+n)"),

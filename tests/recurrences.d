@@ -309,6 +309,15 @@ private Case[] cases(){
 		Case("DiagonalDistance","μ(g:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0∨get(p,1)=0 then get(p,0)+get(p,1) else g((get(p,0) sub 1,get(p,1) sub 1))","λ(p:ℕ^2). [(get(p,0))≤(get(p,1))]·((get(p,1)) sub (get(p,0)))+[(get(p,1))<(get(p,0))]·((get(p,0)) sub (get(p,1)))"),
 		Case("DiagonalOffsets","μ(g:ℕ→ℕ→ℕ).λ(n:ℕ).λ(k:ℕ).if n=0 then k else if k=0 then n else g(n sub 1)(k sub 1)+2","λ(n:ℕ). λ(k:ℕ). [n≤k]·((k sub n)+2·n)+[k<n]·((n sub k)+2·k)"),
 		Case("DiagonalParameter","λ(p:ℝ).μ(g:ℕ→ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).if n=0 then (if k=0 then 1 else 0) else if k=0 then 1-p else p*g(n sub 1)(k sub 1)","λ(p:ℝ). λ(n:ℕ). λ(k:ℕ). [k=n]·p^n+[k<n]·((-p+1)·p^k)"),
+		// Outer values that may be missing: those of unknown functions, quotients
+		// and differences.
+		Case("GivenConstant","λ(a:ℕ→ℕ).μ(g:ℕ→ℕ).λ(n:ℕ).if n=0 then a(0) else g(n sub 1)","λ(a:ℕ→ℕ). λ(n:ℕ). a(0)"),
+		Case("GivenStart","λ(b:ℕ→ℝ).λ(k:ℕ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then b(k) else 2*g(n sub 1)","λ(b:ℕ→ℝ). λ(k:ℕ). λ(n:ℕ). b(k)·2^n"),
+		Case("GivenStep","λ(b:ℕ→ℝ).λ(k:ℕ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then b(k) else 2*g(n sub 1)+b(k)","λ(b:ℕ→ℝ). λ(k:ℕ). λ(n:ℕ). 2·b(k)·2^n-b(k)"),
+		Case("GivenQuotient","λ(x:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 1/x else g(n sub 1)/2","λ(x:ℝ). λ(n:ℕ). x⁻¹·(1/2)^n"),
+		Case("GivenRatio","λ(x:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else g(n sub 1)/x","λ(x:ℝ). λ(n:{n:ℕ | n=0∨x≠0}). [n≠0]·(x⁻¹)^n+[n=0]"),
+		Case("GivenDifference","λ(p:ℝ).λ(m:ℕ).λ(k:ℕ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then (k sub m:ℝ) else p*g(n sub 1)","λ(p:ℝ). λ(m:ℕ). λ(k:ℕ). λ(n:{n:ℕ | m≤k}). (k-m)·p^n"),
+		Case("GivenKept","λ(v:ℕ→ℝ).μ(g:ℕ→ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).if n=0 then v(a) else 2*g(n sub 1)(a)","λ(v:ℕ→ℝ). λ(n:ℕ). λ(a:ℕ). v(a)·2^n"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -770,6 +779,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
 		if(c.name.indexOf("TupleChoice")==0) enforce(proof.indexOf("Recursion.choice_conditional ")>=0,c.name~" missing choice of tuples");
 		if(c.name.indexOf("TupleTotal")==0) enforce(proof.indexOf("SetFixed.defined_choice ")>=0,c.name~" missing domain of a choice of tuples");
+		if(c.name.indexOf("Given")==0) enforce(proof.indexOf("Recursion.given ")>=0,c.name~" missing solution for a given value");
 		if(c.name.indexOf("Diagonal")==0) enforce(proof.indexOf("Recursion.fixed_diagonal ")>=0,c.name~" missing recursions along the differences");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");

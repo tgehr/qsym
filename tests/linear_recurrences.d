@@ -78,10 +78,15 @@ private void run(string directory=""){
 	foreach(source;[
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)*f(n sub 2)",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else n*f(n sub 1)+f(n sub 2)",
-		"μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+1/x",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).if n<2∧1/x>0 then n else f(n sub 1)+f(n sub 2)"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);
 		enforce(!r.exhausted&&s.format(owner.arena,r).indexOf("μ(")>=0,"unsupported recurrence replaced: "~source);
+	}
+	// A value from outside that may be missing is a parameter of the solution.
+	{
+		auto source="μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+1/x";
+		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source),text=s.format(owner.arena,r);
+		enforce(!r.exhausted&&text.indexOf("μ(")<0&&text.indexOf("(if x≠0 then ")==0,"recurrence with an outer value: "~text);
 	}
 	// An undefined lag or seed, a call at the same input and a call that
 	// climbs away confine these to their base cases, without the solver.

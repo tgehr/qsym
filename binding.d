@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,pascalTriangle,fixedDiagonal,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,pascalTriangle,fixedDiagonal,fixedGiven,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -20743,6 +20743,124 @@ final class Bindings{
 		BoundTerm zeroTest(BoundTerm i){
 			return primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[i])])]);
 		}
+		// The solutions of recursions that read an outer value which may be
+		// missing, in massReadings, or uint.max.
+		Table!(uint,uint) givenReadings;
+		// The first outer scalar that the rows of a recursion `fn` read and that
+		// total operations on variables and literals do not give, as large as it
+		// is, as a term of the scope of the recursion, or uint.max.
+		uint givenValue(uint fn){
+			auto home=nodes[fn].context,outer=contexts[home].length; Table!(uint,bool) seen;
+			bool total(uint x){
+				auto q=nodes[x]; ulong k;
+				if(q.op==BoundOp.variable) return true;
+				if(q.op==BoundOp.scalar) return recurrenceConstant(arena.at(q.data));
+				if(q.op==BoundOp.get) return nodes[q.a].op==BoundOp.variable&&naturalLiteral(q.b,k);
+				if(q.op!=BoundOp.primitive) return false;
+				auto v=arena.view(arena.at(q.data));
+				if(v.op==Op.builtin?!builtinInfo(cast(Builtin)v.value).total:v.op==Op.inv) return false;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!total(c)) return false;
+				return true;
+			}
+			uint go(uint x){
+				if(seen.get(x,false)) return uint.max; seen.set(x,true);
+				auto q=nodes[x]; auto inner=contexts[q.context].length-outer; Sort sort; bool free=true;
+				foreach(k;0..inner) free&=!depends(at(x),cast(uint)k);
+				if(free&&pool.scalarSort(type(at(x)),sort)&&sort!=Sort.density&&sort!=Sort.measure){
+					if(q.op==BoundOp.bottom||total(x)) return uint.max;
+					auto ctx=context(at(fn)); BoundTerm[] values;
+					// The binders of scalars that it reads are opened before.
+					foreach(k;0..outer) if(depends(at(x),cast(uint)(inner+k))&&pool.scalarSort(type(variable(ctx,cast(uint)k)),sort)) return uint.max;
+					if(!inner) return x;
+					foreach(k;0..inner){ auto ty=type(variable(context(at(x)),cast(uint)k)); values~=bottom(ctx,ty); }
+					foreach(k;0..outer) values~=variable(ctx,cast(uint)k);
+					return substitute(at(x),ctx,values).id;
+				}
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=go(c); if(r!=uint.max) return r; }
+				return uint.max;
+			}
+			return go(nodes[fn].a);
+		}
+		// The term in the scope with one more variable at the front, which it
+		// reads wherever it read the outer value x.
+		BoundTerm valueGiven(BoundTerm term,BoundTerm x,Scope target,uint given=0) @safe{
+			uint[] indices; foreach(i;0..contexts[node(term).context].length) indices~=cast(uint)(i<given?i:i+1);
+			Dimension mapped(uint i){ return Dimension.bound(indices[i]); }
+			Table!(uint,uint) seen;
+			BoundTerm go(BoundTerm t){
+				if(t.id==x.id) return variable(target,given);
+				auto old=seen.get(t.id,uint.max); if(old!=uint.max) return at(old);
+				auto q=node(t); BoundTerm result;
+				if(q.op==BoundOp.variable) result=variable(target,indices[q.data]);
+				else if(bindsVariable(q.op)){
+					auto source=context(at(q.a)); uint[] lift; foreach(i;0..indices.length) lift~=cast(uint)(i+1);
+					auto body=valueGiven(at(q.a),rename(x,source,lift),push(target,pool.map(type(variable(source,0)),&mapped)),given+1);
+					result=inheritHint(t,q.op==BoundOp.lambda?lambda(body):q.op==BoundOp.set?set(body):functionFixed(body,false));
+				}else{
+					BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) children~=go(at(c));
+					result=rebuild(t,target,children,&mapped);
+				}
+				seen.set(t.id,result.id); return result;
+			}
+			return go(term);
+		}
+		// For a recursion `fn` that reads the outer value x: the term that it is,
+		// that term and the recursion in terms of a variable for x, how the first
+		// reads the solution for any value, as it is (0), with the value at zero
+		// apart (1), besides the solution where x is missing (2) or where x is
+		// there (3), x and the value at zero, and the proofs: the recursion for
+		// any value and where there is none, and the solution there and at zero.
+		uint[] givenReading(BoundTerm fn,uint value,uint depth){
+			uint[] none; auto ctx=context(fn),arrow=pool.view(type(fn)),ty=type(at(value)),cv=push(ctx,ty); auto outer=contexts[ctx.index].length; Sort sort;
+			uint[] shift,twice; BoundTerm[] missing=[bottom(ctx,ty)],given=[at(value)];
+			foreach(i;0..outer){ shift~=cast(uint)(i+1); twice~=cast(uint)(i+2); missing~=variable(ctx,cast(uint)i); given~=variable(ctx,cast(uint)i); }
+			uint solved(BoundTerm x){ auto r=tryForward(x); return r==uint.max||containsFixed(r)?uint.max:r; }
+			auto rows=valueGiven(fn,at(value),cv),source=lambda(rows),answer=solved(source); if(answer==uint.max||nodes[answer].op!=BoundOp.lambda) return none;
+			// Where there is none: as it is, or with its rows normalized, where
+			// what reads the value is missing.
+			auto absent=substitute(rows,ctx,missing),normal=absent,inside=at(node(absent).a); auto plain=solved(absent);
+			if(plain==uint.max){
+				auto r=tryForward(inside); if(r==uint.max||r==inside.id||nodes[r].op!=BoundOp.lambda) return none;
+				normal=functionFixed(inheritHint(inside,at(r)),false); plain=solved(normal); if(plain==uint.max) return none;
+			}
+			auto body=at(nodes[answer].a); BoundTerm target,zero; uint form; uint[2] literals;
+			foreach(f;[0,1,3,2]){
+				form=f;
+				if(f==0) target=body;
+				else if(f==2) target=conditional(defined(variable(cv,0)),body,rename(at(plain),cv,shift));
+				else if(f==3){
+					if(nodes[plain].op!=BoundOp.lambda||nodes[nodes[plain].a].op!=BoundOp.bottom||node(body).op!=BoundOp.lambda) continue;
+					auto step=at(node(body).a); target=inheritHint(body,lambda(guard(defined(variable(context(step),1)),step)));
+				}else{
+					if(arrow.fields[0]!=scalarType(Sort.natural)||!pool.scalarSort(arrow.fields[1],sort)||sort==Sort.density||sort==Sort.measure||node(body).op!=BoundOp.lambda) continue;
+					auto z=tryForward(apply(at(plain),scalar(ctx,arena.natural_(0)))); if(z==uint.max||nodes[z].op==BoundOp.bottom) continue;
+					// The solution at zero is that for any value, up to how a literal
+					// is written.
+					zero=at(z); auto first=solved(lambda(apply(body,scalar(cv,arena.natural_(0))))),alone=solved(lambda(rename(zero,cv,shift)));
+					if(first==uint.max||alone==uint.max) continue;
+					literals[]=uint.max;
+					if(first!=alone){
+						Number x,y; if((sort!=Sort.real_&&sort!=Sort.rational)||nodes[first].op!=BoundOp.lambda||nodes[alone].op!=BoundOp.lambda||
+							!literalValue(nodes[first].a,x)||!literalValue(nodes[alone].a,y)||x!=y) continue;
+						literals=[nodes[first].a,nodes[alone].a];
+					}
+					auto step=at(node(body).a),inner=context(step); target=inheritHint(body,lambda(scalarChoice(zeroTest(variable(inner,0)),rename(zero,inner,twice),step)));
+				}
+				if(f==2||solved(substitute(target,ctx,missing))==plain) break;
+			}
+			uint[] reading=[substitute(target,ctx,given).id,target.id,rows.id,form,value,form==1?zero.id:uint.max]; bool replayed=true;
+			uint proved(BoundTerm x,uint wanted){ auto r=visit(x,depth+1); replayed&=r.output==wanted; return r.proof; }
+			reading~=proved(source,answer);
+			auto lost=proved(normal,plain);
+			if(normal!=absent) lost=emit(BindingRule.trans,absent.id,plain,emit(BindingRule.congr,absent.id,normal.id,proved(inside,node(normal).a)),lost);
+			reading~=lost;
+			if(form!=2) reading~=proved(substitute(target,ctx,missing),plain);
+			if(form==1){
+				auto start=lambda(apply(body,scalar(cv,arena.natural_(0)))),alone=lambda(rename(zero,cv,shift));
+				reading~=[proved(start,tryForward(start)),proved(alone,tryForward(alone))]~literals[];
+			}
+			return replayed?reading:none;
+		}
 		// The readings of recursions on two naturals that fall together, in
 		// massReadings, or uint.max.
 		Table!(uint,uint) diagonalReadings;
@@ -34084,6 +34202,34 @@ final class Bindings{
 						return Result(next.id,uint.max);
 					}
 				}
+				// A recursion that reads an outer value which may be missing, as a
+				// call of an unknown function or a quotient, is solved for any given
+				// value of it and where there is none, where it is not as it is.
+				if(!unit&&domains&&!readAsItIs(fn.id)){
+					auto known=givenReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						known=uint.max; auto value=programBody(at(node(fn).a))?givenValue(fn.id):uint.max;
+						if(value!=uint.max){
+							// The recursion as it is, and then so.
+							asTheyAre~=fn.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
+							auto direct=tryForward(fn);
+							if(direct==uint.max||containsFixed(direct)){
+								auto reading=givenReading(fn,value,depth);
+								if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+							}
+						}
+						givenReadings.set(fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedGiven,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){
+							next=apply(next,at(n.b));
+							proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b));
+						}
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
+						return Result(next.id,uint.max);
+					}
+				}
 				// A domain that is the half-line from a base case c≥1 is the
 				// recursion shifted down to zero, read back through `n sub c`.
 				// Shift only where the shifted recursion is then solved.
@@ -42515,6 +42661,7 @@ final class Bindings{
 			if(s.accAffine) stack~=[s.accAlpha,s.accBeta,s.accRead,s.accCounter];
 		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.kernelCounted) stack~=p.extra;
+		foreach(p;result.proofs) if(p.rule==BindingRule.fixedGiven) foreach(k,x;result.massReadings[p.extra][1..6]) if(k!=2&&x!=uint.max) stack~=x;
 		// The rows along a difference name their steps in terms of the call.
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedDiagonal) stack~=result.massReadings[p.extra][1..6];
 		// The rows of Pascal's triangle name the calls, the factors and the unit.
@@ -49936,6 +50083,25 @@ final class Bindings{
 					string of(string x,TypeId t){ return "("~x~" : Option ("~leanType(t)~" : Binding.Ty).denote)"; }
 					proof=".ofEq (fun ξ ρ => Recursion.tensor_cases (P := fun "~of("x",X)~" "~of("y",Y)~" => "~valueOperation(q)~" x y = "~value~") (fun _ => rfl) (fun _ => rfl) (fun _ _ => rfl) ("~
 						name(q.a)~".eval ξ ρ) ("~name(q.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.fixedGiven:{
+					// The recursion and the term that it is, in terms of the value.
+					auto reading=result.massReadings[p.extra]; auto target=reading[1],rows=reading[2],form=reading[3],value=reading[4],zero=reading[5],proofs_=reading[6..$];
+					auto Vt=leanType(types[nodes[value].type]),field=pool.view(types[nodes[p.from].type]).fields[1];
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
+					string at_(uint q){ return "(congrFun (Option.some.inj "~sound(q)~") v)"; }
+					string read(uint x){ return "(fun v => "~name(x)~".eval ξ (Binding.Env.cons (a := "~Vt~") v ρ))"; }
+					auto each=at_(proofs_[0]);
+					if(form==1){
+						string literal(uint x){ Number q; enforce(literalValue(x,q)); return "(Numeric.calculate_sound ξ n"~to!string(nodes[x].data)~" "~SourceCertificates.q(q.re)~" rfl)"; }
+						auto same=proofs_[5]==uint.max?"":".trans ("~literal(proofs_[5])~".trans "~literal(proofs_[6])~".symm)";
+						each="("~each~".trans (congrArg some (Recursion.apart "~choicePicks(field)~" (z := "~name(zero)~".eval ξ ρ) (("~at_(proofs_[3])~same~").trans "~at_(proofs_[4])~".symm))))";
+					}
+					auto missing=form==2?sound(proofs_[1]):"("~sound(proofs_[1])~".trans "~sound(proofs_[2])~".symm)";
+					proof=".ofEq (fun ξ ρ => Recursion.given (F := "~read(rows)~")
+    (T := "~read(target)~")
+    (fun v => "~each~")
+    "~missing~" ("~name(value)~".eval ξ ρ))"; break;
 				}
 				case BindingRule.fixedDiagonal:{
 					// The rows along the states of one difference, at zero and at a
