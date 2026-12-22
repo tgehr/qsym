@@ -506,7 +506,7 @@ private struct FibreStep{ uint source,charge,regular; uint[] weights; CountedPie
 // the summand written so, in its own context.
 private struct PrefixWeights{ uint summand=uint.max,weight=uint.max,reflected=uint.max,rest=uint.max,canonical=uint.max,reverse=uint.max; }
 private struct ProductStep{ uint rate,gain; bool rational,swapped,inverse,scaled; }
-private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max,unitMask=uint.max,unitTotal=uint.max; bool unitOuterLeft,unitInnerLeft,unitCombined,maskProduct;
+private struct ScalarDomain{ Term input; Result result,value; uint variable; Sort sort; uint[] path; BoundOp mode; bool polynomial,rational,implied; Term[] rationalConditions; Term excludedPoint; uint affineInput=uint.max,maskBody=uint.max,falsePrefix=uint.max; bool[] conjunctPath; ProductStep* product; uint unitOperand=uint.max,unitMask=uint.max,unitTotal=uint.max; bool unitOuterLeft,unitInnerLeft,unitCombined,unitSplit,maskProduct;
 	// The number of strict operations that the guard of a part written
 	// anew by the pointwise step left, on the way from that part up.
 	uint lifted; }
@@ -25835,6 +25835,55 @@ final class Bindings{
 				}
 				return BoundTerm.init;
 			}
+			// A product of a scalar that reads the argument with a sum of a scalar
+			// and an opaque value: split, the product of the scalars read as one
+			// value on its domain, where the factor cancels into the scalar, so
+			// that their product reads in fewer nodes than the scalar alone and
+			// without the factor, as n⁻¹·(2·P+n²-n) as n⁻¹·(2·P)+(n-1).
+			BoundTerm splitPair(BoundTerm t,uint[] path){
+				auto root=node(t),opts=Options(DensityMode.preserve,true);
+				foreach(outerLeft;[true,false]){
+					auto sumId=outerLeft?root.b:root.a;
+					if(!primitiveOp(sumId,Op.add)) continue;
+					auto factor=outerLeft?root.a:root.b;
+					auto a=scalarBody(at(factor),argument);
+					if(a==Term.init||arena.isNumber(a)) continue;
+					// A factor that reads the argument: a constant one, as 2⁻¹,
+					// cancels into no scalar that reads it.
+					bool readsArgument;
+					foreach(id;arena.viewPostorder(a)) if(arena.at(id)==argument){ readsArgument=true; break; }
+					if(!readsArgument) continue;
+					auto q=nodes[sumId];
+					foreach(innerLeft;[true,false]){
+						auto u=innerLeft?q.b:q.a;
+						if(!needsBindingScalar(u)) continue;
+						auto v=scalarBody(at(innerLeft?q.a:q.b),argument);
+						if(v==Term.init) continue;
+						auto source=arena.mul(a,v,true),value=simplify(arena,source,opts);
+						if(value.exhausted) continue;
+						// Where the factor cancels into the scalar summand: the product
+						// reads in fewer nodes than that summand alone.
+						auto lv=arena.viewPostorder(v).length;
+						auto c=arena.castTo(value.output,Sort.real_);
+						if(arena.viewPostorder(c).length>=lv) continue;
+						// The factor cancels: it is no part of the product any more.
+						bool stays;
+						foreach(id;arena.viewPostorder(value.output)) if(arena.at(id)==a){ stays=true; break; }
+						if(stays) continue;
+						auto domain=simplifyDomain(arena,source,[],opts);
+						if(domain.exhausted) continue;
+						auto check=ScalarDomain(source,domain,value,index,sort,path,BoundOp.primitive);
+						check.unitOperand=u; check.unitOuterLeft=outerLeft; check.unitInnerLeft=innerLeft; check.unitSplit=true;
+						extra=cast(uint)scalarDomains.length; scalarDomains~=check;
+						auto mulOp=arena.at(root.data),addOp=arena.at(q.data);
+						auto w=primitive(mulOp,outerLeft?[at(factor),at(u)]:[at(u),at(factor)]);
+						auto cv=restoreBody(c,ctx,argument);
+						auto kept=primitive(addOp,innerLeft?[cv,w]:[w,cv]);
+						return domain.output==arena.boolean(true)?kept:guard(restoreBody(domain.output,ctx,argument),kept);
+					}
+				}
+				return BoundTerm.init;
+			}
 			// Retain a newly exposed exceptional domain in the printed binder.
 			// A guard already on the path can make that extra annotation redundant.
 			bool domainCovered(Term domain,uint[] path,bool conjuncts=false){
@@ -25946,6 +25995,7 @@ final class Bindings{
 				}
 				if(!masksOnly&&primitiveOp(t.id,Op.mul)&&type(t)==scalarType(Sort.real_)){
 					auto changed=cancelPair(t,path); if(changed!=BoundTerm.init) return changed;
+					changed=splitPair(t,path); if(changed!=BoundTerm.init) return changed;
 				}
 				// A weighted row sees the same present parameter as an unweighted
 				// row. Keep the coefficient available to the series solvers.
@@ -44906,6 +44956,13 @@ final class Bindings{
 								auto suffix=sort==Sort.natural?"":sort==Sort.integer?"_integer":"_rational";
 								auto casted=w==d.unitMask?"rfl":"(Distribution.StepSource.cast_mask"~suffix~" "~under(m.a)~" "~under(m.b)~")";
 								return "(Value.mul_mask_total "~under(m.a)~" "~under(w)~" "~under(a)~" "~input~" "~(d.unitOuterLeft?"true ":"false ")~casted~" "~hd~")";
+							}
+							if(d.unitOperand!=uint.max&&d.unitSplit){
+								auto pair=arena.view(d.input);
+								auto x="("~name(d.unitOperand)~".eval ξ (Binding.Env.cons (a := .scalar ."~field~") (some x) ρ))";
+								auto c="(n"~to!string(arena.castTo(d.value.output,Sort.real_).id)~".eval "~env~")";
+								return "(Value.mul_add_split (n"~to!string(pair.a)~".eval "~env~") (n"~to!string(pair.b)~".eval "~env~") "~x~" "~c~" "~domain~" "~
+									(d.unitOuterLeft?"true":"false")~" "~(d.unitInnerLeft?"true":"false")~" "~hd~" ("~prefix~".ValueCertificate.refinement "~env~"))";
 							}
 							if(d.unitOperand!=uint.max){
 								auto pair=arena.view(d.input),one=arena.castTo(d.value.output,Sort.real_);

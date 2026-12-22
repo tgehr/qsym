@@ -586,7 +586,7 @@ private Case[] cases(){
 		Case("HistoryWeightedRestReflected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+1)","λ(n:ℕ). ([n=0]+[n≠0]·(n+2·(7/4·3^(n sub 1)-1/2·(n-1)-3/4)):ℝ)"),
 		// With the weight outside the sum, as the cost of quicksort inside it.
 		Case("HistoryWeightedRestAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). [n≠0]·(((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))·n+n)·n⁻¹)"),
-		Case("HistoryWeightedRestQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+n-1)","λ(n:ℕ). [n≠0]·(((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n·((n sub 1)+2))+n^2-n)·n⁻¹)",false),
+		Case("HistoryWeightedRestQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+n-1)","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
 		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (3^n:ℝ)",false),
 		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·(((x+2)⁻¹:ℝ)))+1)"),
 		// Base cases n≤c whose step reads the argument less a literal, as a

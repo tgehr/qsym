@@ -190,6 +190,61 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 			}
 		}catch(Limit e){}
 	}
+	// A product of an inverse with a sum whose summands it divides, as
+	// n⁻¹·(n²-n): spread alone, the inverse cancels, and the product reads
+	// n-1. Each such product is read so where its spread has fewer inverses
+	// and no more nodes; the term around it is left as it is, so that a
+	// measure beside a sum that holds such a product is not spread over that
+	// sum. The domain is read apart.
+	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&inverseBesideSum(a,result.output)){
+		scope(exit) budget.exhausted=false;
+		try{
+			// Without assumptions: the engine that spreads the products holds
+			// no context of the facts.
+			if(context) throw new Limit;
+			auto embeddings=new Embeddings(a,d,budget);
+			auto start=a.castTo(result.output,a.sort(root));
+			if(a.sort(start)!=Sort.real_&&a.sort(start)!=Sort.complex) throw new Limit;
+			auto spread=new Engine(a,d,budget,options.maxRewrites,true,options.distributeLogic);
+			bool changed;
+			Proof local(Term t,uint depth){
+				if(depth>=128) throw new Limit;
+				auto n=a.view(t),s=a.sort(t);
+				if((s==Sort.real_||s==Sort.complex)&&inverseProduct(a,embeddings.source(t))){
+					try{
+						auto lifted=embeddings.expand(t,context);
+						auto wide=spread.go(lifted.after,context);
+						auto normalized=engine.go(wide.after,context);
+						if(!budget.exhausted&&inverses(a,normalized.after)<inverses(a,t)&&nodes(a,normalized.after)<=nodes(a,t)){
+							changed=true;
+							return d.trans(d.trans(lifted,wide,context),normalized,context);
+						}
+					}catch(Limit e){}
+					budget.exhausted=false;
+				}
+				if(!arithmetic(n)) return d.refl(t,context);
+				Proof[] children; bool any;
+				foreach(i;0..n.arity){ auto p=local(a.viewChild(t,i),depth+1); any=any||p.after!=p.before; children~=p; }
+				return any?d.congr(t,children,context):d.refl(t,context);
+			}
+			auto step=local(start,0);
+			if(!changed) throw new Limit;
+			auto normalized=engine.go(step.after,context);
+			step=d.trans(step,normalized,context); auto output=normalized.after;
+			while(numeric(a.sort(output))){
+				auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
+				if(a.sort(lower)==a.sort(output)) break;
+				auto q=engine.go(lower,context);
+				auto down=d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context);
+				step=d.trans(step,embeddings.lift(down,a.sort(root),context),context);
+				output=q.after;
+			}
+			if(!budget.exhausted&&inverses(a,output)<inverses(a,result.output)&&nodes(a,output)<=nodes(a,result.output)){
+				result.certificate=d.trans(result.certificate,step,context);
+				result.output=output;
+			}
+		}catch(Limit e){}
+	}
 	// A test that the embedding of a sum keeps open, as a test that a sum
 	// of fractions with one denominator is nonzero is, may be decided once
 	// the embeddings are spread over the summands: that decision is taken.
@@ -382,6 +437,40 @@ private bool indexedPower(Arena a,Term u) @safe{
 	auto n=a.view(u);
 	if(n.op!=Op.builtin||n.value!=Builtin.powNN&&n.value!=Builtin.powZN&&n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
 	return a.isNumber(a.viewChild(u,0))&&!a.isNumber(a.viewChild(u,1));
+}
+// A product with an inverse and a sum among its factors, through embeddings,
+// and no measure inside.
+private bool inverseProduct(Arena a,Term u) @safe{
+	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
+	auto n=a.view(u);
+	if(n.op!=Op.mul&&!(n.op==Op.builtin&&n.value==Builtin.mulQ)) return false;
+	bool inverse,sum;
+	foreach(i;0..n.arity){
+		auto c=a.view(inner(a.viewChild(u,i)));
+		if(c.op==Op.inv||c.op==Op.builtin&&c.value==Builtin.invQ) inverse=true;
+		if(c.op==Op.add||c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ)) sum=true;
+	}
+	if(!inverse||!sum) return false;
+	foreach(id;a.viewPostorder(u)){
+		auto o=a.view(a.at(id)).op;
+		if(o==Op.lebesgue||o==Op.puncture||o==Op.densityAt||o==Op.forget) return false;
+	}
+	return true;
+}
+private bool inverseBesideSum(Arena a,Term t) @safe{
+	foreach(id;a.viewPostorder(t)) if(inverseProduct(a,a.at(id))) return true;
+	return false;
+}
+// The scalar operations that a product read alone may sit under.
+private bool arithmetic(Node n) @safe{
+	if(n.op==Op.add||n.op==Op.mul||n.op==Op.inv||n.op==Op.mask||n.op==Op.pow||n.op==Op.abs||n.op==Op.conj) return true;
+	if(n.op!=Op.builtin) return false;
+	if(Embeddings.conversion(n)) return true;
+	switch(cast(Builtin)n.value){
+		case Builtin.addN,Builtin.addZ,Builtin.addQ,Builtin.mulN,Builtin.mulZ,Builtin.mulQ,Builtin.invQ,
+			Builtin.powNN,Builtin.powZN,Builtin.powQN,Builtin.powRN,Builtin.powCN,Builtin.powQZ,Builtin.powRZ,Builtin.powCZ:return true;
+		default:return false;
+	}
 }
 // Two powers of distinct literal bases at one exponent that is not a literal.
 private bool mergingPowers(Arena a,Term t) @safe{

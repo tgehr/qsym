@@ -181,6 +181,7 @@ import QSym.MaskAbsorb
 import QSym.DistributionForwardSilent
 import QSym.ReciprocalGuards
 import QSym.StrictPolynomialDerived
+import QSym.ProductSplit
 import QSym.RecursionBase
 import QSym.CoupledRecurrence
 import QSym.LinearRecurrence
