@@ -549,6 +549,9 @@ private struct DomainRank{
 	// narrowing the first one down to the candidate the checks accept.
 	Result[] refinements;
 	Term candidate(){ return refinements.length?refinements[$-1].output:result.output; }
+	// Whether the predicate only gives a part of the domain, as where the rows
+	// test the values of the recursion.
+	bool within;
 	// The start of a half-line domain, and the recursion shifted down to zero
 	// read back through the subtraction of that start.
 	ulong offset; uint shifted=uint.max;
@@ -19378,6 +19381,18 @@ final class Bindings{
 		Number i; auto v=pool.view(types[nodes[q.a].type]);
 		return v.dimension.constant&&literalNumber(arena.at(nodes[q.b].data),i)&&i.im.zero&&i.re.small&&i.re.integer>=0&&cast(ulong)i.re.integer<v.length;
 	}
+	// Whether a term of a row tests the values of the recursion: a choice, a
+	// mask or a formula whose first part reads it.
+	private bool valueTest(uint id){
+		auto q=nodes[id];
+		return (q.op==BoundOp.conditional||primitiveOp(id,Op.mask)||primitiveOp(id,Op.and_)||primitiveOp(id,Op.or_))&&depends(at(q.a),1);
+	}
+	private bool testsValues(uint id){
+		if(!depends(at(id),1)) return false;
+		auto q=nodes[id]; if(valueTest(id)) return true;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&testsValues(c)) return true;
+		return false;
+	}
 	private bool lastComponent(BoundNode q){ return nodes[q.b].op==BoundOp.unit||nodes[q.b].op==BoundOp.vectorNil; }
 	private bool rankDomain(BoundTerm fixed_,out DomainRank rank,uint rounds=32,bool iterateOnly=false,Term escapeAt=Term.init,bool halfLine=false){
 		auto n=node(fixed_),ty=pool.view(type(fixed_));
@@ -19405,9 +19420,17 @@ final class Bindings{
 			}
 			return go(t);
 		}
-		Term candidate; bool restricted;
+		Term candidate; bool restricted,within;
 		Term visit(uint id){
 			auto q=nodes[id];
+			// A row that tests the values of the recursion is there where the tests
+			// and all that they choose from are.
+			if(valueTest(id)){
+				if(!within) return Term.init;
+				auto x=visit(q.a),y=x==Term.init?x:visit(q.b); if(y==Term.init) return y;
+				if(q.op!=BoundOp.conditional) return arena.and_(x,y);
+				auto z=visit(q.c); return z==Term.init?z:arena.and_(arena.and_(x,y),z);
+			}
 			if(tupleDomain(id)){
 				if(q.op==BoundOp.conditional){
 					auto dp=leaf(q.a),p=scalarBody(at(q.a),argument),x=visit(q.b),y=visit(q.c);
@@ -19461,10 +19484,12 @@ final class Bindings{
 			return false;
 		}
 		if(!iterateOnly&&rank.sort==Sort.natural){
+			rank.within=within=testsValues(nodes[n.a].a);
 			auto condition=visit(nodes[n.a].a); if(condition==Term.init) return false;
 			rank.result=simplify(arena,condition,[],options);
 			auto out_=arena.view(rank.result.output);
 			if(!rank.result.exhausted&&out_.op==Op.boolLit&&out_.value) return true;
+			if(within) return false;
 			if(!rank.result.exhausted){
 				// A base case away from zero leaves the first candidate true below
 				// it, at inputs whose calls fail further down: each round of the
@@ -42473,6 +42498,7 @@ final class Bindings{
 				string value(uint q){ return "("~name(q)~".eval ξ "~env~")"; }
 				string dp(uint q){
 					auto z=nodes[q];
+					if(valueTest(q)){ auto both="(.both "~dp(z.a)~" "~dp(z.b)~")"; return z.op==BoundOp.conditional?"(.both "~both~" "~dp(z.c)~")":both; }
 					if(tupleDomain(q)){
 						if(z.op==BoundOp.conditional) return "(.either (.both (.pure (fun x => "~value(z.a)~" = some true)) "~dp(z.b)~") (.both (.pure (fun x => "~value(z.a)~" = some false)) "~dp(z.c)~"))";
 						return (z.op==BoundOp.pair||z.op==BoundOp.vectorCons)&&!lastComponent(z)?"(.both "~dp(z.a)~" "~dp(z.b)~")":dp(z.a);
@@ -42487,33 +42513,58 @@ final class Bindings{
 					auto x=dp(z.a); return z.b==uint.max?x:"(.both "~x~" "~dp(z.b)~")";
 				}
 				bool closedTuple;
+				// Where the value of an operation is there, by where its operands are.
+				string domainLemma(uint q){
+					auto z=nodes[q];
+					if(tupleDomain(q)) switch(z.op){
+						case BoundOp.conditional:return "SetFixed.defined_choice _ _ _";
+						case BoundOp.pair:return lastComponent(z)?"SetFixed.defined_pair_last _":"SetFixed.defined_pair _ _";
+						case BoundOp.vectorCons:return lastComponent(z)?"SetFixed.defined_cons_last _":"SetFixed.defined_cons _ _";
+						case BoundOp.first:return "SetFixed.defined_first _";
+						case BoundOp.rest:return "SetFixed.defined_rest _";
+						default:return "SetFixed.defined_get _ rfl (of_decide_eq_true rfl)";
+					}
+					if(z.op==BoundOp.guard) return "SetFixed.defined_guard _ _";
+					if(z.op==BoundOp.sequence) return "SetFixed.defined_sequence _ _";
+					auto op=arena.view(arena.at(z.data)).op;
+					if(op==Op.builtin){ auto qv=arena.view(arena.at(z.data)),info=builtinInfo(cast(Builtin)qv.value); return "SetFixed.defined_total"~to!string(qv.arity)~" Functions."~info.code~(qv.arity==1?" (fun _ => True.intro) _":" (fun _ _ => True.intro) _ _"); }
+					auto s=op==Op.mask?"mask":op==Op.and_?"and":op==Op.or_?"or":op==Op.add?"add":op==Op.mul?"mul":op==Op.lt?"lt":op==Op.le?"le":op==Op.nonzero?"nonzero":op==Op.not_?"not":op==Op.conj?"conj":"map _";
+					return "Value.defined_"~s~(z.b==uint.max?" _":" _ _");
+				}
 				string erase(uint q){
 					auto z=nodes[q];
 					// A tuple that reads no call is a part of the program as a whole.
 					if(tupleDomain(q)&&!depends(at(q),1)&&!closedTuple){ closedTuple=true; scope(exit) closedTuple=false; return "(show Value.Defined "~value(q)~" ↔ _ from "~erase(q)~")"; }
 					if(tupleDomain(q)){
-						if(z.op==BoundOp.conditional) return "((SetFixed.defined_choice _ _ _).trans (or_congr (and_congr Iff.rfl "~erase(z.b)~") (and_congr Iff.rfl "~erase(z.c)~")))";
-						if(z.op==BoundOp.pair||z.op==BoundOp.vectorCons){
-							auto lemma=z.op==BoundOp.pair?"SetFixed.defined_pair":"SetFixed.defined_cons";
-							return lastComponent(z)?"(("~lemma~"_last _).trans "~erase(z.a)~")":"(("~lemma~" _ _).trans (and_congr "~erase(z.a)~" "~erase(z.b)~"))";
-						}
-						return "(("~(z.op==BoundOp.first?"SetFixed.defined_first _":z.op==BoundOp.rest?"SetFixed.defined_rest _":"SetFixed.defined_get _ rfl (of_decide_eq_true rfl)")~").trans "~erase(z.a)~")";
+						auto lemma="(("~domainLemma(q)~").trans ";
+						if(z.op==BoundOp.conditional) return lemma~"(or_congr (and_congr Iff.rfl "~erase(z.b)~") (and_congr Iff.rfl "~erase(z.c)~")))";
+						if((z.op==BoundOp.pair||z.op==BoundOp.vectorCons)&&!lastComponent(z)) return lemma~"(and_congr "~erase(z.a)~" "~erase(z.b)~"))";
+						return lemma~erase(z.a)~")";
 					}
 					if(!depends(at(q),1)) return "Iff.rfl";
 					if(z.op==BoundOp.apply) return "(SetFixed.defined_bind _ _)";
 					auto op=z.op==BoundOp.primitive?arena.view(arena.at(z.data)).op:Op.variable;
 					if(z.op==BoundOp.guard||op==Op.mask||op==Op.and_||op==Op.or_){
-						auto d="(and_congr Iff.rfl "~erase(z.b)~")",lemma=z.op==BoundOp.guard?"SetFixed.defined_guard":op==Op.mask?"Value.defined_mask":op==Op.and_?"Value.defined_and":"Value.defined_or";
-						return "(("~lemma~" _ _).trans "~(z.op==BoundOp.guard?d:"(or_congr Iff.rfl "~d~")")~")";
+						auto d="(and_congr Iff.rfl "~erase(z.b)~")";
+						return "(("~domainLemma(q)~").trans "~(z.op==BoundOp.guard?d:"(or_congr Iff.rfl "~d~")")~")";
 					}
-					string lemma;
-					if(z.op==BoundOp.sequence) lemma="SetFixed.defined_sequence _ _";
-					else if(op==Op.builtin){ auto qv=arena.view(arena.at(z.data)),info=builtinInfo(cast(Builtin)qv.value); lemma="SetFixed.defined_total"~to!string(qv.arity)~" Functions."~info.code~(qv.arity==1?" (fun _ => True.intro) _":" (fun _ _ => True.intro) _ _"); }
-					else{
-						auto s=op==Op.add?"add":op==Op.mul?"mul":op==Op.lt?"lt":op==Op.le?"le":op==Op.nonzero?"nonzero":op==Op.not_?"not":op==Op.conj?"conj":"map _";
-						lemma="Value.defined_"~s~(z.b==uint.max?" _":" _ _");
+					return "(("~domainLemma(q)~").trans "~(z.b==uint.max?erase(z.a):"(and_congr "~erase(z.a)~" "~erase(z.b)~")")~")";
+				}
+				// That the predicate of a term gives that it is there, where a test of
+				// the values of the recursion chooses.
+				string inside(uint q){
+					if(!testsValues(q)) return erase(q)~".mpr";
+					auto z=nodes[q];
+					if(valueTest(q)) return "(SetFixed.within_"~(z.op==BoundOp.conditional?"choice":primitiveOp(q,Op.mask)?"mask":primitiveOp(q,Op.and_)?"and":"or")~" "~inside(z.a)~" "~inside(z.b)~(z.op==BoundOp.conditional?" "~inside(z.c):"")~")";
+					if(tupleDomain(q)){
+						if(z.op==BoundOp.conditional) return "(SetFixed.within_cases "~inside(z.b)~" "~inside(z.c)~")";
+						if((z.op==BoundOp.pair||z.op==BoundOp.vectorCons)&&!lastComponent(z)) return "(fun h => ("~domainLemma(q)~").mpr (And.imp "~inside(z.a)~" "~inside(z.b)~" h))";
+						return "(fun h => ("~domainLemma(q)~").mpr ("~inside(z.a)~" h))";
 					}
-					return "(("~lemma~").trans "~(z.b==uint.max?erase(z.a):"(and_congr "~erase(z.a)~" "~erase(z.b)~")")~")";
+					auto op=z.op==BoundOp.primitive?arena.view(arena.at(z.data)).op:Op.variable;
+					if(z.op==BoundOp.guard) return "(fun h => ("~domainLemma(q)~").mpr (And.imp id "~inside(z.b)~" h))";
+					if(op==Op.mask||op==Op.and_||op==Op.or_) return "(fun h => ("~domainLemma(q)~").mpr (Or.imp id (And.imp id "~inside(z.b)~") h))";
+					return z.b==uint.max?"(fun h => ("~domainLemma(q)~").mpr ("~inside(z.a)~" h))":"(fun h => ("~domainLemma(q)~").mpr (And.imp "~inside(z.a)~" "~inside(z.b)~" h))";
 				}
 				Term previous; string previousTotal,previousFunction; bool restricted;
 				string substituteProof(Term t){
@@ -42525,6 +42576,7 @@ final class Bindings{
 				}
 				string rankProof(uint q){
 					auto z=nodes[q];
+					if(valueTest(q)){ auto both="(SetFixed.both_rank "~rankProof(z.a)~" "~rankProof(z.b)~")"; return z.op==BoundOp.conditional?"(SetFixed.both_rank "~both~" "~rankProof(z.c)~")":both; }
 					if(tupleDomain(q)){
 						if(z.op==BoundOp.conditional) return "(SetFixed.either_rank (SetFixed.both_rank (SetFixed.true_rank "~leafProof(z.a)~") "~rankProof(z.b)~") (SetFixed.both_rank (SetFixed.false_rank "~leafProof(z.a)~") "~rankProof(z.c)~"))";
 						return (z.op==BoundOp.pair||z.op==BoundOp.vectorCons)&&!lastComponent(z)?"(SetFixed.both_rank "~rankProof(z.a)~" "~rankProof(z.b)~")":rankProof(z.a);
@@ -42545,7 +42597,8 @@ final class Bindings{
 				}
 				auto body=nodes[n.a].a,tag=to!string(ri),d="(drec"~tag~dimArg~" γ ξ ρ)",p="(rec"~id~dimArg~" γ ξ ρ)";
 				code~="noncomputable def drec"~tag~args~" : SetFixed.Predicate "~a~" := "~dp(body)~"\n";
-				code~="theorem erase"~tag~args~" (g : "~a~" → Option "~b~") (x : "~a~") : Value.Defined ("~p~".eval g x) ↔ "~d~".eval {y | Value.Defined (g y)} x :=\n  ((Iff.of_eq (congrArg Value.Defined "~programProof(body)~")).symm).trans "~erase(body)~"\n";
+				if(r.within) code~="theorem erase"~tag~args~" (g : "~a~" → Option "~b~") (x : "~a~") : "~d~".eval {y | Value.Defined (g y)} x → Value.Defined ("~p~".eval g x) :=\n  fun h => Eq.mp (congrArg Value.Defined "~programProof(body)~") ("~inside(body)~" h)\n";
+				else code~="theorem erase"~tag~args~" (g : "~a~" → Option "~b~") (x : "~a~") : Value.Defined ("~p~".eval g x) ↔ "~d~".eval {y | Value.Defined (g y)} x :=\n  ((Iff.of_eq (congrArg Value.Defined "~programProof(body)~")).symm).trans "~erase(body)~"\n";
 				if(r.escape!=Term.init){
 					auto full=dimArg~" γ ξ ρ",function_="(candidate"~tag~full~")",set_="{x | "~function_~" x = some true}";
 					code~="noncomputable def candidate"~tag~args~" (x : "~a~") : Option Bool := n"~to!string(r.escape.id)~".eval "~eta~"\n";
@@ -42623,7 +42676,7 @@ final class Bindings{
 					code~="theorem domainTotal"~tag~args~" : Binding.inputDomain ("~name(cast(uint)i)~".eval ξ ρ) = some Set.univ :=\n  SetFixed.domain_set "~p~" "~d~" _ (fixed"~id~full~") (erase"~tag~full~") _ (SetFixed.Predicate.total_measure "~d~" (fun x => "~c~" * x) "~bnd~" "~e~" "~positive~" (rank"~tag~full~"))\n";
 				}else{
 					code~="theorem rank"~tag~args~" (x : ℕ) : "~d~".eval {y | y < x} x :=\n  SetFixed.rank_true "~rankProof(body)~" ("~prefix~".Certificate.refinement "~eta~")\n";
-					code~="theorem domainTotal"~tag~args~" : Binding.inputDomain ("~name(cast(uint)i)~".eval ξ ρ) = some Set.univ :=\n  SetFixed.domain_univ "~p~" "~d~" _ (fixed"~id~dimArg~" γ ξ ρ) (erase"~tag~dimArg~" γ ξ ρ) (rank"~tag~dimArg~" γ ξ ρ)\n";
+					code~="theorem domainTotal"~tag~args~" : Binding.inputDomain ("~name(cast(uint)i)~".eval ξ ρ) = some Set.univ :=\n  SetFixed.domain_univ"~(r.within?"_within ":" ")~p~" "~d~" _ (fixed"~id~dimArg~" γ ξ ρ) (erase"~tag~dimArg~" γ ξ ρ) (rank"~tag~dimArg~" γ ξ ρ)\n";
 				}
 			}
 			// A climb is solved where its countdown, a later node, is defined.

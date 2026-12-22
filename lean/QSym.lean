@@ -222,6 +222,7 @@ import QSym.IntegerSpectra
 import QSym.Dependent
 import QSym.SetFixed
 import QSym.SetFixedTuple
+import QSym.SetFixedWithin
 import QSym.MaskFunctions
 import QSym.Summation
 import QSym.SummationDefined
