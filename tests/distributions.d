@@ -5133,6 +5133,14 @@ private Case[] cases(){
 	Case("RandomEventTwoCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).if x=0 then 1 else 0,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(n sub 1),λ(x:ℕ).bindD(f(n sub 2),λ(y:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(y))))))(n)))","ℕ→ℝ","λ(n:ℕ). (2/3·(-1/2)^n+1/3:ℝ)"),
 	Case("RandomEventParity","λ(n:ℕ).massD(weightD(λ(x:𝔹).if x then 1 else 0,(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(x:𝔹).addD(scaleD(1/3,δ(¬x)),scaleD(2/3,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·(1/3)^n+1/2:ℝ)"),
 	Case("RandomEventEvery","λ(n:ℕ).massD(weightD(λ(x:𝔹).if x then 1 else 0,(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(x:𝔹).bindD(addD(scaleD(1/3,δ(true)),scaleD(2/3,δ(false))),λ(c:𝔹).δ(x∧c))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/3)^n:ℝ)"),
+	// The mean of a power of the last point, whose factors are independent.
+	Case("RandomPowerGenerating","λ(z:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).z^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","ℝ→ℕ→ℝ","λ(z:ℝ). λ(n:ℕ). (z·(1/2)+1/2)^n"),
+	Case("RandomPowerParameters","λ(z:ℝ).λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).z^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x)))))(n)))","ℝ→ℝ→ℕ→ℝ","λ(z:ℝ). λ(p:ℝ). λ(n:ℕ). (z·p-p+1)^n"),
+	Case("RandomPowerLiteral","λ(n:ℕ).massD(weightD(λ(x:ℕ).2^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((3/2)^n:ℝ)"),
+	Case("RandomPowerParity","λ(n:ℕ).massD(weightD(λ(x:ℕ).(-1)^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/3,δ(x+1)),scaleD(2/3,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/3)^n:ℝ)"),
+	Case("RandomPowerInteger","λ(n:ℕ).massD(weightD(λ(x:ℤ).(2:ℝ)^x,(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ((0:ℤ)) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/3,δ(x+1)),scaleD(2/3,δ(x-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomPowerExponential","λ(n:ℕ).massD(weightD(λ(x:ℝ).exp(x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (1/2·exp(-1)+1/2·e)^n"),
+	Case("RandomPowerMomentGenerating","λ(t:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).exp(t*x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","ℝ→ℕ→ℝ","λ(t:ℝ). λ(n:ℕ). (1/2·exp(t)+1/2·exp(-t))^n"),
 	Case("DiracCurriedSum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+n)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+floorN(n·(1/2·n+1/2)))"),
 	Case("DiracCurriedZeroSeeded","μ₀(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+1)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+n)"),
 	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),
@@ -9311,6 +9319,7 @@ private void run(string directory){
 			enforce(certificate.indexOf("Recursion.fixed_pickC_mass_at ")>=0&&certificate.indexOf("Binding.guard_member_domain ")>=0,c.name~" masses whose rows lose the guards of their calls");
 		if(c.name.indexOf("RandomLoop")==0) enforce(certificate.indexOf("Accumulate.observed_at ")>=0,c.name~" missing rows of observations");
 		if(c.name.indexOf("RandomEvent")==0) enforce(certificate.indexOf("Recursion.weight_total ")>=0,c.name~" missing weight with values at every point");
+		if(c.name.indexOf("RandomPower")==0) enforce(certificate.indexOf("Recursion.fixed_draw_linear ")>=0,c.name~" missing recursion on moments alone");
 		if(c.name=="RandomStickBreakingMean"||c.name=="RandomUniformWalkMean"||c.name=="RandomExponentialWalkMean")
 			enforce(certificate.indexOf("Recursion.PickC.affine_rbind_call ")>=0,c.name~" means of a program whose compositions have results on the real line");
 		if(c.name=="RandomStickBreakingSecond"||c.name=="RandomUniformWalkSecond"||c.name=="RandomGaussianWalkSecond")

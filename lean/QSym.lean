@@ -170,6 +170,7 @@ import QSym.RecursionObserve
 import QSym.RecursionDraw
 import QSym.RecursionMoment
 import QSym.RecursionWeight
+import QSym.RecursionLinear
 import QSym.RecursionVariance
 import QSym.RecursionPickVariance
 import QSym.RecursionPickClosed

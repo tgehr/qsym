@@ -30555,8 +30555,11 @@ final class Bindings{
 				auto exponent=second?0:powerWeight(weighted.a);
 				// Any other weight that is there at every point, 0 at one and 1 at
 				// another, as the test that the point is zero is at 1 and at 0: the
-				// affine functions of it are read at these two points.
-				bool given; Term[2] ends;
+				// affine functions of it are read at these two points. Or one that is
+				// 1 at a point, as z^x is at 0, where the kernels of the calls multiply
+				// it by a factor that does not read their point: `multiplied`, read at
+				// this point alone.
+				bool given,multiplied; Term[2] ends;
 				BoundTerm weightIn(Scope c){
 					if(given){
 						uint[] shift; auto levels=contexts[c.index].length-contexts[outer.index].length;
@@ -30587,8 +30590,8 @@ final class Bindings{
 						if(!one&&v.re.one){ ends[1]=p; one=true; }
 					}
 					auto inside=at(nodes[weighted.a].a);
-					if(!zero||!one||tryForward(lambda(defined(inside)))!=lambda(scalar(context(inside),arena.boolean(true))).id) return miss;
-					given=true;
+					if(!one||!zero&&(picks||closedPicks)||tryForward(lambda(defined(inside)))!=lambda(scalar(context(inside),arena.boolean(true))).id) return miss;
+					given=true; multiplied=!zero; if(multiplied) ends[0]=ends[1];
 					// At a small number the unfolding ends, and gives the value.
 					if(smallArgument(call.b)) return miss;
 				}
@@ -30622,7 +30625,7 @@ final class Bindings{
 					forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
 					if(!trial.exhausted&&!containsFixed(trial.output.id)) return miss;
 				}
-				auto source=lambda(fn),arg=fv.fields[0],pairType=pool.tuple(second?[reals,reals,reals]:[reals,reals]);
+				auto source=lambda(fn),arg=fv.fields[0],pairType=multiplied?reals:pool.tuple(second?[reals,reals,reals]:[reals,reals]);
 				auto pairsType=pool.function_(arg,pairType),momentType=pool.function_(arg,reals);
 				auto z=arena.real_(0);
 				Term pointAt(long k){ return given?ends[k]:arena.number(Number(k),sort); }
@@ -30649,8 +30652,11 @@ final class Bindings{
 				// With `second`, λ y. addD(scaleD(m+h·(s-3·e),δ(0)),addD(scaleD(2·e-s,δ(1)),
 				// scaleD(h·(s-e),δ(2)))) for the triples (m,e,s), h a half: the mass m,
 				// the moment e and the second moment s.
+				// With `multiplied`, λ y. scaleD(e,δ(c)) for the moments e that `pair`
+				// gives, at the point c of weight one.
 				BoundTerm sectionOf(Scope c,BoundTerm delegate(Scope,BoundTerm) @safe pair) @safe{
 					auto cy=push(c,arg),py=pair(cy,variable(cy,0));
+					if(multiplied) return lambda(distribution(cy,BoundOp.distributionScale,[py,distribution(cy,BoundOp.distributionDirac,[scalar(cy,pointAt(1))])]));
 					auto m=get(py,natural(cy,0)),e=get(py,natural(cy,1));
 					auto at0=distribution(cy,BoundOp.distributionDirac,[scalar(cy,pointAt(0))]),at1=distribution(cy,BoundOp.distributionDirac,[scalar(cy,pointAt(1))]);
 					if(second){
@@ -30667,7 +30673,7 @@ final class Bindings{
 				// λ F. λ E. λ x. massD(weightD(w, F(S)(x))) for the sections S at
 				// the pairs of the mass of the draw and the moment E(y) at y.
 				auto cF=push(outer,type(source)),cE=push(cF,momentType),cs=push(cE,arg);
-				auto sections=sectionOf(cs,(Scope cy,BoundTerm y)=>tuple(cy,second?
+				auto sections=multiplied?sectionOf(cs,(Scope cy,BoundTerm y)=>apply(variable(cy,2),y)):sectionOf(cs,(Scope cy,BoundTerm y)=>tuple(cy,second?
 					[distribution(cy,BoundOp.distributionMass,[apply(lifted(recursion,cy),y)]),momentOf(cy,apply(lifted(recursion,cy),y)),apply(variable(cy,2),y)]:
 					[distribution(cy,BoundOp.distributionMass,[apply(lifted(recursion,cy),y)]),apply(variable(cy,2),y)]));
 				auto unfolded=apply(apply(variable(cs,2),sections),variable(cs,0));
@@ -30686,10 +30692,12 @@ final class Bindings{
 				// moment at a and the affine one through the moments at 0 and 1. Under
 				// a given weight these two are also read apart, where the weight of a is
 				// not zero, forms 2 and 3, and where it is, forms 4 and 5, as a kernel
-				// that branches on the test that the weight reads needs.
+				// that branches on the test that the weight reads needs. With `multiplied`,
+				// the moment at a and the weight of a times the moment at the point of
+				// weight one, for any moments P.
 				bool splitTests;
 				BoundTerm kernelTest(uint kernel,uint kind){
-					auto form=splitTests&&kind>=2?2+(kind&1):kind;
+					auto form=multiplied?2+kind:splitTests&&kind>=2?2+(kind&1):kind;
 					auto abstracted=at(kernel); uint points;
 					while(context(abstracted)!=outer){ abstracted=lambda(abstracted); ++points; }
 					points-=2;
@@ -30710,6 +30718,7 @@ final class Bindings{
 					if(form==0) inner=distribution(cb,BoundOp.distributionMass,[reading(variable(cb,1))]);
 					else if(form==1) inner=distribution(cb,BoundOp.distributionMass,[reading(variable(cb,0))]);
 					else if(form==2) inner=momentOf(cb,reading(variable(cb,0)));
+					else if(multiplied) inner=mul(apply(weightIn(cb),variable(cb,0)),momentOf(cb,reading(scalar(cb,pointAt(1)))));
 					else if(form==3){
 						auto m0=momentOf(cb,reading(scalar(cb,pointAt(0)))),m1=momentOf(cb,reading(scalar(cb,pointAt(1))));
 						inner=add(m0,mul(apply(weightIn(cb),variable(cb,0)),add(m1,mul(minusOne(cb),m0))));
@@ -30740,13 +30749,13 @@ final class Bindings{
 				// present, again where that reads more of the kernel. The moments
 				// are compared with the embeddings of the points expanded.
 				uint kernelTrial(uint kernel,uint form){
-					auto expand=form>=2&&!keptEmbeddingTests;
+					auto expand=(multiplied||form>=2)&&!keptEmbeddingTests;
 					expandedEmbeddings+=expand; scope(exit) expandedEmbeddings-=expand;
 					auto trial=presentTrial(tryForward(kernelTest(kernel,form))); uint unused;
 					return given&&trial!=uint.max?unitMasks(trial,unused):trial;
 				}
 				Result kernelReplay(uint kernel,uint form){
-					auto expand=form>=2&&!keptEmbeddingTests;
+					auto expand=(multiplied||form>=2)&&!keptEmbeddingTests;
 					expandedEmbeddings+=expand; scope(exit) expandedEmbeddings-=expand;
 					presentDifferences+=differenceTests; scope(exit) presentDifferences-=differenceTests;
 					// What was read with the embeddings kept is read again, and so is what
@@ -30761,7 +30770,7 @@ final class Bindings{
 					auto read_=given&&replay.output!=uint.max?unitMasks(replay.output,masks):replay.output;
 					return read_==replay.output?replay:Result(read_,emit(BindingRule.trans,test.id,read_,replay.proof,masks));
 				}
-				BoundTerm written; uint e,g; uint[] tests; uint forms=second?6:4;
+				BoundTerm written; uint e,g; uint[] tests; uint forms=second?6:multiplied?2:4;
 				// A trial that misses, and the forward search before the trials.
 				bool missedTrial; auto beforeTrials=forwardSearch;
 				{
@@ -30809,7 +30818,7 @@ final class Bindings{
 					forwardSearch=missed; return false;
 				}
 				bool split;
-				if(given&&(missedTrial||!testsAgree())){
+				if(given&&!multiplied&&(missedTrial||!testsAgree())){
 					auto once=tests,search=forwardSearch;
 					splitTests=true; forms=6; forwardSearch=beforeTrials; split=replayedTests();
 					if(!split){ splitTests=false; forms=4; tests=once; forwardSearch=search; }
@@ -31091,12 +31100,12 @@ final class Bindings{
 					uint[] shown;
 					foreach(k;0..2){
 						auto point=scalar(outer,ends[k]),value=visit(apply(at(weighted.a),point),depth+1); Number v;
-						if(nodes[value.output].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[value.output].data),v)||(k?!v.re.one:!v.re.zero)) return miss;
+						if(nodes[value.output].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[value.output].data),v)||(k||multiplied?!v.re.one:!v.re.zero)) return miss;
 						shown~=[point.id,value.proof];
 					}
 					auto inside=at(nodes[weighted.a].a),everywhere=visit(lambda(defined(inside)),depth+1);
 					if(everywhere.output!=lambda(scalar(context(inside),arena.boolean(true))).id) return miss;
-					massReadings~=shown~[everywhere.proof,splitTests?1:0]; weightReading=cast(uint)(massReadings.length-1);
+					massReadings~=shown~[everywhere.proof,multiplied?2:splitTests?1:0]; weightReading=cast(uint)(massReadings.length-1);
 				}
 				massReadings~=reading;
 				return Result(target.id,emit(second?BindingRule.fixedDrawSecond:BindingRule.fixedDrawMoment,t.id,target.id,weightReading,uint.max,cast(uint)(massReadings.length-1)));
@@ -47672,7 +47681,10 @@ final class Bindings{
 					// A given weight: its points, and the proofs of its values there and
 					// that it is there everywhere.
 					uint[] given; if(p.left!=uint.max) given=result.massReadings[p.left];
-					bool splitTests=given.length&&given[5]; size_t stride=splitTests?7:5;
+					// With kernels that multiply the weight of their point, the moments
+					// alone, read at the point of weight one.
+					bool linear=given.length&&given[5]==2,splitTests=given.length&&given[5]==1; size_t stride=linear?3:splitTests?7:5;
+					string kind=linear?"linear":"affine";
 					if(given.length){
 						string literal(uint id){
 							auto value=arena.at(nodes[id].data);
@@ -47731,25 +47743,28 @@ final class Bindings{
 						switch(q.op){
 							case BoundOp.distributionDirac,BoundOp.bottom:return "trivial";
 							case BoundOp.apply:return nodes[q.a].op==BoundOp.fixed?"trivial":"rfl";
-							case BoundOp.distributionAdd:return "(Recursion.Draw.affine_add "~affine(q.a,points,pointTypes)~" "~affine(q.b,points,pointTypes)~")";
-							case BoundOp.distributionScale:return "(Recursion.Draw.affine_scale "~affine(q.b,points,pointTypes)~")";
-							case BoundOp.conditional:return "(Recursion.Draw.affine_branch "~affine(q.b,points,pointTypes)~" "~affine(q.c,points,pointTypes)~")";
+							case BoundOp.distributionAdd:return "(Recursion.Draw."~kind~"_add "~affine(q.a,points,pointTypes)~" "~affine(q.b,points,pointTypes)~")";
+							case BoundOp.distributionScale:return "(Recursion.Draw."~kind~"_scale "~affine(q.b,points,pointTypes)~")";
+							case BoundOp.conditional:return "(Recursion.Draw."~kind~"_branch "~affine(q.b,points,pointTypes)~" "~affine(q.c,points,pointTypes)~")";
 							case BoundOp.distributionBind:{
 								auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 								auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~affine(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
 								// A source that reads no call is the same at every recursion.
 								if(!depends(at(q.a),1+cast(uint)points.length))
-									return "(Recursion.Draw.affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
+									return "(Recursion.Draw."~kind~"_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
 								size_t found=size_t.max;
 								for(size_t j=4;j+stride-1<reading.length-expandedTail;j+=stride) if(reading[j]==q.b) found=j;
 								enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 								auto t=reading[found+1..found+stride];
-								auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=momentsAt(t,["P","x"]~points~["a"]);
+								auto masses=linear?"":at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]);
+								auto moments=linear?at_(agree(t[0],t[1]),["P","x"]~points~["a"]):momentsAt(t,["P","x"]~points~["a"]);
+								auto pointMasses=linear?"(Recursion.sections "~p1~" P)":"(Recursion.pairs "~p0~" "~p1~" P)";
+								auto pointAtoms=linear?"(Recursion.sections_atoms "~p1~" P)":"(Recursion.pairs_atoms "~p0~" "~p1~" P)";
 								// A kernel whose compositions have real results reads them
 								// through the charts of the real line: at two point masses
 								// they are its compositions.
 								if(realComposition(nodes[q.b].a)){
-									auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(types[nodes[recursion].type])~") (some (Recursion.pairs "~p0~" "~p1~" P)) ρ))";
+									auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(types[nodes[recursion].type])~") (some "~pointMasses~") ρ))";
 									auto drawEnv=drawEnvironment(recursion);
 									foreach(j,w;points){
 										env="(Binding.Env.cons (a := "~pointTypes[j]~") (some "~w~") "~env~")";
@@ -47757,13 +47772,14 @@ final class Bindings{
 									}
 									string bridge(string a){
 										auto pointed(string e){ return "(Binding.Env.cons (a := "~leanType(point)~") (some "~a~") "~e~")"; }
-										return drawEquation(nodes[q.b].a,cast(uint)points.length+1,pointed(env),pointed(drawEnv),"(Recursion.pairs "~p0~" "~p1~" P)","(Recursion.pairs_atoms "~p0~" "~p1~" P)");
+										return drawEquation(nodes[q.b].a,cast(uint)points.length+1,pointed(env),pointed(drawEnv),pointMasses,pointAtoms);
 									}
-									masses="(Recursion.mass_congr "~bridge("a")~" "~bridge("b")~" "~masses~")";
-									moments="(Recursion.affine_congr "~bridge("a")~" "~bridge(p0)~" "~bridge(p1)~" "~moments~")";
+									if(!linear) masses="(Recursion.mass_congr "~bridge("a")~" "~bridge("b")~" "~masses~")";
+									moments=linear?"(Recursion.linear_congr "~bridge("a")~" "~bridge(p1)~" "~moments~")":"(Recursion.affine_congr "~bridge("a")~" "~bridge(p0)~" "~bridge(p1)~" "~moments~")";
 								}
 								auto hm="(fun P x a b => "~masses~")";
 								auto ha="(fun P x a => "~moments~")";
+								if(linear) return "(Recursion.Draw.linear_bind_call "~hw~" "~kernel~" "~ha~")";
 								return "(Recursion.Draw.affine_bind_call (p0 := "~p0~") (p1 := "~p1~") "~hw~" "~hp0~" "~hp1~" "~kernel~" "~hm~" "~ha~")";
 							}
 							default:enforce(false,"missing draw of a recursion"); assert(0);
@@ -47836,8 +47852,8 @@ final class Bindings{
 					}
 					auto affinity=affine(nodes[nodes[recursion].a].a,[],[]);
 					if(strict) stepPrefix~="set_option maxHeartbeats 4000000 in\n";
-					proof=".ofEq (fun ξ ρ => Recursion.fixed_draw_moment (draw"~rec~") _ (drawBody"~rec~") "~weight~" "~hw~" "~p0~" "~p1~" "~hp0~" "~hp1~" "~
-						affinity~" (fun E x => "~
+					proof=".ofEq (fun ξ ρ => Recursion.fixed_draw_"~(linear?"linear":"moment")~" (draw"~rec~") _ (drawBody"~rec~") "~weight~" "~hw~" "~
+						(linear?p1~" "~hp1:p0~" "~p1~" "~hp0~" "~hp1)~" "~affinity~" (fun E x => "~
 						name(body)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(momentType)~") (some E) ρ))) "~
 						rows~" ("~name(callNode.b)~".eval ξ ρ))";
 					break;
