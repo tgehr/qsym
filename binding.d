@@ -24684,6 +24684,8 @@ final class Bindings{
 		// Whether the observation is one without an excluded point, where
 		// the weights may be missing; set where that step is defined.
 		bool delegate(BoundTerm,uint) @safe pointing;
+		// And where the weight is under the guard of its domain, a front.
+		bool delegate(BoundTerm,uint) @safe guarding;
 		// A comparison is not solved for the axis only because the weight
 		// can then be moved: it is moved as it stands.
 		bool unmoved;
@@ -25375,8 +25377,10 @@ final class Bindings{
 			// around them can be.
 			Raised[] raised; if(raisedMass(inside,raised,depth)!=BoundTerm.init) return true;
 			// Or the weight without an excluded point can be, where the two
-			// weights are missing together.
-			return depth<8&&pointing !is null&&pointing(inside,depth);
+			// weights are missing together,
+			if(depth<8&&pointing !is null&&pointing(inside,depth)) return true;
+			// or where it is under the guard of its domain, a front.
+			return depth<8&&guarding !is null&&guarding(inside,depth);
 		}
 		observable=&observed;
 		// The argument of a value around a pole that is a term, or of one
@@ -27744,7 +27748,7 @@ final class Bindings{
 		// exclusion has beside the axis exists. The weight is left under
 		// the guard of its domain, as the simplifier leaves a weight: the
 		// steps read it so.
-		BoundTerm excludeGuardedPoint(BoundTerm t,out ScalarDomain[] checks,out uint offsetDomain) @safe {
+		BoundTerm excludeGuardedPoint(BoundTerm t,out ScalarDomain[] checks,out uint offsetDomain,bool register=true) @safe {
 			auto n=node(t); uint[] bodies; PointExclusion e; GuardFront front,reached;
 			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
 			auto whole=bodies[0],top=nodes[whole];
@@ -27758,11 +27762,18 @@ final class Bindings{
 			if(domain.exhausted) return BoundTerm.init;
 			auto condition=restoreBody(domain.output,inner,argument); if(!guardFront(condition.id,reached)) return BoundTerm.init;
 			{ ScalarDomain check; if(!mapDomains.contains(e.offset.id)&&!totalRowDomain(e.offset.id,check,false)) return BoundTerm.init; }
-			offsetDomain=totalMapDomain(e.offset.id); if(offsetDomain==uint.max) return BoundTerm.init;
+			if(register){ offsetDomain=totalMapDomain(e.offset.id); if(offsetDomain==uint.max) return BoundTerm.init; }
 			checks=domainChecks~ScalarDomain(value,domain,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar);
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(guard(condition,e.to)));
 			return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
 		}
+		// The steps before this one ask whether what they leave can be
+		// observed: such a weight can where the weight without the
+		// excluded point can.
+		guarding=(BoundTerm t,uint level)@trusted{
+			ScalarDomain[] checks; uint offsetDomain; auto excluded=excludeGuardedPoint(t,checks,offsetDomain,false);
+			return excluded!=BoundTerm.init&&observable(excluded,level+1);
+		};
 		// An excluded point leaves a weight that may be missing, too, where
 		// the weight with the exclusion taken to hold is missing at the same
 		// points: `[0≤x∧x≤1]·([x≠0]·((-x+1)·v⁻¹)+[x=0]·v⁻¹)`, which two

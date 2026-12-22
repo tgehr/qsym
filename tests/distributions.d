@@ -3354,7 +3354,7 @@ private Case[] cases(){
 	Case("ExclusionClosed","∫dx [0≤x]*[x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]","ℝ","guard(0≤p,[p≠0∧p≤1]·(-sqrt(p)+1)+[p≤0])"),
 	Case("ExclusionMissing","∫dx [x≤1]*[x≠sqrt(q)]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ"),
 	Case("ExclusionOnly","∫dx [x≤1]*[x=c]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ"),
-	Case("ExclusionFactor","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]*exp(x)","ℝ"),
+	Case("ExclusionFactor","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*λ[x]*exp(x)","ℝ","guard(0≤p,[p≠0]·exp(-sqrt(p)+1)+[p≤0]·e)"),
 	Case("OwnDomain","∫dx [x≤1]*[a≤x]*(1/x)*λ[x]","ℝ","[a≤1]·(guard(0<a,-log(abs(a))))"),
 	Case("OwnDomainSquare","∫dx [x≤1]*[a≤x]*(1/x^2)*λ[x]","ℝ","[a≤1]·(guard(0<a,-1+a⁻¹))"),
 	Case("OwnDomainLogarithm","∫dx [x≤2]*[a<x]*log(x)*λ[x]","ℝ","[a<2]·(guard(0≤a,a+[a≠0]·(-a·log(a))+2·log(2)-2))"),
@@ -3629,7 +3629,7 @@ private Case[] cases(){
 	Case("PartialPointScaled","∫dy [0≤y]·[y≤1]·([2·y≠c]·(y/v)+[2·y=c]·(1/v))·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
 	Case("PartialPointProduct","∫dy [0≤y]·[y≤1]·([y≠0]·((1-y)/(v·w))+[y=0]·(1/(v·w)))·λ[y]","ℝ","guard(v≠0∧w≠0,v⁻¹·w⁻¹·(1/2))"),
 	Case("PartialPointSum","∫dy [0≤y]·[y≤1]·([y≠0]·(y/v)+[y=0]·(1/v)+y/w)·λ[y]","ℝ","guard(v≠0∧w≠0,w⁻¹·(1/2)+v⁻¹·(1/2))"),
-	Case("PartialPointSummand","∫dy [0≤y]·[y≤1]·([y≠c]·(y/v)+1/v)·λ[y]","ℝ","guard(v≠0,v⁻¹·(3/2))"),
+	Case("PartialPointSummand","∫dy [0≤y]·[y≤1]·([y≠c]·(y/v)+1/v)·λ[y]","ℝ","guard(v≠0,(guard(v≠0,v⁻¹·(1/2)))+v⁻¹)"),
 	Case("PartialPointAlone","∫dy [0≤y]·[y≤1]·([y=c]·(y/v)+1/v)·λ[y]","ℝ","guard(v≠0,v⁻¹)"),
 	Case("PartialPointAxis","∫dy [0≤y]·[y≤1]·([y≠0]·(y/(y+v))+[y=0]·(1/v))·λ[y]","ℝ","(guard(0<v∨v<-1,-v·(-log(abs(v))+log(abs(v+1)))))+1"),
 	Case("PartialPointPair","∫dy [0≤y]·[y≤1]·([y≠0]·[y≠1]·(y/v)+[y=0]·(1/v)+[y=1]·(2/v))·λ[y]","ℝ"),
@@ -3657,7 +3657,7 @@ private Case[] cases(){
 	Case("PastMaskAxis","∫dx [0≤x]·[x≤1]·(guard(x≠v,1/(x-v)))^2·λ[x]","ℝ","guard(v<0∨1<v,-(-v+1)⁻¹-v⁻¹)"),
 	Case("PastMaskAxisSum","∫dx [0≤x]·[x≤1]·(1+(guard(x≠v,1/(x-v)))^2)·λ[x]","ℝ","guard(v<0∨1<v,1-(-v+1)⁻¹-v⁻¹)"),
 	Case("PastMaskAxisRoot","∫dx [0≤x]·[x≤1]·(x+(guard(0≤x+v,sqrt(x+v))))·λ[x]","ℝ","(guard(0≤v,-v·(2/3)·sqrt(v)+(v·(2/3)+2/3)·sqrt(v+1)))+1/2"),
-	Case("PastMaskPoint","∫dx [0≤x]·[x≤1]·[x≠1/2]·(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ"),
+	Case("PastMaskPoint","∫dx [0≤x]·[x≤1]·[x≠1/2]·(x+(guard(v≠0,1/v)))^2·λ[x]","ℝ","guard(v≠0,1/3+v⁻¹+(v^2)⁻¹)"),
 	Case("BetweenBounds","∫dx [0≤x]·[x≤1]·[x≠1/2]·(x+1/v)^2·λ[x]","ℝ","guard(v≠0,1/3+v⁻¹+(v^2)⁻¹)"),
 	Case("BetweenBoundsTwo","∫dy [0≤y]·[y≤1]·[y≠c]·[y≠d]·(y/v)·λ[y]","ℝ","guard(v≠0,v⁻¹·(1/2))"),
 	Case("BetweenBoundsRoot","∫dx [0≤x]·[x≤1]·[x≠c]·sqrt(p)·λ[x]","ℝ","guard(0≤p,sqrt(p))"),
@@ -10766,14 +10766,17 @@ private void run(string directory){
 		// both terms are the excluded point the weight is a zero and asks for
 		// nothing. Between two numbers, one less than the other, that is
 		// not so, and `ExclusionClosed` is taken as the `BetweenBounds…`
-		// cases are. A point that may be missing, a weight on a point only
-		// and a guard under a factor keep their integrals. A point behind
+		// cases are. The steps before this one ask whether what they
+		// leave can be observed, and a weight under such a guard can where
+		// the weight without the point can: so a guard under a factor is
+		// raised first, `ExclusionFactor`. A point that may be missing and
+		// a weight on a point only keep their integrals. A point behind
 		// the term is not in the domain: it leaves as it did.
 		if(c.name.indexOf("Exclusion")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="Exclusion"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			import std.string:count;
-			bool retained=among("Missing","Only","Factor"),taken=!retained&&!among("Behind");
+			bool retained=among("Missing","Only"),taken=!retained&&!among("Behind");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(certificate.count("Distribution.DensityProgram.mass_guarded_point ")==(!taken?0:among("Two")?2:1),c.name~" excluded point under the guard of a domain");
 			enforce(has(among("Closed")?"Distribution.StepSource.Enclosed.point ":"Distribution.StepSource.Front.point ")==taken,c.name~" point in the front");
@@ -10782,6 +10785,7 @@ private void run(string directory){
 			// A comparison that is not solved for the axis, and what does not
 			// mention the axis on one of its sides.
 			enforce(has("Distribution.StepSource.Linear.const ")==(taken&&!among("Alone")),c.name~" side of a comparison");
+			enforce(has("Binding.guard_map_strict ")==among("Factor"),c.name~" guard out of a factor");
 		}
 		// A guard that is the domain of the weight under it, as the simplifier
 		// writes that domain. Such a guard says nothing: the guarded weight
@@ -11060,8 +11064,10 @@ private void run(string directory){
 		if(c.name.indexOf("PastMask")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="PastMask"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Point");
-			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			// An excluded point behind the raised guard leaves the domain
+			// of the weight, a front between its two bounds.
+			enforce(has("Distribution.DensityProgram.mass_guarded_point ")==among("Point")&&has("Distribution.StepSource.Enclosed.closes ")==among("Point"),c.name~" excluded point under the guard of a domain");
 			// The guard past a mask, where the step itself is taken.
 			if(among("Axis","AxisSum")) enforce(has("Distribution.StepSource.mask_guard (α := ℝ) ")&&has(".lamPointwise (fun ξ ρ x => "),c.name~" guard past the mask of a weight");
 		}
@@ -11124,8 +11130,11 @@ private void run(string directory){
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// The cases at the upper end have no exclusion: their guards
 			// are raised past the masks, each to a domain that is read.
-			// The exclusion in front is that of a front between two bounds.
-			bool raised=among("Upper","Front");
+			// The exclusion in front is that of a front between two bounds,
+			// and so is the one in a summand, which is spread first now
+			// that the step for a front is asked for: its summands keep
+			// their guards.
+			bool raised=among("Upper","Front","Summand");
 			enforce(has("Distribution.DensityProgram.mass_null_point_partial ")!=(retained||raised),c.name~" excluded point of weights that are missing together");
 			// The domains of the two weights have one normal form.
 			enforce(has("(fun x => Option.some.inj (Eq.trans (Eq.symm (QSym.BindingScalar")!=(retained||raised),c.name~" domains of the two weights");
