@@ -7089,6 +7089,13 @@ private Case[] cases(){
 	Case("KernelScaleReemitFunction","massD(μ(d:Distribution(ℕ→ℕ)).addD(δ(λ(n:ℕ).n),bindD(d,λ(f:ℕ→ℕ).scaleD(1/2,δ(f)))))","ℝ","2"),
 	Case("KernelScaleReemitNested","massD(μ(d:Distribution(Distribution(ℕ))).addD(δ(δ((2:ℕ))),bindD(d,λ(u:Distribution(ℕ)).scaleD(1/2,δ(u)))))","ℝ","2"),
 	Case("KernelScalePointwiseMean","massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ). addD(scaleD(1/3,δ(0)),bindD(f(n),λ(v:ℕ).scaleD(2/3,δ(v+1)))))(0)))","ℝ","2"),
+	// Recursive distributions of reals whose kernels scale their draws: the
+	// real composition scaled instead.
+	Case("KernelScaleRealInvolution","massD((μ(d:Distribution(ℝ)).if a<0 then addD(δ((1:ℝ)),bindD(d,λ(x:ℝ). scaleD(1/2,δ(-x)))) else d))","ℝ","[a<0]·2"),
+	Case("KernelScaleRealDensityAtom","densityAtD(μ(d:Distribution(ℝ)).addD(δ((2:ℝ)),bindD(d,λ(x:ℝ). scaleD(1/2,δ(x)))),2)","ℝ","undefined(ℝ)"),
+	Case("KernelScaleRealDensityOutside","densityAtD(μ(d:Distribution(ℝ)).addD(δ((2:ℝ)),bindD(d,λ(x:ℝ). scaleD(1/2,δ(x)))),3)","ℝ","0"),
+	Case("KernelScaleRealLiteralMass","massD(μ(d:Distribution(ℝ)).addD(scaleD(2,δ((0:ℝ))),bindD(d,λ(x:ℝ).scaleD(1/2,δ(-x)))))","ℝ","4"),
+	Case("KernelScaleRealMean","massD(weightD(λ(x:ℝ).x,μ(d:Distribution(ℝ)).addD(scaleD(1/2,δ((1:ℝ))),bindD(d,λ(x:ℝ).scaleD(1/2,δ(-x))))))","ℝ","1/3"),
 	Case("ShiftOrbitSecond","massD(weightD(λ(n:ℕ).(n:ℝ)^2,"~counter~"))","ℝ","3"),
 	Case("ShiftOrbitCubic","massD(weightD(λ(n:ℕ).(n:ℝ)^3,"~counter~"))","ℝ","13"),
 	Case("ShiftOrbitSixth","massD(weightD(λ(n:ℕ).(n:ℝ)^6,"~counter~"))","ℝ","4683"),
@@ -8030,7 +8037,8 @@ private void run(string directory){
 		if(c.name=="ShiftOrbitAmplified")
 			enforce(certificate.indexOf("SummationLinearity.mul_missing")>=0,c.name);
 		if(c.name.indexOf("KernelScale")==0&&c.name!="KernelScalePointwiseMean")
-			enforce(certificate.indexOf("Distribution.Atomic.fixed_kernel_scale ")>=0,c.name~" composition scaled instead of the kernel");
+			enforce(certificate.indexOf("Distribution.Atomic.fixed_kernel_scale"~(c.name.indexOf("KernelScaleReal")==0?"_real ":" "))>=0,
+				c.name~" composition scaled instead of the kernel");
 		if(c.name=="ShiftOrbitPole"||c.name=="ShiftOrbitPoleAfterZero")
 			enforce(certificate.indexOf("SummationLinearity.missing_guard")>=0,c.name);
 		if(c.name=="InvolutionBare")

@@ -3798,7 +3798,7 @@ final class Bindings{
 	/// scaled atom, where neither the seed, the weight nor the kernel reads
 	/// the recursive distribution, nor the weight the draw: the seed, the
 	/// weight and the kernel's body. A composition of reals reads its kernel
-	/// through another operation and is left alone.
+	/// through the real bind, which scales its draws in the same way.
 	private bool kernelScaled(uint id,out uint seed,out uint rate,out uint kernel){
 		auto root=nodes[id];
 		if(root.op!=BoundOp.distributionAdd) return false;
@@ -3807,7 +3807,6 @@ final class Bindings{
 		if(point.op!=BoundOp.distributionDirac||depends(at(root.a),0)) return false;
 		if(draw.op!=BoundOp.distributionBind||nodes[draw.a].op!=BoundOp.variable||nodes[draw.a].data!=0||
 			nodes[draw.b].op!=BoundOp.lambda) return false;
-		if(pool.view(type(at(draw.b))).fields[1]==pool.distribution(scalarType(Sort.real_))) return false;
 		auto scaled=nodes[nodes[draw.b].a];
 		if(scaled.op!=BoundOp.distributionScale||depends(at(scaled.a),0)||depends(at(scaled.a),1)||depends(at(scaled.b),1)) return false;
 		seed=root.a; rate=scaled.a; kernel=scaled.b;
@@ -45283,10 +45282,12 @@ final class Bindings{
 					auto emitted=nodes[seed]; bool weighted=emitted.op==BoundOp.distributionScale;
 					auto point=weighted?nodes[emitted.b]:emitted,draw=nodes[nodes[nodes[n.a].a].b];
 					auto dTy=leanType(type(at(p.from))),xTy=leanType(pool.view(type(at(draw.b))).fields[0]);
+					// A composition of reals is the real bind.
+					bool real_=pool.view(type(at(draw.b))).fields[1]==pool.distribution(scalarType(Sort.real_));
 					auto envD="(Binding.Env.cons (a := "~dTy~") (some d) ρ)",envDX="(Binding.Env.cons (a := "~xTy~") (some x) "~envD~")";
 					string fd(uint id){ return "(fun d => "~name(id)~".eval ξ "~envD~")"; }
 					string fdx(uint id){ return "(fun d x => "~name(id)~".eval ξ "~envDX~")"; }
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic.fixed_kernel_scale "~(weighted?"true ":"false ")~
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic.fixed_kernel_scale"~(real_?"_real ":" ")~(weighted?"true ":"false ")~
 						(weighted?fd(emitted.a):"(fun _ => none)")~" "~fd(point.a)~" "~fdx(rate)~" "~fd(scaled.a)~" ("~
 						name(nodes[out_.a].b)~".eval ξ ρ) "~fdx(kernel)~
 						" (fun _ _ => rfl) (fun _ _ => rfl) (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ => rfl))";
