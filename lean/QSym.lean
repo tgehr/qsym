@@ -173,6 +173,8 @@ import QSym.SummationShift
 import QSym.SummationStrict
 import QSym.RecursionPickClosedMoment
 import QSym.RecursionPickClosedSecond
+import QSym.RecursionPickClosedMass
+import QSym.SummationStrictNested
 import QSym.StrictPolynomial
 import QSym.RecursionShift
 import QSym.RecursionGuard

@@ -6223,12 +6223,31 @@ final class Bindings{
 	/// read it, or the product of one with the other, with a factor that is not
 	/// a scalar, as the rows of the moments of a recursion with closed draws
 	/// read the moments of its calls: its leaves in the order of the sum.
-	private struct StrictLeaf{ uint coefficient=uint.max,scalar_=uint.max; bool coefficientFirst; }
+	private struct StrictLeaf{ uint coefficient=uint.max,scalar_=uint.max; bool coefficientFirst,nested,guarded; }
 	private struct StrictRows{ uint scale,guardTest=uint.max,rows; bool scaleFirst; StrictLeaf[] leaves;
 		// Of a summand o·(C·T), as products under a series are associated, the
 		// parts o, C and T, for the scale o·C.
 		uint outer=uint.max,inner=uint.max,rest=uint.max; bool outerFirst,innerFirst; }
 	private bool strictSum(uint id){ return primitiveOp(id,Op.add)&&type(at(id))==scalarType(Sort.real_); }
+	/// A factor that does not read the index times a sum that reads it and is
+	/// not a scalar of the index: a term of the rows whose own terms are read
+	/// against the scalar again.
+	/// A sum, or a guard that does not read the index around one.
+	private bool strictTree(uint id){
+		auto q=nodes[id];
+		if(q.op==BoundOp.guard) return !depends(at(q.a),0)&&strictTree(q.b);
+		return strictSum(id);
+	}
+	private bool strictNested(uint id,out uint coefficient,out uint sum,out bool first){
+		if(!primitiveOp(id,Op.mul)||type(at(id))!=scalarType(Sort.real_)) return false;
+		auto q=nodes[id],index=arena.variable(Sort.natural,cast(uint)arena.length);
+		foreach(f;[true,false]){
+			auto c=f?q.a:q.b,x=f?q.b:q.a;
+			if(depends(at(c),0)||!depends(at(x),0)||!strictTree(x)||scalarBody(at(x),index)!=Term.init) continue;
+			coefficient=c; sum=x; first=f; return true;
+		}
+		return false;
+	}
 	private bool strictRows(BoundTerm sum,out StrictRows d){
 		if(type(sum)!=scalarType(Sort.real_)) return false;
 		auto fn=nodes[node(sum).a]; if(fn.op!=BoundOp.lambda||!naturalIndex(node(sum).a)) return false;
@@ -6253,6 +6272,13 @@ final class Bindings{
 					auto c=first?q.a:q.b,x=first?q.b:q.a;
 					if(!depends(at(c),0)&&scalarOfIndex(x)){ anyOpaque|=opaque(c); found~=StrictLeaf(c,x,first); return true; }
 				}
+			}
+			// A factor that does not read the index times a sum of such terms again,
+			// or a guard that does not read the index around one.
+			uint c,x; bool first;
+			if(strictNested(id,c,x,first)){ anyOpaque|=opaque(c); found~=StrictLeaf(c,x,first,true); return leaves(x,found); }
+			if(nodes[id].op==BoundOp.guard&&!depends(at(nodes[id].a),0)&&strictTree(nodes[id].b)){
+				found~=StrictLeaf(nodes[id].a,nodes[id].b,true,true,true); return leaves(nodes[id].b,found);
 			}
 			return false;
 		}
@@ -28182,7 +28208,7 @@ final class Bindings{
 		// The recursion on masses is written as the solvers read rows, and the
 		// mass of the unfolding at point masses with given masses normalizes
 		// to what it does.
-		Result fixedMassAt(BoundTerm t,uint depth){
+		Result fixedMassAt(BoundTerm t,uint depth,bool closedAsPicks=false){
 			auto miss=Result(uint.max,uint.max);
 			try{
 				auto n=node(t); if(n.op!=BoundOp.distributionMass) return miss;
@@ -28201,6 +28227,14 @@ final class Bindings{
 				// at any values are those at point masses with their masses.
 				bool closedPicks=draws&&!picks&&closedPickFixed(fn.id);
 				if(closedPicks) draws=false;
+				// Again, one whose kernels call it too, as the two calls of a Fibonacci
+				// recursion behind a geometric waiting time do, as one that draws
+				// naturals below its argument: its masses at any values are those at
+				// the point masses with their masses, where those are defined.
+				if(closedAsPicks){
+					if(!closedPicks) return miss;
+					draws=true; picks=true; closedPicks=false;
+				}
 				if(draws&&!picks&&!drawShaped(node(fn).a,1)) return miss;
 				// Read last: a mass that the other rules read, as a countdown or a
 				// product is, keeps their reading, and one that they leave to a
@@ -29280,6 +29314,7 @@ final class Bindings{
 			auto observed=Result(uint.max,uint.max);
 			if(standardMasses) return observed;
 			observed=fixedMassAt(t,depth);
+			if(observed.output==uint.max) observed=fixedMassAt(t,depth,true);
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth);
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth,true);
 			if(observed.output==uint.max) observed=fixedAffineAt(t);
@@ -32898,6 +32933,7 @@ final class Bindings{
 						auto fnTerm=at(current.a),zr=arena.real_(0),mulOp=arena.mul(zr,zr,true);
 						uint[] reading=[rows_.scaleFirst?1:0]; bool known=true; BoundTerm[] values;
 						foreach(leaf;rows_.leaves){
+							if(leaf.nested){ reading~=uint.max; values~=dropIndex(at(leaf.coefficient)); continue; }  // a factor, or a guard's test
 							auto inner=leaf.scalar_==uint.max?at(rows_.scale):primitive(mulOp,[at(rows_.scale),at(leaf.scalar_)]);
 							auto series=summation(inheritHint(fnTerm,lambda(inner))),k=sumDefined(series,depth+1);
 							if(k.output==uint.max){ known=false; break; }
@@ -32909,6 +32945,11 @@ final class Bindings{
 							size_t taken;
 							BoundTerm rebuilt(uint id){
 								if(strictSum(id)){ auto l=rebuilt(nodes[id].a),r=rebuilt(nodes[id].b); return primitive(arena.at(nodes[id].data),[l,r]); }
+								if(rows_.leaves[taken].nested){
+									auto leaf=rows_.leaves[taken],coefficient=values[taken++],inner=rebuilt(leaf.scalar_);
+									if(leaf.guarded) return guard(coefficient,inner);
+									return primitive(mulOp,leaf.coefficientFirst?[coefficient,inner]:[inner,coefficient]);
+								}
 								return values[taken++];
 							}
 							auto rowsValue=rebuilt(rows_.rows);
@@ -39261,7 +39302,11 @@ final class Bindings{
 		auto drawStep=new bool[nodes.length];
 		foreach(p;result.proofs){
 			// The masses of a recursion whose kernels call it read it as a draw.
-			if(p.rule==BindingRule.fixedDrawMass) drawStep[nodes[nodes[p.from].a].a]=true;
+			if(p.rule==BindingRule.fixedDrawMass){
+				// One with closed draws whose kernels call it reads its program so.
+				auto r=nodes[nodes[p.from].a].a;
+				if(closedPickFixed(nodes[r].a)) closedMass[r]=true; else drawStep[r]=true;
+			}
 			// Weightings drawn read the recursion with them drawn as a draw.
 			if(p.rule==BindingRule.fixedWeightDraw) drawStep[p.to]=true;
 			if(p.rule==BindingRule.fixedDrawMoment){
@@ -42033,6 +42078,11 @@ final class Bindings{
 					size_t li;
 					string tree(uint id){
 						if(strictSum(id)) return "(SummationStrict.Linear.add "~tree(nodes[id].a)~" "~tree(nodes[id].b)~")";
+						if(d.leaves[li].nested){
+							auto leaf=d.leaves[li++];
+							if(leaf.guarded) return "(SummationStrict.Linear.guarded "~atZero(leaf.coefficient)~" "~tree(leaf.scalar_)~")";
+							return "(SummationStrict.Linear.scaled"~(leaf.coefficientFirst?" ":"Right ")~atZero(leaf.coefficient)~" "~tree(leaf.scalar_)~")";
+						}
 						auto leaf=d.leaves[li],hk="(Option.some.inj ("~proofName(reading[1+li])~".sound ξ ρ))"; ++li;
 						auto C=inside(d.scale);
 						if(leaf.coefficient==uint.max) return "(SummationStrict.Linear.plain "~C~" "~inside(leaf.scalar_)~" "~hk~")";
@@ -44915,10 +44965,13 @@ final class Bindings{
 					// masses reads them so.
 					auto rows=reading[2]?"("~sound(reading[0],"ρ")~".trans "~sameRowsProof(x,y)~")":
 						"("~sound(reading[0],"ρ")~".trans ("~sameRowsProof(x,y)~".trans "~sound(reading[1],"ρ")~".symm))";
-					if(pickRecursion(nodes[recursion].a)){
+					if(pickRecursion(nodes[recursion].a)||closedPickFixed(nodes[recursion].a)){
 						// A recursion that draws naturals below its argument: its
 						// compositions whose sources call it are calls, and its draws
-						// read no calls.
+						// read no calls. Or one with closed draws: its parts that read no
+						// call are closed.
+						bool closed=!pickRecursion(nodes[recursion].a);
+						auto pk=closed?"Recursion.PickC.":"Recursion.Pick.";
 						// Its masses are one, where the rows give them back, or the
 						// solution of its recursion on masses, closed and total: the
 						// readings of either follow those of the kernels.
@@ -44926,21 +44979,22 @@ final class Bindings{
 						auto kernelsEnd=reading.length-(constant?4:2);
 						string pickUniform(uint id,string[] points,TypeId[] pointTypes){
 							auto q=nodes[id];
+							if(closed&&!depends(at(id),1+cast(uint)points.length)) return "trivial";
 							switch(q.op){
 								case BoundOp.distributionDirac,BoundOp.apply,BoundOp.bottom,BoundOp.distributionZero:return "trivial";
-								case BoundOp.distributionAdd:return "(Recursion.Pick.uniform_add "~pickUniform(q.a,points,pointTypes)~" "~pickUniform(q.b,points,pointTypes)~")";
-								case BoundOp.distributionScale:return "(Recursion.Pick.uniform_scale "~pickUniform(q.b,points,pointTypes)~")";
-								case BoundOp.conditional:return "(Recursion.Pick.uniform_branch "~pickUniform(q.b,points,pointTypes)~" "~pickUniform(q.c,points,pointTypes)~")";
+								case BoundOp.distributionAdd:return "("~pk~"uniform_add "~pickUniform(q.a,points,pointTypes)~" "~pickUniform(q.b,points,pointTypes)~")";
+								case BoundOp.distributionScale:return "("~pk~"uniform_scale "~pickUniform(q.b,points,pointTypes)~")";
+								case BoundOp.conditional:return "("~pk~"uniform_branch "~pickUniform(q.b,points,pointTypes)~" "~pickUniform(q.c,points,pointTypes)~")";
 								case BoundOp.distributionSum:{
 									auto v="a"~to!string(points.length),natural=scalarType(Sort.natural);
-									return "(Recursion.Pick.uniform_sum (fun ("~v~" : ℕ) => "~pickUniform(nodes[nodes[q.a].a].b,points~v,pointTypes~natural)~"))";
+									return "("~pk~"uniform_sum (fun ("~v~" : ℕ) => "~pickUniform(nodes[nodes[q.a].a].b,points~v,pointTypes~natural)~"))";
 								}
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickUniform(nodes[q.b].a,points~v,pointTypes~point)~")";
-									if(drawSum(q.a)) return "(Recursion.Pick.uniform_draw "~kernel~")";
+									if(drawSum(q.a)) return "("~pk~"uniform_draw "~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
-										return "(Recursion.Pick.uniform_bind_fixed "~pickUniform(q.a,points,pointTypes)~" "~kernel~" (fun _ _ _ => rfl))";
+										return "("~pk~"uniform_bind_fixed "~pickUniform(q.a,points,pointTypes)~" "~kernel~" (fun _ _ _ => rfl))";
 									enforce(nodes[q.a].op==BoundOp.apply,"a source that reads the recursion but is not a call");
 									uint first=uint.max,second=uint.max;
 									for(size_t j=3;j+2<kernelsEnd;j+=3) if(reading[j]==q.b){ first=reading[j+1]; second=reading[j+2]; }
@@ -44948,7 +45002,7 @@ final class Bindings{
 									auto env="(Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~fnTy~") (some (Recursion.sections "~point_~" m)) ρ))";
 									foreach(j,w;points) env="(Binding.Env.cons (a := "~leanType(pointTypes[j])~") (some "~w~") "~env~")";
 									auto masses=kernelMasses(first,second,q.b,env,points);
-									return "(Recursion.Pick.uniform_bind_call _ "~kernel~" (fun m x u w => "~masses~"))";
+									return "("~pk~"uniform_bind_call _ "~kernel~" (fun m x u w => "~masses~"))";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
 							}
@@ -44956,14 +45010,16 @@ final class Bindings{
 						if(constant){
 							// Masses one, which the rows give back where they read them.
 							auto rowsBody=nodes[nodes[reading[$-3]].a].a,one=nodes[reading[$-2]].a;
-							proof=".ofEq (fun ξ ρ => Recursion.fixed_pick_mass_solution (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") "~point_~" "~
+							proof=".ofEq (fun ξ ρ => "~(closed?"Recursion.fixed_pickC_mass_solution (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") ":
+								"Recursion.fixed_pick_mass_solution (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") ")~point_~" "~
 								pickUniform(nodes[nodes[recursion].a].a,[],[])~" (fun m x => "~
 								name(rowsBody)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(massType)~") (some m) ρ))) "~
 								rows~" (fun x => "~name(one)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) ρ)) "~sound(reading[$-4],"ρ")~" (Recursion.total_of_defined "~sound(reading[$-1],"ρ")~") ("~name(callNode.b)~".eval ξ ρ))";
 							break;
 						}
 						auto total="(Recursion.total_of_closed "~sound(reading[$-2],"ρ")~" "~sound(reading[$-1],"ρ")~")";
-						proof=".ofEq (fun ξ ρ => Recursion.fixed_pick_mass (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") "~point_~" "~
+						proof=".ofEq (fun ξ ρ => "~(closed?"Recursion.fixed_pickC_mass (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") ":
+							"Recursion.fixed_pick_mass (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") ")~point_~" "~
 							pickUniform(nodes[nodes[recursion].a].a,[],[])~" (fun m x => "~
 							name(body)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(massType)~") (some m) ρ))) "~
 							rows~" "~total~" ("~name(callNode.b)~".eval ξ ρ))";
