@@ -34223,13 +34223,14 @@ final class Bindings{
 		// function where the readers of recursions then solve it; it stays as
 		// it is otherwise, and at a closed argument, whose finite path the
 		// readings of the application follow. So is a kernel whose rows are a
-		// program that calls it below its argument.
+		// program that calls it below its argument. One with point masses at
+		// every call is not: it is the point mass at the recursion on values.
 		Result closedKernelMass(BoundTerm t){
 			auto miss=Result(uint.max,uint.max); uint[] ops;
 			auto call=nodes[observationInput(node(t).a,ops)];
 			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel||closedFixedArgument(at(call.b))) return miss;
 			auto fn=at(nodes[nodes[call.a].a].a);
-			if(!depends(at(node(fn).a),1)||rankedBranches(fn)||!closedPickFixed(fn.id)&&!(programBody(fn)&&rankedCalls(node(fn).a))) return miss;
+			if(!depends(at(node(fn).a),1)||diracShaped(node(fn).a,1)||rankedBranches(fn)||!closedPickFixed(fn.id)&&!(programBody(fn)&&rankedCalls(node(fn).a))) return miss;
 			auto function_=inheritHint(at(call.a),functionFixed(fn,false));
 			if(node(function_).op!=BoundOp.fixed) return miss;
 			auto search=forwardSearch; uint lifted;

@@ -7048,6 +7048,13 @@ private Case[] cases(){
 	Case("RandomCoinGenerating","λ(t:ℝ).λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x)))))(n)))","ℝ→ℝ→ℕ→ℝ","λ(t:ℝ). λ(p:ℝ). λ(n:ℕ). (t·p-p+1)^n"),
 	Case("UnsolvedRowsDraw","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x*x+n+1-1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ((μ(f:ℕ→ℕ). λ(n1:ℕ). [n1≠0]·(f(n1 sub 1)^2+n1))(n))"),
 	Case("SmallerSumWeight","λ(y:ℝ).scaleD((y+1)*exp(y)+exp(y),δ(y))","ℝ→Distribution(ℝ)","λ(y:ℝ). Λ(x:ℝ). (y+2)·exp(y)·δ(y)[x]"),
+	Case("DetLoopCountMass","λ(n:ℕ).massD((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+1)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("DetLoopCountMean","λ(n:ℕ).∫(x:ℕ).((x:ℝ))·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+1)))(n))[x]","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
+	Case("DetLoopSquareMass","λ(n:ℕ).massD((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x*x+1)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("DetLoopTriangleMass","λ(n:ℕ).massD((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+n)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("DetLoopTriangleMean","λ(n:ℕ).∫(x:ℕ).((x:ℝ))·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+n)))(n))[x]","ℕ→ℝ","λ(n:ℕ). (floorN(n·(1/2·n+1/2)):ℝ)"),
+	Case("DetLoopEvenGenerating","λ(n:ℕ).∫(x:ℕ).((1/2:ℝ)^x)·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+2)))(n))[x]","ℕ→ℝ","λ(n:ℕ). ((1/2)^(2·n):ℝ)"),
+	Case("DetLoopRealMean","λ(n:ℕ).λ(y:ℝ).∫dx (x)·((μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(y) else bindD(f(n sub 1),λ(x:ℝ).δ(2*x+1)))(n))[x]","ℕ→ℝ→ℝ","λ(n:ℕ). λ(y:ℝ). (y+1)·2^n-1"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -9320,6 +9327,7 @@ private void run(string directory){
 			enforce((certificate.indexOf("StepSource.HasPrimitive.parameters ")>=0)==(!residual&&!constantCase),c.name);
 			enforce((text.indexOf("∫")>=0)==residual,c.name);
 		}
+		if(c.name.indexOf("DetLoop")==0) enforce(certificate.indexOf(c.name=="DetLoopRealMean"?"Recursion.fixed_dirac ":"Recursion.function_dirac ")>=0,c.name~" missing recursion on values");
 		if(c.name.indexOf("RepeatedIverson")==0){
 			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);
