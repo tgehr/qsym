@@ -302,6 +302,12 @@ package Report jointRegion(Arena a, FunctionResult result, string axis, bool nor
     proof~="\n  qsym_region_point";
     auto law=Collected(display,text("Fin ",n," → ℝ"),literal,z.toString,null,null,"0",z.toString);
     auto report=Report(law,normalize ? "JointRegionConditional" : "JointRegionDensity 1",proof);
+    if (n==2) {
+        import qsym.jointcdf : jointCDF;
+        Row[] planes;
+        foreach (cut; outCuts) planes~=cut.form;
+        report.lowerRay=jointCDF(planes,scale,names);
+    }
     report.readings=stats;
     return report;
 }

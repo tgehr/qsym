@@ -179,6 +179,54 @@ theorem observed (m v l u a b L R : ℝ) (s : Set ℝ) (hv : 0 < v) (h : l < u)
 
 #qsym_check_axioms observed
 
+/-- Reindex a checked Gaussian continuation before observing it. Testing
+all partial scores keeps failures, total mass and the success projection
+in step with this affine change of variable. -/
+theorem reindex (m v a b c w : ℝ) (hv : 0 < v) (ha : a ≠ 0)
+    (hc : a*m+b = c) (hw : a^2*v = w) (hp : ∀ x, p x = some (pdf m v x))
+    {r : ℝ} {d : Option (D ℝ)}
+    (h : Observed r (bindValue (weightValue (some (fun y => some (pdf c w y))) lebesgueValue)
+      (some (fun y => k ((y-b)/a)))) d) :
+    Observed r (bindValue (weightValue (some p) lebesgueValue) (some k)) d := by
+  let src := bindValue (weightValue (some p) lebesgueValue) (some k)
+  let out := bindValue (weightValue (some (fun y => some (pdf c w y))) lebesgueValue)
+    (some (fun y => k ((y-b)/a)))
+  have eq (f : D ℝ → Option ℝ) :
+      (src.bind fun μ => integrate μ f) = (out.bind fun μ => integrate μ f) := by
+    unfold src out
+    rw [bind_pair, bind_pair, Convolution.weight_law hp,
+      Convolution.weight_law (p := pdf c w) (fun _ => rfl)]
+    let t := fun x => (k x).bind fun μ => integrate μ f
+    change Affine.expect m v t = Affine.expect c w (fun y => t ((y-b)/a))
+    rw [← hc, ← hw, ← Affine.change_axis m b hv ha]
+    simp only [add_sub_cancel_right, mul_div_cancel_left₀ _ ha]
+  have mass : massValue src = massValue out := eq (fun _ => some 1)
+  have success : massValue (bindValue src (some some)) =
+      massValue (bindValue out (some some)) := by
+    unfold massValue
+    rw [bind_pair src, bind_pair out]
+    exact eq (fun d => integrate d (fun _ => some 1))
+  change Observed r src d
+  obtain ⟨⟨z,hz,h₀,h₁⟩,h₂,h₃⟩ := h
+  refine ⟨⟨z,hz,mass.trans h₀,?_⟩,?_,?_⟩
+  · intro f hf hb
+    refine Eq.trans ?_ (h₁ f hf hb)
+    rw [integrate_scaleValue, integrate_scaleValue, eq]
+  · rw [success]
+    exact h₂
+  · unfold FailureShare
+    rw [mass, success]
+    exact h₃
+
+#qsym_check_axioms reindex
+
+macro "qsym_gaussian_reindex " m:term:max v:term:max a:term:max b:term:max c:term:max w:term:max :
+    tactic => `(tactic| (
+  refine reindex $m $v $a $b $c $w (by norm_num) (by norm_num) (by norm_num) (by norm_num) ?_ ?_
+  · intro x
+    qsym_gauss_weight
+))
+
 macro "qsym_gaussian_trial " m:term:max v:term:max l:term:max u:term:max a:term:max b:term:max
     L:term:max R:term:max s:term:max : tactic => `(tactic| (
   refine observed $m $v $l $u $a $b $L $R ($s $l $u)
@@ -191,16 +239,24 @@ macro "qsym_gaussian_trial " m:term:max v:term:max l:term:max u:term:max a:term:
     linarith
   · first | exact Ioo_ae_eq_Icc | exact Ioc_ae_eq_Icc | exact Ico_ae_eq_Icc | exact Filter.EventuallyEq.rfl
   · intro x
-    qsym_gauss_weight
+    first | rfl | qsym_gauss_weight
   intro x f z y hz hy
-  norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply, Binding.conditionalValue,
+  -- Compare first on each cell. This also exposes constants hidden
+  -- in guarded masses before a finite weight or an inverse is reduced.
+  by_cases hlo : $l ≤ x <;> by_cases hhi : x ≤ $u
+  all_goals try (exfalso; linarith)
+  all_goals norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply, Binding.conditionalValue,
     and_some, or_some, Value.not, Value.nonzero, Value.le, Value.lt, Value.mul, Value.add,
-    zeroValue, bindValue, bind, massValue, scaleValue, addValue, integrate, fail, indicator, hz, hy]
+    zeroValue, bindValue, Distribution.bind, massValue, scaleValue, addValue, integrate, fail, indicator, hz, hy,
+    Binding.definedValue, Binding.holdsValue, Binding.guardValue, Value.mask, Value.inv,
+    weightValue, weight, hlo, hhi, Function.comp_apply, sub_eq_add_neg, add_assoc]
+  all_goals try ring_nf
   all_goals try split_ifs
-  all_goals norm_num [bind, bindValue, massValue, integrate, scaleValue, addValue,
-    Value.mul, Value.add, Function.comp_apply, hz, hy]
+  all_goals norm_num [bindValue, Distribution.bind, massValue, integrate, scaleValue, addValue, Value.mul, Value.add, Function.comp_apply, hlo, hhi, hz, hy]
   all_goals try (first | ring1 | (left; ring1) | (right; ring1))
-
+  all_goals try ring_nf
+  all_goals try simp [integrate, hz, hy, hlo, hhi]
+  all_goals try (exfalso; linarith)
   all_goals try simp only [not_and_or, not_le, not_lt] at *
   all_goals try casesm* _ ∧ _, _ ∨ _
   all_goals exfalso

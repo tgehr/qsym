@@ -170,5 +170,18 @@ package Report jointAffine(Arena a, FunctionResult result, string axis) {
     foreach (i,w; boxes) proof~=text("\n  qsym_joint_draw u",i,w.arguments);
     proof~="\n  qsym_joint_point";
     auto law=Collected(support(inv,names,scale),text("Fin ",n," → ℝ"),literal,"1",null,null,"0","1");
-    return Report(law,"JointDensity",proof);
+    auto report=Report(law,"JointDensity",proof);
+    if (n==2) {
+        import qsym.jointcdf : jointCDF;
+        Row[] planes;
+        foreach (row; inv) {
+            auto lo=row;
+            lo.offset= -lo.offset;
+            foreach (ref c; lo.slope) c= -c;
+            row.offset=row.offset-Rational(1);
+            planes~=[lo,row];
+        }
+        report.lowerRay=jointCDF(planes,scale,names);
+    }
+    return report;
 }

@@ -189,7 +189,7 @@ macro "qsym_joint_point" : tactic => `(tactic| (
   funext i
   fin_cases i <;>
     norm_num [third, Matrix.mulVec, dotProduct, Fin.sum_univ_succ, Functions.castQR, Functions.castNZ,
-      Functions.castZQ, Function1.apply, Tensor.consValue, Tensor.nilValue] <;> first | rfl | ring!
+      Functions.castZQ, Function1.apply, Tensor.consValue, Tensor.nilValue] <;> first | rfl | (ring! <;> rfl)
 ))
 
 end QSym.Distribution.JointAffine

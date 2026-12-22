@@ -1,7 +1,7 @@
 module qsym.affinekernel;
 
 import qsym.binding : BoundOp;
-import qsym.ir : Op, Rational, Sort;
+import qsym.ir : Builtin, Op, Rational, Sort;
 import qsym.orbit : Reader;
 @safe:
 
@@ -52,6 +52,8 @@ private struct Cells {
     Rational cut;
     Cell cell;
     Cell[] rows;
+    Line image;
+    bool hasImage;
 
     bool compare(Line x, Op op, out Value v) {
         auto s = x.b;
@@ -81,19 +83,41 @@ private struct Cells {
         case BoundOp.scalar:
             auto literal = r.a.view(r.a.at(n.data));
             if (literal.op == Op.boolLit) v = Value.flag(literal.value != 0);
-            else if (literal.sort != Sort.real_ || !r.constant(i,v.number.b)) return false;
+            else if (literal.sort == Sort.complex || !r.constant(i,v.number.b)) return false;
             return true;
         case BoundOp.defined:
             if (!arg(n.a,x)) return false;
             v = Value.flag(true);
             return true;
+        case BoundOp.holds:
+            return arg(n.a,v) && v.kind == K.truth;
         case BoundOp.guard:
             return arg(n.a,x) && x.kind == K.truth && x.truth && arg(n.b,v);
         case BoundOp.conditional:
             return arg(n.a,x) && x.kind == K.truth && arg(x.truth ? n.b : n.c,v);
         case BoundOp.primitive:
-            auto op = r.a.view(r.a.at(n.data)).op;
+            auto expr = r.a.view(r.a.at(n.data));
+            auto op = expr.op;
             if (!arg(n.a,x)) return false;
+            if (op == Op.mask) {
+                if (x.kind != K.truth) return false;
+                if (x.truth) return arg(n.b,v);
+                v = Value.scalar(Line.init);
+                return true;
+            }
+            if (op == Op.inv) {
+                // Inverting a nonzero constant on this cell keeps the
+                // result affine. Never divide by a vanishing mass.
+                if (x.kind != K.number || !x.number.a.zero || x.number.b.zero) return false;
+                v = Value.scalar(Line(Rational(0),x.number.b.inverse));
+                return true;
+            }
+            if (op == Op.builtin) {
+                auto code = cast(Builtin)expr.value;
+                if (code < Builtin.castNZ || code > Builtin.castQR || x.kind != K.number) return false;
+                v = x;
+                return true;
+            }
             if (op == Op.not_) { v = Value.flag(!x.truth); return x.kind == K.truth; }
             if (op == Op.nonzero) return x.kind == K.number && compare(x.number,op,v);
             if (op != Op.and_ && op != Op.or_ && op != Op.lt && op != Op.le && op != Op.add && op != Op.mul)
@@ -124,6 +148,18 @@ private struct Cells {
             if (!arg(n.a,x) || !arg(n.b,y) || x.kind != K.law || y.kind != K.law) return false;
             if (x.atoms.length+y.atoms.length > 64) return false;
             v = Value.law(x.atoms ~ y.atoms);
+            return true;
+        case BoundOp.distributionWeight:
+            // Reuse the finite support, evaluating each score at its
+            // original (possibly distribution-valued) argument.
+            if (r.node(n.a).op != BoundOp.lambda || !arg(n.b,x) || x.kind != K.law) return false;
+            v = Value.law(x.atoms.dup);
+            foreach (ref a; v.atoms) {
+                Line w;
+                if (!eval(r.node(n.a).a,env ~ a.payload,y,depth+1) ||
+                    y.kind != K.number || !a.weight.times(y.number,w)) return false;
+                a.weight = w;
+            }
             return true;
         case BoundOp.distributionScale:
             if (!arg(n.a,x) || !arg(n.b,y) || x.kind != K.number || y.kind != K.law) return false;
@@ -171,9 +207,13 @@ private struct Cells {
             auto d = a.payload.atoms;
             if (!d.length) c.failure = c.failure.plus(a.weight);
             else if (d.length == 1 && d[0].weight.a.zero && d[0].weight.b.one &&
-                     d[0].payload.kind == K.number && d[0].payload.number == coord)
+                     d[0].payload.kind == K.number) {
+                auto y = d[0].payload.number;
+                if (hasImage && y != image) return false;
+                image = y;
+                hasImage = true;
                 c.success = c.success.plus(a.weight);
-            else return false;
+            } else return false;
         }
         rows ~= c;
         return true;
@@ -181,13 +221,15 @@ private struct Cells {
 }
 
 /// Classify the continuation of a real binder independently of the source
-/// distribution. Between lo and hi it returns its input with weight
-/// slope*x + offset. Below and above the band the only possible returns
+/// distribution. Use the common affine return as a coordinate. Between
+/// lo and hi the success weight in that coordinate is slope*x + offset.
+/// Below and above the band the only possible returns
 /// are errors, with respective constant weights left and right. Other
 /// paths were discarded. Distinguish strict endpoints for the proof.
 package struct AffineBand {
     Rational lo, hi;
     private Line likelihood;
+    Rational scale, shift;
     Rational slope() { return likelihood.a; }
     Rational offset() { return likelihood.b; }
     Rational at(Rational x) { return likelihood.at(x); }
@@ -216,6 +258,22 @@ package struct AffineBand {
             auto fail = i < begin-1 ? left : i > end+1 ? right : Rational(0);
             if (!c.same(c.success,pass ? likelihood : Line.init) ||
                 !c.same(c.failure,Line(Rational(0),fail))) return false;
+        }
+        // Re-express the likelihood along y = scale*x+shift. A
+        // decreasing image exchanges the two failure regions too.
+        scale = cells.image.a;
+        shift = cells.image.b;
+        if (scale.zero || !cells.image.small) return false;
+        lo = cells.image.at(lo);
+        hi = cells.image.at(hi);
+        likelihood.a = likelihood.a/scale;
+        likelihood.b = likelihood.b-likelihood.a*shift;
+        if (!likelihood.small || lo.words + hi.words > 256) return false;
+        if (scale < Rational(0)) {
+            import std.algorithm : swap;
+            swap(lo,hi);
+            swap(left,right);
+            swap(closedLo,closedHi);
         }
         return true;
     }

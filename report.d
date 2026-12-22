@@ -344,6 +344,15 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         auto trial = gaussianTrial(a,result);
         if (trial.available) return trial;
     }
+    if (!errorOnly) {
+        import qsym.partitionreport : partitionMixture;
+        auto candidate = result;
+        auto mixed = partitionMixture(a,candidate,markers,normalize);
+        if (mixed.available && (!mean || mixed.law.mean.length && mixed.meanTactic.length)) {
+            result = candidate;
+            return mixed;
+        }
+    }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
     // Mean queries on marked laws require tests of inner measures,

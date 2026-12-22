@@ -228,14 +228,14 @@ macro "qsym_region_point" : tactic => `(tactic| (
   norm_num [third, third_cons, Matrix.mulVec, dotProduct, Fin.sum_univ_succ, Tensor.consValue, Tensor.nilValue,
     Binding.conditionalValue, Functions.castQR, Functions.castNZ, Functions.castZQ, Function1.apply,
     Value.lt, Value.le, Value.and, Value.add, Value.mul, Set.indicator]
-  split_ifs
+  all_goals try split_ifs
   all_goals first
     | rfl
     | exfalso
       try simp only [not_and_or, not_le, not_lt] at *
       repeat' first | cases ‹_ ∨ _› | cases ‹_ ∧ _›
       all_goals linarith (config := {splitNe := true})
-    | congr 2; funext i; fin_cases i <;> norm_num [third] <;> first | rfl | (ring_nf; rfl)
+    | congr 2; funext i; fin_cases i <;> norm_num [third] <;> first | rfl | (ring_nf <;> rfl)
 ))
 
 end QSym.Distribution.JointRegion

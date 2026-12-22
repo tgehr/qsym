@@ -6,6 +6,7 @@ import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Builtin, Op, Rational;
 import qsym.orbit : Reader;
 import qsym.report : Report;
+import qsym.productmean : ProductMoments;
 import qsym.types : TypeId, TypeKind;
 import qsym.uniformreport : Interval, interval;
 
@@ -249,11 +250,26 @@ package struct Partition {
     }
 }
 
+// Accumulate points before conditioning, even when different rows
+// have coincident outputs or different retained fractions.
+private struct Branch {
+    Points* points;
+    Rational coefficient;
+    ProductMoments* moments;
+    Rational evidence, scalar;
+    string proof, literal;
+    uint cells;
+}
+
 /// On each open cell all affine comparisons have fixed signs. Piecewise
 /// affine pushforwards have a uniform density on each nondegenerate image.
 /// Squares use both regular inverse branches. Constant and rounded images
 /// contribute atoms, including points inside another branch's density.
 Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
+    return partitionLeaf(a,result,markers,null);
+}
+
+private Report partitionLeaf(Arena a, FunctionResult result, bool markers, Branch* branch) {
     import std.algorithm : sort, uniq, min, max;
     import std.array : array, join;
     auto b = result.bindings;
@@ -351,7 +367,6 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         addDensity("[" ~ lower ~ "@axis@∧@axis@≤" ~ (h*h+shift).toString ~ "]",factor,true,shift);
     }
     import qsym.product : ProductPrinter;
-    import qsym.productmean : ProductMoments;
     auto printer = ProductPrinter(a,b);
     ProductMoments moments;
     Rational[2] bitMass;
@@ -377,11 +392,18 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
                 Rational[] coordinates;
                 if (!printer.point(part.sample.id,shown,term,coordinates)) return Report.init;
                 moments.add(p,coordinates);
+                if (branch) branch.moments.add(branch.coefficient*evidence*p,coordinates);
                 if (kind == TypeKind.vector) term = "(" ~ term ~ ")";
                 if (!p.zero) atoms.add(shown,term,p,part.sample.id);
+                if (branch && !p.zero && !branch.coefficient.zero)
+                    branch.points.add(shown,term,branch.coefficient*evidence*p,part.sample.id);
                 value = " " ~ term;
             } else if (bits) bitMass[d.one] = bitMass[d.one] + p;
-            else if (!p.zero) atoms.add(value[1..$],value[1..$],p);
+            else if (!p.zero) {
+                atoms.add(value[1..$],value[1..$],p);
+                if (branch && !branch.coefficient.zero)
+                    branch.points.add(value[1..$],value[1..$],branch.coefficient*evidence*p);
+            }
             cells ~= "(Distribution.Uniform.Partition.atom" ~ arg(p) ~ value ~ ")";
             if (part.proof.length || product)
                 steps ~= "· qsym_partition_integer u" ~ part.proof ~ "\n    qsym_partition_done";
@@ -407,6 +429,15 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
     foreach (i, p; bitMass) if (!p.zero) {
         string value = i ? "(true)" : "(false)";
         atoms.add(value,value,p);
+        if (branch && !branch.coefficient.zero)
+            branch.points.add(value,value,branch.coefficient*evidence*p);
+    }
+    if (branch) {
+        branch.evidence = evidence;
+        branch.scalar = branch.coefficient*evidence*mean;
+        branch.literal = "(.scale" ~ arg(evidence) ~ " " ~ literal ~ ")";
+        branch.proof = "qsym_partition_branch" ~ box.arguments ~ arg(evidence) ~ "\n  " ~ steps.join("\n  ");
+        branch.cells = cast(uint)cells.length;
     }
     auto carrier = printer.carrier(ty);
     if (!carrier.length) return Report.init;
@@ -460,6 +491,122 @@ Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
         "unfold answer displayed at h\n  refine Distribution.Normalized.mean h _ _ ?_\n  " ~
         "qsym_partition_moment" : tactic;
     return Report(law,relation,tactic,meanTactic,indexed);
+}
+
+/// Partition the leaves of a finite choice independently. Keep the
+/// exact outer presentation in the proof and collect coincident atoms
+/// only at the terminal observation. No branch is skipped at zero weight.
+package Report partitionMixture(Arena a, ref FunctionResult result, bool markers, bool normalize) {
+    import std.array : join;
+    auto b = result.bindings;
+    auto ty = outcomeType(result,markers);
+    if (ty == TypeId.init || !b.integrateContinuous() || !b.integrateDiscrete()) return Report.init;
+    auto kind = b.typePool.view(ty).kind;
+    if (kind != TypeKind.boolean && kind != TypeKind.integer &&
+        kind != TypeKind.tuple && kind != TypeKind.vector) return Report.init;
+    auto trial = result;
+    auto root = b.node(trial.reduction.output);
+    if (root.op == BoundOp.distributionRange) {
+        uint work = 4096;
+        bool sample(uint id) {
+            if (!work) return false;
+            --work;
+            auto n = b.node(b.at(id));
+            if (n.op == BoundOp.distributionLebesgue) return true;
+            foreach (child; [n.a,n.b,n.c])
+                if (child != uint.max && sample(child)) return true;
+            return false;
+        }
+        if (!sample(root.b) || !b.specializeChoices(trial.reduction)) return Report.init;
+        root = b.node(trial.reduction.output);
+    }
+    if (root.op != BoundOp.distributionAdd && root.op != BoundOp.distributionScale)
+        return Report.init;
+
+    enum ns = "Distribution.Uniform.Partition.Mixture.";
+    auto read = Reader(a,b);
+    auto points = new Points;
+    auto moments = new ProductMoments;
+    Rational scalar;
+    uint count, work = 256, cells;
+    string[] steps;
+    string carrier;
+    bool visit(uint id, Rational p, out string literal, out Rational mass, out string total) {
+        if (!work || p.words > 128) return false;
+        --work;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionAdd) {
+            string l,r,x,y;
+            Rational u,v;
+            steps ~= "apply " ~ ns ~ "add";
+            if (!visit(n.a,p,l,u,x) || !visit(n.b,p,r,v,y)) return false;
+            literal = "(.add " ~ l ~ " " ~ r ~ ")";
+            total = "(" ~ x ~ "+" ~ y ~ ")";
+            mass = u+v;
+            return mass.words <= 128;
+        }
+        if (n.op == BoundOp.distributionScale) {
+            Rational q;
+            if (!read.constant(n.a,q) || q < Rational(0)) return false;
+            steps ~= "apply " ~ ns ~ "scale" ~ arg(q);
+            string child;
+            if (!visit(n.b,p*q,child,mass,total)) return false;
+            literal = "(.scale" ~ arg(q) ~ " " ~ child ~ ")";
+            total = "(" ~ arg(q) ~ "*" ~ total ~ ")";
+            mass = mass*q;
+            return mass.words <= 128;
+        }
+        if (n.op != BoundOp.distributionBind) return false;
+        auto view = trial;
+        view.reduction.output = b.at(id);
+        auto branch = new Branch(points,p,moments);
+        auto leaf = partitionLeaf(a,view,markers,branch);
+        if (!leaf.law.literal.length || !branch.cells || cells+branch.cells > 256) return false;
+        cells += branch.cells;
+        ++count;
+        carrier = leaf.law.leanType;
+        mass = branch.evidence;
+        scalar = scalar + branch.scalar;
+        if (scalar.words > 512) return false;
+        total = arg(mass);
+        steps ~= branch.proof;
+        literal = branch.literal;
+        return true;
+    }
+
+    string literal,total;
+    Rational z;
+    if (!visit(trial.reduction.output.id,Rational(1),literal,z,total) || count < 2 || z.zero) return Report.init;
+    auto law = points.render(carrier,z,Rational(0),normalize);
+    if (!law.literal.length) return Report.init;
+    auto proof = "qsym_partition_tree\n  " ~
+        "try simp only [Rat.cast_one, Rat.cast_ofNat, Rat.cast_zero, Rat.cast_div, Rat.cast_neg, " ~
+        "Int.cast_one, Int.cast_zero, Int.cast_neg, Int.cast_ofNat, Nat.cast_ofNat]\n  ";
+    if (normalize) {
+        law.literal = "Distribution.scaleValue (some (" ~ z.toString ~ " : ℝ)⁻¹) (some " ~ literal ~ ")";
+        proof ~= "refine " ~ ns ~ (markers ? "normalize_tagged" : "normalize_plain") ~
+            arg(z) ~ " (by norm_num) (p := " ~ total ~ ") ?_ ?_";
+        steps ~= "norm_num";
+    } else {
+        law.literal = "some " ~ literal;
+        proof ~= "refine " ~ ns ~ (markers ? "tagged" : "raw") ~ " (p := " ~ total ~ ") ?_";
+    }
+    auto divisor = normalize ? z : Rational(1);
+    if (kind == TypeKind.vector || kind == TypeKind.tuple)
+        moments.finish(law,b.typePool,ty,divisor);
+    else {
+        law.score = kind == TypeKind.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
+        law.mean = (scalar/divisor).toString;
+    }
+    auto relation = normalize ? "Normalized" : "TotalEq";
+    if (markers) relation = "Uniform.Partition.Mixture.Checked" ~ relation ~ " displayed";
+    auto h = "(reported γ ξ ρ)" ~ (markers ? ".2" : "");
+    auto meanTactic = (normalize ? "refine " ~ h ~ ".mean _ _ ?_" :
+        "refine (" ~ h ~ " _).trans ?_") ~ "\n  unfold displayed average\n  qsym_mixture_moment";
+    result.reduction = trial.reduction;
+    auto report = Report(law,relation,proof ~ "\n  " ~ steps.join("\n  "),meanTactic,false);
+    report.meanFromLaw = true;
+    return report;
 }
 
 unittest {

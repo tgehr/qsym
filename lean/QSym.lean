@@ -404,3 +404,5 @@ import QSym.GaussianProjection
 import QSym.Extrema
 import QSym.DistributionGraphQuotient
 import QSym.ScoreException
+import QSym.PartitionMixture
+import QSym.JointCDF

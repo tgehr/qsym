@@ -468,7 +468,7 @@ macro "qsym_partition_done" : tactic => `(tactic| (
   all_goals first
     | rfl
     | (solve | intros; linarith)
-    | (funext i; fin_cases i <;> norm_num [Fin.cases] <;> intros <;> linarith)
+    | (funext i; fin_cases i <;> norm_num [Fin.cases, Fin.induction, Fin.induction.go] <;> intros <;> linarith)
 ))
 
 macro "qsym_partition_weight " r:term:max : tactic => `(tactic| (

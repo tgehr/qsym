@@ -775,7 +775,20 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   "\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
         }
         code~="#qsym_check_axioms reported\n";
-        if (cumulative && report.lowerRay.tactic.length) {
+        if (cumulative && report.lowerRay.tactic.length &&
+                (report.relation == "JointRegionConditional" ||
+                 report.relation == "JointRegionDensity 1" || report.relation == "JointDensity")) {
+            auto ray = report.lowerRay;
+            auto kind = unnormalized ? "RawIntegral" : "ConditionalMean";
+            auto unit = report.relation == "JointDensity";
+            auto rule = unnormalized ? "raw" : unit ? "normalized" : "conditional";
+            auto certified = unit && unnormalized ? "Distribution.Orthant.unit (reported γ ξ ρ)" :
+                "reported γ ξ ρ";
+            code ~= "\ntheorem cumulative" ~ args ~ " (x y : ℝ) :\n    Distribution." ~ kind ~
+                " " ~ input.run ~ " (Distribution.Orthant.test x y)\n      (" ~ ray.lean ~ ") := by\n" ~
+                "  apply Distribution.Orthant." ~ rule ~ " (" ~ certified ~ ")\n" ~
+                ray.tactic ~ "\n#qsym_check_axioms cumulative\n";
+        } else if (cumulative && report.lowerRay.tactic.length) {
             auto ray = report.lowerRay;
             auto measure = checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run;
             auto relation = ray.conditioned ? "ConditionalMean" : "RawIntegral";

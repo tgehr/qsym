@@ -18284,7 +18284,7 @@ final class Bindings{
 	// Once recursion is gone, the surviving ranges can be much smaller than
 	// the source suggested. Bound their Cartesian product before retrying the
 	// exact range expansion. Never commit to a partially expanded tree.
-	private bool smallFiniteChoices(BoundTerm root){
+	private bool smallFiniteChoices(BoundTerm root,uint limit=16){
 		if(node(root).op!=BoundOp.distributionRange) return false;
 		uint remaining=4096, fanout=64;
 		uint[] pending=[root.id];
@@ -18295,7 +18295,7 @@ final class Bindings{
 				return false;
 			if(n.op==BoundOp.distributionRange){
 				ulong count;
-				if(!naturalLiteral(n.a,count)||count>16||count>fanout) return false;
+				if(!naturalLiteral(n.a,count)||count>limit||count>fanout) return false;
 				if(count) fanout/=cast(uint)count;
 			}
 			// Count shared occurrences as well. A reused continuation
@@ -18430,6 +18430,20 @@ final class Bindings{
 		return false;
 	}
 
+	// An observer can specialize a bounded family of distributions even
+	// when its branches still contain integrals. Keep this speculative
+	// expansion separate from unrolling a pure tree of literal points.
+	package bool specializeChoices(ref BindingResult result){
+		enum budget=64;
+		if(result.exhausted||telescope_||dependent_||rangeExpansionLimit>=budget||
+			!smallFiniteChoices(result.output,budget)) return false;
+		auto old=rangeExpansionLimit; scope(exit) rangeExpansionLimit=old;
+		rangeExpansionLimit=budget;
+		auto expanded=normalizeImpl(result.input,32768,true,32768);
+		if(expanded.exhausted||expanded.output==result.output) return false;
+		result=expanded;
+		return true;
+	}
 	package bool expandFiniteChoices(ref BindingResult result){
 		if(result.exhausted||rangeExpansionLimit>=16||!smallFiniteChoices(result.output)) return false;
 		auto limit=rangeExpansionLimit; scope(exit) rangeExpansionLimit=limit;

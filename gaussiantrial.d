@@ -20,7 +20,7 @@ private void term(ref string display, Rational c, string value = null) {
 }
 
 private struct Formula {
-    Gaussian g;
+    Gaussian g, source;
     AffineBand w;
     Rational width, root;
     // A missing rational root leaves the radical symbolic.
@@ -65,6 +65,34 @@ private struct Formula {
         }
         return area;
     }
+    // With equal nonzero weights in all three cells the normalizer is
+    // constant. Evaluate the omitted tails directly, using erfc so a
+    // narrow tail need not be obtained by subtracting almost equal CDFs.
+    string tails() {
+        string error;
+        Rational[Rational] terms;
+        auto half = Rational(1)/Rational(2);
+        Rational rest;
+        foreach (d; [g.mean-w.lo,w.hi-g.mean]) {
+            if (d.zero) { rest = rest+half; continue; }
+            auto scale = half;
+            if (d < Rational(0)) {
+                d = -d;
+                scale = -scale;
+                rest = rest+Rational(1);
+            }
+            terms[d] = terms.get(d,Rational(0))+scale;
+        }
+        import std.algorithm : sort;
+        foreach (d; terms.keys.sort()) {
+            string value;
+            if (root.zero) term(value,d/width,text("sqrt(",width,")"));
+            else value = text(d/root);
+            term(error,terms[d],"erfc("~value~")");
+        }
+        term(error,rest);
+        return error;
+    }
     Report report() {
         auto z = "("~mass(true)~")⁻¹";
         auto e = mass(false);
@@ -77,13 +105,22 @@ private struct Formula {
         }
         auto pdf = text("([",w.lo,"≤@axis@∧@axis@≤",w.hi,"]·(",density,"·",z,"·",factor,
             "·exp(",width.one ? "-" : text("-",width.inverse,"·"),x,"^2)))");
+        if (w.slope.zero && w.offset == w.left && w.offset == w.right) {
+            import qsym.gaussianreport : gaussianDensity = density;
+            pdf = text("([",w.lo,"≤@axis@∧@axis@≤",w.hi,"]·",gaussianDensity(g.mean,g.variance),")");
+            error = tails();
+        }
         enum ns = "Distribution.Gaussian.Trial.";
         auto args = text(" (",g.mean,") (",g.variance,") (",w.lo,") (",w.hi,") (",
             w.slope,") (",w.offset,") (",w.left,") (",w.right,")");
         auto law = Collected(pdf~"·λ[@axis@]","ℝ",ns~"law"~args,"1",null,null,error);
         law.density = pdf;
         auto kind = "Set.I"~(w.closedLo ? "c" : "o")~(w.closedHi ? "c" : "o");
-        auto proof = "qsym_gauss_eval\n  qsym_gaussian_trial"~args~" "~kind;
+        string proof = "qsym_gauss_eval\n  ";
+        if (!w.scale.one || !w.shift.zero)
+            proof ~= text("qsym_gaussian_reindex (",source.mean,") (",source.variance,") (",
+                w.scale,") (",w.shift,") (",g.mean,") (",g.variance,")\n  ");
+        proof ~= "qsym_gaussian_trial"~args~" "~kind;
         auto result = Report(law,"Gaussian.Trial.Observed (errorProbability ξ)",proof,null,true);
         result.leanError = ns~"share"~args;
         return result;
@@ -100,9 +137,14 @@ package Report gaussianTrial(Arena a, FunctionResult result) {
     Formula f;
     if (top.op != BoundOp.distributionBind || r.node(top.b).op != BoundOp.lambda ||
         !weight(a,b,r.node(top.a),f.g)) return Report.init;
-    if (!f.w.read(r,r.node(top.b).a) || f.w.slope.zero) return Report.init;
+    if (!f.w.read(r,r.node(top.b).a) ||
+        (f.w.slope.zero && f.w.left.zero && f.w.right.zero)) return Report.init;
     import qsym.budget : Budget, Limit;
     import qsym.elementary : Elementary;
+    f.source = f.g;
+    f.g.mean = f.g.mean*f.w.scale+f.w.shift;
+    f.g.variance = f.g.variance*f.w.scale*f.w.scale;
+    if (f.g.mean.words + f.g.variance.words > 256) return Report.init;
     f.width = Rational(2)*f.g.variance;
     try {
         if (!(new Elementary(a,new Budget(100_000,8,64))).root(f.width,2,f.root)) f.root = Rational(0);
