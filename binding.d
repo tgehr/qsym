@@ -28231,9 +28231,10 @@ final class Bindings{
 				// recursion behind a geometric waiting time do, as one that draws
 				// naturals below its argument: its masses at any values are those at
 				// the point masses with their masses, where those are defined.
+				bool closedDraws;
 				if(closedAsPicks){
 					if(!closedPicks) return miss;
-					draws=true; picks=true; closedPicks=false;
+					draws=true; picks=true; closedPicks=false; closedDraws=true;
 				}
 				if(draws&&!picks&&!drawShaped(node(fn).a,1)) return miss;
 				// Read last: a mass that the other rules read, as a countdown or a
@@ -28445,7 +28446,36 @@ final class Bindings{
 								auto point_=pool.view(type(at(q.b))).fields[0];
 								// A source that reads no call: the masses of the kernel at its
 								// points, weighted as the source weights them.
-								if(!depends(at(q.a),fr.call)) return massAtPoints(q.a,kernel.a,fr,fr);
+								if(!depends(at(q.a),fr.call)){
+									// In a program with closed draws, one whose points are not read
+									// one by one, as a geometric waiting time written as a fixed point
+									// of distributions: its mass times the mass of the kernel, which
+									// must not depend on its point.
+									auto so=nodes[q.a].op;
+									if(closedDraws&&so!=BoundOp.distributionDirac&&so!=BoundOp.distributionAdd&&so!=BoundOp.distributionScale&&
+										so!=BoundOp.conditional&&so!=BoundOp.bottom&&so!=BoundOp.distributionZero&&so!=BoundOp.distributionSum){
+										auto cp=push(fr.ctx,point_);
+										uint[] shift; foreach(i;0..contexts[fr.ctx.index].length) shift~=cast(uint)i+1;
+										BoundTerm[] kernelEnv=[variable(cp,0)];
+										foreach(e;fr.env) kernelEnv~=rename(e,cp,shift);
+										auto inner=Frame(cp,kernelEnv,fr.call+1,fr.masses+1);
+										auto w=massOf(kernel.a,inner);
+										// One that reads the point through its definedness only, as the
+										// point that the source draws is defined there: read with it
+										// present, as a function of it.
+										if(depends(w,0)){
+											auto read=tryForward(presentPoints(lambda(w),1));
+											if(pointFree(read)) w=at(nodes[read].a);
+										}
+										enforce(!depends(w,0),"a kernel mass that depends on its point");
+										BoundTerm[] lower=[bottom(fr.ctx,point_)];
+										foreach(i;0..contexts[fr.ctx.index].length) lower~=variable(fr.ctx,cast(uint)i);
+										auto sourceMass=tryForward(distribution(fr.ctx,BoundOp.distributionMass,[moved(q.a,fr)]));
+										enforce(sourceMass!=uint.max&&distributionFree(sourceMass),"an unsolved mass of a source");
+										return primitive(arena.mul(z,z,true),[at(sourceMass),substitute(w,fr.ctx,lower)]);
+									}
+									return massAtPoints(q.a,kernel.a,fr,fr);
+								}
 								enforce(!picks||nodes[q.a].op==BoundOp.apply,"a source that reads the recursion but is not a call");
 								// A source that reads the recursion through its masses: w·m(y)
 								// for the mass w of the kernel at the point masses with masses
