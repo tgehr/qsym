@@ -1092,7 +1092,10 @@ private Case[] cases(){
 	Case("ErrorLineAbove","∫dx [0≤x]·erfc(x)·exp(-2·x^2)·λ[x]","ℝ"),
 	Case("ErrorLineSquare","∫dx erfc(x)^2·exp(-2·x^2)·λ[x]","ℝ"),
 	Case("ErrorLineCurvature","∫dx erfc(x)·exp(-c·x^2)·λ[x]","ℝ"),
-	Case("ErrorLineMoment","∫dx x·erfc(x)·exp(-2·x^2)·λ[x]","ℝ"),
+	Case("ErrorLineMoment","∫dx x·erfc(x)·exp(-2·x^2)·λ[x]","ℝ","-1/6·sqrt(3)"),
+	Case("ErrorLineMomentSlope","∫dx exp(-x^2)·erf(2·x)·x·λ[x]","ℝ","2/5·sqrt(5)"),
+	Case("ErrorLineMomentSymbolic","∫dx x·erf(a·x+b)·exp(-x^2)·λ[x]","ℝ"),
+	Case("ErrorLineMomentSquare","∫dx x^2·erfc(x)·exp(-2·x^2)·λ[x]","ℝ"),
 	Case("ErrorLineFlat","∫dx erfc(x)·exp(x)·λ[x]","ℝ"),
 	Case("ErrorParts","∫dx [0≤x≤1]·x^2·erf(x)·λ[x]","ℝ","1/3·erf(1)+sqrt(π)⁻¹·(2/3)·exp(-1)-sqrt(π)⁻¹·(1/3)"),
 	Case("ErrorPartsComplement","∫dx [0≤x≤1]·x^2·erfc(x)·λ[x]","ℝ","1/3·erfc(1)-sqrt(π)⁻¹·(2/3)·exp(-1)+sqrt(π)⁻¹·(1/3)"),
@@ -8963,19 +8966,23 @@ private void run(string directory){
 		// integral, and the result is a weight of this kind for the next
 		// variable. The slope of the line and the curvature are not asked
 		// to belong together. Beyond a bound, a power of the function, a
-		// curvature that is a term, a polynomial in front and an exponent
+		// curvature that is a term, a higher moment and an exponent
 		// without curvature keep their integral.
 		if(c.name.indexOf("ErrorLine")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="ErrorLine"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
-			bool retained=among("Above","Square","Curvature","Moment","Flat");
+			bool retained=among("Above","Square","Curvature","MomentSquare","Flat");
+			bool moment=among("Moment","MomentSlope","MomentSymbolic");
+			enforce(has("Distribution.DensityProgram.presentation_mass_error_moment ")==moment,c.name~" first moment");
+			enforce(has("StepSource.MomentShape.axis ")==moment,c.name~" coordinate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			// Beside a Gaussian the observation is a summand.
 			bool summand=among("Sum","Two","Skill");
-			enforce(has("Distribution.DensityProgram.presentation_mass_error_line ")==(!retained&&!summand),c.name~" whole line");
+			enforce(has("Distribution.DensityProgram.presentation_mass_error_line ")==(!retained&&!summand&&!moment),c.name~" whole line");
 			enforce(has("Distribution.StepSource.error_line_piece ")==summand&&has("StepSource.Piece.add ")==summand,c.name~" beside a Gaussian");
 			enforce(!has("StepSource.SlopeSquare.")&&!has("StepSource.SameVertex.")&&!has("error_gaussian"),c.name~" nothing asked of the slope");
-			enforce(has("StepSource.ErrShape.mul ")!=retained&&has("StepSource.ErrShape.error ")!=retained&&has("StepSource.ErrShape.exponential ")!=retained,c.name~" product");
+			auto shape=moment?"StepSource.MomentShape.":"StepSource.ErrShape.";
+			foreach(leaf;["mul ","error ","exponential "]) enforce(has(shape~leaf)!=retained,c.name~" product");
 			enforce(has("StepSource.ErrShape.factor ")==among("Sum","Two","Full","Normal","Nested","Triple","Skill"),c.name~" factor free of the axis");
 			// A coefficient that is absent is a literal zero.
 			enforce(has("StepSource.Quadratic.fill0 ")==(!retained&&!among("Full")),c.name~" constant");

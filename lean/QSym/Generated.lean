@@ -14026,4 +14026,12 @@ theorem r_real_erfi_nonzero (v_x : Option (Ty.denote .real)) :
 
 #qsym_check_axioms r_real_erfi_nonzero
 
+theorem r_real_principal_root (v_x : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_x) (some true)) :
+    Value.Refines v_x (Functions.sqrtR.apply (v_x.map (fun x => x ^ (2)))) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_principal_root
+
 end QSym.Generated

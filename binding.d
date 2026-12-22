@@ -266,8 +266,9 @@ private struct IntervalTerm{
 	// With `errorWhole` the slope of the phase and the curvature do not
 	// belong together: the whole line only, with no checks, and the
 	// literals of the result are the circle constant, the negated
-	// curvature `w`, `1/(4·w)`, `1/(2·w)`, `1/w` and one.
-	bool errorTerm,errorComplement,errorCentral,errorWhole; uint errorPhase=uint.max,errorExponent=uint.max,errorZero=uint.max,errorAt=uint.max;
+	// curvature `w`, `1/(4·w)`, `1/(2·w)`, `1/w` and one. With `errorMoment`
+	// one factor is the axis. The derivative also uses a sign, -1, -2 and 1/4.
+	bool errorTerm,errorComplement,errorCentral,errorWhole,errorMoment; uint errorPhase=uint.max,errorExponent=uint.max,errorZero=uint.max,errorAt=uint.max;
 	Rational errorCurvature; ScalarDomain[] errorChecks; uint[] errorLiterals;
 	// A polynomial in the axis in front of the error function or its
 	// complement at the affine phase `errorPhase`, with factors that do not
@@ -11459,11 +11460,13 @@ final class Bindings{
 	// below.
 	private bool errorGaussianTerm(uint id,ref IntervalTerm r,bool whole=false){
 		if(type(at(id))!=scalarType(Sort.real_)) return false;
-		uint phase=uint.max,exponent=uint.max; bool complement;
+		uint phase=uint.max,exponent=uint.max; bool complement,moment;
 		bool factors(uint i,uint depth){
 			if(depth>32) return false;
 			if(!depends(at(i),0)) return true;
-			auto n=nodes[i]; if(n.op!=BoundOp.primitive) return false;
+			auto n=nodes[i];
+			if(whole&&n.op==BoundOp.variable&&n.data==0&&!moment){ moment=true; return true; }
+			if(n.op!=BoundOp.primitive) return false;
 			auto op=arena.view(arena.at(n.data));
 			if(op.op==Op.mul) return factors(n.a,depth+1)&&factors(n.b,depth+1);
 			if(op.op!=Op.builtin) return false;
@@ -11500,6 +11503,7 @@ final class Bindings{
 			r.errorTerm=true; r.errorWhole=true; r.errorComplement=complement; r.errorPhase=phase; r.errorExponent=exponent;
 			r.errorCurvature=e[2].value; r.errorChecks=[]; return true;
 		}
+		if(moment){ r.errorMoment=true; return line(); }
 		if(!check(primitive(mulOp,[k[1].term,k[1].term]),sigma)) return line();
 		bool central=!k[0].present&&!e[1].present;
 		if(!central){
@@ -11599,6 +11603,21 @@ final class Bindings{
 		auto spread=apply1(Builtin.sqrtR,primitive(addOp,[one,primitive(mulOp,[inverse,primitive(mulOp,[k1,k1])])]));
 		auto point=primitive(mulOp,[primitive(addOp,[k0,primitive(mulOp,[half,primitive(mulOp,[k1,e1])])]),primitive(arena.inv(z),[spread])]);
 		auto value=primitive(mulOp,[constant,apply1(r.errorComplement?Builtin.erfcR:Builtin.erfR,point)]);
+		if(r.errorMoment){
+			// Integration by parts gives the mean times the zeroth moment
+			// plus the integral of the derivative of the error function.
+			// The latter is a Gaussian of width w+k₁², always positive.
+			BoundTerm mul(BoundTerm a,BoundTerm b){ return primitive(mulOp,[a,b]); }
+			BoundTerm add(BoundTerm a,BoundTerm b){ return primitive(addOp,[a,b]); }
+			BoundTerm inv(BoundTerm a){ return primitive(arena.inv(z),[a]); }
+			auto sign=number(Rational(r.errorComplement?-1:1));
+			auto minus=number(Rational(-1)),twice=number(Rational(-2)),quarter=number(Rational(1)/Rational(4));
+			r.errorLiterals~=[sign.id,minus.id,twice.id,quarter.id];
+			auto d=add(width,mul(k1,k1)),b=add(e1,mul(twice,mul(k0,k1)));
+			auto exponent=add(add(e0,mul(minus,mul(k0,k0))),mul(quarter,mul(mul(b,b),inv(d))));
+			auto derivative=mul(mul(mul(sign,inverse),k1),mul(inv(apply1(Builtin.sqrtR,d)),apply1(Builtin.expR,exponent)));
+			value=add(mul(mul(half,e1),value),derivative);
+		}
 		auto scale=errorScale(id);
 		return scale==BoundTerm.init?value:primitive(mulOp,[scale,value]);
 	}
@@ -37403,23 +37422,28 @@ final class Bindings{
 		string errorLine(IntervalTerm r,uint id){
 			enum src="Distribution.StepSource.";
 			string literal(uint i,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[i].data)~" "~q(value)~" rfl)";}
+			auto cls=src~(r.errorMoment?"MomentShape.":"ErrShape.");
 			string shape(uint i){
-				if(!depends(at(i),0))return "("~src~"ErrShape.factor _ _ _ "~outside(i)~")";
-				auto n=nodes[i];auto op=arena.view(arena.at(n.data));
-				if(op.op==Op.mul)return "("~src~"ErrShape.mul (v := "~functionAt(n.a)~") (w := "~functionAt(n.b)~") "~shape(n.a)~" "~shape(n.b)~" rfl rfl)";
-				return "("~src~(op.value==Builtin.expR?"ErrShape.exponential":"ErrShape.error")~" _ _ _)";
+				if(!depends(at(i),0)) return "("~cls~"factor _ _ _ "~outside(i)~")";
+				auto n=nodes[i];
+				if(n.op==BoundOp.variable) return "("~cls~"axis _ _ _)";
+				auto op=arena.view(arena.at(n.data));
+				if(op.op==Op.mul)return "("~cls~"mul (v := "~functionAt(n.a)~") (w := "~functionAt(n.b)~") "~shape(n.a)~" "~shape(n.b)~(r.errorMoment?" rfl rfl rfl)":" rfl rfl)");
+				return "("~cls~(op.value==Builtin.expR?"exponential":"error")~" _ _ _)";
 			}
 			auto w=Rational(0)-r.errorCurvature,vertex=Rational(1)/(Rational(4)*w),half=Rational(1)/(Rational(2)*w),inverse=Rational(1)/w;
 			auto phase=quadratic(r.errorPhase),exponent=quadratic(r.errorExponent);
 			if(r.errorZero!=uint.max)phase="("~src~"Quadratic.fill0 "~literal(r.errorZero,Rational(0))~" "~phase~")";
 			if(r.bell.zero0!=uint.max)exponent="("~src~"Quadratic.fill0 "~literal(r.bell.zero0,Rational(0))~" "~exponent~")";
 			if(r.bell.zero1!=uint.max)exponent="("~src~"Quadratic.fill1 "~literal(r.bell.zero1,Rational(0))~" "~exponent~")";
-			enforce(!r.errorChecks.length&&r.errorLiterals.length==6,"bad term of the error function at a line");
+			enforce(!r.errorChecks.length&&r.errorLiterals.length==(r.errorMoment?10:6),"bad term of the error function at a line");
 			auto l=r.errorLiterals;
+			string extra;
+			if(r.errorMoment) extra=" "~literal(l[6],Rational(r.errorComplement?-1:1))~" "~literal(l[7],Rational(-1))~" "~literal(l[8],Rational(-2))~" "~literal(l[9],Rational(1)/Rational(4));
 			return (r.errorComplement?"true":"false")~" (v := "~functionAt(id)~") (φ := "~functionAt(r.errorPhase)~") (E := "~functionAt(r.errorExponent)~") "~
 				q(r.errorCurvature)~" "~q(w)~" "~q(vertex)~" "~q(half)~" "~q(inverse)~" "~shape(id)~" "~phase~" "~exponent~" "~
 				closedProof(at(r.bell.curvature),r.errorCurvature)~" rfl rfl "~literal(l[1],w)~" "~literal(l[2],vertex)~" "~literal(l[3],half)~" "~
-				literal(l[4],inverse)~" "~literal(l[5],Rational(1));
+				literal(l[4],inverse)~" "~literal(l[5],Rational(1))~extra;
 		}
 		// A polynomial in front of the error function, by parts: the arguments
 		// of the theorem of that name before the evidence of the integral that
@@ -38323,7 +38347,8 @@ final class Bindings{
 					// Under a Gaussian that is not its own: the function at
 					// a point, with no limits and no checks.
 					auto evidence=cert.errorLine(s.bounds.terms[0],s.from[0]);
-					return summand?"(Distribution.StepSource.error_line_piece "~evidence~")":"Distribution.DensityProgram.presentation_mass_error_line "~evidence;
+					auto law=s.bounds.terms[0].errorMoment?"error_moment":"error_line";
+					return summand?"(Distribution.StepSource."~law~"_piece "~evidence~")":"Distribution.DensityProgram.presentation_mass_"~law~" "~evidence;
 				}
 				enforce(s.errorAt!=uint.max,"missing term of the error function on the whole line");
 				auto r=s.bounds.terms[0];auto evidence=cert.errorGaussian(r,s.from[0],s.errorAt+r.errorAt,[true,false]);

@@ -604,6 +604,76 @@ package final class Engine{
 		foreach(f;known(ctx))if(relevant(f.before,f.known))return true;
 		return false;
 	}
+	// Repack positive radical products inside a sum. For example,
+	// sqrt(a)/sqrt(a*b) and sqrt(b)/b have the common root sqrt(1/b).
+	// Let the field simplifier cancel factors in each square. The original
+	// presentation wins unless doing so actually removes operations.
+	private Proof rootBasis(Term t,uint ctx){
+		auto root=a.view(t);
+		if(root.op!=Op.add||root.sort!=Sort.real_||premiseDepth) return d.refl(t,ctx);
+		uint fuel=48,roots,inverses;
+		bool gather(Term x){
+			if(!fuel) return false;
+			--fuel;
+			auto n=a.view(x);
+			if(n.op==Op.mul) return gather(a.at(n.a))&&gather(a.at(n.b));
+			if(n.op==Op.inv){ ++inverses; return gather(a.at(n.a)); }
+			// Moving another function inside a root (for example exp)
+			// can hide a common factor from its own normalization rules.
+			if(n.op==Op.builtin&&n.value==Builtin.sqrtR) ++roots;
+			else if(n.arity) return false;
+			return true;
+		}
+		uint terms;
+		bool scan(Term x){
+			if(!fuel) return false;
+			auto n=a.view(x);
+			if(n.op==Op.add){
+				--fuel;
+				return scan(a.at(n.a))&&scan(a.at(n.b));
+			}
+			roots=0;
+			if(!gather(x)) return fuel!=0;
+			if(roots) ++terms;
+			return true;
+		}
+		if(!scan(t)||terms<2||!inverses) return d.refl(t,ctx);
+		Proof principal(Term x){
+			if(a.view(x).op!=Op.mul&&a.view(x).op!=Op.inv) return d.refl(x,ctx);
+			Proof p;
+			if(!instanceProof(instantiate(a,Law.real_principal_root,[x]),ctx,p)) return d.refl(x,ctx);
+			auto square=go(a.viewChild(p.after,0),ctx,true);
+			auto lowered=d.trans(p,d.congr(p.after,[square],ctx),ctx);
+			auto q=d.trans(lowered,go(lowered.after,ctx,true),ctx);
+			return a.viewPostorder(q.after).length<a.viewPostorder(x).length?q:d.refl(x,ctx);
+		}
+		// Keep rational coefficients outside, including their signs.
+		Proof pack(Term x){
+			auto n=a.view(x);
+			if(n.op==Op.add) return d.congr(x,[pack(a.at(n.a)),pack(a.at(n.b))],ctx);
+			roots=0; inverses=0; fuel=48;
+			if(!gather(x)||!roots||!inverses) return d.refl(x,ctx);
+			if(n.op!=Op.mul) return principal(x);
+			auto ops=a.multisetTerms(a.multiset(x,Op.mul));
+			foreach(i,e;ops) if(e.count==1&&a.isNumber(e.term)){
+				auto rest=a.region(Op.mul,Sort.real_,ops[0..i]~ops[i+1..$]);
+				auto p=principal(rest);
+				if(p.after==rest) return d.refl(x,ctx);
+				auto grouped=a.mul(e.term,rest,true);
+				return d.trans(d.ac(x,grouped,Op.mul,ctx),d.congr(grouped,[d.refl(e.term,ctx),p],ctx),ctx);
+			}
+			return principal(x);
+		}
+		// Isolated terms already have a normal form. Change basis only
+		// when it lets the ordinary field pass collect like terms.
+		auto packed=pack(t);
+		if(packed.after!=t){
+			auto joined=field.run(packed.after,ctx);
+			if(summands(joined.after)<summands(t)&&writtenSize(joined.after)<writtenSize(t))
+				return d.trans(packed,joined,ctx);
+		}
+		return d.refl(t,ctx);
+	}
 	// Give a sum one error-function basis where two different forms
 	// share a phase. Keep an isolated erfc intact: expanding every upper
 	// tail to 1-erf(x) lengthens results and obscures positivity.
@@ -1431,6 +1501,7 @@ package final class Engine{
 			}
 			auto q=pairs(current,ctx);
 			if(q.after==current) q=errorBasis(current,ctx);
+			if(q.after==current&&!probe) q=rootBasis(current,ctx);
 			if(q.after==current) q=field.run(current,ctx);
 			p=d.trans(p,q,ctx);
 			if(q.after!=current) p=d.trans(p,go(p.after,ctx,probe),ctx);

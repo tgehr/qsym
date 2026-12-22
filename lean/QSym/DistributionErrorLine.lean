@@ -224,7 +224,7 @@ noncomputable def errLine (complement : Bool) (k0 k1 e0 e1 pi w g m n o : Option
     (errApply complement (Value.mul (Value.add k0 (Value.mul m (Value.mul k1 e1)))
       (Value.inv (Functions.sqrtR.apply (Value.add o (Value.mul n (Value.mul k1 k1)))))))
 
-private theorem errLine_missing (complement : Bool) {k0 k1 e0 e1 : Option ℝ}
+theorem errLine_missing (complement : Bool) {k0 k1 e0 e1 : Option ℝ}
     (pi w g m n o : Option ℝ) (h : k0 = none ∨ k1 = none ∨ e0 = none ∨ e1 = none) :
     errLine complement k0 k1 e0 e1 pi w g m n o = none := by
   rw [errLine]
@@ -250,7 +250,7 @@ private theorem errLine_missing (complement : Bool) {k0 k1 e0 e1 : Option ℝ}
     cases Value.mul (Functions.sqrtR.apply pi) (Value.inv (Functions.sqrtR.apply w)) <;> rfl
 
 /-- The value at real coefficients. -/
-private theorem errLine_some (complement : Bool) {q2 w γ μ ν : ℚ}
+theorem errLine_some (complement : Bool) {q2 w γ μ ν : ℚ}
     (hc : errLineCheck q2 w γ μ ν = true) (κ0 κ1 α β : ℝ) {pi wv g m n o : Option ℝ}
     (hpi : pi = some Functions.pi) (hw : wv = some (Numeric.denote (s := .real) w))
     (hg : g = some (Numeric.denote (s := .real) γ))

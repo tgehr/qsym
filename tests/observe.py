@@ -274,8 +274,11 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe(weighted) == "3/4·δ(1)[x]+1/4·δ(-3)[x]"
     assert observe("--lean", proof, "--expectation", weighted) == "0"
     assert "#qsym_check_axioms expected" in proof.read_text(encoding="utf-8")
-    observe("addD(scaleD(exp(1),δ(true)),scaleD(exp(2),δ(false)))",
-            error="terminal observation")
+    # Distinct positive factors need the full normalizer.
+    unequal = "addD(scaleD(exp(1),δ(true)),scaleD(exp(2),δ(false)))"
+    assert observe("--lean", proof, unequal) == (
+        "((exp(1)+exp(2))⁻¹·exp(1))·δ(true)[x]+((exp(1)+exp(2))⁻¹·exp(2))·δ(false)[x]")
+    observe(unequal.replace("exp(2)", "-exp(2)"), error="terminal observation")
     for invalid in ("-exp(1)", "1/sqrt(0)", "sqrt(-1)"):
         observe(f"scaleD({invalid},δ(true))", error="terminal observation")
 
@@ -304,7 +307,7 @@ with tempfile.TemporaryDirectory() as directory:
         ((), "sumD(λ(n:ℕ).scaleD((1/2)^n/tgamma((1:ℝ)+(n:ℝ)),δ(n)))",
          "∑(i:ℕ). exp(-1/2)·(1/2)^i/i!·δ(i)[x]", "1/2"),
         ((), "sumD(λ(n:ℕ).scaleD(3*(1/2)^n*tgamma(n+3)/tgamma(1+n),δ(2+4*n)))",
-         "∑(i:ℕ). 1/8·binom(i+2,2)·(1/2)^i·δ(2+4·i)[x]", "14"),
+         "∑(i:ℕ). 1/8·choose(i+2,i)·(1/2)^i·δ(2+4·i)[x]", "14"),
         (("--markers",), "sumD(λ(n:ℕ).scaleD(exp(-4)*4^n/tgamma(1+n),δ(δ(3*n+5))))",
          "∑(i:ℕ). exp(-4)·4^i/i!·δ(5+3·i)[x]", "17"),
         ((), "sumD(λ(n:ℕ).scaleD(0^n/tgamma(1+n),δ(n)))", "δ(0)[x]", "0"),

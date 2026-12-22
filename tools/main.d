@@ -97,7 +97,7 @@ private string openKernel(Arena a, ref FunctionSyntax syntax, ref FunctionResult
 
 private int observe(string[] args){
 	import qsym.observationproof:observationCertificate;
-	import qsym.report:queryReport;
+	import qsym.report:queryReport,observeFinite;
 	import std.string:startsWith,strip;
 	bool expectation,markers,raw,errorOnly;
 	string path,source;
@@ -141,7 +141,11 @@ private int observe(string[] args){
 		enforce(syntax.pool.view(ty.fields[0]).kind==TypeKind.distribution,
 			"--markers requires a distribution of success or failure markers");
 	}
-	auto report=queryReport(a,result,markers,"x",expectation,errorOnly,!raw,&syntax);
+	// Try the compact law first. As in PSI, keep a finite expansion
+	// only if the requested observation succeeds on that trace.
+	auto report=observeFinite(result,(ref FunctionResult candidate){
+		return queryReport(a,candidate,markers,"x",expectation,errorOnly,!raw,&syntax);
+	});
 	enforce(report.available,"no supported terminal observation for this distribution");
 	enforce(!markers||report.readings is null||emitsMarkers(result),
 		"--markers requires every emitted value to be a Dirac or zero marker");

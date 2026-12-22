@@ -312,6 +312,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         }
     }
     if (!markers && !errorOnly) {
+        import qsym.transitiontable : transitionTable;
+        auto table = transitionTable(a,result,normalize);
+        if (table.available && (!mean || table.law.mean.length)) return table;
         import qsym.pathsummary : pathSummary;
         auto summary = pathSummary(a,result,normalize);
         if (summary.available && (!mean || summary.law.mean.length)) return summary;

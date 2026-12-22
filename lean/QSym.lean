@@ -45,6 +45,7 @@ import QSym.DistributionGaussianGrowth
 import QSym.DistributionGaussianSign
 import QSym.DistributionErrorGaussian
 import QSym.DistributionErrorLine
+import QSym.DistributionErrorMoment
 import QSym.DistributionErrorParts
 import QSym.DistributionHalves
 import QSym.DistributionPower
@@ -313,6 +314,7 @@ import QSym.FlatObservation
 import QSym.BranchKnowledge
 import QSym.GuardedPoint
 import QSym.UniformPartition
+import QSym.TransitionTable
 import QSym.UniformGraph
 import QSym.ImageDensity
 import QSym.MixtureObservation

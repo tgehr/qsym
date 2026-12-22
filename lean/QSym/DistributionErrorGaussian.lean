@@ -323,7 +323,7 @@ theorem ErrShape.mul {err : Option ℝ → Option ℝ} {φ E v w : ℝ → Optio
 /-- The value below the mask: undefined everywhere where the scale or a
 coefficient is, and the function times the exponential under the scale
 otherwise. -/
-private theorem errShape_value {complement : Bool} {φ E v : ℝ → Option ℝ}
+theorem errShape_value {complement : Bool} {φ E v : ℝ → Option ℝ}
     {S : Option (Option ℝ)} {k0 k1 e0 e1 e2 : Option ℝ} {q2 : ℚ}
     (hv : ErrShape (errApply complement) φ E v S true true)
     (hφ : Quadratic φ (some k0) (some k1) none) (hE : Quadratic E (some e0) (some e1) (some e2))
