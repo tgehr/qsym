@@ -13663,7 +13663,9 @@ final class Bindings{
 	// as a scalar parameter, each is part of a scalar term of the pointwise
 	// normalization there. Through the bodies of the functions, their guards
 	// and their choices only, into the values of point masses and into the
-	// terms and bounds of sums, not into applications or other distributions.
+	// terms and bounds of sums, not into other distributions, and into the
+	// arguments of unknown functions where they are smaller in normal form,
+	// which otherwise stay as they are written.
 	private size_t nestedScalarReads(uint id,Sort sort){
 		auto scalars=NestedScalars(this,sort,freshScalarIndex(id)); uint budget=16;
 		size_t visit(uint x,uint index,uint depth,bool component=false){
@@ -13689,6 +13691,25 @@ final class Bindings{
 			// distribution reads them: not into the distribution.
 			if(q.op==BoundOp.distributionMass&&nodes[q.a].op==BoundOp.distributionWeight&&nodes[nodes[q.a].a].op==BoundOp.lambda)
 				return visit(nodes[q.a].a,index,depth+1);
+			if(q.op==BoundOp.apply&&!massRows){
+				size_t smaller(uint a,uint level){
+					if(level>64||!depends(at(a),index)) return 0;
+					auto r=nodes[a];
+					if(r.op==BoundOp.guard&&definesOpened(r.a,index)) return 1;
+					auto t=scalars.convert(a,index);
+					if(t!=Term.init){
+						if(!budget||r.op!=BoundOp.primitive) return 0; --budget;
+						auto value=simplify(arena,t,Options(DensityMode.preserve,true));
+						// Not counting embeddings.
+						size_t size(Term u){ size_t n; foreach(k;arena.viewPostorder(u)){ auto v=arena.view(arena.at(k)); n+=v.op!=Op.builtin||v.value!=Builtin.castNZ&&v.value!=Builtin.castZQ&&v.value!=Builtin.castQR&&v.value!=Builtin.castRC; } return n; }
+						return !value.exhausted&&size(value.output)<size(t);
+					}
+					if(r.op!=BoundOp.primitive&&r.op!=BoundOp.vectorCons&&r.op!=BoundOp.pair&&r.op!=BoundOp.apply) return 0;
+					size_t count; foreach(c;[r.a,r.b,r.c]) if(c!=uint.max) count+=smaller(c,level+1);
+					return count;
+				}
+				return smaller(q.a,depth+1)+smaller(q.b,depth+1);
+			}
 			// Not in the rows of a reading of masses or moments, which the
 			// solvers read as they are written.
 			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard&&q.op!=BoundOp.conditional&&q.op!=BoundOp.distributionDirac&&

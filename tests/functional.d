@@ -437,6 +437,11 @@ private Case[] cases(){
 		Case("MissingDefined","λ(n:ℕ).defined([n≠0]*undefined(ℚ))","λ(n:ℕ). n=0"),
 		Case("MissingCall","λ(f:ℕ→ℝ).λ(n:ℕ).[n=0]*undefined(ℝ)+f(n)","λ(f:ℕ→ℝ). λ(n:{n:ℕ | n≠0}). f(n)"),
 		Case("MissingIntegral","λ(a:ℝ).∫dx [a≤x≤0]*undefined(ℝ)*λ[x]","λ(a:{a:ℝ | 0<a}). (0:ℝ)"),
+		Case("ArgumentCancelled","λ(v:ℝ→ℝ).λ(x:ℝ).v(x-x)","λ(v:ℝ→ℝ). λ(x:ℝ). v(0)"),
+		Case("ArgumentNested","λ(v:ℝ→ℝ).λ(n:ℕ).λ(x:ℝ).v(x+n-n)","λ(v:ℝ→ℝ). λ(n:ℕ). λ(x:ℝ). v(x)"),
+		Case("ArgumentPresentGuard","λ(v:ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).v(a+guard(defined(a),n))","λ(v:ℕ→ℝ). λ(n:ℕ). λ(a:ℕ). v(a+n)"),
+		Case("ArgumentPair","λ(v:ℕ×ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).v((a,guard(defined(a),n)))","λ(v:ℕ^2→ℝ). λ(n:ℕ). λ(a:ℕ). v(a,n)"),
+		Case("ArgumentAsWritten","λ(v:ℝ→ℝ).λ(x:ℝ).λ(y:ℝ).v(y*x*2)","λ(v:ℝ→ℝ). λ(x:ℝ). λ(y:ℝ). v(2·x·y)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
