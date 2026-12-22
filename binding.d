@@ -58,7 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -660,6 +660,7 @@ final class Bindings{
 	// While the rows of a recursion on masses are read.
 	private uint massRows;
 	private uint expandedEmbeddings; // while scalar parts are compared with their embeddings expanded
+	private uint presentDifferences; // while a natural less a literal is tested through its bound
 	private uint expandedProducts; // while the bodies of functions are read with their products expanded
 	// While the definedness of a recursion is checked to drop sequences, in
 	// this normalization or one that it isolates, no other is; nor one whose
@@ -28984,6 +28985,9 @@ final class Bindings{
 					foreach(i;0..pairsAt+2) lam=lambda(lam);
 					return apply(lam,abstracted);
 				}
+				// Tests read with the definedness of a natural less a literal through
+				// its bound, where those read as they are written disagree.
+				bool differenceTests;
 				// The normal form of a kernel test, with the points of its chain
 				// present, again where that reads more of the kernel. The moments
 				// are compared with the embeddings of the points expanded.
@@ -29000,6 +29004,7 @@ final class Bindings{
 				}
 				Result kernelReplay(uint kernel,uint form){
 					expandedEmbeddings+=form>=2; scope(exit) expandedEmbeddings-=form>=2;
+					presentDifferences+=differenceTests; scope(exit) presentDifferences-=differenceTests;
 					// What was read with the embeddings kept is read again, and so is what
 					// was read apart, as the trial was: a function opened elsewhere in
 					// the reading around it is opened here again.
@@ -29039,15 +29044,29 @@ final class Bindings{
 				// n⁻¹ reads n⁻¹ there rather than 1-n⁻¹·(n-1): read apart, as the
 				// replays of the reading are.
 				bool expandedTests;
-				if(!testsAgree()){
-					if(second) return miss;
-					expandedTests=true; ++expandedProducts; scope(exit) --expandedProducts;
+				// The tests read again, as the reading replays them.
+				bool replayedTests(){
 					tests=null;
 					foreach(k;kernels) foreach(form;0..forms){
-						auto replay=kernelReplay(k,form); if(replay.output==uint.max) return miss;
+						auto replay=kernelReplay(k,form); if(replay.output==uint.max) return false;
 						tests~=replay.output;
 					}
-					if(!testsAgree()) return miss;
+					return testsAgree();
+				}
+				if(!testsAgree()){
+					bool agreed;
+					if(!second){
+						expandedTests=true; ++expandedProducts; scope(exit) --expandedProducts;
+						agreed=replayedTests();
+						if(!agreed) expandedTests=false;
+					}
+					// Else with the definedness of a natural less a literal read through
+					// its bound, as one test reads it where it opened the argument and
+					// another as it is written.
+					if(!agreed){
+						differenceTests=true;
+						if(!replayedTests()) return miss;
+					}
 				}
 				// The rows as the solvers read them, where the normalizer reads them
 				// back as the normal form; else the normal form itself.
@@ -33998,6 +34017,13 @@ final class Bindings{
 							next=holds(primitive(arena.nonzero(z),[at(child.a)])); rule=BindingRule.definedReciprocal;
 						}else if(child.op==BoundOp.primitive&&arena.view(arena.at(child.data)).op==Op.not_){
 							next=defined(at(child.a)); rule=BindingRule.definedNot;
+						}else if(presentDifferences&&child.op==BoundOp.primitive&&child.b!=uint.max&&primitiveOp(current.a,Op.builtin)&&
+							arena.view(arena.at(child.data)).value==Builtin.subN&&{ ulong k; return naturalLiteral(child.b,k); }()){
+							// A natural less a literal is defined where the natural is and the
+							// literal does not exceed it: read so in the kernel tests of a draw
+							// whose argument is present, as where it was opened.
+							auto one=arena.natural_(1);
+							next=both(defined(at(child.a)),primitive(arena.call(Builtin.leN,[one,one]),[at(child.b),at(child.a)])); rule=BindingRule.definedDifference;
 						}else if(child.op==BoundOp.primitive&&child.a!=uint.max&&domainStrict(child)){
 							next=defined(at(child.a));
 							if(child.b!=uint.max) next=both(next,defined(at(child.b)));
@@ -43035,6 +43061,10 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Binding.apply_guard ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(nodes[n.a].b)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
 				case BindingRule.holdsTotal:
 					proof=".ofEq (fun ξ ρ => Binding."~(nodes[n.a].op==BoundOp.defined?"holds_defined_value":"holds_idempotent")~" ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
+				case BindingRule.definedDifference:{
+					auto f=nodes[n.a]; ulong k; enforce(naturalLiteral(f.b,k),"missing literal of a difference");
+					proof=".ofEq (fun ξ ρ => Binding.defined_sub_literal ("~name(f.a)~".eval ξ ρ) (Numeric.calculate_sound ξ n"~to!string(nodes[f.b].data)~" ("~to!string(k)~" : ℕ) rfl))"; break;
+				}
 				case BindingRule.definedReciprocal:
 					proof=".ofEq (fun ξ ρ => Binding.defined_reciprocal"~(primitiveOp(n.a,Op.builtin)?"_rat":"")~" ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
 				case BindingRule.definedScalarPrimitive:{

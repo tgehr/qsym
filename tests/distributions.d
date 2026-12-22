@@ -4628,6 +4628,11 @@ private Case[] cases(){
 	// not read one by one, and the rows read its mass and the masses of the calls.
 	Case("RandomGeometricFixedFibonacciMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/2,δ(1)),scaleD(1/2,bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b+t)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomGeometricFixedFibonacciMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/2,δ(1)),scaleD(1/2,bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b+t)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/5·sqrt(5)+1)·(-1/2·sqrt(5)+1/2)^n+(1/5·sqrt(5)+1)·(1/2·sqrt(5)+1/2)^n-2"),
+	// The waiting time drawn between the two calls: the kernel of the first
+	// call reads the argument less two through the second, as a bound where
+	// its moments open the argument and as a definedness at the points.
+	Case("RandomGeometricFixedBetweenFibonacciMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/2,δ(1)),scaleD(1/2,bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b+t)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/5·sqrt(5)+1)·(-1/2·sqrt(5)+1/2)^n+(1/5·sqrt(5)+1)·(1/2·sqrt(5)+1/2)^n-2"),
+	Case("RandomGeometricBetweenFibonacciMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).bindD(sumD(λ(k:ℕ).scaleD((1/2)^(k+1),δ(k))),λ(t:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b+t)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n-1"),
 	// Real points: the second moment reads the point itself, squared.
 	Case("RandomSecondReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((17/8)^n:ℝ)"),
 	Case("RandomSecondRealShift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+5/4)+1:ℝ)"),
@@ -9037,6 +9042,8 @@ private void run(string directory){
 		if(c.name=="RandomGeometricSumKernelMass") enforce(certificate.indexOf("SummationLinearity.factor_shift")>=0,c.name~" a factor out of a series of shifted powers");
 		if(c.name=="RandomGeometricSumKernelMean"||c.name=="RandomGeometricKernelMean"||c.name=="RandomGeometricThirdKernelMean")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("SummationStrict.Linear.")>=0,c.name~" means read through a program with closed draws");
+		if(c.name=="RandomGeometricFixedBetweenFibonacciMean"||c.name=="RandomGeometricBetweenFibonacciMean")
+			enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0&&certificate.indexOf("Binding.defined_sub_literal ")>=0,c.name~" kernel tests that read the argument less a literal through its bound");
 		if(c.name=="RandomGeometricFixedFibonacciMass") enforce(certificate.indexOf("Recursion.fixed_pickC_mass ")>=0,c.name~" masses of a program with closed draws whose waiting time is a fixed point");
 		if(c.name=="RandomGeometricFixedFibonacciMean") enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0,c.name~" means of a program with closed draws whose waiting time is a fixed point");
 		if(c.name=="RandomGeometricFibonacciMass") enforce(certificate.indexOf("Recursion.fixed_pickC_mass ")>=0,c.name~" masses of a program with closed draws whose kernels call it");
