@@ -2614,6 +2614,19 @@ private Case[] cases(){
 	Case("SteadyCurvatureVanishing","∫dx [0≤x]·exp(-a·x^2+b·x)·λ[x]","ℝ"),
 	Case("SteadyCurvatureVariances","∫dx [0≤x]·exp(-(y-k·x)^2/(2·w))·exp(-x^2/(2·v))·λ[x]","ℝ"),
 	Case("SteadyCurvatureSquare","∫dx [0≤x]·exp(-k^2·x^2+c·x)·λ[x]","ℝ"),
+	Case("GivenSpreadAbsolute","∫dx abs(x)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2)"),
+	Case("GivenSpreadKink","∫dx abs(x-t)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2·exp(-(s^2)⁻¹·(1/2)·t^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-t·(1/2)·sqrt(2·(s^2)⁻¹))-t·(1/2)·abs(s)·sqrt(2·π)·erfc(t·(1/2)·sqrt(2·(s^2)⁻¹))))"),
+	Case("GivenSpreadShifted","∫dx abs(x-1)·exp(-(x-m)^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,-m·(1/2)·abs(s)·sqrt(2·π)·erfc((m-1)·(1/2)·sqrt(2·(s^2)⁻¹))+m·(1/2)·abs(s)·sqrt(2·π)·erfc((-m+1)·(1/2)·sqrt(2·(s^2)⁻¹))+2·s^2·exp(-(s^2)⁻¹·(1/2)·m^2+m·(s^2)⁻¹-(s^2)⁻¹·(1/2))+1/2·abs(s)·sqrt(2·π)·erfc((m-1)·(1/2)·sqrt(2·(s^2)⁻¹))-1/2·abs(s)·sqrt(2·π)·erfc((-m+1)·(1/2)·sqrt(2·(s^2)⁻¹)))"),
+	Case("GivenSpreadDensity","∫dx abs(x-t)·exp(-(x-m)^2/(2·s^2))/(sqrt(2·π)·abs(s))·λ[x]","ℝ","guard(s≠0,[t≠0]·(-t·(1/2)·erfc((t-m)·(1/2)·sqrt(2·(s^2)⁻¹))+t·(1/2)·erfc((-t+m)·(1/2)·sqrt(2·(s^2)⁻¹)))+(-m·(1/2)·abs(s)·sqrt(2·π)·erfc((-t+m)·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·t^2+t·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))·abs(s)⁻¹·sqrt(2·π)⁻¹+(m·(1/2)·abs(s)·sqrt(2·π)·erfc((t-m)·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·t^2+t·m·(s^2)⁻¹-(s^2)⁻¹·(1/2)·m^2))·abs(s)⁻¹·sqrt(2·π)⁻¹)"),
+	Case("GivenSpreadVariance","∫dx abs(x-t)·exp(-x^2/(2·v))/sqrt(2·π·v)·λ[x]","ℝ","guard(0<v,2·v·sqrt(2·v·π)⁻¹·exp(-v⁻¹·(1/2)·t^2)+[t≠0]·(t·(1/2)·erfc(-t·(1/2)·sqrt(2·v⁻¹))-t·(1/2)·erfc(t·(1/2)·sqrt(2·v⁻¹))))"),
+	Case("GivenSpreadTwo","∫dx abs(x)·abs(x-1)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,(-erf(1/2·sqrt(2·(s^2)⁻¹))+1)·(1/2)·s^2·abs(s)·sqrt(2·π)-1/2·s^2·abs(s)·sqrt(2·π)·erf(1/2·sqrt(2·(s^2)⁻¹))+1/2·s^2·abs(s)·sqrt(2·π)+2·s^2)"),
+	Case("GivenSpreadMasks","∫dx ([x<t]·(t-x)+[t≤x]·(x-t))·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,2·s^2·exp(-(s^2)⁻¹·(1/2)·t^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-t·(1/2)·sqrt(2·(s^2)⁻¹))-t·(1/2)·abs(s)·sqrt(2·π)·erfc(t·(1/2)·sqrt(2·(s^2)⁻¹))))"),
+	Case("GivenSpreadHalfLine","∫dx [0≤x]·abs(x-t)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,[0<t]·(-t·(-erf(t·(1/2)·sqrt(2·(s^2)⁻¹))+1)·(1/2)·abs(s)·sqrt(2·π)+t·(1/2)·abs(s)·sqrt(2·π)·erf(t·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·t^2)-s^2)+[t<0]·(-t·(1/2)·abs(s)·sqrt(2·π)+s^2)+[0≤t]·(s^2·exp(-(s^2)⁻¹·(1/2)·t^2)))"),
+	Case("GivenSpreadUpper","∫dx [x≤0]·abs(x-t)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,[0<t]·(t·(1/2)·abs(s)·sqrt(2·π)+s^2)+[t<0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-t·(1/2)·sqrt(2·(s^2)⁻¹)))+[t≤0]·(t·(1/2)·abs(s)·sqrt(2·π)·erf(t·(1/2)·sqrt(2·(s^2)⁻¹))+2·s^2·exp(-(s^2)⁻¹·(1/2)·t^2)-s^2))"),
+	Case("GivenSpreadCompeting","∫dx [t≤x∧0≤x]·(x-t)·exp(-x^2/(2·s^2))·λ[x]","ℝ","guard(s≠0,[0<t]·(-t·(1/2)·abs(s)·sqrt(2·π)·erfc(t·(1/2)·sqrt(2·(s^2)⁻¹)))+[t<0]·(-t·(1/2)·abs(s)·sqrt(2·π)+s^2)+[0≤t]·(s^2·exp(-(s^2)⁻¹·(1/2)·t^2)))"),
+	Case("GivenSpreadSignless","∫dx abs(x-t)·exp(-x^2/(2·v))·λ[x]","ℝ"),
+	Case("GivenSpreadScale","∫dx abs(x-t)·exp(-abs(x)/b)·λ[x]","ℝ"),
+	Case("GivenSpreadUnguarded","∫dx abs(x-t)·exp(-k·x^2)·λ[x]","ℝ"),
 	Case("RateAbove","∫dx [0≤x]*exp(-r*x)*λ[x]","ℝ","guard(0<r,r⁻¹)"),
 	Case("RateDensity","∫dx [0≤x]*r*exp(-r*x)*λ[x]","ℝ","guard(0≤r,[r≠0])"),
 	Case("RateBound","∫dx [a≤x]*exp(-r*x)*λ[x]","ℝ","guard(0<r,r⁻¹·exp(-a·r))"),
@@ -12323,6 +12336,37 @@ private void run(string directory){
 			enforce(has("Distribution.StepSource.Nonvanishing.of_holds_scaled ")==opposite&&has("(congrArg Value.nonzero (LinearRecurrence.known ")==opposite,c.name~" by the test of its opposite");
 			enforce(has("(Or.inl (Distribution.StepSource.Nonvanishing.of_holds")!=retained,c.name~" in place of the form of the curvature");
 			enforce(has("Distribution.StepSource.curvature_"~(among("Below")?"below":"above")~(among("Moment","Below","Terms")?"_polynomial ":" "))!=retained,c.name~" closed form beyond the bound");
+		}
+		// A weight that is spread under a guard. An absolute value beside a
+		// Gaussian whose curvature is a term, `abs(x-t)·exp(-x^2/(2·s^2))`,
+		// is split where its argument changes sign, and each side is a
+		// polynomial times the Gaussian beyond a bound. Such a side is not
+		// taken for an observation that adds by itself: outside its bound
+		// its weight is zero whatever `s` is, and its value is missing
+		// where `s` is zero. It adds given the guard `s≠0` that left the
+		// weight, and under that guard the split weight is observed in the
+		// step that splits it: the simplifier would write it back. A side
+		// stands under the guard of its own domain there, and with its mask
+		// in front of a sum; it is the summand under that guard at every
+		// point, and the sum of the summands under the mask, and adds as
+		// those do. So the mean absolute deviation of a normal variable
+		// from a term, which sym has, on the line and beyond a bound;
+		// beyond a bound the guard recedes first, and the sides have two
+		// bounds on one side. Masks that the summands do not share are such
+		// a sum as they stand, and one mask with two bounds in front of a
+		// sum is one after the guard receded. Kept: a variance or a scale
+		// whose sign the guard does not tell, `v≠0` and `b≠0`, and a
+		// curvature under no guard: there a summand does not add where it
+		// is defined and not integrable.
+		if(c.name.indexOf("GivenSpread")==0){
+			bool among(string[] names...){ foreach(name;names) if(c.name=="GivenSpread"~name) return true; return false; }
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			bool retained=among("Signless","Scale","Unguarded"),beyond=among("HalfLine","Upper","Competing"),stands=among("Masks","Competing");
+			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
+			enforce(has("Distribution.StepSource.guard_given ")!=retained&&has("Distribution.DensityProgram.observed_piece_given")!=retained,c.name~" summands that add given the guard");
+			enforce(has("Distribution.DensityProgram.mass_pointwise ")==(!retained&&!stands),c.name~" weight spread under the guard");
+			enforce(has("Distribution.StepSource.Piece.of_domain ")==(!retained&&!among("Absolute","Competing")),c.name~" summand that is another at every point");
+			enforce(has("Distribution.DensityProgram.mass_guard_recedes ")==beyond&&has("Distribution.StepSource.same_side_piece ")==beyond,c.name~" two bounds on one side under a guard that recedes");
 		}
 		// Beyond a single bound, a rational polynomial times the exponential of
 		// a linear exponent whose rate is a term that does not mention the

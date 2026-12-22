@@ -366,6 +366,7 @@ private struct GaussianData{
 	// vanish: the result is under their mask.
 	bool maskScale,maskPolynomial;
 }
+private struct SameSummand{ uint from=uint.max,to=uint.max; bool own; ScalarDomain[] checks; uint at=uint.max; }
 private struct IntegralSolution{
 	uint kernel=uint.max;
 	uint[] from,to; Rational[] exceptions,probes; IntegralCell[] cells; bool ae,piecewise,closed,polynomial,interval,gaussian; Rational value; Rational[] values; uint output=uint.max,missingWeight=uint.max; uint[] weightFunctions; IntervalData bounds; GaussianData bell; CauchyData cauchy;
@@ -428,6 +429,12 @@ private struct IntegralSolution{
 	// Given the condition of a guard around the observation, the mask of a
 	// bound and the factors beside a sum go under it: the weight then.
 	uint spread=uint.max;
+	// Given such a condition a summand may be another at every point: one
+	// under the guard of its own domain is what is under it, with the
+	// certificates of that domain, and the mask of a bound in front of a
+	// sum is the sum of the summands under it. These in the order of the
+	// walk through the sum.
+	SameSummand[] sames;
 	// A summand of a sum of observations with a hyperbolic factor that is
 	// the sum of its two halves, each a summand in its turn: these splits
 	// in the order of the walk through the sum.
@@ -24561,27 +24568,32 @@ final class Bindings{
 		// without it as well.
 		// Decided without building the result, but for the third kind and
 		// for the summand without a condition in front.
-		bool summandObserved(BoundTerm t,uint id,uint depth){
+		// With `given`, the condition of a guard around the observation at a
+		// point of the axis, the observations of the third kind may be
+		// such given that condition.
+		bool summandObserved(BoundTerm t,uint id,uint depth,uint given=uint.max){
 			IntegralSolution trial; if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return true;
 			trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init) return true;
 			trial=IntegralSolution.init; if(integrateAlone(t,id,trial)!=BoundTerm.init) return true;
+			if(given!=uint.max){ trial=IntegralSolution.init; if(integrateAlone(t,id,trial,given)!=BoundTerm.init) return true; }
 			BoundSplit s;
 			if(depth>=4) return false;
-			if(competingBody(id,s)&&!s.excluded) return summandObserved(t,s.kept.id,depth+1)&&(s.free||summandObserved(t,s.changed.id,depth+1));
+			if(competingBody(id,s)&&!s.excluded) return summandObserved(t,s.kept.id,depth+1,given)&&(s.free||summandObserved(t,s.changed.id,depth+1,given));
 			uint condition; BoundTerm rest; string shape;
-			if(axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth)) return true;
+			if(axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth,given)) return true;
 			auto q=nodes[id];
 			if(s.excluded||q.op!=BoundOp.guard) return false;
-			if(!depends(at(q.a),0)) return summandObserved(t,q.b,depth+1);
+			if(!depends(at(q.a),0)) return summandObserved(t,q.b,depth+1,given);
 			// Under the guard of its own domain: such a summand without it.
 			ScalarDomain[] checks;
-			return summandObserved(t,q.b,depth+1)&&ownDomain(id,checks);
+			return summandObserved(t,q.b,depth+1,given)&&ownDomain(id,checks);
 		}
-		BoundTerm integrateSummand(BoundTerm t,uint id,out IntegralSolution piece,uint depth){
+		BoundTerm integrateSummand(BoundTerm t,uint id,out IntegralSolution piece,uint depth,uint given=uint.max){
 			IntegralSolution trial;
 			if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return integrateInterval(t,piece,id);
 			trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init) return integrateGaussian(t,piece,id);
 			trial=IntegralSolution.init; if(integrateAlone(t,id,trial)!=BoundTerm.init) return integrateAlone(t,id,piece);
+			if(given!=uint.max){ trial=IntegralSolution.init; if(integrateAlone(t,id,trial,given)!=BoundTerm.init) return integrateAlone(t,id,piece,given); }
 			BoundSplit s; IntegralSolution first,second;
 			if(depth>=4) return BoundTerm.init;
 			if(!competingBody(id,s)||s.excluded){
@@ -24590,8 +24602,8 @@ final class Bindings{
 				// rest is, and where it is missing so is the summand.
 				uint condition; BoundTerm rest; string shape;
 				if(s.excluded) return BoundTerm.init;
-				if(axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth)){
-					auto inside=integrateSummand(t,rest.id,first,depth); if(inside==BoundTerm.init) return inside;
+				if(axisFreeFront(id,condition,rest,shape)&&summandObserved(t,rest.id,depth,given)){
+					auto inside=integrateSummand(t,rest.id,first,depth,given); if(inside==BoundTerm.init) return inside;
 					auto masked=primitive(arena.mask(arena.boolean(true),arena.real_(1)),[dropIndex(at(condition)),inside]);
 					piece.from=[id]; piece.competing=piece.fronted=true; piece.pieces=[first]; piece.output=masked.id;
 					return masked;
@@ -24604,23 +24616,23 @@ final class Bindings{
 					// The guard of its own domain says nothing: the value is
 					// that of the summand under it.
 					ScalarDomain[] checks;
-					if(!summandObserved(t,q.b,depth+1)||!ownDomain(id,checks)) return BoundTerm.init;
-					auto same=integrateSummand(t,q.b,first,depth+1); if(same==BoundTerm.init) return same;
+					if(!summandObserved(t,q.b,depth+1,given)||!ownDomain(id,checks)) return BoundTerm.init;
+					auto same=integrateSummand(t,q.b,first,depth+1,given); if(same==BoundTerm.init) return same;
 					piece.from=[id]; piece.competing=piece.own=true; piece.ownChecks=checks; piece.pieces=[first]; piece.output=same.id;
 					return same;
 				}
-				auto inside=integrateSummand(t,q.b,first,depth+1); if(inside==BoundTerm.init) return inside;
+				auto inside=integrateSummand(t,q.b,first,depth+1,given); if(inside==BoundTerm.init) return inside;
 				auto guarded=guard(dropIndex(at(q.a)),inside);
 				piece.from=[id]; piece.competing=piece.guarded=true; piece.pieces=[first]; piece.output=guarded.id;
 				return guarded;
 			}
-			auto kept=integrateSummand(t,s.kept.id,first,depth+1); if(kept==BoundTerm.init) return kept;
+			auto kept=integrateSummand(t,s.kept.id,first,depth+1,given); if(kept==BoundTerm.init) return kept;
 			if(s.free){
 				auto guarded=guardedCase(s,kept);
 				piece.from=[id]; piece.competing=true; piece.pieces=[first]; piece.output=guarded.id;
 				return guarded;
 			}
-			auto changed=integrateSummand(t,s.changed.id,second,depth+1); if(changed==BoundTerm.init) return changed;
+			auto changed=integrateSummand(t,s.changed.id,second,depth+1,given); if(changed==BoundTerm.init) return changed;
 			auto value=competingCases(s,kept,changed);
 			piece.from=[id]; piece.competing=true; piece.pieces=[first,second]; piece.output=value.id;
 			return value;
@@ -24638,7 +24650,7 @@ final class Bindings{
 			size_t needing;
 			bool givenAlone(uint id){
 				if(given==uint.max||sum(id)) return false;
-				IntegralSolution trial; return integrateAlone(t,id,trial,given)!=BoundTerm.init;
+				return summandObserved(t,id,0,given);
 			}
 			size_t count;
 			// A summand that is no observation as it stands and has a
@@ -24651,11 +24663,29 @@ final class Bindings{
 				if(auto known=id in halved) return known.halvesTerm;
 				IntervalTerm r; r.value=id; halvesTerm(id,r); halved[id]=r; return r.halvesTerm;
 			}
+			// Given a condition, a summand that is none of these may be
+			// another at every point, which is a summand in its turn: under
+			// the guard of its own domain what is under it, as the summands
+			// of a spread weight stand, and the mask of a bound in front of
+			// a sum the sum of the summands under it, with the factors
+			// beside a sum: `[g]·(a+b) = [g]·a+[g]·b` and
+			// `(a+b)·c = a·c+b·c` for all partial values.
+			SameSummand[uint] sames; uint samings;
+			uint same(uint id){
+				if(auto known=id in sames) return known.to;
+				SameSummand r; r.from=id; auto q=nodes[id]; ScalarDomain[] checks;
+				if(q.op==BoundOp.guard&&depends(at(q.a),0)){ if(ownDomain(id,checks)){ r.to=q.b; r.own=true; r.checks=checks; } }
+				else if(primitiveOp(id,Op.mask)){ auto spread=spreadProducts(id,32,null,true); if(spread.id!=uint.max&&spread.id!=id&&sum(spread.id)) r.to=spread.id; }
+				sames[id]=r; return r.to;
+			}
 			bool admissible(uint id){
 				if(observed(id)){ ++count; return true; }
 				if(sum(id)) return admissible(nodes[id].a)&&admissible(nodes[id].b);
 				if(givenAlone(id)){ ++count; ++needing; return true; }
-				return halves(id)&&++halvings<=7&&admissible(halved[id].halvesFirst)&&admissible(halved[id].halvesSecond);
+				if(halves(id)) return ++halvings<=7&&admissible(halved[id].halvesFirst)&&admissible(halved[id].halvesSecond);
+				if(given==uint.max) return false;
+				auto inner=same(id);
+				return inner!=uint.max&&++samings<=64&&admissible(inner);
 			}
 			// Given a condition, the mask of a bound and the factors beside
 			// a sum go under it: `[g]·(a+b) = [g]·a+[g]·b` and
@@ -24686,9 +24716,14 @@ final class Bindings{
 					pieces~=piece; leaves~=id; values~=value; domains~=domain; return value;
 				}
 				if(givenAlone(id)){
-					IntegralSolution piece; auto value=integrateAlone(t,id,piece,given);
+					IntegralSolution piece; auto value=integrateSummand(t,id,piece,0,given);
 					if(value==BoundTerm.init) return value;
 					pieces~=piece; leaves~=id; values~=value; domains~=BoundTerm.init; return value;
+				}
+				if(!sum(id)&&!halves(id)){
+					// Another summand at every point: its value is that one's.
+					auto inner=same(id); if(inner==uint.max) return BoundTerm.init;
+					solution.sames~=sames[id]; return build(inner);
 				}
 				uint first,second; parts(id,first,second);
 				if(!sum(id)) solution.halved~=halved[id];
@@ -24718,6 +24753,7 @@ final class Bindings{
 						if(pieces[k].existingGuard){ pieces[k].existingHoisted=true; guards~=at(node(value).a); value=at(node(value).b); }
 						return value;
 					}
+					if(!sum(id)&&!halves(id)) return again(sames[id].to);
 					uint first,second; parts(id,first,second);
 					auto a=again(first),b=again(second);
 					return primitive(arena.add(arena.real_(0),arena.real_(0),true),[a,b]);
@@ -24749,12 +24785,23 @@ final class Bindings{
 			size_t count; bool needs;
 			bool readable(uint id,uint depth){
 				if(sum(id)) return depth<64&&readable(nodes[id].a,depth+1)&&readable(nodes[id].b,depth+1);
-				++count; IntegralSolution trial;
-				if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return true;
-				trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init) return true;
-				needs=true;
-				trial=IntegralSolution.init; if(integrateInterval(t,trial,id,false,true)!=BoundTerm.init) return true;
-				trial=IntegralSolution.init; return integrateGaussian(t,trial,id,false,true)!=BoundTerm.init;
+				IntegralSolution trial;
+				if(integrateInterval(t,trial,id,false)!=BoundTerm.init){ ++count; return true; }
+				trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init){ ++count; return true; }
+				trial=IntegralSolution.init; if(integrateInterval(t,trial,id,false,true)!=BoundTerm.init){ ++count; needs=true; return true; }
+				trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false,true)!=BoundTerm.init){ ++count; needs=true; return true; }
+				// Or the cases of its bounds on one side read so, or the
+				// summand that it is at every point: what is under the
+				// guard of its own domain, which is checked where the
+				// summand is built, and the sum that the mask of a bound is
+				// in front of, with the mask at its summands.
+				if(depth>=64) return false;
+				BoundSplit s;
+				if(competingBody(id,s)&&!s.excluded) return readable(s.kept.id,depth+1)&&(s.free||readable(s.changed.id,depth+1));
+				if(nodes[id].op==BoundOp.guard&&depends(at(nodes[id].a),0)) return readable(nodes[id].b,depth+1);
+				if(!primitiveOp(id,Op.mask)) return false;
+				auto spread=spreadProducts(id,32,null,true);
+				return spread.id!=uint.max&&spread.id!=id&&sum(spread.id)&&readable(spread.id,depth+1);
 			}
 			// Under the mask of a bound the weight is no sum: the simplifier
 			// keeps a mask that the summands share in front of them, and a
@@ -24873,6 +24920,21 @@ final class Bindings{
 		// in its usual mode or with products and powers of sums multiplied
 		// out; none where that changes nothing. Defined below.
 		BoundTerm delegate(BoundTerm,bool) @safe rewritten;
+		// Whether the summand `id` of the weight of `t` adds given the
+		// condition `given` at a point of the axis: as it stands, or by
+		// itself given the condition, or as the summand that it is at
+		// every point: what is under the guard of its own domain, and the
+		// sum that the mask of a bound is in front of.
+		bool addsGiven(BoundTerm t,uint id,uint given,uint depth){
+			if(summandObserved(t,id,0,given)) return true;
+			if(depth>=8) return false;
+			auto q=nodes[id]; ScalarDomain[] checks;
+			if(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.add) return addsGiven(t,q.a,given,depth+1)&&addsGiven(t,q.b,given,depth+1);
+			if(q.op==BoundOp.guard&&depends(at(q.a),0)) return ownDomain(id,checks)&&addsGiven(t,q.b,given,depth+1);
+			if(!primitiveOp(id,Op.mask)) return false;
+			auto spread=spreadProducts(id,32,null,true);
+			return spread.id!=uint.max&&spread.id!=id&&addsGiven(t,spread.id,given,depth+1);
+		}
 		// A factor or a mask of a sum with a masked summand goes under the sum:
 		// a product and a mask distribute over a sum for every definedness
 		// pattern. Before that a weight is split where the arguments of its
@@ -24909,12 +24971,19 @@ final class Bindings{
 		// as above. The simplifier puts a mask that the summands share back
 		// in front, so this is taken only where the sum can be observed as
 		// it stands, and the steps are then taken at it so.
-		BoundTerm distributeMass(BoundTerm t,out IntegralSolution solution,bool commit,bool last=false,uint seen=uint.max,uint depth=0,bool every=false){
+		//
+		// With `given`, the condition of a guard around the observation at a
+		// point of the axis, a summand may also be one that adds given that
+		// condition, `addsGiven`, and none is a remaining term. Every sum
+		// is then spread as with `every`, and nothing is asked of what the
+		// simplifier makes of the result: the weight so spread is observed
+		// under that guard in the same step, `spreadGiven`.
+		BoundTerm distributeMass(BoundTerm t,out IntegralSolution solution,bool commit,bool last=false,uint seen=uint.max,uint depth=0,bool every=false,uint given=uint.max){
 			auto n=node(t);
 			if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
 			bool bare=last&&seen==uint.max;
 			if(bare&&nodes[solution.from[0]].op!=BoundOp.guard) return BoundTerm.init;
-			if(every&&!spreadsPlain(solution.from[0])) return BoundTerm.init;
+			if(every&&given==uint.max&&!spreadsPlain(solution.from[0])) return BoundTerm.init;
 			auto whole=solution.from[0],body=bare?nodes[whole].b:whole,kinks=absoluteKinks(body);
 			ScalarDomain[] existing; auto points=absolutePoints(body,existing);
 			bool sum=last&&primitiveOp(body,Op.add);
@@ -24954,6 +25023,7 @@ final class Bindings{
 			bool hasPiece,hasRest;
 			bool accept(BoundTerm x){
 				if(observed(x)){ hasPiece=true; return true; }
+				if(given!=uint.max&&addsGiven(t,x.id,given,0)){ hasPiece=true; return true; }
 				// Under every sum also the summands of a sum with a value that
 				// outgrows quotients next to zero; that sum is then observed
 				// as it stands, or the weight is left.
@@ -25018,7 +25088,11 @@ final class Bindings{
 			// The steps see what the simplifier makes of the result, which
 			// puts a guard around what it takes for one value again: that has
 			// to be another weight than there was, and one that is observed.
-			if(every){
+			if(given!=uint.max){
+				// Given a condition the weight is observed under its guard,
+				// which is asked where this is.
+				if(hasRest) return BoundTerm.init;
+			}else if(every){
 				if(hasRest&&!hasPiece) return BoundTerm.init;
 				auto around=context(t),standing=inheritHint(at(nodes[n.a].a),lambda(target));
 				if(!observable(distribution(around,BoundOp.distributionMass,[distribution(around,BoundOp.distributionWeight,[standing,distribution(around,BoundOp.distributionLebesgue)])]),depth+1))
@@ -25040,6 +25114,33 @@ final class Bindings{
 			solution.lifted=lifted.id; solution.disjoined=disjoined;
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(target));
 			return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
+		}
+		// The observation `t` under a guard by `condition` around it, where
+		// its weight is none of the sums above as it stands: an absolute
+		// value beside a Gaussian whose curvature is a term,
+		// `abs(x-t)·exp(-x^2/(2·s^2))`, or masks that the summands do not
+		// share. The weight is spread as it is where its summands add by
+		// themselves: split where the arguments of its absolute values
+		// change sign, its masks and factors under its sums, each summand in
+		// its normal form under the guard of its own domain. That is the
+		// same weight at every point, whatever the condition. Here the
+		// summands need not add by themselves: it is enough that they add
+		// given the condition, and the spread weight is then such a sum
+		// under the guard. `sum` is the spread, with its certificates where
+		// `commit` is set, `solution` the observation of the spread weight
+		// given the condition, and `value` its value; the spread weight is
+		// returned.
+		BoundTerm spreadGiven(uint condition,BoundTerm t,out IntegralSolution sum,out IntegralSolution solution,out BoundTerm value,bool commit){
+			auto n=node(t); uint[] bodies;
+			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
+			// The condition at a point of the axis.
+			auto inner=context(at(bodies[0])); uint[] shift; foreach(i;0..contexts[context(t).index].length) shift~=cast(uint)(i+1);
+			auto given=rename(at(condition),inner,shift);
+			if(dropIndex(given).id!=condition) return BoundTerm.init;
+			auto spread=distributeMass(t,sum,commit,false,uint.max,0,true,given.id);
+			if(spread==BoundTerm.init||spread.id==t.id) return BoundTerm.init;
+			value=integrateGiven([condition],spread,solution);
+			return value==BoundTerm.init?BoundTerm.init:spread;
 		}
 		// A guard that does not mention the axis leaves the observation. The
 		// mask is not strict, so this is an equation even where the inner
@@ -25555,7 +25656,10 @@ final class Bindings{
 					// Or it is a sum of observations given the guard, also
 					// with its weight multiplied out.
 					IntegralSolution given;
-					return integrateGiven([node(strict).a],at(node(strict).b),given)!=BoundTerm.init||multipliedGiven(node(strict).a,at(node(strict).b))!=BoundTerm.init;
+					if(integrateGiven([node(strict).a],at(node(strict).b),given)!=BoundTerm.init||multipliedGiven(node(strict).a,at(node(strict).b))!=BoundTerm.init) return true;
+					// Or with its weight spread.
+					IntegralSolution sum,spread; BoundTerm value;
+					return spreadGiven(node(strict).a,at(node(strict).b),sum,spread,value,false)!=BoundTerm.init;
 				}
 			}
 			if(!found){ trial=IntegralSolution.init; found=distributeMass(inside,trial,false,false,uint.max,depth)!=BoundTerm.init; }
@@ -33226,8 +33330,9 @@ final class Bindings{
 				bool given(){
 					auto g=receding; while(node(g).op==BoundOp.sequence) g=at(node(g).b);
 					if(node(g).op!=BoundOp.guard||node(g).b!=under.id) return false;
-					IntegralSolution trial;
-					return integrateGiven([node(g).a],under,trial)!=BoundTerm.init||multipliedGiven(node(g).a,under)!=BoundTerm.init;
+					IntegralSolution trial,sum; BoundTerm value;
+					return integrateGiven([node(g).a],under,trial)!=BoundTerm.init||multipliedGiven(node(g).a,under)!=BoundTerm.init||
+						spreadGiven(node(g).a,under,sum,trial,value,false)!=BoundTerm.init;
 				}
 				if(receding!=BoundTerm.init&&(observable(under,0)||given())){ next=receding; rule=BindingRule.distributionMassReceding; }
 			}
@@ -35745,15 +35850,16 @@ final class Bindings{
 			// An observation of a sum under a guard, where it stays as it is:
 			// its summands may be observations that add given the guard.
 			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.guard&&nodes[current.b].op==BoundOp.distributionMass){
+				void existing(ref IntegralSolution s){
+					if(s.existing.length){ s.existingAt=cast(uint)scalarDomains.length; scalarDomains~=s.existing; }
+					if(s.ownChecks.length){ s.ownAt=cast(uint)scalarDomains.length; scalarDomains~=s.ownChecks; }
+					if(s.errorChecks.length){ s.errorAt=cast(uint)scalarDomains.length; scalarDomains~=s.errorChecks; }
+					foreach(ref r;s.sames) if(r.checks.length){ r.at=cast(uint)scalarDomains.length; scalarDomains~=r.checks; }
+					foreach(ref piece;s.pieces) existing(piece);
+					foreach(ref piece;s.over) existing(piece);
+				}
 				IntegralSolution solution; auto value=integrateGiven([current.a],at(current.b),solution);
 				if(value!=BoundTerm.init){
-					void existing(ref IntegralSolution s){
-						if(s.existing.length){ s.existingAt=cast(uint)scalarDomains.length; scalarDomains~=s.existing; }
-						if(s.ownChecks.length){ s.ownAt=cast(uint)scalarDomains.length; scalarDomains~=s.ownChecks; }
-						if(s.errorChecks.length){ s.errorAt=cast(uint)scalarDomains.length; scalarDomains~=s.errorChecks; }
-						foreach(ref piece;s.pieces) existing(piece);
-						foreach(ref piece;s.over) existing(piece);
-					}
 					existing(solution);
 					next=guard(at(current.a),value); rule=BindingRule.distributionMassGiven; extra=cast(uint)integrals.length; integrals~=solution;
 				}else{
@@ -35769,6 +35875,27 @@ final class Bindings{
 						auto around=emit(BindingRule.congr,mass.a,nodes[wide.id].a,inner,emit(BindingRule.refl,source.b,source.b));
 						next=guard(at(current.a),wide); rule=BindingRule.congr;
 						predicateDomain=emit(BindingRule.refl,current.a,current.a); excludedZero=emit(BindingRule.congr,current.b,wide.id,around);
+					}else{
+						// Or it is one with its weight spread: split where
+						// its absolute values change sign, its masks and
+						// factors under its sums, each summand in its normal
+						// form. The weight is the same at every point, and
+						// the observation by congruence under the guard; the
+						// simplifier would put it back, so the observation
+						// of the spread weight given the guard is taken in
+						// the same step.
+						IntegralSolution sum,pieces; BoundTerm closed;
+						if(spreadGiven(current.a,at(current.b),sum,pieces,closed,false)!=BoundTerm.init){
+							sum=IntegralSolution.init; pieces=IntegralSolution.init;
+							auto spread=spreadGiven(current.a,at(current.b),sum,pieces,closed,true);
+							enforce(spread!=BoundTerm.init,"the spread weight changed");
+							auto inner=emit(BindingRule.distributionMassSpread,current.b,spread.id,uint.max,uint.max,cast(uint)integrals.length); integrals~=sum;
+							auto around=guard(at(current.a),spread);
+							auto first=emit(BindingRule.congr,result.output,around.id,emit(BindingRule.refl,current.a,current.a),inner);
+							++steps; result=Result(around.id,emit(BindingRule.trans,t.id,around.id,result.proof,first)); current=node(around);
+							existing(pieces);
+							next=guard(at(current.a),closed); rule=BindingRule.distributionMassGiven; extra=cast(uint)integrals.length; integrals~=pieces;
+						}
 					}
 				}
 			}
@@ -39307,13 +39434,36 @@ final class Bindings{
 					") (fun x => "~b.rest~") (fun x => "~b.whole~") (fun x => "~b.one~") (fun x => "~b.other~") "~summand_(piece.pieces[0])~" "~summand_(piece.pieces[1])~")";
 			}
 			// The summands in the order of the rule, with the sum around them.
-			size_t next,split;bool guarded;
+			size_t next,split,another;bool guarded;
 			string sum(uint id,out string lift){
 				enum lifted="Distribution.DensityProgram.GuardedSum.";
 				if(next<s.pieces.length&&s.pieces[next].from[0]==id){
 					auto piece=s.pieces[next++],domain=!piece.competing&&piece.bounds.half&&piece.bounds.domain!=uint.max||piece.existingHoisted;
 					guarded|=domain;lift="("~lifted~(domain?"guard _ _)":"bare _)");
 					return summand_(piece);
+				}
+				if(another<s.sames.length&&s.sames[another].from==id){
+					// Another summand at every point adds as that one does:
+					// under the guard of its own domain what is under it,
+					// and a mask in front of a sum the sum of the masks.
+					auto r=s.sames[another++];string equal;
+					if(r.own){
+						auto q=nodes[id];enforce(q.op==BoundOp.guard&&q.b==r.to&&r.at!=uint.max&&r.checks.length,"missing guard that is the domain of a summand");
+						auto check=r.checks[0];bool written=r.checks.length==2;
+						auto env="({ ξ with real := fun i => if i = "~to!string(check.variable)~" then x else ξ.real i })";
+						string at_(Term t){return "(n"~to!string(t.id)~".eval "~env~")";}
+						auto domain=at_(check.result.output),as=written?at_(r.checks[1].value.output):domain;
+						equal="(Distribution.StepSource.guard_domain "~at_(check.input)~" "~domain~" "~as~" (QSym.BindingScalar"~to!string(r.at)~".DomainCertificate.domain_correct "~env~") "~
+							(written?"(QSym.BindingScalar"~to!string(r.at+1)~".ValueCertificate.refinement "~env~")":"(Value.refines_refl "~domain~")")~")";
+					}else{
+						string point(uint i){return "("~name(i)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))";}
+						auto spreading=spreadProducts(id,32,&point,true);
+						enforce(spreading.id==r.to&&spreading.proof.length,"missing sum under the mask of a summand");
+						equal=spreading.proof;
+					}
+					cert.roots~=[r.from,r.to];
+					auto inner=sum(r.to,lift);
+					return "(Distribution.StepSource.Piece.of_domain (f := "~functionAt(id)~") (v := "~functionAt(r.to)~") "~inner~" (fun x => "~equal~"))";
 				}
 				if(split<s.halved.length&&s.halved[split].value==id){
 					// A hyperbolic factor: the sum of the observations of the
@@ -39427,7 +39577,7 @@ final class Bindings{
 				string added;auto where=apart(whole,added);enforce(next==s.pieces.length,"missing summand beside a rest");
 				return "Distribution.DensityProgram.presentation_mass_rest (w := "~functionAt(s.from[0])~") "~added~" "~where~" (fun _ => rfl)";
 			}
-			string lift;auto evidence=sum(whole,lift);enforce(next==s.pieces.length&&split==s.halved.length,"missing summand");
+			string lift;auto evidence=sum(whole,lift);enforce(next==s.pieces.length&&split==s.halved.length&&another==s.sames.length,"missing summand");
 			auto mass="Distribution.DensityProgram.presentation_mass_pieces (w := "~functionAt(s.from[0])~") "~evidence~" "~shape;
 			// The guards of the domains of the summands leave the sum together.
 			return guarded?"Eq.trans ("~mass~") (Distribution.DensityProgram.GuardedSum.sound "~lift~")":mass;
@@ -40298,6 +40448,7 @@ final class Bindings{
 			// mask by a disjunction is the sum of.
 			if(s.lifted!=uint.max) stack~=s.lifted;
 			if(s.spread!=uint.max) stack~=s.spread;
+			foreach(r;s.sames) stack~=[r.from,r.to];
 			stack~=s.disjoined;
 			// So is the literal of `h` under a curvature that is a term, also
 			// where no row of the moments has a power of it.
