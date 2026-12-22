@@ -236,6 +236,9 @@ private Case[] cases(){
 		// Several calls at different accumulators, or calls inside arithmetic: a
 		// polynomial in the accumulator, with its coefficients as recursions on
 		// the counter.
+		// Two choices on one test, whose summands are not regrouped back and
+		// forth.
+		Case("ScatteredZeroTest","μ(f:ℕ→ℝ).λ(n:ℕ).(if n=0 then 1 else 0)+(if n≠0 then f(n sub 1)/2 else 0)","μ(f:ℕ→ℝ). λ(n:ℕ). [¬(n=0)]·0+[n=0]·0+[n=0]+[n≠0]·(f(n sub 1)·2⁻¹)"),
 		Case("AccumulateScaledCall","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else 2*f((get(p,0) sub 1,get(p,1)+1))+1","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+2^(get(p,0))·((get(p,0))+1)-1"),
 		Case("AccumulateTwoCalls","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℝ). a·2^n+2^n·1/2·n"),
 		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). floorN(1/2·n·2^n)+a·2^n"),

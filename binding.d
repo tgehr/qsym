@@ -662,6 +662,10 @@ final class Bindings{
 	// is read as the solvers take it, not through its values up to a
 	// threshold, which would preempt the reflections after it.
 	private uint reflecting;
+	// The recursions whose reflections are being tried, innermost last: one
+	// whose reflection is among them, as where the summands of a choice are
+	// regrouped back, is not tried again inside its own trial.
+	private uint[] reflected;
 	// Whether no recursion is read through its values up to a threshold, as
 	// in the first trials of the sums below the argument of a recursion.
 	private uint thresholdsOff;
@@ -35579,7 +35583,9 @@ final class Bindings{
 							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit,&choicePowers,&phaseSplit,&decidedChoice,&accumulatorRecursion,&climbAccumulator,&affineCountdown,&thresholdCountdown]){
 								next=reflect(at(result.output),solution);
 								if(next==BoundTerm.init) continue;
-								++reflecting; scope(exit) --reflecting;
+								bool again=node(next).b==result.output; foreach(x;reflected) again|=x==node(next).b;
+								if(again){ next=BoundTerm.init; continue; }
+								reflected~=result.output; ++reflecting; scope(exit){ --reflecting; reflected=reflected[0..$-1]; }
 								auto solved=tryForward(at(node(next).b));
 								if(solved!=uint.max&&nodes[solved].op==BoundOp.lambda&&!containsFixed(solved)){
 									if(!solution.phase) break;
