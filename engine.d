@@ -604,13 +604,22 @@ package final class Engine{
 		foreach(f;known(ctx))if(relevant(f.before,f.known))return true;
 		return false;
 	}
+	// A failed expansion must not spend the budget of later rewrites.
+	private Proof rootBasis(Term t,uint ctx){
+		auto n=a.view(t);
+		if(n.sort!=Sort.real_||premiseDepth||(n.op!=Op.add&&n.op!=Op.mul)) return d.refl(t,ctx);
+		auto before=budget.remaining,rewrites=rewritesLeft; auto exhausted=budget.exhausted;
+		try{
+			auto q=radicalTrial(t,ctx);
+			if(q.after!=t&&!budget.exhausted) return q;
+		}catch(Limit e){}
+		budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted;
+		return d.refl(t,ctx);
+	}
 	// Repack positive radical products inside a sum. For example,
 	// sqrt(a)/sqrt(a*b) and sqrt(b)/b have the common root sqrt(1/b).
-	// Let the field simplifier cancel factors in each square. The original
-	// presentation wins unless doing so actually removes operations.
-	private Proof rootBasis(Term t,uint ctx){
-		auto root=a.view(t);
-		if(root.op!=Op.add||root.sort!=Sort.real_||premiseDepth) return d.refl(t,ctx);
+	// Let the field simplifier cancel factors in each square.
+	private Proof radicalTrial(Term t,uint ctx){
 		uint fuel=48,roots,inverses;
 		bool gather(Term x){
 			if(!fuel) return false;
@@ -620,8 +629,10 @@ package final class Engine{
 			if(n.op==Op.inv){ ++inverses; return gather(a.at(n.a)); }
 			// Moving another function inside a root (for example exp)
 			// can hide a common factor from its own normalization rules.
-			if(n.op==Op.builtin&&n.value==Builtin.sqrtR) ++roots;
-			else if(n.arity) return false;
+			if(n.op==Op.builtin&&n.value==Builtin.sqrtR){
+				++roots;
+				if(a.view(a.at(n.a)).op==Op.inv) ++inverses;
+			}else if(n.arity) return false;
 			return true;
 		}
 		uint terms;
@@ -637,15 +648,50 @@ package final class Engine{
 			if(roots) ++terms;
 			return true;
 		}
-		if(!scan(t)||terms<2||!inverses) return d.refl(t,ctx);
-		Proof principal(Term x){
-			if(a.view(x).op!=Op.mul&&a.view(x).op!=Op.inv) return d.refl(x,ctx);
-			Proof p;
-			if(!instanceProof(instantiate(a,Law.real_principal_root,[x]),ctx,p)) return d.refl(x,ctx);
-			auto square=go(a.viewChild(p.after,0),ctx,true);
-			auto lowered=d.trans(p,d.congr(p.after,[square],ctx),ctx);
-			auto q=d.trans(lowered,go(lowered.after,ctx,true),ctx);
-			return a.viewPostorder(q.after).length<a.viewPostorder(x).length?q:d.refl(x,ctx);
+		if(a.view(t).op==Op.mul){
+			// Distribute a reciprocal radical over a sum of radicals only
+			// when cancellation makes the entire expression smaller.
+			Term sum;
+			bool denominator;
+			bool match(Term u){
+				if(!fuel) return false;
+				--fuel;
+				auto n=a.view(u);
+				if(n.op==Op.mul) return match(a.at(n.a))&&match(a.at(n.b));
+				if(n.op==Op.add&&sum==Term.init){ sum=u; return true; }
+				if(n.op==Op.inv){
+					auto v=a.view(a.at(n.a));
+					if(v.op==Op.builtin&&v.value==Builtin.sqrtR){ denominator=true; return true; }
+				}
+				return a.isNumber(u);
+			}
+			if(!field.expandPowers&&match(t)&&denominator&&sum!=Term.init&&scan(sum)&&terms>1&&field.expandable(t)){
+				auto p=expanded(t,ctx);
+				if(a.view(p.after).op==Op.add) p=d.trans(p,radicalTrial(p.after,ctx),ctx);
+				if(writtenSize(p.after)<writtenSize(t)) return p;
+			}
+			return d.refl(t,ctx);
+		}
+		if(!scan(t)||!terms||!inverses) return d.refl(t,ctx);
+		Proof principal(Term x,bool scaled=false){
+			auto n=a.view(x);
+			auto q=d.refl(x,ctx);
+			if(n.op==Op.mul||n.op==Op.inv){
+				Proof p;
+				if(!instanceProof(instantiate(a,Law.real_principal_root,[x]),ctx,p)) return q;
+				auto square=go(a.viewChild(p.after,0),ctx,true);
+				auto lowered=d.trans(p,d.congr(p.after,[square],ctx),ctx);
+				q=d.trans(lowered,go(lowered.after,ctx,true),ctx);
+			}
+			if(terms>1) return a.viewPostorder(q.after).length<=a.viewPostorder(x).length?q:d.refl(x,ctx);
+			// A lone radical can still simplify by cancellation. Keep a
+			// bare root together, but expose the denominator in c/sqrt(x)
+			// so that the field pass can combine the coefficient.
+			auto v=a.view(q.after);
+			if(v.op!=Op.builtin||v.value!=Builtin.sqrtR||a.view(a.at(v.a)).op!=Op.inv) return d.refl(x,ctx);
+			if(!scaled) return q;
+			auto base=a.viewChild(a.at(v.a),0);
+			return d.trans(q,d.rule(instantiate(a,Law.real_sqrt_inverse,[base]),[],ctx),ctx);
 		}
 		// Keep rational coefficients outside, including their signs.
 		Proof pack(Term x){
@@ -657,20 +703,21 @@ package final class Engine{
 			auto ops=a.multisetTerms(a.multiset(x,Op.mul));
 			foreach(i,e;ops) if(e.count==1&&a.isNumber(e.term)){
 				auto rest=a.region(Op.mul,Sort.real_,ops[0..i]~ops[i+1..$]);
-				auto p=principal(rest);
+				auto p=principal(rest,true);
 				if(p.after==rest) return d.refl(x,ctx);
 				auto grouped=a.mul(e.term,rest,true);
 				return d.trans(d.ac(x,grouped,Op.mul,ctx),d.congr(grouped,[d.refl(e.term,ctx),p],ctx),ctx);
 			}
 			return principal(x);
 		}
-		// Isolated terms already have a normal form. Change basis only
-		// when it lets the ordinary field pass collect like terms.
+		// Commit a shared basis only if it actually collects like terms.
+		// For one radical, prefer the canonical form on a size tie.
 		auto packed=pack(t);
 		if(packed.after!=t){
 			auto joined=field.run(packed.after,ctx);
-			if(summands(joined.after)<summands(t)&&writtenSize(joined.after)<writtenSize(t))
-				return d.trans(packed,joined,ctx);
+			if(terms>1&&summands(joined.after)>=summands(t)) return d.refl(t,ctx);
+			auto size=writtenSize(joined.after),old=writtenSize(t);
+			if(size<old||(terms==1&&size==old)) return d.trans(packed,joined,ctx);
 		}
 		return d.refl(t,ctx);
 	}

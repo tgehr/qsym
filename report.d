@@ -22,6 +22,8 @@ struct GuardedPoint {
 struct RetainedDensity {
     BindingResult weighted, mass;
     bool symbolicMass;
+    uint prefix;
+    string inverse;
 }
 
 struct PointSupport {
@@ -166,7 +168,7 @@ struct Report {
 // The normalizer may handle signed weights internally. Keep the existing
 // observer policy of refusing explicit negative scales, including inside
 // discarded rows. This is a rejection filter, never a proof of positivity.
-private bool hasNegativeScale(Arena a, FunctionResult result) {
+package bool hasNegativeScale(Arena a, FunctionResult result) {
     import qsym.ir : Number, Rational;
     auto b = result.bindings;
     uint[] pending = [result.reduction.output.id];
@@ -397,6 +399,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.jointregion : jointRegion;
         auto region = jointRegion(a,result,axis,normalize);
         if (region.available) return region;
+        if (syntax !is null) {
+            import qsym.retainedrows : retainedRows;
+            auto rows = retainedRows(a,result,*syntax,axis,normalize);
+            if (rows.available) return rows;
+        }
     }
     if (!mean && !errorOnly && !report.available) {
         if (markers) {
@@ -1075,7 +1082,7 @@ private Report pointSupport(Arena a, FunctionResult result, bool normalize) {
 /// Check which point each terminal row can return. The tests-only
 /// witness allows intermediate binds if the caller can establish that
 /// the entire mass is finite. The stronger witness needs no such premise.
-private string rowSupport(FunctionResult result, uint root, bool testsOnly,
+package string rowSupport(FunctionResult result, uint root, bool testsOnly,
                           scope string delegate(uint,uint) atom, Arena arena = null) {
     auto b = result.bindings;
     uint budget = 256;

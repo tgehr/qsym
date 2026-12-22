@@ -239,6 +239,7 @@ import QSym.DistributionWeightObservation
 import QSym.DistributionTestScale
 import QSym.ConstantKernel
 import QSym.FilteredKernel
+import QSym.RetainedRows
 import QSym.PointSupport
 import QSym.LinearTests
 import QSym.DistributionBindObservation
@@ -315,6 +316,7 @@ import QSym.BranchKnowledge
 import QSym.GuardedPoint
 import QSym.UniformPartition
 import QSym.TransitionTable
+import QSym.RefreshTable
 import QSym.UniformGraph
 import QSym.ImageDensity
 import QSym.MixtureObservation

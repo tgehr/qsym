@@ -59,6 +59,10 @@ package Report transitionTable(Arena a, FunctionResult result, bool normalize) {
     bool realOutput = ty == b.scalarType(Sort.real_);
     auto read = Reader(a,b);
     auto root = result.reduction.output, n = b.node(root);
+    if (n.op == BoundOp.distributionBind && read.node(n.a).op == BoundOp.distributionWeight) {
+        import qsym.refreshtable : refreshTable;
+        return refreshTable(a,result,normalize);
+    }
     if (n.op != BoundOp.distributionBind || read.node(n.a).op != BoundOp.distributionBind ||
         !b.hasContinuous(n.a)) return Report.init;
     Stage[] stages;

@@ -54,8 +54,8 @@ theorem stepReal {a : ι → Option (D α)} {k : α → Option (D ℝ)} {f : ℝ
   simp_rw [eq]
   exact step table h tail
 
-theorem weighted (a b c l r : ℝ) (p : ℝ → Prop) [DecidablePred p]
-    (hac : a ≤ c) (hcb : c ≤ b) (hl : ∀ x, x < c → p x) (hr : ∀ x, c < x → ¬p x) :
+theorem weightedOn (a b c l r : ℝ) (p : ℝ → Prop) [DecidablePred p]
+    (hac : a ≤ c) (hcb : c ≤ b) (hl : ∀ x, a < x → x < c → p x) (hr : ∀ x, c < x → x < b → ¬p x) :
     partialIntegral volume (fun x => some (Uniform.pdf a b x * (if p x then l else r))) =
       some ((b-a)⁻¹ * ((c-a)*l + (b-c)*r)) := by
   let g (x : ℝ) := if p x then l else r
@@ -67,10 +67,16 @@ theorem weighted (a b c l r : ℝ) (p : ℝ → Prop) [DecidablePred p]
     · rw [intervalIntegral.integral_of_le huv, integral_Ioc_eq_integral_Ioo,
         setIntegral_congr_fun measurableSet_Ioo he, ← integral_Ioc_eq_integral_Ioo,
         ← intervalIntegral.integral_of_le huv, intervalIntegral.integral_const, smul_eq_mul]
-  obtain ⟨hi,hi'⟩ := cell a c l hac (fun x hx => if_pos (hl x hx.2))
-  obtain ⟨hj,hj'⟩ := cell c b r hcb (fun x hx => if_neg (hr x hx.1))
+  obtain ⟨hi,hi'⟩ := cell a c l hac (fun x hx => if_pos (hl x hx.1 hx.2))
+  obtain ⟨hj,hj'⟩ := cell c b r hcb (fun x hx => if_neg (hr x hx.1 hx.2))
   rw [Convolution.partial_of_integrable (Uniform.Partition.pdf_int (hac.trans hcb) (hi.trans hj)),
     Uniform.pairing (hac.trans hcb), ← intervalIntegral.integral_add_adjacent_intervals hi hj, hi', hj']
+
+theorem weighted (a b c l r : ℝ) (p : ℝ → Prop) [DecidablePred p]
+    (hac : a ≤ c) (hcb : c ≤ b) (hl : ∀ x, x < c → p x) (hr : ∀ x, c < x → ¬p x) :
+    partialIntegral volume (fun x => some (Uniform.pdf a b x * (if p x then l else r))) =
+      some ((b-a)⁻¹ * ((c-a)*l + (b-c)*r)) := by
+  exact weightedOn a b c l r p hac hcb (fun x _ => hl x) (fun x h _ => hr x h)
 
 theorem split (a b c l r : ℝ) (strict : Bool) {w : ℝ → Option ℝ} {k : ℝ → Option (D α)}
     {f : α → Option ℝ} {v : ℝ} (hac : a ≤ c) (hcb : c ≤ b)

@@ -14034,4 +14034,11 @@ theorem r_real_principal_root (v_x : Option (Ty.denote .real))
 
 #qsym_check_axioms r_real_principal_root
 
+theorem r_real_sqrt_inverse (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Functions.sqrtR.apply (Value.inv v_x)) (Value.inv (Functions.sqrtR.apply v_x)) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_sqrt_inverse
+
 end QSym.Generated

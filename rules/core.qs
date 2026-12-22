@@ -1989,3 +1989,4 @@ rewrite real_erfi_nonzero(x:ℝ):erfi(x)≠0⇒x≠0 when literal(x);
 
 # Collect products under a common square root only when the result simplifies.
 lemma real_principal_root(x:ℝ):x⇒sqrt(x^2) when 0≤x;
+lemma real_sqrt_inverse(x:ℝ):sqrt(x⁻¹)⇒sqrt(x)⁻¹;

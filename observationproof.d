@@ -662,20 +662,31 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "  have hw : _ = displayed γ ξ ρ := " ~ reweighted ~ "\n" ~
             "  rw [sourceSound γ ξ ρ, ← hw]\n" ~
             "  unfold answer\n";
-        if (!unnormalized && report.restriction.symbolicMass)
-            code ~= "  have hz : 0 < " ~ law.mass ~ " := by qsym_factor_positive\n" ~
-                "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") hz ?_ ?_ ?_\n" ~
-                "  · apply Distribution.mask_inverse hz\n    change (SourceMass.answer γ).evalDirect ξ ρ = _\n" ~
-                "    unfold SourceMass.answer\n    qsym_collect_casts\n    qsym_collect_pairing\n" ~
-                "  · qsym_stat " ~ densityMass ~ "\n";
-        else if (!unnormalized)
-            code ~= "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") (by norm_num) ?_ ?_ ?_\n" ~
-                "  · qsym_collect_casts <;> norm_num\n  · qsym_stat " ~ densityMass ~ "\n";
-        else if (densityMass.length)
-            code ~= "  refine Distribution.TestsAt.filter ⟨" ~ law.mass ~ ", ?_⟩ ?_\n" ~
-                "  · qsym_stat " ~ densityMass ~ "\n";
-        else code ~= "  apply Distribution.SupportedAt.filter\n";
-        code ~= "  intro x\n  exact " ~ report.tactic ~ "\n#qsym_check_axioms reported\n";
+        if (report.restriction.prefix) {
+            if (!unnormalized) code ~= "  refine Distribution.Retained.normalize (" ~ law.mass ~
+                ") (by norm_num) ?_ ?_ ?_\n  · change Expr.eval ξ " ~ report.restriction.inverse ~
+                " = _\n    norm_num [Expr.eval]\n  · qsym_stat " ~ densityMass ~ "\n";
+            else code ~= "  refine Distribution.Retained.raw (" ~ law.mass ~
+                ") ?_ ?_\n  · qsym_stat " ~ densityMass ~ "\n";
+            foreach (i; 0 .. report.restriction.prefix)
+                code ~= text("  apply Distribution.Retained.step\n  intro x",i,"\n");
+            code ~= "  refine Distribution.Retained.finish _ ?_\n  exact " ~ report.tactic ~ "\n#qsym_check_axioms reported\n";
+        } else {
+            if (!unnormalized && report.restriction.symbolicMass)
+                code ~= "  have hz : 0 < " ~ law.mass ~ " := by qsym_factor_positive\n" ~
+                    "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") hz ?_ ?_ ?_\n" ~
+                    "  · apply Distribution.mask_inverse hz\n    change (SourceMass.answer γ).evalDirect ξ ρ = _\n" ~
+                    "    unfold SourceMass.answer\n    qsym_collect_casts\n    qsym_collect_pairing\n" ~
+                    "  · qsym_stat " ~ densityMass ~ "\n";
+            else if (!unnormalized)
+                code ~= "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") (by norm_num) ?_ ?_ ?_\n" ~
+                    "  · qsym_collect_casts <;> norm_num\n  · qsym_stat " ~ densityMass ~ "\n";
+            else if (densityMass.length)
+                code ~= "  refine Distribution.TestsAt.filter ⟨" ~ law.mass ~ ", ?_⟩ ?_\n" ~
+                    "  · qsym_stat " ~ densityMass ~ "\n";
+            else code ~= "  apply Distribution.SupportedAt.filter\n";
+            code ~= "  intro x\n  exact " ~ report.tactic ~ "\n#qsym_check_axioms reported\n";
+        }
     }
     if (constant !is null) {
         auto relation = report.relation ~ (nestedPoint ? " (Distribution.lawView id)" : "");
