@@ -1243,6 +1243,17 @@ package final class Engine{
 		}
 		return false;
 	}
+	// A power of a negative integer or rational that is too large to be
+	// multiplied out is that of its negation, or the negation of that one.
+	private bool negativePower(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(n.op!=Op.pow||n.sort!=Sort.integer&&n.sort!=Sort.rational||n.value<2||!a.isNumber(a.at(n.a))) return false;
+		auto x=a.at(n.a),v=a.number(x).re; if(!(v<Rational(0))||v==Rational(-1)) return false;
+		bool odd=(n.value&1)!=0,whole=n.sort==Sort.integer; auto y=a.number(Number(-v),n.sort);
+		auto i=instantiate(a,odd?whole?Law.integer_neg_odd_power:Law.rational_neg_odd_power:whole?Law.integer_neg_even_power:Law.rational_neg_even_power,[y,a.real_(cast(uint)n.value/2)]);
+		auto turned=d.congr(t,[d.numeric(x,a.viewChild(i.before,0),ctx)],ctx); Proof step;
+		if(turned.after!=i.before||!instanceProof(i,ctx,step)) return false;
+		result=d.trans(turned,step,ctx); return true;
+	}
 	/// The variable of Options.splitExponents.
 	package uint splitExponents=uint.max;
 	private bool splitPower(Term t,uint ctx,out Proof result){
@@ -1699,6 +1710,8 @@ package final class Engine{
 					memoize(k,p); return p;
 				}
 			}
+			Proof signed;
+			if(negativePower(current,ctx,signed)){ p=d.trans(p,signed,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p; }
 			// The greater or the lesser of two terms whose order is decided by more
 			// than the search for premises, as that of the embeddings of n-1 and n.
 			if(!probe&&n.op==Op.builtin&&(n.value==Builtin.maxR||n.value==Builtin.minR)){
