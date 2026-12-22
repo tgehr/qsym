@@ -5669,6 +5669,105 @@ final class Bindings{
 		catch(Exception) return true;
 	}
 	BoundTerm fixed(BoundTerm body){ return functionFixed(body,true); }
+	// A term in a scope that extends its own by `by` variables.
+	private BoundTerm raised(BoundTerm t,Scope to,uint by){
+		uint[] r; foreach(i;0..contexts[node(t).context].length) r~=cast(uint)i+by;
+		return rename(t,to,r);
+	}
+	// A function that is written under tests, as λ(a). x under a guard or in
+	// the branches of a choice, as one with the tests in its body, and the
+	// test under which it is defined, BoundTerm.init where it always is. The
+	// tests do not read the variable f, and `choose` writes the choice of two
+	// values. BoundTerm.init for another term.
+	private BoundTerm functionUnder(BoundTerm t,uint f,scope BoundTerm delegate(BoundTerm,BoundTerm,BoundTerm) @safe choose,out BoundTerm test){
+		auto n=node(t); BoundTerm none_;
+		if(n.op==BoundOp.lambda) return t;
+		bool choice=n.op==BoundOp.conditional;
+		if(!choice&&n.op!=BoundOp.guard&&n.op!=BoundOp.sequence||depends(at(n.a),f)) return none_;
+		BoundTerm yes,no,other; auto u=functionUnder(at(n.b),f,choose,yes),v=choice?functionUnder(at(n.c),f,choose,no):u;
+		if(u==none_||v==none_) return none_;
+		auto ctx=context(t),holds_=scalar(ctx,arena.boolean(true)),p=at(n.a);
+		if(yes==none_&&no==none_) test=n.op==BoundOp.guard?p:defined(p);
+		else if(choice) test=conditional(p,yes==none_?holds_:yes,no==none_?holds_:no);
+		else test=primitive(arena.and_(arena.boolean(false),arena.boolean(false)),[n.op==BoundOp.guard?p:defined(p),yes]);
+		auto body=at(node(u).a),inner=context(body),above=raised(p,inner,1);
+		return inheritHint(u,lambda(choice?choose(above,body,at(node(v).a)):rebuild(t,inner,[above,body])));
+	}
+	/// A recursion on functions of several arguments, each bound by a λ of its
+	/// body, as μ(f:ℕ→ℕ→ℕ). λ(n). λ(a). if n=0 then a else f(n sub 1)(a+1), is
+	/// the recursion on the tuple of its arguments applied to them: its calls
+	/// read their values at the tuples of theirs, and its approximations grow
+	/// with the arguments at which they are defined. BoundTerm.init where the
+	/// body is not of this form.
+	BoundTerm curriedFixed(BoundTerm body,string name,bool zeroSeed,scope BoundTerm delegate(BoundTerm,BoundTerm,BoundTerm) @safe choose){
+		auto outer=Scope(this,contexts[context(body).index].parent);
+		// The arguments, and the tests before the functions of the later ones.
+		TypeId[] fields; string[] names,refinements; BoundTerm[] tests; auto rows=body,ty=type(body);
+		while(node(rows).op==BoundOp.lambda){
+			auto v=pool.view(ty); if(v.kind!=TypeKind.function_) return BoundTerm.init;
+			auto h=binderHint(rows); fields~=v.fields[0]; names~=h.name; refinements~=h.refinement; ty=v.fields[1];
+			rows=at(node(rows).a);
+			BoundTerm test; auto next=functionUnder(rows,cast(uint)fields.length,choose,test);
+			if(next==BoundTerm.init) break;
+			tests~=test; rows=next;
+		}
+		auto count=cast(uint)fields.length;
+		if(count<2||!depends(rows,count)) return BoundTerm.init;
+		auto state=pool.tuple(fields),target=push(push(outer,pool.function_(state,ty)),state);
+		// The calls inside `t` read the recursion on tuples, the variable `g`
+		// of the scope: one without its later arguments is a function of them,
+		// defined where the ones that it has are.
+		BoundTerm move(BoundTerm t,Scope to,BoundTerm[] values,uint f,uint g) @safe{
+			Table!(uint,uint) memo;
+			BoundTerm visit(BoundTerm t){
+				auto old=memo.get(t.id,uint.max); if(old!=uint.max) return at(old);
+				auto n=node(t); BoundTerm result; BoundTerm[] args; auto head=t;
+				while(node(head).op==BoundOp.apply){ args=at(node(head).b)~args; head=at(node(head).a); }
+				if(node(head).op==BoundOp.variable&&node(head).data==f){
+					foreach(ref x;args) x=visit(x);
+					auto given=args.length<count?cast(uint)args.length:count,missing=count-given,inside=to;
+					foreach(field;fields[given..$]) inside=push(inside,field);
+					BoundTerm[] point; foreach(x;args[0..given]) point~=raised(x,inside,missing);
+					foreach(i;0..missing) point~=variable(inside,missing-1-i);
+					result=apply(variable(inside,g+missing),tuple(inside,point,state));
+					foreach_reverse(i;given..count) result=hint(lambda(result),names[i],refinements[i]);
+					foreach(x;args[given..$]) result=apply(result,x);
+					if(missing) foreach_reverse(x;args[0..given]) result=sequence(x,result);
+				}else if(n.op==BoundOp.variable) result=values[n.data];
+				else if(!depends(t,f)) result=substitute(t,to,values);
+				else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
+					auto below=push(to,types[contexts[nodes[n.a].context].type]);
+					BoundTerm[] lifted=[variable(below,0)]; foreach(value;values) lifted~=raised(value,below,1);
+					auto moved=move(at(n.a),below,lifted,f+1,g+1);
+					result=inheritHint(t,n.op==BoundOp.lambda?lambda(moved):n.op==BoundOp.set?set(moved):functionFixed(moved,false));
+				}else{
+					BoundTerm[] children;
+					foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) children~=visit(at(child));
+					result=rebuild(t,to,children);
+				}
+				memo.set(t.id,result.id); return result;
+			}
+			return visit(t);
+		}
+		auto point=variable(target,0); BoundTerm[] values;
+		foreach_reverse(i;0..count) values~=get(point,scalar(target,arena.natural_(i)));
+		// The function is read by its calls only.
+		values~=bottom(target,type(body)); foreach(i;0..depth(outer)) values~=variable(target,cast(uint)i+2);
+		auto row=hint(lambda(move(rows,target,values,count,1)),"p");
+		auto recursion=hint(zeroSeed?zeroKernel(row):fixed(row),name);
+		auto inside=outer; foreach(field;fields) inside=push(inside,field);
+		BoundTerm[] own; foreach(i;0..count) own~=variable(inside,count-1-i);
+		auto result=apply(raised(recursion,inside,count),tuple(inside,own,state));
+		foreach_reverse(i;0..count){
+			result=hint(lambda(result),names[i],refinements[i]);
+			if(!i||tests[i-1]==BoundTerm.init) continue;
+			// The test before this argument reads those before it.
+			auto to=context(result); BoundTerm[] read; foreach(j;0..i) read~=variable(to,cast(uint)j);
+			read~=bottom(to,type(body)); foreach(j;0..depth(outer)) read~=variable(to,cast(uint)(j+i));
+			result=guard(substitute(tests[i-1],to,read),result);
+		}
+		return result;
+	}
 	private BoundTerm functionFixed(BoundTerm body,bool selectKernel){
 		auto n=node(body),v=pool.view(type(body));
 		enforce(n.op==BoundOp.lambda&&n.context!=0&&contexts[n.context].type==n.type,"fixed-point body must be a lambda of the declared type");

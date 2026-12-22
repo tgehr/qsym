@@ -498,12 +498,14 @@ struct FunctionSyntax{
 				auto inner=b.push(ctx,ty),body=build(p.args[0],inner,[p.binder]~locals,ty,depth+1);
 				if(p.name=="$fixZero"){
 					if(v.kind==TypeKind.distribution) return finish(b.flatFixed(body,true));
-					enforce(v.kind==TypeKind.function_&&pool.view(v.fields[1]).kind==TypeKind.distribution,
+					auto results=v; while(results.kind==TypeKind.function_) results=pool.view(results.fields[1]);
+					enforce(v.kind==TypeKind.function_&&results.kind==TypeKind.distribution,
 						"a zero-seeded fixed point requires a distribution or a distribution-valued function");
 					if(b.node(body).op==BoundOp.variable&&b.node(body).data==0){
 						auto arg=b.push(inner,v.fields[0]);
 						body=b.lambda(b.apply(b.variable(arg,1),b.variable(arg,0)));
 					}
+					auto curried=b.curriedFixed(body,p.binder,true,&conditional); if(curried!=BoundTerm.init) return finish(curried);
 					return finish(b.hint(b.zeroKernel(body),p.binder));
 				}
 				if(v.kind==TypeKind.distribution) return finish(b.distributionBinder(b.hint(b.lambda(body),p.binder)));
@@ -513,6 +515,7 @@ struct FunctionSyntax{
 					foreach(i;0..b.depth(inner)) indices~=i+1;
 					body=b.lambda(b.apply(b.rename(body,arg,indices),b.variable(arg,0)));
 				}
+				auto curried=b.curriedFixed(body,p.binder,false,&conditional); if(curried!=BoundTerm.init) return finish(curried);
 				return finish(b.hint(b.fixed(body),p.binder));
 			}
 			if(typeAlias(p.name)){

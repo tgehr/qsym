@@ -4996,6 +4996,8 @@ private Case[] cases(){
 	// its integrand, drop where the integral reads the calls.
 	Case("HeldDomainUniform","λ(f:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(u:ℝ).f(n)+(a+u)*g(n),weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD())))","(ℕ→ℝ)→(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(f:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). λ(a:ℝ). g(n)·(a+1/2)+f(n)"),
 	Case("HeldDomainUniformBelow","λ(f:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).λ(a:ℝ).[n≠0]*massD(weightD(λ(u:ℝ).f(n sub 1)+(a+u)*g(n sub 1),weightD(λ(x:ℝ).(if 0≤x∧x≤1 then 1 else 0),lebesgueD())))","(ℕ→ℝ)→(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(f:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). λ(a:ℝ). [n≠0]·(g(n sub 1)·(a+1/2)+f(n sub 1))"),
+	Case("DiracCurriedSum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+n)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+floorN(n·(1/2·n+1/2)))"),
+	Case("DiracCurriedZeroSeeded","μ₀(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else f(n sub 1)(a+1)","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(a:ℕ). δ(a+n)"),
 	Case("DiracAccumulatorHarmonic","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ((get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ))))"),
 	Case("DiracMomentSteps","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).δ(v+2)))(n)))","ℕ→ℝ","λ(n:ℕ). (2·n:ℝ)"),
 	Case("KernelForwardUnknown","λ(g:ℕ→ℕ).μ(f:ℕ→Distribution(ℝ)).λ(x:ℕ).f(g(x))","(ℕ→ℕ)→ℕ→Distribution(ℝ)"),

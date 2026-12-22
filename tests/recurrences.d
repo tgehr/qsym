@@ -196,6 +196,18 @@ private Case[] cases(){
 		// Neither a natural countdown nor an affine scalar recurrence.
 		// The absolute size of the integer tuple decreases on each call.
 		Case("IntegerPath","(μ(f:ℤ×ℤ→ℤ).λ(p:ℤ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0)+1,get(p,1)))+1)((-65,3))","68"),
+		// Functions of several arguments, each bound by a λ: the recursions on
+		// the tuples of their arguments, applied to them.
+		Case("CurriedCount","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). a+n"),
+		Case("CurriedDoubling","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(2*a+1)","λ(n:ℕ). λ(a:ℝ). (a+1)·2^n-1"),
+		Case("CurriedSum","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a+n)","λ(n:ℕ). λ(a:ℕ). a+floorN(n·(1/2·n+1/2))"),
+		Case("CurriedThree","λ(m:ℕ).(μ(f:ℕ→ℝ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).λ(b:ℝ).if n=0 then a else f(n sub 1)(b)(a+b))(m)(0)(1)","λ(m:ℕ). -1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5)"),
+		Case("CurriedAtPoint","(μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a+n))(10)(0)","55"),
+		// The later functions under a test that reads the arguments before them.
+		Case("CurriedBranches","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).if n=0 then (λ(a:ℕ).a) else (λ(a:ℕ).f(n sub 1)(a+3))","λ(n:ℕ). λ(a:ℕ). a+3·n"),
+		Case("CurriedRestricted","(μ(f:ℕ→ℕ→ℕ).λ(n:{n:ℕ | n<9}).λ(a:ℕ).if n=0 then a else f(n sub 1)(a+1))(5)(2)","7"),
+		// A call with some of the arguments is a function of the others.
+		Case("CurriedPartial","(μ(f:ℕ→ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then (λ(b:ℕ).a+b) else f(n sub 1)(a+1))(4)(2)(1)","7"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -655,7 +667,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("BelowOne")==0) enforce(proof.indexOf("Recursion.zero_test_base")>=0,c.name~" missing zero base test");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("CountdownPhase")==0||c.name.indexOf("ClimbPhase")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.solve")>=0,c.name~" missing phase proof");
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
-		if(c.name.indexOf("Accumulator")==0) enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
+		if(c.name.indexOf("Accumulator")==0||c.name=="CurriedCount"||c.name=="CurriedDoubling"||c.name=="CurriedBranches") enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
 		if(c.name.indexOf("Accumulators")==0) enforce(proof.indexOf("Accumulate.call_prod")>=0,c.name~" missing applied accumulators");
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Threshold")==0) enforce(proof.indexOf("Accumulate.threshold ")>=0,c.name~" missing threshold proof");
