@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,guardGuard,guardTest,guardArgument,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1212,7 +1212,7 @@ final class Bindings{
 		}
 		return BoundTerm.init;
 	}
-	private enum GuardFact { exact, scalarImplication, weak, ltLeft, ltRight, leLeft, leRight, upperNatural, lowerNatural, subtraction, boundAbove, boundBelow, positive }
+	private enum GuardFact { exact, scalarImplication, weak, ltLeft, ltRight, leLeft, leRight, upperNatural, lowerNatural, subtraction, boundAbove, boundBelow, positive, held }
 	private bool naturalLiteral(uint id,out ulong value){
 		auto q=nodes[id]; if(q.op!=BoundOp.scalar||arena.sort(arena.at(q.data))!=Sort.natural||!arena.isNumber(arena.at(q.data))) return false;
 		auto v=arena.number(arena.at(q.data)).re; if(v.denominator!=1||!v.small||v.integer<0) return false;
@@ -3254,6 +3254,7 @@ final class Bindings{
 		}
 		bool implied(uint condition,uint wanted,uint depth){
 			if(condition==wanted){ fact=GuardFact.exact; return true; }
+			if(nodes[condition].op==BoundOp.holds&&nodes[condition].a==wanted){ fact=GuardFact.held; return true; }
 			if(!depth&&entails&&entails(wanted)){ fact=GuardFact.scalarImplication; return true; }
 			auto cmp=nodes[condition],test=nodes[wanted];
 			bool strict=primitiveOp(condition,Op.lt);
@@ -19317,6 +19318,11 @@ final class Bindings{
 		auto q=nodes[id]; if(q.op==BoundOp.finiteSum||q.op==BoundOp.summation) return true;
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&holdsSum(c)) return true;
 		return false;
+	}
+	// That a mask is there by its test, which may be missing.
+	private BoundTerm maskThere(uint mask){
+		auto m=nodes[mask],no=arena.boolean(false);
+		return primitive(arena.and_(no,no),[defined(at(m.a)),primitive(arena.or_(no,no),[primitive(arena.not_(no),[at(m.a)]),defined(at(m.b))])]);
 	}
 	// The finite sums of a term with the strict polynomials of their terms
 	// written as sums of monomials, their guards outside.
@@ -39799,10 +39805,10 @@ final class Bindings{
 				}
 			}
 
-			// A mask whose test is defined, over a value that holds a sum, is
-			// defined where its test fails or where its value is: the definedness
-			// of the sum is read apart.
-			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.defined&&primitiveOp(current.a,Op.mask)&&holdsSum(nodes[current.a].b)){
+			// A mask whose test is defined, over a value that holds a sum, or that
+			// is no scalar of one variable, is defined where its test fails or where
+			// its value is: the definedness of the sum is read apart.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.defined&&primitiveOp(current.a,Op.mask)&&(holdsSum(nodes[current.a].b)||needsBindingScalar(current.a))){
 				auto m=nodes[current.a],check=defined(at(m.a)),yes=scalar(context(check),arena.boolean(true));
 				if(tryForward(check)==yes.id){
 					auto proved=visit(check,depth+1);
@@ -39812,6 +39818,9 @@ final class Bindings{
 					}
 				}
 			}
+			// In the rows of masses, where the points of the draws may be missing,
+			// it is there where its test is, and does not hold or its value is there.
+			if(next==BoundTerm.init&&massRows&&current.op==BoundOp.defined&&primitiveOp(current.a,Op.mask)&&needsBindingScalar(current.a)){ next=maskThere(current.a); rule=BindingRule.maskThere; }
 			// A finite sum whose terms are defined is defined where its bound is.
 			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.defined&&nodes[current.a].op==BoundOp.finiteSum&&nodes[nodes[current.a].a].op==BoundOp.lambda){
 				auto sum=nodes[current.a],body=at(nodes[sum.a].a),check=lambda(defined(body)),yes=lambda(scalar(context(body),arena.boolean(true)));
@@ -39987,6 +39996,16 @@ final class Bindings{
 				uint left,right,extra; auto target=underTest(t,0,true,left,right,extra);
 				if(target!=BoundTerm.init){ step=emit(BindingRule.scalarUnderTest,t.id,target.id,left,right,extra); return target; }
 			}
+			// Whether a mask is there by its test, which may be missing, where its
+			// term is there wherever its variables are, or where the test is.
+			bool thereWithVariables(uint id){
+				auto leaves=scalarLeaves(id); foreach(x;leaves) if(nodes[x].op!=BoundOp.variable) return false;
+				auto fn=ofLeaves(id,leaves); foreach(_;leaves) fn=at(nodes[fn.id].a);
+				fn=defined(fn); foreach(_;leaves) fn=lambda(fn);
+				auto form=tryForward(fn); foreach(_;leaves) if(form!=uint.max) form=nodes[form].op==BoundOp.lambda?nodes[form].a:uint.max;
+				return form!=uint.max&&isTrue(form,true);
+			}
+			if(current.op==BoundOp.defined&&primitiveOp(current.a,Op.mask)&&(thereWithVariables(nodes[current.a].b)||thereWithVariables(nodes[current.a].a))){ auto next=maskThere(current.a); step=emit(BindingRule.maskThere,t.id,next.id); return next; }
 			// A scalar expression around calls as the normal form of the function
 			// that it is of these, where that is smaller, under guards that the
 			// calls are there that it reads no more: x·f(x)-f(x)·x is zero there.
@@ -49589,6 +49608,7 @@ final class Bindings{
 							known="(Binding.implied_true "~val(active)~" "~val(wanted)~" ("~proofName(p.left)~".sound ξ ρ) active)";
 							break;
 						case GuardFact.weak:known="(Binding.le_of_lt_true "~known~")"; break;
+						case GuardFact.held:known="(Binding.truth_of_holds "~known~")"; break;
 						case GuardFact.subtraction:{
 							auto condition=active; foreach(right;conjuncts) condition=right?nodes[condition].b:nodes[condition].a;
 							uint above,below; string lemma; enforce(naturalOrder(condition,above,below,lemma));
@@ -52611,6 +52631,8 @@ final class Bindings{
 					}
 					proof=".ofEq (fun ξ ρ => Tensor.guard_"~(n.op==BoundOp.pair?"pair":n.op==BoundOp.get?"get":"cons")~(left?"_left":"_right")~
 						" ("~name(g.a)~".eval ξ ρ) ("~name(left?g.b:n.a)~".eval ξ ρ) ("~name(left?n.b:g.b)~".eval ξ ρ))"; break;
+				case BindingRule.maskThere:
+					proof=".ofEq (fun ξ ρ => Binding.defined_mask_parts ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(nodes[n.a].b)~".eval ξ ρ))"; break;
 				case BindingRule.guardGuard:
 					auto tested=nodes[n.a]; string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					proof=".ofEq (fun ξ ρ => Binding.guard_map_strict (fun o => Binding.guardValue o "~v(n.b)~") rfl "~v(tested.a)~" "~v(tested.b)~")"; break;

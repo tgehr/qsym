@@ -496,7 +496,7 @@ private Case[] cases(){
 		Case("CallsEqual","λ(h:ℕ→ℝ).h(0)≤h(1)∧h(1)≤h(0)","λ(h:ℕ→ℝ). h(0)=h(1)"),
 		Case("CallsChoice","λ(h:ℕ→ℝ).[h(1)<h(0)]*3+[h(0)≤h(1)]*3","λ(h:{h:ℕ→ℝ | ((0∈domain(h)))∧((1∈domain(h)))}). (3:ℝ)"),
 		Case("CallsRoot","λ(f:ℝ→ℝ).λ(x:ℝ).[0≤f(x)]*sqrt(f(x)^2)","λ(f:ℝ→ℝ). λ(x:ℝ). [0≤f(x)]·f(x)"),
-		Case("CallsUnderTest","λ(p:𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).[p]*f(n)-[p]*f(n)","λ(p:𝔹). λ(f:ℕ→ℝ). λ(n:{n:ℕ | defined([p]·f(n))}). (0:ℝ)"),
+		Case("CallsUnderTest","λ(p:𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).[p]*f(n)-[p]*f(n)","λ(p:𝔹). λ(f:ℕ→ℝ). λ(n:{n:ℕ | ¬p∨(holds((n∈domain(f))))}). (0:ℝ)"),
 		// Masks by tests that are one test together.
 		Case("JoinedMasks","λ(n:ℤ).([5≤n]*7+[n≤4]*7:ℤ)","λ(n:ℤ). (7:ℤ)"),
 		Case("JoinedMasksNatural","λ(n:ℕ).([5≤n]*7+[n≤4]*7:ℕ)","λ(n:ℕ). 7"),
@@ -554,6 +554,11 @@ private Case[] cases(){
 		Case("InnerChoose","λ(n:ℕ).[n=2]*(∑(k:ℕ).[k<7]*choose(n,k))","λ(n:ℕ). ([n=2]·4:ℕ)"),
 		Case("InnerChoice","λ(f:ℕ→ℕ→ℕ).λ(n:ℕ).if n=0 then f(n) else f(n+1)","λ(f:ℕ→ℕ→ℕ). λ(n:ℕ). (if n=0 then f(0) else f(n+1))"),
 		Case("InnerKept","λ(f:ℕ→ℝ).λ(n:ℕ).[n≤3]*f(n)","λ(f:ℕ→ℝ). λ(n:ℕ). [n≤3]·f(n)"),
+		// Whether masks are there.
+		Case("DefinedMask","λ(p:ℕ→𝔹).λ(n:ℕ).defined([p(n)]*3)","λ(p:ℕ→𝔹). λ(n:ℕ). holds((n∈domain(p)))"),
+		Case("DefinedMaskKept","λ(p:ℕ→𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).defined([p(n)]*f(n))","λ(p:ℕ→𝔹). λ(f:ℕ→ℝ). λ(n:ℕ). defined([p(n)]·f(n))"),
+		Case("DefinedMaskOrder","λ(x:ℝ).λ(y:ℝ).defined([x≤y]*y⁻¹)","λ(x:ℝ). λ(y:ℝ). y<x∨y≠0"),
+		Case("DefinedMaskDomain","λ(f:ℕ→ℝ).λ(n:ℕ).[n≤3]*f(n)-[n≤3]*f(n)","λ(f:ℕ→ℝ). λ(n:{n:ℕ | 4≤n∨(holds((n∈domain(f))))}). (0:ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -623,6 +628,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("FloorDifference")==0) enforce((code.indexOf("natural_floor_difference")>=0)==(c.name!="FloorDifferenceKept"),c.name);
 		if(c.name.indexOf("GuardOf")==0) enforce((code.indexOf("Binding.guard_")>=0||code.indexOf("Binding.apply_guarded ")>=0)==(c.name!="GuardOfMaskKept"&&c.name!="GuardOfConjunctionKept"),c.name);
 		if(c.name.indexOf("Inner")==0) enforce((code.indexOf("Binding.value_active ")>=0||code.indexOf("Binding.test_active ")>=0)==(c.name!="InnerKept")&&(code.indexOf("Summation.range_active ")>=0)==(c.name=="InnerRow"||c.name=="InnerRowReversed"||c.name=="InnerRowClosed"),c.name);
+		if(c.name.indexOf("DefinedMask")==0) enforce((code.indexOf("Binding.defined_mask_parts ")>=0)==(c.name!="DefinedMaskKept"),c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

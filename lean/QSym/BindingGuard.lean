@@ -182,6 +182,11 @@ theorem conditional_active_right {α : Type} {p : Option Bool} {x u v : Option �
   · rw [h rfl]
   · rfl
 
+/-- A mask is there where its test is, and does not hold or its term is there. -/
+theorem defined_mask_parts {α : Type} [Zero α] (p : Option Bool) (v : Option α) :
+    definedValue (Value.mask p v) = Value.and (definedValue p) (Value.or (Value.not p) (definedValue v)) := by
+  rcases p with _ | _ | _ <;> rcases v with _ | v <;> rfl
+
 /-- Two values that a mask does not tell apart are the same where its test
 holds. -/
 theorem value_active {α : Type} [Zero α] {p : Option Bool} {u v : Option α}
