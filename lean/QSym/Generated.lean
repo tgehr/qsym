@@ -299,6 +299,13 @@ theorem r_real_collect (v_a : Option (Ty.denote .real)) (v_b : Option (Ty.denote
 
 #qsym_check_axioms r_real_collect
 
+theorem r_real_common_inverse (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_d : Option (Ty.denote .real)) :
+    Value.Refines (Value.add v_x (Value.mul v_y (Value.inv v_d))) (Value.mul (Value.add (Value.mul v_x v_d) v_y) (Value.inv v_d)) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_common_inverse
+
 theorem r_real_inv_mul (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
     Value.Refines (Value.inv (Value.mul v_x v_y)) (Value.mul (Value.inv v_x) (Value.inv v_y)) := qsym_cached% by
   cases v_x <;> cases v_y

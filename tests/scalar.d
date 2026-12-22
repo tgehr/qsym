@@ -26,6 +26,11 @@ struct Case{ string name; Term input,expected; bool expand; }
 		Case("DoubleInverse",a.inv(a.inv(x)),x),
 		Case("Factors",a.mul(x,a.inv(a.mul(x,y))),a.inv(y)),
 		Case("PolynomialDivision",a.div(a.sub(a.pow(x,2),one),a.sub(x,one)),a.add(x,one)),
+		// A sum read over the inverse of one of its summands, where the
+		// numerator takes the inverted term along.
+		Case("CommonInverse",a.add(a.inv(a.add(x,one)),a.div(x,a.add(x,one))),one),
+		Case("CommonInverseDifference",a.sub(one,a.div(x,a.add(x,one))),a.inv(a.add(x,one))),
+		Case("CommonInverseProduct",a.mul(a.add(x,two),a.sub(one,a.inv(a.add(x,two)))),a.add(x,one)),
 		Case("ComplexConstant",a.pow(a.complex(1,1),2),a.complex(0,2)),
 		Case("ComplexPower",a.pow(a.complex(1,1),5),a.complex(-4,-4)),
 		Case("ComplexLargePower",a.pow(a.complex(0,1),uint.max),a.complex(0,-1)),

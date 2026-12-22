@@ -41,6 +41,7 @@ equation real_mul_comm(x:ℝ,y:ℝ):x·y≡y·x;
 equation real_mul_unit(x:ℝ):x·1≡x;
 lemma real_distribute(x:ℝ,y:ℝ,z:ℝ):x·(y+z)⇒x·y+x·z;
 lemma real_collect(a:ℝ,b:ℝ,x:ℝ):a·x+b·x⇒(a+b)·x;
+lemma real_common_inverse(x:ℝ,y:ℝ,d:ℝ):x+y·d⁻¹⇒(x·d+y)·d⁻¹;
 lemma real_inv_mul(x:ℝ,y:ℝ):(x·y)⁻¹⇒x⁻¹·y⁻¹;
 lemma real_mul_inv(x:ℝ,y:ℝ):x⁻¹·y⁻¹⇒(x·y)⁻¹;
 lemma real_cancel_factor(x:ℝ,y:ℝ):(x·y)·x⁻¹⇒y;

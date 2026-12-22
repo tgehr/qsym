@@ -5,6 +5,7 @@ import qsym.budget:Budget,Limit;
 import qsym.embeddings:Embeddings;
 import qsym.subtypes:Subtypes;
 import qsym.engine:Engine;
+import qsym.generated.rules:instantiate,Law,Instance;
 import std.exception:enforce;
 @safe:
 
@@ -278,6 +279,88 @@ Result simplify(Arena a,Term input,Term[] facts,Options options=Options.init){
 			if(!budget.exhausted&&inverses(a,output)<inverses(a,result.output)&&nodes(a,output)<=nodes(a,result.output)){
 				result.certificate=d.trans(result.certificate,step,context);
 				result.output=output;
+			}
+		}catch(Limit e){}
+	}
+	// A sum among whose summands is a product with the inverse of a term d
+	// that is not a literal, read over that inverse: x+y·d⁻¹ as (x·d+y)·d⁻¹,
+	// so that the numerator takes d along, as 1-m·(m+1)⁻¹ reads (m+1)⁻¹,
+	// (m+1)⁻¹+m·(m+1)⁻¹ reads 1 and (m+2)·(1-(m+2)⁻¹) reads m+1. The sums
+	// are read in ℝ, with the embeddings spread over them; each is tried in
+	// turn, the term normalized around it, and the first where summands and
+	// occurrences of variables cancel, with no more inverses and nodes, is
+	// taken, not one that only factors the inverse out, as (exp(b)-1)·b⁻¹
+	// would; in terms of at most 160 nodes, at most six sums. The domain is
+	// read apart.
+	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&inverses(a,result.output)&&nodes(a,result.output)<=160){
+		scope(exit) budget.exhausted=false;
+		try{
+			if(context) throw new Limit;
+			auto embeddings=new Embeddings(a,d,budget);
+			auto start=a.castTo(result.output,a.sort(root));
+			if(a.sort(start)!=Sort.real_) throw new Limit;
+			auto lifted=embeddings.expand(start,context),u=lifted.after;
+			struct Candidate{ Term sum; Instance instance; }
+			Candidate[] candidates;
+			Term product(Operand[] factors){
+				if(!factors.length) return a.real_(1);
+				return factors.length==1&&factors[0].count==1?factors[0].term:a.region(Op.mul,Sort.real_,factors);
+			}
+			foreach(id;a.viewPostorder(u)){
+				if(candidates.length>=6) break;
+				auto t=a.at(id),n=a.view(t);
+				if(n.op!=Op.add||a.sort(t)!=Sort.real_) continue;
+				auto summands=a.multisetTerms(a.multiset(t,Op.add));
+				foreach(k,e;summands){
+					if(candidates.length>=6) break;
+					auto f=a.view(e.term);
+					Operand[] factors=f.op==Op.mul?a.multisetTerms(a.multiset(e.term,Op.mul)):[Operand(e.term,1)];
+					foreach(j,g;factors){
+						auto v=a.view(g.term); if(v.op!=Op.inv) continue;
+						auto denominator=a.viewChild(g.term,0); if(a.isNumber(denominator)) continue;
+						auto rest=factors.dup; if(rest[j].count>1) --rest[j].count; else rest=rest[0..j]~rest[j+1..$];
+						auto others=summands.dup; if(others[k].count>1) --others[k].count; else others=others[0..k]~others[k+1..$];
+						if(!others.length) continue;
+						auto x=others.length==1&&others[0].count==1?others[0].term:a.region(Op.add,Sort.real_,others);
+						auto instance=instantiate(a,Law.real_common_inverse,[x,product(rest),denominator]);
+						if(instance.before!=t) continue;
+						candidates~=Candidate(t,instance); break;
+					}
+				}
+			}
+			// The term with the sum read so wherever it occurs.
+			Proof replaced(Term t,Term target,Proof inner,uint depth){
+				if(t==target) return inner;
+				auto n=a.view(t);
+				if(depth>=128||!arithmetic(n)) return d.refl(t,context);
+				bool inside; foreach(id;a.viewPostorder(t)) if(a.at(id)==target){ inside=true; break; }
+				if(!inside) return d.refl(t,context);
+				Proof[] children; bool any;
+				foreach(i;0..n.arity){ auto p=replaced(a.viewChild(t,cast(uint)i),target,inner,depth+1); any=any||p.after!=p.before; children~=p; }
+				return any?d.congr(t,children,context):d.refl(t,context);
+			}
+			foreach(c;candidates){
+				auto remaining=budget.remaining;
+				try{
+					auto step=replaced(u,c.sum,d.rule(c.instance,[],context),0);
+					auto normalized=engine.go(step.after,context);
+					auto proof=d.trans(d.trans(lifted,step,context),normalized,context),output=normalized.after;
+					while(numeric(a.sort(output))){
+						auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
+						if(a.sort(lower)==a.sort(output)) break;
+						auto q=engine.go(lower,context);
+						auto down=d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context);
+						proof=d.trans(proof,embeddings.lift(down,a.sort(root),context),context);
+						output=q.after;
+					}
+					if(!budget.exhausted&&inverses(a,output)<=inverses(a,result.output)&&nodes(a,output)<=nodes(a,result.output)&&
+						allSummands(a,output)<allSummands(a,result.output)&&occurrences(a,output)<occurrences(a,result.output)){
+						result.certificate=d.trans(result.certificate,proof,context);
+						result.output=output;
+						break;
+					}
+				}catch(Limit e){}
+				budget.exhausted=false; budget.remaining=remaining;
 			}
 		}catch(Limit e){}
 	}

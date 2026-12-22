@@ -265,7 +265,7 @@ private Case[] cases(){
 		Case("DescendingComplex","μ(f:ℕ×ℂ→ℂ).λ(p:ℕ×ℂ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,ⅈ*get(p,1)+get(p,0)))","λ(p:ℕ×ℂ). (get(p,1))·ⅈ^(get(p,0))+(-(1/2+1/2·ⅈ)·(get(p,0))-1/2·ⅈ)·ⅈ^(get(p,0))+1/2·ⅈ"),
 		Case("DescendingStepTest","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≠0 then f((get(p,0) sub 1,get(p,1)+get(p,0))) else get(p,1)","λ(p:ℕ×ℝ). (get(p,1))+(get(p,0))·(1/2·(get(p,0))+1/2)"),
 		Case("DescendingBaseRow","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then 2*get(p,1)+1 else f((get(p,0) sub 1,get(p,1)*get(p,0)))","λ(p:ℕ×ℝ). 2·(get(p,1))·tgamma((get(p,0))+1)+1"),
-		Case("DescendingParameter","λ(x:ℝ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,x*get(p,1)+get(p,0)))","λ(x:ℝ). λ(p:ℕ×ℝ). (get(p,1))·x^(get(p,0))+[x≠1]·(((-x·(x-1)⁻¹+1)·(x-1)⁻¹+(x-1)⁻¹·(get(p,0)))·x^(get(p,0))-(-x·(x-1)⁻¹+1)·(x-1)⁻¹)+[x=1]·((get(p,0))·(1/2·(get(p,0))+1/2))"),
+		Case("DescendingParameter","λ(x:ℝ).μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,x*get(p,1)+get(p,0)))","λ(x:ℝ). λ(p:ℕ×ℝ). (get(p,1))·x^(get(p,0))+[x≠1]·(((x-1)⁻¹·(get(p,0))-((x-1)^2)⁻¹)·x^(get(p,0))+((x-1)^2)⁻¹)+[x=1]·((get(p,0))·(1/2·(get(p,0))+1/2))"),
 		Case("DescendingMaskForce","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+(if get(p,0)>2 then 1 else 0)))","λ(p:ℕ×ℝ). (get(p,1))·2^(get(p,0))+4·2^floorN((get(p,0))-2)-4"),
 		Case("DescendingHarmonic","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+1/get(p,0)))","λ(p:ℕ×ℝ). (get(p,1))+(∑(x:ℕ). [x<get(p,0)]·(((x+1)⁻¹:ℝ)))"),
 		Case("DescendingApplied","λ(n:ℕ).(μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)*get(p,0))))((n,1))","λ(n:ℕ). tgamma(n+1)"),
@@ -545,7 +545,7 @@ private Case[] cases(){
 		// A forcing that reads the parameter: the partial sums are sums over
 		// a range whose summands read it.
 		Case("BoundLinearForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n*c","λ(c:ℝ). λ(n:ℕ). (c·(1/2)·n+c·(1/2))·n"),
-		Case("BoundGeometricForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+c^n","λ(c:ℝ). λ(n:ℕ). [c≠1]·(c·(c-1)⁻¹·c^n-c·(c-1)⁻¹)+[c=1]·n+1"),
+		Case("BoundGeometricForcing","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+c^n","λ(c:ℝ). λ(n:ℕ). [c≠1]·((c·c^n-c)·(c-1)⁻¹)+[c=1]·n+1"),
 		Case("BoundLateStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then c else f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [n≤1]·c+[2≤n]·(c+n-2)"),
 		Case("BoundTwoParameters","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else f(n sub 1)+b","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). b·n+a"),
 		// Constants that choose by Boolean parameters.
