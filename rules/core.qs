@@ -1993,6 +1993,57 @@ lemma rational_mask_removable(p:𝔹,x:ℚ):[p]*x⇒x when p∨x=0,defined(x);
 lemma rational_mask_absorbed(p:𝔹,x:ℚ,y:ℚ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
 lemma rational_mask_absorbed_reversed(p:𝔹,x:ℚ,y:ℚ):[¬p]*y+[p]*x⇒x when p∨x=y,defined(x);
 
+# A known bound of a term by a literal decides its tests against others. The
+# lemmas are only asked for with such a bound.
+lemma natural_capped_weaker(x:ℕ,a:ℕ,b:ℕ):x≤a⇒true when x≤b,b≤a,defined(b);
+lemma natural_capped_excludes(x:ℕ,a:ℕ,b:ℕ):a≤x⇒false when x≤b,b<a,defined(b);
+lemma natural_capped_apart(x:ℕ,c:ℤ,b:ℕ):toℤ(x)+c≠0⇒true when x≤b,toℤ(b)+c<0,defined(b);
+lemma natural_floored_weaker(x:ℕ,a:ℕ,b:ℕ):a≤x⇒true when b≤x,a≤b,defined(b);
+lemma natural_floored_excludes(x:ℕ,a:ℕ,b:ℕ):x≤a⇒false when b≤x,a<b,defined(b);
+lemma natural_floored_apart(x:ℕ,c:ℤ,b:ℕ):toℤ(x)+c≠0⇒true when b≤x,0<toℤ(b)+c,defined(b);
+lemma integer_capped_weaker(x:ℤ,a:ℤ,b:ℤ):x≤a⇒true when x≤b,b≤a,defined(b);
+lemma integer_capped_excludes(x:ℤ,a:ℤ,b:ℤ):a≤x⇒false when x≤b,b<a,defined(b);
+lemma integer_capped_apart(x:ℤ,c:ℤ,b:ℤ):x+c≠0⇒true when x≤b,b+c<0,defined(b);
+lemma integer_floored_weaker(x:ℤ,a:ℤ,b:ℤ):a≤x⇒true when b≤x,a≤b,defined(b);
+lemma integer_floored_excludes(x:ℤ,a:ℤ,b:ℤ):x≤a⇒false when b≤x,a<b,defined(b);
+lemma integer_floored_apart(x:ℤ,c:ℤ,b:ℤ):x+c≠0⇒true when b≤x,0<b+c,defined(b);
+lemma rational_capped_weaker(x:ℚ,a:ℚ,b:ℚ):x≤a⇒true when x≤b,b≤a,defined(b);
+lemma rational_capped_excludes(x:ℚ,a:ℚ,b:ℚ):a≤x⇒false when x≤b,b<a,defined(b);
+lemma rational_capped_apart(x:ℚ,c:ℚ,b:ℚ):x+c≠0⇒true when x≤b,b+c<0,defined(b);
+lemma rational_floored_weaker(x:ℚ,a:ℚ,b:ℚ):a≤x⇒true when b≤x,a≤b,defined(b);
+lemma rational_floored_excludes(x:ℚ,a:ℚ,b:ℚ):x≤a⇒false when b≤x,a<b,defined(b);
+lemma rational_floored_apart(x:ℚ,c:ℚ,b:ℚ):x+c≠0⇒true when b≤x,0<b+c,defined(b);
+lemma natural_floored_nonzero(x:ℕ,b:ℕ):nonzeroN(x)⇒true when b≤x,0<b,defined(b);
+lemma natural_floored_positive(x:ℕ,b:ℕ):toℤ(x)≠0⇒true when b≤x,0<b,defined(b);
+# A sum against one of its two terms.
+rewrite integer_sum_le_term_left(x:ℤ,t:ℤ):x+t≤x⇒t≤0;
+rewrite integer_term_le_sum_left(x:ℤ,t:ℤ):x≤x+t⇒0≤t;
+rewrite integer_sum_lt_term_left(x:ℤ,t:ℤ):x+t<x⇒t<0;
+rewrite integer_term_lt_sum_left(x:ℤ,t:ℤ):x<x+t⇒0<t;
+rewrite integer_sum_le_term_right(x:ℤ,t:ℤ):t+x≤x⇒t≤0;
+rewrite integer_term_le_sum_right(x:ℤ,t:ℤ):x≤t+x⇒0≤t;
+rewrite integer_sum_lt_term_right(x:ℤ,t:ℤ):t+x<x⇒t<0;
+rewrite integer_term_lt_sum_right(x:ℤ,t:ℤ):x<t+x⇒0<t;
+rewrite rational_sum_le_term_left(x:ℚ,t:ℚ):x+t≤x⇒t≤0;
+rewrite rational_term_le_sum_left(x:ℚ,t:ℚ):x≤x+t⇒0≤t;
+rewrite rational_sum_lt_term_left(x:ℚ,t:ℚ):x+t<x⇒t<0;
+rewrite rational_term_lt_sum_left(x:ℚ,t:ℚ):x<x+t⇒0<t;
+rewrite rational_sum_le_term_right(x:ℚ,t:ℚ):t+x≤x⇒t≤0;
+rewrite rational_term_le_sum_right(x:ℚ,t:ℚ):x≤t+x⇒0≤t;
+rewrite rational_sum_lt_term_right(x:ℚ,t:ℚ):t+x<x⇒t<0;
+rewrite rational_term_lt_sum_right(x:ℚ,t:ℚ):x<t+x⇒0<t;
+rewrite natural_sum_le_term_left(x:ℕ,t:ℕ):x+t≤x⇒toℤ(t)=0;
+rewrite natural_sum_lt_term_left(x:ℕ,t:ℕ):x+t<x⇒false;
+rewrite natural_term_lt_sum_left(x:ℕ,t:ℕ):x<x+t⇒toℤ(t)≠0;
+rewrite natural_sum_le_term_right(x:ℕ,t:ℕ):t+x≤x⇒toℤ(t)=0;
+rewrite natural_sum_lt_term_right(x:ℕ,t:ℕ):t+x<x⇒false;
+rewrite natural_term_lt_sum_right(x:ℕ,t:ℕ):x<t+x⇒toℤ(t)≠0;
+# The inverse of a sum with an inverse has one inverse less.
+rewrite real_inverse_of_inverse_sum(x:ℝ,y:ℝ):(x⁻¹+y)⁻¹⇒x*(1+x*y)⁻¹;
+rewrite rational_inverse_of_inverse_sum_left(x:ℚ,y:ℚ):(x⁻¹+y)⁻¹⇒x*(1+x*y)⁻¹;
+rewrite rational_inverse_of_inverse_sum_right(x:ℚ,y:ℚ):(y+x⁻¹)⁻¹⇒x*(1+x*y)⁻¹;
+rewrite natural_term_le_sum_right(x:ℕ,t:ℕ):x≤t+x⇒true;
+
 # A power at a difference, for the sums over what is taken off.
 lemma rational_power_complement(x:ℚ,n:ℕ,k:ℕ):powQN(x,n sub k)⇒powQN(x,n)*powQN(x⁻¹,k) when x≠0;
 lemma real_power_complement(x:ℝ,n:ℕ,k:ℕ):powRN(x,n sub k)⇒powRN(x,n)*powRN(x⁻¹,k) when x≠0;

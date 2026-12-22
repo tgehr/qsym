@@ -566,7 +566,7 @@ package final class Engine{
 			remember(truths,k,result); return true;
 		}
 		if(naturalGrowth(t,ctx,result)||productBound(t,ctx,result)){ remember(truths,k,result); return true; }
-		if(naturalOrder(t,ctx,result)||knownDiscrete(t,ctx,result)&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
+		if(naturalOrder(t,ctx,result)||(knownDiscrete(t,ctx,result)||literalBound(t,ctx,result))&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
 		auto p=go(t,ctx,true);
 		if(p.after==a.boolean(true)){ result=p; remember(truths,k,result); return true; }
 		if(p.after!=t){
@@ -1144,6 +1144,44 @@ package final class Engine{
 		if(p==a.not_(q)&&point(q,y)) return agrees(of([Law.init,Law.init,Law.natural_mask_absorbed_reversed,Law.integer_mask_absorbed_reversed,Law.rational_mask_absorbed_reversed]),[q,y,x],result);
 		return false;
 	}
+	// A test of a natural, an integer or a rational against a literal that a
+	// known bound of it by a literal decides: one that is weaker or excluded, or
+	// whether it is a literal beyond the bound.
+	private bool literalBound(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(!ctx||n.op!=Op.builtin) return false;
+		enum:ubyte{ upper,lower,apart,nonzero,positive } ubyte kind; Term x,literal; Rational c;
+		bool number(Term u,out Rational q){ if(!a.isNumber(u)||!a.number(u).im.zero) return false; q=a.number(u).re; return true; }
+		// The bound of a term that a comparison states, from above or from below.
+		bool bound(Node m,out Term y,out Term b,out Rational q,out bool above){
+			if(m.op!=Op.builtin||m.value!=Builtin.leN&&m.value!=Builtin.leZ&&m.value!=Builtin.leQ) return false;
+			if(number(a.at(m.b),q)){ y=a.at(m.a); b=a.at(m.b); above=true; return !a.isNumber(y); }
+			if(!number(a.at(m.a),q)) return false; y=a.at(m.b); b=a.at(m.a); return true;
+		}
+		bool above; if(bound(n,x,literal,c,above)) kind=above?upper:lower;
+		else if(n.value==Builtin.nonzeroN){ kind=nonzero; x=a.at(n.a); }
+		else if(n.value==Builtin.nonzeroZ||n.value==Builtin.nonzeroQ){
+			auto m=a.view(a.at(n.a)); kind=apart;
+			if(m.op==Op.builtin&&m.value==Builtin.castNZ){ kind=positive; x=a.at(m.a); }
+			else if(m.op==Op.builtin&&(m.value==Builtin.addZ||m.value==Builtin.addQ)&&number(a.at(m.b),c)){ x=a.at(m.a); literal=a.at(m.b); c=-c; auto v=a.view(x); if(v.op==Op.builtin&&v.value==Builtin.castNZ) x=a.at(v.a); }
+			else return false;
+		}else return false;
+		auto s=a.sort(x); Law of(Law natural,Law integer,Law rational){ return s==Sort.natural?natural:s==Sort.integer?integer:rational; }
+		foreach(f;known(ctx)){
+			if(!f.known||f.after!=a.boolean(true)) continue;
+			budget.spend(); Term y,b; Rational q; bool up; if(!bound(a.view(f.before),y,b,q,up)||y!=x) continue;
+			Law law; Term[] bindings=[x,literal,b];
+			if(kind==upper&&up&&q<=c) law=of(Law.natural_capped_weaker,Law.integer_capped_weaker,Law.rational_capped_weaker);
+			else if(kind==lower&&up&&q<c) law=of(Law.natural_capped_excludes,Law.integer_capped_excludes,Law.rational_capped_excludes);
+			else if(kind==apart&&up&&q<c) law=of(Law.natural_capped_apart,Law.integer_capped_apart,Law.rational_capped_apart);
+			else if(kind==lower&&!up&&c<=q) law=of(Law.natural_floored_weaker,Law.integer_floored_weaker,Law.rational_floored_weaker);
+			else if(kind==upper&&!up&&c<q) law=of(Law.natural_floored_excludes,Law.integer_floored_excludes,Law.rational_floored_excludes);
+			else if(kind==apart&&!up&&c<q) law=of(Law.natural_floored_apart,Law.integer_floored_apart,Law.rational_floored_apart);
+			else if((kind==nonzero||kind==positive)&&!up&&q>Rational(0)){ law=kind==nonzero?Law.natural_floored_nonzero:Law.natural_floored_positive; bindings=[x,b]; }
+			else continue;
+			auto i=instantiate(a,law,bindings); if(i.before==t&&instanceProof(i,ctx,result)) return true;
+		}
+		return false;
+	}
 	/// The variable of Options.splitExponents.
 	package uint splitExponents=uint.max;
 	private bool splitPower(Term t,uint ctx,out Proof result){
@@ -1600,6 +1638,17 @@ package final class Engine{
 					memoize(k,p); return p;
 				}
 			}
+			// The greater or the lesser of two terms whose order is decided by more
+			// than the search for premises, as that of the embeddings of n-1 and n.
+			if(!probe&&n.op==Op.builtin&&(n.value==Builtin.maxR||n.value==Builtin.minR)){
+				bool taken; foreach(law;n.value==Builtin.maxR?[Law.real_max_right,Law.real_max_left]:[Law.real_min_left,Law.real_min_right]){
+					auto i=instantiate(a,law,[a.at(n.a),a.at(n.b)]); auto asked=i.conditions[0].term; auto order=go(asked,ctx);
+					if(order.after!=a.boolean(true)){ auto wide=embeddings.expand(asked,ctx); if(wide.after!=asked) order=d.trans(wide,go(wide.after,ctx),ctx); }
+					if(order.after!=a.boolean(true)) continue;
+					p=d.trans(p,d.rule(i,[order],ctx),ctx); taken=true; break;
+				}
+				if(taken){ p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p; }
+			}
 			Proof across;
 			if(!probe&&joinAcross(current,ctx,across)){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
@@ -1634,7 +1683,7 @@ package final class Engine{
 			// What nothing else decides may follow from a known bound that is
 			// written with other sides.
 			Proof ordered;
-			if(!probe&&(knownOrder(current,ctx,ordered)||knownDiscrete(current,ctx,ordered))){ p=d.trans(p,ordered,ctx); memoize(k,p); return p; }
+			if(!probe&&(knownOrder(current,ctx,ordered)||knownDiscrete(current,ctx,ordered)||literalBound(current,ctx,ordered))){ p=d.trans(p,ordered,ctx); memoize(k,p); return p; }
 			// Premise normalization must not start another guarded search.
 			if(!probe&&(n.op==Op.mask||n.op==Op.and_||n.op==Op.or_)){
 				auto c=enter(ctx,a.at(n.a),n.op!=Op.or_);

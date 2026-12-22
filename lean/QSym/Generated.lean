@@ -2,6 +2,7 @@
 import QSym.Refinement
 import QSym.InverseBounds
 import QSym.InverseBoundsRational
+import QSym.InverseSum
 import QSym.PowerComplement
 import QSym.AxiomCheck
 import QSym.ProofCache
@@ -14230,6 +14231,385 @@ theorem r_rational_mask_absorbed_reversed (v_p : Option (Ty.denote .bool)) (v_x 
   all_goals qsym_rule
 
 #qsym_check_axioms r_rational_mask_absorbed_reversed
+
+theorem r_natural_capped_weaker (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.leN.apply v_b v_a) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leN.apply v_x v_a) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_capped_weaker
+
+theorem r_natural_capped_excludes (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.ltN.apply v_b v_a) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leN.apply v_a v_x) (some false) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_capped_excludes
+
+theorem r_natural_capped_apart (v_x : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.ltZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) v_c) (some ((0) : ℤ))) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_capped_apart
+
+theorem r_natural_floored_weaker (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.leN.apply v_a v_b) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leN.apply v_a v_x) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_floored_weaker
+
+theorem r_natural_floored_excludes (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltN.apply v_a v_b) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leN.apply v_x v_a) (some false) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_floored_excludes
+
+theorem r_natural_floored_apart (v_x : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) (Functions.addZ.apply (Functions.castNZ.apply v_b) v_c)) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) v_c)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_floored_apart
+
+theorem r_integer_capped_weaker (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.leZ.apply v_b v_a) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leZ.apply v_x v_a) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_capped_weaker
+
+theorem r_integer_capped_excludes (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.ltZ.apply v_b v_a) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leZ.apply v_a v_x) (some false) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_capped_excludes
+
+theorem r_integer_capped_apart (v_x : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.ltZ.apply (Functions.addZ.apply v_b v_c) (some ((0) : ℤ))) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply v_x v_c)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_capped_apart
+
+theorem r_integer_floored_weaker (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.leZ.apply v_a v_b) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leZ.apply v_a v_x) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_floored_weaker
+
+theorem r_integer_floored_excludes (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltZ.apply v_a v_b) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leZ.apply v_x v_a) (some false) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_floored_excludes
+
+theorem r_integer_floored_apart (v_x : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltZ.apply (some ((0) : ℤ)) (Functions.addZ.apply v_b v_c)) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply v_x v_c)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_floored_apart
+
+theorem r_rational_capped_weaker (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational)) (v_b : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_b v_a) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leQ.apply v_x v_a) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_capped_weaker
+
+theorem r_rational_capped_excludes (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational)) (v_b : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_b v_a) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leQ.apply v_a v_x) (some false) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_capped_excludes
+
+theorem r_rational_capped_apart (v_x : Option (Ty.denote .rational)) (v_c : Option (Ty.denote .rational)) (v_b : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply v_x v_b) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply (Functions.addQ.apply v_b v_c) (some (((0) : ℚ) / (1)))) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_x v_c)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_capped_apart
+
+theorem r_rational_floored_weaker (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational)) (v_b : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.leQ.apply v_a v_b) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leQ.apply v_a v_x) (some true) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_floored_weaker
+
+theorem r_rational_floored_excludes (v_x : Option (Ty.denote .rational)) (v_a : Option (Ty.denote .rational)) (v_b : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply v_a v_b) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.leQ.apply v_x v_a) (some false) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_floored_excludes
+
+theorem r_rational_floored_apart (v_x : Option (Ty.denote .rational)) (v_c : Option (Ty.denote .rational)) (v_b : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.leQ.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) (Functions.addQ.apply v_b v_c)) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_x v_c)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_floored_apart
+
+theorem r_natural_floored_nonzero (v_x : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltN.apply (some ((0) : ℕ)) v_b) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroN.apply v_x) (some true) := qsym_cached% by
+  cases v_x <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_floored_nonzero
+
+theorem r_natural_floored_positive (v_x : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_b v_x) (some true))
+    (hp1 : Value.Refines (Functions.ltN.apply (some ((0) : ℕ)) v_b) (some true))
+    (hp2 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.castNZ.apply v_x)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_floored_positive
+
+theorem r_integer_sum_le_term_left (v_x : Option (Ty.denote .integer)) (v_t : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.leZ.apply (Functions.addZ.apply v_x v_t) v_x) (Functions.leZ.apply v_t (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_sum_le_term_left
+
+theorem r_integer_term_le_sum_left (v_x : Option (Ty.denote .integer)) (v_t : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.leZ.apply v_x (Functions.addZ.apply v_x v_t)) (Functions.leZ.apply (some ((0) : ℤ)) v_t) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_term_le_sum_left
+
+theorem r_integer_sum_lt_term_left (v_x : Option (Ty.denote .integer)) (v_t : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.ltZ.apply (Functions.addZ.apply v_x v_t) v_x) (Functions.ltZ.apply v_t (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_sum_lt_term_left
+
+theorem r_integer_term_lt_sum_left (v_x : Option (Ty.denote .integer)) (v_t : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.ltZ.apply v_x (Functions.addZ.apply v_x v_t)) (Functions.ltZ.apply (some ((0) : ℤ)) v_t) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_term_lt_sum_left
+
+theorem r_integer_sum_le_term_right (v_x : Option (Ty.denote .integer)) (v_t : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.leZ.apply (Functions.addZ.apply v_t v_x) v_x) (Functions.leZ.apply v_t (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_sum_le_term_right
+
+theorem r_integer_term_le_sum_right (v_x : Option (Ty.denote .integer)) (v_t : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.leZ.apply v_x (Functions.addZ.apply v_t v_x)) (Functions.leZ.apply (some ((0) : ℤ)) v_t) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_term_le_sum_right
+
+theorem r_integer_sum_lt_term_right (v_x : Option (Ty.denote .integer)) (v_t : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.ltZ.apply (Functions.addZ.apply v_t v_x) v_x) (Functions.ltZ.apply v_t (some ((0) : ℤ))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_sum_lt_term_right
+
+theorem r_integer_term_lt_sum_right (v_x : Option (Ty.denote .integer)) (v_t : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.ltZ.apply v_x (Functions.addZ.apply v_t v_x)) (Functions.ltZ.apply (some ((0) : ℤ)) v_t) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_term_lt_sum_right
+
+theorem r_rational_sum_le_term_left (v_x : Option (Ty.denote .rational)) (v_t : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.leQ.apply (Functions.addQ.apply v_x v_t) v_x) (Functions.leQ.apply v_t (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_sum_le_term_left
+
+theorem r_rational_term_le_sum_left (v_x : Option (Ty.denote .rational)) (v_t : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.leQ.apply v_x (Functions.addQ.apply v_x v_t)) (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_t) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_term_le_sum_left
+
+theorem r_rational_sum_lt_term_left (v_x : Option (Ty.denote .rational)) (v_t : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.ltQ.apply (Functions.addQ.apply v_x v_t) v_x) (Functions.ltQ.apply v_t (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_sum_lt_term_left
+
+theorem r_rational_term_lt_sum_left (v_x : Option (Ty.denote .rational)) (v_t : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.ltQ.apply v_x (Functions.addQ.apply v_x v_t)) (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_t) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_term_lt_sum_left
+
+theorem r_rational_sum_le_term_right (v_x : Option (Ty.denote .rational)) (v_t : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.leQ.apply (Functions.addQ.apply v_t v_x) v_x) (Functions.leQ.apply v_t (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_sum_le_term_right
+
+theorem r_rational_term_le_sum_right (v_x : Option (Ty.denote .rational)) (v_t : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.leQ.apply v_x (Functions.addQ.apply v_t v_x)) (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_t) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_term_le_sum_right
+
+theorem r_rational_sum_lt_term_right (v_x : Option (Ty.denote .rational)) (v_t : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.ltQ.apply (Functions.addQ.apply v_t v_x) v_x) (Functions.ltQ.apply v_t (some (((0) : ℚ) / (1)))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_sum_lt_term_right
+
+theorem r_rational_term_lt_sum_right (v_x : Option (Ty.denote .rational)) (v_t : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.ltQ.apply v_x (Functions.addQ.apply v_t v_x)) (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_t) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_term_lt_sum_right
+
+theorem r_natural_sum_le_term_left (v_x : Option (Ty.denote .natural)) (v_t : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.addN.apply v_x v_t) v_x) (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v_t))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sum_le_term_left
+
+theorem r_natural_sum_lt_term_left (v_x : Option (Ty.denote .natural)) (v_t : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply (Functions.addN.apply v_x v_t) v_x) (some false) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sum_lt_term_left
+
+theorem r_natural_term_lt_sum_left (v_x : Option (Ty.denote .natural)) (v_t : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply v_x (Functions.addN.apply v_x v_t)) (Functions.nonzeroZ.apply (Functions.castNZ.apply v_t)) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_term_lt_sum_left
+
+theorem r_natural_sum_le_term_right (v_x : Option (Ty.denote .natural)) (v_t : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.addN.apply v_t v_x) v_x) (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply v_t))) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sum_le_term_right
+
+theorem r_natural_sum_lt_term_right (v_x : Option (Ty.denote .natural)) (v_t : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply (Functions.addN.apply v_t v_x) v_x) (some false) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_sum_lt_term_right
+
+theorem r_natural_term_lt_sum_right (v_x : Option (Ty.denote .natural)) (v_t : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply v_x (Functions.addN.apply v_t v_x)) (Functions.nonzeroZ.apply (Functions.castNZ.apply v_t)) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_term_lt_sum_right
+
+theorem r_real_inverse_of_inverse_sum (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Value.inv (Value.add (Value.inv v_x) v_y)) (Value.mul v_x (Value.inv (Value.add (some (((1) : Int) : ℝ)) (Value.mul v_x v_y)))) := qsym_cached% by
+  exact Value.refines_real_inverse_of_inverse_sum v_x v_y
+
+#qsym_check_axioms r_real_inverse_of_inverse_sum
+
+theorem r_rational_inverse_of_inverse_sum_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.invQ.apply (Functions.addQ.apply (Functions.invQ.apply v_x) v_y)) (Functions.mulQ.apply v_x (Functions.invQ.apply (Functions.addQ.apply (some (((1) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)))) := qsym_cached% by
+  exact Value.refines_rational_inverse_of_inverse_sum_left v_x v_y
+
+#qsym_check_axioms r_rational_inverse_of_inverse_sum_left
+
+theorem r_rational_inverse_of_inverse_sum_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.invQ.apply (Functions.addQ.apply v_y (Functions.invQ.apply v_x))) (Functions.mulQ.apply v_x (Functions.invQ.apply (Functions.addQ.apply (some (((1) : ℚ) / (1))) (Functions.mulQ.apply v_x v_y)))) := qsym_cached% by
+  exact Value.refines_rational_inverse_of_inverse_sum_right v_x v_y
+
+#qsym_check_axioms r_rational_inverse_of_inverse_sum_right
+
+theorem r_natural_term_le_sum_right (v_x : Option (Ty.denote .natural)) (v_t : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply v_x (Functions.addN.apply v_t v_x)) (some true) := qsym_cached% by
+  cases v_x <;> cases v_t
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_term_le_sum_right
 
 theorem r_rational_power_complement (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.nonzeroQ.apply v_x) (some true)) :

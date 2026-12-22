@@ -450,6 +450,18 @@ private Case[] cases(){
 		Case("RemovableExponential","λ(a:ℝ).if a=0 then 1 else exp(a)","λ(a:ℝ). exp(a)"),
 		Case("RemovableNot","λ(a:ℝ).[a≠1]·(a^2+1)+[a=1]·3","λ(a:ℝ). [a≠1]·(a^2+1)+[a=1]·3"),
 		Case("RemovablePartial","λ(a:ℝ).[a≠0]·(1/a)","λ(a:ℝ). [a≠0]·a⁻¹"),
+		// Tests against literals under a known bound, and the orders that these give.
+		Case("BoundedNaturalWeaker","λ(n:ℕ).[n≤8]*[n≤10]","λ(n:ℕ). [n≤8]"),
+		Case("BoundedNaturalExcluded","λ(n:ℕ).[n≤8]*(if 10<n then 1 else 3)","λ(n:ℕ). [n≤8]·3"),
+		Case("BoundedNaturalApart","λ(n:ℕ).[4≤n]*(if n=3 then 1 else 3)","λ(n:ℕ). [4≤n]·3"),
+		Case("BoundedNaturalPositive","λ(n:ℕ).[4≤n]*(if n=0 then 1 else n)","λ(n:ℕ). [4≤n]·n"),
+		Case("BoundedInteger","λ(i:ℤ).[i≤8]*(if i≤10 then i else 0)","λ(i:ℤ). [i≤8]·i"),
+		Case("BoundedMaximum","λ(n:ℕ).max(n,n+1)","λ(n:ℕ). (n+1:ℝ)"),
+		Case("BoundedMaximumBelow","λ(n:ℕ).[n≠0]*max(n sub 1,n)","λ(n:ℕ). (n:ℝ)"),
+		Case("BoundedMinimum","λ(n:ℕ).[n≤5]*min(n,7)","λ(n:ℕ). ([n≤5]·n:ℝ)"),
+		Case("BoundedTermOfSum","λ(i:ℤ).λ(j:ℤ).i+j≤i","λ(i:ℤ). λ(j:ℤ). j≤0"),
+		Case("BoundedNaturalTermOfSum","λ(n:ℕ).λ(m:ℕ).n+m≤n","λ(n:ℕ). λ(m:ℕ). m=0"),
+		Case("InverseOfInverseSum","λ(x:ℝ).(1/x+1)⁻¹","λ(x:{x:ℝ | x≠0∧x≠-1}). x·(x+1)⁻¹"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
