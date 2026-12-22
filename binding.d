@@ -19479,6 +19479,37 @@ final class Bindings{
 	BindingResult normalize(BoundTerm term,uint budget=4096,bool domains=false){
 		return normalizeImpl(term,budget,domains,0);
 	}
+	// What an isolated search for the normal form of a term found within a
+	// budget, and whether a search inside it ended for lack of one.
+	private struct SearchOutcome{ uint output=uint.max,steps,budget; bool exhausted,cut; }
+	// The outcomes so far, for the term and the state of the readings that were
+	// under way, and the numbers of these states. A search asks many others,
+	// which ask the same ones again and again.
+	private SearchOutcome[ulong] searches;
+	private uint[immutable(uint)[]] searchStates;
+	// The number of searches that ended for lack of budget.
+	private uint searchesCut;
+	private uint searchState(bool domains){
+		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,openGuards>0,
+			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,rangeExpansionLimit];
+		foreach(list;[unpeeled,unthresholded,asTheyAre,reflected]) s~=cast(uint)list.length~list;
+		auto key=s.idup,known=key in searchStates; if(known) return *known;
+		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
+	}
+	// One that is known is taken where it had enough budget, and as much as now
+	// if a search inside it had not, or where it had none left and has no more
+	// now.
+	private SearchOutcome searched(BoundTerm query,uint budget,bool domains){
+		auto key=cast(ulong)searchState(domains)<<32|query.id;
+		if(auto known=key in searches) if(known.exhausted?budget<=known.budget:known.steps<budget&&(!known.cut||budget<=known.budget)){
+			if(known.exhausted||known.cut) ++searchesCut;
+			return *known;
+		}
+		auto before=searchesCut,trial=this.normalize(query,budget,domains);
+		auto outcome=SearchOutcome(trial.output.id,trial.steps,budget,trial.exhausted,searchesCut!=before);
+		if(trial.exhausted) ++searchesCut;
+		searches[key]=outcome; return outcome;
+	}
 	// A finite kernel can expand into a tree that leaves no budget for
 	// its continuation, or distribute a residual recursion across many
 	// branches. Try keeping the rows intact for the outer observation.
@@ -19867,12 +19898,12 @@ final class Bindings{
 			if(cached.output!=uint.max) return cached.output;
 			auto known=(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:whole?wholeTrials:forwardTrials).get(query.id,uint.max);
 			if(known!=uint.max) return known;
-			if(!forwardSearch) return uint.max;
-			auto trial=this.normalize(query,forwardSearch,domains);
+			if(!forwardSearch){ ++searchesCut; return uint.max; }
+			auto trial=searched(query,forwardSearch,domains);
 			forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
 			if(trial.exhausted) return uint.max;
-			(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:whole?wholeTrials:forwardTrials).set(query.id,trial.output.id);
-			return trial.output.id;
+			(asItIs?unpeeledTrials:plain?unthresholdedTrials:off?offTrials:whole?wholeTrials:forwardTrials).set(query.id,trial.output);
+			return trial.output;
 		}
 		bool matchesForward(BoundTerm test,BoundTerm wanted){ return tryForward(test)==wanted.id; }
 		// The term with a node of its own scope replaced, and with a proof of
@@ -30008,9 +30039,9 @@ final class Bindings{
 				{
 					auto rowsOutside=massRows; massRows=0; ++standardMasses;
 					scope(exit){ --standardMasses; massRows=rowsOutside; }
-					auto trial=this.normalize(t,forwardSearch,domains);
+					auto trial=searched(t,forwardSearch,domains);
 					forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
-					if(!trial.exhausted&&!containsFixed(trial.output.id)) return miss;
+					if(!trial.exhausted&&!containsFixed(trial.output)) return miss;
 				}
 				auto outer=context(recursion),source=lambda(fn),arg=fv.fields[0],reals=scalarType(Sort.real_);
 				auto massType=pool.function_(arg,reals);
@@ -30696,9 +30727,9 @@ final class Bindings{
 				{
 					auto rowsOutside=massRows; massRows=0; ++standardMasses;
 					scope(exit){ --standardMasses; massRows=rowsOutside; }
-					auto trial=this.normalize(t,forwardSearch,domains);
+					auto trial=searched(t,forwardSearch,domains);
 					forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
-					if(!trial.exhausted&&!containsFixed(trial.output.id)) return miss;
+					if(!trial.exhausted&&!containsFixed(trial.output)) return miss;
 				}
 				auto source=lambda(fn),arg=fv.fields[0],pairType=multiplied?reals:pool.tuple(second?[reals,reals,reals]:[reals,reals]);
 				auto pairsType=pool.function_(arg,pairType),momentType=pool.function_(arg,reals);
@@ -31310,9 +31341,9 @@ final class Bindings{
 					// Read last, as the masses are.
 					auto rowsOutside=massRows; massRows=0; ++standardMasses;
 					scope(exit){ --standardMasses; massRows=rowsOutside; }
-					auto trial=this.normalize(t,forwardSearch,domains);
+					auto trial=searched(t,forwardSearch,domains);
 					forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
-					if(!trial.exhausted&&!containsFixed(trial.output.id)) return miss;
+					if(!trial.exhausted&&!containsFixed(trial.output)) return miss;
 				}
 				BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
 				BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(z,z,true),[x,y]); }
