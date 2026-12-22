@@ -4599,6 +4599,12 @@ private Case[] cases(){
 	Case("RandomSecondParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (p^2·n-p^2+p)·n"),
 	// The variance of the number of successes, n·p·(1-p).
 	Case("RandomSecondParameterVariance","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))-massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))^2","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). -p^2·n+p·n"),
+	// A geometric waiting time, of infinite support, drawn before the call
+	// below the argument: its unfolding reads the recursion only below its
+	// argument, so that its masses are read as those of a program, the mass of
+	// the draw times that of the call.
+	Case("RandomGeometricKernelMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/2,δ(1)),scaleD(1/2,bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+t))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("RandomGeometricSumKernelMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ).scaleD((1/2)^(k+1),δ(k))),λ(t:ℕ).bindD(f(n sub 1),λ(v:ℕ).δ(v+t))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	// Real points: the second moment reads the point itself, squared.
 	Case("RandomSecondReal","λ(n:ℕ).massD(weightD(λ(x:ℝ).x^2,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(2*v)),scaleD(1/2,δ(v/2)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((17/8)^n:ℝ)"),
 	Case("RandomSecondRealShift","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v:ℝ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+5/4)+1:ℝ)"),
@@ -9003,6 +9009,9 @@ private void run(string directory){
 			enforce(certificate.indexOf("UnderMask.same")>=0,c.name~" rows with the masks inside the mask of the row dropped");
 		if(c.name.indexOf("RandomUrn")==0) enforce(certificate.indexOf("Recursion.fixed_mass_at ")>=0,c.name~" masses of kernels whose weights read the argument and the point");
 		if(c.name.indexOf("RandomCoinUrn")==0) enforce(certificate.indexOf("Recursion.fixed_draw_mass ")>=0,c.name~" masses of a draw whose kernels read the argument");
+		if(c.name=="RandomGeometricKernelMass"||c.name=="RandomGeometricSumKernelMass")
+			enforce(certificate.indexOf("Recursion.fixed_pickC_mass_at ")>=0,c.name~" masses read through a program with closed draws");
+		if(c.name=="RandomGeometricSumKernelMass") enforce(certificate.indexOf("SummationLinearity.factor_shift")>=0,c.name~" a factor out of a series of shifted powers");
 		if(c.name=="RandomInsertionDoubledMean") enforce(certificate.indexOf("SummationCast.range_castQR ")>=0,c.name~" sums of embeddings read in ℚ");
 		if(c.name=="RandomInsertionInversionsSecond"||c.name=="RandomInsertionComparisonsSecond")
 			enforce(certificate.indexOf("Recursion.fixed_pick_second ")>=0&&certificate.indexOf("UnderMask.same")>=0,c.name~" second moments through the rows inside their finite sums");

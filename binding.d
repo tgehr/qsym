@@ -2922,6 +2922,9 @@ final class Bindings{
 		if(depth_>=256) return false;
 		auto q=nodes[id];
 		bool free(uint x){ return !depends(at(x),index); }
+		// Read for the admission of a recursion that draws from distributions
+		// that read no call: such a part, of any support, is one draw.
+		if(pickClosedDraws&&free(id)&&pool.view(types[q.type]).kind==TypeKind.distribution) return true;
 		switch(q.op){
 			case BoundOp.distributionDirac:return free(q.a);
 			case BoundOp.distributionZero:return true;
@@ -3034,6 +3037,22 @@ final class Bindings{
 		if(n.op==BoundOp.lambda||n.op==BoundOp.fixed||n.op==BoundOp.set) ++index;
 		foreach(child;[n.a,n.b,n.c]) if(child!=uint.max&&!sampledAtCurrentState(child,index,samples)) return false;
 		return true;
+	}
+	/// A recursion on the naturals whose body is a program that calls it below
+	/// its argument and draws, besides naturals below it, from distributions
+	/// that read no call, of any support, as a geometric waiting time.
+	private bool pickClosedDraws;
+	/// A recursion admitted as a program with closed draws: not a program, nor
+	/// one that draws naturals below its argument, nor a draw.
+	private bool closedPickFixed(uint fn){
+		return nodes[fn].op==BoundOp.lambda&&!programBody(at(fn))&&!pickRecursion(fn)&&!drawShaped(nodes[fn].a,1,0,true)&&closedPickRecursion(fn);
+	}
+	private bool closedPickRecursion(uint fn){
+		auto f=nodes[fn]; if(f.op!=BoundOp.lambda) return false;
+		auto v=pool.view(type(at(fn))); if(v.kind!=TypeKind.function_||v.fields[0]!=scalarType(Sort.natural)) return false;
+		if(pool.view(v.fields[1]).kind!=TypeKind.distribution) return false;
+		pickClosedDraws=true; scope(exit) pickClosedDraws=false;
+		return pickShaped(f.a,1,0,[],0,true);
 	}
 	/// A source-level continuity capability, relative to one recursion variable.
 	enum Continuity:ubyte { constant, continuous, unsupported }
@@ -5634,6 +5653,13 @@ final class Bindings{
 				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			if(draws) return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		}
+		// So is one on the naturals whose rows draw from distributions that read
+		// no call, of any support, as a geometric waiting time, and call it below
+		// its argument: its unfolding at an argument reads it only below that
+		// argument, so that its approximations settle there on the solution of
+		// its equation.
+		if(continuity(at(n.a))==Continuity.unsupported&&!programBody(body)&&closedPickRecursion(body.id))
+			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		enforce(continuity(at(n.a))!=Continuity.unsupported,"recursive dependency crosses an operation without a continuity certificate");
 		checkProgram(at(n.a));
 		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
@@ -5770,6 +5796,25 @@ final class Bindings{
 		}
 		if(op<Builtin.powQN||op>Builtin.powCN||nodes[power.b].op!=BoundOp.variable||nodes[power.b].data!=0||
 			depends(at(power.a),0)) return BoundTerm.init;
+		return rationalCast?primitive(arena.at(outer.data),[at(power.a)]):at(power.a);
+	}
+	// The ratio of a power whose exponent is the index plus a natural that does
+	// not read it, as q^(i+k), and that natural.
+	private BoundTerm shiftedGeometricRatio(uint id,out bool rationalCast,out uint shift){
+		shift=uint.max;
+		if(!primitiveOp(id,Op.builtin)) return BoundTerm.init;
+		auto outer=nodes[id],power=outer,op=arena.view(arena.at(outer.data)).value;
+		rationalCast=op==Builtin.castQR;
+		if(rationalCast){
+			if(!primitiveOp(outer.a,Op.builtin)) return BoundTerm.init;
+			power=nodes[outer.a]; op=arena.view(arena.at(power.data)).value;
+			if(op!=Builtin.powQN) return BoundTerm.init;
+		}
+		if(op!=Builtin.powQN&&op!=Builtin.powRN&&op!=Builtin.powCN||depends(at(power.a),0)) return BoundTerm.init;
+		auto e=nodes[power.b];
+		if(e.op!=BoundOp.primitive||arena.view(arena.at(e.data)).op!=Op.builtin||arena.view(arena.at(e.data)).value!=Builtin.addN||
+			nodes[e.a].op!=BoundOp.variable||nodes[e.a].data!=0||depends(at(e.b),0)) return BoundTerm.init;
+		shift=e.b;
 		return rationalCast?primitive(arena.at(outer.data),[at(power.a)]):at(power.a);
 	}
 	private BoundTerm geometricInverse(BoundTerm ratio,out BoundTerm predicate){
@@ -6174,17 +6219,23 @@ final class Bindings{
 		return sequence(r,primitive(arena.mask(arena.boolean(true),z),[nonzero,product]));
 	}
 	private BoundTerm scaledGeometric(BoundTerm sum,out bool coefficientFirst,out bool rationalCast,out bool normalized){
+		bool shifted; return scaledGeometric(sum,coefficientFirst,rationalCast,normalized,shifted);
+	}
+	private BoundTerm scaledGeometric(BoundTerm sum,out bool coefficientFirst,out bool rationalCast,out bool normalized,out bool shifted){
 		auto fn=nodes[node(sum).a],row=nodes[fn.a]; if(row.op!=BoundOp.primitive) return BoundTerm.init;
 		auto op=arena.view(arena.at(row.data)),sort=elementSort(type(sum));
 		if(sort!=Sort.rational&&sort!=Sort.real_&&sort!=Sort.complex) return BoundTerm.init;
 		if(op.op!=Op.mul&&(op.op!=Op.builtin||op.value!=Builtin.mulQ)) return BoundTerm.init;
 		foreach(left;[true,false]){
 			auto factor=left?row.a:row.b,power=left?row.b:row.a;
-			auto base=geometricRatio(power,rationalCast);
+			auto base=geometricRatio(power,rationalCast); uint shift=uint.max;
+			// Or of shifted powers, q^(i+k), in ℝ or ℂ: the series is present
+			// exactly where its first term is.
+			if(base==BoundTerm.init&&sort!=Sort.rational) base=shiftedGeometricRatio(power,rationalCast,shift);
 			if(base==BoundTerm.init||depends(at(factor),0)) continue;
-			auto r=dropIndex(base),z=arena.number(Number(0),sort); coefficientFirst=left;
+			auto r=dropIndex(base),z=arena.number(Number(0),sort); coefficientFirst=left; shifted=shift!=uint.max;
 			Complement weight;
-			if(sort==Sort.real_&&complementWeight(factor,base.id,weight)){
+			if(!shifted&&sort==Sort.real_&&complementWeight(factor,base.id,weight)){
 				auto ctx=context(sum),one=scalar(ctx,arena.real_(1)),minus=scalar(ctx,arena.real_(-1));
 				auto lo=primitive(arena.lt(z,z),[minus,r]),hi=primitive(arena.le(z,z),[r,one]);
 				auto valid=primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[lo,hi]);
@@ -6194,7 +6245,7 @@ final class Bindings{
 			auto c=dropIndex(at(factor)),nonzero=primitive(arena.nonzero(z),[c]);
 			auto series=summation(inheritHint(at(node(sum).a),lambda(at(power))));
 			auto product=primitive(arena.at(row.data),[c,series]);
-			return sequence(r,primitive(arena.mask(arena.boolean(true),z),[nonzero,product]));
+			return sequence(shifted?dropIndex(at(power)):r,primitive(arena.mask(arena.boolean(true),z),[nonzero,product]));
 		}
 		return BoundTerm.init;
 	}
@@ -28071,6 +28122,11 @@ final class Bindings{
 				// whose source reads the recursion has masses that do not depend on
 				// its points.
 				bool draws=!programBody(fn),picks=draws&&pickRecursion(fn.id);
+				// One whose rows draw from distributions that read no call before
+				// they call it below its argument is read as a program: its masses
+				// at any values are those at point masses with their masses.
+				bool closedPicks=draws&&!picks&&closedPickFixed(fn.id);
+				if(closedPicks) draws=false;
 				if(draws&&!picks&&!drawShaped(node(fn).a,1)) return miss;
 				// Read last: a mass that the other rules read, as a countdown or a
 				// product is, keeps their reading, and one that they leave to a
@@ -28322,6 +28378,24 @@ final class Bindings{
 								}
 								auto weight=at(unguarded(substitute(at(nodes[w].a),fr.ctx,lower).id));
 								return primitive(arena.mul(z,z,true),[massOf(q.a,fr),weight]);
+							}
+							// In a program with closed draws, a source that reads no call
+							// whose kernel calls the recursion with one mass at all its
+							// points: the mass of the source times that mass.
+							if(closedPicks&&!depends(at(q.a),fr.call)){
+								auto point_=pool.view(type(at(q.b))).fields[0];
+								auto cp=push(fr.ctx,point_);
+								uint[] shift; foreach(i;0..contexts[fr.ctx.index].length) shift~=cast(uint)i+1;
+								BoundTerm[] kernelEnv=[variable(cp,0)];
+								foreach(e;fr.env) kernelEnv~=rename(e,cp,shift);
+								auto inner=Frame(cp,kernelEnv,fr.call+1,fr.masses+1);
+								auto w=massOf(kernel.a,inner);
+								enforce(!depends(w,0),"a kernel mass that depends on its point");
+								BoundTerm[] lower=[bottom(fr.ctx,point_)];
+								foreach(i;0..contexts[fr.ctx.index].length) lower~=variable(fr.ctx,cast(uint)i);
+								auto sourceMass=tryForward(distribution(fr.ctx,BoundOp.distributionMass,[moved(q.a,fr)]));
+								enforce(sourceMass!=uint.max&&distributionFree(sourceMass),"an unsolved mass of a source");
+								return primitive(arena.mul(z,z,true),[at(sourceMass),substitute(w,fr.ctx,lower)]);
 							}
 							// A call read by a kernel whose results have one mass c: c·m(y).
 							enforce(!depends(at(q.b),fr.call),"a kernel that reads the recursion");
@@ -29088,6 +29162,41 @@ final class Bindings{
 		}
 		// The source of an observation can become an ordinary recursion
 		// only after normalizing its children (for instance a ranked kernel).
+		// Whether a normal form holds no distribution any more.
+		bool withoutDistributions(uint root){
+			Table!(uint,bool) seen;
+			bool walk(uint id){
+				if(seen.get(id,false)) return true;
+				auto q=nodes[id];
+				if(pool.view(types[q.type]).kind==TypeKind.distribution||distributionOperation(q.op)) return false;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!walk(c)) return false;
+				seen.set(id,true); return true;
+			}
+			return walk(root);
+		}
+		// A recursion that draws from distributions that read no call, of any
+		// support, as a geometric waiting time, and calls itself below its
+		// argument is a zero-seeded kernel. Those calls determine both fixed
+		// points, which agree. A mass or a moment of the kernel is that of the
+		// function where the readers of recursions then solve it; it stays as
+		// it is otherwise, and at a closed argument, whose finite path the
+		// readings of the application follow.
+		Result closedKernelMass(BoundTerm t){
+			auto miss=Result(uint.max,uint.max); uint[] ops;
+			auto call=nodes[observationInput(node(t).a,ops)];
+			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel||closedFixedArgument(at(call.b))) return miss;
+			auto fn=at(nodes[nodes[call.a].a].a);
+			if(!depends(at(node(fn).a),1)||rankedBranches(fn)||!closedPickFixed(fn.id)) return miss;
+			auto function_=inheritHint(at(call.a),functionFixed(fn,false));
+			if(node(function_).op!=BoundOp.fixed) return miss;
+			auto search=forwardSearch; uint lifted;
+			auto trial=tryForward(replacedWithin(t.id,call.a,function_,uint.max,lifted));
+			if(trial==uint.max||!withoutDistributions(trial)) return miss;
+			// What the trial spent is needed again for its proof.
+			forwardSearch=search;
+			auto target=replacedWithin(t.id,call.a,function_,emit(BindingRule.kernelRankedFunction,call.a,function_.id),lifted);
+			return Result(target.id,lifted);
+		}
 		Result recursiveMass(BoundTerm t,uint depth){
 			auto observed=Result(uint.max,uint.max);
 			if(standardMasses) return observed;
@@ -29095,6 +29204,7 @@ final class Bindings{
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth);
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth,true);
 			if(observed.output==uint.max) observed=fixedAffineAt(t);
+			if(observed.output==uint.max) observed=closedKernelMass(t);
 			return observed;
 		}
 
@@ -32488,11 +32598,11 @@ final class Bindings{
 				}
 				BoundTerm geometricBase; bool rationalCast;
 				if(next==BoundTerm.init){
-					bool coefficientFirst,normalized;
-					next=scaledGeometric(at(result.output),coefficientFirst,rationalCast,normalized);
+					bool coefficientFirst,normalized,shifted;
+					next=scaledGeometric(at(result.output),coefficientFirst,rationalCast,normalized,shifted);
 					if(next!=BoundTerm.init){
 						rule=normalized?BindingRule.sumNormalizedGeometric:BindingRule.sumScaledGeometric;
-						extra=(coefficientFirst?1:0)|(rationalCast?2:0);
+						extra=(coefficientFirst?1:0)|(rationalCast?2:0)|(shifted?4:0);
 					}
 				}
 				if(next==BoundTerm.init){
@@ -38854,9 +38964,13 @@ final class Bindings{
 		// The program of a recursion that draws naturals below its argument:
 		// draws pass the test and the weights at the natural drawn, as a0, a1,
 		// ..., which their kernels and those of compositions bind in turn.
+		// Set while the program of a recursion with closed draws is written.
+		bool closedPick;
 		string pickTerm(uint id,uint depth_,string env){
 			auto q=nodes[id];
 			string at_(uint c){ return "(fun x => "~name(c)~".eval ξ "~env~")"; }
+			// A part that reads no call, in a program with closed draws.
+			if(closedPick&&!depends(at(id),depth_+1)) return "(.closed "~at_(id)~")";
 			switch(q.op){
 				case BoundOp.distributionDirac:return "(.dirac "~at_(q.a)~")";
 				case BoundOp.apply:return "(.call "~at_(q.b)~")";
@@ -38900,6 +39014,7 @@ final class Bindings{
 		// recursion, `picked` those of the naturals drawn, below x by `hyps`.
 		string pickBelow(uint id,uint index,uint argument,uint[] picked,string[] hyps,uint depth_){
 			auto q=nodes[id];
+			if(closedPick&&!depends(at(id),index)) return "trivial";
 			switch(q.op){
 				case BoundOp.distributionDirac,BoundOp.bottom,BoundOp.distributionZero:return "trivial";
 				case BoundOp.apply:{
@@ -38946,6 +39061,21 @@ final class Bindings{
 				}
 				default:enforce(false,"missing program of a recursion that draws"); assert(0);
 			}
+		}
+		string pickCDeclarations(uint i){
+			closedPick=true; scope(exit) closedPick=false;
+			auto n=nodes[i],v=pool.view(types[n.type]);
+			auto a="("~leanType(v.fields[0])~" : Binding.Ty).denote",b="("~leanType(v.fields[1])~" : Binding.Ty).denote";
+			auto e="("~leanType(pool.view(v.fields[1]).fields[0])~" : Binding.Ty).denote";
+			auto env=drawEnvironment(i);
+			auto id=to!string(i),args=dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(n.context)~")";
+			auto body=nodes[n.a].a;
+			import std.array:replace;
+			return "noncomputable def pickC"~id~args~" : Recursion.PickC "~e~" "~e~" := "~pickTerm(body,0,env)~"\n"~
+				"theorem pickCBody"~id~args~" (g : "~a~" → Option "~b~") : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
+				" = some (fun x => (pickC"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => rfl))\n"~
+				"theorem pickCReads"~id~args~" : ∀ x, (pickC"~id~dimArg~" γ ξ ρ).Reads x := fun x => "~
+				pickBelow(body,1,0,[],[],0).replace("Recursion.Pick.below_","Recursion.PickC.reads_")~"\n";
 		}
 		string pickDeclarations(uint i){
 			auto n=nodes[i],v=pool.view(types[n.type]);
@@ -39014,6 +39144,7 @@ final class Bindings{
 			recursionParts~=RecursionPart(node,equation,begin,code.length-reifiedAt);
 		}
 		auto unrolled=new bool[nodes.length],firstStep=new bool[nodes.length],rankedStep=new bool[nodes.length],returnAt=new bool[nodes.length];
+		auto closedMass=new bool[nodes.length];
 		auto drawStep=new bool[nodes.length];
 		foreach(p;result.proofs){
 			// The masses of a recursion whose kernels call it read it as a draw.
@@ -39033,7 +39164,12 @@ final class Bindings{
 			}
 			if(p.rule==BindingRule.fixedApp) unrolled[nodes[p.from].a]=true;
 			// The masses of a recursion read its program.
-			if(p.rule==BindingRule.fixedMassAt) rankedStep[nodes[nodes[p.from].a].a]=true;
+			if(p.rule==BindingRule.fixedMassAt){
+				auto r=nodes[nodes[p.from].a].a;
+				if(closedPickFixed(nodes[r].a)) closedMass[r]=true; else rankedStep[r]=true;
+			}
+			// So does the kernel of a program with closed draws, read as its function.
+			if(p.rule==BindingRule.kernelRankedFunction&&closedPickFixed(nodes[p.to].a)) closedMass[p.to]=true;
 			if(p.rule==BindingRule.fixedRankedConstant||p.rule==BindingRule.distributionRankedKernel||p.rule==BindingRule.fixedNowhere||p.rule==BindingRule.fixedClosedFirst||p.rule==BindingRule.fixedSettled) rankedStep[p.from]=true;
 			// A shift reads both recursions through their programs.
 			if(p.rule==BindingRule.fixedShift){ rankedStep[p.from]=true; rankedStep[nodes[nodes[p.to].a].a]=true; }
@@ -39062,6 +39198,18 @@ final class Bindings{
 					code~="theorem unroll"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = (Binding.Expr.app (.lam "~name(source.a)~") "~
 						name(cast(uint)i)~").eval ξ ρ := Recursion.pick_unfold (pick"~id~dimArg~" γ ξ ρ) _ (pickBody"~id~dimArg~" γ ξ ρ) (pickBelow"~id~dimArg~" γ ξ ρ)\n";
 				}
+				continue;
+			}
+			// A recursion that draws from distributions that read no call, and
+			// calls itself below its argument, is the unfolding of its value.
+			if(source.op==BoundOp.fixed&&(unrolled[i]||closedMass[i])&&!drawStep[i]&&closedPickFixed(source.a)){
+				code~=pickCDeclarations(cast(uint)i);
+				if(!unrolled[i]) continue;
+				auto id=to!string(i),args=dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(source.context)~")";
+				code~="theorem fixed"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = some (fun x => Recursion.settle (fun n => Recursion.iterate (fun g => "~
+					name(source.a)~".eval ξ (ρ.cons (some g))) n x)) := rfl\n";
+				code~="theorem unroll"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = (Binding.Expr.app (.lam "~name(source.a)~") "~
+					name(cast(uint)i)~").eval ξ ρ := Recursion.pickC_unfold (pickC"~id~dimArg~" γ ξ ρ) _ (pickCBody"~id~dimArg~" γ ξ ρ) (pickCReads"~id~dimArg~" γ ξ ρ)\n";
 				continue;
 			}
 			// A recursion that is not a program is read through its point masses,
@@ -42323,6 +42471,12 @@ final class Bindings{
 					auto out_=nodes[p.to],mask=nodes[out_.b],factor=nodes[mask.a].a;
 					auto sort=elementSort(types[n.type]),suffix=sort==Sort.rational?"Q":sort==Sort.real_?"R":"C";
 					bool lifted=(p.extra&2)!=0;
+					// Shifted powers: the first term is the power at the index zero.
+					if(p.extra&4){
+						auto power=lifted?nodes[nodes[out_.a].a]:nodes[out_.a],exponent=nodes[power.b];
+						proof=".ofEq (fun ξ ρ => SummationLinearity.factor_shift"~(lifted?"QR":suffix)~(p.extra&1?" true (":" false (")~
+							name(factor)~".eval ξ ρ) ("~name(power.a)~".eval ξ ρ) ("~name(exponent.b)~".eval ξ ρ))"; break;
+					}
 					proof=".ofEq (fun ξ ρ => SummationLinearity.factor_geometric"~(lifted?"QR":suffix)~(p.extra&1?" true (":" false (")~
 						name(factor)~".eval ξ ρ) ("~name(lifted?nodes[out_.a].a:out_.a)~".eval ξ ρ))"; break;
 				}
@@ -44384,6 +44538,14 @@ final class Bindings{
 				}
 				case BindingRule.kernelRankedFunction:{
 					auto fn=nodes[n.a].a,id=to!string(p.from)~dimArg~" γ ξ ρ";
+					if(closedPickFixed(fn)){
+						// A program with closed draws reads its calls below its argument.
+						auto callback=leanType(types[n.type]),pick=to!string(p.to)~dimArg~" γ ξ ρ";
+						auto step="(fun (g : ("~callback~" : Binding.Ty).denote) (x : ℕ) => "~name(nodes[fn].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~callback~") (some g) ρ)))";
+						proof=".ofEq (fun ξ ρ => let h : Distribution.Atomic.ReadsLower id "~step~" := fun x f g ih => Recursion.PickC.eval_reads (fun y hy => ih y hy) (pickC"~pick~") (pickCReads"~pick~" x); "~
+							"(Distribution.Atomic.ranked_functionValue h).trans (Distribution.Atomic.ranked_fixedValue h).symm)";
+						break;
+					}
 					if(!programBody(at(fn))){
 						// A bind whose continuation reads another call is not a
 						// Recursion.Program. Prove the same lower-rank condition
@@ -44510,7 +44672,10 @@ final class Bindings{
 						auto x=result.proofs[first].to,y=result.proofs[second].to;
 						return "("~sound(first)~".trans ("~sameRowsProof(x,y)~".trans "~sound(second)~".symm))";
 					}
-					proof=".ofEq (fun ξ ρ => Recursion.fixed_mass_at (rec"~rec~") _ (body"~rec~") _ (fun m x => "~
+					if(closedPickFixed(nodes[recursion].a)) proof=".ofEq (fun ξ ρ => Recursion.fixed_pickC_mass_at (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") _ (fun m x => "~
+						name(body)~".eval ξ (Binding.Env.cons (a := "~leanType(fv.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(massType)~") (some m) ρ))) "~
+						agree(reading[0],reading[1])~" "~agree(reading[2],reading[3])~" ("~name(callNode.b)~".eval ξ ρ))";
+					else proof=".ofEq (fun ξ ρ => Recursion.fixed_mass_at (rec"~rec~") _ (body"~rec~") _ (fun m x => "~
 						name(body)~".eval ξ (Binding.Env.cons (a := "~leanType(fv.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(massType)~") (some m) ρ))) "~
 						agree(reading[0],reading[1])~" "~agree(reading[2],reading[3])~" ("~name(callNode.b)~".eval ξ ρ))";
 					break;

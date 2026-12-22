@@ -344,7 +344,10 @@ private Case[] cases(){
 		Case("ExpandedDifferenceOfSquares","λ(x:ℝ).λ(y:ℝ). (x+y)*(x-y)+y^2","λ(x:ℝ). λ(y:ℝ). x^2"),
 		Case("ExpandedConstants","λ(a:ℝ). -(a/4-1/4)*(a/2-1/2)+1/2","λ(a:ℝ). -1/8·a^2+a·(1/4)+3/8"),
 		Case("ExpandedKept","λ(x:ℝ).λ(y:ℝ). x*(y+1)+y","λ(x:ℝ). λ(y:ℝ). x·(y+1)+y"),
-		Case("ExpandedSquareKept","λ(x:ℝ). (x+1)^2+x","λ(x:ℝ). (x+1)^2+x")
+		Case("ExpandedSquareKept","λ(x:ℝ). (x+1)^2+x","λ(x:ℝ). (x+1)^2+x"),
+		// A factor that does not read the index out of a series of shifted powers.
+		Case("ShiftedSeriesFactor","λ(m:ℕ→ℝ).λ(x:ℕ). ∑(i:ℕ). ((1/2:ℝ)^(i+1))*m(x)","λ(m:ℕ→ℝ). λ(x:ℕ). m(x)"),
+		Case("ShiftedSeriesFactorCall","λ(m:ℕ→ℝ).λ(x:ℕ). ∑(i:ℕ). ((1/2:ℝ)^(i+1))*m(x sub 1)","λ(m:ℕ→ℝ). λ(x:ℕ). m(x sub 1)")
 	];
 }
 private string[] run(string directory=""){
