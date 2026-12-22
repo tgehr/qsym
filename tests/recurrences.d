@@ -277,7 +277,7 @@ private Case[] cases(){
 		Case("ComponentHalves","μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,0) else (get(f(n sub 1),0)/2,get(f(n sub 1),0)*n+get(f(n sub 1),1))","λ(n:ℕ). (((1/2)^n:ℝ),((-2·n-4)·(1/2)^n+4:ℝ))"),
 		Case("ComponentMixed","μ(f:ℕ→ℕ×ℝ).λ(n:ℕ).if n=0 then ((1,0):ℕ×ℝ) else ((2*get(f(n sub 1),0),get(f(n sub 1),1)+get(f(n sub 1),0)):ℕ×ℝ)","λ(n:ℕ). ((2^n,(2^n-1:ℝ)):ℕ×ℝ)"),
 		Case("ComponentToggle","μ(f:ℕ→ℕ×𝔹).λ(n:ℕ).if n=0 then ((0,true):ℕ×𝔹) else ((get(f(n sub 1),0)+n,¬get(f(n sub 1),1)):ℕ×𝔹)","λ(n:ℕ). ((floorN(n·(1/2·n+1/2)),n=0∨denominator(1/2·n)=1):ℕ×𝔹)"),
-		Case("ComponentGroups","μ(f:ℕ→ℝ×ℝ×ℝ).λ(n:ℕ).if n=0 then (1,0,0) else (get(f(n sub 1),0)/2+get(f(n sub 1),1)/2,get(f(n sub 1),0)/2+get(f(n sub 1),1)/2,get(f(n sub 1),2)+get(f(n sub 1),0)*n)","λ(n:ℕ). ([n=0]·(1/2)+1/2,[n=0]·(-1/2)+1/2,(n·(1/4·n+1/4)+[n≠0]·(1/2):ℝ))"),
+		Case("ComponentGroups","μ(f:ℕ→ℝ×ℝ×ℝ).λ(n:ℕ).if n=0 then (1,0,0) else (get(f(n sub 1),0)/2+get(f(n sub 1),1)/2,get(f(n sub 1),0)/2+get(f(n sub 1),1)/2,get(f(n sub 1),2)+get(f(n sub 1),0)*n)","λ(n:ℕ). ([n=0]·(1/2)+1/2,[n=0]·(-1/2)+1/2,([n≠0]·(1/4·(n^2+n)+1/2):ℝ))"),
 		// Factors that read the argument less one, which is where it is not zero.
 		Case("PredecessorProduct","μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else g(n sub 1)*((n sub 1:ℝ)+1)","λ(n:ℕ). tgamma(n+1)"),
 		Case("PredecessorNatural","μ(g:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else g(n sub 1)*((n sub 1)+1)","λ(n:ℕ). floorN(tgamma(n+1))"),
@@ -325,6 +325,16 @@ private Case[] cases(){
 		Case("AffineForcing","λ(p:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1-p)*g(n sub 1)+p*2^n","λ(p:ℝ). λ(n:ℕ). p·([p≠-1]·((-2·2^n+2·(-p+1)^n)·(-p-1)⁻¹)+[p=-1]·(2^n·n))+(-p+1)^n"),
 		Case("AffineIndexed","λ(p:ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*g(n sub 1)+n","λ(p:ℝ). λ(n:ℕ). [p≠1]·((p·p^n-(p-1)·n-p)·((p-1)^2)⁻¹)+[p=1]·(n·(1/2·n+1/2))"),
 		Case("AffineUnknown","λ(a:ℝ).λ(v:ℕ→ℝ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else a*g(n sub 1)+v(n)","λ(a:ℝ). λ(v:ℕ→ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(v(n sub x)·a^x)"),
+		// Guessed values, proved by induction on a measure that the calls lower.
+		Case("VerifiedMcCarthy","μ(f:ℕ→ℕ).λ(n:ℕ).if 100<n then n sub 10 else f(f(n+11))","λ(n:ℕ). [n≤100]·91+[101≤n]·(n sub 10)"),
+		Case("VerifiedNestedZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(f(n sub 1))","λ(n:ℕ). 0"),
+		Case("VerifiedNestedIdentity","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(f(n sub 1))+1","λ(n:ℕ). n"),
+		Case("VerifiedMaximum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else floorN(max(f(n sub 1),n))","λ(n:ℕ). n"),
+		Case("VerifiedMinimum","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else floorN(min(f(n sub 1)+1,5))","λ(n:ℕ). [n≤4]·n+[5≤n]·5"),
+		Case("VerifiedDecay","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 10 else max(f(n sub 1)-1,0)","λ(n:ℕ). ([n≤9]·(-n+10):ℝ)"),
+		Case("VerifiedReciprocal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/(1+f(n sub 1))","λ(n:ℕ). ((n+1)⁻¹:ℝ)"),
+		Case("VerifiedRoot","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else sqrt(f(n sub 1)^2+1)","λ(n:ℕ). sqrt(n)"),
+		Case("VerifiedLogarithm","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else log(exp(f(n sub 1))+1)","λ(n:ℕ). log(n+1)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -789,6 +799,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Given")==0) enforce(proof.indexOf("Recursion.given ")>=0,c.name~" missing solution for a given value");
 		if(c.name.indexOf("Diagonal")==0) enforce(proof.indexOf("Recursion.fixed_diagonal ")>=0,c.name~" missing recursions along the differences");
 		if(c.name.indexOf("Affine")==0) enforce(proof.indexOf("Recursion.affine_value ")>=0,c.name~" missing power of the factor");
+		if(c.name.indexOf("Verified")==0) enforce(proof.indexOf("Recursion.verified_value ")>=0,c.name~" missing induction on a measure");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");

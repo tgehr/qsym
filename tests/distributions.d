@@ -4539,7 +4539,7 @@ private Case[] cases(){
 	Case("DiracRecursionFactorial","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).δ(n*a))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(floorN(tgamma(n+1)))"),
 	Case("DiracRecursionParity","μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(b:𝔹).δ(¬b))","ℕ→Distribution(𝔹)","λ(n:ℕ). δ(n=0∨denominator(1/2·n)=1)"),
 	Case("DiracRecursionTribonacci","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).δ(a+b+c))))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(get(((((0,1,0),(0,0,1),(1,1,1))^n)@(1,1,1)),0))"),
-	Case("DiracRecursionKernelBranch","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).if a=0 then δ(0) else f(n sub 2))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ((μ(f:ℕ→ℕ). λ(n1:ℕ). [n1≤1]+[1<n1]·([f(n1 sub 1)=0]·0+[¬(f(n1 sub 1)=0)]·f(n1 sub 2)))(n))"),
+	Case("DiracRecursionKernelBranch","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).if a=0 then δ(0) else f(n sub 2))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ(1)"),
 	Case("DiracRecursionLoop","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((m,0,1))","ℕ→Distribution(ℝ)","λ(m:ℕ). δ(-1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5))"),
 	Case("DiracRecursionLoopAt","(μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,2*get(p,1)+1)))((3,1))","Distribution(ℝ)","δ(15:ℝ)"),
 	Case("DiracRecursionLoopFunction","μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)=0 then δ(get(p,1)) else f((get(p,0) sub 1,2*get(p,1)+1))","ℕ×ℝ→Distribution(ℝ)","λ(p:ℕ×ℝ). δ(((get(p,1))+1)·2^(get(p,0))-1)"),
@@ -4847,7 +4847,7 @@ private Case[] cases(){
 	// with the scale as the masses of the unfolding read it.
 	Case("RandomPivotCostArgumentMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+n)))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomPivotCostArgumentMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+n)))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1):ℝ)))·(n+1)+n)"),
-	Case("RandomPivotCostOneMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+1)"),
+	Case("RandomPivotCostOneMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+1)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	// Random descent written as the sum of its calls below the argument,
 	// weighed: the draw there composed with the calls.
 	Case("RandomPivotSumMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),f(k)) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),

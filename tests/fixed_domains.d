@@ -33,7 +33,7 @@ private void run(string directory=""){
 unittest{
 	run();
 	foreach(source;[
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(f(n sub 1))",
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else n sub f(f(n sub 1))",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else if f(n sub 1)=0 then 1 else f(n+1)",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1/f(n sub 1)",
 	]){
@@ -52,6 +52,7 @@ unittest{
 	enforce(s.format(owner.arena,s.run(owner.arena,"defined(("~fib~")(k))"))=="true","symbolic argument");
 	enforce(s.format(owner.arena,s.run(owner.arena,"defined(("~fib~")(0 sub 1))"))=="false","partial argument");
 	enforce(s.format(owner.arena,s.run(owner.arena,"defined((k≠0)∧(0 sub 1≤k))"))=="k=0","partial nonzero bound");
+	enforce(s.format(owner.arena,s.run(owner.arena,"μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(f(n sub 1))",[],Options(DensityMode.preserve,true),true))=="{n:ℕ | true}","nested recursion with known values");
 	enforce(s.format(owner.arena,s.run(owner.arena,"defined(3≤k∧(0 sub 1≤k))"))=="k≤2","partial lower bound");
 }
 int main(string[] args){
