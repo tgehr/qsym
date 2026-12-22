@@ -128,6 +128,11 @@ private Case[] cases(){
 		Case("LogRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else log(2)*f(n sub 1)","λ(n:ℕ). log(2)^n"),
 		Case("LogRatioInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(2)","λ(n:ℕ). (log(2)⁻¹)^n"),
 		Case("LogRatioRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/log(3/2)","λ(n:ℕ). ((-log(2)+log(3))⁻¹)^n"),
+		// So is the inverse of a constant that is positive by its form, as the
+		// embedding of a natural parameter plus one, or p^2+1: the certificate
+		// proves it positive along that form.
+		Case("ParameterRatioInverse","λ(m:ℕ).λ(n:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/((m:ℝ)+1))(n)","λ(m:ℕ). λ(n:ℕ). (((m+1)⁻¹)^n:ℝ)"),
+		Case("SquareRatioInverse","λ(p:ℝ).λ(n:ℕ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)/(p*p+1))(n)","λ(p:ℝ). λ(n:ℕ). ((p^2+1)⁻¹)^n"),
 		// In a product with a factor in n, they are opaque in the identities
 		// of fractions that check its step.
 		Case("RootFactorial","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else sqrt(2)*n*f(n sub 1)","λ(n:ℕ). sqrt(2)^n·tgamma(n+1)"),

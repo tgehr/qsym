@@ -4712,6 +4712,11 @@ private Case[] cases(){
 	// function of the parameter is opened, and the weights are scalar terms of it.
 	Case("RandomParameterCoinMass","λ(m:ℕ).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD(1/((m:ℝ)+2),δ(a+1)),scaleD(1-1/((m:ℝ)+2),δ(a)))))(n))","ℕ→ℕ→ℝ","λ(m:ℕ). λ(n:ℕ). (1:ℝ)"),
 	Case("RandomParameterWeightMean","λ(m:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD((m:ℝ),δ(a+1)),scaleD(1-(m:ℝ),δ(a)))))(n)))","ℕ→ℕ→ℝ","λ(m:ℕ). λ(n:ℕ). (m·n:ℝ)"),
+	// Its means, and those of a coin whose probability is 1/(p^2+1): the
+	// inverses of constants that are positive by their form are constants of
+	// the recursion on means.
+	Case("RandomParameterCoinMean","λ(m:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD(1/((m:ℝ)+2),δ(a+1)),scaleD(1-1/((m:ℝ)+2),δ(a)))))(n)))","ℕ→ℕ→ℝ","λ(m:ℕ). λ(n:ℕ). ((m+2)⁻¹·n:ℝ)"),
+	Case("RandomSquareCoinMean","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD(1/(p*p+1),δ(a+1)),scaleD(1-1/(p*p+1),δ(a)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (p^2+1)⁻¹·n"),
 	// A pivot drawn below the argument and a call at the larger part
 	// max(k,n-1-k) of the split there, or at the smaller one, as quickselect
 	// recurses: a choice between arguments below it, by a test that reads no

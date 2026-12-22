@@ -12528,6 +12528,47 @@ final class Bindings{
 		solution=RecurrenceSolution(t.id,output.id,yes.b,delta,law,mul?Law.natural_recurrence_mul_base:Law.natural_recurrence_add_base,left);
 		return output;
 	}
+	/// Whether a constant of a recurrence is positive, or with `strict` unset not
+	/// negative, by its form: positive literals, naturals, squares, even powers
+	/// and absolute values, the embeddings of the naturals, the integers and the
+	/// rationals, and sums, products, powers and inverses of such. The
+	/// certificates prove the sign along the same form.
+	private bool signedConstant(Term t,bool strict){
+		auto q=arena.view(t);
+		if(arena.isNumber(t)){
+			auto r=arena.number(t);
+			if(!r.im.zero||q.sort==Sort.complex) return false;
+			// Real literals by their integers, or the literals zero and one.
+			if(q.sort==Sort.real_&&q.op!=Op.realLit&&!r.zero&&!r.one) return false;
+			return strict?r.re.numerator>0:r.re.numerator>=0;
+		}
+		if(q.sort==Sort.natural&&!strict) return true;
+		Term child(uint i){ return arena.viewChild(t,i); }
+		switch(q.op){
+			case Op.add:
+				if(q.sort!=Sort.real_) return false;
+				return strict?signedConstant(child(0),true)&&signedConstant(child(1),false)||signedConstant(child(0),false)&&signedConstant(child(1),true):
+					signedConstant(child(0),false)&&signedConstant(child(1),false);
+			case Op.mul:
+				if(q.sort!=Sort.real_) return false;
+				return strict?signedConstant(child(0),true)&&signedConstant(child(1),true):
+					child(0)==child(1)||signedConstant(child(0),false)&&signedConstant(child(1),false);
+			case Op.pow:
+				if(q.sort!=Sort.real_||q.value<0) return false;
+				return strict?signedConstant(child(0),true):q.value%2==0||signedConstant(child(0),false);
+			case Op.abs:return q.sort==Sort.real_&&!strict;
+			case Op.inv:return q.sort==Sort.real_&&signedConstant(child(0),true);
+			case Op.builtin:
+				switch(cast(Builtin)q.value){
+					case Builtin.castNZ,Builtin.castZQ,Builtin.castQR:return signedConstant(child(0),strict);
+					case Builtin.invQ:return signedConstant(child(0),true);
+					case Builtin.addN:return signedConstant(child(0),true)||signedConstant(child(1),true);
+					case Builtin.mulN:return signedConstant(child(0),true)&&signedConstant(child(1),true);
+					default:return false;
+				}
+			default:return false;
+		}
+	}
 	private bool recurrenceConstant(Term t){
 		auto q=arena.view(t); if(arena.isNumber(t)||q.op==Op.variable||q.op==Op.boolLit) return true;
 		// A choice by tests of parameters, as from a Boolean parameter: its
@@ -12541,11 +12582,14 @@ final class Bindings{
 		// positive one, defined.
 		if(literalRootAtom(arena,t)) return true;
 		// The inverse of a nonzero real or rational literal, as from a division
-		// by it.
+		// by it, or of a constant that is positive by its form, as 1+p^2 and the
+		// embedding of a natural plus a positive literal are.
 		if(q.op==Op.inv||q.op==Op.builtin&&q.value==Builtin.invQ){
 			auto c=arena.viewChild(t,0);
 			if(q.op==Op.inv&&q.sort==Sort.real_&&nonzeroRootAtom(arena,c)) return true;
-			return (q.op==Op.inv?q.sort==Sort.real_:true)&&arena.isNumber(c)&&!arena.number(c).zero;
+			if(q.op==Op.inv&&q.sort!=Sort.real_) return false;
+			if(!arena.isNumber(c)) return recurrenceConstant(c)&&signedConstant(c,true);
+			return !arena.number(c).zero;
 		}
 		if(q.op!=Op.add&&q.op!=Op.mul&&q.op!=Op.pow&&q.op!=Op.abs&&q.op!=Op.conj&&!(q.op==Op.builtin&&builtinInfo(cast(Builtin)q.value).total)) return false;
 		foreach(i;0..q.arity) if(!recurrenceConstant(arena.viewChild(t,i))) return false; return true;
@@ -40880,6 +40924,9 @@ final class Bindings{
 					auto leaf=pool.view(type(at(s.source))).fields[1]; if(s.width) leaf=pool.view(leaf).fields[0];
 					struct Total{ string value,proof; }
 					Table!(uint,uint) totalIds; Total[] totals;
+					// That a constant is positive, or not negative, along its form,
+					// as signedConstant reads it; set below, after `total`.
+					string delegate(Term,bool) @safe signOf;
 					Total total(Term t){
 						auto old=totalIds.get(t.id,uint.max); if(old!=uint.max) return totals[old];
 						auto q=arena.view(t),source="n"~to!string(t.id)~".eval ξ",tag="affine"~id~"_"~to!string(t.id); Total v;
@@ -40893,6 +40940,8 @@ final class Bindings{
 								auto f="Functions."~builtinInfo(cast(Builtin)q.value).code;
 								if(q.arity==1){
 									auto domain=q.value==Builtin.invQ?"(show "~x.value~" ≠ (0 : ℚ) from of_decide_eq_true rfl)":"True.intro";
+									if(q.value==Builtin.invQ&&!arena.isNumber(arena.viewChild(t,0)))
+										domain="(show "~x.value~" ≠ (0 : ℚ) from ne_of_gt "~signOf(arena.viewChild(t,0),true)~")";
 									if(literalRootAtom(arena,t)){
 										// The sign of the literal, decided in its own ring.
 										auto c=arena.viewChild(t,0),r=arena.number(c).re; bool whole=arena.view(c).op==Op.realLit,root=q.value==Builtin.sqrtR;
@@ -40923,13 +40972,64 @@ final class Bindings{
 									auto l=arena.viewChild(c,0),r=arena.number(l).re; bool whole=arena.view(l).op==Op.realLit,root=arena.view(c).value==Builtin.sqrtR;
 									auto literal=whole?"("~to!string(arena.view(l).value)~" : ℤ)":"(("~to!string(r.numerator)~") / ("~to!string(r.denominator)~") : ℚ)";
 									nonzero="(show "~x.value~" ≠ 0 from Value."~(root?"sqrt":"log")~"_ne_zero_"~(whole?"int":"rat")~" "~literal~" (of_decide_eq_true rfl)"~(root?"":" (of_decide_eq_true rfl)")~")";
-								}else nonzero="(show "~x.value~" ≠ 0 from Rat.cast_ne_zero.mpr (of_decide_eq_true rfl : ("~SourceCertificates.q(arena.number(c).re)~") ≠ 0))";
+								}else if(!arena.isNumber(c)) nonzero="(show "~x.value~" ≠ 0 from ne_of_gt "~signOf(c,true)~")";
+								else nonzero="(show "~x.value~" ≠ 0 from Rat.cast_ne_zero.mpr (of_decide_eq_true rfl : ("~SourceCertificates.q(arena.number(c).re)~") ≠ 0))";
 								v.value="("~x.value~")⁻¹"; v.proof="Eq.trans (congrArg "~op~" "~x.proof~") (AffineRecurrence.inv_some "~x.value~" "~nonzero~")";
 							}else{ v.value=q.op==Op.pow?"("~x.value~" ^ "~to!string(q.value)~")":q.op==Op.abs?"|"~x.value~"|":"(star "~x.value~")"; v.proof="congrArg "~op~" "~x.proof; }
 						}
 						code~="theorem "~tag~" (ξ : Env) : "~source~" = some "~v.value~" := "~v.proof~"\n";
 						v.proof="("~tag~" ξ)"; totalIds.set(t.id,cast(uint)totals.length); totals~=v; return v;
 					}
+					string sign(Term t,bool strict){
+						auto q=arena.view(t),value=total(t).value;
+						auto ring=q.sort==Sort.natural?"ℕ":q.sort==Sort.integer?"ℤ":q.sort==Sort.rational?"ℚ":"ℝ";
+						string shown(bool lt,string proof){ return "(show (0 : "~ring~")"~(lt?" < ":" ≤ ")~value~" from "~proof~")"; }
+						if(!strict&&signedConstant(t,true)&&!(q.sort==Sort.natural)) return shown(false,"(le_of_lt "~sign(t,true)~")");
+						if(arena.isNumber(t)){
+							auto number=arena.number(t),r=number.re;
+							if(!strict) return shown(false,q.sort==Sort.natural?"(Nat.zero_le _)":"le_rfl");
+							if(q.sort==Sort.natural) return shown(true,"(Nat.succ_pos "~to!string(r.numerator-1)~")");
+							if(q.sort==Sort.real_&&number.one) return shown(true,"one_pos");
+							if(q.sort==Sort.real_) return shown(true,"(Int.cast_pos.mpr (by norm_num : (0 : ℤ) < "~to!string(r.numerator)~"))");
+							auto literal=q.sort==Sort.integer?"("~to!string(r.numerator)~" : ℤ)":SourceCertificates.q(r);
+							return shown(true,"(by norm_num : (0 : "~ring~") < "~literal~")");
+						}
+						if(q.sort==Sort.natural&&!strict) return shown(false,"(Nat.zero_le _)");
+						auto a=arena.viewChild(t,0),b=q.arity>1?arena.viewChild(t,1):Term.init;
+						string va(){ return total(a).value; }
+						switch(q.op){
+							case Op.add:
+								if(!strict) return shown(false,"(add_nonneg "~sign(a,false)~" "~sign(b,false)~")");
+								if(signedConstant(a,true)&&signedConstant(b,false)) return shown(true,"(add_pos_of_pos_of_nonneg "~sign(a,true)~" "~sign(b,false)~")");
+								return shown(true,"(add_pos_of_nonneg_of_pos "~sign(a,false)~" "~sign(b,true)~")");
+							case Op.mul:
+								if(strict) return shown(true,"(mul_pos "~sign(a,true)~" "~sign(b,true)~")");
+								if(a==b) return shown(false,"(mul_self_nonneg "~va()~")");
+								return shown(false,"(mul_nonneg "~sign(a,false)~" "~sign(b,false)~")");
+							case Op.pow:
+								if(strict) return shown(true,"(pow_pos "~sign(a,true)~" "~to!string(q.value)~")");
+								if(q.value%2==0) return shown(false,"(Even.pow_nonneg ⟨"~to!string(q.value/2)~", rfl⟩ "~va()~")");
+								return shown(false,"(pow_nonneg "~sign(a,false)~" "~to!string(q.value)~")");
+							case Op.abs:return shown(false,"(abs_nonneg "~va()~")");
+							case Op.inv:return shown(true,"(inv_pos.mpr "~sign(a,true)~")");
+							case Op.builtin:
+								switch(cast(Builtin)q.value){
+									case Builtin.castNZ:return strict?shown(true,"(Int.ofNat_lt.mpr "~sign(a,true)~")"):shown(false,"(Int.ofNat_zero_le "~va()~")");
+									case Builtin.castZQ:return strict?shown(true,"(Int.cast_pos.mpr "~sign(a,true)~")"):shown(false,"(Int.cast_nonneg.mpr "~sign(a,false)~")");
+									case Builtin.castQR:return strict?shown(true,"(Rat.cast_pos.mpr "~sign(a,true)~")"):shown(false,"(Rat.cast_nonneg.mpr "~sign(a,false)~")");
+									case Builtin.invQ:return shown(true,"(inv_pos.mpr "~sign(a,true)~")");
+									case Builtin.addN:
+										if(signedConstant(a,true)) return shown(true,"(Nat.lt_of_lt_of_le "~sign(a,true)~" (Nat.le_add_right "~va()~" "~total(b).value~"))");
+										return shown(true,"(Nat.lt_of_lt_of_le "~sign(b,true)~" (Nat.le_add_left "~total(b).value~" "~va()~"))");
+									case Builtin.mulN:return shown(true,"(Nat.mul_pos "~sign(a,true)~" "~sign(b,true)~")");
+									default:break;
+								}
+								break;
+							default:break;
+						}
+						enforce(false,"missing sign of a constant"); assert(0);
+					}
+					signOf=&sign;
 					string value(uint q){ return total(arena.at(nodes[q].data)).value; }
 					string expression(uint q){
 						auto z=nodes[q];
