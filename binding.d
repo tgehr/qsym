@@ -40237,7 +40237,7 @@ final class Bindings{
 		// those that write it shorter in a way that the solvers do not read. A
 		// step at a term whose parts are written so, `weight` in the weight of
 		// an integral.
-		BoundTerm lastRule(BoundTerm t,bool weight,out uint step){
+		BoundTerm lastRule(BoundTerm t,bool weight,out uint step,bool inner=false){
 			auto ctx=context(t),current=node(t);
 			// A mask, a conjunction and a disjunction by a literal, in the rows of a
 			// recursion that no solver has read.
@@ -40346,9 +40346,11 @@ final class Bindings{
 			// that it is of these, where that is smaller, under guards that the
 			// calls are there that it reads no more: x·f(x)-f(x)·x is zero there.
 			if(current.op==BoundOp.primitive){
-				auto leaves=scalarLeaves(t.id); Sort s; bool calls;
-				foreach(x;leaves){ calls|=nodes[x].op!=BoundOp.variable; if(!pool.scalarSort(types[nodes[x].type],s)){ calls=false; break; } }
-				if(calls&&leaves.length<=6){
+				// So is one of variables only, the largest one, as the tests and the
+				// arguments in the rows of a recursion that no solver has read.
+				auto leaves=scalarLeaves(t.id); Sort s; bool calls,plainLeaves=!inner&&leaves.length>0;
+				foreach(x;leaves){ calls|=nodes[x].op!=BoundOp.variable; if(!pool.scalarSort(types[nodes[x].type],s)){ calls=plainLeaves=false; break; } }
+				if((calls||plainLeaves)&&leaves.length<=6){
 					auto fn=ofLeaves(t.id,leaves),form=tryForward(fn),body=form;
 					foreach(_;leaves) if(body!=uint.max) body=nodes[body].op==BoundOp.lambda?nodes[body].a:uint.max;
 					bool plain(uint id){
@@ -40358,7 +40360,7 @@ final class Bindings{
 					}
 					// One of the same size where it has fewer embeddings, as f(n)=0 has
 					// in ℕ, or for a mask of a number, which is one of the least sort.
-					auto before=scalarSize(t.id,leaves),after=body==uint.max?0:scalarSize(body,null);
+					auto before=scalarSize(t.id,calls?leaves:null),after=body==uint.max?0:scalarSize(body,null);
 					if(body!=uint.max&&form!=fn.id&&plain(body)&&(after<before||after==before&&(primitiveOp(t.id,Op.mask)&&nodes[current.b].op==BoundOp.scalar||
 						scalarSize(body,null,true)<scalarSize(t.id,leaves,true)))){
 						BoundTerm[] values; foreach_reverse(x;leaves) values~=at(x);
@@ -40372,7 +40374,7 @@ final class Bindings{
 							missing~=x; target=guard(defined(at(x)),target); within=guard(defined(variable(context(within),cast(uint)(leaves.length-1-i))),within);
 						}
 						if(covered&&target!=t&&after+3*missing.length<=before-(after<before)){
-							auto read_=visit(fn,1);
+							auto read_=reaching(fn,form,1);
 							if(read_.output==form&&steps<budget){
 								massReadings~=[within.id,cast(uint)missing.length]~missing~leaves;
 								step=emit(BindingRule.scalarCalls,t.id,target.id,read_.proof,uint.max,cast(uint)massReadings.length-1); return target;
@@ -40384,24 +40386,32 @@ final class Bindings{
 			return BoundTerm.init;
 		}
 		// A term with the rules of the last stage applied throughout.
-		Result finish(BoundTerm t,bool weight,uint depth,ref Table!(ulong,Result) known){
-			auto key=t.id*2UL+weight,before=known.get(key,Result(uint.max,uint.max)); if(before.output!=uint.max) return before;
+		// Whether a term is a scalar expression of variables.
+		bool ofVariables(uint id){
+			if(nodes[id].op!=BoundOp.primitive) return false; auto leaves=scalarLeaves(id); foreach(x;leaves) if(nodes[x].op!=BoundOp.variable) return false;
+			return leaves.length>0;
+		}
+		Result finish(BoundTerm t,bool weight,uint depth,ref Table!(ulong,Result) known,bool inner=false){
+			auto key=t.id*4UL+(inner?2:0)+(weight?1:0),before=known.get(key,Result(uint.max,uint.max)); if(before.output!=uint.max) return before; auto within=ofVariables(t.id);
 			auto q=node(t); auto result=Result(t.id,emit(BindingRule.refl,t.id,t.id)); BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; bool any;
 			// The rows of a loop stay as those know them who read its paths.
 			if(depth<128&&q.op!=BoundOp.distributionKernel) foreach(i,c;[q.a,q.b,q.c]) if(c!=uint.max){
-				auto r=finish(at(c),weight||q.op==BoundOp.distributionWeight&&i==0,depth+1,known); parts[children.length]=r.proof; children~=at(r.output); any|=r.output!=c;
+				auto r=finish(at(c),weight||q.op==BoundOp.distributionWeight&&i==0,depth+1,known,within); parts[children.length]=r.proof; children~=at(r.output); any|=r.output!=c;
 			}
 			// A recursion whose rows are not admitted so stays as it is.
 			if(any) try{ auto c=rebuild(t,context(t),children); result=Result(c.id,emit(BindingRule.congr,t.id,c.id,parts[0],parts[1],parts[2])); }catch(Exception){}
-			uint step; auto next=steps<budget&&depth<128?lastRule(at(result.output),weight,step):BoundTerm.init;
+			uint step; auto next=steps<budget&&depth<128?lastRule(at(result.output),weight,step,inner):BoundTerm.init;
 			if(next!=BoundTerm.init){
-				++steps; auto rest=finish(next,weight,depth+1,known);
+				++steps; auto rest=finish(next,weight,depth+1,known,inner);
 				result=Result(rest.output,emit(BindingRule.trans,t.id,rest.output,result.proof,emit(BindingRule.trans,result.output,rest.output,step,rest.proof)));
 			}
 			known.set(key,result); return result;
 		}
 		// The rules of the last stage, and the normal form of what they expose.
 		Result finished(Result result,uint from,uint depth){
+			// The solvers can have used up the searches of the visits, as where they
+			// left a recursion.
+			auto search=forwardSearch; forwardSearch=budget; scope(exit) forwardSearch=search;
 			if(!exhausted) foreach(round;0..8){
 				Table!(ulong,Result) known; auto last=finish(at(result.output),false,0,known); if(last.output==result.output) break;
 				result=Result(last.output,emit(BindingRule.trans,from,last.output,result.proof,last.proof));

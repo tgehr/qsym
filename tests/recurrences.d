@@ -373,11 +373,17 @@ private Case[] cases(){
 		Case("ProductComplex","λ(g:ℕ→ℂ).λ(c:ℂ).μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then c else g(n sub 1)*f(n sub 1)","λ(g:ℕ→ℂ). λ(c:ℂ). λ(n:ℕ). c·(∏(x<n). g(x))"),
 		Case("ProductLater","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)*g(n)","λ(g:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∏(x<n sub 1). g(x+2))+[n=0]"),
 		Case("ProductAtThree","λ(g:ℕ→ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n))(3)","λ(g:ℕ→ℝ). g(1)·g(2)·g(3)"),
-		Case("ProductAffineKept","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n)+1","λ(g:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [¬(n=0)]·(f(n sub 1)·g(n)+1)+[n=0]"),
+		Case("ProductAffineKept","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*g(n)+1","λ(g:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(f(n sub 1)·g(n)+1)+[n=0]"),
 		// Orders of a natural and a quotient, by the dividend.
 		Case("SkippedForced","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","λ(n:ℕ). (-n+2^divN(n,2)+2^divN(n,2)·(n+4-2·divN(n,2))-4:ℝ)"),
 		// Powers of -1 by the parity of the exponent.
 		Case("SkippedSigns","μ(f:ℕ→ℤ).λ(n:ℕ).if n<4 then 1 else f(n sub 4)+(-1)^n","λ(n:ℕ). (-1)^n·divN(n,4)+1"),
+		// The scalars in the rows of recursions that stay.
+		Case("UnsolvedRowsTest","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2+n+n","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(f(n sub 1)^2+2·n)+[n=0]"),
+		Case("UnsolvedRowsTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)*f(n sub 2)+1","μ(f:ℕ→ℕ). λ(n:ℕ). [n≤1]+[2≤n]·(f(n sub 1)·f(n sub 2)+1)"),
+		Case("UnsolvedRowsParameter","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2*(p+p-p)","λ(p:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(p·f(n sub 1)^2)+[n=0]"),
+		Case("UnsolvedRowsRepeated","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0∨n=0 then 1 else f(n sub 1)^2+1","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(f(n sub 1)^2+1)"),
+		Case("UnsolvedRowsProduct","λ(n:ℕ).∏(x<n).(x+x+1:ℝ)","λ(n:ℕ). ∏(x<n). (2·x+1:ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

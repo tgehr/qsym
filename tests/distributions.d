@@ -5181,7 +5181,7 @@ private Case[] cases(){
 	// The equality of the index of a sum with a point that is bound around it
 	// stays one, where the sum is not known to be defined.
 	Case("IndexPointKept","λ(h:ℕ→ℝ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(h(i),δ((i:ℝ))))))","(ℕ→ℝ)→ℝ→ℝ","λ(h:ℕ→ℝ). λ(x:ℝ). ∑(x1:ℕ). mulR(h(x1),[x1=x])"),
-	Case("IndexPointOffsetKept","λ(h:ℕ→ℝ).λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(h(i),δ((k+i:ℝ))))))","(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(h:ℕ→ℝ). λ(k:ℕ). λ(x:ℝ). ∑(x1:ℕ). mulR(h(x1),[(k+x1)=x])"),
+	Case("IndexPointOffsetKept","λ(h:ℕ→ℝ).λ(k:ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(h(i),δ((k+i:ℝ))))))","(ℕ→ℝ)→ℕ→ℝ→ℝ","λ(h:ℕ→ℝ). λ(k:ℕ). λ(x:ℝ). ∑(x1:ℕ). mulR(h(x1),[k+x1=x])"),
 	// The mask of a point leaves a product with a factor that is defined where
 	// its test is, also under embeddings.
 	Case("IndexPointWithinFactor","λ(h:ℕ→ℕ).λ(x:ℝ).massD(weightD(λ(z:ℝ).[z=x],sumD(λ(i:ℕ).scaleD(((h(0)+i+1)/(h(0)+1):ℝ),δ((h(0)+i:ℝ))))))","(ℕ→ℕ)→ℝ→ℝ","λ(h:ℕ→ℕ). λ(x:ℝ). ([x=h(0)+floorN(x-h(0))]·((h(0)+floorN(x-h(0))+1)·(h(0)+1)⁻¹):ℝ)"),
@@ -5863,7 +5863,7 @@ private Case[] cases(){
 	Case("KernelDensityRateReversed","λ(q:ℝ).densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(scaleD(q,f(n+2)),δ(n)))(0),4)","ℝ→ℝ","λ(q:{q:ℝ | q=0}). (0:ℝ)"),
 	Case("KernelDensityRateComputed","λ(q:ℝ).densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(q⁻¹,f(n+2))))(0),2)","ℝ→ℝ","λ(q:ℝ). undefined(ℝ)"),
 	Case("KernelDensityRateStateRate","densityAtD((μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).addD(δ(n),scaleD(n,f(n+2))))(0),3/2)","ℝ","(λ(x:ℝ). (((μ(f:ℝ→Distribution(ℝ)). λ(n:ℝ). δ(n)+n·f(n+2))(0))[x])//λ[x])((3/2:ℝ))"),
-	Case("KernelPunctureFamily","λ(b:ℝ).λ(d:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(x≠b,x+d)))(0))","ℝ→ℝ→𝔹","λ(b:ℝ). λ(d:ℝ). holds(d≠0∧b·d⁻¹≠floorN(b·d⁻¹)∨d=0∧-b≠0)"),
+	Case("KernelPunctureFamily","λ(b:ℝ).λ(d:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(x≠b,x+d)))(0))","ℝ→ℝ→𝔹","λ(b:ℝ). λ(d:ℝ). holds(d≠0∧b·d⁻¹≠floorN(b·d⁻¹)∨d=0∧b≠0)"),
 	Case("KernelPunctureNamedHole","λ(b:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(x≠b,x+1)))(0))","ℝ→𝔹","λ(b:ℝ). b≠floorN(b)"),
 	Case("KernelPunctureStart","λ(a:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(x≠3,x+1/2)))(a))","ℝ→𝔹","λ(a:ℝ). 2·a+floorN(-2·a+6)≠6"),
 	Case("KernelPunctureHit","defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(x≠1000000000,x+2)))(0))","𝔹","false"),
@@ -5908,7 +5908,7 @@ private Case[] cases(){
 	Case("KernelIntersectBothMiss","(λ(a:ℝ).λ(b:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(x≠a∧x≠b,x+1)))(0)))(-2)(1/2)","𝔹","true"),
 	Case("KernelIntersectLeftHit","(λ(a:ℝ).λ(b:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(x≠a∧x≠b,x+1)))(0)))(1000000000)(1/2)","𝔹","false"),
 	Case("KernelIntersectRightHit","(λ(a:ℝ).λ(b:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(x≠a∧x≠b,x+1)))(0)))(-3)(999999999)","𝔹","false"),
-	Case("KernelIntersectHalfLine","λ(b:ℝ).λ(d:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(0≤x∧x≠b,x+d)))(0))","ℝ→ℝ→𝔹","λ(b:ℝ). λ(d:ℝ). holds(0≤d∧(d≠0∧b·d⁻¹≠floorN(b·d⁻¹)∨d=0∧-b≠0))"),
+	Case("KernelIntersectHalfLine","λ(b:ℝ).λ(d:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(0≤x∧x≠b,x+d)))(0))","ℝ→ℝ→𝔹","λ(b:ℝ). λ(d:ℝ). holds(0≤d∧(d≠0∧b·d⁻¹≠floorN(b·d⁻¹)∨d=0∧b≠0))"),
 	Case("KernelIntersectZeroStride","(λ(b:ℝ).λ(d:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(0≤x∧x≠b,x+d)))(0)))(1)(0)","𝔹","true"),
 	Case("KernelIntersectZeroAtHole","(λ(b:ℝ).λ(d:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(0≤x∧x≠b,x+d)))(0)))(0)(0)","𝔹","false"),
 	Case("KernelIntersectExit","(λ(b:ℝ).λ(d:ℝ).defined((μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).f(guard(0≤x∧x≠b,x+d)))(0)))(1)(-1)","𝔹","false"),
@@ -6459,7 +6459,7 @@ private Case[] cases(){
 	Case("ParameterUnionMassIrrational","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=2]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | ((-sqrt(2)∈domain(f)))∧((sqrt(2)∈domain(f)))}). (0:ℝ)"),
 	Case("ParameterUnionMassAlgebraicMixed","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨x^2=2]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | ((a∈domain(f)))∧(((-sqrt(2)∈domain(f)))∧((sqrt(2)∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterUnionMassFinitePolynomial","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x+2)*(3*x-1)^2*(x^2+1)=0∨x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (((-2:ℝ)∈domain(f)))∧((((1/3:ℝ)∈domain(f)))∧((a∈domain(f))))}). (0:ℝ)"),
-	Case("ParameterUnionMassNested","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∧p(x))∨x=0]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined([p(a)∨a=0]·f(a)))∧((defined(-a=0∧p(0)))∧(((0:ℝ)∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterUnionMassNested","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∧p(x))∨x=0]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined([p(a)∨a=0]·f(a)))∧((defined(a=0∧p(0)))∧(((0:ℝ)∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterUnionMassTail","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∨x=0)∧p(x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined([p(a)]·f(a)))∧(defined([p(0)]·f(0)))}). (0:ℝ)"),
 	Case("ParameterUnionMassPartialParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=1/a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | (((0:ℝ)∈domain(f)))∧(a≠0∧((a⁻¹∈domain(f))))}). (0:ℝ)"),
 	Case("ParameterUnionMassPartialCoefficient","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x=0∨x=a]·(1/x),lebesgueD()))","ℝ→ℝ","λ(a:ℝ). undefined(ℝ)"),
@@ -6520,7 +6520,7 @@ private Case[] cases(){
 	Case("SelectedUnionMassTwoTails","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∨x=2)∧p(x)∧p(-x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined([p(a)∧p(-a)]·f(a)))∧(defined([p(2)∧p(-2)]·f(2)))}). (0:ℝ)"),
 	Case("SelectedUnionMassMissing","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=1/a∨x=-1]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a≠0∧((a⁻¹∈domain(f)))∧(((-1:ℝ)∈domain(f)))}). (0:ℝ)"),
 	Case("SelectedUnionMassTwoFunctions","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=g(2)∨x=g(3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | ((g(2)∈domain(f)))∧((g(3)∈domain(f)))}). (0:ℝ)"),
-	Case("SelectedUnionMassInterior","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∧p(x))∨x=2]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined([p(a)∨a=2]·f(a)))∧((defined(-a=-2∧p(2)))∧(((2:ℝ)∈domain(f))))}). (0:ℝ)"),
+	Case("SelectedUnionMassInterior","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∧p(x))∨x=2]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined([p(a)∨a=2]·f(a)))∧((defined(a=2∧p(2)))∧(((2:ℝ)∈domain(f))))}). (0:ℝ)"),
 	Case("SelectedUnionMassOtherFirst","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[p(x)∧(x=a∨x=2)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧(x=a∨x=2)]·f(x))·λ[x]"),
 	Case("SelectedUnionMassOpen","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨x<2]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x=a∨x<2]·f(x))·λ[x]"),
 	Case("QuadraticMaskMassSymbolic","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(holds((sqrt(a)∈domain(f))))}). (0:ℝ)"),
@@ -7046,6 +7046,7 @@ private Case[] cases(){
 	Case("LawPartialWeight","scaleD((y+1-1)⁻¹,δ(y))","Distribution(ℝ)","Λ(x:ℝ). y⁻¹·δ(y)[x]"),
 	Case("LawPartialWeightGuarded","scaleD(1/(y+1-1)*y,δ(y))","Distribution(ℝ)","guard(y≠0,Λ(x:ℝ). 1·δ(y)[x])"),
 	Case("RandomCoinGenerating","λ(t:ℝ).λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x)))))(n)))","ℝ→ℝ→ℕ→ℝ","λ(t:ℝ). λ(p:ℝ). λ(n:ℕ). (t·p-p+1)^n"),
+	Case("UnsolvedRowsDraw","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x*x+n+1-1))","ℕ→Distribution(ℕ)","λ(n:ℕ). δ((μ(f:ℕ→ℕ). λ(n1:ℕ). [n1≠0]·(f(n1 sub 1)^2+n1))(n))"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -8166,7 +8167,7 @@ private void run(string directory){
 		if(c.name=="Integral") enforce(text=="2",c.name~": "~text);
 		if(c.name=="RecursiveAtom") enforce(text=="1",c.name~": "~text);
 		// Some texts read in another form, whose text reads as itself.
-		auto settled=text; if(c.name=="WeightedMomentLifted") settled=s.format(a,s.run(a,settled,[],Options(DensityMode.preserve,true)));
+		auto settled=text; if(c.name=="WeightedMomentLifted"||c.name=="QuadraticMaskMassCoefficientHole") settled=s.format(a,s.run(a,settled,[],Options(DensityMode.preserve,true)));
 		auto again=s.run(a,settled,[],Options(DensityMode.preserve,true));
 		auto roundTrip=s.format(a,again);
 		enforce(roundTrip==settled,c.name~" round trip: "~settled~" -> "~roundTrip);
@@ -11794,9 +11795,9 @@ private void run(string directory){
 		// an inner integral that is a polynomial in both variables, the two
 		// branches of a comparison of the variables, a Gaussian around the
 		// outer variable, a bound of the inner variable with the outer one
-		// as its slope. Where the inner integral is kept either way, the
-		// function stays as it is written, and where the steps reach the
-		// outer variable as it is, nothing is opened. A part of the weight
+		// as its slope. Where the inner integral is kept either way, only
+		// the scalars of the function are read so, and where the steps
+		// reach the outer variable as it is, nothing is opened. A part of the weight
 		// that may be missing and does not mention the outer variable is
 		// read by itself before that, and is under a guard within the weight
 		// then, `[0<x∧(guard(0<x,log(x)))≤t]`. No step reads that, also not
@@ -11808,7 +11809,7 @@ private void run(string directory){
 			if(c.name.indexOf("OpenedParts")==0) enforce(text.indexOf("∫")<0,c.name~": "~text);
 			bool simplex=c.name=="OpenedSimplex";
 			if(simplex) enforce(certificate.indexOf("StepSource.IntervalTerms.factor")>=0,c.name~" factor the outer parameter directly");
-			enforce((certificate.indexOf(".lamOpened ")>=0)==(!retained&&!simplex&&c.name!="OpenedDirect"),c.name~" variable of the function as a parameter");
+			enforce((certificate.indexOf(".lamOpened ")>=0)==(!simplex&&c.name!="OpenedDirect"),c.name~" variable of the function as a parameter");
 		}
 		// A weight whose value is a product or a power of sums that mention
 		// the axis: `(a+x)^2`, `(a+x)·(b+x)`, `(1-e^(-2·x))·e^(-x)`. The
