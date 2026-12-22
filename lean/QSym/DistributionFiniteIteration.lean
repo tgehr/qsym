@@ -13,6 +13,16 @@ theorem defined_of_mass (d : Option (D α)) (h : Binding.definedValue (massValue
   | none => cases h
   | some _ => rfl
 
+/-- A call whose mass is defined exactly where its argument is, is defined
+there too. -/
+theorem defined_call_of_mass {α β : Type} (H : Option (α → Option (D β))) (a : Option α) {c : Option Bool}
+    (h : Binding.definedValue (massValue (H.bind fun f => a.bind f)) = c) (hc : Binding.definedValue a = c) :
+    Binding.definedValue (H.bind fun f => a.bind f) = Binding.definedValue a := by
+  subst hc
+  cases a with
+  | none => cases H <;> rfl
+  | some x => exact defined_of_mass _ h
+
 /-- Evaluating finitely many rounds at an optional input leaves the indicated
 expression in the arbitrary continuation supplied to the last round. -/
 def IteratesAt (step : (ι → Option β) → ι → Option β) (input : Option ι)
