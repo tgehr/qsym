@@ -200,7 +200,7 @@ def positiveMean (m v : ℝ) := m*(1-cdf m v 0) + v*pdf m v 0
 def gainMean (top : Bool) (m v : ℝ) :=
   if top then positiveMean m v else m - positiveMean m v
 
-private theorem shifted (m : ℝ) {v : ℝ} (hv : 0 < v) (t : ℝ) :
+theorem shifted (m : ℝ) {v : ℝ} (hv : 0 < v) (t : ℝ) :
     Integrable (fun x => pdf m v x * (x-t)) := by
   have hi := ((integrable_mul_exp_neg_mul_sq (show 0 < (2*v)⁻¹ by positivity)).const_mul
     (√(2 * Real.pi * v))⁻¹).comp_sub_right m
@@ -230,7 +230,7 @@ private theorem gainIntegrable (top : Bool) (m : ℝ) {v : ℝ} (hv : 0 < v) (t 
       · simp [h,gain,max_eq_right (sub_nonpos.mpr (le_of_not_gt h))])
 
 open Filter Topology
-private theorem positive_mean (m : ℝ) {v : ℝ} (hv : 0 < v) :
+theorem positive_mean (m : ℝ) {v : ℝ} (hv : 0 < v) :
     (∫ x, pdf m v x * max x 0) = positiveMean m v := by
   have derivative (x : ℝ) : HasDerivAt (fun x => -v*pdf m v x) (pdf m v x*(x-m)) x := by
     have h := ((((hasDerivAt_id' x).sub_const m).pow 2).const_mul (-(2*v)⁻¹)).exp

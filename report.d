@@ -1786,6 +1786,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.partitionreport : partitionReport;
     if (markers) {
         if (result.bindings.integrateContinuous()) {
+            import qsym.gaussianradius : gaussianFold;
+            auto folded = gaussianFold(a,result);
+            if (folded.available) return folded;
             import qsym.ratios : affineRatioReport;
             auto ratio = affineRatioReport(a,result);
             if (ratio.available) return ratio;

@@ -166,14 +166,14 @@ theorem bindSum {β : Type} (k : ℕ → Option (D α)) (g : α → Option (D β
     sumNatValue (some (fun i => bindValue (k i) (some g))) :=
   bind_sumNatValue k (some g) (fun _ => some g) (fun _ => rfl)
 
-macro "qsym_geo_rows " p:term:arg n:term:arg : tactic => `(tactic| (
+macro "qsym_geo_rows " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| (
   unfold selected
   try rw [bindSum]
   apply congrArg sumNatValue
   apply congrArg Option.some
   funext i
   norm_num [bindValue, Distribution.bind, massValue, integrate, Binding.conditionalValue,
-    diracValue, Value.nonzero, Value.not, scaleValue, zeroValue, Tensor.consValue, Tensor.nilValue, div_eq_mul_inv]
+    diracValue, Value.nonzero, Value.not, Value.and, Value.or, scaleValue, zeroValue, Tensor.consValue, Tensor.nilValue, div_eq_mul_inv]
   all_goals try rfl
   all_goals split_ifs <;> first
   | omega
@@ -183,9 +183,11 @@ macro "qsym_geo_rows " p:term:arg n:term:arg : tactic => `(tactic| (
     -- below vector constructors, even when the point is not a scalar.
     solve | (ring_nf <;> rfl)
   | -- A denominator zero test may survive under the index guard.
-    -- Its polynomial, possibly multiplied by p, equals ±(1−q^n).
+    -- Its polynomial, possibly multiplied by p, is the signed
+    -- window mass. The lower endpoint contributes q^lo.
     exfalso
-    have nonzero : 1 - (1 - $p)^($n : ℕ) ≠ 0 := by assumption
+    have nonzero : (1 - $p)^($lo : ℕ) * (1 - (1 - $p)^($n : ℕ)) ≠ 0 := by
+      first | positivity | norm_num <;> assumption
     apply nonzero
     rename_i _ zero _
     first
@@ -204,6 +206,10 @@ macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| 
     Rat.cast_zero, Rat.cast_one, Rat.cast_neg, Rat.cast_ofNat, neg_mul, one_mul,
     Option.some_bind, Bind.bind, Pure.pure, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq,
     Binding.conditionalValue, ← sub_eq_add_neg]
+  -- Settle the arithmetic in an expanded evidence test before
+  -- simplifying the Boolean combinations of validity conditions.
+  try simp only [Option.map, Option.some_bind, Value.add, Value.mul, Rat.cast_ofNat, Rat.cast_one,
+    Rat.cast_zero, Rat.cast_neg, neg_mul, one_mul, ← sub_eq_add_neg]
   by_cases hv : 0 < $p ∧ $p ≤ 1
   · have hp := hv.1
     have hlower := hp.le
@@ -223,12 +229,12 @@ macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| 
       have hnp := not_le.mpr hp
       have hnu := not_lt.mpr hu
       have hn := hp.ne'
-      simp (disch := positivity) [*, if_neg, Value.mask, Value.inv,
+      simp (config := {maxSteps := 100000}) [*, Value.mask, Value.inv,
         Value.mul, Value.add, diracValue, Binding.guardValue, ← sub_eq_add_neg]
       first
       | refine window $p $lo $n hp hu ok ?_
       | refine rawWindow $p $lo $n hp hu (by norm_num [tail]) ?_
-      qsym_geo_rows $p $n
+      qsym_geo_rows $p $lo $n
     · have hn : ($lo : ℕ) ≠ 0 := fun h => ok (.inl h)
       have hn' : ¬$p < 1 := fun h => ok (.inr h)
       have e : $p = 1 := le_antisymm hu (le_of_not_gt hn')
@@ -236,9 +242,9 @@ macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| 
       | exact (hn rfl).elim
       | norm_num [e, Value.mask, Value.inv, Value.mul, Value.add, diracValue, Binding.guardValue]
         first | refine empty $lo $n hn ?_ | refine rawEmpty $lo $n hn ?_
-        qsym_geo_rows $p $n
+        qsym_geo_rows $p $lo $n
   · have hs : ¬ (0 < $p ∧ $p < 1) := fun h => hv ⟨h.1,h.2.le⟩
-    simp [hv, hs]
+    simp [hv, hs, zeroValue]
     try split
     all_goals first
     | exact excluded rfl

@@ -136,8 +136,14 @@ package bool linearObservation(Arena arena,Bindings b,BoundTerm law,out Weighted
 	bool rows=b.node(series).op==BoundOp.distributionSum||b.node(series).op==BoundOp.distributionRange;
 	bool recursive=rows&&b.containsFixed(series.id);
 	if(recursive&&!affordable(series.id)) rows=false;
+	// A terminal absorption probe specializes each reachable row, then
+	// checks its continuation and score. Keep room for those separate
+	// checks without increasing the budget of nested or continuous kernels.
+	import qsym.absorption : absorptionLimit;
+	bool discrete=trace&&kernel&&n.op==BoundOp.apply&&!b.hasContinuous(n.a)&&
+		!b.containsFixed(b.node(b.at(n.a)).a);
 	auto budget=trace&&rows&&!recursive?nestedRowBudget(arena,b,series):
-		kernel||rows?4096:512;
+		discrete?64*absorptionLimit:kernel||rows?4096:512;
 	auto result=b.normalize(trace ? b.lambda(query) : query,budget,true);
 	if(result.exhausted) return false;
 	auto output=result.output.id;

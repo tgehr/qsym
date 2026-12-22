@@ -644,6 +644,7 @@ final class Bindings{
 	private BinderHint[] hints;
 	private bool dependent_,telescope_;
 	private bool distributeChoices;
+	private Table!(ulong,uint) variables, weakened;
 	// The calls of normalize under way, the outermost first: its normal form
 	// alone is cleaned of masks inside masks that test alike.
 	private uint normalizeNesting;
@@ -729,12 +730,12 @@ final class Bindings{
 	private void check(Scope s)const{ enforce(s.owner is this&&s.index<contexts.length,"invalid or foreign context"); }
 	private void check(BoundTerm t)const{ enforce(t.owner is this&&t.id<nodes.length,"invalid or foreign bound term"); }
 	private uint typeId(TypeId t){
+		auto id=typeIds.get(t.id,uint.max);
+		if(id!=uint.max&&types[id]==t) return id;
 		auto v=pool.view(t); telescope_|=pool.dependent(t);
 		if(v.dimension !is null&&v.dimension.names.length) dependent_=true;
 		enforce(v.kind==TypeKind.distribution||v.kind==TypeKind.type_||v.kind==TypeKind.pi||v.kind==TypeKind.function_||v.kind==TypeKind.set||v.kind==TypeKind.vector||v.kind==TypeKind.tuple||v.kind==TypeKind.empty||v.kind<=TypeKind.complex,"unsupported binding type");
 		foreach(f;v.fields) typeId(f);
-		auto id=typeIds.get(t.id,uint.max);
-		if(id!=uint.max) return id;
 		enforce(types.length<uint.max,"binding type limit exceeded");
 		id=cast(uint)types.length; types~=t; typeIds.set(t.id,id); return id;
 	}
@@ -6273,9 +6274,13 @@ final class Bindings{
 	}
 	BoundTerm variable(Scope s,uint index){
 		check(s); auto ctx=s.index;
+		auto key=(cast(ulong)ctx<<32)|index,old=variables.get(key,uint.max);
+		if(old!=uint.max) return at(old);
 		foreach(i;0..index){ enforce(ctx!=0,"unbound variable"); ctx=contexts[ctx].parent; }
 		enforce(ctx!=0,"unbound variable");
-		return intern(BoundNode(BoundOp.variable,s.index,typeId(pool.shift(types[contexts[ctx].type],cast(int)index+1)),uint.max,uint.max,index));
+		auto v=intern(BoundNode(BoundOp.variable,s.index,typeId(pool.shift(types[contexts[ctx].type],cast(int)index+1)),uint.max,uint.max,index));
+		variables.set(key,v.id);
+		return v;
 	}
 	BoundTerm scalar(Scope s,Term value){
 		check(s); auto ty=typeId(scalarType(arena.sort(value)));
@@ -7038,6 +7043,20 @@ final class Bindings{
 		}
 		return visit(term);
 	}
+	// Every lifted environment weakens its entries through the same new
+	// binder. Variables shift directly, other entries share the renamed DAG.
+	private BoundTerm weakenOne(BoundTerm value,Scope inner){
+		auto n=node(value);
+		assert(contexts[inner.index].parent==n.context);
+		if(n.op==BoundOp.variable) return variable(inner,n.data+1);
+		auto key=(cast(ulong)inner.index<<32)|value.id,old=weakened.get(key,uint.max);
+		if(old!=uint.max) return at(old);
+		auto indices=new uint[contexts[n.context].length];
+		foreach(i,ref index;indices) index=cast(uint)i+1;
+		auto outTerm=rename(value,inner,indices);
+		weakened.set(key,outTerm.id);
+		return outTerm;
+	}
 	BoundTerm substitute(BoundTerm term,Scope target,BoundTerm[] values){
 		check(term); check(target); auto ctx=node(term).context;
 		enforce(values.length==contexts[ctx].length,"substitution arity mismatch");
@@ -7052,9 +7071,9 @@ final class Bindings{
 			if(n.op==BoundOp.variable) result=values[n.data];
 			else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 				auto inner=push(target,pool.map(types[contexts[nodes[n.a].context].type],&mapped));
-				BoundTerm[] lifted=[variable(inner,0)]; uint[] indices;
-				foreach(i;0..contexts[target.index].length) indices~=i+1;
-				foreach(value;values) lifted~=rename(value,inner,indices);
+				auto lifted=new BoundTerm[values.length+1];
+				lifted[0]=variable(inner,0);
+				foreach(i,value;values) lifted[i+1]=weakenOne(value,inner);
 				auto body=substitute(at(n.a),inner,lifted); result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
 			}else{
 				BoundTerm[] children;
@@ -31412,11 +31431,24 @@ final class Bindings{
 			auto body=at(nodes[fixed].a),v=pool.view(type(body));
 			return v.kind==TypeKind.function_&&pool.view(v.fields[1]).kind==TypeKind.distribution&&diracShaped(node(body).a,1);
 		}
-		// A recursion with the applications of functions that read it reduced,
-		// which its solvers and readers do not take.
+		// A well-formed kernel already exposes each call in row position.
+		// Let ordinary call-by-value normalization simplify its independent
+		// arguments before substitution. Eager beta here can strand a raw
+		// comparison or a definedness guard inside an opaque kernel. Rows
+		// admitted only after substitution still need the early conversion.
+		bool needsEarlyBeta(uint id){
+			auto q=nodes[id];
+			if(q.op!=BoundOp.fixed&&q.op!=BoundOp.distributionKernel&&q.op!=BoundOp.distributionFixed) return false;
+			if(q.op==BoundOp.distributionKernel&&nodes[q.a].op==BoundOp.lambda){
+				auto fn=nodes[nodes[q.a].a];
+				if(fn.op==BoundOp.lambda&&kernelRows(fn.a,1,true)) return false;
+			}
+			return recursionRedexIn(id,contexts[q.context].length);
+		}
 		BoundTerm withoutRedexes(BoundTerm t,out uint proof,bool any=false){
 			auto q=node(t),level=contexts[q.context].length;
-			if(q.op!=BoundOp.fixed&&q.op!=BoundOp.distributionKernel&&q.op!=BoundOp.distributionFixed||!recursionRedexIn(t.id,level,any)) return t;
+			if(!any&&!needsEarlyBeta(t.id)) return t;
+			if(any&&!recursionRedexIn(t.id,level,true)) return t;
 			return recursionRedexesReduced(t.id,level,proof,(BindingRule rule,uint from,uint to,uint a,uint b,uint c)=>emit(rule,from,to,a,b,c),any);
 		}
 		// A recursion on values that no solver takes, with the applications of
@@ -31450,8 +31482,7 @@ final class Bindings{
 		Table!(uint,ubyte) pointMassSeen;
 		bool pointMassInside(uint x){
 			auto old=pointMassSeen.get(x,0); if(old) return old==2;
-			auto q=nodes[x]; bool found=q.op==BoundOp.fixed&&pointMassBody(x)||
-				(q.op==BoundOp.fixed||q.op==BoundOp.distributionKernel||q.op==BoundOp.distributionFixed)&&recursionRedexIn(x,contexts[q.context].length);
+			auto q=nodes[x]; bool found=q.op==BoundOp.fixed&&pointMassBody(x)||needsEarlyBeta(x);
 			foreach(c;[q.a,q.b,q.c]) if(!found&&c!=uint.max&&pointMassInside(c)) found=true;
 			pointMassSeen.set(x,found?2:1); return found;
 		}

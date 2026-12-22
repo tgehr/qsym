@@ -189,3 +189,58 @@ package Report gaussianRadius(Arena a, FunctionResult result) {
     law.density = pdf;
     return Report(law,"BoundedEq",proof,null,true,"exact " ~ ns ~ "mass (by norm_num)");
 }
+
+/// Recover the normal coordinate of a centered rank-one quadratic form.
+/// The reader works in original draw coordinates. No eigensystem or
+/// rational square roots of coefficients are needed.
+package Report gaussianFold(Arena a, FunctionResult result) {
+    auto b = result.bindings;
+    if (b is null || outcomeType(result,true) != b.scalarType(Sort.real_)) return Report.init;
+    Reader r = Reader(a,b,128);
+    auto d = b.node(result.reduction.output);
+    Coordinate x,y;
+    if (d.op != BoundOp.distributionBind || r.node(d.b).op != BoundOp.lambda ||
+        !coordinate(r,d.a,0,x) || x.map != "id") return Report.init;
+    d = r.node(r.node(d.b).a);
+    if (d.op != BoundOp.distributionBind || r.node(d.b).op != BoundOp.lambda ||
+        !coordinate(r,d.a,1,y) || y.map != "id") return Report.init;
+    auto point = r.node(r.node(d.b).a);
+    auto guard = uint.max;
+    if (point.op == BoundOp.conditional) {
+        auto test = r.node(point.a), failure = r.node(point.c);
+        Q z;
+        if (test.op != BoundOp.primitive || a.view(a.at(test.data)).op != Op.le ||
+            !r.constant(test.a,z) || !z.zero || failure.op != BoundOp.distributionDirac ||
+            r.node(failure.a).op != BoundOp.distributionZero) return Report.init;
+        guard = test.b;
+        point = r.node(point.b);
+    }
+    if (point.op != BoundOp.distributionDirac || r.node(point.a).op != BoundOp.distributionDirac)
+        return Report.init;
+    auto root = r.node(r.node(point.a).a);
+    if (root.op != BoundOp.primitive || a.view(a.at(root.data)).op != Op.builtin ||
+        a.view(a.at(root.data)).value != Builtin.sqrtR || guard != uint.max && guard != root.a)
+        return Report.init;
+    Form p;
+    string term;
+    if (!polynomial(r,root.a,[y.image,x.image],p,term) || !p.constant.zero || !p.stationary)
+        return Report.init;
+    auto scale = p.matrix[0][0];
+    if (scale <= Q(0)) return Report.init;
+    auto k = p.matrix[0][1]/scale;
+    if (k.zero || p.matrix[1][1] != scale*k*k) return Report.init;
+    auto v = scale*(x.g.variance + k*k*y.g.variance);
+    auto width = Q(2)*v;
+    auto pdf = text("([0≤@axis@]·(2·sqrt(",width,"·π)⁻¹·exp(-",width.inverse,"·@axis@^2)))");
+    enum fold = "Distribution.Gaussian.Fold.";
+    auto literal = text("Distribution.Convolution.law (",fold,"density (",v,"))");
+    auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",literal,"1","fun x => (x : ℝ)",
+        text("sqrt(π)⁻¹·sqrt(",width,")"),"0","1");
+    law.density = pdf;
+    auto mass = "unfold errorProbability\n  rw [Distribution.Marks.mass]\n  exact " ~ fold ~ "mass (by norm_num)";
+    auto tactic = text("qsym_gauss_fold (",x.g.mean,") (",x.g.variance,") (",y.g.mean,") (",
+        y.g.variance,") (",scale,") (",k,") (",v,")");
+    auto report = Report(law,"MarkedBoundedEq",tactic,tactic,true,mass);
+    report.leanMean = text("(Real.sqrt Real.pi)⁻¹ * Real.sqrt (2 * (",v,"))");
+    return report;
+}

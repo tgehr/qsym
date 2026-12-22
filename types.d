@@ -64,6 +64,9 @@ final class Dimension{
 final class TypePool{
 	private TypeView[] nodes;
 	private Table!(string,uint) table;
+	// Types form a DAG. Record once which nodes may refer to a bound
+	// dimension. Mapping a closed subtree can then reuse its handle.
+	private bool[] depends;
 	private void check(TypeId t)const{
 		enforce(t.owner is this&&t.index<nodes.length,"invalid or foreign type handle");
 	}
@@ -75,7 +78,12 @@ final class TypePool{
 		if(found!=uint.max) return TypeId(this,found);
 		enforce(nodes.length<uint.max,"type pool exhausted");
 		auto id=cast(uint) nodes.length;
+		bool open=k==TypeKind.pi;
+		foreach(f;fs) open|=depends[f.index];
+		if(dimension !is null)
+			dimension.map((uint i){ open=true; return Dimension.bound(i); });
 		nodes~=TypeView(k,n,fs.dup,dimension);
+		depends~=open;
 		table.set(key,id);
 		return TypeId(this,id);
 	}
@@ -139,6 +147,7 @@ final class TypePool{
 		return intern(TypeKind.pi,0,[a,b]);
 	}
 	TypeId map(TypeId t,Dimension delegate(uint) @safe f,uint depth=0){
+		if(!dependent(t)) return t;
 		auto v=view(t); TypeId[] fields;
 		foreach(i,field;v.fields) fields~=map(field,f,depth+(v.kind==TypeKind.pi&&i==1?1:0));
 		auto d=v.dimension;
@@ -150,11 +159,7 @@ final class TypePool{
 	}
 	TypeId instantiate(TypeId body,Dimension value){ return map(body,(uint i)=>i?Dimension.bound(i-1):value); }
 	bool binds(TypeId t,uint index){ bool found; map(t,(uint i){ found|=i==index; return Dimension.bound(i); }); return found; }
-	bool dependent(TypeId t){
-		auto v=view(t); if(v.kind==TypeKind.pi) return true;
-		if(v.dimension !is null){ bool bound; v.dimension.map((uint i){ bound=true; return Dimension.bound(i); }); if(bound) return true; }
-		foreach(f;v.fields) if(dependent(f)) return true; return false;
-	}
+	bool dependent(TypeId t){ check(t); return depends[t.index]; }
 	TypeId set(TypeId a){ return intern(TypeKind.set,0,[a]); }
 	TypeId distribution(TypeId a){ return intern(TypeKind.distribution,0,[a]); }
 }
@@ -169,5 +174,17 @@ unittest{
 	assert(p.tuple([r,b])!=p.vector(r,2));
 	auto v=p.view(p.tuple([r,b])); v.fields[0]=b;
 	assert(p.view(p.tuple([r,b])).fields[0]==r);
+	// A closed sibling is shared during a lift, but a dimension
+	// under the dependent binder must observe the correct depth.
+	auto nat=p.primitive(TypeKind.natural);
+	auto closed=p.vector(r,Dimension.variable("n",0));
+	auto open=p.vector(b,Dimension.binary("+",Dimension.bound(0),Dimension.bound(1)));
+	auto arrow=p.pi(nat,p.function_(closed,open));
+	assert(p.dependent(arrow)&&!p.dependent(closed));
+	auto shifted=p.shift(arrow,2);
+	assert(p.binds(shifted,2)&&!p.binds(shifted,0));
+	assert(p.shift(shifted,-2)==arrow);
+	assert(p.view(p.view(shifted).fields[1]).fields[0]==closed);
+	assertThrown(p.shift((new TypePool).primitive(TypeKind.natural),0));
 	assertThrown(p.array((new TypePool).primitive(TypeKind.real_)));
 }

@@ -29,6 +29,22 @@ private struct Moments {
     Term p, q, gap;
     bool strict;
     Arithmetic ar;
+    long lower;
+
+    // A shifted window has mass q^lower (1-q^count). Its zero test
+    // can lose a factor p on the valid branch. Compare polynomials,
+    // never values at sample points. The exponent cap limits expansion.
+    bool evidence(Polynomial test, long count, bool zeroTest) {
+        if (count <= 0 || count > 64 || lower < 0 || lower > 64) return false;
+        auto delta = a.sub(a.real_(1),a.pow(q,cast(uint)count));
+        if (lower) delta = a.mul(a.pow(q,cast(uint)lower),delta);
+        Polynomial cut,rate;
+        if (!ar.parse(delta,cut) || !ar.parse(p,rate)) return false;
+        if (test == cut) return true;
+        if (!zeroTest) return false;
+        auto scaled = ar.mul(rate,test);
+        return scaled == cut || !ar.add(test,cut).length || !ar.add(scaled,cut).length;
+    }
 
     // Reassociate a finite geometric denominator after polynomial
     // normalization. The finite sum exhibits positivity even at p = 1.
@@ -40,10 +56,13 @@ private struct Moments {
         if (n.op == Op.inv) {
             auto denom = a.at(n.a);
             Polynomial lhs, rhs;
-            if (denom != gap && ar.parse(denom,lhs) && ar.parse(gap,rhs) && lhs == rhs) {
+            if (denom != gap && ar.parse(denom,lhs)) {
+                bool shifted = lower != 0 && evidence(lhs,count,false);
+                if (!shifted && (!ar.parse(gap,rhs) || lhs != rhs)) return t;
                 auto sum = p;
                 foreach (i; 1 .. cast(uint)count)
                     sum = a.add(sum,a.mul(p,i == 1 ? q : a.pow(q,i)));
+                if (shifted) sum = a.mul(a.pow(q,cast(uint)lower),sum);
                 return a.inv(sum);
             }
         }
@@ -105,13 +124,10 @@ private struct Moments {
             n = a.view(a.at(n.a));
         }
         if (n.op != Op.nonzero) return false;
-        auto delta = a.sub(a.real_(1),a.pow(q,cast(uint)count));
         ar = new Arithmetic(a);
         try {
-            Polynomial test, rate, cut;
-            if (!ar.parse(a.at(n.a),test) || !ar.parse(p,rate) || !ar.parse(delta,cut)) return false;
-            foreach (x; [test,ar.mul(rate,test)])
-                if (x == cut || !ar.add(x,cut).length) return true;
+            Polynomial test;
+            return ar.parse(a.at(n.a),test) && evidence(test,count,true);
         } catch (Limit e) {}
         return false;
     }
@@ -216,19 +232,29 @@ private struct Series {
         auto ok = lo ? a.and_(a.lt(zero,p),a.lt(p,one)) : valid;
         auto bad = a.or_(a.le(p,zero),lo ? a.le(one,p) : a.lt(one,p));
         auto moments = Moments(a,p,q,Term.init,lo != 0);
+        moments.lower = lo;
+        // Check a conjunction of facts true on the surviving interval,
+        // or the dual disjunction of failure tests. For a shifted window
+        // at least one failure test must actually reject p = 1.
+        bool boundary;
         bool implied(Term test, bool negative, uint depth = 0) {
             if (test == Term.init || depth > 6) return false;
             auto reference = negative ? bad : ok;
-            if (test == reference) return true;
-            if (lo) return false; // p = 1 needs a separate empty-window proof.
             auto r = a.view(reference);
-            if (test.id == r.a || test.id == r.b) return true;
+            if (test == reference || test.id == r.b) {
+                boundary = true;
+                return true;
+            }
+            if (test.id == r.a || test == (negative ? a.lt(one,p) : a.le(p,one))) return true;
             auto t = a.view(test);
             if (t.op == r.op)
                 return implied(a.at(t.a),negative,depth+1) && implied(a.at(t.b),negative,depth+1);
-            return moments.evidenceCut(test,negative,count);
+            if (!moments.evidenceCut(test,negative,count)) return false;
+            boundary = true;
+            return true;
         }
-        if (row.op != BoundOp.conditional || !implied(constant(row.a),true) || !failure(row.b)) return false;
+        if (row.op != BoundOp.conditional || !implied(constant(row.a),true) ||
+            (lo && !boundary) || !failure(row.b)) return false;
         id = row.c;
         // A checked continuation can add another guard or test the
         // nonzero mass of an earlier guard. Follow only established facts.

@@ -100,6 +100,7 @@ import QSym.SmoothConvolution
 import QSym.BoundedImage
 import QSym.GaussianAffine
 import QSym.GaussianOrder
+import QSym.GaussianFold
 import QSym.UniformSpline
 import QSym.MarkedSpline
 import QSym.SplineImage
