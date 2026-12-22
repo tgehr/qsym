@@ -567,7 +567,8 @@ package final class Engine{
 			if(numeric.after!=a.boolean(true)) return false;
 			result=numeric; remember(truths,k,result); return true;
 		}
-		if(proving.get(k,false)) return false;
+		// Goals that grow from one to the next need not come to an end.
+		if(proving.get(k,false)||premiseDepth>=128) return false;
 		if(falseSomewhere(t,ctx)){ failedProofs.set(failureKey,true); return false; }
 		proving.set(k,true); ++premiseDepth;
 		scope(exit){ proving.set(k,false); --premiseDepth; }
@@ -1654,10 +1655,13 @@ package final class Engine{
 				auto left=go(a.at(n.a),ctx),right=a.at(n.b);
 				p=d.congr(t,[left,d.refl(right,ctx)],ctx);
 				auto guard=a.view(left.after);
-				if(guard.op!=Op.boolLit||(guard.value!=0)==(n.op!=Op.or_)){
+				// A test that is true assumes nothing: its body is read under the
+				// assumptions there are, where a question that is open is known.
+				if(guard.op!=Op.boolLit){
 					auto c=enter(ctx,left.after,n.op!=Op.or_);
 					p=d.trans(p,d.scoped(p.after,go(right,c),ctx),ctx);
-				}
+				}else if((guard.value!=0)==(n.op!=Op.or_))
+					p=d.trans(p,d.congr(p.after,[d.refl(left.after,ctx),go(right,ctx)],ctx),ctx);
 			}else{
 				foreach(i;0..n.arity) cs~=go(a.viewChild(t,i),ctx,probe);
 				p=d.congr(t,cs,ctx);

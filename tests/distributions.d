@@ -3447,7 +3447,7 @@ private Case[] cases(){
 	Case("Exclusion","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p=0])"),
 	Case("ExclusionDistance","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[128*x+sqrt(p)≤128]*[-r-x<-1]*[r≠x-1]*[0<x]*λ[x]","ℝ","guard(0≤p,[0<r]·([p≠0∧-r<-1/128·sqrt(p)]·([1<r∧p<16384]·(-1/128·sqrt(p)+1)+[r≤1]·(r-1/128·sqrt(p)))+[p≤0]·([r≤1]·r+[1<r])))"),
 	Case("ExclusionDistanceBeyond","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)<-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
-	Case("ExclusionDistanceEdge","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)≤-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,[r≤0∧1/128·sqrt(p)≤r]·(2·r))"),
+	Case("ExclusionDistanceEdge","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)≤-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
 	Case("ExclusionAlone","∫dx [x≠c]*[x≤sqrt(p)]*[0≤x]*λ[x]","ℝ","guard(0≤p,sqrt(p))"),
 	Case("ExclusionTwo","∫dx [x≤1]*[x≠c]*[x≠d]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p=0])"),
 	Case("ExclusionSlope","∫dx [x≤1]*[2*x≠c+1]*[x+sqrt(p)≤1]*[0<x]*x*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(1/2·(-sqrt(p)+1)^2)+[p=0]·(1/2))"),
