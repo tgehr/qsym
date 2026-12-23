@@ -25,9 +25,9 @@ def Balance (a : ℝ) (p : Option (D α)) (b : ℝ) (q : Option (D α)) : Prop :
   massValue q = some 1 ∧ ∀ f : α → ℝ,
     Value.mul (some a) (pair p f) = Value.mul (some b) (pair q f)
 
-theorem normalize (ha : 0 < atZero q) (hb : 0 < atZero p)
-    (h : Balance (atZero q) p (atZero p) q) : Normalized p q := by
-  have eq : TotalEq p (scaleValue (some (atZero p / atZero q)) q) := by
+theorem normalizeAt (ha : 0 < a) (hb : 0 < b)
+    (h : Balance a p b q) : Normalized p q := by
+  have eq : TotalEq p (scaleValue (some (b / a)) q) := by
     intro f
     rw [integrate_scaleValue]
     change pair p f = Value.mul _ (pair q f)
@@ -43,6 +43,10 @@ theorem normalize (ha : 0 < atZero q) (hb : 0 < atZero p)
     rw [integrate_scaleValue, eq f, integrate_scaleValue]
     change Value.mul _ (Value.mul _ (pair q f)) = pair q f
     cases pair q f <;> simp [Value.mul, ← mul_assoc, hz.ne'] <;> field_simp
+
+theorem normalize (ha : 0 < atZero q) (hb : 0 < atZero p)
+    (h : Balance (atZero q) p (atZero p) q) : Normalized p q :=
+  normalizeAt ha hb h
 
 theorem step {w : ℝ → Option ℝ} {k l : ℝ → Option (D α)}
     {m v : ℝ} (hv : 0 < v) (ha : 0 < a) (hb : 0 < b)

@@ -16,7 +16,7 @@ import std.conv : text;
 /// Sum the quadratic forms from the draw kernels and likelihoods. All
 /// constant multipliers must be strictly positive. The final normalizer
 /// is checked in Lean by comparing the source and target at the origin.
-private struct Information {
+package struct Information {
     Reader r;
     Rational[][] precision;
     Rational[] linear;
@@ -60,6 +60,10 @@ private struct Information {
             g.offset = Rational(1);
             g.slope = new Rational[depth];
         }
+        return product(f,g,c,depth);
+    }
+
+    bool product(ref Reader.AffineForm!0 f, ref Reader.AffineForm!0 g, Rational c, uint depth) {
         foreach (uint i; 0..depth) {
             auto a = c*f.slope[depth-1-i], b = c*g.slope[depth-1-i];
             linear[i] = linear[i]+a*g.offset+b*f.offset;
@@ -144,7 +148,7 @@ private struct Information {
     }
 }
 
-private Report present(Arena s, Term pdf, string[] names, string literal, string proof) {
+package Report present(Arena s, Term pdf, string[] names, string literal, string proof) {
     import qsym.simplify : simplify;
     import qsym.spec : Parameter;
     import qsym.text : Syntax;
@@ -163,7 +167,7 @@ private Report present(Arena s, Term pdf, string[] names, string literal, string
     return Report(law,"Normalized",proof);
 }
 
-private Information shape(Arena a, FunctionResult result, uint count) {
+package Information shape(Arena a, FunctionResult result, uint count) {
     Information info;
     info.r = Reader(a,result.bindings);
     info.linear = new Rational[count];

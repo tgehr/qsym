@@ -418,6 +418,7 @@ import QSym.AffineRatio
 import QSym.ContinuousOrder
 import QSym.ConditionalUniform
 import QSym.GaussianChain
+import QSym.GaussianPosteriorProof
 import QSym.UniformOrder
 import QSym.GaussianIntervalLaw
 import QSym.MaskProduct

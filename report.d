@@ -406,6 +406,12 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             if (rows.available) return rows;
         }
     }
+    // Prefer existing direct joint laws before eliminating hidden Gaussian draws.
+    if (normalize && !errorOnly && !report.available) {
+        import qsym.gaussianposterior : gaussianPosterior;
+        auto projected = gaussianPosterior(a,result,axis,markers);
+        if (projected.available) return projected;
+    }
     if (!mean && !errorOnly && !report.available) {
         if (markers) {
             import qsym.reciprocalinterval : reciprocalInterval;

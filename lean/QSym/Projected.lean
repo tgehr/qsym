@@ -23,7 +23,7 @@ def Model (e : β → α) (d : Option (D α)) (g : Option (D β)) (c : ℝ) :=
 variable {e : β → α} {c : ℝ} {d : Option (D α)} {g : Option (D β)}
   {p : ℝ → Option ℝ} {k : ℝ → Option (D α)} {l : ℝ → Option (D β)}
 
-private theorem mark (g : Option (D β)) (f : D β → ℝ) :
+theorem mark (g : Option (D β)) (f : D β → ℝ) :
     pair (withFailure g 0) f = pair g (f ∘ Presentation.dirac) := by
   unfold pair withFailure
   rw [integrate_addValue]

@@ -1,3 +1,6 @@
+import QSym.DistributionRatio
+import QSym.DistributionIntegral
+import QSym.DistributionAffine
 import QSym.GaussianPartition
 import QSym.DistributionErrorGaussian
 import QSym.DistributionErfCoordinate
@@ -117,4 +120,117 @@ macro "qsym_gaussian_sample " m:term:max v:term:max l:term:max u:term:max : tact
       all_goals first | exact hz.ne' | rfl | linarith | exfalso; linarith
     qsym_gaussian_window $l $u))
 
+
+/-- A change of variable for a weighted point kernel. The hypothesis
+relates *the product* of the source and continuation weights to the image
+density. In particular, an interval test may be on either side of a bind. -/
+theorem image {q : ℝ → ℝ} (a b c : ℝ) (ha : a ≠ 0) (hc : c ≠ 0)
+    (hw : ∀ x (f : ℝ → ℝ), Value.mul (p x)
+      ((k x).bind fun d => integrate d (fun t => some (f t))) =
+      some (|a| * (c * (q (a*x+b) * f (a*x+b))))) :
+    TotalEq (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k))
+      (scaleValue (some c) (Convolution.law q)) := by
+  intro f
+  rw [GraphFibre.realBind_total, integrate_scaleValue]
+  rw [show weightValue (some p) lebesgueValue = some (.density p some) by
+    simp [weightValue, lebesgueValue, densityValue, weight, Value.mul_one_left]]
+  change (bind (.density p some) k).bind (fun d => integrate d (fun t => some (f t))) =
+    Value.mul (some c) (partialIntegral volume (fun x => some (q x * f x)))
+  rw [integrate_bind, ← StepSource.partialIntegral_const_mul hc]
+  apply GraphFibre.affine_integral a b ha
+  intro x
+  simp only [Option.some_bind, hw]
+  simp [Value.mul, ← mul_assoc, abs_ne_zero.mpr ha]
+
+/-- The source scale survives an unnormalized observation. -/
+theorem imageSlice (m v l u a b c : ℝ) (ha : a ≠ 0) (hc : c ≠ 0)
+    (hw : ∀ x (f : ℝ → ℝ), Value.mul (p x)
+      ((k x).bind fun d => integrate d (fun t => some (f t))) =
+      some (|a| * (c * ((Icc l u).indicator (pdf m v) (a*x+b) * f (a*x+b))))) :
+    TotalEq (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k))
+      (scaleValue (some c) (slice m v l u)) :=
+  image a b c ha hc hw
+
+theorem imageLaw (m v l u a b c : ℝ) (hv : 0 < v) (hl : l < u) (ha : a ≠ 0) (hc : 0 < c)
+    (hw : ∀ x (f : ℝ → ℝ), Value.mul (p x)
+      ((k x).bind fun d => integrate d (fun t => some (f t))) =
+      some (|a| * (c * ((Icc l u).indicator (pdf m v) (a*x+b) * f (a*x+b))))) :
+    BoundedNormalized (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k))
+      (law m v l u) := by
+  have he := imageSlice m v l u a b c ha hc.ne' hw
+  refine ⟨c * area m v l u, mul_pos hc (positive m v l u hv hl), he.mass.trans ?_, ?_⟩
+  · unfold massValue
+    rw [integrate_scaleValue]
+    change Value.mul (some c) (massValue (slice m v l u)) = _
+    rw [mass m v l u hv hl]
+    rfl
+  intro f _ _
+  rw [law, integrate_scaleValue, integrate_scaleValue, he f, integrate_scaleValue]
+  cases (slice m v l u).bind (fun d => integrate d (fun x => some (f x))) <;>
+    simp [Value.mul, mul_inv, ← mul_assoc, hc.ne', mul_right_comm c⁻¹ _ c]
+
+#qsym_check_axioms imageLaw
+#qsym_check_axioms imageSlice
+
+macro "qsym_gaussian_image_weight" : tactic => `(tactic| (
+  intro x f
+  norm_num [pdf, Functions.castQR, Functions.castNZ, Functions.castZQ, Functions.sqrtR,
+    Functions.expR, Functions.pi, Function1.apply, Value.inv, Value.mul, mask_some, Value.le,
+    and_some, Binding.conditionalValue, zeroValue, Bool.cond_eq_ite, scaleValue, integrate,
+    Set.indicator, Set.mem_Icc, Real.pi_pos.le, Real.pi_pos.ne']
+  all_goals split_ifs
+  all_goals norm_num [integrate, Value.mul, scaleValue]
+  all_goals try ring_nf
+  all_goals first
+    | (exfalso
+       try simp only [not_and_or] at *
+       casesm* _ ∨ _, _ ∧ _ <;> linarith)
+    | (try simp (disch := positivity) only [abs_of_nonneg, abs_neg]
+       first
+       | ring1
+       | (field_simp
+          try simp (disch := positivity) only [Real.sq_sqrt]
+          all_goals first | ring1 | (left; ring1)))
+))
+
+macro "qsym_gaussian_image_law " m:term:max v:term:max l:term:max u:term:max
+    a:term:max b:term:max c:term:max : tactic => `(tactic| (
+  qsym_gauss_eval
+  refine imageLaw $m $v $l $u $a $b $c (by norm_num) (by norm_num) (by norm_num) (by norm_num) ?_
+  qsym_gaussian_image_weight
+))
+
+macro "qsym_gaussian_image_slice " m:term:max v:term:max l:term:max u:term:max
+    a:term:max b:term:max c:term:max : tactic => `(tactic| (
+  qsym_gauss_eval
+  refine imageSlice $m $v $l $u $a $b $c (by norm_num) (by norm_num) ?_
+  qsym_gaussian_image_weight
+))
+
+
+open Classical in
+/-- The printed Gaussian density keeps the evidence guard and incorporates
+the normalizing square root into both endpoint weights. -/
+def guardedDensity (m v l u x : ℝ) : ℝ :=
+  if primitive m v u ≠ primitive m v l ∧ (x ≤ u ∧ l ≤ x) then
+    (-√(2*v*Real.pi) * primitive m v l + √(2*v*Real.pi) * primitive m v u)⁻¹ *
+      Real.exp (-(2*v)⁻¹ * (x-m)^2)
+  else 0
+
+theorem guardedDensity_eq (m v l u x : ℝ) (hv : 0 < v) (hl : l < u) :
+    guardedDensity m v l u x = (area m v l u)⁻¹ * (Icc l u).indicator (pdf m v) x := by
+  have hp := positive m v l u hv hl
+  have ha : area m v l u = primitive m v u - primitive m v l := by
+    unfold area Partition.cdf
+    ring
+  have hne : primitive m v u ≠ primitive m v l := sub_ne_zero.mp (ha ▸ hp.ne')
+  rw [guardedDensity, ha]
+  by_cases h : x ≤ u ∧ l ≤ x
+  · rw [if_pos ⟨hne,h⟩, Set.indicator_of_mem (show x ∈ Icc l u from ⟨h.2,h.1⟩), pdf, show 2 * Real.pi * v = 2 * v * Real.pi by ring,
+      show -√(2*v*Real.pi) * primitive m v l + √(2*v*Real.pi) * primitive m v u =
+        (primitive m v u - primitive m v l) * √(2*v*Real.pi) by ring, mul_inv, mul_assoc]
+  · have hnot : x ∉ Icc l u := fun hx => h ⟨hx.2,hx.1⟩
+    simp [h,hnot]
+
+#qsym_check_axioms guardedDensity_eq
 end QSym.Distribution.Gaussian.IntervalLaw
