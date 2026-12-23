@@ -26,6 +26,13 @@ private Case[] cases(){
 		Case("TotalIndicatorProduct","λ(p:𝔹).λ(x:ℝ).mulR([p],x^2+1)","λ(p:𝔹). λ(x:ℝ). [p]·(x^2+1)"),
 		Case("OpaqueIndicatorArgument","λ(h:ℕ→ℝ).λ(x:ℝ).mulR([x≠1],h(0))","λ(h:ℕ→ℝ). λ(x:ℝ). mulR(h(0),[x≠1])"),
 		Case("OpaqueIndicatorTest","λ(h:ℕ→𝔹).λ(x:ℝ).mulR([h(0)],x)","λ(h:ℕ→𝔹). λ(x:ℝ). mulR(x,[h(0)])"),
+		// Guards test success through conjunction. Missing and false still differ in the controls.
+		Case("GuardHeldPair","λ(f:ℕ→𝔹).λ(g:ℕ→𝔹).guard(holds(f(1))∧holds(g(2)),(3:ℕ))","λ(f:ℕ→𝔹). λ(g:{g:ℕ→𝔹 | f(1)∧g(2)}). 3"),
+		Case("GuardHeldRight","λ(f:ℕ→𝔹).λ(g:ℕ→𝔹).guard(f(1)∧holds(g(2)),(3:ℕ))","λ(f:ℕ→𝔹). λ(g:{g:ℕ→𝔹 | f(1)∧g(2)}). 3"),
+		Case("GuardHeldNested","λ(f:ℕ→𝔹).λ(g:ℕ→𝔹).guard(holds(f(1))∧(g(2)∧holds(f(3))),(3:ℕ))","λ(f:ℕ→𝔹). λ(g:{g:ℕ→𝔹 | f(1)∧(g(2)∧f(3))}). 3"),
+		Case("GuardHeldOr","λ(f:ℕ→𝔹).λ(g:ℕ→𝔹).guard(holds(f(1))∨holds(g(2)),(3:ℕ))","λ(f:ℕ→𝔹). λ(g:{g:ℕ→𝔹 | (holds(f(1)))∨(holds(g(2)))}). 3"),
+		Case("GuardHeldNot","λ(f:ℕ→𝔹).λ(g:ℕ→𝔹).guard(¬holds(f(1))∧holds(g(2)),(3:ℕ))","λ(f:ℕ→𝔹). λ(g:{g:ℕ→𝔹 | ¬(holds(f(1)))∧g(2)}). 3"),
+		Case("MaskHeldPair","λ(f:ℕ→𝔹).λ(g:ℕ→𝔹).[holds(f(1))∧holds(g(2))]·(3:ℕ)","λ(f:ℕ→𝔹). λ(g:ℕ→𝔹). ([(holds(f(1)))∧(holds(g(2)))]·3:ℕ)"),
 		Case("HoldsMissingTrueArm","λ(p:𝔹).holds(if p then undefined(𝔹) else true)","λ(p:𝔹). ¬p"),
 		Case("HoldsMissingFalseArm","λ(p:𝔹).holds(if p then true else undefined(𝔹))","λ(p:𝔹). p"),
 		Case("HoldsMissingPartialTest","λ(h:ℕ→𝔹).holds(if h(4) then undefined(𝔹) else true)","λ(h:ℕ→𝔹). holds(¬h(4))"),

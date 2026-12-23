@@ -7,6 +7,24 @@ namespace QSym.Binding
 theorem guard_holds_value (p : Option Bool) (x : Option α) : guardValue (holdsValue p) x = guardValue p x := by
   rcases p with _ | _ | _ <;> rfl
 
+/-- Guards observe success. Congruence of this weaker relation extends
+through conjunction, including when one predicate is undefined. -/
+theorem true_same (p : Option Bool) : p = some true ↔ p = some true := Iff.rfl
+
+theorem true_holds (p : Option Bool) : holdsValue p = some true ↔ p = some true := by
+  simp [holdsValue]
+
+theorem true_and {a b c d : Option Bool} (h : a = some true ↔ b = some true)
+    (k : c = some true ↔ d = some true) :
+    Value.and a c = some true ↔ Value.and b d = some true := by
+  have both (x y : Option Bool) : Value.and x y = some true ↔ x = some true ∧ y = some true := by
+    rcases x with _ | _ | _ <;> simp [Value.and]
+  rw [both, both, h, k]
+
+theorem guard_same_true {p q : Option Bool} (h : p = some true ↔ q = some true)
+    (x : Option α) : guardValue p x = guardValue q x := by
+  simp [guardValue,h]
+
 /-- A guarded function applies as the guard of its application. -/
 theorem apply_guard {α β : Type} (p : Option Bool) (f : Option (α → Option β)) (x : Option α) :
     (guardValue p f).bind (fun g => x.bind g) = guardValue p (f.bind (fun g => x.bind g)) := by

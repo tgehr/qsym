@@ -3106,6 +3106,22 @@ final class Bindings{
 		code=cast(uint)path.length|place<<4; foreach(k,right;path) if(right) code|=1u<<(8+k);
 		return result;
 	}
+	// A guard only asks whether its test succeeds. A conjunction
+	// succeeds iff both operands do, even for partial predicates.
+	// This does not hold under negation or a short-circuit disjunction.
+	private bool guardTest(uint predicate,uint payload,ref BoundTerm next){
+		uint visits;
+		BoundTerm strip(uint id,uint depth){
+			auto n=nodes[id];
+			if(n.op==BoundOp.holds) return at(n.a);
+			if(depth>=16||++visits>256||!primitiveOp(id,Op.and_)) return at(id);
+			auto l=strip(n.a,depth+1),r=strip(n.b,depth+1);
+			return l.id==n.a&&r.id==n.b?at(id):primitive(arena.at(n.data),[l,r]);
+		}
+		auto test=strip(predicate,0);
+		if(test.id==predicate) return false;
+		next=guard(test,at(payload)); return true;
+	}
 	// In the active branch of an Iverson bracket, under a guard, or on the right
 	// side of a conjunction, its predicate and each conjunct are true, and so is
 	// the test that the left side of a disjunction negates on its right side.
@@ -38725,8 +38741,8 @@ final class Bindings{
 						next=at(current.b); rule=BindingRule.guardMissing;
 					}else if(current.op==BoundOp.guard&&isTrue(current.a,true)){
 						next=at(current.b); rule=BindingRule.guardTrue;
-					}else if(current.op==BoundOp.guard&&nodes[current.a].op==BoundOp.holds){
-						next=guard(at(nodes[current.a].a),at(current.b)); rule=BindingRule.guardHolds;
+					}else if(current.op==BoundOp.guard&&guardTest(current.a,current.b,next)){
+						rule=BindingRule.guardHolds;
 					}else if(current.op==BoundOp.holds&&(nodes[current.a].op==BoundOp.defined||nodes[current.a].op==BoundOp.holds)){
 						next=at(current.a); rule=BindingRule.holdsTotal;
 					}else if(current.op==BoundOp.guard&&nodes[current.b].op==BoundOp.conditional){
@@ -48608,8 +48624,15 @@ final class Bindings{
 					auto add=sort==Sort.natural?"Functions.addN.apply":sort==Sort.integer?"Functions.addZ.apply":sort==Sort.rational?"Functions.addQ.apply":"Value.add";
 					auto h=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
 					proof=".ofEq (fun ξ ρ => Binding.conditional_numeric "~add~" "~h~" ("~name(n.a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ) ("~name(n.c)~".eval ξ ρ))"; break;
-				case BindingRule.guardHolds:
-					proof=".ofEq (fun ξ ρ => Binding.guard_holds_value ("~name(nodes[n.a].a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
+				case BindingRule.guardHolds:{
+					string sameTrue(uint x,uint y){
+						auto a=nodes[x],b=nodes[y];
+						if(x==y) return "(Binding.true_same ("~name(x)~".eval ξ ρ))";
+						if(a.op==BoundOp.holds) return "(Binding.true_holds ("~name(a.a)~".eval ξ ρ))";
+						return "(Binding.true_and "~sameTrue(a.a,b.a)~" "~sameTrue(a.b,b.b)~")";
+					}
+					proof=".ofEq (fun ξ ρ => Binding.guard_same_true "~sameTrue(n.a,nodes[p.to].a)~" ("~name(n.b)~".eval ξ ρ))"; break;
+				}
 				case BindingRule.fixedPrefix:{
 					// The recursion on the sums of the values below the argument.
 					auto reading=result.massReadings[p.extra],value=pool.view(types[n.type]).fields[1],sort=elementSort(value);
