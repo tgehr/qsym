@@ -11510,14 +11510,16 @@ private void run(string directory){
 		// step that raises the guards of a weight takes it past the mask.
 		// With a power, `e^(-(x-y)^2/(2·v))`, the guard is within a
 		// condition of the weight, and the function around the integral is
-		// opened as it came, `OpenedParts…`.
+		// opened as it came, `OpenedParts…`. In NestedPartThree the outer
+		// parameter is already open, so the inner guard instead passes
+		// through the strict operations.
 		if(c.name.indexOf("NestedPart")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="NestedPart"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			bool retained=among("Rate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			bool power=among("","Sum","Three");
-			enforce((has(".lamPointwise (fun ξ ρ x => ")&&has("Binding.guard_map_strict "))!=power,c.name~" guard of a part out of the strict operations");
+			bool reopen=among("","Sum");
+			enforce((has(".lamPointwise (fun ξ ρ x => ")&&has("Binding.guard_map_strict "))!=reopen,c.name~" guard of a part out of the strict operations");
 			enforce(!among("Mask")||has("Distribution.StepSource.mask_guard (α := ℝ) "),c.name~" guard past the mask of a weight");
 			enforce(text.indexOf("(guard(v≠0,v⁻¹·(1/2)))")<0,c.name~" guard in the middle of a weight");
 		}

@@ -36137,7 +36137,12 @@ final class Bindings{
 			// condition, `[0≤x∧(guard(0<x,log(x)))≤t]` under `λ(t:ℝ)`, and no
 			// step reads that, also not with the variable opened. The
 			// function as it came has the parts together, and is opened so.
-			if(n.op==BoundOp.lambda&&t.id!=result.output&&steps<budget&&!opened.get(n.a,false)&&type(variable(context(at(n.a)),0))==scalarType(Sort.real_)&&
+			// Do not restart from the original body inside another real
+			// opening. That repeats the search for each enclosing parameter
+			// and can spend the budget before the outer integral is read.
+			// The ordinary opening of a simplified body remains available.
+			if(!openReals&&n.op==BoundOp.lambda&&current.op==BoundOp.lambda&&t.id!=result.output&&steps<budget&&
+				!opened.get(n.a,false)&&type(variable(context(at(n.a)),0))==scalarType(Sort.real_)&&
 				guardWithin(current.a)&&!guardWithin(n.a)&&!keptRecursions(current.a)){
 				auto kept=keptObservations(current.a,true,false);
 				if(kept) next=openedBinder(t,Sort.real_,kept,0,true,depth,predicateDomain,extra);
