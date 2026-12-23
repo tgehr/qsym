@@ -2888,6 +2888,17 @@ private Case[] cases(){
 	Case("AxisRootTwo","∫dx [0≤x≤1]*(sqrt(x)+sqrt(x+1))*λ[x]","ℝ","4/3·sqrt(2)"),
 	Case("AxisRootBoth","∫dx [0<x≤1]*(sqrt(x)+1/sqrt(x))*λ[x]","ℝ","8/3"),
 	Case("AxisRootInverseSquare","∫dx [1≤x≤2]*(1/sqrt(x))*(1/sqrt(x)+1)*λ[x]","ℝ","2·sqrt(2)+log(2)-2"),
+	Case("AxisRootInverseOne","∫dx [1≤x≤2]*(1/sqrt(x)+1)*λ[x]","ℝ","2·sqrt(2)-1"),
+	Case("AxisRootInverseTerm","∫dx [1≤x≤2]*(1/sqrt(x)+c)*λ[x]","ℝ","c+2·sqrt(2)-2"),
+	Case("AxisRootInverseLog","∫dx [1≤x≤2]*(1/sqrt(x)+1/x)*λ[x]","ℝ","2·sqrt(2)+log(2)-2"),
+	Case("AxisRootInverseReflected","∫dx [1≤x≤2]*(1/sqrt(3-x)+x)*λ[x]","ℝ","2·sqrt(2)-1/2"),
+	Case("AxisRootInverseLine","∫dx [1≤x≤2]*(2/sqrt(2*x+1)+x)*λ[x]","ℝ","-2·sqrt(3)+2·sqrt(5)+3/2"),
+	Case("AxisRootInverseUnder","∫dx [1≤x≤2]*sqrt(1/x)*λ[x]","ℝ","2·sqrt(2)-2"),
+	Case("AxisRootInverseUnderProduct","∫dx [1≤x≤2]*x*sqrt(1/x)*λ[x]","ℝ","4/3·sqrt(2)-2/3"),
+	Case("AxisRootInverseUnderBounds","∫dx [a≤x≤b]*sqrt(1/x)*λ[x]","ℝ","[a≤b]·(guard(0<a∧0≤b,-2·sqrt(a)+2·sqrt(b)))"),
+	Case("AxisRootInverseUnderFunction","λ(t:ℝ).∫dx [1≤x]*[x≤t]*(1/sqrt(x)+1)*λ[x]","ℝ→ℝ","λ(t:ℝ). [1≤t]·(t+2·sqrt(t)-3)"),
+	Case("AxisRootPoleInverseSum","∫dx [1≤x≤2]*(1/sqrt(x+1)+x)*λ[x]","ℝ","-2·sqrt(2)+2·sqrt(3)+3/2"),
+	Case("AxisRootPoleInverseTwo","∫dx [1≤x≤2]*(1/sqrt(x)+1/sqrt(x+1))*λ[x]","ℝ","2·sqrt(3)-2"),
 	Case("AxisRootCube","∫dx [0≤x≤1]*x^(1/3)*λ[x]","ℝ","3/4"),
 	Case("AxisRootExponential","∫dx [0≤x≤1]*sqrt(x)*e^(-x)*λ[x]","ℝ"),
 	Case("AxisRootQuadratic","∫dx [0≤x≤1]*sqrt(1-x^2)*λ[x]","ℝ","1/4·π"),
@@ -2916,6 +2927,10 @@ private Case[] cases(){
 	Case("AxisPowerPieces","∫dx ([1≤x≤2]·x^a+[3≤x≤4]·x^b)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[b≠-1]·((-3^(b+1)+4^(b+1))·(b+1)⁻¹)+[a=-1]·log(2)+[b=-1]·(2·log(2)-log(3))"),
 	Case("AxisPowerUpper","∫dx [1≤x]·[x≤2]·[x≤u]·x^a·λ[x]","ℝ","[u<2∧1≤u]·([a≠-1]·((u^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(u))+[2≤u]·([a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2))"),
 	Case("AxisPowerBesideRoot","∫dx [1≤x≤2]·(x^a+sqrt(x))·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)+4/3·sqrt(2)-2/3"),
+	Case("AxisPowerBesideRootInverse","∫dx [1≤x≤2]·(x^a+1/sqrt(x))·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[a=-1]·log(2)+2·sqrt(2)-2"),
+	Case("AxisPowerRootUnder","∫dx [1≤x≤2]·x^a·sqrt(1/x)·λ[x]","ℝ","[a≠-1/2]·((2^(a+1/2)-1)·(a+1/2)⁻¹)+[a=-1/2]·log(2)"),
+	Case("AxisPowerAboveUnder","∫dx [1≤x]·x^a·sqrt(1/x)·λ[x]","ℝ","guard(a<-1/2,-(a+1/2)⁻¹)"),
+	Case("AxisPowerShiftUnder","∫dx [2≤x≤3]·(x-1)^a·sqrt(1/(x-1))·λ[x]","ℝ","[a≠-1/2]·((2^(a+1/2)-1)·(a+1/2)⁻¹)+[a=-1/2]·log(2)"),
 	Case("AxisPowerWide","∫dx [1≤x≤2]·(x^a+x^b)·(1+x)·λ[x]","ℝ","[a≠-1]·((2^(a+1)-1)·(a+1)⁻¹)+[b≠-1]·((2^(b+1)-1)·(b+1)⁻¹)+[a≠-2]·((2^(a+2)-1)·(a+2)⁻¹)+[b≠-2]·((2^(b+2)-1)·(b+2)⁻¹)+[a=-1]·log(2)+[b=-1]·log(2)+[a=-2]·log(2)+[b=-2]·log(2)"),
 	Case("AxisPowerZero","∫dx [0≤x≤1]·x^a·λ[x]","ℝ","guard(0≤a,(a+1)⁻¹)"),
 	Case("AxisPowerZeroCube","∫dx [0≤x≤1]·x^(1/3)·λ[x]","ℝ","3/4"),
@@ -10394,7 +10409,7 @@ private void run(string directory){
 				"ZeroInverse","ZeroProduct","ZeroDomain",
 				"AboveTerm","AboveCompeting","AboveZero","AboveTwo","AbovePieces","Below");
 			// The summands of a sum add, each by its structure.
-			bool added=among("Sum","Difference","Pieces","BesideRoot","Wide","ShiftSum","ShiftTwo");
+			bool added=among("Sum","Difference","Pieces","BesideRoot","BesideRootInverse","Wide","ShiftSum","ShiftTwo");
 			// From a lower bound that is zero on: under the guard that the
 			// exponent of the one power with a term for it is not negative
 			// where the bound is not strict, which adds, and under the guard
@@ -10448,7 +10463,9 @@ private void run(string directory){
 			enforce(has("PowerOn.power_shifted' ")==among("Shift"),c.name~" number before the axis");
 			enforce(has("PowerOn.axis_shifted ")==among("ShiftAxis"),c.name~" axis plus the number by itself");
 			enforce(has("PowerOn.natural_shifted ")==among("ShiftNatural"),c.name~" natural power around a pole");
-			enforce(has("PowerOn.root_shifted ")==among("ShiftRoot"),c.name~" root around a pole");
+			enforce(has("PowerOn.root_shifted ")==among("ShiftRoot","ShiftUnder"),c.name~" root around a pole");
+			// The root of the inverse of the axis is the inverse of its root.
+			enforce(has("PowerOn.under ")==among("RootUnder","AboveUnder","ShiftUnder"),c.name~" root of an inverse");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("power_between ")==(!retained&&!added&&!zero&&!above),c.name~" power between bounds");
 			enforce(has("power_piece ")==added,c.name~" summands that add");
@@ -10457,16 +10474,16 @@ private void run(string directory){
 			enforce(has("PowerOn.power ")==(!retained&&!around&&(!zero||zeroStrict)&&!among("AboveDiverging","AboveInverse")),c.name~" power of the axis");
 			enforce(has("PowerOn.natural ")==among("Natural","AboveQuotient","AboveNatural"),c.name~" natural power");
 			enforce(has("PowerOn.axis ")==among("Quotient","Mixed","Difference","Wide","ZeroStrictQuotient","AboveInverse","AboveMixed"),c.name~" axis");
-			enforce(has("PowerOn.root ")==among("Root","Mixed","AboveRoot","AboveInverse","AboveDiverging"),c.name~" root");
+			enforce(has("PowerOn.root ")==among("Root","Mixed","AboveRoot","AboveInverse","AboveDiverging","RootUnder","AboveUnder"),c.name~" root");
 			enforce(has("PowerOn.inv ")==among("Inverse","Quotient","Mixed","Under","ShiftInverse","ZeroStrictCube","ZeroStrictQuotient","ZeroStrictInverse","ZeroStrictDiverging",
-				"AboveCube","AboveQuotient","AboveCircle","AboveInverse","AboveMixed","AboveDiverging","AboveNumber","AbovePi"),c.name~" inverse");
+				"RootUnder","AboveUnder","ShiftUnder","AboveCube","AboveQuotient","AboveCircle","AboveInverse","AboveMixed","AboveDiverging","AboveNumber","AbovePi"),c.name~" inverse");
 			enforce(has("PowerOn.mul ")==among("Natural","Quotient","Root","Mixed","Difference","Wide","ShiftRoot","ShiftAxis","ShiftNatural","ZeroStrictQuotient",
-				"AboveQuotient","AboveNatural","AboveRoot","AboveInverse","AboveMixed"),c.name~" product of powers");
+				"RootUnder","AboveUnder","ShiftUnder","AboveQuotient","AboveNatural","AboveRoot","AboveInverse","AboveMixed"),c.name~" product of powers");
 			enforce(has("PowerOn.scaleLeft ")==among("Scale","Domain","Natural","Difference","ShiftBound","ShiftInverse",
 				"AboveNumber","AboveNegated","AbovePi","AboveNormal","AboveOverTerm","ZeroStrictNumber","ZeroStrictInverseScale"),c.name~" factor on the left");
 			enforce(has("PowerOn.scaleRight ")==among("ScaleRight"),c.name~" factor on the right");
 			if(among("Domain")) enforce(has("between_guard_integral "),c.name~" domain of a factor");
-			if(among("BesideRoot")) enforce(has("root_between "),c.name~" beside a root");
+			if(among("BesideRoot","BesideRootInverse")) enforce(has("root_between "),c.name~" beside a root");
 			// A number for the exponent decides the two cases.
 			if(!retained&&!zero&&!above) enforce((text.indexOf("log(")>=0)==!among("Cube","CubeBound","Inverse","Circle","ShiftCube"),c.name~": "~text);
 			// Above a bound there is no logarithm either: its exponent
@@ -10488,12 +10505,18 @@ private void run(string directory){
 			bool above=among("AxisRootAbove");
 			enforce(has("power_above_steady ")==above,c.name~" power above a bound");
 			// A summand that is a term adds its multiple by the distance of the bounds.
-			enforce(has("between_add_constant ")==among("AxisRootScaleConstant","AxisRootConstant"),c.name~" summand that is a term");
+			enforce(has("between_add_constant ")==among("AxisRootScaleConstant","AxisRootConstant","AxisRootInverseTerm"),c.name~" summand that is a term");
 			bool scaled=c.name.indexOf("AxisRootScale")==0;
 			bool pole=c.name.indexOf("AxisRootPole")==0||among("AxisRootScaleSquare","AxisRootScalePole","AxisRootScalePoleBounds","AxisRootTwo");
+			// In a sum the simplifier writes the inverse of the root as the
+			// root of the inverse, `sqrt(x⁻¹)+1`, which is the same partial
+			// value. It is read as that inverse, also where it is given so.
+			bool under=among("AxisRootInverseOne","AxisRootInverseTerm","AxisRootInverseReflected","AxisRootInverseLine","AxisRootInverseUnder","AxisRootInverseUnderProduct",
+				"AxisRootInverseUnderBounds","AxisRootInverseUnderFunction","AxisRootInverseDomain","AxisRootInverseLog","AxisRootPoleInverseSum");
+			enforce(has("RootOn.under ")==under,c.name~" root of an inverse");
 			enforce(has("root_between"~(scaled?"_scaled ":" "))!=(outsideAxisRule||power||above),c.name~" root between bounds");
 			// The sums add, each summand by its structure.
-			bool added=among("AxisRootPieces","AxisRootTwo","AxisRootBoth","AxisRootInverseSquare");
+			bool added=among("AxisRootPieces","AxisRootTwo","AxisRootBoth","AxisRootInverseSquare","AxisRootInverseLog","AxisRootPoleInverseTwo");
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_direct")>=0)!=(outsideAxisRule||added),c.name~" certificate");
 			enforce(has("between_piece ")==added,c.name~" summands that add");
 			enforce((text.indexOf("∫")>=0)==among("AxisRootExponential"),c.name~": "~text);
@@ -10503,16 +10526,17 @@ private void run(string directory){
 			enforce(has("root_axis_shifted ")==among("AxisRootPole","AxisRootPoleBounds","AxisRootPoleProduct","AxisRootScaleSquare","AxisRootScalePole","AxisRootScalePoleBounds","AxisRootTwo"),c.name~" axis before the closed term");
 			enforce(has("root_axis_shifted' ")==among("AxisRootPoleFirst"),c.name~" closed term before the axis");
 			enforce(has("root_axis_inv_shifted ")==among("AxisRootPoleInverseProduct","AxisRootPoleInverseBounds"),c.name~" axis before the closed term under the inverse");
-			enforce(has("root_axis_inv_shifted' ")==among("AxisRootPoleInverseFirst"),c.name~" closed term before the axis under the inverse");
+			enforce(has("root_axis_inv_shifted' ")==among("AxisRootPoleInverseFirst","AxisRootPoleInverseSum","AxisRootPoleInverseTwo"),c.name~" closed term before the axis under the inverse");
 			enforce(has("root_power ")==among("AxisRootPower","AxisRootPowerBounds","AxisRootPowerProduct"),c.name~" power with half an odd exponent");
 			enforce(has("root_power_shifted ")==among("AxisRootPolePower"),c.name~" such a power around a pole");
 			enforce(has("root_power_shifted' ")==among("AxisRootPolePowerFirst"),c.name~" such a power with the closed term first");
 			enforce(has("root_mul ")==among("AxisRootSquare","AxisRootPowerProduct"),c.name~" root times root");
-			enforce(has("root_mul_left ")==among("AxisRootProduct","AxisRootSum","AxisRootMinus","AxisRootInverseSum","AxisRootPoleProduct","AxisRootPoleInverseProduct","AxisRootPoleInverseFirst","AxisRootScaleSquare"),c.name~" polynomial times root");
+			enforce(has("root_mul_left ")==among("AxisRootProduct","AxisRootSum","AxisRootMinus","AxisRootInverseSum","AxisRootPoleProduct","AxisRootPoleInverseProduct","AxisRootPoleInverseFirst","AxisRootScaleSquare","AxisRootInverseUnderProduct"),c.name~" polynomial times root");
 			enforce(has("root_mul_right ")==among("AxisRootPolynomial","AxisRootMixed","AxisRootInverseProduct","AxisRootDomainProduct","AxisRootScaleJoined"),c.name~" root times polynomial");
 			enforce(has("root_add ")==among("AxisRootSum","AxisRootMixed","AxisRootInverseSum"),c.name~" sum of roots");
-			enforce(has("root_add_left ")==among("AxisRootMixed","AxisRootSquare","AxisRootInverseSum","AxisRootInverseDomain","AxisRootDomain","AxisRootScaleSum","AxisRootScaleSquare","AxisRootScaleJoinedFirst"),c.name~" polynomial and root");
-			enforce(has("root_add_right ")==among("AxisRootMinus"),c.name~" root and polynomial");
+			enforce(has("root_add_left ")==among("AxisRootMixed","AxisRootSquare","AxisRootInverseSum","AxisRootInverseDomain","AxisRootDomain","AxisRootScaleSum","AxisRootScaleSquare","AxisRootScaleJoinedFirst",
+				"AxisRootInverseOne","AxisRootInverseUnderFunction","AxisRootPoleInverseSum"),c.name~" polynomial and root");
+			enforce(has("root_add_right ")==among("AxisRootMinus","AxisRootInverseLine"),c.name~" root and polynomial");
 			// Factors that do not mention the axis.
 			enforce(has("RootFraction.scale ")==scaled,c.name~" factor");
 			enforce(has("RootFraction.root ")==scaled,c.name~" value under a factor");
@@ -10535,7 +10559,7 @@ private void run(string directory){
 			enforce(has("guard_and_left ")==among("AxisRootScaleJoined"),c.name~" domain of the axis first");
 			enforce(has("guard_and_right ")==among("AxisRootScaleJoinedFirst"),c.name~" domain of the factor first");
 			enforce(has("shift_between ")==pole,c.name~" pole");
-			enforce(has("polynomial_translate ")==among("AxisRootPoleProduct","AxisRootPoleInverseProduct","AxisRootPoleInverseFirst","AxisRootScaleSquare"),c.name~" polynomial around the pole");
+			enforce(has("polynomial_translate ")==among("AxisRootPoleProduct","AxisRootPoleInverseProduct","AxisRootPoleInverseFirst","AxisRootScaleSquare","AxisRootPoleInverseSum"),c.name~" polynomial around the pole");
 			// A summand of a sum of pieces is this observation by itself.
 			enforce(certificate.indexOf("Distribution.DensityProgram.observed_piece")<0,c.name~" summand without its value at a point");
 			// A point of the guard where the value is undefined: nothing is observed.

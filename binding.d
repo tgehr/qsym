@@ -12071,15 +12071,27 @@ final class Bindings{
 		whole=cast(size_t)((twice.integer-1)/2); exponent=r.b;
 		return logArgument(r.a,pole,closedTerm);
 	}
+	// The inverse of such a square root, or the square root of the inverse
+	// of its argument. The two are one partial value: both are defined
+	// above the pole only. In a sum the simplifier writes the second,
+	// `x + sqrt(x⁻¹)`. The pole, the closed term of the argument, the
+	// argument of the root, and whether the inverse stands under it.
+	private bool inverseRootLeaf(uint id,out Rational pole,out uint closedTerm,out uint argument,out bool under){
+		bool root(uint i){ return primitiveOp(i,Op.builtin)&&arena.view(arena.at(nodes[i].data)).value==Builtin.sqrtR; }
+		if(primitiveOp(id,Op.inv)&&root(nodes[id].a)) argument=nodes[nodes[id].a].a;
+		else if(root(id)&&primitiveOp(nodes[id].a,Op.inv)){ argument=nodes[nodes[id].a].a; under=true; }
+		else return false;
+		return logArgument(argument,pole,closedTerm);
+	}
 	// The pole of the first square root in a sum or product, and whether
 	// that root stands under an inverse.
 	private bool axisRootPole(uint id,out Rational pole,out bool inverse,uint depth=0){
 		if(depth>64||!depends(at(id),0)) return false;
 		auto q=nodes[id];
 		if(q.op!=BoundOp.primitive) return false;
-		auto op=arena.view(arena.at(q.data)); uint closedTerm,exponent; size_t whole;
+		auto op=arena.view(arena.at(q.data)); uint closedTerm,exponent,argument; size_t whole; bool under;
+		if(inverseRootLeaf(id,pole,closedTerm,argument,under)){ inverse=true; return true; }
 		if(op.op==Op.builtin) return rootLeaf(id,pole,closedTerm,whole,exponent);
-		if(op.op==Op.inv){ inverse=rootLeaf(q.a,pole,closedTerm,whole,exponent)&&exponent==uint.max; return inverse; }
 		if(op.op!=Op.add&&op.op!=Op.mul) return false;
 		return axisRootPole(q.a,pole,inverse,depth+1)||axisRootPole(q.b,pole,inverse,depth+1);
 	}
@@ -12098,9 +12110,9 @@ final class Bindings{
 		if(n.op!=BoundOp.primitive) return false;
 		auto op=arena.view(arena.at(n.data));
 		if(op.op==Op.builtin||op.op==Op.inv){
-			// Under the inverse the root is written as a root.
-			Rational at_; uint closedTerm,exponent; size_t whole;
-			if((op.op==Op.inv)!=inverse||!rootLeaf(inverse?n.a:id,at_,closedTerm,whole,exponent)||!(at_==pole)||inverse&&exponent!=uint.max) return false;
+			// Beside an inverse the root is written as a root.
+			Rational at_; uint closedTerm,exponent,argument; size_t whole; bool under;
+			if(!(inverse?inverseRootLeaf(id,at_,closedTerm,argument,under):rootLeaf(id,at_,closedTerm,whole,exponent))||!(at_==pole)) return false;
 			foreach(k;0..whole) p~=Rational(0);
 			p~=Rational(1); q=[]; found=true; return true;
 		}
@@ -12705,8 +12717,11 @@ final class Bindings{
 			return true;
 		}
 		if(op.op==Op.builtin&&op.value==Builtin.sqrtR){
-			if(!axis(n.a)) return false;
-			found=true; if(build) exponent=literal(Rational(1)/Rational(2));
+			// The root of the inverse is the inverse of the root.
+			bool under=primitiveOp(n.a,Op.inv);
+			if(!axis(under?nodes[n.a].a:n.a)) return false;
+			found=true;
+			if(build){ auto minus=under?literal(Rational(-1)):BoundTerm.init,half=literal(Rational(1)/Rational(2)); exponent=under?product(minus,half):half; }
 			return true;
 		}
 		if(op.op==Op.builtin&&op.value==Builtin.powerR){
@@ -41384,9 +41399,9 @@ final class Bindings{
 			auto n=nodes[id];enforce(n.op==BoundOp.primitive,"unsupported root");
 			auto op=arena.view(arena.at(n.data));Logarithm r;r.found=true;
 			if(op.op==Op.builtin||op.op==Op.inv){
-				enforce((op.op==Op.inv)==inverse,"root of another kind");
-				auto leaf=inverse?nodes[n.a]:n;Rational at_;uint closedTerm,exponent;size_t whole;
-				enforce(rootLeaf(inverse?n.a:id,at_,closedTerm,whole,exponent)&&at_==pole&&!(inverse&&exponent!=uint.max),"root of another argument");
+				Rational at_;uint closedTerm,exponent=uint.max,argument=n.a;size_t whole;bool under;
+				enforce(inverse?inverseRootLeaf(id,at_,closedTerm,argument,under):rootLeaf(id,at_,closedTerm,whole,exponent),"root of another kind");
+				enforce(at_==pole,"root of another argument");
 				// A power with half an odd number for its exponent is that
 				// many whole powers times the root.
 				bool power=exponent!=uint.max;
@@ -41398,8 +41413,10 @@ final class Bindings{
 					half=" "~to!string(whole)~" "~cert.q(e)~" rfl (Numeric.calculate_sound ξ n"~to!string(nodes[exponent].data)~" "~cert.q(e)~" rfl)";
 				}
 				// The closed term may stand on either side of the axis.
-				r.proof=pole.zero?(power?"("~axis~half~")":axis):"("~axis~"_shifted"~(nodes[leaf.a].a==closedTerm?"'":"")~half~" "~cert.q(pole)~
+				r.proof=pole.zero?(power?"("~axis~half~")":axis):"("~axis~"_shifted"~(nodes[argument].a==closedTerm?"'":"")~half~" "~cert.q(pole)~
 					" (Numeric.calculate_sound ξ n"~to!string(nodes[closedTerm].data)~" "~cert.q(Rational(0)-pole)~" rfl))";
+				// The root of the inverse is the inverse of the root.
+				if(under)r.proof="("~src~"RootOn.under (g := "~functionAround(argument,pole)~") "~r.proof~")";
 			}else{
 				enforce(op.op==Op.add||op.op==Op.mul,"unsupported operation on a root");
 				auto a=rootValue(n.a,pole,inverse),b=rootValue(n.b,pole,inverse);bool add=op.op==Op.add;
@@ -41492,8 +41509,15 @@ final class Bindings{
 					auto k=Rational(cast(long)op.value);auto h=literal(k,p.exponent);
 					p.proof="("~src~"PowerOn.natural"~moved~to!string(op.value)~" "~cert.q(k)~" rfl "~h~")";
 				}else if(op.op==Op.builtin&&op.value==Builtin.sqrtR){
-					enforce(axis(n.a,moved),"root of another expression");
+					bool under=primitiveOp(n.a,Op.inv);auto argument=under?nodes[n.a].a:n.a;
+					enforce(axis(argument,moved),"root of another expression");
+					string minus,sign;if(under)sign=literal(Rational(-1),minus);
 					auto h=literal(Rational(1)/Rational(2),p.exponent);p.proof="("~src~"PowerOn.root"~moved~h~")";
+					if(under){
+						// The root of the inverse is the inverse of the root.
+						p.exponent="(Value.mul "~minus~" "~p.exponent~")";
+						p.proof="("~src~"PowerOn.under (g := "~functionAround(argument,pole)~") ("~src~"PowerOn.inv "~sign~" "~p.proof~"))";
+					}
 				}else if(op.op==Op.builtin&&op.value==Builtin.powerR){
 					enforce(axis(n.a,moved),"power of another expression");
 					p.exponent=cert.outside(n.b);p.proof="("~src~"PowerOn.power"~moved~p.exponent~")";

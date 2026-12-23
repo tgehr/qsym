@@ -1,4 +1,5 @@
 import QSym.DistributionLog
+import QSym.DistributionRoot
 import Mathlib.Analysis.SpecialFunctions.Integrals
 
 /-!
@@ -74,6 +75,12 @@ theorem PowerOn.inv {f : ℝ → Option ℝ} {E m : Option ℝ}
     | some r =>
       have hp : x ^ r ≠ 0 := (Real.rpow_pos_of_pos hx r).ne'
       simp [scaleBy, Value.inv, Value.mul, Numeric.denote, hp, Real.rpow_neg hx.le]⟩
+
+/-- The root of an inverse is the inverse of the root. -/
+theorem PowerOn.under {g : ℝ → Option ℝ} {S : Option (Option ℝ)} {E : Option ℝ}
+    (h : PowerOn (fun x => Value.inv (Functions.sqrtR.apply (g x))) S E) :
+    PowerOn (fun x => Functions.sqrtR.apply (Value.inv (g x))) S E := by
+  simpa only [sqrt_inverse] using h
 
 /-- A factor that does not mention the axis, on the left. -/
 theorem PowerOn.scaleLeft (c : Option ℝ) {g : ℝ → Option ℝ} {S : Option (Option ℝ)}

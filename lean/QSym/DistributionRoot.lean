@@ -56,6 +56,28 @@ theorem root_axis_inv :
       simp [Function1.apply, Functions.sqrtR, Value.inv]
     · simp [Function1.apply, Functions.sqrtR, h0, Value.inv]⟩
 
+/-- The root of an inverse is the inverse of the root: both are defined above
+zero only. -/
+theorem sqrt_inverse (v : Option ℝ) :
+    Functions.sqrtR.apply (Value.inv v) = Value.inv (Functions.sqrtR.apply v) := by
+  rcases v with _ | x
+  · rfl
+  rcases lt_trichotomy x 0 with h | h | h
+  · have hi : ¬ (0 : ℝ) ≤ x⁻¹ := not_le.2 (inv_lt_zero.2 h)
+    have hx : ¬ (0 : ℝ) ≤ x := not_le.2 h
+    simp [Function1.apply, Functions.sqrtR, Value.inv, h.ne, hx, hi]
+  · subst h
+    simp [Function1.apply, Functions.sqrtR, Value.inv]
+  · have hs : Real.sqrt x ≠ 0 := (Real.sqrt_pos.2 h).ne'
+    simp [Function1.apply, Functions.sqrtR, Value.inv, h.ne', h.le, hs, Real.sqrt_inv]
+
+/-- So a value with the inverse of a root is one with the root of the
+inverse. -/
+theorem RootOn.under {g : ℝ → Option ℝ} {p q : List ℚ}
+    (h : RootOn true (fun x => Value.inv (Functions.sqrtR.apply (g x))) p q) :
+    RootOn true (fun x => Functions.sqrtR.apply (Value.inv (g x))) p q := by
+  simpa only [sqrt_inverse] using h
+
 theorem root_mul_left {inverse : Bool} {f g : ℝ → Option ℝ} {r p q : List ℚ}
     (hf : PolynomialOn (fun _ => True) f r) (hg : RootOn inverse g p q) :
     RootOn inverse (fun x => Value.mul (f x) (g x)) (polyMul r p) (polyMul r q) :=
