@@ -3928,6 +3928,22 @@ private Case[] cases(){
 	Case("SolvedSlopeBothTerms","∫dx [0≤x]*[x≤1]*[b*x≤a*x+1]*λ[x]","ℝ","[0<b-a]·([1<b-a]·(b-a)⁻¹+[b-a≤1])+[b=a]+[b-a<0]"),
 	Case("SolvedSlopeBothStrict","∫dx [0≤x]*[x≤1]*[x<a*x+1]*λ[x]","ℝ","[a<1]·([a≤0]·(-a+1)⁻¹+[0<a])+[a=1]+[1<a]"),
 	Case("SolvedSlopeBothRight","∫dx [0≤x]*[x≤1]*[a*x+1≤x]*λ[x]","ℝ","[a≤0]·(1+(a-1)⁻¹)"),
+	Case("ConditionedRates","∫dx [0<a]*[0<b]*(exp(-a*x)-exp(-b*x))*[0≤x]*λ[x]","ℝ","[0<a∧0<b]·(-b⁻¹+a⁻¹)"),
+	Case("ConditionedFactors","∫dx [0<a]*[0<b]*(p*exp(-a*x)+q*exp(-b*x))*[0≤x]*λ[x]","ℝ","[0<a∧0<b]·([p≠0]·(p·a⁻¹)+[q≠0]·(q·b⁻¹))"),
+	Case("ConditionedCurvatures","∫dx [0<v]*(p*exp(-x^2/v)+(1-p)*exp(-(x-m)^2/v))*λ[x]","ℝ","[0<v]·([p≠0]·(p·sqrt(v·π))+[p≠1]·((-p+1)·sqrt(v·π)))"),
+	Case("ConditionedLaplace","∫dx [b≠0]*[0≤b]*exp(-abs(x-m)/b)/(2*b)*λ[x]","ℝ","[0<b]"),
+	Case("ConditionedLaplaceMean","∫dx [0<b]*x*exp(-abs(x-m)/b)/(2*b)*λ[x]","ℝ","[0<b]·m"),
+	Case("ConditionedLaplaceSecond","∫dx [0<b]*x^2*exp(-abs(x-m)/b)/(2*b)*λ[x]","ℝ","[0<b]·(2·b^2+m^2)"),
+	Case("ConditionedMixture","∫dx [0<b]*(p*exp(-abs(x-m)/b)/(2*b)+(1-p)*exp(-abs(x-n)/b)/(2*b))*λ[x]","ℝ","[0<b]"),
+	Case("ConditionedLogarithm","∫dx [log(a)<0]*[0<b]*exp(-abs(x-m)/b)/b*λ[x]","ℝ","guard(0<a,[a<1∧0<b]·2)"),
+	Case("ConditionedOutside","[0<a∧0<b]*∫dx (exp(-a*x)-exp(-b*x))*[0≤x]*λ[x]","ℝ","[0<a∧0<b]·(-b⁻¹+a⁻¹)"),
+	Case("ConditionedSum","[0<a]*(1+∫dx (p*exp(-a*x)+q*exp(-2*a*x))*[0≤x]*λ[x])","ℝ","[0<a]·([p≠0]·(p·a⁻¹)+[q≠0]·(q·a⁻¹·(1/2))+1)"),
+	Case("ConditionedGuard","guard(0<a,1+∫dx (p*exp(-a*x)+q*exp(-2*a*x))*[0≤x]*λ[x])","ℝ","guard(0<a,(guard(p=0∨0<a,[p≠0]·(p·a⁻¹)))+(guard(q=0∨0<a,[q≠0]·(q·a⁻¹·(1/2))))+1)"),
+	Case("ConditionedBoth","[0<a]*(∫dx [0<b]*(p*exp(-a*x)+q*exp(-b*x))*[0≤x]*λ[x])","ℝ","[0<a]·([0<b]·(guard(0<a∧0<b,[p≠0]·(p·a⁻¹)+[q≠0]·(q·b⁻¹))))"),
+	Case("ConditionedNested","∫dy [1<y]*[y<2]*(∫dx [0≤x]*(exp(-y*x)-exp(-2*y*x))*λ[x])*λ[y]","ℝ","1/2·log(2)"),
+	Case("ConditionedNestedFactor","∫dy [1<y]*[y<2]*y*(∫dx [0≤x]*(exp(-y*x)-exp(-2*y*x))*λ[x])*λ[y]","ℝ","1/2"),
+	Case("ConditionedFunction","λ(a:ℝ).[0<a]*∫dx (p*exp(-a*x)-q*exp(-2*a*x))*[0≤x]*λ[x]","ℝ→ℝ","λ(a:ℝ). [0<a]·([p≠0]·(p·a⁻¹)+[q≠0]·(-q·a⁻¹·(1/2)))"),
+	Case("ConditionedKept","[0<a]*(∫dx exp(-a*x^2-exp(x))*λ[x])","ℝ","[0<a]·(∫dx (exp(-a·x^2-exp(x)))·λ[x])"),
 	Case("FactorCurvatures","∫dx c*(exp(-x^2/(2*v))+exp(-x^2/(2*w)))*λ[x]","ℝ","guard(v≠0∧(w≠0∧c=0)∨0<v∧0<w,[c≠0]·(c·(sqrt(2·v·π)+sqrt(2·w·π))))"),
 	Case("FactorCurvaturesSpread","∫dx (c*exp(-x^2/(2*v))+c*exp(-x^2/(2*w)))*λ[x]","ℝ","guard(v≠0∧(w≠0∧c=0)∨0<v∧0<w,[c≠0]·(c·(sqrt(2·v·π)+sqrt(2·w·π))))"),
 	Case("FactorLaplace","∫dx exp(-abs(x-m)/b)/(2*b)*λ[x]","ℝ","guard(b≠0,(guard(0<b,b))·b⁻¹)"),
@@ -7455,7 +7471,7 @@ private Case[] cases(){
 	Case("ObservedGuardCritical","defined(densityAtD(guard(true,δ((0:ℝ))),0))","𝔹","false"),
 	Case("ObservedGuardAbsent","defined(massD(weightD(λ(x:ℝ).x,guard(undefined(𝔹),δ((3:ℝ))))))","𝔹","false"),
 	Case("ObservedGuardEmpty","defined(massD(weightD(undefined(ℝ→ℝ),guard(true,zeroD(ℝ)))))","𝔹","false"),
-	Case("ObservedGuardMasked","λ(p:𝔹).∫dx [p]·λ[x]","𝔹→ℝ","λ(p:𝔹). ∫dx [p]·λ[x]"),
+	Case("ObservedGuardMasked","λ(p:𝔹).∫dx [p]·λ[x]","𝔹→ℝ","λ(p:𝔹). [p]·(undefined(ℝ))"),
 	Case("ObservedGuardUnknown","λ(h:ℝ→ℝ).λ(t:ℝ).massD(weightD(h,guard(t≠0,δ(t))))","(ℝ→ℝ)→ℝ→ℝ","λ(h:ℝ→ℝ). λ(t:{t:ℝ | t≠0}). h(t)"),
 	Case("ObservedGuardPartialPoint","defined(densityAtD(guard(false,Λx. λ[x]),(1:ℝ)))","𝔹","false"),
 	Case("AffineCycleMass","massD("~reflectAcross()~")","ℝ","2"),
@@ -12020,6 +12036,18 @@ private void run(string directory){
 				among("SolvedSquare","SolvedSquareStrict","SolvedSquareOffset","SolvedSquareLinear","SolvedSquareScaled","SolvedSquareRight","SolvedSquareBound",
 					"SolvedSquareTwo","SolvedSquareDomainBounds","SolvedSquareDomainRight")||
 				among("SolvedSlopeRight","SolvedSlopePositive","SolvedSlopeBothRight")),c.name~" competing bounds");
+		}
+		// An observation that is closed given the conditions around it, and by
+		// itself is not, as a sum of exponentials with rates of any sign:
+		// these are the condition of its mask, or stand in front of its weight
+		// and leave it.
+		if(c.name.indexOf("Conditioned")==0){
+			bool inside=c.name.indexOf("ConditionedLaplace")==0||c.name=="ConditionedRates"||c.name=="ConditionedFactors"||c.name=="ConditionedCurvatures"||
+				c.name=="ConditionedMixture"||c.name=="ConditionedLogarithm"||c.name=="ConditionedBoth";
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			enforce((text.indexOf("∫")<0)==(c.name!="ConditionedKept"),c.name~": "~text);
+			if(inside) enforce(has("Distribution.DensityProgram.mass_guard "),c.name~" conditions in front of the weight");
+			if(c.name!="ConditionedKept"&&c.name!="ConditionedGuard") enforce(has("(Binding.guard_of_true "),c.name~" observation given the conditions around it");
 		}
 		// A factor that does not mention the axis, in front of a weight that
 		// is observed without it: it leaves the observation under the test
