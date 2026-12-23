@@ -3,7 +3,7 @@ module qsym.quadraticproduct;
 import qsym.binding : BoundOp;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.gaussianradius : Form, polynomial;
+import qsym.quadraticform : Form, polynomial;
 import qsym.gaussianreport : Gaussian, kernel;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.orbit : Reader;
