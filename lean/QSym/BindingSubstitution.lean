@@ -61,6 +61,42 @@ theorem beta (b : Expr (a :: Γ) c) (x : Expr Γ a) {result : Expr Γ c}
     Reduction (.app (.lam b) x) (.seq x result) :=
   h ▸ Reduction.beta b x
 
+/-- Two functions that are the same have the same value at an argument that
+exists wherever the condition of a guard holds: `t` is the body of the first
+there, and `u` that of the second. -/
+theorem at_given {b r : Expr (a :: Γ) c} {x : Expr Γ a} {t u : Expr Γ c} {g : Expr Γ (.scalar .bool)}
+    (ht : Substitutes (Substitution.single x) b t) (hu : Substitutes (Substitution.single x) r u)
+    (h : Reduction (.lam b) (.lam r))
+    (hx : Reduction (.binary (a := .scalar .bool) (b := .scalar .bool) (c := .scalar .bool) Value.or
+      (.unary (a := .scalar .bool) (b := .scalar .bool) Value.not g) (.defined x)) (.scalar (.bool true))) :
+    Reduction (.guard g t) (.guard g u) := .ofEq (by
+  intro ξ ρ
+  have he := ((beta b x ht).sound ξ ρ).symm.trans
+    (((Reduction.app h (.refl x)).sound ξ ρ).trans ((beta r x hu).sound ξ ρ))
+  change guardValue (g.eval ξ ρ) (t.eval ξ ρ) = guardValue (g.eval ξ ρ) (u.eval ξ ρ)
+  cases hg : g.eval ξ ρ with
+  | none => rfl
+  | some p =>
+    cases p with
+    | false => rfl
+    | true =>
+      have hd := hx.sound ξ ρ
+      change Value.or (Value.not (g.eval ξ ρ)) (definedValue (x.eval ξ ρ)) = some true at hd
+      change (x.eval ξ ρ).bind (fun _ => t.eval ξ ρ) = (x.eval ξ ρ).bind (fun _ => u.eval ξ ρ) at he
+      cases hv : x.eval ξ ρ with
+      | none => simp [hg, hv, definedValue, Value.or, Value.not] at hd
+      | some v => rw [hv] at he; exact congrArg _ he)
+
+/-- The same where the argument exists always. -/
+theorem at_present {b r : Expr (a :: Γ) c} {x : Expr Γ a} {t u : Expr Γ c}
+    (ht : Substitutes (Substitution.single x) b t) (hu : Substitutes (Substitution.single x) r u)
+    (h : Reduction (.lam b) (.lam r)) (hx : Reduction (.defined x) (.scalar (.bool true))) :
+    Reduction t u := .ofEq (by
+  intro ξ ρ
+  have hd := hx.sound ξ ρ
+  exact (at_given (g := .scalar (.bool true)) ht hu h
+    (.ofEq (fun ξ ρ => congrArg (Value.or (some false)) (hx.sound ξ ρ)))).sound ξ ρ)
+
 /-- Unfold the recursive call using a checked simultaneous substitution. -/
 theorem unroll (f : Expr Γ (.arrow a b)) (body : Expr (a :: .arrow a b :: Γ) b)
     (x : Expr Γ a) {target : Expr Γ b} (ht : Substitutes (Substitution.unroll x f) body target)

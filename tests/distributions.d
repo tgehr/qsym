@@ -2414,7 +2414,7 @@ private Case[] cases(){
 	Case("AbsoluteTermGuarded","∫dx [c≤d]*exp(-abs(x-a))*λ[x]","ℝ","[c≤d]·2"),
 	Case("AbsoluteTermFunction","λ(t:ℝ).∫dx exp(-abs(x-t))*abs(x)*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·(t+2·exp(-t)-1)+[t<0]·(-t+2·exp(t)-1)+[0≤t]·(t+1)+[t≤0]·(-t+1)"),
 	Case("AbsoluteTermNested","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*abs(x-y)*λ[x]*λ[y]","ℝ","1/3"),
-	Case("AbsoluteTermPartial","∫dx [0≤x]*[x≤1]*abs(x-log(a))*λ[x]","ℝ"),
+	Case("AbsoluteTermPartial","∫dx [0≤x]*[x≤1]*abs(x-log(a))*λ[x]","ℝ","guard(0<a,[1≤a∧log(a)≤1]·(1/2·log(a)^2-log(a)+1/2)+[1<a]·([1<log(a)]·(log(a)-1/2)+[log(a)≤1]·(1/2·log(a)^2))+[a<1]·(-log(a)+1/2))"),
 	Case("AbsoluteTermThree","∫dx exp(-abs(x-a)-abs(x-b)-abs(x-c))*λ[x]","ℝ"),
 	Case("AbsoluteTermInner","∫dx [0≤x]*[x≤1]*abs(abs(x-a)-b)*λ[x]","ℝ"),
 	Case("AbsoluteTermRateTerm","∫dx exp(-abs(a-x)/b)*λ[x]","ℝ","guard(0<b,2·b)"),
@@ -3928,6 +3928,20 @@ private Case[] cases(){
 	Case("SolvedSlopeBothTerms","∫dx [0≤x]*[x≤1]*[b*x≤a*x+1]*λ[x]","ℝ","[0<b-a]·([1<b-a]·(b-a)⁻¹+[b-a≤1])+[b=a]+[b-a<0]"),
 	Case("SolvedSlopeBothStrict","∫dx [0≤x]*[x≤1]*[x<a*x+1]*λ[x]","ℝ","[a<1]·([a≤0]·(-a+1)⁻¹+[0<a])+[a=1]+[1<a]"),
 	Case("SolvedSlopeBothRight","∫dx [0≤x]*[x≤1]*[a*x+1≤x]*λ[x]","ℝ","[a≤0]·(1+(a-1)⁻¹)"),
+	Case("NamedSlope","∫dx [0≤x]*[x≤1]*[(a^2-1)*x≤1]*λ[x]","ℝ","[a<-1∨1<a]·([a<-sqrt(2)∨sqrt(2)<a]·(a^2-1)⁻¹+[-sqrt(2)≤a∧a≤sqrt(2)])+[-1<a∧a<1]+[a=-1∨a=1]"),
+	Case("NamedSlopeTerm","∫dx [0≤x]*[x≤1]*[(a^2-1)*x≤b]*λ[x]","ℝ","[-1<a∧a<1]·([b<0∧a^2-1≤b]·(-b·(a^2-1)⁻¹+1)+[0≤b])+[a<-1∨1<a]·([b<a^2-1∧0≤b]·(b·(a^2-1)⁻¹)+[a^2-1≤b])+[a=-1∧0≤b∨a=1∧0≤b]"),
+	Case("NamedSlopeStrict","∫dx [0≤x]*[x≤1]*[(a^2-1)*x<1]*λ[x]","ℝ","[a<-1∨1<a]·([a≤-sqrt(2)∨sqrt(2)≤a]·(a^2-1)⁻¹+[-sqrt(2)<a∧a<sqrt(2)])+[-1<a∧a<1]+[a=-1∨a=1]"),
+	Case("NamedSlopeRight","∫dx [0≤x]*[x≤1]*[1≤(a^2-1)*x]*λ[x]","ℝ","[a≤-sqrt(2)∨sqrt(2)≤a]·(1-(a^2-1)⁻¹)"),
+	Case("NamedSlopeBoth","∫dx [0≤x]*[x≤1]*[x≤a^2*x+b]*λ[x]","ℝ","[-1<a∧a<1]·([b<-a^2+1∧0≤b]·(b·(-a^2+1)⁻¹)+[-a^2+1≤b])+[a<-1∨1<a]·([b<0∧-a^2+1≤b]·(-b·(-a^2+1)⁻¹+1)+[0≤b])+[a=-1∧0≤b∨a=1∧0≤b]"),
+	Case("NamedSlopeWeight","∫dx x*[0≤x]*[x≤1]*[(a^2-1)*x≤1]*λ[x]","ℝ","[a<-1∨1<a]·([a<-sqrt(2)∨sqrt(2)<a]·(((a^2-1)^2)⁻¹·(1/2))+[-sqrt(2)≤a∧a≤sqrt(2)]·(1/2))+[-1<a∧a<1]·(1/2)+[a=-1∨a=1]·(1/2)"),
+	Case("NamedSlopeRate","∫dx [0≤x]*exp(-x)*[(a^2-1)*x≤1]*λ[x]","ℝ","[a<-1∨1<a]·(-exp(-(a^2-1)⁻¹)+1)+[-1<a∧a<1]+[a=-1∨a=1]"),
+	Case("NamedSlopeFactors","∫dx [0≤x]*[x≤1]*[(a-1)*(a-2)*x≤1]*λ[x]","ℝ","[a<1∨2<a]·([(a-2)⁻¹·(a-1)⁻¹<1∧0≤(a-2)⁻¹·(a-1)⁻¹]·((a-2)⁻¹·(a-1)⁻¹)+[1≤(a-2)⁻¹·(a-1)⁻¹])+[1<a∧a<2]+[a=1∨a=2]"),
+	Case("NamedSlopeGiven","∫dx [0≤x]*[x≤1]*[(1/a-1)*x≤1]*λ[x]","ℝ","guard(a≠0,[0<a∧a<1]·([a<1/2]·(-1+a⁻¹)⁻¹+[1/2≤a])+[a=1]+[a<0∨1<a])"),
+	Case("NamedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[(t^2-1)*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [t<-1∨1<t]·([t<-sqrt(2)∨sqrt(2)<t]·(t^2-1)⁻¹+[-sqrt(2)≤t∧t≤sqrt(2)])+[-1<t∧t<1]+[t=-1∨t=1]"),
+	Case("NamedBound","∫dx [a^2-1≤x^2]*exp(-x^2)*λ[x]","ℝ","[-1≤a∧a≤1]·sqrt(π)+[a<-1∨1<a]·(sqrt(π)·erfc(sqrt(a^2-1)))"),
+	Case("NamedBoundExponential","∫dx [0<x]*[x≤1]*[exp(1/x)≤a^2-1]*λ[x]","ℝ","[a<-1∧(a<-sqrt(2)∧1≤log(a^2-1))∨1<a∧(sqrt(2)<a∧1≤log(a^2-1))]·(1-log(a^2-1)⁻¹)"),
+	Case("NamedSide","∫dx [0≤x]*[x≤1]*[x+a^2-1≤x+b]*λ[x]","ℝ","[a^2-1≤b]"),
+	Case("NamedMean","∫dx [0≤x]*x*exp(-(y-(k^2-1)*x)^2/2)*exp(-x^2/2)*λ[x]","ℝ","(y·(-k^2+1)·(1/4)·sqrt(-(-1/2·k^4+k^2-1)⁻¹·π)·exp((-1/2·k^4+k^2-1)⁻¹·(1/4)·y^2)·erfc(-y·(-k^2+1)·(-1/2·k^4+k^2-1)⁻¹·(1/2)·sqrt(1/2·(-k^2+1)^2+1/2))-1/2·exp(-1/2·y^2))·(-1/2·k^4+k^2-1)⁻¹"),
 	Case("SolvedSlopeNever","∫dx [0≤x]*[x≤1]*[x/a≤1]*λ[x]","ℝ","guard(a≠0,[a≠0]·([a<1∧0<a]·a+[1≤a])+[a<0])"),
 	Case("SolvedSlopeNeverRoot","∫dx [0≤x]*[x≤1]*[sqrt(a)*x≤b]*λ[x]","ℝ","guard(0≤a,[0<a]·([b<sqrt(a)∧0≤b]·(b·sqrt(a)⁻¹)+[sqrt(a)≤b])+[a=0∧0≤b])"),
 	Case("SolvedSlopeNeverTerm","∫dx [0≤x]*[x≤1]*[x/a≤b]*x*λ[x]","ℝ","guard(a≠0,[0<a]·([a·b<1∧0≤b]·(1/2·a^2·b^2)+[1≤a·b]·(1/2))+[a<0]·([b<0∧a·b≤1]·(-1/2·a^2·b^2+1/2)+[0≤b]·(1/2)))"),
@@ -11992,6 +12006,17 @@ private void run(string directory){
 					"SolvedSquareTwo","SolvedSquareDomainBounds","SolvedSquareDomainRight")||
 				among("SolvedSlopeRight","SolvedSlopePositive","SolvedSlopeBothRight")),c.name~" competing bounds");
 		}
+		// A term that does not mention the axis and that no step reads, such
+		// as a slope whose sign the simplifier writes as another condition,
+		// `a<-1∨1<a` for `0<a^2-1`: the observation is that with a variable
+		// in its place, as a function of it, at the term, which exists always
+		// or wherever the guard around the observation holds.
+		if(c.name.indexOf("Named")==0){
+			bool given=c.name=="NamedSlopeGiven"; bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			enforce(has("Binding.Substitutes.at_present ")==!given&&has("Binding.Substitutes.at_given ")==given,c.name~" function at the term");
+			enforce(has("Distribution.StepSource.Exclusive.signs ")==(c.name.indexOf("NamedSlope")==0||c.name=="NamedBoundExponential"),c.name~" the two signs of the slope");
+		}
 		if(offset){
 			bool retained=c.name=="HalfLineOffsetGrowing"||c.name=="LimitOffsetGrowing",limit=c.name.indexOf("Limit")==0;
 			enforce((certificate.indexOf(limit?"Limit.EventualScaled.exp_offset":"Distribution.StepSource.scaled_exp_offset")>=0)!=retained,c.name~" offset evidence");
@@ -12352,16 +12377,18 @@ private void run(string directory){
 		// four pieces, and with a point that is a number the pieces of the
 		// pieces. A piece whose value is a product of sums is multiplied out.
 		// A remaining piece may split again at another numeric point.
-		// Nonlinear arguments, more than two symbolic points, a point
-		// that may be missing, an absolute value inside another and a piece
-		// that is not observed keep the integral. With a rate that is a
+		// Nonlinear arguments, more than two symbolic points, an absolute
+		// value inside another and a piece that is not observed keep the
+		// integral. A point that may be missing exists under the guard that
+		// the weight has for it, and there the integral is a function of
+		// the point, `Named…`. With a rate that is a
 		// term the pieces do not add by themselves; they are observations
 		// of weights that are nowhere negative, and add as such:
 		// `PositiveSum…`.
 		if(c.name.indexOf("Absolute")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
 			bool term=c.name.indexOf("AbsoluteTerm")==0||c.name=="AbsoluteSymbolic";
-			bool retained=among("AbsoluteSquare","AbsoluteGrowing","AbsoluteTermPartial","AbsoluteTermThree","AbsoluteTermInner"),positive=among("AbsoluteTermRateTerm");
+			bool retained=among("AbsoluteSquare","AbsoluteGrowing","AbsoluteTermThree","AbsoluteTermInner"),positive=among("AbsoluteTermRateTerm");
 			bool number=!term||among("AbsoluteTermMixed","AbsoluteTermFunction");
 			bool several=among("AbsoluteTwo","AbsoluteThree","AbsoluteMany","AbsoluteProduct"),domain=among("AbsoluteDomain","AbsoluteRoot","AbsoluteTermDomain","AbsoluteTermRateTerm");
 			enforce((certificate.indexOf("Value.split ")>=0)==(number&&!retained),c.name~" split at a number");
