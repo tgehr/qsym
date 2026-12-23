@@ -2614,6 +2614,7 @@ private Case[] cases(){
 	Case("SteadyCurvatureDensity","∫dx [0≤x]·exp(-x^2/2)/sqrt(2·π)·exp(-(y-k·x)^2/2)/sqrt(2·π)·λ[x]","ℝ","π⁻¹·(1/4)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp((-1/2·k^2-1/2)⁻¹·(1/4)·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2))"),
 	Case("SteadyCurvatureTerms","∫dx [0≤x]·(x+t)·exp(-(y-k·x)^2/2)·exp(-x^2/2)·λ[x]","ℝ","[t≠0]·(t·(1/2)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp((-1/2·k^2-1/2)⁻¹·(1/4)·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2)))+(-y·k·(1/4)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp((-1/2·k^2-1/2)⁻¹·(1/4)·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2))-1/2·exp(-1/2·y^2))·(-1/2·k^2-1/2)⁻¹"),
 	Case("SteadyCurvatureTwo","∫dx [0≤x]·exp(-(k^2+j^2+1)·x^2+c·x)·λ[x]","ℝ","1/2·sqrt(-(-k^2-j^2-1)⁻¹·π)·exp(-(-k^2-j^2-1)⁻¹·(1/4)·c^2)·erfc(c·(-k^2-j^2-1)⁻¹·(1/2)·sqrt(k^2+j^2+1))"),
+	Case("SteadyCurvatureFunction","λ(k:ℝ).∫dx [0≤x]·x·exp(-(y-k·x)^2/2)·exp(-x^2/2)·λ[x]","ℝ→ℝ","λ(k:ℝ). (-y·k·(1/4)·sqrt(-(-1/2·k^2-1/2)⁻¹·π)·exp((-1/2·k^2-1/2)⁻¹·(1/4)·y^2)·erfc(y·k·(-1/2·k^2-1/2)⁻¹·(1/2)·sqrt(1/2·k^2+1/2))-1/2·exp(-1/2·y^2))·(-1/2·k^2-1/2)⁻¹"),
 	Case("SteadyCurvatureVanishing","∫dx [0≤x]·exp(-a·x^2+b·x)·λ[x]","ℝ"),
 	Case("SteadyCurvatureVariances","∫dx [0≤x]·exp(-(y-k·x)^2/(2·w))·exp(-x^2/(2·v))·λ[x]","ℝ"),
 	Case("SteadyCurvatureSquare","∫dx [0≤x]·exp(-k^2·x^2+c·x)·λ[x]","ℝ"),
@@ -12518,8 +12519,10 @@ private void run(string directory){
 		// opposite of the curvature, `k^2+j^2+1`; then the certificates are
 		// that the opposite is that and that its test is true. So a normal
 		// variable above a bound under a normal observation with a slope,
-		// which sym has. Kept: a curvature that may vanish, `-a` and `-k^2`,
-		// and one whose sign depends on variances that are terms.
+		// which sym has. As a function of the slope the integral is found
+		// where its binder is open, since the certificates are of a term
+		// without bound variables. Kept: a curvature that may vanish, `-a`
+		// and `-k^2`, and one whose sign depends on variances that are terms.
 		if(c.name.indexOf("SteadyCurvature")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="SteadyCurvature"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
@@ -12528,7 +12531,8 @@ private void run(string directory){
 			enforce(has("Distribution.StepSource.Nonvanishing.of_holds ")==(!retained&&!opposite),c.name~" curvature that cannot vanish by its test");
 			enforce(has("Distribution.StepSource.Nonvanishing.of_holds_scaled ")==opposite&&has("(congrArg Value.nonzero (LinearRecurrence.known ")==opposite,c.name~" by the test of its opposite");
 			enforce(has("(Or.inl (Distribution.StepSource.Nonvanishing.of_holds")!=retained,c.name~" in place of the form of the curvature");
-			enforce(has("Distribution.StepSource.curvature_"~(among("Below")?"below":"above")~(among("Moment","Below","Terms")?"_polynomial ":" "))!=retained,c.name~" closed form beyond the bound");
+			enforce(has("Distribution.StepSource.curvature_"~(among("Below")?"below":"above")~(among("Moment","Below","Terms","Function")?"_polynomial ":" "))!=retained,c.name~" closed form beyond the bound");
+			enforce(has(".lamOpened ")==among("Function"),c.name~" function of the slope");
 		}
 		// Observations of weights that are nowhere negative add. A summand
 		// of a sum of observations has to be one whose value is missing only

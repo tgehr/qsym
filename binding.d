@@ -25492,11 +25492,13 @@ final class Bindings{
 				// are the evidence. The simplifier may know it of the opposite
 				// only, a sum of squares and a positive number, and then only
 				// as it writes that opposite itself; that is as good, with the
-				// certificates that the opposite is what it writes.
+				// certificates that the opposite is what it writes. They are of
+				// a term without bound variables: under a binder this is found
+				// where the binder is opened.
 				bool steady=nonvanishing(curvature.id);
 				if(!steady&&built.c[1].present){
 					auto opts=Options(DensityMode.preserve,true);
-					auto index=freshScalarIndex(curvature.id); auto term=scalarBody(curvature,arena.variable(Sort.real_,index));
+					auto index=freshScalarIndex(curvature.id); auto term=scalarBody(curvature,Term.init);
 					if(term==Term.init) return BoundTerm.init;
 					bool known(Term input,out ScalarDomain check){
 						ScalarResult value,domain;
