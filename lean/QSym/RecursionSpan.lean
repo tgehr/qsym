@@ -81,21 +81,21 @@ theorem every_mem {ι : Type} {P : ι → Prop} : ∀ {l : List ι}, Every P l �
     · exact every_mem hl i h
 
 /-- A finite combination of point masses that is there. -/
-def Points (d : Option (D β)) : Prop := ∃ e, d = some e ∧ Atoms e
+def Combined (d : Option (D β)) : Prop := ∃ e, d = some e ∧ Atoms e
 
-theorem points_dirac (x : β) : Points (diracValue (some x)) := ⟨_, rfl, .dirac x⟩
+theorem points_dirac (x : β) : Combined (diracValue (some x)) := ⟨_, rfl, .dirac x⟩
 
-theorem points_scale {r : Option ℝ} {s : ℝ} (hr : r = some s) {d : Option (D β)} (h : Points d) : Points (scaleValue r d) := by
+theorem points_scale {r : Option ℝ} {s : ℝ} (hr : r = some s) {d : Option (D β)} (h : Combined d) : Combined (scaleValue r d) := by
   obtain ⟨e, he, ha⟩ := h
   subst hr he; exact ⟨_, rfl, .scale s ha⟩
 
-theorem points_add {d e : Option (D β)} (hd : Points d) (he : Points e) : Points (addValue d e) := by
+theorem points_add {d e : Option (D β)} (hd : Combined d) (he : Combined e) : Combined (addValue d e) := by
   obtain ⟨a, ha, ga⟩ := hd
   obtain ⟨b, hb, gb⟩ := he
   subst ha hb; exact ⟨_, rfl, .add ga gb⟩
 
 /-- The weights are there at every point, and so are their combinations. -/
-def Marks (l : List (Mark β)) : Prop := Every (fun m => (∀ a, ∃ r, m.1 a = some r) ∧ Points m.2) l
+def Marks (l : List (Mark β)) : Prop := Every (fun m => (∀ a, ∃ r, m.1 a = some r) ∧ Combined m.2) l
 
 /-- The moments of a presentation for the weights, as a tuple. -/
 noncomputable def moments : (l : List (Mark β)) → Option (D β) → Option (Fin l.length → ℝ)
